@@ -13,4 +13,3 @@
 - Bench wiring: the Pi's TXD (GPIO14) is wired to U0RXD and drives it high, so input through the "UART" USB port only works with that pin floated (`pinctrl set 14 ip`). Decide: disconnect that wire, or float the pin.
 - kshell on top of the TTY (replaces the echo loop in `main.c`).
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices).
-- `src/README.md` is stale (console location, wiring).

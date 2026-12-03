@@ -1,0 +1,11 @@
+menu "Fortuna 7 TTY"
+
+config TTY_MIRROR
+    bool "Copy TTY traffic to the debug console"
+    default y
+    help
+        Log every chunk of bytes a TTY receives (<) or sends (>) on the
+        debug console (native USB, `make monitor`), as escaped text, so a
+        terminal session can be followed without being at the terminal.
+
+endmenu

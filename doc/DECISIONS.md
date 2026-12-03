@@ -13,3 +13,4 @@
 - **2026-12-03, User manual.** User documentation lives in the top-level `manual/`, apart from the design docs in `doc/`. Why: different readers.
 - **2026-12-03, Host unit tests.** Pure-C parts of the kernel are tested on the host with the system `cc` and plain `assert` (`make test`), no test framework. Why: fast, no new dependency.
 - **2026-12-03, Teaching.** The working agreement now asks Claude to teach ESP32 and OS concepts along the way. Why: learning is one of the project's goals.
+- **2026-12-03, TTY mirror.** The TTY core copies all traffic to the debug console as escaped log lines (`<` in, `>` out), behind `CONFIG_TTY_MIRROR` (default on). Why: the bench wiring stays as is (UART0 shared by the USB bridge and the video card), and this lets us see the card's terminal session from the USB port.

@@ -6,7 +6,9 @@
 #include "esp_log.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
 #include "tty_backend.h"
+#include "tty_escape.h"
 #include "tty_ldisc.h"
 #include "tty_queue.h"
 
@@ -27,11 +29,33 @@ struct tty {
 static tty_t ttys[TTY_COUNT];
 static bool initialized;
 
+#define MIRROR_CHUNK 64   // input bytes per log line
+#define WRITE_CHUNK  128  // output bytes per backend write (and log line)
+
+// Copy terminal traffic to the debug console as escaped text, one log line
+// per chunk: '<' came from the terminal, '>' went to it.
+static void mirror(const tty_t *tty, char direction, const char *bytes, size_t len)
+{
+#if CONFIG_TTY_MIRROR
+    char text[MIRROR_CHUNK * TTY_ESCAPE_MAX + 1];
+    while (len > 0) {
+        size_t used = tty_escape(text, sizeof text, bytes, len);
+        ESP_LOGI(TAG, "tty%d %c \"%s\"", tty->number, direction, text);
+        bytes += used;
+        len -= used;
+    }
+#else
+    (void)tty; (void)direction; (void)bytes; (void)len;
+#endif
+}
+
 // Raw output to the backend; the caller holds tty->lock.
 static void backend_write(tty_t *tty, const char *bytes, size_t len)
 {
-    if (tty->backend != NULL && len > 0)
-        tty->backend->write(tty->dev, bytes, len);
+    if (tty->backend == NULL || len == 0)
+        return;
+    mirror(tty, '>', bytes, len);
+    tty->backend->write(tty->dev, bytes, len);
 }
 
 static void ldisc_echo(void *ctx, const char *text, size_t len)
@@ -108,6 +132,7 @@ void tty_attach(tty_t *tty, const tty_backend_t *backend, void *dev)
 void tty_input(tty_t *tty, const char *bytes, size_t len)
 {
     xSemaphoreTake(tty->lock, portMAX_DELAY);
+    mirror(tty, '<', bytes, len);
     for (size_t i = 0; i < len; i++)
         tty_ldisc_input(&tty->ldisc, bytes[i]);
     xSemaphoreGive(tty->lock);
@@ -140,17 +165,22 @@ size_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout)
 
 size_t tty_write(tty_t *tty, const char *buf, size_t len)
 {
-    xSemaphoreTake(tty->lock, portMAX_DELAY);
     // Terminals need "\r\n" to start a new line; programs write "\n".
-    size_t start = 0;
+    // The translated text is gathered in chunks, so the backend (and the
+    // mirror) sees a few large writes instead of many small ones.
+    char chunk[WRITE_CHUNK];
+    size_t used = 0;
+    xSemaphoreTake(tty->lock, portMAX_DELAY);
     for (size_t i = 0; i < len; i++) {
-        if (buf[i] == '\n') {
-            backend_write(tty, buf + start, i - start);
-            backend_write(tty, "\r\n", 2);
-            start = i + 1;
+        if (used + 2 > sizeof chunk) {
+            backend_write(tty, chunk, used);
+            used = 0;
         }
+        if (buf[i] == '\n')
+            chunk[used++] = '\r';
+        chunk[used++] = buf[i];
     }
-    backend_write(tty, buf + start, len - start);
+    backend_write(tty, chunk, used);
     xSemaphoreGive(tty->lock);
     return len;
 }

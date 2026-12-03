@@ -1,9 +1,10 @@
-// Host unit tests for the TTY's line discipline and input queue.
+// Host unit tests for the TTY's line discipline, input queue and escaping.
 // Run with `make test` in src/.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "tty_escape.h"
 #include "tty_ldisc.h"
 #include "tty_queue.h"
 
@@ -212,6 +213,30 @@ static void test_queue_put_is_all_or_nothing(void)
     assert(tty_queue_count(&queue) == TTY_QUEUE_SIZE);
 }
 
+static void test_escape_shows_control_bytes(void)
+{
+    char out[64];
+    const char in[] = "\x1b[2J\r\n\t\a\b\"q\"\\ \x7f\xc3";
+    assert(tty_escape(out, sizeof out, in, sizeof in - 1) == sizeof in - 1);
+    CHECK_STR(out, "\\x1b[2J\\r\\n\\t\\a\\b\\\"q\\\"\\\\ \\x7f\\xc3");
+}
+
+static void test_escape_keeps_nul_bytes(void)
+{
+    char out[16];
+    assert(tty_escape(out, sizeof out, "a\0b", 3) == 3);
+    CHECK_STR(out, "a\\x00b");
+}
+
+static void test_escape_stops_before_a_byte_that_does_not_fit(void)
+{
+    char out[6];   // room for 5 characters
+    assert(tty_escape(out, sizeof out, "ab\x1b", 3) == 2);   // "\x1b" needs 4
+    CHECK_STR(out, "ab");
+    assert(tty_escape(out, sizeof out, "\x1b", 1) == 1);
+    CHECK_STR(out, "\\x1b");
+}
+
 int main(void)
 {
     test_line_is_held_until_enter();
@@ -230,6 +255,9 @@ int main(void)
     test_queue_long_line_over_several_reads();
     test_queue_wraps_around();
     test_queue_put_is_all_or_nothing();
+    test_escape_shows_control_bytes();
+    test_escape_keeps_nul_bytes();
+    test_escape_stops_before_a_byte_that_does_not_fit();
     printf("tty: all tests passed\n");
     return 0;
 }

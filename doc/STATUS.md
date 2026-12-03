@@ -7,9 +7,11 @@
 - Serial ports split, checked on the board: `printf` and ESP-IDF logs on native USB ("USB" port, `make monitor`); the terminal on UART0 ("UART" port, `make serial`), written directly with the UART driver. `main.c` clears the screen (ANSI) and prints "Hello World!" there.
 - TTY driver (`src/kernel/tty/`, first kernel module, its own ESP-IDF component): UART0 backend, canonical mode with echo/Backspace/Ctrl-U, raw mode. `main.c` echoes typed lines. Host tests pass (`make test`); checked on the board through the USB-serial bridge.
 - User manual started in `manual/`.
+- TTY mirror: all terminal traffic is logged on the debug console (`make monitor`), checked on the board.
 
 ## Next
 - Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows.
-- Bench wiring: the Pi's TXD (GPIO14) is wired to U0RXD and drives it high, so input through the "UART" USB port only works with that pin floated (`pinctrl set 14 ip`). Decide: disconnect that wire, or float the pin.
+- Bench wiring: the Pi's UART wires were removed; UART0 goes to the video card and, through the bridge, to the Pi over USB. `make uart` and the README's Pi-UART wiring table are now stale: remove them? (asked, no answer yet). Typing from the card and the bridge at once won't work (both drive GPIO44).
+- Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
 - kshell on top of the TTY (replaces the echo loop in `main.c`).
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices).

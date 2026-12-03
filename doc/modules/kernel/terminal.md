@@ -11,8 +11,10 @@ User-facing description: [manual/terminal.md](../../../manual/terminal.md).
 Three layers:
 
 1. **Backend**: moves bytes. Ops table `tty_backend_t { name, write }`; it pushes received bytes up with `tty_input()`. Only `tty_uart.c` (UART0, 115200 8N1, an RX task at priority 5) exists. Private interface in `tty_backend.h`.
-2. **Core + line discipline**: one `struct tty` per terminal. `tty_ldisc.c` (pure C) does canonical-mode editing (Enter, Backspace/DEL, Ctrl-U, escape sequences dropped) and echo; `tty_queue.c` (pure C) is the 1 KiB input ring. `tty.c` adds locking: one mutex for state and output, one so a single reader waits at a time, and a binary semaphore that wakes the reader.
+2. **Core + line discipline**: one `struct tty` per terminal. `tty_ldisc.c` (pure C) does canonical-mode editing (Enter, Backspace/DEL, Ctrl-U, escape sequences dropped) and echo; `tty_queue.c` (pure C) is the 1 KiB input ring. `tty_write` sends output in chunks of up to 128 bytes. `tty.c` adds locking: one mutex for state and output, one so a single reader waits at a time, and a binary semaphore that wakes the reader.
 3. **Public API** (`include/tty.h`): `tty_init`, `tty_get(number)`, `tty_read(tty, buf, len, timeout)`, `tty_write`, `tty_set_mode`/`tty_get_mode` with `TTY_CANONICAL | TTY_ECHO` (default both). Later, syscalls map file descriptors 0/1/2 onto it.
+
+**Mirror** (`CONFIG_TTY_MIRROR`, `menuconfig` → Fortuna 7 TTY, on by default): every chunk a TTY receives (`<`) or sends (`>`) is logged on the debug console as escaped text, e.g. `tty0 < "hi\x7f!\r"`. It lives in the core (`mirror()` in `tty.c`, escaping in `tty_escape.c`), so it covers every backend. Why: follow a terminal session (e.g. the video card's) from the USB port without being at the terminal.
 
 Not in the TTY: ANSI escape interpretation (the terminal emulator at the far end does it), job control and signals, keyboard/mouse in GUI or games mode.
 
@@ -22,6 +24,8 @@ Tests: `make test` in `src/` runs the line discipline and queue tests on the hos
 
 - See `doc/OPEN_QUESTIONS.md` for the provisional input-handling choices.
 - Ctrl-C (interrupt) and Ctrl-D (end of file) once processes exist.
+- A kshell command to turn the mirror on and off at runtime.
+- The video card's TX and the USB bridge both drive U0RXD (GPIO44): typing from both at once can't work. Wiring kept as is for now; options were a separate UART for the card (UART1) or typing from one side at a time.
 - Line history and arrow-key editing: a readline-style library for the shell, not the TTY.
 
 Related: [kshell](kshell.md) and [shell](../apps/shell.md) (both talk to the terminal), [drivers](drivers.md) (graphics card), [GUI](../apps/gui.md).

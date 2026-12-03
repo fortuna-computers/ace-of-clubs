@@ -112,7 +112,7 @@ HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
 test:
 	mkdir -p $(HOST_BUILD)
 	cc $(HOST_CFLAGS) -I kernel/tty -o $(HOST_BUILD)/test_tty \
-	    kernel/tty/test/test_tty.c kernel/tty/tty_ldisc.c kernel/tty/tty_queue.c
+	    kernel/tty/test/test_tty.c kernel/tty/tty_escape.c kernel/tty/tty_ldisc.c kernel/tty/tty_queue.c
 	$(HOST_BUILD)/test_tty
 
 # Hard reset through the native USB's reset control; nothing is written.

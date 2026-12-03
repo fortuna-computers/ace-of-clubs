@@ -29,6 +29,10 @@ The DevKit has two USB ports; plug both into the Pi:
 The boot ROM prints a few lines on UART0 at reset; the firmware clears the
 screen right after.
 
+Everything the terminal sends and receives is also logged on the debug
+console, as escaped text (`tty0 < "hi\r"` in, `tty0 > "hi\r\n"` out).
+Turn it off in `make menuconfig` → Fortuna 7 TTY.
+
 To use `make uart` instead of the UART port, wire UART0 to the Pi's UART
 (`/dev/serial0`):
 

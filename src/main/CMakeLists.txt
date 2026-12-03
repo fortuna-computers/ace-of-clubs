@@ -1,4 +1,5 @@
-# Only main.c exists so far, but every ESP-IDF component the design needs is
+# main.c only boots the kernel; kernel modules are components in kernel/
+# (added by the top CMakeLists.txt). Every ESP-IDF component the design needs is
 # linked now (see doc/design.md, hardware table), so kernel code can use them
 # without touching the build:
 #   freertos, esp_psram            kernel core, 8 MB PSRAM
@@ -13,6 +14,7 @@
 #   esp_event, nvs_flash           networking (Wi-Fi keeps calibration in NVS)
 idf_component_register(SRCS "main.c"
                        INCLUDE_DIRS "."
+                       REQUIRES tty
                        PRIV_REQUIRES freertos esp_psram
                                      vfs fatfs sdmmc esp_driver_sdspi
                                      esp_driver_spi esp_driver_i2s

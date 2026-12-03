@@ -55,5 +55,5 @@ Boot: during early development the computer boots to kshell on the serial termin
 
 Module-specific open questions live in each module's file.
 
-- [ ] Directory names for the OS components.
+- [x] Directory names for the OS components: `src/kernel/<module>/`, each an ESP-IDF component (apps will go in `src/apps/<app>/`). See DECISIONS.md.
 - [ ] Which other ESP32 models to support.

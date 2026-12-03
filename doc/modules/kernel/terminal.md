@@ -1,8 +1,27 @@
 # Terminal and input
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
+User-facing description: [manual/terminal.md](../../../manual/terminal.md).
 
 - The kernel provides an abstract terminal, like a Linux TTY. At first it is UART0 (the DevKit's "UART" USB port, `make serial`); debug logs go elsewhere, to the native USB console (`make monitor`); later it can be a virtual console (Alt+F1 / Alt+F2) or an xterm-like GUI window.
 - Input depends on the video mode: in serial terminal mode it is bytes on UART RX; in GUI mode, keyboard and mouse events arrive over SPI and go straight to the GUI application; in games mode (tentative) they go straight to the game.
+
+## TTY driver (`src/kernel/tty/`)
+
+Three layers:
+
+1. **Backend**: moves bytes. Ops table `tty_backend_t { name, write }`; it pushes received bytes up with `tty_input()`. Only `tty_uart.c` (UART0, 115200 8N1, an RX task at priority 5) exists. Private interface in `tty_backend.h`.
+2. **Core + line discipline**: one `struct tty` per terminal. `tty_ldisc.c` (pure C) does canonical-mode editing (Enter, Backspace/DEL, Ctrl-U, escape sequences dropped) and echo; `tty_queue.c` (pure C) is the 1 KiB input ring. `tty.c` adds locking: one mutex for state and output, one so a single reader waits at a time, and a binary semaphore that wakes the reader.
+3. **Public API** (`include/tty.h`): `tty_init`, `tty_get(number)`, `tty_read(tty, buf, len, timeout)`, `tty_write`, `tty_set_mode`/`tty_get_mode` with `TTY_CANONICAL | TTY_ECHO` (default both). Later, syscalls map file descriptors 0/1/2 onto it.
+
+Not in the TTY: ANSI escape interpretation (the terminal emulator at the far end does it), job control and signals, keyboard/mouse in GUI or games mode.
+
+Tests: `make test` in `src/` runs the line discipline and queue tests on the host.
+
+## Open questions
+
+- See `doc/OPEN_QUESTIONS.md` for the provisional input-handling choices.
+- Ctrl-C (interrupt) and Ctrl-D (end of file) once processes exist.
+- Line history and arrow-key editing: a readline-style library for the shell, not the TTY.
 
 Related: [kshell](kshell.md) and [shell](../apps/shell.md) (both talk to the terminal), [drivers](drivers.md) (graphics card), [GUI](../apps/gui.md).

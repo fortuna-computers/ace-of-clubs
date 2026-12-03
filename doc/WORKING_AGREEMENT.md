@@ -14,6 +14,12 @@ Hobby projects. Working with Claude has two goals:
 - Proactively suggest Claude Code improvements: when to `/clear`, when a cheaper model or
   lower effort is enough, when something should become a skill or slash command.
 
+## Teaching
+- Use our conversations and my requests as chances to teach me the domain behind the work
+  (e.g. for an OS project: ESP32 hardware/ESP-IDF and operating-system concepts).
+- Keep it short and tied to the task at hand: name the concept, explain it in a few lines,
+  and say how it shows up in our code. Point to where I can read more when it's worth it.
+
 ## Iterative process
 - Work iteratively: make something work first, refine later.
 - For every important request, interview me **one question at a time** before acting.

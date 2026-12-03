@@ -16,10 +16,11 @@ Project-specific notes on the agreement:
 - `doc/DECISIONS.md`: settled decisions. Check it before reopening a topic.
 - `doc/design.md`: overall design and the **module index**.
 - `doc/modules/kernel/*.md`, `doc/modules/apps/*.md`: one file per module, with its details and open design questions.
-- `doc/OPEN_QUESTIONS.md`: provisional choices made in code/tests (create it when the first one comes up).
+- `doc/OPEN_QUESTIONS.md`: provisional choices made in code/tests.
+- `manual/`: the user manual (how to use the computer), separate from the design docs. Update it when user-visible behavior changes.
 
 To save context, read only the module files relevant to the current task, not the whole `doc/modules/` tree. When a module's design changes, update its file. Update `design.md` only if the overall picture or the module list changes.
 
 ## Status
 
-Firmware lives in `src/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source src/load-esp32.sh`, then `make` in `src/`). It only prints "Hello World!" so far. Ask before adding any new tool or dependency.
+Firmware lives in `src/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source src/load-esp32.sh`, then `make` in `src/`). Kernel modules are ESP-IDF components in `src/kernel/<module>/`; `make test` runs host unit tests. See `doc/STATUS.md` for progress. Ask before adding any new tool or dependency.

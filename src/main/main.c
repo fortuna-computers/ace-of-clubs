@@ -1,48 +1,29 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "driver/uart.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "soc/uart_pins.h"
+#include "esp_err.h"
+#include "tty.h"
 
-// The computer's terminal: UART0, on the DevKit's "UART" port (USB-serial
-// bridge). printf and ESP-IDF logs go to the console on the "USB" port.
-#define TERMINAL_UART      UART_NUM_0
-#define TERMINAL_BAUD      115200
-#define TERMINAL_RX_BUFFER 256
-
-static void terminal_init(void)
+static void say(tty_t *tty, const char *text)
 {
-    const uart_config_t config = {
-        .baud_rate = TERMINAL_BAUD,
-        .data_bits = UART_DATA_8_BITS,
-        .parity = UART_PARITY_DISABLE,
-        .stop_bits = UART_STOP_BITS_1,
-        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .source_clk = UART_SCLK_DEFAULT,
-    };
-    ESP_ERROR_CHECK(uart_param_config(TERMINAL_UART, &config));
-    // Only a UART console would route UART0 to its pins for us.
-    ESP_ERROR_CHECK(uart_set_pin(TERMINAL_UART, U0TXD_GPIO_NUM, U0RXD_GPIO_NUM,
-                                 UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
-    ESP_ERROR_CHECK(uart_driver_install(TERMINAL_UART, TERMINAL_RX_BUFFER, 0, 0, NULL, 0));
+    tty_write(tty, text, strlen(text));
 }
 
-static void terminal_write(const char *text)
-{
-    uart_write_bytes(TERMINAL_UART, text, strlen(text));
-}
-
+// Until kshell exists: echo each line typed on the serial terminal.
 void app_main(void)
 {
-    terminal_init();
-    printf("Terminal on UART0 at %d baud\n", TERMINAL_BAUD);
+    ESP_ERROR_CHECK(tty_init());
+    tty_t *tty = tty_get(TTY_UART);
 
     // Clear the screen and home the cursor, hiding the boot ROM's lines.
-    terminal_write("\033[2J\033[H");
-    terminal_write("Hello World!\r\n");
+    say(tty, "\033[2J\033[H");
+    say(tty, "Fortuna 7\n");
 
-    for (;;)
-        vTaskDelay(portMAX_DELAY);
+    char line[128];
+    for (;;) {
+        say(tty, "> ");
+        size_t n = tty_read(tty, line, sizeof line, portMAX_DELAY);
+        say(tty, "you typed: ");
+        tty_write(tty, line, n);
+    }
 }

@@ -1,0 +1,81 @@
+// UART backend: the serial terminal on UART0, the DevKit's "UART" port
+// (USB-serial bridge). A task waits for received bytes and feeds the TTY.
+#include "driver/uart.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "soc/uart_pins.h"
+#include "tty_backend.h"
+
+#define UART_PORT       UART_NUM_0
+#define UART_BAUD       115200
+#define UART_RX_BUFFER  256
+#define RX_CHUNK        64
+#define RX_TASK_STACK   3072
+#define RX_TASK_PRIO    5   // above app tasks (1), so typing feels instant
+
+static const char *TAG = "tty_uart";
+
+static void uart_write(void *dev, const char *bytes, size_t len)
+{
+    (void)dev;
+    uart_write_bytes(UART_PORT, bytes, len);
+}
+
+static const tty_backend_t uart_backend = { "UART0", uart_write };
+
+static void rx_task(void *arg)
+{
+    tty_t *tty = arg;
+    char buf[RX_CHUNK];
+    for (;;) {
+        // Block for the first byte, then take whatever else has arrived,
+        // so a paste is handled in one go.
+        int n = uart_read_bytes(UART_PORT, buf, 1, portMAX_DELAY);
+        if (n < 0) {
+            ESP_LOGE(TAG, "uart_read_bytes failed");
+            continue;
+        }
+        size_t waiting = 0;
+        uart_get_buffered_data_len(UART_PORT, &waiting);
+        if (n == 1 && waiting > 0) {
+            size_t more = waiting < RX_CHUNK - 1 ? waiting : RX_CHUNK - 1;
+            int m = uart_read_bytes(UART_PORT, buf + 1, more, 0);
+            if (m > 0)
+                n += m;
+        }
+        tty_input(tty, buf, n);
+    }
+}
+
+esp_err_t tty_uart_start(tty_t *tty)
+{
+    const uart_config_t config = {
+        .baud_rate = UART_BAUD,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_DEFAULT,
+    };
+    esp_err_t err = uart_param_config(UART_PORT, &config);
+    // Only a UART console would route UART0 to its pins for us.
+    if (err == ESP_OK)
+        err = uart_set_pin(UART_PORT, U0TXD_GPIO_NUM, U0RXD_GPIO_NUM,
+                           UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    if (err == ESP_OK)
+        err = uart_driver_install(UART_PORT, UART_RX_BUFFER, 0, 0, NULL, 0);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "UART0 setup failed: %s", esp_err_to_name(err));
+        return err;
+    }
+
+    tty_attach(tty, &uart_backend, NULL);
+    if (xTaskCreate(rx_task, "tty_uart_rx", RX_TASK_STACK, tty,
+                    RX_TASK_PRIO, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "cannot create the RX task");
+        return ESP_ERR_NO_MEM;
+    }
+    ESP_LOGI(TAG, "UART0 at %d baud, 8N1", UART_BAUD);
+    return ESP_OK;
+}

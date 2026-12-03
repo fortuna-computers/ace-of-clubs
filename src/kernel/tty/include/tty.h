@@ -1,0 +1,44 @@
+// TTY: the kernel's abstract terminal, like a Unix TTY.
+//
+// A TTY sits between programs (kshell, the shell, later file descriptors)
+// and a backend that moves bytes (UART0 now; later the graphics card's
+// virtual consoles or a GUI window). In canonical mode it edits the input
+// line itself and read() returns whole lines; in raw mode bytes pass through.
+#pragma once
+
+#include <stddef.h>
+
+#include "esp_err.h"
+#include "freertos/FreeRTOS.h"
+
+// TTY numbers.
+#define TTY_UART  0   // serial terminal on UART0, the DevKit's "UART" port
+#define TTY_COUNT 1
+
+// Mode flags for tty_set_mode().
+#define TTY_CANONICAL (1u << 0)   // line editing; read() returns whole lines
+#define TTY_ECHO      (1u << 1)   // echo typed input back to the terminal
+#define TTY_DEFAULT_MODE (TTY_CANONICAL | TTY_ECHO)
+
+typedef struct tty tty_t;
+
+// Set up every TTY and start its backend. Call once at boot.
+esp_err_t tty_init(void);
+
+// The TTY with the given number, or NULL (logged) if there is none.
+tty_t *tty_get(int number);
+
+// Read up to len bytes into buf. Blocks until input is available or the
+// timeout (in ticks; portMAX_DELAY waits forever) runs out. In canonical
+// mode it returns at most one line, '\n' included; a line longer than len
+// is returned over several reads. Returns the number of bytes read, 0 on
+// timeout.
+size_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout);
+
+// Write len bytes. '\n' is sent as "\r\n". Returns len.
+size_t tty_write(tty_t *tty, const char *buf, size_t len);
+
+// Change the mode (TTY_* flags). Switching canonical mode off hands any
+// half-typed line to readers as it is. ESP_ERR_INVALID_ARG on unknown flags.
+esp_err_t tty_set_mode(tty_t *tty, unsigned mode);
+unsigned tty_get_mode(const tty_t *tty);

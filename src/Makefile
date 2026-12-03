@@ -16,6 +16,7 @@
 #   make run         flash, then open the monitor
 #   make menuconfig  edit the ESP-IDF configuration for $(TARGET)
 #   make size        show memory usage
+#   make test        run the host unit tests (no board, no ESP-IDF needed)
 #   make reset       restart the firmware
 #   make erase       erase the whole flash
 #   make clean       remove build/$(TARGET)
@@ -70,7 +71,7 @@ IDF          = ESPBAUD=$(FLASH_BAUD) idf.py -B $(BUILD_DIR) \
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial uart run monitor menuconfig size reset erase clean distclean
+.PHONY: idf-env all check flash serial uart run monitor menuconfig size test reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -103,6 +104,16 @@ menuconfig: idf-env
 
 size: idf-env
 	$(IDF) size
+
+# Unit tests for the pure-C parts of the kernel, built for this machine.
+HOST_BUILD   = build/host
+HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
+
+test:
+	mkdir -p $(HOST_BUILD)
+	cc $(HOST_CFLAGS) -I kernel/tty -o $(HOST_BUILD)/test_tty \
+	    kernel/tty/test/test_tty.c kernel/tty/tty_ldisc.c kernel/tty/tty_queue.c
+	$(HOST_BUILD)/test_tty
 
 # Hard reset through the native USB's reset control; nothing is written.
 reset: idf-env

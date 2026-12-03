@@ -10,7 +10,6 @@
 #   make check       verify the Pi can talk to the chip (reads its ID, writes nothing)
 #   make flash       flash over the "USB" port (native USB)
 #   make serial      computer's terminal: UART0 on the "UART" port (USB-serial bridge)
-#   make uart        computer's terminal: UART0 through the Pi's UART pins (GPIO14/15)
 #   make monitor     debug console on the "USB" port: ESP-IDF monitor, decodes
 #                    crash backtraces (Ctrl-] exits)
 #   make run         flash, then open the monitor
@@ -50,12 +49,6 @@ FLASH_BAUD   = 460800
 BAUD         = 115200
 SERIAL_TERMINAL = picocom -b $(BAUD) $(UART_PORT)
 
-# --- Pi UART ---------------------------------------------------------------
-# `make uart` talks to the chip's UART0 through the Pi's own UART
-# (TXD = GPIO14, RXD = GPIO15), instead of the "UART" USB port.
-UART_DEV     = /dev/serial0
-UART_TERMINAL = picocom -b $(BAUD) $(UART_DEV)
-
 # --- ESP-IDF ---------------------------------------------------------------
 # The ESP-IDF environment (idf.py, esptool, the toolchain) is loaded once per
 # shell with `source load-esp32.sh`; undo it with `source unload-esp32.sh`.
@@ -71,7 +64,7 @@ IDF          = ESPBAUD=$(FLASH_BAUD) idf.py -B $(BUILD_DIR) \
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial uart run monitor menuconfig size test reset erase clean distclean
+.PHONY: idf-env all check flash serial run monitor menuconfig size test reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -90,9 +83,6 @@ flash: idf-env
 
 serial:
 	$(SERIAL_TERMINAL)
-
-uart:
-	$(UART_TERMINAL)
 
 run: flash monitor
 

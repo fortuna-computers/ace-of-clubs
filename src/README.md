@@ -33,20 +33,19 @@ Everything the terminal sends and receives is also logged on the debug
 console, as escaped text (`tty0 < "hi\r"` in, `tty0 > "hi\r\n"` out).
 Turn it off in `make menuconfig` → Fortuna 7 TTY.
 
-To use `make uart` instead of the UART port, wire UART0 to the Pi's UART
-(`/dev/serial0`):
+UART0's pins also go to the video card (Fortuna Graphics Card), its terminal
+in serial-terminal mode:
 
-| ESP32-S3 DevKit    | Raspberry Pi          |
-|--------------------|-----------------------|
-| GPIO43 (U0TXD)     | GPIO15 (RXD) / pin 10 |
-| GPIO44 (U0RXD)     | GPIO14 (TXD) / pin 8  |
-| GND                | GND                   |
+| ESP32-S3 DevKit    | Video card |
+|--------------------|------------|
+| GPIO43 (U0TXD)     | RX         |
+| GPIO44 (U0RXD)     | TX         |
+| GND                | GND        |
 
-These pins are shared with the USB-serial bridge. A UART transmitter drives
-its line all the time (high when idle), so the Pi's TXD on GPIO44 blocks
-typing through the UART USB port: input from `make serial` only gets through
-with the Pi's pin floated (`pinctrl set 14 ip`; back with `pinctrl set 14 a5`)
-or the wire removed. Output (GPIO43) can go to both at once.
+These pins are shared with the USB-serial bridge. The ESP32's output
+(GPIO43) reaches both. Its input (GPIO44) has two transmitters, the card and
+the bridge, and a UART transmitter drives its line all the time (high when
+idle): type from only one side at a time.
 
 ## One-time Pi setup
 
@@ -78,8 +77,8 @@ make flash                # ... as many commands as you like
 source unload-esp32.sh    # optional: restore the shell's previous environment
 ```
 
-`make` targets that need ESP-IDF (everything except `serial`, `uart`, `test`,
-`clean` and `distclean`) stop with a reminder if the environment is not loaded. The
+`make` targets that need ESP-IDF (everything except `serial`, `test`, `clean`
+and `distclean`) stop with a reminder if the environment is not loaded. The
 scripts must be *sourced*, not executed. If ESP-IDF lives somewhere else, set
 `IDF_PATH` before sourcing `load-esp32.sh`.
 
@@ -93,7 +92,6 @@ make check      # verify the Pi can talk to the chip (reads its ID)
 make test       # host unit tests (no board, no ESP-IDF needed)
 make flash      # program over the USB port
 make serial     # the computer's terminal, on the UART port (Ctrl-A Ctrl-X to exit)
-make uart       # the computer's terminal, on the Pi's UART pins (see Wiring)
 make monitor    # debug console on the USB port, decodes crash backtraces (Ctrl-] to exit)
 make run        # flash + monitor
 make menuconfig # change the ESP-IDF configuration

@@ -11,7 +11,7 @@
 
 ## Next
 - Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows.
-- Bench wiring: the Pi's UART wires were removed; UART0 goes to the video card and, through the bridge, to the Pi over USB. `make uart` and the README's Pi-UART wiring table are now stale: remove them? (asked, no answer yet). Typing from the card and the bridge at once won't work (both drive GPIO44).
+- Bench wiring: the Pi's UART wires were removed; UART0 goes to the video card and, through the bridge, to the Pi over USB. `make uart` removed. Typing from the card and the bridge at once won't work (both drive GPIO44).
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
 - kshell on top of the TTY (replaces the echo loop in `main.c`).
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices).

@@ -22,4 +22,4 @@ To save context, read only the module files relevant to the current task, not th
 
 ## Status
 
-No code yet: design phase only. Toolchain/build system not chosen yet (ask before adding any).
+Firmware lives in `src/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source src/load-esp32.sh`, then `make` in `src/`). It only prints "Hello World!" so far. Ask before adding any new tool or dependency.

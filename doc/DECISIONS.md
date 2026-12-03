@@ -6,4 +6,5 @@
 - **2026-12-03, Working agreement loading.** CLAUDE.md imports `@doc/WORKING_AGREEMENT.md`. Why: keeps the agreement versioned with the project and always in context.
 - **2026-12-03, Toolchain.** ESP-IDF v6.1.1 (CMake/Ninja via `idf.py`), wrapped by the bench Makefile in `src/`. Why: official SDK; the template was already in use on the bench.
 - **2026-12-03, ESP-IDF components.** One `main` component for now, with every ESP-IDF component the hardware needs (SD/FAT, SPI, I2S, I2C, UART, GPIO, Wi-Fi/lwIP, PSRAM) in its PRIV_REQUIRES. Per-module component directories come later. Why: the build is ready for kernel work without choosing the directory layout yet.
-- **2026-12-03, Target config.** esp32s3, 16 MB flash, 8 MB octal PSRAM in the malloc heap, console on UART0 at 115200. Why: matches the N16R8 DevKit and the plan to boot to kshell over UART.
+- **2026-12-03, Target config.** esp32s3, 16 MB flash, 8 MB octal PSRAM in the malloc heap. Why: matches the N16R8 DevKit.
+- **2026-12-03, Serial ports.** UART0 (DevKit "UART" port, through the USB-serial bridge) is the computer's serial terminal (kshell). The ESP-IDF console (logs, printf, panics) goes to native USB-Serial-JTAG (the "USB" port), which is also used for flashing. Why: debug output never mixes with the terminal. Caveat: the boot ROM still prints a few lines on UART0 at reset.

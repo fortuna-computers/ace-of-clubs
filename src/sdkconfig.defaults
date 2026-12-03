@@ -8,7 +8,8 @@ CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_USE_MALLOC=y
 
-# Console (and, later, kshell) on UART0, which the DevKit's USB-serial bridge
-# carries on its "UART" USB port. Same baud rate as the boot ROM.
-CONFIG_ESP_CONSOLE_UART_DEFAULT=y
-CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+# Console (ESP_LOGx, printf, panics) on the chip's native USB, the DevKit's
+# "USB" port (USB-Serial-JTAG). This keeps UART0, on the "UART" port through
+# the USB-serial bridge, free for the computer's own serial terminal (kshell).
+# The boot ROM still prints a few lines on UART0 at reset.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

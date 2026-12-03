@@ -9,11 +9,11 @@
 #   make             build build/$(TARGET)/fortuna7.bin
 #   make check       verify the Pi can talk to the chip (reads its ID, writes nothing)
 #   make flash       flash over the "USB" port (native USB)
-#   make log         debug console on the "USB" port (picocom, Ctrl-A Ctrl-X exits)
 #   make serial      computer's terminal: UART0 on the "UART" port (USB-serial bridge)
 #   make uart        computer's terminal: UART0 through the Pi's UART pins (GPIO14/15)
-#   make run         flash, then open the debug console
-#   make monitor     debug console with ESP-IDF monitor: decodes crash backtraces (Ctrl-] exits)
+#   make monitor     debug console on the "USB" port: ESP-IDF monitor, decodes
+#                    crash backtraces (Ctrl-] exits)
+#   make run         flash, then open the monitor
 #   make menuconfig  edit the ESP-IDF configuration for $(TARGET)
 #   make size        show memory usage
 #   make reset       restart the firmware
@@ -47,7 +47,6 @@ UART_PORT    = $(or $(firstword $(wildcard $(UART_GLOBS))),/dev/ttyUSB0)
 FLASH_BAUD   = 460800
 # UART0 baud rate, set by the firmware. USB-Serial-JTAG ignores the baud rate.
 BAUD         = 115200
-LOG_TERMINAL = picocom $(PORT)
 SERIAL_TERMINAL = picocom -b $(BAUD) $(UART_PORT)
 
 # --- Pi UART ---------------------------------------------------------------
@@ -71,7 +70,7 @@ IDF          = ESPBAUD=$(FLASH_BAUD) idf.py -B $(BUILD_DIR) \
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash log serial uart run monitor menuconfig size reset erase clean distclean
+.PHONY: idf-env all check flash serial uart run monitor menuconfig size reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -88,16 +87,13 @@ check: idf-env
 flash: idf-env
 	$(IDF) flash
 
-log:
-	$(LOG_TERMINAL)
-
 serial:
 	$(SERIAL_TERMINAL)
 
 uart:
 	$(UART_TERMINAL)
 
-run: flash log
+run: flash monitor
 
 monitor: idf-env
 	$(IDF) monitor

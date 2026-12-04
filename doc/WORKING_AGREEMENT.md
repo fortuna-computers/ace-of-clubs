@@ -24,8 +24,8 @@ Hobby projects. Working with Claude has two goals:
 - Work iteratively: make something work first, refine later.
 - For every important request, interview me **one question at a time** before acting.
 - Each interview question starts with a short background: what the thing is and why it's being asked.
-- Exception (to save tokens): for minor choices, group 2–3 closely related questions in one turn.
-  Major decisions (interfaces, structure, infrastructure) stay one at a time.
+- Exception (to save tokens): for minor and medium choices, group 2–3 related questions in one
+  turn. Only major decisions (interfaces, structure, infrastructure) stay one at a time.
 - Prefer asking me over deciding yourself on anything major.
 - When the interview is over, say so explicitly (e.g. "No more questions — starting development
   now.") before starting the work, so I know I can step away.

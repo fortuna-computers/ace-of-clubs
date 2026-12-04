@@ -7,6 +7,9 @@
 # First, once per shell:  source load-esp32.sh   (undo: source unload-esp32.sh)
 #
 #   make             build build/$(TARGET)/ace-of-clubs.bin
+#                    (build and flash print only warnings, errors and the
+#                    summary; the full log is in build/$(TARGET)/idf.log;
+#                    V=1 prints everything)
 #   make check       verify the Pi can talk to the chip (reads its ID, writes nothing)
 #   make flash       flash over the "USB" port (native USB)
 #   make serial      computer's terminal: UART0 on the "UART" port (USB-serial bridge)
@@ -62,6 +65,21 @@ IDF          = ESPBAUD=$(FLASH_BAUD) idf.py -B $(BUILD_DIR) \
                -D IDF_TARGET=$(TARGET) -D SDKCONFIG=$(BUILD_DIR)/sdkconfig \
                -p $(PORT)
 
+# Build and flash are quiet by default: the full idf.py output goes to
+# $(IDF_LOG) and only the lines worth reading are shown. `make V=1` shows all.
+# (Plain sh has no pipefail, hence the log file and the saved exit status.)
+IDF_LOG      = $(BUILD_DIR)/idf.log
+IDF_SHOW     = warning:|error:|Error|FAILED|binary size|Wrote |Hash of data|Hard resetting
+ifeq ($(V),1)
+quiet_idf    = $(IDF) $(1)
+else
+quiet_idf    = @mkdir -p $(BUILD_DIR); \
+               $(IDF) $(1) > $(IDF_LOG) 2>&1; status=$$?; \
+               grep -E '$(IDF_SHOW)' $(IDF_LOG) | tail -n 40; \
+               if [ $$status -ne 0 ]; then echo "idf.py $(1) failed; full log: $(IDF_LOG)" >&2; \
+               else echo "idf.py $(1) OK (full log: $(IDF_LOG))"; fi; exit $$status
+endif
+
 # ---------------------------------------------------------------------------
 
 .DEFAULT_GOAL := all
@@ -73,7 +91,7 @@ idf-env:
 	    echo "The ESP32 environment is not loaded. Run:  source load-esp32.sh" >&2; exit 1; }
 
 all: idf-env
-	$(IDF) build
+	$(call quiet_idf,build)
 
 # Talk to the chip without writing anything: esptool resets it into the
 # bootloader and reads the chip type and MAC; fails if there is no answer.
@@ -81,7 +99,7 @@ check: idf-env
 	esptool -p $(PORT) chip-id
 
 flash: idf-env
-	$(IDF) flash
+	$(call quiet_idf,flash)
 
 serial:
 	$(SERIAL_TERMINAL)

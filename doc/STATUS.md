@@ -12,10 +12,14 @@
 - kshell command history: Up/Down recall earlier commands (`kshell_line.c`, own line editor in raw TTY mode). Host tests pass; checked on the board.
 - SD card: pins decided (SPI3, GPIO 4–7, 15–17), `tty` moved to `src/kernel/drivers/`, SD block driver in `src/kernel/drivers/sd/` (start, info, read sectors), kshell `sd` and `sdr`. Checked on the board (16 GB SDHC card) through the Pi's UART (`/dev/serial0`).
 
+- File system (`src/kernel/fs/`): drive letters dropped for Unix-style VFS mount points. SD FAT partitions mount read-only at boot as `/sd`, `/sd2`...; `sd_write()` added; kshell `ls`, `cat`, `catb`, `cd`, `pwd`, `mount`, `eject`, `format`. Host tests pass; checked on the board through the USB bridge (16 GB card), except `format`.
+
 ## Next
-- SD card, next step: FatFs on top of `sd.h` (needs `sd_write()`), mount, kshell `dir`/`type`. Not yet checked: `sd` with no card in the slot.
-- Bench: the Pi's UART is wired to the board's TX/RX again (README still says it's gone); typing through the USB bridge got no answer in this session. Decide the wiring and bring back `make uart` if it stays.
-- Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows.
+- Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.
+- ROM disk `/rom`: custom partition table, FAT image built from a folder (`fatfs_create_rawflash_image`), mounted read-only (`esp_vfs_fat_spiflash_mount_ro`). Raise `CONFIG_FATFS_VOLUME_COUNT` to 5.
+- Writable SD mounts (and a root `/` VFS entry listing the mount points, if programs need it).
+- Bench: this session the USB bridge (CH340, `make serial`) worked and the Pi's UART (`/dev/serial0`) got nothing either way — the opposite of last session. Decide the wiring and bring back `make uart` if it stays.
+- Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows (together with `/rom`).
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
 - kshell: more inspection commands (heap, tasks); Ctrl-C to stop long output.
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

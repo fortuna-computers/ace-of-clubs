@@ -142,20 +142,39 @@ esp_err_t sd_info(sd_info_t *info)
     return ESP_OK;
 }
 
-esp_err_t sd_read(uint32_t sector, void *buf, size_t count)
+// Checks shared by sd_read and sd_write: card started, sectors on the card.
+static esp_err_t check_access(const char *what, uint32_t sector, size_t count)
 {
     if (!started)
         return ESP_ERR_INVALID_STATE;
-    if (count == 0)
-        return ESP_OK;
     if ((uint64_t)sector + count > (uint64_t)card.csd.capacity) {
-        ESP_LOGE(TAG, "read of %u sectors at %lu runs past the card's %lu sectors",
+        ESP_LOGE(TAG, "%s of %u sectors at %lu runs past the card's %lu sectors", what,
                  (unsigned)count, (unsigned long)sector, (unsigned long)card.csd.capacity);
         return ESP_ERR_INVALID_SIZE;
     }
-    esp_err_t err = sdmmc_read_sectors(&card, buf, sector, count);
+    return ESP_OK;
+}
+
+esp_err_t sd_read(uint32_t sector, void *buf, size_t count)
+{
+    esp_err_t err = check_access("read", sector, count);
+    if (err != ESP_OK || count == 0)
+        return err;
+    err = sdmmc_read_sectors(&card, buf, sector, count);
     if (err != ESP_OK)
         ESP_LOGE(TAG, "read of %u sectors at %lu failed: %s", (unsigned)count,
+                 (unsigned long)sector, esp_err_to_name(err));
+    return err;
+}
+
+esp_err_t sd_write(uint32_t sector, const void *buf, size_t count)
+{
+    esp_err_t err = check_access("write", sector, count);
+    if (err != ESP_OK || count == 0)
+        return err;
+    err = sdmmc_write_sectors(&card, buf, sector, count);
+    if (err != ESP_OK)
+        ESP_LOGE(TAG, "write of %u sectors at %lu failed: %s", (unsigned)count,
                  (unsigned long)sector, esp_err_to_name(err));
     return err;
 }

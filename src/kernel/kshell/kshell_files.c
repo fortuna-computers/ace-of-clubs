@@ -1,0 +1,322 @@
+// kshell's file commands: ls, cat, catb, cd, pwd, mount, eject, format.
+// Files are reached through the VFS with plain libc calls; the fs module
+// only mounts and formats the card.
+#include "kshell_files.h"
+
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+
+#include "fs.h"
+#include "kshell_format.h"
+#include "kshell_path.h"
+#include "sd.h"
+
+// kshell's current directory. "/" is not a real directory (the VFS has no
+// root); kshell shows the mount points there.
+static char cwd[KSHELL_PATH_MAX] = "/";
+
+// Resolve a command's path argument (NULL: the current directory) into
+// out, or print why it can't be.
+static bool resolve(tty_t *tty, const char *cmd, const char *arg, char *out)
+{
+    if (kshell_path_resolve(cwd, arg != NULL ? arg : "", out, KSHELL_PATH_MAX))
+        return true;
+    kshell_print(tty, "%s: path too long (at most %d characters)\n", cmd, KSHELL_PATH_MAX - 1);
+    return false;
+}
+
+static bool is_directory(const char *path)
+{
+    if (strcmp(path, "/") == 0)
+        return true;
+    DIR *dir = opendir(path);
+    if (dir == NULL)
+        return false;
+    closedir(dir);
+    return true;
+}
+
+// One ls line: date, size (or <DIR>), name.
+static void print_entry(tty_t *tty, const char *name, const struct stat *st)
+{
+    struct tm tm;
+    localtime_r(&st->st_mtime, &tm);
+    char when[20] = "";
+    // FAT dates start in 1980; an all-zero date (no clock when the file
+    // was written) comes out earlier and is shown blank.
+    if (tm.tm_year >= 80)
+        strftime(when, sizeof when, "%Y-%m-%d %H:%M", &tm);
+    if (S_ISDIR(st->st_mode))
+        kshell_print(tty, "%-16s  %10s  %s\n", when, "<DIR>", name);
+    else
+        kshell_print(tty, "%-16s  %10llu  %s\n", when, (unsigned long long)st->st_size, name);
+}
+
+static void list_root(tty_t *tty)
+{
+    fs_mount_t mounts[FS_MOUNT_MAX];
+    size_t count = fs_mounts(mounts, FS_MOUNT_MAX);
+    if (count == 0)
+        kshell_print(tty, "nothing mounted (see mount)\n");
+    for (size_t i = 0; i < count; i++)
+        kshell_print(tty, "%16s  %10s  %s\n", "", "<DIR>", mounts[i].path + 1);
+}
+
+void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
+{
+    if (argc > 2) {
+        kshell_print(tty, "usage: ls [PATH]\n");
+        return;
+    }
+    char path[KSHELL_PATH_MAX];
+    if (!resolve(tty, "ls", argc == 2 ? argv[1] : NULL, path))
+        return;
+    if (strcmp(path, "/") == 0) {
+        list_root(tty);
+        return;
+    }
+
+    DIR *dir = opendir(path);
+    if (dir == NULL) {
+        struct stat st;
+        if (stat(path, &st) != 0) {
+            kshell_print(tty, "ls: %s: %s\n", path, strerror(errno));
+            return;
+        }
+        print_entry(tty, path, &st);
+        return;
+    }
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        char full[KSHELL_PATH_MAX];
+        struct stat st;
+        if (snprintf(full, sizeof full, "%s/%s", path, entry->d_name) >= (int)sizeof full ||
+            stat(full, &st) != 0) {
+            kshell_print(tty, "%16s  %10s  %s\n", "", "?", entry->d_name);
+            continue;
+        }
+        print_entry(tty, entry->d_name, &st);
+    }
+    closedir(dir);
+}
+
+// Open the file named by a cat/catb argument, or print why not.
+static FILE *open_file(tty_t *tty, const char *cmd, const char *arg)
+{
+    char path[KSHELL_PATH_MAX];
+    if (!resolve(tty, cmd, arg, path))
+        return NULL;
+    if (is_directory(path)) {
+        kshell_print(tty, "%s: %s: is a directory\n", cmd, path);
+        return NULL;
+    }
+    FILE *f = fopen(path, "rb");
+    if (f == NULL)
+        kshell_print(tty, "%s: %s: %s\n", cmd, path, strerror(errno));
+    return f;
+}
+
+void kshell_cmd_cat(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 2) {
+        kshell_print(tty, "usage: cat FILE\n");
+        return;
+    }
+    FILE *f = open_file(tty, "cat", argv[1]);
+    if (f == NULL)
+        return;
+    static char buf[512];   // static: keeps the task stack small
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0)
+        tty_write(tty, buf, n);
+    if (ferror(f))
+        kshell_print(tty, "\ncat: read error: %s\n", strerror(errno));
+    fclose(f);
+}
+
+void kshell_cmd_catb(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 2) {
+        kshell_print(tty, "usage: catb FILE\n");
+        return;
+    }
+    FILE *f = open_file(tty, "catb", argv[1]);
+    if (f == NULL)
+        return;
+    // The address column is the offset in the file.
+    uint8_t bytes[KSHELL_HEXDUMP_BYTES];
+    uint32_t offset = 0;
+    size_t n;
+    while ((n = fread(bytes, 1, sizeof bytes, f)) > 0) {
+        char line[KSHELL_HEXDUMP_LINE];
+        size_t len = kshell_hexdump_line(line, offset, bytes, n);
+        line[len++] = '\n';
+        tty_write(tty, line, len);
+        offset += (uint32_t)n;
+    }
+    if (ferror(f))
+        kshell_print(tty, "catb: read error: %s\n", strerror(errno));
+    fclose(f);
+}
+
+void kshell_cmd_cd(tty_t *tty, int argc, char **argv)
+{
+    if (argc > 2) {
+        kshell_print(tty, "usage: cd [DIR]\n");
+        return;
+    }
+    char path[KSHELL_PATH_MAX];
+    if (!resolve(tty, "cd", argc == 2 ? argv[1] : "/", path))
+        return;
+    if (!is_directory(path)) {
+        kshell_print(tty, "cd: %s: not a directory\n", path);
+        return;
+    }
+    strcpy(cwd, path);
+}
+
+void kshell_cmd_pwd(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        kshell_print(tty, "usage: pwd\n");
+        return;
+    }
+    kshell_print(tty, "%s\n", cwd);
+}
+
+static void print_mounts(tty_t *tty)
+{
+    fs_mount_t mounts[FS_MOUNT_MAX];
+    size_t count = fs_mounts(mounts, FS_MOUNT_MAX);
+    if (count == 0) {
+        kshell_print(tty, "nothing mounted\n");
+        return;
+    }
+    kshell_print(tty, "Path  Slot  Type        Size  Mode\n");
+    for (size_t i = 0; i < count; i++) {
+        const fs_mount_t *m = &mounts[i];
+        char slot[4] = "-";
+        if (m->slot != 0)
+            snprintf(slot, sizeof slot, "%u", m->slot);
+        kshell_print(tty, "%-4s  %-4s  %-5s  %5lu MiB  %s\n", m->path, slot, m->type,
+                     (unsigned long)(m->size >> 20), m->read_only ? "read-only" : "read-write");
+    }
+}
+
+// Tell the user why fs_mount_sd failed.
+static void print_mount_error(tty_t *tty, const char *cmd, esp_err_t err)
+{
+    switch (err) {
+    case ESP_ERR_NOT_FOUND:
+        kshell_print(tty, "%s: no card in the slot\n", cmd);
+        break;
+    case ESP_ERR_NOT_SUPPORTED:
+        kshell_print(tty, "%s: no FAT partition on the card (format it?)\n", cmd);
+        break;
+    default:
+        kshell_print(tty, "%s: mounting failed: %s (see the debug console)\n", cmd,
+                     esp_err_to_name(err));
+        break;
+    }
+}
+
+void kshell_cmd_mount(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        kshell_print(tty, "usage: mount\n");
+        return;
+    }
+    esp_err_t err = fs_mount_sd();
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE)   // INVALID_STATE: already mounted
+        print_mount_error(tty, "mount", err);
+    print_mounts(tty);
+}
+
+void kshell_cmd_eject(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        kshell_print(tty, "usage: eject\n");
+        return;
+    }
+    fs_unmount_sd();
+    if (!is_directory(cwd))
+        strcpy(cwd, "/");
+    kshell_print(tty, "The card can be removed.\n");
+}
+
+// Ask a yes/no question; "y" or "yes" (any case) is yes, anything else no.
+// kshell runs the TTY in raw mode, so this reads and echoes the answer itself.
+static bool ask_yes(tty_t *tty, const char *question)
+{
+    kshell_print(tty, "%s (y/N) ", question);
+    char answer[5];   // room for "yes" plus one more, to tell "yess" apart
+    size_t len = 0;
+    for (;;) {
+        char c;
+        tty_read(tty, &c, 1, portMAX_DELAY);
+        if (c == '\r' || c == '\n')
+            break;
+        if (c < ' ' || c > '~')
+            continue;
+        tty_write(tty, &c, 1);
+        if (len < sizeof answer - 1)
+            answer[len++] = (char)tolower((unsigned char)c);
+    }
+    answer[len] = '\0';
+    tty_write(tty, "\n", 1);
+    return strcmp(answer, "y") == 0 || strcmp(answer, "yes") == 0;
+}
+
+void kshell_cmd_format(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        kshell_print(tty, "usage: format\n");
+        return;
+    }
+    // A mounted card is already started; restarting it under FatFs is not.
+    fs_mount_t mounts[FS_MOUNT_MAX];
+    if (fs_mounts(mounts, FS_MOUNT_MAX) == 0) {
+        esp_err_t err = sd_start();
+        if (err != ESP_OK) {
+            print_mount_error(tty, "format", err);
+            return;
+        }
+    }
+    sd_info_t info;
+    if (sd_info(&info) != ESP_OK) {
+        kshell_print(tty, "format: no card info\n");
+        return;
+    }
+    kshell_print(tty, "Card %s, %lu MiB. Everything on it will be lost.\n", info.name,
+                 (unsigned long)(info.sector_count / (1024 * 1024 / SD_SECTOR_SIZE)));
+    if (!ask_yes(tty, "Erase card?")) {
+        kshell_print(tty, "Not formatted.\n");
+        return;
+    }
+
+    kshell_print(tty, "Formatting...\n");
+    esp_err_t err = fs_format_sd();
+    if (!is_directory(cwd))
+        strcpy(cwd, "/");
+    if (err == ESP_ERR_INVALID_SIZE) {
+        kshell_print(tty, "format: the card is too small for FAT32\n");
+        return;
+    }
+    if (err != ESP_OK) {
+        kshell_print(tty, "format: failed: %s (see the debug console)\n", esp_err_to_name(err));
+        return;
+    }
+    err = fs_mount_sd();
+    if (err != ESP_OK)
+        print_mount_error(tty, "format", err);
+    print_mounts(tty);
+}

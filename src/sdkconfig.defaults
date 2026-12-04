@@ -13,3 +13,6 @@ CONFIG_SPIRAM_USE_MALLOC=y
 # the USB-serial bridge, free for the computer's own serial terminal (kshell).
 # The boot ROM still prints a few lines on UART0 at reset.
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# FatFs drives: one per SD card FAT partition (an MBR has 4 slots).
+CONFIG_FATFS_VOLUME_COUNT=4

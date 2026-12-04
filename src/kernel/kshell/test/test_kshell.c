@@ -7,6 +7,7 @@
 #include "kshell_format.h"
 #include "kshell_line.h"
 #include "kshell_parse.h"
+#include "kshell_path.h"
 
 #define CHECK_STR(actual, expected) do {                                     \
         const char *a_ = (actual), *e_ = (expected);                         \
@@ -290,8 +291,58 @@ static void test_line_full_rings(void)
     assert(strlen(finished) == KSHELL_LINE_MAX);
 }
 
+static void check_resolve(const char *cwd, const char *path, const char *expected)
+{
+    char out[KSHELL_PATH_MAX];
+    assert(kshell_path_resolve(cwd, path, out, sizeof out));
+    CHECK_STR(out, expected);
+}
+
+static void test_path_absolute(void)
+{
+    check_resolve("/sd", "/sd2/games", "/sd2/games");
+    check_resolve("/sd", "/", "/");
+}
+
+static void test_path_relative(void)
+{
+    check_resolve("/sd", "games", "/sd/games");
+    check_resolve("/", "sd", "/sd");
+    check_resolve("/sd/games", "", "/sd/games");
+}
+
+static void test_path_dots(void)
+{
+    check_resolve("/sd/games", "..", "/sd");
+    check_resolve("/sd/games", "../docs/./a.txt", "/sd/docs/a.txt");
+    check_resolve("/sd", "../..", "/");
+    check_resolve("/", "..", "/");
+    check_resolve("/sd", ".", "/sd");
+    check_resolve("/sd", "...", "/sd/...");   // a name, not a parent
+}
+
+static void test_path_slashes(void)
+{
+    check_resolve("/", "//sd///games/", "/sd/games");
+    check_resolve("/sd/", "games//", "/sd/games");
+}
+
+static void test_path_too_long(void)
+{
+    char out[8];
+    assert(kshell_path_resolve("/", "/sd/abc", out, sizeof out));    // 7 chars + NUL
+    CHECK_STR(out, "/sd/abc");
+    assert(!kshell_path_resolve("/", "/sd/abcd", out, sizeof out));
+    assert(kshell_path_resolve("/", "/sd/abcd/..", out, sizeof out) == false);
+}
+
 int main(void)
 {
+    test_path_absolute();
+    test_path_relative();
+    test_path_dots();
+    test_path_slashes();
+    test_path_too_long();
     test_line_echo_and_enter();
     test_line_backspace_and_kill();
     test_line_up_recalls_previous();

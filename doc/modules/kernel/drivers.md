@@ -24,9 +24,9 @@ DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMM
 
 ## SD card driver (`src/kernel/drivers/sd/`)
 
-- The card as a block device: 512-byte sectors read by number. Interface in `include/sd.h`: `sd_init()` (SPI3 bus and DET pin, at boot; never touches the card), `sd_present()`, `sd_start()` (power up and identify; call again after a card swap; `ESP_ERR_NOT_FOUND` with no card), `sd_info()` (type, size, CID fields, bus clock), `sd_read(sector, buf, count)`.
-- Built on ESP-IDF's `esp_driver_sdspi` (SD commands over SPI) and `sdmmc` (card init, sector reads). The driver owns the pins, the card's lifetime and the checks: reads before `sd_start()` give `ESP_ERR_INVALID_STATE`, reads past the end `ESP_ERR_INVALID_SIZE`.
-- Bus clock 20 MHz (SD default speed). No `sd_write()` yet: it comes with FatFs.
+- The card as a block device: 512-byte sectors read by number. Interface in `include/sd.h`: `sd_init()` (SPI3 bus and DET pin, at boot; never touches the card), `sd_present()`, `sd_start()` (power up and identify; call again after a card swap; `ESP_ERR_NOT_FOUND` with no card), `sd_info()` (type, size, CID fields, bus clock), `sd_read(sector, buf, count)`, `sd_write(sector, buf, count)`.
+- Built on ESP-IDF's `esp_driver_sdspi` (SD commands over SPI) and `sdmmc` (card init, sector reads). The driver owns the pins, the card's lifetime and the checks: reads and writes before `sd_start()` give `ESP_ERR_INVALID_STATE`, past the end `ESP_ERR_INVALID_SIZE`.
+- Bus clock 20 MHz (SD default speed). `sd_write()` is used only by `fs_format_sd()` so far (mounts are read-only).
 - Checked on the board with a 16 GB SDHC card.
 
 ## Open questions

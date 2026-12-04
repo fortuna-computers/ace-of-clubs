@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "esp_err.h"
+#include "fs.h"
 #include "kshell.h"
 #include "sd.h"
 #include "tty.h"
@@ -21,6 +22,8 @@ void app_main(void)
     // The computer boots without the SD card; the error is shown, not fatal.
     if (sd_init() != ESP_OK)
         say(tty, "SD card bus setup failed (see the debug console)\n");
+    else if (sd_present() && fs_mount_sd() != ESP_OK)
+        say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
 
     kshell_run(tty);
 }

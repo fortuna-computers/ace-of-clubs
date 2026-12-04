@@ -1,0 +1,17 @@
+// kshell's file commands (kshell_files.c) and the output helper they share
+// with kshell.c. Each command takes the TTY and the split command line.
+#pragma once
+
+#include "tty.h"
+
+// printf to the TTY; lines longer than 159 characters are cut.
+void kshell_print(tty_t *tty, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
+void kshell_cmd_ls(tty_t *tty, int argc, char **argv);
+void kshell_cmd_cat(tty_t *tty, int argc, char **argv);
+void kshell_cmd_catb(tty_t *tty, int argc, char **argv);
+void kshell_cmd_cd(tty_t *tty, int argc, char **argv);
+void kshell_cmd_pwd(tty_t *tty, int argc, char **argv);
+void kshell_cmd_mount(tty_t *tty, int argc, char **argv);
+void kshell_cmd_eject(tty_t *tty, int argc, char **argv);
+void kshell_cmd_format(tty_t *tty, int argc, char **argv);

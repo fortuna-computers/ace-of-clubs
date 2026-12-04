@@ -34,7 +34,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 | --- | --- |
 | [Processes and threads](modules/kernel/processes.md) | Process table on top of FreeRTOS tasks; ELF programs loaded by elf\_loader. |
 | [Memory](modules/kernel/memory.md) | Internal RAM vs. PSRAM, per-process allocation, fast allocator, fault handling. |
-| [File system](modules/kernel/filesystem.md) | DOS-style drive letters over ESP-IDF VFS; FAT on the SD card. |
+| [File system](modules/kernel/filesystem.md) | Unix-style mount points on ESP-IDF VFS (`/sd`, `/sd2`, `/rom`); FAT on the SD card. |
 | [System calls](modules/kernel/syscalls.md) | Symbols resolved at load time; ABI stability rules. |
 | [IPC](modules/kernel/ipc.md) | Process-to-process messaging, leaning toward FreeRTOS queues. |
 | [Networking](modules/kernel/networking.md) | Wi-Fi via lwIP and BSD sockets. |

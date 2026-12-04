@@ -12,3 +12,8 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`sdr` dumps the whole sector** (32 lines), which scrolls past a 24-line screen. Alternative: `sdr SECTOR [START..END]` for part of it. Lives in `src/kernel/kshell/kshell.c` (`cmd_sdr`).
 - **`sdr` needs `sd` first** instead of starting the card itself, so a card swap is always explicit. Lives in `kshell.c` (`cmd_sdr`).
 - **`wram` is silent on success** (Unix rule of silence); it logs the write on the debug console. Lives in `kshell.c` (`cmd_wram`).
+- **A FAT partition that fails to mount keeps its name.** If slot 1 is corrupt and slot 2 mounts, slot 2 is `/sd2` and there is no `/sd`. Alternative: names only for partitions that mount. Lives in `src/kernel/fs/fs.c` (`fs_mount_sd`).
+- **GPT and exFAT cards are not read.** A GPT card shows as one non-FAT slot (type EE); exFAT is off in ESP-IDF's FatFs (it would need `FF_FS_EXFAT` and 64-bit LBA). Lives in `src/kernel/fs/fs_mbr.c`, test `test_non_fat_slots_are_skipped`.
+- **Files with no date.** FAT dates start in 1980; a file written without a clock has date 0, which `ls` shows blank. Lives in `src/kernel/kshell/kshell_files.c` (`print_entry`).
+- **`format` prompt reads its own answer.** It accepts `y`/`yes` (any case); a terminal sending CR LF leaves the LF for kshell, which shows one extra prompt. Lives in `kshell_files.c` (`ask_yes`).
+- **`format` on very small cards.** FAT32 needs about 65525 clusters; smaller cards (under ~32 MB) get "too small for FAT32" instead of falling back to FAT16. Lives in `src/kernel/fs/fs.c` (`fs_format_sd`).

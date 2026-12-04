@@ -112,3 +112,53 @@ partition table; it ends with the bytes `55 AA`:
     000001F0  00 00 00 00 00 00 00 00  00 00 00 00 00 00 55 AA  |..............U.|
 
 A sector is 32 lines, more than a 24-line screen: the top scrolls away.
+
+If the card is mounted (see below), `sd` shows its info without restarting
+it.
+
+## Files
+
+The SD card is mounted when the computer starts, if a card is in. Paths
+are Unix-style, with `/` between names. The card's first FAT partition is
+`/sd`; a card with more FAT partitions also has `/sd2`, `/sd3`... Files
+are read-only for now.
+
+    ls [PATH]      lists a directory (no PATH: the current one)
+    cat FILE       prints a file
+    catb FILE      shows a file in hex, like ram
+    cd [DIR]       changes the current directory (no DIR: back to /)
+    pwd            shows the current directory
+    mount          mounts the card if needed and lists what is mounted
+    eject          unmounts the card so you can take it out
+    format         erases the card (asks first)
+
+Paths can be absolute (`/sd/docs/a.txt`) or relative to the current
+directory (`docs/a.txt`, `../games`). `ls /` lists the mounted volumes:
+
+    > mount
+    Path  Slot  Type        Size  Mode
+    /sd   1     FAT32  14996 MiB  read-only
+    > cd /sd
+    > ls
+                              28  filename.txt
+    > cat filename.txt
+    Hello, world!
+    > catb filename.txt
+    00000000  48 65 6C 6C 6F 2C 20 77  6F 72 6C 64 21 0A        |Hello, world!.|
+
+`ls` shows the date, the size in bytes (or `<DIR>` for a directory) and
+the name. Files written without a clock have no date.
+
+To swap the card: `eject`, take it out, put the new one in, then `mount`.
+Taking the card out without `eject` leaves the old card mounted.
+
+`format` erases the whole card and makes one FAT32 partition, the layout
+computers and cameras use. It shows the card and asks first; only `y` or
+`yes` goes ahead:
+
+    > format
+    Card SD, 15000 MiB. Everything on it will be lost.
+    Erase card? (y/N) y
+    Formatting...
+    Path  Slot  Type        Size  Mode
+    /sd   1     FAT32  14996 MiB  read-only

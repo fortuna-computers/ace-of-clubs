@@ -1,6 +1,6 @@
 // kshell: command loop, command table and the commands themselves.
 // Line editing lives in kshell_line.c; parsing and formatting in
-// kshell_parse.c and kshell_format.c.
+// kshell_parse.c and kshell_format.c; the file commands in kshell_files.c.
 #include "kshell.h"
 
 #include <stdarg.h>
@@ -10,6 +10,8 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "fs.h"
+#include "kshell_files.h"
 #include "kshell_format.h"
 #include "kshell_line.h"
 #include "kshell_mem.h"
@@ -20,7 +22,7 @@ static const char *TAG = "kshell";
 
 #define ARGS_MAX 64
 
-static void print(tty_t *tty, const char *fmt, ...)
+void kshell_print(tty_t *tty, const char *fmt, ...)
 {
     char buf[160];
     va_list args;
@@ -35,17 +37,17 @@ static void print(tty_t *tty, const char *fmt, ...)
 static void cmd_ram(tty_t *tty, int argc, char **argv)
 {
     if (argc != 2) {
-        print(tty, "usage: ram ADDR  or  ram START..END\n");
+        kshell_print(tty, "usage: ram ADDR  or  ram START..END\n");
         return;
     }
     uint32_t start, end, bad;
     const char *error = kshell_parse_range(argv[1], &start, &end);
     if (error != NULL) {
-        print(tty, "ram: %s: %s\n", argv[1], error);
+        kshell_print(tty, "ram: %s: %s\n", argv[1], error);
         return;
     }
     if (!kshell_mem_readable(start, end, &bad)) {
-        print(tty, "ram: %08lX is not readable memory (see mmap)\n", (unsigned long)bad);
+        kshell_print(tty, "ram: %08lX is not readable memory (see mmap)\n", (unsigned long)bad);
         return;
     }
 
@@ -70,12 +72,12 @@ static void cmd_ram(tty_t *tty, int argc, char **argv)
 static void cmd_wram(tty_t *tty, int argc, char **argv)
 {
     if (argc < 3) {
-        print(tty, "usage: wram ADDR BYTE...\n");
+        kshell_print(tty, "usage: wram ADDR BYTE...\n");
         return;
     }
     uint32_t addr, bad;
     if (!kshell_parse_hex(argv[1], &addr)) {
-        print(tty, "wram: %s: bad address (expected hex, e.g. 3FC88000)\n", argv[1]);
+        kshell_print(tty, "wram: %s: bad address (expected hex, e.g. 3FC88000)\n", argv[1]);
         return;
     }
 
@@ -85,17 +87,17 @@ static void cmd_wram(tty_t *tty, int argc, char **argv)
     for (size_t i = 0; i < count; i++) {
         uint32_t value;
         if (!kshell_parse_hex(argv[i + 2], &value) || value > 0xFF) {
-            print(tty, "wram: %s: bad byte (expected hex 0..FF)\n", argv[i + 2]);
+            kshell_print(tty, "wram: %s: bad byte (expected hex 0..FF)\n", argv[i + 2]);
             return;
         }
         bytes[i] = (uint8_t)value;
     }
     if (count - 1 > UINT32_MAX - addr) {
-        print(tty, "wram: bytes run past the end of the address space\n");
+        kshell_print(tty, "wram: bytes run past the end of the address space\n");
         return;
     }
     if (!kshell_mem_writable(addr, addr + (uint32_t)(count - 1), &bad)) {
-        print(tty, "wram: %08lX is not writable memory (see mmap)\n", (unsigned long)bad);
+        kshell_print(tty, "wram: %08lX is not writable memory (see mmap)\n", (unsigned long)bad);
         return;
     }
 
@@ -118,88 +120,90 @@ static void cmd_mmap(tty_t *tty, int argc, char **argv)
 {
     (void)argv;
     if (argc != 1) {
-        print(tty, "usage: mmap\n");
+        kshell_print(tty, "usage: mmap\n");
         return;
     }
     char size[KSHELL_SIZE_TEXT];
-    print(tty, "Region      Start     End       Size  Access\n");
+    kshell_print(tty, "Region      Start     End       Size  Access\n");
     for (size_t i = 0; i < kshell_region_count; i++) {
         const kshell_region_t *r = &kshell_regions[i];
         kshell_format_size(size, (uint64_t)r->end - r->start + 1);
-        print(tty, "%-10s  %08lX  %08lX  %-4s  %s\n", r->name, (unsigned long)r->start,
+        kshell_print(tty, "%-10s  %08lX  %08lX  %-4s  %s\n", r->name, (unsigned long)r->start,
               (unsigned long)r->end, size, access_text(r->access));
     }
 
     kshell_mapping_t maps[32];
     size_t count = kshell_mem_mappings(maps, sizeof maps / sizeof maps[0]);
-    print(tty, "Mapped now:\n");
+    kshell_print(tty, "Mapped now:\n");
     for (size_t i = 0; i < count; i++) {
         kshell_format_size(size, (uint64_t)maps[i].end - maps[i].start + 1);
-        print(tty, "            %08lX  %08lX  %-4s  %s %s at %08lX\n",
+        kshell_print(tty, "            %08lX  %08lX  %-4s  %s %s at %08lX\n",
               (unsigned long)maps[i].start, (unsigned long)maps[i].end, size,
               maps[i].psram ? "rw" : "r ", maps[i].psram ? "PSRAM" : "flash",
               (unsigned long)maps[i].phys);
     }
     if (count == sizeof maps / sizeof maps[0])
-        print(tty, "            (list cut at %u blocks)\n", (unsigned)count);
-    print(tty, "Both windows share one MMU table: the same offset in each shows the same memory.\n");
+        kshell_print(tty, "            (list cut at %u blocks)\n", (unsigned)count);
+    kshell_print(tty, "Both windows share one MMU table: the same offset in each shows the same memory.\n");
 }
 
 static void cmd_sd(tty_t *tty, int argc, char **argv)
 {
     (void)argv;
     if (argc != 1) {
-        print(tty, "usage: sd\n");
+        kshell_print(tty, "usage: sd\n");
         return;
     }
-    esp_err_t err = sd_start();
+    // A mounted card is already started; restarting it under FatFs is not.
+    fs_mount_t mounts[FS_MOUNT_MAX];
+    esp_err_t err = fs_mounts(mounts, FS_MOUNT_MAX) > 0 ? ESP_OK : sd_start();
     if (err == ESP_ERR_NOT_FOUND) {
-        print(tty, "sd: no card in the slot\n");
+        kshell_print(tty, "sd: no card in the slot\n");
         return;
     }
     if (err != ESP_OK) {
-        print(tty, "sd: card did not start: %s\n", esp_err_to_name(err));
+        kshell_print(tty, "sd: card did not start: %s\n", esp_err_to_name(err));
         return;
     }
     sd_info_t info;
     if (sd_info(&info) != ESP_OK) {
-        print(tty, "sd: no card info\n");
+        kshell_print(tty, "sd: no card info\n");
         return;
     }
-    print(tty, "Type:          %s\n", info.type);
-    print(tty, "Capacity:      %lu sectors (%lu MiB)\n", (unsigned long)info.sector_count,
+    kshell_print(tty, "Type:          %s\n", info.type);
+    kshell_print(tty, "Capacity:      %lu sectors (%lu MiB)\n", (unsigned long)info.sector_count,
           (unsigned long)(info.sector_count / (1024 * 1024 / SD_SECTOR_SIZE)));
-    print(tty, "Name:          %s\n", info.name);
-    print(tty, "Manufacturer:  %02X, OEM %s\n", info.manufacturer, info.oem);
-    print(tty, "Revision:      %u.%u\n", info.revision >> 4, info.revision & 0xF);
-    print(tty, "Serial:        %08lX\n", (unsigned long)info.serial);
-    print(tty, "Made:          %04u-%02u\n", info.year, info.month);
-    print(tty, "Bus clock:     %lu kHz\n", (unsigned long)info.freq_khz);
+    kshell_print(tty, "Name:          %s\n", info.name);
+    kshell_print(tty, "Manufacturer:  %02X, OEM %s\n", info.manufacturer, info.oem);
+    kshell_print(tty, "Revision:      %u.%u\n", info.revision >> 4, info.revision & 0xF);
+    kshell_print(tty, "Serial:        %08lX\n", (unsigned long)info.serial);
+    kshell_print(tty, "Made:          %04u-%02u\n", info.year, info.month);
+    kshell_print(tty, "Bus clock:     %lu kHz\n", (unsigned long)info.freq_khz);
 }
 
 static void cmd_sdr(tty_t *tty, int argc, char **argv)
 {
     if (argc != 2) {
-        print(tty, "usage: sdr SECTOR\n");
+        kshell_print(tty, "usage: sdr SECTOR\n");
         return;
     }
     uint32_t sector;
     if (!kshell_parse_hex(argv[1], &sector)) {
-        print(tty, "sdr: %s: bad sector (expected hex, e.g. 0)\n", argv[1]);
+        kshell_print(tty, "sdr: %s: bad sector (expected hex, e.g. 0)\n", argv[1]);
         return;
     }
     static uint8_t data[SD_SECTOR_SIZE];   // static: keeps the task stack small
     esp_err_t err = sd_read(sector, data, 1);
     if (err == ESP_ERR_INVALID_STATE) {
-        print(tty, "sdr: no card started (run sd first)\n");
+        kshell_print(tty, "sdr: no card started (run sd first)\n");
         return;
     }
     if (err == ESP_ERR_INVALID_SIZE) {
-        print(tty, "sdr: sector %lX is past the end of the card\n", (unsigned long)sector);
+        kshell_print(tty, "sdr: sector %lX is past the end of the card\n", (unsigned long)sector);
         return;
     }
     if (err != ESP_OK) {
-        print(tty, "sdr: reading sector %lX failed: %s\n", (unsigned long)sector,
+        kshell_print(tty, "sdr: reading sector %lX failed: %s\n", (unsigned long)sector,
               esp_err_to_name(err));
         return;
     }
@@ -234,6 +238,22 @@ static const command_t commands[] = {
       "  sd                 start the SD card and show its info\n" },
     { "sdr", cmd_sdr,
       "  sdr SECTOR         show one 512-byte sector of the SD card\n" },
+    { "ls", kshell_cmd_ls,
+      "  ls [PATH]          list a directory (/ lists the mounted volumes)\n" },
+    { "cat", kshell_cmd_cat,
+      "  cat FILE           print a file\n" },
+    { "catb", kshell_cmd_catb,
+      "  catb FILE          show a file as hex and text, like ram\n" },
+    { "cd", kshell_cmd_cd,
+      "  cd [DIR]           change the current directory (no DIR: /)\n" },
+    { "pwd", kshell_cmd_pwd,
+      "  pwd                show the current directory\n" },
+    { "mount", kshell_cmd_mount,
+      "  mount              mount the SD card if needed, list what is mounted\n" },
+    { "eject", kshell_cmd_eject,
+      "  eject              unmount the SD card so it can be removed\n" },
+    { "format", kshell_cmd_format,
+      "  format             erase the SD card: one FAT32 partition (asks first)\n" },
     { "help", cmd_help,
       "  help               show this help\n" },
 };
@@ -244,10 +264,10 @@ static void cmd_help(tty_t *tty, int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    print(tty, "Commands (numbers are hex; 0x is optional):\n");
+    kshell_print(tty, "Commands (numbers are hex; 0x is optional):\n");
     for (size_t i = 0; i < COMMAND_COUNT; i++)
         tty_write(tty, commands[i].help, strlen(commands[i].help));
-    print(tty, "Internal RAM starts at 3FC88000, e.g. ram 3FC88000\n");
+    kshell_print(tty, "Internal RAM starts at 3FC88000, e.g. ram 3FC88000\n");
 }
 
 static void execute(tty_t *tty, char *line)
@@ -255,7 +275,7 @@ static void execute(tty_t *tty, char *line)
     char *argv[ARGS_MAX];
     int argc = kshell_split(line, argv, ARGS_MAX);
     if (argc < 0) {
-        print(tty, "too many words (at most %d)\n", ARGS_MAX);
+        kshell_print(tty, "too many words (at most %d)\n", ARGS_MAX);
         return;
     }
     if (argc == 0)
@@ -266,7 +286,7 @@ static void execute(tty_t *tty, char *line)
             return;
         }
     }
-    print(tty, "%s: unknown command (try help)\n", argv[0]);
+    kshell_print(tty, "%s: unknown command (try help)\n", argv[0]);
 }
 
 static void echo_to_tty(void *ctx, const char *text, size_t len)
@@ -284,8 +304,8 @@ void kshell_run(tty_t *tty)
     static kshell_line_t editor;   // static: the history is too big for the stack
     kshell_line_init(&editor, echo_to_tty, tty);
 
-    print(tty, "Welcome to kshell!\n");
-    print(tty, "> ");
+    kshell_print(tty, "Welcome to kshell!\n");
+    kshell_print(tty, "> ");
     char line[KSHELL_LINE_MAX + 1];
     for (;;) {
         char typed[32];
@@ -293,7 +313,7 @@ void kshell_run(tty_t *tty)
         for (size_t i = 0; i < n; i++) {
             if (kshell_line_input(&editor, typed[i], line)) {
                 execute(tty, line);
-                print(tty, "> ");
+                kshell_print(tty, "> ");
             }
         }
     }

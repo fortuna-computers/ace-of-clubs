@@ -2,7 +2,7 @@
 //
 // The card sits on SPI3 (pins in doc/modules/kernel/drivers.md). The board
 // boots without a card: sd_init() only sets up the bus, and sd_start()
-// talks to the card when someone needs it (kshell's `sd`, later FatFs).
+// talks to the card when someone needs it (kshell's `sd`, the fs module).
 #pragma once
 
 #include <stdbool.h>
@@ -44,3 +44,6 @@ esp_err_t sd_info(sd_info_t *info);
 // bytes). ESP_ERR_INVALID_STATE if not started, ESP_ERR_INVALID_SIZE if the
 // sectors run past the end of the card.
 esp_err_t sd_read(uint32_t sector, void *buf, size_t count);
+
+// Write count sectors from buf, starting at sector. Same errors as sd_read.
+esp_err_t sd_write(uint32_t sector, const void *buf, size_t count);

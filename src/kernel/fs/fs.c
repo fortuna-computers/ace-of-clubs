@@ -1,0 +1,234 @@
+// File system: SD card partitions mounted into ESP-IDF's VFS through FatFs.
+// fs_mbr.c finds the partitions, fs_disk.c gives FatFs a window of the card
+// per partition, and this file ties each window to a VFS path.
+#include "fs.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "diskio_impl.h"
+#include "esp_log.h"
+#include "esp_vfs_fat.h"
+#include "ff.h"
+#include "fs_disk.h"
+#include "fs_mbr.h"
+#include "sd.h"
+
+static const char *TAG = "fs";
+
+#define MAX_OPEN_FILES 4      // per partition; each costs a FatFs FIL buffer
+#define FORMAT_WORK    16384  // f_mkfs work buffer: bigger writes the FAT faster
+
+typedef struct {
+    bool used;
+    uint8_t pdrv;            // FatFs physical (= logical) drive
+    fs_mount_t info;
+} mount_t;
+
+static mount_t mounts[FS_MOUNT_MAX];
+
+static void drive_name(char out[3], uint8_t pdrv)
+{
+    out[0] = (char)('0' + pdrv);
+    out[1] = ':';
+    out[2] = '\0';
+}
+
+static const char *fat_type_name(BYTE fs_type)
+{
+    switch (fs_type) {
+    case FS_FAT12: return "FAT12";
+    case FS_FAT16: return "FAT16";
+    case FS_FAT32: return "FAT32";
+    default:       return "?";
+    }
+}
+
+// Mount one partition at path. On failure everything it set up is undone.
+static esp_err_t mount_volume(mount_t *m, const fs_mbr_volume_t *v, const char *path)
+{
+    uint8_t pdrv;
+    esp_err_t err = ff_diskio_get_drive(&pdrv);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "%s: no free FatFs drive (CONFIG_FATFS_VOLUME_COUNT)", path);
+        return err;
+    }
+    fs_disk_attach(pdrv, v->start, v->count, false);
+
+    char drv[3];
+    drive_name(drv, pdrv);
+    esp_vfs_fat_conf_t conf = { .base_path = path, .fat_drive = drv,
+                                .max_files = MAX_OPEN_FILES };
+    FATFS *fatfs = NULL;
+    err = esp_vfs_fat_register(&conf, &fatfs);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "%s: VFS registration failed: %s", path, esp_err_to_name(err));
+        fs_disk_detach(pdrv);
+        return err;
+    }
+
+    FRESULT fr = f_mount(fatfs, drv, 1);
+    if (fr != FR_OK) {
+        // FR_NO_FILESYSTEM (13) is the usual one: no FAT boot sector there.
+        ESP_LOGE(TAG, "%s: slot %u is not a mountable FAT volume (FatFs error %d)", path,
+                 v->slot, fr);
+        esp_vfs_fat_unregister_path(path);
+        fs_disk_detach(pdrv);
+        return ESP_FAIL;
+    }
+
+    m->used = true;
+    m->pdrv = pdrv;
+    m->info = (fs_mount_t){
+        .slot = v->slot,
+        .type = fat_type_name(fatfs->fs_type),
+        .size = (uint64_t)v->count * SD_SECTOR_SIZE,
+        .read_only = true,
+    };
+    strlcpy(m->info.path, path, sizeof m->info.path);
+    ESP_LOGI(TAG, "%s: slot %u, %s, sectors %lu..%lu, read-only", path, v->slot,
+             m->info.type, (unsigned long)v->start, (unsigned long)(v->start + v->count - 1));
+    return ESP_OK;
+}
+
+static void unmount_volume(mount_t *m)
+{
+    char drv[3];
+    drive_name(drv, m->pdrv);
+    f_mount(NULL, drv, 0);
+    esp_vfs_fat_unregister_path(m->info.path);
+    fs_disk_detach(m->pdrv);
+    ESP_LOGI(TAG, "%s: unmounted", m->info.path);
+    m->used = false;
+}
+
+static bool any_mounted(void)
+{
+    for (int i = 0; i < FS_MOUNT_MAX; i++)
+        if (mounts[i].used)
+            return true;
+    return false;
+}
+
+esp_err_t fs_mount_sd(void)
+{
+    if (any_mounted())
+        return ESP_ERR_INVALID_STATE;
+
+    esp_err_t err = sd_start();
+    if (err != ESP_OK)
+        return err;
+    sd_info_t card;
+    sd_info(&card);
+
+    static uint8_t sector[SD_SECTOR_SIZE];
+    err = sd_read(0, sector, 1);
+    if (err != ESP_OK)
+        return err;
+
+    fs_mbr_volume_t volumes[FS_MBR_SLOTS];
+    int count = fs_mbr_find_volumes(sector, card.sector_count, volumes);
+    if (count < 0) {
+        ESP_LOGW(TAG, "sector 0 is neither an MBR nor a FAT boot sector (no 55 AA)");
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+
+    // Names go to FAT partitions in table order, so a partition that fails
+    // to mount does not rename the ones after it.
+    int fat_seen = 0;
+    int mounted = 0;
+    esp_err_t last_error = ESP_ERR_NOT_SUPPORTED;
+    for (int i = 0; i < count; i++) {
+        const fs_mbr_volume_t *v = &volumes[i];
+        if (v->skip != NULL) {
+            ESP_LOGI(TAG, "slot %u (type %02X): %s, skipped", v->slot, v->type, v->skip);
+            continue;
+        }
+        char path[16];   // room for any int, so the compiler sees no truncation
+        if (fat_seen == 0)
+            strlcpy(path, "/sd", sizeof path);
+        else
+            snprintf(path, sizeof path, "/sd%d", fat_seen + 1);
+        fat_seen++;
+
+        err = mount_volume(&mounts[mounted], v, path);
+        if (err == ESP_OK)
+            mounted++;
+        else
+            last_error = err;
+    }
+    if (mounted == 0) {
+        ESP_LOGW(TAG, "no FAT partition mounted");
+        return last_error;
+    }
+    return ESP_OK;
+}
+
+void fs_unmount_sd(void)
+{
+    for (int i = 0; i < FS_MOUNT_MAX; i++)
+        if (mounts[i].used)
+            unmount_volume(&mounts[i]);
+}
+
+esp_err_t fs_format_sd(void)
+{
+    fs_unmount_sd();
+    esp_err_t err = sd_start();
+    if (err != ESP_OK)
+        return err;
+    sd_info_t card;
+    sd_info(&card);
+
+    static uint8_t mbr[SD_SECTOR_SIZE];
+    if (!fs_mbr_build(mbr, card.sector_count)) {
+        ESP_LOGE(TAG, "format: card of %lu sectors has no room for a partition",
+                 (unsigned long)card.sector_count);
+        return ESP_ERR_INVALID_SIZE;
+    }
+    ESP_LOGI(TAG, "format: new MBR, FAT32 partition at sector %u", FS_MBR_ALIGN);
+    err = sd_write(0, mbr, 1);
+    if (err != ESP_OK)
+        return err;
+
+    uint8_t pdrv;
+    err = ff_diskio_get_drive(&pdrv);
+    if (err != ESP_OK)
+        return err;
+    void *work = malloc(FORMAT_WORK);
+    if (work == NULL) {
+        ESP_LOGE(TAG, "format: no memory for the %d-byte work buffer", FORMAT_WORK);
+        return ESP_ERR_NO_MEM;
+    }
+    fs_disk_attach(pdrv, FS_MBR_ALIGN, card.sector_count - FS_MBR_ALIGN, true);
+
+    // FM_SFD: the window is the partition, so FatFs must not write a
+    // partition table of its own. Data area aligned like the partition.
+    MKFS_PARM options = { .fmt = FM_FAT32 | FM_SFD, .n_fat = 2, .align = FS_MBR_ALIGN };
+    char drv[3];
+    drive_name(drv, pdrv);
+    FRESULT fr = f_mkfs(drv, &options, work, FORMAT_WORK);
+
+    fs_disk_detach(pdrv);
+    free(work);
+    if (fr == FR_MKFS_ABORTED) {
+        ESP_LOGE(TAG, "format: card too small for FAT32");
+        return ESP_ERR_INVALID_SIZE;
+    }
+    if (fr != FR_OK) {
+        ESP_LOGE(TAG, "format: f_mkfs failed (FatFs error %d)", fr);
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "format: done");
+    return ESP_OK;
+}
+
+size_t fs_mounts(fs_mount_t *out, size_t max)
+{
+    size_t n = 0;
+    for (int i = 0; i < FS_MOUNT_MAX && n < max; i++)
+        if (mounts[i].used)
+            out[n++] = mounts[i].info;
+    return n;
+}

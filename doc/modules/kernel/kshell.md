@@ -15,7 +15,8 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 - Commands live in a table (name, handler, help text) in `kshell.c`; `help` is generated from it. Adding a command = one handler + one table row.
 - `kshell_mem.c` is kshell's view of the address space: a table of the chip's regions (name, range, access) plus the live MMU mappings. Commands ask it before touching memory.
 - `kshell_line.c` is kshell's line editor (pure C, host-tested). kshell puts its TTY in raw mode (`tty_set_mode(tty, 0)`) and feeds every byte to `kshell_line_input()`, which echoes and returns the finished line on Enter. Keys: Backspace/DEL, Ctrl-U, Up/Down for the history (16 lines; blank lines and a repeat of the newest are skipped). Other escape sequences are dropped. Editing a recalled line makes it a new line; history entries never change. It moves out into a readline-style library when the shell needs it (DECISIONS.md, TTY structure).
-- `kshell_parse.c` (word splitting, hex numbers, ranges) and `kshell_format.c` (dump lines, sizes) are plain C, host-tested in `test/`.
+- `kshell_parse.c` (word splitting, hex numbers, ranges), `kshell_format.c` (dump lines, sizes) and `kshell_path.c` (resolving a path against the current directory: `.`, `..`, extra slashes) are plain C, host-tested in `test/`.
+- `kshell_files.c` holds the file commands; it uses plain libc (`opendir`, `stat`, `fopen`) on VFS paths and `fs.h` only to mount, eject and format. kshell keeps its own current directory (starts at `/`); `/` is not a real directory, so `ls /` lists the mount points from `fs_mounts()`.
 
 ### Commands
 
@@ -27,6 +28,13 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `mmap` | memory map: the chip's regions and what the MMU maps now |
 | `sd` | start the SD card and show its info (type, size, name, serial, date, bus clock) |
 | `sdr SECTOR` | hex dump of one 512-byte SD card sector; the address column is the offset in the sector |
+| `ls [PATH]` | list a directory: date, size or `<DIR>`, name; `ls /` lists the mount points |
+| `cat FILE` | print a file as it is |
+| `catb FILE` | hex dump of a file (same layout as `ram`; the address column is the offset in the file) |
+| `cd [DIR]` / `pwd` | change / show kshell's current directory; `cd` alone goes to `/` |
+| `mount` | mount the SD card if it isn't, then list the mounts (path, slot, type, size, mode) |
+| `eject` | unmount the SD card; the current directory falls back to `/` if it was on the card |
+| `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
 | `help` | list the commands |
 
 - Addresses are raw CPU addresses. Numbers are always hex; `0x` is optional.
@@ -35,4 +43,5 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 - Reads always load the aligned 32-bit word and pick the byte, because the instruction buses (ROM, IRAM, flash code) fault on byte loads.
 - The MMU lookup uses `mmu_hal_vaddr_to_paddr()` directly: `esp_mmu_vaddr_to_paddr()` logs an error for every unmapped page. The S3 has one MMU table for both windows, so the same offset in `3C…` and `42…` shows the same memory.
 - `wram` parses all bytes before writing any, so a typo writes nothing.
+- `sd` on a mounted card shows its info without restarting it (restarting under FatFs is unsafe).
 - Dump line: `3FC88000  48 65 6C 6C 6F 00 ...  |Hello...|` (address, 16 bytes in two groups of 8, text with `.` for non-printable). An unaligned start begins exactly at that address.

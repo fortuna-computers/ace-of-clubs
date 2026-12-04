@@ -105,8 +105,12 @@ test:
 	    kernel/drivers/tty/test/test_tty.c kernel/drivers/tty/tty_escape.c kernel/drivers/tty/tty_ldisc.c kernel/drivers/tty/tty_queue.c
 	$(HOST_BUILD)/test_tty
 	cc $(HOST_CFLAGS) -I kernel/kshell -o $(HOST_BUILD)/test_kshell \
-	    kernel/kshell/test/test_kshell.c kernel/kshell/kshell_line.c kernel/kshell/kshell_parse.c kernel/kshell/kshell_format.c
+	    kernel/kshell/test/test_kshell.c kernel/kshell/kshell_line.c kernel/kshell/kshell_parse.c kernel/kshell/kshell_format.c \
+	    kernel/kshell/kshell_path.c
 	$(HOST_BUILD)/test_kshell
+	cc $(HOST_CFLAGS) -I kernel/fs -o $(HOST_BUILD)/test_fs \
+	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c
+	$(HOST_BUILD)/test_fs
 
 # Hard reset through the native USB's reset control; nothing is written.
 reset: idf-env

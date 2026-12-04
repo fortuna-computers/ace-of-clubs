@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "kshell_hexdump.h"
+#include "kshell_format.h"
 #include "kshell_parse.h"
 
 #define CHECK_STR(actual, expected) do {                                     \
@@ -69,7 +69,7 @@ static void test_range_single_address_shows_default_length(void)
     assert(kshell_parse_range("0", &s, &e) == NULL);
     assert(s == 0 && e == KSHELL_DEFAULT_DUMP_LEN - 1);
     assert(kshell_parse_range("3FC88000", &s, &e) == NULL);
-    assert(s == 0x3FC88000 && e == 0x3FC88000 + 639);
+    assert(s == 0x3FC88000 && e == 0x3FC88000 + 255);
 }
 
 static void test_range_single_address_clips_at_top(void)
@@ -120,6 +120,17 @@ static void test_hexdump_short_line_is_padded(void)
                    " |hi.|");
 }
 
+static void test_format_size(void)
+{
+    char out[KSHELL_SIZE_TEXT];
+    kshell_format_size(out, 0x2000000);  CHECK_STR(out, "32M");
+    kshell_format_size(out, 480 * 1024); CHECK_STR(out, "480K");
+    kshell_format_size(out, 1536);       CHECK_STR(out, "1536");   // 1.5K: not a whole K
+    kshell_format_size(out, 100);        CHECK_STR(out, "100");
+    kshell_format_size(out, 0);          CHECK_STR(out, "0");
+    kshell_format_size(out, 1ull << 32); CHECK_STR(out, "4096M");
+}
+
 int main(void)
 {
     test_split_words();
@@ -133,6 +144,7 @@ int main(void)
     test_range_errors();
     test_hexdump_full_line();
     test_hexdump_short_line_is_padded();
+    test_format_size();
     puts("kshell tests passed");
     return 0;
 }

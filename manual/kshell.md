@@ -13,7 +13,7 @@ All numbers are **hexadecimal**; the `0x` prefix is optional, so `42` and
 
 ## Looking at memory: `ram`
 
-    ram ADDR          shows 640 bytes (40 lines) starting at ADDR
+    ram ADDR          shows 256 bytes (16 lines) starting at ADDR
     ram START..END    shows memory from START to END, END included
 
 Each line shows the address, 16 bytes in hex, and the same bytes as text
@@ -24,12 +24,35 @@ Each line shows the address, 16 bytes in hex, and the same bytes as text
     3FC88010  00 0C 0B 82 C8 E0 80 80  60 00 18 40 00 99 A1 B0  |........`..@....|
 
 Addresses are the processor's real addresses. Internal RAM starts at
-`3FC88000`. Addresses that aren't memory, such as `0`, are refused:
+`3FC88000`; `mmap` (below) shows everything you can read. Addresses that
+aren't memory, such as `0`, are refused:
 
     > ram 0
-    ram: 00000000 is not readable memory
+    ram: 00000000 is not readable memory (see mmap)
 
 A long range can't be stopped once started, so keep ranges short.
+
+## The memory map: `mmap`
+
+`mmap` lists the chip's memory regions and what you can do with each
+(`r` read, `rw` read and write, `-` nothing):
+
+    > mmap
+    Region      Start     End       Size  Access
+    Ext. data   3C000000  3DFFFFFF  32M   mapped (below)
+    DRAM        3FC88000  3FCF7FFF  448K  rw
+    D-cache     3FCF8000  3FCFFFFF  32K   -
+    ROM         40000000  4005FFFF  384K  r
+    ...
+    Mapped now:
+                3C000000  3C01FFFF  128K  r  flash at 00020000
+                3C030000  3C82FFFF  8M    rw PSRAM at 00000000
+    ...
+
+The two "Ext." windows show flash and PSRAM, but only the parts listed
+under "Mapped now". Each line there says where the block comes from: an
+offset in the flash chip, or in PSRAM. Both windows share one map, so the
+same offset in `3C…` and in `42…` shows the same memory.
 
 ## Changing memory: `wram`
 
@@ -39,6 +62,7 @@ A long range can't be stopped once started, so keep ranges short.
     > ram 3FCF0000..3FCF0003
     3FCF0000  48 69 21 00                                       |Hi!.|
 
-`wram` prints nothing when it works. If any byte is wrong (not hex, or more
+`wram` writes to RAM only: internal RAM, RTC RAM and mapped PSRAM (see
+`mmap`). Flash and ROM are refused. `wram` prints nothing when it works. If any byte is wrong (not hex, or more
 than `FF`), nothing is written. Be careful: writing over memory the kernel
 is using can crash the computer.

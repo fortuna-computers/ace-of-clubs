@@ -16,7 +16,7 @@ linked; see `main/CMakeLists.txt`.
 | `main/` | `app_main()`: boots the kernel |
 | `kernel/<module>/` | one ESP-IDF component per kernel module (public headers in `include/`, host tests in `test/`) |
 | `kernel/tty/` | the TTY driver: the kernel's terminal |
-| `kernel/kshell/` | kshell, the kernel shell (memory monitor) |
+| `kernel/kshell/` | kshell, the kernel shell (memory monitor, memory map) |
 
 ## Wiring
 

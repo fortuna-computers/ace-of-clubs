@@ -8,7 +8,7 @@
 - TTY driver (`src/kernel/tty/`, first kernel module, its own ESP-IDF component): UART0 backend, canonical mode with echo/Backspace/Ctrl-U, raw mode. `main.c` echoes typed lines. Host tests pass (`make test`); checked on the board through the USB-serial bridge.
 - User manual started in `manual/`.
 - TTY mirror: all terminal traffic is logged on the debug console (`make monitor`), checked on the board.
-- kshell (`src/kernel/kshell/`): boots to "Welcome to kshell!" with `ram`, `wram` and `help`. Host tests pass; checked on the board.
+- kshell (`src/kernel/kshell/`): boots to "Welcome to kshell!" with `ram`, `wram`, `mmap` and `help`. `ram` reads DRAM, IRAM, ROM, RTC RAM and MMU-mapped flash/PSRAM. Host tests pass; checked on the board.
 
 ## Next
 - Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows.

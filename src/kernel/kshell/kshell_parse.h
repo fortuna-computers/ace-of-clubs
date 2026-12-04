@@ -5,8 +5,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// Bytes `ram ADDR` shows when no end is given: 40 lines of 16.
-#define KSHELL_DEFAULT_DUMP_LEN (32u * 20u)
+// Bytes `ram ADDR` shows when no end is given: 16 lines of 16.
+#define KSHELL_DEFAULT_DUMP_LEN (16u * 16u)
 
 // Split line in place into whitespace-separated words. Returns the number
 // of words, or -1 if there are more than max.

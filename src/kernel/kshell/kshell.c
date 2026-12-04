@@ -9,8 +9,8 @@
 #include <string.h>
 
 #include "esp_log.h"
-#include "esp_memory_utils.h"
-#include "kshell_hexdump.h"
+#include "kshell_format.h"
+#include "kshell_mem.h"
 #include "kshell_parse.h"
 
 static const char *TAG = "kshell";
@@ -30,20 +30,6 @@ static void print(tty_t *tty, const char *fmt, ...)
     tty_write(tty, buf, (size_t)n < sizeof buf ? (size_t)n : sizeof buf - 1);
 }
 
-// Reading or writing an unmapped address panics the CPU, so every address a
-// command touches is checked first. On failure *bad is the first bad one.
-static bool range_accessible(uint32_t start, uint32_t end, uint32_t *bad)
-{
-    for (uint32_t a = start;; a++) {
-        if (!esp_ptr_byte_accessible((const void *)(uintptr_t)a)) {
-            *bad = a;
-            return false;
-        }
-        if (a == end)
-            return true;
-    }
-}
-
 static void cmd_ram(tty_t *tty, int argc, char **argv)
 {
     if (argc != 2) {
@@ -56,8 +42,8 @@ static void cmd_ram(tty_t *tty, int argc, char **argv)
         print(tty, "ram: %s: %s\n", argv[1], error);
         return;
     }
-    if (!range_accessible(start, end, &bad)) {
-        print(tty, "ram: %08lX is not readable memory\n", (unsigned long)bad);
+    if (!kshell_mem_readable(start, end, &bad)) {
+        print(tty, "ram: %08lX is not readable memory (see mmap)\n", (unsigned long)bad);
         return;
     }
 
@@ -67,7 +53,7 @@ static void cmd_ram(tty_t *tty, int argc, char **argv)
         uint8_t bytes[KSHELL_HEXDUMP_BYTES];
         size_t count = remaining < KSHELL_HEXDUMP_BYTES ? (size_t)remaining : KSHELL_HEXDUMP_BYTES;
         for (size_t i = 0; i < count; i++)
-            bytes[i] = *(volatile const uint8_t *)(uintptr_t)(addr + i);
+            bytes[i] = kshell_mem_read(addr + (uint32_t)i);
 
         char line[KSHELL_HEXDUMP_LINE];
         size_t len = kshell_hexdump_line(line, addr, bytes, count);
@@ -106,14 +92,55 @@ static void cmd_wram(tty_t *tty, int argc, char **argv)
         print(tty, "wram: bytes run past the end of the address space\n");
         return;
     }
-    if (!range_accessible(addr, addr + (uint32_t)(count - 1), &bad)) {
-        print(tty, "wram: %08lX is not writable memory\n", (unsigned long)bad);
+    if (!kshell_mem_writable(addr, addr + (uint32_t)(count - 1), &bad)) {
+        print(tty, "wram: %08lX is not writable memory (see mmap)\n", (unsigned long)bad);
         return;
     }
 
     ESP_LOGI(TAG, "wram: %u bytes at %08lX", (unsigned)count, (unsigned long)addr);
     for (size_t i = 0; i < count; i++)
-        *(volatile uint8_t *)(uintptr_t)(addr + i) = bytes[i];
+        kshell_mem_write(addr + (uint32_t)i, bytes[i]);
+}
+
+static const char *access_text(kshell_access_t access)
+{
+    switch (access) {
+    case MEM_READ:       return "r";
+    case MEM_READ_WRITE: return "rw";
+    case MEM_MAPPED:     return "mapped (below)";
+    default:             return "-";
+    }
+}
+
+static void cmd_mmap(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        print(tty, "usage: mmap\n");
+        return;
+    }
+    char size[KSHELL_SIZE_TEXT];
+    print(tty, "Region      Start     End       Size  Access\n");
+    for (size_t i = 0; i < kshell_region_count; i++) {
+        const kshell_region_t *r = &kshell_regions[i];
+        kshell_format_size(size, (uint64_t)r->end - r->start + 1);
+        print(tty, "%-10s  %08lX  %08lX  %-4s  %s\n", r->name, (unsigned long)r->start,
+              (unsigned long)r->end, size, access_text(r->access));
+    }
+
+    kshell_mapping_t maps[32];
+    size_t count = kshell_mem_mappings(maps, sizeof maps / sizeof maps[0]);
+    print(tty, "Mapped now:\n");
+    for (size_t i = 0; i < count; i++) {
+        kshell_format_size(size, (uint64_t)maps[i].end - maps[i].start + 1);
+        print(tty, "            %08lX  %08lX  %-4s  %s %s at %08lX\n",
+              (unsigned long)maps[i].start, (unsigned long)maps[i].end, size,
+              maps[i].psram ? "rw" : "r ", maps[i].psram ? "PSRAM" : "flash",
+              (unsigned long)maps[i].phys);
+    }
+    if (count == sizeof maps / sizeof maps[0])
+        print(tty, "            (list cut at %u blocks)\n", (unsigned)count);
+    print(tty, "Both windows share one MMU table: the same offset in each shows the same memory.\n");
 }
 
 static void cmd_help(tty_t *tty, int argc, char **argv);
@@ -127,10 +154,12 @@ typedef struct {
 
 static const command_t commands[] = {
     { "ram", cmd_ram,
-      "  ram ADDR           show 640 bytes of memory starting at ADDR\n"
+      "  ram ADDR           show 256 bytes of memory starting at ADDR\n"
       "  ram START..END     show memory from START to END, both included\n" },
     { "wram", cmd_wram,
       "  wram ADDR BYTE...  write the bytes to memory starting at ADDR\n" },
+    { "mmap", cmd_mmap,
+      "  mmap               show the memory map: what ram and wram can reach\n" },
     { "help", cmd_help,
       "  help               show this help\n" },
 };

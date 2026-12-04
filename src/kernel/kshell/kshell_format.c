@@ -1,4 +1,4 @@
-#include "kshell_hexdump.h"
+#include "kshell_format.h"
 
 #include <stdio.h>
 
@@ -30,4 +30,14 @@ size_t kshell_hexdump_line(char *out, uint32_t addr, const uint8_t *bytes, size_
     out[n++] = '|';
     out[n] = '\0';
     return n;
+}
+
+void kshell_format_size(char *out, uint64_t bytes)
+{
+    if (bytes != 0 && bytes % (1024 * 1024) == 0)
+        snprintf(out, KSHELL_SIZE_TEXT, "%lluM", (unsigned long long)(bytes / (1024 * 1024)));
+    else if (bytes != 0 && bytes % 1024 == 0)
+        snprintf(out, KSHELL_SIZE_TEXT, "%lluK", (unsigned long long)(bytes / 1024));
+    else
+        snprintf(out, KSHELL_SIZE_TEXT, "%llu", (unsigned long long)bytes);
 }

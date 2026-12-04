@@ -16,6 +16,7 @@
 #   esp_driver_i2c                 real-time clock, external I/O
 #   esp_driver_gpio                chip selects, interrupts
 #   esp_driver_uart                serial terminal / kshell
+#   esp_driver_usb_serial_jtag     debug input on the USB port (TTY_USB_INPUT)
 #   esp_wifi, esp_netif, lwip,
 #   esp_event, nvs_flash           networking (Wi-Fi keeps calibration in NVS)
 #   hal, soc, log                  kshell memory inspection, logging
@@ -29,6 +30,6 @@ idf_component_register(SRC_DIRS "."
                                      vfs fatfs sdmmc esp_driver_sdspi
                                      esp_driver_spi esp_driver_i2s
                                      esp_driver_i2c esp_driver_gpio
-                                     esp_driver_uart
+                                     esp_driver_uart esp_driver_usb_serial_jtag
                                      esp_wifi esp_netif lwip esp_event
                                      nvs_flash hal soc log)

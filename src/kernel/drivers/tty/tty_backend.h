@@ -20,3 +20,7 @@ void tty_input(tty_t *tty, const char *bytes, size_t len);
 
 // Backends.
 esp_err_t tty_uart_start(tty_t *tty);
+
+// Debug input (CONFIG_TTY_USB_INPUT): feed bytes from the debug USB port
+// to tty, as if typed on its terminal.
+esp_err_t tty_usb_input_start(tty_t *tty);

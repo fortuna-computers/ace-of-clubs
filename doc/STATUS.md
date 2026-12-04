@@ -17,6 +17,7 @@
 - kshell `part`: the SD card's partition table (`fs_partitions()` in fs). Builds, host tests pass; not yet checked on the board.
 - Renamed to Ace of Clubs. Build reorganized: one ESP-IDF component (`main/`), public headers in `src/kernel/` and `src/kernel/drivers/`, sources in module folders. Builds, host tests pass; flashed and kshell answers on the board.
 - SD mounts are read-write. kshell `md`, `rm`, `rmdir`, `write FILE` (type lines, empty line ends). Host tests pass; checked on the board (16 GB card).
+- Debug USB input (`CONFIG_TTY_USB_INPUT`): kshell can be driven from the debug USB port, with replies read from the TTY mirror. Used for automated tests on the board. Checked on the board.
 
 ## Next
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.

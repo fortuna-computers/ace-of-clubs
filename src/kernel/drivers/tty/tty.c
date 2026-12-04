@@ -104,7 +104,13 @@ esp_err_t tty_init(void)
             return err;
     }
     initialized = true;
-    return tty_uart_start(&ttys[TTY_UART]);
+    esp_err_t err = tty_uart_start(&ttys[TTY_UART]);
+#if CONFIG_TTY_USB_INPUT
+    // A debug aid: the UART terminal keeps working without it.
+    if (err == ESP_OK)
+        tty_usb_input_start(&ttys[TTY_UART]);
+#endif
+    return err;
 }
 
 tty_t *tty_get(int number)

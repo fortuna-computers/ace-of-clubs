@@ -8,4 +8,14 @@ config TTY_MIRROR
         debug console (native USB, `make monitor`), as escaped text, so a
         terminal session can be followed without being at the terminal.
 
+config TTY_USB_INPUT
+    bool "Accept TTY input from the debug console"
+    default y
+    help
+        Bytes typed on the debug console (native USB, `make monitor`) go
+        to the UART TTY as if typed there. With TTY_MIRROR on, the replies
+        come back on the debug console, so kshell can be driven from the
+        host for automated testing. Logs then go through the
+        USB-Serial-JTAG driver.
+
 endmenu

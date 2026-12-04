@@ -16,6 +16,8 @@ Three layers:
 
 **Mirror** (`CONFIG_TTY_MIRROR`, `menuconfig` → Ace of Clubs TTY, on by default): every chunk a TTY receives (`<`) or sends (`>`) is logged on the debug console as escaped text, e.g. `tty0 < "hi\x7f!\r"`. It lives in the core (`mirror()` in `tty.c`, escaping in `tty_escape.c`), so it covers every backend. Why: follow a terminal session (e.g. the video card's) from the USB port without being at the terminal.
 
+**Debug USB input** (`CONFIG_TTY_USB_INPUT`, on by default): bytes received on the debug console (native USB-Serial-JTAG) go to tty0 through `tty_input()`, as if typed on the UART. With the mirror on, the replies come back on the same port, so kshell can be driven from the host for automated testing, e.g. `stty -F PORT raw -echo; cat PORT > log &; printf 'ls\r' > PORT`. It lives in `tty_usb_input.c`; it installs the USB-Serial-JTAG driver and switches the console (logs, printf) to it (`usb_serial_jtag_vfs_use_driver`). A debug aid: if it fails to start, the UART terminal still works. Checked on the board.
+
 Not in the TTY: ANSI escape interpretation (the terminal emulator at the far end does it), job control and signals, keyboard/mouse in GUI or games mode.
 
 Tests: `make test` in `src/` runs the line discipline and queue tests on the host.

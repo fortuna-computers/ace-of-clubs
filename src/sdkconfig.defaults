@@ -20,3 +20,6 @@ CONFIG_FATFS_VOLUME_COUNT=4
 # Flash layout (partitions.csv): the firmware takes the whole 16 MB flash.
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# CPU at its full 240 MHz (ESP-IDF's default is 160 MHz).
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y

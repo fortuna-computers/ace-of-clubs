@@ -8,7 +8,7 @@ details beside it, then the prompt:
      | A                      |
      |         .d88b.         |   Ace of Clubs 0.1
      |        d888888b        |   ----------------
-     |        Y888888P        |   Chip    ESP32-S3 rev 0.2, 2 cores @ 160 MHz
+     |        Y888888P        |   Chip    ESP32-S3 rev 0.2, 2 cores @ 240 MHz
      |   .d88b. Y88P .d88b.   |   Flash   16M
      |  d8888888b88d8888888b  |   RAM     347K free of 406K
      |  Y8888888P88Y8888888P  |   PSRAM   8185K free of 8192K

@@ -2,7 +2,6 @@
 #include "kshell_banner.h"
 
 #include <stdio.h>
-#include <string.h>
 
 static const char *const card[KSHELL_BANNER_ROWS] = {
     " .------------------------.",
@@ -43,19 +42,3 @@ void kshell_banner(const char *const info[], size_t count,
     }
 }
 
-bool kshell_banner_date(const char *c_date, char out[11])
-{
-    static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
-    char month[4];
-    int day, year;
-    out[0] = '\0';
-    if (sscanf(c_date, "%3s %d %d", month, &day, &year) != 3 || strlen(month) != 3)
-        return false;
-    const char *found = strstr(months, month);
-    if (found == NULL || (found - months) % 3 != 0 || day < 1 || day > 31 || year < 0 || year > 9999)
-        return false;
-    // Values are range-checked above; the % only tells the compiler they fit.
-    unsigned m = (unsigned)(found - months) / 3 + 1;
-    snprintf(out, 11, "%04u-%02u-%02u", (unsigned)year % 10000, m % 100, (unsigned)day % 100);
-    return true;
-}

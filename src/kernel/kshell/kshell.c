@@ -17,6 +17,7 @@
 #include "esp_rom_sys.h"
 #include "fs.h"
 #include "kshell_banner.h"
+#include "kshell_build.h"
 #include "kshell_files.h"
 #include "kshell_format.h"
 #include "kshell_line.h"
@@ -333,7 +334,6 @@ static void print_banner(tty_t *tty)
         ESP_LOGE(TAG, "could not read the flash size");
 
     char title[48], chip_line[80], flash_line[48], ram_line[48], psram_line[48], built[80];
-    char date[11];
     snprintf(title, sizeof title, "Ace of Clubs %s", app->version);
     snprintf(chip_line, sizeof chip_line, "Chip    %s rev %u.%u, %u cores @ %u MHz",
              chip.model == CHIP_ESP32S3 ? "ESP32-S3" : CONFIG_IDF_TARGET,
@@ -342,9 +342,7 @@ static void print_banner(tty_t *tty)
     snprintf(flash_line, sizeof flash_line, "Flash   %uM", (unsigned)(flash_bytes / (1024 * 1024)));
     memory_line(ram_line, sizeof ram_line, "RAM", MALLOC_CAP_INTERNAL);
     memory_line(psram_line, sizeof psram_line, "PSRAM", MALLOC_CAP_SPIRAM);
-    if (!kshell_banner_date(app->date, date))
-        snprintf(date, sizeof date, "?");
-    snprintf(built, sizeof built, "Built   %s %.5s, ESP-IDF %s", date, app->time, app->idf_ver);
+    snprintf(built, sizeof built, "Built   %s, ESP-IDF %s", kshell_build_time, app->idf_ver);
 
     const char *info[] = {
         title, "----------------", chip_line, flash_line, ram_line, psram_line, built,

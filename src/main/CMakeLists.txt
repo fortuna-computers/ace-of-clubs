@@ -81,3 +81,15 @@ const fs_rom_file_t fs_rom_files[] = {
 const size_t fs_rom_file_count = sizeof fs_rom_files / sizeof fs_rom_files[0];
 ")
 target_sources(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/fs_rom_files.c")
+
+# Build time for kshell's boot banner (kernel/kshell/kshell_build.h). The
+# target has no outputs CMake can see as up to date, so it runs on every
+# build; the file changes once a minute at most, and then only it recompiles
+# and the firmware relinks.
+set(build_time_c "${CMAKE_CURRENT_BINARY_DIR}/build_time.c")
+add_custom_target(build_time
+    COMMAND ${CMAKE_COMMAND} -D "OUT=${build_time_c}" -P "${CMAKE_CURRENT_LIST_DIR}/build_time.cmake"
+    BYPRODUCTS "${build_time_c}"
+    COMMENT "Stamping the build time")
+add_dependencies(${COMPONENT_LIB} build_time)
+target_sources(${COMPONENT_LIB} PRIVATE "${build_time_c}")

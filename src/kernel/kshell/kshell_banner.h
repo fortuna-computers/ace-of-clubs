@@ -3,7 +3,6 @@
 // kshell.c gathers the information.
 #pragma once
 
-#include <stdbool.h>
 #include <stddef.h>
 
 #define KSHELL_BANNER_ROWS 13       // rows in the card drawing
@@ -16,7 +15,3 @@
 void kshell_banner(const char *const info[], size_t count,
                    void (*emit)(void *ctx, const char *text, size_t len), void *ctx);
 
-// Turn a C compiler date ("Dec  4 2026", as __DATE__ writes it) into ISO
-// form ("2026-12-04") in out (11 bytes). Returns false, with out set to an
-// empty string, if the date is not in that form.
-bool kshell_banner_date(const char *c_date, char out[11]);

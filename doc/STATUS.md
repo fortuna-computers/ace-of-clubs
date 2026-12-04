@@ -18,12 +18,14 @@
 - Renamed to Ace of Clubs. Build reorganized: one ESP-IDF component (`main/`), public headers in `src/kernel/` and `src/kernel/drivers/`, sources in module folders. Builds, host tests pass; flashed and kshell answers on the board.
 - SD mounts are read-write. kshell `md`, `rm`, `rmdir`, `write FILE` (type lines, empty line ends). Host tests pass; checked on the board (16 GB card).
 - Debug USB input (`CONFIG_TTY_USB_INPUT`): kshell can be driven from the debug USB port, with replies read from the TTY mirror. Used for automated tests on the board. Checked on the board.
+- TTY mirror logs output one terminal line at a time (typed echo is one log line; prompts still show before a read). Checked on the board.
 
 ## Next
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.
 - ROM disk `/rom`: custom partition table, FAT image built from a folder (`fatfs_create_rawflash_image`), mounted read-only (`esp_vfs_fat_spiflash_mount_ro`). Raise `CONFIG_FATFS_VOLUME_COUNT` to 5.
 - A root `/` VFS entry listing the mount points, if programs need it.
 - A clock (RTC or NTP) so written files get real dates.
+- Board tests: drive kshell through the debug USB port (`stty -F PORT raw -echo`, `cat PORT > log &`, `printf 'cmd\r' > PORT`), read the `tty0 <`/`>` mirror lines.
 - Bench: this session the USB bridge (CH340, `make serial`) worked and the Pi's UART (`/dev/serial0`) got nothing either way — the opposite of last session. Decide the wiring and bring back `make uart` if it stays.
 - Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows (together with `/rom`).
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).

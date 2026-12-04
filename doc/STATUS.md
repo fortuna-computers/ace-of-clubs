@@ -24,9 +24,11 @@
 
 - Banner "Built" time is stamped on every build (`main/build_time.cmake` → `kshell_build_time`), no longer ESP-IDF's stale stamp. CPU at 240 MHz (`sdkconfig.defaults`). Checked on the board. `format`, `sd`/`mount` with no card, and a card with no MBR checked on the board by Andre.
 
+- Real-time clock: DS1307 driver (`src/kernel/drivers/ds1307/`, I2C on GPIO 8/9) and clock module (`src/kernel/clock/`): the system clock is loaded from the chip at boot; if the chip was never set, boot asks for the date and time; kshell `date` shows and sets it. Files get real dates. Host tests pass; checked on the board (new chip, bad input, cancel, reset keeps the time, file dates).
+
 ## Next
 - A root `/` VFS entry listing the mount points, if programs need it.
-- A clock (RTC or NTP) so written files get real dates.
+- NTP over Wi-Fi to correct the DS1307's drift (optional).
 - Board tests: drive kshell through the debug USB port (`stty -F PORT raw -echo`, `cat PORT > log &`, `printf 'cmd\r' > PORT`), read the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).

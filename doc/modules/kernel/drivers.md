@@ -8,7 +8,7 @@ Part of the kernel. See [design.md](../../design.md) for the overview (including
 | SD card | SPI (for now) | FAT, see [file system](filesystem.md). |
 | Wi-Fi | Built in | See [networking](networking.md). |
 | Audio DAC | I2S | 3.5 mm headphone jack. |
-| Real-time clock | Not decided; usually I2C | Keeps time while off (coin cell). |
+| Real-time clock | I2C | DS1307, keeps time while off (coin cell). |
 | External I/O port | Not decided; I2C and/or SPI | Connecting other devices. |
 
 ## Pins
@@ -19,6 +19,7 @@ Board: ESP32-S3 N16R8 DevKitC-1 style. Off-limits: 26–37 (flash and octal PSRA
 | --- | --- | --- |
 | SD card (Adafruit microSD SPI or SDIO breakout) | SPI3, GPIO matrix | CLK 4, MISO/DAT0 5, MOSI/CMD 6, CS/DAT3 7, DAT1 15, DAT2 16, card detect 17 |
 | Graphics card | SPI2, IO_MUX (up to 80 MHz) | CS 10, MOSI 11, CLK 12, MISO 13 (reserved, not wired yet) |
+| Real-time clock (DS1307) | I2C, GPIO matrix | SDA 8, SCL 9 |
 
 DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMMC is software only. Card detect (DET) reads high with a card in: the breakout grounds it with no card and pulls it up (4.7 kΩ) with one. The breakout has pull-ups on all card lines.
 
@@ -29,9 +30,21 @@ DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMM
 - Bus clock 20 MHz (SD default speed). `sd_write()` is used only by `fs_format_sd()` so far (mounts are read-only).
 - Checked on the board with a 16 GB SDHC card.
 
+## Real-time clock driver (`src/kernel/drivers/ds1307/`)
+
+- The DS1307 at I2C address `0x68`, 100 kHz (the chip has no fast mode). Interface in `src/kernel/drivers/ds1307.h`: `ds1307_init()` (I2C bus, probe; `ESP_ERR_NOT_FOUND` if no chip answers), `ds1307_get(struct tm *)`, `ds1307_set(const struct tm *)`. Mechanism only: the system clock is the [clock](clock.md) module's job.
+- Named `ds1307_*`, not `rtc_*`: ESP-IDF already has a global `rtc_init()` (the S3's internal RTC power domain).
+- "Never set" = the CH (clock halt) bit is set, which a new chip or a flat coin cell has (registers `80 00 00 01 01 01 00`), or a register holds no valid date; `ds1307_get()` then gives `ESP_ERR_INVALID_STATE` and logs the raw registers.
+- The time is read in one 7-byte transfer (the chip latches it at the start, so fields can't tick over midway) and written in one, with CH clear and 24-hour mode; the weekday register is computed from the date. Reading also accepts 12-hour mode.
+- `ds1307_regs.c` (BCD registers ↔ `struct tm`, validation, weekday) is plain C, host-tested in `test/`.
+- The chip runs on 5 V; its SDA/SCL pull-ups must go to 3.3 V. The ESP32's internal pull-ups are on too, only to keep the lines high with no module.
+- The RTC owns the I2C bus for now; the bus moves to its own module when the external I/O port needs it.
+- Checked on the board.
+
 ## Open questions
 
 - [ ] Graphics: who owns the SPI bus in each video mode, and how a game takes it over.
 - [ ] Audio: API for programs, and the DAC model.
-- [ ] Real-time clock chip.
+- [x] Real-time clock chip: DS1307 (see DECISIONS.md).
+- [ ] Battery standby with the ESP32's deep sleep (internal RTC timer, wake on main power), for a later custom board. Needs a low-quiescent regulator and a power switch-over; a 32 kHz crystal for accuracy would take GPIO 15/16 (SD DAT1/DAT2).
 - [ ] External I/O: buses and connector.

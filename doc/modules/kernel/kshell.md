@@ -40,6 +40,7 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `mount` | mount the SD card if it isn't, then list the mounts (path, slot, type, size, mode) |
 | `eject` | unmount the SD card; the current directory falls back to `/` if it was on the card |
 | `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
+| `date` | show the date and time (or `The clock is not set.`), then `clock_ask()` (see [clock](clock.md)): empty line keeps the clock |
 | `help` | list the commands |
 
 - Addresses are raw CPU addresses. Numbers are always hex; `0x` is optional.

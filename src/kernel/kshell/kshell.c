@@ -8,7 +8,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
+#include "clock.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
 #include "esp_flash.h"
@@ -223,6 +225,28 @@ static void cmd_sdr(tty_t *tty, int argc, char **argv)
     }
 }
 
+// Show the date and time, then ask for new ones (an empty line keeps them).
+// clock_ask() prints the outcome itself.
+static void cmd_date(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        kshell_print(tty, "usage: date\n");
+        return;
+    }
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    if (tm.tm_year + 1900 < 2000) {   // still counting from 1970: never set
+        kshell_print(tty, "The clock is not set.\n");
+    } else {
+        char text[32];
+        strftime(text, sizeof text, "%Y-%m-%d %H:%M:%S (%a)", &tm);
+        kshell_print(tty, "Now: %s\n", text);
+    }
+    clock_ask(tty);
+}
+
 static void cmd_help(tty_t *tty, int argc, char **argv);
 
 // The command table: help is generated from it.
@@ -270,6 +294,8 @@ static const command_t commands[] = {
       "  part               show the SD card's partition table\n" },
     { "format", kshell_cmd_format,
       "  format             erase the SD card: one FAT32 partition (asks first)\n" },
+    { "date", cmd_date,
+      "  date               show the date and time, and set them\n" },
     { "help", cmd_help,
       "  help               show this help\n" },
 };

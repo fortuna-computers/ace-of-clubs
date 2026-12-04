@@ -23,6 +23,8 @@
 #   esp_app_format, spi_flash,
 #   heap                           kshell boot banner: version, flash and RAM sizes
 idf_component_register(SRC_DIRS "."
+                                "../kernel/clock"
+                                "../kernel/drivers/ds1307"
                                 "../kernel/drivers/sd"
                                 "../kernel/drivers/tty"
                                 "../kernel/fs"

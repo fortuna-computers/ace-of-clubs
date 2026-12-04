@@ -42,6 +42,36 @@ stays in the history as it was.
 All numbers are **hexadecimal**; the `0x` prefix is optional, so `42` and
 `0x42` are the same.
 
+## The clock: `date`
+
+The computer keeps the date and time on a clock chip with its own coin
+cell, so it runs while the computer is off. Files you write get their
+date from it.
+
+When the clock was never set (a new chip, or the coin cell ran out), the
+computer asks for the date and time while it starts, before kshell:
+
+    The clock is not set.
+    Type the date and time, or an empty line to leave the clock as it is.
+    Date (YYYY-MM-DD): 2026-12-04
+    Time (HH:MM[:SS]): 14:30
+    Clock set to 2026-12-04 14:30:00.
+
+The time is 24-hour; seconds can be left out (they are then 0). A wrong
+date or time is explained and asked again. An empty line skips: the clock
+stays unset, and files get no date until you set it.
+
+`date` shows the date and time, then asks for new ones the same way.
+Press Enter on an empty line to leave the clock as it is:
+
+    /> date
+    Now: 2026-12-04 14:31:07 (Fri)
+    Type the date and time, or an empty line to leave the clock as it is.
+    Date (YYYY-MM-DD):
+    Clock not changed.
+
+The clock holds local time; there are no time zones. Years 2000 to 2099.
+
 ## Looking at memory: `ram`
 
     ram ADDR          shows 256 bytes (16 lines) starting at ADDR

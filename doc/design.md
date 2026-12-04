@@ -12,7 +12,7 @@ This file holds the overall ideas and the module index. Each module's details an
 | Fortuna Graphics Card | Video (VGA), keyboard and mouse | SPI |
 | SD card | Storage (FAT) | SPI (for now) |
 | External DAC | Audio to a 3.5 mm headphone jack | I2S |
-| Real-time clock | Keeps time while off (coin cell) | Not decided; usually I2C |
+| Real-time clock (DS1307) | Keeps time while off (coin cell) | I2C |
 | External I/O port | Connecting other devices | Not decided; I2C and/or SPI |
 
 The Fortuna Graphics Card is a separate project (Raspberry Pi Pico 2). See [drivers](modules/kernel/drivers.md).
@@ -38,6 +38,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 | [System calls](modules/kernel/syscalls.md) | Symbols resolved at load time; ABI stability rules. |
 | [IPC](modules/kernel/ipc.md) | Process-to-process messaging, leaning toward FreeRTOS queues. |
 | [Networking](modules/kernel/networking.md) | Wi-Fi via lwIP and BSD sockets. |
+| [Clock](modules/kernel/clock.md) | System clock (`time()`) loaded from the DS1307 at boot; asks for the date when it was never set. |
 | [Terminal and input](modules/kernel/terminal.md) | Abstract TTY; input routing per video mode. |
 | [kshell](modules/kernel/kshell.md) | Built-in kernel monitor/inspector; the first thing built. |
 | [Drivers](modules/kernel/drivers.md) | Graphics card, SD card, Wi-Fi, audio DAC, RTC, external I/O. |

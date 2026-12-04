@@ -42,3 +42,21 @@ size_t tty_write(tty_t *tty, const char *buf, size_t len);
 // half-typed line to readers as it is. ESP_ERR_INVALID_ARG on unknown flags.
 esp_err_t tty_set_mode(tty_t *tty, unsigned mode);
 unsigned tty_get_mode(const tty_t *tty);
+
+// Ctrl-C. The TTY knows which process is in the foreground (the one the
+// user is typing to) only as a number; what stopping it means is up to the
+// interrupt handler, which the process module installs at boot.
+//
+// While a foreground pid is set, Ctrl-C (in any mode) echoes "^C", drops
+// the half-typed line and any unread input, and calls the handler with that
+// pid from the TTY's input task. The handler may block (that input waits
+// meanwhile) but must not call back into this TTY. With no foreground pid
+// (0, the start), Ctrl-C is an ordinary byte: passed on in raw mode,
+// ignored in canonical mode.
+typedef void (*tty_interrupt_handler_t)(int pid);
+
+// Set the handler for every TTY; NULL: Ctrl-C only echoes and drops input.
+void tty_set_interrupt_handler(tty_interrupt_handler_t handler);
+
+// Set the foreground pid, or 0 for none.
+void tty_set_foreground(tty_t *tty, int pid);

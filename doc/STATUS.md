@@ -34,13 +34,15 @@
 
 - Programs and ROM disk files moved from `rom/` to `src/rom/`. Builds, host tests pass.
 
+- Ctrl-C stops the foreground program (exit 130): the TTY holds the foreground pid (`tty_set_foreground`) and calls proc's handler; `proc_kill(pid, exit_code)`. At kshell's prompt Ctrl-C drops the line. UTF-8 input in both line editors (new `src/kernel/lib/utf8.c`, `utf8.h`): invalid bytes dropped, Backspace erases a whole character. Host tests pass; checked on the board (Ctrl-C on a sleeping and a reading program, at the prompt, background job untouched; UTF-8 in `upper`, kshell, a `café` directory on the SD card). Not checked: Ctrl-C on a busy program that never reads or writes (the 2 s force-stop).
+
 ## Next
-- kshell's line editor drops non-ASCII bytes, so UTF-8 names can't be typed yet.
+- **Next task:** share loaded code between processes running the same program (interview first; see `doc/modules/kernel/loader.md`).
 - NTP over Wi-Fi to correct the DS1307's drift (optional).
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
-- Processes, next: Ctrl-C to stop the foreground program; per-process file descriptors and memory (a program's `malloc` is not freed when it ends); threads; OS calls in `symbols.txt` (none yet besides `exit`).
+- Processes, next: per-process file descriptors and memory (a program's `malloc` is not freed when it ends); threads; OS calls in `symbols.txt` (none yet besides `exit`).
 - elf_loader: report the `.text` rounding bug upstream (`doc/modules/kernel/loader.md`); share loaded code between processes (note there).
-- kshell: more inspection commands (heap, tasks); Ctrl-C to stop long output.
+- kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

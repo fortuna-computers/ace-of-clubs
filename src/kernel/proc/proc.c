@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/reent.h>
 
+#include "drivers/tty.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -72,11 +73,20 @@ static int log_to_console(const char *fmt, va_list args)
     return vfprintf(_REENT_STDOUT(_GLOBAL_REENT), fmt, args);
 }
 
+// Ctrl-C on a TTY, called from its input task.
+static void interrupt_foreground(int pid)
+{
+    int err = proc_kill(pid, PROC_EXIT_INTERRUPTED);
+    if (err != 0 && err != -ESRCH)   // -ESRCH: it had just ended
+        ESP_LOGE(TAG, "Ctrl-C: interrupting %d: %s", pid, strerror(-err));
+}
+
 void proc_init(void)
 {
     esp_log_set_vprintf(log_to_console);
     proc_table_init(&table);
     lock = xSemaphoreCreateMutexStatic(&lock_buf);
+    tty_set_interrupt_handler(interrupt_foreground);
 }
 
 // Record that rec ended and wake its parent. Called with the lock held.
@@ -134,7 +144,7 @@ bool proc_io_check(void)
         return true;
     if (exiting)
         return false;
-    end_self(PROC_KILLED, PROC_EXIT_KILLED);
+    end_self(PROC_KILLED, rec->kill_code);
 }
 
 static void process_task(void *arg)
@@ -267,10 +277,10 @@ static void force_stop(proc_rec_t *rec)
     vTaskSuspend(task);
     proc_stdio_disconnect(&o->stdio);
     vTaskDelete(task);
-    finish(rec, PROC_KILLED, PROC_EXIT_KILLED);
+    finish(rec, PROC_KILLED, rec->kill_code);
 }
 
-int proc_kill(int pid)
+int proc_kill(int pid, int exit_code)
 {
     take();
     proc_rec_t *rec = proc_table_find(&table, pid);
@@ -282,8 +292,11 @@ int proc_kill(int pid)
         give();
         return -ESRCH;
     }
-    ESP_LOGI(TAG, "kill %d %s", pid, rec->info.name);
-    rec->kill_asked = true;
+    ESP_LOGI(TAG, "kill %d %s (exit %d)", pid, rec->info.name, exit_code);
+    if (!rec->kill_asked) {
+        rec->kill_asked = true;
+        rec->kill_code = exit_code;
+    }
     give();
 
     // It stops at its next terminal read or write (proc_io_check). The pid

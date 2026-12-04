@@ -28,12 +28,21 @@ static bool fake_deliver(void *ctx, const char *bytes, size_t len)
     return tty_queue_put(&queue, bytes, len);
 }
 
+static int interrupts;
+
+static void fake_interrupt(void *ctx)
+{
+    (void)ctx;
+    interrupts++;
+}
+
 static void setup(void)
 {
     echoed_len = 0;
     echoed[0] = '\0';
+    interrupts = 0;
     tty_queue_init(&queue);
-    const tty_ldisc_ops_t ops = { fake_echo, fake_deliver, NULL };
+    const tty_ldisc_ops_t ops = { fake_echo, fake_deliver, fake_interrupt, NULL };
     tty_ldisc_init(&ld, &ops);
 }
 
@@ -110,11 +119,79 @@ static void test_escape_sequences_are_dropped(void)
     CHECK_STR(echoed, "ab\r\n");
 }
 
-static void test_control_chars_and_non_ascii_are_ignored(void)
+static void test_control_chars_are_ignored(void)
 {
     setup();
-    type("a\x01\x03\xc3\xa9\tb\r");
+    type("a\x01\x03\tb\r");
     CHECK_STR(queued(), "a\tb\n");
+    assert(interrupts == 0);   // Ctrl-C is a plain byte until interrupts are on
+}
+
+static void test_utf8_is_accepted_and_echoed_whole(void)
+{
+    setup();
+    type("caf\xc3\xa9 \xe2\x82\xac\r");
+    CHECK_STR(queued(), "caf\xc3\xa9 \xe2\x82\xac\n");
+    CHECK_STR(echoed, "caf\xc3\xa9 \xe2\x82\xac\r\n");
+}
+
+static void test_invalid_utf8_is_dropped(void)
+{
+    setup();
+    // stray continuation, a cut-off character, an overlong '/'
+    type("a\x80" "b\xc3" "c\xe0\x80\xaf" "d\r");
+    CHECK_STR(queued(), "abcd\n");
+}
+
+static void test_backspace_erases_a_whole_character(void)
+{
+    setup();
+    type("a\xf0\x9f\x82\xa1\x7f\xc3\xa9\x7f\x7f\r");
+    CHECK_STR(queued(), "\n");
+    CHECK_STR(echoed, "a\xf0\x9f\x82\xa1\b \b\xc3\xa9\b \b\b \b\r\n");
+}
+
+static void test_character_that_does_not_fit_rings(void)
+{
+    setup();
+    for (int i = 0; i < TTY_LINE_MAX - 1; i++)
+        type("x");
+    echoed_len = 0;
+    type("\xc3\xa9");   // two bytes, one left
+    CHECK_STR(echoed, "\a");
+    type("y\r");
+    assert(tty_queue_count(&queue) == TTY_LINE_MAX + 1);
+}
+
+static void test_ctrl_c_interrupts_and_drops_the_line(void)
+{
+    setup();
+    tty_ldisc_set_interrupt(&ld, true);
+    type("abc\x03");
+    assert(interrupts == 1);
+    CHECK_STR(echoed, "abc^C\r\n");
+    type("d\r");
+    CHECK_STR(queued(), "d\n");
+}
+
+static void test_ctrl_c_interrupts_in_raw_mode_without_echo(void)
+{
+    setup();
+    tty_ldisc_set_mode(&ld, false, false);
+    tty_ldisc_set_interrupt(&ld, true);
+    type("a\x03" "b");
+    assert(interrupts == 1);
+    CHECK_STR(queued(), "ab");
+    CHECK_STR(echoed, "^C\r\n");
+}
+
+static void test_ctrl_c_is_a_byte_in_raw_mode_when_off(void)
+{
+    setup();
+    tty_ldisc_set_mode(&ld, false, false);
+    type("a\x03");
+    assert(interrupts == 0);
+    CHECK_STR(queued(), "a\x03");
 }
 
 static void test_full_line_rings_the_bell(void)
@@ -245,7 +322,14 @@ int main(void)
     test_backspace_on_empty_line_does_nothing();
     test_ctrl_u_kills_the_line();
     test_escape_sequences_are_dropped();
-    test_control_chars_and_non_ascii_are_ignored();
+    test_control_chars_are_ignored();
+    test_utf8_is_accepted_and_echoed_whole();
+    test_invalid_utf8_is_dropped();
+    test_backspace_erases_a_whole_character();
+    test_character_that_does_not_fit_rings();
+    test_ctrl_c_interrupts_and_drops_the_line();
+    test_ctrl_c_interrupts_in_raw_mode_without_echo();
+    test_ctrl_c_is_a_byte_in_raw_mode_when_off();
     test_full_line_rings_the_bell();
     test_no_echo_still_edits();
     test_raw_mode_passes_everything();

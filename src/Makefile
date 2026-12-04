@@ -122,12 +122,16 @@ HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
 test:
 	mkdir -p $(HOST_BUILD)
 	cc $(HOST_CFLAGS) -I kernel -I kernel/drivers/tty -o $(HOST_BUILD)/test_tty \
-	    kernel/drivers/tty/test/test_tty.c kernel/drivers/tty/tty_escape.c kernel/drivers/tty/tty_ldisc.c kernel/drivers/tty/tty_queue.c
+	    kernel/drivers/tty/test/test_tty.c kernel/drivers/tty/tty_escape.c kernel/drivers/tty/tty_ldisc.c kernel/drivers/tty/tty_queue.c \
+	    kernel/lib/utf8.c
 	$(HOST_BUILD)/test_tty
 	cc $(HOST_CFLAGS) -I kernel -I kernel/kshell -o $(HOST_BUILD)/test_kshell \
 	    kernel/kshell/test/test_kshell.c kernel/kshell/kshell_line.c kernel/kshell/kshell_parse.c kernel/kshell/kshell_format.c \
-	    kernel/kshell/kshell_path.c kernel/kshell/kshell_banner.c
+	    kernel/kshell/kshell_path.c kernel/kshell/kshell_banner.c kernel/lib/utf8.c
 	$(HOST_BUILD)/test_kshell
+	cc $(HOST_CFLAGS) -I kernel -o $(HOST_BUILD)/test_utf8 \
+	    kernel/lib/test/test_utf8.c kernel/lib/utf8.c
+	$(HOST_BUILD)/test_utf8
 	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs \
 	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c
 	$(HOST_BUILD)/test_fs

@@ -26,14 +26,18 @@ you press **Enter**, so you can fix mistakes first:
 | Enter | Sends the line. |
 | Backspace | Erases the last character. |
 | Ctrl-U | Erases the whole line. |
+| Ctrl-C | Stops the program you are running (it shows `^C`). |
 
-A line holds up to 255 characters; past that, the terminal beeps and
-ignores further characters until you erase some or press Enter.
+A line holds up to 255 bytes (plain letters take one byte, accented ones
+two, symbols like € three); past that, the terminal beeps and ignores
+further characters until you erase some or press Enter.
 
 Arrow keys, function keys and other special keys do nothing for now (kshell
-adds its own history on Up and Down). Only
-plain ASCII characters and Tab are accepted: accented letters and other
-non-ASCII characters are ignored.
+adds its own history on Up and Down). Any character can be typed, accented
+letters and symbols included, as long as your terminal program sends UTF-8
+(picocom and most terminals do). Backspace erases one character on the
+screen; wide characters such as Chinese or emoji take two columns there, so
+erasing one may leave half of it showing (the line itself is right).
 
 ## Troubleshooting
 

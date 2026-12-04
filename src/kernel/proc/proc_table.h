@@ -14,6 +14,7 @@ typedef struct {
     int argc;
     char **argv;       // one malloc'd block: pointers, then the strings
     bool kill_asked;   // proc_kill() asked it to stop
+    int kill_code;     // exit code proc_kill() asked for
     bool exiting;      // proc_exit() is closing its streams
     void *task;        // the FreeRTOS task (opaque here)
     void *image;       // the loaded program, or NULL for a built-in entry

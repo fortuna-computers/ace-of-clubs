@@ -30,7 +30,7 @@ explains the commands of one section, e.g. `help files`, and
 `help COMMAND` explains one command, e.g. `help cp`.
 
 Editing works as described in [the terminal](terminal.md) (Backspace,
-Ctrl-U), plus a command history:
+Ctrl-U, accented letters), plus a command history:
 
 | Key | What it does |
 | --- | --- |
@@ -96,7 +96,12 @@ land in the middle of the line you are typing. One that reads the
 terminal (like `upper &`) competes with kshell for what you type, so run
 those in the foreground.
 
-There is no Ctrl-C yet: a foreground program runs until it ends.
+**Ctrl-C** stops the program running in the foreground: the terminal shows
+`^C` and kshell's prompt comes back. It works even on a program that is
+busy computing (after up to 2 seconds). Background programs are not
+affected; use `kill`. At kshell's prompt, Ctrl-C drops the line you were
+typing. Ctrl-C does not stop kshell's own commands yet (e.g. a long `ram`
+dump).
 
 ## The clock: `date`
 
@@ -232,8 +237,7 @@ with no card. It is read-only and flat (no directories); its size is the
 sum of its files. Changing it means building and flashing new firmware.
 
 `/` itself is a read-only directory that holds the mounted volumes.
-File names can use any letters (they are UTF-8, as on a PC), though kshell's
-own command line takes only plain ASCII for now.
+File names can use any letters (they are UTF-8, as on a PC).
 
     ls [PATH]      lists a directory (no PATH: the current one)
     cat FILE       prints a file

@@ -43,6 +43,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 | [Terminal and input](modules/kernel/terminal.md) | Abstract TTY; input routing per video mode. |
 | [kshell](modules/kernel/kshell.md) | Built-in kernel monitor/inspector; the first thing built. |
 | [Drivers](modules/kernel/drivers.md) | Graphics card, SD card, Wi-Fi, audio DAC, RTC, external I/O. |
+| Library (`src/kernel/lib/`) | Small pure-C helpers shared by modules, no module doc of their own: `utf8.h` (UTF-8 decoding for the line editors). |
 
 ### Built-in applications
 

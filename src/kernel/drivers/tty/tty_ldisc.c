@@ -6,10 +6,12 @@
 #define KEY_DELETE     0x7f   // what most terminals send for Backspace
 #define KEY_KILL_LINE  0x15   // Ctrl-U
 #define KEY_ESCAPE     0x1b
+#define KEY_INTERRUPT  0x03   // Ctrl-C
 
 static const char ERASE[] = "\b \b";   // back up, blank, back up again
 static const char BELL[] = "\a";
 static const char NEWLINE[] = "\r\n";
+static const char INTERRUPTED[] = "^C\r\n";
 
 static void echo(tty_ldisc_t *ld, const char *text, size_t len)
 {
@@ -29,11 +31,13 @@ static void deliver(tty_ldisc_t *ld, const char *bytes, size_t len)
         bell(ld);   // input queue full: the input is lost
 }
 
+// One character takes one column, whatever its bytes; wide characters
+// (CJK, emoji) and combining marks are not handled.
 static void erase_char(tty_ldisc_t *ld)
 {
     if (ld->line_len == 0)
         return;
-    ld->line_len--;
+    ld->line_len = utf8_last_start(ld->line, ld->line_len);
     echo(ld, ERASE, strlen(ERASE));
 }
 
@@ -45,14 +49,16 @@ static void end_line(tty_ldisc_t *ld)
     ld->line_len = 0;
 }
 
-static void add_char(tty_ldisc_t *ld, char c)
+// Add one whole character (len bytes), or ring if it doesn't fit.
+static void add_char(tty_ldisc_t *ld, const char *bytes, size_t len)
 {
-    if (ld->line_len == TTY_LINE_MAX) {
+    if (ld->line_len + len > TTY_LINE_MAX) {
         bell(ld);
         return;
     }
-    ld->line[ld->line_len++] = c;
-    echo(ld, &c, 1);
+    memcpy(ld->line + ld->line_len, bytes, len);
+    ld->line_len += len;
+    echo(ld, bytes, len);
 }
 
 // Keys like the arrows arrive as escape sequences (ESC [ A). Canonical mode
@@ -80,10 +86,23 @@ static bool skip_escape(tty_ldisc_t *ld, char c)
     return false;
 }
 
+static bool is_text(char c)
+{
+    unsigned char b = (unsigned char)c;
+    return c == '\t' || (b >= 0x20 && b != KEY_DELETE);
+}
+
 static void canonical_input(tty_ldisc_t *ld, char c)
 {
     if (skip_escape(ld, c))
         return;
+    if (is_text(c)) {
+        size_t len = utf8_feed(&ld->utf8, c);
+        if (len > 0)
+            add_char(ld, ld->utf8.buf, len);
+        return;
+    }
+    utf8_reset(&ld->utf8);   // a control key cuts a character short
     if (c == '\r' || c == '\n')
         end_line(ld);
     else if (c == KEY_BACKSPACE || c == KEY_DELETE)
@@ -91,9 +110,18 @@ static void canonical_input(tty_ldisc_t *ld, char c)
     else if (c == KEY_KILL_LINE)
         while (ld->line_len > 0)
             erase_char(ld);
-    else if (c == '\t' || (c >= 0x20 && c <= 0x7e))
-        add_char(ld, c);
-    // Other control characters and non-ASCII bytes are ignored for now.
+    // Other control characters are ignored.
+}
+
+static void interrupt_input(tty_ldisc_t *ld)
+{
+    ld->line_len = 0;
+    ld->escape = ESCAPE_NONE;
+    utf8_reset(&ld->utf8);
+    // Feedback, like the bell: shown even with echo off, so whatever is
+    // printed next starts on a fresh line.
+    ld->ops.echo(ld->ops.ctx, INTERRUPTED, strlen(INTERRUPTED));
+    ld->ops.interrupt(ld->ops.ctx);
 }
 
 void tty_ldisc_init(tty_ldisc_t *ld, const tty_ldisc_ops_t *ops)
@@ -103,6 +131,7 @@ void tty_ldisc_init(tty_ldisc_t *ld, const tty_ldisc_ops_t *ops)
     ld->canonical = true;
     ld->echo = true;
     ld->escape = ESCAPE_NONE;
+    utf8_reset(&ld->utf8);
 }
 
 void tty_ldisc_set_mode(tty_ldisc_t *ld, bool canonical, bool echo_on)
@@ -114,10 +143,20 @@ void tty_ldisc_set_mode(tty_ldisc_t *ld, bool canonical, bool echo_on)
     ld->canonical = canonical;
     ld->echo = echo_on;
     ld->escape = ESCAPE_NONE;
+    utf8_reset(&ld->utf8);
+}
+
+void tty_ldisc_set_interrupt(tty_ldisc_t *ld, bool on)
+{
+    ld->interrupt = on;
 }
 
 void tty_ldisc_input(tty_ldisc_t *ld, char c)
 {
+    if (ld->interrupt && c == KEY_INTERRUPT) {
+        interrupt_input(ld);
+        return;
+    }
     if (ld->canonical) {
         canonical_input(ld, c);
     } else {

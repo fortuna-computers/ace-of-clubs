@@ -293,6 +293,50 @@ static void test_line_full_rings(void)
     assert(strlen(finished) == KSHELL_LINE_MAX);
 }
 
+static void test_line_utf8_typed_and_erased_whole(void)
+{
+    editor_reset();
+    type("cat caf\xc3\xa9.txt");
+    CHECK_STR(screen, "cat caf\xc3\xa9.txt");
+    clear_screen();
+    type("\x7f\x7f\x7f\x7f\x7f");   // "é.txt"
+    CHECK_STR(screen, "\b \b\b \b\b \b\b \b\b \b");
+    assert(type("\xe2\x82\xac\r") == 1);
+    CHECK_STR(finished, "cat caf\xe2\x82\xac");
+}
+
+static void test_line_invalid_utf8_dropped(void)
+{
+    editor_reset();
+    assert(type("a\x80" "b\xc3" "c\xed\xa0\x80" "d\r") == 1);
+    CHECK_STR(finished, "abcd");
+}
+
+static void test_line_character_that_does_not_fit_rings(void)
+{
+    editor_reset();
+    for (int i = 0; i < KSHELL_LINE_MAX - 1; i++)
+        type("x");
+    clear_screen();
+    type("\xc3\xa9");
+    CHECK_STR(screen, "\a");
+    assert(type("\r") == 1);
+    assert(strlen(finished) == KSHELL_LINE_MAX - 1);
+}
+
+static void test_line_ctrl_c_cancels(void)
+{
+    editor_reset();
+    assert(type("ls /s") == 0);
+    assert(type("\x03") == 1);
+    CHECK_STR(finished, "");
+    CHECK_STR(screen, "ls /s^C\n");
+    assert(type(UP) == 0);   // the cancelled line is not remembered
+    CHECK_STR(screen, "ls /s^C\n\a");
+    assert(type("pwd\r") == 1);
+    CHECK_STR(finished, "pwd");
+}
+
 static void check_resolve(const char *cwd, const char *path, const char *expected)
 {
     char out[KSHELL_PATH_MAX];
@@ -404,6 +448,10 @@ int main(void)
     test_line_history_drops_oldest();
     test_line_other_escapes_are_dropped();
     test_line_full_rings();
+    test_line_utf8_typed_and_erased_whole();
+    test_line_invalid_utf8_dropped();
+    test_line_character_that_does_not_fit_rings();
+    test_line_ctrl_c_cancels();
     test_split_words();
     test_split_empty_line();
     test_split_too_many_words();

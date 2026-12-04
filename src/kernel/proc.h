@@ -20,8 +20,9 @@ typedef struct tty tty_t;   // drivers/tty.h
 #define PROC_MAX      16   // processes in the table, zombies included
 #define PROC_NAME_MAX 15   // longer names are cut
 
-// Exit code of a killed process, like a shell's 128 + SIGKILL.
-#define PROC_EXIT_KILLED 137
+// Exit codes of a stopped process, like a shell's 128 + signal number.
+#define PROC_EXIT_INTERRUPTED 130   // Ctrl-C (SIGINT)
+#define PROC_EXIT_KILLED      137   // kill (SIGKILL)
 
 // A program's entry point: standard C main().
 typedef int (*proc_main_t)(int argc, char **argv);
@@ -29,7 +30,7 @@ typedef int (*proc_main_t)(int argc, char **argv);
 typedef enum {
     PROC_RUNNING,
     PROC_EXITED,   // zombie: ended by itself, waiting for proc_wait()
-    PROC_KILLED,   // zombie: ended by proc_kill()
+    PROC_KILLED,   // zombie: ended by proc_kill() (kill, Ctrl-C)
 } proc_state_t;
 
 // One row of `ps`.
@@ -41,7 +42,9 @@ typedef struct {
     int exit_code;                 // valid once the process has ended
 } proc_info_t;
 
-// Set up the process table. Call once at boot, before any other proc_ call.
+// Set up the process table and make Ctrl-C on a TTY stop its foreground
+// process (tty_set_foreground). Call once at boot, after tty_init and
+// before any other proc_ call.
 void proc_init(void);
 
 // Start a process running entry(argc, argv) with stdio on tty. argv is
@@ -62,11 +65,14 @@ int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty);
 // caller.
 int proc_wait(int pid, int *exit_code);
 
-// Stop a process and free what it holds. It stops at its next terminal read
-// or write; one that does neither is stopped by force after a short wait.
-// Returns 0, -ESRCH when there is no such running process, -EINVAL for the
-// caller itself (use proc_exit) or pid <= 0.
-int proc_kill(int pid);
+// Stop a process and free what it holds; it ends with exit_code
+// (PROC_EXIT_KILLED, PROC_EXIT_INTERRUPTED). It stops at its next terminal
+// read or write; one that does neither is stopped by force after a short
+// wait, so this may block for that long. If it was already asked to stop,
+// the first exit code stays. Returns 0, -ESRCH when there is no such
+// running process, -EINVAL for the caller itself (use proc_exit) or
+// pid <= 0.
+int proc_kill(int pid, int exit_code);
 
 // End the calling process with the given exit code. Returning from main()
 // does the same.

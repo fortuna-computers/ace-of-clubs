@@ -17,6 +17,8 @@ static void print_end(tty_t *tty, const char *name, int code)
 {
     if (code == PROC_EXIT_KILLED)
         kshell_print(tty, "%s: killed\n", name);
+    else if (code == PROC_EXIT_INTERRUPTED)
+        return;   // the terminal already shows ^C
     else if (code != 0)
         kshell_print(tty, "%s: exit %d\n", name, code);
 }
@@ -65,11 +67,13 @@ void kshell_run_program(tty_t *tty, int argc, char **argv)
     }
 
     // The program gets the terminal as programs expect it: whole lines,
-    // echoed. kshell edits its own lines in raw mode.
+    // echoed, and Ctrl-C stops it. kshell edits its own lines in raw mode.
     unsigned mode = tty_get_mode(tty);
     tty_set_mode(tty, TTY_DEFAULT_MODE);
+    tty_set_foreground(tty, pid);
     int code;
     int err = proc_wait(pid, &code);
+    tty_set_foreground(tty, 0);
     tty_set_mode(tty, mode);
     if (err != 0) {
         ESP_LOGE(TAG, "waiting for %d %s: %s", pid, argv[0], strerror(-err));
@@ -135,7 +139,7 @@ void kshell_cmd_kill(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "kill: %s: bad pid (expected a number, see ps)\n", argv[1]);
         return;
     }
-    int err = proc_kill((int)pid);
+    int err = proc_kill((int)pid, PROC_EXIT_KILLED);
     if (err == -ESRCH)
         kshell_print(tty, "kill: %ld: no such running process\n", pid);
     else if (err == -EINVAL)

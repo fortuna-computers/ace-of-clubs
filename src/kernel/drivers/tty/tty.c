@@ -19,6 +19,8 @@ struct tty {
     const tty_backend_t *backend;
     void *dev;
     unsigned mode;
+    int foreground;                 // pid Ctrl-C stops, or 0
+    int interrupted;                // pid to hand to the handler, or 0
     tty_ldisc_t ldisc;
     tty_queue_t input;
     SemaphoreHandle_t lock;         // guards everything above, and output
@@ -30,6 +32,7 @@ struct tty {
 
 static tty_t ttys[TTY_COUNT];
 static bool initialized;
+static tty_interrupt_handler_t interrupt_handler;
 
 #define MIRROR_CHUNK 64   // input bytes per log line
 #define WRITE_CHUNK  128  // output bytes per backend write
@@ -112,6 +115,15 @@ static bool ldisc_deliver(void *ctx, const char *bytes, size_t len)
     return true;
 }
 
+// Ctrl-C: unread input goes too, and tty_input calls the handler once it
+// lets go of the lock. The caller holds tty->lock.
+static void ldisc_interrupt(void *ctx)
+{
+    tty_t *tty = ctx;
+    tty_queue_init(&tty->input);
+    tty->interrupted = tty->foreground;
+}
+
 static esp_err_t tty_setup(tty_t *tty, int number)
 {
     tty->number = number;
@@ -123,7 +135,7 @@ static esp_err_t tty_setup(tty_t *tty, int number)
         ESP_LOGE(TAG, "tty%d: out of memory for semaphores", number);
         return ESP_ERR_NO_MEM;
     }
-    const tty_ldisc_ops_t ops = { ldisc_echo, ldisc_deliver, tty };
+    const tty_ldisc_ops_t ops = { ldisc_echo, ldisc_deliver, ldisc_interrupt, tty };
     tty_ldisc_init(&tty->ldisc, &ops);
     tty_queue_init(&tty->input);
     return ESP_OK;
@@ -176,8 +188,21 @@ void tty_input(tty_t *tty, const char *bytes, size_t len)
 {
     xSemaphoreTake(tty->lock, portMAX_DELAY);
     mirror_input(tty, bytes, len);
-    for (size_t i = 0; i < len; i++)
+    for (size_t i = 0; i < len; i++) {
         tty_ldisc_input(&tty->ldisc, bytes[i]);
+        int pid = tty->interrupted;
+        if (pid != 0) {
+            // The process is stopped before the bytes after Ctrl-C are
+            // handled, so they go to whoever has the terminal next. Outside
+            // the lock: stopping it may wait for it to write.
+            tty->interrupted = 0;
+            xSemaphoreGive(tty->lock);
+            ESP_LOGI(TAG, "tty%d: Ctrl-C, interrupting %d", tty->number, pid);
+            if (interrupt_handler != NULL)
+                interrupt_handler(pid);
+            xSemaphoreTake(tty->lock, portMAX_DELAY);
+        }
+    }
     xSemaphoreGive(tty->lock);
 }
 
@@ -246,4 +271,17 @@ esp_err_t tty_set_mode(tty_t *tty, unsigned mode)
 unsigned tty_get_mode(const tty_t *tty)
 {
     return tty->mode;
+}
+
+void tty_set_interrupt_handler(tty_interrupt_handler_t handler)
+{
+    interrupt_handler = handler;
+}
+
+void tty_set_foreground(tty_t *tty, int pid)
+{
+    xSemaphoreTake(tty->lock, portMAX_DELAY);
+    tty->foreground = pid;
+    tty_ldisc_set_interrupt(&tty->ldisc, pid != 0);
+    xSemaphoreGive(tty->lock);
 }

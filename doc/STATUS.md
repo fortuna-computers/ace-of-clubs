@@ -15,7 +15,7 @@
 - File system (`src/kernel/fs/`): drive letters dropped for Unix-style VFS mount points. SD FAT partitions mount read-only at boot as `/sd`, `/sd2`...; `sd_write()` added; kshell `ls`, `cat`, `catb`, `cd`, `pwd`, `mount`, `eject`, `format`. Host tests pass; checked on the board through the USB bridge (16 GB card), except `format`.
 - kshell prompt shows the current directory (`/sd> `). Builds; not yet checked on the board.
 - kshell `part`: the SD card's partition table (`fs_partitions()` in fs). Builds, host tests pass; not yet checked on the board.
-- Renamed to Ace of Clubs. Build reorganized: one ESP-IDF component (`main/`), public headers in `src/kernel/` and `src/kernel/drivers/`, sources in module folders. Builds, host tests pass; not yet flashed.
+- Renamed to Ace of Clubs. Build reorganized: one ESP-IDF component (`main/`), public headers in `src/kernel/` and `src/kernel/drivers/`, sources in module folders. Builds, host tests pass; flashed and kshell answers on the board.
 
 ## Next
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.

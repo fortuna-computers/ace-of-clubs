@@ -143,6 +143,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/clock -o $(HOST_BUILD)/test_clock \
 	    kernel/clock/test/test_clock.c kernel/clock/clock_parse.c
 	$(HOST_BUILD)/test_clock
+	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_table \
+	    kernel/proc/test/test_proc_table.c kernel/proc/proc_table.c
+	$(HOST_BUILD)/test_proc_table
 
 # Compilation database for clangd. The firmware's entries come from the one
 # ESP-IDF's CMake writes on every build (Bear would need a full rebuild to see

@@ -33,3 +33,8 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
 # CPU at its full 240 MHz (ESP-IDF's default is 160 MHz).
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# C library: newlib, not ESP-IDF v6's default picolibc. newlib keeps stdin,
+# stdout and stderr per FreeRTOS task (struct _reent), so each process gets
+# its own standard streams on its own TTY (kernel/proc).
+CONFIG_LIBC_NEWLIB=y

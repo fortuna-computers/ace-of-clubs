@@ -1,0 +1,49 @@
+// The process table's bookkeeping: slots, pids, argv copies, parents and
+// zombies. Plain C with no FreeRTOS, so it runs in host tests; proc.c adds
+// the tasks, the locking and the waiting.
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "proc.h"
+
+typedef struct {
+    bool used;
+    proc_info_t info;
+    int argc;
+    char **argv;       // one malloc'd block: pointers, then the strings
+    bool kill_asked;   // proc_kill() asked it to stop
+    bool exiting;      // proc_exit() is closing its streams
+    void *task;        // the FreeRTOS task (opaque here)
+} proc_rec_t;
+
+typedef struct {
+    proc_rec_t recs[PROC_MAX];
+    int last_pid;
+} proc_table_t;
+
+void proc_table_init(proc_table_t *t);
+
+// Take a free slot for a new running process with a fresh pid and a copy of
+// argv. Returns 0 and the record in *out, or -EAGAIN (table full), -EINVAL
+// (NULL name, argc < 0, NULL argv or argv[i]), -ENOMEM.
+int proc_table_add(proc_table_t *t, const char *name, int parent, int argc,
+                   char *const argv[], proc_rec_t **out);
+
+// The record of pid (running or zombie), or NULL.
+proc_rec_t *proc_table_find(proc_table_t *t, int pid);
+
+// The record whose task is task, or NULL.
+proc_rec_t *proc_table_find_task(proc_table_t *t, const void *task);
+
+// Mark rec ended (state PROC_EXITED or PROC_KILLED). Its children pass to
+// the kernel (pid 0), and those already ended are freed. rec itself is freed
+// when its parent is the kernel. Returns true when rec was freed.
+bool proc_table_end(proc_table_t *t, proc_rec_t *rec, proc_state_t state, int exit_code);
+
+// Release rec's slot and its argv copy.
+void proc_table_free(proc_rec_t *rec);
+
+// Copy up to max rows into out, sorted by pid. Returns how many.
+size_t proc_table_list(const proc_table_t *t, proc_info_t *out, size_t max);

@@ -25,6 +25,8 @@
 #include "kshell_line.h"
 #include "kshell_mem.h"
 #include "kshell_parse.h"
+#include "kshell_proc.h"
+#include "programs.h"
 #include "drivers/sd.h"
 
 static const char *TAG = "kshell";
@@ -299,6 +301,10 @@ static const command_t commands[] = {
       "  part               show the SD card's partition table\n" },
     { "format", kshell_cmd_format,
       "  format             erase the SD card: one FAT32 partition (asks first)\n" },
+    { "ps", kshell_cmd_ps,
+      "  ps                 list the processes\n" },
+    { "kill", kshell_cmd_kill,
+      "  kill PID           stop a process (PID in decimal, as ps shows it)\n" },
     { "date", cmd_date,
       "  date               show the date and time, and set them\n" },
     { "help", cmd_help,
@@ -315,6 +321,9 @@ static void cmd_help(tty_t *tty, int argc, char **argv)
     for (size_t i = 0; i < COMMAND_COUNT; i++)
         tty_write(tty, commands[i].help, strlen(commands[i].help));
     kshell_print(tty, "Internal RAM starts at 3FC88000, e.g. ram 3FC88000\n");
+    kshell_print(tty, "Programs (end the line with & to run one in the background):\n");
+    for (size_t i = 0; i < program_count; i++)
+        tty_write(tty, programs[i].help, strlen(programs[i].help));
 }
 
 static void execute(tty_t *tty, char *line)
@@ -333,7 +342,8 @@ static void execute(tty_t *tty, char *line)
             return;
         }
     }
-    kshell_print(tty, "%s: unknown command (try help)\n", argv[0]);
+    if (!kshell_run_program(tty, argc, argv))
+        kshell_print(tty, "%s: unknown command (try help)\n", argv[0]);
 }
 
 static void echo_to_tty(void *ctx, const char *text, size_t len)
@@ -402,6 +412,7 @@ void kshell_run(tty_t *tty)
         for (size_t i = 0; i < n; i++) {
             if (kshell_line_input(&editor, typed[i], line)) {
                 execute(tty, line);
+                kshell_reap_jobs(tty);
                 print_prompt(tty);
             }
         }

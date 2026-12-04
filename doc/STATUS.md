@@ -28,11 +28,14 @@
 
 - File handling gaps closed: FatFs file locks on; `eject` refuses with files open (`eject -f` closes them, `fs_unmount_sd(force)`, `fs_sd_open_files()`); free space in `fs_mount_t.free` and `mount`; kshell `cp` and `mv` (ask before replacing); a real root `/` (`fs_root.c`, empty VFS prefix); UTF-8 file names. Host tests pass; checked on the board (ls /, mount, cp, mv incl. replace/case/cross-volume, eject). Not checked on the board: the eject refusal with files open (kshell can't leave a file open), and a non-ASCII name (kshell's line editor takes only ASCII).
 
+- Processes, milestone 1 (`src/kernel/proc.h`, `src/kernel/proc/`, see `doc/modules/kernel/processes.md`): process table on FreeRTOS tasks, `proc_spawn`/`wait`/`kill`/`exit`/`self`/`list`, zombies, orphans freed. C library switched to newlib (per-task stdio); each process's stdin/stdout/stderr are on its TTY; kernel logs always go to the debug console. kshell runs as process 1 and runs built-in programs (`src/programs/`: `hello`, `count`, `upper`) by name, `&` for background, `ps`, `kill`. Host tests pass; checked on the board (args, stdout, stdin, foreground/background, exit codes, kill of a sleeping and of a reading process, full table, kill errors). Not checked on the board: the force-stop after 2 s.
+
 ## Next
 - kshell's line editor drops non-ASCII bytes, so UTF-8 names can't be typed yet.
 - NTP over Wi-Fi to correct the DS1307's drift (optional).
 - Board tests: drive kshell through the debug USB port (`stty -F PORT raw -echo`, `cat PORT > log &`, `printf 'cmd\r' > PORT`), read the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
+- Processes, next: ELF loader (`elf_loader` component, needs OK) feeding `proc_spawn`; Ctrl-C to stop the foreground program; per-process file descriptors and memory (free on exit); threads.
 - kshell: more inspection commands (heap, tasks); Ctrl-C to stop long output.
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

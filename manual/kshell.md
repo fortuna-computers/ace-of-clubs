@@ -42,6 +42,51 @@ stays in the history as it was.
 All numbers are **hexadecimal**; the `0x` prefix is optional, so `42` and
 `0x42` are the same.
 
+## Programs and processes
+
+Besides its own commands, kshell runs **programs**. `help` lists them at
+the end. For now they are built into the computer:
+
+| Program | What it does |
+| --- | --- |
+| `hello [ARG...]` | Says hello and shows the words it was given. |
+| `count N` | Counts from 1 to N, one number a second. |
+| `upper` | Type lines and see them in capitals; an empty line ends it. |
+
+Type a program's name and its words, then Enter. kshell waits until the
+program ends, then shows the prompt again. If the program ended with an
+error, kshell says so (`count: exit 1`).
+
+While a program runs, the terminal is the program's: typed lines are
+edited as in [the terminal](terminal.md) (Backspace, Ctrl-U, no history)
+and go to the program when you press Enter.
+
+End the line with ` &` to run a program **in the background**: kshell
+shows its process number and gives the prompt back at once. When it
+ends, kshell says so before the next prompt:
+
+    /> count 30 &
+    [4]
+    /> ps
+      PID  PARENT  STATE     NAME
+        1       0  running   kshell
+        4       1  running   count
+    /> kill 4
+    [4] count killed
+
+Each running program is a **process** with a number (PID). `ps` lists
+them; kshell itself is process 1. `kill PID` stops one. The PID is
+written in **decimal**, as `ps` shows it, unlike kshell's other numbers.
+At most 16 processes exist at once; one more gives
+`could not start: No more processes`.
+
+A background program still writes to the terminal, so its output can
+land in the middle of the line you are typing. One that reads the
+terminal (like `upper &`) competes with kshell for what you type, so run
+those in the foreground.
+
+There is no Ctrl-C yet: a foreground program runs until it ends.
+
 ## The clock: `date`
 
 The computer keeps the date and time on a clock chip with its own coin

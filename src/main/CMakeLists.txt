@@ -5,6 +5,7 @@
 # Public module interfaces are the headers directly in kernel/ and
 # kernel/drivers/, included as "fs.h", "drivers/tty.h". Headers inside a
 # module's folder are private to it: by convention, not enforced by the build.
+# Built-in user programs live in ../programs (programs.h lists them).
 #
 # Every ESP-IDF component the design needs is linked now (see doc/design.md,
 # hardware table), so kernel code can use them without touching the build:
@@ -29,7 +30,9 @@ idf_component_register(SRC_DIRS "."
                                 "../kernel/drivers/tty"
                                 "../kernel/fs"
                                 "../kernel/kshell"
-                       INCLUDE_DIRS "../kernel"
+                                "../kernel/proc"
+                                "../programs"
+                       INCLUDE_DIRS "../kernel" "../programs"
                        PRIV_REQUIRES freertos esp_psram esp_common
                                      vfs fatfs sdmmc esp_driver_sdspi
                                      esp_driver_spi esp_driver_i2s

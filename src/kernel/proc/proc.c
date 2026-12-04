@@ -1,0 +1,280 @@
+// Processes on FreeRTOS tasks: proc_table.c keeps the records; this file
+// adds the tasks, the table lock, waiting and killing.
+#include "proc.h"
+
+#include <errno.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/reent.h>
+
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "proc_stdio.h"
+#include "proc_table.h"
+
+static const char *TAG = "proc";
+
+#define STACK_SIZE 8192                    // bytes
+#define PRIORITY   (tskIDLE_PRIORITY + 1)   // same as the boot task
+#define KILL_WAIT  pdMS_TO_TICKS(2000)      // time to stop by itself before force
+#define KILL_POLL  pdMS_TO_TICKS(20)
+
+// What the table keeps per slot beyond the plain record.
+typedef struct {
+    proc_main_t entry;
+    proc_stdio_t stdio;
+    StaticSemaphore_t ended_buf;
+    SemaphoreHandle_t ended;   // given when the process ends; proc_wait() takes it
+} proc_os_t;
+
+static proc_table_t table;
+static proc_os_t os[PROC_MAX];
+static StaticSemaphore_t lock_buf;
+static SemaphoreHandle_t lock;   // guards table and os
+
+static void take(void)
+{
+    configASSERT(lock != NULL);   // proc_init() not called
+    xSemaphoreTake(lock, portMAX_DELAY);
+}
+
+static void give(void)
+{
+    xSemaphoreGive(lock);
+}
+
+static proc_os_t *os_of(const proc_rec_t *rec)
+{
+    return &os[rec - table.recs];
+}
+
+static proc_rec_t *current(void)
+{
+    return proc_table_find_task(&table, xTaskGetCurrentTaskHandle());
+}
+
+// proc_self() for callers holding the lock.
+static int self_locked(void)
+{
+    proc_rec_t *rec = current();
+    return rec != NULL ? rec->info.pid : 0;
+}
+
+// Kernel logs always go to the debug console. ESP_LOG prints to the
+// calling task's stdout, which in a process is its TTY.
+static int log_to_console(const char *fmt, va_list args)
+{
+    return vfprintf(_REENT_STDOUT(_GLOBAL_REENT), fmt, args);
+}
+
+void proc_init(void)
+{
+    esp_log_set_vprintf(log_to_console);
+    proc_table_init(&table);
+    lock = xSemaphoreCreateMutexStatic(&lock_buf);
+}
+
+// Record that rec ended and wake its parent. Called with the lock held.
+static void finish(proc_rec_t *rec, proc_state_t state, int code)
+{
+    ESP_LOGI(TAG, "%d %s %s (exit %d)", rec->info.pid, rec->info.name,
+             state == PROC_KILLED ? "killed" : "ended", code);
+    proc_os_t *o = os_of(rec);
+    if (!proc_table_end(&table, rec, state, code))
+        xSemaphoreGive(o->ended);
+}
+
+// The calling process ends: close its streams, record it, delete its task.
+static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
+{
+    take();
+    proc_rec_t *rec = current();
+    if (rec == NULL) {
+        give();
+        ESP_LOGE(TAG, "proc_exit called by a kernel task, not a process");
+        abort();
+    }
+    rec->exiting = true;
+    proc_stdio_t stdio = os_of(rec)->stdio;
+    give();
+
+    // Flushes stdout; a killed process's output is dropped (proc_io_check).
+    proc_stdio_close(&stdio);
+    // Back to the boot streams, so ESP-IDF finds nothing to close when it
+    // deletes the task.
+    stdin = _REENT_STDIN(_GLOBAL_REENT);
+    stdout = _REENT_STDOUT(_GLOBAL_REENT);
+    stderr = _REENT_STDERR(_GLOBAL_REENT);
+
+    take();
+    finish(rec, state, code);
+    give();
+    vTaskDelete(NULL);
+    abort();   // not reached
+}
+
+void proc_exit(int code)
+{
+    end_self(PROC_EXITED, code);
+}
+
+bool proc_io_check(void)
+{
+    take();
+    proc_rec_t *rec = current();
+    bool killed = rec != NULL && rec->kill_asked;
+    bool exiting = rec != NULL && rec->exiting;
+    give();
+    if (!killed)
+        return true;
+    if (exiting)
+        return false;
+    end_self(PROC_KILLED, PROC_EXIT_KILLED);
+}
+
+static void process_task(void *arg)
+{
+    proc_rec_t *rec = arg;
+    take();   // proc_spawn() holds the lock until the record is complete
+    proc_os_t *o = os_of(rec);
+    proc_main_t entry = o->entry;
+    int argc = rec->argc;
+    char **argv = rec->argv;   // freed only after this process ends
+    stdin = o->stdio.in;
+    stdout = o->stdio.out;
+    stderr = o->stdio.err;
+    give();
+
+    proc_exit(entry(argc, argv));
+}
+
+int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[], tty_t *tty)
+{
+    if (entry == NULL || tty == NULL)
+        return -EINVAL;
+    take();
+    proc_rec_t *rec;
+    int err = proc_table_add(&table, name, self_locked(), argc, argv, &rec);
+    if (err != 0) {
+        give();
+        ESP_LOGW(TAG, "spawn %s: %s", name != NULL ? name : "(null)", strerror(-err));
+        return err;
+    }
+    proc_os_t *o = os_of(rec);
+    o->entry = entry;
+    o->ended = xSemaphoreCreateBinaryStatic(&o->ended_buf);
+    if (!proc_stdio_open(&o->stdio, tty)) {
+        proc_table_free(rec);
+        give();
+        ESP_LOGW(TAG, "spawn %s: no memory for its streams", name);
+        return -ENOMEM;
+    }
+    TaskHandle_t task;
+    if (xTaskCreate(process_task, rec->info.name, STACK_SIZE, rec, PRIORITY, &task) != pdPASS) {
+        proc_stdio_close(&o->stdio);
+        proc_table_free(rec);
+        give();
+        ESP_LOGW(TAG, "spawn %s: no memory for its task", name);
+        return -ENOMEM;
+    }
+    rec->task = task;
+    int pid = rec->info.pid;
+    ESP_LOGI(TAG, "%d %s started by %d", pid, rec->info.name, rec->info.parent);
+    give();
+    return pid;
+}
+
+int proc_self(void)
+{
+    take();
+    int pid = self_locked();
+    give();
+    return pid;
+}
+
+int proc_wait(int pid, int *exit_code)
+{
+    take();
+    // The kernel's children are freed when they end, so it cannot wait.
+    int self = self_locked();
+    proc_rec_t *rec = proc_table_find(&table, pid);
+    if (self == 0 || rec == NULL || rec->info.parent != self) {
+        give();
+        return -ECHILD;
+    }
+    SemaphoreHandle_t ended = os_of(rec)->ended;
+    give();
+
+    // Only the parent frees a child it has not waited for, so rec stays ours.
+    xSemaphoreTake(ended, portMAX_DELAY);
+
+    take();
+    if (exit_code != NULL)
+        *exit_code = rec->info.exit_code;
+    proc_table_free(rec);
+    give();
+    return 0;
+}
+
+// Stop rec's task where it stands. Its streams are cut off first: ESP-IDF
+// closes them when it deletes the task, maybe later from the idle task.
+// Called with the lock held.
+static void force_stop(proc_rec_t *rec)
+{
+    ESP_LOGW(TAG, "%d %s did not stop by itself; stopping it by force "
+             "(a lock it held stays taken)", rec->info.pid, rec->info.name);
+    proc_os_t *o = os_of(rec);
+    TaskHandle_t task = rec->task;
+    vTaskSuspend(task);
+    proc_stdio_disconnect(&o->stdio);
+    vTaskDelete(task);
+    finish(rec, PROC_KILLED, PROC_EXIT_KILLED);
+}
+
+int proc_kill(int pid)
+{
+    take();
+    proc_rec_t *rec = proc_table_find(&table, pid);
+    if (pid <= 0 || pid == self_locked()) {
+        give();
+        return -EINVAL;
+    }
+    if (rec == NULL || rec->info.state != PROC_RUNNING) {
+        give();
+        return -ESRCH;
+    }
+    ESP_LOGI(TAG, "kill %d %s", pid, rec->info.name);
+    rec->kill_asked = true;
+    give();
+
+    // It stops at its next terminal read or write (proc_io_check). The pid
+    // is checked again each time: the slot may be freed and reused meanwhile.
+    for (TickType_t waited = 0; waited < KILL_WAIT; waited += KILL_POLL) {
+        vTaskDelay(KILL_POLL);
+        take();
+        rec = proc_table_find(&table, pid);
+        bool running = rec != NULL && rec->info.state == PROC_RUNNING;
+        give();
+        if (!running)
+            return 0;
+    }
+
+    take();
+    rec = proc_table_find(&table, pid);
+    if (rec != NULL && rec->info.state == PROC_RUNNING && !rec->exiting)
+        force_stop(rec);
+    give();
+    return 0;
+}
+
+size_t proc_list(proc_info_t *out, size_t max)
+{
+    take();
+    size_t count = proc_table_list(&table, out, max);
+    give();
+    return count;
+}

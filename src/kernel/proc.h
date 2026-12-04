@@ -1,0 +1,72 @@
+// Processes: the kernel's process table on top of FreeRTOS tasks.
+//
+// A process is a program run: a pid, a name, a parent, its arguments, a TTY
+// and (for now) one FreeRTOS task. Its stdin, stdout and stderr are its own
+// (newlib keeps them per task) and read and write its TTY, so programs are
+// plain C: main(argc, argv), printf, fgets.
+//
+// An ended process stays in the table as a zombie, holding its exit code,
+// until its parent collects it with proc_wait(). Processes whose parent is
+// the kernel (pid 0), including orphans whose parent ended first, are freed
+// as soon as they end.
+//
+// Errors are returned as negative errno values (-EAGAIN, -ESRCH...).
+#pragma once
+
+#include <stddef.h>
+
+typedef struct tty tty_t;   // drivers/tty.h
+
+#define PROC_MAX      16   // processes in the table, zombies included
+#define PROC_NAME_MAX 15   // longer names are cut
+
+// Exit code of a killed process, like a shell's 128 + SIGKILL.
+#define PROC_EXIT_KILLED 137
+
+// A program's entry point: standard C main().
+typedef int (*proc_main_t)(int argc, char **argv);
+
+typedef enum {
+    PROC_RUNNING,
+    PROC_EXITED,   // zombie: ended by itself, waiting for proc_wait()
+    PROC_KILLED,   // zombie: ended by proc_kill()
+} proc_state_t;
+
+// One row of `ps`.
+typedef struct {
+    int pid;
+    int parent;                    // 0: the kernel
+    char name[PROC_NAME_MAX + 1];
+    proc_state_t state;
+    int exit_code;                 // valid once the process has ended
+} proc_info_t;
+
+// Set up the process table. Call once at boot, before any other proc_ call.
+void proc_init(void);
+
+// Start a process running entry(argc, argv) with stdio on tty. argv is
+// copied (argv[argc] is NULL for the program). The caller becomes the
+// parent. Returns the new pid (> 0), -EAGAIN when the table is full,
+// -EINVAL on bad arguments, -ENOMEM when memory runs out.
+int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[], tty_t *tty);
+
+// Block until the child pid ends, store its exit code (if exit_code is not
+// NULL) and free it. Returns 0, or -ECHILD when pid is not a child of the
+// caller.
+int proc_wait(int pid, int *exit_code);
+
+// Stop a process and free what it holds. It stops at its next terminal read
+// or write; one that does neither is stopped by force after a short wait.
+// Returns 0, -ESRCH when there is no such running process, -EINVAL for the
+// caller itself (use proc_exit) or pid <= 0.
+int proc_kill(int pid);
+
+// End the calling process with the given exit code. Returning from main()
+// does the same.
+void proc_exit(int code) __attribute__((noreturn));
+
+// The caller's pid; 0 when the caller is a kernel task, not a process.
+int proc_self(void);
+
+// Copy up to max rows into out, by pid. Returns how many were copied.
+size_t proc_list(proc_info_t *out, size_t max);

@@ -1,0 +1,177 @@
+// Host unit tests for the process table's bookkeeping (proc_table.c).
+// Run with `make test` in src/.
+#include <assert.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "proc_table.h"
+
+static proc_table_t t;
+
+static proc_rec_t *add(const char *name, int parent)
+{
+    proc_rec_t *rec;
+    char *argv[] = { (char *)name };
+    assert(proc_table_add(&t, name, parent, 1, argv, &rec) == 0);
+    return rec;
+}
+
+static void test_pids_grow_from_one(void)
+{
+    proc_table_init(&t);
+    assert(add("a", 0)->info.pid == 1);
+    assert(add("b", 1)->info.pid == 2);
+    proc_rec_t *c = add("c", 1);
+    assert(c->info.pid == 3);
+    proc_table_free(c);
+    assert(add("d", 1)->info.pid == 4);   // a freed pid is not handed out again soon
+}
+
+static void test_pids_wrap_and_skip_used(void)
+{
+    proc_table_init(&t);
+    add("one", 0);                 // pid 1
+    t.last_pid = INT_MAX - 1;
+    assert(add("max", 0)->info.pid == INT_MAX);
+    assert(add("wrapped", 0)->info.pid == 2);   // 1 is in use
+}
+
+static void test_argv_is_copied_and_ends_with_null(void)
+{
+    proc_table_init(&t);
+    char a0[] = "hello", a1[] = "big world", a2[] = "";
+    char *argv[] = { a0, a1, a2 };
+    proc_rec_t *rec;
+    assert(proc_table_add(&t, "hello", 0, 3, argv, &rec) == 0);
+    a1[0] = 'X';   // the caller's buffers can change afterwards
+    assert(rec->argc == 3);
+    assert(strcmp(rec->argv[0], "hello") == 0);
+    assert(strcmp(rec->argv[1], "big world") == 0);
+    assert(strcmp(rec->argv[2], "") == 0);
+    assert(rec->argv[3] == NULL);
+}
+
+static void test_no_arguments(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *rec;
+    assert(proc_table_add(&t, "kshell", 0, 0, NULL, &rec) == 0);
+    assert(rec->argc == 0 && rec->argv[0] == NULL);
+}
+
+static void test_bad_arguments(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *rec;
+    char *argv[] = { "x", NULL };
+    assert(proc_table_add(&t, NULL, 0, 0, NULL, &rec) == -EINVAL);
+    assert(proc_table_add(&t, "x", 0, -1, NULL, &rec) == -EINVAL);
+    assert(proc_table_add(&t, "x", 0, 1, NULL, &rec) == -EINVAL);
+    assert(proc_table_add(&t, "x", 0, 2, argv, &rec) == -EINVAL);
+}
+
+static void test_long_name_is_cut(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *rec = add("a_very_long_program_name", 0);
+    assert(strlen(rec->info.name) == PROC_NAME_MAX);
+    assert(strncmp(rec->info.name, "a_very_long_pro", PROC_NAME_MAX) == 0);
+}
+
+static void test_full_table(void)
+{
+    proc_table_init(&t);
+    for (int i = 0; i < PROC_MAX; i++)
+        add("p", 0);
+    proc_rec_t *rec;
+    assert(proc_table_add(&t, "extra", 0, 0, NULL, &rec) == -EAGAIN);
+    proc_table_free(proc_table_find(&t, 5));
+    assert(proc_table_add(&t, "extra", 0, 0, NULL, &rec) == 0);
+}
+
+static void test_child_of_a_process_stays_a_zombie(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *shell = add("shell", 0);
+    proc_rec_t *child = add("child", shell->info.pid);
+    int pid = child->info.pid;
+    assert(!proc_table_end(&t, child, PROC_EXITED, 3));
+    proc_rec_t *zombie = proc_table_find(&t, pid);
+    assert(zombie != NULL);
+    assert(zombie->info.state == PROC_EXITED && zombie->info.exit_code == 3);
+}
+
+static void test_child_of_the_kernel_is_freed_at_once(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *rec = add("daemon", 0);
+    int pid = rec->info.pid;
+    assert(proc_table_end(&t, rec, PROC_KILLED, PROC_EXIT_KILLED));
+    assert(proc_table_find(&t, pid) == NULL);
+}
+
+static void test_orphans_pass_to_the_kernel(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *shell = add("shell", 0);
+    proc_rec_t *parent = add("parent", shell->info.pid);
+    int parent_pid = parent->info.pid;
+    proc_rec_t *running = add("running", parent_pid);
+    proc_rec_t *zombie = add("zombie", parent_pid);
+    int running_pid = running->info.pid, zombie_pid = zombie->info.pid;
+    assert(!proc_table_end(&t, zombie, PROC_EXITED, 0));   // parent never waits
+
+    assert(!proc_table_end(&t, parent, PROC_EXITED, 0));
+    assert(proc_table_find(&t, zombie_pid) == NULL);       // reaped with its parent gone
+    running = proc_table_find(&t, running_pid);
+    assert(running != NULL && running->info.parent == 0);
+    assert(proc_table_end(&t, running, PROC_EXITED, 0));   // freed when it ends
+    assert(proc_table_find(&t, parent_pid) != NULL);       // the shell still waits for it
+}
+
+static void test_find_task(void)
+{
+    proc_table_init(&t);
+    int task_a, task_b;
+    proc_rec_t *a = add("a", 0);
+    a->task = &task_a;
+    assert(proc_table_find_task(&t, &task_a) == a);
+    assert(proc_table_find_task(&t, &task_b) == NULL);
+    assert(proc_table_find_task(&t, NULL) == NULL);   // free slots have no task
+}
+
+static void test_list_is_sorted_by_pid(void)
+{
+    proc_table_init(&t);
+    add("a", 0);
+    add("b", 0);
+    add("c", 0);
+    proc_table_free(proc_table_find(&t, 1));
+    add("d", 0);   // pid 4 lands in slot 0
+    proc_info_t rows[PROC_MAX];
+    assert(proc_table_list(&t, rows, PROC_MAX) == 3);
+    assert(rows[0].pid == 2 && rows[1].pid == 3 && rows[2].pid == 4);
+    assert(strcmp(rows[2].name, "d") == 0);
+    assert(proc_table_list(&t, rows, 2) == 2);
+    assert(proc_table_list(&t, NULL, 0) == 0);
+}
+
+int main(void)
+{
+    test_pids_grow_from_one();
+    test_pids_wrap_and_skip_used();
+    test_argv_is_copied_and_ends_with_null();
+    test_no_arguments();
+    test_bad_arguments();
+    test_long_name_is_cut();
+    test_full_table();
+    test_child_of_a_process_stays_a_zombie();
+    test_child_of_the_kernel_is_freed_at_once();
+    test_orphans_pass_to_the_kernel();
+    test_find_task();
+    test_list_is_sorted_by_pid();
+    printf("proc_table: all tests passed\n");
+    return 0;
+}

@@ -7,10 +7,21 @@
 #include "esp_err.h"
 #include "fs.h"
 #include "kshell.h"
+#include "proc.h"
 
 static void say(tty_t *tty, const char *text)
 {
     tty_write(tty, text, strlen(text));
+}
+
+// kshell runs as process 1, like init on Unix: the programs it starts are
+// its children, so it can wait for them.
+static int kshell_main(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    kshell_run(tty_get(TTY_UART));
+    return 0;
 }
 
 void app_main(void)
@@ -46,5 +57,10 @@ void app_main(void)
     else if (sd_present() && fs_mount_sd() != ESP_OK)
         say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
 
-    kshell_run(tty);
+    proc_init();
+    if (proc_spawn("kshell", kshell_main, 0, NULL, tty) < 0) {
+        // kshell needs nothing but the TTY: run it here, without processes.
+        say(tty, "kshell could not start as a process (see the debug console)\n");
+        kshell_run(tty);
+    }
 }

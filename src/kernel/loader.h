@@ -1,6 +1,6 @@
 // Loader: loads a program's ELF file into memory and links it to the kernel.
 //
-// A program is a position-independent ELF (built from rom/<name>/ by
+// A program is a position-independent ELF (built from src/rom/<name>/ by
 // main/rom.cmake) that names the C library and kernel functions it calls.
 // Loading places its code and data in PSRAM, resolves those names through the
 // kernel's symbol table (loader/symbols.txt, the system-call ABI) and finds

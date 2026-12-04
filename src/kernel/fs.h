@@ -6,7 +6,7 @@
 // first FAT partition is /sd, further ones /sd2, /sd3... in partition-table
 // order; a card with no partition table is one volume, /sd. SD mounts are
 // read-write. /rom is the read-only ROM disk: flat (no directories), built
-// into the firmware from the repo's rom/ folder. / is a read-only directory
+// into the firmware from the src/rom/ folder. / is a read-only directory
 // listing the mount points. Names are UTF-8. See
 // doc/modules/kernel/filesystem.md.
 #pragma once

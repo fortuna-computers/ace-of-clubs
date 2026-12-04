@@ -2,7 +2,7 @@
 // host-tested.
 //
 // /rom is flat and fixed at build time: main/CMakeLists.txt packs every file
-// of the repo's rom/ folder into the firmware as const data (which stays in
+// of the src/rom/ folder into the firmware as const data (which stays in
 // flash, mapped by the MMU) and generates the table fs_rom_files[], in name
 // order.
 #pragma once

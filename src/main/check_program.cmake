@@ -11,7 +11,7 @@ execute_process(COMMAND "${NM}" -u "${ELF}"
                 OUTPUT_VARIABLE undefined
                 RESULT_VARIABLE status)
 if(NOT status EQUAL 0)
-    message(FATAL_ERROR "rom/${NAME}: ${NM} -u failed")
+    message(FATAL_ERROR "src/rom/${NAME}: ${NM} -u failed")
 endif()
 
 string(REGEX MATCHALL "U [A-Za-z0-9_.$]+" uses "${undefined}")
@@ -24,6 +24,6 @@ foreach(use IN LISTS uses)
 endforeach()
 if(missing)
     list(JOIN missing ", " missing_text)
-    message(FATAL_ERROR "rom/${NAME} uses symbols the kernel does not export: "
+    message(FATAL_ERROR "src/rom/${NAME} uses symbols the kernel does not export: "
                         "${missing_text} (add them to kernel/loader/symbols.txt)")
 endif()

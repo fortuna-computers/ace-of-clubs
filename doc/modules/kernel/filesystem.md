@@ -34,8 +34,8 @@ newlib turns `fopen`, `read`, `opendir`... into calls to ESP-IDF's `vfs` compone
 
 ## ROM disk (`/rom`)
 
-- Flat and immutable: the files of the repo's `rom/` folder, packed into the firmware at build time. Not FAT and not a flash partition of its own, so it costs only the bytes of its files; its size is the sum of the file sizes.
-- Build (`src/main/CMakeLists.txt`): globs `rom/` (subfolders ignored; a name over 31 characters, or with `"` or `\`, fails the build) and generates `fs_rom_files.c`: one `const` array per file, filled with C23 `#embed`, and the table `fs_rom_files[]` `{name, data, size}` in name order. Sizes come from `sizeof`, and the compiler's dependency output tracks the embedded files, so editing a file rebuilds it.
+- Flat and immutable: the files of the `src/rom/` folder, packed into the firmware at build time. Not FAT and not a flash partition of its own, so it costs only the bytes of its files; its size is the sum of the file sizes.
+- Build (`src/main/CMakeLists.txt`): globs `src/rom/` (subfolders ignored; a name over 31 characters, or with `"` or `\`, fails the build) and generates `fs_rom_files.c`: one `const` array per file, filled with C23 `#embed`, and the table `fs_rom_files[]` `{name, data, size}` in name order. Sizes come from `sizeof`, and the compiler's dependency output tracks the embedded files, so editing a file rebuilds it.
 - `const` data stays in flash: the MMU maps the firmware's read-only data segment (DROM) at `0x3C000000+`, so a read is a `memcpy` from flash through the cache, and no RAM holds the files.
 - `fs_rom_dir.c` (plain C, host-tested in `test/test_fs_rom.c`): lookup by path, clamped reads, total size.
 - `fs_rom.c`: a VFS driver (`esp_vfs_register_fs`, flagged read-only so the VFS refuses writes itself): open/read/pread/lseek/fstat/close, stat/access, opendir/readdir/telldir/seekdir/closedir. 8 open files at once. Files have no date (`st_mtime` 0). `fs_mount_rom()` is called once at boot.

@@ -22,7 +22,7 @@ Interface: `src/kernel/proc.h`. Code: `src/kernel/proc/`.
 - **Standard streams.** The C library is newlib, which keeps `stdin`/`stdout`/`stderr` per task. At spawn the kernel opens three `funopen()` streams on the process's TTY (stdout line-buffered, stderr unbuffered, stdio locks off since one task uses them) and the task makes them its own. Programs use `printf`/`fgets` as usual. File descriptors 0/1/2 (`write(1, ...)`) are still global and reach the debug console.
 - **Kernel logs** go to the debug console whatever task they run in (`esp_log_set_vprintf` in `proc_init`): otherwise ESP\_LOG inside a process would print to its TTY.
 - `proc_table.c` holds the bookkeeping (slots, pids, argv copies, zombies, orphans), plain C with host tests; `proc.c` adds tasks, the lock, waiting and killing; `proc_stdio.c` the streams.
-- Programs (`hello`, `count`, `upper`) live in `rom/<name>/` and are files in `/rom`; kshell runs them from its current directory (see [kshell](kshell.md)).
+- Programs (`hello`, `count`, `upper`) live in `src/rom/<name>/` and are files in `/rom`; kshell runs them from its current directory (see [kshell](kshell.md)).
 
 ## Open questions
 

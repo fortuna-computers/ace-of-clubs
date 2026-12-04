@@ -5,7 +5,7 @@
 # Public module interfaces are the headers directly in kernel/ and
 # kernel/drivers/, included as "fs.h", "drivers/tty.h". Headers inside a
 # module's folder are private to it: by convention, not enforced by the build.
-# User programs live in the repo's rom/ folder and are built by rom.cmake.
+# User programs live in the src/rom/ folder and are built by rom.cmake.
 #
 # Every ESP-IDF component the design needs is linked now (see doc/design.md,
 # hardware table), so kernel code can use them without touching the build:

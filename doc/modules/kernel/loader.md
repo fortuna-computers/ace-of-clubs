@@ -17,7 +17,7 @@ Related: [processes](processes.md) (`proc_spawn_file` runs a loaded program and 
 
 ## Programs
 
-- Each folder `rom/<name>/` is a program: `src/main/rom.cmake` compiles its `.c` files with the firmware's cross-compiler into `/rom/<name>`. Flags: `-std=gnu23 -Os -mlongcalls -fPIC`, linked `-shared -nostdlib -nostartfiles -e main --gc-sections` with only `-lgcc` (the compiler's own helpers, e.g. double arithmetic), then stripped. Nothing from ESP-IDF: programs see the toolchain's standard C headers (newlib, the same C library as the firmware).
+- Each folder `src/rom/<name>/` is a program: `src/main/rom.cmake` compiles its `.c` files with the firmware's cross-compiler into `/rom/<name>`. Flags: `-std=gnu23 -Os -mlongcalls -fPIC`, linked `-shared -nostdlib -nostartfiles -e main --gc-sections` with only `-lgcc` (the compiler's own helpers, e.g. double arithmetic), then stripped. Nothing from ESP-IDF: programs see the toolchain's standard C headers (newlib, the same C library as the firmware).
 - After linking, `src/main/check_program.cmake` compares the program's undefined symbols (`nm -u`) with `symbols.txt` and fails the build naming any missing one.
 - `src/programs/rodata_align.c` is linked into every program to work around an elf\_loader 2.1.0 bug: it rounds `.text` up to whole words and maps those bytes as code, so a `.rodata` starting right after an unaligned `.text` was read through the instruction bus (LoadStoreError on byte reads; seen with `hello`). One word-aligned constant makes the whole `.rodata` word-aligned.
 - Programs are 1.5–2 KB each. The unstripped ELF (`build/.../programs/<name>.debug`) keeps symbols for reading backtraces.

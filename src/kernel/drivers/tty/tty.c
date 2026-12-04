@@ -24,19 +24,24 @@ struct tty {
     SemaphoreHandle_t lock;         // guards everything above, and output
     SemaphoreHandle_t read_lock;    // one reader at a time
     SemaphoreHandle_t data_ready;   // given whenever input is queued
+    char mirror_out[64];            // output not yet logged by the mirror
+    size_t mirror_len;
 };
 
 static tty_t ttys[TTY_COUNT];
 static bool initialized;
 
 #define MIRROR_CHUNK 64   // input bytes per log line
-#define WRITE_CHUNK  128  // output bytes per backend write (and log line)
+#define WRITE_CHUNK  128  // output bytes per backend write
 
-// Copy terminal traffic to the debug console as escaped text, one log line
-// per chunk: '<' came from the terminal, '>' went to it.
-static void mirror(const tty_t *tty, char direction, const char *bytes, size_t len)
-{
+// Copy terminal traffic to the debug console as escaped text: '<' came
+// from the terminal, '>' went to it. Input is logged as it arrives, one
+// line per chunk. Output is gathered and logged one terminal line at a time,
+// so echoed keys show as one log line; what is left of a line (a prompt) is
+// logged when input arrives or a reader waits for it.
 #if CONFIG_TTY_MIRROR
+static void mirror_log(const tty_t *tty, char direction, const char *bytes, size_t len)
+{
     char text[MIRROR_CHUNK * TTY_ESCAPE_MAX + 1];
     while (len > 0) {
         size_t used = tty_escape(text, sizeof text, bytes, len);
@@ -44,8 +49,40 @@ static void mirror(const tty_t *tty, char direction, const char *bytes, size_t l
         bytes += used;
         len -= used;
     }
+}
+#endif
+
+// Log the gathered output; the caller holds tty->lock.
+static void mirror_flush(tty_t *tty)
+{
+#if CONFIG_TTY_MIRROR
+    mirror_log(tty, '>', tty->mirror_out, tty->mirror_len);
+    tty->mirror_len = 0;
 #else
-    (void)tty; (void)direction; (void)bytes; (void)len;
+    (void)tty;
+#endif
+}
+
+static void mirror_output(tty_t *tty, const char *bytes, size_t len)
+{
+#if CONFIG_TTY_MIRROR
+    for (size_t i = 0; i < len; i++) {
+        tty->mirror_out[tty->mirror_len++] = bytes[i];
+        if (bytes[i] == '\n' || tty->mirror_len == sizeof tty->mirror_out)
+            mirror_flush(tty);
+    }
+#else
+    (void)tty; (void)bytes; (void)len;
+#endif
+}
+
+static void mirror_input(tty_t *tty, const char *bytes, size_t len)
+{
+#if CONFIG_TTY_MIRROR
+    mirror_flush(tty);   // keep the log in the order things happened
+    mirror_log(tty, '<', bytes, len);
+#else
+    (void)tty; (void)bytes; (void)len;
 #endif
 }
 
@@ -54,7 +91,7 @@ static void backend_write(tty_t *tty, const char *bytes, size_t len)
 {
     if (tty->backend == NULL || len == 0)
         return;
-    mirror(tty, '>', bytes, len);
+    mirror_output(tty, bytes, len);
     tty->backend->write(tty->dev, bytes, len);
 }
 
@@ -138,7 +175,7 @@ void tty_attach(tty_t *tty, const tty_backend_t *backend, void *dev)
 void tty_input(tty_t *tty, const char *bytes, size_t len)
 {
     xSemaphoreTake(tty->lock, portMAX_DELAY);
-    mirror(tty, '<', bytes, len);
+    mirror_input(tty, bytes, len);
     for (size_t i = 0; i < len; i++)
         tty_ldisc_input(&tty->ldisc, bytes[i]);
     xSemaphoreGive(tty->lock);
@@ -160,6 +197,8 @@ size_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout)
         xSemaphoreTake(tty->lock, portMAX_DELAY);
         bool canonical = tty->mode & TTY_CANONICAL;
         n = tty_queue_get(&tty->input, buf, len, canonical);
+        if (n == 0)
+            mirror_flush(tty);   // the reader waits: show what is on screen (a prompt)
         xSemaphoreGive(tty->lock);
         if (n > 0 || xTaskCheckForTimeOut(&start, &timeout) == pdTRUE)
             break;
@@ -172,8 +211,8 @@ size_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout)
 size_t tty_write(tty_t *tty, const char *buf, size_t len)
 {
     // Terminals need "\r\n" to start a new line; programs write "\n".
-    // The translated text is gathered in chunks, so the backend (and the
-    // mirror) sees a few large writes instead of many small ones.
+    // The translated text is gathered in chunks, so the backend sees a few
+    // large writes instead of many small ones.
     char chunk[WRITE_CHUNK];
     size_t used = 0;
     xSemaphoreTake(tty->lock, portMAX_DELAY);

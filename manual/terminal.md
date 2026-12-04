@@ -13,7 +13,8 @@ USB). Then open a terminal program at **115200 baud, 8N1**, for example:
 From the firmware folder (`src/`), `make serial` does the same and finds
 the port for you. To leave picocom, press **Ctrl-A** then **Ctrl-X**.
 
-When the computer starts, it clears the screen and shows its prompt.
+When the computer starts, it clears the screen and starts
+[kshell](kshell.md), which shows its prompt.
 
 ## Typing a line
 

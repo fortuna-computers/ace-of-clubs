@@ -1,0 +1,179 @@
+// kshell: command loop, command table and the commands themselves.
+// Parsing and formatting live in kshell_parse.c and kshell_hexdump.c.
+#include "kshell.h"
+
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "esp_log.h"
+#include "esp_memory_utils.h"
+#include "kshell_hexdump.h"
+#include "kshell_parse.h"
+
+static const char *TAG = "kshell";
+
+#define INPUT_MAX 256   // the TTY's line limit (255) plus '\0'
+#define ARGS_MAX 64
+
+static void print(tty_t *tty, const char *fmt, ...)
+{
+    char buf[160];
+    va_list args;
+    va_start(args, fmt);
+    int n = vsnprintf(buf, sizeof buf, fmt, args);
+    va_end(args);
+    if (n < 0)
+        return;
+    tty_write(tty, buf, (size_t)n < sizeof buf ? (size_t)n : sizeof buf - 1);
+}
+
+// Reading or writing an unmapped address panics the CPU, so every address a
+// command touches is checked first. On failure *bad is the first bad one.
+static bool range_accessible(uint32_t start, uint32_t end, uint32_t *bad)
+{
+    for (uint32_t a = start;; a++) {
+        if (!esp_ptr_byte_accessible((const void *)(uintptr_t)a)) {
+            *bad = a;
+            return false;
+        }
+        if (a == end)
+            return true;
+    }
+}
+
+static void cmd_ram(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 2) {
+        print(tty, "usage: ram ADDR  or  ram START..END\n");
+        return;
+    }
+    uint32_t start, end, bad;
+    const char *error = kshell_parse_range(argv[1], &start, &end);
+    if (error != NULL) {
+        print(tty, "ram: %s: %s\n", argv[1], error);
+        return;
+    }
+    if (!range_accessible(start, end, &bad)) {
+        print(tty, "ram: %08lX is not readable memory\n", (unsigned long)bad);
+        return;
+    }
+
+    uint64_t remaining = (uint64_t)end - start + 1;
+    uint32_t addr = start;
+    while (remaining > 0) {
+        uint8_t bytes[KSHELL_HEXDUMP_BYTES];
+        size_t count = remaining < KSHELL_HEXDUMP_BYTES ? (size_t)remaining : KSHELL_HEXDUMP_BYTES;
+        for (size_t i = 0; i < count; i++)
+            bytes[i] = *(volatile const uint8_t *)(uintptr_t)(addr + i);
+
+        char line[KSHELL_HEXDUMP_LINE];
+        size_t len = kshell_hexdump_line(line, addr, bytes, count);
+        line[len++] = '\n';   // the buffer has room: lines are at most 78 chars
+        tty_write(tty, line, len);
+
+        remaining -= count;
+        addr += (uint32_t)count;
+    }
+}
+
+static void cmd_wram(tty_t *tty, int argc, char **argv)
+{
+    if (argc < 3) {
+        print(tty, "usage: wram ADDR BYTE...\n");
+        return;
+    }
+    uint32_t addr, bad;
+    if (!kshell_parse_hex(argv[1], &addr)) {
+        print(tty, "wram: %s: bad address (expected hex, e.g. 3FC88000)\n", argv[1]);
+        return;
+    }
+
+    // Parse every byte before writing any, so a typo writes nothing.
+    uint8_t bytes[ARGS_MAX];
+    size_t count = (size_t)argc - 2;
+    for (size_t i = 0; i < count; i++) {
+        uint32_t value;
+        if (!kshell_parse_hex(argv[i + 2], &value) || value > 0xFF) {
+            print(tty, "wram: %s: bad byte (expected hex 0..FF)\n", argv[i + 2]);
+            return;
+        }
+        bytes[i] = (uint8_t)value;
+    }
+    if (count - 1 > UINT32_MAX - addr) {
+        print(tty, "wram: bytes run past the end of the address space\n");
+        return;
+    }
+    if (!range_accessible(addr, addr + (uint32_t)(count - 1), &bad)) {
+        print(tty, "wram: %08lX is not writable memory\n", (unsigned long)bad);
+        return;
+    }
+
+    ESP_LOGI(TAG, "wram: %u bytes at %08lX", (unsigned)count, (unsigned long)addr);
+    for (size_t i = 0; i < count; i++)
+        *(volatile uint8_t *)(uintptr_t)(addr + i) = bytes[i];
+}
+
+static void cmd_help(tty_t *tty, int argc, char **argv);
+
+// The command table: help is generated from it.
+typedef struct {
+    const char *name;
+    void (*run)(tty_t *tty, int argc, char **argv);
+    const char *help;   // usage lines, each "  usage   what it does\n"
+} command_t;
+
+static const command_t commands[] = {
+    { "ram", cmd_ram,
+      "  ram ADDR           show 640 bytes of memory starting at ADDR\n"
+      "  ram START..END     show memory from START to END, both included\n" },
+    { "wram", cmd_wram,
+      "  wram ADDR BYTE...  write the bytes to memory starting at ADDR\n" },
+    { "help", cmd_help,
+      "  help               show this help\n" },
+};
+
+#define COMMAND_COUNT (sizeof commands / sizeof commands[0])
+
+static void cmd_help(tty_t *tty, int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    print(tty, "Commands (numbers are hex; 0x is optional):\n");
+    for (size_t i = 0; i < COMMAND_COUNT; i++)
+        tty_write(tty, commands[i].help, strlen(commands[i].help));
+    print(tty, "Internal RAM starts at 3FC88000, e.g. ram 3FC88000\n");
+}
+
+static void execute(tty_t *tty, char *line)
+{
+    char *argv[ARGS_MAX];
+    int argc = kshell_split(line, argv, ARGS_MAX);
+    if (argc < 0) {
+        print(tty, "too many words (at most %d)\n", ARGS_MAX);
+        return;
+    }
+    if (argc == 0)
+        return;
+    for (size_t i = 0; i < COMMAND_COUNT; i++) {
+        if (strcmp(argv[0], commands[i].name) == 0) {
+            commands[i].run(tty, argc, argv);
+            return;
+        }
+    }
+    print(tty, "%s: unknown command (try help)\n", argv[0]);
+}
+
+void kshell_run(tty_t *tty)
+{
+    print(tty, "Welcome to kshell!\n");
+    char line[INPUT_MAX];
+    for (;;) {
+        print(tty, "> ");
+        size_t n = tty_read(tty, line, sizeof line - 1, portMAX_DELAY);
+        line[n] = '\0';
+        execute(tty, line);
+    }
+}

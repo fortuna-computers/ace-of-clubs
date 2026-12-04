@@ -104,6 +104,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel/tty -o $(HOST_BUILD)/test_tty \
 	    kernel/tty/test/test_tty.c kernel/tty/tty_escape.c kernel/tty/tty_ldisc.c kernel/tty/tty_queue.c
 	$(HOST_BUILD)/test_tty
+	cc $(HOST_CFLAGS) -I kernel/kshell -o $(HOST_BUILD)/test_kshell \
+	    kernel/kshell/test/test_kshell.c kernel/kshell/kshell_parse.c kernel/kshell/kshell_hexdump.c
+	$(HOST_BUILD)/test_kshell
 
 # Hard reset through the native USB's reset control; nothing is written.
 reset: idf-env

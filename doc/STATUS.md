@@ -8,10 +8,11 @@
 - TTY driver (`src/kernel/tty/`, first kernel module, its own ESP-IDF component): UART0 backend, canonical mode with echo/Backspace/Ctrl-U, raw mode. `main.c` echoes typed lines. Host tests pass (`make test`); checked on the board through the USB-serial bridge.
 - User manual started in `manual/`.
 - TTY mirror: all terminal traffic is logged on the debug console (`make monitor`), checked on the board.
+- kshell (`src/kernel/kshell/`): boots to "Welcome to kshell!" with `ram`, `wram` and `help`. Host tests pass; checked on the board.
 
 ## Next
 - Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows.
 - Bench wiring: the Pi's UART wires were removed; UART0 goes to the video card and, through the bridge, to the Pi over USB. `make uart` removed. Typing from the card and the bridge at once won't work (both drive GPIO44).
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
-- kshell on top of the TTY (replaces the echo loop in `main.c`).
-- Review `doc/OPEN_QUESTIONS.md` (TTY input choices).
+- kshell: more inspection commands (heap, tasks); Ctrl-C to stop long output.
+- Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

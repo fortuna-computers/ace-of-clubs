@@ -1,8 +1,8 @@
 # Fortuna 7 firmware
 
 The OS for the Fortuna 7 main board (see [doc/design.md](../doc/design.md)),
-built with ESP-IDF. For now it boots, starts the TTY driver and echoes each
-line typed on the serial terminal. How to use the terminal is in the user
+built with ESP-IDF. For now it boots, starts the TTY driver and runs kshell,
+the kernel shell, on the serial terminal. How to use the terminal is in the user
 manual: [manual/terminal.md](../manual/terminal.md).
 
 Target: **ESP32-S3-DevKitC N16R8** (16 MB flash, 8 MB octal PSRAM). The ESP-IDF
@@ -16,6 +16,7 @@ linked; see `main/CMakeLists.txt`.
 | `main/` | `app_main()`: boots the kernel |
 | `kernel/<module>/` | one ESP-IDF component per kernel module (public headers in `include/`, host tests in `test/`) |
 | `kernel/tty/` | the TTY driver: the kernel's terminal |
+| `kernel/kshell/` | kshell, the kernel shell (memory monitor) |
 
 ## Wiring
 

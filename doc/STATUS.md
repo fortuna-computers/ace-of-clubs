@@ -22,6 +22,7 @@
 - kshell `md` renamed `mkdir`; boot banner (Ace of Clubs card + version, chip, memory, build); firmware version 0.1 in `src/CMakeLists.txt`. Host tests pass; checked on the board.
 
 ## Next
+- Banner "Built" time is stale: ESP-IDF stamps it only when `esp_app_desc.c` recompiles, not every build. Fix or drop the time.
 - The CPU runs at 160 MHz (ESP-IDF default); 240 MHz is one sdkconfig option away, if wanted.
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.
 - ROM disk `/rom`: custom partition table, FAT image built from a folder (`fatfs_create_rawflash_image`), mounted read-only (`esp_vfs_fat_spiflash_mount_ro`). Raise `CONFIG_FATFS_VOLUME_COUNT` to 5.

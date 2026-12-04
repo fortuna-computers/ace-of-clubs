@@ -4,19 +4,19 @@ kshell is the computer's built-in monitor. It's what you get when the
 computer starts. It shows the Ace of Clubs card with the system's
 details beside it, then the prompt:
 
-     .-------------------.
-     | A                 |
-     |       #####       |   Ace of Clubs 0.1
-     |      #######      |   ----------------
-     |      #######      |   Chip    ESP32-S3 rev 0.2, 2 cores @ 160 MHz
-     |  ####  ###  ####  |   Flash   16M
-     | ######  #  ###### |   RAM     347K free of 406K
-     | ################# |   PSRAM   8185K free of 8192K
-     | ######  #  ###### |   Built   2026-12-04 08:58, ESP-IDF v6.1.1
-     |  ####  ###  ####  |
-     |       #####       |   Type help for the commands.
-     |                 A |
-     '-------------------'
+     .------------------------.
+     | A                      |
+     |         .d88b.         |   Ace of Clubs 0.1
+     |        d888888b        |   ----------------
+     |        Y888888P        |   Chip    ESP32-S3 rev 0.2, 2 cores @ 160 MHz
+     |   .d88b. Y88P .d88b.   |   Flash   16M
+     |  d8888888b88d8888888b  |   RAM     347K free of 406K
+     |  Y8888888P88Y8888888P  |   PSRAM   8185K free of 8192K
+     |   "Y88P"  88  "Y88P"   |   Built   2026-12-04 08:58, ESP-IDF v6.1.1
+     |          d88b          |
+     |        d888888b        |   Type help for the commands.
+     |                      A |
+     '------------------------'
 
     />
 

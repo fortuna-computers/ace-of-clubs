@@ -7,6 +7,9 @@
 // printf to the TTY; lines longer than 159 characters are cut.
 void kshell_print(tty_t *tty, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
+// kshell's current directory, for the prompt.
+const char *kshell_cwd(void);
+
 void kshell_cmd_ls(tty_t *tty, int argc, char **argv);
 void kshell_cmd_cat(tty_t *tty, int argc, char **argv);
 void kshell_cmd_catb(tty_t *tty, int argc, char **argv);

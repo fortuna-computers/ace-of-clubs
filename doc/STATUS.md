@@ -13,6 +13,7 @@
 - SD card: pins decided (SPI3, GPIO 4–7, 15–17), `tty` moved to `src/kernel/drivers/`, SD block driver in `src/kernel/drivers/sd/` (start, info, read sectors), kshell `sd` and `sdr`. Checked on the board (16 GB SDHC card) through the Pi's UART (`/dev/serial0`).
 
 - File system (`src/kernel/fs/`): drive letters dropped for Unix-style VFS mount points. SD FAT partitions mount read-only at boot as `/sd`, `/sd2`...; `sd_write()` added; kshell `ls`, `cat`, `catb`, `cd`, `pwd`, `mount`, `eject`, `format`. Host tests pass; checked on the board through the USB bridge (16 GB card), except `format`.
+- kshell prompt shows the current directory (`/sd> `). Builds; not yet checked on the board.
 
 ## Next
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.

@@ -20,6 +20,11 @@
 // root); kshell shows the mount points there.
 static char cwd[KSHELL_PATH_MAX] = "/";
 
+const char *kshell_cwd(void)
+{
+    return cwd;
+}
+
 // Resolve a command's path argument (NULL: the current directory) into
 // out, or print why it can't be.
 static bool resolve(tty_t *tty, const char *cmd, const char *arg, char *out)

@@ -4,9 +4,10 @@ kshell is the computer's built-in monitor. It's what you get when the
 computer starts:
 
     Welcome to kshell!
-    >
+    />
 
-Type a command and press Enter. `help` lists the commands.
+The prompt shows the current directory (`/` at start, `/sd` after
+`cd /sd`). Type a command and press Enter. `help` lists the commands.
 
 Editing works as described in [the terminal](terminal.md) (Backspace,
 Ctrl-U), plus a command history:
@@ -32,7 +33,7 @@ All numbers are **hexadecimal**; the `0x` prefix is optional, so `42` and
 Each line shows the address, 16 bytes in hex, and the same bytes as text
 (`.` for bytes that aren't printable):
 
-    > ram 3FC88000..3FC8801F
+    /> ram 3FC88000..3FC8801F
     3FC88000  04 06 03 00 0C 08 7C FB  00 08 40 B0 B0 91 46 00  |......|...@...F.|
     3FC88010  00 0C 0B 82 C8 E0 80 80  60 00 18 40 00 99 A1 B0  |........`..@....|
 
@@ -40,7 +41,7 @@ Addresses are the processor's real addresses. Internal RAM starts at
 `3FC88000`; `mmap` (below) shows everything you can read. Addresses that
 aren't memory, such as `0`, are refused:
 
-    > ram 0
+    /> ram 0
     ram: 00000000 is not readable memory (see mmap)
 
 A long range can't be stopped once started, so keep ranges short.
@@ -50,7 +51,7 @@ A long range can't be stopped once started, so keep ranges short.
 `mmap` lists the chip's memory regions and what you can do with each
 (`r` read, `rw` read and write, `-` nothing):
 
-    > mmap
+    /> mmap
     Region      Start     End       Size  Access
     Ext. data   3C000000  3DFFFFFF  32M   mapped (below)
     DRAM        3FC88000  3FCF7FFF  448K  rw
@@ -71,8 +72,8 @@ same offset in `3C…` and in `42…` shows the same memory.
 
     wram ADDR BYTE...  writes the bytes to memory, starting at ADDR
 
-    > wram 3FCF0000 48 69 21 00
-    > ram 3FCF0000..3FCF0003
+    /> wram 3FCF0000 48 69 21 00
+    /> ram 3FCF0000..3FCF0003
     3FCF0000  48 69 21 00                                       |Hi!.|
 
 `wram` writes to RAM only: internal RAM, RTC RAM and mapped PSRAM (see
@@ -87,7 +88,7 @@ is using can crash the computer.
 
 Run `sd` first, and again after swapping the card:
 
-    > sd
+    /> sd
     Type:          SDHC/SDXC
     Capacity:      30720000 sectors (15000 MiB)
     Name:          SD
@@ -104,7 +105,7 @@ number) and shows it the same way `ram` shows memory, with the offset
 inside the sector in the address column. Sector 0 holds the card's
 partition table; it ends with the bytes `55 AA`:
 
-    > sdr 0
+    /> sdr 0
     ...
     000001B0  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 82  |................|
     000001C0  03 00 0C FE FF FF 00 20  00 00 00 A0 D4 01 00 00  |....... ........|
@@ -135,15 +136,15 @@ are read-only for now.
 Paths can be absolute (`/sd/docs/a.txt`) or relative to the current
 directory (`docs/a.txt`, `../games`). `ls /` lists the mounted volumes:
 
-    > mount
+    /> mount
     Path  Slot  Type        Size  Mode
     /sd   1     FAT32  14996 MiB  read-only
-    > cd /sd
-    > ls
+    /> cd /sd
+    /sd> ls
                               28  filename.txt
-    > cat filename.txt
+    /sd> cat filename.txt
     Hello, world!
-    > catb filename.txt
+    /sd> catb filename.txt
     00000000  48 65 6C 6C 6F 2C 20 77  6F 72 6C 64 21 0A        |Hello, world!.|
 
 `ls` shows the date, the size in bytes (or `<DIR>` for a directory) and
@@ -156,7 +157,7 @@ Taking the card out without `eject` leaves the old card mounted.
 computers and cameras use. It shows the card and asks first; only `y` or
 `yes` goes ahead:
 
-    > format
+    /> format
     Card SD, 15000 MiB. Everything on it will be lost.
     Erase card? (y/N) y
     Formatting...

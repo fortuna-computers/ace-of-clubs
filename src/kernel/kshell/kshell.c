@@ -294,6 +294,12 @@ static void echo_to_tty(void *ctx, const char *text, size_t len)
     tty_write(ctx, text, len);
 }
 
+// The prompt shows the current directory, like "/sd/docs> ".
+static void print_prompt(tty_t *tty)
+{
+    kshell_print(tty, "%s> ", kshell_cwd());
+}
+
 void kshell_run(tty_t *tty)
 {
     // kshell edits lines itself (for the history), so the TTY passes every
@@ -305,7 +311,7 @@ void kshell_run(tty_t *tty)
     kshell_line_init(&editor, echo_to_tty, tty);
 
     kshell_print(tty, "Welcome to kshell!\n");
-    kshell_print(tty, "> ");
+    print_prompt(tty);
     char line[KSHELL_LINE_MAX + 1];
     for (;;) {
         char typed[32];
@@ -313,7 +319,7 @@ void kshell_run(tty_t *tty)
         for (size_t i = 0; i < n; i++) {
             if (kshell_line_input(&editor, typed[i], line)) {
                 execute(tty, line);
-                kshell_print(tty, "> ");
+                print_prompt(tty);
             }
         }
     }

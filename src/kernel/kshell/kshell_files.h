@@ -17,4 +17,5 @@ void kshell_cmd_cd(tty_t *tty, int argc, char **argv);
 void kshell_cmd_pwd(tty_t *tty, int argc, char **argv);
 void kshell_cmd_mount(tty_t *tty, int argc, char **argv);
 void kshell_cmd_eject(tty_t *tty, int argc, char **argv);
+void kshell_cmd_part(tty_t *tty, int argc, char **argv);
 void kshell_cmd_format(tty_t *tty, int argc, char **argv);

@@ -1,4 +1,5 @@
-// kshell's file commands: ls, cat, catb, cd, pwd, mount, eject, format.
+// kshell's file commands: ls, cat, catb, cd, pwd, mount, eject, part,
+// format.
 // Files are reached through the VFS with plain libc calls; the fs module
 // only mounts and formats the card.
 #include "kshell_files.h"
@@ -255,6 +256,60 @@ void kshell_cmd_eject(tty_t *tty, int argc, char **argv)
     if (!is_directory(cwd))
         strcpy(cwd, "/");
     kshell_print(tty, "The card can be removed.\n");
+}
+
+// Where the partition in slot is mounted, or NULL.
+static const char *mount_path(const fs_mount_t *mounts, size_t count, uint8_t slot)
+{
+    for (size_t i = 0; i < count; i++)
+        if (mounts[i].slot == slot)
+            return mounts[i].path;
+    return NULL;
+}
+
+void kshell_cmd_part(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        kshell_print(tty, "usage: part\n");
+        return;
+    }
+    fs_partition_t parts[FS_MOUNT_MAX];
+    size_t count;
+    esp_err_t err = fs_partitions(parts, &count);
+    if (err == ESP_ERR_NOT_FOUND) {
+        kshell_print(tty, "part: no card in the slot\n");
+        return;
+    }
+    if (err == ESP_ERR_NOT_SUPPORTED) {
+        kshell_print(tty, "part: no partition table (sector 0 has no 55 AA)\n");
+        return;
+    }
+    if (err != ESP_OK) {
+        kshell_print(tty, "part: reading the card failed: %s\n", esp_err_to_name(err));
+        return;
+    }
+    if (count == 1 && parts[0].slot == 0)
+        kshell_print(tty, "No MBR: the whole card is one volume.\n");
+
+    fs_mount_t mounts[FS_MOUNT_MAX];
+    size_t mounted = fs_mounts(mounts, FS_MOUNT_MAX);
+    kshell_print(tty, "Slot  Type       Start    Sectors       Size  Status\n");
+    for (size_t i = 0; i < count; i++) {
+        const fs_partition_t *p = &parts[i];
+        char slot[4] = "-";
+        if (p->slot != 0)
+            snprintf(slot, sizeof slot, "%u", p->slot);
+        const char *status = p->skip;
+        if (status == NULL) {
+            status = mount_path(mounts, mounted, p->slot);
+            if (status == NULL)
+                status = "not mounted";
+        }
+        kshell_print(tty, "%-4s  %02X    %10lu %10lu  %5lu MiB  %s\n", slot, p->type,
+                     (unsigned long)p->start, (unsigned long)p->count,
+                     (unsigned long)(p->count / (1024 * 1024 / SD_SECTOR_SIZE)), status);
+    }
 }
 
 // Ask a yes/no question; "y" or "yes" (any case) is yes, anything else no.

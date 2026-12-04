@@ -26,3 +26,4 @@
 - **2026-12-04, SD mounting.** Mount at boot if a card is in; kshell `mount` / `eject` for a swap; no hot-plug yet. Mounts are read-only for now. Why: simplest; writing comes later.
 - **2026-12-04, Format.** kshell `format` erases the whole card after a `y/N` prompt: an MBR with one FAT32 partition at 4 MiB. Why: the standard layout PCs and cameras use; the 4 MiB start matches SD erase blocks.
 - **2026-12-04, kshell file commands.** `ls`, `cat`, `catb` (file as a `ram`-style hex dump), `cd`, `pwd`, `mount`, `eject`, `format`. kshell keeps its own current directory. Why: Unix names to match the Unix-style paths.
+- **2026-12-04, kshell `part`.** Shows the SD card's partition table through a new `fs_partitions()` in `fs.h`; the MBR parsing stays private to fs. Named `part`, not `fstab` (on Unix that is the mount config file) or `fdisk`. Why: a neutral name with no Unix expectations; kshell does not learn the MBR layout.

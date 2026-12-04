@@ -23,6 +23,22 @@ typedef struct {
     bool read_only;
 } fs_mount_t;
 
+// One entry of the card's partition table.
+typedef struct {
+    uint8_t slot;        // MBR slot 1-4, 0 = card has no MBR (one volume)
+    uint8_t type;        // partition type byte, e.g. 0C = FAT32 (0 with no MBR)
+    uint32_t start;      // first sector
+    uint32_t count;      // sectors
+    const char *skip;    // NULL: a FAT partition fs mounts; else why it does not
+                         // ("empty", "not FAT", "outside the disk")
+} fs_partition_t;
+
+// Read the card's partition table into out[] and set *count: 4 entries
+// (slots 1-4, empty ones included) for an MBR, 1 for a card with no MBR.
+// Starts the card if nothing is mounted. ESP_ERR_NOT_FOUND: no card.
+// ESP_ERR_NOT_SUPPORTED: sector 0 is neither an MBR nor a FAT boot sector.
+esp_err_t fs_partitions(fs_partition_t out[FS_MOUNT_MAX], size_t *count);
+
 // Start the card, read its partition table and mount every FAT partition.
 // ESP_ERR_NOT_FOUND: no card in the slot. ESP_ERR_INVALID_STATE: already
 // mounted. ESP_ERR_NOT_SUPPORTED: the card has no FAT partition. Partitions

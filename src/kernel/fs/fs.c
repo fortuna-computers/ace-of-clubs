@@ -28,6 +28,8 @@ typedef struct {
 
 static mount_t mounts[FS_MOUNT_MAX];
 
+_Static_assert(FS_MBR_SLOTS <= FS_MOUNT_MAX, "fs_partitions() needs room for every MBR slot");
+
 static void drive_name(char out[3], uint8_t pdrv)
 {
     out[0] = (char)('0' + pdrv);
@@ -111,6 +113,48 @@ static bool any_mounted(void)
     return false;
 }
 
+// Read sector 0 of the started card and find its volumes.
+static esp_err_t read_table(fs_mbr_volume_t volumes[FS_MBR_SLOTS], int *count)
+{
+    sd_info_t card;
+    esp_err_t err = sd_info(&card);
+    if (err != ESP_OK)
+        return err;
+    static uint8_t sector[SD_SECTOR_SIZE];
+    err = sd_read(0, sector, 1);
+    if (err != ESP_OK)
+        return err;
+    *count = fs_mbr_find_volumes(sector, card.sector_count, volumes);
+    if (*count < 0) {
+        ESP_LOGW(TAG, "sector 0 is neither an MBR nor a FAT boot sector (no 55 AA)");
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    return ESP_OK;
+}
+
+esp_err_t fs_partitions(fs_partition_t out[FS_MOUNT_MAX], size_t *count)
+{
+    *count = 0;
+    // A mounted card is already started; restarting it under FatFs is not safe.
+    if (!any_mounted()) {
+        esp_err_t err = sd_start();
+        if (err != ESP_OK)
+            return err;
+    }
+    fs_mbr_volume_t volumes[FS_MBR_SLOTS];
+    int found;
+    esp_err_t err = read_table(volumes, &found);
+    if (err != ESP_OK)
+        return err;
+    for (int i = 0; i < found; i++) {
+        const fs_mbr_volume_t *v = &volumes[i];
+        out[i] = (fs_partition_t){ .slot = v->slot, .type = v->type, .start = v->start,
+                                   .count = v->count, .skip = v->skip };
+    }
+    *count = (size_t)found;
+    return ESP_OK;
+}
+
 esp_err_t fs_mount_sd(void)
 {
     if (any_mounted())
@@ -119,20 +163,11 @@ esp_err_t fs_mount_sd(void)
     esp_err_t err = sd_start();
     if (err != ESP_OK)
         return err;
-    sd_info_t card;
-    sd_info(&card);
-
-    static uint8_t sector[SD_SECTOR_SIZE];
-    err = sd_read(0, sector, 1);
+    fs_mbr_volume_t volumes[FS_MBR_SLOTS];
+    int count;
+    err = read_table(volumes, &count);
     if (err != ESP_OK)
         return err;
-
-    fs_mbr_volume_t volumes[FS_MBR_SLOTS];
-    int count = fs_mbr_find_volumes(sector, card.sector_count, volumes);
-    if (count < 0) {
-        ESP_LOGW(TAG, "sector 0 is neither an MBR nor a FAT boot sector (no 55 AA)");
-        return ESP_ERR_NOT_SUPPORTED;
-    }
 
     // Names go to FAT partitions in table order, so a partition that fails
     // to mount does not rename the ones after it.

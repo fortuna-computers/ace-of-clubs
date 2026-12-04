@@ -252,6 +252,8 @@ static const command_t commands[] = {
       "  mount              mount the SD card if needed, list what is mounted\n" },
     { "eject", kshell_cmd_eject,
       "  eject              unmount the SD card so it can be removed\n" },
+    { "part", kshell_cmd_part,
+      "  part               show the SD card's partition table\n" },
     { "format", kshell_cmd_format,
       "  format             erase the SD card: one FAT32 partition (asks first)\n" },
     { "help", cmd_help,

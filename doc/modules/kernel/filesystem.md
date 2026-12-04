@@ -14,7 +14,7 @@ newlib turns `fopen`, `read`, `opendir`... into calls to ESP-IDF's `vfs` compone
 
 ## Implementation (`src/kernel/fs/`)
 
-- Interface in `include/fs.h`: `fs_mount_sd()` (start the card, mount every FAT partition), `fs_unmount_sd()`, `fs_format_sd()` (new MBR, one FAT32 partition; does not mount), `fs_mounts()` (path, slot, FAT type, size, read-only). After mounting, everything is plain libc.
+- Interface in `include/fs.h`: `fs_mount_sd()` (start the card, mount every FAT partition), `fs_unmount_sd()`, `fs_format_sd()` (new MBR, one FAT32 partition; does not mount), `fs_mounts()` (path, slot, FAT type, size, read-only), `fs_partitions()` (the card's partition table: slot, type byte, start, sectors, and why a slot is not mounted). After mounting, everything is plain libc.
 - `fs_mbr.c` (plain C, host-tested in `test/`): finds the FAT volumes in sector 0 (MBR, or a FAT boot sector for a card with no MBR) and builds a new MBR. FAT types: 01, 04, 06, 0B, 0C, 0E. exFAT is off in ESP-IDF's FatFs, and GPT disks are not read.
 - `fs_disk.c`: FatFs disk I/O on top of `sd.h`. Each FatFs drive is a window of the card (one partition), so FatFs never looks for partitions itself and ESP-IDF's `VolToPart` table stays untouched. A read-only window reports itself write-protected; FatFs then refuses all writes.
 - `fs.c`: one FatFs drive and one VFS entry (`esp_vfs_fat_register`, 4 open files) per partition. Names go to FAT partitions in table order, so a partition that fails to mount leaves its name unused rather than renaming the next one.

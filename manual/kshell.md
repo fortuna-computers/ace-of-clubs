@@ -131,6 +131,7 @@ are read-only for now.
     pwd            shows the current directory
     mount          mounts the card if needed and lists what is mounted
     eject          unmounts the card so you can take it out
+    part           shows the card's partition table
     format         erases the card (asks first)
 
 Paths can be absolute (`/sd/docs/a.txt`) or relative to the current
@@ -149,6 +150,20 @@ directory (`docs/a.txt`, `../games`). `ls /` lists the mounted volumes:
 
 `ls` shows the date, the size in bytes (or `<DIR>` for a directory) and
 the name. Files written without a clock have no date.
+
+`part` shows the card's partition table (the MBR's four slots): the
+partition type byte (`0C` is FAT32), the first sector, the size in
+sectors and MiB, and where it is mounted, or why it is not:
+
+    /> part
+    Slot  Type       Start    Sectors       Size  Status
+    1     0C          8192   30711808  14996 MiB  /sd
+    2     00             0          0      0 MiB  empty
+    3     00             0          0      0 MiB  empty
+    4     00             0          0      0 MiB  empty
+
+A card with no partition table (one FAT volume over the whole card) shows
+a single line with slot `-`.
 
 To swap the card: `eject`, take it out, put the new one in, then `mount`.
 Taking the card out without `eject` leaves the old card mounted.

@@ -16,6 +16,8 @@
 #   make menuconfig  edit the ESP-IDF configuration for $(TARGET)
 #   make size        show memory usage
 #   make test        run the host unit tests (no board, no ESP-IDF needed)
+#   make bear        write compile_commands.json (firmware + host tests) for
+#                    clangd and other editor tooling
 #   make reset       restart the firmware
 #   make erase       erase the whole flash
 #   make clean       remove build/$(TARGET)
@@ -64,7 +66,7 @@ IDF          = ESPBAUD=$(FLASH_BAUD) idf.py -B $(BUILD_DIR) \
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial run monitor menuconfig size test reset erase clean distclean
+.PHONY: idf-env all check flash serial run monitor menuconfig size test bear reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -111,6 +113,13 @@ test:
 	cc $(HOST_CFLAGS) -I kernel/fs -o $(HOST_BUILD)/test_fs \
 	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c
 	$(HOST_BUILD)/test_fs
+
+# Compilation database for clangd. The firmware's entries come from the one
+# ESP-IDF's CMake writes on every build (Bear would need a full rebuild to see
+# them); Bear adds the host test builds, which CMake never runs.
+bear: all
+	cp $(BUILD_DIR)/compile_commands.json compile_commands.json
+	bear --append --output compile_commands.json -- $(MAKE) test
 
 # Hard reset through the native USB's reset control; nothing is written.
 reset: idf-env

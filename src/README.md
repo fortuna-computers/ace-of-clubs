@@ -92,6 +92,7 @@ Load the environment first (`source load-esp32.sh`, see above).
 make            # build
 make check      # verify the Pi can talk to the chip (reads its ID)
 make test       # host unit tests (no board, no ESP-IDF needed)
+make bear       # compile_commands.json for clangd (firmware + host tests)
 make flash      # program over the USB port
 make serial     # the computer's terminal, on the UART port (Ctrl-A Ctrl-X to exit)
 make monitor    # debug console on the USB port, decodes crash backtraces (Ctrl-] to exit)

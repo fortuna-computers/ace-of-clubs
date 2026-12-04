@@ -1,6 +1,7 @@
 // File system: SD card partitions mounted into ESP-IDF's VFS through FatFs.
 // fs_mbr.c finds the partitions, fs_disk.c gives FatFs a window of the card
-// per partition, and this file ties each window to a VFS path.
+// per partition, and this file ties each window to a VFS path. The ROM disk
+// is fs_rom.c.
 #include "fs.h"
 
 #include <stdio.h>
@@ -13,6 +14,7 @@
 #include "ff.h"
 #include "fs_disk.h"
 #include "fs_mbr.h"
+#include "fs_rom.h"
 #include "drivers/sd.h"
 
 static const char *TAG = "fs";
@@ -26,9 +28,9 @@ typedef struct {
     fs_mount_t info;
 } mount_t;
 
-static mount_t mounts[FS_MOUNT_MAX];
+static mount_t mounts[FS_PARTITION_MAX];
 
-_Static_assert(FS_MBR_SLOTS <= FS_MOUNT_MAX, "fs_partitions() needs room for every MBR slot");
+_Static_assert(FS_MBR_SLOTS <= FS_PARTITION_MAX, "fs_partitions() needs room for every MBR slot");
 
 static void drive_name(char out[3], uint8_t pdrv)
 {
@@ -105,9 +107,9 @@ static void unmount_volume(mount_t *m)
     m->used = false;
 }
 
-static bool any_mounted(void)
+bool fs_sd_mounted(void)
 {
-    for (int i = 0; i < FS_MOUNT_MAX; i++)
+    for (int i = 0; i < FS_PARTITION_MAX; i++)
         if (mounts[i].used)
             return true;
     return false;
@@ -132,11 +134,11 @@ static esp_err_t read_table(fs_mbr_volume_t volumes[FS_MBR_SLOTS], int *count)
     return ESP_OK;
 }
 
-esp_err_t fs_partitions(fs_partition_t out[FS_MOUNT_MAX], size_t *count)
+esp_err_t fs_partitions(fs_partition_t out[FS_PARTITION_MAX], size_t *count)
 {
     *count = 0;
     // A mounted card is already started; restarting it under FatFs is not safe.
-    if (!any_mounted()) {
+    if (!fs_sd_mounted()) {
         esp_err_t err = sd_start();
         if (err != ESP_OK)
             return err;
@@ -157,7 +159,7 @@ esp_err_t fs_partitions(fs_partition_t out[FS_MOUNT_MAX], size_t *count)
 
 esp_err_t fs_mount_sd(void)
 {
-    if (any_mounted())
+    if (fs_sd_mounted())
         return ESP_ERR_INVALID_STATE;
 
     esp_err_t err = sd_start();
@@ -202,7 +204,7 @@ esp_err_t fs_mount_sd(void)
 
 void fs_unmount_sd(void)
 {
-    for (int i = 0; i < FS_MOUNT_MAX; i++)
+    for (int i = 0; i < FS_PARTITION_MAX; i++)
         if (mounts[i].used)
             unmount_volume(&mounts[i]);
 }
@@ -262,7 +264,10 @@ esp_err_t fs_format_sd(void)
 size_t fs_mounts(fs_mount_t *out, size_t max)
 {
     size_t n = 0;
-    for (int i = 0; i < FS_MOUNT_MAX && n < max; i++)
+    // "/rom" sorts before "/sd", "/sd2"...
+    if (n < max && fs_rom_info(&out[n]))
+        n++;
+    for (int i = 0; i < FS_PARTITION_MAX && n < max; i++)
         if (mounts[i].used)
             out[n++] = mounts[i].info;
     return n;

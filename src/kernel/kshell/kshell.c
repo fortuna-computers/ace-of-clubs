@@ -161,8 +161,7 @@ static void cmd_sd(tty_t *tty, int argc, char **argv)
         return;
     }
     // A mounted card is already started; restarting it under FatFs is not.
-    fs_mount_t mounts[FS_MOUNT_MAX];
-    esp_err_t err = fs_mounts(mounts, FS_MOUNT_MAX) > 0 ? ESP_OK : sd_start();
+    esp_err_t err = fs_sd_mounted() ? ESP_OK : sd_start();
     if (err == ESP_ERR_NOT_FOUND) {
         kshell_print(tty, "sd: no card in the slot\n");
         return;

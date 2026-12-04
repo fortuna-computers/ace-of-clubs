@@ -2,7 +2,7 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-- Unix-style paths on ESP-IDF's VFS: every top-level name is a mount point. The SD card's first FAT partition is `/sd`, further FAT partitions `/sd2`, `/sd3`... (partition-table order, non-FAT slots skipped); a card with no partition table is one volume, `/sd`. The built-in applications in flash will be a read-only ROM disk at `/rom`. Example: `/sd/games/tetris`. Each process has its own current directory, inherited from the process that started it (the VFS has none: the kernel resolves relative paths before calling it).
+- Unix-style paths on ESP-IDF's VFS: every top-level name is a mount point. The SD card's first FAT partition is `/sd`, further FAT partitions `/sd2`, `/sd3`... (partition-table order, non-FAT slots skipped); a card with no partition table is one volume, `/sd`. The built-in applications live in a read-only ROM disk at `/rom`, built into the firmware (see below). Example: `/sd/games/tetris`. Each process has its own current directory, inherited from the process that started it (the VFS has none: the kernel resolves relative paths before calling it).
 - FAT through FatFs, which ESP-IDF includes and connects to the VFS.
 - Programs use the standard C file functions (fopen, fwrite…), exported by the OS so file access goes through the Ace of Clubs API.
 
@@ -18,10 +18,21 @@ newlib turns `fopen`, `read`, `opendir`... into calls to ESP-IDF's `vfs` compone
 - `fs_mbr.c` (plain C, host-tested in `test/`): finds the FAT volumes in sector 0 (MBR, or a FAT boot sector for a card with no MBR) and builds a new MBR. FAT types: 01, 04, 06, 0B, 0C, 0E. exFAT is off in ESP-IDF's FatFs, and GPT disks are not read.
 - `fs_disk.c`: FatFs disk I/O on top of `sd.h`. Each FatFs drive is a window of the card (one partition), so FatFs never looks for partitions itself and ESP-IDF's `VolToPart` table stays untouched. A read-only window reports itself write-protected; FatFs then refuses all writes.
 - `fs.c`: one FatFs drive and one VFS entry (`esp_vfs_fat_register`, 4 open files) per partition. Names go to FAT partitions in table order, so a partition that fails to mount leaves its name unused rather than renaming the next one.
-- Mounts are read-write. `CONFIG_FATFS_VOLUME_COUNT=4` (one per MBR slot); `/rom` will need one more.
+- SD mounts are read-write. `CONFIG_FATFS_VOLUME_COUNT=4` (one per MBR slot).
+- `fs_mounts()` lists `/rom` first (path order), with slot `FS_SLOT_NONE` and type `ROM`; `fs_sd_mounted()` tells whether the card is mounted (and so already started).
 - Format: the MBR is ours (fs_mbr_build), with the partition at sector 8192 (4 MiB, the erase-block boundary SD cards are tuned for; FatFs's own `f_fdisk` would start it at sector 63). Then `f_mkfs` with `FM_FAT32 | FM_SFD` on the partition's window, 2 FATs, data area aligned to 4 MiB.
 - `main.c` mounts the card at boot if one is in; a swap is manual (kshell `eject`, swap, `mount`).
 - Checked on the board with a 16 GB card (MBR, one FAT32 partition): mount, ls, cat, catb, cd, eject, mount again; writing with kshell md, write, rm, rmdir. `format` is not yet checked on the board.
+
+## ROM disk (`/rom`)
+
+- Flat and immutable: the files of the repo's `rom/` folder, packed into the firmware at build time. Not FAT and not a flash partition of its own, so it costs only the bytes of its files; its size is the sum of the file sizes.
+- Build (`src/main/CMakeLists.txt`): globs `rom/` (subfolders ignored; a name over 31 characters, or with `"` or `\`, fails the build) and generates `fs_rom_files.c`: one `const` array per file, filled with C23 `#embed`, and the table `fs_rom_files[]` `{name, data, size}` in name order. Sizes come from `sizeof`, and the compiler's dependency output tracks the embedded files, so editing a file rebuilds it.
+- `const` data stays in flash: the MMU maps the firmware's read-only data segment (DROM) at `0x3C000000+`, so a read is a `memcpy` from flash through the cache, and no RAM holds the files.
+- `fs_rom_dir.c` (plain C, host-tested in `test/test_fs_rom.c`): lookup by path, clamped reads, total size.
+- `fs_rom.c`: a VFS driver (`esp_vfs_register_fs`, flagged read-only so the VFS refuses writes itself): open/read/pread/lseek/fstat/close, stat/access, opendir/readdir/telldir/seekdir/closedir. 8 open files at once. Files have no date (`st_mtime` 0). `fs_mount_rom()` is called once at boot.
+- Only the VFS interface for now; a direct pointer lookup (for running programs in place) can come with the ELF loader.
+- Flash layout (`src/partitions.csv`): the firmware partition (`factory`) takes all the flash after nvs and phy_init, about 16 MB, so `/rom` can grow without a layout change.
 
 ## Open questions
 

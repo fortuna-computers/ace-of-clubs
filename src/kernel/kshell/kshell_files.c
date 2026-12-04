@@ -343,10 +343,17 @@ static void print_mounts(tty_t *tty)
     for (size_t i = 0; i < count; i++) {
         const fs_mount_t *m = &mounts[i];
         char slot[4] = "-";
-        if (m->slot != 0)
+        if (m->slot != 0 && m->slot != FS_SLOT_NONE)
             snprintf(slot, sizeof slot, "%u", m->slot);
-        kshell_print(tty, "%-4s  %-4s  %-5s  %5lu MiB  %s\n", m->path, slot, m->type,
-                     (unsigned long)(m->size >> 20), m->read_only ? "read-only" : "read-write");
+        // /rom is often under 1 MiB: show it in KiB (rounded up) rather than 0.
+        unsigned long size = (unsigned long)(m->size >> 20);
+        const char *unit = "MiB";
+        if (size == 0) {
+            size = (unsigned long)((m->size + 1023) >> 10);
+            unit = "KiB";
+        }
+        kshell_print(tty, "%-4s  %-4s  %-5s  %5lu %s  %s\n", m->path, slot, m->type, size, unit,
+                     m->read_only ? "read-only" : "read-write");
     }
 }
 
@@ -409,7 +416,7 @@ void kshell_cmd_part(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: part\n");
         return;
     }
-    fs_partition_t parts[FS_MOUNT_MAX];
+    fs_partition_t parts[FS_PARTITION_MAX];
     size_t count;
     esp_err_t err = fs_partitions(parts, &count);
     if (err == ESP_ERR_NOT_FOUND) {
@@ -466,8 +473,7 @@ void kshell_cmd_format(tty_t *tty, int argc, char **argv)
         return;
     }
     // A mounted card is already started; restarting it under FatFs is not.
-    fs_mount_t mounts[FS_MOUNT_MAX];
-    if (fs_mounts(mounts, FS_MOUNT_MAX) == 0) {
+    if (!fs_sd_mounted()) {
         esp_err_t err = sd_start();
         if (err != ESP_OK) {
             print_mount_error(tty, "format", err);

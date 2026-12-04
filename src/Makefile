@@ -113,6 +113,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs \
 	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c
 	$(HOST_BUILD)/test_fs
+	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs_rom \
+	    kernel/fs/test/test_fs_rom.c kernel/fs/fs_rom_dir.c
+	$(HOST_BUILD)/test_fs_rom
 
 # Compilation database for clangd. The firmware's entries come from the one
 # ESP-IDF's CMake writes on every build (Bear would need a full rebuild to see

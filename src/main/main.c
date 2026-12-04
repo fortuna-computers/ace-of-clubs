@@ -19,6 +19,9 @@ void app_main(void)
     // Clear the screen and home the cursor, hiding the boot ROM's lines.
     say(tty, "\033[2J\033[H");
 
+    if (fs_mount_rom() != ESP_OK)
+        say(tty, "ROM disk not mounted (see the debug console)\n");
+
     // The computer boots without the SD card; the error is shown, not fatal.
     if (sd_init() != ESP_OK)
         say(tty, "SD card bus setup failed (see the debug console)\n");

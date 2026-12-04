@@ -20,17 +20,16 @@
 - Debug USB input (`CONFIG_TTY_USB_INPUT`): kshell can be driven from the debug USB port, with replies read from the TTY mirror. Used for automated tests on the board. Checked on the board.
 - TTY mirror logs output one terminal line at a time (typed echo is one log line; prompts still show before a read). Checked on the board.
 - kshell `md` renamed `mkdir`; boot banner (Ace of Clubs card + version, chip, memory, build); firmware version 0.1 in `src/CMakeLists.txt`. Host tests pass; checked on the board.
+- ROM disk `/rom`: the repo's `rom/` folder packed into the firmware (C23 `#embed` + generated table), read-only VFS driver `fs_rom.c`, mounted at boot, listed by `mount`/`ls /`. Custom partition table: the firmware partition takes the whole 16 MB. Host tests pass; checked on the board (ls, cat, catb, cd, write refused, eject keeps `/rom`).
 
 ## Next
 - Banner "Built" time is stale: ESP-IDF stamps it only when `esp_app_desc.c` recompiles, not every build. Fix or drop the time.
 - The CPU runs at 160 MHz (ESP-IDF default); 240 MHz is one sdkconfig option away, if wanted.
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.
-- ROM disk `/rom`: custom partition table, FAT image built from a folder (`fatfs_create_rawflash_image`), mounted read-only (`esp_vfs_fat_spiflash_mount_ro`). Raise `CONFIG_FATFS_VOLUME_COUNT` to 5.
 - A root `/` VFS entry listing the mount points, if programs need it.
 - A clock (RTC or NTP) so written files get real dates.
 - Board tests: drive kshell through the debug USB port (`stty -F PORT raw -echo`, `cat PORT > log &`, `printf 'cmd\r' > PORT`), read the `tty0 <`/`>` mirror lines.
 - Bench: this session the USB bridge (CH340, `make serial`) worked and the Pi's UART (`/dev/serial0`) got nothing either way — the opposite of last session. Decide the wiring and bring back `make uart` if it stays.
-- Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows (together with `/rom`).
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
 - kshell: more inspection commands (heap, tasks); Ctrl-C to stop long output.
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

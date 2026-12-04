@@ -16,3 +16,7 @@ CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 
 # FatFs drives: one per SD card FAT partition (an MBR has 4 slots).
 CONFIG_FATFS_VOLUME_COUNT=4
+
+# Flash layout (partitions.csv): the firmware takes the whole 16 MB flash.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

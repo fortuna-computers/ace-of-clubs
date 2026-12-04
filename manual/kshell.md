@@ -141,6 +141,10 @@ are Unix-style, with `/` between names. The card's first FAT partition is
 `/sd`; a card with more FAT partitions also has `/sd2`, `/sd3`... Files
 can be read and written.
 
+`/rom` is the ROM disk: files built into the firmware, always there, even
+with no card. It is read-only and flat (no directories); its size is the
+sum of its files. Changing it means building and flashing new firmware.
+
     ls [PATH]      lists a directory (no PATH: the current one)
     cat FILE       prints a file
     catb FILE      shows a file in hex, like ram
@@ -160,6 +164,7 @@ directory (`docs/a.txt`, `../games`). `ls /` lists the mounted volumes:
 
     /> mount
     Path  Slot  Type        Size  Mode
+    /rom  -     ROM        1 KiB  read-only
     /sd   1     FAT32  14996 MiB  read-write
     /> cd /sd
     /sd> ls

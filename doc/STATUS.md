@@ -33,7 +33,7 @@
 ## Next
 - kshell's line editor drops non-ASCII bytes, so UTF-8 names can't be typed yet.
 - NTP over Wi-Fi to correct the DS1307's drift (optional).
-- Board tests: drive kshell through the debug USB port (`stty -F PORT raw -echo`, `cat PORT > log &`, `printf 'cmd\r' > PORT`), read the `tty0 <`/`>` mirror lines.
+- Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
 - Processes, next: ELF loader (`elf_loader` component, needs OK) feeding `proc_spawn`; Ctrl-C to stop the foreground program; per-process file descriptors and memory (free on exit); threads.

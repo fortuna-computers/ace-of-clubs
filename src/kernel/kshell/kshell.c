@@ -1,5 +1,6 @@
 // kshell: command loop, command table and the commands themselves.
-// Parsing and formatting live in kshell_parse.c and kshell_hexdump.c.
+// Line editing lives in kshell_line.c; parsing and formatting in
+// kshell_parse.c and kshell_format.c.
 #include "kshell.h"
 
 #include <stdarg.h>
@@ -10,12 +11,12 @@
 
 #include "esp_log.h"
 #include "kshell_format.h"
+#include "kshell_line.h"
 #include "kshell_mem.h"
 #include "kshell_parse.h"
 
 static const char *TAG = "kshell";
 
-#define INPUT_MAX 256   // the TTY's line limit (255) plus '\0'
 #define ARGS_MAX 64
 
 static void print(tty_t *tty, const char *fmt, ...)
@@ -195,14 +196,32 @@ static void execute(tty_t *tty, char *line)
     print(tty, "%s: unknown command (try help)\n", argv[0]);
 }
 
+static void echo_to_tty(void *ctx, const char *text, size_t len)
+{
+    tty_write(ctx, text, len);
+}
+
 void kshell_run(tty_t *tty)
 {
+    // kshell edits lines itself (for the history), so the TTY passes every
+    // byte through untouched.
+    if (tty_set_mode(tty, 0) != ESP_OK)
+        ESP_LOGE(TAG, "could not switch the TTY to raw mode");
+
+    static kshell_line_t editor;   // static: the history is too big for the stack
+    kshell_line_init(&editor, echo_to_tty, tty);
+
     print(tty, "Welcome to kshell!\n");
-    char line[INPUT_MAX];
+    print(tty, "> ");
+    char line[KSHELL_LINE_MAX + 1];
     for (;;) {
-        print(tty, "> ");
-        size_t n = tty_read(tty, line, sizeof line - 1, portMAX_DELAY);
-        line[n] = '\0';
-        execute(tty, line);
+        char typed[32];
+        size_t n = tty_read(tty, typed, sizeof typed, portMAX_DELAY);
+        for (size_t i = 0; i < n; i++) {
+            if (kshell_line_input(&editor, typed[i], line)) {
+                execute(tty, line);
+                print(tty, "> ");
+            }
+        }
     }
 }

@@ -1,10 +1,11 @@
-// Host unit tests for kshell's parsing and hex dump formatting.
+// Host unit tests for kshell's line editor, parsing and hex dump formatting.
 // Run with `make test` in src/.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "kshell_format.h"
+#include "kshell_line.h"
 #include "kshell_parse.h"
 
 #define CHECK_STR(actual, expected) do {                                     \
@@ -131,8 +132,176 @@ static void test_format_size(void)
     kshell_format_size(out, 1ull << 32); CHECK_STR(out, "4096M");
 }
 
+// Line editor: the screen output is collected so tests can check it.
+static char screen[4096];
+static size_t screen_len;
+
+static void capture(void *ctx, const char *text, size_t len)
+{
+    (void)ctx;
+    assert(screen_len + len < sizeof screen);
+    memcpy(screen + screen_len, text, len);
+    screen_len += len;
+    screen[screen_len] = '\0';
+}
+
+static kshell_line_t editor;
+static char finished[KSHELL_LINE_MAX + 1];
+
+static void editor_reset(void)
+{
+    kshell_line_init(&editor, capture, NULL);
+    screen_len = 0;
+    screen[0] = '\0';
+}
+
+// Feed text; returns how many lines it finished (the last is in finished).
+static int type(const char *text)
+{
+    int lines = 0;
+    for (; *text != '\0'; text++)
+        if (kshell_line_input(&editor, *text, finished))
+            lines++;
+    return lines;
+}
+
+static void clear_screen(void)
+{
+    screen_len = 0;
+    screen[0] = '\0';
+}
+
+#define UP   "\x1b[A"
+#define DOWN "\x1b[B"
+
+static void test_line_echo_and_enter(void)
+{
+    editor_reset();
+    assert(type("ram 10") == 0);
+    CHECK_STR(screen, "ram 10");
+    assert(type("\r") == 1);
+    CHECK_STR(finished, "ram 10");
+    CHECK_STR(screen, "ram 10\n");
+}
+
+static void test_line_backspace_and_kill(void)
+{
+    editor_reset();
+    type("ab\x7f" "c");
+    CHECK_STR(screen, "ab\b \bc");
+    type("\x15");   // Ctrl-U
+    assert(type("x\r") == 1);
+    CHECK_STR(finished, "x");
+}
+
+static void test_line_up_recalls_previous(void)
+{
+    editor_reset();
+    type("ram 10\r");
+    type("mmap\r");
+    clear_screen();
+    type(UP);
+    CHECK_STR(screen, "mmap");
+    type(UP);
+    CHECK_STR(screen, "mmap\b \b\b \b\b \b\b \bram 10");
+    assert(type("\r") == 1);
+    CHECK_STR(finished, "ram 10");
+}
+
+static void test_line_up_at_oldest_rings(void)
+{
+    editor_reset();
+    type(UP);
+    CHECK_STR(screen, "\a");   // empty history
+    type("help\r");
+    type(UP UP);
+    assert(type("\r") == 1);
+    CHECK_STR(finished, "help");
+}
+
+static void test_line_down_returns_to_draft(void)
+{
+    editor_reset();
+    type("help\r");
+    type("ra");
+    type(UP);
+    type(DOWN);
+    assert(type("m\r") == 1);
+    CHECK_STR(finished, "ram");
+    clear_screen();
+    type(DOWN);
+    CHECK_STR(screen, "\a");   // already on the new line
+}
+
+static void test_line_skips_blank_and_repeated(void)
+{
+    editor_reset();
+    type("help\r");
+    type("help\r");
+    type("  \r");
+    type("\r");
+    type(UP UP);   // only one entry: the second Up rings
+    CHECK_STR(screen + screen_len - 1, "\a");
+    assert(type("\r") == 1);
+    CHECK_STR(finished, "help");
+}
+
+static void test_line_editing_recalled_line_keeps_history(void)
+{
+    editor_reset();
+    type("ram 10\r");
+    type(UP "0\r");
+    CHECK_STR(finished, "ram 100");
+    type(UP UP);
+    assert(type("\r") == 1);
+    CHECK_STR(finished, "ram 10");
+}
+
+static void test_line_history_drops_oldest(void)
+{
+    editor_reset();
+    char cmd[8];
+    for (int i = 0; i < KSHELL_HISTORY + 1; i++) {
+        snprintf(cmd, sizeof cmd, "c%d\r", i);
+        type(cmd);
+    }
+    for (int i = 0; i < KSHELL_HISTORY; i++)
+        type(UP);
+    assert(type("\r") == 1);
+    CHECK_STR(finished, "c1");   // c0 was dropped
+}
+
+static void test_line_other_escapes_are_dropped(void)
+{
+    editor_reset();
+    type("a\x1b[C\x1b[1;5D\x1bOH" "b\r");   // Right, Ctrl-Left, Home
+    CHECK_STR(finished, "ab");
+}
+
+static void test_line_full_rings(void)
+{
+    editor_reset();
+    for (int i = 0; i < KSHELL_LINE_MAX; i++)
+        type("x");
+    clear_screen();
+    type("y");
+    CHECK_STR(screen, "\a");
+    assert(type("\r") == 1);
+    assert(strlen(finished) == KSHELL_LINE_MAX);
+}
+
 int main(void)
 {
+    test_line_echo_and_enter();
+    test_line_backspace_and_kill();
+    test_line_up_recalls_previous();
+    test_line_up_at_oldest_rings();
+    test_line_down_returns_to_draft();
+    test_line_skips_blank_and_repeated();
+    test_line_editing_recalled_line_keeps_history();
+    test_line_history_drops_oldest();
+    test_line_other_escapes_are_dropped();
+    test_line_full_rings();
     test_split_words();
     test_split_empty_line();
     test_split_too_many_words();

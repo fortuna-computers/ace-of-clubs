@@ -8,6 +8,19 @@ computer starts:
 
 Type a command and press Enter. `help` lists the commands.
 
+Editing works as described in [the terminal](terminal.md) (Backspace,
+Ctrl-U), plus a command history:
+
+| Key | What it does |
+| --- | --- |
+| Up | Shows the previous command; press again to go further back. |
+| Down | Goes forward again, back to the line you were typing. |
+
+kshell remembers the last 16 commands (an empty line or the same command
+twice in a row is remembered once). Press Enter to run the command shown,
+or edit it first: the edited line runs as a new command and the old one
+stays in the history as it was.
+
 All numbers are **hexadecimal**; the `0x` prefix is optional, so `42` and
 `0x42` are the same.
 

@@ -30,7 +30,8 @@ you press **Enter**, so you can fix mistakes first:
 A line holds up to 255 characters; past that, the terminal beeps and
 ignores further characters until you erase some or press Enter.
 
-Arrow keys, function keys and other special keys do nothing for now. Only
+Arrow keys, function keys and other special keys do nothing for now (kshell
+adds its own history on Up and Down). Only
 plain ASCII characters and Tab are accepted: accented letters and other
 non-ASCII characters are ignored.
 

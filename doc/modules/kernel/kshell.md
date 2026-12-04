@@ -14,6 +14,7 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 - Interface: `void kshell_run(tty_t *tty)` prints "Welcome to kshell!" and reads and runs commands from that TTY forever. `main.c` calls it on the UART TTY after clearing the screen.
 - Commands live in a table (name, handler, help text) in `kshell.c`; `help` is generated from it. Adding a command = one handler + one table row.
 - `kshell_mem.c` is kshell's view of the address space: a table of the chip's regions (name, range, access) plus the live MMU mappings. Commands ask it before touching memory.
+- `kshell_line.c` is kshell's line editor (pure C, host-tested). kshell puts its TTY in raw mode (`tty_set_mode(tty, 0)`) and feeds every byte to `kshell_line_input()`, which echoes and returns the finished line on Enter. Keys: Backspace/DEL, Ctrl-U, Up/Down for the history (16 lines; blank lines and a repeat of the newest are skipped). Other escape sequences are dropped. Editing a recalled line makes it a new line; history entries never change. It moves out into a readline-style library when the shell needs it (DECISIONS.md, TTY structure).
 - `kshell_parse.c` (word splitting, hex numbers, ranges) and `kshell_format.c` (dump lines, sizes) are plain C, host-tested in `test/`.
 
 ### Commands

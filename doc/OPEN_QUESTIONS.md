@@ -8,4 +8,5 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Output translation in raw mode.** `tty_write` always sends `\n` as `\r\n`, even in raw mode (Linux lets raw programs turn that off). Lives in `tty.c` (`tty_write`).
 - **Bell with echo off.** The bell (line full, queue full) still sounds when echo is off. Lives in `tty_ldisc.c` (`bell`).
 - **Long dumps can't be stopped.** `ram` has no size limit and there's no Ctrl-C yet, so `ram 3FC88000..3FCFFFFF` prints for minutes. Provisional: no limit. Lives in `src/kernel/kshell/kshell.c` (`cmd_ram`).
+- **kshell history details.** 16 entries; blank lines and a repeat of the newest are not stored; editing a recalled line makes it a new line (history entries never change, unlike bash); Up at the oldest and Down at the new line ring the bell. No Left/Right cursor movement yet. Lives in `src/kernel/kshell/kshell_line.c`, tests `test_line_*` in `test/test_kshell.c`.
 - **`wram` is silent on success** (Unix rule of silence); it logs the write on the debug console. Lives in `kshell.c` (`cmd_wram`).

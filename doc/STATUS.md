@@ -30,12 +30,15 @@
 
 - Processes, milestone 1 (`src/kernel/proc.h`, `src/kernel/proc/`, see `doc/modules/kernel/processes.md`): process table on FreeRTOS tasks, `proc_spawn`/`wait`/`kill`/`exit`/`self`/`list`, zombies, orphans freed. C library switched to newlib (per-task stdio); each process's stdin/stdout/stderr are on its TTY; kernel logs always go to the debug console. kshell runs as process 1 and runs built-in programs (`src/programs/`: `hello`, `count`, `upper`) by name, `&` for background, `ps`, `kill`. Host tests pass; checked on the board (args, stdout, stdin, foreground/background, exit codes, kill of a sleeping and of a reading process, full table, kill errors). Not checked on the board: the force-stop after 2 s.
 
+- Programs as ELF files, milestone 2 (`src/kernel/loader.h`, `src/kernel/loader/`, see `doc/modules/kernel/loader.md`): Espressif's `elf_loader` 2.1.0 (managed component) loads programs into PSRAM; programs see only our exported symbols (`src/kernel/loader/symbols.txt`, generated table, build fails on a missing one). `hello`, `count`, `upper` moved to `rom/<name>/` with plain `main`, built by `src/main/rom.cmake` without ESP-IDF libraries into `/rom/<name>`. `proc_spawn_file()` loads, spawns and frees the image with the process. kshell runs a program from its current directory (`cd /rom`, `hello`) or by path; built-ins and `help programs` are gone. Worked around an elf_loader bug (`.rodata` read through the instruction bus; `src/programs/rodata_align.c`). Host tests pass; checked on the board (args, stdout, stdin, background, kill of a sleeping and a reading program, paths, not-a-program, directory).
+
 ## Next
 - kshell's line editor drops non-ASCII bytes, so UTF-8 names can't be typed yet.
 - NTP over Wi-Fi to correct the DS1307's drift (optional).
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
-- Processes, next: ELF loader (`elf_loader` component, needs OK) feeding `proc_spawn`; Ctrl-C to stop the foreground program; per-process file descriptors and memory (free on exit); threads.
+- Processes, next: Ctrl-C to stop the foreground program; per-process file descriptors and memory (a program's `malloc` is not freed when it ends); threads; OS calls in `symbols.txt` (none yet besides `exit`); running programs from the SD card (should work, not tried).
+- elf_loader: report the `.text` rounding bug upstream (`doc/modules/kernel/loader.md`); share loaded code between processes (note there).
 - kshell: more inspection commands (heap, tasks); Ctrl-C to stop long output.
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

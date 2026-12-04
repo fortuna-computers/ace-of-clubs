@@ -146,6 +146,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_table \
 	    kernel/proc/test/test_proc_table.c kernel/proc/proc_table.c
 	$(HOST_BUILD)/test_proc_table
+	cc $(HOST_CFLAGS) -I kernel -I kernel/loader -o $(HOST_BUILD)/test_loader_symbols \
+	    kernel/loader/test/test_loader_symbols.c kernel/loader/loader_symbols.c
+	$(HOST_BUILD)/test_loader_symbols
 
 # Compilation database for clangd. The firmware's entries come from the one
 # ESP-IDF's CMake writes on every build (Bear would need a full rebuild to see

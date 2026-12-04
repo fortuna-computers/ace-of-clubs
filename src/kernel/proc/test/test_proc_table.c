@@ -158,6 +158,48 @@ static void test_list_is_sorted_by_pid(void)
     assert(proc_table_list(&t, NULL, 0) == 0);
 }
 
+static int images_freed;
+
+static void count_free(void *image)
+{
+    (void)image;
+    images_freed++;
+}
+
+// The image is freed with the slot, whichever way the slot goes: waited
+// for, a child of the kernel ending, or a zombie orphan reaped.
+static void test_image_is_freed_with_the_slot(void)
+{
+    proc_table_init(&t);
+    images_freed = 0;
+    int image;
+    proc_rec_t *shell = add("shell", 0);
+    proc_rec_t *child = add("child", shell->info.pid);
+    child->image = &image;
+    child->image_free = count_free;
+    assert(!proc_table_end(&t, child, PROC_EXITED, 0));
+    assert(images_freed == 0);   // a zombie keeps it until waited for
+    proc_table_free(child);
+    assert(images_freed == 1);
+
+    proc_rec_t *daemon = add("daemon", 0);
+    daemon->image = &image;
+    daemon->image_free = count_free;
+    assert(proc_table_end(&t, daemon, PROC_EXITED, 0));
+    assert(images_freed == 2);
+
+    proc_rec_t *zombie = add("zombie", shell->info.pid);
+    zombie->image = &image;
+    zombie->image_free = count_free;
+    assert(!proc_table_end(&t, zombie, PROC_EXITED, 0));
+    assert(proc_table_end(&t, shell, PROC_EXITED, 0));   // reaps the zombie
+    assert(images_freed == 3);
+
+    proc_rec_t *builtin = add("builtin", 0);   // no image: nothing to free
+    assert(proc_table_end(&t, builtin, PROC_EXITED, 0));
+    assert(images_freed == 3);
+}
+
 int main(void)
 {
     test_pids_grow_from_one();
@@ -172,6 +214,7 @@ int main(void)
     test_orphans_pass_to_the_kernel();
     test_find_task();
     test_list_is_sorted_by_pid();
+    test_image_is_freed_with_the_slot();
     printf("proc_table: all tests passed\n");
     return 0;
 }

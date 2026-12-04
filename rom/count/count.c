@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-int count_main(int argc, char **argv)
+int main(int argc, char **argv)
 {
     char *end;
     long n = argc == 2 ? strtol(argv[1], &end, 10) : 0;

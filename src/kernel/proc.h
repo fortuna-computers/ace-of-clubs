@@ -50,6 +50,13 @@ void proc_init(void);
 // -EINVAL on bad arguments, -ENOMEM when memory runs out.
 int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[], tty_t *tty);
 
+// Start the program in the ELF file at path (absolute), like proc_spawn().
+// The process is named after the file ("/rom/hello" runs as "hello"); its
+// loaded code and data are freed when the process is freed. Returns the pid,
+// or proc_spawn()'s errors, or the loader's (loader.h): -ENOENT, -ENOEXEC,
+// -ENOSYS...
+int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty);
+
 // Block until the child pid ends, store its exit code (if exit_code is not
 // NULL) and free it. Returns 0, or -ECHILD when pid is not a child of the
 // caller.

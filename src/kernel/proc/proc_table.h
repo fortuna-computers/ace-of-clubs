@@ -16,6 +16,8 @@ typedef struct {
     bool kill_asked;   // proc_kill() asked it to stop
     bool exiting;      // proc_exit() is closing its streams
     void *task;        // the FreeRTOS task (opaque here)
+    void *image;       // the loaded program, or NULL for a built-in entry
+    void (*image_free)(void *image);   // frees image along with the slot
 } proc_rec_t;
 
 typedef struct {
@@ -42,7 +44,7 @@ proc_rec_t *proc_table_find_task(proc_table_t *t, const void *task);
 // when its parent is the kernel. Returns true when rec was freed.
 bool proc_table_end(proc_table_t *t, proc_rec_t *rec, proc_state_t state, int exit_code);
 
-// Release rec's slot and its argv copy.
+// Release rec's slot, its argv copy and its image (image_free).
 void proc_table_free(proc_rec_t *rec);
 
 // Copy up to max rows into out, sorted by pid. Returns how many.

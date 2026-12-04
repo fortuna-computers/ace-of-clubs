@@ -1,0 +1,24 @@
+// Loader: loads a program's ELF file into memory and links it to the kernel.
+//
+// A program is a position-independent ELF (built from rom/<name>/ by
+// main/rom.cmake) that names the C library and kernel functions it calls.
+// Loading places its code and data in PSRAM, resolves those names through the
+// kernel's symbol table (loader/symbols.txt, the system-call ABI) and finds
+// main(). Each load is a separate copy; nothing is shared between processes.
+//
+// Errors are returned as negative errno values.
+#pragma once
+
+#include "proc.h"
+
+typedef struct loader_image loader_image_t;   // a loaded program
+
+// Load the ELF file at path (absolute). On success returns 0, the image in
+// *image and its main() in *entry. Errors: -ENOENT (or another errno from
+// opening the file), -ENOEXEC (not a program this kernel can run), -ENOSYS
+// (it uses a symbol the kernel does not export; the debug console names it),
+// -ENOMEM.
+int loader_load(const char *path, loader_image_t **image, proc_main_t *entry);
+
+// Free a loaded image. Its code must not be running any more.
+void loader_free(loader_image_t *image);

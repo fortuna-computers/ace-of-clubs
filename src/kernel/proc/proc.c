@@ -13,6 +13,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "loader.h"
 #include "proc_stdio.h"
 #include "proc_table.h"
 
@@ -152,18 +153,32 @@ static void process_task(void *arg)
     proc_exit(entry(argc, argv));
 }
 
-int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[], tty_t *tty)
+static void free_image(void *image)
 {
-    if (entry == NULL || tty == NULL)
+    loader_free(image);
+}
+
+// Start entry in a new process. A non-NULL image is the loaded program
+// entry lives in: the process owns it from here on, even when the spawn
+// fails, and it is freed along with the process's slot.
+static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
+                 int argc, char *const argv[], tty_t *tty)
+{
+    if (entry == NULL || tty == NULL) {
+        loader_free(image);
         return -EINVAL;
+    }
     take();
     proc_rec_t *rec;
     int err = proc_table_add(&table, name, self_locked(), argc, argv, &rec);
     if (err != 0) {
         give();
+        loader_free(image);
         ESP_LOGW(TAG, "spawn %s: %s", name != NULL ? name : "(null)", strerror(-err));
         return err;
     }
+    rec->image = image;
+    rec->image_free = free_image;
     proc_os_t *o = os_of(rec);
     o->entry = entry;
     o->ended = xSemaphoreCreateBinaryStatic(&o->ended_buf);
@@ -186,6 +201,26 @@ int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[]
     ESP_LOGI(TAG, "%d %s started by %d", pid, rec->info.name, rec->info.parent);
     give();
     return pid;
+}
+
+int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[], tty_t *tty)
+{
+    return spawn(name, entry, NULL, argc, argv, tty);
+}
+
+int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty)
+{
+    if (path == NULL || tty == NULL)
+        return -EINVAL;
+    loader_image_t *image;
+    proc_main_t entry;
+    int err = loader_load(path, &image, &entry);
+    if (err != 0) {
+        ESP_LOGW(TAG, "spawn %s: %s", path, strerror(-err));
+        return err;
+    }
+    const char *slash = strrchr(path, '/');
+    return spawn(slash != NULL ? slash + 1 : path, entry, image, argc, argv, tty);
 }
 
 int proc_self(void)

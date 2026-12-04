@@ -1,14 +1,13 @@
-// kshell's process commands (kshell_proc.c): running built-in programs in
-// the foreground or background, ps and kill.
+// kshell's process commands (kshell_proc.c): running programs in the
+// foreground or background, ps and kill.
 #pragma once
-
-#include <stdbool.h>
 
 #include "drivers/tty.h"
 
-// Run argv[0] if it is a built-in program; a last word "&" runs it in the
-// background. Returns false (doing nothing) when there is no such program.
-bool kshell_run_program(tty_t *tty, int argc, char **argv);
+// Run the program file argv[0], a path relative to the current directory
+// ("hello" in /rom, or "/rom/hello"); a last word "&" runs it in the
+// background. Says so on the TTY when it can't.
+void kshell_run_program(tty_t *tty, int argc, char **argv);
 
 // Report and collect background programs that have ended. Call before
 // each prompt.

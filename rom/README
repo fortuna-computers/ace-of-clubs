@@ -2,4 +2,5 @@ This is /rom, the Ace of Clubs ROM disk.
 
 Its files are built into the firmware: they are read-only, and the only way
 to change them is to rebuild and flash the firmware. The disk is flat (no
-directories). Built-in programs will live here.
+directories). The programs hello, count and upper live here: run one from
+kshell with "cd /rom", then its name.

@@ -8,8 +8,8 @@
 
 #include "esp_log.h"
 #include "kshell_files.h"
+#include "kshell_path.h"
 #include "proc.h"
-#include "programs.h"
 
 static const char *TAG = "kshell";
 
@@ -21,26 +21,47 @@ static void print_end(tty_t *tty, const char *name, int code)
         kshell_print(tty, "%s: exit %d\n", name, code);
 }
 
-bool kshell_run_program(tty_t *tty, int argc, char **argv)
+// Why a program could not start, for the user.
+static void print_spawn_error(tty_t *tty, const char *name, int err)
 {
-    const program_t *program = program_find(argv[0]);
-    if (program == NULL)
-        return false;
+    switch (err) {
+    case -ENOENT:
+        kshell_print(tty, "%s: no such command, or program in this directory (try help)\n", name);
+        break;
+    case -ENOEXEC:
+        kshell_print(tty, "%s: not a program\n", name);
+        break;
+    case -ENOSYS:
+        kshell_print(tty, "%s: uses a function the kernel lacks (the debug console names it)\n", name);
+        break;
+    default:
+        kshell_print(tty, "%s: could not start: %s\n", name, strerror(-err));
+    }
+}
 
+void kshell_run_program(tty_t *tty, int argc, char **argv)
+{
     bool background = strcmp(argv[argc - 1], "&") == 0;
     if (background)
         argc--;
-    if (argc == 0)   // just "&": not reached, "&" is no program name
-        return false;
+    if (argc == 0) {   // just "&"
+        kshell_print(tty, "&: no program to run\n");
+        return;
+    }
 
-    int pid = proc_spawn(program->name, program->main, argc, argv, tty);
+    char path[KSHELL_PATH_MAX];
+    if (!kshell_path_resolve(kshell_cwd(), argv[0], path, sizeof path)) {
+        kshell_print(tty, "%s: path too long (at most %d characters)\n", argv[0], KSHELL_PATH_MAX - 1);
+        return;
+    }
+    int pid = proc_spawn_file(path, argc, argv, tty);
     if (pid < 0) {
-        kshell_print(tty, "%s: could not start: %s\n", program->name, strerror(-pid));
-        return true;
+        print_spawn_error(tty, argv[0], pid);
+        return;
     }
     if (background) {
         kshell_print(tty, "[%d]\n", pid);
-        return true;
+        return;
     }
 
     // The program gets the terminal as programs expect it: whole lines,
@@ -51,11 +72,10 @@ bool kshell_run_program(tty_t *tty, int argc, char **argv)
     int err = proc_wait(pid, &code);
     tty_set_mode(tty, mode);
     if (err != 0) {
-        ESP_LOGE(TAG, "waiting for %d %s: %s", pid, program->name, strerror(-err));
-        return true;
+        ESP_LOGE(TAG, "waiting for %d %s: %s", pid, argv[0], strerror(-err));
+        return;
     }
-    print_end(tty, program->name, code);
-    return true;
+    print_end(tty, argv[0], code);
 }
 
 void kshell_reap_jobs(tty_t *tty)

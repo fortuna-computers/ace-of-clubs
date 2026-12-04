@@ -26,7 +26,6 @@
 #include "kshell_mem.h"
 #include "kshell_parse.h"
 #include "kshell_proc.h"
-#include "programs.h"
 #include "drivers/sd.h"
 
 static const char *TAG = "kshell";
@@ -314,8 +313,7 @@ static const command_t commands[] = {
 
 #define COMMAND_COUNT (sizeof commands / sizeof commands[0])
 
-// Help sections, in the order help lists them. "programs" lists the
-// built-in programs instead of rows of the command table.
+// Help sections, in the order help lists them.
 typedef struct {
     const char *name;
     const char *intro;   // printed before the section's commands
@@ -327,44 +325,30 @@ static const section_t sections[] = {
     { "disk", "SD card commands (numbers are hex; 0x is optional):\n", "" },
     { "memory", "Memory commands (numbers are hex; 0x is optional):\n",
       "Internal RAM starts at 3FC88000, e.g. ram 3FC88000\n" },
-    { "process", "Process commands:\n", "" },
-    { "programs", "Programs (end the line with & to run one in the background):\n", "" },
+    { "process", "Process commands:\n",
+      "Run a program by its file name: cd /rom, then hello (or /rom/hello from\n"
+      "anywhere). End the line with & to run it in the background.\n" },
     { "system", "Other commands:\n", "" },
 };
 
 #define SECTION_COUNT (sizeof sections / sizeof sections[0])
 
-static bool is_programs(const section_t *section)
-{
-    return strcmp(section->name, "programs") == 0;
-}
-
 // One line: the section name, then its command names.
 static void help_list_section(tty_t *tty, const section_t *section)
 {
     kshell_print(tty, "  %-10s", section->name);
-    if (is_programs(section)) {
-        for (size_t i = 0; i < program_count; i++)
-            kshell_print(tty, " %s", programs[i].name);
-    } else {
-        for (size_t i = 0; i < COMMAND_COUNT; i++)
-            if (strcmp(commands[i].section, section->name) == 0)
-                kshell_print(tty, " %s", commands[i].name);
-    }
+    for (size_t i = 0; i < COMMAND_COUNT; i++)
+        if (strcmp(commands[i].section, section->name) == 0)
+            kshell_print(tty, " %s", commands[i].name);
     kshell_print(tty, "\n");
 }
 
 static void help_explain_section(tty_t *tty, const section_t *section)
 {
     kshell_print(tty, "%s", section->intro);
-    if (is_programs(section)) {
-        for (size_t i = 0; i < program_count; i++)
-            tty_write(tty, programs[i].help, strlen(programs[i].help));
-    } else {
-        for (size_t i = 0; i < COMMAND_COUNT; i++)
-            if (strcmp(commands[i].section, section->name) == 0)
-                tty_write(tty, commands[i].help, strlen(commands[i].help));
-    }
+    for (size_t i = 0; i < COMMAND_COUNT; i++)
+        if (strcmp(commands[i].section, section->name) == 0)
+            tty_write(tty, commands[i].help, strlen(commands[i].help));
     kshell_print(tty, "%s", section->outro);
 }
 
@@ -392,11 +376,6 @@ static void cmd_help(tty_t *tty, int argc, char **argv)
             return;
         }
     }
-    const program_t *program = program_find(argv[1]);
-    if (program) {
-        tty_write(tty, program->help, strlen(program->help));
-        return;
-    }
     kshell_print(tty, "help: no section or command %s (try help)\n", argv[1]);
 }
 
@@ -416,8 +395,7 @@ static void execute(tty_t *tty, char *line)
             return;
         }
     }
-    if (!kshell_run_program(tty, argc, argv))
-        kshell_print(tty, "%s: unknown command (try help)\n", argv[0]);
+    kshell_run_program(tty, argc, argv);
 }
 
 static void echo_to_tty(void *ctx, const char *text, size_t len)

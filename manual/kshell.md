@@ -25,7 +25,7 @@ chip. "Free" is what is left after the system started.
 
 The prompt shows the current directory (`/` at start, `/sd` after
 `cd /sd`). Type a command and press Enter. `help` lists the commands by section
-(files, disk, memory, process, programs, system); `help SECTION`
+(files, disk, memory, process, system); `help SECTION`
 explains the commands of one section, e.g. `help files`, and
 `help COMMAND` explains one command, e.g. `help cp`.
 
@@ -47,8 +47,9 @@ All numbers are **hexadecimal**; the `0x` prefix is optional, so `42` and
 
 ## Programs and processes
 
-Besides its own commands, kshell runs **programs**. `help programs` lists
-them. For now they are built into the computer:
+Besides its own commands, kshell runs **programs**: files holding
+compiled C code. The ones that come with the computer are on the ROM
+disk, `/rom`:
 
 | Program | What it does |
 | --- | --- |
@@ -56,9 +57,16 @@ them. For now they are built into the computer:
 | `count N` | Counts from 1 to N, one number a second. |
 | `upper` | Type lines and see them in capitals; an empty line ends it. |
 
-Type a program's name and its words, then Enter. kshell waits until the
-program ends, then shows the prompt again. If the program ended with an
-error, kshell says so (`count: exit 1`).
+kshell looks for a program **in the current directory**, so go there
+first, then type the program's name and its words, and press Enter:
+
+    /> cd /rom
+    /rom> hello a b
+
+A name with a `/` in it is a path, so `/rom/hello` works from anywhere
+(and `rom/hello` from `/`). kshell waits until the program ends, then
+shows the prompt again. If the program ended with an error, kshell says
+so (`count: exit 1`). A file that is not a program gives `not a program`.
 
 While a program runs, the terminal is the program's: typed lines are
 edited as in [the terminal](terminal.md) (Backspace, Ctrl-U, no history)
@@ -68,13 +76,13 @@ End the line with ` &` to run a program **in the background**: kshell
 shows its process number and gives the prompt back at once. When it
 ends, kshell says so before the next prompt:
 
-    /> count 30 &
+    /rom> count 30 &
     [4]
-    /> ps
+    /rom> ps
       PID  PARENT  STATE     NAME
         1       0  running   kshell
         4       1  running   count
-    /> kill 4
+    /rom> kill 4
     [4] count killed
 
 Each running program is a **process** with a number (PID). `ps` lists

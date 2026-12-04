@@ -1,0 +1,124 @@
+# The symbols programs may use: the system-call ABI (doc/modules/kernel/syscalls.md).
+#
+# One symbol per line. A single name passes the C library's (newlib's)
+# function through; "NAME TARGET" makes NAME mean the kernel's TARGET.
+# The build turns this list into the loader's table (symbols.cmake), and
+# fails if a program in rom/ uses a symbol that is not here.
+#
+# ABI rule: only add lines. Never remove one or change what it means.
+
+# newlib internals that the standard headers' macros expand to
+__errno            # errno
+__getreent         # stdin, stdout, stderr: the calling process's own
+_ctype_            # isalpha(), toupper()...
+
+# stdio.h
+printf
+fprintf
+sprintf
+snprintf
+vprintf
+vfprintf
+vsnprintf
+puts
+fputs
+fputc
+putc
+putchar
+fgets
+fgetc
+getc
+getchar
+fwrite
+fread
+fflush
+fopen
+fclose
+fseek
+ftell
+feof
+ferror
+clearerr
+remove
+rename
+perror
+
+# stdlib.h
+exit               proc_exit
+malloc
+calloc
+realloc
+free
+atoi
+atol
+strtol
+strtoul
+strtod
+abs
+labs
+qsort
+bsearch
+rand
+srand
+
+# string.h
+memcpy
+memmove
+memset
+memcmp
+memchr
+strlen
+strcmp
+strncmp
+strcpy
+strncpy
+strcat
+strncat
+strchr
+strrchr
+strstr
+strspn
+strcspn
+strdup
+strerror
+
+# ctype.h (most programs get these as macros through _ctype_)
+isalnum
+isalpha
+isdigit
+isspace
+isupper
+islower
+isxdigit
+isprint
+ispunct
+toupper
+tolower
+
+# math.h
+sin
+cos
+tan
+asin
+acos
+atan
+atan2
+sqrt
+pow
+exp
+log
+log10
+floor
+ceil
+fabs
+fmod
+
+# time.h, unistd.h
+time
+clock_gettime
+localtime_r
+gmtime_r
+mktime
+strftime
+sleep
+usleep

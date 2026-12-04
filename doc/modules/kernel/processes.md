@@ -9,11 +9,12 @@ Part of the kernel. See [design.md](../../design.md) for the overview.
 
 Related: [memory](memory.md) (per-process allocations), [syscalls](syscalls.md) (symbol resolution at load time).
 
-## Now (milestone 1: process table, no ELF, one task per process)
+## Now (milestone 2: ELF programs, one task per process)
 
 Interface: `src/kernel/proc.h`. Code: `src/kernel/proc/`.
 
-- `proc_spawn(name, entry, argc, argv, tty)` starts `entry(argc, argv)` in a new task (8 KB stack, priority 1) and returns the pid. No fork/exec: without an MMU a process can't be copied cheaply. The ELF loader will call the same function with the `main` it finds in the file.
+- `proc_spawn(name, entry, argc, argv, tty)` starts `entry(argc, argv)` in a new task (8 KB stack, priority 1) and returns the pid. No fork/exec: without an MMU a process can't be copied cheaply. Used for kshell itself.
+- `proc_spawn_file(path, argc, argv, tty)` loads the ELF at `path` with the [loader](loader.md) and spawns its `main`; the process is named after the file. The slot owns the loaded image (`proc_rec_t.image`) and frees it with the slot (waited for, a kernel child ending, an orphan reaped), always after its task is gone.
 - pids grow from 1 and wrap; a freed pid is not reused soon. The table holds 16 processes, zombies included (`-EAGAIN` when full).
 - kshell is process 1, spawned by `app_main` (`src/main/main.c`); the programs it runs are its children. If that spawn fails, kshell runs in the boot task without processes.
 - **Ending.** `proc_exit(code)` or returning from main. The process stays a **zombie** (state `EXITED`/`KILLED`, with its exit code) until the parent calls `proc_wait(pid, &code)`. Children of the kernel (pid 0), and orphans whose parent ended first, are freed as soon as they end. Only the parent may wait.
@@ -21,10 +22,11 @@ Interface: `src/kernel/proc.h`. Code: `src/kernel/proc/`.
 - **Standard streams.** The C library is newlib, which keeps `stdin`/`stdout`/`stderr` per task. At spawn the kernel opens three `funopen()` streams on the process's TTY (stdout line-buffered, stderr unbuffered, stdio locks off since one task uses them) and the task makes them its own. Programs use `printf`/`fgets` as usual. File descriptors 0/1/2 (`write(1, ...)`) are still global and reach the debug console.
 - **Kernel logs** go to the debug console whatever task they run in (`esp_log_set_vprintf` in `proc_init`): otherwise ESP\_LOG inside a process would print to its TTY.
 - `proc_table.c` holds the bookkeeping (slots, pids, argv copies, zombies, orphans), plain C with host tests; `proc.c` adds tasks, the lock, waiting and killing; `proc_stdio.c` the streams.
-- Built-in programs (`hello`, `count`, `upper`) live in `src/programs/`, outside the kernel; `programs.h` lists them for kshell.
+- Programs (`hello`, `count`, `upper`) live in `rom/<name>/` and are files in `/rom`; kshell runs them from its current directory (see [kshell](kshell.md)).
 
 ## Open questions
 
 - [ ] Threads: a second task in a process, and what proc_kill does to all of them.
 - [ ] Per-process file descriptors (so `write(1, ...)` reaches the TTY, and a process's open files close when it ends).
+- [ ] Per-process memory: a program's `malloc` is the kernel heap, not freed when it ends.
 - [ ] Ctrl-C to stop the foreground program; background programs reading the TTY (job control).

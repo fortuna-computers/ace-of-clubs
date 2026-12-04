@@ -26,8 +26,10 @@
 
 - Real-time clock: DS1307 driver (`src/kernel/drivers/ds1307/`, I2C on GPIO 8/9) and clock module (`src/kernel/clock/`): the system clock is loaded from the chip at boot; if the chip was never set, boot asks for the date and time; kshell `date` shows and sets it. Files get real dates. Host tests pass; checked on the board (new chip, bad input, cancel, reset keeps the time, file dates).
 
+- File handling gaps closed: FatFs file locks on; `eject` refuses with files open (`eject -f` closes them, `fs_unmount_sd(force)`, `fs_sd_open_files()`); free space in `fs_mount_t.free` and `mount`; kshell `cp` and `mv` (ask before replacing); a real root `/` (`fs_root.c`, empty VFS prefix); UTF-8 file names. Host tests pass; checked on the board (ls /, mount, cp, mv incl. replace/case/cross-volume, eject). Not checked on the board: the eject refusal with files open (kshell can't leave a file open), and a non-ASCII name (kshell's line editor takes only ASCII).
+
 ## Next
-- A root `/` VFS entry listing the mount points, if programs need it.
+- kshell's line editor drops non-ASCII bytes, so UTF-8 names can't be typed yet.
 - NTP over Wi-Fi to correct the DS1307's drift (optional).
 - Board tests: drive kshell through the debug USB port (`stty -F PORT raw -echo`, `cat PORT > log &`, `printf 'cmd\r' > PORT`), read the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.

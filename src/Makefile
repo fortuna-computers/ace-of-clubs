@@ -116,6 +116,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs_rom \
 	    kernel/fs/test/test_fs_rom.c kernel/fs/fs_rom_dir.c
 	$(HOST_BUILD)/test_fs_rom
+	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs_fds \
+	    kernel/fs/test/test_fs_fds.c kernel/fs/fs_fds.c
+	$(HOST_BUILD)/test_fs_fds
 	cc $(HOST_CFLAGS) -I kernel -I kernel/drivers/ds1307 -o $(HOST_BUILD)/test_ds1307 \
 	    kernel/drivers/ds1307/test/test_ds1307.c kernel/drivers/ds1307/ds1307_regs.c
 	$(HOST_BUILD)/test_ds1307

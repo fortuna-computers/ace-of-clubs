@@ -1,5 +1,5 @@
-// kshell's file commands: ls, cat, catb, cd, pwd, mkdir, rm, rmdir, write,
-// mount, eject, part, format.
+// kshell's file commands: ls, cat, catb, cd, pwd, mkdir, rm, rmdir, cp, mv,
+// write, mount, eject, part, format.
 // Files are reached through the VFS with plain libc calls; the fs module
 // only mounts and formats the card.
 #include "kshell_files.h"
@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -19,8 +20,7 @@
 #include "kshell_path.h"
 #include "drivers/sd.h"
 
-// kshell's current directory. "/" is not a real directory (the VFS has no
-// root); kshell shows the mount points there.
+// kshell's current directory.
 static char cwd[KSHELL_PATH_MAX] = "/";
 
 const char *kshell_cwd(void)
@@ -40,8 +40,6 @@ static bool resolve(tty_t *tty, const char *cmd, const char *arg, char *out)
 
 static bool is_directory(const char *path)
 {
-    if (strcmp(path, "/") == 0)
-        return true;
     DIR *dir = opendir(path);
     if (dir == NULL)
         return false;
@@ -65,14 +63,11 @@ static void print_entry(tty_t *tty, const char *name, const struct stat *st)
         kshell_print(tty, "%-16s  %10llu  %s\n", when, (unsigned long long)st->st_size, name);
 }
 
-static void list_root(tty_t *tty)
+// dir/name into out; false if it does not fit. The root is "/", not "".
+static bool join(char out[KSHELL_PATH_MAX], const char *dir, const char *name)
 {
-    fs_mount_t mounts[FS_MOUNT_MAX];
-    size_t count = fs_mounts(mounts, FS_MOUNT_MAX);
-    if (count == 0)
-        kshell_print(tty, "nothing mounted (see mount)\n");
-    for (size_t i = 0; i < count; i++)
-        kshell_print(tty, "%16s  %10s  %s\n", "", "<DIR>", mounts[i].path + 1);
+    const char *sep = strcmp(dir, "/") == 0 ? "" : "/";
+    return snprintf(out, KSHELL_PATH_MAX, "%s%s%s", dir, sep, name) < KSHELL_PATH_MAX;
 }
 
 void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
@@ -84,10 +79,6 @@ void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
     char path[KSHELL_PATH_MAX];
     if (!resolve(tty, "ls", argc == 2 ? argv[1] : NULL, path))
         return;
-    if (strcmp(path, "/") == 0) {
-        list_root(tty);
-        return;
-    }
 
     DIR *dir = opendir(path);
     if (dir == NULL) {
@@ -103,8 +94,7 @@ void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
     while ((entry = readdir(dir)) != NULL) {
         char full[KSHELL_PATH_MAX];
         struct stat st;
-        if (snprintf(full, sizeof full, "%s/%s", path, entry->d_name) >= (int)sizeof full ||
-            stat(full, &st) != 0) {
+        if (!join(full, path, entry->d_name) || stat(full, &st) != 0) {
             kshell_print(tty, "%16s  %10s  %s\n", "", "?", entry->d_name);
             continue;
         }
@@ -262,6 +252,122 @@ void kshell_cmd_rmdir(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "rmdir: %s: %s\n", path, strerror(errno));
 }
 
+static bool ask_yes(tty_t *tty, const char *question);
+
+// Whether cp/mv may write to the target path: true if it doesn't exist, or
+// it is a file and the user agrees to replace it.
+static bool may_write_target(tty_t *tty, const char *cmd, const char *target)
+{
+    struct stat st;
+    if (stat(target, &st) != 0)
+        return true;
+    if (S_ISDIR(st.st_mode)) {
+        kshell_print(tty, "%s: %s: is a directory\n", cmd, target);
+        return false;
+    }
+    char question[KSHELL_PATH_MAX + 16];
+    snprintf(question, sizeof question, "Replace %s?", target);
+    return ask_yes(tty, question);
+}
+
+// Resolve the FILE and NEWFILE arguments of cp; false (after printing
+// why) if either is too long or both name the same file. FAT ignores case,
+// so a.txt and A.TXT are one file (ASCII case only is checked here).
+static bool resolve_pair(tty_t *tty, char **argv, char *source, char *target)
+{
+    if (!resolve(tty, argv[0], argv[1], source) || !resolve(tty, argv[0], argv[2], target))
+        return false;
+    if (strcasecmp(source, target) == 0) {
+        kshell_print(tty, "%s: %s: source and target are the same\n", argv[0], source);
+        return false;
+    }
+    return true;
+}
+
+// Copy source to target (both open); false on a read or write error, with
+// errno set.
+static bool copy_data(FILE *from, FILE *to)
+{
+    static char buf[512];   // static: keeps the task stack small
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, from)) > 0)
+        if (fwrite(buf, 1, n, to) != n)
+            return false;
+    return !ferror(from);
+}
+
+void kshell_cmd_cp(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 3) {
+        kshell_print(tty, "usage: cp FILE NEWFILE\n");
+        return;
+    }
+    char source[KSHELL_PATH_MAX], target[KSHELL_PATH_MAX];
+    if (!resolve_pair(tty, argv, source, target))
+        return;
+    FILE *from = open_file(tty, "cp", argv[1]);
+    if (from == NULL)
+        return;
+    if (!may_write_target(tty, "cp", target)) {
+        fclose(from);
+        return;
+    }
+    FILE *to = fopen(target, "wb");
+    if (to == NULL) {
+        kshell_print(tty, "cp: %s: %s\n", target, strerror(errno));
+        fclose(from);
+        return;
+    }
+    bool ok = copy_data(from, to);
+    int copy_errno = errno;
+    fclose(from);
+    if (fclose(to) != 0 && ok) {
+        ok = false;
+        copy_errno = errno;
+    }
+    if (!ok) {
+        // No half copies: a failed copy (a full card, say) leaves no target.
+        kshell_print(tty, "cp: %s: %s; partial copy removed\n", target, strerror(copy_errno));
+        unlink(target);
+    }
+}
+
+void kshell_cmd_mv(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 3) {
+        kshell_print(tty, "usage: mv PATH NEWPATH\n");
+        return;
+    }
+    char source[KSHELL_PATH_MAX], target[KSHELL_PATH_MAX];
+    if (!resolve(tty, "mv", argv[1], source) || !resolve(tty, "mv", argv[2], target))
+        return;
+    // A change of case only (a.txt to A.txt) is a rename of the same file.
+    bool case_only = strcasecmp(source, target) == 0;
+    if (case_only && strcmp(source, target) == 0) {
+        kshell_print(tty, "mv: %s: source and target are the same\n", source);
+        return;
+    }
+    struct stat st;
+    if (stat(source, &st) != 0) {
+        kshell_print(tty, "mv: %s: %s\n", source, strerror(errno));
+        return;
+    }
+    if (!case_only && !may_write_target(tty, "mv", target))
+        return;
+    if (rename(source, target) == 0)
+        return;
+    // FAT's rename never replaces a file: remove the old one (the user
+    // agreed) and try again. Other errors are checked first, so a move
+    // that can't work never loses the target.
+    if (errno == EEXIST && !case_only && unlink(target) == 0 && rename(source, target) == 0)
+        return;
+    if (errno == EXDEV)
+        kshell_print(tty, "mv: %s and %s are on different volumes (use cp, then rm)\n", source,
+                     target);
+    else
+        kshell_print(tty, "mv: %s: %s\n", source, strerror(errno));
+}
+
 // Read one line typed on the TTY into buf (at most size - 1 characters),
 // with echo and Backspace. kshell runs the TTY in raw mode, so commands that
 // ask for input read it themselves. An LF right after a CR is skipped, so a
@@ -331,6 +437,19 @@ void kshell_cmd_write(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "write: %s: %s\n", path, strerror(errno));
 }
 
+// A byte count as "%5lu MiB"; under 1 MiB (/rom often is, and a full
+// card's free space) in KiB, rounded up, rather than 0 MiB.
+static void format_size(char *out, size_t size, uint64_t bytes)
+{
+    unsigned long n = (unsigned long)(bytes >> 20);
+    const char *unit = "MiB";
+    if (n == 0) {
+        n = (unsigned long)((bytes + 1023) >> 10);
+        unit = "KiB";
+    }
+    snprintf(out, size, "%5lu %s", n, unit);
+}
+
 static void print_mounts(tty_t *tty)
 {
     fs_mount_t mounts[FS_MOUNT_MAX];
@@ -339,21 +458,17 @@ static void print_mounts(tty_t *tty)
         kshell_print(tty, "nothing mounted\n");
         return;
     }
-    kshell_print(tty, "Path  Slot  Type        Size  Mode\n");
+    kshell_print(tty, "Path  Slot  Type        Size        Free  Mode\n");
     for (size_t i = 0; i < count; i++) {
         const fs_mount_t *m = &mounts[i];
         char slot[4] = "-";
         if (m->slot != 0 && m->slot != FS_SLOT_NONE)
             snprintf(slot, sizeof slot, "%u", m->slot);
-        // /rom is often under 1 MiB: show it in KiB (rounded up) rather than 0.
-        unsigned long size = (unsigned long)(m->size >> 20);
-        const char *unit = "MiB";
-        if (size == 0) {
-            size = (unsigned long)((m->size + 1023) >> 10);
-            unit = "KiB";
-        }
-        kshell_print(tty, "%-4s  %-4s  %-5s  %5lu %s  %s\n", m->path, slot, m->type, size, unit,
-                     m->read_only ? "read-only" : "read-write");
+        char size[12], free_space[12];
+        format_size(size, sizeof size, m->size);
+        format_size(free_space, sizeof free_space, m->free);
+        kshell_print(tty, "%-4s  %-4s  %-5s  %s  %s  %s\n", m->path, slot, m->type, size,
+                     free_space, m->read_only ? "read-only" : "read-write");
     }
 }
 
@@ -389,12 +504,20 @@ void kshell_cmd_mount(tty_t *tty, int argc, char **argv)
 
 void kshell_cmd_eject(tty_t *tty, int argc, char **argv)
 {
-    (void)argv;
-    if (argc != 1) {
-        kshell_print(tty, "usage: eject\n");
+    bool force = argc == 2 && strcmp(argv[1], "-f") == 0;
+    if (argc > 2 || (argc == 2 && !force)) {
+        kshell_print(tty, "usage: eject [-f]\n");
         return;
     }
-    fs_unmount_sd();
+    if (fs_unmount_sd(force) != ESP_OK) {
+        int open = fs_sd_open_files();
+        if (open > 0)
+            kshell_print(tty, "eject: %d files open on the card; eject -f closes them\n", open);
+        else
+            kshell_print(tty, "eject: can't tell whether files are open (see the debug "
+                              "console); eject -f closes them\n");
+        return;
+    }
     if (!is_directory(cwd))
         strcpy(cwd, "/");
     kshell_print(tty, "The card can be removed.\n");

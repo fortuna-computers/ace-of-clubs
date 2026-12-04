@@ -175,6 +175,10 @@ can be read and written.
 with no card. It is read-only and flat (no directories); its size is the
 sum of its files. Changing it means building and flashing new firmware.
 
+`/` itself is a read-only directory that holds the mounted volumes.
+File names can use any letters (they are UTF-8, as on a PC), though kshell's
+own command line takes only plain ASCII for now.
+
     ls [PATH]      lists a directory (no PATH: the current one)
     cat FILE       prints a file
     catb FILE      shows a file in hex, like ram
@@ -183,9 +187,11 @@ sum of its files. Changing it means building and flashing new firmware.
     mkdir DIR      makes a directory
     rm FILE        deletes a file
     rmdir DIR      deletes an empty directory
+    cp FILE NEWFILE  copies a file
+    mv PATH NEWPATH  renames or moves a file or directory
     write FILE     type lines into a file (replaces it)
     mount          mounts the card if needed and lists what is mounted
-    eject          unmounts the card so you can take it out
+    eject [-f]     unmounts the card so you can take it out
     part           shows the card's partition table
     format         erases the card (asks first)
 
@@ -193,9 +199,9 @@ Paths can be absolute (`/sd/docs/a.txt`) or relative to the current
 directory (`docs/a.txt`, `../games`). `ls /` lists the mounted volumes:
 
     /> mount
-    Path  Slot  Type        Size  Mode
-    /rom  -     ROM        1 KiB  read-only
-    /sd   1     FAT32  14996 MiB  read-write
+    Path  Slot  Type        Size        Free  Mode
+    /rom  -     ROM        1 KiB      0 KiB  read-only
+    /sd   1     FAT32  14996 MiB  14991 MiB  read-write
     /> cd /sd
     /sd> ls
                               28  filename.txt
@@ -224,7 +230,16 @@ enter an empty line:
 `rm` deletes files only; a directory needs `rmdir`, and must be empty
 first. There is no undo.
 
-The computer has no clock yet, so new files get a date in 1980.
+`cp` copies one file, to any volume (`cp /rom/README /sd/readme.txt`).
+NEWFILE is the full new name, not a directory to copy into. If NEWFILE
+exists, `cp` asks `Replace ...? (y/N)` first. If the copy fails (a full
+card, say), the partial copy is removed.
+
+`mv` renames a file or directory, or moves it elsewhere on the same volume
+(`mv notes/a.txt old/a.txt`). It also asks before replacing a file. It
+can't move between volumes: use `cp`, then `rm`.
+
+New files get the date and time from the clock (see `date`).
 
 `part` shows the card's partition table (the MBR's four slots): the
 partition type byte (`0C` is FAT32), the first sector, the size in
@@ -241,7 +256,12 @@ A card with no partition table (one FAT volume over the whole card) shows
 a single line with slot `-`.
 
 To swap the card: `eject`, take it out, put the new one in, then `mount`.
-Taking the card out without `eject` leaves the old card mounted.
+Taking the card out without `eject` leaves the old card mounted, and what
+programs were still writing may never reach it.
+
+If a program still has files open on the card, `eject` refuses and says
+how many. `eject -f` closes them and ejects anyway; the program loses
+whatever it had not yet handed to the file system.
 
 `format` erases the whole card and makes one FAT32 partition, the layout
 computers and cameras use. It shows the card and asks first; only `y` or

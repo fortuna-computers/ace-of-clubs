@@ -35,6 +35,8 @@ void app_main(void)
         }
     }
 
+    if (fs_mount_root() != ESP_OK)
+        say(tty, "Root directory / not mounted (see the debug console)\n");
     if (fs_mount_rom() != ESP_OK)
         say(tty, "ROM disk not mounted (see the debug console)\n");
 

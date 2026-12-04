@@ -7,12 +7,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "diskio_impl.h"
 #include "esp_log.h"
+#include "esp_vfs.h"
 #include "esp_vfs_fat.h"
 #include "ff.h"
 #include "fs_disk.h"
+#include "fs_fds.h"
 #include "fs_mbr.h"
 #include "fs_rom.h"
 #include "drivers/sd.h"
@@ -21,6 +24,8 @@ static const char *TAG = "fs";
 
 #define MAX_OPEN_FILES 4      // per partition; each costs a FatFs FIL buffer
 #define FORMAT_WORK    16384  // f_mkfs work buffer: bigger writes the FAT faster
+#define FD_DUMP_SIZE   4096   // esp_vfs_dump_fds() text: about 22 bytes per open fd
+#define FD_MAX         (FS_PARTITION_MAX * MAX_OPEN_FILES)
 
 typedef struct {
     bool used;
@@ -202,16 +207,85 @@ esp_err_t fs_mount_sd(void)
     return ESP_OK;
 }
 
-void fs_unmount_sd(void)
+// The fds open on the mount at path, from a dump of the VFS's fd table:
+// fills fds[] (up to max) and returns how many there are, or -1 if the
+// table could not be dumped.
+static int open_fds(const char *path, int *fds, size_t max)
 {
-    for (int i = 0; i < FS_PARTITION_MAX; i++)
-        if (mounts[i].used)
+    char *dump = calloc(1, FD_DUMP_SIZE);
+    if (dump == NULL) {
+        ESP_LOGE(TAG, "%s: no memory to read the open files", path);
+        return -1;
+    }
+    // One byte short of the buffer, so the text always ends in a NUL.
+    FILE *f = fmemopen(dump, FD_DUMP_SIZE - 1, "w");
+    if (f == NULL) {
+        ESP_LOGE(TAG, "%s: no memory to read the open files", path);
+        free(dump);
+        return -1;
+    }
+    esp_vfs_dump_fds(f);
+    long length = ftell(f);
+    fclose(f);
+    int count = -1;
+    if (length >= FD_DUMP_SIZE - 1)
+        ESP_LOGE(TAG, "%s: fd table larger than %d bytes (FD_DUMP_SIZE)", path, FD_DUMP_SIZE);
+    else
+        count = (int)fs_fds_find(dump, path, fds, max);
+    free(dump);
+    return count;
+}
+
+int fs_sd_open_files(void)
+{
+    int total = 0;
+    for (int i = 0; i < FS_PARTITION_MAX; i++) {
+        if (!mounts[i].used)
+            continue;
+        int count = open_fds(mounts[i].info.path, NULL, 0);
+        if (count < 0)
+            return -1;
+        total += count;
+    }
+    return total;
+}
+
+// Close every file still open on the mount, so FatFs writes what it holds.
+static void close_open_files(const mount_t *m)
+{
+    int fds[FD_MAX];
+    int count = open_fds(m->info.path, fds, FD_MAX);
+    if (count > FD_MAX)
+        count = FD_MAX;
+    for (int i = 0; i < count; i++) {
+        ESP_LOGW(TAG, "%s: closing fd %d, still open", m->info.path, fds[i]);
+        if (close(fds[i]) != 0)
+            ESP_LOGE(TAG, "%s: closing fd %d failed", m->info.path, fds[i]);
+    }
+}
+
+esp_err_t fs_unmount_sd(bool force)
+{
+    int open = fs_sd_open_files();
+    if (open != 0 && !force) {
+        if (open > 0)
+            ESP_LOGW(TAG, "unmount refused: %d files open on the card", open);
+        else
+            ESP_LOGW(TAG, "unmount refused: can't tell whether files are open");
+        return ESP_ERR_INVALID_STATE;
+    }
+    for (int i = 0; i < FS_PARTITION_MAX; i++) {
+        if (mounts[i].used) {
+            close_open_files(&mounts[i]);
             unmount_volume(&mounts[i]);
+        }
+    }
+    return ESP_OK;
 }
 
 esp_err_t fs_format_sd(void)
 {
-    fs_unmount_sd();
+    fs_unmount_sd(true);   // the card is erased anyway
     esp_err_t err = sd_start();
     if (err != ESP_OK)
         return err;
@@ -267,8 +341,17 @@ size_t fs_mounts(fs_mount_t *out, size_t max)
     // "/rom" sorts before "/sd", "/sd2"...
     if (n < max && fs_rom_info(&out[n]))
         n++;
-    for (int i = 0; i < FS_PARTITION_MAX && n < max; i++)
-        if (mounts[i].used)
-            out[n++] = mounts[i].info;
+    for (int i = 0; i < FS_PARTITION_MAX && n < max; i++) {
+        if (!mounts[i].used)
+            continue;
+        out[n] = mounts[i].info;
+        uint64_t total;
+        esp_err_t err = esp_vfs_fat_info(out[n].path, &total, &out[n].free);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "%s: free space unknown: %s", out[n].path, esp_err_to_name(err));
+            out[n].free = 0;
+        }
+        n++;
+    }
     return n;
 }

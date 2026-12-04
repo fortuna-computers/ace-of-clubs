@@ -17,6 +17,16 @@ CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 # FatFs drives: one per SD card FAT partition (an MBR has 4 slots).
 CONFIG_FATFS_VOLUME_COUNT=4
 
+# FatFs file locks: a second open of a file that is open for writing (or a
+# rename/remove of an open file) fails instead of corrupting the volume.
+# One lock per open file or directory, over all volumes: 4 SD partitions x 4
+# open files, plus room for open directories.
+CONFIG_FATFS_FS_LOCK=24
+
+# File names are UTF-8 in paths and readdir(), like PCs and the terminal
+# (FatFs's default is code page 437).
+CONFIG_FATFS_API_ENCODING_UTF_8=y
+
 # Flash layout (partitions.csv): the firmware takes the whole 16 MB flash.
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

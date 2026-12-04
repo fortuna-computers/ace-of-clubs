@@ -17,7 +17,7 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 - `kshell_mem.c` is kshell's view of the address space: a table of the chip's regions (name, range, access) plus the live MMU mappings. Commands ask it before touching memory.
 - `kshell_line.c` is kshell's line editor (pure C, host-tested). kshell puts its TTY in raw mode (`tty_set_mode(tty, 0)`) and feeds every byte to `kshell_line_input()`, which echoes and returns the finished line on Enter. Keys: Backspace/DEL, Ctrl-U, Up/Down for the history (16 lines; blank lines and a repeat of the newest are skipped). Other escape sequences are dropped. Editing a recalled line makes it a new line; history entries never change. It moves out into a readline-style library when the shell needs it (DECISIONS.md, TTY structure).
 - `kshell_parse.c` (word splitting, hex numbers, ranges), `kshell_format.c` (dump lines, sizes) and `kshell_path.c` (resolving a path against the current directory: `.`, `..`, extra slashes) are plain C, host-tested in `test/`.
-- `kshell_files.c` holds the file commands; it uses plain libc (`opendir`, `stat`, `fopen`) on VFS paths and `fs.h` only to mount, eject and format. kshell keeps its own current directory (starts at `/`); `/` is not a real directory, so `ls /` lists the mount points from `fs_mounts()`.
+- `kshell_files.c` holds the file commands; it uses plain libc (`opendir`, `stat`, `fopen`) on VFS paths and `fs.h` only to mount, eject and format. kshell keeps its own current directory (starts at `/`); `/` is fs's root directory, so `ls /` is a plain `opendir("/")`.
 
 ### Commands
 
@@ -35,10 +35,12 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `cd [DIR]` / `pwd` | change / show kshell's current directory; `cd` alone goes to `/` |
 | `mkdir DIR` | make a directory |
 | `rm FILE` | delete a file; a directory is refused (`use rmdir`) |
+| `cp FILE NEWFILE` | copy one file, across volumes too. NEWFILE is the full target name (a directory is refused, no `-r`); an existing file asks `Replace ...? (y/N)`. The same file (names equal ignoring ASCII case, as FAT does) is refused. A failed copy removes the partial target |
+| `mv PATH NEWPATH` | `rename()` a file or directory on one volume; same target rules as `cp`. FAT's rename never replaces, so after a yes the old target is removed only once rename says EEXIST. A case-only rename (`a.txt` → `A.txt`) asks nothing. Across volumes: "use cp, then rm" |
 | `rmdir DIR` | delete an empty directory; a non-empty one gives `directory not empty` (checked first: FatFs would say "permission denied") |
 | `write FILE` | create or replace FILE, then read lines (echo, Backspace) until an empty line; each line is written with `\n`. For testing writes |
-| `mount` | mount the SD card if it isn't, then list the mounts (path, slot, type, size, mode) |
-| `eject` | unmount the SD card; the current directory falls back to `/` if it was on the card |
+| `mount` | mount the SD card if it isn't, then list the mounts (path, slot, type, size, free, mode) |
+| `eject [-f]` | unmount the SD card; with files open it refuses and says how many, `-f` closes them first. The current directory falls back to `/` if it was on the card |
 | `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
 | `date` | show the date and time (or `The clock is not set.`), then `clock_ask()` (see [clock](clock.md)): empty line keeps the clock |
 | `help` | list the commands |

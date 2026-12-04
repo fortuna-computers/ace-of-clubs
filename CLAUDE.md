@@ -23,4 +23,4 @@ To save context, read only the module files relevant to the current task, not th
 
 ## Status
 
-Firmware lives in `src/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source src/load-esp32.sh`, then `make` in `src/`). Kernel modules are ESP-IDF components in `src/kernel/<module>/`; `make test` runs host unit tests. See `doc/STATUS.md` for progress. Ask before adding any new tool or dependency.
+Firmware lives in `src/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source src/load-esp32.sh`, then `make` in `src/`). Kernel modules are ESP-IDF components in `src/kernel/<module>/` (hardware drivers in `src/kernel/drivers/<driver>/`); `make test` runs host unit tests. See `doc/STATUS.md` for progress. Ask before adding any new tool or dependency.

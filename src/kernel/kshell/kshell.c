@@ -309,7 +309,7 @@ static const command_t commands[] = {
     { "date", "system", cmd_date,
       "  date               show the date and time, and set them\n" },
     { "help", "system", cmd_help,
-      "  help [SECTION]     list the commands, or explain a section's\n" },
+      "  help [NAME]        list the commands, or explain a section or command\n" },
 };
 
 #define COMMAND_COUNT (sizeof commands / sizeof commands[0])
@@ -371,11 +371,11 @@ static void help_explain_section(tty_t *tty, const section_t *section)
 static void cmd_help(tty_t *tty, int argc, char **argv)
 {
     if (argc > 2) {
-        kshell_print(tty, "usage: help [SECTION]\n");
+        kshell_print(tty, "usage: help [SECTION | COMMAND]\n");
         return;
     }
     if (argc == 1) {
-        kshell_print(tty, "Commands by section (help SECTION explains them):\n");
+        kshell_print(tty, "Commands by section (help NAME explains a section or command):\n");
         for (size_t i = 0; i < SECTION_COUNT; i++)
             help_list_section(tty, &sections[i]);
         return;
@@ -386,7 +386,18 @@ static void cmd_help(tty_t *tty, int argc, char **argv)
             return;
         }
     }
-    kshell_print(tty, "help: no section %s (try help)\n", argv[1]);
+    for (size_t i = 0; i < COMMAND_COUNT; i++) {
+        if (strcmp(argv[1], commands[i].name) == 0) {
+            tty_write(tty, commands[i].help, strlen(commands[i].help));
+            return;
+        }
+    }
+    const program_t *program = program_find(argv[1]);
+    if (program) {
+        tty_write(tty, program->help, strlen(program->help));
+        return;
+    }
+    kshell_print(tty, "help: no section or command %s (try help)\n", argv[1]);
 }
 
 static void execute(tty_t *tty, char *line)

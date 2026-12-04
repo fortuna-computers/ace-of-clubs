@@ -43,7 +43,7 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `eject [-f]` | unmount the SD card; with files open it refuses and says how many, `-f` closes them first. The current directory falls back to `/` if it was on the card |
 | `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
 | `date` | show the date and time (or `The clock is not set.`), then `clock_ask()` (see [clock](clock.md)): empty line keeps the clock |
-| `help [SECTION]` | list the sections and their command names; with SECTION, the usage line of each command in it |
+| `help [NAME]` | list the sections and their command names; `help SECTION` shows the usage line of each command in it, `help COMMAND` (command or program) just that one |
 
 - Addresses are raw CPU addresses. Numbers are always hex; `0x` is optional.
 - Every address is checked against the region table before it is touched: reading an unmapped address would panic the CPU. A bad address gives `ram: 00000000 is not readable memory (see mmap)` instead. Checks run once per 4 KiB block (regions and MMU pages are 4 KiB aligned).

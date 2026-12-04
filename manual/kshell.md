@@ -26,7 +26,8 @@ chip. "Free" is what is left after the system started.
 The prompt shows the current directory (`/` at start, `/sd` after
 `cd /sd`). Type a command and press Enter. `help` lists the commands by section
 (files, disk, memory, process, programs, system); `help SECTION`
-explains the commands of one section, e.g. `help files`.
+explains the commands of one section, e.g. `help files`, and
+`help COMMAND` explains one command, e.g. `help cp`.
 
 Editing works as described in [the terminal](terminal.md) (Backspace,
 Ctrl-U), plus a command history:

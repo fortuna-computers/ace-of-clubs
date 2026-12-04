@@ -1,6 +1,6 @@
 # The serial terminal
 
-During early development you use Fortuna 7 through a serial terminal: a
+During early development you use Ace of Clubs through a serial terminal: a
 terminal program on another computer, connected over USB.
 
 ## Connecting

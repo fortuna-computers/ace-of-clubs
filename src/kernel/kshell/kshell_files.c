@@ -15,7 +15,7 @@
 #include "fs.h"
 #include "kshell_format.h"
 #include "kshell_path.h"
-#include "sd.h"
+#include "drivers/sd.h"
 
 // kshell's current directory. "/" is not a real directory (the VFS has no
 // root); kshell shows the mount points there.

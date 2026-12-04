@@ -4,7 +4,7 @@
 // needs nothing but the TTY, so it keeps working when the rest has failed.
 #pragma once
 
-#include "tty.h"
+#include "drivers/tty.h"
 
 // Print the welcome message, then read and run commands from tty forever.
 void kshell_run(tty_t *tty);

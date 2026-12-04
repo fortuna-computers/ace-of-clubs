@@ -16,7 +16,7 @@
 #include "kshell_line.h"
 #include "kshell_mem.h"
 #include "kshell_parse.h"
-#include "sd.h"
+#include "drivers/sd.h"
 
 static const char *TAG = "kshell";
 

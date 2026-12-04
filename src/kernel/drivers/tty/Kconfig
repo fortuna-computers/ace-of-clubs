@@ -1,4 +1,4 @@
-menu "Fortuna 7 TTY"
+menu "Ace of Clubs TTY"
 
 config TTY_MIRROR
     bool "Copy TTY traffic to the debug console"

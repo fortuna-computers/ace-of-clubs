@@ -1,7 +1,7 @@
 // SD card driver over SPI, on top of ESP-IDF's sdspi host and sdmmc protocol
 // code. This file only owns the pins, the card's lifetime and the checks at
 // the interface; sdmmc does the SD commands.
-#include "sd.h"
+#include "drivers/sd.h"
 
 #include <string.h>
 

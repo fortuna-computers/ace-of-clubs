@@ -1,10 +1,10 @@
 #include <string.h>
 
+#include "drivers/sd.h"
+#include "drivers/tty.h"
 #include "esp_err.h"
 #include "fs.h"
 #include "kshell.h"
-#include "sd.h"
-#include "tty.h"
 
 static void say(tty_t *tty, const char *text)
 {

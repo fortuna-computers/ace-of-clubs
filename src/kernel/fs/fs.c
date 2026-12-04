@@ -13,7 +13,7 @@
 #include "ff.h"
 #include "fs_disk.h"
 #include "fs_mbr.h"
-#include "sd.h"
+#include "drivers/sd.h"
 
 static const char *TAG = "fs";
 

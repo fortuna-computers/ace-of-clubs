@@ -4,7 +4,7 @@ Part of the kernel. See [design.md](../../design.md) for the overview.
 
 - Unix-style paths on ESP-IDF's VFS: every top-level name is a mount point. The SD card's first FAT partition is `/sd`, further FAT partitions `/sd2`, `/sd3`... (partition-table order, non-FAT slots skipped); a card with no partition table is one volume, `/sd`. The built-in applications in flash will be a read-only ROM disk at `/rom`. Example: `/sd/games/tetris`. Each process has its own current directory, inherited from the process that started it (the VFS has none: the kernel resolves relative paths before calling it).
 - FAT through FatFs, which ESP-IDF includes and connects to the VFS.
-- Programs use the standard C file functions (fopen, fwrite…), exported by the OS so file access goes through the Fortuna 7 API.
+- Programs use the standard C file functions (fopen, fwrite…), exported by the OS so file access goes through the Ace of Clubs API.
 
 Related: [drivers](drivers.md) (SD card), [syscalls](syscalls.md), [kshell](kshell.md) (file commands).
 
@@ -14,7 +14,7 @@ newlib turns `fopen`, `read`, `opendir`... into calls to ESP-IDF's `vfs` compone
 
 ## Implementation (`src/kernel/fs/`)
 
-- Interface in `include/fs.h`: `fs_mount_sd()` (start the card, mount every FAT partition), `fs_unmount_sd()`, `fs_format_sd()` (new MBR, one FAT32 partition; does not mount), `fs_mounts()` (path, slot, FAT type, size, read-only), `fs_partitions()` (the card's partition table: slot, type byte, start, sectors, and why a slot is not mounted). After mounting, everything is plain libc.
+- Interface in `src/kernel/fs.h`: `fs_mount_sd()` (start the card, mount every FAT partition), `fs_unmount_sd()`, `fs_format_sd()` (new MBR, one FAT32 partition; does not mount), `fs_mounts()` (path, slot, FAT type, size, read-only), `fs_partitions()` (the card's partition table: slot, type byte, start, sectors, and why a slot is not mounted). After mounting, everything is plain libc.
 - `fs_mbr.c` (plain C, host-tested in `test/`): finds the FAT volumes in sector 0 (MBR, or a FAT boot sector for a card with no MBR) and builds a new MBR. FAT types: 01, 04, 06, 0B, 0C, 0E. exFAT is off in ESP-IDF's FatFs, and GPT disks are not read.
 - `fs_disk.c`: FatFs disk I/O on top of `sd.h`. Each FatFs drive is a window of the card (one partition), so FatFs never looks for partitions itself and ESP-IDF's `VolToPart` table stays untouched. A read-only window reports itself write-protected; FatFs then refuses all writes.
 - `fs.c`: one FatFs drive and one VFS entry (`esp_vfs_fat_register`, 4 open files) per partition. Names go to FAT partitions in table order, so a partition that fails to mount leaves its name unused rather than renaming the next one.

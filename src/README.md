@@ -1,6 +1,6 @@
-# Fortuna 7 firmware
+# Ace of Clubs firmware
 
-The OS for the Fortuna 7 main board (see [doc/design.md](../doc/design.md)),
+The OS for the Ace of Clubs main board (see [doc/design.md](../doc/design.md)),
 built with ESP-IDF. For now it boots, starts the TTY driver and runs kshell,
 the kernel shell, on the serial terminal. How to use the terminal is in the user
 manual: [manual/terminal.md](../manual/terminal.md).
@@ -13,9 +13,11 @@ linked; see `main/CMakeLists.txt`.
 
 | Path | What |
 |------|------|
-| `main/` | `app_main()`: boots the kernel |
-| `kernel/<module>/` | one ESP-IDF component per kernel module (public headers in `include/`, host tests in `test/`) |
-| `kernel/drivers/<driver>/` | hardware drivers, one component each |
+| `main/` | `app_main()`: boots the kernel; its `CMakeLists.txt` builds the whole firmware as one ESP-IDF component |
+| `kernel/*.h` | public interfaces of the kernel modules (`#include "fs.h"`) |
+| `kernel/<module>/` | a module's sources and private headers; host tests in `test/` |
+| `kernel/drivers/*.h` | public interfaces of the hardware drivers (`#include "drivers/tty.h"`) |
+| `kernel/drivers/<driver>/` | a driver's sources and private headers |
 | `kernel/drivers/tty/` | the TTY driver: the kernel's terminal |
 | `kernel/kshell/` | kshell, the kernel shell (memory monitor, memory map) |
 
@@ -33,7 +35,7 @@ screen right after.
 
 Everything the terminal sends and receives is also logged on the debug
 console, as escaped text (`tty0 < "hi\r"` in, `tty0 > "hi\r\n"` out).
-Turn it off in `make menuconfig` → Fortuna 7 TTY.
+Turn it off in `make menuconfig` → Ace of Clubs TTY.
 
 UART0's pins also go to the video card (Fortuna Graphics Card), its terminal
 in serial-terminal mode:

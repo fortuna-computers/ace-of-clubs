@@ -1,6 +1,6 @@
-# Fortuna 7
+# Ace of Clubs
 
-Fortuna 7 is a homebrew computer: an ESP32-S3 board running a custom OS on FreeRTOS, with a separate Pico 2 video card (the Fortuna Graphics Card). Programs are written in standard C, compiled to native ELF files and loaded from the SD card.
+Ace of Clubs is a homebrew computer: an ESP32-S3 board running a custom OS on FreeRTOS, with a separate Pico 2 video card (the Fortuna Graphics Card). Programs are written in standard C, compiled to native ELF files and loaded from the SD card.
 
 This file holds the overall ideas and the module index. Each module's details and open questions live in its own file under [modules/](modules/).
 
@@ -55,5 +55,5 @@ Boot: during early development the computer boots to kshell on the serial termin
 
 Module-specific open questions live in each module's file.
 
-- [x] Directory names for the OS components: `src/kernel/<module>/`, each an ESP-IDF component (apps will go in `src/apps/<app>/`). See DECISIONS.md.
+- [x] Directory names for the OS components: `src/kernel/<module>/` with its public header in `src/kernel/` (apps will go in `src/apps/<app>/`). See DECISIONS.md.
 - [ ] Which other ESP32 models to support.

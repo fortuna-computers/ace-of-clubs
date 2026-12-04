@@ -1,12 +1,12 @@
 # ---------------------------------------------------------------------------
-# Fortuna 7 firmware (ESP32-S3 N16R8).
+# Ace of Clubs firmware (ESP32-S3 N16R8).
 #
 # The real build system is ESP-IDF (CMake + Ninja, driven by idf.py); this
 # Makefile is a thin wrapper so every sample on the bench is used the same way.
 #
 # First, once per shell:  source load-esp32.sh   (undo: source unload-esp32.sh)
 #
-#   make             build build/$(TARGET)/fortuna7.bin
+#   make             build build/$(TARGET)/ace-of-clubs.bin
 #   make check       verify the Pi can talk to the chip (reads its ID, writes nothing)
 #   make flash       flash over the "USB" port (native USB)
 #   make serial      computer's terminal: UART0 on the "UART" port (USB-serial bridge)
@@ -103,14 +103,14 @@ HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
 
 test:
 	mkdir -p $(HOST_BUILD)
-	cc $(HOST_CFLAGS) -I kernel/drivers/tty -o $(HOST_BUILD)/test_tty \
+	cc $(HOST_CFLAGS) -I kernel -I kernel/drivers/tty -o $(HOST_BUILD)/test_tty \
 	    kernel/drivers/tty/test/test_tty.c kernel/drivers/tty/tty_escape.c kernel/drivers/tty/tty_ldisc.c kernel/drivers/tty/tty_queue.c
 	$(HOST_BUILD)/test_tty
-	cc $(HOST_CFLAGS) -I kernel/kshell -o $(HOST_BUILD)/test_kshell \
+	cc $(HOST_CFLAGS) -I kernel -I kernel/kshell -o $(HOST_BUILD)/test_kshell \
 	    kernel/kshell/test/test_kshell.c kernel/kshell/kshell_line.c kernel/kshell/kshell_parse.c kernel/kshell/kshell_format.c \
 	    kernel/kshell/kshell_path.c
 	$(HOST_BUILD)/test_kshell
-	cc $(HOST_CFLAGS) -I kernel/fs -o $(HOST_BUILD)/test_fs \
+	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs \
 	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c
 	$(HOST_BUILD)/test_fs
 

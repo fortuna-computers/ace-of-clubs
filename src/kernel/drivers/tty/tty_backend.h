@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 #include "esp_err.h"
-#include "tty.h"
+#include "drivers/tty.h"
 
 typedef struct {
     const char *name;   // for logs, e.g. "UART0"

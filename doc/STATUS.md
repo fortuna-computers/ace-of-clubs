@@ -5,7 +5,7 @@
 - Design doc split into per-module files (`doc/modules/`), with `doc/design.md` as overview + index.
 - Toolchain: ESP-IDF v6.1.1 project in `src/`, building for the ESP32-S3 N16R8 (16 MB flash, octal PSRAM). The needed ESP-IDF components are linked. `main.c` prints "Hello World!". Builds cleanly; not yet flashed to the board.
 - Serial ports split, checked on the board: `printf` and ESP-IDF logs on native USB ("USB" port, `make monitor`); the terminal on UART0 ("UART" port, `make serial`), written directly with the UART driver. `main.c` clears the screen (ANSI) and prints "Hello World!" there.
-- TTY driver (`src/kernel/drivers/tty/`, first kernel module, its own ESP-IDF component): UART0 backend, canonical mode with echo/Backspace/Ctrl-U, raw mode. `main.c` echoes typed lines. Host tests pass (`make test`); checked on the board through the USB-serial bridge.
+- TTY driver (`src/kernel/drivers/tty/`, first kernel module): UART0 backend, canonical mode with echo/Backspace/Ctrl-U, raw mode. `main.c` echoes typed lines. Host tests pass (`make test`); checked on the board through the USB-serial bridge.
 - User manual started in `manual/`.
 - TTY mirror: all terminal traffic is logged on the debug console (`make monitor`), checked on the board.
 - kshell (`src/kernel/kshell/`): boots to "Welcome to kshell!" with `ram`, `wram`, `mmap` and `help`. `ram` reads DRAM, IRAM, ROM, RTC RAM and MMU-mapped flash/PSRAM. Host tests pass; checked on the board.
@@ -15,6 +15,7 @@
 - File system (`src/kernel/fs/`): drive letters dropped for Unix-style VFS mount points. SD FAT partitions mount read-only at boot as `/sd`, `/sd2`...; `sd_write()` added; kshell `ls`, `cat`, `catb`, `cd`, `pwd`, `mount`, `eject`, `format`. Host tests pass; checked on the board through the USB bridge (16 GB card), except `format`.
 - kshell prompt shows the current directory (`/sd> `). Builds; not yet checked on the board.
 - kshell `part`: the SD card's partition table (`fs_partitions()` in fs). Builds, host tests pass; not yet checked on the board.
+- Renamed to Ace of Clubs. Build reorganized: one ESP-IDF component (`main/`), public headers in `src/kernel/` and `src/kernel/drivers/`, sources in module folders. Builds, host tests pass; not yet flashed.
 
 ## Next
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.

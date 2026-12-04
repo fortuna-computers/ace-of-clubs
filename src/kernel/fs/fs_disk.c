@@ -4,7 +4,7 @@
 #include "diskio_impl.h"
 #include "esp_log.h"
 #include "ff.h"
-#include "sd.h"
+#include "drivers/sd.h"
 
 static const char *TAG = "fs";
 

@@ -2,7 +2,7 @@
 // with kshell.c. Each command takes the TTY and the split command line.
 #pragma once
 
-#include "tty.h"
+#include "drivers/tty.h"
 
 // printf to the TTY; lines longer than 159 characters are cut.
 void kshell_print(tty_t *tty, const char *fmt, ...) __attribute__((format(printf, 2, 3)));

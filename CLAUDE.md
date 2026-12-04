@@ -1,6 +1,6 @@
-# Fortuna 7
+# Ace of Clubs
 
-A homebrew computer: a custom OS on FreeRTOS for an ESP32-S3 (N16R8), with a separate Pico 2 graphics card over SPI. Programs are standard C, compiled to ELF and loaded from the SD card.
+A homebrew computer, the first of a series named after playing cards (Ace of Clubs, then other cards): a custom OS on FreeRTOS for an ESP32-S3 (N16R8), with a separate Pico 2 graphics card over SPI. Programs are standard C, compiled to ELF and loaded from the SD card.
 
 ## How we work
 
@@ -23,4 +23,4 @@ To save context, read only the module files relevant to the current task, not th
 
 ## Status
 
-Firmware lives in `src/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source src/load-esp32.sh`, then `make` in `src/`). Kernel modules are ESP-IDF components in `src/kernel/<module>/` (hardware drivers in `src/kernel/drivers/<driver>/`); `make test` runs host unit tests. See `doc/STATUS.md` for progress. Ask before adding any new tool or dependency.
+Firmware lives in `src/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source src/load-esp32.sh`, then `make` in `src/`). The firmware is a single ESP-IDF component (`src/main/CMakeLists.txt` lists every module folder). Public module interfaces are headers directly in `src/kernel/` and `src/kernel/drivers/` (included as `"fs.h"`, `"drivers/tty.h"`); each module's sources and private headers live in `src/kernel/<module>/` or `src/kernel/drivers/<driver>/`; `make test` runs host unit tests. See `doc/STATUS.md` for progress. Ask before adding any new tool or dependency.

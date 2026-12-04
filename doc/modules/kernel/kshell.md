@@ -25,6 +25,8 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `ram START..END` | hex dump from START to END, both included |
 | `wram ADDR BYTE...` | write the bytes from ADDR on; silent on success |
 | `mmap` | memory map: the chip's regions and what the MMU maps now |
+| `sd` | start the SD card and show its info (type, size, name, serial, date, bus clock) |
+| `sdr SECTOR` | hex dump of one 512-byte SD card sector; the address column is the offset in the sector |
 | `help` | list the commands |
 
 - Addresses are raw CPU addresses. Numbers are always hex; `0x` is optional.

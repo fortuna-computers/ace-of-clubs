@@ -79,3 +79,36 @@ same offset in `3C…` and in `42…` shows the same memory.
 `mmap`). Flash and ROM are refused. `wram` prints nothing when it works. If any byte is wrong (not hex, or more
 than `FF`), nothing is written. Be careful: writing over memory the kernel
 is using can crash the computer.
+
+## The SD card: `sd` and `sdr`
+
+    sd             starts the SD card and shows what it is
+    sdr SECTOR     shows one 512-byte sector of the card
+
+Run `sd` first, and again after swapping the card:
+
+    > sd
+    Type:          SDHC/SDXC
+    Capacity:      30720000 sectors (15000 MiB)
+    Name:          SD
+    Manufacturer:  FE, OEM 42
+    Revision:      2.0
+    Serial:        00000A03
+    Made:          2025-02
+    Bus clock:     20000 kHz
+
+With no card in the slot it says `sd: no card in the slot`.
+
+`sdr` reads one sector (sectors are numbered from 0, in hex like every
+number) and shows it the same way `ram` shows memory, with the offset
+inside the sector in the address column. Sector 0 holds the card's
+partition table; it ends with the bytes `55 AA`:
+
+    > sdr 0
+    ...
+    000001B0  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 82  |................|
+    000001C0  03 00 0C FE FF FF 00 20  00 00 00 A0 D4 01 00 00  |....... ........|
+    ...
+    000001F0  00 00 00 00 00 00 00 00  00 00 00 00 00 00 55 AA  |..............U.|
+
+A sector is 32 lines, more than a 24-line screen: the top scrolls away.

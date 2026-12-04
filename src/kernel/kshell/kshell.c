@@ -14,6 +14,7 @@
 #include "kshell_line.h"
 #include "kshell_mem.h"
 #include "kshell_parse.h"
+#include "sd.h"
 
 static const char *TAG = "kshell";
 
@@ -144,6 +145,74 @@ static void cmd_mmap(tty_t *tty, int argc, char **argv)
     print(tty, "Both windows share one MMU table: the same offset in each shows the same memory.\n");
 }
 
+static void cmd_sd(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        print(tty, "usage: sd\n");
+        return;
+    }
+    esp_err_t err = sd_start();
+    if (err == ESP_ERR_NOT_FOUND) {
+        print(tty, "sd: no card in the slot\n");
+        return;
+    }
+    if (err != ESP_OK) {
+        print(tty, "sd: card did not start: %s\n", esp_err_to_name(err));
+        return;
+    }
+    sd_info_t info;
+    if (sd_info(&info) != ESP_OK) {
+        print(tty, "sd: no card info\n");
+        return;
+    }
+    print(tty, "Type:          %s\n", info.type);
+    print(tty, "Capacity:      %lu sectors (%lu MiB)\n", (unsigned long)info.sector_count,
+          (unsigned long)(info.sector_count / (1024 * 1024 / SD_SECTOR_SIZE)));
+    print(tty, "Name:          %s\n", info.name);
+    print(tty, "Manufacturer:  %02X, OEM %s\n", info.manufacturer, info.oem);
+    print(tty, "Revision:      %u.%u\n", info.revision >> 4, info.revision & 0xF);
+    print(tty, "Serial:        %08lX\n", (unsigned long)info.serial);
+    print(tty, "Made:          %04u-%02u\n", info.year, info.month);
+    print(tty, "Bus clock:     %lu kHz\n", (unsigned long)info.freq_khz);
+}
+
+static void cmd_sdr(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 2) {
+        print(tty, "usage: sdr SECTOR\n");
+        return;
+    }
+    uint32_t sector;
+    if (!kshell_parse_hex(argv[1], &sector)) {
+        print(tty, "sdr: %s: bad sector (expected hex, e.g. 0)\n", argv[1]);
+        return;
+    }
+    static uint8_t data[SD_SECTOR_SIZE];   // static: keeps the task stack small
+    esp_err_t err = sd_read(sector, data, 1);
+    if (err == ESP_ERR_INVALID_STATE) {
+        print(tty, "sdr: no card started (run sd first)\n");
+        return;
+    }
+    if (err == ESP_ERR_INVALID_SIZE) {
+        print(tty, "sdr: sector %lX is past the end of the card\n", (unsigned long)sector);
+        return;
+    }
+    if (err != ESP_OK) {
+        print(tty, "sdr: reading sector %lX failed: %s\n", (unsigned long)sector,
+              esp_err_to_name(err));
+        return;
+    }
+    // The address column is the offset inside the sector.
+    for (size_t offset = 0; offset < SD_SECTOR_SIZE; offset += KSHELL_HEXDUMP_BYTES) {
+        char line[KSHELL_HEXDUMP_LINE];
+        size_t len = kshell_hexdump_line(line, (uint32_t)offset, data + offset,
+                                         KSHELL_HEXDUMP_BYTES);
+        line[len++] = '\n';
+        tty_write(tty, line, len);
+    }
+}
+
 static void cmd_help(tty_t *tty, int argc, char **argv);
 
 // The command table: help is generated from it.
@@ -161,6 +230,10 @@ static const command_t commands[] = {
       "  wram ADDR BYTE...  write the bytes to memory starting at ADDR\n" },
     { "mmap", cmd_mmap,
       "  mmap               show the memory map: what ram and wram can reach\n" },
+    { "sd", cmd_sd,
+      "  sd                 start the SD card and show its info\n" },
+    { "sdr", cmd_sdr,
+      "  sdr SECTOR         show one 512-byte sector of the SD card\n" },
     { "help", cmd_help,
       "  help               show this help\n" },
 };

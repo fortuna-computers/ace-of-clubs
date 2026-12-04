@@ -10,10 +10,12 @@
 - TTY mirror: all terminal traffic is logged on the debug console (`make monitor`), checked on the board.
 - kshell (`src/kernel/kshell/`): boots to "Welcome to kshell!" with `ram`, `wram`, `mmap` and `help`. `ram` reads DRAM, IRAM, ROM, RTC RAM and MMU-mapped flash/PSRAM. Host tests pass; checked on the board.
 - kshell command history: Up/Down recall earlier commands (`kshell_line.c`, own line editor in raw TTY mode). Host tests pass; checked on the board.
+- SD card: pins decided (SPI3, GPIO 4–7, 15–17), `tty` moved to `src/kernel/drivers/`, SD block driver in `src/kernel/drivers/sd/` (start, info, read sectors), kshell `sd` and `sdr`. Checked on the board (16 GB SDHC card) through the Pi's UART (`/dev/serial0`).
 
 ## Next
+- SD card, next step: FatFs on top of `sd.h` (needs `sd_write()`), mount, kshell `dir`/`type`. Not yet checked: `sd` with no card in the slot.
+- Bench: the Pi's UART is wired to the board's TX/RX again (README still says it's gone); typing through the USB bridge got no answer in this session. Decide the wiring and bring back `make uart` if it stays.
 - Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows.
-- Bench wiring: the Pi's UART wires were removed; UART0 goes to the video card and, through the bridge, to the Pi over USB. `make uart` removed. Typing from the card and the bridge at once won't work (both drive GPIO44).
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
 - kshell: more inspection commands (heap, tasks); Ctrl-C to stop long output.
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

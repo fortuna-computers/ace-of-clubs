@@ -3,5 +3,5 @@
 # they are also unit-tested on the host (`make test`, sources in test/).
 idf_component_register(SRCS "kshell.c" "kshell_line.c" "kshell_mem.c" "kshell_parse.c" "kshell_format.c"
                        INCLUDE_DIRS "include"
-                       REQUIRES tty
+                       REQUIRES tty sd
                        PRIV_REQUIRES hal soc log)

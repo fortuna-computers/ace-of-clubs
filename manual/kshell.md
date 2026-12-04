@@ -1,10 +1,27 @@
 # kshell
 
 kshell is the computer's built-in monitor. It's what you get when the
-computer starts:
+computer starts. It shows the Ace of Clubs card with the system's
+details beside it, then the prompt:
 
-    Welcome to kshell!
+     .-------------------.
+     | A                 |
+     |       #####       |   Ace of Clubs 0.1
+     |      #######      |   ----------------
+     |      #######      |   Chip    ESP32-S3 rev 0.2, 2 cores @ 160 MHz
+     |  ####  ###  ####  |   Flash   16M
+     | ######  #  ###### |   RAM     347K free of 406K
+     | ################# |   PSRAM   8185K free of 8192K
+     | ######  #  ###### |   Built   2026-12-04 08:58, ESP-IDF v6.1.1
+     |  ####  ###  ####  |
+     |       #####       |   Type help for the commands.
+     |                 A |
+     '-------------------'
+
     />
+
+RAM is the chip's internal memory; PSRAM is the 8 MB external memory
+chip. "Free" is what is left after the system started.
 
 The prompt shows the current directory (`/` at start, `/sd` after
 `cd /sd`). Type a command and press Enter. `help` lists the commands.
@@ -129,7 +146,7 @@ can be read and written.
     catb FILE      shows a file in hex, like ram
     cd [DIR]       changes the current directory (no DIR: back to /)
     pwd            shows the current directory
-    md DIR         makes a directory
+    mkdir DIR      makes a directory
     rm FILE        deletes a file
     rmdir DIR      deletes an empty directory
     write FILE     type lines into a file (replaces it)
@@ -159,7 +176,7 @@ the name. Files written without a clock have no date.
 it exists, then takes the lines you type (Backspace works) until you
 enter an empty line:
 
-    /sd> md notes
+    /sd> mkdir notes
     /sd> write notes/a.txt
     Type the lines of /sd/notes/a.txt; an empty line ends.
     hello world

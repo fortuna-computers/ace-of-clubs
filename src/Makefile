@@ -108,7 +108,7 @@ test:
 	$(HOST_BUILD)/test_tty
 	cc $(HOST_CFLAGS) -I kernel -I kernel/kshell -o $(HOST_BUILD)/test_kshell \
 	    kernel/kshell/test/test_kshell.c kernel/kshell/kshell_line.c kernel/kshell/kshell_parse.c kernel/kshell/kshell_format.c \
-	    kernel/kshell/kshell_path.c
+	    kernel/kshell/kshell_path.c kernel/kshell/kshell_banner.c
 	$(HOST_BUILD)/test_kshell
 	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs \
 	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c

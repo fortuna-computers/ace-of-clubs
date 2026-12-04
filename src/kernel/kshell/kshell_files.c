@@ -1,4 +1,4 @@
-// kshell's file commands: ls, cat, catb, cd, pwd, md, rm, rmdir, write,
+// kshell's file commands: ls, cat, catb, cd, pwd, mkdir, rm, rmdir, write,
 // mount, eject, part, format.
 // Files are reached through the VFS with plain libc calls; the fs module
 // only mounts and formats the card.
@@ -198,17 +198,17 @@ void kshell_cmd_pwd(tty_t *tty, int argc, char **argv)
     kshell_print(tty, "%s\n", cwd);
 }
 
-void kshell_cmd_md(tty_t *tty, int argc, char **argv)
+void kshell_cmd_mkdir(tty_t *tty, int argc, char **argv)
 {
     if (argc != 2) {
-        kshell_print(tty, "usage: md DIR\n");
+        kshell_print(tty, "usage: mkdir DIR\n");
         return;
     }
     char path[KSHELL_PATH_MAX];
-    if (!resolve(tty, "md", argv[1], path))
+    if (!resolve(tty, "mkdir", argv[1], path))
         return;
     if (mkdir(path, 0777) != 0)
-        kshell_print(tty, "md: %s: %s\n", path, strerror(errno));
+        kshell_print(tty, "mkdir: %s: %s\n", path, strerror(errno));
 }
 
 void kshell_cmd_rm(tty_t *tty, int argc, char **argv)

@@ -19,8 +19,10 @@
 - SD mounts are read-write. kshell `md`, `rm`, `rmdir`, `write FILE` (type lines, empty line ends). Host tests pass; checked on the board (16 GB card).
 - Debug USB input (`CONFIG_TTY_USB_INPUT`): kshell can be driven from the debug USB port, with replies read from the TTY mirror. Used for automated tests on the board. Checked on the board.
 - TTY mirror logs output one terminal line at a time (typed echo is one log line; prompts still show before a read). Checked on the board.
+- kshell `md` renamed `mkdir`; boot banner (Ace of Clubs card + version, chip, memory, build); firmware version 0.1 in `src/CMakeLists.txt`. Host tests pass; checked on the board.
 
 ## Next
+- The CPU runs at 160 MHz (ESP-IDF default); 240 MHz is one sdkconfig option away, if wanted.
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.
 - ROM disk `/rom`: custom partition table, FAT image built from a folder (`fatfs_create_rawflash_image`), mounted read-only (`esp_vfs_fat_spiflash_mount_ro`). Raise `CONFIG_FATFS_VOLUME_COUNT` to 5.
 - A root `/` VFS entry listing the mount points, if programs need it.

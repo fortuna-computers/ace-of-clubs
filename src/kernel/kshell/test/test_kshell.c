@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "kshell_banner.h"
 #include "kshell_format.h"
 #include "kshell_line.h"
 #include "kshell_parse.h"
@@ -131,6 +132,18 @@ static void test_format_size(void)
     kshell_format_size(out, 100);        CHECK_STR(out, "100");
     kshell_format_size(out, 0);          CHECK_STR(out, "0");
     kshell_format_size(out, 1ull << 32); CHECK_STR(out, "4096M");
+}
+
+
+static void test_banner_date(void)
+{
+    char out[11];
+    assert(kshell_banner_date("Dec  4 2026", out));  CHECK_STR(out, "2026-12-04");
+    assert(kshell_banner_date("Jan 31 2027", out));  CHECK_STR(out, "2027-01-31");
+    assert(!kshell_banner_date("Foo  4 2026", out)); CHECK_STR(out, "");
+    assert(!kshell_banner_date("an  4 2026", out));  // not a month start
+    assert(!kshell_banner_date("Dec 2026", out));
+    assert(!kshell_banner_date("", out));
 }
 
 // Line editor: the screen output is collected so tests can check it.
@@ -336,6 +349,55 @@ static void test_path_too_long(void)
     assert(kshell_path_resolve("/", "/sd/abcd/..", out, sizeof out) == false);
 }
 
+static void test_banner_places_info_beside_card(void)
+{
+    const char *info[] = { "Ace of Clubs 0.1", "Chip ESP32-S3" };
+    screen_len = 0;
+    kshell_banner(info, 2, capture, NULL);
+    screen[screen_len] = '\0';
+
+    // One line per card row; info starts at row KSHELL_BANNER_INFO_ROW.
+    size_t lines = 0;
+    for (size_t i = 0; i < screen_len; i++)
+        lines += screen[i] == '\n';
+    assert(lines == KSHELL_BANNER_ROWS);
+    assert(strncmp(screen, " .----", 6) == 0);
+    assert(strstr(screen, "|   Ace of Clubs 0.1\n") != NULL);
+    assert(strstr(screen, "|   Chip ESP32-S3\n") != NULL);
+    // The first info line is on the third row.
+    const char *row = screen;
+    for (int r = 0; r < KSHELL_BANNER_INFO_ROW; r++)
+        row = strchr(row, '\n') + 1;
+    assert(strstr(row, "Ace of Clubs") < strchr(row, '\n'));
+}
+
+static void test_banner_drops_extra_info(void)
+{
+    const char *info[KSHELL_BANNER_INFO_MAX + 1];
+    for (size_t i = 0; i < KSHELL_BANNER_INFO_MAX; i++)
+        info[i] = "x";
+    info[KSHELL_BANNER_INFO_MAX] = "dropped";
+    screen_len = 0;
+    kshell_banner(info, KSHELL_BANNER_INFO_MAX + 1, capture, NULL);
+    screen[screen_len] = '\0';
+    assert(strstr(screen, "dropped") == NULL);
+}
+
+static void test_banner_cuts_long_info(void)
+{
+    char longline[300];
+    memset(longline, 'y', sizeof longline - 1);
+    longline[sizeof longline - 1] = '\0';
+    const char *info[] = { longline };
+    screen_len = 0;
+    kshell_banner(info, 1, capture, NULL);
+    screen[screen_len] = '\0';
+    size_t lines = 0;
+    for (size_t i = 0; i < screen_len; i++)
+        lines += screen[i] == '\n';
+    assert(lines == KSHELL_BANNER_ROWS);
+}
+
 int main(void)
 {
     test_path_absolute();
@@ -365,6 +427,10 @@ int main(void)
     test_hexdump_full_line();
     test_hexdump_short_line_is_padded();
     test_format_size();
+    test_banner_date();
+    test_banner_places_info_beside_card();
+    test_banner_drops_extra_info();
+    test_banner_cuts_long_info();
     puts("kshell tests passed");
     return 0;
 }

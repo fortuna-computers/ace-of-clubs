@@ -20,6 +20,8 @@
 #   esp_wifi, esp_netif, lwip,
 #   esp_event, nvs_flash           networking (Wi-Fi keeps calibration in NVS)
 #   hal, soc, log                  kshell memory inspection, logging
+#   esp_app_format, spi_flash,
+#   heap                           kshell boot banner: version, flash and RAM sizes
 idf_component_register(SRC_DIRS "."
                                 "../kernel/drivers/sd"
                                 "../kernel/drivers/tty"
@@ -32,4 +34,5 @@ idf_component_register(SRC_DIRS "."
                                      esp_driver_i2c esp_driver_gpio
                                      esp_driver_uart esp_driver_usb_serial_jtag
                                      esp_wifi esp_netif lwip esp_event
-                                     nvs_flash hal soc log)
+                                     nvs_flash hal soc log
+                                     esp_app_format spi_flash heap)

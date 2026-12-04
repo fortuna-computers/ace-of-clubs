@@ -9,8 +9,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_app_desc.h"
+#include "esp_chip_info.h"
+#include "esp_flash.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "fs.h"
+#include "kshell_banner.h"
 #include "kshell_files.h"
 #include "kshell_format.h"
 #include "kshell_line.h"
@@ -248,8 +254,8 @@ static const command_t commands[] = {
       "  cd [DIR]           change the current directory (no DIR: /)\n" },
     { "pwd", kshell_cmd_pwd,
       "  pwd                show the current directory\n" },
-    { "md", kshell_cmd_md,
-      "  md DIR             make a directory\n" },
+    { "mkdir", kshell_cmd_mkdir,
+      "  mkdir DIR          make a directory\n" },
     { "rm", kshell_cmd_rm,
       "  rm FILE            delete a file\n" },
     { "rmdir", kshell_cmd_rmdir,
@@ -310,6 +316,45 @@ static void print_prompt(tty_t *tty)
     kshell_print(tty, "%s> ", kshell_cwd());
 }
 
+// Memory line for the banner: "RAM     312K free of 410K".
+static void memory_line(char *out, size_t size, const char *name, uint32_t caps)
+{
+    snprintf(out, size, "%-8s%uK free of %uK", name,
+             (unsigned)(heap_caps_get_free_size(caps) / 1024),
+             (unsigned)(heap_caps_get_total_size(caps) / 1024));
+}
+
+static void print_banner(tty_t *tty)
+{
+    const esp_app_desc_t *app = esp_app_get_description();
+    esp_chip_info_t chip;
+    esp_chip_info(&chip);
+    uint32_t flash_bytes = 0;
+    if (esp_flash_get_size(NULL, &flash_bytes) != ESP_OK)
+        ESP_LOGE(TAG, "could not read the flash size");
+
+    char title[48], chip_line[80], flash_line[48], ram_line[48], psram_line[48], built[80];
+    char date[11];
+    snprintf(title, sizeof title, "Ace of Clubs %s", app->version);
+    snprintf(chip_line, sizeof chip_line, "Chip    %s rev %u.%u, %u cores @ %u MHz",
+             chip.model == CHIP_ESP32S3 ? "ESP32-S3" : CONFIG_IDF_TARGET,
+             chip.revision / 100, chip.revision % 100, chip.cores,
+             (unsigned)esp_rom_get_cpu_ticks_per_us());
+    snprintf(flash_line, sizeof flash_line, "Flash   %uM", (unsigned)(flash_bytes / (1024 * 1024)));
+    memory_line(ram_line, sizeof ram_line, "RAM", MALLOC_CAP_INTERNAL);
+    memory_line(psram_line, sizeof psram_line, "PSRAM", MALLOC_CAP_SPIRAM);
+    if (!kshell_banner_date(app->date, date))
+        snprintf(date, sizeof date, "?");
+    snprintf(built, sizeof built, "Built   %s %.5s, ESP-IDF %s", date, app->time, app->idf_ver);
+
+    const char *info[] = {
+        title, "----------------", chip_line, flash_line, ram_line, psram_line, built,
+        "", "Type help for the commands.",
+    };
+    kshell_banner(info, sizeof info / sizeof info[0], echo_to_tty, tty);
+    kshell_print(tty, "\n");
+}
+
 void kshell_run(tty_t *tty)
 {
     // kshell edits lines itself (for the history), so the TTY passes every
@@ -320,7 +365,7 @@ void kshell_run(tty_t *tty)
     static kshell_line_t editor;   // static: the history is too big for the stack
     kshell_line_init(&editor, echo_to_tty, tty);
 
-    kshell_print(tty, "Welcome to kshell!\n");
+    print_banner(tty);
     print_prompt(tty);
     char line[KSHELL_LINE_MAX + 1];
     for (;;) {

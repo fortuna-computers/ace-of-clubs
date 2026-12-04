@@ -4,7 +4,7 @@
 // Unix-style paths: fopen("/sd/games/tetris", "rb"), opendir("/sd2"). The
 // first FAT partition is /sd, further ones /sd2, /sd3... in partition-table
 // order; a card with no partition table is one volume, /sd. Mounts are
-// read-only for now. See doc/modules/kernel/filesystem.md.
+// read-write. See doc/modules/kernel/filesystem.md.
 #pragma once
 
 #include <stdbool.h>

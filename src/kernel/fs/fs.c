@@ -56,7 +56,7 @@ static esp_err_t mount_volume(mount_t *m, const fs_mbr_volume_t *v, const char *
         ESP_LOGE(TAG, "%s: no free FatFs drive (CONFIG_FATFS_VOLUME_COUNT)", path);
         return err;
     }
-    fs_disk_attach(pdrv, v->start, v->count, false);
+    fs_disk_attach(pdrv, v->start, v->count, true);
 
     char drv[3];
     drive_name(drv, pdrv);
@@ -86,10 +86,10 @@ static esp_err_t mount_volume(mount_t *m, const fs_mbr_volume_t *v, const char *
         .slot = v->slot,
         .type = fat_type_name(fatfs->fs_type),
         .size = (uint64_t)v->count * SD_SECTOR_SIZE,
-        .read_only = true,
+        .read_only = false,
     };
     strlcpy(m->info.path, path, sizeof m->info.path);
-    ESP_LOGI(TAG, "%s: slot %u, %s, sectors %lu..%lu, read-only", path, v->slot,
+    ESP_LOGI(TAG, "%s: slot %u, %s, sectors %lu..%lu, read-write", path, v->slot,
              m->info.type, (unsigned long)v->start, (unsigned long)(v->start + v->count - 1));
     return ESP_OK;
 }

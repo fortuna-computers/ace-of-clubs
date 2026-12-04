@@ -1,5 +1,5 @@
-// kshell's file commands: ls, cat, catb, cd, pwd, mount, eject, part,
-// format.
+// kshell's file commands: ls, cat, catb, cd, pwd, md, rm, rmdir, write,
+// mount, eject, part, format.
 // Files are reached through the VFS with plain libc calls; the fs module
 // only mounts and formats the card.
 #include "kshell_files.h"
@@ -11,9 +11,11 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "fs.h"
 #include "kshell_format.h"
+#include "kshell_line.h"
 #include "kshell_path.h"
 #include "drivers/sd.h"
 
@@ -196,6 +198,139 @@ void kshell_cmd_pwd(tty_t *tty, int argc, char **argv)
     kshell_print(tty, "%s\n", cwd);
 }
 
+void kshell_cmd_md(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 2) {
+        kshell_print(tty, "usage: md DIR\n");
+        return;
+    }
+    char path[KSHELL_PATH_MAX];
+    if (!resolve(tty, "md", argv[1], path))
+        return;
+    if (mkdir(path, 0777) != 0)
+        kshell_print(tty, "md: %s: %s\n", path, strerror(errno));
+}
+
+void kshell_cmd_rm(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 2) {
+        kshell_print(tty, "usage: rm FILE\n");
+        return;
+    }
+    char path[KSHELL_PATH_MAX];
+    if (!resolve(tty, "rm", argv[1], path))
+        return;
+    if (is_directory(path)) {
+        kshell_print(tty, "rm: %s: is a directory (use rmdir)\n", path);
+        return;
+    }
+    if (unlink(path) != 0)
+        kshell_print(tty, "rm: %s: %s\n", path, strerror(errno));
+}
+
+// True if the directory at path has no entries. FAT's "." and ".." are
+// not returned by the VFS.
+static bool is_empty_directory(const char *path)
+{
+    DIR *dir = opendir(path);
+    if (dir == NULL)
+        return false;
+    bool empty = readdir(dir) == NULL;
+    closedir(dir);
+    return empty;
+}
+
+void kshell_cmd_rmdir(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 2) {
+        kshell_print(tty, "usage: rmdir DIR\n");
+        return;
+    }
+    char path[KSHELL_PATH_MAX];
+    if (!resolve(tty, "rmdir", argv[1], path))
+        return;
+    if (strcmp(path, "/") == 0 || !is_directory(path)) {
+        kshell_print(tty, "rmdir: %s: not a directory\n", path);
+        return;
+    }
+    // The FAT driver reports a non-empty directory as "permission denied".
+    if (!is_empty_directory(path)) {
+        kshell_print(tty, "rmdir: %s: directory not empty\n", path);
+        return;
+    }
+    if (rmdir(path) != 0)
+        kshell_print(tty, "rmdir: %s: %s\n", path, strerror(errno));
+}
+
+// Read one line typed on the TTY into buf (at most size - 1 characters),
+// with echo and Backspace. kshell runs the TTY in raw mode, so commands that
+// ask for input read it themselves. An LF right after a CR is skipped, so a
+// terminal sending CR LF does not give an extra empty line.
+static void read_line(tty_t *tty, char *buf, size_t size)
+{
+    static bool after_cr;
+    size_t len = 0;
+    for (;;) {
+        char c;
+        tty_read(tty, &c, 1, portMAX_DELAY);
+        if (c == '\n' && after_cr) {
+            after_cr = false;
+            continue;
+        }
+        after_cr = (c == '\r');
+        if (c == '\r' || c == '\n')
+            break;
+        if (c == '\b' || c == 0x7f) {
+            if (len > 0) {
+                len--;
+                tty_write(tty, "\b \b", 3);
+            }
+            continue;
+        }
+        if ((c < ' ' || c > '~') && c != '\t')
+            continue;
+        if (len < size - 1) {
+            buf[len++] = c;
+            tty_write(tty, &c, 1);
+        }
+    }
+    buf[len] = '\0';
+    tty_write(tty, "\n", 1);
+}
+
+void kshell_cmd_write(tty_t *tty, int argc, char **argv)
+{
+    if (argc != 2) {
+        kshell_print(tty, "usage: write FILE\n");
+        return;
+    }
+    char path[KSHELL_PATH_MAX];
+    if (!resolve(tty, "write", argv[1], path))
+        return;
+    if (is_directory(path)) {
+        kshell_print(tty, "write: %s: is a directory\n", path);
+        return;
+    }
+    FILE *f = fopen(path, "w");
+    if (f == NULL) {
+        kshell_print(tty, "write: %s: %s\n", path, strerror(errno));
+        return;
+    }
+    kshell_print(tty, "Type the lines of %s; an empty line ends.\n", path);
+    static char line[KSHELL_LINE_MAX + 1];   // static: keeps the task stack small
+    for (;;) {
+        read_line(tty, line, sizeof line);
+        if (line[0] == '\0')
+            break;
+        if (fputs(line, f) == EOF || fputc('\n', f) == EOF) {
+            kshell_print(tty, "write: %s: %s\n", path, strerror(errno));
+            break;
+        }
+    }
+    if (fclose(f) != 0)
+        kshell_print(tty, "write: %s: %s\n", path, strerror(errno));
+}
+
 static void print_mounts(tty_t *tty)
 {
     fs_mount_t mounts[FS_MOUNT_MAX];
@@ -313,25 +448,13 @@ void kshell_cmd_part(tty_t *tty, int argc, char **argv)
 }
 
 // Ask a yes/no question; "y" or "yes" (any case) is yes, anything else no.
-// kshell runs the TTY in raw mode, so this reads and echoes the answer itself.
 static bool ask_yes(tty_t *tty, const char *question)
 {
     kshell_print(tty, "%s (y/N) ", question);
     char answer[5];   // room for "yes" plus one more, to tell "yess" apart
-    size_t len = 0;
-    for (;;) {
-        char c;
-        tty_read(tty, &c, 1, portMAX_DELAY);
-        if (c == '\r' || c == '\n')
-            break;
-        if (c < ' ' || c > '~')
-            continue;
-        tty_write(tty, &c, 1);
-        if (len < sizeof answer - 1)
-            answer[len++] = (char)tolower((unsigned char)c);
-    }
-    answer[len] = '\0';
-    tty_write(tty, "\n", 1);
+    read_line(tty, answer, sizeof answer);
+    for (char *p = answer; *p != '\0'; p++)
+        *p = (char)tolower((unsigned char)*p);
     return strcmp(answer, "y") == 0 || strcmp(answer, "yes") == 0;
 }
 

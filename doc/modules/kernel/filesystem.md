@@ -14,17 +14,16 @@ newlib turns `fopen`, `read`, `opendir`... into calls to ESP-IDF's `vfs` compone
 
 ## Implementation (`src/kernel/fs/`)
 
-- Interface in `src/kernel/fs.h`: `fs_mount_sd()` (start the card, mount every FAT partition), `fs_unmount_sd()`, `fs_format_sd()` (new MBR, one FAT32 partition; does not mount), `fs_mounts()` (path, slot, FAT type, size, read-only), `fs_partitions()` (the card's partition table: slot, type byte, start, sectors, and why a slot is not mounted). After mounting, everything is plain libc.
+- Interface in `src/kernel/fs.h`: `fs_mount_sd()` (start the card, mount every FAT partition), `fs_unmount_sd()`, `fs_format_sd()` (new MBR, one FAT32 partition; does not mount), `fs_mounts()` (path, slot, FAT type, size, read-only flag), `fs_partitions()` (the card's partition table: slot, type byte, start, sectors, and why a slot is not mounted). After mounting, everything is plain libc.
 - `fs_mbr.c` (plain C, host-tested in `test/`): finds the FAT volumes in sector 0 (MBR, or a FAT boot sector for a card with no MBR) and builds a new MBR. FAT types: 01, 04, 06, 0B, 0C, 0E. exFAT is off in ESP-IDF's FatFs, and GPT disks are not read.
 - `fs_disk.c`: FatFs disk I/O on top of `sd.h`. Each FatFs drive is a window of the card (one partition), so FatFs never looks for partitions itself and ESP-IDF's `VolToPart` table stays untouched. A read-only window reports itself write-protected; FatFs then refuses all writes.
 - `fs.c`: one FatFs drive and one VFS entry (`esp_vfs_fat_register`, 4 open files) per partition. Names go to FAT partitions in table order, so a partition that fails to mount leaves its name unused rather than renaming the next one.
-- Mounts are read-only for now. `CONFIG_FATFS_VOLUME_COUNT=4` (one per MBR slot); `/rom` will need one more.
+- Mounts are read-write. `CONFIG_FATFS_VOLUME_COUNT=4` (one per MBR slot); `/rom` will need one more.
 - Format: the MBR is ours (fs_mbr_build), with the partition at sector 8192 (4 MiB, the erase-block boundary SD cards are tuned for; FatFs's own `f_fdisk` would start it at sector 63). Then `f_mkfs` with `FM_FAT32 | FM_SFD` on the partition's window, 2 FATs, data area aligned to 4 MiB.
 - `main.c` mounts the card at boot if one is in; a swap is manual (kshell `eject`, swap, `mount`).
-- Checked on the board with a 16 GB card (MBR, one FAT32 partition): mount, ls, cat, catb, cd, eject, mount again. `format` is not yet checked on the board.
+- Checked on the board with a 16 GB card (MBR, one FAT32 partition): mount, ls, cat, catb, cd, eject, mount again; writing with kshell md, write, rm, rmdir. `format` is not yet checked on the board.
 
 ## Open questions
 
 - [ ] Whether internal flash also holds user files.
-- [ ] Writing files (mounts are read-only for now).
 - [ ] Automatic mount/unmount on card detect.

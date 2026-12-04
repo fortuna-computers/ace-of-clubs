@@ -32,6 +32,10 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `cat FILE` | print a file as it is |
 | `catb FILE` | hex dump of a file (same layout as `ram`; the address column is the offset in the file) |
 | `cd [DIR]` / `pwd` | change / show kshell's current directory; `cd` alone goes to `/` |
+| `md DIR` | make a directory |
+| `rm FILE` | delete a file; a directory is refused (`use rmdir`) |
+| `rmdir DIR` | delete an empty directory; a non-empty one gives `directory not empty` (checked first: FatFs would say "permission denied") |
+| `write FILE` | create or replace FILE, then read lines (echo, Backspace) until an empty line; each line is written with `\n`. For testing writes |
 | `mount` | mount the SD card if it isn't, then list the mounts (path, slot, type, size, mode) |
 | `eject` | unmount the SD card; the current directory falls back to `/` if it was on the card |
 | `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |

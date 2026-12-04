@@ -122,13 +122,17 @@ it.
 The SD card is mounted when the computer starts, if a card is in. Paths
 are Unix-style, with `/` between names. The card's first FAT partition is
 `/sd`; a card with more FAT partitions also has `/sd2`, `/sd3`... Files
-are read-only for now.
+can be read and written.
 
     ls [PATH]      lists a directory (no PATH: the current one)
     cat FILE       prints a file
     catb FILE      shows a file in hex, like ram
     cd [DIR]       changes the current directory (no DIR: back to /)
     pwd            shows the current directory
+    md DIR         makes a directory
+    rm FILE        deletes a file
+    rmdir DIR      deletes an empty directory
+    write FILE     type lines into a file (replaces it)
     mount          mounts the card if needed and lists what is mounted
     eject          unmounts the card so you can take it out
     part           shows the card's partition table
@@ -139,7 +143,7 @@ directory (`docs/a.txt`, `../games`). `ls /` lists the mounted volumes:
 
     /> mount
     Path  Slot  Type        Size  Mode
-    /sd   1     FAT32  14996 MiB  read-only
+    /sd   1     FAT32  14996 MiB  read-write
     /> cd /sd
     /sd> ls
                               28  filename.txt
@@ -150,6 +154,25 @@ directory (`docs/a.txt`, `../games`). `ls /` lists the mounted volumes:
 
 `ls` shows the date, the size in bytes (or `<DIR>` for a directory) and
 the name. Files written without a clock have no date.
+
+`write` is a quick way to put text in a file. It replaces the file if
+it exists, then takes the lines you type (Backspace works) until you
+enter an empty line:
+
+    /sd> md notes
+    /sd> write notes/a.txt
+    Type the lines of /sd/notes/a.txt; an empty line ends.
+    hello world
+    second line
+
+    /sd> cat notes/a.txt
+    hello world
+    second line
+
+`rm` deletes files only; a directory needs `rmdir`, and must be empty
+first. There is no undo.
+
+The computer has no clock yet, so new files get a date in 1980.
 
 `part` shows the card's partition table (the MBR's four slots): the
 partition type byte (`0C` is FAT32), the first sector, the size in
@@ -177,4 +200,4 @@ computers and cameras use. It shows the card and asks first; only `y` or
     Erase card? (y/N) y
     Formatting...
     Path  Slot  Type        Size  Mode
-    /sd   1     FAT32  14996 MiB  read-only
+    /sd   1     FAT32  14996 MiB  read-write

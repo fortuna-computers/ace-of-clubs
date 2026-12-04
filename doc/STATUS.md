@@ -16,11 +16,13 @@
 - kshell prompt shows the current directory (`/sd> `). Builds; not yet checked on the board.
 - kshell `part`: the SD card's partition table (`fs_partitions()` in fs). Builds, host tests pass; not yet checked on the board.
 - Renamed to Ace of Clubs. Build reorganized: one ESP-IDF component (`main/`), public headers in `src/kernel/` and `src/kernel/drivers/`, sources in module folders. Builds, host tests pass; flashed and kshell answers on the board.
+- SD mounts are read-write. kshell `md`, `rm`, `rmdir`, `write FILE` (type lines, empty line ends). Host tests pass; checked on the board (16 GB card).
 
 ## Next
 - Check `format` on the board (it erases the card). Not yet checked either: `sd`/`mount` with no card, a card with no MBR.
 - ROM disk `/rom`: custom partition table, FAT image built from a folder (`fatfs_create_rawflash_image`), mounted read-only (`esp_vfs_fat_spiflash_mount_ro`). Raise `CONFIG_FATFS_VOLUME_COUNT` to 5.
-- Writable SD mounts (and a root `/` VFS entry listing the mount points, if programs need it).
+- A root `/` VFS entry listing the mount points, if programs need it.
+- A clock (RTC or NTP) so written files get real dates.
 - Bench: this session the USB bridge (CH340, `make serial`) worked and the Pi's UART (`/dev/serial0`) got nothing either way — the opposite of last session. Decide the wiring and bring back `make uart` if it stays.
 - Partition table: the default gives the app only 1 MB of the 16 MB flash. Pick a custom layout before the firmware grows (together with `/rom`).
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).

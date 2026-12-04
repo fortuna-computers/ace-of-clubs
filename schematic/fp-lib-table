@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Espressif")(type "KiCad")(uri "${KIPRJMOD}/Espressif.pretty")(options "")(descr "ESP32-S3-DevKitC, from Espressif's KiCad library"))
+)

@@ -13,7 +13,7 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 
 - Interface: `void kshell_run(tty_t *tty)` prints the boot banner and reads and runs commands from that TTY forever. `main.c` calls it on the UART TTY after clearing the screen.
 - Boot banner: `kshell_banner.c` (pure C, host-tested) draws the Ace of Clubs card and places info lines beside it; `print_banner()` in `kshell.c` gathers them (version from `PROJECT_VER` in `src/CMakeLists.txt` via `esp_app_get_description()`, chip, flash size, free/total internal RAM and PSRAM, build date and ESP-IDF version). Shown only at boot, no command.
-- Commands live in a table (name, handler, help text) in `kshell.c`; `help` is generated from it. Adding a command = one handler + one table row.
+- Commands live in a table (name, help section, handler, help text) in `kshell.c`; `help` is generated from it and from the section table (files, disk, memory, process, programs, system; `programs` lists the built-in programs). Adding a command = one handler + one table row.
 - `kshell_mem.c` is kshell's view of the address space: a table of the chip's regions (name, range, access) plus the live MMU mappings. Commands ask it before touching memory.
 - `kshell_line.c` is kshell's line editor (pure C, host-tested). kshell puts its TTY in raw mode (`tty_set_mode(tty, 0)`) and feeds every byte to `kshell_line_input()`, which echoes and returns the finished line on Enter. Keys: Backspace/DEL, Ctrl-U, Up/Down for the history (16 lines; blank lines and a repeat of the newest are skipped). Other escape sequences are dropped. Editing a recalled line makes it a new line; history entries never change. It moves out into a readline-style library when the shell needs it (DECISIONS.md, TTY structure).
 - `kshell_parse.c` (word splitting, hex numbers, ranges), `kshell_format.c` (dump lines, sizes) and `kshell_path.c` (resolving a path against the current directory: `.`, `..`, extra slashes) are plain C, host-tested in `test/`.
@@ -43,7 +43,7 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `eject [-f]` | unmount the SD card; with files open it refuses and says how many, `-f` closes them first. The current directory falls back to `/` if it was on the card |
 | `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
 | `date` | show the date and time (or `The clock is not set.`), then `clock_ask()` (see [clock](clock.md)): empty line keeps the clock |
-| `help` | list the commands |
+| `help [SECTION]` | list the sections and their command names; with SECTION, the usage line of each command in it |
 
 - Addresses are raw CPU addresses. Numbers are always hex; `0x` is optional.
 - Every address is checked against the region table before it is touched: reading an unmapped address would panic the CPU. A bad address gives `ram: 00000000 is not readable memory (see mmap)` instead. Checks run once per 4 KiB block (regions and MMU pages are 4 KiB aligned).

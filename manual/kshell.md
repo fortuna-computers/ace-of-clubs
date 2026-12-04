@@ -24,7 +24,9 @@ RAM is the chip's internal memory; PSRAM is the 8 MB external memory
 chip. "Free" is what is left after the system started.
 
 The prompt shows the current directory (`/` at start, `/sd` after
-`cd /sd`). Type a command and press Enter. `help` lists the commands.
+`cd /sd`). Type a command and press Enter. `help` lists the commands by section
+(files, disk, memory, process, programs, system); `help SECTION`
+explains the commands of one section, e.g. `help files`.
 
 Editing works as described in [the terminal](terminal.md) (Backspace,
 Ctrl-U), plus a command history:
@@ -44,8 +46,8 @@ All numbers are **hexadecimal**; the `0x` prefix is optional, so `42` and
 
 ## Programs and processes
 
-Besides its own commands, kshell runs **programs**. `help` lists them at
-the end. For now they are built into the computer:
+Besides its own commands, kshell runs **programs**. `help programs` lists
+them. For now they are built into the computer:
 
 | Program | What it does |
 | --- | --- |

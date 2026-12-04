@@ -254,76 +254,139 @@ static void cmd_help(tty_t *tty, int argc, char **argv);
 // The command table: help is generated from it.
 typedef struct {
     const char *name;
+    const char *section;   // a name in sections[]
     void (*run)(tty_t *tty, int argc, char **argv);
     const char *help;   // usage lines, each "  usage   what it does\n"
 } command_t;
 
 static const command_t commands[] = {
-    { "ram", cmd_ram,
+    { "ram", "memory", cmd_ram,
       "  ram ADDR           show 256 bytes of memory starting at ADDR\n"
       "  ram START..END     show memory from START to END, both included\n" },
-    { "wram", cmd_wram,
+    { "wram", "memory", cmd_wram,
       "  wram ADDR BYTE...  write the bytes to memory starting at ADDR\n" },
-    { "mmap", cmd_mmap,
+    { "mmap", "memory", cmd_mmap,
       "  mmap               show the memory map: what ram and wram can reach\n" },
-    { "sd", cmd_sd,
+    { "sd", "disk", cmd_sd,
       "  sd                 start the SD card and show its info\n" },
-    { "sdr", cmd_sdr,
+    { "sdr", "disk", cmd_sdr,
       "  sdr SECTOR         show one 512-byte sector of the SD card\n" },
-    { "ls", kshell_cmd_ls,
+    { "ls", "files", kshell_cmd_ls,
       "  ls [PATH]          list a directory (/ lists the mounted volumes)\n" },
-    { "cat", kshell_cmd_cat,
+    { "cat", "files", kshell_cmd_cat,
       "  cat FILE           print a file\n" },
-    { "catb", kshell_cmd_catb,
+    { "catb", "files", kshell_cmd_catb,
       "  catb FILE          show a file as hex and text, like ram\n" },
-    { "cd", kshell_cmd_cd,
+    { "cd", "files", kshell_cmd_cd,
       "  cd [DIR]           change the current directory (no DIR: /)\n" },
-    { "pwd", kshell_cmd_pwd,
+    { "pwd", "files", kshell_cmd_pwd,
       "  pwd                show the current directory\n" },
-    { "mkdir", kshell_cmd_mkdir,
+    { "mkdir", "files", kshell_cmd_mkdir,
       "  mkdir DIR          make a directory\n" },
-    { "rm", kshell_cmd_rm,
+    { "rm", "files", kshell_cmd_rm,
       "  rm FILE            delete a file\n" },
-    { "rmdir", kshell_cmd_rmdir,
+    { "rmdir", "files", kshell_cmd_rmdir,
       "  rmdir DIR          delete an empty directory\n" },
-    { "cp", kshell_cmd_cp,
+    { "cp", "files", kshell_cmd_cp,
       "  cp FILE NEWFILE    copy a file (asks before replacing one)\n" },
-    { "mv", kshell_cmd_mv,
+    { "mv", "files", kshell_cmd_mv,
       "  mv PATH NEWPATH    rename or move a file or directory on one volume\n" },
-    { "write", kshell_cmd_write,
+    { "write", "files", kshell_cmd_write,
       "  write FILE         type lines into FILE (replaces it); an empty line ends\n" },
-    { "mount", kshell_cmd_mount,
+    { "mount", "disk", kshell_cmd_mount,
       "  mount              mount the SD card if needed, list what is mounted\n" },
-    { "eject", kshell_cmd_eject,
+    { "eject", "disk", kshell_cmd_eject,
       "  eject [-f]         unmount the SD card so it can be removed\n"
       "                     (-f: even with files open; closes them)\n" },
-    { "part", kshell_cmd_part,
+    { "part", "disk", kshell_cmd_part,
       "  part               show the SD card's partition table\n" },
-    { "format", kshell_cmd_format,
+    { "format", "disk", kshell_cmd_format,
       "  format             erase the SD card: one FAT32 partition (asks first)\n" },
-    { "ps", kshell_cmd_ps,
+    { "ps", "process", kshell_cmd_ps,
       "  ps                 list the processes\n" },
-    { "kill", kshell_cmd_kill,
+    { "kill", "process", kshell_cmd_kill,
       "  kill PID           stop a process (PID in decimal, as ps shows it)\n" },
-    { "date", cmd_date,
+    { "date", "system", cmd_date,
       "  date               show the date and time, and set them\n" },
-    { "help", cmd_help,
-      "  help               show this help\n" },
+    { "help", "system", cmd_help,
+      "  help [SECTION]     list the commands, or explain a section's\n" },
 };
 
 #define COMMAND_COUNT (sizeof commands / sizeof commands[0])
 
+// Help sections, in the order help lists them. "programs" lists the
+// built-in programs instead of rows of the command table.
+typedef struct {
+    const char *name;
+    const char *intro;   // printed before the section's commands
+    const char *outro;   // printed after them (may be "")
+} section_t;
+
+static const section_t sections[] = {
+    { "files", "File commands:\n", "" },
+    { "disk", "SD card commands (numbers are hex; 0x is optional):\n", "" },
+    { "memory", "Memory commands (numbers are hex; 0x is optional):\n",
+      "Internal RAM starts at 3FC88000, e.g. ram 3FC88000\n" },
+    { "process", "Process commands:\n", "" },
+    { "programs", "Programs (end the line with & to run one in the background):\n", "" },
+    { "system", "Other commands:\n", "" },
+};
+
+#define SECTION_COUNT (sizeof sections / sizeof sections[0])
+
+static bool is_programs(const section_t *section)
+{
+    return strcmp(section->name, "programs") == 0;
+}
+
+// One line: the section name, then its command names.
+static void help_list_section(tty_t *tty, const section_t *section)
+{
+    kshell_print(tty, "  %-10s", section->name);
+    if (is_programs(section)) {
+        for (size_t i = 0; i < program_count; i++)
+            kshell_print(tty, " %s", programs[i].name);
+    } else {
+        for (size_t i = 0; i < COMMAND_COUNT; i++)
+            if (strcmp(commands[i].section, section->name) == 0)
+                kshell_print(tty, " %s", commands[i].name);
+    }
+    kshell_print(tty, "\n");
+}
+
+static void help_explain_section(tty_t *tty, const section_t *section)
+{
+    kshell_print(tty, "%s", section->intro);
+    if (is_programs(section)) {
+        for (size_t i = 0; i < program_count; i++)
+            tty_write(tty, programs[i].help, strlen(programs[i].help));
+    } else {
+        for (size_t i = 0; i < COMMAND_COUNT; i++)
+            if (strcmp(commands[i].section, section->name) == 0)
+                tty_write(tty, commands[i].help, strlen(commands[i].help));
+    }
+    kshell_print(tty, "%s", section->outro);
+}
+
 static void cmd_help(tty_t *tty, int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
-    kshell_print(tty, "Commands (numbers are hex; 0x is optional):\n");
-    for (size_t i = 0; i < COMMAND_COUNT; i++)
-        tty_write(tty, commands[i].help, strlen(commands[i].help));
-    kshell_print(tty, "Internal RAM starts at 3FC88000, e.g. ram 3FC88000\n");
-    kshell_print(tty, "Programs (end the line with & to run one in the background):\n");
-    for (size_t i = 0; i < program_count; i++)
-        tty_write(tty, programs[i].help, strlen(programs[i].help));
+    if (argc > 2) {
+        kshell_print(tty, "usage: help [SECTION]\n");
+        return;
+    }
+    if (argc == 1) {
+        kshell_print(tty, "Commands by section (help SECTION explains them):\n");
+        for (size_t i = 0; i < SECTION_COUNT; i++)
+            help_list_section(tty, &sections[i]);
+        return;
+    }
+    for (size_t i = 0; i < SECTION_COUNT; i++) {
+        if (strcmp(argv[1], sections[i].name) == 0) {
+            help_explain_section(tty, &sections[i]);
+            return;
+        }
+    }
+    kshell_print(tty, "help: no section %s (try help)\n", argv[1]);
 }
 
 static void execute(tty_t *tty, char *line)

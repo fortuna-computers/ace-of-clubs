@@ -22,10 +22,10 @@ static void fake_echo(void *ctx, const char *text, size_t len)
     echoed[echoed_len] = '\0';
 }
 
-static bool fake_deliver(void *ctx, const char *bytes, size_t len)
+static bool fake_deliver(void *ctx, const char *bytes, size_t len, bool end_of_file)
 {
     (void)ctx;
-    return tty_queue_put(&queue, bytes, len);
+    return tty_queue_put(&queue, bytes, len, end_of_file);
 }
 
 static int interrupts;
@@ -56,7 +56,22 @@ static void type(const char *keys)
 static const char *queued(void)
 {
     static char buf[TTY_QUEUE_SIZE + 1];
-    size_t n = tty_queue_get(&queue, buf, sizeof buf - 1, false);
+    bool eof;
+    size_t n = tty_queue_get(&queue, buf, sizeof buf - 1, false, &eof);
+    buf[n] = '\0';
+    return buf;
+}
+
+// One canonical read of up to len bytes, as a string; "<EOF>" for end of file.
+static const char *read_line(size_t len)
+{
+    static char buf[TTY_QUEUE_SIZE + 1];
+    bool eof;
+    size_t n = tty_queue_get(&queue, buf, len, true, &eof);
+    if (eof) {
+        assert(n == 0);
+        return "<EOF>";
+    }
     buf[n] = '\0';
     return buf;
 }
@@ -237,7 +252,7 @@ static void test_full_queue_drops_line_and_rings(void)
     setup();
     char filler[TTY_QUEUE_SIZE - 2];
     memset(filler, 'f', sizeof filler);
-    assert(tty_queue_put(&queue, filler, sizeof filler));
+    assert(tty_queue_put(&queue, filler, sizeof filler, false));
     type("abc");
     echoed_len = 0;
     type("\r");   // "abc\n" needs 4 bytes, 2 are free
@@ -248,35 +263,38 @@ static void test_full_queue_drops_line_and_rings(void)
 static void test_queue_get_stops_after_newline(void)
 {
     setup();
-    tty_queue_put(&queue, "one\ntwo\n", 8);
+    bool eof;
+    tty_queue_put(&queue, "one\ntwo\n", 8, false);
     char buf[16];
-    assert(tty_queue_get(&queue, buf, sizeof buf, true) == 4);
+    assert(tty_queue_get(&queue, buf, sizeof buf, true, &eof) == 4);
     assert(memcmp(buf, "one\n", 4) == 0);
-    assert(tty_queue_get(&queue, buf, sizeof buf, true) == 4);
+    assert(tty_queue_get(&queue, buf, sizeof buf, true, &eof) == 4);
     assert(memcmp(buf, "two\n", 4) == 0);
-    assert(tty_queue_get(&queue, buf, sizeof buf, true) == 0);
+    assert(tty_queue_get(&queue, buf, sizeof buf, true, &eof) == 0);
 }
 
 static void test_queue_long_line_over_several_reads(void)
 {
     setup();
-    tty_queue_put(&queue, "abcde\n", 6);
+    bool eof;
+    tty_queue_put(&queue, "abcde\n", 6, false);
     char buf[4];
-    assert(tty_queue_get(&queue, buf, 4, true) == 4);
+    assert(tty_queue_get(&queue, buf, 4, true, &eof) == 4);
     assert(memcmp(buf, "abcd", 4) == 0);
-    assert(tty_queue_get(&queue, buf, 4, true) == 2);
+    assert(tty_queue_get(&queue, buf, 4, true, &eof) == 2);
     assert(memcmp(buf, "e\n", 2) == 0);
 }
 
 static void test_queue_wraps_around(void)
 {
     setup();
+    bool eof;
     char buf[TTY_QUEUE_SIZE];
     memset(buf, 'x', sizeof buf);
-    assert(tty_queue_put(&queue, buf, TTY_QUEUE_SIZE - 3));
-    assert(tty_queue_get(&queue, buf, TTY_QUEUE_SIZE - 3, false) == TTY_QUEUE_SIZE - 3);
-    assert(tty_queue_put(&queue, "hello\n", 6));   // crosses the end
-    assert(tty_queue_get(&queue, buf, sizeof buf, true) == 6);
+    assert(tty_queue_put(&queue, buf, TTY_QUEUE_SIZE - 3, false));
+    assert(tty_queue_get(&queue, buf, TTY_QUEUE_SIZE - 3, false, &eof) == TTY_QUEUE_SIZE - 3);
+    assert(tty_queue_put(&queue, "hello\n", 6, false));   // crosses the end
+    assert(tty_queue_get(&queue, buf, sizeof buf, true, &eof) == 6);
     assert(memcmp(buf, "hello\n", 6) == 0);
 }
 
@@ -285,9 +303,109 @@ static void test_queue_put_is_all_or_nothing(void)
     setup();
     char buf[TTY_QUEUE_SIZE];
     memset(buf, 'x', sizeof buf);
-    assert(tty_queue_put(&queue, buf, TTY_QUEUE_SIZE));
-    assert(!tty_queue_put(&queue, "a", 1));
+    assert(tty_queue_put(&queue, buf, TTY_QUEUE_SIZE, false));
+    assert(!tty_queue_put(&queue, "a", 1, false));
     assert(tty_queue_count(&queue) == TTY_QUEUE_SIZE);
+}
+
+static void test_ctrl_d_on_empty_line_is_end_of_file(void)
+{
+    setup();
+    type("\x04");
+    CHECK_STR(echoed, "");   // nothing is echoed
+    CHECK_STR(read_line(16), "<EOF>");
+    assert(tty_queue_count(&queue) == 0);   // once per Ctrl-D
+}
+
+static void test_ctrl_d_after_text_sends_it_without_newline(void)
+{
+    setup();
+    type("ab\x04");
+    CHECK_STR(echoed, "ab");
+    CHECK_STR(read_line(16), "ab");
+    assert(tty_queue_count(&queue) == 0);   // the mark went with the text
+    type("\x04");   // the second Ctrl-D, now on an empty line
+    CHECK_STR(read_line(16), "<EOF>");
+}
+
+static void test_ctrl_d_after_a_line_is_its_own_end_of_file(void)
+{
+    setup();
+    type("one\r\x04two\r");
+    CHECK_STR(read_line(16), "one\n");
+    CHECK_STR(read_line(16), "<EOF>");
+    CHECK_STR(read_line(16), "two\n");   // reading goes on after end of file
+}
+
+static void test_ctrl_d_text_that_exactly_fills_the_read(void)
+{
+    setup();
+    type("abc\x04");
+    CHECK_STR(read_line(3), "abc");
+    assert(tty_queue_count(&queue) == 0);   // not a second, false end of file
+}
+
+static void test_ctrl_d_text_over_several_reads(void)
+{
+    setup();
+    type("abcde\x04");
+    CHECK_STR(read_line(2), "ab");
+    CHECK_STR(read_line(2), "cd");
+    CHECK_STR(read_line(2), "e");
+    assert(tty_queue_count(&queue) == 0);
+}
+
+static void test_ctrl_d_ends_a_utf8_character_cut_short(void)
+{
+    setup();
+    type("a\xc3\x04");   // first byte of "é", then Ctrl-D
+    CHECK_STR(read_line(16), "a");
+}
+
+static void test_ctrl_d_is_a_byte_in_raw_mode(void)
+{
+    setup();
+    tty_ldisc_set_mode(&ld, false, false);
+    type("\x04");
+    CHECK_STR(queued(), "\x04");
+}
+
+static void test_ctrl_d_with_a_full_queue_rings(void)
+{
+    setup();
+    char filler[TTY_QUEUE_SIZE - 2];
+    memset(filler, 'f', sizeof filler);
+    assert(tty_queue_put(&queue, filler, sizeof filler, false));
+    type("ab");
+    echoed_len = 0;
+    type("\x04");   // "ab" plus the mark needs 3 slots, 2 are free
+    CHECK_STR(echoed, "\a");
+    assert(tty_queue_count(&queue) == sizeof filler);
+}
+
+static void test_ctrl_c_drops_a_pending_end_of_file(void)
+{
+    setup();
+    tty_ldisc_set_interrupt(&ld, true);
+    type("\x04");
+    tty_queue_init(&queue);   // what tty.c does on Ctrl-C
+    type("x\r");
+    CHECK_STR(read_line(16), "x\n");
+}
+
+static void test_queue_mark_wraps_around(void)
+{
+    setup();
+    bool eof;
+    char buf[TTY_QUEUE_SIZE];
+    memset(buf, 'x', sizeof buf);
+    assert(tty_queue_put(&queue, buf, TTY_QUEUE_SIZE - 2, false));
+    assert(tty_queue_get(&queue, buf, TTY_QUEUE_SIZE - 2, false, &eof) == TTY_QUEUE_SIZE - 2);
+    assert(tty_queue_put(&queue, "ab", 2, true));   // the mark lands at index 0
+    CHECK_STR(read_line(16), "ab");
+    assert(tty_queue_put(&queue, "c\n", 2, false));   // reuses the mark's slot
+    CHECK_STR(read_line(16), "c\n");
+    assert(tty_queue_count(&queue) == 0);
 }
 
 static void test_escape_shows_control_bytes(void)
@@ -339,6 +457,16 @@ int main(void)
     test_queue_long_line_over_several_reads();
     test_queue_wraps_around();
     test_queue_put_is_all_or_nothing();
+    test_ctrl_d_on_empty_line_is_end_of_file();
+    test_ctrl_d_after_text_sends_it_without_newline();
+    test_ctrl_d_after_a_line_is_its_own_end_of_file();
+    test_ctrl_d_text_that_exactly_fills_the_read();
+    test_ctrl_d_text_over_several_reads();
+    test_ctrl_d_ends_a_utf8_character_cut_short();
+    test_ctrl_d_is_a_byte_in_raw_mode();
+    test_ctrl_d_with_a_full_queue_rings();
+    test_ctrl_c_drops_a_pending_end_of_file();
+    test_queue_mark_wraps_around();
     test_escape_shows_control_bytes();
     test_escape_keeps_nul_bytes();
     test_escape_stops_before_a_byte_that_does_not_fit();

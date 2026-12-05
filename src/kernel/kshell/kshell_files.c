@@ -378,7 +378,8 @@ static void read_line(tty_t *tty, char *buf, size_t size)
     size_t len = 0;
     for (;;) {
         char c;
-        tty_read(tty, &c, 1, portMAX_DELAY);
+        if (tty_read(tty, &c, 1, portMAX_DELAY) != 1)
+            continue;
         if (c == '\n' && after_cr) {
             after_cr = false;
             continue;

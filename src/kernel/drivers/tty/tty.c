@@ -103,10 +103,10 @@ static void ldisc_echo(void *ctx, const char *text, size_t len)
     backend_write(ctx, text, len);
 }
 
-static bool ldisc_deliver(void *ctx, const char *bytes, size_t len)
+static bool ldisc_deliver(void *ctx, const char *bytes, size_t len, bool end_of_file)
 {
     tty_t *tty = ctx;
-    if (!tty_queue_put(&tty->input, bytes, len)) {
+    if (!tty_queue_put(&tty->input, bytes, len, end_of_file)) {
         ESP_LOGW(TAG, "tty%d: input queue full, dropped %u bytes",
                  tty->number, (unsigned)len);
         return false;
@@ -206,7 +206,7 @@ void tty_input(tty_t *tty, const char *bytes, size_t len)
     xSemaphoreGive(tty->lock);
 }
 
-size_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout)
+ssize_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout)
 {
     if (len == 0)
         return 0;
@@ -214,23 +214,30 @@ size_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout)
     TimeOut_t start;
     vTaskSetTimeOutState(&start);
     if (xSemaphoreTake(tty->read_lock, timeout) != pdTRUE)
-        return 0;
+        return TTY_TIMEOUT;
     xTaskCheckForTimeOut(&start, &timeout);   // time spent waiting for the lock
 
-    size_t n;
+    ssize_t result;
     for (;;) {
         xSemaphoreTake(tty->lock, portMAX_DELAY);
         bool canonical = tty->mode & TTY_CANONICAL;
-        n = tty_queue_get(&tty->input, buf, len, canonical);
-        if (n == 0)
+        bool end_of_file;
+        size_t n = tty_queue_get(&tty->input, buf, len, canonical, &end_of_file);
+        if (n == 0 && !end_of_file)
             mirror_flush(tty);   // the reader waits: show what is on screen (a prompt)
         xSemaphoreGive(tty->lock);
-        if (n > 0 || xTaskCheckForTimeOut(&start, &timeout) == pdTRUE)
+        if (n > 0 || end_of_file) {
+            result = (ssize_t)n;
             break;
+        }
+        if (xTaskCheckForTimeOut(&start, &timeout) == pdTRUE) {
+            result = TTY_TIMEOUT;
+            break;
+        }
         xSemaphoreTake(tty->data_ready, timeout);
     }
     xSemaphoreGive(tty->read_lock);
-    return n;
+    return result;
 }
 
 size_t tty_write(tty_t *tty, const char *buf, size_t len)

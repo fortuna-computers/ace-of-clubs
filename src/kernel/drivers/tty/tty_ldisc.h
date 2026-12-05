@@ -13,8 +13,9 @@
 typedef struct {
     // Send text back to the terminal (echo, erase, bell).
     void (*echo)(void *ctx, const char *text, size_t len);
-    // Hand finished input to readers. Returns false if there is no room.
-    bool (*deliver)(void *ctx, const char *bytes, size_t len);
+    // Hand finished input to readers, followed by an end-of-file mark if
+    // end_of_file (Ctrl-D). All or nothing: returns false if there is no room.
+    bool (*deliver)(void *ctx, const char *bytes, size_t len, bool end_of_file);
     // Ctrl-C was typed while interrupts are on (tty_ldisc_set_interrupt).
     void (*interrupt)(void *ctx);
     void *ctx;
@@ -48,5 +49,7 @@ void tty_ldisc_set_mode(tty_ldisc_t *ld, bool canonical, bool echo);
 // it is an ordinary byte: passed on in raw mode, ignored in canonical mode.
 void tty_ldisc_set_interrupt(tty_ldisc_t *ld, bool on);
 
-// Process one byte typed on the terminal.
+// Process one byte typed on the terminal. In canonical mode Ctrl-D hands
+// the half-typed line to readers without a '\n' (nothing is echoed); on an
+// empty line it is end of file. In raw mode it is an ordinary byte.
 void tty_ldisc_input(tty_ldisc_t *ld, char c);

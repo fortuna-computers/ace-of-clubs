@@ -53,17 +53,21 @@ esp_err_t clock_load(void)
 
 // Read one line (canonical mode) into buf, without the '\n'. A line that
 // does not fit is read to its end and given back cut, which the parsers
-// reject.
+// reject. Ctrl-D on an empty line is an empty answer; after text, the text.
 static void read_answer(tty_t *tty, char *buf, size_t size)
 {
-    size_t len = tty_read(tty, buf, size - 1, portMAX_DELAY);
-    bool whole = len > 0 && buf[len - 1] == '\n';
-    if (whole)
+    ssize_t len = tty_read(tty, buf, size - 1, portMAX_DELAY);
+    if (len <= 0) {
+        buf[0] = '\0';
+        return;
+    }
+    bool cut = (size_t)len == size - 1 && buf[len - 1] != '\n';
+    if (buf[len - 1] == '\n')
         len--;
-    while (!whole) {
+    while (cut) {
         char rest[16];
-        size_t n = tty_read(tty, rest, sizeof rest, portMAX_DELAY);
-        whole = n > 0 && rest[n - 1] == '\n';
+        ssize_t n = tty_read(tty, rest, sizeof rest, portMAX_DELAY);
+        cut = (size_t)n == sizeof rest && rest[n - 1] != '\n';
     }
     buf[len] = '\0';
 }

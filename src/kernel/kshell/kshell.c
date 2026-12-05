@@ -54,9 +54,9 @@ bool kshell_interrupted(tty_t *tty)
     // command, so Ctrl-C reaches us as a plain byte.
     bool interrupted = false;
     char typed[32];
-    size_t n;
+    ssize_t n;
     while ((n = tty_read(tty, typed, sizeof typed, 0)) > 0)
-        if (memchr(typed, KEY_INTERRUPT, n) != NULL)
+        if (memchr(typed, KEY_INTERRUPT, (size_t)n) != NULL)
             interrupted = true;
     if (interrupted)
         kshell_print(tty, "^C\n");
@@ -491,8 +491,8 @@ void kshell_run(tty_t *tty)
     char line[KSHELL_LINE_MAX + 1];
     for (;;) {
         char typed[32];
-        size_t n = tty_read(tty, typed, sizeof typed, portMAX_DELAY);
-        for (size_t i = 0; i < n; i++) {
+        ssize_t n = tty_read(tty, typed, sizeof typed, portMAX_DELAY);
+        for (ssize_t i = 0; i < n; i++) {
             if (kshell_line_input(&editor, typed[i], line)) {
                 execute(tty, line);
                 kshell_reap_jobs(tty);

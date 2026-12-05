@@ -27,6 +27,7 @@ you press **Enter**, so you can fix mistakes first:
 | Backspace | Erases the last character. |
 | Ctrl-U | Erases the whole line. |
 | Ctrl-C | Stops the program you are running (it shows `^C`). |
+| Ctrl-D | On an empty line: tells the program your input is over ("end of file"). After some text: sends that text at once, without ending the line. |
 
 A line holds up to 255 bytes (plain letters take one byte, accented ones
 two, symbols like € three); past that, the terminal beeps and ignores

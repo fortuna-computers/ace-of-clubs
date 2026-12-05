@@ -6,6 +6,7 @@
 #
 # Each COMMAND is typed followed by Enter, then the script waits SECONDS
 # (default 1) before the next one. An empty COMMAND just presses Enter.
+# A COMMAND ending in Ctrl-D ($'\x04') is sent without Enter.
 # The full debug log goes to LOG (default: a temporary file, removed).
 # Prints the tty0 mirror lines and the proc log lines.
 #
@@ -18,7 +19,7 @@ if [[ ${1-} == -l ]]; then
     shift 2
 fi
 if [[ $# -eq 0 ]]; then
-    sed -n '2,11s/^# \{0,1\}//p' "$0" >&2
+    sed -n '2,12s/^# \{0,1\}//p' "$0" >&2
     exit 2
 fi
 
@@ -41,7 +42,11 @@ for arg in "$@"; do
     command=${arg%@*}
     wait=1
     [[ $arg == *@* ]] && wait=${arg##*@}
-    printf '%s\r' "$command" > "$port"
+    if [[ $command == *$'\x04' ]]; then
+        printf '%s' "$command" > "$port"
+    else
+        printf '%s\r' "$command" > "$port"
+    fi
     sleep "$wait"
 done
 sleep 1

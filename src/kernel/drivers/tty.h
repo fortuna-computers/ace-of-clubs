@@ -7,6 +7,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <sys/types.h>
 
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
@@ -28,12 +29,17 @@ esp_err_t tty_init(void);
 // The TTY with the given number, or NULL (logged) if there is none.
 tty_t *tty_get(int number);
 
+// What tty_read returns when its timeout runs out.
+#define TTY_TIMEOUT (-1)
+
 // Read up to len bytes into buf. Blocks until input is available or the
 // timeout (in ticks; portMAX_DELAY waits forever) runs out. In canonical
 // mode it returns at most one line, '\n' included; a line longer than len
-// is returned over several reads. Returns the number of bytes read, 0 on
-// timeout.
-size_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout);
+// is returned over several reads, and Ctrl-D ends a line without '\n'.
+// Returns the number of bytes read; 0 for end of file (Ctrl-D on an empty
+// line in canonical mode, once per Ctrl-D: the next read waits again);
+// TTY_TIMEOUT when the timeout ran out.
+ssize_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout);
 
 // Write len bytes. '\n' is sent as "\r\n". Returns len.
 size_t tty_write(tty_t *tty, const char *buf, size_t len);

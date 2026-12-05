@@ -22,9 +22,9 @@ Each line you type runs at once; a line that isn't finished yet (an open
 `for`, `function` or string) shows the `>>` prompt and waits for the
 rest. An expression on its own shows its value (`> 6*7` prints `42`).
 
-To leave, type `os.exit()`. **Ctrl-C** also stops Lua altogether (even
-at the prompt), so use it for a program that hangs. (Ctrl-D, "end of
-input" on other systems, doesn't work yet.)
+To leave, press **Ctrl-D** at the prompt (end of input) or type
+`os.exit()`. **Ctrl-C** also stops Lua altogether (even at the prompt),
+so use it for a program that hangs.
 
 Line editing is the terminal's (Backspace, Ctrl-U; see
 [the terminal](terminal.md)). There is no history with the arrow keys

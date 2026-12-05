@@ -22,9 +22,9 @@ static int stream_read(void *cookie, char *buf, int len)
     fflush(stdout);
     while (link->connected) {
         proc_io_check();
-        size_t n = tty_read(link->tty, buf, (size_t)len, READ_POLL);
-        if (n > 0)
-            return (int)n;
+        ssize_t n = tty_read(link->tty, buf, (size_t)len, READ_POLL);
+        if (n != TTY_TIMEOUT)
+            return (int)n;   // 0: end of file (Ctrl-D)
     }
     return 0;
 }

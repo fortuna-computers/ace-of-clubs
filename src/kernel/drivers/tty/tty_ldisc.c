@@ -7,6 +7,7 @@
 #define KEY_KILL_LINE  0x15   // Ctrl-U
 #define KEY_ESCAPE     0x1b
 #define KEY_INTERRUPT  0x03   // Ctrl-C
+#define KEY_EOF        0x04   // Ctrl-D
 
 static const char ERASE[] = "\b \b";   // back up, blank, back up again
 static const char BELL[] = "\a";
@@ -25,9 +26,9 @@ static void bell(tty_ldisc_t *ld)
     ld->ops.echo(ld->ops.ctx, BELL, 1);
 }
 
-static void deliver(tty_ldisc_t *ld, const char *bytes, size_t len)
+static void deliver(tty_ldisc_t *ld, const char *bytes, size_t len, bool end_of_file)
 {
-    if (!ld->ops.deliver(ld->ops.ctx, bytes, len))
+    if (!ld->ops.deliver(ld->ops.ctx, bytes, len, end_of_file))
         bell(ld);   // input queue full: the input is lost
 }
 
@@ -45,7 +46,15 @@ static void end_line(tty_ldisc_t *ld)
 {
     ld->line[ld->line_len++] = '\n';
     echo(ld, NEWLINE, strlen(NEWLINE));
-    deliver(ld, ld->line, ld->line_len);
+    deliver(ld, ld->line, ld->line_len, false);
+    ld->line_len = 0;
+}
+
+// Ctrl-D: readers get the line as it is, then an end-of-file mark that ends
+// their read (alone, on an empty line, it is end of file).
+static void send_end_of_file(tty_ldisc_t *ld)
+{
+    deliver(ld, ld->line, ld->line_len, true);
     ld->line_len = 0;
 }
 
@@ -107,6 +116,8 @@ static void canonical_input(tty_ldisc_t *ld, char c)
         end_line(ld);
     else if (c == KEY_BACKSPACE || c == KEY_DELETE)
         erase_char(ld);
+    else if (c == KEY_EOF)
+        send_end_of_file(ld);
     else if (c == KEY_KILL_LINE)
         while (ld->line_len > 0)
             erase_char(ld);
@@ -137,7 +148,7 @@ void tty_ldisc_init(tty_ldisc_t *ld, const tty_ldisc_ops_t *ops)
 void tty_ldisc_set_mode(tty_ldisc_t *ld, bool canonical, bool echo_on)
 {
     if (ld->canonical && !canonical && ld->line_len > 0) {
-        deliver(ld, ld->line, ld->line_len);
+        deliver(ld, ld->line, ld->line_len, false);
         ld->line_len = 0;
     }
     ld->canonical = canonical;
@@ -161,6 +172,6 @@ void tty_ldisc_input(tty_ldisc_t *ld, char c)
         canonical_input(ld, c);
     } else {
         echo(ld, &c, 1);
-        deliver(ld, &c, 1);
+        deliver(ld, &c, 1, false);
     }
 }

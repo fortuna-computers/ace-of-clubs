@@ -36,7 +36,7 @@
 
 - Ctrl-C stops the foreground program (exit 130): the TTY holds the foreground pid (`tty_set_foreground`) and calls proc's handler; `proc_kill(pid, exit_code)`. At kshell's prompt Ctrl-C drops the line. UTF-8 input in both line editors (new `src/kernel/lib/utf8.c`, `utf8.h`): invalid bytes dropped, Backspace erases a whole character. Host tests pass; checked on the board (Ctrl-C on a sleeping and a reading program, at the prompt, background job untouched; UTF-8 in `upper`, kshell, a `café` directory on the SD card). Not checked: Ctrl-C on a busy program that never reads or writes (the 2 s force-stop).
 
-- Code sharing between processes: decided against (Xtensa literal pools tie code to one copy of the globals; see `doc/modules/kernel/loader.md`).
+- Code sharing between processes: not for now (Xtensa literal pools tie code to one copy of the globals; see `doc/modules/kernel/loader.md`).
 
 ## Next
 - NTP over Wi-Fi to correct the DS1307's drift (optional).

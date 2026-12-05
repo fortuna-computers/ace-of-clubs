@@ -3,7 +3,7 @@
 The OS for the Ace of Clubs main board (see [doc/design.md](../doc/design.md)),
 built with ESP-IDF. For now it boots, starts the TTY driver and runs kshell,
 the kernel shell, on the serial terminal. Implemented features are listed in
-[doc/FEATURES.md](../doc/FEATURES.md).
+[manual/FEATURES.md](../manual/FEATURES.md).
 
 Target: **ESP32-S3-DevKitC N16R8** (16 MB flash, 8 MB octal PSRAM). The ESP-IDF
 components the design needs (FAT/SD, SPI, I2S, I2C, Wi-Fi, ...) are already

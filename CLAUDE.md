@@ -19,7 +19,7 @@ Project-specific notes on the agreement:
 - `doc/design.md`: overall design and the **module index**.
 - `doc/modules/kernel/*.md`, `doc/modules/apps/*.md`: one file per module, with its details and open design questions.
 - `doc/OPEN_QUESTIONS.md`: provisional choices made in code/tests.
-- `doc/FEATURES.md`: every implemented feature, by layer. Keep it up to date: update it in the same commit whenever a feature lands, changes or is removed.
+- `manual/FEATURES.md`: every implemented feature, by layer. Living document (not a snapshot). Keep it up to date: update it in the same commit whenever a feature lands, changes or is removed.
 - `manual/kernel-api.md`: every public kernel interface (headers in `src/kernel/` and `src/kernel/drivers/`), function by function. Keep it up to date: update it in the same commit whenever a public kernel header changes.
 - `manual/programming.md` and `manual/kernel.md`: system documentation (program API; kernel internals). Snapshots: update them **only when asked**, not with other changes.
 

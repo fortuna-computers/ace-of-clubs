@@ -10,7 +10,7 @@ Decisions that need a full interview when reached: **4** (how Lua C modules link
 ## Track A: software
 
 ### 1. Housekeeping
-1. [ ] Check `gpu` on the board: loopback jumper GPIO 11→13 with BUSY (18) to GND (`gpu send` returns what it sent), then the real card (`gpu send f3 2a ff ff` → `2A` back; `gpu demo`).
+1. [x] Check `gpu` on the board: loopback jumper GPIO 11→13 with BUSY (18) to GND (`gpu send` returns what it sent), then the real card (`gpu send f3 2a ff ff` → `2A` back; `gpu demo`).
 2. [x] Report upstream: the elf_loader `.text` rounding bug and the GNU ld 2.45 `.eh_frame` crash (`doc/modules/kernel/loader.md`). Dropped: kept as permanent workarounds (DECISIONS 2026-12-05).
 3. [x] Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).
 4. [x] kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).

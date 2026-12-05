@@ -7,3 +7,10 @@ docs in [doc/](../doc/design.md).
   commands.
 - [kshell](kshell.md): the built-in monitor and its commands.
 - [Lua](lua.md): the Lua scripting language.
+
+System documentation (snapshots, updated only on request):
+
+- [Writing programs](programming.md): the system as a program sees it, and
+  the program API.
+- [Kernel internals](kernel.md): how the kernel is built, and its module
+  interfaces.

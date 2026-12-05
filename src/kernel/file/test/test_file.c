@@ -1,6 +1,6 @@
-// Host unit tests for open files: the core (holders, dispatch) and the VFS
+// Host unit tests for open files: the core (holders, dispatch), the VFS
+// kind and the directory kind, on the host's own files. Run with `make test` in src/.
 #define _POSIX_C_SOURCE 200809L   // mkstemp, fcntl
-// kind, on the host's own files. Run with `make test` in src/.
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -76,6 +76,26 @@ static void test_close_error_returned(void)
     assert(file_close(f) == -EIO);
 }
 
+static void test_directory(void)
+{
+    file_t *f;
+    assert(file_open_dir("/tmp", &f) == 0);
+    assert(strcmp(file_dir_path(f), "/tmp") == 0);
+    assert(!file_is_tty(f));
+    char c;
+    assert(file_read(f, &c, 1) == -EISDIR);
+    assert(file_write(f, "x", 1) == -EBADF);
+    assert(file_lseek(f, 0, SEEK_SET) == -ESPIPE);
+    assert(file_close(f) == 0);
+
+    assert(file_open_dir(path, &f) == -ENOTDIR);         // a plain file
+    assert(file_open_dir("/nonexistent/dir", &f) == -ENOENT);
+
+    assert(file_open_path(path, O_RDONLY, 0, &f) == 0);
+    assert(file_dir_path(f) == NULL);                    // not a directory
+    assert(file_close(f) == 0);
+}
+
 int main(void)
 {
     int fd = mkstemp(path);
@@ -86,6 +106,7 @@ int main(void)
     test_read_on_write_only_fails();
     test_last_holder_closes();
     test_close_error_returned();
+    test_directory();
     unlink(path);
     puts("file tests passed");
     return 0;

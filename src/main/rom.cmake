@@ -39,6 +39,13 @@ set(program_ldflags -shared -nostdlib -nostartfiles -e main -Wl,--gc-sections -W
 # writes the size into the ELF file's PT_GNU_STACK header for the loader.
 set(program_stack_size_lua 65536)
 set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
+# sbase tree walks recurse once per directory level. A path has at most 255
+# bytes, so at most ~126 levels; sized for that (measured per level: ls -R
+# 530 B, cp -r 1.2 KB, rm -r 240 B, plus ~4 KB base). In PSRAM.
+set(program_stack_size_ls 81920)
+set(program_stack_size_rm 40960)
+set(program_stack_size_cp 163840)
+set(program_stack_size_mv 163840)     # cp -a, then rm -r, across volumes
 
 string(REGEX REPLACE "gcc$" "" cross_prefix "${CMAKE_C_COMPILER}")   # .../xtensa-esp32s3-elf-
 
@@ -90,7 +97,7 @@ endfunction()
 # is C99 and runs fine as gnu11).
 set(sbase_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase")
 set(sbase_port_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase-port")
-set(sbase_tools echo true false cat ls)   # one name per ported tool (tasks 3.3.x)
+set(sbase_tools echo true false cat ls pwd mkdir rmdir rm cp mv)   # one name per ported tool (tasks 3.3.x)
 set(sbase_cflags -std=gnu11 -Os -w -mlongcalls -fPIC -ffunction-sections -fdata-sections
                  -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64
                  -include "${sbase_port_dir}/ace_compat.h"
@@ -121,9 +128,13 @@ add_custom_command(OUTPUT "${sbase_lib}"
 # Build sbase's <name>.c into ${program_dir}/<name>; the path in out_var.
 function(rom_sbase_tool name out_var)
     set(out "${program_dir}/${name}")
+    set(ldflags ${program_ldflags})
+    if(DEFINED program_stack_size_${name})
+        list(APPEND ldflags -Wl,-z,stack-size=${program_stack_size_${name}} -Wl,-z,noexecstack)
+    endif()
     add_custom_command(OUTPUT "${out}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${program_dir}"
-        COMMAND "${CMAKE_C_COMPILER}" ${sbase_cflags} ${program_ldflags}
+        COMMAND "${CMAKE_C_COMPILER}" ${sbase_cflags} ${ldflags}
                 -Wl,--version-script=${sbase_port_dir}/exports.map
                 -Wl,-u,program_rodata_align
                 -o "${out}.debug" "${sbase_dir}/${name}.c" "${program_rodata_c}"

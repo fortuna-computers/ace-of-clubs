@@ -28,12 +28,12 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
   - [x] 3.3.3 `true` / `false`: exit 0 / 1 (for exit-code tests in the shell). Needs no new exports.
   - [x] 3.3.4 `cat`: copy files (or stdin) to stdout. Needs no new exports.
   - [x] 3.3.5 `ls`: list directory contents, `-l` with size and date. Needs: `stat`, `lstat`, `opendir`/`readdir`/`closedir`, `readlink`, `strndup`, `getpwuid`/`getgrgid` (stubs).
-  - [ ] 3.3.6 `pwd`: print the current directory. Needs: `stat`.
-  - [ ] 3.3.7 `mkdir`: create directories (`-p` for parents). Needs: `mkdir`, `stat`, `umask` (stub).
-  - [ ] 3.3.8 `rmdir`: remove empty directories. Needs: `rmdir`, `dirname`.
-  - [ ] 3.3.9 `rm`: remove files (`-r` for trees). Needs: `stat`, `strndup`, and for `-r` the `*at` calls (`openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, `readdir`/`closedir`): directory fds in the kernel, or rewrite `libutil`'s `recurse.c`/`rm.c` on paths (decide when reached).
-  - [ ] 3.3.10 `cp`: copy files (`-r` for trees). Needs: `stat`, `mkdir`, `unlink`, `access`, `creat`, `basename`, `opendir`/`readdir`/`closedir`, `readlink`, `fstatat`, `utimensat`; stubs for `chmod`, `chown`, `lchown`, `symlink`, `mknod`; `-r` needs the `*at` choice (3.3.9).
-  - [ ] 3.3.11 `mv`: move or rename files. Needs: what `cp` (3.3.10) and `rm` (3.3.9) need (cross-volume moves copy then remove), plus `strndup`.
+  - [x] 3.3.6 `pwd`: print the current directory. Needs: `stat`.
+  - [x] 3.3.7 `mkdir`: create directories (`-p` for parents). Needs: `mkdir`, `stat`, `umask` (stub).
+  - [x] 3.3.8 `rmdir`: remove empty directories. Needs: `rmdir`, `dirname`.
+  - [x] 3.3.9 `rm`: remove files (`-r` for trees). Needs: `stat`, `strndup`, and for `-r` the `*at` calls (`openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, `readdir`/`closedir`): directory fds in the kernel, or rewrite `libutil`'s `recurse.c`/`rm.c` on paths (decide when reached).
+  - [x] 3.3.10 `cp`: copy files (`-r` for trees). Needs: `stat`, `mkdir`, `unlink`, `access`, `creat`, `basename`, `opendir`/`readdir`/`closedir`, `readlink`, `fstatat`, `utimensat`; stubs for `chmod`, `chown`, `lchown`, `symlink`, `mknod`; `-r` needs the `*at` choice (3.3.9).
+  - [x] 3.3.11 `mv`: move or rename files. Needs: what `cp` (3.3.10) and `rm` (3.3.9) need (cross-volume moves copy then remove), plus `strndup`.
   - [ ] 3.3.12 `touch`: create an empty file or update its time. Needs: `stat`, `utimensat`, `futimens`, `strptime`, `strtoll`; patch for `tm_gmtoff`/`tm_zone` (newlib's `struct tm` lacks them).
   - [ ] 3.3.13 `head`: first lines of a file. Needs: `getline`, `strtoll`.
   - [ ] 3.3.14 `tail`: last lines of a file. Needs: `fstat`, `strndup`, `strtoll`.

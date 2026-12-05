@@ -71,12 +71,36 @@ static void test_getdelim(void)
     fclose(fp);
 }
 
+static void check_parts(const char *path, const char *base, const char *dir)
+{
+    char a[64], b[64];
+    strcpy(a, path);
+    strcpy(b, path);
+    assert(strcmp(basename(a), base) == 0);
+    assert(strcmp(dirname(b), dir) == 0);
+}
+
+static void test_basename_dirname(void)
+{
+    check_parts("/sd/a/b.txt", "b.txt", "/sd/a");
+    check_parts("/sd/a/", "a", "/sd");
+    check_parts("a//b//", "b", "a");
+    check_parts("file", "file", ".");
+    check_parts("/file", "file", "/");
+    check_parts("/", "/", "/");
+    check_parts("///", "/", "/");
+    check_parts("", ".", ".");
+    assert(strcmp(basename(NULL), ".") == 0);
+    assert(strcmp(dirname(NULL), ".") == 0);
+}
+
 int main(void)
 {
     test_strndup();
     test_getline();
     test_getline_long_line_and_reused_buffer();
     test_getdelim();
+    test_basename_dirname();
     puts("test_compat: ok");
     return 0;
 }

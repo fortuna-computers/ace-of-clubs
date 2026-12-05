@@ -7,6 +7,12 @@
 #include <stdio.h>
 #include <sys/types.h>
 
+// The kernel takes no path longer than 255 bytes (PATH_SIZE in path.h), and
+// sbase keeps PATH_MAX buffers on the stack at every level of a tree walk
+// (ls -R, cp -r): newlib's 1024 would cost 4x the stack for nothing.
+#undef PATH_MAX
+#define PATH_MAX 256
+
 #ifndef SSIZE_MAX
 #define SSIZE_MAX INT_MAX   // ssize_t is int on this chip
 #endif
@@ -27,6 +33,11 @@
 ssize_t getdelim(char **line, size_t *size, int delim, FILE *fp);
 ssize_t getline(char **line, size_t *size, FILE *fp);
 char *strndup(const char *s, size_t n);
+
+// Not in newlib at all: the POSIX versions (ace_compat.c), which may write
+// into path. <libgen.h> declares them under the same symbol names.
+char *basename(char *path);
+char *dirname(char *path);
 
 // Declared by newlib only for other targets. A tool that reaches one gets a
 // link-time check against the kernel's exports (symbols.txt), as usual.

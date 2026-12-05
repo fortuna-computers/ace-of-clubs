@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -57,10 +58,29 @@ int proc_open_fd(const char *path, int flags, mode_t mode, file_t **file)
 {
     char full[PATH_SIZE];
     int err = proc_resolve(path, full);
-    if (err != 0)
-        return err;
+    return err == 0 ? proc_open_full(full, flags, mode, file) : err;
+}
+
+// A directory opens as a directory file (file_open_dir), for the *at
+// calls; reading one gives EISDIR, as on Linux. Only for reading.
+static int open_file(const char *full, int flags, mode_t mode, file_t **f)
+{
+    // No exec(): a spawned program gets only the fds it is given, so every
+    // fd is close-on-exec already.
+    flags &= ~O_CLOEXEC;
+    bool read_only = (flags & O_ACCMODE) == O_RDONLY && !(flags & O_CREAT);
+    if (flags & O_DIRECTORY)
+        return read_only ? file_open_dir(full, f) : -EISDIR;
+    int err = file_open_path(full, flags, mode, f);
+    if (err != 0 && read_only && file_open_dir(full, f) == 0)
+        return 0;
+    return err;
+}
+
+int proc_open_full(const char *full, int flags, mode_t mode, file_t **file)
+{
     file_t *f;
-    err = file_open_path(full, flags, mode, &f);
+    int err = open_file(full, flags, mode, &f);
     if (err != 0)
         return err;
 
@@ -253,35 +273,88 @@ int proc_remove(const char *path)
     return err == 0 ? remove(full) : fail(err);
 }
 
+// FatFs refuses to rename onto an existing name; POSIX rename() replaces
+// it (a file by a file, an empty directory by a directory). So the target
+// is removed first: not atomic, as FAT gives no way to be. A rename to the
+// same file under another case is no clash for FatFs and never gets here.
+static int replace_target(const char *from, const char *to)
+{
+    struct stat src, dst;
+    int err = proc_stat_full(from, &src);
+    if (err == 0)
+        err = proc_stat_full(to, &dst);
+    if (err != 0)
+        return err;
+    if (S_ISDIR(dst.st_mode) != S_ISDIR(src.st_mode))
+        return S_ISDIR(dst.st_mode) ? -EISDIR : -ENOTDIR;
+    if ((S_ISDIR(dst.st_mode) ? rmdir(to) : unlink(to)) != 0)
+        return errno == EACCES && S_ISDIR(dst.st_mode) ? -ENOTEMPTY : -errno;
+    return rename(from, to) == 0 ? 0 : -errno;
+}
+
 int proc_rename(const char *from, const char *to)
 {
     char full_from[PATH_SIZE], full_to[PATH_SIZE];
     int err = proc_resolve(from, full_from);
     if (err == 0)
         err = proc_resolve(to, full_to);
-    return err == 0 ? rename(full_from, full_to) : fail(err);
+    if (err != 0)
+        return fail(err);
+    if (rename(full_from, full_to) == 0)
+        return 0;
+    if (errno != EEXIST)
+        return -1;
+    err = replace_target(full_from, full_to);
+    return err == 0 ? 0 : fail(err);
+}
+
+// FNV-1a: a stable 32-bit number for a string.
+static uint32_t hash(const char *s, size_t len)
+{
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; i++)
+        h = (h ^ (uint8_t)s[i]) * 16777619u;
+    return h;
+}
+
+// FAT has no inode numbers, but tools that walk trees (rm -r, find, du)
+// tell files apart by (st_dev, st_ino). So: st_dev from the mount point
+// (the path's first part), st_ino from the whole path. Two paths hashing
+// alike is possible but very unlikely.
+static void set_identity(const char *full, struct stat *st)
+{
+    const char *end = strchr(full + 1, '/');
+    size_t mount_len = end != NULL ? (size_t)(end - full) : strlen(full);
+    st->st_dev = hash(full, mount_len);
+    st->st_ino = hash(full, strlen(full));
+    if (st->st_ino == 0)
+        st->st_ino = 1;   // some tools take 0 as "no file"
+}
+
+int proc_stat_full(const char *full, struct stat *st)
+{
+    if (stat(full, st) != 0) {
+        // The root and the mount points (/rom, /sd) may not stat; they are
+        // directories when they open as one.
+        int err = -errno;
+        DIR *dir = opendir(full);
+        if (dir == NULL)
+            return err;
+        closedir(dir);
+        memset(st, 0, sizeof *st);
+        st->st_mode = S_IFDIR | 0555;
+    }
+    set_identity(full, st);
+    return 0;
 }
 
 int proc_stat(const char *path, struct stat *st)
 {
     char full[PATH_SIZE];
     int err = proc_resolve(path, full);
-    if (err != 0)
-        return fail(err);
-    if (stat(full, st) == 0)
-        return 0;
-    // The root and the mount points (/rom, /sd) may not stat; they are
-    // directories when they open as one.
-    int saved = errno;
-    DIR *dir = opendir(full);
-    if (dir == NULL) {
-        errno = saved;
-        return -1;
-    }
-    closedir(dir);
-    memset(st, 0, sizeof *st);
-    st->st_mode = S_IFDIR | 0555;
-    return 0;
+    if (err == 0)
+        err = proc_stat_full(full, st);
+    return err == 0 ? 0 : fail(err);
 }
 
 // No permissions yet: whatever exists may be read, written and run (a

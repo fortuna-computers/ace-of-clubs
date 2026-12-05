@@ -98,9 +98,28 @@ int proc_rename(const char *from, const char *to);
 int proc_stat(const char *path, struct stat *st);
 int proc_access(const char *path, int mode);
 
+// Changing the tree, the *at calls on directory fds, and the Unix metadata
+// FAT has no room for (proc_paths.c).
+int proc_mkdir(const char *path, mode_t mode);
+int proc_rmdir(const char *path);
+int proc_unlink(const char *path);
+int proc_creat(const char *path, mode_t mode);
+int proc_openat(int dirfd, const char *path, int flags, ...);
+int proc_fstatat(int dirfd, const char *path, struct stat *st, int flags);
+int proc_faccessat(int dirfd, const char *path, int mode, int flags);
+int proc_unlinkat(int dirfd, const char *path, int flags);
+int proc_utimensat(int dirfd, const char *path, const struct timespec times[2], int flags);
+mode_t proc_umask(mode_t mask);
+int proc_chmod(const char *path, mode_t mode);
+int proc_chown(const char *path, uid_t uid, gid_t gid);
+int proc_lchown(const char *path, uid_t uid, gid_t gid);
+int proc_symlink(const char *target, const char *path);
+int proc_mknod(const char *path, mode_t mode, dev_t dev);
+
 // Directories (proc_dir.c). A DIR is tracked memory holding the listing, so
 // a program that never closes it loses nothing.
 DIR *proc_opendir(const char *path);
+DIR *proc_fdopendir(int fd);   // the DIR takes fd over: closedir closes it
 struct dirent *proc_readdir(DIR *dir);
 int proc_closedir(DIR *dir);
 int proc_lstat(const char *path, struct stat *st);
@@ -149,8 +168,15 @@ int proc_resolve(const char *path, char *out);
 
 // proc_files.c, for proc_stream.c: open path into the calling process's
 // lowest free fd. Returns the fd and its file (not an extra holder) in
-// *file, or -errno.
+// *file, or -errno. A directory opens (read-only) as a directory file.
 int proc_open_fd(const char *path, int flags, mode_t mode, file_t **file);
+
+// proc_files.c: proc_open_fd on a path already resolved (absolute).
+int proc_open_full(const char *full, int flags, mode_t mode, file_t **file);
+
+// proc_files.c: stat an absolute path, the mount points included, with
+// st_dev and st_ino made up from the path (FAT has no inodes). 0 or -errno.
+int proc_stat_full(const char *full, struct stat *st);
 
 // proc_files.c, for proc_stream.c: the file at fd in the calling process's
 // table, or NULL with *err set (-EBADF; -ESRCH for a kernel task, logged

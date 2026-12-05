@@ -159,6 +159,25 @@ tcsetattr          proc_tcsetattr
 stat               proc_stat
 lstat              proc_lstat
 readlink           proc_readlink
+mkdir              proc_mkdir
+rmdir              proc_rmdir
+unlink             proc_unlink
+creat              proc_creat
+utimensat          proc_utimensat  # sets the modification time only (FAT); UTIME_NOW/OMIT as on Linux
+umask              proc_umask      # always 022, changes nothing
+chmod              proc_chmod      # succeeds, does nothing (no permission bits)
+chown              proc_chown      # succeeds, does nothing (one user)
+lchown             proc_lchown
+symlink            proc_symlink    # EPERM: no links on FAT
+mknod              proc_mknod      # EPERM: no device files
+
+# The *at calls: a directory opened with open()/openat() is a directory fd
+# holding its path (file_open_dir); fdopendir's DIR closes the fd
+openat             proc_openat
+fstatat            proc_fstatat
+faccessat          proc_faccessat
+unlinkat           proc_unlinkat
+fdopendir          proc_fdopendir
 
 # dirent.h: a DIR is tracked memory (proc_dir.c)
 opendir            proc_opendir

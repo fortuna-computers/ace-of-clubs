@@ -1,8 +1,8 @@
 // Open files: what a process's file descriptors point to, like Linux's
 // struct file.
 //
-// A file_t is one open thing: a terminal, a file on the VFS or one end of
-// a pipe. read, write, lseek and close work the same on every kind; each
+// A file_t is one open thing: a terminal, a file on the VFS, one end of
+// a pipe or a directory. read, write, lseek and close work the same on every kind; each
 // kind does them its own way. A file is reference-counted: several fds (0, 1
 // and 2 on one terminal) and stdio streams can share it, and it is really
 // closed when the last holder lets go. The proc module keeps each process's
@@ -32,6 +32,18 @@ file_t *file_open_tty(tty_t *tty);
 // waits for room and returns -EPIPE once the read end is closed. Writes of
 // up to 512 bytes go in whole. Returns 0, or -ENOMEM.
 int file_open_pipe(file_t **read_end, file_t **write_end);
+
+// A directory, opened only to name paths relative to it (openat() and the
+// other *at calls). It holds just the directory's absolute path, not an
+// open FatFs directory, so it costs no file-system handle. Reads give
+// -EISDIR, writes -EBADF, lseek -ESPIPE. Returns 0 and the file (one
+// holder) in *out; -ENOTDIR when path is not a directory, -ENOENT when it
+// does not exist, -ENAMETOOLONG, -ENOMEM.
+int file_open_dir(const char *path, file_t **out);
+
+// The absolute path of the directory f is open on, or NULL when f is not
+// a directory. Valid while f is.
+const char *file_dir_path(const file_t *f);
 
 // Read up to len bytes. Returns the bytes read, 0 at end of file, or
 // -errno. A terminal or pipe read waits for input (see

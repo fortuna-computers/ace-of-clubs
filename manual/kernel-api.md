@@ -306,6 +306,16 @@ the pipe is empty and the write end closed; writes wait for room and return
 `-EPIPE` once the read end is closed. Writes up to 512 bytes are atomic.
 0 or `-ENOMEM`.
 
+**`int file_open_dir(const char *path, file_t **out)`**
+A directory, opened only to name paths relative to it (the `*at` calls). It
+holds just the absolute path, no FatFs handle. Reads give `-EISDIR`, writes
+`-EBADF`, lseek `-ESPIPE`. 0 and the file (one holder) in `*out`;
+`-ENOTDIR` (not a directory), `-ENOENT`, `-ENAMETOOLONG`, `-ENOMEM`.
+
+**`const char *file_dir_path(const file_t *f)`**
+The absolute path of the directory `f` is open on, or NULL when `f` is not
+a directory. Valid while `f` is.
+
 **`ssize_t file_read(file_t *f, void *buf, size_t len)`**
 Bytes read, 0 at end of file, or `-errno`. Terminal and pipe reads wait
 (see `file_set_wait_check`).

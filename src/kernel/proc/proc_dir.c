@@ -1,5 +1,6 @@
 // Directory reading for programs: opendir/readdir/closedir, plus the calls
-// ls needs around them (lstat, readlink, user and group names).
+// ls needs around them (lstat, readlink, user and group names), and
+// fdopendir on a directory fd (proc_paths.c).
 //
 // A DIR is a block of the program's own tracked memory holding the whole
 // listing, read at opendir(). A program that ends without closedir() loses
@@ -12,6 +13,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "file.h"
+#include "path.h"
 #include "proc_own.h"
 
 typedef struct {
@@ -20,6 +23,7 @@ typedef struct {
     char *names;           // entries, each one type byte then the name and a '\0'
     size_t used, size;     // of names
     size_t next;           // offset of the next entry to return
+    int fd;                // the fd fdopendir took over, closed with the DIR; -1
     struct dirent entry;   // what readdir() returns
 } proc_dir_t;
 
@@ -44,19 +48,13 @@ static int add_entry(proc_dir_t *d, uint8_t type, const char *name)
     return 0;
 }
 
-DIR *proc_opendir(const char *path)
+static DIR *open_listing(const char *full, int fd)
 {
-    char full[PATH_SIZE];
-    int err = proc_resolve(path, full);
-    if (err != 0) {
-        errno = -err;
-        return NULL;
-    }
     DIR *real = opendir(full);
     if (real == NULL)
         return NULL;   // errno from the file system
     proc_dir_t *d = proc_calloc(1, sizeof *d);
-    err = d == NULL ? -ENOMEM : 0;
+    int err = d == NULL ? -ENOMEM : 0;
     struct dirent *e;
     while (err == 0 && (e = readdir(real)) != NULL)
         err = add_entry(d, e->d_type, e->d_name);
@@ -70,7 +68,31 @@ DIR *proc_opendir(const char *path)
         return NULL;
     }
     d->magic = DIR_MAGIC;
+    d->fd = fd;
     return &d->header;
+}
+
+DIR *proc_opendir(const char *path)
+{
+    char full[PATH_SIZE];
+    int err = proc_resolve(path, full);
+    if (err != 0) {
+        errno = -err;
+        return NULL;
+    }
+    return open_listing(full, -1);
+}
+
+DIR *proc_fdopendir(int fd)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "fdopendir", &err);
+    const char *dir = f != NULL ? file_dir_path(f) : NULL;
+    if (dir == NULL) {
+        errno = f == NULL ? -err : ENOTDIR;
+        return NULL;
+    }
+    return open_listing(dir, fd);
 }
 
 struct dirent *proc_readdir(DIR *dir)
@@ -98,9 +120,10 @@ int proc_closedir(DIR *dir)
         return -1;
     }
     d->magic = 0;
+    int fd = d->fd;
     proc_free(d->names);
     proc_free(d);
-    return 0;
+    return fd >= 0 ? proc_close(fd) : 0;
 }
 
 // FAT has no links.

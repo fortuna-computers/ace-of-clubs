@@ -59,6 +59,41 @@ ssize_t getline(char **line, size_t *size, FILE *fp)
     return getdelim(line, size, '\n', fp);
 }
 
+// POSIX basename: the last part of path, trailing slashes dropped ("/" for
+// the root, "." for an empty path).
+char *basename(char *path)
+{
+    if (path == NULL || path[0] == '\0')
+        return ".";
+    size_t end = strlen(path);
+    while (end > 1 && path[end - 1] == '/')
+        end--;
+    path[end] = '\0';
+    if (end == 1 && path[0] == '/')
+        return path;
+    char *slash = strrchr(path, '/');
+    return slash != NULL ? slash + 1 : path;
+}
+
+// POSIX dirname: path without its last part ("." when it has no directory,
+// "/" when the directory is the root).
+char *dirname(char *path)
+{
+    if (path == NULL || path[0] == '\0')
+        return ".";
+    size_t end = strlen(path);
+    while (end > 1 && path[end - 1] == '/')   // trailing slashes
+        end--;
+    while (end > 0 && path[end - 1] != '/')   // the last part
+        end--;
+    if (end == 0)
+        return ".";
+    while (end > 1 && path[end - 1] == '/')   // slashes before it
+        end--;
+    path[end] = '\0';
+    return path;
+}
+
 // sbase's error printing (libutil/eprintf.c, left out of the build), with one
 // change: errno is read before anything is written. newlib's stream flush
 // resets errno, so upstream's closing perror(NULL) prints "Success".

@@ -101,11 +101,13 @@ fstatat (5), faccessat (4), basename (4).
 ### Where the calls get added
 
 No batch of exports: each 3.3 task lists the calls its tool needs and exports them when the tool is ported
-(DECISIONS 2026-12-05). Open choices left for those tasks: directory fds vs. a path-based rewrite of
-`recurse.c`/`rm.c` (group 2, at 3.3.9), and how hidden allocations get tracked (at 3.3.1).
+(DECISIONS 2026-12-05). Group 2 was settled at 3.3.9: the kernel has directory fds (DECISIONS 2026-12-05, `doc/modules/kernel/files.md`).
 
 ## Tools done
 
 - 3.3.2-3.3.5: `echo`, `true`, `false`, `cat` (no new exports) and `ls`. For `ls`: `opendir`/`readdir`/`closedir` (`src/kernel/proc/proc_dir.c`: the DIR is one tracked block holding the listing, so nothing leaks past the process and the `symbols.txt` warning is met), `lstat` (= `stat`), `readlink` (EINVAL), `getpwuid`/`getgrgid` (NULL). Not provided: `.` and `..` entries (FAT/VFS give none, so `ls -a` equals `ls`).
 - Port fixes found on the way: (1) `rom.cmake` never put `ace_compat.o` in `libsbase.a` (`IN LISTS` with a quoted path); (2) `libutil/eprintf.c` is replaced by `ace_compat.c` because newlib's stream flush resets `errno`, so upstream's closing `perror(NULL)` printed "Success"; (3) `--version-script` made `--gc-sections` drop `program_rodata_align`, so `.rodata` was unaligned again and `echo` crashed (LoadStoreError); the link now has `-u program_rodata_align`.
 - Not tested: `ls` on a directory with hundreds of entries (the listing needs RAM in PSRAM).
+- 3.3.6-3.3.11: `pwd` (no new exports), `mkdir`, `rmdir`, `rm`, `cp`, `mv`. Kernel: directory fds and the `*at` calls (`openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`), `mkdir`, `rmdir`, `unlink`, `creat`, `utimensat` (real, mtime only), stubs `umask`, `chmod`, `chown`, `lchown` (succeed), `symlink`, `mknod` (EPERM); `stat` makes up `st_dev`/`st_ino`; `rename` replaces its target (`src/kernel/proc/proc_paths.c`, `proc_files.c`, `proc_dir.c`). Port: `basename`/`dirname` in `ace_compat.c` (host-tested); `PATH_MAX` 256; sbase tools may set `program_stack_size_<tool>` like other programs.
+- Found on the way: `ls -R` overflowed its 8 KB stack at 3 levels (crashed the chip): sbase keeps `PATH_MAX` buffers per level. Now `PATH_MAX` is 256 and the tree walkers have stacks for the deepest possible tree (OPEN_QUESTIONS).
+- Not checked: `mv` to another writable volume (the card has one partition; to `/rom` the copy fails with EROFS and the source stays, as it should); `rm -r` deeper than 13 levels fails (fd limit, OPEN_QUESTIONS).

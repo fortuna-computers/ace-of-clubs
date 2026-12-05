@@ -1,5 +1,5 @@
 // The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c,
-// file_pipe.c).
+// file_pipe.c, file_dir.c).
 // Private to the file module.
 #pragma once
 
@@ -22,6 +22,7 @@ struct file {
         int fd;          // VFS file: its fd in ESP-IDF's global table
         tty_t *tty;      // terminal
         struct pipe *pipe;   // either end of a pipe (file_pipe.c)
+        char *dir_path;      // directory: its absolute path (file_dir.c)
     } u;
 };
 

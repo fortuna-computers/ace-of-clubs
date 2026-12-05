@@ -45,3 +45,4 @@ Runs as process 1. Own line editor with history; the prompt shows the current di
 ## 6. Docs
 - Design docs per module (`doc/modules/`), decision log, open questions, roadmap (`doc/TASKS.md`).
 - System documentation snapshots: `manual/programming.md`, `manual/kernel.md`.
+- Kernel API reference, kept up to date: `manual/kernel-api.md`.

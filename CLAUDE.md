@@ -20,7 +20,8 @@ Project-specific notes on the agreement:
 - `doc/modules/kernel/*.md`, `doc/modules/apps/*.md`: one file per module, with its details and open design questions.
 - `doc/OPEN_QUESTIONS.md`: provisional choices made in code/tests.
 - `doc/FEATURES.md`: every implemented feature, by layer. Keep it up to date: update it in the same commit whenever a feature lands, changes or is removed.
-- `manual/programming.md` and `manual/kernel.md`: system documentation (program API; kernel internals and module APIs). Snapshots: update them **only when asked**, not with other changes.
+- `manual/kernel-api.md`: every public kernel interface (headers in `src/kernel/` and `src/kernel/drivers/`), function by function. Keep it up to date: update it in the same commit whenever a public kernel header changes.
+- `manual/programming.md` and `manual/kernel.md`: system documentation (program API; kernel internals). Snapshots: update them **only when asked**, not with other changes.
 
 To save tokens: at session start read only `doc/STATUS.md`. Don't read `doc/DECISIONS.md` or `doc/OPEN_QUESTIONS.md` whole; grep them for the topic at hand. Keep build and serial output short (`make` is quiet by default; `make V=1` only when the full log is needed). Read only the module files relevant to the current task, not the whole `doc/modules/` tree. When a module's design changes, update its file. Update `design.md` only if the overall picture or the module list changes.
 

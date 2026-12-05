@@ -54,10 +54,10 @@
 
 - System documentation (on-demand snapshots, as of `36a5f4c`): `manual/programming.md` (program writers) and `manual/kernel.md` (kernel internals and module APIs).
 
-- sbase ABI audit (task 2.5): `doc/modules/apps/coreutils.md` lists, per 3.3 tool, the calls we don't export yet (sbase `c546c3a`, compiled with our toolchain, `nm -u`). Found: newlib functions that allocate inside (`strndup`, `getline`, `regcomp`...) bypass tracked memory; `libutil`'s tree walk needs the `*at` calls (directory fds). Suggested 2.6 scope there, not yet decided.
+- sbase ABI audit (task 2.5): `doc/modules/apps/coreutils.md` lists, per 3.3 tool, the calls we don't export yet (sbase `c546c3a`, compiled with our toolchain, `nm -u`). Found: newlib functions that allocate inside (`strndup`, `getline`, `regcomp`...) bypass tracked memory; `libutil`'s tree walk needs the `*at` calls (directory fds). Task 2.6 dropped as a batch: each 3.3 task now lists and exports the calls it needs; milestone 2 moved to `DONE.md`.
 
 ## Next
-- The roadmap is in `doc/TASKS.md`. Current milestone: **2 (process environment)**: 2.6 next (`stat`, `opendir`/`readdir`, `errno`; scope to pick from the audit in `doc/modules/apps/coreutils.md`), then 3 (shell; 3.2 designs the program-facing spawn/wait and Ctrl-C for pipelines); 1.5 and 1.6 remain open in milestone 1. kshell is frozen (see DECISIONS 2026-12-05).
+- The roadmap is in `doc/TASKS.md`. Current milestone: **3 (shell)**: 3.1 (environment variables) and 3.2 (shell; 3.2 designs the program-facing spawn/wait and Ctrl-C for pipelines); 3.3's tools each list the exports they need; 1.5 and 1.6 remain open in milestone 1. kshell is frozen (see DECISIONS 2026-12-05).
 
 ## Notes
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.

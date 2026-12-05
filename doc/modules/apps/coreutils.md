@@ -86,8 +86,8 @@ fstatat (5), faccessat (4), basename (4).
   `SSIZE_MAX`, `_POSIX_ARG_MAX`, `UTIME_NOW`/`UTIME_OMIT` missing, no `<sys/sysmacros.h>`
   (`major`/`minor`, `ls`), `struct tm` has no `tm_gmtoff`/`tm_zone` (`touch` needs a patch).
 
-### Suggested scope for 2.6 (not decided)
+### Where the calls get added
 
-Groups 1 and 8, `getline`, `basename`/`dirname`, the hidden-allocation fix, and stubs for 3 and 4.
-That unlocks every tool except `env`, `find -exec`, `xargs` (wait for 3.1/3.2.1) and the recursive
-ones (`rm -r`, `cp -r`, `du`, `find`), which wait on the `*at` choice (group 2).
+No batch of exports: each 3.3 task lists the calls its tool needs and exports them when the tool is ported
+(DECISIONS 2026-12-05). Open choices left for those tasks: directory fds vs. a path-based rewrite of
+`recurse.c`/`rm.c` (group 2, at 3.3.9), and how hidden allocations get tracked (at 3.3.1).

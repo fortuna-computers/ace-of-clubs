@@ -107,3 +107,4 @@
 - **2026-12-05, Pipes: only `pipe()` exported for now.** The program-facing spawn/wait is designed with the shell (3.2), when its needs are known. Why: each export is permanent ABI.
 - **2026-12-05, Broken pipe ends the writer with 141.** A write to a pipe with no reader ends the process with `PROC_EXIT_PIPE` (141), like SIGPIPE's default, also when it happens in the flush at exit. Why: programs that ignore write errors would otherwise spin forever (`yes | head`).
 - **2026-12-05, `file_set_wait_check`.** The stop check (was `file_set_tty_check`) guards every kind that waits: terminal and pipe. Why: one hook, named for what it does.
+- **2026-12-05, Exports come with the tool that needs them.** Task 2.6's batch of exports is dropped: each coreutils task (3.3.x) exports the calls it needs, listed in its task from the 2.5 audit (`doc/modules/apps/coreutils.md`). Why: every export is permanent ABI, so add only what a real program uses, when it is ported and tested.

@@ -54,6 +54,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 | [GUI](modules/apps/gui.md) | X-style separate application with a Windows-style API. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
 | [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/rom/lua`). |
+| [coreutils](modules/apps/coreutils.md) | Small tools ported from sbase; ABI audit. |
 
 ## Open questions (cross-cutting)
 

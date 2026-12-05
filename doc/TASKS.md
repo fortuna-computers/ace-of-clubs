@@ -24,7 +24,7 @@ What the shell (3) needs from the kernel.
 - [x] 2.2 Per-process current directory, so programs take relative paths (`lua t.lua`, Lua's `./?.lua`). kshell only passes its current directory to the programs it starts; no new kshell commands.
 - [x] 2.3 Per-process fd table, with `open`/`read`/`write`/`close` exported to programs.
 - [x] 2.4 Pipes (first piece of IPC; the shell's `|` needs them).
-- [ ] 2.5 Audit sbase's ABI needs: read sbase (tools in 3.3 and its `libutil`/`libutf`) and list the libc and POSIX calls they use that we don't export yet. Sets the scope of 2.6 and feeds 4.1.
+- [x] 2.5 Audit sbase's ABI needs: read sbase (tools in 3.3 and its `libutil`/`libutf`) and list the libc and POSIX calls they use that we don't export yet. Sets the scope of 2.6 and feeds 4.1. Result in `doc/modules/apps/coreutils.md`.
 - [ ] 2.6 `stat`, `opendir`/`readdir`, `errno` exported to programs, plus what 2.5 found that the shell and first tools need.
 
 ### 3. Shell → needs 2

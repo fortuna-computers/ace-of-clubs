@@ -82,3 +82,4 @@
 - **2026-12-05, Stack sizes of `src/rom/` programs are set in `rom.cmake`.** An explicit `set(program_stack_size_<name> N)` per program. Why: the build stays explicit, with one place to read every program's setting.
 - **2026-12-05, Roadmap in `doc/TASKS.md`.** Numbered milestones with dependencies; STATUS's "Next" only names the current milestone. Why: one place to organize development; sessions read only STATUS plus the current section.
 - **2026-12-05, No parallel link to the graphics card on this board.** The schematic keeps SPI only; parallel/QSPI is for a future board version. Why: only 4 GPIOs are free.
+- **2026-12-05, Toolchain bugs are not reported upstream.** `rodata_align.c` (elf_loader `.text` rounding) and the libgcc copy without `.eh_frame` (ld 2.45 crash) stay as permanent workarounds. Why: both are small and contained; filing reproducers isn't worth the time.

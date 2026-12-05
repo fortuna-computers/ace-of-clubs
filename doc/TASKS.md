@@ -11,10 +11,9 @@ Decisions that need a full interview when reached: **4** (how Lua C modules link
 
 ### 1. Housekeeping
 1. Check `gpu` on the board: loopback jumper GPIO 11→13 with BUSY (18) to GND (`gpu send` returns what it sent), then the real card (`gpu send f3 2a ff ff` → `2A` back; `gpu demo`).
-2. Report upstream: the elf_loader `.text` rounding bug and the GNU ld 2.45 `.eh_frame` crash (`doc/modules/kernel/loader.md`).
-3. Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).
-4. kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).
-5. Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool). First half of 12.4.
+2. Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).
+3. kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).
+4. Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool). First half of 12.4.
 
 ### 2. Process environment
 1. TTY: end of file (Ctrl-D) in canonical mode; today no program can see end of input (Lua's REPL is left with `os.exit()`).
@@ -80,7 +79,7 @@ Decisions that need a full interview when reached: **4** (how Lua C modules link
 1. GUI polish: proportional fonts.
 2. C compiler (+ the rest of binutils).
 3. Simple browser → needs 7.5, 8.
-4. Ace of Clubs emulator on the PC → needs 3 and a stable 8.0.1. Two halves: the ESP32 side (Espressif QEMU, could come early, see 1.5) and the graphics card side (an SDL program speaking our GPU protocol).
+4. Ace of Clubs emulator on the PC → needs 3 and a stable 8.0.1. Two halves: the ESP32 side (Espressif QEMU, could come early, see 1.4) and the graphics card side (an SDL program speaking our GPU protocol).
 5. Parallel (or QSPI) link to the graphics card. Not in this board's version (no pins: only 1, 38, 39, 47 are free); for a future board.
 6. Port DOOM (doomgeneric; WAD on the SD card) → needs 3.2, 8.0.1 (framebuffer blit), 8.0.2 (key events), 10 (optional), and a faster link (a 64 KB frame takes ~0.4 s at today's 1.2 MHz SPI).
 7. Firmware update from the SD card or the network (needs two app partitions).

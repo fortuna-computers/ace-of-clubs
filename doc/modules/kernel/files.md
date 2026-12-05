@@ -52,5 +52,5 @@ Code: `src/kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, h
 
 - [x] fd inheritance at spawn: the parent passes three fds (DECISIONS 2026-12-05). `dup`/`dup2` still wait for the shell (3.2) to show a need.
 - [ ] The program-facing spawn/wait (for the shell, 3.2): name, header, and whether it takes `stdio[3]` as the kernel's does.
-- [ ] Ctrl-C reaches only the TTY's one foreground pid, so in `a | b` it stops only one of them (the other ends at its next broken-pipe write, or runs on). The shell (3.2) needs process groups or a list of foreground pids.
+- [x] Ctrl-C reaches every process of a pipeline: process groups (3.2; [processes](processes.md)).
 - [ ] More open files per SD partition (4 now) if programs need them; each costs a FatFs file buffer.

@@ -28,6 +28,8 @@ typedef struct {
     size_t image_size;   // bytes of image in PSRAM
     mem_list_t mem;      // its malloc blocks, freed when it ends
     char cwd[PATH_SIZE];   // current directory, absolute
+    char **env;            // its environment (proc_env.h), copied from its parent's
+    char ***environ_var;   // its program's `environ` variable, kept pointing at env; NULL for a built-in
     file_t *fds[PROC_FILES_MAX];   // its fd table (proc_fd.h), NULL when free
     proc_stream_t *streams[PROC_FILES_MAX];   // its stdio streams, NULL when free
 } proc_rec_t;
@@ -40,13 +42,27 @@ typedef struct {
 void proc_table_init(proc_table_t *t);
 
 // Take a free slot for a new running process with a fresh pid, a copy of
-// argv and its parent's current directory ("/" for the kernel's children). Returns 0 and the record in *out, or -EAGAIN (table full), -EINVAL
-// (NULL name, argc < 0, NULL argv or argv[i]), -ENOMEM.
+// argv, and its parent's current directory and environment ("/" and an
+// empty one for the kernel's children). Its group is pgid
+// (PROC_PGID_INHERIT: the parent's, or a new one for the kernel's
+// children; PROC_PGID_NEW: a new one, named after its pid; > 0: an existing
+// group, zombies included). Returns 0 and the record in *out, or -EAGAIN
+// (table full), -EINVAL (NULL name, argc < 0, NULL argv or argv[i], pgid <
+// -1), -EPERM (no such group), -ENOMEM.
 int proc_table_add(proc_table_t *t, const char *name, int parent, int argc,
-                   char *const argv[], proc_rec_t **out);
+                   char *const argv[], int pgid, proc_rec_t **out);
+
+// True when a process is in group pgid. Zombies count, as on Unix: in
+// `a | b`, a may end before the shell starts b in its group.
+bool proc_table_group_exists(const proc_table_t *t, int pgid);
 
 // The record of pid (running or zombie), or NULL.
 proc_rec_t *proc_table_find(proc_table_t *t, int pid);
+
+// For waiting: a child of parent that has ended (a zombie), with pid pid,
+// or any pid for -1. Returns it, or NULL; *found says whether parent has
+// such a child at all, ended or not.
+proc_rec_t *proc_table_ended_child(proc_table_t *t, int parent, int pid, bool *found);
 
 // The record whose task is task, or NULL.
 proc_rec_t *proc_table_find_task(proc_table_t *t, const void *task);
@@ -56,7 +72,8 @@ proc_rec_t *proc_table_find_task(proc_table_t *t, const void *task);
 // when its parent is the kernel. Returns true when rec was freed.
 bool proc_table_end(proc_table_t *t, proc_rec_t *rec, proc_state_t state, int exit_code);
 
-// Release rec's slot, its argv copy and its image (image_free).
+// Release rec's slot, its argv copy, its environment and its image
+// (image_free).
 void proc_table_free(proc_rec_t *rec);
 
 // Copy up to max rows into out, sorted by pid, with each one's memory use

@@ -1,0 +1,607 @@
+// sh: the userland shell (task 3.2; manual/shell.md). Reads a line, parses
+// it (sh_parse.c) and runs each pipeline: built-ins inside the shell,
+// programs with posix_spawn. Each pipeline gets its own process group,
+// which holds the terminal while it runs, so Ctrl-C stops all of it and
+// never the shell.
+#include <errno.h>
+#include <fcntl.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include "sh.h"
+
+#define PATH_MAX_SH     256   // the kernel's longest path, '\0' included
+#define EXIT_CANNOT_RUN 126   // found, but not a program it can run
+#define EXIT_NOT_FOUND  127
+#define EXIT_KILLED     137   // `kill` (the kernel's PROC_EXIT_KILLED)
+#define EXIT_USAGE      2     // a built-in used wrongly; a syntax error
+#define JOBS_MAX        8
+#define JOB_TEXT_MAX    60
+
+extern char **environ;
+
+// A pipeline running in the background.
+typedef struct {
+    int pgid;                     // 0: a free slot
+    int pids[SH_CMDS_MAX];        // 0 once ended
+    int count;
+    int running;
+    int last_pid;                 // its last command: its exit code is the job's
+    int status;
+    char text[JOB_TEXT_MAX + 1];  // the command line, for `jobs`
+} job_t;
+
+// A command with its words expanded.
+typedef struct {
+    char *argv[SH_WORDS_MAX + 1];
+    int argc;
+    char *in, *out;
+    bool append;
+} expanded_t;
+
+static sh_line_t line;   // the parsed line; large, so not on the stack
+static char input[SH_LINE_MAX];
+static job_t jobs[JOBS_MAX];
+static int last_status;   // $?
+static bool interactive;   // stdin is a terminal: prompt, and hand it to each job
+static bool exit_asked;    // the exit built-in ran; main returns last_status
+
+static const char *lookup(const char *name, void *ctx)
+{
+    (void)ctx;
+    if (strcmp(name, "?") == 0) {
+        static char text[12];
+        snprintf(text, sizeof text, "%d", last_status);
+        return text;
+    }
+    return getenv(name);
+}
+
+// --- Built-ins --------------------------------------------------------------
+
+static int cmd_cd(int argc, char **argv)
+{
+    if (argc > 2) {
+        fprintf(stderr, "usage: cd [DIR]\n");
+        return EXIT_USAGE;
+    }
+    const char *dir = argc == 2 ? argv[1] : getenv("HOME");
+    if (dir == NULL)
+        dir = "/";
+    if (chdir(dir) != 0) {
+        fprintf(stderr, "cd: %s: %s\n", dir, strerror(errno));
+        return 1;
+    }
+    return 0;
+}
+
+static int cmd_pwd(int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        fprintf(stderr, "usage: pwd\n");
+        return EXIT_USAGE;
+    }
+    char cwd[PATH_MAX_SH];
+    if (getcwd(cwd, sizeof cwd) == NULL) {
+        fprintf(stderr, "pwd: %s\n", strerror(errno));
+        return 1;
+    }
+    printf("%s\n", cwd);
+    return 0;
+}
+
+static int cmd_exit(int argc, char **argv)
+{
+    if (argc > 2) {
+        fprintf(stderr, "usage: exit [CODE]\n");
+        return EXIT_USAGE;
+    }
+    int code = last_status;
+    if (argc == 2) {
+        char *end;
+        long n = strtol(argv[1], &end, 10);
+        if (*argv[1] == '\0' || *end != '\0') {
+            fprintf(stderr, "exit: %s: not a number\n", argv[1]);
+            return EXIT_USAGE;
+        }
+        code = (int)(n & 0xff);
+    }
+    exit_asked = true;
+    return code;
+}
+
+static int cmd_unset(int argc, char **argv)
+{
+    int status = 0;
+    for (int i = 1; i < argc; i++) {
+        if (unsetenv(argv[i]) != 0) {
+            fprintf(stderr, "unset: %s: not a variable name\n", argv[i]);
+            status = 1;
+        }
+    }
+    return status;
+}
+
+static int cmd_set(int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        fprintf(stderr, "usage: set   (lists the variables; NAME=value sets one)\n");
+        return EXIT_USAGE;
+    }
+    for (char **v = environ; v != NULL && *v != NULL; v++)
+        printf("%s\n", *v);
+    return 0;
+}
+
+static int cmd_jobs(int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        fprintf(stderr, "usage: jobs\n");
+        return EXIT_USAGE;
+    }
+    for (int i = 0; i < JOBS_MAX; i++)
+        if (jobs[i].pgid != 0)
+            printf("[%d] running  %s\n", jobs[i].pgid, jobs[i].text);
+    return 0;
+}
+
+static const struct {
+    const char *name;
+    int (*run)(int argc, char **argv);
+} builtins[] = {
+    { "cd", cmd_cd },
+    { "pwd", cmd_pwd },
+    { "exit", cmd_exit },
+    { "unset", cmd_unset },
+    { "set", cmd_set },
+    { "jobs", cmd_jobs },
+};
+
+static int (*find_builtin(const char *name))(int, char **)
+{
+    for (size_t i = 0; i < sizeof builtins / sizeof builtins[0]; i++)
+        if (strcmp(builtins[i].name, name) == 0)
+            return builtins[i].run;
+    return NULL;
+}
+
+// --- Jobs -------------------------------------------------------------------
+
+static void job_text(const sh_pipeline_t *pl, char *out, size_t size)
+{
+    out[0] = '\0';
+    for (int c = 0; c < pl->count; c++) {
+        if (c > 0)
+            strncat(out, " | ", size - strlen(out) - 1);
+        for (int w = 0; w < pl->cmds[c].count; w++) {
+            if (w > 0)
+                strncat(out, " ", size - strlen(out) - 1);
+            strncat(out, pl->cmds[c].words[w], size - strlen(out) - 1);
+        }
+    }
+}
+
+static void add_job(const sh_pipeline_t *pl, int pgid, const int *pids, int count, int last_pid)
+{
+    printf("[%d]\n", pgid);
+    for (int i = 0; i < JOBS_MAX; i++) {
+        job_t *job = &jobs[i];
+        if (job->pgid != 0)
+            continue;
+        *job = (job_t){ .pgid = pgid, .count = count, .running = count, .last_pid = last_pid };
+        memcpy(job->pids, pids, (size_t)count * sizeof pids[0]);
+        job_text(pl, job->text, sizeof job->text);
+        return;
+    }
+    // Untracked: it still runs, and its end is collected unannounced.
+}
+
+static void print_end(const job_t *job)
+{
+    if (job->status == 0)
+        printf("[%d] done  %s\n", job->pgid, job->text);
+    else if (job->status == EXIT_KILLED)
+        printf("[%d] killed  %s\n", job->pgid, job->text);
+    else
+        printf("[%d] exit %d  %s\n", job->pgid, job->status, job->text);
+}
+
+// Collect background processes that ended; announce finished jobs.
+static void reap_jobs(void)
+{
+    int wstatus;
+    pid_t pid;
+    while ((pid = waitpid(-1, &wstatus, WNOHANG)) > 0) {
+        for (int i = 0; i < JOBS_MAX; i++) {
+            job_t *job = &jobs[i];
+            for (int k = 0; job->pgid != 0 && k < job->count; k++) {
+                if (job->pids[k] != pid)
+                    continue;
+                job->pids[k] = 0;
+                job->running--;
+                if (pid == job->last_pid)
+                    job->status = WEXITSTATUS(wstatus);
+                if (job->running == 0) {
+                    print_end(job);
+                    job->pgid = 0;
+                }
+            }
+        }
+    }
+}
+
+// --- Running programs -------------------------------------------------------
+
+static bool is_file(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+// Where the program name is: a name with '/' is a path; otherwise the
+// current directory first, then each directory in PATH (DOS order).
+static bool find_program(const char *name, char *out, size_t size)
+{
+    if (strchr(name, '/') != NULL || is_file(name)) {
+        snprintf(out, size, "%s", name);
+        return true;
+    }
+    const char *path = getenv("PATH");
+    while (path != NULL && *path != '\0') {
+        const char *end = strchr(path, ':');
+        size_t len = end != NULL ? (size_t)(end - path) : strlen(path);
+        int n = snprintf(out, size, "%.*s/%s", (int)len, path, name);
+        if (len > 0 && n > 0 && (size_t)n < size && is_file(out))
+            return true;
+        path = end != NULL ? end + 1 : NULL;
+    }
+    return false;
+}
+
+// Why name did not start, for the user; returns the exit code for it.
+static int spawn_failed(const char *name, int err)
+{
+    switch (err) {
+    case ENOENT:
+        fprintf(stderr, "sh: %s: no such file\n", name);
+        return EXIT_NOT_FOUND;
+    case ENOEXEC:
+        fprintf(stderr, "sh: %s: not a program\n", name);
+        break;
+    case ENOSYS:
+        fprintf(stderr, "sh: %s: uses a function the kernel lacks (the debug console names it)\n",
+                name);
+        break;
+    case EAGAIN:
+        fprintf(stderr, "sh: %s: too many processes running\n", name);
+        break;
+    default:
+        fprintf(stderr, "sh: %s: %s\n", name, strerror(err));
+    }
+    return EXIT_CANNOT_RUN;
+}
+
+// Start e with stdin in and stdout out (the shell's fds), in group pgid
+// (0: a new one). Returns its pid, or -1 with *status set (message shown).
+static pid_t spawn_cmd(const expanded_t *e, int in, int out, int pgid, int *status)
+{
+    char path[PATH_MAX_SH];
+    if (!find_program(e->argv[0], path, sizeof path)) {
+        fprintf(stderr, "sh: %s: command not found\n", e->argv[0]);
+        *status = EXIT_NOT_FOUND;
+        return -1;
+    }
+    posix_spawn_file_actions_t actions;
+    posix_spawnattr_t attr;
+    int err = posix_spawn_file_actions_init(&actions);
+    if (err != 0) {
+        *status = spawn_failed(e->argv[0], err);
+        return -1;
+    }
+    err = posix_spawnattr_init(&attr);
+    if (err == 0) {
+        if (in != 0)
+            err = posix_spawn_file_actions_adddup2(&actions, in, 0);
+        if (err == 0 && out != 1)
+            err = posix_spawn_file_actions_adddup2(&actions, out, 1);
+        if (err == 0)
+            err = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+        if (err == 0)
+            err = posix_spawnattr_setpgroup(&attr, pgid);
+        pid_t pid;
+        if (err == 0)
+            err = posix_spawn(&pid, path, &actions, &attr, e->argv, NULL);
+        posix_spawnattr_destroy(&attr);
+        if (err == 0) {
+            posix_spawn_file_actions_destroy(&actions);
+            return pid;
+        }
+    }
+    posix_spawn_file_actions_destroy(&actions);
+    *status = spawn_failed(e->argv[0], err);
+    return -1;
+}
+
+static void free_expanded(expanded_t *e)
+{
+    for (int i = 0; i < e->argc; i++)
+        free(e->argv[i]);
+    free(e->in);
+    free(e->out);
+    memset(e, 0, sizeof *e);
+}
+
+// Expand a redirection's file name into *out; false (message shown) when
+// it fails or comes out empty.
+static bool expand_file(const char *raw, char **out)
+{
+    if (raw == NULL)
+        return true;
+    bool drop;
+    *out = sh_expand(raw, lookup, NULL, &drop);
+    if (*out == NULL) {
+        fprintf(stderr, "sh: out of memory\n");
+        return false;
+    }
+    if (**out == '\0') {
+        fprintf(stderr, "sh: %s: empty file name\n", raw);
+        return false;
+    }
+    return true;
+}
+
+static bool expand_cmd(const sh_cmd_t *cmd, expanded_t *e)
+{
+    memset(e, 0, sizeof *e);
+    for (int i = 0; i < cmd->count; i++) {
+        bool drop;
+        char *word = sh_expand(cmd->words[i], lookup, NULL, &drop);
+        if (word == NULL) {
+            fprintf(stderr, "sh: out of memory\n");
+            return false;
+        }
+        if (drop)
+            free(word);
+        else
+            e->argv[e->argc++] = word;
+    }
+    e->append = cmd->append;
+    return expand_file(cmd->in, &e->in) && expand_file(cmd->out, &e->out);
+}
+
+// NAME=value on its own: set the variable in the shell's environment, which
+// every program it starts gets a copy of.
+static int assign(const sh_pipeline_t *pl)
+{
+    const sh_cmd_t *cmd = &pl->cmds[0];
+    for (int i = 0; i < cmd->count; i++) {
+        if (sh_assignment(cmd->words[i]) == 0) {
+            fprintf(stderr, "sh: NAME=value before a command is not supported yet; "
+                    "set it on its own first\n");
+            return EXIT_USAGE;
+        }
+    }
+    if (pl->count > 1 || pl->background || cmd->in != NULL || cmd->out != NULL) {
+        fprintf(stderr, "sh: NAME=value can't be piped, redirected or run with &\n");
+        return EXIT_USAGE;
+    }
+    for (int i = 0; i < cmd->count; i++) {
+        size_t len = sh_assignment(cmd->words[i]);
+        char name[64];
+        if (len >= sizeof name) {
+            fprintf(stderr, "sh: variable name too long\n");
+            return 1;
+        }
+        memcpy(name, cmd->words[i], len);
+        name[len] = '\0';
+        bool drop;
+        char *value = sh_expand(cmd->words[i] + len + 1, lookup, NULL, &drop);
+        int failed = value == NULL || setenv(name, value, 1) != 0;
+        free(value);
+        if (failed) {
+            fprintf(stderr, "sh: %s: %s\n", name, strerror(errno));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Open a redirection's file; -1 (message shown) on failure.
+static int open_redirect(const char *path, int flags)
+{
+    int fd = open(path, flags, 0666);
+    if (fd < 0)
+        fprintf(stderr, "sh: %s: %s\n", path, strerror(errno));
+    return fd;
+}
+
+// Start every command of the pipeline, joined by pipes, in one new process
+// group. Returns the group (0 if none started); pids[] gets the started
+// ones and *last_pid the last command's (0 if it did not start, *status
+// then says why).
+static int start_pipeline(expanded_t *e, int count, int *pids, int *started, int *last_pid,
+                          int *status)
+{
+    int pgid = 0;
+    int in = 0;   // the next command's stdin: the shell's, or the last pipe's read end
+    *started = 0;
+    *last_pid = 0;
+    for (int i = 0; i < count; i++) {
+        int link[2] = { -1, -1 };
+        if (i < count - 1 && pipe(link) != 0) {
+            fprintf(stderr, "sh: pipe: %s\n", strerror(errno));
+            *status = 1;
+            break;
+        }
+        int out = i < count - 1 ? link[1] : 1;
+        int file_in = -1, file_out = -1;
+        bool ok = true;
+        if (e[i].in != NULL)
+            ok = (file_in = open_redirect(e[i].in, O_RDONLY)) >= 0;
+        if (ok && e[i].out != NULL)
+            ok = (file_out = open_redirect(e[i].out, O_WRONLY | O_CREAT
+                                           | (e[i].append ? O_APPEND : O_TRUNC))) >= 0;
+        pid_t pid = -1;
+        if (!ok)
+            *status = 1;
+        else if (e[i].argc == 0) {
+            fprintf(stderr, "sh: empty command in a pipeline\n");
+            *status = EXIT_USAGE;
+        } else
+            pid = spawn_cmd(&e[i], file_in >= 0 ? file_in : in, file_out >= 0 ? file_out : out,
+                            pgid, status);
+        if (pid > 0) {
+            pids[(*started)++] = pid;
+            if (pgid == 0)
+                pgid = pid;
+            if (i == count - 1)
+                *last_pid = pid;
+        }
+        // The children hold their own copies; the shell keeps none, or a
+        // reader would never see end of file.
+        if (file_in >= 0)
+            close(file_in);
+        if (file_out >= 0)
+            close(file_out);
+        if (in != 0)
+            close(in);
+        if (link[1] >= 0)
+            close(link[1]);
+        in = link[0] >= 0 ? link[0] : 0;
+    }
+    if (in != 0)
+        close(in);
+    return pgid;
+}
+
+static void run_pipeline(const sh_pipeline_t *pl)
+{
+    if (sh_assignment(pl->cmds[0].words[0]) > 0) {
+        last_status = assign(pl);
+        return;
+    }
+    expanded_t e[SH_CMDS_MAX];
+    bool ok = true;
+    for (int i = 0; i < pl->count; i++)
+        ok = expand_cmd(&pl->cmds[i], &e[i]) && ok;
+    if (!ok) {
+        last_status = 1;
+        for (int i = 0; i < pl->count; i++)
+            free_expanded(&e[i]);
+        return;
+    }
+
+    int (*builtin)(int, char **) = e[0].argc > 0 ? find_builtin(e[0].argv[0]) : NULL;
+    for (int i = 1; i < pl->count && builtin == NULL; i++)
+        if (e[i].argc > 0 && find_builtin(e[i].argv[0]) != NULL)
+            builtin = find_builtin(e[i].argv[0]);
+    if (builtin != NULL) {
+        if (pl->count > 1 || pl->background || e[0].in != NULL || e[0].out != NULL) {
+            fprintf(stderr, "sh: built-ins (cd, pwd, exit, unset, set, jobs) can't be piped, "
+                    "redirected or run with &\n");
+            last_status = EXIT_USAGE;
+        } else {
+            fflush(stdout);
+            last_status = builtin(e[0].argc, e[0].argv);
+            fflush(stdout);
+        }
+    } else if (pl->count == 1 && e[0].argc == 0 && e[0].in == NULL && e[0].out == NULL) {
+        last_status = 0;   // only empty expansions: nothing to run
+    } else {
+        int pids[SH_CMDS_MAX], started, last_pid;
+        int status = 0;
+        fflush(stdout);
+        int pgid = start_pipeline(e, pl->count, pids, &started, &last_pid, &status);
+        if (started > 0 && pl->background) {
+            add_job(pl, pgid, pids, started, last_pid);
+        } else if (started > 0) {
+            // The pipeline holds the terminal while it runs: Ctrl-C stops it.
+            if (interactive)
+                tcsetpgrp(0, pgid);
+            for (int i = 0; i < started; i++) {
+                int wstatus;
+                if (waitpid(pids[i], &wstatus, 0) == pids[i] && pids[i] == last_pid)
+                    status = WEXITSTATUS(wstatus);
+            }
+            if (interactive)
+                tcsetpgrp(0, 0);
+            if (last_pid != 0 && status == EXIT_KILLED)
+                fprintf(stderr, "Killed\n");
+        }
+        last_status = status;
+    }
+    for (int i = 0; i < pl->count; i++)
+        free_expanded(&e[i]);
+}
+
+// --- The loop ---------------------------------------------------------------
+
+static void show_prompt(void)
+{
+    char cwd[PATH_MAX_SH];
+    if (getcwd(cwd, sizeof cwd) == NULL)
+        strcpy(cwd, "?");
+    const char *ps1 = getenv("PS1");
+    char prompt[PATH_MAX_SH + 64];
+    sh_prompt(ps1 != NULL ? ps1 : "", cwd, prompt, sizeof prompt);
+    fputs(prompt, stdout);
+    fflush(stdout);
+}
+
+// Read one line into input. False at end of input (Ctrl-D).
+static bool read_line(void)
+{
+    if (fgets(input, sizeof input, stdin) == NULL)
+        return false;
+    size_t len = strlen(input);
+    if (len == sizeof input - 1 && input[len - 1] != '\n') {
+        int c;
+        while ((c = getchar()) != EOF && c != '\n')
+            ;
+        fprintf(stderr, "sh: line too long (at most %d characters)\n", SH_LINE_MAX - 2);
+        input[0] = '\0';
+    }
+    return true;
+}
+
+int main(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    setenv("PATH", "/rom", 0);
+    setenv("PS1", "\\w$ ", 0);
+    interactive = isatty(0);
+    // No signals to ignore, so at the prompt no group has the terminal:
+    // Ctrl-C then stops nothing, the shell included.
+    if (interactive)
+        tcsetpgrp(0, 0);
+
+    for (;;) {
+        reap_jobs();
+        if (interactive)
+            show_prompt();
+        if (!read_line())
+            break;
+        const char *err = sh_parse(input, &line);
+        if (err != NULL) {
+            fprintf(stderr, "sh: %s\n", err);
+            last_status = EXIT_USAGE;
+            continue;
+        }
+        for (int i = 0; i < line.count && !exit_asked; i++)
+            run_pipeline(&line.pipelines[i]);
+        if (exit_asked)
+            return last_status;
+    }
+    if (interactive)
+        printf("exit\n");   // after Ctrl-D, so the next prompt starts on a new line
+    return last_status;
+}

@@ -1,5 +1,7 @@
 #include "proc_table.h"
 
+#include "proc_env.h"
+
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -42,14 +44,24 @@ static char **copy_argv(int argc, char *const argv[])
     return copy;
 }
 
-int proc_table_add(proc_table_t *t, const char *name, int parent, int argc,
-                   char *const argv[], proc_rec_t **out)
+bool proc_table_group_exists(const proc_table_t *t, int pgid)
 {
-    if (name == NULL || argc < 0 || (argc > 0 && argv == NULL))
+    for (size_t i = 0; i < PROC_MAX; i++)
+        if (t->recs[i].used && t->recs[i].info.pgid == pgid)
+            return true;
+    return false;
+}
+
+int proc_table_add(proc_table_t *t, const char *name, int parent, int argc,
+                   char *const argv[], int pgid, proc_rec_t **out)
+{
+    if (name == NULL || argc < 0 || (argc > 0 && argv == NULL) || pgid < PROC_PGID_INHERIT)
         return -EINVAL;
     for (int i = 0; i < argc; i++)
         if (argv[i] == NULL)
             return -EINVAL;
+    if (pgid > 0 && !proc_table_group_exists(t, pgid))
+        return -EPERM;
 
     proc_rec_t *rec = NULL;
     for (size_t i = 0; i < PROC_MAX && rec == NULL; i++)
@@ -58,19 +70,30 @@ int proc_table_add(proc_table_t *t, const char *name, int parent, int argc,
     if (rec == NULL)
         return -EAGAIN;
 
-    char **copy = copy_argv(argc, argv);
-    if (copy == NULL)
-        return -ENOMEM;
-
-    // A new process starts in its parent's current directory; the kernel's
-    // children start at the root.
+    // A new process starts in its parent's current directory, with a copy
+    // of its environment; the kernel's children start at the root with none.
     const proc_rec_t *parent_rec = proc_table_find(t, parent);
     const char *cwd = parent_rec != NULL ? parent_rec->cwd : "/";
+    char **env;
+    if (proc_env_copy(parent_rec != NULL ? parent_rec->env : NULL, &env) != 0)
+        return -ENOMEM;
+    char **copy = copy_argv(argc, argv);
+    if (copy == NULL) {
+        proc_env_free(env);
+        return -ENOMEM;
+    }
 
     memset(rec, 0, sizeof *rec);
     strcpy(rec->cwd, cwd);
+    rec->env = env;
     rec->used = true;
     rec->info.pid = next_pid(t);
+    if (pgid == PROC_PGID_INHERIT && parent_rec != NULL)
+        rec->info.pgid = parent_rec->info.pgid;
+    else if (pgid > 0)
+        rec->info.pgid = pgid;
+    else
+        rec->info.pgid = rec->info.pid;
     rec->info.parent = parent;
     strncpy(rec->info.name, name, PROC_NAME_MAX);   // the memset left the '\0'
     rec->info.state = PROC_RUNNING;
@@ -85,6 +108,20 @@ proc_rec_t *proc_table_find(proc_table_t *t, int pid)
     for (size_t i = 0; i < PROC_MAX; i++)
         if (t->recs[i].used && t->recs[i].info.pid == pid)
             return &t->recs[i];
+    return NULL;
+}
+
+proc_rec_t *proc_table_ended_child(proc_table_t *t, int parent, int pid, bool *found)
+{
+    *found = false;
+    for (size_t i = 0; i < PROC_MAX; i++) {
+        proc_rec_t *rec = &t->recs[i];
+        if (!rec->used || rec->info.parent != parent || (pid != -1 && rec->info.pid != pid))
+            continue;
+        *found = true;
+        if (rec->info.state != PROC_RUNNING)
+            return rec;
+    }
     return NULL;
 }
 
@@ -123,6 +160,7 @@ void proc_table_free(proc_rec_t *rec)
     if (rec->image != NULL && rec->image_free != NULL)
         rec->image_free(rec->image);
     free(rec->argv);
+    proc_env_free(rec->env);
     memset(rec, 0, sizeof *rec);
 }
 

@@ -45,6 +45,11 @@ bool file_is_tty(const file_t *f)
     return f->ops->tty;
 }
 
+tty_t *file_tty(const file_t *f)
+{
+    return f->ops->tty ? f->u.tty : NULL;
+}
+
 file_t *file_ref(file_t *f)
 {
     __atomic_add_fetch(&f->refs, 1, __ATOMIC_RELAXED);

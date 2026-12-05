@@ -49,6 +49,9 @@ off_t file_lseek(file_t *f, off_t offset, int whence);
 // Whether f is a terminal.
 bool file_is_tty(const file_t *f);
 
+// The terminal f is on, or NULL when f is not a terminal.
+tty_t *file_tty(const file_t *f);
+
 // One more holder of f. Returns f.
 file_t *file_ref(file_t *f);
 

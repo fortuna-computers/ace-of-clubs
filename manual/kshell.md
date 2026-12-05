@@ -57,6 +57,7 @@ disk, `/rom`:
 | `count N` | Counts from 1 to N, one number a second. |
 | `upper` | Type lines and see them in capitals; an empty line ends it. |
 | `lua` | The Lua language (see [Lua](lua.md)). |
+| `sh` | The shell: pipes, redirections, variables (see [The shell](shell.md)). |
 | `leak` | A test: leaves memory and files behind for the system to take back. |
 | `fdtest` | A test: checks files and the current directory; run it from `/sd`. |
 

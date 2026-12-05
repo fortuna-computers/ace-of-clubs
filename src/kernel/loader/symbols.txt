@@ -75,7 +75,11 @@ bsearch
 rand
 srand
 abort              proc_abort
-getenv
+getenv             proc_getenv     # was newlib's (one list for the chip) until 3.1
+setenv             proc_setenv
+unsetenv           proc_unsetenv
+putenv             proc_putenv     # copies its string
+environ            # each program's own, pointing at its environment (loader.c)
 system             proc_system
 
 # string.h
@@ -144,6 +148,28 @@ isatty             proc_isatty
 chdir              proc_libc_chdir
 getcwd             proc_libc_getcwd
 pipe               proc_pipe
+access             proc_access
+getpid             proc_getpid
+tcsetpgrp          proc_tcsetpgrp
+tcgetpgrp          proc_tcgetpgrp
+
+# sys/stat.h
+stat               proc_stat
+
+# spawn.h, sys/wait.h: starting programs (a posix_spawn subset, proc_spawn.c)
+posix_spawn        proc_posix_spawn
+posix_spawnp       proc_posix_spawnp
+posix_spawn_file_actions_init     proc_posix_spawn_file_actions_init
+posix_spawn_file_actions_destroy  proc_posix_spawn_file_actions_destroy
+posix_spawn_file_actions_adddup2  proc_posix_spawn_file_actions_adddup2
+posix_spawn_file_actions_addclose proc_posix_spawn_file_actions_addclose
+posix_spawnattr_init     proc_posix_spawnattr_init
+posix_spawnattr_destroy  proc_posix_spawnattr_destroy
+posix_spawnattr_setflags proc_posix_spawnattr_setflags
+posix_spawnattr_getflags proc_posix_spawnattr_getflags
+posix_spawnattr_setpgroup proc_posix_spawnattr_setpgroup
+posix_spawnattr_getpgroup proc_posix_spawnattr_getpgroup
+waitpid            proc_libc_waitpid
 
 # time.h, unistd.h
 time

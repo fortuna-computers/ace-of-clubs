@@ -19,8 +19,8 @@ struct tty {
     const tty_backend_t *backend;
     void *dev;
     unsigned mode;
-    int foreground;                 // pid Ctrl-C stops, or 0
-    int interrupted;                // pid to hand to the handler, or 0
+    int foreground;                 // process group Ctrl-C stops, or 0
+    int interrupted;                // group to hand to the handler, or 0
     tty_ldisc_t ldisc;
     tty_queue_t input;
     SemaphoreHandle_t lock;         // guards everything above, and output
@@ -190,16 +190,16 @@ void tty_input(tty_t *tty, const char *bytes, size_t len)
     mirror_input(tty, bytes, len);
     for (size_t i = 0; i < len; i++) {
         tty_ldisc_input(&tty->ldisc, bytes[i]);
-        int pid = tty->interrupted;
-        if (pid != 0) {
-            // The process is stopped before the bytes after Ctrl-C are
+        int pgid = tty->interrupted;
+        if (pgid != 0) {
+            // The processes are stopped before the bytes after Ctrl-C are
             // handled, so they go to whoever has the terminal next. Outside
-            // the lock: stopping it may wait for it to write.
+            // the lock: stopping them may wait for them to write.
             tty->interrupted = 0;
             xSemaphoreGive(tty->lock);
-            ESP_LOGI(TAG, "tty%d: Ctrl-C, interrupting %d", tty->number, pid);
+            ESP_LOGI(TAG, "tty%d: Ctrl-C, interrupting group %d", tty->number, pgid);
             if (interrupt_handler != NULL)
-                interrupt_handler(pid);
+                interrupt_handler(pgid);
             xSemaphoreTake(tty->lock, portMAX_DELAY);
         }
     }
@@ -285,10 +285,18 @@ void tty_set_interrupt_handler(tty_interrupt_handler_t handler)
     interrupt_handler = handler;
 }
 
-void tty_set_foreground(tty_t *tty, int pid)
+void tty_set_foreground(tty_t *tty, int pgid)
 {
     xSemaphoreTake(tty->lock, portMAX_DELAY);
-    tty->foreground = pid;
-    tty_ldisc_set_interrupt(&tty->ldisc, pid != 0);
+    tty->foreground = pgid;
+    tty_ldisc_set_interrupt(&tty->ldisc, pgid != 0);
     xSemaphoreGive(tty->lock);
+}
+
+int tty_get_foreground(tty_t *tty)
+{
+    xSemaphoreTake(tty->lock, portMAX_DELAY);
+    int pgid = tty->foreground;
+    xSemaphoreGive(tty->lock);
+    return pgid;
 }

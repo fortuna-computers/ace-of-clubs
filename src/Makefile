@@ -162,17 +162,23 @@ test:
 	    kernel/clock/test/test_clock.c kernel/clock/clock_parse.c
 	$(HOST_BUILD)/test_clock
 	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_table \
-	    kernel/proc/test/test_proc_table.c kernel/proc/proc_table.c
+	    kernel/proc/test/test_proc_table.c kernel/proc/proc_table.c kernel/proc/proc_env.c
 	$(HOST_BUILD)/test_proc_table
 	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_fd \
 	    kernel/proc/test/test_proc_fd.c kernel/proc/proc_fd.c
 	$(HOST_BUILD)/test_proc_fd
+	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_env \
+	    kernel/proc/test/test_proc_env.c kernel/proc/proc_env.c
+	$(HOST_BUILD)/test_proc_env
 	cc $(HOST_CFLAGS) -I kernel -I kernel/mem -o $(HOST_BUILD)/test_mem \
 	    kernel/mem/test/test_mem.c kernel/mem/mem.c
 	$(HOST_BUILD)/test_mem
 	cc $(HOST_CFLAGS) -I kernel -I kernel/loader -o $(HOST_BUILD)/test_loader_symbols \
 	    kernel/loader/test/test_loader_symbols.c kernel/loader/loader_symbols.c
 	$(HOST_BUILD)/test_loader_symbols
+	cc $(HOST_CFLAGS) -I rom/sh -o $(HOST_BUILD)/test_sh \
+	    rom/sh/test/test_sh.c rom/sh/sh_parse.c rom/sh/sh_expand.c
+	$(HOST_BUILD)/test_sh
 	cc $(HOST_CFLAGS) -I kernel/loader -o $(HOST_BUILD)/test_loader_stack \
 	    kernel/loader/test/test_loader_stack.c kernel/loader/loader_stack.c
 	$(HOST_BUILD)/test_loader_stack

@@ -12,6 +12,8 @@
 #include "esp_elf.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "loader_stack.h"
 #include "loader_symbols.h"
 
@@ -20,7 +22,15 @@ static const char *TAG = "loader";
 struct loader_image {
     esp_elf_t elf;
     size_t stack_size;   // declared in the file; 0 if none
+    char **environ;      // the program's own `environ` (loader_environ)
 };
+
+// The image being loaded, for find_symbol; loads take turns (load_lock),
+// since elf_loader's resolver takes no context.
+static loader_image_t *loading;
+static StaticSemaphore_t load_lock_buf;
+static SemaphoreHandle_t load_lock;
+static portMUX_TYPE load_lock_init = portMUX_INITIALIZER_UNLOCKED;
 
 typedef struct {
     FILE *file;
@@ -46,8 +56,12 @@ static void source_close(void *ctx)
 }
 
 // The only resolver: programs see exactly the symbols in symbols.txt.
+// environ is the one variable each program has its own copy of: it points
+// at its process's environment, which a single kernel variable cannot do.
 static uintptr_t find_symbol(const char *name)
 {
+    if (strcmp(name, "environ") == 0)
+        return (uintptr_t)&loading->environ;
     const void *address = loader_symbol_find(loader_symbols, loader_symbol_count, name);
     if (address == NULL)
         ESP_LOGE(TAG, "the kernel does not export %s", name);
@@ -86,13 +100,21 @@ int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
         return -ENOMEM;
     }
     loaded->stack_size = stack_size;
-    elf_set_symbol_resolver(find_symbol);
-    esp_elf_init(&loaded->elf);
     const elf_source_t src = {
         .size = source_size, .read = source_read, .close = source_close, .ctx = &source,
     };
+    taskENTER_CRITICAL(&load_lock_init);
+    if (load_lock == NULL)
+        load_lock = xSemaphoreCreateMutexStatic(&load_lock_buf);
+    taskEXIT_CRITICAL(&load_lock_init);
+    xSemaphoreTake(load_lock, portMAX_DELAY);
+    loading = loaded;
+    elf_set_symbol_resolver(find_symbol);
+    esp_elf_init(&loaded->elf);
     // elf_loader closes the source itself, on success or failure.
     err = esp_elf_relocate_source(&loaded->elf, &src);
+    loading = NULL;
+    xSemaphoreGive(load_lock);
     if (err != 0) {
         ESP_LOGE(TAG, "%s: cannot load (elf_loader error %d)", path, err);
         esp_elf_deinit(&loaded->elf);
@@ -115,6 +137,11 @@ int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
     *image = loaded;
     *entry = elf->entry;
     return 0;
+}
+
+char ***loader_environ(loader_image_t *image)
+{
+    return &image->environ;
 }
 
 size_t loader_stack_size(const loader_image_t *image)

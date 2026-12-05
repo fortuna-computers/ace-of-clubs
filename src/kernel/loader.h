@@ -28,5 +28,10 @@ size_t loader_image_size(const loader_image_t *image);
 // it declares none.
 size_t loader_stack_size(const loader_image_t *image);
 
+// The address of the program's `environ` variable. Each image has its own
+// (the loader resolves the name to it), NULL until the caller sets it; the
+// proc module keeps it pointing at the process's environment.
+char ***loader_environ(loader_image_t *image);
+
 // Free a loaded image. Its code must not be running any more.
 void loader_free(loader_image_t *image);

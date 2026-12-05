@@ -92,7 +92,7 @@ void app_main(void)
         say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
 
     proc_init();
-    if (proc_spawn("kshell", kshell_main, 0, NULL, tty, NULL) < 0) {
+    if (proc_spawn("kshell", kshell_main, 0, NULL, tty, NULL, PROC_PGID_INHERIT) < 0) {
         // kshell needs nothing but the TTY: run it here, without processes.
         say(tty, "kshell could not start as a process (see the debug console)\n");
         kshell_run(tty);

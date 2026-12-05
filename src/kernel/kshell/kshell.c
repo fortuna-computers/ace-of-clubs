@@ -50,7 +50,7 @@ void kshell_print(tty_t *tty, const char *fmt, ...)
 
 bool kshell_interrupted(tty_t *tty)
 {
-    // The TTY is in raw mode with no foreground pid while kshell runs a
+    // The TTY is in raw mode with no foreground group while kshell runs a
     // command, so Ctrl-C reaches us as a plain byte.
     bool interrupted = false;
     char typed[32];

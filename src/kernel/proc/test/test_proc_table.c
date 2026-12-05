@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "proc_env.h"
 #include "proc_table.h"
 
 static proc_table_t t;
@@ -14,7 +15,7 @@ static proc_rec_t *add(const char *name, int parent)
 {
     proc_rec_t *rec;
     char *argv[] = { (char *)name };
-    assert(proc_table_add(&t, name, parent, 1, argv, &rec) == 0);
+    assert(proc_table_add(&t, name, parent, 1, argv, PROC_PGID_INHERIT, &rec) == 0);
     return rec;
 }
 
@@ -44,7 +45,7 @@ static void test_argv_is_copied_and_ends_with_null(void)
     char a0[] = "hello", a1[] = "big world", a2[] = "";
     char *argv[] = { a0, a1, a2 };
     proc_rec_t *rec;
-    assert(proc_table_add(&t, "hello", 0, 3, argv, &rec) == 0);
+    assert(proc_table_add(&t, "hello", 0, 3, argv, PROC_PGID_INHERIT, &rec) == 0);
     a1[0] = 'X';   // the caller's buffers can change afterwards
     assert(rec->argc == 3);
     assert(strcmp(rec->argv[0], "hello") == 0);
@@ -57,7 +58,7 @@ static void test_no_arguments(void)
 {
     proc_table_init(&t);
     proc_rec_t *rec;
-    assert(proc_table_add(&t, "kshell", 0, 0, NULL, &rec) == 0);
+    assert(proc_table_add(&t, "kshell", 0, 0, NULL, PROC_PGID_INHERIT, &rec) == 0);
     assert(rec->argc == 0 && rec->argv[0] == NULL);
 }
 
@@ -66,10 +67,10 @@ static void test_bad_arguments(void)
     proc_table_init(&t);
     proc_rec_t *rec;
     char *argv[] = { "x", NULL };
-    assert(proc_table_add(&t, NULL, 0, 0, NULL, &rec) == -EINVAL);
-    assert(proc_table_add(&t, "x", 0, -1, NULL, &rec) == -EINVAL);
-    assert(proc_table_add(&t, "x", 0, 1, NULL, &rec) == -EINVAL);
-    assert(proc_table_add(&t, "x", 0, 2, argv, &rec) == -EINVAL);
+    assert(proc_table_add(&t, NULL, 0, 0, NULL, PROC_PGID_INHERIT, &rec) == -EINVAL);
+    assert(proc_table_add(&t, "x", 0, -1, NULL, PROC_PGID_INHERIT, &rec) == -EINVAL);
+    assert(proc_table_add(&t, "x", 0, 1, NULL, PROC_PGID_INHERIT, &rec) == -EINVAL);
+    assert(proc_table_add(&t, "x", 0, 2, argv, PROC_PGID_INHERIT, &rec) == -EINVAL);
 }
 
 static void test_long_name_is_cut(void)
@@ -86,9 +87,9 @@ static void test_full_table(void)
     for (int i = 0; i < PROC_MAX; i++)
         add("p", 0);
     proc_rec_t *rec;
-    assert(proc_table_add(&t, "extra", 0, 0, NULL, &rec) == -EAGAIN);
+    assert(proc_table_add(&t, "extra", 0, 0, NULL, PROC_PGID_INHERIT, &rec) == -EAGAIN);
     proc_table_free(proc_table_find(&t, 5));
-    assert(proc_table_add(&t, "extra", 0, 0, NULL, &rec) == 0);
+    assert(proc_table_add(&t, "extra", 0, 0, NULL, PROC_PGID_INHERIT, &rec) == 0);
 }
 
 static void test_child_of_a_process_stays_a_zombie(void)
@@ -226,8 +227,78 @@ static void test_cwd_is_inherited(void)
     assert(strcmp(child->cwd, "/sd/games") == 0);
 }
 
+static void test_env_is_inherited(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *parent = add("sh", 0);
+    assert(parent->env == NULL);   // the kernel's children start with none
+    assert(proc_env_set(&parent->env, "PATH", "/rom", true) == 0);
+    proc_rec_t *child = add("hello", parent->info.pid);
+    assert(strcmp(proc_env_get(child->env, "PATH"), "/rom") == 0);
+    assert(proc_env_set(&child->env, "PATH", "/sd", true) == 0);   // its own copy
+    assert(strcmp(proc_env_get(parent->env, "PATH"), "/rom") == 0);
+    proc_table_free(child);
+}
+
+static proc_rec_t *add_in(const char *name, int parent, int pgid, int expect)
+{
+    proc_rec_t *rec = NULL;
+    char *argv[] = { (char *)name };
+    assert(proc_table_add(&t, name, parent, 1, argv, pgid, &rec) == expect);
+    return rec;
+}
+
+static void test_process_groups(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *k = add("kshell", 0);                     // pid 1
+    assert(k->info.pgid == 1);                            // kernel child: own group
+    proc_rec_t *sh = add_in("sh", 1, PROC_PGID_NEW, 0);   // pid 2
+    assert(sh->info.pgid == 2);
+    proc_rec_t *a = add_in("a", 2, PROC_PGID_NEW, 0);     // pid 3, leads a pipeline
+    proc_rec_t *b = add_in("b", 2, 3, 0);                 // joins it
+    assert(a->info.pgid == 3 && b->info.pgid == 3);
+    proc_rec_t *c = add_in("c", 2, PROC_PGID_INHERIT, 0);
+    assert(c->info.pgid == 2);                            // the parent's
+    add_in("d", 2, 99, -EPERM);                           // no such group
+    add_in("d", 2, -2, -EINVAL);
+    assert(proc_table_group_exists(&t, 3));
+    proc_table_end(&t, a, PROC_EXITED, 0);
+    assert(proc_table_group_exists(&t, 3));               // b still runs in it
+    proc_table_end(&t, b, PROC_EXITED, 0);
+    assert(proc_table_group_exists(&t, 3));               // zombies count
+    add_in("e", 2, 3, 0);                                 // so joining still works
+    proc_table_free(a);
+    proc_table_free(b);
+    proc_table_end(&t, proc_table_find(&t, 6), PROC_EXITED, 0);
+    proc_table_free(proc_table_find(&t, 6));
+    assert(!proc_table_group_exists(&t, 3));
+    add_in("f", 2, 3, -EPERM);
+}
+
+static void test_ended_child(void)
+{
+    proc_table_init(&t);
+    add("sh", 0);                       // pid 1
+    proc_rec_t *a = add("a", 1);        // pid 2
+    proc_rec_t *b = add("b", 1);        // pid 3
+    add("other", 0);                    // pid 4, not sh's
+    bool found;
+    assert(proc_table_ended_child(&t, 1, -1, &found) == NULL && found);
+    assert(proc_table_ended_child(&t, 1, 4, &found) == NULL && !found);
+    assert(proc_table_ended_child(&t, 2, -1, &found) == NULL && !found);   // no children
+    proc_table_end(&t, b, PROC_EXITED, 7);
+    assert(proc_table_ended_child(&t, 1, -1, &found) == b && found);
+    assert(proc_table_ended_child(&t, 1, 2, &found) == NULL && found);    // a still runs
+    proc_table_end(&t, a, PROC_KILLED, 130);
+    assert(proc_table_ended_child(&t, 1, 2, &found) == a);
+}
+
 int main(void)
 {
+    test_ended_child();
+    test_env_is_inherited();
+    test_process_groups();
     test_cwd_is_inherited();
     test_pids_grow_from_one();
     test_pids_wrap_and_skip_used();

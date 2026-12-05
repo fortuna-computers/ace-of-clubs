@@ -22,6 +22,7 @@
 // Errors are returned as negative errno values (-EAGAIN, -ESRCH...).
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 
 typedef struct tty tty_t;   // drivers/tty.h
@@ -38,6 +39,13 @@ typedef struct tty tty_t;   // drivers/tty.h
 
 #define PROC_FILES_MAX 16   // fds a process may have open, 0/1/2 included
 
+// The pgid argument of proc_spawn: which process group the new process
+// joins. A group is the processes Ctrl-C stops together (a shell's
+// pipeline), named after the pid of the one that started it.
+#define PROC_PGID_INHERIT (-1)   // the caller's (the kernel's children: a new one)
+#define PROC_PGID_NEW       0    // a new group, named after the new pid
+                                 // (> 0: an existing group, zombies included)
+
 // A program's entry point: standard C main().
 typedef int (*proc_main_t)(int argc, char **argv);
 
@@ -51,6 +59,7 @@ typedef enum {
 typedef struct {
     int pid;
     int parent;                    // 0: the kernel
+    int pgid;                      // its process group (Ctrl-C stops a whole group)
     char name[PROC_NAME_MAX + 1];
     proc_state_t state;
     int exit_code;                 // valid once the process has ended
@@ -59,7 +68,7 @@ typedef struct {
 } proc_info_t;
 
 // Set up the process table and make Ctrl-C on a TTY stop its foreground
-// process (tty_set_foreground). Call once at boot, after tty_init and
+// process group (tty_set_foreground). Call once at boot, after tty_init and
 // before any other proc_ call.
 void proc_init(void);
 
@@ -72,11 +81,15 @@ void proc_init(void);
 // process gets no other fds. This is how a shell joins `a | b`: a's
 // stdio[1] is a pipe's write end, b's stdio[0] its read end.
 //
+// It starts in the caller's current directory with a copy of the caller's
+// environment, in process group pgid (PROC_PGID_*).
+//
 // Returns the new pid (> 0), -EAGAIN when the table is full, -EINVAL on
 // bad arguments, -EBADF when a stdio fd is not open in the caller (or the
-// caller is a kernel task, which has no fds), -ENOMEM when memory runs out.
+// caller is a kernel task, which has no fds), -EPERM when no process
+// (zombies included) is in group pgid, -ENOMEM when memory runs out.
 int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[],
-               tty_t *tty, const int stdio[3]);
+               tty_t *tty, const int stdio[3], int pgid);
 
 // Start the program in the ELF file at path (absolute), like proc_spawn().
 // The process is named after the file ("/rom/hello" runs as "hello"); its
@@ -86,12 +99,18 @@ int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[]
 // errors, or the loader's (loader.h): -ENOENT, -ENOEXEC (also for a stack
 // over PROC_STACK_MAX), -ENOSYS...
 int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
-                    const int stdio[3]);
+                    const int stdio[3], int pgid);
 
 // Block until the child pid ends, store its exit code (if exit_code is not
 // NULL) and free it. Returns 0, or -ECHILD when pid is not a child of the
 // caller.
 int proc_wait(int pid, int *exit_code);
+
+// Like proc_wait, for the child pid or, with pid -1, any child. With
+// nohang it does not block: it returns 0 when no such child has ended yet.
+// Returns the pid it freed, 0, or -ECHILD (no such child). A process
+// waiting here can be stopped (proc_kill), like one waiting for input.
+int proc_waitpid(int pid, int *exit_code, bool nohang);
 
 // Stop a process and free what it holds; it ends with exit_code
 // (PROC_EXIT_KILLED, PROC_EXIT_INTERRUPTED). It stops at its next terminal
@@ -101,6 +120,11 @@ int proc_wait(int pid, int *exit_code);
 // running process, -EINVAL for the caller itself (use proc_exit) or
 // pid <= 0.
 int proc_kill(int pid, int exit_code);
+
+// proc_kill() every running process in group pgid; this is what Ctrl-C
+// does to the terminal's foreground group. Returns 0, or -ESRCH when none
+// is running (the caller itself is skipped).
+int proc_kill_group(int pgid, int exit_code);
 
 // End the calling process with the given exit code. Returning from main()
 // does the same.

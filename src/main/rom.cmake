@@ -37,6 +37,7 @@ set(program_ldflags -shared -nostdlib -nostartfiles -e main -Wl,--gc-sections -W
 # process gets (kernel/proc/proc.c). Linked in with -z stack-size, which
 # writes the size into the ELF file's PT_GNU_STACK header for the loader.
 set(program_stack_size_lua 65536)
+set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
 
 string(REGEX REPLACE "gcc$" "" cross_prefix "${CMAKE_C_COMPILER}")   # .../xtensa-esp32s3-elf-
 

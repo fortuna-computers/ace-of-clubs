@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "esp_log.h"
 #include "file.h"
@@ -259,6 +260,38 @@ int proc_rename(const char *from, const char *to)
     if (err == 0)
         err = proc_resolve(to, full_to);
     return err == 0 ? rename(full_from, full_to) : fail(err);
+}
+
+int proc_stat(const char *path, struct stat *st)
+{
+    char full[PATH_SIZE];
+    int err = proc_resolve(path, full);
+    if (err != 0)
+        return fail(err);
+    if (stat(full, st) == 0)
+        return 0;
+    // The root and the mount points (/rom, /sd) may not stat; they are
+    // directories when they open as one.
+    int saved = errno;
+    DIR *dir = opendir(full);
+    if (dir == NULL) {
+        errno = saved;
+        return -1;
+    }
+    closedir(dir);
+    memset(st, 0, sizeof *st);
+    st->st_mode = S_IFDIR | 0555;
+    return 0;
+}
+
+// No permissions yet: whatever exists may be read, written and run (a
+// write to /rom still fails, with EROFS).
+int proc_access(const char *path, int mode)
+{
+    if (mode & ~(R_OK | W_OK | X_OK))
+        return fail(-EINVAL);
+    struct stat st;
+    return proc_stat(path, &st);
 }
 
 void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left, bool forced)

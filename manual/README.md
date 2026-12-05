@@ -6,6 +6,7 @@ docs in [doc/](../doc/design.md).
 - [The serial terminal](terminal.md): connecting to the computer and typing
   commands.
 - [kshell](kshell.md): the built-in monitor and its commands.
+- [The shell](shell.md): `sh`, for running programs, pipes and redirections.
 - [Lua](lua.md): the Lua scripting language.
 
 System documentation (snapshots, updated only on request):

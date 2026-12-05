@@ -28,13 +28,14 @@ static const char *TAG = "proc";
 #define PRIORITY   (tskIDLE_PRIORITY + 1)   // same as the boot task
 #define KILL_WAIT  pdMS_TO_TICKS(2000)      // time to stop by itself before force
 #define KILL_POLL  pdMS_TO_TICKS(20)
+#define WAIT_STEP  pdMS_TO_TICKS(100)      // waitpid checks for a kill this often
 
 // What the table keeps per slot beyond the plain record.
 typedef struct {
     proc_main_t entry;
     size_t stack_size;   // bytes
-    StaticSemaphore_t ended_buf;
-    SemaphoreHandle_t ended;   // given when the process ends; proc_wait() takes it
+    StaticSemaphore_t child_ended_buf;
+    SemaphoreHandle_t child_ended;   // given when one of its children ends (proc_waitpid)
 } proc_os_t;
 
 static proc_table_t table;
@@ -74,6 +75,11 @@ void proc_unlock(void)
     give();
 }
 
+bool proc_group_exists_locked(int pgid)
+{
+    return proc_table_group_exists(&table, pgid);
+}
+
 // proc_self() for callers holding the lock.
 static int self_locked(void)
 {
@@ -89,11 +95,11 @@ static int log_to_console(const char *fmt, va_list args)
 }
 
 // Ctrl-C on a TTY, called from its input task.
-static void interrupt_foreground(int pid)
+static void interrupt_foreground(int pgid)
 {
-    int err = proc_kill(pid, PROC_EXIT_INTERRUPTED);
-    if (err != 0 && err != -ESRCH)   // -ESRCH: it had just ended
-        ESP_LOGE(TAG, "Ctrl-C: interrupting %d: %s", pid, strerror(-err));
+    int err = proc_kill_group(pgid, PROC_EXIT_INTERRUPTED);
+    if (err != 0 && err != -ESRCH)   // -ESRCH: they had just ended
+        ESP_LOGE(TAG, "Ctrl-C: interrupting group %d: %s", pgid, strerror(-err));
 }
 
 void proc_init(void)
@@ -110,9 +116,9 @@ static void finish(proc_rec_t *rec, proc_state_t state, int code)
 {
     ESP_LOGI(TAG, "%d %s %s (exit %d)", rec->info.pid, rec->info.name,
              state == PROC_KILLED ? "killed" : "ended", code);
-    proc_os_t *o = os_of(rec);
-    if (!proc_table_end(&table, rec, state, code))
-        xSemaphoreGive(o->ended);
+    proc_rec_t *parent = proc_table_find(&table, rec->info.parent);
+    if (!proc_table_end(&table, rec, state, code) && parent != NULL)
+        xSemaphoreGive(os_of(parent)->child_ended);
 }
 
 // The calling process ends: free what it left, close its streams and fds,
@@ -240,7 +246,7 @@ static int stdio_files(const int stdio[3], tty_t *tty, file_t *files[3])
 // fails, and it is freed along with the process's slot.
 static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
                  size_t stack_size, int argc, char *const argv[], tty_t *tty,
-                 const int stdio[3])
+                 const int stdio[3], int pgid)
 {
     if (entry == NULL || (stdio == NULL && tty == NULL)) {
         loader_free(image);
@@ -251,7 +257,7 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     int err = stdio_files(stdio, tty, files);
     proc_rec_t *rec;
     if (err == 0) {
-        err = proc_table_add(&table, name, self_locked(), argc, argv, &rec);
+        err = proc_table_add(&table, name, self_locked(), argc, argv, pgid, &rec);
         if (err != 0)
             for (int i = 0; i < 3; i++)
                 file_close(files[i]);   // quick: a terminal, or the caller still holds it
@@ -265,10 +271,13 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     rec->image = image;
     rec->image_free = free_image;
     rec->image_size = image != NULL ? loader_image_size(image) : 0;
+    rec->environ_var = image != NULL ? loader_environ(image) : NULL;
+    if (rec->environ_var != NULL)
+        *rec->environ_var = rec->env;
     proc_os_t *o = os_of(rec);
     o->entry = entry;
     o->stack_size = stack_size;
-    o->ended = xSemaphoreCreateBinaryStatic(&o->ended_buf);
+    o->child_ended = xSemaphoreCreateBinaryStatic(&o->child_ended_buf);
     if (!proc_stdio_open(rec, files)) {
         proc_table_free(rec);
         give();
@@ -292,19 +301,20 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     }
     rec->task = task;
     int pid = rec->info.pid;
-    ESP_LOGI(TAG, "%d %s started by %d", pid, rec->info.name, rec->info.parent);
+    ESP_LOGI(TAG, "%d %s started by %d, group %d", pid, rec->info.name, rec->info.parent,
+             rec->info.pgid);
     give();
     return pid;
 }
 
 int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[],
-               tty_t *tty, const int stdio[3])
+               tty_t *tty, const int stdio[3], int pgid)
 {
-    return spawn(name, entry, NULL, STACK_SIZE, argc, argv, tty, stdio);
+    return spawn(name, entry, NULL, STACK_SIZE, argc, argv, tty, stdio, pgid);
 }
 
 int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
-                    const int stdio[3])
+                    const int stdio[3], int pgid)
 {
     if (path == NULL || (stdio == NULL && tty == NULL))
         return -EINVAL;
@@ -326,7 +336,7 @@ int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
         stack_size = STACK_SIZE;
     const char *slash = strrchr(path, '/');
     return spawn(slash != NULL ? slash + 1 : path, entry, image, stack_size, argc, argv,
-                 tty, stdio);
+                 tty, stdio, pgid);
 }
 
 int proc_self(void)
@@ -337,28 +347,49 @@ int proc_self(void)
     return pid;
 }
 
+int proc_waitpid(int pid, int *exit_code, bool nohang)
+{
+    if (pid == 0 || pid < -1)
+        return -EINVAL;   // waiting by group: not supported
+    take();
+    for (;;) {
+        // The kernel's children are freed when they end, so it cannot wait.
+        proc_rec_t *self = current();
+        bool found = false;
+        proc_rec_t *child = self != NULL
+            ? proc_table_ended_child(&table, self->info.pid, pid, &found) : NULL;
+        if (!found) {
+            give();
+            return -ECHILD;
+        }
+        if (child != NULL) {
+            int child_pid = child->info.pid;
+            if (exit_code != NULL)
+                *exit_code = child->info.exit_code;
+            proc_table_free(child);
+            give();
+            return child_pid;
+        }
+        if (nohang) {
+            give();
+            return 0;
+        }
+        // finish() gives it when a child ends; a give from an earlier end
+        // only costs one more look.
+        SemaphoreHandle_t child_ended = os_of(self)->child_ended;
+        give();
+        xSemaphoreTake(child_ended, WAIT_STEP);
+        proc_io_check();   // ends the caller here if it was killed
+        take();
+    }
+}
+
 int proc_wait(int pid, int *exit_code)
 {
-    take();
-    // The kernel's children are freed when they end, so it cannot wait.
-    int self = self_locked();
-    proc_rec_t *rec = proc_table_find(&table, pid);
-    if (self == 0 || rec == NULL || rec->info.parent != self) {
-        give();
+    if (pid <= 0)
         return -ECHILD;
-    }
-    SemaphoreHandle_t ended = os_of(rec)->ended;
-    give();
-
-    // Only the parent frees a child it has not waited for, so rec stays ours.
-    xSemaphoreTake(ended, portMAX_DELAY);
-
-    take();
-    if (exit_code != NULL)
-        *exit_code = rec->info.exit_code;
-    proc_table_free(rec);
-    give();
-    return 0;
+    int got = proc_waitpid(pid, exit_code, false);
+    return got > 0 ? 0 : got;
 }
 
 // Stop rec's task where it stands. Its memory is freed and its standard
@@ -377,6 +408,51 @@ static void force_stop(proc_rec_t *rec, proc_leftovers_t *left)
     finish(rec, PROC_KILLED, rec->kill_code);
 }
 
+// Ask rec to stop with exit_code; the first request's code stays. Called
+// with the lock held.
+static void ask_stop(proc_rec_t *rec, int exit_code)
+{
+    ESP_LOGI(TAG, "kill %d %s (exit %d)", rec->info.pid, rec->info.name, exit_code);
+    if (!rec->kill_asked) {
+        rec->kill_asked = true;
+        rec->kill_code = exit_code;
+    }
+}
+
+static bool running_locked(int pid)
+{
+    proc_rec_t *rec = proc_table_find(&table, pid);
+    return rec != NULL && rec->info.state == PROC_RUNNING;
+}
+
+// Wait for the processes in pids, asked to stop, to stop by themselves,
+// then stop the rest by force. Called without the lock.
+static void stop_all(const int *pids, size_t count)
+{
+    // Each stops at its next terminal or pipe read or write (proc_io_check).
+    // pids are looked up again each time: a slot may be freed and reused
+    // meanwhile.
+    for (TickType_t waited = 0; waited < KILL_WAIT; waited += KILL_POLL) {
+        vTaskDelay(KILL_POLL);
+        bool any = false;
+        take();
+        for (size_t i = 0; i < count && !any; i++)
+            any = running_locked(pids[i]);
+        give();
+        if (!any)
+            return;
+    }
+    for (size_t i = 0; i < count; i++) {
+        proc_leftovers_t left = { 0 };
+        take();
+        proc_rec_t *rec = proc_table_find(&table, pids[i]);
+        if (rec != NULL && rec->info.state == PROC_RUNNING && !rec->exiting)
+            force_stop(rec, &left);
+        give();
+        proc_close_leftovers(&left);
+    }
+}
+
 int proc_kill(int pid, int exit_code)
 {
     take();
@@ -389,32 +465,31 @@ int proc_kill(int pid, int exit_code)
         give();
         return -ESRCH;
     }
-    ESP_LOGI(TAG, "kill %d %s (exit %d)", pid, rec->info.name, exit_code);
-    if (!rec->kill_asked) {
-        rec->kill_asked = true;
-        rec->kill_code = exit_code;
-    }
+    ask_stop(rec, exit_code);
     give();
+    stop_all(&pid, 1);
+    return 0;
+}
 
-    // It stops at its next terminal or pipe read or write (proc_io_check). The pid
-    // is checked again each time: the slot may be freed and reused meanwhile.
-    for (TickType_t waited = 0; waited < KILL_WAIT; waited += KILL_POLL) {
-        vTaskDelay(KILL_POLL);
-        take();
-        rec = proc_table_find(&table, pid);
-        bool running = rec != NULL && rec->info.state == PROC_RUNNING;
-        give();
-        if (!running)
-            return 0;
-    }
-
-    proc_leftovers_t left = { 0 };
+int proc_kill_group(int pgid, int exit_code)
+{
+    int pids[PROC_MAX];
+    size_t count = 0;
     take();
-    rec = proc_table_find(&table, pid);
-    if (rec != NULL && rec->info.state == PROC_RUNNING && !rec->exiting)
-        force_stop(rec, &left);
+    int self = self_locked();
+    for (size_t i = 0; i < PROC_MAX; i++) {
+        proc_rec_t *rec = &table.recs[i];
+        if (rec->used && rec->info.state == PROC_RUNNING && rec->info.pgid == pgid
+            && rec->info.pid != self) {
+            ask_stop(rec, exit_code);
+            pids[count++] = rec->info.pid;
+        }
+    }
     give();
-    proc_close_leftovers(&left);
+    if (count == 0)
+        return -ESRCH;
+    // All were asked first, so they stop together, not one after another.
+    stop_all(pids, count);
     return 0;
 }
 

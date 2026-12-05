@@ -56,7 +56,9 @@ void kshell_run_program(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "%s: path too long (at most %d characters)\n", argv[0], PATH_SIZE - 1);
         return;
     }
-    int pid = proc_spawn_file(path, argc, argv, tty, NULL);
+    // Each program in its own group, named after its pid: Ctrl-C stops that
+    // group (and what the program started in it), never kshell.
+    int pid = proc_spawn_file(path, argc, argv, tty, NULL, PROC_PGID_NEW);
     if (pid < 0) {
         print_spawn_error(tty, argv[0], pid);
         return;
@@ -70,7 +72,7 @@ void kshell_run_program(tty_t *tty, int argc, char **argv)
     // echoed, and Ctrl-C stops it. kshell edits its own lines in raw mode.
     unsigned mode = tty_get_mode(tty);
     tty_set_mode(tty, TTY_DEFAULT_MODE);
-    tty_set_foreground(tty, pid);
+    tty_set_foreground(tty, pid);   // its group
     int code;
     int err = proc_wait(pid, &code);
     tty_set_foreground(tty, 0);

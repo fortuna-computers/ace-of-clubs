@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 
 #include "proc_table.h"
@@ -20,6 +21,10 @@ typedef struct tty tty_t;
 // kernel task). Every call needs a proc_unlock().
 proc_rec_t *proc_lock_self(void);
 void proc_unlock(void);
+
+// proc.c: whether a process (zombies included) is in group pgid. Called with the lock
+// held.
+bool proc_group_exists_locked(int pgid);
 
 // proc.c, called before every terminal and pipe read and write
 // (file_set_wait_check).
@@ -87,6 +92,21 @@ int proc_libc_chdir(const char *path);
 char *proc_libc_getcwd(char *buf, size_t size);
 int proc_remove(const char *path);
 int proc_rename(const char *from, const char *to);
+int proc_stat(const char *path, struct stat *st);
+int proc_access(const char *path, int mode);
+
+// Starting and waiting for processes (proc_spawn.c). The posix_spawn
+// family's types are newlib's opaque pointers, declared in <spawn.h>.
+pid_t proc_libc_waitpid(pid_t pid, int *status, int options);
+pid_t proc_getpid(void);
+int proc_tcsetpgrp(int fd, pid_t pgid);
+pid_t proc_tcgetpgrp(int fd);
+
+// The environment (proc_libc.c), the calling process's own.
+char *proc_getenv(const char *name);
+int proc_setenv(const char *name, const char *value, int overwrite);
+int proc_unsetenv(const char *name);
+int proc_putenv(char *string);
 
 // stdio streams on fds (proc_stream.c).
 FILE *proc_fopen(const char *path, const char *mode);

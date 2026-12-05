@@ -45,19 +45,7 @@
 - Lua 5.5.1 (`src/rom/lua/`, upstream sources copied unchanged; see `doc/modules/apps/interpreter.md`, `manual/lua.md`): `/rom/lua` runs the REPL, scripts with arguments, `-e`; all standard libraries; `require` of `.lua` files. Kernel work for it: newlib functions added to `symbols.txt`, with kernel versions where newlib's would hit the whole chip (`proc_libc.c`: `abort`, `setlocale`, `signal`, `system`, `tmpfile`, `tmpnam`; `freopen` tracked); stdin reads flush the process's stdout (prompts show). Programs declare their stack size in the ELF file (`-z stack-size`, `PT_GNU_STACK`; `loader_stack.c`, `loader_stack_size()`): default 8 KB, up to 16 KB in internal RAM, larger in PSRAM, at most 1 MB; `rom.cmake` sets `program_stack_size_lua 65536`; Lua's `LUAI_MAXCCALLS` is 80 so deep C recursion is a Lua error, not a halted chip. Every process logs its stack high-water mark when it ends. Build: programs link a libgcc copy without `.eh_frame` (GNU ld 2.45 crashes on it) and with `-Bsymbolic`. Host tests pass; checked on the board (REPL, math, strings, 100k-element table, os.date, files and `require` on /sd, script arguments and input, exit codes, stubs, deep-recursion errors at 48.6 KB peak, Ctrl-C on a busy loop with a PSRAM stack, a file left open closed by the kernel, `hello`/`upper` unchanged). PSRAM stack measured no slower than internal RAM.
 
 ## Next
-- TTY: end of file (Ctrl-D) in canonical mode; today no program can see end of input from the terminal (Lua's REPL is left with `os.exit()`).
-- kshell: quoted arguments (`lua -e "print(1)"` is split at the spaces); finding programs in `/rom` from any directory (a search path).
-- Per-process current directory, so programs take relative paths (`lua t.lua`, Lua's `./?.lua`).
-- Report the ld `.eh_frame` crash to Espressif (`doc/modules/kernel/loader.md`).
-- Check `gpu` on the board: loopback jumper GPIO 11→13 with BUSY (18) to GND (`gpu send` returns what it sent), then the real card (`gpu send f3 2a ff ff` → `2A` back; `gpu demo`).
-- Graphics card protocol module on top of `gpu` (info query, events, drawing commands); VSync pin still to assign (free: GPIO 1, 38, 39, 47).
-- Audio: the Lonely Binary I2S kit is on order (wiring in DECISIONS.md and `doc/modules/kernel/drivers.md`). When it arrives: wire it, check the amp's L/R pad, then write the I2S driver and design the audio API for programs (including speaker on/off).
-- NTP over Wi-Fi to correct the DS1307's drift (optional).
+- The roadmap is in `doc/TASKS.md`. Current milestone: **1 (housekeeping)**, then 2 (process environment).
+
+## Notes
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
-- Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.
-- Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
-- Processes, next: per-process fd table (with exporting `open`/`read`/`write`); threads; OS calls in `symbols.txt` (none yet besides `exit`).
-- Future: shared libraries for programs (`doc/modules/kernel/loader.md`, open questions).
-- elf_loader: report the `.text` rounding bug upstream (`doc/modules/kernel/loader.md`).
-- kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).
-- Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

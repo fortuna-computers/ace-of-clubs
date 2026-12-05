@@ -13,6 +13,7 @@ Project-specific notes on the agreement:
 ## Documentation map
 
 - `doc/STATUS.md`: what's done and what's next. Read it at session start.
+- `doc/TASKS.md`: the roadmap (numbered milestones and dependencies). Read the current milestone's section when picking work.
 - `doc/DECISIONS.md`: settled decisions. Check it before reopening a topic.
 - `doc/design.md`: overall design and the **module index**.
 - `doc/modules/kernel/*.md`, `doc/modules/apps/*.md`: one file per module, with its details and open design questions.

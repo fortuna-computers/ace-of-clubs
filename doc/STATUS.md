@@ -55,7 +55,7 @@
 - System documentation (on-demand snapshots, as of `36a5f4c`): `manual/programming.md` (program writers) and `manual/kernel.md` (kernel internals and module APIs).
 
 ## Next
-- The roadmap is in `doc/TASKS.md`. Current milestone: **2 (process environment)**: 2.5 (`stat`, `opendir`/`readdir`, `errno`) next, then 3 (shell; 3.2 designs the program-facing spawn/wait and Ctrl-C for pipelines); 1.5 and 1.6 remain open in milestone 1. kshell is frozen (see DECISIONS 2026-12-05).
+- The roadmap is in `doc/TASKS.md`. Current milestone: **2 (process environment)**: 2.5 (audit sbase's ABI needs) next, then 2.6 (`stat`, `opendir`/`readdir`, `errno`), then 3 (shell; 3.2 designs the program-facing spawn/wait and Ctrl-C for pipelines); 1.5 and 1.6 remain open in milestone 1. kshell is frozen (see DECISIONS 2026-12-05).
 
 ## Notes
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.

@@ -1,5 +1,5 @@
 // Debug input: bytes typed on the debug console (native USB-Serial-JTAG,
-// the "USB" port) are fed to a TTY as if typed on its own terminal. With
+// the "USB" port) are fed to the shown TTY as if typed on the terminal. With
 // the mirror on, the TTY's replies come back on the same port, so kshell can
 // be driven from the host (automated testing) without the UART.
 // CONFIG_TTY_USB_INPUT turns it on.
@@ -18,16 +18,16 @@ static const char *TAG = "tty_usb";
 
 static void rx_task(void *arg)
 {
-    tty_t *tty = arg;
+    (void)arg;
     char buf[RX_CHUNK];
     for (;;) {
         int n = usb_serial_jtag_read_bytes(buf, sizeof buf, portMAX_DELAY);
         if (n > 0)
-            tty_input(tty, buf, (size_t)n);
+            tty_input(buf, (size_t)n);
     }
 }
 
-esp_err_t tty_usb_input_start(tty_t *tty)
+esp_err_t tty_usb_input_start(void)
 {
     // Reading needs the driver; the console (logs, printf) then has to go
     // through it too, or both would touch the hardware FIFO.
@@ -38,10 +38,10 @@ esp_err_t tty_usb_input_start(tty_t *tty)
         return err;
     }
     usb_serial_jtag_vfs_use_driver();
-    if (xTaskCreate(rx_task, "tty_usb_rx", RX_TASK_STACK, tty, RX_TASK_PRIO, NULL) != pdPASS) {
+    if (xTaskCreate(rx_task, "tty_usb_rx", RX_TASK_STACK, NULL, RX_TASK_PRIO, NULL) != pdPASS) {
         ESP_LOGE(TAG, "cannot create the RX task");
         return ESP_ERR_NO_MEM;
     }
-    ESP_LOGI(TAG, "debug USB input goes to tty%d", TTY_UART);
+    ESP_LOGI(TAG, "debug USB input goes to the shown TTY");
     return ESP_OK;
 }

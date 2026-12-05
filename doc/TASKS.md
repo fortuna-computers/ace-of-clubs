@@ -64,8 +64,8 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
 - [ ] 3.4 Text editor (nano-sized, terminal). Seed of the IDE (9.4).
 - [ ] 3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2).
 - [ ] 3.6 Move kshell's file commands to coreutils; kshell goes back to being a monitor.
-- [ ] 3.7 `init` replaces kshell as process 1 (kshell runs as process 1 today only so it can wait for its children).
-- [ ] 3.8 Boot runs the shell on the terminal instead of kshell; kshell stays reachable for emergencies (when the shell exits, or a key; settle when reached).
+- [x] 3.7 `init` replaces kshell as process 1 (kshell runs as process 1 today only so it can wait for its children). **Done 2026-12-05: `/rom/init` is pid 1 and runs `sh`; kshell is entered on demand (BOOT button, sh's `kshell`) on its own virtual TTY.**
+- [x] 3.8 Boot runs the shell on the terminal instead of kshell; kshell stays reachable for emergencies (when the shell exits, or a key; settle when reached). **Done with 3.7: init starts a new `sh` when it exits; the BOOT button or sh's `kshell` enters kshell.**
 
 ### 4. Stable OS API v1 → needs 2, 3
 - [ ] 4.1 Review `symbols.txt` together (a separate discussion; also the program build flags, `<ace.h>`, the libc calls with nothing behind them and `clock()`, see OPEN_QUESTIONS), then write it down as a documented, versioned ABI (`doc/modules/kernel/syscalls.md`).

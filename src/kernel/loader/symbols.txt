@@ -226,3 +226,4 @@ localeconv
 
 # ace.h (the system's own calls)
 malloc_fast        proc_malloc_fast
+ace_kshell         kshell_enter

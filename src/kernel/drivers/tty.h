@@ -6,15 +6,20 @@
 // line itself and read() returns whole lines; in raw mode bytes pass through.
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <sys/types.h>
 
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 
-// TTY numbers.
-#define TTY_UART  0   // serial terminal on UART0, the DevKit's "UART" port
-#define TTY_COUNT 1
+// TTY numbers. Both are virtual terminals on the one serial terminal, UART0
+// (the DevKit's "UART" port), like Linux's Alt-F1/F2 consoles: the UART shows
+// one at a time (tty_show). Keys go to the shown TTY; the hidden one's
+// writes wait until it is shown again.
+#define TTY_UART   0   // the everyday terminal (init, sh); shown at boot
+#define TTY_KSHELL 1   // kshell's own, shown while kshell runs
+#define TTY_COUNT  2
 
 // Mode flags for tty_set_mode().
 #define TTY_CANONICAL (1u << 0)   // line editing; read() returns whole lines
@@ -41,8 +46,21 @@ tty_t *tty_get(int number);
 // TTY_TIMEOUT when the timeout ran out.
 ssize_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout);
 
-// Write len bytes. '\n' is sent as "\r\n". Returns len.
+// Write len bytes. '\n' is sent as "\r\n". Returns len. While tty is
+// hidden (tty_show) it waits until it is shown again.
 size_t tty_write(tty_t *tty, const char *buf, size_t len);
+
+// Show tty on the serial terminal: typed keys go to it from now on, and its
+// writes go out. The TTY shown before keeps its input and its state (mode,
+// foreground group); its writes wait. Nothing is redrawn: what the screen
+// shows is up to the TTYs' users.
+void tty_show(tty_t *tty);
+
+// Whether tty is the one shown.
+bool tty_is_shown(tty_t *tty);
+
+// Wait until tty is shown, at most timeout ticks. Returns whether it is.
+bool tty_wait_shown(tty_t *tty, TickType_t timeout);
 
 // Change the mode (TTY_* flags). Switching canonical mode off hands any
 // half-typed line to readers as it is. ESP_ERR_INVALID_ARG on unknown flags.

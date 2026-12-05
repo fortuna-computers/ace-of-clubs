@@ -7,7 +7,7 @@
 #include "drivers/tty.h"
 #include "freertos/FreeRTOS.h"
 
-// How often a waiting read asks the check again.
+// How often a waiting read or write asks the check again.
 #define READ_POLL pdMS_TO_TICKS(100)
 
 static ssize_t tty_file_read(file_t *f, void *buf, size_t len)
@@ -29,10 +29,17 @@ static ssize_t tty_file_read(file_t *f, void *buf, size_t len)
     }
 }
 
+// A hidden TTY (tty_show) holds writes back; wait in steps, like a read,
+// so a process asked to stop while kshell has the screen is noticed.
 static ssize_t tty_file_write(file_t *f, const void *buf, size_t len)
 {
-    if (file_wait_go_on())
-        tty_write(f->u.tty, buf, len);
+    for (;;) {
+        if (!file_wait_go_on())
+            return (ssize_t)len;
+        if (tty_wait_shown(f->u.tty, READ_POLL))
+            break;
+    }
+    tty_write(f->u.tty, buf, len);
     return (ssize_t)len;
 }
 

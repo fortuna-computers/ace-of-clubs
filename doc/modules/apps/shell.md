@@ -3,7 +3,7 @@
 Built-in application: `sh`, in `/rom` (`src/rom/sh/`). See [design.md](../../design.md) for the overview.
 
 - It is an ordinary program: it talks to the terminal through its stdin/stdout, and starts programs with `posix_spawn` (no `fork`; DECISIONS 2026-12-05, "Own shell", "Program-facing spawn").
-- For now it is started from kshell (`/rom/sh`); boot runs it in 3.8.
+- `init` (process 1) starts it at boot on the serial terminal and starts a new one whenever it exits (task 3.7/3.8).
 - Roadmap: [kshell](../kernel/kshell.md) first, then this shell on the serial terminal, then the same shell in an xterm-like GUI window.
 
 ## Usage
@@ -19,16 +19,16 @@ Built-in application: `sh`, in `/rom` (`src/rom/sh/`). See [design.md](../../des
 | `a \| b`, `< in`, `> out`, `>> log` | pipes (up to 8 commands) and redirections |
 | `prog &`, `a; b` | background; one after another |
 | `NAME=value`, `$NAME`, `${NAME}`, `$?` | variables (all in the environment); last exit code |
-| `cd [DIR]`, `pwd`, `set`, `unset NAME...`, `jobs`, `exit [CODE]` | built-ins (can't be piped, redirected or backgrounded) |
+| `cd [DIR]`, `pwd`, `set`, `unset NAME...`, `jobs`, `exit [CODE]`, `kshell` (`ace_kshell()`: kshell takes the terminal; its `exit` comes back) | built-ins (can't be piped, redirected or backgrounded) |
 
-Ctrl-C stops the foreground pipeline; at the prompt it does nothing. `exit` or Ctrl-D returns to kshell. `PS1` is the prompt (`\w` current directory, `\$`, `\\`; default `\w$ `).
+Ctrl-C stops the foreground pipeline; at the prompt it does nothing. `exit` or Ctrl-D ends it, and init starts a new one. `PS1` is the prompt (`\w` current directory, `\$`, `\\`; default `\w$ `).
 
 ## Structure
 
 Three steps per line, modeled on xv6's `sh.c`:
 1. **Parse** (`sh_parse.c`): a tokenizer (words, `| < > >> & ;`, quotes, `#` comments) feeding a loop that builds a list of pipelines of commands (`sh_line_t` in `sh.h`). Words stay raw (quotes and `$` kept). Fixed limits: 512-byte lines, 32 words per command, 8 commands per pipeline, 8 pipelines per line.
 2. **Expand** (`sh_expand.c`), right before a pipeline runs, so `X=1; hello $X` sees the new value: `'...'` literal, `"..."` with `$` and `\" \\ \$`, `\c` outside quotes; `$NAME`, `${NAME}`, `$?`. No splitting of values into more words; an unquoted word that expands to nothing is dropped.
-3. **Run** (`sh.c`): built-ins (`cd`, `pwd`, `exit`, `unset`, `set`, `jobs`, in a table) inside the shell; `NAME=value` alone sets an environment variable; anything else is spawned. Each pipeline is a new process group: the first command's spawn creates it (`POSIX_SPAWN_SETPGROUP`, 0), the rest join; pipes and `<`/`>` files are opened by the shell, given to the child with `adddup2`, and closed in the shell right after (or readers would never see end of file). A foreground pipeline gets the terminal (`tcsetpgrp(0, pgid)`) until the shell has waited for all of it; at the prompt no group has it (`tcsetpgrp(0, 0)`), so Ctrl-C stops nothing. `&` jobs are kept in a table of 8 and collected with `waitpid(-1, WNOHANG)` before each prompt.
+3. **Run** (`sh.c`): built-ins (`cd`, `pwd`, `exit`, `unset`, `set`, `jobs`, `kshell`, in a table) inside the shell; `NAME=value` alone sets an environment variable; anything else is spawned. Each pipeline is a new process group: the first command's spawn creates it (`POSIX_SPAWN_SETPGROUP`, 0), the rest join; pipes and `<`/`>` files are opened by the shell, given to the child with `adddup2`, and closed in the shell right after (or readers would never see end of file). A foreground pipeline gets the terminal (`tcsetpgrp(0, pgid)`) until the shell has waited for all of it; at the prompt no group has it (`tcsetpgrp(0, 0)`), so Ctrl-C stops nothing. `&` jobs are kept in a table of 8 and collected with `waitpid(-1, WNOHANG)` before each prompt.
 
 Lookup: a name with `/` is a path; otherwise the current directory first, then each `PATH` directory (DOS order), checked with `stat` (regular files only). Exit codes: 127 not found, 126 found but not runnable, 2 for syntax and usage errors.
 

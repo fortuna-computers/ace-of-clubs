@@ -12,6 +12,7 @@
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "gpu_flow.h"
 
 static const char *TAG = "gpu";
@@ -280,4 +281,19 @@ esp_err_t gpu_set_clock(uint32_t khz)
 uint32_t gpu_clock(void)
 {
     return initialized ? clock_khz : 0;
+}
+
+esp_err_t gpu_terminal_mode(void)
+{
+    esp_err_t err = gpu_resync();
+    if (err != ESP_OK)
+        return err;
+    if (gpu_busy())
+        return ESP_ERR_INVALID_STATE;
+    static const uint8_t mode_terminal[] = { 0x01, 0x00 };   // mode switch: terminal
+    err = gpu_transfer(mode_terminal, NULL, sizeof mode_terminal);
+    if (err != ESP_OK)
+        return err;
+    vTaskDelay(pdMS_TO_TICKS(100));
+    return ESP_OK;
 }

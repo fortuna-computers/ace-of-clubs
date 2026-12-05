@@ -26,7 +26,7 @@ static const tty_backend_t uart_backend = { "UART0", uart_write };
 
 static void rx_task(void *arg)
 {
-    tty_t *tty = arg;
+    (void)arg;
     char buf[RX_CHUNK];
     for (;;) {
         // Block for the first byte, then take whatever else has arrived,
@@ -44,11 +44,11 @@ static void rx_task(void *arg)
             if (m > 0)
                 n += m;
         }
-        tty_input(tty, buf, n);
+        tty_input(buf, n);
     }
 }
 
-esp_err_t tty_uart_start(tty_t *tty)
+esp_err_t tty_uart_start(void)
 {
     const uart_config_t config = {
         .baud_rate = UART_BAUD,
@@ -70,8 +70,8 @@ esp_err_t tty_uart_start(tty_t *tty)
         return err;
     }
 
-    tty_attach(tty, &uart_backend, NULL);
-    if (xTaskCreate(rx_task, "tty_uart_rx", RX_TASK_STACK, tty,
+    tty_attach(&uart_backend, NULL);
+    if (xTaskCreate(rx_task, "tty_uart_rx", RX_TASK_STACK, NULL,
                     RX_TASK_PRIO, NULL) != pdPASS) {
         ESP_LOGE(TAG, "cannot create the RX task");
         return ESP_ERR_NO_MEM;

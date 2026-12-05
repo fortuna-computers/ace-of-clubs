@@ -9,3 +9,9 @@
 // a reserve); fall back to malloc if the speed is not essential. Release the
 // block with free(); realloc() keeps it in internal RAM.
 void *malloc_fast(size_t size);
+
+// Hand the terminal to kshell, the kernel's monitor (as the BOOT button
+// does): it starts on a screen of its own, and its `exit` brings this one
+// back. Returns at once; the caller's next write to the terminal waits
+// until kshell exits. If kshell is running already, nothing happens.
+void ace_kshell(void);

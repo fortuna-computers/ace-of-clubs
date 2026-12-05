@@ -267,6 +267,18 @@ static void cmd_date(tty_t *tty, int argc, char **argv)
     clock_ask(tty);
 }
 
+static bool exit_asked;   // set by exit; kshell_run returns
+
+static void cmd_exit(tty_t *tty, int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        kshell_print(tty, "usage: exit\n");
+        return;
+    }
+    exit_asked = true;
+}
+
 static void cmd_help(tty_t *tty, int argc, char **argv);
 
 // The command table: help is generated from it.
@@ -336,6 +348,8 @@ static const command_t commands[] = {
       "  gpu clock KHZ      set the SPI clock (decimal kHz, e.g. 1200)\n" },
     { "date", "system", cmd_date,
       "  date               show the date and time, and set them\n" },
+    { "exit", "system", cmd_exit,
+      "  exit               leave kshell; the terminal goes back to the shell\n" },
     { "help", "system", cmd_help,
       "  help [NAME]        list the commands, or explain a section or command\n" },
 };
@@ -484,18 +498,25 @@ void kshell_run(tty_t *tty)
         ESP_LOGE(TAG, "could not switch the TTY to raw mode");
 
     static kshell_line_t editor;   // static: the history is too big for the stack
-    kshell_line_init(&editor, echo_to_tty, tty);
+    static bool editor_ready;      // the history stays from one run to the next
+    if (!editor_ready) {
+        kshell_line_init(&editor, echo_to_tty, tty);
+        editor_ready = true;
+    }
 
+    exit_asked = false;
     print_banner(tty);
     print_prompt(tty);
     char line[KSHELL_LINE_MAX + 1];
-    for (;;) {
+    while (!exit_asked) {
         char typed[32];
         ssize_t n = tty_read(tty, typed, sizeof typed, portMAX_DELAY);
         for (ssize_t i = 0; i < n; i++) {
             if (kshell_line_input(&editor, typed[i], line)) {
                 execute(tty, line);
                 kshell_reap_jobs(tty);
+                if (exit_asked)
+                    break;
                 print_prompt(tty);
             }
         }

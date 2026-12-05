@@ -14,6 +14,8 @@
 #include <termios.h>
 #include <unistd.h>
 
+#include <ace.h>
+
 #include "sh.h"
 #include "sh_edit.h"
 
@@ -155,6 +157,18 @@ static int cmd_jobs(int argc, char **argv)
     return 0;
 }
 
+static int cmd_kshell(int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        fprintf(stderr, "usage: kshell   (kshell's exit comes back here)\n");
+        return EXIT_USAGE;
+    }
+    fflush(stdout);
+    ace_kshell();
+    return 0;
+}
+
 static const struct {
     const char *name;
     int (*run)(int argc, char **argv);
@@ -165,6 +179,7 @@ static const struct {
     { "unset", cmd_unset },
     { "set", cmd_set },
     { "jobs", cmd_jobs },
+    { "kshell", cmd_kshell },
 };
 
 static int (*find_builtin(const char *name))(int, char **)

@@ -36,8 +36,10 @@ called once.
 3. `ds1307_init()`, `clock_load()` (or `clock_ask()` if the chip was never set).
 4. `fs_mount_root()`, `fs_mount_rom()`.
 5. `sd_init()`; `fs_mount_sd()` if a card is present.
-6. `proc_init()`, then `proc_spawn("kshell", ...)` as process 1.
-   If that fails, `kshell_run()` runs on the boot task.
+6. `proc_init()`, `kshell_init()` (launcher task and BOOT button; if it
+   fails, `kshell_run()` runs on the boot task), then
+   `proc_spawn_file("/rom/init", ...)` as process 1. If init can't start,
+   `kshell_enter()`.
 
 ## Modules
 
@@ -62,14 +64,17 @@ called once.
 
 An abstract terminal like a Unix TTY, between readers/writers and a backend
 that moves bytes (UART0 now). Canonical mode edits the line and returns
-whole lines; raw mode passes bytes through.
+whole lines; raw mode passes bytes through. The TTYs are virtual terminals
+on the one UART, shown one at a time (`tty_show`), like Linux's Alt-F1/F2
+consoles.
 
 **Constants**
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `TTY_UART` | 0 | Serial terminal on UART0 |
-| `TTY_COUNT` | 1 | Number of TTYs |
+| `TTY_UART` | 0 | Everyday terminal (init, sh); shown at boot |
+| `TTY_KSHELL` | 1 | kshell's own; shown while kshell runs |
+| `TTY_COUNT` | 2 | Number of TTYs |
 | `TTY_CANONICAL` | bit 0 | Line editing; reads return whole lines |
 | `TTY_ECHO` | bit 1 | Echo typed input |
 | `TTY_DEFAULT_MODE` | both | Mode at start |
@@ -91,7 +96,21 @@ Returns bytes read; 0 for end of file (Ctrl-D on an empty line, once per
 Ctrl-D); `TTY_TIMEOUT`.
 
 **`size_t tty_write(tty_t *tty, const char *buf, size_t len)`**
-Write `len` bytes; `\n` goes out as `\r\n`. Returns `len`.
+Write `len` bytes; `\n` goes out as `\r\n`. Returns `len`. While `tty` is
+hidden it waits until it is shown again.
+
+**`void tty_show(tty_t *tty)`**
+Show `tty` on the serial terminal: typed keys go to it, its writes go out.
+The TTY shown before keeps its input and state (mode, foreground group);
+its writes wait. Nothing is redrawn.
+
+**`bool tty_is_shown(tty_t *tty)`**
+Whether `tty` is the one shown.
+
+**`bool tty_wait_shown(tty_t *tty, TickType_t timeout)`**
+Wait until `tty` is shown, at most `timeout` ticks. Returns whether it is.
+(`file_tty.c` waits in 100 ms steps, so a process stopped while hidden is
+noticed.)
 
 **`void tty_set_timing(tty_t *tty, unsigned vmin, unsigned vtime)`** /
 **`void tty_get_timing(const tty_t *tty, unsigned *vmin, unsigned *vtime)`**
@@ -181,6 +200,13 @@ and waits for a new opcode.
 **`esp_err_t gpu_set_clock(uint32_t khz)`** / **`uint32_t gpu_clock(void)`**
 Set the SPI clock (`ESP_ERR_INVALID_ARG` outside 100–80000 kHz) / read the
 clock in use (the nearest the chip makes; 0 before `gpu_init`).
+
+**`esp_err_t gpu_terminal_mode(void)`**
+Put the card in terminal mode (it shows the UART terminal): resync, send the
+mode switch (`01 00`), then wait 100 ms for its terminal to start. Used at
+boot and by `kshell_enter`. `ESP_ERR_INVALID_STATE` when BUSY stays high
+after the resync (no card), or `gpu_transfer`'s errors. Moves to the gpu
+protocol module in task 9.0.1.
 
 ---
 
@@ -545,6 +571,21 @@ Where the last character of valid UTF-8 `text[0..len)` starts; 0 if empty.
 
 ## kshell: kernel shell (`kshell.h`)
 
+Not started at boot: entered on demand, on its own TTY (`TTY_KSHELL`).
+
+**`esp_err_t kshell_init(void)`**
+Start the launcher task that brings kshell up on request, and make the BOOT
+button (GPIO 0, falling edge) such a request. Once at boot, after
+`proc_init`. A button that can't be set up is logged, not an error;
+`ESP_ERR_NO_MEM` when the task can't be created.
+
+**`void kshell_enter(void)`**
+Switch the graphics card to terminal mode, start kshell as a process (parent:
+the kernel) on `TTY_KSHELL`, and show that TTY. Nothing if kshell is
+running already. Returns at once; any task. Exported to programs as
+`ace_kshell()` (`<ace.h>`).
+
 **`void kshell_run(tty_t *tty)`**
-Print the banner, then read and run commands from `tty` forever. Needs only
-the TTY. Normally run as process 1; boot falls back to calling it directly.
+Print the banner, then read and run commands from `tty` until `exit`. The
+history and current directory stay for the next run. Boot calls it directly
+only if `kshell_init` failed.

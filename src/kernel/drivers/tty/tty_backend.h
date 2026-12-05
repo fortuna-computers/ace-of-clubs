@@ -12,15 +12,17 @@ typedef struct {
     void (*write)(void *dev, const char *bytes, size_t len);
 } tty_backend_t;
 
-// Connect a backend to a TTY. Output written before this is dropped.
-void tty_attach(tty_t *tty, const tty_backend_t *backend, void *dev);
+// Connect a backend to every TTY (they all share the one terminal).
+// Output written before this is dropped.
+void tty_attach(const tty_backend_t *backend, void *dev);
 
-// Called by the backend, from a task, with bytes typed on the terminal.
-void tty_input(tty_t *tty, const char *bytes, size_t len);
+// Called by the backend, from a task, with bytes typed on the terminal:
+// they go to the TTY shown (tty_show).
+void tty_input(const char *bytes, size_t len);
 
 // Backends.
-esp_err_t tty_uart_start(tty_t *tty);
+esp_err_t tty_uart_start(void);
 
 // Debug input (CONFIG_TTY_USB_INPUT): feed bytes from the debug USB port
-// to tty, as if typed on its terminal.
-esp_err_t tty_usb_input_start(tty_t *tty);
+// to the shown TTY, as if typed on the terminal.
+esp_err_t tty_usb_input_start(void);

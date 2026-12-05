@@ -9,7 +9,7 @@
 #define PATH_MAX_SH 256
 
 // The built-ins of sh.c, which are not files.
-static const char *const builtins[] = { "cd", "pwd", "exit", "unset", "set", "jobs", NULL };
+static const char *const builtins[] = { "cd", "pwd", "exit", "unset", "set", "jobs", "kshell", NULL };
 
 static int is_separator(char c)
 {

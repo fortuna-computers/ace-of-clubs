@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "freertos/event_groups.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
@@ -33,6 +34,13 @@ struct tty {
 
 static tty_t ttys[TTY_COUNT];
 static bool initialized;
+
+// The TTY the terminal shows. It changes under the lock of the TTY that was
+// shown, so a write in progress finishes before the switch. shown_bits has
+// the shown TTY's bit set (1 << number), for writers waiting their turn.
+static tty_t *shown;
+static EventGroupHandle_t shown_bits;
+static SemaphoreHandle_t show_lock;   // one tty_show at a time
 static tty_interrupt_handler_t interrupt_handler;
 
 #define MIRROR_CHUNK 64   // input bytes per log line
@@ -154,12 +162,20 @@ esp_err_t tty_init(void)
         if (err != ESP_OK)
             return err;
     }
+    shown_bits = xEventGroupCreate();
+    show_lock = xSemaphoreCreateMutex();
+    if (!shown_bits || !show_lock) {
+        ESP_LOGE(TAG, "out of memory for the shown-TTY state");
+        return ESP_ERR_NO_MEM;
+    }
+    shown = &ttys[TTY_UART];
+    xEventGroupSetBits(shown_bits, 1u << TTY_UART);
     initialized = true;
-    esp_err_t err = tty_uart_start(&ttys[TTY_UART]);
+    esp_err_t err = tty_uart_start();
 #if CONFIG_TTY_USB_INPUT
     // A debug aid: the UART terminal keeps working without it.
     if (err == ESP_OK)
-        tty_usb_input_start(&ttys[TTY_UART]);
+        tty_usb_input_start();
 #endif
     return err;
 }
@@ -177,18 +193,34 @@ tty_t *tty_get(int number)
     return &ttys[number];
 }
 
-void tty_attach(tty_t *tty, const tty_backend_t *backend, void *dev)
+void tty_attach(const tty_backend_t *backend, void *dev)
 {
-    xSemaphoreTake(tty->lock, portMAX_DELAY);
-    tty->backend = backend;
-    tty->dev = dev;
-    xSemaphoreGive(tty->lock);
-    ESP_LOGI(TAG, "tty%d on %s", tty->number, backend->name);
+    for (int i = 0; i < TTY_COUNT; i++) {
+        tty_t *tty = &ttys[i];
+        xSemaphoreTake(tty->lock, portMAX_DELAY);
+        tty->backend = backend;
+        tty->dev = dev;
+        xSemaphoreGive(tty->lock);
+    }
+    ESP_LOGI(TAG, "tty0..tty%d on %s", TTY_COUNT - 1, backend->name);
 }
 
-void tty_input(tty_t *tty, const char *bytes, size_t len)
+// Lock the shown TTY and return it. Rechecked under its lock: a switch
+// may have happened while waiting for it.
+static tty_t *lock_shown(void)
 {
-    xSemaphoreTake(tty->lock, portMAX_DELAY);
+    for (;;) {
+        tty_t *tty = shown;
+        xSemaphoreTake(tty->lock, portMAX_DELAY);
+        if (tty == shown)
+            return tty;
+        xSemaphoreGive(tty->lock);
+    }
+}
+
+void tty_input(const char *bytes, size_t len)
+{
+    tty_t *tty = lock_shown();
     mirror_input(tty, bytes, len);
     for (size_t i = 0; i < len; i++) {
         tty_ldisc_input(&tty->ldisc, bytes[i]);
@@ -249,7 +281,13 @@ size_t tty_write(tty_t *tty, const char *buf, size_t len)
     // large writes instead of many small ones.
     char chunk[WRITE_CHUNK];
     size_t used = 0;
-    xSemaphoreTake(tty->lock, portMAX_DELAY);
+    for (;;) {
+        xSemaphoreTake(tty->lock, portMAX_DELAY);
+        if (tty == shown)
+            break;
+        xSemaphoreGive(tty->lock);
+        tty_wait_shown(tty, portMAX_DELAY);
+    }
     for (size_t i = 0; i < len; i++) {
         if (used + 2 > sizeof chunk) {
             backend_write(tty, chunk, used);
@@ -262,6 +300,33 @@ size_t tty_write(tty_t *tty, const char *buf, size_t len)
     backend_write(tty, chunk, used);
     xSemaphoreGive(tty->lock);
     return len;
+}
+
+void tty_show(tty_t *tty)
+{
+    xSemaphoreTake(show_lock, portMAX_DELAY);
+    tty_t *old = shown;
+    if (old != tty) {
+        xSemaphoreTake(old->lock, portMAX_DELAY);
+        mirror_flush(old);
+        shown = tty;
+        xEventGroupClearBits(shown_bits, 1u << old->number);
+        xEventGroupSetBits(shown_bits, 1u << tty->number);
+        xSemaphoreGive(old->lock);
+        ESP_LOGI(TAG, "tty%d shown (was tty%d)", tty->number, old->number);
+    }
+    xSemaphoreGive(show_lock);
+}
+
+bool tty_is_shown(tty_t *tty)
+{
+    return shown == tty;
+}
+
+bool tty_wait_shown(tty_t *tty, TickType_t timeout)
+{
+    EventBits_t bit = 1u << tty->number;
+    return (xEventGroupWaitBits(shown_bits, bit, pdFALSE, pdTRUE, timeout) & bit) != 0;
 }
 
 esp_err_t tty_set_mode(tty_t *tty, unsigned mode)

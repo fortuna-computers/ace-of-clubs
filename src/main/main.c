@@ -20,35 +20,16 @@ static void say(tty_t *tty, const char *text)
 
 static const char *TAG = "boot";
 
+#define INIT_PATH "/rom/init"
+
 // The graphics card shows the UART terminal only in terminal mode, but it
-// may still be in graphics mode (left there by a program, or started that
-// way). Drop any half command it holds, then switch it to terminal mode.
-// These protocol bytes move to the gpu protocol module (task 9.0.1).
+// may still be in graphics mode (left there by a program before a reset,
+// or started that way).
 static void card_to_terminal(void)
 {
-    if (gpu_resync() != ESP_OK || gpu_busy()) {
-        ESP_LOGW(TAG, "graphics card busy or missing: not switched to terminal mode");
-        return;
-    }
-    static const uint8_t mode_terminal[] = { 0x01, 0x00 };   // mode switch: terminal
-    esp_err_t err = gpu_transfer(mode_terminal, NULL, sizeof mode_terminal);
-    if (err != ESP_OK) {
+    esp_err_t err = gpu_terminal_mode();
+    if (err != ESP_OK)
         ESP_LOGW(TAG, "graphics card not switched to terminal mode: %s", esp_err_to_name(err));
-        return;
-    }
-    // The card starts its terminal after reading the bytes; text sent over
-    // the UART before that is lost.
-    vTaskDelay(pdMS_TO_TICKS(100));
-}
-
-// kshell runs as process 1, like init on Unix: the programs it starts are
-// its children, so it can wait for them.
-static int kshell_main(int argc, char **argv)
-{
-    (void)argc;
-    (void)argv;
-    kshell_run(tty_get(TTY_UART));
-    return 0;
 }
 
 void app_main(void)
@@ -92,9 +73,20 @@ void app_main(void)
         say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
 
     proc_init();
-    if (proc_spawn("kshell", kshell_main, 0, NULL, tty, NULL, PROC_PGID_INHERIT) < 0) {
-        // kshell needs nothing but the TTY: run it here, without processes.
-        say(tty, "kshell could not start as a process (see the debug console)\n");
+    if (kshell_init() != ESP_OK) {
+        // kshell needs little but the TTY: run it here, without processes.
+        say(tty, "kshell could not be set up (see the debug console)\n");
         kshell_run(tty);
+        return;
+    }
+
+    // init (/rom/init) is process 1: it starts the shell. Without it, the
+    // computer is still usable from kshell.
+    static char *const init_argv[] = { INIT_PATH, NULL };
+    int pid = proc_spawn_file(INIT_PATH, 1, init_argv, tty, NULL, PROC_PGID_INHERIT);
+    if (pid < 0) {
+        ESP_LOGE(TAG, "%s did not start: %s", INIT_PATH, strerror(-pid));
+        say(tty, INIT_PATH " did not start (see the debug console); starting kshell\n");
+        kshell_enter();
     }
 }

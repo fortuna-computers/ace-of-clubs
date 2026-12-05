@@ -56,7 +56,7 @@ static void put_text(cmd_buf_t *b, int x, int y, uint8_t color, const char *text
     put8(b, OP_TEXT);
     put16(b, x);
     put16(b, y);
-    put8(b, FONT_7X14);
+    put16(b, FONT_7X14);   // slot numbers are 16 bits in every command
     put8(b, color);
     put8(b, TRANSPARENT);
     put16(b, (int)len);

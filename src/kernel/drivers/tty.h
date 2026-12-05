@@ -49,6 +49,14 @@ size_t tty_write(tty_t *tty, const char *buf, size_t len);
 esp_err_t tty_set_mode(tty_t *tty, unsigned mode);
 unsigned tty_get_mode(const tty_t *tty);
 
+// How a read behaves outside canonical mode (termios VMIN/VTIME, in tenths
+// of a second): vmin 0 with vtime 0 returns what is queued, even nothing;
+// vmin 0 with a vtime waits that long for the first byte (0 bytes: timeout);
+// otherwise (vmin 1 or more) it waits for at least one byte. The TTY only
+// stores the numbers; file_tty.c does the waiting. Default 1, 0.
+void tty_set_timing(tty_t *tty, unsigned vmin, unsigned vtime);
+void tty_get_timing(const tty_t *tty, unsigned *vmin, unsigned *vtime);
+
 // Ctrl-C. The TTY knows which processes are in the foreground (the ones
 // the user is typing to) only as a process group number; what stopping
 // them means is up to the interrupt handler, which the process module

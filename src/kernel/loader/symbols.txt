@@ -152,6 +152,8 @@ access             proc_access
 getpid             proc_getpid
 tcsetpgrp          proc_tcsetpgrp
 tcgetpgrp          proc_tcgetpgrp
+tcgetattr          proc_tcgetattr
+tcsetattr          proc_tcsetattr
 
 # sys/stat.h
 stat               proc_stat

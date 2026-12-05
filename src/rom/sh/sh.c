@@ -11,9 +11,11 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 
 #include "sh.h"
+#include "sh_edit.h"
 
 #define PATH_MAX_SH     256   // the kernel's longest path, '\0' included
 #define EXIT_CANNOT_RUN 126   // found, but not a program it can run
@@ -544,21 +546,68 @@ static void run_pipeline(const sh_pipeline_t *pl)
 
 // --- The loop ---------------------------------------------------------------
 
-static void show_prompt(void)
+static void prompt_text(char *prompt, size_t size)
 {
     char cwd[PATH_MAX_SH];
     if (getcwd(cwd, sizeof cwd) == NULL)
         strcpy(cwd, "?");
     const char *ps1 = getenv("PS1");
+    sh_prompt(ps1 != NULL ? ps1 : "", cwd, prompt, size);
+}
+
+static void edit_out(void *ctx, const char *text, size_t len)
+{
+    (void)ctx;
+    write(1, text, len);
+}
+
+// Read a line with the line editor: the terminal in raw mode while typing,
+// back to line mode while commands run. False at end of input (Ctrl-D).
+static bool read_line_edited(void)
+{
+    static sh_edit_t ed;
+    static bool ready;
+    if (!ready) {
+        sh_edit_init(&ed, edit_out, NULL);
+        ready = true;
+    }
     char prompt[PATH_MAX_SH + 64];
-    sh_prompt(ps1 != NULL ? ps1 : "", cwd, prompt, sizeof prompt);
-    fputs(prompt, stdout);
+    prompt_text(prompt, sizeof prompt);
+
+    struct termios cooked, raw;
+    tcgetattr(0, &cooked);
+    raw = cooked;
+    raw.c_lflag &= ~(tcflag_t)(ICANON | ECHO);
+    raw.c_cc[VMIN] = 1;
+    raw.c_cc[VTIME] = 0;
+    tcsetattr(0, TCSANOW, &raw);
+
     fflush(stdout);
+    sh_edit_begin(&ed, prompt);
+    sh_edit_result_t r = EDIT_MORE;
+    while (r == EDIT_MORE) {
+        unsigned char c;
+        if (read(0, &c, 1) != 1) {
+            r = EDIT_EOF;
+            break;
+        }
+        r = sh_edit_key(&ed, c);
+    }
+    tcsetattr(0, TCSANOW, &cooked);
+    if (r == EDIT_EOF)
+        return false;
+    size_t len = strlen(ed.line);   // at most SH_LINE_MAX - 2: room for '\n'
+    memcpy(input, ed.line, len);
+    input[len] = '\n';
+    input[len + 1] = '\0';
+    return true;
 }
 
 // Read one line into input. False at end of input (Ctrl-D).
 static bool read_line(void)
 {
+    if (interactive)
+        return read_line_edited();
     if (fgets(input, sizeof input, stdin) == NULL)
         return false;
     size_t len = strlen(input);
@@ -586,8 +635,6 @@ int main(int argc, char **argv)
 
     for (;;) {
         reap_jobs();
-        if (interactive)
-            show_prompt();
         if (!read_line())
             break;
         const char *err = sh_parse(input, &line);

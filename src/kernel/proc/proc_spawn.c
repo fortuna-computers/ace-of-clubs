@@ -231,7 +231,7 @@ pid_t proc_getpid(void)
 }
 
 // The terminal at fd, or NULL with errno set (EBADF, ENOTTY).
-static tty_t *tty_at(int fd, const char *call)
+tty_t *proc_tty_at(int fd, const char *call)
 {
     int err;
     file_t *f = proc_file_at(fd, call, &err);
@@ -249,7 +249,7 @@ static tty_t *tty_at(int fd, const char *call)
 // it while it reads a command, since it cannot ignore Ctrl-C (no signals).
 int proc_tcsetpgrp(int fd, pid_t pgid)
 {
-    tty_t *tty = tty_at(fd, "tcsetpgrp");
+    tty_t *tty = proc_tty_at(fd, "tcsetpgrp");
     if (tty == NULL)
         return -1;
     if (pgid < 0) {
@@ -269,6 +269,6 @@ int proc_tcsetpgrp(int fd, pid_t pgid)
 
 pid_t proc_tcgetpgrp(int fd)
 {
-    tty_t *tty = tty_at(fd, "tcgetpgrp");
+    tty_t *tty = proc_tty_at(fd, "tcgetpgrp");
     return tty != NULL ? tty_get_foreground(tty) : -1;
 }

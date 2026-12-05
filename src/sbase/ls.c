@@ -59,6 +59,7 @@ static char sort = 0;
 static int showdirs;
 
 static void ls(const char *, const struct entry *, int);
+static int usecolor(void); /* ACE PATCH */
 
 static void
 mkent(struct entry *ent, char *path, int dostat, int follow)
@@ -132,6 +133,38 @@ printname(const char *name)
 	}
 }
 
+/* ACE PATCH (doc/modules/apps/coreutils.md): colors when stdout is a
+ * terminal, unless NO_COLOR is set. The file system has no execute bits,
+ * so only directories and links get a color. */
+static int
+usecolor(void)
+{
+	static int known, on;
+
+	if (!known) {
+		on = isatty(1) && !getenv("NO_COLOR");
+		known = 1;
+	}
+	return on;
+}
+
+static void
+printcolored(const char *name, mode_t mode)
+{
+	const char *start = "";
+
+	if (usecolor()) {
+		if (S_ISDIR(mode))
+			start = "\033[1;34m";
+		else if (S_ISLNK(mode))
+			start = "\033[36m";
+	}
+	fputs(start, stdout);
+	printname(name);
+	if (*start)
+		fputs("\033[0m", stdout);
+}
+
 static void
 output(const struct entry *ent)
 {
@@ -145,7 +178,7 @@ output(const struct entry *ent)
 	if (iflag)
 		printf("%lu ", (unsigned long)ent->ino);
 	if (!lflag) {
-		printname(ent->name);
+		printcolored(ent->name, ent->mode);
 		puts(indicator(ent->mode));
 		return;
 	}
@@ -208,7 +241,7 @@ output(const struct entry *ent)
 	else
 		printf("%10lu ", (unsigned long)ent->size);
 	printf("%s ", buf);
-	printname(ent->name);
+	printcolored(ent->name, ent->mode);
 	fputs(indicator(ent->mode), stdout);
 	if (S_ISLNK(ent->mode)) {
 		if ((len = readlink(ent->name, buf, sizeof(buf) - 1)) < 0)
@@ -267,7 +300,7 @@ lsdir(const char *path, const struct entry *dir)
 				continue;
 
 		ents = ereallocarray(ents, ++n, sizeof(*ents));
-		mkent(&ents[n - 1], estrdup(d->d_name), Fflag || iflag ||
+		mkent(&ents[n - 1], estrdup(d->d_name), Fflag || iflag || usecolor() ||
 		    lflag || pflag || Rflag || sort, Lflag);
 	}
 

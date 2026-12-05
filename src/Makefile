@@ -182,6 +182,9 @@ test:
 	cc $(HOST_CFLAGS) -I rom/sh -o $(HOST_BUILD)/test_sh \
 	    rom/sh/test/test_sh.c rom/sh/sh_parse.c rom/sh/sh_expand.c
 	$(HOST_BUILD)/test_sh
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I rom/sh -o $(HOST_BUILD)/test_edit \
+	    rom/sh/test/test_edit.c rom/sh/sh_edit.c rom/sh/sh_complete.c
+	$(HOST_BUILD)/test_edit
 	cc $(HOST_CFLAGS) -I kernel/loader -o $(HOST_BUILD)/test_loader_stack \
 	    kernel/loader/test/test_loader_stack.c kernel/loader/loader_stack.c
 	$(HOST_BUILD)/test_loader_stack

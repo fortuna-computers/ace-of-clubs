@@ -114,6 +114,12 @@ pid_t proc_libc_waitpid(pid_t pid, int *status, int options);
 pid_t proc_getpid(void);
 int proc_tcsetpgrp(int fd, pid_t pgid);
 pid_t proc_tcgetpgrp(int fd);
+tty_t *proc_tty_at(int fd, const char *call);   // the terminal at fd; NULL with errno set
+
+// The terminal's mode for programs (proc_termios.c): termios subset.
+struct termios;
+int proc_tcgetattr(int fd, struct termios *t);
+int proc_tcsetattr(int fd, int action, const struct termios *t);
 
 // The environment (proc_libc.c), the calling process's own.
 char *proc_getenv(const char *name);

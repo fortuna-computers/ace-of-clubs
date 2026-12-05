@@ -12,6 +12,14 @@
 
 static ssize_t tty_file_read(file_t *f, void *buf, size_t len)
 {
+    unsigned vmin, vtime;
+    tty_get_timing(f->u.tty, &vmin, &vtime);
+    if (!(tty_get_mode(f->u.tty) & TTY_CANONICAL) && vmin == 0) {
+        // termios VMIN=0: give up after VTIME tenths of a second (0: at once)
+        // with 0 bytes, instead of waiting for input.
+        ssize_t n = tty_read(f->u.tty, buf, len, pdMS_TO_TICKS(vtime * 100));
+        return n == TTY_TIMEOUT ? 0 : n;
+    }
     for (;;) {
         if (!file_wait_go_on())
             return 0;

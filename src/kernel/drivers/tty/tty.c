@@ -19,6 +19,7 @@ struct tty {
     const tty_backend_t *backend;
     void *dev;
     unsigned mode;
+    unsigned vmin, vtime;           // raw-mode read timing (tty_set_timing)
     int foreground;                 // process group Ctrl-C stops, or 0
     int interrupted;                // group to hand to the handler, or 0
     tty_ldisc_t ldisc;
@@ -128,6 +129,7 @@ static esp_err_t tty_setup(tty_t *tty, int number)
 {
     tty->number = number;
     tty->mode = TTY_DEFAULT_MODE;
+    tty->vmin = 1;
     tty->lock = xSemaphoreCreateMutex();
     tty->read_lock = xSemaphoreCreateMutex();
     tty->data_ready = xSemaphoreCreateBinary();
@@ -278,6 +280,20 @@ esp_err_t tty_set_mode(tty_t *tty, unsigned mode)
 unsigned tty_get_mode(const tty_t *tty)
 {
     return tty->mode;
+}
+
+void tty_set_timing(tty_t *tty, unsigned vmin, unsigned vtime)
+{
+    xSemaphoreTake(tty->lock, portMAX_DELAY);
+    tty->vmin = vmin;
+    tty->vtime = vtime;
+    xSemaphoreGive(tty->lock);
+}
+
+void tty_get_timing(const tty_t *tty, unsigned *vmin, unsigned *vtime)
+{
+    *vmin = tty->vmin;
+    *vtime = tty->vtime;
 }
 
 void tty_set_interrupt_handler(tty_interrupt_handler_t handler)

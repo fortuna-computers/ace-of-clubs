@@ -93,6 +93,10 @@ Ctrl-D); `TTY_TIMEOUT`.
 **`size_t tty_write(tty_t *tty, const char *buf, size_t len)`**
 Write `len` bytes; `\n` goes out as `\r\n`. Returns `len`.
 
+**`void tty_set_timing(tty_t *tty, unsigned vmin, unsigned vtime)`** /
+**`void tty_get_timing(const tty_t *tty, unsigned *vmin, unsigned *vtime)`**
+How a program's read behaves outside canonical mode (termios `VMIN`/`VTIME`, `vtime` in tenths of a second): `vmin` 0 with `vtime` 0 returns at once with what is queued (0 bytes if none); `vmin` 0 with a `vtime` waits that long for a first byte, then returns 0; `vmin` 1 or more waits for at least one byte. The TTY only stores them; `file_tty.c` does the waiting. Default 1, 0.
+
 **`esp_err_t tty_set_mode(tty_t *tty, unsigned mode)`** /
 **`unsigned tty_get_mode(const tty_t *tty)`**
 Set or read the `TTY_*` flags. Leaving canonical mode hands a half-typed

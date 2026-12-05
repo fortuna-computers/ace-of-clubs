@@ -11,6 +11,10 @@ sbase has every tool on the 3.3 list, `which` included.
 
 Need nothing new: `cat`, `cmp`, `echo`, `false`, `tr`, `true`, `wc`.
 
+### Patches to sbase
+
+`src/sbase/` is upstream, unchanged, except: `ls.c` colors (directories bold blue, links cyan) when stdout is a terminal and `NO_COLOR` is unset; every change is marked `ACE PATCH`. `grep -rn "ACE PATCH" src/sbase` lists them.
+
 ### Missing calls per tool
 
 | Tool | Missing |

@@ -38,6 +38,6 @@ The parser, expansion and prompt are plain C with host tests (`src/rom/sh/test/t
 
 - [x] Default PATH: `/rom`, set by sh when missing; variables live in each process's environment (DECISIONS 2026-12-05).
 - [x] Name of the full shell: `sh`.
-- [ ] Line editing with history (needs raw mode and termios exports for programs).
+- [x] Line editing with history, Tab completion, Ctrl-L (2026-12-05; `sh_edit.c`, `sh_complete.c`, DECISIONS). Open: lines wider than the screen, `~` and `$VAR` completion, Ctrl-R search.
 - [ ] `NAME=value cmd` (for one command only) and unexported shell variables: not supported.
 - [ ] `2>`, `2>&1`, `&&`, `||`, scripts (`sh FILE`), `sh -c`: not yet.

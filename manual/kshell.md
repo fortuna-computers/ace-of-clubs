@@ -106,8 +106,28 @@ those in the foreground.
 `^C` and kshell's prompt comes back. It works even on a program that is
 busy computing (after up to 2 seconds). Background programs are not
 affected; use `kill`. At kshell's prompt, Ctrl-C drops the line you were
-typing. Ctrl-C does not stop kshell's own commands yet (e.g. a long `ram`
-dump).
+typing. Ctrl-C also stops kshell's own long output: `ram`, `cat`, `catb`
+and `ls` show `^C` and stop. Other keys pressed while they print are
+thrown away.
+
+`tasks` lists what the processor is running underneath: every FreeRTOS
+task, kshell's own and the system's as well as one per program.
+
+    /rom> tasks
+    NAME              STATE  PRIO  CORE  STACK FREE    CPU
+    IDLE0             ready     0     0         780   98.0%
+    IDLE1             ready     0     1         796   99.8%
+    count             block     1   any        4364    0.0%
+    kshell            run       1   any        3904    1.7%
+    ...
+
+`STATE` is `run` (on a core now), `ready` (waiting for a core), `block`
+(waiting for something, like a key or a timer), `susp` (stopped). `PRIO`
+is the priority: a higher one runs first. `CORE` is the core the task is
+tied to, or `any`. `STACK FREE` is the least stack space, in bytes, the
+task has had free since it started; near 0 means it almost overflowed.
+`CPU` is the share of one core's time the task has used since the
+computer started; the `IDLE` tasks get what nobody else wants.
 
 ## The clock: `date`
 
@@ -158,7 +178,7 @@ aren't memory, such as `0`, are refused:
     /> ram 0
     ram: 00000000 is not readable memory (see mmap)
 
-A long range can't be stopped once started, so keep ranges short.
+Ctrl-C stops a long dump.
 
 ## The memory map: `mmap`
 
@@ -181,6 +201,24 @@ The two "Ext." windows show flash and PSRAM, but only the parts listed
 under "Mapped now". Each line there says where the block comes from: an
 offset in the flash chip, or in PSRAM. Both windows share one map, so the
 same offset in `3C…` and in `42…` shows the same memory.
+
+## Free memory: `heap`
+
+`heap` shows how much of each kind of memory is free, in KB:
+
+    /> heap
+    Heap (KB)     total     free  largest  min free
+    internal        398      328      244       292
+    PSRAM          8192     8184     8064      8184
+    DMA             390      320      244       285
+    Programs hold 0 bytes of PSRAM and 0 of internal RAM (0 processes).
+
+`internal` is the chip's own fast RAM, `PSRAM` the 8 MB memory chip, and
+`DMA` the part of internal RAM that devices can reach directly. `largest`
+is the biggest single block free: much less than `free` means the memory
+is in many small pieces. `min free` is the least that was ever free since
+the computer started. The last line adds up what programs hold (`ps` shows
+it per program).
 
 ## Changing memory: `wram`
 

@@ -17,6 +17,8 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 - Any other word runs a program: `kshell_run_program` resolves it against the current directory (`hello` in `/rom`, or a path like `/rom/hello`) and calls `proc_spawn_file`. No search path; the later shell gets `PATH`. A trailing `&` runs it in the background; ended background jobs are reported before the next prompt.
 - `kshell_mem.c` is kshell's view of the address space: a table of the chip's regions (name, range, access) plus the live MMU mappings. Commands ask it before touching memory.
 - `kshell_line.c` is kshell's line editor (pure C, host-tested). kshell puts its TTY in raw mode (`tty_set_mode(tty, 0)`) and feeds every byte to `kshell_line_input()`, which echoes and returns the finished line on Enter. Keys: UTF-8 text (via `utf8.h`; Backspace erases a whole character), Backspace/DEL, Ctrl-U, Ctrl-C (drops the line, returns an empty one), Up/Down for the history (16 lines; blank lines and a repeat of the newest are skipped). Other escape sequences are dropped. Editing a recalled line makes it a new line; history entries never change. It moves out into a readline-style library when the shell needs it (DECISIONS.md, TTY structure).
+- `kshell_sys.c` holds the system inspection commands (`heap`, `tasks`).
+- Ctrl-C during kshell's own output: while kshell runs a command the TTY has no foreground pid and is in raw mode, so Ctrl-C arrives as a plain byte. `kshell_interrupted()` reads pending input without waiting, between lines (`ram`, `catb`, `ls`) or 512-byte blocks (`cat`); on Ctrl-C it prints `^C` and the command stops. Other keys read there are dropped (no type-ahead).
 - `kshell_parse.c` (word splitting, hex numbers, ranges), `kshell_format.c` (dump lines, sizes) and `kshell_path.c` (resolving a path against the current directory: `.`, `..`, extra slashes) are plain C, host-tested in `test/`.
 - `kshell_files.c` holds the file commands; it uses plain libc (`opendir`, `stat`, `fopen`) on VFS paths and `fs.h` only to mount, eject and format. kshell keeps its own current directory (starts at `/`); `/` is fs's root directory, so `ls /` is a plain `opendir("/")`.
 
@@ -28,6 +30,7 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `ram START..END` | hex dump from START to END, both included |
 | `wram ADDR BYTE...` | write the bytes from ADDR on; silent on success |
 | `mmap` | memory map: the chip's regions and what the MMU maps now |
+| `heap` | per heap (internal, PSRAM, DMA): total, free, largest free block, minimum ever free, in KB; then the bytes all programs hold (sum of `proc_list`) |
 | `sd` | start the SD card and show its info (type, size, name, serial, date, bus clock) |
 | `sdr SECTOR` | hex dump of one 512-byte SD card sector; the address column is the offset in the sector |
 | `ls [PATH]` | list a directory: date, size or `<DIR>`, name; `ls /` lists the mount points |
@@ -46,6 +49,7 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
 | `ps` | the process table: pid, parent, state, PSRAM and RAM bytes, name |
 | `kill PID` | stop a process (exit 137); PID in decimal, as `ps` shows it |
+| `tasks` | every FreeRTOS task, sorted by name: state, priority, core (or `any`), stack high-water mark (bytes free), CPU % of one core since boot. Needs `CONFIG_FREERTOS_USE_TRACE_FACILITY` and `CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS` (64-bit counter, so it doesn't wrap after 71 min) |
 | `gpu [send BYTE...\|demo\|resync\|clock KHZ]` | the graphics card link: state, raw bytes, test picture, resync, SPI clock (see [drivers](drivers.md)) |
 | `date` | show the date and time (or `The clock is not set.`), then `clock_ask()` (see [clock](clock.md)): empty line keeps the clock |
 | `help [NAME]` | list the sections and their command names; `help SECTION` shows the usage line of each command in it, `help COMMAND` just that one |

@@ -44,3 +44,10 @@ CONFIG_LIBC_NEWLIB=y
 # into PSRAM (CONFIG_ELF_LOADER_LOAD_PSRAM, on by default).
 CONFIG_ELF_LOADER_LIBC_SYMBOLS=n
 CONFIG_ELF_LOADER_ESPIDF_SYMBOLS=n
+
+# kshell tasks: the task list (uxTaskGetSystemState) and CPU time per task.
+# The run-time counter is 64-bit so it doesn't wrap (32-bit microseconds
+# wrap after 71 minutes).
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64=y

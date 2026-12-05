@@ -27,6 +27,7 @@
 #include "kshell_mem.h"
 #include "kshell_parse.h"
 #include "kshell_proc.h"
+#include "kshell_sys.h"
 #include "drivers/sd.h"
 
 static const char *TAG = "kshell";
@@ -43,6 +44,23 @@ void kshell_print(tty_t *tty, const char *fmt, ...)
     if (n < 0)
         return;
     tty_write(tty, buf, (size_t)n < sizeof buf ? (size_t)n : sizeof buf - 1);
+}
+
+#define KEY_INTERRUPT 0x03   // Ctrl-C
+
+bool kshell_interrupted(tty_t *tty)
+{
+    // The TTY is in raw mode with no foreground pid while kshell runs a
+    // command, so Ctrl-C reaches us as a plain byte.
+    bool interrupted = false;
+    char typed[32];
+    size_t n;
+    while ((n = tty_read(tty, typed, sizeof typed, 0)) > 0)
+        if (memchr(typed, KEY_INTERRUPT, n) != NULL)
+            interrupted = true;
+    if (interrupted)
+        kshell_print(tty, "^C\n");
+    return interrupted;
 }
 
 static void cmd_ram(tty_t *tty, int argc, char **argv)
@@ -64,7 +82,7 @@ static void cmd_ram(tty_t *tty, int argc, char **argv)
 
     uint64_t remaining = (uint64_t)end - start + 1;
     uint32_t addr = start;
-    while (remaining > 0) {
+    while (remaining > 0 && !kshell_interrupted(tty)) {
         uint8_t bytes[KSHELL_HEXDUMP_BYTES];
         size_t count = remaining < KSHELL_HEXDUMP_BYTES ? (size_t)remaining : KSHELL_HEXDUMP_BYTES;
         for (size_t i = 0; i < count; i++)
@@ -267,6 +285,8 @@ static const command_t commands[] = {
       "  wram ADDR BYTE...  write the bytes to memory starting at ADDR\n" },
     { "mmap", "memory", cmd_mmap,
       "  mmap               show the memory map: what ram and wram can reach\n" },
+    { "heap", "memory", kshell_cmd_heap,
+      "  heap               show the heaps: total, free, largest block, lowest free\n" },
     { "sd", "disk", cmd_sd,
       "  sd                 start the SD card and show its info\n" },
     { "sdr", "disk", cmd_sdr,
@@ -306,6 +326,8 @@ static const command_t commands[] = {
       "  ps                 list the processes\n" },
     { "kill", "process", kshell_cmd_kill,
       "  kill PID           stop a process (PID in decimal, as ps shows it)\n" },
+    { "tasks", "process", kshell_cmd_tasks,
+      "  tasks              list the FreeRTOS tasks: state, priority, core, stack, CPU\n" },
     { "gpu", "graphics", kshell_cmd_gpu,
       "  gpu                show the link: clock, IRQ and BUSY pins\n"
       "  gpu send BYTE...   send bytes, show the bytes the card sent back\n"
@@ -328,10 +350,10 @@ typedef struct {
 } section_t;
 
 static const section_t sections[] = {
-    { "files", "File commands:\n", "" },
+    { "files", "File commands:\n", "Ctrl-C stops a long ls, cat or catb.\n" },
     { "disk", "SD card commands (numbers are hex; 0x is optional):\n", "" },
     { "memory", "Memory commands (numbers are hex; 0x is optional):\n",
-      "Internal RAM starts at 3FC88000, e.g. ram 3FC88000\n" },
+      "Internal RAM starts at 3FC88000, e.g. ram 3FC88000. Ctrl-C stops a long ram.\n" },
     { "process", "Process commands:\n",
       "Run a program by its file name: cd /rom, then hello (or /rom/hello from\n"
       "anywhere). End the line with & to run it in the background.\n" },

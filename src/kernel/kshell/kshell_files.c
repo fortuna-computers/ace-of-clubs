@@ -91,7 +91,7 @@ void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
         return;
     }
     struct dirent *entry;
-    while ((entry = readdir(dir)) != NULL) {
+    while (!kshell_interrupted(tty) && (entry = readdir(dir)) != NULL) {
         char full[KSHELL_PATH_MAX];
         struct stat st;
         if (!join(full, path, entry->d_name) || stat(full, &st) != 0) {
@@ -130,7 +130,7 @@ void kshell_cmd_cat(tty_t *tty, int argc, char **argv)
         return;
     static char buf[512];   // static: keeps the task stack small
     size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0)
+    while (!kshell_interrupted(tty) && (n = fread(buf, 1, sizeof buf, f)) > 0)
         tty_write(tty, buf, n);
     if (ferror(f))
         kshell_print(tty, "\ncat: read error: %s\n", strerror(errno));
@@ -150,7 +150,7 @@ void kshell_cmd_catb(tty_t *tty, int argc, char **argv)
     uint8_t bytes[KSHELL_HEXDUMP_BYTES];
     uint32_t offset = 0;
     size_t n;
-    while ((n = fread(bytes, 1, sizeof bytes, f)) > 0) {
+    while (!kshell_interrupted(tty) && (n = fread(bytes, 1, sizeof bytes, f)) > 0) {
         char line[KSHELL_HEXDUMP_LINE];
         size_t len = kshell_hexdump_line(line, offset, bytes, n);
         line[len++] = '\n';

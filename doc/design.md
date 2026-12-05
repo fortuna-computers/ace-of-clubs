@@ -52,7 +52,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 | [Shell](modules/apps/shell.md) | DOS-like shell on the kernel terminal, with PATH lookup. |
 | [GUI](modules/apps/gui.md) | X-style separate application with a Windows-style API. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
-| [Interpreted language](modules/apps/interpreter.md) | MicroPython favored, Lua second. |
+| [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/rom/lua`). |
 
 ## Open questions (cross-cutting)
 

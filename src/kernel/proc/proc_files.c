@@ -38,15 +38,31 @@ FILE *proc_fopen(const char *path, const char *mode)
     return f;
 }
 
-int proc_fclose(FILE *f)
+// f is closed (or about to be): stop keeping it.
+static void forget(FILE *f)
 {
     proc_rec_t *rec = proc_lock_self();
     for (size_t i = 0; rec != NULL && i < PROC_FILES_MAX; i++)
         if (rec->files[i] == f)
             rec->files[i] = NULL;
     proc_unlock();
+}
+
+int proc_fclose(FILE *f)
+{
+    forget(f);
     // Not one of its fopen() streams (stdout, say): closed all the same.
     return fclose(f);
+}
+
+// newlib's freopen reuses f, so a kept stream stays kept; when it fails,
+// f is closed.
+FILE *proc_freopen(const char *path, const char *mode, FILE *f)
+{
+    FILE *g = freopen(path, mode, f);
+    if (g == NULL)
+        forget(f);
+    return g;
 }
 
 void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left)

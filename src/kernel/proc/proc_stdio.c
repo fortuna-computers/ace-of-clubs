@@ -16,6 +16,10 @@ struct proc_stream {
 static int stream_read(void *cookie, char *buf, int len)
 {
     proc_stream_t *link = cookie;
+    // A prompt written without a newline shows before the program waits
+    // for its answer. (newlib does this only for line-buffered input, and
+    // then flushes every process's streams.)
+    fflush(stdout);
     while (link->connected) {
         proc_io_check();
         size_t n = tty_read(link->tty, buf, (size_t)len, READ_POLL);

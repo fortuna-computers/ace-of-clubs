@@ -22,6 +22,7 @@
 typedef struct tty tty_t;   // drivers/tty.h
 
 #define PROC_MAX      16   // processes in the table, zombies included
+#define PROC_STACK_MAX (1024 * 1024)   // bytes; the most a program may declare
 #define PROC_NAME_MAX 15   // longer names are cut
 
 // Exit codes of a stopped process, like a shell's 128 + signal number.
@@ -64,9 +65,11 @@ int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[]
 
 // Start the program in the ELF file at path (absolute), like proc_spawn().
 // The process is named after the file ("/rom/hello" runs as "hello"); its
-// loaded code and data are freed when the process is freed. Returns the pid,
-// or proc_spawn()'s errors, or the loader's (loader.h): -ENOENT, -ENOEXEC,
-// -ENOSYS...
+// loaded code and data are freed when the process is freed. Its stack is the
+// size the program declares (loader_stack_size), at least the 8 KB every
+// process gets and at most PROC_STACK_MAX. Returns the pid, or proc_spawn()'s
+// errors, or the loader's (loader.h): -ENOENT, -ENOEXEC (also for a stack
+// over PROC_STACK_MAX), -ENOSYS...
 int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty);
 
 // Block until the child pid ends, store its exit code (if exit_code is not

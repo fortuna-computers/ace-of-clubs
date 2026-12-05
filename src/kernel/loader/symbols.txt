@@ -47,6 +47,11 @@ clearerr
 remove
 rename
 perror
+setvbuf
+ungetc
+freopen            proc_freopen
+tmpfile            proc_tmpfile
+tmpnam             proc_tmpnam
 
 # stdlib.h
 exit               proc_exit
@@ -65,6 +70,9 @@ qsort
 bsearch
 rand
 srand
+abort              proc_abort
+getenv
+system             proc_system
 
 # string.h
 memcpy
@@ -86,6 +94,8 @@ strspn
 strcspn
 strdup             proc_strdup
 strerror
+strpbrk
+strcoll
 
 # ctype.h (most programs get these as macros through _ctype_)
 isalnum
@@ -117,6 +127,8 @@ floor
 ceil
 fabs
 fmod
+frexp
+ldexp
 
 # time.h, unistd.h
 time
@@ -127,6 +139,17 @@ mktime
 strftime
 sleep
 usleep
+clock
+difftime
+localtime
+gmtime
+
+# setjmp.h, signal.h, locale.h
+setjmp
+longjmp
+signal             proc_signal
+setlocale          proc_setlocale
+localeconv
 
 # ace.h (the system's own calls)
 malloc_fast        proc_malloc_fast

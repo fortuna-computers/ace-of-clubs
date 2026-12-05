@@ -12,12 +12,14 @@
 #include "esp_elf.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "loader_stack.h"
 #include "loader_symbols.h"
 
 static const char *TAG = "loader";
 
 struct loader_image {
     esp_elf_t elf;
+    size_t stack_size;   // declared in the file; 0 if none
 };
 
 typedef struct {
@@ -70,18 +72,27 @@ int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
     }
     source.size = (size_t)st.st_size;
 
+    size_t stack_size;
+    int err = loader_elf_stack_size(source_read, &source, source.size, &stack_size);
+    if (err != 0) {
+        ESP_LOGE(TAG, "%s: cannot read its program headers (%s)", path, strerror(-err));
+        fclose(source.file);
+        return err;
+    }
+
     loader_image_t *loaded = calloc(1, sizeof *loaded);
     if (loaded == NULL) {
         fclose(source.file);
         return -ENOMEM;
     }
+    loaded->stack_size = stack_size;
     elf_set_symbol_resolver(find_symbol);
     esp_elf_init(&loaded->elf);
     const elf_source_t src = {
         .size = source_size, .read = source_read, .close = source_close, .ctx = &source,
     };
     // elf_loader closes the source itself, on success or failure.
-    int err = esp_elf_relocate_source(&loaded->elf, &src);
+    err = esp_elf_relocate_source(&loaded->elf, &src);
     if (err != 0) {
         ESP_LOGE(TAG, "%s: cannot load (elf_loader error %d)", path, err);
         esp_elf_deinit(&loaded->elf);
@@ -104,6 +115,11 @@ int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
     *image = loaded;
     *entry = elf->entry;
     return 0;
+}
+
+size_t loader_stack_size(const loader_image_t *image)
+{
+    return image->stack_size;
 }
 
 static size_t block_size(void *block)

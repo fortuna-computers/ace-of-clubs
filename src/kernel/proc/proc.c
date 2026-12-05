@@ -10,6 +10,7 @@
 #include <sys/reent.h>
 
 #include "drivers/tty.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -21,7 +22,8 @@
 
 static const char *TAG = "proc";
 
-#define STACK_SIZE 8192                    // bytes
+#define STACK_SIZE 8192                    // bytes, unless a program declares more
+#define STACK_INTERNAL_MAX (16 * 1024)      // larger stacks go to PSRAM
 #define PRIORITY   (tskIDLE_PRIORITY + 1)   // same as the boot task
 #define KILL_WAIT  pdMS_TO_TICKS(2000)      // time to stop by itself before force
 #define KILL_POLL  pdMS_TO_TICKS(20)
@@ -30,6 +32,7 @@ static const char *TAG = "proc";
 typedef struct {
     proc_main_t entry;
     proc_stdio_t stdio;
+    size_t stack_size;   // bytes
     StaticSemaphore_t ended_buf;
     SemaphoreHandle_t ended;   // given when the process ends; proc_wait() takes it
 } proc_os_t;
@@ -123,6 +126,11 @@ static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
         abort();
     }
     rec->exiting = true;
+    // The high-water mark shows how close a program came to overflowing,
+    // which would halt the chip; that is how stack sizes get tuned.
+    size_t stack_size = os_of(rec)->stack_size;
+    ESP_LOGI(TAG, "%d %s used %zu of %zu bytes of stack", rec->info.pid, rec->info.name,
+             stack_size - uxTaskGetStackHighWaterMark(NULL), stack_size);
     proc_stdio_t stdio = os_of(rec)->stdio;
     proc_leftovers_t left;
     proc_take_leftovers(rec, &left);
@@ -140,7 +148,7 @@ static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
     take();
     finish(rec, state, code);
     give();
-    vTaskDelete(NULL);
+    vTaskDeleteWithCaps(NULL);
     abort();   // not reached
 }
 
@@ -188,7 +196,7 @@ static void free_image(void *image)
 // entry lives in: the process owns it from here on, even when the spawn
 // fails, and it is freed along with the process's slot.
 static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
-                 int argc, char *const argv[], tty_t *tty)
+                 size_t stack_size, int argc, char *const argv[], tty_t *tty)
 {
     if (entry == NULL || tty == NULL) {
         loader_free(image);
@@ -208,6 +216,7 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     rec->image_size = image != NULL ? loader_image_size(image) : 0;
     proc_os_t *o = os_of(rec);
     o->entry = entry;
+    o->stack_size = stack_size;
     o->ended = xSemaphoreCreateBinaryStatic(&o->ended_buf);
     if (!proc_stdio_open(&o->stdio, tty)) {
         proc_table_free(rec);
@@ -215,8 +224,13 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
         ESP_LOGW(TAG, "spawn %s: no memory for its streams", name);
         return -ENOMEM;
     }
+    // Created "with caps" to choose where the stack goes; such a task must
+    // be deleted with vTaskDeleteWithCaps (end_self, force_stop).
+    UBaseType_t caps = MALLOC_CAP_8BIT | (stack_size <= STACK_INTERNAL_MAX
+                                          ? MALLOC_CAP_INTERNAL : MALLOC_CAP_SPIRAM);
     TaskHandle_t task;
-    if (xTaskCreate(process_task, rec->info.name, STACK_SIZE, rec, PRIORITY, &task) != pdPASS) {
+    if (xTaskCreateWithCaps(process_task, rec->info.name, stack_size, rec, PRIORITY,
+                            &task, caps) != pdPASS) {
         proc_stdio_close(&o->stdio);
         proc_table_free(rec);
         give();
@@ -232,7 +246,7 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
 
 int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[], tty_t *tty)
 {
-    return spawn(name, entry, NULL, argc, argv, tty);
+    return spawn(name, entry, NULL, STACK_SIZE, argc, argv, tty);
 }
 
 int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty)
@@ -246,8 +260,17 @@ int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty)
         ESP_LOGW(TAG, "spawn %s: %s", path, strerror(-err));
         return err;
     }
+    size_t stack_size = loader_stack_size(image);
+    if (stack_size > PROC_STACK_MAX) {
+        ESP_LOGW(TAG, "spawn %s: declares a %zu-byte stack; the most is %d",
+                 path, stack_size, PROC_STACK_MAX);
+        loader_free(image);
+        return -ENOEXEC;
+    }
+    if (stack_size < STACK_SIZE)
+        stack_size = STACK_SIZE;
     const char *slash = strrchr(path, '/');
-    return spawn(slash != NULL ? slash + 1 : path, entry, image, argc, argv, tty);
+    return spawn(slash != NULL ? slash + 1 : path, entry, image, stack_size, argc, argv, tty);
 }
 
 int proc_self(void)
@@ -294,7 +317,7 @@ static void force_stop(proc_rec_t *rec, proc_leftovers_t *left)
     TaskHandle_t task = rec->task;
     vTaskSuspend(task);
     proc_stdio_disconnect(&o->stdio);
-    vTaskDelete(task);
+    vTaskDeleteWithCaps(task);
     proc_take_leftovers(rec, left);
     finish(rec, PROC_KILLED, rec->kill_code);
 }

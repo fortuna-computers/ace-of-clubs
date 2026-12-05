@@ -9,6 +9,10 @@ Part of the kernel. See [design.md](../../design.md) for the overview.
 
 Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 
+## Direction
+
+kshell is frozen (DECISIONS 2026-12-05): bug fixes and only the small hooks other tasks need. Quoting, PATH, redirection and new commands go to the userland [shell](../apps/shell.md) (milestone 3), which then takes over the terminal at boot (task 3.8); kshell's file commands move to coreutils (3.6) and `init` becomes process 1 (3.7). After that kshell is rewritten as a small low-level monitor for debugging and emergencies, depending on as little as possible (milestone 13).
+
 ## Implementation (`src/kernel/kshell/`)
 
 - Interface: `void kshell_run(tty_t *tty)` prints the boot banner and reads and runs commands from that TTY forever. `main.c` calls it on the UART TTY after clearing the screen.

@@ -23,7 +23,7 @@ static const char *TAG = "boot";
 // The graphics card shows the UART terminal only in terminal mode, but it
 // may still be in graphics mode (left there by a program, or started that
 // way). Drop any half command it holds, then switch it to terminal mode.
-// These protocol bytes move to the gpu protocol module (task 8.0.1).
+// These protocol bytes move to the gpu protocol module (task 9.0.1).
 static void card_to_terminal(void)
 {
     if (gpu_resync() != ESP_OK || gpu_busy()) {

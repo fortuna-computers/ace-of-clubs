@@ -7,7 +7,7 @@ Part of the kernel. See [design.md](../../design.md) for the overview (including
 | Fortuna Graphics Card | SPI | Separate project (Raspberry Pi Pico 2). Three video modes (serial terminal, user interface, games). Handles keyboard and mouse and does much of the drawing. Its SPI protocol is documented in that project. |
 | SD card | SPI (for now) | FAT, see [file system](filesystem.md). |
 | Wi-Fi | Built in | See [networking](networking.md). |
-| Audio DAC | I2S | 3.5 mm headphone jack. |
+| Audio DAC | I2S | PCM5102A, 3.5 mm headphone jack. |
 | Real-time clock | I2C | DS1307, keeps time while off (coin cell). |
 | External I/O port | Not decided; I2C and/or SPI | Connecting other devices. |
 
@@ -20,6 +20,7 @@ Board: ESP32-S3 N16R8 DevKitC-1 style. Off-limits: 26–37 (flash and octal PSRA
 | SD card (Adafruit microSD SPI or SDIO breakout) | SPI3, GPIO matrix | CLK 4, MISO/DAT0 5, MOSI/CMD 6, CS/DAT3 7, DAT1 15, DAT2 16, card detect 17 |
 | Graphics card | SPI2, IO_MUX (up to 80 MHz) | CS 10, MOSI 11, CLK 12, MISO 13; IRQ 14 (in, low = events), BUSY 18 (in, high = busy), RESYNC 21 (out, low pulse). Not wired yet. |
 | Real-time clock (DS1307) | I2C, GPIO matrix | SDA 8, SCL 9 |
+| Audio DAC (PCM5102A) | I2S, GPIO matrix | BCK 40, LRCK 41, DIN 42. On the DAC board: SCK, FMT, FLT, DEMP to GND; XSMT to 3.3 V. Not wired yet. |
 
 DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMMC is software only. Card detect (DET) reads high with a card in: the breakout grounds it with no card and pulls it up (4.7 kΩ) with one. The breakout has pull-ups on all card lines.
 
@@ -54,7 +55,7 @@ DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMM
 
 - [ ] Graphics: who owns the SPI bus in each video mode, and how a game takes it over.
 - [ ] Graphics: VSync pin (the card's VGA VSYNC) for frame pacing; not assigned yet.
-- [ ] Audio: API for programs, and the DAC model.
+- [ ] Audio: API for programs. (DAC model decided: PCM5102A, see DECISIONS.md.)
 - [x] Real-time clock chip: DS1307 (see DECISIONS.md).
 - [ ] Battery standby with the ESP32's deep sleep (internal RTC timer, wake on main power), for a later custom board. Needs a low-quiescent regulator and a power switch-over; a 32 kHz crystal for accuracy would take GPIO 15/16 (SD DAT1/DAT2).
 - [ ] External I/O: buses and connector.

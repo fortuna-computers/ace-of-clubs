@@ -18,7 +18,7 @@ Board: ESP32-S3 N16R8 DevKitC-1 style. Off-limits: 26–37 (flash and octal PSRA
 | Device | Bus | Pins |
 | --- | --- | --- |
 | SD card (Adafruit microSD SPI or SDIO breakout) | SPI3, GPIO matrix | CLK 4, MISO/DAT0 5, MOSI/CMD 6, CS/DAT3 7, DAT1 15, DAT2 16, card detect 17 |
-| Graphics card | SPI2, IO_MUX (up to 80 MHz) | CS 10, MOSI 11, CLK 12, MISO 13; IRQ 14 (in, low = events), BUSY 18 (in, high = busy), RESYNC 21 (out, low pulse). Not wired yet. |
+| Graphics card | SPI2, IO_MUX (up to 80 MHz) | CS 10, MOSI 11, CLK 12, MISO 13; IRQ 14 (in, low = events), BUSY 18 (in, high = busy), RESYNC 21 (out, low pulse), BEEP 38 (in, pull-down, high = play the bell over the audio output). Not wired yet. |
 | Real-time clock (DS1307) | I2C, GPIO matrix | SDA 8, SCL 9 |
 | Audio (Lonely Binary I2S kit: PCM5102 DAC + NS4168 amp) | I2S, GPIO matrix | BCK 40, LRCK 41, DIN 42 to both boards; amp CTRL 2 (out, high = speaker on); DAC XSMT to 3.3 V. Not wired yet. |
 

@@ -24,6 +24,7 @@ static const char *TAG = "gpu";
 #define PIN_IRQ         GPIO_NUM_14   // from the card, low = events waiting
 #define PIN_BUSY        GPIO_NUM_18   // from the card, high = busy
 #define PIN_RESYNC      GPIO_NUM_21   // to the card, low pulse = resync
+#define PIN_BEEP        GPIO_NUM_38   // from the card, high = play the bell
 
 #define SPI_MODE        3             // the card's SPI block needs it (see its DECISIONS.md)
 #define BUSY_TIMEOUT_MS 2000
@@ -99,6 +100,16 @@ static esp_err_t setup_pins(void)
     if (err != ESP_OK)
         return err;
 
+    // BEEP floats while the card resets; the pull-down keeps that silent.
+    gpio_config_t beep = {
+        .pin_bit_mask = 1ULL << PIN_BEEP,
+        .mode = GPIO_MODE_INPUT,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+    };
+    err = gpio_config(&beep);
+    if (err != ESP_OK)
+        return err;
+
     // Idle high before it becomes an output, so the card sees no pulse.
     gpio_set_level(PIN_RESYNC, 1);
     gpio_config_t output = {
@@ -163,8 +174,8 @@ esp_err_t gpu_init(void)
 
     initialized = true;
     ESP_LOGI(TAG, "ready on SPI2 mode %d at %lu kHz (CS %d, MOSI %d, CLK %d, MISO %d, "
-             "IRQ %d, BUSY %d, RESYNC %d); card %s", SPI_MODE, (unsigned long)clock_khz,
-             PIN_CS, PIN_MOSI, PIN_CLK, PIN_MISO, PIN_IRQ, PIN_BUSY, PIN_RESYNC,
+             "IRQ %d, BUSY %d, RESYNC %d, BEEP %d); card %s", SPI_MODE, (unsigned long)clock_khz,
+             PIN_CS, PIN_MOSI, PIN_CLK, PIN_MISO, PIN_IRQ, PIN_BUSY, PIN_RESYNC, PIN_BEEP,
              gpu_busy() ? "busy or absent" : "ready");
     return ESP_OK;
 }

@@ -66,6 +66,7 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
 - [ ] 3.6 Move kshell's file commands to coreutils; kshell goes back to being a monitor.
 - [ ] 3.7 `init` replaces kshell as process 1 (kshell runs as process 1 today only so it can wait for its children).
 - [ ] 3.8 Boot runs the shell on the terminal instead of kshell; kshell stays reachable for emergencies (when the shell exits, or a key; settle when reached).
+- [ ] 3.9 Aliases in the shell (`/rom/sh`, `src/rom/sh/`): `alias NAME=TEXT` sets one, `alias` lists them, `unalias NAME` removes one. Built-ins like `cd`; the first word of a command line is replaced by its alias before the PATH lookup. The table lives in the shell's own memory, not passed to children. Interface decision (whether an alias can hold arguments or a pipeline, recursion rule, whether children inherit them): interview first.
 
 ### 4. Stable OS API v1 → needs 2, 3
 - [ ] 4.1 Review `symbols.txt` together (a separate discussion; also the program build flags, `<ace.h>`, the libc calls with nothing behind them and `clock()`, see OPEN_QUESTIONS), then write it down as a documented, versioned ABI (`doc/modules/kernel/syscalls.md`).

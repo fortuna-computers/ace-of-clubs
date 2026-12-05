@@ -3,7 +3,7 @@
 Provisional choices made in code or tests, waiting for a decision.
 
 - **CR LF from the terminal.** CR and LF each end a line, so a terminal that sends CR LF produces an extra empty line (same as Linux). Alternative: ignore LF right after CR. Lives in `src/kernel/drivers/tty/tty_ldisc.c` (`canonical_input`), test `test_cr_and_lf_both_end_a_line`.
-- **GPT cards are not read.** A GPT card shows as one non-FAT slot (type EE). (exFAT is planned: task 1.2.) Lives in `src/kernel/fs/fs_mbr.c`, test `test_non_fat_slots_are_skipped`.
+- **GPT cards are not read.** A GPT card shows as one non-FAT slot (type EE). (exFAT is planned: task 1.6.) Lives in `src/kernel/fs/fs_mbr.c`, test `test_non_fat_slots_are_skipped`.
 - **Clock prompts and CR LF.** The date/time prompts read lines in the TTY's canonical mode, so a terminal sending CR LF gives an extra empty line, which cancels the time prompt (see "CR LF from the terminal"). Lives in `src/kernel/clock/clock.c` (`read_answer`).
 - **`format` prompt reads its own answer.** It accepts `y`/`yes` (any case); a terminal sending CR LF leaves the LF for kshell, which shows one extra prompt. Lives in `kshell_files.c` (`ask_yes`).
 - **`format` on very small cards.** FAT32 needs about 65525 clusters; smaller cards (under ~32 MB) get "too small for FAT32" instead of falling back to FAT16. Lives in `src/kernel/fs/fs.c` (`fs_format_sd`).

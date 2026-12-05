@@ -93,3 +93,4 @@
 - **2026-12-05, `eject` counts open files by parsing `esp_vfs_dump_fds()`.** Not our own counter. Why: ESP-IDF's fd table is the one source of truth; a second count could drift. Revisit with per-process fd tables (2.3).
 - **2026-12-05, ROM file names.** At most 31 characters, no `"` or `\`; a bad name fails the build. Why: fails at build time, never at run time.
 - **2026-12-05, gpu link timings and single IRQ waiter.** BUSY timeout 2 s, 1 KB chunks, 10 µs RESYNC pulse, 100..80000 kHz clock; one task waits on the IRQ (the protocol module's event reader). Why: they work on the board; one reader is the design.
+- **2026-12-05, Task tracking.** Tasks in `TASKS.md` have checkboxes; numbers never change and tasks are never removed (dropped ones are checked with a note). A section with every task done moves whole to `doc/DONE.md`. Why: numbers stay stable references.

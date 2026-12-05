@@ -1,0 +1,44 @@
+# Features
+
+Everything implemented so far, by layer. Keep it up to date: add, change or remove an entry whenever a feature lands or changes.
+
+## 1. Platform and build
+- ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, wrapped in a Makefile (`make`, `make test`, `make monitor`, `make serial`).
+- The firmware is one ESP-IDF component; public headers in `src/kernel/`, sources in one folder per module.
+- Custom partition table: the firmware takes the whole 16 MB flash. CPU at 240 MHz.
+- Firmware version 0.1, with a build time stamped on every build.
+- Host unit tests for most modules (`make test`).
+- Board test tool `src/tools/kshell-drive.sh`: types commands into kshell over the debug USB port and prints the replies.
+
+## 2. Drivers (`src/kernel/drivers/`)
+| Driver | What it does |
+|---|---|
+| **tty** | Terminal on UART0. Canonical (line) mode with echo, Backspace, Ctrl-U; raw mode. Ctrl-C stops the foreground process (exit 130); Ctrl-D is end of file. UTF-8 input. All terminal traffic mirrored to the debug console. Optional input from the debug USB port (for automated tests). |
+| **sd** | SD card over SPI3: start, card info, read and write sectors. |
+| **ds1307** | Real-time clock chip over I2C (GPIO 8/9). |
+| **gpu** | Link to the Pico graphics card: SPI2, full-duplex transfers in 1 KB chunks with BUSY flow control, IRQ wait, resync, adjustable clock. Boot switches the card to terminal mode. |
+
+## 3. Kernel services
+- **clock**: system time loaded from the DS1307 at boot; asks for the date if the chip was never set. Files get real dates.
+- **fs**: one directory tree with mount points (`/`, `/sd`, `/sd2`..., `/rom`). FAT partitions on the SD card, read-write (FatFs): partition table, format, eject (refused with files open unless forced), free space, UTF-8 names. **ROM disk** `/rom`: the `src/rom/` folder packed into the firmware, read-only.
+- **mem**: tracks every block a program allocates. `malloc` in PSRAM, `malloc_fast` in internal RAM (64 KB reserve). All freed when the process ends; a bad `free` ends it with 134.
+- **proc**: process table on FreeRTOS tasks. `spawn`, `wait`, `kill`, `exit`, `self`, `list`; zombies and orphans. Per-process C library state (newlib). On exit, memory freed and files closed; stack high-water mark logged.
+- **file** and per-process environment: reference-counted open files (kinds: terminal, VFS file). Per-process fd table (16 entries, fds 0/1/2 on its TTY) and current directory inherited from the parent. Exported to programs: `open read write close lseek isatty fileno fdopen chdir getcwd`.
+- **loader**: loads ELF programs into PSRAM (Espressif `elf_loader`). Programs see only the symbols in `symbols.txt` (build fails on a missing one). Stack size declared in the ELF file. Workaround for an `elf_loader` bug.
+- **lib**: UTF-8 helpers, path resolver.
+
+## 4. kshell (kernel shell, frozen)
+Runs as process 1. Own line editor with history; the prompt shows the current directory.
+- Inspection: `ram`, `wram`, `mmap`, `heap`, `tasks`, `ps`, `part`, `sd`, `sdr`, `gpu`.
+- Files: `ls`, `cat`, `catb`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `cp`, `mv`, `write`, `mount`, `eject`, `format`.
+- System: `date`, `kill`, `help`.
+- Runs programs by name or path; `&` for background. Ctrl-C stops long output.
+
+## 5. Programs (`src/rom/`, installed in `/rom`)
+- `hello`, `count`, `upper`: demos.
+- `leak`, `fdtest`: kernel test programs.
+- **Lua 5.5.1**: REPL, scripts, `require`; all standard libraries.
+
+## 6. Docs
+- Design docs per module (`doc/modules/`), decision log, open questions, roadmap (`doc/TASKS.md`).
+- System documentation snapshots: `manual/programming.md`, `manual/kernel.md`.

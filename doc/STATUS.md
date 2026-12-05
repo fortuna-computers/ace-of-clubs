@@ -46,6 +46,7 @@
 
 - kshell inspection (task 1.3): `heap` (internal, PSRAM, DMA: total, free, largest block, min free; bytes programs hold) and `tasks` (FreeRTOS tasks: state, priority, core, stack high-water, CPU % since boot; trace facility and 64-bit run-time stats on in `sdkconfig.defaults`), in `kshell_sys.c`. Ctrl-C stops `ram`, `cat`, `catb`, `ls` (`kshell_interrupted()`). Host tests pass; checked on the board (heap/tasks idle and with a background program, Ctrl-C on a long `ram` and on `catb`). Not checked on the board: Ctrl-C on `cat` and `ls` (same helper). Seen: `tty_usb_rx` has only ~500 bytes of stack free.
 - Graphics card checked on the board with the real card: `gpu demo` fixed (the text command's font slot is 16 bits; sent as 8, the card swallowed 16 KB, the switch back to terminal mode included); echo and info answer. Boot switches the card to terminal mode (resync, then `01 00`), checked from graphics mode. Task 1.1's loopback jumper test not done.
+- Open questions reviewed (task 1.2): 30 settled into `DECISIONS.md` (2026-12-05 entries); kept open: CR LF handling, GPT cards, FAT16 for tiny cards, kill timing, background readers. ABI items wait for the review in task 3.1. New tasks: exFAT (1.2), `init` as process 1 (5.6).
 
 ## Next
 - The roadmap is in `doc/TASKS.md`. Current milestone: **1 (housekeeping)**, then 2 (process environment).

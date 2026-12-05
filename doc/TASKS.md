@@ -11,7 +11,7 @@ Decisions that need a full interview when reached: **4** (how Lua C modules link
 
 ### 1. Housekeeping
 1. Check `gpu` on the board: loopback jumper GPIO 11→13 with BUSY (18) to GND (`gpu send` returns what it sent), then the real card (`gpu send f3 2a ff ff` → `2A` back; `gpu demo`).
-2. Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).
+2. exFAT: turn on `FF_FS_EXFAT` (64-bit sector numbers) so cards of 64 GB and up, formatted by a PC, can be read.
 3. Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool). First half of 12.4.
 
 ### 2. Process environment
@@ -25,7 +25,7 @@ Decisions that need a full interview when reached: **4** (how Lua C modules link
 8. Threads.
 
 ### 3. Stable OS API v1 → needs 2
-1. `symbols.txt` written down as a documented, versioned ABI (`doc/modules/kernel/syscalls.md`).
+1. Review `symbols.txt` together (a separate discussion; also the program build flags, `<ace.h>`, the libc calls with nothing behind them and `clock()`, see OPEN_QUESTIONS), then write it down as a documented, versioned ABI (`doc/modules/kernel/syscalls.md`).
 2. Program SDK: headers plus a build snippet to compile a program outside the firmware tree.
 
 ### 4. Lua C modules → needs 3
@@ -38,6 +38,7 @@ Decisions that need a full interview when reached: **4** (how Lua C modules link
 3. Text editor (nano-sized, terminal). Seed of the IDE (8.4).
 4. binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 12.2).
 5. Move kshell's file commands to coreutils; kshell goes back to being a monitor.
+6. `init` replaces kshell as process 1 (kshell runs as process 1 today only so it can wait for its children).
 
 ### 6. Config storage → needed by 7 and 8.5
 - One place for settings (Wi-Fi credentials, timezone, boot-to-GUI): NVS (needs a partition; the firmware takes all 16 MB today) or files like `/sd/etc/...`. Infrastructure decision.

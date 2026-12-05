@@ -1,4 +1,4 @@
-// sh: the userland shell (task 3.2; manual/shell.md). Reads a line, parses
+// sh: the userland shell (task 3.2; doc/modules/apps/shell.md). Reads a line, parses
 // it (sh_parse.c) and runs each pipeline: built-ins inside the shell,
 // programs with posix_spawn. Each pipeline gets its own process group,
 // which holds the terminal while it runs, so Ctrl-C stops all of it and

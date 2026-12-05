@@ -1,10 +1,27 @@
 # Shell
 
-Built-in application: `sh`, in `/rom` (`src/rom/sh/`). See [design.md](../../design.md) for the overview; user guide in [manual/shell.md](../../../manual/shell.md).
+Built-in application: `sh`, in `/rom` (`src/rom/sh/`). See [design.md](../../design.md) for the overview.
 
 - It is an ordinary program: it talks to the terminal through its stdin/stdout, and starts programs with `posix_spawn` (no `fork`; DECISIONS 2026-12-05, "Own shell", "Program-facing spawn").
 - For now it is started from kshell (`/rom/sh`); boot runs it in 3.8.
 - Roadmap: [kshell](../kernel/kshell.md) first, then this shell on the serial terminal, then the same shell in an xterm-like GUI window.
+
+## Usage
+
+    /> /rom/sh
+    /$ NAME="Ace of Clubs"; hello $NAME | upper > /sd/out.txt
+    /$ count 30 &
+    [5]
+
+| Syntax | |
+|--------|--|
+| `prog "a b" 'c d' e\ f` | quotes and `\` keep spaces; `"..."` expands `$`, `'...'` doesn't |
+| `a \| b`, `< in`, `> out`, `>> log` | pipes (up to 8 commands) and redirections |
+| `prog &`, `a; b` | background; one after another |
+| `NAME=value`, `$NAME`, `${NAME}`, `$?` | variables (all in the environment); last exit code |
+| `cd [DIR]`, `pwd`, `set`, `unset NAME...`, `jobs`, `exit [CODE]` | built-ins (can't be piped, redirected or backgrounded) |
+
+Ctrl-C stops the foreground pipeline; at the prompt it does nothing. `exit` or Ctrl-D returns to kshell. `PS1` is the prompt (`\w` current directory, `\$`, `\\`; default `\w$ `).
 
 ## Structure
 

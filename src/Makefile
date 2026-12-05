@@ -21,6 +21,8 @@
 #   make test        run the host unit tests (no board, no ESP-IDF needed)
 #   make bear        write compile_commands.json (firmware + host tests) for
 #                    clangd and other editor tooling
+#   make netlist     print the schematic's parts and nets, one line per net
+#                    (needs KiCad's kicad-cli, on PATH or as the flatpak)
 #   make reset       restart the firmware
 #   make erase       erase the whole flash
 #   make clean       remove build/$(TARGET)
@@ -84,7 +86,7 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial run monitor menuconfig size test bear reset erase clean distclean
+.PHONY: idf-env all check flash serial run monitor menuconfig size test bear netlist reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -169,6 +171,16 @@ test:
 bear: all
 	cp $(BUILD_DIR)/compile_commands.json compile_commands.json
 	bear --append --output compile_commands.json -- $(MAKE) test
+
+# Schematic netlist, exported by KiCad and condensed by tools/netlist.py.
+SCHEMATIC    = $(abspath ../schematic/ace-of-clubs.kicad_sch)
+NETLIST      = $(abspath build/netlist.net)
+KICAD_CLI   ?= $(shell command -v kicad-cli || echo flatpak run --command=kicad-cli org.kicad.KiCad)
+
+netlist:
+	@mkdir -p build
+	@$(KICAD_CLI) sch export netlist -o $(NETLIST) $(SCHEMATIC) > /dev/null
+	@python3 tools/netlist.py $(NETLIST)
 
 # Hard reset through the native USB's reset control; nothing is written.
 reset: idf-env

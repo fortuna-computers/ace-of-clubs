@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "mem.h"
 #include "proc.h"
 
 typedef struct {
@@ -19,6 +20,9 @@ typedef struct {
     void *task;        // the FreeRTOS task (opaque here)
     void *image;       // the loaded program, or NULL for a built-in entry
     void (*image_free)(void *image);   // frees image along with the slot
+    size_t image_size;   // bytes of image in PSRAM
+    mem_list_t mem;      // its malloc blocks, freed when it ends
+    void *files[PROC_FILES_MAX];   // its fopen() streams (FILE *), NULL when free
 } proc_rec_t;
 
 typedef struct {
@@ -48,5 +52,6 @@ bool proc_table_end(proc_table_t *t, proc_rec_t *rec, proc_state_t state, int ex
 // Release rec's slot, its argv copy and its image (image_free).
 void proc_table_free(proc_rec_t *rec);
 
-// Copy up to max rows into out, sorted by pid. Returns how many.
+// Copy up to max rows into out, sorted by pid, with each one's memory use
+// (mem and image_size). Returns how many.
 size_t proc_table_list(const proc_table_t *t, proc_info_t *out, size_t max);

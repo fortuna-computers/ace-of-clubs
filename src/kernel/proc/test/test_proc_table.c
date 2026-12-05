@@ -158,6 +158,20 @@ static void test_list_is_sorted_by_pid(void)
     assert(proc_table_list(&t, NULL, 0) == 0);
 }
 
+static void test_list_shows_memory_use(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *a = add("a", 0);
+    a->image_size = 1000;
+    a->mem.used[MEM_PSRAM] = 24;
+    a->mem.used[MEM_FAST] = 8;
+    add("b", 0);   // built-in entry: no image, nothing allocated
+    proc_info_t rows[PROC_MAX];
+    assert(proc_table_list(&t, rows, PROC_MAX) == 2);
+    assert(rows[0].mem_psram == 1024 && rows[0].mem_fast == 8);
+    assert(rows[1].mem_psram == 0 && rows[1].mem_fast == 0);
+}
+
 static int images_freed;
 
 static void count_free(void *image)
@@ -214,6 +228,7 @@ int main(void)
     test_orphans_pass_to_the_kernel();
     test_find_task();
     test_list_is_sorted_by_pid();
+    test_list_shows_memory_use();
     test_image_is_freed_with_the_slot();
     printf("proc_table: all tests passed\n");
     return 0;

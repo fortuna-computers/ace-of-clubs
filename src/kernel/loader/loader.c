@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 
 #include "esp_elf.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "loader_symbols.h"
 
@@ -103,6 +104,18 @@ int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
     *image = loaded;
     *entry = elf->entry;
     return 0;
+}
+
+static size_t block_size(void *block)
+{
+    return block != NULL ? heap_caps_get_allocated_size(block) : 0;
+}
+
+size_t loader_image_size(const loader_image_t *image)
+{
+    // elf_loader keeps code and data in two heap blocks (ESP32-S3: bus
+    // address mirror); a program with no data has none for it.
+    return block_size(image->elf.ptext) + block_size(image->elf.pdata);
 }
 
 void loader_free(loader_image_t *image)

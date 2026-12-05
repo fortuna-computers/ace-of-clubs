@@ -21,14 +21,17 @@ Interface: `src/kernel/proc.h`. Code: `src/kernel/proc/`.
 - **Kill.** `proc_kill(pid, exit_code)` asks the process to stop. It stops at its next terminal read or write (reads wake every 100 ms to check). If it hasn't stopped after 2 s, its task is deleted by force: a lock it held at that moment stays taken (logged as a warning). Exit code as asked: `PROC_EXIT_KILLED` 137 for `kill` (shell style 128 + SIGKILL), `PROC_EXIT_INTERRUPTED` 130 for Ctrl-C (128 + SIGINT); a second request keeps the first code.
 - **Ctrl-C.** `proc_init` installs the TTY's interrupt handler, which calls `proc_kill(pid, PROC_EXIT_INTERRUPTED)` on the TTY's foreground pid (see [terminal](terminal.md)). Programs can't catch it (no signals yet).
 - **Standard streams.** The C library is newlib, which keeps `stdin`/`stdout`/`stderr` per task. At spawn the kernel opens three `funopen()` streams on the process's TTY (stdout line-buffered, stderr unbuffered, stdio locks off since one task uses them) and the task makes them its own. Programs use `printf`/`fgets` as usual. File descriptors 0/1/2 (`write(1, ...)`) are still global and reach the debug console.
+- **What a process owns.** Its memory and its open files, freed and closed when it ends, whichever way (returning, `proc_exit`, `kill`, Ctrl-C, force-stop). `symbols.txt` maps the program's `malloc`/`calloc`/`realloc`/`free`/`strdup` and `malloc_fast` to `proc_mem.c`, which keeps the blocks in the record's `mem_list_t` (see [memory](memory.md)); `fopen`/`fclose` to `proc_files.c`, which keeps up to `PROC_FILES_MAX` (16) streams in the record (`-EMFILE` beyond). The table lock guards both, so a force-stop never finds a list half updated. At the end `proc_take_leftovers` frees the memory and takes the streams out under the lock; they are closed after it (closing can wait on the SD card), and the debug console logs what was left (`2 leak left 3 blocks (106503 bytes) and 1 open files`). Program streams have stdio locks off (one task uses them), so closing them after a force-stop can't hang on a lock its task held. `free`/`realloc` of a pointer the process does not own ends it with `PROC_EXIT_ABORTED` (134, like `abort()`).
+- `ps` (`proc_info_t.mem_psram`, `mem_fast`) shows each process's memory: PSRAM is its malloc blocks plus its loaded image (`loader_image_size`), RAM its `malloc_fast` blocks. Zombies keep their image until waited for.
+- Programs can't hold files any other way: `open`/`read`/`write`, `opendir` stay out of `symbols.txt` until there is a per-process fd table (note in `symbols.txt`).
 - **Kernel logs** go to the debug console whatever task they run in (`esp_log_set_vprintf` in `proc_init`): otherwise ESP\_LOG inside a process would print to its TTY.
-- `proc_table.c` holds the bookkeeping (slots, pids, argv copies, zombies, orphans), plain C with host tests; `proc.c` adds tasks, the lock, waiting and killing; `proc_stdio.c` the streams.
+- `proc_table.c` holds the bookkeeping (slots, pids, argv copies, zombies, orphans, memory use per row), plain C with host tests; `proc.c` adds tasks, the lock, waiting and killing; `proc_stdio.c` the streams; `proc_mem.c` and `proc_files.c` (private header `proc_own.h`) what a process owns.
 - Programs (`hello`, `count`, `upper`) live in `src/rom/<name>/` and are files in `/rom`; kshell runs them from its current directory (see [kshell](kshell.md)).
 
 ## Open questions
 
 - [ ] Threads: a second task in a process, and what proc_kill does to all of them.
-- [ ] Per-process file descriptors (so `write(1, ...)` reaches the TTY, and a process's open files close when it ends).
-- [ ] Per-process memory: a program's `malloc` is the kernel heap, not freed when it ends.
+- [ ] Per-process file descriptors (so `write(1, ...)` reaches the TTY), needed before `open`/`read`/`write` are exported. Open `FILE*` streams are already closed when a process ends.
+- [x] Per-process memory: tracked blocks, freed when the process ends.
 - [x] Ctrl-C to stop the foreground program.
 - [ ] Background programs reading the TTY (job control); catching Ctrl-C (signals).

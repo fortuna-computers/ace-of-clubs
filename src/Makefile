@@ -150,6 +150,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_table \
 	    kernel/proc/test/test_proc_table.c kernel/proc/proc_table.c
 	$(HOST_BUILD)/test_proc_table
+	cc $(HOST_CFLAGS) -I kernel -I kernel/mem -o $(HOST_BUILD)/test_mem \
+	    kernel/mem/test/test_mem.c kernel/mem/mem.c
+	$(HOST_BUILD)/test_mem
 	cc $(HOST_CFLAGS) -I kernel -I kernel/loader -o $(HOST_BUILD)/test_loader_symbols \
 	    kernel/loader/test/test_loader_symbols.c kernel/loader/loader_symbols.c
 	$(HOST_BUILD)/test_loader_symbols

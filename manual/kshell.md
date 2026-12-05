@@ -79,15 +79,19 @@ ends, kshell says so before the next prompt:
     /rom> count 30 &
     [4]
     /rom> ps
-      PID  PARENT  STATE     NAME
-        1       0  running   kshell
-        4       1  running   count
+      PID  PARENT  STATE        PSRAM     RAM  NAME
+        1       0  running          0       0  kshell
+        4       1  running        964       0  count
     /rom> kill 4
     [4] count killed
 
 Each running program is a **process** with a number (PID). `ps` lists
 them; kshell itself is process 1. `kill PID` stops one. The PID is
 written in **decimal**, as `ps` shows it, unlike kshell's other numbers.
+`PSRAM` and `RAM` are the bytes a program holds, in decimal: its code and
+`malloc` memory in PSRAM, and its fast memory in the chip's internal RAM.
+When a program ends, however it ends, the system frees all its memory
+and closes the files it left open.
 At most 16 processes exist at once; one more gives
 `could not start: No more processes`.
 

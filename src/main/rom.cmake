@@ -20,8 +20,9 @@ set(symbols_txt "${CMAKE_CURRENT_LIST_DIR}/../kernel/loader/symbols.txt")
 set(symbols_cmake "${CMAKE_CURRENT_LIST_DIR}/../kernel/loader/symbols.cmake")
 set(program_dir "${CMAKE_CURRENT_BINARY_DIR}/programs")
 set(program_rodata_c "${CMAKE_CURRENT_LIST_DIR}/../programs/rodata_align.c")   # works around an elf_loader bug
+set(program_include "${CMAKE_CURRENT_LIST_DIR}/../programs/include")   # ace.h
 
-set(program_cflags -std=gnu23 -Os -Wall -Wextra -Werror
+set(program_cflags -std=gnu23 -Os -Wall -Wextra -Werror -I "${program_include}"
                    -mlongcalls -fPIC -ffunction-sections -fdata-sections)
 set(program_ldflags -shared -nostdlib -nostartfiles -e main -Wl,--gc-sections)
 string(REGEX REPLACE "gcc$" "" cross_prefix "${CMAKE_C_COMPILER}")   # .../xtensa-esp32s3-elf-
@@ -29,7 +30,7 @@ string(REGEX REPLACE "gcc$" "" cross_prefix "${CMAKE_C_COMPILER}")   # .../xtens
 # Build src/rom/<name>/*.c into ${program_dir}/<name>; the path in out_var.
 function(rom_program name out_var)
     file(GLOB sources CONFIGURE_DEPENDS "${rom_dir}/${name}/*.c")
-    file(GLOB headers CONFIGURE_DEPENDS "${rom_dir}/${name}/*.h")
+    file(GLOB headers CONFIGURE_DEPENDS "${rom_dir}/${name}/*.h" "${program_include}/*.h")
     if(NOT sources)
         message(FATAL_ERROR "src/rom/${name}/: a program folder needs at least one .c file")
     endif()

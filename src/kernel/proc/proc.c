@@ -15,6 +15,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "loader.h"
+#include "proc_own.h"
 #include "proc_stdio.h"
 #include "proc_table.h"
 
@@ -59,6 +60,17 @@ static proc_rec_t *current(void)
     return proc_table_find_task(&table, xTaskGetCurrentTaskHandle());
 }
 
+proc_rec_t *proc_lock_self(void)
+{
+    take();
+    return current();
+}
+
+void proc_unlock(void)
+{
+    give();
+}
+
 // proc_self() for callers holding the lock.
 static int self_locked(void)
 {
@@ -99,7 +111,8 @@ static void finish(proc_rec_t *rec, proc_state_t state, int code)
         xSemaphoreGive(o->ended);
 }
 
-// The calling process ends: close its streams, record it, delete its task.
+// The calling process ends: free what it left, close its streams, record
+// it, delete its task.
 static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
 {
     take();
@@ -111,8 +124,11 @@ static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
     }
     rec->exiting = true;
     proc_stdio_t stdio = os_of(rec)->stdio;
+    proc_leftovers_t left;
+    proc_take_leftovers(rec, &left);
     give();
 
+    proc_close_files(&left);
     // Flushes stdout; a killed process's output is dropped (proc_io_check).
     proc_stdio_close(&stdio);
     // Back to the boot streams, so ESP-IDF finds nothing to close when it
@@ -189,6 +205,7 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     }
     rec->image = image;
     rec->image_free = free_image;
+    rec->image_size = image != NULL ? loader_image_size(image) : 0;
     proc_os_t *o = os_of(rec);
     o->entry = entry;
     o->ended = xSemaphoreCreateBinaryStatic(&o->ended_buf);
@@ -266,9 +283,10 @@ int proc_wait(int pid, int *exit_code)
 }
 
 // Stop rec's task where it stands. Its streams are cut off first: ESP-IDF
-// closes them when it deletes the task, maybe later from the idle task.
-// Called with the lock held.
-static void force_stop(proc_rec_t *rec)
+// closes them when it deletes the task, maybe later from the idle task. Its
+// memory is freed; the files it left open come back in left, to be closed
+// once the lock is given back. Called with the lock held.
+static void force_stop(proc_rec_t *rec, proc_leftovers_t *left)
 {
     ESP_LOGW(TAG, "%d %s did not stop by itself; stopping it by force "
              "(a lock it held stays taken)", rec->info.pid, rec->info.name);
@@ -277,6 +295,7 @@ static void force_stop(proc_rec_t *rec)
     vTaskSuspend(task);
     proc_stdio_disconnect(&o->stdio);
     vTaskDelete(task);
+    proc_take_leftovers(rec, left);
     finish(rec, PROC_KILLED, rec->kill_code);
 }
 
@@ -311,11 +330,13 @@ int proc_kill(int pid, int exit_code)
             return 0;
     }
 
+    proc_leftovers_t left = { 0 };
     take();
     rec = proc_table_find(&table, pid);
     if (rec != NULL && rec->info.state == PROC_RUNNING && !rec->exiting)
-        force_stop(rec);
+        force_stop(rec, &left);
     give();
+    proc_close_files(&left);
     return 0;
 }
 

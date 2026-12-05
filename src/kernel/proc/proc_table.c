@@ -130,9 +130,15 @@ size_t proc_table_list(const proc_table_t *t, proc_info_t *out, size_t max)
 {
     proc_info_t all[PROC_MAX];
     size_t count = 0;
-    for (size_t i = 0; i < PROC_MAX; i++)
-        if (t->recs[i].used)
-            all[count++] = t->recs[i].info;
+    for (size_t i = 0; i < PROC_MAX; i++) {
+        const proc_rec_t *rec = &t->recs[i];
+        if (!rec->used)
+            continue;
+        proc_info_t *row = &all[count++];
+        *row = rec->info;
+        row->mem_psram = rec->mem.used[MEM_PSRAM] + rec->image_size;
+        row->mem_fast = rec->mem.used[MEM_FAST];
+    }
     qsort(all, count, sizeof all[0], by_pid);
     if (count > max)
         count = max;

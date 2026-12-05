@@ -34,6 +34,7 @@ idf_component_register(SRC_DIRS "."
                                 "../kernel/kshell"
                                 "../kernel/lib"
                                 "../kernel/loader"
+                                "../kernel/mem"
                                 "../kernel/proc"
                        INCLUDE_DIRS "../kernel"
                        PRIV_REQUIRES freertos esp_psram esp_common

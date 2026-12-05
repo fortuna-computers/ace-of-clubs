@@ -6,6 +6,11 @@
 # fails if a program in src/rom/ uses a symbol that is not here.
 #
 # ABI rule: only add lines. Never remove one or change what it means.
+#
+# A process owns its memory and files: malloc and fopen are the kernel's
+# tracked versions (proc_mem.c, proc_files.c), freed and closed when it ends.
+# Don't export open/read/write/close, opendir or anything else that holds a
+# file without a per-process fd table, or it leaks past the process.
 
 # newlib internals that the standard headers' macros expand to
 __errno            # errno
@@ -32,8 +37,8 @@ getchar
 fwrite
 fread
 fflush
-fopen
-fclose
+fopen              proc_fopen
+fclose             proc_fclose
 fseek
 ftell
 feof
@@ -45,10 +50,10 @@ perror
 
 # stdlib.h
 exit               proc_exit
-malloc
-calloc
-realloc
-free
+malloc             proc_malloc
+calloc             proc_calloc
+realloc            proc_realloc
+free               proc_free
 atoi
 atol
 strtol
@@ -79,7 +84,7 @@ strrchr
 strstr
 strspn
 strcspn
-strdup
+strdup             proc_strdup
 strerror
 
 # ctype.h (most programs get these as macros through _ctype_)
@@ -122,3 +127,6 @@ mktime
 strftime
 sleep
 usleep
+
+# ace.h (the system's own calls)
+malloc_fast        proc_malloc_fast

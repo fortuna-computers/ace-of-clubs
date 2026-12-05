@@ -5,6 +5,10 @@
 // (newlib keeps them per task) and read and write its TTY, so programs are
 // plain C: main(argc, argv), printf, fgets.
 //
+// A process owns the memory it allocates and the files it opens: the
+// kernel frees and closes whatever is left when it ends (proc_mem.c,
+// proc_files.c; programs reach them through loader/symbols.txt).
+//
 // An ended process stays in the table as a zombie, holding its exit code,
 // until its parent collects it with proc_wait(). Processes whose parent is
 // the kernel (pid 0), including orphans whose parent ended first, are freed
@@ -22,7 +26,10 @@ typedef struct tty tty_t;   // drivers/tty.h
 
 // Exit codes of a stopped process, like a shell's 128 + signal number.
 #define PROC_EXIT_INTERRUPTED 130   // Ctrl-C (SIGINT)
+#define PROC_EXIT_ABORTED     134   // freed memory it did not own (SIGABRT)
 #define PROC_EXIT_KILLED      137   // kill (SIGKILL)
+
+#define PROC_FILES_MAX 16   // files a process may have open with fopen()
 
 // A program's entry point: standard C main().
 typedef int (*proc_main_t)(int argc, char **argv);
@@ -40,6 +47,8 @@ typedef struct {
     char name[PROC_NAME_MAX + 1];
     proc_state_t state;
     int exit_code;                 // valid once the process has ended
+    size_t mem_psram;              // bytes in PSRAM: its malloc blocks and loaded code
+    size_t mem_fast;               // bytes in internal RAM: its malloc_fast blocks
 } proc_info_t;
 
 // Set up the process table and make Ctrl-C on a TTY stop its foreground

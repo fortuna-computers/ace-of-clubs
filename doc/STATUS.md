@@ -36,6 +36,8 @@
 
 - Ctrl-C stops the foreground program (exit 130): the TTY holds the foreground pid (`tty_set_foreground`) and calls proc's handler; `proc_kill(pid, exit_code)`. At kshell's prompt Ctrl-C drops the line. UTF-8 input in both line editors (new `src/kernel/lib/utf8.c`, `utf8.h`): invalid bytes dropped, Backspace erases a whole character. Host tests pass; checked on the board (Ctrl-C on a sleeping and a reading program, at the prompt, background job untouched; UTF-8 in `upper`, kshell, a `café` directory on the SD card). Not checked: Ctrl-C on a busy program that never reads or writes (the 2 s force-stop).
 
+- Per-process memory and files: new `mem` module (`src/kernel/mem.h`, tracked blocks); a program's `malloc` family is in PSRAM and `malloc_fast` (`<ace.h>`) in internal RAM with a 64 KB reserve; `fopen` streams are tracked. When a process ends, however it ends, its memory is freed and its files closed (logged on the debug console); a bad `free` ends it with 134. `ps` shows PSRAM and RAM per process. Test program `/rom/leak`. Host tests pass; checked on the board (ps during and after, normal end, kill with a file open: data written, `eject` works, bad free).
+
 - Code sharing between processes: not for now (Xtensa literal pools tie code to one copy of the globals; see `doc/modules/kernel/loader.md`).
 
 ## Next
@@ -43,7 +45,7 @@
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
-- Processes, next: per-process file descriptors and memory (a program's `malloc` is not freed when it ends); threads; OS calls in `symbols.txt` (none yet besides `exit`).
+- Processes, next: per-process fd table (with exporting `open`/`read`/`write`); threads; OS calls in `symbols.txt` (none yet besides `exit`).
 - Future: shared libraries for programs (`doc/modules/kernel/loader.md`, open questions).
 - elf_loader: report the `.text` rounding bug upstream (`doc/modules/kernel/loader.md`).
 - kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).

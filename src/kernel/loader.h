@@ -20,5 +20,8 @@ typedef struct loader_image loader_image_t;   // a loaded program
 // -ENOMEM.
 int loader_load(const char *path, loader_image_t **image, proc_main_t *entry);
 
+// Bytes the image takes in PSRAM (code and data).
+size_t loader_image_size(const loader_image_t *image);
+
 // Free a loaded image. Its code must not be running any more.
 void loader_free(loader_image_t *image);

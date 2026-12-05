@@ -17,12 +17,12 @@ Board: ESP32-S3 N16R8 DevKitC-1 style. Off-limits: 26–37 (flash and octal PSRA
 
 | Device | Bus | Pins |
 | --- | --- | --- |
-| SD card (Adafruit microSD SPI or SDIO breakout) | SPI3, GPIO matrix | CLK 4, MISO/DAT0 5, MOSI/CMD 6, CS/DAT3 7, DAT1 15, DAT2 16, card detect 17 |
+| SD card (Adafruit microSD SPI or SDIO breakout) | SPI3, GPIO matrix | CLK 4, MISO/DAT0 5, MOSI/CMD 6, CS/DAT3 7, card detect 17 (DAT1/DAT2 not wired) |
 | Graphics card | SPI2, IO_MUX (up to 80 MHz) | CS 10, MOSI 11, CLK 12, MISO 13; IRQ 14 (in, low = events), BUSY 18 (in, high = busy), RESYNC 21 (out, low pulse), BEEP 38 (in, pull-down, high = play the bell over the audio output). Not wired yet. |
 | Real-time clock (DS1307) | I2C, GPIO matrix | SDA 8, SCL 9 |
 | Audio (Lonely Binary I2S kit: PCM5102 DAC + NS4168 amp) | I2S, GPIO matrix | BCK 40, LRCK 41, DIN 42 to both boards; amp CTRL 2 (out, high = speaker on); DAC XSMT to 3.3 V. Not wired yet. |
 
-DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMMC is software only. Card detect (DET) reads high with a card in: the breakout grounds it with no card and pulls it up (4.7 kΩ) with one. The breakout has pull-ups on all card lines.
+DAT1/DAT2 are unused in SPI mode and not wired (the breakout pulls them up); 4-bit SDMMC would need two more pins. Card detect (DET) reads high with a card in: the breakout grounds it with no card and pulls it up (4.7 kΩ) with one. The breakout has pull-ups on all card lines.
 
 ## SD card driver (`src/kernel/drivers/sd/`)
 
@@ -57,5 +57,5 @@ DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMM
 - [ ] Graphics: VSync pin (the card's VGA VSYNC) for frame pacing; not assigned yet.
 - [ ] Audio: API for programs, including speaker on/off. (Hardware decided, see DECISIONS.md.)
 - [x] Real-time clock chip: DS1307 (see DECISIONS.md).
-- [ ] Battery standby with the ESP32's deep sleep (internal RTC timer, wake on main power), for a later custom board. Needs a low-quiescent regulator and a power switch-over; a 32 kHz crystal for accuracy would take GPIO 15/16 (SD DAT1/DAT2).
+- [ ] Battery standby with the ESP32's deep sleep (internal RTC timer, wake on main power), for a later custom board. Needs a low-quiescent regulator and a power switch-over; a 32 kHz crystal for accuracy would take GPIO 15/16.
 - [ ] External I/O: buses and connector.

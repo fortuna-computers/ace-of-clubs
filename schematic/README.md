@@ -30,4 +30,5 @@ the module's signals only; each module carries its own decoupling capacitors.
   PORT1–4 headers (GND D- D+ 5V each), plus a USB-C upstream jack.
 - `J2` "PICO USB": the Pico's USB data, taken from its TP2 (D-) and TP3 (D+) pads
   (the KiCad Pico symbol has no pins for them).
-- `U11` is drawn with the LD1117S12 symbol (no 3.3 V version in the library); the part is a 3.3 V regulator.
+- `U3` DS1307 is a bare chip with its 32.768 kHz crystal and CR2032 cell; `C3` is its decoupling capacitor.
+- `U11` is a mini buck (switching) converter module, 5 V to 3.3 V, with its own input and output capacitors. It is drawn with the LD1117S12 symbol (no 3.3 V version in the library); the part is a 3.3 V regulator.

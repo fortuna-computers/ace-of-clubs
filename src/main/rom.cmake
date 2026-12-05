@@ -90,7 +90,7 @@ endfunction()
 # is C99 and runs fine as gnu11).
 set(sbase_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase")
 set(sbase_port_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase-port")
-set(sbase_tools "")   # one name per ported tool (tasks 3.3.x)
+set(sbase_tools echo true false cat ls)   # one name per ported tool (tasks 3.3.x)
 set(sbase_cflags -std=gnu11 -Os -w -mlongcalls -fPIC -ffunction-sections -fdata-sections
                  -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64
                  -include "${sbase_port_dir}/ace_compat.h"
@@ -99,11 +99,12 @@ set(sbase_cflags -std=gnu11 -Os -w -mlongcalls -fPIC -ffunction-sections -fdata-
 # libutil, libutf and the port's own code, compiled once into an archive that
 # every tool links (a tool only gets the members it uses).
 file(GLOB sbase_lib_sources CONFIGURE_DEPENDS "${sbase_dir}/libutil/*.c" "${sbase_dir}/libutf/*.c")
+list(FILTER sbase_lib_sources EXCLUDE REGEX "/libutil/eprintf\\.c$")   # replaced in ace_compat.c
 file(GLOB sbase_headers CONFIGURE_DEPENDS "${sbase_dir}/*.h" "${sbase_dir}/libutf/*.h" "${sbase_port_dir}/*.h")
 set(sbase_lib "${program_dir}/libsbase.a")
 set(sbase_obj_dir "${program_dir}/libsbase")
 set(sbase_objs "")   # the .o files the compiler leaves in sbase_obj_dir
-foreach(source IN LISTS sbase_lib_sources "${sbase_port_dir}/ace_compat.c")
+foreach(source IN LISTS sbase_lib_sources ITEMS "${sbase_port_dir}/ace_compat.c")
     get_filename_component(base "${source}" NAME_WE)
     list(APPEND sbase_objs "${sbase_obj_dir}/${base}.o")
 endforeach()
@@ -124,6 +125,7 @@ function(rom_sbase_tool name out_var)
         COMMAND ${CMAKE_COMMAND} -E make_directory "${program_dir}"
         COMMAND "${CMAKE_C_COMPILER}" ${sbase_cflags} ${program_ldflags}
                 -Wl,--version-script=${sbase_port_dir}/exports.map
+                -Wl,-u,program_rodata_align
                 -o "${out}.debug" "${sbase_dir}/${name}.c" "${program_rodata_c}"
                 "${sbase_lib}" "${program_libgcc}"
         COMMAND "${cross_prefix}strip" --strip-unneeded -o "${out}" "${out}.debug"

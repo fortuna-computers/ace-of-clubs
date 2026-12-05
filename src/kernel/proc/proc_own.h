@@ -9,6 +9,9 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <dirent.h>
+#include <grp.h>
+#include <pwd.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -94,6 +97,16 @@ int proc_remove(const char *path);
 int proc_rename(const char *from, const char *to);
 int proc_stat(const char *path, struct stat *st);
 int proc_access(const char *path, int mode);
+
+// Directories (proc_dir.c). A DIR is tracked memory holding the listing, so
+// a program that never closes it loses nothing.
+DIR *proc_opendir(const char *path);
+struct dirent *proc_readdir(DIR *dir);
+int proc_closedir(DIR *dir);
+int proc_lstat(const char *path, struct stat *st);
+ssize_t proc_readlink(const char *path, char *buf, size_t size);
+struct passwd *proc_getpwuid(uid_t uid);
+struct group *proc_getgrgid(gid_t gid);
 
 // Starting and waiting for processes (proc_spawn.c). The posix_spawn
 // family's types are newlib's opaque pointers, declared in <spawn.h>.

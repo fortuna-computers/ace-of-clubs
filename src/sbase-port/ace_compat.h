@@ -31,3 +31,5 @@ char *strndup(const char *s, size_t n);
 // Declared by newlib only for other targets. A tool that reaches one gets a
 // link-time check against the kernel's exports (symbols.txt), as usual.
 int mknod(const char *path, mode_t mode, dev_t dev);
+#include <sys/stat.h>
+int lstat(const char *restrict path, struct stat *restrict st);

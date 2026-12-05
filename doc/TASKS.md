@@ -24,10 +24,10 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
   - [x] 3.2.1 How spawn gives the child its fds (the shell rewires 0/1/2 with `dup2` around the spawn, or `proc_spawn_file` takes an fd map like `posix_spawn_file_actions`); settles `dup`/`dup2`. Major interface decision. Kernel side settled in 2.4: `proc_spawn_file` takes the caller's three fds for 0/1/2 (DECISIONS 2026-12-05, "Spawn passes three fds"); left: the program-facing spawn/wait and `dup`/`dup2`.
 - [ ] 3.3 coreutils from sbase (suckless, MIT; DECISIONS 2026-12-05): separate small programs, ported one at a time; each task exports the calls it needs (from the 2.5 audit, `doc/modules/apps/coreutils.md`). Tools sbase lacks are borrowed from OpenBSD. sbase has every tool below (checked in 2.5); check options when starting each.
   - [x] 3.3.1 Port setup: sbase's shared libraries (`libutil`, `libutf`) and a build rule that makes each tool its own ELF in `/rom` (ABI list done in 2.5). Also the port's compat header (newlib gaps: `getline` declaration, `SSIZE_MAX`, `_POSIX_ARG_MAX`, `UTIME_NOW`/`UTIME_OMIT`, `<sys/sysmacros.h>`) and a fix for newlib calls that allocate inside (`strndup`, `getline`, `regcomp`, `fmemopen`, `tsearch`, `setenv`) bypassing tracked memory (coreutils.md).
-  - [ ] 3.3.2 `echo`: print its arguments. Needs no new exports.
-  - [ ] 3.3.3 `true` / `false`: exit 0 / 1 (for exit-code tests in the shell). Needs no new exports.
-  - [ ] 3.3.4 `cat`: copy files (or stdin) to stdout. Needs no new exports.
-  - [ ] 3.3.5 `ls`: list directory contents, `-l` with size and date. Needs: `stat`, `lstat`, `opendir`/`readdir`/`closedir`, `readlink`, `strndup`, `getpwuid`/`getgrgid` (stubs).
+  - [x] 3.3.2 `echo`: print its arguments. Needs no new exports.
+  - [x] 3.3.3 `true` / `false`: exit 0 / 1 (for exit-code tests in the shell). Needs no new exports.
+  - [x] 3.3.4 `cat`: copy files (or stdin) to stdout. Needs no new exports.
+  - [x] 3.3.5 `ls`: list directory contents, `-l` with size and date. Needs: `stat`, `lstat`, `opendir`/`readdir`/`closedir`, `readlink`, `strndup`, `getpwuid`/`getgrgid` (stubs).
   - [ ] 3.3.6 `pwd`: print the current directory. Needs: `stat`.
   - [ ] 3.3.7 `mkdir`: create directories (`-p` for parents). Needs: `mkdir`, `stat`, `umask` (stub).
   - [ ] 3.3.8 `rmdir`: remove empty directories. Needs: `rmdir`, `dirname`.

@@ -99,3 +99,9 @@ fstatat (5), faccessat (4), basename (4).
 No batch of exports: each 3.3 task lists the calls its tool needs and exports them when the tool is ported
 (DECISIONS 2026-12-05). Open choices left for those tasks: directory fds vs. a path-based rewrite of
 `recurse.c`/`rm.c` (group 2, at 3.3.9), and how hidden allocations get tracked (at 3.3.1).
+
+## Tools done
+
+- 3.3.2-3.3.5: `echo`, `true`, `false`, `cat` (no new exports) and `ls`. For `ls`: `opendir`/`readdir`/`closedir` (`src/kernel/proc/proc_dir.c`: the DIR is one tracked block holding the listing, so nothing leaks past the process and the `symbols.txt` warning is met), `lstat` (= `stat`), `readlink` (EINVAL), `getpwuid`/`getgrgid` (NULL). Not provided: `.` and `..` entries (FAT/VFS give none, so `ls -a` equals `ls`).
+- Port fixes found on the way: (1) `rom.cmake` never put `ace_compat.o` in `libsbase.a` (`IN LISTS` with a quoted path); (2) `libutil/eprintf.c` is replaced by `ace_compat.c` because newlib's stream flush resets `errno`, so upstream's closing `perror(NULL)` printed "Success"; (3) `--version-script` made `--gc-sections` drop `program_rodata_align`, so `.rodata` was unaligned again and `echo` crashed (LoadStoreError); the link now has `-u program_rodata_align`.
+- Not tested: `ls` on a directory with hundreds of entries (the listing needs RAM in PSRAM).

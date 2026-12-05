@@ -155,6 +155,17 @@ tcgetpgrp          proc_tcgetpgrp
 
 # sys/stat.h
 stat               proc_stat
+lstat              proc_lstat
+readlink           proc_readlink
+
+# dirent.h: a DIR is tracked memory (proc_dir.c)
+opendir            proc_opendir
+readdir            proc_readdir
+closedir           proc_closedir
+
+# pwd.h, grp.h: no names, ls prints numbers
+getpwuid           proc_getpwuid
+getgrgid           proc_getgrgid
 
 # spawn.h, sys/wait.h: starting programs (a posix_spawn subset, proc_spawn.c)
 posix_spawn        proc_posix_spawn

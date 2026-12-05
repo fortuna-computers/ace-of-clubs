@@ -58,3 +58,46 @@ ssize_t getline(char **line, size_t *size, FILE *fp)
 {
     return getdelim(line, size, '\n', fp);
 }
+
+// sbase's error printing (libutil/eprintf.c, left out of the build), with one
+// change: errno is read before anything is written. newlib's stream flush
+// resets errno, so upstream's closing perror(NULL) prints "Success".
+#include <stdarg.h>
+
+char *argv0;
+
+void xvprintf(const char *fmt, va_list ap)
+{
+    int saved_errno = errno;
+    if (argv0 && strncmp(fmt, "usage", strlen("usage")))
+        fprintf(stderr, "%s: ", argv0);
+    vfprintf(stderr, fmt, ap);
+    if (fmt[0] && fmt[strlen(fmt) - 1] == ':')
+        fprintf(stderr, " %s\n", strerror(saved_errno));
+}
+
+void eprintf(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    xvprintf(fmt, ap);
+    va_end(ap);
+    exit(1);
+}
+
+void enprintf(int status, const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    xvprintf(fmt, ap);
+    va_end(ap);
+    exit(status);
+}
+
+void weprintf(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    xvprintf(fmt, ap);
+    va_end(ap);
+}

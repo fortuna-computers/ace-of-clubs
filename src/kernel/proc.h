@@ -9,8 +9,9 @@
 // kernel frees and closes whatever is left when it ends (proc_mem.c,
 // proc_files.c, proc_stream.c; programs reach them through
 // loader/symbols.txt). Its files are a table of file descriptors (fds) on
-// open files (file.h): fds 0, 1 and 2 are its TTY, and stdin, stdout,
-// stderr and fopen() streams sit on fds. It has a current directory, which
+// open files (file.h): fds 0, 1 and 2 are its TTY or what its parent chose
+// (a pipe, a file), and stdin, stdout, stderr and fopen() streams sit on
+// fds. It has a current directory, which
 // relative paths start from; a new process starts in its parent's.
 //
 // An ended process stays in the table as a zombie, holding its exit code,
@@ -33,6 +34,7 @@ typedef struct tty tty_t;   // drivers/tty.h
 #define PROC_EXIT_INTERRUPTED 130   // Ctrl-C (SIGINT)
 #define PROC_EXIT_ABORTED     134   // freed memory it did not own (SIGABRT)
 #define PROC_EXIT_KILLED      137   // kill (SIGKILL)
+#define PROC_EXIT_PIPE        141   // wrote to a pipe no one reads (SIGPIPE)
 
 #define PROC_FILES_MAX 16   // fds a process may have open, 0/1/2 included
 
@@ -61,11 +63,20 @@ typedef struct {
 // before any other proc_ call.
 void proc_init(void);
 
-// Start a process running entry(argc, argv) with stdio on tty. argv is
-// copied (argv[argc] is NULL for the program). The caller becomes the
-// parent. Returns the new pid (> 0), -EAGAIN when the table is full,
-// -EINVAL on bad arguments, -ENOMEM when memory runs out.
-int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[], tty_t *tty);
+// Start a process running entry(argc, argv). argv is copied (argv[argc] is
+// NULL for the program). The caller becomes the parent.
+//
+// Its fds 0, 1 and 2 (stdin, stdout, stderr): with stdio NULL, all three
+// are on tty; otherwise they are the caller's fds stdio[0], stdio[1] and
+// stdio[2] (shared, as on Unix after dup2), and tty may be NULL. The new
+// process gets no other fds. This is how a shell joins `a | b`: a's
+// stdio[1] is a pipe's write end, b's stdio[0] its read end.
+//
+// Returns the new pid (> 0), -EAGAIN when the table is full, -EINVAL on
+// bad arguments, -EBADF when a stdio fd is not open in the caller (or the
+// caller is a kernel task, which has no fds), -ENOMEM when memory runs out.
+int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[],
+               tty_t *tty, const int stdio[3]);
 
 // Start the program in the ELF file at path (absolute), like proc_spawn().
 // The process is named after the file ("/rom/hello" runs as "hello"); its
@@ -74,7 +85,8 @@ int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[]
 // process gets and at most PROC_STACK_MAX. Returns the pid, or proc_spawn()'s
 // errors, or the loader's (loader.h): -ENOENT, -ENOEXEC (also for a stack
 // over PROC_STACK_MAX), -ENOSYS...
-int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty);
+int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
+                    const int stdio[3]);
 
 // Block until the child pid ends, store its exit code (if exit_code is not
 // NULL) and free it. Returns 0, or -ECHILD when pid is not a child of the
@@ -83,7 +95,7 @@ int proc_wait(int pid, int *exit_code);
 
 // Stop a process and free what it holds; it ends with exit_code
 // (PROC_EXIT_KILLED, PROC_EXIT_INTERRUPTED). It stops at its next terminal
-// read or write; one that does neither is stopped by force after a short
+// or pipe read or write; one that does neither is stopped by force after a short
 // wait, so this may block for that long. If it was already asked to stop,
 // the first exit code stays. Returns 0, -ESRCH when there is no such
 // running process, -EINVAL for the caller itself (use proc_exit) or

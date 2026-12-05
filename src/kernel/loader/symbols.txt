@@ -143,6 +143,7 @@ lseek              proc_lseek
 isatty             proc_isatty
 chdir              proc_libc_chdir
 getcwd             proc_libc_getcwd
+pipe               proc_pipe
 
 # time.h, unistd.h
 time

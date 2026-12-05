@@ -1,5 +1,5 @@
 // Files on a terminal. Reads wait in short steps so a process asked to stop
-// is noticed (file_set_tty_check).
+// is noticed (file_set_wait_check).
 #include "file_own.h"
 
 #include <errno.h>
@@ -10,22 +10,10 @@
 // How often a waiting read asks the check again.
 #define READ_POLL pdMS_TO_TICKS(100)
 
-static bool (*tty_check)(void);
-
-void file_set_tty_check(bool (*check)(void))
-{
-    tty_check = check;
-}
-
-static bool go_on(void)
-{
-    return tty_check == NULL || tty_check();
-}
-
 static ssize_t tty_file_read(file_t *f, void *buf, size_t len)
 {
     for (;;) {
-        if (!go_on())
+        if (!file_wait_go_on())
             return 0;
         ssize_t n = tty_read(f->u.tty, buf, len, READ_POLL);
         if (n != TTY_TIMEOUT)
@@ -35,7 +23,7 @@ static ssize_t tty_file_read(file_t *f, void *buf, size_t len)
 
 static ssize_t tty_file_write(file_t *f, const void *buf, size_t len)
 {
-    if (go_on())
+    if (file_wait_go_on())
         tty_write(f->u.tty, buf, len);
     return (ssize_t)len;
 }

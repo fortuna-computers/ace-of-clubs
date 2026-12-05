@@ -3,6 +3,18 @@
 
 #include <stdlib.h>
 
+static bool (*wait_check)(void);
+
+void file_set_wait_check(bool (*check)(void))
+{
+    wait_check = check;
+}
+
+bool file_wait_go_on(void)
+{
+    return wait_check == NULL || wait_check();
+}
+
 file_t *file_new(const file_ops_t *ops)
 {
     file_t *f = calloc(1, sizeof *f);

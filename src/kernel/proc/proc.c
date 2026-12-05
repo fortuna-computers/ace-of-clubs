@@ -17,6 +17,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "loader.h"
+#include "proc_fd.h"
 #include "proc_own.h"
 #include "proc_table.h"
 
@@ -101,7 +102,7 @@ void proc_init(void)
     proc_table_init(&table);
     lock = xSemaphoreCreateMutexStatic(&lock_buf);
     tty_set_interrupt_handler(interrupt_foreground);
-    file_set_tty_check(proc_io_check);
+    file_set_wait_check(proc_io_check);
 }
 
 // Record that rec ended and wake its parent. Called with the lock held.
@@ -144,6 +145,11 @@ static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
     stderr = _REENT_STDERR(_GLOBAL_REENT);
 
     take();
+    // As on Unix, where the flush at exit raises SIGPIPE.
+    if (rec->pipe_broken && state == PROC_EXITED) {
+        state = PROC_KILLED;
+        code = PROC_EXIT_PIPE;
+    }
     finish(rec, state, code);
     give();
     vTaskDeleteWithCaps(NULL);
@@ -169,6 +175,23 @@ bool proc_io_check(void)
     end_self(PROC_KILLED, rec->kill_code);
 }
 
+void proc_pipe_broken(void)
+{
+    take();
+    proc_rec_t *rec = current();
+    bool first = rec != NULL && !rec->pipe_broken;
+    bool exiting = rec != NULL && rec->exiting;
+    if (rec != NULL)
+        rec->pipe_broken = true;
+    give();
+    if (first)
+        ESP_LOGI(TAG, "%d %s wrote to a pipe no one reads", rec->info.pid, rec->info.name);
+    // While exiting, its leftover output is dropped and end_self sets the
+    // exit code.
+    if (rec != NULL && !exiting)
+        end_self(PROC_KILLED, PROC_EXIT_PIPE);
+}
+
 static void process_task(void *arg)
 {
     proc_rec_t *rec = arg;
@@ -187,19 +210,52 @@ static void free_image(void *image)
     loader_free(image);
 }
 
+// The new process's fds 0, 1 and 2, one holder each (see proc_spawn):
+// the caller's fds stdio[0..2], or tty for all three. Returns 0, -EBADF or
+// -ENOMEM. Called with the lock held.
+static int stdio_files(const int stdio[3], tty_t *tty, file_t *files[3])
+{
+    if (stdio == NULL) {
+        file_t *t = file_open_tty(tty);
+        if (t == NULL)
+            return -ENOMEM;
+        files[0] = t;
+        files[1] = file_ref(t);
+        files[2] = file_ref(t);
+        return 0;
+    }
+    proc_rec_t *caller = current();
+    for (int i = 0; i < 3; i++) {
+        files[i] = caller != NULL ? proc_fd_get(caller->fds, stdio[i]) : NULL;
+        if (files[i] == NULL)
+            return -EBADF;
+    }
+    for (int i = 0; i < 3; i++)
+        file_ref(files[i]);
+    return 0;
+}
+
 // Start entry in a new process. A non-NULL image is the loaded program
 // entry lives in: the process owns it from here on, even when the spawn
 // fails, and it is freed along with the process's slot.
 static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
-                 size_t stack_size, int argc, char *const argv[], tty_t *tty)
+                 size_t stack_size, int argc, char *const argv[], tty_t *tty,
+                 const int stdio[3])
 {
-    if (entry == NULL || tty == NULL) {
+    if (entry == NULL || (stdio == NULL && tty == NULL)) {
         loader_free(image);
         return -EINVAL;
     }
     take();
+    file_t *files[3];
+    int err = stdio_files(stdio, tty, files);
     proc_rec_t *rec;
-    int err = proc_table_add(&table, name, self_locked(), argc, argv, &rec);
+    if (err == 0) {
+        err = proc_table_add(&table, name, self_locked(), argc, argv, &rec);
+        if (err != 0)
+            for (int i = 0; i < 3; i++)
+                file_close(files[i]);   // quick: a terminal, or the caller still holds it
+    }
     if (err != 0) {
         give();
         loader_free(image);
@@ -213,7 +269,7 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     o->entry = entry;
     o->stack_size = stack_size;
     o->ended = xSemaphoreCreateBinaryStatic(&o->ended_buf);
-    if (!proc_stdio_open(rec, tty)) {
+    if (!proc_stdio_open(rec, files)) {
         proc_table_free(rec);
         give();
         ESP_LOGW(TAG, "spawn %s: no memory for its streams", name);
@@ -241,14 +297,16 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     return pid;
 }
 
-int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[], tty_t *tty)
+int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[],
+               tty_t *tty, const int stdio[3])
 {
-    return spawn(name, entry, NULL, STACK_SIZE, argc, argv, tty);
+    return spawn(name, entry, NULL, STACK_SIZE, argc, argv, tty, stdio);
 }
 
-int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty)
+int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
+                    const int stdio[3])
 {
-    if (path == NULL || tty == NULL)
+    if (path == NULL || (stdio == NULL && tty == NULL))
         return -EINVAL;
     loader_image_t *image;
     proc_main_t entry;
@@ -267,7 +325,8 @@ int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty)
     if (stack_size < STACK_SIZE)
         stack_size = STACK_SIZE;
     const char *slash = strrchr(path, '/');
-    return spawn(slash != NULL ? slash + 1 : path, entry, image, stack_size, argc, argv, tty);
+    return spawn(slash != NULL ? slash + 1 : path, entry, image, stack_size, argc, argv,
+                 tty, stdio);
 }
 
 int proc_self(void)
@@ -337,7 +396,7 @@ int proc_kill(int pid, int exit_code)
     }
     give();
 
-    // It stops at its next terminal read or write (proc_io_check). The pid
+    // It stops at its next terminal or pipe read or write (proc_io_check). The pid
     // is checked again each time: the slot may be freed and reused meanwhile.
     for (TickType_t waited = 0; waited < KILL_WAIT; waited += KILL_POLL) {
         vTaskDelay(KILL_POLL);

@@ -132,6 +132,8 @@ ssize_t proc_write(int fd, const void *buf, size_t len)
     if (f == NULL)
         return fail(err);
     ssize_t n = file_write(f, buf, len);
+    if (n == -EPIPE)
+        proc_pipe_broken();   // ends the process, unless it is exiting
     return n >= 0 ? n : fail((int)n);
 }
 
@@ -158,6 +160,31 @@ int proc_isatty(int fd)
         return 0;
     }
     return 1;
+}
+
+int proc_pipe(int fds[2])
+{
+    if (fds == NULL)
+        return fail(-EFAULT);
+    file_t *r, *w;
+    int err = file_open_pipe(&r, &w);
+    if (err != 0)
+        return fail(err);
+    proc_rec_t *rec = lock_process("pipe");
+    int fd_r = rec != NULL ? proc_fd_add(rec->fds, r) : -ESRCH;
+    int fd_w = fd_r >= 0 ? proc_fd_add(rec->fds, w) : fd_r;
+    if (fd_r >= 0 && fd_w < 0)
+        proc_fd_take(rec->fds, fd_r);
+    if (rec != NULL)
+        proc_unlock();
+    if (fd_w < 0) {
+        file_close(r);
+        file_close(w);
+        return fail(fd_w);
+    }
+    fds[0] = fd_r;
+    fds[1] = fd_w;
+    return 0;
 }
 
 int proc_chdir(const char *path)

@@ -44,7 +44,8 @@
 
 ## Next
 - Check `gpu` on the board: loopback jumper GPIO 11→13 with BUSY (18) to GND (`gpu send` returns what it sent), then the real card (`gpu send f3 2a ff ff` → `2A` back; `gpu demo`).
-- Graphics card protocol module on top of `gpu` (info query, events, drawing commands); VSync pin still to assign.
+- Graphics card protocol module on top of `gpu` (info query, events, drawing commands); VSync pin still to assign (free: GPIO 1, 38, 39, 47).
+- Audio: the Lonely Binary I2S kit is on order (wiring in DECISIONS.md and `doc/modules/kernel/drivers.md`). When it arrives: wire it, check the amp's L/R pad, then write the I2S driver and design the audio API for programs (including speaker on/off).
 - NTP over Wi-Fi to correct the DS1307's drift (optional).
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.

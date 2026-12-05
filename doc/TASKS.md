@@ -89,6 +89,7 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
 - [ ] 8.4 netutils: `ping`, `traceroute`, `ifconfig`, `nslookup`.
 - [ ] 8.5 curl-like `fetch`.
 - [ ] 8.6 Remote access: telnet server and/or file transfer over HTTP. Also solves the bench problem (UART0 wired either to the graphics card or to the Pi/USB bridge).
+- [ ] 8.7 SSH server (or similar secure remote shell) for remote login; decide the library (needs approval as a new dependency) and how it relates to 8.6 telnet.
 
 ### 9. GUI → needs 9.0
 - [ ] 9.0 Prerequisites:

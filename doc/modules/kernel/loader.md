@@ -22,9 +22,12 @@ Related: [processes](processes.md) (`proc_spawn_file` runs a loaded program and 
 - `src/programs/rodata_align.c` is linked into every program to work around an elf\_loader 2.1.0 bug: it rounds `.text` up to whole words and maps those bytes as code, so a `.rodata` starting right after an unaligned `.text` was read through the instruction bus (LoadStoreError on byte reads; seen with `hello`). One word-aligned constant makes the whole `.rodata` word-aligned.
 - Programs are 1.5–2 KB each. The unstripped ELF (`build/.../programs/<name>.debug`) keeps symbols for reading backtraces.
 
+## Why each spawn has its own copy
+
+Xtensa has no real position-independent code. Instructions are 2–3 bytes, so a 32-bit address is kept in a *literal pool* inside `.text` and fetched with `l32r` (PC-relative). `-fPIC` only makes the pool's *location* relative; at load time elf\_loader writes **absolute** addresses into it: kernel functions, `.rodata`, and the program's globals (`.data`/`.bss`). One copy of the code therefore points at one copy of the globals. Linux shares code through a per-process GOT plus per-process virtual addresses; no-MMU systems use FDPIC (a data-base register). The S3 has neither per-process address spaces nor an FDPIC GCC port. Sharing would be safe only for programs without globals, and programs are ~2 KB against 8 MB PSRAM, so we don't share (DECISIONS, 2026-12-04).
+
 ## Open questions
 
-- [ ] Sharing loaded code between processes running the same program (load once, count users). Each spawn loads its own copy for now.
 - [ ] Constructors/destructors (`.init_array`): refused now; they would need running in the process's task.
 - [ ] An API version programs can check and the loader can enforce ([syscalls](syscalls.md)).
 - [ ] Report the `.text` rounding bug to elf\_loader upstream, and drop `rodata_align.c` once fixed.

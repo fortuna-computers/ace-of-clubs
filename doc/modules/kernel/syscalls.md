@@ -2,7 +2,7 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-Each program records only the names of the OS functions it uses; elf\_loader resolves them at load time from the OS symbol table. Programs need recompiling only when the ABI changes. ABI rules:
+Each program records only the names of the OS functions it uses; the [loader](loader.md) resolves them at load time from the OS symbol table. Programs need recompiling only when the ABI changes. ABI rules:
 
 - Never change an exported function's signature; add a new function (CreateWindow → CreateWindowEx).
 - Only add symbols; never remove them.

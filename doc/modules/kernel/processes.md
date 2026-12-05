@@ -9,7 +9,7 @@ Part of the kernel. See [design.md](../../design.md) for the overview.
 
 Related: [memory](memory.md) (per-process allocations), [syscalls](syscalls.md) (symbol resolution at load time).
 
-## Now (milestone 2: ELF programs, one task per process)
+## Now (ELF programs, one task per process)
 
 Interface: `src/kernel/proc.h`. Code: `src/kernel/proc/`.
 

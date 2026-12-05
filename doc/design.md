@@ -1,6 +1,6 @@
 # Ace of Clubs
 
-Ace of Clubs is a homebrew computer: an ESP32-S3 board running a custom OS on FreeRTOS, with a separate Pico 2 video card (the Fortuna Graphics Card). Programs are written in standard C, compiled to native ELF files and loaded from the SD card.
+Ace of Clubs is a homebrew computer: an ESP32-S3 board running a custom OS on FreeRTOS, with a separate Pico 2 video card (the Fortuna Graphics Card). Programs are written in standard C, compiled to native ELF files and loaded from the SD card or the built-in ROM disk (`/rom`).
 
 This file holds the overall ideas and the module index. Each module's details and open questions live in its own file under [modules/](modules/).
 
@@ -11,7 +11,7 @@ This file holds the overall ideas and the module index. Each module's details an
 | ESP32-S3-DevKit N16R8 | Main CPU: 16 MB flash, 8 MB PSRAM, Wi-Fi | — |
 | Fortuna Graphics Card | Video (VGA), keyboard and mouse | SPI |
 | SD card | Storage (FAT) | SPI (for now) |
-| External DAC | Audio to a 3.5 mm headphone jack | I2S |
+| Audio: PCM5102 DAC + NS4168 amp | 3.5 mm headphone jack and speaker | I2S |
 | Real-time clock (DS1307) | Keeps time while off (coin cell) | I2C |
 | External I/O port | Connecting other devices | Not decided; I2C and/or SPI |
 
@@ -49,7 +49,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 
 | Module | Summary |
 | --- | --- |
-| [Shell](modules/apps/shell.md) | DOS-like shell on the kernel terminal, with PATH lookup. |
+| [Shell](modules/apps/shell.md) | Unix-style shell on the kernel terminal, with PATH lookup. |
 | [GUI](modules/apps/gui.md) | X-style separate application with a Windows-style API. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
 | [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/rom/lua`). |
@@ -58,5 +58,5 @@ Boot: during early development the computer boots to kshell on the serial termin
 
 Module-specific open questions live in each module's file.
 
-- [x] Directory names for the OS components: `src/kernel/<module>/` with its public header in `src/kernel/` (apps will go in `src/apps/<app>/`). See DECISIONS.md.
+- [x] Directory names for the OS components: `src/kernel/<module>/` with its public header in `src/kernel/`; built-in applications are programs in `src/rom/<name>/` (like Lua), packed into `/rom`. See DECISIONS.md.
 - [ ] Which other ESP32 models to support.

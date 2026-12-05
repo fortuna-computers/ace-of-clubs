@@ -25,7 +25,7 @@ chip. "Free" is what is left after the system started.
 
 The prompt shows the current directory (`/` at start, `/sd` after
 `cd /sd`). Type a command and press Enter. `help` lists the commands by section
-(files, disk, memory, process, system); `help SECTION`
+(files, disk, memory, process, graphics, system); `help SECTION`
 explains the commands of one section, e.g. `help files`, and
 `help COMMAND` explains one command, e.g. `help cp`.
 
@@ -56,6 +56,8 @@ disk, `/rom`:
 | `hello [ARG...]` | Says hello and shows the words it was given. |
 | `count N` | Counts from 1 to N, one number a second. |
 | `upper` | Type lines and see them in capitals; an empty line ends it. |
+| `lua` | The Lua language (see [Lua](lua.md)). |
+| `leak` | A test: leaves memory and files behind for the system to take back. |
 
 kshell looks for a program **in the current directory**, so go there
 first, then type the program's name and its words, and press Enter:
@@ -367,5 +369,6 @@ computers and cameras use. It shows the card and asks first; only `y` or
     Card SD, 15000 MiB. Everything on it will be lost.
     Erase card? (y/N) y
     Formatting...
-    Path  Slot  Type        Size  Mode
-    /sd   1     FAT32  14996 MiB  read-write
+    Path  Slot  Type        Size        Free  Mode
+    /rom  -     ROM        1 KiB      0 KiB  read-only
+    /sd   1     FAT32  14996 MiB  14996 MiB  read-write

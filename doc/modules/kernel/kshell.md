@@ -13,8 +13,8 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 
 - Interface: `void kshell_run(tty_t *tty)` prints the boot banner and reads and runs commands from that TTY forever. `main.c` calls it on the UART TTY after clearing the screen.
 - Boot banner: `kshell_banner.c` (pure C, host-tested) draws the Ace of Clubs card and places info lines beside it; `print_banner()` in `kshell.c` gathers them (version from `PROJECT_VER` in `src/CMakeLists.txt` via `esp_app_get_description()`, chip, flash size, free/total internal RAM and PSRAM, build date and ESP-IDF version). Shown only at boot, no command.
-- Commands live in a table (name, help section, handler, help text) in `kshell.c`; `help` is generated from it and from the section table (files, disk, memory, process, system). Adding a command = one handler + one table row.
-- Any other word runs a program: `kshell_run_program` resolves it against the current directory (`hello` in `/rom`, or a path like `/rom/hello`) and calls `proc_spawn_file`. No search path; the later shell gets `PATH`.
+- Commands live in a table (name, help section, handler, help text) in `kshell.c`; `help` is generated from it and from the section table (files, disk, memory, process, graphics, system). Adding a command = one handler + one table row.
+- Any other word runs a program: `kshell_run_program` resolves it against the current directory (`hello` in `/rom`, or a path like `/rom/hello`) and calls `proc_spawn_file`. No search path; the later shell gets `PATH`. A trailing `&` runs it in the background; ended background jobs are reported before the next prompt.
 - `kshell_mem.c` is kshell's view of the address space: a table of the chip's regions (name, range, access) plus the live MMU mappings. Commands ask it before touching memory.
 - `kshell_line.c` is kshell's line editor (pure C, host-tested). kshell puts its TTY in raw mode (`tty_set_mode(tty, 0)`) and feeds every byte to `kshell_line_input()`, which echoes and returns the finished line on Enter. Keys: UTF-8 text (via `utf8.h`; Backspace erases a whole character), Backspace/DEL, Ctrl-U, Ctrl-C (drops the line, returns an empty one), Up/Down for the history (16 lines; blank lines and a repeat of the newest are skipped). Other escape sequences are dropped. Editing a recalled line makes it a new line; history entries never change. It moves out into a readline-style library when the shell needs it (DECISIONS.md, TTY structure).
 - `kshell_parse.c` (word splitting, hex numbers, ranges), `kshell_format.c` (dump lines, sizes) and `kshell_path.c` (resolving a path against the current directory: `.`, `..`, extra slashes) are plain C, host-tested in `test/`.
@@ -42,7 +42,11 @@ Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 | `write FILE` | create or replace FILE, then read lines (echo, Backspace) until an empty line; each line is written with `\n`. For testing writes |
 | `mount` | mount the SD card if it isn't, then list the mounts (path, slot, type, size, free, mode) |
 | `eject [-f]` | unmount the SD card; with files open it refuses and says how many, `-f` closes them first. The current directory falls back to `/` if it was on the card |
+| `part` | the SD card's partition table: slot, type byte, start, sectors, size, and where it is mounted or why not |
 | `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
+| `ps` | the process table: pid, parent, state, PSRAM and RAM bytes, name |
+| `kill PID` | stop a process (exit 137); PID in decimal, as `ps` shows it |
+| `gpu [send BYTE...\|demo\|resync\|clock KHZ]` | the graphics card link: state, raw bytes, test picture, resync, SPI clock (see [drivers](drivers.md)) |
 | `date` | show the date and time (or `The clock is not set.`), then `clock_ask()` (see [clock](clock.md)): empty line keeps the clock |
 | `help [NAME]` | list the sections and their command names; `help SECTION` shows the usage line of each command in it, `help COMMAND` just that one |
 

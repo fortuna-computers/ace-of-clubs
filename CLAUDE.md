@@ -1,6 +1,6 @@
 # Ace of Clubs
 
-A homebrew computer, the first of a series named after playing cards (Ace of Clubs, then other cards): a custom OS on FreeRTOS for an ESP32-S3 (N16R8), with a separate Pico 2 graphics card over SPI. Programs are standard C, compiled to ELF and loaded from the SD card.
+A homebrew computer, the first of a series named after playing cards (Ace of Clubs, then other cards): a custom OS on FreeRTOS for an ESP32-S3 (N16R8), with a separate Pico 2 graphics card over SPI. Programs are standard C, compiled to ELF and loaded from the SD card or the built-in ROM disk.
 
 ## How we work
 

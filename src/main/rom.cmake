@@ -81,6 +81,63 @@ function(rom_program name out_var)
     set(${out_var} "${out}" PARENT_SCOPE)
 endfunction()
 
+# sbase tools (src/sbase/, upstream unchanged; DECISIONS 2026-12-05): each name
+# in sbase_tools becomes the ELF /rom/<name>, built from <name>.c, sbase's
+# libutil and libutf, and the port's own files (src/sbase-port/: a header
+# forced into every file and replacements for newlib functions, see
+# doc/modules/apps/coreutils.md). Unused code is dropped by --gc-sections.
+# Upstream warns under -Wextra, so the warnings are off for this code (sbase
+# is C99 and runs fine as gnu11).
+set(sbase_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase")
+set(sbase_port_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase-port")
+set(sbase_tools "")   # one name per ported tool (tasks 3.3.x)
+set(sbase_cflags -std=gnu11 -Os -w -mlongcalls -fPIC -ffunction-sections -fdata-sections
+                 -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64
+                 -include "${sbase_port_dir}/ace_compat.h"
+                 -I "${sbase_port_dir}/include" -I "${program_include}" -I "${sbase_dir}")
+
+# libutil, libutf and the port's own code, compiled once into an archive that
+# every tool links (a tool only gets the members it uses).
+file(GLOB sbase_lib_sources CONFIGURE_DEPENDS "${sbase_dir}/libutil/*.c" "${sbase_dir}/libutf/*.c")
+file(GLOB sbase_headers CONFIGURE_DEPENDS "${sbase_dir}/*.h" "${sbase_dir}/libutf/*.h" "${sbase_port_dir}/*.h")
+set(sbase_lib "${program_dir}/libsbase.a")
+set(sbase_obj_dir "${program_dir}/libsbase")
+set(sbase_objs "")   # the .o files the compiler leaves in sbase_obj_dir
+foreach(source IN LISTS sbase_lib_sources "${sbase_port_dir}/ace_compat.c")
+    get_filename_component(base "${source}" NAME_WE)
+    list(APPEND sbase_objs "${sbase_obj_dir}/${base}.o")
+endforeach()
+add_custom_command(OUTPUT "${sbase_lib}"
+    COMMAND ${CMAKE_COMMAND} -E remove_directory "${sbase_obj_dir}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${sbase_obj_dir}"
+    COMMAND ${CMAKE_COMMAND} -E chdir "${sbase_obj_dir}" "${CMAKE_C_COMPILER}" ${sbase_cflags} -c ${sbase_lib_sources} "${sbase_port_dir}/ace_compat.c"
+    COMMAND ${CMAKE_COMMAND} -E remove -f "${sbase_lib}"
+    COMMAND "${cross_prefix}ar" rcs "${sbase_lib}" ${sbase_objs}
+    DEPENDS ${sbase_lib_sources} "${sbase_port_dir}/ace_compat.c" ${sbase_headers}
+    COMMENT "Building the sbase libraries (libutil, libutf)"
+    VERBATIM)
+
+# Build sbase's <name>.c into ${program_dir}/<name>; the path in out_var.
+function(rom_sbase_tool name out_var)
+    set(out "${program_dir}/${name}")
+    add_custom_command(OUTPUT "${out}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${program_dir}"
+        COMMAND "${CMAKE_C_COMPILER}" ${sbase_cflags} ${program_ldflags}
+                -Wl,--version-script=${sbase_port_dir}/exports.map
+                -o "${out}.debug" "${sbase_dir}/${name}.c" "${program_rodata_c}"
+                "${sbase_lib}" "${program_libgcc}"
+        COMMAND "${cross_prefix}strip" --strip-unneeded -o "${out}" "${out}.debug"
+        COMMAND ${CMAKE_COMMAND} -D "NM=${cross_prefix}nm" -D "ELF=${out}" -D "NAME=${name}"
+                -D "SYMBOLS=${symbols_txt}" -D "SYMBOLS_CMAKE=${symbols_cmake}"
+                -P "${CMAKE_CURRENT_LIST_DIR}/check_program.cmake"
+        DEPENDS "${sbase_dir}/${name}.c" "${sbase_lib}" ${sbase_headers} "${sbase_port_dir}/exports.map"
+                "${program_rodata_c}" "${program_libgcc}" "${symbols_txt}" "${symbols_cmake}"
+                "${CMAKE_CURRENT_LIST_DIR}/check_program.cmake"
+        COMMENT "Building sbase tool ${name}"
+        VERBATIM)
+    set(${out_var} "${out}" PARENT_SCOPE)
+endfunction()
+
 # Folders of src/rom/ that are directories of /rom (their entries are files and
 # program folders, as at the top). Only one level, and the list is fixed.
 set(rom_subdirs test)
@@ -120,6 +177,24 @@ foreach(dir IN ITEMS "" ${rom_subdirs})
         string(APPEND rom_table "    { \"${dir_prefix}${name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
         math(EXPR rom_index "${rom_index} + 1")
     endforeach()
+endforeach()
+
+foreach(name IN LISTS sbase_tools)
+    if(NOT EXISTS "${sbase_dir}/${name}.c")
+        message(FATAL_ERROR "sbase_tools: src/sbase/${name}.c does not exist")
+    endif()
+    string(LENGTH "${name}" name_length)
+    if(name_length GREATER rom_name_max)
+        message(FATAL_ERROR "sbase tool ${name}: name longer than ${rom_name_max} characters")
+    endif()
+    rom_sbase_tool("${name}" path)
+    list(APPEND programs "${path}")
+    string(APPEND rom_data
+           "static const uint8_t file_${rom_index}[] __attribute__((aligned(4))) = {\n"
+           "#embed \"${path}\"\n"
+           "};\n")
+    string(APPEND rom_table "    { \"${name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
+    math(EXPR rom_index "${rom_index} + 1")
 endforeach()
 
 # file(CONFIGURE) rewrites the file only when its text changes.

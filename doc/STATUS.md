@@ -66,3 +66,5 @@
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
 
 - `/rom/test`: the demo and test programs (`hello`, `count`, `upper`, `leak`, `fdtest`, `pipetest`, `hello.txt`) moved out of the `/rom` root into a fixed subdirectory (`src/rom/test/`; the ROM disk now has one directory level, `fs_rom_dir.c`). Run them as `/rom/test/<name>`. Builds, host tests pass; **not yet checked on the board.**
+
+- sbase port setup (task 3.3.1; see `doc/modules/apps/coreutils.md`, `manual/FEATURES.md`): sbase `c546c3a` copied unchanged into `src/sbase/`; `src/sbase-port/` has the forced compat header, `strndup`/`getline`/`getdelim` on the program's own `malloc` (host test `test_compat`), `sys/sysmacros.h` and `exports.map`; `main/rom.cmake` builds `libsbase.a` once and one ELF per name in `sbase_tools` (empty now; each 3.3.x task adds its tool). Tools come out at 1-4 KB. Host tests pass; every sbase tool compiles; `echo`, `true`, `cat` checked on the board through `sh` (then removed from the list). Next: 3.3.2 `echo`.

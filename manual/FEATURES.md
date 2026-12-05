@@ -40,6 +40,7 @@ Runs as process 1. Own line editor with history; the prompt shows the current di
 - `/rom/test/` (a fixed directory of the ROM disk, not on `sh`'s PATH): `hello`, `count`, `upper` (demos), `leak`, `fdtest`, `pipetest` (kernel test programs), `hello.txt`.
 - **Lua 5.5.1**: REPL, scripts, `require`; all standard libraries.
 - **sh**, the shell (started from kshell: `/rom/sh`): quotes, variables (`NAME=value`, `$NAME`, `${NAME}`, `$?`), PATH lookup (current directory first, default `/rom`), `|`, `<`, `>`, `>>`, `&`, `;`, built-ins `cd pwd exit unset set jobs`, background job notices, `PS1` prompt (`\w`). Ctrl-C stops the whole foreground pipeline, never the shell. Line editing: Backspace and Ctrl-U (no history yet).
+- **sbase tools** (`src/sbase/`, suckless sbase `c546c3a` unchanged): the build makes one ELF per tool named in `sbase_tools` in `main/rom.cmake` (the list is empty until 3.3.2). Port code in `src/sbase-port/`: a header forced into every file (newlib gaps: `SSIZE_MAX`, `_POSIX_ARG_MAX`, `UTIME_NOW/OMIT`, `mknod`, `<sys/sysmacros.h>`) and `strndup`, `getline`, `getdelim` on the program's own `malloc`, so the kernel tracks their memory.
 
 ## 6. Docs
 - Design docs per module (`doc/modules/`), decision log, open questions, roadmap (`doc/TASKS.md`).

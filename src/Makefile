@@ -143,6 +143,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/file -o $(HOST_BUILD)/test_pipe_buf \
 	    kernel/file/test/test_pipe_buf.c kernel/file/pipe_buf.c
 	$(HOST_BUILD)/test_pipe_buf
+	cc $(HOST_CFLAGS) -Wno-nonnull-compare -D_POSIX_C_SOURCE=200809L -I sbase-port -o $(HOST_BUILD)/test_compat \
+	    sbase-port/test/test_compat.c sbase-port/ace_compat.c
+	$(HOST_BUILD)/test_compat
 	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs \
 	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c
 	$(HOST_BUILD)/test_fs

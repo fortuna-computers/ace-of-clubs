@@ -1,0 +1,2 @@
+/* Only main is visible outside the program, so --gc-sections can drop the rest of the libraries. */
+{ global: main; local: *; };

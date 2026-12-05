@@ -1,0 +1,1 @@
+sbase c546c3a (2026-05-25), https://git.suckless.org/sbase, copied unchanged (tool sources, headers, libutil, libutf, LICENSE; no man pages, tests or bc). Port code is in src/sbase-port/.

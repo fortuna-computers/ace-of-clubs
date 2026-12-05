@@ -86,6 +86,14 @@ fstatat (5), faccessat (4), basename (4).
   `SSIZE_MAX`, `_POSIX_ARG_MAX`, `UTIME_NOW`/`UTIME_OMIT` missing, no `<sys/sysmacros.h>`
   (`major`/`minor`, `ls`), `struct tm` has no `tm_gmtoff`/`tm_zone` (`touch` needs a patch).
 
+## Build and port (task 3.3.1)
+
+- Sources: `src/sbase/` is sbase `c546c3a` copied unchanged (tools, headers, `libutil/`, `libutf/`, `LICENSE`; no man pages, tests or `bc`). Our code is in `src/sbase-port/` (`ace_compat.h`, `ace_compat.c`, `include/sys/sysmacros.h`, `exports.map`, host test).
+- Build (`main/rom.cmake`): `libsbase.a` is built once (libutil, libutf, `ace_compat.c`); each name in `sbase_tools` becomes the ELF `/rom/<name>` = `<name>.c` + the archive, so a tool carries only the library members it uses. `exports.map` makes only `main` visible: without it a shared object exports every global and `--gc-sections` keeps all of libutil (58 KB per tool instead of 1-4 KB). Compiled as `gnu11` with warnings off (upstream is not clean under `-Wextra`). `check_program.cmake` still fails the build on a call missing from `symbols.txt`.
+- `ace_compat.h` is forced into every sbase file (`-include`). It fills the header gaps and declares `getline`, `getdelim`, `strndup`.
+- Hidden allocations: `strndup`, `getline`, `getdelim` are rewritten in `ace_compat.c` on `malloc`/`realloc` (the program's tracked ones; `-Bsymbolic` binds the tool's calls to them). Still open, to do with the tool that needs each: `regcomp` (`grep`, `sed`), `fmemopen` (`grep`, `sed`), `tsearch` (`du`). `setenv` is the kernel's already.
+- Checked: every sbase tool compiles with these flags (`-fsyntax-only`); `echo`, `true`, `cat` were built, run from `sh` on the board (args, `$?`, pipe `echo | cat`) and removed from the list again, as their tasks are 3.3.2-3.3.4. Not checked: `struct tm` has no `tm_gmtoff`/`tm_zone` (`touch` compiles but needs a patch when ported).
+
 ### Where the calls get added
 
 No batch of exports: each 3.3 task lists the calls its tool needs and exports them when the tool is ported

@@ -9,7 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "drivers/tty.h"
 #include "esp_log.h"
 #include "file.h"
 #include "proc_fd.h"
@@ -52,6 +51,8 @@ static int stream_write(void *cookie, const char *buf, int len)
     if (s->append)
         file_lseek(s->file, 0, SEEK_END);   // a terminal can't; it needn't
     ssize_t n = file_write(s->file, buf, (size_t)len);
+    if (n == -EPIPE)
+        proc_pipe_broken();   // ends the process, unless it is exiting
     if (n < 0) {
         errno = (int)-n;
         return -1;
@@ -278,20 +279,17 @@ FILE *proc_freopen(const char *path, const char *mode, FILE *f)
     return f;
 }
 
-bool proc_stdio_open(proc_rec_t *rec, tty_t *tty)
+bool proc_stdio_open(proc_rec_t *rec, file_t *files[3])
 {
-    file_t *t = file_open_tty(tty);
-    if (t == NULL)
-        return false;
     for (int fd = 0; fd < 3; fd++) {
-        rec->fds[fd] = fd == 0 ? t : file_ref(t);
-        rec->streams[fd] = stream_new(file_ref(t), fd, false, true);
+        rec->fds[fd] = files[fd];
+        rec->streams[fd] = stream_new(file_ref(files[fd]), fd, false, true);
         if (rec->streams[fd] == NULL) {
-            file_close(t);   // the holder stream_new did not take over
-            for (int i = 0; i <= fd; i++) {
-                if (rec->streams[i] != NULL)
+            file_close(files[fd]);   // the holder stream_new did not take over
+            for (int i = 0; i < 3; i++) {
+                if (i < fd)
                     fclose(rec->streams[i]->f);
-                file_close(rec->fds[i]);
+                file_close(files[i]);   // the fd's holder (or, past fd, the one given)
                 rec->streams[i] = NULL;
                 rec->fds[i] = NULL;
             }
@@ -325,7 +323,14 @@ void proc_take_streams(proc_rec_t *rec, proc_leftovers_t *left, bool forced)
 
 void proc_close_streams(const proc_leftovers_t *left)
 {
-    for (size_t i = 0; i < left->stream_count; i++)
-        if (fclose(left->streams[i]->f) != 0)
-            ESP_LOGW(TAG, "closing a stream a process left open: %s", strerror(errno));
+    for (size_t i = 0; i < left->stream_count; i++) {
+        // Flushed first for the reason it fails: newlib's funopen close
+        // clears errno.
+        FILE *f = left->streams[i]->f;
+        int err = fflush(f) != 0 ? errno : 0;
+        if (fclose(f) != 0 && err == 0)
+            err = EIO;
+        if (err != 0 && err != EPIPE)   // EPIPE: proc_pipe_broken logged it
+            ESP_LOGW(TAG, "closing a stream a process left open: %s", strerror(err));
+    }
 }

@@ -2,24 +2,36 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-The Unix model: each process has its own table of **file descriptors** (fds), small numbers that point to kernel **open files**. `read(fd)` and `write(fd)` do whatever the open file's kind does, so a program never knows whether fd 1 is the terminal, a file or (later) a pipe. That is what the shell's `>` and `|` will rely on (tasks 2.4, 3.2).
+The Unix model: each process has its own table of **file descriptors** (fds), small numbers that point to kernel **open files**. `read(fd)` and `write(fd)` do whatever the open file's kind does, so a program never knows whether fd 1 is the terminal, a file or a pipe. That is what the shell's `>` and `|` will rely on (tasks 2.4, 3.2).
 
 ## Open files: the `file` module
 
 Interface: `src/kernel/file.h`. Code: `src/kernel/file/`.
 
-- A `file_t` is one open thing, like Linux's `struct file`: a table of operations per kind (`file_own.h`: read, write, lseek, close) plus the kind's data. Kinds now: **VFS file** (`file_vfs.c`: holds one fd of ESP-IDF's global VFS table; plain POSIX calls, so the host tests run it on the host's files) and **terminal** (`file_tty.c`: a `tty_t`). Pipes will be a third kind.
+- A `file_t` is one open thing, like Linux's `struct file`: a table of operations per kind (`file_own.h`: read, write, lseek, close) plus the kind's data. Kinds now: **VFS file** (`file_vfs.c`: holds one fd of ESP-IDF's global VFS table; plain POSIX calls, so the host tests run it on the host's files) **terminal** (`file_tty.c`: a `tty_t`) and **pipe** (below).
 - **Reference-counted.** Several holders share one file: fds 0, 1 and 2 of a process are one terminal file, and each stdio stream holds its own reference. `file_ref` adds a holder; `file_close` lets go and the last one really closes it. The count is atomic, since any task may let go (ESP-IDF closes a force-stopped process's streams from another task).
-- **Terminal reads and kills.** A terminal read waits in 100 ms steps and asks a check before each step and before each write (`file_set_tty_check`). The proc module installs `proc_io_check`, which ends a process that `proc_kill` asked to stop; that's how Ctrl-C and `kill` reach a program blocked on input. Policy (what stopping means) stays in proc; the file module only asks.
+- **Waiting and kills.** A terminal or pipe read or write waits in 100 ms steps and asks a check before each step and before each attempt (`file_set_wait_check`). The proc module installs `proc_io_check`, which ends a process that `proc_kill` asked to stop; that's how Ctrl-C and `kill` reach a program blocked on input. Policy (what stopping means) stays in proc; the file module only asks.
 - Errors are `-errno`, as elsewhere in the kernel.
+
+## Pipes
+
+`file_open_pipe(&read_end, &write_end)` (`file.h`) makes two files on one pipe; `pipe(fds)` (exported, `proc_pipe` in `proc_files.c`) puts them in the two lowest free fds.
+
+- **Buffer**: 4 KB in PSRAM (`file_pipe.c`, `PIPE_SIZE`). The ring buffer and the end-of-file/broken-pipe rules are plain C in `pipe_buf.c` (host-tested); `file_pipe.c` adds a FreeRTOS mutex, held only to touch the buffer, never while waiting, and two binary semaphores (`readable`, `writable`) that wake a waiting reader or writer. Waits are 100 ms steps with the wait check, so Ctrl-C and `kill` reach a process blocked on a pipe.
+- **Reads** return what is there (at least 1 byte), waiting while the pipe is empty; once it is empty and the write end closed, 0 (end of file).
+- **Writes** wait until all is written. Writes up to 512 bytes (`PIPE_BUF_ATOMIC`, POSIX's `PIPE_BUF`) go in whole, so short lines from two writers never mix; longer ones may be split.
+- **Broken pipe.** A write with the read end closed returns `-EPIPE`; proc then ends the writer with exit 141 (`PROC_EXIT_PIPE`, like SIGPIPE's default), from `write()` and from stdio streams alike (`proc_pipe_broken`). If it happens while a process exits normally (the flush of its stdout at exit), the process ends with 141 too, as on Unix. Programs that ignore write errors (most do) still stop: `yes | head`.
+- Each end is one `file_t`; the pipe tracks only whether each end is open. Several fds or processes share an end through the file's reference count, so the pipe sees an end closed only when its last holder lets go. The second end to close frees the pipe.
+- Wrong-way use (`read` on the write end, `write` on the read end) is `EBADF`; `lseek` is `ESPIPE`; `isatty` is false.
 
 ## The fd table: proc
 
 Code: `src/kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, host-tested), `proc_files.c` (the calls), `proc_stream.c` (stdio).
 
-- Each process record holds `fds[PROC_FILES_MAX]` (16, fds 0/1/2 included). `open` takes the lowest free fd (`EMFILE` when full). At spawn, fds 0, 1 and 2 are the process's TTY.
+- Each process record holds `fds[PROC_FILES_MAX]` (16, fds 0/1/2 included). `open` takes the lowest free fd (`EMFILE` when full).
+- **At spawn** (`proc_spawn`, `proc_spawn_file`), the parent chooses the child's fds 0, 1 and 2: `stdio = {in, out, err}`, three of the parent's own fds, shared with the child (as after `dup2` on Unix); with `stdio` NULL all three are on the given TTY. The child gets no other fds, so no pipe end leaks into a process that doesn't use it (on Unix, a leaked write end keeps the reader from ever seeing end of file). A shell runs `a | b` as `pipe(p)`, spawn a with `{0, p[1], 2}`, spawn b with `{p[0], 1, 2}`, then closes both ends itself. A bad fd is `-EBADF`.
 - In practice the VFS runs out first: each SD partition is mounted with 4 open files (`fs.c`, `MAX_OPEN_FILES`) and `/rom` allows 8, so `open` fails with `ENFILE` before a process reaches 16 (`/rom/fdtest` shows it).
-- **stdio on fds.** `stdin`, `stdout`, `stderr` and every `fopen`/`fdopen` stream are `funopen` streams whose cookie (`proc_stream_t`) holds its fd number (for `fileno`) and its own reference to the fd's file. Streams on a terminal are line-buffered (stderr unbuffered). Reading a terminal stream flushes the process's stdout first, so prompts show. The process's streams are listed in its record, for `fileno` and for cleanup.
+- **stdio on fds.** `stdin`, `stdout`, `stderr` and every `fopen`/`fdopen` stream are `funopen` streams whose cookie (`proc_stream_t`) holds its fd number (for `fileno`) and its own reference to the fd's file. Streams on a terminal are line-buffered, others (files, pipes) fully buffered; stderr is unbuffered. Reading a terminal stream flushes the process's stdout first, so prompts show. The process's streams are listed in its record, for `fileno` and for cleanup.
 - `fclose` closes the stream and its fd (unless the fd was already closed and reused). `close(fd)` under a stream leaves the stream working on its own reference until `fclose`.
 - `freopen(path, mode, f)` keeps the `FILE` (programs hold on to `stdout`): it flushes, lets go of the old file and fd first (FatFs refuses to open for writing a file that is open elsewhere; and the freed fd number is reused, so `freopen(..., stdout)` stays fd 1), opens the new one and starts at its top. `freopen(NULL, ...)` (change mode only) is refused with `EINVAL`: the stream does not know its path.
 - Append mode (`"a"`) seeks to the end before each write from the stream, so appends stay appends even after reading.
@@ -34,9 +46,11 @@ Code: `src/kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, h
 
 ## Exported calls
 
-`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fileno`, `fdopen`, `chdir`, `getcwd`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`src/kernel/loader/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
+`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fileno`, `fdopen`, `chdir`, `getcwd`, `pipe`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`src/kernel/loader/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
 
 ## Open questions
 
-- [ ] fd inheritance and redirection at spawn (how the shell gives a child its fds 0/1/2), with pipes (2.4) and the shell (3.2). `dup`/`dup2` wait for that.
+- [x] fd inheritance at spawn: the parent passes three fds (DECISIONS 2026-12-05). `dup`/`dup2` still wait for the shell (3.2) to show a need.
+- [ ] The program-facing spawn/wait (for the shell, 3.2): name, header, and whether it takes `stdio[3]` as the kernel's does.
+- [ ] Ctrl-C reaches only the TTY's one foreground pid, so in `a | b` it stops only one of them (the other ends at its next broken-pipe write, or runs on). The shell (3.2) needs process groups or a list of foreground pids.
 - [ ] More open files per SD partition (4 now) if programs need them; each costs a FatFs file buffer.

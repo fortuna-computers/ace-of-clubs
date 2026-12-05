@@ -1,0 +1,173 @@
+// Pipes: two files, a read end and a write end, on one pipe_buf_t. The
+// lock is held only to touch the buffer, never while waiting, so a process
+// stopped by force is unlikely to leave it taken. Waits are 100 ms steps
+// that ask the wait check (file_set_wait_check), like a terminal read.
+#include "file_own.h"
+
+#include <errno.h>
+#include <stdlib.h>
+
+#include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "pipe_buf.h"
+
+#define PIPE_SIZE 4096                   // bytes the buffer holds
+#define WAIT_STEP pdMS_TO_TICKS(100)
+
+struct pipe {
+    pipe_buf_t buf;
+    SemaphoreHandle_t lock;
+    // Given when something changes for the other side: data or the write
+    // end closing (readable), room or the read end closing (writable). A
+    // binary semaphore wakes one waiter; any others see the change at
+    // their next step.
+    SemaphoreHandle_t readable;
+    SemaphoreHandle_t writable;
+};
+
+static void pipe_free(struct pipe *p)
+{
+    if (p->lock != NULL)
+        vSemaphoreDelete(p->lock);
+    if (p->readable != NULL)
+        vSemaphoreDelete(p->readable);
+    if (p->writable != NULL)
+        vSemaphoreDelete(p->writable);
+    heap_caps_free(p->buf.data);
+    free(p);
+}
+
+static ssize_t pipe_read(file_t *f, void *buf, size_t len)
+{
+    struct pipe *p = f->u.pipe;
+    for (;;) {
+        if (!file_wait_go_on())
+            return 0;
+        xSemaphoreTake(p->lock, portMAX_DELAY);
+        ssize_t n = pipe_buf_read(&p->buf, buf, len);
+        xSemaphoreGive(p->lock);
+        if (n != -EAGAIN) {
+            if (n > 0)
+                xSemaphoreGive(p->writable);
+            return n;
+        }
+        xSemaphoreTake(p->readable, WAIT_STEP);
+    }
+}
+
+static ssize_t pipe_write(file_t *f, const void *buf, size_t len)
+{
+    struct pipe *p = f->u.pipe;
+    size_t done = 0;
+    while (done < len) {
+        if (!file_wait_go_on())
+            return (ssize_t)len;   // dropped, as on a terminal
+        xSemaphoreTake(p->lock, portMAX_DELAY);
+        ssize_t n = pipe_buf_write(&p->buf, (const char *)buf + done, len - done);
+        xSemaphoreGive(p->lock);
+        if (n == -EPIPE)
+            return done > 0 ? (ssize_t)done : -EPIPE;   // the next write gets -EPIPE
+        if (n > 0) {
+            done += (size_t)n;
+            xSemaphoreGive(p->readable);
+        } else {
+            xSemaphoreTake(p->writable, WAIT_STEP);
+        }
+    }
+    return (ssize_t)done;
+}
+
+static ssize_t pipe_wrong_way(file_t *f, void *buf, size_t len)
+{
+    (void)f;
+    (void)buf;
+    (void)len;
+    return -EBADF;
+}
+
+static ssize_t pipe_wrong_way_write(file_t *f, const void *buf, size_t len)
+{
+    (void)f;
+    (void)buf;
+    (void)len;
+    return -EBADF;
+}
+
+static off_t pipe_lseek(file_t *f, off_t offset, int whence)
+{
+    (void)f;
+    (void)offset;
+    (void)whence;
+    return -ESPIPE;
+}
+
+// One end closes: wake the other side, so it sees end of file or a broken
+// pipe. The second end to close frees the pipe; no one waits on it then,
+// since a waiter holds its end open.
+static int pipe_close_end(file_t *f, bool reader)
+{
+    struct pipe *p = f->u.pipe;
+    xSemaphoreTake(p->lock, portMAX_DELAY);
+    if (reader)
+        p->buf.reader_open = false;
+    else
+        p->buf.writer_open = false;
+    bool last = !p->buf.reader_open && !p->buf.writer_open;
+    xSemaphoreGive(p->lock);
+    if (last) {
+        pipe_free(p);
+    } else {
+        xSemaphoreGive(p->readable);
+        xSemaphoreGive(p->writable);
+    }
+    return 0;
+}
+
+static int pipe_close_read(file_t *f)
+{
+    return pipe_close_end(f, true);
+}
+
+static int pipe_close_write(file_t *f)
+{
+    return pipe_close_end(f, false);
+}
+
+static const file_ops_t read_end_ops = {
+    .read = pipe_read, .write = pipe_wrong_way_write, .lseek = pipe_lseek,
+    .close = pipe_close_read, .tty = false,
+};
+
+static const file_ops_t write_end_ops = {
+    .read = pipe_wrong_way, .write = pipe_write, .lseek = pipe_lseek,
+    .close = pipe_close_write, .tty = false,
+};
+
+int file_open_pipe(file_t **read_end, file_t **write_end)
+{
+    struct pipe *p = calloc(1, sizeof *p);
+    if (p == NULL)
+        return -ENOMEM;
+    // The buffer in PSRAM: internal RAM is scarce, and a pipe is not
+    // speed-critical.
+    char *data = heap_caps_malloc(PIPE_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    pipe_buf_init(&p->buf, data, PIPE_SIZE);
+    p->lock = xSemaphoreCreateMutex();
+    p->readable = xSemaphoreCreateBinary();
+    p->writable = xSemaphoreCreateBinary();
+    file_t *r = file_new(&read_end_ops);
+    file_t *w = file_new(&write_end_ops);
+    if (data == NULL || p->lock == NULL || p->readable == NULL || p->writable == NULL
+        || r == NULL || w == NULL) {
+        free(r);
+        free(w);
+        pipe_free(p);
+        return -ENOMEM;
+    }
+    r->u.pipe = p;
+    w->u.pipe = p;
+    *read_end = r;
+    *write_end = w;
+    return 0;
+}

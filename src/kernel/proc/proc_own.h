@@ -21,17 +21,27 @@ typedef struct tty tty_t;
 proc_rec_t *proc_lock_self(void);
 void proc_unlock(void);
 
-// proc.c, called before every terminal read and write (file_set_tty_check).
+// proc.c, called before every terminal and pipe read and write
+// (file_set_wait_check).
 // It ends the calling process if proc_kill() asked it to stop, and returns
 // false when the process is already closing its streams after a kill, so
 // its leftover output is dropped.
 bool proc_io_check(void);
 
-// proc_stream.c: give rec fds 0, 1 and 2 on tty and stdin, stdout, stderr
-// on them (rec->streams[0..2]): stdout line-buffered, stderr unbuffered.
-// Called with the lock held, before the process runs. Returns false (and
-// opens nothing) when memory runs out.
-bool proc_stdio_open(proc_rec_t *rec, tty_t *tty);
+// proc.c, called when a write to a pipe got -EPIPE: ends the calling
+// process with PROC_EXIT_PIPE, as SIGPIPE would on Unix. Returns (and the
+// write fails with EPIPE) for a kernel task, or while the process is
+// already exiting; a process that was exiting normally then ends with
+// PROC_EXIT_PIPE too.
+void proc_pipe_broken(void);
+
+// proc_stream.c: make files[0..2] rec's fds 0, 1 and 2, taking over one
+// holder of each, and put stdin, stdout, stderr on them
+// (rec->streams[0..2]): on a terminal stdout is line-buffered, elsewhere
+// fully; stderr is unbuffered. Called with the lock held, before the
+// process runs. Returns false when memory runs out; the three holders are
+// then let go of.
+bool proc_stdio_open(proc_rec_t *rec, file_t *files[3]);
 
 // proc_stream.c: make rec's standard streams the calling task's stdin,
 // stdout and stderr. Called by the process's own task as it starts.
@@ -72,6 +82,7 @@ ssize_t proc_read(int fd, void *buf, size_t len);
 ssize_t proc_write(int fd, const void *buf, size_t len);
 off_t proc_lseek(int fd, off_t offset, int whence);
 int proc_isatty(int fd);
+int proc_pipe(int fds[2]);
 int proc_libc_chdir(const char *path);
 char *proc_libc_getcwd(char *buf, size_t size);
 int proc_remove(const char *path);

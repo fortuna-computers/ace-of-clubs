@@ -56,7 +56,7 @@ void kshell_run_program(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "%s: path too long (at most %d characters)\n", argv[0], PATH_SIZE - 1);
         return;
     }
-    int pid = proc_spawn_file(path, argc, argv, tty);
+    int pid = proc_spawn_file(path, argc, argv, tty, NULL);
     if (pid < 0) {
         print_spawn_error(tty, argv[0], pid);
         return;

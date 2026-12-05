@@ -18,55 +18,47 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
 - [ ] 1.5 Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool). First half of 14.4.
 - [ ] 1.6 exFAT: turn on `FF_FS_EXFAT` (64-bit sector numbers) so cards of 64 GB and up, formatted by a PC, can be read.
 
-### 2. Process environment
-What the shell (3) needs from the kernel.
-- [x] 2.1 TTY: end of file (Ctrl-D) in canonical mode; today no program can see end of input (Lua's REPL is left with `os.exit()`).
-- [x] 2.2 Per-process current directory, so programs take relative paths (`lua t.lua`, Lua's `./?.lua`). kshell only passes its current directory to the programs it starts; no new kshell commands.
-- [x] 2.3 Per-process fd table, with `open`/`read`/`write`/`close` exported to programs.
-- [ ] 2.4 Pipes (first piece of IPC; the shell's `|` needs them).
-- [ ] 2.5 `stat`, `opendir`/`readdir`, `errno` exported to programs.
-
 ### 3. Shell → needs 2
 - [ ] 3.1 Environment variables (`getenv`); PATH needs them.
-- [ ] 3.2 Userland shell, our own (no reused shell; DECISIONS 2026-12-05): quoted arguments (`lua -e "print(1)"`), PATH search (programs in `/rom` from any directory), `|`, `<`/`>`, `&`, exit codes. Parser modeled on xv6's `sh.c` (tokenizer → command tree → runner), commands started with spawn, no `fork`.
-  - [ ] 3.2.1 How spawn gives the child its fds (the shell rewires 0/1/2 with `dup2` around the spawn, or `proc_spawn_file` takes an fd map like `posix_spawn_file_actions`); settles `dup`/`dup2`. Major interface decision.
-- [ ] 3.3 coreutils from sbase (suckless, MIT; DECISIONS 2026-12-05): separate small programs, ported one at a time as our exports grow. Tools sbase lacks are borrowed from OpenBSD. Check sbase's real tool list and options when starting; the list below is from memory.
-  - [ ] 3.3.1 Port setup: sbase's shared libraries (`libutil`, `libutf`) and a build rule that makes each tool its own ELF in `/rom`; list the calls they need from our ABI (feeds 2.5 and 4.1).
-  - [ ] 3.3.2 `echo`: print its arguments.
-  - [ ] 3.3.3 `true` / `false`: exit 0 / 1 (for exit-code tests in the shell).
-  - [ ] 3.3.4 `cat`: copy files (or stdin) to stdout.
-  - [ ] 3.3.5 `ls`: list directory contents, `-l` with size and date.
-  - [ ] 3.3.6 `pwd`: print the current directory.
-  - [ ] 3.3.7 `mkdir`: create directories (`-p` for parents).
-  - [ ] 3.3.8 `rmdir`: remove empty directories.
-  - [ ] 3.3.9 `rm`: remove files (`-r` for trees).
-  - [ ] 3.3.10 `cp`: copy files (`-r` for trees).
-  - [ ] 3.3.11 `mv`: move or rename files.
-  - [ ] 3.3.12 `touch`: create an empty file or update its time.
-  - [ ] 3.3.13 `head`: first lines of a file.
-  - [ ] 3.3.14 `tail`: last lines of a file.
-  - [ ] 3.3.15 `wc`: count lines, words and bytes.
-  - [ ] 3.3.16 `grep`: print lines matching a regular expression (needs `regcomp`).
-  - [ ] 3.3.17 `sed`: stream editor: substitute and edit lines (needs `regcomp`).
-  - [ ] 3.3.18 `sort`: sort lines.
-  - [ ] 3.3.19 `uniq`: drop or count repeated adjacent lines.
-  - [ ] 3.3.20 `cut`: pick fields or columns from each line.
-  - [ ] 3.3.21 `tr`: translate or delete characters.
-  - [ ] 3.3.22 `tee`: copy stdin to stdout and to files.
-  - [ ] 3.3.23 `od`: dump a file in hex/octal (`od -A x -t x1z` for a hexdump; replaces kshell's `catb`).
-  - [ ] 3.3.24 `cmp`: compare two files byte by byte.
-  - [ ] 3.3.25 `basename` / `dirname`: strip a path to its last part / its directory.
-  - [ ] 3.3.26 `date`: print the date and time (setting it stays with `clock`).
-  - [ ] 3.3.27 `sleep`: wait N seconds.
-  - [ ] 3.3.28 `printf`: formatted output from the shell.
-  - [ ] 3.3.29 `test` / `[`: check files and compare values; exit code is the answer.
-  - [ ] 3.3.30 `env` / `printenv`: show the environment (needs 3.1); `env` running a command needs spawn instead of `exec`.
-  - [ ] 3.3.31 `which`: show which file PATH finds for a command.
-  - [ ] 3.3.32 `find`: walk directories and select files (`-exec` needs spawn instead of `fork`).
-  - [ ] 3.3.33 `xargs`: build command lines from stdin and run them (uses spawn instead of `fork`).
-  - [ ] 3.3.34 `du`: disk usage of files and directories.
-  - [ ] 3.3.35 `seq`: print a sequence of numbers.
-  - [ ] 3.3.36 `strings`: printable strings in a binary (also counts for 3.5).
+- [ ] 3.2 Userland shell, our own (no reused shell; DECISIONS 2026-12-05): quoted arguments (`lua -e "print(1)"`), PATH search (programs in `/rom` from any directory), `|`, `<`/`>`, `&`, exit codes. Parser modeled on xv6's `sh.c` (tokenizer → command tree → runner), commands started with spawn, no `fork`. Needs `stat` or `access` for the PATH search. Variable PS1 determines the shell, we can set things like \w = current dir.
+  - [ ] 3.2.1 How spawn gives the child its fds (the shell rewires 0/1/2 with `dup2` around the spawn, or `proc_spawn_file` takes an fd map like `posix_spawn_file_actions`); settles `dup`/`dup2`. Major interface decision. Kernel side settled in 2.4: `proc_spawn_file` takes the caller's three fds for 0/1/2 (DECISIONS 2026-12-05, "Spawn passes three fds"); left: the program-facing spawn/wait and `dup`/`dup2`.
+- [ ] 3.3 coreutils from sbase (suckless, MIT; DECISIONS 2026-12-05): separate small programs, ported one at a time; each task exports the calls it needs (from the 2.5 audit, `doc/modules/apps/coreutils.md`). Tools sbase lacks are borrowed from OpenBSD. sbase has every tool below (checked in 2.5); check options when starting each.
+  - [ ] 3.3.1 Port setup: sbase's shared libraries (`libutil`, `libutf`) and a build rule that makes each tool its own ELF in `/rom` (ABI list done in 2.5). Also the port's compat header (newlib gaps: `getline` declaration, `SSIZE_MAX`, `_POSIX_ARG_MAX`, `UTIME_NOW`/`UTIME_OMIT`, `<sys/sysmacros.h>`) and a fix for newlib calls that allocate inside (`strndup`, `getline`, `regcomp`, `fmemopen`, `tsearch`, `setenv`) bypassing tracked memory (coreutils.md).
+  - [ ] 3.3.2 `echo`: print its arguments. Needs no new exports.
+  - [ ] 3.3.3 `true` / `false`: exit 0 / 1 (for exit-code tests in the shell). Needs no new exports.
+  - [ ] 3.3.4 `cat`: copy files (or stdin) to stdout. Needs no new exports.
+  - [ ] 3.3.5 `ls`: list directory contents, `-l` with size and date. Needs: `stat`, `lstat`, `opendir`/`readdir`/`closedir`, `readlink`, `strndup`, `getpwuid`/`getgrgid` (stubs).
+  - [ ] 3.3.6 `pwd`: print the current directory. Needs: `stat`.
+  - [ ] 3.3.7 `mkdir`: create directories (`-p` for parents). Needs: `mkdir`, `stat`, `umask` (stub).
+  - [ ] 3.3.8 `rmdir`: remove empty directories. Needs: `rmdir`, `dirname`.
+  - [ ] 3.3.9 `rm`: remove files (`-r` for trees). Needs: `stat`, `strndup`, and for `-r` the `*at` calls (`openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, `readdir`/`closedir`): directory fds in the kernel, or rewrite `libutil`'s `recurse.c`/`rm.c` on paths (decide when reached).
+  - [ ] 3.3.10 `cp`: copy files (`-r` for trees). Needs: `stat`, `mkdir`, `unlink`, `access`, `creat`, `basename`, `opendir`/`readdir`/`closedir`, `readlink`, `fstatat`, `utimensat`; stubs for `chmod`, `chown`, `lchown`, `symlink`, `mknod`; `-r` needs the `*at` choice (3.3.9).
+  - [ ] 3.3.11 `mv`: move or rename files. Needs: what `cp` (3.3.10) and `rm` (3.3.9) need (cross-volume moves copy then remove), plus `strndup`.
+  - [ ] 3.3.12 `touch`: create an empty file or update its time. Needs: `stat`, `utimensat`, `futimens`, `strptime`, `strtoll`; patch for `tm_gmtoff`/`tm_zone` (newlib's `struct tm` lacks them).
+  - [ ] 3.3.13 `head`: first lines of a file. Needs: `getline`, `strtoll`.
+  - [ ] 3.3.14 `tail`: last lines of a file. Needs: `fstat`, `strndup`, `strtoll`.
+  - [ ] 3.3.15 `wc`: count lines, words and bytes. Needs no new exports.
+  - [ ] 3.3.16 `grep`: print lines matching a regular expression (needs `regcomp`). Needs: `regcomp`/`regexec`/`regerror`, `fmemopen`, `getline`, `strcasecmp`, `strncasecmp`, `strndup`.
+  - [ ] 3.3.17 `sed`: stream editor: substitute and edit lines (needs `regcomp`). Needs: `regcomp`/`regexec`/`regerror`/`regfree`, `fmemopen`, `getline`, `strndup`.
+  - [ ] 3.3.18 `sort`: sort lines. Needs: `getline`, `strndup`.
+  - [ ] 3.3.19 `uniq`: drop or count repeated adjacent lines. Needs: `getline`, `strndup`, `strtoll`.
+  - [ ] 3.3.20 `cut`: pick fields or columns from each line. Needs: `getline`.
+  - [ ] 3.3.21 `tr`: translate or delete characters. Needs no new exports.
+  - [ ] 3.3.22 `tee`: copy stdin to stdout and to files. Needs: `strndup`.
+  - [ ] 3.3.23 `od`: dump a file in hex/octal (`od -A x -t x1z` for a hexdump; replaces kshell's `catb`). Needs: `strndup`.
+  - [ ] 3.3.24 `cmp`: compare two files byte by byte. Needs no new exports.
+  - [ ] 3.3.25 `basename` / `dirname`: strip a path to its last part / its directory. Needs: `basename`, `dirname` (not in newlib).
+  - [ ] 3.3.26 `date`: print the date and time (setting it stays with `clock`). Needs: `strtoll`, `setenv` (3.1); `clock_settime` for `-s` (may just fail: setting stays with `clock`).
+  - [ ] 3.3.27 `sleep`: wait N seconds. Needs: `strtoll`.
+  - [ ] 3.3.28 `printf`: formatted output from the shell. Needs: `strndup`, `strtoll`.
+  - [ ] 3.3.29 `test` / `[`: check files and compare values; exit code is the answer. Needs: `stat`, `lstat`, `faccessat`, `strtoll`.
+  - [ ] 3.3.30 `env` / `printenv`: show the environment (needs 3.1); `env` running a command needs spawn instead of `exec`. Needs: `environ`, `putenv`, `unsetenv` (3.1); `env CMD` needs `execvp` replaced by spawn (3.2.1).
+  - [ ] 3.3.31 `which`: show which file PATH finds for a command. Needs: `faccessat`, `fstatat`, `strndup`.
+  - [ ] 3.3.32 `find`: walk directories and select files (`-exec` needs spawn instead of `fork`). Needs: `stat`, `lstat`, `opendir`/`readdir`/`closedir`, `fnmatch`, `basename`, `strndup`, `umask`, `getpwnam`/`getgrnam`/`getpwuid`/`getgrgid` (stubs), `environ`; `-exec` replaces `fork`/`execvp`/`waitpid` with spawn (3.2.1); `sysconf`.
+  - [ ] 3.3.33 `xargs`: build command lines from stdin and run them (uses spawn instead of `fork`). Needs: `strndup`, `strtoll`, `sysconf`; `fork`/`execvp`/`waitpid` replaced by spawn (3.2.1).
+  - [ ] 3.3.34 `du`: disk usage of files and directories. Needs: `fstatat`, `openat`, `fdopendir`, `readdir`/`closedir`, `strndup`, `strtoll`, `tsearch`; the `*at` choice (3.3.9).
+  - [ ] 3.3.35 `seq`: print a sequence of numbers. Needs: `strtoll`.
+  - [ ] 3.3.36 `strings`: printable strings in a binary (also counts for 3.5). Needs: `strndup`, `strtoll`.
 - [ ] 3.4 Text editor (nano-sized, terminal). Seed of the IDE (9.4).
 - [ ] 3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2).
 - [ ] 3.6 Move kshell's file commands to coreutils; kshell goes back to being a monitor.

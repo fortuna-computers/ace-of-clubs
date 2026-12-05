@@ -140,6 +140,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/file -o $(HOST_BUILD)/test_file \
 	    kernel/file/test/test_file.c kernel/file/file.c kernel/file/file_vfs.c
 	$(HOST_BUILD)/test_file
+	cc $(HOST_CFLAGS) -I kernel -I kernel/file -o $(HOST_BUILD)/test_pipe_buf \
+	    kernel/file/test/test_pipe_buf.c kernel/file/pipe_buf.c
+	$(HOST_BUILD)/test_pipe_buf
 	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs \
 	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c
 	$(HOST_BUILD)/test_fs

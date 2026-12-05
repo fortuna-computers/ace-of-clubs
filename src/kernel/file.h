@@ -1,8 +1,8 @@
 // Open files: what a process's file descriptors point to, like Linux's
 // struct file.
 //
-// A file_t is one open thing: a terminal or a file on the VFS (later a
-// pipe). read, write, lseek and close work the same on every kind; each
+// A file_t is one open thing: a terminal, a file on the VFS or one end of
+// a pipe. read, write, lseek and close work the same on every kind; each
 // kind does them its own way. A file is reference-counted: several fds (0, 1
 // and 2 on one terminal) and stdio streams can share it, and it is really
 // closed when the last holder lets go. The proc module keeps each process's
@@ -26,15 +26,24 @@ int file_open_path(const char *path, int flags, mode_t mode, file_t **out);
 // A file on a terminal (one holder), or NULL when memory runs out.
 file_t *file_open_tty(tty_t *tty);
 
+// A new pipe: bytes written to *write_end are read, in order, from
+// *read_end. Each end has one holder. A read waits for data and returns 0
+// (end of file) once the pipe is empty and the write end closed; a write
+// waits for room and returns -EPIPE once the read end is closed. Writes of
+// up to 512 bytes go in whole. Returns 0, or -ENOMEM.
+int file_open_pipe(file_t **read_end, file_t **write_end);
+
 // Read up to len bytes. Returns the bytes read, 0 at end of file, or
-// -errno. A terminal read waits for input (see file_set_tty_check).
+// -errno. A terminal or pipe read waits for input (see
+// file_set_wait_check).
 ssize_t file_read(file_t *f, void *buf, size_t len);
 
-// Write len bytes. Returns the bytes written or -errno.
+// Write len bytes. Returns the bytes written or -errno (-EPIPE: a pipe
+// with no reader left; -EBADF: the read end of a pipe).
 ssize_t file_write(file_t *f, const void *buf, size_t len);
 
 // Move the file position like lseek(). Returns the new position, or -errno
-// (-ESPIPE on a terminal).
+// (-ESPIPE on a terminal or pipe).
 off_t file_lseek(file_t *f, off_t offset, int whence);
 
 // Whether f is a terminal.
@@ -47,9 +56,9 @@ file_t *file_ref(file_t *f);
 // of closing it (a VFS file's buffered data could not be written).
 int file_close(file_t *f);
 
-// What a terminal read or write asks before it starts, and every 100 ms
-// while a read waits: true to go on. A false check drops the write and
+// What a terminal or pipe read or write asks before it starts, and every
+// 100 ms while it waits: true to go on. A false check drops the write and
 // makes the read return end of file. The check may also not return at all
 // (the process module ends a process that was asked to stop). NULL, the
 // start: always go on. Set once at boot.
-void file_set_tty_check(bool (*check)(void));
+void file_set_wait_check(bool (*check)(void));

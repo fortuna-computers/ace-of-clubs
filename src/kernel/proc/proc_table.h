@@ -21,6 +21,7 @@ typedef struct {
     bool kill_asked;   // proc_kill() asked it to stop
     int kill_code;     // exit code proc_kill() asked for
     bool exiting;      // proc_exit() is closing its streams
+    bool pipe_broken;  // its output at exit hit a pipe no one reads
     void *task;        // the FreeRTOS task (opaque here)
     void *image;       // the loaded program, or NULL for a built-in entry
     void (*image_free)(void *image);   // frees image along with the slot

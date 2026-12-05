@@ -35,7 +35,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 | [Processes and threads](modules/kernel/processes.md) | Process table on top of FreeRTOS tasks; ELF programs loaded by elf\_loader. |
 | [Loader](modules/kernel/loader.md) | Loads program ELF files (Espressif's elf\_loader) and links them to the kernel's exported symbols; programs built from `src/rom/<name>/`. |
 | [Memory](modules/kernel/memory.md) | Internal RAM vs. PSRAM, per-process allocation, fast allocator, fault handling. |
-| [Open files](modules/kernel/files.md) | File descriptors per process on reference-counted open files (terminal, VFS file, later pipe); stdio on fds; current directory. |
+| [Open files](modules/kernel/files.md) | File descriptors per process on reference-counted open files (terminal, VFS file, pipe); stdio on fds; current directory. |
 | [File system](modules/kernel/filesystem.md) | Unix-style mount points on ESP-IDF VFS (`/sd`, `/sd2`, `/rom`); FAT on the SD card. |
 | [System calls](modules/kernel/syscalls.md) | Symbols resolved at load time; ABI stability rules. |
 | [IPC](modules/kernel/ipc.md) | Process-to-process messaging, leaning toward FreeRTOS queues. |
@@ -54,6 +54,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 | [GUI](modules/apps/gui.md) | X-style separate application with a Windows-style API. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
 | [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/rom/lua`). |
+| [coreutils](modules/apps/coreutils.md) | Small tools ported from sbase; ABI audit. |
 
 ## Open questions (cross-cutting)
 

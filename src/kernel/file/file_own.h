@@ -1,4 +1,5 @@
-// The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c).
+// The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c,
+// file_pipe.c).
 // Private to the file module.
 #pragma once
 
@@ -20,8 +21,13 @@ struct file {
     union {
         int fd;          // VFS file: its fd in ESP-IDF's global table
         tty_t *tty;      // terminal
+        struct pipe *pipe;   // either end of a pipe (file_pipe.c)
     } u;
 };
 
 // A new file of the given kind with one holder, or NULL when memory runs out.
 file_t *file_new(const file_ops_t *ops);
+
+// What a kind that waits (terminal, pipe) asks before each read or write
+// and each wait step: true to go on (file_set_wait_check).
+bool file_wait_go_on(void);

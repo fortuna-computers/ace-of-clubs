@@ -23,7 +23,8 @@ Everything implemented so far, by layer. Keep it up to date: add, change or remo
 - **fs**: one directory tree with mount points (`/`, `/sd`, `/sd2`..., `/rom`). FAT partitions on the SD card, read-write (FatFs): partition table, format, eject (refused with files open unless forced), free space, UTF-8 names. **ROM disk** `/rom`: the `src/rom/` folder packed into the firmware, read-only.
 - **mem**: tracks every block a program allocates. `malloc` in PSRAM, `malloc_fast` in internal RAM (64 KB reserve). All freed when the process ends; a bad `free` ends it with 134.
 - **proc**: process table on FreeRTOS tasks. `spawn`, `wait`, `kill`, `exit`, `self`, `list`; zombies and orphans. Per-process C library state (newlib). On exit, memory freed and files closed; stack high-water mark logged.
-- **file** and per-process environment: reference-counted open files (kinds: terminal, VFS file). Per-process fd table (16 entries, fds 0/1/2 on its TTY) and current directory inherited from the parent. Exported to programs: `open read write close lseek isatty fileno fdopen chdir getcwd`.
+- **file** and per-process environment: reference-counted open files (kinds: terminal, VFS file, pipe). Per-process fd table (16 entries, fds 0/1/2 on its TTY) and current directory inherited from the parent. Exported to programs: `open read write close lseek isatty fileno fdopen chdir getcwd pipe`.
+- **Pipes**: 4 KB buffer in PSRAM; reads see end of file once the write end closes; writes up to 512 bytes are atomic. Writing to a pipe no one reads ends the writer with 141. `proc_spawn` takes three fds that become the child's stdin/stdout/stderr (kernel-side only; no program-facing spawn yet).
 - **loader**: loads ELF programs into PSRAM (Espressif `elf_loader`). Programs see only the symbols in `symbols.txt` (build fails on a missing one). Stack size declared in the ELF file. Workaround for an `elf_loader` bug.
 - **lib**: UTF-8 helpers, path resolver.
 
@@ -36,7 +37,7 @@ Runs as process 1. Own line editor with history; the prompt shows the current di
 
 ## 5. Programs (`src/rom/`, installed in `/rom`)
 - `hello`, `count`, `upper`: demos.
-- `leak`, `fdtest`: kernel test programs.
+- `leak`, `fdtest`, `pipetest`: kernel test programs.
 - **Lua 5.5.1**: REPL, scripts, `require`; all standard libraries.
 
 ## 6. Docs

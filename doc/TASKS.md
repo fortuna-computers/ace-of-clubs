@@ -28,7 +28,7 @@ What the shell (3) needs from the kernel.
 
 ### 3. Shell → needs 2
 - [ ] 3.1 Environment variables (`getenv`); PATH needs them.
-- [ ] 3.2 Userland shell, our own (no reused shell; DECISIONS 2026-12-05): quoted arguments (`lua -e "print(1)"`), PATH search (programs in `/rom` from any directory), `|`, `<`/`>`, `&`, exit codes. Parser modeled on xv6's `sh.c` (tokenizer → command tree → runner), commands started with spawn, no `fork`.
+- [ ] 3.2 Userland shell, our own (no reused shell; DECISIONS 2026-12-05): quoted arguments (`lua -e "print(1)"`), PATH search (programs in `/rom` from any directory), `|`, `<`/`>`, `&`, exit codes. Parser modeled on xv6's `sh.c` (tokenizer → command tree → runner), commands started with spawn, no `fork`. Variable PS1 determines the shell, we can set things like \w = current dir.
   - [ ] 3.2.1 How spawn gives the child its fds (the shell rewires 0/1/2 with `dup2` around the spawn, or `proc_spawn_file` takes an fd map like `posix_spawn_file_actions`); settles `dup`/`dup2`. Major interface decision.
 - [ ] 3.3 coreutils from sbase (suckless, MIT; DECISIONS 2026-12-05): separate small programs, ported one at a time as our exports grow. Tools sbase lacks are borrowed from OpenBSD. Check sbase's real tool list and options when starting; the list below is from memory.
   - [ ] 3.3.1 Port setup: sbase's shared libraries (`libutil`, `libutf`) and a build rule that makes each tool its own ELF in `/rom`; list the calls they need from our ABI (feeds 2.5 and 4.1).

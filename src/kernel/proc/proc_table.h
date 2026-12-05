@@ -7,7 +7,11 @@
 #include <stddef.h>
 
 #include "mem.h"
+#include "path.h"
 #include "proc.h"
+
+typedef struct file file_t;                  // file.h
+typedef struct proc_stream proc_stream_t;   // proc_stream.c
 
 typedef struct {
     bool used;
@@ -22,7 +26,9 @@ typedef struct {
     void (*image_free)(void *image);   // frees image along with the slot
     size_t image_size;   // bytes of image in PSRAM
     mem_list_t mem;      // its malloc blocks, freed when it ends
-    void *files[PROC_FILES_MAX];   // its fopen() streams (FILE *), NULL when free
+    char cwd[PATH_SIZE];   // current directory, absolute
+    file_t *fds[PROC_FILES_MAX];   // its fd table (proc_fd.h), NULL when free
+    proc_stream_t *streams[PROC_FILES_MAX];   // its stdio streams, NULL when free
 } proc_rec_t;
 
 typedef struct {
@@ -32,8 +38,8 @@ typedef struct {
 
 void proc_table_init(proc_table_t *t);
 
-// Take a free slot for a new running process with a fresh pid and a copy of
-// argv. Returns 0 and the record in *out, or -EAGAIN (table full), -EINVAL
+// Take a free slot for a new running process with a fresh pid, a copy of
+// argv and its parent's current directory ("/" for the kernel's children). Returns 0 and the record in *out, or -EAGAIN (table full), -EINVAL
 // (NULL name, argc < 0, NULL argv or argv[i]), -ENOMEM.
 int proc_table_add(proc_table_t *t, const char *name, int parent, int argc,
                    char *const argv[], proc_rec_t **out);

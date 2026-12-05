@@ -8,7 +8,7 @@
 
 #include "esp_log.h"
 #include "kshell_files.h"
-#include "kshell_path.h"
+#include "path.h"
 #include "proc.h"
 
 static const char *TAG = "kshell";
@@ -51,9 +51,9 @@ void kshell_run_program(tty_t *tty, int argc, char **argv)
         return;
     }
 
-    char path[KSHELL_PATH_MAX];
-    if (!kshell_path_resolve(kshell_cwd(), argv[0], path, sizeof path)) {
-        kshell_print(tty, "%s: path too long (at most %d characters)\n", argv[0], KSHELL_PATH_MAX - 1);
+    char path[PATH_SIZE];
+    if (!path_resolve(kshell_cwd(), argv[0], path, sizeof path)) {
+        kshell_print(tty, "%s: path too long (at most %d characters)\n", argv[0], PATH_SIZE - 1);
         return;
     }
     int pid = proc_spawn_file(path, argc, argv, tty);

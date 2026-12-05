@@ -7,10 +7,12 @@
 #
 # ABI rule: only add lines. Never remove one or change what it means.
 #
-# A process owns its memory and files: malloc and fopen are the kernel's
-# tracked versions (proc_mem.c, proc_files.c), freed and closed when it ends.
-# Don't export open/read/write/close, opendir or anything else that holds a
-# file without a per-process fd table, or it leaks past the process.
+# A process owns its memory and files: malloc, open and fopen are the
+# kernel's tracked versions (proc_mem.c, proc_files.c, proc_stream.c), freed
+# and closed when it ends. Every call that takes a path is the kernel's, so
+# relative paths start at the process's current directory. Don't export
+# opendir or anything else that holds a resource the process does not
+# track, or it leaks past the process.
 
 # newlib internals that the standard headers' macros expand to
 __errno            # errno
@@ -39,13 +41,15 @@ fread
 fflush
 fopen              proc_fopen
 fclose             proc_fclose
+fdopen             proc_fdopen
+fileno             proc_fileno
 fseek
 ftell
 feof
 ferror
 clearerr
-remove
-rename
+remove             proc_remove     # was newlib's until relative paths (2.2)
+rename             proc_rename     # was newlib's until relative paths (2.2)
 perror
 setvbuf
 ungetc
@@ -129,6 +133,16 @@ fabs
 fmod
 frexp
 ldexp
+
+# fcntl.h, unistd.h: file descriptors and the current directory
+open               proc_open
+close              proc_close
+read               proc_read
+write              proc_write
+lseek              proc_lseek
+isatty             proc_isatty
+chdir              proc_libc_chdir
+getcwd             proc_libc_getcwd
 
 # time.h, unistd.h
 time

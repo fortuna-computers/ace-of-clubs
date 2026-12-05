@@ -1,0 +1,331 @@
+// A process's stdio streams, on its fds: stdin, stdout and stderr on fds 0,
+// 1 and 2, and the fopen() family. Each stream is a funopen() FILE whose
+// cookie holds its own holder of the fd's file, so the stream works the
+// same however the file was opened. The process's streams are kept in its
+// record, for fileno() and so the kernel closes what it leaves open.
+#include <errno.h>
+#include <stdio.h>
+#include <stdio_ext.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "drivers/tty.h"
+#include "esp_log.h"
+#include "file.h"
+#include "proc_fd.h"
+#include "proc_own.h"
+
+static const char *TAG = "proc";
+
+struct proc_stream {
+    FILE *f;
+    file_t *file;   // the stream's own holder of its fd's file
+    int fd;         // the fd it was opened on, for fileno()
+    bool append;    // every write goes to the end (mode "a")
+    bool std;       // stdin, stdout or stderr
+    volatile bool connected;   // false: cut off its file (proc_take_streams)
+};
+
+static int stream_read(void *cookie, char *buf, int len)
+{
+    proc_stream_t *s = cookie;
+    if (!s->connected)
+        return 0;
+    // A prompt written without a newline shows before the program waits
+    // for its answer. (newlib does this only for line-buffered input, and
+    // then flushes every process's streams.)
+    if (file_is_tty(s->file))
+        fflush(stdout);
+    ssize_t n = file_read(s->file, buf, (size_t)len);
+    if (n < 0) {
+        errno = (int)-n;
+        return -1;
+    }
+    return (int)n;
+}
+
+static int stream_write(void *cookie, const char *buf, int len)
+{
+    proc_stream_t *s = cookie;
+    if (!s->connected)
+        return len;
+    if (s->append)
+        file_lseek(s->file, 0, SEEK_END);   // a terminal can't; it needn't
+    ssize_t n = file_write(s->file, buf, (size_t)len);
+    if (n < 0) {
+        errno = (int)-n;
+        return -1;
+    }
+    return (int)n;
+}
+
+static fpos_t stream_seek(void *cookie, fpos_t offset, int whence)
+{
+    proc_stream_t *s = cookie;
+    off_t pos = file_lseek(s->file, offset, whence);
+    if (pos < 0) {
+        errno = (int)-pos;
+        return -1;
+    }
+    return pos;
+}
+
+static int stream_close(void *cookie)
+{
+    proc_stream_t *s = cookie;
+    // No file: freopen failed to open the new one.
+    int err = s->file != NULL ? file_close(s->file) : 0;
+    free(s);
+    if (err != 0) {
+        errno = -err;
+        return -1;
+    }
+    return 0;
+}
+
+// A new stream on fd, taking over the holder file. NULL when memory runs
+// out; the caller then still has file.
+static proc_stream_t *stream_new(file_t *file, int fd, bool append, bool std)
+{
+    proc_stream_t *s = calloc(1, sizeof *s);
+    if (s == NULL)
+        return NULL;
+    *s = (proc_stream_t){ .file = file, .fd = fd, .append = append, .std = std,
+                          .connected = true };
+    s->f = funopen(s, stream_read, stream_write, stream_seek, stream_close);
+    if (s->f == NULL) {
+        free(s);
+        return NULL;
+    }
+    // One task uses the stream; without locks it can also be closed for a
+    // process stopped by force, whose task may have died holding the lock.
+    __fsetlocking(s->f, FSETLOCKING_BYCALLER);
+    // funopen streams are not terminals to stdio, so it would buffer them
+    // fully.
+    if (file_is_tty(file))
+        setvbuf(s->f, NULL, _IOLBF, BUFSIZ);
+    return s;
+}
+
+// The calling process's stream for f, or NULL. Called with the lock held.
+static proc_stream_t *find(proc_rec_t *rec, FILE *f)
+{
+    for (size_t i = 0; rec != NULL && i < PROC_FILES_MAX; i++)
+        if (rec->streams[i] != NULL && rec->streams[i]->f == f)
+            return rec->streams[i];
+    return NULL;
+}
+
+// A new stream on the calling process's fd, kept in its record. Returns
+// its FILE, or NULL with errno set.
+static FILE *open_on_fd(int fd, file_t *file, bool append)
+{
+    proc_stream_t *s = stream_new(file_ref(file), fd, append, false);
+    if (s == NULL) {
+        file_close(file);
+        errno = ENOMEM;
+        return NULL;
+    }
+    proc_rec_t *rec = proc_lock_self();
+    size_t slot = 0;
+    while (rec != NULL && slot < PROC_FILES_MAX && rec->streams[slot] != NULL)
+        slot++;
+    bool kept = rec != NULL && slot < PROC_FILES_MAX;
+    if (kept)
+        rec->streams[slot] = s;
+    proc_unlock();
+    if (!kept) {
+        fclose(s->f);
+        errno = rec != NULL ? EMFILE : ESRCH;
+        return NULL;
+    }
+    return s->f;
+}
+
+static bool is_append(const char *mode)
+{
+    return mode[0] == 'a';
+}
+
+FILE *proc_fopen(const char *path, const char *mode)
+{
+    int flags;
+    if (!proc_fd_mode_flags(mode, &flags)) {
+        errno = EINVAL;
+        return NULL;
+    }
+    file_t *file;
+    int fd = proc_open_fd(path, flags, 0666, &file);
+    if (fd < 0) {
+        errno = -fd;
+        return NULL;
+    }
+    FILE *f = open_on_fd(fd, file, is_append(mode));
+    if (f == NULL) {
+        int err = errno;
+        proc_close(fd);
+        errno = err;
+    }
+    return f;
+}
+
+FILE *proc_fdopen(int fd, const char *mode)
+{
+    // The mode is not checked against how fd was opened: the file itself
+    // refuses a read or write it does not allow (EBADF).
+    int flags, err;
+    if (!proc_fd_mode_flags(mode, &flags)) {
+        errno = EINVAL;
+        return NULL;
+    }
+    file_t *file = proc_file_at(fd, "fdopen", &err);
+    if (file == NULL) {
+        errno = -err;
+        return NULL;
+    }
+    return open_on_fd(fd, file, is_append(mode));
+}
+
+int proc_fclose(FILE *f)
+{
+    proc_rec_t *rec = proc_lock_self();
+    proc_stream_t *s = find(rec, f);
+    file_t *fd_file = NULL;
+    if (s != NULL) {
+        for (size_t i = 0; i < PROC_FILES_MAX; i++)
+            if (rec->streams[i] == s)
+                rec->streams[i] = NULL;
+        // Its fd too, unless it was closed (and maybe reused) meanwhile.
+        if (proc_fd_get(rec->fds, s->fd) == s->file)
+            fd_file = proc_fd_take(rec->fds, s->fd);
+    }
+    proc_unlock();
+
+    // Not one of its streams: closed all the same.
+    int result = fclose(f);   // writes its buffer; frees s
+    if (fd_file != NULL) {
+        int err = file_close(fd_file);
+        if (err != 0 && result == 0) {
+            errno = -err;
+            result = EOF;
+        }
+    }
+    return result;
+}
+
+int proc_fileno(FILE *f)
+{
+    proc_rec_t *rec = proc_lock_self();
+    proc_stream_t *s = find(rec, f);
+    int fd = s != NULL ? s->fd : -1;
+    proc_unlock();
+    if (fd < 0)
+        errno = EBADF;
+    return fd;
+}
+
+// Point f's stream at a new file, keeping the FILE (programs hold on to
+// stdout and the like). On failure f is closed, as the C standard says.
+FILE *proc_freopen(const char *path, const char *mode, FILE *f)
+{
+    proc_rec_t *rec = proc_lock_self();
+    proc_stream_t *s = find(rec, f);
+    proc_unlock();
+    if (s == NULL) {
+        errno = EBADF;
+        return NULL;
+    }
+    int flags;
+    // path NULL (change only the mode) is not supported: the stream does
+    // not know its file's path.
+    if (path == NULL || !proc_fd_mode_flags(mode, &flags)) {
+        proc_fclose(f);
+        errno = EINVAL;
+        return NULL;
+    }
+    fflush(f);
+    // The old file is let go of first: FatFs refuses to open a file for
+    // writing while it is open elsewhere, and the old fd's number is then
+    // free for the new file when it is the lowest (freopen(..., stdout)
+    // keeps fd 1), as on Unix. Meanwhile the stream has no file.
+    rec = proc_lock_self();
+    file_t *old_fd_file = proc_fd_get(rec->fds, s->fd) == s->file
+                          ? proc_fd_take(rec->fds, s->fd) : NULL;
+    file_t *old_file = s->file;
+    s->file = NULL;
+    proc_unlock();
+    file_close(old_file);
+    if (old_fd_file != NULL)
+        file_close(old_fd_file);
+
+    file_t *file;
+    int fd = proc_open_fd(path, flags, 0666, &file);
+    if (fd < 0) {
+        proc_fclose(f);
+        errno = -fd;
+        return NULL;
+    }
+    s->file = file_ref(file);
+    s->fd = fd;
+    s->append = is_append(mode);
+
+    // Drop what was read ahead from the old file and start at the top.
+    if (file_is_tty(file))
+        __fpurge(f);
+    else
+        fseek(f, 0, SEEK_SET);
+    clearerr(f);
+    return f;
+}
+
+bool proc_stdio_open(proc_rec_t *rec, tty_t *tty)
+{
+    file_t *t = file_open_tty(tty);
+    if (t == NULL)
+        return false;
+    for (int fd = 0; fd < 3; fd++) {
+        rec->fds[fd] = fd == 0 ? t : file_ref(t);
+        rec->streams[fd] = stream_new(file_ref(t), fd, false, true);
+        if (rec->streams[fd] == NULL) {
+            file_close(t);   // the holder stream_new did not take over
+            for (int i = 0; i <= fd; i++) {
+                if (rec->streams[i] != NULL)
+                    fclose(rec->streams[i]->f);
+                file_close(rec->fds[i]);
+                rec->streams[i] = NULL;
+                rec->fds[i] = NULL;
+            }
+            return false;
+        }
+    }
+    setvbuf(rec->streams[2]->f, NULL, _IONBF, 0);
+    return true;
+}
+
+void proc_stdio_use(proc_rec_t *rec)
+{
+    stdin = rec->streams[0]->f;
+    stdout = rec->streams[1]->f;
+    stderr = rec->streams[2]->f;
+}
+
+void proc_take_streams(proc_rec_t *rec, proc_leftovers_t *left, bool forced)
+{
+    for (size_t i = 0; i < PROC_FILES_MAX; i++) {
+        proc_stream_t *s = rec->streams[i];
+        rec->streams[i] = NULL;
+        if (s == NULL)
+            continue;
+        if (forced && s->std)
+            s->connected = false;   // ESP-IDF closes it, maybe later
+        else
+            left->streams[left->stream_count++] = s;
+    }
+}
+
+void proc_close_streams(const proc_leftovers_t *left)
+{
+    for (size_t i = 0; i < left->stream_count; i++)
+        if (fclose(left->streams[i]->f) != 0)
+            ESP_LOGW(TAG, "closing a stream a process left open: %s", strerror(errno));
+}

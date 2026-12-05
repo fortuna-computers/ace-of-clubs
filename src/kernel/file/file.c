@@ -1,0 +1,49 @@
+// Open files: holders and dispatch to each kind. See file.h.
+#include "file_own.h"
+
+#include <stdlib.h>
+
+file_t *file_new(const file_ops_t *ops)
+{
+    file_t *f = calloc(1, sizeof *f);
+    if (f == NULL)
+        return NULL;
+    f->ops = ops;
+    f->refs = 1;
+    return f;
+}
+
+ssize_t file_read(file_t *f, void *buf, size_t len)
+{
+    return f->ops->read(f, buf, len);
+}
+
+ssize_t file_write(file_t *f, const void *buf, size_t len)
+{
+    return f->ops->write(f, buf, len);
+}
+
+off_t file_lseek(file_t *f, off_t offset, int whence)
+{
+    return f->ops->lseek(f, offset, whence);
+}
+
+bool file_is_tty(const file_t *f)
+{
+    return f->ops->tty;
+}
+
+file_t *file_ref(file_t *f)
+{
+    __atomic_add_fetch(&f->refs, 1, __ATOMIC_RELAXED);
+    return f;
+}
+
+int file_close(file_t *f)
+{
+    if (__atomic_sub_fetch(&f->refs, 1, __ATOMIC_ACQ_REL) > 0)
+        return 0;
+    int err = f->ops->close(f);
+    free(f);
+    return err;
+}

@@ -1,0 +1,55 @@
+// Open files: what a process's file descriptors point to, like Linux's
+// struct file.
+//
+// A file_t is one open thing: a terminal or a file on the VFS (later a
+// pipe). read, write, lseek and close work the same on every kind; each
+// kind does them its own way. A file is reference-counted: several fds (0, 1
+// and 2 on one terminal) and stdio streams can share it, and it is really
+// closed when the last holder lets go. The proc module keeps each process's
+// fd table on top of this; see doc/modules/kernel/files.md.
+//
+// Errors are returned as negative errno values.
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <sys/types.h>
+
+typedef struct tty tty_t;     // drivers/tty.h
+typedef struct file file_t;
+
+// Open the file at path (absolute) on the VFS. flags and mode are open()'s
+// (O_RDONLY, O_CREAT...). Returns 0 and the file (one holder) in *out, or
+// the VFS's error: -ENOENT, -EACCES, -ENFILE...; -ENOMEM.
+int file_open_path(const char *path, int flags, mode_t mode, file_t **out);
+
+// A file on a terminal (one holder), or NULL when memory runs out.
+file_t *file_open_tty(tty_t *tty);
+
+// Read up to len bytes. Returns the bytes read, 0 at end of file, or
+// -errno. A terminal read waits for input (see file_set_tty_check).
+ssize_t file_read(file_t *f, void *buf, size_t len);
+
+// Write len bytes. Returns the bytes written or -errno.
+ssize_t file_write(file_t *f, const void *buf, size_t len);
+
+// Move the file position like lseek(). Returns the new position, or -errno
+// (-ESPIPE on a terminal).
+off_t file_lseek(file_t *f, off_t offset, int whence);
+
+// Whether f is a terminal.
+bool file_is_tty(const file_t *f);
+
+// One more holder of f. Returns f.
+file_t *file_ref(file_t *f);
+
+// The holder lets go of f; the last one closes it. Returns 0, or the error
+// of closing it (a VFS file's buffered data could not be written).
+int file_close(file_t *f);
+
+// What a terminal read or write asks before it starts, and every 100 ms
+// while a read waits: true to go on. A false check drops the write and
+// makes the read return end of file. The check may also not return at all
+// (the process module ends a process that was asked to stop). NULL, the
+// start: always go on. Set once at boot.
+void file_set_tty_check(bool (*check)(void));

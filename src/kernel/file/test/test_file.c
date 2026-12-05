@@ -1,0 +1,92 @@
+// Host unit tests for open files: the core (holders, dispatch) and the VFS
+#define _POSIX_C_SOURCE 200809L   // mkstemp, fcntl
+// kind, on the host's own files. Run with `make test` in src/.
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "file_own.h"
+
+static char path[] = "/tmp/test_file_XXXXXX";
+
+static bool fd_open(int fd)
+{
+    return fcntl(fd, F_GETFD) != -1;
+}
+
+static void test_write_seek_read(void)
+{
+    file_t *f;
+    assert(file_open_path(path, O_RDWR | O_TRUNC, 0, &f) == 0);
+    assert(!file_is_tty(f));
+    assert(file_write(f, "hello", 5) == 5);
+    assert(file_lseek(f, 1, SEEK_SET) == 1);
+    char buf[8] = "";
+    assert(file_read(f, buf, sizeof buf) == 4);
+    assert(memcmp(buf, "ello", 4) == 0);
+    assert(file_read(f, buf, sizeof buf) == 0);   // end of file
+    assert(file_close(f) == 0);
+}
+
+static void test_open_errors(void)
+{
+    file_t *f = NULL;
+    assert(file_open_path("/nonexistent/dir/x", O_RDONLY, 0, &f) == -ENOENT);
+    assert(f == NULL);
+}
+
+static void test_read_on_write_only_fails(void)
+{
+    file_t *f;
+    assert(file_open_path(path, O_WRONLY, 0, &f) == 0);
+    char c;
+    assert(file_read(f, &c, 1) == -EBADF);
+    assert(file_close(f) == 0);
+}
+
+static void test_last_holder_closes(void)
+{
+    file_t *f;
+    assert(file_open_path(path, O_RDONLY, 0, &f) == 0);
+    int fd = f->u.fd;
+    assert(file_ref(f) == f);
+    assert(file_close(f) == 0);
+    assert(fd_open(fd));            // one holder left
+    assert(file_lseek(f, 0, SEEK_END) == 5);
+    assert(file_close(f) == 0);
+    assert(!fd_open(fd));
+}
+
+// A kind whose close fails, to see the error come back.
+static int failing_close(file_t *f)
+{
+    (void)f;
+    return -EIO;
+}
+
+static void test_close_error_returned(void)
+{
+    static const file_ops_t ops = { .close = failing_close };
+    file_t *f = file_new(&ops);
+    assert(f != NULL);
+    assert(file_close(f) == -EIO);
+}
+
+int main(void)
+{
+    int fd = mkstemp(path);
+    assert(fd >= 0);
+    close(fd);
+    test_write_seek_read();
+    test_open_errors();
+    test_read_on_write_only_fails();
+    test_last_holder_closes();
+    test_close_error_returned();
+    unlink(path);
+    puts("file tests passed");
+    return 0;
+}

@@ -43,16 +43,19 @@ Inside the script, `arg[1]` is `"world"`, `arg[2]` is `"42"`, `arg[0]`
 is the script's path. `os.exit(n)` ends it with exit code `n`; an error
 ends it with code 1 and prints the message.
 
-Paths must be absolute (`/sd/data.txt`, not `data.txt`): programs don't
-have a current directory yet.
+Paths can be relative: a program starts in kshell's current directory,
+so after `cd /sd`, `lua game.lua` runs `/sd/game.lua` and `io.open('data.txt')`
+opens `/sd/data.txt`.
 
 ## Modules
 
-`require` finds `.lua` files on `package.path`. Set it to your folder
-first:
+`require` finds `.lua` files on `package.path`, which includes `./?.lua`:
+the current directory. So with `util.lua` next to your script, after
+`cd /sd`:
 
-    package.path = '/sd/?.lua'
     local util = require('util')     -- loads /sd/util.lua
+
+For files elsewhere, set the path first: `package.path = '/sd/lib/?.lua'`.
 
 Modules written in C can't be loaded.
 

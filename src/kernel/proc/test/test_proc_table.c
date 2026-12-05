@@ -214,8 +214,21 @@ static void test_image_is_freed_with_the_slot(void)
     assert(images_freed == 3);
 }
 
+static void test_cwd_is_inherited(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *shell = add("shell", 0);
+    assert(strcmp(shell->cwd, "/") == 0);   // the kernel's child starts at the root
+    strcpy(shell->cwd, "/sd/games");
+    proc_rec_t *child = add("lua", shell->info.pid);
+    assert(strcmp(child->cwd, "/sd/games") == 0);
+    strcpy(shell->cwd, "/rom");   // a copy: the parent moving on does not move it
+    assert(strcmp(child->cwd, "/sd/games") == 0);
+}
+
 int main(void)
 {
+    test_cwd_is_inherited();
     test_pids_grow_from_one();
     test_pids_wrap_and_skip_used();
     test_argv_is_copied_and_ends_with_null();

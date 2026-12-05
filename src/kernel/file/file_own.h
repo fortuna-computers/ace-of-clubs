@@ -1,0 +1,27 @@
+// The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c).
+// Private to the file module.
+#pragma once
+
+#include "file.h"
+
+// What one kind of file does. close releases the kind's own resources;
+// the file_t itself is freed by file_close.
+typedef struct {
+    ssize_t (*read)(file_t *f, void *buf, size_t len);
+    ssize_t (*write)(file_t *f, const void *buf, size_t len);
+    off_t (*lseek)(file_t *f, off_t offset, int whence);
+    int (*close)(file_t *f);
+    bool tty;
+} file_ops_t;
+
+struct file {
+    const file_ops_t *ops;
+    int refs;            // holders; changed atomically (any task may let go)
+    union {
+        int fd;          // VFS file: its fd in ESP-IDF's global table
+        tty_t *tty;      // terminal
+    } u;
+};
+
+// A new file of the given kind with one holder, or NULL when memory runs out.
+file_t *file_new(const file_ops_t *ops);

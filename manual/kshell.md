@@ -58,6 +58,7 @@ disk, `/rom`:
 | `upper` | Type lines and see them in capitals; an empty line ends it. |
 | `lua` | The Lua language (see [Lua](lua.md)). |
 | `leak` | A test: leaves memory and files behind for the system to take back. |
+| `fdtest` | A test: checks files and the current directory; run it from `/sd`. |
 
 kshell looks for a program **in the current directory**, so go there
 first, then type the program's name and its words, and press Enter:
@@ -67,7 +68,8 @@ first, then type the program's name and its words, and press Enter:
 
 A name with a `/` in it is a path, so `/rom/hello` works from anywhere
 (and `rom/hello` from `/`). kshell waits until the program ends, then
-shows the prompt again. If the program ended with an error, kshell says
+shows the prompt again. The program starts in kshell's current
+directory, so it can open files there by name (`lua game.lua` in `/sd`). If the program ended with an error, kshell says
 so (`count: exit 1`). A file that is not a program gives `not a program`.
 
 While a program runs, the terminal is the program's: typed lines are

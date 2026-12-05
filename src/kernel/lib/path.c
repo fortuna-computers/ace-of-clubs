@@ -1,5 +1,5 @@
-// Path handling, see kshell_path.h.
-#include "kshell_path.h"
+// Path handling, see path.h.
+#include "path.h"
 
 #include <string.h>
 
@@ -34,7 +34,7 @@ static bool apply(const char *path, char *out, size_t size, size_t *len)
     return true;
 }
 
-bool kshell_path_resolve(const char *cwd, const char *path, char *out, size_t size)
+bool path_resolve(const char *cwd, const char *path, char *out, size_t size)
 {
     if (size < 2)
         return false;

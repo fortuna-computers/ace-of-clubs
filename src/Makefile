@@ -129,11 +129,17 @@ test:
 	$(HOST_BUILD)/test_tty
 	cc $(HOST_CFLAGS) -I kernel -I kernel/kshell -o $(HOST_BUILD)/test_kshell \
 	    kernel/kshell/test/test_kshell.c kernel/kshell/kshell_line.c kernel/kshell/kshell_parse.c kernel/kshell/kshell_format.c \
-	    kernel/kshell/kshell_path.c kernel/kshell/kshell_banner.c kernel/lib/utf8.c
+	    kernel/kshell/kshell_banner.c kernel/lib/utf8.c
 	$(HOST_BUILD)/test_kshell
 	cc $(HOST_CFLAGS) -I kernel -o $(HOST_BUILD)/test_utf8 \
 	    kernel/lib/test/test_utf8.c kernel/lib/utf8.c
 	$(HOST_BUILD)/test_utf8
+	cc $(HOST_CFLAGS) -I kernel -o $(HOST_BUILD)/test_path \
+	    kernel/lib/test/test_path.c kernel/lib/path.c
+	$(HOST_BUILD)/test_path
+	cc $(HOST_CFLAGS) -I kernel -I kernel/file -o $(HOST_BUILD)/test_file \
+	    kernel/file/test/test_file.c kernel/file/file.c kernel/file/file_vfs.c
+	$(HOST_BUILD)/test_file
 	cc $(HOST_CFLAGS) -I kernel -I kernel/fs -o $(HOST_BUILD)/test_fs \
 	    kernel/fs/test/test_fs.c kernel/fs/fs_mbr.c
 	$(HOST_BUILD)/test_fs
@@ -155,6 +161,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_table \
 	    kernel/proc/test/test_proc_table.c kernel/proc/proc_table.c
 	$(HOST_BUILD)/test_proc_table
+	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_fd \
+	    kernel/proc/test/test_proc_fd.c kernel/proc/proc_fd.c
+	$(HOST_BUILD)/test_proc_fd
 	cc $(HOST_CFLAGS) -I kernel -I kernel/mem -o $(HOST_BUILD)/test_mem \
 	    kernel/mem/test/test_mem.c kernel/mem/mem.c
 	$(HOST_BUILD)/test_mem

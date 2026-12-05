@@ -12,12 +12,12 @@
 #include "drivers/tty.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "file.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "loader.h"
 #include "proc_own.h"
-#include "proc_stdio.h"
 #include "proc_table.h"
 
 static const char *TAG = "proc";
@@ -31,7 +31,6 @@ static const char *TAG = "proc";
 // What the table keeps per slot beyond the plain record.
 typedef struct {
     proc_main_t entry;
-    proc_stdio_t stdio;
     size_t stack_size;   // bytes
     StaticSemaphore_t ended_buf;
     SemaphoreHandle_t ended;   // given when the process ends; proc_wait() takes it
@@ -102,6 +101,7 @@ void proc_init(void)
     proc_table_init(&table);
     lock = xSemaphoreCreateMutexStatic(&lock_buf);
     tty_set_interrupt_handler(interrupt_foreground);
+    file_set_tty_check(proc_io_check);
 }
 
 // Record that rec ended and wake its parent. Called with the lock held.
@@ -114,8 +114,8 @@ static void finish(proc_rec_t *rec, proc_state_t state, int code)
         xSemaphoreGive(o->ended);
 }
 
-// The calling process ends: free what it left, close its streams, record
-// it, delete its task.
+// The calling process ends: free what it left, close its streams and fds,
+// record it, delete its task.
 static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
 {
     take();
@@ -131,14 +131,12 @@ static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
     size_t stack_size = os_of(rec)->stack_size;
     ESP_LOGI(TAG, "%d %s used %zu of %zu bytes of stack", rec->info.pid, rec->info.name,
              stack_size - uxTaskGetStackHighWaterMark(NULL), stack_size);
-    proc_stdio_t stdio = os_of(rec)->stdio;
     proc_leftovers_t left;
-    proc_take_leftovers(rec, &left);
+    proc_take_leftovers(rec, &left, false);
     give();
 
-    proc_close_files(&left);
     // Flushes stdout; a killed process's output is dropped (proc_io_check).
-    proc_stdio_close(&stdio);
+    proc_close_leftovers(&left);
     // Back to the boot streams, so ESP-IDF finds nothing to close when it
     // deletes the task.
     stdin = _REENT_STDIN(_GLOBAL_REENT);
@@ -175,13 +173,10 @@ static void process_task(void *arg)
 {
     proc_rec_t *rec = arg;
     take();   // proc_spawn() holds the lock until the record is complete
-    proc_os_t *o = os_of(rec);
-    proc_main_t entry = o->entry;
+    proc_main_t entry = os_of(rec)->entry;
     int argc = rec->argc;
     char **argv = rec->argv;   // freed only after this process ends
-    stdin = o->stdio.in;
-    stdout = o->stdio.out;
-    stderr = o->stdio.err;
+    proc_stdio_use(rec);
     give();
 
     proc_exit(entry(argc, argv));
@@ -218,7 +213,7 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     o->entry = entry;
     o->stack_size = stack_size;
     o->ended = xSemaphoreCreateBinaryStatic(&o->ended_buf);
-    if (!proc_stdio_open(&o->stdio, tty)) {
+    if (!proc_stdio_open(rec, tty)) {
         proc_table_free(rec);
         give();
         ESP_LOGW(TAG, "spawn %s: no memory for its streams", name);
@@ -231,9 +226,11 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     TaskHandle_t task;
     if (xTaskCreateWithCaps(process_task, rec->info.name, stack_size, rec, PRIORITY,
                             &task, caps) != pdPASS) {
-        proc_stdio_close(&o->stdio);
+        proc_leftovers_t left;
+        proc_take_leftovers(rec, &left, false);
         proc_table_free(rec);
         give();
+        proc_close_leftovers(&left);
         ESP_LOGW(TAG, "spawn %s: no memory for its task", name);
         return -ENOMEM;
     }
@@ -305,20 +302,19 @@ int proc_wait(int pid, int *exit_code)
     return 0;
 }
 
-// Stop rec's task where it stands. Its streams are cut off first: ESP-IDF
-// closes them when it deletes the task, maybe later from the idle task. Its
-// memory is freed; the files it left open come back in left, to be closed
-// once the lock is given back. Called with the lock held.
+// Stop rec's task where it stands. Its memory is freed and its standard
+// streams cut off before the task is deleted: ESP-IDF closes those when it
+// deletes the task, maybe later from the idle task. Its other streams and
+// its fds come back in left, to be closed once the lock is given back.
+// Called with the lock held.
 static void force_stop(proc_rec_t *rec, proc_leftovers_t *left)
 {
     ESP_LOGW(TAG, "%d %s did not stop by itself; stopping it by force "
              "(a lock it held stays taken)", rec->info.pid, rec->info.name);
-    proc_os_t *o = os_of(rec);
     TaskHandle_t task = rec->task;
     vTaskSuspend(task);
-    proc_stdio_disconnect(&o->stdio);
+    proc_take_leftovers(rec, left, true);
     vTaskDeleteWithCaps(task);
-    proc_take_leftovers(rec, left);
     finish(rec, PROC_KILLED, rec->kill_code);
 }
 
@@ -359,7 +355,7 @@ int proc_kill(int pid, int exit_code)
     if (rec != NULL && rec->info.state == PROC_RUNNING && !rec->exiting)
         force_stop(rec, &left);
     give();
-    proc_close_files(&left);
+    proc_close_leftovers(&left);
     return 0;
 }
 

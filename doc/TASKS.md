@@ -21,8 +21,8 @@ Decisions that need a full interview when reached: **5** (how Lua C modules link
 ### 2. Process environment
 What the shell (3) needs from the kernel.
 - [x] 2.1 TTY: end of file (Ctrl-D) in canonical mode; today no program can see end of input (Lua's REPL is left with `os.exit()`).
-- [ ] 2.2 Per-process current directory, so programs take relative paths (`lua t.lua`, Lua's `./?.lua`). kshell only passes its current directory to the programs it starts; no new kshell commands.
-- [ ] 2.3 Per-process fd table, with `open`/`read`/`write`/`close` exported to programs.
+- [x] 2.2 Per-process current directory, so programs take relative paths (`lua t.lua`, Lua's `./?.lua`). kshell only passes its current directory to the programs it starts; no new kshell commands.
+- [x] 2.3 Per-process fd table, with `open`/`read`/`write`/`close` exported to programs.
 - [ ] 2.4 Pipes (first piece of IPC; the shell's `|` needs them).
 - [ ] 2.5 `stat`, `opendir`/`readdir`, `errno` exported to programs.
 

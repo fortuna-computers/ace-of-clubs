@@ -7,7 +7,11 @@
 //
 // A process owns the memory it allocates and the files it opens: the
 // kernel frees and closes whatever is left when it ends (proc_mem.c,
-// proc_files.c; programs reach them through loader/symbols.txt).
+// proc_files.c, proc_stream.c; programs reach them through
+// loader/symbols.txt). Its files are a table of file descriptors (fds) on
+// open files (file.h): fds 0, 1 and 2 are its TTY, and stdin, stdout,
+// stderr and fopen() streams sit on fds. It has a current directory, which
+// relative paths start from; a new process starts in its parent's.
 //
 // An ended process stays in the table as a zombie, holding its exit code,
 // until its parent collects it with proc_wait(). Processes whose parent is
@@ -30,7 +34,7 @@ typedef struct tty tty_t;   // drivers/tty.h
 #define PROC_EXIT_ABORTED     134   // freed memory it did not own (SIGABRT)
 #define PROC_EXIT_KILLED      137   // kill (SIGKILL)
 
-#define PROC_FILES_MAX 16   // files a process may have open with fopen()
+#define PROC_FILES_MAX 16   // fds a process may have open, 0/1/2 included
 
 // A program's entry point: standard C main().
 typedef int (*proc_main_t)(int argc, char **argv);
@@ -95,3 +99,13 @@ int proc_self(void);
 
 // Copy up to max rows into out, by pid. Returns how many were copied.
 size_t proc_list(proc_info_t *out, size_t max);
+
+// Change the calling process's current directory to path (absolute, or
+// relative to the current one). Returns 0, -ENOENT, -ENOTDIR,
+// -ENAMETOOLONG (longer than PATH_SIZE - 1 once resolved, see path.h), or
+// -ESRCH when the caller is a kernel task, not a process.
+int proc_chdir(const char *path);
+
+// Copy the calling process's current directory into buf. Returns 0,
+// -ERANGE when it does not fit in size bytes, -ESRCH for a kernel task.
+int proc_getcwd(char *buf, size_t size);

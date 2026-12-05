@@ -14,27 +14,39 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "esp_log.h"
 #include "fs.h"
 #include "kshell_format.h"
 #include "kshell_line.h"
-#include "kshell_path.h"
+#include "path.h"
+#include "proc.h"
 #include "drivers/sd.h"
 
-// kshell's current directory.
-static char cwd[KSHELL_PATH_MAX] = "/";
+// kshell's current directory. Its process's (proc_chdir) follows it, so
+// the programs it starts begin there; kshell keeps its own copy because it
+// can also run as a kernel task, with no process.
+static char cwd[PATH_SIZE] = "/";
 
 const char *kshell_cwd(void)
 {
     return cwd;
 }
 
+static void set_cwd(const char *path)
+{
+    strcpy(cwd, path);
+    int err = proc_chdir(path);
+    if (err != 0 && err != -ESRCH)   // -ESRCH: kshell is not a process
+        ESP_LOGW("kshell", "proc_chdir(%s): %s", path, strerror(-err));
+}
+
 // Resolve a command's path argument (NULL: the current directory) into
 // out, or print why it can't be.
 static bool resolve(tty_t *tty, const char *cmd, const char *arg, char *out)
 {
-    if (kshell_path_resolve(cwd, arg != NULL ? arg : "", out, KSHELL_PATH_MAX))
+    if (path_resolve(cwd, arg != NULL ? arg : "", out, PATH_SIZE))
         return true;
-    kshell_print(tty, "%s: path too long (at most %d characters)\n", cmd, KSHELL_PATH_MAX - 1);
+    kshell_print(tty, "%s: path too long (at most %d characters)\n", cmd, PATH_SIZE - 1);
     return false;
 }
 
@@ -64,10 +76,10 @@ static void print_entry(tty_t *tty, const char *name, const struct stat *st)
 }
 
 // dir/name into out; false if it does not fit. The root is "/", not "".
-static bool join(char out[KSHELL_PATH_MAX], const char *dir, const char *name)
+static bool join(char out[PATH_SIZE], const char *dir, const char *name)
 {
     const char *sep = strcmp(dir, "/") == 0 ? "" : "/";
-    return snprintf(out, KSHELL_PATH_MAX, "%s%s%s", dir, sep, name) < KSHELL_PATH_MAX;
+    return snprintf(out, PATH_SIZE, "%s%s%s", dir, sep, name) < PATH_SIZE;
 }
 
 void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
@@ -76,7 +88,7 @@ void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: ls [PATH]\n");
         return;
     }
-    char path[KSHELL_PATH_MAX];
+    char path[PATH_SIZE];
     if (!resolve(tty, "ls", argc == 2 ? argv[1] : NULL, path))
         return;
 
@@ -92,7 +104,7 @@ void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
     }
     struct dirent *entry;
     while (!kshell_interrupted(tty) && (entry = readdir(dir)) != NULL) {
-        char full[KSHELL_PATH_MAX];
+        char full[PATH_SIZE];
         struct stat st;
         if (!join(full, path, entry->d_name) || stat(full, &st) != 0) {
             kshell_print(tty, "%16s  %10s  %s\n", "", "?", entry->d_name);
@@ -106,7 +118,7 @@ void kshell_cmd_ls(tty_t *tty, int argc, char **argv)
 // Open the file named by a cat/catb argument, or print why not.
 static FILE *open_file(tty_t *tty, const char *cmd, const char *arg)
 {
-    char path[KSHELL_PATH_MAX];
+    char path[PATH_SIZE];
     if (!resolve(tty, cmd, arg, path))
         return NULL;
     if (is_directory(path)) {
@@ -168,14 +180,14 @@ void kshell_cmd_cd(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: cd [DIR]\n");
         return;
     }
-    char path[KSHELL_PATH_MAX];
+    char path[PATH_SIZE];
     if (!resolve(tty, "cd", argc == 2 ? argv[1] : "/", path))
         return;
     if (!is_directory(path)) {
         kshell_print(tty, "cd: %s: not a directory\n", path);
         return;
     }
-    strcpy(cwd, path);
+    set_cwd(path);
 }
 
 void kshell_cmd_pwd(tty_t *tty, int argc, char **argv)
@@ -194,7 +206,7 @@ void kshell_cmd_mkdir(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: mkdir DIR\n");
         return;
     }
-    char path[KSHELL_PATH_MAX];
+    char path[PATH_SIZE];
     if (!resolve(tty, "mkdir", argv[1], path))
         return;
     if (mkdir(path, 0777) != 0)
@@ -207,7 +219,7 @@ void kshell_cmd_rm(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: rm FILE\n");
         return;
     }
-    char path[KSHELL_PATH_MAX];
+    char path[PATH_SIZE];
     if (!resolve(tty, "rm", argv[1], path))
         return;
     if (is_directory(path)) {
@@ -236,7 +248,7 @@ void kshell_cmd_rmdir(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: rmdir DIR\n");
         return;
     }
-    char path[KSHELL_PATH_MAX];
+    char path[PATH_SIZE];
     if (!resolve(tty, "rmdir", argv[1], path))
         return;
     if (strcmp(path, "/") == 0 || !is_directory(path)) {
@@ -265,7 +277,7 @@ static bool may_write_target(tty_t *tty, const char *cmd, const char *target)
         kshell_print(tty, "%s: %s: is a directory\n", cmd, target);
         return false;
     }
-    char question[KSHELL_PATH_MAX + 16];
+    char question[PATH_SIZE + 16];
     snprintf(question, sizeof question, "Replace %s?", target);
     return ask_yes(tty, question);
 }
@@ -302,7 +314,7 @@ void kshell_cmd_cp(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: cp FILE NEWFILE\n");
         return;
     }
-    char source[KSHELL_PATH_MAX], target[KSHELL_PATH_MAX];
+    char source[PATH_SIZE], target[PATH_SIZE];
     if (!resolve_pair(tty, argv, source, target))
         return;
     FILE *from = open_file(tty, "cp", argv[1]);
@@ -338,7 +350,7 @@ void kshell_cmd_mv(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: mv PATH NEWPATH\n");
         return;
     }
-    char source[KSHELL_PATH_MAX], target[KSHELL_PATH_MAX];
+    char source[PATH_SIZE], target[PATH_SIZE];
     if (!resolve(tty, "mv", argv[1], source) || !resolve(tty, "mv", argv[2], target))
         return;
     // A change of case only (a.txt to A.txt) is a rename of the same file.
@@ -411,7 +423,7 @@ void kshell_cmd_write(tty_t *tty, int argc, char **argv)
         kshell_print(tty, "usage: write FILE\n");
         return;
     }
-    char path[KSHELL_PATH_MAX];
+    char path[PATH_SIZE];
     if (!resolve(tty, "write", argv[1], path))
         return;
     if (is_directory(path)) {
@@ -520,7 +532,7 @@ void kshell_cmd_eject(tty_t *tty, int argc, char **argv)
         return;
     }
     if (!is_directory(cwd))
-        strcpy(cwd, "/");
+        set_cwd("/");
     kshell_print(tty, "The card can be removed.\n");
 }
 
@@ -619,7 +631,7 @@ void kshell_cmd_format(tty_t *tty, int argc, char **argv)
     kshell_print(tty, "Formatting...\n");
     esp_err_t err = fs_format_sd();
     if (!is_directory(cwd))
-        strcpy(cwd, "/");
+        set_cwd("/");
     if (err == ESP_ERR_INVALID_SIZE) {
         kshell_print(tty, "format: the card is too small for FAT32\n");
         return;

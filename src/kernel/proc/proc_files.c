@@ -1,88 +1,266 @@
-// A process's fopen: its streams are kept in its record, so the kernel
-// closes what it leaves open. Programs can't open files any other way yet
-// (open() is not in loader/symbols.txt). Also gathers what an ending process
-// left behind (proc_take_leftovers).
+// A process's files: its fd table on open files (file.h), its current
+// directory, and the C library calls on them that programs get (open, read,
+// chdir, remove...). Also gathers what an ending process left behind
+// (proc_take_leftovers). stdio streams are in proc_stream.c.
+#include <dirent.h>
 #include <errno.h>
-#include <stdio_ext.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
 
 #include "esp_log.h"
+#include "file.h"
+#include "path.h"
+#include "proc_fd.h"
 #include "proc_own.h"
 
 static const char *TAG = "proc";
 
-FILE *proc_fopen(const char *path, const char *mode)
+// Lock the table and find the calling process. NULL (unlocked, logged) for
+// a kernel task: kernel code uses the C library's own calls, not these.
+static proc_rec_t *lock_process(const char *call)
 {
-    FILE *f = fopen(path, mode);
-    if (f == NULL)
-        return NULL;
-    // One task uses the stream; without locks it can also be closed for a
-    // process stopped by force, whose task may have died holding the lock.
-    __fsetlocking(f, FSETLOCKING_BYCALLER);
-
     proc_rec_t *rec = proc_lock_self();
-    size_t slot = 0;
-    while (rec != NULL && slot < PROC_FILES_MAX && rec->files[slot] != NULL)
-        slot++;
-    bool kept = rec != NULL && slot < PROC_FILES_MAX;
-    if (kept)
-        rec->files[slot] = f;
-    proc_unlock();
+    if (rec == NULL) {
+        proc_unlock();
+        ESP_LOGE(TAG, "a kernel task called a program's %s()", call);
+    }
+    return rec;
+}
 
-    if (!kept) {
-        if (rec == NULL)
-            ESP_LOGE(TAG, "a kernel task called a program's fopen(%s)", path);
-        fclose(f);
-        errno = EMFILE;
+// Set errno from a -errno result and return -1, the C library's way.
+static int fail(int err)
+{
+    errno = -err;
+    return -1;
+}
+
+int proc_resolve(const char *path, char *out)
+{
+    if (path == NULL)
+        return -EFAULT;
+    if (path[0] == '\0')
+        return -ENOENT;   // as on Unix; path_resolve would give the cwd
+    proc_rec_t *rec = lock_process("path");
+    if (rec == NULL)
+        return -ESRCH;
+    char cwd[PATH_SIZE];
+    strcpy(cwd, rec->cwd);
+    proc_unlock();
+    return path_resolve(cwd, path, out, PATH_SIZE) ? 0 : -ENAMETOOLONG;
+}
+
+int proc_open_fd(const char *path, int flags, mode_t mode, file_t **file)
+{
+    char full[PATH_SIZE];
+    int err = proc_resolve(path, full);
+    if (err != 0)
+        return err;
+    file_t *f;
+    err = file_open_path(full, flags, mode, &f);
+    if (err != 0)
+        return err;
+
+    proc_rec_t *rec = lock_process("open");
+    int fd = rec != NULL ? proc_fd_add(rec->fds, f) : -ESRCH;
+    if (rec != NULL)
+        proc_unlock();
+    if (fd < 0) {
+        file_close(f);
+        return fd;
+    }
+    *file = f;
+    return fd;
+}
+
+file_t *proc_file_at(int fd, const char *call, int *err)
+{
+    proc_rec_t *rec = lock_process(call);
+    if (rec == NULL) {
+        *err = -ESRCH;
         return NULL;
     }
+    file_t *f = proc_fd_get(rec->fds, fd);
+    proc_unlock();
+    *err = f != NULL ? 0 : -EBADF;
     return f;
 }
 
-// f is closed (or about to be): stop keeping it.
-static void forget(FILE *f)
+int proc_open(const char *path, int flags, ...)
+{
+    mode_t mode = 0;
+    if (flags & O_CREAT) {
+        va_list args;
+        va_start(args, flags);
+        mode = (mode_t)va_arg(args, int);   // mode_t is promoted to int
+        va_end(args);
+    }
+    file_t *f;
+    int fd = proc_open_fd(path, flags, mode, &f);
+    return fd >= 0 ? fd : fail(fd);
+}
+
+int proc_close(int fd)
+{
+    proc_rec_t *rec = lock_process("close");
+    if (rec == NULL)
+        return fail(-ESRCH);
+    file_t *f = proc_fd_take(rec->fds, fd);
+    proc_unlock();
+    if (f == NULL)
+        return fail(-EBADF);
+    int err = file_close(f);
+    return err == 0 ? 0 : fail(err);
+}
+
+ssize_t proc_read(int fd, void *buf, size_t len)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "read", &err);
+    if (f == NULL)
+        return fail(err);
+    ssize_t n = file_read(f, buf, len);
+    return n >= 0 ? n : fail((int)n);
+}
+
+ssize_t proc_write(int fd, const void *buf, size_t len)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "write", &err);
+    if (f == NULL)
+        return fail(err);
+    ssize_t n = file_write(f, buf, len);
+    return n >= 0 ? n : fail((int)n);
+}
+
+off_t proc_lseek(int fd, off_t offset, int whence)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "lseek", &err);
+    if (f == NULL)
+        return fail(err);
+    off_t pos = file_lseek(f, offset, whence);
+    return pos >= 0 ? pos : fail((int)pos);
+}
+
+int proc_isatty(int fd)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "isatty", &err);
+    if (f == NULL) {
+        errno = -err;
+        return 0;
+    }
+    if (!file_is_tty(f)) {
+        errno = ENOTTY;
+        return 0;
+    }
+    return 1;
+}
+
+int proc_chdir(const char *path)
+{
+    char full[PATH_SIZE];
+    int err = proc_resolve(path, full);
+    if (err != 0)
+        return err;
+    // opendir, not stat: the VFS's mount points (/rom, /sd) may not stat.
+    DIR *dir = opendir(full);
+    if (dir == NULL) {
+        struct stat st;
+        return stat(full, &st) == 0 ? -ENOTDIR : -ENOENT;
+    }
+    closedir(dir);
+
+    proc_rec_t *rec = lock_process("chdir");
+    if (rec == NULL)
+        return -ESRCH;
+    strcpy(rec->cwd, full);
+    proc_unlock();
+    return 0;
+}
+
+int proc_getcwd(char *buf, size_t size)
 {
     proc_rec_t *rec = proc_lock_self();
-    for (size_t i = 0; rec != NULL && i < PROC_FILES_MAX; i++)
-        if (rec->files[i] == f)
-            rec->files[i] = NULL;
+    if (rec == NULL) {
+        proc_unlock();
+        return -ESRCH;
+    }
+    int err = 0;
+    if (strlen(rec->cwd) + 1 > size)
+        err = -ERANGE;
+    else
+        strcpy(buf, rec->cwd);
     proc_unlock();
+    return err;
 }
 
-int proc_fclose(FILE *f)
+int proc_libc_chdir(const char *path)
 {
-    forget(f);
-    // Not one of its fopen() streams (stdout, say): closed all the same.
-    return fclose(f);
+    int err = proc_chdir(path);
+    return err == 0 ? 0 : fail(err);
 }
 
-// newlib's freopen reuses f, so a kept stream stays kept; when it fails,
-// f is closed.
-FILE *proc_freopen(const char *path, const char *mode, FILE *f)
+char *proc_libc_getcwd(char *buf, size_t size)
 {
-    FILE *g = freopen(path, mode, f);
-    if (g == NULL)
-        forget(f);
-    return g;
+    if (buf == NULL) {   // glibc would allocate one; POSIX leaves it open
+        errno = EINVAL;
+        return NULL;
+    }
+    int err = proc_getcwd(buf, size);
+    if (err != 0) {
+        errno = -err;
+        return NULL;
+    }
+    return buf;
 }
 
-void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left)
+int proc_remove(const char *path)
 {
+    char full[PATH_SIZE];
+    int err = proc_resolve(path, full);
+    return err == 0 ? remove(full) : fail(err);
+}
+
+int proc_rename(const char *from, const char *to)
+{
+    char full_from[PATH_SIZE], full_to[PATH_SIZE];
+    int err = proc_resolve(from, full_from);
+    if (err == 0)
+        err = proc_resolve(to, full_to);
+    return err == 0 ? rename(full_from, full_to) : fail(err);
+}
+
+void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left, bool forced)
+{
+    *left = (proc_leftovers_t){ 0 };
     left->bytes = rec->mem.used[MEM_PSRAM] + rec->mem.used[MEM_FAST];
     left->blocks = mem_free_all(&rec->mem);
-    left->file_count = 0;
-    for (size_t i = 0; i < PROC_FILES_MAX; i++) {
-        if (rec->files[i] != NULL)
-            left->files[left->file_count++] = rec->files[i];
-        rec->files[i] = NULL;
+    size_t open_files = 0;   // beyond stdin, stdout and stderr
+    for (int fd = 0; fd < PROC_FILES_MAX; fd++) {
+        file_t *f = proc_fd_take(rec->fds, fd);
+        if (f == NULL)
+            continue;
+        left->files[left->file_count++] = f;
+        if (fd > 2)
+            open_files++;
     }
-    if (left->blocks > 0 || left->file_count > 0)
+    proc_take_streams(rec, left, forced);
+    if (left->blocks > 0 || open_files > 0)
         ESP_LOGI(TAG, "%d %s left %zu blocks (%zu bytes) and %zu open files; freed and closed",
-                 rec->info.pid, rec->info.name, left->blocks, left->bytes, left->file_count);
+                 rec->info.pid, rec->info.name, left->blocks, left->bytes, open_files);
 }
 
-void proc_close_files(const proc_leftovers_t *left)
+void proc_close_leftovers(const proc_leftovers_t *left)
 {
-    for (size_t i = 0; i < left->file_count; i++)
-        if (fclose(left->files[i]) != 0)
-            ESP_LOGW(TAG, "closing a file a process left open: errno %d", errno);
+    // Streams first: closing one writes what its buffer holds to its file.
+    proc_close_streams(left);
+    for (size_t i = 0; i < left->file_count; i++) {
+        int err = file_close(left->files[i]);
+        if (err != 0)
+            ESP_LOGW(TAG, "closing a file a process left open: %s", strerror(-err));
+    }
 }

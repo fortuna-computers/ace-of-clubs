@@ -62,7 +62,13 @@ int proc_table_add(proc_table_t *t, const char *name, int parent, int argc,
     if (copy == NULL)
         return -ENOMEM;
 
+    // A new process starts in its parent's current directory; the kernel's
+    // children start at the root.
+    const proc_rec_t *parent_rec = proc_table_find(t, parent);
+    const char *cwd = parent_rec != NULL ? parent_rec->cwd : "/";
+
     memset(rec, 0, sizeof *rec);
+    strcpy(rec->cwd, cwd);
     rec->used = true;
     rec->info.pid = next_pid(t);
     rec->info.parent = parent;

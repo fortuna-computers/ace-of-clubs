@@ -64,3 +64,5 @@
 
 ## Notes
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
+
+- `/rom/test`: the demo and test programs (`hello`, `count`, `upper`, `leak`, `fdtest`, `pipetest`, `hello.txt`) moved out of the `/rom` root into a fixed subdirectory (`src/rom/test/`; the ROM disk now has one directory level, `fs_rom_dir.c`). Run them as `/rom/test/<name>`. Builds, host tests pass; **not yet checked on the board.**

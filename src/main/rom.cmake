@@ -5,7 +5,8 @@
 # compiled into the ELF file <name>. Both kinds end up in fs_rom_files[]
 # (kernel/fs/fs_rom_dir.h), in one generated C file. #embed (C23) pulls each
 # file's bytes in, and the compiler's dependency output makes a changed file
-# rebuild it (sizes come from sizeof, so they follow). The disk is flat.
+# rebuild it (sizes come from sizeof, so they follow). Folders listed in rom_subdirs (test) are directories of the disk, one level deep;
+# their entries are named "test/hello" in the table.
 # CONFIGURE_DEPENDS re-runs this on added or removed files.
 #
 # Programs are built with the same cross-compiler as the firmware but with
@@ -58,18 +59,19 @@ function(rom_program name out_var)
     if(NOT sources)
         message(FATAL_ERROR "src/rom/${name}/: a program folder needs at least one .c file")
     endif()
-    set(out "${program_dir}/${name}")
+    get_filename_component(base "${name}" NAME)
+    set(out "${program_dir}/${base}")
     set(ldflags ${program_ldflags})
-    if(DEFINED program_stack_size_${name})
+    if(DEFINED program_stack_size_${base})
         # noexecstack: libgcc's objects have no .note.GNU-stack, and ld warns.
-        list(APPEND ldflags -Wl,-z,stack-size=${program_stack_size_${name}} -Wl,-z,noexecstack)
+        list(APPEND ldflags -Wl,-z,stack-size=${program_stack_size_${base}} -Wl,-z,noexecstack)
     endif()
     add_custom_command(OUTPUT "${out}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${program_dir}"
         COMMAND "${CMAKE_C_COMPILER}" ${program_cflags} ${ldflags}
                 -o "${out}.debug" ${sources} "${program_rodata_c}" "${program_libgcc}"
         COMMAND "${cross_prefix}strip" --strip-unneeded -o "${out}" "${out}.debug"
-        COMMAND ${CMAKE_COMMAND} -D "NM=${cross_prefix}nm" -D "ELF=${out}" -D "NAME=${name}"
+        COMMAND ${CMAKE_COMMAND} -D "NM=${cross_prefix}nm" -D "ELF=${out}" -D "NAME=${base}"
                 -D "SYMBOLS=${symbols_txt}" -D "SYMBOLS_CMAKE=${symbols_cmake}"
                 -P "${CMAKE_CURRENT_LIST_DIR}/check_program.cmake"
         DEPENDS ${sources} ${headers} "${program_rodata_c}" "${program_libgcc}" "${symbols_txt}" "${symbols_cmake}"
@@ -79,32 +81,45 @@ function(rom_program name out_var)
     set(${out_var} "${out}" PARENT_SCOPE)
 endfunction()
 
-file(GLOB rom_paths LIST_DIRECTORIES true CONFIGURE_DEPENDS "${rom_dir}/*")
-list(SORT rom_paths)
+# Folders of src/rom/ that are directories of /rom (their entries are files and
+# program folders, as at the top). Only one level, and the list is fixed.
+set(rom_subdirs test)
 
 set(rom_data "")
 set(rom_table "")
 set(rom_index 0)
 set(programs "")
-foreach(path IN LISTS rom_paths)
-    get_filename_component(name "${path}" NAME)
-    string(LENGTH "${name}" name_length)
-    if(name_length GREATER rom_name_max)
-        message(FATAL_ERROR "src/rom/${name}: name longer than ${rom_name_max} characters")
+foreach(dir IN ITEMS "" ${rom_subdirs})
+    if(dir STREQUAL "")
+        set(dir_prefix "")
+    else()
+        set(dir_prefix "${dir}/")
     endif()
-    if(name MATCHES "[\"\\\\]")
-        message(FATAL_ERROR "src/rom/${name}: quotes and backslashes are not allowed in names")
-    endif()
-    if(IS_DIRECTORY "${path}")
-        rom_program("${name}" path)
-        list(APPEND programs "${path}")
-    endif()
-    string(APPEND rom_data
-           "static const uint8_t file_${rom_index}[] __attribute__((aligned(4))) = {\n"
-           "#embed \"${path}\"\n"
-           "};\n")
-    string(APPEND rom_table "    { \"${name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
-    math(EXPR rom_index "${rom_index} + 1")
+    file(GLOB rom_paths LIST_DIRECTORIES true CONFIGURE_DEPENDS "${rom_dir}/${dir_prefix}*")
+    list(SORT rom_paths)
+    foreach(path IN LISTS rom_paths)
+        get_filename_component(name "${path}" NAME)
+        if(dir STREQUAL "" AND name IN_LIST rom_subdirs)
+            continue()
+        endif()
+        string(LENGTH "${name}" name_length)
+        if(name_length GREATER rom_name_max)
+            message(FATAL_ERROR "src/rom/${dir_prefix}${name}: name longer than ${rom_name_max} characters")
+        endif()
+        if(name MATCHES "[\"\\\\]")
+            message(FATAL_ERROR "src/rom/${dir_prefix}${name}: quotes and backslashes are not allowed in names")
+        endif()
+        if(IS_DIRECTORY "${path}")
+            rom_program("${dir_prefix}${name}" path)
+            list(APPEND programs "${path}")
+        endif()
+        string(APPEND rom_data
+               "static const uint8_t file_${rom_index}[] __attribute__((aligned(4))) = {\n"
+               "#embed \"${path}\"\n"
+               "};\n")
+        string(APPEND rom_table "    { \"${dir_prefix}${name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
+        math(EXPR rom_index "${rom_index} + 1")
+    endforeach()
 endforeach()
 
 # file(CONFIGURE) rewrites the file only when its text changes.

@@ -20,7 +20,7 @@ Everything implemented so far, by layer. Keep it up to date: add, change or remo
 
 ## 3. Kernel services
 - **clock**: system time loaded from the DS1307 at boot; asks for the date if the chip was never set. Files get real dates.
-- **fs**: one directory tree with mount points (`/`, `/sd`, `/sd2`..., `/rom`). FAT partitions on the SD card, read-write (FatFs): partition table, format, eject (refused with files open unless forced), free space, UTF-8 names. **ROM disk** `/rom`: the `src/rom/` folder packed into the firmware, read-only.
+- **fs**: one directory tree with mount points (`/`, `/sd`, `/sd2`..., `/rom`). FAT partitions on the SD card, read-write (FatFs): partition table, format, eject (refused with files open unless forced), free space, UTF-8 names. **ROM disk** `/rom`: the `src/rom/` folder packed into the firmware, read-only; one subdirectory level (`test`).
 - **mem**: tracks every block a program allocates. `malloc` in PSRAM, `malloc_fast` in internal RAM (64 KB reserve). All freed when the process ends; a bad `free` ends it with 134.
 - **proc**: process table on FreeRTOS tasks. `spawn`, `wait`/`waitpid`, `kill`, `exit`, `self`, `list`; zombies and orphans. Process groups: Ctrl-C stops the terminal's foreground group (a whole pipeline). Per-process environment, copied from the parent at spawn (`getenv`, `setenv`, `unsetenv`, `putenv`, `environ`). Per-process C library state (newlib). On exit, memory freed and files closed; stack high-water mark logged.
 - **file** and per-process environment: reference-counted open files (kinds: terminal, VFS file, pipe). Per-process fd table (16 entries, fds 0/1/2 on its TTY) and current directory inherited from the parent. Exported to programs: `open read write close lseek isatty fileno fdopen chdir getcwd pipe`.
@@ -37,8 +37,7 @@ Runs as process 1. Own line editor with history; the prompt shows the current di
 - Runs programs by name or path, each in its own process group; `&` for background. Ctrl-C stops long output.
 
 ## 5. Programs (`src/rom/`, installed in `/rom`)
-- `hello`, `count`, `upper`: demos.
-- `leak`, `fdtest`, `pipetest`: kernel test programs.
+- `/rom/test/` (a fixed directory of the ROM disk, not on `sh`'s PATH): `hello`, `count`, `upper` (demos), `leak`, `fdtest`, `pipetest` (kernel test programs), `hello.txt`.
 - **Lua 5.5.1**: REPL, scripts, `require`; all standard libraries.
 - **sh**, the shell (started from kshell: `/rom/sh`): quotes, variables (`NAME=value`, `$NAME`, `${NAME}`, `$?`), PATH lookup (current directory first, default `/rom`), `|`, `<`, `>`, `>>`, `&`, `;`, built-ins `cd pwd exit unset set jobs`, background job notices, `PS1` prompt (`\w`). Ctrl-C stops the whole foreground pipeline, never the shell. Line editing: Backspace and Ctrl-U (no history yet).
 

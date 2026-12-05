@@ -1,8 +1,12 @@
 This is /rom, the Ace of Clubs ROM disk.
 
 Its files are built into the firmware: they are read-only, and the only way
-to change them is to rebuild and flash the firmware. The disk is flat (no
-directories). The programs hello, count, upper, leak (a test: memory and files the
-system must take back), lua (the Lua 5.5 interpreter) and sh (the shell)
-live here: run one from kshell with "cd /rom", then its name. From sh, just
-type its name from any directory.
+to change them is to rebuild and flash the firmware. The only directory is
+/rom/test, fixed in the build (rom_subdirs in main/rom.cmake).
+
+lua (the Lua 5.5 interpreter) and sh (the shell) live here: run one from
+kshell with "cd /rom", then its name. From sh, just type its name from any
+directory.
+
+/rom/test holds the demo and test programs: hello, count, upper, leak (memory
+and files the system must take back), fdtest, pipetest, and hello.txt.

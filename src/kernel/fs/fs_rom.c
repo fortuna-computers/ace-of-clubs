@@ -29,7 +29,8 @@ typedef struct {
 // What opendir returns: the VFS's DIR header first, then our cursor.
 typedef struct {
     DIR dir;
-    size_t next;                 // index of the next file readdir returns
+    size_t next;                 // cursor for fs_rom_dir_next
+    char path[2 * FS_ROM_NAME_MAX + 2];   // the directory: "" or "/test"
     struct dirent entry;
 } rom_dir_t;
 
@@ -66,7 +67,7 @@ static int rom_open(void *ctx, const char *path, int flags, int mode)
         errno = EROFS;
         return -1;
     }
-    if (fs_rom_is_root(path)) {
+    if (fs_rom_is_root(path) || fs_rom_is_dir(fs_rom_files, fs_rom_file_count, path)) {
         errno = EISDIR;
         return -1;
     }
@@ -161,7 +162,7 @@ static int rom_fstat(void *ctx, int fd, struct stat *st)
 static int rom_stat(void *ctx, const char *path, struct stat *st)
 {
     (void)ctx;
-    if (fs_rom_is_root(path)) {
+    if (fs_rom_is_root(path) || fs_rom_is_dir(fs_rom_files, fs_rom_file_count, path)) {
         fill_stat(NULL, st);
         return 0;
     }
@@ -189,8 +190,7 @@ static int rom_access(void *ctx, const char *path, int amode)
 static DIR *rom_opendir(void *ctx, const char *path)
 {
     (void)ctx;
-    if (!fs_rom_is_root(path)) {
-        // /rom is flat: a file is not a directory, anything else is missing.
+    if (!fs_rom_is_root(path) && !fs_rom_is_dir(fs_rom_files, fs_rom_file_count, path)) {
         errno = fs_rom_find(fs_rom_files, fs_rom_file_count, path) ? ENOTDIR : ENOENT;
         return NULL;
     }
@@ -199,6 +199,7 @@ static DIR *rom_opendir(void *ctx, const char *path)
         errno = ENOMEM;
         return NULL;
     }
+    strlcpy(d->path, path, sizeof d->path);   // is_dir already limited its length
     return &d->dir;
 }
 
@@ -206,13 +207,11 @@ static struct dirent *rom_readdir(void *ctx, DIR *pdir)
 {
     (void)ctx;
     rom_dir_t *d = (rom_dir_t *)pdir;
-    if (d->next >= fs_rom_file_count)
+    const fs_rom_file_t *f;
+    if (!fs_rom_dir_next(fs_rom_files, fs_rom_file_count, d->path, &d->next, d->entry.d_name, &f))
         return NULL;   // end, errno unchanged
-    const fs_rom_file_t *f = &fs_rom_files[d->next];
-    d->entry.d_ino = (ino_t)(d->next + 1);
-    d->entry.d_type = DT_REG;
-    strlcpy(d->entry.d_name, f->name, sizeof d->entry.d_name);
-    d->next++;
+    d->entry.d_ino = (ino_t)d->next;
+    d->entry.d_type = f ? DT_REG : DT_DIR;
     return &d->entry;
 }
 

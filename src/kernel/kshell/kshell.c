@@ -355,7 +355,7 @@ static const section_t sections[] = {
     { "memory", "Memory commands (numbers are hex; 0x is optional):\n",
       "Internal RAM starts at 3FC88000, e.g. ram 3FC88000. Ctrl-C stops a long ram.\n" },
     { "process", "Process commands:\n",
-      "Run a program by its file name: cd /rom, then hello (or /rom/hello from\n"
+      "Run a program by its file name: cd /rom/test, then hello (or /rom/test/hello from\n"
       "anywhere). End the line with & to run it in the background.\n" },
     { "graphics", "Graphics card link (SPI2) commands (bytes are hex):\n",
       "With no card, BUSY reads high and gpu send fails after 2 s.\n" },

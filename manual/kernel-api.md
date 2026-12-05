@@ -220,7 +220,7 @@ the RTC's error if only the system clock was set.
 ## fs: file system (`fs.h`)
 
 Mounts into ESP-IDF's VFS; after that, files are plain libc on Unix paths.
-`/` lists mount points (read-only), `/rom` is the flat read-only ROM disk,
+`/` lists mount points (read-only), `/rom` is the read-only ROM disk (one subdirectory, `test`),
 `/sd`, `/sd2`... are the card's FAT partitions (read-write, UTF-8 names).
 
 **Constants**

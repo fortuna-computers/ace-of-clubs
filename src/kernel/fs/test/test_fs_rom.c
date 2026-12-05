@@ -13,6 +13,8 @@ static const fs_rom_file_t files[] = {
     { "README", hello, 3 },
     { "empty", empty, 0 },
     { "hello.txt", hello, sizeof hello },
+    { "test/a", hello, 3 },
+    { "test/b", empty, 0 },
 };
 #define COUNT (sizeof files / sizeof files[0])
 
@@ -36,7 +38,8 @@ static void test_find_misses(void)
     assert(fs_rom_find(files, COUNT, "/readme") == NULL);       // names are case-sensitive
     assert(fs_rom_find(files, COUNT, "hello.txt") == NULL);     // the VFS always passes a leading /
     assert(fs_rom_find(files, COUNT, "/hello.txt/") == NULL);   // a file is not a directory
-    assert(fs_rom_find(files, COUNT, "/x/hello.txt") == NULL);  // no subdirectories
+    assert(fs_rom_find(files, COUNT, "/x/hello.txt") == NULL);
+    assert(fs_rom_find(files, COUNT, "/test") == NULL);         // a directory is not a file
     assert(fs_rom_find(files, COUNT, "/") == NULL);
     assert(fs_rom_find(files, 0, "/hello.txt") == NULL);        // empty disk
 }
@@ -63,12 +66,53 @@ static void test_read_stops_at_the_end(void)
 
 static void test_total_size(void)
 {
-    assert(fs_rom_total_size(files, COUNT) == 3 + 0 + sizeof hello);
+    assert(fs_rom_total_size(files, COUNT) == 3 + 0 + sizeof hello + 3 + 0);
     assert(fs_rom_total_size(files, 0) == 0);
+}
+
+static void test_find_in_directory(void)
+{
+    assert(fs_rom_find(files, COUNT, "/test/a") == &files[3]);
+    assert(fs_rom_find(files, COUNT, "/test/c") == NULL);
+}
+
+static void test_is_dir(void)
+{
+    assert(fs_rom_is_dir(files, COUNT, "/test"));
+    assert(!fs_rom_is_dir(files, COUNT, "/tes"));        // a prefix of a name is not a directory
+    assert(!fs_rom_is_dir(files, COUNT, "/hello.txt"));
+    assert(!fs_rom_is_dir(files, COUNT, "/"));           // the root has its own test
+    assert(!fs_rom_is_dir(files, COUNT, ""));
+    assert(!fs_rom_is_dir(files, 0, "/test"));
+}
+
+static void list(const char *dir, const char *expected)
+{
+    char out[128] = "";
+    char name[FS_ROM_NAME_MAX + 1];
+    const fs_rom_file_t *f;
+    size_t cursor = 0;
+    while (fs_rom_dir_next(files, COUNT, dir, &cursor, name, &f)) {
+        strcat(out, name);
+        strcat(out, f ? " " : "/ ");
+    }
+    assert(strcmp(out, expected) == 0);
+}
+
+static void test_listing(void)
+{
+    list("", "README empty hello.txt test/ ");   // the subdirectory once, not per file
+    list("/", "README empty hello.txt test/ ");
+    list("/test", "a b ");
+    list("/nope", "");
+    list("/hello.txt", "");
 }
 
 int main(void)
 {
+    test_find_in_directory();
+    test_is_dir();
+    test_listing();
     test_root_paths();
     test_find_by_name();
     test_find_misses();

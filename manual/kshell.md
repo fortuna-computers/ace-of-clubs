@@ -233,6 +233,7 @@ it.
 
     gpu                show the link: clock, IRQ and BUSY pins
     gpu send BYTE...   send bytes, show the bytes the card sent back
+    gpu demo           draw a test picture for 5 s, then back to text
     gpu resync         pulse RESYNC: the card drops unrun bytes
     gpu clock KHZ      set the SPI clock (decimal kHz, e.g. 1200)
 
@@ -251,6 +252,11 @@ The card's echo command `F3 2A` answers `2A`; send two `FF` (no-op)
 bytes after it to read the answer back:
 
     /> gpu send f3 2a ff ff
+
+`gpu demo` switches the card to graphics mode (320x240), draws a white
+frame, a red ball, a yellow line and "Ace of Clubs" on blue, keeps it on
+screen for 5 seconds, then switches back to terminal mode. Switching
+modes clears the screen, so the terminal comes back empty.
 
 With no card connected, BUSY reads high and `gpu send` says
 `gpu: card stayed busy (is it connected?)` after 2 seconds.

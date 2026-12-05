@@ -309,6 +309,7 @@ static const command_t commands[] = {
     { "gpu", "graphics", kshell_cmd_gpu,
       "  gpu                show the link: clock, IRQ and BUSY pins\n"
       "  gpu send BYTE...   send bytes, show the bytes the card sent back\n"
+      "  gpu demo           draw a test picture for 5 s, then back to text\n"
       "  gpu resync         pulse RESYNC: the card drops unrun bytes\n"
       "  gpu clock KHZ      set the SPI clock (decimal kHz, e.g. 1200)\n" },
     { "date", "system", cmd_date,

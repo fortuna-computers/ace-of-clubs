@@ -18,7 +18,7 @@ Board: ESP32-S3 N16R8 DevKitC-1 style. Off-limits: 26–37 (flash and octal PSRA
 | Device | Bus | Pins |
 | --- | --- | --- |
 | SD card (Adafruit microSD SPI or SDIO breakout) | SPI3, GPIO matrix | CLK 4, MISO/DAT0 5, MOSI/CMD 6, CS/DAT3 7, DAT1 15, DAT2 16, card detect 17 |
-| Graphics card | SPI2, IO_MUX (up to 80 MHz) | CS 10, MOSI 11, CLK 12, MISO 13 (reserved, not wired yet) |
+| Graphics card | SPI2, IO_MUX (up to 80 MHz) | CS 10, MOSI 11, CLK 12, MISO 13; IRQ 14 (in, low = events), BUSY 18 (in, high = busy), RESYNC 21 (out, low pulse). Not wired yet. |
 | Real-time clock (DS1307) | I2C, GPIO matrix | SDA 8, SCL 9 |
 
 DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMMC is software only. Card detect (DET) reads high with a card in: the breakout grounds it with no card and pulls it up (4.7 kΩ) with one. The breakout has pull-ups on all card lines.
@@ -29,6 +29,15 @@ DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMM
 - Built on ESP-IDF's `esp_driver_sdspi` (SD commands over SPI) and `sdmmc` (card init, sector reads). The driver owns the pins, the card's lifetime and the checks: reads and writes before `sd_start()` give `ESP_ERR_INVALID_STATE`, past the end `ESP_ERR_INVALID_SIZE`.
 - Bus clock 20 MHz (SD default speed). `sd_write()` is used only by `fs_format_sd()` so far (mounts are read-only).
 - Checked on the board with a 16 GB SDHC card.
+
+## Graphics card link (`src/kernel/drivers/gpu/`)
+
+- The byte pipe to the Fortuna Graphics Card, mechanism only: the card's protocol (opcodes, events; `doc/protocol.md` in the fortuna-graphics-card project) belongs to a module above it. Interface in `src/kernel/drivers/gpu.h`: `gpu_init()` (bus and pins at boot, sends nothing), `gpu_transfer(tx, rx, n)`, `gpu_irq()`, `gpu_busy()`, `gpu_wait_irq(timeout_ms)`, `gpu_resync()`, `gpu_set_clock(khz)`, `gpu_clock()`.
+- SPI2 master, mode 3 (the card's SPI block needs it), 1200 kHz at boot (the Pico 2's advertised maximum; the protocol module can change it after the info query). Built on ESP-IDF's `esp_driver_spi`; `SPICOMMON_BUSFLAG_IOMUX_PINS` makes setup fail rather than fall back to the GPIO matrix.
+- Full duplex: every byte sent brings one back (the card's event stream, `0xFF` = idle). `tx` NULL sends `0xFF` no-ops; `rx` NULL drops the reply.
+- BUSY is flow control, handled in `gpu_transfer()`: the card raises it at ~75% of its 8 KB receive queue, so the transfer goes in 1 KB chunks (`gpu_flow.c`, plain C, host-tested) and waits for BUSY low before each; 2 s of BUSY gives `ESP_ERR_TIMEOUT`. With no card BUSY reads high (pull-ups), so that is also the "no card" error. Bytes already sent stay sent: resync before going on.
+- Waits sleep: IRQ and BUSY falling edges give FreeRTOS semaphores from a GPIO interrupt. One mutex serializes transfers, resync and clock changes.
+- kshell `gpu` shows and pokes the link. Builds and host-tested; not yet checked on the board (no card or loopback wired).
 
 ## Real-time clock driver (`src/kernel/drivers/ds1307/`)
 
@@ -44,6 +53,7 @@ DAT1/DAT2 are unused in SPI mode; they are wired so a later switch to 4-bit SDMM
 ## Open questions
 
 - [ ] Graphics: who owns the SPI bus in each video mode, and how a game takes it over.
+- [ ] Graphics: VSync pin (the card's VGA VSYNC) for frame pacing; not assigned yet.
 - [ ] Audio: API for programs, and the DAC model.
 - [x] Real-time clock chip: DS1307 (see DECISIONS.md).
 - [ ] Battery standby with the ESP32's deep sleep (internal RTC timer, wake on main power), for a later custom board. Needs a low-quiescent regulator and a power switch-over; a 32 kHz crystal for accuracy would take GPIO 15/16 (SD DAT1/DAT2).

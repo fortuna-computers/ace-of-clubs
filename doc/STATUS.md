@@ -40,7 +40,11 @@
 
 - Code sharing between processes: not for now (Xtensa literal pools tie code to one copy of the globals; see `doc/modules/kernel/loader.md`).
 
+- Graphics card link driver `gpu` (`src/kernel/drivers/gpu.h`, `src/kernel/drivers/gpu/`): SPI2 mode 3 at 1.2 MHz, full-duplex `gpu_transfer()` with BUSY flow control in 1 KB chunks, IRQ/BUSY pin reads, `gpu_wait_irq()`, `gpu_resync()`, `gpu_set_clock()`. Side pins IRQ 14, BUSY 18, RESYNC 21. kshell `gpu` (state, `send`, `resync`, `clock`). Builds, host tests pass; **not yet checked on the board** (nothing wired to SPI2).
+
 ## Next
+- Check `gpu` on the board: loopback jumper GPIO 11→13 with BUSY (18) to GND (`gpu send` returns what it sent), then the real card (`gpu send f3 2a ff ff` → `2A` back).
+- Graphics card protocol module on top of `gpu` (info query, events, drawing commands); VSync pin still to assign.
 - NTP over Wi-Fi to correct the DS1307's drift (optional).
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` drives kshell through the debug USB port and prints the `tty0 <`/`>` mirror lines.
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.

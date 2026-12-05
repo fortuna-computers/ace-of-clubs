@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "drivers/ds1307.h"
+#include "drivers/gpu.h"
 #include "drivers/sd.h"
 #include "drivers/tty.h"
 #include "esp_err.h"
@@ -56,6 +57,10 @@ void app_main(void)
         say(tty, "SD card bus setup failed (see the debug console)\n");
     else if (sd_present() && fs_mount_sd() != ESP_OK)
         say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
+
+    // Only the bus and pins: nothing is sent, so a missing card is no error.
+    if (gpu_init() != ESP_OK)
+        say(tty, "Graphics card link setup failed (see the debug console)\n");
 
     proc_init();
     if (proc_spawn("kshell", kshell_main, 0, NULL, tty) < 0) {

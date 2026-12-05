@@ -144,6 +144,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/drivers/ds1307 -o $(HOST_BUILD)/test_ds1307 \
 	    kernel/drivers/ds1307/test/test_ds1307.c kernel/drivers/ds1307/ds1307_regs.c
 	$(HOST_BUILD)/test_ds1307
+	cc $(HOST_CFLAGS) -I kernel -I kernel/drivers/gpu -o $(HOST_BUILD)/test_gpu_flow \
+	    kernel/drivers/gpu/test/test_gpu_flow.c kernel/drivers/gpu/gpu_flow.c
+	$(HOST_BUILD)/test_gpu_flow
 	cc $(HOST_CFLAGS) -I kernel -I kernel/clock -o $(HOST_BUILD)/test_clock \
 	    kernel/clock/test/test_clock.c kernel/clock/clock_parse.c
 	$(HOST_BUILD)/test_clock

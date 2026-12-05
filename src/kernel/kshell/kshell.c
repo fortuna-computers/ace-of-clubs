@@ -22,6 +22,7 @@
 #include "kshell_build.h"
 #include "kshell_files.h"
 #include "kshell_format.h"
+#include "kshell_gpu.h"
 #include "kshell_line.h"
 #include "kshell_mem.h"
 #include "kshell_parse.h"
@@ -305,6 +306,11 @@ static const command_t commands[] = {
       "  ps                 list the processes\n" },
     { "kill", "process", kshell_cmd_kill,
       "  kill PID           stop a process (PID in decimal, as ps shows it)\n" },
+    { "gpu", "graphics", kshell_cmd_gpu,
+      "  gpu                show the link: clock, IRQ and BUSY pins\n"
+      "  gpu send BYTE...   send bytes, show the bytes the card sent back\n"
+      "  gpu resync         pulse RESYNC: the card drops unrun bytes\n"
+      "  gpu clock KHZ      set the SPI clock (decimal kHz, e.g. 1200)\n" },
     { "date", "system", cmd_date,
       "  date               show the date and time, and set them\n" },
     { "help", "system", cmd_help,
@@ -328,6 +334,8 @@ static const section_t sections[] = {
     { "process", "Process commands:\n",
       "Run a program by its file name: cd /rom, then hello (or /rom/hello from\n"
       "anywhere). End the line with & to run it in the background.\n" },
+    { "graphics", "Graphics card link (SPI2) commands (bytes are hex):\n",
+      "With no card, BUSY reads high and gpu send fails after 2 s.\n" },
     { "system", "Other commands:\n", "" },
 };
 

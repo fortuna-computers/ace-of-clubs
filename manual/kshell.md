@@ -229,6 +229,32 @@ A sector is 32 lines, more than a 24-line screen: the top scrolls away.
 If the card is mounted (see below), `sd` shows its info without restarting
 it.
 
+## The graphics card link: `gpu`
+
+    gpu                show the link: clock, IRQ and BUSY pins
+    gpu send BYTE...   send bytes, show the bytes the card sent back
+    gpu resync         pulse RESYNC: the card drops unrun bytes
+    gpu clock KHZ      set the SPI clock (decimal kHz, e.g. 1200)
+
+These talk to the Fortuna Graphics Card byte by byte, for testing. The
+bytes are the card's commands (see its protocol in the
+fortuna-graphics-card project), in hex. SPI sends and receives at the
+same time, so `gpu send` shows one byte back for every byte sent: the
+card's events, or `FF` when it has nothing to say.
+
+    /> gpu
+    Link:   SPI2, mode 3, 1200 kHz
+    IRQ:    high (no events)
+    BUSY:   low (ready)
+
+The card's echo command `F3 2A` answers `2A`; send two `FF` (no-op)
+bytes after it to read the answer back:
+
+    /> gpu send f3 2a ff ff
+
+With no card connected, BUSY reads high and `gpu send` says
+`gpu: card stayed busy (is it connected?)` after 2 seconds.
+
 ## Files
 
 The SD card is mounted when the computer starts, if a card is in. Paths

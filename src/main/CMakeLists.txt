@@ -28,6 +28,7 @@
 idf_component_register(SRC_DIRS "."
                                 "../kernel/clock"
                                 "../kernel/drivers/ds1307"
+                                "../kernel/drivers/gpu"
                                 "../kernel/drivers/sd"
                                 "../kernel/drivers/tty"
                                 "../kernel/fs"

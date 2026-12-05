@@ -44,6 +44,7 @@
 - Bench: UART0 goes either to the Fortuna Graphics Card (testing video) or to the Pi/USB bridge (working remotely over SSH), so the wiring changes back and forth. Possible help: a `make` target per wiring, or the debug USB port (`CONFIG_TTY_USB_INPUT` + mirror) as the remote terminal.
 - Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool).
 - Processes, next: per-process file descriptors and memory (a program's `malloc` is not freed when it ends); threads; OS calls in `symbols.txt` (none yet besides `exit`).
+- Future: shared libraries for programs (`doc/modules/kernel/loader.md`, open questions).
 - elf_loader: report the `.text` rounding bug upstream (`doc/modules/kernel/loader.md`).
 - kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).
 - Review `doc/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).

@@ -29,6 +29,7 @@ Xtensa has no real position-independent code. Instructions are 2–3 bytes, so a
 ## Open questions
 
 - [ ] Code sharing, deferred: revisit if memory gets tight. Likely option then: share the image only for programs with no `.data`/`.bss` (load once, count users).
+- [ ] Shared libraries (future): a library ELF (e.g. readline, graphics helpers) loaded once and used by many programs, its symbols resolved like kernel exports. Same literal-pool limit as above: a library's code points at one copy of its globals, so a shared library must keep no per-process state in globals (state goes in caller-owned structs), or each process gets its own copy. Open: how a program names the libraries it needs (`DT_NEEDED`?), and load/unload with a use count.
 - [ ] Constructors/destructors (`.init_array`): refused now; they would need running in the process's task.
 - [ ] An API version programs can check and the loader can enforce ([syscalls](syscalls.md)).
 - [ ] Report the `.text` rounding bug to elf\_loader upstream, and drop `rodata_align.c` once fixed.

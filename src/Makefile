@@ -20,6 +20,9 @@
 #   make size        show memory usage
 #   make test        run the host unit tests (no board, no ESP-IDF needed),
 #                    and check the SDK's two build recipes agree (with ESP-IDF)
+#   make board-test  run the board test battery over the UART (test/board/,
+#                    ~3 minutes; needs pyserial and the board on the bench);
+#                    BOARD_TEST_ARGS="--destructive sh" passes options through
 #   make bear        write compile_commands.json (firmware + host tests) for
 #                    clangd and other editor tooling
 #   make netlist     print the schematic's parts and nets, one line per net
@@ -87,7 +90,7 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial run monitor menuconfig size test test-sdk bear netlist reset erase clean distclean
+.PHONY: idf-env all check flash serial run monitor menuconfig size test test-sdk board-test bear netlist reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -202,6 +205,10 @@ test:
 # the same program and module: build sdk/example with each and compare the
 # bytes. The SDK's Lua headers must be Lua's own (rom/lua/).
 SDK_TEST = $(abspath $(HOST_BUILD))/sdk
+# Board tests (test/board/README.md): drives sh over UART0 from this machine.
+board-test:
+	python3 ../test/board/run.py --uart '$(UART_PORT)' $(BOARD_TEST_ARGS)
+
 test-sdk:
 	@if ! command -v xtensa-esp32s3-elf-gcc >/dev/null; then \
 	    echo "test-sdk: skipped (no ESP-IDF toolchain: source load-esp32.sh)"; exit 0; fi; \

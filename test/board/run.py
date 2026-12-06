@@ -1,0 +1,598 @@
+#!/usr/bin/env python3
+"""Board test battery: drives Ace of Clubs over the UART terminal (sh) from the PC.
+
+    test/board/run.py [options] [FILE...]
+
+FILEs are test files in test/board/ (`*.t` transcripts, `*.py` interactive
+tests); a bare name like `sh` or `sbase.t` works too. With no FILE, all of
+them run, in name order. Each file starts from a fresh boot.
+
+Options:
+    --destructive   also run files marked `% destructive` (format, eject, clock, ...)
+    --cmd COMMAND   reset, run one sh command, print its output and status, exit
+    --no-reset      don't reset before each file (faster when iterating on tests)
+    --uart PORT     UART port (default: the CH340, /dev/serial/by-id/usb-1a86_*)
+    -v              print every test, not only failures
+
+Needs Python 3 and pyserial. Transcript format: see test/board/README.md.
+Logs (both serial ports, raw) go to test/board/out/.
+"""
+
+import argparse
+import glob
+import importlib.util
+import os
+import re
+import sys
+import threading
+import time
+
+import serial
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "out")
+BAUD = 115200
+WORKDIR = "/sd/tmp/bt"   # scratch directory on the card, emptied before each file
+
+# Markers wrapped around each command. The quotes keep the typed line (which
+# the line editor echoes) from containing the marker itself.
+START_TYPED, START_SEEN = 'echo _BT""S_', "_BTS_"
+END_TYPED, END_SEEN = 'echo _BT""E_$?', "_BTE_"
+
+CSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+
+def clean(text):
+    """Terminal output as plain lines: no escape sequences, no carriage returns."""
+    text = text.encode("latin-1").decode("utf-8", "replace")
+    return CSI.sub("", text).replace("\r", "")
+
+
+class TestFailure(Exception):
+    pass
+
+
+class Skip(Exception):
+    pass
+
+
+class BoardCrash(Exception):
+    pass
+
+
+class Port:
+    """A serial port read by a background thread into a growing buffer.
+
+    With `reopen`, a port that disappears (the debug USB re-enumerates on every
+    chip reset) is opened again when it comes back.
+    """
+
+    def __init__(self, pattern, log_path, baud=BAUD, reopen=False, quiet_lines=False):
+        self.pattern = pattern
+        self.baud = baud
+        self.reopen = reopen
+        self.quiet_lines = quiet_lines
+        self.buf = bytearray()
+        self.lock = threading.Lock()
+        self.log = open(log_path, "wb")
+        self.ser = None
+        self.closing = False
+        self._open()
+        threading.Thread(target=self._reader, daemon=True).start()
+
+    def _find(self):
+        found = sorted(glob.glob(self.pattern))
+        return found[0] if found else None
+
+    def _open(self):
+        path = self._find()
+        if path is None:
+            if self.reopen:
+                return
+            sys.exit(f"run.py: no serial port matches {self.pattern}")
+        ser = serial.Serial()
+        ser.port = path
+        ser.baudrate = self.baud
+        ser.timeout = 0.05
+        if self.quiet_lines:
+            # The CH340: both lines deasserted. On the DevKit's auto-reset circuit
+            # an asserted DTR alone holds GPIO0 low (download mode on the next reset).
+            ser.dtr = False
+            ser.rts = False
+        # The debug USB keeps the lines as the OS opens it (both asserted):
+        # changing them one at a time resets the chip.
+        ser.open()
+        self.ser = ser
+
+    def _reader(self):
+        while not self.closing:
+            if self.ser is None:
+                time.sleep(0.2)
+                try:
+                    self._open()
+                except (serial.SerialException, OSError):
+                    self.ser = None
+                continue
+            try:
+                data = self.ser.read(4096)
+            except (serial.SerialException, OSError):
+                if not self.reopen:
+                    raise
+                try:
+                    self.ser.close()
+                except Exception:
+                    pass
+                self.ser = None
+                continue
+            if data:
+                with self.lock:
+                    self.buf += data
+                self.log.write(data)
+                self.log.flush()
+
+    def size(self):
+        with self.lock:
+            return len(self.buf)
+
+    def text(self, start=0):
+        with self.lock:
+            # Latin-1 keeps one character per byte, so match offsets are byte offsets.
+            return self.buf[start:].decode("latin-1")
+
+    def write(self, data):
+        self.ser.write(data)
+        self.ser.flush()
+
+    def mark(self, note):
+        self.log.write(b"\n#### " + note.encode() + b"\n")
+        self.log.flush()
+
+
+class Board:
+    """The board seen from sh on the UART terminal."""
+
+    def __init__(self, uart_pattern, out_dir):
+        os.makedirs(out_dir, exist_ok=True)
+        self.debug = Port("/dev/serial/by-id/usb-Espressif_*", os.path.join(out_dir, "debug.log"), reopen=True)
+        # Opening the CH340 resets the board (its DTR/RTS lines glitch on open).
+        self.uart = Port(uart_pattern, os.path.join(out_dir, "uart.log"), quiet_lines=True)
+        self.boot_at = 0          # UART buffer offset of the last boot
+        self.card = None          # graphics card answered (window size known)
+        self.winsize = None
+        self.crashed = False      # set when a test saw a reboot: the next file resets
+        self.warnings = []        # odd things seen outside the tests, for the summary
+
+    # --- low level --------------------------------------------------------
+
+    def send(self, text, paced=True):
+        """Type `text` on the UART. Paced: 32-byte chunks with a short gap
+        between them. A long gap-free burst from the CH340 loses byte framing
+        on the board after ~200 bytes (seen 2026-12-06; test_terminal.py's
+        test_long_burst_input checks it), so tests pace to check the
+        software, not the link."""
+        data = text.encode() if isinstance(text, str) else text
+        if not paced:
+            self.uart.write(data)
+            return
+        for i in range(0, len(data), 32):
+            self.uart.write(data[i:i + 32])   # write() waits until it is sent
+            if len(data) > 32:
+                time.sleep(0.002)
+
+    def wait_for(self, pattern, timeout, start=None, flags=0):
+        """Wait until regex `pattern` appears in the UART text after `start`;
+        return the match. Raises BoardCrash on a reboot, TestFailure on timeout."""
+        if start is None:
+            start = self.boot_at
+        regex = re.compile(pattern, flags)
+        end = time.monotonic() + timeout
+        while True:
+            text = self.uart.text(start)
+            m = regex.search(text)
+            if m:
+                return m
+            self.check_alive(start)
+            if time.monotonic() > end:
+                tail = clean(text[-300:])
+                raise TestFailure(f"timeout ({timeout} s) waiting for {pattern!r}; last output:\n{tail}")
+            time.sleep(0.02)
+
+    def check_alive(self, start=None):
+        """Raise BoardCrash if the chip rebooted since `start`."""
+        text = self.uart.text(self.boot_at if start is None else start)
+        if "ESP-ROM:" in text:
+            self.crashed = True
+            raise BoardCrash("the board rebooted\n" + self.crash_reason())
+
+    def crash_reason(self):
+        text = clean(self.debug.text(max(0, self.debug.size() - 20000)))
+        keep = [line for line in text.splitlines()
+                if re.search(r"Guru|panic|abort|assert|Backtrace|rst:|watchdog|wdt|E \(", line, re.I)]
+        return "debug log: " + ("\n  ".join(keep[-12:]) if keep else "(nothing about the crash)")
+
+    def quiet(self, seconds=0.3, timeout=10):
+        """Wait until the UART has been silent for `seconds`."""
+        end = time.monotonic() + timeout
+        last = self.uart.size()
+        still = time.monotonic()
+        while time.monotonic() < end:
+            time.sleep(0.05)
+            now = self.uart.size()
+            if now != last:
+                last, still = now, time.monotonic()
+            elif time.monotonic() - still >= seconds:
+                return
+
+    # --- reset and sync ---------------------------------------------------
+
+    def reset(self):
+        """Reset the chip with the CH340's RTS line (EN) and wait for sh's prompt."""
+        self.uart.mark("reset")
+        self.debug.mark("reset")
+        before = self.uart.size()
+        self.uart.ser.rts = True
+        time.sleep(0.1)
+        self.uart.ser.rts = False
+        self.after_boot(before)
+
+    def after_boot(self, since):
+        m = self.wait_for(r"ESP-ROM:.*?boot:(0x[0-9a-f]+)", 10, start=since, flags=re.S)
+        if m.group(1) == "0x23" or "DOWNLOAD" in self.uart.text(since)[:400]:
+            sys.exit("run.py: the board booted into download mode (GPIO0 held low); press RESET and check the UART port")
+        self.boot_at = since + m.end()   # after this boot's ROM banner
+        # Not anchored at the end: stray input at boot may follow the prompt.
+        m = self.wait_for(r"\$ |Date \(YYYY-MM-DD\): ", 30, start=self.boot_at)
+        if m.group(0).startswith("Date"):
+            # The clock module asks when the DS1307 reads as never set.
+            self.warnings.append("a boot asked for the date (the DS1307 read as not set); left it as it was")
+            self.send("\r")
+            self.wait_for(r"\$ ", 30, start=self.boot_at + m.end())
+        self.quiet(0.5)
+        self.sync()
+
+    def sync(self):
+        """Make sure sh is at a prompt and answers.
+
+        Ctrl-U first drops anything half-typed. At boot that can be stray input:
+        while the runner reopens the debug USB port (it reappears on every reset)
+        the host's tty echoes a few bytes of the boot log back, and the firmware
+        feeds debug-USB input to tty0 (CONFIG_TTY_USB_INPUT)."""
+        for attempt in range(2):
+            self.send("\x15")
+            try:
+                out, status = self.run("echo ready", timeout=10)
+                if out[-1:] == ["ready"] and status == 0:
+                    return
+            except TestFailure:
+                if attempt:
+                    raise
+                self.quiet(0.5)
+        raise TestFailure(f"sh doesn't answer: {out!r} {status}")
+
+    # --- commands ---------------------------------------------------------
+
+    def run(self, command, timeout=10):
+        """Type `command` at sh's prompt; return (output lines, exit status)."""
+        if "\n" in command:
+            raise ValueError("one line per command")
+        # A line ending in `&` already ends its pipeline; `; ` after it is a syntax error.
+        sep = " " if command.rstrip().endswith("&") else "; "
+        line = f"{START_TYPED}; {command}{sep}{END_TYPED}"
+        start = self.uart.size()
+        self.send(line + "\r")
+        try:
+            begin = self.wait_for(START_SEEN + r"\r?\n", 5, start=start)
+            end = self.wait_for(END_SEEN + r"(\d+)\r?\n", timeout, start=start + begin.end())
+        except TestFailure:
+            self.interrupt()
+            raise
+        text = self.uart.text(start)
+        body = text[begin.end():begin.end() + end.start()]
+        status = int(end.group(1))
+        self.wait_for(r"\$ (\x1b\[K)?$", 5, start=start + begin.end() + end.end())
+        lines = clean(body).split("\n")
+        if lines and lines[-1] == "":
+            lines.pop()
+        return lines, status
+
+    def run_raw(self, line, timeout=10):
+        """Type `line` as it is (no markers), for lines sh refuses to parse;
+        return (output lines up to the next prompt, sh's $? afterwards)."""
+        start = self.uart.size()
+        self.send(line + "\r")
+        echo = self.wait_for(r"\r\n", 5, start=start)
+        after = start + echo.end()
+        prompt = self.wait_for(r"\r[^\r\n]*\$ (\x1b\[K)?$", timeout, start=after)
+        body = self.uart.text(after)[:prompt.start()]
+        lines = clean(body).split("\n")
+        if lines and lines[-1] == "":
+            lines.pop()
+        return lines, self.last_status()
+
+    def last_status(self):
+        """sh's $? (the status of the line typed before)."""
+        start = self.uart.size()
+        self.send(END_TYPED + "\r")
+        end = self.wait_for(END_SEEN + r"(\d+)\r?\n", 5, start=start)
+        self.wait_for(r"\$ (\x1b\[K)?$", 5, start=start + end.end())
+        return int(end.group(1))
+
+    def interrupt(self):
+        """After a timeout: Ctrl-C until sh shows a prompt again."""
+        for _ in range(3):
+            start = self.uart.size()
+            self.send("\x03")
+            try:
+                self.wait_for(r"\$ (\x1b\[K)?$", 3, start=start)
+                self.quiet(0.3)
+                return
+            except TestFailure:
+                pass
+        raise BoardCrash("sh doesn't come back after Ctrl-C")
+
+    def output_since(self, start):
+        return clean(self.uart.text(start))
+
+    # --- per-file setup ---------------------------------------------------
+
+    def setup(self):
+        """A clean scratch directory on the card, as the current directory."""
+        out, status = self.run(f"rm -r {WORKDIR}; mkdir {os.path.dirname(WORKDIR)}; mkdir {WORKDIR}; cd {WORKDIR}; pwd", timeout=30)
+        if status != 0 or out[-1:] != [WORKDIR]:
+            raise TestFailure(f"can't make {WORKDIR} (is the SD card in?): {out}")
+        if self.card is None:
+            out, _ = self.run("/rom/tests/winsize")
+            m = re.match(r"(\d+) rows, (\d+) columns", out[0] if out else "")
+            self.winsize = (int(m.group(1)), int(m.group(2))) if m else None
+            # Without a card nobody answers the boot's size request: 24x80 stays.
+            self.card = self.winsize is not None and self.winsize != (24, 80)
+
+    def close(self):
+        self.uart.closing = self.debug.closing = True
+
+
+# --- transcripts -------------------------------------------------------------
+
+class Case:
+    def __init__(self, file, line, command, timeout):
+        self.file, self.line, self.command, self.timeout = file, line, command, timeout
+        self.raw = False      # `$! line`: typed as it is, see Board.run_raw
+        self.expect = []      # expected lines (see match_lines)
+        self.status = 0       # expected exit status; None: any
+
+    @property
+    def name(self):
+        return f"{os.path.basename(self.file)}:{self.line}: $ {self.command}"
+
+
+def parse_transcript(path):
+    """Return (file directives, cases)."""
+    directives, cases = set(), []
+    timeout = 10
+    case = None
+    with open(path, encoding="utf-8") as f:
+        for number, raw in enumerate(f, 1):
+            line = raw.rstrip("\n")
+            if line.startswith("$ ") or line.startswith("$! "):
+                raw_line = line.startswith("$! ")
+                case = Case(path, number, line[3:] if raw_line else line[2:], timeout)
+                case.raw = raw_line
+                cases.append(case)
+            elif line.startswith("#"):
+                case = None
+            elif line.startswith("% "):
+                words = line[2:].split()
+                if words[0] == "timeout":
+                    timeout = float(words[1])
+                else:
+                    directives.add(" ".join(words))
+                case = None
+            elif case is None:
+                if line.strip():
+                    raise SystemExit(f"{path}:{number}: text outside a test: {line!r}")
+            elif line.startswith("? "):
+                value = line[2:].strip()
+                case.status = None if value == "*" else int(value)
+            else:
+                case.expect.append(line)
+    for c in cases:
+        while c.expect and c.expect[-1] == "":
+            c.expect.pop()
+    return directives, cases
+
+
+def match_lines(expect, got):
+    """Expected lines against output lines. An expected line is literal text, or
+    `~ REGEX` (the whole line matches), or `...` (any number of lines); a
+    leading backslash makes the rest literal."""
+    def m(i, j):
+        if i == len(expect):
+            return j == len(got)
+        e = expect[i]
+        if e == "...":
+            return any(m(i + 1, k) for k in range(j, len(got) + 1))
+        if j == len(got):
+            return False
+        if e.startswith("~ "):
+            try:
+                ok = re.fullmatch(e[2:], got[j]) is not None
+            except re.error as err:
+                raise TestFailure(f"bad regex {e[2:]!r}: {err}")
+        else:
+            ok = (e[1:] if e.startswith("\\") else e) == got[j]
+        return ok and m(i + 1, j + 1)
+    return m(0, 0)
+
+
+def run_case(board, case):
+    run = board.run_raw if case.raw else board.run
+    got, status = run(case.command, timeout=case.timeout)
+    problems = []
+    if not match_lines(case.expect, got):
+        problems.append("expected:\n" + "\n".join("    " + l for l in case.expect)
+                        + "\n  got:\n" + "\n".join("    " + l for l in got))
+    if case.status is not None and status != case.status:
+        problems.append(f"exit status {status}, expected {case.status}"
+                        + ("" if problems else "\n  output:\n" + "\n".join("    " + l for l in got)))
+    if problems:
+        raise TestFailure("\n  ".join(problems))
+
+
+# --- runner ------------------------------------------------------------------
+
+class Results:
+    def __init__(self, verbose):
+        self.verbose = verbose
+        self.passed = self.failed = self.skipped = 0
+        self.failures = []
+
+    def ok(self, name):
+        self.passed += 1
+        if self.verbose:
+            print(f"  ok    {name}")
+
+    def fail(self, name, why):
+        self.failed += 1
+        self.failures.append(name)
+        print(f"  FAIL  {name}\n  {why}")
+
+    def skip(self, name, why):
+        self.skipped += 1
+        print(f"  skip  {name}: {why}")
+
+
+def requirements_unmet(board, directives, args):
+    if "destructive" in directives and not args.destructive:
+        return "destructive (run with --destructive)"
+    if "needs card" in directives and not board.card:
+        return "needs the graphics card (none answered)"
+    return None
+
+
+def run_file(board, path, args, results):
+    name = os.path.basename(path)
+    print(f"{name}")
+    started = time.monotonic()
+    try:
+        if not args.no_reset or board.crashed:
+            board.crashed = False
+            board.reset()
+        board.setup()
+    except (TestFailure, BoardCrash) as e:
+        results.fail(f"{name}: setup", e)
+        return
+
+    if path.endswith(".t"):
+        directives, cases = parse_transcript(path)
+        tests = [(case.name, lambda b, case=case: run_case(b, case)) for case in cases]
+    else:
+        module = load_module(path)
+        directives = set(getattr(module, "DIRECTIVES", []))
+        found = [(n, f) for n, f in vars(module).items() if n.startswith("test_") and callable(f)]
+        found.sort(key=lambda t: t[1].__code__.co_firstlineno)
+        tests = [(f"{name}: {n}", f) for n, f in found]
+    why = requirements_unmet(board, directives, args)
+    if why:
+        results.skip(name, why)
+        return
+    for i, (test_name, func) in enumerate(tests):
+        try:
+            board.check_alive()
+            func(board)
+            results.ok(test_name)
+            continue
+        except Skip as e:
+            results.skip(test_name, e)
+            continue
+        except (TestFailure, AssertionError, BoardCrash) as e:
+            results.fail(test_name, e)
+        try:
+            recover(board)
+        except (TestFailure, BoardCrash) as e:
+            results.fail(f"{name}: recovery after {test_name}", e)
+            for rest, _ in tests[i + 1:]:
+                results.skip(rest, "not run: the board doesn't recover")
+            board.crashed = True
+            return
+    if args.verbose:
+        print(f"  ({time.monotonic() - started:.0f} s)")
+
+
+def recover(board):
+    """Back to sh's prompt in the scratch directory after a failed test: a reset
+    if the board rebooted (the directory is kept), else Ctrl-C."""
+    if board.crashed:
+        board.crashed = False
+        board.reset()
+    else:
+        board.interrupt()
+        board.sync()
+    board.run(f"cd {WORKDIR}")
+
+
+def load_module(path):
+    spec = importlib.util.spec_from_file_location(os.path.splitext(os.path.basename(path))[0], path)
+    module = importlib.util.module_from_spec(spec)
+    # Test files `from run import ...`: give them this module, not a second copy
+    # (whose exception classes the runner wouldn't catch).
+    sys.modules.setdefault("run", sys.modules[__name__])
+    spec.loader.exec_module(module)
+    return module
+
+
+def find_files(names):
+    every = sorted(glob.glob(os.path.join(HERE, "*.t")) + glob.glob(os.path.join(HERE, "test_*.py")))
+    if not names:
+        return every
+    chosen = []
+    for n in names:
+        hits = [p for p in every if os.path.basename(p) in (n, n + ".t", "test_" + n + ".py", n + ".py")]
+        if not hits:
+            sys.exit(f"run.py: no test file named {n!r}")
+        chosen += hits
+    return chosen
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("--destructive", action="store_true")
+    parser.add_argument("--cmd")
+    parser.add_argument("--no-reset", action="store_true")
+    parser.add_argument("--uart", default="/dev/serial/by-id/usb-1a86_*")
+    parser.add_argument("-v", "--verbose", action="store_true")
+    args = parser.parse_args()
+
+    files = [] if args.cmd else find_files(args.files)
+    board = Board(args.uart, OUT)
+    # Opening the UART has just reset the board: wait for that boot.
+    board.after_boot(0)
+    if args.cmd:
+        out, status = board.run(args.cmd, timeout=60)
+        print("\n".join(out))
+        print(f"[exit {status}]")
+        return 0
+
+    results = Results(args.verbose)
+    started = time.monotonic()
+    first = True
+    for path in files:
+        if first:
+            args_no_reset, args.no_reset = args.no_reset, True   # it just booted
+            run_file(board, path, args, results)
+            args.no_reset = args_no_reset
+            first = False
+        else:
+            run_file(board, path, args, results)
+    board.close()
+
+    for w in board.warnings:
+        print(f"warning: {w}")
+    card = f"graphics card: {'yes, ' + 'x'.join(map(str, board.winsize)) if board.card else 'no'}"
+    print(f"\n{results.passed} passed, {results.failed} failed, {results.skipped} skipped"
+          f" in {time.monotonic() - started:.0f} s ({card}; logs in {os.path.relpath(OUT)})")
+    return 1 if results.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

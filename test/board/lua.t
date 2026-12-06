@@ -1,0 +1,71 @@
+# Lua 5.5.1: scripts, standard libraries, the OS bindings, C modules.
+% timeout 30
+
+$ lua -v
+~ Lua 5\.5\.1 .*
+$ lua -e 'print(1 + 2, 2^10, 7 // 2, 7 % 3, math.type(1), math.type(1.0))'
+3	1024.0	3	1	integer	float
+$ lua -e 'print(("hello"):upper(), string.format("%05.1f|%q", 3.14159, "a\nb"))'
+HELLO	003.1|"a\
+b"
+$ lua -e 'local t = {} for i = 1, 10 do t[i] = i * i end print(#t, table.concat(t, ",", 1, 5))'
+10	1,4,9,16,25
+$ lua -e 'print(string.gsub("hello world", "o", "0"))'
+hell0 w0rld	2
+$ lua -e 'print(utf8.len("ação"), utf8.char(26085, 26412))'
+4	日本
+$ lua -e 'local co = coroutine.wrap(function() for i = 1, 3 do coroutine.yield(i) end end) print(co(), co(), co())'
+1	2	3
+$ lua -e 'print(pcall(error, "boom"))'
+false	boom
+$ lua -e 'error("uncaught")'; echo $?
+~ lua: .*uncaught
+...
+1
+$ lua -e 'local t = {} for i = 1, 50000 do t[i] = tostring(i) end print(#t, collectgarbage("count") > 0)'
+50000	true
+$ lua -e 'print(os.time() > 1700000000, type(os.clock()), os.getenv("HOME"))'
+true	number	/sd/home
+$ lua -e 'print(os.date("%Y") >= "2025")'
+true
+
+# --- files
+$ lua -e 'local f = assert(io.open("l.txt", "w")) f:write("line1\n", 42, "\n") f:close() for l in io.lines("l.txt") do print(l) end'
+line1
+42
+$ lua -e 'print(io.open("/nonexistent/x", "r"))'
+nil	/nonexistent/x: No such file or directory	2
+$ lua -e 'local f = io.tmpfile() f:write("tmp") f:seek("set") print(f:read("a"))'
+tmp
+$ lua -e 'print(os.remove("l.txt"), io.open("l.txt"))'
+true	nil	l.txt: No such file or directory	2
+$ lua -e 'print(os.rename("nope", "x"))'
+nil	No such file or directory	2
+
+# --- os.execute, scripts, stdin
+$ lua -e 'print(os.execute("echo from-sh; exit 3"))'
+from-sh
+nil	exit	3
+$ lua -e 'print(os.execute("true"))'
+true	exit	0
+$ printf 'print("script", ...)\nos.exit(5)\n' > s.lua; lua s.lua a b; echo $?
+script	a	b
+5
+$ printf 'x = 1 +\n' > bad.lua; lua bad.lua; echo $?
+~ lua: bad\.lua:.*
+...
+1
+$ echo 'print(io.read("l"))' > rd.lua; echo piped | lua rd.lua
+piped
+$ echo 'print(1+1)' | lua -
+2
+
+# --- C modules and require
+$ lua /rom/tests/dltest.lua
+...
+~ dltest\.lua: \d+ passed, 0 failed
+$ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'
+42
+$ lua -e 'print(pcall(require, "nosuchmodule"))'
+~ false\s+module 'nosuchmodule' not found:.*
+...

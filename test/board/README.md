@@ -1,0 +1,90 @@
+# Board tests
+
+A test battery that runs on the PC and drives the board through its real
+terminal: `sh` on UART0, through the DevKit's CH340 "UART" port. It checks
+what has been built so far end to end: sh, the sbase tools, the file
+systems, the kernel test programs in `/rom/tests`, Lua, vi, kshell and the
+terminal itself. It takes about 3 minutes; run it after kernel or userland
+changes, not on every build.
+
+    cd src; make board-test                   # everything
+    make board-test BOARD_TEST_ARGS="sh vi"   # some files
+    ../test/board/run.py --cmd 'ls /sd'       # reset, run one command, print it
+    ../test/board/run.py -v --no-reset lua    # every test; skip the resets
+
+Needs Python 3 with pyserial, the board on the bench, an SD card in it
+(the tests work in `/sd/tmp/bt`, emptied first) and nothing else holding the
+UART port. The graphics card is optional: without it the `% needs card`
+tests are skipped. Files marked `destructive` run only with `--destructive`.
+
+## How it works
+
+- **Ports.** Opening the CH340 resets the board, so that's the first boot.
+  Between files the runner pulses the CH340's RTS (EN) with DTR off (GPIO0
+  high: a normal boot) and checks the ROM's `boot:` line. The debug USB port
+  is only read, never written, so a panic's backtrace ends up in the report.
+- **Each file starts from a fresh boot.** After a crash the runner resets and
+  goes on with the next test in the same directory.
+- **Commands.** Each `$` line is typed as
+  `echo _BT""S_; COMMAND; echo _BT""E_$?`. The output is what lies between the
+  two markers (the quotes keep the echoed line from matching), with escape
+  sequences and `\r` removed, and the number after the end marker is the exit
+  status.
+- **Typing speed.** The runner types in 32-byte chunks. A long gap-free burst
+  from the CH340 was once seen to lose byte framing on the board;
+  `test_terminal.py`'s `test_long_burst_input` keeps checking that.
+- **Logs.** Both ports, raw, in `test/board/out/` (`uart.log`, `debug.log`).
+
+## Transcript files (`*.t`)
+
+```
+# comment
+% timeout 30          seconds per command from here on (default 10)
+% needs card          the whole file needs the graphics card
+% destructive         the whole file runs only with --destructive
+
+$ echo hello | tr a-z A-Z
+HELLO
+$ grep x nosuch; echo $?
+grep: fopen nosuch: No such file or directory
+2
+$ false
+? 1                   expected exit status (default 0; `? *` any)
+$ ls -l f
+~ -rwxrwxrwx .* f     ~ REGEX: the whole line matches
+$ fdtest
+...                   any number of lines
+~ fdtest: \d+ passed, 0 failed
+$! echo a | | b       typed as it is (no markers), for lines sh refuses;
+~ sh: .*              output up to the next prompt, status from $?
+```
+
+Expected lines run until the next `$`, `#` or `%` line; blank lines at the
+end are ignored. A lone `\` stands for an empty output line, and a leading
+`\` makes the rest of the line literal. Each line is one sh line (at most 8
+pipelines; sh has no `&&`, `||`, `if`, `for`, `2>` or globbing yet).
+
+## Interactive tests (`test_*.py`)
+
+Each `test_*` function gets the `Board` (see `run.py`) and runs in file
+order. It types keys with `b.send()`, waits with
+`b.wait_for(regex, timeout, start=offset)` and runs commands with `b.run()`.
+It fails by raising `AssertionError` or `run.TestFailure`, and is skipped by
+raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
+`%` lines.
+
+## Files
+
+| File | What it checks |
+|---|---|
+| `boot.t` | environment init gives sh, mounts, the ROM disk |
+| `sh.t` | quoting, variables, `$?`, pipes, redirections, `sh -c` and positional parameters, built-ins, PATH lookup, aliases, `&`, the line limit, syntax errors |
+| `sbase.t` | every sbase tool |
+| `fs.t` | `/sd` and `/rom` rules, paths, big files, renames, names (spaces, UTF-8, long), deep trees, many files |
+| `programs.t` | `fdtest`, `pipetest`, `acetest`, `dltest`; exit codes 141/134; stdin; long pipelines; background jobs |
+| `lua.t` | the language, standard libraries, files, `os.execute`, scripts, `require` and C modules |
+| `gpu.t` | window size from the card, `acetest gpu` (needs the card) |
+| `test_terminal.py` | sh's line editor keys, history, Tab completion, Ctrl-C/D/L, canonical mode, `ISIG` off, `.shrc`, job notices, `ls` colors, `tail -f`, size reports in the input |
+| `test_vi.py` | vi: insert, save, quit, `:q` refusing, delete, yank/put, `:s`, search, undo, `.`, Ctrl-C as Esc, `:!` refused, UTF-8 |
+| `test_kshell.py` | entering and leaving kshell, its commands, programs from kshell, `ps` and `kill`, the hidden TTY waiting, the alternate screen |
+| `test_destructive.py` | `acetest eject`, setting the clock (put back from the PC), `mv` to `/sd2` (only if `/sd2/BOARD-TEST-SCRATCH` exists) |

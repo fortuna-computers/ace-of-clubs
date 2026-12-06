@@ -24,6 +24,12 @@ details of each piece of work are in its commit message and its module file
 - `mv` to another writable volume; big directories; `xargs -P`; `tail -f` on a growing file; a resize while `vi` runs.
 
 ## Seen, not fixed
+- Found by the board battery (2026-12-06; `make board-test`: 307 passed, 6 failed):
+  - `env -i printenv` crashes the chip: a program started with an empty environment gets `environ == NULL` (should be an empty, NULL-terminated array). `sbase.t`.
+  - `mkdir("/sd")` (a mount point) fails with EINVAL instead of EEXIST, so `mkdir -p /sd/...` always fails. `fs.t`.
+  - A file another process has open for writing can't be opened (`tail -f` of a growing file, `cat` of a file being written): see OPEN_QUESTIONS.
+  - Seen once each, not reproduced: a long gap-free burst on the UART read as `0xe1` bytes after ~200 bytes (the runner now paces its typing; `test_long_burst_input` keeps checking); a boot that asked for the date (DS1307 read as not set); writing a 99-character file name failed once in `fs.t`.
+- neatvi has no arrow keys (upstream reads no `ESC [` sequences): use `hjkl`.
 - newlib's `perror` writes to ESP-IDF's fd 2, not the process's stderr: its message is lost. Fix: a kernel `perror` in `symbols.txt`.
 - `fdtest` run in a read-only directory crashes the chip (`fputs` on a NULL `FILE *`; no memory protection until milestone 6).
 - Each SD partition allows only 4 open files; `du` and `rm -r` stop at 13 levels (fd limit). See OPEN_QUESTIONS.
@@ -33,5 +39,6 @@ details of each piece of work are in its commit message and its module file
 - Entering kshell makes `ESC[8;32;87t` (a window-size report) arrive on the UART: the graphics card's terminal answering the mode switch.
 
 ## Notes
+- Board test battery: `make board-test` (in `src/`, ~3 minutes; `BOARD_TEST_ARGS="sh vi"` for some files). Rerun it after kernel or userland changes; `test/board/README.md`.
 - Board tests: `src/tools/kshell-drive.sh "cmd" "cmd2@3"` types into the shown TTY (sh at boot; `kshell` enters kshell) through the debug USB port and prints the `ttyN <`/`>` mirror lines.
 - Test programs live in `/rom/tests` (`src/rom/tests/`): `hello`, `count`, `upper`, `leak`, `fdtest` (50 checks), `pipetest` (41), `acetest` (43; `eject gpu`: 53), `winsize`, `dltest` (23), `dltest.lua` (12), module `luamod.so`. Rerun them after kernel changes.

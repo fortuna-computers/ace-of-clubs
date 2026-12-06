@@ -1,0 +1,115 @@
+# File system: /sd read-write (FAT), /rom read-only, mount points, names, limits.
+
+# (sh has no globbing: * is a plain character)
+
+# --- mkdir -p through a mount point (found 2026-12-06: mkdir("/sd") gives EINVAL, not EEXIST)
+$ mkdir -p /sd/tmp/bt/deep/er; ls /sd/tmp/bt
+deep
+$ mkdir /sd; echo $?
+mkdir: mkdir /sd: File exists
+1
+$ mkdir /rom/x; echo $?
+~ mkdir: mkdir /rom/x: .*
+1
+
+# --- /rom is read-only
+$ echo x > /rom/new
+~ sh: /rom/new: .*
+? *
+$ rm /rom/README; echo $?
+rm: cannot remove '/rom/README': Read-only file system
+1
+$ touch /rom/tests/hello.txt; echo $?
+~ touch: .*
+1
+$ cp /rom/README .; cmp /rom/README README; echo $?
+0
+$ ls /rom/tests/nothing; echo $?
+ls: lstat /rom/tests/nothing: No such file or directory
+1
+$ cd /rom/tests; pwd; ls hello.txt; cd /sd/tmp/bt
+/rom/tests
+hello.txt
+$ cat /rom/tests
+~ cat: .*
+? 1
+
+# --- paths
+$ mkdir sub; cd sub; pwd; cd ../sub/./..; pwd
+/sd/tmp/bt/sub
+/sd/tmp/bt
+$ cd ////sd//tmp/; pwd; cd /sd/tmp/bt
+/sd/tmp
+$ cd /; ls sd/tmp/bt | grep sub; cd /sd/tmp/bt
+sub
+$ cd ..; cd ..; cd ..; cd ..; pwd; cd /sd/tmp/bt
+/
+
+# --- writing, appending, overwriting, sizes
+$ seq 1 20000 > big; wc -c big; tail -n 1 big
+~ \s*108894 big
+20000
+$ cp big big2; cmp big big2; echo $?; rm big2
+0
+$ seq 1 5 > s; seq 6 7 >> s; wc -l < s; echo x > s; cat s
+~ \s*7
+x
+$ printf '' > zero; wc -c zero
+~ \s*0 zero
+$ cat /rom/lua > bin; cmp /rom/lua bin; echo $?
+0
+
+# --- rename and remove rules
+$ echo a > r1; echo b > r2; mv r1 r2; cat r2; ls r1
+a
+ls: lstat r1: No such file or directory
+? 1
+$ mkdir rd; mv r2 rd; ls rd
+r2
+$ rm rd; echo $?
+~ rm: .*rd.*
+1
+$ rmdir r2nope; echo $?
+~ rmdir: .*
+1
+$ rm -r rd; ls rd
+ls: lstat rd: No such file or directory
+? 1
+
+# --- names: spaces, UTF-8, long, case
+$ echo sp > 'with space'; cat 'with space'; ls 'with space'
+sp
+with space
+$ echo u > ação.txt; ls ação.txt; cat ação.txt
+ação.txt
+u
+$ echo z > 日本; ls 日本
+日本
+$ echo L > aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; cat aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+L
+$ echo C > Case.txt; cat case.txt
+C
+
+# --- deep trees (rm -r and du stop at 13 levels: one fd per level)
+$ mkdir -p t/1/2/3/4/5/6/7/8/9/10/11; touch t/1/2/3/4/5/6/7/8/9/10/11/leaf; find t -name leaf
+t/1/2/3/4/5/6/7/8/9/10/11/leaf
+$ du t | tail -n 1 | cut -f 2
+t
+$ rm -r t; ls t
+ls: lstat t: No such file or directory
+? 1
+
+# --- many files in one directory
+$ mkdir many; cd many; seq 1 150 | xargs touch; ls | wc -l; cd ..
+~ \s*150
+$ ls many | sort -n | tail -n 1
+150
+$ rm -r many; ls many; echo $?
+ls: lstat many: No such file or directory
+1
+
+# --- disk space, mounts (from the kernel calls)
+$ du -s . | cut -f 2
+.
+$ ls /sd | grep -c tmp
+1

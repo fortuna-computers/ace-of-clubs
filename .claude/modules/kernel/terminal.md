@@ -33,6 +33,7 @@ Tests: `make test` in `kernel/` runs the line discipline and queue tests on the 
 
 - See `.claude/OPEN_QUESTIONS.md` for the provisional input-handling choices.
 - A kshell command to turn the mirror on and off at runtime.
+- The kshell rewrite (task 13.1, planned) removes `TTY_KSHELL` and `tty_show`/`tty_is_shown`/`tty_wait_shown` with the hidden-write waits: kshell gets its own polled console (see [kshell](kshell.md) "Rewrite").
 - The video card's TX and the USB bridge both drive U0RXD (GPIO44): typing from both at once can't work. Wiring kept as is for now; options were a separate UART for the card (UART1) or typing from one side at a time.
 - Line history and arrow-key editing: a readline-style library for the shell, not the TTY.
 

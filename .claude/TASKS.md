@@ -77,7 +77,7 @@ Maybe, later:
 - [ ] 12.1 A placeholder anytime; the real page after 9.2, when there are screenshots.
 
 ### 13. kshell rewrite → needs 3.6, 3.7, 3.8
-- [ ] 13.1 Rewrite kshell as a low-level monitor for debugging and emergencies only: memory, tasks, heap, processes, mount/eject. It depends on as little as possible (ideally only the TTY), so it works when the shell or GUI is broken; 9.5's button enters it.
+- [ ] 13.1 Rewrite kshell as a stop-the-world kernel monitor for emergencies, debugging and temporary feature tests: a top-priority kernel task (not a process) that freezes every other task by starvation and resumes them exactly on exit; its own polled UART console (no TTY; TTY_KSHELL removed); memory, tasks, heap, ps/kill, card rescue, file commands, gpu, date, a small `edit` editor and a `test` section; runs no programs. 9.5's button enters it. Planned 2026-12-06: `.claude/modules/kernel/kshell.md` "Rewrite".
 
 ### 14. Far future
 - [ ] 14.1 GUI polish: proportional fonts.

@@ -1,0 +1,245 @@
+// ace: the system's own calls (<ace.h>, <ace/*.h>) for Lua: processes,
+// mounts and the SD card, the terminal, the graphics card, kshell. Raw
+// sector access (ace_sd_read/write) is left out on purpose. Errors come back
+// as nil, message, errno, as in io.open. The standard calls are in `posix`.
+#include <errno.h>
+#include <string.h>
+
+#include <ace.h>
+#include <ace/fs.h>
+#include <ace/gpu.h>
+#include <ace/path.h>
+#include <ace/proc.h>
+#include <ace/sd.h>
+#include <ace/tty.h>
+
+#include "lauxlib.h"
+#include "lua.h"
+
+#define PROC_MAX 16    // ace_proc_list: at most 16 at once
+#define MOUNT_MAX 8
+#define PATH_MAX_ACE 256
+
+static int fail(lua_State *L, const char *what)
+{
+    int err = errno;
+    lua_pushnil(L);
+    lua_pushfstring(L, "%s: %s", what, strerror(err));
+    lua_pushinteger(L, err);
+    return 3;
+}
+
+static int result(lua_State *L, int r, const char *what)
+{
+    if (r == -1)
+        return fail(L, what);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+static void set_int(lua_State *L, const char *key, lua_Integer v)
+{
+    lua_pushinteger(L, v);
+    lua_setfield(L, -2, key);
+}
+
+static void set_str(lua_State *L, const char *key, const char *v)
+{
+    lua_pushstring(L, v);
+    lua_setfield(L, -2, key);
+}
+
+// --- processes
+
+static const char *const proc_states[] = { "running", "exited", "killed" };
+
+// ps(): a list of { pid, parent, pgid, name, state, exit_code, mem_psram,
+// mem_fast }; state is "running", "exited" or "killed".
+static int l_ps(lua_State *L)
+{
+    ace_proc_info_t procs[PROC_MAX];
+    int n = ace_proc_list(procs, PROC_MAX);
+    if (n == -1)
+        return fail(L, "ps");
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; i++) {
+        const ace_proc_info_t *p = &procs[i];
+        lua_createtable(L, 0, 8);
+        set_int(L, "pid", p->pid);
+        set_int(L, "parent", p->parent);
+        set_int(L, "pgid", p->pgid);
+        set_str(L, "name", p->name);
+        bool known = p->state >= 0 && p->state < (int)(sizeof proc_states / sizeof proc_states[0]);
+        set_str(L, "state", known ? proc_states[p->state] : "unknown");
+        set_int(L, "exit_code", p->exit_code);
+        set_int(L, "mem_psram", (lua_Integer)p->mem_psram);
+        set_int(L, "mem_fast", (lua_Integer)p->mem_fast);
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
+static int l_kshell(lua_State *L)
+{
+    (void)L;
+    ace_kshell();
+    return 0;
+}
+
+// --- terminal and graphics card
+
+// tty_is_shown([fd]): whether the terminal on fd (1 default) is on the
+// screen. Takes an integer; for a posix.fd use f:fileno().
+static int l_tty_is_shown(lua_State *L)
+{
+    int r = ace_tty_is_shown((int)luaL_optinteger(L, 1, 1));
+    if (r == -1)
+        return fail(L, "tty_is_shown");
+    lua_pushboolean(L, r);
+    return 1;
+}
+
+static int l_gpu_terminal_mode(lua_State *L)
+{
+    return result(L, ace_gpu_terminal_mode(), "gpu_terminal_mode");
+}
+
+// --- file systems and the SD card
+
+// mounts(): a list of { path, slot, type, size, free, read_only }.
+static int l_mounts(lua_State *L)
+{
+    ace_mount_t mounts[MOUNT_MAX];
+    int n = ace_fs_mounts(mounts, MOUNT_MAX);
+    if (n == -1)
+        return fail(L, "mounts");
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; i++) {
+        const ace_mount_t *m = &mounts[i];
+        lua_createtable(L, 0, 6);
+        set_str(L, "path", m->path);
+        set_int(L, "slot", m->slot);
+        set_str(L, "type", m->type);
+        set_int(L, "size", (lua_Integer)m->size);
+        set_int(L, "free", (lua_Integer)m->free);
+        lua_pushboolean(L, m->read_only);
+        lua_setfield(L, -2, "read_only");
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
+static int l_mount(lua_State *L)
+{
+    return result(L, ace_fs_mount(), "mount");
+}
+
+// eject([force]): unmount the card; force closes files still open on it.
+static int l_eject(lua_State *L)
+{
+    return result(L, ace_fs_eject(lua_toboolean(L, 1)), "eject");
+}
+
+static int l_open_files(lua_State *L)
+{
+    int n = ace_fs_open_files();
+    if (n == -1)
+        return fail(L, "open_files");
+    lua_pushinteger(L, n);
+    return 1;
+}
+
+static int l_format(lua_State *L)
+{
+    return result(L, ace_fs_format(), "format");
+}
+
+// partitions(): a list of { slot, type, start, count, skip }; skip is nil
+// for a FAT partition that mounts, else why it doesn't.
+static int l_partitions(lua_State *L)
+{
+    ace_partition_t parts[ACE_PARTITION_MAX];
+    int n = ace_fs_partitions(parts, ACE_PARTITION_MAX);
+    if (n == -1)
+        return fail(L, "partitions");
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; i++) {
+        const ace_partition_t *p = &parts[i];
+        lua_createtable(L, 0, 5);
+        set_int(L, "slot", p->slot);
+        set_int(L, "type", p->type);
+        set_int(L, "start", p->start);
+        set_int(L, "count", p->count);
+        if (p->skip[0] != '\0')
+            set_str(L, "skip", p->skip);
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
+static int l_sd_present(lua_State *L)
+{
+    lua_pushboolean(L, ace_sd_present());
+    return 1;
+}
+
+// sd_info(): { type, sectors, size, freq_khz, manufacturer, oem, name,
+// revision, serial, year, month }.
+static int l_sd_info(lua_State *L)
+{
+    ace_sd_info_t info;
+    if (ace_sd_info(&info) == -1)
+        return fail(L, "sd_info");
+    lua_createtable(L, 0, 11);
+    set_str(L, "type", info.type);
+    set_int(L, "sectors", info.sector_count);
+    set_int(L, "size", (lua_Integer)info.sector_count * ACE_SD_SECTOR_SIZE);
+    set_int(L, "freq_khz", info.freq_khz);
+    set_int(L, "manufacturer", info.manufacturer);
+    set_str(L, "oem", info.oem);
+    set_str(L, "name", info.name);
+    set_int(L, "revision", info.revision);
+    set_int(L, "serial", info.serial);
+    set_int(L, "year", info.year);
+    set_int(L, "month", info.month);
+    return 1;
+}
+
+// --- paths
+
+// path_resolve(cwd, path): path made absolute against cwd, with "." and
+// ".." resolved.
+static int l_path_resolve(lua_State *L)
+{
+    const char *cwd = luaL_checkstring(L, 1);
+    const char *path = luaL_checkstring(L, 2);
+    char out[PATH_MAX_ACE];
+    if (!ace_path_resolve(cwd, path, out, sizeof out)) {
+        errno = ENAMETOOLONG;
+        return fail(L, path);
+    }
+    lua_pushstring(L, out);
+    return 1;
+}
+
+int luaopen_ace(lua_State *L)
+{
+    static const luaL_Reg functions[] = {
+        { "ps", l_ps },
+        { "kshell", l_kshell },
+        { "tty_is_shown", l_tty_is_shown },
+        { "gpu_terminal_mode", l_gpu_terminal_mode },
+        { "mounts", l_mounts },
+        { "mount", l_mount },
+        { "eject", l_eject },
+        { "open_files", l_open_files },
+        { "format", l_format },
+        { "partitions", l_partitions },
+        { "sd_present", l_sd_present },
+        { "sd_info", l_sd_info },
+        { "path_resolve", l_path_resolve },
+        { NULL, NULL },
+    };
+    luaL_newlib(L, functions);
+    return 1;
+}

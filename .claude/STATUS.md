@@ -11,7 +11,7 @@ session needs.
 - Userland: `sh` (line editor, pipes, aliases, `.shrc`), ~40 sbase tools, `vi` (neatvi), Lua 5.5.1 with C modules (`require` of `.so` through the kernel's `dlopen`).
 - Program SDK in `sdk/` (programs and Lua C modules, make and CMake).
 - Source: kernel (ESP-IDF project; `make` here) in `kernel/`, `/rom`'s programs in `programs/`, Claude's notes in `.claude/`, human docs in `doc/` (DECISIONS 2026-12-06, Repository layout).
-- Last done: repository reorganized (`src/` split into `kernel/` and `programs/`; docs moved), and IPC added to the roadmap as 6.3 (2026-12-06). Before that, task 5.1, Lua C modules.
+- Last done: Lua system call modules `posix` and `ace` in `/rom/lualib` (2026-12-06; DECISIONS, `interpreter.md`). Before that: repository reorganized (`src/` split into `kernel/` and `programs/`; docs moved), and IPC added to the roadmap as 6.3 (2026-12-06). Before that, task 5.1, Lua C modules.
 
 ## Next
 - Roadmap: `.claude/TASKS.md`. Milestone 4 done (ABI v1 documented in `.claude/modules/kernel/syscalls.md`, still a draft: when to freeze it is in OPEN_QUESTIONS). Open: 1.5, 1.6 (milestone 1); 3.5, 3.6 (shell); 6.3 (IPC) needs a full interview. 5.2 (Lua bindings) waits for 9.0/10/11. kshell is frozen (DECISIONS 2026-12-05).
@@ -19,7 +19,6 @@ session needs.
 
 ## Not checked on the board
 - Needs a file copied to the card: a program run from `/sd`; a Lua module from `/sd/lib/lua/` (`make -C sdk/example`, copy `build/hellomod.so`).
-- `/rom/lualib` (empty until the first built-in module).
 - `ace_fs_format` from a program; `ace_tty_is_shown` returning 0 (kshell on screen while the program runs).
 - Eject refused with files open, from kshell; non-ASCII file names (kshell; sh's completion).
 - sh editor: `VMIN`=0 reads, wide (wrapped) lines redraw wrongly.

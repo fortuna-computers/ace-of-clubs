@@ -64,6 +64,12 @@ $ echo 'print(1+1)' | lua -
 $ lua /rom/tests/dltest.lua
 ...
 ~ dltest\.lua: \d+ passed, 0 failed
+$ lua /rom/tests/syscalls.lua
+...
+~ syscalls\.lua: \d+ passed, 0 failed
+$ ls /rom/lualib | sort
+ace.so
+posix.so
 $ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'
 42
 $ lua -e 'print(pcall(require, "nosuchmodule"))'

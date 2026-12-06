@@ -140,6 +140,10 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   error in a script, reading stdin, `lua -`.
 - `/rom/tests/dltest.lua` (C modules through `require`), `require` of a Lua
   file, a missing module.
+- `/rom/tests/syscalls.lua` (55 checks of the `posix` and `ace` modules: fds,
+  dirs, pipes, spawn/wait/kill, termios, clock, ps, mounts, SD info), the
+  modules in `/rom/lualib`. Not checked: `ace.eject`/`mount`/`format`/`kshell`,
+  `posix.clock_settime`, `tcsetpgrp`.
 
 ### `gpu.t`: graphics card (2; skipped without the card)
 - The window size comes from the card's report; `acetest gpu` puts the card

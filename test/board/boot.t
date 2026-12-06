@@ -28,6 +28,7 @@ hello.txt
 leak
 luamod.so
 pipetest
+syscalls.lua
 upper
 winsize
 

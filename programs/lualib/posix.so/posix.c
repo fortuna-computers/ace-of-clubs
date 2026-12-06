@@ -1,0 +1,641 @@
+// posix: the standard (POSIX) system calls that Lua's own library lacks:
+// file descriptors, directories, stat, processes, the terminal, the clock.
+// What io/os already do (files as streams, remove, rename, getenv, time,
+// execute) is left to them. Errors come back as nil, message, errno, as in
+// io.open. A file descriptor is a "posix.fd" userdata, closed when collected
+// or by <close>; a plain integer is accepted wherever an fd is taken (so 0, 1
+// and 2 are usable and never closed behind the caller's back).
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "lauxlib.h"
+#include "lua.h"
+
+#define FD_TYPE "posix.fd"
+#define READ_CHUNK 4096   // largest single read; bigger requests get less (as read(2))
+#define SPAWN_ARGS_MAX 64
+
+typedef struct {
+    int fd;   // -1 once closed
+} lfd_t;
+
+// nil, "what: strerror", errno: the failure triple io.open returns.
+static int fail(lua_State *L, const char *what)
+{
+    int err = errno;
+    lua_pushnil(L);
+    if (what != NULL)
+        lua_pushfstring(L, "%s: %s", what, strerror(err));
+    else
+        lua_pushstring(L, strerror(err));
+    lua_pushinteger(L, err);
+    return 3;
+}
+
+// true on success (result 0), the failure triple otherwise.
+static int result(lua_State *L, int r, const char *what)
+{
+    if (r == -1)
+        return fail(L, what);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// --- file descriptors
+
+static int push_fd(lua_State *L, int fd)
+{
+    lfd_t *f = lua_newuserdatauv(L, sizeof *f, 0);
+    f->fd = fd;
+    luaL_setmetatable(L, FD_TYPE);
+    return 1;
+}
+
+// The fd at index i: a posix.fd (open) or an integer.
+static int check_fd(lua_State *L, int i)
+{
+    if (lua_isinteger(L, i))
+        return (int)lua_tointeger(L, i);
+    lfd_t *f = luaL_checkudata(L, i, FD_TYPE);
+    if (f->fd < 0)
+        luaL_argerror(L, i, "fd is closed");
+    return f->fd;
+}
+
+static const struct { const char *mode; int flags; } open_modes[] = {
+    { "r",  O_RDONLY },
+    { "r+", O_RDWR },
+    { "w",  O_WRONLY | O_CREAT | O_TRUNC },
+    { "w+", O_RDWR | O_CREAT | O_TRUNC },
+    { "a",  O_WRONLY | O_CREAT | O_APPEND },
+    { "a+", O_RDWR | O_CREAT | O_APPEND },
+};
+
+// open(path [, mode]): mode as io.open's ("r" default; "b" ignored).
+static int l_open(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    const char *mode = luaL_optstring(L, 2, "r");
+    char clean[3] = "";
+    size_t n = 0;
+    for (const char *c = mode; *c != '\0'; c++)
+        if (*c != 'b' && n < sizeof clean - 1)
+            clean[n++] = *c;
+    clean[n] = '\0';
+    for (size_t i = 0; i < sizeof open_modes / sizeof open_modes[0]; i++) {
+        if (strcmp(clean, open_modes[i].mode) == 0) {
+            int fd = open(path, open_modes[i].flags, 0666);
+            return fd == -1 ? fail(L, path) : push_fd(L, fd);
+        }
+    }
+    return luaL_argerror(L, 2, lua_pushfstring(L, "invalid mode '%s'", mode));
+}
+
+static int fd_close(lua_State *L)
+{
+    lfd_t *f = luaL_checkudata(L, 1, FD_TYPE);
+    if (f->fd < 0)
+        return luaL_error(L, "fd is already closed");
+    int fd = f->fd;
+    f->fd = -1;
+    return result(L, close(fd), NULL);
+}
+
+// __gc and __close: close quietly if still open.
+static int fd_collect(lua_State *L)
+{
+    lfd_t *f = luaL_checkudata(L, 1, FD_TYPE);
+    if (f->fd >= 0)
+        close(f->fd);
+    f->fd = -1;
+    return 0;
+}
+
+static int fd_tostring(lua_State *L)
+{
+    lfd_t *f = luaL_checkudata(L, 1, FD_TYPE);
+    if (f->fd < 0)
+        lua_pushliteral(L, "posix.fd (closed)");
+    else
+        lua_pushfstring(L, "posix.fd (%d)", f->fd);
+    return 1;
+}
+
+static int fd_fileno(lua_State *L)
+{
+    lua_pushinteger(L, check_fd(L, 1));
+    return 1;
+}
+
+// read(fd [, n]): up to n bytes (default and at most READ_CHUNK); "" at end
+// of file.
+static int l_read(lua_State *L)
+{
+    int fd = check_fd(L, 1);
+    lua_Integer want = luaL_optinteger(L, 2, READ_CHUNK);
+    luaL_argcheck(L, want >= 0, 2, "negative count");
+    if (want > READ_CHUNK)
+        want = READ_CHUNK;
+    luaL_Buffer b;
+    char *p = luaL_buffinitsize(L, &b, (size_t)want);
+    ssize_t got = read(fd, p, (size_t)want);
+    if (got == -1)
+        return fail(L, NULL);
+    luaL_pushresultsize(&b, (size_t)got);
+    return 1;
+}
+
+// write(fd, s): the number of bytes written.
+static int l_write(lua_State *L)
+{
+    int fd = check_fd(L, 1);
+    size_t len;
+    const char *s = luaL_checklstring(L, 2, &len);
+    ssize_t put = write(fd, s, len);
+    if (put == -1)
+        return fail(L, NULL);
+    lua_pushinteger(L, put);
+    return 1;
+}
+
+// seek(fd [, whence [, offset]]): as io's file:seek; the new position.
+static int l_seek(lua_State *L)
+{
+    static const char *const names[] = { "set", "cur", "end", NULL };
+    static const int whences[] = { SEEK_SET, SEEK_CUR, SEEK_END };
+    int fd = check_fd(L, 1);
+    int w = luaL_checkoption(L, 2, "cur", names);
+    lua_Integer offset = luaL_optinteger(L, 3, 0);
+    off_t pos = lseek(fd, (off_t)offset, whences[w]);
+    if (pos == -1)
+        return fail(L, NULL);
+    lua_pushinteger(L, pos);
+    return 1;
+}
+
+static int l_truncate(lua_State *L)
+{
+    int fd = check_fd(L, 1);
+    return result(L, ftruncate(fd, (off_t)luaL_checkinteger(L, 2)), NULL);
+}
+
+static int l_isatty(lua_State *L)
+{
+    lua_pushboolean(L, isatty(check_fd(L, 1)));
+    return 1;
+}
+
+// pipe(): read end, write end.
+static int l_pipe(lua_State *L)
+{
+    int fds[2];
+    if (pipe(fds) == -1)
+        return fail(L, NULL);
+    push_fd(L, fds[0]);
+    push_fd(L, fds[1]);
+    return 2;
+}
+
+// --- files and directories
+
+static const char *type_name(mode_t mode)
+{
+    if (S_ISREG(mode)) return "file";
+    if (S_ISDIR(mode)) return "dir";
+    if (S_ISCHR(mode)) return "char";
+    if (S_ISFIFO(mode)) return "fifo";
+    if (S_ISLNK(mode)) return "link";
+    return "other";
+}
+
+static int push_stat(lua_State *L, const struct stat *st)
+{
+    lua_createtable(L, 0, 4);
+    lua_pushstring(L, type_name(st->st_mode));
+    lua_setfield(L, -2, "type");
+    lua_pushinteger(L, st->st_size);
+    lua_setfield(L, -2, "size");
+    lua_pushinteger(L, st->st_mode & 07777);
+    lua_setfield(L, -2, "mode");
+    lua_pushinteger(L, st->st_mtime);
+    lua_setfield(L, -2, "mtime");
+    return 1;
+}
+
+static int l_stat(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    struct stat st;
+    return stat(path, &st) == -1 ? fail(L, path) : push_stat(L, &st);
+}
+
+static int l_fstat(lua_State *L)
+{
+    struct stat st;
+    return fstat(check_fd(L, 1), &st) == -1 ? fail(L, NULL) : push_stat(L, &st);
+}
+
+// dir([path]): the names in a directory ("." default), without "." and
+// "..", in the order the file system gives them.
+static int l_dir(lua_State *L)
+{
+    const char *path = luaL_optstring(L, 1, ".");
+    DIR *d = opendir(path);
+    if (d == NULL)
+        return fail(L, path);
+    lua_newtable(L);
+    lua_Integer n = 0;
+    struct dirent *e;
+    errno = 0;
+    while ((e = readdir(d)) != NULL) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+            continue;
+        lua_pushstring(L, e->d_name);
+        lua_rawseti(L, -2, ++n);
+    }
+    int err = errno;
+    closedir(d);
+    if (err != 0) {
+        errno = err;
+        return fail(L, path);
+    }
+    return 1;
+}
+
+static int l_mkdir(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    return result(L, mkdir(path, 0777), path);
+}
+
+static int l_rmdir(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    return result(L, rmdir(path), path);
+}
+
+static int l_chdir(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    return result(L, chdir(path), path);
+}
+
+static int l_getcwd(lua_State *L)
+{
+    char buf[256];
+    if (getcwd(buf, sizeof buf) == NULL)
+        return fail(L, NULL);
+    lua_pushstring(L, buf);
+    return 1;
+}
+
+// access(path [, mode]): mode is any of "rwx" ("" or absent: exists).
+static int l_access(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    const char *mode = luaL_optstring(L, 2, "");
+    int how = 0;
+    for (const char *c = mode; *c != '\0'; c++) {
+        switch (*c) {
+        case 'r': how |= R_OK; break;
+        case 'w': how |= W_OK; break;
+        case 'x': how |= X_OK; break;
+        default: return luaL_argerror(L, 2, "mode must be made of 'r', 'w', 'x'");
+        }
+    }
+    return result(L, access(path, how == 0 ? F_OK : how), path);
+}
+
+// utime(path [, mtime]): set the modification time (now by default). FAT
+// keeps no access time, so both get the same value (newlib's headers lack
+// UTIME_NOW/UTIME_OMIT for this target).
+static int l_utime(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    time_t t = lua_isnoneornil(L, 2) ? time(NULL) : (time_t)luaL_checkinteger(L, 2);
+    struct timespec times[2] = { { .tv_sec = t }, { .tv_sec = t } };
+    return result(L, utimensat(AT_FDCWD, path, times, 0), path);
+}
+
+// --- processes
+
+// The fd in opts[field], dup'ed onto target in the child.
+static int add_redirect(lua_State *L, posix_spawn_file_actions_t *actions, const char *field, int target)
+{
+    int err = 0;
+    if (lua_getfield(L, 2, field) != LUA_TNIL) {
+        int fd = check_fd(L, -1);
+        if (fd != target)
+            err = posix_spawn_file_actions_adddup2(actions, fd, target);
+    }
+    lua_pop(L, 1);
+    return err;
+}
+
+// spawn(argv [, opts]) and spawnp: start argv[1] with arguments argv;
+// opts.stdin, .stdout, .stderr (fds) and .pgroup (0: a new group). The pid.
+static int do_spawn(lua_State *L, bool search)
+{
+    luaL_checktype(L, 1, LUA_TTABLE);
+    if (!lua_isnoneornil(L, 2))
+        luaL_checktype(L, 2, LUA_TTABLE);
+    lua_Integer argc = luaL_len(L, 1);
+    luaL_argcheck(L, argc >= 1, 1, "argv is empty");
+    luaL_argcheck(L, argc < SPAWN_ARGS_MAX, 1, "too many arguments");
+    char *argv[SPAWN_ARGS_MAX];
+    for (lua_Integer i = 1; i <= argc; i++) {
+        lua_geti(L, 1, i);
+        argv[i - 1] = (char *)luaL_checkstring(L, -1);   // kept alive by the argv table
+        lua_pop(L, 1);
+    }
+    argv[argc] = NULL;
+
+    posix_spawn_file_actions_t actions;
+    posix_spawnattr_t attr;
+    int err = posix_spawn_file_actions_init(&actions);
+    if (err != 0) {
+        errno = err;
+        return fail(L, argv[0]);
+    }
+    err = posix_spawnattr_init(&attr);
+    if (err == 0 && lua_istable(L, 2)) {
+        err = add_redirect(L, &actions, "stdin", 0);
+        if (err == 0)
+            err = add_redirect(L, &actions, "stdout", 1);
+        if (err == 0)
+            err = add_redirect(L, &actions, "stderr", 2);
+        if (err == 0 && lua_getfield(L, 2, "pgroup") != LUA_TNIL) {
+            pid_t pgroup = (pid_t)luaL_checkinteger(L, -1);
+            err = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+            if (err == 0)
+                err = posix_spawnattr_setpgroup(&attr, pgroup);
+        }
+        lua_pop(L, 1);
+    }
+    pid_t pid = -1;
+    if (err == 0) {
+        err = search ? posix_spawnp(&pid, argv[0], &actions, &attr, argv, NULL)
+                     : posix_spawn(&pid, argv[0], &actions, &attr, argv, NULL);
+        posix_spawnattr_destroy(&attr);
+    }
+    posix_spawn_file_actions_destroy(&actions);
+    if (err != 0) {
+        errno = err;
+        return fail(L, argv[0]);
+    }
+    lua_pushinteger(L, pid);
+    return 1;
+}
+
+static int l_spawn(lua_State *L) { return do_spawn(L, false); }
+static int l_spawnp(lua_State *L) { return do_spawn(L, true); }
+
+// wait([pid [, nohang]]): pid (-1 default: any child), exit code. With
+// nohang and no child ended yet: 0.
+static int l_wait(lua_State *L)
+{
+    pid_t pid = (pid_t)luaL_optinteger(L, 1, -1);
+    int options = lua_toboolean(L, 2) ? WNOHANG : 0;
+    int status = 0;
+    pid_t got = waitpid(pid, &status, options);
+    if (got == -1)
+        return fail(L, NULL);
+    lua_pushinteger(L, got);
+    if (got == 0)
+        return 1;
+    lua_pushinteger(L, WEXITSTATUS(status));
+    return 2;
+}
+
+// kill(pid [, sig]): SIGTERM by default; the target ends with 128 + sig.
+static int l_kill(lua_State *L)
+{
+    pid_t pid = (pid_t)luaL_checkinteger(L, 1);
+    int sig = (int)luaL_optinteger(L, 2, SIGTERM);
+    return result(L, kill(pid, sig), NULL);
+}
+
+static int l_getpid(lua_State *L)
+{
+    lua_pushinteger(L, getpid());
+    return 1;
+}
+
+static int l_setenv(lua_State *L)
+{
+    const char *name = luaL_checkstring(L, 1);
+    const char *value = luaL_checkstring(L, 2);
+    return result(L, setenv(name, value, 1), name);
+}
+
+static int l_unsetenv(lua_State *L)
+{
+    const char *name = luaL_checkstring(L, 1);
+    return result(L, unsetenv(name), name);
+}
+
+// --- terminal
+
+// The termios fields this system uses, by Lua name (Representation).
+static const struct { const char *name; tcflag_t bit; bool lflag; } tty_flags[] = {
+    { "icrnl",  ICRNL,  false },
+    { "isig",   ISIG,   true },
+    { "icanon", ICANON, true },
+    { "echo",   ECHO,   true },
+};
+static const struct { const char *name; int index; } tty_chars[] = {
+    { "vintr", VINTR }, { "verase", VERASE }, { "veof", VEOF },
+    { "vtime", VTIME }, { "vmin", VMIN },
+};
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+
+// tcgetattr(fd): { icrnl, isig, icanon, echo = booleans; vintr, verase,
+// veof, vtime, vmin = integers }.
+static int l_tcgetattr(lua_State *L)
+{
+    struct termios t;
+    if (tcgetattr(check_fd(L, 1), &t) == -1)
+        return fail(L, NULL);
+    lua_createtable(L, 0, COUNT(tty_flags) + COUNT(tty_chars));
+    for (size_t i = 0; i < COUNT(tty_flags); i++) {
+        tcflag_t field = tty_flags[i].lflag ? t.c_lflag : t.c_iflag;
+        lua_pushboolean(L, (field & tty_flags[i].bit) != 0);
+        lua_setfield(L, -2, tty_flags[i].name);
+    }
+    for (size_t i = 0; i < COUNT(tty_chars); i++) {
+        lua_pushinteger(L, t.c_cc[tty_chars[i].index]);
+        lua_setfield(L, -2, tty_chars[i].name);
+    }
+    return 1;
+}
+
+// tcsetattr(fd, t [, when]): the fields present in t change, the others
+// stay; when is "now" (default), "drain" or "flush".
+static int l_tcsetattr(lua_State *L)
+{
+    static const char *const names[] = { "now", "drain", "flush", NULL };
+    static const int actions[] = { TCSANOW, TCSADRAIN, TCSAFLUSH };
+    int fd = check_fd(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    int when = luaL_checkoption(L, 3, "now", names);
+    struct termios t;
+    if (tcgetattr(fd, &t) == -1)
+        return fail(L, NULL);
+    for (size_t i = 0; i < COUNT(tty_flags); i++) {
+        if (lua_getfield(L, 2, tty_flags[i].name) != LUA_TNIL) {
+            tcflag_t *field = tty_flags[i].lflag ? &t.c_lflag : &t.c_iflag;
+            if (lua_toboolean(L, -1))
+                *field |= tty_flags[i].bit;
+            else
+                *field &= ~tty_flags[i].bit;
+        }
+        lua_pop(L, 1);
+    }
+    for (size_t i = 0; i < COUNT(tty_chars); i++) {
+        if (lua_getfield(L, 2, tty_chars[i].name) != LUA_TNIL) {
+            lua_Integer v = luaL_checkinteger(L, -1);
+            luaL_argcheck(L, v >= 0 && v <= 255, 2, tty_chars[i].name);
+            t.c_cc[tty_chars[i].index] = (cc_t)v;
+        }
+        lua_pop(L, 1);
+    }
+    return result(L, tcsetattr(fd, actions[when], &t), NULL);
+}
+
+static int l_tcgetpgrp(lua_State *L)
+{
+    pid_t pgid = tcgetpgrp(check_fd(L, 1));
+    if (pgid == -1)
+        return fail(L, NULL);
+    lua_pushinteger(L, pgid);
+    return 1;
+}
+
+static int l_tcsetpgrp(lua_State *L)
+{
+    int fd = check_fd(L, 1);
+    return result(L, tcsetpgrp(fd, (pid_t)luaL_checkinteger(L, 2)), NULL);
+}
+
+// winsize(fd): rows, columns.
+static int l_winsize(lua_State *L)
+{
+    struct winsize ws;
+    if (ioctl(check_fd(L, 1), TIOCGWINSZ, &ws) == -1)
+        return fail(L, NULL);
+    lua_pushinteger(L, ws.ws_row);
+    lua_pushinteger(L, ws.ws_col);
+    return 2;
+}
+
+// --- time
+
+// sleep(seconds): fractions allowed.
+static int l_sleep(lua_State *L)
+{
+    lua_Number s = luaL_checknumber(L, 1);
+    luaL_argcheck(L, s >= 0, 1, "negative time");
+    unsigned whole = (unsigned)s;
+    if (whole > 0)
+        sleep(whole);
+    useconds_t rest = (useconds_t)((s - whole) * 1e6);
+    if (rest > 0)
+        usleep(rest);
+    return 0;
+}
+
+// clock_gettime(): seconds, nanoseconds of the real-time clock.
+static int l_clock_gettime(lua_State *L)
+{
+    struct timespec ts;
+    if (clock_gettime(CLOCK_REALTIME, &ts) == -1)
+        return fail(L, NULL);
+    lua_pushinteger(L, ts.tv_sec);
+    lua_pushinteger(L, ts.tv_nsec);
+    return 2;
+}
+
+// clock_settime(seconds [, nanoseconds]): also sets the board's clock chip.
+static int l_clock_settime(lua_State *L)
+{
+    struct timespec ts = {
+        .tv_sec = (time_t)luaL_checkinteger(L, 1),
+        .tv_nsec = (long)luaL_optinteger(L, 2, 0),
+    };
+    return result(L, clock_settime(CLOCK_REALTIME, &ts), NULL);
+}
+
+int luaopen_posix(lua_State *L)
+{
+    static const luaL_Reg fd_methods[] = {
+        { "read", l_read },
+        { "write", l_write },
+        { "seek", l_seek },
+        { "truncate", l_truncate },
+        { "stat", l_fstat },
+        { "isatty", l_isatty },
+        { "fileno", fd_fileno },
+        { "close", fd_close },
+        { NULL, NULL },
+    };
+    static const luaL_Reg fd_meta[] = {
+        { "__gc", fd_collect },
+        { "__close", fd_collect },
+        { "__tostring", fd_tostring },
+        { "__index", NULL },
+        { NULL, NULL },
+    };
+    static const luaL_Reg functions[] = {
+        { "open", l_open },
+        { "read", l_read },
+        { "write", l_write },
+        { "seek", l_seek },
+        { "truncate", l_truncate },
+        { "fstat", l_fstat },
+        { "isatty", l_isatty },
+        { "pipe", l_pipe },
+        { "stat", l_stat },
+        { "dir", l_dir },
+        { "mkdir", l_mkdir },
+        { "rmdir", l_rmdir },
+        { "chdir", l_chdir },
+        { "getcwd", l_getcwd },
+        { "access", l_access },
+        { "utime", l_utime },
+        { "spawn", l_spawn },
+        { "spawnp", l_spawnp },
+        { "wait", l_wait },
+        { "kill", l_kill },
+        { "getpid", l_getpid },
+        { "setenv", l_setenv },
+        { "unsetenv", l_unsetenv },
+        { "tcgetattr", l_tcgetattr },
+        { "tcsetattr", l_tcsetattr },
+        { "tcgetpgrp", l_tcgetpgrp },
+        { "tcsetpgrp", l_tcsetpgrp },
+        { "winsize", l_winsize },
+        { "sleep", l_sleep },
+        { "clock_gettime", l_clock_gettime },
+        { "clock_settime", l_clock_settime },
+        { NULL, NULL },
+    };
+    luaL_newmetatable(L, FD_TYPE);
+    luaL_setfuncs(L, fd_meta, 0);
+    luaL_newlib(L, fd_methods);
+    lua_setfield(L, -2, "__index");
+    lua_pop(L, 1);
+
+    luaL_newlib(L, functions);
+    return 1;
+}

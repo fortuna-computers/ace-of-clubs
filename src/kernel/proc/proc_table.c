@@ -157,6 +157,8 @@ bool proc_table_end(proc_table_t *t, proc_rec_t *rec, proc_state_t state, int ex
 
 void proc_table_free(proc_rec_t *rec)
 {
+    if (rec->modules != NULL && rec->modules_free != NULL)
+        rec->modules_free(rec->modules);
     if (rec->image != NULL && rec->image_free != NULL)
         rec->image_free(rec->image);
     free(rec->argv);

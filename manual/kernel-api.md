@@ -449,15 +449,29 @@ Free every block; returns how many.
 ## loader: program loader (`loader.h`)
 
 Loads a position-independent ELF into PSRAM and links it against the
-kernel's symbol table (`sdk/symbols.txt`, the program ABI).
-Each load is a separate copy. Errors: `-errno`.
+kernel's symbol table (`sdk/symbols.txt`, the program ABI). A module (a Lua
+C module, through `dlopen`) is linked against its program's exported
+functions first. Each load is a separate copy. Errors: `-errno`.
 
-**Types:** `loader_image_t` (opaque).
+**Types:** `loader_image_t` (opaque; a program or a module).
+**Constants:** `LOADER_NAME_MAX` (64), the longest missing-symbol name
+`loader_load_module` reports, NUL included.
 
 **`int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)`**
 Load and link. 0, the image and its `main`. `-ENOENT` (or another open
 error), `-ENOEXEC` (not a program for this kernel), `-ENOSYS` (uses an
 unexported symbol, named on the debug console), `-ENOMEM`.
+
+**`int loader_load_module(const char *path, const loader_image_t *program, loader_image_t **module, char *missing, size_t missing_size)`**
+Load the module at `path` (absolute) for `program` (NULL: only kernel
+names). Its names resolve against `program`'s exported functions, then the
+kernel's table; `environ` is `program`'s. Errors as `loader_load`; on
+`-ENOSYS`, `missing` gets the first name not found. Free it with
+`loader_free` before `program`.
+
+**`void *loader_find_function(const loader_image_t *image, const char *name)`**
+Address of the global function `name` defined in `image`, or NULL. Functions
+only (elf_loader keeps no other symbols).
 
 **`size_t loader_image_size(const loader_image_t *image)`**
 PSRAM bytes it takes (code and data).

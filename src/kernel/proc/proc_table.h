@@ -12,6 +12,10 @@
 
 typedef struct file file_t;                  // file.h
 typedef struct proc_stream proc_stream_t;   // proc_stream.c
+typedef struct proc_module proc_module_t;   // proc_dl.c
+
+// Longest dlerror() message, with its terminating NUL.
+#define PROC_DL_ERROR_SIZE 128
 
 typedef struct {
     bool used;
@@ -25,7 +29,11 @@ typedef struct {
     void *task;        // the FreeRTOS task (opaque here)
     void *image;       // the loaded program, or NULL for a built-in entry
     void (*image_free)(void *image);   // frees image along with the slot
-    size_t image_size;   // bytes of image in PSRAM
+    size_t image_size;   // bytes of image and its modules in PSRAM
+    proc_module_t *modules;   // modules it loaded with dlopen (proc_dl.c)
+    void (*modules_free)(proc_module_t *modules);   // frees them along with the slot, before image
+    char dl_error[PROC_DL_ERROR_SIZE];   // the message dlerror() returns next
+    bool dl_error_set;
     mem_list_t mem;      // its malloc blocks, freed when it ends
     char cwd[PATH_SIZE];   // current directory, absolute
     char **env;            // its environment (proc_env.h), copied from its parent's
@@ -72,8 +80,8 @@ proc_rec_t *proc_table_find_task(proc_table_t *t, const void *task);
 // when its parent is the kernel. Returns true when rec was freed.
 bool proc_table_end(proc_table_t *t, proc_rec_t *rec, proc_state_t state, int exit_code);
 
-// Release rec's slot, its argv copy, its environment and its image
-// (image_free).
+// Release rec's slot, its argv copy, its environment, its modules
+// (modules_free) and its image (image_free).
 void proc_table_free(proc_rec_t *rec);
 
 // Copy up to max rows into out, sorted by pid, with each one's memory use

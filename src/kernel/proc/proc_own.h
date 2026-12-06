@@ -172,6 +172,12 @@ long proc_sysconf(int name);
 unsigned proc_sleep(unsigned seconds);
 int proc_usleep(useconds_t us);
 
+// dlfcn.h: modules loaded into the calling process (proc_dl.c).
+void *proc_dlopen(const char *path, int mode);
+void *proc_dlsym(void *handle, const char *name);
+int proc_dlclose(void *handle);
+char *proc_dlerror(void);
+
 // The command-line length programs are told (sysconf(_SC_ARG_MAX)).
 #define PROC_ARG_MAX 16384
 

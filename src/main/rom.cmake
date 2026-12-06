@@ -2,7 +2,8 @@
 #
 # Every plain file in the src/rom/ folder is packed into the firmware as
 # const data, and every subfolder src/rom/<name>/ is a program: its .c files are
-# compiled into the ELF file <name>. Both kinds end up in fs_rom_files[]
+# compiled into the ELF file <name>. A subfolder named <name>.so is a Lua C
+# module instead (sdk's ace_lua_module), the file <name>.so. Both kinds end up in fs_rom_files[]
 # (kernel/fs/fs_rom_dir.h), in one generated C file. #embed (C23) pulls each
 # file's bytes in, and the compiler's dependency output makes a changed file
 # rebuild it (sizes come from sizeof, so they follow). Folders listed in rom_subdirs (tests) are directories of the disk, one level deep;
@@ -35,6 +36,9 @@ set(program_stack_size_vi 32768)
 set(program_cflags_vi -w)
 # Lua: our settings (rom/lua/lua_ace.h) without touching upstream's files.
 set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../rom/lua/lua_ace.h")
+# Extra linker flags per program. Lua exports its C API for C modules.
+set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../rom/lua/lua_exports.map)
+set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../rom/lua/lua_exports.map")
 # sbase tree walks recurse once per directory level. A path has at most 255
 # bytes, so at most ~126 levels; sized for that (measured per level: ls -R
 # 530 B, cp -r 1.2 KB, rm -r 240 B, plus ~4 KB base). In PSRAM.
@@ -46,6 +50,7 @@ set(program_stack_size_du 40960)      # recurse(), as rm
 set(program_stack_size_find 65536)    # its own walk: 176 B frame + opendir/stat per level
 
 # Build src/rom/<name>/*.c into ${program_dir}/<name>; the path in out_var.
+# A <name> ending in .so is a Lua C module.
 function(rom_program name out_var)
     file(GLOB sources CONFIGURE_DEPENDS "${rom_dir}/${name}/*.c")
     file(GLOB headers CONFIGURE_DEPENDS "${rom_dir}/${name}/*.h")
@@ -53,10 +58,17 @@ function(rom_program name out_var)
         message(FATAL_ERROR "src/rom/${name}/: a program folder needs at least one .c file")
     endif()
     get_filename_component(base "${name}" NAME)
+    if(base MATCHES "^(.+)\\.so$")
+        ace_lua_module(${CMAKE_MATCH_1} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES ${sources}
+                       CFLAGS ${program_cflags} DEPENDS ${headers} ${program_sdk_headers})
+        set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
+        return()
+    endif()
     ace_program(${base} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES ${sources}
                 STACK_SIZE ${program_stack_size_${base}}
                 CFLAGS ${program_cflags} ${program_cflags_${base}}
-                DEPENDS ${headers} ${program_sdk_headers})
+                LDFLAGS ${program_ldflags_${base}}
+                DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}})
     set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
 endfunction()
 
@@ -126,7 +138,8 @@ endfunction()
 
 # Folders of src/rom/ that are directories of /rom (their entries are files and
 # program folders, as at the top). Only one level, and the list is fixed.
-set(rom_subdirs tests)
+# lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
+set(rom_subdirs tests lualib)
 
 set(rom_data "")
 set(rom_table "")

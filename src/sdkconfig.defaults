@@ -44,6 +44,10 @@ CONFIG_LIBC_NEWLIB=y
 # into PSRAM (CONFIG_ELF_LOADER_LOAD_PSRAM, on by default).
 CONFIG_ELF_LOADER_LIBC_SYMBOLS=n
 CONFIG_ELF_LOADER_ESPIDF_SYMBOLS=n
+# Keeps each image's exported functions (esp_elf_t.symtab), which our own
+# dlopen (kernel/proc/proc_dl.c) and module loading resolve names against.
+# elf_loader's own dlopen, compiled with it, is not used.
+CONFIG_ELF_DYNAMIC_LOAD_SHARED_OBJECT=y
 
 # kshell tasks: the task list (uxTaskGetSystemState) and CPU time per task.
 # The run-time counter is 64-bit so it doesn't wrap (32-bit microseconds

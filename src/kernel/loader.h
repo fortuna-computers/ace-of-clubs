@@ -6,12 +6,19 @@
 // kernel's symbol table (sdk/symbols.txt, the system-call ABI) and finds
 // main(). Each load is a separate copy; nothing is shared between processes.
 //
+// A module (a shared object such as a Lua C module, doc/modules/kernel/loader.md)
+// is loaded into a program's process the same way, its names resolved against
+// the program's exported functions first, then the kernel's table.
+//
 // Errors are returned as negative errno values.
 #pragma once
 
 #include "proc.h"
 
-typedef struct loader_image loader_image_t;   // a loaded program
+typedef struct loader_image loader_image_t;   // a loaded program or module
+
+// Longest symbol name loader_load_module reports, with its terminating NUL.
+#define LOADER_NAME_MAX 64
 
 // Load the ELF file at path (absolute). On success returns 0, the image in
 // *image and its main() in *entry. Errors: -ENOENT (or another errno from
@@ -19,6 +26,18 @@ typedef struct loader_image loader_image_t;   // a loaded program
 // (it uses a symbol the kernel does not export; the debug console names it),
 // -ENOMEM.
 int loader_load(const char *path, loader_image_t **image, proc_main_t *entry);
+
+// Load the module at path (absolute) for program (NULL: a process with no
+// loaded program, which sees only the kernel). Same errors as loader_load;
+// on -ENOSYS, missing (missing_size bytes, may be NULL) gets the first name
+// neither program nor the kernel has. Free it with loader_free before
+// program.
+int loader_load_module(const char *path, const loader_image_t *program,
+                       loader_image_t **module, char *missing, size_t missing_size);
+
+// The address of the global function name that image (a program or a module)
+// defines, or NULL. Only functions: elf_loader keeps no other symbols.
+void *loader_find_function(const loader_image_t *image, const char *name);
 
 // Bytes the image takes in PSRAM (code and data).
 size_t loader_image_size(const loader_image_t *image);

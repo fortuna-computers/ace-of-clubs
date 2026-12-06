@@ -1,0 +1,6 @@
+/* What a Lua C module exports (ace_lua_module, ACE_LINK_LUA_MODULE): only
+   its luaopen_* functions, which require looks up with dlsym. */
+{
+    global: luaopen_*;
+    local: *;
+};

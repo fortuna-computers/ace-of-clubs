@@ -18,6 +18,12 @@
 # make, as CMake's generator, can't have a target named like a file). Copy the file to the
 # SD card and run it by path.
 #
+# ace_lua_module(<name> SOURCES <file>... [the same options but STACK_SIZE])
+# builds the Lua C module <OUTPUT_DIR>/<name>.so (target ace_<name>.so):
+# Lua's headers (sdk/lua/) on the include path, only luaopen_* exported. Its
+# names may also be Lua's C API (lua_*, luaL_*), which the kernel's dlopen
+# finds in the lua program. Copy it to /sd/lib/lua/ and `require "<name>"`.
+#
 # What a program is (see doc/modules/kernel/loader.md): a position-independent
 # shared object whose entry point is main, linked with no C library. The
 # names it leaves undefined are resolved on the board by the loader from
@@ -25,6 +31,12 @@
 # ESP-IDF installs (xtensa-esp32s3-elf-gcc, on PATH after ESP-IDF's export.sh).
 include_guard(GLOBAL)
 cmake_minimum_required(VERSION 3.16)
+# An option given an empty value (STACK_SIZE "" from a variable that isn't
+# set) counts as not given, without a warning. Functions keep the policies
+# in effect where they are defined.
+if(POLICY CMP0174)
+    cmake_policy(SET CMP0174 NEW)
+endif()
 
 set(ACE_SDK "${CMAKE_CURRENT_LIST_DIR}")
 
@@ -43,7 +55,8 @@ set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-section
 # it is linked, not looked up by name on the board (where the kernel's
 # symbols would come first). -u: keep rodata_align.c's constant even when a
 # version script hides it.
-set(ACE_LDFLAGS -shared -nostdlib -nostartfiles -e main -Wl,--gc-sections -Wl,-Bsymbolic
+# (Programs add -e main.)
+set(ACE_LDFLAGS -shared -nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Bsymbolic
                 -Wl,-u,program_rodata_align)
 
 # Programs link a copy of libgcc (the compiler's own helpers, such as 64-bit
@@ -60,40 +73,73 @@ add_custom_command(OUTPUT "${ACE_LIBGCC}"
     COMMENT "Copying libgcc for programs, without .eh_frame"
     VERBATIM)
 
-function(ace_program name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "NO_TARGET" "STACK_SIZE;OUTPUT_DIR"
+# The rule shared by ace_program and ace_lua_module: compile, link, strip,
+# check the names it uses (check_program.cmake; LUA_MODULE also allows Lua's
+# API), and only then give the file its name.
+function(ace_link name out ldflags lua_module)
+    cmake_parse_arguments(PARSE_ARGV 4 arg "NO_TARGET" "OUTPUT_DIR"
                           "SOURCES;CFLAGS;LDFLAGS;LIBS;DEPENDS")
-    if(arg_UNPARSED_ARGUMENTS)
-        message(FATAL_ERROR "ace_program(${name}): unknown arguments ${arg_UNPARSED_ARGUMENTS}")
-    endif()
-    if(NOT arg_SOURCES)
-        message(FATAL_ERROR "ace_program(${name}): no SOURCES")
-    endif()
-    if(NOT arg_OUTPUT_DIR)
-        set(arg_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}")
-    endif()
-    list(TRANSFORM arg_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/" REGEX "^[^/]")
-    set(out "${arg_OUTPUT_DIR}/${name}")
-    set(ldflags ${ACE_LDFLAGS})
-    if(arg_STACK_SIZE)
-        # The size goes into the ELF file's PT_GNU_STACK header, where the
-        # loader reads it. noexecstack: libgcc's objects have no
-        # .note.GNU-stack, and ld warns.
-        list(APPEND ldflags -Wl,-z,stack-size=${arg_STACK_SIZE} -Wl,-z,noexecstack)
-    endif()
     add_custom_command(OUTPUT "${out}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${arg_OUTPUT_DIR}"
         COMMAND "${ACE_CC}" ${ACE_CFLAGS} ${arg_CFLAGS} ${ldflags} ${arg_LDFLAGS}
                 -o "${out}.debug" ${arg_SOURCES} "${ACE_SDK}/rodata_align.c" ${arg_LIBS} "${ACE_LIBGCC}"
         COMMAND "${ace_cross_prefix}strip" --strip-unneeded -o "${out}.tmp" "${out}.debug"
         COMMAND ${CMAKE_COMMAND} -D "NM=${ace_cross_prefix}nm" -D "ELF=${out}.tmp" -D "NAME=${name}"
-                -P "${ACE_SDK}/check_program.cmake"
-        COMMAND ${CMAKE_COMMAND} -E rename "${out}.tmp" "${out}"   # only a checked program
+                -D "LUA_MODULE=${lua_module}" -P "${ACE_SDK}/check_program.cmake"
+        COMMAND ${CMAKE_COMMAND} -E rename "${out}.tmp" "${out}"   # only a checked file
         DEPENDS ${arg_SOURCES} ${arg_LIBS} ${arg_DEPENDS} "${ACE_SDK}/rodata_align.c" "${ACE_LIBGCC}"
                 "${ACE_SDK}/symbols.txt" "${ACE_SDK}/symbols.cmake" "${ACE_SDK}/check_program.cmake"
-        COMMENT "Building program ${name}"
+        COMMENT "Building ${name}"
         VERBATIM)
     if(NOT arg_NO_TARGET)
         add_custom_target(ace_${name} ALL DEPENDS "${out}")
     endif()
+endfunction()
+
+# Check ace_program's and ace_lua_module's arguments; the SOURCES made
+# absolute and OUTPUT_DIR defaulted, in the caller's arg_ variables.
+macro(ace_parse_args function name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "NO_TARGET" "STACK_SIZE;OUTPUT_DIR"
+                          "SOURCES;CFLAGS;LDFLAGS;LIBS;DEPENDS")
+    if(arg_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "${function}(${name}): unknown arguments ${arg_UNPARSED_ARGUMENTS}")
+    endif()
+    if(NOT arg_SOURCES)
+        message(FATAL_ERROR "${function}(${name}): no SOURCES")
+    endif()
+    if(NOT arg_OUTPUT_DIR)
+        set(arg_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+    list(TRANSFORM arg_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/" REGEX "^[^/]")
+    set(arg_no_target "")
+    if(arg_NO_TARGET)
+        set(arg_no_target NO_TARGET)
+    endif()
+endmacro()
+
+function(ace_program name)
+    ace_parse_args(ace_program ${name})
+    set(ldflags ${ACE_LDFLAGS} -e main)
+    if(arg_STACK_SIZE)
+        # The size goes into the ELF file's PT_GNU_STACK header, where the
+        # loader reads it. noexecstack: libgcc's objects have no
+        # .note.GNU-stack, and ld warns.
+        list(APPEND ldflags -Wl,-z,stack-size=${arg_STACK_SIZE} -Wl,-z,noexecstack)
+    endif()
+    ace_link(${name} "${arg_OUTPUT_DIR}/${name}" "${ldflags}" OFF ${arg_no_target}
+             OUTPUT_DIR "${arg_OUTPUT_DIR}" SOURCES ${arg_SOURCES} CFLAGS ${arg_CFLAGS}
+             LDFLAGS ${arg_LDFLAGS} LIBS ${arg_LIBS} DEPENDS ${arg_DEPENDS})
+endfunction()
+
+function(ace_lua_module name)
+    ace_parse_args(ace_lua_module ${name})
+    if(arg_STACK_SIZE)
+        message(FATAL_ERROR "ace_lua_module(${name}): a module runs on its program's stack (no STACK_SIZE)")
+    endif()
+    file(GLOB lua_headers "${ACE_SDK}/lua/*.h")
+    set(ldflags ${ACE_LDFLAGS} -Wl,--version-script=${ACE_SDK}/lua/lua-module.map)
+    ace_link(${name}.so "${arg_OUTPUT_DIR}/${name}.so" "${ldflags}" ON ${arg_no_target}
+             OUTPUT_DIR "${arg_OUTPUT_DIR}" SOURCES ${arg_SOURCES}
+             CFLAGS -I "${ACE_SDK}/lua" ${arg_CFLAGS} LDFLAGS ${arg_LDFLAGS} LIBS ${arg_LIBS}
+             DEPENDS ${arg_DEPENDS} ${lua_headers} "${ACE_SDK}/lua/lua-module.map")
 endfunction()

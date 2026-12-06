@@ -2,7 +2,11 @@
 # when the program uses a symbol the kernel does not export (symbols.txt, next
 # to this file), instead of letting the loader refuse it on the board.
 #
-# cmake -D NM=... -D ELF=... -D NAME=... -P check_program.cmake
+# A Lua C module (-D LUA_MODULE=ON) may also use Lua's C API (lua_*, luaL_*, luaopen_*),
+# which the lua program exports (src/rom/lua/lua_exports.map). Lua's headers
+# declare only real ones, and the compiler refuses undeclared calls.
+#
+# cmake -D NM=... -D ELF=... -D NAME=... [-D LUA_MODULE=ON] -P check_program.cmake
 cmake_minimum_required(VERSION 3.16)   # policies, when run with cmake -P
 include("${CMAKE_CURRENT_LIST_DIR}/symbols.cmake")
 ace_read_symbols("${CMAKE_CURRENT_LIST_DIR}/symbols.txt" exported targets)
@@ -20,12 +24,20 @@ string(REGEX MATCHALL "U [A-Za-z0-9_.$]+" uses "${undefined}")
 set(missing "")
 foreach(use IN LISTS uses)
     string(SUBSTRING "${use}" 2 -1 symbol)
+    if(LUA_MODULE AND symbol MATCHES "^lua(L?_|open_)")
+        continue()
+    endif()
     if(NOT symbol IN_LIST exported)
         list(APPEND missing "${symbol}")
     endif()
 endforeach()
 if(missing)
     list(JOIN missing ", " missing_text)
-    message(FATAL_ERROR "${NAME} uses symbols the kernel does not export: ${missing_text} "
-                        "(the list is the SDK's symbols.txt)")
+    if(LUA_MODULE)
+        set(exporters "the kernel and Lua do")
+    else()
+        set(exporters "the kernel does")
+    endif()
+    message(FATAL_ERROR "${NAME} uses symbols ${exporters} not export: ${missing_text} "
+                        "(the kernel's list is the SDK's symbols.txt)")
 endif()

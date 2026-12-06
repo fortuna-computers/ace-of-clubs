@@ -16,6 +16,12 @@
 #   ACE_STACK_SIZE   stack the process gets, in bytes (default 8 KB)
 #   CFLAGS, LDFLAGS  added after the SDK's flags
 #   LDLIBS           archives/objects to link, before libgcc
+#
+# A Lua C module the same way, with $(ACE_LINK_LUA_MODULE); the rule's target
+# names the file (build/hello.so). Lua's headers (sdk/lua/) are on the include
+# path, only luaopen_* is exported, and Lua's C API is allowed besides the
+# kernel's names. No ACE_STACK_SIZE: a module runs on its program's stack.
+#
 # The compiler is the one ESP-IDF installs (xtensa-esp32s3-elf-gcc, on PATH
 # after ESP-IDF's export.sh). Needs cmake for the symbol check.
 
@@ -29,20 +35,31 @@ ace_cross_prefix = $(patsubst %gcc,%,$(ACE_CC))
 
 ACE_CFLAGS  = -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections \
               -I $(ACE_SDK)/include
-ACE_LDFLAGS = -shared -nostdlib -nostartfiles -e main -Wl,--gc-sections -Wl,-Bsymbolic \
+ACE_LDFLAGS = -shared -nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Bsymbolic \
               -Wl,-u,program_rodata_align
 ACE_LIBGCC  = $(ACE_BUILD)/ace-sdk/libgcc.a
-ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h)
+ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
+              $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 
 ace_stack_flags = $(if $(ACE_STACK_SIZE),-Wl$(,)-z$(,)stack-size=$(ACE_STACK_SIZE) -Wl$(,)-z$(,)noexecstack)
 , := ,
 
 define ACE_LINK
 @mkdir -p $(@D)
-$(ACE_CC) $(ACE_CFLAGS) $(CFLAGS) $(ACE_LDFLAGS) $(ace_stack_flags) $(LDFLAGS) \
+$(ACE_CC) $(ACE_CFLAGS) $(CFLAGS) $(ACE_LDFLAGS) -e main $(ace_stack_flags) $(LDFLAGS) \
     -o $@.debug $(filter-out $(ACE_DEPS),$^) $(ACE_SDK)/rodata_align.c $(LDLIBS) $(ACE_LIBGCC)
 $(ace_cross_prefix)strip --strip-unneeded -o $@.tmp $@.debug
 cmake -D NM=$(ace_cross_prefix)nm -D ELF=$@.tmp -D NAME=$(@F) -P $(ACE_SDK)/check_program.cmake
+mv $@.tmp $@
+endef
+
+define ACE_LINK_LUA_MODULE
+@mkdir -p $(@D)
+$(ACE_CC) $(ACE_CFLAGS) -I $(ACE_SDK)/lua $(CFLAGS) $(ACE_LDFLAGS) \
+    -Wl,--version-script=$(ACE_SDK)/lua/lua-module.map $(LDFLAGS) \
+    -o $@.debug $(filter-out $(ACE_DEPS),$^) $(ACE_SDK)/rodata_align.c $(LDLIBS) $(ACE_LIBGCC)
+$(ace_cross_prefix)strip --strip-unneeded -o $@.tmp $@.debug
+cmake -D NM=$(ace_cross_prefix)nm -D ELF=$@.tmp -D NAME=$(@F) -D LUA_MODULE=ON -P $(ACE_SDK)/check_program.cmake
 mv $@.tmp $@
 endef
 

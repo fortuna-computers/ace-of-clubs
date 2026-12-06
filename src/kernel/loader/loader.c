@@ -25,9 +25,13 @@ struct loader_image {
     char **environ;      // the program's own `environ` (loader_environ)
 };
 
-// The image being loaded, for find_symbol; loads take turns (load_lock),
-// since elf_loader's resolver takes no context.
+// The image being loaded and, for a module, the program it joins, for
+// find_symbol; loads take turns (load_lock), since elf_loader's resolver
+// takes no context. missing_name keeps the first name find_symbol could
+// not resolve, for loader_load_module's caller.
 static loader_image_t *loading;
+static const loader_image_t *loading_program;
+static char missing_name[LOADER_NAME_MAX];
 static StaticSemaphore_t load_lock_buf;
 static SemaphoreHandle_t load_lock;
 static portMUX_TYPE load_lock_init = portMUX_INITIALIZER_UNLOCKED;
@@ -55,16 +59,27 @@ static void source_close(void *ctx)
     fclose(((file_source_t *)ctx)->file);
 }
 
-// The only resolver: programs see exactly the symbols in symbols.txt.
+// The only resolver: programs see exactly the symbols in symbols.txt, and a
+// module also the functions its program exports (looked up first, as the
+// program's own definitions come first on Unix).
 // environ is the one variable each program has its own copy of: it points
 // at its process's environment, which a single kernel variable cannot do.
 static uintptr_t find_symbol(const char *name)
 {
+    const loader_image_t *program = loading_program != NULL ? loading_program : loading;
     if (strcmp(name, "environ") == 0)
-        return (uintptr_t)&loading->environ;
-    const void *address = loader_symbol_find(loader_symbols, loader_symbol_count, name);
+        return (uintptr_t)&program->environ;
+    const void *address = NULL;
+    if (loading_program != NULL)
+        address = loader_find_function(loading_program, name);
     if (address == NULL)
-        ESP_LOGE(TAG, "the kernel does not export %s", name);
+        address = loader_symbol_find(loader_symbols, loader_symbol_count, name);
+    if (address == NULL) {
+        ESP_LOGE(TAG, "the kernel%s does not export %s",
+                 loading_program != NULL ? " or the program" : "", name);
+        if (missing_name[0] == '\0')
+            snprintf(missing_name, sizeof missing_name, "%s", name);
+    }
     return (uintptr_t)address;
 }
 
@@ -74,7 +89,10 @@ static int load_error(int err)
     return err == -ENOMEM || err == -ENOSYS || err == -EIO ? err : -ENOEXEC;
 }
 
-int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
+// Load the ELF file at path; program is NULL for a program, or the program
+// a module joins. On -ENOSYS, missing gets the first name not found.
+static int load(const char *path, const loader_image_t *program, loader_image_t **image,
+                char *missing, size_t missing_size)
 {
     file_source_t source = { .file = fopen(path, "rb") };
     if (source.file == NULL)
@@ -108,12 +126,20 @@ int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
         load_lock = xSemaphoreCreateMutexStatic(&load_lock_buf);
     taskEXIT_CRITICAL(&load_lock_init);
     xSemaphoreTake(load_lock, portMAX_DELAY);
+    // elf_loader logs each function an image exports at info level: Lua's
+    // whole API on every start.
+    esp_log_level_set("ELF", ESP_LOG_WARN);
     loading = loaded;
+    loading_program = program;
+    missing_name[0] = '\0';
     elf_set_symbol_resolver(find_symbol);
     esp_elf_init(&loaded->elf);
     // elf_loader closes the source itself, on success or failure.
     err = esp_elf_relocate_source(&loaded->elf, &src);
+    if (missing != NULL && missing_size > 0)
+        snprintf(missing, missing_size, "%s", missing_name);
     loading = NULL;
+    loading_program = NULL;
     xSemaphoreGive(load_lock);
     if (err != 0) {
         ESP_LOGE(TAG, "%s: cannot load (elf_loader error %d)", path, err);
@@ -125,18 +151,49 @@ int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
     // Constructors and destructors would need running in the process's task
     // (and destructors when it ends); plain C programs have none.
     const esp_elf_t *elf = &loaded->elf;
-    if (elf->preinit_count + elf->init_count + elf->fini_count > 0 || elf->entry == NULL) {
-        ESP_LOGE(TAG, "%s: %s", path, elf->entry == NULL ? "no entry point"
-                 : "has constructors or destructors, which are not supported");
+    if (elf->preinit_count + elf->init_count + elf->fini_count > 0) {
+        ESP_LOGE(TAG, "%s: has constructors or destructors, which are not supported", path);
         esp_elf_deinit(&loaded->elf);
         free(loaded);
         return -ENOEXEC;
     }
-
-    ESP_LOGI(TAG, "%s loaded, main at %p", path, (void *)elf->entry);
     *image = loaded;
-    *entry = elf->entry;
     return 0;
+}
+
+int loader_load(const char *path, loader_image_t **image, proc_main_t *entry)
+{
+    loader_image_t *loaded;
+    int err = load(path, NULL, &loaded, NULL, 0);
+    if (err != 0)
+        return err;
+    if (loaded->elf.entry == NULL) {
+        ESP_LOGE(TAG, "%s: no entry point", path);
+        loader_free(loaded);
+        return -ENOEXEC;
+    }
+    ESP_LOGI(TAG, "%s loaded, main at %p", path, (void *)loaded->elf.entry);
+    *image = loaded;
+    *entry = loaded->elf.entry;
+    return 0;
+}
+
+int loader_load_module(const char *path, const loader_image_t *program,
+                       loader_image_t **module, char *missing, size_t missing_size)
+{
+    int err = load(path, program, module, missing, missing_size);
+    if (err == 0)
+        ESP_LOGI(TAG, "%s loaded as a module", path);
+    return err;
+}
+
+void *loader_find_function(const loader_image_t *image, const char *name)
+{
+    const esp_elf_t *elf = &image->elf;
+    for (int i = 0; i < elf->num; i++)
+        if (strcmp(elf->symtab[i].name, name) == 0)
+            return elf->symtab[i].addr;
+    return NULL;
 }
 
 char ***loader_environ(loader_image_t *image)

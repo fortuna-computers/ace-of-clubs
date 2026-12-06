@@ -281,3 +281,12 @@ iswlower
 iswupper
 towlower
 towupper
+
+# dlfcn.h: modules (Lua C modules) loaded into the calling process, one copy
+# each, freed when it ends (proc_dl.c, doc/modules/kernel/loader.md). Names
+# resolve against the program's functions, then this list; dlsym finds only
+# functions.
+dlopen             proc_dlopen
+dlsym              proc_dlsym
+dlclose            proc_dlclose
+dlerror            proc_dlerror

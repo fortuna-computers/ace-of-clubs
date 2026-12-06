@@ -40,6 +40,18 @@ Options: `STACK_SIZE`, `CFLAGS`, `LDFLAGS`, `LIBS`, `DEPENDS`, `OUTPUT_DIR`,
 Both give the same file, byte for byte (`make test` in `src/` checks it).
 Copy it to the SD card and run it by path from `sh` (`/sd/hello`).
 
+## Lua C modules
+
+A module is built the same way, with `$(ACE_LINK_LUA_MODULE)` (make; the
+target names the file, `build/hellomod.so`) or
+`ace_lua_module(hellomod SOURCES hellomod.c)` (CMake; target
+`ace_hellomod.so`), same options but no stack size. It gets Lua 5.5's headers
+(`lua/`), exports only its `luaopen_*` functions, and may call Lua's C API
+besides the kernel's names. Copy it to `/sd/lib/lua/` on the card; in `lua`,
+`require "hellomod"`. On the board the kernel's `dlopen` gives each `lua`
+process its own copy, linked to that process's Lua. Sample:
+`example/hellomod.c`.
+
 ## What a program is
 
 - Standard C (C23 by default), newlib's headers plus `include/`: `<ace.h>`
@@ -65,4 +77,6 @@ Copy it to the SD card and run it by path from `sh` (`/sd/hello`).
 | `ace.mk`, `ace-program.cmake` | The build recipe, for make and for CMake. Change both together. |
 | `symbols.cmake`, `check_program.cmake` | Reading `symbols.txt`; the check run after each link. |
 | `rodata_align.c` | Linked into every program. |
-| `example/` | A sample program with both build files. |
+| `include/dlfcn.h` | `dlopen` and friends (modules), with this system's limits. |
+| `lua/` | Lua's headers for C modules (copies of `src/rom/lua/`'s; `make test` checks) and `lua-module.map`. |
+| `example/` | A sample program and Lua module with both build files. |

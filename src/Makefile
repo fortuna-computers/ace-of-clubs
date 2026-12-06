@@ -199,7 +199,8 @@ test:
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make
-# the same program: build sdk/example with each and compare the bytes.
+# the same program and module: build sdk/example with each and compare the
+# bytes. The SDK's Lua headers must be Lua's own (rom/lua/).
 SDK_TEST = $(abspath $(HOST_BUILD))/sdk
 test-sdk:
 	@if ! command -v xtensa-esp32s3-elf-gcc >/dev/null; then \
@@ -209,7 +210,9 @@ test-sdk:
 	cmake -S ../sdk/example -B $(SDK_TEST)/cmake >/dev/null && \
 	cmake --build $(SDK_TEST)/cmake >/dev/null && \
 	cmp $(SDK_TEST)/make/hello $(SDK_TEST)/cmake/hello && \
-	echo "test-sdk: sdk/example built with make and with CMake: identical"
+	cmp $(SDK_TEST)/make/hellomod.so $(SDK_TEST)/cmake/hellomod.so && \
+	for h in lua.h luaconf.h lauxlib.h lualib.h; do cmp rom/lua/$$h ../sdk/lua/$$h || exit 1; done && \
+	echo "test-sdk: sdk/example built with make and with CMake: identical; Lua headers match"
 
 # Compilation database for clangd. The firmware's entries come from the one
 # ESP-IDF's CMake writes on every build (Bear would need a full rebuild to see

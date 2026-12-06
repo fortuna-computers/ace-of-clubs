@@ -2,6 +2,8 @@
 
 Provisional choices made in code or tests, waiting for a decision.
 
+- **I2C details (task 10.1).** `ace_i2c_scan` lists the kernel's own devices too (0x68), only transfers to them are refused; a transfer is capped at 1024 bytes each way (EINVAL); a NACK and no device both give ENXIO; the timeout is twice the bits' time plus 50 ms; programs' buffers go straight to ESP-IDF (no copy into internal RAM). Lives in `kernel/proc/proc_ace_i2c.c`, `kernel/drivers/i2c/i2c.c`, `sdk/include/ace/i2c.h`; test `test/board/i2c.t`.
+
 - **CR LF from the terminal.** CR and LF each end a line, so a terminal that sends CR LF produces an extra empty line (same as Linux). Alternative: ignore LF right after CR. Lives in `kernel/drivers/tty/tty_ldisc.c` (`canonical_input`), test `test_cr_and_lf_both_end_a_line`.
 - **GPT cards are not read.** A GPT card shows as one non-FAT slot (type EE). (exFAT is planned: task 1.6.) Lives in `kernel/fs/fs_mbr.c`, test `test_non_fat_slots_are_skipped`.
 - **Clock prompts and CR LF.** The date/time prompts read lines in the TTY's canonical mode, so a terminal sending CR LF gives an extra empty line, which cancels the time prompt (see "CR LF from the terminal"). Lives in `kernel/clock/clock.c` (`read_answer`).

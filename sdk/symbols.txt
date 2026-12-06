@@ -248,6 +248,9 @@ ace_sd_present        proc_ace_sd_present
 ace_sd_info           proc_ace_sd_info
 ace_sd_read           proc_ace_sd_read
 ace_sd_write          proc_ace_sd_write
+# <ace/i2c.h>: machine-wide; the kernel's own devices refused (proc_ace_i2c.c)
+ace_i2c_transfer      proc_ace_i2c_transfer
+ace_i2c_scan          proc_ace_i2c_scan
 # <ace/gpu.h>: the rest waits for the card's protocol module (9.0.1)
 ace_gpu_terminal_mode proc_ace_gpu_terminal_mode
 # <ace/config.h>: settings, /rom/etc then /sd/etc (task 7.1, kernel/config.h)

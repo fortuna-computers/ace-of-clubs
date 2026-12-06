@@ -61,7 +61,7 @@ Maybe, later:
 - [ ] 9.5 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin).
 
 ### 10. I2C API (anytime after 2)
-- [ ] 10.1 The DS1307 already shares the bus (GPIO 8/9): programs need a shared, locked bus. Plan and `ace_i2c_*` interface: `drivers.md` "I2C bus" (decided 2026-12-06). A first draft was written and rolled back, never built (parallel work on 6.4).
+- [x] 10.1 The DS1307 already shares the bus (GPIO 8/9): programs need a shared, locked bus. Done 2026-12-06: `drivers/i2c`, `<ace/i2c.h>`, the `i2c` command (`drivers.md` "I2C bus driver").
 - [ ] 10.2 Maybe broader "external I/O": GPIO + I2C (+ SPI?) on an expansion header.
 
 ### 11. Audio (when the kit arrives)

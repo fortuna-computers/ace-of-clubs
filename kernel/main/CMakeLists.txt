@@ -14,7 +14,7 @@
 #   esp_driver_sdspi               file system: FAT on the SD card over SPI
 #   esp_driver_spi                 Fortuna Graphics Card (SPI master)
 #   esp_driver_i2s                 audio DAC
-#   esp_driver_i2c                 real-time clock, external I/O
+#   esp_driver_i2c                 I2C bus: real-time clock, programs
 #   esp_driver_gpio                chip selects, interrupts
 #   esp_driver_uart                serial terminal / kshell
 #   esp_driver_usb_serial_jtag     debug input on the USB port (TTY_USB_INPUT)
@@ -30,6 +30,7 @@ idf_component_register(SRC_DIRS "."
                                 "../config"
                                 "../drivers/ds1307"
                                 "../drivers/gpu"
+                                "../drivers/i2c"
                                 "../drivers/sd"
                                 "../drivers/tty"
                                 "../file"

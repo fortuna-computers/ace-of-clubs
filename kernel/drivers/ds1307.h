@@ -11,9 +11,12 @@
 
 #include "esp_err.h"
 
-// Set up the I2C bus (SDA GPIO 8, SCL GPIO 9) and check that the chip
-// answers at address 0x68. Call once at boot. ESP_ERR_NOT_FOUND if no chip
-// answers.
+// The chip's I2C address. The kernel owns it: programs may not use it
+// (<ace/i2c.h>), so the clock changes only through clock_set().
+#define DS1307_I2C_ADDRESS 0x68
+
+// Check that the chip answers on the I2C bus (i2c_init() first). Call once
+// at boot. ESP_ERR_NOT_FOUND if no chip answers.
 esp_err_t ds1307_init(void);
 
 // Read the chip's date and time into t (tm_year, tm_mon, tm_mday, tm_hour,

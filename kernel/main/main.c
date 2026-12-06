@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "drivers/ds1307.h"
+#include "drivers/i2c.h"
 #include "drivers/gpu.h"
 #include "drivers/sd.h"
 #include "drivers/tty.h"
@@ -50,6 +51,8 @@ void app_main(void)
 
     // The real-time clock sets the system clock; if it was never set (a new
     // chip, or a dead coin cell), ask for the date and time now.
+    if (i2c_init() != ESP_OK)
+        say(tty, "I2C bus setup failed (see the debug console)\n");
     if (ds1307_init() != ESP_OK) {
         say(tty, "Real-time clock not found (see the debug console)\n");
     } else {

@@ -216,6 +216,17 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   `/rom/etc` (it ships with none: the merge order is in the host tests);
   a power cut mid-write.
 
+### `i2c.t`: I2C bus (14)
+- The `i2c` command over `<ace/i2c.h>`: `scan` finds only the DS1307 (68);
+  reads and writes to 0x68 refused (EACCES); an empty address (0x40) gives
+  ENXIO for reads, writes, register reads, at 10 and 400 kHz; reserved
+  addresses (0x00, 0x78) EINVAL; bad speed, count, byte, address refused
+  by the command (exit 2). The clock set to its own time through Lua
+  (`clock_settime`, a DS1307 write on the shared bus) and read back.
+- Left out: a successful program transfer (no device besides the kernel's
+  clock), a scan with more than one device, clock stretching (ETIMEDOUT),
+  two programs on the bus at once.
+
 ### `lua.t`: Lua 5.5.1 (~30)
 - Version, arithmetic and integer/float types, strings and `string.format`,
   tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's

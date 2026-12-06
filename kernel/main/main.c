@@ -79,12 +79,8 @@ void app_main(void)
         say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
 
     proc_init();
-    if (kshell_init() != ESP_OK) {
-        // kshell needs little but the TTY: run it here, without processes.
+    if (kshell_init() != ESP_OK)
         say(tty, "kshell could not be set up (see the debug console)\n");
-        kshell_run(tty);
-        return;
-    }
 
     // init (/rom/init) is process 1: it starts the shell. Without it, the
     // computer is still usable from kshell.

@@ -2,61 +2,48 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-- kshell is built into the kernel and is the first thing built.
-- It starts as a simple monitor (e.g. showing memory) and grows into a tool for inspecting the kernel (e.g. listing processes).
-- It works from any [terminal](terminal.md) and keeps working if the shell or GUI crash.
-- The computer boots to `sh` (through `init`); kshell is entered on demand (BOOT button, or sh's `kshell`) on its own virtual TTY.
+- kshell is built into the kernel: a monitor that freezes the computer while it runs.
+- It talks to the serial terminal (UART0) itself, without the [terminal](terminal.md) layer, so it keeps working when the shell or the TTY have failed.
+- The computer boots to `sh` (through `init`); kshell is entered on demand (BOOT button, sh's `kshell`, `ace_kshell()`), and its `exit` lets everything go on.
 
 Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 
 ## Direction
 
-kshell is frozen (DECISIONS 2026-12-05): bug fixes and only the small hooks other tasks need. Quoting, PATH, redirection and new commands go to the userland [shell](../apps/shell.md) (milestone 3), which takes the terminal at boot (task 3.8, done); kshell's file commands move to coreutils (3.6). After that kshell is rewritten as a small low-level monitor for debugging and emergencies, depending on as little as possible (milestone 13).
+kshell is an emergency shell, a kernel debugger and a home for temporary feature tests (task 13.1, DECISIONS "kshell rewrite"). The everyday shell is `sh`; kshell stays small and depends on as little as possible. It is not a process and starts no programs.
 
-## Rewrite (task 13.1, planned, not started)
+## Implementation (`kernel/kshell/`)
 
-Agreed 2026-12-06 (DECISIONS "kshell rewrite"). What follows replaces the Implementation section below once built.
+**Interface** (`kshell.h`): `kshell_init()` at boot (the kshell task, the hogs, the BOOT button) and `kshell_enter()` (programs' `ace_kshell()`, sh's `kshell`; the BOOT button ISR notifies the task directly). A request while kshell runs is dropped.
 
-**Purpose.** (1) An emergency shell to recover from problems; (2) a debugger that reads and changes anything in the kernel; (3) a home for temporary feature tests. It is not a process, starts no processes, and while it runs the computer is frozen; on `exit` everything goes on exactly where it stopped.
+**Freezing by starvation** (`kshell_freeze.c`). kshell is a kernel task at `configMAX_PRIORITIES-1` (24), pinned to core 0, created at boot with a static 8 KB stack (entering needs no memory; ~4 KB stay free). On a request it wakes two hog tasks (`kshell_hog0`/`1`, priority 23, one pinned per core, static stacks) that spin while `frozen` is set: no other task gets CPU time and none is suspended or touched, so on exit each goes on where it stopped (a `sleep` that ran out meanwhile ends at once; nothing catches up). kshell waits until the other core's hog spins; its own core's hog runs only when kshell blocks.
+- Interrupts keep running (SD, the graphics card's SPI, I2C, the USB console).
+- Locks held by frozen tasks: when kshell blocks on one, priority inheritance lifts the holder above the hogs until it lets go (tested: `ls` on the card while `tee` writes there). If the holder is itself wedged, the command hangs (OPEN_QUESTIONS).
+- The task watchdog's idle check is off while frozen (`esp_task_wdt_reconfigure`, `idle_core_mask` 0) and back on (from `CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0/1`) on exit.
+- Session order: hogs on, watchdog idle check off, console taken, `gpu_terminal_mode()`, alternate screen on, banner and commands; then alternate screen off, console given back, hogs off, watchdog on, stale requests dropped, deferred kills.
+- **Deferred kills.** A process's tasks must run to stop, so `kill` only records the pid; `kshell_apply_kills()` calls `proc_kill(pid, 137)` for each once the world runs again. A busy process (no terminal or pipe I/O) is stopped by force after proc's 2 s wait; kshell takes new requests meanwhile.
 
-**Freezing by starvation.** kshell is a kernel task at the top priority (`configMAX_PRIORITIES-1`), pinned to core 0, created at boot with a static stack (entering needs no memory). On entry it wakes two "hog" tasks, one pinned per core, that spin one priority below it: no other task gets CPU time, and no task's state is touched (no `vTaskSuspend`, so no early wake-ups on resume). Interrupts keep running, so the SD card, the graphics card's SPI and I2C still work. On `exit` the hogs block again; timeouts that expired meanwhile fire then.
-- Locks held by a frozen task resolve themselves: when kshell blocks on a mutex, FreeRTOS priority inheritance lifts the holder to kshell's priority until it releases it, so file and card commands don't deadlock. While kshell is blocked like this, the core-0 hog keeps everything else frozen.
-- The idle tasks starve, so on entry kshell turns the task watchdog's idle check off (`esp_task_wdt_reconfigure`, `idle_core_mask = 0`) and restores it on exit.
-- kshell never sleeps while waiting for keys (that would let lower tasks run): it spins on the console.
-- Known limit: if the lock holder is itself wedged (stuck in a driver for ever), the command that needs that lock hangs; a reset is the way out (OPEN_QUESTIONS).
+**Polled console** (`kshell_con.c`). No TTY and no UART driver calls (the driver's reader is frozen). `kshell_con_start()` turns UART0's RX interrupt off (`uart_disable_rx_intr`; what sh had not read stays in the driver's buffer) and writes UART0's FIFO directly (`hal/uart_ll.h`, spinning while it is full); `kshell_con_stop()` waits for the FIFO to drain and turns the interrupt back on. Input: UART0's RX FIFO, then the debug USB driver's ring buffer without waiting (`usb_serial_jtag_read_bytes(..., 0)`, `CONFIG_TTY_USB_INPUT`), so `kshell-drive.sh` works. Waiting for a key spins.
+- Calls: `kshell_write` (`\n` → `\r\n`), `kshell_print`, `kshell_getc`/`kshell_getc_timeout`, `kshell_interrupted` (Ctrl-C between lines of long output; other keys read there are dropped), `kshell_con_size`.
+- An ESC is followed by the rest of its sequence (20 ms per byte at most) and handed out one byte per call, so keys arrive whole. Size reports (`ESC[8;R;Ct`, `kshell_parse_size_report`) are taken out and update the size; entry starts from the TTY's last known size and asks the terminal (`ESC[18t`).
+- Mirror: what kshell writes and reads is logged on the debug console as `kshell: con > "..."` / `con < "..."` lines (input gathered, flushed before waiting and with each output line).
 
-**Entry and exit.** `kshell.h` keeps `kshell_init()` (boot: kshell task, hogs, BOOT button) and `kshell_enter()` (`ace_kshell()`, sh's `kshell`, the BOOT button ISR all notify the kshell task; a request while frozen does nothing). `kshell_run(tty)` and the `tty.h` include go away. Entry order: hogs on, watchdog idle check off, UART RX interrupt off, `gpu_terminal_mode()`, alternate screen on (`ESC[?1049h`), banner, command loop. Exit reverses it, then runs the deferred actions.
+**Session** (`kshell.c`, `kshell_session()`): banner, then lines from `kshell_line.c` (fed by `kshell_getc`) run through the command table until `exit`. Unknown words: `NAME: no such command (try help)`. History and current directory stay between sessions.
 
-**Deferred actions.** A process's tasks must run to end, so `kill PID` only records the pid while frozen (`ps` marks it as to be killed); right after the world resumes kshell calls `proc_kill(pid, 137)` for each.
+**Commands.** A table (name, help section, handler, help text) in `kshell.c`; `help` is generated from it and from the section table (files, disk, memory, process, graphics, system, test). Adding a command = one handler + one table row. Handlers take `(argc, argv)`.
+- `kshell_files.c`: file and card commands with plain libc on VFS paths (kshell is a kernel task: the ESP-IDF VFS directly, not the per-process fd layer), `fs.h` only to mount, eject, format. kshell's current directory is its own (starts at `/`); paths through `path_resolve`.
+- `kshell_proc.c`: `ps`, deferred `kill`, `kshell_apply_kills`. `kshell_sys.c`: `heap`, `tasks`. `kshell_gpu.c`: `gpu`. `kshell_mem.c`: the region table and MMU lookups behind `ram`/`wram`/`mmap`.
+- Pure C, host-tested (`make test`): `kshell_line.c`, `kshell_parse.c` (words, hex, ranges, size reports, `date`'s arguments), `kshell_format.c`, `kshell_banner.c`, `kshell_edbuf.c`.
 
-**Polled console (`kshell_con.c`).** No TTY and no UART driver calls: the UART driver's read lock is held by the frozen `tty_uart_rx` task. Entry turns off UART0's RX interrupt (`uart_disable_rx_intr`) and kshell reads and writes the UART FIFO through `hal/uart_ll.h`; exit turns the interrupt back on, so whatever sh had not read yet stays in the driver's ring buffer. Debug-USB input (for `kshell-drive.sh`) is read without waiting from the USB-Serial-JTAG driver's ring buffer (`usb_serial_jtag_read_bytes(..., 0)`); output is mirrored to the debug console in the `ttyN >` format the script reads. Calls: write (`\n` → `\r\n`), printf, read a key, poll for Ctrl-C, and the terminal size (asks with `ESC[18t`, parses `ESC[8;R;Ct`). The `tty_t *tty` parameter of every command goes away.
+**`edit FILE`** (`kshell_edit.c` over `kshell_edbuf.c`). A nano-like full-screen editor: text rows above, a reverse-video status line below (path, `(changed)`, line L/N, column, key help; messages replace it until the next key). Keys: arrows, Home/End (`ESC[H`/`F`, `ESC[1~`/`4~`, `7~`/`8~`), PgUp/PgDn (a screenful less one line), typing (UTF-8 through `utf8_feed`), Tab, Backspace (joins lines), Delete, Enter (CR, LF or CR LF), Ctrl-S save, Ctrl-Q quit (asks `Quit without saving? (y/N)` when the text changed). No search, no cut/paste. Long lines: all rows scroll sideways together by half a screen when the cursor leaves the view.
+- The buffer is one 64 KB array (malloc'd on open: the heap lock is a spinlock, never held by a frozen task) with the cursor as an offset; edits `memmove`. Bigger files are refused; a missing file opens empty (`New file`) and is created on save. Columns: a UTF-8 character is one cell, Tab runs to the next multiple of 8, other control bytes show as `?`. Up/Down keep a goal column.
+- Redraw: only the cursor's row and the status line per key; from the cursor's row down when the line count changes; everything when the view scrolls or the terminal size changes. Needs at least 3x20.
 
-**TTY_KSHELL removed.** Nothing else writes while kshell is up, so the virtual TTY, `tty_show`/`tty_is_shown`/`tty_wait_shown`, the show lock and the hidden-write waits in `tty.c` and `file_tty.c` go: one TTY again. `ace_tty_is_shown()` stays in the ABI and always returns 1.
+**`test` section** (`kshell_test.h`): one `kshell_test_NAME.c` and one table row per temporary feature test; removing a test is deleting both. Empty now.
 
-**Commands.**
-- Kept: memory/debug `ram wram mmap heap tasks`; processes `ps kill` (kill deferred, above); card rescue `mount eject part sd sdr format`; files, read and write: `ls cat catb cd pwd mkdir rm rmdir cp mv write`; `gpu`; `date`; `help`; `exit`.
-- `date` can't use `clock_ask()` (it reads a TTY): it becomes `date` (show) and `date YYYY-MM-DD HH:MM[:SS]` (set, through `clock_set()`), provisional (OPEN_QUESTIONS).
-- Dropped: running programs (`kshell_run_program`, jobs, `&`). kshell's current directory is its own; no `proc_chdir`.
-- New: `edit FILE`, a small nano-like full-screen editor (`kshell_edit.c`): arrows, Home/End, PgUp/PgDn, typing, Backspace, Delete, Enter, Ctrl-S save, Ctrl-Q quit (asks when the text changed). No search, no cut/paste; long lines scroll sideways. Files up to 64 KB, malloc'd on open (the heap lock is a spinlock, never held by a frozen task). A pure-C buffer core, host-tested, under a thin ANSI screen layer.
-- New: a `test` help section for temporary feature tests. One `kshell_test_*.c` per test and one row in the command table; removing a test is deleting both.
+**Boot banner**: `kshell_banner.c` (pure C) draws the Ace of Clubs card with info lines beside it; `print_banner()` in `kshell.c` gathers them (version from `PROJECT_VER`, chip, flash, free/total RAM and PSRAM, build date, ESP-IDF version). Shown on every entry.
 
-**Reused as they are:** `kshell_line.c`, `kshell_parse.c`, `kshell_format.c`, `kshell_banner.c`, `kshell_mem.c`, the command and section tables with the generated `help`.
-
-**Board tests** (`test/board/test_kshell.py`): drop `test_runs_programs` and `test_hidden_tty_waits_for_kshell_to_exit`; add a freeze test (a counting program shows no output while kshell is up and goes on from where it stopped), `ls /sd` while a job writes to `/sd` (priority inheritance), an `edit` round trip, and `kill` taking effect on exit.
-
-## Implementation (`kernel/kshell/`, before the rewrite)
-
-- Interface: `kshell_init()` (boot), `kshell_enter()` (any task; programs: `ace_kshell()`), `kshell_run(tty)` (banner, then commands until `exit`).
-- Entering (`kshell_enter.c`, task 3.7): kshell is not started at boot. A launcher task (priority 5) waits for requests: `kshell_enter()` or the BOOT button (GPIO 0, falling-edge interrupt; bounces coalesce into one notification). It switches the graphics card to terminal mode (`gpu_terminal_mode`), shows `TTY_KSHELL` (`tty_show`) and spawns kshell as a process from the kernel task, so its parent is the kernel (freed when it ends; never a child of sh). kshell turns the terminal's alternate screen on (`ESC[?1049h`), runs `kshell_run`, and on `exit` turns it off and shows `TTY_UART` again. Programs on `TTY_UART` meanwhile pause at their next write (the TTY holds hidden writes back) and can be killed from kshell. A request while kshell runs does nothing.
-- Boot banner: `kshell_banner.c` (pure C, host-tested) draws the Ace of Clubs card and places info lines beside it; `print_banner()` in `kshell.c` gathers them (version from `PROJECT_VER` in `kernel/CMakeLists.txt` via `esp_app_get_description()`, chip, flash size, free/total internal RAM and PSRAM, build date and ESP-IDF version). Shown each time kshell is entered, no command.
-- Commands live in a table (name, help section, handler, help text) in `kshell.c`; `help` is generated from it and from the section table (files, disk, memory, process, graphics, system). Adding a command = one handler + one table row.
-- Any other word runs a program: `kshell_run_program` resolves it against the current directory (`hello` in `/rom`, or a path like `/rom/hello`) and calls `proc_spawn_file`. No search path; the later shell gets `PATH`. A trailing `&` runs it in the background; ended background jobs are reported before the next prompt.
-- `kshell_mem.c` is kshell's view of the address space: a table of the chip's regions (name, range, access) plus the live MMU mappings. Commands ask it before touching memory.
-- `kshell_line.c` is kshell's line editor (pure C, host-tested). kshell puts its TTY in raw mode (`tty_set_mode(tty, 0)`) and feeds every byte to `kshell_line_input()`, which echoes and returns the finished line on Enter. Keys: UTF-8 text (via `utf8.h`; Backspace erases a whole character), Backspace/DEL, Ctrl-U, Ctrl-C (drops the line, returns an empty one), Up/Down for the history (16 lines; blank lines and a repeat of the newest are skipped). Other escape sequences are dropped. Editing a recalled line makes it a new line; history entries never change. It moves out into a readline-style library when the shell needs it (DECISIONS.md, TTY structure).
-- `kshell_sys.c` holds the system inspection commands (`heap`, `tasks`).
-- Ctrl-C during kshell's own output: while kshell runs a command the TTY has no foreground pid and is in raw mode, so Ctrl-C arrives as a plain byte. `kshell_interrupted()` reads pending input without waiting, between lines (`ram`, `catb`, `ls`) or 512-byte blocks (`cat`); on Ctrl-C it prints `^C` and the command stops. Other keys read there are dropped (no type-ahead).
-- `kshell_parse.c` (word splitting, hex numbers, ranges), `kshell_format.c` (dump lines, sizes) are plain C, host-tested in `test/`. Paths are resolved against the current directory with `path_resolve` (`kernel/lib/path.c`, shared with the kernel).
-- `kshell_files.c` holds the file commands; it uses plain libc (`opendir`, `stat`, `fopen`) on VFS paths and `fs.h` only to mount, eject and format. kshell keeps its own current directory (starts at `/`) and sets its process's to match (`proc_chdir`), so the programs it starts begin there; `/` is fs's root directory, so `ls /` is a plain `opendir("/")`.
+**Board tests** (`test/board/test_kshell.py`): banner and exit, inspection commands, file commands, `ps` and deferred `kill`, the freeze (`count` prints nothing while kshell is up and goes on with the next number), card access while a job writes there, an `edit` round trip, the alternate screen, `gpu`.
 
 ### Commands
 
@@ -83,12 +70,14 @@ Agreed 2026-12-06 (DECISIONS "kshell rewrite"). What follows replaces the Implem
 | `eject [-f]` | unmount the SD card; with files open it refuses and says how many, `-f` closes them first. The current directory falls back to `/` if it was on the card |
 | `part` | the SD card's partition table: slot, type byte, start, sectors, size, and where it is mounted or why not |
 | `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
-| `ps` | the process table: pid, parent, state, PSRAM and RAM bytes, name |
-| `kill PID` | stop a process (exit 137); PID in decimal, as `ps` shows it |
+| `ps` | the process table: pid, parent, state (`to kill` after `kill`), threads, PSRAM and RAM bytes, name |
+| `kill PID` | stop a running process (exit 137) when kshell exits; until then `ps` shows it as `to kill`. PID in decimal, as `ps` shows it |
 | `tasks` | every FreeRTOS task, sorted by name: state, priority, core (or `any`), stack high-water mark (bytes free), CPU % of one core since boot. Needs `CONFIG_FREERTOS_USE_TRACE_FACILITY` and `CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS` (64-bit counter, so it doesn't wrap after 71 min) |
 | `gpu [send BYTE...\|demo\|resync\|clock KHZ]` | the graphics card link: state, raw bytes, test picture, resync, SPI clock (see [drivers](drivers.md)) |
-| `date` | show the date and time (or `The clock is not set.`), then `clock_ask()` (see [clock](clock.md)): empty line keeps the clock |
-| `help [NAME]` | list the sections and their command names; `help SECTION` shows the usage line of each command in it, `help COMMAND` just that one |
+| `date` | show the date and time (or `The clock is not set.`) |
+| `date YYYY-MM-DD HH:MM[:SS]` | set both clocks through `clock_set()` (see [clock](clock.md)); years 2000..2099, checked by `kshell_parse_datetime` |
+| `edit FILE` | the full-screen editor (below) |
+| `help [NAME]` | list the sections and their command names (`(none)` for an empty one, like `test` now); `help SECTION` shows the usage line of each command in it, `help COMMAND` just that one |
 
 - Addresses are raw CPU addresses. Numbers are always hex; `0x` is optional.
 - Every address is checked against the region table before it is touched: reading an unmapped address would panic the CPU. A bad address gives `ram: 00000000 is not readable memory (see mmap)` instead. Checks run once per 4 KiB block (regions and MMU pages are 4 KiB aligned).

@@ -1,7 +1,7 @@
 // Debug input: bytes typed on the debug console (native USB-Serial-JTAG,
-// the "USB" port) are fed to the shown TTY as if typed on the terminal. With
-// the mirror on, the TTY's replies come back on the same port, so kshell can
-// be driven from the host (automated testing) without the UART.
+// the "USB" port) are fed to the TTY as if typed on the terminal. With
+// the mirror on, the TTY's replies come back on the same port, so sh (and
+// kshell, which reads this port's buffer itself) can be driven from the host (automated testing) without the UART.
 // CONFIG_TTY_USB_INPUT turns it on.
 #include "tty_backend.h"
 
@@ -42,6 +42,6 @@ esp_err_t tty_usb_input_start(void)
         ESP_LOGE(TAG, "cannot create the RX task");
         return ESP_ERR_NO_MEM;
     }
-    ESP_LOGI(TAG, "debug USB input goes to the shown TTY");
+    ESP_LOGI(TAG, "debug USB input goes to the TTY");
     return ESP_OK;
 }

@@ -33,7 +33,7 @@ DECISIONS 2026-12-06 "poll and select". Code: `kernel/file/file_poll.c` (pollers
 - **Kills and timeouts.** The sleep is at most 100 ms; then the poller unregisters (before the check, which may end the thread, so no dead task stays listed) and calls `proc_io_check`, so Ctrl-C and `kill` reach a process in `poll` as in a read. Timeouts round up to ticks plus one (a wait that starts mid-tick ends up to a tick early). If all 64 slots are taken, a poller falls back to 10 ms steps (logged once).
 - **select** is `poll` on the fds its sets name: a set fd that is not open is `EBADF` (fds past the 16-entry table never are, so its array on the caller's stack has 16 entries); a hung-up pipe counts as readable, an error as readable and writable; the sets are rewritten; `timeout` is left as it was.
 - Sockets (8.8) add a `poll` op to their kind; lwIP has to nudge the pollers too (its event callback, or a short step): decided there.
-- When kshell's rewrite (13.1) removes `tty_is_shown`, a terminal is always `POLLOUT`.
+- A terminal is always `POLLOUT` (no hidden TTY since 13.1).
 
 ## Directory fds
 

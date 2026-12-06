@@ -7,7 +7,7 @@
 #include "drivers/gpu.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "kshell_files.h"
+#include "kshell_con.h"
 #include "kshell_parse.h"
 
 #define BYTES_PER_LINE 16
@@ -64,19 +64,19 @@ static void put_text(cmd_buf_t *b, int x, int y, uint8_t color, const char *text
         put8(b, (uint8_t)text[i]);
 }
 
-static bool send_or_say(tty_t *tty, const cmd_buf_t *b, const char *what)
+static bool send_or_say(const cmd_buf_t *b, const char *what)
 {
     esp_err_t err = gpu_transfer(b->bytes, NULL, b->len);
     if (err == ESP_OK)
         return true;
-    kshell_print(tty, "gpu: %s failed: %s\n", what,
+    kshell_print("gpu: %s failed: %s\n", what,
                  err == ESP_ERR_TIMEOUT ? "card stayed busy (is it connected?)"
                                         : esp_err_to_name(err));
     return false;
 }
 
 // Switch to graphics, draw a simple picture, hold it, switch back.
-static void demo(tty_t *tty)
+static void demo(void)
 {
     cmd_buf_t b = { .len = 0 };
     put8(&b, OP_MODE);
@@ -93,104 +93,104 @@ static void demo(tty_t *tty)
     put16(&b, 40); put16(&b, 205); put16(&b, 280); put16(&b, 205);
     put8(&b, YELLOW);
     put_text(&b, 118, 180, WHITE, "Ace of Clubs");   // 12 chars x 7 px, centered
-    if (!send_or_say(tty, &b, "drawing"))
+    if (!send_or_say(&b, "drawing"))
         return;
 
-    kshell_print(tty, "Drawing shown; back to terminal mode in %d s.\n", DEMO_SECONDS);
+    kshell_print("Drawing shown; back to terminal mode in %d s.\n", DEMO_SECONDS);
     vTaskDelay(pdMS_TO_TICKS(DEMO_SECONDS * 1000));
 
     b.len = 0;
     put8(&b, OP_MODE);
     put8(&b, MODE_TERMINAL);
-    if (send_or_say(tty, &b, "return to terminal mode"))
-        kshell_print(tty, "Back in terminal mode.\n");
+    if (send_or_say(&b, "return to terminal mode"))
+        kshell_print("Back in terminal mode.\n");
 }
 
-static void show_state(tty_t *tty)
+static void show_state(void)
 {
-    kshell_print(tty, "Link:   SPI2, mode 3, %lu kHz\n", (unsigned long)gpu_clock());
-    kshell_print(tty, "IRQ:    %s\n", gpu_irq() ? "low (events waiting)" : "high (no events)");
-    kshell_print(tty, "BUSY:   %s\n", gpu_busy() ? "high (busy, or no card)" : "low (ready)");
+    kshell_print("Link:   SPI2, mode 3, %lu kHz\n", (unsigned long)gpu_clock());
+    kshell_print("IRQ:    %s\n", gpu_irq() ? "low (events waiting)" : "high (no events)");
+    kshell_print("BUSY:   %s\n", gpu_busy() ? "high (busy, or no card)" : "low (ready)");
 }
 
 // Print bytes in hex, BYTES_PER_LINE to a line.
-static void print_bytes(tty_t *tty, const uint8_t *bytes, size_t n)
+static void print_bytes(const uint8_t *bytes, size_t n)
 {
     for (size_t start = 0; start < n; start += BYTES_PER_LINE) {
         char line[BYTES_PER_LINE * 3 + 2];
         size_t len = 0;
         for (size_t i = start; i < n && i < start + BYTES_PER_LINE; i++)
             len += (size_t)snprintf(line + len, sizeof line - len, " %02X", bytes[i]);
-        kshell_print(tty, "%s\n", line);
+        kshell_print("%s\n", line);
     }
 }
 
-static void send(tty_t *tty, int count, char **words)
+static void send(int count, char **words)
 {
     uint8_t out[64], in[64];
     if (count == 0 || count > (int)sizeof out) {
-        kshell_print(tty, "usage: gpu send BYTE...  (1 to %u hex bytes)\n", (unsigned)sizeof out);
+        kshell_print("usage: gpu send BYTE...  (1 to %u hex bytes)\n", (unsigned)sizeof out);
         return;
     }
     for (int i = 0; i < count; i++) {
         uint32_t value;
         if (!kshell_parse_hex(words[i], &value) || value > 0xFF) {
-            kshell_print(tty, "gpu: %s: bad byte (expected hex 0..FF)\n", words[i]);
+            kshell_print("gpu: %s: bad byte (expected hex 0..FF)\n", words[i]);
             return;
         }
         out[i] = (uint8_t)value;
     }
     esp_err_t err = gpu_transfer(out, in, (size_t)count);
     if (err == ESP_ERR_TIMEOUT) {
-        kshell_print(tty, "gpu: card stayed busy (is it connected?)\n");
+        kshell_print("gpu: card stayed busy (is it connected?)\n");
         return;
     }
     if (err != ESP_OK) {
-        kshell_print(tty, "gpu: transfer failed: %s\n", esp_err_to_name(err));
+        kshell_print("gpu: transfer failed: %s\n", esp_err_to_name(err));
         return;
     }
-    kshell_print(tty, "Received:\n");
-    print_bytes(tty, in, (size_t)count);
+    kshell_print("Received:\n");
+    print_bytes(in, (size_t)count);
 }
 
-static void set_clock(tty_t *tty, const char *text)
+static void set_clock(const char *text)
 {
     char *end;
     unsigned long khz = strtoul(text, &end, 10);
     if (*text == '\0' || *end != '\0') {
-        kshell_print(tty, "gpu: %s: bad clock (expected kHz in decimal, e.g. 1200)\n", text);
+        kshell_print("gpu: %s: bad clock (expected kHz in decimal, e.g. 1200)\n", text);
         return;
     }
     esp_err_t err = gpu_set_clock((uint32_t)khz);
     if (err == ESP_ERR_INVALID_ARG) {
-        kshell_print(tty, "gpu: %s kHz: out of range (100..80000)\n", text);
+        kshell_print("gpu: %s kHz: out of range (100..80000)\n", text);
         return;
     }
     if (err != ESP_OK) {
-        kshell_print(tty, "gpu: clock change failed: %s\n", esp_err_to_name(err));
+        kshell_print("gpu: clock change failed: %s\n", esp_err_to_name(err));
         return;
     }
-    kshell_print(tty, "Clock: %lu kHz\n", (unsigned long)gpu_clock());
+    kshell_print("Clock: %lu kHz\n", (unsigned long)gpu_clock());
 }
 
-void kshell_cmd_gpu(tty_t *tty, int argc, char **argv)
+void kshell_cmd_gpu(int argc, char **argv)
 {
     if (gpu_clock() == 0) {
-        kshell_print(tty, "gpu: link not set up (see the debug console)\n");
+        kshell_print("gpu: link not set up (see the debug console)\n");
         return;
     }
     if (argc == 1) {
-        show_state(tty);
+        show_state();
     } else if (strcmp(argv[1], "send") == 0) {
-        send(tty, argc - 2, argv + 2);
+        send(argc - 2, argv + 2);
     } else if (strcmp(argv[1], "demo") == 0 && argc == 2) {
-        demo(tty);
+        demo();
     } else if (strcmp(argv[1], "resync") == 0 && argc == 2) {
         gpu_resync();
-        kshell_print(tty, "Resync pulse sent.\n");
+        kshell_print("Resync pulse sent.\n");
     } else if (strcmp(argv[1], "clock") == 0 && argc == 3) {
-        set_clock(tty, argv[2]);
+        set_clock(argv[2]);
     } else {
-        kshell_print(tty, "usage: gpu [send BYTE... | demo | resync | clock KHZ]\n");
+        kshell_print("usage: gpu [send BYTE... | demo | resync | clock KHZ]\n");
     }
 }

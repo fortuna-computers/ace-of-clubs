@@ -83,3 +83,6 @@ What the shell (3) needs from the kernel.
 
 ### 7. Config storage → needed by 8 and 9.5
 - [x] 7.1 One place for settings (timezone, boot-to-GUI; Wi-Fi credentials stay in ESP-IDF's NVS): `/rom/etc/system.conf` under `/sd/etc/system.conf`, `ace_config_*`, `config` command, Lua `ace.config_*` (DECISIONS 2026-12-06, `modules/kernel/config.md`).
+
+### 13. kshell rewrite → needs 3.6, 3.7, 3.8
+- [x] 13.1 Rewrite kshell as a stop-the-world kernel monitor for emergencies, debugging and temporary feature tests: a top-priority kernel task (not a process) that freezes every other task by starvation and resumes them exactly on exit; its own polled UART console (no TTY; TTY_KSHELL removed); memory, tasks, heap, ps/kill, card rescue, file commands, gpu, date, a small `edit` editor and a `test` section; runs no programs. 9.5's button enters it. Done 2026-12-06: `.claude/modules/kernel/kshell.md`.

@@ -1,5 +1,6 @@
-"""kshell, entered from sh's `kshell` built-in: inspection, files, programs,
-the hidden TTY waiting, `exit` back to sh."""
+"""kshell, entered from sh's `kshell` built-in: inspection, files, the
+editor, the freeze (nothing else runs while kshell is up), kill on exit,
+`exit` back to sh."""
 
 import re
 import time
@@ -7,6 +8,7 @@ import time
 from run import Skip, TestFailure, WORKDIR
 
 KPROMPT = r"\r?\n?[^\r\n]*> $"
+NUMBER = r"(?m)(?:^|\$ (?:\x1b\[K)?)(\d)\r?$"   # a line of count's output, maybe after sh's prompt
 
 
 def enter(b):
@@ -50,7 +52,8 @@ def test_inspection_commands(b):
         for command, pattern in [("ram 3fc9fbc0", r"[0-9a-f]{2}"), ("heap", r"\d"), ("tasks", r"(?i)kshell"),
                                  ("ps", r"\binit\b"), ("ps", r"\bsh\b"), ("part", r"Slot +Type"),
                                  ("sd", r"\d"), ("mount", r"/rom"), ("help", r"Commands by section"),
-                                 ("mmap", r"\w"), ("pwd", r"/")]:
+                                 ("mmap", r"\w"), ("pwd", r"/"),
+                                 ("date", r"\d{4}-\d\d-\d\d|not set")]:
             out = "\n".join(k(b, command))
             assert re.search(pattern, out), f"{command}: no {pattern!r} in:\n{out}"
             assert "no such command" not in out.lower(), f"{command}: {out}"
@@ -93,17 +96,6 @@ def test_file_commands(b):
     assert out == ["first line", "second", "kf.txt"], out
 
 
-def test_runs_programs(b):
-    enter(b)
-    try:
-        out = k(b, "/rom/tests/hello")
-        assert "Hello, world!" in out, out
-        out = k(b, "/rom/tests/count 2", timeout=5)
-        assert out[-2:] == ["1", "2"], out
-    finally:
-        leave(b)
-
-
 def test_ps_and_kill_a_job_from_sh(b):
     b.run("/rom/tests/count 60 > /dev/null &")
     enter(b)
@@ -112,30 +104,99 @@ def test_ps_and_kill_a_job_from_sh(b):
         rows = [l for l in ps if "count" in l]
         assert rows, "count not in ps:\n" + "\n".join(ps)
         pid = re.search(r"\d+", rows[0]).group(0)
-        k(b, f"kill {pid}")
-        time.sleep(0.5)
+        out = k(b, f"kill {pid}")
+        assert any("when kshell exits" in l for l in out), out
+        # Nothing runs while kshell is up: the kill waits for exit.
         ps = k(b, "ps")
-        # Killed; sh reaps it once kshell gives the terminal back.
-        assert all("killed" in l for l in ps if "count" in l), "\n".join(ps)
+        assert all("to kill" in l for l in ps if "count" in l), "\n".join(ps)
+        assert "no such running process" in "\n".join(k(b, "kill 99")), "kill of a bad pid"
     finally:
         start = b.uart.size()
-        leave(b)   # sh reaps the job and prints its notice before the next prompt
+        leave(b)   # the kill happens; sh reaps the job before the next prompt
     assert re.search(r"\[\d+\] (killed|exit)", b.output_since(start)), b.output_since(start)
 
 
-def test_hidden_tty_waits_for_kshell_to_exit(b):
-    # A background job's terminal writes wait while kshell is on the screen.
-    b.run("sh -c 'sleep 1; echo LATE-OUTPUT' &")
-    seen = enter(b)
+def test_freeze_stops_programs_and_they_go_on(b):
+    # count prints one number a second. While kshell is up it prints none,
+    # and after exit it goes on from the next number, with no catching up.
     start = b.uart.size()
-    time.sleep(2.5)
-    during = b.output_since(start)
-    assert "LATE-OUTPUT" not in seen + during, "the hidden TTY wrote while kshell was shown"
-    start = b.uart.size()
+    b.send("/rom/tests/count 9 &\r")
+    b.wait_for(NUMBER.replace(r"(\d)", "2"), 5, start=start)
+    enter(b)
+    frozen_at = b.uart.size()
+    time.sleep(3)
+    during = b.output_since(frozen_at)
+    assert not re.search(NUMBER, during), f"count printed while frozen:\n{during}"
+    left_at = b.uart.size()
     b.send("exit\r")
-    b.wait_for(r"LATE-OUTPUT", 5, start=start)
-    b.quiet(0.3)
+    b.wait_for(NUMBER.replace(r"(\d)", "9"), 12, start=left_at)
+    b.quiet(0.5)
+    numbers = [int(n) for n in re.findall(NUMBER, b.output_since(start))]
+    assert numbers == list(range(1, 10)), numbers
     b.sync()
+
+
+def test_files_on_the_card_while_a_job_writes_there(b):
+    # A frozen task may hold the card's lock; priority inheritance lets it
+    # finish, so kshell's ls does not hang. tee does the writing; killing
+    # seq (stopped cleanly at its pipe write) ends it.
+    b.run("seq 100000000 | tee seq.txt > /dev/null &")
+    time.sleep(1)
+    enter(b)
+    try:
+        for _ in range(3):
+            listing = "\n".join(k(b, f"ls {WORKDIR}"))
+            assert "seq.txt" in listing, listing
+        ps = k(b, "ps")
+        rows = [l for l in ps if l.endswith(" seq")]
+        assert rows, "seq not in ps:\n" + "\n".join(ps)
+        pid = re.search(r"\d+", rows[0]).group(0)
+        k(b, f"kill {pid}")
+    finally:
+        leave(b)
+    b.run("rm seq.txt")
+
+
+def test_edit_round_trip(b):
+    enter(b)
+    try:
+        k(b, f"cd {WORKDIR}")
+        start = b.uart.size()
+        b.send("edit ed.txt\r")
+        b.wait_for(r"New file", 5, start=start)
+        b.send("hello\rworld\r")
+        time.sleep(0.3)
+        b.send("\x13")           # Ctrl-S
+        b.wait_for(r"Saved 12 bytes", 5, start=start)
+        quit_at = b.uart.size()
+        b.send("\x11")           # Ctrl-Q
+        b.wait_for(KPROMPT, 5, start=quit_at)
+        b.quiet(0.3)
+        assert k(b, "cat ed.txt") == ["hello", "world"], k(b, "cat ed.txt")
+
+        # Change it: down a line, to its end, type; Ctrl-Q asks, n stays.
+        start = b.uart.size()
+        b.send("edit ed.txt\r")
+        b.wait_for(r"line 1/3", 5, start=start)
+        b.send("\x1b[B")
+        time.sleep(0.1)
+        b.send("\x1b[F")
+        time.sleep(0.1)
+        b.send("!")
+        time.sleep(0.2)
+        b.send("\x11")
+        b.wait_for(r"Quit without saving\? \(y/N\)", 5, start=start)
+        b.send("n")
+        time.sleep(0.2)
+        b.send("\x13")
+        b.wait_for(r"Saved 13 bytes", 5, start=start)
+        quit_at = b.uart.size()
+        b.send("\x11")
+        b.wait_for(KPROMPT, 5, start=quit_at)
+        b.quiet(0.3)
+        assert k(b, "cat ed.txt") == ["hello", "world!"], k(b, "cat ed.txt")
+    finally:
+        leave(b)
 
 
 def test_alternate_screen(b):

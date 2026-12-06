@@ -8,8 +8,8 @@
 # (default 1) before the next one. An empty COMMAND just presses Enter.
 # A COMMAND ending in Ctrl-D ($'\x04') is sent without Enter.
 # The full debug log goes to LOG (default: a temporary file, removed).
-# Prints the mirror lines of every TTY (tty1 is kshell's), TTY switches
-# and the proc log lines.
+# Prints the mirror lines of the TTY (tty0) and of kshell's console
+# ("con"), kshell's enter/leave lines and the proc log lines.
 #
 # Example:  tools/kshell-drive.sh "count 3@4" "ps"
 set -eu
@@ -54,4 +54,4 @@ sleep 1
 kill "$reader" 2>/dev/null || true
 
 # Drop the ANSI colors of ESP-IDF's log lines.
-sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -a -E 'tty[0-9] [<>]|tty[0-9] shown|proc:' || true
+sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -a -E 'tty[0-9] [<>]|con [<>]|kshell: (entered|left)|proc:' || true

@@ -30,16 +30,8 @@ static ssize_t tty_file_read(file_t *f, void *buf, size_t len)
     }
 }
 
-// A hidden TTY (tty_show) holds writes back; wait in steps, like a read,
-// so a process asked to stop while kshell has the screen is noticed.
 static ssize_t tty_file_write(file_t *f, const void *buf, size_t len)
 {
-    for (;;) {
-        if (!file_wait_go_on())
-            return (ssize_t)len;
-        if (tty_wait_shown(f->u.tty, READ_POLL))
-            break;
-    }
     tty_write(f->u.tty, buf, len);
     return (ssize_t)len;
 }
@@ -65,14 +57,12 @@ static int tty_file_stat(file_t *f, struct stat *st)
     return 0;
 }
 
-// POLLOUT only while shown: a hidden TTY's writes wait (tty_show).
+// Writes never wait for long: always POLLOUT.
 static short tty_file_poll(file_t *f)
 {
-    short ready = 0;
+    short ready = POLLOUT;
     if (tty_readable(f->u.tty))
         ready |= POLLIN;
-    if (tty_is_shown(f->u.tty))
-        ready |= POLLOUT;
     return ready;
 }
 

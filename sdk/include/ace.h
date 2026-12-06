@@ -21,8 +21,9 @@
 // block with free(); realloc() keeps it in internal RAM.
 void *ace_malloc_fast(size_t size);
 
-// Hand the terminal to kshell, the kernel's monitor (as the BOOT button
-// does): it starts on a screen of its own, and its `exit` brings this one
-// back. Returns at once; the caller's next write to the terminal waits
-// until kshell exits. If kshell is running already, nothing happens.
+// Enter kshell, the kernel's monitor (as the BOOT button does): the
+// computer freezes, the caller with it, and kshell takes the terminal on a
+// screen of its own. Its `exit` brings this screen back and everything goes
+// on where it stopped. The caller may run on briefly before the freeze takes
+// hold. If kshell is running already, nothing happens.
 void ace_kshell(void);

@@ -135,6 +135,9 @@ test:
 	    kshell/test/test_kshell.c kshell/kshell_line.c kshell/kshell_parse.c kshell/kshell_format.c \
 	    kshell/kshell_banner.c lib/utf8.c
 	$(HOST_BUILD)/test_kshell
+	cc $(HOST_CFLAGS) -I . -I kshell -o $(HOST_BUILD)/test_edbuf \
+	    kshell/test/test_edbuf.c kshell/kshell_edbuf.c
+	$(HOST_BUILD)/test_edbuf
 	cc $(HOST_CFLAGS) -I . -o $(HOST_BUILD)/test_utf8 \
 	    lib/test/test_utf8.c lib/utf8.c
 	$(HOST_BUILD)/test_utf8

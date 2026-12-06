@@ -91,10 +91,9 @@ int proc_ace_proc_list(ace_proc_info_t *out, int max)
 
 int proc_ace_tty_is_shown(int fd)
 {
+    // kshell no longer hides the terminal: while it runs, nothing else does.
     tty_t *tty = proc_tty_at(fd, "ace_tty_is_shown");
-    if (tty == NULL)
-        return -1;
-    return tty_is_shown(tty) ? 1 : 0;
+    return tty == NULL ? -1 : 1;
 }
 
 // <ace/fs.h>

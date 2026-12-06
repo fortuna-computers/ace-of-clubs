@@ -182,7 +182,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   blocked receiver killed (143) and its queue gone, Lua's `posix.mq_*`.
 - Left out: Ctrl-C on a blocked receive (kill takes the same path); two
   receivers on one queue; 8 KB messages; a queue held across a kshell
-  switch.
+  session.
 
 ### `poll.t`: poll and select (6)
 - `/rom/tests/polltest` ends with "0 failed" (~75 checks): pipes (empty
@@ -198,7 +198,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   process; `mq recv` on two queues and its timeout; Lua's `posix.poll`.
 - In `test_terminal.py`: a poll on stdin woken by typing; Ctrl-C ending a
   poll at once (130).
-- Left out: a hidden TTY's `POLLOUT` (kshell shown); the 64-poller
+- Left out: the 64-poller
   fallback; vi's `poll` (only through `test_vi.py` running vi at all).
 
 ### `config.t`: settings (25)
@@ -273,16 +273,20 @@ New file and save (`i`, Esc, `:wq`); `dd`; `:q!` discards; `:q` refuses with
 changes; `:%s///g`, `/` search, `x`, `u`, `G`; `o` with `3.`; `yy`, `j`,
 `p`; Ctrl-C as Esc; `:!` refused; UTF-8 text with `0x`.
 
-### `test_kshell.py`: kshell (8)
+### `test_kshell.py`: kshell (9)
 - `kshell` from sh shows the banner on the alternate screen; `exit` returns
   to sh in the same directory.
 - Its commands: `ram`, `heap`, `tasks`, `ps`, `part`, `sd`, `mount`, `help`,
-  `mmap`, `pwd`, an unknown command; files: `cd`, `write`, `cat`, `catb`,
-  `cp`, `mv`, `mkdir`, `ls`, `rmdir`, `rm` (and sh sees the result).
-- Runs programs; `ps` shows a job started in sh, and `kill` ends it (sh
-  reports it after `exit`).
-- While kshell is on the screen, a background job's output waits and appears
-  after `exit`.
+  `mmap`, `pwd`, `date`, an unknown command; files: `cd`, `write`, `cat`,
+  `catb`, `cp`, `mv`, `mkdir`, `ls`, `rmdir`, `rm` (and sh sees the result).
+- `ps` shows a job started in sh; `kill` marks it `to kill` and it ends
+  after `exit` (sh reports it); `kill` of a pid that isn't running.
+- The freeze: a background `count` prints nothing while kshell is up and
+  goes on with the next number after `exit`, with no catching up.
+- `ls` on the card three times while a job (`seq | tee`) writes there
+  (priority inheritance; no hang).
+- `edit`: a new file typed and saved, reopened, changed (Down, End, typing),
+  Ctrl-Q's question answered no, saved, quit; `cat` shows both versions.
 - `gpu` (with the card).
 
 ### `test_destructive.py`: only with `--destructive` (3)
@@ -311,5 +315,6 @@ On purpose, or not possible from the UART:
   4 open files on one partition, `xargs -P`, three busy processes at once.
 - **Known-broken features** (listed in `.claude/STATUS.md`): sh's redraw of
   lines wider than the screen, `VMIN`=0 reads.
-- **kshell's** `sdr`, `wram`, `eject`, `date` and `kill` errors (kshell is
-  frozen).
+- **kshell's** `sdr`, `wram`, `eject` and `date` errors, setting the date
+  from kshell, `edit`'s PgUp/PgDn, sideways scrolling, a file over 64 KB,
+  and a resize while editing.

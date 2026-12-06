@@ -13,13 +13,11 @@
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 
-// TTY numbers. Both are virtual terminals on the one serial terminal, UART0
-// (the DevKit's "UART" port), like Linux's Alt-F1/F2 consoles: the UART shows
-// one at a time (tty_show). Keys go to the shown TTY; the hidden one's
-// writes wait until it is shown again.
-#define TTY_UART   0   // the everyday terminal (init, sh); shown at boot
-#define TTY_KSHELL 1   // kshell's own, shown while kshell runs
-#define TTY_COUNT  2
+// TTY numbers. One for now: the serial terminal on UART0 (the DevKit's
+// "UART" port). kshell doesn't use it: it talks to UART0 itself while the
+// computer is frozen (kshell.h).
+#define TTY_UART   0   // the everyday terminal (init, sh)
+#define TTY_COUNT  1
 
 // Mode flags for tty_set_mode().
 #define TTY_CANONICAL (1u << 0)   // line editing; read() returns whole lines
@@ -53,21 +51,8 @@ ssize_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout);
 // waiting read, it shows what is pending on the mirror (a prompt).
 bool tty_readable(tty_t *tty);
 
-// Write len bytes. '\n' is sent as "\r\n". Returns len. While tty is
-// hidden (tty_show) it waits until it is shown again.
+// Write len bytes. '\n' is sent as "\r\n". Returns len.
 size_t tty_write(tty_t *tty, const char *buf, size_t len);
-
-// Show tty on the serial terminal: typed keys go to it from now on, and its
-// writes go out. The TTY shown before keeps its input and its state (mode,
-// foreground group); its writes wait. Nothing is redrawn: what the screen
-// shows is up to the TTYs' users.
-void tty_show(tty_t *tty);
-
-// Whether tty is the one shown.
-bool tty_is_shown(tty_t *tty);
-
-// Wait until tty is shown, at most timeout ticks. Returns whether it is.
-bool tty_wait_shown(tty_t *tty, TickType_t timeout);
 
 // Change the mode (TTY_* flags). Switching canonical mode off hands any
 // half-typed line to readers as it is. ESP_ERR_INVALID_ARG on unknown flags.
@@ -104,8 +89,7 @@ typedef void (*tty_interrupt_handler_t)(int pgid);
 // Set the handler for every TTY; NULL: Ctrl-C only echoes and drops input.
 void tty_set_interrupt_handler(tty_interrupt_handler_t handler);
 
-// Called, for every TTY, after input is queued for readers and after
-// tty_show changes the TTY shown: whatever waits for a TTY to become
+// Called, for every TTY, after input is queued for readers: whatever waits for a TTY to become
 // readable or writable (poll()) looks again. It must not block or call
 // back into the TTY. The process module sets it once at boot; NULL (the
 // start): nothing is called.

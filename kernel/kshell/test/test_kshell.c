@@ -100,6 +100,46 @@ static void test_range_errors(void)
     assert(kshell_parse_range("FF..10", &s, &e) != NULL);
 }
 
+static void test_size_report(void)
+{
+    unsigned rows = 0, cols = 0;
+    const char *report = "\033[8;30;100t";
+    assert(kshell_parse_size_report(report, strlen(report), &rows, &cols));
+    assert(rows == 30 && cols == 100);
+    const char *bad[] = { "\033[8;30t", "\033[8;0;80t", "\033[8;24;80", "\033[A",
+                          "\033[8;24;80tx", "\033[9;24;80t", "\033[8;24;99999t" };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        assert(!kshell_parse_size_report(bad[i], strlen(bad[i]), &rows, &cols));
+    assert(rows == 30 && cols == 100);   // left alone
+}
+
+static void test_datetime_good(void)
+{
+    struct tm t;
+    assert(kshell_parse_datetime("2026-12-06", "14:05", &t) == NULL);
+    assert(t.tm_year == 126 && t.tm_mon == 11 && t.tm_mday == 6);
+    assert(t.tm_hour == 14 && t.tm_min == 5 && t.tm_sec == 0);
+    assert(kshell_parse_datetime("2024-2-29", "0:0:59", &t) == NULL);   // leap day
+    assert(t.tm_mon == 1 && t.tm_mday == 29 && t.tm_sec == 59);
+}
+
+static void test_datetime_bad(void)
+{
+    struct tm t;
+    const char *bad[][2] = {
+        { "2026-12", "10:00" }, { "2026/12/06", "10:00" }, { "1999-01-01", "10:00" },
+        { "2100-01-01", "10:00" }, { "2026-13-01", "10:00" }, { "2026-02-29", "10:00" },
+        { "2026-04-31", "10:00" }, { "2026-12-06", "24:00" }, { "2026-12-06", "10:60" },
+        { "2026-12-06", "10" }, { "2026-12-06", "10:00:" }, { "2026-12-06", "10:00:00x" },
+        { "", "" },
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        if (kshell_parse_datetime(bad[i][0], bad[i][1], &t) == NULL) {
+            fprintf(stderr, "accepted %s %s\n", bad[i][0], bad[i][1]);
+            assert(0);
+        }
+}
+
 static void test_hexdump_full_line(void)
 {
     char out[KSHELL_HEXDUMP_LINE];
@@ -410,6 +450,9 @@ int main(void)
     test_range_single_address_clips_at_top();
     test_range_start_end_inclusive();
     test_range_errors();
+    test_size_report();
+    test_datetime_good();
+    test_datetime_bad();
     test_hexdump_full_line();
     test_hexdump_short_line_is_padded();
     test_format_size();

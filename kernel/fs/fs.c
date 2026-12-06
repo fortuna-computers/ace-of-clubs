@@ -22,7 +22,7 @@
 
 static const char *TAG = "fs";
 
-#define MAX_OPEN_FILES 4      // per partition; each costs a FatFs FIL buffer
+#define MAX_OPEN_FILES 16     // per partition; each costs a FatFs FIL (~550 bytes)
 #define FORMAT_WORK    16384  // f_mkfs work buffer: bigger writes the FAT faster
 #define FD_DUMP_SIZE   4096   // esp_vfs_dump_fds() text: about 22 bytes per open fd
 #define FD_MAX         (FS_PARTITION_MAX * MAX_OPEN_FILES)

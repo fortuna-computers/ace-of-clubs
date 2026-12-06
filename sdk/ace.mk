@@ -44,11 +44,16 @@ ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(w
 ace_stack_flags = $(if $(ACE_STACK_SIZE),-Wl$(,)-z$(,)stack-size=$(ACE_STACK_SIZE) -Wl$(,)-z$(,)noexecstack)
 , := ,
 
+# Also the Xtensa property tables (.xt.prop, .xt.lit): only the linker and
+# debuggers use them, and they were about a third of each file. The .debug
+# file keeps them.
+ace_strip_flags := --strip-unneeded -R .xt.prop -R .xt.lit
+
 define ACE_LINK
 @mkdir -p $(@D)
 $(ACE_CC) $(ACE_CFLAGS) $(CFLAGS) $(ACE_LDFLAGS) -e main $(ace_stack_flags) $(LDFLAGS) \
     -o $@.debug $(filter-out $(ACE_DEPS),$^) $(ACE_SDK)/rodata_align.c $(LDLIBS) $(ACE_LIBGCC)
-$(ace_cross_prefix)strip --strip-unneeded -o $@.tmp $@.debug
+$(ace_cross_prefix)strip $(ace_strip_flags) -o $@.tmp $@.debug
 cmake -D NM=$(ace_cross_prefix)nm -D ELF=$@.tmp -D NAME=$(@F) -P $(ACE_SDK)/check_program.cmake
 mv $@.tmp $@
 endef
@@ -58,7 +63,7 @@ define ACE_LINK_LUA_MODULE
 $(ACE_CC) $(ACE_CFLAGS) -I $(ACE_SDK)/lua $(CFLAGS) $(ACE_LDFLAGS) \
     -Wl,--version-script=$(ACE_SDK)/lua/lua-module.map $(LDFLAGS) \
     -o $@.debug $(filter-out $(ACE_DEPS),$^) $(ACE_SDK)/rodata_align.c $(LDLIBS) $(ACE_LIBGCC)
-$(ace_cross_prefix)strip --strip-unneeded -o $@.tmp $@.debug
+$(ace_cross_prefix)strip $(ace_strip_flags) -o $@.tmp $@.debug
 cmake -D NM=$(ace_cross_prefix)nm -D ELF=$@.tmp -D NAME=$(@F) -D LUA_MODULE=ON -P $(ACE_SDK)/check_program.cmake
 mv $@.tmp $@
 endef

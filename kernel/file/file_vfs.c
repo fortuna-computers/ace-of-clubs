@@ -1,42 +1,197 @@
-// Files on ESP-IDF's VFS: a file_t holds one fd of the VFS's global table.
-// Plain POSIX calls, so the host tests run it on the host's files.
+// Files on ESP-IDF's VFS. Plain POSIX calls, so the host tests run it on
+// the host's files.
+//
+// FatFs refuses a second open of a file that is open for writing, so one
+// writer and its readers could not share a file (`tail -f` of a growing
+// log). Instead every open of the same path shares one VFS fd, an "open
+// node"; each file_t keeps its own position and access mode, and seeks the
+// shared fd to it under the node's lock before each read or write.
+// Readers see what the writer wrote at once (the same FatFs object). A
+// second writer is still refused (EACCES, FatFs's answer). Paths are
+// compared exactly, so another spelling of the same FAT name ("A" for "a")
+// falls through to FatFs, which refuses it as before.
 #include "file_own.h"
 
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
+
+typedef struct node {
+    struct node *next;
+    char *path;
+    int fd;
+    int fd_mode;          // O_RDONLY, O_WRONLY or O_RDWR: how fd is open
+    off_t fd_pos;         // where fd is; -1: unknown
+    int holders;          // file_t's on this node
+    bool writer;          // one of them may write
+    pthread_mutex_t lock; // fd and fd_pos
+} node_t;
+
+struct vfs_file {
+    node_t *node;
+    off_t pos;
+    int acc;              // this holder's O_ACCMODE
+    bool append;
+};
+
+static node_t *nodes;   // every open node; under nodes_lock
+static pthread_mutex_t nodes_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static bool can_read(int acc)  { return acc != O_WRONLY; }
+static bool can_write(int acc) { return acc != O_RDONLY; }
+
+// Put fd where this holder is; with the node locked.
+static int seek_node(node_t *n, off_t pos)
+{
+    if (n->fd < 0)
+        return -EIO;   // a reopen failed (reopen)
+    if (n->fd_pos == pos)
+        return 0;
+    if (lseek(n->fd, pos, SEEK_SET) < 0) {
+        n->fd_pos = -1;
+        return -errno;
+    }
+    n->fd_pos = pos;
+    return 0;
+}
 
 static ssize_t vfs_read(file_t *f, void *buf, size_t len)
 {
-    ssize_t n = read(f->u.fd, buf, len);
-    return n < 0 ? -errno : n;
+    struct vfs_file *v = f->u.vfs;
+    if (!can_read(v->acc))
+        return -EBADF;
+    node_t *n = v->node;
+    pthread_mutex_lock(&n->lock);
+    ssize_t r = seek_node(n, v->pos);
+    if (r == 0) {
+        r = read(n->fd, buf, len);
+        if (r < 0) {
+            r = -errno;
+            n->fd_pos = -1;
+        } else {
+            v->pos += r;
+            n->fd_pos = v->pos;
+        }
+    }
+    pthread_mutex_unlock(&n->lock);
+    return r;
 }
 
 static ssize_t vfs_write(file_t *f, const void *buf, size_t len)
 {
-    ssize_t n = write(f->u.fd, buf, len);
-    return n < 0 ? -errno : n;
+    struct vfs_file *v = f->u.vfs;
+    if (!can_write(v->acc))
+        return -EBADF;
+    node_t *n = v->node;
+    pthread_mutex_lock(&n->lock);
+    ssize_t r = 0;
+    if (v->append) {
+        off_t end = n->fd >= 0 ? lseek(n->fd, 0, SEEK_END) : -1;
+        r = end < 0 ? (n->fd < 0 ? -EIO : -errno) : 0;
+        n->fd_pos = end;
+        if (end >= 0)
+            v->pos = end;
+    }
+    if (r == 0)
+        r = seek_node(n, v->pos);
+    if (r == 0) {
+        r = write(n->fd, buf, len);
+        if (r < 0) {
+            r = -errno;
+            n->fd_pos = -1;
+        } else {
+            v->pos += r;
+            n->fd_pos = v->pos;
+        }
+    }
+    pthread_mutex_unlock(&n->lock);
+    return r;
 }
 
 static off_t vfs_lseek(file_t *f, off_t offset, int whence)
 {
-    off_t pos = lseek(f->u.fd, offset, whence);
-    return pos < 0 ? -errno : pos;
+    struct vfs_file *v = f->u.vfs;
+    node_t *n = v->node;
+    off_t pos;
+    switch (whence) {
+    case SEEK_SET:
+        pos = offset;
+        break;
+    case SEEK_CUR:
+        pos = v->pos + offset;
+        break;
+    case SEEK_END:
+        pthread_mutex_lock(&n->lock);
+        pos = n->fd >= 0 ? lseek(n->fd, offset, SEEK_END) : -1;
+        int err = n->fd < 0 ? EIO : errno;
+        n->fd_pos = pos;
+        pthread_mutex_unlock(&n->lock);
+        if (pos < 0)
+            return -err;
+        break;
+    default:
+        return -EINVAL;
+    }
+    if (pos < 0)
+        return -EINVAL;
+    v->pos = pos;
+    return pos;
+}
+
+static void node_free(node_t *n)
+{
+    pthread_mutex_destroy(&n->lock);
+    free(n->path);
+    free(n);
 }
 
 static int vfs_close(file_t *f)
 {
-    return close(f->u.fd) < 0 ? -errno : 0;
+    struct vfs_file *v = f->u.vfs;
+    node_t *n = v->node;
+    bool writer = can_write(v->acc);
+    free(v);
+    pthread_mutex_lock(&nodes_lock);
+    if (writer)
+        n->writer = false;
+    bool last = --n->holders == 0;
+    if (last) {
+        node_t **p = &nodes;
+        while (*p != n)
+            p = &(*p)->next;
+        *p = n->next;
+    }
+    pthread_mutex_unlock(&nodes_lock);
+    if (!last)
+        return 0;
+    int err = n->fd >= 0 && close(n->fd) < 0 ? -errno : 0;
+    node_free(n);
+    return err;
 }
 
 static int vfs_stat(file_t *f, struct stat *st)
 {
-    return fstat(f->u.fd, st) < 0 ? -errno : 0;
+    node_t *n = f->u.vfs->node;
+    pthread_mutex_lock(&n->lock);
+    int err = n->fd < 0 ? -EIO : fstat(n->fd, st) < 0 ? -errno : 0;
+    pthread_mutex_unlock(&n->lock);
+    return err;
 }
 
 static int vfs_truncate(file_t *f, off_t length)
 {
-    return ftruncate(f->u.fd, length) < 0 ? -errno : 0;
+    struct vfs_file *v = f->u.vfs;
+    if (!can_write(v->acc))
+        return -EINVAL;   // POSIX's answer for a file not open for writing
+    node_t *n = v->node;
+    pthread_mutex_lock(&n->lock);
+    int err = n->fd < 0 ? -EIO : ftruncate(n->fd, length) < 0 ? -errno : 0;
+    n->fd_pos = -1;
+    pthread_mutex_unlock(&n->lock);
+    return err;
 }
 
 static const file_ops_t vfs_ops = {
@@ -44,17 +199,122 @@ static const file_ops_t vfs_ops = {
     .stat = vfs_stat, .truncate = vfs_truncate,
 };
 
-int file_open_path(const char *path, int flags, mode_t mode, file_t **out)
+// The node needs a mode its fd lacks: open the path again
+// read-write (FatFs allows one open of a written file, so the old fd goes
+// first). With nodes_lock held; the node's lock is taken here.
+static int reopen(node_t *n)
 {
-    int fd = open(path, flags, mode);
-    if (fd < 0)
-        return -errno;
-    file_t *f = file_new(&vfs_ops);
-    if (f == NULL) {
-        close(fd);
+    pthread_mutex_lock(&n->lock);
+    if (n->fd >= 0)
+        close(n->fd);
+    n->fd = open(n->path, O_RDWR);
+    int err = n->fd < 0 ? -errno : 0;
+    if (n->fd < 0)   // put back what the holders had, if the file allows
+        n->fd = open(n->path, n->fd_mode);
+    else
+        n->fd_mode = O_RDWR;
+    n->fd_pos = -1;
+    pthread_mutex_unlock(&n->lock);
+    return err;
+}
+
+// Join the open node of path, which exists; with nodes_lock held.
+static int join(node_t *n, int flags)
+{
+    int acc = flags & O_ACCMODE;
+    if ((flags & O_CREAT) && (flags & O_EXCL))
+        return -EEXIST;
+    if (can_write(acc) && n->writer)
+        return -EACCES;   // one writer at a time, as FatFs has it
+    bool needs_more = (can_read(acc) && !can_read(n->fd_mode))
+                      || (can_write(acc) && !can_write(n->fd_mode));
+    if (needs_more) {
+        int err = reopen(n);
+        if (err != 0)
+            return err;
+    }
+    if ((flags & O_TRUNC) && can_write(acc)) {
+        pthread_mutex_lock(&n->lock);
+        int err = ftruncate(n->fd, 0) < 0 ? -errno : 0;
+        n->fd_pos = -1;
+        pthread_mutex_unlock(&n->lock);
+        if (err != 0)
+            return err;
+    }
+    return 0;
+}
+
+static node_t *find(const char *path)
+{
+    for (node_t *n = nodes; n != NULL; n = n->next)
+        if (strcmp(n->path, path) == 0)
+            return n;
+    return NULL;
+}
+
+// A new node for path, opened with flags; with nodes_lock held.
+static int node_open(const char *path, int flags, mode_t mode, node_t **out)
+{
+    node_t *n = calloc(1, sizeof *n);
+    char *copy = strdup(path);
+    if (n == NULL || copy == NULL) {
+        free(n);
+        free(copy);
         return -ENOMEM;
     }
-    f->u.fd = fd;
+    // Appending is done here, per holder, not by the shared fd.
+    int fd = open(path, flags & ~O_APPEND, mode);
+    if (fd < 0) {
+        int err = -errno;
+        free(n);
+        free(copy);
+        return err;
+    }
+    n->path = copy;
+    n->fd = fd;
+    n->fd_mode = flags & O_ACCMODE;
+    n->fd_pos = 0;
+    pthread_mutex_init(&n->lock, NULL);
+    n->next = nodes;
+    nodes = n;
+    *out = n;
+    return 0;
+}
+
+int file_open_path(const char *path, int flags, mode_t mode, file_t **out)
+{
+    struct vfs_file *v = calloc(1, sizeof *v);
+    file_t *f = file_new(&vfs_ops);
+    if (v == NULL || f == NULL) {
+        free(v);
+        free(f);
+        return -ENOMEM;
+    }
+    v->acc = flags & O_ACCMODE;
+    v->append = (flags & O_APPEND) != 0;
+
+    pthread_mutex_lock(&nodes_lock);
+    node_t *n = find(path);
+    int err = n != NULL ? join(n, flags) : node_open(path, flags, mode, &n);
+    if (err == 0) {
+        n->holders++;
+        if (can_write(v->acc))
+            n->writer = true;
+    }
+    pthread_mutex_unlock(&nodes_lock);
+
+    if (err != 0) {
+        free(v);
+        free(f);
+        return err;
+    }
+    v->node = n;
+    f->u.vfs = v;
     *out = f;
     return 0;
+}
+
+int file_vfs_fd(file_t *f)
+{
+    return f->ops == &vfs_ops ? f->u.vfs->node->fd : -1;
 }

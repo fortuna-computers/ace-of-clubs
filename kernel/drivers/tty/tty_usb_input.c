@@ -13,7 +13,7 @@
 static const char *TAG = "tty_usb";
 
 #define RX_CHUNK       64
-#define RX_TASK_STACK  3072
+#define RX_TASK_STACK  4096   // 3072 left ~500 bytes free
 #define RX_TASK_PRIO   5
 
 static void rx_task(void *arg)

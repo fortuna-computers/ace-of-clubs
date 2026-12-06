@@ -19,6 +19,7 @@
 #include "freertos/task.h"
 #include "loader.h"
 #include "proc_fd.h"
+#include "proc_env.h"
 #include "proc_own.h"
 #include "proc_table.h"
 #include "proc_thread.h"
@@ -489,7 +490,7 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
     rec->image_size = image != NULL ? loader_image_size(image) : 0;
     rec->environ_var = image != NULL ? loader_environ(image) : NULL;
     if (rec->environ_var != NULL)
-        *rec->environ_var = rec->env;
+        *rec->environ_var = proc_env_for_program(rec->env);
     proc_os_t *o = os_of(rec);
     o->entry = entry;
     o->stack_size = stack_size;

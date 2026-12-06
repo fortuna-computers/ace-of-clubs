@@ -111,6 +111,12 @@ int proc_mkdir(const char *path, mode_t mode)
     int err = proc_resolve(path, full);
     if (err != 0)
         return fail(err);
+    // A mount point ("/sd") or "/" is no directory to its file system,
+    // which answers EINVAL or EROFS; anything that exists is EEXIST, as on
+    // Unix (so `mkdir -p /sd/a` works).
+    struct stat st;
+    if (proc_stat_full(full, &st) == 0)
+        return fail(-EEXIST);
     return mkdir(full, mode) == 0 ? 0 : -1;   // errno from the file system
 }
 

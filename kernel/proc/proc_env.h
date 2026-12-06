@@ -29,3 +29,7 @@ int proc_env_put(char ***env, const char *string);
 
 // Remove name, if set. Returns 0, or -EINVAL for a bad name (as set).
 int proc_env_unset(char ***env, const char *name);
+
+// env as a program's environ sees it: an empty list is a list holding only
+// the NULL end, never NULL itself (C code walks environ without a check).
+char **proc_env_for_program(char **env);

@@ -5,6 +5,7 @@
 #include <locale.h>
 #include <signal.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -64,7 +65,7 @@ char *proc_getenv(const char *name)
 static int env_changed(proc_rec_t *rec, int err)
 {
     if (rec != NULL && rec->environ_var != NULL)
-        *rec->environ_var = rec->env;
+        *rec->environ_var = proc_env_for_program(rec->env);
     proc_unlock();
     if (rec == NULL)
         ESP_LOGE(TAG, "a kernel task called a program's environment function");
@@ -174,6 +175,17 @@ int proc_usleep(useconds_t us)
 {
     killable_sleep(us);
     return 0;
+}
+
+// newlib's perror writes to ESP-IDF's fd 2, not to the process's stderr
+// stream, so its message was lost.
+void proc_perror(const char *s)
+{
+    const char *message = strerror(errno);
+    if (s != NULL && *s != '\0')
+        fprintf(stderr, "%s: %s\n", s, message);
+    else
+        fprintf(stderr, "%s\n", message);
 }
 
 // No /tmp to put temporary files in.

@@ -136,3 +136,9 @@ int proc_env_unset(char ***env, const char *name)
     memmove(&(*env)[i], &(*env)[i + 1], (n - (size_t)i) * sizeof **env);   // NULL included
     return 0;
 }
+
+char **proc_env_for_program(char **env)
+{
+    static char *empty[] = { NULL };
+    return env != NULL ? env : empty;
+}

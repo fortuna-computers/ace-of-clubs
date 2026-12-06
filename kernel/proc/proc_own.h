@@ -168,6 +168,7 @@ void proc_abort(void) __attribute__((noreturn));
 void (*proc_signal(int sig, void (*handler)(int)))(int);
 char *proc_setlocale(int category, const char *locale);
 char *proc_tmpnam(char *s);
+void proc_perror(const char *s);
 int proc_clock_settime(clockid_t id, const struct timespec *ts);
 clock_t proc_clock(void);
 long proc_sysconf(int name);

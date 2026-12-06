@@ -26,7 +26,7 @@ struct file {
     const file_ops_t *ops;
     int refs;            // holders; changed atomically (any task may let go)
     union {
-        int fd;          // VFS file: its fd in ESP-IDF's global table
+        struct vfs_file *vfs;   // VFS file (file_vfs.c)
         tty_t *tty;      // terminal
         struct pipe *pipe;   // either end of a pipe (file_pipe.c)
         char *dir_path;      // directory: its absolute path (file_dir.c)
@@ -37,6 +37,10 @@ struct file {
         } mq;               // message queue
     } u;
 };
+
+// A VFS file's fd in ESP-IDF's table (shared by every open of its path),
+// or -1 for another kind. For tests and debug output.
+int file_vfs_fd(file_t *f);
 
 // A new file of the given kind with one holder, or NULL when memory runs out.
 file_t *file_new(const file_ops_t *ops);

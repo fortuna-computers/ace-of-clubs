@@ -14,6 +14,8 @@ static void test_empty(void)
     char **copy = (char **)1;
     assert(proc_env_copy(env, &copy) == 0 && copy == NULL);
     proc_env_free(env);
+    char **seen = proc_env_for_program(env);
+    assert(seen != NULL && seen[0] == NULL);
 }
 
 static void test_set_get_replace(void)

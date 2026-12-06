@@ -54,7 +54,7 @@ static void test_last_holder_closes(void)
 {
     file_t *f;
     assert(file_open_path(path, O_RDONLY, 0, &f) == 0);
-    int fd = f->u.fd;
+    int fd = file_vfs_fd(f);
     assert(file_ref(f) == f);
     assert(file_close(f) == 0);
     assert(fd_open(fd));            // one holder left
@@ -213,6 +213,56 @@ static void test_poll_always_ready(void)
     assert(file_close(f) == 0);
 }
 
+
+// A reader opened while a writer has the file sees each write at once, at
+// its own position; both share one fd (FatFs allows one open per file).
+static void test_reader_follows_writer(void)
+{
+    file_t *w, *r;
+    assert(file_open_path(path, O_WRONLY | O_TRUNC, 0, &w) == 0);
+    assert(file_write(w, "ab", 2) == 2);
+    assert(file_open_path(path, O_RDONLY, 0, &r) == 0);
+    assert(file_vfs_fd(r) == file_vfs_fd(w));
+    char buf[8];
+    assert(file_read(r, buf, sizeof buf) == 2 && memcmp(buf, "ab", 2) == 0);
+    assert(file_read(r, buf, sizeof buf) == 0);
+    assert(file_write(w, "cd", 2) == 2);
+    assert(file_read(r, buf, sizeof buf) == 2 && memcmp(buf, "cd", 2) == 0);
+    assert(file_lseek(w, 0, SEEK_CUR) == 4);
+    assert(file_lseek(r, 1, SEEK_SET) == 1);
+    assert(file_write(w, "e", 1) == 1);   // the writer's position is its own
+    assert(file_read(r, buf, sizeof buf) == 4 && memcmp(buf, "bcde", 4) == 0);
+    int fd = file_vfs_fd(r);
+    assert(file_close(w) == 0);
+    assert(fd_open(fd));
+    assert(file_close(r) == 0);
+    assert(!fd_open(fd));
+}
+
+// The reader first: the writer's open reopens the shared fd read-write,
+// and the reader keeps its place.
+static void test_writer_joins_reader(void)
+{
+    file_t *w, *r, *w2;
+    assert(file_open_path(path, O_WRONLY | O_TRUNC, 0, &w) == 0);
+    assert(file_write(w, "xyz", 3) == 3);
+    assert(file_close(w) == 0);
+    assert(file_open_path(path, O_RDONLY, 0, &r) == 0);
+    char buf[8];
+    assert(file_read(r, buf, 1) == 1 && buf[0] == 'x');
+    assert(file_open_path(path, O_WRONLY | O_APPEND, 0, &w) == 0);
+    assert(file_write(w, "!", 1) == 1);
+    assert(file_read(r, buf, sizeof buf) == 3 && memcmp(buf, "yz!", 3) == 0);
+    assert(file_open_path(path, O_RDWR, 0, &w2) == -EACCES);   // one writer
+    assert(file_write(r, "q", 1) == -EBADF);
+    assert(file_truncate(r, 0) == -EINVAL);
+    assert(file_open_path(path, O_RDONLY | O_CREAT | O_EXCL, 0600, &w2) == -EEXIST);
+    assert(file_close(w) == 0);
+    assert(file_open_path(path, O_RDWR, 0, &w2) == 0);   // the writer left
+    assert(file_close(w2) == 0);
+    assert(file_close(r) == 0);
+}
+
 int main(void)
 {
     int fd = mkstemp(path);
@@ -230,6 +280,8 @@ int main(void)
     test_tmp();
     test_tmp_limit();
     test_poll_always_ready();
+    test_reader_follows_writer();
+    test_writer_joins_reader();
     unlink(path);
     puts("file tests passed");
     return 0;

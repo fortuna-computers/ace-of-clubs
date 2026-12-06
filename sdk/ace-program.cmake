@@ -83,7 +83,10 @@ function(ace_link name out ldflags lua_module)
         COMMAND ${CMAKE_COMMAND} -E make_directory "${arg_OUTPUT_DIR}"
         COMMAND "${ACE_CC}" ${ACE_CFLAGS} ${arg_CFLAGS} ${ldflags} ${arg_LDFLAGS}
                 -o "${out}.debug" ${arg_SOURCES} "${ACE_SDK}/rodata_align.c" ${arg_LIBS} "${ACE_LIBGCC}"
-        COMMAND "${ace_cross_prefix}strip" --strip-unneeded -o "${out}.tmp" "${out}.debug"
+        # Also the Xtensa property tables (.xt.prop, .xt.lit): only the linker
+        # and debuggers use them, and they were about a third of each file.
+        COMMAND "${ace_cross_prefix}strip" --strip-unneeded -R .xt.prop -R .xt.lit
+                -o "${out}.tmp" "${out}.debug"
         COMMAND ${CMAKE_COMMAND} -D "NM=${ace_cross_prefix}nm" -D "ELF=${out}.tmp" -D "NAME=${name}"
                 -D "LUA_MODULE=${lua_module}" -P "${ACE_SDK}/check_program.cmake"
         COMMAND ${CMAKE_COMMAND} -E rename "${out}.tmp" "${out}"   # only a checked file

@@ -66,7 +66,7 @@ static void test_streams(void)
 {
     FILE *f = fopen("fdtest.tmp", "a");
     CHECK(f != NULL && fileno(f) == 3);
-    CHECK(fputs(" world", f) >= 0 && fclose(f) == 0);
+    CHECK(f != NULL && fputs(" world", f) >= 0 && fclose(f) == 0);
 
     f = fopen("fdtest.tmp", "r");
     char line[32] = "";
@@ -95,8 +95,8 @@ static void test_streams(void)
     CHECK(fopen("fdtest.tmp", "rw") == NULL && errno == EINVAL);
 }
 
-// The fd table holds 16 (13 beyond stdin, stdout, stderr: EMFILE), but the
-// VFS runs out first: 4 open files per SD partition, 8 on /rom (ENFILE).
+// The fd table holds 16 (13 beyond stdin, stdout, stderr: EMFILE). Opens
+// of one path share one VFS file, so the fd table runs out first.
 static void test_fd_limit(void)
 {
     int fds[20], count = 0;
@@ -134,7 +134,7 @@ static void test_redirect_stdout(void)
     CHECK(freopen("fdtest.out", "w", stdout) == stdout);
     CHECK(fileno(stdout) == 1);   // fd 1 was the lowest free one
     printf("redirected\n");
-    CHECK(fclose(stdout) == 0);   // FatFs won't open it for reading while it is written
+    CHECK(fclose(stdout) == 0);
     char line[32] = "";
     FILE *f = fopen("fdtest.out", "r");
     CHECK(f != NULL && fgets(line, sizeof line, f) && strcmp(line, "redirected\n") == 0);
@@ -153,6 +153,14 @@ int main(int argc, char **argv)
     char start[256] = "";
     getcwd(start, sizeof start);
     printf("fdtest in %s\n", start);
+    // Its checks write files in the current directory (fopen would give
+    // NULL streams to the stream checks).
+    int probe = open("fdtest.tmp", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (probe < 0) {
+        fprintf(stderr, "fdtest: %s: can't write here: %s\n", start, strerror(errno));
+        return 1;
+    }
+    close(probe);
     test_std_fds();
     test_open_read_write();
     test_streams();

@@ -51,7 +51,7 @@ ferror
 clearerr
 remove             proc_remove     # was newlib's until relative paths (2.2)
 rename             proc_rename     # was newlib's until relative paths (2.2)
-perror
+perror             proc_perror     # newlib's wrote to ESP-IDF's fd 2
 setvbuf
 ungetc
 freopen            proc_freopen

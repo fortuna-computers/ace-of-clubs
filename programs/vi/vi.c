@@ -281,7 +281,8 @@ static void vi_back(int c)
 }
 
 /*
- * Skip known terminal input escape sequences. There are four cases:
+ * Skip known terminal input escape sequences (the Ace port pushes back
+ * the arrow keys as k, j, l, h). There are four cases:
  *
  * xterm sequences: \33[A     ...  \33[Z
  *    vt sequences: \33[1~    ...  \33[35~
@@ -298,6 +299,10 @@ static int vi_readiseq(void)
 	k = vi_read();
 	if (k == '[')
 		k = vi_read();
+	if ('A' <= k && k <= 'D') {	/* Ace port: arrow keys mean kjlh */
+		vi_back("kjlh"[k - 'A']);
+		return 1;
+	}
 	if ('A' <= k && k <= 'Z')
 		return 1;
 	while (('0' <= k && k <= '9') || k == ';')

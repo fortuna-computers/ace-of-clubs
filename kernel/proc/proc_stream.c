@@ -10,6 +10,9 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "file.h"
 #include "proc_fd.h"
 #include "proc_own.h"
@@ -371,14 +374,34 @@ void proc_take_streams(proc_rec_t *rec, proc_leftovers_t *left, bool forced)
     }
 }
 
+// A process that ends inside a stream call (a broken pipe or a kill found
+// while fflush writes) ends holding that stream's lock, and fclose deletes
+// the lock, which must not be held then (ESP-IDF asserts). The ending task
+// gives back what it holds; true if no one holds the lock after that.
+static bool give_back_lock(FILE *f)
+{
+    SemaphoreHandle_t lock = (SemaphoreHandle_t)f->_lock;
+    if (lock == NULL)
+        return true;
+    TaskHandle_t self = xTaskGetCurrentTaskHandle();
+    while (xSemaphoreGetMutexHolder(lock) == self)
+        xSemaphoreGiveRecursive(lock);
+    return xSemaphoreGetMutexHolder(lock) == NULL;
+}
+
 void proc_close_streams(const proc_leftovers_t *left)
 {
     for (size_t i = 0; i < left->stream_count; i++) {
         // Flushed first for the reason it fails: newlib's funopen close
         // clears errno.
         FILE *f = left->streams[i]->f;
-        // Its threads are gone, and one stopped by force (or at a kill
-        // check inside a read or write) may have died holding the lock.
+        // Its threads are gone; one stopped by force may have died holding
+        // the lock. Then the stream is left unclosed (its FILE leaks)
+        // rather than deleting a held lock.
+        if (!give_back_lock(f)) {
+            ESP_LOGW(TAG, "a stream's lock is held by a stopped thread; left open");
+            continue;
+        }
         __fsetlocking(f, FSETLOCKING_BYCALLER);
         int err = fflush(f) != 0 ? errno : 0;
         if (fclose(f) != 0 && err == 0)

@@ -79,6 +79,7 @@ int proc_ace_proc_list(ace_proc_info_t *out, int max)
         o->exit_code = list[i].exit_code;
         o->mem_psram = list[i].mem_psram;
         o->mem_fast = list[i].mem_fast;
+        o->threads = list[i].threads;
     }
     return n;
 }

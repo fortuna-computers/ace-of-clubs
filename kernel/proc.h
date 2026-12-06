@@ -1,9 +1,10 @@
 // Processes: the kernel's process table on top of FreeRTOS tasks.
 //
 // A process is a program run: a pid, a name, a parent, its arguments, a TTY
-// and (for now) one FreeRTOS task. Its stdin, stdout and stderr are its own
-// (newlib keeps them per task) and read and write its TTY, so programs are
-// plain C: main(argc, argv), printf, fgets.
+// and one or more threads, each a FreeRTOS task. Its stdin, stdout and
+// stderr are its own, shared by its threads, and read and write its TTY, so
+// programs are plain C: main(argc, argv), printf, fgets. Any thread calling
+// exit(), main returning, a CPU fault or a kill ends every thread.
 //
 // A process owns the memory it allocates and the files it opens: the
 // kernel frees and closes whatever is left when it ends (proc_mem.c,
@@ -30,6 +31,8 @@ typedef struct tty tty_t;   // drivers/tty.h
 #define PROC_MAX      16   // processes in the table, zombies included
 #define PROC_STACK_MAX (1024 * 1024)   // bytes; the most a program may declare
 #define PROC_NAME_MAX 15   // longer names are cut
+#define PROC_THREADS_MAX   8    // threads in one process, main's included
+#define PROC_THREADS_TOTAL 64   // threads in all processes together
 
 // Exit codes of a stopped process, like a shell's 128 + signal number.
 #define PROC_EXIT_INTERRUPTED 130   // Ctrl-C (SIGINT)
@@ -69,6 +72,7 @@ typedef struct {
     int exit_code;                 // valid once the process has ended
     size_t mem_psram;              // bytes in PSRAM: its malloc blocks and loaded code
     size_t mem_fast;               // bytes in internal RAM: its ace_malloc_fast blocks
+    int threads;                   // its running threads, main's included (0 once ended)
 } proc_info_t;
 
 // Set up the process table and make Ctrl-C on a TTY stop its foreground

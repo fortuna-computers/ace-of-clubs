@@ -54,7 +54,7 @@ static void set_str(lua_State *L, const char *key, const char *v)
 static const char *const proc_states[] = { "running", "exited", "killed" };
 
 // ps(): a list of { pid, parent, pgid, name, state, exit_code, mem_psram,
-// mem_fast }; state is "running", "exited" or "killed".
+// mem_fast, threads }; state is "running", "exited" or "killed".
 static int l_ps(lua_State *L)
 {
     ace_proc_info_t procs[PROC_MAX];
@@ -74,6 +74,7 @@ static int l_ps(lua_State *L)
         set_int(L, "exit_code", p->exit_code);
         set_int(L, "mem_psram", (lua_Integer)p->mem_psram);
         set_int(L, "mem_fast", (lua_Integer)p->mem_fast);
+        set_int(L, "threads", p->threads);
         lua_rawseti(L, -2, i + 1);
     }
     return 1;

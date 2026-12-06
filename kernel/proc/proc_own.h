@@ -70,9 +70,9 @@ typedef struct {
 // Free rec's memory and take its streams and fds out of the record; they
 // are closed with proc_close_leftovers, outside the table lock (closing can
 // block on the SD card). Called with the lock held, once its program no
-// longer runs. forced: its task was deleted, and ESP-IDF closes its stdin,
-// stdout and stderr itself (maybe later, from another task), so those are
-// cut off their files instead (writes dropped, reads see end of file).
+// longer runs (all its threads are gone). forced: its threads were deleted
+// where they stood, so its stdin, stdout and stderr are cut off their files
+// before closing (what their buffers hold is dropped).
 void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left, bool forced);
 void proc_close_leftovers(const proc_leftovers_t *left);
 
@@ -229,3 +229,45 @@ file_t *proc_file_at(int fd, const char *call, int *err);
 // there for forced), and close them.
 void proc_take_streams(proc_rec_t *rec, proc_leftovers_t *left, bool forced);
 void proc_close_streams(const proc_leftovers_t *left);
+
+// Threads (proc_thread.c), mutexes and condition variables (proc_sync.c),
+// C11 <threads.h> (proc_c11.c). pthread calls return an errno value.
+#include <pthread.h>
+int proc_pthread_create(pthread_t *thread, const pthread_attr_t *attr,
+                        void *(*start)(void *), void *arg);
+int proc_pthread_join(pthread_t thread, void **result);
+int proc_pthread_detach(pthread_t thread);
+pthread_t proc_pthread_self(void);
+int proc_pthread_once(pthread_once_t *once, void (*init)(void));
+int proc_pthread_key_create(pthread_key_t *key, void (*destructor)(void *));
+int proc_pthread_key_delete(pthread_key_t key);
+void *proc_pthread_getspecific(pthread_key_t key);
+int proc_pthread_setspecific(pthread_key_t key, const void *value);
+int proc_pthread_mutexattr_init(pthread_mutexattr_t *attr);
+int proc_pthread_mutexattr_settype(pthread_mutexattr_t *attr, int type);
+int proc_pthread_mutex_init(pthread_mutex_t *handle, const pthread_mutexattr_t *attr);
+int proc_pthread_mutex_destroy(pthread_mutex_t *handle);
+int proc_pthread_mutex_lock(pthread_mutex_t *handle);
+int proc_pthread_mutex_trylock(pthread_mutex_t *handle);
+int proc_pthread_mutex_timedlock(pthread_mutex_t *handle, const struct timespec *abstime);
+int proc_pthread_mutex_unlock(pthread_mutex_t *handle);
+int proc_pthread_cond_init(pthread_cond_t *handle, const pthread_condattr_t *attr);
+int proc_pthread_cond_destroy(pthread_cond_t *handle);
+int proc_pthread_cond_signal(pthread_cond_t *handle);
+int proc_pthread_cond_broadcast(pthread_cond_t *handle);
+int proc_pthread_cond_wait(pthread_cond_t *handle, pthread_mutex_t *mutex);
+int proc_pthread_cond_timedwait(pthread_cond_t *handle, pthread_mutex_t *mutex,
+                                const struct timespec *abstime);
+int proc_pthread_equal(pthread_t a, pthread_t b);
+int proc_sched_yield(void);
+int proc_pthread_attr_init(pthread_attr_t *attr);
+int proc_pthread_attr_destroy(pthread_attr_t *attr);
+int proc_pthread_attr_setstacksize(pthread_attr_t *attr, size_t size);
+int proc_pthread_attr_getstacksize(const pthread_attr_t *attr, size_t *size);
+int proc_pthread_attr_setdetachstate(pthread_attr_t *attr, int state);
+int proc_pthread_attr_getdetachstate(const pthread_attr_t *attr, int *state);
+int proc_pthread_mutexattr_destroy(pthread_mutexattr_t *attr);
+int proc_pthread_mutexattr_gettype(const pthread_mutexattr_t *attr, int *type);
+int proc_pthread_condattr_init(pthread_condattr_t *attr);
+int proc_pthread_condattr_destroy(pthread_condattr_t *attr);
+int proc_pthread_notsup(void);   // cancellation, pthread_kill, scheduling: ENOTSUP

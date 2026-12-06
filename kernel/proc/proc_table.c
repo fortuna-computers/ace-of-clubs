@@ -127,9 +127,12 @@ proc_rec_t *proc_table_ended_child(proc_table_t *t, int parent, int pid, bool *f
 
 proc_rec_t *proc_table_find_task(proc_table_t *t, const void *task)
 {
+    if (task == NULL)
+        return NULL;
     for (size_t i = 0; i < PROC_MAX; i++)
-        if (t->recs[i].used && t->recs[i].task == task)
-            return &t->recs[i];
+        for (size_t k = 0; t->recs[i].used && k < PROC_THREADS_MAX; k++)
+            if (t->recs[i].tasks[k] == task)
+                return &t->recs[i];
     return NULL;
 }
 
@@ -137,7 +140,7 @@ bool proc_table_end(proc_table_t *t, proc_rec_t *rec, proc_state_t state, int ex
 {
     rec->info.state = state;
     rec->info.exit_code = exit_code;
-    rec->task = NULL;
+    memset(rec->tasks, 0, sizeof rec->tasks);
 
     for (size_t i = 0; i < PROC_MAX; i++) {
         proc_rec_t *child = &t->recs[i];
@@ -184,6 +187,9 @@ size_t proc_table_list(const proc_table_t *t, proc_info_t *out, size_t max)
         *row = rec->info;
         row->mem_psram = rec->mem.used[MEM_PSRAM] + rec->image_size;
         row->mem_fast = rec->mem.used[MEM_FAST];
+        row->threads = 0;
+        for (size_t k = 0; k < PROC_THREADS_MAX; k++)
+            row->threads += rec->tasks[k] != NULL;
     }
     qsort(all, count, sizeof all[0], by_pid);
     if (count > max)

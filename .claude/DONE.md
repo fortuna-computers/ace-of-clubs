@@ -75,3 +75,7 @@ What the shell (3) needs from the kernel.
 
 ### 5. Lua C modules → needs 4
 - [x] 5.1 A C module must link against symbols in the Lua process (`lua_pushnumber`...), not only the kernel: the shared-libraries question in `loader.md`, plus the Xtensa literal-pool problem. Major decision. Cheap alternative: the module receives a function table from Lua instead of linking by name. **Done 2026-12-06: kernel `dlopen`/`dlsym`/`dlclose`/`dlerror` (`<dlfcn.h>`), modules resolved against the program's functions then the kernel's, one copy per process; Lua `require` of `.so` modules; SDK `ace_lua_module()`; `/rom/lualib`.**
+
+### 6. Processes, part 2 → needs 2
+- [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
+- [x] 6.2 Threads: a pthreads subset and C11 `<threads.h>` (DECISIONS 2026-12-06 "Threads"; `processes.md` "Threads"; `test/board/threads.t`).

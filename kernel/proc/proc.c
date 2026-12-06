@@ -1,5 +1,6 @@
 // Processes on FreeRTOS tasks: proc_table.c keeps the records; this file
-// adds the tasks, the table lock, waiting and killing.
+// adds the threads (one task each), the table lock, waiting and killing.
+// The program-facing pthread calls are in proc_thread.c.
 #include "proc.h"
 
 #include <errno.h>
@@ -20,6 +21,7 @@
 #include "proc_fd.h"
 #include "proc_own.h"
 #include "proc_table.h"
+#include "proc_thread.h"
 
 static const char *TAG = "proc";
 
@@ -28,13 +30,33 @@ static const char *TAG = "proc";
 #define PRIORITY   (tskIDLE_PRIORITY + 1)   // same as the boot task
 #define KILL_WAIT  pdMS_TO_TICKS(2000)      // time to stop by itself before force
 #define KILL_POLL  pdMS_TO_TICKS(20)
-#define WAIT_STEP  pdMS_TO_TICKS(100)      // waitpid checks for a kill this often
+#define WAIT_STEP  pdMS_TO_TICKS(PROC_WAIT_STEP_MS)   // waitpid checks for a kill this often
+
+// One thread of a process: a FreeRTOS task, kernel memory. A joinable
+// thread that ended keeps its record (task NULL) until it is joined.
+typedef struct {
+    proc_rec_t *rec;
+    int slot;                  // its index in rec->tasks and os_of(rec)->threads
+    unsigned id;               // its pthread_t
+    TaskHandle_t task;         // NULL once it ended
+    size_t stack_size;         // bytes
+    uintptr_t fault_sp;        // where a CPU fault restarts it to end the process (proc_fault_self)
+    proc_thread_entry_t entry; // NULL for main's thread, which runs os_of(rec)->entry
+    void *arg;
+    bool detached;
+    bool joined;               // a thread waits in proc_thread_join for it
+    SemaphoreHandle_t joiner_wake;   // that thread's wake, given when this one ends
+    void *result;              // what it ended with, for join
+    StaticSemaphore_t wake_buf;
+    SemaphoreHandle_t wake;    // wakes it from a wait (join, condition variables)
+    void *values[PROC_KEYS_MAX];   // its pthread key values
+} thread_t;
 
 // What the table keeps per slot beyond the plain record.
 typedef struct {
     proc_main_t entry;
-    size_t stack_size;   // bytes
-    uintptr_t fault_sp;  // where a CPU fault restarts the task to end it (proc_fault_self)
+    size_t stack_size;   // bytes: main's, and the default for its other threads
+    thread_t *threads[PROC_THREADS_MAX];   // slot 0 is main's; NULL when free
     StaticSemaphore_t child_ended_buf;
     SemaphoreHandle_t child_ended;   // given when one of its children ends (proc_waitpid)
 } proc_os_t;
@@ -42,7 +64,9 @@ typedef struct {
 static proc_table_t table;
 static proc_os_t os[PROC_MAX];
 static StaticSemaphore_t lock_buf;
-static SemaphoreHandle_t lock;   // guards table and os
+static SemaphoreHandle_t lock;   // guards table, os, the threads and the counts below
+static int thread_count;         // thread records in all processes (PROC_THREADS_TOTAL)
+static unsigned last_thread_id;
 
 static void take(void)
 {
@@ -63,6 +87,89 @@ static proc_os_t *os_of(const proc_rec_t *rec)
 static proc_rec_t *current(void)
 {
     return proc_table_find_task(&table, xTaskGetCurrentTaskHandle());
+}
+
+// The calling thread's record in rec, the calling process's record.
+static thread_t *current_thread(proc_rec_t *rec)
+{
+    TaskHandle_t self = xTaskGetCurrentTaskHandle();
+    for (int k = 0; k < PROC_THREADS_MAX; k++)
+        if (rec->tasks[k] == self)
+            return os_of(rec)->threads[k];
+    return NULL;   // not reached for the calling process's record
+}
+
+// A new thread record in rec's free slot k, or NULL (memory). Called with
+// the lock held.
+static thread_t *thread_new(proc_rec_t *rec, int k, size_t stack_size)
+{
+    thread_t *th = heap_caps_calloc(1, sizeof *th, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (th == NULL)
+        return NULL;
+    th->rec = rec;
+    th->slot = k;
+    th->id = ++last_thread_id;
+    if (th->id == 0)   // wrapped: 0 is no thread
+        th->id = ++last_thread_id;
+    th->stack_size = stack_size;
+    th->wake = xSemaphoreCreateBinaryStatic(&th->wake_buf);
+    os_of(rec)->threads[k] = th;
+    thread_count++;
+    return th;
+}
+
+// Free rec's thread record in slot k. Its task is gone or never ran.
+// Called with the lock held.
+static void thread_free(proc_rec_t *rec, int k)
+{
+    thread_t *th = os_of(rec)->threads[k];
+    if (th == NULL)
+        return;
+    os_of(rec)->threads[k] = NULL;
+    rec->tasks[k] = NULL;
+    free(th);
+    thread_count--;
+}
+
+static void threads_free(proc_rec_t *rec)
+{
+    for (int k = 0; k < PROC_THREADS_MAX; k++)
+        thread_free(rec, k);
+}
+
+// Threads of rec whose task still runs, the caller's included.
+static int live_threads(const proc_rec_t *rec)
+{
+    int n = 0;
+    for (int k = 0; k < PROC_THREADS_MAX; k++)
+        n += rec->tasks[k] != NULL;
+    return n;
+}
+
+// Log how much of th's stack it used. The high-water mark shows how close
+// a program came to overflowing, which would halt the chip; that is how
+// stack sizes get tuned. Called by th itself.
+static void log_stack(const proc_rec_t *rec, const thread_t *th)
+{
+    size_t used = th->stack_size - uxTaskGetStackHighWaterMark(NULL);
+    if (th->slot == 0)
+        ESP_LOGI(TAG, "%d %s used %zu of %zu bytes of stack", rec->info.pid, rec->info.name,
+                 used, th->stack_size);
+    else
+        ESP_LOGI(TAG, "%d %s thread %u used %zu of %zu bytes of stack", rec->info.pid,
+                 rec->info.name, th->id, used, th->stack_size);
+}
+
+// The calling thread, of a process another thread is ending, goes away
+// quietly: that thread frees what the process owned. Called with the lock
+// held, which it gives back.
+static void __attribute__((noreturn)) vanish(proc_rec_t *rec, thread_t *th)
+{
+    rec->tasks[th->slot] = NULL;
+    th->task = NULL;
+    give();
+    vTaskDeleteWithCaps(NULL);
+    abort();   // not reached
 }
 
 proc_rec_t *proc_lock_self(void)
@@ -117,10 +224,11 @@ proc_rec_t *proc_fault_self(uintptr_t *sp)
 {
     // No lock: an exception handler can't wait. The caller's own record
     // can't change under it, since only its task, now stopped, or a
-    // spawn that finished before it ran, writes the fields used here.
+    // spawn or thread start that finished before it ran, writes the fields
+    // used here.
     proc_rec_t *rec = current();
     if (rec != NULL)
-        *sp = os_of(rec)->fault_sp;
+        *sp = current_thread(rec)->fault_sp;
     return rec;
 }
 
@@ -135,8 +243,39 @@ static void finish(proc_rec_t *rec, proc_state_t state, int code)
         xSemaphoreGive(os_of(parent)->child_ended);
 }
 
-// The calling process ends: free what it left, close its streams and fds,
-// record it, delete its task.
+// Stop rec's threads other than the caller (rec's ender): each goes away
+// at its next check (vanish), and those still running after KILL_WAIT are
+// deleted where they stand. Called without the lock.
+static void stop_other_threads(proc_rec_t *rec)
+{
+    for (TickType_t waited = 0; waited < KILL_WAIT; waited += KILL_POLL) {
+        take();
+        int others = live_threads(rec) - 1;
+        give();
+        if (others == 0)
+            return;
+        vTaskDelay(KILL_POLL);
+    }
+    take();
+    TaskHandle_t self = xTaskGetCurrentTaskHandle();
+    for (int k = 0; k < PROC_THREADS_MAX; k++) {
+        TaskHandle_t task = rec->tasks[k];
+        if (task == NULL || task == self)
+            continue;
+        ESP_LOGW(TAG, "%d %s thread %u did not stop by itself; stopping it by force "
+                 "(a lock it held stays taken)", rec->info.pid, rec->info.name,
+                 os_of(rec)->threads[k]->id);
+        vTaskSuspend(task);
+        vTaskDeleteWithCaps(task);
+        rec->tasks[k] = NULL;
+        os_of(rec)->threads[k]->task = NULL;
+    }
+    give();
+}
+
+// The calling process ends: stop its other threads, free what it left,
+// close its streams and fds, record it, delete the calling task. A thread
+// of a process another thread is already ending just goes away.
 static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
 {
     take();
@@ -146,23 +285,24 @@ static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
         ESP_LOGE(TAG, "proc_exit called by a kernel task, not a process");
         abort();
     }
+    thread_t *th = current_thread(rec);
+    if (rec->exiting)
+        vanish(rec, th);   // the ender (which never comes back here) frees it all
     rec->exiting = true;
-    // The high-water mark shows how close a program came to overflowing,
-    // which would halt the chip; that is how stack sizes get tuned.
-    size_t stack_size = os_of(rec)->stack_size;
-    ESP_LOGI(TAG, "%d %s used %zu of %zu bytes of stack", rec->info.pid, rec->info.name,
-             stack_size - uxTaskGetStackHighWaterMark(NULL), stack_size);
+    rec->exit_task = th->task;
+    log_stack(rec, th);
+    give();
+
+    // Until they are gone, rec stays: only this task ends it, and a kill
+    // leaves an exiting process alone (stop_all).
+    stop_other_threads(rec);
+    take();
     proc_leftovers_t left;
     proc_take_leftovers(rec, &left, false);
     give();
 
     // Flushes stdout; a killed process's output is dropped (proc_io_check).
     proc_close_leftovers(&left);
-    // Back to the boot streams, so ESP-IDF finds nothing to close when it
-    // deletes the task.
-    stdin = _REENT_STDIN(_GLOBAL_REENT);
-    stdout = _REENT_STDOUT(_GLOBAL_REENT);
-    stderr = _REENT_STDERR(_GLOBAL_REENT);
 
     take();
     // As on Unix, where the flush at exit raises SIGPIPE.
@@ -170,6 +310,7 @@ static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
         state = PROC_KILLED;
         code = PROC_EXIT_PIPE;
     }
+    threads_free(rec);   // the calling task's record too: it is not used again
     finish(rec, state, code);
     give();
     vTaskDeleteWithCaps(NULL);
@@ -186,18 +327,35 @@ void proc_end_fault(int code)
     end_self(PROC_KILLED, code);
 }
 
+bool proc_stop_asked(void)
+{
+    take();
+    proc_rec_t *rec = current();
+    bool stop = rec != NULL
+        && (rec->exiting ? rec->exit_task != xTaskGetCurrentTaskHandle() : rec->kill_asked);
+    give();
+    return stop;
+}
+
 bool proc_io_check(void)
 {
     take();
     proc_rec_t *rec = current();
-    bool killed = rec != NULL && rec->kill_asked;
-    bool exiting = rec != NULL && rec->exiting;
+    if (rec == NULL) {
+        give();
+        return true;
+    }
+    bool ender = rec->exiting && rec->exit_task == xTaskGetCurrentTaskHandle();
+    if (rec->exiting && !ender)
+        vanish(rec, current_thread(rec));
+    bool killed = rec->kill_asked;
+    int kill_code = rec->kill_code;
     give();
     if (!killed)
         return true;
-    if (exiting)
+    if (ender)
         return false;
-    end_self(PROC_KILLED, rec->kill_code);
+    end_self(PROC_KILLED, kill_code);
 }
 
 void proc_pipe_broken(void)
@@ -212,28 +370,60 @@ void proc_pipe_broken(void)
     if (first)
         ESP_LOGI(TAG, "%d %s wrote to a pipe no one reads", rec->info.pid, rec->info.name);
     // While exiting, its leftover output is dropped and end_self sets the
-    // exit code.
+    // exit code (another thread of an exiting process vanishes at its next
+    // check).
     if (rec != NULL && !exiting)
         end_self(PROC_KILLED, PROC_EXIT_PIPE);
 }
 
-static void process_task(void *arg)
+// Does nothing: set as each thread's newlib cleanup, so deleting its task
+// leaves its stdin, stdout and stderr (the process's, shared) open. The
+// process closes them itself when it ends.
+static void keep_streams(struct _reent *r)
 {
-    proc_rec_t *rec = arg;
-    take();   // proc_spawn() holds the lock until the record is complete
-    proc_main_t entry = os_of(rec)->entry;
+    (void)r;
+}
+
+// Every thread's task, main's included.
+static void thread_task(void *arg)
+{
+    thread_t *th = arg;
+    take();   // the creator holds the lock until the record is complete
+    proc_rec_t *rec = th->rec;
     // Below this frame, so the restart after a fault keeps what lies above
     // it (FreeRTOS's thread-local area at the top of the stack). The 32
     // bytes leave room for the register save area just below a stack
     // pointer.
     char frame_marker;
-    os_of(rec)->fault_sp = ((uintptr_t)&frame_marker & ~(uintptr_t)15) - 32;
+    th->fault_sp = ((uintptr_t)&frame_marker & ~(uintptr_t)15) - 32;
+    _REENT_CLEANUP(__getreent()) = keep_streams;
+    proc_stdio_use(rec);
+    proc_thread_entry_t entry = th->entry;
+    void *entry_arg = th->arg;
+    proc_main_t main_entry = os_of(rec)->entry;
     int argc = rec->argc;
     char **argv = rec->argv;   // freed only after this process ends
-    proc_stdio_use(rec);
     give();
 
-    proc_exit(entry(argc, argv));
+    if (entry == NULL)
+        proc_exit(main_entry(argc, argv));
+    proc_pthread_exit(entry(entry_arg));
+}
+
+// Create the task for th, rec's new thread, with the lock held. Created
+// "with caps" to choose where the stack goes; such a task must be deleted
+// with vTaskDeleteWithCaps (end_self, vanish, force_stop).
+static bool thread_start(proc_rec_t *rec, thread_t *th)
+{
+    UBaseType_t caps = MALLOC_CAP_8BIT | (th->stack_size <= STACK_INTERNAL_MAX
+                                          ? MALLOC_CAP_INTERNAL : MALLOC_CAP_SPIRAM);
+    TaskHandle_t task;
+    if (xTaskCreateWithCaps(thread_task, rec->info.name, th->stack_size, th, PRIORITY,
+                            &task, caps) != pdPASS)
+        return false;
+    th->task = task;
+    rec->tasks[th->slot] = task;
+    return true;
 }
 
 static void free_image(void *image)
@@ -309,22 +499,19 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
         ESP_LOGW(TAG, "spawn %s: no memory for its streams", name);
         return -ENOMEM;
     }
-    // Created "with caps" to choose where the stack goes; such a task must
-    // be deleted with vTaskDeleteWithCaps (end_self, force_stop).
-    UBaseType_t caps = MALLOC_CAP_8BIT | (stack_size <= STACK_INTERNAL_MAX
-                                          ? MALLOC_CAP_INTERNAL : MALLOC_CAP_SPIRAM);
-    TaskHandle_t task;
-    if (xTaskCreateWithCaps(process_task, rec->info.name, stack_size, rec, PRIORITY,
-                            &task, caps) != pdPASS) {
+    thread_t *th = thread_count < PROC_THREADS_TOTAL ? thread_new(rec, 0, stack_size) : NULL;
+    if (th == NULL || !thread_start(rec, th)) {
+        err = th == NULL && thread_count >= PROC_THREADS_TOTAL ? -EAGAIN : -ENOMEM;
+        threads_free(rec);
         proc_leftovers_t left;
         proc_take_leftovers(rec, &left, false);
         proc_table_free(rec);
         give();
         proc_close_leftovers(&left);
-        ESP_LOGW(TAG, "spawn %s: no memory for its task", name);
-        return -ENOMEM;
+        ESP_LOGW(TAG, "spawn %s: %s for its task", name,
+                 err == -EAGAIN ? "too many threads" : "no memory");
+        return err;
     }
-    rec->task = task;
     int pid = rec->info.pid;
     ESP_LOGI(TAG, "%d %s started by %d, group %d", pid, rec->info.name, rec->info.parent,
              rec->info.pgid);
@@ -417,19 +604,22 @@ int proc_wait(int pid, int *exit_code)
     return got > 0 ? 0 : got;
 }
 
-// Stop rec's task where it stands. Its memory is freed and its standard
-// streams cut off before the task is deleted: ESP-IDF closes those when it
-// deletes the task, maybe later from the idle task. Its other streams and
-// its fds come back in left, to be closed once the lock is given back.
-// Called with the lock held.
+// Stop rec's threads where they stand. Its memory is freed and its
+// standard streams cut off before the tasks are deleted. Its streams and
+// fds come back in left, to be closed once the lock is given back. Called
+// with the lock held.
 static void force_stop(proc_rec_t *rec, proc_leftovers_t *left)
 {
     ESP_LOGW(TAG, "%d %s did not stop by itself; stopping it by force "
              "(a lock it held stays taken)", rec->info.pid, rec->info.name);
-    TaskHandle_t task = rec->task;
-    vTaskSuspend(task);
+    for (int k = 0; k < PROC_THREADS_MAX; k++)
+        if (rec->tasks[k] != NULL)
+            vTaskSuspend(rec->tasks[k]);
     proc_take_leftovers(rec, left, true);
-    vTaskDeleteWithCaps(task);
+    for (int k = 0; k < PROC_THREADS_MAX; k++)
+        if (rec->tasks[k] != NULL)
+            vTaskDeleteWithCaps(rec->tasks[k]);
+    threads_free(rec);
     finish(rec, PROC_KILLED, rec->kill_code);
 }
 
@@ -524,4 +714,207 @@ size_t proc_list(proc_info_t *out, size_t max)
     size_t count = proc_table_list(&table, out, max);
     give();
     return count;
+}
+
+// Threads (proc_thread.h).
+
+// The calling process's thread id, or NULL. Called with the lock held.
+static thread_t *find_thread(proc_rec_t *rec, unsigned id)
+{
+    for (int k = 0; rec != NULL && k < PROC_THREADS_MAX; k++) {
+        thread_t *th = os_of(rec)->threads[k];
+        if (th != NULL && th->id == id)
+            return th;
+    }
+    return NULL;
+}
+
+int proc_thread_create(proc_thread_entry_t entry, void *arg, size_t stack_size,
+                       bool detached, unsigned *id)
+{
+    if (entry == NULL || stack_size > PROC_STACK_MAX)
+        return -EINVAL;
+    take();
+    proc_rec_t *rec = current();
+    if (rec == NULL) {
+        give();
+        return -ESRCH;
+    }
+    if (stack_size == 0)
+        stack_size = os_of(rec)->stack_size;
+    if (stack_size < STACK_SIZE)
+        stack_size = STACK_SIZE;
+    int k = 0;
+    while (k < PROC_THREADS_MAX && os_of(rec)->threads[k] != NULL)
+        k++;
+    // A process being ended starts nothing new.
+    int err = 0;
+    thread_t *th = NULL;
+    if (k == PROC_THREADS_MAX || thread_count >= PROC_THREADS_TOTAL || rec->exiting)
+        err = -EAGAIN;
+    else if ((th = thread_new(rec, k, stack_size)) == NULL)
+        err = -ENOMEM;
+    if (th != NULL) {
+        th->entry = entry;
+        th->arg = arg;
+        th->detached = detached;
+        if (!thread_start(rec, th)) {
+            thread_free(rec, k);
+            err = -ENOMEM;
+        }
+    }
+    if (err == 0) {
+        *id = th->id;
+        ESP_LOGI(TAG, "%d %s started thread %u (%zu-byte stack)", rec->info.pid,
+                 rec->info.name, th->id, stack_size);
+    } else {
+        ESP_LOGW(TAG, "%d %s: starting a thread: %s", rec->info.pid, rec->info.name,
+                 err == -EAGAIN ? "too many threads" : "no memory");
+    }
+    give();
+    return err;
+}
+
+void proc_thread_end(void *result)
+{
+    take();
+    proc_rec_t *rec = current();
+    if (rec == NULL) {
+        give();
+        ESP_LOGE(TAG, "pthread_exit called by a kernel task, not a process");
+        abort();
+    }
+    thread_t *th = current_thread(rec);
+    if (rec->exiting)
+        vanish(rec, th);
+    if (live_threads(rec) == 1) {   // the last one ends the process
+        give();
+        end_self(PROC_EXITED, 0);
+    }
+    log_stack(rec, th);
+    rec->tasks[th->slot] = NULL;
+    th->task = NULL;
+    th->result = result;
+    if (th->detached)
+        thread_free(rec, th->slot);
+    else if (th->joined)
+        xSemaphoreGive(th->joiner_wake);
+    give();
+    vTaskDeleteWithCaps(NULL);
+    abort();   // not reached
+}
+
+int proc_thread_join(unsigned id, void **result)
+{
+    take();
+    proc_rec_t *rec = current();
+    thread_t *th = find_thread(rec, id);
+    thread_t *self = rec != NULL ? current_thread(rec) : NULL;
+    int err = 0;
+    if (th == NULL)
+        err = -ESRCH;
+    else if (th == self)
+        err = -EDEADLK;
+    else if (th->detached || th->joined)
+        err = -EINVAL;
+    if (err != 0) {
+        give();
+        return err;
+    }
+    th->joined = true;
+    th->joiner_wake = self->wake;
+    xSemaphoreTake(self->wake, 0);   // a give left from an earlier wait
+    while (th->task != NULL) {
+        give();
+        xSemaphoreTake(self->wake, pdMS_TO_TICKS(PROC_WAIT_STEP_MS));
+        // Ends the caller if its process is being stopped. th's record
+        // stays until the process is freed, so nothing to undo.
+        proc_io_check();
+        take();
+    }
+    if (result != NULL)
+        *result = th->result;
+    thread_free(rec, th->slot);
+    give();
+    return 0;
+}
+
+int proc_thread_detach(unsigned id)
+{
+    take();
+    proc_rec_t *rec = current();
+    thread_t *th = find_thread(rec, id);
+    int err = th == NULL ? -ESRCH : th->detached || th->joined ? -EINVAL : 0;
+    if (err == 0) {
+        th->detached = true;
+        if (th->task == NULL)   // it already ended
+            thread_free(rec, th->slot);
+    }
+    give();
+    return err;
+}
+
+unsigned proc_thread_self(void)
+{
+    take();
+    proc_rec_t *rec = current();
+    unsigned id = rec != NULL ? current_thread(rec)->id : 0;
+    give();
+    return id;
+}
+
+void **proc_thread_values(void)
+{
+    take();
+    proc_rec_t *rec = current();
+    void **values = rec != NULL ? current_thread(rec)->values : NULL;
+    give();
+    return values;
+}
+
+void proc_thread_clear_key_locked(proc_rec_t *rec, int key)
+{
+    for (int k = 0; k < PROC_THREADS_MAX; k++)
+        if (os_of(rec)->threads[k] != NULL)
+            os_of(rec)->threads[k]->values[key] = NULL;
+}
+
+void *proc_thread_wake(void)
+{
+    take();
+    proc_rec_t *rec = current();
+    SemaphoreHandle_t wake = rec != NULL ? current_thread(rec)->wake : NULL;
+    give();
+    return wake;
+}
+
+int proc_ticks_until(const struct timespec *abstime, unsigned *ticks)
+{
+    if (abstime == NULL || abstime->tv_nsec < 0 || abstime->tv_nsec >= 1000000000)
+        return -EINVAL;
+    struct timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    int64_t ms = ((int64_t)abstime->tv_sec - now.tv_sec) * 1000
+               + (abstime->tv_nsec - now.tv_nsec) / 1000000;
+    if (ms <= 0)
+        *ticks = 0;
+    else
+        *ticks = ms > INT32_MAX ? portMAX_DELAY - 1 : pdMS_TO_TICKS((uint32_t)ms) + 1;
+    return 0;
+}
+
+uint64_t proc_cpu_time_us(void)
+{
+    uint64_t us = 0;
+    take();
+    proc_rec_t *rec = current();
+    for (int k = 0; rec != NULL && k < PROC_THREADS_MAX; k++) {
+        if (rec->tasks[k] == NULL)
+            continue;
+        TaskStatus_t status;
+        vTaskGetInfo(rec->tasks[k], &status, pdFALSE, eRunning);
+        us += status.ulRunTimeCounter;
+    }
+    give();
+    return us;
 }

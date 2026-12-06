@@ -1,0 +1,28 @@
+# Threads (task 6.2): pthreads and C11 <threads.h>. threadtest makes the
+# checks inside one process; this file checks how a process with threads
+# ends, as the shell sees it. Ctrl-C on busy threads: test_terminal.py.
+% timeout 60
+
+$ /rom/tests/threadtest
+~ threadtest: \d+ passed, 0 failed
+
+# A worker's exit() ends the whole process, main included (it waits in join).
+$ /rom/tests/threadtest exit
+? 7
+# main's thrd_exit: the process lives until its last thread ends, with 0.
+$ /rom/tests/threadtest mainexit
+worker done
+# A fault in a worker ends the process.
+$ /rom/tests/threadtest fault
+Segmentation fault
+? 139
+# main returns while a worker spins: the worker is stopped by force (2 s).
+$ /rom/tests/threadtest spin
+? 3
+
+# kill on a process whose threads spin: every thread goes, ps counts them
+# before.
+$ lua -e 'P = require("posix") A = require("ace") pid = P.spawn({"/rom/tests/threadtest", "busy", "3"}) P.sleep(0.5) for _, p in ipairs(A.ps()) do if p.pid == pid then print("threads", p.threads) end end P.kill(pid, 9) print(P.wait(pid))'
+threads	4
+~ \d+\s+137
+$ lua -e 'for _, p in ipairs(require("ace").ps()) do if p.name == "threadtest" then print("left", p.pid) end end'

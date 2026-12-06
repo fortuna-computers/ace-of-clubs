@@ -143,6 +143,20 @@ def test_ctrl_c_stops_a_program(b):
     assert b.last_status() == 130
 
 
+def test_ctrl_c_stops_a_program_with_busy_threads(b):
+    # Its main thread sleeps (stops at once); its 3 spinning threads never
+    # reach a check, so they are stopped by force after 2 s.
+    start = b.uart.size()
+    b.send("/rom/tests/threadtest busy 3\r")
+    time.sleep(1)
+    t = time.monotonic()
+    b.send("\x03")
+    b.wait_for(PROMPT, 6, start=start)
+    took = time.monotonic() - t
+    assert b.last_status() == 130
+    assert took < 4, f"prompt came back after {took:.1f} s"
+
+
 def test_ctrl_c_stops_sleep_at_once(b):
     start = b.uart.size()
     b.send("sleep 30\r")

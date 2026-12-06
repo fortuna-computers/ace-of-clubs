@@ -21,6 +21,7 @@ typedef struct {
     int exit_code;                    // once it has ended
     size_t mem_psram;                 // bytes in PSRAM: its malloc blocks and code
     size_t mem_fast;                  // bytes in internal RAM: its ace_malloc_fast blocks
+    int threads;                      // its running threads, main's included (0 once ended)
 } ace_proc_info_t;
 
 // Fill out[] with up to max processes, ended ones not yet waited for

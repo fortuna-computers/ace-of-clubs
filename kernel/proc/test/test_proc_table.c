@@ -135,12 +135,31 @@ static void test_orphans_pass_to_the_kernel(void)
 static void test_find_task(void)
 {
     proc_table_init(&t);
-    int task_a, task_b;
+    int task_a, task_b, thread_a;
     proc_rec_t *a = add("a", 0);
-    a->task = &task_a;
+    a->tasks[0] = &task_a;
+    a->tasks[3] = &thread_a;   // a thread: any slot
     assert(proc_table_find_task(&t, &task_a) == a);
+    assert(proc_table_find_task(&t, &thread_a) == a);
     assert(proc_table_find_task(&t, &task_b) == NULL);
     assert(proc_table_find_task(&t, NULL) == NULL);   // free slots have no task
+}
+
+static void test_list_counts_threads_and_end_clears_them(void)
+{
+    proc_table_init(&t);
+    int main_task, worker;
+    proc_rec_t *a = add("a", 0);
+    proc_rec_t *b = add("b", a->info.pid);
+    b->tasks[0] = &main_task;
+    b->tasks[5] = &worker;
+    proc_info_t rows[PROC_MAX];
+    assert(proc_table_list(&t, rows, PROC_MAX) == 2);
+    assert(rows[0].threads == 0 && rows[1].threads == 2);
+    assert(!proc_table_end(&t, b, PROC_EXITED, 0));   // a zombie: its parent waits
+    assert(proc_table_list(&t, rows, PROC_MAX) == 2);
+    assert(rows[1].threads == 0);
+    assert(proc_table_find_task(&t, &worker) == NULL);
 }
 
 static void test_list_is_sorted_by_pid(void)
@@ -311,6 +330,7 @@ int main(void)
     test_child_of_the_kernel_is_freed_at_once();
     test_orphans_pass_to_the_kernel();
     test_find_task();
+    test_list_counts_threads_and_end_clears_them();
     test_list_is_sorted_by_pid();
     test_list_shows_memory_use();
     test_image_is_freed_with_the_slot();

@@ -30,6 +30,7 @@ leak
 luamod.so
 pipetest
 syscalls.lua
+threadtest
 upper
 winsize
 

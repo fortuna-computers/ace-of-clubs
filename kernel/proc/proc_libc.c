@@ -15,6 +15,7 @@
 #include "freertos/task.h"
 #include "proc_env.h"
 #include "proc_own.h"
+#include "proc_thread.h"
 
 static const char *TAG = "proc";
 
@@ -150,18 +151,17 @@ static void killable_sleep(uint64_t us)
 #endif
 
 // The processor time the calling process has used, as the C standard
-// says: its task's FreeRTOS run-time counter, so time spent waiting
+// says: its threads' FreeRTOS run-time counters, so time spent waiting
 // (sleep, input) doesn't count. newlib's would count from boot for every
 // process alike.
 clock_t proc_clock(void)
 {
     // FreeRTOS adds to a task's counter only when the task is switched out,
     // and a busy loop alone on its core may not be for a long time. A yield
-    // brings the counter up to now (or lets another task run first).
+    // brings the calling thread's counter up to now (or lets another task
+    // run first); other busy threads are behind by up to a tick.
     taskYIELD();
-    TaskStatus_t status;
-    vTaskGetInfo(NULL, &status, pdFALSE, eRunning);
-    return (clock_t)(status.ulRunTimeCounter / (1000000 / CLOCKS_PER_SEC));
+    return (clock_t)(proc_cpu_time_us() / (1000000 / CLOCKS_PER_SEC));
 }
 
 unsigned proc_sleep(unsigned seconds)

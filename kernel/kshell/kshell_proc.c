@@ -122,12 +122,13 @@ void kshell_cmd_ps(tty_t *tty, int argc, char **argv)
     proc_info_t rows[PROC_MAX];
     size_t count = proc_list(rows, PROC_MAX);
     // PSRAM and RAM: bytes the process holds there (see proc_info_t).
-    kshell_print(tty, "  PID  PARENT  STATE        PSRAM     RAM  NAME\n");
+    // THR: its running threads.
+    kshell_print(tty, "  PID  PARENT  STATE     THR     PSRAM     RAM  NAME\n");
     for (size_t i = 0; i < count; i++) {
         char buf[16];
-        kshell_print(tty, "%5d  %6d  %-8s  %8zu  %6zu  %s\n", rows[i].pid, rows[i].parent,
-                     state_text(&rows[i], buf, sizeof buf), rows[i].mem_psram,
-                     rows[i].mem_fast, rows[i].name);
+        kshell_print(tty, "%5d  %6d  %-8s  %3d  %8zu  %6zu  %s\n", rows[i].pid, rows[i].parent,
+                     state_text(&rows[i], buf, sizeof buf), rows[i].threads,
+                     rows[i].mem_psram, rows[i].mem_fast, rows[i].name);
     }
 }
 

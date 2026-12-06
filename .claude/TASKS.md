@@ -23,8 +23,6 @@ Decisions that need a full interview when reached: **6.3** (IPC) and **9.0.3** (
 - [ ] 5.2 Later: Lua bindings for gpu, audio, i2c (→ needs 9.0, 10, 11).
 
 ### 6. Processes, part 2 → needs 2
-- [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
-- [ ] 6.2 Threads.
 - [ ] 6.3 IPC beyond pipes and signals: POSIX message queues as fds, named in `/mq`, a `mq` command and Lua `posix.mq_*` (interface decided 2026-12-06, DECISIONS; plan in `.claude/modules/kernel/ipc.md`). 9.0.3 builds on it.
 - [ ] 6.4 `poll()` on pipes, the TTY and message queues (→ needed by 8, 9.0.3).
 

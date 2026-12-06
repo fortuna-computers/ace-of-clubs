@@ -40,6 +40,7 @@ The ABI is everything a program built with the SDK (`sdk/`) relies on: the symbo
 | Terminal | `<termios.h>`, `<sys/ioctl.h>`, `<ace/tty.h>` | `tcgetattr`/`tcsetattr`, `tcgetpgrp`/`tcsetpgrp`, `ioctl` (`TIOCGWINSZ` only), `ace_tty_is_shown` | [terminal](terminal.md) |
 | Processes | `<spawn.h>`, `<sys/wait.h>`, `<signal.h>`, `<stdlib.h>`, `<ace/proc.h>` | `posix_spawn` subset, `waitpid`, `getpid`, `exit`, `abort`, `system`, `kill`, `ace_proc_list` | [processes](processes.md) |
 | Time | `<time.h>`, `<unistd.h>` | `time`, `clock_gettime`, `clock_settime` (also sets the DS1307), `clock` (the process's CPU time), `sleep`, `usleep` | [clock](clock.md) |
+| Threads | `<pthread.h>`, `<sched.h>`, `<threads.h>` | pthreads subset (threads, attributes for stack size and detach state, mutexes, condition variables, `pthread_once`, keys), `sched_yield`; all of C11 `<threads.h>` | Calls return an errno value. 8 per process, 64 in all. Cancellation, thread signals, scheduling and `setstack` fail with ENOTSUP; no `thread_local`. [processes](processes.md) |
 | Modules | `<dlfcn.h>` | `dlopen`, `dlsym`, `dlclose`, `dlerror` | Functions only; one copy per process. [loader](loader.md) |
 | Monitor | `<ace.h>` | `ace_kshell` | Hands the terminal to kshell. |
 | SD card | `<ace/fs.h>`, `<ace/sd.h>` | `ace_fs_mounts`, `_mount`, `_eject`, `_format`, `_partitions`, `_open_files`; `ace_sd_present`, `_info`, `_read`, `_write` | Machine-wide; raw writes refused (EBUSY) while mounted. [filesystem](filesystem.md), [drivers](drivers.md) |
@@ -57,10 +58,11 @@ Each fails or does nothing in a way the standard permits; the `symbols.txt` line
 - `getpwuid`, `getgrgid`, `getpwnam`, `getgrnam`: NULL (one user, no names; `ls` prints numbers).
 - `sysconf`: `_SC_ARG_MAX`, `_SC_OPEN_MAX`; others EINVAL. `fmemopen`: `"r"`/`"rb"` only.
 - `posix_spawn`: file actions dup2 and close only; the only attribute flag is `POSIX_SPAWN_SETPGROUP`.
+- Threads: `pthread_attr_getstacksize` gives 0 until set (meaning main's size); condition variables use only `CLOCK_REALTIME`; `thrd_sleep` never reports an interruption (a kill ends the process).
 
 ## Not in v1
 
-Waiting for a task or a program that needs it: graphics drawing and key events (9.0.1, 9.0.2), heap and task information (DECISIONS 2026-12-06), threads (6.2), IPC beyond pipes (6.3), sockets (8), audio and I2C (10, 11), shared libraries (14.9).
+Waiting for a task or a program that needs it: graphics drawing and key events (9.0.1, 9.0.2), heap and task information (DECISIONS 2026-12-06), IPC beyond pipes (6.3), sockets (8), audio and I2C (10, 11), shared libraries (14.9).
 
 ## Adding a symbol
 

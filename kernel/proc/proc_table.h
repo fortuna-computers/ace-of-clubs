@@ -25,6 +25,9 @@ typedef struct {
     int frames;       // how many of pc are set
 } proc_fault_t;
 
+// pthread keys (thread-specific data) a process may create.
+#define PROC_KEYS_MAX 8
+
 // Longest dlerror() message, with its terminating NUL.
 #define PROC_DL_ERROR_SIZE 128
 
@@ -35,14 +38,17 @@ typedef struct {
     char **argv;       // one malloc'd block: pointers, then the strings
     bool kill_asked;   // proc_kill() asked it to stop
     int kill_code;     // exit code proc_kill() asked for
-    bool exiting;      // proc_exit() is closing its streams
+    bool exiting;      // ending: stopping its other threads, then closing its streams
+    void *exit_task;   // the task ending it (the others vanish at their next check)
     bool pipe_broken;  // its output at exit hit a pipe no one reads
-    void *task;        // the FreeRTOS task (opaque here)
+    void *tasks[PROC_THREADS_MAX];   // its threads' FreeRTOS tasks (opaque here), NULL when free
     void *image;       // the loaded program, or NULL for a built-in entry
     void (*image_free)(void *image);   // frees image along with the slot
     size_t image_size;   // bytes of image and its modules in PSRAM
     proc_module_t *modules;   // modules it loaded with dlopen (proc_dl.c)
     void (*modules_free)(proc_module_t *modules);   // frees them along with the slot, before image
+    bool key_used[PROC_KEYS_MAX];               // its pthread keys (proc_thread.c)
+    void (*key_destructor[PROC_KEYS_MAX])(void *);
     char dl_error[PROC_DL_ERROR_SIZE];   // the message dlerror() returns next
     bool dl_error_set;
     proc_fault_t fault;   // set when a CPU fault ends it
@@ -84,7 +90,7 @@ proc_rec_t *proc_table_find(proc_table_t *t, int pid);
 // such a child at all, ended or not.
 proc_rec_t *proc_table_ended_child(proc_table_t *t, int parent, int pid, bool *found);
 
-// The record whose task is task, or NULL.
+// The record with task among its threads' tasks, or NULL.
 proc_rec_t *proc_table_find_task(proc_table_t *t, const void *task);
 
 // Mark rec ended (state PROC_EXITED or PROC_KILLED). Its children pass to

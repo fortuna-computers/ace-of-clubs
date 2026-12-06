@@ -143,6 +143,29 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   with `fdtest` in `/rom`); the backtrace lines on the debug console
   (checked by hand); faults in a `dlopen`ed module.
 
+### `threads.t`: threads (7)
+- `/rom/tests/threadtest` ends with "0 failed" (180 checks): create/join and
+  exit values, `pthread_self`/`equal`, join errors (self, unknown, twice),
+  detach before and after the end, the 8-per-process limit (pthreads and
+  C11), a mutex counter with 6 threads on both cores, recursive and
+  errorcheck mutexes, trylock/timedlock/unlock from another thread, bad
+  handles, condition-variable ping-pong, broadcast, timed waits,
+  `pthread_once` racing, keys and destructors, the key limit, a 64 KB stack
+  attribute, ENOTSUP calls, all of C11 `<threads.h>`, and 4 threads
+  printing to one stdout (no line torn).
+- How a process with threads ends: a worker's `exit(7)`, main's
+  `thrd_exit` (the process waits for its worker, exit 0), a fault in a
+  worker (139), main returning while a worker spins (force-stop, exit 3),
+  `kill` on 3 spinning threads (137; `ace.ps()` counted 4 threads, and the
+  process is gone after).
+- `test_terminal.py` adds Ctrl-C on a program with 3 spinning threads (130,
+  within 4 s).
+- Left out: the 64-thread system limit (needs 8 processes with 8 threads);
+  a thread blocked in a terminal read when another ends the process; the
+  force-stop log lines (checked by hand on the debug console); one thread
+  closing an fd another uses (see OPEN_QUESTIONS); `thread_local` refused
+  at load (checked by hand).
+
 ### `lua.t`: Lua 5.5.1 (~30)
 - Version, arithmetic and integer/float types, strings and `string.format`,
   tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's

@@ -290,3 +290,82 @@ dlopen             proc_dlopen
 dlsym              proc_dlsym
 dlclose            proc_dlclose
 dlerror            proc_dlerror
+
+# pthread.h, sched.h: threads of the calling process (task 6.2; proc_thread.c,
+# proc_sync.c, .claude/modules/kernel/processes.md "Threads"). Calls return
+# an errno value. Cancellation, signals to threads, scheduling attributes and
+# caller-provided stacks are accepted names that fail with ENOTSUP.
+pthread_create             proc_pthread_create
+pthread_join               proc_pthread_join
+pthread_detach             proc_pthread_detach
+pthread_exit               proc_pthread_exit
+pthread_self               proc_pthread_self
+pthread_equal              proc_pthread_equal
+sched_yield                proc_sched_yield
+pthread_attr_init          proc_pthread_attr_init
+pthread_attr_destroy       proc_pthread_attr_destroy
+pthread_attr_setstacksize  proc_pthread_attr_setstacksize
+pthread_attr_getstacksize  proc_pthread_attr_getstacksize
+pthread_attr_setdetachstate proc_pthread_attr_setdetachstate
+pthread_attr_getdetachstate proc_pthread_attr_getdetachstate
+pthread_once               proc_pthread_once
+pthread_key_create         proc_pthread_key_create
+pthread_key_delete         proc_pthread_key_delete
+pthread_getspecific        proc_pthread_getspecific
+pthread_setspecific        proc_pthread_setspecific
+pthread_mutexattr_init     proc_pthread_mutexattr_init
+pthread_mutexattr_destroy  proc_pthread_mutexattr_destroy
+pthread_mutexattr_settype  proc_pthread_mutexattr_settype
+pthread_mutexattr_gettype  proc_pthread_mutexattr_gettype
+pthread_mutex_init         proc_pthread_mutex_init
+pthread_mutex_destroy      proc_pthread_mutex_destroy
+pthread_mutex_lock         proc_pthread_mutex_lock
+pthread_mutex_trylock      proc_pthread_mutex_trylock
+pthread_mutex_timedlock    proc_pthread_mutex_timedlock
+pthread_mutex_unlock       proc_pthread_mutex_unlock
+pthread_condattr_init      proc_pthread_condattr_init
+pthread_condattr_destroy   proc_pthread_condattr_destroy
+pthread_cond_init          proc_pthread_cond_init
+pthread_cond_destroy       proc_pthread_cond_destroy
+pthread_cond_signal        proc_pthread_cond_signal
+pthread_cond_broadcast     proc_pthread_cond_broadcast
+pthread_cond_wait          proc_pthread_cond_wait
+pthread_cond_timedwait     proc_pthread_cond_timedwait
+pthread_cancel             proc_pthread_notsup
+pthread_setcancelstate     proc_pthread_notsup
+pthread_setcanceltype      proc_pthread_notsup
+pthread_testcancel         proc_pthread_notsup
+pthread_kill               proc_pthread_notsup
+pthread_sigmask            proc_pthread_notsup
+pthread_attr_setschedparam proc_pthread_notsup
+pthread_attr_setschedpolicy proc_pthread_notsup
+pthread_attr_setinheritsched proc_pthread_notsup
+pthread_attr_setscope      proc_pthread_notsup
+pthread_attr_setstack      proc_pthread_notsup
+
+# threads.h: C11 threads, the same objects as pthreads' (proc_c11.c)
+thrd_create                proc_thrd_create
+thrd_join                  proc_thrd_join
+thrd_detach                proc_thrd_detach
+thrd_exit                  proc_thrd_exit
+thrd_current               proc_pthread_self
+thrd_equal                 proc_pthread_equal
+thrd_sleep                 proc_thrd_sleep
+thrd_yield                 proc_thrd_yield
+mtx_init                   proc_mtx_init
+mtx_destroy                proc_mtx_destroy
+mtx_lock                   proc_mtx_lock
+mtx_trylock                proc_mtx_trylock
+mtx_timedlock              proc_mtx_timedlock
+mtx_unlock                 proc_mtx_unlock
+cnd_init                   proc_cnd_init
+cnd_destroy                proc_cnd_destroy
+cnd_signal                 proc_cnd_signal
+cnd_broadcast              proc_cnd_broadcast
+cnd_wait                   proc_cnd_wait
+cnd_timedwait              proc_cnd_timedwait
+tss_create                 proc_tss_create
+tss_delete                 proc_tss_delete
+tss_get                    proc_pthread_getspecific
+tss_set                    proc_tss_set
+call_once                  proc_pthread_once

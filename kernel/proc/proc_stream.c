@@ -98,9 +98,8 @@ static proc_stream_t *stream_new(file_t *file, int fd, bool append, bool std)
         free(s);
         return NULL;
     }
-    // One task uses the stream; without locks it can also be closed for a
-    // process stopped by force, whose task may have died holding the lock.
-    __fsetlocking(s->f, FSETLOCKING_BYCALLER);
+    // stdio keeps its own lock on the stream (newlib's default), since the
+    // process's threads share it. proc_close_streams turns it off.
     // funopen streams are not terminals to stdio, so it would buffer them
     // fully.
     if (file_is_tty(file))
@@ -367,9 +366,8 @@ void proc_take_streams(proc_rec_t *rec, proc_leftovers_t *left, bool forced)
         if (s == NULL)
             continue;
         if (forced && s->std)
-            s->connected = false;   // ESP-IDF closes it, maybe later
-        else
-            left->streams[left->stream_count++] = s;
+            s->connected = false;   // closed, but its output dropped
+        left->streams[left->stream_count++] = s;
     }
 }
 
@@ -379,6 +377,9 @@ void proc_close_streams(const proc_leftovers_t *left)
         // Flushed first for the reason it fails: newlib's funopen close
         // clears errno.
         FILE *f = left->streams[i]->f;
+        // Its threads are gone, and one stopped by force (or at a kill
+        // check inside a read or write) may have died holding the lock.
+        __fsetlocking(f, FSETLOCKING_BYCALLER);
         int err = fflush(f) != 0 ? errno : 0;
         if (fclose(f) != 0 && err == 0)
             err = EIO;

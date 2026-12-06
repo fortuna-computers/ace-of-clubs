@@ -11,10 +11,10 @@ session needs.
 - Userland: `sh` (line editor, pipes, aliases, `.shrc`), ~40 sbase tools, `vi` (neatvi), Lua 5.5.1 with C modules (`require` of `.so` through the kernel's `dlopen`).
 - Program SDK in `sdk/` (programs and Lua C modules, make and CMake).
 - Source: kernel (ESP-IDF project; `make` here) in `kernel/`, `/rom`'s programs in `programs/`, Claude's notes in `.claude/`, human docs in `doc/` (DECISIONS 2026-12-06, Repository layout).
-- Last done: task 6.1, crash isolation: a CPU fault in a program ends only that process (139/132/135/136, sh names it; details on the debug console), faults in kernel code still panic (2026-12-06; DECISIONS, `processes.md` "Crash isolation", `test/board/crash.t`). Before that: lua system call modules `posix` and `ace` in `/rom/lualib` (2026-12-06; DECISIONS, `interpreter.md`). Before that: repository reorganized (`src/` split into `kernel/` and `programs/`; docs moved), and IPC added to the roadmap as 6.3 (2026-12-06). Before that, task 5.1, Lua C modules.
+- Last done: task 6.2, threads: a pthreads subset and C11 `<threads.h>`, 8 threads per process and 64 in all; `exit()`, a fault or a kill in any thread ends them all (busy siblings are deleted after 2 s); `ace_proc_info.threads`, kshell `ps` column THR (2026-12-06; DECISIONS "Threads", `processes.md` "Threads", `test/board/threads.t`, `/rom/tests/threadtest` 180 checks). Before that: task 6.1, crash isolation: a CPU fault in a program ends only that process (139/132/135/136, sh names it; details on the debug console), faults in kernel code still panic (2026-12-06; DECISIONS, `processes.md` "Crash isolation", `test/board/crash.t`). Before that: lua system call modules `posix` and `ace` in `/rom/lualib` (2026-12-06; DECISIONS, `interpreter.md`). Before that: repository reorganized (`src/` split into `kernel/` and `programs/`; docs moved), and IPC added to the roadmap as 6.3 (2026-12-06). Before that, task 5.1, Lua C modules.
 
 ## Next
-- Roadmap: `.claude/TASKS.md`. Milestone 4 done (ABI v1 documented in `.claude/modules/kernel/syscalls.md`, still a draft: when to freeze it is in OPEN_QUESTIONS). Open: 1.5, 1.6 (milestone 1); 3.5, 3.6 (shell); 6.3 (IPC) needs a full interview. 5.2 (Lua bindings) waits for 9.0/10/11. kshell is frozen (DECISIONS 2026-12-05).
+- Roadmap: `.claude/TASKS.md`. Milestone 4 done (ABI v1 documented in `.claude/modules/kernel/syscalls.md`, still a draft: when to freeze it is in OPEN_QUESTIONS). Open: 1.5, 1.6 (milestone 1); 3.5, 3.6 (shell); 6.3 (IPC: interface decided, plan in `ipc.md`), 6.4 (`poll`). 5.2 (Lua bindings) waits for 9.0/10/11. kshell is frozen (DECISIONS 2026-12-05).
 - Ask Andre to try on the real keyboard and screen: `vi` (Esc and arrow keys over the UART with the 20 ms escape wait, the size after a font/resolution change, long and wrapped lines); the BOOT button (enter kshell during `sh`, and while a program draws in graphics mode); the alternate screen when kshell is entered.
 
 ## Not checked on the board
@@ -25,7 +25,7 @@ session needs.
 - `mv` to another writable volume; big directories; `xargs -P`; `tail -f` on a growing file; a resize while `vi` runs.
 
 ## Seen, not fixed
-- Found by the board battery (2026-12-06; `make board-test`: 307 passed, 6 failed; after 6.1: 317 passed, the 4 below plus a one-off `test_kshell` setup failure):
+- Found by the board battery (2026-12-06; `make board-test`: 307 passed, 6 failed; after 6.1: 317 passed, the 4 below plus a one-off `test_kshell` setup failure; after 6.2: 333 passed, the 4 below; one run saw a flipped bit in `test_long_burst_input`, as below):
   - `env -i printenv` faults (now ends with 139 instead of crashing the chip; `sbase.t` passes only because `wc` gets no lines): a program started with an empty environment gets `environ == NULL` (should be an empty, NULL-terminated array). `sbase.t`.
   - `mkdir("/sd")` (a mount point) fails with EINVAL instead of EEXIST, so `mkdir -p /sd/...` always fails. `fs.t`.
   - A file another process has open for writing can't be opened (`tail -f` of a growing file, `cat` of a file being written): see OPEN_QUESTIONS.
@@ -42,4 +42,4 @@ session needs.
 ## Notes
 - Board test battery: `make board-test` (in `kernel/`, ~3 minutes; `BOARD_TEST_ARGS="sh vi"` for some files). Rerun it after kernel or userland changes; `test/board/README.md`.
 - Board tests: `kernel/tools/kshell-drive.sh "cmd" "cmd2@3"` types into the shown TTY (sh at boot; `kshell` enters kshell) through the debug USB port and prints the `ttyN <`/`>` mirror lines.
-- Test programs live in `/rom/tests` (`programs/tests/`): `hello`, `count`, `upper`, `leak`, `fdtest` (50 checks), `pipetest` (41), `acetest` (43; `eject gpu`: 53), `winsize`, `crash` (one CPU fault per mode, `crash.t`), `dltest` (23), `dltest.lua` (12), module `luamod.so`. Rerun them after kernel changes.
+- Test programs live in `/rom/tests` (`programs/tests/`): `hello`, `count`, `upper`, `leak`, `fdtest` (50 checks), `pipetest` (41), `acetest` (43; `eject gpu`: 53), `winsize`, `crash` (one CPU fault per mode, `crash.t`), `threadtest` (180; modes for `threads.t`), `dltest` (23), `dltest.lua` (12), module `luamod.so`. Rerun them after kernel changes.

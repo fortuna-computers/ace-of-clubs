@@ -63,7 +63,10 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
   - [x] 3.3.38 `vi`: **Done 2026-12-05: neatvi in `/rom/vi` (DECISIONS); no `:!`/filters yet.** simple modal editor (normal/insert/command modes, `:w` `:q` `:wq`, movement, `x` `dd` `yy` `p`, `/` search, ANSI escapes for drawing). sbase has no `vi`: reuse a small existing one rather than write it. Candidates to check when starting: toybox `vi` (0BSD, permissive); BusyBox `vi` (GPLv2: licence conflict with the rest, so probably not). New third-party code needs Andre's OK. Needs: 3.3.37; `fopen`/`fread`/`fwrite`, `stat`, `rename` (save through a temp file), `realloc`; `strndup`/`getline` if the port uses them (tracked-memory fix from 3.3.1). Also covers most of 3.4 (nano-sized editor): decide then whether 3.4 becomes this one.
 - [x] 3.4 Text editor (nano-sized, terminal). Seed of the IDE (9.4). **Done by 3.3.38 (`vi`, Andre's choice 2026-12-05); the IDE (9.4) picks its own editor later.**
 - [ ] 3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2).
+### 3.6 kshell back to a monitor
 - [ ] 3.6 Move kshell's file commands to coreutils; kshell goes back to being a monitor.
+
+### 3.7 Init and boot
 - [x] 3.7 `init` replaces kshell as process 1 (kshell runs as process 1 today only so it can wait for its children). **Done 2026-12-05: `/rom/init` is pid 1 and runs `sh`; kshell is entered on demand (BOOT button, sh's `kshell`) on its own virtual TTY.**
 - [x] 3.8 Boot runs the shell on the terminal instead of kshell; kshell stays reachable for emergencies (when the shell exits, or a key; settle when reached). **Done with 3.7: init starts a new `sh` when it exits; the BOOT button or sh's `kshell` enters kshell.**
 

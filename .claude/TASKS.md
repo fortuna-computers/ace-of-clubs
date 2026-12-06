@@ -25,7 +25,8 @@ Decisions that need a full interview when reached: **6.3** (IPC) and **9.0.3** (
 ### 6. Processes, part 2 → needs 2
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
 - [ ] 6.2 Threads.
-- [ ] 6.3 IPC beyond pipes and signals: message queues (leaning toward FreeRTOS queues) and/or shared memory, with names processes can find (`.claude/modules/kernel/ipc.md`). Interface decision. 9.0.3 builds on it.
+- [ ] 6.3 IPC beyond pipes and signals: POSIX message queues as fds, named in `/mq`, a `mq` command and Lua `posix.mq_*` (interface decided 2026-12-06, DECISIONS; plan in `.claude/modules/kernel/ipc.md`). 9.0.3 builds on it.
+- [ ] 6.4 `poll()` on pipes, the TTY and message queues (→ needed by 8, 9.0.3).
 
 ### 7. Config storage → needed by 8 and 9.5
 - [ ] 7.1 One place for settings (Wi-Fi credentials, timezone, boot-to-GUI): NVS (needs a partition; the firmware takes all 16 MB today) or files like `/sd/etc/...`. Infrastructure decision.

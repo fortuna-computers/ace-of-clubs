@@ -24,17 +24,32 @@ Decisions that need a full interview when reached: **6.3** (IPC) and **9.0.3** (
 
 ### 6. Processes, part 2 → needs 2
 - [ ] 6.3 IPC beyond pipes and signals: POSIX message queues as fds, named in `/mq`, a `mq` command and Lua `posix.mq_*` (interface decided 2026-12-06, DECISIONS; plan in `.claude/modules/kernel/ipc.md`). 9.0.3 builds on it.
-- [ ] 6.4 `poll()` on pipes, the TTY and message queues (→ needed by 8, 9.0.3).
+- [ ] 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3).
 
 ### 7. Config storage → needed by 8 and 9.5
 - [ ] 7.1 One place for settings (Wi-Fi credentials, timezone, boot-to-GUI): NVS (needs a partition; the firmware takes all 16 MB today) or files like `/sd/etc/...`. Infrastructure decision.
 
-### 8. Networking → needs 2.3 (sockets as fds), 7
-- [ ] 8.1 Wi-Fi driver, DHCP, DNS.
-- [ ] 8.2 Wi-Fi config app (terminal first; GUI version in 9.3).
-- [ ] 8.3 NTP to correct the DS1307's drift.
-- [ ] 8.4 netutils: `ping`, `traceroute`, `ifconfig`, `nslookup`.
-- [ ] 8.5 curl-like `fetch`.
+### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
+Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
+Step 1, getting online:
+- [ ] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops.
+- [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`.
+- [ ] 8.2 `wifi` command: scan, set network and password, status, off (terminal; GUI version in 9.3).
+- [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test.
+- [ ] 8.13 Lua `socket` module (like `posix`) → needs 8.8.
+Step 2:
+- [ ] 8.4 netutils, ported (candidate: toybox, 0BSD; chosen at the task): `traceroute`, `nslookup`/`host`, `netcat`; our own `ifconfig`.
+Step 3:
+- [ ] 8.3 NTP (ESP-IDF's `esp_sntp`) to correct the DS1307's drift.
+Step 4:
+- [ ] 8.9 `telnet` client.
+Step 5:
+- [ ] 8.5 curl-like `fetch`, plain HTTP.
+- [ ] 8.10 gopher client.
+Step 6, encryption:
+- [ ] 8.11 TLS for programs (mbedTLS, part of ESP-IDF, through the SDK); HTTPS in `fetch`.
+- [ ] 8.12 SSH client; decide the library (needs approval as a new dependency).
+Maybe, later:
 - [ ] 8.6 Remote access: telnet server and/or file transfer over HTTP. Also solves the bench problem (UART0 wired either to the graphics card or to the Pi/USB bridge).
 - [ ] 8.7 SSH server (or similar secure remote shell) for remote login; decide the library (needs approval as a new dependency) and how it relates to 8.6 telnet.
 

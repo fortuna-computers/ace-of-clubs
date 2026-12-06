@@ -12,6 +12,8 @@ changes, not on every build.
     ../test/board/run.py --cmd 'ls /sd'       # reset, run one command, print it
     ../test/board/run.py -v --no-reset lua    # every test; skip the resets
 
+What each file checks, and what is left out: `COVERAGE.md`.
+
 Needs Python 3 with pyserial, the board on the bench, an SD card in it
 (the tests work in `/sd/tmp/bt`, emptied first) and nothing else holding the
 UART port. The graphics card is optional: without it the `% needs card`

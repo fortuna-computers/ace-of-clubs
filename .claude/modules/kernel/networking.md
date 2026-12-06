@@ -15,11 +15,12 @@ Notes for the design:
 
 ## Plan for 8.1 (Wi-Fi), decided 2026-12-06
 
-Decisions: DECISIONS "Wi-Fi in the kernel (8.1)". Not started.
+Decisions: DECISIONS "Wi-Fi in the kernel (8.1)" and "Wi-Fi settings move to config (8.1)". In progress.
 
 Kernel, `kernel/net/` + `kernel/net.h`:
-- `net_init()` from `main.c` after the file systems: `nvs_flash_init`, default event loop, `esp_netif` station, `esp_wifi_init` (driver storage FLASH), hostname `ace-of-clubs`. If the `ace`/`wifi_on` flag is set (or missing) and the driver holds a network, start and connect. Boot never waits for the link.
+- `net_init()` from `main.c` after the file systems: `nvs_flash_init`, default event loop, `esp_netif` station, `esp_wifi_init` (driver storage FLASH), hostname from config `wifi.hostname` (default `ace-of-clubs`). If config `wifi.enabled` isn't `no` and the driver holds a network, start and connect. `net_init` runs after the SD card is mounted, so `/sd/etc/system.conf` counts. Boot never waits for the link.
 - One event handler drives a small state machine (OFF, IDLE, CONNECTING, CONNECTED): `STA_DISCONNECTED` records the reason (`wrong password`, `network not found`, ...) and schedules a retry with an `esp_timer` (1, 2, 4… 60 s); an auth failure stops retries. `IP_EVENT_STA_GOT_IP` resets the backoff. State behind one mutex; `net_wifi_status()` copies it out.
+- `ace_wifi_off`/`on` write `wifi.enabled`; with no card the radio still switches and the call returns -1 ENOENT (not saved).
 - DNS servers come from DHCP (lwIP does it); nothing to add until `getaddrinfo` (8.8).
 - Log state changes on the debug console (`ESP_LOGI` tag `net`).
 

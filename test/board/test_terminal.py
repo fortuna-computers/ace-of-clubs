@@ -168,6 +168,27 @@ def test_ctrl_c_stops_sleep_at_once(b):
     assert b.last_status() == 130
 
 
+def test_poll_wakes_on_typed_input(b):
+    start = b.uart.size()
+    b.send("/rom/tests/polltest wait\r")
+    b.wait_for(r"waiting\r?\n", 5, start=start)
+    b.send("typed\r")
+    b.wait_for(r"stdin: typed\r?\n", 3, start=start)
+    b.wait_for(PROMPT, 3, start=start)
+    assert b.last_status() == 0
+
+
+def test_ctrl_c_stops_poll(b):
+    start = b.uart.size()
+    b.send("/rom/tests/polltest wait\r")
+    b.wait_for(r"waiting\r?\n", 5, start=start)
+    t = time.monotonic()
+    b.send("\x03")
+    b.wait_for(PROMPT, 3, start=start)
+    assert time.monotonic() - t < 1, "poll took too long to stop"
+    assert b.last_status() == 130
+
+
 def test_ctrl_d_ends_input(b):
     start = b.uart.size()
     b.send("cat > typed.txt\r")

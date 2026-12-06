@@ -2,6 +2,7 @@
 #include "file_own.h"
 
 #include <errno.h>
+#include <poll.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -53,6 +54,16 @@ int file_truncate(file_t *f, off_t length)
     if (length < 0)
         return -EINVAL;
     return f->ops->truncate ? f->ops->truncate(f, length) : -EINVAL;
+}
+
+short file_poll(file_t *f, short events)
+{
+    short ready = f->ops->poll ? f->ops->poll(f) : (short)(POLLIN | POLLOUT);
+    if (ready & POLLIN)
+        ready |= POLLRDNORM;
+    if (ready & POLLOUT)
+        ready |= POLLWRNORM;
+    return ready & (events | POLLERR | POLLHUP);
 }
 
 bool file_is_tty(const file_t *f)

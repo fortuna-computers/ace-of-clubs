@@ -381,3 +381,7 @@ mq_timedreceive    proc_mq_timedreceive
 mq_getattr         proc_mq_getattr
 mq_setattr         proc_mq_setattr
 mq_notify          proc_mq_notify
+
+# poll.h, sys/select.h: wait for several fds (task 6.4, proc_poll.c)
+poll               proc_poll
+select             proc_select

@@ -184,6 +184,23 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   receivers on one queue; 8 KB messages; a queue held across a kshell
   switch.
 
+### `poll.t`: poll and select (6)
+- `/rom/tests/polltest` ends with "0 failed" (~75 checks): pipes (empty
+  with timeouts 0 and 50 ms, data, `POLLRDNORM`, room under and at 512
+  bytes, `POLLHUP` with and without data, `POLLERR`), queues per access
+  mode (empty, a message, full), a regular file always ready, `POLLPRI`
+  never, negative fd skipped, closed fd `POLLNVAL`, `poll(NULL, 0, t)` as a
+  sleep, 65 entries EINVAL; `select` (ready and not, a 50 ms timeout, a
+  hung-up pipe readable, a closed fd and one past the table EBADF, bad
+  `nfds` and `tv_usec` EINVAL); wake-ups (a thread's pipe write and queue
+  send end a poll within 70 ms, two threads polling one pipe both wake).
+- `polltest wait` on stdin and a queue woken by a send from another
+  process; `mq recv` on two queues and its timeout; Lua's `posix.poll`.
+- In `test_terminal.py`: a poll on stdin woken by typing; Ctrl-C ending a
+  poll at once (130).
+- Left out: a hidden TTY's `POLLOUT` (kshell shown); the 64-poller
+  fallback; vi's `poll` (only through `test_vi.py` running vi at all).
+
 ### `lua.t`: Lua 5.5.1 (~30)
 - Version, arithmetic and integer/float types, strings and `string.format`,
   tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's

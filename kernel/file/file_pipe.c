@@ -48,8 +48,10 @@ static ssize_t pipe_read(file_t *f, void *buf, size_t len)
         ssize_t n = pipe_buf_read(&p->buf, buf, len);
         xSemaphoreGive(p->lock);
         if (n != -EAGAIN) {
-            if (n > 0)
+            if (n > 0) {
                 xSemaphoreGive(p->writable);
+                file_poll_wake();
+            }
             return n;
         }
         xSemaphoreTake(p->readable, WAIT_STEP);
@@ -71,6 +73,7 @@ static ssize_t pipe_write(file_t *f, const void *buf, size_t len)
         if (n > 0) {
             done += (size_t)n;
             xSemaphoreGive(p->readable);
+            file_poll_wake();
         } else {
             xSemaphoreTake(p->writable, WAIT_STEP);
         }
@@ -120,6 +123,7 @@ static int pipe_close_end(file_t *f, bool reader)
     } else {
         xSemaphoreGive(p->readable);
         xSemaphoreGive(p->writable);
+        file_poll_wake();
     }
     return 0;
 }
@@ -142,14 +146,35 @@ static int pipe_stat(file_t *f, struct stat *st)
     return 0;
 }
 
+static short pipe_poll_end(file_t *f, bool reader)
+{
+    struct pipe *p = f->u.pipe;
+    xSemaphoreTake(p->lock, portMAX_DELAY);
+    short ready = pipe_buf_poll(&p->buf, reader);
+    xSemaphoreGive(p->lock);
+    return ready;
+}
+
+static short pipe_poll_read(file_t *f)
+{
+    return pipe_poll_end(f, true);
+}
+
+static short pipe_poll_write(file_t *f)
+{
+    return pipe_poll_end(f, false);
+}
+
 static const file_ops_t read_end_ops = {
     .read = pipe_read, .write = pipe_wrong_way_write, .lseek = pipe_lseek,
-    .close = pipe_close_read, .stat = pipe_stat, .tty = false,
+    .close = pipe_close_read, .stat = pipe_stat, .poll = pipe_poll_read,
+    .tty = false,
 };
 
 static const file_ops_t write_end_ops = {
     .read = pipe_wrong_way, .write = pipe_write, .lseek = pipe_lseek,
-    .close = pipe_close_write, .stat = pipe_stat, .tty = false,
+    .close = pipe_close_write, .stat = pipe_stat, .poll = pipe_poll_write,
+    .tty = false,
 };
 
 int file_open_pipe(file_t **read_end, file_t **write_end)

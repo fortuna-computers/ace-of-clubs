@@ -2,6 +2,7 @@
 // Run with `make test` in kernel/.
 #include <assert.h>
 #include <errno.h>
+#include <poll.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -101,6 +102,33 @@ static void test_wraps_around(void)
     assert(p.head != 0);   // the test did wrap
 }
 
+// poll(): the read end is ready with data, hangs up once the writer is
+// gone; the write end is ready with PIPE_BUF_ATOMIC bytes of room, and
+// with an error once the reader is gone.
+static void test_poll(void)
+{
+    setup();
+    assert(pipe_buf_poll(&p, true) == 0);
+    assert(pipe_buf_poll(&p, false) == POLLOUT);
+    assert(pipe_buf_write(&p, "x", 1) == 1);
+    assert(pipe_buf_poll(&p, true) == POLLIN);
+    p.writer_open = false;
+    assert(pipe_buf_poll(&p, true) == (POLLIN | POLLHUP));
+    char buf[4];
+    assert(pipe_buf_read(&p, buf, sizeof buf) == 1);
+    assert(pipe_buf_poll(&p, true) == POLLHUP);
+
+    setup();
+    char block[SIZE];
+    memset(block, 'a', sizeof block);
+    assert(pipe_buf_write(&p, block, SIZE - PIPE_BUF_ATOMIC) == SIZE - PIPE_BUF_ATOMIC);
+    assert(pipe_buf_poll(&p, false) == POLLOUT);   // exactly PIPE_BUF_ATOMIC left
+    assert(pipe_buf_write(&p, block, 1) == 1);
+    assert(pipe_buf_poll(&p, false) == 0);
+    p.reader_open = false;
+    assert(pipe_buf_poll(&p, false) == (POLLOUT | POLLERR));
+}
+
 int main(void)
 {
     test_write_then_read();
@@ -110,6 +138,7 @@ int main(void)
     test_full();
     test_short_writes_are_whole();
     test_wraps_around();
+    test_poll();
     printf("test_pipe_buf: all tests passed\n");
     return 0;
 }

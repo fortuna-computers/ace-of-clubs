@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -196,6 +197,22 @@ static void test_tmp_limit(void)
     assert(file_close(f) == 0);
 }
 
+// Kinds that never wait are always ready, and file_poll gives only
+// what was asked (POLLRDNORM and POLLWRNORM along with POLLIN, POLLOUT).
+static void test_poll_always_ready(void)
+{
+    file_t *f;
+    assert(file_open_mem("abc", 3, &f) == 0);
+    assert(file_poll(f, POLLIN | POLLOUT) == (POLLIN | POLLOUT));
+    assert(file_poll(f, POLLIN) == POLLIN);
+    assert(file_poll(f, POLLIN | POLLRDNORM) == (POLLIN | POLLRDNORM));
+    assert(file_poll(f, POLLPRI) == 0);
+    assert(file_close(f) == 0);
+    assert(file_open_path(path, O_RDONLY, 0, &f) == 0);
+    assert(file_poll(f, POLLOUT) == POLLOUT);
+    assert(file_close(f) == 0);
+}
+
 int main(void)
 {
     int fd = mkstemp(path);
@@ -212,6 +229,7 @@ int main(void)
     test_memory_empty();
     test_tmp();
     test_tmp_limit();
+    test_poll_always_ready();
     unlink(path);
     puts("file tests passed");
     return 0;

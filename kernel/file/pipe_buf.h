@@ -32,3 +32,9 @@ ssize_t pipe_buf_read(pipe_buf_t *p, void *buf, size_t len);
 // at most PIPE_BUF_ATOMIC); 0 when len is 0; -EPIPE when the read end is
 // closed; -EAGAIN when there is no room (the caller waits).
 ssize_t pipe_buf_write(pipe_buf_t *p, const void *buf, size_t len);
+
+// What one end is ready for, in poll() bits (<poll.h>). The read end:
+// POLLIN with bytes waiting, POLLHUP once the write end is closed. The
+// write end: POLLOUT with room for PIPE_BUF_ATOMIC bytes, or once the read
+// end is closed (a write then fails at once), with POLLERR.
+short pipe_buf_poll(const pipe_buf_t *p, bool reader);

@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -37,6 +38,8 @@ static ssize_t transfer(file_t *f, bool send, void *buf, size_t len, unsigned ti
         TickType_t left = nonblock ? 0 : ticks_left(ticks, start);
         TickType_t step = left < WAIT_STEP ? left : WAIT_STEP;
         ssize_t n = send ? ipc_mq_send(q, buf, len, step) : ipc_mq_receive(q, buf, len, step);
+        if (n >= 0)
+            file_poll_wake();   // a message more, or a slot free
         if (n != -EAGAIN)
             return n;
         if (nonblock)
@@ -78,7 +81,7 @@ static off_t mq_lseek(file_t *f, off_t offset, int whence)
 static int mq_close(file_t *f)
 {
     ipc_mq_release(f->u.mq.q);
-    return 0;
+    return 0;   // no wake: closing an fd makes no one else's queue ready
 }
 
 // Size: messages waiting, as `ls -l /mq` shows.
@@ -92,9 +95,24 @@ static int mq_stat(file_t *f, struct stat *st)
     return 0;
 }
 
+// POLLIN with a message waiting, POLLOUT with a free slot, each only on
+// an fd opened that way (as on Linux).
+static short mq_poll(file_t *f)
+{
+    int access = file_mq_flags(f) & O_ACCMODE;
+    ipc_mq_info_t info;
+    ipc_mq_info(f->u.mq.q, &info);
+    short ready = 0;
+    if (access != O_WRONLY && info.curmsgs > 0)
+        ready |= POLLIN;
+    if (access != O_RDONLY && info.curmsgs < info.maxmsg)
+        ready |= POLLOUT;
+    return ready;
+}
+
 static const file_ops_t mq_ops = {
     .read = mq_read, .write = mq_write, .lseek = mq_lseek,
-    .close = mq_close, .stat = mq_stat, .tty = false,
+    .close = mq_close, .stat = mq_stat, .poll = mq_poll, .tty = false,
 };
 
 int file_open_mq(ipc_mq_t *q, int flags, file_t **out)

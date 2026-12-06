@@ -6,10 +6,10 @@ A kernel module for Wi-Fi networking, built on ESP-IDF's lwIP stack and its BSD 
 
 Related: [drivers](drivers.md) (Wi-Fi).
 
-Roadmap: milestone 8 in `.claude/TASKS.md` (order decided 2026-12-06, DECISIONS). Assumes `poll()` (6.4) and config storage (7) are done.
+Roadmap: milestone 8 in `.claude/TASKS.md` (order decided 2026-12-06, DECISIONS). Assumes config storage (7) is done; `poll()` (6.4) is, except for sockets.
 
 Notes for the design:
-- lwIP sockets are ESP-IDF VFS fds, so a socket file kind can wrap one much like `file_vfs.c` does. ESP-IDF's `select()` sees only VFS fds; our `poll()` (6.4) covers pipes, TTY and queues, and must take sockets too.
+- lwIP sockets are ESP-IDF VFS fds, so a socket file kind can wrap one much like `file_vfs.c` does. ESP-IDF's `select()` sees only VFS fds; our `poll()` (6.4, done) covers pipes, TTY and queues (each kind's `poll` op and a nudge on change, [open files](files.md)), and must take sockets too.
 - Wi-Fi + lwIP take roughly 50-100 KB of internal RAM (not PSRAM); measure when 8.1 lands.
 - mbedTLS ships with ESP-IDF: TLS (8.11) needs no new dependency, but it costs memory.
 

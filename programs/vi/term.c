@@ -1,3 +1,4 @@
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -170,9 +171,13 @@ char *term_cmd(int *n)
 
 int term_read(int buffered)
 {
+	struct pollfd ufds[1];
 	int n, c;
 	if (!buffered && ibuf_pos >= ibuf_cnt && istd_pos >= istd_cnt) {
-		/* Ace of Clubs: no poll(); the read blocks the same way */
+		ufds[0].fd = 0;
+		ufds[0].events = POLLIN;
+		if (poll(ufds, 1, -1) <= 0)
+			return -1;
 		if ((n = read(0, istd, sizeof(istd))) <= 0)
 			return -1;
 		istd_cnt = n;

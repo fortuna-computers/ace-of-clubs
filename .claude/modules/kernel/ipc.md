@@ -6,13 +6,13 @@ A kernel module for processes to talk to each other. Pipes (task 2.4, [open file
 
 ## Interface (programs)
 
-- `<mqueue.h>` (ours, `sdk/include/`; the toolchain has none): `mq_open`, `mq_close`, `mq_unlink`, `mq_send`, `mq_receive`, `mq_timedsend`, `mq_timedreceive`, `mq_getattr`, `mq_setattr`. `mqd_t` is an fd: `close()` works, spawn rules are the usual ones (a child gets fds 0–2), the future `poll()` (task 6.4) waits on it.
+- `<mqueue.h>` (ours, `sdk/include/`; the toolchain has none): `mq_open`, `mq_close`, `mq_unlink`, `mq_send`, `mq_receive`, `mq_timedsend`, `mq_timedreceive`, `mq_getattr`, `mq_setattr`. `mqd_t` is an fd: `close()` works, spawn rules are the usual ones (a child gets fds 0–2), `poll()`/`select()` wait on it (`POLLIN` with a message, `POLLOUT` with a free slot; [open files](files.md)).
 - Names: `"/name"`, flat, in a kernel table; listed as a read-only virtual mount `/mq` (`ls /mq`, `stat` size = messages waiting, `rm /mq/x` = `mq_unlink`; `open` there is EACCES).
 - Lifetime: a queue and its messages are freed when its last fd closes (also by exit and crash cleanup). `mq_unlink` only removes the name; open fds keep working. Not POSIX, on purpose: nothing leaks.
 - Limits: default 10 messages × 1 KB; caps 64 messages and 8 KB per message (EINVAL above); 32 queues in the system.
 - Priority 0 only (any other: EINVAL). Full + `O_NONBLOCK`: EAGAIN; empty + `O_NONBLOCK`: EAGAIN; buffer smaller than `mq_msgsize`: EMSGSIZE; timeouts are absolute `CLOCK_REALTIME` (ETIMEDOUT).
 - Blocked sends and receives still end on Ctrl-C and `kill` (they wait in 100 ms steps and ask the wait check, as pipes do).
-- Userland: `mq recv [-f] [-c N] [-t S] [-m MAXMSG] [-s MSGSIZE] NAME` (creates the queue if needed and holds it while it waits), `mq send NAME [WORDS]` (stdin when no words; refuses a queue no one holds, ENOENT, since the message would be freed with it), `mq info NAME`; Lua's `posix.mq_*` ([interpreter](../apps/interpreter.md)). There is no `mq create`: with "freed on last close" a queue made by a command that then exits is gone at once.
+- Userland: `mq recv [-f] [-c N] [-t S] [-m MAXMSG] [-s MSGSIZE] NAME...` (creates each queue if needed and holds it while it waits; with several names it waits on all with `poll` and prints `NAME: ` before each message, since 6.4), `mq send NAME [WORDS]` (stdin when no words; refuses a queue no one holds, ENOENT, since the message would be freed with it), `mq info NAME`; Lua's `posix.mq_*` ([interpreter](../apps/interpreter.md)). There is no `mq create`: with "freed on last close" a queue made by a command that then exits is gone at once.
 
 ## Inside
 

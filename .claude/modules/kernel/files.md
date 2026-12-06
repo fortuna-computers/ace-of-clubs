@@ -8,7 +8,7 @@ The Unix model: each process has its own table of **file descriptors** (fds), sm
 
 Interface: `kernel/file.h`. Code: `kernel/file/`.
 
-- A `file_t` is one open thing, like Linux's `struct file`: a table of operations per kind (`file_own.h`: read, write, lseek, close, stat) plus the kind's data. Kinds now: **VFS file** (`file_vfs.c`: holds one fd of ESP-IDF's global VFS table; plain POSIX calls, so the host tests run it on the host's files) **terminal** (`file_tty.c`: a `tty_t`), **pipe** (below), **directory** (`file_dir.c`, below), **memory** (`file_mem.c`, below) and **message queue** (`file_mq.c`: one fd on an `ipc` queue with its own access mode and `O_NONBLOCK`; read/write are one message, waits in 100 ms steps like a pipe's; [ipc](ipc.md)).
+- A `file_t` is one open thing, like Linux's `struct file`: a table of operations per kind (`file_own.h`: read, write, lseek, close, stat) plus the kind's data. Kinds now (each may answer `poll`, below): **VFS file** (`file_vfs.c`: holds one fd of ESP-IDF's global VFS table; plain POSIX calls, so the host tests run it on the host's files) **terminal** (`file_tty.c`: a `tty_t`), **pipe** (below), **directory** (`file_dir.c`, below), **memory** (`file_mem.c`, below) and **message queue** (`file_mq.c`: one fd on an `ipc` queue with its own access mode and `O_NONBLOCK`; read/write are one message, waits in 100 ms steps like a pipe's; [ipc](ipc.md)).
 - **Reference-counted.** Several holders share one file: fds 0, 1 and 2 of a process are one terminal file, and each stdio stream holds its own reference. `file_ref` adds a holder; `file_close` lets go and the last one really closes it. The count is atomic, since any task may let go (ESP-IDF closes a force-stopped process's streams from another task).
 - **Waiting and kills.** A terminal or pipe read or write waits in 100 ms steps and asks a check before each step and before each attempt (`file_set_wait_check`). The proc module installs `proc_io_check`, which ends a process that `proc_kill` asked to stop; that's how Ctrl-C and `kill` reach a program blocked on input. Policy (what stopping means) stays in proc; the file module only asks.
 - Errors are `-errno`, as elsewhere in the kernel.
@@ -23,6 +23,17 @@ Interface: `kernel/file.h`. Code: `kernel/file/`.
 - **Broken pipe.** A write with the read end closed returns `-EPIPE`; proc then ends the writer with exit 141 (`PROC_EXIT_PIPE`, like SIGPIPE's default), from `write()` and from stdio streams alike (`proc_pipe_broken`). If it happens while a process exits normally (the flush of its stdout at exit), the process ends with 141 too, as on Unix. Programs that ignore write errors (most do) still stop: `yes | head`.
 - Each end is one `file_t`; the pipe tracks only whether each end is open. Several fds or processes share an end through the file's reference count, so the pipe sees an end closed only when its last holder lets go. The second end to close frees the pipe.
 - Wrong-way use (`read` on the write end, `write` on the read end) is `EBADF`; `lseek` is `ESPIPE`; `isatty` is false.
+
+## Waiting on several files: poll and select (task 6.4)
+
+DECISIONS 2026-12-06 "poll and select". Code: `kernel/file/file_poll.c` (pollers), each kind's `poll` op, `kernel/proc/proc_poll.c` (the calls).
+
+- **Readiness.** `file_poll(f, events)` asks the kind's `poll` op what a read or write would not wait for; a kind without one (VFS, memory, tmp, directory files) is always `POLLIN | POLLOUT`, as regular files are on Unix. `POLLERR`/`POLLHUP` come whether asked or not. Pipes (`pipe_buf_poll`, host-tested): read end `POLLIN` with bytes waiting, `POLLHUP` once the writer is gone; write end `POLLOUT` with 512 bytes of room (`PIPE_BUF`), `POLLOUT | POLLERR` once the reader is gone. Terminals: `POLLIN` when a read would return (`tty_readable`: a whole line or Ctrl-D in canonical mode, any byte in raw), `POLLOUT` while shown (a hidden TTY's writes wait). Queues: `POLLIN` with a message, `POLLOUT` with a free slot, each only on an fd opened that way.
+- **Wake-ups.** A poller registers its task (`file_poll_begin`, up to 64), looks at every fd, and if none is ready sleeps on a task notification (index 1; `CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES=2`, index 0 stays ESP-IDF's and kshell's). Any change nudges every poller (`file_poll_wake`): pipes after each read, write and close; queues after each send and receive; terminals through `tty_set_change_hook` (input queued, `tty_show`), set at boot by proc. Registering before looking means a change in between is not lost. Every nudge wakes every poller, which looks again: simple, fine at 64 at most.
+- **Kills and timeouts.** The sleep is at most 100 ms; then the poller unregisters (before the check, which may end the thread, so no dead task stays listed) and calls `proc_io_check`, so Ctrl-C and `kill` reach a process in `poll` as in a read. Timeouts round up to ticks plus one (a wait that starts mid-tick ends up to a tick early). If all 64 slots are taken, a poller falls back to 10 ms steps (logged once).
+- **select** is `poll` on the fds its sets name: a set fd that is not open is `EBADF` (fds past the 16-entry table never are, so its array on the caller's stack has 16 entries); a hung-up pipe counts as readable, an error as readable and writable; the sets are rewritten; `timeout` is left as it was.
+- Sockets (8.8) add a `poll` op to their kind; lwIP has to nudge the pollers too (its event callback, or a short step): decided there.
+- When kshell's rewrite (13.1) removes `tty_is_shown`, a terminal is always `POLLOUT`.
 
 ## Directory fds
 
@@ -60,7 +71,7 @@ Code: `kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, host-
 
 ## Exported calls
 
-`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fstat`, `ftruncate` (VFS files only, `file_truncate`), `fileno`, `fdopen`, `fmemopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`sdk/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
+`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fstat`, `ftruncate` (VFS files only, `file_truncate`), `fileno`, `fdopen`, `fmemopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `poll`, `select`, `faccessat`, `unlinkat`, `fdopendir`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`sdk/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
 
 ## Open questions
 

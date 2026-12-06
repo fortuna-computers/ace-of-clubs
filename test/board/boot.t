@@ -31,6 +31,7 @@ leak
 luamod.so
 mqtest
 pipetest
+polltest
 syscalls.lua
 threadtest
 upper

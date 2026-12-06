@@ -1,10 +1,11 @@
 // mq: message queues from the shell (task 6.3; <mqueue.h>).
 //
-//   mq recv [-f] [-c COUNT] [-t SECS] [-m MAXMSG] [-s MSGSIZE] NAME
-//       Wait for a message on NAME and print it (a newline is added when it
-//       has none). Creates NAME (with -m/-s, else 10 x 1024 bytes) if no
-//       one holds it. -c: COUNT messages; -f: until stopped; -t: give up
-//       after SECS seconds (exit 1).
+//   mq recv [-f] [-c COUNT] [-t SECS] [-m MAXMSG] [-s MSGSIZE] NAME...
+//       Wait for a message on any NAME (up to 8) and print it (a newline is
+//       added when it has none; with several names, after "NAME: ").
+//       Creates each NAME (with -m/-s, else 10 x 1024 bytes) if no one
+//       holds it. -c: COUNT messages, from all the queues together; -f:
+//       until stopped; -t: give up after SECS seconds (exit 1).
 //   mq send NAME [WORDS...]
 //       Add one message to NAME: the words joined by spaces, or standard
 //       input when there are none. NAME must exist: a queue is freed when
@@ -17,6 +18,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <mqueue.h>
+#include <poll.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,7 +29,7 @@
 static int usage(void)
 {
     fprintf(stderr,
-            "usage: mq recv [-f] [-c COUNT] [-t SECS] [-m MAXMSG] [-s MSGSIZE] NAME\n"
+            "usage: mq recv [-f] [-c COUNT] [-t SECS] [-m MAXMSG] [-s MSGSIZE] NAME...\n"
             "       mq send NAME [WORDS...]\n"
             "       mq info NAME\n");
     return 2;
@@ -46,6 +48,29 @@ static long number(const char *text)
     char *end;
     long n = strtol(text, &end, 10);
     return end != text && *end == '\0' && n > 0 ? n : -1;
+}
+
+#define RECV_MAX 8   // queues one recv waits on
+
+// Milliseconds until deadline (CLOCK_MONOTONIC), at least 0.
+static int ms_until(const struct timespec *deadline)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    long long ms = (long long)(deadline->tv_sec - now.tv_sec) * 1000
+                   + (deadline->tv_nsec - now.tv_nsec) / 1000000;
+    return ms < 0 ? 0 : ms > 1000000000 ? 1000000000 : (int)ms;
+}
+
+// Print one message; a newline is added when it has none.
+static void print_message(const char *prefix, const char *msg, ssize_t n)
+{
+    if (prefix != NULL)
+        printf("%s: ", prefix);
+    fwrite(msg, 1, (size_t)n, stdout);
+    if (n == 0 || msg[n - 1] != '\n')
+        putchar('\n');
+    fflush(stdout);
 }
 
 static int recv_cmd(int argc, char **argv)
@@ -72,40 +97,61 @@ static int recv_cmd(int argc, char **argv)
         default: return usage();
         }
     }
-    if (i != argc - 1)
+    int queues = argc - i;
+    if (queues < 1 || queues > RECV_MAX)
         return usage();
-    const char *name = argv[i];
+    char **names = argv + i;
 
-    struct mq_attr attr = { .mq_maxmsg = maxmsg ? maxmsg : 10, .mq_msgsize = msgsize ? msgsize : 1024 };
-    mqd_t q = mq_open(name, O_CREAT | O_RDONLY, 0666, &attr);
-    if (q < 0)
-        return fail(name, "open");
-    if (mq_getattr(q, &attr) != 0)
-        return fail(name, "getattr");
-    char *buf = malloc((size_t)attr.mq_msgsize);
+    // Non-blocking: poll says when a queue has a message, and if another
+    // receiver takes it first the receive gives EAGAIN instead of waiting.
+    struct pollfd fds[RECV_MAX];
+    long biggest = 0;
+    for (int k = 0; k < queues; k++) {
+        struct mq_attr attr = { .mq_maxmsg = maxmsg ? maxmsg : 10,
+                                .mq_msgsize = msgsize ? msgsize : 1024 };
+        mqd_t q = mq_open(names[k], O_CREAT | O_RDONLY | O_NONBLOCK, 0666, &attr);
+        if (q < 0)
+            return fail(names[k], "open");
+        if (mq_getattr(q, &attr) != 0)
+            return fail(names[k], "getattr");
+        if (attr.mq_msgsize > biggest)
+            biggest = attr.mq_msgsize;
+        fds[k] = (struct pollfd){ .fd = q, .events = POLLIN };
+    }
+    char *buf = malloc((size_t)biggest);
     if (buf == NULL)
-        return fail(name, NULL);
+        return fail(names[0], NULL);
 
-    struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
-    until.tv_sec += secs;
-    for (long got = 0; forever || got < count; got++) {
-        ssize_t n = secs > 0 ? mq_timedreceive(q, buf, (size_t)attr.mq_msgsize, NULL, &until)
-                             : mq_receive(q, buf, (size_t)attr.mq_msgsize, NULL);
-        if (n < 0) {
-            if (errno == ETIMEDOUT)
-                fprintf(stderr, "mq: %s: timed out\n", name);
+    struct timespec deadline;
+    clock_gettime(CLOCK_MONOTONIC, &deadline);
+    deadline.tv_sec += secs;
+    long got = 0;
+    while (forever || got < count) {
+        int ready = poll(fds, (nfds_t)queues, secs > 0 ? ms_until(&deadline) : -1);
+        if (ready < 0)
+            return fail(names[0], "poll");
+        if (ready == 0) {
+            if (queues == 1)
+                fprintf(stderr, "mq: %s: timed out\n", names[0]);
             else
-                fail(name, "receive");
+                fprintf(stderr, "mq: timed out\n");
             return 1;
         }
-        fwrite(buf, 1, (size_t)n, stdout);
-        if (n == 0 || buf[n - 1] != '\n')
-            putchar('\n');
-        fflush(stdout);
+        for (int k = 0; k < queues && (forever || got < count); k++) {
+            if (!(fds[k].revents & POLLIN))
+                continue;
+            ssize_t n = mq_receive(fds[k].fd, buf, (size_t)biggest, NULL);
+            if (n < 0 && errno == EAGAIN)
+                continue;   // another receiver was first
+            if (n < 0)
+                return fail(names[k], "receive");
+            print_message(queues > 1 ? names[k] : NULL, buf, n);
+            got++;
+        }
     }
     free(buf);
-    mq_close(q);
+    for (int k = 0; k < queues; k++)
+        mq_close(fds[k].fd);
     return 0;
 }
 

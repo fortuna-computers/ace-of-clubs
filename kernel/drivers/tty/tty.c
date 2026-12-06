@@ -44,6 +44,13 @@ static tty_t *shown;
 static EventGroupHandle_t shown_bits;
 static SemaphoreHandle_t show_lock;   // one tty_show at a time
 static tty_interrupt_handler_t interrupt_handler;
+static void (*change_hook)(void);
+
+static void changed(void)
+{
+    if (change_hook != NULL)
+        change_hook();
+}
 
 // The terminal's size, from its last size report (tty_report.h). All TTYs
 // share the one terminal on the UART, so they share its size. One word
@@ -130,6 +137,7 @@ static bool ldisc_deliver(void *ctx, const char *bytes, size_t len, bool end_of_
         return false;
     }
     xSemaphoreGive(tty->data_ready);
+    changed();
     return true;
 }
 
@@ -307,6 +315,16 @@ ssize_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout)
     return result;
 }
 
+bool tty_readable(tty_t *tty)
+{
+    xSemaphoreTake(tty->lock, portMAX_DELAY);
+    bool readable = tty_queue_count(&tty->input) > 0;
+    if (!readable)
+        mirror_flush(tty);
+    xSemaphoreGive(tty->lock);
+    return readable;
+}
+
 size_t tty_write(tty_t *tty, const char *buf, size_t len)
 {
     // Terminals need "\r\n" to start a new line; programs write "\n".
@@ -349,6 +367,8 @@ void tty_show(tty_t *tty)
         ESP_LOGI(TAG, "tty%d shown (was tty%d)", tty->number, old->number);
     }
     xSemaphoreGive(show_lock);
+    if (old != tty)
+        changed();
 }
 
 bool tty_is_shown(tty_t *tty)
@@ -407,6 +427,11 @@ void tty_get_timing(const tty_t *tty, unsigned *vmin, unsigned *vtime)
 void tty_set_interrupt_handler(tty_interrupt_handler_t handler)
 {
     interrupt_handler = handler;
+}
+
+void tty_set_change_hook(void (*hook)(void))
+{
+    change_hook = hook;
 }
 
 void tty_set_foreground(tty_t *tty, int pgid)

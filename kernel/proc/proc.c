@@ -217,6 +217,7 @@ void proc_init(void)
     lock = xSemaphoreCreateMutexStatic(&lock_buf);
     tty_set_interrupt_handler(interrupt_foreground);
     file_set_wait_check(proc_io_check);
+    tty_set_change_hook(file_poll_wake);   // poll() sees terminal input
     proc_fault_init();
 }
 

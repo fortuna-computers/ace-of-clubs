@@ -16,6 +16,9 @@ typedef struct {
     int (*close)(file_t *f);
     int (*stat)(file_t *f, struct stat *st);   // 0 or -errno
     int (*truncate)(file_t *f, off_t length);  // 0 or -errno; NULL: -EINVAL
+    // What f is ready for now (file_poll): POLLIN, POLLOUT, POLLERR,
+    // POLLHUP. NULL: always POLLIN and POLLOUT.
+    short (*poll)(file_t *f);
     bool tty;
 } file_ops_t;
 

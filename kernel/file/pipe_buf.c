@@ -2,6 +2,7 @@
 #include "pipe_buf.h"
 
 #include <errno.h>
+#include <poll.h>
 #include <string.h>
 
 void pipe_buf_init(pipe_buf_t *p, char *data, size_t size)
@@ -45,4 +46,20 @@ ssize_t pipe_buf_write(pipe_buf_t *p, const void *buf, size_t len)
     memcpy(p->data, (const char *)buf + first, n - first);
     p->count += n;
     return (ssize_t)n;
+}
+
+short pipe_buf_poll(const pipe_buf_t *p, bool reader)
+{
+    short ready = 0;
+    if (reader) {
+        if (p->count > 0)
+            ready |= POLLIN;
+        if (!p->writer_open)
+            ready |= POLLHUP;
+    } else if (!p->reader_open) {
+        ready |= POLLOUT | POLLERR;
+    } else if (p->size - p->count >= PIPE_BUF_ATOMIC) {
+        ready |= POLLOUT;
+    }
+    return ready;
 }

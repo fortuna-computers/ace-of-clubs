@@ -3,6 +3,7 @@
 #include "file_own.h"
 
 #include <errno.h>
+#include <poll.h>
 
 #include "drivers/tty.h"
 #include "freertos/FreeRTOS.h"
@@ -64,9 +65,21 @@ static int tty_file_stat(file_t *f, struct stat *st)
     return 0;
 }
 
+// POLLOUT only while shown: a hidden TTY's writes wait (tty_show).
+static short tty_file_poll(file_t *f)
+{
+    short ready = 0;
+    if (tty_readable(f->u.tty))
+        ready |= POLLIN;
+    if (tty_is_shown(f->u.tty))
+        ready |= POLLOUT;
+    return ready;
+}
+
 static const file_ops_t tty_ops = {
     .read = tty_file_read, .write = tty_file_write, .lseek = tty_file_lseek,
-    .close = tty_file_close, .stat = tty_file_stat, .tty = true,
+    .close = tty_file_close, .stat = tty_file_stat, .poll = tty_file_poll,
+    .tty = true,
 };
 
 file_t *file_open_tty(tty_t *tty)

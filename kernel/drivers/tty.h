@@ -48,6 +48,11 @@ tty_t *tty_get(int number);
 // TTY_TIMEOUT when the timeout ran out.
 ssize_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout);
 
+// Whether a read would return without waiting: input is queued (in
+// canonical mode only whole lines and Ctrl-D are) or end of file. Like a
+// waiting read, it shows what is pending on the mirror (a prompt).
+bool tty_readable(tty_t *tty);
+
 // Write len bytes. '\n' is sent as "\r\n". Returns len. While tty is
 // hidden (tty_show) it waits until it is shown again.
 size_t tty_write(tty_t *tty, const char *buf, size_t len);
@@ -98,6 +103,13 @@ typedef void (*tty_interrupt_handler_t)(int pgid);
 
 // Set the handler for every TTY; NULL: Ctrl-C only echoes and drops input.
 void tty_set_interrupt_handler(tty_interrupt_handler_t handler);
+
+// Called, for every TTY, after input is queued for readers and after
+// tty_show changes the TTY shown: whatever waits for a TTY to become
+// readable or writable (poll()) looks again. It must not block or call
+// back into the TTY. The process module sets it once at boot; NULL (the
+// start): nothing is called.
+void tty_set_change_hook(void (*hook)(void));
 
 // Set the foreground process group, or 0 for none.
 void tty_set_foreground(tty_t *tty, int pgid);

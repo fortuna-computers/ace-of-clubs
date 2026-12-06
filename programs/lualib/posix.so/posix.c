@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <mqueue.h>
+#include <poll.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdbool.h>
@@ -195,6 +196,83 @@ static int l_truncate(lua_State *L)
 static int l_isatty(lua_State *L)
 {
     lua_pushboolean(L, isatty(check_fd(L, 1)));
+    return 1;
+}
+
+// --- poll
+
+#define POLL_MAX 64   // the kernel's limit per call
+
+static const struct { const char *name; short bit; } poll_events[] = {
+    { "IN", POLLIN }, { "PRI", POLLPRI }, { "OUT", POLLOUT },
+    { "ERR", POLLERR }, { "HUP", POLLHUP }, { "NVAL", POLLNVAL },
+};
+#define POLL_EVENTS (sizeof poll_events / sizeof poll_events[0])
+
+// The events table at index i ({ IN = true, OUT = true }) as poll bits.
+static short check_events(lua_State *L, int i)
+{
+    short bits = 0;
+    if (lua_isnil(L, i))
+        return 0;
+    luaL_checktype(L, i, LUA_TTABLE);
+    for (size_t k = 0; k < POLL_EVENTS; k++) {
+        if (lua_getfield(L, i, poll_events[k].name) != LUA_TNIL && lua_toboolean(L, -1))
+            bits |= poll_events[k].bit;
+        lua_pop(L, 1);
+    }
+    return bits;
+}
+
+static void push_events(lua_State *L, short bits)
+{
+    lua_createtable(L, 0, 2);
+    for (size_t k = 0; k < POLL_EVENTS; k++) {
+        if (bits & poll_events[k].bit) {
+            lua_pushboolean(L, 1);
+            lua_setfield(L, -2, poll_events[k].name);
+        }
+    }
+}
+
+// poll(fds [, timeout]): wait until one of the fds is ready, as in
+// luaposix: fds is { [fd] = { events = { IN = true, OUT = true } }, ... }
+// (an fd is a posix.fd or an integer), and each entry gets a revents table
+// ({ IN = true }, { HUP = true }...). timeout is in seconds, like sleep's
+// (nil: no limit; 0: just look). Returns how many fds are ready (0: timed
+// out), or nil, message, errno.
+static int l_poll(lua_State *L)
+{
+    luaL_checktype(L, 1, LUA_TTABLE);
+    int timeout = -1;
+    if (!lua_isnoneornil(L, 2)) {
+        lua_Number s = luaL_checknumber(L, 2);
+        luaL_argcheck(L, s >= 0, 2, "negative time");
+        timeout = s * 1000 >= 2e9 ? 2000000000 : (int)(s * 1000 + 0.999);
+    }
+    struct pollfd fds[POLL_MAX];
+    nfds_t n = 0;
+    lua_pushnil(L);
+    while (lua_next(L, 1) != 0) {   // key at -2, entry at -1
+        luaL_argcheck(L, n < POLL_MAX, 1, "more than 64 fds");
+        luaL_argcheck(L, lua_istable(L, -1), 1, "each entry must be a table");
+        lua_getfield(L, -1, "events");
+        fds[n] = (struct pollfd){ .fd = check_fd(L, -3), .events = check_events(L, -1) };
+        n++;
+        lua_pop(L, 2);
+    }
+    int ready = poll(fds, n, timeout);
+    if (ready == -1)
+        return fail(L, NULL);
+    // The same walk again: the table is unchanged, so the order is too.
+    nfds_t i = 0;
+    lua_pushnil(L);
+    while (lua_next(L, 1) != 0) {
+        push_events(L, fds[i++].revents);
+        lua_setfield(L, -2, "revents");
+        lua_pop(L, 1);
+    }
+    lua_pushinteger(L, ready);
     return 1;
 }
 
@@ -713,6 +791,7 @@ int luaopen_posix(lua_State *L)
         { "fstat", l_fstat },
         { "isatty", l_isatty },
         { "pipe", l_pipe },
+        { "poll", l_poll },
         { "mq_open", l_mq_open },
         { "mq_send", l_mq_send },
         { "mq_receive", l_mq_receive },

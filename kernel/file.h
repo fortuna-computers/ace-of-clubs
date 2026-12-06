@@ -130,3 +130,28 @@ int file_close(file_t *f);
 // (the process module ends a process that was asked to stop). NULL, the
 // start: always go on. Set once at boot.
 void file_set_wait_check(bool (*check)(void));
+
+// What f is ready for now, without waiting: the poll() bits of events
+// (POLLIN, POLLRDNORM, POLLOUT) a read or write would not wait for, plus
+// POLLERR and POLLHUP whether asked or not (<sys/poll.h>). Pipes, terminals
+// and message queues look; every other kind is always ready, as regular
+// files are on Unix.
+short file_poll(file_t *f, short events);
+
+// Waiting for several files (poll()). A poller registers, looks at its
+// files with file_poll, and if none is ready waits; any change in a pipe,
+// queue or terminal nudges every registered poller (file_poll_wake), which
+// then looks again. Registering before looking means a change in between
+// is not lost: the wait returns at once.
+//
+// file_poll_begin registers the calling task; false when 64 pollers
+// already wait (the caller then waits in short steps). file_poll_wait
+// sleeps until a nudge or until ticks pass (portMAX_DELAY: no limit).
+// file_poll_end unregisters; call it once for each true begin.
+bool file_poll_begin(void);
+void file_poll_wait(unsigned ticks);
+void file_poll_end(void);
+
+// Nudge every registered poller: something may have become ready. Any
+// task may call it, often; the file kinds do after each change.
+void file_poll_wake(void);

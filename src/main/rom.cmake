@@ -43,6 +43,8 @@ set(program_stack_size_vi 32768)
 # Extra compiler flags per program. neatvi (src/rom/vi/, upstream with a few
 # marked patches) warns under -Wextra, as sbase does: warnings off.
 set(program_cflags_vi -w)
+# Lua: our settings (rom/lua/lua_ace.h) without touching upstream's files.
+set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../rom/lua/lua_ace.h")
 # sbase tree walks recurse once per directory level. A path has at most 255
 # bytes, so at most ~126 levels; sized for that (measured per level: ls -R
 # 530 B, cp -r 1.2 KB, rm -r 240 B, plus ~4 KB base). In PSRAM.

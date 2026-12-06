@@ -136,20 +136,41 @@ static const char *lookup(const char *name, void *ctx)
     return NULL;
 }
 
-static void expands(const char *raw, const char *expected, bool drop_expected)
+static char *args[] = { "one", "two words", "", "4", "5", "6", "7", "8", "9", "ten" };
+static sh_vars_t vars = { .lookup = lookup, .name = "sh", .args = args, .count = 0 };
+
+// Expand raw and compare with the expected words, given as one string
+// with each word in <>: "<a><b c>" is two words, "" none.
+static void expands_to(const char *raw, const char *expected)
 {
-    bool drop = !drop_expected;
-    char *got = sh_expand(raw, lookup, NULL, &drop);
-    if (got == NULL || strcmp(got, expected) != 0 || drop != drop_expected) {
-        printf("expand <%s>: expected <%s>%s, got <%s>%s\n", raw, expected,
-               drop_expected ? " dropped" : "", got ? got : "(null)", drop ? " dropped" : "");
+    char *words[8];
+    int n = sh_expand(raw, &vars, words, 8);
+    char got[256] = "";
+    if (n < 0)
+        snprintf(got, sizeof got, "(error %d)", n);
+    for (int i = 0; i < n; i++) {
+        strcat(got, "<");
+        strcat(got, words[i]);
+        strcat(got, ">");
+        free(words[i]);
+    }
+    if (strcmp(got, expected) != 0) {
+        fprintf(stderr, "expand [%s] with %d args: expected %s, got %s\n", raw, vars.count, expected, got);
         assert(0);
     }
-    free(got);
+}
+
+static void expands(const char *raw, const char *expected, bool drop_expected)
+{
+    char want[128] = "";
+    if (!drop_expected)
+        snprintf(want, sizeof want, "<%s>", expected);
+    expands_to(raw, want);
 }
 
 static void test_expand(void)
 {
+    vars.count = 0;
     expands("plain", "plain", false);
     expands("$HOME/x", "/sd/x", false);
     expands("${HOME}x", "/sdx", false);
@@ -163,10 +184,61 @@ static void test_expand(void)
     expands("\"a\\b\"", "a\\b", false);   // other backslashes stay inside "..."
     expands("a\\ b\\$HOME", "a b$HOME", false);
     expands("$", "$", false);
-    expands("x$1", "x$1", false);
+    expands("x$1", "x", false);           // no $1
     expands("${}", "${}", false);
     expands("${HOME", "${HOME", false);
     expands("pre\"mid\"'end'", "premidend", false);
+}
+
+static void test_positional(void)
+{
+    vars.count = 3;   // one, "two words", ""
+    expands_to("$0", "<sh>");
+    expands_to("$#", "<3>");
+    expands_to("$1-$2", "<one-two words>");
+    expands_to("$3", "");                     // empty, unquoted: dropped
+    expands_to("\"$3\"", "<>");
+    expands_to("$4", "");                     // past $#
+    expands_to("'$1'", "<$1>");
+    expands_to("\\$1", "<$1>");
+    expands_to("$@", "<one><two words>");     // the empty one is dropped
+    expands_to("\"$@\"", "<one><two words><>");
+    expands_to("x\"$@\"y", "<xone><two words><y>");
+    expands_to("${@}", "<one><two words>");
+    expands_to("$*", "<one><two words>");
+    expands_to("\"$*\"", "<one two words >");
+    expands_to("\"${*}\"", "<one two words >");
+
+    vars.count = 10;
+    expands_to("$10", "<one0>");              // $1, then 0
+    expands_to("${10}", "<ten>");
+    expands_to("${9}${11}", "<9>");
+    expands_to("$#", "<10>");
+
+    vars.count = 0;
+    expands_to("$@", "");
+    expands_to("\"$@\"", "");                 // no parameters: no word at all
+    expands_to("\"$@\"\"\"", "<>");
+    expands_to("\"x$@\"", "<x>");
+    expands_to("\"$*\"", "<>");               // one empty word, as in POSIX
+    expands_to("$#", "<0>");
+
+    // Too many words for out: an error, nothing left to free.
+    vars.count = 10;
+    char *words[2];
+    assert(sh_expand("\"$@\"", &vars, words, 2) == SH_EXPAND_TOO_MANY);
+    assert(sh_expand("a", &vars, words, 0) == SH_EXPAND_TOO_MANY);
+    assert(sh_expand("$UNSET", &vars, words, 0) == 0);   // dropped: fits
+
+    // One string, as in NAME=value: the words joined, nothing dropped.
+    vars.count = 3;
+    char *joined = sh_expand_string("<$@>", &vars);
+    assert(strcmp(joined, "<one two words >") == 0);
+    free(joined);
+    joined = sh_expand_string("$UNSET", &vars);
+    assert(strcmp(joined, "") == 0);
+    free(joined);
+    vars.count = 0;
 }
 
 static void test_assignment(void)
@@ -203,6 +275,7 @@ int main(void)
     test_syntax_errors();
     test_limits();
     test_expand();
+    test_positional();
     test_assignment();
     test_prompt();
     printf("sh: all tests passed\n");

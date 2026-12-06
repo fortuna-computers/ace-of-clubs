@@ -214,7 +214,7 @@ mktime
 strftime
 sleep              proc_sleep      # was newlib's until 3.3.27: now Ctrl-C stops a sleeper at once
 usleep             proc_usleep
-clock
+clock              proc_clock          # CPU time of the calling process
 difftime
 localtime
 gmtime

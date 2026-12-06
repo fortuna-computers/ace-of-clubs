@@ -35,6 +35,7 @@ Interface: `src/kernel/file.h`. Code: `src/kernel/file/`.
 ## Memory files and fstat (tasks 3.3.16, 3.3.14)
 
 - `file_open_mem(buf, size)`: a read-only file on a copy of the buffer (DECISIONS 2026-12-05). Programs' `fmemopen` (`"r"`/`"rb"` only; other modes `EINVAL`) puts one in an fd and makes a tracked stream on it, like `fopen`, so the process's end closes it. A copy, not the caller's buffer: the kernel never reads program memory after the program could have freed it. Used by `grep -e` and `sed` (their patterns and scripts). Host-tested.
+- `file_open_tmp()`: the same kind in read/write mode, for `tmpfile()` (DECISIONS 2026-12-05): starts empty, grows in PSRAM up to `FILE_TMP_MAX` (1 MB; then `-EFBIG`), lseek may pass the end (a write there zero-fills the gap), `file_truncate` works; freed on its last close. Host-tested.
 - `file_stat(f)`: every kind answers `fstat`: VFS files their own `fstat`, directories their path's `stat`, terminals `S_IFCHR`, pipes `S_IFIFO` (size 0), memory files `S_IFREG` with their size. `tail` uses it. `st_dev`/`st_ino` are 0 here (only path `stat` makes them up). The proc layer fills `st_blocks` from the size (`stat` too), as FAT's stat leaves it 0 and `du` sums it.
 
 ## The fd table: proc

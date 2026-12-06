@@ -138,6 +138,64 @@ static void test_memory(void)
     assert(file_close(f) == 0);
 }
 
+static void test_memory_empty(void)
+{
+    file_t *f;
+    assert(file_open_mem("", 0, &f) == 0);
+    char buf[4];
+    assert(file_read(f, buf, sizeof buf) == 0);
+    assert(file_truncate(f, 0) == -EINVAL);   // read-only
+    assert(file_close(f) == 0);
+}
+
+static void test_tmp(void)
+{
+    file_t *f;
+    assert(file_open_tmp(&f) == 0);
+    struct stat st;
+    assert(file_stat(f, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 0);
+    char buf[3000];
+    assert(file_read(f, buf, sizeof buf) == 0);            // empty
+    assert(file_write(f, "hello", 5) == 5);
+    assert(file_lseek(f, 0, SEEK_SET) == 0);
+    assert(file_read(f, buf, sizeof buf) == 5 && memcmp(buf, "hello", 5) == 0);
+    assert(file_lseek(f, 1, SEEK_SET) == 1);
+    assert(file_write(f, "E", 1) == 1);                    // overwrite in place
+    // Past the end: the gap reads as zeros. Crosses the first 1 KB buffer.
+    assert(file_lseek(f, 2000, SEEK_SET) == 2000);
+    assert(file_write(f, "!", 1) == 1);
+    assert(file_stat(f, &st) == 0 && st.st_size == 2001);
+    assert(file_lseek(f, 0, SEEK_SET) == 0);
+    assert(file_read(f, buf, sizeof buf) == 2001);
+    assert(memcmp(buf, "hEllo", 5) == 0 && buf[5] == 0 && buf[1999] == 0 && buf[2000] == '!');
+    assert(file_truncate(f, 2) == 0);
+    assert(file_lseek(f, 0, SEEK_END) == 2);
+    assert(file_truncate(f, 4) == 0);                      // extended with zeros
+    assert(file_lseek(f, 0, SEEK_SET) == 0);
+    assert(file_read(f, buf, sizeof buf) == 4 && memcmp(buf, "hE\0\0", 4) == 0);
+    assert(file_truncate(f, -1) == -EINVAL);
+    assert(file_lseek(f, -1, SEEK_SET) == -EINVAL);
+    assert(!file_is_tty(f));
+    assert(file_close(f) == 0);
+}
+
+// Writes stop at FILE_TMP_MAX: what fits goes in, then EFBIG.
+static void test_tmp_limit(void)
+{
+    file_t *f;
+    assert(file_open_tmp(&f) == 0);
+    assert(file_lseek(f, FILE_TMP_MAX - 2, SEEK_SET) == FILE_TMP_MAX - 2);
+    assert(file_write(f, "abcd", 4) == 2);
+    assert(file_write(f, "x", 1) == -EFBIG);
+    assert(file_write(f, "", 0) == 0);
+    struct stat st;
+    assert(file_stat(f, &st) == 0 && st.st_size == FILE_TMP_MAX);
+    assert(file_lseek(f, FILE_TMP_MAX + 10, SEEK_SET) == FILE_TMP_MAX + 10);
+    assert(file_write(f, "x", 1) == -EFBIG);
+    assert(file_truncate(f, FILE_TMP_MAX + 1) == -EFBIG);
+    assert(file_close(f) == 0);
+}
+
 int main(void)
 {
     int fd = mkstemp(path);
@@ -151,6 +209,9 @@ int main(void)
     test_directory();
     test_stat();
     test_memory();
+    test_memory_empty();
+    test_tmp();
+    test_tmp_limit();
     unlink(path);
     puts("file tests passed");
     return 0;

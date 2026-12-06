@@ -1,5 +1,5 @@
 // Starting and waiting for processes, for programs: a subset of POSIX's
-// posix_spawn (no fork here), waitpid, getpid and the terminal's
+// posix_spawn (no fork here), waitpid, system, getpid and the terminal's
 // foreground process group (tcsetpgrp). Programs reach these through
 // loader/symbols.txt.
 //
@@ -14,7 +14,9 @@
 #include <errno.h>
 #include <spawn.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -28,6 +30,7 @@
 static const char *TAG = "proc";
 
 #define DEFAULT_PATH "/rom"   // posix_spawnp's search path when PATH is unset
+#define SYSTEM_SHELL "/rom/sh"   // what system() runs a command with
 
 // The objects behind newlib's opaque posix_spawn types.
 struct __posix_spawn_file_actions {
@@ -223,6 +226,31 @@ pid_t proc_libc_waitpid(pid_t pid, int *status, int options)
     if (got > 0 && status != NULL)
         *status = (code & 0xff) << 8;
     return got;
+}
+
+// The command runs as `sh -c COMMAND`, in the caller's process group. On
+// Unix the caller ignores Ctrl-C meanwhile and only the command stops;
+// without signals both stop (OPEN_QUESTIONS). Returns the shell's wait
+// status (WEXITSTATUS: the command's exit code, 127 when not found), or
+// -1 with errno set when the shell can't be started.
+int proc_system(const char *command)
+{
+    if (command == NULL) {
+        struct stat st;
+        return stat(SYSTEM_SHELL, &st) == 0;   // is there a shell to run commands?
+    }
+    fflush(stdout);   // the caller's output first, as it was written
+    char *argv[] = { "sh", "-c", (char *)command, NULL };
+    pid_t pid;
+    int err = spawn_at(&pid, SYSTEM_SHELL, NULL, NULL, argv);
+    if (err != 0) {
+        errno = err;
+        return -1;
+    }
+    int status;
+    if (proc_libc_waitpid(pid, &status, 0) != pid)
+        return -1;
+    return status;
 }
 
 pid_t proc_getpid(void)

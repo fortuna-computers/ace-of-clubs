@@ -52,6 +52,17 @@ const char *file_dir_path(const file_t *f);
 // end (-EINVAL). Returns 0 and the file (one holder) in *out, or -ENOMEM.
 int file_open_mem(const void *buf, size_t size, file_t **out);
 
+// The most a temporary file (file_open_tmp) holds.
+#define FILE_TMP_MAX (1024 * 1024)
+
+// An empty read/write file in memory (PSRAM), for tmpfile(): it grows as
+// it is written, up to FILE_TMP_MAX bytes (then writes give -EFBIG, or
+// -ENOSPC when memory runs out first), and its bytes are freed when its
+// last holder closes it. lseek may go past the end; a write there fills
+// the gap with zeros, as on a disk. Returns 0 and the file (one holder) in
+// *out, or -ENOMEM.
+int file_open_tmp(file_t **out);
+
 // Read up to len bytes. Returns the bytes read, 0 at end of file, or
 // -errno. A terminal or pipe read waits for input (see
 // file_set_wait_check).
@@ -71,8 +82,8 @@ off_t file_lseek(file_t *f, off_t offset, int whence);
 int file_stat(file_t *f, struct stat *st);
 
 // Cut or extend (with zeros) a file to length bytes, like ftruncate(); the
-// position stays. Only VFS files can: others give -EINVAL, as does a
-// negative length. Returns 0 or -errno.
+// position stays. Only VFS files and temporary files (file_open_tmp) can:
+// others give -EINVAL, as does a negative length. Returns 0 or -errno.
 int file_truncate(file_t *f, off_t length);
 
 // Whether f is a terminal.

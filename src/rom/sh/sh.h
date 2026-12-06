@@ -46,12 +46,35 @@ const char *sh_parse(const char *line, sh_line_t *out);
 // exit code.
 typedef const char *(*sh_lookup_t)(const char *name, void *ctx);
 
-// Expand a raw word: '...' is literal; "..." keeps spaces and expands $
-// (\" \\ \$ escape); outside quotes \ escapes the next character; $NAME,
-// ${NAME} and $? are substituted (no splitting into more words). Returns a
-// malloc'd string, or NULL when memory runs out. *drop is set when the word
-// had no quotes and came out empty (an unset $X), so it is no argument.
-char *sh_expand(const char *raw, sh_lookup_t lookup, void *ctx, bool *drop);
+// Everything a $ can stand for.
+typedef struct {
+    sh_lookup_t lookup;   // named variables and $?
+    void *ctx;            // passed to lookup
+    const char *name;     // $0: the shell's name, or the NAME of sh -c CMD NAME
+    char *const *args;    // $1, $2...: args[0] is $1
+    int count;            // $#
+} sh_vars_t;
+
+#define SH_EXPAND_NOMEM    (-1)   // out of memory
+#define SH_EXPAND_TOO_MANY (-2)   // more words than fit
+
+// Expand a raw word into zero or more words: '...' is literal; "..."
+// keeps spaces and expands $ (\" \\ \$ escape); outside quotes \ escapes the
+// next character. $NAME, ${NAME}, $?, $#, $0-$9 and ${10}... are
+// substituted, with no splitting into more words. $@ and $* give one word
+// per positional parameter (the text before joins the first, the text
+// after the last), except "$*", which joins them with spaces. A word that
+// comes out empty is dropped, unless it had quotes ("" and "$X" are empty
+// arguments; "$@" with no parameters is no argument).
+// The words (malloc'd) go to out[0], out[1]..., at most max of them.
+// Returns how many, or SH_EXPAND_NOMEM / SH_EXPAND_TOO_MANY (nothing left
+// in out to free).
+int sh_expand(const char *raw, const sh_vars_t *vars, char **out, int max);
+
+// Expand a raw word into one string, as in NAME=value: what sh_expand
+// would split into words is joined with spaces, and nothing is dropped.
+// Returns a malloc'd string, or NULL when memory runs out.
+char *sh_expand_string(const char *raw, const sh_vars_t *vars);
 
 // The length of the NAME in a raw word NAME=value (an assignment), or 0 when
 // it is not one.

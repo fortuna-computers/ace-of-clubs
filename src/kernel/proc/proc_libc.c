@@ -11,6 +11,8 @@
 
 #include "clock.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "proc_env.h"
 #include "proc_own.h"
 
@@ -34,15 +36,6 @@ void (*proc_signal(int sig, void (*handler)(int)))(int)
     (void)handler;
     errno = ENOSYS;
     return SIG_ERR;
-}
-
-// No command processor: system(NULL) says so with 0.
-int proc_system(const char *command)
-{
-    if (command == NULL)
-        return 0;
-    errno = ENOSYS;
-    return -1;
 }
 
 // newlib's locale is global, so a program could change it for everyone.
@@ -151,6 +144,26 @@ static void killable_sleep(uint64_t us)
     }
 }
 
+// clock() divides the run-time counter by this, so it must count microseconds.
+#if !CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER
+#error "clock() needs FreeRTOS run-time stats in microseconds (esp_timer)"
+#endif
+
+// The processor time the calling process has used, as the C standard
+// says: its task's FreeRTOS run-time counter, so time spent waiting
+// (sleep, input) doesn't count. newlib's would count from boot for every
+// process alike.
+clock_t proc_clock(void)
+{
+    // FreeRTOS adds to a task's counter only when the task is switched out,
+    // and a busy loop alone on its core may not be for a long time. A yield
+    // brings the counter up to now (or lets another task run first).
+    taskYIELD();
+    TaskStatus_t status;
+    vTaskGetInfo(NULL, &status, pdFALSE, eRunning);
+    return (clock_t)(status.ulRunTimeCounter / (1000000 / CLOCKS_PER_SEC));
+}
+
 unsigned proc_sleep(unsigned seconds)
 {
     killable_sleep((uint64_t)seconds * 1000000);
@@ -164,12 +177,6 @@ int proc_usleep(useconds_t us)
 }
 
 // No /tmp to put temporary files in.
-FILE *proc_tmpfile(void)
-{
-    errno = ENOSYS;
-    return NULL;
-}
-
 char *proc_tmpnam(char *s)
 {
     (void)s;

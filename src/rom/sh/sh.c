@@ -1,8 +1,9 @@
 // sh: the userland shell (task 3.2; doc/modules/apps/shell.md). Reads a line, parses
 // it (sh_parse.c) and runs each pipeline: built-ins inside the shell,
-// programs with posix_spawn. Each pipeline gets its own process group,
-// which holds the terminal while it runs, so Ctrl-C stops all of it and
-// never the shell.
+// programs with posix_spawn. In an interactive shell each pipeline gets
+// its own process group, which holds the terminal while it runs, so Ctrl-C
+// stops all of it and never the shell. `sh -c` (system()) runs a command
+// string non-interactively, with $0, $1... from its arguments.
 #include <errno.h>
 #include <fcntl.h>
 #include <spawn.h>
@@ -73,6 +74,10 @@ static const char *lookup(const char *name, void *ctx)
     return getenv(name);
 }
 
+// What $ stands for: variables, $0 and the positional parameters (set by
+// main: sh -c CMD NAME ARG..., then moved by shift).
+static sh_vars_t vars = { .lookup = lookup, .name = "sh" };
+
 // --- Built-ins --------------------------------------------------------------
 
 static int cmd_cd(int argc, char **argv)
@@ -125,6 +130,31 @@ static int cmd_exit(int argc, char **argv)
     }
     exit_asked = true;
     return code;
+}
+
+// shift [N]: drop the first N positional parameters ($2 becomes $1...).
+static int cmd_shift(int argc, char **argv)
+{
+    if (argc > 2) {
+        fprintf(stderr, "usage: shift [N]\n");
+        return EXIT_USAGE;
+    }
+    long n = 1;
+    if (argc == 2) {
+        char *end;
+        n = strtol(argv[1], &end, 10);
+        if (*argv[1] == '\0' || *end != '\0' || n < 0) {
+            fprintf(stderr, "shift: %s: not a number\n", argv[1]);
+            return EXIT_USAGE;
+        }
+    }
+    if (n > vars.count) {
+        fprintf(stderr, "shift: %ld: more than the %d parameters\n", n, vars.count);
+        return 1;
+    }
+    vars.args += n;
+    vars.count -= (int)n;
+    return 0;
 }
 
 static int cmd_unset(int argc, char **argv)
@@ -231,6 +261,7 @@ static const struct {
     { "cd", cmd_cd },
     { "pwd", cmd_pwd },
     { "exit", cmd_exit },
+    { "shift", cmd_shift },
     { "unset", cmd_unset },
     { "set", cmd_set },
     { "jobs", cmd_jobs },
@@ -364,7 +395,7 @@ static int spawn_failed(const char *name, int err)
 }
 
 // Start e with stdin in and stdout out (the shell's fds), in group pgid
-// (0: a new one). Returns its pid, or -1 with *status set (message shown).
+// (0: a new one) when interactive, else in the shell's. Returns its pid, or -1 with *status set (message shown).
 static pid_t spawn_cmd(const expanded_t *e, int in, int out, int pgid, int *status)
 {
     char path[PATH_MAX_SH];
@@ -386,9 +417,12 @@ static pid_t spawn_cmd(const expanded_t *e, int in, int out, int pgid, int *stat
             err = posix_spawn_file_actions_adddup2(&actions, in, 0);
         if (err == 0 && out != 1)
             err = posix_spawn_file_actions_adddup2(&actions, out, 1);
-        if (err == 0)
+        // Job control (a group per pipeline) only for a user at a
+        // terminal; otherwise everything stays in the shell's group, so a
+        // Ctrl-C that stops whoever ran it (system(), a pipeline) stops it all.
+        if (err == 0 && interactive)
             err = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
-        if (err == 0)
+        if (err == 0 && interactive)
             err = posix_spawnattr_setpgroup(&attr, pgid);
         pid_t pid;
         if (err == 0)
@@ -419,33 +453,38 @@ static bool expand_file(const char *raw, char **out)
 {
     if (raw == NULL)
         return true;
-    bool drop;
-    *out = sh_expand(raw, lookup, NULL, &drop);
-    if (*out == NULL) {
+    char *words[2];
+    int n = sh_expand(raw, &vars, words, 2);
+    if (n == SH_EXPAND_NOMEM) {
         fprintf(stderr, "sh: out of memory\n");
         return false;
     }
-    if (**out == '\0') {
-        fprintf(stderr, "sh: %s: empty file name\n", raw);
-        return false;
+    if (n == 1 && words[0][0] != '\0') {
+        *out = words[0];
+        return true;
     }
-    return true;
+    for (int i = 0; i < n; i++)
+        free(words[i]);
+    if (n == 0 || n == 1)
+        fprintf(stderr, "sh: %s: empty file name\n", raw);
+    else
+        fprintf(stderr, "sh: %s: more than one file name\n", raw);
+    return false;
 }
 
 static bool expand_cmd(const sh_cmd_t *cmd, expanded_t *e)
 {
     memset(e, 0, sizeof *e);
     for (int i = 0; i < cmd->count; i++) {
-        bool drop;
-        char *word = sh_expand(cmd->words[i], lookup, NULL, &drop);
-        if (word == NULL) {
-            fprintf(stderr, "sh: out of memory\n");
+        int n = sh_expand(cmd->words[i], &vars, e->argv + e->argc, SH_WORDS_MAX - e->argc);
+        if (n < 0) {
+            if (n == SH_EXPAND_NOMEM)
+                fprintf(stderr, "sh: out of memory\n");
+            else
+                fprintf(stderr, "sh: too many words in a command (at most %d)\n", SH_WORDS_MAX);
             return false;
         }
-        if (drop)
-            free(word);
-        else
-            e->argv[e->argc++] = word;
+        e->argc += n;
     }
     e->append = cmd->append;
     return expand_file(cmd->in, &e->in) && expand_file(cmd->out, &e->out);
@@ -476,8 +515,7 @@ static int assign(const sh_pipeline_t *pl)
         }
         memcpy(name, cmd->words[i], len);
         name[len] = '\0';
-        bool drop;
-        char *value = sh_expand(cmd->words[i] + len + 1, lookup, NULL, &drop);
+        char *value = sh_expand_string(cmd->words[i] + len + 1, &vars);
         int failed = value == NULL || setenv(name, value, 1) != 0;
         free(value);
         if (failed) {
@@ -764,12 +802,50 @@ static void run_rc(void)
     in_rc = false;
 }
 
+// sh -c: run the command string, a line at a time, and exit with its last
+// status. Not interactive: no prompt, no .shrc, no job control.
+static int run_string(const char *text)
+{
+    while (*text != '\0' && !exit_asked) {
+        size_t len = strcspn(text, "\n");
+        if (len >= sizeof input) {
+            fprintf(stderr, "sh: -c: line too long (at most %d characters)\n", SH_LINE_MAX - 2);
+            return EXIT_USAGE;
+        }
+        memcpy(input, text, len);
+        input[len] = '\0';
+        run_line(input, NULL);
+        reap_jobs();
+        text += len;
+        if (*text == '\n')
+            text++;
+    }
+    return last_status;
+}
+
 int main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
     setenv("PATH", "/rom", 0);
     setenv("PS1", "\\w$ ", 0);
+    if (argc > 0 && argv[0] != NULL)
+        vars.name = argv[0];
+    // sh -c COMMAND [NAME [ARG...]]: NAME is $0, the ARGs $1, $2...
+    if (argc > 1 && strcmp(argv[1], "-c") == 0) {
+        if (argc < 3) {
+            fprintf(stderr, "sh: -c: a command is needed\n");
+            return EXIT_USAGE;
+        }
+        if (argc > 3) {
+            vars.name = argv[3];
+            vars.args = argv + 4;
+            vars.count = argc - 4;
+        }
+        return run_string(argv[2]);
+    }
+    if (argc > 1) {
+        fprintf(stderr, "usage: sh [-c COMMAND [NAME [ARG...]]]\n");
+        return EXIT_USAGE;
+    }
     interactive = isatty(0);
     // No signals to ignore, so at the prompt no group has the terminal:
     // Ctrl-C then stops nothing, the shell included.

@@ -227,6 +227,19 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   clock), a scan with more than one device, clock stretching (ETIMEDOUT),
   two programs on the bus at once.
 
+### `wifi.t`: Wi-Fi (13)
+- `/rom/tests/wifitest` (58 checks): status fields filled and terminated,
+  NULL status EINVAL; connect refuses a NULL, empty or 33-byte SSID and a
+  7- or 64-byte password (EINVAL); scan (retried while EBUSY) returns
+  networks strongest first, channels 1..14; off → OFF, scan ENETDOWN,
+  `wifi.enabled` = no; on → not OFF, `wifi.enabled` = yes; Wi-Fi left as
+  found. The built-in `wifi.hostname`; `wifitest off/status/scan/on` by
+  command; Lua `ace.wifi_status`, `wifi_scan`, `wifi_connect` EINVAL,
+  `wifi_off`/`wifi_on`. The card's `system.conf` is saved and put back.
+- Left out: connecting (needs a password; `wifitest connect` by hand), a
+  wrong password giving up, reconnecting after the link drops, a scan
+  killed while it waits, no SD card (on/off → ENOENT).
+
 ### `lua.t`: Lua 5.5.1 (~30)
 - Version, arithmetic and integer/float types, strings and `string.format`,
   tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's
@@ -307,7 +320,7 @@ On purpose, or not possible from the UART:
   writes beyond `acetest eject`, swapping or removing the card.
 - **Programs from `/sd`** and Lua modules from `/sd/lib/lua/` (they need
   files built with the SDK and copied to the card).
-- **Wi-Fi**, sound, and the parts of the graphics card beyond terminal
+- **Joining a Wi-Fi network** (`wifi.t` covers the rest), sound, and the parts of the graphics card beyond terminal
   mode: not built yet.
 - **Time:** the clock keeping time across a power cycle, the date prompt
   when the DS1307 has never been set.

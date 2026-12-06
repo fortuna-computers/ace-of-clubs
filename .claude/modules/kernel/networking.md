@@ -13,26 +13,18 @@ Notes for the design:
 - Wi-Fi + lwIP take roughly 50-100 KB of internal RAM (not PSRAM); measure when 8.1 lands.
 - mbedTLS ships with ESP-IDF: TLS (8.11) needs no new dependency, but it costs memory.
 
-## Plan for 8.1 (Wi-Fi), decided 2026-12-06
+## Wi-Fi (task 8.1, done 2026-12-06)
 
-Decisions: DECISIONS "Wi-Fi in the kernel (8.1)" and "Wi-Fi settings move to config (8.1)". In progress.
+Decisions: DECISIONS "Wi-Fi in the kernel (8.1)", "Wi-Fi settings move to config (8.1)", "Wi-Fi as built (8.1)".
 
-Kernel, `kernel/net/` + `kernel/net.h`:
-- `net_init()` from `main.c` after the file systems: `nvs_flash_init`, default event loop, `esp_netif` station, `esp_wifi_init` (driver storage FLASH), hostname from config `wifi.hostname` (default `ace-of-clubs`). If config `wifi.enabled` isn't `no` and the driver holds a network, start and connect. `net_init` runs after the SD card is mounted, so `/sd/etc/system.conf` counts. Boot never waits for the link.
-- One event handler drives a small state machine (OFF, IDLE, CONNECTING, CONNECTED): `STA_DISCONNECTED` records the reason (`wrong password`, `network not found`, ...) and schedules a retry with an `esp_timer` (1, 2, 4… 60 s); an auth failure stops retries. `IP_EVENT_STA_GOT_IP` resets the backoff. State behind one mutex; `net_wifi_status()` copies it out.
-- `ace_wifi_off`/`on` write `wifi.enabled`; with no card the radio still switches and the call returns -1 ENOENT (not saved).
-- DNS servers come from DHCP (lwIP does it); nothing to add until `getaddrinfo` (8.8).
-- Log state changes on the debug console (`ESP_LOGI` tag `net`).
-
-Programs:
-- `sdk/include/ace/wifi.h` (types `ace_wifi_state_t`, `ace_wifi_status_t`, `ace_wifi_ap_t`), wrappers in the kernel, names in `sdk/symbols.txt`.
-- Lua `ace` module: `ace.wifi_connect`, `wifi_on`, `wifi_off`, `wifi_forget`, `wifi_scan`, `wifi_status` (same conventions as the rest of `ace`).
-- Test program `/rom/tests/wifitest` (scan, status, on/off, bad-argument checks; connect only with an SSID given on the command line, so the battery doesn't need a password), and `test/board/wifi.t`.
-
-Claude's low-level choices (say so if you disagree):
-- Power save off (`WIFI_PS_NONE`): the ESP-IDF default (`MIN_MODEM`) adds 100+ ms to incoming packets, bad for telnet/ssh; the board isn't on battery.
-- Country left at the driver's default (world-safe channels 1–11; 12–13 found through the AP's beacon).
-- Measure internal RAM before/after; only if it's tight, try `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` (buffers in PSRAM).
+- **Interface.** Kernel: `kernel/net.h` (`net_init`, `net_wifi_connect/on/off/forget/scan/status`). Programs: `<ace/wifi.h>` through `kernel/proc/proc_ace_wifi.c` (errno: ENODEV not started, EINVAL, ENOENT setting not saved, ENETDOWN off, EBUSY, ETIMEDOUT, EINTR). Lua: `ace.wifi_*` ([interpreter](../apps/interpreter.md)).
+- **Bring-up** (`net_wifi.c`, `net_init` from `main.c` after the SD card): NVS (erased and started over if full or from another version), `esp_netif` station, `esp_wifi_init` (driver storage FLASH: the one saved network), station mode, power save off (`WIFI_PS_NONE`: the default adds 100+ ms to incoming packets), hostname from `wifi.hostname`. If `wifi.enabled` isn't `no`/`off`/`0`, the radio starts even with no saved network (so scan works); `WIFI_EVENT_STA_START` connects if a network is saved. Boot never waits.
+- **States** OFF / IDLE / CONNECTING / CONNECTED, in `s` behind `state_lock`. `api_lock` serializes the control calls. `state_lock` is never held across a driver call, because the event task takes it too.
+- **Retry** (`net_policy.c`, host-tested): a disconnect reason maps to a text (`last_error`) and an action through one table: retry after 1, 2, 4... 60 s (one-shot `esp_timer`), give up (wrong password: reasons 15, 23, 202, 204 → IDLE), or ours (8, `ASSOC_LEAVE`: our own disconnect, ignored). Disconnects in OFF or IDLE are ignored too. `IP_EVENT_STA_GOT_IP` resets the wait.
+- **Scan** is kill-safe: it starts a non-blocking driver scan under the locks, then waits with no lock held, in 100 ms steps that call the caller's check (`proc_io_check`, which may end a killed process). `WIFI_EVENT_SCAN_DONE` copies up to 32 results (sorted by signal) into `s.scan` and frees the driver's list, whether anyone still waits or not. One scan at a time (EBUSY); `net_wifi_off` ends a waiting scan with ENETDOWN. `ace_wifi_scan` writes straight into the caller's array (`ace_wifi_ap_t` has `net_wifi_ap_t`'s layout, checked by static asserts).
+- **Memory**: 49 KB of internal RAM (240 → 191 KB free at boot, radio on, not connected; logged as `net: internal RAM`). Buffers stay in internal RAM; `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is the fallback if it gets tight.
+- **lwIP clash**: lwIP exports `mem_free`, so `kernel/mem`'s became `mem_release`.
+- **Tests**: `make test` (`test_net_policy`), `/rom/tests/wifitest` (58 checks; manual modes `status`, `scan`, `connect SSID [PASS]`, `on`, `off`, `forget`), `test/board/wifi.t`. Connecting to a real network is tried by hand.
 
 ## Open questions
 

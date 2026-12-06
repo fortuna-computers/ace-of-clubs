@@ -35,6 +35,7 @@ polltest
 syscalls.lua
 threadtest
 upper
+wifitest
 winsize
 
 $ ls /rom | grep -c .

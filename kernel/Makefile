@@ -208,6 +208,9 @@ test:
 	cc $(HOST_CFLAGS) -I . -I config -o $(HOST_BUILD)/test_config_parse \
 	    config/test/test_config_parse.c config/config_parse.c
 	$(HOST_BUILD)/test_config_parse
+	cc $(HOST_CFLAGS) -I net -o $(HOST_BUILD)/test_net_policy \
+	    net/test/test_net_policy.c net/net_policy.c
+	$(HOST_BUILD)/test_net_policy
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

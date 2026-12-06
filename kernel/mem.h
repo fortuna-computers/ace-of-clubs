@@ -44,7 +44,7 @@ void *mem_realloc(mem_list_t *list, void *ptr, size_t size);
 
 // Free ptr's block. ptr NULL does nothing. Returns 0, or -EINVAL when ptr
 // is not a live block of list (nothing is freed).
-int mem_free(mem_list_t *list, void *ptr);
+int mem_release(mem_list_t *list, void *ptr);
 
 // Whether ptr is a live block of list.
 bool mem_owns(const mem_list_t *list, const void *ptr);

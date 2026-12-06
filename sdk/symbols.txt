@@ -259,6 +259,13 @@ ace_config_get        proc_ace_config_get
 ace_config_set        proc_ace_config_set
 ace_config_unset      proc_ace_config_unset
 ace_config_entry      proc_ace_config_entry
+# <ace/wifi.h>: machine-wide; settings wifi.enabled/hostname (task 8.1, kernel/net.h)
+ace_wifi_connect      proc_ace_wifi_connect
+ace_wifi_on           proc_ace_wifi_on
+ace_wifi_off          proc_ace_wifi_off
+ace_wifi_forget       proc_ace_wifi_forget
+ace_wifi_scan         proc_ace_wifi_scan
+ace_wifi_status       proc_ace_wifi_status
 # <ace/utf8.h>, <ace/path.h>: lib/'s pure helpers, types checked in proc_ace.c
 ace_utf8_reset        utf8_reset
 ace_utf8_feed         utf8_feed

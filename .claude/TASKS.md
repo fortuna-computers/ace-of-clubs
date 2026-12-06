@@ -28,7 +28,7 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
 Step 1, getting online:
-- [ ] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops. Plan and `ace_wifi_*` interface: `networking.md` (decided 2026-12-06). Needs neither 6.4 nor 7.
+- [x] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops; `<ace/wifi.h>` and Lua `ace.wifi_*` (done 2026-12-06, `networking.md`).
 - [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`.
 - [ ] 8.2 `wifi` command: scan, set network and password, status, off (terminal; GUI version in 9.3).
 - [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test.

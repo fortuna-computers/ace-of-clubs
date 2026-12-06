@@ -83,7 +83,7 @@ void proc_free(void *ptr)
         ESP_LOGE(TAG, "a kernel task called a program's free(%p)", ptr);
         return;
     }
-    if (mem_free(&rec->mem, ptr) != 0)
+    if (mem_release(&rec->mem, ptr) != 0)
         bad_pointer(rec, "free", ptr);
     proc_unlock();
 }

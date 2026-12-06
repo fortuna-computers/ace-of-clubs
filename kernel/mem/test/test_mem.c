@@ -53,10 +53,10 @@ static void test_alloc_counts_bytes_per_kind(void)
     assert(l.used[MEM_PSRAM] == 100 && l.used[MEM_FAST] == 30);
     assert(live[MEM_PSRAM] == 1 && live[MEM_FAST] == 1);
     memset(a, 0xAA, 100);   // the whole block is usable
-    assert(mem_free(&l, a) == 0);
+    assert(mem_release(&l, a) == 0);
     assert(l.used[MEM_PSRAM] == 0 && l.used[MEM_FAST] == 30);
     assert(live[MEM_PSRAM] == 0);
-    assert(mem_free(&l, b) == 0);
+    assert(mem_release(&l, b) == 0);
     assert(l.head == NULL && live[MEM_FAST] == 0);
 }
 
@@ -102,7 +102,7 @@ static void test_free_all_frees_every_block(void)
         mem_alloc(&l, i % 2 ? MEM_FAST : MEM_PSRAM, 8);
     void *mid = mem_alloc(&l, MEM_PSRAM, 8);
     mem_alloc(&l, MEM_PSRAM, 8);
-    assert(mem_free(&l, mid) == 0);   // a hole in the middle of the list
+    assert(mem_release(&l, mid) == 0);   // a hole in the middle of the list
     assert(mem_free_all(&l) == 6);
     assert(live[MEM_PSRAM] == 0 && live[MEM_FAST] == 0);
     assert(l.head == NULL && l.used[MEM_PSRAM] == 0 && l.used[MEM_FAST] == 0);
@@ -115,15 +115,15 @@ static void test_free_rejects_foreign_pointers(void)
     mem_list_t mine = MEM_LIST_INIT, other = MEM_LIST_INIT;
     void *theirs = mem_alloc(&other, MEM_PSRAM, 16);
     assert(!mem_owns(&mine, theirs));
-    assert(mem_free(&mine, theirs) == -EINVAL);
+    assert(mem_release(&mine, theirs) == -EINVAL);
     assert(mem_owns(&other, theirs));          // untouched
     assert(other.used[MEM_PSRAM] == 16);
 
     // Not a block at all: zeroed memory has no magic.
     static uint64_t plain[8];
-    assert(mem_free(&mine, &plain[4]) == -EINVAL);
+    assert(mem_release(&mine, &plain[4]) == -EINVAL);
 
-    assert(mem_free(&mine, NULL) == 0);
+    assert(mem_release(&mine, NULL) == 0);
     assert(!mem_owns(&mine, NULL));
     mem_free_all(&other);
 }

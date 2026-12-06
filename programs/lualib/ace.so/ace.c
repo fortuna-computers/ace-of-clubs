@@ -1,9 +1,10 @@
 // ace: the system's own calls (<ace.h>, <ace/*.h>) for Lua: processes,
 // mounts and the SD card, the terminal, the graphics card, kshell, the
-// settings (config_*). Raw
+// settings (config_*), Wi-Fi (wifi_*). Raw
 // sector access (ace_sd_read/write) is left out on purpose. Errors come back
 // as nil, message, errno, as in io.open. The standard calls are in `posix`.
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <ace.h>
@@ -14,6 +15,7 @@
 #include <ace/proc.h>
 #include <ace/sd.h>
 #include <ace/tty.h>
+#include <ace/wifi.h>
 
 #include "lauxlib.h"
 #include "lua.h"
@@ -278,6 +280,92 @@ static int l_config_entries(lua_State *L)
 
 // --- paths
 
+// --- Wi-Fi (<ace/wifi.h>)
+
+static const char *const wifi_states[] = { "off", "idle", "connecting", "connected" };
+
+// An address in network byte order as "a.b.c.d"; nothing when it is 0.
+static void set_ip(lua_State *L, const char *key, uint32_t ip)
+{
+    if (ip == 0)
+        return;
+    const uint8_t *b = (const uint8_t *)&ip;
+    lua_pushfstring(L, "%d.%d.%d.%d", b[0], b[1], b[2], b[3]);
+    lua_setfield(L, -2, key);
+}
+
+// wifi_connect(ssid [, password]): true; starts connecting, see wifi_status.
+static int l_wifi_connect(lua_State *L)
+{
+    const char *ssid = luaL_checkstring(L, 1);
+    const char *password = luaL_optstring(L, 2, NULL);
+    return result(L, ace_wifi_connect(ssid, password), "wifi_connect");
+}
+
+static int l_wifi_on(lua_State *L)
+{
+    return result(L, ace_wifi_on(), "wifi_on");
+}
+
+static int l_wifi_off(lua_State *L)
+{
+    return result(L, ace_wifi_off(), "wifi_off");
+}
+
+static int l_wifi_forget(lua_State *L)
+{
+    return result(L, ace_wifi_forget(), "wifi_forget");
+}
+
+// wifi_scan(): a list of { ssid, rssi, channel, secured }, strongest first.
+static int l_wifi_scan(lua_State *L)
+{
+    ace_wifi_ap_t aps[ACE_WIFI_SCAN_MAX];
+    int n = ace_wifi_scan(aps, ACE_WIFI_SCAN_MAX);
+    if (n == -1)
+        return fail(L, "wifi_scan");
+    if (n > ACE_WIFI_SCAN_MAX)
+        n = ACE_WIFI_SCAN_MAX;
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; i++) {
+        lua_createtable(L, 0, 4);
+        set_str(L, "ssid", aps[i].ssid);
+        set_int(L, "rssi", aps[i].rssi);
+        set_int(L, "channel", aps[i].channel);
+        lua_pushboolean(L, aps[i].secured);
+        lua_setfield(L, -2, "secured");
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
+// wifi_status(): { state, ssid, mac, last_error } and, when connected,
+// rssi, channel, ip, netmask, gateway, dns (addresses as "a.b.c.d").
+// state is "off", "idle", "connecting" or "connected".
+static int l_wifi_status(lua_State *L)
+{
+    ace_wifi_status_t st;
+    if (ace_wifi_status(&st) == -1)
+        return fail(L, "wifi_status");
+    lua_createtable(L, 0, 10);
+    set_str(L, "state", (unsigned)st.state < 4 ? wifi_states[st.state] : "?");
+    set_str(L, "ssid", st.ssid);
+    char mac[18];
+    snprintf(mac, sizeof mac, "%02x:%02x:%02x:%02x:%02x:%02x", st.mac[0], st.mac[1], st.mac[2],
+             st.mac[3], st.mac[4], st.mac[5]);
+    set_str(L, "mac", mac);
+    set_str(L, "last_error", st.last_error);
+    if (st.state == ACE_WIFI_CONNECTED) {
+        set_int(L, "rssi", st.rssi);
+        set_int(L, "channel", st.channel);
+    }
+    set_ip(L, "ip", st.ip);
+    set_ip(L, "netmask", st.netmask);
+    set_ip(L, "gateway", st.gateway);
+    set_ip(L, "dns", st.dns);
+    return 1;
+}
+
 // path_resolve(cwd, path): path made absolute against cwd, with "." and
 // ".." resolved.
 static int l_path_resolve(lua_State *L)
@@ -314,6 +402,12 @@ int luaopen_ace(lua_State *L)
         { "config_set", l_config_set },
         { "config_unset", l_config_unset },
         { "config_entries", l_config_entries },
+        { "wifi_connect", l_wifi_connect },
+        { "wifi_on", l_wifi_on },
+        { "wifi_off", l_wifi_off },
+        { "wifi_forget", l_wifi_forget },
+        { "wifi_scan", l_wifi_scan },
+        { "wifi_status", l_wifi_status },
         { NULL, NULL },
     };
     luaL_newlib(L, functions);

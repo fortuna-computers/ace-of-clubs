@@ -40,6 +40,7 @@ idf_component_register(SRC_DIRS "."
                                 "../lib"
                                 "../loader"
                                 "../mem"
+                                "../net"
                                 "../proc"
                        INCLUDE_DIRS ".."
                        PRIV_INCLUDE_DIRS "../../sdk/include"   # termios.h, shared with programs

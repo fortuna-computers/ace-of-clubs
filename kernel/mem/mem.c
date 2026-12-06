@@ -98,7 +98,7 @@ void *mem_realloc(mem_list_t *list, void *ptr, size_t size)
     return fresh;
 }
 
-int mem_free(mem_list_t *list, void *ptr)
+int mem_release(mem_list_t *list, void *ptr)
 {
     if (ptr == NULL)
         return 0;

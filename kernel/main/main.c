@@ -13,6 +13,7 @@
 #include "fs.h"
 #include "ipc.h"
 #include "kshell.h"
+#include "net.h"
 #include "proc.h"
 
 static void say(tty_t *tty, const char *text)
@@ -77,6 +78,11 @@ void app_main(void)
         say(tty, "SD card bus setup failed (see the debug console)\n");
     else if (sd_present() && fs_mount_sd() != ESP_OK)
         say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
+
+    // After the card, so its settings (wifi.enabled, wifi.hostname) count.
+    // Connecting goes on in the background.
+    if (net_init() != ESP_OK)
+        say(tty, "Wi-Fi did not start (see the debug console)\n");
 
     proc_init();
     if (kshell_init() != ESP_OK)

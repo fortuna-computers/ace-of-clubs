@@ -66,10 +66,6 @@ Decisions that need a full interview when reached: **6.3** (IPC) and **9.0.3** (
 ### 3.6 kshell back to a monitor
 - [ ] 3.6 Move kshell's file commands to coreutils; kshell goes back to being a monitor.
 
-### 4. Stable OS API v1 → needs 2, 3
-- [ ] 4.1 Review `symbols.txt` together (a separate discussion; also the program build flags, `<ace.h>`, the libc calls with nothing behind them and `clock()`, see OPEN_QUESTIONS), then write it down as a documented, versioned ABI (`.claude/modules/kernel/syscalls.md`).
-- [x] 4.2 Program SDK: headers plus a build snippet to compile a program outside the firmware tree. Picks the SDK folder and moves `src/programs/include/` (`<ace.h>`, `<ace/AREA.h>`, our `termios.h`, `sys/ioctl.h`) there (DECISIONS 2026-12-05). **Done 2026-12-06: `sdk/` (headers, `symbols.txt`, `ace.mk` and `ace-program.cmake`, `example/`; `sdk/README.md`).**
-
 ### 5. Lua C modules → needs 4
 - [x] 5.1 A C module must link against symbols in the Lua process (`lua_pushnumber`...), not only the kernel: the shared-libraries question in `loader.md`, plus the Xtensa literal-pool problem. Major decision. Cheap alternative: the module receives a function table from Lua instead of linking by name. **Done 2026-12-06: kernel `dlopen`/`dlsym`/`dlclose`/`dlerror` (`<dlfcn.h>`), modules resolved against the program's functions then the kernel's, one copy per process; Lua `require` of `.so` modules; SDK `ace_lua_module()`; `/rom/lualib`.**
 - [ ] 5.2 Later: Lua bindings for gpu, audio, i2c (→ needs 9.0, 10, 11).

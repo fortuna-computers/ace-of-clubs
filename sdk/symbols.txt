@@ -250,6 +250,12 @@ ace_sd_read           proc_ace_sd_read
 ace_sd_write          proc_ace_sd_write
 # <ace/gpu.h>: the rest waits for the card's protocol module (9.0.1)
 ace_gpu_terminal_mode proc_ace_gpu_terminal_mode
+# <ace/config.h>: settings, /rom/etc then /sd/etc (task 7.1, kernel/config.h)
+ace_config_has        proc_ace_config_has
+ace_config_get        proc_ace_config_get
+ace_config_set        proc_ace_config_set
+ace_config_unset      proc_ace_config_unset
+ace_config_entry      proc_ace_config_entry
 # <ace/utf8.h>, <ace/path.h>: lib/'s pure helpers, types checked in proc_ace.c
 ace_utf8_reset        utf8_reset
 ace_utf8_feed         utf8_feed

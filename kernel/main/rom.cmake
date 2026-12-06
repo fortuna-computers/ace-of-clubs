@@ -139,7 +139,8 @@ endfunction()
 # Folders of programs/ that are directories of /rom (their entries are files and
 # program folders, as at the top). Only one level, and the list is fixed.
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
-set(rom_subdirs tests lualib)
+# etc: the built-in settings (kernel/config.h).
+set(rom_subdirs tests lualib etc)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above.
 set(rom_skip sbase sbase-port)

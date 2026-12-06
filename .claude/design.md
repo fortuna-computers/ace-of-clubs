@@ -42,6 +42,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [System calls](modules/kernel/syscalls.md) | Symbols resolved at load time; ABI stability rules. |
 | [IPC](modules/kernel/ipc.md) | Process-to-process messaging: POSIX message queues as fds, named in `/mq` (6.3). |
 | [Networking](modules/kernel/networking.md) | Wi-Fi via lwIP and BSD sockets. |
+| [Config](modules/kernel/config.md) | Settings as `section.key = value`: `/rom/etc/system.conf` (built-in) under `/sd/etc/system.conf` (the user's); `ace_config_*`, the `config` command. |
 | [Clock](modules/kernel/clock.md) | System clock (`time()`) loaded from the DS1307 at boot; asks for the date when it was never set. |
 | [Terminal and input](modules/kernel/terminal.md) | Abstract TTY; input routing per video mode. |
 | [kshell](modules/kernel/kshell.md) | Built-in kernel monitor/inspector; the first thing built. |

@@ -202,6 +202,9 @@ test:
 	cc $(HOST_CFLAGS) -I loader -o $(HOST_BUILD)/test_loader_stack \
 	    loader/test/test_loader_stack.c loader/loader_stack.c
 	$(HOST_BUILD)/test_loader_stack
+	cc $(HOST_CFLAGS) -I . -I config -o $(HOST_BUILD)/test_config_parse \
+	    config/test/test_config_parse.c config/config_parse.c
+	$(HOST_BUILD)/test_config_parse
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

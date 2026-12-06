@@ -1,13 +1,15 @@
 // The Ace of Clubs calls of <ace/proc.h>, <ace/tty.h>, <ace/fs.h>,
-// <ace/sd.h> and <ace/gpu.h>: thin wrappers over the kernel modules. Each
-// copies the kernel's own types into the ABI's (so the kernel's may change
-// after the ABI is frozen) and turns esp_err_t into -1 and errno.
+// <ace/sd.h>, <ace/gpu.h> and <ace/config.h>: thin wrappers over the kernel
+// modules. Each copies the kernel's own types into the ABI's (so the
+// kernel's may change after the ABI is frozen) and turns esp_err_t into -1
+// and errno.
 // <ace/utf8.h> and <ace/path.h> need no wrapper: symbols.txt points their
 // names straight at lib/, and the checks below keep the types in step.
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>
 
+#include "config.h"
 #include "drivers/gpu.h"
 #include "drivers/sd.h"
 #include "drivers/tty.h"
@@ -17,6 +19,7 @@
 #include "proc.h"
 #include "proc_own.h"
 #include "utf8.h"
+#include <ace/config.h>
 #include <ace/fs.h>
 #include <ace/gpu.h>
 #include <ace/path.h>
@@ -240,4 +243,68 @@ int proc_ace_gpu_terminal_mode(void)
     ESP_LOGW(TAG, "ace_gpu_terminal_mode: %s", esp_err_to_name(err));
     errno = EIO;
     return -1;
+}
+
+// <ace/config.h>
+
+_Static_assert(ACE_CONFIG_NAME_MAX == CONFIG_NAME_MAX
+                   && ACE_CONFIG_VALUE_MAX == CONFIG_VALUE_MAX,
+               "ace_config_entry_t sizes");
+
+// esp_err_t to errno for the config calls; too_big is what
+// ESP_ERR_INVALID_SIZE means for the call (a buffer, a file).
+static int config_fail(esp_err_t err, int too_big)
+{
+    switch (err) {
+    case ESP_ERR_INVALID_ARG:  errno = EINVAL;  break;
+    case ESP_ERR_INVALID_SIZE: errno = too_big; break;
+    case ESP_ERR_NOT_FOUND:    errno = ENODEV;  break;   // no /sd
+    case ESP_ERR_NO_MEM:       errno = ENOMEM;  break;
+    default:                   errno = EIO;     break;   // logged by config
+    }
+    return -1;
+}
+
+int proc_ace_config_has(const char *section, const char *key)
+{
+    bool found;
+    esp_err_t err = config_has(section, key, &found);
+    return err == ESP_OK ? (found ? 1 : 0) : config_fail(err, EINVAL);
+}
+
+int proc_ace_config_get(const char *section, const char *key, const char *dflt,
+                        char *buf, size_t size)
+{
+    esp_err_t err = config_get(section, key, dflt, buf, size);
+    return err == ESP_OK ? 0 : config_fail(err, ERANGE);
+}
+
+int proc_ace_config_set(const char *section, const char *key, const char *value)
+{
+    esp_err_t err = config_set(section, key, value);
+    return err == ESP_OK ? 0 : config_fail(err, EFBIG);
+}
+
+int proc_ace_config_unset(const char *section, const char *key)
+{
+    esp_err_t err = config_unset(section, key);
+    return err == ESP_OK ? 0 : config_fail(err, EFBIG);
+}
+
+int proc_ace_config_entry(int i, ace_config_entry_t *out)
+{
+    config_entry_t e;
+    esp_err_t err = i < 0 ? ESP_ERR_NOT_FOUND : config_entry((size_t)i, &e);
+    if (err == ESP_ERR_NOT_FOUND) {   // here: past the end
+        errno = ENOENT;
+        return -1;
+    }
+    if (err != ESP_OK)
+        return config_fail(err, EINVAL);
+    memset(out, 0, sizeof *out);
+    copy_string(out->section, sizeof out->section, e.section);
+    copy_string(out->key, sizeof out->key, e.key);
+    copy_string(out->value, sizeof out->value, e.value);
+    out->from_sd = e.from_sd;
+    return 0;
 }

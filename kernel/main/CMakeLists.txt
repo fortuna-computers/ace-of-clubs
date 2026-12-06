@@ -27,6 +27,7 @@
 #                                  main/idf_component.yml)
 idf_component_register(SRC_DIRS "."
                                 "../clock"
+                                "../config"
                                 "../drivers/ds1307"
                                 "../drivers/gpu"
                                 "../drivers/sd"

@@ -25,9 +25,6 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 ### 6. Processes, part 2 → needs 2
 - [ ] 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3). **Done 2026-12-06 except sockets: `poll`, `select`, Lua `posix.poll` (DECISIONS "poll and select"; `files.md`). Sockets plug in with 8.8's socket kind; check this box then.**
 
-### 7. Config storage → needed by 8 and 9.5
-- [ ] 7.1 One place for settings (Wi-Fi credentials, timezone, boot-to-GUI): NVS (needs a partition; the firmware takes all 16 MB today) or files like `/sd/etc/...`. Infrastructure decision.
-
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
 Step 1, getting online:

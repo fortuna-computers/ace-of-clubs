@@ -201,6 +201,21 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - Left out: a hidden TTY's `POLLOUT` (kshell shown); the 64-poller
   fallback; vi's `poll` (only through `test_vi.py` running vi at all).
 
+### `config.t`: settings (25)
+- `/rom/etc/system.conf` is there; `config get` of an unset key (exit 1);
+  `config set`/`get`/list with a value holding spaces, `#` and `;`; a
+  second key and a replaced value under one `[bt]` header; unset (twice:
+  the second is a no-op); a value with a leading space and a bad name
+  refused (EINVAL), a missing dot and no arguments (usage, exit 2); a
+  file edited by hand (a comment, a bad line, `#` and `;` in a value):
+  read, then rewritten with the comment and bad line kept; Lua
+  `ace.config_set/get/has/unset/entries`, a default, a value with a line
+  break refused. Uses the `[bt]` section only; the card's own
+  `/sd/etc/system.conf` is saved first and put back at the end.
+- Left out: a set with no card (ENODEV); a file over 16 KB; a key set in
+  `/rom/etc` (it ships with none: the merge order is in the host tests);
+  a power cut mid-write.
+
 ### `lua.t`: Lua 5.5.1 (~30)
 - Version, arithmetic and integer/float types, strings and `string.format`,
   tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's

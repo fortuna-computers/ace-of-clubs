@@ -1,11 +1,13 @@
 // ace: the system's own calls (<ace.h>, <ace/*.h>) for Lua: processes,
-// mounts and the SD card, the terminal, the graphics card, kshell. Raw
+// mounts and the SD card, the terminal, the graphics card, kshell, the
+// settings (config_*). Raw
 // sector access (ace_sd_read/write) is left out on purpose. Errors come back
 // as nil, message, errno, as in io.open. The standard calls are in `posix`.
 #include <errno.h>
 #include <string.h>
 
 #include <ace.h>
+#include <ace/config.h>
 #include <ace/fs.h>
 #include <ace/gpu.h>
 #include <ace/path.h>
@@ -206,6 +208,74 @@ static int l_sd_info(lua_State *L)
     return 1;
 }
 
+// --- settings (<ace/config.h>)
+
+// config_has(section, key): true or false.
+static int l_config_has(lua_State *L)
+{
+    int has = ace_config_has(luaL_checkstring(L, 1), luaL_checkstring(L, 2));
+    if (has == -1)
+        return fail(L, "config_has");
+    lua_pushboolean(L, has);
+    return 1;
+}
+
+// config_get(section, key [, default]): the value; default (or nil) when
+// the key isn't set.
+static int l_config_get(lua_State *L)
+{
+    const char *section = luaL_checkstring(L, 1);
+    const char *key = luaL_checkstring(L, 2);
+    const char *dflt = luaL_optstring(L, 3, NULL);
+    if (dflt == NULL) {
+        int has = ace_config_has(section, key);
+        if (has == -1)
+            return fail(L, "config_get");
+        if (has == 0) {
+            lua_pushnil(L);
+            return 1;
+        }
+    }
+    char value[ACE_CONFIG_VALUE_MAX + 1];
+    if (ace_config_get(section, key, dflt, value, sizeof value) == -1)
+        return fail(L, "config_get");
+    lua_pushstring(L, value);
+    return 1;
+}
+
+static int l_config_set(lua_State *L)
+{
+    return result(L, ace_config_set(luaL_checkstring(L, 1), luaL_checkstring(L, 2),
+                                    luaL_checkstring(L, 3)), "config_set");
+}
+
+static int l_config_unset(lua_State *L)
+{
+    return result(L, ace_config_unset(luaL_checkstring(L, 1), luaL_checkstring(L, 2)),
+                  "config_unset");
+}
+
+// config_entries(): a list of { section, key, value, from_sd }, built-in
+// keys first.
+static int l_config_entries(lua_State *L)
+{
+    ace_config_entry_t e;
+    lua_newtable(L);
+    int i;
+    for (i = 0; ace_config_entry(i, &e) == 0; i++) {
+        lua_createtable(L, 0, 4);
+        set_str(L, "section", e.section);
+        set_str(L, "key", e.key);
+        set_str(L, "value", e.value);
+        lua_pushboolean(L, e.from_sd);
+        lua_setfield(L, -2, "from_sd");
+        lua_rawseti(L, -2, i + 1);
+    }
+    if (errno != ENOENT)
+        return fail(L, "config_entries");
+    return 1;
+}
+
 // --- paths
 
 // path_resolve(cwd, path): path made absolute against cwd, with "." and
@@ -239,6 +309,11 @@ int luaopen_ace(lua_State *L)
         { "sd_present", l_sd_present },
         { "sd_info", l_sd_info },
         { "path_resolve", l_path_resolve },
+        { "config_has", l_config_has },
+        { "config_get", l_config_get },
+        { "config_set", l_config_set },
+        { "config_unset", l_config_unset },
+        { "config_entries", l_config_entries },
         { NULL, NULL },
     };
     luaL_newlib(L, functions);

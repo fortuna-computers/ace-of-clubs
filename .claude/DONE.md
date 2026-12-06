@@ -80,3 +80,6 @@ What the shell (3) needs from the kernel.
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
 - [x] 6.3 IPC: POSIX message queues as fds, named in `/mq`, the `mq` command and Lua `posix.mq_*` (DECISIONS 2026-12-06 "IPC message queues"; `ipc.md`; `test/board/ipc.t`).
 - [x] 6.2 Threads: a pthreads subset and C11 `<threads.h>` (DECISIONS 2026-12-06 "Threads"; `processes.md` "Threads"; `test/board/threads.t`).
+
+### 7. Config storage → needed by 8 and 9.5
+- [x] 7.1 One place for settings (timezone, boot-to-GUI; Wi-Fi credentials stay in ESP-IDF's NVS): `/rom/etc/system.conf` under `/sd/etc/system.conf`, `ace_config_*`, `config` command, Lua `ace.config_*` (DECISIONS 2026-12-06, `modules/kernel/config.md`).

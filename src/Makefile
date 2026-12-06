@@ -183,6 +183,9 @@ test:
 	cc $(HOST_CFLAGS) -I rom/sh -o $(HOST_BUILD)/test_sh \
 	    rom/sh/test/test_sh.c rom/sh/sh_parse.c rom/sh/sh_expand.c
 	$(HOST_BUILD)/test_sh
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I rom/sh -o $(HOST_BUILD)/test_alias \
+	    rom/sh/test/test_alias.c rom/sh/sh_alias.c
+	$(HOST_BUILD)/test_alias
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I rom/sh -o $(HOST_BUILD)/test_edit \
 	    rom/sh/test/test_edit.c rom/sh/sh_edit.c rom/sh/sh_complete.c
 	$(HOST_BUILD)/test_edit

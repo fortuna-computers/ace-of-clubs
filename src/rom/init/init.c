@@ -12,6 +12,7 @@
 
 #define SHELL       "/rom/sh"
 #define PATH        "/rom"
+#define HOME        "/sd/home"   // sh runs $HOME/.shrc at start
 #define QUICK_EXIT  2   // seconds: a shell ending sooner is failing, not used
 #define RETRY_PAUSE 5   // seconds to wait before starting it again then
 
@@ -38,6 +39,8 @@ int main(void)
 {
     if (setenv("PATH", PATH, 1) != 0)
         fprintf(stderr, "init: PATH not set: %s\n", strerror(errno));
+    if (setenv("HOME", HOME, 1) != 0)
+        fprintf(stderr, "init: HOME not set: %s\n", strerror(errno));
 
     for (;;) {
         time_t start = time(NULL);

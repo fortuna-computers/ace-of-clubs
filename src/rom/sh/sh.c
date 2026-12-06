@@ -17,15 +17,18 @@
 #include <ace.h>
 
 #include "sh.h"
+#include "sh_alias.h"
 #include "sh_edit.h"
 
 #define PATH_MAX_SH     256   // the kernel's longest path, '\0' included
 #define EXIT_CANNOT_RUN 126   // found, but not a program it can run
 #define EXIT_NOT_FOUND  127
 #define EXIT_KILLED     137   // `kill` (the kernel's PROC_EXIT_KILLED)
+#define EXIT_INTERRUPTED 130  // Ctrl-C (the kernel's PROC_EXIT_INTERRUPTED)
 #define EXIT_USAGE      2     // a built-in used wrongly; a syntax error
 #define JOBS_MAX        8
 #define JOB_TEXT_MAX    60
+#define RC_NAME         ".shrc"   // in $HOME, run at start by an interactive sh
 
 extern char **environ;
 
@@ -50,10 +53,14 @@ typedef struct {
 
 static sh_line_t line;   // the parsed line; large, so not on the stack
 static char input[SH_LINE_MAX];
+static char expanded_input[SH_LINE_MAX];   // input with its aliases expanded
+static sh_aliases_t aliases;
 static job_t jobs[JOBS_MAX];
 static int last_status;   // $?
 static bool interactive;   // stdin is a terminal: prompt, and hand it to each job
 static bool exit_asked;    // the exit built-in ran; main returns last_status
+static bool interrupted;   // the last foreground pipeline was stopped by Ctrl-C
+static bool in_rc;         // running .shrc: stop its line at a Ctrl-C
 
 static const char *lookup(const char *name, void *ctx)
 {
@@ -169,6 +176,54 @@ static int cmd_kshell(int argc, char **argv)
     return 0;
 }
 
+static int cmd_alias(int argc, char **argv)
+{
+    if (argc == 1) {
+        for (int i = 0; i < SH_ALIAS_MAX; i++)
+            if (aliases.items[i].value != NULL)
+                sh_alias_print(stdout, aliases.items[i].name, aliases.items[i].value);
+        return 0;
+    }
+    int status = 0;
+    for (int i = 1; i < argc; i++) {
+        char *eq = strchr(argv[i], '=');
+        if (eq != NULL) {
+            *eq = '\0';
+            const char *err = sh_alias_set(&aliases, argv[i], eq + 1);
+            if (err != NULL) {
+                fprintf(stderr, "alias: %s: %s\n", argv[i], err);
+                status = 1;
+            }
+        } else if (sh_alias_get(&aliases, argv[i]) != NULL) {
+            sh_alias_print(stdout, argv[i], sh_alias_get(&aliases, argv[i]));
+        } else {
+            fprintf(stderr, "alias: %s: not found\n", argv[i]);
+            status = 1;
+        }
+    }
+    return status;
+}
+
+static int cmd_unalias(int argc, char **argv)
+{
+    if (argc == 1) {
+        fprintf(stderr, "usage: unalias NAME...   or   unalias -a\n");
+        return EXIT_USAGE;
+    }
+    if (argc == 2 && strcmp(argv[1], "-a") == 0) {
+        sh_alias_clear(&aliases);
+        return 0;
+    }
+    int status = 0;
+    for (int i = 1; i < argc; i++) {
+        if (!sh_alias_unset(&aliases, argv[i])) {
+            fprintf(stderr, "unalias: %s: not found\n", argv[i]);
+            status = 1;
+        }
+    }
+    return status;
+}
+
 static const struct {
     const char *name;
     int (*run)(int argc, char **argv);
@@ -180,6 +235,8 @@ static const struct {
     { "set", cmd_set },
     { "jobs", cmd_jobs },
     { "kshell", cmd_kshell },
+    { "alias", cmd_alias },
+    { "unalias", cmd_unalias },
 };
 
 static int (*find_builtin(const char *name))(int, char **)
@@ -522,8 +579,8 @@ static void run_pipeline(const sh_pipeline_t *pl)
             builtin = find_builtin(e[i].argv[0]);
     if (builtin != NULL) {
         if (pl->count > 1 || pl->background || e[0].in != NULL || e[0].out != NULL) {
-            fprintf(stderr, "sh: built-ins (cd, pwd, exit, unset, set, jobs) can't be piped, "
-                    "redirected or run with &\n");
+            fprintf(stderr, "sh: built-ins (cd, alias, jobs...) can't be piped, redirected "
+                    "or run with &\n");
             last_status = EXIT_USAGE;
         } else {
             fflush(stdout);
@@ -552,6 +609,7 @@ static void run_pipeline(const sh_pipeline_t *pl)
                 tcsetpgrp(0, 0);
             if (last_pid != 0 && status == EXIT_KILLED)
                 fprintf(stderr, "Killed\n");
+            interrupted = last_pid != 0 && status == EXIT_INTERRUPTED;
         }
         last_status = status;
     }
@@ -636,6 +694,76 @@ static bool read_line(void)
     return true;
 }
 
+// Expand the aliases in text, parse it and run it. where names the line
+// in error messages ("/sd/home/.shrc:3"), or is NULL for a typed line.
+static void run_line(const char *text, const char *where)
+{
+    const char *err = sh_alias_expand(&aliases, text, expanded_input, sizeof expanded_input);
+    if (err == NULL)
+        err = sh_parse(expanded_input, &line);
+    if (err != NULL) {
+        if (where != NULL)
+            fprintf(stderr, "sh: %s: %s\n", where, err);
+        else
+            fprintf(stderr, "sh: %s\n", err);
+        last_status = EXIT_USAGE;
+        return;
+    }
+    interrupted = false;
+    for (int i = 0; i < line.count && !exit_asked && !(in_rc && interrupted); i++)
+        run_pipeline(&line.pipelines[i]);
+}
+
+// Run $HOME/.shrc line by line, as if typed. It must never keep the user
+// from a prompt: a failing line is reported and the next one runs; Ctrl-C
+// on a command, or `exit`, skips the rest of the file; a missing file is
+// fine.
+static void run_rc(void)
+{
+    const char *home = getenv("HOME");
+    if (home == NULL || *home == '\0')
+        return;
+    char path[PATH_MAX_SH];
+    if (snprintf(path, sizeof path, "%s/%s", home, RC_NAME) >= (int)sizeof path) {
+        fprintf(stderr, "sh: $HOME/%s: path too long; not run\n", RC_NAME);
+        return;
+    }
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        if (errno != ENOENT && errno != ENOTDIR)
+            fprintf(stderr, "sh: %s: %s\n", path, strerror(errno));
+        return;
+    }
+    in_rc = true;
+    char where[PATH_MAX_SH + 12];
+    for (int n = 1; fgets(input, sizeof input, f) != NULL; n++) {
+        snprintf(where, sizeof where, "%s:%d", path, n);
+        size_t len = strlen(input);
+        if (len == sizeof input - 1 && input[len - 1] != '\n') {
+            int c;
+            while ((c = fgetc(f)) != EOF && c != '\n')
+                ;
+            fprintf(stderr, "sh: %s: line too long (at most %d characters); skipped\n", where,
+                    SH_LINE_MAX - 2);
+            continue;
+        }
+        run_line(input, where);
+        if (exit_asked) {
+            exit_asked = false;
+            fprintf(stderr, "sh: %s: exit ignored in %s; rest of it skipped\n", where, RC_NAME);
+            break;
+        }
+        if (interrupted) {
+            fprintf(stderr, "sh: %s: interrupted; rest of %s skipped\n", where, RC_NAME);
+            break;
+        }
+    }
+    if (ferror(f))
+        fprintf(stderr, "sh: %s: %s\n", path, strerror(errno));
+    fclose(f);
+    in_rc = false;
+}
+
 int main(int argc, char **argv)
 {
     (void)argc;
@@ -645,21 +773,16 @@ int main(int argc, char **argv)
     interactive = isatty(0);
     // No signals to ignore, so at the prompt no group has the terminal:
     // Ctrl-C then stops nothing, the shell included.
-    if (interactive)
+    if (interactive) {
         tcsetpgrp(0, 0);
+        run_rc();
+    }
 
     for (;;) {
         reap_jobs();
         if (!read_line())
             break;
-        const char *err = sh_parse(input, &line);
-        if (err != NULL) {
-            fprintf(stderr, "sh: %s\n", err);
-            last_status = EXIT_USAGE;
-            continue;
-        }
-        for (int i = 0; i < line.count && !exit_asked; i++)
-            run_pipeline(&line.pipelines[i]);
+        run_line(input, NULL);
         if (exit_asked)
             return last_status;
     }

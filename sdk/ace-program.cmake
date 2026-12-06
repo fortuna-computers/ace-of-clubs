@@ -1,5 +1,5 @@
 # Ace of Clubs program SDK, CMake version. ace.mk is the same recipe for
-# make: change both together (`make test` in src/ builds sdk/example with each
+# make: change both together (`make test` in kernel/ builds sdk/example with each
 # and fails if the two programs differ).
 #
 #   include(path/to/sdk/ace-program.cmake)
@@ -24,7 +24,7 @@
 # names may also be Lua's C API (lua_*, luaL_*), which the kernel's dlopen
 # finds in the lua program. Copy it to /sd/lib/lua/ and `require "<name>"`.
 #
-# What a program is (see doc/modules/kernel/loader.md): a position-independent
+# What a program is (see .claude/modules/kernel/loader.md): a position-independent
 # shared object whose entry point is main, linked with no C library. The
 # names it leaves undefined are resolved on the board by the loader from
 # symbols.txt; the build fails if one is not there. The compiler is the one

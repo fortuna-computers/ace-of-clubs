@@ -4,27 +4,26 @@ A homebrew computer, the first of a series named after playing cards (Ace of Clu
 
 ## How we work
 
-@doc/WORKING_AGREEMENT.md
+@.claude/WORKING_AGREEMENT.md
 
 Project-specific notes on the agreement:
-- The agreement says `docs/`; in this repo that folder is `doc/` (`doc/STATUS.md`, `doc/DECISIONS.md`, `doc/OPEN_QUESTIONS.md`).
+- The agreement says `docs/`; in this repo Claude's documents live in `.claude/` (`.claude/STATUS.md`, `.claude/DECISIONS.md`, `.claude/OPEN_QUESTIONS.md`). `doc/` is the human documentation.
 - Branching: commit and push straight to `master` for now. We'll move to branch/PR per feature later.
 
 ## Documentation map
 
-- `doc/STATUS.md`: what's done and what's next. Read it at session start.
-- `doc/TASKS.md`: the roadmap (numbered milestones and dependencies). Read the current milestone's section when picking work. Each task has a checkbox; never renumber or remove tasks.
-- `doc/DONE.md`: roadmap sections whose tasks are all done, moved from TASKS.md whole.
-- `doc/DECISIONS.md`: settled decisions. Check it before reopening a topic.
-- `doc/design.md`: overall design and the **module index**.
-- `doc/modules/kernel/*.md`, `doc/modules/apps/*.md`: one file per module, with its details and open design questions.
-- `doc/OPEN_QUESTIONS.md`: provisional choices made in code/tests.
-- `manual/FEATURES.md`: every implemented feature, by layer. Living document (not a snapshot). Keep it up to date: update it in the same commit whenever a feature lands, changes or is removed.
-- `manual/kernel-api.md`: every public kernel interface (headers in `src/kernel/` and `src/kernel/drivers/`), function by function. Keep it up to date: update it in the same commit whenever a public kernel header changes.
-- `manual/programming.md` and `manual/kernel.md`: system documentation (program API; kernel internals). Snapshots: update them **only when asked**, not with other changes.
+- `.claude/STATUS.md`: what's done and what's next. Read it at session start.
+- `.claude/TASKS.md`: the roadmap (numbered milestones and dependencies). Read the current milestone's section when picking work. Each task has a checkbox; never renumber or remove tasks.
+- `.claude/DONE.md`: roadmap sections whose tasks are all done, moved from TASKS.md whole.
+- `.claude/DECISIONS.md`: settled decisions. Check it before reopening a topic.
+- `.claude/design.md`: overall design and the **module index**.
+- `.claude/modules/kernel/*.md`, `.claude/modules/apps/*.md`: one file per module, with its details and open design questions.
+- `.claude/OPEN_QUESTIONS.md`: provisional choices made in code/tests.
+- `.claude/COVERAGE.md`: what the board test battery (`test/board/`) checks, file by file, and what it leaves out.
+- `doc/`: human documentation (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`). Not kept up to date for now: update it **only when asked**, not with other changes.
 
-To save tokens: at session start read only `doc/STATUS.md`. Don't read `doc/DECISIONS.md` or `doc/OPEN_QUESTIONS.md` whole; grep them for the topic at hand. Keep build and serial output short (`make` is quiet by default; `make V=1` only when the full log is needed). Read only the module files relevant to the current task, not the whole `doc/modules/` tree. When a module's design changes, update its file. Update `design.md` only if the overall picture or the module list changes.
+To save tokens: at session start read only `.claude/STATUS.md`. Don't read `.claude/DECISIONS.md` or `.claude/OPEN_QUESTIONS.md` whole; grep them for the topic at hand. Keep build and serial output short (`make` is quiet by default; `make V=1` only when the full log is needed). Read only the module files relevant to the current task, not the whole `.claude/modules/` tree. When a module's design changes, update its file. Update `design.md` only if the overall picture or the module list changes.
 
 ## Status
 
-Firmware lives in `src/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source src/load-esp32.sh`, then `make` in `src/`). The firmware is a single ESP-IDF component (`src/main/CMakeLists.txt` lists every module folder). Public module interfaces are headers directly in `src/kernel/` and `src/kernel/drivers/` (included as `"fs.h"`, `"drivers/tty.h"`); each module's sources and private headers live in `src/kernel/<module>/` or `src/kernel/drivers/<driver>/`; `make test` runs host unit tests. See `doc/STATUS.md` for progress. Ask before adding any new tool or dependency.
+Firmware lives in `kernel/`: ESP-IDF v6.1.1 project for the ESP32-S3 N16R8, driven by a Makefile wrapper (`source load-esp32.sh`, then `make`, both in `kernel/`). The firmware is a single ESP-IDF component (`kernel/main/CMakeLists.txt` lists every module folder). Public module interfaces are headers directly in `kernel/` and `kernel/drivers/` (included as `"fs.h"`, `"drivers/tty.h"`); each module's sources and private headers live in `kernel/<module>/` or `kernel/drivers/<driver>/`; `make test` runs host unit tests. The programs built into `/rom` live in `programs/` (one folder per program; `sbase/` and `sbase-port/` are the sbase tools, built by `kernel/main/rom.cmake`). The program SDK is `sdk/`; the board test battery is `test/board/`. See `.claude/STATUS.md` for progress. Ask before adding any new tool or dependency.

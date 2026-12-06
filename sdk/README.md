@@ -6,7 +6,7 @@ tree. The firmware builds its own programs (`/rom`) with the same files.
 ## What you need
 
 The ESP-IDF cross-compiler, `xtensa-esp32s3-elf-gcc`, on `PATH` (ESP-IDF's
-`export.sh`; in this repo, `source src/load-esp32.sh`), and `cmake` (also used by
+`export.sh`; in this repo, `source kernel/load-esp32.sh`), and `cmake` (also used by
 the make recipe, for the symbol check).
 
 ## Building
@@ -37,7 +37,7 @@ ace_program(hello SOURCES hello.c)
 Options: `STACK_SIZE`, `CFLAGS`, `LDFLAGS`, `LIBS`, `DEPENDS`, `OUTPUT_DIR`,
 `NO_TARGET` (see the top of `ace-program.cmake`).
 
-Both give the same file, byte for byte (`make test` in `src/` checks it).
+Both give the same file, byte for byte (`make test` in `kernel/` checks it).
 Copy it to the SD card and run it by path from `sh` (`/sd/hello`).
 
 ## Lua C modules
@@ -78,5 +78,5 @@ process its own copy, linked to that process's Lua. Sample:
 | `symbols.cmake`, `check_program.cmake` | Reading `symbols.txt`; the check run after each link. |
 | `rodata_align.c` | Linked into every program. |
 | `include/dlfcn.h` | `dlopen` and friends (modules), with this system's limits. |
-| `lua/` | Lua's headers for C modules (copies of `src/rom/lua/`'s; `make test` checks) and `lua-module.map`. |
+| `lua/` | Lua's headers for C modules (copies of `programs/lua/`'s; `make test` checks) and `lua-module.map`. |
 | `example/` | A sample program and Lua module with both build files. |

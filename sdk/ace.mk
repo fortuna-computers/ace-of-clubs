@@ -1,6 +1,6 @@
 # Ace of Clubs program SDK, make version. ace-program.cmake is the same
 # recipe for CMake, with the reasons for each flag: change both together
-# (`make test` in src/ builds sdk/example with each and fails if the two
+# (`make test` in kernel/ builds sdk/example with each and fails if the two
 # programs differ).
 #
 #   include path/to/sdk/ace.mk

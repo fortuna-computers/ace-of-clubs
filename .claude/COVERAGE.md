@@ -1,0 +1,214 @@
+# Board test battery: how to run it, what it covers
+
+The battery (`test/board/`) checks the firmware on the real board from the
+PC, through the same UART terminal a user types on. How the runner works and
+how to write tests: `test/board/README.md`. This file lists what is checked
+and what isn't; the test files named below are all in `test/board/`.
+
+Keep it up to date: when a test file gains or loses a section, change its
+entry here.
+
+## Running it by hand
+
+Before you start:
+- The board is on the bench, with both USB cables (UART and USB) plugged in
+  and an SD card inserted.
+- Nothing else has the UART port open (close `make serial` / picocom).
+  `make monitor` on the USB port can stay open, but then the runner can't
+  read panics.
+- Python 3 with pyserial (`python3 -c "import serial"`). No ESP-IDF needed.
+- Flash the firmware you want to test first (`make flash` in `kernel/`).
+- Don't type on the board's keyboard while it runs: those keys reach sh too.
+
+Commands, from `kernel/`:
+
+| Command | What it does |
+|---|---|
+| `make board-test` | everything except the destructive tests (~3 min) |
+| `make board-test BOARD_TEST_ARGS="sh vi"` | only `sh.t` and `test_vi.py` (names without `.t` / `test_`) |
+| `make board-test BOARD_TEST_ARGS="-v lua"` | list every test, passed ones too |
+| `make board-test BOARD_TEST_ARGS="--destructive destructive"` | only the destructive tests |
+| `make board-test BOARD_TEST_ARGS="--destructive"` | everything |
+
+Or call the runner directly (from the repo root):
+
+    test/board/run.py                    # same as make board-test
+    test/board/run.py fs programs        # some files
+    test/board/run.py --no-reset sbase   # no reset between files (faster)
+    test/board/run.py --cmd 'ls /sd'     # reset, run one sh command, print it and its status
+
+Reading the result:
+- Each file name is printed, then one line per failure, with what was expected
+  and what came back (`-v` also prints `ok` lines).
+- If the board crashed, the failure shows the panic lines from the debug log,
+  and the runner resets the board and goes on.
+- The last line is the summary: passed, failed, skipped, seconds, and whether
+  the graphics card answered. Exit status: 0 if nothing failed.
+- `warning:` lines report odd things seen outside the tests (e.g. a boot that
+  asked for the date).
+- The raw traffic of both ports is in `test/board/out/uart.log` and
+  `debug.log`, overwritten by each run.
+
+The tests work in `/sd/tmp/bt`, which is emptied at the start of each file
+and left there afterwards (for inspection).
+
+## What is covered
+
+The numbers are the checks in each file (a `$` line or a Python test
+function); the `/rom/tests` programs run ~200 more checks inside themselves.
+
+### `boot.t`: state after boot (10)
+- init started sh; `PATH=/rom`, `HOME=/sd/home`.
+- The root holds the `/rom` and `/sd` mounts; `/rom/tests` holds exactly the
+  test programs; `/rom` holds the tools, `init`, `sh`, `lua` and `vi`; `which`
+  finds them.
+- A ROM program runs and gets its `argv[0]`; a ROM text file reads back.
+
+### `sh.t`: the shell (~95)
+- **Words:** spaces, single and double quotes, `\` escapes, joined quotes, an
+  empty word; an unclosed quote is an error.
+- **Variables:** `NAME=value`, `$X`, `${X}`, inside double quotes, unset
+  variables, `unset` (and its error), `set` listing.
+- **Exit status:** `$?` after `true`, `false`, a missing command (127), a
+  non-program file, a missing path, `sh -c 'exit 7'`.
+- **`;` and pipes:** pipelines of up to 4 commands, a long one (`seq 1000`),
+  a pipeline's status being the last command's, an empty command in a
+  pipeline.
+- **Redirections:** `>`, `>>`, `<` (anywhere in the line), a missing file, a
+  missing or doubled file name, a write to `/rom`.
+- **`sh -c`:** `$0`-`$9`, `${10}`, `$#`, `$@`, `$*`, `shift` and `shift N` (and
+  too many), a missing command.
+- **Built-ins:** `cd` (absolute, relative, `..`, none = `$HOME`, missing
+  directory), `pwd`, `exit` with a bad number, `jobs`, and built-ins refused
+  in a pipe.
+- **Program lookup:** the current directory first, then `PATH`; `./prog`; a
+  broken `PATH`.
+- **Aliases:** define and use, list one, options and pipes and `;` inside,
+  aliases of aliases, no expansion inside themselves or of quoted words,
+  `unalias NAME` and `-a`, missing names, bad names.
+- **Background:** `&` prints the job and the job runs.
+- **Limits and errors:** a 600-character line (over the 512 limit), `| |`,
+  `&&&`, `NAME=value cmd` (not supported yet).
+
+### `sbase.t`: the sbase tools (~95)
+Every tool shipped in `/rom` is run at least once, usually with its main
+options: `echo`, `printf` (formats, widths, precision), `true`, `false`,
+`cat`, `head`, `tail` (`-n`, `+N`), `wc`, `sort` (`-r`, `-u`, `-n`), `uniq`
+(`-c`, `-d`), `cut` (`-d -f`, `-c`), `tr` (ranges, `-d`, `-s`), `grep`
+(`-c -v -n -E -i -l -q -e`, BRE intervals, POSIX classes, errors and exit
+codes), `sed` (`s///g`, `s///N`, `-n`, `p`, `d`, `q`, `$`, `-E` groups),
+`seq` (step, `-s`), `basename`, `dirname`, `tee`, `od`, `cmp`, `strings`,
+`test` and `[` (files, strings, numbers, `!`), `env` (`VAR=x cmd`, `-i`, exit
+status), `printenv`, `which`, `date` (format and default output), `sleep`,
+`touch` (`-t`), `cp` (`-r`), `mv` (rename, into a directory), `rm` (`-r`,
+`-f`), `mkdir` (`-p`), `rmdir` (non-empty), `ls` (`-l -R -a -d`, `NO_COLOR`),
+`find` (`-name -type`, `-exec ;` and `+`), `xargs` (`-n`), `du` (`-s`, `-k`).
+
+### `fs.t`: file systems (~40)
+- `mkdir -p` through the `/sd` mount point, and `mkdir` of an existing
+  mount point.
+- `/rom` is read-only: create, remove, `touch` and `mkdir` refused, reads
+  and `cd` work; `cat` of a directory fails.
+- Paths: `..`, `.`, repeated slashes, relative paths from `/`, `..` past the
+  root.
+- Files: a 108 KB file and a 276 KB binary copied and compared; append,
+  overwrite, empty files.
+- `rename` replacing a file, moving into a directory; `rm` of a directory and
+  `rmdir` of a missing one refused.
+- Names: spaces, UTF-8 (`ação.txt`, `日本`), 99 characters, FAT's case
+  insensitivity.
+- A 12-level tree (`find`, `du`, `rm -r`), 150 files in one directory.
+
+### `programs.t`: kernel test programs and processes (~25)
+- `/rom/tests/fdtest`, `pipetest`, `acetest`, `dltest` (also run from
+  their own directory) end with "0 failed". Between them they check fds,
+  streams, the fd limit, cwd, pipes, `kill()`, `ace_*` calls and `dlopen`.
+- Exit codes the kernel sets: 141 (write to a pipe nobody reads), 134 (bad
+  `free`); a program that leaks memory and an open file ends cleanly; a
+  program leaving a file open.
+- stdin from a file and from a pipe, arguments with spaces, a usage error.
+- A 7-command pipeline, two background jobs at once, `sh` nested three deep,
+  `jobs` listing a running job.
+
+### `lua.t`: Lua 5.5.1 (~30)
+- Version, arithmetic and integer/float types, strings and `string.format`,
+  tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's
+  exit status, 50 000 strings (memory and GC).
+- `os.time`, `os.clock`, `os.getenv`, `os.date`; `io.open`/`io.lines`, error
+  results, `io.tmpfile`, `os.remove`, `os.rename`.
+- `os.execute` (exit code), scripts with arguments and `os.exit`, a syntax
+  error in a script, reading stdin, `lua -`.
+- `/rom/tests/dltest.lua` (C modules through `require`), `require` of a Lua
+  file, a missing module.
+
+### `gpu.t`: graphics card (2; skipped without the card)
+- The window size comes from the card's report; `acetest gpu` puts the card
+  back in terminal mode.
+
+### `test_terminal.py`: typing at the terminal (28)
+- **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,
+  Home, End, Left/Right with insertion, Backspace erasing a whole UTF-8
+  character, history Up/Down.
+- **Tab:** completes a file, a program; lists choices on a second Tab;
+  escapes spaces.
+- **Control keys:** Ctrl-L clears the screen; Ctrl-C drops a typed line,
+  stops a program, a 3-command pipeline (exit 130, prompt back within 2 s)
+  and `sleep` at once; Ctrl-D ends a program's input; Ctrl-D on an empty
+  line exits a nested sh.
+- **Programs reading the terminal:** the TTY's own line editing (Ctrl-U,
+  Backspace) in canonical mode; typed lines to `upper`; `ISIG` off reading
+  Ctrl-C as byte 0x03.
+- **sh start-up and jobs:** `.shrc` runs at start, reports a failing line
+  and keeps going; the `[N] done` notice of a background job.
+- **Output and files:** `ls` colors directories on a terminal and not in a
+  pipe; `tail -f` follows a file another process appends to; a file being
+  written by another process can be read.
+- **Terminal protocol:** a size report in the middle of a typed line changes
+  the size and never reaches sh; a ~500-byte unpaced burst (a paste)
+  arrives intact.
+
+### `test_vi.py`: vi (10)
+New file and save (`i`, Esc, `:wq`); `dd`; `:q!` discards; `:q` refuses with
+changes; `:%s///g`, `/` search, `x`, `u`, `G`; `o` with `3.`; `yy`, `j`,
+`p`; Ctrl-C as Esc; `:!` refused; UTF-8 text with `0x`.
+
+### `test_kshell.py`: kshell (8)
+- `kshell` from sh shows the banner on the alternate screen; `exit` returns
+  to sh in the same directory.
+- Its commands: `ram`, `heap`, `tasks`, `ps`, `part`, `sd`, `mount`, `help`,
+  `mmap`, `pwd`, an unknown command; files: `cd`, `write`, `cat`, `catb`,
+  `cp`, `mv`, `mkdir`, `ls`, `rmdir`, `rm` (and sh sees the result).
+- Runs programs; `ps` shows a job started in sh, and `kill` ends it (sh
+  reports it after `exit`).
+- While kshell is on the screen, a background job's output waits and appears
+  after `exit`.
+- `gpu` (with the card).
+
+### `test_destructive.py`: only with `--destructive` (3)
+- `acetest eject`: ejects and remounts the card, and rewrites its last
+  sector with the same bytes.
+- Sets the clock to 2030, checks it, puts the PC's UTC time back (to the
+  minute; skipped if the board isn't on UTC).
+- `mv` of a directory to `/sd2`: only if `/sd2/BOARD-TEST-SCRATCH` exists
+  (a file you create to mark a spare partition).
+
+## Not covered
+
+On purpose, or not possible from the UART:
+- **The BOOT button** entering kshell, and anything seen only on the screen
+  or typed on the real keyboard (vi's look, drawing in graphics mode). Try
+  those by hand.
+- **Formatting** a partition (kshell's `format`, `ace_fs_format`), raw SD
+  writes beyond `acetest eject`, swapping or removing the card.
+- **Programs from `/sd`** and Lua modules from `/sd/lib/lua/` (they need
+  files built with the SDK and copied to the card).
+- **Wi-Fi**, sound, and the parts of the graphics card beyond terminal
+  mode: not built yet.
+- **Time:** the clock keeping time across a power cycle, the date prompt
+  when the DS1307 has never been set.
+- **Limits under load:** running out of PSRAM, the process table, more than
+  4 open files on one partition, `xargs -P`, three busy processes at once.
+- **Known-broken features** (listed in `.claude/STATUS.md`): sh's redraw of
+  lines wider than the screen, `VMIN`=0 reads.
+- **kshell's** `sdr`, `wram`, `eject`, `date` and `kill` errors (kshell is
+  frozen).

@@ -751,7 +751,7 @@
 */
 
 /*
-** Ace of Clubs: the C stack is 64 KB (-z stack-size in src/main/rom.cmake),
+** Ace of Clubs: the C stack is 64 KB (-z stack-size in kernel/main/rom.cmake),
 ** and a stack overflow halts the chip. Each nested C call (pcall,
 ** metamethod, sort comparator...) takes about 600 bytes, so Lua raises
 ** "C stack overflow" at 80 levels (about 50 KB) instead of 200.

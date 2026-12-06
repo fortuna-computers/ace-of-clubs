@@ -1,6 +1,6 @@
 // ioctl for programs: only TIOCGWINSZ, the terminal's size (the toolchain
 // has no <sys/ioctl.h>). Any other request fails with ENOTTY. Numbers as
-// on Linux. See manual/FEATURES.md.
+// on Linux. See doc/FEATURES.md.
 #pragma once
 
 struct winsize {

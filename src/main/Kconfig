@@ -1,2 +1,0 @@
-# Each kernel module keeps its menuconfig options next to its code.
-rsource "../kernel/drivers/tty/Kconfig"

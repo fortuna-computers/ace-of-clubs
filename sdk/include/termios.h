@@ -2,7 +2,7 @@
 // <termios.h> has no definitions). The kernel honors only ICRNL, ISIG,
 // ICANON, ECHO and VMIN/VTIME; everything else is accepted and ignored. With ISIG
 // on (the default), Ctrl-C stops the foreground process group (tcsetpgrp);
-// off, it is an ordinary byte. See manual/FEATURES.md.
+// off, it is an ordinary byte. See doc/FEATURES.md.
 #pragma once
 
 typedef unsigned tcflag_t;

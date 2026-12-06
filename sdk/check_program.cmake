@@ -3,7 +3,7 @@
 # to this file), instead of letting the loader refuse it on the board.
 #
 # A Lua C module (-D LUA_MODULE=ON) may also use Lua's C API (lua_*, luaL_*, luaopen_*),
-# which the lua program exports (src/rom/lua/lua_exports.map). Lua's headers
+# which the lua program exports (programs/lua/lua_exports.map). Lua's headers
 # declare only real ones, and the compiler refuses undeclared calls.
 #
 # cmake -D NM=... -D ELF=... -D NAME=... [-D LUA_MODULE=ON] -P check_program.cmake

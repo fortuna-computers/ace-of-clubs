@@ -1,7 +1,7 @@
 # Reads symbols.txt, the list of symbols programs may use (the ABI).
 # Included by check_program.cmake (a program's undefined symbols must all be
 # here) and by the firmware's loader table generator
-# (src/kernel/loader/symbols.cmake).
+# (kernel/loader/symbols.cmake).
 include_guard(GLOBAL)
 
 # ace_read_symbols(FILE NAMES TARGETS): the symbol names in NAMES and, at

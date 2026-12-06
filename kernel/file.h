@@ -1,0 +1,107 @@
+// Open files: what a process's file descriptors point to, like Linux's
+// struct file.
+//
+// A file_t is one open thing: a terminal, a file on the VFS, one end of
+// a pipe, a directory or a buffer in memory. read, write, lseek and close work the same on every kind; each
+// kind does them its own way. A file is reference-counted: several fds (0, 1
+// and 2 on one terminal) and stdio streams can share it, and it is really
+// closed when the last holder lets go. The proc module keeps each process's
+// fd table on top of this; see .claude/modules/kernel/files.md.
+//
+// Errors are returned as negative errno values.
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <sys/types.h>
+
+struct stat;
+
+typedef struct tty tty_t;     // drivers/tty.h
+typedef struct file file_t;
+
+// Open the file at path (absolute) on the VFS. flags and mode are open()'s
+// (O_RDONLY, O_CREAT...). Returns 0 and the file (one holder) in *out, or
+// the VFS's error: -ENOENT, -EACCES, -ENFILE...; -ENOMEM.
+int file_open_path(const char *path, int flags, mode_t mode, file_t **out);
+
+// A file on a terminal (one holder), or NULL when memory runs out.
+file_t *file_open_tty(tty_t *tty);
+
+// A new pipe: bytes written to *write_end are read, in order, from
+// *read_end. Each end has one holder. A read waits for data and returns 0
+// (end of file) once the pipe is empty and the write end closed; a write
+// waits for room and returns -EPIPE once the read end is closed. Writes of
+// up to 512 bytes go in whole. Returns 0, or -ENOMEM.
+int file_open_pipe(file_t **read_end, file_t **write_end);
+
+// A directory, opened only to name paths relative to it (openat() and the
+// other *at calls). It holds just the directory's absolute path, not an
+// open FatFs directory, so it costs no file-system handle. Reads give
+// -EISDIR, writes -EBADF, lseek -ESPIPE. Returns 0 and the file (one
+// holder) in *out; -ENOTDIR when path is not a directory, -ENOENT when it
+// does not exist, -ENAMETOOLONG, -ENOMEM.
+int file_open_dir(const char *path, file_t **out);
+
+// The absolute path of the directory f is open on, or NULL when f is not
+// a directory. Valid while f is.
+const char *file_dir_path(const file_t *f);
+
+// A read-only file holding a copy of the size bytes at buf (fmemopen's "r"
+// mode): reads stop at size; writes give -EBADF; lseek may not go past the
+// end (-EINVAL). Returns 0 and the file (one holder) in *out, or -ENOMEM.
+int file_open_mem(const void *buf, size_t size, file_t **out);
+
+// The most a temporary file (file_open_tmp) holds.
+#define FILE_TMP_MAX (1024 * 1024)
+
+// An empty read/write file in memory (PSRAM), for tmpfile(): it grows as
+// it is written, up to FILE_TMP_MAX bytes (then writes give -EFBIG, or
+// -ENOSPC when memory runs out first), and its bytes are freed when its
+// last holder closes it. lseek may go past the end; a write there fills
+// the gap with zeros, as on a disk. Returns 0 and the file (one holder) in
+// *out, or -ENOMEM.
+int file_open_tmp(file_t **out);
+
+// Read up to len bytes. Returns the bytes read, 0 at end of file, or
+// -errno. A terminal or pipe read waits for input (see
+// file_set_wait_check).
+ssize_t file_read(file_t *f, void *buf, size_t len);
+
+// Write len bytes. Returns the bytes written or -errno (-EPIPE: a pipe
+// with no reader left; -EBADF: the read end of a pipe).
+ssize_t file_write(file_t *f, const void *buf, size_t len);
+
+// Move the file position like lseek(). Returns the new position, or -errno
+// (-ESPIPE on a terminal or pipe).
+off_t file_lseek(file_t *f, off_t offset, int whence);
+
+// What fstat() gives for f: a VFS file's own, a directory's path's; a
+// terminal S_IFCHR, a pipe S_IFIFO (size 0), a memory file S_IFREG with its
+// size. Fields a kind does not know are 0. Returns 0 or -errno.
+int file_stat(file_t *f, struct stat *st);
+
+// Cut or extend (with zeros) a file to length bytes, like ftruncate(); the
+// position stays. Only VFS files and temporary files (file_open_tmp) can:
+// others give -EINVAL, as does a negative length. Returns 0 or -errno.
+int file_truncate(file_t *f, off_t length);
+
+// Whether f is a terminal.
+bool file_is_tty(const file_t *f);
+
+// The terminal f is on, or NULL when f is not a terminal.
+tty_t *file_tty(const file_t *f);
+
+// One more holder of f. Returns f.
+file_t *file_ref(file_t *f);
+
+// The holder lets go of f; the last one closes it. Returns 0, or the error
+// of closing it (a VFS file's buffered data could not be written).
+int file_close(file_t *f);
+
+// What a terminal or pipe read or write asks before it starts, and every
+// 100 ms while it waits: true to go on. A false check drops the write and
+// makes the read return end of file. The check may also not return at all
+// (the process module ends a process that was asked to stop). NULL, the
+// start: always go on. Set once at boot.
+void file_set_wait_check(bool (*check)(void));

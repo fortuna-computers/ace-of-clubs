@@ -1,5 +1,0 @@
-# Managed components (ESP Component Registry), downloaded at build time into
-# src/managed_components/; dependencies.lock pins the exact versions.
-dependencies:
-  # ELF loader for programs in /rom (kernel/loader).
-  espressif/elf_loader: "2.*"

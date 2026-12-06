@@ -1,6 +1,6 @@
 // Ace of Clubs <dlfcn.h>: load a module (a shared object, such as a Lua C
 // module) into the calling process. newlib has no dlfcn.h; this is POSIX's,
-// with these limits (doc/modules/kernel/loader.md):
+// with these limits (.claude/modules/kernel/loader.md):
 // - Each process gets its own copy of a module, freed when it ends.
 // - A module's undefined names resolve against the program's exported
 //   functions first, then the kernel's (sdk/symbols.txt); never against

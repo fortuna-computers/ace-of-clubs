@@ -1,9 +1,9 @@
-# The symbols programs may use: the system-call ABI (doc/modules/kernel/syscalls.md).
+# The symbols programs may use: the system-call ABI (.claude/modules/kernel/syscalls.md).
 #
 # One symbol per line. A single name passes the C library's (newlib's)
 # function through; "NAME TARGET" makes NAME mean the kernel's TARGET.
 # The firmware build turns this list into the loader's table
-# (src/kernel/loader/symbols.cmake), and a program build (ace-program.cmake,
+# (kernel/loader/symbols.cmake), and a program build (ace-program.cmake,
 # ace.mk) fails if the program uses a symbol that is not here.
 #
 # ABI rule: only add lines. Never remove one or change what it means.
@@ -259,7 +259,7 @@ ace_path_resolve      path_resolve
 # signal.h: no handlers; a signal ends its target with 128 + sig (proc_kill.c)
 kill                  proc_libc_kill
 
-# Added for the sbase tools of tasks 3.3.12-3.3.36 (doc/modules/apps/coreutils.md)
+# Added for the sbase tools of tasks 3.3.12-3.3.36 (.claude/modules/apps/coreutils.md)
 strtoll
 strnlen
 strcasecmp
@@ -272,7 +272,7 @@ sysconf            proc_sysconf    # _SC_ARG_MAX, _SC_OPEN_MAX; others EINVAL
 getpwnam           proc_getpwnam   # NULL: no user names
 getgrnam           proc_getgrnam
 
-# wchar.h, wctype.h: for musl's regex, compiled into grep and sed (sbase-port/musl)
+# wchar.h, wctype.h: for musl's regex, compiled into grep and sed (programs/sbase-port/musl)
 mbtowc
 wctype
 iswctype
@@ -283,7 +283,7 @@ towlower
 towupper
 
 # dlfcn.h: modules (Lua C modules) loaded into the calling process, one copy
-# each, freed when it ends (proc_dl.c, doc/modules/kernel/loader.md). Names
+# each, freed when it ends (proc_dl.c, .claude/modules/kernel/loader.md). Names
 # resolve against the program's functions, then this list; dlsym finds only
 # functions.
 dlopen             proc_dlopen

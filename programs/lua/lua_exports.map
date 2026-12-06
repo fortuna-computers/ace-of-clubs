@@ -1,0 +1,7 @@
+/* What the lua program exports (kernel/main/rom.cmake): main for the loader, and
+   Lua's C API for C modules, which the kernel's dlopen resolves against it
+   (.claude/modules/apps/interpreter.md). Lua's internals stay hidden. */
+{
+    global: main; lua_*; luaL_*; luaopen_*;
+    local: *;
+};

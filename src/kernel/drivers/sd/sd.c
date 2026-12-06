@@ -9,6 +9,8 @@
 #include "driver/sdspi_host.h"
 #include "driver/spi_master.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "sd_protocol_defs.h"
 #include "sdmmc_cmd.h"
 
@@ -28,10 +30,17 @@ static sdspi_dev_handle_t device;
 static bool device_added;
 static sdmmc_card_t card;
 
+// One card command sequence at a time: FatFs volumes (one per partition)
+// and programs' raw reads (ace_sd_read) can reach the card from several
+// tasks at once, and a multi-sector transfer is several SPI transactions.
+static SemaphoreHandle_t lock;
+static StaticSemaphore_t lock_buf;
+
 esp_err_t sd_init(void)
 {
     if (initialized)
         return ESP_OK;
+    lock = xSemaphoreCreateMutexStatic(&lock_buf);
 
     spi_bus_config_t bus = {
         .mosi_io_num = PIN_MOSI,
@@ -76,13 +85,8 @@ bool sd_present(void)
     return gpio_get_level(PIN_DETECT) == 1;
 }
 
-esp_err_t sd_start(void)
+static esp_err_t start_locked(void)
 {
-    if (!initialized) {
-        ESP_LOGE(TAG, "sd_start before sd_init");
-        return ESP_ERR_INVALID_STATE;
-    }
-
     // Starting again (e.g. after a card swap) begins from a fresh device.
     started = false;
     if (device_added) {
@@ -118,6 +122,18 @@ esp_err_t sd_start(void)
     ESP_LOGI(TAG, "card started: %s, %lu sectors, %d kHz", card.cid.name,
              (unsigned long)card.csd.capacity, card.real_freq_khz);
     return ESP_OK;
+}
+
+esp_err_t sd_start(void)
+{
+    if (!initialized) {
+        ESP_LOGE(TAG, "sd_start before sd_init");
+        return ESP_ERR_INVALID_STATE;
+    }
+    xSemaphoreTake(lock, portMAX_DELAY);
+    esp_err_t err = start_locked();
+    xSemaphoreGive(lock);
+    return err;
 }
 
 esp_err_t sd_info(sd_info_t *info)
@@ -157,10 +173,13 @@ static esp_err_t check_access(const char *what, uint32_t sector, size_t count)
 
 esp_err_t sd_read(uint32_t sector, void *buf, size_t count)
 {
+    if (!initialized)
+        return ESP_ERR_INVALID_STATE;
+    xSemaphoreTake(lock, portMAX_DELAY);
     esp_err_t err = check_access("read", sector, count);
-    if (err != ESP_OK || count == 0)
-        return err;
-    err = sdmmc_read_sectors(&card, buf, sector, count);
+    if (err == ESP_OK && count > 0)
+        err = sdmmc_read_sectors(&card, buf, sector, count);
+    xSemaphoreGive(lock);
     if (err != ESP_OK)
         ESP_LOGE(TAG, "read of %u sectors at %lu failed: %s", (unsigned)count,
                  (unsigned long)sector, esp_err_to_name(err));
@@ -169,10 +188,13 @@ esp_err_t sd_read(uint32_t sector, void *buf, size_t count)
 
 esp_err_t sd_write(uint32_t sector, const void *buf, size_t count)
 {
+    if (!initialized)
+        return ESP_ERR_INVALID_STATE;
+    xSemaphoreTake(lock, portMAX_DELAY);
     esp_err_t err = check_access("write", sector, count);
-    if (err != ESP_OK || count == 0)
-        return err;
-    err = sdmmc_write_sectors(&card, buf, sector, count);
+    if (err == ESP_OK && count > 0)
+        err = sdmmc_write_sectors(&card, buf, sector, count);
+    xSemaphoreGive(lock);
     if (err != ESP_OK)
         ESP_LOGE(TAG, "write of %u sectors at %lu failed: %s", (unsigned)count,
                  (unsigned long)sector, esp_err_to_name(err));

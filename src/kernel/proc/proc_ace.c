@@ -1,0 +1,242 @@
+// The Ace of Clubs calls of <ace/proc.h>, <ace/tty.h>, <ace/fs.h>,
+// <ace/sd.h> and <ace/gpu.h>: thin wrappers over the kernel modules. Each
+// copies the kernel's own types into the ABI's (so the kernel's may change
+// after the ABI is frozen) and turns esp_err_t into -1 and errno.
+// <ace/utf8.h> and <ace/path.h> need no wrapper: symbols.txt points their
+// names straight at lib/, and the checks below keep the types in step.
+#include <errno.h>
+#include <stddef.h>
+#include <string.h>
+
+#include "drivers/gpu.h"
+#include "drivers/sd.h"
+#include "drivers/tty.h"
+#include "esp_log.h"
+#include "fs.h"
+#include "path.h"
+#include "proc.h"
+#include "proc_own.h"
+#include "utf8.h"
+#include <ace/fs.h>
+#include <ace/gpu.h>
+#include <ace/path.h>
+#include <ace/proc.h>
+#include <ace/sd.h>
+#include <ace/tty.h>
+#include <ace/utf8.h>
+
+static const char *TAG = "proc";
+
+// <ace/utf8.h>, <ace/path.h>: the same functions under their ace_ names.
+_Static_assert(sizeof(ace_utf8_decoder_t) == sizeof(utf8_decoder_t)
+                   && offsetof(ace_utf8_decoder_t, len) == offsetof(utf8_decoder_t, len)
+                   && offsetof(ace_utf8_decoder_t, need) == offsetof(utf8_decoder_t, need)
+                   && ACE_UTF8_MAX == UTF8_MAX,
+               "ace_utf8_decoder_t must match utf8_decoder_t");
+_Static_assert(ACE_PATH_SIZE == PATH_SIZE, "ACE_PATH_SIZE");
+
+// esp_err_t to errno for the card calls: the meaning of each code is the
+// same across fs.h and sd.h.
+static int fail(esp_err_t err, const char *call)
+{
+    switch (err) {
+    case ESP_ERR_NOT_FOUND:     errno = ENODEV; break;   // no card
+    case ESP_ERR_INVALID_STATE: errno = EBUSY;  break;   // mounted, files open
+    case ESP_ERR_NOT_SUPPORTED: errno = EINVAL; break;   // no FAT, no MBR
+    case ESP_ERR_INVALID_SIZE:  errno = EINVAL; break;   // past the end
+    default:                    errno = EIO;    break;
+    }
+    ESP_LOGW(TAG, "%s: %s", call, esp_err_to_name(err));
+    return -1;
+}
+
+static void copy_string(char *dst, size_t size, const char *src)
+{
+    strncpy(dst, src != NULL ? src : "", size - 1);
+    dst[size - 1] = '\0';
+}
+
+// <ace/proc.h>
+
+_Static_assert(ACE_PROC_NAME_MAX == PROC_NAME_MAX, "ace_proc_info_t.name");
+_Static_assert(ACE_PROC_RUNNING == PROC_RUNNING && ACE_PROC_EXITED == PROC_EXITED
+                   && ACE_PROC_KILLED == PROC_KILLED,
+               "ace_proc_info_t.state");
+
+int proc_ace_proc_list(ace_proc_info_t *out, int max)
+{
+    proc_info_t list[PROC_MAX];
+    size_t count = proc_list(list, PROC_MAX);
+    int n = 0;
+    for (size_t i = 0; i < count && n < max; i++, n++) {
+        ace_proc_info_t *o = &out[n];
+        memset(o, 0, sizeof *o);
+        o->pid = list[i].pid;
+        o->parent = list[i].parent;
+        o->pgid = list[i].pgid;
+        copy_string(o->name, sizeof o->name, list[i].name);
+        o->state = list[i].state;
+        o->exit_code = list[i].exit_code;
+        o->mem_psram = list[i].mem_psram;
+        o->mem_fast = list[i].mem_fast;
+    }
+    return n;
+}
+
+// <ace/tty.h>
+
+int proc_ace_tty_is_shown(int fd)
+{
+    tty_t *tty = proc_tty_at(fd, "ace_tty_is_shown");
+    if (tty == NULL)
+        return -1;
+    return tty_is_shown(tty) ? 1 : 0;
+}
+
+// <ace/fs.h>
+
+int proc_ace_fs_mounts(ace_mount_t *out, int max)
+{
+    fs_mount_t list[FS_MOUNT_MAX];
+    size_t count = fs_mounts(list, FS_MOUNT_MAX);
+    int n = 0;
+    for (size_t i = 0; i < count && n < max; i++, n++) {
+        ace_mount_t *o = &out[n];
+        memset(o, 0, sizeof *o);
+        copy_string(o->path, sizeof o->path, list[i].path);
+        o->slot = list[i].slot == FS_SLOT_NONE ? -1 : list[i].slot;
+        copy_string(o->type, sizeof o->type, list[i].type);
+        o->size = list[i].size;
+        o->free = list[i].free;
+        o->read_only = list[i].read_only;
+    }
+    return n;
+}
+
+int proc_ace_fs_mount(void)
+{
+    esp_err_t err = fs_mount_sd();
+    return err == ESP_OK ? 0 : fail(err, "ace_fs_mount");
+}
+
+int proc_ace_fs_eject(bool force)
+{
+    esp_err_t err = fs_unmount_sd(force);
+    return err == ESP_OK ? 0 : fail(err, "ace_fs_eject");
+}
+
+int proc_ace_fs_open_files(void)
+{
+    return fs_sd_open_files();
+}
+
+int proc_ace_fs_format(void)
+{
+    esp_err_t err = fs_format_sd();
+    if (err == ESP_ERR_INVALID_SIZE) {   // too small for FAT32
+        errno = ENOSPC;
+        ESP_LOGW(TAG, "ace_fs_format: card too small for FAT32");
+        return -1;
+    }
+    return err == ESP_OK ? 0 : fail(err, "ace_fs_format");
+}
+
+int proc_ace_fs_partitions(ace_partition_t *out, int max)
+{
+    fs_partition_t list[FS_PARTITION_MAX];
+    size_t count = 0;
+    esp_err_t err = fs_partitions(list, &count);
+    if (err != ESP_OK)
+        return fail(err, "ace_fs_partitions");
+    int n = 0;
+    for (size_t i = 0; i < count && n < max; i++, n++) {
+        ace_partition_t *o = &out[n];
+        memset(o, 0, sizeof *o);
+        o->slot = list[i].slot;
+        o->type = list[i].type;
+        o->start = list[i].start;
+        o->count = list[i].count;
+        copy_string(o->skip, sizeof o->skip, list[i].skip);
+    }
+    return n;
+}
+
+// <ace/sd.h>
+
+_Static_assert(ACE_SD_SECTOR_SIZE == SD_SECTOR_SIZE, "sector size");
+
+bool proc_ace_sd_present(void)
+{
+    return sd_present();
+}
+
+// The raw calls start the card on demand. Once mounted it is started; after
+// an eject it stays started, so a card swapped since is not noticed until
+// the next mount (OPEN_QUESTIONS).
+static esp_err_t card_info(sd_info_t *info)
+{
+    esp_err_t err = sd_info(info);
+    if (err == ESP_ERR_INVALID_STATE) {
+        err = sd_start();
+        if (err == ESP_OK)
+            err = sd_info(info);
+    }
+    return err;
+}
+
+int proc_ace_sd_info(ace_sd_info_t *out)
+{
+    sd_info_t info;
+    esp_err_t err = card_info(&info);
+    if (err != ESP_OK)
+        return fail(err, "ace_sd_info");
+    memset(out, 0, sizeof *out);
+    copy_string(out->type, sizeof out->type, info.type);
+    out->sector_count = info.sector_count;
+    out->freq_khz = info.freq_khz;
+    out->manufacturer = info.manufacturer;
+    copy_string(out->oem, sizeof out->oem, info.oem);
+    copy_string(out->name, sizeof out->name, info.name);
+    out->revision = info.revision;
+    out->serial = info.serial;
+    out->year = info.year;
+    out->month = info.month;
+    return 0;
+}
+
+int proc_ace_sd_read(uint32_t sector, void *buf, size_t count)
+{
+    sd_info_t info;
+    esp_err_t err = card_info(&info);
+    if (err == ESP_OK)
+        err = sd_read(sector, buf, count);
+    return err == ESP_OK ? 0 : fail(err, "ace_sd_read");
+}
+
+int proc_ace_sd_write(uint32_t sector, const void *buf, size_t count)
+{
+    // FatFs caches sectors it read: writing under a mounted volume corrupts it.
+    if (fs_sd_mounted()) {
+        errno = EBUSY;
+        ESP_LOGW(TAG, "ace_sd_write at sector %lu refused: the card is mounted",
+                 (unsigned long)sector);
+        return -1;
+    }
+    sd_info_t info;
+    esp_err_t err = card_info(&info);
+    if (err == ESP_OK)
+        err = sd_write(sector, buf, count);
+    return err == ESP_OK ? 0 : fail(err, "ace_sd_write");
+}
+
+// <ace/gpu.h>
+
+int proc_ace_gpu_terminal_mode(void)
+{
+    esp_err_t err = gpu_terminal_mode();
+    if (err == ESP_OK)
+        return 0;
+    ESP_LOGW(TAG, "ace_gpu_terminal_mode: %s", esp_err_to_name(err));
+    errno = EIO;
+    return -1;
+}

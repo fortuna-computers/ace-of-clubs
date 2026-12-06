@@ -174,6 +174,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_env \
 	    kernel/proc/test/test_proc_env.c kernel/proc/proc_env.c
 	$(HOST_BUILD)/test_proc_env
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I kernel -I kernel/proc -o $(HOST_BUILD)/test_proc_sig \
+	    kernel/proc/test/test_proc_sig.c kernel/proc/proc_sig.c
+	$(HOST_BUILD)/test_proc_sig
 	cc $(HOST_CFLAGS) -I kernel -I kernel/mem -o $(HOST_BUILD)/test_mem \
 	    kernel/mem/test/test_mem.c kernel/mem/mem.c
 	$(HOST_BUILD)/test_mem

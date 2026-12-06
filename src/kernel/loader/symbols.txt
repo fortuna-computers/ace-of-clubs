@@ -230,6 +230,34 @@ localeconv
 ace_malloc_fast    proc_malloc_fast
 ace_kshell         kshell_enter
 
+# Kernel functions for programs (task 4.1, DECISIONS 2026-12-05): ace_
+# wrappers with the ABI's own types (proc_ace.c), errors as -1 and errno.
+# <ace/proc.h>, <ace/tty.h>
+ace_proc_list         proc_ace_proc_list
+ace_tty_is_shown      proc_ace_tty_is_shown
+# <ace/fs.h>: machine-wide; eject and format close other programs' files
+ace_fs_mounts         proc_ace_fs_mounts
+ace_fs_mount          proc_ace_fs_mount
+ace_fs_eject          proc_ace_fs_eject
+ace_fs_open_files     proc_ace_fs_open_files
+ace_fs_format         proc_ace_fs_format
+ace_fs_partitions     proc_ace_fs_partitions
+# <ace/sd.h>: raw sectors; writes refused while the card is mounted
+ace_sd_present        proc_ace_sd_present
+ace_sd_info           proc_ace_sd_info
+ace_sd_read           proc_ace_sd_read
+ace_sd_write          proc_ace_sd_write
+# <ace/gpu.h>: the rest waits for the card's protocol module (9.0.1)
+ace_gpu_terminal_mode proc_ace_gpu_terminal_mode
+# <ace/utf8.h>, <ace/path.h>: lib/'s pure helpers, types checked in proc_ace.c
+ace_utf8_reset        utf8_reset
+ace_utf8_feed         utf8_feed
+ace_utf8_last_start   utf8_last_start
+ace_path_resolve      path_resolve
+
+# signal.h: no handlers; a signal ends its target with 128 + sig (proc_kill.c)
+kill                  proc_libc_kill
+
 # Added for the sbase tools of tasks 3.3.12-3.3.36 (doc/modules/apps/coreutils.md)
 strtoll
 strnlen

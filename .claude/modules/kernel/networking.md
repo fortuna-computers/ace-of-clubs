@@ -15,5 +15,6 @@ Notes for the design:
 
 ## Open questions
 
-- [ ] API for programs (8.8): which calls, where they live in the SDK, how a socket fd fits the file kinds.
-- [ ] How the kernel exposes Wi-Fi control to the `wifi` command (8.2), and where credentials are stored (on top of 7).
+- [x] API for programs (8.8): BSD sockets, a socket fd is a file kind (DECISIONS 2026-12-06). Open at the task: exact call list, header source, socket limits.
+- [x] Wi-Fi control: `ace_wifi_*` calls (DECISIONS 2026-12-06).
+- [x] Credentials: the Wi-Fi driver keeps one network in its own NVS and reconnects at boot (DECISIONS 2026-12-06).

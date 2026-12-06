@@ -449,7 +449,7 @@ Free every block; returns how many.
 ## loader: program loader (`loader.h`)
 
 Loads a position-independent ELF into PSRAM and links it against the
-kernel's symbol table (`src/kernel/loader/symbols.txt`, the program ABI).
+kernel's symbol table (`sdk/symbols.txt`, the program ABI).
 Each load is a separate copy. Errors: `-errno`.
 
 **Types:** `loader_image_t` (opaque).
@@ -473,7 +473,7 @@ keeps it pointing at the process's environment).
 **`void loader_free(loader_image_t *image)`**
 Free the image. Its code must not be running.
 
-**Exporting a symbol to programs:** add a line to `symbols.txt`: `name`
+**Exporting a symbol to programs:** add a line to `sdk/symbols.txt`: `name`
 passes newlib's function through; `name kernel_function` routes the
 program's `name` to a kernel function. Only add lines, never remove or
 change one. A missing target fails the firmware link; a program using an

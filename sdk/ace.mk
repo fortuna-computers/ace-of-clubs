@@ -1,0 +1,53 @@
+# Ace of Clubs program SDK, make version. ace-program.cmake is the same
+# recipe for CMake, with the reasons for each flag: change both together
+# (`make test` in src/ builds sdk/example with each and fails if the two
+# programs differ).
+#
+#   include path/to/sdk/ace.mk
+#
+#   build/hello: hello.c $(ACE_DEPS)
+#   	$(ACE_LINK)
+#
+# $(ACE_LINK) compiles and links the rule's prerequisites (minus $(ACE_DEPS))
+# into the ELF file $@ (stripped; $@.debug keeps the symbols). If the program
+# uses a symbol the kernel does not export (symbols.txt), it fails and leaves
+# no $@, so the next make tries again. Set per
+# program, as target-specific variables:
+#   ACE_STACK_SIZE   stack the process gets, in bytes (default 8 KB)
+#   CFLAGS, LDFLAGS  added after the SDK's flags
+#   LDLIBS           archives/objects to link, before libgcc
+# The compiler is the one ESP-IDF installs (xtensa-esp32s3-elf-gcc, on PATH
+# after ESP-IDF's export.sh). Needs cmake for the symbol check.
+
+# The includer's first rule stays the default goal (reset at the end).
+ace_default_goal := $(.DEFAULT_GOAL)
+
+ACE_SDK   := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
+ACE_CC    ?= xtensa-esp32s3-elf-gcc
+ACE_BUILD ?= build
+ace_cross_prefix = $(patsubst %gcc,%,$(ACE_CC))
+
+ACE_CFLAGS  = -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections \
+              -I $(ACE_SDK)/include
+ACE_LDFLAGS = -shared -nostdlib -nostartfiles -e main -Wl,--gc-sections -Wl,-Bsymbolic \
+              -Wl,-u,program_rodata_align
+ACE_LIBGCC  = $(ACE_BUILD)/ace-sdk/libgcc.a
+ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h)
+
+ace_stack_flags = $(if $(ACE_STACK_SIZE),-Wl$(,)-z$(,)stack-size=$(ACE_STACK_SIZE) -Wl$(,)-z$(,)noexecstack)
+, := ,
+
+define ACE_LINK
+@mkdir -p $(@D)
+$(ACE_CC) $(ACE_CFLAGS) $(CFLAGS) $(ACE_LDFLAGS) $(ace_stack_flags) $(LDFLAGS) \
+    -o $@.debug $(filter-out $(ACE_DEPS),$^) $(ACE_SDK)/rodata_align.c $(LDLIBS) $(ACE_LIBGCC)
+$(ace_cross_prefix)strip --strip-unneeded -o $@.tmp $@.debug
+cmake -D NM=$(ace_cross_prefix)nm -D ELF=$@.tmp -D NAME=$(@F) -P $(ACE_SDK)/check_program.cmake
+mv $@.tmp $@
+endef
+
+$(ACE_LIBGCC):
+	@mkdir -p $(@D)
+	$(ace_cross_prefix)objcopy -R .eh_frame $$($(ACE_CC) -print-libgcc-file-name) $@
+
+.DEFAULT_GOAL := $(ace_default_goal)

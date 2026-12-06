@@ -9,34 +9,24 @@
 # their entries are named "tests/hello" in the table.
 # CONFIGURE_DEPENDS re-runs this on added or removed files.
 #
-# Programs are built with the same cross-compiler as the firmware but with
-# nothing from ESP-IDF: standard C headers (newlib), position-independent
-# code, no C library linked in (only libgcc, the compiler's own helpers). The
-# names they leave undefined are resolved on the board by the loader, from
-# kernel/loader/symbols.txt; check_program.cmake fails the build when one is
-# missing there.
-#
-# Programs link a copy of libgcc without its .eh_frame sections: unwind info
-# is never used on the board, and GNU ld 2.45 (esp-15.2.0) crashes ("double
-# free or corruption") on the PDIFF32 relocations in it when linking a shared
-# object. The 64-bit division helpers that Lua needs (__divdi3...) carry it.
+# Programs are built with the SDK's recipe (sdk/ace-program.cmake, see
+# sdk/README.md), with the firmware's cross-compiler: standard C headers
+# (newlib) and the SDK's own, nothing from ESP-IDF. The SDK's check fails the
+# build when a program uses a symbol the kernel does not export
+# (sdk/symbols.txt).
 set(rom_dir "${CMAKE_CURRENT_LIST_DIR}/../rom")
 set(rom_name_max 31)   # FS_ROM_NAME_MAX
-set(symbols_txt "${CMAKE_CURRENT_LIST_DIR}/../kernel/loader/symbols.txt")
+set(ace_sdk_dir "${CMAKE_CURRENT_LIST_DIR}/../../sdk")
+include("${ace_sdk_dir}/ace-program.cmake")
+set(symbols_txt "${ACE_SDK}/symbols.txt")
 set(symbols_cmake "${CMAKE_CURRENT_LIST_DIR}/../kernel/loader/symbols.cmake")
 set(program_dir "${CMAKE_CURRENT_BINARY_DIR}/programs")
-set(program_rodata_c "${CMAKE_CURRENT_LIST_DIR}/../programs/rodata_align.c")   # works around an elf_loader bug
-set(program_include "${CMAKE_CURRENT_LIST_DIR}/../programs/include")   # ace.h
+file(GLOB_RECURSE program_sdk_headers CONFIGURE_DEPENDS "${ACE_SDK}/include/*.h")
 
-set(program_cflags -std=gnu23 -Os -Wall -Wextra -Werror -I "${program_include}"
-                   -mlongcalls -fPIC -ffunction-sections -fdata-sections)
-# -Bsymbolic: a program's calls to its own global functions are bound when
-# it is linked, not looked up by name on the board (where the kernel's
-# symbols would come first).
-set(program_ldflags -shared -nostdlib -nostartfiles -e main -Wl,--gc-sections -Wl,-Bsymbolic)
+# Our own programs build without warnings.
+set(program_cflags -Werror)
 # Stack sizes, in bytes, of the programs that need more than the 8 KB every
-# process gets (kernel/proc/proc.c). Linked in with -z stack-size, which
-# writes the size into the ELF file's PT_GNU_STACK header for the loader.
+# process gets (kernel/proc/proc.c).
 set(program_stack_size_lua 65536)
 set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
 set(program_stack_size_vi 32768)
@@ -55,45 +45,19 @@ set(program_stack_size_mv 163840)     # cp -a, then rm -r, across volumes
 set(program_stack_size_du 40960)      # recurse(), as rm
 set(program_stack_size_find 65536)    # its own walk: 176 B frame + opendir/stat per level
 
-string(REGEX REPLACE "gcc$" "" cross_prefix "${CMAKE_C_COMPILER}")   # .../xtensa-esp32s3-elf-
-
-execute_process(COMMAND "${CMAKE_C_COMPILER}" -print-libgcc-file-name
-                OUTPUT_VARIABLE libgcc OUTPUT_STRIP_TRAILING_WHITESPACE)
-set(program_libgcc "${program_dir}/libgcc.a")
-add_custom_command(OUTPUT "${program_libgcc}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${program_dir}"
-    COMMAND "${cross_prefix}objcopy" -R .eh_frame "${libgcc}" "${program_libgcc}"
-    DEPENDS "${libgcc}"
-    COMMENT "Copying libgcc for programs, without .eh_frame"
-    VERBATIM)
-
 # Build src/rom/<name>/*.c into ${program_dir}/<name>; the path in out_var.
 function(rom_program name out_var)
     file(GLOB sources CONFIGURE_DEPENDS "${rom_dir}/${name}/*.c")
-    file(GLOB headers CONFIGURE_DEPENDS "${rom_dir}/${name}/*.h" "${program_include}/*.h")
+    file(GLOB headers CONFIGURE_DEPENDS "${rom_dir}/${name}/*.h")
     if(NOT sources)
         message(FATAL_ERROR "src/rom/${name}/: a program folder needs at least one .c file")
     endif()
     get_filename_component(base "${name}" NAME)
-    set(out "${program_dir}/${base}")
-    set(ldflags ${program_ldflags})
-    if(DEFINED program_stack_size_${base})
-        # noexecstack: libgcc's objects have no .note.GNU-stack, and ld warns.
-        list(APPEND ldflags -Wl,-z,stack-size=${program_stack_size_${base}} -Wl,-z,noexecstack)
-    endif()
-    add_custom_command(OUTPUT "${out}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${program_dir}"
-        COMMAND "${CMAKE_C_COMPILER}" ${program_cflags} ${program_cflags_${base}} ${ldflags}
-                -o "${out}.debug" ${sources} "${program_rodata_c}" "${program_libgcc}"
-        COMMAND "${cross_prefix}strip" --strip-unneeded -o "${out}" "${out}.debug"
-        COMMAND ${CMAKE_COMMAND} -D "NM=${cross_prefix}nm" -D "ELF=${out}" -D "NAME=${base}"
-                -D "SYMBOLS=${symbols_txt}" -D "SYMBOLS_CMAKE=${symbols_cmake}"
-                -P "${CMAKE_CURRENT_LIST_DIR}/check_program.cmake"
-        DEPENDS ${sources} ${headers} "${program_rodata_c}" "${program_libgcc}" "${symbols_txt}" "${symbols_cmake}"
-                "${CMAKE_CURRENT_LIST_DIR}/check_program.cmake"
-        COMMENT "Building program src/rom/${name}"
-        VERBATIM)
-    set(${out_var} "${out}" PARENT_SCOPE)
+    ace_program(${base} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES ${sources}
+                STACK_SIZE ${program_stack_size_${base}}
+                CFLAGS ${program_cflags} ${program_cflags_${base}}
+                DEPENDS ${headers} ${program_sdk_headers})
+    set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
 endfunction()
 
 # sbase tools (src/sbase/, upstream unchanged; DECISIONS 2026-12-05): each name
@@ -108,11 +72,13 @@ set(sbase_port_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase-port")
 set(sbase_tools echo true false cat ls pwd mkdir rmdir rm cp mv touch head tail wc grep sed sort
                 uniq cut tr tee od cmp basename dirname date sleep printf test env printenv which
                 find xargs du seq strings)   # one name per ported tool (tasks 3.3.x)
-set(sbase_cflags -std=gnu11 -Os -w -mlongcalls -fPIC -ffunction-sections -fdata-sections
+# sbase_cflags come after the SDK's (ACE_CFLAGS): the later -std wins, and -w
+# silences every warning.
+set(sbase_cflags -std=gnu11 -w
                  -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64
                  -include "${sbase_port_dir}/ace_compat.h"
                  -I "${sbase_port_dir}/include" -I "${sbase_port_dir}/musl/include"
-                 -I "${program_include}" -I "${sbase_dir}")
+                 -I "${sbase_dir}")
 
 # libutil, libutf and the port's own code, compiled once into an archive that
 # every tool links (a tool only gets the members it uses). The port's code
@@ -136,40 +102,26 @@ endforeach()
 add_custom_command(OUTPUT "${sbase_lib}"
     COMMAND ${CMAKE_COMMAND} -E remove_directory "${sbase_obj_dir}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${sbase_obj_dir}"
-    COMMAND ${CMAKE_COMMAND} -E chdir "${sbase_obj_dir}" "${CMAKE_C_COMPILER}" ${sbase_cflags} -c ${sbase_lib_sources} "${sbase_port_dir}/ace_compat.c"
-    COMMAND ${CMAKE_COMMAND} -E chdir "${sbase_obj_dir}" "${CMAKE_C_COMPILER}" ${sbase_cflags}
+    COMMAND ${CMAKE_COMMAND} -E chdir "${sbase_obj_dir}" "${ACE_CC}" ${ACE_CFLAGS} ${sbase_cflags} -c ${sbase_lib_sources} "${sbase_port_dir}/ace_compat.c"
+    COMMAND ${CMAKE_COMMAND} -E chdir "${sbase_obj_dir}" "${ACE_CC}" ${ACE_CFLAGS} ${sbase_cflags}
             -Dhidden= -DCHARCLASS_NAME_MAX=14 -I "${sbase_port_dir}/musl" -c ${sbase_musl_sources}
     COMMAND ${CMAKE_COMMAND} -E remove -f "${sbase_lib}"
-    COMMAND "${cross_prefix}ar" rcs "${sbase_lib}" ${sbase_objs}
+    COMMAND "${ace_cross_prefix}ar" rcs "${sbase_lib}" ${sbase_objs}
     DEPENDS ${sbase_lib_sources} "${sbase_port_dir}/ace_compat.c" ${sbase_headers}
             ${sbase_musl_sources} ${sbase_musl_headers}
     COMMENT "Building the sbase libraries (libutil, libutf, musl regex)"
     VERBATIM)
 
 # Build sbase's <name>.c into ${program_dir}/<name>; the path in out_var.
+# exports.map makes only main visible (doc/modules/apps/coreutils.md).
 function(rom_sbase_tool name out_var)
-    set(out "${program_dir}/${name}")
-    set(ldflags ${program_ldflags})
-    if(DEFINED program_stack_size_${name})
-        list(APPEND ldflags -Wl,-z,stack-size=${program_stack_size_${name}} -Wl,-z,noexecstack)
-    endif()
-    add_custom_command(OUTPUT "${out}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${program_dir}"
-        COMMAND "${CMAKE_C_COMPILER}" ${sbase_cflags} ${ldflags}
-                -Wl,--version-script=${sbase_port_dir}/exports.map
-                -Wl,-u,program_rodata_align
-                -o "${out}.debug" "${sbase_dir}/${name}.c" "${program_rodata_c}"
-                "${sbase_lib}" "${program_libgcc}"
-        COMMAND "${cross_prefix}strip" --strip-unneeded -o "${out}" "${out}.debug"
-        COMMAND ${CMAKE_COMMAND} -D "NM=${cross_prefix}nm" -D "ELF=${out}" -D "NAME=${name}"
-                -D "SYMBOLS=${symbols_txt}" -D "SYMBOLS_CMAKE=${symbols_cmake}"
-                -P "${CMAKE_CURRENT_LIST_DIR}/check_program.cmake"
-        DEPENDS "${sbase_dir}/${name}.c" "${sbase_lib}" ${sbase_headers} "${sbase_port_dir}/exports.map"
-                "${program_rodata_c}" "${program_libgcc}" "${symbols_txt}" "${symbols_cmake}"
-                "${CMAKE_CURRENT_LIST_DIR}/check_program.cmake"
-        COMMENT "Building sbase tool ${name}"
-        VERBATIM)
-    set(${out_var} "${out}" PARENT_SCOPE)
+    ace_program(${name} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES "${sbase_dir}/${name}.c"
+                STACK_SIZE ${program_stack_size_${name}}
+                CFLAGS ${sbase_cflags}
+                LDFLAGS -Wl,--version-script=${sbase_port_dir}/exports.map
+                LIBS "${sbase_lib}"
+                DEPENDS ${sbase_headers} ${program_sdk_headers} "${sbase_port_dir}/exports.map")
+    set(${out_var} "${program_dir}/${name}" PARENT_SCOPE)
 endfunction()
 
 # Folders of src/rom/ that are directories of /rom (their entries are files and

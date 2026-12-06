@@ -2,7 +2,7 @@
 // and current directory (proc_files.c) and its stdio streams
 // (proc_stream.c). Private to the proc module.
 //
-// Programs reach the functions below through loader/symbols.txt (malloc
+// Programs reach the functions below through sdk/symbols.txt (malloc
 // means proc_malloc, and so on); they are not part of proc.h. They behave
 // like the C library's: -1 or NULL with errno set on failure.
 #pragma once

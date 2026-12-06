@@ -3,7 +3,7 @@
 // A program is a position-independent ELF (built from src/rom/<name>/ by
 // main/rom.cmake) that names the C library and kernel functions it calls.
 // Loading places its code and data in PSRAM, resolves those names through the
-// kernel's symbol table (loader/symbols.txt, the system-call ABI) and finds
+// kernel's symbol table (sdk/symbols.txt, the system-call ABI) and finds
 // main(). Each load is a separate copy; nothing is shared between processes.
 //
 // Errors are returned as negative errno values.

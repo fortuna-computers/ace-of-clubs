@@ -18,7 +18,8 @@
 #   make run         flash, then open the monitor
 #   make menuconfig  edit the ESP-IDF configuration for $(TARGET)
 #   make size        show memory usage
-#   make test        run the host unit tests (no board, no ESP-IDF needed)
+#   make test        run the host unit tests (no board, no ESP-IDF needed),
+#                    and check the SDK's two build recipes agree (with ESP-IDF)
 #   make bear        write compile_commands.json (firmware + host tests) for
 #                    clangd and other editor tooling
 #   make netlist     print the schematic's parts and nets, one line per net
@@ -86,7 +87,7 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial run monitor menuconfig size test bear netlist reset erase clean distclean
+.PHONY: idf-env all check flash serial run monitor menuconfig size test test-sdk bear netlist reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -195,6 +196,20 @@ test:
 	cc $(HOST_CFLAGS) -I kernel/loader -o $(HOST_BUILD)/test_loader_stack \
 	    kernel/loader/test/test_loader_stack.c kernel/loader/loader_stack.c
 	$(HOST_BUILD)/test_loader_stack
+	@$(MAKE) --no-print-directory test-sdk
+
+# The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make
+# the same program: build sdk/example with each and compare the bytes.
+SDK_TEST = $(abspath $(HOST_BUILD))/sdk
+test-sdk:
+	@if ! command -v xtensa-esp32s3-elf-gcc >/dev/null; then \
+	    echo "test-sdk: skipped (no ESP-IDF toolchain: source load-esp32.sh)"; exit 0; fi; \
+	rm -rf $(SDK_TEST) && \
+	$(MAKE) -s -C ../sdk/example ACE_BUILD=$(SDK_TEST)/make >/dev/null && \
+	cmake -S ../sdk/example -B $(SDK_TEST)/cmake >/dev/null && \
+	cmake --build $(SDK_TEST)/cmake >/dev/null && \
+	cmp $(SDK_TEST)/make/hello $(SDK_TEST)/cmake/hello && \
+	echo "test-sdk: sdk/example built with make and with CMake: identical"
 
 # Compilation database for clangd. The firmware's entries come from the one
 # ESP-IDF's CMake writes on every build (Bear would need a full rebuild to see

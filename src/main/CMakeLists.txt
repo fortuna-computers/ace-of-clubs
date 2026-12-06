@@ -39,7 +39,7 @@ idf_component_register(SRC_DIRS "."
                                 "../kernel/mem"
                                 "../kernel/proc"
                        INCLUDE_DIRS "../kernel"
-                       PRIV_INCLUDE_DIRS "../programs/include"   # termios.h, shared with programs
+                       PRIV_INCLUDE_DIRS "../../sdk/include"   # termios.h, shared with programs
                        PRIV_REQUIRES freertos esp_psram esp_common
                                      vfs fatfs sdmmc esp_driver_sdspi
                                      esp_driver_spi esp_driver_i2s

@@ -1,7 +1,7 @@
 // Starting and waiting for processes, for programs: a subset of POSIX's
 // posix_spawn (no fork here), waitpid, system, getpid and the terminal's
 // foreground process group (tcsetpgrp). Programs reach these through
-// loader/symbols.txt.
+// sdk/symbols.txt.
 //
 // The subset (DECISIONS 2026-12-05, "Program-facing spawn"):
 // - A child gets only fds 0, 1 and 2, the caller's or what adddup2 put

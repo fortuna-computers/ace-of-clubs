@@ -1,5 +1,5 @@
 // tcgetattr and tcsetattr for programs: the terminal's mode as a struct
-// termios (programs/include/termios.h). Only ICRNL, ISIG, ICANON, ECHO and
+// termios (sdk/include/termios.h). Only ICRNL, ISIG, ICANON, ECHO and
 // VMIN/VTIME reach the TTY; the rest is reported as a plain terminal and
 // ignored. Also ioctl, for the window size.
 #include <errno.h>

@@ -8,7 +8,7 @@
 // A process owns the memory it allocates and the files it opens: the
 // kernel frees and closes whatever is left when it ends (proc_mem.c,
 // proc_files.c, proc_stream.c; programs reach them through
-// loader/symbols.txt). Its files are a table of file descriptors (fds) on
+// sdk/symbols.txt). Its files are a table of file descriptors (fds) on
 // open files (file.h): fds 0, 1 and 2 are its TTY or what its parent chose
 // (a pipe, a file), and stdin, stdout, stderr and fopen() streams sit on
 // fds. It has a current directory, which

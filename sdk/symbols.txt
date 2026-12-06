@@ -2,8 +2,9 @@
 #
 # One symbol per line. A single name passes the C library's (newlib's)
 # function through; "NAME TARGET" makes NAME mean the kernel's TARGET.
-# The build turns this list into the loader's table (symbols.cmake), and
-# fails if a program in src/rom/ uses a symbol that is not here.
+# The firmware build turns this list into the loader's table
+# (src/kernel/loader/symbols.cmake), and a program build (ace-program.cmake,
+# ace.mk) fails if the program uses a symbol that is not here.
 #
 # ABI rule: only add lines. Never remove one or change what it means.
 #

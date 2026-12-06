@@ -60,7 +60,7 @@ Code: `src/kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, h
 
 ## Exported calls
 
-`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fstat`, `ftruncate` (VFS files only, `file_truncate`), `fileno`, `fdopen`, `fmemopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`src/kernel/loader/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
+`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fstat`, `ftruncate` (VFS files only, `file_truncate`), `fileno`, `fdopen`, `fmemopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`sdk/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
 
 ## Open questions
 

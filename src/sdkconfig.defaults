@@ -40,7 +40,7 @@ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_LIBC_NEWLIB=y
 
 # ELF loader (kernel/loader): programs see only our own symbol table
-# (kernel/loader/symbols.txt), not elf_loader's ready-made ones. Programs load
+# (sdk/symbols.txt), not elf_loader's ready-made ones. Programs load
 # into PSRAM (CONFIG_ELF_LOADER_LOAD_PSRAM, on by default).
 CONFIG_ELF_LOADER_LIBC_SYMBOLS=n
 CONFIG_ELF_LOADER_ESPIDF_SYMBOLS=n

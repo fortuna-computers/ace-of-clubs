@@ -1,5 +1,5 @@
-// Linked into every program by main/rom.cmake; not part of the firmware
-// (src/programs/ holds what programs are built with, not programs).
+// Linked into every program by the SDK's build recipes (ace-program.cmake,
+// ace.mk); not part of the firmware.
 //
 // elf_loader 2.1.0 rounds .text's size up to whole words and maps those bytes
 // as code. When .text ends unaligned, the first bytes of the .rodata right

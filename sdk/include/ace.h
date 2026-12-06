@@ -1,5 +1,5 @@
 // Ace of Clubs: the system's own calls for programs, beyond standard C.
-// Every name here is in the kernel's symbol table (kernel/loader/symbols.txt).
+// Every name here is in the kernel's symbol table (sdk/symbols.txt).
 //
 // Conventions (DECISIONS 2026-12-05, "<ace.h>"):
 // - Every Ace of Clubs call starts with ace_, so it can't clash with a

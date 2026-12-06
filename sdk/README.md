@@ -1,0 +1,68 @@
+# Ace of Clubs program SDK
+
+Everything needed to build a program for Ace of Clubs outside the firmware
+tree. The firmware builds its own programs (`/rom`) with the same files.
+
+## What you need
+
+The ESP-IDF cross-compiler, `xtensa-esp32s3-elf-gcc`, on `PATH` (ESP-IDF's
+`export.sh`; in this repo, `source src/load-esp32.sh`), and `cmake` (also used by
+the make recipe, for the symbol check).
+
+## Building
+
+With make (`example/Makefile`):
+
+```make
+include path/to/sdk/ace.mk
+
+build/hello: hello.c $(ACE_DEPS)
+	$(ACE_LINK)
+```
+
+`make` gives `build/hello`. Per program, as target-specific variables:
+`ACE_STACK_SIZE` (bytes), `CFLAGS`, `LDFLAGS`, `LDLIBS`. `ACE_BUILD` (default
+`build`) holds the SDK's libgcc copy.
+
+With CMake (`example/CMakeLists.txt`):
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(hello NONE)
+include(path/to/sdk/ace-program.cmake)
+ace_program(hello SOURCES hello.c)
+```
+
+`cmake -B build && cmake --build build` gives `build/hello` (target `ace_hello`).
+Options: `STACK_SIZE`, `CFLAGS`, `LDFLAGS`, `LIBS`, `DEPENDS`, `OUTPUT_DIR`,
+`NO_TARGET` (see the top of `ace-program.cmake`).
+
+Both give the same file, byte for byte (`make test` in `src/` checks it).
+Copy it to the SD card and run it by path from `sh` (`/sd/hello`).
+
+## What a program is
+
+- Standard C (C23 by default), newlib's headers plus `include/`: `<ace.h>`
+  (core: `ACE_API_VERSION`, `ace_malloc_fast`), one `<ace/AREA.h>` per kernel
+  area (`proc`, `tty`, `fs`, `sd`, `gpu`, `utf8`, `path`), and the system's own
+  `<termios.h>` and `<sys/ioctl.h>`.
+- An ELF shared object whose entry point is `main(argc, argv)`, linked with no
+  C library: every name it leaves undefined is looked up by the loader on the
+  board, in `symbols.txt` (the ABI). The build fails, naming the symbol, if one
+  is not there.
+- The stack is 8 KB unless the program asks for more (written into the ELF
+  file's `PT_GNU_STACK` header): up to 16 KB in internal RAM, more in PSRAM, at
+  most 1 MB.
+- `rodata_align.c` is linked into every program to work around an elf_loader
+  bug (see the file).
+
+## Files
+
+| File | |
+|------|-|
+| `include/` | Headers for programs. |
+| `symbols.txt` | The symbols programs may use (the ABI). The kernel's loader table is generated from it. |
+| `ace.mk`, `ace-program.cmake` | The build recipe, for make and for CMake. Change both together. |
+| `symbols.cmake`, `check_program.cmake` | Reading `symbols.txt`; the check run after each link. |
+| `rodata_align.c` | Linked into every program. |
+| `example/` | A sample program with both build files. |

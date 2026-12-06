@@ -78,4 +78,5 @@ What the shell (3) needs from the kernel.
 
 ### 6. Processes, part 2 → needs 2
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
+- [x] 6.3 IPC: POSIX message queues as fds, named in `/mq`, the `mq` command and Lua `posix.mq_*` (DECISIONS 2026-12-06 "IPC message queues"; `ipc.md`; `test/board/ipc.t`).
 - [x] 6.2 Threads: a pthreads subset and C11 `<threads.h>` (DECISIONS 2026-12-06 "Threads"; `processes.md` "Threads"; `test/board/threads.t`).

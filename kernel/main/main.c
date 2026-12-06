@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "fs.h"
+#include "ipc.h"
 #include "kshell.h"
 #include "proc.h"
 
@@ -65,6 +66,8 @@ void app_main(void)
         say(tty, "Root directory / not mounted (see the debug console)\n");
     if (fs_mount_rom() != ESP_OK)
         say(tty, "ROM disk not mounted (see the debug console)\n");
+    if (ipc_init() != 0)
+        say(tty, "Message queue directory /mq not mounted (see the debug console)\n");
 
     // The computer boots without the SD card; the error is shown, not fatal.
     if (sd_init() != ESP_OK)

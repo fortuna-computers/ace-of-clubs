@@ -40,7 +40,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Open files](modules/kernel/files.md) | File descriptors per process on reference-counted open files (terminal, VFS file, pipe); stdio on fds; current directory. |
 | [File system](modules/kernel/filesystem.md) | Unix-style mount points on ESP-IDF VFS (`/sd`, `/sd2`, `/rom`); FAT on the SD card. |
 | [System calls](modules/kernel/syscalls.md) | Symbols resolved at load time; ABI stability rules. |
-| [IPC](modules/kernel/ipc.md) | Process-to-process messaging: POSIX message queues as fds, named in `/mq` (planned, 6.3). |
+| [IPC](modules/kernel/ipc.md) | Process-to-process messaging: POSIX message queues as fds, named in `/mq` (6.3). |
 | [Networking](modules/kernel/networking.md) | Wi-Fi via lwIP and BSD sockets. |
 | [Clock](modules/kernel/clock.md) | System clock (`time()`) loaded from the DS1307 at boot; asks for the date when it was never set. |
 | [Terminal and input](modules/kernel/terminal.md) | Abstract TTY; input routing per video mode. |

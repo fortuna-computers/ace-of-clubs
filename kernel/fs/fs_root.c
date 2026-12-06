@@ -1,6 +1,7 @@
 // The root directory: a read-only VFS driver registered at the empty prefix,
-// which gets every path no mount claims. "/" lists the mount points; any
-// other path reaching it names nothing.
+// which gets every path no mount claims. "/" lists the mount points and the
+// virtual directories (fs_mount_virtual); any other path reaching it names
+// nothing.
 #include "fs.h"
 
 #include <dirent.h>
@@ -16,17 +17,21 @@
 
 static const char *TAG = "fs";
 
-// What opendir returns: the VFS's DIR header first, then the mount points
-// as they were when the directory was opened.
+#define ROOT_ENTRIES_MAX (FS_MOUNT_MAX + FS_VIRTUAL_MAX)
+
+// What opendir returns: the VFS's DIR header first, then the names of the
+// mount points and virtual directories as they were when it was opened.
 typedef struct {
     DIR dir;
-    fs_mount_t mounts[FS_MOUNT_MAX];
+    char names[ROOT_ENTRIES_MAX][sizeof ((fs_mount_t *)0)->path];   // no "/"
     size_t count;
-    size_t next;                 // index of the next mount readdir returns
+    size_t next;                 // index of the next name readdir returns
     struct dirent entry;
 } root_dir_t;
 
 static bool mounted;
+static const char *virtual_paths[FS_VIRTUAL_MAX];
+static size_t virtual_count;
 
 static bool is_root(const char *path)
 {
@@ -81,7 +86,12 @@ static DIR *root_opendir(void *ctx, const char *path)
         errno = ENOMEM;
         return NULL;
     }
-    d->count = fs_mounts(d->mounts, FS_MOUNT_MAX);
+    fs_mount_t mounts[FS_MOUNT_MAX];
+    size_t n = fs_mounts(mounts, FS_MOUNT_MAX);
+    for (size_t i = 0; i < n; i++)
+        strlcpy(d->names[d->count++], mounts[i].path + 1, sizeof d->names[0]);
+    for (size_t i = 0; i < virtual_count; i++)
+        strlcpy(d->names[d->count++], virtual_paths[i] + 1, sizeof d->names[0]);
     return &d->dir;
 }
 
@@ -93,7 +103,7 @@ static struct dirent *root_readdir(void *ctx, DIR *pdir)
         return NULL;   // end, errno unchanged
     d->entry.d_ino = (ino_t)(d->next + 1);
     d->entry.d_type = DT_DIR;
-    strlcpy(d->entry.d_name, d->mounts[d->next].path + 1, sizeof d->entry.d_name);
+    strlcpy(d->entry.d_name, d->names[d->next], sizeof d->entry.d_name);
     d->next++;
     return &d->entry;
 }
@@ -149,5 +159,20 @@ esp_err_t fs_mount_root(void)
     }
     mounted = true;
     ESP_LOGI(TAG, "/: root directory, read-only");
+    return ESP_OK;
+}
+
+esp_err_t fs_mount_virtual(const char *path, const esp_vfs_fs_ops_t *ops)
+{
+    if (virtual_count == FS_VIRTUAL_MAX || strlen(path) >= sizeof ((fs_mount_t *)0)->path)
+        return ESP_ERR_NO_MEM;
+    esp_err_t err = esp_vfs_register_fs(path, ops, ESP_VFS_FLAG_CONTEXT_PTR | ESP_VFS_FLAG_STATIC,
+                                        NULL);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "%s: VFS registration failed: %s", path, esp_err_to_name(err));
+        return err;
+    }
+    virtual_paths[virtual_count++] = path;
+    ESP_LOGI(TAG, "%s: virtual directory", path);
     return ESP_OK;
 }

@@ -2,7 +2,7 @@
 // struct file.
 //
 // A file_t is one open thing: a terminal, a file on the VFS, one end of
-// a pipe, a directory or a buffer in memory. read, write, lseek and close work the same on every kind; each
+// a pipe, a directory, a buffer in memory or a message queue. read, write, lseek and close work the same on every kind; each
 // kind does them its own way. A file is reference-counted: several fds (0, 1
 // and 2 on one terminal) and stdio streams can share it, and it is really
 // closed when the last holder lets go. The proc module keeps each process's
@@ -19,6 +19,7 @@ struct stat;
 
 typedef struct tty tty_t;     // drivers/tty.h
 typedef struct file file_t;
+typedef struct ipc_mq ipc_mq_t;   // ipc.h
 
 // Open the file at path (absolute) on the VFS. flags and mode are open()'s
 // (O_RDONLY, O_CREAT...). Returns 0 and the file (one holder) in *out, or
@@ -63,6 +64,30 @@ int file_open_mem(const void *buf, size_t size, file_t **out);
 // *out, or -ENOMEM.
 int file_open_tmp(file_t **out);
 
+// A file on message queue q (ipc.h), taking over one of the caller's
+// holders of q: closing the file lets go of it. flags: O_RDONLY, O_WRONLY
+// or O_RDWR, and O_NONBLOCK. read and write take and add one whole message
+// (read's buffer must fit the queue's message size). Returns 0 and the
+// file (one holder) in *out, or -ENOMEM (q is still the caller's then).
+int file_open_mq(ipc_mq_t *q, int flags, file_t **out);
+
+// The queue f is on, or NULL when f is not a message queue.
+ipc_mq_t *file_mq(const file_t *f);
+
+// A queue file's flags (access mode and O_NONBLOCK), and setting
+// O_NONBLOCK on it (every fd sharing the file sees it, as on Unix).
+int file_mq_flags(const file_t *f);
+void file_mq_set_nonblock(file_t *f, bool on);
+
+// Add one message to a queue file, or take the oldest, waiting up to ticks
+// for room or a message (portMAX_DELAY: no limit; O_NONBLOCK: no wait). The
+// wait asks the wait check every 100 ms, like a pipe's. Returns 0 (send),
+// the message's length (receive), or -EBADF (opened the other way),
+// -EMSGSIZE, -EAGAIN (O_NONBLOCK, full or empty), -ETIMEDOUT, -EINTR (the
+// wait check said stop).
+int file_mq_send(file_t *f, const void *msg, size_t len, unsigned ticks);
+ssize_t file_mq_receive(file_t *f, void *buf, size_t len, unsigned ticks);
+
 // Read up to len bytes. Returns the bytes read, 0 at end of file, or
 // -errno. A terminal or pipe read waits for input (see
 // file_set_wait_check).
@@ -99,7 +124,7 @@ file_t *file_ref(file_t *f);
 // of closing it (a VFS file's buffered data could not be written).
 int file_close(file_t *f);
 
-// What a terminal or pipe read or write asks before it starts, and every
+// What a terminal, pipe or queue read or write asks before it starts, and every
 // 100 ms while it waits: true to go on. A false check drops the write and
 // makes the read return end of file. The check may also not return at all
 // (the process module ends a process that was asked to stop). NULL, the

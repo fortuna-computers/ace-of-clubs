@@ -1,5 +1,5 @@
 // The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c,
-// file_pipe.c, file_dir.c, file_mem.c).
+// file_pipe.c, file_dir.c, file_mem.c, file_mq.c).
 // Private to the file module.
 #pragma once
 
@@ -28,6 +28,10 @@ struct file {
         struct pipe *pipe;   // either end of a pipe (file_pipe.c)
         char *dir_path;      // directory: its absolute path (file_dir.c)
         struct mem_file *mem;   // memory file (file_mem.c)
+        struct {
+            ipc_mq_t *q;
+            int flags;          // O_ACCMODE bits and O_NONBLOCK (file_mq.c)
+        } mq;               // message queue
     } u;
 };
 

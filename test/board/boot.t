@@ -14,6 +14,7 @@ $ cat /rom/tests/hello.txt
 Hello from the ROM disk!
 
 $ ls / | sort
+mq
 rom
 sd
 
@@ -28,6 +29,7 @@ hello
 hello.txt
 leak
 luamod.so
+mqtest
 pipetest
 syscalls.lua
 threadtest

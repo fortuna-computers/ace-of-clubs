@@ -1,0 +1,55 @@
+# Message queues (task 6.3): mqtest, the mq command, the /mq directory, a
+# blocked receiver killed, and Lua's posix.mq_*.
+% timeout 30
+
+$ /rom/tests/mqtest
+...
+~ mqtest: \d+ passed, 0 failed
+
+# --- /mq is listed in / and holds the names of the queues that exist
+$ ls / | grep mq
+mq
+$ ls /mq
+$ mq send /nobody hi
+mq: /nobody: no one holds it: No such file or directory
+? 1
+
+# --- a queue lives while someone holds it: here the background receiver
+$ mq recv -c 2 /bt > got & sleep 1
+~ \[\d+\]
+$ ls /mq
+bt
+$ mq info /bt
+/bt: 0 of 10 messages waiting, up to 1024 bytes each
+$ mq send /bt hello queue; echo line two | mq send /bt; sleep 1
+$ cat got
+hello queue
+line two
+$ ls /mq
+
+# --- sizes asked at creation, a message too big, a timeout
+$ mq recv -m 2 -s 8 /small > got & sleep 1; mq send /small 123456789; echo $?; mq send /small 12345678; sleep 1
+~ \[\d+\]
+mq: /small: message over 8 bytes
+1
+$ cat got
+12345678
+$ mq recv -t 1 /bt
+mq: /bt: timed out
+? 1
+
+# --- a receiver blocked forever ends on kill, and its queue goes with it
+$ lua -e 'P = require("posix") pid = P.spawn({"/rom/mq", "recv", "/stuck"}) P.sleep(0.5) print(P.stat("/mq/stuck") ~= nil) P.kill(pid, 15) print(P.wait(pid)) print(P.stat("/mq/stuck"))'
+true
+~ \d+\s+143
+~ nil\t.*No such file or directory\t\d+
+
+# --- Lua's posix.mq_*
+$ lua -e 'P = require("posix") q = assert(P.mq_open("/lua", "rwcx", 4, 32)) assert(P.mq_send(q, "hi")) a = P.mq_getattr(q) print(a.maxmsg, a.msgsize, a.curmsgs, a.nonblock) print(P.mq_receive(q)) print(P.mq_receive(q, 0.2)) print(P.mq_unlink("/lua")) P.mq_close(q)'
+4	32	1	false
+hi
+~ nil\t.*timed out\t\d+
+true
+$ lua -e 'P = require("posix") print(P.mq_open("/lua", "r")) print(P.mq_open("bad", "rc"))'
+~ nil\t/lua: No such file or directory\t\d+
+~ nil\tbad: Invalid argument\t\d+

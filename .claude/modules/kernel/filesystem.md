@@ -30,7 +30,7 @@ newlib turns `fopen`, `read`, `opendir`... into calls to ESP-IDF's `vfs` compone
 
 ## Root directory (`/`)
 
-- `fs_root.c`: a read-only VFS driver at the empty prefix (`ESP_VFS_FLAG_READONLY_FS`, so writes are EROFS). `opendir("/")` takes a snapshot of `fs_mounts()` and lists each mount point as a directory; `stat("/")` is a directory; any other path that reaches it (`/nope`) is ENOENT. No date (`st_mtime` 0).
+- `fs_root.c`: a read-only VFS driver at the empty prefix (`ESP_VFS_FLAG_READONLY_FS`, so writes are EROFS). `opendir("/")` takes a snapshot of `fs_mounts()` and lists each mount point as a directory, then the virtual directories registered with `fs_mount_virtual()` (IPC's `/mq`: a VFS driver of the module's own, not a volume, so not in `fs_mounts()`, `df` or `ace_fs_mounts`); `stat("/")` is a directory; any other path that reaches it (`/nope`) is ENOENT. No date (`st_mtime` 0).
 
 ## ROM disk (`/rom`)
 

@@ -16,6 +16,7 @@
 #include <stdint.h>
 
 #include "esp_err.h"
+#include "esp_vfs_ops.h"
 
 #define FS_PARTITION_MAX 4                    // partitions on one card (MBR slots)
 #define FS_MOUNT_MAX (FS_PARTITION_MAX + 1)   // the card's partitions and /rom
@@ -88,3 +89,9 @@ esp_err_t fs_format_sd(void);
 // mounting a FAT volume may scan its FAT to count free space (FAT12/16, or
 // FAT32 with no valid FSInfo); FatFs then keeps the count.
 size_t fs_mounts(fs_mount_t *out, size_t max);
+
+// A directory the kernel makes up, not a volume (IPC's /mq): register ops
+// (static, called with a NULL context) at path ("/mq"), and list it in /.
+// Not in fs_mounts: it holds no files. At most FS_VIRTUAL_MAX.
+#define FS_VIRTUAL_MAX 2
+esp_err_t fs_mount_virtual(const char *path, const esp_vfs_fs_ops_t *ops);

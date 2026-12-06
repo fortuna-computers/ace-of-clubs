@@ -8,8 +8,10 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <mqueue.h>
 #include <signal.h>
 #include <spawn.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
@@ -205,6 +207,112 @@ static int l_pipe(lua_State *L)
     push_fd(L, fds[0]);
     push_fd(L, fds[1]);
     return 2;
+}
+
+// --- message queues (<mqueue.h>): fds whose reads and writes are whole messages
+
+// mq_open(name, flags [, maxmsg, msgsize]): a posix.fd on the queue. flags
+// is letters: "r" receive, "w" send (both: "rw"), "c" create if missing,
+// "x" fail if it exists, "n" don't wait (O_NONBLOCK). maxmsg and msgsize
+// size a queue "c" creates (default 10 messages of 1024 bytes).
+static int l_mq_open(lua_State *L)
+{
+    const char *name = luaL_checkstring(L, 1);
+    const char *letters = luaL_checkstring(L, 2);
+    bool r = false, w = false;
+    int flags = 0;
+    for (const char *c = letters; *c != '\0'; c++) {
+        switch (*c) {
+        case 'r': r = true; break;
+        case 'w': w = true; break;
+        case 'c': flags |= O_CREAT; break;
+        case 'x': flags |= O_EXCL; break;
+        case 'n': flags |= O_NONBLOCK; break;
+        default: return luaL_argerror(L, 2, "letters are r, w, c, x, n");
+        }
+    }
+    luaL_argcheck(L, r || w, 2, "needs r or w");
+    flags |= r && w ? O_RDWR : w ? O_WRONLY : O_RDONLY;
+    struct mq_attr attr = { .mq_maxmsg = 10, .mq_msgsize = 1024 };
+    attr.mq_maxmsg = (long)luaL_optinteger(L, 3, attr.mq_maxmsg);
+    attr.mq_msgsize = (long)luaL_optinteger(L, 4, attr.mq_msgsize);
+    mqd_t q = mq_open(name, flags, 0666, &attr);
+    if (q == -1)
+        return fail(L, name);
+    return push_fd(L, q);
+}
+
+// An absolute CLOCK_REALTIME time secs seconds from now.
+static struct timespec deadline(double secs)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    long long ns = (long long)t.tv_nsec + (long long)(secs * 1e9);
+    t.tv_sec += (time_t)(ns / 1000000000LL);
+    t.tv_nsec = (long)(ns % 1000000000LL);
+    return t;
+}
+
+// mq_send(fd, s [, timeout]): true. Waits for room, or up to timeout
+// seconds (then fails with ETIMEDOUT).
+static int l_mq_send(lua_State *L)
+{
+    mqd_t q = check_fd(L, 1);
+    size_t len;
+    const char *s = luaL_checklstring(L, 2, &len);
+    int r;
+    if (lua_isnoneornil(L, 3)) {
+        r = mq_send(q, s, len, 0);
+    } else {
+        struct timespec t = deadline(luaL_checknumber(L, 3));
+        r = mq_timedsend(q, s, len, 0, &t);
+    }
+    return result(L, r, NULL);
+}
+
+// mq_receive(fd [, timeout]): the oldest message, as a string. Waits for
+// one, or up to timeout seconds (then fails with ETIMEDOUT).
+static int l_mq_receive(lua_State *L)
+{
+    mqd_t q = check_fd(L, 1);
+    bool timed = !lua_isnoneornil(L, 2);
+    struct timespec t = timed ? deadline(luaL_checknumber(L, 2)) : (struct timespec){ 0 };
+    struct mq_attr attr;
+    if (mq_getattr(q, &attr) == -1)
+        return fail(L, NULL);
+    luaL_Buffer b;   // on the stack from here: arguments are read above
+    char *p = luaL_buffinitsize(L, &b, (size_t)attr.mq_msgsize);
+    ssize_t got = timed ? mq_timedreceive(q, p, (size_t)attr.mq_msgsize, NULL, &t)
+                        : mq_receive(q, p, (size_t)attr.mq_msgsize, NULL);
+    if (got == -1)
+        return fail(L, NULL);
+    luaL_pushresultsize(&b, (size_t)got);
+    return 1;
+}
+
+// mq_getattr(fd): { maxmsg =, msgsize =, curmsgs =, nonblock = }.
+static int l_mq_getattr(lua_State *L)
+{
+    struct mq_attr attr;
+    if (mq_getattr(check_fd(L, 1), &attr) == -1)
+        return fail(L, NULL);
+    lua_createtable(L, 0, 4);
+    lua_pushinteger(L, attr.mq_maxmsg);
+    lua_setfield(L, -2, "maxmsg");
+    lua_pushinteger(L, attr.mq_msgsize);
+    lua_setfield(L, -2, "msgsize");
+    lua_pushinteger(L, attr.mq_curmsgs);
+    lua_setfield(L, -2, "curmsgs");
+    lua_pushboolean(L, (attr.mq_flags & O_NONBLOCK) != 0);
+    lua_setfield(L, -2, "nonblock");
+    return 1;
+}
+
+// mq_unlink(name): true. Removes the name; holders keep the queue.
+static int l_mq_unlink(lua_State *L)
+{
+    const char *name = luaL_checkstring(L, 1);
+    return result(L, mq_unlink(name), name);
 }
 
 // --- files and directories
@@ -605,6 +713,12 @@ int luaopen_posix(lua_State *L)
         { "fstat", l_fstat },
         { "isatty", l_isatty },
         { "pipe", l_pipe },
+        { "mq_open", l_mq_open },
+        { "mq_send", l_mq_send },
+        { "mq_receive", l_mq_receive },
+        { "mq_getattr", l_mq_getattr },
+        { "mq_unlink", l_mq_unlink },
+        { "mq_close", fd_close },
         { "stat", l_stat },
         { "dir", l_dir },
         { "mkdir", l_mkdir },

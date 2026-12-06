@@ -148,6 +148,9 @@ test:
 	cc $(HOST_CFLAGS) -I . -I file -o $(HOST_BUILD)/test_pipe_buf \
 	    file/test/test_pipe_buf.c file/pipe_buf.c
 	$(HOST_BUILD)/test_pipe_buf
+	cc $(HOST_CFLAGS) -I . -I ipc -o $(HOST_BUILD)/test_mq_buf \
+	    ipc/test/test_mq_buf.c ipc/mq_buf.c
+	$(HOST_BUILD)/test_mq_buf
 	cc $(HOST_CFLAGS) -Wno-nonnull-compare -D_POSIX_C_SOURCE=200809L -I ../programs/sbase-port -o $(HOST_BUILD)/test_compat \
 	    ../programs/sbase-port/test/test_compat.c ../programs/sbase-port/ace_compat.c
 	$(HOST_BUILD)/test_compat

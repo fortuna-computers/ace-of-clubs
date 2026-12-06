@@ -2,7 +2,7 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-A kernel module for processes to talk to each other. Pipes (task 2.4, [open files](files.md)) and `kill()` signals exist; task 6.3 adds POSIX message queues (DECISIONS 2026-12-06, "IPC message queues"). Not built yet: this file is the plan.
+A kernel module for processes to talk to each other. Pipes (task 2.4, [open files](files.md)) and `kill()` signals exist; task 6.3 added POSIX message queues (DECISIONS 2026-12-06, "IPC message queues").
 
 ## Interface (programs)
 
@@ -12,13 +12,13 @@ A kernel module for processes to talk to each other. Pipes (task 2.4, [open file
 - Limits: default 10 messages × 1 KB; caps 64 messages and 8 KB per message (EINVAL above); 32 queues in the system.
 - Priority 0 only (any other: EINVAL). Full + `O_NONBLOCK`: EAGAIN; empty + `O_NONBLOCK`: EAGAIN; buffer smaller than `mq_msgsize`: EMSGSIZE; timeouts are absolute `CLOCK_REALTIME` (ETIMEDOUT).
 - Blocked sends and receives still end on Ctrl-C and `kill` (they wait in 100 ms steps and ask the wait check, as pipes do).
-- Userland: a `mq` command (`create`, `send`, `recv`, `info`) and `mq_*` in Lua's `posix` module.
+- Userland: `mq recv [-f] [-c N] [-t S] [-m MAXMSG] [-s MSGSIZE] NAME` (creates the queue if needed and holds it while it waits), `mq send NAME [WORDS]` (stdin when no words; refuses a queue no one holds, ENOENT, since the message would be freed with it), `mq info NAME`; Lua's `posix.mq_*` ([interpreter](../apps/interpreter.md)). There is no `mq create`: with "freed on last close" a queue made by a command that then exits is gone at once.
 
 ## Inside
 
-- `kernel/ipc.h`, `kernel/ipc/`: the queue table (name or none once unlinked, `maxmsg`, `msgsize`, refcount), a FreeRTOS queue per queue (slots of length + `msgsize` bytes, in PSRAM), and the `/mq` VFS driver (registered at boot next to `/rom`; modeled on `kernel/fs/fs_root.c`). Name, limit and refcount rules are plain C with host tests in `kernel/ipc/test/`.
-- `kernel/file/file_mq.c`: the queue file kind (`file_open_mq`). Each fd has its own access mode and `O_NONBLOCK`; `read`/`write` receive/send at priority 0; `close` lets go of the queue; `stat` is `S_IFIFO`.
-- `kernel/proc/proc_mq.c`: the `mq_*` calls on the fd table (`sdk/symbols.txt`).
+- `kernel/ipc.h`, `kernel/ipc/`: `ipc_mq.c` is the queue table (name or "" once unlinked, holders) under one mutex, held only to copy a message or change the table; each queue has two binary semaphores (readable, writable), and whoever finds more messages (or room) after its turn gives it again, so several waiters all get woken. `mq_buf.c` keeps the messages: a ring of `maxmsg` slots (a 2-byte length + `msgsize` bytes) in PSRAM, plus the name and size rules; plain C, host-tested (`kernel/ipc/test/test_mq_buf.c`, `make test`). Not a FreeRTOS queue: copying a short message into one reads a whole slot past the sender's buffer. `ipc_vfs.c` is `/mq` (open EACCES, stat size = messages, unlink, a directory snapshot), mounted by `ipc_init()` at boot through `fs_mount_virtual()`, which also lists it in `/`.
+- `kernel/file/file_mq.c`: the queue file kind (`file_open_mq`). Each fd has its own access mode and `O_NONBLOCK`; `read`/`write` receive/send at priority 0; `close` lets go of the queue; `stat` is `S_IFIFO`. Waits ask the wait check every 100 ms: a kill ends a blocked process, otherwise the call fails with EINTR.
+- `kernel/proc/proc_mq.c`: the `mq_*` calls on the fd table (`sdk/symbols.txt`; `mq_close` is `close`); timeouts through `proc_ticks_until`. Tests: `/rom/tests/mqtest`, `test/board/ipc.t`.
 
 ## Open questions
 

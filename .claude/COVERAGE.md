@@ -166,6 +166,24 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   closing an fd another uses (see OPEN_QUESTIONS); `thread_local` refused
   at load (checked by hand).
 
+### `ipc.t`: message queues (16)
+- `/rom/tests/mqtest` ends with "0 failed" (~75 checks): `mq_open`'s rules
+  (ENOENT, O_EXCL, bad and long names, sizes over the caps), default and
+  asked sizes, FIFO order, an empty message, full/empty with O_NONBLOCK,
+  EMSGSIZE both ways, priority 1 refused, `mq_notify` ENOSYS, read/write
+  as one message, `mq_setattr`, a timed receive timing out (~300 ms) and a
+  past deadline that need not wait, access modes, `/mq` (stat size =
+  messages, open refused, unlink), unlink while open, the last close
+  freeing a queue, the 32-queue limit (ENOSPC, through a chain of
+  processes), a child talking by name, a queue as a child's stdin, a
+  crashed holder freeing its queue, a thread's send waking a receiver.
+- The `mq` command (`recv` in the background, `send` from words and stdin,
+  `info`, a message over the size, a timeout), `ls /` listing `mq`, a
+  blocked receiver killed (143) and its queue gone, Lua's `posix.mq_*`.
+- Left out: Ctrl-C on a blocked receive (kill takes the same path); two
+  receivers on one queue; 8 KB messages; a queue held across a kshell
+  switch.
+
 ### `lua.t`: Lua 5.5.1 (~30)
 - Version, arithmetic and integer/float types, strings and `string.format`,
   tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's

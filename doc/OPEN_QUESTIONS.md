@@ -16,7 +16,6 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Kernel tasks calling a program's file call** (`open`, `fopen`...) get ESRCH and an error log. Lives in `proc_files.c` (`lock_process`).
 - **4 open files per SD partition** (`MAX_OPEN_FILES` in `src/kernel/fs/fs.c`), so a program hits ENFILE long before its 16 fds. Raise it when a program needs more (each costs a FatFs file buffer).
 - **Background readers.** A background program reading the TTY competes with kshell for typed input; no job control yet. Lives in `kshell_proc.c`.
-- *(ABI review, task 4.1)* **Program header `<ace.h>`.** The system's own calls for programs (`malloc_fast` for now) are declared in `src/programs/include/ace.h`, added to the program build with `-I`. Name and place are provisional. Lives in `src/main/rom.cmake` (`program_include`).
 - *(ABI review, task 4.1)* **Which kernel functions programs get.** Andre: export all of the OS's public functions; which machine-wide ones (`gpu_*`, `sd_write`, `fs_unmount_sd`, `tty_show`...) and how, to be decided in the review. Nothing added yet. Lives in `src/kernel/loader/symbols.txt`.
 - **Ctrl-C during `system()`** stops the caller too: the command runs in the caller's process group, and without signals the caller can't ignore Ctrl-C as on Unix (Andre's choice until signals exist). Lives in `src/kernel/proc/proc_spawn.c` (`proc_system`).
 - **Temporary files hold at most 1 MB** (`FILE_TMP_MAX`), in PSRAM; then writes give `EFBIG`. Lives in `src/kernel/file.h`, `file_mem.c`.

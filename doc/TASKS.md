@@ -73,7 +73,7 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
 
 ### 4. Stable OS API v1 → needs 2, 3
 - [ ] 4.1 Review `symbols.txt` together (a separate discussion; also the program build flags, `<ace.h>`, the libc calls with nothing behind them and `clock()`, see OPEN_QUESTIONS), then write it down as a documented, versioned ABI (`doc/modules/kernel/syscalls.md`).
-- [ ] 4.2 Program SDK: headers plus a build snippet to compile a program outside the firmware tree.
+- [ ] 4.2 Program SDK: headers plus a build snippet to compile a program outside the firmware tree. Picks the SDK folder and moves `src/programs/include/` (`<ace.h>`, `<ace/AREA.h>`, our `termios.h`, `sys/ioctl.h`) there (DECISIONS 2026-12-05).
 
 ### 5. Lua C modules → needs 4
 - [ ] 5.1 A C module must link against symbols in the Lua process (`lua_pushnumber`...), not only the kernel: the shared-libraries question in `loader.md`, plus the Xtensa literal-pool problem. Major decision. Cheap alternative: the module receives a function table from Lua instead of linking by name.

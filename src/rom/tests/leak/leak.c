@@ -22,10 +22,10 @@ int main(int argc, char **argv)
         return 1;
     }
     char *big = malloc(100 * 1024);
-    char *fast = malloc_fast(4 * 1024);
+    char *fast = ace_malloc_fast(4 * 1024);
     char *copy = strdup("leaked");
     if (big == NULL || fast == NULL || copy == NULL) {
-        printf("malloc 100 KB: %p, malloc_fast 4 KB: %p, strdup: %p\n",
+        printf("malloc 100 KB: %p, ace_malloc_fast 4 KB: %p, strdup: %p\n",
                (void *)big, (void *)fast, (void *)copy);
         return 1;
     }

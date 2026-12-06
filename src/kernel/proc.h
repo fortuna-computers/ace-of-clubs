@@ -64,7 +64,7 @@ typedef struct {
     proc_state_t state;
     int exit_code;                 // valid once the process has ended
     size_t mem_psram;              // bytes in PSRAM: its malloc blocks and loaded code
-    size_t mem_fast;               // bytes in internal RAM: its malloc_fast blocks
+    size_t mem_fast;               // bytes in internal RAM: its ace_malloc_fast blocks
 } proc_info_t;
 
 // Set up the process table and make Ctrl-C on a TTY stop its foreground

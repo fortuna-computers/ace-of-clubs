@@ -513,7 +513,7 @@ A `pgid` > 0 joins that existing group (zombies count).
   `PROC_KILLED` (zombie, stopped by `proc_kill`).
 - `proc_info_t` (one `ps` row): `pid`, `parent` (0 = kernel), `pgid`,
   `name`, `state`, `exit_code` (once ended), `mem_psram` (malloc blocks and
-  loaded code), `mem_fast` (`malloc_fast` blocks).
+  loaded code), `mem_fast` (`ace_malloc_fast` blocks).
 
 **`void proc_init(void)`**
 Set up the table, make Ctrl-C stop a TTY's foreground group, install the

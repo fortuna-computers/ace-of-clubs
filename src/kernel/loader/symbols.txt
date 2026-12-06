@@ -227,7 +227,7 @@ setlocale          proc_setlocale
 localeconv
 
 # ace.h (the system's own calls)
-malloc_fast        proc_malloc_fast
+ace_malloc_fast    proc_malloc_fast
 ace_kshell         kshell_enter
 
 # Added for the sbase tools of tasks 3.3.12-3.3.36 (doc/modules/apps/coreutils.md)

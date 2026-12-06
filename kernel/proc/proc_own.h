@@ -9,6 +9,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <dirent.h>
 #include <grp.h>
 #include <pwd.h>
@@ -16,6 +17,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
+#include "loader.h"
 #include "proc_table.h"
 
 typedef struct tty tty_t;
@@ -177,6 +179,25 @@ void *proc_dlopen(const char *path, int mode);
 void *proc_dlsym(void *handle, const char *name);
 int proc_dlclose(void *handle);
 char *proc_dlerror(void);
+
+// proc_dl.c: whether addr is in the code of one of the modules in list;
+// if so, *path gets the module's path and *elf_addr the address in its
+// file (either may be NULL). Only reads: safe in a CPU exception handler.
+bool proc_dl_code_address(const proc_module_t *list, uintptr_t addr, const char **path,
+                          uintptr_t *elf_addr);
+
+// proc.c, for the CPU fault handler (proc_fault.c), which runs in
+// exception context and so takes no lock: the calling task's record (NULL
+// for a kernel task), and in *sp a stack pointer from which the process
+// can run its own ending (near the top of its stack, below its first frame).
+proc_rec_t *proc_fault_self(uintptr_t *sp);
+
+// proc.c: the calling process ends after a CPU fault, killed with code.
+void proc_end_fault(int code) __attribute__((noreturn));
+
+// proc_fault.c: install the CPU fault handler on both cores. Once, from
+// proc_init().
+void proc_fault_init(void);
 
 // The command-line length programs are told (sysconf(_SC_ARG_MAX)).
 #define PROC_ARG_MAX 16384

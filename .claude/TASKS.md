@@ -23,7 +23,7 @@ Decisions that need a full interview when reached: **6.3** (IPC) and **9.0.3** (
 - [ ] 5.2 Later: Lua bindings for gpu, audio, i2c (→ needs 9.0, 10, 11).
 
 ### 6. Processes, part 2 → needs 2
-- [ ] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
+- [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
 - [ ] 6.2 Threads.
 - [ ] 6.3 IPC beyond pipes and signals: message queues (leaning toward FreeRTOS queues) and/or shared memory, with names processes can find (`.claude/modules/kernel/ipc.md`). Interface decision. 9.0.3 builds on it.
 

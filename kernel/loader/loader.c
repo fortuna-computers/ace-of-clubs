@@ -13,6 +13,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "private/elf_platform.h"
 #include "freertos/semphr.h"
 #include "loader_stack.h"
 #include "loader_symbols.h"
@@ -23,6 +24,9 @@ struct loader_image {
     esp_elf_t elf;
     size_t stack_size;   // declared in the file; 0 if none
     char **environ;      // the program's own `environ` (loader_environ)
+    uintptr_t code_start;   // where its code runs (instruction bus)
+    size_t code_size;
+    uintptr_t code_vaddr;   // the ELF file's address for code_start
 };
 
 // The image being loaded and, for a module, the program it joins, for
@@ -157,6 +161,15 @@ static int load(const char *path, const loader_image_t *program, loader_image_t 
         free(loaded);
         return -ENOEXEC;
     }
+    // Kept for loader_code_address, which a CPU exception handler calls:
+    // it must not call into elf_loader.
+    uintptr_t text = (uintptr_t)elf->ptext;
+#ifdef CONFIG_ELF_LOADER_CACHE_OFFSET
+    text = elf_remap_text(&loaded->elf, text);
+#endif
+    loaded->code_start = text;
+    loaded->code_size = elf->text_alloc_size;
+    loaded->code_vaddr = elf->sec[ELF_SEC_TEXT].v_addr;
     *image = loaded;
     return 0;
 }
@@ -204,6 +217,15 @@ char ***loader_environ(loader_image_t *image)
 size_t loader_stack_size(const loader_image_t *image)
 {
     return image->stack_size;
+}
+
+bool loader_code_address(const loader_image_t *image, uintptr_t addr, uintptr_t *elf_addr)
+{
+    if (image == NULL || addr < image->code_start || addr - image->code_start >= image->code_size)
+        return false;
+    if (elf_addr != NULL)
+        *elf_addr = addr - image->code_start + image->code_vaddr;
+    return true;
 }
 
 static size_t block_size(void *block)

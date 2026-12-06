@@ -84,6 +84,7 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `sbase.t` | every sbase tool |
 | `fs.t` | `/sd` and `/rom` rules, paths, big files, renames, names (spaces, UTF-8, long), deep trees, many files |
 | `programs.t` | `fdtest`, `pipetest`, `acetest`, `dltest`; exit codes 141/134; stdin; long pipelines; background jobs |
+| `crash.t` | CPU faults end only the faulting program, with the right exit code and sh's message; what it owned is freed |
 | `lua.t` | the language, standard libraries, files, `os.execute`, scripts, `require` and C modules |
 | `gpu.t` | window size from the card, `acetest gpu` (needs the card) |
 | `test_terminal.py` | sh's line editor keys, history, Tab completion, Ctrl-C/D/L, canonical mode, `ISIG` off, `.shrc`, job notices, `ls` colors, `tail -f`, size reports in the input |

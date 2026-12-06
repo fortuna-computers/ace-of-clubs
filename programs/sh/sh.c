@@ -24,8 +24,31 @@
 #define PATH_MAX_SH     256   // the kernel's longest path, '\0' included
 #define EXIT_CANNOT_RUN 126   // found, but not a program it can run
 #define EXIT_NOT_FOUND  127
-#define EXIT_KILLED     137   // `kill` (the kernel's PROC_EXIT_KILLED)
 #define EXIT_INTERRUPTED 130  // Ctrl-C (the kernel's PROC_EXIT_INTERRUPTED)
+
+// Exit codes the kernel gives a process it ended (128 + the Unix signal,
+// the kernel's PROC_EXIT_*): what sh says about them. Ctrl-C (130) and a
+// broken pipe (141) end quietly, as in other shells.
+static const struct {
+    int status;
+    const char *message;   // after a foreground command
+    const char *job;       // in a background job's end line
+} end_messages[] = {
+    { 132, "Illegal instruction",      "illegal instruction" },
+    { 135, "Bus error",                "bus error" },
+    { 136, "Floating point exception", "floating point exception" },
+    { 137, "Killed",                   "killed" },
+    { 139, "Segmentation fault",       "segmentation fault" },
+};
+
+// The end_messages row for status, or -1.
+static int end_message(int status)
+{
+    for (size_t i = 0; i < sizeof end_messages / sizeof end_messages[0]; i++)
+        if (end_messages[i].status == status)
+            return (int)i;
+    return -1;
+}
 #define EXIT_USAGE      2     // a built-in used wrongly; a syntax error
 #define JOBS_MAX        8
 #define JOB_TEXT_MAX    60
@@ -311,10 +334,11 @@ static void add_job(const sh_pipeline_t *pl, int pgid, const int *pids, int coun
 
 static void print_end(const job_t *job)
 {
+    int m = end_message(job->status);
     if (job->status == 0)
         printf("[%d] done  %s\n", job->pgid, job->text);
-    else if (job->status == EXIT_KILLED)
-        printf("[%d] killed  %s\n", job->pgid, job->text);
+    else if (m >= 0)
+        printf("[%d] %s  %s\n", job->pgid, end_messages[m].job, job->text);
     else
         printf("[%d] exit %d  %s\n", job->pgid, job->status, job->text);
 }
@@ -645,8 +669,9 @@ static void run_pipeline(const sh_pipeline_t *pl)
             }
             if (interactive)
                 tcsetpgrp(0, 0);
-            if (last_pid != 0 && status == EXIT_KILLED)
-                fprintf(stderr, "Killed\n");
+            int m = end_message(status);
+            if (last_pid != 0 && m >= 0)
+                fprintf(stderr, "%s\n", end_messages[m].message);
             interrupted = last_pid != 0 && status == EXIT_INTERRUPTED;
         }
         last_status = status;

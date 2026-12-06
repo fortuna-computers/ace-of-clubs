@@ -13,6 +13,8 @@
 // Errors are returned as negative errno values.
 #pragma once
 
+#include <stdint.h>
+
 #include "proc.h"
 
 typedef struct loader_image loader_image_t;   // a loaded program or module
@@ -38,6 +40,12 @@ int loader_load_module(const char *path, const loader_image_t *program,
 // The address of the global function name that image (a program or a module)
 // defines, or NULL. Only functions: elf_loader keeps no other symbols.
 void *loader_find_function(const loader_image_t *image, const char *name);
+
+// Whether addr (an instruction address, as in a backtrace) is in the
+// image's code; if so, *elf_addr (may be NULL) gets the matching address
+// in its ELF file, for addr2line on the unstripped copy. Only reads the
+// image: safe in a CPU exception handler.
+bool loader_code_address(const loader_image_t *image, uintptr_t addr, uintptr_t *elf_addr);
 
 // Bytes the image takes in PSRAM (code and data).
 size_t loader_image_size(const loader_image_t *image);

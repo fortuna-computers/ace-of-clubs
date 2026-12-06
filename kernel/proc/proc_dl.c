@@ -38,6 +38,19 @@ static void free_modules(proc_module_t *list)
     }
 }
 
+bool proc_dl_code_address(const proc_module_t *list, uintptr_t addr, const char **path,
+                          uintptr_t *elf_addr)
+{
+    for (; list != NULL; list = list->next) {
+        if (loader_code_address(list->image, addr, elf_addr)) {
+            if (path != NULL)
+                *path = list->path;
+            return true;
+        }
+    }
+    return false;
+}
+
 // Set the message dlerror() returns next. Called with the lock held.
 static void set_error(proc_rec_t *rec, const char *format, ...)
 {

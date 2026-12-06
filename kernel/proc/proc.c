@@ -34,6 +34,7 @@ static const char *TAG = "proc";
 typedef struct {
     proc_main_t entry;
     size_t stack_size;   // bytes
+    uintptr_t fault_sp;  // where a CPU fault restarts the task to end it (proc_fault_self)
     StaticSemaphore_t child_ended_buf;
     SemaphoreHandle_t child_ended;   // given when one of its children ends (proc_waitpid)
 } proc_os_t;
@@ -109,7 +110,20 @@ void proc_init(void)
     lock = xSemaphoreCreateMutexStatic(&lock_buf);
     tty_set_interrupt_handler(interrupt_foreground);
     file_set_wait_check(proc_io_check);
+    proc_fault_init();
 }
+
+proc_rec_t *proc_fault_self(uintptr_t *sp)
+{
+    // No lock: an exception handler can't wait. The caller's own record
+    // can't change under it, since only its task, now stopped, or a
+    // spawn that finished before it ran, writes the fields used here.
+    proc_rec_t *rec = current();
+    if (rec != NULL)
+        *sp = os_of(rec)->fault_sp;
+    return rec;
+}
+
 
 // Record that rec ended and wake its parent. Called with the lock held.
 static void finish(proc_rec_t *rec, proc_state_t state, int code)
@@ -167,6 +181,11 @@ void proc_exit(int code)
     end_self(PROC_EXITED, code);
 }
 
+void proc_end_fault(int code)
+{
+    end_self(PROC_KILLED, code);
+}
+
 bool proc_io_check(void)
 {
     take();
@@ -203,6 +222,12 @@ static void process_task(void *arg)
     proc_rec_t *rec = arg;
     take();   // proc_spawn() holds the lock until the record is complete
     proc_main_t entry = os_of(rec)->entry;
+    // Below this frame, so the restart after a fault keeps what lies above
+    // it (FreeRTOS's thread-local area at the top of the stack). The 32
+    // bytes leave room for the register save area just below a stack
+    // pointer.
+    char frame_marker;
+    os_of(rec)->fault_sp = ((uintptr_t)&frame_marker & ~(uintptr_t)15) - 32;
     int argc = rec->argc;
     char **argv = rec->argv;   // freed only after this process ends
     proc_stdio_use(rec);

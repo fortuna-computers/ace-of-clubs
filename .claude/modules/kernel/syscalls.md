@@ -51,6 +51,7 @@ The ABI is everything a program built with the SDK (`sdk/`) relies on: the symbo
 Each fails or does nothing in a way the standard permits; the `symbols.txt` line or the header says which.
 
 - `signal`: ENOSYS (no handlers). `kill(pid, sig)` ends its target with exit code 128 + sig; its limits are in OPEN_QUESTIONS ("`kill()` limits").
+- A process the kernel ends gets 128 + the matching signal as its exit code, reported by `waitpid` as a normal exit (`WIFSIGNALED` is never true): 130 Ctrl-C, 132 illegal instruction, 134 `abort` or a bad `free`, 135 bus error (a load the memory can't serve, e.g. a byte from ROM code), 136 integer divide by zero, 137 `kill`, 139 bad address, 141 broken pipe. The CPU faults (132, 135, 136, 139) are task 6.1; see [processes](processes.md).
 - `setlocale`: only `"C"`. `tmpnam`: NULL. `tmpfile`: a memory file of up to 1 MB.
 - `umask` always 022; `chmod`, `chown`, `lchown` succeed and do nothing; `symlink`, `mknod` fail with EPERM; `utimensat` sets only the modification time.
 - `getpwuid`, `getgrgid`, `getpwnam`, `getgrnam`: NULL (one user, no names; `ls` prints numbers).

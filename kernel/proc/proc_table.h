@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "mem.h"
 #include "path.h"
@@ -13,6 +14,16 @@
 typedef struct file file_t;                  // file.h
 typedef struct proc_stream proc_stream_t;   // proc_stream.c
 typedef struct proc_module proc_module_t;   // proc_dl.c
+
+// A CPU fault that ended the process (proc_fault.c): what the exception
+// handler saw, reported by the process itself afterwards.
+#define PROC_FAULT_FRAMES 8
+typedef struct {
+    int cause;        // the CPU's EXCCAUSE
+    uintptr_t addr;   // EXCVADDR: the address it could not use
+    uintptr_t pc[PROC_FAULT_FRAMES];   // pc[0] the faulting instruction, then its callers
+    int frames;       // how many of pc are set
+} proc_fault_t;
 
 // Longest dlerror() message, with its terminating NUL.
 #define PROC_DL_ERROR_SIZE 128
@@ -34,6 +45,7 @@ typedef struct {
     void (*modules_free)(proc_module_t *modules);   // frees them along with the slot, before image
     char dl_error[PROC_DL_ERROR_SIZE];   // the message dlerror() returns next
     bool dl_error_set;
+    proc_fault_t fault;   // set when a CPU fault ends it
     mem_list_t mem;      // its malloc blocks, freed when it ends
     char cwd[PATH_SIZE];   // current directory, absolute
     char **env;            // its environment (proc_env.h), copied from its parent's

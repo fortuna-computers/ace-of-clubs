@@ -33,8 +33,12 @@ typedef struct tty tty_t;   // drivers/tty.h
 
 // Exit codes of a stopped process, like a shell's 128 + signal number.
 #define PROC_EXIT_INTERRUPTED 130   // Ctrl-C (SIGINT)
+#define PROC_EXIT_ILLEGAL     132   // CPU fault: illegal instruction (SIGILL)
 #define PROC_EXIT_ABORTED     134   // freed memory it did not own (SIGABRT)
+#define PROC_EXIT_BUS         135   // CPU fault: unaligned or wrong-bus access (SIGBUS)
+#define PROC_EXIT_ARITHMETIC  136   // CPU fault: integer divide by zero (SIGFPE)
 #define PROC_EXIT_KILLED      137   // kill (SIGKILL)
+#define PROC_EXIT_SEGFAULT    139   // CPU fault: bad address (SIGSEGV)
 #define PROC_EXIT_PIPE        141   // wrote to a pipe no one reads (SIGPIPE)
 
 #define PROC_FILES_MAX 16   // fds a process may have open, 0/1/2 included

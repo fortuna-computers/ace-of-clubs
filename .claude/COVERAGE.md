@@ -130,6 +130,19 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - A 7-command pipeline, two background jobs at once, `sh` nested three deep,
   `jobs` listing a running job.
 
+### `crash.t`: crash isolation (~15)
+- `/rom/tests/crash MODE` for each fault: NULL load and store, call to NULL,
+  jump into data, illegal instruction, divide by zero, a byte load from ROM
+  code (LoadStoreError), `strlen(NULL)` (a fault inside a ROM C function),
+  a fault four calls deep. Each gives its exit code (139/132/136/135) and
+  sh's message.
+- A faulted program's open file is flushed and closed; the faulting command
+  in a pipeline (first and last), and as a background job (sh's notice).
+- Left out: unaligned access (the S3 does it in hardware, no fault); a fault
+  in kernel code still panicking (it restarts the board; checked by hand
+  with `fdtest` in `/rom`); the backtrace lines on the debug console
+  (checked by hand); faults in a `dlopen`ed module.
+
 ### `lua.t`: Lua 5.5.1 (~30)
 - Version, arithmetic and integer/float types, strings and `string.format`,
   tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's

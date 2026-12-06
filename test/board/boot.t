@@ -20,6 +20,7 @@ sd
 $ ls /rom/tests | sort
 acetest
 count
+crash
 dltest
 dltest.lua
 fdtest

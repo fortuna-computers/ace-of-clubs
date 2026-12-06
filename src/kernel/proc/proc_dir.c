@@ -155,3 +155,15 @@ struct group *proc_getgrgid(gid_t gid)
     (void)gid;
     return NULL;
 }
+
+struct passwd *proc_getpwnam(const char *name)
+{
+    (void)name;
+    return NULL;
+}
+
+struct group *proc_getgrnam(const char *name)
+{
+    (void)name;
+    return NULL;
+}

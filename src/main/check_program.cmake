@@ -7,11 +7,13 @@ cmake_minimum_required(VERSION 3.16)   # policies, when run with cmake -P
 include("${SYMBOLS_CMAKE}")
 loader_read_symbols("${SYMBOLS}" exported targets)
 
-execute_process(COMMAND "${NM}" -u "${ELF}"
+# -D: the dynamic symbol table. The ELF is stripped, so plain `nm -u` sees
+# no symbols at all, prints a warning and succeeds: nothing was checked.
+execute_process(COMMAND "${NM}" -D -u "${ELF}"
                 OUTPUT_VARIABLE undefined
                 RESULT_VARIABLE status)
 if(NOT status EQUAL 0)
-    message(FATAL_ERROR "src/rom/${NAME}: ${NM} -u failed")
+    message(FATAL_ERROR "src/rom/${NAME}: ${NM} -D -u failed")
 endif()
 
 string(REGEX MATCHALL "U [A-Za-z0-9_.$]+" uses "${undefined}")

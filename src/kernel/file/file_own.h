@@ -1,9 +1,11 @@
 // The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c,
-// file_pipe.c, file_dir.c).
+// file_pipe.c, file_dir.c, file_mem.c).
 // Private to the file module.
 #pragma once
 
 #include "file.h"
+
+#include <sys/stat.h>
 
 // What one kind of file does. close releases the kind's own resources;
 // the file_t itself is freed by file_close.
@@ -12,6 +14,7 @@ typedef struct {
     ssize_t (*write)(file_t *f, const void *buf, size_t len);
     off_t (*lseek)(file_t *f, off_t offset, int whence);
     int (*close)(file_t *f);
+    int (*stat)(file_t *f, struct stat *st);   // 0 or -errno
     bool tty;
 } file_ops_t;
 
@@ -23,6 +26,7 @@ struct file {
         tty_t *tty;      // terminal
         struct pipe *pipe;   // either end of a pipe (file_pipe.c)
         char *dir_path;      // directory: its absolute path (file_dir.c)
+        struct mem_file *mem;   // memory file (file_mem.c)
     } u;
 };
 

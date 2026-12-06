@@ -28,10 +28,12 @@ touch(const char *file)
 		return;
 	if ((fd = open(file, O_WRONLY | O_CREAT, 0666)) < 0)
 		eprintf("open %s:", file);
-	ret = futimens(fd, times);
+	/* ACE PATCH (doc/modules/apps/coreutils.md): no futimens (a VFS file
+	 * does not know its path); set the new file's time by name. */
 	close(fd);
-	if (ret < 0)
-		eprintf("futimens %s:", file);
+	if (utimensat(AT_FDCWD, file, times, 0) < 0)
+		eprintf("utimensat %s:", file);
+	(void)ret;
 }
 
 static time_t
@@ -89,11 +91,10 @@ parsetime(char *str)
 
 	if (!strptime(str, format, &t))
 		eprintf("strptime %s: Invalid date format\n", str);
-	if (zulu) {
-		t.tm_hour += t.tm_gmtoff / 60;
-		t.tm_gmtoff = 0;
-		t.tm_zone = "Z";
-	}
+	/* ACE PATCH (doc/modules/apps/coreutils.md): newlib's struct tm has
+	 * no tm_gmtoff/tm_zone, and the system has no time zones: local time
+	 * is UTC, so a "Z" time needs no shift. */
+	(void)zulu;
 
 	return mktime(&t);
 }

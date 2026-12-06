@@ -134,14 +134,22 @@ static int pipe_close_write(file_t *f)
     return pipe_close_end(f, false);
 }
 
+// Size 0, as on Linux: what is buffered is not a file's length.
+static int pipe_stat(file_t *f, struct stat *st)
+{
+    (void)f;
+    st->st_mode = S_IFIFO | 0600;
+    return 0;
+}
+
 static const file_ops_t read_end_ops = {
     .read = pipe_read, .write = pipe_wrong_way_write, .lseek = pipe_lseek,
-    .close = pipe_close_read, .tty = false,
+    .close = pipe_close_read, .stat = pipe_stat, .tty = false,
 };
 
 static const file_ops_t write_end_ops = {
     .read = pipe_wrong_way, .write = pipe_write, .lseek = pipe_lseek,
-    .close = pipe_close_write, .tty = false,
+    .close = pipe_close_write, .stat = pipe_stat, .tty = false,
 };
 
 int file_open_pipe(file_t **read_end, file_t **write_end)

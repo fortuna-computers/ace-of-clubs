@@ -15,6 +15,8 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 
+#include <spawn.h> /* ACE PATCH */
+
 #include "util.h"
 
 /* because putting integers in pointers is undefined by the standard */
@@ -243,13 +245,11 @@ spawn(char *argv[])
 	 * the middle of a line. */
 	fflush(stdout);
 
-	switch((pid = fork())) {
-	case -1:
-		eprintf("fork:");
-	case 0:
-		execvp(*argv, argv);
+	/* ACE PATCH (doc/modules/apps/coreutils.md): no fork; posix_spawnp,
+	 * and its failure counts as the failed child's exit 1. */
+	if ((errno = posix_spawnp(&pid, *argv, NULL, NULL, argv, environ))) {
 		weprintf("exec %s failed:", *argv);
-		_exit(1);
+		return 1 << 8;
 	}
 
 	/* FIXME: proper course of action for waitpid() on EINTR? */

@@ -2,6 +2,7 @@
 #include "file_own.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 static bool (*wait_check)(void);
 
@@ -38,6 +39,12 @@ ssize_t file_write(file_t *f, const void *buf, size_t len)
 off_t file_lseek(file_t *f, off_t offset, int whence)
 {
     return f->ops->lseek(f, offset, whence);
+}
+
+int file_stat(file_t *f, struct stat *st)
+{
+    memset(st, 0, sizeof *st);
+    return f->ops->stat(f, st);
 }
 
 bool file_is_tty(const file_t *f)

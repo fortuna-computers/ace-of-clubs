@@ -187,6 +187,38 @@ FILE *proc_fdopen(int fd, const char *mode)
     return open_on_fd(fd, file, is_append(mode));
 }
 
+// Only for reading ("r", "rb"): what grep and sed use it for. The stream
+// reads a copy of buf (file_open_mem) through an fd of its own, so it is
+// closed with the process like any other.
+FILE *proc_fmemopen(void *buf, size_t size, const char *mode)
+{
+    if (buf == NULL || mode == NULL || (strcmp(mode, "r") != 0 && strcmp(mode, "rb") != 0)) {
+        errno = EINVAL;
+        return NULL;
+    }
+    file_t *file;
+    int err = file_open_mem(buf, size, &file);
+    if (err != 0) {
+        errno = -err;
+        return NULL;
+    }
+    proc_rec_t *rec = proc_lock_self();
+    int fd = rec != NULL ? proc_fd_add(rec->fds, file) : -ESRCH;
+    proc_unlock();
+    if (fd < 0) {
+        file_close(file);
+        errno = -fd;
+        return NULL;
+    }
+    FILE *f = open_on_fd(fd, file, false);
+    if (f == NULL) {
+        err = errno;
+        proc_close(fd);
+        errno = err;
+    }
+    return f;
+}
+
 int proc_fclose(FILE *f)
 {
     proc_rec_t *rec = proc_lock_self();

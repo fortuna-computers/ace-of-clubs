@@ -35,8 +35,20 @@ static int dir_close(file_t *f)
     return 0;
 }
 
+static int dir_stat(file_t *f, struct stat *st)
+{
+    // The VFS's mount points may not stat (see file_open_dir): still a
+    // directory.
+    if (stat(f->u.dir_path, st) < 0) {
+        memset(st, 0, sizeof *st);
+        st->st_mode = S_IFDIR | 0777;
+    }
+    return 0;
+}
+
 static const file_ops_t dir_ops = {
     .read = dir_read, .write = dir_write, .lseek = dir_lseek, .close = dir_close,
+    .stat = dir_stat,
 };
 
 int file_open_dir(const char *path, file_t **out)

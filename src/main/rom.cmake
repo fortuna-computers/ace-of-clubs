@@ -5,8 +5,8 @@
 # compiled into the ELF file <name>. Both kinds end up in fs_rom_files[]
 # (kernel/fs/fs_rom_dir.h), in one generated C file. #embed (C23) pulls each
 # file's bytes in, and the compiler's dependency output makes a changed file
-# rebuild it (sizes come from sizeof, so they follow). Folders listed in rom_subdirs (test) are directories of the disk, one level deep;
-# their entries are named "test/hello" in the table.
+# rebuild it (sizes come from sizeof, so they follow). Folders listed in rom_subdirs (tests) are directories of the disk, one level deep;
+# their entries are named "tests/hello" in the table.
 # CONFIGURE_DEPENDS re-runs this on added or removed files.
 #
 # Programs are built with the same cross-compiler as the firmware but with
@@ -46,6 +46,8 @@ set(program_stack_size_ls 81920)
 set(program_stack_size_rm 40960)
 set(program_stack_size_cp 163840)
 set(program_stack_size_mv 163840)     # cp -a, then rm -r, across volumes
+set(program_stack_size_du 40960)      # recurse(), as rm
+set(program_stack_size_find 65536)    # its own walk: 176 B frame + opendir/stat per level
 
 string(REGEX REPLACE "gcc$" "" cross_prefix "${CMAKE_C_COMPILER}")   # .../xtensa-esp32s3-elf-
 
@@ -97,21 +99,31 @@ endfunction()
 # is C99 and runs fine as gnu11).
 set(sbase_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase")
 set(sbase_port_dir "${CMAKE_CURRENT_LIST_DIR}/../sbase-port")
-set(sbase_tools echo true false cat ls pwd mkdir rmdir rm cp mv)   # one name per ported tool (tasks 3.3.x)
+set(sbase_tools echo true false cat ls pwd mkdir rmdir rm cp mv touch head tail wc grep sed sort
+                uniq cut tr tee od cmp basename dirname date sleep printf test env printenv which
+                find xargs du seq strings)   # one name per ported tool (tasks 3.3.x)
 set(sbase_cflags -std=gnu11 -Os -w -mlongcalls -fPIC -ffunction-sections -fdata-sections
                  -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64
                  -include "${sbase_port_dir}/ace_compat.h"
-                 -I "${sbase_port_dir}/include" -I "${program_include}" -I "${sbase_dir}")
+                 -I "${sbase_port_dir}/include" -I "${sbase_port_dir}/musl/include"
+                 -I "${program_include}" -I "${sbase_dir}")
 
 # libutil, libutf and the port's own code, compiled once into an archive that
-# every tool links (a tool only gets the members it uses).
+# every tool links (a tool only gets the members it uses). The port's code
+# includes musl's regular expressions (sbase-port/musl/README-ace), whose
+# regex.h replaces newlib's for every sbase file (see -I above): its regex_t
+# is musl's.
 file(GLOB sbase_lib_sources CONFIGURE_DEPENDS "${sbase_dir}/libutil/*.c" "${sbase_dir}/libutf/*.c")
 list(FILTER sbase_lib_sources EXCLUDE REGEX "/libutil/eprintf\\.c$")   # replaced in ace_compat.c
 file(GLOB sbase_headers CONFIGURE_DEPENDS "${sbase_dir}/*.h" "${sbase_dir}/libutf/*.h" "${sbase_port_dir}/*.h")
 set(sbase_lib "${program_dir}/libsbase.a")
 set(sbase_obj_dir "${program_dir}/libsbase")
+set(sbase_musl_sources "${sbase_port_dir}/musl/regcomp.c" "${sbase_port_dir}/musl/regexec.c"
+                       "${sbase_port_dir}/musl/regerror.c" "${sbase_port_dir}/musl/tre-mem.c")
+file(GLOB sbase_musl_headers CONFIGURE_DEPENDS "${sbase_port_dir}/musl/*.h" "${sbase_port_dir}/musl/include/*.h"
+                                               "${sbase_port_dir}/musl/include/bits/*.h")
 set(sbase_objs "")   # the .o files the compiler leaves in sbase_obj_dir
-foreach(source IN LISTS sbase_lib_sources ITEMS "${sbase_port_dir}/ace_compat.c")
+foreach(source IN LISTS sbase_lib_sources sbase_musl_sources ITEMS "${sbase_port_dir}/ace_compat.c")
     get_filename_component(base "${source}" NAME_WE)
     list(APPEND sbase_objs "${sbase_obj_dir}/${base}.o")
 endforeach()
@@ -119,10 +131,13 @@ add_custom_command(OUTPUT "${sbase_lib}"
     COMMAND ${CMAKE_COMMAND} -E remove_directory "${sbase_obj_dir}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${sbase_obj_dir}"
     COMMAND ${CMAKE_COMMAND} -E chdir "${sbase_obj_dir}" "${CMAKE_C_COMPILER}" ${sbase_cflags} -c ${sbase_lib_sources} "${sbase_port_dir}/ace_compat.c"
+    COMMAND ${CMAKE_COMMAND} -E chdir "${sbase_obj_dir}" "${CMAKE_C_COMPILER}" ${sbase_cflags}
+            -Dhidden= -DCHARCLASS_NAME_MAX=14 -I "${sbase_port_dir}/musl" -c ${sbase_musl_sources}
     COMMAND ${CMAKE_COMMAND} -E remove -f "${sbase_lib}"
     COMMAND "${cross_prefix}ar" rcs "${sbase_lib}" ${sbase_objs}
     DEPENDS ${sbase_lib_sources} "${sbase_port_dir}/ace_compat.c" ${sbase_headers}
-    COMMENT "Building the sbase libraries (libutil, libutf)"
+            ${sbase_musl_sources} ${sbase_musl_headers}
+    COMMENT "Building the sbase libraries (libutil, libutf, musl regex)"
     VERBATIM)
 
 # Build sbase's <name>.c into ${program_dir}/<name>; the path in out_var.
@@ -153,7 +168,7 @@ endfunction()
 
 # Folders of src/rom/ that are directories of /rom (their entries are files and
 # program folders, as at the top). Only one level, and the list is fixed.
-set(rom_subdirs test)
+set(rom_subdirs tests)
 
 set(rom_data "")
 set(rom_table "")
@@ -196,6 +211,9 @@ foreach(name IN LISTS sbase_tools)
     if(NOT EXISTS "${sbase_dir}/${name}.c")
         message(FATAL_ERROR "sbase_tools: src/sbase/${name}.c does not exist")
     endif()
+    if(EXISTS "${rom_dir}/${name}")
+        message(FATAL_ERROR "sbase tool ${name}: src/rom/${name} has the same name in /rom")
+    endif()
     string(LENGTH "${name}" name_length)
     if(name_length GREATER rom_name_max)
         message(FATAL_ERROR "sbase tool ${name}: name longer than ${rom_name_max} characters")
@@ -207,8 +225,16 @@ foreach(name IN LISTS sbase_tools)
            "#embed \"${path}\"\n"
            "};\n")
     string(APPEND rom_table "    { \"${name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
+    if(name STREQUAL "test")
+        set(sbase_test_index ${rom_index})
+    endif()
     math(EXPR rom_index "${rom_index} + 1")
 endforeach()
+# /rom/[ is test under its other name, sharing its bytes (test.c checks
+# argv[0] for "[" and then wants a closing "]").
+if(DEFINED sbase_test_index)
+    string(APPEND rom_table "    { \"[\", file_${sbase_test_index}, sizeof file_${sbase_test_index} },\n")
+endif()
 
 # file(CONFIGURE) rewrites the file only when its text changes.
 set(rom_files_c "${CMAKE_CURRENT_BINARY_DIR}/fs_rom_files.c")

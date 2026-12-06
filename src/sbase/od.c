@@ -282,6 +282,10 @@ main(int argc, char *argv[])
 					}
 				}
 				addtype(*s, len);
+				/* ACE PATCH (doc/modules/apps/coreutils.md): skip the
+				 * size just read, or "-t x1" fails on the "1". */
+				if (strchr("123456789CSIL", *(s+1)) && *(s+1))
+					s++;
 				break;
 			default:
 				usage();

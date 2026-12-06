@@ -29,8 +29,14 @@ static int vfs_close(file_t *f)
     return close(f->u.fd) < 0 ? -errno : 0;
 }
 
+static int vfs_stat(file_t *f, struct stat *st)
+{
+    return fstat(f->u.fd, st) < 0 ? -errno : 0;
+}
+
 static const file_ops_t vfs_ops = {
     .read = vfs_read, .write = vfs_write, .lseek = vfs_lseek, .close = vfs_close,
+    .stat = vfs_stat,
 };
 
 int file_open_path(const char *path, int flags, mode_t mode, file_t **out)

@@ -2,7 +2,7 @@
 // struct file.
 //
 // A file_t is one open thing: a terminal, a file on the VFS, one end of
-// a pipe or a directory. read, write, lseek and close work the same on every kind; each
+// a pipe, a directory or a buffer in memory. read, write, lseek and close work the same on every kind; each
 // kind does them its own way. A file is reference-counted: several fds (0, 1
 // and 2 on one terminal) and stdio streams can share it, and it is really
 // closed when the last holder lets go. The proc module keeps each process's
@@ -14,6 +14,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <sys/types.h>
+
+struct stat;
 
 typedef struct tty tty_t;     // drivers/tty.h
 typedef struct file file_t;
@@ -45,6 +47,11 @@ int file_open_dir(const char *path, file_t **out);
 // a directory. Valid while f is.
 const char *file_dir_path(const file_t *f);
 
+// A read-only file holding a copy of the size bytes at buf (fmemopen's "r"
+// mode): reads stop at size; writes give -EBADF; lseek may not go past the
+// end (-EINVAL). Returns 0 and the file (one holder) in *out, or -ENOMEM.
+int file_open_mem(const void *buf, size_t size, file_t **out);
+
 // Read up to len bytes. Returns the bytes read, 0 at end of file, or
 // -errno. A terminal or pipe read waits for input (see
 // file_set_wait_check).
@@ -57,6 +64,11 @@ ssize_t file_write(file_t *f, const void *buf, size_t len);
 // Move the file position like lseek(). Returns the new position, or -errno
 // (-ESPIPE on a terminal or pipe).
 off_t file_lseek(file_t *f, off_t offset, int whence);
+
+// What fstat() gives for f: a VFS file's own, a directory's path's; a
+// terminal S_IFCHR, a pipe S_IFIFO (size 0), a memory file S_IFREG with its
+// size. Fields a kind does not know are 0. Returns 0 or -errno.
+int file_stat(file_t *f, struct stat *st);
 
 // Whether f is a terminal.
 bool file_is_tty(const file_t *f);

@@ -1,6 +1,8 @@
 /* See LICENSE file for copyright and license details. */
 #include <sys/wait.h>
 
+#include <spawn.h> /* ACE PATCH */
+
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>
@@ -226,14 +228,12 @@ spawn(void)
 	}
 
 dospawn:
-	switch (fork()) {
-	case -1:
-		eprintf("fork:");
-	case 0:
-		execvp(*cmd, cmd);
-		savederrno = errno;
+	/* ACE PATCH (doc/modules/apps/coreutils.md): no fork; posix_spawnp,
+	 * and its failure ends xargs as the failed child's exit would. */
+	if ((savederrno = posix_spawnp(NULL, *cmd, NULL, NULL, cmd, environ))) {
+		errno = savederrno;
 		weprintf("execvp %s:", *cmd);
-		_exit(126 + (savederrno == ENOENT));
+		exit(126 + (savederrno == ENOENT));
 	}
 	curprocs++;
 	waitchld(0);

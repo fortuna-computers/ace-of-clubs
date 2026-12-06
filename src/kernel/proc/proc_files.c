@@ -168,6 +168,28 @@ off_t proc_lseek(int fd, off_t offset, int whence)
     return pos >= 0 ? pos : fail((int)pos);
 }
 
+// ESP-IDF's FAT leaves st_blocks 0, and du sums it: the size in 512-byte
+// units, rounded up (not the clusters really used, which FatFs's stat does
+// not give).
+static void set_blocks(struct stat *st)
+{
+    if (st->st_blocks == 0 && st->st_size > 0)
+        st->st_blocks = (st->st_size + 511) / 512;
+}
+
+int proc_fstat(int fd, struct stat *st)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "fstat", &err);
+    if (f == NULL)
+        return fail(err);
+    err = file_stat(f, st);
+    if (err != 0)
+        return fail(err);
+    set_blocks(st);
+    return 0;
+}
+
 int proc_isatty(int fd)
 {
     int err;
@@ -345,6 +367,7 @@ int proc_stat_full(const char *full, struct stat *st)
         st->st_mode = S_IFDIR | 0555;
     }
     set_identity(full, st);
+    set_blocks(st);
     return 0;
 }
 

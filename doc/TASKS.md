@@ -34,31 +34,31 @@ Decisions that need a full interview when reached: **3.2.1** (how spawn passes f
   - [x] 3.3.9 `rm`: remove files (`-r` for trees). Needs: `stat`, `strndup`, and for `-r` the `*at` calls (`openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, `readdir`/`closedir`): directory fds in the kernel, or rewrite `libutil`'s `recurse.c`/`rm.c` on paths (decide when reached).
   - [x] 3.3.10 `cp`: copy files (`-r` for trees). Needs: `stat`, `mkdir`, `unlink`, `access`, `creat`, `basename`, `opendir`/`readdir`/`closedir`, `readlink`, `fstatat`, `utimensat`; stubs for `chmod`, `chown`, `lchown`, `symlink`, `mknod`; `-r` needs the `*at` choice (3.3.9).
   - [x] 3.3.11 `mv`: move or rename files. Needs: what `cp` (3.3.10) and `rm` (3.3.9) need (cross-volume moves copy then remove), plus `strndup`.
-  - [ ] 3.3.12 `touch`: create an empty file or update its time. Needs: `stat`, `utimensat`, `futimens`, `strptime`, `strtoll`; patch for `tm_gmtoff`/`tm_zone` (newlib's `struct tm` lacks them).
-  - [ ] 3.3.13 `head`: first lines of a file. Needs: `getline`, `strtoll`.
-  - [ ] 3.3.14 `tail`: last lines of a file. Needs: `fstat`, `strndup`, `strtoll`.
-  - [ ] 3.3.15 `wc`: count lines, words and bytes. Needs no new exports.
-  - [ ] 3.3.16 `grep`: print lines matching a regular expression (needs `regcomp`). Needs: `regcomp`/`regexec`/`regerror`, `fmemopen`, `getline`, `strcasecmp`, `strncasecmp`, `strndup`.
-  - [ ] 3.3.17 `sed`: stream editor: substitute and edit lines (needs `regcomp`). Needs: `regcomp`/`regexec`/`regerror`/`regfree`, `fmemopen`, `getline`, `strndup`.
-  - [ ] 3.3.18 `sort`: sort lines. Needs: `getline`, `strndup`.
-  - [ ] 3.3.19 `uniq`: drop or count repeated adjacent lines. Needs: `getline`, `strndup`, `strtoll`.
-  - [ ] 3.3.20 `cut`: pick fields or columns from each line. Needs: `getline`.
-  - [ ] 3.3.21 `tr`: translate or delete characters. Needs no new exports.
-  - [ ] 3.3.22 `tee`: copy stdin to stdout and to files. Needs: `strndup`.
-  - [ ] 3.3.23 `od`: dump a file in hex/octal (`od -A x -t x1z` for a hexdump; replaces kshell's `catb`). Needs: `strndup`.
-  - [ ] 3.3.24 `cmp`: compare two files byte by byte. Needs no new exports.
-  - [ ] 3.3.25 `basename` / `dirname`: strip a path to its last part / its directory. Needs: `basename`, `dirname` (not in newlib).
-  - [ ] 3.3.26 `date`: print the date and time (setting it stays with `clock`). Needs: `strtoll`, `setenv` (3.1); `clock_settime` for `-s` (may just fail: setting stays with `clock`).
-  - [ ] 3.3.27 `sleep`: wait N seconds. Needs: `strtoll`.
-  - [ ] 3.3.28 `printf`: formatted output from the shell. Needs: `strndup`, `strtoll`.
-  - [ ] 3.3.29 `test` / `[`: check files and compare values; exit code is the answer. Needs: `stat`, `lstat`, `faccessat`, `strtoll`.
-  - [ ] 3.3.30 `env` / `printenv`: show the environment (needs 3.1); `env` running a command needs spawn instead of `exec`. Needs: `environ`, `putenv`, `unsetenv` (3.1); `env CMD` needs `execvp` replaced by spawn (3.2.1).
-  - [ ] 3.3.31 `which`: show which file PATH finds for a command. Needs: `faccessat`, `fstatat`, `strndup`.
-  - [ ] 3.3.32 `find`: walk directories and select files (`-exec` needs spawn instead of `fork`). Needs: `stat`, `lstat`, `opendir`/`readdir`/`closedir`, `fnmatch`, `basename`, `strndup`, `umask`, `getpwnam`/`getgrnam`/`getpwuid`/`getgrgid` (stubs), `environ`; `-exec` replaces `fork`/`execvp`/`waitpid` with spawn (3.2.1); `sysconf`.
-  - [ ] 3.3.33 `xargs`: build command lines from stdin and run them (uses spawn instead of `fork`). Needs: `strndup`, `strtoll`, `sysconf`; `fork`/`execvp`/`waitpid` replaced by spawn (3.2.1).
-  - [ ] 3.3.34 `du`: disk usage of files and directories. Needs: `fstatat`, `openat`, `fdopendir`, `readdir`/`closedir`, `strndup`, `strtoll`, `tsearch`; the `*at` choice (3.3.9).
-  - [ ] 3.3.35 `seq`: print a sequence of numbers. Needs: `strtoll`.
-  - [ ] 3.3.36 `strings`: printable strings in a binary (also counts for 3.5). Needs: `strndup`, `strtoll`.
+  - [x] 3.3.12 `touch`: create an empty file or update its time. Needs: `stat`, `utimensat`, `futimens`, `strptime`, `strtoll`; patch for `tm_gmtoff`/`tm_zone` (newlib's `struct tm` lacks them).
+  - [x] 3.3.13 `head`: first lines of a file. Needs: `getline`, `strtoll`.
+  - [x] 3.3.14 `tail`: last lines of a file. Needs: `fstat`, `strndup`, `strtoll`.
+  - [x] 3.3.15 `wc`: count lines, words and bytes. Needs no new exports.
+  - [x] 3.3.16 `grep`: print lines matching a regular expression (needs `regcomp`). Needs: `regcomp`/`regexec`/`regerror`, `fmemopen`, `getline`, `strcasecmp`, `strncasecmp`, `strndup`.
+  - [x] 3.3.17 `sed`: stream editor: substitute and edit lines (needs `regcomp`). Needs: `regcomp`/`regexec`/`regerror`/`regfree`, `fmemopen`, `getline`, `strndup`.
+  - [x] 3.3.18 `sort`: sort lines. Needs: `getline`, `strndup`.
+  - [x] 3.3.19 `uniq`: drop or count repeated adjacent lines. Needs: `getline`, `strndup`, `strtoll`.
+  - [x] 3.3.20 `cut`: pick fields or columns from each line. Needs: `getline`.
+  - [x] 3.3.21 `tr`: translate or delete characters. Needs no new exports.
+  - [x] 3.3.22 `tee`: copy stdin to stdout and to files. Needs: `strndup`.
+  - [x] 3.3.23 `od`: dump a file in hex/octal (`od -A x -t x1z` for a hexdump; replaces kshell's `catb`). Done: sbase has no `z`; `od -A x -t x1 -t c` instead. Needs: `strndup`.
+  - [x] 3.3.24 `cmp`: compare two files byte by byte. Needs no new exports.
+  - [x] 3.3.25 `basename` / `dirname`: strip a path to its last part / its directory. Needs: `basename`, `dirname` (not in newlib).
+  - [x] 3.3.26 `date`: print the date and time (setting it stays with `clock`). Needs: `strtoll`, `setenv` (3.1); `clock_settime` for `-s` (may just fail: setting stays with `clock`).
+  - [x] 3.3.27 `sleep`: wait N seconds. Needs: `strtoll`.
+  - [x] 3.3.28 `printf`: formatted output from the shell. Needs: `strndup`, `strtoll`.
+  - [x] 3.3.29 `test` / `[`: check files and compare values; exit code is the answer. Needs: `stat`, `lstat`, `faccessat`, `strtoll`.
+  - [x] 3.3.30 `env` / `printenv`: show the environment (needs 3.1); `env` running a command needs spawn instead of `exec`. Needs: `environ`, `putenv`, `unsetenv` (3.1); `env CMD` needs `execvp` replaced by spawn (3.2.1).
+  - [x] 3.3.31 `which`: show which file PATH finds for a command. Needs: `faccessat`, `fstatat`, `strndup`.
+  - [x] 3.3.32 `find`: walk directories and select files (`-exec` needs spawn instead of `fork`). Needs: `stat`, `lstat`, `opendir`/`readdir`/`closedir`, `fnmatch`, `basename`, `strndup`, `umask`, `getpwnam`/`getgrnam`/`getpwuid`/`getgrgid` (stubs), `environ`; `-exec` replaces `fork`/`execvp`/`waitpid` with spawn (3.2.1); `sysconf`.
+  - [x] 3.3.33 `xargs`: build command lines from stdin and run them (uses spawn instead of `fork`). Needs: `strndup`, `strtoll`, `sysconf`; `fork`/`execvp`/`waitpid` replaced by spawn (3.2.1).
+  - [x] 3.3.34 `du`: disk usage of files and directories. Needs: `fstatat`, `openat`, `fdopendir`, `readdir`/`closedir`, `strndup`, `strtoll`, `tsearch`; the `*at` choice (3.3.9).
+  - [x] 3.3.35 `seq`: print a sequence of numbers. Needs: `strtoll`.
+  - [x] 3.3.36 `strings`: printable strings in a binary (also counts for 3.5). Needs: `strndup`, `strtoll`.
   - [ ] 3.3.37 Terminal API for programs (prerequisite of `vi`). **Done 2026-12-05: `tcgetattr`/`tcsetattr` (termios subset: `ICANON`, `ECHO`, `VMIN`/`VTIME`; DECISIONS). Left: window size (`TIOCGWINSZ`/`ESC[6n`).** Original text: raw/canonical and echo switch (`tcgetattr`/`tcsetattr`, or an `ioctl` on the TTY's `tty_set_mode`), window size (`ioctl(TIOCGWINSZ)`; the TTY has no size today, fall back to asking the terminal with `ESC[6n`), and a read with timeout (`poll`/`select` or `VMIN`/`VTIME`) to tell a bare Esc from an arrow-key sequence. The TTY already has raw mode and a read timeout inside the kernel; this exports them to programs. Interface decision: interview first.
   - [ ] 3.3.38 `vi`: simple modal editor (normal/insert/command modes, `:w` `:q` `:wq`, movement, `x` `dd` `yy` `p`, `/` search, ANSI escapes for drawing). sbase has no `vi`: reuse a small existing one rather than write it. Candidates to check when starting: toybox `vi` (0BSD, permissive); BusyBox `vi` (GPLv2: licence conflict with the rest, so probably not). New third-party code needs Andre's OK. Needs: 3.3.37; `fopen`/`fread`/`fwrite`, `stat`, `rename` (save through a temp file), `realloc`; `strndup`/`getline` if the port uses them (tracked-memory fix from 3.3.1). Also covers most of 3.4 (nano-sized editor): decide then whether 3.4 becomes this one.
 - [ ] 3.4 Text editor (nano-sized, terminal). Seed of the IDE (9.4).

@@ -4,8 +4,12 @@
 #include <errno.h>
 #include <locale.h>
 #include <signal.h>
+#include <stdint.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
+#include "clock.h"
 #include "esp_log.h"
 #include "proc_env.h"
 #include "proc_own.h"
@@ -98,6 +102,65 @@ int proc_putenv(char *string)
     proc_rec_t *rec = proc_lock_self();
     int err = rec != NULL ? proc_env_put(&rec->env, string) : -ESRCH;
     return env_changed(rec, err);
+}
+
+// Programs set the system clock and the real-time clock chip together, as
+// kshell's date does. EIO: only the system clock took it (lost at
+// power-off). Only CLOCK_REALTIME; microseconds and below are dropped.
+int proc_clock_settime(clockid_t id, const struct timespec *ts)
+{
+    if (id != CLOCK_REALTIME || ts == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    esp_err_t err = clock_set(ts->tv_sec);
+    if (err == ESP_OK)
+        return 0;
+    errno = err == ESP_ERR_INVALID_ARG ? EINVAL : EIO;
+    return -1;
+}
+
+// What programs size their buffers by. ARG_MAX: spawn copies the arguments
+// into memory with no fixed limit; xargs and find -exec build command lines
+// this long. OPEN_MAX: the fd table.
+long proc_sysconf(int name)
+{
+    switch (name) {
+    case _SC_ARG_MAX:
+        return PROC_ARG_MAX;
+    case _SC_OPEN_MAX:
+        return PROC_FILES_MAX;
+    default:
+        errno = EINVAL;
+        return -1;
+    }
+}
+
+// newlib's sleep is one long task delay, which a kill can't cut short (it
+// would wait for the force-stop). These wait in steps, looking for a kill
+// between them (proc_io_check ends the process there).
+#define SLEEP_STEP_US 100000
+
+static void killable_sleep(uint64_t us)
+{
+    while (us > 0) {
+        uint32_t step = us < SLEEP_STEP_US ? (uint32_t)us : SLEEP_STEP_US;
+        usleep(step);   // ESP-IDF's: a task delay, or a busy wait under a tick
+        us -= step;
+        proc_io_check();
+    }
+}
+
+unsigned proc_sleep(unsigned seconds)
+{
+    killable_sleep((uint64_t)seconds * 1000000);
+    return 0;
+}
+
+int proc_usleep(useconds_t us)
+{
+    killable_sleep(us);
+    return 0;
 }
 
 // No /tmp to put temporary files in.

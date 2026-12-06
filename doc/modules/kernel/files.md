@@ -8,7 +8,7 @@ The Unix model: each process has its own table of **file descriptors** (fds), sm
 
 Interface: `src/kernel/file.h`. Code: `src/kernel/file/`.
 
-- A `file_t` is one open thing, like Linux's `struct file`: a table of operations per kind (`file_own.h`: read, write, lseek, close) plus the kind's data. Kinds now: **VFS file** (`file_vfs.c`: holds one fd of ESP-IDF's global VFS table; plain POSIX calls, so the host tests run it on the host's files) **terminal** (`file_tty.c`: a `tty_t`), **pipe** (below) and **directory** (`file_dir.c`, below).
+- A `file_t` is one open thing, like Linux's `struct file`: a table of operations per kind (`file_own.h`: read, write, lseek, close, stat) plus the kind's data. Kinds now: **VFS file** (`file_vfs.c`: holds one fd of ESP-IDF's global VFS table; plain POSIX calls, so the host tests run it on the host's files) **terminal** (`file_tty.c`: a `tty_t`), **pipe** (below), **directory** (`file_dir.c`, below) and **memory** (`file_mem.c`, below).
 - **Reference-counted.** Several holders share one file: fds 0, 1 and 2 of a process are one terminal file, and each stdio stream holds its own reference. `file_ref` adds a holder; `file_close` lets go and the last one really closes it. The count is atomic, since any task may let go (ESP-IDF closes a force-stopped process's streams from another task).
 - **Waiting and kills.** A terminal or pipe read or write waits in 100 ms steps and asks a check before each step and before each attempt (`file_set_wait_check`). The proc module installs `proc_io_check`, which ends a process that `proc_kill` asked to stop; that's how Ctrl-C and `kill` reach a program blocked on input. Policy (what stopping means) stays in proc; the file module only asks.
 - Errors are `-errno`, as elsewhere in the kernel.
@@ -30,7 +30,12 @@ Interface: `src/kernel/file.h`. Code: `src/kernel/file/`.
 - `open()`/`openat()` give one for a directory opened read-only (with or without `O_DIRECTORY`; `O_DIRECTORY` with write access is `EISDIR`). `O_CLOEXEC` is dropped: no `exec`, and spawn passes only three fds.
 - The `*at` calls (`proc_paths.c`) join the name to the fd's path (`AT_FDCWD`: the current directory; absolute names ignore the fd) and do what the path call does. `fdopendir(fd)` lists that path; the `DIR` takes the fd over and `closedir` closes it.
 - Why (DECISIONS 2026-12-05): sbase's tree walk (`libutil/recurse.c`, `rm.c`) uses them, and so will `du`, `find`, `which`, `test`, unchanged.
-- Limit: a walk holds one fd per level, so 13 levels with 16 fds (OPEN_QUESTIONS).
+- Limit: a walk holds one fd per level, so 13 levels with 16 fds (OPEN_QUESTIONS). Hits `rm -r`, `du`, `mv` across volumes; `find` walks with `opendir` snapshots and keeps no fds.
+
+## Memory files and fstat (tasks 3.3.16, 3.3.14)
+
+- `file_open_mem(buf, size)`: a read-only file on a copy of the buffer (DECISIONS 2026-12-05). Programs' `fmemopen` (`"r"`/`"rb"` only; other modes `EINVAL`) puts one in an fd and makes a tracked stream on it, like `fopen`, so the process's end closes it. A copy, not the caller's buffer: the kernel never reads program memory after the program could have freed it. Used by `grep -e` and `sed` (their patterns and scripts). Host-tested.
+- `file_stat(f)`: every kind answers `fstat`: VFS files their own `fstat`, directories their path's `stat`, terminals `S_IFCHR`, pipes `S_IFIFO` (size 0), memory files `S_IFREG` with their size. `tail` uses it. `st_dev`/`st_ino` are 0 here (only path `stat` makes them up). The proc layer fills `st_blocks` from the size (`stat` too), as FAT's stat leaves it 0 and `du` sums it.
 
 ## The fd table: proc
 
@@ -54,7 +59,7 @@ Code: `src/kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, h
 
 ## Exported calls
 
-`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fileno`, `fdopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`src/kernel/loader/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
+`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fstat`, `fileno`, `fdopen`, `fmemopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`src/kernel/loader/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
 
 ## Open questions
 

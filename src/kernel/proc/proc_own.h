@@ -90,6 +90,7 @@ ssize_t proc_read(int fd, void *buf, size_t len);
 ssize_t proc_write(int fd, const void *buf, size_t len);
 off_t proc_lseek(int fd, off_t offset, int whence);
 int proc_isatty(int fd);
+int proc_fstat(int fd, struct stat *st);
 int proc_pipe(int fds[2]);
 int proc_libc_chdir(const char *path);
 char *proc_libc_getcwd(char *buf, size_t size);
@@ -126,6 +127,8 @@ int proc_lstat(const char *path, struct stat *st);
 ssize_t proc_readlink(const char *path, char *buf, size_t size);
 struct passwd *proc_getpwuid(uid_t uid);
 struct group *proc_getgrgid(gid_t gid);
+struct passwd *proc_getpwnam(const char *name);
+struct group *proc_getgrnam(const char *name);
 
 // Starting and waiting for processes (proc_spawn.c). The posix_spawn
 // family's types are newlib's opaque pointers, declared in <spawn.h>.
@@ -149,6 +152,7 @@ int proc_putenv(char *string);
 // stdio streams on fds (proc_stream.c).
 FILE *proc_fopen(const char *path, const char *mode);
 FILE *proc_fdopen(int fd, const char *mode);
+FILE *proc_fmemopen(void *buf, size_t size, const char *mode);
 FILE *proc_freopen(const char *path, const char *mode, FILE *f);
 int proc_fclose(FILE *f);
 int proc_fileno(FILE *f);
@@ -160,6 +164,13 @@ int proc_system(const char *command);
 char *proc_setlocale(int category, const char *locale);
 FILE *proc_tmpfile(void);
 char *proc_tmpnam(char *s);
+int proc_clock_settime(clockid_t id, const struct timespec *ts);
+long proc_sysconf(int name);
+unsigned proc_sleep(unsigned seconds);
+int proc_usleep(useconds_t us);
+
+// The command-line length programs are told (sysconf(_SC_ARG_MAX)).
+#define PROC_ARG_MAX 16384
 
 // proc_files.c, for proc_stream.c: resolve path against the calling
 // process's current directory into out (PATH_SIZE bytes). Returns 0 or

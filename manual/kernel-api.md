@@ -245,6 +245,12 @@ again on bad input; set both clocks. Restores the TTY's mode.
 `ESP_OK`; `ESP_ERR_NOT_FINISHED`: empty line or Ctrl-D, nothing changed;
 the RTC's error if only the system clock was set.
 
+**`esp_err_t clock_set(time_t seconds)`**
+Set both clocks to `seconds` since 1970 (local time); programs'
+`clock_settime()`. `ESP_OK`; `ESP_ERR_INVALID_ARG`, nothing changed, for a
+year outside the chip's 2000..2099; the RTC's error if only the system
+clock was set (logged).
+
 ---
 
 ## fs: file system (`fs.h`)
@@ -313,7 +319,7 @@ an MBR nor a FAT boot sector.
 ## file: open files (`file.h`)
 
 What a file descriptor points to, like Linux's `struct file`: one open
-terminal, VFS file or pipe end, reference-counted. proc keeps each
+terminal, VFS file, pipe end, directory or memory buffer, reference-counted. proc keeps each
 process's fd table on top. Errors: `-errno`.
 
 **Types:** `file_t` (opaque).
@@ -342,6 +348,11 @@ holds just the absolute path, no FatFs handle. Reads give `-EISDIR`, writes
 The absolute path of the directory `f` is open on, or NULL when `f` is not
 a directory. Valid while `f` is.
 
+**`int file_open_mem(const void *buf, size_t size, file_t **out)`**
+A read-only file holding a copy of `size` bytes at `buf` (`fmemopen`'s
+`"r"`): reads stop at `size`, writes give `-EBADF`, lseek may not pass
+the end (`-EINVAL`). 0 and the file (one holder) in `*out`, or `-ENOMEM`.
+
 **`ssize_t file_read(file_t *f, void *buf, size_t len)`**
 Bytes read, 0 at end of file, or `-errno`. Terminal and pipe reads wait
 (see `file_set_wait_check`).
@@ -352,6 +363,11 @@ read end).
 
 **`off_t file_lseek(file_t *f, off_t offset, int whence)`**
 Like `lseek()`. New position, or `-errno` (`-ESPIPE` on a terminal or pipe).
+
+**`int file_stat(file_t *f, struct stat *st)`**
+What `fstat()` gives: a VFS file's own, a directory's path's; a terminal
+`S_IFCHR`, a pipe `S_IFIFO` (size 0), a memory file `S_IFREG` with its
+size. Fields a kind doesn't know are 0. 0 or `-errno`.
 
 **`bool file_is_tty(const file_t *f)`** / **`tty_t *file_tty(const file_t *f)`**
 Whether `f` is a terminal / its TTY (NULL if not one).

@@ -28,11 +28,17 @@
 
 // newlib has them only as __getline/__getdelim, undeclared. Our own versions
 // (ace_compat.c) allocate with the program's malloc, so the kernel tracks the
-// memory and frees it when the process ends. Same for strndup, which newlib
-// would allocate from its own heap.
+// memory and frees it when the process ends. Same for strndup and tsearch,
+// which newlib would allocate from its own heap.
 ssize_t getdelim(char **line, size_t *size, int delim, FILE *fp);
 ssize_t getline(char **line, size_t *size, FILE *fp);
 char *strndup(const char *s, size_t n);
+void *tsearch(const void *key, void **rootp, int (*compar)(const void *, const void *));
+
+// newlib's reads numbers with no width limit (touch -t); ours knows only
+// the numeric fields (ace_compat.c).
+struct tm;
+char *strptime(const char *s, const char *format, struct tm *tm);
 
 // Not in newlib at all: the POSIX versions (ace_compat.c), which may write
 // into path. <libgen.h> declares them under the same symbol names.

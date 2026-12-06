@@ -9,6 +9,8 @@
 #include "drivers/tty.h"
 #include "esp_err.h"
 
+#include <time.h>
+
 // Set the system clock from the real-time clock. Call at boot, after
 // ds1307_init(). ESP_ERR_INVALID_STATE if the chip's clock was never set (or
 // ds1307_init() failed); other errors if the chip could not be read.
@@ -22,3 +24,10 @@ esp_err_t clock_load(void);
 // typed an empty line (nothing changed), or the RTC's error if only the
 // system clock could be set.
 esp_err_t clock_ask(tty_t *tty);
+
+// Set the system clock and the real-time clock to seconds since 1970 (local
+// time, as everywhere here); for programs' clock_settime(). Returns ESP_OK;
+// ESP_ERR_INVALID_ARG, with nothing changed, for a time outside the chip's
+// years 2000..2099; or the RTC's error when only the system clock was set
+// (logged on the debug console).
+esp_err_t clock_set(time_t seconds);

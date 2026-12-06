@@ -57,9 +57,16 @@ static int tty_file_close(file_t *f)
     return 0;
 }
 
+static int tty_file_stat(file_t *f, struct stat *st)
+{
+    (void)f;
+    st->st_mode = S_IFCHR | 0666;
+    return 0;
+}
+
 static const file_ops_t tty_ops = {
     .read = tty_file_read, .write = tty_file_write, .lseek = tty_file_lseek,
-    .close = tty_file_close, .tty = true,
+    .close = tty_file_close, .stat = tty_file_stat, .tty = true,
 };
 
 file_t *file_open_tty(tty_t *tty)

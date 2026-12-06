@@ -51,6 +51,25 @@ esp_err_t clock_load(void)
     return set_system_clock(&t);
 }
 
+// The chip first: it refuses a year it cannot store before anything has
+// changed.
+esp_err_t clock_set(time_t seconds)
+{
+    struct tm t;
+    if (gmtime_r(&seconds, &t) == NULL)
+        return ESP_ERR_INVALID_ARG;
+    esp_err_t rtc_err = ds1307_set(&t);
+    if (rtc_err == ESP_ERR_INVALID_ARG)
+        return rtc_err;
+    esp_err_t err = set_system_clock(&t);
+    if (err != ESP_OK)
+        return err;
+    if (rtc_err != ESP_OK)
+        ESP_LOGW(TAG, "system clock set, but the real-time clock was not: %s",
+                 esp_err_to_name(rtc_err));
+    return rtc_err;
+}
+
 // Read one line (canonical mode) into buf, without the '\n'. A line that
 // does not fit is read to its end and given back cut, which the parsers
 // reject. Ctrl-D on an empty line is an empty answer; after text, the text.

@@ -1,0 +1,9 @@
+musl 1.2.5's regular expressions (TRE), for sbase's grep and sed.
+
+regcomp.c, regexec.c, regerror.c, tre.h, tre-mem.c are src/regex/ of
+musl-1.2.5.tar.gz (sha256 a9a118bb...c75e4), unchanged; include/regex.h is
+musl's include/regex.h, unchanged; COPYRIGHT is musl's (MIT).
+
+Our own shims: include/features.h, include/bits/alltypes.h, locale_impl.h,
+and -Dhidden= on the compile line (main/rom.cmake). The compiled program
+lives in the tool's own malloc (tracked PSRAM), unlike newlib's regcomp.

@@ -210,8 +210,8 @@ localtime_r
 gmtime_r
 mktime
 strftime
-sleep
-usleep
+sleep              proc_sleep      # was newlib's until 3.3.27: now Ctrl-C stops a sleeper at once
+usleep             proc_usleep
 clock
 difftime
 localtime
@@ -227,3 +227,26 @@ localeconv
 # ace.h (the system's own calls)
 malloc_fast        proc_malloc_fast
 ace_kshell         kshell_enter
+
+# Added for the sbase tools of tasks 3.3.12-3.3.36 (doc/modules/apps/coreutils.md)
+strtoll
+strnlen
+strcasecmp
+strncasecmp
+fnmatch
+fstat              proc_fstat      # file_stat: terminals S_IFCHR, pipes S_IFIFO
+fmemopen           proc_fmemopen   # "r"/"rb" only; reads a copy of the buffer through an fd
+clock_settime      proc_clock_settime  # sets the system clock and the DS1307
+sysconf            proc_sysconf    # _SC_ARG_MAX, _SC_OPEN_MAX; others EINVAL
+getpwnam           proc_getpwnam   # NULL: no user names
+getgrnam           proc_getgrnam
+
+# wchar.h, wctype.h: for musl's regex, compiled into grep and sed (sbase-port/musl)
+mbtowc
+wctype
+iswctype
+iswalnum
+iswlower
+iswupper
+towlower
+towupper

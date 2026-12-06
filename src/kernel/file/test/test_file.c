@@ -1,5 +1,5 @@
 // Host unit tests for open files: the core (holders, dispatch), the VFS
-// kind and the directory kind, on the host's own files. Run with `make test` in src/.
+// kind, the directory kind and the memory kind, on the host's own files. Run with `make test` in src/.
 #define _POSIX_C_SOURCE 200809L   // mkstemp, fcntl
 #include <assert.h>
 #include <errno.h>
@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "file_own.h"
@@ -96,6 +97,47 @@ static void test_directory(void)
     assert(file_close(f) == 0);
 }
 
+static void test_stat(void)
+{
+    file_t *f;
+    struct stat st;
+    assert(file_open_path(path, O_RDWR | O_TRUNC, 0, &f) == 0);
+    assert(file_write(f, "abc", 3) == 3);
+    assert(file_stat(f, &st) == 0);
+    assert(S_ISREG(st.st_mode) && st.st_size == 3);
+    assert(file_close(f) == 0);
+    assert(file_open_dir("/tmp", &f) == 0);
+    assert(file_stat(f, &st) == 0 && S_ISDIR(st.st_mode));
+    assert(file_close(f) == 0);
+}
+
+static void test_memory(void)
+{
+    char text[] = "one\ntwo";
+    file_t *f;
+    assert(file_open_mem(text, sizeof text - 1, &f) == 0);
+    text[0] = 'X';                                       // a copy: not seen
+    char buf[16] = "";
+    assert(file_read(f, buf, 4) == 4 && memcmp(buf, "one\n", 4) == 0);
+    assert(file_read(f, buf, sizeof buf) == 3 && memcmp(buf, "two", 3) == 0);
+    assert(file_read(f, buf, sizeof buf) == 0);          // end of file
+    assert(file_write(f, "x", 1) == -EBADF);
+    assert(file_lseek(f, 1, SEEK_SET) == 1);
+    assert(file_read(f, buf, 2) == 2 && memcmp(buf, "ne", 2) == 0);
+    assert(file_lseek(f, -1, SEEK_END) == 6);
+    assert(file_lseek(f, 1, SEEK_END) == -EINVAL);       // past the end
+    assert(file_lseek(f, -8, SEEK_CUR) == -EINVAL);      // before the start
+    assert(file_lseek(f, 0, 99) == -EINVAL);
+    struct stat st;
+    assert(file_stat(f, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 7);
+    assert(!file_is_tty(f) && file_dir_path(f) == NULL);
+    assert(file_close(f) == 0);
+
+    assert(file_open_mem("", 0, &f) == 0);               // empty: at once EOF
+    assert(file_read(f, buf, sizeof buf) == 0);
+    assert(file_close(f) == 0);
+}
+
 int main(void)
 {
     int fd = mkstemp(path);
@@ -107,6 +149,8 @@ int main(void)
     test_last_holder_closes();
     test_close_error_returned();
     test_directory();
+    test_stat();
+    test_memory();
     unlink(path);
     puts("file tests passed");
     return 0;

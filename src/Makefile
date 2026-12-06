@@ -137,9 +137,9 @@ test:
 	cc $(HOST_CFLAGS) -I kernel -o $(HOST_BUILD)/test_path \
 	    kernel/lib/test/test_path.c kernel/lib/path.c
 	$(HOST_BUILD)/test_path
-	cc $(HOST_CFLAGS) -I kernel -I kernel/file -o $(HOST_BUILD)/test_file \
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I kernel -I kernel/file -o $(HOST_BUILD)/test_file \
 	    kernel/file/test/test_file.c kernel/file/file.c kernel/file/file_vfs.c \
-	    kernel/file/file_dir.c
+	    kernel/file/file_dir.c kernel/file/file_mem.c
 	$(HOST_BUILD)/test_file
 	cc $(HOST_CFLAGS) -I kernel -I kernel/file -o $(HOST_BUILD)/test_pipe_buf \
 	    kernel/file/test/test_pipe_buf.c kernel/file/pipe_buf.c

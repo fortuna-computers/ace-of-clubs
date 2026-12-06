@@ -93,7 +93,7 @@ Apply these to all code Claude writes. If a request pulls against one, say so.
 
 ## Git
 - Always commit and push to the working branch after each piece of work — no need to ask.
-- Never commit broken code: tests must pass first.
+- Never commit broken code: tests must pass first. A doc-only commit needs no test run.
 - Opening PRs and merging require my OK.
 - Branching strategy is per project (set in the project's CLAUDE.md). Small projects may start
   committing straight to master and move to a branch/PR-per-feature flow later.

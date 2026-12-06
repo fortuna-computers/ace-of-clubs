@@ -55,6 +55,7 @@ Boot: during early development the computer boots to kshell on the serial termin
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
 | [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/rom/lua`). |
 | [coreutils](modules/apps/coreutils.md) | Small tools ported from sbase; ABI audit. |
+| [vi](modules/apps/vi.md) | Text editor: neatvi (`/rom/vi`). |
 
 ## Open questions (cross-cutting)
 

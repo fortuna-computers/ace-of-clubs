@@ -39,6 +39,10 @@ set(program_ldflags -shared -nostdlib -nostartfiles -e main -Wl,--gc-sections -W
 # writes the size into the ELF file's PT_GNU_STACK header for the loader.
 set(program_stack_size_lua 65536)
 set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
+set(program_stack_size_vi 32768)
+# Extra compiler flags per program. neatvi (src/rom/vi/, upstream with a few
+# marked patches) warns under -Wextra, as sbase does: warnings off.
+set(program_cflags_vi -w)
 # sbase tree walks recurse once per directory level. A path has at most 255
 # bytes, so at most ~126 levels; sized for that (measured per level: ls -R
 # 530 B, cp -r 1.2 KB, rm -r 240 B, plus ~4 KB base). In PSRAM.
@@ -77,7 +81,7 @@ function(rom_program name out_var)
     endif()
     add_custom_command(OUTPUT "${out}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${program_dir}"
-        COMMAND "${CMAKE_C_COMPILER}" ${program_cflags} ${ldflags}
+        COMMAND "${CMAKE_C_COMPILER}" ${program_cflags} ${program_cflags_${base}} ${ldflags}
                 -o "${out}.debug" ${sources} "${program_rodata_c}" "${program_libgcc}"
         COMMAND "${cross_prefix}strip" --strip-unneeded -o "${out}" "${out}.debug"
         COMMAND ${CMAKE_COMMAND} -D "NM=${cross_prefix}nm" -D "ELF=${out}" -D "NAME=${base}"

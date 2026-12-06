@@ -6,6 +6,7 @@
 #include "freertos/task.h"
 #include "soc/uart_pins.h"
 #include "tty_backend.h"
+#include "tty_report.h"
 
 #define UART_PORT       UART_NUM_0
 #define UART_BAUD       115200
@@ -13,6 +14,7 @@
 #define RX_CHUNK        64
 #define RX_TASK_STACK   3072
 #define RX_TASK_PRIO    5   // above app tasks (1), so typing feels instant
+#define ESCAPE_WAIT     pdMS_TO_TICKS(20)   // for the rest of an escape sequence
 
 static const char *TAG = "tty_uart";
 
@@ -43,6 +45,15 @@ static void rx_task(void *arg)
             int m = uart_read_bytes(UART_PORT, buf + 1, more, 0);
             if (m > 0)
                 n += m;
+        }
+        // An escape sequence (a key, a size report) is a few bytes sent at
+        // once; a chunk cut in the middle of one waits briefly for the rest,
+        // so the TTY sees it whole. A bare Esc key costs this wait.
+        while (n < RX_CHUNK && tty_report_incomplete(buf, (size_t)n)) {
+            int m = uart_read_bytes(UART_PORT, buf + n, 1, ESCAPE_WAIT);
+            if (m <= 0)
+                break;
+            n += m;
         }
         tty_input(buf, n);
     }

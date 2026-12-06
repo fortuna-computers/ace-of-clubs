@@ -70,6 +70,11 @@ off_t file_lseek(file_t *f, off_t offset, int whence);
 // size. Fields a kind does not know are 0. Returns 0 or -errno.
 int file_stat(file_t *f, struct stat *st);
 
+// Cut or extend (with zeros) a file to length bytes, like ftruncate(); the
+// position stays. Only VFS files can: others give -EINVAL, as does a
+// negative length. Returns 0 or -errno.
+int file_truncate(file_t *f, off_t length);
+
 // Whether f is a terminal.
 bool file_is_tty(const file_t *f);
 

@@ -7,6 +7,7 @@
 #include "tty_escape.h"
 #include "tty_ldisc.h"
 #include "tty_queue.h"
+#include "tty_report.h"
 
 // A fake TTY: echo goes to a string, delivered input to a real queue.
 static char echoed[4096];
@@ -239,6 +240,16 @@ static void test_raw_mode_passes_everything(void)
     CHECK_STR(echoed, "a\x7f\x1b[A\r");
 }
 
+static void test_raw_mode_crnl_turns_enter_into_newline(void)
+{
+    setup();
+    tty_ldisc_set_mode(&ld, false, true);
+    tty_ldisc_set_crnl(&ld, true);
+    type("a\rb\n");
+    CHECK_STR(queued(), "a\nb\n");
+    CHECK_STR(echoed, "a\r\nb\n");
+}
+
 static void test_leaving_canonical_delivers_partial_line(void)
 {
     setup();
@@ -432,6 +443,62 @@ static void test_escape_stops_before_a_byte_that_does_not_fit(void)
     CHECK_STR(out, "\\x1b");
 }
 
+static size_t size_of(const char *bytes, unsigned *rows, unsigned *cols)
+{
+    *rows = *cols = 0;
+    return tty_report_size(bytes, strlen(bytes), rows, cols);
+}
+
+static void test_size_report_is_parsed(void)
+{
+    unsigned r, c;
+    assert(size_of("\x1b[8;32;87t", &r, &c) == 10);
+    assert(r == 32 && c == 87);
+    assert(size_of("\x1b[8;24;80tls\r", &r, &c) == 10);   // typed bytes after it
+    assert(r == 24 && c == 80);
+}
+
+static void test_size_report_needs_the_whole_form(void)
+{
+    unsigned r, c;
+    assert(size_of("\x1b[8;32;87", &r, &c) == 0);    // cut short
+    assert(size_of("\x1b[8;32t", &r, &c) == 0);      // one number
+    assert(size_of("\x1b[4;32;87t", &r, &c) == 0);   // pixel size report
+    assert(size_of("\x1b[A", &r, &c) == 0);          // a key
+    assert(size_of("\x1b[8;;87t", &r, &c) == 0);
+    assert(size_of("\x1b[8;123456;87t", &r, &c) == 0);
+    assert(size_of("x\x1b[8;32;87t", &r, &c) == 0);  // only at the start
+    assert(r == 0 && c == 0);
+}
+
+static void test_size_report_of_zero_is_skipped_but_unused(void)
+{
+    unsigned r, c;
+    assert(size_of("\x1b[8;0;80t", &r, &c) == 9);
+    assert(r == 0 && c == 0);
+}
+
+static bool incomplete(const char *bytes)
+{
+    return tty_report_incomplete(bytes, strlen(bytes));
+}
+
+static void test_incomplete_escape_sequences(void)
+{
+    assert(!incomplete(""));
+    assert(!incomplete("abc"));
+    assert(incomplete("\x1b"));
+    assert(incomplete("ab\x1b["));
+    assert(incomplete("\x1b[8;32;8"));
+    assert(incomplete("\x1bO"));
+    assert(!incomplete("\x1b[8;32;87t"));
+    assert(!incomplete("\x1b[A"));
+    assert(!incomplete("\x1bOP"));      // F1
+    assert(!incomplete("\x1bx"));       // Alt+x
+    assert(!incomplete("\x1b[Ax"));
+    assert(incomplete("\x1b[A\x1b["));  // the last one counts
+}
+
 int main(void)
 {
     test_line_is_held_until_enter();
@@ -451,6 +518,7 @@ int main(void)
     test_full_line_rings_the_bell();
     test_no_echo_still_edits();
     test_raw_mode_passes_everything();
+    test_raw_mode_crnl_turns_enter_into_newline();
     test_leaving_canonical_delivers_partial_line();
     test_full_queue_drops_line_and_rings();
     test_queue_get_stops_after_newline();
@@ -470,6 +538,10 @@ int main(void)
     test_escape_shows_control_bytes();
     test_escape_keeps_nul_bytes();
     test_escape_stops_before_a_byte_that_does_not_fit();
+    test_size_report_is_parsed();
+    test_size_report_needs_the_whole_form();
+    test_size_report_of_zero_is_skipped_but_unused();
+    test_incomplete_escape_sequences();
     printf("tty: all tests passed\n");
     return 0;
 }

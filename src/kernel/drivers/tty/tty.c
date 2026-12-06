@@ -1,6 +1,7 @@
 #include "drivers/tty.h"
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -12,6 +13,7 @@
 #include "tty_escape.h"
 #include "tty_ldisc.h"
 #include "tty_queue.h"
+#include "tty_report.h"
 
 static const char *TAG = "tty";
 
@@ -42,6 +44,13 @@ static tty_t *shown;
 static EventGroupHandle_t shown_bits;
 static SemaphoreHandle_t show_lock;   // one tty_show at a time
 static tty_interrupt_handler_t interrupt_handler;
+
+// The terminal's size, from its last size report (tty_report.h). All TTYs
+// share the one terminal on the UART, so they share its size. One word
+// (rows << 16 | cols), so readers never see half of an update.
+#define DEFAULT_ROWS 24
+#define DEFAULT_COLS 80
+static volatile uint32_t terminal_size = (DEFAULT_ROWS << 16) | DEFAULT_COLS;
 
 #define MIRROR_CHUNK 64   // input bytes per log line
 #define WRITE_CHUNK  128  // output bytes per backend write
@@ -172,6 +181,10 @@ esp_err_t tty_init(void)
     xEventGroupSetBits(shown_bits, 1u << TTY_UART);
     initialized = true;
     esp_err_t err = tty_uart_start();
+    // Terminals that know the question answer with a size report;
+    // the graphics card also sends one on its own when it starts.
+    if (err == ESP_OK)
+        tty_write(&ttys[TTY_UART], TTY_SIZE_QUERY, strlen(TTY_SIZE_QUERY));
 #if CONFIG_TTY_USB_INPUT
     // A debug aid: the UART terminal keeps working without it.
     if (err == ESP_OK)
@@ -218,11 +231,31 @@ static tty_t *lock_shown(void)
     }
 }
 
+// A size report at bytes[0] is the terminal talking, not the user typing:
+// keep the size and return the report's length so it is skipped.
+static size_t take_size_report(const tty_t *tty, const char *bytes, size_t len)
+{
+    unsigned rows = 0, cols = 0;
+    size_t n = tty_report_size(bytes, len, &rows, &cols);
+    if (n > 0 && rows > 0) {
+        terminal_size = ((uint32_t)rows << 16) | cols;
+        ESP_LOGI(TAG, "tty%d: terminal size %ux%u (rows x columns)", tty->number, rows, cols);
+    } else if (n > 0) {
+        ESP_LOGW(TAG, "tty%d: size report with no usable size, ignored", tty->number);
+    }
+    return n;
+}
+
 void tty_input(const char *bytes, size_t len)
 {
     tty_t *tty = lock_shown();
     mirror_input(tty, bytes, len);
     for (size_t i = 0; i < len; i++) {
+        size_t report = take_size_report(tty, bytes + i, len - i);
+        if (report > 0) {
+            i += report - 1;
+            continue;
+        }
         tty_ldisc_input(&tty->ldisc, bytes[i]);
         int pgid = tty->interrupted;
         if (pgid != 0) {
@@ -329,15 +362,25 @@ bool tty_wait_shown(tty_t *tty, TickType_t timeout)
     return (xEventGroupWaitBits(shown_bits, bit, pdFALSE, pdTRUE, timeout) & bit) != 0;
 }
 
+// Ctrl-C interrupts only with a foreground group and TTY_SIGNALS on; the
+// caller holds tty->lock.
+static void update_interrupt(tty_t *tty)
+{
+    tty_ldisc_set_interrupt(&tty->ldisc,
+                            tty->foreground != 0 && (tty->mode & TTY_SIGNALS));
+}
+
 esp_err_t tty_set_mode(tty_t *tty, unsigned mode)
 {
-    if (mode & ~(TTY_CANONICAL | TTY_ECHO)) {
+    if (mode & ~(TTY_CANONICAL | TTY_ECHO | TTY_SIGNALS | TTY_CRNL)) {
         ESP_LOGE(TAG, "tty%d: unknown mode flags 0x%x", tty->number, mode);
         return ESP_ERR_INVALID_ARG;
     }
     xSemaphoreTake(tty->lock, portMAX_DELAY);
     tty->mode = mode;
     tty_ldisc_set_mode(&tty->ldisc, mode & TTY_CANONICAL, mode & TTY_ECHO);
+    tty_ldisc_set_crnl(&tty->ldisc, mode & TTY_CRNL);
+    update_interrupt(tty);
     xSemaphoreGive(tty->lock);
     return ESP_OK;
 }
@@ -370,8 +413,16 @@ void tty_set_foreground(tty_t *tty, int pgid)
 {
     xSemaphoreTake(tty->lock, portMAX_DELAY);
     tty->foreground = pgid;
-    tty_ldisc_set_interrupt(&tty->ldisc, pgid != 0);
+    update_interrupt(tty);
     xSemaphoreGive(tty->lock);
+}
+
+void tty_get_size(const tty_t *tty, unsigned *rows, unsigned *cols)
+{
+    (void)tty;   // one terminal for now: every TTY has its size
+    uint32_t size = terminal_size;
+    *rows = size >> 16;
+    *cols = size & 0xffff;
 }
 
 int tty_get_foreground(tty_t *tty)

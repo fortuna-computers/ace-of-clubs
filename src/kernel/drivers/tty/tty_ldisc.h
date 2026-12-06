@@ -32,6 +32,7 @@ typedef struct {
     bool canonical;
     bool echo;
     bool interrupt;                // Ctrl-C calls ops.interrupt, in any mode
+    bool crnl;                     // raw mode: '\r' is delivered as '\n'
     char line[TTY_LINE_MAX + 1];   // room for the final '\n'
     size_t line_len;
     tty_escape_t escape;
@@ -48,6 +49,11 @@ void tty_ldisc_set_mode(tty_ldisc_t *ld, bool canonical, bool echo);
 // calls ops.interrupt, in canonical and raw mode alike. Off (the start),
 // it is an ordinary byte: passed on in raw mode, ignored in canonical mode.
 void tty_ldisc_set_interrupt(tty_ldisc_t *ld, bool on);
+
+// With crnl on, raw mode delivers a typed '\r' (Enter) as '\n' and echoes
+// it as "\r\n", like termios ICRNL. Off (the start), '\r' passes as it is.
+// Canonical mode ends lines on either, whatever the setting.
+void tty_ldisc_set_crnl(tty_ldisc_t *ld, bool on);
 
 // Process one byte typed on the terminal. In canonical mode Ctrl-D hands
 // the half-typed line to readers without a '\n' (nothing is echoed); on an

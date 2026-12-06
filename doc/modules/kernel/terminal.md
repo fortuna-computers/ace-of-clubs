@@ -21,6 +21,10 @@ Three layers:
 
 **Debug USB input** (`CONFIG_TTY_USB_INPUT`, on by default): bytes received on the debug console (native USB-Serial-JTAG) go to tty0 through `tty_input()`, as if typed on the UART. With the mirror on, the replies come back on the same port, so kshell can be driven from the host for automated testing, e.g. `stty -F PORT raw -echo; cat PORT > log &; printf 'ls\r' > PORT`. `src/tools/kshell-drive.sh "ls" "ps"` does this and prints the mirror lines. It lives in `tty_usb_input.c`; it installs the USB-Serial-JTAG driver and switches the console (logs, printf) to it (`usb_serial_jtag_vfs_use_driver`). A debug aid: if it fails to start, the UART terminal still works. Checked on the board.
 
+**Window size** (task 3.3.37). The terminal's size lives in `tty.c` as one word (rows << 16 | cols), shared by all TTYs since they share the one terminal; 24x80 until told. `tty_input` takes size reports (`ESC [ 8 ; rows ; cols t`, parsed by the pure `tty_report.c`) out of the input before the line discipline, in every mode, and logs the new size. `tty_init` asks with `ESC [ 18 t`; the graphics card also reports on its own (see its `doc/modules/terminal.md`). The UART RX task, when a chunk ends inside an escape sequence (`tty_report_incomplete`), waits up to 20 ms for the rest, so a report or a key sequence reaches the TTY whole; a bare Esc costs that wait. Programs read the size with `ioctl(TIOCGWINSZ)` (`proc_termios.c`). No SIGWINCH.
+
+**Programs' terminal modes** (termios, `proc_termios.c`): `ICANON` → `TTY_CANONICAL`, `ECHO` → `TTY_ECHO`, `ISIG` → `TTY_SIGNALS` (off: Ctrl-C is a plain byte even with a foreground group), `ICRNL` → `TTY_CRNL` (raw mode delivers Enter's `\r` as `\n`, echoed `\r\n`; provisional, OPEN_QUESTIONS), `VMIN`/`VTIME` → `tty_set_timing`. All four flags are in `TTY_DEFAULT_MODE`; kshell's editor uses mode 0.
+
 Not in the TTY: ANSI escape interpretation (the terminal emulator at the far end does it), job control and signals beyond Ctrl-C, keyboard/mouse in GUI or games mode.
 
 Tests: `make test` in `src/` runs the line discipline and queue tests on the host.

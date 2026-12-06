@@ -91,6 +91,7 @@ ssize_t proc_write(int fd, const void *buf, size_t len);
 off_t proc_lseek(int fd, off_t offset, int whence);
 int proc_isatty(int fd);
 int proc_fstat(int fd, struct stat *st);
+int proc_ftruncate(int fd, off_t length);
 int proc_pipe(int fds[2]);
 int proc_libc_chdir(const char *path);
 char *proc_libc_getcwd(char *buf, size_t size);
@@ -142,6 +143,7 @@ tty_t *proc_tty_at(int fd, const char *call);   // the terminal at fd; NULL with
 struct termios;
 int proc_tcgetattr(int fd, struct termios *t);
 int proc_tcsetattr(int fd, int action, const struct termios *t);
+int proc_ioctl(int fd, unsigned long request, ...);   // TIOCGWINSZ only
 
 // The environment (proc_libc.c), the calling process's own.
 char *proc_getenv(const char *name);

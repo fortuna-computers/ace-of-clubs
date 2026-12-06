@@ -1,8 +1,8 @@
 // Terminal control for programs: a subset of POSIX termios (the toolchain's
-// <termios.h> has no definitions). The kernel honors only ICANON, ECHO and
-// VMIN/VTIME; everything else is accepted and ignored. Ctrl-C is not an
-// ISIG matter here: it follows the foreground process group (tcsetpgrp).
-// See manual/FEATURES.md.
+// <termios.h> has no definitions). The kernel honors only ICRNL, ISIG,
+// ICANON, ECHO and VMIN/VTIME; everything else is accepted and ignored. With ISIG
+// on (the default), Ctrl-C stops the foreground process group (tcsetpgrp);
+// off, it is an ordinary byte. See manual/FEATURES.md.
 #pragma once
 
 typedef unsigned tcflag_t;
@@ -11,8 +11,11 @@ typedef unsigned speed_t;
 
 #define NCCS 12
 
+// c_iflag
+#define ICRNL  0x100  // Enter (\r) reads as \n; on by default
+
 // c_lflag
-#define ISIG   0x01   // reported set, ignored
+#define ISIG   0x01   // Ctrl-C stops the foreground group
 #define ICANON 0x02   // line mode: edit a line, read() returns it whole
 #define ECHO   0x08   // echo typed characters
 
@@ -29,7 +32,7 @@ typedef unsigned speed_t;
 #define TCSAFLUSH 2
 
 struct termios {
-    tcflag_t c_iflag, c_oflag, c_cflag, c_lflag;   // only c_lflag is used
+    tcflag_t c_iflag, c_oflag, c_cflag, c_lflag;   // only c_iflag and c_lflag are used
     cc_t c_cc[NCCS];
 };
 

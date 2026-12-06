@@ -15,6 +15,7 @@ typedef struct {
     off_t (*lseek)(file_t *f, off_t offset, int whence);
     int (*close)(file_t *f);
     int (*stat)(file_t *f, struct stat *st);   // 0 or -errno
+    int (*truncate)(file_t *f, off_t length);  // 0 or -errno; NULL: -EINVAL
     bool tty;
 } file_ops_t;
 

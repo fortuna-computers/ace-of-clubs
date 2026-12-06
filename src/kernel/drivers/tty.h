@@ -24,7 +24,9 @@
 // Mode flags for tty_set_mode().
 #define TTY_CANONICAL (1u << 0)   // line editing; read() returns whole lines
 #define TTY_ECHO      (1u << 1)   // echo typed input back to the terminal
-#define TTY_DEFAULT_MODE (TTY_CANONICAL | TTY_ECHO)
+#define TTY_SIGNALS   (1u << 2)   // Ctrl-C stops the foreground group (termios ISIG)
+#define TTY_CRNL      (1u << 3)   // raw mode: Enter (\r) reaches readers as \n (ICRNL)
+#define TTY_DEFAULT_MODE (TTY_CANONICAL | TTY_ECHO | TTY_SIGNALS | TTY_CRNL)
 
 typedef struct tty tty_t;
 
@@ -75,17 +77,23 @@ unsigned tty_get_mode(const tty_t *tty);
 void tty_set_timing(tty_t *tty, unsigned vmin, unsigned vtime);
 void tty_get_timing(const tty_t *tty, unsigned *vmin, unsigned *vtime);
 
+// The terminal's size in character cells. Taken from the size reports the
+// terminal sends (ESC [ 8 ; rows ; cols t), which never reach readers; the
+// TTY asks for one at boot (ESC [ 18 t). 24 x 80 until a report arrives.
+void tty_get_size(const tty_t *tty, unsigned *rows, unsigned *cols);
+
 // Ctrl-C. The TTY knows which processes are in the foreground (the ones
 // the user is typing to) only as a process group number; what stopping
 // them means is up to the interrupt handler, which the process module
 // installs at boot.
 //
-// While a foreground group is set, Ctrl-C (in any mode) echoes "^C", drops
-// the half-typed line and any unread input, and calls the handler with
-// that group from the TTY's input task. The handler may block (that input
-// waits meanwhile) but must not call back into this TTY. With no
-// foreground group (0, the start), Ctrl-C is an ordinary byte: passed on
-// in raw mode, ignored in canonical mode.
+// While a foreground group is set and the mode has TTY_SIGNALS, Ctrl-C
+// (canonical or raw) echoes "^C", drops the half-typed line and any unread
+// input, and calls the handler with that group from the TTY's input task.
+// The handler may block (that input waits meanwhile) but must not call back
+// into this TTY. With no foreground group (0, the start) or TTY_SIGNALS off,
+// Ctrl-C is an ordinary byte: passed on in raw mode, ignored in canonical
+// mode.
 typedef void (*tty_interrupt_handler_t)(int pgid);
 
 // Set the handler for every TTY; NULL: Ctrl-C only echoes and drops input.

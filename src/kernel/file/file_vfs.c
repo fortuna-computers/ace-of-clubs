@@ -34,9 +34,14 @@ static int vfs_stat(file_t *f, struct stat *st)
     return fstat(f->u.fd, st) < 0 ? -errno : 0;
 }
 
+static int vfs_truncate(file_t *f, off_t length)
+{
+    return ftruncate(f->u.fd, length) < 0 ? -errno : 0;
+}
+
 static const file_ops_t vfs_ops = {
     .read = vfs_read, .write = vfs_write, .lseek = vfs_lseek, .close = vfs_close,
-    .stat = vfs_stat,
+    .stat = vfs_stat, .truncate = vfs_truncate,
 };
 
 int file_open_path(const char *path, int flags, mode_t mode, file_t **out)

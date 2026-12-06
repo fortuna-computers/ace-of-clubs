@@ -190,6 +190,16 @@ int proc_fstat(int fd, struct stat *st)
     return 0;
 }
 
+int proc_ftruncate(int fd, off_t length)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "ftruncate", &err);
+    if (f == NULL)
+        return fail(err);
+    err = file_truncate(f, length);
+    return err != 0 ? fail(err) : 0;
+}
+
 int proc_isatty(int fd)
 {
     int err;

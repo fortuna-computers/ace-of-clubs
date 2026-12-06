@@ -1,6 +1,7 @@
 // Open files: holders and dispatch to each kind. See file.h.
 #include "file_own.h"
 
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -45,6 +46,13 @@ int file_stat(file_t *f, struct stat *st)
 {
     memset(st, 0, sizeof *st);
     return f->ops->stat(f, st);
+}
+
+int file_truncate(file_t *f, off_t length)
+{
+    if (length < 0)
+        return -EINVAL;
+    return f->ops->truncate ? f->ops->truncate(f, length) : -EINVAL;
 }
 
 bool file_is_tty(const file_t *f)

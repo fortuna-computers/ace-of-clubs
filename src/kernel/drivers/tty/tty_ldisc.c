@@ -162,6 +162,11 @@ void tty_ldisc_set_interrupt(tty_ldisc_t *ld, bool on)
     ld->interrupt = on;
 }
 
+void tty_ldisc_set_crnl(tty_ldisc_t *ld, bool on)
+{
+    ld->crnl = on;
+}
+
 void tty_ldisc_input(tty_ldisc_t *ld, char c)
 {
     if (ld->interrupt && c == KEY_INTERRUPT) {
@@ -170,6 +175,9 @@ void tty_ldisc_input(tty_ldisc_t *ld, char c)
     }
     if (ld->canonical) {
         canonical_input(ld, c);
+    } else if (ld->crnl && c == '\r') {
+        echo(ld, NEWLINE, strlen(NEWLINE));
+        deliver(ld, "\n", 1, false);
     } else {
         echo(ld, &c, 1);
         deliver(ld, &c, 1, false);

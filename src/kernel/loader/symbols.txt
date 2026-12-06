@@ -154,6 +154,8 @@ tcsetpgrp          proc_tcsetpgrp
 tcgetpgrp          proc_tcgetpgrp
 tcgetattr          proc_tcgetattr
 tcsetattr          proc_tcsetattr
+ioctl              proc_ioctl
+ftruncate          proc_ftruncate
 
 # sys/stat.h
 stat               proc_stat

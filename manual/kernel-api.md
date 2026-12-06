@@ -77,7 +77,9 @@ consoles.
 | `TTY_COUNT` | 2 | Number of TTYs |
 | `TTY_CANONICAL` | bit 0 | Line editing; reads return whole lines |
 | `TTY_ECHO` | bit 1 | Echo typed input |
-| `TTY_DEFAULT_MODE` | both | Mode at start |
+| `TTY_SIGNALS` | bit 2 | Ctrl-C stops the foreground group (termios `ISIG`) |
+| `TTY_CRNL` | bit 3 | Raw mode: Enter (`\r`) reaches readers as `\n`, echoed `\r\n` (termios `ICRNL`) |
+| `TTY_DEFAULT_MODE` | all four | Mode at start |
 | `TTY_TIMEOUT` | -1 | `tty_read` timed out |
 
 **Types:** `tty_t` (opaque); `tty_interrupt_handler_t` = `void (*)(int pgid)`.
@@ -121,16 +123,24 @@ How a program's read behaves outside canonical mode (termios `VMIN`/`VTIME`, `vt
 Set or read the `TTY_*` flags. Leaving canonical mode hands a half-typed
 line to readers as is. `ESP_ERR_INVALID_ARG` on unknown flags.
 
+**`void tty_get_size(const tty_t *tty, unsigned *rows, unsigned *cols)`**
+The terminal's size in character cells, 24 x 80 until the terminal reports
+one. Size reports (`ESC [ 8 ; rows ; cols t`) are taken out of the input in
+every mode and never reach readers; `tty_init` asks for one (`ESC [ 18 t`),
+and the graphics card also sends one on its own at start, on its return to
+terminal mode and after a font or resolution change. All TTYs share the one
+terminal's size.
+
 **`void tty_set_interrupt_handler(tty_interrupt_handler_t handler)`**
 What Ctrl-C calls, for every TTY (proc installs it). NULL: Ctrl-C only
 echoes and drops input.
 
 **`void tty_set_foreground(tty_t *tty, int pgid)`** /
 **`int tty_get_foreground(tty_t *tty)`**
-The foreground process group, 0 for none. With a group set, Ctrl-C (any
-mode) echoes `^C`, drops the half-typed line and unread input, and calls the
+The foreground process group, 0 for none. With a group set and
+`TTY_SIGNALS` in the mode, Ctrl-C (any mode) echoes `^C`, drops the half-typed line and unread input, and calls the
 handler with the group from the TTY's input task (the handler may block but
-must not call back into this TTY). With none, Ctrl-C is an ordinary byte
+must not call back into this TTY). With none, or `TTY_SIGNALS` off, Ctrl-C is an ordinary byte
 (passed on in raw mode, ignored in canonical mode).
 
 ---
@@ -368,6 +378,11 @@ Like `lseek()`. New position, or `-errno` (`-ESPIPE` on a terminal or pipe).
 What `fstat()` gives: a VFS file's own, a directory's path's; a terminal
 `S_IFCHR`, a pipe `S_IFIFO` (size 0), a memory file `S_IFREG` with its
 size. Fields a kind doesn't know are 0. 0 or `-errno`.
+
+**`int file_truncate(file_t *f, off_t length)`**
+Cut or extend (with zeros) a file to `length` bytes, like `ftruncate()`;
+the position stays. Only VFS files can; others, and a negative length,
+give `-EINVAL`. 0 or `-errno`.
 
 **`bool file_is_tty(const file_t *f)`** / **`tty_t *file_tty(const file_t *f)`**
 Whether `f` is a terminal / its TTY (NULL if not one).

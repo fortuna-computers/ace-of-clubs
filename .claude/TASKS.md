@@ -6,7 +6,7 @@ The roadmap: milestones in a rough logical order. `→ needs` marks a dependency
 Suggested path: `1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9`. 10 and 11 fit anywhere (11 waits for the audio kit); 13 follows 3.
 kshell is frozen (DECISIONS 2026-12-05): bug fixes and only the small hooks other tasks need; anything that would grow it goes to the shell (3).
 Track B (hardware) runs in parallel; B1 must settle before 9.0 takes the VSync pin.
-Decisions that need a full interview when reached: **6.3** (IPC) and **9.0.3** (GUI IPC).
+Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 
 ## Track A: software
 
@@ -23,7 +23,6 @@ Decisions that need a full interview when reached: **6.3** (IPC) and **9.0.3** (
 - [ ] 5.2 Later: Lua bindings for gpu, audio, i2c (→ needs 9.0, 10, 11).
 
 ### 6. Processes, part 2 → needs 2
-- [ ] 6.3 IPC beyond pipes and signals: POSIX message queues as fds, named in `/mq`, a `mq` command and Lua `posix.mq_*` (interface decided 2026-12-06, DECISIONS; plan in `.claude/modules/kernel/ipc.md`). 9.0.3 builds on it.
 - [ ] 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3).
 
 ### 7. Config storage → needed by 8 and 9.5
@@ -32,7 +31,7 @@ Decisions that need a full interview when reached: **6.3** (IPC) and **9.0.3** (
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
 Step 1, getting online:
-- [ ] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops.
+- [ ] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops. Plan and `ace_wifi_*` interface: `networking.md` (decided 2026-12-06). Needs neither 6.4 nor 7.
 - [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`.
 - [ ] 8.2 `wifi` command: scan, set network and password, status, off (terminal; GUI version in 9.3).
 - [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test.

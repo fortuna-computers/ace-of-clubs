@@ -13,6 +13,26 @@ Notes for the design:
 - Wi-Fi + lwIP take roughly 50-100 KB of internal RAM (not PSRAM); measure when 8.1 lands.
 - mbedTLS ships with ESP-IDF: TLS (8.11) needs no new dependency, but it costs memory.
 
+## Plan for 8.1 (Wi-Fi), decided 2026-12-06
+
+Decisions: DECISIONS "Wi-Fi in the kernel (8.1)". Not started.
+
+Kernel, `kernel/net/` + `kernel/net.h`:
+- `net_init()` from `main.c` after the file systems: `nvs_flash_init`, default event loop, `esp_netif` station, `esp_wifi_init` (driver storage FLASH), hostname `ace-of-clubs`. If the `ace`/`wifi_on` flag is set (or missing) and the driver holds a network, start and connect. Boot never waits for the link.
+- One event handler drives a small state machine (OFF, IDLE, CONNECTING, CONNECTED): `STA_DISCONNECTED` records the reason (`wrong password`, `network not found`, ...) and schedules a retry with an `esp_timer` (1, 2, 4… 60 s); an auth failure stops retries. `IP_EVENT_STA_GOT_IP` resets the backoff. State behind one mutex; `net_wifi_status()` copies it out.
+- DNS servers come from DHCP (lwIP does it); nothing to add until `getaddrinfo` (8.8).
+- Log state changes on the debug console (`ESP_LOGI` tag `net`).
+
+Programs:
+- `sdk/include/ace/wifi.h` (types `ace_wifi_state_t`, `ace_wifi_status_t`, `ace_wifi_ap_t`), wrappers in the kernel, names in `sdk/symbols.txt`.
+- Lua `ace` module: `ace.wifi_connect`, `wifi_on`, `wifi_off`, `wifi_forget`, `wifi_scan`, `wifi_status` (same conventions as the rest of `ace`).
+- Test program `/rom/tests/wifitest` (scan, status, on/off, bad-argument checks; connect only with an SSID given on the command line, so the battery doesn't need a password), and `test/board/wifi.t`.
+
+Claude's low-level choices (say so if you disagree):
+- Power save off (`WIFI_PS_NONE`): the ESP-IDF default (`MIN_MODEM`) adds 100+ ms to incoming packets, bad for telnet/ssh; the board isn't on battery.
+- Country left at the driver's default (world-safe channels 1–11; 12–13 found through the AP's beacon).
+- Measure internal RAM before/after; only if it's tight, try `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` (buffers in PSRAM).
+
 ## Open questions
 
 - [x] API for programs (8.8): BSD sockets, a socket fd is a file kind (DECISIONS 2026-12-06). Open at the task: exact call list, header source, socket limits.

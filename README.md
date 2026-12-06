@@ -11,4 +11,3 @@ A homemade computer based on an ESP32-S3: the first of a series, each named afte
 | `test/board/` | The board test battery: drives the real board over its serial terminal (`make board-test`). |
 | `doc/` | Human documentation: feature list, kernel API, programming guide, kernel internals. |
 | `schematic/` | The main board's KiCad schematic (`schematic.pdf` is its printout). |
-| `.claude/` | Working notes for Claude Code: status, roadmap, decisions, design and module notes. |

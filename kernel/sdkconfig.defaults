@@ -66,3 +66,8 @@ CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES=2
 CONFIG_LWIP_MAX_SOCKETS=16
 # Counts the bytes waiting on a socket: ioctl FIONREAD needs it.
 CONFIG_LWIP_SO_RCVBUF=y
+
+# NTP (task 8.3): one server; the random wait before the first request
+# (RFC 4330 asks for minutes) kept short so `ntp sync` answers quickly.
+CONFIG_LWIP_SNTP_MAX_SERVERS=1
+CONFIG_LWIP_SNTP_MAXIMUM_STARTUP_DELAY=500

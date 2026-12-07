@@ -58,7 +58,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | **Step 2** | | |
 | 8.4 netutils, our own: `nc` (netcat) and `host` (DNS lookup). `ifconfig` dropped (`wifi status` shows the addresses), `traceroute` moved to 8.16 (DECISIONS 2026-12-06 "netutils (8.4)"). | ✅ | ✅ |
 | **Step 3** | | |
-| 8.3 NTP (ESP-IDF's `esp_sntp`) to correct the DS1307's drift. | [✅](plans/ntp.md) |  |
+| 8.3 NTP (ESP-IDF's `esp_sntp`) to correct the DS1307's drift. | ✅ | ✅ |
 | **Step 4** | | |
 | 8.9 `telnet` client (our own; DECISIONS 2026-12-06 "telnet client (8.9)"). | [✅](plans/telnet.md) |  |
 | **Step 5** | | |

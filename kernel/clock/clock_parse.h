@@ -17,3 +17,8 @@ const char *clock_parse_date(const char *text, struct tm *t);
 // seconds 0 if left out) into tm_hour, tm_min and tm_sec. Returns NULL on
 // success, or a message saying what is wrong.
 const char *clock_parse_time(const char *text, struct tm *t);
+
+// Parse a UTC offset "+HH:MM" or "-HH:MM" (sign and two digits each; no
+// spaces) from -12:00 to +14:00 into minutes east of UTC. Returns NULL on
+// success, or a message saying what is wrong (*minutes is then untouched).
+const char *clock_parse_utc_offset(const char *text, int *minutes);

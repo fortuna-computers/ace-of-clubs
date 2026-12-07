@@ -14,6 +14,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <time.h>
 
 #include "esp_err.h"
 
@@ -158,3 +159,42 @@ int net_gethostbyname(const char *name, struct hostent *out, char *buf, size_t s
 int net_inet_pton(int af, const char *src, void *dst);   // 1, 0 (bad text), -EAFNOSUPPORT
 int net_inet_ntop(int af, const void *src, char *dst, uint32_t size);   // 0, -ENOSPC, -EAFNOSUPPORT
 bool net_inet_aton(const char *cp, uint32_t *addr);   // inet_aton's forms ("10.1"); network order
+
+// NTP (task 8.3): the clock is set from an NTP server with ESP-IDF's SNTP
+// client. The chip and the system clock hold local time (clock.h), so the
+// UTC answer gets the offset of clock.utc_offset added before clock_set().
+// Settings (config.h), read at boot and again by net_ntp_sync:
+//   clock.utc_offset  "+HH:MM" or "-HH:MM", -12:00..+14:00; unset or invalid:
+//                     NTP does nothing (never assumes +00:00)
+//   ntp.enabled       "no" turns it off (default yes)
+//   ntp.server        one server name (default pool.ntp.org)
+//   ntp.interval      seconds between syncs, at least 15 (default 3600)
+// A sync happens each time Wi-Fi gets an address, then every interval. The
+// clock is always stepped, never slewed, so it may move backwards.
+#define NET_NTP_SERVER_MAX 63
+#define NET_NTP_ERROR_MAX  127
+
+typedef enum {
+    NET_NTP_OFF,         // ntp.enabled = no
+    NET_NTP_NO_OFFSET,   // clock.utc_offset unset or invalid (last_error says which)
+    NET_NTP_WAITING,     // no answer since boot or since the last net_ntp_sync
+    NET_NTP_SYNCED,      // an answer was applied since then
+} net_ntp_state_t;
+
+typedef struct {
+    net_ntp_state_t state;
+    char server[NET_NTP_SERVER_MAX + 1];
+    int utc_offset_min;                       // minutes east of UTC; 0 when none
+    uint32_t interval_s;
+    time_t last_sync;                         // local time; 0 = never
+    int64_t last_step_ms;                     // NTP time minus the clock, before the step
+    char last_error[NET_NTP_ERROR_MAX + 1];   // "" or what went wrong
+} net_ntp_status_t;
+
+// Read the settings again and ask the server now (returns at once; the
+// answer shows in net_ntp_status). Sets the state to WAITING, OFF or
+// NO_OFFSET. ESP_ERR_INVALID_STATE when net_init failed or wasn't called.
+esp_err_t net_ntp_sync(void);
+
+// A copy of the current state. ESP_ERR_INVALID_STATE as above.
+esp_err_t net_ntp_status(net_ntp_status_t *st);

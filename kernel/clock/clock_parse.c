@@ -89,3 +89,22 @@ const char *clock_parse_time(const char *text, struct tm *t)
     t->tm_sec = sec;
     return NULL;
 }
+
+const char *clock_parse_utc_offset(const char *text, int *minutes)
+{
+    const char *s = text;
+    if (*s != '+' && *s != '-')
+        return "expected +HH:MM or -HH:MM";
+    int sign = *s++ == '-' ? -1 : 1;
+    int hours, mins;
+    if (!read_number(&s, 2, 2, &hours) || !read_char(&s, ':') || !read_number(&s, 2, 2, &mins)
+        || *s != '\0')
+        return "expected +HH:MM or -HH:MM";
+    if (mins > 59)
+        return "minutes must be 00 to 59";
+    int total = sign * (hours * 60 + mins);
+    if (total < -12 * 60 || total > 14 * 60)
+        return "offset must be from -12:00 to +14:00";
+    *minutes = total;
+    return NULL;
+}

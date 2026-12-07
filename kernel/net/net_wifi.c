@@ -23,6 +23,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "net_ntp.h"
 #include "net_policy.h"
 #include "nvs_flash.h"
 
@@ -198,6 +199,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         unlock();
         ESP_LOGI(TAG, "address " IPSTR ", gateway " IPSTR, IP2STR(&ev->ip_info.ip),
                  IP2STR(&ev->ip_info.gw));
+        net_ntp_link_up();
     }
 }
 
@@ -301,6 +303,7 @@ esp_err_t net_init(void)
     saved_ssid(ssid);
     s.state = NET_WIFI_OFF;
     ready = true;
+    net_ntp_start();
     if (!enabled_setting()) {
         ESP_LOGI(TAG, "Wi-Fi off (wifi.enabled); saved network \"%s\"", ssid);
         return ESP_OK;

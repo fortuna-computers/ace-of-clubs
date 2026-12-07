@@ -1,6 +1,6 @@
 // ace: the system's own calls (<ace.h>, <ace/*.h>) for Lua: processes,
 // mounts and the SD card, the terminal, the graphics card, kshell, the
-// settings (config_*), Wi-Fi (wifi_*). Raw
+// settings (config_*), Wi-Fi (wifi_*), NTP (ntp_*). Raw
 // sector access (ace_sd_read/write) is left out on purpose. Errors come back
 // as nil, message, errno, as in io.open. The standard calls are in `posix`.
 #include <errno.h>
@@ -11,6 +11,7 @@
 #include <ace/config.h>
 #include <ace/fs.h>
 #include <ace/gpu.h>
+#include <ace/ntp.h>
 #include <ace/path.h>
 #include <ace/proc.h>
 #include <ace/sd.h>
@@ -366,6 +367,33 @@ static int l_wifi_status(lua_State *L)
     return 1;
 }
 
+// --- NTP (<ace/ntp.h>)
+
+// ntp_status(): { state, server, utc_offset (minutes), interval, last_sync,
+// last_step_ms, last_error }; state is "off", "no_offset", "waiting" or "synced".
+static int l_ntp_status(lua_State *L)
+{
+    static const char *const names[] = { "off", "no_offset", "waiting", "synced" };
+    ace_ntp_status_t st;
+    if (ace_ntp_status(&st) == -1)
+        return fail(L, "ntp_status");
+    lua_createtable(L, 0, 7);
+    set_str(L, "state", (unsigned)st.state < 4 ? names[st.state] : "?");
+    set_str(L, "server", st.server);
+    set_int(L, "utc_offset", st.utc_offset);
+    set_int(L, "interval", (lua_Integer)st.interval);
+    set_int(L, "last_sync", (lua_Integer)st.last_sync);
+    set_int(L, "last_step_ms", (lua_Integer)st.last_step_ms);
+    set_str(L, "last_error", st.last_error);
+    return 1;
+}
+
+// ntp_sync(): true; asks the server now and returns at once, see ntp_status.
+static int l_ntp_sync(lua_State *L)
+{
+    return result(L, ace_ntp_sync(), "ntp_sync");
+}
+
 // path_resolve(cwd, path): path made absolute against cwd, with "." and
 // ".." resolved.
 static int l_path_resolve(lua_State *L)
@@ -408,6 +436,8 @@ int luaopen_ace(lua_State *L)
         { "wifi_forget", l_wifi_forget },
         { "wifi_scan", l_wifi_scan },
         { "wifi_status", l_wifi_status },
+        { "ntp_status", l_ntp_status },
+        { "ntp_sync", l_ntp_sync },
         { NULL, NULL },
     };
     luaL_newlib(L, functions);

@@ -83,6 +83,33 @@ static void test_time_rejects(void)
     }
 }
 
+static void test_utc_offset(void)
+{
+    const struct { const char *text; int minutes; } good[] = {
+        { "-03:00", -180 }, { "+05:30", 330 }, { "+00:00", 0 }, { "-00:00", 0 },
+        { "+14:00", 840 }, { "-12:00", -720 }, { "-03:30", -210 },
+    };
+    for (size_t i = 0; i < sizeof good / sizeof good[0]; i++) {
+        int m = 12345;
+        if (clock_parse_utc_offset(good[i].text, &m) != NULL || m != good[i].minutes) {
+            fprintf(stderr, "offset \"%s\" wrong\n", good[i].text);
+            assert(0);
+        }
+    }
+    const char *bad[] = {
+        "", "3", "-3", "-03", "03:00", "-03:60", "+15:00", "-13:00", "-03:00x", " -03:00",
+        "-03:00 ", "+14:01", "-12:01", "-3:00", "-03:0", "bogus", "+", "-03:000", "+-03:00",
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        int m = 12345;
+        if (clock_parse_utc_offset(bad[i], &m) == NULL) {
+            fprintf(stderr, "offset \"%s\" accepted\n", bad[i]);
+            assert(0);
+        }
+        assert(m == 12345);
+    }
+}
+
 int main(void)
 {
     test_date();
@@ -91,6 +118,7 @@ int main(void)
     test_date_messages();
     test_time();
     test_time_rejects();
+    test_utc_offset();
     printf("clock: all tests passed\n");
     return 0;
 }

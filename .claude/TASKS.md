@@ -83,10 +83,11 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.0.2 Keyboard/mouse input reaching the ESP32 as events (key down/up), and where it physically enters. |  |  |
 | &nbsp;&nbsp;&nbsp;9.0.3 Client ↔ window-manager IPC, on top of 6.3's mechanism. |  |  |
 | 9.1 Window manager. |  |  |
-| 9.2 GUI terminal (xterm-like). |  |  |
-| 9.3 Useful apps: file manager, settings, clock, Wi-Fi config. |  |  |
-| 9.4 Programming IDE (from the 3.4 editor; Lua first, C later). |  |  |
-| 9.5 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). |  |  |
+| 9.2 Widget library (GUI toolkit for client apps): buttons, labels, text fields, lists, menus, scrollbars, layout, focus and event dispatch, drawn through the graphics card protocol (9.0.1) and talking to the window manager (9.0.3). Used by 9.3–9.5 apps. Needs its own design interview first (retained vs immediate mode, theming, where the code lives: SDK static library vs. kernel service). |  |  |
+| 9.3 GUI terminal (xterm-like). |  |  |
+| 9.4 Useful apps: file manager, settings, clock, Wi-Fi config. |  |  |
+| 9.5 Programming IDE (from the 3.4 editor; Lua first, C later). |  |  |
+| 9.6 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). |  |  |
 
 ### 10. I2C API (anytime after 2)
 
@@ -108,7 +109,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 | Task | Planned | Implemented |
 |---|:-:|:-:|
-| 12.1 A placeholder anytime; the real page after 9.2, when there are screenshots. |  |  |
+| 12.1 A placeholder anytime; the real page after 9.3, when there are screenshots. |  |  |
 
 ### 14. Far future
 

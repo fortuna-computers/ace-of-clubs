@@ -63,7 +63,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 8.9 `telnet` client (our own; DECISIONS 2026-12-06 "telnet client (8.9)"). | [✅](plans/telnet.md) |  |
 | **Step 5** | | |
 | 8.5 curl-like `fetch`, plain HTTP. | [✅](plans/fetch.md) |  |
-| 8.10 gopher client. |  |  |
+| 8.10 gopher client (our own, full-screen; DECISIONS 2026-12-06 "gopher client (8.10)"). | [✅](plans/gopher.md) |  |
 | **Step 6, encryption** | | |
 | 8.11 TLS for programs (mbedTLS, part of ESP-IDF, through the SDK); HTTPS in `fetch`. |  |  |
 | 8.12 SSH client; decide the library (needs approval as a new dependency). |  |  |

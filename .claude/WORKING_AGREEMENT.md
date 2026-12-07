@@ -133,6 +133,12 @@ Apply these to all code Claude writes. If a request pulls against one, say so.
 - Remove the lock file at the end of the development work, after the commit and push.
 - A lock left behind by a session that ended is still a lock: it is removed only with my OK.
 
+## Subagents
+- When development is delegated to subagents, they must report their state to the main agent
+  periodically (what they just finished, what they're doing now, blockers), not only at the end.
+- The main agent relays these updates to me in short messages, so I'm never left waiting
+  in silence. State this requirement in every subagent prompt.
+
 ## Retrospectives
 - Every few sessions, or when friction shows up, propose updates to this agreement
   based on what worked and what didn't.

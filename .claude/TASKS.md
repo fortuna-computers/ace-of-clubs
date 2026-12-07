@@ -107,10 +107,10 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.3 Button (default button on Enter, cancel on Esc). Needs 9.2.1. Plan: `.claude/plans/ui-label-button.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.4 Check box and radio button (radio groups). Needs 9.2.1, 9.2.2/9.2.3. Plan: `.claude/plans/ui-check-radio.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.5 Text field: single line, cursor, selection, password mode. Needs 9.2.1, 9.2.2/9.2.3. Plan: `.claude/plans/ui-field.md`. | ✅ |  |
-| &nbsp;&nbsp;&nbsp;9.2.6 Scrollbar. Needs 9.2.1. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.7 List box: single and multi selection, keyboard navigation. Needs 9.2.6. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.8 Drop-down (combo box), in a card popup. Needs 9.2.7. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.9 Popup (context) menu, with 9.1.1's menu item data. Needs 9.2.1. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.6 Scrollbar. Needs 9.2.1. Plan: `.claude/plans/ui-scroll-list.md` (with 9.2.7). | ✅ |  |
+| &nbsp;&nbsp;&nbsp;9.2.7 List box: single and multi selection, keyboard navigation. Needs 9.2.6. Plan: `.claude/plans/ui-scroll-list.md`. | ✅ |  |
+| &nbsp;&nbsp;&nbsp;9.2.8 Drop-down (combo box), in a card popup. Needs 9.2.7. Plan: `.claude/plans/ui-dropdown.md`. | ✅ |  |
+| &nbsp;&nbsp;&nbsp;9.2.9 Popup (context) menu, with 9.1.1's menu item data (drawn by the WM: new MENU_POPUP request). Needs 9.2.1. Plan: `.claude/plans/ui-popup-menu.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.10 Group box, image, progress bar. Needs 9.2.1. |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.11 Text area: plain multi-line field (forms, notes, logs); the full editor is 9.8. Needs 9.2.6. |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.12 Dialogs: modal windows, message box (OK/Cancel, Yes/No), input box. Needs 9.2.3, 9.2.5. |  |  |

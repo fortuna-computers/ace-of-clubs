@@ -19,4 +19,7 @@ Running the full test battery and reporting failures. One at a time (test lock).
   rerun) or a real failure. Rerun a failing file once to tell them apart.
 - All green: replace the file's content with a one-line "all green at <commit>".
 - Commit and push `FAILURE.md` (documents are allowed at any point).
-- Delete `TEST.lock` last, then tell me the result.
+- **Delete `TEST.lock` last** (`rm .claude/TEST.lock`), then tell me the result. Do it in every
+  outcome: all green, failures, a run that aborted or hit a timeout, a stuck board. A stale
+  lock blocks DEVELOP from the board (master rules), so never end the session with it still
+  there. Before saying you're done, check that the file is gone (`ls .claude/TEST.lock`).

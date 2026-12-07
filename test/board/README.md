@@ -89,7 +89,8 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `config.t` | settings: the `config` command, a hand-edited `/sd/etc/system.conf`, Lua `ace.config_*` |
 | `sock.t` | `socktest`: sockets on loopback (TCP, UDP, IPv6, raw ICMP, non-blocking, poll, kills, limits, resolver), `fcntl`, `dup`, `dup2` |
 | `tls.t` | `tlstest`: `<ace/tls.h>` errno cases and failed handshakes on loopback; `fetch https://` errors, `--cacert`, usage |
-| `test_tls.py` | TLS against a Python `ssl` server on this PC over Wi-Fi (skipped without it): verified, unknown CA, `-k`, another host, expired, TLS 1.2, `fetch -v`, a 256 KB body, the 8-session limit; test CA in `tls/` |
+| `test_tls.py` | TLS against a Python `ssl` server on this PC over Wi-Fi (skipped without it): verified, unknown CA, `-k`, another host, expired, TLS 1.2, `fetch -v`, a 256 KB body, the 8-session limit, and the Lua `ssl` module (`luasec.lua`); test CA in `tls/` |
+| `luasec.t` | Lua `ssl`: the module layout and `/sys/tests/luasec.lua` on loopback (no Wi-Fi); real handshakes are in `test_tls.py` |
 | `lua.t` | the language, standard libraries, files, `os.execute`, scripts, `require` and C modules |
 | `gpu.t` | window size from the card, `acetest gpu` (needs the card) |
 | `test_terminal.py` | sh's line editor keys, history, Tab completion, Ctrl-C/D/L, canonical mode, `ISIG` off, `.shrc`, job notices, `ls` colors, `tail -f`, size reports in the input |

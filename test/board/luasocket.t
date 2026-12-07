@@ -12,6 +12,8 @@ mime.lua
 posix.so
 socket
 socket.lua
+ssl
+ssl.lua
 $ ls /sys/lualib/socket
 core.so
 ftp.lua

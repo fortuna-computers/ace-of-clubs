@@ -76,6 +76,8 @@ mime.lua
 posix.so
 socket
 socket.lua
+ssl
+ssl.lua
 $ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'
 42
 $ lua -e 'print(pcall(require, "nosuchmodule"))'

@@ -235,3 +235,44 @@ def test_session_limit(b):
     out, _ = b.run("$T enfile $A $P", timeout=30)
     stop()
     assert out[-1:] == ["enfile: no (handshake timed out)"], out
+
+
+# --- the Lua ssl module (task 8.17), through /sys/tests/luasec.lua
+
+def luasec(b, mode, args="", cert_name="good", **server):
+    st = setup(b)
+    port = serve_tls(st[cert_name], **server)
+    target = f"https://{st['pi']}:{port}/" if mode == "get" else f"{st['pi']} {port}"
+    return b.run(f"lua /sys/tests/luasec.lua {mode} {target} {args}", timeout=60)
+
+
+def test_lua_verified(b):
+    out, status = luasec(b, "get", "ca.pem")
+    assert status == 0 and out == ["200\tHTTP/1.1 200 OK", BODY.decode().strip()], out
+
+
+def test_lua_unknown_ca(b):
+    out, status = luasec(b, "get")
+    assert status == 1 and "unknown certificate authority" in out[-1], out
+
+
+def test_lua_another_host(b):
+    out, status = luasec(b, "get", "ca.pem", "other")
+    assert status == 1 and "another host" in out[-1], out
+
+
+def test_lua_tls12_only(b):
+    out, status = luasec(b, "get", "ca.pem tlsv1_2", max_version=ssl.TLSVersion.TLSv1_2)
+    assert status == 0 and out[-1] == BODY.decode().strip(), out
+
+
+def test_lua_info(b):
+    out, status = luasec(b, "info", "ca.pem")
+    assert status == 0, out
+    assert re.fullmatch(r"TLSv1\.3\t\S+", out[0]), out
+    assert "subject\tCN\tpi" in out and "issuer\tCN\tAce of Clubs test CA" in out, out
+    assert any(re.fullmatch(r"notafter\t\w{3} [ \d]\d \d\d:\d\d:\d\d \d{4} GMT", l) for l in out), out
+    assert "verified\ttrue" in out and out[-1].startswith("HTTP/1.1 200"), out
+    # verify = none: the session is not verified
+    out, status = luasec(b, "info")
+    assert status == 0 and "verified\tfalse" in out, out

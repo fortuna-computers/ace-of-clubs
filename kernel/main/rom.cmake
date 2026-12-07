@@ -145,8 +145,8 @@ endfunction()
 # etc: the built-in settings (kernel/config.h).
 set(rom_subdirs tests lualib etc)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
-# its port, built by the sbase rules above, and LuaSocket's, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port)
+# its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl)
 
 set(rom_data "")
 set(rom_table "")
@@ -230,8 +230,15 @@ ace_lua_module(core NO_TARGET OUTPUT_DIR "${program_dir}/luasocket/socket"
 ace_lua_module(core NO_TARGET OUTPUT_DIR "${program_dir}/luasocket/mime"
                SOURCES "${luasocket_dir}/mime.c" "${luasocket_dir}/compat.c"
                CFLAGS ${luasocket_cflags} DEPENDS ${luasocket_headers} ${program_sdk_headers})
+# Lua `ssl` (programs/luassl/, task 8.17): LuaSec's layout (ssl.lua, ssl/core.so, ssl/https.lua).
+set(luassl_dir "${CMAKE_CURRENT_LIST_DIR}/../../programs/luassl")
+ace_lua_module(core NO_TARGET OUTPUT_DIR "${program_dir}/luassl/ssl"
+               SOURCES "${luassl_dir}/ssl_core.c" DEPENDS ${program_sdk_headers})
 # ROM name, then the file.
 set(luasocket_files
+    lualib/ssl/core.so    "${program_dir}/luassl/ssl/core.so"
+    lualib/ssl.lua        "${luassl_dir}/ssl.lua"
+    lualib/ssl/https.lua  "${luassl_dir}/https.lua"
     lualib/socket/core.so "${program_dir}/luasocket/socket/core.so"
     lualib/mime/core.so   "${program_dir}/luasocket/mime/core.so"
     lualib/socket.lua       "${luasocket_dir}/socket.lua"
@@ -244,7 +251,8 @@ set(luasocket_files
     lualib/socket/tp.lua      "${luasocket_dir}/tp.lua"
     lualib/socket/ftp.lua     "${luasocket_dir}/ftp.lua"
     lualib/socket/smtp.lua    "${luasocket_dir}/smtp.lua")
-list(APPEND programs "${program_dir}/luasocket/socket/core.so" "${program_dir}/luasocket/mime/core.so")
+list(APPEND programs "${program_dir}/luasocket/socket/core.so" "${program_dir}/luasocket/mime/core.so"
+                     "${program_dir}/luassl/ssl/core.so")
 while(luasocket_files)
     list(POP_FRONT luasocket_files luasocket_name luasocket_path)
     string(APPEND rom_data

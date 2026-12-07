@@ -27,11 +27,10 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item, in the order 
 
 ## Choosing the model (auto items)
 
-Pick by reading the plan (or the instruction), not by guessing from the title. Ladder, cheapest first: `haiku` < `sonnet` < `opus` < `fable`.
+Pick by reading the plan (or the instruction), not by guessing from the title. Ladder, cheapest first: `haiku` < `sonnet` < `opus`. Auto never uses `fable`, neither as a first pick nor by escalation; only an explicit `@fable` or `--model fable` does.
 - `haiku`: mechanical, narrow changes (rename, doc-only, one small file, a clear fix with its test named).
 - `sonnet`: the default for ordinary tasks: a new program or command, a module change with a clear plan.
 - `opus`: kernel work with concurrency, memory, the loader, the ABI, or a plan touching many modules.
-- `fable`: only by escalation, never chosen first.
 Say the chosen model and one line of why before spawning.
 
 Trouble means the agent reports it could not finish for a reason other than a design question: tests still failing after its own attempts to fix them, it gave up or looped, or the change does not build. A design question is never trouble: relay it to me, as always.

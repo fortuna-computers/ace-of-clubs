@@ -1,8 +1,9 @@
 # Settings (task 7.1): /sys/etc and /sd/etc, the `config` command, Lua's
 # ace.config_*. Tests use the [bt] section only; the card's own
-# /sd/etc/system.conf is saved first and put back at the end.
+# /sd/etc/system.conf is saved first and put back at the end. A [bt] section
+# left there by a run that stopped halfway is dropped first.
 
-$ lua -e 'local f = io.open("/sd/etc/system.conf") if f then io.open("/sd/tmp/bt/saved.conf", "w"):write(f:read("a")):close() f:close() print("saved") else print("none") end'
+$ lua -e 'local f = io.open("/sd/etc/system.conf") if not f then print("none") return end local keep, bt = {}, false for l in f:lines() do if l:match("^%[") then bt = l == "[bt]" end if not bt then keep[#keep + 1] = l .. "\n" end end f:close() local s = table.concat(keep) for _, p in ipairs({"/sd/tmp/bt/saved.conf", "/sd/etc/system.conf"}) do io.open(p, "w"):write(s):close() end print("saved")'
 ~ saved|none
 
 # --- the built-in layer

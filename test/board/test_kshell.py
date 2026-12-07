@@ -5,13 +5,34 @@ editor, the freeze (nothing else runs while kshell is up), kill on exit,
 import re
 import time
 
+import run
+
 from run import Skip, TestFailure, WORKDIR
 
 KPROMPT = r"\r?\n?[^\r\n]*> $"
 NUMBER = r"(?m)(?:^|\$ (?:\x1b\[K)?)(\d)\r?$"   # a line of count's output, maybe after sh's prompt
 
 
+def radio_off(b):
+    """Wi-Fi off until the next boot. With the radio on, nearly every line
+    typed into kshell arrives garbled over the UART (2026-12-07: 30 of 30
+    lines; 0 of 30 with it off): the freeze spins both cores, and the
+    link's bit flips grow with Wi-Fi and CPU load (README "Typing"). `wifi
+    off` also saves the setting, so the card's settings file is put back
+    at once. Once per boot (the runner boots before each file)."""
+    if getattr(b, "radio_off_boot", None) == b.boot_at:
+        return
+    conf, saved = "/sd/etc/system.conf", "/sd/tmp/kshell.conf"   # not in WORKDIR: a test lists it
+    out, _ = b.run(f"cp {conf} {saved}; echo $?")
+    had_file = out[-1:] == ["0"]
+    _, status = b.run("wifi off")
+    assert status == 0, "wifi off failed"
+    b.run(f"cp {saved} {conf}" if had_file else f"rm {conf}")
+    b.radio_off_boot = b.boot_at
+
+
 def enter(b):
+    radio_off(b)
     start = b.uart.size()
     b.send("kshell\r")
     b.wait_for(KPROMPT, 10, start=start + 8)
@@ -20,16 +41,41 @@ def enter(b):
 
 
 def leave(b):
-    b.send("exit\r")
-    time.sleep(0.5)
+    """`exit` until sh's prompt shows. A byte lost or garbled on the link
+    (README "Typing") would otherwise leave kshell up and every later test
+    typing sh lines into it. Enter first ends a half-typed line."""
+    for _ in range(3):
+        start = b.uart.size()
+        b.send("\rexit\r")
+        try:
+            b.wait_for(r"\$ (\x1b\[K)?$", 3, start=start)
+            break
+        except TestFailure:
+            if not re.search(KPROMPT, b.uart.text(start)):
+                break   # not at kshell's prompt either: leave it to sync
     b.quiet(0.3)
     b.sync()
 
 
+def type_line(b, text):
+    """Type a line into kshell, checked by its echo like sh's lines in
+    run.py (README "Typing"): a garbled one is erased (Ctrl-U) and typed
+    again. Returns the UART offset where the accepted line began."""
+    for _ in range(run.TYPE_TRIES):
+        start = b.uart.size()
+        b.send(text)
+        if b.echoed(text, start):
+            break
+        b.retyped += 1
+        b.send("\x15")
+        b.quiet(0.2)
+    b.send("\r")
+    return start
+
+
 def k(b, command, timeout=10):
     """Run a kshell command; return its output lines."""
-    start = b.uart.size()
-    b.send(command + "\r")
+    start = type_line(b, command)
     echo = b.wait_for(r"\r?\n", 5, start=start)
     after = start + echo.end()
     prompt = b.wait_for(KPROMPT, timeout, start=after)
@@ -71,9 +117,9 @@ def test_file_commands(b):
         start = b.uart.size()
         b.send("write kf.txt\r")
         time.sleep(0.3)
-        b.send("first line\r")
+        type_line(b, "first line")
         time.sleep(0.2)
-        b.send("second\r")
+        type_line(b, "second")
         time.sleep(0.2)
         b.send("\r")
         b.wait_for(KPROMPT, 5, start=start + 20)

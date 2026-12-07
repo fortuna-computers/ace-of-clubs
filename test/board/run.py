@@ -39,6 +39,12 @@ WORKDIR = "/sd/tmp/bt"   # scratch directory on the card, emptied before each fi
 START_TYPED, START_SEEN = 'echo _BT""S_', "_BTS_"
 END_TYPED, END_SEEN = 'echo _BT""E_$?', "_BTE_"
 
+# sh's line editor holds up to 510 bytes (SH_LINE_MAX 512, less '\n' and '\0');
+# a longer line is cut with a bell, so its echo can't be checked.
+SH_EDIT_MAX = 510
+TYPE_TRIES = 5      # a typed line whose echo comes back wrong is typed again
+CHUNK_GAP = 0.008   # seconds of idle line after each 32-byte chunk (see Board.send)
+
 CSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 
 
@@ -161,23 +167,28 @@ class Board:
         self.winsize = None
         self.crashed = False      # set when a test saw a reboot: the next file resets
         self.warnings = []        # odd things seen outside the tests, for the summary
+        self.retyped = 0          # lines typed again after a garbled echo
 
     # --- low level --------------------------------------------------------
 
     def send(self, text, paced=True):
-        """Type `text` on the UART. Paced: 32-byte chunks with a short gap
-        between them. A long gap-free burst from the CH340 loses byte framing
-        on the board after ~200 bytes (seen 2026-12-06; test_terminal.py's
-        test_long_burst_input checks it), so tests pace to check the
-        software, not the link."""
+        """Type `text` on the UART. Paced: 32-byte chunks, each followed by
+        an idle gap on the wire (CHUNK_GAP). A byte that arrives shortly
+        (about 0.5 to 4 ms) after the line went idle is sometimes received
+        with bits flipped, much more often with Wi-Fi on; back-to-back bytes
+        fail later, once the bridge's stream starts to stutter, and bytes
+        after a gap of 5 ms or more almost never (measured 2026-12-07,
+        README "Typing"). Pacing keeps the gaps long; `enter` catches the
+        rest by checking sh's echo."""
         data = text.encode() if isinstance(text, str) else text
         if not paced:
             self.uart.write(data)
             return
         for i in range(0, len(data), 32):
-            self.uart.write(data[i:i + 32])   # write() waits until it is sent
+            chunk = data[i:i + 32]
+            self.uart.write(chunk)   # returns once the bridge has it, not once it is sent
             if len(data) > 32:
-                time.sleep(0.002)
+                time.sleep(len(chunk) * 10 / BAUD + CHUNK_GAP)
 
     def wait_for(self, pattern, timeout, start=None, flags=0):
         """Wait until regex `pattern` appears in the UART text after `start`;
@@ -271,15 +282,76 @@ class Board:
 
     # --- commands ---------------------------------------------------------
 
+    def enter(self, line):
+        """Type `line` at sh's prompt, check sh's echo of it, then press Enter.
+
+        The UART link now and then garbles a received byte, far more often
+        with Wi-Fi on (README "Typing"), and a
+        garbled command would run with the wrong text. So the line is typed
+        without Enter; if the editor's echo differs, it is cleared and typed
+        again. Enter itself is checked by its echo (a new line). Returns the
+        UART offset where the accepted line's typing began."""
+        if "\n" in line or "\r" in line:
+            raise ValueError("one line per command")
+        checked = len(line.encode()) <= SH_EDIT_MAX
+        for attempt in range(TYPE_TRIES):
+            if attempt:
+                self.retyped += 1
+                self.uart.mark(f"echo garbled, typing the line again ({attempt + 1})")
+                self.clear_line()
+            start = self.uart.size()
+            self.send(line)
+            if checked and not self.echoed(line, start):
+                continue
+            echo_end = self.uart.size()
+            self.send("\r")
+            if not checked or self.newline_echoed(echo_end):
+                return start
+        raise TestFailure(f"sh's echo of the typed line was wrong {TYPE_TRIES} times: {line!r}")
+
+    def echoed(self, line, start, still=0.2):
+        """True once the UART text after `start` (cleaned) ends with `line`;
+        False when it stays different for `still` seconds."""
+        size = len(line.encode())
+        end = time.monotonic() + 3 + size / 1000
+        last, quiet_since = -1, time.monotonic()
+        while time.monotonic() < end:
+            now = self.uart.size()
+            if clean(self.uart.text(start)).endswith(line):
+                return True
+            if now != last:
+                last, quiet_since = now, time.monotonic()
+            elif now - start >= size and time.monotonic() - quiet_since >= still:
+                return False
+            self.check_alive(start)
+            time.sleep(0.01)
+        return False
+
+    def newline_echoed(self, start):
+        """True if sh echoed Enter (a new line) after `start`."""
+        try:
+            self.wait_for(r"\n", 2, start=start)
+            return True
+        except TestFailure:
+            return False
+
+    def clear_line(self):
+        """Empty sh's line editor, whatever a garbled byte left it in: an
+        escape sequence's final byte ends a half-read one (ESC [ 0 m does
+        nothing otherwise), then Ctrl-U erases the line."""
+        start = self.uart.size()
+        self.send("\x1b[0m\x15")
+        try:
+            self.wait_for(r"\$ (\x1b\[K)?$", 2, start=start)
+        except TestFailure:
+            pass
+        self.quiet(0.1)
+
     def run(self, command, timeout=10):
         """Type `command` at sh's prompt; return (output lines, exit status)."""
-        if "\n" in command:
-            raise ValueError("one line per command")
         # A line ending in `&` already ends its pipeline; `; ` after it is a syntax error.
         sep = " " if command.rstrip().endswith("&") else "; "
-        line = f"{START_TYPED}; {command}{sep}{END_TYPED}"
-        start = self.uart.size()
-        self.send(line + "\r")
+        start = self.enter(f"{START_TYPED}; {command}{sep}{END_TYPED}")
         try:
             begin = self.wait_for(START_SEEN + r"\r?\n", 5, start=start)
             end = self.wait_for(END_SEEN + r"(\d+)\r?\n", timeout, start=start + begin.end())
@@ -298,8 +370,7 @@ class Board:
     def run_raw(self, line, timeout=10):
         """Type `line` as it is (no markers), for lines sh refuses to parse;
         return (output lines up to the next prompt, sh's $? afterwards)."""
-        start = self.uart.size()
-        self.send(line + "\r")
+        start = self.enter(line)
         echo = self.wait_for(r"\r\n", 5, start=start)
         after = start + echo.end()
         prompt = self.wait_for(r"\r[^\r\n]*\$ (\x1b\[K)?$", timeout, start=after)
@@ -311,8 +382,7 @@ class Board:
 
     def last_status(self):
         """sh's $? (the status of the line typed before)."""
-        start = self.uart.size()
-        self.send(END_TYPED + "\r")
+        start = self.enter(END_TYPED)
         end = self.wait_for(END_SEEN + r"(\d+)\r?\n", 5, start=start)
         self.wait_for(r"\$ (\x1b\[K)?$", 5, start=start + end.end())
         return int(end.group(1))
@@ -586,6 +656,8 @@ def main():
             run_file(board, path, args, results)
     board.close()
 
+    if board.retyped:
+        board.warnings.append(f"{board.retyped} typed lines came back garbled and were typed again")
     for w in board.warnings:
         print(f"warning: {w}")
     card = f"graphics card: {'yes, ' + 'x'.join(map(str, board.winsize)) if board.card else 'no'}"

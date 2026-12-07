@@ -32,9 +32,19 @@ tests are skipped. Files marked `destructive` run only with `--destructive`.
   two markers (the quotes keep the echoed line from matching), with escape
   sequences and `\r` removed, and the number after the end marker is the exit
   status.
-- **Typing speed.** The runner types in 32-byte chunks. A long gap-free burst
-  from the CH340 was once seen to lose byte framing on the board;
-  `test_terminal.py`'s `test_long_burst_input` keeps checking that.
+- **Typing.** The link garbles a received byte now and then: bits flip
+  (mostly 0 to 1) on bytes that arrive a few milliseconds after the line went
+  idle, and in long streams once the bridge starts to stutter; with Wi-Fi on
+  it is many times worse (measured 2026-12-07: with typing one byte per ms,
+  0 of 100 lines garbled with Wi-Fi off, 20 to 60 of 100 with it on; the
+  Wi-Fi transmit power and the UART's clock source made no difference). So
+  the runner types in 32-byte chunks with an 8 ms idle gap after each, and
+  every sh line is checked: it is typed without Enter, sh's echo is compared
+  with it, and on a mismatch the line is cleared (`ESC [ 0 m`, Ctrl-U) and
+  typed again (5 tries); Enter must echo a new line too. The summary counts
+  the lines typed again. Lines longer than sh's 510 bytes aren't checked.
+  Keys sent with `b.send()` (vi, the Lua REPL) are not checked.
+  `test_terminal.py`'s `test_long_burst_input` still sends one gap-free burst.
 - **Logs.** Both ports, raw, in `test/board/out/` (`uart.log`, `debug.log`).
 
 ## Transcript files (`*.t`)

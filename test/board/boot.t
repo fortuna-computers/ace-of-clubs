@@ -29,6 +29,7 @@ hello
 hello.txt
 leak
 luamod.so
+luasec.lua
 luasocket.lua
 mqtest
 pipetest
@@ -36,6 +37,7 @@ polltest
 socktest
 syscalls.lua
 threadtest
+tlstest
 upper
 wifitest
 winsize

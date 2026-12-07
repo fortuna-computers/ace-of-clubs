@@ -201,6 +201,43 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - Left out: the 64-poller
   fallback; vi's `poll` (only through `test_vi.py` running vi at all).
 
+### `sock.t`: sockets (3)
+- `/sys/tests/socktest` ends with "0 failed" (217 checks, loopback only):
+  TCP on 127.0.0.1 (a port of the system's choice, `getsockname`/
+  `getpeername`, an address length of `sockaddr_storage`'s, `TCP_NODELAY`,
+  `SO_TYPE`, `send`/`recv` and `read`/`write`, `MSG_PEEK`, `MSG_WAITALL`
+  across two sends, `shutdown(SHUT_WR)`, close seen as end of stream, a
+  write to a closed peer failing with no SIGPIPE); 64 KB from a thread
+  (pattern checked; ~90 ms); a refused connect (`ECONNREFUSED`); a
+  non-blocking connect (`EINPROGRESS`, `POLLOUT`, `SO_ERROR` 0); UDP on
+  127.0.0.1 and `::1` (boundaries, `recvfrom`'s address, a connected UDP
+  socket, `sendmsg`/`recvmsg` with two pieces); TCP on `::1`; an ICMP echo
+  through a raw socket; `O_NONBLOCK` by `fcntl`, `FIONBIO`, `SOCK_NONBLOCK`
+  and `MSG_DONTWAIT` (`EAGAIN`); `FIONREAD`; `SO_RCVTIMEO` 200 ms
+  (`EAGAIN`, timed); `poll` and `select` on a socket and a pipe (timeout,
+  each waking it, writability); a process blocked in `accept` killed (137)
+  and one in `recv` (143) within 300 ms, the port bindable after; a socket
+  as `upper`'s stdin and stdout; the 16-socket limit (`ENFILE`, through a
+  chain of processes) and all freed after; `getaddrinfo` (numbers,
+  `::1`, `localhost` with `AI_CANONNAME`, `AI_PASSIVE`, `AI_NUMERICHOST`
+  refusing a name, a service name, a bad family), `gai_strerror`,
+  `getnameinfo` (numeric, too small, `NI_NAMEREQD`, IPv6),
+  `gethostbyname` of a number; `inet_pton`/`ntop`/`addr`/`aton`/`ntoa`
+  and bad input; `ENOTSOCK`, `EBADF`, `EAFNOSUPPORT`, `ESPIPE`,
+  `S_IFSOCK`, `isatty`, a short address, `TIOCGWINSZ` on a socket; `fcntl`
+  (`F_DUPFD`, `F_GETFD`/`F_SETFD`, `F_GETFL`, unknown command, bad fd) on a
+  pipe and a temporary file; `dup` sharing a position, a socket kept by
+  its copy; `dup2` (onto an open fd, onto itself, bad fds, onto stdout
+  with `printf` following it and back).
+- `socktest resolve` of `localhost` and `::1`.
+- In `test_terminal.py`: Ctrl-C ending `socktest accept` and `socktest
+  recv` within 1 s (130).
+- Left out: anything off the board (a real network is tried by hand:
+  `socktest get`, `socktest resolve NAME`); DNS failing with no network;
+  `SO_SNDTIMEO`; a send filling the peer's window; IPv6 raw sockets;
+  options other than `SO_REUSEADDR`, `TCP_NODELAY`, `SO_TYPE`, `SO_ERROR`;
+  a socket shared by two threads.
+
 ### `config.t`: settings (25)
 - `/sys/etc/system.conf` is there; `config get` of an unset key (exit 1);
   `config set`/`get`/list with a value holding spaces, `#` and `;`; a

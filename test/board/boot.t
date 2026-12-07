@@ -32,6 +32,7 @@ luamod.so
 mqtest
 pipetest
 polltest
+socktest
 syscalls.lua
 threadtest
 upper

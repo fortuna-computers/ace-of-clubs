@@ -484,6 +484,10 @@ int proc_access(const char *path, int mode)
 void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left, bool forced)
 {
     *left = (proc_leftovers_t){ 0 };
+    // The kernel's own buffer in its memory (proc_netdb.c), not a leak.
+    if (rec->netdb != NULL && mem_owns(&rec->mem, rec->netdb))
+        mem_release(&rec->mem, rec->netdb);
+    rec->netdb = NULL;
     left->bytes = rec->mem.used[MEM_PSRAM] + rec->mem.used[MEM_FAST];
     left->blocks = mem_free_all(&rec->mem);
     size_t open_files = 0;   // beyond stdin, stdout and stderr

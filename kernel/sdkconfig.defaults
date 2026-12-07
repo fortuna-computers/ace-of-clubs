@@ -64,3 +64,5 @@ CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES=2
 # Sockets for programs (task 8.8): 16 in the whole system (lwIP's default
 # is 10); each process also has at most 16 fds.
 CONFIG_LWIP_MAX_SOCKETS=16
+# Counts the bytes waiting on a socket: ioctl FIONREAD needs it.
+CONFIG_LWIP_SO_RCVBUF=y

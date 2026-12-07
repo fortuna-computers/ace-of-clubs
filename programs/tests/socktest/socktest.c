@@ -9,6 +9,8 @@
 //   socktest accept          wait forever in accept() (prints "waiting")
 //   socktest recv            wait forever in recv() (prints "waiting")
 //   socktest fill            open sockets until a limit (for the limit check)
+//   socktest hold N          hold N loopback TCP connections until killed
+//                            (to measure their memory from kshell)
 //   socktest resolve NAME    print NAME's addresses (needs Wi-Fi for names)
 //   socktest get HOST PORT [PATH]   plain HTTP GET, prints the reply's first lines
 #include <arpa/inet.h>
@@ -127,7 +129,7 @@ static void test_tcp(void)
 
     char buf[64];
     CHECK(send(c, "hello", 5, 0) == 5);
-    CHECK(recv(s, buf, sizeof buf, MSG_WAITALL) == 5 || 1);   // 5 bytes, then nothing: a short WAITALL needs the peer's end
+    CHECK(recv(s, buf, 5, MSG_WAITALL) == 5 && memcmp(buf, "hello", 5) == 0);
     CHECK(write(s, "back", 4) == 4);
     CHECK(read(c, buf, sizeof buf) == 4 && memcmp(buf, "back", 4) == 0);
 
@@ -153,8 +155,6 @@ static void test_tcp(void)
         usleep(10000);
     }
     CHECK(n < 0 && (errno == EPIPE || errno == ECONNRESET || errno == ENOTCONN));
-    if (n >= 0 || (errno != EPIPE && errno != ECONNRESET))
-        fprintf(stderr, "  write to a closed peer: %zd, %s\n", n, strerror(errno));
     CHECK(close(c) == 0);
     CHECK(close(l) == 0);
 }
@@ -761,6 +761,21 @@ static void test_fcntl_dup(void)
     fclose(tmp);
 }
 
+static int hold(int n)
+{
+    for (int i = 0; i < n; i++) {
+        int a, b;
+        if (!tcp_pair(&a, &b)) {
+            printf("connection %d: %s\n", i + 1, strerror(errno));
+            return 1;
+        }
+    }
+    printf("holding %d connections\n", n);
+    fflush(stdout);
+    for (;;)
+        sleep(60);
+}
+
 // Manual: NAME's addresses.
 static int resolve(const char *name)
 {
@@ -819,11 +834,13 @@ int main(int argc, char **argv)
             return child_recv();
         if (strcmp(mode, "fill") == 0)
             return child_fill();
+        if (strcmp(mode, "hold") == 0 && argc == 3)
+            return hold(atoi(argv[2]));
         if (strcmp(mode, "resolve") == 0 && argc == 3)
             return resolve(argv[2]);
         if (strcmp(mode, "get") == 0 && (argc == 4 || argc == 5))
             return get(argv[2], argv[3], argc == 5 ? argv[4] : "/");
-        fprintf(stderr, "usage: socktest [accept | recv | fill | resolve NAME | "
+        fprintf(stderr, "usage: socktest [accept | recv | fill | hold N | resolve NAME | "
                         "get HOST PORT [PATH]]\n");
         return 2;
     }

@@ -32,8 +32,18 @@ DECISIONS 2026-12-06 "poll and select". Code: `kernel/file/file_poll.c` (pollers
 - **Wake-ups.** A poller registers its task (`file_poll_begin`, up to 64), looks at every fd, and if none is ready sleeps on a task notification (index 1; `CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES=2`, index 0 stays ESP-IDF's and kshell's). Any change nudges every poller (`file_poll_wake`): pipes after each read, write and close; queues after each send and receive; terminals through `tty_set_change_hook` (input queued, `tty_show`), set at boot by proc. Registering before looking means a change in between is not lost. Every nudge wakes every poller, which looks again: simple, fine at 64 at most.
 - **Kills and timeouts.** The sleep is at most 100 ms; then the poller unregisters (before the check, which may end the thread, so no dead task stays listed) and calls `proc_io_check`, so Ctrl-C and `kill` reach a process in `poll` as in a read. Timeouts round up to ticks plus one (a wait that starts mid-tick ends up to a tick early). If all 64 slots are taken, a poller falls back to 10 ms steps (logged once).
 - **select** is `poll` on the fds its sets name: a set fd that is not open is `EBADF` (fds past the 16-entry table never are, so its array on the caller's stack has 16 entries); a hung-up pipe counts as readable, an error as readable and writable; the sets are rewritten; `timeout` is left as it was.
-- Sockets (8.8) add a `poll` op to their kind; lwIP has to nudge the pollers too (its event callback, or a short step): decided there.
+- Sockets (8.8): their kind's `poll` op asks lwIP (a zero-timeout `lwip_poll` on the one socket). lwIP has no public hook to nudge pollers, so a poll whose set holds a socket looks again every 10 ms instead of 100 (`proc_poll.c`, `SOCKET_STEP`); other kinds in the set still wake it at once.
 - A terminal is always `POLLOUT` (no hidden TTY since 13.1).
+
+## Socket files (task 8.8)
+
+Code: `kernel/file/file_sock.c`; the sockets are lwIP's, through `net.h` ([networking](networking.md) "Sockets").
+
+- The file holds lwIP's socket number, the program's `O_NONBLOCK`, `SOCK_STREAM` or not, and the `SO_RCVTIMEO`/`SO_SNDTIMEO` timeouts (ms). lwIP's socket itself is always non-blocking.
+- A call that may wait (`read`, `write`, `send*`, `recv*`, `accept`, `connect`) tries; on "not now" it sleeps 10 ms and tries again, asking the wait check (`proc_io_check`) before each try, so Ctrl-C and kill end it within ~10 ms. Non-blocking or `MSG_DONTWAIT`: `EAGAIN` at once; a timeout run out: `EAGAIN`. A blocking stream send takes everything; `MSG_WAITALL` gathers a stream receive.
+- `fstat`: `S_IFSOCK`; `lseek`: `ESPIPE`. The last close closes lwIP's socket (a process's end too).
+- `file_flags`/`file_set_nonblock` (new ops `flags`, `set_nonblock`, also on queues): what `fcntl`'s `F_GETFL`/`F_SETFL` and `FIONBIO` use; kinds without them say `O_RDWR` and ignore `O_NONBLOCK`.
+- A write's `EPIPE` on a socket doesn't end the process (`proc_write`, `stream_write` check `file_sock`), unlike a pipe's.
 
 ## Directory fds
 
@@ -71,11 +81,11 @@ Code: `kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, host-
 
 ## Exported calls
 
-`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fstat`, `ftruncate` (VFS files only, `file_truncate`), `fileno`, `fdopen`, `fmemopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `poll`, `select`, `faccessat`, `unlinkat`, `fdopendir`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`sdk/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
+`open`, `close`, `read`, `write`, `lseek`, `isatty`, `fstat`, `ftruncate` (VFS files only, `file_truncate`), `fileno`, `fdopen`, `fmemopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `poll`, `select`, `faccessat`, `unlinkat`, `fdopendir`, `fcntl`, `dup`, `dup2`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`sdk/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
 
 ## Open questions
 
-- [x] fd inheritance at spawn: the parent passes three fds (DECISIONS 2026-12-05). `dup`/`dup2` still wait for the shell (3.2) to show a need.
+- [x] fd inheritance at spawn: the parent passes three fds (DECISIONS 2026-12-05). `dup`, `dup2` and `fcntl` came with 8.8 (`proc_files.c`): `dup2` onto an fd moves the process's stdio streams on it along (`proc_streams_follow`); `dup` and `F_DUPFD` don't.
 - [ ] The program-facing spawn/wait (for the shell, 3.2): name, header, and whether it takes `stdio[3]` as the kernel's does.
 - [x] Ctrl-C reaches every process of a pipeline: process groups (3.2; [processes](processes.md)).
 - [ ] More open files per SD partition (4 now) if programs need them; each costs a FatFs file buffer.

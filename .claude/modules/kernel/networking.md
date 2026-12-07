@@ -6,10 +6,9 @@ A kernel module for Wi-Fi networking, built on ESP-IDF's lwIP stack and its BSD 
 
 Related: [drivers](drivers.md) (Wi-Fi).
 
-Roadmap: milestone 8 in `.claude/TASKS.md` (order decided 2026-12-06, DECISIONS). Assumes config storage (7) is done; `poll()` (6.4) is, except for sockets.
+Roadmap: milestone 8 in `.claude/TASKS.md` (order decided 2026-12-06, DECISIONS). Config storage (7) and `poll()` (6.4) are done.
 
 Notes for the design:
-- lwIP sockets are ESP-IDF VFS fds, so a socket file kind can wrap one much like `file_vfs.c` does. ESP-IDF's `select()` sees only VFS fds; our `poll()` (6.4, done) covers pipes, TTY and queues (each kind's `poll` op and a nudge on change, [open files](files.md)), and must take sockets too.
 - Wi-Fi + lwIP take roughly 50-100 KB of internal RAM (not PSRAM); measure when 8.1 lands.
 - mbedTLS ships with ESP-IDF: TLS (8.11) needs no new dependency, but it costs memory.
 
@@ -26,8 +25,24 @@ Decisions: DECISIONS "Wi-Fi in the kernel (8.1)", "Wi-Fi settings move to config
 - **lwIP clash**: lwIP exports `mem_free`, so `kernel/mem`'s became `mem_release`.
 - **Tests**: `make test` (`test_net_policy`), `/sys/tests/wifitest` (58 checks; manual modes `status`, `scan`, `connect SSID [PASS]`, `on`, `off`, `forget`), `test/board/wifi.t`. Connecting to a real network is tried by hand.
 
+## Sockets (task 8.8, done 2026-12-06)
+
+Decisions: DECISIONS "Socket API for programs (8.8)"; the rest in the 8.8 commit message (Decisions:).
+
+- **Interface.** Programs: BSD sockets, `<sys/socket.h>`, `<netinet/in.h>`, `<netinet/tcp.h>`, `<arpa/inet.h>`, `<netdb.h>` in `sdk/include` (ours, with lwIP's struct layouts and numbers), plus `fcntl`, `dup`, `dup2`, `ioctl` `FIONBIO`/`FIONREAD`. Kernel: `net.h`'s `net_sock_*`, `net_getaddrinfo`, `net_gethostbyname`, `net_inet_*`; the file kind `file_open_sock` and `file_sock_*` in `file.h`.
+- **Modules.** `kernel/net/net_sock.c` is the only file that includes lwIP's socket headers: thin wrappers returning `-errno`. `kernel/file/file_sock.c` is the socket file kind (waiting, `O_NONBLOCK`, timeouts; [open files](files.md) "Socket files"). `kernel/proc/proc_sock.c` (the socket calls) and `proc_netdb.c` (resolver, address text) are what programs call (`sdk/symbols.txt`).
+- **ABI check.** One file can't include both lwIP's and the SDK's headers (same names), so `kernel/net_abi.h` lists every number, size and field offset the SDK states (X-macro tables); `net_sock.c` checks lwIP's headers against it and `proc_sock.c` the SDK's (`_Static_assert`s). The kernel sees the SDK's headers first (`sdk/include` is on its include path ahead of lwIP's). A few numbers are only ours: `SOCK_NONBLOCK` (0x4000, newlib's `O_NONBLOCK`) and `SOCK_CLOEXEC`, `EAI_AGAIN`/`EAI_BADFLAGS`/`EAI_SOCKTYPE` (ESP-IDF's `sys/errno.h` values: 2, 3, 10), `EAI_OVERFLOW` 208, `EAI_SYSTEM` 209, `NI_*`.
+- **Blocking.** Every lwIP socket is set non-blocking when made (`net_sock_open`, `net_sock_accept`): no task ever waits inside lwIP, so a kill never finds one there. The file kind retries in 10 ms steps, asking `proc_io_check` each time. A blocking `connect` waits for writability and reads `SO_ERROR`; lwIP's reset in answer to a SYN (`ECONNRESET`) becomes `ECONNREFUSED`; a send timeout during it gives `EINPROGRESS`. `SO_RCVTIMEO`/`SO_SNDTIMEO` are kept by the file, never given to lwIP. Name lookups do wait inside lwIP's DNS (a few seconds at most); a kill lands when they return.
+- **Cost of the steps.** Two processes blocked in `recv`: ~0.3% CPU each (kshell `tasks`). Fine; the upgrade (a watcher task doing `lwip_select` on every waited socket and nudging pollers) is not needed now.
+- **Addresses.** lwIP wants an address length of exactly `sizeof(struct sockaddr_in)` or `sockaddr_in6`; `proc_sock.c` accepts any length that holds the family's struct (programs pass `sizeof(struct sockaddr_storage)`). `sin_len` is ignored by lwIP: programs needn't set it.
+- **Limits.** `CONFIG_LWIP_MAX_SOCKETS=16` in the whole system (`ENFILE`; lwIP's `ENOBUFS` when its netconns run out is mapped to it), within 16 fds per process. `CONFIG_LWIP_SO_RCVBUF=y`, which `FIONREAD` needs. Memory: 4 idle loopback TCP connections (8 sockets) took 13 KB of internal RAM (156 → 143 KB free), ~3 KB per connection.
+- **Broken connections.** A send to a closed peer fails (`ENOTCONN` from lwIP once the reset came; `EPIPE` or `ECONNRESET` otherwise) and the process goes on: `proc_write` and the stdio stream path call `proc_pipe_broken` only for non-sockets.
+- **Resolver.** lwIP's `getaddrinfo` result is copied into one block of the process's memory (`net_addrinfo.c`, host-tested: entries, then addresses, then canonical names; `ai_addrlen` set to the family's size, since lwIP gives `sockaddr_storage`'s, which its own `connect` refuses) and lwIP's freed at once; `freeaddrinfo` is one `free`. Services are port numbers only. `AF_UNSPEC` gives one family per name (IPv4 first). "localhost" and numeric addresses need no network. `getnameinfo` is numeric whatever the flags (`NI_NAMEREQD`: `EAI_NONAME`). `gethostbyname` and `inet_ntoa` write to one buffer per process (`rec->netdb`, its own memory, released quietly at its end), never lwIP's static ones. `inet_pton` is strict (four decimal parts; lwIP's parser takes `inet_aton`'s forms); `inet_ntop` gives IPv6 in small letters (lwIP: capitals).
+- **Risk left.** A thread force-deleted (a busy one after 2 s) while inside a short lwIP call could leave lwIP's per-thread semaphore or core state half done. Every socket call is short and non-blocking, and waiting threads end at their next 10 ms step, so this needs a thread busy in a tight loop of socket calls.
+- **Tests.** `make test` (`test_net_addrinfo`, `test_proc_fd`'s `proc_fd_add_from`), `/sys/tests/socktest` (217 checks on loopback; modes `accept`, `recv`, `fill`, `hold N`, `resolve NAME`, `get HOST PORT [PATH]`), `test/board/sock.t`, `test_terminal.py` (Ctrl-C in `accept` and `recv`). Tried by hand over Wi-Fi: `socktest get` from a `python3 -m http.server` on the Pi, `socktest resolve example.com` through the router's DNS.
+
 ## Open questions
 
-- [x] API for programs (8.8): BSD sockets, a socket fd is a file kind (DECISIONS 2026-12-06). Open at the task: exact call list, header source, socket limits.
+- [x] API for programs (8.8): BSD sockets, a socket fd is a file kind (DECISIONS 2026-12-06); call list, headers and limits settled with the task (see "Sockets").
 - [x] Wi-Fi control: `ace_wifi_*` calls (DECISIONS 2026-12-06).
 - [x] Credentials: the Wi-Fi driver keeps one network in its own NVS and reconnects at boot (DECISIONS 2026-12-06).

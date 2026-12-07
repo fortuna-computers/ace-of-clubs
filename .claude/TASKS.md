@@ -42,7 +42,7 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 
 | Task | Planned | Implemented |
 |---|:-:|:-:|
-| 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3). **Done 2026-12-06 except sockets: `poll`, `select`, Lua `posix.poll` (DECISIONS "poll and select"; `files.md`). Sockets plug in with 8.8's socket kind; mark it implemented then.** |  |  |
+| 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3). Done 2026-12-06: `poll`, `select`, Lua `posix.poll` (DECISIONS "poll and select"; `files.md`); sockets with 8.8 (a socket in the set: 10 ms steps). |  | ✅ |
 
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
@@ -51,7 +51,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 |---|:-:|:-:|
 | **Step 1, getting online** | | |
 | 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops; `<ace/wifi.h>` and Lua `ace.wifi_*` (done 2026-12-06, `networking.md`). |  | ✅ |
-| 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`. | [✅](plans/sockets.md) |  |
+| 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo` (done 2026-12-06, `networking.md`). | ✅ | ✅ |
 | 8.2 `wifi` command: scan, set network and password, status (with MAC, IP, netmask, gateway, DNS: it stands in for `ifconfig`), off (terminal; GUI version in 9.3). | [✅](plans/wifi-command.md) |  |
 | 8.14 `ping` (ICMP raw socket): the first end-to-end test. Our own, not toybox (DECISIONS 2026-12-06). | [✅](plans/ping.md) |  |
 | 8.13 Lua `socket` module: LuaSocket ported (DECISIONS 2026-12-06) → needs 8.8. | [✅](plans/luasocket.md) |  |

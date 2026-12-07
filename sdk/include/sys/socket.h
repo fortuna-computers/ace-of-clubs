@@ -17,9 +17,9 @@
 // Differences from Unix:
 // - 16 sockets in the whole system (then ENFILE), within the 16 fds a
 //   process has (EMFILE).
-// - No SIGPIPE: a send or write to a connection the peer closed fails with
-//   EPIPE or ECONNRESET and the program goes on, as if MSG_NOSIGNAL were
-//   always given.
+// - No SIGPIPE: a send or write to a connection the peer closed fails
+//   (EPIPE, ECONNRESET or, from lwIP once the reset came, ENOTCONN) and the
+//   program goes on, as if MSG_NOSIGNAL were always given.
 // - A blocking call (accept, connect, recv, send...) ends on Ctrl-C or kill
 //   like a blocked read. SO_RCVTIMEO/SO_SNDTIMEO give EAGAIN when they run
 //   out.
@@ -63,7 +63,7 @@ struct msghdr {
     socklen_t     msg_namelen;
     struct iovec *msg_iov;
     int           msg_iovlen;
-    void         *msg_control;     // ancillary data (IP_PKTINFO only)
+    void         *msg_control;     // ancillary data: none (lwIP's IP_PKTINFO is off)
     socklen_t     msg_controllen;
     int           msg_flags;       // recvmsg: MSG_TRUNC, MSG_CTRUNC
 };

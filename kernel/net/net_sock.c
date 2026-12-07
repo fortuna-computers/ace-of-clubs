@@ -4,6 +4,7 @@
 // socket headers; it checks them against the SDK's numbers (net_abi.h).
 #include "net.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <poll.h>
 #include <string.h>
@@ -182,10 +183,30 @@ int net_gethostbyname(const char *name, struct hostent *out, char *buf, size_t s
     return found != NULL ? 0 : -ENOENT;
 }
 
+// inet_pton's IPv4 form: four decimal numbers up to 255, dots between.
+// lwIP's parser also takes inet_aton's ("10.1", hex, octal).
+static bool is_dotted_quad(const char *s)
+{
+    for (int part = 0; part < 4; part++) {
+        int value = 0, digits = 0;
+        for (; *s >= '0' && *s <= '9'; s++) {
+            value = value * 10 + (*s - '0');
+            if (++digits > 3 || value > 255)
+                return false;
+        }
+        if (digits == 0 || *s != (part < 3 ? '.' : '\0'))
+            return false;
+        s++;
+    }
+    return true;
+}
+
 int net_inet_pton(int af, const char *src, void *dst)
 {
     if (af != AF_INET && af != AF_INET6)
         return -EAFNOSUPPORT;
+    if (af == AF_INET && !is_dotted_quad(src))
+        return 0;
     return lwip_inet_pton(af, src, dst) == 1 ? 1 : 0;
 }
 
@@ -193,7 +214,12 @@ int net_inet_ntop(int af, const void *src, char *dst, uint32_t size)
 {
     if (af != AF_INET && af != AF_INET6)
         return -EAFNOSUPPORT;
-    return lwip_inet_ntop(af, src, dst, size) != NULL ? 0 : -ENOSPC;
+    if (lwip_inet_ntop(af, src, dst, size) == NULL)
+        return -ENOSPC;
+    // lwIP writes IPv6 in capitals; RFC 5952 and every Unix, in small letters.
+    for (char *c = dst; *c != '\0'; c++)
+        *c = (char)tolower((unsigned char)*c);
+    return 0;
 }
 
 bool net_inet_aton(const char *cp, uint32_t *addr)

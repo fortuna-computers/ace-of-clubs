@@ -189,6 +189,18 @@ def test_ctrl_c_stops_poll(b):
     assert b.last_status() == 130
 
 
+def test_ctrl_c_stops_socket_wait(b):
+    for mode in ("accept", "recv"):
+        start = b.uart.size()
+        b.send(f"/sys/tests/socktest {mode}\r")
+        b.wait_for(r"waiting\r?\n", 5, start=start)
+        t = time.monotonic()
+        b.send("\x03")
+        b.wait_for(PROMPT, 3, start=start)
+        assert time.monotonic() - t < 1, f"{mode} took too long to stop"
+        assert b.last_status() == 130
+
+
 def test_ctrl_d_ends_input(b):
     start = b.uart.size()
     b.send("cat > typed.txt\r")

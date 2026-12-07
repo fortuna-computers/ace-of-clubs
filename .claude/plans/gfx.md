@@ -220,10 +220,12 @@ shell is back.
 - **Full event ring vs GUI Expose:** the card never drops Expose events, but
   the kernel ring drops the oldest when full. Fine for 9.0.1 (one reader that
   keeps up); 9.0.3/9.1 may need Exposes kept. Record in OPEN_QUESTIONS.
-- **9.0.2 overlap:** in graphics mode keyboard and mouse already reach the
-  ESP32 as events through this module (keys enter at the card's USB host).
-  9.0.2 should start from that; what's left there is key events while the
-  card is in terminal mode, if wanted.
+- **9.0.2 is covered by this plan** (DECISIONS 2026-12-07 "Input events
+  (9.0.2)"): give `.claude/modules/kernel/gfx.md` a short "Input" section
+  (keys and mouse enter at the card's USB host; events through the
+  `ACE_GPU_EVENTS` fd in graphics/GUI mode; characters and xterm mouse
+  reports over the UART in terminal mode), and mark 9.0.2 implemented in
+  `TASKS.md` together with 9.0.1.
 - **Forced kill during a write** (busy process, `kill` from kshell/sh) may
   leave the `gfx` lock taken, like the known "a lock it held stays taken"
   case (STATUS "Seen, not fixed"). Check whether a write blocked in

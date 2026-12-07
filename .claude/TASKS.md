@@ -24,7 +24,7 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 | 3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2). |  |  |
 | 3.10 MOTD and a `help` command for the shell: a message of the day shown when the shell starts (file location and content to settle at the task), and `help` listing the shell's builtins and the programs in `/sys`. |  |  |
 | 3.11 Terminal scrollback: scroll back through earlier output (keys, e.g. Shift+PageUp/PageDown). Where the history lives (ESP32 or graphics card) and the key handling to settle at the task. |  |  |
-| 3.12 Mouse support in the terminal: mouse events reach terminal programs (e.g. xterm-style reporting escape sequences), plus selecting and pasting text. Needs 9.0.2 (input events). Scope and where the mouse physically enters to settle at the task. |  |  |
+| 3.12 Mouse support in the terminal: mouse events reach terminal programs (e.g. xterm-style reporting escape sequences), plus selecting and pasting text. The card's terminal already does it (xterm mouse reporting, copy/paste: card repo `doc/modules/terminal.md`); left here: check that the reports reach programs through our TTY, and the scope. |  |  |
 
 ### 3.6 kshell back to a monitor
 
@@ -80,7 +80,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 |---|:-:|:-:|
 | 9.0 Prerequisites: |  |  |
 | &nbsp;&nbsp;&nbsp;9.0.1 Graphics card protocol module on top of `gpu` (info query, events, drawing commands, raw framebuffer blit); VSync pin (dropped 2026-12-06: not needed over SPI, `fc_swap` + `fc_echo` signals a flip; DECISIONS "Graphics card protocol module"). | [✅](plans/gfx.md) |  |
-| &nbsp;&nbsp;&nbsp;9.0.2 Keyboard/mouse input reaching the ESP32 as events (key down/up), and where it physically enters. |  |  |
+| &nbsp;&nbsp;&nbsp;9.0.2 Keyboard/mouse input reaching the ESP32 as events (key down/up), and where it physically enters. Covered by 9.0.1, no code of its own (2026-12-07, DECISIONS "Input events (9.0.2)"): built when 9.0.1 is. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.0.3 Client ↔ window-manager IPC, on top of 6.3's mechanism. |  |  |
 | 9.1 Window manager. |  |  |
 | 9.2 Widget library (GUI toolkit for client apps): buttons, labels, text fields, lists, menus, scrollbars, layout, focus and event dispatch, drawn through the graphics card protocol (9.0.1) and talking to the window manager (9.0.3). Used by 9.3–9.5 apps. Needs its own design interview first (retained vs immediate mode, theming, where the code lives: SDK static library vs. kernel service). |  |  |

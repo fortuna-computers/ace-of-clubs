@@ -1,12 +1,14 @@
 // tcgetattr and tcsetattr for programs: the terminal's mode as a struct
 // termios (sdk/include/termios.h). Only ICRNL, ISIG, ICANON, ECHO and
 // VMIN/VTIME reach the TTY; the rest is reported as a plain terminal and
-// ignored. Also ioctl, for the window size.
+// ignored. Also ioctl, for the window size and sockets' FIONBIO/FIONREAD.
 #include <errno.h>
 #include <stdarg.h>
 #include <string.h>
 
 #include "drivers/tty.h"
+#include "file.h"
+#include "net.h"
 #include "proc_own.h"
 #include <sys/ioctl.h>
 #include <termios.h>
@@ -57,17 +59,44 @@ int proc_tcsetattr(int fd, int action, const struct termios *t)
     return tty_set_mode(tty, mode) == ESP_OK ? 0 : (errno = EINVAL, -1);
 }
 
-// Only TIOCGWINSZ: the terminal's size as the TTY last heard it.
+// FIONBIO: O_NONBLOCK on or off, like fcntl's F_SETFL (any kind; only
+// queues and sockets keep it). FIONREAD: bytes waiting on a socket.
+static int file_ioctl(int fd, unsigned long request, int *arg)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "ioctl", &err);
+    if (f == NULL) {
+        errno = -err;
+        return -1;
+    }
+    if (request == FIONBIO) {
+        file_set_nonblock(f, *arg != 0);
+        return 0;
+    }
+    int s = file_sock(f);
+    int n = s >= 0 ? net_sock_pending(s) : -ENOTTY;
+    if (n < 0) {
+        errno = -n;
+        return -1;
+    }
+    *arg = n;
+    return 0;
+}
+
+// TIOCGWINSZ: the terminal's size as the TTY last heard it.
 int proc_ioctl(int fd, unsigned long request, ...)
 {
+    va_list args;
+    va_start(args, request);
+    void *arg = va_arg(args, void *);
+    va_end(args);
+    if (request == FIONBIO || request == FIONREAD)
+        return file_ioctl(fd, request, arg);
     if (request != TIOCGWINSZ) {
         errno = ENOTTY;   // what Unix answers for a request the file doesn't know
         return -1;
     }
-    va_list args;
-    va_start(args, request);
-    struct winsize *ws = va_arg(args, struct winsize *);
-    va_end(args);
+    struct winsize *ws = arg;
     tty_t *tty = proc_tty_at(fd, "ioctl");
     if (tty == NULL)
         return -1;

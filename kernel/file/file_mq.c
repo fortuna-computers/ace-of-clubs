@@ -112,7 +112,8 @@ static short mq_poll(file_t *f)
 
 static const file_ops_t mq_ops = {
     .read = mq_read, .write = mq_write, .lseek = mq_lseek,
-    .close = mq_close, .stat = mq_stat, .poll = mq_poll, .tty = false,
+    .close = mq_close, .stat = mq_stat, .poll = mq_poll,
+    .flags = file_mq_flags, .set_nonblock = file_mq_set_nonblock, .tty = false,
 };
 
 int file_open_mq(ipc_mq_t *q, int flags, file_t **out)

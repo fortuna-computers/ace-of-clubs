@@ -1,7 +1,7 @@
 # Tasks
 
 The roadmap: milestones in a rough logical order. `→ needs` marks a dependency on another milestone.
-`.claude/STATUS.md` says which milestone is current. Each task has a checkbox (`[x]` done or dropped) and its number written in the text (`- [ ] 2.3 ...`, not a Markdown ordered list, whose numbers viewers hide or renumber); task numbers never change and tasks are never removed (one exception: the 2026-12-05 reorganization, see DECISIONS). Done tasks move to `.claude/DONE.md` under the same section heading (whole sections once all are done); open tasks stay here.
+`.claude/STATUS.md` says which milestone is current. Each section is a table: Task (its number written in the text, not a Markdown ordered list, whose numbers viewers hide or renumber), Planned (✅ linking to the plan file in `.claude/plans/`) and Implemented (✅ when done or dropped); task numbers never change and tasks are never removed (one exception: the 2026-12-05 reorganization, see DECISIONS). Done tasks move to `.claude/DONE.md` under the same section heading (whole sections once all are done); open tasks stay here.
 
 Suggested path: `1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9`. 10 and 11 fit anywhere (11 waits for the audio kit); 13 follows 3.
 kshell is frozen (DECISIONS 2026-12-05): bug fixes and only the small hooks other tasks need; anything that would grow it goes to the shell (3).
@@ -11,81 +11,119 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 ## Track A: software
 
 ### 1. Housekeeping
-- [ ] 1.5 Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool). First half of 14.4.
-- [ ] 1.6 exFAT: turn on `FF_FS_EXFAT` (64-bit sector numbers) so cards of 64 GB and up, formatted by a PC, can be read.
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 1.5 Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool). First half of 14.4. |  |  |
+| 1.6 exFAT: turn on `FF_FS_EXFAT` (64-bit sector numbers) so cards of 64 GB and up, formatted by a PC, can be read. |  |  |
 
 ### 3. Shell → needs 2
-- [ ] 3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2).
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2). |  |  |
+
 ### 3.6 kshell back to a monitor
-- [ ] 3.6 Move kshell's file commands to coreutils; kshell goes back to being a monitor.
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 3.6 Move kshell's file commands to coreutils; kshell goes back to being a monitor. |  |  |
 
 ### 5. Lua C modules → needs 4
-- [ ] 5.2 Later: Lua bindings for gpu, audio, i2c (→ needs 9.0, 10, 11).
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 5.2 Later: Lua bindings for gpu, audio, i2c (→ needs 9.0, 10, 11). |  |  |
 
 ### 6. Processes, part 2 → needs 2
-- [ ] 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3). **Done 2026-12-06 except sockets: `poll`, `select`, Lua `posix.poll` (DECISIONS "poll and select"; `files.md`). Sockets plug in with 8.8's socket kind; check this box then.**
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3). **Done 2026-12-06 except sockets: `poll`, `select`, Lua `posix.poll` (DECISIONS "poll and select"; `files.md`). Sockets plug in with 8.8's socket kind; mark it implemented then.** |  |  |
 
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
-Step 1, getting online:
-- [x] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops; `<ace/wifi.h>` and Lua `ace.wifi_*` (done 2026-12-06, `networking.md`).
-- [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`. Plan: `.claude/plans/sockets.md`.
-- [ ] 8.2 `wifi` command: scan, set network and password, status (with MAC, IP, netmask, gateway, DNS: it stands in for `ifconfig`), off (terminal; GUI version in 9.3).
-- [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test. Our own, not toybox (DECISIONS 2026-12-06). Plan: `.claude/plans/ping.md`.
-- [ ] 8.13 Lua `socket` module: LuaSocket ported (DECISIONS 2026-12-06) → needs 8.8. Plan: `.claude/plans/luasocket.md`.
-Step 2:
-- [ ] 8.4 netutils, our own: `nc` (netcat) and `host` (DNS lookup). `ifconfig` dropped (`wifi status` shows the addresses), `traceroute` moved to 8.16 (DECISIONS 2026-12-06 "netutils (8.4)"). Plan: `.claude/plans/netutils.md`.
-Step 3:
-- [ ] 8.3 NTP (ESP-IDF's `esp_sntp`) to correct the DS1307's drift.
-Step 4:
-- [ ] 8.9 `telnet` client.
-Step 5:
-- [ ] 8.5 curl-like `fetch`, plain HTTP.
-- [ ] 8.10 gopher client.
-Step 6, encryption:
-- [ ] 8.11 TLS for programs (mbedTLS, part of ESP-IDF, through the SDK); HTTPS in `fetch`.
-- [ ] 8.12 SSH client; decide the library (needs approval as a new dependency).
-Maybe, later:
-- [ ] 8.6 Remote access: telnet server and/or file transfer over HTTP. Also solves the bench problem (UART0 wired either to the graphics card or to the Pi/USB bridge).
-- [ ] 8.7 SSH server (or similar secure remote shell) for remote login; decide the library (needs approval as a new dependency) and how it relates to 8.6 telnet.
-- [ ] 8.15 Name resolution in detail: a resolver config file (DNS servers, maybe search domain and static host names, like `/etc/resolv.conf` and `/etc/hosts`) that the kernel's resolver reads, filled from DHCP by default and overwritable by the `wifi` command (8.2). Today the DNS server comes only from DHCP and nothing can change it. File format and location (own file vs `config` keys), and whether a hand-set server outlives a new DHCP lease, settled at the task. Moved to "maybe" 2026-12-06: DHCP's DNS is enough for now.
-- [ ] 8.16 `traceroute` (our own, on raw sockets: needs per-packet TTL and ICMP "time exceeded"). Moved out of 8.4, 2026-12-06.
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| **Step 1, getting online** | | |
+| 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops; `<ace/wifi.h>` and Lua `ace.wifi_*` (done 2026-12-06, `networking.md`). |  | ✅ |
+| 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`. | [✅](plans/sockets.md) |  |
+| 8.2 `wifi` command: scan, set network and password, status (with MAC, IP, netmask, gateway, DNS: it stands in for `ifconfig`), off (terminal; GUI version in 9.3). |  |  |
+| 8.14 `ping` (ICMP raw socket): the first end-to-end test. Our own, not toybox (DECISIONS 2026-12-06). | [✅](plans/ping.md) |  |
+| 8.13 Lua `socket` module: LuaSocket ported (DECISIONS 2026-12-06) → needs 8.8. | [✅](plans/luasocket.md) |  |
+| **Step 2** | | |
+| 8.4 netutils, our own: `nc` (netcat) and `host` (DNS lookup). `ifconfig` dropped (`wifi status` shows the addresses), `traceroute` moved to 8.16 (DECISIONS 2026-12-06 "netutils (8.4)"). | [✅](plans/netutils.md) |  |
+| **Step 3** | | |
+| 8.3 NTP (ESP-IDF's `esp_sntp`) to correct the DS1307's drift. |  |  |
+| **Step 4** | | |
+| 8.9 `telnet` client. |  |  |
+| **Step 5** | | |
+| 8.5 curl-like `fetch`, plain HTTP. |  |  |
+| 8.10 gopher client. |  |  |
+| **Step 6, encryption** | | |
+| 8.11 TLS for programs (mbedTLS, part of ESP-IDF, through the SDK); HTTPS in `fetch`. |  |  |
+| 8.12 SSH client; decide the library (needs approval as a new dependency). |  |  |
+| **Maybe, later** | | |
+| 8.6 Remote access: telnet server and/or file transfer over HTTP. Also solves the bench problem (UART0 wired either to the graphics card or to the Pi/USB bridge). |  |  |
+| 8.7 SSH server (or similar secure remote shell) for remote login; decide the library (needs approval as a new dependency) and how it relates to 8.6 telnet. |  |  |
+| 8.15 Name resolution in detail: a resolver config file (DNS servers, maybe search domain and static host names, like `/etc/resolv.conf` and `/etc/hosts`) that the kernel's resolver reads, filled from DHCP by default and overwritable by the `wifi` command (8.2). Today the DNS server comes only from DHCP and nothing can change it. File format and location (own file vs `config` keys), and whether a hand-set server outlives a new DHCP lease, settled at the task. Moved to "maybe" 2026-12-06: DHCP's DNS is enough for now. |  |  |
+| 8.16 `traceroute` (our own, on raw sockets: needs per-packet TTL and ICMP "time exceeded"). Moved out of 8.4, 2026-12-06. |  |  |
 
 ### 9. GUI → needs 9.0
-- [ ] 9.0 Prerequisites:
-  - [ ] 9.0.1 Graphics card protocol module on top of `gpu` (info query, events, drawing commands, raw framebuffer blit); VSync pin.
-  - [ ] 9.0.2 Keyboard/mouse input reaching the ESP32 as events (key down/up), and where it physically enters.
-  - [ ] 9.0.3 Client ↔ window-manager IPC, on top of 6.3's mechanism.
-- [ ] 9.1 Window manager.
-- [ ] 9.2 GUI terminal (xterm-like).
-- [ ] 9.3 Useful apps: file manager, settings, clock, Wi-Fi config.
-- [ ] 9.4 Programming IDE (from the 3.4 editor; Lua first, C later).
-- [ ] 9.5 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin).
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 9.0 Prerequisites: |  |  |
+| &nbsp;&nbsp;&nbsp;9.0.1 Graphics card protocol module on top of `gpu` (info query, events, drawing commands, raw framebuffer blit); VSync pin. |  |  |
+| &nbsp;&nbsp;&nbsp;9.0.2 Keyboard/mouse input reaching the ESP32 as events (key down/up), and where it physically enters. |  |  |
+| &nbsp;&nbsp;&nbsp;9.0.3 Client ↔ window-manager IPC, on top of 6.3's mechanism. |  |  |
+| 9.1 Window manager. |  |  |
+| 9.2 GUI terminal (xterm-like). |  |  |
+| 9.3 Useful apps: file manager, settings, clock, Wi-Fi config. |  |  |
+| 9.4 Programming IDE (from the 3.4 editor; Lua first, C later). |  |  |
+| 9.5 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). |  |  |
 
 ### 10. I2C API (anytime after 2)
-- [x] 10.1 The DS1307 already shares the bus (GPIO 8/9): programs need a shared, locked bus. Done 2026-12-06: `drivers/i2c`, `<ace/i2c.h>`, the `i2c` command (`drivers.md` "I2C bus driver").
-- [ ] 10.2 Maybe broader "external I/O": GPIO + I2C (+ SPI?) on an expansion header.
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 10.1 The DS1307 already shares the bus (GPIO 8/9): programs need a shared, locked bus. Done 2026-12-06: `drivers/i2c`, `<ace/i2c.h>`, the `i2c` command (`drivers.md` "I2C bus driver"). |  | ✅ |
+| 10.2 Maybe broader "external I/O": GPIO + I2C (+ SPI?) on an expansion header. |  |  |
 
 ### 11. Audio (when the kit arrives)
-- [ ] 11.1 Wire the Lonely Binary I2S kit (wiring in DECISIONS.md and `.claude/modules/kernel/drivers.md`); check the amp's L/R pad.
-- [ ] 11.2 I2S driver, speaker on/off.
-- [ ] 11.3 Audio API for programs (a device fd if 2.3 exists).
-- [ ] 11.4 `play file.wav`; then a small synth/tracker demo.
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 11.1 Wire the Lonely Binary I2S kit (wiring in DECISIONS.md and `.claude/modules/kernel/drivers.md`); check the amp's L/R pad. |  |  |
+| 11.2 I2S driver, speaker on/off. |  |  |
+| 11.3 Audio API for programs (a device fd if 2.3 exists). |  |  |
+| 11.4 `play file.wav`; then a small synth/tracker demo. |  |  |
 
 ### 12. Project webpage
-- [ ] 12.1 A placeholder anytime; the real page after 9.2, when there are screenshots.
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 12.1 A placeholder anytime; the real page after 9.2, when there are screenshots. |  |  |
 
 ### 14. Far future
-- [ ] 14.1 GUI polish: proportional fonts.
-- [ ] 14.2 C compiler (+ the rest of binutils).
-- [ ] 14.3 Simple browser → needs 8.5, 9.
-- [ ] 14.4 Ace of Clubs emulator on the PC → needs 4 and a stable 9.0.1. Two halves: the ESP32 side (Espressif QEMU, could come early, see 1.5) and the graphics card side (an SDL program speaking our GPU protocol).
-- [ ] 14.5 Parallel (or QSPI) link to the graphics card. Not in this board's version (no pins: only 1, 38, 39, 47 are free); for a future board.
-- [ ] 14.6 Port DOOM (doomgeneric; WAD on the SD card) → needs 4.2, 9.0.1 (framebuffer blit), 9.0.2 (key events), 11 (optional), and a faster link (a 64 KB frame takes ~0.4 s at today's 1.2 MHz SPI).
-- [ ] 14.7 Firmware update from the SD card or the network (needs two app partitions).
-- [ ] 14.8 Games and demos showing graphics + audio.
-- [ ] 14.9 Shared libraries for programs (`loader.md`, open questions).
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 14.1 GUI polish: proportional fonts. |  |  |
+| 14.2 C compiler (+ the rest of binutils). |  |  |
+| 14.3 Simple browser → needs 8.5, 9. |  |  |
+| 14.4 Ace of Clubs emulator on the PC → needs 4 and a stable 9.0.1. Two halves: the ESP32 side (Espressif QEMU, could come early, see 1.5) and the graphics card side (an SDL program speaking our GPU protocol). |  |  |
+| 14.5 Parallel (or QSPI) link to the graphics card. Not in this board's version (no pins: only 1, 38, 39, 47 are free); for a future board. |  |  |
+| 14.6 Port DOOM (doomgeneric; WAD on the SD card) → needs 4.2, 9.0.1 (framebuffer blit), 9.0.2 (key events), 11 (optional), and a faster link (a 64 KB frame takes ~0.4 s at today's 1.2 MHz SPI). |  |  |
+| 14.7 Firmware update from the SD card or the network (needs two app partitions). |  |  |
+| 14.8 Games and demos showing graphics + audio. |  |  |
+| 14.9 Shared libraries for programs (`loader.md`, open questions). |  |  |
 
 ## Track B: hardware (Andre)
-- [ ] B1 Freeze the pin budget: VSync, kshell button, I2C/GPIO expansion header. Free today: GPIO 1, 38, 39, 47.
-- [ ] B2 Schematic → needs B1.
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| B1 Freeze the pin budget: VSync, kshell button, I2C/GPIO expansion header. Free today: GPIO 1, 38, 39, 47. |  |  |
+| B2 Schematic → needs B1. |  |  |
+

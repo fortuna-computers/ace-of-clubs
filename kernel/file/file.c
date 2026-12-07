@@ -2,6 +2,7 @@
 #include "file_own.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,6 +65,17 @@ short file_poll(file_t *f, short events)
     if (ready & POLLOUT)
         ready |= POLLWRNORM;
     return ready & (events | POLLERR | POLLHUP);
+}
+
+int file_flags(const file_t *f)
+{
+    return f->ops->flags ? f->ops->flags(f) : O_RDWR;
+}
+
+void file_set_nonblock(file_t *f, bool on)
+{
+    if (f->ops->set_nonblock)
+        f->ops->set_nonblock(f, on);
 }
 
 bool file_is_tty(const file_t *f)

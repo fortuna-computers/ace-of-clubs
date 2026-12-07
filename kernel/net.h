@@ -88,3 +88,68 @@ esp_err_t net_wifi_scan(net_wifi_ap_t *aps, int max, int *count, bool (*check)(v
 
 // A copy of the current state.
 esp_err_t net_wifi_status(net_wifi_status_t *st);
+
+// Sockets (task 8.8): thin wrappers over lwIP's BSD sockets (net_sock.c),
+// for the socket file kind (file.h) and the calls programs get
+// (proc_sock.c). Nothing outside net/ includes lwIP's socket headers: the
+// structs here are the SDK's (sdk/include/sys/socket.h, netdb.h), which
+// have lwIP's layout (net_abi.h). s is lwIP's socket number.
+//
+// Every socket is non-blocking inside lwIP, from its creation: no call
+// here ever waits (except the name lookups). -EAGAIN (or -EINPROGRESS from
+// connect) means "not now"; the waiting is the caller's, so a kill never
+// finds a task waiting inside lwIP. Errors are -errno.
+#include <stddef.h>
+#include <sys/types.h>
+
+struct sockaddr;
+struct msghdr;
+struct addrinfo;
+struct hostent;
+
+// A new socket (lwIP's socket(); type without SOCK_NONBLOCK): its number,
+// or -errno (-ENFILE when all CONFIG_LWIP_MAX_SOCKETS are taken).
+int net_sock_open(int domain, int type, int protocol);
+int net_sock_close(int s);
+int net_sock_bind(int s, const struct sockaddr *addr, uint32_t len);
+int net_sock_listen(int s, int backlog);
+// A connection waiting on listening socket s: its new socket (non-blocking
+// too), or -EAGAIN when none waits.
+int net_sock_accept(int s, struct sockaddr *addr, uint32_t *len);
+// Start connecting: 0 (done at once), -EINPROGRESS (going on: s becomes
+// writable when it ends; net_sock_error tells how), or -errno.
+int net_sock_connect(int s, const struct sockaddr *addr, uint32_t len);
+int net_sock_shutdown(int s, int how);
+// to NULL: send. Bytes taken (maybe fewer than len), or -errno.
+ssize_t net_sock_sendto(int s, const void *buf, size_t len, int flags,
+                        const struct sockaddr *to, uint32_t tolen);
+// from NULL: recv. Bytes read, 0 at end of stream, or -errno.
+ssize_t net_sock_recvfrom(int s, void *buf, size_t len, int flags,
+                          struct sockaddr *from, uint32_t *fromlen);
+ssize_t net_sock_sendmsg(int s, const struct msghdr *msg, int flags);
+ssize_t net_sock_recvmsg(int s, struct msghdr *msg, int flags);
+int net_sock_getopt(int s, int level, int name, void *value, uint32_t *len);
+int net_sock_setopt(int s, int level, int name, const void *value, uint32_t len);
+// The local (peer false) or remote address.
+int net_sock_name(int s, bool peer, struct sockaddr *addr, uint32_t *len);
+// The pending error (SO_ERROR, cleared): 0 or -errno.
+int net_sock_error(int s);
+// Bytes a read would get now (FIONREAD), or -errno.
+int net_sock_pending(int s);
+// What s is ready for now: poll() bits (POLLIN, POLLOUT, POLLERR, ...).
+short net_sock_poll(int s, short events);
+
+// Name lookups (lwIP's DNS client; they wait, a few seconds at most).
+// getaddrinfo's result is copied into one block from alloc (the calling
+// process's memory), so free(*res) frees it all; lwIP's own is freed at
+// once. Returns 0 or an EAI_* code (netdb.h).
+int net_getaddrinfo(const char *node, const char *service, const struct addrinfo *hints,
+                    void *(*alloc)(size_t), struct addrinfo **res);
+// gethostbyname_r: the result in *out, pointing into buf. 0, or -ENOENT
+// (not found), -ERANGE (buf too small).
+int net_gethostbyname(const char *name, struct hostent *out, char *buf, size_t size);
+
+// Address text (pure functions).
+int net_inet_pton(int af, const char *src, void *dst);   // 1, 0 (bad text), -EAFNOSUPPORT
+int net_inet_ntop(int af, const void *src, char *dst, uint32_t size);   // 0, -ENOSPC, -EAFNOSUPPORT
+bool net_inet_aton(const char *cp, uint32_t *addr);   // inet_aton's forms ("10.1"); network order

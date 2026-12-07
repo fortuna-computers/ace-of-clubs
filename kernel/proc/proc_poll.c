@@ -1,8 +1,9 @@
 // poll() and select() for programs (task 6.4): wait until one of several
 // fds is ready. Each look asks every file (file_poll); between looks the
 // thread sleeps until a pipe, queue or terminal changes (file_poll_wake)
-// or 100 ms pass, then asks proc_io_check, so Ctrl-C and kill reach it as
-// they reach a blocked read. select() is poll() on the fds its sets name.
+// or 100 ms pass (10 ms with a socket in the set: lwIP nudges no one), then
+// asks proc_io_check, so Ctrl-C and kill reach it as they reach a blocked
+// read. select() is poll() on the fds its sets name.
 #include <errno.h>
 #include <limits.h>
 #include <poll.h>
@@ -22,6 +23,7 @@ static const char *TAG = "proc";
 #define POLL_FDS_MAX   64                     // entries in one poll() call
 #define WAIT_STEP      pdMS_TO_TICKS(100)     // between kill checks
 #define FALLBACK_STEP  pdMS_TO_TICKS(10)      // when no poller slot is free
+#define SOCKET_STEP    pdMS_TO_TICKS(10)      // with a socket in the set
 
 // The ABI programs see (sdk/include/sys/poll.h, newlib's <sys/select.h>).
 _Static_assert(POLLIN == 0x01 && POLLOUT == 0x08 && POLLERR == 0x20 && POLLHUP == 0x40
@@ -47,9 +49,9 @@ static TickType_t timeout_ticks(int timeout)
     return ticks >= portMAX_DELAY ? portMAX_DELAY - 1 : (TickType_t)ticks;
 }
 
-// One look at every entry: fills revents. Returns how many are set, or
-// -ESRCH for a kernel task.
-static int look(struct pollfd *fds, nfds_t nfds)
+// One look at every entry: fills revents, and sets *socket when one is a
+// socket. Returns how many are set, or -ESRCH for a kernel task.
+static int look(struct pollfd *fds, nfds_t nfds, bool *socket)
 {
     int ready = 0;
     for (nfds_t i = 0; i < nfds; i++) {
@@ -61,6 +63,8 @@ static int look(struct pollfd *fds, nfds_t nfds)
         if (err == -ESRCH)
             return err;
         fds[i].revents = f == NULL ? POLLNVAL : file_poll(f, fds[i].events);
+        if (f != NULL && file_sock(f) >= 0)
+            *socket = true;
         if (fds[i].revents != 0)
             ready++;
     }
@@ -87,13 +91,15 @@ static int poll_files(struct pollfd *fds, nfds_t nfds, int timeout)
             ESP_LOGW(TAG, "poll: no free poller slot; waiting in %d ms steps",
                      (int)pdTICKS_TO_MS(FALLBACK_STEP));
         }
-        int ready = look(fds, nfds);
+        bool socket = false;
+        int ready = look(fds, nfds, &socket);
         if (ready != 0 || left == 0) {
             if (registered)
                 file_poll_end();
             return ready;
         }
-        TickType_t step = registered ? WAIT_STEP : FALLBACK_STEP;
+        TickType_t step = registered && !socket ? WAIT_STEP
+                          : registered ? SOCKET_STEP : FALLBACK_STEP;
         if (left < step)
             step = left;
         if (registered) {

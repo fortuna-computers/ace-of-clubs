@@ -58,6 +58,7 @@ typedef struct {
     char ***environ_var;   // its program's `environ` variable, kept pointing at env; NULL for a built-in
     file_t *fds[PROC_FILES_MAX];   // its fd table (proc_fd.h), NULL when free
     proc_stream_t *streams[PROC_FILES_MAX];   // its stdio streams, NULL when free
+    void *netdb;   // gethostbyname's and inet_ntoa's buffer (proc_netdb.c), its own memory
 } proc_rec_t;
 
 typedef struct {

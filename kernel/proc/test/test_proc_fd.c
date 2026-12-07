@@ -31,6 +31,19 @@ static void test_table_full(void)
     assert(proc_fd_add(fds, FB) == -EMFILE);
 }
 
+static void test_add_from(void)
+{
+    file_t *fds[PROC_FILES_MAX] = { 0 };
+    assert(proc_fd_add(fds, FA) == 0);
+    assert(proc_fd_add_from(fds, FB, 3) == 3);
+    assert(proc_fd_add_from(fds, FC, 3) == 4);   // 3 taken: the next one
+    assert(proc_fd_add_from(fds, FC, 0) == 1);   // lowest free at or above 0
+    assert(proc_fd_add_from(fds, FA, PROC_FILES_MAX - 1) == PROC_FILES_MAX - 1);
+    assert(proc_fd_add_from(fds, FA, PROC_FILES_MAX - 1) == -EMFILE);
+    assert(proc_fd_add_from(fds, FA, -1) == -EINVAL);
+    assert(proc_fd_add_from(fds, FA, PROC_FILES_MAX) == -EINVAL);
+}
+
 static void test_bad_fds(void)
 {
     file_t *fds[PROC_FILES_MAX] = { 0 };
@@ -75,6 +88,7 @@ int main(void)
 {
     test_lowest_free_fd();
     test_table_full();
+    test_add_from();
     test_bad_fds();
     test_modes();
     test_bad_modes();

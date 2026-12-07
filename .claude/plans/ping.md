@@ -4,7 +4,7 @@ Planned 2026-12-06 with Andre. A fresh session develops it: read this file,
 `.claude/modules/kernel/networking.md` and the socket sections of
 `syscalls.md`; follow the steps; ask Andre before departing from them.
 When done, delete this file in the same commit (decisions and open questions
-go in the commit message, as usual) and check box 8.14 in `TASKS.md`.
+go in the commit message, as usual) and mark 8.14 implemented in `TASKS.md`.
 
 **Needs 8.8 (sockets) developed first** (`.claude/plans/sockets.md` while it is
 not). This plan uses only what 8.8 gives: `socket(AF_INET, SOCK_RAW,

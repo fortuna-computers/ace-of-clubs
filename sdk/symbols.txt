@@ -401,3 +401,38 @@ mq_notify          proc_mq_notify
 # poll.h, sys/select.h: wait for several fds (task 6.4, proc_poll.c)
 poll               proc_poll
 select             proc_select
+
+# fcntl.h, unistd.h: fd flags and copies (task 8.8, proc_files.c)
+fcntl              proc_fcntl      # F_DUPFD, F_GETFD/F_SETFD (FD_CLOEXEC not kept), F_GETFL/F_SETFL (O_NONBLOCK)
+dup                proc_dup
+dup2               proc_dup2       # stdio streams on the target fd follow it
+
+# sys/socket.h: BSD sockets on lwIP, a socket is an fd (task 8.8, proc_sock.c)
+socket             proc_socket
+bind               proc_bind
+listen             proc_listen
+accept             proc_accept
+connect            proc_connect
+shutdown           proc_shutdown
+send               proc_send
+recv               proc_recv
+sendto             proc_sendto
+recvfrom           proc_recvfrom
+sendmsg            proc_sendmsg
+recvmsg            proc_recvmsg
+getsockopt         proc_getsockopt
+setsockopt         proc_setsockopt
+getsockname        proc_getsockname
+getpeername        proc_getpeername
+
+# netdb.h, arpa/inet.h: name lookups and address text (task 8.8, proc_netdb.c)
+getaddrinfo        proc_getaddrinfo
+freeaddrinfo       proc_freeaddrinfo
+gai_strerror       proc_gai_strerror
+getnameinfo        proc_getnameinfo  # numeric only
+gethostbyname      proc_gethostbyname
+inet_pton          proc_inet_pton
+inet_ntop          proc_inet_ntop
+inet_addr          proc_inet_addr
+inet_aton          proc_inet_aton
+inet_ntoa          proc_inet_ntoa    # one buffer per process

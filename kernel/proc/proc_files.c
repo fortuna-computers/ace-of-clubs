@@ -153,7 +153,7 @@ ssize_t proc_write(int fd, const void *buf, size_t len)
     if (f == NULL)
         return fail(err);
     ssize_t n = file_write(f, buf, len);
-    if (n == -EPIPE)
+    if (n == -EPIPE && file_sock(f) < 0)
         proc_pipe_broken();   // ends the process, unless it is exiting
     return n >= 0 ? n : fail((int)n);
 }
@@ -238,6 +238,87 @@ int proc_pipe(int fds[2])
     fds[0] = fd_r;
     fds[1] = fd_w;
     return 0;
+}
+
+// F_DUPFD's and dup's work: one more holder of fd's file, in the lowest
+// free fd at or above min. Returns the new fd or -errno.
+static int dup_from(int fd, int min, const char *call)
+{
+    proc_rec_t *rec = lock_process(call);
+    if (rec == NULL)
+        return -ESRCH;
+    file_t *f = proc_fd_get(rec->fds, fd);
+    int got = f == NULL ? -EBADF : proc_fd_add_from(rec->fds, f, min);
+    if (got >= 0)
+        file_ref(f);
+    proc_unlock();
+    return got;
+}
+
+int proc_dup(int fd)
+{
+    int got = dup_from(fd, 0, "dup");
+    return got >= 0 ? got : fail(got);
+}
+
+// fd2 closes first if open; the process's streams on fd2 follow it to
+// fd's file (proc_streams_follow), so dup2(s, 1) sends printf to s.
+int proc_dup2(int fd, int fd2)
+{
+    proc_rec_t *rec = lock_process("dup2");
+    if (rec == NULL)
+        return fail(-ESRCH);
+    file_t *f = proc_fd_get(rec->fds, fd);
+    if (f == NULL || fd2 < 0 || fd2 >= PROC_FILES_MAX) {
+        proc_unlock();
+        return fail(-EBADF);
+    }
+    file_t *old = NULL, *released[PROC_FILES_MAX];
+    size_t count = 0;
+    if (fd2 != fd) {
+        old = proc_fd_take(rec->fds, fd2);
+        rec->fds[fd2] = file_ref(f);
+        if (old != NULL)
+            count = proc_streams_follow(rec, fd2, old, f, released);
+    }
+    proc_unlock();
+    // Outside the lock: closing a file may wait on the SD card.
+    for (size_t i = 0; i < count; i++)
+        file_close(released[i]);
+    if (old != NULL)
+        file_close(old);   // its error is lost, as on Unix
+    return fd2;
+}
+
+// F_DUPFD, F_GETFD/F_SETFD (FD_CLOEXEC accepted, not kept: there is no
+// exec, and spawn passes only three fds), F_GETFL/F_SETFL (O_NONBLOCK, on
+// queues and sockets; file_set_nonblock). Others: EINVAL.
+int proc_fcntl(int fd, int cmd, ...)
+{
+    va_list args;
+    va_start(args, cmd);
+    int arg = cmd == F_DUPFD || cmd == F_SETFD || cmd == F_SETFL ? va_arg(args, int) : 0;
+    va_end(args);
+    if (cmd == F_DUPFD) {
+        int got = dup_from(fd, arg, "fcntl");
+        return got >= 0 ? got : fail(got);
+    }
+    int err;
+    file_t *f = proc_file_at(fd, "fcntl", &err);
+    if (f == NULL)
+        return fail(err);
+    switch (cmd) {
+    case F_GETFD:
+    case F_SETFD:
+        return 0;
+    case F_GETFL:
+        return file_flags(f);
+    case F_SETFL:
+        file_set_nonblock(f, (arg & O_NONBLOCK) != 0);
+        return 0;
+    default:
+        return fail(-EINVAL);
+    }
 }
 
 int proc_chdir(const char *path)

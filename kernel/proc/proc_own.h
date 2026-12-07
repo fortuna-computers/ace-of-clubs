@@ -95,6 +95,9 @@ int proc_isatty(int fd);
 int proc_fstat(int fd, struct stat *st);
 int proc_ftruncate(int fd, off_t length);
 int proc_pipe(int fds[2]);
+int proc_fcntl(int fd, int cmd, ...);
+int proc_dup(int fd);
+int proc_dup2(int fd, int fd2);
 int proc_libc_chdir(const char *path);
 char *proc_libc_getcwd(char *buf, size_t size);
 int proc_remove(const char *path);
@@ -146,7 +149,7 @@ tty_t *proc_tty_at(int fd, const char *call);   // the terminal at fd; NULL with
 struct termios;
 int proc_tcgetattr(int fd, struct termios *t);
 int proc_tcsetattr(int fd, int action, const struct termios *t);
-int proc_ioctl(int fd, unsigned long request, ...);   // TIOCGWINSZ only
+int proc_ioctl(int fd, unsigned long request, ...);   // TIOCGWINSZ, FIONBIO, FIONREAD
 
 // The environment (proc_libc.c), the calling process's own.
 char *proc_getenv(const char *name);
@@ -225,6 +228,13 @@ int proc_stat_full(const char *full, struct stat *st);
 // with call). No extra holder is taken: only the process's own task uses or
 // closes its fds, so the file stays open while it uses it.
 file_t *proc_file_at(int fd, const char *call, int *err);
+
+// proc_stream.c, for dup2: rec's streams on fd whose file is old (the one
+// fd held) go on to now, as streams on Unix write through their fd. Their
+// holders of old go into released (to let go of after unlocking); returns
+// how many. Called with the lock held.
+size_t proc_streams_follow(proc_rec_t *rec, int fd, file_t *old, file_t *now,
+                           file_t *released[PROC_FILES_MAX]);
 
 // proc_stream.c, for proc_take_leftovers: take rec's streams out (see
 // there for forced), and close them.

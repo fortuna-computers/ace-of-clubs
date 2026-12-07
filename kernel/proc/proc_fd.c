@@ -7,7 +7,14 @@
 
 int proc_fd_add(file_t *fds[PROC_FILES_MAX], file_t *f)
 {
-    for (int fd = 0; fd < PROC_FILES_MAX; fd++) {
+    return proc_fd_add_from(fds, f, 0);
+}
+
+int proc_fd_add_from(file_t *fds[PROC_FILES_MAX], file_t *f, int min)
+{
+    if (min < 0 || min >= PROC_FILES_MAX)
+        return -EINVAL;
+    for (int fd = min; fd < PROC_FILES_MAX; fd++) {
         if (fds[fd] == NULL) {
             fds[fd] = f;
             return fd;

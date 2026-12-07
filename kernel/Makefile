@@ -211,6 +211,9 @@ test:
 	cc $(HOST_CFLAGS) -I net -o $(HOST_BUILD)/test_net_policy \
 	    net/test/test_net_policy.c net/net_policy.c
 	$(HOST_BUILD)/test_net_policy
+	cc $(HOST_CFLAGS) -I net -o $(HOST_BUILD)/test_net_addrinfo \
+	    net/test/test_net_addrinfo.c net/net_addrinfo.c
+	$(HOST_BUILD)/test_net_addrinfo
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

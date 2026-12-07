@@ -5,7 +5,7 @@ Planned 2026-12-06 with Andre. A fresh session develops it: read this file,
 (its "Sockets" section, written by 8.8) and `syscalls.md`; follow the steps;
 ask Andre before departing from them. When done, delete this file in the same
 commit (decisions and open questions go in the commit message, as usual) and
-check box 8.13 in `TASKS.md`.
+mark 8.13 implemented in `TASKS.md`.
 
 **Needs 8.8 (sockets) committed first.** If `.claude/plans/sockets.md` still
 exists, 8.8 isn't done: stop and tell Andre.

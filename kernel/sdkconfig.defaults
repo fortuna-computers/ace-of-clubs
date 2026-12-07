@@ -60,3 +60,7 @@ CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64=y
 # poll() wakes its waiting task with a notification on index 1, so a
 # nudge never reaches whoever uses index 0 (kshell, ESP-IDF).
 CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES=2
+
+# Sockets for programs (task 8.8): 16 in the whole system (lwIP's default
+# is 10); each process also has at most 16 fds.
+CONFIG_LWIP_MAX_SOCKETS=16

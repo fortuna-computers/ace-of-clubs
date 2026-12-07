@@ -13,6 +13,10 @@ typedef struct file file_t;   // file.h
 // PROC_FILES_MAX are taken.
 int proc_fd_add(file_t *fds[PROC_FILES_MAX], file_t *f);
 
+// Put f in the lowest free fd at or above min (fcntl's F_DUPFD). Returns
+// the fd, -EINVAL when min is outside 0..PROC_FILES_MAX-1, or -EMFILE.
+int proc_fd_add_from(file_t *fds[PROC_FILES_MAX], file_t *f, int min);
+
 // The file at fd, or NULL when fd is not open (or out of range).
 file_t *proc_fd_get(file_t *const fds[PROC_FILES_MAX], int fd);
 

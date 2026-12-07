@@ -4,7 +4,7 @@ Planned 2026-12-06 with Andre. A fresh session develops it: read this file,
 `.claude/modules/kernel/networking.md`, `files.md` ("Waiting on several files")
 and `syscalls.md`; follow the steps; ask Andre before departing from them.
 When done, delete this file in the same commit (decisions and open questions go
-in the commit message, as usual), check boxes 8.8 and 6.4 in `TASKS.md`.
+in the commit message, as usual), mark 8.8 and 6.4 implemented in `TASKS.md`.
 
 ## Goal
 

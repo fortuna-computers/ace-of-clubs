@@ -54,7 +54,7 @@ static int stream_write(void *cookie, const char *buf, int len)
     if (s->append)
         file_lseek(s->file, 0, SEEK_END);   // a terminal can't; it needn't
     ssize_t n = file_write(s->file, buf, (size_t)len);
-    if (n == -EPIPE)
+    if (n == -EPIPE && file_sock(s->file) < 0)   // sockets: no SIGPIPE (sys/socket.h)
         proc_pipe_broken();   // ends the process, unless it is exiting
     if (n < 0) {
         errno = (int)-n;
@@ -277,6 +277,20 @@ int proc_fileno(FILE *f)
     if (fd < 0)
         errno = EBADF;
     return fd;
+}
+
+size_t proc_streams_follow(proc_rec_t *rec, int fd, file_t *old, file_t *now,
+                           file_t *released[PROC_FILES_MAX])
+{
+    size_t count = 0;
+    for (size_t i = 0; i < PROC_FILES_MAX; i++) {
+        proc_stream_t *s = rec->streams[i];
+        if (s == NULL || s->fd != fd || s->file != old)
+            continue;
+        released[count++] = s->file;
+        s->file = file_ref(now);
+    }
+    return count;
 }
 
 // Point f's stream at a new file, keeping the FILE (programs hold on to

@@ -1,5 +1,5 @@
 // The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c,
-// file_pipe.c, file_dir.c, file_mem.c, file_mq.c).
+// file_pipe.c, file_dir.c, file_mem.c, file_mq.c, file_sock.c).
 // Private to the file module.
 #pragma once
 
@@ -19,6 +19,10 @@ typedef struct {
     // What f is ready for now (file_poll): POLLIN, POLLOUT, POLLERR,
     // POLLHUP. NULL: always POLLIN and POLLOUT.
     short (*poll)(file_t *f);
+    // The access mode and O_NONBLOCK (file_flags), and setting O_NONBLOCK.
+    // NULL: O_RDWR, and O_NONBLOCK is ignored.
+    int (*flags)(const file_t *f);
+    void (*set_nonblock)(file_t *f, bool on);
     bool tty;
 } file_ops_t;
 
@@ -35,6 +39,12 @@ struct file {
             ipc_mq_t *q;
             int flags;          // O_ACCMODE bits and O_NONBLOCK (file_mq.c)
         } mq;               // message queue
+        struct {
+            int s;              // lwIP's socket (net.h)
+            int flags;          // O_NONBLOCK (file_sock.c)
+            bool stream;        // SOCK_STREAM
+            unsigned timeout_ms[2];   // [0] receive, [1] send; 0: none
+        } sock;             // socket
     } u;
 };
 

@@ -2,7 +2,8 @@
 // struct file.
 //
 // A file_t is one open thing: a terminal, a file on the VFS, one end of
-// a pipe, a directory, a buffer in memory or a message queue. read, write, lseek and close work the same on every kind; each
+// a pipe, a directory, a buffer in memory, a message queue or a socket.
+// read, write, lseek and close work the same on every kind; each
 // kind does them its own way. A file is reference-counted: several fds (0, 1
 // and 2 on one terminal) and stdio streams can share it, and it is really
 // closed when the last holder lets go. The proc module keeps each process's
@@ -13,9 +14,12 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/types.h>
 
 struct stat;
+struct sockaddr;
+struct msghdr;
 
 typedef struct tty tty_t;     // drivers/tty.h
 typedef struct file file_t;
@@ -88,6 +92,43 @@ void file_mq_set_nonblock(file_t *f, bool on);
 int file_mq_send(file_t *f, const void *msg, size_t len, unsigned ticks);
 ssize_t file_mq_receive(file_t *f, void *buf, size_t len, unsigned ticks);
 
+// A file on lwIP socket s (net.h), taking it over: closing the file closes
+// the socket. nonblock: O_NONBLOCK from the start. read and write are recv
+// and send with no flags. Returns 0 and the file (one holder) in *out, or
+// -errno (s is still the caller's then).
+int file_open_sock(int s, bool nonblock, file_t **out);
+
+// The lwIP socket f is on, or -1 when f is not a socket.
+int file_sock(const file_t *f);
+
+// The socket calls that may wait (net.h has the rest, on file_sock(f)).
+// Each tries; when lwIP says "not now" it waits in 10 ms steps, asking the
+// wait check before each try, unless the file is O_NONBLOCK or flags has
+// MSG_DONTWAIT (then -EAGAIN at once). SO_RCVTIMEO/SO_SNDTIMEO are kept
+// here (file_sock_set_timeout: ms, 0 none): when one runs out, -EAGAIN.
+// A blocking stream send takes all of len (fewer bytes only when an error
+// or a stop comes after some went); MSG_WAITALL makes a stream receive
+// wait for all of len (or the end of the stream). A stop gives -EINTR.
+// connect: 0, -EINPROGRESS (O_NONBLOCK, or the send timeout ran out), or
+// the connection's error (-ECONNREFUSED...). accept: the new connection's
+// lwIP socket.
+ssize_t file_sock_send(file_t *f, const void *buf, size_t len, int flags,
+                       const struct sockaddr *to, uint32_t tolen);
+ssize_t file_sock_recv(file_t *f, void *buf, size_t len, int flags,
+                       struct sockaddr *from, uint32_t *fromlen);
+ssize_t file_sock_sendmsg(file_t *f, const struct msghdr *msg, int flags);
+ssize_t file_sock_recvmsg(file_t *f, struct msghdr *msg, int flags);
+int file_sock_accept(file_t *f, struct sockaddr *addr, uint32_t *len);
+int file_sock_connect(file_t *f, const struct sockaddr *addr, uint32_t len);
+void file_sock_set_timeout(file_t *f, bool send, unsigned ms);
+unsigned file_sock_timeout(const file_t *f, bool send);
+
+// f's flags as fcntl(F_GETFL) gives them: the access mode and O_NONBLOCK.
+// Queues and sockets keep O_NONBLOCK (file_set_nonblock; every fd sharing
+// the file sees it, as on Unix); other kinds say O_RDWR and ignore it.
+int file_flags(const file_t *f);
+void file_set_nonblock(file_t *f, bool on);
+
 // Read up to len bytes. Returns the bytes read, 0 at end of file, or
 // -errno. A terminal or pipe read waits for input (see
 // file_set_wait_check).
@@ -133,9 +174,10 @@ void file_set_wait_check(bool (*check)(void));
 
 // What f is ready for now, without waiting: the poll() bits of events
 // (POLLIN, POLLRDNORM, POLLOUT) a read or write would not wait for, plus
-// POLLERR and POLLHUP whether asked or not (<sys/poll.h>). Pipes, terminals
-// and message queues look; every other kind is always ready, as regular
-// files are on Unix.
+// POLLERR and POLLHUP whether asked or not (<sys/poll.h>). Pipes, terminals,
+// message queues and sockets look; every other kind is always ready, as
+// regular files are on Unix. Sockets nudge no one (lwIP has no hook): a
+// poller with a socket in its set looks again every 10 ms.
 short file_poll(file_t *f, short events);
 
 // Waiting for several files (poll()). A poller registers, looks at its

@@ -26,6 +26,9 @@ the library, the protocol under it, and the rules both follow.
   window 3: client 12, 100,50 300x200, focused, menus "Editor"
   ```
 
+  A window's line also says `popup`, `motion`, `minimized`, `maximized`
+  and `fixed` when they apply.
+
 - `wm reload` makes the running WM reread its theme (below) and redraw
   everything. Both exit 1, with a message on stderr, when no WM runs.
 
@@ -36,7 +39,9 @@ the library, the protocol under it, and the rules both follow.
 - Escape keys, never passed to programs (neither the press nor its
   release): **Ctrl+Alt+Backspace** quits the WM; **Ctrl+Alt+W** disconnects
   the program that owns the focused window (its windows go, the WM logs
-  "client <pid> closed by Ctrl+Alt+W"); **F10** opens the menus.
+  "client <pid> closed by Ctrl+Alt+W"); **F10** opens the menus;
+  **Alt+Tab** and **Alt+Shift+Tab** open the window switcher (below,
+  "Window states").
 
 ## The theme
 
@@ -84,9 +89,10 @@ library is not thread-safe.
 | `wm_connect()` | Connect. `ENOENT`: no WM; `EPROTO`: another protocol version; `EISCONN`: already connected; `ETIMEDOUT`: no answer in 1 s; `ECONNREFUSED`: the WM has no room (15 clients); `EEXIST`: queues left by a stale process with this pid. |
 | `wm_disconnect()` | Close; the WM destroys the program's windows and frees its slots. Exiting does the same. |
 | `wm_fd()` | The queue events arrive on, for `poll()`: `POLLIN` an event (or a reply) waits; `POLLHUP` the WM is gone. |
-| `wm_screen()` | Screen width, height and the maximum windows (root included): the card's, less the 3 the WM keeps for its bar and menus. |
+| `wm_screen()` | Screen width, height and the maximum windows (root included): the card's, less the 4 the WM keeps for its bar, menus and dialog. |
 | `wm_window_create(&spec)` | A window: its id, or `EINVAL` (a bad spec), `ENOSPC` (the card's table is full). |
 | `wm_window_destroy(win)`, `wm_window_configure(win, x, y, w, h)`, `wm_window_title(win, s)`, `wm_window_motion(win, on)` | Asynchronous: a failure comes back as an `WM_EV_ERROR` event. |
+| `wm_window_state(win, state)` | Minimize (`WM_STATE_MINIMIZED`), maximize (`WM_STATE_MAXIMIZED`) or restore (`WM_STATE_NORMAL`) the program's own normal window. Asynchronous: `WM_EV_STATE` follows the change; `EINVAL` (a popup, an unknown state, maximized for a fixed window) and `EPERM` come as `WM_EV_ERROR`. |
 | `wm_draw(win, bytes, n)` | Whole `fc_*` commands for the window's client part, up to 256 KB (`EMSGSIZE` above). |
 | `wm_image_alloc()`, `wm_font_alloc()` | A slot of the program's own (images 0–1023, fonts 8–15), or `ENOSPC`. |
 | `wm_image_free(slot)`, `wm_font_free(slot)` | Asynchronous; the card's copy is deleted. |
@@ -101,7 +107,8 @@ library is not thread-safe.
 `WM_PLACE_AUTO` to let the WM place it), `w`, `h` (the client part's size;
 both 0 for a default size, one of them alone is `EINVAL`), `background` (the
 color the card fills exposed areas with; `FC_BACKGROUND_NONE` for none),
-`motion` (mouse-motion events), `popup`, `title` (up to 63 bytes of UTF-8).
+`motion` (mouse-motion events), `popup`, `fixed` (no resizing, no
+maximize: dialogs), `title` (up to 63 bytes of UTF-8).
 
 ### Events (`wm_event`)
 
@@ -115,6 +122,7 @@ color the card fills exposed areas with; `FC_BACKGROUND_NONE` for none),
 | `WM_EV_POPUP_OUTSIDE` | `window`: the popup | A mouse press landed outside the program's popups. The press itself is not delivered. |
 | `WM_EV_ERROR` | `error.err`, `error.msg_type`, `error.id` | A request without a reply failed (`EPERM`: another program's window or slot; `EINVAL`: unknown). |
 | `WM_EV_MENU` | `menu.window`, `menu.id` | The user picked a menu item, by the mouse, the keyboard or its shortcut. |
+| `WM_EV_STATE` | `state.window`, `state.state` | The window was minimized, maximized or restored (by the user or `wm_window_state`), after the `WM_EV_GEOMETRY` the change caused. A new window starts normal and gets none. |
 
 ### Menus
 
@@ -230,6 +238,43 @@ a set sent for a window whose menu is open closes it first.
   Enter confirms, Esc and the close box cancel, a click on a button picks
   it. One at a time.
 
+### Window states
+
+A normal window is **normal**, **minimized** or **maximized**. The user
+changes it with the title bar's boxes, the Windows menu and Alt+Tab; the
+program with `wm_window_state`. Each change sends `WM_EV_STATE`.
+
+- **Maximize** (the middle box; it becomes "restore" while maximized): the
+  window fills the screen below the bar. `WM_EV_GEOMETRY` says the new
+  client part, then `WM_EV_STATE`. It can't be moved or resized by the
+  mouse while maximized; a `wm_window_configure` restores it first, then
+  applies. Restore gives back the rectangle it had. A theme change that
+  moves the bar's bottom fits maximized windows to the new space.
+- **Minimize** (the left box): the window leaves the screen (the WM moves it
+  off screen: the card has no hide command), gets no mouse events and loses
+  the focus; the program's open popups get `WM_EV_POPUP_OUTSIDE`. No
+  `WM_EV_GEOMETRY` is sent: the program keeps its last geometry. Drawing to
+  it is accepted and dropped (counted in `wm list`'s `dropped`). Restoring
+  it puts it back where it was, raised and focused; its Exposes make the
+  program redraw. A window minimized while maximized comes back maximized
+  when the user restores it; `wm_window_state(win, WM_STATE_NORMAL)`
+  restores it to its normal rectangle.
+- **The Windows menu**, behind the two-windows icon in the bar's right
+  (left of Wi-Fi): every normal window by title, top of the stack first, the
+  focused one checked, minimized ones in brackets (`[Editor]`); "No windows"
+  when there are none. Picking one restores it if needed, raises and
+  focuses it.
+- **Alt+Tab**: while Alt is held, a box in the middle of the screen lists
+  the windows, most recently used first (minimized in brackets), the chosen
+  one highlighted. Tab and Down move down, Shift+Tab and Up up (both wrap);
+  releasing Alt restores, raises and focuses the chosen window; Esc
+  cancels. A quick Alt+Tab switches to the previous window; Alt+Shift+Tab
+  starts at the last one. While the box is open, other keys are swallowed.
+  With fewer than two windows nothing opens. An open menu closes first.
+- Not yet: a double-click on the title bar to maximize (the card reports
+  nothing for a click on a move zone), keyboard shortcuts for minimize,
+  maximize or close.
+
 ## How it behaves
 
 - **Drawing.** A `wm_draw` is a *batch*: the WM puts it together and
@@ -242,17 +287,20 @@ a set sent for a window whose menu is open closes it first.
 - **Trust.** The WM doesn't parse drawing bytes. A program that puts window
   or mode commands in a batch reaches the card with them; don't.
 - **Frames.** The WM draws every normal window's frame from the theme: an
-  edge line, a title bar (the font's height plus 4) with the title and a
-  close box, and a drop shadow inside the window's rectangle. Dragging the
-  title bar moves the window; the edges and corners resize it (the card
-  shows a rubber band, the WM accepts the size). The focused window's title
-  bar is blue by default.
+  edge line, a title bar (the font's height plus 4) with the title and the
+  minimize, maximize and close boxes, and a drop shadow inside the window's
+  rectangle. Dragging the title bar moves the window; the edges and corners
+  resize it (the card shows a rubber band, the WM accepts the size). The
+  focused window's title bar is blue by default. A fixed window
+  (`spec.fixed`) has no maximize box and can't be resized.
 - **The bar's strip** is the bar's: no window, normal or popup, goes above
   its bottom edge. Creating, configuring, dragging or resizing a window
   there puts its top (the frame's, for a normal window) at the bar's
   bottom, and GEOMETRY says where the client part ended up.
 - **Focus.** A new normal window gets the focus; a click focuses and raises
-  a window. Keys go to the focused window's program.
+  a window. Keys go to the focused window's program. When the focused
+  window is minimized or destroyed, the focus goes to the most recently
+  used visible window, or the desktop.
 - **Pointer grab.** From a press in a window's client part until every
   button is up, all mouse events go to that window, in its coordinates
   (which may be negative or past its size), so drags work outside it.
@@ -270,7 +318,7 @@ a set sent for a window whose menu is open closes it first.
   read its events for 2 s while its queue is full is disconnected: its
   windows and slots go, and its next call fails with `ECONNRESET`.
 - **kshell.** Entering kshell empties the card. When it leaves, the WM
-  recreates every window (same ids, geometry, stacking, focus) and sends
+  recreates every window (same ids, geometry, stacking, focus, states) and sends
   `WM_EV_LOST` to every program; the card's Exposes make them redraw.
 - Window ids are not reused right away, so a late event never reaches the
   wrong window.
@@ -298,7 +346,7 @@ On `/wm`:
 |---|---|---|
 | 0x01 | HELLO | version (u8), pid (u32) |
 
-The protocol is version 2 (menus and the theme, task 9.1.1); a client of
+The protocol is version 3 (window states, task 9.1.3); a client of
 another version gets `EPROTO`.
 
 Client to WM, on `.out` (`req`: u16, chosen by the client and echoed in the
@@ -306,12 +354,13 @@ REPLY):
 
 | Type | Message | Fields | Answer |
 |---|---|---|---|
-| 0x10 | WINDOW_CREATE | req, x, y (i16), w, h (u16), background (u8), flags (u8: bit 0 motion, bit 1 popup), title | REPLY: window id |
+| 0x10 | WINDOW_CREATE | req, x, y (i16), w, h (u16), background (u8), flags (u8: bit 0 motion, bit 1 popup, bit 2 fixed), title | REPLY: window id |
 | 0x11 | WINDOW_DESTROY | window (u16) | |
 | 0x12 | WINDOW_CONFIGURE | window, x, y, w, h (client part) | GEOMETRY if it changed |
 | 0x13 | WINDOW_TITLE | window, title | |
 | 0x14 | WINDOW_MOTION | window, on (u8) | |
 | 0x15 | MENU_SET | window, count (u16), then `count` items: depth (u8), flags (u8), id (u16), modifiers (u8), key (u32), label (UTF-8, NUL-ended) | |
+| 0x16 | WINDOW_STATE | window, state (u8: 0 normal, 1 minimized, 2 maximized) | STATE when it changed |
 | 0x18 | DRAW | flags (u8: bit 0 more follows, bit 1 continuation), window, [not on continuations: total length (u32)], fc bytes | |
 | 0x20 | IMAGE_ALLOC | req | REPLY: slot |
 | 0x21 | IMAGE_FREE | slot (u16) | |
@@ -336,8 +385,9 @@ WM to client, on `.in`:
 | 0x94 | LOST | |
 | 0x95 | POPUP_OUTSIDE | popup window |
 | 0x96 | LIST_CLIENT | pid (u32), windows (u8), image slots (u16), font slots (u8), `.in` fill (u8), merged motions (u32), dropped messages (u32) |
-| 0x97 | LIST_WINDOW | window, owner pid (u32), x, y, w, h, flags (u8: bit 0 popup, bit 1 focused, bit 2 motion, bit 3 menus), title (up to 40 bytes) |
+| 0x97 | LIST_WINDOW | window, owner pid (u32), x, y, w, h, flags (u8: bit 0 popup, bit 1 focused, bit 2 motion, bit 3 menus, bit 4 minimized, bit 5 maximized, bit 6 fixed), title (up to 40 bytes) |
 | 0x98 | MENU | window, id (u16): the item picked |
+| 0x99 | STATE | window, state (u8): after the change, after any GEOMETRY it caused |
 
 A DRAW or UPLOAD bigger than one message is split: the first message
 carries the total length and has "more follows" set; continuations have the

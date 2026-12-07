@@ -2,7 +2,7 @@
 // and About. A dialog is a normal window with a frame (the clients' look,
 // wm_frame_draw), kept out of the window table like the bar's windows: its
 // events come here from wm.c. It is centered below the bar, the user may
-// move it by its title bar (the card's zone set 0), not resize it.
+// move it by its title bar (zone set WM_FRAME_DIALOG), not resize it.
 #include "wm.h"
 
 #include <stdio.h>
@@ -117,7 +117,7 @@ static void draw(void)
 
 static void draw_frame(void)
 {
-    wm_frame_draw(d.id, d.outer, d.title, wm_focus == d.id);
+    wm_frame_draw(d.id, d.outer, d.title, wm_focus == d.id, WM_FRAME_DIALOG);
 }
 
 bool dialog_open(const char *title, const char *const lines[], int n, const char *cancel,
@@ -153,6 +153,7 @@ bool dialog_open(const char *title, const char *const lines[], int n, const char
                     .background = wm_theme_now.menu, .insets = in };
     wm_cmd c = { 0 };
     WM_CMD(c, fc_create_window, &fw);
+    WM_CMD(c, fc_window_zone_set, id, WM_FRAME_DIALOG);
     WM_CMD(c, fc_set_focus, id);
     wm_cmd_flush(&c);
     wm_debug("dialog \"%s\" open (window %u)", d.title, id);

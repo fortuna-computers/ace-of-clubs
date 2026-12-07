@@ -233,6 +233,33 @@ static void test_menus(void)
     assert(o.list_window.flags == WM_LIST_MENUS);
 }
 
+// Window states (task 9.1.3): WINDOW_STATE, STATE, the fixed flag, the
+// LIST bits.
+static void test_states(void)
+{
+    wm_msg m = { .type = WM_WINDOW_STATE, .id = 513, .state = WM_STATE_MAXIMIZED }, o;
+    assert(round_trip(&m, &o) == 4 && o.id == 513 && o.state == WM_STATE_MAXIMIZED);
+    m = (wm_msg){ .type = WM_STATE, .id = 7, .state = WM_STATE_MINIMIZED };
+    assert(round_trip(&m, &o) == 4 && o.id == 7 && o.state == WM_STATE_MINIMIZED);
+    m.state = 3;   // packed as it is: the WM checks the value
+    assert(round_trip(&m, &o) == 4 && o.state == 3);
+    assert(wm_pack(&m, buf, sizeof buf) == 4);
+    assert(wm_unpack(buf, 3, &o) == -1);   // cut short
+    assert(wm_unpack(buf, 4, &o) == 0);
+    buf[4] = 0;
+    assert(wm_unpack(buf, 5, &o) == -1);   // one byte too many
+    assert(strcmp(wm_msg_name(WM_WINDOW_STATE), "WINDOW_STATE") == 0);
+    assert(strcmp(wm_msg_name(WM_STATE), "STATE") == 0);
+
+    m = (wm_msg){ .type = WM_WINDOW_CREATE, .create = { .flags = WM_WINDOW_FIXED } };
+    round_trip(&m, &o);
+    assert(o.create.flags == WM_WINDOW_FIXED);
+    m = (wm_msg){ .type = WM_LIST_WINDOW, .id = 2,
+                  .list_window = { .flags = WM_LIST_MINIMIZED | WM_LIST_MAXIMIZED | WM_LIST_FIXED } };
+    round_trip(&m, &o);
+    assert(o.list_window.flags == 0x70);
+}
+
 int main(void)
 {
     test_requests_round_trip();
@@ -241,6 +268,7 @@ int main(void)
     test_bad_messages();
     test_card_events();
     test_menus();
+    test_states();
     printf("test_wm_proto: all passed\n");
     return 0;
 }

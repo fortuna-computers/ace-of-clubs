@@ -1,4 +1,4 @@
-// The window manager's client library (tasks 9.0.3, 9.1.1): what a GUI program
+// The window manager's client library (tasks 9.0.3, 9.1.1, 9.1.3): what a GUI program
 // uses to get windows, draw in them and receive their input, all through
 // the window manager (programs/wm, which must be running). doc/wm.md is the
 // full description. Compiled into each program (ACE_WM_CLIENT in the SDK's
@@ -25,7 +25,7 @@
 // The screen, from the WM's WELCOME.
 typedef struct {
     uint16_t width, height;
-    uint8_t max_windows;   // root included: the card's, less 3 for the WM's bar and menus
+    uint8_t max_windows;   // root included: the card's, less 4 for the WM's bar, menus and dialog
 } wm_info;
 
 // A window to create (wm_window_create). Fields left out of a designated
@@ -37,6 +37,7 @@ typedef struct {
     uint8_t background;    // color the card fills exposed areas with; FC_BACKGROUND_NONE: none
     bool motion;           // mouse-motion events from the start
     bool popup;            // a popup (menu, tooltip): no frame, above normal windows, never focused
+    bool fixed;            // no resizing and no maximize (dialogs)
     const char *title;     // up to WM_TITLE_MAX bytes of UTF-8; NULL: none
 } wm_window_spec;
 
@@ -49,6 +50,7 @@ typedef enum {
     WM_EV_POPUP_OUTSIDE,     // a press outside this program's popups (window: the popup)
     WM_EV_ERROR,             // error: a request without a reply failed
     WM_EV_MENU,              // menu: the user picked a menu item (or its shortcut)
+    WM_EV_STATE,             // state: the window was minimized, maximized or restored
 } wm_event_type;
 
 typedef struct {
@@ -67,6 +69,10 @@ typedef struct {
             uint16_t window;     // the window whose menus it is
             uint16_t id;         // the item's id (wm_menu_item.id)
         } menu;
+        struct {
+            uint16_t window;
+            uint8_t state;       // WM_STATE_NORMAL, WM_STATE_MINIMIZED, WM_STATE_MAXIMIZED
+        } state;
     };
 } wm_event;
 
@@ -86,6 +92,7 @@ typedef struct {
     wm_rect r;               // client part on screen
     bool popup, focused, motion;
     bool menus;              // it has menus (wm_menu_set)
+    bool minimized, maximized, fixed;
     char title[WM_LIST_TITLE_MAX + 1];
 } wm_window_info;
 
@@ -115,6 +122,13 @@ int wm_window_destroy(int win);
 int wm_window_configure(int win, int x, int y, int w, int h);
 int wm_window_title(int win, const char *title);
 int wm_window_motion(int win, bool on);
+// Ask for a state of the program's own normal window (task 9.1.3):
+// WM_STATE_NORMAL (restore), WM_STATE_MINIMIZED or WM_STATE_MAXIMIZED.
+// Asynchronous: WM_EV_STATE follows the change (after the GEOMETRY it
+// causes), nothing when the window is in that state already; a refusal
+// comes as WM_EV_ERROR (EINVAL: a popup, an unknown state, or maximized for
+// a fixed window; EPERM: another program's window).
+int wm_window_state(uint16_t win, uint8_t state);
 
 // Draw: whole fc_* commands for win's client part, up to WM_BATCH_MAX bytes
 // (EMSGSIZE above). They reach the card together, never mixed with another

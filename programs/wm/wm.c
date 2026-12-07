@@ -1,4 +1,4 @@
-// wm: the window manager (tasks 9.0.3, 9.1.1, 9.1.2; wm.h, doc/wm.md).
+// wm: the window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3; wm.h, doc/wm.md).
 //
 //   wm [-v] [-s]  run: take the graphics card in GUI mode and serve clients
 //               on /wm until killed, Ctrl+Alt+Backspace or the Start menu's
@@ -223,6 +223,7 @@ void wm_theme_reload_now(void)
 {
     wm_log("theme reloaded");
     dialog_close();
+    switcher_close();
     bar_close();
     theme_load();
     wins_theme_changed();
@@ -252,6 +253,7 @@ static void recover(void)
     grab_motion = false;
     swallowed = 0;
     dialog_lost();
+    switcher_lost();
     wins_recreate();
     desktop_setup();
     bar_setup();
@@ -282,6 +284,11 @@ static void keyboard(const FcEvent *ev)
     case WM_KEY_SWALLOW:
         break;
     case WM_KEY_FORWARD:
+        if (switcher_key(ev)) {   // Alt+Tab, and every key while its box is open
+            if (ev->pressed)
+                wm_keys_keep(&keys, ev->key.hid);
+            break;
+        }
         if (ev->pressed && bar_key(ev)) {
             wm_keys_keep(&keys, ev->key.hid);   // the release is the menus' too
             break;
@@ -325,6 +332,8 @@ static void mouse(const FcEvent *ev)
         swallowed &= (uint8_t)~bit;
         return;
     }
+    if (switcher_owns(ev->window))
+        return;   // the Alt+Tab box: keys only
     if (bar_owns(ev->window)) {   // the bar and its menus are the WM's
         if (button && ev->pressed && !grab.active)
             popups_outside(ev);   // the clients' popups close; the press is the bar's
@@ -395,6 +404,9 @@ static void handle_event(const FcEvent *ev)
                 bar_exposed(ev->window);
         } else if (dialog_owns(ev->window)) {
             dialog_exposed(ev);
+        } else if (switcher_owns(ev->window)) {
+            if (ev->expose.count == 0)
+                switcher_exposed(ev->window);
         } else if (ev->window == 0) {
             desktop_exposed(ev);
         } else if (ev->part == FC_PART_CLIENT)
@@ -590,10 +602,11 @@ static int list(void)
                c[i].pid, c[i].self ? " (this wm list)" : "", c[i].windows, c[i].images,
                c[i].fonts, c[i].in_fill, c[i].merged, c[i].dropped);
     for (int i = 0; i < nw && i < WM_WINDOWS_MAX; i++)
-        printf("window %d: client %d, %d,%d %ux%u%s%s%s%s \"%s\"\n", w[i].id, w[i].owner,
+        printf("window %d: client %d, %d,%d %ux%u%s%s%s%s%s%s%s \"%s\"\n", w[i].id, w[i].owner,
                w[i].r.x, w[i].r.y, w[i].r.w, w[i].r.h, w[i].popup ? ", popup" : "",
                w[i].focused ? ", focused" : "", w[i].motion ? ", motion" : "",
-               w[i].menus ? ", menus" : "", w[i].title);
+               w[i].menus ? ", menus" : "", w[i].minimized ? ", minimized" : "",
+               w[i].maximized ? ", maximized" : "", w[i].fixed ? ", fixed" : "", w[i].title);
     wm_disconnect();
     return 0;
 }

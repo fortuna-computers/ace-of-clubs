@@ -168,6 +168,11 @@ static bool to_event(const wm_msg *m, wm_event *ev)
     case WM_POPUP_OUTSIDE:
         ev->type = WM_EV_POPUP_OUTSIDE;
         return true;
+    case WM_STATE:
+        ev->type = WM_EV_STATE;
+        ev->state.window = m->id;
+        ev->state.state = m->state;
+        return true;
     case WM_MENU:
         ev->type = WM_EV_MENU;
         ev->menu.window = m->id;
@@ -208,6 +213,9 @@ static void list_item(const wm_msg *m)
                 .focused = (m->list_window.flags & WM_LIST_FOCUSED) != 0,
                 .motion = (m->list_window.flags & WM_LIST_MOTION) != 0,
                 .menus = (m->list_window.flags & WM_LIST_MENUS) != 0,
+                .minimized = (m->list_window.flags & WM_LIST_MINIMIZED) != 0,
+                .maximized = (m->list_window.flags & WM_LIST_MAXIMIZED) != 0,
+                .fixed = (m->list_window.flags & WM_LIST_FIXED) != 0,
             };
             strcpy(w->title, m->list_window.title);
         }
@@ -425,7 +433,8 @@ int wm_window_create(const wm_window_spec *spec)
                                     (uint16_t)spec->w, (uint16_t)spec->h },
                              .background = spec->background,
                              .flags = (uint8_t)((spec->motion ? WM_WINDOW_MOTION : 0)
-                                                | (spec->popup ? WM_WINDOW_POPUP : 0)) } };
+                                                | (spec->popup ? WM_WINDOW_POPUP : 0)
+                                                | (spec->fixed ? WM_WINDOW_FIXED : 0)) } };
     strcpy(m.create.title, title);
     return request(&m);
 }
@@ -467,6 +476,12 @@ int wm_window_motion(int win, bool on)
     if (check_id(win) < 0)
         return -1;
     wm_msg m = { .type = WM_WINDOW_MOTION_SET, .id = (uint16_t)win, .on = on };
+    return post(&m);
+}
+
+int wm_window_state(uint16_t win, uint8_t state)
+{
+    wm_msg m = { .type = WM_WINDOW_STATE, .id = win, .state = state };
     return post(&m);
 }
 

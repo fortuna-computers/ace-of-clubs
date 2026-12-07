@@ -190,6 +190,11 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         put16(&w, m->id);
         put16(&w, m->menu_id);
         break;
+    case WM_WINDOW_STATE:
+    case WM_STATE:
+        put16(&w, m->id);
+        put8(&w, m->state);
+        break;
     case WM_WELCOME:
         put8(&w, m->welcome.version);
         put16(&w, m->welcome.width);
@@ -303,6 +308,11 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         m->id = get16(&r);
         m->menu_id = get16(&r);
         break;
+    case WM_WINDOW_STATE:
+    case WM_STATE:
+        m->id = get16(&r);
+        m->state = get8(&r);
+        break;
     case WM_WELCOME:
         m->welcome.version = get8(&r);
         m->welcome.width = get16(&r);
@@ -370,6 +380,7 @@ const char *wm_msg_name(uint8_t type)
         { WM_SYNC, "SYNC" },
         { WM_LIST, "LIST" },
         { WM_MENU_SET, "MENU_SET" },
+        { WM_WINDOW_STATE, "WINDOW_STATE" },
         { WM_THEME_RELOAD, "THEME_RELOAD" },
         { WM_WELCOME, "WELCOME" },
         { WM_REPLY, "REPLY" },
@@ -383,6 +394,7 @@ const char *wm_msg_name(uint8_t type)
         { WM_LIST_CLIENT, "LIST_CLIENT" },
         { WM_LIST_WINDOW, "LIST_WINDOW" },
         { WM_MENU, "MENU" },
+        { WM_STATE, "STATE" },
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         if (names[i].type == type)

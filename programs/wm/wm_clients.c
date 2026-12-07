@@ -294,6 +294,9 @@ static void draw_done(client_t *c)
     win_t *w = win_find(b->id);
     if (w == NULL || w->owner != c) {
         error(c, w == NULL ? EINVAL : EPERM, WM_DRAW, b->id);   // destroyed meanwhile
+    } else if (w->state == WM_STATE_MINIMIZED) {
+        c->dropped++;   // accepted, not drawn: the restore's Exposes redraw it
+        wm_debug("client %d: DRAW to minimized window %u dropped", c->pid, w->id);
     } else {
         // set target + the batch, in one write: nothing comes between them.
         uint8_t *start = b->buf + WM_BATCH_HEADROOM - 4;
@@ -384,6 +387,15 @@ static void chunk(client_t *c, const wm_msg *m)
         upload_done(c);
 }
 
+static uint8_t list_flags(const win_t *w)
+{
+    return (uint8_t)((w->popup ? WM_LIST_POPUP : 0) | (w->id == wm_focus ? WM_LIST_FOCUSED : 0)
+                     | (w->motion ? WM_LIST_MOTION : 0) | (w->menu != NULL ? WM_LIST_MENUS : 0)
+                     | (w->state == WM_STATE_MINIMIZED ? WM_LIST_MINIMIZED : 0)
+                     | (w->state == WM_STATE_MAXIMIZED ? WM_LIST_MAXIMIZED : 0)
+                     | (w->fixed ? WM_LIST_FIXED : 0));
+}
+
 static void list(client_t *c, uint16_t req)
 {
     int items = 0;
@@ -407,10 +419,7 @@ static void list(client_t *c, uint16_t req)
             continue;
         wm_msg m = { .type = WM_LIST_WINDOW, .id = w->id,
                      .list_window = { .owner = (uint32_t)w->owner->pid, .r = win_client(w),
-                                      .flags = (uint8_t)((w->popup ? WM_LIST_POPUP : 0)
-                                                         | (w->id == wm_focus ? WM_LIST_FOCUSED : 0)
-                                                         | (w->motion ? WM_LIST_MOTION : 0)
-                                                         | (w->menu != NULL ? WM_LIST_MENUS : 0)) } };
+                                      .flags = list_flags(w) } };
         // The title cut to fit, at a character's start.
         size_t len = strlen(w->title);
         if (len > WM_LIST_TITLE_MAX) {
@@ -486,6 +495,15 @@ static void handle(client_t *c, const wm_msg *m)
         break;
     case WM_MENU_SET:
         menu_set(c, m);
+        break;
+    case WM_WINDOW_STATE:
+        if ((w = own_window(c, m)) == NULL)
+            break;
+        if (w->popup || m->state > WM_STATE_MAXIMIZED
+            || (m->state == WM_STATE_MAXIMIZED && w->fixed))
+            error(c, EINVAL, m->type, m->id);
+        else
+            win_request_state(w, m->state);
         break;
     case WM_THEME_RELOAD:
         wm_theme_reload_now();

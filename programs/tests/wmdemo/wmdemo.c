@@ -1,11 +1,14 @@
-// wmdemo: a by-eye check of the window manager (tasks 9.0.3, 9.1.1). Start
-// `wm &` first. Two windows show the last key or mouse event they got and an
+// wmdemo: a by-eye check of the window manager (tasks 9.0.3, 9.1.1, 9.1.3).
+// Start `wm &` first. Three windows show the last key or mouse event they got and an
 // uploaded image; a right click opens a small menu (a popup) that a click
 // outside closes; the close box closes a window, and the program ends with
 // the last one. After kshell the image is uploaded again (LOST). The first
 // window has menus in the WM's bar (File, Edit, Help: a submenu, separators,
 // disabled and checked items, shortcuts); the second has none, so the bar
 // changes with the focus. Each pick is printed; File > Quit (Ctrl+Q) ends it.
+// The first window's Window menu minimizes it and maximizes (or restores)
+// it through WINDOW_STATE; the third is fixed (no resizing, no maximize).
+// Every state change (STATE) is printed.
 // wmdemo slow: mouse motion on, and 5 s of sleep after each event, to see
 // the WM merge motion instead of dropping a busy client.
 #include <errno.h>
@@ -15,7 +18,7 @@
 #include <unistd.h>
 #include <wm_client.h>
 
-#define WINDOWS 2
+#define WINDOWS 3
 #define MENU_ITEMS 3
 #define MENU_W 90
 #define LINE_H 16
@@ -24,6 +27,7 @@ typedef struct {
     int id;
     wm_rect r;              // client part on screen
     bool focused;
+    uint8_t state;          // WM_STATE_*
     char last[64];
 } demo_win;
 
@@ -36,14 +40,14 @@ static uint8_t fvb[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 255, 0 };
 // The first window's menus. Auto-save's check mark follows its state: the
 // whole set is sent again when it changes.
 enum { ID_NEW = 1, ID_OPEN, ID_RECENT1, ID_RECENT2, ID_RECENT3, ID_SAVE, ID_SAVE_AS, ID_AUTO_SAVE,
-       ID_QUIT, ID_UNDO, ID_CUT, ID_COPY, ID_PASTE, ID_ABOUT };
+       ID_QUIT, ID_UNDO, ID_CUT, ID_COPY, ID_PASTE, ID_MINIMIZE, ID_MAXIMIZE, ID_ABOUT };
 static bool auto_save = true;
 static const char *const names[] = {
     [ID_NEW] = "New", [ID_OPEN] = "Open…", [ID_RECENT1] = "notes.txt",
     [ID_RECENT2] = "todo.lua", [ID_RECENT3] = "readme.md", [ID_SAVE] = "Save",
     [ID_SAVE_AS] = "Save As…", [ID_AUTO_SAVE] = "Auto-save", [ID_QUIT] = "Quit",
     [ID_UNDO] = "Undo", [ID_CUT] = "Cut", [ID_COPY] = "Copy", [ID_PASTE] = "Paste",
-    [ID_ABOUT] = "About",
+    [ID_MINIMIZE] = "Minimize", [ID_MAXIMIZE] = "Maximize", [ID_ABOUT] = "About",
 };
 
 static void send_menus(int win)
@@ -68,6 +72,10 @@ static void send_menus(int win)
         { 1, 0, ID_CUT, 0, 0, names[ID_CUT] },
         { 1, 0, ID_COPY, 0, 0, names[ID_COPY] },
         { 1, 0, ID_PASTE, 0, 0, names[ID_PASTE] },
+        { 0, 0, 0, 0, 0, "Window" },
+        { 1, 0, ID_MINIMIZE, WM_MOD_CTRL, 'm', names[ID_MINIMIZE] },
+        { 1, wins[0].state == WM_STATE_MAXIMIZED ? WM_MENU_CHECKED : 0, ID_MAXIMIZE, 0, 0,
+          names[ID_MAXIMIZE] },
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, ID_ABOUT, 0, 0, names[ID_ABOUT] },
     };
@@ -211,9 +219,12 @@ int main(int argc, char **argv)
     upload_image();
     for (int i = 0; i < WINDOWS; i++) {
         char title[32];
-        snprintf(title, sizeof title, "wmdemo %d%s", i + 1, slow ? " (slow)" : "");
+        bool fixed = i == 2;
+        snprintf(title, sizeof title, "wmdemo %d%s%s", i + 1, fixed ? " (fixed)" : "",
+                 slow ? " (slow)" : "");
         wm_window_spec s = { .x = WM_PLACE_AUTO, .y = WM_PLACE_AUTO, .w = 280, .h = 120,
-                             .background = 8, .motion = slow || i == 0, .title = title };
+                             .background = 8, .motion = slow || i == 0, .fixed = fixed,
+                             .title = title };
         wins[i].id = wm_window_create(&s);
         strcpy(wins[i].last, "-");
         if (wins[i].id < 0) {
@@ -247,6 +258,17 @@ int main(int argc, char **argv)
                 open--;
             }
             break;
+        case WM_EV_STATE: {
+            static const char *const states[] = { "normal", "minimized", "maximized" };
+            uint8_t st = ev.state.state;
+            printf("wmdemo: window %u state %s\n", ev.state.window, st < 3 ? states[st] : "?");
+            if (w != NULL) {
+                w->state = st;
+                if (w == &wins[0])
+                    send_menus(w->id);   // Maximize's check mark
+            }
+            break;
+        }
         case WM_EV_LOST:
             upload_image();   // the windows' Exposes redraw it
             break;
@@ -267,6 +289,11 @@ int main(int argc, char **argv)
                 auto_save = !auto_save;
                 send_menus(ev.menu.window);
             }
+            if (id == ID_MINIMIZE)
+                wm_window_state(ev.menu.window, WM_STATE_MINIMIZED);
+            if (id == ID_MAXIMIZE && w != NULL)
+                wm_window_state(ev.menu.window, w->state == WM_STATE_MAXIMIZED ? WM_STATE_NORMAL
+                                                                              : WM_STATE_MAXIMIZED);
             if (id == ID_QUIT)
                 open = 0;
             else if (w != NULL)

@@ -12,7 +12,7 @@
 #include "wm_proto.h"
 
 #define WM_BAR_LEFT 24             // the bar's left gap (the Start icon's place, task 9.1.2)
-#define WM_MENU_RIGHT_MAX 2        // titles flush right (the Wi-Fi icon and the clock)
+#define WM_MENU_RIGHT_MAX 3        // titles flush right (the Windows and Wi-Fi icons, the clock)
 
 // HID key codes the menus use.
 enum {
@@ -79,8 +79,8 @@ typedef struct {
 // out), then the right ones.
 typedef struct {
     int n;
-    int16_t item[WM_MENU_TITLES_MAX];
-    int16_t x[WM_MENU_TITLES_MAX], w[WM_MENU_TITLES_MAX];
+    int16_t item[WM_MENU_TITLES_MAX + 1 + WM_MENU_RIGHT_MAX];   // the program's, the WM's
+    int16_t x[WM_MENU_TITLES_MAX + 1 + WM_MENU_RIGHT_MAX], w[WM_MENU_TITLES_MAX + 1 + WM_MENU_RIGHT_MAX];
 } wm_menu_titles;
 
 void wm_menu_bar_layout(const wm_menu *m, const wm_menu_metrics *mx, wm_menu_titles *out);

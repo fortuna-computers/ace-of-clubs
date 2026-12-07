@@ -1,4 +1,4 @@
-// The window manager's protocol (tasks 9.0.3, 9.1.1): the messages GUI programs
+// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3): the messages GUI programs
 // (clients) and the window manager (programs/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 2
+#define WM_PROTO_VERSION 3
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -40,12 +40,21 @@
 // WINDOW_CREATE flags.
 #define WM_WINDOW_MOTION 0x01          // mouse-motion events
 #define WM_WINDOW_POPUP 0x02           // a popup: no frame, above normal windows
+#define WM_WINDOW_FIXED 0x04           // no resizing, no maximize (dialogs)
 
 // LIST_WINDOW flags.
 #define WM_LIST_POPUP 0x01
 #define WM_LIST_FOCUSED 0x02
 #define WM_LIST_MOTION 0x04
 #define WM_LIST_MENUS 0x08             // the window has menus (MENU_SET)
+#define WM_LIST_MINIMIZED 0x10
+#define WM_LIST_MAXIMIZED 0x20
+#define WM_LIST_FIXED 0x40
+
+// Window states (WINDOW_STATE, STATE; task 9.1.3).
+#define WM_STATE_NORMAL 0
+#define WM_STATE_MINIMIZED 1
+#define WM_STATE_MAXIMIZED 2
 
 // Menus (MENU_SET, task 9.1.1): a flat list of items, each with a depth:
 // 0 a title in the menu bar, 1 an item in its drop-down, 2 an item in a
@@ -86,6 +95,7 @@ typedef enum {
     WM_WINDOW_TITLE = 0x13,
     WM_WINDOW_MOTION_SET = 0x14,
     WM_MENU_SET = 0x15,
+    WM_WINDOW_STATE = 0x16,
     WM_DRAW = 0x18,
     WM_IMAGE_ALLOC = 0x20,
     WM_IMAGE_FREE = 0x21,
@@ -108,6 +118,7 @@ typedef enum {
     WM_LIST_CLIENT = 0x96,
     WM_LIST_WINDOW = 0x97,
     WM_MENU = 0x98,
+    WM_STATE = 0x99,
 } wm_msg_type;
 
 typedef struct {
@@ -153,6 +164,7 @@ typedef struct {
             size_t len;
         } menu_set;
         uint16_t menu_id;    // MENU (id = window): the item picked
+        uint8_t state;       // WINDOW_STATE, STATE (id = window): WM_STATE_*
         struct {
             uint32_t owner;
             wm_rect r;           // client part on screen

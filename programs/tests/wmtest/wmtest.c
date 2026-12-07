@@ -1,5 +1,5 @@
 // wmtest: checks the window manager and its client library (tasks 9.0.3,
-// 9.1.1).
+// 9.1.1, 9.1.3).
 // Needs the graphics card, and no WM running: it starts /sys/wm itself,
 // with its log in wmtest.log (sh has no 2>), and kills it at the end.
 // Prints one line per failed check and a summary.
@@ -47,6 +47,12 @@ static int failed, passed;
 #define LIST_OUT "wmlist.txt"
 #define BATCHES 200
 #define BAR_H 18           // the menu bar with the default theme (font 0: 14 + 4)
+// A normal window's frame with the default theme: edge 1, title bar 18 and
+// its line; shadow 2.
+#define FRAME_TOP 20
+#define FRAME_LEFT 1
+#define FRAME_RIGHT 3
+#define FRAME_BOTTOM 3
 
 static int wm_pid;
 
@@ -711,6 +717,115 @@ static void test_bar_strip(void)
     CHECK(wm_window_destroy(pop) == 0);
 }
 
+// The next GEOMETRY or STATE event for win, within ms (others skipped).
+static bool geometry_or_state(int win, int ms, wm_event *ev)
+{
+    long end = now_ms() + ms;
+    for (;;) {
+        int left = (int)(end - now_ms());
+        if (left < 0 || wm_event_next(ev, left) != 1)
+            return false;
+        if ((ev->type == WM_EV_GEOMETRY || ev->type == WM_EV_STATE) && ev->window == win)
+            return true;
+    }
+}
+
+static bool state_event(int win, uint8_t state, int ms)
+{
+    wm_event ev;
+    return geometry_or_state(win, ms, &ev) && ev.type == WM_EV_STATE && ev.state.window == win
+           && ev.state.state == state;
+}
+
+static wm_window_info *listed(int win)
+{
+    for (int i = 0; i < nwindows && i < 64; i++) {
+        if (windows[i].id == win)
+            return &windows[i];
+    }
+    return NULL;
+}
+
+// Minimize, maximize, restore (task 9.1.3), by requests instead of the mouse.
+static void test_states(void)
+{
+    const wm_info *s = wm_screen();
+    wm_event ev;
+    int a = window("states", 50, 100, 200, 100, false);
+    CHECK(a > 0 && event_for(WM_EV_GEOMETRY, a, 1000, &ev));
+
+    // Maximized: the work area minus the frame, then STATE.
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_MAXIMIZED) == 0);
+    CHECK(geometry_or_state(a, 1000, &ev) && ev.type == WM_EV_GEOMETRY);
+    CHECK(ev.geometry.x == FRAME_LEFT && ev.geometry.y == BAR_H + FRAME_TOP);
+    CHECK(s != NULL && ev.geometry.w == s->width - FRAME_LEFT - FRAME_RIGHT
+          && ev.geometry.h == s->height - BAR_H - FRAME_TOP - FRAME_BOTTOM);
+    CHECK(state_event(a, WM_STATE_MAXIMIZED, 1000));
+    CHECK(listed_with(a, ", maximized"));
+    // Restored: the old rectangle back.
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_NORMAL) == 0);
+    CHECK(geometry_or_state(a, 1000, &ev) && ev.type == WM_EV_GEOMETRY);
+    CHECK(ev.geometry.x == 50 && ev.geometry.y == 100 && ev.geometry.w == 200
+          && ev.geometry.h == 100);
+    CHECK(state_event(a, WM_STATE_NORMAL, 1000));
+    CHECK(!listed_with(a, ", maximized"));
+
+    // Minimized: STATE, no GEOMETRY; not focused; drawing accepted.
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_MINIMIZED) == 0);
+    CHECK(state_event(a, WM_STATE_MINIMIZED, 1000));
+    CHECK(listed_with(a, ", minimized"));
+    CHECK(wm_sync() == 0 && list() && listed(a) != NULL && listed(a)->minimized
+          && !listed(a)->focused);
+    uint8_t b[64];
+    CHECK(wm_draw(a, b, drawing(b, sizeof b, 1)) == 0 && wm_sync() == 0);
+    CHECK(!event_for(WM_EV_ERROR, 0, 300, &ev));
+    // The same state again: nothing.
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_MINIMIZED) == 0);
+    CHECK(!event_for(WM_EV_STATE, a, 300, &ev));
+    // Restored: STATE normal, focused again, the geometry as it was.
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_NORMAL) == 0);
+    CHECK(state_event(a, WM_STATE_NORMAL, 1000));
+    CHECK(wm_sync() == 0 && list() && listed(a) != NULL && listed(a)->focused
+          && !listed(a)->minimized && listed(a)->r.x == 50 && listed(a)->r.y == 100);
+
+    // Two windows: minimizing the focused one gives the focus to the other.
+    int b2 = window("states 2", 300, 150, 120, 80, false);
+    CHECK(b2 > 0 && event_for(WM_EV_FOCUS, b2, 1000, &ev) && ev.focus_in);
+    CHECK(wm_window_state((uint16_t)b2, WM_STATE_MINIMIZED) == 0);
+    CHECK(event_for(WM_EV_FOCUS, b2, 1000, &ev) && !ev.focus_in);
+    CHECK(event_for(WM_EV_FOCUS, a, 1000, &ev) && ev.focus_in);
+    CHECK(wm_sync() == 0 && list() && listed(a) != NULL && listed(a)->focused);
+
+    // Refused: a popup, an unknown state, maximized for a fixed window,
+    // another client's window.
+    int pop = window(NULL, 10, 100, 50, 30, true);
+    CHECK(pop > 0 && wm_window_state((uint16_t)pop, WM_STATE_MINIMIZED) == 0);
+    CHECK(error_event(EINVAL, WM_WINDOW_STATE, pop, 1000));
+    CHECK(wm_window_state((uint16_t)a, 3) == 0 && error_event(EINVAL, WM_WINDOW_STATE, a, 1000));
+    wm_window_spec fs = { .x = 80, .y = 200, .w = 100, .h = 50, .fixed = true, .title = "fixed" };
+    int f = wm_window_create(&fs);
+    CHECK(f > 0 && wm_window_state((uint16_t)f, WM_STATE_MAXIMIZED) == 0);
+    CHECK(error_event(EINVAL, WM_WINDOW_STATE, f, 1000));
+    CHECK(listed_with(f, ", fixed"));
+    CHECK(wm_window_state((uint16_t)f, WM_STATE_MINIMIZED) == 0 && state_event(f, WM_STATE_MINIMIZED, 1000));
+    int pid = spawn_self("hold", "0");
+    CHECK(pid > 0 && wait_client(pid, 2));
+    wm_window_info *other = window_of(pid);
+    CHECK(other != NULL);
+    if (other != NULL) {
+        int id = other->id;
+        CHECK(wm_window_state((uint16_t)id, WM_STATE_MINIMIZED) == 0);
+        CHECK(error_event(EPERM, WM_WINDOW_STATE, id, 1000));
+    }
+    CHECK(kill(pid, SIGTERM) == 0);
+    wait_code(pid);
+    CHECK(wait_client_gone(pid));
+
+    CHECK(wm_window_destroy(pop) == 0 && wm_window_destroy(f) == 0);
+    CHECK(wm_window_destroy(b2) == 0 && wm_window_destroy(a) == 0);
+    CHECK(wm_sync() == 0);
+}
+
 // `wm reload` rereads the theme: a bad value is logged, a good one isn't.
 static void test_theme(void)
 {
@@ -824,6 +939,7 @@ int main(int argc, char **argv)
     test_list();
     test_menus();
     test_bar_strip();
+    test_states();
     test_theme();
     test_old_version();
     test_window_budget();

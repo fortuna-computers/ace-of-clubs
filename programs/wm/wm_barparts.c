@@ -1,8 +1,9 @@
-// The bar's own titles (wm.h; task 9.1.2): the Start menu (an Ace of Clubs
-// card image at the bar's left), the Wi-Fi icon and the clock (flush
-// right). Each is a small menu of the WM's that wm_menubar.c joins with the
-// focused window's menus; the Wi-Fi and clock drop-downs are info only
-// (disabled lines). The texts come from wm_status.c.
+// The bar's own titles (wm.h; tasks 9.1.2, 9.1.3): the Start menu (an Ace of
+// Clubs card image at the bar's left), the Windows icon (every normal
+// window, top first), the Wi-Fi icon and the clock (flush right). Each is a
+// small menu of the WM's that wm_menubar.c joins with the focused window's
+// menus; the Wi-Fi and clock drop-downs are info only (disabled lines). The
+// texts come from wm_status.c.
 #include "wm.h"
 
 #include <ace/config.h>
@@ -15,6 +16,8 @@
 #define ICON_H 14
 #define FAN_W 13
 #define FAN_H 9
+#define WINS_W 11
+#define WINS_H 9
 #define PAD 6                          // around the right titles' icon and text
 #define WIFI_POLL_MS 2000              // provisional
 #define RED 8                          // the line across the Wi-Fi icon when not connected
@@ -78,6 +81,55 @@ static wm_menu *info_menu(const char *title, const char *const lines[], int n)
     for (int i = 0; i < n && i < WM_WIFI_LINES; i++)
         items[1 + i] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_DISABLED, .label = lines[i] };
     return parts_menu_of(items, 1 + (n < WM_WIFI_LINES ? n : WM_WIFI_LINES), title);
+}
+
+// The Windows icon: two stacked windows, drawn in the bar's text color.
+static const char *const wins_icon[WINS_H] = {
+    "..#########",
+    "..#########",
+    "..#.......#",
+    "#########.#",
+    "#########.#",
+    "#.......#.#",
+    "#.......###",
+    "#.......#..",
+    "#########..",
+};
+
+// ---- The window list ----------------------------------------------------------
+
+// Normal windows by stacking, top first (provisional: the Mac's Window menu).
+static bool above(const win_t *a, const win_t *b)
+{
+    return a->stamp > b->stamp;
+}
+
+// Every normal window by title (item id: the window's), the focused one
+// checked, minimized ones in brackets; "No windows" when there are none.
+static wm_menu *windows_menu(void)
+{
+    static const win_t *order[WM_WINDOWS_MAX];
+    static char labels[WM_WINDOWS_MAX][WM_MENU_LABEL_MAX + 1];
+    static wm_menu_item items[1 + WM_WINDOWS_MAX];
+    int n = 0;
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {
+        const win_t *w = &wm_windows[i];
+        if (!w->used || w->popup)
+            continue;
+        int j = n++;
+        for (; j > 0 && above(w, order[j - 1]); j--)   // insertion sort: a few dozen at most
+            order[j] = order[j - 1];
+        order[j] = w;
+    }
+    items[0] = (wm_menu_item){ .depth = 0, .label = "Windows" };
+    for (int i = 0; i < n; i++) {
+        win_label(order[i], labels[i], sizeof labels[i]);
+        items[1 + i] = (wm_menu_item){ .depth = 1, .id = order[i]->id, .label = labels[i],
+                                       .flags = order[i]->id == wm_focus ? WM_MENU_CHECKED : 0 };
+    }
+    if (n == 0)
+        items[++n] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_DISABLED, .label = "No windows" };
+    return parts_menu_of(items, 1 + n, "Windows");
 }
 
 // ---- The clock ---------------------------------------------------------------
@@ -190,6 +242,9 @@ void parts_refresh(int part)
     case PART_START:
         m = start_menu_read();
         break;
+    case PART_WINDOWS:
+        m = windows_menu();
+        break;
     case PART_WIFI:
         wifi_poll();
         m = wifi_menu();
@@ -209,6 +264,8 @@ int parts_title_w(int part)
     switch (part) {
     case PART_START:
         return WM_BAR_LEFT;
+    case PART_WINDOWS:
+        return WINS_W + 2 * PAD;
     case PART_WIFI:
         return FAN_W + 2 * PAD;
     case PART_CLOCK:
@@ -217,21 +274,27 @@ int parts_title_w(int part)
     return 0;
 }
 
-// The fan, row by row in runs of pixels.
-static void draw_fan(wm_cmd *c, int x0, int y0, uint8_t color)
+// A bitmap ('#': a pixel), row by row in runs of pixels.
+static void draw_bitmap(wm_cmd *c, const char *const rows[], int w, int h, int x0, int y0,
+                        uint8_t color)
 {
-    for (int y = 0; y < FAN_H; y++) {
-        for (int x = 0; x < FAN_W; x++) {
-            if (fan[y][x] != '#')
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            if (rows[y][x] != '#')
                 continue;
             int end = x;
-            while (end + 1 < FAN_W && fan[y][end + 1] == '#')
+            while (end + 1 < w && rows[y][end + 1] == '#')
                 end++;
             WM_CMD(*c, fc_line, (int16_t)(x0 + x), (int16_t)(y0 + y), (int16_t)(x0 + end),
                    (int16_t)(y0 + y), color);
             x = end;
         }
     }
+}
+
+static void draw_fan(wm_cmd *c, int x0, int y0, uint8_t color)
+{
+    draw_bitmap(c, fan, FAN_W, FAN_H, x0, y0, color);
     if (wifi.state != ACE_WIFI_CONNECTED)
         WM_CMD(*c, fc_line, (int16_t)x0, (int16_t)(y0 + FAN_H - 1), (int16_t)(x0 + FAN_W - 1),
                (int16_t)y0, RED);
@@ -249,6 +312,9 @@ void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open)
             WM_CMD(*c, fc_image, (int16_t)(x + (w - ICON_W) / 2), (int16_t)((h - ICON_H) / 2),
                    (uint16_t)icon_slot);
         break;
+    case PART_WINDOWS:
+        draw_bitmap(c, wins_icon, WINS_W, WINS_H, x + PAD, (h - WINS_H) / 2, color);
+        break;
     case PART_WIFI:
         draw_fan(c, x + PAD, (h - FAN_H) / 2, color);
         break;
@@ -261,8 +327,13 @@ void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open)
 
 void parts_pick(int part, uint16_t id)
 {
-    if (part == PART_START)
+    if (part == PART_START) {
         start_pick(id);
+    } else if (part == PART_WINDOWS) {
+        win_t *w = win_find(id);
+        if (w != NULL && !w->popup)   // gone meanwhile: nothing
+            win_activate(w);
+    }
 }
 
 // ---- Time --------------------------------------------------------------------

@@ -1,4 +1,4 @@
-// The window manager (tasks 9.0.3, 9.1.1, 9.1.2): the only program that opens the
+// The window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3): the only program that opens the
 // graphics card in GUI mode. Clients (GUI programs, through sdk/wm's
 // library) ask it for windows and slots, send it their drawing, and get
 // their windows' events from it. doc/wm.md is the client interface;
@@ -10,9 +10,9 @@
 // wm_menubar.c: the menu bar and the open menus. wm_barparts.c: the bar's
 // own titles (the Start menu's card, Wi-Fi, the clock). wm_start.c: the
 // Start menu's items (launching programs, Quit GUI, Restart, Turn off).
-// wm_dialog.c: the WM's own dialogs (confirmations, About). The plain-C
-// rules (wm_alloc, wm_batch, wm_route, wm_menu, wm_theme, wm_startmenu,
-// wm_status) are host-tested.
+// wm_dialog.c: the WM's own dialogs (confirmations, About). wm_switcher.c:
+// the Alt+Tab box. The plain-C rules (wm_alloc, wm_batch, wm_route,
+// wm_menu, wm_theme, wm_startmenu, wm_status, wm_states) are host-tested.
 #pragma once
 
 #include <mqueue.h>
@@ -27,6 +27,7 @@
 #include "wm_proto.h"
 #include "wm_route.h"
 #include "wm_startmenu.h"
+#include "wm_states.h"
 #include "wm_status.h"
 #include "wm_theme.h"
 
@@ -37,7 +38,7 @@
 #define WM_IMAGE_SLOTS 1024
 #define WM_FONT_FIRST 8
 #define WM_FONT_SLOTS 8
-#define WM_OWN_WINDOWS 4         // the bar, two open menus and a dialog: the card's table minus these
+#define WM_OWN_WINDOWS 4         // the bar, two open menus (or the switcher and a menu) and a dialog: the card's table minus these
 #define WM_SELF 255              // the WM's own slot owner (the desktop tile)
 
 typedef struct client client_t;
@@ -46,9 +47,17 @@ typedef struct {
     bool used;
     uint16_t id;
     client_t *owner;
-    wm_rect outer;               // the card's rectangle, frame included
+    // The card's rectangle, frame included; while minimized, where it was
+    // on screen (the card has it off screen, right of it).
+    wm_rect outer;
     FcInsets insets;
     bool popup, motion;
+    bool fixed;                  // WM_WINDOW_FIXED: no resizing, no maximize
+    uint8_t state;               // WM_STATE_*
+    uint8_t unminimize;          // minimized: the state a restore by the user goes back to
+    wm_rect normal;              // maximized (also when minimized since): the rectangle a restore gives back
+    int8_t pending;              // a WINDOW_STATE that waits for the card's placement; -1: none
+    bool told_focus;             // its program was last told it has the focus
     uint8_t background;
     uint32_t stamp;              // raise order (stacking after kshell)
     char title[WM_TITLE_MAX + 1];
@@ -154,9 +163,16 @@ void wins_theme_changed(void);
 // The bar's height: windows stay below it.
 int wm_bar_h(void);
 // A normal window's frame widths, and its frame drawn (the WM's own
-// dialogs too).
+// dialogs too). The kinds are also the frame's zone sets (fc_window_zone_set).
+enum {
+    WM_FRAME_NORMAL,             // move, resize; minimize, maximize and close boxes
+    WM_FRAME_FIXED,              // move; minimize and close
+    WM_FRAME_MAXIMIZED,          // minimize, restore and close; no move or resize
+    WM_FRAME_DIALOG,             // the WM's dialogs: move; close
+    WM_FRAME_KINDS,
+};
 FcInsets wm_frame_insets(void);
-void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused);
+void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused, int kind);
 // A free window id, for the WM's own windows too.
 uint16_t win_new_id(void);
 win_t *win_find(uint16_t id);
@@ -181,6 +197,21 @@ void win_frame_button(const FcEvent *ev);
 void win_focus_changed(uint16_t now, uint16_t previous);
 void win_frame_exposed(uint16_t id);
 void win_raised(uint16_t id);
+// A state for a normal window, by the user or its program (WINDOW_STATE):
+// the card, GEOMETRY when the client part moved, then STATE. Nothing when
+// it is in that state already.
+void win_set_state(win_t *w, uint8_t state);
+// WINDOW_STATE: applied, or kept until the card has placed the window.
+void win_request_state(win_t *w, uint8_t state);
+// The user picked w (the Windows menu, Alt+Tab): restored if minimized (to
+// the state it had), raised and focused.
+void win_activate(win_t *w);
+// The normal windows, most recently focused first (minimized ones last).
+const wm_mru *wins_mru(void);
+// w's name in the Windows menu and the switcher: its title ("Window 5"
+// when it has none), in brackets while minimized, cut to fit size and
+// WM_MENU_LABEL_MAX bytes.
+void win_label(const win_t *w, char *buf, size_t size);
 // The grab's motion: on for every window, or each back to its own flag.
 void wins_motion_all(bool on);
 // kshell emptied the card: GUI mode again, every window as it was.
@@ -222,15 +253,16 @@ void bar_tick(void);
 // ---- wm_barparts.c -----------------------------------------------------
 // The bar's own titles, each a small menu of the WM's joined with the
 // focused window's (wm_menu_join): the Start menu at the left (an Ace of
-// Clubs card image), the Wi-Fi icon and the clock flush right.
-enum { PART_START, PART_PROGRAM, PART_WIFI, PART_CLOCK, PARTS };
+// Clubs card image), the Windows icon (the window list, task 9.1.3), the
+// Wi-Fi icon and the clock flush right.
+enum { PART_START, PART_PROGRAM, PART_WINDOWS, PART_WIFI, PART_CLOCK, PARTS };
 
 // The Ace image uploaded (at start, and after kshell emptied the slots).
 void parts_setup(void);
 // A part's menu (NULL for PART_PROGRAM, or when it couldn't be built).
 const wm_menu *parts_menu(int part);
-// Build a part again: Start rereads start.menu, the clock takes the time,
-// Wi-Fi its status.
+// Build a part again: Start rereads start.menu, Windows lists the windows,
+// the clock takes the time, Wi-Fi its status.
 void parts_refresh(int part);
 // A WM title's width in the bar, and the title drawn there (x, w: its
 // place; h: the bar's height; open: highlighted).
@@ -256,6 +288,19 @@ void start_pick(uint16_t id);
 void start_reap(void);
 // End the programs it launched that still run (the GUI quits).
 void start_end_all(void);
+
+// ---- wm_switcher.c -----------------------------------------------------
+// Alt+Tab (wm_states.h's rules): a box of the WM's in the middle of the
+// screen listing the windows while Alt is held.
+
+// A key the escape keys let through: true when the switcher took it (a
+// press: its release is kept too).
+bool switcher_key(const FcEvent *ev);
+bool switcher_owns(uint16_t id);
+void switcher_exposed(uint16_t id);
+// Closed without a pick (the theme changed); kshell emptied the card (lost).
+void switcher_close(void);
+void switcher_lost(void);
 
 // ---- wm_dialog.c -------------------------------------------------------
 // One WM dialog at a time: a framed normal window, centered, with a title,

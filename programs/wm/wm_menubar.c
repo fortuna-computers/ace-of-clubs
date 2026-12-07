@@ -1,6 +1,6 @@
-// The menu bar and the open menus (wm.h; tasks 9.1.1, 9.1.2). The bar shows
-// one menu (wm_menu.h): the WM's own titles (wm_barparts.c: the Start menu
-// at the left, Wi-Fi and the clock at the right) joined with the focused
+// The menu bar and the open menus (wm.h; tasks 9.1.1, 9.1.2, 9.1.3). The bar
+// shows one menu (wm_menu.h): the WM's own titles (wm_barparts.c: the Start
+// menu at the left, Windows, Wi-Fi and the clock at the right) joined with the focused
 // window's menus, rebuilt when the focus or those menus change. A drop-down
 // and a submenu open below it. All three are popups of the WM's own (no
 // frame, above the clients' windows, never focused): the bar is made at
@@ -36,7 +36,7 @@ static wm_menu_metrics metrics(void)
                            .screen_h = wm_screen_now.height };
     if (parts_menu(PART_START) != NULL)
         mx.left_w = parts_title_w(PART_START);
-    for (int part = PART_WIFI; part <= PART_CLOCK; part++) {
+    for (int part = PART_WINDOWS; part <= PART_CLOCK; part++) {
         if (parts_menu(part) != NULL)
             mx.right_w[mx.right_n++] = parts_title_w(part);
     }
@@ -59,7 +59,8 @@ static void rebuild(void)
 {
     win_t *w = win_focused();
     const wm_menu *parts[PARTS] = { parts_menu(PART_START), w != NULL ? w->menu : NULL,
-                                    parts_menu(PART_WIFI), parts_menu(PART_CLOCK) };
+                                    parts_menu(PART_WINDOWS), parts_menu(PART_WIFI),
+                                    parts_menu(PART_CLOCK) };
     int at[PARTS + 1];
     wm_menu *m = wm_menu_join(parts, PARTS, at);
     if (m == NULL) {

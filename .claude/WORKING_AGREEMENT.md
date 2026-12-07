@@ -111,6 +111,18 @@ Apply these to all code Claude writes. If a request pulls against one, say so.
 ## Scope
 - Stick to the task. Ask before refactoring or "improving" code outside it — but mention what you noticed.
 
+## Parallel sessions
+- Several sessions may run at once. Documentation work (specs, design notes, roadmap,
+  status, decisions, open questions) may run in parallel in any number of sessions.
+- Development is never parallel. Development means changing code, programs, tests or build
+  files. Before starting it, check for the lock file `.claude/DEV.lock` (per project; not
+  committed — keep it in `.gitignore`).
+  - If there is no lock file: create it, with the session's task and start time, then develop.
+  - If it exists: do not develop. Tell me which task holds it and propose deleting it
+    (show its content). Delete it only if I confirm.
+- Remove the lock file at the end of the development work, after the commit and push.
+- A lock left behind by a session that ended is still a lock: it is removed only with my OK.
+
 ## Retrospectives
 - Every few sessions, or when friction shows up, propose updates to this agreement
   based on what worked and what didn't.

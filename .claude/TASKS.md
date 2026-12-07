@@ -29,12 +29,12 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
 Step 1, getting online:
 - [x] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops; `<ace/wifi.h>` and Lua `ace.wifi_*` (done 2026-12-06, `networking.md`).
-- [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`.
+- [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`. Plan: `.claude/plans/sockets.md`.
 - [ ] 8.2 `wifi` command: scan, set network and password, status, off (terminal; GUI version in 9.3).
-- [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test.
+- [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test. Our own, not toybox (DECISIONS 2026-12-06). Plan: `.claude/plans/ping.md`.
 - [ ] 8.13 Lua `socket` module: LuaSocket ported (DECISIONS 2026-12-06) → needs 8.8.
 Step 2:
-- [ ] 8.4 netutils, ported (candidate: toybox, 0BSD; chosen at the task): `traceroute`, `nslookup`/`host`, `netcat`; our own `ifconfig`.
+- [ ] 8.4 netutils, ported or our own, chosen per tool (no toybox: DECISIONS 2026-12-06 "No toybox for networking"; a single BSD file fits lwIP's raw sockets): `traceroute`, `nslookup`/`host`, `netcat`; our own `ifconfig`.
 Step 3:
 - [ ] 8.3 NTP (ESP-IDF's `esp_sntp`) to correct the DS1307's drift.
 Step 4:

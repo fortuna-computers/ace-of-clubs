@@ -95,6 +95,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.4 Useful apps: file manager, settings, clock, Wi-Fi config. |  |  |
 | 9.5 Programming IDE (from the 3.4 editor; Lua first, C later). |  |  |
 | 9.6 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). |  |  |
+| 9.7 Desktop management: a program (and/or WM config) to control the WM desktop: set the background (color, image), and similar desktop settings (e.g. persisted through `config`, 7). Needs 9.1; needs a design pass on where the settings live and how a client tells the WM (extends 9.0.3 IPC). |  |  |
 
 ### 10. I2C API (anytime after 2)
 

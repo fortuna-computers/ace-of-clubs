@@ -30,6 +30,16 @@ Hobby projects. Working with Claude has two goals:
 - When the interview is over, say so explicitly (e.g. "No more questions — starting development
   now.") before starting the work, so I know I can step away.
 
+## Planning and development are separate steps
+- When I ask for a plan, plan only: never develop in that session, not even a small part.
+- Work the plan out with me (interview as above), then write it to `docs/plans/<topic>.md`:
+  goal, the decisions taken, the steps in order, the tests, and what stays open.
+- Write it so that a fresh session with no memory of the conversation can develop it alone.
+- Planning is documentation work, so it needs no development lock.
+- A later session develops it: it reads the plan, follows it, and asks me before departing
+  from it. When the work is done, the plan file is deleted in the same commit (its decisions
+  and open questions are carried by the commit message, as usual).
+
 ## Decisions that are mine (always consult me)
 - Infrastructure (hosting, databases, build/deploy, external services).
 - Module structure.

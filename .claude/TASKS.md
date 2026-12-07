@@ -32,7 +32,7 @@ Step 1, getting online:
 - [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`. Plan: `.claude/plans/sockets.md`.
 - [ ] 8.2 `wifi` command: scan, set network and password, status (with MAC, IP, netmask, gateway, DNS: it stands in for `ifconfig`), off (terminal; GUI version in 9.3).
 - [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test. Our own, not toybox (DECISIONS 2026-12-06). Plan: `.claude/plans/ping.md`.
-- [ ] 8.13 Lua `socket` module: LuaSocket ported (DECISIONS 2026-12-06) → needs 8.8.
+- [ ] 8.13 Lua `socket` module: LuaSocket ported (DECISIONS 2026-12-06) → needs 8.8. Plan: `.claude/plans/luasocket.md`.
 Step 2:
 - [ ] 8.4 netutils, our own: `nc` (netcat) and `host` (DNS lookup). `ifconfig` dropped (`wifi status` shows the addresses), `traceroute` moved to 8.16 (DECISIONS 2026-12-06 "netutils (8.4)"). Plan: `.claude/plans/netutils.md`.
 Step 3:

@@ -44,6 +44,7 @@ upper
 wifitest
 winsize
 wmdemo
+wmtest
 
 $ ls /sys | grep -c .
 ~ [4-9][0-9]

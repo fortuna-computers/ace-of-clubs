@@ -177,6 +177,20 @@ int proc_usleep(useconds_t us)
     return 0;
 }
 
+// nanosleep: usleep's way, with the sleeper killable. An interrupt never
+// leaves time over, so *remaining is always 0 (LuaSocket's socket.sleep).
+int proc_nanosleep(const struct timespec *request, struct timespec *remaining)
+{
+    if (request == NULL || request->tv_sec < 0 || request->tv_nsec < 0 || request->tv_nsec >= 1000000000L) {
+        errno = EINVAL;
+        return -1;
+    }
+    killable_sleep((uint64_t)request->tv_sec * 1000000 + ((uint64_t)request->tv_nsec + 999) / 1000);
+    if (remaining != NULL)
+        remaining->tv_sec = remaining->tv_nsec = 0;
+    return 0;
+}
+
 // newlib's perror writes to ESP-IDF's fd 2, not to the process's stderr
 // stream, so its message was lost.
 void proc_perror(const char *s)

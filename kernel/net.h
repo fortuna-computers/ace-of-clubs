@@ -53,6 +53,11 @@ typedef struct {
 // returns config_set's error (ESP_ERR_NOT_FOUND: no card) after the radio
 // has switched anyway.
 
+// The host name: the wifi.hostname setting, or NET_HOSTNAME_DEFAULT when it
+// is unset or empty. Used for DHCP and by gethostname. size should be
+// CONFIG_VALUE_MAX + 1 (config.h); a shorter buffer may cut the name.
+void net_hostname(char *out, size_t size);
+
 // Start the stack at boot: NVS, the network interface, the Wi-Fi driver,
 // and the radio unless wifi.enabled is "no"; connects to the saved network,
 // if any, in the background. Call after the SD card is mounted, so the

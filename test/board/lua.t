@@ -69,7 +69,13 @@ $ lua /sys/tests/syscalls.lua
 ~ syscalls\.lua: \d+ passed, 0 failed
 $ ls /sys/lualib | sort
 ace.so
+ltn12.lua
+mbox.lua
+mime
+mime.lua
 posix.so
+socket
+socket.lua
 $ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'
 42
 $ lua -e 'print(pcall(require, "nosuchmodule"))'

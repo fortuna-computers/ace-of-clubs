@@ -108,8 +108,47 @@ static void test_listing(void)
     list("/hello.txt", "");
 }
 
+// Two levels, as /sys/lualib/socket/ (LuaSocket's layout, task 8.13).
+static const fs_rom_file_t deep[] = {
+    { "lualib/ace.so", hello, 3 },
+    { "lualib/socket.lua", hello, 3 },
+    { "lualib/socket/core.so", hello, 3 },
+    { "lualib/socket/http.lua", hello, 3 },
+    { "lualib/mime/core.so", hello, 3 },
+    { "lualib/mime.lua", hello, 3 },
+};
+#define DEEP_COUNT (sizeof deep / sizeof deep[0])
+
+static void list_deep(const char *dir, const char *expected)
+{
+    char out[128] = "";
+    char name[FS_ROM_NAME_MAX + 1];
+    const fs_rom_file_t *f;
+    size_t cursor = 0;
+    while (fs_rom_dir_next(deep, DEEP_COUNT, dir, &cursor, name, &f)) {
+        strcat(out, name);
+        strcat(out, f ? " " : "/ ");
+    }
+    assert(strcmp(out, expected) == 0);
+}
+
+static void test_two_levels(void)
+{
+    list_deep("", "lualib/ ");
+    list_deep("/lualib", "ace.so socket.lua socket/ mime/ mime.lua ");   // each subdirectory once
+    list_deep("/lualib/socket", "core.so http.lua ");
+    list_deep("/lualib/mime", "core.so ");
+    list_deep("/lualib/soc", "");                        // a prefix is not a directory
+    list_deep("/lualib/socket.lua", "");
+    assert(fs_rom_is_dir(deep, DEEP_COUNT, "/lualib/socket"));
+    assert(!fs_rom_is_dir(deep, DEEP_COUNT, "/lualib/socket.lua"));
+    assert(fs_rom_find(deep, DEEP_COUNT, "/lualib/socket/core.so") == &deep[2]);
+    assert(fs_rom_find(deep, DEEP_COUNT, "/lualib/socket") == NULL);
+}
+
 int main(void)
 {
+    test_two_levels();
     test_find_in_directory();
     test_is_dir();
     test_listing();

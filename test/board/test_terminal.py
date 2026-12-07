@@ -346,3 +346,21 @@ def test_long_burst_input(b):
         b.interrupt()
     out, _ = b.run("cat burst.txt")
     assert out == [payload], f"got {len(out[0]) if out else 0} bytes back: {out[0][:60] if out else ''}..."
+
+
+def test_ping_stops_on_ctrl_c_with_statistics(b):
+    # ping turns ISIG off and reads the Ctrl-C byte itself (task 8.14): the
+    # statistics come out, and the terminal is back to normal afterwards.
+    start = b.uart.size()
+    b.send("ping 127.0.0.1\r")
+    b.wait_for(r"icmp_seq=2 ", 6, start=start)
+    b.send("\x03")
+    b.wait_for(r"packets transmitted, \d+ received", 3, start=start)
+    b.wait_for(PROMPT, 3, start=start)
+    assert b.last_status() == 0
+    start = b.uart.size()
+    b.send("sleep 30\r")
+    time.sleep(1)
+    b.send("\x03")
+    b.wait_for(PROMPT, 3, start=start)
+    assert b.last_status() == 130

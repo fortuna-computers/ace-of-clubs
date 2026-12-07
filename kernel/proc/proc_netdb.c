@@ -8,6 +8,9 @@
 #include <netdb.h>
 #include <stdio.h>
 
+#include <string.h>
+
+#include "config.h"
 #include "net.h"
 #include "proc_own.h"
 
@@ -112,6 +115,23 @@ struct hostent *proc_gethostbyname(const char *name)
     if (net_gethostbyname(name, &b->host, b->host_buf, sizeof b->host_buf) != 0)
         return NULL;
     return &b->host;
+}
+
+// The host name the network uses (net_hostname).
+int proc_gethostname(char *name, size_t len)
+{
+    if (name == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
+    char host[CONFIG_VALUE_MAX + 1];
+    net_hostname(host, sizeof host);
+    if (strlen(host) >= len) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    strcpy(name, host);
+    return 0;
 }
 
 int proc_inet_pton(int af, const char *src, void *dst)

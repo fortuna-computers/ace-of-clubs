@@ -270,12 +270,31 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   7- or 64-byte password (EINVAL); scan (retried while EBUSY) returns
   networks strongest first, channels 1..14; off → OFF, scan ENETDOWN,
   `wifi.enabled` = no; on → not OFF, `wifi.enabled` = yes; Wi-Fi left as
-  found. The built-in `wifi.hostname`; `wifitest off/status/scan/on` by
-  command; Lua `ace.wifi_status`, `wifi_scan`, `wifi_connect` EINVAL,
+  found. The built-in `wifi.hostname`; the `wifi` command (status lines, off/on and
+  the setting, scan refused while off, a short password, `echo 0 | wifi connect`, usage); Lua `ace.wifi_status`, `wifi_scan`, `wifi_connect` EINVAL,
   `wifi_off`/`wifi_on`. The card's `system.conf` is saved and put back.
-- Left out: connecting (needs a password; `wifitest connect` by hand), a
+- Left out: connecting (needs a password; `wifi connect SSID PASS` by hand), a
   wrong password giving up, reconnecting after the link drops, a scan
   killed while it waits, no SD card (on/off → ENOENT).
+
+### `ping.t`: ping (~12)
+- Loopback, IPv4 and IPv6: header, per-reply lines, statistics, rtt line, sizes 0 and
+  1472, stdin not a terminal, usage errors (exit 2), an unknown name. Ctrl-C with
+  statistics and the terminal restored: `test_terminal.py`.
+- Left out: losses and errors with Wi-Fi down, duplicates, a corrupted payload (host
+  test only), real hosts (by hand).
+
+### `net.t`: nc and host (~15)
+- Loopback: TCP both ways, a ~70 KB transfer (`cmp`), IPv6, UDP, `-z` (one port, a
+  range), refused, `-v` lines, usage, unknown names, `host` on numbers.
+- Left out: `-w` timing against a silent host, the dual-stack listener, real hosts.
+
+### `luasocket.t`: LuaSocket (~8)
+- `/sys/lualib` layout, and `/sys/tests/luasocket.lua` (58 checks): load every module;
+  TCP, 64 KB both ways, shutdown, refused; timeouts and partial results; select; UDP;
+  IPv6; DNS without a network; url/mime/ltn12; `socket.http` against a second `lua`
+  (Content-Length and chunked); collector closing sockets.
+- Left out: Ctrl-C in `receive`, ftp/smtp beyond loading, a real network (by hand).
 
 ### `lua.t`: Lua 5.5.1 (~30)
 - Version, arithmetic and integer/float types, strings and `string.format`,

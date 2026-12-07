@@ -251,6 +251,12 @@ static esp_err_t init_nvs(void)
     return err;
 }
 
+void net_hostname(char *out, size_t size)
+{
+    if (config_get("wifi", "hostname", NET_HOSTNAME_DEFAULT, out, size) != ESP_OK || out[0] == '\0')
+        strlcpy(out, NET_HOSTNAME_DEFAULT, size);
+}
+
 esp_err_t net_init(void)
 {
     if (ready)
@@ -283,9 +289,7 @@ esp_err_t net_init(void)
     ESP_RETURN_ON_ERROR(esp_wifi_set_ps(WIFI_PS_NONE), TAG, "power save");
 
     char hostname[CONFIG_VALUE_MAX + 1];
-    if (config_get("wifi", "hostname", NET_HOSTNAME_DEFAULT, hostname, sizeof hostname) != ESP_OK
-        || hostname[0] == '\0')
-        strlcpy(hostname, NET_HOSTNAME_DEFAULT, sizeof hostname);
+    net_hostname(hostname, sizeof hostname);
     err = esp_netif_set_hostname(sta, hostname);
     if (err != ESP_OK)
         ESP_LOGW(TAG, "hostname \"%s\": %s", hostname, esp_err_to_name(err));

@@ -215,6 +215,8 @@ mktime
 strftime
 sleep              proc_sleep      # was newlib's until 3.3.27: now Ctrl-C stops a sleeper at once
 usleep             proc_usleep
+nanosleep          proc_nanosleep  # Ctrl-C and kill stop it; *remaining is always 0 (task 8.13)
+gettimeofday                       # wall clock; tz ignored (task 8.13)
 clock              proc_clock          # CPU time of the calling process
 difftime
 localtime
@@ -429,6 +431,7 @@ getpeername        proc_getpeername
 getaddrinfo        proc_getaddrinfo
 freeaddrinfo       proc_freeaddrinfo
 gai_strerror       proc_gai_strerror
+gethostname        proc_gethostname  # the wifi.hostname setting, or the default (task 8.13)
 getnameinfo        proc_getnameinfo  # numeric only
 gethostbyname      proc_gethostbyname
 inet_pton          proc_inet_pton

@@ -17,19 +17,42 @@ $ /sys/tests/wifitest
 ...
 ~ wifitest: \d+ passed, 0 failed
 
-# --- off survives in the setting; scan refused while off
-$ /sys/tests/wifitest off; config get wifi.enabled
+# --- the wifi command (task 8.2)
+$ wifi | head -n 1
+~ state\s+(off|idle|connecting|connected)
+$ wifi status | grep -c '^hostname   ace-of-clubs'
+1
+$ wifi status | grep -c '^mac        '
+1
+$ wifi off; config get wifi.enabled
 no
-$ /sys/tests/wifitest status
+$ wifi
 state      off
 ...
-$ /sys/tests/wifitest scan
-wifitest: scan: Network interface is not configured
+$ wifi scan
+wifi: scan: Network interface is not configured
 ? 1
-$ /sys/tests/wifitest on; config get wifi.enabled
+$ wifi on > /sd/tmp/bt/wifi.out; config get wifi.enabled
 yes
-$ /sys/tests/wifitest status | head -n 1
-~ state      (idle|connecting|connected)
+$ wifi | head -n 1
+~ state\s+(idle|connecting|connected)
+$ wifi scan
+~ (\s*\d+  -?\d+ dBm.*|no networks found|wifi: scan: .*)
+...
+$ wifi connect Net short
+connecting to Net...
+wifi: password must be 8 to 63 characters
+? 1
+$ echo 0 | wifi connect
+...
+wifi: no network chosen
+? 1
+$ wifi bogus
+usage: wifi [status | scan | connect [SSID [PASS]] | on | off | forget]
+? 2
+$ /sys/tests/wifitest status
+usage: wifitest
+? 2
 
 # --- Lua
 $ lua -e 'local s = require("ace").wifi_status() print(s.state, s.mac)'

@@ -29,6 +29,7 @@ hello
 hello.txt
 leak
 luamod.so
+luasocket.lua
 mqtest
 pipetest
 polltest

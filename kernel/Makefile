@@ -199,6 +199,12 @@ test:
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/sh -o $(HOST_BUILD)/test_alias \
 	    ../programs/sh/test/test_alias.c ../programs/sh/sh_alias.c
 	$(HOST_BUILD)/test_alias
+	cc $(HOST_CFLAGS) -I ../programs/ping -o $(HOST_BUILD)/test_ping \
+	    ../programs/ping/test/test_ping.c ../programs/ping/ping_icmp.c
+	$(HOST_BUILD)/test_ping
+	cc $(HOST_CFLAGS) -I ../programs/nc -o $(HOST_BUILD)/test_nc_args \
+	    ../programs/nc/test/test_nc_args.c ../programs/nc/nc_args.c
+	$(HOST_BUILD)/test_nc_args
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/sh -o $(HOST_BUILD)/test_edit \
 	    ../programs/sh/test/test_edit.c ../programs/sh/sh_edit.c ../programs/sh/sh_complete.c
 	$(HOST_BUILD)/test_edit

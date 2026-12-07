@@ -2,12 +2,7 @@
 // status, bad arguments, scan, and an off/on round trip with the
 // wifi.enabled setting. Leaves Wi-Fi on or off as it found it. Prints one
 // line per failed check and a summary.
-//
-// Manual modes, for trying a real network:
-//   wifitest status               the state, as one line per field
-//   wifitest scan                 the networks around
-//   wifitest connect SSID [PASS]  connect, waiting up to 20 s for an address
-//   wifitest on | off | forget
+// Trying a real network is the `wifi` command's job (programs/wifi/).
 #include <errno.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -30,23 +25,9 @@ static int failed, passed;
         }                                                                   \
     } while (0)
 
-static const char *const state_names[] = { "off", "idle", "connecting", "connected" };
-
 static void sleep_ms(int ms)
 {
     usleep((useconds_t)ms * 1000);
-}
-
-static const char *state_name(ace_wifi_state_t state)
-{
-    return (unsigned)state < 4 ? state_names[state] : "?";
-}
-
-static const char *ip_text(uint32_t ip, char buf[16])
-{
-    const uint8_t *b = (const uint8_t *)&ip;
-    snprintf(buf, 16, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
-    return buf;
 }
 
 static bool terminated(const char *s, size_t size)
@@ -185,93 +166,12 @@ static int run_checks(void)
     return failed == 0 ? 0 : 1;
 }
 
-// --- manual modes
-
-static int print_status(void)
-{
-    ace_wifi_status_t st;
-    if (ace_wifi_status(&st) != 0) {
-        perror("wifitest: status");
-        return 1;
-    }
-    char ip[16];
-    printf("state      %s\n", state_name(st.state));
-    printf("network    %s\n", st.ssid);
-    printf("mac        %02x:%02x:%02x:%02x:%02x:%02x\n", st.mac[0], st.mac[1], st.mac[2],
-           st.mac[3], st.mac[4], st.mac[5]);
-    if (st.state == ACE_WIFI_CONNECTED) {
-        printf("signal     %d dBm, channel %d\n", st.rssi, st.channel);
-        printf("address    %s\n", ip_text(st.ip, ip));
-        printf("netmask    %s\n", ip_text(st.netmask, ip));
-        printf("gateway    %s\n", ip_text(st.gateway, ip));
-        printf("dns        %s\n", ip_text(st.dns, ip));
-    }
-    if (st.last_error[0] != '\0')
-        printf("last error %s\n", st.last_error);
-    return 0;
-}
-
-static int print_scan(void)
-{
-    ace_wifi_ap_t aps[ACE_WIFI_SCAN_MAX];
-    int n = ace_wifi_scan(aps, ACE_WIFI_SCAN_MAX);
-    if (n < 0) {
-        perror("wifitest: scan");
-        return 1;
-    }
-    for (int i = 0; i < n && i < ACE_WIFI_SCAN_MAX; i++)
-        printf("%4d dBm  ch %2d  %s  %s\n", aps[i].rssi, aps[i].channel,
-               aps[i].secured ? "secured" : "open   ", aps[i].ssid);
-    return 0;
-}
-
-static int connect_and_wait(const char *ssid, const char *password)
-{
-    if (ace_wifi_connect(ssid, password) != 0) {
-        perror("wifitest: connect");
-        if (errno != ENOENT)
-            return 1;
-    }
-    ace_wifi_status_t st;
-    for (int i = 0; i < 40; i++) {
-        sleep_ms(500);
-        if (ace_wifi_status(&st) != 0)
-            break;
-        if (st.state == ACE_WIFI_CONNECTED)
-            return print_status();
-        if (st.state == ACE_WIFI_IDLE && st.last_error[0] != '\0')
-            break;   // gave up: wrong password
-    }
-    print_status();
-    return 1;
-}
-
-static int simple(const char *what, int r)
-{
-    if (r != 0) {
-        perror(what);
-        return 1;
-    }
-    return 0;
-}
-
 int main(int argc, char **argv)
 {
-    if (argc == 1)
-        return run_checks();
-    const char *mode = argv[1];
-    if (strcmp(mode, "status") == 0)
-        return print_status();
-    if (strcmp(mode, "scan") == 0)
-        return print_scan();
-    if (strcmp(mode, "connect") == 0 && (argc == 3 || argc == 4))
-        return connect_and_wait(argv[2], argc == 4 ? argv[3] : NULL);
-    if (strcmp(mode, "on") == 0)
-        return simple("wifitest: on", ace_wifi_on());
-    if (strcmp(mode, "off") == 0)
-        return simple("wifitest: off", ace_wifi_off());
-    if (strcmp(mode, "forget") == 0)
-        return simple("wifitest: forget", ace_wifi_forget());
-    fprintf(stderr, "usage: wifitest [status | scan | connect SSID [PASS] | on | off | forget]\n");
-    return 2;
+    (void)argv;
+    if (argc != 1) {
+        fprintf(stderr, "usage: wifitest\n");
+        return 2;
+    }
+    return run_checks();
 }

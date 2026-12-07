@@ -142,8 +142,8 @@ endfunction()
 # etc: the built-in settings (kernel/config.h).
 set(rom_subdirs tests lualib etc)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
-# its port, built by the sbase rules above.
-set(rom_skip sbase sbase-port)
+# its port, built by the sbase rules above, and LuaSocket's, by the rules below.
+set(rom_skip sbase sbase-port luasocket luasocket-port)
 
 set(rom_data "")
 set(rom_table "")
@@ -205,6 +205,52 @@ foreach(name IN LISTS sbase_tools)
     endif()
     math(EXPR rom_index "${rom_index} + 1")
 endforeach()
+# LuaSocket (programs/luasocket/, upstream's src/ unchanged; DECISIONS 2026-12-06,
+# task 8.13): two Lua C modules and its Lua files, in LuaSocket's standard layout
+# under /sys/lualib (socket/core.so, mime/core.so, socket.lua, socket/http.lua...).
+# The port's own files (programs/luasocket-port/) are a header forced into every
+# file and what the SDK lacks. Upstream's code builds with warnings off, as sbase.
+set(luasocket_dir "${CMAKE_CURRENT_LIST_DIR}/../../programs/luasocket")
+set(luasocket_port_dir "${CMAKE_CURRENT_LIST_DIR}/../../programs/luasocket-port")
+set(luasocket_cflags -w -DLUASOCKET_NODEBUG -DSOCKET_POLL
+                     -include "${luasocket_port_dir}/ace_luasocket.h"
+                     -I "${luasocket_port_dir}/include")
+file(GLOB luasocket_headers CONFIGURE_DEPENDS "${luasocket_dir}/*.h" "${luasocket_port_dir}/*.h")
+set(luasocket_socket_sources luasocket timeout buffer io auxiliar compat options inet usocket
+                             except select tcp udp)
+list(TRANSFORM luasocket_socket_sources PREPEND "${luasocket_dir}/")
+list(TRANSFORM luasocket_socket_sources APPEND ".c")
+list(APPEND luasocket_socket_sources "${luasocket_port_dir}/ace_luasocket.c")
+ace_lua_module(core NO_TARGET OUTPUT_DIR "${program_dir}/luasocket/socket"
+               SOURCES ${luasocket_socket_sources}
+               CFLAGS ${luasocket_cflags} DEPENDS ${luasocket_headers} ${program_sdk_headers})
+ace_lua_module(core NO_TARGET OUTPUT_DIR "${program_dir}/luasocket/mime"
+               SOURCES "${luasocket_dir}/mime.c" "${luasocket_dir}/compat.c"
+               CFLAGS ${luasocket_cflags} DEPENDS ${luasocket_headers} ${program_sdk_headers})
+# ROM name, then the file.
+set(luasocket_files
+    lualib/socket/core.so "${program_dir}/luasocket/socket/core.so"
+    lualib/mime/core.so   "${program_dir}/luasocket/mime/core.so"
+    lualib/socket.lua       "${luasocket_dir}/socket.lua"
+    lualib/ltn12.lua        "${luasocket_dir}/ltn12.lua"
+    lualib/mime.lua         "${luasocket_dir}/mime.lua"
+    lualib/mbox.lua         "${luasocket_dir}/mbox.lua"
+    lualib/socket/http.lua    "${luasocket_dir}/http.lua"
+    lualib/socket/url.lua     "${luasocket_dir}/url.lua"
+    lualib/socket/headers.lua "${luasocket_dir}/headers.lua"
+    lualib/socket/tp.lua      "${luasocket_dir}/tp.lua"
+    lualib/socket/ftp.lua     "${luasocket_dir}/ftp.lua"
+    lualib/socket/smtp.lua    "${luasocket_dir}/smtp.lua")
+list(APPEND programs "${program_dir}/luasocket/socket/core.so" "${program_dir}/luasocket/mime/core.so")
+while(luasocket_files)
+    list(POP_FRONT luasocket_files luasocket_name luasocket_path)
+    string(APPEND rom_data
+           "static const uint8_t file_${rom_index}[] __attribute__((aligned(4))) = {\n"
+           "#embed \"${luasocket_path}\"\n"
+           "};\n")
+    string(APPEND rom_table "    { \"${luasocket_name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
+    math(EXPR rom_index "${rom_index} + 1")
+endwhile()
 # /sys/[ is test under its other name, sharing its bytes (test.c checks
 # argv[0] for "[" and then wants a closing "]").
 if(DEFINED sbase_test_index)

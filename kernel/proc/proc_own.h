@@ -177,6 +177,7 @@ clock_t proc_clock(void);
 long proc_sysconf(int name);
 unsigned proc_sleep(unsigned seconds);
 int proc_usleep(useconds_t us);
+int proc_nanosleep(const struct timespec *request, struct timespec *remaining);
 
 // dlfcn.h: modules loaded into the calling process (proc_dl.c).
 void *proc_dlopen(const char *path, int mode);

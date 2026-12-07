@@ -16,12 +16,12 @@
 #include <string.h>
 
 #include "driver/gpio.h"
-#include "drivers/gpu.h"
 #include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "gfx.h"
 #include "kshell_con.h"
 #include "kshell_proc.h"
 #include "kshell_session.h"
@@ -120,14 +120,16 @@ static void session(void)
     freeze();
     kshell_con_start();
     // Programs may have left the graphics card in graphics mode.
-    esp_err_t err = gpu_terminal_mode();
-    if (err != ESP_OK)
-        ESP_LOGW(TAG, "graphics card not switched to terminal mode: %s", esp_err_to_name(err));
+    // gfx's lock: a program's write frozen half-way finishes first.
+    gfx_terminal_mode();
     say(ALT_SCREEN_ON);
     kshell_session();
     say(ALT_SCREEN_OFF);
     kshell_con_stop();
     resume();
+    // Tell a program drawing on the card that kshell switched it to
+    // terminal mode (an info event), so it can switch back and redraw.
+    gfx_kshell_left();
     // Requests made while kshell ran (the button bouncing, sh's kshell
     // typed during the session) are dropped; new ones from here on count.
     ulTaskNotifyTake(pdTRUE, 0);

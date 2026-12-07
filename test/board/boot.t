@@ -25,6 +25,8 @@ crash
 dltest
 dltest.lua
 fdtest
+gfxdemo
+gputest
 hello
 hello.txt
 leak

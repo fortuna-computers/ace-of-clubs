@@ -1,0 +1,4 @@
+Vendored unchanged from the Fortuna Graphics Card repository
+(https://github.com/fortuna-computers/fortuna-graphics-card),
+client/fortuna_client.{h,c}, by update.sh. Last commit touching client/:
+49aef66 2026-12-02 Task 17.11: GUI docs, API reference in three levels

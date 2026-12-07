@@ -16,6 +16,8 @@
 #   ACE_STACK_SIZE   stack the process gets, in bytes (default 8 KB)
 #   CFLAGS, LDFLAGS  added after the SDK's flags
 #   LDLIBS           archives/objects to link, before libgcc
+# A program that draws on the graphics card adds $(ACE_FORTUNA_CLIENT) to its
+# prerequisites (see README.md, "Graphics").
 #
 # A Lua C module the same way, with $(ACE_LINK_LUA_MODULE); the rule's target
 # names the file (build/hello.so). Lua's headers (sdk/lua/) are on the include
@@ -34,11 +36,16 @@ ACE_BUILD ?= build
 ace_cross_prefix = $(patsubst %gcc,%,$(ACE_CC))
 
 ACE_CFLAGS  = -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections \
-              -I $(ACE_SDK)/include
+              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client
 ACE_LDFLAGS = -shared -nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Bsymbolic \
               -Wl,-u,program_rodata_align
 ACE_LIBGCC  = $(ACE_BUILD)/ace-sdk/libgcc.a
+# The graphics card's client library (<fortuna_client.h>: fc_line()...,
+# fc_parser_feed()): a program that draws adds it to its prerequisites;
+# --gc-sections drops what it doesn't use.
+ACE_FORTUNA_CLIENT := $(ACE_SDK)/fortuna_client/fortuna_client.c
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
+              $(ACE_SDK)/fortuna_client/fortuna_client.h \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 
 ace_stack_flags = $(if $(ACE_STACK_SIZE),-Wl$(,)-z$(,)stack-size=$(ACE_STACK_SIZE) -Wl$(,)-z$(,)noexecstack)

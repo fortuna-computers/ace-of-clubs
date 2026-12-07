@@ -17,6 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "gfx.h"
 #include "loader.h"
 #include "proc_fd.h"
 #include "proc_env.h"
@@ -219,6 +220,7 @@ void proc_init(void)
     tty_set_interrupt_handler(interrupt_foreground);
     file_set_wait_check(proc_io_check);
     tty_set_change_hook(file_poll_wake);   // poll() sees terminal input
+    gfx_set_change_hook(file_poll_wake);   // and the graphics card's events
     proc_fault_init();
 }
 

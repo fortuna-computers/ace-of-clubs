@@ -11,6 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "fs.h"
+#include "gfx.h"
 #include "ipc.h"
 #include "kshell.h"
 #include "net.h"
@@ -25,27 +26,17 @@ static const char *TAG = "boot";
 
 #define INIT_PATH "/sys/init"
 
-// The graphics card shows the UART terminal only in terminal mode, but it
-// may still be in graphics mode (left there by a program before a reset,
-// or started that way).
-static void card_to_terminal(void)
-{
-    esp_err_t err = gpu_terminal_mode();
-    if (err != ESP_OK)
-        ESP_LOGW(TAG, "graphics card not switched to terminal mode: %s", esp_err_to_name(err));
-}
-
 void app_main(void)
 {
     ESP_ERROR_CHECK(tty_init());
     tty_t *tty = tty_get(TTY_UART);
 
-    // Only the bus and pins; the card, if there is one, then gets the
-    // terminal mode switch. A missing card is no error.
+    // Only the bus and pins; then the card, if there is one, goes to
+    // terminal mode (a program may have left it in graphics mode before a
+    // reset), where it shows the UART terminal. A missing card is no error.
     if (gpu_init() != ESP_OK)
         say(tty, "Graphics card link setup failed (see the debug console)\n");
-    else
-        card_to_terminal();
+    gfx_init();
 
     // Clear the screen and home the cursor, hiding the boot ROM's lines.
     say(tty, "\033[2J\033[H");

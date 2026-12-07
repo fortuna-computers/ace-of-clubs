@@ -1,5 +1,5 @@
 // The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c,
-// file_pipe.c, file_dir.c, file_mem.c, file_mq.c, file_sock.c).
+// file_pipe.c, file_dir.c, file_mem.c, file_mq.c, file_sock.c, file_gfx.c).
 // Private to the file module.
 #pragma once
 
@@ -47,6 +47,10 @@ struct file {
             struct net_tls *tls;      // TLS session (net.h), from its handshake on
             bool tls_ready;           // the handshake is done: I/O goes through tls
         } sock;             // socket
+        struct {
+            bool events;        // reads the card's events (gfx.h)
+            int flags;          // O_NONBLOCK (file_gfx.c)
+        } gfx;              // graphics card
     } u;
 };
 

@@ -172,6 +172,9 @@ test:
 	cc $(HOST_CFLAGS) -I . -I drivers/gpu -o $(HOST_BUILD)/test_gpu_flow \
 	    drivers/gpu/test/test_gpu_flow.c drivers/gpu/gpu_flow.c
 	$(HOST_BUILD)/test_gpu_flow
+	cc $(HOST_CFLAGS) -I . -I gfx -o $(HOST_BUILD)/test_gfx_events \
+	    gfx/test/test_gfx_events.c gfx/gfx_events.c
+	$(HOST_BUILD)/test_gfx_events
 	cc $(HOST_CFLAGS) -I . -I clock -o $(HOST_BUILD)/test_clock \
 	    clock/test/test_clock.c clock/clock_parse.c
 	$(HOST_BUILD)/test_clock

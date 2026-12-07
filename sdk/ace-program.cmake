@@ -50,7 +50,11 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # -mlongcalls: the program is loaded far from the kernel, beyond a direct
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
-               -I "${ACE_SDK}/include")
+               -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client")
+# The graphics card's client library (<fortuna_client.h>: fc_line()...,
+# fc_parser_feed()): a program that draws adds it to its SOURCES;
+# --gc-sections drops what it doesn't use.
+set(ACE_FORTUNA_CLIENT "${ACE_SDK}/fortuna_client/fortuna_client.c")
 # -Bsymbolic: a program's calls to its own global functions are bound when
 # it is linked, not looked up by name on the board (where the kernel's
 # symbols would come first). -u: keep rodata_align.c's constant even when a

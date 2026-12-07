@@ -10,13 +10,15 @@
 #include <string.h>
 
 #include "config.h"
-#include "drivers/gpu.h"
 #include "drivers/sd.h"
 #include "drivers/tty.h"
 #include "esp_log.h"
+#include "file.h"
 #include "fs.h"
+#include "gfx.h"
 #include "path.h"
 #include "proc.h"
+#include "proc_fd.h"
 #include "proc_own.h"
 #include "utf8.h"
 #include <ace/config.h>
@@ -236,12 +238,35 @@ int proc_ace_sd_write(uint32_t sector, const void *buf, size_t count)
 
 int proc_ace_gpu_terminal_mode(void)
 {
-    esp_err_t err = gpu_terminal_mode();
-    if (err == ESP_OK)
+    int err = gfx_terminal_mode_if_free();
+    if (err == 0)
         return 0;
-    ESP_LOGW(TAG, "ace_gpu_terminal_mode: %s", esp_err_to_name(err));
-    errno = EIO;
+    ESP_LOGW(TAG, "ace_gpu_terminal_mode: %s", strerror(-err));
+    errno = -err;
     return -1;
+}
+
+int proc_ace_gpu_open(int flags)
+{
+    if ((flags & ~ACE_GPU_EVENTS) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    file_t *f;
+    int err = file_open_gfx((flags & ACE_GPU_EVENTS) != 0, &f);
+    if (err != 0) {
+        errno = -err;
+        return -1;
+    }
+    proc_rec_t *rec = proc_lock_self();
+    int fd = rec != NULL ? proc_fd_add(rec->fds, f) : -ESRCH;
+    proc_unlock();
+    if (fd < 0) {
+        file_close(f);
+        errno = -fd;
+        return -1;
+    }
+    return fd;
 }
 
 // <ace/config.h>

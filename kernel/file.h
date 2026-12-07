@@ -146,6 +146,13 @@ int file_sock_tls_start(file_t *f, struct net_tls *tls, char *err, size_t errlen
 // The session's details: 0, or -EINVAL when f has no TLS session.
 int file_sock_tls_info(file_t *f, struct net_tls_info *info);
 
+// A file on the graphics card (gfx.h; ace_gpu_open): writes send command
+// bytes, each write whole; with events, reads take whole events (waiting,
+// in 100 ms steps that ask the wait check, unless O_NONBLOCK) and POLLIN
+// says one is waiting. Without events, reads give -EBADF. Returns 0 and the
+// file (one holder) in *out, or gfx_open's -EBUSY or -ENODEV; -ENOMEM.
+int file_open_gfx(bool events, file_t **out);
+
 // f's flags as fcntl(F_GETFL) gives them: the access mode and O_NONBLOCK.
 // Queues and sockets keep O_NONBLOCK (file_set_nonblock; every fd sharing
 // the file sees it, as on Unix); other kinds say O_RDWR and ignore it.

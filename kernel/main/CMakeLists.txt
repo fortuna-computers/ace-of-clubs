@@ -36,6 +36,7 @@ idf_component_register(SRC_DIRS "."
                                 "../drivers/tty"
                                 "../file"
                                 "../fs"
+                                "../gfx"
                                 "../ipc"
                                 "../kshell"
                                 "../lib"
@@ -43,8 +44,10 @@ idf_component_register(SRC_DIRS "."
                                 "../mem"
                                 "../net"
                                 "../proc"
+                                "../../sdk/fortuna_client"   # the card's client library, vendored
                        INCLUDE_DIRS ".."
                        PRIV_INCLUDE_DIRS "../../sdk/include"   # termios.h, shared with programs
+                                         "../../sdk/fortuna_client"
                        PRIV_REQUIRES freertos esp_psram esp_common
                                      vfs fatfs sdmmc esp_driver_sdspi
                                      esp_driver_spi esp_driver_i2s

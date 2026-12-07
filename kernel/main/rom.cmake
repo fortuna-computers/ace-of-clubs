@@ -38,6 +38,10 @@ set(program_stack_size_tlstest 16384) # a TLS handshake runs on the caller's sta
 set(program_cflags_vi -w)
 # Lua: our settings (programs/lua/lua_ace.h) without touching upstream's files.
 set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_ace.h")
+# Extra sources per program, besides its folder's .c files. The programs
+# that draw link the graphics card's client library.
+set(program_sources_gputest "${ACE_FORTUNA_CLIENT}")
+set(program_sources_gfxdemo "${ACE_FORTUNA_CLIENT}")
 # Extra linker flags per program. Lua exports its C API for C modules.
 set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map)
 set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map")
@@ -67,11 +71,12 @@ function(rom_program name out_var)
         set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
         return()
     endif()
-    ace_program(${base} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES ${sources}
+    ace_program(${base} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES ${sources} ${program_sources_${base}}
                 STACK_SIZE ${program_stack_size_${base}}
                 CFLAGS ${program_cflags} ${program_cflags_${base}}
                 LDFLAGS ${program_ldflags_${base}}
-                DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}})
+                DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}}
+                        "${ACE_SDK}/fortuna_client/fortuna_client.h")
     set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
 endfunction()
 

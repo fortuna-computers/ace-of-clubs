@@ -52,6 +52,45 @@ besides the kernel's names. Copy it to `/sd/lib/lua/` on the card; in `lua`,
 process its own copy, linked to that process's Lua. Sample:
 `example/hellomod.c`.
 
+## Graphics
+
+Programs draw on the graphics card by sending it the card's own command
+bytes, built with its client library, `<fortuna_client.h>` (in
+`fortuna_client/`, a copy of the card's `client/`; `fortuna_client/update.sh`
+refreshes it). The kernel only moves bytes: there are no drawing calls in the
+ABI.
+
+- Build: add the library to the program's sources, `$(ACE_FORTUNA_CLIENT)` in
+  the make rule's prerequisites, or `SOURCES hello.c ${ACE_FORTUNA_CLIENT}`
+  with CMake. Unused functions are dropped at link time.
+- Open: `int fd = ace_gpu_open(ACE_GPU_EVENTS)` (`<ace/gpu.h>`). Only one fd
+  at a time reads events (a second `ACE_GPU_EVENTS` open: `EBUSY`); any
+  number may write (`ace_gpu_open(0)`). `ENODEV`: no card answered.
+- Draw: fill a buffer with builders (`fc_mode_switch`, `fc_clear`, `fc_line`,
+  `fc_text`...; each returns the bytes it wrote, or -1 when the buffer is
+  full) and `write()` it. Each `write()` reaches the card whole, never mixed
+  with another process's; it returns the full size, or -1 with `EIO` if the
+  card stopped taking bytes (the buffer is lost).
+- Events: `read()` on the events fd gives whole events, raw (as many as fit;
+  `EINVAL` if the buffer can't hold the next one, 22 bytes at most:
+  `FC_EVENT_MAX_SIZE`); feed each byte to `fc_parser_feed()`. It waits for one
+  unless `O_NONBLOCK` (`fcntl`; then `EAGAIN`); `poll()` says `POLLIN` when one
+  is waiting. Events that come while no events fd is open are dropped, and so
+  are the oldest when 4 KB of them wait unread.
+- Frames: in double-buffer mode, `fc_swap` shows the frame at the next VSync,
+  and the card runs nothing after it until then. To know when a frame
+  flipped, send `fc_swap` then `fc_echo(n)`: the `FC_EV_ECHO` n comes just
+  after the flip. That paces a drawing loop at the monitor's rate.
+- When the last gpu fd closes (also on exit, a crash or a kill), the card
+  goes back to terminal mode and sh's screen returns.
+- kshell takes the screen in terminal mode. When it leaves, the events fd
+  gets an `FC_EV_INFO` the program didn't ask for, with `mode` terminal:
+  switch the mode back and redraw everything. Handle info events at any time.
+- `ace_gpu_terminal_mode()` gives `EBUSY` while a gpu fd is open.
+
+Samples: `programs/tests/gfxdemo/` (drawing, events, frame pacing) and
+`programs/tests/gputest/`.
+
 ## What a program is
 
 - Standard C (C23 by default), newlib's headers plus `include/`: `<ace.h>`
@@ -79,4 +118,5 @@ process its own copy, linked to that process's Lua. Sample:
 | `rodata_align.c` | Linked into every program. |
 | `include/dlfcn.h` | `dlopen` and friends (modules), with this system's limits. |
 | `lua/` | Lua's headers for C modules (copies of `programs/lua/`'s; `make test` checks) and `lua-module.map`. |
+| `fortuna_client/` | The graphics card's client library (vendored; `SOURCE` says from which commit, `update.sh` refreshes it). |
 | `example/` | A sample program and Lua module with both build files. |

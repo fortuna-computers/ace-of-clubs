@@ -54,12 +54,3 @@ esp_err_t gpu_set_clock(uint32_t khz);
 // The SPI clock in use, in kHz (the nearest the chip can make to the one
 // asked for). 0 before gpu_init().
 uint32_t gpu_clock(void);
-
-// Put the card in terminal mode, where it shows the UART terminal: resync
-// (dropping any half command), send the mode switch, then give the card
-// 100 ms to start its terminal (text sent before that is lost). Used at
-// boot and when kshell takes the screen, whatever mode a program left.
-// ESP_ERR_INVALID_STATE when BUSY stays high after the resync (no card, or
-// a stuck one), or gpu_transfer's errors. These protocol bytes move to the
-// gpu protocol module (task 9.0.1).
-esp_err_t gpu_terminal_mode(void);

@@ -30,11 +30,11 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 Step 1, getting online:
 - [x] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops; `<ace/wifi.h>` and Lua `ace.wifi_*` (done 2026-12-06, `networking.md`).
 - [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`. Plan: `.claude/plans/sockets.md`.
-- [ ] 8.2 `wifi` command: scan, set network and password, status, off (terminal; GUI version in 9.3).
+- [ ] 8.2 `wifi` command: scan, set network and password, status (with MAC, IP, netmask, gateway, DNS: it stands in for `ifconfig`), off (terminal; GUI version in 9.3).
 - [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test. Our own, not toybox (DECISIONS 2026-12-06). Plan: `.claude/plans/ping.md`.
 - [ ] 8.13 Lua `socket` module: LuaSocket ported (DECISIONS 2026-12-06) → needs 8.8.
 Step 2:
-- [ ] 8.4 netutils, ported or our own, chosen per tool (no toybox: DECISIONS 2026-12-06 "No toybox for networking"; a single BSD file fits lwIP's raw sockets): `traceroute`, `nslookup`/`host`, `netcat`; our own `ifconfig`.
+- [ ] 8.4 netutils, our own: `nc` (netcat) and `host` (DNS lookup). `ifconfig` dropped (`wifi status` shows the addresses), `traceroute` moved to 8.16 (DECISIONS 2026-12-06 "netutils (8.4)"). Plan: `.claude/plans/netutils.md`.
 Step 3:
 - [ ] 8.3 NTP (ESP-IDF's `esp_sntp`) to correct the DS1307's drift.
 Step 4:
@@ -49,6 +49,7 @@ Maybe, later:
 - [ ] 8.6 Remote access: telnet server and/or file transfer over HTTP. Also solves the bench problem (UART0 wired either to the graphics card or to the Pi/USB bridge).
 - [ ] 8.7 SSH server (or similar secure remote shell) for remote login; decide the library (needs approval as a new dependency) and how it relates to 8.6 telnet.
 - [ ] 8.15 Name resolution in detail: a resolver config file (DNS servers, maybe search domain and static host names, like `/etc/resolv.conf` and `/etc/hosts`) that the kernel's resolver reads, filled from DHCP by default and overwritable by the `wifi` command (8.2). Today the DNS server comes only from DHCP and nothing can change it. File format and location (own file vs `config` keys), and whether a hand-set server outlives a new DHCP lease, settled at the task. Moved to "maybe" 2026-12-06: DHCP's DNS is enough for now.
+- [ ] 8.16 `traceroute` (our own, on raw sockets: needs per-packet TTL and ICMP "time exceeded"). Moved out of 8.4, 2026-12-06.
 
 ### 9. GUI → needs 9.0
 - [ ] 9.0 Prerequisites:

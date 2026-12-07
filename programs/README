@@ -5,7 +5,7 @@ to change them is to rebuild and flash the firmware. The only directory is
 /sys/tests, fixed in the build (rom_subdirs in kernel/main/rom.cmake).
 
 init (process 1, started at boot), sh (the shell init runs), lua (the
-Lua 5.5 interpreter), mq (message queues: mq recv, mq send), i2c (the I2C bus: i2c scan, read, write), wifi, ping, nc, host (network tools) and the Unix tools (ls, cat, grep, sed, find... from
+Lua 5.5 interpreter), mq (message queues: mq recv, mq send), i2c (the I2C bus: i2c scan, read, write), wifi, ping, nc, host, telnet (network tools) and the Unix tools (ls, cat, grep, sed, find... from
 sbase) live here. From sh, type a program's name from any
 directory (PATH is /sys).
 

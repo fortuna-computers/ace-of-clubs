@@ -205,6 +205,9 @@ test:
 	cc $(HOST_CFLAGS) -I ../programs/nc -o $(HOST_BUILD)/test_nc_args \
 	    ../programs/nc/test/test_nc_args.c ../programs/nc/nc_args.c
 	$(HOST_BUILD)/test_nc_args
+	cc $(HOST_CFLAGS) -I ../programs/telnet -o $(HOST_BUILD)/test_telnet_proto \
+	    ../programs/telnet/test/test_telnet_proto.c ../programs/telnet/telnet_proto.c
+	$(HOST_BUILD)/test_telnet_proto
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/sh -o $(HOST_BUILD)/test_edit \
 	    ../programs/sh/test/test_edit.c ../programs/sh/sh_edit.c ../programs/sh/sh_complete.c
 	$(HOST_BUILD)/test_edit

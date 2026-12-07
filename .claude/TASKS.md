@@ -60,7 +60,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | **Step 3** | | |
 | 8.3 NTP (ESP-IDF's `esp_sntp`) to correct the DS1307's drift. | ✅ | ✅ |
 | **Step 4** | | |
-| 8.9 `telnet` client (our own; DECISIONS 2026-12-06 "telnet client (8.9)"). | [✅](plans/telnet.md) |  |
+| 8.9 `telnet` client (our own; DECISIONS 2026-12-06 "telnet client (8.9)"). | ✅ | ✅ |
 | **Step 5** | | |
 | 8.5 curl-like `fetch`, plain HTTP. | [✅](plans/fetch.md) |  |
 | 8.10 gopher client (our own, full-screen; DECISIONS 2026-12-06 "gopher client (8.10)"). | [✅](plans/gopher.md) |  |

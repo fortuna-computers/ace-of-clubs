@@ -208,6 +208,10 @@ test:
 	cc $(HOST_CFLAGS) -I ../programs/telnet -o $(HOST_BUILD)/test_telnet_proto \
 	    ../programs/telnet/test/test_telnet_proto.c ../programs/telnet/telnet_proto.c
 	$(HOST_BUILD)/test_telnet_proto
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/gopher -o $(HOST_BUILD)/test_gopher \
+	    ../programs/gopher/test/test_gopher.c ../programs/gopher/gopher_url.c \
+	    ../programs/gopher/gopher_menu.c ../programs/gopher/gopher_hist.c
+	$(HOST_BUILD)/test_gopher
 	cc $(HOST_CFLAGS) -I ../programs/fetch -o $(HOST_BUILD)/test_url \
 	    ../programs/fetch/test/test_url.c ../programs/fetch/url.c
 	$(HOST_BUILD)/test_url

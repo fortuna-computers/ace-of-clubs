@@ -63,7 +63,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 8.9 `telnet` client (our own; DECISIONS 2026-12-06 "telnet client (8.9)"). | ✅ | ✅ |
 | **Step 5** | | |
 | 8.5 curl-like `fetch`, plain HTTP. | ✅ | ✅ |
-| 8.10 gopher client (our own, full-screen; DECISIONS 2026-12-06 "gopher client (8.10)"). | [✅](plans/gopher.md) |  |
+| 8.10 gopher client (our own, full-screen; DECISIONS 2026-12-06 "gopher client (8.10)"). | ✅ | ✅ |
 | **Step 6, encryption** | | |
 | 8.11 TLS for programs (mbedTLS, part of ESP-IDF, through the SDK); HTTPS in `fetch`. | [✅](plans/tls.md) |  |
 | 8.17 Lua `ssl` module: a LuaSec-compatible subset (`ssl.wrap`, `dohandshake`, `ssl.https`) over `<ace/tls.h>` → needs 8.11, 8.13 (split out of 8.11, 2026-12-06). | [✅](plans/luassl.md) |  |

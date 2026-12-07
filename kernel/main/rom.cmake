@@ -49,6 +49,7 @@ set(program_stack_size_cp 163840)
 set(program_stack_size_mv 163840)     # cp -a, then rm -r, across volumes
 set(program_stack_size_du 40960)      # recurse(), as rm
 set(program_stack_size_find 65536)    # its own walk: 176 B frame + opendir/stat per level
+set(program_stack_size_gopher 32768)  # URL buffers of 4 KB in a few frames
 
 # Build programs/<name>/*.c into ${program_dir}/<name>; the path in out_var.
 # A <name> ending in .so is a Lua C module.

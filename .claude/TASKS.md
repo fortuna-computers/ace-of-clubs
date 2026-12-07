@@ -31,6 +31,7 @@ Step 1, getting online:
 - [x] 8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops; `<ace/wifi.h>` and Lua `ace.wifi_*` (done 2026-12-06, `networking.md`).
 - [ ] 8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo`. Plan: `.claude/plans/sockets.md`.
 - [ ] 8.2 `wifi` command: scan, set network and password, status, off (terminal; GUI version in 9.3).
+- [ ] 8.15 Name resolution in detail: a resolver config file (DNS servers, maybe search domain and static host names, like `/etc/resolv.conf` and `/etc/hosts`) that the kernel's resolver reads, filled from DHCP by default and overwritable by the `wifi` command (8.2). Today the DNS server comes only from DHCP and nothing can change it. File format and location (own file vs `config` keys), and whether a hand-set server outlives a new DHCP lease, settled at the task.
 - [ ] 8.14 `ping` (ICMP raw socket): the first end-to-end test. Our own, not toybox (DECISIONS 2026-12-06). Plan: `.claude/plans/ping.md`.
 - [ ] 8.13 Lua `socket` module: LuaSocket ported (DECISIONS 2026-12-06) → needs 8.8.
 Step 2:

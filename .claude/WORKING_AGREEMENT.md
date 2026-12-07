@@ -25,9 +25,9 @@ hands the tree to TEST via `TEST.lock` -> TEST reports in `.claude/FAILURE.md`.
 ## Git (all sessions)
 - Everyone commits and pushes straight to `master`. No branches, no PRs.
 - Commit and push after each piece of work, without asking.
-- Stage only the files your own work touched (`git add <paths>`, never `git add -A`): other
-  sessions may have changes in the tree.
-- Before pushing, `git pull --rebase --autostash` (other sessions leave unstaged changes in the tree). If it conflicts, stop and tell me.
+- Commit everything in the tree (`git add -A`), including other sessions' changes: just keep
+  merging and pushing it all to master.
+- Before pushing, `git pull --rebase --autostash` If it conflicts, stop and tell me.
 - Never commit broken code: tests must pass first. A doc-only commit needs no test run.
 - Code, comments, docs and commit messages are in English, even when we talk in Portuguese.
 

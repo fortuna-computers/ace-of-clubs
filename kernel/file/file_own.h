@@ -44,6 +44,8 @@ struct file {
             int flags;          // O_NONBLOCK (file_sock.c)
             bool stream;        // SOCK_STREAM
             unsigned timeout_ms[2];   // [0] receive, [1] send; 0: none
+            struct net_tls *tls;      // TLS session (net.h), from its handshake on
+            bool tls_ready;           // the handshake is done: I/O goes through tls
         } sock;             // socket
     } u;
 };

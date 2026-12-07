@@ -272,6 +272,9 @@ ace_wifi_status       proc_ace_wifi_status
 # <ace/ntp.h>: machine-wide; settings clock.utc_offset, ntp.* (task 8.3, kernel/net.h)
 ace_ntp_sync          proc_ace_ntp_sync
 ace_ntp_status        proc_ace_ntp_status
+# <ace/tls.h>: TLS clients on socket fds, sessions owned by the fd (task 8.11, kernel/net.h)
+ace_tls_start         proc_ace_tls_start
+ace_tls_info          proc_ace_tls_info
 # <ace/utf8.h>, <ace/path.h>: lib/'s pure helpers, types checked in proc_ace.c
 ace_utf8_reset        utf8_reset
 ace_utf8_feed         utf8_feed

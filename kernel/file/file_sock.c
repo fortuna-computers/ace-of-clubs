@@ -4,6 +4,10 @@
 // 10 ms, asking the wait check (file_set_wait_check) before each try, so
 // Ctrl-C and kill reach it. lwIP has no hook to wake a waiter, hence the
 // steps (DECISIONS 2026-12-06, plan 8.8).
+//
+// A TCP socket may carry a TLS session (task 8.11, net.h's net_tls_*):
+// once its handshake is done, reads, writes and poll go through it. The
+// session's calls never wait either; the same loop serves them.
 #include "file_own.h"
 
 #include <errno.h>
@@ -14,6 +18,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "net.h"
+
+#include <stdio.h>
 
 #define WAIT_STEP pdMS_TO_TICKS(10)
 
@@ -26,13 +32,18 @@ static bool is_nonblock(const file_t *f)
     return (__atomic_load_n(&f->u.sock.flags, __ATOMIC_RELAXED) & O_NONBLOCK) != 0;
 }
 
-// Try until attempt says something else than -EAGAIN, waiting WAIT_STEP
-// between tries. -EAGAIN at once when non-blocking (O_NONBLOCK or
-// dontwait), or once the send/receive timeout runs out; -EINTR when the
-// wait check says stop.
-static ssize_t wait_for(file_t *f, bool send, bool dontwait, attempt_t attempt, void *ctx)
+// The TLS session I/O goes through, or NULL (none, or still in its
+// handshake).
+static net_tls_t *tls_of(const file_t *f)
 {
-    bool nonblock = dontwait || is_nonblock(f);
+    return __atomic_load_n(&f->u.sock.tls_ready, __ATOMIC_ACQUIRE) ? f->u.sock.tls : NULL;
+}
+
+// Try until attempt says something else than -EAGAIN, waiting WAIT_STEP
+// between tries. -EAGAIN at once when nonblock, or once the send/receive
+// timeout runs out; -EINTR when the wait check says stop.
+static ssize_t wait_for(file_t *f, bool send, bool nonblock, attempt_t attempt, void *ctx)
+{
     unsigned ms = __atomic_load_n(&f->u.sock.timeout_ms[send], __ATOMIC_RELAXED);
     TickType_t limit = ms == 0 ? portMAX_DELAY : pdMS_TO_TICKS(ms) + 1;
     TickType_t start = xTaskGetTickCount();
@@ -49,6 +60,7 @@ static ssize_t wait_for(file_t *f, bool send, bool dontwait, attempt_t attempt, 
 }
 
 typedef struct {
+    net_tls_t *tls;        // set: the session's read and write instead
     void *buf;
     size_t len;
     int flags;
@@ -60,49 +72,74 @@ typedef struct {
 static ssize_t try_send(int s, void *ctx)
 {
     transfer_t *t = ctx;
+    if (t->tls != NULL)
+        return net_tls_write(t->tls, t->buf, t->len);
     return net_sock_sendto(s, t->buf, t->len, t->flags, t->addr, t->addrlen);
 }
 
 static ssize_t try_recv(int s, void *ctx)
 {
     transfer_t *t = ctx;
+    if (t->tls != NULL)
+        return net_tls_read(t->tls, t->buf, t->len);
     return net_sock_recvfrom(s, t->buf, t->len, t->flags, t->addr, t->addrlen_io);
 }
 
 // What the kernel handles itself, not lwIP: waiting.
 #define OUR_FLAGS (MSG_DONTWAIT | MSG_WAITALL | MSG_NOSIGNAL)
+// What a TLS socket takes: the stream is the session's, not lwIP's.
+#define TLS_FLAGS (MSG_DONTWAIT | MSG_NOSIGNAL)
+
+// Whether a send or receive with these flags and address may go through
+// session tls: 0 or -errno.
+static int tls_check(const net_tls_t *tls, int flags, const void *addr)
+{
+    if (tls == NULL)
+        return 0;
+    if (flags & ~TLS_FLAGS)
+        return -EOPNOTSUPP;
+    return addr != NULL ? -EISCONN : 0;
+}
 
 ssize_t file_sock_send(file_t *f, const void *buf, size_t len, int flags,
                        const struct sockaddr *to, uint32_t tolen)
 {
     bool dontwait = (flags & MSG_DONTWAIT) != 0;
-    transfer_t t = { .flags = flags & ~OUR_FLAGS, .addr = (struct sockaddr *)to,
-                     .addrlen = tolen };
+    bool nonblock = dontwait || is_nonblock(f);
+    transfer_t t = { .tls = tls_of(f), .flags = flags & ~OUR_FLAGS,
+                     .addr = (struct sockaddr *)to, .addrlen = tolen };
+    int err = tls_check(t.tls, flags, to);
+    if (err != 0)
+        return err;
     // A blocking stream send takes it all, as on Unix; a datagram goes in
     // one piece or not at all.
     size_t done = 0;
     do {
         t.buf = (char *)buf + done;
         t.len = len - done;
-        ssize_t n = wait_for(f, true, dontwait, try_send, &t);
+        ssize_t n = wait_for(f, true, nonblock, try_send, &t);
         if (n < 0)
             return done > 0 ? (ssize_t)done : n;
         done += (size_t)n;
-    } while (done < len && f->u.sock.stream && !dontwait && !is_nonblock(f));
+    } while (done < len && f->u.sock.stream && !nonblock);
     return (ssize_t)done;
 }
 
 ssize_t file_sock_recv(file_t *f, void *buf, size_t len, int flags,
                        struct sockaddr *from, uint32_t *fromlen)
 {
-    bool dontwait = (flags & MSG_DONTWAIT) != 0;
+    bool nonblock = (flags & MSG_DONTWAIT) || is_nonblock(f);
     bool all = (flags & MSG_WAITALL) && f->u.sock.stream && !(flags & MSG_PEEK);
-    transfer_t t = { .flags = flags & ~OUR_FLAGS, .addr = from, .addrlen_io = fromlen };
+    transfer_t t = { .tls = tls_of(f), .flags = flags & ~OUR_FLAGS, .addr = from,
+                     .addrlen_io = fromlen };
+    int err = tls_check(t.tls, flags, from);
+    if (err != 0)
+        return err;
     size_t done = 0;
     do {
         t.buf = (char *)buf + done;
         t.len = len - done;
-        ssize_t n = wait_for(f, false, dontwait, try_recv, &t);
+        ssize_t n = wait_for(f, false, nonblock, try_recv, &t);
         if (n < 0)
             return done > 0 ? (ssize_t)done : n;
         if (n == 0)
@@ -132,14 +169,18 @@ static ssize_t try_recvmsg(int s, void *ctx)
 // One try's worth: no MSG_WAITALL gathering across tries.
 ssize_t file_sock_sendmsg(file_t *f, const struct msghdr *msg, int flags)
 {
+    if (tls_of(f) != NULL)
+        return -EOPNOTSUPP;
     message_t m = { (void *)msg, flags & ~OUR_FLAGS };
-    return wait_for(f, true, (flags & MSG_DONTWAIT) != 0, try_sendmsg, &m);
+    return wait_for(f, true, (flags & MSG_DONTWAIT) || is_nonblock(f), try_sendmsg, &m);
 }
 
 ssize_t file_sock_recvmsg(file_t *f, struct msghdr *msg, int flags)
 {
+    if (tls_of(f) != NULL)
+        return -EOPNOTSUPP;
     message_t m = { msg, flags & ~OUR_FLAGS };
-    return wait_for(f, false, (flags & MSG_DONTWAIT) != 0, try_recvmsg, &m);
+    return wait_for(f, false, (flags & MSG_DONTWAIT) || is_nonblock(f), try_recvmsg, &m);
 }
 
 typedef struct {
@@ -156,7 +197,7 @@ static ssize_t try_accept(int s, void *ctx)
 int file_sock_accept(file_t *f, struct sockaddr *addr, uint32_t *len)
 {
     accept_t a = { addr, len };
-    return (int)wait_for(f, false, false, try_accept, &a);
+    return (int)wait_for(f, false, is_nonblock(f), try_accept, &a);
 }
 
 // Connected or failed: SO_ERROR says which.
@@ -191,6 +232,75 @@ unsigned file_sock_timeout(const file_t *f, bool send)
     return __atomic_load_n(&f->u.sock.timeout_ms[send], __ATOMIC_RELAXED);
 }
 
+int file_sock_shutdown(file_t *f, int how)
+{
+    net_tls_t *tls = tls_of(f);
+    if (tls != NULL && (how == SHUT_WR || how == SHUT_RDWR))
+        net_tls_close_notify(tls);
+    return net_sock_shutdown(f->u.sock.s, how);
+}
+
+typedef struct {
+    net_tls_t *tls;
+    char *err;
+    size_t errlen;
+} handshake_t;
+
+static ssize_t try_handshake(int s, void *ctx)
+{
+    (void)s;
+    handshake_t *h = ctx;
+    return net_tls_handshake(h->tls, h->err, h->errlen);
+}
+
+int file_sock_tls_start(file_t *f, net_tls_t *tls, char *err, size_t errlen)
+{
+    struct sockaddr_storage peer;
+    uint32_t len = sizeof peer;
+    int r = 0;
+    if (!f->u.sock.stream)
+        r = -EINVAL;
+    else if (net_sock_name(f->u.sock.s, true, (struct sockaddr *)&peer, &len) != 0)
+        r = -ENOTCONN;
+    if (r != 0) {
+        net_tls_free(tls);
+        return r;
+    }
+    // The file holds the session from now on, so a process ended during
+    // the handshake frees it with its fds (sock_close).
+    net_tls_t *none = NULL;
+    if (!__atomic_compare_exchange_n(&f->u.sock.tls, &none, tls, false,
+                                     __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+        net_tls_free(tls);
+        return -EALREADY;
+    }
+    handshake_t h = { tls, err, errlen };
+    r = (int)wait_for(f, false, false, try_handshake, &h);
+    if (r == 0) {
+        __atomic_store_n(&f->u.sock.tls_ready, true, __ATOMIC_RELEASE);
+        return 0;
+    }
+    if (r == -EAGAIN) {   // the receive timeout ran out
+        r = -ETIMEDOUT;
+        if (err != NULL && errlen > 0)
+            snprintf(err, errlen, "handshake timed out");
+    } else if (r == -EINTR && err != NULL && errlen > 0) {
+        snprintf(err, errlen, "interrupted");
+    }
+    __atomic_store_n(&f->u.sock.tls, NULL, __ATOMIC_RELEASE);
+    net_tls_free(tls);
+    return r;
+}
+
+int file_sock_tls_info(file_t *f, net_tls_info_t *info)
+{
+    net_tls_t *tls = tls_of(f);
+    if (tls == NULL)
+        return -EINVAL;
+    net_tls_info(tls, info);
+    return 0;
+}
+
 static ssize_t sock_read(file_t *f, void *buf, size_t len)
 {
     return file_sock_recv(f, buf, len, 0, NULL, NULL);
@@ -211,6 +321,12 @@ static off_t sock_lseek(file_t *f, off_t offset, int whence)
 
 static int sock_close(file_t *f)
 {
+    net_tls_t *tls = f->u.sock.tls;
+    if (tls != NULL) {
+        if (f->u.sock.tls_ready)
+            net_tls_close_notify(tls);
+        net_tls_free(tls);
+    }
     return net_sock_close(f->u.sock.s);
 }
 
@@ -222,9 +338,15 @@ static int sock_stat(file_t *f, struct stat *st)
     return 0;
 }
 
+// With TLS, bytes already decrypted are readable too. A readable socket
+// may hold only part of a record, so a read can still say -EAGAIN.
 static short sock_poll(file_t *f)
 {
-    return net_sock_poll(f->u.sock.s, POLLIN | POLLOUT);
+    short r = net_sock_poll(f->u.sock.s, POLLIN | POLLOUT);
+    net_tls_t *tls = tls_of(f);
+    if (tls != NULL && net_tls_pending(tls) > 0)
+        r |= POLLIN;
+    return r;
 }
 
 static int sock_flags(const file_t *f)

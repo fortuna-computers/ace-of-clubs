@@ -194,9 +194,6 @@ fetch: connection closed early (got 8 of 20 bytes)
 ? 1
 
 # --- errors and usage
-$ fetch https://x/
-fetch: https is not supported yet
-? 1
 $ fetch ftp://x/
 fetch: ftp: unsupported scheme
 ? 1
@@ -215,16 +212,20 @@ $ fetch nosuchhost.invalid
 ~ fetch: nosuchhost\.invalid: .*
 ? 1
 $ fetch
-usage: fetch [-fiIsvL] [-o file | -O] [-d data] [-X method] [-H header]... url
+usage: fetch [-fiIksvL] [-o file | -O] [-d data] [-X method] [-H header]...
+             [--cacert file] url
 ? 2
 $ fetch -o a -O u
-usage: fetch [-fiIsvL] [-o file | -O] [-d data] [-X method] [-H header]... url
+usage: fetch [-fiIksvL] [-o file | -O] [-d data] [-X method] [-H header]...
+             [--cacert file] url
 ? 2
 $ fetch -z u
-usage: fetch [-fiIsvL] [-o file | -O] [-d data] [-X method] [-H header]... url
+usage: fetch [-fiIksvL] [-o file | -O] [-d data] [-X method] [-H header]...
+             [--cacert file] url
 ? 2
 $ fetch -H nocolon u
-usage: fetch [-fiIsvL] [-o file | -O] [-d data] [-X method] [-H header]... url
+usage: fetch [-fiIksvL] [-o file | -O] [-d data] [-X method] [-H header]...
+             [--cacert file] url
 ? 2
 
 # a server that is not HTTP

@@ -1,6 +1,7 @@
 // Host test for url.c.
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "url.h"
 
@@ -10,8 +11,9 @@ static int failed, passed;
 static int parse(const char *t, const char *host, int port, const char *target)
 {
     url_t u;
+    const char *scheme = strncasecmp(t, "https:", 6) == 0 ? "https" : "http";
     return url_parse(t, &u) == URL_OK && strcmp(u.host, host) == 0 && u.port == port &&
-           strcmp(u.target, target) == 0 && strcmp(u.scheme, "http") == 0;
+           strcmp(u.target, target) == 0 && strcmp(u.scheme, scheme) == 0;
 }
 
 static int resolve(const char *base, const char *loc, const char *want)
@@ -43,8 +45,12 @@ int main(void)
     CHECK(parse("http://h/a/../b//c/", "h", 80, "/a/../b//c/"));      // sent as given
     CHECK(parse("localhost:80", "localhost", 80, "/"));
 
-    CHECK(url_parse("https://x/", &u) == URL_HTTPS);
-    CHECK(url_parse("HTTPS://x/", &u) == URL_HTTPS);
+    CHECK(parse("https://x/", "x", 443, "/"));
+    CHECK(parse("HTTPS://x/", "x", 443, "/"));
+    CHECK(parse("https://x:8443/p", "x", 8443, "/p"));
+    CHECK(parse("https://[::1]/", "::1", 443, "/"));
+    CHECK(url_parse("https://x", &u) == URL_OK && strcmp(u.scheme, "https") == 0);
+    CHECK(url_parse("httpsx://x/", &u) == URL_SCHEME);
     CHECK(url_parse("ftp://x/", &u) == URL_SCHEME && strcmp(u.scheme, "ftp") == 0);
     CHECK(url_parse("httpx://x/", &u) == URL_SCHEME);
     CHECK(url_parse("http://u:p@h/", &u) == URL_CREDS);
@@ -101,6 +107,14 @@ int main(void)
     CHECK(url_host_header(&u, buf, sizeof buf) == 0 && strcmp(buf, "[::1]:9") == 0);
     CHECK(url_format(&u, buf, sizeof buf) == 0 && strcmp(buf, "http://[::1]:9/x") == 0);
     CHECK(url_format(&u, buf, 5) == -1);
+    // https: 443 is the default, 80 is not.
+    url_parse("https://h/", &u);
+    CHECK(url_host_header(&u, buf, sizeof buf) == 0 && strcmp(buf, "h") == 0);
+    CHECK(url_format(&u, buf, sizeof buf) == 0 && strcmp(buf, "https://h/") == 0);
+    url_parse("https://h:80/", &u);
+    CHECK(url_host_header(&u, buf, sizeof buf) == 0 && strcmp(buf, "h:80") == 0);
+    url_parse("http://h:443/", &u);
+    CHECK(url_host_header(&u, buf, sizeof buf) == 0 && strcmp(buf, "h:443") == 0);
 
     // redirects
     const char *base = "http://h:81/a/b/c?q=1#f";
@@ -124,10 +138,16 @@ int main(void)
     CHECK(resolve(base, "/x#frag", "http://h:81/x"));
     CHECK(resolve("http://h", "x", "http://h/x"));
     CHECK(resolve("http://h/", "/a/./b/../c", "http://h/a/c"));
+    // Between http and https; a scheme-relative URL keeps the base's scheme.
+    CHECK(resolve("http://h/", "https://h/x", "https://h/x"));
+    CHECK(resolve("https://h/a", "http://g/", "http://g/"));
+    CHECK(resolve("https://h/a", "//g/b", "https://g/b"));
+    CHECK(resolve("https://h:8443/a/b", "c", "https://h:8443/a/c"));
     {
         url_t b, o;
         url_parse("h", &b);
-        CHECK(url_resolve(&b, "https://x/", &o) == URL_HTTPS);
+        CHECK(url_resolve(&b, "https://x/", &o) == URL_OK && o.port == 443
+              && strcmp(o.scheme, "https") == 0);
         CHECK(url_resolve(&b, "ftp://x/", &o) == URL_SCHEME);
         CHECK(url_resolve(&b, "a b", &o) == URL_BAD);
     }

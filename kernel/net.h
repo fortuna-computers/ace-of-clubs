@@ -198,3 +198,60 @@ esp_err_t net_ntp_sync(void);
 
 // A copy of the current state. ESP_ERR_INVALID_STATE as above.
 esp_err_t net_ntp_status(net_ntp_status_t *st);
+
+// TLS (task 8.11): client sessions on a connected TCP socket, with
+// ESP-IDF's mbedTLS (net_tls.c; nothing outside net/ includes its headers).
+// The socket file kind (file_sock.c) owns a session and drives it; the
+// calls here never wait: -EAGAIN means "not now, the socket isn't ready",
+// as net_sock_*'s. A session's calls are serialized by its own lock, so
+// threads sharing the fd may use it at once. At most NET_TLS_MAX sessions
+// exist at a time, system-wide; each takes ~45 KB of PSRAM.
+#define NET_TLS_MAX 8
+
+typedef struct net_tls net_tls_t;
+
+typedef struct net_tls_opts {
+    const char *hostname;   // SNI and the certificate check; NULL only with no_verify
+    const char *ca_pem;     // trusted CAs in PEM, '\0'-terminated, replacing
+                            //   the built-in bundle; NULL: the bundle
+    size_t ca_len;          // strlen(ca_pem) + 1
+    bool no_verify;         // skip the certificate check
+} net_tls_opts_t;
+
+typedef struct net_tls_info {
+    char version[16];       // "TLSv1.3"
+    char cipher[64];
+    char subject[128];      // the peer certificate's subject DN ("" if none)
+    char issuer[128];
+    int64_t not_after;      // its expiry (UTC seconds); 0 if none
+    bool verified;
+} net_tls_info_t;
+
+// A new client session on lwIP socket s (connected TCP), ready for
+// net_tls_handshake. -ENFILE (NET_TLS_MAX open), -ENOMEM, -EIO (ca_pem
+// holds no usable certificate; err says so), -EINVAL.
+int net_tls_new(int s, const net_tls_opts_t *opts, net_tls_t **out, char *err, size_t errlen);
+
+// One step of the handshake: 0 when done, -EAGAIN (call again when the
+// socket is ready), or -ECONNABORTED (failed: err says why), -ENOMEM.
+// Logs one line on the debug console when it ends.
+int net_tls_handshake(net_tls_t *t, char *err, size_t errlen);
+
+// After the handshake. read: bytes, 0 at the end (close_notify, or a TCP
+// close without it), -EAGAIN, -errno of the socket, -EIO (bad data).
+// write: bytes taken, -EAGAIN, -errno. After -EAGAIN, write the same bytes
+// again (the record is already sealed; mbedTLS's rule).
+ssize_t net_tls_read(net_tls_t *t, void *buf, size_t len);
+ssize_t net_tls_write(net_tls_t *t, const void *buf, size_t len);
+
+// Decrypted bytes waiting in the session (a read gets them at once).
+size_t net_tls_pending(net_tls_t *t);
+
+// Send close_notify: one try, no waiting.
+void net_tls_close_notify(net_tls_t *t);
+
+// Free the session (the socket stays the caller's).
+void net_tls_free(net_tls_t *t);
+
+// The session's details (after the handshake).
+void net_tls_info(net_tls_t *t, net_tls_info_t *info);

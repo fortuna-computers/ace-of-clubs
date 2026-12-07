@@ -20,6 +20,7 @@
 #   esp_driver_usb_serial_jtag     debug input on the USB port (TTY_USB_INPUT)
 #   esp_wifi, esp_netif, lwip,
 #   esp_event, nvs_flash           networking (Wi-Fi keeps calibration in NVS)
+#   mbedtls                        TLS for programs (net/net_tls.c), CA bundle
 #   hal, soc, log                  kshell memory inspection, logging
 #   esp_app_format, spi_flash,
 #   heap                           kshell boot banner: version, flash and RAM sizes
@@ -51,7 +52,7 @@ idf_component_register(SRC_DIRS "."
                                      esp_driver_uart esp_driver_usb_serial_jtag
                                      esp_wifi esp_netif lwip esp_event
                                      nvs_flash hal soc log
-                                     esp_app_format spi_flash heap
+                                     esp_app_format spi_flash heap mbedtls
                                      espressif__elf_loader)
 
 # ROM disk (/sys) with its programs, and the loader's symbol table.

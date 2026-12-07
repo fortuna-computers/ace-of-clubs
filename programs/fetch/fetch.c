@@ -1,8 +1,11 @@
-// fetch: a curl-like HTTP client (task 8.5). Plain HTTP only. The command
-// line is parsed in fetch_args.c, URLs in url.c and HTTP in http.c; this file
-// does the I/O: lookup and connect, the request, the receive loop, output,
-// redirects and the progress meter. All socket I/O goes through conn_*, so a
-// TLS layer can sit under them later.
+// fetch: a curl-like HTTP client (task 8.5), with https (task 8.11). The
+// command line is parsed in fetch_args.c, URLs in url.c and HTTP in http.c;
+// this file does the I/O: lookup and connect, the request, the receive
+// loop, output, redirects and the progress meter. All socket I/O goes
+// through conn_*. For https the kernel upgrades the socket to TLS
+// (<ace/tls.h>) right after connecting; the same fd then carries the
+// decrypted stream.
+#include <ace/tls.h>
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netdb.h>
@@ -131,6 +134,39 @@ static void conn_close(conn_t *c)
     c->fd = -1;
 }
 
+// "* TLS: ..." lines for -v.
+static void trace_tls(int fd)
+{
+    ace_tls_info_t info;
+    if (ace_tls_info(fd, &info) != 0)
+        return;
+    time_t when = (time_t)info.not_after;
+    struct tm tm;
+    gmtime_r(&when, &tm);
+    fflush(stdout);
+    fprintf(stderr, "* TLS: %s, %s\n", info.version, info.cipher);
+    fprintf(stderr, "* Certificate: %s, issued by %s, expires %04d-%02d-%02d\n", info.subject,
+            info.issuer, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+    if (!info.verified)
+        fprintf(stderr, "* Certificate not verified (-k)\n");
+}
+
+// Upgrades the connection to TLS. A failure is not worth trying the next
+// address for: the server answered.
+static int tls_start(const ctx_t *ctx, conn_t *c, const url_t *u)
+{
+    ace_tls_opts_t opts = { .hostname = u->host, .ca_file = ctx->a->cacert,
+                            .flags = ctx->a->insecure ? ACE_TLS_NO_VERIFY : 0 };
+    char why[128] = "";
+    if (ace_tls_start(c->fd, &opts, why, sizeof why) != 0) {
+        err("%s: TLS: %s", u->host, why[0] != '\0' ? why : strerror(errno));
+        return -1;
+    }
+    if (ctx->a->verbose)
+        trace_tls(c->fd);
+    return 0;
+}
+
 // Looks the host up and connects to the first address that answers.
 static int conn_open(const ctx_t *ctx, conn_t *c, const url_t *u)
 {
@@ -172,6 +208,10 @@ static int conn_open(const ctx_t *ctx, conn_t *c, const url_t *u)
     }
     freeaddrinfo(list);
     c->fd = fd;
+    if (fd >= 0 && strcmp(u->scheme, "https") == 0 && tls_start(ctx, c, u) != 0) {
+        conn_close(c);
+        return -1;
+    }
     return fd < 0 ? -1 : 0;
 }
 
@@ -417,7 +457,6 @@ out:
 static void url_problem(int code, const char *text, const url_t *u)
 {
     switch (code) {
-    case URL_HTTPS: err("https is not supported yet"); break;
     case URL_SCHEME: err("%s: unsupported scheme", u->scheme); break;
     case URL_CREDS: err("%s: credentials in URLs are not supported", text); break;
     default: err("%s: bad URL", text); break;

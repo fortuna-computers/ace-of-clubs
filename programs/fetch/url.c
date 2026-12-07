@@ -50,6 +50,11 @@ static int parse_port(const char *s, size_t n)
     return v >= 1 && v <= 65535 ? v : -1;
 }
 
+int url_default_port(const url_t *u)
+{
+    return strcmp(u->scheme, "https") == 0 ? 443 : 80;
+}
+
 int url_parse(const char *text, url_t *u)
 {
     memset(u, 0, sizeof *u);
@@ -60,9 +65,8 @@ int url_parse(const char *text, url_t *u)
         size_t n = sl < sizeof u->scheme ? sl : sizeof u->scheme - 1;
         for (size_t i = 0; i < n; i++)
             u->scheme[i] = (char)tolower((unsigned char)text[i]);
-        if (strcmp(u->scheme, "https") == 0 && sl == 5)
-            return URL_HTTPS;
-        if (strcmp(u->scheme, "http") != 0 || sl != 4)
+        if (!(strcmp(u->scheme, "http") == 0 && sl == 4)
+            && !(strcmp(u->scheme, "https") == 0 && sl == 5))
             return URL_SCHEME;
         text += sl + 3;
     } else {
@@ -98,7 +102,7 @@ int url_parse(const char *text, url_t *u)
     if (host_len == 0 || host_len >= sizeof u->host)
         return URL_BAD;
     memcpy(u->host, auth, host_len);
-    u->port = 80;
+    u->port = url_default_port(u);
     if (port_text != NULL && (u->port = parse_port(port_text, (size_t)(rest - port_text))) < 0)
         return URL_BAD;
 
@@ -161,7 +165,7 @@ int url_resolve(const url_t *base, const char *location, url_t *out)
         return url_parse(location, out);
     if (location[0] == '/' && location[1] == '/') {
         char full[URL_HOST_MAX + URL_TARGET_MAX + 16];
-        if (snprintf(full, sizeof full, "http:%s", location) >= (int)sizeof full)
+        if (snprintf(full, sizeof full, "%s:%s", base->scheme, location) >= (int)sizeof full)
             return URL_BAD;
         return url_parse(full, out);
     }
@@ -224,7 +228,7 @@ int url_host_header(const url_t *u, char *out, size_t size)
 {
     int v6 = strchr(u->host, ':') != NULL;
     int n;
-    if (u->port == 80)
+    if (u->port == url_default_port(u))
         n = snprintf(out, size, v6 ? "[%s]" : "%s", u->host);
     else
         n = snprintf(out, size, v6 ? "[%s]:%d" : "%s:%d", u->host, u->port);

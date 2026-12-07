@@ -135,7 +135,7 @@ int proc_shutdown(int fd, int how)
     int err;
     file_t *f = sock_at(fd, "shutdown", &err);
     if (f != NULL)
-        err = net_sock_shutdown(file_sock(f), how);
+        err = file_sock_shutdown(f, how);
     return err == 0 ? 0 : fail(err);
 }
 

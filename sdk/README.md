@@ -56,7 +56,7 @@ process its own copy, linked to that process's Lua. Sample:
 
 - Standard C (C23 by default), newlib's headers plus `include/`: `<ace.h>`
   (core: `ACE_API_VERSION`, `ace_malloc_fast`), one `<ace/AREA.h>` per kernel
-  area (`proc`, `tty`, `fs`, `sd`, `gpu`, `utf8`, `path`), and the system's own
+  area (`proc`, `tty`, `fs`, `sd`, `gpu`, `utf8`, `path`, `tls`), and the system's own
   `<termios.h>` and `<sys/ioctl.h>`.
 - An ELF shared object whose entry point is `main(argc, argv)`, linked with no
   C library: every name it leaves undefined is looked up by the loader on the

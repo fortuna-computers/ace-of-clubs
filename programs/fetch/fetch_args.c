@@ -2,7 +2,8 @@
 
 #include <string.h>
 
-// Options and operands may be mixed; "--" ends the options.
+// Options and operands may be mixed; "--" ends the options. The only long
+// option is --cacert (FILE as the next word, or after '=').
 int fetch_parse_args(int argc, char **argv, fetch_args_t *a)
 {
     memset(a, 0, sizeof *a);
@@ -19,6 +20,15 @@ int fetch_parse_args(int argc, char **argv, fetch_args_t *a)
             options = 0;
             continue;
         }
+        if (arg[1] == '-') {
+            if (strncmp(arg, "--cacert=", 9) == 0 && arg[9] != '\0')
+                a->cacert = arg + 9;
+            else if (strcmp(arg, "--cacert") == 0 && i + 1 < argc)
+                a->cacert = argv[++i];
+            else
+                return -1;
+            continue;
+        }
         for (const char *f = arg + 1; *f != '\0'; f++) {
             switch (*f) {
             case 'f': a->fail = 1; break;
@@ -27,6 +37,7 @@ int fetch_parse_args(int argc, char **argv, fetch_args_t *a)
             case 's': a->silent = 1; break;
             case 'v': a->verbose = 1; break;
             case 'L': a->follow = 1; break;
+            case 'k': a->insecure = 1; break;
             case 'O': a->remote_name = 1; break;
             case 'o':
             case 'd':

@@ -12,6 +12,8 @@ typedef struct {
     int verbose;            // -v
     int follow;             // -L
     int remote_name;        // -O
+    int insecure;           // -k: no certificate check (https)
+    const char *cacert;     // --cacert FILE: CAs to trust instead of the built-in ones
     const char *out_file;   // -o, or NULL
     const char *method;     // -X, or NULL
     const char *url;
@@ -24,4 +26,5 @@ typedef struct {
 // 0 and *a filled in, or -1 (the caller prints the usage and exits 2).
 int fetch_parse_args(int argc, char **argv, fetch_args_t *a);
 
-#define FETCH_USAGE "usage: fetch [-fiIsvL] [-o file | -O] [-d data] [-X method] [-H header]... url\n"
+#define FETCH_USAGE "usage: fetch [-fiIksvL] [-o file | -O] [-d data] [-X method] [-H header]...\n" \
+                    "             [--cacert file] url\n"

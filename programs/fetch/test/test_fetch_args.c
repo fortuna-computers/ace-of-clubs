@@ -29,10 +29,20 @@ int main(void)
     CHECK(PARSE(a, "u", "-s") == 0 && a.silent && strcmp(a.url, "u") == 0);     // options after the URL
     CHECK(PARSE(a, "--", "-weird") == 0 && strcmp(a.url, "-weird") == 0);
     CHECK(PARSE(a, "-I", "-o", "f", "u") == 0 && a.head);
+    CHECK(PARSE(a, "-k", "u") == 0 && a.insecure && a.cacert == NULL);
+    CHECK(PARSE(a, "-sk", "u") == 0 && a.insecure && a.silent);
+    CHECK(PARSE(a, "--cacert", "ca.pem", "u") == 0 && strcmp(a.cacert, "ca.pem") == 0 && !a.insecure);
+    CHECK(PARSE(a, "--cacert=ca.pem", "u") == 0 && strcmp(a.cacert, "ca.pem") == 0);
+    CHECK(PARSE(a, "u", "--cacert", "/sd/ca.pem") == 0 && strcmp(a.cacert, "/sd/ca.pem") == 0 &&
+          strcmp(a.url, "u") == 0);
 
     // usage errors
     CHECK(PARSE(a, "-z", "u") == -1);
     CHECK(PARSE(a, "--help", "u") == -1);
+    CHECK(PARSE(a, "u", "--cacert") == -1);                                         // no FILE
+    CHECK(PARSE(a, "--cacert=", "u") == -1);
+    CHECK(PARSE(a, "--bogus", "u") == -1);
+    CHECK(PARSE(a, "--cacertx", "f", "u") == -1);
     CHECK(PARSE(a, "-o") == -1);
     CHECK(PARSE(a, "u", "-d") == -1);
     CHECK(PARSE(a, "-X") == -1);

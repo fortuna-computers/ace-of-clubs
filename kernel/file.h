@@ -123,6 +123,29 @@ int file_sock_connect(file_t *f, const struct sockaddr *addr, uint32_t len);
 void file_sock_set_timeout(file_t *f, bool send, unsigned ms);
 unsigned file_sock_timeout(const file_t *f, bool send);
 
+// shutdown(): on a TLS socket, SHUT_WR and SHUT_RDWR send close_notify
+// first (one try). 0 or -errno.
+int file_sock_shutdown(file_t *f, int how);
+
+// TLS (task 8.11): upgrade connected TCP socket f to TLS in place, with
+// session tls (net_tls_new on file_sock(f)), which f takes over in every
+// case (freed on failure). Blocks through the handshake even when
+// O_NONBLOCK, in the same 10 ms steps, the receive timeout applying
+// (-ETIMEDOUT). From then on read, write, send, recv and poll carry the
+// decrypted stream, and the last close sends close_notify and frees the
+// session. On failure f is still a plain socket and err (may be NULL)
+// says why. -EINVAL (not TCP), -ENOTCONN, -EALREADY (TLS already, or a
+// handshake going on), -ENOMEM, -ECONNABORTED (handshake or certificate
+// check failed), -ETIMEDOUT, -EINTR. With a session, send/recv take only
+// MSG_DONTWAIT and MSG_NOSIGNAL (-EOPNOTSUPP for others), an address
+// gives -EISCONN, and sendmsg/recvmsg give -EOPNOTSUPP.
+struct net_tls;
+struct net_tls_info;
+int file_sock_tls_start(file_t *f, struct net_tls *tls, char *err, size_t errlen);
+
+// The session's details: 0, or -EINVAL when f has no TLS session.
+int file_sock_tls_info(file_t *f, struct net_tls_info *info);
+
 // f's flags as fcntl(F_GETFL) gives them: the access mode and O_NONBLOCK.
 // Queues and sockets keep O_NONBLOCK (file_set_nonblock; every fd sharing
 // the file sees it, as on Unix); other kinds say O_RDWR and ignore it.

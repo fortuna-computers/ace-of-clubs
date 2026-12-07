@@ -69,7 +69,17 @@ esp_err_t i2c_probe(uint8_t addr)
         return ESP_ERR_INVALID_ARG;
     xSemaphoreTake(lock, portMAX_DELAY);
     esp_err_t err = i2c_master_probe(bus, addr, PROBE_TIMEOUT_MS);
+    // After a probe times out ESP-IDF leaves the controller as it was, and
+    // the probes after it go wrong; seen when a program loads meanwhile.
+    if (err == ESP_ERR_TIMEOUT) {
+        ESP_LOGW(TAG, "probe %02X timed out; resetting the bus and retrying", addr);
+        i2c_master_bus_reset(bus);
+        err = i2c_master_probe(bus, addr, PROBE_TIMEOUT_MS);
+    }
     xSemaphoreGive(lock);
+    // ESP_ERR_NOT_FOUND is a NACK (nothing there); anything else is the bus.
+    if (err != ESP_OK && err != ESP_ERR_NOT_FOUND)
+        ESP_LOGW(TAG, "probe %02X: %s", addr, esp_err_to_name(err));
     return err == ESP_OK ? ESP_OK : ESP_ERR_NOT_FOUND;
 }
 

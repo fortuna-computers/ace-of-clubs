@@ -32,6 +32,22 @@ def expect_file(b, name, lines):
         raise TestFailure(f"{name}: expected {lines!r}, got {out!r} (status {status})")
 
 
+def send_ctrl_c(b, tries=5):
+    """Send Ctrl-C until the TTY echoes ^C; return when the one that got
+    through was sent. The UART now and then garbles a received byte
+    (run.py `send`), and a lost Ctrl-C would read as a slow kill."""
+    for _ in range(tries):
+        mark = b.uart.size()
+        sent = time.monotonic()
+        b.send("\x03")
+        try:
+            b.wait_for(r"\^C", 0.5, start=mark)
+            return sent
+        except TestFailure:
+            b.uart.mark("Ctrl-C not echoed (garbled?), sending it again")
+    raise TestFailure(f"no ^C echo after {tries} Ctrl-Cs")
+
+
 def test_ctrl_a_and_ctrl_e(b):
     type_line(b, "cho x1 > o" + CTRL["a"] + "e" + CTRL["e"] + "y\r")
     expect_file(b, "oy", ["x1"])
@@ -149,8 +165,7 @@ def test_ctrl_c_stops_a_program_with_busy_threads(b):
     start = b.uart.size()
     b.send("/sys/tests/threadtest busy 3\r")
     time.sleep(1)
-    t = time.monotonic()
-    b.send("\x03")
+    t = send_ctrl_c(b)
     b.wait_for(PROMPT, 6, start=start)
     took = time.monotonic() - t
     assert b.last_status() == 130

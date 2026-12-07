@@ -10,8 +10,9 @@ Project-specific notes on the agreement:
 - The agreement says `docs/`; in this repo Claude's documents live in `.claude/` (`.claude/STATUS.md`, `.claude/DECISIONS.md`, `.claude/OPEN_QUESTIONS.md`, plans in `.claude/plans/`). `doc/` is the human documentation.
 - Plans and tasks: when a plan is finished for a task in `.claude/TASKS.md`, annotate that task with the name of the plan file (`.claude/plans/<topic>.md`). When the plan is developed and its file deleted, update the annotation accordingly.
 - Branching: commit and push straight to `master` for now. We'll move to branch/PR per feature later.
-- Board tests: while iterating, run only the battery files the change touches (`BOARD_TEST_ARGS="poll ipc" make board-test`; names are the `test/board/*.t` files). Run the full battery (~4 min) once, right before committing.
-- Ending a task: commit and push the code, with `Decisions:` and `Open questions:` sections in the commit message body listing what was settled or left open in the session (the conversation is gone after `/clear`, so the commit carries them). The `.claude/` docs, including the STATUS handoff, are then updated by `/wrapup` in a fresh session, as a separate `Docs:` commit.
+- Board tests: DEVELOP sessions run only the battery files the change touches (`BOARD_TEST_ARGS="poll ipc" make board-test`; names are the `test/board/*.t` files) plus host `make test`. The full battery (~4 min) is run by the TEST session, which reports in `.claude/FAILURE.md`.
+- Ending a task: DEVELOP commits and pushes the code, with `Decisions:` and `Open questions:` sections in the commit message body listing what was settled or left open (the conversation is gone after `/clear`, so the commit carries them), then swaps `DEV.lock` for `TEST.lock`. The `.claude/` docs, including the STATUS handoff, are then updated by `/wrapup` in a DOCUMENTATION session, as a separate `Docs:` commit.
+- Sessions follow the tracks in `.claude/agreements/`; start one with `/agreement plan|develop|test|documentation`.
 
 ## Documentation map
 

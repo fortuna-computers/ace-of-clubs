@@ -9,6 +9,8 @@ A homebrew computer, the first of a series named after playing cards (Ace of Clu
 Project-specific notes on the agreement:
 - The agreement says `docs/`; in this repo Claude's documents live in `.claude/` (`.claude/STATUS.md`, `.claude/DECISIONS.md`, `.claude/OPEN_QUESTIONS.md`). `doc/` is the human documentation.
 - Branching: commit and push straight to `master` for now. We'll move to branch/PR per feature later.
+- Board tests: while iterating, run only the battery files the change touches (`BOARD_TEST_ARGS="poll ipc" make board-test`; names are the `test/board/*.t` files). Run the full battery (~4 min) once, right before committing.
+- Ending a task: commit and push the code, with `Decisions:` and `Open questions:` sections in the commit message body listing what was settled or left open in the session (the conversation is gone after `/clear`, so the commit carries them). The `.claude/` docs, including the STATUS handoff, are then updated by `/wrapup` in a fresh session, as a separate `Docs:` commit.
 
 ## Documentation map
 

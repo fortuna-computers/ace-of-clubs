@@ -1,0 +1,22 @@
+---
+name: wrapup
+description: Update Claude's project docs in .claude/ (STATUS, TASKS/DONE, DECISIONS, OPEN_QUESTIONS, module files, COVERAGE) from the latest code commits, then commit and push them as a "Docs:" commit.
+disable-model-invocation: true
+model: sonnet
+---
+
+Run in a fresh session after a task's code commit. Arguments (optional): a commit or range to document. Default: every commit after the last one whose subject starts with `Docs:`.
+
+1. **Find what to document.** `git log --oneline -15`, pick the commits, then for each read `git show --stat --format=%B <c>`. The message body's `Decisions:` and `Open questions:` sections are the source for those docs. Look at diffs only where needed (`git show <c> -- '*.h' 'test/board/*'`), not whole diffs.
+2. **Update, touching only what changed** (grep the big files, don't read them whole; edit in place):
+   - `.claude/STATUS.md`: what's done, what's next.
+   - `.claude/TASKS.md`: tick finished tasks. When a section's tasks are all done, move the section whole to `.claude/DONE.md`. Never renumber or remove tasks.
+   - `.claude/DECISIONS.md`: one entry per decision from the commit message (what and why, 1–2 lines).
+   - `.claude/OPEN_QUESTIONS.md`: add the new ones (question, provisional choice, where in code); remove those the commits settled.
+   - `.claude/modules/**/<module>.md`: for each module whose interface or design changed.
+   - `.claude/COVERAGE.md`: if `test/board/` changed.
+   - `.claude/design.md`: only if the module list or overall picture changed.
+   - Never touch `doc/` (human docs, updated only when asked).
+3. **If something is unclear** (a decision without a reason, a task you can't match), ask rather than invent.
+4. **Commit and push** only the `.claude/` files: subject `Docs: <task>`, plus the commit attribution lines. No test run needed.
+5. Report in a few lines what was updated.

@@ -23,7 +23,7 @@ Changing code, programs, tests and build files. Never parallel. Read
   in silence.
 
 ## Locks
-- Before changing code: check `.claude/TEST.lock` and `.claude/DEV.lock` (master rules). Take
+- Before changing code: check `.claude/DEV.lock` (master rules). `TEST.lock` doesn't block development. Take
   `DEV.lock` with the task and start time.
 - When all development is finished and pushed: delete `DEV.lock` and create `.claude/TEST.lock`
   (task, time, commit hash), which hands the tree to a TEST session.

@@ -43,8 +43,8 @@ hands the tree to TEST via `TEST.lock` -> TEST reports in `.claude/FAILURE.md`.
   and propose deleting it. Delete it only if I confirm.
 - A lock left behind by a session that ended is still a lock: it is removed only with my OK.
 - Lock order: DEVELOP takes `DEV.lock`; when done, it deletes `DEV.lock` and creates
-  `TEST.lock`; TEST deletes `TEST.lock` when its run ends. DEVELOP does not start while
-  `TEST.lock` exists (the battery runs on the working tree).
+  `TEST.lock`; TEST deletes `TEST.lock` when its run ends. The two locks are independent:
+  DEVELOP and TEST sessions may run at the same time.
 
 ## Tests health
 - Failing tests come first: fix them before starting new work. `.claude/FAILURE.md` lists

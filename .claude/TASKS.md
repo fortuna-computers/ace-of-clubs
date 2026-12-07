@@ -24,6 +24,7 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 | 3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2). |  |  |
 | 3.10 MOTD and a `help` command for the shell: a message of the day shown when the shell starts (file location and content to settle at the task), and `help` listing the shell's builtins and the programs in `/sys`. |  |  |
 | 3.11 Terminal scrollback: scroll back through earlier output (keys, e.g. Shift+PageUp/PageDown). Where the history lives (ESP32 or graphics card) and the key handling to settle at the task. |  |  |
+| 3.12 Mouse support in the terminal: mouse events reach terminal programs (e.g. xterm-style reporting escape sequences), plus selecting and pasting text. Needs 9.0.2 (input events). Scope and where the mouse physically enters to settle at the task. |  |  |
 
 ### 3.6 kshell back to a monitor
 

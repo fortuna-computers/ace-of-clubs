@@ -208,6 +208,15 @@ test:
 	cc $(HOST_CFLAGS) -I ../programs/telnet -o $(HOST_BUILD)/test_telnet_proto \
 	    ../programs/telnet/test/test_telnet_proto.c ../programs/telnet/telnet_proto.c
 	$(HOST_BUILD)/test_telnet_proto
+	cc $(HOST_CFLAGS) -I ../programs/fetch -o $(HOST_BUILD)/test_url \
+	    ../programs/fetch/test/test_url.c ../programs/fetch/url.c
+	$(HOST_BUILD)/test_url
+	cc $(HOST_CFLAGS) -I ../programs/fetch -o $(HOST_BUILD)/test_http \
+	    ../programs/fetch/test/test_http.c ../programs/fetch/http.c ../programs/fetch/url.c
+	$(HOST_BUILD)/test_http
+	cc $(HOST_CFLAGS) -I ../programs/fetch -o $(HOST_BUILD)/test_fetch_args \
+	    ../programs/fetch/test/test_fetch_args.c ../programs/fetch/fetch_args.c
+	$(HOST_BUILD)/test_fetch_args
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/sh -o $(HOST_BUILD)/test_edit \
 	    ../programs/sh/test/test_edit.c ../programs/sh/sh_edit.c ../programs/sh/sh_complete.c
 	$(HOST_BUILD)/test_edit

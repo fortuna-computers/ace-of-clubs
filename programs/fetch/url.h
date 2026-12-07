@@ -1,0 +1,39 @@
+// URLs for fetch (task 8.5): parsing and redirect resolution, no I/O.
+// Host-tested.
+#pragma once
+#include <stddef.h>
+
+#define URL_HOST_MAX   256
+#define URL_TARGET_MAX 1024
+
+typedef struct {
+    char scheme[16];            // lower case, "http"
+    char host[URL_HOST_MAX];    // brackets of an IPv6 literal stripped
+    int port;                   // 1..65535
+    char target[URL_TARGET_MAX];// path and query as given, "/" if empty; no fragment
+} url_t;
+
+enum {
+    URL_OK = 0,
+    URL_BAD = -1,       // empty host, bad port or brackets, control characters, too long
+    URL_HTTPS = -2,     // not supported yet (u->scheme is set)
+    URL_SCHEME = -3,    // any other scheme (u->scheme is set)
+    URL_CREDS = -4,     // user:pass@host
+};
+
+// "[http://]host[:port][/path][?query][#fragment]".
+int url_parse(const char *text, url_t *u);
+
+// Resolves a redirect's Location against base (RFC 3986 section 5.2).
+int url_resolve(const url_t *base, const char *location, url_t *out);
+
+// The last path segment (query dropped) for -O: 0, or -1 when there is none
+// ("", "." and ".." count as none) or it does not fit.
+int url_filename(const url_t *u, char *out, size_t size);
+
+// "host" or "host:port" for the Host header (brackets for IPv6, port omitted
+// when 80). 0, or -1 if it does not fit.
+int url_host_header(const url_t *u, char *out, size_t size);
+
+// The whole URL as text, for messages. 0, or -1 if it does not fit.
+int url_format(const url_t *u, char *out, size_t size);

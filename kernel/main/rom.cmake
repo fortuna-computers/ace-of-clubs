@@ -31,6 +31,7 @@ set(program_cflags -Werror)
 set(program_stack_size_lua 65536)
 set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
 set(program_stack_size_vi 32768)
+set(program_stack_size_fetch 16384)   # URL buffers, the resolver, printf and getaddrinfo overflow 8 KB
 # Extra compiler flags per program. neatvi (programs/vi/, upstream with a few
 # marked patches) warns under -Wextra, as sbase does: warnings off.
 set(program_cflags_vi -w)

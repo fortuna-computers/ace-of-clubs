@@ -23,7 +23,7 @@ static void say(tty_t *tty, const char *text)
 
 static const char *TAG = "boot";
 
-#define INIT_PATH "/rom/init"
+#define INIT_PATH "/bin/init"
 
 // The graphics card shows the UART terminal only in terminal mode, but it
 // may still be in graphics mode (left there by a program before a reset,
@@ -88,7 +88,7 @@ void app_main(void)
     if (kshell_init() != ESP_OK)
         say(tty, "kshell could not be set up (see the debug console)\n");
 
-    // init (/rom/init) is process 1: it starts the shell. Without it, the
+    // init (/bin/init) is process 1: it starts the shell. Without it, the
     // computer is still usable from kshell.
     static char *const init_argv[] = { INIT_PATH, NULL };
     int pid = proc_spawn_file(INIT_PATH, 1, init_argv, tty, NULL, PROC_PGID_INHERIT);

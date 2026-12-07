@@ -55,7 +55,7 @@ Code: `kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, host-
 
 - Each process record holds `fds[PROC_FILES_MAX]` (16, fds 0/1/2 included). `open` takes the lowest free fd (`EMFILE` when full).
 - **At spawn** (`proc_spawn`, `proc_spawn_file`), the parent chooses the child's fds 0, 1 and 2: `stdio = {in, out, err}`, three of the parent's own fds, shared with the child (as after `dup2` on Unix); with `stdio` NULL all three are on the given TTY. The child gets no other fds, so no pipe end leaks into a process that doesn't use it (on Unix, a leaked write end keeps the reader from ever seeing end of file). A shell runs `a | b` as `pipe(p)`, spawn a with `{0, p[1], 2}`, spawn b with `{p[0], 1, 2}`, then closes both ends itself. A bad fd is `-EBADF`.
-- Each SD partition is mounted with 16 open files (`fs.c`, `MAX_OPEN_FILES`) and `/rom` allows 8 distinct files (opens of one path share one), so `ENFILE` comes only with many different files open by several processes.
+- Each SD partition is mounted with 16 open files (`fs.c`, `MAX_OPEN_FILES`) and `/bin` allows 8 distinct files (opens of one path share one), so `ENFILE` comes only with many different files open by several processes.
 - **stdio on fds.** `stdin`, `stdout`, `stderr` and every `fopen`/`fdopen` stream are `funopen` streams whose cookie (`proc_stream_t`) holds its fd number (for `fileno`) and its own reference to the fd's file. Streams on a terminal are line-buffered, others (files, pipes) fully buffered; stderr is unbuffered. Reading a terminal stream flushes the process's stdout first, so prompts show. The process's streams are listed in its record, for `fileno` and for cleanup.
 - `fclose` closes the stream and its fd (unless the fd was already closed and reused). `close(fd)` under a stream leaves the stream working on its own reference until `fclose`.
 - `freopen(path, mode, f)` keeps the `FILE` (programs hold on to `stdout`): it flushes, lets go of the old file and fd first (the freed fd number is reused, so `freopen(..., stdout)` stays fd 1), opens the new one and starts at its top. `freopen(NULL, ...)` (change mode only) is refused with `EINVAL`: the stream does not know its path.
@@ -66,7 +66,7 @@ Code: `kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, host-
 
 - Each process record holds `cwd` (`PATH_SIZE`, 256 bytes, `path.h`). A new process copies its parent's; the kernel's children start at `/` (`proc_table_add`, host-tested).
 - Every exported call that takes a path resolves it first (`proc_resolve`, using `path_resolve` from `kernel/lib/path.c`): `open`, `fopen`, `freopen`, `remove`, `rename`, `chdir`. An empty path is `ENOENT`, a too-long one `ENAMETOOLONG`.
-- `chdir` checks the target with `opendir` (mount points like `/rom` may not `stat`); a file gives `ENOTDIR`. `getcwd(buf, size)` gives `ERANGE` when it does not fit; `getcwd(NULL, ...)` is `EINVAL` (no allocating version).
+- `chdir` checks the target with `opendir` (mount points like `/bin` may not `stat`); a file gives `ENOTDIR`. `getcwd(buf, size)` gives `ERANGE` when it does not fit; `getcwd(NULL, ...)` is `EINVAL` (no allocating version).
 - Kernel interface: `proc_chdir`, `proc_getcwd` in `proc.h`. kshell's `cd` calls `proc_chdir`, so the programs it starts begin in its directory.
 
 ## Exported calls

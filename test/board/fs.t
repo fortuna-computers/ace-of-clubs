@@ -1,4 +1,4 @@
-# File system: /sd read-write (FAT), /rom read-only, mount points, names, limits.
+# File system: /sd read-write (FAT), /bin read-only, mount points, names, limits.
 
 # (sh has no globbing: * is a plain character)
 
@@ -8,29 +8,29 @@ deep
 $ mkdir /sd; echo $?
 mkdir: mkdir /sd: File exists
 1
-$ mkdir /rom/x; echo $?
-~ mkdir: mkdir /rom/x: .*
+$ mkdir /bin/x; echo $?
+~ mkdir: mkdir /bin/x: .*
 1
 
-# --- /rom is read-only
-$ echo x > /rom/new
-~ sh: /rom/new: .*
+# --- /bin is read-only
+$ echo x > /bin/new
+~ sh: /bin/new: .*
 ? *
-$ rm /rom/README; echo $?
-rm: cannot remove '/rom/README': Read-only file system
+$ rm /bin/README; echo $?
+rm: cannot remove '/bin/README': Read-only file system
 1
-$ touch /rom/tests/hello.txt; echo $?
+$ touch /bin/tests/hello.txt; echo $?
 ~ touch: .*
 1
-$ cp /rom/README .; cmp /rom/README README; echo $?
+$ cp /bin/README .; cmp /bin/README README; echo $?
 0
-$ ls /rom/tests/nothing; echo $?
-ls: lstat /rom/tests/nothing: No such file or directory
+$ ls /bin/tests/nothing; echo $?
+ls: lstat /bin/tests/nothing: No such file or directory
 1
-$ cd /rom/tests; pwd; ls hello.txt; cd /sd/tmp/bt
-/rom/tests
+$ cd /bin/tests; pwd; ls hello.txt; cd /sd/tmp/bt
+/bin/tests
 hello.txt
-$ cat /rom/tests
+$ cat /bin/tests
 ~ cat: .*
 ? 1
 
@@ -56,7 +56,7 @@ $ seq 1 5 > s; seq 6 7 >> s; wc -l < s; echo x > s; cat s
 x
 $ printf '' > zero; wc -c zero
 ~ \s*0 zero
-$ cat /rom/lua > bin; cmp /rom/lua bin; echo $?
+$ cat /bin/lua > bin; cmp /bin/lua bin; echo $?
 0
 
 # --- rename and remove rules

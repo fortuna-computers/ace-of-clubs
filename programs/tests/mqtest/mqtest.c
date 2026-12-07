@@ -198,7 +198,7 @@ static void test_unlink_and_dir(void)
 static int spawn(char *const argv[], const posix_spawn_file_actions_t *actions)
 {
     pid_t pid;
-    int err = posix_spawn(&pid, "/rom/tests/mqtest", actions, NULL, argv, environ);
+    int err = posix_spawn(&pid, "/bin/tests/mqtest", actions, NULL, argv, environ);
     return err == 0 ? pid : -1;
 }
 

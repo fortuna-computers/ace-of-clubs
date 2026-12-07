@@ -1,6 +1,6 @@
 // dltest: checks dlopen, dlsym, dlclose and dlerror (task 5.1) from a plain
 // C program. Prints one line per failed check and a summary. The Lua side
-// (require of a C module) is /rom/tests/dltest.lua.
+// (require of a C module) is /bin/tests/dltest.lua.
 #include <dlfcn.h>
 #include <stdio.h>
 #include <string.h>
@@ -36,27 +36,27 @@ int main(void)
 {
     CHECK(dlerror() == NULL);
 
-    CHECK(dlopen("/rom/tests/nothing.so", RTLD_NOW) == NULL);
-    CHECK(error_has("/rom/tests/nothing.so: No such file"));
+    CHECK(dlopen("/bin/tests/nothing.so", RTLD_NOW) == NULL);
+    CHECK(error_has("/bin/tests/nothing.so: No such file"));
     CHECK(dlopen(NULL, RTLD_NOW) == NULL);
     CHECK(error_has("not supported"));
-    CHECK(dlopen("/rom/tests/hello.txt", RTLD_NOW) == NULL);
+    CHECK(dlopen("/bin/tests/hello.txt", RTLD_NOW) == NULL);
     CHECK(error_has("not a module"));
     // A Lua module needs the lua program's functions, which this one lacks.
-    CHECK(dlopen("/rom/tests/luamod.so", RTLD_NOW) == NULL);
+    CHECK(dlopen("/bin/tests/luamod.so", RTLD_NOW) == NULL);
     CHECK(error_has("undefined symbol: lua"));
 
     // Any ELF file the loader takes can be opened; hello's main is a function.
-    void *hello = dlopen("/rom/tests/hello", RTLD_NOW | RTLD_GLOBAL);
+    void *hello = dlopen("/bin/tests/hello", RTLD_NOW | RTLD_GLOBAL);
     CHECK(hello != NULL);
     CHECK(dlsym(hello, "main") != NULL);
     CHECK(dlsym(hello, "no_such_function") == NULL);
-    CHECK(error_has("/rom/tests/hello: undefined symbol: no_such_function"));
+    CHECK(error_has("/bin/tests/hello: undefined symbol: no_such_function"));
     CHECK(dlsym((char *)hello + 1, "main") == NULL);
     CHECK(error_has("not a handle"));
 
     // The same file again: the same handle, one more use to close.
-    CHECK(chdir("/rom/tests") == 0);
+    CHECK(chdir("/bin/tests") == 0);
     void *again = dlopen("hello", RTLD_LAZY);
     CHECK(again == hello);
     CHECK(dlclose(again) == 0);

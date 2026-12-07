@@ -18,7 +18,7 @@ A kernel module for processes to talk to each other. Pipes (task 2.4, [open file
 
 - `kernel/ipc.h`, `kernel/ipc/`: `ipc_mq.c` is the queue table (name or "" once unlinked, holders) under one mutex, held only to copy a message or change the table; each queue has two binary semaphores (readable, writable), and whoever finds more messages (or room) after its turn gives it again, so several waiters all get woken. `mq_buf.c` keeps the messages: a ring of `maxmsg` slots (a 2-byte length + `msgsize` bytes) in PSRAM, plus the name and size rules; plain C, host-tested (`kernel/ipc/test/test_mq_buf.c`, `make test`). Not a FreeRTOS queue: copying a short message into one reads a whole slot past the sender's buffer. `ipc_vfs.c` is `/mq` (open EACCES, stat size = messages, unlink, a directory snapshot), mounted by `ipc_init()` at boot through `fs_mount_virtual()`, which also lists it in `/`.
 - `kernel/file/file_mq.c`: the queue file kind (`file_open_mq`). Each fd has its own access mode and `O_NONBLOCK`; `read`/`write` receive/send at priority 0; `close` lets go of the queue; `stat` is `S_IFIFO`. Waits ask the wait check every 100 ms: a kill ends a blocked process, otherwise the call fails with EINTR.
-- `kernel/proc/proc_mq.c`: the `mq_*` calls on the fd table (`sdk/symbols.txt`; `mq_close` is `close`); timeouts through `proc_ticks_until`. Tests: `/rom/tests/mqtest`, `test/board/ipc.t`.
+- `kernel/proc/proc_mq.c`: the `mq_*` calls on the fd table (`sdk/symbols.txt`; `mq_close` is `close`); timeouts through `proc_ticks_until`. Tests: `/bin/tests/mqtest`, `test/board/ipc.t`.
 
 ## Open questions
 

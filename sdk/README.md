@@ -1,7 +1,7 @@
 # Ace of Clubs program SDK
 
 Everything needed to build a program for Ace of Clubs outside the firmware
-tree. The firmware builds its own programs (`/rom`) with the same files.
+tree. The firmware builds its own programs (`/bin`) with the same files.
 
 ## What you need
 

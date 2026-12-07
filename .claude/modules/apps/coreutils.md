@@ -1,6 +1,6 @@
 # coreutils (sbase)
 
-Small POSIX tools ported from suckless sbase (DECISIONS 2026-12-05), each its own ELF in `/rom`. Roadmap: task 3.3.
+Small POSIX tools ported from suckless sbase (DECISIONS 2026-12-05), each its own ELF in `/bin`. Roadmap: task 3.3.
 
 ## ABI audit (task 2.5)
 
@@ -93,7 +93,7 @@ fstatat (5), faccessat (4), basename (4).
 ## Build and port (task 3.3.1)
 
 - Sources: `programs/sbase/` is sbase `c546c3a` copied unchanged (tools, headers, `libutil/`, `libutf/`, `LICENSE`; no man pages, tests or `bc`). Our code is in `programs/sbase-port/` (`ace_compat.h`, `ace_compat.c`, `include/sys/sysmacros.h`, `exports.map`, host test).
-- Build (`kernel/main/rom.cmake`): `libsbase.a` is built once (libutil, libutf, `ace_compat.c`); each name in `sbase_tools` becomes the ELF `/rom/<name>` = `<name>.c` + the archive, so a tool carries only the library members it uses. `exports.map` makes only `main` visible: without it a shared object exports every global and `--gc-sections` keeps all of libutil (58 KB per tool instead of 1-4 KB). Compiled as `gnu11` with warnings off (upstream is not clean under `-Wextra`). `check_program.cmake` still fails the build on a call missing from `symbols.txt`.
+- Build (`kernel/main/rom.cmake`): `libsbase.a` is built once (libutil, libutf, `ace_compat.c`); each name in `sbase_tools` becomes the ELF `/bin/<name>` = `<name>.c` + the archive, so a tool carries only the library members it uses. `exports.map` makes only `main` visible: without it a shared object exports every global and `--gc-sections` keeps all of libutil (58 KB per tool instead of 1-4 KB). Compiled as `gnu11` with warnings off (upstream is not clean under `-Wextra`). `check_program.cmake` still fails the build on a call missing from `symbols.txt`.
 - `ace_compat.h` is forced into every sbase file (`-include`). It fills the header gaps and declares `getline`, `getdelim`, `strndup`.
 - Hidden allocations: `strndup`, `getline`, `getdelim` are rewritten in `ace_compat.c` on `malloc`/`realloc` (the program's tracked ones; `-Bsymbolic` binds the tool's calls to them). Done with the tools that need them (3.3.12-3.3.36): `regcomp` (musl's, below), `fmemopen` (kernel memory file), `tsearch` (`ace_compat.c`). `setenv` is the kernel's already.
 - Checked: every sbase tool compiles with these flags (`-fsyntax-only`); `echo`, `true`, `cat` were built, run from `sh` on the board (args, `$?`, pipe `echo | cat`) and removed from the list again, as their tasks are 3.3.2-3.3.4. Not checked: `struct tm` has no `tm_gmtoff`/`tm_zone` (`touch` compiles but needs a patch when ported).
@@ -110,7 +110,7 @@ No batch of exports: each 3.3 task lists the calls its tool needs and exports th
 - Not tested: `ls` on a directory with hundreds of entries (the listing needs RAM in PSRAM).
 - 3.3.6-3.3.11: `pwd` (no new exports), `mkdir`, `rmdir`, `rm`, `cp`, `mv`. Kernel: directory fds and the `*at` calls (`openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`), `mkdir`, `rmdir`, `unlink`, `creat`, `utimensat` (real, mtime only), stubs `umask`, `chmod`, `chown`, `lchown` (succeed), `symlink`, `mknod` (EPERM); `stat` makes up `st_dev`/`st_ino`; `rename` replaces its target (`kernel/proc/proc_paths.c`, `proc_files.c`, `proc_dir.c`). Port: `basename`/`dirname` in `ace_compat.c` (host-tested); `PATH_MAX` 256; sbase tools may set `program_stack_size_<tool>` like other programs.
 - Found on the way: `ls -R` overflowed its 8 KB stack at 3 levels (crashed the chip): sbase keeps `PATH_MAX` buffers per level. Now `PATH_MAX` is 256 and the tree walkers have stacks for the deepest possible tree (OPEN_QUESTIONS).
-- Not checked: `mv` to another writable volume (the card has one partition; to `/rom` the copy fails with EROFS and the source stays, as it should); `rm -r` deeper than 13 levels fails (fd limit, OPEN_QUESTIONS).
+- Not checked: `mv` to another writable volume (the card has one partition; to `/bin` the copy fails with EROFS and the source stays, as it should); `rm -r` deeper than 13 levels fails (fd limit, OPEN_QUESTIONS).
 - 3.3.12-3.3.36: `touch`, `head`, `tail`, `wc`, `grep`, `sed`, `sort`, `uniq`, `cut`, `tr`, `tee`, `od`, `cmp`, `basename`, `dirname`, `date`, `sleep`, `printf`, `test` (and `[`, a second ROM name for the same bytes), `env`, `printenv`, `which`, `find`, `xargs`, `du`, `seq`, `strings`. Ported together (DECISIONS 2026-12-05 entries for each choice):
   - Kernel exports: `strtoll`, `strnlen`, `strcasecmp`, `strncasecmp`, `fnmatch` (newlib, pure); `fstat` (`file_stat`), `fmemopen` (memory file), `clock_settime` (`clock_set`), `sysconf` (`_SC_ARG_MAX`, `_SC_OPEN_MAX`), `getpwnam`/`getgrnam` (NULL); `sleep`/`usleep` now killable; `st_blocks` filled for `du`; wide-character functions for the regex.
   - Port: musl 1.2.5 regex in `programs/sbase-port/musl/` (unchanged files + three shims, `README-ace`); compiled into `libsbase.a` with `-Dhidden= -DCHARCLASS_NAME_MAX=14`; its `regex.h` is first on the include path, so `regex_t` is musl's everywhere in sbase. `grep` 38 KB and `sed` 58 KB with it. `tsearch` (unbalanced tree, `du` only) and `strptime` (fixed widths, `touch` only) in `ace_compat.c`, host-tested.

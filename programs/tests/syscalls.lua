@@ -1,7 +1,7 @@
--- syscalls.lua: checks the posix and ace Lua modules (/rom/lualib). Works
+-- syscalls.lua: checks the posix and ace Lua modules (/bin/lualib). Works
 -- in the current directory (must be writable: run it from /sd). Nothing
 -- machine-wide is changed (no eject, format, mount, kshell, clock_settime).
--- Run: lua /rom/tests/syscalls.lua      Prints failures and a summary.
+-- Run: lua /bin/tests/syscalls.lua      Prints failures and a summary.
 local passed, failed = 0, 0
 local function check(ok, what)
   if ok then passed = passed + 1
@@ -62,7 +62,7 @@ check(posix.setenv("SYSCALLS_T", "yes") == true and os.getenv("SYSCALLS_T") == "
 check(posix.unsetenv("SYSCALLS_T") == true and os.getenv("SYSCALLS_T") == nil, "unsetenv")
 
 rd, wr = posix.pipe()
-local pid = posix.spawn({ "/rom/echo", "from", "child" }, { stdout = wr })
+local pid = posix.spawn({ "/bin/echo", "from", "child" }, { stdout = wr })
 check(math.type(pid) == "integer" and pid > 0, "spawn: " .. tostring(pid))
 wr:close()
 local got, code = posix.wait(pid)
@@ -72,8 +72,8 @@ rd:close()
 pid = posix.spawnp({ "false" })
 got, code = posix.wait(pid)
 check(got == pid and code == 1, "spawnp and an exit code")
-check(posix.spawn({ "/rom/none" }) == nil, "spawn of a missing program")
-pid = posix.spawn({ "/rom/sleep", "5" })
+check(posix.spawn({ "/bin/none" }) == nil, "spawn of a missing program")
+pid = posix.spawn({ "/bin/sleep", "5" })
 check(posix.wait(pid, true) == 0, "wait with nohang")
 check(posix.kill(pid) == true, "kill")
 got, code = posix.wait(pid)
@@ -104,7 +104,7 @@ local me
 for _, p in ipairs(procs) do if p.pid == posix.getpid() then me = p end end
 check(me ~= nil and me.name == "lua" and me.state == "running" and me.mem_psram > 0, "ps")
 local mounts = ace.mounts()
-check(mounts[1] ~= nil and mounts[1].path == "/rom" and mounts[1].read_only, "mounts")
+check(mounts[1] ~= nil and mounts[1].path == "/bin" and mounts[1].read_only, "mounts")
 check(math.type(ace.open_files()) == "integer", "open_files")
 check(ace.path_resolve("/sd/a", "../b/./c") == "/sd/b/c", "path_resolve")
 check(ace.path_resolve("/", ("x"):rep(300)) == nil, "path_resolve too long")

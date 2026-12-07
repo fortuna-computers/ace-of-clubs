@@ -5,7 +5,7 @@
 // Unix-style paths: fopen("/sd/games/tetris", "rb"), opendir("/sd2"). The
 // first FAT partition is /sd, further ones /sd2, /sd3... in partition-table
 // order; a card with no partition table is one volume, /sd. SD mounts are
-// read-write. /rom is the read-only ROM disk: flat (no directories), built
+// read-write. /bin is the read-only ROM disk: flat (no directories), built
 // into the firmware from the programs/ folder. / is a read-only directory
 // listing the mount points. Names are UTF-8. See
 // .claude/modules/kernel/filesystem.md.
@@ -19,15 +19,15 @@
 #include "esp_vfs_ops.h"
 
 #define FS_PARTITION_MAX 4                    // partitions on one card (MBR slots)
-#define FS_MOUNT_MAX (FS_PARTITION_MAX + 1)   // the card's partitions and /rom
+#define FS_MOUNT_MAX (FS_PARTITION_MAX + 1)   // the card's partitions and /bin
 #define FS_SLOT_NONE 0xFF                     // fs_mount_t.slot of a mount not on the card
 
 typedef struct {
-    char path[8];        // "/rom", "/sd", "/sd2"...
-    uint8_t slot;        // MBR slot 1-4, 0 = card has no MBR, FS_SLOT_NONE = /rom
+    char path[8];        // "/bin", "/sd", "/sd2"...
+    uint8_t slot;        // MBR slot 1-4, 0 = card has no MBR, FS_SLOT_NONE = /bin
     const char *type;    // "FAT12", "FAT16", "FAT32", "ROM"
     uint64_t size;       // bytes
-    uint64_t free;       // bytes free (0 for /rom)
+    uint64_t free;       // bytes free (0 for /bin)
     bool read_only;
 } fs_mount_t;
 
@@ -53,7 +53,7 @@ esp_err_t fs_partitions(fs_partition_t out[FS_PARTITION_MAX], size_t *count);
 // ESP_ERR_INVALID_STATE: already mounted.
 esp_err_t fs_mount_root(void);
 
-// Mount the ROM disk at /rom. Done once at boot; it stays mounted.
+// Mount the ROM disk at /bin. Done once at boot; it stays mounted.
 // ESP_ERR_INVALID_STATE: already mounted.
 esp_err_t fs_mount_rom(void);
 
@@ -84,7 +84,7 @@ esp_err_t fs_unmount_sd(bool force);
 // ESP_ERR_INVALID_SIZE: the card is too small for FAT32.
 esp_err_t fs_format_sd(void);
 
-// What is mounted now, /rom included (/ is not): fills out[] (up to max
+// What is mounted now, /bin included (/ is not): fills out[] (up to max
 // entries) in path order and returns the count. The first call after
 // mounting a FAT volume may scan its FAT to count free space (FAT12/16, or
 // FAT32 with no valid FSInfo); FatFs then keeps the count.

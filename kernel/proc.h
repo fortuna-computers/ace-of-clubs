@@ -100,7 +100,7 @@ int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[]
                tty_t *tty, const int stdio[3], int pgid);
 
 // Start the program in the ELF file at path (absolute), like proc_spawn().
-// The process is named after the file ("/rom/hello" runs as "hello"); its
+// The process is named after the file ("/bin/hello" runs as "hello"); its
 // loaded code and data are freed when the process is freed. Its stack is the
 // size the program declares (loader_stack_size), at least the 8 KB every
 // process gets and at most PROC_STACK_MAX. Returns the pid, or proc_spawn()'s

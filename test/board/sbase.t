@@ -99,7 +99,7 @@ banana
 $ grep 'p\{2\}' fruit
 apple
 apple
-$ grep -l apple fruit /rom/tests/hello.txt
+$ grep -l apple fruit /bin/tests/hello.txt
 fruit
 $ grep nomatch fruit; echo $?
 1
@@ -165,11 +165,11 @@ $ cmp t1 t2; echo $?
 $ echo other > t4; cmp t1 t4; echo $?
 ~ t1 t4 differ: .*
 1
-$ strings /rom/tests/hello | grep -c 'Hello, world'
+$ strings /bin/tests/hello | grep -c 'Hello, world'
 1
 
 # --- test and [
-$ test -f fruit; echo $?; test -d fruit; echo $?; test -d /rom; echo $?
+$ test -f fruit; echo $?; test -d fruit; echo $?; test -d /bin; echo $?
 0
 1
 0
@@ -190,7 +190,7 @@ $ test -s fruit; echo $?; touch empty; test -s empty; echo $?
 $ printenv HOME
 /sd/home
 $ env | grep '^PATH='
-PATH=/rom
+PATH=/bin
 $ env FOO=bar printenv FOO
 bar
 # Crashed the chip on 2026-12-06: printenv got environ == NULL.
@@ -199,7 +199,7 @@ $ env -i printenv | wc -l
 $ env false; echo $?
 1
 $ which cat; which nosuch; echo $?
-/rom/cat
+/bin/cat
 which: nosuch: not an external command
 2
 
@@ -258,7 +258,7 @@ $ ls -a | head -n 3
 a
 empty
 fruit
-$ env NO_COLOR=1 ls /rom/tests | head -n 1
+$ env NO_COLOR=1 ls /bin/tests | head -n 1
 acetest
 
 # --- find, xargs, du
@@ -280,8 +280,8 @@ x b
 x c
 $ find f1 -name '*.c' | xargs rm; find f1 -type f
 f1/z.h
-$ du -s /rom/tests | cut -f 2
-/rom/tests
+$ du -s /bin/tests | cut -f 2
+/bin/tests
 $ du -k fruit
 ~ \d+\s+fruit
 

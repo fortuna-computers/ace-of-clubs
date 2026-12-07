@@ -125,7 +125,7 @@ static void test_queue(void)
 
 static void test_other_fds(void)
 {
-    int fd = open("/rom/tests/hello.txt", O_RDONLY);
+    int fd = open("/bin/tests/hello.txt", O_RDONLY);
     CHECK(fd >= 0);
     CHECK(poll_one(fd, POLLIN | POLLOUT, -1) == (POLLIN | POLLOUT));   // never waits
     CHECK(poll_one(fd, POLLPRI, 0) == 0);

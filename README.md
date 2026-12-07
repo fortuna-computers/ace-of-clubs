@@ -6,7 +6,7 @@ A homemade computer based on an ESP32-S3: the first of a series, each named afte
 | Folder | What |
 |--------|------|
 | `kernel/` | The OS: an ESP-IDF project for the ESP32-S3 (FreeRTOS underneath). Build, flash and test from here with `make` (see `kernel/README.md`). |
-| `programs/` | The programs built into the ROM disk (`/rom`): `init`, the shell `sh`, `vi`, Lua, the test programs, and the sbase Unix tools with their port. |
+| `programs/` | The programs built into the ROM disk (`/bin`): `init`, the shell `sh`, `vi`, Lua, the test programs, and the sbase Unix tools with their port. |
 | `sdk/` | The program SDK: headers and make/CMake recipes to build programs and Lua C modules outside the firmware tree. |
 | `test/board/` | The board test battery: drives the real board over its serial terminal (`make board-test`). |
 | `doc/` | Human documentation: feature list, kernel API, programming guide, kernel internals. |

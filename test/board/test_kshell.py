@@ -51,7 +51,7 @@ def test_inspection_commands(b):
     try:
         for command, pattern in [("ram 3fc9fbc0", r"[0-9a-f]{2}"), ("heap", r"\d"), ("tasks", r"(?i)kshell"),
                                  ("ps", r"\binit\b"), ("ps", r"\bsh\b"), ("part", r"Slot +Type"),
-                                 ("sd", r"\d"), ("mount", r"/rom"), ("help", r"Commands by section"),
+                                 ("sd", r"\d"), ("mount", r"/bin"), ("help", r"Commands by section"),
                                  ("mmap", r"\w"), ("pwd", r"/"),
                                  ("date", r"\d{4}-\d\d-\d\d|not set")]:
             out = "\n".join(k(b, command))
@@ -97,7 +97,7 @@ def test_file_commands(b):
 
 
 def test_ps_and_kill_a_job_from_sh(b):
-    b.run("/rom/tests/count 60 > /dev/null &")
+    b.run("/bin/tests/count 60 > /dev/null &")
     enter(b)
     try:
         ps = k(b, "ps")
@@ -120,7 +120,7 @@ def test_freeze_stops_programs_and_they_go_on(b):
     # count prints one number a second. While kshell is up it prints none,
     # and after exit it goes on from the next number, with no catching up.
     start = b.uart.size()
-    b.send("/rom/tests/count 9 &\r")
+    b.send("/bin/tests/count 9 &\r")
     b.wait_for(NUMBER.replace(r"(\d)", "2"), 5, start=start)
     enter(b)
     frozen_at = b.uart.size()

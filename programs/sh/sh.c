@@ -850,7 +850,7 @@ static int run_string(const char *text)
 
 int main(int argc, char **argv)
 {
-    setenv("PATH", "/rom", 0);
+    setenv("PATH", "/bin", 0);
     setenv("PS1", "\\w$ ", 0);
     if (argc > 0 && argv[0] != NULL)
         vars.name = argv[0];

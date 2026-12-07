@@ -441,7 +441,7 @@ void kshell_cmd_write(int argc, char **argv)
         kshell_print("write: %s: %s\n", path, strerror(errno));
 }
 
-// A byte count as "%5lu MiB"; under 1 MiB (/rom often is, and a full
+// A byte count as "%5lu MiB"; under 1 MiB (/bin often is, and a full
 // card's free space) in KiB, rounded up, rather than 0 MiB.
 static void format_size(char *out, size_t size, uint64_t bytes)
 {

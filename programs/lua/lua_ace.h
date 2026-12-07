@@ -19,6 +19,6 @@
 // environment override these, as upstream.
 #define LUA_PATH_DEFAULT \
     "/sd/lib/lua/?.lua;/sd/lib/lua/?/init.lua;" \
-    "/rom/lualib/?.lua;/rom/lualib/?/init.lua;" \
+    "/bin/lualib/?.lua;/bin/lualib/?/init.lua;" \
     "./?.lua;./?/init.lua"
-#define LUA_CPATH_DEFAULT "/sd/lib/lua/?.so;/rom/lualib/?.so;./?.so"
+#define LUA_CPATH_DEFAULT "/sd/lib/lua/?.so;/bin/lualib/?.so;./?.so"

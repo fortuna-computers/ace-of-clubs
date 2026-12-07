@@ -1,4 +1,4 @@
-# Settings (task 7.1): /rom/etc and /sd/etc, the `config` command, Lua's
+# Settings (task 7.1): /bin/etc and /sd/etc, the `config` command, Lua's
 # ace.config_*. Tests use the [bt] section only; the card's own
 # /sd/etc/system.conf is saved first and put back at the end.
 
@@ -6,8 +6,8 @@ $ lua -e 'local f = io.open("/sd/etc/system.conf") if f then io.open("/sd/tmp/bt
 ~ saved|none
 
 # --- the built-in layer
-$ head -n 1 /rom/etc/system.conf
-\# /rom/etc/system.conf: the built-in settings, part of the firmware.
+$ head -n 1 /bin/etc/system.conf
+\# /bin/etc/system.conf: the built-in settings, part of the firmware.
 $ config get bt.none
 ? 1
 

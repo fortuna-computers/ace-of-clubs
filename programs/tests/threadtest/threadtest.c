@@ -574,7 +574,7 @@ static void *print_lines(void *arg)
 static void test_shared_stdout(void)
 {
     // Output to a file in the current directory, so the check doesn't fill
-    // the terminal. Skipped where it can't write (/rom).
+    // the terminal. Skipped where it can't write (/bin).
     FILE *f = freopen("threadtest.out", "w", stdout);
     if (f == NULL) {
         fprintf(stderr, "threadtest: shared stdout not checked (read-only directory)\n");

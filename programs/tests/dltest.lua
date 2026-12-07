@@ -1,16 +1,16 @@
 -- dltest.lua: checks Lua C modules (task 5.1): require of a C module through
 -- the kernel's dlopen, the module calling Lua's API, the kernel and environ.
--- Run: lua /rom/tests/dltest.lua      Prints failures and a summary.
+-- Run: lua /bin/tests/dltest.lua      Prints failures and a summary.
 local passed, failed = 0, 0
 local function check(ok, what)
   if ok then passed = passed + 1
   else failed = failed + 1; print("FAIL: " .. what) end
 end
 
-check(package.cpath == "/sd/lib/lua/?.so;/rom/lualib/?.so;./?.so", "default cpath: " .. package.cpath)
-check(package.path:find("/rom/lualib/?.lua", 1, true) ~= nil, "default path: " .. package.path)
+check(package.cpath == "/sd/lib/lua/?.so;/bin/lualib/?.so;./?.so", "default cpath: " .. package.cpath)
+check(package.path:find("/bin/lualib/?.lua", 1, true) ~= nil, "default path: " .. package.path)
 
-package.cpath = "/rom/tests/?.so"
+package.cpath = "/bin/tests/?.so"
 local ok, luamod = pcall(require, "luamod")
 check(ok, "require luamod: " .. tostring(luamod))
 if ok then
@@ -24,13 +24,13 @@ if ok then
 end
 
 local missing, message = pcall(require, "nothing_here")
-check(not missing and message:find("/rom/tests/nothing_here.so", 1, true) ~= nil,
+check(not missing and message:find("/bin/tests/nothing_here.so", 1, true) ~= nil,
       "require of a missing module names the path: " .. tostring(message))
 
-local f, err = package.loadlib("/rom/tests/hello", "luaopen_hello")
+local f, err = package.loadlib("/bin/tests/hello", "luaopen_hello")
 check(f == nil and err:find("undefined symbol: luaopen_hello", 1, true) ~= nil,
       "loadlib of a program: " .. tostring(err))
-f, err = package.loadlib("/rom/tests/luamod.so", "*")
+f, err = package.loadlib("/bin/tests/luamod.so", "*")
 check(f == true, "loadlib with '*': " .. tostring(err))
 
 print(string.format("dltest.lua: %d passed, %d failed", passed, failed))

@@ -55,12 +55,12 @@ and left there afterwards (for inspection).
 ## What is covered
 
 The numbers are the checks in each file (a `$` line or a Python test
-function); the `/rom/tests` programs run ~200 more checks inside themselves.
+function); the `/bin/tests` programs run ~200 more checks inside themselves.
 
 ### `boot.t`: state after boot (10)
-- init started sh; `PATH=/rom`, `HOME=/sd/home`.
-- The root holds the `/rom` and `/sd` mounts; `/rom/tests` holds exactly the
-  test programs; `/rom` holds the tools, `init`, `sh`, `lua` and `vi`; `which`
+- init started sh; `PATH=/bin`, `HOME=/sd/home`.
+- The root holds the `/bin` and `/sd` mounts; `/bin/tests` holds exactly the
+  test programs; `/bin` holds the tools, `init`, `sh`, `lua` and `vi`; `which`
   finds them.
 - A ROM program runs and gets its `argv[0]`; a ROM text file reads back.
 
@@ -75,7 +75,7 @@ function); the `/rom/tests` programs run ~200 more checks inside themselves.
   a pipeline's status being the last command's, an empty command in a
   pipeline.
 - **Redirections:** `>`, `>>`, `<` (anywhere in the line), a missing file, a
-  missing or doubled file name, a write to `/rom`.
+  missing or doubled file name, a write to `/bin`.
 - **`sh -c`:** `$0`-`$9`, `${10}`, `$#`, `$@`, `$*`, `shift` and `shift N` (and
   too many), a missing command.
 - **Built-ins:** `cd` (absolute, relative, `..`, none = `$HOME`, missing
@@ -91,7 +91,7 @@ function); the `/rom/tests` programs run ~200 more checks inside themselves.
   `&&&`, `NAME=value cmd` (not supported yet).
 
 ### `sbase.t`: the sbase tools (~95)
-Every tool shipped in `/rom` is run at least once, usually with its main
+Every tool shipped in `/bin` is run at least once, usually with its main
 options: `echo`, `printf` (formats, widths, precision), `true`, `false`,
 `cat`, `head`, `tail` (`-n`, `+N`), `wc`, `sort` (`-r`, `-u`, `-n`), `uniq`
 (`-c`, `-d`), `cut` (`-d -f`, `-c`), `tr` (ranges, `-d`, `-s`), `grep`
@@ -107,7 +107,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 ### `fs.t`: file systems (~40)
 - `mkdir -p` through the `/sd` mount point, and `mkdir` of an existing
   mount point.
-- `/rom` is read-only: create, remove, `touch` and `mkdir` refused, reads
+- `/bin` is read-only: create, remove, `touch` and `mkdir` refused, reads
   and `cd` work; `cat` of a directory fails.
 - Paths: `..`, `.`, repeated slashes, relative paths from `/`, `..` past the
   root.
@@ -120,7 +120,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - A 12-level tree (`find`, `du`, `rm -r`), 150 files in one directory.
 
 ### `programs.t`: kernel test programs and processes (~25)
-- `/rom/tests/fdtest`, `pipetest`, `acetest`, `dltest` (also run from
+- `/bin/tests/fdtest`, `pipetest`, `acetest`, `dltest` (also run from
   their own directory) end with "0 failed". Between them they check fds,
   streams, the fd limit, cwd, pipes, `kill()`, `ace_*` calls and `dlopen`.
 - Exit codes the kernel sets: 141 (write to a pipe nobody reads), 134 (bad
@@ -131,7 +131,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   `jobs` listing a running job.
 
 ### `crash.t`: crash isolation (~15)
-- `/rom/tests/crash MODE` for each fault: NULL load and store, call to NULL,
+- `/bin/tests/crash MODE` for each fault: NULL load and store, call to NULL,
   jump into data, illegal instruction, divide by zero, a byte load from ROM
   code (LoadStoreError), `strlen(NULL)` (a fault inside a ROM C function),
   a fault four calls deep. Each gives its exit code (139/132/136/135) and
@@ -140,11 +140,11 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   in a pipeline (first and last), and as a background job (sh's notice).
 - Left out: unaligned access (the S3 does it in hardware, no fault); a fault
   in kernel code still panicking (it restarts the board; checked by hand
-  with `fdtest` in `/rom`); the backtrace lines on the debug console
+  with `fdtest` in `/bin`); the backtrace lines on the debug console
   (checked by hand); faults in a `dlopen`ed module.
 
 ### `threads.t`: threads (7)
-- `/rom/tests/threadtest` ends with "0 failed" (180 checks): create/join and
+- `/bin/tests/threadtest` ends with "0 failed" (180 checks): create/join and
   exit values, `pthread_self`/`equal`, join errors (self, unknown, twice),
   detach before and after the end, the 8-per-process limit (pthreads and
   C11), a mutex counter with 6 threads on both cores, recursive and
@@ -167,7 +167,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   at load (checked by hand).
 
 ### `ipc.t`: message queues (16)
-- `/rom/tests/mqtest` ends with "0 failed" (~75 checks): `mq_open`'s rules
+- `/bin/tests/mqtest` ends with "0 failed" (~75 checks): `mq_open`'s rules
   (ENOENT, O_EXCL, bad and long names, sizes over the caps), default and
   asked sizes, FIFO order, an empty message, full/empty with O_NONBLOCK,
   EMSGSIZE both ways, priority 1 refused, `mq_notify` ENOSYS, read/write
@@ -185,7 +185,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   session.
 
 ### `poll.t`: poll and select (6)
-- `/rom/tests/polltest` ends with "0 failed" (~75 checks): pipes (empty
+- `/bin/tests/polltest` ends with "0 failed" (~75 checks): pipes (empty
   with timeouts 0 and 50 ms, data, `POLLRDNORM`, room under and at 512
   bytes, `POLLHUP` with and without data, `POLLERR`), queues per access
   mode (empty, a message, full), a regular file always ready, `POLLPRI`
@@ -202,7 +202,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   fallback; vi's `poll` (only through `test_vi.py` running vi at all).
 
 ### `config.t`: settings (25)
-- `/rom/etc/system.conf` is there; `config get` of an unset key (exit 1);
+- `/bin/etc/system.conf` is there; `config get` of an unset key (exit 1);
   `config set`/`get`/list with a value holding spaces, `#` and `;`; a
   second key and a replaced value under one `[bt]` header; unset (twice:
   the second is a no-op); a value with a leading space and a bad name
@@ -213,7 +213,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   break refused. Uses the `[bt]` section only; the card's own
   `/sd/etc/system.conf` is saved first and put back at the end.
 - Left out: a set with no card (ENODEV); a file over 16 KB; a key set in
-  `/rom/etc` (it ships with none: the merge order is in the host tests);
+  `/bin/etc` (it ships with none: the merge order is in the host tests);
   a power cut mid-write.
 
 ### `i2c.t`: I2C bus (14)
@@ -228,7 +228,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   two programs on the bus at once.
 
 ### `wifi.t`: Wi-Fi (13)
-- `/rom/tests/wifitest` (58 checks): status fields filled and terminated,
+- `/bin/tests/wifitest` (58 checks): status fields filled and terminated,
   NULL status EINVAL; connect refuses a NULL, empty or 33-byte SSID and a
   7- or 64-byte password (EINVAL); scan (retried while EBUSY) returns
   networks strongest first, channels 1..14; off → OFF, scan ENETDOWN,
@@ -248,11 +248,11 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   results, `io.tmpfile`, `os.remove`, `os.rename`.
 - `os.execute` (exit code), scripts with arguments and `os.exit`, a syntax
   error in a script, reading stdin, `lua -`.
-- `/rom/tests/dltest.lua` (C modules through `require`), `require` of a Lua
+- `/bin/tests/dltest.lua` (C modules through `require`), `require` of a Lua
   file, a missing module.
-- `/rom/tests/syscalls.lua` (55 checks of the `posix` and `ace` modules: fds,
+- `/bin/tests/syscalls.lua` (55 checks of the `posix` and `ace` modules: fds,
   dirs, pipes, spawn/wait/kill, termios, clock, ps, mounts, SD info), the
-  modules in `/rom/lualib`. Not checked: `ace.eject`/`mount`/`format`/`kshell`,
+  modules in `/bin/lualib`. Not checked: `ace.eject`/`mount`/`format`/`kshell`,
   `posix.clock_settime`, `tcsetpgrp`.
 
 ### `gpu.t`: graphics card (2; skipped without the card)

@@ -21,10 +21,10 @@ static void test_empty(void)
 static void test_set_get_replace(void)
 {
     char **env = NULL;
-    assert(proc_env_set(&env, "PATH", "/rom", false) == 0);
-    assert(strcmp(proc_env_get(env, "PATH"), "/rom") == 0);
+    assert(proc_env_set(&env, "PATH", "/bin", false) == 0);
+    assert(strcmp(proc_env_get(env, "PATH"), "/bin") == 0);
     assert(proc_env_set(&env, "PATH", "/sd", false) == 0);   // kept: no overwrite
-    assert(strcmp(proc_env_get(env, "PATH"), "/rom") == 0);
+    assert(strcmp(proc_env_get(env, "PATH"), "/bin") == 0);
     assert(proc_env_set(&env, "PATH", "/sd", true) == 0);
     assert(strcmp(proc_env_get(env, "PATH"), "/sd") == 0);
     assert(proc_env_set(&env, "PA", "x", true) == 0);         // a prefix is another name

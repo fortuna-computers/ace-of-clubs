@@ -1,5 +1,5 @@
 // The loader on top of Espressif's elf_loader: the file is read through the
-// VFS (so /rom and /sd work alike), and every symbol a program names is
+// VFS (so /bin and /sd work alike), and every symbol a program names is
 // looked up in our own table only.
 #include "loader.h"
 

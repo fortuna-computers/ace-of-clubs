@@ -24,7 +24,7 @@ Decisions: DECISIONS "Wi-Fi in the kernel (8.1)", "Wi-Fi settings move to config
 - **Scan** is kill-safe: it starts a non-blocking driver scan under the locks, then waits with no lock held, in 100 ms steps that call the caller's check (`proc_io_check`, which may end a killed process). `WIFI_EVENT_SCAN_DONE` copies up to 32 results (sorted by signal) into `s.scan` and frees the driver's list, whether anyone still waits or not. One scan at a time (EBUSY); `net_wifi_off` ends a waiting scan with ENETDOWN. `ace_wifi_scan` writes straight into the caller's array (`ace_wifi_ap_t` has `net_wifi_ap_t`'s layout, checked by static asserts).
 - **Memory**: 49 KB of internal RAM (240 → 191 KB free at boot, radio on, not connected; logged as `net: internal RAM`). Buffers stay in internal RAM; `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is the fallback if it gets tight.
 - **lwIP clash**: lwIP exports `mem_free`, so `kernel/mem`'s became `mem_release`.
-- **Tests**: `make test` (`test_net_policy`), `/rom/tests/wifitest` (58 checks; manual modes `status`, `scan`, `connect SSID [PASS]`, `on`, `off`, `forget`), `test/board/wifi.t`. Connecting to a real network is tried by hand.
+- **Tests**: `make test` (`test_net_policy`), `/bin/tests/wifitest` (58 checks; manual modes `status`, `scan`, `connect SSID [PASS]`, `on`, `off`, `forget`), `test/board/wifi.t`. Connecting to a real network is tried by hand.
 
 ## Open questions
 

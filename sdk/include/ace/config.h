@@ -1,5 +1,5 @@
 // Ace of Clubs: the system's settings, as section.key = value. Two layers of
-// one INI file: /rom/etc/system.conf (built-in defaults, read-only) and
+// one INI file: /bin/etc/system.conf (built-in defaults, read-only) and
 // /sd/etc/system.conf (the user's); a key set on the SD card counts instead
 // of the built-in one. The files are read on every call, so edits made by
 // hand apply at once.

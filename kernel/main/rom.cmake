@@ -42,6 +42,11 @@ set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lu
 # that draw link the graphics card's client library.
 set(program_sources_gputest "${ACE_FORTUNA_CLIENT}")
 set(program_sources_gfxdemo "${ACE_FORTUNA_CLIENT}")
+# The window manager and its clients link the WM's client library (which
+# brings the card's).
+set(program_sources_wm ${ACE_WM_CLIENT})
+set(program_sources_wmtest ${ACE_WM_CLIENT})
+set(program_sources_wmdemo ${ACE_WM_CLIENT})
 # Extra linker flags per program. Lua exports its C API for C modules.
 set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map)
 set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map")
@@ -76,7 +81,8 @@ function(rom_program name out_var)
                 CFLAGS ${program_cflags} ${program_cflags_${base}}
                 LDFLAGS ${program_ldflags_${base}}
                 DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}}
-                        "${ACE_SDK}/fortuna_client/fortuna_client.h")
+                        "${ACE_SDK}/fortuna_client/fortuna_client.h"
+                        "${ACE_SDK}/wm/wm_proto.h" "${ACE_SDK}/wm/wm_client.h")
     set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
 endfunction()
 

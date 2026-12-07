@@ -77,7 +77,10 @@ mqd_t proc_mq_open(const char *name, int oflag, ...)
 int proc_mq_unlink(const char *name)
 {
     int err = ipc_mq_unlink(name);
-    return err == 0 ? 0 : fail(err);
+    if (err != 0)
+        return fail(err);
+    file_poll_wake();   // a sole holder of a nameless queue sees POLLHUP
+    return 0;
 }
 
 static int check_prio(unsigned prio)

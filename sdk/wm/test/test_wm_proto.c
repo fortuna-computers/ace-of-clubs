@@ -1,0 +1,184 @@
+// Host unit tests for the window manager's messages (wm_proto.c). Run with
+// `make test` in kernel/.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "wm_proto.h"
+
+static uint8_t buf[WM_OUT_MSGSIZE];
+
+// m packed, then unpacked into *out; returns the packed length.
+static int round_trip(const wm_msg *m, wm_msg *out)
+{
+    int n = wm_pack(m, buf, sizeof buf);
+    assert(n > 0);
+    assert(wm_unpack(buf, (size_t)n, out) == 0);
+    assert(out->type == m->type);
+    return n;
+}
+
+static void test_requests_round_trip(void)
+{
+    wm_msg m = { .type = WM_HELLO, .hello = { .version = WM_PROTO_VERSION, .pid = 1234567 } }, o;
+    assert(round_trip(&m, &o) == 6);
+    assert(o.hello.version == WM_PROTO_VERSION && o.hello.pid == 1234567);
+
+    m = (wm_msg){ .type = WM_WINDOW_CREATE, .req = 7,
+                  .create = { .r = { WM_PLACE_AUTO, -5, 300, 200 }, .background = 255,
+                              .flags = WM_WINDOW_MOTION | WM_WINDOW_POPUP } };
+    strcpy(m.create.title, "héllo");
+    assert(round_trip(&m, &o) == 13 + (int)strlen("héllo"));
+    assert(o.req == 7 && o.create.r.x == WM_PLACE_AUTO && o.create.r.y == -5);
+    assert(o.create.r.w == 300 && o.create.r.h == 200 && o.create.background == 255);
+    assert(o.create.flags == 3 && strcmp(o.create.title, "héllo") == 0);
+
+    m = (wm_msg){ .type = WM_WINDOW_CONFIGURE, .id = 65535, .configure = { 1, 2, 3, 4 } };
+    assert(round_trip(&m, &o) == 11);
+    assert(o.id == 65535 && o.configure.x == 1 && o.configure.h == 4);
+
+    m = (wm_msg){ .type = WM_WINDOW_MOTION_SET, .id = 3, .on = true };
+    round_trip(&m, &o);
+    assert(o.id == 3 && o.on);
+
+    m = (wm_msg){ .type = WM_SYNC, .req = 0xBEEF };
+    assert(round_trip(&m, &o) == 3 && o.req == 0xBEEF);
+}
+
+static void test_chunks_round_trip(void)
+{
+    static const uint8_t data[] = { 0x20, 0x05, 0xFF };
+    wm_msg m = { .type = WM_DRAW, .id = 9,
+                 .chunk = { .flags = WM_CHUNK_MORE, .total = 100000, .data = data, .len = 3 } }, o;
+    assert(round_trip(&m, &o) == 8 + 3);
+    assert(o.id == 9 && o.chunk.flags == WM_CHUNK_MORE && o.chunk.total == 100000);
+    assert(o.chunk.len == 3 && memcmp(o.chunk.data, data, 3) == 0);
+
+    m.chunk.flags = WM_CHUNK_CONT;   // the last continuation: no total
+    assert(round_trip(&m, &o) == 4 + 3);
+    assert(o.chunk.total == 0 && o.chunk.len == 3);
+
+    m = (wm_msg){ .type = WM_UPLOAD, .req = 2, .id = 1023,
+                  .chunk = { .total = 3, .data = data, .len = 3 } };
+    assert(round_trip(&m, &o) == 10 + 3);
+    assert(o.req == 2 && o.id == 1023 && o.chunk.total == 3);
+
+    // A full message of data fits exactly.
+    static uint8_t big[WM_DRAW_FIRST_DATA];
+    m = (wm_msg){ .type = WM_DRAW, .id = 1, .chunk = { .total = sizeof big, .data = big, .len = sizeof big } };
+    assert(wm_pack(&m, buf, sizeof buf) == WM_OUT_MSGSIZE);
+    m.chunk.len++;
+    assert(wm_pack(&m, buf, sizeof buf) == -1);
+}
+
+static void test_events_round_trip(void)
+{
+    wm_msg m = { .type = WM_WELCOME, .welcome = { 1, 640, 480, 32 } }, o;
+    assert(round_trip(&m, &o) == 7);
+    assert(o.welcome.width == 640 && o.welcome.height == 480 && o.welcome.max_windows == 32);
+
+    m = (wm_msg){ .type = WM_REPLY, .req = 5, .reply = { .status = -1, .value = 1023 } };
+    round_trip(&m, &o);
+    assert(o.req == 5 && o.reply.status == -1 && o.reply.value == 1023);
+
+    m = (wm_msg){ .type = WM_ERROR, .id = 4, .error = { .err = 1, .msg_type = WM_DRAW } };
+    round_trip(&m, &o);
+    assert(o.id == 4 && o.error.err == 1 && o.error.msg_type == WM_DRAW);
+
+    m = (wm_msg){ .type = WM_LOST };
+    assert(round_trip(&m, &o) == 1);
+
+    m = (wm_msg){ .type = WM_LIST_WINDOW, .id = 2,
+                  .list_window = { .owner = 77, .r = { -1, 2, 3, 4 }, .flags = WM_LIST_FOCUSED } };
+    memset(m.list_window.title, 'a', WM_LIST_TITLE_MAX);
+    assert(round_trip(&m, &o) <= WM_IN_MSGSIZE);
+    assert(o.list_window.owner == 77 && o.list_window.r.x == -1 && strlen(o.list_window.title) == 40);
+
+    m = (wm_msg){ .type = WM_LIST_CLIENT,
+                  .list_client = { 99, 2, 1, 3, 1000, 70000, 5 } };
+    round_trip(&m, &o);
+    assert(o.list_client.pid == 99 && o.list_client.windows == 2 && o.list_client.fonts == 1);
+    assert(o.list_client.in_fill == 3 && o.list_client.images == 1000);
+    assert(o.list_client.merged == 70000 && o.list_client.dropped == 5);
+}
+
+static void test_bad_messages(void)
+{
+    wm_msg m = { .type = WM_WINDOW_TITLE, .id = 1 }, o;
+    memset(m.title, 'x', WM_TITLE_MAX);
+    assert(wm_pack(&m, buf, sizeof buf) == 3 + WM_TITLE_MAX);
+    buf[3 + WM_TITLE_MAX] = 'x';   // one byte too many
+    assert(wm_unpack(buf, 3 + WM_TITLE_MAX + 1, &o) == -1);
+
+    m = (wm_msg){ .type = WM_SYNC, .req = 1 };
+    int n = wm_pack(&m, buf, sizeof buf);
+    assert(wm_unpack(buf, (size_t)n - 1, &o) == -1);   // short
+    assert(wm_unpack(buf, (size_t)n + 1, &o) == -1);   // long
+    assert(wm_pack(&m, buf, 2) == -1);                 // no room
+
+    uint8_t unknown[] = { 0x55, 0 };
+    assert(wm_unpack(unknown, 2, &o) == -1);
+    assert(wm_unpack(unknown, 0, &o) == -1);
+    m = (wm_msg){ .type = 0x55 };
+    assert(wm_pack(&m, buf, sizeof buf) == -1);
+    assert(strcmp(wm_msg_name(WM_DRAW), "DRAW") == 0 && strcmp(wm_msg_name(0x55), "?") == 0);
+
+    m = (wm_msg){ .type = WM_CARD_EVENT, .card = { .bytes = buf, .len = 0 } };
+    assert(wm_pack(&m, buf, sizeof buf) == -1);
+}
+
+// Encoded card events read back the same through the card's parser.
+static void check_card(const FcEvent *ev)
+{
+    uint8_t raw[FC_EVENT_MAX_SIZE];
+    int n = wm_card_encode(ev, raw);
+    assert(n > 0);
+    FcParser p;
+    fc_parser_init(&p);
+    FcEvent got;
+    for (int i = 0; i < n; i++)
+        assert(fc_parser_feed(&p, raw[i], &got) == (i == n - 1));
+    assert(got.type == ev->type && got.pressed == ev->pressed && got.modifiers == ev->modifiers);
+    assert(got.window == ev->window);
+    assert(memcmp(&got.key, &ev->key, sizeof ev->key) == 0 || ev->type != FC_EV_KEYBOARD);
+}
+
+static void test_card_events(void)
+{
+    FcEvent ev = { .type = FC_EV_KEYBOARD, .pressed = true, .modifiers = 3, .window = 300,
+                   .key = { .hid = 4, .ch = 0x20AC } };   // €
+    check_card(&ev);
+    ev.key.ch = 0;
+    check_card(&ev);
+
+    ev = (FcEvent){ .type = FC_EV_MOUSE_MOTION, .window = 5, .part = FC_PART_CLIENT,
+                    .mouse_motion = { -3, 400, -20, 7, 1 } };
+    uint8_t raw[FC_EVENT_MAX_SIZE];
+    assert(wm_card_encode(&ev, raw) == 14);
+    FcParser p;
+    fc_parser_init(&p);
+    FcEvent got;
+    for (int i = 0; i < 14; i++)
+        fc_parser_feed(&p, raw[i], &got);
+    assert(got.mouse_motion.x == -3 && got.mouse_motion.y == 400 && got.mouse_motion.dx == -20);
+    assert(got.mouse_motion.dy == 7 && got.mouse_motion.buttons == 1);
+
+    ev = (FcEvent){ .type = FC_EV_MOUSE_BUTTON, .pressed = true, .window = 5,
+                    .mouse_button = { FC_BUTTON_RIGHT, 10, -10 } };
+    assert(wm_card_encode(&ev, raw) == 10);
+    ev = (FcEvent){ .type = FC_EV_EXPOSE, .window = 5, .expose = { 1, 2, 3, 4, 0 } };
+    assert(wm_card_encode(&ev, raw) == 14);
+    ev = (FcEvent){ .type = FC_EV_ECHO };
+    assert(wm_card_encode(&ev, raw) == -1);
+}
+
+int main(void)
+{
+    test_requests_round_trip();
+    test_chunks_round_trip();
+    test_events_round_trip();
+    test_bad_messages();
+    test_card_events();
+    printf("test_wm_proto: all passed\n");
+    return 0;
+}

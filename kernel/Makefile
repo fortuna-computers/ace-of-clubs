@@ -242,6 +242,13 @@ test:
 	cc $(HOST_CFLAGS) -I net -o $(HOST_BUILD)/test_net_tls_err \
 	    net/test/test_net_tls_err.c net/net_tls_err.c
 	$(HOST_BUILD)/test_net_tls_err
+	cc $(HOST_CFLAGS) -std=c2x -I ../sdk/wm -I ../sdk/fortuna_client -o $(HOST_BUILD)/test_wm_proto \
+	    ../sdk/wm/test/test_wm_proto.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
+	$(HOST_BUILD)/test_wm_proto
+	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client -o $(HOST_BUILD)/test_wm_parts \
+	    ../programs/wm/test/test_wm_parts.c ../programs/wm/wm_alloc.c ../programs/wm/wm_batch.c \
+	    ../programs/wm/wm_route.c
+	$(HOST_BUILD)/test_wm_parts
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

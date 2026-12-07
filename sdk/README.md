@@ -91,6 +91,18 @@ ABI.
 Samples: `programs/tests/gfxdemo/` (drawing, events, frame pacing) and
 `programs/tests/gputest/`.
 
+## GUI programs
+
+Programs with windows don't open the card: they are clients of the window
+manager (`/sys/wm`, started with `wm &`), which owns the card in GUI mode,
+draws frames and gives each program its own windows' events. The client
+library is `<wm_client.h>` (in `wm/`): `wm_connect`, `wm_window_create`,
+`wm_draw` (the same `fc_*` command bytes, for one window's client part),
+`wm_event_next`. Build with `$(ACE_WM_CLIENT)` in the make rule's
+prerequisites, or `SOURCES app.c ${ACE_WM_CLIENT}` with CMake (it brings the
+card's library too). The full interface, protocol and rules are in
+`doc/wm.md`; samples: `programs/tests/wmdemo/` and `programs/tests/wmtest/`.
+
 ## What a program is
 
 - Standard C (C23 by default), newlib's headers plus `include/`: `<ace.h>`

@@ -1,0 +1,518 @@
+// wm: the window manager (task 9.0.3; wm.h, doc/wm.md).
+//
+//   wm [-v]     run: take the graphics card in GUI mode and serve clients on
+//               /wm until killed or Ctrl+Alt+Backspace (start it with `wm &`);
+//               -v logs every message
+//   wm list     print the running WM's clients and windows
+//
+// This file: the card (open, GUI mode, writes, events), the main loop, and
+// what each card event means for the clients.
+#include "wm.h"
+
+#include <ace/gpu.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "wm_client.h"
+
+#define INFO_WAIT_MS 200          // an upload's info query
+#define START_WAIT_MS 1000        // the first one, after the switch to GUI mode
+#define SYNCS_MAX 256
+
+bool wm_verbose;
+wm_screen_info wm_screen_now;
+
+static int gpu = -1;
+static mqd_t hello_q = -1;
+static FcParser parser;
+static bool quit;
+static unsigned card_errors;
+
+// The last info event, and how many have come.
+static FcInfo card_info;
+static unsigned infos;
+
+static wm_grab grab;
+static bool grab_motion;          // every window's motion on, for the grab
+static uint8_t swallowed;         // buttons whose release is kept (a press that closed popups)
+static wm_keys keys;
+
+// SYNCs waiting for their echo, oldest first: echoes come back in order.
+static struct {
+    uint32_t serial;
+    uint16_t req;
+    uint8_t tag;
+} syncs[SYNCS_MAX];
+static int sync_head, sync_count;
+static uint8_t sync_tag;
+
+static void handle_event(const FcEvent *ev);
+
+// ---- Logs and time ------------------------------------------------------
+
+static void vlog(const char *fmt, va_list ap)
+{
+    fputs("wm: ", stderr);
+    vfprintf(stderr, fmt, ap);
+    fputc('\n', stderr);
+}
+
+void wm_log(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vlog(fmt, ap);
+    va_end(ap);
+}
+
+void wm_debug(const char *fmt, ...)
+{
+    if (!wm_verbose)
+        return;
+    va_list ap;
+    va_start(ap, fmt);
+    vlog(fmt, ap);
+    va_end(ap);
+}
+
+long wm_now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long)t.tv_sec * 1000L + t.tv_nsec / 1000000L;
+}
+
+// ---- The card -----------------------------------------------------------
+
+void wm_cmd_add(wm_cmd *c, int k)
+{
+    if (k < 0) {   // a programming error: the buffers are sized for their commands
+        wm_log("command buffer full");
+        exit(3);
+    }
+    c->n += (size_t)k;
+}
+
+int wm_card_write(const void *buf, size_t n)
+{
+    if (n == 0)
+        return 0;
+    if (write(gpu, buf, n) != (ssize_t)n) {
+        wm_log("card write of %zu bytes failed: %s", n, strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
+void wm_cmd_flush(wm_cmd *c)
+{
+    wm_card_write(c->b, c->n);
+    c->n = 0;
+}
+
+// Handle the card's events waiting now.
+static void read_events(void)
+{
+    uint8_t buf[512];
+    ssize_t n = read(gpu, buf, sizeof buf);
+    for (ssize_t i = 0; i < n; i++) {
+        FcEvent ev;
+        if (fc_parser_feed(&parser, buf[i], &ev))
+            handle_event(&ev);
+    }
+}
+
+// An info query, waiting up to ms for the answer and handling the events
+// that come meanwhile. false: no answer.
+static bool query_info(int ms)
+{
+    unsigned before = infos;
+    wm_cmd c = { 0 };
+    WM_CMD(c, fc_info);
+    wm_cmd_flush(&c);
+    long end = wm_now_ms() + ms;
+    while (infos == before) {
+        long left = end - wm_now_ms();
+        if (left <= 0)
+            return false;
+        struct pollfd p = { .fd = gpu, .events = POLLIN };
+        if (poll(&p, 1, (int)left) == 1)
+            read_events();
+    }
+    return true;
+}
+
+long wm_card_largest_free(void)
+{
+    return query_info(INFO_WAIT_MS) ? (long)card_info.largest_free_block : -1;
+}
+
+void wm_sync_request(client_t *c, uint16_t req)
+{
+    if (sync_count == SYNCS_MAX) {
+        wm_msg m = { .type = WM_REPLY, .req = req, .reply = { .status = EBUSY } };
+        cli_send(c, &m);
+        return;
+    }
+    uint8_t tag = sync_tag++;
+    syncs[(sync_head + sync_count++) % SYNCS_MAX] = (typeof(syncs[0])){ c->serial, req, tag };
+    wm_cmd cmd = { 0 };
+    WM_CMD(cmd, fc_echo, tag);
+    wm_cmd_flush(&cmd);
+}
+
+static void echoed(uint8_t tag)
+{
+    if (sync_count == 0)
+        return;   // not ours (the kernel's own echo when the card was opened)
+    if (syncs[sync_head].tag != tag) {
+        wm_log("echo %u, but SYNC %u waits", tag, syncs[sync_head].tag);
+        return;
+    }
+    client_t *c = cli_by_serial(syncs[sync_head].serial);
+    wm_msg m = { .type = WM_REPLY, .req = syncs[sync_head].req };
+    sync_head = (sync_head + 1) % SYNCS_MAX;
+    sync_count--;
+    cli_send(c, &m);
+}
+
+static void screen_from_info(void)
+{
+    static const uint16_t sizes[][2] = {
+        { 640, 480 }, { 640, 240 }, { 320, 240 }, { 848, 480 }, { 848, 240 }, { 424, 240 },
+    };
+    unsigned r = card_info.resolution < 6 ? card_info.resolution : 0;
+    wm_screen_now = (wm_screen_info){ sizes[r][0], sizes[r][1], card_info.max_windows };
+}
+
+// ---- Events from the card ---------------------------------------------------
+
+void wm_window_gone(uint16_t id)
+{
+    if (wm_grab_window_gone(&grab, id) && grab_motion) {
+        grab_motion = false;
+        wins_motion_all(false);
+    }
+}
+
+// kshell put the card in terminal mode, which emptied its windows and slots.
+static void recover(void)
+{
+    wm_log("the card left GUI mode (kshell?): recreating %d windows", win_count(NULL));
+    grab = (wm_grab){ 0 };
+    grab_motion = false;
+    swallowed = 0;
+    wins_recreate();
+    clis_lost();
+}
+
+static client_t *owner_of(uint16_t window)
+{
+    win_t *w = window != 0 ? win_find(window) : NULL;
+    return w != NULL ? w->owner : NULL;
+}
+
+static void keyboard(const FcEvent *ev)
+{
+    switch (wm_keys_filter(&keys, ev)) {
+    case WM_KEY_QUIT:
+        wm_log("Ctrl+Alt+Backspace: quitting");
+        quit = true;
+        break;
+    case WM_KEY_DISCONNECT: {
+        client_t *c = owner_of(wm_focus);
+        if (c != NULL) {
+            wm_log("client %d closed by Ctrl+Alt+W", c->pid);
+            cli_disconnect(c, "Ctrl+Alt+W");
+        }
+        break;
+    }
+    case WM_KEY_SWALLOW:
+        break;
+    case WM_KEY_FORWARD:
+        cli_card_event(owner_of(ev->window), ev);
+        break;
+    }
+}
+
+// A press outside a client's open popups: POPUP_OUTSIDE for each of them.
+// Returns whether any client got one (the press then goes nowhere).
+static bool popups_outside(const FcEvent *ev)
+{
+    win_t *pressed = win_find(ev->window);
+    bool any = false;
+    for (int i = 0; i < WM_CLIENTS_MAX; i++) {
+        client_t *c = &wm_clients[i];
+        if (!c->used || (pressed != NULL && pressed->popup && pressed->owner == c))
+            continue;
+        for (int j = 0; j < WM_WINDOWS_MAX; j++) {
+            win_t *w = &wm_windows[j];
+            if (w->used && w->popup && w->owner == c) {
+                wm_msg m = { .type = WM_POPUP_OUTSIDE, .id = w->id };
+                cli_send(c, &m);
+                any = true;
+            }
+        }
+    }
+    return any;
+}
+
+static void mouse(const FcEvent *ev)
+{
+    if (ev->type == FC_EV_MOUSE_BUTTON && ev->mouse_button.button <= FC_BUTTON_MIDDLE) {
+        uint8_t bit = (uint8_t)(1 << ev->mouse_button.button);
+        if (!ev->pressed && (swallowed & bit)) {
+            swallowed &= (uint8_t)~bit;
+            return;
+        }
+        if (ev->pressed) {
+            win_t *w = win_find(ev->window);
+            if (w != NULL && w->popup)
+                win_raised(w->id);   // the card raises a pressed popup, without focus
+            if (!grab.active && popups_outside(ev)) {
+                swallowed |= bit;
+                return;
+            }
+        }
+    }
+    FcEvent out;
+    int r = wm_grab_route(&grab, ev, win_origin, NULL, &out);
+    if (r & WM_ROUTE_STARTED) {
+        win_t *w = win_find(out.window);
+        if (w != NULL && w->motion) {
+            grab_motion = true;
+            wins_motion_all(true);
+        }
+    }
+    if (r & WM_ROUTE_DELIVER) {
+        client_t *c = owner_of(out.window);
+        if (out.type == FC_EV_MOUSE_MOTION)
+            cli_motion(c, &out);
+        else
+            cli_card_event(c, &out);
+    }
+    if ((r & WM_ROUTE_ENDED) && grab_motion) {
+        grab_motion = false;
+        wins_motion_all(false);
+    }
+}
+
+static wm_rect rect_of(int16_t x, int16_t y, uint16_t w, uint16_t h)
+{
+    return (wm_rect){ x, y, w, h };
+}
+
+static void handle_event(const FcEvent *ev)
+{
+    switch (ev->type) {
+    case FC_EV_KEYBOARD:
+        keyboard(ev);
+        break;
+    case FC_EV_MOUSE_BUTTON:
+    case FC_EV_MOUSE_MOTION:
+        mouse(ev);
+        break;
+    case FC_EV_EXPOSE:
+        if (ev->part == FC_PART_CLIENT)
+            cli_card_event(owner_of(ev->window), ev);
+        else if (ev->expose.count == 0)
+            win_frame_exposed(ev->window);
+        break;
+    case FC_EV_CONFIGURED:
+        win_configured(ev->window, rect_of(ev->configured.x, ev->configured.y,
+                                           ev->configured.w, ev->configured.h));
+        break;
+    case FC_EV_RESIZE_REQUESTED:
+        win_resize_requested(ev->window, rect_of(ev->resize_requested.x, ev->resize_requested.y,
+                                                 ev->resize_requested.w, ev->resize_requested.h));
+        break;
+    case FC_EV_FRAME_BUTTON:
+        win_frame_button(ev);
+        break;
+    case FC_EV_FOCUS_CHANGED:
+        win_focus_changed(ev->window, ev->focus_changed.previous);
+        break;
+    case FC_EV_ECHO:
+        echoed(ev->echo);
+        break;
+    case FC_EV_INFO:
+        card_info = ev->info;
+        infos++;
+        if (ev->info.mode != FC_MODE_GUI && gpu >= 0 && wm_screen_now.max_windows != 0)
+            recover();
+        break;
+    case FC_EV_ERROR:
+        card_errors++;
+        wm_log("card event stream out of sync (byte 0x%02X; %u so far)", ev->error_byte,
+               card_errors);
+        break;
+    }
+}
+
+// ---- Start, loop, end ----------------------------------------------------
+
+static int start(void)
+{
+    struct mq_attr a = { .mq_maxmsg = WM_HELLO_MAXMSG, .mq_msgsize = WM_HELLO_MSGSIZE };
+    hello_q = mq_open(WM_QUEUE, O_CREAT | O_EXCL | O_RDONLY | O_NONBLOCK, 0600, &a);
+    if (hello_q < 0) {
+        if (errno == EEXIST)
+            wm_log("another window manager is running (" WM_QUEUE " exists)");
+        else
+            wm_log(WM_QUEUE ": %s", strerror(errno));
+        return -1;
+    }
+    gpu = ace_gpu_open(ACE_GPU_EVENTS);
+    if (gpu < 0) {
+        if (errno == EBUSY)
+            wm_log("the graphics card is busy: another program reads its events");
+        else
+            wm_log("no graphics card: %s", strerror(errno));
+        return -1;
+    }
+    fcntl(gpu, F_SETFL, O_NONBLOCK);
+    fc_parser_init(&parser);
+    wm_cmd c = { 0 };
+    wins_setup(&c);
+    wm_cmd_flush(&c);
+    // Asked again when unanswered: a stream out of step (seen once, early
+    // after boot) loses the answer, and the next event start puts it back.
+    bool answered = false;
+    for (int i = 0; i < 3 && !answered; i++)
+        answered = query_info(START_WAIT_MS);
+    if (!answered) {
+        wm_log("the graphics card doesn't answer its info query");
+        return -1;
+    }
+    if (card_info.max_windows == 0 || card_info.mode != FC_MODE_GUI) {
+        wm_log("the graphics card has no GUI mode");
+        return -1;
+    }
+    screen_from_info();
+    wm_log("running: %ux%u, up to %u windows", wm_screen_now.width, wm_screen_now.height,
+           wm_screen_now.max_windows);
+    return 0;
+}
+
+static void take_hellos(void)
+{
+    uint8_t buf[WM_HELLO_MSGSIZE];
+    ssize_t n;
+    while ((n = mq_receive(hello_q, (char *)buf, sizeof buf, NULL)) >= 0) {
+        wm_msg m;
+        if (wm_unpack(buf, (size_t)n, &m) != 0 || m.type != WM_HELLO)
+            wm_log("a bad message on " WM_QUEUE " dropped");
+        else
+            cli_hello(&m);
+    }
+}
+
+static void loop(void)
+{
+    while (!quit) {
+        struct pollfd fds[2 + 2 * WM_CLIENTS_MAX];
+        client_t *who[2 + 2 * WM_CLIENTS_MAX];
+        uint32_t serial[2 + 2 * WM_CLIENTS_MAX];
+        nfds_t n = 0;
+        fds[n++] = (struct pollfd){ .fd = gpu, .events = POLLIN };
+        fds[n++] = (struct pollfd){ .fd = hello_q, .events = POLLIN };
+        for (int i = 0; i < WM_CLIENTS_MAX; i++) {
+            client_t *c = &wm_clients[i];
+            if (!c->used)
+                continue;
+            who[n] = c;
+            serial[n] = c->serial;
+            fds[n++] = (struct pollfd){ .fd = c->out, .events = POLLIN };
+            who[n] = c;
+            serial[n] = c->serial;
+            fds[n++] = (struct pollfd){ .fd = c->in, .events = c->bl_count > 0 ? POLLOUT : 0 };
+        }
+        if (poll(fds, n, clis_timeout()) < 0 && errno != EINTR) {
+            wm_log("poll: %s", strerror(errno));
+            return;
+        }
+        if (fds[0].revents & POLLIN)
+            read_events();
+        if (fds[1].revents & POLLIN)
+            take_hellos();
+        for (nfds_t i = 2; i < n && !quit; i++) {
+            client_t *c = who[i];
+            if (!c->used || c->serial != serial[i])
+                continue;   // gone during this round
+            short got = fds[i].revents;
+            bool is_out = (i % 2) == 0;
+            if (is_out && (got & POLLIN))
+                cli_receive(c);   // one message per client per round: fairness
+            else if (got & POLLHUP)
+                cli_disconnect(c, "it closed its queues");
+        }
+        clis_service();
+    }
+}
+
+static int run(void)
+{
+    if (start() < 0) {
+        if (gpu >= 0)
+            close(gpu);
+        if (hello_q >= 0) {
+            mq_close(hello_q);
+            mq_unlink(WM_QUEUE);
+        }
+        return 1;
+    }
+    loop();
+    clis_disconnect_all("the window manager quit");
+    mq_close(hello_q);
+    mq_unlink(WM_QUEUE);
+    close(gpu);   // the last gpu fd: the card goes back to terminal mode
+    return 0;
+}
+
+// ---- wm list -----------------------------------------------------------------
+
+static int list(void)
+{
+    if (wm_connect() < 0) {
+        fprintf(stderr, "wm: can't reach the window manager: %s\n", strerror(errno));
+        return 1;
+    }
+    static wm_client_info c[WM_CLIENTS_MAX];
+    static wm_window_info w[WM_WINDOWS_MAX];
+    int nc, nw;
+    if (wm_list(c, WM_CLIENTS_MAX, &nc, w, WM_WINDOWS_MAX, &nw) < 0) {
+        fprintf(stderr, "wm: list: %s\n", strerror(errno));
+        wm_disconnect();
+        return 1;
+    }
+    for (int i = 0; i < nc && i < WM_CLIENTS_MAX; i++)
+        printf("client %d%s: %d windows, %d images, %d fonts, .in %d, merged %u, dropped %u\n",
+               c[i].pid, c[i].self ? " (this wm list)" : "", c[i].windows, c[i].images,
+               c[i].fonts, c[i].in_fill, c[i].merged, c[i].dropped);
+    for (int i = 0; i < nw && i < WM_WINDOWS_MAX; i++)
+        printf("window %d: client %d, %d,%d %ux%u%s%s%s \"%s\"\n", w[i].id, w[i].owner,
+               w[i].r.x, w[i].r.y, w[i].r.w, w[i].r.h, w[i].popup ? ", popup" : "",
+               w[i].focused ? ", focused" : "", w[i].motion ? ", motion" : "", w[i].title);
+    wm_disconnect();
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2 && strcmp(argv[1], "list") == 0)
+        return list();
+    if (argc == 2 && strcmp(argv[1], "-v") == 0)
+        wm_verbose = true;
+    else if (argc != 1) {
+        fprintf(stderr, "usage: wm [-v] | wm list\n");
+        return 2;
+    }
+    return run();
+}

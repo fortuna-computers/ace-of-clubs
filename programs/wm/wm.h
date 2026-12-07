@@ -1,0 +1,152 @@
+// The window manager (task 9.0.3): the only program that opens the
+// graphics card in GUI mode. Clients (GUI programs, through sdk/wm's
+// library) ask it for windows and slots, send it their drawing, and get
+// their windows' events from it. doc/wm.md is the client interface;
+// .claude/modules/apps/gui.md the design.
+//
+// wm.c: the card, the main loop, events from the card. wm_clients.c:
+// connections, requests, sending to clients, cleanup. wm_windows.c: the
+// window table, frames and the card's window commands. The plain-C rules
+// (wm_alloc, wm_batch, wm_route) are host-tested.
+#pragma once
+
+#include <mqueue.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "fortuna_client.h"
+#include "wm_alloc.h"
+#include "wm_batch.h"
+#include "wm_proto.h"
+#include "wm_route.h"
+
+#define WM_CLIENTS_MAX 15        // 2 queues each, of 32 in the system
+#define WM_WINDOWS_MAX 64        // the card's table is smaller (max_windows)
+#define WM_BACKLOG 64            // messages a client's full .in waits for
+#define WM_HUNG_MS 2000          // .in full this long: the client is hung
+#define WM_IMAGE_SLOTS 1024
+#define WM_FONT_FIRST 8
+#define WM_FONT_SLOTS 8
+
+typedef struct client client_t;
+
+typedef struct {
+    bool used;
+    uint16_t id;
+    client_t *owner;
+    wm_rect outer;               // the card's rectangle, frame included
+    FcInsets insets;
+    bool popup, motion;
+    uint8_t background;
+    uint32_t stamp;              // raise order (stacking after kshell)
+    char title[WM_TITLE_MAX + 1];
+} win_t;
+
+struct client {
+    bool used;
+    uint8_t num;                 // 1-15: slot owner number
+    int pid;
+    mqd_t out, in;
+    wm_batch batch;
+    wm_motion_hold motion;
+    // Messages waiting for room in a full .in, oldest first.
+    uint8_t backlog[WM_BACKLOG][WM_IN_MSGSIZE];
+    uint8_t backlog_len[WM_BACKLOG];
+    int bl_head, bl_count;
+    long full_since;             // ms when .in filled up; 0: not full
+    uint32_t dropped;
+    uint32_t serial;             // tells a reused table entry apart
+};
+
+typedef struct {
+    uint16_t width, height;
+    uint8_t max_windows;         // the card's, root included
+} wm_screen_info;
+
+// ---- wm.c --------------------------------------------------------------
+extern bool wm_verbose;
+extern wm_screen_info wm_screen_now;
+
+void wm_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void wm_debug(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // -v only
+long wm_now_ms(void);
+
+// Card commands, built in a buffer and written whole.
+typedef struct {
+    uint8_t b[1024];
+    size_t n;
+} wm_cmd;
+
+void wm_cmd_add(wm_cmd *c, int k);
+#define WM_CMD(c, fn, ...) wm_cmd_add(&(c), (fn)((c).b + (c).n, sizeof (c).b - (c).n __VA_OPT__(,) __VA_ARGS__))
+
+// Write n bytes to the card in one write (whole). 0, or -1 (logged).
+int wm_card_write(const void *buf, size_t n);
+void wm_cmd_flush(wm_cmd *c);
+
+// SYNC: an echo to the card; the REPLY goes out when it comes back.
+void wm_sync_request(client_t *c, uint16_t req);
+
+// The card's largest free block, by an info query (waits up to 200 ms,
+// handling the events that come meanwhile). -1: no answer.
+long wm_card_largest_free(void);
+
+// A window is gone: a pointer grab on it ends.
+void wm_window_gone(uint16_t id);
+
+// ---- wm_clients.c ------------------------------------------------------
+extern client_t wm_clients[WM_CLIENTS_MAX];
+extern wm_slots wm_images, wm_fonts;
+
+void cli_hello(const wm_msg *m);
+// Handle one message waiting on c's .out. false: c is gone (cleaned up).
+bool cli_receive(client_t *c);
+// Send an event or reply to c, never blocking (backlog, hung timer).
+void cli_send(client_t *c, const wm_msg *m);
+// A mouse motion for c, merged while c is behind.
+void cli_motion(client_t *c, const FcEvent *ev);
+// Card event for c (keyboard, mouse, Expose).
+void cli_card_event(client_t *c, const FcEvent *ev);
+// Flush backlogs and held motions where there's room; disconnect hung clients.
+void clis_service(void);
+// ms until the nearest hung deadline or motion recheck; -1: none.
+int clis_timeout(void);
+void cli_disconnect(client_t *c, const char *why);
+void clis_disconnect_all(const char *why);
+client_t *cli_by_serial(uint32_t serial);
+// After the card lost its slots (kshell): LOST to everyone.
+void clis_lost(void);
+
+// ---- wm_windows.c ------------------------------------------------------
+extern win_t wm_windows[WM_WINDOWS_MAX];
+extern uint16_t wm_focus;        // the focused window (0: the root)
+
+// Put the card in GUI mode with the WM's settings (root color, zones).
+void wins_setup(wm_cmd *c);
+win_t *win_find(uint16_t id);
+// WINDOW_CREATE: the new window's id, or a negative errno.
+int win_create(client_t *owner, const wm_msg *m);
+// After the create's REPLY: GEOMETRY, when the geometry is known already
+// (otherwise it follows the card's FC_EV_CONFIGURED).
+void win_announce(win_t *w);
+void win_destroy(win_t *w);
+// The client part on screen.
+wm_rect win_client(const win_t *w);
+void win_configure(win_t *w, wm_rect client);
+void win_set_title(win_t *w, const char *title);
+void win_set_motion(win_t *w, bool on);
+int win_count(const client_t *owner);
+// Card events about windows.
+void win_configured(uint16_t id, wm_rect outer);
+void win_resize_requested(uint16_t id, wm_rect outer);
+void win_frame_button(const FcEvent *ev);
+void win_focus_changed(uint16_t now, uint16_t previous);
+void win_frame_exposed(uint16_t id);
+void win_raised(uint16_t id);
+// The grab's motion: on for every window, or each back to its own flag.
+void wins_motion_all(bool on);
+// kshell emptied the card: GUI mode again, every window as it was.
+void wins_recreate(void);
+// wm_origin_fn for wm_grab_route.
+bool win_origin(void *ctx, uint16_t window, FcPart part, int *x, int *y);

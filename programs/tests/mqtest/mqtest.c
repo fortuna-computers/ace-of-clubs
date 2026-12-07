@@ -6,12 +6,15 @@
 // mqtest child NAME: receives "ping" on NAME, answers "pong" on NAME-reply.
 // mqtest stdin: reads one message from fd 0 (a queue) and exits with its length.
 // mqtest crash NAME: creates NAME and faults while holding it.
+// mqtest hold NAME MS: sends "r" on NAME, holds it MS milliseconds, exits.
 // mqtest fill: opens queues until ENOSPC (exit 0), through children when
 // its fds run out.
 #include <errno.h>
 #include <fcntl.h>
 #include <mqueue.h>
+#include <poll.h>
 #include <pthread.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -336,8 +339,77 @@ static void test_thread_wakes_receiver(void)
     mq_close(q);
 }
 
+static long now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000L + t.tv_nsec / 1000000L;
+}
+
+// What poll says about q's POLLHUP, waiting up to ms; *took: how long.
+static bool hup_within(mqd_t q, int ms, long *took)
+{
+    struct pollfd p = { .fd = q, .events = POLLIN };
+    long start = now_ms();
+    int n = poll(&p, 1, ms);
+    *took = now_ms() - start;
+    return n == 1 && (p.revents & POLLHUP);
+}
+
+// POLLHUP: the caller holds the queue alone and it has no name.
+static void test_pollhup(void)
+{
+    long took;
+    mqd_t q = mq_open("/mqtest-hup", O_CREAT | O_EXCL | O_RDONLY, 0666, NULL);
+    CHECK(q >= 0);
+    CHECK(!hup_within(q, 0, &took));   // alone, but named: a server's queue
+
+    // The other side closes by exiting: a poll already waiting is woken.
+    char *argv[] = { "mqtest", "hold", "/mqtest-hup", "300", NULL };
+    int pid = spawn(argv, NULL);
+    CHECK(pid > 0);
+    char buf[1024];
+    CHECK(mq_receive(q, buf, sizeof buf, NULL) == 1);
+    CHECK(mq_unlink("/mqtest-hup") == 0);
+    CHECK(!hup_within(q, 0, &took));   // nameless, but two holders
+    CHECK(hup_within(q, 2000, &took) && took < 300 + 100);
+    CHECK(wait_code(pid) == 0);
+    mq_close(q);
+
+    // The other side is killed: POLLHUP within 100 ms.
+    q = mq_open("/mqtest-hup", O_CREAT | O_EXCL | O_RDONLY, 0666, NULL);
+    char *argv2[] = { "mqtest", "hold", "/mqtest-hup", "10000", NULL };
+    pid = spawn(argv2, NULL);
+    CHECK(pid > 0);
+    CHECK(mq_receive(q, buf, sizeof buf, NULL) == 1);
+    CHECK(mq_unlink("/mqtest-hup") == 0);
+    CHECK(kill(pid, SIGTERM) == 0);
+    CHECK(hup_within(q, 2000, &took) && took < 100);
+    int status;
+    CHECK(waitpid(pid, &status, 0) == pid);
+    mq_close(q);
+
+    // Unlinking the name of a queue held alone hangs it up too.
+    q = mq_open("/mqtest-hup", O_CREAT | O_EXCL | O_RDWR, 0666, NULL);
+    CHECK(!hup_within(q, 0, &took));
+    CHECK(mq_unlink("/mqtest-hup") == 0);
+    CHECK(hup_within(q, 0, &took));
+    mq_close(q);
+}
+
+static int child_hold(const char *name, int ms)
+{
+    mqd_t q = mq_open(name, O_WRONLY);
+    if (q < 0 || mq_send(q, "r", 1, 0) != 0)
+        return 1;
+    usleep((useconds_t)ms * 1000);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 4 && strcmp(argv[1], "hold") == 0)
+        return child_hold(argv[2], atoi(argv[3]));
     if (argc == 3 && strcmp(argv[1], "child") == 0)
         return child(argv[2]);
     if (argc == 2 && strcmp(argv[1], "stdin") == 0)
@@ -356,6 +428,7 @@ int main(int argc, char **argv)
     test_child_stdin();
     test_crash_frees();
     test_thread_wakes_receiver();
+    test_pollhup();
     printf("mqtest: %d passed, %d failed\n", passed, failed);
     return failed > 0;
 }

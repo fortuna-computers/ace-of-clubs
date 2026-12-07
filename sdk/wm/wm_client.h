@@ -1,0 +1,140 @@
+// The window manager's client library (task 9.0.3): what a GUI program
+// uses to get windows, draw in them and receive their input, all through
+// the window manager (programs/wm, which must be running). doc/wm.md is the
+// full description. Compiled into each program (ACE_WM_CLIENT in the SDK's
+// ace.mk / ace-program.cmake).
+//
+// Drawing is the graphics card's own command bytes, built with
+// <fortuna_client.h> (fc_line, fc_text...), sent with wm_draw for one
+// window's client part, in that part's coordinates. Events are the card's
+// (keyboard, mouse, Expose, already for the program's own windows) and the
+// WM's (geometry, focus, close requested...).
+//
+// One connection per process; not thread-safe. Calls return -1 and set
+// errno on failure; ECONNRESET means the WM is gone or dropped this program
+// (it then must wm_disconnect, and may wm_connect again).
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "fortuna_client.h"
+#include "wm_proto.h"
+
+// The screen, from the WM's WELCOME.
+typedef struct {
+    uint16_t width, height;
+    uint8_t max_windows;   // the card's, root included
+} wm_info;
+
+// A window to create (wm_window_create). Fields left out of a designated
+// initializer are 0, which for x and y is a position: set both to
+// WM_PLACE_AUTO to let the WM place the window.
+typedef struct {
+    int x, y;              // client part's corner on screen; both WM_PLACE_AUTO: the WM places it
+    int w, h;              // client part's size; both 0: a default size
+    uint8_t background;    // color the card fills exposed areas with; FC_BACKGROUND_NONE: none
+    bool motion;           // mouse-motion events from the start
+    bool popup;            // a popup (menu, tooltip): no frame, above normal windows, never focused
+    const char *title;     // up to WM_TITLE_MAX bytes of UTF-8; NULL: none
+} wm_window_spec;
+
+typedef enum {
+    WM_EV_CARD = 1,          // card: keyboard, mouse button or motion, Expose (client part)
+    WM_EV_GEOMETRY,          // geometry: the client part on screen (after create, move, resize)
+    WM_EV_FOCUS,             // focus_in: the window got (true) or lost (false) the keyboard
+    WM_EV_CLOSE_REQUESTED,   // the user clicked the window's close box
+    WM_EV_LOST,              // the card's images and fonts are gone (kshell): upload them again
+    WM_EV_POPUP_OUTSIDE,     // a press outside this program's popups (window: the popup)
+    WM_EV_ERROR,             // error: a request without a reply failed
+} wm_event_type;
+
+typedef struct {
+    wm_event_type type;
+    uint16_t window;         // the window it is about (0 for LOST, and for errors about slots)
+    union {
+        FcEvent card;
+        wm_rect geometry;
+        bool focus_in;
+        struct {
+            int err;             // errno value: EPERM (not yours), EINVAL (unknown)...
+            uint8_t msg_type;    // the failed message (wm_proto.h's WM_*)
+            uint16_t id;         // its window or slot
+        } error;
+    };
+} wm_event;
+
+// wm_list's items.
+typedef struct {
+    int pid;
+    bool self;               // this program's own connection
+    int windows, images, fonts;
+    int in_fill;             // messages waiting in its .in queue
+    unsigned merged;         // mouse motions merged (it fell behind)
+    unsigned dropped;        // messages refused or dropped
+} wm_client_info;
+
+typedef struct {
+    int id;
+    int owner;               // its client's pid
+    wm_rect r;               // client part on screen
+    bool popup, focused, motion;
+    char title[WM_LIST_TITLE_MAX + 1];
+} wm_window_info;
+
+// Connect to the WM. 0, or -1 and errno: ENOENT (no WM), EPROTO (another
+// protocol version), EISCONN (already connected), ETIMEDOUT (no answer in
+// 1 s), ECONNREFUSED (the WM has no room), EEXIST (queues of a stale
+// process with this pid).
+int wm_connect(void);
+
+// Close the connection; the WM destroys this program's windows and frees
+// its slots.
+void wm_disconnect(void);
+
+// The queue events arrive on, for poll() (POLLIN; POLLHUP: the WM is gone).
+// -1 when not connected.
+int wm_fd(void);
+
+// The screen; NULL when not connected.
+const wm_info *wm_screen(void);
+
+// A new window: its id, or -1 and errno (EINVAL: a bad spec; ENOSPC: the
+// card's window table is full). GEOMETRY and then Exposes follow.
+int wm_window_create(const wm_window_spec *spec);
+int wm_window_destroy(int win);
+// Move or resize the client part (the WM decides; a GEOMETRY follows when
+// the geometry changed).
+int wm_window_configure(int win, int x, int y, int w, int h);
+int wm_window_title(int win, const char *title);
+int wm_window_motion(int win, bool on);
+
+// Draw: whole fc_* commands for win's client part, up to WM_BATCH_MAX bytes
+// (EMSGSIZE above). They reach the card together, never mixed with another
+// program's. Blocks while the WM is behind (the link is the limit).
+int wm_draw(int win, const void *fc_bytes, size_t n);
+
+// Card slots for this program's images (0-1023) and fonts (8-15): the slot,
+// or -1 and errno (ENOSPC: none free).
+int wm_image_alloc(void);
+int wm_image_free(int slot);
+int wm_font_alloc(void);
+int wm_font_free(int slot);
+
+// Upload an FVB image or FVF font file into an owned slot (by the slot's
+// kind), replacing what it held. Waits for the WM's answer: 0, or -1 and
+// errno (EPERM: not yours; ENOMEM: the card has no room; EMSGSIZE).
+int wm_upload(int slot, const void *file, size_t n);
+
+// Wait until everything sent so far has reached the card.
+int wm_sync(void);
+
+// The WM's clients and windows (for `wm list` and tests). The arrays are
+// filled up to nc and nw items; *clients and *windows get the full counts.
+// 0, or -1 and errno.
+int wm_list(wm_client_info *c, int nc, int *clients, wm_window_info *w, int nw, int *windows);
+
+// The next event: 1 (*ev filled), 0 (none in timeout_ms; -1 waits forever),
+// or -1 and errno (ECONNRESET: the WM is gone or dropped this program).
+int wm_event_next(wm_event *ev, int timeout_ms);

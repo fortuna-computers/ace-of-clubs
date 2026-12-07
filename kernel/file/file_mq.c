@@ -81,7 +81,8 @@ static off_t mq_lseek(file_t *f, off_t offset, int whence)
 static int mq_close(file_t *f)
 {
     ipc_mq_release(f->u.mq.q);
-    return 0;   // no wake: closing an fd makes no one else's queue ready
+    file_poll_wake();   // the last other holder may now see POLLHUP
+    return 0;
 }
 
 // Size: messages waiting, as `ls -l /mq` shows.
@@ -96,7 +97,10 @@ static int mq_stat(file_t *f, struct stat *st)
 }
 
 // POLLIN with a message waiting, POLLOUT with a free slot, each only on
-// an fd opened that way (as on Linux).
+// an fd opened that way (as on Linux). POLLHUP when the caller is the
+// queue's only holder and it has no name: no one can ever reach it again
+// (the other side closed, exited or was killed). A named queue never hangs
+// up, so a server polling its own well-known queue doesn't spin.
 static short mq_poll(file_t *f)
 {
     int access = file_mq_flags(f) & O_ACCMODE;
@@ -107,6 +111,8 @@ static short mq_poll(file_t *f)
         ready |= POLLIN;
     if (access != O_RDONLY && info.curmsgs < info.maxmsg)
         ready |= POLLOUT;
+    if (info.holders == 1 && info.name[0] == '\0')
+        ready |= POLLHUP;
     return ready;
 }
 

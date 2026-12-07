@@ -16,7 +16,7 @@ Fixes and workflow improvements that don't belong to a milestone. Take them any 
 
 | Task | Planned | Implemented |
 |---|:-:|:-:|
-| 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests` whole; agents iterate without the board; plan size limit; a code map for the WM. Plan: `.claude/plans/dev-speed.md`. | ✅ |  |
+| 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests` whole; agents iterate without the board; plan size limit; a code map for the WM. Done (plan deleted). | ✅ | ✅ |
 
 ### 1. Housekeeping
 

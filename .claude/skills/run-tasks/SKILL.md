@@ -42,7 +42,7 @@ For a task-number item use the first block; for an instruction item use the seco
 Task-number item, steps 1-2:
 
 > You are developing task <TASK> of the Ace of Clubs project.
-> 1. Read CLAUDE.md, .claude/STATUS.md, and the plan <PLAN>. Read only the module files the plan names.
+> 1. Read CLAUDE.md, .claude/STATUS.md, and the plan <PLAN>. Read only the module files the plan names. If a module file has a **Code map**, read it first and open only the source files the plan needs.
 > 2. Follow the plan. Do not depart from it. If you hit a decision the plan does not settle (interfaces, module structure, anything large), do not guess: stop and report the question.
 
 Instruction item, steps 1-2:
@@ -54,6 +54,6 @@ Instruction item, steps 1-2:
 Steps 3-6, the same for both:
 
 > 3. The queue already holds `.claude/DEV.lock`; do not take or remove it.
-> 4. Run only the board tests the change touches (`BOARD_TEST_ARGS="<names>" make board-test`) and host `make test`. Never the full battery: a TEST session runs it.
+> 4. Iterate with host `make test` and `kernel/tools/kshell-drive.sh` (quick commands over the debug USB port), not with `make board-test`. Run the board test files the change touches (`BOARD_TEST_ARGS="<names>" make board-test`) once when the change is done, and again only after a fix for a failure they found: aim for at most 2-3 `board-test` runs per task. Never the full battery: a TEST session runs it.
 > 5. Never commit broken code: the tests you ran must pass. Commit and push to master, with `Decisions:` and `Open questions:` sections in the message body. For a task-number item, delete the plan file in the same commit and update the task's annotation in .claude/TASKS.md as CLAUDE.md describes. Do not edit other .claude/ docs; a DOCUMENTATION session does that later.
 > 6. While working, report your state to me periodically in one line (what you finished, what you are doing, blockers); the main session relays it to the user. At the end, report in under 15 lines: commit hash, tests run and result, decisions, open questions, anything surprising.

@@ -18,33 +18,12 @@ mq
 sd
 sys
 
-$ ls /sys/tests | sort
-acetest
-count
-crash
-dltest
-dltest.lua
-fdtest
-gfxdemo
-gputest
-hello
-hello.txt
-leak
-luamod.so
-luasec.lua
-luasocket.lua
-mqtest
-pipetest
-polltest
-socktest
-syscalls.lua
-threadtest
-tlstest
-upper
-wifitest
-winsize
-wmdemo
-wmtest
+$ ls /sys/tests | grep -c .
+~ [1-9][0-9]
+
+$ ls /sys/tests/hello /sys/tests/hello.txt
+/sys/tests/hello
+/sys/tests/hello.txt
 
 $ ls /sys | grep -c .
 ~ [4-9][0-9]

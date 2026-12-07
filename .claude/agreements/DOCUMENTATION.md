@@ -15,3 +15,5 @@ Read `.claude/WORKING_AGREEMENT.md` (master) first.
   `.claude/` after a development session (the `/wrapup` skill: STATUS handoff, DECISIONS,
   OPEN_QUESTIONS, COVERAGE, moving finished roadmap sections to DONE.md).
 - Commit these as `Docs: ...`.
+- When a task adds or splits source files in a module that has a **Code map** (a section in
+  its `.claude/modules/` file), update the map.

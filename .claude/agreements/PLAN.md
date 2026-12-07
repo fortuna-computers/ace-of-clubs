@@ -23,6 +23,10 @@ may run in parallel. Read `.claude/WORKING_AGREEMENT.md` (master) first.
 - Work the plan out with me (interview as above), then write it to `.claude/plans/<topic>.md`:
   goal, the decisions taken, the steps in order, the tests, and what stays open.
 - Write it so that a fresh DEVELOP session with no memory of the conversation can develop it alone.
+- Size: a plan longer than about 200 lines, or one expected to change more than about 1,500
+  lines of code, is split into several tasks (e.g. 9.2.1a, 9.2.1b), each buildable and
+  testable alone. Smaller tasks keep agent context low and let auto-selection pick Sonnet
+  more often.
 - Annotate the task in `.claude/TASKS.md` with the plan file name (CLAUDE.md describes how).
 - A DEVELOP session develops it and deletes the plan file in the same commit; its decisions
   and open questions are carried by that commit message.

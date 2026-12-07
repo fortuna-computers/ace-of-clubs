@@ -23,6 +23,7 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 |---|:-:|:-:|
 | 3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2). |  |  |
 | 3.10 MOTD and a `help` command for the shell: a message of the day shown when the shell starts (file location and content to settle at the task), and `help` listing the shell's builtins and the programs in `/sys`. |  |  |
+| 3.11 Terminal scrollback: scroll back through earlier output (keys, e.g. Shift+PageUp/PageDown). Where the history lives (ESP32 or graphics card) and the key handling to settle at the task. |  |  |
 
 ### 3.6 kshell back to a monitor
 

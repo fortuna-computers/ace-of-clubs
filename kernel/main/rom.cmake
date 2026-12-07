@@ -1,4 +1,4 @@
-# ROM disk (/bin), included by main/CMakeLists.txt.
+# ROM disk (/sys), included by main/CMakeLists.txt.
 #
 # Every plain file in the programs/ folder is packed into the firmware as
 # const data, and every subfolder programs/<name>/ is a program: its .c files are
@@ -73,7 +73,7 @@ function(rom_program name out_var)
 endfunction()
 
 # sbase tools (programs/sbase/, upstream unchanged; DECISIONS 2026-12-05): each name
-# in sbase_tools becomes the ELF /bin/<name>, built from <name>.c, sbase's
+# in sbase_tools becomes the ELF /sys/<name>, built from <name>.c, sbase's
 # libutil and libutf, and the port's own files (programs/sbase-port/: a header
 # forced into every file and replacements for newlib functions, see
 # .claude/modules/apps/coreutils.md). Unused code is dropped by --gc-sections.
@@ -136,7 +136,7 @@ function(rom_sbase_tool name out_var)
     set(${out_var} "${program_dir}/${name}" PARENT_SCOPE)
 endfunction()
 
-# Folders of programs/ that are directories of /bin (their entries are files and
+# Folders of programs/ that are directories of /sys (their entries are files and
 # program folders, as at the top). Only one level, and the list is fixed.
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
 # etc: the built-in settings (kernel/config.h).
@@ -187,7 +187,7 @@ foreach(name IN LISTS sbase_tools)
         message(FATAL_ERROR "sbase_tools: programs/sbase/${name}.c does not exist")
     endif()
     if(EXISTS "${rom_dir}/${name}")
-        message(FATAL_ERROR "sbase tool ${name}: programs/${name} has the same name in /bin")
+        message(FATAL_ERROR "sbase tool ${name}: programs/${name} has the same name in /sys")
     endif()
     string(LENGTH "${name}" name_length)
     if(name_length GREATER rom_name_max)
@@ -205,7 +205,7 @@ foreach(name IN LISTS sbase_tools)
     endif()
     math(EXPR rom_index "${rom_index} + 1")
 endforeach()
-# /bin/[ is test under its other name, sharing its bytes (test.c checks
+# /sys/[ is test under its other name, sharing its bytes (test.c checks
 # argv[0] for "[" and then wants a closing "]").
 if(DEFINED sbase_test_index)
     string(APPEND rom_table "    { \"[\", file_${sbase_test_index}, sizeof file_${sbase_test_index} },\n")

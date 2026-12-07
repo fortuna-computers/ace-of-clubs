@@ -8,11 +8,11 @@
 
 // A mounted volume.
 typedef struct {
-    char path[8];        // "/bin", "/sd", "/sd2"...
-    int slot;            // MBR slot 1-4; 0: card with no MBR; -1: not on the card (/bin)
+    char path[8];        // "/sys", "/sd", "/sd2"...
+    int slot;            // MBR slot 1-4; 0: card with no MBR; -1: not on the card (/sys)
     char type[8];        // "FAT12", "FAT16", "FAT32", "ROM"
     uint64_t size;       // bytes
-    uint64_t free;       // bytes free (0 for /bin)
+    uint64_t free;       // bytes free (0 for /sys)
     bool read_only;
 } ace_mount_t;
 
@@ -27,7 +27,7 @@ typedef struct {
                          // ("empty", "not FAT", "outside the disk")
 } ace_partition_t;
 
-// Fill out[] with up to max mounted volumes (/bin included, / not) in path
+// Fill out[] with up to max mounted volumes (/sys included, / not) in path
 // order; returns how many.
 int ace_fs_mounts(ace_mount_t *out, int max);
 

@@ -1,6 +1,6 @@
 # Shell
 
-Built-in application: `sh`, in `/bin` (`programs/sh/`). See [design.md](../../design.md) for the overview.
+Built-in application: `sh`, in `/sys` (`programs/sh/`). See [design.md](../../design.md) for the overview.
 
 - It is an ordinary program: it talks to the terminal through its stdin/stdout, and starts programs with `posix_spawn` (no `fork`; DECISIONS 2026-12-05, "Own shell", "Program-facing spawn").
 - `init` (process 1) starts it at boot on the serial terminal and starts a new one whenever it exits (task 3.7/3.8).
@@ -8,7 +8,7 @@ Built-in application: `sh`, in `/bin` (`programs/sh/`). See [design.md](../../de
 
 ## Usage
 
-    /> /bin/sh
+    /> /sys/sh
     /$ NAME="Ace of Clubs"; hello $NAME | upper > /sd/out.txt
     /$ count 30 &
     [5]
@@ -43,7 +43,7 @@ The parser, expansion and prompt are plain C with host tests (`programs/sh/test/
 
 ## Open questions
 
-- [x] Default PATH: `/bin`, set by sh when missing; variables live in each process's environment (DECISIONS 2026-12-05).
+- [x] Default PATH: `/sys`, set by sh when missing; variables live in each process's environment (DECISIONS 2026-12-05).
 - [x] Name of the full shell: `sh`.
 - [x] Line editing with history, Tab completion, Ctrl-L (2026-12-05; `sh_edit.c`, `sh_complete.c`, DECISIONS). Open: lines wider than the screen, `~` and `$VAR` completion, Ctrl-R search.
 - [ ] `NAME=value cmd` (for one command only) and unexported shell variables: not supported.

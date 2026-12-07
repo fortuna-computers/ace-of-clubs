@@ -55,7 +55,7 @@ int file_open_dir(const char *path, file_t **out)
 {
     if (strlen(path) >= PATH_SIZE)
         return -ENAMETOOLONG;
-    // opendir, not stat: the VFS's mount points (/bin, /sd) may not stat.
+    // opendir, not stat: the VFS's mount points (/sys, /sd) may not stat.
     DIR *dir = opendir(path);
     if (dir == NULL) {
         struct stat st;

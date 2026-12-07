@@ -242,7 +242,7 @@ static void test_cwd_is_inherited(void)
     strcpy(shell->cwd, "/sd/games");
     proc_rec_t *child = add("lua", shell->info.pid);
     assert(strcmp(child->cwd, "/sd/games") == 0);
-    strcpy(shell->cwd, "/bin");   // a copy: the parent moving on does not move it
+    strcpy(shell->cwd, "/sys");   // a copy: the parent moving on does not move it
     assert(strcmp(child->cwd, "/sd/games") == 0);
 }
 
@@ -251,11 +251,11 @@ static void test_env_is_inherited(void)
     proc_table_init(&t);
     proc_rec_t *parent = add("sh", 0);
     assert(parent->env == NULL);   // the kernel's children start with none
-    assert(proc_env_set(&parent->env, "PATH", "/bin", true) == 0);
+    assert(proc_env_set(&parent->env, "PATH", "/sys", true) == 0);
     proc_rec_t *child = add("hello", parent->info.pid);
-    assert(strcmp(proc_env_get(child->env, "PATH"), "/bin") == 0);
+    assert(strcmp(proc_env_get(child->env, "PATH"), "/sys") == 0);
     assert(proc_env_set(&child->env, "PATH", "/sd", true) == 0);   // its own copy
-    assert(strcmp(proc_env_get(parent->env, "PATH"), "/bin") == 0);
+    assert(strcmp(proc_env_get(parent->env, "PATH"), "/sys") == 0);
     proc_table_free(child);
 }
 

@@ -1,6 +1,6 @@
 // Config: the system's settings (Wi-Fi, time zone, boot...), one INI file in
 // two layers:
-//   /bin/etc/system.conf   defaults, built into the firmware (read-only)
+//   /sys/etc/system.conf   defaults, built into the firmware (read-only)
 //   /sd/etc/system.conf    the user's own, written by config_set/unset
 // A setting is section.key; its value is the SD layer's when that has it,
 // else the ROM layer's. Every call reads the files again (they are small),
@@ -22,7 +22,7 @@
 #define CONFIG_NAME_MAX  31
 #define CONFIG_VALUE_MAX 255
 
-#define CONFIG_ROM_PATH "/bin/etc/system.conf"
+#define CONFIG_ROM_PATH "/sys/etc/system.conf"
 #define CONFIG_SD_DIR   "/sd/etc"
 #define CONFIG_SD_PATH  CONFIG_SD_DIR "/system.conf"
 

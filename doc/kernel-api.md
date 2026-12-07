@@ -38,7 +38,7 @@ called once.
 5. `sd_init()`; `fs_mount_sd()` if a card is present.
 6. `proc_init()`, `kshell_init()` (launcher task and BOOT button; if it
    fails, `kshell_run()` runs on the boot task), then
-   `proc_spawn_file("/bin/init", ...)` as process 1. If init can't start,
+   `proc_spawn_file("/sys/init", ...)` as process 1. If init can't start,
    `kshell_enter()`.
 
 ## Modules
@@ -266,7 +266,7 @@ clock was set (logged).
 ## fs: file system (`fs.h`)
 
 Mounts into ESP-IDF's VFS; after that, files are plain libc on Unix paths.
-`/` lists mount points (read-only), `/bin` is the read-only ROM disk (one subdirectory, `test`),
+`/` lists mount points (read-only), `/sys` is the read-only ROM disk (one subdirectory, `test`),
 `/sd`, `/sd2`... are the card's FAT partitions (read-write, UTF-8 names).
 
 **Constants**
@@ -274,7 +274,7 @@ Mounts into ESP-IDF's VFS; after that, files are plain libc on Unix paths.
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `FS_PARTITION_MAX` | 4 | MBR slots on one card |
-| `FS_MOUNT_MAX` | 5 | Card partitions plus `/bin` |
+| `FS_MOUNT_MAX` | 5 | Card partitions plus `/sys` |
 | `FS_SLOT_NONE` | 0xFF | `fs_mount_t.slot` of a mount not on the card |
 
 **`fs_mount_t`**: `path[8]`, `slot` (1–4, 0 = no MBR, `FS_SLOT_NONE`),
@@ -285,7 +285,7 @@ Mounts into ESP-IDF's VFS; after that, files are plain libc on Unix paths.
 "not FAT", "outside the disk").
 
 **`esp_err_t fs_mount_root(void)`** / **`esp_err_t fs_mount_rom(void)`**
-Mount `/` / `/bin`. Once at boot; they stay mounted.
+Mount `/` / `/sys`. Once at boot; they stay mounted.
 `ESP_ERR_INVALID_STATE`: already mounted. Under `/`, a path no mount
 claims is `ENOENT` (writes `EROFS`).
 
@@ -314,7 +314,7 @@ the whole card. Does not mount. `ESP_ERR_NOT_FOUND`: no card;
 `ESP_ERR_INVALID_SIZE`: too small for FAT32.
 
 **`size_t fs_mounts(fs_mount_t *out, size_t max)`**
-What is mounted (`/bin` included, `/` not), in path order, up to `max`.
+What is mounted (`/sys` included, `/` not), in path order, up to `max`.
 Returns the count. The first call after a FAT mount may scan the FAT for
 free space.
 
@@ -546,7 +546,7 @@ stdio fd not open in the caller, or the caller is a kernel task), `-EPERM`
 
 **`int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty, const int stdio[3], int pgid)`**
 Load the ELF at absolute `path` and run its `main` like `proc_spawn`. Named
-after the file (`/bin/hello` → `hello`); the image is freed with the
+after the file (`/sys/hello` → `hello`); the image is freed with the
 process. Stack: the declared size, at least 8 KB, at most
 `PROC_STACK_MAX`. Errors: `proc_spawn`'s and the loader's (`-ENOENT`,
 `-ENOEXEC`, also for a stack over the limit, `-ENOSYS`...).

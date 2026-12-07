@@ -46,7 +46,7 @@ The ABI is everything a program built with the SDK (`sdk/`) relies on: the symbo
 | Modules | `<dlfcn.h>` | `dlopen`, `dlsym`, `dlclose`, `dlerror` | Functions only; one copy per process. [loader](loader.md) |
 | Monitor | `<ace.h>` | `ace_kshell` | Hands the terminal to kshell. |
 | SD card | `<ace/fs.h>`, `<ace/sd.h>` | `ace_fs_mounts`, `_mount`, `_eject`, `_format`, `_partitions`, `_open_files`; `ace_sd_present`, `_info`, `_read`, `_write` | Machine-wide; raw writes refused (EBUSY) while mounted. [filesystem](filesystem.md), [drivers](drivers.md) |
-| Settings | `<ace/config.h>` | `ace_config_has`, `_get`, `_set`, `_unset`, `_entry` | `/bin/etc` under `/sd/etc`; writes go to `/sd/etc/system.conf`. [config](config.md) |
+| Settings | `<ace/config.h>` | `ace_config_has`, `_get`, `_set`, `_unset`, `_entry` | `/sys/etc` under `/sd/etc`; writes go to `/sd/etc/system.conf`. [config](config.md) |
 | I2C bus | `<ace/i2c.h>` | `ace_i2c_transfer`, `ace_i2c_scan` | Machine-wide; the kernel's devices (0x68, the clock) EACCES. [drivers](drivers.md) |
 | Wi-Fi | `<ace/wifi.h>` | `ace_wifi_connect`, `_on`, `_off`, `_forget`, `_scan`, `_status` | Machine-wide; connect returns at once (poll status); on/off save `wifi.enabled`. [networking](networking.md) |
 | Graphics card | `<ace/gpu.h>` | `ace_gpu_terminal_mode` | Drawing waits for the card's protocol module (9.0.1). |

@@ -106,7 +106,7 @@ static void test_card(void)
     for (int i = 0; i < n; i++) {
         if (strcmp(m[i].path, "/sd") == 0)
             sd = i;
-        if (strcmp(m[i].path, "/bin") == 0)
+        if (strcmp(m[i].path, "/sys") == 0)
             rom = i;
     }
     CHECK(rom >= 0 && m[rom].slot == -1 && strcmp(m[rom].type, "ROM") == 0 && m[rom].read_only);
@@ -159,7 +159,7 @@ static void test_eject(void)
     CHECK(ace_fs_eject(false) == 0);
     ace_mount_t m[8];
     int n = ace_fs_mounts(m, 8);
-    CHECK(n == 1 && strcmp(m[0].path, "/bin") == 0);
+    CHECK(n == 1 && strcmp(m[0].path, "/sys") == 0);
     CHECK(ace_sd_write(last, before, 1) == 0);
     CHECK(ace_sd_read(last, after, 1) == 0 && memcmp(before, after, sizeof before) == 0);
     CHECK(ace_fs_eject(false) == 0);   // nothing mounted: fine
@@ -178,7 +178,7 @@ static void test_utf8_path(void)
 
     char out[ACE_PATH_SIZE];
     CHECK(ace_path_resolve("/sd/a", "../b/./c/", out, sizeof out) && strcmp(out, "/sd/b/c") == 0);
-    CHECK(ace_path_resolve("/sd", "/bin//tests", out, sizeof out) && strcmp(out, "/bin/tests") == 0);
+    CHECK(ace_path_resolve("/sd", "/sys//tests", out, sizeof out) && strcmp(out, "/sys/tests") == 0);
     CHECK(!ace_path_resolve("/", "abcdef", out, 4));
 }
 

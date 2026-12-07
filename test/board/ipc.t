@@ -2,7 +2,7 @@
 # blocked receiver killed, and Lua's posix.mq_*.
 % timeout 30
 
-$ /bin/tests/mqtest
+$ /sys/tests/mqtest
 ...
 ~ mqtest: \d+ passed, 0 failed
 
@@ -39,7 +39,7 @@ mq: /bt: timed out
 ? 1
 
 # --- a receiver blocked forever ends on kill, and its queue goes with it
-$ lua -e 'P = require("posix") pid = P.spawn({"/bin/mq", "recv", "/stuck"}) P.sleep(0.5) print(P.stat("/mq/stuck") ~= nil) P.kill(pid, 15) print(P.wait(pid)) print(P.stat("/mq/stuck"))'
+$ lua -e 'P = require("posix") pid = P.spawn({"/sys/mq", "recv", "/stuck"}) P.sleep(0.5) print(P.stat("/mq/stuck") ~= nil) P.kill(pid, 15) print(P.wait(pid)) print(P.stat("/mq/stuck"))'
 true
 ~ \d+\s+143
 ~ nil\t.*No such file or directory\t\d+

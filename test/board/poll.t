@@ -3,12 +3,12 @@
 # poll are in test_terminal.py.
 % timeout 30
 
-$ /bin/tests/polltest
+$ /sys/tests/polltest
 ...
 ~ polltest: \d+ passed, 0 failed
 
 # --- a poll on stdin and a queue ends when the queue gets a message
-$ sh -c 'sleep 1; mq send /polltest via queue' & /bin/tests/polltest wait
+$ sh -c 'sleep 1; mq send /polltest via queue' & /sys/tests/polltest wait
 ~ \[\d+\]
 waiting
 queue: via queue

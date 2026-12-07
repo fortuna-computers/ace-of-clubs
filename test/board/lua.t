@@ -61,13 +61,13 @@ $ echo 'print(1+1)' | lua -
 2
 
 # --- C modules and require
-$ lua /bin/tests/dltest.lua
+$ lua /sys/tests/dltest.lua
 ...
 ~ dltest\.lua: \d+ passed, 0 failed
-$ lua /bin/tests/syscalls.lua
+$ lua /sys/tests/syscalls.lua
 ...
 ~ syscalls\.lua: \d+ passed, 0 failed
-$ ls /bin/lualib | sort
+$ ls /sys/lualib | sort
 ace.so
 posix.so
 $ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'

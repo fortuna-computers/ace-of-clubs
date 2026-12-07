@@ -246,7 +246,7 @@ int proc_chdir(const char *path)
     int err = proc_resolve(path, full);
     if (err != 0)
         return err;
-    // opendir, not stat: the VFS's mount points (/bin, /sd) may not stat.
+    // opendir, not stat: the VFS's mount points (/sys, /sd) may not stat.
     DIR *dir = opendir(full);
     if (dir == NULL) {
         struct stat st;
@@ -366,7 +366,7 @@ static void set_identity(const char *full, struct stat *st)
 int proc_stat_full(const char *full, struct stat *st)
 {
     if (stat(full, st) != 0) {
-        // The root and the mount points (/bin, /sd) may not stat; they are
+        // The root and the mount points (/sys, /sd) may not stat; they are
         // directories when they open as one.
         int err = -errno;
         DIR *dir = opendir(full);
@@ -391,7 +391,7 @@ int proc_stat(const char *path, struct stat *st)
 }
 
 // No permissions yet: whatever exists may be read, written and run (a
-// write to /bin still fails, with EROFS).
+// write to /sys still fails, with EROFS).
 int proc_access(const char *path, int mode)
 {
     if (mode & ~(R_OK | W_OK | X_OK))

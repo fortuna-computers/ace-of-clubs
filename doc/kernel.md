@@ -31,7 +31,7 @@ needs on top: a terminal, files, processes and a program loader.
    loader)    files)   blocks)        │      │ │         │
               │   │                   │      │ │         │
               │   └──── ESP-IDF VFS ◄─┘      │ │         │
-              │          │  /  /bin  /sd     │ │         │
+              │          │  /  /sys  /sd     │ │         │
               ▼          ▼   FatFs           │ ▼         │
             tty         sd                   gpu       ds1307
           (UART0)    (SPI3)               (SPI2)       (I2C)
@@ -56,7 +56,7 @@ Two serial ports:
 3. Clear the screen.
 4. `ds1307_init()` and `clock_load()`; if the chip was never set,
    `clock_ask()` asks the user for the date and time.
-5. `fs_mount_root()` (`/`), `fs_mount_rom()` (`/bin`).
+5. `fs_mount_root()` (`/`), `fs_mount_rom()` (`/sys`).
 6. `sd_init()`; if a card is in, `fs_mount_sd()` (`/sd`, `/sd2`...).
 7. `proc_init()`, then `proc_spawn("kshell", ...)` on tty0: kshell is
    process 1. If that fails, kshell runs in the boot task without processes.
@@ -188,7 +188,7 @@ with the longest matching prefix. After mounting, files are plain libc.
 
 - `/` (`fs_root.c`): read-only, lists the mount points; registered at the
   empty prefix so it gets every unclaimed path.
-- `/bin` (`fs_rom.c`, `fs_rom_dir.c`): the files of `programs/` embedded in
+- `/sys` (`fs_rom.c`, `fs_rom_dir.c`): the files of `programs/` embedded in
   the firmware with C23 `#embed` (a generated `fs_rom_files[]` table). The
   data stays in flash, mapped through the cache. Flat, read-only, 8 open
   files.

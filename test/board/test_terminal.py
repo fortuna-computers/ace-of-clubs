@@ -123,7 +123,7 @@ def test_ctrl_c_drops_the_typed_line(b):
 def test_ctrl_c_stops_a_pipeline(b):
     # count's output into a pipe is block-buffered: nothing to wait for but time.
     start = b.uart.size()
-    b.send("/bin/tests/count 100 | cat | cat\r")
+    b.send("/sys/tests/count 100 | cat | cat\r")
     time.sleep(2)
     t = time.monotonic()
     b.send("\x03")
@@ -136,7 +136,7 @@ def test_ctrl_c_stops_a_pipeline(b):
 
 def test_ctrl_c_stops_a_program(b):
     start = b.uart.size()
-    b.send("/bin/tests/count 100\r")
+    b.send("/sys/tests/count 100\r")
     b.wait_for(r"\n2\r?\n", 5, start=start)
     b.send("\x03")
     b.wait_for(PROMPT, 3, start=start)
@@ -147,7 +147,7 @@ def test_ctrl_c_stops_a_program_with_busy_threads(b):
     # Its main thread sleeps (stops at once); its 3 spinning threads never
     # reach a check, so they are stopped by force after 2 s.
     start = b.uart.size()
-    b.send("/bin/tests/threadtest busy 3\r")
+    b.send("/sys/tests/threadtest busy 3\r")
     time.sleep(1)
     t = time.monotonic()
     b.send("\x03")
@@ -170,7 +170,7 @@ def test_ctrl_c_stops_sleep_at_once(b):
 
 def test_poll_wakes_on_typed_input(b):
     start = b.uart.size()
-    b.send("/bin/tests/polltest wait\r")
+    b.send("/sys/tests/polltest wait\r")
     b.wait_for(r"waiting\r?\n", 5, start=start)
     b.send("typed\r")
     b.wait_for(r"stdin: typed\r?\n", 3, start=start)
@@ -180,7 +180,7 @@ def test_poll_wakes_on_typed_input(b):
 
 def test_ctrl_c_stops_poll(b):
     start = b.uart.size()
-    b.send("/bin/tests/polltest wait\r")
+    b.send("/sys/tests/polltest wait\r")
     b.wait_for(r"waiting\r?\n", 5, start=start)
     t = time.monotonic()
     b.send("\x03")
@@ -216,7 +216,7 @@ def test_canonical_mode_editing_in_a_program(b):
 
 def test_program_reads_typed_lines(b):
     start = b.uart.size()
-    b.send("/bin/tests/upper\r")
+    b.send("/sys/tests/upper\r")
     time.sleep(0.5)
     b.send("shout\r")
     b.wait_for(r"SHOUT", 3, start=start)
@@ -226,7 +226,7 @@ def test_program_reads_typed_lines(b):
 
 def test_isig_off_reads_ctrl_c_as_a_byte(b):
     start = b.uart.size()
-    b.send("/bin/tests/winsize isig\r")
+    b.send("/sys/tests/winsize isig\r")
     b.wait_for(r"press Ctrl-C", 3, start=start)
     time.sleep(0.2)
     b.send("\x03")
@@ -262,12 +262,12 @@ def test_shrc_runs_at_start(b):
 
 
 def test_background_job_notice(b):
-    start = type_line(b, "/bin/tests/count 1 &\r")
+    start = type_line(b, "/sys/tests/count 1 &\r")
     assert re.search(r"\[\d+\]", b.output_since(start)), b.output_since(start)
     time.sleep(1.5)
     start = type_line(b, "\r")
     seen = b.output_since(start)
-    assert re.search(r"\[\d+\] done  /bin/tests/count 1", seen), seen
+    assert re.search(r"\[\d+\] done  /sys/tests/count 1", seen), seen
 
 
 def test_ls_colors_directories_on_a_terminal(b):
@@ -314,7 +314,7 @@ def test_window_size_report_is_taken_out_of_input(b):
     b.send(" after > ws1\r")
     b.wait_for(PROMPT, 5, start=start)
     expect_file(b, "ws1", ["before after"])
-    out, _ = b.run("/bin/tests/winsize")
+    out, _ = b.run("/sys/tests/winsize")
     assert out == ["30 rows, 100 columns"], out
     if b.winsize:   # put the card's size back
         b.send("\x1b[8;%d;%dt" % b.winsize)

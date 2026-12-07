@@ -4,21 +4,21 @@ $ echo hello
 hello
 
 $ echo $PATH $HOME
-/bin /sd/home
+/sys /sd/home
 
-$ /bin/tests/hello
+$ /sys/tests/hello
 Hello, world!
-argv[0] = "/bin/tests/hello"
+argv[0] = "/sys/tests/hello"
 
-$ cat /bin/tests/hello.txt
+$ cat /sys/tests/hello.txt
 Hello from the ROM disk!
 
 $ ls / | sort
-bin
 mq
 sd
+sys
 
-$ ls /bin/tests | sort
+$ ls /sys/tests | sort
 acetest
 count
 crash
@@ -38,20 +38,20 @@ upper
 wifitest
 winsize
 
-$ ls /bin | grep -c .
+$ ls /sys | grep -c .
 ~ [4-9][0-9]
 
-$ ls /bin/init /bin/sh /bin/lua /bin/vi
-/bin/init
-/bin/lua
-/bin/sh
-/bin/vi
+$ ls /sys/init /sys/sh /sys/lua /sys/vi
+/sys/init
+/sys/lua
+/sys/sh
+/sys/vi
 
 $ which ls sh lua vi
-/bin/ls
-/bin/sh
-/bin/lua
-/bin/vi
+/sys/ls
+/sys/sh
+/sys/lua
+/sys/vi
 
 $ pwd
 /sd/tmp/bt

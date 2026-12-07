@@ -3,7 +3,7 @@
 A test battery that runs on the PC and drives the board through its real
 terminal: `sh` on UART0, through the DevKit's CH340 "UART" port. It checks
 what has been built so far end to end: sh, the sbase tools, the file
-systems, the kernel test programs in `/bin/tests`, Lua, vi, kshell and the
+systems, the kernel test programs in `/sys/tests`, Lua, vi, kshell and the
 terminal itself. It takes about 3 minutes; run it after kernel or userland
 changes, not on every build.
 
@@ -82,7 +82,7 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `boot.t` | environment init gives sh, mounts, the ROM disk |
 | `sh.t` | quoting, variables, `$?`, pipes, redirections, `sh -c` and positional parameters, built-ins, PATH lookup, aliases, `&`, the line limit, syntax errors |
 | `sbase.t` | every sbase tool |
-| `fs.t` | `/sd` and `/bin` rules, paths, big files, renames, names (spaces, UTF-8, long), deep trees, many files |
+| `fs.t` | `/sd` and `/sys` rules, paths, big files, renames, names (spaces, UTF-8, long), deep trees, many files |
 | `programs.t` | `fdtest`, `pipetest`, `acetest`, `dltest`; exit codes 141/134; stdin; long pipelines; background jobs |
 | `crash.t` | CPU faults end only the faulting program, with the right exit code and sh's message; what it owned is freed |
 | `threads.t` | `threadtest` (pthreads, C11 threads); a process with threads ending by exit, `thrd_exit`, a fault, a force-stop and `kill` |

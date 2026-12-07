@@ -1,4 +1,4 @@
-// luamod: the test Lua C module (task 5.1), loaded by /bin/tests/dltest.lua.
+// luamod: the test Lua C module (task 5.1), loaded by /sys/tests/dltest.lua.
 // Each function checks one way a module reaches the outside: Lua's API (in
 // the lua program), the kernel's functions, the program's environ, and its
 // own global state (one copy per process).

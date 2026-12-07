@@ -338,7 +338,7 @@ esp_err_t fs_format_sd(void)
 size_t fs_mounts(fs_mount_t *out, size_t max)
 {
     size_t n = 0;
-    // "/bin" sorts before "/sd", "/sd2"...
+    // "/sys" sorts before "/sd", "/sd2"...
     if (n < max && fs_rom_info(&out[n]))
         n++;
     for (int i = 0; i < FS_PARTITION_MAX && n < max; i++) {

@@ -243,7 +243,7 @@ static void test_positional(void)
 
 static void test_assignment(void)
 {
-    assert(sh_assignment("PATH=/bin") == 4);
+    assert(sh_assignment("PATH=/sys") == 4);
     assert(sh_assignment("_x1=") == 3);
     assert(sh_assignment("=x") == 0);
     assert(sh_assignment("1X=2") == 0);

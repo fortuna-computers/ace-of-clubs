@@ -13,22 +13,22 @@ $ config get wifi.hostname
 ace-of-clubs
 
 # --- the C calls
-$ /bin/tests/wifitest
+$ /sys/tests/wifitest
 ...
 ~ wifitest: \d+ passed, 0 failed
 
 # --- off survives in the setting; scan refused while off
-$ /bin/tests/wifitest off; config get wifi.enabled
+$ /sys/tests/wifitest off; config get wifi.enabled
 no
-$ /bin/tests/wifitest status
+$ /sys/tests/wifitest status
 state      off
 ...
-$ /bin/tests/wifitest scan
+$ /sys/tests/wifitest scan
 wifitest: scan: Network interface is not configured
 ? 1
-$ /bin/tests/wifitest on; config get wifi.enabled
+$ /sys/tests/wifitest on; config get wifi.enabled
 yes
-$ /bin/tests/wifitest status | head -n 1
+$ /sys/tests/wifitest status | head -n 1
 ~ state      (idle|connecting|connected)
 
 # --- Lua

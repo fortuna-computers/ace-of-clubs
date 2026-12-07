@@ -4,7 +4,7 @@ Part of the kernel. See [design.md](../../design.md) for the overview. Task 7.1 
 
 The system's settings (time zone, boot-to-GUI, whatever later tasks need) as `section.key = value`, in one INI file with two layers:
 
-- `/bin/etc/system.conf`: built-in defaults, part of the firmware (`programs/etc/system.conf`, in `/bin` like the programs; `etc` is in `rom.cmake`'s `rom_subdirs`). Read-only. Ships with a comment header and no keys yet.
+- `/sys/etc/system.conf`: built-in defaults, part of the firmware (`programs/etc/system.conf`, in `/sys` like the programs; `etc` is in `rom.cmake`'s `rom_subdirs`). Read-only. Ships with a comment header and no keys yet.
 - `/sd/etc/system.conf`: the user's own. Written by `config_set`/`config_unset`, or edited by hand.
 
 A setting's value is the SD layer's when that has the key, else the ROM layer's (merge per key). No NVS, no new partition. Wi-Fi credentials are not here: ESP-IDF's Wi-Fi driver keeps them in NVS (DECISIONS 2026-12-06, "Wi-Fi credentials").

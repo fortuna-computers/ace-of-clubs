@@ -10,8 +10,8 @@
 #include <time.h>
 #include <unistd.h>
 
-#define SHELL       "/bin/sh"
-#define PATH        "/bin"
+#define SHELL       "/sys/sh"
+#define PATH        "/sys"
 #define HOME        "/sd/home"   // sh runs $HOME/.shrc at start
 #define QUICK_EXIT  2   // seconds: a shell ending sooner is failing, not used
 #define RETRY_PAUSE 5   // seconds to wait before starting it again then

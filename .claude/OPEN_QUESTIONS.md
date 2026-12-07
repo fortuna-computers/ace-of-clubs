@@ -23,10 +23,10 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Temporary files hold at most 1 MB** (`FILE_TMP_MAX`), in PSRAM; then writes give `EFBIG`. Lives in `kernel/file.h`, `file_mem.c`.
 - **Pipe buffer: 4 KB in PSRAM**, writes up to 512 bytes atomic (POSIX's minimum `PIPE_BUF`). Lives in `kernel/file/file_pipe.c` (`PIPE_SIZE`) and `pipe_buf.h` (`PIPE_BUF_ATOMIC`).
 - **Environment memory is the kernel's.** A process's variables are allocated from the kernel heap and freed with its slot, so `ps` doesn't count them in its memory. Lives in `kernel/proc/proc_env.c`, `proc_table.c`.
-- **`posix_spawnp` with no PATH** searches `/bin`; an empty PATH entry is the current directory (POSIX). Lives in `kernel/proc/proc_spawn.c`.
+- **`posix_spawnp` with no PATH** searches `/sys`; an empty PATH entry is the current directory (POSIX). Lives in `kernel/proc/proc_spawn.c`.
 - **`waitpid` by group** (pid 0 or < -1) fails with EINVAL; options other than `WNOHANG` too. Every end reports as an exit (`WIFEXITED`), with the 128 + signal code. Lives in `proc.c` (`proc_waitpid`), `proc_spawn.c`.
 - **`tcsetpgrp(fd, 0)`** means "no foreground group" (not POSIX, which has no such value): it stands in for a shell ignoring SIGINT. `tcgetpgrp` returns 0 then. Lives in `proc_spawn.c`.
-- **`access()` ignores the mode**: whatever exists is readable, writable and runnable (no permissions yet; writing to `/bin` still fails with EROFS). `stat()` on `/` and mount points reports a directory with nothing else filled in but the made-up `st_dev`/`st_ino`. Lives in `proc_files.c`.
+- **`access()` ignores the mode**: whatever exists is readable, writable and runnable (no permissions yet; writing to `/sys` still fails with EROFS). `stat()` on `/` and mount points reports a directory with nothing else filled in but the made-up `st_dev`/`st_ino`. Lives in `proc_files.c`.
 - **sh: unquoted empty expansions are dropped** (`hello $UNSET` gets no argument) but values are never split into more words (`$X` with spaces stays one argument). Lives in `programs/sh/sh_expand.c`.
 - **sh: background job table of 8.** A 9th `&` job still runs, but its end isn't announced and `jobs` doesn't list it. A job's exit code is its last command's. Lives in `programs/sh/sh.c`.
 - **sh: `NAME=value` with anything else on the line** (`X=1 hello`, piped, redirected, `&`) is an error, not a one-command variable. Lives in `sh.c` (`assign`).

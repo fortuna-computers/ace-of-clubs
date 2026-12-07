@@ -341,7 +341,7 @@ class Board:
         if status != 0 or out[-1:] != [WORKDIR]:
             raise TestFailure(f"can't make {WORKDIR} (is the SD card in?): {out}")
         if self.card is None:
-            out, _ = self.run("/bin/tests/winsize")
+            out, _ = self.run("/sys/tests/winsize")
             m = re.match(r"(\d+) rows, (\d+) columns", out[0] if out else "")
             self.winsize = (int(m.group(1)), int(m.group(2))) if m else None
             # Without a card nobody answers the boot's size request: 24x80 stays.

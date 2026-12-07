@@ -13,7 +13,7 @@ kernel itself is built, see [kernel.md](kernel.md).
 
 A program is a standard C program (`int main(int argc, char **argv)`),
 compiled to an ELF file for the ESP32-S3's Xtensa CPU. It lives in a file:
-the built-in ones are in the ROM disk (`/bin/hello`, `/bin/lua`), and others
+the built-in ones are in the ROM disk (`/sys/hello`, `/sys/lua`), and others
 can be copied to the SD card and run from there.
 
 When you run a program, the kernel:
@@ -35,7 +35,7 @@ and a crash (for example a null-pointer read) restarts the whole computer.
 
 For now programs are built with the firmware. Each folder `programs/<name>/`
 is a program: the firmware build compiles all its `.c` files into
-`/bin/<name>`.
+`/sys/<name>`.
 
 ```c
 // programs/hello/hello.c
@@ -49,8 +49,8 @@ int main(int argc, char **argv)
 ```
 
 - Build with `make` in `kernel/` and flash. The program shows up as
-  `/bin/hello`. To run it from the SD card, copy it there (kshell:
-  `cp /bin/hello /sd/hello`).
+  `/sys/hello`. To run it from the SD card, copy it there (kshell:
+  `cp /sys/hello /sd/hello`).
 - The C dialect is `gnu23`, compiled with `-Os -Wall -Wextra -Werror`.
   Warnings fail the build.
 - Headers are the toolchain's standard C headers (newlib, the same C library
@@ -144,7 +144,7 @@ Paths are Unix-style. Every top-level name is a mount point:
 | Path | What | Notes |
 | --- | --- | --- |
 | `/` | the root | Read-only; lists the mount points. |
-| `/bin` | the ROM disk | Read-only, flat (no subdirectories), built into the firmware. Files have no date. |
+| `/sys` | the ROM disk | Read-only, flat (no subdirectories), built into the firmware. Files have no date. |
 | `/sd` | first FAT partition of the SD card | Read-write. |
 | `/sd2`, `/sd3`... | further FAT partitions | Read-write. |
 
@@ -166,7 +166,7 @@ file descriptors, and `FILE` streams (`fopen`, `fdopen`, `fileno`).
 
 - A process can hold **16 fds**, 0, 1 and 2 included. In practice the
   filesystem runs out first: **each SD partition allows only 4 open files**
-  at once (for all processes together), and `/bin` allows 8. Past that,
+  at once (for all processes together), and `/sys` allows 8. Past that,
   `open` fails with `ENFILE`.
 - FAT file locks are on: opening a file that is already open for writing,
   or removing or renaming an open file, fails instead of corrupting the

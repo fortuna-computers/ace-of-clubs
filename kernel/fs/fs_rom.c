@@ -1,4 +1,4 @@
-// The ROM disk: a read-only VFS driver at /bin over the file table that the
+// The ROM disk: a read-only VFS driver at /sys over the file table that the
 // build generates (fs_rom_dir.h). File data is const, so it stays in flash;
 // a read is a memcpy from the MMU-mapped firmware image.
 #include "fs_rom.h"
@@ -18,7 +18,7 @@
 
 static const char *TAG = "fs";
 
-#define ROM_PATH      "/bin"
+#define ROM_PATH      "/sys"
 #define MAX_OPEN_FILES 8   // each costs only a table slot
 
 typedef struct {

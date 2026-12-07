@@ -5,5 +5,5 @@
 
 #include "fs.h"
 
-// /bin's entry for fs_mounts(). false: /bin is not mounted.
+// /sys's entry for fs_mounts(). false: /sys is not mounted.
 bool fs_rom_info(fs_mount_t *out);

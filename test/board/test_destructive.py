@@ -14,7 +14,7 @@ DIRECTIVES = ["destructive"]
 
 def test_acetest_eject(b):
     b.run("cd /")
-    out, status = b.run("/bin/tests/acetest eject", timeout=120)
+    out, status = b.run("/sys/tests/acetest eject", timeout=120)
     b.run("cd /sd/tmp/bt")
     assert re.fullmatch(r"acetest: \d+ passed, 0 failed", out[-1]), "\n".join(out)
     assert status == 0

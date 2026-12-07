@@ -23,7 +23,7 @@
 #   hal, soc, log                  kshell memory inspection, logging
 #   esp_app_format, spi_flash,
 #   heap                           kshell boot banner: version, flash and RAM sizes
-#   espressif__elf_loader          loader: programs from /bin (managed component,
+#   espressif__elf_loader          loader: programs from /sys (managed component,
 #                                  main/idf_component.yml)
 idf_component_register(SRC_DIRS "."
                                 "../clock"
@@ -54,7 +54,7 @@ idf_component_register(SRC_DIRS "."
                                      esp_app_format spi_flash heap
                                      espressif__elf_loader)
 
-# ROM disk (/bin) with its programs, and the loader's symbol table.
+# ROM disk (/sys) with its programs, and the loader's symbol table.
 include("${CMAKE_CURRENT_LIST_DIR}/rom.cmake")
 
 # Build time for kshell's boot banner (kernel/kshell/kshell_build.h). The

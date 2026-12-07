@@ -1,7 +1,7 @@
 # Lua system modules: `posix` and `ace`
 
-Two C modules built into the ROM disk (`/bin/lualib/posix.so`,
-`/bin/lualib/ace.so`) give Lua programs the operating system's calls:
+Two C modules built into the ROM disk (`/sys/lualib/posix.so`,
+`/sys/lualib/ace.so`) give Lua programs the operating system's calls:
 
 - **`posix`**: the standard (POSIX) calls that Lua's own `io` and `os`
   libraries lack: file descriptors, directories, `stat`, pipes, processes,
@@ -126,7 +126,7 @@ not see the change.
 Whether `path` exists (no `mode`) or can be read, written or executed: `mode`
 is any of the letters `"r"`, `"w"`, `"x"`. Fails (`nil, msg, errno`) if not.
 There are no permissions yet, so any existing file passes every mode, even
-`"w"` on `/bin` (the write itself then fails with `EROFS`).
+`"w"` on `/sys` (the write itself then fails with `EROFS`).
 
 ### `posix.utime(path [, mtime])`
 Sets the modification time to `mtime` (seconds since 1970), or to now.
@@ -137,7 +137,7 @@ Sets the modification time to `mtime` (seconds since 1970), or to now.
 ### `posix.spawnp(argv [, opts])` → pid
 Starts a program as a new process, running beside this one. `argv` is a list
 of strings: `argv[1]` is the program, the rest its arguments (at most 63
-strings). `spawn` needs a path (`"/bin/ls"`); `spawnp` also searches `PATH`
+strings). `spawn` needs a path (`"/sys/ls"`); `spawnp` also searches `PATH`
 for a bare name (`"ls"`). The child gets this process's environment and
 current directory.
 
@@ -260,14 +260,14 @@ or no answer. **Machine-wide.**
 ## Volumes and the SD card
 
 ### `ace.mounts()` → list
-The mounted volumes (`/bin` included), in path order:
+The mounted volumes (`/sys` included), in path order:
 
 | Field | |
 |-------|-|
-| `path` | `"/bin"`, `"/sd"`, `"/sd2"`... |
-| `slot` | partition slot on the card (1–4); 0 for a card with no partition table; -1 for `/bin` |
+| `path` | `"/sys"`, `"/sd"`, `"/sd2"`... |
+| `slot` | partition slot on the card (1–4); 0 for a card with no partition table; -1 for `/sys` |
 | `type` | `"FAT12"`, `"FAT16"`, `"FAT32"` or `"ROM"` |
-| `size`, `free` | bytes (`free` is 0 for `/bin`) |
+| `size`, `free` | bytes (`free` is 0 for `/sys`) |
 | `read_only` | boolean |
 
 ### `ace.mount()`
@@ -341,7 +341,7 @@ for _, name in ipairs(posix.dir()) do
 end
 
 local r, w = posix.pipe()
-local pid = assert(posix.spawnp({ "ls", "/bin" }, { stdout = w }))
+local pid = assert(posix.spawnp({ "ls", "/sys" }, { stdout = w }))
 w:close()                               -- or r never sees end of file
 local out = {}
 repeat
@@ -354,4 +354,4 @@ print("ls exited with " .. code .. ":\n" .. table.concat(out))
 ```
 
 The modules' tests, which show every call in use, are in
-`programs/tests/syscalls.lua` (`lua /bin/tests/syscalls.lua`, run from `/sd`).
+`programs/tests/syscalls.lua` (`lua /sys/tests/syscalls.lua`, run from `/sd`).

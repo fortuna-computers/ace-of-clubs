@@ -1,5 +1,5 @@
 // fdtest: checks file descriptors and the current directory (tasks 2.2,
-// 2.3). Run it from a writable directory (cd /sd, then /bin/tests/fdtest): it
+// 2.3). Run it from a writable directory (cd /sd, then /sys/tests/fdtest): it
 // starts there, makes and removes fdtest.* files, prints one line per
 // failed check and a summary. At the end stdout is redirected to
 // fdtest.out, so the summary goes to stderr.
@@ -100,10 +100,10 @@ static void test_streams(void)
 static void test_fd_limit(void)
 {
     int fds[20], count = 0;
-    while (count < 20 && (fds[count] = open("/bin/tests/hello.txt", O_RDONLY)) >= 0)
+    while (count < 20 && (fds[count] = open("/sys/tests/hello.txt", O_RDONLY)) >= 0)
         count++;
     CHECK(count >= 1 && count <= 13 && (errno == EMFILE || errno == ENFILE));
-    printf("opened /bin/tests/hello.txt %d times, then: %s\n", count, strerror(errno));
+    printf("opened /sys/tests/hello.txt %d times, then: %s\n", count, strerror(errno));
     while (count > 0)
         close(fds[--count]);
 }

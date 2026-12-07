@@ -34,7 +34,7 @@ unset: A=B: not a variable name
 ? 1
 $ X=5; set
 ...
-PATH=/bin
+PATH=/sys
 ...
 X=5
 ...
@@ -50,11 +50,11 @@ $ true; echo $?
 $ nosuchprogram; echo $?
 sh: nosuchprogram: command not found
 127
-$ /bin/tests/hello.txt; echo $?
-sh: /bin/tests/hello.txt: not a program
+$ /sys/tests/hello.txt; echo $?
+sh: /sys/tests/hello.txt: not a program
 ~ 12[0-9]
-$ /bin/nothing; echo $?
-sh: /bin/nothing: no such file
+$ /sys/nothing; echo $?
+sh: /sys/nothing: no such file
 ~ 12[0-9]
 $ sh -c 'exit 7'; echo $?
 7
@@ -96,8 +96,8 @@ over
 $ cat < nosuchfile
 sh: nosuchfile: No such file or directory
 ? *
-$ echo to-rom > /bin/x
-~ sh: /bin/x: .*
+$ echo to-rom > /sys/x
+~ sh: /sys/x: .*
 ? *
 
 # --- positional parameters (sh -c)
@@ -123,8 +123,8 @@ $ sh -c 'echo $?; false; echo $?'
 1
 
 # --- built-ins
-$ cd /bin; pwd; cd /sd/tmp/bt; pwd
-/bin
+$ cd /sys; pwd; cd /sd/tmp/bt; pwd
+/sys
 /sd/tmp/bt
 $ cd /nonexistent; echo $?
 cd: /nonexistent: No such file or directory
@@ -138,21 +138,21 @@ $ exit nope
 exit: nope: not a number
 ? *
 $ jobs
-$ cd /bin/tests; hello | head -n 1; cd /sd/tmp/bt
+$ cd /sys/tests; hello | head -n 1; cd /sd/tmp/bt
 Hello, world!
 $ pwd | cat
 ~ sh: built-ins .*
 ? 2
-$ cd /bin | cat
+$ cd /sys | cat
 ~ sh: built-ins .*
 ? *
 
 # --- current directory is searched first, then PATH
-$ cp /bin/tests/hello myprog; myprog | head -n 1
+$ cp /sys/tests/hello myprog; myprog | head -n 1
 Hello, world!
 $ ./myprog | head -n 1
 Hello, world!
-$ PATH=/nowhere; ls; /bin/echo $?; PATH=/bin
+$ PATH=/nowhere; ls; /sys/echo $?; PATH=/sys
 sh: ls: command not found
 127
 
@@ -197,7 +197,7 @@ $ alias 'bad name=x'
 ? 1
 
 # --- background jobs
-$ /bin/tests/count 1 > bg.out &
+$ /sys/tests/count 1 > bg.out &
 ~ \[[0-9]+\]
 $ sleep 2; cat bg.out
 1

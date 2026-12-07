@@ -1,7 +1,7 @@
 // The ROM disk's file table: lookup and reads. Plain C, no ESP-IDF,
 // host-tested.
 //
-// /bin is fixed at build time: main/rom.cmake packs every file of the programs/
+// /sys is fixed at build time: main/rom.cmake packs every file of the programs/
 // folder into the firmware as const data (which stays in flash, mapped by the
 // MMU) and generates the table fs_rom_files[]. A file in a directory has the
 // directory in its name ("test/hello"); directories exist only through the

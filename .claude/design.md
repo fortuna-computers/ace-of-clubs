@@ -1,6 +1,6 @@
 # Ace of Clubs
 
-Ace of Clubs is a homebrew computer: an ESP32-S3 board running a custom OS on FreeRTOS, with a separate Pico 2 video card (the Fortuna Graphics Card). Programs are written in standard C, compiled to native ELF files and loaded from the SD card or the built-in ROM disk (`/bin`).
+Ace of Clubs is a homebrew computer: an ESP32-S3 board running a custom OS on FreeRTOS, with a separate Pico 2 video card (the Fortuna Graphics Card). Programs are written in standard C, compiled to native ELF files and loaded from the SD card or the built-in ROM disk (`/sys`).
 
 This file holds the overall ideas and the module index. Each module's details and open questions live in its own file under [modules/](modules/).
 
@@ -24,9 +24,9 @@ The OS runs on FreeRTOS and has two levels:
 - **Kernel**: processes, memory, file system, system calls, IPC, networking, drivers, terminal and the kernel shell (kshell). Each component lives in its own source directory.
 - **Built-in applications**, stored in flash with the firmware: the shell, the GUI, the C compiler and an interpreted language.
 
-Boot: the kernel starts `/bin/init` (process 1), which runs the shell `sh` on the serial terminal; kshell is entered on demand (BOOT button, or sh's `kshell`). The final goal is to boot straight into the GUI, which init starts as an application.
+Boot: the kernel starts `/sys/init` (process 1), which runs the shell `sh` on the serial terminal; kshell is entered on demand (BOOT button, or sh's `kshell`). The final goal is to boot straight into the GUI, which init starts as an application.
 
-Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs built into `/bin` in `programs/`, the program SDK in `sdk/`, the board test battery in `test/board/`.
+Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs built into `/sys` in `programs/`, the program SDK in `sdk/`, the board test battery in `test/board/`.
 
 ## Modules
 
@@ -38,11 +38,11 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Loader](modules/kernel/loader.md) | Loads program ELF files (Espressif's elf\_loader) and links them to the kernel's exported symbols; programs built with the program SDK (`sdk/`: headers, the ABI symbol list, make and CMake build recipes, an example; `sdk/README.md`). |
 | [Memory](modules/kernel/memory.md) | Internal RAM vs. PSRAM, per-process allocation, fast allocator, fault handling. |
 | [Open files](modules/kernel/files.md) | File descriptors per process on reference-counted open files (terminal, VFS file, pipe); stdio on fds; current directory. |
-| [File system](modules/kernel/filesystem.md) | Unix-style mount points on ESP-IDF VFS (`/sd`, `/sd2`, `/bin`); FAT on the SD card. |
+| [File system](modules/kernel/filesystem.md) | Unix-style mount points on ESP-IDF VFS (`/sd`, `/sd2`, `/sys`); FAT on the SD card. |
 | [System calls](modules/kernel/syscalls.md) | Symbols resolved at load time; ABI stability rules. |
 | [IPC](modules/kernel/ipc.md) | Process-to-process messaging: POSIX message queues as fds, named in `/mq` (6.3). |
 | [Networking](modules/kernel/networking.md) | Wi-Fi via lwIP and BSD sockets. |
-| [Config](modules/kernel/config.md) | Settings as `section.key = value`: `/bin/etc/system.conf` (built-in) under `/sd/etc/system.conf` (the user's); `ace_config_*`, the `config` command. |
+| [Config](modules/kernel/config.md) | Settings as `section.key = value`: `/sys/etc/system.conf` (built-in) under `/sd/etc/system.conf` (the user's); `ace_config_*`, the `config` command. |
 | [Clock](modules/kernel/clock.md) | System clock (`time()`) loaded from the DS1307 at boot; asks for the date when it was never set. |
 | [Terminal and input](modules/kernel/terminal.md) | Abstract TTY; input routing per video mode. |
 | [kshell](modules/kernel/kshell.md) | Built-in kernel monitor: freezes the computer while it runs; emergencies, debugging, temporary feature tests. |
@@ -56,13 +56,13 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Shell](modules/apps/shell.md) | Unix-style shell on the kernel terminal, with PATH lookup. |
 | [GUI](modules/apps/gui.md) | X-style separate application with a Windows-style API. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
-| [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/bin/lua`). |
+| [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/sys/lua`). |
 | [coreutils](modules/apps/coreutils.md) | Small tools ported from sbase; ABI audit. |
-| [vi](modules/apps/vi.md) | Text editor: neatvi (`/bin/vi`). |
+| [vi](modules/apps/vi.md) | Text editor: neatvi (`/sys/vi`). |
 
 ## Open questions (cross-cutting)
 
 Module-specific open questions live in each module's file.
 
-- [x] Directory names for the OS components: `kernel/<module>/` with its public header in `kernel/`; built-in applications are programs in `programs/<name>/` (like Lua), packed into `/bin`. See DECISIONS.md.
+- [x] Directory names for the OS components: `kernel/<module>/` with its public header in `kernel/`; built-in applications are programs in `programs/<name>/` (like Lua), packed into `/sys`. See DECISIONS.md.
 - [ ] Which other ESP32 models to support.

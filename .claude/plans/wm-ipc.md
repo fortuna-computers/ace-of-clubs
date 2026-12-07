@@ -78,6 +78,12 @@ WM that 9.1 later grows, and the client-side documentation.
 13. **Docs:** `doc/wm.md` is the client interface (protocol tables, library
     API, lifecycle, corner cases); `sdk/README.md` gets a short "GUI programs"
     section pointing to it. Design notes go in `.claude/modules/apps/gui.md`.
+14. **Mouse motion is merged** when a client falls behind (added after the
+    interview, 2026-12-07), as X11 compresses motion. Why: motion at ~100
+    events/s would fill a busy client's `.in` in under a second, and the
+    2 s hung rule would then disconnect a client that is only busy (e.g.
+    loading a file). With merging, only keys, clicks, Exposes and WM events
+    can fill the queue.
 
 ## Behavior (Claude's choices, from the planning session)
 
@@ -229,6 +235,20 @@ int  wm_event_next(wm_event *ev, int timeout_ms);
   full-since time. Ids: windows are handed out without immediate reuse (the
   card's advice: a counter over 1–65535, skipping ids in use); slots: the
   lowest free.
+- **Motion merging** (decision 14). A message already in a queue can't be
+  changed, so the WM merges *before* sending. When a client's `.in` holds
+  48 or more of its 64 messages (`mq_getattr`'s `curmsgs`; provisional
+  threshold), a mouse-motion event isn't sent. The WM keeps it as the
+  client's **held motion**, one per client, which a newer motion replaces:
+  newest window, part, position and buttons, with the **relative X/Y
+  summed** so a program that follows the mouse's own movement (a game)
+  loses no distance. A motion for another window replaces it too (the
+  pointer left the old one). The held motion is sent as soon as the queue
+  is back under the threshold, and **always before** any other event for
+  that client, so order is kept (a click never overtakes the move that led
+  to it). Merging is counted and shown by `wm -v`. The hung-client timer
+  only starts when the queue is completely full, which with merging means
+  non-motion events piled up.
 - Cleanup (client gone, disconnected or WM exit): destroy its windows, delete
   its slots, discard its batch, close its queues. The WM runs until killed
   (no quit request in 9.0.3); when it ends, the gpu fd's last
@@ -273,7 +293,12 @@ Host: message pack/unpack round trips and bad lengths; batch assembly (one
 message, several continuations, an over-cap total → refused, a
 non-continuation mid-batch → the batch discarded); id allocation (no
 immediate reuse, wraps, skips ids in use); slot allocation (lowest free,
-full → ENOSPC, freed slots come back).
+full → ENOSPC, freed slots come back); motion merging (the merge rule is
+plain C with the queue fill passed in: under the threshold every motion is
+sent; at it, motions are held and replaced, relative X/Y summed, a motion
+for another window replaces the held one; the held motion goes out before
+the next non-motion event and when room returns). The board battery has no
+mouse, so merging is checked on the host and by hand.
 
 Board, `wmtest` with `wm` running (card needed):
 - no WM: `wm_connect` → `ENOENT`. A second `wm` refuses to start.
@@ -302,6 +327,10 @@ By hand (Andre, `wmdemo`): two windows, click to focus (title colors
 change), keys and mouse shown in the focused window, drag and resize by the
 frame, the close box ends `wmdemo`'s window; enter kshell and `exit`: the
 windows come back and redraw, and `wmdemo` re-uploads its image after LOST.
+Motion merging: `wmdemo slow` turns motion on and sleeps 5 s between event
+reads. Waving the mouse over it for 10 s doesn't disconnect it, and
+`wm -v` shows merged motions. A click during the sleep still arrives after
+the move that led to it.
 
 ## Left open (record in OPEN_QUESTIONS when developed)
 
@@ -313,7 +342,8 @@ windows come back and redraw, and `wmdemo` re-uploads its image after LOST.
   drops, so Exposes aren't lost at the client. 9.0.1's kernel event ring
   still drops the oldest events when full (its own open question).
 - Provisional numbers: batch cap 256 KB, `.out` 16 × 8 KB, `.in` 64 × 64 B,
-  hung timeout 2 s, ~15 clients (32 queues in the system).
+  hung timeout 2 s, motion merge threshold 48 of 64, ~15 clients (32 queues
+  in the system).
 - Lua clients: bindings later (5.2); `string.pack` can speak the protocol
   meanwhile.
 - Who starts the WM at boot, launching apps, Alt+Tab, desktop: 9.1 / 9.6.

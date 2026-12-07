@@ -44,6 +44,13 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 |---|:-:|:-:|
 | 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3). Done 2026-12-06: `poll`, `select`, Lua `posix.poll` (DECISIONS "poll and select"; `files.md`); sockets with 8.8 (a socket in the set: 10 ms steps). |  | ✅ |
 
+### 15. Terminal emulation → needed by 8.12, 9.3
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 15.1 libvterm: port it (MIT, Paul Evans' library: a VT220/xterm escape-sequence parser and screen model) and make it available to programs (SDK library or built into `/sys`, to decide). Andre chose it, 2026-12-07; it is a new dependency, so confirm the version and how it is vendored when planning. |  |  |
+| 15.2 A small host-side/board test or demo program that feeds escape sequences through it and dumps the screen, to prove the port before 8.12 and 9.3 depend on it. |  |  |
+
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
 
@@ -67,7 +74,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | **Step 6, encryption** | | |
 | 8.11 TLS for programs (mbedTLS, part of ESP-IDF, through the SDK); HTTPS in `fetch`. | ✅ | ✅ |
 | 8.17 Lua `ssl` module: a LuaSec-compatible subset (`ssl.wrap`, `dohandshake`, `ssl.https`) over `<ace/tls.h>` → needs 8.11, 8.13 (split out of 8.11, 2026-12-06). | ✅ | ✅ |
-| 8.12 SSH client; decide the library (needs approval as a new dependency). |  |  |
+| 8.12 SSH client (needs 15.1, libvterm); decide the library (needs approval as a new dependency). |  |  |
 | **Maybe, later** | | |
 | 8.6 Remote access: telnet server and/or file transfer over HTTP. Also solves the bench problem (UART0 wired either to the graphics card or to the Pi/USB bridge). |  |  |
 | 8.7 SSH server (or similar secure remote shell) for remote login; decide the library (needs approval as a new dependency) and how it relates to 8.6 telnet. |  |  |
@@ -84,7 +91,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.0.3 Client ↔ window-manager IPC, on top of 6.3's mechanism. |  |  |
 | 9.1 Window manager. |  |  |
 | 9.2 Widget library (GUI toolkit for client apps): buttons, labels, text fields, lists, menus, scrollbars, layout, focus and event dispatch, drawn through the graphics card protocol (9.0.1) and talking to the window manager (9.0.3). Used by 9.3–9.5 apps. Needs its own design interview first (retained vs immediate mode, theming, where the code lives: SDK static library vs. kernel service). |  |  |
-| 9.3 GUI terminal (xterm-like). |  |  |
+| 9.3 GUI terminal (xterm-like; needs 15.1). |  |  |
 | 9.4 Useful apps: file manager, settings, clock, Wi-Fi config. |  |  |
 | 9.5 Programming IDE (from the 3.4 editor; Lua first, C later). |  |  |
 | 9.6 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). |  |  |

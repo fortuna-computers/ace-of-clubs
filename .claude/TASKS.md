@@ -5,7 +5,7 @@ The roadmap: milestones in a rough logical order. `→ needs` marks a dependency
 
 Suggested path: `1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9`. 10 and 11 fit anywhere (11 waits for the audio kit); 13 follows 3.
 kshell is frozen (DECISIONS 2026-12-05): bug fixes and only the small hooks other tasks need; anything that would grow it goes to the shell (3).
-Track B (hardware) runs in parallel; B1 must settle before 9.0 takes the VSync pin.
+Track B (hardware) runs in parallel.
 Decisions that need a full interview when reached: **9.0.3** (GUI IPC).
 
 ## Track A: software
@@ -79,7 +79,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Implemented |
 |---|:-:|:-:|
 | 9.0 Prerequisites: |  |  |
-| &nbsp;&nbsp;&nbsp;9.0.1 Graphics card protocol module on top of `gpu` (info query, events, drawing commands, raw framebuffer blit); VSync pin. |  |  |
+| &nbsp;&nbsp;&nbsp;9.0.1 Graphics card protocol module on top of `gpu` (info query, events, drawing commands, raw framebuffer blit); VSync pin (dropped 2026-12-06: not needed over SPI, `fc_swap` + `fc_echo` signals a flip; DECISIONS "Graphics card protocol module"). | [✅](plans/gfx.md) |  |
 | &nbsp;&nbsp;&nbsp;9.0.2 Keyboard/mouse input reaching the ESP32 as events (key down/up), and where it physically enters. |  |  |
 | &nbsp;&nbsp;&nbsp;9.0.3 Client ↔ window-manager IPC, on top of 6.3's mechanism. |  |  |
 | 9.1 Window manager. |  |  |
@@ -128,6 +128,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 | Task | Planned | Implemented |
 |---|:-:|:-:|
-| B1 Freeze the pin budget: VSync, kshell button, I2C/GPIO expansion header. Free today: GPIO 1, 38, 39, 47. |  |  |
+| B1 Freeze the pin budget: kshell button, I2C/GPIO expansion header (VSync dropped with 9.0.1's plan, 2026-12-06). Free today: GPIO 1, 39, 47 (38 is BEEP). |  |  |
 | B2 Schematic → needs B1. |  |  |
 

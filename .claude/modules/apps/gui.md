@@ -13,6 +13,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - Client library: `sdk/wm/` (`wm_proto` shared with the WM); the WM's parts: `wm_menu`, `wm_menubar`, `wm_barparts`, `wm_startmenu`, `wm_start`, `wm_dialog`, `wm_states`, `wm_switcher`, `wm_theme`, `wm_windows`, `wm_clients`.
 - Tests: host `programs/wm/test/`, `sdk/wm/test/`; board `wm.t` (`wmtest`), demo `wmdemo`.
 - Not seen by eye yet (Andre, by hand): see STATUS "Ask Andre to try".
+- Keep the Code map below current when a task adds or splits files (DOCUMENTATION agreement).
 
 ## Code map
 

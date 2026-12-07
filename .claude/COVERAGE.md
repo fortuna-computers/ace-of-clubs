@@ -66,8 +66,9 @@ function); the `/sys/tests` programs run ~200 more checks inside themselves.
 
 ### `boot.t`: state after boot (10)
 - init started sh; `PATH=/sys`, `HOME=/sd/home`.
-- The root holds the `/sys` and `/sd` mounts; `/sys/tests` holds exactly the
-  test programs; `/sys` holds the tools, `init`, `sh`, `lua` and `vi`; `which`
+- The root holds the `/sys` and `/sd` mounts; `/sys/tests` holds some tens of
+  files (counted, not listed, so adding a test program needs no edit here)
+  and `hello` and `hello.txt` are there; `/sys` holds the tools, `init`, `sh`, `lua` and `vi`; `which`
   finds them.
 - A ROM program runs and gets its `argv[0]`; a ROM text file reads back.
 

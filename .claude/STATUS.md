@@ -29,6 +29,8 @@ session needs.
 ## Seen, not fixed
 - **UART input garbling** (OPEN_QUESTIONS "UART garbling and the shared GPIO44"): bytes reach the board with bits flipped (0 of 100 typed lines garbled with Wi-Fi off, 20-63 of 100 with it on); long gap-free bursts slip after ~130-250 bytes. Likely cause: two transmitters on GPIO44 (the CH343 bridge and the graphics card's TX), pushed over by supply noise; hardware fix is Andre's call. The runner works around it (echo-check and retype); kshell over the UART with Wi-Fi on stays unusable (the kshell test runs with Wi-Fi off). `i2c scan` phantom devices at 0x32/0x34 look like the same noise.
 - `wifi.t` race (1 in 4 runs): after `wifi off`, `wifi` showed "connected" with 0.0.0.0, then scan/connect failed ("Network interface is not configured"). A `net_wifi` state bug, not investigated.
+- `i2c.t:8` flake (2 of 4 full runs, 2026-12-07): `i2c scan | grep -x 68` printed no line, though the DS1307 was found at boot; the next line (EPERM, as designed) passed. Not investigated; suspect bus noise (see the UART garbling note).
+- `test_terminal.py: test_ctrl_c_stops_a_program_with_busy_threads` flake (1 of 4 full runs, 2026-12-07): no prompt within 6 s after Ctrl-C during `threadtest busy 3` (the test asserts < 4 s; forced stop is at 2 s, DECISIONS 2026-12-06 threads). Not investigated.
 - `wifitest` scan EIO while connected (OPEN_QUESTIONS).
 - `du` and `rm -r` stop at 13 levels (16 fds per process). See OPEN_QUESTIONS.
 - Three busy processes each used ~4.3 s of CPU for work that takes ~3.4 s alone (likely PSRAM/cache contention between cores).

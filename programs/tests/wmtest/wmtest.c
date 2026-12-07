@@ -376,10 +376,11 @@ static void test_start(void)
     wm_pid = spawn("/sys/wm", argv, log);
     close(log);
     CHECK(wm_pid > 0);
-    long end = now_ms() + 3000;
-    while (!exists("/mq/wm") && now_ms() < end)
+    // /wm exists before the card is ready; "running" comes once it serves.
+    long end = now_ms() + 5000;
+    while (!file_has(LOG, "wm: running") && now_ms() < end)
         sleep_ms(50);
-    CHECK(exists("/mq/wm"));
+    CHECK(exists("/mq/wm") && file_has(LOG, "wm: running"));
 
     // A second WM refuses to start.
     int log2 = open(LOG2, O_WRONLY | O_CREAT | O_TRUNC, 0666);

@@ -1,0 +1,18 @@
+# /sys/etc/start.menu: the programs in the window manager's Start menu (the
+# Ace of Clubs card at the left of the menu bar), part of the firmware.
+#
+# Add your own in /sd/etc/start.menu, same format: its top-level entries
+# come after these, and a [section] named as one here adds to it. Both files
+# are read each time the Start menu opens.
+#
+# Label = command line   an entry: the first word is an absolute path, then
+#                        its arguments, split on spaces (no quotes)
+# [Name]                 a submenu: the entries below it, up to the next [...]
+# -                      a separator line
+# # comment              only at the start of a line (also ;)
+#
+# Entries before any [...] are at the top of the Start menu. A label is up
+# to 40 bytes. Programs started here write to the window manager's log.
+
+[Demos]
+WM demo = /sys/tests/wmdemo

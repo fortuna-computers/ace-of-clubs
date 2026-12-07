@@ -70,3 +70,11 @@ $ /sys/tests/count 30 > /dev/null &
 ~ \[\d+\]
 $ sleep 1; jobs
 ~ \[\d+\] running  /sys/tests/count 30
+
+# --- reboot and halt exist (they run in test_destructive.py)
+$ reboot -h; echo $?
+usage: reboot
+2
+$ halt -h; echo $?
+usage: halt
+2

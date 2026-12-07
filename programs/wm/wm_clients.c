@@ -201,7 +201,7 @@ void cli_hello(const wm_msg *m)
         return;
     }
 
-    // Max windows: the card's, less the bar and the two menus the WM keeps room for.
+    // Max windows: the card's, less the bar, the two menus and the dialog the WM keeps room for.
     int max = wm_screen_now.max_windows - WM_OWN_WINDOWS;
     wm_msg w = { .type = WM_WELCOME,
                  .welcome = { WM_PROTO_VERSION, wm_screen_now.width, wm_screen_now.height,

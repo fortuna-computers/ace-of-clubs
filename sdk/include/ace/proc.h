@@ -27,3 +27,13 @@ typedef struct {
 // Fill out[] with up to max processes, ended ones not yet waited for
 // included, and return how many. At most 16 exist at once.
 int ace_proc_list(ace_proc_info_t *out, int max);
+
+// Shut the system down cleanly and restart it (ace_reboot), or leave it in
+// a safe state (ace_halt): every process ends (the caller last, exit code
+// 137), /sd is unmounted, Wi-Fi goes off (wifi.enabled stays as it was) and
+// the screen goes back to the terminal. Halt then shows "You can turn off
+// the power now." and idles until RESET or a power cycle (no deep sleep).
+// Neither returns on success. EBUSY: a shutdown is already under way.
+// ENOMEM: no memory to start it (nothing was done).
+int ace_reboot(void);
+int ace_halt(void);

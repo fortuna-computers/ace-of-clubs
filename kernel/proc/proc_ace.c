@@ -89,6 +89,23 @@ int proc_ace_proc_list(ace_proc_info_t *out, int max)
     return n;
 }
 
+static int shut_down(bool reboot)
+{
+    int err = proc_system_shutdown(reboot);   // returns only on an error
+    errno = -err;
+    return -1;
+}
+
+int proc_ace_reboot(void)
+{
+    return shut_down(true);
+}
+
+int proc_ace_halt(void)
+{
+    return shut_down(false);
+}
+
 // <ace/tty.h>
 
 int proc_ace_tty_is_shown(int fd)

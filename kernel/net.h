@@ -81,6 +81,10 @@ esp_err_t net_wifi_on(void);
 // ESP_ERR_NOT_FOUND: off, but the setting could not be saved.
 esp_err_t net_wifi_off(void);
 
+// Turn the radio off for a shutdown (proc_system_shutdown), leaving wifi.enabled
+// as the user set it for the next boot.
+esp_err_t net_wifi_stop(void);
+
 // Erase the saved network and drop the link; the radio stays as it is.
 esp_err_t net_wifi_forget(void);
 

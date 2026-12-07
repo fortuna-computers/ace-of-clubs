@@ -1,10 +1,13 @@
-// The menu bar and the open menus (wm.h; task 9.1.1). The bar shows the
-// focused window's menus (wm_menu.h); a drop-down and a submenu open below
-// it. All three are popups of the WM's own (no frame, above the clients'
-// windows, never focused): the bar is made at start and after kshell, the
-// menus when they open, destroyed when they close. The rules (where things
-// go, what a click or a key does) are wm_menu.c's; this file draws them,
-// feeds them the card's events and sends MENU to the window's program.
+// The menu bar and the open menus (wm.h; tasks 9.1.1, 9.1.2). The bar shows
+// one menu (wm_menu.h): the WM's own titles (wm_barparts.c: the Start menu
+// at the left, Wi-Fi and the clock at the right) joined with the focused
+// window's menus, rebuilt when the focus or those menus change. A drop-down
+// and a submenu open below it. All three are popups of the WM's own (no
+// frame, above the clients' windows, never focused): the bar is made at
+// start and after kshell, the menus when they open, destroyed when they
+// close. The rules (where things go, what a click or a key does) are
+// wm_menu.c's; this file draws them, feeds them the card's events, sends
+// MENU to the window's program and hands the WM's items to wm_barparts.c.
 #include "wm.h"
 
 #include <string.h>
@@ -14,8 +17,11 @@
 
 static uint16_t bar_id, drop_id, sub_id;
 static wm_menu_state st = WM_MENU_CLOSED;
-static uint16_t open_win;              // the window whose menus are open
-static wm_menu_titles titles;          // the bar's, for the focused window's menus
+static wm_menu *menu;                  // the bar's: the parts joined (NULL: no memory)
+static int first[PARTS + 1];           // where each part starts in it
+static uint16_t menu_win;              // the window whose menus are in it (0: none)
+static bool wifi_stale;                // Wi-Fi changed while the menus were open
+static wm_menu_titles titles;          // the bar's
 static wm_menu_list drop, sub;         // the open menus' layouts
 // The window a press focused while the menus were open: the card reports
 // the focus change before the press, so the press still is the menus'.
@@ -24,24 +30,51 @@ static uint16_t focused_by_press;
 static wm_menu_metrics metrics(void)
 {
     const wm_theme *t = &wm_theme_now;
-    return (wm_menu_metrics){ .font_w = wm_font_w(t->font), .font_h = wm_font_h(t->font),
-                              .bar_h = wm_theme_bar_h(t), .row_h = wm_theme_row_h(t),
-                              .shadow = wm_theme_shadow_w(t), .screen_w = wm_screen_now.width,
-                              .screen_h = wm_screen_now.height };
+    wm_menu_metrics mx = { .font_w = wm_font_w(t->font), .font_h = wm_font_h(t->font),
+                           .bar_h = wm_theme_bar_h(t), .row_h = wm_theme_row_h(t),
+                           .shadow = wm_theme_shadow_w(t), .screen_w = wm_screen_now.width,
+                           .screen_h = wm_screen_now.height };
+    if (parts_menu(PART_START) != NULL)
+        mx.left_w = parts_title_w(PART_START);
+    for (int part = PART_WIFI; part <= PART_CLOCK; part++) {
+        if (parts_menu(part) != NULL)
+            mx.right_w[mx.right_n++] = parts_title_w(part);
+    }
+    return mx;
 }
 
-// The menus the bar shows: the open ones, else the focused window's.
-static win_t *shown_window(void)
+// Which part item is in.
+static int part_of(int item)
 {
-    if (st.title >= 0)
-        return win_find(open_win);
-    return win_focused();
+    int part = 0;
+    while (part + 1 < PARTS && item >= first[part + 1])
+        part++;
+    return part;
+}
+
+// Join the parts again, with the focused window's menus. Only while the
+// menus are closed, or for a part at or after the open title's (the
+// state's items keep their places).
+static void rebuild(void)
+{
+    win_t *w = win_focused();
+    const wm_menu *parts[PARTS] = { parts_menu(PART_START), w != NULL ? w->menu : NULL,
+                                    parts_menu(PART_WIFI), parts_menu(PART_CLOCK) };
+    int at[PARTS + 1];
+    wm_menu *m = wm_menu_join(parts, PARTS, at);
+    if (m == NULL) {
+        wm_log("no memory for the menu bar");
+        return;
+    }
+    wm_menu_free(menu);
+    menu = m;
+    memcpy(first, at, sizeof first);
+    menu_win = w != NULL ? w->id : 0;
 }
 
 static const wm_menu *shown_menu(void)
 {
-    win_t *w = shown_window();
-    return w != NULL ? w->menu : NULL;
+    return menu;
 }
 
 // ---- Windows ---------------------------------------------------------------
@@ -108,6 +141,11 @@ static void draw_bar(void)
     WM_CMD(c, fc_line, 0, (int16_t)(h - 1), (int16_t)(w - 1), (int16_t)(h - 1), t->edge);
     for (int i = 0; i < titles.n; i++) {
         bool open = titles.item[i] == st.title;
+        int part = part_of(titles.item[i]);
+        if (part != PART_PROGRAM) {
+            parts_draw_title(&c, part, titles.x[i], titles.w[i], h, open);
+            continue;
+        }
         if (open)
             WM_CMD(c, fc_rect, titles.x[i], 1, (uint16_t)titles.w[i], (uint16_t)(h - 2),
                    t->highlight, true);
@@ -197,6 +235,15 @@ void bar_exposed(uint16_t id)
 // Bring the windows in line with st, which was old.
 static void apply(const wm_menu_state *old)
 {
+    if (st.title != old->title && st.title >= 0 && part_of(st.title) != PART_PROGRAM) {
+        // Read when it opens: start.menu's edits, the time, the Wi-Fi status.
+        parts_refresh(part_of(st.title));
+        rebuild();
+    } else if (st.title < 0 && old->title >= 0 && wifi_stale) {
+        wifi_stale = false;
+        parts_refresh(PART_WIFI);
+        rebuild();
+    }
     const wm_menu *m = shown_menu();
     wm_menu_metrics mx = metrics();
     if (st.title != old->title) {
@@ -248,14 +295,18 @@ static void send_menu(uint16_t window, uint16_t id)
     cli_send(w->owner, &msg);
 }
 
-// An answer from the rules: a pick goes to the program (the menus have
-// closed already).
-static void result(const wm_menu_state *old, wm_menu_out o, uint16_t window, const wm_menu *m)
+// An answer from the rules: a pick goes to the program, or to the WM's
+// part (the menus have closed already).
+static void result(const wm_menu_state *old, wm_menu_out o)
 {
-    uint16_t id = o.pick >= 0 ? m->items[o.pick].id : 0;
+    uint16_t id = o.pick >= 0 ? menu->items[o.pick].id : 0;
+    int part = o.pick >= 0 ? part_of(o.pick) : -1;
+    uint16_t window = menu_win;
     apply(old);
-    if (o.pick >= 0)
+    if (part == PART_PROGRAM)
         send_menu(window, id);
+    else if (part >= 0)
+        parts_pick(part, id);
 }
 
 // ---- Input ---------------------------------------------------------------------
@@ -293,19 +344,12 @@ void bar_mouse(const FcEvent *ev)
         x += ev->mouse_button.x;
         y += ev->mouse_button.y;
     }
-    if (st.title < 0 && kind != WM_MENU_PRESS)
+    if ((st.title < 0 && kind != WM_MENU_PRESS) || menu == NULL)
         return;
-    win_t *w = shown_window();
-    if (w == NULL || w->menu == NULL) {
-        bar_close();
-        return;
-    }
-    if (st.title < 0)
-        open_win = w->id;
     wm_menu_metrics mx = metrics();
     wm_menu_state old = st;
-    wm_menu_out o = wm_menu_pointer(&st, w->menu, &mx, kind, x, y);
-    result(&old, o, w->id, w->menu);
+    wm_menu_out o = wm_menu_pointer(&st, menu, &mx, kind, x, y);
+    result(&old, o);
 }
 
 bool bar_press_outside(const FcEvent *ev)
@@ -327,23 +371,22 @@ bool bar_key(const FcEvent *ev)
     uint8_t hid = ev->key.hid;
     wm_menu_metrics mx = metrics();
     if (st.title >= 0) {
-        win_t *w = win_find(open_win);
-        if (w == NULL || w->menu == NULL) {
+        if (menu == NULL) {
             bar_close();
             return true;
         }
         wm_menu_state old = st;
-        wm_menu_out o = wm_menu_key(&st, w->menu, &mx, hid);
-        result(&old, o, w->id, w->menu);
+        wm_menu_out o = wm_menu_key(&st, menu, &mx, hid);
+        result(&old, o);
         return true;
     }
     win_t *w = win_focused();
-    if (hid == WM_HID_F10) {   // the WM's key, with menus or not
-        if (w != NULL && w->menu != NULL) {
+    if (hid == WM_HID_F10) {   // the WM's key: the program's first title, else Start
+        if (menu != NULL && menu->n > 0) {
             wm_menu_state old = st;
-            open_win = w->id;
-            if (wm_menu_open_keys(&st, w->menu, &mx))
-                apply(&old);
+            bool program = w != NULL && w->menu != NULL && w->id == menu_win;
+            wm_menu_open_title_keys(&st, menu, program ? first[PART_PROGRAM] : 0);
+            apply(&old);
         }
         return true;
     }
@@ -367,6 +410,8 @@ void bar_setup(void)
 {
     st = WM_MENU_CLOSED;
     bar_id = drop_id = sub_id = 0;   // the card has none (start, or kshell emptied it)
+    parts_setup();
+    rebuild();
     wm_menu_metrics mx = metrics();
     bar_id = create_popup((wm_rect){ 0, 0, (uint16_t)mx.screen_w, (uint16_t)mx.bar_h },
                           wm_theme_now.bar);
@@ -377,18 +422,40 @@ void bar_focus_changed(void)
     if (st.title >= 0)
         focused_by_press = wm_focus;
     bar_close();
+    rebuild();
     draw_bar();
 }
 
 void bar_menus_changing(const win_t *w)
 {
-    if (st.title >= 0 && open_win == w->id)
+    if (st.title >= 0 && menu_win == w->id)
         bar_close();
 }
 
 void bar_menus_changed(const win_t *w)
 {
-    if (w == win_focused())
+    if (w == win_focused()) {
+        rebuild();
+        draw_bar();
+    }
+}
+
+int bar_timeout(void)
+{
+    return parts_timeout();
+}
+
+void bar_tick(void)
+{
+    bool wifi;
+    bool redraw = parts_tick(&wifi);
+    if (wifi && st.title >= 0) {
+        wifi_stale = true;   // rebuilt when the menus close
+    } else if (wifi) {
+        parts_refresh(PART_WIFI);
+        rebuild();
+    }
+    if (redraw || wifi)
         draw_bar();
 }
 
@@ -407,6 +474,8 @@ void bar_raise(void)
 void bar_theme_changed(void)
 {
     bar_close();
+    parts_setup();   // [wm] clock_format, and the card image again
+    rebuild();
     if (bar_id == 0)
         return;
     wm_menu_metrics mx = metrics();

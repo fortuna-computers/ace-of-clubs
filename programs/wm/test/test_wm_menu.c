@@ -307,6 +307,81 @@ static void test_layout(void)
 
 // ---- Shortcuts -----------------------------------------------------------
 
+// The bar's own titles around a program's (task 9.1.2): the menus joined,
+// the Start title at the left, Wi-Fi and the clock flush right, and the
+// keys running across all of them.
+static void test_joined_bar(void)
+{
+    wm_menu_item start_items[] = { I(0, 0, 0, 0, 0, "Ace of Clubs"), I(1, 0, 1, 0, 0, "About"),
+                                   I(1, 0, 0, 0, 0, "Demos"), I(2, 0, 16, 0, 0, "WM demo") };
+    wm_menu_item wifi_items[] = { I(0, 0, 0, 0, 0, "Wi-Fi"),
+                                  I(1, WM_MENU_DISABLED, 0, 0, 0, "home") };
+    wm_menu_item clock_items[] = { I(0, 0, 0, 0, 0, "Clock"),
+                                   I(1, WM_MENU_DISABLED, 0, 0, 0, "Monday") };
+    wm_menu *start, *wifi, *clock;
+    assert(parse(start_items, 4, &start) == 0 && parse(wifi_items, 2, &wifi) == 0);
+    assert(parse(clock_items, 2, &clock) == 0);
+    wm_menu *program = demo_menu();
+    const wm_menu *parts[4] = { start, program, wifi, clock };
+    int first[5];
+    wm_menu *m = wm_menu_join(parts, 4, first);
+    assert(m != NULL && first[0] == 0 && first[1] == 4 && first[2] == 4 + program->n);
+    assert(first[3] == first[2] + 2 && first[4] == m->n && m->n == 8 + program->n);
+    assert(strcmp(m->items[3].label, "WM demo") == 0 && m->items[3].parent == 2);
+    assert(m->items[first[1] + 1].parent == first[1]);   // the program's, shifted
+    assert(strcmp(m->items[first[3] + 1].label, "Monday") == 0 && m->items[first[3] + 1].disabled);
+
+    wm_menu_metrics bar = mx;
+    bar.left_w = WM_BAR_LEFT;
+    bar.right_n = 2;
+    bar.right_w[0] = 25;
+    bar.right_w[1] = 47;
+    wm_menu_titles t;
+    wm_menu_bar_layout(m, &bar, &t);
+    assert(t.n == 7 && t.item[0] == 0 && t.x[0] == 0 && t.w[0] == WM_BAR_LEFT);
+    assert(t.item[1] == first[1] && t.x[1] == WM_BAR_LEFT);
+    assert(t.item[5] == first[2] && t.x[5] == 640 - 72 && t.w[5] == 25);
+    assert(t.item[6] == first[3] && t.x[6] == 640 - 47 && t.w[6] == 47);
+
+    // Program titles that don't fit before the right ones are left out.
+    wm_menu_metrics narrow = bar;
+    narrow.screen_w = WM_BAR_LEFT + 42 + 72 + 10;
+    wm_menu_bar_layout(m, &narrow, &t);
+    assert(t.n == 4 && t.item[1] == first[1] && t.item[2] == first[2] && t.item[3] == first[3]);
+
+    // Keys: F10 on the program's first title; Right runs to Wi-Fi, the clock,
+    // then wraps to the Start title.
+    wm_menu_state s = WM_MENU_CLOSED;
+    wm_menu_open_title_keys(&s, m, first[1]);
+    assert(s.title == first[1] && s.item == first[1] + 1);
+    wm_menu_bar_layout(m, &bar, &t);
+    s.title = t.item[4];   // the program's last title
+    s.item = -1;
+    wm_menu_key(&s, m, &bar, WM_HID_RIGHT);
+    assert(s.title == first[2] && s.item == -1);   // only disabled lines: nothing lit
+    wm_menu_key(&s, m, &bar, WM_HID_RIGHT);
+    assert(s.title == first[3]);
+    wm_menu_key(&s, m, &bar, WM_HID_RIGHT);
+    assert(s.title == 0 && s.item == 1);
+    wm_menu_key(&s, m, &bar, WM_HID_LEFT);
+    assert(s.title == first[3]);
+
+    // Clicking the clock opens it; its drop-down stays on the screen.
+    s = WM_MENU_CLOSED;
+    wm_menu_pointer(&s, m, &bar, WM_MENU_PRESS, 640 - 10, 5);
+    assert(s.title == first[3]);
+    wm_menu_list drop;
+    wm_menu_bar_layout(m, &bar, &t);
+    wm_menu_drop_layout(m, &t, first[3], &bar, &drop);
+    assert(drop.r.x + drop.r.w <= 640);
+
+    wm_menu_free(m);
+    wm_menu_free(program);
+    wm_menu_free(start);
+    wm_menu_free(wifi);
+    wm_menu_free(clock);
+}
+
 static void test_shortcuts(void)
 {
     wm_menu *m = demo_menu();
@@ -555,6 +630,7 @@ int main(void)
     test_valid_set();
     test_refusals();
     test_layout();
+    test_joined_bar();
     test_shortcuts();
     test_mouse();
     test_keys();

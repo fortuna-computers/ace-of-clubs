@@ -15,7 +15,9 @@ the library, the protocol under it, and the rules both follow.
 
 - `wm &` starts it (from sh). It refuses to start when another WM runs
   (`/wm` exists) or another program reads the card's events (`EBUSY`).
-  `wm -v` logs every message, in readable form, on its stderr.
+  `wm -v` logs every message, in readable form, on its stderr. `wm -s`
+  is a session started by init (task 9.6): the Start menu then has no
+  Quit GUI.
 - `wm list` prints the WM's clients and windows (one line each; the `wm
   list` connection itself is marked):
 
@@ -27,9 +29,10 @@ the library, the protocol under it, and the rules both follow.
 - `wm reload` makes the running WM reread its theme (below) and redraw
   everything. Both exit 1, with a message on stderr, when no WM runs.
 
-- The WM runs until it is killed, or until Ctrl+Alt+Backspace. When it
-  ends, the card goes back to terminal mode (the last gpu fd closed) and
-  every client sees `ECONNRESET`.
+- The WM runs until it is killed, or until Ctrl+Alt+Backspace or the Start
+  menu's Quit GUI. When it quits, it ends the programs it launched from the
+  Start menu (as `kill` does); the card goes back to terminal mode (the
+  last gpu fd closed) and every other client sees `ECONNRESET`.
 - Escape keys, never passed to programs (neither the press nor its
   release): **Ctrl+Alt+Backspace** quits the WM; **Ctrl+Alt+W** disconnects
   the program that owns the focused window (its windows go, the WM logs
@@ -57,7 +60,9 @@ card demo's look) with a comment on each. Colors are palette indices 0-15.
 | `title_focused`, `title_focused_text` | 3, 15 | focused title bar |
 
 The bar and title bars are the font's height plus 4, menu rows plus 2. A
-bad value is logged on the WM's stderr and the default used (`wm: theme:
+`clock_format` (default `%H:%M`) is the bar's clock, a `strftime` format
+(`%I:%M %p` for 12-hour). A bad value is logged on the WM's stderr and the
+default used (`wm: theme:
 wm.desktop = 99: not a color 0-15; default 2 used`). A font change keeps
 every client part where it is: the frames grow or shrink around them.
 
@@ -117,8 +122,10 @@ The WM draws a menu bar along the top of the screen. It shows the
 **focused window's menus**, which the program sends as data with
 `wm_menu_set`; the WM draws the titles, drop-downs and submenus, handles the
 mouse and the keys, and sends `WM_EV_MENU` with the item's `id` when one is
-picked. A window without menus (or no focus) leaves the bar empty. The bar
-starts with a 24-pixel gap on the left (task 9.1.2's Start icon).
+picked. A window without menus (or no focus) shows none. The program's
+titles sit between the WM's own: the Start menu's card at the left, the
+Wi-Fi icon and the clock at the right (below, "The bar's own titles");
+titles that don't fit between them are left out.
 
 ```c
 static const wm_menu_item items[] = {
@@ -164,8 +171,10 @@ a set sent for a window whose menu is open closes it first.
   resting over a parent opens its submenu. A release over nothing, a
   disabled item or a separator leaves the menu open; a press outside the
   bar and menus closes them and isn't delivered.
-- **Keyboard:** F10 opens the first title. Left/Right change title (or
-  close/open a submenu), Up/Down move (skipping separators and disabled
+- **Keyboard:** F10 opens the focused window's first title, or the Start
+  menu when it has none. Left/Right change title, across the Start menu,
+  the program's titles, Wi-Fi and the clock, wrapping (or close/open a
+  submenu), Up/Down move (skipping separators and disabled
   items), Enter picks, Esc and F10 close. While a menu is open, every key
   is the menu's.
 - **Shortcuts:** a key press with exactly an item's modifiers and key, while
@@ -174,6 +183,52 @@ a set sent for a window whose menu is open closes it first.
   disabled item's shortcut is swallowed: no event, no key.
 - The focus moving, the window's destruction or its program's exit close an
   open menu.
+
+### The bar's own titles
+
+- **The Start menu**, behind the Ace of Clubs card at the bar's left:
+  About Ace of Clubs; the programs listed in `start.menu`; kshell; Quit GUI
+  (not with `wm -s`); Restart...; Turn off.... **About** shows the ABI
+  version, the uptime, the IP address and the number of processes.
+  **Quit GUI** quits as Ctrl+Alt+Backspace does, first asking "Quit the
+  GUI? 2 programs will be closed." when programs it launched still run.
+  **Restart** and **Turn off** ask first, then shut the system down cleanly
+  (`ace_reboot`, `ace_halt` in `<ace/proc.h>`); Turn off leaves the screen
+  saying "You can turn off the power now.".
+- **`start.menu`**: `/sys/etc/start.menu` (built in), then
+  `/sd/etc/start.menu` (yours), both read each time the Start menu opens.
+  The format is `system.conf`'s:
+
+  ```
+  # a comment (also ;), only at the start of a line
+  Label = /sys/program arg1 arg2
+  -
+  [Games]
+  Tetris = /sd/bin/tetris
+  ```
+
+  `Label = command line` is an entry (labels up to 40 bytes); `[Name]` is a
+  submenu holding the entries up to the next `[...]`; `-` is a separator.
+  Entries before any `[...]` are at the top level. The /sd file's top-level
+  entries follow /sys's, and a section named as one in /sys adds to it. A
+  bad line is skipped and logged (`wm: /sd/etc/start.menu:4: no '='
+  (Label = command); line skipped`); past 255 items the rest is left out.
+  The command line is split on spaces (no quotes), and its first word must
+  be an absolute path. The WM starts it with `posix_spawn` in its own
+  environment and directory, in a process group of its own; its stdin is
+  empty (end of file) and its stdout and stderr are the WM's stderr. The WM
+  logs `wm: started pid 12: /sys/tests/wmdemo` and `wm: pid 12 exited
+  (0)`; a program that can't start shows a dialog ("Couldn't start
+  /sys/foo: No such file or directory").
+- **Wi-Fi** (left of the clock): a fan, with a red line across it when not
+  connected (polled every 2 s). Its drop-down shows the network's name, the
+  state, the IP address and signal, or why it isn't connected. Info only.
+- **The clock** (`clock_format`, right-aligned): `--:--` while the clock
+  isn't set (before 2026). Its drop-down shows the date and the time with
+  seconds. Info only.
+- **Dialogs** (confirmations, About) are the WM's own windows, centered:
+  Enter confirms, Esc and the close box cancel, a click on a button picks
+  it. One at a time.
 
 ## How it behaves
 
@@ -295,7 +350,8 @@ UPLOAD's kind (image or font) comes from the file's magic.
 Batches and uploads up to 256 KB; `.out` 16 × 8 KB (128 KB of PSRAM per
 client), `.in` 64 × 64 B; hung after 2 s with a full queue; motion merged
 from 48 of 64 messages; 15 clients (32 queues in the system); windows: the
-card's table (32, root included) less 3 for the bar and menus. Menus: one
+card's table (32, root included) less 4 for the bar, two menus and a
+dialog. Menus: one
 level of submenus, 12 titles, 255 items, labels of 40 bytes (titles 20),
 one 8 KB message per set; a drop-down taller than the screen is cut; titles
 that don't fit the bar are left out.

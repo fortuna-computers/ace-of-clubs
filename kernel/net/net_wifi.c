@@ -397,12 +397,10 @@ esp_err_t net_wifi_on(void)
     return err != ESP_OK ? err : save_err;
 }
 
-esp_err_t net_wifi_off(void)
+// The radio off; wifi.enabled is the caller's business. Called with
+// api_lock held.
+static esp_err_t radio_off(void)
 {
-    if (!ready)
-        return ESP_ERR_INVALID_STATE;
-    xSemaphoreTake(api_lock, portMAX_DELAY);
-    esp_err_t save_err = save_enabled(false);
     stop_retry();
     lock();
     set_state(NET_WIFI_OFF);
@@ -418,8 +416,28 @@ esp_err_t net_wifi_off(void)
         err = ESP_OK;
     if (err != ESP_OK)
         ESP_LOGE(TAG, "esp_wifi_stop: %s", esp_err_to_name(err));
+    return err;
+}
+
+esp_err_t net_wifi_off(void)
+{
+    if (!ready)
+        return ESP_ERR_INVALID_STATE;
+    xSemaphoreTake(api_lock, portMAX_DELAY);
+    esp_err_t save_err = save_enabled(false);
+    esp_err_t err = radio_off();
     xSemaphoreGive(api_lock);
     return err != ESP_OK ? err : save_err;
+}
+
+esp_err_t net_wifi_stop(void)
+{
+    if (!ready)
+        return ESP_ERR_INVALID_STATE;
+    xSemaphoreTake(api_lock, portMAX_DELAY);
+    esp_err_t err = radio_off();
+    xSemaphoreGive(api_lock);
+    return err;
 }
 
 esp_err_t net_wifi_forget(void)

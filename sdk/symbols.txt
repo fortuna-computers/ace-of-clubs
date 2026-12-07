@@ -447,3 +447,7 @@ inet_ntop          proc_inet_ntop
 inet_addr          proc_inet_addr
 inet_aton          proc_inet_aton
 inet_ntoa          proc_inet_ntoa    # one buffer per process
+
+# <ace/proc.h>: the clean shutdown (task 9.1.2, kernel/proc/proc_shutdown.c)
+ace_reboot            proc_ace_reboot
+ace_halt              proc_ace_halt

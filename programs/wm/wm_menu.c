@@ -185,6 +185,41 @@ void wm_menu_free(wm_menu *m)
     free(m);
 }
 
+wm_menu *wm_menu_join(const wm_menu *const parts[], int n, int first[])
+{
+    int count = 0;
+    size_t bytes = 0;
+    for (int i = 0; i < n; i++) {
+        first[i] = count;
+        for (int j = 0; parts[i] != NULL && j < parts[i]->n; j++)
+            bytes += strlen(parts[i]->items[j].label) + 1;
+        count += parts[i] != NULL ? parts[i]->n : 0;
+    }
+    first[n] = count;
+    wm_menu *m = calloc(1, sizeof *m + (size_t)count * sizeof m->items[0]);
+    char *text = malloc(bytes > 0 ? bytes : 1);
+    if (m == NULL || text == NULL) {
+        free(m);
+        free(text);
+        return NULL;
+    }
+    m->bytes = (uint8_t *)text;
+    m->n = count;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; parts[i] != NULL && j < parts[i]->n; j++) {
+            wm_menu_entry *e = &m->items[first[i] + j];
+            *e = parts[i]->items[j];
+            if (e->parent >= 0)
+                e->parent = (int16_t)(e->parent + first[i]);
+            size_t len = strlen(e->label) + 1;
+            memcpy(text, e->label, len);
+            e->label = text;
+            text += len;
+        }
+    }
+    return m;
+}
+
 // ---- Layout -------------------------------------------------------------
 
 int wm_menu_chars(const char *s)
@@ -195,21 +230,42 @@ int wm_menu_chars(const char *s)
     return n;
 }
 
+static void place_title(wm_menu_titles *out, int item, int x, int w)
+{
+    out->item[out->n] = (int16_t)item;
+    out->x[out->n] = (int16_t)x;
+    out->w[out->n] = (int16_t)w;
+    out->n++;
+}
+
 void wm_menu_bar_layout(const wm_menu *m, const wm_menu_metrics *mx, wm_menu_titles *out)
 {
     out->n = 0;
-    int x = WM_BAR_LEFT;
+    int16_t title[WM_MENU_TITLES_MAX + 1 + WM_MENU_RIGHT_MAX];
+    int n = 0;
     for (int i = 0; m != NULL && i < m->n; i++) {
-        if (m->items[i].depth != 0)
-            continue;
-        int w = (wm_menu_chars(m->items[i].label) + 2) * mx->font_w;
-        if (x + w > mx->screen_w)
+        if (m->items[i].depth == 0 && n < (int)(sizeof title / sizeof title[0]))
+            title[n++] = (int16_t)i;
+    }
+    int left = mx->left_w > 0 && n > 0 ? 1 : 0;
+    int right = mx->right_n < n - left ? mx->right_n : n - left;
+    int limit = mx->screen_w;   // where the right titles start
+    for (int k = 0; k < right; k++)
+        limit -= mx->right_w[k];
+    if (left)
+        place_title(out, title[0], 0, mx->left_w);
+    int x = WM_BAR_LEFT;
+    for (int k = left; k < n - right; k++) {
+        int w = (wm_menu_chars(m->items[title[k]].label) + 2) * mx->font_w;
+        if (x + w > limit)
             break;   // left out: no room (provisional)
-        out->item[out->n] = (int16_t)i;
-        out->x[out->n] = (int16_t)x;
-        out->w[out->n] = (int16_t)w;
-        out->n++;
+        place_title(out, title[k], x, w);
         x += w;
+    }
+    x = limit;
+    for (int k = 0; k < right; k++) {
+        place_title(out, title[n - right + k], x, mx->right_w[k]);
+        x += mx->right_w[k];
     }
 }
 
@@ -584,6 +640,11 @@ static void key_title(wm_menu_state *s, const wm_menu *m, int title)
     s->item = first(m, title);
     if (!wm_menu_selectable(m, s->item))
         s->item = -1;
+}
+
+void wm_menu_open_title_keys(wm_menu_state *s, const wm_menu *m, int title)
+{
+    key_title(s, m, title);
 }
 
 bool wm_menu_open_keys(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx)

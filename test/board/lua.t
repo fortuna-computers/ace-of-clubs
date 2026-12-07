@@ -67,6 +67,8 @@ $ lua /sys/tests/dltest.lua
 $ lua /sys/tests/syscalls.lua
 ...
 ~ syscalls\.lua: \d+ passed, 0 failed
+$ lua -e 'local ace = require("ace") print(type(ace.reboot) .. " " .. type(ace.halt))'
+function function
 $ ls /sys/lualib | sort
 ace.so
 ltn12.lua

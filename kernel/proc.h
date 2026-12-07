@@ -141,6 +141,16 @@ void proc_exit(int code) __attribute__((noreturn));
 // The caller's pid; 0 when the caller is a kernel task, not a process.
 int proc_self(void);
 
+// Shut the system down cleanly (proc_shutdown.c): end every process (the
+// caller last, init included, with PROC_EXIT_KILLED; no new one starts),
+// unmount /sd, turn Wi-Fi off without saving wifi.enabled, put the card in
+// terminal mode, then restart the chip (reboot) or say "You can turn off
+// the power now." on the terminal and idle (halt). The steps run in a
+// kernel task; a calling process waits there until it is ended. Doesn't
+// return, except -EBUSY when a shutdown is already under way (-ENOMEM: no
+// memory for the task; nothing was done).
+int proc_system_shutdown(bool reboot);
+
 // Copy up to max rows into out, by pid. Returns how many were copied.
 size_t proc_list(proc_info_t *out, size_t max);
 

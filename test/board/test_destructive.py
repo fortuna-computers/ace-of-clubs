@@ -1,13 +1,13 @@
 """Tests that change the machine: eject and remount the card (and rewrite its
 last sector with its own bytes), set the clock (put back from the PC's time),
-and the second-partition ones (only if /sd2 has a BOARD-TEST-SCRATCH file).
+reboot and halt, and the second-partition ones (only if /sd2 has a BOARD-TEST-SCRATCH file).
 Run only with --destructive."""
 
 import calendar
 import re
 import time
 
-from run import Skip, TestFailure
+from run import Skip, TestFailure, clean
 
 DIRECTIVES = ["destructive"]
 
@@ -50,3 +50,28 @@ def test_mv_across_volumes(b):
     out, status = b.run("mv mvd /sd2/mvd; ls /sd2/mvd; wc -l < /sd2/mvd/n; ls mvd")
     b.run("rm -r /sd2/mvd")
     assert out[:3] == ["n", "x"] + out[2:3] and "1000" in out[2] and "No such file" in out[3], out
+
+
+def test_reboot_keeps_a_file_and_boots_again(b):
+    """reboot (task 9.1.2): /sd is unmounted cleanly, the board boots to sh."""
+    b.run("echo kept-across-reboot > reboot.txt")
+    before = b.uart.size()
+    b.enter("reboot")   # no prompt comes back: the board restarts
+    b.after_boot(before)
+    b.sync()
+    out, status = b.run("cat /sd/tmp/bt/reboot.txt; rm /sd/tmp/bt/reboot.txt")
+    b.run("cd /sd/tmp/bt")
+    assert out == ["kept-across-reboot"] and status == 0, out
+
+
+def test_halt_says_power_off_then_reset_boots(b):
+    """halt (task 9.1.2): the message, no prompt; a reset boots again."""
+    start = b.enter("halt")
+    b.wait_for(r"You can turn off the power now\.", 15, start=start)
+    time.sleep(2)
+    after = b.uart.text(start)
+    tail = after[after.index("You can turn off"):]
+    assert "$ " not in tail, f"a prompt came back after halt: {clean(tail)!r}"
+    b.reset()
+    b.sync()
+    b.run("cd /sd/tmp/bt")

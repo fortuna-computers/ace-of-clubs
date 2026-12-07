@@ -739,7 +739,7 @@ static void test_old_version(void)
     CHECK(wm_sync() == 0 && file_has(LOG, line));
 }
 
-// WELCOME's max windows is the card's less the bar's three; the WM refuses
+// WELCOME's max windows is the card's less the WM's own four; the WM refuses
 // a window past it.
 static void test_window_budget(void)
 {

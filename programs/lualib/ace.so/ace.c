@@ -1,5 +1,5 @@
 // ace: the system's own calls (<ace.h>, <ace/*.h>) for Lua: processes,
-// mounts and the SD card, the terminal, the graphics card, kshell, the
+// mounts and the SD card, the terminal, the graphics card, kshell, reboot and halt, the
 // settings (config_*), Wi-Fi (wifi_*), NTP (ntp_*). Raw
 // sector access (ace_sd_read/write) is left out on purpose. Errors come back
 // as nil, message, errno, as in io.open. The standard calls are in `posix`.
@@ -90,6 +90,18 @@ static int l_kshell(lua_State *L)
     (void)L;
     ace_kshell();
     return 0;
+}
+
+// reboot(), halt(): the clean shutdown; they return only on an error
+// (nil, message, errno).
+static int l_reboot(lua_State *L)
+{
+    return result(L, ace_reboot(), "reboot");
+}
+
+static int l_halt(lua_State *L)
+{
+    return result(L, ace_halt(), "halt");
 }
 
 // --- terminal and graphics card
@@ -414,6 +426,8 @@ int luaopen_ace(lua_State *L)
     static const luaL_Reg functions[] = {
         { "ps", l_ps },
         { "kshell", l_kshell },
+        { "reboot", l_reboot },
+        { "halt", l_halt },
         { "tty_is_shown", l_tty_is_shown },
         { "gpu_terminal_mode", l_gpu_terminal_mode },
         { "mounts", l_mounts },

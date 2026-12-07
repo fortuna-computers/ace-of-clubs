@@ -12,6 +12,7 @@
 #include "wm_proto.h"
 
 #define WM_BAR_LEFT 24             // the bar's left gap (the Start icon's place, task 9.1.2)
+#define WM_MENU_RIGHT_MAX 2        // titles flush right (the Wi-Fi icon and the clock)
 
 // HID key codes the menus use.
 enum {
@@ -52,6 +53,12 @@ int wm_menu_parse(const uint8_t *bytes, size_t len, uint16_t count, wm_menu **ou
                   size_t size);
 void wm_menu_free(wm_menu *m);
 
+// The menus parts[0..n-1] (NULL: none) one after the other, as one menu
+// with its own copy of the labels (the bar's: the WM's titles around the
+// focused window's, task 9.1.2). first[i] is where part i starts, first[n]
+// the total. NULL: no memory.
+wm_menu *wm_menu_join(const wm_menu *const parts[], int n, int first[]);
+
 // ---- Layout -------------------------------------------------------------
 
 typedef struct {
@@ -60,9 +67,16 @@ typedef struct {
     int row_h;                     // an item row (font height + 2)
     int shadow;                    // menus' shadow width, 0: none
     int screen_w, screen_h;
+    // The WM's own titles (task 9.1.2), 0 for none: the first title at x 0,
+    // left_w wide; the last right_n titles flush right, right_w[] wide.
+    int left_w;
+    int right_n;
+    int right_w[WM_MENU_RIGHT_MAX];
 } wm_menu_metrics;
 
-// The bar's titles that fit, left to right from WM_BAR_LEFT.
+// The bar's titles that fit, left to right: the left one, then the others
+// from WM_BAR_LEFT up to the right ones (those that don't fit are left
+// out), then the right ones.
 typedef struct {
     int n;
     int16_t item[WM_MENU_TITLES_MAX];
@@ -130,6 +144,10 @@ wm_menu_out wm_menu_pointer(wm_menu_state *s, const wm_menu *m, const wm_menu_me
 
 // F10: open the first title, its first item highlighted. false: no menus.
 bool wm_menu_open_keys(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx);
+
+// Open title from the keyboard (F10 on a given title): its first item
+// highlighted.
+void wm_menu_open_title_keys(wm_menu_state *s, const wm_menu *m, int title);
 
 // A key press while the menus are open: arrows, Enter, Esc and F10.
 wm_menu_out wm_menu_key(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx,

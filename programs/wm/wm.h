@@ -1,4 +1,4 @@
-// The window manager (tasks 9.0.3, 9.1.1): the only program that opens the
+// The window manager (tasks 9.0.3, 9.1.1, 9.1.2): the only program that opens the
 // graphics card in GUI mode. Clients (GUI programs, through sdk/wm's
 // library) ask it for windows and slots, send it their drawing, and get
 // their windows' events from it. doc/wm.md is the client interface;
@@ -7,8 +7,12 @@
 // wm.c: the card, the main loop, events from the card. wm_clients.c:
 // connections, requests, sending to clients, cleanup. wm_windows.c: the
 // window table, frames, the desktop and the card's window commands.
-// wm_menubar.c: the menu bar and the open menus. The plain-C rules
-// (wm_alloc, wm_batch, wm_route, wm_menu, wm_theme) are host-tested.
+// wm_menubar.c: the menu bar and the open menus. wm_barparts.c: the bar's
+// own titles (the Start menu's card, Wi-Fi, the clock). wm_start.c: the
+// Start menu's items (launching programs, Quit GUI, Restart, Turn off).
+// wm_dialog.c: the WM's own dialogs (confirmations, About). The plain-C
+// rules (wm_alloc, wm_batch, wm_route, wm_menu, wm_theme, wm_startmenu,
+// wm_status) are host-tested.
 #pragma once
 
 #include <mqueue.h>
@@ -22,6 +26,8 @@
 #include "wm_menu.h"
 #include "wm_proto.h"
 #include "wm_route.h"
+#include "wm_startmenu.h"
+#include "wm_status.h"
 #include "wm_theme.h"
 
 #define WM_CLIENTS_MAX 15        // 2 queues each, of 32 in the system
@@ -31,7 +37,7 @@
 #define WM_IMAGE_SLOTS 1024
 #define WM_FONT_FIRST 8
 #define WM_FONT_SLOTS 8
-#define WM_OWN_WINDOWS 3         // the bar and two open menus: the card's table minus these
+#define WM_OWN_WINDOWS 4         // the bar, two open menus and a dialog: the card's table minus these
 #define WM_SELF 255              // the WM's own slot owner (the desktop tile)
 
 typedef struct client client_t;
@@ -72,6 +78,7 @@ typedef struct {
 
 // ---- wm.c --------------------------------------------------------------
 extern bool wm_verbose;
+extern bool wm_session;          // -s: started by init (task 9.6), so no Quit GUI
 extern wm_screen_info wm_screen_now;
 extern wm_theme wm_theme_now;
 
@@ -104,6 +111,9 @@ void wm_window_gone(uint16_t id);
 
 // THEME_RELOAD: read the [wm] keys again and redraw everything.
 void wm_theme_reload_now(void);
+
+// Quit the GUI at the end of this loop round (Quit GUI, Ctrl+Alt+Backspace).
+void wm_quit(void);
 
 // ---- wm_clients.c ------------------------------------------------------
 extern client_t wm_clients[WM_CLIENTS_MAX];
@@ -143,6 +153,10 @@ void desktop_exposed(const FcEvent *ev);
 void wins_theme_changed(void);
 // The bar's height: windows stay below it.
 int wm_bar_h(void);
+// A normal window's frame widths, and its frame drawn (the WM's own
+// dialogs too).
+FcInsets wm_frame_insets(void);
+void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused);
 // A free window id, for the WM's own windows too.
 uint16_t win_new_id(void);
 win_t *win_find(uint16_t id);
@@ -200,3 +214,64 @@ void bar_menus_changed(const win_t *w);
 void bar_raise(void);
 // The theme changed: the bar's size and look follow.
 void bar_theme_changed(void);
+// ms until bar_tick is due (the clock's next minute, the Wi-Fi poll).
+int bar_timeout(void);
+// Redraw the clock when its text changed, follow the Wi-Fi status.
+void bar_tick(void);
+
+// ---- wm_barparts.c -----------------------------------------------------
+// The bar's own titles, each a small menu of the WM's joined with the
+// focused window's (wm_menu_join): the Start menu at the left (an Ace of
+// Clubs card image), the Wi-Fi icon and the clock flush right.
+enum { PART_START, PART_PROGRAM, PART_WIFI, PART_CLOCK, PARTS };
+
+// The Ace image uploaded (at start, and after kshell emptied the slots).
+void parts_setup(void);
+// A part's menu (NULL for PART_PROGRAM, or when it couldn't be built).
+const wm_menu *parts_menu(int part);
+// Build a part again: Start rereads start.menu, the clock takes the time,
+// Wi-Fi its status.
+void parts_refresh(int part);
+// A WM title's width in the bar, and the title drawn there (x, w: its
+// place; h: the bar's height; open: highlighted).
+int parts_title_w(int part);
+void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open);
+// An item of a WM part picked.
+void parts_pick(int part, uint16_t id);
+// A WM menu from items (checked by wm_menu_parse; NULL when refused, with
+// what named in the log line).
+wm_menu *parts_menu_of(const wm_menu_item *items, int n, const char *what);
+// ms until the clock or the Wi-Fi poll needs parts_tick; then whether the
+// bar must be drawn again (*wifi: the Wi-Fi part changed).
+int parts_timeout(void);
+bool parts_tick(bool *wifi);
+
+// ---- wm_start.c --------------------------------------------------------
+// The Start menu read from /sys/etc/start.menu and /sd/etc/start.menu
+// (NULL: no memory, logged).
+wm_menu *start_menu_read(void);
+// A Start menu item picked.
+void start_pick(uint16_t id);
+// Reap the programs the Start menu launched that ended (logged).
+void start_reap(void);
+// End the programs it launched that still run (the GUI quits).
+void start_end_all(void);
+
+// ---- wm_dialog.c -------------------------------------------------------
+// One WM dialog at a time: a framed normal window, centered, with a title,
+// message lines and the buttons [cancel] [ok] (either may be NULL: none).
+// Enter and ok confirm (on_ok is called, when not NULL), Esc, cancel and
+// the close box close it. A request while one is open is ignored (false).
+bool dialog_open(const char *title, const char *const lines[], int n, const char *cancel,
+                 const char *ok, void (*on_ok)(void));
+bool dialog_owns(uint16_t id);
+void dialog_exposed(const FcEvent *ev);
+void dialog_mouse(const FcEvent *ev);
+void dialog_key(const FcEvent *ev);
+void dialog_frame_button(const FcEvent *ev);
+void dialog_configured(uint16_t id, wm_rect outer);
+void dialog_focus_changed(void);
+// kshell emptied the card: the dialog is gone (cancelled).
+void dialog_lost(void);
+// The theme changed: the dialog closes (cancelled).
+void dialog_close(void);

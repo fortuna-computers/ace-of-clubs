@@ -1,10 +1,12 @@
-# Window manager (tasks 9.0.3, 9.1.1): wmtest starts /sys/wm itself (its
+# Window manager (tasks 9.0.3, 9.1.1, 9.1.2): wmtest starts /sys/wm itself (its
 # log in a file, since sh has no 2>) and checks connecting, windows, drawing
 # batches, ownership, slots, uploads, cleanup after a killed, half-done or
 # hung client, `wm list`, popups, menus (MENU_SET and its refusals), the
 # bar's strip, `wm reload` (a bad theme value logged), a v1 client refused,
 # the window budget, and clients after the WM is killed. Then sh's screen
-# is back.
+# is back. `wm -s` (a session started by init: no Quit GUI) runs and
+# answers `wm list`; the Start menu, the clock and Wi-Fi need a mouse (by
+# hand).
 % needs card
 % timeout 90
 
@@ -21,4 +23,13 @@ $ /sys/tests/wmtest
 # --- the card is in terminal mode again: it answers the size request
 $ /sys/tests/winsize
 ~ \d+ rows, \d+ columns
+$ ls /mq
+
+# --- wm -s runs (its log lines come first), answers wm list, ends on kill
+$ lua -e 'P = require("posix") w = P.spawn({"/sys/wm", "-s"}) P.sleep(3) l = P.spawn({"/sys/wm", "list"}) print("list", select(2, P.wait(l))) P.kill(w, 9) print("wm", select(2, P.wait(w)))'
+...
+~ client \d+ \(this wm list\): 0 windows.*
+...
+list	0
+wm	137
 $ ls /mq

@@ -41,8 +41,7 @@ static int shadow_w(void)
     return wm_theme_shadow_w(&wm_theme_now);
 }
 
-// A normal window's frame widths, from the theme.
-static FcInsets frame_insets(void)
+FcInsets wm_frame_insets(void)
 {
     int s = shadow_w();
     return (FcInsets){ .top = (uint16_t)(EDGE + title_h() + 1), .left = EDGE,
@@ -175,7 +174,7 @@ win_t *win_find(uint16_t id)
 static bool id_used(void *ctx, uint16_t id)
 {
     (void)ctx;
-    return win_find(id) != NULL || bar_owns(id);
+    return win_find(id) != NULL || bar_owns(id) || dialog_owns(id);
 }
 
 uint16_t win_new_id(void)
@@ -227,20 +226,17 @@ static void send_geometry(win_t *w)
     cli_send(w->owner, &m);
 }
 
-static void draw_frame(win_t *w)
+void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused)
 {
-    if (w->popup || w->outer.w == 0)
-        return;
     const wm_theme *t = &wm_theme_now;
-    bool focused = w->id == wm_focus;
     uint8_t bg = focused ? t->title_focused : t->title;
     uint8_t fg = focused ? t->title_focused_text : t->title_text;
     int sh = shadow_w(), th = title_h();
-    int fw = w->outer.w - sh, fh = w->outer.h - sh;   // the frame without its shadow
+    int fw = outer.w - sh, fh = outer.h - sh;   // the frame without its shadow
     if (fw < 2 * EDGE + 1 || fh < 2 * EDGE + 1)
         return;
     wm_cmd c = { 0 };
-    WM_CMD(c, fc_set_target, w->id, FC_PART_FRAME);
+    WM_CMD(c, fc_set_target, id, FC_PART_FRAME);
     WM_CMD(c, fc_rect, 0, 0, (uint16_t)fw, (uint16_t)fh, t->edge, false);
     WM_CMD(c, fc_rect, EDGE, EDGE, (uint16_t)(fw - 2 * EDGE), (uint16_t)th, bg, true);
     WM_CMD(c, fc_rect, EDGE, (int16_t)(EDGE + th), (uint16_t)(fw - 2 * EDGE), 1, t->edge, true);
@@ -259,17 +255,23 @@ static void draw_frame(win_t *w)
     int font_w = wm_font_w(t->font);
     int room = (fw - th - 2 * EDGE - 8) / font_w;
     size_t len = 0;
-    for (int chars = 0; w->title[len] != '\0' && chars < room; chars++) {
+    for (int chars = 0; title[len] != '\0' && chars < room; chars++) {
         len++;
-        while ((w->title[len] & 0xC0) == 0x80)
+        while ((title[len] & 0xC0) == 0x80)
             len++;
     }
     if (len > 0)
-        WM_CMD(c, fc_text, EDGE + 4, EDGE + 2, t->font, fg, FC_TRANSPARENT, w->title,
+        WM_CMD(c, fc_text, EDGE + 4, EDGE + 2, t->font, fg, FC_TRANSPARENT, title,
                (uint16_t)len);
     WM_CMD(c, fc_rect, (int16_t)(fw - EDGE - th + 4), EDGE + 4, (uint16_t)(th - 8),
            (uint16_t)(th - 8), fg, false);
     wm_cmd_flush(&c);
+}
+
+static void draw_frame(win_t *w)
+{
+    if (!w->popup && w->outer.w != 0)
+        wm_frame_draw(w->id, w->outer, w->title, w->id == wm_focus);
 }
 
 // Keep the outer rectangle's top at or below the bar's bottom.
@@ -295,7 +297,7 @@ int win_create(client_t *owner, const wm_msg *m)
     if (w == NULL)
         return -ENOSPC;
 
-    FcInsets in = popup ? (FcInsets){ 0 } : frame_insets();
+    FcInsets in = popup ? (FcInsets){ 0 } : wm_frame_insets();
     long ow = r.w == 0 ? 0 : (long)r.w + in.left + in.right;
     long oh = r.h == 0 ? 0 : (long)r.h + in.top + in.bottom;
     if (ow > 65535 || oh > 65535)
@@ -462,7 +464,7 @@ void wins_theme_changed(void)
     define_zones(&c);
     wm_cmd_flush(&c);
     desktop_setup();
-    FcInsets in = frame_insets();
+    FcInsets in = wm_frame_insets();
     for (int i = 0; i < WM_WINDOWS_MAX; i++) {
         win_t *w = &wm_windows[i];
         if (!w->used)

@@ -38,6 +38,12 @@ bool proc_group_exists_locked(int pgid);
 // its leftover output is dropped.
 bool proc_io_check(void);
 
+// proc.c, for the shutdown (proc_shutdown.c): refuse every spawn from now
+// on, ask every running process but except (0: none) to stop with
+// exit_code, init included, and wait for them as proc_kill_group does.
+// Called from a kernel task.
+void proc_end_all(int except, int exit_code);
+
 // proc.c, called when a write to a pipe got -EPIPE: ends the calling
 // process with PROC_EXIT_PIPE, as SIGPIPE would on Unix. Returns (and the
 // write fails with EPIPE) for a kernel task, or while the process is

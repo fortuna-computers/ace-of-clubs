@@ -1,8 +1,9 @@
-// wm: the window manager (tasks 9.0.3, 9.1.1; wm.h, doc/wm.md).
+// wm: the window manager (tasks 9.0.3, 9.1.1, 9.1.2; wm.h, doc/wm.md).
 //
-//   wm [-v]     run: take the graphics card in GUI mode and serve clients on
-//               /wm until killed or Ctrl+Alt+Backspace (start it with `wm &`);
-//               -v logs every message
+//   wm [-v] [-s]  run: take the graphics card in GUI mode and serve clients
+//               on /wm until killed, Ctrl+Alt+Backspace or the Start menu's
+//               Quit GUI (start it with `wm &`); -v logs every message;
+//               -s: a session started by init (task 9.6): no Quit GUI
 //   wm list     print the running WM's clients and windows
 //   wm reload   make the running WM reread its theme ([wm] settings)
 //
@@ -29,6 +30,7 @@
 #define SYNCS_MAX 256
 
 bool wm_verbose;
+bool wm_session;
 wm_screen_info wm_screen_now;
 wm_theme wm_theme_now;
 
@@ -220,10 +222,16 @@ static void theme_load(void)
 void wm_theme_reload_now(void)
 {
     wm_log("theme reloaded");
+    dialog_close();
     bar_close();
     theme_load();
     wins_theme_changed();
     bar_theme_changed();
+}
+
+void wm_quit(void)
+{
+    quit = true;
 }
 
 // ---- Events from the card ---------------------------------------------------
@@ -243,6 +251,7 @@ static void recover(void)
     grab = (wm_grab){ 0 };
     grab_motion = false;
     swallowed = 0;
+    dialog_lost();
     wins_recreate();
     desktop_setup();
     bar_setup();
@@ -260,7 +269,7 @@ static void keyboard(const FcEvent *ev)
     switch (wm_keys_filter(&keys, ev)) {
     case WM_KEY_QUIT:
         wm_log("Ctrl+Alt+Backspace: quitting");
-        quit = true;
+        wm_quit();
         break;
     case WM_KEY_DISCONNECT: {
         client_t *c = owner_of(wm_focus);
@@ -275,6 +284,10 @@ static void keyboard(const FcEvent *ev)
     case WM_KEY_FORWARD:
         if (ev->pressed && bar_key(ev)) {
             wm_keys_keep(&keys, ev->key.hid);   // the release is the menus' too
+            break;
+        }
+        if (dialog_owns(ev->window)) {
+            dialog_key(ev);
             break;
         }
         cli_card_event(owner_of(ev->window), ev);
@@ -320,6 +333,12 @@ static void mouse(const FcEvent *ev)
     }
     if (!grab.active && bar_press_outside(ev)) {
         swallowed |= bit;   // it closed the menus, and goes nowhere
+        return;
+    }
+    if (!grab.active && dialog_owns(ev->window)) {   // the WM's dialog
+        if (button && ev->pressed)
+            popups_outside(ev);
+        dialog_mouse(ev);
         return;
     }
     if (button) {
@@ -374,6 +393,8 @@ static void handle_event(const FcEvent *ev)
         if (bar_owns(ev->window)) {
             if (ev->expose.count == 0)
                 bar_exposed(ev->window);
+        } else if (dialog_owns(ev->window)) {
+            dialog_exposed(ev);
         } else if (ev->window == 0) {
             desktop_exposed(ev);
         } else if (ev->part == FC_PART_CLIENT)
@@ -382,6 +403,8 @@ static void handle_event(const FcEvent *ev)
             win_frame_exposed(ev->window);
         break;
     case FC_EV_CONFIGURED:
+        dialog_configured(ev->window, rect_of(ev->configured.x, ev->configured.y,
+                                              ev->configured.w, ev->configured.h));
         win_configured(ev->window, rect_of(ev->configured.x, ev->configured.y,
                                            ev->configured.w, ev->configured.h));
         break;
@@ -390,10 +413,15 @@ static void handle_event(const FcEvent *ev)
                                                  ev->resize_requested.w, ev->resize_requested.h));
         break;
     case FC_EV_FRAME_BUTTON:
-        win_frame_button(ev);
+        if (dialog_owns(ev->window))
+            dialog_frame_button(ev);
+        else
+            win_frame_button(ev);
         break;
     case FC_EV_FOCUS_CHANGED:
         win_focus_changed(ev->window, ev->focus_changed.previous);
+        if (dialog_owns(ev->window) || dialog_owns(ev->focus_changed.previous))
+            dialog_focus_changed();
         break;
     case FC_EV_ECHO:
         echoed(ev->echo);
@@ -493,7 +521,10 @@ static void loop(void)
             serial[n] = c->serial;
             fds[n++] = (struct pollfd){ .fd = c->in, .events = c->bl_count > 0 ? POLLOUT : 0 };
         }
-        if (poll(fds, n, clis_timeout()) < 0 && errno != EINTR) {
+        int timeout = clis_timeout(), bar = bar_timeout();
+        if (timeout < 0 || bar < timeout)
+            timeout = bar;
+        if (poll(fds, n, timeout) < 0 && errno != EINTR) {
             wm_log("poll: %s", strerror(errno));
             return;
         }
@@ -513,6 +544,8 @@ static void loop(void)
                 cli_disconnect(c, "it closed its queues");
         }
         clis_service();
+        bar_tick();
+        start_reap();
     }
 }
 
@@ -528,6 +561,7 @@ static int run(void)
         return 1;
     }
     loop();
+    start_end_all();
     clis_disconnect_all("the window manager quit");
     mq_close(hello_q);
     mq_unlink(WM_QUEUE);
@@ -585,11 +619,15 @@ int main(int argc, char **argv)
         return list();
     if (argc == 2 && strcmp(argv[1], "reload") == 0)
         return reload();
-    if (argc == 2 && strcmp(argv[1], "-v") == 0)
-        wm_verbose = true;
-    else if (argc != 1) {
-        fprintf(stderr, "usage: wm [-v] | wm list | wm reload\n");
-        return 2;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-v") == 0) {
+            wm_verbose = true;
+        } else if (strcmp(argv[i], "-s") == 0) {
+            wm_session = true;
+        } else {
+            fprintf(stderr, "usage: wm [-v] [-s] | wm list | wm reload\n");
+            return 2;
+        }
     }
     return run();
 }

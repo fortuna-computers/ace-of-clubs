@@ -68,6 +68,7 @@ static proc_os_t os[PROC_MAX];
 static StaticSemaphore_t lock_buf;
 static SemaphoreHandle_t lock;   // guards table, os, the threads and the counts below
 static int thread_count;         // thread records in all processes (PROC_THREADS_TOTAL)
+static bool ending_all;          // proc_end_all began: no new process starts
 static unsigned last_thread_id;
 
 static void take(void)
@@ -472,6 +473,12 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
         return -EINVAL;
     }
     take();
+    if (ending_all) {   // the system is shutting down
+        give();
+        loader_free(image);
+        ESP_LOGW(TAG, "spawn %s: refused, shutting down", name != NULL ? name : "(null)");
+        return -EAGAIN;
+    }
     file_t *files[3];
     int err = stdio_files(stdio, tty, files);
     proc_rec_t *rec;
@@ -710,6 +717,24 @@ int proc_kill_group(int pgid, int exit_code)
     // All were asked first, so they stop together, not one after another.
     stop_all(pids, count);
     return 0;
+}
+
+void proc_end_all(int except, int exit_code)
+{
+    int pids[PROC_MAX];
+    size_t count = 0;
+    take();
+    ending_all = true;
+    for (size_t i = 0; i < PROC_MAX; i++) {
+        proc_rec_t *rec = &table.recs[i];
+        if (rec->used && rec->info.state == PROC_RUNNING && rec->info.pid != except) {
+            ask_stop(rec, exit_code);
+            pids[count++] = rec->info.pid;
+        }
+    }
+    give();
+    if (count > 0)
+        stop_all(pids, count);   // asked together, so they stop together
 }
 
 size_t proc_list(proc_info_t *out, size_t max)

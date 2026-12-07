@@ -253,6 +253,10 @@ test:
 	    ../programs/wm/test/test_wm_menu.c ../programs/wm/wm_menu.c ../programs/wm/wm_theme.c \
 	    ../sdk/wm/wm_proto.c
 	$(HOST_BUILD)/test_wm_menu
+	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client -I ../sdk/include \
+	    -o $(HOST_BUILD)/test_wm_start ../programs/wm/test/test_wm_start.c ../programs/wm/wm_startmenu.c \
+	    ../programs/wm/wm_status.c ../programs/wm/wm_menu.c ../sdk/wm/wm_proto.c
+	$(HOST_BUILD)/test_wm_start
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

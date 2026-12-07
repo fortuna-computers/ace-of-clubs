@@ -1,8 +1,11 @@
-// wmdemo: a by-eye check of the window manager (task 9.0.3). Start `wm &`
-// first. Two windows show the last key or mouse event they got and an
+// wmdemo: a by-eye check of the window manager (tasks 9.0.3, 9.1.1). Start
+// `wm &` first. Two windows show the last key or mouse event they got and an
 // uploaded image; a right click opens a small menu (a popup) that a click
 // outside closes; the close box closes a window, and the program ends with
-// the last one. After kshell the image is uploaded again (LOST).
+// the last one. After kshell the image is uploaded again (LOST). The first
+// window has menus in the WM's bar (File, Edit, Help: a submenu, separators,
+// disabled and checked items, shortcuts); the second has none, so the bar
+// changes with the focus. Each pick is printed; File > Quit (Ctrl+Q) ends it.
 // wmdemo slow: mouse motion on, and 5 s of sleep after each event, to see
 // the WM merge motion instead of dropping a busy client.
 #include <errno.h>
@@ -29,6 +32,48 @@ static int menu = -1;          // the popup, while open
 static int menu_owner;         // the window it was opened from
 static int image = -1;
 static uint8_t fvb[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 255, 0 };
+
+// The first window's menus. Auto-save's check mark follows its state: the
+// whole set is sent again when it changes.
+enum { ID_NEW = 1, ID_OPEN, ID_RECENT1, ID_RECENT2, ID_RECENT3, ID_SAVE, ID_SAVE_AS, ID_AUTO_SAVE,
+       ID_QUIT, ID_UNDO, ID_CUT, ID_COPY, ID_PASTE, ID_ABOUT };
+static bool auto_save = true;
+static const char *const names[] = {
+    [ID_NEW] = "New", [ID_OPEN] = "Open…", [ID_RECENT1] = "notes.txt",
+    [ID_RECENT2] = "todo.lua", [ID_RECENT3] = "readme.md", [ID_SAVE] = "Save",
+    [ID_SAVE_AS] = "Save As…", [ID_AUTO_SAVE] = "Auto-save", [ID_QUIT] = "Quit",
+    [ID_UNDO] = "Undo", [ID_CUT] = "Cut", [ID_COPY] = "Copy", [ID_PASTE] = "Paste",
+    [ID_ABOUT] = "About",
+};
+
+static void send_menus(int win)
+{
+    const wm_menu_item items[] = {
+        { 0, 0, 0, 0, 0, "File" },
+        { 1, 0, ID_NEW, WM_MOD_CTRL, 'n', names[ID_NEW] },
+        { 1, 0, ID_OPEN, WM_MOD_CTRL, 'o', names[ID_OPEN] },
+        { 1, 0, 0, 0, 0, "Open Recent" },
+        { 2, 0, ID_RECENT1, 0, 0, names[ID_RECENT1] },
+        { 2, 0, ID_RECENT2, 0, 0, names[ID_RECENT2] },
+        { 2, 0, ID_RECENT3, 0, 0, names[ID_RECENT3] },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, 0, ID_SAVE, WM_MOD_CTRL, 's', names[ID_SAVE] },
+        { 1, WM_MENU_DISABLED, ID_SAVE_AS, 0, 0, names[ID_SAVE_AS] },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, auto_save ? WM_MENU_CHECKED : 0, ID_AUTO_SAVE, 0, 0, names[ID_AUTO_SAVE] },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, 0, ID_QUIT, WM_MOD_CTRL, 'q', names[ID_QUIT] },
+        { 0, 0, 0, 0, 0, "Edit" },
+        { 1, WM_MENU_DISABLED, ID_UNDO, WM_MOD_CTRL, 'z', names[ID_UNDO] },
+        { 1, 0, ID_CUT, 0, 0, names[ID_CUT] },
+        { 1, 0, ID_COPY, 0, 0, names[ID_COPY] },
+        { 1, 0, ID_PASTE, 0, 0, names[ID_PASTE] },
+        { 0, 0, 0, 0, 0, "Help" },
+        { 1, 0, ID_ABOUT, 0, 0, names[ID_ABOUT] },
+    };
+    if (wm_menu_set((uint16_t)win, items, sizeof items / sizeof items[0]) < 0)
+        fprintf(stderr, "wmdemo: menus: %s\n", strerror(errno));
+}
 
 static demo_win *find(int id)
 {
@@ -176,6 +221,7 @@ int main(int argc, char **argv)
             return 1;
         }
     }
+    send_menus(wins[0].id);
     int open = WINDOWS;
     wm_event ev;
     while (open > 0 && wm_event_next(&ev, -1) == 1) {
@@ -211,6 +257,22 @@ int main(int argc, char **argv)
             fprintf(stderr, "wmdemo: %s refused: %s\n", wm_msg_name(ev.error.msg_type),
                     strerror(ev.error.err));
             break;
+        case WM_EV_MENU: {
+            uint16_t id = ev.menu.id;
+            const char *name = id < sizeof names / sizeof names[0] && names[id] ? names[id] : "?";
+            printf("wmdemo: menu: window %u item %u (%s)\n", ev.menu.window, id, name);
+            if (w != NULL)
+                snprintf(w->last, sizeof w->last, "menu: %s", name);
+            if (id == ID_AUTO_SAVE) {
+                auto_save = !auto_save;
+                send_menus(ev.menu.window);
+            }
+            if (id == ID_QUIT)
+                open = 0;
+            else if (w != NULL)
+                redraw(w);
+            break;
+        }
         }
         if (slow)
             sleep(5);

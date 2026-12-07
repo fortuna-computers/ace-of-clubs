@@ -78,3 +78,7 @@ typedef struct {
 } wm_keys;
 
 wm_key_action wm_keys_filter(wm_keys *k, const FcEvent *ev);
+
+// A press the WM took for itself (F10, a menu shortcut, a key for an open
+// menu): its release is kept too.
+void wm_keys_keep(wm_keys *k, uint8_t hid);

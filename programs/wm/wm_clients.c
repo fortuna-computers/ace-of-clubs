@@ -201,9 +201,11 @@ void cli_hello(const wm_msg *m)
         return;
     }
 
+    // Max windows: the card's, less the bar and the two menus the WM keeps room for.
+    int max = wm_screen_now.max_windows - WM_OWN_WINDOWS;
     wm_msg w = { .type = WM_WELCOME,
                  .welcome = { WM_PROTO_VERSION, wm_screen_now.width, wm_screen_now.height,
-                              wm_screen_now.max_windows } };
+                              (uint8_t)(max > 0 ? max : 0) } };
     uint8_t buf[WM_IN_MSGSIZE];
     int n = wm_pack(&w, buf, sizeof buf);
     client_t *c = NULL;
@@ -407,7 +409,8 @@ static void list(client_t *c, uint16_t req)
                      .list_window = { .owner = (uint32_t)w->owner->pid, .r = win_client(w),
                                       .flags = (uint8_t)((w->popup ? WM_LIST_POPUP : 0)
                                                          | (w->id == wm_focus ? WM_LIST_FOCUSED : 0)
-                                                         | (w->motion ? WM_LIST_MOTION : 0)) } };
+                                                         | (w->motion ? WM_LIST_MOTION : 0)
+                                                         | (w->menu != NULL ? WM_LIST_MENUS : 0)) } };
         // The title cut to fit, at a character's start.
         size_t len = strlen(w->title);
         if (len > WM_LIST_TITLE_MAX) {
@@ -421,6 +424,31 @@ static void list(client_t *c, uint16_t req)
         items++;
     }
     reply(c, req, 0, items);
+}
+
+// MENU_SET: the window's menus replaced (or removed), or an ERROR and a log
+// line naming the rule.
+static void menu_set(client_t *c, const wm_msg *m)
+{
+    win_t *w = own_window(c, m);
+    if (w == NULL)
+        return;
+    char why[96];
+    wm_menu *menu = NULL;
+    int r = w->popup ? (snprintf(why, sizeof why, "a popup has no menus"), -EINVAL)
+                     : wm_menu_parse(m->menu_set.items, m->menu_set.len, m->menu_set.count,
+                                     &menu, why, sizeof why);
+    if (r == -ENOMEM)
+        snprintf(why, sizeof why, "out of memory");
+    if (r < 0) {
+        wm_log("MENU_SET window %u %s", w->id, why);
+        error(c, -r, m->type, m->id);
+        return;
+    }
+    bar_menus_changing(w);
+    wm_menu_free(w->menu);
+    w->menu = menu;
+    bar_menus_changed(w);
 }
 
 static void handle(client_t *c, const wm_msg *m)
@@ -455,6 +483,12 @@ static void handle(client_t *c, const wm_msg *m)
     case WM_WINDOW_MOTION_SET:
         if ((w = own_window(c, m)) != NULL)
             win_set_motion(w, m->on);
+        break;
+    case WM_MENU_SET:
+        menu_set(c, m);
+        break;
+    case WM_THEME_RELOAD:
+        wm_theme_reload_now();
         break;
     case WM_DRAW:
     case WM_UPLOAD:

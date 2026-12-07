@@ -172,6 +172,67 @@ static void test_card_events(void)
     assert(wm_card_encode(&ev, raw) == -1);
 }
 
+// MENU_SET with n items labelled label: packed, unpacked, decoded back.
+static void check_menu_set(size_t n, const char *label)
+{
+    static wm_menu_item items[300];
+    static uint8_t bytes[WM_OUT_MSGSIZE];
+    for (size_t i = 0; i < n; i++)
+        items[i] = (wm_menu_item){ .depth = (uint8_t)(i == 0 ? 0 : 1), .flags = WM_MENU_CHECKED,
+                                   .id = (uint16_t)(1000 + i), .mods = WM_MOD_CTRL,
+                                   .key = WM_KEY_HID(0x3E), .label = label };
+    int len = wm_menu_encode(items, n, bytes, WM_OUT_MSGSIZE - 5);
+    assert(len == (int)(n * (WM_MENU_ITEM_FIXED + strlen(label) + 1)));
+    wm_msg m = { .type = WM_MENU_SET, .id = 7,
+                 .menu_set = { .count = (uint16_t)n, .items = bytes, .len = (size_t)len } }, o;
+    assert(round_trip(&m, &o) == 5 + len);
+    assert(o.id == 7 && o.menu_set.count == n && o.menu_set.len == (size_t)len);
+    size_t at = 0;
+    for (size_t i = 0; i < n; i++) {
+        wm_menu_item it;
+        assert(wm_menu_decode(o.menu_set.items, o.menu_set.len, &at, &it));
+        assert(it.depth == items[i].depth && it.flags == WM_MENU_CHECKED && it.id == 1000 + i);
+        assert(it.mods == WM_MOD_CTRL && it.key == WM_KEY_HID(0x3E) && strcmp(it.label, label) == 0);
+    }
+    assert(at == (size_t)len);
+}
+
+static void test_menus(void)
+{
+    check_menu_set(0, "");
+    check_menu_set(1, "File");
+    check_menu_set(200, "An item with a label of 30 b.");   // 29 + NUL: 39 bytes each
+
+    // Past one message: the library's EMSGSIZE.
+    static wm_menu_item items[220];
+    static uint8_t bytes[WM_OUT_MSGSIZE];
+    char label[40];
+    memset(label, 'x', 36);
+    label[36] = '\0';
+    for (int i = 0; i < 220; i++)
+        items[i] = (wm_menu_item){ .depth = 1, .label = label };
+    assert(wm_menu_encode(items, 220, bytes, WM_OUT_MSGSIZE - 5) == -1);   // 220 x 46 > 8 KB
+    items[0].label = NULL;   // an empty label
+    assert(wm_menu_encode(items, 1, bytes, sizeof bytes) == WM_MENU_ITEM_FIXED + 1);
+
+    // An item cut short.
+    size_t at = 0;
+    wm_menu_item it;
+    assert(!wm_menu_decode(bytes, WM_MENU_ITEM_FIXED, &at, &it) && at == 0);
+    bytes[WM_MENU_ITEM_FIXED] = 'a';   // no NUL
+    assert(!wm_menu_decode(bytes, WM_MENU_ITEM_FIXED + 1, &at, &it));
+
+    wm_msg m = { .type = WM_MENU, .id = 3, .menu_id = 65000 }, o;
+    assert(round_trip(&m, &o) == 5 && o.id == 3 && o.menu_id == 65000);
+    m = (wm_msg){ .type = WM_THEME_RELOAD };
+    assert(round_trip(&m, &o) == 1);
+    assert(strcmp(wm_msg_name(WM_MENU_SET), "MENU_SET") == 0);
+
+    m = (wm_msg){ .type = WM_LIST_WINDOW, .id = 2, .list_window = { .flags = WM_LIST_MENUS } };
+    round_trip(&m, &o);
+    assert(o.list_window.flags == WM_LIST_MENUS);
+}
+
 int main(void)
 {
     test_requests_round_trip();
@@ -179,6 +240,7 @@ int main(void)
     test_events_round_trip();
     test_bad_messages();
     test_card_events();
+    test_menus();
     printf("test_wm_proto: all passed\n");
     return 0;
 }

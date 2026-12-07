@@ -1,4 +1,5 @@
-// wmtest: checks the window manager and its client library (task 9.0.3).
+// wmtest: checks the window manager and its client library (tasks 9.0.3,
+// 9.1.1).
 // Needs the graphics card, and no WM running: it starts /sys/wm itself,
 // with its log in wmtest.log (sh has no 2>), and kills it at the end.
 // Prints one line per failed check and a summary.
@@ -8,6 +9,9 @@
 // wmtest hang: a raw client that sends 100 SYNCs and never reads; exits 0
 //   if the WM drops it (POLLHUP) within 5 s.
 // wmtest wait: waits for events; exits 0 when the WM goes (ECONNRESET).
+// wmtest old: a raw client of protocol version 1; exits 0 if the WM answers
+//   with its own version (the library then fails with EPROTO).
+#include <ace/config.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <fortuna_client.h>
@@ -42,6 +46,7 @@ static int failed, passed;
 #define LOG2 "wmtest2.log"
 #define LIST_OUT "wmlist.txt"
 #define BATCHES 200
+#define BAR_H 18           // the menu bar with the default theme (font 0: 14 + 4)
 
 static int wm_pid;
 
@@ -98,6 +103,21 @@ static bool file_has(const char *path, const char *text)
     close(fd);
     buf[n > 0 ? n : 0] = '\0';
     return strstr(buf, text) != NULL;
+}
+
+// How many times text is in the file.
+static int file_count(const char *path, const char *text)
+{
+    int n = 0;
+    static char buf[16384];
+    int fd = open(path, O_RDONLY);
+    ssize_t len = fd >= 0 ? read(fd, buf, sizeof buf - 1) : -1;
+    if (fd >= 0)
+        close(fd);
+    buf[len > 0 ? len : 0] = '\0';
+    for (const char *p = buf; (p = strstr(p, text)) != NULL; p += strlen(text))
+        n++;
+    return n;
 }
 
 static bool exists(const char *path)
@@ -202,7 +222,7 @@ typedef struct {
     mqd_t out, in;
 } raw_t;
 
-static int raw_connect(raw_t *r)
+static int raw_connect_version(raw_t *r, uint8_t version, uint8_t *welcome_version)
 {
     char out_name[32], in_name[32];
     snprintf(out_name, sizeof out_name, WM_QUEUE_OUT, getpid());
@@ -214,7 +234,7 @@ static int raw_connect(raw_t *r)
     mqd_t hello = mq_open(WM_QUEUE, O_WRONLY);
     if (r->out < 0 || r->in < 0 || hello < 0)
         return -1;
-    wm_msg m = { .type = WM_HELLO, .hello = { WM_PROTO_VERSION, (uint32_t)getpid() } };
+    wm_msg m = { .type = WM_HELLO, .hello = { version, (uint32_t)getpid() } };
     uint8_t buf[WM_IN_MSGSIZE];
     int n = wm_pack(&m, buf, sizeof buf);
     mq_send(hello, (const char *)buf, (size_t)n, 0);
@@ -222,7 +242,14 @@ static int raw_connect(raw_t *r)
     ssize_t got = mq_receive(r->in, (char *)buf, sizeof buf, NULL);   // WELCOME
     mq_unlink(out_name);
     mq_unlink(in_name);
+    if (welcome_version != NULL)
+        *welcome_version = got > 1 ? buf[1] : 0;
     return got > 0 && buf[0] == WM_WELCOME ? 0 : -1;
+}
+
+static int raw_connect(raw_t *r)
+{
+    return raw_connect_version(r, WM_PROTO_VERSION, NULL);
 }
 
 static int raw_send(raw_t *r, const wm_msg *m)
@@ -260,6 +287,15 @@ static int child_half(void)
     wm_msg m = { .type = WM_DRAW, .id = (uint16_t)win,
                  .chunk = { .flags = WM_CHUNK_MORE, .total = 20000, .data = data, .len = sizeof data } };
     return raw_send(&r, &m) < 0 ? 2 : 0;   // and exits mid-batch
+}
+
+static int child_old(void)
+{
+    raw_t r;
+    uint8_t version = 0;
+    if (raw_connect_version(&r, 1, &version) < 0)
+        return 1;
+    return version == WM_PROTO_VERSION ? 0 : 2;
 }
 
 static int child_hang(void)
@@ -440,6 +476,8 @@ static void test_ownership_and_death(void)
         CHECK(wm_draw(w->id, b, drawing(b, sizeof b, 1)) == 0);   // refused by the WM
         CHECK(wm_sync() == 0);                                     // still works
         CHECK(error_event(EPERM, WM_DRAW, w->id, 1000));
+        wm_menu_item items[] = { { 0, 0, 0, 0, 0, "File" }, { 1, 0, 1, 0, 0, "Quit" } };
+        CHECK(wm_menu_set(w->id, items, 2) == 0 && error_event(EPERM, WM_MENU_SET, w->id, 1000));
     }
     CHECK(wm_image_free(0) == 0 && error_event(EPERM, WM_IMAGE_FREE, 0, 1000));
     static const uint8_t fvb[9 + 2] = { 'F', 'B', 1, 2, 0, 1, 0, 255, 0, 0x12 };
@@ -550,6 +588,178 @@ static void test_list(void)
     CHECK(wm_window_destroy(win) == 0);
 }
 
+// The window's line in `wm list`'s output holds text.
+static bool listed_with(int win, const char *text)
+{
+    int out = open(LIST_OUT, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    char *argv[] = { "wm", "list", NULL };
+    int pid = spawn("/sys/wm", argv, out);
+    close(out);
+    if (pid < 0 || wait_code(pid) != 0)
+        return false;
+    static char buf[4096];
+    int fd = open(LIST_OUT, O_RDONLY);
+    ssize_t n = fd >= 0 ? read(fd, buf, sizeof buf - 1) : -1;
+    if (fd >= 0)
+        close(fd);
+    unlink(LIST_OUT);
+    buf[n > 0 ? n : 0] = '\0';
+    char start[24];
+    snprintf(start, sizeof start, "window %d:", win);
+    const char *line = strstr(buf, start);
+    if (line == NULL)
+        return false;
+    const char *end = strchr(line, '\n');
+    const char *hit = strstr(line, text);
+    return hit != NULL && (end == NULL || hit < end);
+}
+
+static bool has_menus(int win)
+{
+    if (!list())
+        return false;
+    for (int i = 0; i < nwindows && i < 64; i++) {
+        if (windows[i].id == win)
+            return windows[i].menus;
+    }
+    return false;
+}
+
+// A MENU_SET that must be refused with EINVAL, the WM's log naming rule.
+static void menu_refused(int win, const wm_menu_item *items, size_t n, const char *rule)
+{
+    CHECK(wm_menu_set((uint16_t)win, items, n) == 0);
+    CHECK(error_event(EINVAL, WM_MENU_SET, win, 1000));
+    char line[96];
+    snprintf(line, sizeof line, "MENU_SET window %d %s", win, rule);
+    CHECK(wm_sync() == 0 && file_has(LOG, line));
+}
+
+static void test_menus(void)
+{
+    int win = window("menus", WM_PLACE_AUTO, WM_PLACE_AUTO, 200, 100, false);
+    CHECK(win > 0);
+    const wm_menu_item items[] = {
+        { 0, 0, 0, 0, 0, "File" },
+        { 1, 0, 1, WM_MOD_CTRL, 'n', "New" },
+        { 1, 0, 0, 0, 0, "Open Recent" },
+        { 2, 0, 2, 0, 0, "a.txt" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, WM_MENU_DISABLED, 3, WM_MOD_CTRL | WM_MOD_SHIFT, 's', "Save As…" },
+        { 1, WM_MENU_CHECKED, 4, 0, WM_KEY_HID(0x3E), "Auto-save" },
+        { 0, 0, 0, 0, 0, "Help" },
+        { 1, 0, 5, 0, 0, "About" },
+    };
+    CHECK(wm_menu_set((uint16_t)win, items, sizeof items / sizeof items[0]) == 0);
+    CHECK(wm_sync() == 0 && has_menus(win));
+    CHECK(listed_with(win, ", menus"));
+    CHECK(wm_menu_set((uint16_t)win, NULL, 0) == 0);   // count 0 removes them
+    CHECK(wm_sync() == 0 && !has_menus(win));
+    CHECK(!listed_with(win, ", menus"));
+
+    // Refused: the menus stay as they were.
+    CHECK(wm_menu_set((uint16_t)win, items, sizeof items / sizeof items[0]) == 0);
+    const wm_menu_item jump[] = { { 0, 0, 0, 0, 0, "File" }, { 2, 0, 1, 0, 0, "New" } };
+    menu_refused(win, jump, 2, "item 1: depth jumps 0 -> 2");
+    const wm_menu_item twice[] = { { 0, 0, 0, 0, 0, "File" }, { 1, 0, 1, WM_MOD_CTRL, 's', "a" },
+                                   { 1, 0, 2, WM_MOD_CTRL, 'S', "b" } };
+    menu_refused(win, twice, 3, "item 2: shortcut Ctrl+S already on item 1");
+    const wm_menu_item f10[] = { { 0, 0, 0, 0, 0, "File" },
+                                 { 1, 0, 1, 0, WM_KEY_HID(0x43), "a" } };
+    menu_refused(win, f10, 2, "item 1: F10 is the window manager's key");
+    CHECK(has_menus(win));
+
+    int pop = window(NULL, 10, 100, 50, 30, true);
+    CHECK(pop > 0);
+    menu_refused(pop, items, 2, "a popup has no menus");
+    CHECK(wm_window_destroy(pop) == 0);
+
+    // Too big for one message.
+    static wm_menu_item many[300];
+    many[0] = (wm_menu_item){ 0, 0, 0, 0, 0, "File" };
+    for (int i = 1; i < 300; i++)
+        many[i] = (wm_menu_item){ 1, 0, (uint16_t)i, 0, 0, "An item with a long label, 36 b." };
+    errno = 0;
+    CHECK(wm_menu_set((uint16_t)win, many, 300) == -1 && errno == EMSGSIZE);
+    CHECK(wm_window_destroy(win) == 0);
+}
+
+// No window goes into the bar's strip.
+static void test_bar_strip(void)
+{
+    wm_event ev;
+    int win = window("strip", 50, 5, 100, 50, false);
+    CHECK(win > 0 && event_for(WM_EV_GEOMETRY, win, 1000, &ev));
+    CHECK(ev.geometry.x == 50 && ev.geometry.y >= BAR_H + 2 && ev.geometry.w == 100);
+    int top = ev.geometry.y;   // the client part's top with the frame's top at the bar
+    CHECK(wm_window_configure(win, 60, 200, 100, 50) == 0);
+    CHECK(event_for(WM_EV_GEOMETRY, win, 1000, &ev) && ev.geometry.y == 200);
+    CHECK(wm_window_configure(win, 60, 0, 100, 50) == 0);
+    CHECK(event_for(WM_EV_GEOMETRY, win, 1000, &ev) && ev.geometry.y == top);
+    CHECK(ev.geometry.x == 60 && ev.geometry.h == 50);
+    CHECK(wm_window_destroy(win) == 0);
+
+    int pop = window(NULL, 10, 3, 50, 30, true);   // popups too
+    CHECK(pop > 0 && event_for(WM_EV_GEOMETRY, pop, 1000, &ev) && ev.geometry.y == BAR_H);
+    CHECK(wm_window_configure(pop, 10, -40, 50, 30) == 0);
+    CHECK(wm_sync() == 0 && list());
+    for (int i = 0; i < nwindows && i < 64; i++) {
+        if (windows[i].id == pop)
+            CHECK(windows[i].r.y == BAR_H);
+    }
+    CHECK(wm_window_destroy(pop) == 0);
+}
+
+// `wm reload` rereads the theme: a bad value is logged, a good one isn't.
+static void test_theme(void)
+{
+    const char *bad = "theme: wm.desktop = 99:";
+    int before = file_count(LOG, bad);
+    char *argv[] = { "wm", "reload", NULL };
+    CHECK(ace_config_set("wm", "desktop", "99") == 0);
+    int pid = spawn("/sys/wm", argv, -1);
+    CHECK(pid > 0 && wait_code(pid) == 0);
+    CHECK(file_count(LOG, bad) == before + 1);
+    CHECK(ace_config_unset("wm", "desktop") == 0);
+    pid = spawn("/sys/wm", argv, -1);
+    CHECK(pid > 0 && wait_code(pid) == 0);
+    CHECK(file_count(LOG, bad) == before + 1);
+    CHECK(file_count(LOG, "theme reloaded") >= 2);
+    CHECK(wm_theme_reload() == 0 && wm_sync() == 0);   // from the library too
+}
+
+// A client of another protocol version is refused.
+static void test_old_version(void)
+{
+    int pid = spawn_self("old", NULL);
+    CHECK(pid > 0 && wait_code(pid) == 0);
+    char line[64];
+    snprintf(line, sizeof line, "client %d refused: another protocol version", pid);
+    CHECK(wm_sync() == 0 && file_has(LOG, line));
+}
+
+// WELCOME's max windows is the card's less the bar's three; the WM refuses
+// a window past it.
+static void test_window_budget(void)
+{
+    const wm_info *s = wm_screen();
+    CHECK(list());
+    int others = nwindows;
+    static int made[64];
+    int n = 0;
+    while (n < 64) {
+        int id = window(NULL, 10 + n, 100, 8, 8, true);
+        if (id < 0)
+            break;
+        made[n++] = id;
+    }
+    CHECK(errno == ENOSPC);
+    CHECK(s != NULL && n + others == s->max_windows - 1);   // the root is the card's too
+    for (int i = 0; i < n; i++)
+        wm_window_destroy(made[i]);
+    CHECK(wm_sync() == 0);
+}
+
 static void test_hang(void)
 {
     long start = now_ms();
@@ -592,7 +802,9 @@ int main(int argc, char **argv)
             return child_hang();
         if (strcmp(argv[1], "wait") == 0)
             return child_wait();
-        fprintf(stderr, "usage: wmtest [child | hold FONTS | half | hang | wait]\n");
+        if (strcmp(argv[1], "old") == 0)
+            return child_old();
+        fprintf(stderr, "usage: wmtest [child | hold FONTS | half | hang | wait | old]\n");
         return 2;
     }
     if (exists("/mq/wm")) {
@@ -609,6 +821,11 @@ int main(int argc, char **argv)
     test_upload();
     test_half();
     test_list();
+    test_menus();
+    test_bar_strip();
+    test_theme();
+    test_old_version();
+    test_window_budget();
     test_hang();
     test_wm_killed();
     if (failed > 0 && wm_pid > 0)

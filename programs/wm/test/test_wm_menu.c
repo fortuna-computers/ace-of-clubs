@@ -1,0 +1,563 @@
+// Host unit tests for the window manager's theme (wm_theme.c) and menus
+// (wm_menu.c): checks, layout, shortcuts and navigation. Run with
+// `make test` in kernel/.
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "wm_menu.h"
+#include "wm_route.h"
+#include "wm_theme.h"
+
+// ---- Theme ---------------------------------------------------------------
+
+typedef struct {
+    const char *key, *value;
+} pair;
+
+static bool table_get(void *ctx, const char *key, char *buf, size_t size)
+{
+    for (const pair *p = ctx; p->key != NULL; p++) {
+        if (strcmp(p->key, key) == 0) {
+            snprintf(buf, size, "%s", p->value);
+            return true;
+        }
+    }
+    return false;
+}
+
+static void test_theme_defaults(void)
+{
+    pair none[] = { { NULL, NULL } };
+    wm_theme t;
+    char errors[256];
+    assert(wm_theme_load(table_get, none, &t, errors, sizeof errors) == 0 && errors[0] == '\0');
+    assert(t.desktop == 2 && t.desktop_pattern == WM_PATTERN_DOTS && t.desktop_pattern_color == 4);
+    assert(t.font == 0 && t.bar == 15 && t.bar_text == 0);
+    assert(t.menu == 15 && t.menu_text == 0 && t.menu_disabled == 5);
+    assert(t.highlight == 3 && t.highlight_text == 15 && t.edge == 0);
+    assert(t.bevel == 5 && t.shadow == 0);
+    assert(t.title == 15 && t.title_text == 0 && t.title_focused == 3 && t.title_focused_text == 15);
+    assert(wm_theme_bar_h(&t) == 18 && wm_theme_row_h(&t) == 16 && wm_theme_shadow_w(&t) == 2);
+}
+
+static void test_theme_values(void)
+{
+    pair good[] = {
+        { "desktop", "0" }, { "desktop_pattern", "checker" }, { "desktop_pattern_color", "15" },
+        { "font", "2" }, { "bar", "1" }, { "bar_text", "2" }, { "menu", "3" },
+        { "menu_text", "4" }, { "menu_disabled", "6" }, { "highlight", "7" },
+        { "highlight_text", "8" }, { "edge", "9" }, { "bevel", "none" }, { "shadow", "none" },
+        { "title", "10" }, { "title_text", "11" }, { "title_focused", "12" },
+        { "title_focused_text", "13" }, { "unknown_key", "whatever" }, { NULL, NULL },
+    };
+    wm_theme t;
+    char errors[256];
+    assert(wm_theme_load(table_get, good, &t, errors, sizeof errors) == 0);
+    assert(t.desktop == 0 && t.desktop_pattern == WM_PATTERN_CHECKER && t.desktop_pattern_color == 15);
+    assert(t.font == 2 && t.bar == 1 && t.bar_text == 2 && t.menu == 3 && t.menu_text == 4);
+    assert(t.menu_disabled == 6 && t.highlight == 7 && t.highlight_text == 8 && t.edge == 9);
+    assert(t.bevel == WM_THEME_NONE && t.shadow == WM_THEME_NONE);
+    assert(t.title == 10 && t.title_text == 11 && t.title_focused == 12 && t.title_focused_text == 13);
+    assert(wm_theme_bar_h(&t) == 20 && wm_theme_shadow_w(&t) == 0);
+
+    pair pattern_none[] = { { "desktop_pattern", "none" }, { "bevel", "7" }, { NULL, NULL } };
+    assert(wm_theme_load(table_get, pattern_none, &t, errors, sizeof errors) == 0);
+    assert(t.desktop_pattern == WM_PATTERN_NONE && t.bevel == 7);
+}
+
+static void test_theme_bad_values(void)
+{
+    pair bad[] = {
+        { "desktop", "99" }, { "font", "9" }, { "bevel", "maybe" }, { "title", "none" },
+        { "desktop_pattern", "stripes" }, { "edge", "-1" }, { "bar", "3x" }, { NULL, NULL },
+    };
+    wm_theme t;
+    char errors[1024];
+    assert(wm_theme_load(table_get, bad, &t, errors, sizeof errors) == 7);
+    assert(t.desktop == 2 && t.font == 0 && t.bevel == 5 && t.title == 15);
+    assert(t.desktop_pattern == WM_PATTERN_DOTS && t.edge == 0 && t.bar == 15);
+    assert(strstr(errors, "wm.desktop = 99: not a color 0-15; default 2 used\n") != NULL);
+    assert(strstr(errors, "wm.font = 9: not a font 0-4; default 0 used\n") != NULL);
+    assert(strstr(errors, "wm.bevel = maybe: not a color 0-15 or none; default 5 used\n") != NULL);
+    assert(strstr(errors, "wm.title = none: not a color 0-15; default 15 used\n") != NULL);
+    assert(strstr(errors, "wm.desktop_pattern = stripes: not none, dots or checker") != NULL);
+    assert(strstr(errors, "wm.edge = -1:") != NULL && strstr(errors, "wm.bar = 3x:") != NULL);
+
+    char small[8];   // cut, still a string
+    assert(wm_theme_load(table_get, bad, &t, small, sizeof small) == 7 && strlen(small) == 7);
+}
+
+// ---- Menu sets -----------------------------------------------------------
+
+#define I(d, f, id, mods, key, label) ((wm_menu_item){ d, f, id, mods, key, label })
+
+static uint8_t bytes[WM_OUT_MSGSIZE];
+static char why[128];
+
+static int parse(const wm_menu_item *items, size_t n, wm_menu **m)
+{
+    int len = wm_menu_encode(items, n, bytes, sizeof bytes);
+    assert(len >= 0);
+    why[0] = '\0';
+    return wm_menu_parse(bytes, (size_t)len, (uint16_t)n, m, why, sizeof why);
+}
+
+// items must be refused, with why holding text.
+static void refused(const wm_menu_item *items, size_t n, const char *text)
+{
+    wm_menu *m = (wm_menu *)1;
+    int r = parse(items, n, &m);
+    if (r != -EINVAL || strstr(why, text) == NULL) {
+        fprintf(stderr, "expected \"%s\", got %d \"%s\"\n", text, r, why);
+        assert(false);
+    }
+    assert(m == NULL);
+}
+
+#define REFUSED(text, ...) do {                                              \
+        wm_menu_item items_[] = { __VA_ARGS__ };                             \
+        refused(items_, sizeof items_ / sizeof items_[0], text);             \
+    } while (0)
+
+#define CTRL WM_MOD_CTRL
+#define SHIFT WM_MOD_SHIFT
+#define ALT WM_MOD_ALT
+
+// The demo's menus: every feature.
+static const wm_menu_item demo[] = {
+    I(0, 0, 0, 0, 0, "File"),                                   // 0
+    I(1, 0, 1, CTRL, 'n', "New"),                               // 1
+    I(1, 0, 2, CTRL, 'O', "Open…"),                             // 2
+    I(1, 0, 0, 0, 0, "Open Recent"),                            // 3
+    I(2, 0, 10, 0, 0, "a.txt"),                                 // 4
+    I(2, WM_MENU_DISABLED, 11, 0, 0, "b.txt"),                  // 5
+    I(2, 0, 12, 0, 0, "c.txt"),                                 // 6
+    I(1, WM_MENU_SEPARATOR, 0, 0, 0, ""),                       // 7
+    I(1, 0, 3, CTRL, 's', "Save"),                              // 8
+    I(1, WM_MENU_DISABLED, 4, CTRL | SHIFT, 's', "Save As…"),   // 9
+    I(1, WM_MENU_SEPARATOR, 0, 0, 0, ""),                       // 10
+    I(1, WM_MENU_CHECKED, 5, 0, 0, "Auto-save"),                // 11
+    I(1, WM_MENU_SEPARATOR, 0, 0, 0, ""),                       // 12
+    I(1, 0, 6, CTRL, 'q', "Quit"),                              // 13
+    I(0, 0, 0, 0, 0, "Edit"),                                   // 14
+    I(1, WM_MENU_DISABLED, 20, CTRL, 'z', "Undo"),              // 15
+    I(1, 0, 21, 0, WM_KEY_HID(0x4C), "Delete"),                 // 16
+    I(1, 0, 22, ALT, WM_KEY_HID(0x3D), "Close"),                // 17
+    I(0, 0, 0, 0, 0, "Help"),                                   // 18
+    I(1, 0, 30, 0, 0, "About"),                                 // 19
+    I(0, 0, 0, 0, 0, "Grey"),                                   // 20
+    I(1, WM_MENU_DISABLED, 40, 0, 0, "One"),                    // 21
+    I(1, WM_MENU_SEPARATOR, 0, 0, 0, ""),                       // 22
+    I(1, WM_MENU_DISABLED, 41, 0, 0, "Two"),                    // 23
+};
+#define DEMO_N (sizeof demo / sizeof demo[0])
+
+static wm_menu *demo_menu(void)
+{
+    wm_menu *m;
+    assert(parse(demo, DEMO_N, &m) == 0 && m != NULL && m->n == (int)DEMO_N);
+    return m;
+}
+
+static void test_valid_set(void)
+{
+    wm_menu *m = demo_menu();
+    assert(strcmp(m->items[2].label, "Open…") == 0 && m->items[2].id == 2);
+    assert(m->items[0].parent == -1 && m->items[0].has_children);
+    assert(m->items[3].parent == 0 && m->items[3].has_children && m->items[4].parent == 3);
+    assert(m->items[8].parent == 0 && !m->items[8].has_children);
+    assert(m->items[5].disabled && !m->items[4].disabled && m->items[9].disabled);
+    assert(m->items[11].flags & WM_MENU_CHECKED);
+    assert(wm_menu_selectable(m, 1) && !wm_menu_selectable(m, 7) && !wm_menu_selectable(m, 9));
+    wm_menu_free(m);
+
+    assert(parse(NULL, 0, &m) == 0 && m == NULL);   // count 0: no menus
+    assert(wm_menu_parse(bytes, 3, 0, &m, why, sizeof why) == -EINVAL);
+}
+
+static void test_refusals(void)
+{
+    REFUSED("item 0: depth 1, not a title", I(1, 0, 1, 0, 0, "x"));
+    REFUSED("item 2: depth 3 over 2", I(0, 0, 0, 0, 0, "T"), I(1, 0, 1, 0, 0, "a"),
+            I(3, 0, 2, 0, 0, "b"));
+    REFUSED("item 1: depth jumps 0 -> 2", I(0, 0, 0, 0, 0, "T"), I(2, 0, 1, 0, 0, "a"));
+    REFUSED("item 0: title \"T\" has no items", I(0, 0, 0, 0, 0, "T"), I(0, 0, 0, 0, 0, "U"),
+            I(1, 0, 1, 0, 0, "a"));
+    REFUSED("item 1: \"a\" lists only separators", I(0, 0, 0, 0, 0, "T"), I(1, 0, 1, 0, 0, "a"),
+            I(2, WM_MENU_SEPARATOR, 0, 0, 0, ""));
+    REFUSED("item 0: \"T\" lists only separators", I(0, 0, 0, 0, 0, "T"),
+            I(1, WM_MENU_SEPARATOR, 0, 0, 0, ""));
+    REFUSED("item 0: an empty title", I(0, 0, 0, 0, 0, ""), I(1, 0, 1, 0, 0, "a"));
+    REFUSED("item 0: a separator as a title", I(0, WM_MENU_SEPARATOR, 0, 0, 0, ""),
+            I(1, 0, 1, 0, 0, "a"));
+    REFUSED("item 2: a separator with a submenu", I(0, 0, 0, 0, 0, "T"), I(1, 0, 1, 0, 0, "a"),
+            I(1, WM_MENU_SEPARATOR, 0, 0, 0, ""), I(2, 0, 1, 0, 0, "b"));
+    REFUSED("item 0: a shortcut on a title", I(0, 0, 0, CTRL, 't', "T"), I(1, 0, 1, 0, 0, "a"));
+    REFUSED("item 1: a shortcut on a submenu's parent", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, CTRL, 'p', "P"), I(2, 0, 2, 0, 0, "a"));
+    REFUSED("item 1: a label of 41 bytes, over 40", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, 0, 0, "12345678901234567890123456789012345678901"));
+    REFUSED("item 0: a label of 21 bytes, over 20", I(0, 0, 0, 0, 0, "123456789012345678901"),
+            I(1, 0, 1, 0, 0, "a"));
+    REFUSED("item 2: shortcut Ctrl+S already on item 1", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, CTRL, 's', "a"), I(1, 0, 2, CTRL, 'S', "b"));
+    REFUSED("item 2: shortcut F5 already on item 1", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, 0, WM_KEY_HID(0x3E), "a"), I(1, 0, 2, 0, WM_KEY_HID(0x3E), "b"));
+    REFUSED("item 1: F10 is the window manager's key", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, SHIFT, WM_KEY_HID(WM_HID_F10), "a"));
+    REFUSED("item 1: Ctrl+Alt+W is the window manager's key", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, CTRL | ALT, 'w', "a"));
+    REFUSED("item 1: Ctrl+Alt+Backspace is the window manager's key", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, CTRL | ALT, WM_KEY_HID(WM_HID_BACKSPACE), "a"));
+    REFUSED("item 1: Alt+Tab is the window manager's key", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, ALT | SHIFT, WM_KEY_HID(WM_HID_TAB), "a"));
+    REFUSED("not a HID code", I(0, 0, 0, 0, 0, "T"), I(1, 0, 1, 0, WM_KEY_HID(0x100), "a"));
+
+    // More than 12 titles; more than 255 items.
+    wm_menu_item many[300];
+    for (int i = 0; i < 26; i += 2) {
+        many[i] = I(0, 0, 0, 0, 0, "T");
+        many[i + 1] = I(1, 0, 1, 0, 0, "a");
+    }
+    refused(many, 26, "item 24: more than 12 titles");
+    many[0] = I(0, 0, 0, 0, 0, "T");
+    for (int i = 1; i < 300; i++)
+        many[i] = I(1, 0, (uint16_t)i, 0, 0, "a");
+    wm_menu *m;
+    assert(parse(many, 255, &m) == 0);
+    wm_menu_free(m);
+    refused(many, 256, "256 items, more than 255");
+
+    // The bytes don't hold count whole items, or hold more.
+    wm_menu_item two[] = { I(0, 0, 0, 0, 0, "T"), I(1, 0, 1, 0, 0, "a") };
+    int len = wm_menu_encode(two, 2, bytes, sizeof bytes);
+    assert(wm_menu_parse(bytes, (size_t)len - 1, 2, &m, why, sizeof why) == -EINVAL);
+    assert(strstr(why, "item 1: the bytes end in it") != NULL);
+    assert(wm_menu_parse(bytes, (size_t)len, 3, &m, why, sizeof why) == -EINVAL);
+    assert(wm_menu_parse(bytes, (size_t)len, 1, &m, why, sizeof why) == -EINVAL);
+    assert(strstr(why, "bytes after the last item") != NULL);
+}
+
+// ---- Layout --------------------------------------------------------------
+
+static const wm_menu_metrics mx = { .font_w = 7, .font_h = 14, .bar_h = 18, .row_h = 16,
+                                    .shadow = 2, .screen_w = 640, .screen_h = 480 };
+
+static void test_layout(void)
+{
+    wm_menu *m = demo_menu();
+    wm_menu_titles t;
+    wm_menu_bar_layout(m, &mx, &t);
+    assert(t.n == 4 && t.item[0] == 0 && t.item[1] == 14 && t.item[2] == 18 && t.item[3] == 20);
+    assert(t.x[0] == WM_BAR_LEFT && t.w[0] == (4 + 2) * 7 && t.x[1] == WM_BAR_LEFT + 42);
+
+    // File: label "Open Recent" (11) and shortcut "Ctrl+Shift+S" (12).
+    static wm_menu_list drop, sub;
+    wm_menu_drop_layout(m, &t, 0, &mx, &drop);
+    assert(drop.r.x == WM_BAR_LEFT && drop.r.y == 18);
+    assert(drop.n == 10 && drop.item[0] == 1 && drop.item[2] == 3 && drop.item[3] == 7);
+    assert(drop.y[0] == 2 && drop.h[0] == 16 && drop.h[3] == 6 && drop.y[4] == 2 + 3 * 16 + 6);
+    assert(drop.label_x == 12 && drop.shortcut_x == 12 + 11 * 7 + 14);
+    assert(drop.w == drop.shortcut_x + 12 * 7 + 2 + 7 + 5 && drop.r.w == drop.w + 2);
+    assert(drop.r.h == 2 + 7 * 16 + 3 * 6 + 2 + 2);
+
+    // The submenu at Open Recent's row, right of the drop-down.
+    wm_menu_sub_layout(m, &drop, 3, &mx, &sub);
+    assert(sub.r.x == drop.r.x + drop.w - 1 && sub.r.y == 18 + 2 * 16 && sub.n == 3);
+
+    // Near the right edge: the drop-down shifts left, the submenu opens left.
+    wm_menu_item edge[] = {
+        I(0, 0, 0, 0, 0, "Aaaaaaaaaa"), I(1, 0, 1, 0, 0, "a"),
+        I(0, 0, 0, 0, 0, "Bbbbbbbbbb"), I(1, 0, 2, 0, 0, "b"),
+        I(0, 0, 0, 0, 0, "Sub"), I(1, 0, 0, 0, 0, "Recent"), I(2, 0, 3, 0, 0, "x.txt"),
+    };
+    wm_menu *e;
+    assert(parse(edge, 7, &e) == 0);
+    wm_menu_metrics narrow = mx;
+    narrow.screen_w = 250;
+    wm_menu_titles t2;
+    wm_menu_bar_layout(e, &narrow, &t2);
+    assert(t2.n == 3 && t2.x[2] == WM_BAR_LEFT + 84 + 84 && t2.w[2] == 35);
+    wm_menu_drop_layout(e, &t2, 4, &narrow, &drop);
+    assert(drop.w == 68 && drop.r.x == 250 - 70);
+    wm_menu_sub_layout(e, &drop, 5, &narrow, &sub);
+    assert(sub.r.w == 63 && sub.r.x == drop.r.x - 63 + 1 + 2);
+    narrow.screen_w = 400;   // room on the right
+    wm_menu_bar_layout(e, &narrow, &t2);
+    wm_menu_drop_layout(e, &t2, 4, &narrow, &drop);
+    wm_menu_sub_layout(e, &drop, 5, &narrow, &sub);
+    assert(drop.r.x == 192 && sub.r.x == 192 + 68 - 1);
+    wm_menu_free(e);
+
+    // Titles that don't fit are left out.
+    narrow.screen_w = WM_BAR_LEFT + 42 + 41;
+    wm_menu_bar_layout(m, &narrow, &t2);
+    assert(t2.n == 1);
+
+    // A drop-down taller than the screen is cut.
+    wm_menu_metrics low = mx;
+    low.screen_h = 18 + 60;
+    wm_menu_drop_layout(m, &t, 0, &low, &drop);
+    assert(drop.r.h == 60 && drop.n == 4);   // rows end by 60 - 2 - 2: 3 items, a separator
+    wm_menu_free(m);
+}
+
+// ---- Shortcuts -----------------------------------------------------------
+
+static void test_shortcuts(void)
+{
+    wm_menu *m = demo_menu();
+    bool disabled = true;
+    assert(wm_menu_shortcut(m, CTRL, 0x16, 's', &disabled) == 8 && !disabled);
+    assert(wm_menu_shortcut(m, CTRL, 0x16, 'S', &disabled) == 8);   // Caps Lock
+    assert(wm_menu_shortcut(m, CTRL, 0x12, 'o', &disabled) == 2);   // declared 'O'
+    assert(wm_menu_shortcut(m, CTRL | SHIFT, 0x16, 'S', &disabled) == 9 && disabled);
+    assert(wm_menu_shortcut(m, 0, 0x16, 's', &disabled) == -1);
+    assert(wm_menu_shortcut(m, CTRL | ALT, 0x16, 's', &disabled) == -1);
+    assert(wm_menu_shortcut(m, CTRL, 0x1D, 'z', &disabled) == 15 && disabled);
+    assert(wm_menu_shortcut(m, 0, 0x4C, 0x7F, &disabled) == 16 && !disabled);   // HID Delete
+    assert(wm_menu_shortcut(m, ALT, 0x3D, 0, &disabled) == 17);
+    assert(wm_menu_shortcut(m, 0, 0x3D, 0, &disabled) == -1);
+    assert(wm_menu_shortcut(m, CTRL, 0x3D, 0, &disabled) == -1);
+    assert(wm_menu_shortcut(NULL, CTRL, 0x16, 's', &disabled) == -1);
+    wm_menu_free(m);
+
+    char text[32];
+    wm_menu_shortcut_text(CTRL, 'q', text, sizeof text);
+    assert(strcmp(text, "Ctrl+Q") == 0);
+    wm_menu_shortcut_text(CTRL | SHIFT, 's', text, sizeof text);
+    assert(strcmp(text, "Ctrl+Shift+S") == 0);
+    wm_menu_shortcut_text(ALT, WM_KEY_HID(0x3D), text, sizeof text);
+    assert(strcmp(text, "Alt+F4") == 0);
+    wm_menu_shortcut_text(0, WM_KEY_HID(0x4C), text, sizeof text);
+    assert(strcmp(text, "Del") == 0);
+    wm_menu_shortcut_text(0, WM_KEY_HID(0x3E), text, sizeof text);
+    assert(strcmp(text, "F5") == 0);
+    wm_menu_shortcut_text(WM_MOD_SUPER | ALT, 0xE9, text, sizeof text);
+    assert(strcmp(text, "Alt+Super+É") == 0);
+}
+
+// ---- Navigation ----------------------------------------------------------
+
+typedef struct {
+    wm_menu *m;
+    wm_menu_state s;
+    wm_menu_titles t;
+    wm_menu_list drop, sub;
+} nav;
+
+static void nav_layout(nav *n)
+{
+    wm_menu_bar_layout(n->m, &mx, &n->t);
+    if (n->s.title >= 0)
+        wm_menu_drop_layout(n->m, &n->t, n->s.title, &mx, &n->drop);
+    if (n->s.sub >= 0)
+        wm_menu_sub_layout(n->m, &n->drop, n->s.sub, &mx, &n->sub);
+}
+
+// The centre of title i, and of a list's row for item.
+static void title_at(nav *n, int i, int *x, int *y)
+{
+    *x = n->t.x[i] + n->t.w[i] / 2;
+    *y = 5;
+}
+
+static void row_at(const wm_menu_list *l, int item, int *x, int *y)
+{
+    for (int i = 0; i < l->n; i++) {
+        if (l->item[i] == item) {
+            *x = l->r.x + 20;
+            *y = l->r.y + l->y[i] + l->h[i] / 2;
+            return;
+        }
+    }
+    assert(false);
+}
+
+static wm_menu_out ptr(nav *n, wm_menu_pointer_kind k, int x, int y)
+{
+    wm_menu_out o = wm_menu_pointer(&n->s, n->m, &mx, k, x, y);
+    nav_layout(n);
+    return o;
+}
+
+static wm_menu_out key(nav *n, uint8_t hid)
+{
+    wm_menu_out o = wm_menu_key(&n->s, n->m, &mx, hid);
+    nav_layout(n);
+    return o;
+}
+
+static void test_mouse(void)
+{
+    static nav n;
+    n.m = demo_menu();
+    n.s = WM_MENU_CLOSED;
+    nav_layout(&n);
+    int x, y;
+
+    // Press on File opens it; drag to Save; release picks it.
+    title_at(&n, 0, &x, &y);
+    wm_menu_out o = ptr(&n, WM_MENU_PRESS, x, y);
+    assert(o.pick == -1 && !o.closed && n.s.title == 0 && n.s.item == -1 && n.s.held);
+    row_at(&n.drop, 8, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.item == 8);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == 8 && o.closed && n.s.title == -1);
+
+    // Click, then click: the release on the title keeps it open.
+    title_at(&n, 0, &x, &y);
+    ptr(&n, WM_MENU_PRESS, x, y);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == -1 && !o.closed && n.s.title == 0 && !n.s.held);
+    // A release over a disabled item, a separator or nothing keeps it open.
+    row_at(&n.drop, 9, &x, &y);
+    ptr(&n, WM_MENU_PRESS, x, y);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == -1 && n.s.title == 0 && n.s.item == -1);
+    row_at(&n.drop, 7, &x, &y);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == -1 && n.s.title == 0);
+    row_at(&n.drop, 13, &x, &y);
+    ptr(&n, WM_MENU_PRESS, x, y);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == 13);
+
+    // Motion over another title switches menus.
+    title_at(&n, 0, &x, &y);
+    ptr(&n, WM_MENU_PRESS, x, y);
+    ptr(&n, WM_MENU_RELEASE, x, y);
+    title_at(&n, 1, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.title == 14 && n.s.item == -1);
+    title_at(&n, 0, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.title == 0);
+
+    // Resting over a parent opens its submenu; back in the drop-down closes it.
+    row_at(&n.drop, 3, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.item == 3 && n.s.sub == 3 && n.s.sub_item == -1);
+    row_at(&n.sub, 4, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.sub_item == 4 && n.s.item == 3);
+    row_at(&n.sub, 5, &x, &y);   // disabled
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.sub_item == -1);
+    row_at(&n.drop, 3, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.sub == 3 && n.s.sub_item == -1);
+    row_at(&n.drop, 2, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.item == 2 && n.s.sub == -1);
+    // Pick in a submenu.
+    row_at(&n.drop, 3, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    row_at(&n.sub, 6, &x, &y);
+    ptr(&n, WM_MENU_PRESS, x, y);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == 6 && o.closed);
+    // A release over a parent doesn't pick it.
+    title_at(&n, 0, &x, &y);
+    ptr(&n, WM_MENU_PRESS, x, y);
+    row_at(&n.drop, 3, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == -1 && n.s.sub == 3);
+
+    // A press outside closes, and is swallowed; on the open title, closes.
+    o = ptr(&n, WM_MENU_PRESS, 600, 400);
+    assert(o.closed && o.swallow && n.s.title == -1);
+    o = ptr(&n, WM_MENU_PRESS, 600, 400);   // closed: not the menus'
+    assert(!o.closed && !o.swallow);
+    title_at(&n, 0, &x, &y);
+    ptr(&n, WM_MENU_PRESS, x, y);
+    ptr(&n, WM_MENU_RELEASE, x, y);
+    o = ptr(&n, WM_MENU_PRESS, x, y);
+    assert(o.closed && !o.swallow && n.s.title == -1);
+    wm_menu_free(n.m);
+}
+
+static void test_keys(void)
+{
+    static nav n;
+    n.m = demo_menu();
+    n.s = WM_MENU_CLOSED;
+    nav_layout(&n);
+    assert(!wm_menu_open_keys(&n.s, NULL, &mx));
+
+    assert(wm_menu_open_keys(&n.s, n.m, &mx) && n.s.title == 0 && n.s.item == 1);
+    key(&n, WM_HID_DOWN);
+    assert(n.s.item == 2);
+    key(&n, WM_HID_UP);
+    key(&n, WM_HID_UP);   // wraps to the last
+    assert(n.s.item == 13);
+    key(&n, WM_HID_UP);   // skips the separator
+    assert(n.s.item == 11);
+    key(&n, WM_HID_UP);   // skips the separator and disabled Save As
+    assert(n.s.item == 8);
+    key(&n, WM_HID_DOWN);
+    key(&n, WM_HID_DOWN);
+    key(&n, WM_HID_DOWN);   // wraps to the first
+    assert(n.s.item == 1);
+
+    // Right/Left change titles, wrapping.
+    key(&n, WM_HID_RIGHT);
+    assert(n.s.title == 14 && n.s.item == 16);   // Undo is disabled
+    key(&n, WM_HID_LEFT);
+    key(&n, WM_HID_LEFT);
+    assert(n.s.title == 20 && n.s.item == -1);   // only disabled items
+    key(&n, WM_HID_DOWN);
+    key(&n, WM_HID_UP);
+    assert(n.s.item == -1);                      // stays put
+    key(&n, WM_HID_RIGHT);
+    assert(n.s.title == 0);
+
+    // Right on a parent opens it; Left closes it; Enter on a parent opens it.
+    key(&n, WM_HID_DOWN);
+    key(&n, WM_HID_DOWN);
+    assert(n.s.item == 3);
+    key(&n, WM_HID_RIGHT);
+    assert(n.s.sub == 3 && n.s.sub_item == 4);
+    key(&n, WM_HID_DOWN);   // skips disabled b.txt
+    assert(n.s.sub_item == 6);
+    key(&n, WM_HID_LEFT);
+    assert(n.s.sub == -1 && n.s.item == 3 && n.s.title == 0);
+    key(&n, WM_HID_ENTER);
+    assert(n.s.sub == 3 && n.s.sub_item == 4);
+    wm_menu_out o = key(&n, WM_HID_ENTER);
+    assert(o.pick == 4 && o.closed && n.s.title == -1);
+
+    // Enter on an item picks it; Esc and F10 close.
+    wm_menu_open_keys(&n.s, n.m, &mx);
+    o = key(&n, WM_HID_KP_ENTER);
+    assert(o.pick == 1);
+    wm_menu_open_keys(&n.s, n.m, &mx);
+    o = key(&n, WM_HID_ESC);
+    assert(o.closed && o.pick == -1 && n.s.title == -1);
+    wm_menu_open_keys(&n.s, n.m, &mx);
+    o = key(&n, WM_HID_F10);
+    assert(o.closed && n.s.title == -1);
+    o = key(&n, WM_HID_DOWN);   // closed: nothing
+    assert(!o.closed && n.s.title == -1);
+    wm_menu_free(n.m);
+}
+
+int main(void)
+{
+    test_theme_defaults();
+    test_theme_values();
+    test_theme_bad_values();
+    test_valid_set();
+    test_refusals();
+    test_layout();
+    test_shortcuts();
+    test_mouse();
+    test_keys();
+    printf("test_wm_menu: all passed\n");
+    return 0;
+}

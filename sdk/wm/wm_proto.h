@@ -1,4 +1,4 @@
-// The window manager's protocol (task 9.0.3): the messages GUI programs
+// The window manager's protocol (tasks 9.0.3, 9.1.1): the messages GUI programs
 // (clients) and the window manager (programs/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 1
+#define WM_PROTO_VERSION 2
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -45,6 +45,31 @@
 #define WM_LIST_POPUP 0x01
 #define WM_LIST_FOCUSED 0x02
 #define WM_LIST_MOTION 0x04
+#define WM_LIST_MENUS 0x08             // the window has menus (MENU_SET)
+
+// Menus (MENU_SET, task 9.1.1): a flat list of items, each with a depth:
+// 0 a title in the menu bar, 1 an item in its drop-down, 2 an item in a
+// submenu. An item followed by items one level deeper is a submenu's parent.
+#define WM_MENU_SEPARATOR 0x01         // item flags: a separator line (label empty, id ignored)
+#define WM_MENU_DISABLED 0x02          // greyed, can't be picked; its shortcut is swallowed
+#define WM_MENU_CHECKED 0x04           // a check mark before the label
+
+#define WM_MOD_SHIFT 0x01              // shortcut modifiers (the card's FcEvent.modifiers bits)
+#define WM_MOD_CTRL 0x02
+#define WM_MOD_ALT 0x04
+#define WM_MOD_SUPER 0x08
+
+// A shortcut's key: 0 none, a Unicode character (a letter matches either
+// case), or WM_KEY_HID(code) for keys without one (F1-F12, arrows, Delete...).
+#define WM_KEY_HID_FLAG 0x80000000u
+#define WM_KEY_HID(code) (WM_KEY_HID_FLAG | (uint32_t)(code))
+
+#define WM_MENU_DEPTH_MAX 2            // submenus one level deep (provisional)
+#define WM_MENU_TITLES_MAX 12
+#define WM_MENU_ITEMS_MAX 255
+#define WM_MENU_LABEL_MAX 40           // bytes of an item's label
+#define WM_MENU_TITLE_LABEL_MAX 20     // bytes of a title's label
+#define WM_MENU_ITEM_FIXED 9           // an item's bytes before its label
 
 // Data bytes that fit in one DRAW or UPLOAD message after its header.
 #define WM_DRAW_FIRST_DATA (WM_OUT_MSGSIZE - 8)
@@ -60,6 +85,7 @@ typedef enum {
     WM_WINDOW_CONFIGURE = 0x12,
     WM_WINDOW_TITLE = 0x13,
     WM_WINDOW_MOTION_SET = 0x14,
+    WM_MENU_SET = 0x15,
     WM_DRAW = 0x18,
     WM_IMAGE_ALLOC = 0x20,
     WM_IMAGE_FREE = 0x21,
@@ -68,6 +94,7 @@ typedef enum {
     WM_UPLOAD = 0x24,
     WM_SYNC = 0x30,
     WM_LIST = 0x31,
+    WM_THEME_RELOAD = 0x32,
 
     WM_WELCOME = 0x80,
     WM_REPLY = 0x81,
@@ -80,6 +107,7 @@ typedef enum {
     WM_POPUP_OUTSIDE = 0x95,
     WM_LIST_CLIENT = 0x96,
     WM_LIST_WINDOW = 0x97,
+    WM_MENU = 0x98,
 } wm_msg_type;
 
 typedef struct {
@@ -119,6 +147,12 @@ typedef struct {
             uint16_t images;
             uint32_t merged, dropped;
         } list_client;
+        struct {          // MENU_SET (id = window): count items, packed (wm_menu_encode)
+            uint16_t count;
+            const uint8_t *items;
+            size_t len;
+        } menu_set;
+        uint16_t menu_id;    // MENU (id = window): the item picked
         struct {
             uint32_t owner;
             wm_rect r;           // client part on screen
@@ -135,6 +169,25 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max);
 // Read a message of n bytes. Returns 0, or -1 for an unknown type or a
 // length that doesn't match the type's fields.
 int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m);
+
+// One menu item (wm_menu_set in wm_client.h; MENU_SET's items).
+typedef struct {
+    uint8_t depth;          // 0 title, 1 item, 2 submenu item
+    uint8_t flags;          // WM_MENU_SEPARATOR | WM_MENU_DISABLED | WM_MENU_CHECKED
+    uint16_t id;            // comes back in WM_EV_MENU
+    uint8_t mods;           // WM_MOD_SHIFT | WM_MOD_CTRL | WM_MOD_ALT | WM_MOD_SUPER
+    uint32_t key;           // 0, a character, or WM_KEY_HID(code)
+    const char *label;      // UTF-8 (NULL: empty)
+} wm_menu_item;
+
+// MENU_SET's item bytes: depth (u8), flags (u8), id (u16), mods (u8), key
+// (u32), label (NUL-ended). Writes n items into buf: the length, or -1 when
+// they don't fit in max bytes. Content isn't checked: the WM does that.
+int wm_menu_encode(const wm_menu_item *items, size_t n, uint8_t *buf, size_t max);
+
+// The item at *at in MENU_SET's item bytes (len of them), moving *at past
+// it; its label points into the bytes. false when the bytes end mid-item.
+bool wm_menu_decode(const uint8_t *items, size_t len, size_t *at, wm_menu_item *out);
 
 // The type's name ("DRAW"), for logs; "?" when unknown.
 const char *wm_msg_name(uint8_t type);

@@ -179,6 +179,17 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
     case WM_LIST:
         put16(&w, m->req);
         break;
+    case WM_MENU_SET:
+        put16(&w, m->id);
+        put16(&w, m->menu_set.count);
+        put_bytes(&w, m->menu_set.items, m->menu_set.len);
+        break;
+    case WM_THEME_RELOAD:
+        break;
+    case WM_MENU:
+        put16(&w, m->id);
+        put16(&w, m->menu_id);
+        break;
     case WM_WELCOME:
         put8(&w, m->welcome.version);
         put16(&w, m->welcome.width);
@@ -281,6 +292,17 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
     case WM_LIST:
         m->req = get16(&r);
         break;
+    case WM_MENU_SET:
+        m->id = get16(&r);
+        m->menu_set.count = get16(&r);
+        get_rest(&r, &m->menu_set.items, &m->menu_set.len);
+        break;
+    case WM_THEME_RELOAD:
+        break;
+    case WM_MENU:
+        m->id = get16(&r);
+        m->menu_id = get16(&r);
+        break;
     case WM_WELCOME:
         m->welcome.version = get8(&r);
         m->welcome.width = get16(&r);
@@ -347,6 +369,8 @@ const char *wm_msg_name(uint8_t type)
         { WM_UPLOAD, "UPLOAD" },
         { WM_SYNC, "SYNC" },
         { WM_LIST, "LIST" },
+        { WM_MENU_SET, "MENU_SET" },
+        { WM_THEME_RELOAD, "THEME_RELOAD" },
         { WM_WELCOME, "WELCOME" },
         { WM_REPLY, "REPLY" },
         { WM_ERROR, "ERROR" },
@@ -358,12 +382,49 @@ const char *wm_msg_name(uint8_t type)
         { WM_POPUP_OUTSIDE, "POPUP_OUTSIDE" },
         { WM_LIST_CLIENT, "LIST_CLIENT" },
         { WM_LIST_WINDOW, "LIST_WINDOW" },
+        { WM_MENU, "MENU" },
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         if (names[i].type == type)
             return names[i].name;
     }
     return "?";
+}
+
+// ---- Menu items ----------------------------------------------------------
+
+int wm_menu_encode(const wm_menu_item *items, size_t n, uint8_t *buf, size_t max)
+{
+    writer w = { .p = buf, .max = max };
+    for (size_t i = 0; i < n; i++) {
+        const wm_menu_item *it = &items[i];
+        const char *label = it->label != NULL ? it->label : "";
+        put8(&w, it->depth);
+        put8(&w, it->flags);
+        put16(&w, it->id);
+        put8(&w, it->mods);
+        put32(&w, it->key);
+        put_bytes(&w, label, strlen(label) + 1);
+    }
+    return w.bad ? -1 : (int)w.n;
+}
+
+bool wm_menu_decode(const uint8_t *items, size_t len, size_t *at, wm_menu_item *out)
+{
+    reader r = { .p = items, .n = len, .at = *at };
+    out->depth = get8(&r);
+    out->flags = get8(&r);
+    out->id = get16(&r);
+    out->mods = get8(&r);
+    out->key = get32(&r);
+    if (r.bad)
+        return false;
+    const uint8_t *end = memchr(items + r.at, '\0', len - r.at);
+    if (end == NULL)
+        return false;
+    out->label = (const char *)(items + r.at);
+    *at = (size_t)(end - items) + 1;
+    return true;
 }
 
 // ---- Card events -----------------------------------------------------------

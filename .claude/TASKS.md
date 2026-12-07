@@ -93,12 +93,27 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.1.1 Menu bar at the top with the focused window's menus (sent as data, per window; separators, disabled, check marks, submenus, WM-handled shortcuts, F10), frames restyled to the card demo look, theme in `[wm]` config keys reloaded live. Plan: `.claude/plans/wm-menus.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.1.2 The bar's own parts: the Ace of Clubs icon opening the Start menu (launches programs), a clock and a Wi-Fi icon (red line when not connected) at the right; `ace_reboot`/`ace_halt`. Needs 9.1.1. Plan: `.claude/plans/wm-start.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.1.3 Window management: minimize, maximize, Alt+Tab, the list of windows. Needs 9.1.1. Plan: `.claude/plans/wm-windows.md`. | ✅ |  |
-| 9.2 Widget library (GUI toolkit for client apps): buttons, labels, text fields, lists, menus, scrollbars, layout, focus and event dispatch, drawn through the graphics card protocol (9.0.1) and talking to the window manager (9.0.3). Used by 9.3–9.5 apps. Needs its own design interview first (retained vs immediate mode, theming, where the code lives: SDK static library vs. kernel service). Also a clipboard (text copy/paste between apps, kept in the WM; left out of 9.0.3, 2026-12-07). |  |  |
+| 9.2 Widget library (GUI toolkit for client apps, `sdk/ui/`): retained mode, absolute positions, colors from the WM theme; one core subtask, then one per widget (2026-12-07, DECISIONS "Widget library (9.2)"). Used by 9.3–9.5 apps. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.1 Core: windows, widget objects (typed functions and callbacks outside, message procs inside; custom widgets are procs), `ui_run` built on `ui_fd`/`ui_dispatch`, fd watches and timers, drawing helpers, redraw on Expose and dirty widgets, mouse capture and hover, keyboard focus and Tab order, enabled/visible; WM side: `THEME_GET` and the `THEME_CHANGED` broadcast, `[ui]` theme keys. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.2 Label. Needs 9.2.1. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.3 Button (default button on Enter, cancel on Esc). Needs 9.2.1. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.4 Check box and radio button (radio groups). Needs 9.2.1. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.5 Text field: single line, cursor, selection, password mode. Needs 9.2.1. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.6 Scrollbar. Needs 9.2.1. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.7 List box: single and multi selection, keyboard navigation. Needs 9.2.6. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.8 Drop-down (combo box), in a card popup. Needs 9.2.7. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.9 Popup (context) menu, with 9.1.1's menu item data. Needs 9.2.1. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.10 Group box, image, progress bar. Needs 9.2.1. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.11 Text area: plain multi-line field (forms, notes, logs); the full editor is 9.8. Needs 9.2.6. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.12 Dialogs: modal windows, message box (OK/Cancel, Yes/No), input box. Needs 9.2.3, 9.2.5. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.13 Clipboard: text kept in the WM (`CLIP_SET`/`CLIP_GET`, type byte reserved, no broadcast), `ui_clip_*`, `wm clip`; copy/cut/paste in the text field and text area. Needs 9.2.5, 9.2.11. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.14 Lua binding: `ui.so` C module over the C API. Needs the rest of 9.2. |  |  |
 | 9.3 GUI terminal (xterm-like; needs 15.1). |  |  |
 | 9.4 Useful apps: file manager, settings, clock, Wi-Fi config. |  |  |
 | 9.5 Programming IDE (from the 3.4 editor; Lua first, C later). |  |  |
 | 9.6 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). |  |  |
 | 9.7 Desktop management: a program (and/or WM config) to control the WM desktop: set the background (color, image), and similar desktop settings (e.g. persisted through `config`, 7). Needs 9.1; needs a design pass on where the settings live and how a client tells the WM (extends 9.0.3 IPC). |  |  |
+| 9.8 Multi-line editor widget: a larger task in several steps, base for a text editor, a programming editor (syntax highlighting later, free and vi modes) and maybe the GUI terminal. To be defined. Needs 9.2.11. |  |  |
 
 ### 10. I2C API (anytime after 2)
 

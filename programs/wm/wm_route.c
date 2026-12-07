@@ -112,12 +112,16 @@ wm_key_action wm_keys_filter(wm_keys *k, const FcEvent *ev)
     wm_key_action a = hid == WM_HID_BACKSPACE ? WM_KEY_QUIT
                     : hid == WM_HID_W ? WM_KEY_DISCONNECT
                     : WM_KEY_FORWARD;
-    if (a == WM_KEY_FORWARD)
-        return a;
+    if (a != WM_KEY_FORWARD)
+        wm_keys_keep(k, hid);
+    return a;
+}
+
+void wm_keys_keep(wm_keys *k, uint8_t hid)
+{
     bool known = false;
     for (int i = 0; i < k->n; i++)
         known |= k->kept[i] == hid;   // a repeat
     if (!known && k->n < (int)sizeof k->kept)
         k->kept[k->n++] = hid;
-    return a;
 }

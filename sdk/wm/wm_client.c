@@ -168,6 +168,11 @@ static bool to_event(const wm_msg *m, wm_event *ev)
     case WM_POPUP_OUTSIDE:
         ev->type = WM_EV_POPUP_OUTSIDE;
         return true;
+    case WM_MENU:
+        ev->type = WM_EV_MENU;
+        ev->menu.window = m->id;
+        ev->menu.id = m->menu_id;
+        return true;
     case WM_ERROR:
         ev->type = WM_EV_ERROR;
         ev->window = 0;
@@ -202,6 +207,7 @@ static void list_item(const wm_msg *m)
                 .popup = (m->list_window.flags & WM_LIST_POPUP) != 0,
                 .focused = (m->list_window.flags & WM_LIST_FOCUSED) != 0,
                 .motion = (m->list_window.flags & WM_LIST_MOTION) != 0,
+                .menus = (m->list_window.flags & WM_LIST_MENUS) != 0,
             };
             strcpy(w->title, m->list_window.title);
         }
@@ -548,6 +554,27 @@ int wm_upload(int slot, const void *file, size_t n)
     if (status < 0)
         return -1;
     return status > 0 ? fail(status) : 0;
+}
+
+int wm_menu_set(uint16_t win, const wm_menu_item *items, size_t n)
+{
+    if (check_connected() < 0)
+        return -1;
+    if (n > 65535)
+        return fail(EMSGSIZE);
+    static uint8_t bytes[WM_OUT_MSGSIZE];
+    int len = wm_menu_encode(items, n, bytes, WM_OUT_MSGSIZE - 5);   // 5: the header
+    if (len < 0)
+        return fail(EMSGSIZE);
+    wm_msg m = { .type = WM_MENU_SET, .id = win,
+                 .menu_set = { .count = (uint16_t)n, .items = bytes, .len = (size_t)len } };
+    return send_msg(&m);
+}
+
+int wm_theme_reload(void)
+{
+    wm_msg m = { .type = WM_THEME_RELOAD };
+    return post(&m);
 }
 
 int wm_sync(void)

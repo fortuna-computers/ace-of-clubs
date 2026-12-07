@@ -276,6 +276,14 @@ static void test_escape_keys(void)
     assert(wm_keys_filter(&k, &ev) == WM_KEY_FORWARD);
     ev = key(WM_HID_BACKSPACE, false, 0x04);
     assert(wm_keys_filter(&k, &ev) == WM_KEY_FORWARD);
+
+    // A press the WM kept for itself (F10, a shortcut): its release too, once.
+    wm_keys_keep(&k, 0x43);
+    wm_keys_keep(&k, 0x43);   // a repeat
+    assert(k.n == 1);
+    ev = key(0x43, false, 0);
+    assert(wm_keys_filter(&k, &ev) == WM_KEY_SWALLOW);
+    assert(wm_keys_filter(&k, &ev) == WM_KEY_FORWARD);
 }
 
 int main(void)

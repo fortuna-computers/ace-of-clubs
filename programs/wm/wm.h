@@ -1,4 +1,4 @@
-// The window manager (task 9.0.3): the only program that opens the
+// The window manager (tasks 9.0.3, 9.1.1): the only program that opens the
 // graphics card in GUI mode. Clients (GUI programs, through sdk/wm's
 // library) ask it for windows and slots, send it their drawing, and get
 // their windows' events from it. doc/wm.md is the client interface;
@@ -6,8 +6,9 @@
 //
 // wm.c: the card, the main loop, events from the card. wm_clients.c:
 // connections, requests, sending to clients, cleanup. wm_windows.c: the
-// window table, frames and the card's window commands. The plain-C rules
-// (wm_alloc, wm_batch, wm_route) are host-tested.
+// window table, frames, the desktop and the card's window commands.
+// wm_menubar.c: the menu bar and the open menus. The plain-C rules
+// (wm_alloc, wm_batch, wm_route, wm_menu, wm_theme) are host-tested.
 #pragma once
 
 #include <mqueue.h>
@@ -18,8 +19,10 @@
 #include "fortuna_client.h"
 #include "wm_alloc.h"
 #include "wm_batch.h"
+#include "wm_menu.h"
 #include "wm_proto.h"
 #include "wm_route.h"
+#include "wm_theme.h"
 
 #define WM_CLIENTS_MAX 15        // 2 queues each, of 32 in the system
 #define WM_WINDOWS_MAX 64        // the card's table is smaller (max_windows)
@@ -28,6 +31,8 @@
 #define WM_IMAGE_SLOTS 1024
 #define WM_FONT_FIRST 8
 #define WM_FONT_SLOTS 8
+#define WM_OWN_WINDOWS 3         // the bar and two open menus: the card's table minus these
+#define WM_SELF 255              // the WM's own slot owner (the desktop tile)
 
 typedef struct client client_t;
 
@@ -41,6 +46,7 @@ typedef struct {
     uint8_t background;
     uint32_t stamp;              // raise order (stacking after kshell)
     char title[WM_TITLE_MAX + 1];
+    wm_menu *menu;               // MENU_SET's menus; NULL: none
 } win_t;
 
 struct client {
@@ -67,6 +73,7 @@ typedef struct {
 // ---- wm.c --------------------------------------------------------------
 extern bool wm_verbose;
 extern wm_screen_info wm_screen_now;
+extern wm_theme wm_theme_now;
 
 void wm_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void wm_debug(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // -v only
@@ -94,6 +101,9 @@ long wm_card_largest_free(void);
 
 // A window is gone: a pointer grab on it ends.
 void wm_window_gone(uint16_t id);
+
+// THEME_RELOAD: read the [wm] keys again and redraw everything.
+void wm_theme_reload_now(void);
 
 // ---- wm_clients.c ------------------------------------------------------
 extern client_t wm_clients[WM_CLIENTS_MAX];
@@ -124,7 +134,20 @@ extern uint16_t wm_focus;        // the focused window (0: the root)
 
 // Put the card in GUI mode with the WM's settings (root color, zones).
 void wins_setup(wm_cmd *c);
+// The desktop: its tile uploaded and the whole screen painted (at start,
+// after kshell, after a theme change).
+void desktop_setup(void);
+// An Expose of the root: the pattern over that rectangle.
+void desktop_exposed(const FcEvent *ev);
+// The theme changed: zones, insets, frames and the desktop follow it.
+void wins_theme_changed(void);
+// The bar's height: windows stay below it.
+int wm_bar_h(void);
+// A free window id, for the WM's own windows too.
+uint16_t win_new_id(void);
 win_t *win_find(uint16_t id);
+// The focused normal window, NULL for none.
+win_t *win_focused(void);
 // WINDOW_CREATE: the new window's id, or a negative errno.
 int win_create(client_t *owner, const wm_msg *m);
 // After the create's REPLY: GEOMETRY, when the geometry is known already
@@ -150,3 +173,30 @@ void wins_motion_all(bool on);
 void wins_recreate(void);
 // wm_origin_fn for wm_grab_route.
 bool win_origin(void *ctx, uint16_t window, FcPart part, int *x, int *y);
+
+// ---- wm_menubar.c ------------------------------------------------------
+// The menu bar along the top and the open drop-down and submenu: popups of
+// the WM's own, above the clients' windows.
+
+// Create the bar (at start, and after kshell emptied the card).
+void bar_setup(void);
+// One of the bar's windows (the bar, an open menu).
+bool bar_owns(uint16_t id);
+bool bar_is_open(void);
+void bar_close(void);
+void bar_mouse(const FcEvent *ev);
+// A mouse event outside the bar and menus: true for a press that closed
+// them (it then goes nowhere).
+bool bar_press_outside(const FcEvent *ev);
+void bar_exposed(uint16_t id);
+// A key press: true when the menus took it (F10, an open menu's keys, a
+// shortcut of the focused window's menus).
+bool bar_key(const FcEvent *ev);
+// The focus moved, or w's menus are about to change or go: the bar follows.
+void bar_focus_changed(void);
+void bar_menus_changing(const win_t *w);
+void bar_menus_changed(const win_t *w);
+// A client popup appeared: the open menus go back on top.
+void bar_raise(void);
+// The theme changed: the bar's size and look follow.
+void bar_theme_changed(void);

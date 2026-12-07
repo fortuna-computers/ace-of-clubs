@@ -1,14 +1,16 @@
-// wm: the window manager (task 9.0.3; wm.h, doc/wm.md).
+// wm: the window manager (tasks 9.0.3, 9.1.1; wm.h, doc/wm.md).
 //
 //   wm [-v]     run: take the graphics card in GUI mode and serve clients on
 //               /wm until killed or Ctrl+Alt+Backspace (start it with `wm &`);
 //               -v logs every message
 //   wm list     print the running WM's clients and windows
+//   wm reload   make the running WM reread its theme ([wm] settings)
 //
 // This file: the card (open, GUI mode, writes, events), the main loop, and
 // what each card event means for the clients.
 #include "wm.h"
 
+#include <ace/config.h>
 #include <ace/gpu.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -28,6 +30,7 @@
 
 bool wm_verbose;
 wm_screen_info wm_screen_now;
+wm_theme wm_theme_now;
 
 static int gpu = -1;
 static mqd_t hello_q = -1;
@@ -192,6 +195,37 @@ static void screen_from_info(void)
     wm_screen_now = (wm_screen_info){ sizes[r][0], sizes[r][1], card_info.max_windows };
 }
 
+// ---- The theme -----------------------------------------------------------------
+
+static bool config_get(void *ctx, const char *key, char *buf, size_t size)
+{
+    (void)ctx;
+    return ace_config_get("wm", key, "", buf, size) == 0 && buf[0] != '\0';
+}
+
+// Read the [wm] keys into wm_theme_now; bad values are logged.
+static void theme_load(void)
+{
+    static char errors[1024];
+    wm_theme_load(config_get, NULL, &wm_theme_now, errors, sizeof errors);
+    for (char *line = errors, *end; *line != '\0'; line = end + 1) {
+        end = strchr(line, '\n');
+        if (end == NULL)
+            break;
+        *end = '\0';
+        wm_log("theme: %s", line);
+    }
+}
+
+void wm_theme_reload_now(void)
+{
+    wm_log("theme reloaded");
+    bar_close();
+    theme_load();
+    wins_theme_changed();
+    bar_theme_changed();
+}
+
 // ---- Events from the card ---------------------------------------------------
 
 void wm_window_gone(uint16_t id)
@@ -210,6 +244,8 @@ static void recover(void)
     grab_motion = false;
     swallowed = 0;
     wins_recreate();
+    desktop_setup();
+    bar_setup();
     clis_lost();
 }
 
@@ -237,6 +273,10 @@ static void keyboard(const FcEvent *ev)
     case WM_KEY_SWALLOW:
         break;
     case WM_KEY_FORWARD:
+        if (ev->pressed && bar_key(ev)) {
+            wm_keys_keep(&keys, ev->key.hid);   // the release is the menus' too
+            break;
+        }
         cli_card_event(owner_of(ev->window), ev);
         break;
     }
@@ -266,12 +306,23 @@ static bool popups_outside(const FcEvent *ev)
 
 static void mouse(const FcEvent *ev)
 {
-    if (ev->type == FC_EV_MOUSE_BUTTON && ev->mouse_button.button <= FC_BUTTON_MIDDLE) {
-        uint8_t bit = (uint8_t)(1 << ev->mouse_button.button);
-        if (!ev->pressed && (swallowed & bit)) {
-            swallowed &= (uint8_t)~bit;
-            return;
-        }
+    bool button = ev->type == FC_EV_MOUSE_BUTTON && ev->mouse_button.button <= FC_BUTTON_MIDDLE;
+    uint8_t bit = button ? (uint8_t)(1 << ev->mouse_button.button) : 0;
+    if (button && !ev->pressed && (swallowed & bit)) {
+        swallowed &= (uint8_t)~bit;
+        return;
+    }
+    if (bar_owns(ev->window)) {   // the bar and its menus are the WM's
+        if (button && ev->pressed && !grab.active)
+            popups_outside(ev);   // the clients' popups close; the press is the bar's
+        bar_mouse(ev);
+        return;
+    }
+    if (!grab.active && bar_press_outside(ev)) {
+        swallowed |= bit;   // it closed the menus, and goes nowhere
+        return;
+    }
+    if (button) {
         if (ev->pressed) {
             win_t *w = win_find(ev->window);
             if (w != NULL && w->popup)
@@ -320,7 +371,12 @@ static void handle_event(const FcEvent *ev)
         mouse(ev);
         break;
     case FC_EV_EXPOSE:
-        if (ev->part == FC_PART_CLIENT)
+        if (bar_owns(ev->window)) {
+            if (ev->expose.count == 0)
+                bar_exposed(ev->window);
+        } else if (ev->window == 0) {
+            desktop_exposed(ev);
+        } else if (ev->part == FC_PART_CLIENT)
             cli_card_event(owner_of(ev->window), ev);
         else if (ev->expose.count == 0)
             win_frame_exposed(ev->window);
@@ -379,6 +435,7 @@ static int start(void)
     }
     fcntl(gpu, F_SETFL, O_NONBLOCK);
     fc_parser_init(&parser);
+    theme_load();
     wm_cmd c = { 0 };
     wins_setup(&c);
     wm_cmd_flush(&c);
@@ -396,6 +453,8 @@ static int start(void)
         return -1;
     }
     screen_from_info();
+    desktop_setup();
+    bar_setup();
     wm_log("running: %ux%u, up to %u windows", wm_screen_now.width, wm_screen_now.height,
            wm_screen_now.max_windows);
     return 0;
@@ -497,21 +556,39 @@ static int list(void)
                c[i].pid, c[i].self ? " (this wm list)" : "", c[i].windows, c[i].images,
                c[i].fonts, c[i].in_fill, c[i].merged, c[i].dropped);
     for (int i = 0; i < nw && i < WM_WINDOWS_MAX; i++)
-        printf("window %d: client %d, %d,%d %ux%u%s%s%s \"%s\"\n", w[i].id, w[i].owner,
+        printf("window %d: client %d, %d,%d %ux%u%s%s%s%s \"%s\"\n", w[i].id, w[i].owner,
                w[i].r.x, w[i].r.y, w[i].r.w, w[i].r.h, w[i].popup ? ", popup" : "",
-               w[i].focused ? ", focused" : "", w[i].motion ? ", motion" : "", w[i].title);
+               w[i].focused ? ", focused" : "", w[i].motion ? ", motion" : "",
+               w[i].menus ? ", menus" : "", w[i].title);
     wm_disconnect();
     return 0;
+}
+
+// ---- wm reload ---------------------------------------------------------------
+
+static int reload(void)
+{
+    if (wm_connect() < 0) {
+        fprintf(stderr, "wm: can't reach the window manager: %s\n", strerror(errno));
+        return 1;
+    }
+    int r = wm_theme_reload() == 0 && wm_sync() == 0 ? 0 : 1;
+    if (r != 0)
+        fprintf(stderr, "wm: reload: %s\n", strerror(errno));
+    wm_disconnect();
+    return r;
 }
 
 int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "list") == 0)
         return list();
+    if (argc == 2 && strcmp(argv[1], "reload") == 0)
+        return reload();
     if (argc == 2 && strcmp(argv[1], "-v") == 0)
         wm_verbose = true;
     else if (argc != 1) {
-        fprintf(stderr, "usage: wm [-v] | wm list\n");
+        fprintf(stderr, "usage: wm [-v] | wm list | wm reload\n");
         return 2;
     }
     return run();

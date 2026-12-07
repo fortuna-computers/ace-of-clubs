@@ -1,4 +1,4 @@
-// The window manager's client library (task 9.0.3): what a GUI program
+// The window manager's client library (tasks 9.0.3, 9.1.1): what a GUI program
 // uses to get windows, draw in them and receive their input, all through
 // the window manager (programs/wm, which must be running). doc/wm.md is the
 // full description. Compiled into each program (ACE_WM_CLIENT in the SDK's
@@ -48,6 +48,7 @@ typedef enum {
     WM_EV_LOST,              // the card's images and fonts are gone (kshell): upload them again
     WM_EV_POPUP_OUTSIDE,     // a press outside this program's popups (window: the popup)
     WM_EV_ERROR,             // error: a request without a reply failed
+    WM_EV_MENU,              // menu: the user picked a menu item (or its shortcut)
 } wm_event_type;
 
 typedef struct {
@@ -62,6 +63,10 @@ typedef struct {
             uint8_t msg_type;    // the failed message (wm_proto.h's WM_*)
             uint16_t id;         // its window or slot
         } error;
+        struct {
+            uint16_t window;     // the window whose menus it is
+            uint16_t id;         // the item's id (wm_menu_item.id)
+        } menu;
     };
 } wm_event;
 
@@ -80,6 +85,7 @@ typedef struct {
     int owner;               // its client's pid
     wm_rect r;               // client part on screen
     bool popup, focused, motion;
+    bool menus;              // it has menus (wm_menu_set)
     char title[WM_LIST_TITLE_MAX + 1];
 } wm_window_info;
 
@@ -126,6 +132,19 @@ int wm_font_free(int slot);
 // kind), replacing what it held. Waits for the WM's answer: 0, or -1 and
 // errno (EPERM: not yours; ENOMEM: the card has no room; EMSGSIZE).
 int wm_upload(int slot, const void *file, size_t n);
+
+// Menus (task 9.1.1): the WM shows the focused window's menus in its menu
+// bar and sends WM_EV_MENU when an item is picked, by the mouse, the
+// keyboard (F10) or the item's shortcut. items is the whole set (wm_menu_item
+// in wm_proto.h: titles at depth 0, their items at 1, submenu items at 2);
+// it replaces the window's menus, n 0 removes them. Asynchronous: a bad set
+// comes back as WM_EV_ERROR (EINVAL, the WM's log says which rule; EPERM:
+// another program's window). EMSGSIZE: the set doesn't fit one message
+// (8 KB, about 200 items of 30-byte labels).
+int wm_menu_set(uint16_t win, const wm_menu_item *items, size_t n);
+
+// Make the WM reread its theme (the [wm] settings) and redraw. Asynchronous.
+int wm_theme_reload(void);
 
 // Wait until everything sent so far has reached the card.
 int wm_sync(void);

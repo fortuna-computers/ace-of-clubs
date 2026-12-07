@@ -78,6 +78,11 @@ programs (8.8)"): BSD sockets, the SDK ships `<sys/socket.h>`,
     other commands `EINVAL`. Also `SOCK_NONBLOCK` (and `SOCK_CLOEXEC`,
     accepted) in `socket()`'s type, `ioctl` `FIONBIO` and `FIONREAD` on
     sockets.
+12. **`dup` and `dup2` join the ABI too** (Andre, 2026-12-06), for every file
+    kind: `dup` gives the lowest free fd sharing the file (`file_ref`);
+    `dup2(old, new)` closes `new` first if open, `old == new` returns `new`
+    unchanged if `old` is open; bad fds `EBADF`. Same table code as
+    `F_DUPFD`. stdio streams on the old fd are untouched.
 11. **Tests: loopback + manual LAN modes** (see Tests).
 
 ## Call list (exported in `sdk/symbols.txt`, kernel targets `proc_*`)
@@ -89,7 +94,7 @@ out and note), `getsockopt`, `setsockopt`, `getsockname`, `getpeername`,
 `gethostbyname`, `inet_pton`, `inet_ntop`, `inet_addr`, `inet_aton`,
 `inet_ntoa` (static buffer per process, or lwIP's own if it is per-call safe
 enough; decide and note), `htons`/`htonl`/`ntohs`/`ntohl` (header macros or
-inline functions, no export needed), `fcntl`. `socketpair` is not offered
+inline functions, no export needed), `fcntl`, `dup`, `dup2`. `socketpair` is not offered
 (lwIP has none): leave it out.
 
 `read`/`write` on a socket are `recv`/`send` with flags 0; `lseek` is
@@ -132,8 +137,8 @@ fd is `ENOTSOCK`.
    `O_NONBLOCK` and timeouts, the wait loop of decision 3 (10 ms steps, wait
    check each step).
 5. `file_poll.c`/`proc_poll.c`: 10 ms step when a socket is in the set.
-6. `proc_sock.c` (and `proc_netdb.c` if needed): the calls; `fcntl` in
-   `proc_files.c`; `ioctl` `FIONBIO`/`FIONREAD`; EPIPE rule of decision 8.
+6. `proc_sock.c` (and `proc_netdb.c` if needed): the calls; `fcntl`,
+   `dup`, `dup2` in `proc_files.c`; `ioctl` `FIONBIO`/`FIONREAD`; EPIPE rule of decision 8.
 7. SDK headers: `sdk/include/sys/socket.h`, `netinet/in.h`,
    `netinet/tcp.h` (`TCP_NODELAY`), `arpa/inet.h`, `netdb.h`, `sys/un.h`?
    (no: no Unix-domain sockets); add `F_*` to whatever header programs get
@@ -192,6 +197,10 @@ compiles.
   `ESPIPE`, `fstat` `S_IFSOCK`, unknown family `EAFNOSUPPORT`.
 - `fcntl`: `F_DUPFD` gives the lowest free fd ≥ arg sharing the file,
   `F_GETFD`/`F_SETFD`, unknown command `EINVAL`, on a pipe and a file too.
+- `dup`/`dup2`: on a socket, a pipe and a file; `dup2` onto an open fd closes
+  it first; `dup2(fd, fd)`; `dup2` onto stdout redirects `printf` output
+  after `fflush` (the stream writes through fd 1); bad fds `EBADF`; both fds
+  work until the last is closed (a socket stays open while one remains).
 
 Manual modes, tried by hand once Wi-Fi is up (`wifitest connect SSID PASS`),
 not in the battery: `socktest resolve NAME` (prints addresses),
@@ -208,9 +217,5 @@ all pass and nothing leaks. `poll.t` still passes.
   task (decision 4) is the upgrade.
 - `sendmsg`/`recvmsg`, `inet_ntoa`'s buffer, `getnameinfo` with names: decide
   while building, record in the commit message.
-- `dup`/`dup2` are not exported (only spawn's `adddup2`); the 2026-12-06
-  socket decision lists `dup2` among what works on a socket. `fcntl(F_DUPFD)`
-  covers `dup`; whether to export `dup`/`dup2` too is Andre's call (ask at
-  the start of development).
 - Real-network behavior (router off/on with a connection open, DNS through
   the router) is tried by hand, not tested.

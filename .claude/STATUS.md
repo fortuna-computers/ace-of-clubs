@@ -15,6 +15,7 @@ session needs.
 
 ## Next
 - Roadmap: `.claude/TASKS.md`. Milestone 4 done (ABI v1 documented in `.claude/modules/kernel/syscalls.md`, still a draft: when to freeze it is in OPEN_QUESTIONS). Open: 1.5, 1.6 (milestone 1); 3.5, 3.6 (shell); 6.4 (sockets only, with 8.8); next in networking: 8.8 (sockets), then 8.2 (`wifi` command, a thin client of `<ace/wifi.h>`). 5.2 (Lua bindings) waits for 9.0/11 (I2C is ready). 10.2 (external I/O port) open.
+- The `/bin` → `/sys` rename (2026-12-06) was only host-tested: run the full board battery once.
 - Ask Andre to try on the real keyboard and screen: `vi` (Esc and arrow keys, new, over the UART with the 20 ms escape wait, the size after a font/resolution change, long and wrapped lines); the BOOT button (enter kshell during `sh`, and while a program draws in graphics mode); the alternate screen when kshell is entered; kshell's `edit` on the real screen (arrows, PgUp/PgDn, long lines).
 
 ## Not checked on the board

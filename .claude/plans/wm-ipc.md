@@ -52,7 +52,7 @@ WM that 9.1 later grows, and the client-side documentation.
 6. **Real card numbers.** Clients see the card's real window ids and slot
    numbers; events pass through unchanged. The WM only checks ownership.
 7. **The WM draws frames** (server-side decorations). Clients draw only the
-   client part (part 0). They get WM-made events: resized, focus in/out,
+   client part (part 0). They get WM-made events: geometry (moved/resized), focus in/out,
    close requested.
 8. **Events forwarded: client part only.** Keys go to the owner of the
    focused window; mouse button/motion and Expose for part 0 go to the
@@ -84,6 +84,20 @@ WM that 9.1 later grows, and the client-side documentation.
     2 s hung rule would then disconnect a client that is only busy (e.g.
     loading a file). With merging, only keys, clicks, Exposes and WM events
     can fill the queue.
+15. **Added after the interview (2026-12-07), Andre's picks:**
+    - **Pointer grab on press**, as X11's implicit grab: from a mouse press
+      in a window's client part until every button is released, all mouse
+      events go to that window, in its client coordinates. Why: otherwise a
+      drag (scrollbar, selection) breaks when the pointer leaves the window.
+    - **Popups:** a popup bit in WINDOW_CREATE (the card's popup: no frame,
+      above normal windows, raised but never focused) and a POPUP_OUTSIDE
+      event. Why: 9.2's menus, dropdowns and tooltips.
+    - **WM escape keys,** never forwarded: Ctrl+Alt+Backspace quits the WM
+      (back to the terminal), Ctrl+Alt+W disconnects the focused window's
+      client. Why: the safety net for a stuck app and for "trust in batches".
+    - **LIST** request and **`wm list`**: the WM's clients and windows,
+      printed. Why: transparency; board tests check cleanup with it.
+    - Clipboard: not in 9.0.3; noted on 9.2's task.
 
 ## Behavior (Claude's choices, from the planning session)
 
@@ -124,9 +138,9 @@ Client → WM, on `/wm.<pid>.out`:
 
 | Type | Message | Fields | Reply |
 |---|---|---|---|
-| 0x10 | WINDOW_CREATE | req, x, y (i16; -32768 = WM places), client width, height (u16; 0,0 = default), background (u8, 255 none), flags (bit 0 motion events), title (UTF-8, up to 63 bytes) | REPLY: window id |
+| 0x10 | WINDOW_CREATE | req, x, y (i16; -32768 = WM places), client width, height (u16; 0,0 = default), background (u8, 255 none), flags (bit 0 motion events, bit 1 popup), title (UTF-8, up to 63 bytes) | REPLY: window id |
 | 0x11 | WINDOW_DESTROY | window | — |
-| 0x12 | WINDOW_CONFIGURE | window, x, y, client w, h (the WM decides; a RESIZED follows if the size changed) | — |
+| 0x12 | WINDOW_CONFIGURE | window, x, y, client w, h (the WM decides; a GEOMETRY follows if the geometry changed) | — |
 | 0x13 | WINDOW_TITLE | window, title | — |
 | 0x14 | WINDOW_MOTION | window, on (u8) | — |
 | 0x18 | DRAW | flags (bit 0: more follows), window, [first message only: total length u32], fc bytes | — |
@@ -136,6 +150,7 @@ Client → WM, on `/wm.<pid>.out`:
 | 0x23 | FONT_FREE | slot | — |
 | 0x24 | UPLOAD | req (first message), flags (bit 0: more follows), slot, [first: total length u32], file bytes (FVB or FVF by slot kind) | REPLY: status |
 | 0x30 | SYNC | req | REPLY, sent once everything before it reached the card and a card echo came back |
+| 0x31 | LIST | req | LIST_CLIENT and LIST_WINDOW messages, then REPLY (value = number of items) |
 
 WM → client, on `/wm.<pid>.in` (messages ≤ 64 bytes):
 
@@ -145,10 +160,13 @@ WM → client, on `/wm.<pid>.in` (messages ≤ 64 bytes):
 | 0x81 | REPLY | req, status (i16: 0 or an errno), value (u16: window id, slot) |
 | 0x82 | ERROR | errno (i16), the failed message's type, its window/slot |
 | 0x90 | CARD_EVENT | the card's event bytes, unchanged (keyboard, mouse button, mouse motion, Expose; client part) |
-| 0x91 | RESIZED | window, client width, height |
+| 0x91 | GEOMETRY | window, client part's x, y on screen (i16), width, height: sent after create, and on every move or resize (popups are placed in screen coordinates, so a client needs its windows' positions) |
 | 0x92 | FOCUS | window, in (u8: 1 gained, 0 lost) |
 | 0x93 | CLOSE_REQUESTED | window |
 | 0x94 | LOST | (none): images and fonts are gone, re-upload them |
+| 0x95 | POPUP_OUTSIDE | popup window: a mouse press landed outside this client's popups (the press is not forwarded: clicking away from a menu only closes it) |
+| 0x96 | LIST_CLIENT | pid, windows, image slots, font slots, `.in` fill, merged motions, dropped messages |
+| 0x97 | LIST_WINDOW | window, owner pid, x, y, w, h, flags (popup, focused, motion), title (up to 40 bytes) |
 
 - UPLOAD: the WM checks that the client owns the slot, assembles the file
   like a batch, sends an info query (`fc_info`) and waits for the answer
@@ -185,6 +203,10 @@ int  wm_font_alloc(void);
 int  wm_font_free(int slot);
 int  wm_upload(int slot, const void *file, size_t n);   // waits for the reply
 int  wm_sync(void);                  // waits until the card has it all
+// The WM's clients and windows (for `wm list` and tests); the arrays are
+// filled up to their size, the return is the full counts, or -1/errno.
+int  wm_list(wm_client_info *c, int nc, int *clients,
+             wm_window_info *w, int nw, int *windows);
 
 // The next event: 1 one event, 0 timeout (timeout_ms; -1 waits forever),
 // -1/errno (ECONNRESET: the WM is gone or dropped us).
@@ -226,8 +248,8 @@ int  wm_event_next(wm_event *ev, int timeout_ms);
   line (title text, a close box drawn as a small square = zone action
   0x80 + 0, button 0). One zone set for the title bar (move) and the edges
   and corners (resize). Close-box release inside → CLOSE_REQUESTED.
-  Configured → the WM stores the geometry and sends RESIZED (client size) if
-  it changed. Resize requested → accept as is: configure, then RESIZED.
+  Configured (a move by drag, or the card's placement) → the WM stores the
+  geometry and sends GEOMETRY if it changed. Resize requested → accept as is: configure, then GEOMETRY.
   Focus changed → FOCUS lost/gained to the owners, and redraw both title bars
   (focused vs unfocused color).
 - The WM keeps, per window: id, owner, geometry, title, motion flag; per
@@ -254,6 +276,33 @@ int  wm_event_next(wm_event *ev, int timeout_ms);
   (no quit request in 9.0.3); when it ends, the gpu fd's last
   close puts the card back in terminal mode (9.0.1) and the clients see
   `POLLHUP`.
+- **Pointer grab** (decision 15). A mouse press in the client part of
+  window W starts a grab, which ends when no button is held (from the
+  button bitmask in motion events, and from the releases). While it lasts,
+  mouse button and motion events, wherever the pointer is (another window,
+  a frame, the root), go to W's owner, converted to W's client
+  coordinates: the event's part coordinates + that part's screen origin
+  − W's client origin (the WM knows every window's geometry and insets).
+  The card only sends motion for windows with motion events on, so if W
+  has motion on, the WM turns it on (0x96) for every window for the grab
+  and back off at its end. W destroyed during the grab: the grab ends.
+  Presses on frames (move/resize zones) never start a grab: the card
+  handles drags there itself.
+- **Popups:** created with the card's popup flag (no insets, no frame, no
+  zone set). A press anywhere outside the client's open popups while it has
+  any → POPUP_OUTSIDE to the owner, one per open popup, and the press is
+  not forwarded. Keys still go to the focused (normal) window: a menu reads
+  its keys through its parent's window. Destroying the popup is the
+  client's job.
+- **Escape keys** (decision 15), checked on key presses before forwarding;
+  the press and its release are both kept: Ctrl+Alt+Backspace (HID 0x2A)
+  → the WM cleans up every client and exits (the card returns to terminal
+  mode on the last gpu close); Ctrl+Alt+W → disconnect the client that owns
+  the focused window (logged as "client <pid> closed by Ctrl+Alt+W").
+- **`wm list`**: the `wm` program with the argument `list` connects as a
+  client, sends LIST, prints one line per client and per window (its own
+  connection marked) and exits. LIST answers in many small messages because
+  `.in` messages are 64 bytes.
 - kshell: the info event with mode = terminal → decision 12 (recreate, then
   LOST to every client).
 - Logging (stderr, one line each): connects, disconnects and why, dropped or
@@ -298,12 +347,18 @@ plain C with the queue fill passed in: under the threshold every motion is
 sent; at it, motions are held and replaced, relative X/Y summed, a motion
 for another window replaces the held one; the held motion goes out before
 the next non-motion event and when room returns). The board battery has no
-mouse, so merging is checked on the host and by hand.
+mouse, so merging is checked on the host and by hand. Pointer grab (plain
+C, events in and routed events out): a press starts it, motion over another
+window and the root reaches the grab window in its client coordinates
+(frame and root origins, insets), release with no buttons held ends it,
+destroying the window ends it, a frame press starts none. Escape keys: the
+two combinations are kept (press and release), the same keys without
+Ctrl+Alt are forwarded.
 
 Board, `wmtest` with `wm` running (card needed):
 - no WM: `wm_connect` → `ENOENT`. A second `wm` refuses to start.
 - connect → WELCOME with the screen size; a second `wm_connect` → `EISCONN`.
-- window create → id; RESIZED/Expose events for it arrive; destroy.
+- window create → id; GEOMETRY/Expose events for it arrive; destroy.
 - draw: 200 small batches, then `wm_sync` returns; a 150 KB batch (raw
   pixels, chunked by the library) then `wm_sync`; over 256 KB → `EMSGSIZE`.
 - two `wmtest child` processes each draw 200 batches into their own windows
@@ -315,11 +370,18 @@ Board, `wmtest` with `wm` running (card needed):
 - upload: an image to an owned slot → 0; draw it; free it.
 - client killed mid-batch (`wmtest half`: sends the first message of a big
   batch, then exits): the WM discards it, another client's sync works.
-- client death: kill a client with 2 windows; the WM logs "client <pid>
-  gone: 2 windows, N slots freed", which `wm.t` reads.
+- client death: kill a client with 2 windows and a slot; `wm list` before
+  shows them, after shows neither (and the WM logs "client <pid> gone").
+- `wm list`: a client with a window titled "abc" is listed with its pid,
+  geometry and title.
+- popups: create a popup → GEOMETRY, no frame (its geometry is the client
+  part's); a popup with motion and keys: keys still go to the focused
+  normal window.
 - hung client (`wmtest hang`: creates a window, sends 100 SYNCs without
   reading): disconnected within ~3 s, then its `wm_event_next` →
   `ECONNRESET`.
+- pointer grab, popup outside clicks and escape keys need a real mouse and
+  keyboard: host tests (below) and by hand.
 - WM killed: a connected client's `wm_event_next` → `ECONNRESET`; the card
   is back in terminal mode (sh's prompt seen).
 
@@ -327,6 +389,11 @@ By hand (Andre, `wmdemo`): two windows, click to focus (title colors
 change), keys and mouse shown in the focused window, drag and resize by the
 frame, the close box ends `wmdemo`'s window; enter kshell and `exit`: the
 windows come back and redraw, and `wmdemo` re-uploads its image after LOST.
+Pointer grab: in `wmdemo`, press in a window, drag out over another window
+and the desktop, release: the window shows the motion all the way and the
+release. Popups: `wmdemo` opens a menu popup on right-click; clicking
+outside closes it without clicking what's under it. Escape keys: Ctrl+Alt+W
+closes `wmdemo`'s windows; Ctrl+Alt+Backspace returns to sh.
 Motion merging: `wmdemo slow` turns motion on and sleeps 5 s between event
 reads. Waving the mouse over it for 10 s doesn't disconnect it, and
 `wm -v` shows merged motions. A click during the sleep still arrives after

@@ -33,7 +33,7 @@ Tests: `make test` in `kernel/` runs the line discipline and queue tests on the 
 
 - See `.claude/OPEN_QUESTIONS.md` for the provisional input-handling choices.
 - A kshell command to turn the mirror on and off at runtime.
-- The video card's TX and the USB bridge both drive U0RXD (GPIO44): typing from both at once can't work. Wiring kept as is for now; options were a separate UART for the card (UART1) or typing from one side at a time.
+- The video card's TX and the USB bridge both drive U0RXD (GPIO44): typing from both at once can't work, and it is the likely cause of the bit-flipped input measured on 2026-12-07 (OPEN_QUESTIONS "UART garbling"). Wiring kept as is for now; options were a separate UART for the card (UART1) or typing from one side at a time.
 - Line history and arrow-key editing: a readline-style library for the shell, not the TTY.
 
 Related: [kshell](kshell.md) and [shell](../apps/shell.md) (both talk to the terminal), [drivers](drivers.md) (graphics card), [GUI](../apps/gui.md).

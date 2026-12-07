@@ -11,7 +11,7 @@ The system clock is libc's (`time()`, `gettimeofday()`, `localtime()`); FatFs st
 
 ## Implementation (`kernel/clock/`)
 
-- Local time, no time zone (TZ unset, so `mktime()` treats the time as UTC = local).
+- Local time, no time zone (TZ unset, so `mktime()` treats the time as UTC = local). The one place that knows the offset is NTP (below).
 - `clock_ask()` switches the TTY to canonical mode with echo (the TTY edits the answers) and restores the caller's mode (kshell runs raw). Wrong input is explained (`2026-02-30: that month has no such day`) and asked again.
 - `clock_parse.c` (date and time parsing and checks, years 2000–2099 as the chip stores two digits) is plain C, host-tested in `test/`.
 
@@ -19,7 +19,18 @@ The system clock is libc's (`time()`, `gettimeofday()`, `localtime()`); FatFs st
 
 `main.c`: `ds1307_init()`; no chip → `Real-time clock not found` and boot goes on with no clock. Else `clock_load()`; never set → `The clock is not set.` and `clock_ask()`; read error → message, boot goes on.
 
+## NTP (task 8.3, done 2026-12-06)
+
+Decision: DECISIONS "NTP (8.3)". Code: `kernel/net/net_ntp.c` (`net_ntp_sync`, `net_ntp_status` in `net.h`), `kernel/proc/proc_ace_ntp.c`, `clock_parse_utc_offset` (host-tested).
+
+- ESP-IDF's SNTP client (lwIP) starts from `net_init`; our strong `sntp_sync_time()` overrides the weak one: it adds `clock.utc_offset` to the UTC answer and calls `clock_set()` (system clock, then the chip), keeping the sub-second part. Always a step, never a slew. A sync each time Wi-Fi gets an address, then every `ntp.interval`.
+- Settings (`/sys/etc/system.conf`): `clock.utc_offset` (`+HH:MM`/`-HH:MM`, -12:00 to +14:00; no daylight saving: edit it twice a year), `ntp.enabled` (yes), `ntp.server` (pool.ntp.org), `ntp.interval` (3600 s); read at boot and on every `ntp sync`. With no offset set NTP does nothing (never assumes UTC).
+- Programs: `<ace/ntp.h>` (`ace_ntp_status`, `ace_ntp_sync`, which returns at once), `/sys/ntp` (`ntp`, `ntp sync`: rereads the settings, reports off / no offset before checking Wi-Fi, then waits for state SYNCED), Lua `ace.ntp_status`/`ntp_sync`. `last_error` is 127 bytes (`NET_NTP_ERROR_MAX`) so it can name a bad value; the state is WAITING again after each sync.
+- sdkconfig.defaults: one SNTP server, startup delay at most 500 ms (delete `build/esp32s3/sdkconfig` once to regenerate it).
+- Tests: `test_clock` (offset parsing), `test/board/ntp.t` (uses `lua -e 'ace.ntp_sync()'` to reread settings; with the bench online it sets the clock to -03:00 time). Not tried against a real NTP server yet.
+- **Caveat: the clock is local time, not UTC.** Anything that wants UTC (TLS certificate dates: mbedTLS reads the system clock as UTC) is off by the offset. See OPEN_QUESTIONS.
+
 ## Open questions
 
-- [ ] NTP over Wi-Fi to correct the chip's drift (a few seconds a day).
-- [ ] Time zones (TZ) if the chip ever holds UTC.
+- [ ] NTP: a step backwards (no check), no daylight saving, and the boot date prompt still appears when the chip was never set (before Wi-Fi is up).
+- [ ] Time zones (TZ) and UTC in the chip, which would fix the certificate-date caveat.

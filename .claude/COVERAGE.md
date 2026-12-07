@@ -49,6 +49,13 @@ Reading the result:
 - The raw traffic of both ports is in `test/board/out/uart.log` and
   `debug.log`, overwritten by each run.
 
+Typed input is echo-checked: the runner types each sh line in 32-byte chunks
+with an 8 ms idle gap, without Enter, compares sh's echo with it and, on a
+mismatch (bytes garbled on the UART link; see STATUS), clears the line and
+types it again (5 tries). The summary counts the retyped lines (5-19 a run is
+normal). Keys sent with `b.send()` (vi, the Lua REPL) and lines over sh's 510
+bytes aren't checked. Details: `test/board/README.md`.
+
 The tests work in `/sd/tmp/bt`, which is emptied at the start of each file
 and left there afterwards (for inspection).
 
@@ -254,7 +261,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   a power cut mid-write.
 
 ### `i2c.t`: I2C bus (14)
-- The `i2c` command over `<ace/i2c.h>`: `scan` finds only the DS1307 (68);
+- The `i2c` command over `<ace/i2c.h>`: `scan` lists the DS1307 (68; only its line is checked, since phantom devices at 0x32/0x34 show up with the UART noise);
   reads and writes to 0x68 refused (EACCES); an empty address (0x40) gives
   ENXIO for reads, writes, register reads, at 10 and 400 kHz; reserved
   addresses (0x00, 0x78) EINVAL; bad speed, count, byte, address refused
@@ -311,6 +318,31 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   modules in `/sys/lualib`. Not checked: `ace.eject`/`mount`/`format`/`kshell`,
   `posix.clock_settime`, `tcsetpgrp`.
 
+### `ntp.t`: NTP (~15)
+- No network needed: built-in settings; `ntp sync` with no offset, with a bad offset, with a good one (syncs when Wi-Fi is up, which moves the clock to the bench's -03:00, else says Wi-Fi is not connected), off, a bad interval falling back to 3600; usage; Lua `ace.ntp_status`/`ntp_sync`. `/sd/etc/system.conf` is saved and put back.
+- Left out: a real NTP server (by hand), the periodic sync, the sync on a new address, a backward step.
+
+### `telnet.t`: telnet (11)
+- Loopback, `nc -l` as the server: a plain service, Enter as CR LF and no Telnet bytes sent unasked, negotiation (TTYPE, NAWS, SGA, an unknown option), usage and errors. The protocol itself: 46 host checks.
+- Left out: raw mode (after WILL ECHO), Ctrl-] in both modes, NAWS after a font change, real servers (by hand).
+
+### `fetch.t`: fetch (67)
+- Loopback, `nc -l` as the server: plain GET, no scheme or path, chunked and read-to-close bodies, `-o`/`-O` and a 64 KB body, `-i -I -v`, `-d -X -H`, `-f`, `-L` (303 turns POST into GET; a loop stops), truncated bodies, errors and usage, a non-HTTP server, an unwritable output.
+- Left out: a timeout (there is none), real servers (https: `tls.t`, `test_tls.py`).
+
+### `gopher.t`: gopher -p (21)
+- Loopback, `nc -l` as the server: a menu (labels, URLs, the dot line), text with unescaped dots, search (selector TAB query), a binary unchanged, usage and errors.
+- Left out: the full-screen browser (by hand: menus, paging, search, download, telnet items, resize, cancelling a slow fetch, non-ASCII text).
+
+### `tls.t` and `test_tls.py`: TLS (task 8.11)
+- `tls.t`, no network: `/sys/tests/tlstest` on loopback (errno cases, handshakes failing against plain-text servers, the handshake timeout) and fetch's https errors against `nc`: not TLS, the CA file, usage, `-k`/`--cacert` meaning nothing to http.
+- `test_tls.py`, a Python TLS server on the Pi over Wi-Fi (skipped without Wi-Fi or a route to the Pi): verified fetch with `--cacert`, unknown CA, `-k`, another host, expired, TLS 1.2 only, `fetch -v` lines, a 256 KB body, the 8-session limit (ENFILE, against a silent TCP server: on loopback it would need 17 lwIP sockets). Its `test_lua_*` cases cover Lua `ssl`.
+- Left out: certificates issued within the UTC offset (dates are read as UTC against local time; the test certificates start two days back), a handshake on a program's default 8 KB stack.
+
+### `luasec.t`: Lua `ssl` (~5)
+- `/sys/lualib` layout and `/sys/tests/luasec.lua` on loopback: argument checks, refused and failed handshakes, the handshake timeout, `socket.http` routed to `ssl.https`. Real handshakes: `test_tls.py`. `lua.t` and `luasocket.t` list `ssl` and `ssl.lua` too.
+- Left out: a scheme-changing redirect keeping `cafile`/`verify`.
+
 ### `gpu.t`: graphics card (2; skipped without the card)
 - The window size comes from the card's report; `acetest gpu` puts the card
   back in terminal mode.
@@ -334,7 +366,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   pipe; `tail -f` follows a file another process appends to; a file being
   written by another process can be read.
 - **Terminal protocol:** a size report in the middle of a typed line changes
-  the size and never reaches sh; a ~500-byte unpaced burst (a paste)
+  the size and never reaches sh; a ~500-byte unpaced burst (a paste; fails only if the TTY got far fewer bytes, an overrun: garbled bytes are a skip)
   arrives intact.
 
 ### `test_vi.py`: vi (10)
@@ -343,6 +375,7 @@ changes; `:%s///g`, `/` search, `x`, `u`, `G`; `o` with `3.`; `yy`, `j`,
 `p`; Ctrl-C as Esc; `:!` refused; UTF-8 text with `0x`.
 
 ### `test_kshell.py`: kshell (9)
+Runs with Wi-Fi off (settings file restored at once, so only until the next boot): kshell over a UART with the radio on garbles nearly every line. kshell lines are echo-checked too, and `leave()` retries `exit` so a lost byte can't strand later tests in kshell.
 - `kshell` from sh shows the banner on the alternate screen; `exit` returns
   to sh in the same directory.
 - Its commands: `ram`, `heap`, `tasks`, `ps`, `part`, `sd`, `mount`, `help`,
@@ -376,7 +409,7 @@ On purpose, or not possible from the UART:
   writes beyond `acetest eject`, swapping or removing the card.
 - **Programs from `/sd`** and Lua modules from `/sd/lib/lua/` (they need
   files built with the SDK and copied to the card).
-- **Joining a Wi-Fi network** (`wifi.t` covers the rest), sound, and the parts of the graphics card beyond terminal
+- **Joining a Wi-Fi network** (`wifi.t` covers the rest; `ntp.t`, `test_tls.py` use the bench's when it is up), sound, and the parts of the graphics card beyond terminal
   mode: not built yet.
 - **Time:** the clock keeping time across a power cycle, the date prompt
   when the DS1307 has never been set.

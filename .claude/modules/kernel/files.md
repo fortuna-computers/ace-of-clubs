@@ -43,6 +43,7 @@ Code: `kernel/file/file_sock.c`; the sockets are lwIP's, through `net.h` ([netwo
 - A call that may wait (`read`, `write`, `send*`, `recv*`, `accept`, `connect`) tries; on "not now" it sleeps 10 ms and tries again, asking the wait check (`proc_io_check`) before each try, so Ctrl-C and kill end it within ~10 ms. Non-blocking or `MSG_DONTWAIT`: `EAGAIN` at once; a timeout run out: `EAGAIN`. A blocking stream send takes everything; `MSG_WAITALL` gathers a stream receive.
 - `fstat`: `S_IFSOCK`; `lseek`: `ESPIPE`. The last close closes lwIP's socket (a process's end too).
 - `file_flags`/`file_set_nonblock` (new ops `flags`, `set_nonblock`, also on queues): what `fcntl`'s `F_GETFL`/`F_SETFL` and `FIONBIO` use; kinds without them say `O_RDWR` and ignore `O_NONBLOCK`.
+- A socket file may hold a TLS session (8.11, `ace_tls_start`): `read`/`write`/`send`/`recv`/`poll`/`close` then carry the decrypted stream; `shutdown(SHUT_WR)` sends close_notify first; the handshake blocks even with `O_NONBLOCK`; the session is freed with the last close or the process's end. `FIONREAD` still counts the socket's raw bytes ([networking](networking.md) "TLS").
 - A write's `EPIPE` on a socket doesn't end the process (`proc_write`, `stream_write` check `file_sock`), unlike a pipe's.
 
 ## Directory fds

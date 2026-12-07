@@ -24,7 +24,7 @@ The ABI is everything a program built with the SDK (`sdk/`) relies on: the symbo
 
 - **Standard names first.** Where C or POSIX has the call, programs get it under its standard name, with the standard meaning (`kill`, `posix_spawn`, `dlopen`, `clock_settime`). The system's own calls start with `ace_`, so none clashes with a program's names.
 - **Errors**: `ace_` calls return -1 and set `errno` (a call that returns a count returns the count; a `bool` call can't fail).
-- **ABI types of their own**: `ace_` calls take and fill structs defined in the SDK headers (`ace_proc_info_t`, `ace_mount_t`, `ace_partition_t`, `ace_sd_info_t`, `ace_config_entry_t`, `ace_wifi_status_t`, `ace_wifi_ap_t`, `ace_utf8_decoder_t`), never the kernel's, so the kernel's structs can change (`proc_ace.c` copies across and checks the sizes of the types mapped straight in).
+- **ABI types of their own**: `ace_` calls take and fill structs defined in the SDK headers (`ace_proc_info_t`, `ace_mount_t`, `ace_partition_t`, `ace_sd_info_t`, `ace_config_entry_t`, `ace_wifi_status_t`, `ace_wifi_ap_t`, `ace_ntp_status_t`, `ace_tls_opts_t`, `ace_tls_info_t`, `ace_utf8_decoder_t`), never the kernel's, so the kernel's structs can change (`proc_ace.c` copies across and checks the sizes of the types mapped straight in).
 - **A process owns what it gets.** `malloc`, `open`, `fopen`, `opendir`, `dlopen` and the rest are the kernel's tracked versions, freed and closed when the process ends. A call that would hold a resource the kernel doesn't track is not exported (`symbols.txt` header).
 - **Paths**: every call that takes a path is the kernel's, so a relative path starts at the process's current directory.
 - **Machine-wide calls are open to every program** (no ownership; DECISIONS 2026-12-06): ejecting or formatting the card closes other programs' files; the header says so.
@@ -50,7 +50,9 @@ The ABI is everything a program built with the SDK (`sdk/`) relies on: the symbo
 | Settings | `<ace/config.h>` | `ace_config_has`, `_get`, `_set`, `_unset`, `_entry` | `/sys/etc` under `/sd/etc`; writes go to `/sd/etc/system.conf`. [config](config.md) |
 | I2C bus | `<ace/i2c.h>` | `ace_i2c_transfer`, `ace_i2c_scan` | Machine-wide; the kernel's devices (0x68, the clock) EACCES. [drivers](drivers.md) |
 | Wi-Fi | `<ace/wifi.h>` | `ace_wifi_connect`, `_on`, `_off`, `_forget`, `_scan`, `_status` | Machine-wide; connect returns at once (poll status); on/off save `wifi.enabled`. [networking](networking.md) |
-| Graphics card | `<ace/gpu.h>` | `ace_gpu_terminal_mode` | Drawing waits for the card's protocol module (9.0.1). |
+| NTP | `<ace/ntp.h>` | `ace_ntp_sync` (returns at once), `ace_ntp_status` | Machine-wide; settings `clock.utc_offset`, `ntp.*`. [clock](clock.md) |
+| TLS | `<ace/tls.h>` | `ace_tls_start(fd, opts, err, errlen)` upgrades a connected TCP socket in place, `ace_tls_info` | Client only; the session belongs to the socket fd. 8 in the system (ENFILE); EALREADY for an fd already TLS (seen only while a slot is free). `FIONREAD` on a TLS fd still counts raw bytes. A non-blocking write that gets EAGAIN must be retried with the same bytes. [networking](networking.md) |
+| Graphics card | `<ace/gpu.h>` | `ace_gpu_terminal_mode` | Drawing waits for 9.0.1 (planned). |
 | Helpers | `<ace/utf8.h>`, `<ace/path.h>` | `ace_utf8_reset`, `_feed`, `_last_start`; `ace_path_resolve` | The kernel's own copies, mapped straight in. |
 
 ### Calls that do less than the standard allows
@@ -70,7 +72,7 @@ Each fails or does nothing in a way the standard permits; the `symbols.txt` line
 
 ## Not in v1
 
-Waiting for a task or a program that needs it: graphics drawing and key events (9.0.1, 9.0.2), heap and task information (DECISIONS 2026-12-06), audio (11), shared libraries (14.9).
+Waiting for a task or a program that needs it: graphics drawing and key events (9.0.1, which covers 9.0.2), heap and task information (DECISIONS 2026-12-06), audio (11), shared libraries (14.9).
 
 ## Adding a symbol
 

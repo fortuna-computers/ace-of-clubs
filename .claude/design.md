@@ -41,10 +41,10 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [File system](modules/kernel/filesystem.md) | Unix-style mount points on ESP-IDF VFS (`/sd`, `/sd2`, `/sys`); FAT on the SD card. |
 | [System calls](modules/kernel/syscalls.md) | Symbols resolved at load time; ABI stability rules. |
 | [IPC](modules/kernel/ipc.md) | Process-to-process messaging: POSIX message queues as fds, named in `/mq` (6.3). |
-| [Networking](modules/kernel/networking.md) | Wi-Fi via lwIP and BSD sockets. |
+| [Networking](modules/kernel/networking.md) | Wi-Fi via lwIP, BSD sockets, TLS (mbedTLS), NTP; the network programs (`wifi`, `ping`, `nc`, `telnet`, `fetch`, `gopher`). |
 | [Config](modules/kernel/config.md) | Settings as `section.key = value`: `/sys/etc/system.conf` (built-in) under `/sd/etc/system.conf` (the user's); `ace_config_*`, the `config` command. |
-| [Clock](modules/kernel/clock.md) | System clock (`time()`) loaded from the DS1307 at boot; asks for the date when it was never set. |
-| [Terminal and input](modules/kernel/terminal.md) | Abstract TTY; input routing per video mode. |
+| [Clock](modules/kernel/clock.md) | System clock (`time()`) loaded from the DS1307 at boot; asks for the date when it was never set; set over Wi-Fi by NTP. |
+| [Terminal and input](modules/kernel/terminal.md) | The TTY (one, on UART0): canonical and raw modes, termios; input routing per video mode. |
 | [kshell](modules/kernel/kshell.md) | Built-in kernel monitor: freezes the computer while it runs; emergencies, debugging, temporary feature tests. |
 | [Drivers](modules/kernel/drivers.md) | Graphics card, SD card, Wi-Fi, audio DAC, I2C bus, RTC, external I/O. |
 | Library (`kernel/lib/`) | Small pure-C helpers shared by modules, no module doc of their own: `utf8.h` (UTF-8 decoding for the line editors). |

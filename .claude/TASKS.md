@@ -10,6 +10,14 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC; interview
 
 ## Track A: software
 
+### 16. Bugs and improvements
+
+Fixes and workflow improvements that don't belong to a milestone. Take them any time; they come before new milestone work when they unblock it.
+
+| Task | Planned | Implemented |
+|---|:-:|:-:|
+| 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests` whole; agents iterate without the board; plan size limit; a code map for the WM. Plan: `.claude/plans/dev-speed.md`. | ✅ |  |
+
 ### 1. Housekeeping
 
 | Task | Planned | Implemented |

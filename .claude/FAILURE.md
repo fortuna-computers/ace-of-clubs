@@ -28,3 +28,10 @@ battery's warning line says so); 3 is open.
 
 Next: rerun `tls.t wifi.t test_kshell.py test_vi.py` once
 (`BOARD_TEST_ARGS="tls wifi kshell vi" make board-test` in `kernel/`) to tell flakes from real.
+
+## Caveat: tree not clean during the run
+At the start of the run `git status` was clean. Later, uncommitted changes appeared in the
+tree (kernel/gfx, kernel/drivers/gpu*, kernel/proc, programs/tests/gfxdemo and gputest,
+sdk/fortuna_client, test/board/gfx.t and others), with no DEV.lock. So part of the run may have
+tested work in progress, not 25c253c. Treat these results as unverified against 25c253c until
+rerun on a clean commit.

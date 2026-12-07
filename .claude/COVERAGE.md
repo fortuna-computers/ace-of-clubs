@@ -127,6 +127,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - A 12-level tree (`find`, `du`, `rm -r`), 150 files in one directory.
 
 ### `programs.t`: kernel test programs and processes (~25)
+- `reboot -h` and `halt -h` print their usage (exit 2); the real runs are in `test_destructive.py`.
 - `/sys/tests/fdtest`, `pipetest`, `acetest`, `dltest` (also run from
   their own directory) end with "0 failed". Between them they check fds,
   streams, the fd limit, cwd, pipes, `kill()`, `ace_*` calls and `dlopen`.
@@ -304,6 +305,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - Left out: Ctrl-C in `receive`, ftp/smtp beyond loading, a real network (by hand).
 
 ### `lua.t`: Lua 5.5.1 (~30)
+- `ace.reboot` and `ace.halt` exist (they are not called).
 - Version, arithmetic and integer/float types, strings and `string.format`,
   tables, `gsub`, `utf8`, coroutines, `pcall`/`error`, an uncaught error's
   exit status, 50 000 strings (memory and GC).
@@ -346,6 +348,18 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 ### `gpu.t`: graphics card (2; skipped without the card)
 - The window size comes from the card's report; `acetest gpu` puts the card
   back in terminal mode.
+
+### `wm.t`: window manager (tasks 9.0.3, 9.1.1-9.1.3; skipped without the card)
+- Without a WM, `wm list` and `wm reload` say they can't reach it (exit 1).
+- `wmtest` (132+ checks) starts `/sys/wm` itself and checks connecting,
+  windows, drawing batches, ownership, slots, uploads, cleanup after a
+  killed, half-done or hung client, `wm list`, popups, menus (`MENU_SET`
+  and its refusals: EPERM, EINVAL for bad depth, duplicate shortcut or F10,
+  EMSGSIZE), the bar's strip, window states (maximize, minimize, restore,
+  the focus after a minimize, refusals, fixed windows), `wm reload` with a
+  bad value (logged), a v1 client refused, the window budget (card's minus
+  4) and clients after the WM is killed. Then sh's screen is back.
+- `wm -s` (a session started by init: no Quit GUI) runs and answers `wm list`.
 
 ### `test_terminal.py`: typing at the terminal (28)
 - **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,
@@ -391,9 +405,13 @@ Runs with Wi-Fi off (settings file restored at once, so only until the next boot
   Ctrl-Q's question answered no, saved, quit; `cat` shows both versions.
 - `gpu` (with the card).
 
-### `test_destructive.py`: only with `--destructive` (3)
+### `test_destructive.py`: only with `--destructive` (5)
 - `acetest eject`: ejects and remounts the card, and rewrites its last
   sector with the same bytes.
+- `reboot` (task 9.1.2): a file written before it is there after the board
+  boots again (the card was unmounted cleanly).
+- `halt`: prints "You can turn off the power now.", no prompt comes back,
+  a reset boots again.
 - Sets the clock to 2030, checks it, puts the PC's UTC time back (to the
   minute; skipped if the board isn't on UTC).
 - `mv` of a directory to `/sd2`: only if `/sd2/BOARD-TEST-SCRATCH` exists

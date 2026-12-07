@@ -1,3 +1,4 @@
 .claude/settings.local.json
 kernel/managed_components/
 .claude/DEV.lock
+.claude/TEST.lock

@@ -21,8 +21,11 @@ the library, the protocol under it, and the rules both follow.
 
   ```
   client 12: 2 windows, 1 images, 0 fonts, .in 0, merged 0, dropped 0
-  window 3: client 12, 100,50 300x200, focused "Editor"
+  window 3: client 12, 100,50 300x200, focused, menus "Editor"
   ```
+
+- `wm reload` makes the running WM reread its theme (below) and redraw
+  everything. Both exit 1, with a message on stderr, when no WM runs.
 
 - The WM runs until it is killed, or until Ctrl+Alt+Backspace. When it
   ends, the card goes back to terminal mode (the last gpu fd closed) and
@@ -30,7 +33,33 @@ the library, the protocol under it, and the rules both follow.
 - Escape keys, never passed to programs (neither the press nor its
   release): **Ctrl+Alt+Backspace** quits the WM; **Ctrl+Alt+W** disconnects
   the program that owns the focused window (its windows go, the WM logs
-  "client <pid> closed by Ctrl+Alt+W").
+  "client <pid> closed by Ctrl+Alt+W"); **F10** opens the menus.
+
+## The theme
+
+The WM's look comes from the `[wm]` settings (`config set wm.<key>
+<value>`, then `wm reload`); `/sys/etc/system.conf` holds the defaults (the
+card demo's look) with a comment on each. Colors are palette indices 0-15.
+
+| Key | Default | What |
+|---|---|---|
+| `desktop` | 2 | desktop color |
+| `desktop_pattern` | dots | `none`, `dots` (one pixel every 4, rows offset), `checker` |
+| `desktop_pattern_color` | 4 | |
+| `font` | 0 | built-in font 0-4 for the bar, menus and title bars |
+| `bar`, `bar_text` | 15, 0 | the menu bar |
+| `menu`, `menu_text`, `menu_disabled` | 15, 0, 5 | drop-downs |
+| `highlight`, `highlight_text` | 3, 15 | the open title and the item under the pointer |
+| `edge` | 0 | outlines of the bar, menus and frames |
+| `bevel` | 5 | inner light line on the top and left edges, or `none` |
+| `shadow` | 0 | menus' and windows' drop shadow (2 px right and below), or `none` |
+| `title`, `title_text` | 15, 0 | unfocused title bar |
+| `title_focused`, `title_focused_text` | 3, 15 | focused title bar |
+
+The bar and title bars are the font's height plus 4, menu rows plus 2. A
+bad value is logged on the WM's stderr and the default used (`wm: theme:
+wm.desktop = 99: not a color 0-15; default 2 used`). A font change keeps
+every client part where it is: the frames grow or shrink around them.
 
 ## Building a GUI program
 
@@ -50,7 +79,7 @@ library is not thread-safe.
 | `wm_connect()` | Connect. `ENOENT`: no WM; `EPROTO`: another protocol version; `EISCONN`: already connected; `ETIMEDOUT`: no answer in 1 s; `ECONNREFUSED`: the WM has no room (15 clients); `EEXIST`: queues left by a stale process with this pid. |
 | `wm_disconnect()` | Close; the WM destroys the program's windows and frees its slots. Exiting does the same. |
 | `wm_fd()` | The queue events arrive on, for `poll()`: `POLLIN` an event (or a reply) waits; `POLLHUP` the WM is gone. |
-| `wm_screen()` | Screen width, height and the card's maximum windows (root included). |
+| `wm_screen()` | Screen width, height and the maximum windows (root included): the card's, less the 3 the WM keeps for its bar and menus. |
 | `wm_window_create(&spec)` | A window: its id, or `EINVAL` (a bad spec), `ENOSPC` (the card's table is full). |
 | `wm_window_destroy(win)`, `wm_window_configure(win, x, y, w, h)`, `wm_window_title(win, s)`, `wm_window_motion(win, on)` | Asynchronous: a failure comes back as an `WM_EV_ERROR` event. |
 | `wm_draw(win, bytes, n)` | Whole `fc_*` commands for the window's client part, up to 256 KB (`EMSGSIZE` above). |
@@ -59,6 +88,8 @@ library is not thread-safe.
 | `wm_upload(slot, file, n)` | An FVB image (magic "FB") or FVF font (magic "FF") into an owned slot, replacing what it held. Waits: 0, or `EPERM` (not yours), `EINVAL` (a free slot, or neither magic), `ENOMEM` (the card has no room), `EIO` (the card didn't answer). |
 | `wm_sync()` | Waits until everything sent so far reached the card. |
 | `wm_list(...)` | The WM's clients and windows (what `wm list` prints). |
+| `wm_menu_set(win, items, n)` | The window's menus (below): the whole set, replacing what it had; `n` 0 removes them. Asynchronous (`EINVAL`, `EPERM` come as `WM_EV_ERROR`); `EMSGSIZE` when the set doesn't fit one 8 KB message (about 200 items of 30-byte labels). |
+| `wm_theme_reload()` | The WM rereads its theme and redraws (what `wm reload` sends). Asynchronous. |
 | `wm_event_next(&ev, timeout_ms)` | The next event: 1, 0 on timeout (-1 waits forever), or -1 (`ECONNRESET`: the WM is gone or dropped the program). |
 
 `wm_window_spec`: `x`, `y` (the client part's corner on screen; both
@@ -78,6 +109,71 @@ color the card fills exposed areas with; `FC_BACKGROUND_NONE` for none),
 | `WM_EV_LOST` | | The card lost every image and font (kshell): upload them again into the same slots, which stay the program's. Exposes follow, so windows redraw. |
 | `WM_EV_POPUP_OUTSIDE` | `window`: the popup | A mouse press landed outside the program's popups. The press itself is not delivered. |
 | `WM_EV_ERROR` | `error.err`, `error.msg_type`, `error.id` | A request without a reply failed (`EPERM`: another program's window or slot; `EINVAL`: unknown). |
+| `WM_EV_MENU` | `menu.window`, `menu.id` | The user picked a menu item, by the mouse, the keyboard or its shortcut. |
+
+### Menus
+
+The WM draws a menu bar along the top of the screen. It shows the
+**focused window's menus**, which the program sends as data with
+`wm_menu_set`; the WM draws the titles, drop-downs and submenus, handles the
+mouse and the keys, and sends `WM_EV_MENU` with the item's `id` when one is
+picked. A window without menus (or no focus) leaves the bar empty. The bar
+starts with a 24-pixel gap on the left (task 9.1.2's Start icon).
+
+```c
+static const wm_menu_item items[] = {
+    { 0, 0, 0, 0, 0, "File" },                            // a title
+    { 1, 0, ID_NEW, WM_MOD_CTRL, 'n', "New" },            // Ctrl+N
+    { 1, 0, 0, 0, 0, "Open Recent" },                     // a submenu's parent
+    { 2, 0, ID_RECENT1, 0, 0, "notes.txt" },
+    { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+    { 1, WM_MENU_DISABLED, ID_SAVE_AS, 0, 0, "Save As…" },
+    { 1, WM_MENU_CHECKED, ID_AUTO, 0, WM_KEY_HID(0x3E), "Auto-save" },   // F5
+    { 0, 0, 0, 0, 0, "Help" },
+    { 1, 0, ID_ABOUT, 0, 0, "About" },
+};
+wm_menu_set(win, items, sizeof items / sizeof items[0]);
+```
+
+`wm_menu_item` (in `wm_proto.h`): `depth` (0 a title in the bar, 1 an item
+in its drop-down, 2 an item in a submenu; an item followed by items one
+level deeper is a submenu's parent: it shows ►, has no shortcut and isn't
+picked itself), `flags` (`WM_MENU_SEPARATOR`: a line, label empty, id
+ignored; `WM_MENU_DISABLED`: grey, can't be picked; `WM_MENU_CHECKED`: ✓),
+`id` (any value: it comes back in `WM_EV_MENU`), `mods` and `key` (the
+shortcut: `WM_MOD_SHIFT`, `WM_MOD_CTRL`, `WM_MOD_ALT`, `WM_MOD_SUPER`; `key`
+0 for none, a Unicode character, a letter matching either case, or
+`WM_KEY_HID(code)` for keys without one, F1-F12, arrows, Delete...),
+`label` (UTF-8, up to 40 bytes; titles up to 20).
+
+Rules (the WM refuses a set that breaks one with `EINVAL`, keeps the menus
+it had, and logs the rule: `wm: MENU_SET window 5 item 7: depth jumps 0 ->
+2`): the first item is a title; depths go up one level at a time, at most
+to 2; every title and submenu lists something besides separators; titles
+aren't separators or empty; no shortcut on a title or a parent; at most 12
+titles and 255 items; no two items with the same shortcut; no shortcut on
+the WM's keys (F10, Ctrl+Alt+Backspace, Ctrl+Alt+W, Alt+Tab,
+Alt+Shift+Tab). Only normal windows have menus (a popup's: `EINVAL`).
+
+To change an item (a check mark, enabling it), send the whole set again;
+a set sent for a window whose menu is open closes it first.
+
+- **Mouse:** a press on a title opens its drop-down; releasing over an
+  item picks it (press, drag, release), and a click on a title leaves the
+  menu open for a second click. Moving over another title switches menus;
+  resting over a parent opens its submenu. A release over nothing, a
+  disabled item or a separator leaves the menu open; a press outside the
+  bar and menus closes them and isn't delivered.
+- **Keyboard:** F10 opens the first title. Left/Right change title (or
+  close/open a submenu), Up/Down move (skipping separators and disabled
+  items), Enter picks, Esc and F10 close. While a menu is open, every key
+  is the menu's.
+- **Shortcuts:** a key press with exactly an item's modifiers and key, while
+  the item's window has the focus and no menu is open, sends that item's
+  `WM_EV_MENU`; the program never sees the key (press or release). A
+  disabled item's shortcut is swallowed: no event, no key.
+- The focus moving, the window's destruction or its program's exit close an
+  open menu.
 
 ## How it behaves
 
@@ -90,11 +186,16 @@ color the card fills exposed areas with; `FC_BACKGROUND_NONE` for none),
   behind: the SPI link (~150 KB/s) is the limit.
 - **Trust.** The WM doesn't parse drawing bytes. A program that puts window
   or mode commands in a batch reaches the card with them; don't.
-- **Frames.** The WM draws every normal window's frame: a 1-pixel border
-  and a title bar with the title and a close box. Dragging the title bar
-  moves the window; the edges and corners resize it (the card shows a
-  rubber band, the WM accepts the size). The focused window's title bar is
-  blue.
+- **Frames.** The WM draws every normal window's frame from the theme: an
+  edge line, a title bar (the font's height plus 4) with the title and a
+  close box, and a drop shadow inside the window's rectangle. Dragging the
+  title bar moves the window; the edges and corners resize it (the card
+  shows a rubber band, the WM accepts the size). The focused window's title
+  bar is blue by default.
+- **The bar's strip** is the bar's: no window, normal or popup, goes above
+  its bottom edge. Creating, configuring, dragging or resizing a window
+  there puts its top (the frame's, for a normal window) at the bar's
+  bottom, and GEOMETRY says where the client part ended up.
 - **Focus.** A new normal window gets the focus; a click focuses and raises
   a window. Keys go to the focused window's program.
 - **Pointer grab.** From a press in a window's client part until every
@@ -142,6 +243,9 @@ On `/wm`:
 |---|---|---|
 | 0x01 | HELLO | version (u8), pid (u32) |
 
+The protocol is version 2 (menus and the theme, task 9.1.1); a client of
+another version gets `EPROTO`.
+
 Client to WM, on `.out` (`req`: u16, chosen by the client and echoed in the
 REPLY):
 
@@ -152,6 +256,7 @@ REPLY):
 | 0x12 | WINDOW_CONFIGURE | window, x, y, w, h (client part) | GEOMETRY if it changed |
 | 0x13 | WINDOW_TITLE | window, title | |
 | 0x14 | WINDOW_MOTION | window, on (u8) | |
+| 0x15 | MENU_SET | window, count (u16), then `count` items: depth (u8), flags (u8), id (u16), modifiers (u8), key (u32), label (UTF-8, NUL-ended) | |
 | 0x18 | DRAW | flags (u8: bit 0 more follows, bit 1 continuation), window, [not on continuations: total length (u32)], fc bytes | |
 | 0x20 | IMAGE_ALLOC | req | REPLY: slot |
 | 0x21 | IMAGE_FREE | slot (u16) | |
@@ -160,6 +265,7 @@ REPLY):
 | 0x24 | UPLOAD | req, flags (as DRAW), slot, [first: total length (u32)], file bytes | REPLY: status |
 | 0x30 | SYNC | req | REPLY once a card echo sent after everything before it came back |
 | 0x31 | LIST | req | LIST_CLIENT and LIST_WINDOW messages, then REPLY (value: how many) |
+| 0x32 | THEME_RELOAD | | |
 
 WM to client, on `.in`:
 
@@ -175,7 +281,8 @@ WM to client, on `.in`:
 | 0x94 | LOST | |
 | 0x95 | POPUP_OUTSIDE | popup window |
 | 0x96 | LIST_CLIENT | pid (u32), windows (u8), image slots (u16), font slots (u8), `.in` fill (u8), merged motions (u32), dropped messages (u32) |
-| 0x97 | LIST_WINDOW | window, owner pid (u32), x, y, w, h, flags (u8: bit 0 popup, bit 1 focused, bit 2 motion), title (up to 40 bytes) |
+| 0x97 | LIST_WINDOW | window, owner pid (u32), x, y, w, h, flags (u8: bit 0 popup, bit 1 focused, bit 2 motion, bit 3 menus), title (up to 40 bytes) |
+| 0x98 | MENU | window, id (u16): the item picked |
 
 A DRAW or UPLOAD bigger than one message is split: the first message
 carries the total length and has "more follows" set; continuations have the
@@ -188,4 +295,7 @@ UPLOAD's kind (image or font) comes from the file's magic.
 Batches and uploads up to 256 KB; `.out` 16 × 8 KB (128 KB of PSRAM per
 client), `.in` 64 × 64 B; hung after 2 s with a full queue; motion merged
 from 48 of 64 messages; 15 clients (32 queues in the system); windows: the
-card's table (32, root included).
+card's table (32, root included) less 3 for the bar and menus. Menus: one
+level of submenus, 12 titles, 255 items, labels of 40 bytes (titles 20),
+one 8 KB message per set; a drop-down taller than the screen is cut; titles
+that don't fit the bar are left out.

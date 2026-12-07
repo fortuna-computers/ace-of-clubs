@@ -25,7 +25,7 @@
 // The screen, from the WM's WELCOME.
 typedef struct {
     uint16_t width, height;
-    uint8_t max_windows;   // the card's, root included
+    uint8_t max_windows;   // root included: the card's, less 3 for the WM's bar and menus
 } wm_info;
 
 // A window to create (wm_window_create). Fields left out of a designated

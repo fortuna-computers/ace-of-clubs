@@ -1,5 +1,6 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.6, a
+// mouse and keyboard; each widget task adds its widget here. In 9.2.7, a "Lists" window: a single list of 30 rows (Enter
+// prints the row), a multiple one and a disabled one. In 9.2.6, a
 // "Scrollbars" window: horizontal and vertical bars with their value shown, and a disabled one. In 9.2.5, a
 // "Fields" window: a name field (Enter prints it), a password field, a field
 // limited to 5 bytes and a disabled one. In 9.2.2 and
@@ -210,6 +211,59 @@ static void scroll_window(void)
     ui_widget_enable(off, false);
 }
 
+static void picked(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    int n = ui_list_count(w), count = 0, first = -1;
+    for (int i = 0; i < n; i++) {
+        if (ui_list_is_selected(w, i)) {
+            count++;
+            first = first < 0 ? i : first;
+        }
+    }
+    printf("uidemo: %s: %d selected, first %d\n", (const char *)user, count, first);
+    fflush(stdout);
+}
+
+static void entered(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    int cur = ui_list_current(w);
+    printf("uidemo: %s: Enter on \"%s\" (data %ld)\n", (const char *)user,
+           cur >= 0 ? ui_list_text(w, cur) : "", cur >= 0 ? (long)ui_list_data(w, cur) : 0L);
+    fflush(stdout);
+}
+
+// List boxes: a single one of 30 rows (Enter prints the row), a multiple
+// one (Ctrl and Shift click, Shift+arrows, Ctrl+Space) and a disabled one.
+static void list_window(void)
+{
+    ui_window *win = ui_window_new("Lists", 400, 150, 0);
+    if (win == NULL)
+        return;
+    ui_widget *single = ui_list_new(win, 10, 10, 120, 130, 0);
+    ui_widget *multi = ui_list_new(win, 140, 10, 120, 130, UI_LIST_MULTI);
+    ui_widget *off = ui_list_new(win, 270, 10, 120, 130, 0);
+    char text[32];
+    for (int i = 0; i < 30; i++) {
+        snprintf(text, sizeof text, "Single row %d", i);
+        ui_list_add(single, text, i);
+        snprintf(text, sizeof text, "Multi row %d", i);
+        ui_list_add(multi, text, i);
+    }
+    for (int i = 0; i < 4; i++) {
+        snprintf(text, sizeof text, "Disabled row %d", i);
+        ui_list_add(off, text, i);
+    }
+    ui_list_select(off, 1, true);
+    ui_widget_enable(off, false);
+    ui_on(single, UI_CHANGED, picked, "single");
+    ui_on(single, UI_ACTIVATE, entered, "single");
+    ui_on(multi, UI_CHANGED, picked, "multi");
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -232,6 +286,7 @@ int main(void)
     choices_window();
     fields_window();
     scroll_window();
+    list_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

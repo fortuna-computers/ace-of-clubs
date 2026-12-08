@@ -10,6 +10,7 @@
 // - ui_window.c: windows on the WM, the window proc (face, Tab, Enter,
 //   Esc), the WM's events (close, resize, menu, focus, lost, theme).
 // - ui_scroll.c: the scrollbar.
+// - ui_items.c, ui_list.c: the rows store and the list box.
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
 // - ui_paint.c: dirty areas, the flush (one draw batch per window), the
 //   ui_draw_* helpers.
@@ -218,6 +219,28 @@ size_t ui__edit_word_next(const ui_edit *e, size_t i);
 #define UI_REPEAT_DELAY_MS 400   // a held scrollbar button repeats after this
 #define UI_REPEAT_MS 50          // and then at this interval
 #define UI_THUMB_MIN 8           // the thumb's shortest length
+
+// ---- ui_items.c (the rows of a list box; the drop-down uses it too) ----
+typedef struct {
+    char *text;        // malloc'd UTF-8
+    intptr_t data;
+    bool selected;
+} ui_item;
+
+typedef struct {
+    ui_item *v;
+    int n, cap;
+} ui_items;
+
+// 0, or an errno value: EINVAL (index out of range, NULL or invalid UTF-8
+// text), ENOMEM. Nothing changes on an error. insert: index n appends.
+int ui__items_insert(ui_items *it, int index, const char *text, intptr_t data);
+int ui__items_remove(ui_items *it, int index);
+int ui__items_set_text(ui_items *it, int index, const char *text);
+void ui__items_clear(ui_items *it);
+
+// ---- ui_list.c: the list box (task 9.2.7) ----
+// Rows come from ui_items; see ui.h.
 
 // ---- ui_field.c ----
 #define UI_CURSOR_BLINK_MS 500

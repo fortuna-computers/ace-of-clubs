@@ -1,0 +1,603 @@
+// List box (task 9.2.7): rows from ui_items.c, a ui_scroll child for the
+// rows that don't fit, single and extended-multi selection, a current row
+// (the keyboard cursor) and an anchor for range selection.
+#include "ui_internal.h"
+
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define HID_ENTER 0x28
+#define HID_SPACE 0x2C
+#define HID_HOME 0x4A
+#define HID_PGUP 0x4B
+#define HID_END 0x4D
+#define HID_PGDN 0x4E
+#define HID_DOWN 0x51
+#define HID_UP 0x52
+#define HID_KP_ENTER 0x58
+
+#define BORDER 2          // the sunken bevel and a pixel inside it
+#define PAD 2             // between the border and the text
+#define WHEEL_ROWS 3
+#define FIT_CELLS 20
+#define FIT_ROWS 8
+
+typedef struct {
+    ui_items it;
+    unsigned flags;
+    int top;              // the first visible row
+    int cur;              // the current row, -1 when empty
+    int anchor;           // where a Shift range starts, -1: none
+    bool captured;        // the left button is held, from this list's press
+    bool bar_shown;
+    ui_widget *bar;
+} list;
+
+static int list_proc(ui_widget *w, int msg, void *arg);
+
+// ---- Geometry ------------------------------------------------------------------
+
+static int row_h(ui_widget *w)
+{
+    return ui_font_height(w) + 2;
+}
+
+static int visible_rows(ui_widget *w)
+{
+    int n = (w->h - 2 * BORDER) / row_h(w);
+    return n < 1 ? 1 : n;
+}
+
+// The width rows are drawn in: inside the border, left of the scrollbar.
+static int text_w(ui_widget *w, const list *l)
+{
+    int tw = w->w - 2 * BORDER - (l->bar_shown ? UI_SCROLL_SIZE : 0);
+    return tw < 0 ? 0 : tw;
+}
+
+static int top_max(ui_widget *w, const list *l)
+{
+    int n = l->it.n - visible_rows(w);
+    return n > 0 ? n : 0;
+}
+
+static void inv_text(ui_widget *w, const list *l)
+{
+    ui_widget_invalidate_rect(w, BORDER, BORDER, text_w(w, l), w->h - 2 * BORDER);
+}
+
+static void inv_row(ui_widget *w, const list *l, int i)
+{
+    if (i < l->top || i >= l->top + visible_rows(w))
+        return;
+    int rh = row_h(w);
+    ui_widget_invalidate_rect(w, BORDER, BORDER + (i - l->top) * rh, text_w(w, l), rh);
+}
+
+// Show or hide the scrollbar and keep its range and the top row in line
+// with the rows and the size.
+static void layout(ui_widget *w, list *l)
+{
+    if (l->bar == NULL)
+        return;
+    int vis = visible_rows(w);
+    if (l->top > top_max(w, l)) {
+        l->top = top_max(w, l);
+        inv_text(w, l);
+    }
+    bool show = l->it.n > vis && w->h > 2 * BORDER && w->w > 2 * BORDER + UI_SCROLL_SIZE;
+    int bx = w->w - BORDER - UI_SCROLL_SIZE, bh = w->h - 2 * BORDER;
+    int cx, cy, cw, ch;
+    ui_widget_rect(l->bar, &cx, &cy, &cw, &ch);
+    if (show && (cx != bx || cy != BORDER || cw != UI_SCROLL_SIZE || ch != bh))
+        ui_widget_move(l->bar, bx, BORDER, UI_SCROLL_SIZE, bh);
+    if (show != l->bar_shown) {
+        l->bar_shown = show;
+        ui_widget_show(l->bar, show);
+        ui_widget_invalidate_rect(w, BORDER, BORDER, w->w - 2 * BORDER, w->h - 2 * BORDER);
+    }
+    ui_scroll_set(l->bar, 0, l->it.n, vis, l->top);
+}
+
+// Scroll to row t (clamped): true when the view moved.
+static bool set_top(ui_widget *w, list *l, int t)
+{
+    int max = top_max(w, l);
+    t = t < 0 ? 0 : t > max ? max : t;
+    if (t == l->top)
+        return false;
+    l->top = t;
+    if (l->bar != NULL)
+        ui_scroll_set_value(l->bar, t);
+    inv_text(w, l);
+    return true;
+}
+
+static void ensure_visible(ui_widget *w, list *l, int i)
+{
+    if (i < 0)
+        return;
+    int vis = visible_rows(w);
+    if (i < l->top)
+        set_top(w, l, i);
+    else if (i >= l->top + vis)
+        set_top(w, l, i - vis + 1);
+}
+
+// ---- Selection ---------------------------------------------------------------------
+
+static void set_cur(ui_widget *w, list *l, int i)
+{
+    if (i == l->cur)
+        return;
+    inv_row(w, l, l->cur);
+    l->cur = i;
+    inv_row(w, l, i);
+}
+
+// Set row i's selected flag; true when it changed.
+static bool set_sel(ui_widget *w, list *l, int i, bool on)
+{
+    if (l->it.v[i].selected == on)
+        return false;
+    l->it.v[i].selected = on;
+    inv_row(w, l, i);
+    return true;
+}
+
+static bool select_only(ui_widget *w, list *l, int i)
+{
+    bool changed = false;
+    for (int j = 0; j < l->it.n; j++)
+        changed |= set_sel(w, l, j, j == i);
+    return changed;
+}
+
+// Select a..b (either order); clear the rest when clear_others.
+static bool select_range(ui_widget *w, list *l, int a, int b, bool clear_others)
+{
+    int lo = a < b ? a : b, hi = a < b ? b : a;
+    bool changed = false;
+    for (int j = 0; j < l->it.n; j++) {
+        if (j >= lo && j <= hi)
+            changed |= set_sel(w, l, j, true);
+        else if (clear_others)
+            changed |= set_sel(w, l, j, false);
+    }
+    return changed;
+}
+
+// What a click on row r does (the keys use it too). True: the selection changed.
+static bool click_row(ui_widget *w, list *l, int r, unsigned mods)
+{
+    bool multi = l->flags & UI_LIST_MULTI, ctrl = mods & UI_MOD_CTRL, shift = mods & UI_MOD_SHIFT;
+    bool changed;
+    if (multi && shift) {
+        changed = select_range(w, l, l->anchor < 0 ? r : l->anchor, r, !ctrl);
+        if (l->anchor < 0)
+            l->anchor = r;
+    } else if (multi && ctrl) {
+        changed = set_sel(w, l, r, !l->it.v[r].selected);
+        l->anchor = r;
+    } else {
+        changed = select_only(w, l, r);
+        l->anchor = r;
+    }
+    set_cur(w, l, r);
+    ensure_visible(w, l, r);
+    return changed;
+}
+
+static void changed_event(ui_widget *w, bool changed)
+{
+    if (changed)
+        ui_emit(w, UI_CHANGED, NULL);
+}
+
+// ---- Painting -----------------------------------------------------------------------
+
+// Draw row i's text cut to what fits (a cell per character).
+static void draw_row_text(ui_widget *w, const char *text, int x, int y, int room, int color)
+{
+    int cw = ui_text_width(w, "0");
+    int max = cw > 0 && room > 0 ? room / cw : 0;
+    if ((int)ui__utf8_count(text) <= max) {
+        ui_draw_text(w, x, y, text, color, -1);
+        return;
+    }
+    size_t end = 0;
+    for (int k = 0; k < max; k++)
+        end = ui__utf8_next(text, end);
+    char *cut = malloc(end + 1);
+    if (cut == NULL)
+        return;
+    memcpy(cut, text, end);
+    cut[end] = '\0';
+    ui_draw_text(w, x, y, cut, color, -1);
+    free(cut);
+}
+
+static void paint(ui_widget *w, const list *l, const ui_paint *p)
+{
+    bool en = ui_widget_enabled(w);
+    int bg = ui_color(en ? UI_COLOR_FIELD : UI_COLOR_FACE);
+    int fg = ui_color(en ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
+    int sel_bg = ui_color(en ? UI_COLOR_HIGHLIGHT : UI_COLOR_TEXT_DISABLED);
+    int sel_fg = ui_color(en ? UI_COLOR_HIGHLIGHT_TEXT : UI_COLOR_FACE);
+    int tw = text_w(w, l), rh = row_h(w), vis = visible_rows(w);
+    int x0 = p->x > BORDER ? p->x : BORDER, y0 = p->y > BORDER ? p->y : BORDER;
+    int x1 = p->x + p->w < BORDER + tw ? p->x + p->w : BORDER + tw;
+    int y1 = p->y + p->h < w->h - BORDER ? p->y + p->h : w->h - BORDER;
+    if (x1 > x0 && y1 > y0)
+        ui_draw_rect(w, x0, y0, x1 - x0, y1 - y0, bg, true);
+    for (int i = l->top; i < l->it.n && i < l->top + vis; i++) {
+        int ry = BORDER + (i - l->top) * rh;
+        if (ry + rh <= p->y || ry >= p->y + p->h)
+            continue;
+        const ui_item *item = &l->it.v[i];
+        if (item->selected)
+            ui_draw_rect(w, BORDER, ry, tw, rh, sel_bg, true);
+        draw_row_text(w, item->text, BORDER + PAD, ry + 1, tw - 2 * PAD,
+                      item->selected ? sel_fg : fg);
+    }
+    if (en && ui_widget_has_focus(w)) {
+        int row = l->cur >= 0 ? l->cur : 0;
+        if (row >= l->top && row < l->top + vis)
+            ui_draw_focus(w, BORDER, BORDER + (row - l->top) * rh, tw, rh);
+    }
+    ui_draw_bevel(w, 0, 0, w->w, w->h, true);
+}
+
+// ---- Mouse ----------------------------------------------------------------------------
+
+// The row under y (widget coordinates), -1 when none.
+static int row_at(ui_widget *w, const list *l, int y)
+{
+    if (y < BORDER)
+        return -1;
+    int r = l->top + (y - BORDER) / row_h(w);
+    return r < l->it.n && r < l->top + visible_rows(w) ? r : -1;
+}
+
+static int mouse_down(ui_widget *w, list *l, const ui_mouse *m)
+{
+    if (m->button != UI_BUTTON_LEFT)
+        return 0;
+    int r = row_at(w, l, m->y);
+    if (r < 0 || m->x >= text_w(w, l) + BORDER)
+        return 1;
+    l->captured = true;
+    changed_event(w, click_row(w, l, r, m->mods));
+    return 1;
+}
+
+static int mouse_move(ui_widget *w, list *l, const ui_mouse *m)
+{
+    if (!l->captured || l->it.n == 0)
+        return 1;
+    int vis = visible_rows(w), r;
+    bool scrolled = false;
+    if (m->y < BORDER) {
+        scrolled = set_top(w, l, l->top - 1);
+        r = l->top;
+    } else if (m->y >= BORDER + vis * row_h(w)) {
+        scrolled = set_top(w, l, l->top + 1);
+        r = l->top + vis - 1;
+    } else {
+        r = l->top + (m->y - BORDER) / row_h(w);
+    }
+    r = r >= l->it.n ? l->it.n - 1 : r;
+    if (r == l->cur && !scrolled)
+        return 1;
+    bool changed = l->flags & UI_LIST_MULTI ? select_range(w, l, l->anchor < 0 ? r : l->anchor, r, true)
+                                            : select_only(w, l, r);
+    set_cur(w, l, r);
+    changed_event(w, changed);
+    return 1;
+}
+
+// ---- Keys -------------------------------------------------------------------------------
+
+static int key_down(ui_widget *w, list *l, const ui_key *k)
+{
+    unsigned mods = k->mods;
+    if (mods & ~(unsigned)(UI_MOD_SHIFT | UI_MOD_CTRL))
+        return 0;
+    if (k->hid == HID_ENTER || k->hid == HID_KP_ENTER)
+        return mods == 0 && ui_emit(w, UI_ACTIVATE, NULL) == 1;
+    int n = l->it.n, vis = visible_rows(w), page = vis > 1 ? vis - 1 : 1;
+    int to;
+    switch (k->hid) {
+    case HID_UP: to = l->cur - 1; break;
+    case HID_DOWN: to = l->cur + 1; break;
+    case HID_PGUP: to = l->cur - page; break;
+    case HID_PGDN: to = l->cur + page; break;
+    case HID_HOME: to = 0; break;
+    case HID_END: to = n - 1; break;
+    case HID_SPACE: to = l->cur; break;
+    default: return 0;
+    }
+    if (n == 0)
+        return 1;
+    to = to < 0 ? 0 : to >= n ? n - 1 : to;
+    bool multi = l->flags & UI_LIST_MULTI, ctrl = mods & UI_MOD_CTRL;
+    if (k->hid == HID_SPACE) {
+        // Ctrl+Space toggles in multi mode; Space selects the current row
+        // unless it is selected already (the others stay).
+        if (multi && !ctrl && l->it.v[to].selected)
+            return 1;
+        changed_event(w, click_row(w, l, to, multi ? mods & UI_MOD_CTRL : 0));
+    } else if (multi && ctrl) {
+        set_cur(w, l, to);   // Ctrl+arrows: the current row only
+        ensure_visible(w, l, to);
+    } else {
+        changed_event(w, click_row(w, l, to, multi ? mods : 0));
+    }
+    return 1;
+}
+
+// ---- The proc ---------------------------------------------------------------------------
+
+static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
+{
+    ui_widget *w = user;
+    list *l = ui_widget_data(w);
+    (void)event;
+    (void)arg;
+    l->top = ui_scroll_value(bar);
+    inv_text(w, l);
+}
+
+static int list_proc(ui_widget *w, int msg, void *arg)
+{
+    list *l = ui_widget_data(w);
+    switch (msg) {
+    case UI_MSG_FIT: {
+        ui_size *s = arg;
+        s->w = FIT_CELLS * ui_text_width(w, "0") + 2 * BORDER + UI_SCROLL_SIZE;
+        s->h = FIT_ROWS * row_h(w) + 2 * BORDER;
+        return 1;
+    }
+    case UI_MSG_RESIZE:
+        layout(w, l);
+        return 1;
+    case UI_MSG_PAINT:
+        paint(w, l, arg);
+        return 1;
+    case UI_MSG_MOUSE_DOWN:
+        return mouse_down(w, l, arg);
+    case UI_MSG_MOUSE_MOVE:
+        return mouse_move(w, l, arg);
+    case UI_MSG_MOUSE_UP:
+        if (((ui_mouse *)arg)->button != UI_BUTTON_LEFT)
+            return 0;
+        l->captured = false;
+        return 1;
+    case UI_MSG_WHEEL:
+        set_top(w, l, l->top - ((ui_mouse *)arg)->wheel * WHEEL_ROWS);
+        return 1;
+    case UI_MSG_KEY_DOWN:
+        return key_down(w, l, arg);
+    case UI_MSG_ENABLE:
+        if (!*(bool *)arg)
+            l->captured = false;
+        return 1;
+    case UI_MSG_DESTROY:
+        ui__items_clear(&l->it);
+        return 1;
+    }
+    return ui_default_proc(w, msg, arg);
+}
+
+// ---- The program's calls -------------------------------------------------------------
+
+ui_widget *ui_list_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags)
+{
+    if (flags & ~(unsigned)UI_LIST_MULTI) {
+        ui__fail("ui_list_new", EINVAL, "unknown flags 0x%x", flags);
+        return NULL;
+    }
+    ui_widget *n = ui_widget_new(parent, list_proc, x, y, w, h, sizeof(list));
+    if (n == NULL)
+        return NULL;
+    list *l = ui_widget_data(n);
+    l->flags = flags;
+    l->cur = l->anchor = -1;
+    n->flags = UI_FOCUSABLE;
+    n->auto_w = w == 0;
+    n->auto_h = h == 0;
+    ui__refit(n);
+    l->bar = ui_scroll_new(n, n->w - BORDER - UI_SCROLL_SIZE, BORDER, UI_SCROLL_SIZE,
+                           n->h > 2 * BORDER ? n->h - 2 * BORDER : 1, true);
+    if (l->bar == NULL) {
+        ui_widget_destroy(n);
+        return NULL;
+    }
+    ui_on(l->bar, UI_CHANGED, bar_changed, n);
+    ui_widget_show(l->bar, false);
+    layout(n, l);
+    return n;
+}
+
+static list *list_of(ui_widget *w, const char *fn)
+{
+    if (!ui__alive(w, fn))
+        return NULL;
+    if (w->proc != list_proc) {
+        ui__fail(fn, EINVAL, "not a list box");
+        return NULL;
+    }
+    return ui_widget_data(w);
+}
+
+static bool index_ok(const list *l, int index, const char *fn)
+{
+    if (index >= 0 && index < l->it.n)
+        return true;
+    ui__fail(fn, EINVAL, "row %d of %d", index, l->it.n);
+    return false;
+}
+
+int ui_list_insert(ui_widget *w, int index, const char *utf8, intptr_t data)
+{
+    list *l = list_of(w, "ui_list_insert");
+    if (l == NULL)
+        return -1;
+    int err = ui__items_insert(&l->it, index, utf8, data);
+    if (err != 0)
+        return ui__fail("ui_list_insert", err, "row %d of %d: %s", index, l->it.n,
+                        err == ENOMEM ? "out of memory" : "bad index or text (NULL, invalid UTF-8)");
+    if (l->it.n == 1) {
+        l->cur = 0;
+    } else {
+        if (l->cur >= index)
+            l->cur++;
+        if (l->anchor >= index)
+            l->anchor++;
+    }
+    layout(w, l);
+    inv_text(w, l);
+    return index;
+}
+
+int ui_list_add(ui_widget *w, const char *utf8, intptr_t data)
+{
+    list *l = list_of(w, "ui_list_add");
+    return l == NULL ? -1 : ui_list_insert(w, l->it.n, utf8, data);
+}
+
+// Where a row index (current row, anchor) goes when row `index` is removed.
+static int after_remove(int p, int index, int n)
+{
+    if (p > index)
+        return p - 1;
+    if (p == index)
+        return index < n ? index : n - 1;
+    return p;
+}
+
+int ui_list_remove(ui_widget *w, int index)
+{
+    list *l = list_of(w, "ui_list_remove");
+    if (l == NULL || !index_ok(l, index, "ui_list_remove"))
+        return -1;
+    ui__items_remove(&l->it, index);
+    l->cur = after_remove(l->cur, index, l->it.n);
+    l->anchor = l->anchor < 0 ? -1 : after_remove(l->anchor, index, l->it.n);
+    layout(w, l);
+    inv_text(w, l);
+    return 0;
+}
+
+int ui_list_clear(ui_widget *w)
+{
+    list *l = list_of(w, "ui_list_clear");
+    if (l == NULL)
+        return -1;
+    ui__items_clear(&l->it);
+    l->cur = l->anchor = -1;
+    l->top = 0;
+    layout(w, l);
+    inv_text(w, l);
+    return 0;
+}
+
+int ui_list_count(ui_widget *w)
+{
+    list *l = list_of(w, "ui_list_count");
+    return l != NULL ? l->it.n : 0;
+}
+
+const char *ui_list_text(ui_widget *w, int index)
+{
+    list *l = list_of(w, "ui_list_text");
+    return l != NULL && index_ok(l, index, "ui_list_text") ? l->it.v[index].text : NULL;
+}
+
+intptr_t ui_list_data(ui_widget *w, int index)
+{
+    list *l = list_of(w, "ui_list_data");
+    return l != NULL && index_ok(l, index, "ui_list_data") ? l->it.v[index].data : 0;
+}
+
+int ui_list_set_text(ui_widget *w, int index, const char *utf8)
+{
+    list *l = list_of(w, "ui_list_set_text");
+    if (l == NULL || !index_ok(l, index, "ui_list_set_text"))
+        return -1;
+    int err = ui__items_set_text(&l->it, index, utf8);
+    if (err != 0)
+        return ui__fail("ui_list_set_text", err, "row %d: %s", index,
+                        err == ENOMEM ? "out of memory" : "bad text (NULL, invalid UTF-8)");
+    inv_row(w, l, index);
+    return 0;
+}
+
+int ui_list_set_data(ui_widget *w, int index, intptr_t data)
+{
+    list *l = list_of(w, "ui_list_set_data");
+    if (l == NULL || !index_ok(l, index, "ui_list_set_data"))
+        return -1;
+    l->it.v[index].data = data;
+    return 0;
+}
+
+int ui_list_selected(ui_widget *w)
+{
+    list *l = list_of(w, "ui_list_selected");
+    if (l == NULL)
+        return -1;
+    for (int i = 0; i < l->it.n; i++) {
+        if (l->it.v[i].selected)
+            return i;
+    }
+    return -1;
+}
+
+bool ui_list_is_selected(ui_widget *w, int index)
+{
+    list *l = list_of(w, "ui_list_is_selected");
+    return l != NULL && index_ok(l, index, "ui_list_is_selected") && l->it.v[index].selected;
+}
+
+int ui_list_select(ui_widget *w, int index, bool on)
+{
+    list *l = list_of(w, "ui_list_select");
+    if (l == NULL || !index_ok(l, index, "ui_list_select"))
+        return -1;
+    if (l->flags & UI_LIST_MULTI) {
+        set_sel(w, l, index, on);
+    } else if (on) {
+        select_only(w, l, index);
+        l->anchor = index;
+        set_cur(w, l, index);
+    } else {
+        set_sel(w, l, index, false);
+    }
+    return 0;
+}
+
+int ui_list_select_none(ui_widget *w)
+{
+    list *l = list_of(w, "ui_list_select_none");
+    if (l == NULL)
+        return -1;
+    select_only(w, l, -1);
+    return 0;
+}
+
+int ui_list_current(ui_widget *w)
+{
+    list *l = list_of(w, "ui_list_current");
+    return l != NULL ? l->cur : -1;
+}
+
+int ui_list_show(ui_widget *w, int index)
+{
+    list *l = list_of(w, "ui_list_show");
+    if (l == NULL || !index_ok(l, index, "ui_list_show"))
+        return -1;
+    ensure_visible(w, l, index);
+    return 0;
+}

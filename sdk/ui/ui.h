@@ -378,3 +378,42 @@ int ui_scroll_set_value(ui_widget *w, int value);   // clamped
 int ui_scroll_value(ui_widget *w);                  // 0 and EINVAL for another kind of widget
 // The arrow buttons' and the wheel's step (the wheel moves 3); EINVAL below 1.
 int ui_scroll_set_step(ui_widget *w, int step);
+
+// ---- List box (task 9.2.7) -----------------------------------------------------
+
+// A list of one-line rows (UTF-8 text and an intptr_t value each; the list
+// keeps copies of the text), with a vertical scrollbar that shows only when
+// the rows don't fit. Focusable. Keys: Up, Down, PgUp, PgDn, Home, End move
+// the current row (the one with the dotted focus rectangle) and select it;
+// Enter emits UI_ACTIVATE (with no callback it goes on to the window's
+// default widget); the wheel scrolls 3 rows without touching the selection.
+// With UI_LIST_MULTI the selection is "extended": a click selects one row,
+// Ctrl+click toggles a row, Shift+click selects a range from the anchor (the
+// last row clicked without Shift); Shift+arrows extend, Ctrl+arrows move the
+// current row only, Space selects it and Ctrl+Space toggles it. A drag moves
+// the current row with the pointer, and scrolls past the edges.
+// UI_CHANGED (arg NULL): the user changed the selection, once per action.
+// The program's calls never emit. A width of 0 fits 20 cells and the
+// scrollbar, a height of 0 fits 8 rows. A bad index: EINVAL, logged.
+#define UI_LIST_MULTI 0x01
+ui_widget *ui_list_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
+// The row's index, or -1 and errno. insert: index == count appends.
+int ui_list_add(ui_widget *w, const char *utf8, intptr_t data);
+int ui_list_insert(ui_widget *w, int index, const char *utf8, intptr_t data);
+// Removing a row shifts the selection and the current row with the rest.
+int ui_list_remove(ui_widget *w, int index);
+int ui_list_clear(ui_widget *w);
+int ui_list_count(ui_widget *w);
+const char *ui_list_text(ui_widget *w, int index);   // NULL and EINVAL out of range
+intptr_t ui_list_data(ui_widget *w, int index);      // 0 and EINVAL out of range
+int ui_list_set_text(ui_widget *w, int index, const char *utf8);
+int ui_list_set_data(ui_widget *w, int index, intptr_t data);
+int ui_list_selected(ui_widget *w);                  // the first selected row, -1: none
+bool ui_list_is_selected(ui_widget *w, int index);
+// Single mode: on selects the row (and makes it current) and clears the
+// others. Multi mode: sets that row only.
+int ui_list_select(ui_widget *w, int index, bool on);
+int ui_list_select_none(ui_widget *w);
+int ui_list_current(ui_widget *w);                   // the keyboard cursor, -1: empty
+// Scroll so that the row is visible (as little as needed).
+int ui_list_show(ui_widget *w, int index);

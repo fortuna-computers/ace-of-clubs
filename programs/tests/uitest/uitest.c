@@ -368,6 +368,40 @@ static void test_scrolls(void)
     CHECK(wm_sync() == 0);
 }
 
+// List boxes (9.2.7) drawn against the real WM and card: 200 rows in a single
+// and a multiple list, scrolled with ui_list_show. The behavior is host-tested.
+static void test_lists(void)
+{
+    ui_window *win = ui_window_new("uitest lists", 300, 150, 0);
+    CHECK(win != NULL);
+    ui_widget *single = ui_list_new(win, 10, 10, 130, 130, 0);
+    ui_widget *multi = ui_list_new(win, 150, 10, 130, 130, UI_LIST_MULTI);
+    CHECK(single && multi);
+    if (!multi)
+        return;
+    char text[32];
+    for (int i = 0; i < 200; i++) {
+        snprintf(text, sizeof text, "Row number %d", i);
+        CHECK(ui_list_add(single, text, i) == i);
+        ui_list_add(multi, text, i);
+    }
+    CHECK(ui_list_count(single) == 200 && ui_list_data(single, 150) == 150);
+    CHECK(ui_list_select(single, 150, true) == 0 && ui_list_show(single, 150) == 0);
+    CHECK(ui_list_select(multi, 3, true) == 0 && ui_list_select(multi, 7, true) == 0);
+    CHECK(ui_list_show(multi, 199) == 0 && ui_list_show(multi, 0) == 0);
+    CHECK(ui_list_selected(single) == 150 && ui_list_selected(multi) == 3);
+    pump(100);
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = client_of(getpid());
+    CHECK(me != NULL && me->dropped == 0);   // nothing refused
+    CHECK(ui_list_remove(single, 0) == 0 && ui_list_clear(multi) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // THEME_GET's table matches the settings; a reload brings THEME_CHANGED.
 static void test_theme(void)
 {
@@ -505,6 +539,7 @@ int main(int argc, char **argv)
     test_toggles();
     test_fields();
     test_scrolls();
+    test_lists();
     test_theme();
     test_loop();
     test_run_ends();

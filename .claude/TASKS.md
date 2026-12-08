@@ -113,7 +113,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.8 Drop-down (combo box), in a card popup. Needs 9.2.7. (done 2026-12-07; plan `ui-dropdown.md` developed and deleted: commit message, `sdk/ui/ui.h`; popups in `sdk/ui/ui_popup.c`, drop-down in `sdk/ui/ui_dropdown.c`). | ✅ | ✅ |
 | &nbsp;&nbsp;&nbsp;9.2.9 Popup (context) menu, with 9.1.1's menu item data (drawn by the WM: new MENU_POPUP request). Needs 9.2.1. (done 2026-12-07; plan `ui-popup-menu.md` developed and deleted: commit message, `doc/wm.md` "Popup menus", `sdk/ui/ui.h`; WM side in `programs/wm/wm_popupmenu.c`, library side in `sdk/ui/ui_context.c`). | ✅ | ✅ |
 | &nbsp;&nbsp;&nbsp;9.2.10 Group box, image, progress bar. Needs 9.2.1, 9.2.2/9.2.3. Plan: `.claude/plans/ui-group-image-progress.md`. | ✅ |  |
-| &nbsp;&nbsp;&nbsp;9.2.11 Text area: plain multi-line field (forms, notes, logs); the full editor is 9.8. Needs 9.2.6. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.11 Text area: plain multi-line field (forms, notes, logs); the full editor is 9.8. Needs 9.2.6. Plan: `.claude/plans/ui-area.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.12 Dialogs: modal windows, message box (OK/Cancel, Yes/No), input box. Needs 9.2.3, 9.2.5. |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.13 Clipboard: text kept in the WM (`CLIP_SET`/`CLIP_GET`, type byte reserved, no broadcast), `ui_clip_*`, `wm clip`; copy/cut/paste in the text field and text area. Needs 9.2.5, 9.2.11. |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.14 Lua binding: `ui.so` C module over the C API. Needs the rest of 9.2. |  |  |

@@ -14,7 +14,7 @@ session needs.
 - Networking (milestone 8, except SSH and the "maybe" tasks): Wi-Fi, sockets, NTP, TLS and the network programs. See `modules/kernel/networking.md`, `clock.md`.
 - Window manager (9.0, 9.1.1-9.1.3): menu bar, Start menu, window states, Alt+Tab. See `doc/wm.md`, `modules/apps/gui.md` (with its Code map).
 - Widget library (9.2.1-9.2.13: through dialogs and the clipboard; WM protocol 7): `sdk/ui/`, core, label to progress bar; `uitest`/`uidemo`. See `modules/apps/ui.md` and the `9.2.x` commits.
-- Plans: `vterm.md` (15.1 + 15.2, libvterm in `sdk/vterm/`, ready; first step toward 9.3) and `pty.md` (15.3, `openpty`, after or beside it; then 9.3, to plan); `ui-lua.md` (9.2.14a, ready) and `ui-lua-custom.md` (9.2.14b, after 9.2.14a); `ui-double-click.md` (9.2.15a, ready) and `wm-title-double-click.md` (9.2.15b, waits for the card change in `.claude/prompts/card-title-double-click.md`, to paste into a card session). Earlier milestones (6, 7, 10.1, 13.1, 16.1) are in `DONE.md`.
+- Plans: `vterm.md` (15.1 + 15.2, libvterm in `sdk/vterm/`, ready; first step toward 9.3) and `pty.md` (15.3, `openpty`, after or beside it; then `term.md` 9.3a and `term-select.md` 9.3b, the GUI terminal); `ui-lua.md` (9.2.14a, ready) and `ui-lua-custom.md` (9.2.14b, after 9.2.14a); `ui-double-click.md` (9.2.15a, ready) and `wm-title-double-click.md` (9.2.15b, waits for the card change in `.claude/prompts/card-title-double-click.md`, to paste into a card session). Earlier milestones (6, 7, 10.1, 13.1, 16.1) are in `DONE.md`.
 - Board battery (last full runs, 2026-12-07, with the echo-checked runner): 618-621 passed, 1-4 failed, 2-7 skipped; the failures are unrelated flakes (see below).
 
 ## Next

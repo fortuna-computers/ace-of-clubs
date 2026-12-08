@@ -334,3 +334,24 @@ bool ui_radio_get(ui_widget *w);   // false with errno EINVAL for another kind o
 // The selected radio among parent's children; NULL when none (errno 0), or
 // -- with errno set -- for a bad parent.
 ui_widget *ui_radio_selected(ui_widget *parent);
+
+// ---- Text field (task 9.2.5) ---------------------------------------------------
+
+// A single-line text field: cursor, selection (Shift+arrows, mouse drag,
+// Ctrl+A), Ctrl+arrows by word, a blinking cursor. The text is UTF-8
+// (ui_widget_set_text / ui_widget_text); ui_widget_set_text puts the cursor
+// at the end and never calls the program's callbacks. UI_CHANGED (arg NULL)
+// after each edit by the user; UI_ACTIVATE (arg NULL) on Enter: with a
+// callback set, Enter stops there, otherwise it goes on to the window's
+// default widget. A width 0 fits 20 cells, a height 0 one line (+ 6 px).
+ui_widget *ui_field_new(ui_widget *parent, int x, int y, int w, int h);
+// Show one '*' per code point (no copying out, word moves jump to the ends).
+int ui_field_set_password(ui_widget *w, bool on);
+// The limit in bytes of UTF-8 (default 255; 0: none). Text longer than it
+// is cut at a whole code point; ui_widget_set_text beyond it fails with EINVAL.
+int ui_field_set_max_length(ui_widget *w, size_t bytes);
+// Select the bytes start..end (clamped, moved back to code point starts);
+// the cursor goes to end.
+int ui_field_select(ui_widget *w, size_t start, size_t end);
+// The selection, start == end when there is none; either pointer may be NULL.
+int ui_field_selection(ui_widget *w, size_t *start, size_t *end);

@@ -106,7 +106,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.2 Label. Needs 9.2.1. (done 2026-12-07; plan `ui-label-button.md` developed and deleted: commit messages, `sdk/ui/ui.h`; also the generic text, size-0 fit, `UI_CHANGED`). | ✅ | ✅ |
 | &nbsp;&nbsp;&nbsp;9.2.3 Button (default button on Enter, cancel on Esc). Needs 9.2.1. (done 2026-12-07; plan `ui-label-button.md` developed and deleted: commit message, `sdk/ui/ui.h`). | ✅ | ✅ |
 | &nbsp;&nbsp;&nbsp;9.2.4 Check box and radio button (radio groups). Needs 9.2.1, 9.2.2/9.2.3. (done 2026-12-07; plan `ui-check-radio.md` developed and deleted: commit message, `sdk/ui/ui.h`; also `UI_MSG_TAB_STOP`). | ✅ | ✅ |
-| &nbsp;&nbsp;&nbsp;9.2.5 Text field: single line, cursor, selection, password mode. Needs 9.2.1, 9.2.2/9.2.3. Plan: `.claude/plans/ui-field.md`. | ✅ |  |
+| &nbsp;&nbsp;&nbsp;9.2.5 Text field: single line, cursor, selection, password mode. Needs 9.2.1, 9.2.2/9.2.3. (done 2026-12-07; plan `ui-field.md` developed and deleted: commit message, `sdk/ui/ui.h`; buffer logic in `sdk/ui/ui_edit.c`). | ✅ | ✅ |
 | &nbsp;&nbsp;&nbsp;9.2.6 Scrollbar. Needs 9.2.1. Plan: `.claude/plans/ui-scroll-list.md` (with 9.2.7). | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.7 List box: single and multi selection, keyboard navigation. Needs 9.2.6. Plan: `.claude/plans/ui-scroll-list.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.8 Drop-down (combo box), in a card popup. Needs 9.2.7. Plan: `.claude/plans/ui-dropdown.md`. | ✅ |  |

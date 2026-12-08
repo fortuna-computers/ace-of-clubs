@@ -5,7 +5,8 @@
 // - ui_text.c, ui_utf8.c: the generic text (set/get, auto size, lines) and
 //   UTF-8 helpers.
 // - ui_label.c, ui_button.c, ui_check.c, ui_radio.c (with ui_toggle.c, their
-//   shared look and input): the widgets.
+//   shared look and input), ui_field.c (with ui_edit.c, its pure buffer): the
+//   widgets.
 // - ui_window.c: windows on the WM, the window proc (face, Tab, Enter,
 //   Esc), the WM's events (close, resize, menu, focus, lost, theme).
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
@@ -185,3 +186,32 @@ typedef struct {
 // The messages both share (fit, paint, mouse, Space, focus, enable);
 // anything else goes to ui_default_proc.
 int ui__toggle_proc(ui_widget *w, int msg, void *arg, const ui_toggle_ops *ops);
+
+// ---- ui_edit.c (the text field's buffer; offsets are bytes on code point starts) ----
+typedef struct {
+    char *text;        // malloc'd, NUL-ended; NULL: ""
+    size_t max;        // bytes; 0: no limit
+    size_t cur, anchor;   // the selection lies between them
+    bool one_word;     // password: word moves jump to the ends
+} ui_edit;
+
+const char *ui__edit_str(const ui_edit *e);
+size_t ui__edit_len(const ui_edit *e);
+bool ui__edit_has_selection(const ui_edit *e);
+void ui__edit_range(const ui_edit *e, size_t *start, size_t *end);   // ordered
+size_t ui__edit_snap(const ui_edit *e, size_t i);   // clamped, moved back to a code point start
+// The next four return 0, ENOSPC (over max: nothing changed), EINVAL (set:
+// text over max), or ENOMEM. The cursor ends after what was written.
+int ui__edit_set(ui_edit *e, const char *s);
+int ui__edit_insert(ui_edit *e, const char *s);   // replaces the selection
+int ui__edit_set_max(ui_edit *e, size_t max);      // cuts at a whole code point
+// Delete the selection, or one code point (or word) before (dir < 0) or
+// after (dir > 0) the cursor; *changed tells whether anything went.
+int ui__edit_delete(ui_edit *e, int dir, bool word, bool *changed);
+void ui__edit_move(ui_edit *e, size_t to, bool extend);
+void ui__edit_select(ui_edit *e, size_t start, size_t end);
+size_t ui__edit_word_prev(const ui_edit *e, size_t i);
+size_t ui__edit_word_next(const ui_edit *e, size_t i);
+
+// ---- ui_field.c ----
+#define UI_CURSOR_BLINK_MS 500

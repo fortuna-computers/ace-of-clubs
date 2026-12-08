@@ -1,6 +1,6 @@
 # Widget library (task 9.2.1): uitest starts /sys/wm itself (its log in a
 # file) and checks, against the real WM, ui_init, windows (created,
-# retitled, menus, destroyed), widgets drawn (every batch reaches the card,
+# retitled, menus, destroyed), widgets (including text fields) drawn (every batch reaches the card,
 # nothing refused), THEME_GET against the [ui]/[wm] settings, THEME_CHANGED
 # after `config set ui.face 7` and a reload (the old value put back), timers
 # in order and on time, an fd watch, ui_run ending with the last window,

@@ -310,6 +310,39 @@ static void test_toggles(void)
     CHECK(wm_sync() == 0);
 }
 
+// Text fields (9.2.5) drawn against the real WM and card; the max-length
+// refusal. The editing is host-tested.
+static void test_fields(void)
+{
+    ui_window *win = ui_window_new("uitest fields", 240, 100, 0);
+    CHECK(win != NULL);
+    ui_widget *a = ui_field_new(win, 10, 10, 0, 0);
+    ui_widget *pass = ui_field_new(win, 10, 40, 0, 0);
+    ui_widget *off = ui_field_new(win, 10, 70, 0, 0);
+    CHECK(a && pass && off);
+    if (!off)
+        return;
+    CHECK(ui_widget_set_text(a, "A long enough text to scroll past the field's edge") == 0);
+    CHECK(ui_field_select(a, 2, 6) == 0);
+    size_t s, e;
+    CHECK(ui_field_selection(a, &s, &e) == 0 && s == 2 && e == 6);
+    CHECK(ui_field_set_password(pass, true) == 0);
+    CHECK(ui_widget_set_text(pass, "secret") == 0);
+    CHECK(ui_widget_set_text(off, "disabled") == 0);
+    ui_widget_enable(off, false);
+    CHECK(ui_field_set_max_length(pass, 4) == 0 && strcmp(ui_widget_text(pass), "secr") == 0);
+    errno = 0;
+    CHECK(ui_widget_set_text(pass, "12345") == -1 && errno == EINVAL);   // refused, logged
+    CHECK(strcmp(ui_widget_text(pass), "secr") == 0);
+    pump(700);   // a few blinks of the cursor
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = client_of(getpid());
+    CHECK(me != NULL && me->dropped == 0);   // nothing refused
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // THEME_GET's table matches the settings; a reload brings THEME_CHANGED.
 static void test_theme(void)
 {
@@ -445,6 +478,7 @@ int main(int argc, char **argv)
     test_windows();
     test_widgets();
     test_toggles();
+    test_fields();
     test_theme();
     test_loop();
     test_run_ends();

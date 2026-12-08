@@ -1,5 +1,7 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.2 and
+// mouse and keyboard; each widget task adds its widget here. In 9.2.5, a
+// "Fields" window: a name field (Enter prints it), a password field, a field
+// limited to 5 bytes and a disabled one. In 9.2.2 and
 // 9.2.4, a "Choices" window: check boxes (one disabled), two radio groups
 // and a label showing the current choices. In 9.2.2 and
 // 9.2.3, a window with a label, buttons (OK is the default one, Cancel the
@@ -149,6 +151,34 @@ static void choices_window(void)
         ui_on(radios[i], UI_CHANGED, show_choices, p);
 }
 
+static void activated(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    printf("uidemo: %s: \"%s\"\n", (const char *)user, ui_widget_text(w));
+}
+
+static void fields_window(void)
+{
+    ui_window *win = ui_window_new("Fields", 260, 150, 0);
+    if (win == NULL)
+        return;
+    ui_label_new(win, 10, 10, 0, 0, "Name (Enter prints it):");
+    ui_widget *name = ui_field_new(win, 10, 26, 0, 0);
+    ui_label_new(win, 10, 54, 0, 0, "Password:");
+    ui_widget *pass = ui_field_new(win, 10, 70, 0, 0);
+    ui_label_new(win, 10, 98, 0, 0, "Max 5 bytes:");
+    ui_widget *five = ui_field_new(win, 120, 96, 70, 0);
+    ui_widget *off = ui_field_new(win, 10, 122, 0, 0);
+    ui_widget_set_text(name, "Ace of Clubs");
+    ui_field_set_password(pass, true);
+    ui_field_set_max_length(five, 5);
+    ui_widget_set_text(off, "Disabled field");
+    ui_widget_enable(off, false);
+    ui_on(name, UI_ACTIVATE, activated, "name");
+    ui_on(pass, UI_ACTIVATE, activated, "password");
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -169,6 +199,7 @@ int main(void)
     counter_new(panel, 10, 10);
     buttons_window();
     choices_window();
+    fields_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

@@ -25,6 +25,7 @@ Fixes and workflow improvements that don't belong to a milestone. Take them any 
 |---|:-:|:-:|
 | 1.5 Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool). First half of 14.4. |  |  |
 | 1.6 exFAT: turn on `FF_FS_EXFAT` (64-bit sector numbers) so cards of 64 GB and up, formatted by a PC, can be read. |  |  |
+| 1.7 Program folders: move the shell programs into `/sys/sh` and the graphic (window manager) programs into `/sys/wm`, and add both to the PATH. Which program is which, and where the PATH is set, to settle at planning; the move touches `programs/`, the ROM build (`kernel/main/rom.cmake`) and the SDK. Added 2026-12-08. |  |  |
 
 ### 3. Shell → needs 2
 

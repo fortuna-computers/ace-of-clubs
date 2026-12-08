@@ -408,10 +408,11 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   the size and never reaches sh; a ~500-byte unpaced burst (a paste; fails only if the TTY got far fewer bytes, an overrun: garbled bytes are a skip)
   arrives intact.
 
-### `test_vi.py`: vi (10)
+### `test_vi.py`: vi (11)
 New file and save (`i`, Esc, `:wq`); `dd`; `:q!` discards; `:q` refuses with
 changes; `:%s///g`, `/` search, `x`, `u`, `G`; `o` with `3.`; `yy`, `j`,
-`p`; Ctrl-C as Esc; `:!` refused; UTF-8 text with `0x`.
+`p`; Ctrl-C as Esc; `:!` refused; UTF-8 text with `0x`; Page Down/Up
+(`ESC[6~`/`ESC[5~`) scroll like Ctrl-F/Ctrl-B.
 
 ### `test_kshell.py`: kshell (9)
 Runs with Wi-Fi off (settings file restored at once, so only until the next boot): kshell over a UART with the radio on garbles nearly every line. kshell lines are echo-checked too, and `leave()` retries `exit` so a lost byte can't strand later tests in kshell.

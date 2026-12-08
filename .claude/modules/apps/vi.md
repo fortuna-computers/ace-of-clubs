@@ -6,6 +6,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - Left out: `cmd.c` (`:!`, filters, `:r !cmd`, `:w !cmd`, the `ec` helper: fork/exec/pipe), `lsp.c` and `json.c` (language-server client), `stag.c` (a separate tool). `ace_port.c` stubs `cmd_*` (message "shell commands are not supported here") and `lsp_*` (not connected).
 - Patches, each marked `Ace of Clubs` in a comment: Ctrl-Z does nothing (no job control); `lbuf.c` starts a new change set when a file is loaded, or the first change didn't count as a modification and `:q` dropped it (upstream bug, also on Linux; worth reporting upstream).
 - What it needs from the kernel: termios with `ISIG` off (Ctrl-C acts as Esc) and `ICRNL` (Enter as `\n`), `ioctl(TIOCGWINSZ)`, `ftruncate` (it saves in place: write, then truncate).
+- Keys: Page Up / Page Down (`ESC[5~` / `ESC[6~`, with or without `;modifiers`) push back Ctrl-B / Ctrl-F in `vi_readiseq` (marked patch); other `ESC [ n ~` sequences are still skipped.
 - Updating: copy the same file list from a newer upstream, then re-apply the marked patches.
 
 ## Open questions

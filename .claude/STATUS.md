@@ -14,7 +14,7 @@ session needs.
 - Networking (milestone 8, except SSH and the "maybe" tasks): Wi-Fi, sockets, NTP, TLS and the network programs. See `modules/kernel/networking.md`, `clock.md`.
 - Window manager (9.0, 9.1.1-9.1.3): menu bar, Start menu, window states, Alt+Tab. See `doc/wm.md`, `modules/apps/gui.md` (with its Code map).
 - Widget library (9.2.1-9.2.9): `sdk/ui/`, core, label to popup menu; `uitest`/`uidemo`. See `modules/apps/ui.md` and the `9.2.x` commits.
-- Plans still in `.claude/plans/`: `ui-group-image-progress.md` (9.2.10), `ui-area.md` (9.2.11), `ui-clip.md` (9.2.13, after 9.2.11). Earlier milestones (6, 7, 10.1, 13.1, 16.1) are in `DONE.md`.
+- Plans still in `.claude/plans/`: `ui-area.md` (9.2.11), `ui-dialog.md` (9.2.12a) then `ui-msgbox.md` (9.2.12b), `ui-clip.md` (9.2.13, after 9.2.11). 9.2.12a and 9.2.13 both bump the WM protocol: whichever lands second takes the next number. Earlier milestones (6, 7, 10.1, 13.1, 16.1) are in `DONE.md`.
 - Board battery (last full runs, 2026-12-07, with the echo-checked runner): 618-621 passed, 1-4 failed, 2-7 skipped; the failures are unrelated flakes (see below).
 
 ## Next

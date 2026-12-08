@@ -51,6 +51,7 @@ static wm_grab grab;
 static bool grab_motion;          // every window's motion on, for the grab
 static uint8_t swallowed;         // buttons whose release is kept (a press that closed popups)
 static wm_keys keys;
+static wm_repeat repeat;
 
 // SYNCs waiting for their echo, oldest first: echoes come back in order.
 static struct {
@@ -281,12 +282,15 @@ static bool blocked(uint16_t window)
 
 static void keyboard(const FcEvent *ev)
 {
+    wm_repeat_event(&repeat, ev, wm_now_ms());
     switch (wm_keys_filter(&keys, ev)) {
     case WM_KEY_QUIT:
+        wm_repeat_stop(&repeat);
         wm_log("Ctrl+Alt+Backspace: quitting");
         wm_quit();
         break;
     case WM_KEY_DISCONNECT: {
+        wm_repeat_stop(&repeat);   // one disconnect per press
         client_t *c = owner_of(wm_focus);
         if (c != NULL) {
             wm_log("client %d closed by Ctrl+Alt+W", c->pid);
@@ -581,6 +585,9 @@ static void loop(void)
         int timeout = clis_timeout(), bar = bar_timeout();
         if (timeout < 0 || bar < timeout)
             timeout = bar;
+        int rep = wm_repeat_timeout(&repeat, wm_now_ms());
+        if (timeout < 0 || (rep >= 0 && rep < timeout))
+            timeout = rep;
         if (poll(fds, n, timeout) < 0 && errno != EINTR) {
             wm_log("poll: %s", strerror(errno));
             return;
@@ -599,6 +606,11 @@ static void loop(void)
                 cli_receive(c);   // one message per client per round: fairness
             else if (got & POLLHUP)
                 cli_disconnect(c, "it closed its queues");
+        }
+        FcEvent again;
+        if (wm_repeat_due(&repeat, wm_now_ms(), &again)) {
+            again.window = wm_focus;   // the focus may have moved since the press
+            keyboard(&again);
         }
         clis_service();
         bar_tick();

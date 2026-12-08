@@ -125,3 +125,53 @@ void wm_keys_keep(wm_keys *k, uint8_t hid)
     if (!known && k->n < (int)sizeof k->kept)
         k->kept[k->n++] = hid;
 }
+
+// ---- Key repeat -------------------------------------------------------------
+
+#define HID_CAPS_LOCK 0x39
+#define HID_SCROLL_LOCK 0x47
+#define HID_NUM_LOCK 0x53
+
+static bool no_repeat(uint8_t hid)
+{
+    return (hid >= 0xE0 && hid <= 0xE7) || hid == HID_CAPS_LOCK
+        || hid == HID_SCROLL_LOCK || hid == HID_NUM_LOCK;
+}
+
+void wm_repeat_event(wm_repeat *r, const FcEvent *ev, long now)
+{
+    uint8_t hid = ev->key.hid;
+    if (!ev->pressed) {
+        if (r->active && (hid == r->ev.key.hid || no_repeat(hid)))
+            r->active = false;
+        return;
+    }
+    if (r->active && hid == r->ev.key.hid)
+        return;   // our own repeat
+    r->active = !no_repeat(hid);
+    if (r->active) {
+        r->ev = *ev;
+        r->next = now + WM_REPEAT_DELAY_MS;
+    }
+}
+
+void wm_repeat_stop(wm_repeat *r)
+{
+    r->active = false;
+}
+
+int wm_repeat_timeout(const wm_repeat *r, long now)
+{
+    if (!r->active)
+        return -1;
+    return r->next > now ? (int)(r->next - now) : 0;
+}
+
+bool wm_repeat_due(wm_repeat *r, long now, FcEvent *out)
+{
+    if (!r->active || now < r->next)
+        return false;
+    r->next = now + WM_REPEAT_PERIOD_MS;   // late: one repeat, no burst
+    *out = r->ev;
+    return true;
+}

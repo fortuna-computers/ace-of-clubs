@@ -286,8 +286,59 @@ static void test_escape_keys(void)
     assert(wm_keys_filter(&k, &ev) == WM_KEY_FORWARD);
 }
 
+// ---- Key repeat ---------------------------------------------------------------
+
+static FcEvent key_ev(uint8_t hid, bool pressed)
+{
+    FcEvent ev = { .type = FC_EV_KEYBOARD, .pressed = pressed, .key.hid = hid };
+    return ev;
+}
+
+static void test_repeat(void)
+{
+    wm_repeat r = { 0 };
+    FcEvent a = key_ev(0x04, true), a_up = key_ev(0x04, false), out;
+    assert(wm_repeat_timeout(&r, 0) == -1);
+    wm_repeat_event(&r, &a, 1000);
+    assert(wm_repeat_timeout(&r, 1000) == WM_REPEAT_DELAY_MS);
+    assert(!wm_repeat_due(&r, 1000 + WM_REPEAT_DELAY_MS - 1, &out));
+    assert(wm_repeat_due(&r, 1000 + WM_REPEAT_DELAY_MS, &out) && out.key.hid == 0x04);
+    assert(!wm_repeat_due(&r, 1000 + WM_REPEAT_DELAY_MS, &out));
+    assert(wm_repeat_timeout(&r, 1000 + WM_REPEAT_DELAY_MS) == WM_REPEAT_PERIOD_MS);
+    wm_repeat_event(&r, &a, 1700);   // our own repeat does not restart the delay
+    assert(wm_repeat_due(&r, 1000 + WM_REPEAT_DELAY_MS + WM_REPEAT_PERIOD_MS, &out));
+    assert(wm_repeat_timeout(&r, 9999) == 0);   // late: due now, once
+    assert(wm_repeat_due(&r, 9999, &out) && !wm_repeat_due(&r, 9999, &out));
+
+    wm_repeat_event(&r, &a_up, 2000);   // release stops
+    assert(wm_repeat_timeout(&r, 2000) == -1);
+
+    FcEvent b = key_ev(0x05, true), b_up = key_ev(0x05, false);
+    wm_repeat_event(&r, &a, 0);
+    wm_repeat_event(&r, &b, 100);   // another key: it repeats instead
+    assert(wm_repeat_due(&r, 600, &out) && out.key.hid == 0x05);
+    wm_repeat_event(&r, &a_up, 610);   // release of a stale key: no effect
+    assert(r.active);
+    FcEvent shift = key_ev(0xE1, true), shift_up = key_ev(0xE1, false);
+    wm_repeat_event(&r, &shift, 620);   // a modifier going down stops it
+    assert(!r.active);
+    wm_repeat_event(&r, &shift_up, 630);
+    assert(!r.active);
+    wm_repeat_event(&r, &b, 700);
+    wm_repeat_event(&r, &shift_up, 710);   // and going up
+    assert(!r.active);
+    FcEvent caps = key_ev(0x39, true);
+    wm_repeat_event(&r, &caps, 800);   // lock keys never repeat
+    assert(!r.active);
+    wm_repeat_event(&r, &b, 900);
+    wm_repeat_stop(&r);
+    assert(!r.active);
+    (void)b_up;
+}
+
 int main(void)
 {
+    test_repeat();
     test_ids();
     test_slots();
     test_batch_one_message();

@@ -82,3 +82,31 @@ wm_key_action wm_keys_filter(wm_keys *k, const FcEvent *ev);
 // A press the WM took for itself (F10, a menu shortcut, a key for an open
 // menu): its release is kept too.
 void wm_keys_keep(wm_keys *k, uint8_t hid);
+
+// ---- Key repeat ---------------------------------------------------------
+// In GUI mode the card sends one press and one release per key, so the WM
+// repeats: the last pressed key (not a modifier or a lock key) repeats after
+// a delay and then at a fixed rate, like the card does in terminal mode. It
+// stops on that key's release, on another key's press, and when a modifier
+// goes down or up (so a stale Ctrl or Shift is never repeated).
+
+#define WM_REPEAT_DELAY_MS 500
+#define WM_REPEAT_PERIOD_MS 33   // about 30 per second
+
+typedef struct {
+    bool active;
+    FcEvent ev;          // the pressed key being repeated
+    long next;           // when the next repeat is due (ms)
+} wm_repeat;
+
+// Every keyboard event the card sends, with the time it came.
+void wm_repeat_event(wm_repeat *r, const FcEvent *ev, long now);
+
+// Stop at once (the WM took the key for itself in a way that must not repeat).
+void wm_repeat_stop(wm_repeat *r);
+
+// Ms until the next repeat is due (0 when late), -1 when none is pending.
+int wm_repeat_timeout(const wm_repeat *r, long now);
+
+// A repeat due now: true and the press event to deliver, once per call.
+bool wm_repeat_due(wm_repeat *r, long now, FcEvent *out);

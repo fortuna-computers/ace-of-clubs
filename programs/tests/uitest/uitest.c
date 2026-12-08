@@ -278,6 +278,38 @@ static void test_widgets(void)
     CHECK(wm_sync() == 0);
 }
 
+// Check boxes and radio buttons (9.2.4) drawn against the real WM and card.
+static void test_toggles(void)
+{
+    ui_window *win = ui_window_new("uitest toggles", 240, 120, 0);
+    CHECK(win != NULL);
+    ui_widget *check = ui_check_new(win, 10, 10, 0, 0, "Check me");
+    ui_widget *off = ui_check_new(win, 10, 40, 0, 0, "Disabled");
+    ui_widget *g1 = ui_widget_new(win, ui_default_proc, 120, 5, 100, 50, 0);
+    ui_widget *g2 = ui_widget_new(win, ui_default_proc, 120, 60, 100, 50, 0);
+    ui_widget *a = ui_radio_new(g1, 0, 0, 0, 0, "One");
+    ui_widget *b = ui_radio_new(g1, 0, 22, 0, 0, "Two");
+    ui_widget *c = ui_radio_new(g2, 0, 0, 0, 0, "Red");
+    CHECK(check && off && g1 && g2 && a && b && c);
+    if (!c)
+        return;
+    ui_check_set(check, true);
+    ui_widget_enable(off, false);
+    ui_radio_set(b);
+    ui_radio_set(c);
+    pump(300);
+    CHECK(ui_check_get(check) && ui_radio_selected(g1) == b && ui_radio_selected(g2) == c);
+    ui_radio_set(a);
+    CHECK(ui_widget_set_text(check, "A longer caption") == 0);
+    pump(300);
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = client_of(getpid());
+    CHECK(me != NULL && me->dropped == 0);   // nothing refused
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // THEME_GET's table matches the settings; a reload brings THEME_CHANGED.
 static void test_theme(void)
 {
@@ -412,6 +444,7 @@ int main(int argc, char **argv)
     test_start();
     test_windows();
     test_widgets();
+    test_toggles();
     test_theme();
     test_loop();
     test_run_ends();

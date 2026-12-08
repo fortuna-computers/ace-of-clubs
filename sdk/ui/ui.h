@@ -210,6 +210,7 @@ enum {
     UI_MSG_SET_TEXT,     // ui_set_text *: ui_default_proc stores the text, refits, repaints
                          // (a proc that refuses sets error, returns 1, skips the default)
     UI_MSG_FIT,          // ui_size * (in: the size now; out: the size the text wants)
+    UI_MSG_TAB_STOP,     // arg NULL: may Tab (or Shift+Tab) land on w? 1 yes (the default), 0 skip
 };
 
 typedef struct {
@@ -311,3 +312,25 @@ int ui_label_set_align(ui_widget *w, int align);   // EINVAL for another value
 // is the window's default (Enter) or cancel (Esc) widget. A width or
 // height of 0 fits the text.
 ui_widget *ui_button_new(ui_widget *parent, int x, int y, int w, int h, const char *text);
+
+// ---- Check box and radio button (task 9.2.4) --------------------------------
+
+// A check box: two states. UI_CHANGED (arg NULL) when the user toggles it
+// (mouse, or Space); ui_check_set is silent. A width or height of 0 fits
+// the text (one line).
+ui_widget *ui_check_new(ui_widget *parent, int x, int y, int w, int h, const char *text);
+int ui_check_set(ui_widget *w, bool on);
+bool ui_check_get(ui_widget *w);   // false with errno EINVAL for another kind of widget
+
+// A radio button. The radios sharing a parent form one group: at most one
+// is selected, the group is one Tab stop (the selected radio, or the first
+// when none is) and the arrow keys move the selection. A new radio is not
+// selected. UI_CHANGED (arg NULL) on the radio the user selected, by mouse,
+// Space or arrows; ui_radio_set is silent.
+ui_widget *ui_radio_new(ui_widget *parent, int x, int y, int w, int h, const char *text);
+// Select w and clear the rest of its group.
+int ui_radio_set(ui_widget *w);
+bool ui_radio_get(ui_widget *w);   // false with errno EINVAL for another kind of widget
+// The selected radio among parent's children; NULL when none (errno 0), or
+// -- with errno set -- for a bad parent.
+ui_widget *ui_radio_selected(ui_widget *parent);

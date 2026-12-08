@@ -182,7 +182,7 @@ int ui_default_proc(ui_widget *w, int msg, void *arg)
         ui_widget_invalidate(w);
         return 1;
     }
-    return 0;
+    return msg == UI_MSG_TAB_STOP;
 }
 
 static void mark_dying(ui_widget *w, void *ctx)

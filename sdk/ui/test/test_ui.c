@@ -63,6 +63,8 @@ static const char *creating;   // the name of the probe being created
 static int probe_proc(ui_widget *w, int msg, void *arg)
 {
     probe *p = ui_widget_data(w);
+    if (msg == UI_MSG_TAB_STOP)   // asked on every Tab scan: not part of the traces
+        return ui_default_proc(w, msg, arg);
     if (msg == UI_MSG_CREATE)
         p->name = creating;
     const char *n = p->name;

@@ -4,7 +4,8 @@
 //   show, flags, user data, callbacks; argument checks and error lines.
 // - ui_text.c, ui_utf8.c: the generic text (set/get, auto size, lines) and
 //   UTF-8 helpers.
-// - ui_label.c, ui_button.c: the widgets.
+// - ui_label.c, ui_button.c, ui_check.c, ui_radio.c (with ui_toggle.c, their
+//   shared look and input): the widgets.
 // - ui_window.c: windows on the WM, the window proc (face, Tab, Enter,
 //   Esc), the WM's events (close, resize, menu, focus, lost, theme).
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
@@ -147,6 +148,8 @@ void ui__focus_fix(ui_widget *root);
 void ui__forget(ui_widget *w);
 bool ui__focus_next(ui_widget *root, int dir);
 void ui__set_focus(ui_widget *root, ui_widget *w);
+// a before b in Tab order.
+bool ui__tab_before(const ui_widget *a, const ui_widget *b);
 
 // ---- ui_paint.c ----
 void ui__dirty_add(ui_widget *w, ui_rect r);
@@ -161,3 +164,24 @@ void ui__paint_free(void);
 int ui__theme_fetch(void);
 void ui__theme_defaults(void);
 void ui__theme_changed(void);
+
+// ---- ui_toggle.c (check box and radio button) ----
+// The state both keep first in their data block.
+typedef struct {
+    bool mouse;      // pressed with the mouse, pointer still over the widget
+    bool captured;   // the left button is held, from this widget's press
+    bool space;      // Space is down
+    bool on;         // checked / selected
+} ui_toggle;
+
+typedef struct {
+    // Draw the 13x13 box at y; inner: FIELD, or FACE while pressed; mark:
+    // the color of the mark (FIELD_TEXT, or TEXT_DISABLED).
+    void (*box)(ui_widget *w, int y, int inner, int mark, bool on);
+    // The user released the mouse or Space over the widget.
+    void (*activate)(ui_widget *w);
+} ui_toggle_ops;
+
+// The messages both share (fit, paint, mouse, Space, focus, enable);
+// anything else goes to ui_default_proc.
+int ui__toggle_proc(ui_widget *w, int msg, void *arg, const ui_toggle_ops *ops);

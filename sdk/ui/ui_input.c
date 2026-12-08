@@ -14,7 +14,7 @@ static bool focusable(ui_widget *w)
 }
 
 // a before b in Tab order.
-static bool tab_before(const ui_widget *a, const ui_widget *b)
+bool ui__tab_before(const ui_widget *a, const ui_widget *b)
 {
     return a->tab_index != b->tab_index ? a->tab_index < b->tab_index : a->serial < b->serial;
 }
@@ -26,20 +26,27 @@ typedef struct {
     const ui_widget *from;
 } tab_scan;
 
+// A candidate for Tab: focusable, and willing (UI_MSG_TAB_STOP: a radio
+// group is one stop).
+static bool tab_candidate(ui_widget *w)
+{
+    return focusable(w) && ui__send(w, UI_MSG_TAB_STOP, NULL) == 1;
+}
+
 static void scan(ui_widget *w, void *ctx)
 {
     tab_scan *s = ctx;
-    if (!focusable(w))
+    if (!tab_candidate(w))
         return;
-    if (s->first == NULL || tab_before(w, s->first))
+    if (s->first == NULL || ui__tab_before(w, s->first))
         s->first = w;
-    if (s->last == NULL || tab_before(s->last, w))
+    if (s->last == NULL || ui__tab_before(s->last, w))
         s->last = w;
     if (s->from == NULL || w == s->from)
         return;
-    if (tab_before(s->from, w) && (s->after == NULL || tab_before(w, s->after)))
+    if (ui__tab_before(s->from, w) && (s->after == NULL || ui__tab_before(w, s->after)))
         s->after = w;
-    if (tab_before(w, s->from) && (s->before == NULL || tab_before(s->before, w)))
+    if (ui__tab_before(w, s->from) && (s->before == NULL || ui__tab_before(s->before, w)))
         s->before = w;
 }
 

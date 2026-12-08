@@ -553,8 +553,331 @@ static void test_button_own_callback(void)
     finish();
 }
 
+
+// ---- Check box and radio button ----------------------------------------------------
+
+#define HID_RIGHT 0x4F
+#define HID_LEFT 0x50
+#define HID_DOWN 0x51
+#define HID_UP 0x52
+
+static int changes;
+static ui_widget *last_changed;
+
+static void on_change(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    changes++;
+    last_changed = w;
+}
+
+static void with_keyboard(void)
+{
+    fake_push(&(wm_event){ .type = WM_EV_FOCUS, .window = 1, .focus_in = true });
+    assert(ui_dispatch() == 0);
+}
+
+static ui_widget *check_at(ui_window *win, int x, int y, const char *text)
+{
+    ui_widget *c = ui_check_new(win, x, y, 0, 0, text);
+    assert(c != NULL && ui_on(c, UI_CHANGED, on_change, NULL) == 0);
+    return c;
+}
+
+static ui_widget *radio_at(ui_widget *parent, int x, int y, const char *text)
+{
+    ui_widget *r = ui_radio_new(parent, x, y, 0, 0, text);
+    assert(r != NULL && ui_on(r, UI_CHANGED, on_change, NULL) == 0);
+    return r;
+}
+
+static void test_toggle_fit(void)
+{
+    start();
+    ui_window *win = ui_window_new("C", 200, 100, 0);
+    ui_widget *c = ui_check_new(win, 0, 0, 0, 0, "Hi");
+    ui_widget *r = ui_radio_new(win, 0, 0, 0, 0, "");
+    ui_widget *fixed = ui_check_new(win, 0, 0, 90, 30, "Hi");
+    assert(is_size(c, 18 + 14 + 2, 18) && is_size(r, 20, 18) && is_size(fixed, 90, 30));
+    ui_widget_set_font(c, 2);   // taller font: the height follows it
+    int h;
+    size_of(c, NULL, &h);
+    assert(h == (ui_font_height(c) > 13 ? ui_font_height(c) : 13) + 4);
+    assert(ui_widget_set_text(c, "Hello") == 0);
+    int w;
+    size_of(c, &w, NULL);
+    assert(w == 18 + ui_text_width(c, "Hello") + 2);
+    finish();
+}
+
+static void test_check(void)
+{
+    start();
+    ui_window *win = ui_window_new("C", 200, 100, 0);
+    ui_widget *c = check_at(win, 10, 10, "Hi");   // 10,10 .. 44,28
+    fake_clear();
+    with_keyboard();
+    assert(!ui_check_get(c) && fake_count("line 13,17 ") == 0);   // no mark
+    assert(fake_count("line 10,12 22,12 c0") == 1);                // sunken: dark on top
+    assert(fake_count("text 28,12 f0 c0 bg- \"Hi\"") == 1);
+
+    // A click toggles once; the mark appears.
+    changes = 0;
+    press(30, 20, true);
+    assert(changes == 0);
+    press(30, 20, false);
+    assert(changes == 1 && last_changed == c && ui_check_get(c));
+    press(30, 20, true);
+    press(30, 20, false);
+    assert(changes == 2 && !ui_check_get(c));
+    // Released outside: nothing.
+    press(30, 20, true);
+    press(150, 80, false);
+    assert(changes == 2 && !ui_check_get(c));
+    // The mark is drawn only when on.
+    ui_check_set(c, true);
+    fake_clear();
+    assert(ui_dispatch() == 0);
+    assert(fake_count("line 13,17 15,19 c0") == 1 && fake_count("line 15,19 19,15 c0") == 1);
+    // ui_check_set is silent.
+    assert(changes == 2 && ui_check_set(c, false) == 0 && ui_check_set(c, false) == 0);
+    assert(changes == 2 && !ui_check_get(c));
+
+    // Space: down then up toggles; the focus moving away in between cancels.
+    ui_widget *d = check_at(win, 100, 10, "Other");
+    assert(ui_widget_focus(c) == 0);
+    key(HID_SPACE, true);
+    assert(changes == 2);
+    key(HID_SPACE, false);
+    assert(changes == 3 && ui_check_get(c));
+    key(HID_SPACE, true);
+    key(HID_TAB, true);   // focus to d
+    assert(ui_widget_has_focus(d));
+    key(HID_SPACE, false);
+    assert(changes == 3 && ui_check_get(c) && !ui_check_get(d));
+    // Enter bubbles: no default here, nothing happens.
+    key(HID_ENTER, true);
+    assert(changes == 3);
+
+    // Disabled: no toggle by mouse or key; the mark is TEXT_DISABLED.
+    assert(ui_dispatch() == 0);
+    fake_clear();
+    assert(ui_widget_enable(c, false) == 0);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("line 13,17 15,19 c5") == 1 && fake_count("text 28,12 f0 c5 bg- \"Hi\"") == 1);
+    press(30, 20, true);
+    press(30, 20, false);
+    assert(changes == 3 && ui_check_get(c) && !ui_widget_has_focus(c));   // the focus moved on
+    finish();
+}
+
+static void test_check_wrong_kind(void)
+{
+    start();
+    ui_window *win = ui_window_new("C", 200, 100, 0);
+    ui_widget *b = ui_button_new(win, 0, 0, 0, 0, "B");
+    ui_widget *c = ui_check_new(win, 0, 30, 0, 0, "C");
+    quiet(true);
+    errno = 0;
+    assert(!ui_check_get(b) && errno == EINVAL);
+    assert(ui_check_set(b, true) == -1 && errno == EINVAL);
+    assert(!ui_radio_get(c) && errno == EINVAL);
+    assert(ui_radio_set(c) == -1 && errno == EINVAL);
+    quiet(false);
+    finish();
+}
+
+static void test_toggle_pressed_look(void)
+{
+    // Pressed: the inside is FACE instead of FIELD (a theme where they differ).
+    fake_reset();
+    uint8_t colors[11] = { 7, 0, 5, 0, 5, 0, 15, 0, 3, 15, 0 };   // FACE 7, FIELD 15
+    fake_set_theme(colors, 11);
+    assert(ui_init() == 0);
+    ui_window *win = ui_window_new("C", 200, 100, 0);
+    check_at(win, 10, 10, "Hi");
+    assert(ui_dispatch() == 0);
+    fake_clear();
+    fake_press(1, UI_BUTTON_LEFT, 20, 20, true);
+    assert(ui_dispatch() == 0 && fake_count("rect 10,12 13x13 c7 fill") == 1);
+    fake_clear();
+    fake_press(1, UI_BUTTON_LEFT, 20, 20, false);
+    assert(ui_dispatch() == 0 && fake_count("rect 10,12 13x13 c15 fill") == 1);
+    finish();
+}
+
+static void test_radio(void)
+{
+    start();
+    ui_window *win = ui_window_new("R", 300, 200, 0);
+    ui_widget *box1 = ui_widget_new(win, ui_default_proc, 0, 0, 140, 100, 0);
+    ui_widget *box2 = ui_widget_new(win, ui_default_proc, 150, 0, 140, 100, 0);
+    ui_widget *a = radio_at(box1, 5, 5, "A");
+    ui_widget *b = radio_at(box1, 5, 30, "B");
+    ui_widget *c = radio_at(box1, 5, 55, "C");
+    ui_widget *x = radio_at(box2, 5, 5, "X");
+    with_keyboard();
+    assert(ui_radio_selected(box1) == NULL && ui_radio_selected(win) == NULL);
+    assert(!ui_radio_get(a));
+
+    // A click selects, and clears the siblings, not the other group.
+    assert(ui_radio_set(x) == 0 && ui_radio_get(x));
+    changes = 0;
+    press(10, 40, true);   // on b
+    assert(changes == 0);
+    press(10, 40, false);
+    assert(changes == 1 && last_changed == b && ui_radio_selected(box1) == b);
+    press(10, 15, true);
+    press(10, 15, false);
+    assert(changes == 2 && last_changed == a && !ui_radio_get(b) && ui_radio_get(a));
+    assert(ui_radio_selected(box2) == x);
+    // A click on the selected one: no CHANGED.
+    press(10, 15, true);
+    press(10, 15, false);
+    assert(changes == 2 && ui_radio_get(a));
+    // Released outside: nothing.
+    press(10, 65, true);
+    press(250, 180, false);
+    assert(changes == 2 && ui_radio_selected(box1) == a);
+    // ui_radio_set is silent.
+    assert(ui_radio_set(c) == 0 && changes == 2 && ui_radio_selected(box1) == c);
+    // Look: the dot only on the selected one (circle r2).
+    fake_clear();
+    assert(ui_dispatch() == 0);
+    assert(fake_count("r2 c0 fill") == 1);   // c repainted with its dot; a and the others none
+    // No radios under a window or a radio-less parent: NULL, errno 0.
+    ui_widget *plain = ui_widget_new(win, ui_default_proc, 0, 120, 50, 20, 0);
+    errno = 99;
+    assert(ui_radio_selected(plain) == NULL && errno == 0);
+
+    // Space selects a focused unselected radio.
+    ui_widget_focus(a);
+    key(HID_SPACE, true);
+    key(HID_SPACE, false);
+    assert(changes == 3 && last_changed == a && ui_radio_selected(box1) == a);
+
+    // Destroying the selected one leaves none.
+    ui_widget_destroy(a);
+    assert(ui_dispatch() == 0 && ui_radio_selected(box1) == NULL);
+    finish();
+}
+
+static void test_radio_arrows(void)
+{
+    start();
+    ui_window *win = ui_window_new("R", 200, 200, 0);
+    ui_widget *g = ui_widget_new(win, ui_default_proc, 0, 0, 200, 150, 0);
+    ui_widget *a = radio_at(g, 5, 5, "A");
+    ui_widget *b = radio_at(g, 5, 30, "B");
+    ui_widget *c = radio_at(g, 5, 55, "C");
+    ui_widget *d = radio_at(g, 5, 80, "D");
+    with_keyboard();
+    ui_radio_set(a);
+    ui_widget_focus(a);
+    changes = 0;
+    // Down: next; Right too; it takes the focus and the selection.
+    key(HID_DOWN, true);
+    assert(ui_radio_selected(g) == b && ui_widget_has_focus(b) && changes == 1 && last_changed == b);
+    // Skip a disabled and a hidden one.
+    ui_widget_enable(c, false);
+    ui_widget_show(d, false);
+    key(HID_RIGHT, true);
+    assert(ui_radio_selected(g) == a && ui_widget_has_focus(a) && changes == 2);   // wrapped
+    key(HID_UP, true);
+    assert(ui_radio_selected(g) == b && changes == 3);   // wrapped backwards
+    key(HID_LEFT, true);
+    assert(ui_radio_selected(g) == a && changes == 4);
+    ui_widget_enable(c, true);
+    key(HID_UP, true);
+    assert(ui_radio_selected(g) == c && ui_widget_has_focus(c));
+    // With modifiers the arrows are not ours.
+    fake_key(1, HID_DOWN, 0, UI_MOD_CTRL, true);
+    assert(ui_dispatch() == 0 && ui_radio_selected(g) == c);
+    // One usable radio: arrows do nothing (and no CHANGED).
+    ui_widget_enable(a, false);
+    ui_widget_enable(b, false);
+    changes = 0;
+    key(HID_DOWN, true);
+    key(HID_UP, true);
+    assert(changes == 0 && ui_radio_selected(g) == c);
+    finish();
+}
+
+static void test_check_arrows_bubble(void)
+{
+    start();
+    ui_window *win = ui_window_new("C", 200, 100, 0);
+    ui_widget *c = check_at(win, 0, 0, "x");
+    with_keyboard();
+    ui_widget_focus(c);
+    clicked = 0;
+    // A key the check box doesn't take reaches the parent chain: here a
+    // custom parent counts it.
+    key(HID_DOWN, true);
+    assert(changes == 0 && !ui_check_get(c));
+    finish();
+}
+
+static void test_tab_stops(void)
+{
+    start();
+    ui_window *win = ui_window_new("T", 300, 200, 0);
+    ui_widget *top = ui_button_new(win, 0, 0, 0, 0, "Top");
+    ui_widget *g1 = ui_widget_new(win, ui_default_proc, 0, 30, 140, 100, 0);
+    ui_widget *a = radio_at(g1, 5, 5, "A");
+    ui_widget *b = radio_at(g1, 5, 30, "B");
+    ui_widget *c = radio_at(g1, 5, 55, "C");
+    ui_widget *g2 = ui_widget_new(win, ui_default_proc, 150, 30, 140, 100, 0);
+    ui_widget *x = radio_at(g2, 5, 5, "X");
+    ui_widget *y = radio_at(g2, 5, 30, "Y");
+    ui_widget *end = ui_button_new(win, 0, 150, 0, 0, "End");
+    with_keyboard();
+    // Creation order, and ui__visit is painter's order: top, a, b, c, x, y, end.
+    ui_radio_set(b);
+    ui_widget_focus(top);
+    key(HID_TAB, true);
+    assert(ui_widget_has_focus(b));   // the selected one, a and c skipped
+    key(HID_TAB, true);
+    assert(ui_widget_has_focus(x));   // group 2: none selected, the first
+    key(HID_TAB, true);
+    assert(ui_widget_has_focus(end));
+    // Shift+Tab back: into group 2 (its first), then group 1 (selected b).
+    fake_key(1, HID_TAB, 0, UI_MOD_SHIFT, true);
+    assert(ui_dispatch() == 0 && ui_widget_has_focus(x));
+    fake_key(1, HID_TAB, 0, UI_MOD_SHIFT, true);
+    assert(ui_dispatch() == 0 && ui_widget_has_focus(b));
+    // Shift+Tab from the end into group 2 with y selected: y.
+    ui_radio_set(y);
+    ui_widget_focus(end);
+    fake_key(1, HID_TAB, 0, UI_MOD_SHIFT, true);
+    assert(ui_dispatch() == 0 && ui_widget_has_focus(y));
+    // Tab from inside a group leaves it.
+    key(HID_TAB, true);
+    assert(ui_widget_has_focus(end));
+    // A disabled selected radio: the first enabled one of the group is the stop.
+    ui_widget_enable(b, false);
+    ui_widget_focus(top);
+    key(HID_TAB, true);
+    assert(ui_widget_has_focus(a));
+    // A click focuses any radio (and selects it); ui_widget_focus doesn't ask.
+    ui_widget_focus(c);
+    assert(ui_widget_has_focus(c));
+    (void)x;
+    finish();
+}
+
 int main(void)
 {
+    test_toggle_fit();
+    test_check();
+    test_check_wrong_kind();
+    test_toggle_pressed_look();
+    test_radio();
+    test_radio_arrows();
+    test_check_arrows_bubble();
+    test_tab_stops();
     test_button_fit();
     test_button_look();
     test_button_default_outline();

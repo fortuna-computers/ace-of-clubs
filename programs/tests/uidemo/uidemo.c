@@ -1,5 +1,7 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
 // mouse and keyboard; each widget task adds its widget here. In 9.2.2 and
+// 9.2.4, a "Choices" window: check boxes (one disabled), two radio groups
+// and a label showing the current choices. In 9.2.2 and
 // 9.2.3, a window with a label, buttons (OK is the default one, Cancel the
 // cancel one; they print to stdout), a disabled button and one that
 // changes its text at each click. In 9.2.1: "counter" boxes (the custom widget of ui.h's example): click one, or
@@ -107,6 +109,46 @@ static void buttons_window(void)
     ui_window_set_cancel(win, cancel);
 }
 
+static void show_choices(ui_widget *w, int event, void *arg, void *user)
+{
+    ui_widget **p = user;   // check, group 1, group 2, label
+    (void)w;
+    (void)event;
+    (void)arg;
+    ui_widget *r1 = ui_radio_selected(p[1]), *r2 = ui_radio_selected(p[2]);
+    char text[128];
+    snprintf(text, sizeof text, "Check: %s\nSize: %s, color: %s",
+             ui_check_get(p[0]) ? "on" : "off", r1 ? ui_widget_text(r1) : "none",
+             r2 ? ui_widget_text(r2) : "none");
+    ui_widget_set_text(p[3], text);
+}
+
+static void choices_window(void)
+{
+    static ui_widget *p[4];
+    ui_window *win = ui_window_new("Choices", 300, 190, 0);
+    if (win == NULL)
+        return;
+    p[0] = ui_check_new(win, 10, 10, 0, 0, "Enable stuff");
+    ui_widget *off = ui_check_new(win, 10, 36, 0, 0, "Disabled one");
+    p[1] = ui_widget_new(win, ui_default_proc, 150, 10, 130, 70, 0);
+    p[2] = ui_widget_new(win, ui_default_proc, 10, 70, 130, 70, 0);
+    p[3] = ui_label_new(win, 10, 150, 280, 0, "Check: off\nSize: none, color: none");
+    ui_widget *radios[] = {
+        ui_radio_new(p[1], 0, 0, 0, 0, "Small"), ui_radio_new(p[1], 0, 22, 0, 0, "Large"),
+        ui_radio_new(p[2], 0, 0, 0, 0, "Red"), ui_radio_new(p[2], 0, 22, 0, 0, "Green"),
+        ui_radio_new(p[2], 0, 44, 0, 0, "Blue"),
+    };
+    ui_check_set(off, true);
+    ui_widget_enable(off, false);
+    ui_radio_set(radios[0]);
+    ui_radio_set(radios[2]);
+    show_choices(NULL, 0, NULL, p);
+    ui_on(p[0], UI_CHANGED, show_choices, p);
+    for (size_t i = 0; i < sizeof radios / sizeof *radios; i++)
+        ui_on(radios[i], UI_CHANGED, show_choices, p);
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -126,6 +168,7 @@ int main(void)
     counter_new(panel, 80, 20);   // half outside the panel: clipped
     counter_new(panel, 10, 10);
     buttons_window();
+    choices_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

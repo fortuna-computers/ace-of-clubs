@@ -115,7 +115,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.10 Group box, image, progress bar. Needs 9.2.1, 9.2.2/9.2.3. Plan: `.claude/plans/ui-group-image-progress.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.11 Text area: plain multi-line field (forms, notes, logs); the full editor is 9.8. Needs 9.2.6. Plan: `.claude/plans/ui-area.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.12 Dialogs: modal windows, message box (OK/Cancel, Yes/No), input box. Needs 9.2.3, 9.2.5. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.13 Clipboard: text kept in the WM (`CLIP_SET`/`CLIP_GET`, type byte reserved, no broadcast), `ui_clip_*`, `wm clip`; copy/cut/paste in the text field and text area. Needs 9.2.5, 9.2.11. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.13 Clipboard: text kept in the WM (`CLIP_SET`/`CLIP_GET`, type byte reserved, no broadcast), `ui_clip_*`, `wm clip`; copy/cut/paste in the text field and text area. Needs 9.2.5, 9.2.11. Plan: `.claude/plans/ui-clip.md`. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.14 Lua binding: `ui.so` C module over the C API. Needs the rest of 9.2. |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click: the graphics card reports click counts on mouse-button events (a change in the card project: write a prompt for it, like `.claude/prompts/card-clip.md`), the WM forwards them, the core gets `ui_mouse.clicks`; the text field selects a word on double-click (and the text area, list box use it). Needs 9.2.5. Asked by Andre 2026-12-07. |  |  |
 | 9.3 GUI terminal (xterm-like; needs 15.1). |  |  |

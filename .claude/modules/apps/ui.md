@@ -1,6 +1,6 @@
 # Widget library (`sdk/ui/`)
 
-Built-in SDK library, tasks 9.2.1-9.2.10 (later tasks add to the map when they land). See [gui.md](gui.md) for the window manager it talks to and [design.md](../../design.md) for the overview. Settled choices: DECISIONS "Widget library (9.2)", "Widget library core (9.2.1)", "Widget clipping (9.2.1)".
+Built-in SDK library, tasks 9.2.1-9.2.13 (later tasks add to the map when they land). See [gui.md](gui.md) for the window manager it talks to and [design.md](../../design.md) for the overview. Settled choices: DECISIONS "Widget library (9.2)", "Widget library core (9.2.1)", "Widget clipping (9.2.1)".
 
 - A retained-mode toolkit: the program builds its widgets once, the library keeps the tree, repaints what changed and routes the card's mouse and keyboard events.
 - A static library compiled into each program (`ACE_UI` in `sdk/ace.mk`, `sdk/ace-program.cmake`, `kernel/main/rom.cmake`), like `sdk/wm`. Not a shared `.so`, not in the kernel ABI.
@@ -100,7 +100,7 @@ Related files outside `sdk/ui/`: `programs/wm/wm_popupmenu.c` (the WM's side of 
 - Dirty areas are one bounding rectangle per widget: fine until measured.
 - Uploaded fonts in widgets (the library can't know their cell size). Scrolling in GUI mode (0x2E is dropped there): scrolled widgets repaint. Leave detection uses the next motion elsewhere.
 - The blink period is a library constant, not a `[ui]` key (needs a protocol change).
-- Text fields: no read-only mode, input filter or undo; password fields must refuse copy/cut once the clipboard (9.2.13) exists.
+- Text fields: no read-only mode, input filter or undo; password fields must refuse copy/cut (the clipboard, 9.2.13, exists now: check that the password flag is honored).
 - Lists: no horizontal scroll, type-ahead, owner-drawn rows or double-click. `ui_list_*` also takes a drop-down (vs `ui_dropdown_add`...): provisional. The wheel doesn't change a closed drop-down. No mnemonics or button image.
 - The popup API (`ui_popup.c`) stays private until a second user (tooltips) needs it.
 - Popup menus too tall for the screen are cut, like the bar's. A refused popup menu gives the asking widget no `UI_MENU_CLOSED` (only a log line). Shift+F10 freed from the WM and the 4 px opening-release rule are provisional (OPEN_QUESTIONS "Window manager").

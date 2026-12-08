@@ -350,7 +350,7 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - The window size comes from the card's report; `acetest gpu` puts the card
   back in terminal mode.
 
-### `wm.t`: window manager (tasks 9.0.3, 9.1.1-9.1.3; skipped without the card)
+### `wm.t`: window manager (tasks 9.0.3, 9.1.1-9.1.3, 9.2.12a, 9.2.13; skipped without the card)
 - Without a WM, `wm list` and `wm reload` say they can't reach it (exit 1).
 - `wmtest` (132+ checks) starts `/sys/wm` itself and checks connecting,
   windows, drawing batches, ownership, slots, uploads, cleanup after a
@@ -358,14 +358,17 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   and its refusals: EPERM, EINVAL for bad depth, duplicate shortcut or F10,
   EMSGSIZE), the bar's strip, window states (maximize, minimize, restore,
   the focus after a minimize, refusals, fixed windows), `wm reload` with a
-  bad value (logged), a v1 client refused, the window budget (card's minus
+  bad value (logged), modal dialogs (centered over the owner, focused
+  instead of it, `wm list`'s `owner`, refusals, minimized/restored with the
+  owner, destroyed with it), a v1 client refused, the window budget (card's minus
   4) and clients after the WM is killed. Then sh's screen is back.
 - `wm -s` (a session started by init: no Quit GUI) runs and answers `wm list`.
+- Clipboard (9.2.13): `wm clip` against a WM logging to a file: set from words and stdin, clear, a 64 KB round trip, 64 KB + 1 (EFBIG) and invalid UTF-8 refused with the clipboard kept, usage, the refusal in the WM log; `uitest clip` (`ui_clip_*`).
 
-### `ui.t`: widget library (tasks 9.2.1-9.2.10; skipped without the card)
-- `uitest` (339+ checks) starts `/sys/wm` itself and checks, against the real WM and card: `ui_init`; windows (created, retitled, menus, destroyed); widgets drawn (label, buttons, circle, check boxes and radios, text fields, scrollbars, list boxes, drop-downs, group box, image, progress bar: every batch reaches the card, nothing refused); `THEME_GET` against the `[ui]`/`[wm]` settings and `THEME_CHANGED` after `config set ui.face 7` and a reload (old value put back); timers in order and on time; a drop-down's popup window appearing and going; popup menus (opened by the WM, not listed as windows, one closing the other, refusals); an fd watch; `ui_run` ending with the last window; no window left by a killed program. Then sh's screen is back (`winsize` answers, `/mq` lists).
+### `ui.t`: widget library (tasks 9.2.1-9.2.12b; skipped without the card)
+- `uitest` (339+ checks) starts `/sys/wm` itself and checks, against the real WM and card: `ui_init`; windows (created, retitled, menus, destroyed); widgets drawn (label, buttons, circle, check boxes and radios, text fields, scrollbars, list boxes, drop-downs, group box, image, progress bar, text areas with a log capped at 1 KB under 200 appends, dialogs centered over the owner and focused, `ui_dialog_run` results, a message box and an input box, ECANCELED when the owner goes: every batch reaches the card, nothing refused); `THEME_GET` against the `[ui]`/`[wm]` settings and `THEME_CHANGED` after `config set ui.face 7` and a reload (old value put back); timers in order and on time; a drop-down's popup window appearing and going; popup menus (opened by the WM, not listed as windows, one closing the other, refusals); an fd watch; `ui_run` ending with the last window; no window left by a killed program. Then sh's screen is back (`winsize` answers, `/mq` lists).
 - Left out: routing, focus, painting and widget behavior (host-tested in `sdk/ui/test/`); the look and feel on screen (`uidemo`, by hand).
-- Host tests (`make test`): `sdk/ui/test/` (core, widgets, field, scroll, list, drop-down, context menus, group/image/progress) over a fake backend; the WM's popup-menu set, layout and navigation in `programs/wm/test/test_wm_menu.c`.
+- Host tests (`make test`): `sdk/ui/test/` (core, widgets, field, scroll, list, drop-down, context menus, group/image/progress, rows, text area, dialogs, message/input box, clipboard) over a fake backend; the WM's popup-menu set, layout and navigation in `programs/wm/test/test_wm_menu.c`.
 
 ### `test_terminal.py`: typing at the terminal (28)
 - **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,

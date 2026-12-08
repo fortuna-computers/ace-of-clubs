@@ -1,6 +1,6 @@
 # Widget library (`sdk/ui/`)
 
-Built-in SDK library, tasks 9.2.1-9.2.9 (9.2.10 group box, image and progress bar and later tasks add to the map when they land). See [gui.md](gui.md) for the window manager it talks to and [design.md](../../design.md) for the overview. Settled choices: DECISIONS "Widget library (9.2)", "Widget library core (9.2.1)", "Widget clipping (9.2.1)".
+Built-in SDK library, tasks 9.2.1-9.2.10 (later tasks add to the map when they land). See [gui.md](gui.md) for the window manager it talks to and [design.md](../../design.md) for the overview. Settled choices: DECISIONS "Widget library (9.2)", "Widget library core (9.2.1)", "Widget clipping (9.2.1)".
 
 - A retained-mode toolkit: the program builds its widgets once, the library keeps the tree, repaints what changed and routes the card's mouse and keyboard events.
 - A static library compiled into each program (`ACE_UI` in `sdk/ace.mk`, `sdk/ace-program.cmake`, `kernel/main/rom.cmake`), like `sdk/wm`. Not a shared `.so`, not in the kernel ABI.
@@ -34,6 +34,9 @@ Built-in SDK library, tasks 9.2.1-9.2.9 (9.2.10 group box, image and progress ba
 - `ui_popup.c`: library-private popups: a floating card window owned by a widget (the drop-down's list).
 - `ui_dropdown.c`: drop-down (9.2.8), list only.
 - `ui_context.c`: context menus (9.2.9): `UI_MSG_CONTEXT` bubbling and `ui_popup_menu`, answered by the WM.
+- `ui_group.c`: group box (9.2.10): etched frame, caption, a real parent.
+- `ui_image.c`: image (9.2.10): a program-owned card slot drawn centered, optional sunken frame.
+- `ui_progress.c`: progress bar (9.2.10): range, fill, percent text, busy mode on a 50 ms timer. `ui_draw_clip` (narrows drawing inside PAINT) is in `ui_paint.c`.
 - `test/`: host tests and the fake backend (see "Tests").
 
 Related files outside `sdk/ui/`: `programs/wm/wm_popupmenu.c` (the WM's side of popup menus, see [gui.md](gui.md)), `programs/tests/uitest/`, `programs/tests/uidemo/`, `test/board/ui.t`.

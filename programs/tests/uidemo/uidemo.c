@@ -1,5 +1,6 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.5, a
+// mouse and keyboard; each widget task adds its widget here. In 9.2.6, a
+// "Scrollbars" window: horizontal and vertical bars with their value shown, and a disabled one. In 9.2.5, a
 // "Fields" window: a name field (Enter prints it), a password field, a field
 // limited to 5 bytes and a disabled one. In 9.2.2 and
 // 9.2.4, a "Choices" window: check boxes (one disabled), two radio groups
@@ -179,6 +180,36 @@ static void fields_window(void)
     ui_on(pass, UI_ACTIVATE, activated, "password");
 }
 
+static void show_scroll(ui_widget *w, int event, void *arg, void *user)
+{
+    char text[32];
+    (void)event;
+    (void)arg;
+    snprintf(text, sizeof text, "Value: %d", ui_scroll_value(w));
+    ui_widget_set_text(user, text);
+}
+
+// Scrollbars: a horizontal one (0..200, page 20, step 5) and a vertical one
+// (0..50, page 10) with the value shown in a label; one disabled.
+static void scroll_window(void)
+{
+    ui_window *win = ui_window_new("Scrollbars", 300, 150, 0);
+    if (win == NULL)
+        return;
+    ui_widget *h_label = ui_label_new(win, 10, 40, 200, 0, "Value: 0");
+    ui_widget *h = ui_scroll_new(win, 10, 10, 200, 0, false);
+    ui_scroll_set(h, 0, 200, 20, 0);
+    ui_scroll_set_step(h, 5);
+    ui_on(h, UI_CHANGED, show_scroll, h_label);
+    ui_widget *v_label = ui_label_new(win, 10, 70, 200, 0, "Value: 0");
+    ui_widget *v = ui_scroll_new(win, 230, 10, 0, 130, true);
+    ui_scroll_set(v, 0, 50, 10, 0);
+    ui_on(v, UI_CHANGED, show_scroll, v_label);
+    ui_widget *off = ui_scroll_new(win, 260, 10, 0, 130, true);
+    ui_scroll_set(off, 0, 50, 10, 20);
+    ui_widget_enable(off, false);
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -200,6 +231,7 @@ int main(void)
     buttons_window();
     choices_window();
     fields_window();
+    scroll_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

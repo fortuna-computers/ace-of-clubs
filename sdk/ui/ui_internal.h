@@ -9,6 +9,7 @@
 //   widgets.
 // - ui_window.c: windows on the WM, the window proc (face, Tab, Enter,
 //   Esc), the WM's events (close, resize, menu, focus, lost, theme).
+// - ui_scroll.c: the scrollbar.
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
 // - ui_paint.c: dirty areas, the flush (one draw batch per window), the
 //   ui_draw_* helpers.
@@ -212,6 +213,11 @@ void ui__edit_move(ui_edit *e, size_t to, bool extend);
 void ui__edit_select(ui_edit *e, size_t start, size_t end);
 size_t ui__edit_word_prev(const ui_edit *e, size_t i);
 size_t ui__edit_word_next(const ui_edit *e, size_t i);
+
+// ---- ui_scroll.c ----
+#define UI_REPEAT_DELAY_MS 400   // a held scrollbar button repeats after this
+#define UI_REPEAT_MS 50          // and then at this interval
+#define UI_THUMB_MIN 8           // the thumb's shortest length
 
 // ---- ui_field.c ----
 #define UI_CURSOR_BLINK_MS 500

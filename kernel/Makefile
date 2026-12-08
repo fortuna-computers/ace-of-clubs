@@ -123,6 +123,8 @@ size: idf-env
 
 # Unit tests for the pure-C parts of the kernel, built for this machine.
 HOST_BUILD   = build/host
+# The widget library's sources for its host tests (sdk/ui/test/).
+UI_HOST_SRC  = $(filter-out %/ui_backend_wm.c,$(wildcard ../sdk/ui/ui_*.c))
 HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
 
 test:
@@ -260,24 +262,11 @@ test:
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client \
 	    -o $(HOST_BUILD)/test_wm_states ../programs/wm/test/test_wm_states.c ../programs/wm/wm_states.c
 	$(HOST_BUILD)/test_wm_states
-	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
-	    -o $(HOST_BUILD)/test_ui ../sdk/ui/test/test_ui.c ../sdk/ui/test/fake_backend.c \
-	    ../sdk/ui/ui_widget.c ../sdk/ui/ui_window.c ../sdk/ui/ui_input.c ../sdk/ui/ui_paint.c \
-	    ../sdk/ui/ui_loop.c ../sdk/ui/ui_theme.c ../sdk/ui/ui_text.c ../sdk/ui/ui_utf8.c \
-	    ../sdk/ui/ui_label.c ../sdk/ui/ui_button.c ../sdk/ui/ui_toggle.c ../sdk/ui/ui_edit.c ../sdk/ui/ui_field.c ../sdk/ui/ui_check.c ../sdk/ui/ui_radio.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
-	$(HOST_BUILD)/test_ui
-	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
-	    -o $(HOST_BUILD)/test_ui_widgets ../sdk/ui/test/test_ui_widgets.c ../sdk/ui/test/fake_backend.c \
-	    ../sdk/ui/ui_widget.c ../sdk/ui/ui_window.c ../sdk/ui/ui_input.c ../sdk/ui/ui_paint.c \
-	    ../sdk/ui/ui_loop.c ../sdk/ui/ui_theme.c ../sdk/ui/ui_text.c ../sdk/ui/ui_utf8.c \
-	    ../sdk/ui/ui_label.c ../sdk/ui/ui_button.c ../sdk/ui/ui_toggle.c ../sdk/ui/ui_edit.c ../sdk/ui/ui_field.c ../sdk/ui/ui_check.c ../sdk/ui/ui_radio.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
-	$(HOST_BUILD)/test_ui_widgets
-	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
-	    -o $(HOST_BUILD)/test_ui_field ../sdk/ui/test/test_ui_field.c ../sdk/ui/test/fake_backend.c \
-	    ../sdk/ui/ui_widget.c ../sdk/ui/ui_window.c ../sdk/ui/ui_input.c ../sdk/ui/ui_paint.c \
-	    ../sdk/ui/ui_loop.c ../sdk/ui/ui_theme.c ../sdk/ui/ui_text.c ../sdk/ui/ui_utf8.c \
-	    ../sdk/ui/ui_label.c ../sdk/ui/ui_button.c ../sdk/ui/ui_toggle.c ../sdk/ui/ui_edit.c ../sdk/ui/ui_field.c ../sdk/ui/ui_check.c ../sdk/ui/ui_radio.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
-	$(HOST_BUILD)/test_ui_field
+	for t in test_ui test_ui_widgets test_ui_field test_ui_scroll; do \
+	    cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
+	        -o $(HOST_BUILD)/$$t ../sdk/ui/test/$$t.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
+	        ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c && $(HOST_BUILD)/$$t || exit 1; \
+	done
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

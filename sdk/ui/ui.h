@@ -157,6 +157,9 @@ int ui_widget_set_text(ui_widget *w, const char *utf8);
 const char *ui_widget_text(ui_widget *w);
 // Repaint w (and what lies on it) at the end of this dispatch.
 void ui_widget_invalidate(ui_widget *w);
+// The same for the part x, y, width x height of w (widget coordinates), cut
+// to the widget; UI_MSG_PAINT's rectangle tells the proc what to draw.
+void ui_widget_invalidate_rect(ui_widget *w, int x, int y, int width, int height);
 // The mouse goes to w until every button is up (a press does this itself).
 int ui_widget_capture(ui_widget *w);
 void ui_widget_set_user(ui_widget *w, void *user);
@@ -355,3 +358,23 @@ int ui_field_set_max_length(ui_widget *w, size_t bytes);
 int ui_field_select(ui_widget *w, size_t start, size_t end);
 // The selection, start == end when there is none; either pointer may be NULL.
 int ui_field_selection(ui_widget *w, size_t *start, size_t *end);
+
+// ---- Scrollbar (task 9.2.6) --------------------------------------------------
+
+// A scrollbar with arrow buttons, a trough and a thumb. The model is
+// Win32's: min, max, page and value; the value runs from min to max - page
+// and the thumb's length is page / (max - min) of the trough. Mouse only,
+// not focusable (the widget that owns it handles the keys). UI_CHANGED (arg
+// NULL) on every change by the user, each step of a thumb drag included;
+// the calls below are silent. A size of 0 in the thickness (w for a
+// vertical bar, h for a horizontal one) is UI_SCROLL_SIZE; 0 in the length
+// is EINVAL. A new scrollbar is 0, 100, 10, value 0, step 1.
+#define UI_SCROLL_SIZE 16
+ui_widget *ui_scroll_new(ui_widget *parent, int x, int y, int w, int h, bool vertical);
+// EINVAL: max < min or page < 0. The value is clamped to
+// [min, max(min, max - page)].
+int ui_scroll_set(ui_widget *w, int min, int max, int page, int value);
+int ui_scroll_set_value(ui_widget *w, int value);   // clamped
+int ui_scroll_value(ui_widget *w);                  // 0 and EINVAL for another kind of widget
+// The arrow buttons' and the wheel's step (the wheel moves 3); EINVAL below 1.
+int ui_scroll_set_step(ui_widget *w, int step);

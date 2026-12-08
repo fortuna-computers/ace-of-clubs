@@ -23,6 +23,7 @@ void fake_fail_next_event(int err);    // uib_event_next fails once with err
 
 // Card events for window win (client part).
 void fake_press(int win, int button, int x, int y, bool pressed);
+void fake_press_mods(int win, int button, int x, int y, bool pressed, unsigned mods);
 void fake_move(int win, int x, int y, unsigned buttons);
 void fake_key(int win, int hid, uint32_t ch, unsigned mods, bool pressed);
 void fake_expose(int win, int x, int y, int w, int h);

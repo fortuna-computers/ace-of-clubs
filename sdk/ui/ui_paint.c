@@ -54,6 +54,16 @@ void ui_widget_invalidate(ui_widget *w)
         ui__dirty_add(w, ui__abs_rect(w));
 }
 
+void ui_widget_invalidate_rect(ui_widget *w, int x, int y, int width, int height)
+{
+    if (!ui__alive(w, "ui_widget_invalidate_rect"))
+        return;
+    ui_rect a = ui__abs_rect(w);
+    ui_rect r = ui__intersect(a, (ui_rect){ a.x + x, a.y + y, width, height });
+    if (!ui__empty(r))
+        ui__dirty_add(w, r);
+}
+
 // ---- The batch --------------------------------------------------------------------
 
 static struct {

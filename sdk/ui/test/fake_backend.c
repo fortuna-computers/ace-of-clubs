@@ -105,7 +105,12 @@ static void card(int win, FcEvent ev)
 
 void fake_press(int win, int button, int x, int y, bool pressed)
 {
-    card(win, (FcEvent){ .type = FC_EV_MOUSE_BUTTON, .pressed = pressed,
+    fake_press_mods(win, button, x, y, pressed, 0);
+}
+
+void fake_press_mods(int win, int button, int x, int y, bool pressed, unsigned mods)
+{
+    card(win, (FcEvent){ .type = FC_EV_MOUSE_BUTTON, .pressed = pressed, .modifiers = (uint8_t)mods,
                          .mouse_button = { .button = (uint8_t)button, .x = (int16_t)x,
                                            .y = (int16_t)y } });
 }

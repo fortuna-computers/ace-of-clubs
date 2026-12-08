@@ -343,6 +343,31 @@ static void test_fields(void)
     CHECK(wm_sync() == 0);
 }
 
+// Scrollbars (9.2.6) drawn against the real WM and card, and an arrow held
+// long enough to repeat. The behavior is host-tested.
+static void test_scrolls(void)
+{
+    ui_window *win = ui_window_new("uitest scrollbars", 240, 120, 0);
+    CHECK(win != NULL);
+    ui_widget *h = ui_scroll_new(win, 10, 10, 200, 0, false);
+    ui_widget *v = ui_scroll_new(win, 214, 10, 0, 100, true);
+    ui_widget *off = ui_scroll_new(win, 10, 40, 100, 0, false);
+    CHECK(h && v && off);
+    if (!off)
+        return;
+    CHECK(ui_scroll_set(h, 0, 500, 50, 120) == 0 && ui_scroll_value(h) == 120);
+    CHECK(ui_scroll_set(v, 0, 10, 10, 0) == 0);   // nothing to scroll
+    CHECK(ui_scroll_set_value(h, 1000) == 0 && ui_scroll_value(h) == 450);
+    ui_widget_enable(off, false);
+    pump(100);
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = client_of(getpid());
+    CHECK(me != NULL && me->dropped == 0);   // nothing refused
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // THEME_GET's table matches the settings; a reload brings THEME_CHANGED.
 static void test_theme(void)
 {
@@ -479,6 +504,7 @@ int main(int argc, char **argv)
     test_widgets();
     test_toggles();
     test_fields();
+    test_scrolls();
     test_theme();
     test_loop();
     test_run_ends();

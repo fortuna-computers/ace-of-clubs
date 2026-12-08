@@ -469,6 +469,41 @@ static void test_group_image_progress(void)
     CHECK(wm_sync() == 0 && wm_image_free(slot) == 0);
 }
 
+// Text areas (9.2.11) drawn against the real WM: no batch refused; the cap
+// of a log under 200 appends. The behavior is host-tested.
+static void test_areas(void)
+{
+    ui_window *win = ui_window_new("uitest areas", 400, 200, 0);
+    CHECK(win != NULL);
+    ui_widget *wrap = ui_area_new(win, 10, 10, 180, 120, 0);
+    ui_widget *nowrap = ui_area_new(win, 200, 10, 180, 120, UI_AREA_NOWRAP);
+    ui_widget *log = ui_area_new(win, 10, 140, 370, 50, 0);
+    CHECK(wrap && nowrap && log);
+    if (!log)
+        return;
+    CHECK(ui_widget_set_text(wrap, "A text that wraps at the edge of the area, and\tuses tabs.\n\nSecond paragraph.") == 0);
+    CHECK(ui_widget_set_text(nowrap, "One very long line that runs past the edge of the area and needs a horizontal bar\nshort") == 0);
+    CHECK(ui_area_select(wrap, 2, 10) == 0);
+    CHECK(ui_area_set_readonly(log, true) == 0 && ui_area_set_max_length(log, 1024) == 0);
+    char line[32];
+    for (int i = 0; i < 200; i++) {
+        snprintf(line, sizeof line, "log line %d\n", i);
+        CHECK(ui_area_append(log, line) == 0);
+    }
+    const char *text = ui_widget_text(log);
+    size_t len = strlen(text);
+    CHECK(len <= 1024 && len > 0);
+    CHECK(strncmp(text, "log line ", 9) == 0);               // starts at a line start
+    CHECK(len >= 1 && text[len - 1] == '\n' && strstr(text, "log line 199\n") != NULL);
+    pump(700);   // a few blinks of the cursor
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = (list(), client_of(getpid()));
+    CHECK(me != NULL && me->dropped == 0);   // nothing refused
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // Popup menus (task 9.2.9): the WM opens them (its windows aren't listed);
 // a second one closes the first (UI_MENU_CLOSED on its widget); refusals.
 static int menu_closed[2];
@@ -668,6 +703,7 @@ int main(int argc, char **argv)
     test_lists();
     test_dropdown();
     test_group_image_progress();
+    test_areas();
     test_popup_menu();
     test_theme();
     test_loop();

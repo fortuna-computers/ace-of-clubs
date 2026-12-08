@@ -1,5 +1,9 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.10, a
+// mouse and keyboard; each widget task adds its widget here. In 9.2.11, a
+// "Text areas" window: a notes area (word wrap; Enter inserts a line, Tab a
+// tab, Ctrl+Tab moves the focus, Ctrl+Enter prints the text), a no-wrap area
+// with a horizontal bar, and a read-only log a timer feeds every second
+// (the view follows the end unless scrolled up; capped at 1 KB). In 9.2.10, a
 // "Group, image, progress" window: a group box holding a framed image (a
 // 16x16 pattern uploaded here and again after kshell) and an empty framed
 // one; a "Progress" group with a bar running 0-100 with its percent, a bar
@@ -497,6 +501,42 @@ static void group_window(void)
     ui_radio_new(r2, 10, fh + 24, 0, 0, "Blue");
 }
 
+static void notes_done(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    printf("uidemo: %s: \"%s\"\n", (const char *)user, ui_widget_text(w));
+    fflush(stdout);
+}
+
+static void log_tick(int id, void *user)
+{
+    static int n;
+    char line[48];
+    (void)id;
+    snprintf(line, sizeof line, "tick %d\n", ++n);
+    ui_area_append(user, line);
+}
+
+static void area_window(void)
+{
+    ui_window *win = ui_window_new("Text areas", 400, 330, 0);
+    if (win == NULL)
+        return;
+    ui_label_new(win, 10, 8, 0, 0, "Notes (Ctrl+Enter prints):");
+    ui_widget *notes = ui_area_new(win, 10, 24, 380, 100, 0);
+    ui_widget_set_text(notes, "Type here. A long line wraps at the edge of the area, and\ttabs line up.\n\nCtrl+Tab moves the focus.");
+    ui_on(notes, UI_ACTIVATE, notes_done, "notes");
+    ui_label_new(win, 10, 132, 0, 0, "No wrap:");
+    ui_widget *wide = ui_area_new(win, 10, 148, 380, 70, UI_AREA_NOWRAP);
+    ui_widget_set_text(wide, "A line much longer than the area, so the horizontal scrollbar shows up and the view follows the cursor.\nShort.\nAnother long long long long long long long long long long long long line.");
+    ui_label_new(win, 10, 226, 0, 0, "Log (read-only, 1 KB):");
+    ui_widget *log = ui_area_new(win, 10, 242, 380, 78, 0);
+    ui_area_set_readonly(log, true);
+    ui_area_set_max_length(log, 1024);
+    ui_timer(1000, true, log_tick, log);
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -523,6 +563,7 @@ int main(void)
     dropdown_window();
     context_window();
     group_window();
+    area_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

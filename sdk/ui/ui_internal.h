@@ -11,6 +11,7 @@
 //   Esc), the WM's events (close, resize, menu, focus, lost, theme).
 // - ui_popup.c: popups, floating windows owned by a widget (the drop-down's list).
 // - ui_scroll.c: the scrollbar.
+// - ui_area.c (with ui_rows.c, its layout, and ui_edit.c): the text area.
 // - ui_group.c, ui_image.c, ui_progress.c: group box, image, progress bar.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
@@ -154,6 +155,10 @@ int ui__live_windows(void);
 // A window made of an existing WM window id: linked, painted, CREATE sent.
 ui_widget *ui__window_make(int id, int w, int h);
 
+// Send k as UI_MSG_DEFAULT_KEY to the window's default widget (what Enter
+// does): 1 when there was one to send it to, 0 when not.
+int ui__window_default_key(ui_widget *w, ui_key *k);
+
 // ---- ui_popup.c (floating windows owned by a widget; one per window) ----
 // Open a popup of w x h whose corner is at x, y from owner's corner. NULL
 // and errno on failure. The popup's root paints FACE; the caller adds
@@ -259,6 +264,35 @@ void ui__edit_move(ui_edit *e, size_t to, bool extend);
 void ui__edit_select(ui_edit *e, size_t start, size_t end);
 size_t ui__edit_word_prev(const ui_edit *e, size_t i);
 size_t ui__edit_word_next(const ui_edit *e, size_t i);
+// Add s at the end without touching the cursor or the selection. Past max,
+// whole lines go from the start (the text area's log: ui_area_append); cur
+// and anchor move back by what went (0 when theirs went). 0, or ENOMEM.
+int ui__edit_append(ui_edit *e, const char *s);
+
+// ---- ui_rows.c: the text area's layout (task 9.2.11) ----
+// A string cut into rows, with no widgets and no drawing. A '\n' ends a
+// row; the text after the last one is a row even when empty. Wrap (cells >=
+// 1): break after the last space or tab of the row (the space stays at its
+// end, and may stick out past the edge), else cut the word at the edge; a
+// row takes at least one code point. A '\t' goes to the next multiple of 8
+// cells from the row's start. One code point is one cell.
+typedef struct {
+    size_t *start;   // byte offset of each row's first code point (malloc'd)
+    int n, cap;      // rows (at least 1: "" is one empty row)
+    int widest;      // cells of the widest row (for NOWRAP's horizontal bar)
+} ui_rows;
+int ui__rows_layout(ui_rows *r, const char *s, int cells, bool wrap);   // 0 or ENOMEM
+void ui__rows_free(ui_rows *r);
+// The row of a byte. At a wrap break the byte ends row k and starts row k+1:
+// row_end picks k (the cursor drawn after the last cell of row k).
+int ui__rows_find(const ui_rows *r, const char *s, size_t byte, bool row_end);
+// Cells from the row's start to byte, tabs expanded.
+int ui__rows_col(const ui_rows *r, const char *s, int row, size_t byte);
+// The boundary nearest to column col (a column inside a tab goes to its
+// nearer side), clamped to the row's end.
+size_t ui__rows_byte(const ui_rows *r, const char *s, int row, int col);
+// Where the row ends: before its '\n', or the next row's start at a wrap break.
+size_t ui__rows_end(const ui_rows *r, const char *s, int row);
 
 // ---- ui_scroll.c ----
 // An arrow button (FACE, bevel, a triangle: dir 0 up, 1 down, 2 left, 3 right);

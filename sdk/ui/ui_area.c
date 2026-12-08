@@ -1,0 +1,766 @@
+// Text area (task 9.2.11): the text field's keys and mouse over rows of
+// text, with word wrap or a horizontal scrollbar. The buffer is ui_edit.c
+// and the layout ui_rows.c (both pure); this file maps keys and the mouse
+// to them and draws the result.
+//
+// As in the field, the text lives in w->text and the ui_edit borrows it for
+// each message (`sync_in`, `sync_out`). One code point is one font cell.
+// The whole text is laid out again on every change of text or width: fine
+// at the default 16 KB, measure before optimizing.
+#include "ui_internal.h"
+
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define HID_ENTER 0x28
+#define HID_BACKSPACE 0x2A
+#define HID_TAB 0x2B
+#define HID_A 0x04
+#define HID_PAGEUP 0x4B
+#define HID_HOME 0x4A
+#define HID_DELETE 0x4C
+#define HID_END 0x4D
+#define HID_PAGEDOWN 0x4E
+#define HID_RIGHT 0x4F
+#define HID_LEFT 0x50
+#define HID_DOWN 0x51
+#define HID_UP 0x52
+#define HID_KP_ENTER 0x58
+
+#define BORDER 2              // the sunken bevel
+#define PAD 3                 // between the widget's edge and the text
+#define DEFAULT_MAX 16384
+#define FIT_CELLS 40
+#define FIT_ROWS 6
+#define WHEEL_ROWS 3
+
+typedef struct {
+    ui_edit ed;
+    ui_rows rows;
+    bool wrap, readonly;
+    bool at_row_end;          // the cursor sits at the end of a wrapped row
+    bool dragging;            // the left button went down on the area
+    bool blink_on;            // the cursor is in its visible half
+    bool vshown, hshown;
+    int timer;                // the blink timer's id; 0: none
+    int top;                  // first visible row
+    int left;                 // first visible cell (NOWRAP)
+    int goal;                 // the column Up/Down keep; -1: none
+    ui_widget *vbar, *hbar;
+} area;
+
+static int area_proc(ui_widget *w, int msg, void *arg);
+
+static area *sync_in(ui_widget *w)
+{
+    area *a = ui_widget_data(w);
+    a->ed.text = w->text;
+    return a;
+}
+
+static void sync_out(ui_widget *w, area *a)
+{
+    w->text = a->ed.text;
+}
+
+static void out_of_memory(void)
+{
+    ui__fail("ui_area", ENOMEM, "out of memory");
+}
+
+// ---- Geometry ------------------------------------------------------------------------
+
+static int cell_w(ui_widget *w)
+{
+    int cw = ui_text_width(w, "0");
+    return cw > 0 ? cw : 1;
+}
+
+static int text_right(ui_widget *w, const area *a)
+{
+    return w->w - (a->vshown ? BORDER + UI_SCROLL_SIZE : PAD);
+}
+
+static int text_bottom(ui_widget *w, const area *a)
+{
+    return w->h - (a->hshown ? BORDER + UI_SCROLL_SIZE : PAD);
+}
+
+static int vis_cells(ui_widget *w, const area *a)
+{
+    int n = (text_right(w, a) - PAD) / cell_w(w);
+    return n < 1 ? 1 : n;
+}
+
+static int vis_rows(ui_widget *w, const area *a)
+{
+    int n = (text_bottom(w, a) - PAD) / ui_font_height(w);
+    return n < 1 ? 1 : n;
+}
+
+static int top_max(ui_widget *w, const area *a)
+{
+    int n = a->rows.n - vis_rows(w, a);
+    return n > 0 ? n : 0;
+}
+
+static int left_max(ui_widget *w, const area *a)
+{
+    int n = a->rows.widest + 1 - vis_cells(w, a);
+    return a->wrap || n < 0 ? 0 : n;
+}
+
+// ---- Layout and scrollbars -----------------------------------------------------------
+
+static void place_bars(ui_widget *w, area *a)
+{
+    int inner_w = w->w - 2 * BORDER, inner_h = w->h - 2 * BORDER;
+    if (a->vshown)
+        ui_widget_move(a->vbar, w->w - BORDER - UI_SCROLL_SIZE, BORDER, UI_SCROLL_SIZE,
+                       inner_h - (a->hshown ? UI_SCROLL_SIZE : 0) > 0
+                           ? inner_h - (a->hshown ? UI_SCROLL_SIZE : 0) : 1);
+    if (a->hshown)
+        ui_widget_move(a->hbar, BORDER, w->h - BORDER - UI_SCROLL_SIZE,
+                       inner_w - (a->vshown ? UI_SCROLL_SIZE : 0) > 0
+                           ? inner_w - (a->vshown ? UI_SCROLL_SIZE : 0) : 1,
+                       UI_SCROLL_SIZE);
+    ui_widget_show(a->vbar, a->vshown);
+    ui_widget_show(a->hbar, a->hshown);
+}
+
+// Lay the text out again for the current size: the bars show only when
+// needed (once shown during this pass, one stays: no flip-flopping), the
+// text narrows for the vertical one. Keeps top and left in range and the
+// bars in line.
+static void relayout(ui_widget *w, area *a)
+{
+    if (a->vbar == NULL)
+        return;
+    const char *s = ui__edit_str(&a->ed);
+    bool v = false, h = false;
+    for (int pass = 0; pass < 3; pass++) {
+        a->vshown = v;
+        a->hshown = h;
+        if (ui__rows_layout(&a->rows, s, vis_cells(w, a), a->wrap) != 0) {
+            out_of_memory();
+            return;
+        }
+        bool nv = v || a->rows.n > vis_rows(w, a);
+        bool nh = h || (!a->wrap && a->rows.widest > vis_cells(w, a));
+        if (nv == v && nh == h)
+            break;
+        v = nv;
+        h = nh;
+    }
+    if (a->top > top_max(w, a))
+        a->top = top_max(w, a);
+    if (a->left > left_max(w, a))
+        a->left = left_max(w, a);
+    place_bars(w, a);
+    ui_scroll_set(a->vbar, 0, a->rows.n, vis_rows(w, a), a->top);
+    ui_scroll_set(a->hbar, 0, a->rows.widest + 1, vis_cells(w, a), a->left);
+}
+
+static int cursor_row(const area *a)
+{
+    return ui__rows_find(&a->rows, ui__edit_str(&a->ed), a->ed.cur, a->at_row_end);
+}
+
+// Scroll only as much as needed to show the cursor.
+static void show_cursor(ui_widget *w, area *a)
+{
+    if (a->vbar == NULL)
+        return;
+    int row = cursor_row(a), vr = vis_rows(w, a);
+    if (row < a->top)
+        a->top = row;
+    else if (row >= a->top + vr)
+        a->top = row - vr + 1;
+    if (!a->wrap) {
+        int col = ui__rows_col(&a->rows, ui__edit_str(&a->ed), row, a->ed.cur), vc = vis_cells(w, a);
+        if (col < a->left)
+            a->left = col;
+        else if (col > a->left + vc)
+            a->left = col - vc;
+    }
+    if (a->top > top_max(w, a))
+        a->top = top_max(w, a);
+    if (a->left > left_max(w, a))
+        a->left = left_max(w, a);
+    ui_scroll_set_value(a->vbar, a->top);
+    ui_scroll_set_value(a->hbar, a->left);
+}
+
+// Scroll to row t (clamped).
+static void set_top(ui_widget *w, area *a, int t)
+{
+    int max = top_max(w, a);
+    t = t < 0 ? 0 : t > max ? max : t;
+    if (t == a->top)
+        return;
+    a->top = t;
+    ui_scroll_set_value(a->vbar, t);
+    ui_widget_invalidate(w);
+}
+
+static void relayout_and_show(ui_widget *w, area *a)
+{
+    relayout(w, a);
+    show_cursor(w, a);
+    ui_widget_invalidate(w);
+}
+
+static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
+{
+    ui_widget *w = user;
+    area *a = ui_widget_data(w);
+    (void)event;
+    (void)arg;
+    if (bar == a->vbar)
+        a->top = ui_scroll_value(bar);
+    else
+        a->left = ui_scroll_value(bar);
+    ui_widget_invalidate(w);
+}
+
+// ---- Blink ---------------------------------------------------------------------------
+
+static void blink_tick(int id, void *user)
+{
+    (void)id;
+    ui_widget *w = user;
+    area *a = ui_widget_data(w);
+    if (!ui_widget_has_focus(w)) {
+        ui_timer_cancel(a->timer);
+        a->timer = 0;
+        ui_widget_invalidate(w);
+        return;
+    }
+    a->blink_on = !a->blink_on;
+    ui_widget_invalidate(w);
+}
+
+// The timer runs only while the area has the focus and its window the
+// keyboard; restart shows the cursor and starts a new period.
+static void blink_sync(ui_widget *w, area *a, bool restart)
+{
+    bool want = ui_widget_has_focus(w) && ui_widget_enabled(w);
+    if (!want || restart) {
+        if (a->timer != 0)
+            ui_timer_cancel(a->timer);
+        a->timer = 0;
+    }
+    if (!want)
+        return;
+    if (restart || a->timer == 0)
+        a->blink_on = true;
+    if (a->timer == 0) {
+        int id = ui_timer(UI_CURSOR_BLINK_MS, true, blink_tick, w);
+        a->timer = id > 0 ? id : 0;
+    }
+}
+
+// ---- Painting ------------------------------------------------------------------------
+
+// Draw the code points of s[from, to) that start at cell col_from of their
+// row, only the cells inside the view [left, left + vis); a tab is drawn
+// as spaces. y is the row's top.
+static void draw_run(ui_widget *w, const area *a, const char *s, size_t from, size_t to,
+                     int col_from, int y, int fg)
+{
+    if (to <= from)
+        return;
+    int left = a->left, vis = vis_cells(w, a), cw = cell_w(w);
+    char *buf = malloc((to - from) * 8 + 1);
+    if (buf == NULL)
+        return;
+    size_t n = 0;
+    int col = col_from, first = -1;
+    for (size_t i = from; i < to; i = ui__utf8_next(s, i)) {
+        int wd = s[i] == '\t' ? 8 - col % 8 : 1;
+        for (int c = col; c < col + wd; c++) {
+            if (c < left || c >= left + vis)
+                continue;
+            if (first < 0)
+                first = c;
+            if (s[i] == '\t') {
+                buf[n++] = ' ';
+            } else {
+                size_t len = ui__utf8_next(s, i) - i;
+                memcpy(buf + n, s + i, len);
+                n += len;
+            }
+        }
+        col += wd;
+    }
+    buf[n] = '\0';
+    if (n > 0)
+        ui_draw_text(w, PAD + (first - left) * cw, y, buf, fg, -1);
+    free(buf);
+}
+
+static size_t clamp_to(size_t v, size_t lo, size_t hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
+static void paint_row(ui_widget *w, const area *a, int k, int y, bool focused, int fg)
+{
+    const char *s = ui__edit_str(&a->ed);
+    size_t rs = a->rows.start[k], re = ui__rows_end(&a->rows, s, k), sa = rs, sb = rs;
+    if (focused) {
+        size_t lo, hi;
+        ui__edit_range(&a->ed, &lo, &hi);
+        sa = clamp_to(lo, rs, re);
+        sb = clamp_to(hi, rs, re);
+    }
+    int cw = cell_w(w), left = a->left, vis = vis_cells(w, a);
+    if (sb > sa) {
+        int c0 = ui__rows_col(&a->rows, s, k, sa), c1 = ui__rows_col(&a->rows, s, k, sb);
+        c0 = c0 < left ? left : c0;
+        c1 = c1 > left + vis ? left + vis : c1;
+        if (c1 > c0)
+            ui_draw_rect(w, PAD + (c0 - left) * cw, y, (c1 - c0) * cw, ui_font_height(w),
+                         ui_color(UI_COLOR_HIGHLIGHT), true);
+    }
+    int ca = ui__rows_col(&a->rows, s, k, sa), cb = ui__rows_col(&a->rows, s, k, sb);
+    draw_run(w, a, s, rs, sa, 0, y, fg);
+    draw_run(w, a, s, sa, sb, ca, y, ui_color(UI_COLOR_HIGHLIGHT_TEXT));
+    draw_run(w, a, s, sb, re, cb, y, fg);
+}
+
+static void paint(ui_widget *w, area *a)
+{
+    bool enabled = ui_widget_enabled(w);
+    blink_sync(w, a, false);
+    int cw = cell_w(w), fh = ui_font_height(w);
+    ui_draw_rect(w, 0, 0, w->w, w->h,
+                 ui_color(enabled && !a->readonly ? UI_COLOR_FIELD : UI_COLOR_FACE), true);
+    ui_draw_bevel(w, 0, 0, w->w, w->h, true);
+    if (a->vshown && a->hshown)
+        ui_draw_rect(w, w->w - BORDER - UI_SCROLL_SIZE, w->h - BORDER - UI_SCROLL_SIZE,
+                     UI_SCROLL_SIZE, UI_SCROLL_SIZE, ui_color(UI_COLOR_FACE), true);
+    bool focused = enabled && ui_widget_has_focus(w);
+    int fg = ui_color(enabled ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
+    int vr = vis_rows(w, a);
+    for (int i = 0; i < vr && a->top + i < a->rows.n; i++)
+        paint_row(w, a, a->top + i, PAD + i * fh, focused, fg);
+    if (focused && a->blink_on) {
+        int row = cursor_row(a);
+        int col = ui__rows_col(&a->rows, ui__edit_str(&a->ed), row, a->ed.cur) - a->left;
+        if (row >= a->top && row < a->top + vr && col >= 0 && col <= vis_cells(w, a)) {
+            int x = PAD + col * cw, y = PAD + (row - a->top) * fh;
+            ui_draw_line(w, x, y, x, y + fh - 1, ui_color(UI_COLOR_FIELD_TEXT));
+        }
+    }
+}
+
+// ---- Text that comes in --------------------------------------------------------------
+
+// A copy of s without '\r' (so "\r\n" becomes "\n"); NULL: out of memory.
+static char *without_cr(const char *s)
+{
+    char *c = malloc(strlen(s) + 1);
+    if (c == NULL)
+        return NULL;
+    char *d = c;
+    for (; *s != '\0'; s++)
+        if (*s != '\r')
+            *d++ = *s;
+    *d = '\0';
+    return c;
+}
+
+// ---- Editing -------------------------------------------------------------------------
+
+// After a change by the user: hand the text back, lay it out, keep the
+// cursor in view, show it, and tell the program if the text changed (last:
+// the callback may destroy the widget).
+static void done(ui_widget *w, area *a, bool changed)
+{
+    sync_out(w, a);
+    relayout_and_show(w, a);
+    blink_sync(w, a, true);
+    if (changed)
+        ui_emit(w, UI_CHANGED, NULL);
+}
+
+static void put(ui_widget *w, area *a, const char *utf8)
+{
+    int err = ui__edit_insert(&a->ed, utf8);
+    if (err == ENOMEM)
+        out_of_memory();
+    sync_out(w, a);
+    a->at_row_end = false;
+    a->goal = -1;
+    done(w, a, err == 0);
+}
+
+static bool soft_end(const area *a, int row, size_t byte)
+{
+    return row + 1 < a->rows.n && a->rows.start[row + 1] == byte;
+}
+
+// Move the cursor `dr` rows at the goal column (taken from where it is now
+// when none). Returns whether it lands at a wrapped row's end.
+static bool vmove(area *a, int dr, bool extend)
+{
+    const char *s = ui__edit_str(&a->ed);
+    int row = cursor_row(a);
+    if (a->goal < 0)
+        a->goal = ui__rows_col(&a->rows, s, row, a->ed.cur);
+    int r2 = row + dr;
+    r2 = r2 < 0 ? 0 : r2 >= a->rows.n ? a->rows.n - 1 : r2;
+    size_t byte = ui__rows_byte(&a->rows, s, r2, a->goal);
+    ui__edit_move(&a->ed, byte, extend);
+    return soft_end(a, r2, byte);
+}
+
+// Enter, or Ctrl+Enter: UI_ACTIVATE; with no callback on to the window's
+// default widget.
+static bool activate(ui_widget *w, const ui_key *k)
+{
+    if (ui_emit(w, UI_ACTIVATE, NULL) > 0)
+        return true;
+    ui_key copy = *k;
+    return ui__window_default_key(w, &copy) > 0;
+}
+
+static bool key_down(ui_widget *w, area *a, const ui_key *k)
+{
+    ui_edit *e = &a->ed;
+    if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
+        return false;
+    bool shift = k->mods & UI_MOD_SHIFT, ctrl = k->mods & UI_MOD_CTRL;
+    const char *s = ui__edit_str(e);
+    size_t a0, b0;
+    ui__edit_range(e, &a0, &b0);
+    bool changed = false, vertical = false, at_end = false;
+    int row = cursor_row(a), page = vis_rows(w, a) - 1 > 0 ? vis_rows(w, a) - 1 : 1;
+    switch (k->hid) {
+    case HID_LEFT:
+        if (!shift && !ctrl && a0 != b0)
+            ui__edit_move(e, a0, false);
+        else
+            ui__edit_move(e, ctrl ? ui__edit_word_prev(e, e->cur) : ui__utf8_prev(s, e->cur),
+                          shift);
+        break;
+    case HID_RIGHT:
+        if (!shift && !ctrl && a0 != b0)
+            ui__edit_move(e, b0, false);
+        else
+            ui__edit_move(e, ctrl ? ui__edit_word_next(e, e->cur) : ui__utf8_next(s, e->cur),
+                          shift);
+        break;
+    case HID_UP:
+    case HID_DOWN:
+        if (ctrl)
+            return false;
+        vertical = true;
+        at_end = vmove(a, k->hid == HID_UP ? -1 : 1, shift);
+        break;
+    case HID_PAGEUP:
+    case HID_PAGEDOWN: {
+        if (ctrl)
+            return false;
+        int dir = k->hid == HID_PAGEUP ? -1 : 1;
+        vertical = true;
+        at_end = vmove(a, dir * page, shift);
+        set_top(w, a, a->top + dir * page);
+        break;
+    }
+    case HID_HOME:
+        ui__edit_move(e, ctrl ? 0 : a->rows.start[row], shift);
+        break;
+    case HID_END: {
+        size_t to = ctrl ? ui__edit_len(e) : ui__rows_end(&a->rows, s, row);
+        ui__edit_move(e, to, shift);
+        at_end = !ctrl && soft_end(a, row, to);
+        break;
+    }
+    case HID_BACKSPACE:
+    case HID_DELETE:
+        if (a->readonly)
+            return false;
+        if (ui__edit_delete(e, k->hid == HID_BACKSPACE ? -1 : 1, ctrl, &changed) == ENOMEM)
+            out_of_memory();
+        break;
+    case HID_A:
+        if (!ctrl || shift)
+            return false;
+        ui__edit_select(e, 0, ui__edit_len(e));
+        break;
+    case HID_ENTER:
+    case HID_KP_ENTER:
+        if (ctrl || a->readonly)
+            return activate(w, k);
+        put(w, a, "\n");
+        return true;
+    case HID_TAB:
+        if (ctrl) {
+            ui__focus_next(ui__root(w), shift ? -1 : 1);
+            return true;
+        }
+        if (a->readonly || shift)
+            return false;
+        put(w, a, "\t");
+        return true;
+    default:
+        return false;
+    }
+    if (!vertical)
+        a->goal = -1;
+    a->at_row_end = at_end;
+    done(w, a, changed);
+    return true;
+}
+
+static bool is_printable(uint32_t ch)
+{
+    return ch >= 0x20 && ch != 0x7F && !(ch >= 0x80 && ch < 0xA0);
+}
+
+// ---- Mouse ---------------------------------------------------------------------------
+
+// Put the cursor where the pointer is. Past the top or bottom edge it goes
+// one row beyond the view, and past a side one cell, so dragging scrolls a
+// step per motion event; below the last row it goes to the text's end.
+static void mouse(ui_widget *w, area *a, const ui_mouse *m, bool extend)
+{
+    const char *s = ui__edit_str(&a->ed);
+    int fh = ui_font_height(w), cw = cell_w(w), vc = vis_cells(w, a), vr = vis_rows(w, a);
+    int row;
+    if (m->y < PAD)
+        row = a->top - 1;
+    else if (m->y >= text_bottom(w, a))
+        row = a->top + vr;
+    else
+        row = a->top + (m->y - PAD) / fh;
+    size_t byte;
+    bool at_end = false;
+    if (row < 0) {
+        byte = 0;
+    } else if (row >= a->rows.n) {
+        byte = ui__edit_len(&a->ed);
+    } else {
+        int col;
+        if (m->x < PAD)
+            col = a->left > 0 ? a->left - 1 : 0;
+        else if (m->x >= text_right(w, a))
+            col = a->left + vc + 1;
+        else
+            col = a->left + (m->x - PAD + cw / 2) / cw;
+        byte = ui__rows_byte(&a->rows, s, row, col);
+        at_end = soft_end(a, row, byte);
+    }
+    ui__edit_move(&a->ed, byte, extend);
+    a->at_row_end = at_end;
+    a->goal = -1;
+    done(w, a, false);
+}
+
+// ---- The proc ------------------------------------------------------------------------
+
+static int area_proc(ui_widget *w, int msg, void *arg)
+{
+    area *a = sync_in(w);
+    switch (msg) {
+    case UI_MSG_DESTROY:
+        if (a->timer != 0)
+            ui_timer_cancel(a->timer);
+        a->timer = 0;
+        ui__rows_free(&a->rows);
+        return 1;
+    case UI_MSG_FIT: {
+        ui_size *s = arg;
+        s->w = FIT_CELLS * cell_w(w) + PAD + BORDER + UI_SCROLL_SIZE;
+        s->h = FIT_ROWS * ui_font_height(w) + 2 * PAD;
+        return 1;
+    }
+    case UI_MSG_PAINT:
+        paint(w, a);
+        return 1;
+    case UI_MSG_SET_TEXT: {
+        ui_set_text *st = arg;
+        char *clean = without_cr(st->text);
+        if (clean == NULL) {
+            st->error = ENOMEM;
+            return 1;
+        }
+        int err = ui__edit_set(&a->ed, clean);
+        free(clean);
+        if (err != 0) {
+            st->error = err;
+            return 1;
+        }
+        ui__edit_select(&a->ed, 0, 0);
+        sync_out(w, a);
+        a->top = a->left = 0;
+        a->goal = -1;
+        a->at_row_end = false;
+        relayout(w, a);
+        ui_scroll_set_value(a->vbar, 0);
+        ui_scroll_set_value(a->hbar, 0);
+        ui_widget_invalidate(w);
+        return 1;
+    }
+    case UI_MSG_RESIZE:
+        relayout_and_show(w, a);
+        return 1;
+    case UI_MSG_FOCUS_IN:
+        blink_sync(w, a, true);
+        ui_widget_invalidate(w);
+        return 1;
+    case UI_MSG_FOCUS_OUT:
+    case UI_MSG_ENABLE:
+        a->dragging = false;
+        blink_sync(w, a, false);
+        ui_widget_invalidate(w);
+        return 1;
+    case UI_MSG_MOUSE_DOWN: {
+        const ui_mouse *m = arg;
+        if (m->button != UI_BUTTON_LEFT)
+            return 0;
+        a->dragging = true;
+        mouse(w, a, m, m->mods & UI_MOD_SHIFT);
+        return 1;
+    }
+    case UI_MSG_MOUSE_MOVE:
+        if (a->dragging)
+            mouse(w, a, arg, true);
+        return 1;
+    case UI_MSG_MOUSE_UP:
+        if (((ui_mouse *)arg)->button != UI_BUTTON_LEFT)
+            return 0;
+        a->dragging = false;
+        return 1;
+    case UI_MSG_WHEEL:
+        set_top(w, a, a->top - ((ui_mouse *)arg)->wheel * WHEEL_ROWS);
+        return 1;
+    case UI_MSG_KEY_DOWN:
+        return key_down(w, a, arg);
+    case UI_MSG_CHAR: {
+        const ui_key *k = arg;
+        if (a->readonly || (k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER))
+            || !is_printable(k->ch))
+            return 0;
+        put(w, a, k->utf8);
+        return 1;
+    }
+    }
+    return ui_default_proc(w, msg, arg);
+}
+
+ui_widget *ui_area_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags)
+{
+    if (flags & ~(unsigned)UI_AREA_NOWRAP) {
+        ui__fail("ui_area_new", EINVAL, "unknown flags 0x%x", flags);
+        return NULL;
+    }
+    ui_widget *n = ui__text_widget_new("ui_area_new", parent, area_proc, x, y, w, h, "",
+                                       sizeof(area), UI_FOCUSABLE);
+    if (n == NULL)
+        return NULL;
+    area *a = ui_widget_data(n);
+    a->wrap = !(flags & UI_AREA_NOWRAP);
+    a->ed.max = DEFAULT_MAX;
+    a->goal = -1;
+    a->vbar = ui_scroll_new(n, 0, 0, UI_SCROLL_SIZE, UI_SCROLL_SIZE, true);
+    a->hbar = a->vbar != NULL ? ui_scroll_new(n, 0, 0, UI_SCROLL_SIZE, UI_SCROLL_SIZE, false)
+                              : NULL;
+    if (a->hbar == NULL) {
+        ui_widget_destroy(n);
+        return NULL;
+    }
+    ui_on(a->vbar, UI_CHANGED, bar_changed, n);
+    ui_on(a->hbar, UI_CHANGED, bar_changed, n);
+    ui_widget_show(a->vbar, false);
+    ui_widget_show(a->hbar, false);
+    relayout(n, a);
+    return n;
+}
+
+static area *area_of(ui_widget *w, const char *fn)
+{
+    if (!ui__alive(w, fn))
+        return NULL;
+    if (w->proc != area_proc) {
+        ui__fail(fn, EINVAL, "not a text area");
+        return NULL;
+    }
+    return sync_in(w);
+}
+
+int ui_area_set_readonly(ui_widget *w, bool on)
+{
+    area *a = area_of(w, "ui_area_set_readonly");
+    if (a == NULL)
+        return -1;
+    a->readonly = on;
+    ui_widget_invalidate(w);
+    return 0;
+}
+
+int ui_area_set_max_length(ui_widget *w, size_t bytes)
+{
+    area *a = area_of(w, "ui_area_set_max_length");
+    if (a == NULL)
+        return -1;
+    int err = ui__edit_set_max(&a->ed, bytes);
+    sync_out(w, a);
+    if (err != 0)
+        return ui__fail("ui_area_set_max_length", err, "cutting the text: %s", strerror(err));
+    relayout_and_show(w, a);
+    return 0;
+}
+
+int ui_area_append(ui_widget *w, const char *utf8)
+{
+    area *a = area_of(w, "ui_area_append");
+    if (a == NULL)
+        return -1;
+    if (utf8 == NULL || !ui__utf8_valid(utf8))
+        return ui__fail("ui_area_append", EINVAL, "invalid UTF-8");
+    char *clean = without_cr(utf8);
+    if (clean == NULL)
+        return ui__fail("ui_area_append", ENOMEM, "out of memory");
+    bool at_bottom = a->top >= top_max(w, a);
+    int err = ui__edit_append(&a->ed, clean);
+    free(clean);
+    sync_out(w, a);
+    if (err != 0)
+        return ui__fail("ui_area_append", err, "adding the text: %s", strerror(err));
+    relayout(w, a);
+    if (at_bottom)
+        a->top = top_max(w, a);
+    ui_scroll_set_value(a->vbar, a->top);
+    ui_widget_invalidate(w);
+    return 0;
+}
+
+int ui_area_select(ui_widget *w, size_t start, size_t end)
+{
+    area *a = area_of(w, "ui_area_select");
+    if (a == NULL)
+        return -1;
+    ui__edit_select(&a->ed, start, end);
+    a->at_row_end = false;
+    a->goal = -1;
+    relayout_and_show(w, a);
+    return 0;
+}
+
+int ui_area_selection(ui_widget *w, size_t *start, size_t *end)
+{
+    area *a = area_of(w, "ui_area_selection");
+    if (a == NULL)
+        return -1;
+    size_t lo, hi;
+    ui__edit_range(&a->ed, &lo, &hi);
+    if (start != NULL)
+        *start = lo;
+    if (end != NULL)
+        *end = hi;
+    return 0;
+}

@@ -21,6 +21,11 @@ static int default_key(ui_widget *target, ui_key *k)
     return 1;
 }
 
+int ui__window_default_key(ui_widget *w, ui_key *k)
+{
+    return default_key(ui__root(w)->win->def, k);
+}
+
 // The root widget's proc: paints the face; handles the keys nobody did.
 static int window_proc(ui_widget *w, int msg, void *arg)
 {

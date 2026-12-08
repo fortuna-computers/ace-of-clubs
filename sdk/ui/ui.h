@@ -395,6 +395,40 @@ int ui_field_select(ui_widget *w, size_t start, size_t end);
 // The selection, start == end when there is none; either pointer may be NULL.
 int ui_field_selection(ui_widget *w, size_t *start, size_t *end);
 
+// ---- Text area (task 9.2.11) ---------------------------------------------------
+
+// A multi-line text area: the text field's keys and mouse, over rows.
+// Word wrap (a long word breaks at the edge) unless UI_AREA_NOWRAP; a
+// vertical scrollbar (and with NOWRAP a horizontal one) shows only when
+// needed. '\t' is drawn to the next multiple of 8 cells; '\r' is dropped
+// from text that comes in. Keys: arrows (Ctrl+Left/Right by word), Up/Down
+// and Home/End by row on screen, PgUp/PgDn, Ctrl+Home/End, Shift extends,
+// Ctrl+A, Backspace/Delete (Ctrl: a word), Enter inserts '\n', Tab inserts
+// '\t', Ctrl+Tab and Ctrl+Shift+Tab move the focus. Ctrl+Enter emits
+// UI_ACTIVATE (arg NULL); with no callback it goes on to the window's
+// default widget. UI_CHANGED (arg NULL) after each edit by the user; the
+// program's calls never emit. ui_widget_set_text puts the cursor at 0 and
+// the view at the top. A width of 0 fits 40 cells and the scrollbar, a
+// height of 0 fits 6 rows.
+#define UI_AREA_NOWRAP 0x01
+ui_widget *ui_area_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
+// Read-only: no typing; Tab moves the focus and Enter acts as Ctrl+Enter.
+// The program can still set and append.
+int ui_area_set_readonly(ui_widget *w, bool on);
+// The limit in bytes of UTF-8 (default 16384; 0: none). Lowering it cuts
+// the end at a whole code point; ui_widget_set_text beyond it: EINVAL;
+// typing beyond it is refused (nothing changes, no UI_CHANGED).
+int ui_area_set_max_length(ui_widget *w, size_t bytes);
+// Add utf8 at the end. Past the limit, whole lines go from the start (an
+// append longer than the limit alone keeps its tail, from a line start if
+// one fits). The cursor and selection keep their text (moved to 0 if
+// theirs went). If the last row was visible, the view goes to the end.
+// EINVAL for invalid UTF-8; ENOMEM.
+int ui_area_append(ui_widget *w, const char *utf8);
+// As ui_field_select / ui_field_selection; select scrolls to show the cursor.
+int ui_area_select(ui_widget *w, size_t start, size_t end);
+int ui_area_selection(ui_widget *w, size_t *start, size_t *end);
+
 // ---- Scrollbar (task 9.2.6) --------------------------------------------------
 
 // A scrollbar with arrow buttons, a trough and a thumb. The model is

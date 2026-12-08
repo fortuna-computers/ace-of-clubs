@@ -159,3 +159,45 @@ void ui__edit_select(ui_edit *e, size_t start, size_t end)
     e->anchor = ui__edit_snap(e, start);
     e->cur = ui__edit_snap(e, end);
 }
+
+int ui__edit_append(ui_edit *e, const char *s)
+{
+    const char *old = ui__edit_str(e);
+    size_t oldlen = strlen(old), addlen = strlen(s), len = oldlen + addlen;
+    // Where the kept text starts: the first line start (never the very end)
+    // from which what is left fits, else the first code point start that fits.
+    size_t from = 0;
+    if (e->max != 0 && len > e->max) {
+        char *all = malloc(len + 1);
+        if (all == NULL)
+            return ENOMEM;
+        memcpy(all, old, oldlen);
+        memcpy(all + oldlen, s, addlen + 1);
+        bool found = false;
+        for (size_t i = 0; i < len && !found; i++) {
+            if ((i == 0 || all[i - 1] == '\n') && len - i <= e->max) {
+                from = i;
+                found = true;
+            }
+        }
+        for (size_t i = 0; i < len && !found; i = ui__utf8_next(all, i)) {
+            if (len - i <= e->max) {
+                from = i;
+                found = true;
+            }
+        }
+        size_t keep = len - from;
+        memmove(all, all + from, keep + 1);
+        free(e->text);
+        e->text = all;
+    } else {
+        char *n = realloc(e->text, len + 1);
+        if (n == NULL)
+            return ENOMEM;
+        memcpy(n + oldlen, s, addlen + 1);
+        e->text = n;
+    }
+    e->cur = e->cur > from ? e->cur - from : 0;
+    e->anchor = e->anchor > from ? e->anchor - from : 0;
+    return 0;
+}

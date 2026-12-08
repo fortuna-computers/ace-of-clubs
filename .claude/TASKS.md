@@ -122,6 +122,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click. The card already marks double clicks (card task 17.13, flags bit 5) and fortuna_client, the WM and `ui_mouse.double_click` pass them on; split in two (2026-12-08): 9.2.15a widgets: word select in the text field and text area (drag extends by words), UI_ACTIVATE on a list box row (plan `ui-double-click.md`); 9.2.15b title bar toggles maximize, needs a card change first (prompt `.claude/prompts/card-title-double-click.md`; plan `wm-title-double-click.md`). Needs 9.2.5. Asked by Andre 2026-12-07. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.16 Lua fd watches: `ui.watch(fd or socket, events, fn)` over `ui_watch_fd`, so `ui.run` also serves `posix` fds and LuaSocket sockets (left out of 9.2.14 by Andre, 2026-12-08; meanwhile scripts can poll `ui.fd()` themselves). Needs 9.2.14a. Plan `ui-lua-watch.md` (2026-12-08). | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.17 Tree view: expandable/collapsible nodes (indented rows with +/- or arrow markers, lazy children on expand), single selection, keyboard navigation (arrows, Left/Right to collapse/expand, Enter to activate), scrollbar, `UI_ACTIVATE` on double-click (needs 9.2.15a). Built on the list box rows (`sdk/ui/ui_items.c`). Dependency of the file manager (9.9). Needs 9.2.7. Asked by Andre 2026-12-08. | | |
+| &nbsp;&nbsp;&nbsp;9.2.18 Markdown view widget: renders a Markdown text (headings, paragraphs, lists, code blocks, bold and italic, links, tables) in a scrollable area, for the viewer app (9.11) and the help navigator (9.12). Needs 9.2.6 (scrollbar); a parser is a new dependency, to confirm when planning. Added 2026-12-08. |  |  |
 | 9.3 GUI terminal (xterm-like; needs 15.1 and 15.3): a terminal widget in `sdk/ui` (`ui_term.h`, `ACE_UI_TERM`) and the `term` program on a pty (DECISIONS "GUI terminal (9.3)"). Split in two (2026-12-08). | ✅ | ✅ |
 | &nbsp;&nbsp;&nbsp;9.3a Widget and `term`: drawing with the card terminal's colors and attributes, keys, cursor, resize, title, bell, exit/hang-up, Start menu entry. Needs 15.1/15.2, 15.3. | ✅ | ✅ |
 | &nbsp;&nbsp;&nbsp;9.3b Scrollback (1000 lines), selection with copy-on-select into the one clipboard, middle-click and Ctrl+Shift+C/V, Edit and context menus, xterm mouse reporting (Shift overrides). Needs 9.3a. Implemented: `sdk/ui/term/ui_term_sb.c` (scrollback ring), `ui_term_sel.c` (selection), the widget and `term`'s Edit menu; host tests in `test_ui_term.c`. | ✅ | ✅ |
@@ -138,6 +139,8 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.8 Multi-line editor widget: a larger task in several steps, base for a text editor, a programming editor (syntax highlighting later, free and vi modes) and maybe the GUI terminal. To be defined. Needs 9.2.11. |  |  |
 | 9.9 File manager (GUI, Andre 2026-12-08: too large for 9.4): a tree view of the volumes and folders (`/sys`, `/sd`), with open, copy, move, rename, delete, new folder, and confirmation through 9.2.12b. Needs 9.2.17, 9.2.12b, 9.2.13. To be split into subtasks when planned. |  |  |
 | 9.10 Pixel art editor (GUI, Andre 2026-12-08): draw and edit small pictures with a pixel grid, a 16-color palette, and a transparent color; save and load in the card's image format, FVB (4 bpp, uncompressed or RLE; spec in `../fortuna-graphics-card/doc/modules/images.md`), so a picture made here shows on the card unchanged. Palette, how the grid is drawn (a new widget or a program only), and the file dialogs to settle at planning. Needs 9.2.12. Added 2026-12-08. |  |  |
+| 9.11 Markdown viewer app (GUI): opens a Markdown file (`/sys`, `/sd`) in a window with the 9.2.18 widget; Back/forward and a table of contents from the headings. Needs 9.2.12 (open dialog), 9.2.18. Added 2026-12-08. |  |  |
+| 9.12 Help navigator (GUI): browses the system's help as Markdown (index of the programs and the shell, links between pages, search by name); the pages are the user documentation of 12.2. Needs 9.11, 9.2.18. Added 2026-12-08. |  |  |
 
 ### 10. I2C API (anytime after 2)
 
@@ -160,6 +163,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Implemented |
 |---|:-:|:-:|
 | 12.1 A placeholder anytime; the real page after 9.3, when there are screenshots. |  |  |
+| 12.2 Full user and programmer documentation: a user guide (system, shell, programs, the GUI) and a programmer guide (SDK, syscalls, building programs), written as Markdown files in `/sys` for the help navigator (9.12) and for the webpage. Needs 9.12 for the in-system part; the writing itself can start earlier. Added 2026-12-08. |  |  |
 
 ### 14. Far future
 

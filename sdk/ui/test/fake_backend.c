@@ -207,6 +207,11 @@ int uib_draw(int win, const uint8_t *b, size_t n)
             logf_("line %d,%d %d,%d c%u", i16(c + 1), i16(c + 3), i16(c + 5), i16(c + 7), c[9]);
             at += 10;
             break;
+        case 0x26:
+            logf_("circle %d,%d r%d c%u%s", i16(c + 1), i16(c + 3), u16(c + 5), c[7],
+                  c[8] ? " fill" : "");
+            at += 9;
+            break;
         case 0x28: {
             int len = u16(c + 9);
             char bg[8];

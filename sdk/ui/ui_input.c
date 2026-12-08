@@ -196,18 +196,35 @@ static void button(ui_widget *root, const FcEvent *ev)
         return;
     ui_widget *under = hit(root, x, y, 0, 0);
     if (ev->pressed) {
-        if (win->capture == NULL)
-            win->capture = under;
+        bool first = win->capture == NULL;
         win->buttons |= 1u << b;
         if (under != NULL && focusable(under))
             ui__set_focus(root, under);
-        ui_widget *to = win->capture;
-        if (to == NULL)
+        if (!first) {
+            ui_widget *to = win->capture;
+            ui_mouse m = mouse_at(to, x, y, ev->modifiers);
+            m.button = b;
+            m.double_click = ev->mouse_button.double_click;
+            mouse_send(to, UI_MSG_MOUSE_DOWN, &m);
             return;
-        ui_mouse m = mouse_at(to, x, y, ev->modifiers);
-        m.button = b;
-        m.double_click = ev->mouse_button.double_click;
-        mouse_send(to, UI_MSG_MOUSE_DOWN, &m);
+        }
+        // The first press: from the widget under the pointer up through its
+        // parents, the first to handle it takes the mouse (a label on a
+        // clickable panel passes the click on). If none does, the widget
+        // under the pointer keeps it, so its UP still arrives.
+        win->capture = under;
+        for (ui_widget *w = under; w != NULL && !w->dying; w = w->parent) {
+            if (!ui_widget_enabled(w))
+                continue;
+            ui_mouse m = mouse_at(w, x, y, ev->modifiers);
+            m.button = b;
+            m.double_click = ev->mouse_button.double_click;
+            if (ui__send(w, UI_MSG_MOUSE_DOWN, &m) == 1) {
+                if (!w->dying)
+                    win->capture = w;
+                break;
+            }
+        }
         return;
     }
     if (!(win->buttons & (1u << b)))

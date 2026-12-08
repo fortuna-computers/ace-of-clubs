@@ -169,9 +169,19 @@ void *ui_widget_data(ui_widget *w)
 
 int ui_default_proc(ui_widget *w, int msg, void *arg)
 {
-    (void)w;
-    (void)msg;
-    (void)arg;
+    if (msg == UI_MSG_SET_TEXT) {
+        ui_set_text *st = arg;
+        char *copy = strdup(st->text);
+        if (copy == NULL) {
+            st->error = ENOMEM;
+            return 1;
+        }
+        free(w->text);
+        w->text = copy;
+        ui__refit(w);
+        ui_widget_invalidate(w);
+        return 1;
+    }
     return 0;
 }
 
@@ -215,6 +225,7 @@ static void free_tree(ui_widget *w)
     if (ui_g.hover == w)
         ui_g.hover = NULL;
     free(w->handlers);
+    free(w->text);
     w->magic = 0;
     free(w);
 }
@@ -274,14 +285,8 @@ void ui__reap(void)
 
 // ---- Geometry and state -----------------------------------------------------
 
-int ui_widget_move(ui_widget *w, int x, int y, int width, int height)
+void ui__place(ui_widget *w, int x, int y, int width, int height)
 {
-    if (!ui__alive(w, "ui_widget_move"))
-        return -1;
-    if (w->parent == NULL)
-        return ui__fail("ui_widget_move", EINVAL, "a window can't be moved by the program");
-    if (width < 0 || height < 0)
-        return ui__fail("ui_widget_move", EINVAL, "negative size %dx%d", width, height);
     ui_widget *root = ui__root(w);
     bool resized = width != w->w || height != w->h;
     if (ui_widget_visible(w))
@@ -296,6 +301,18 @@ int ui_widget_move(ui_widget *w, int x, int y, int width, int height)
         ui_size s = { width, height };
         ui__send(w, UI_MSG_RESIZE, &s);
     }
+}
+
+int ui_widget_move(ui_widget *w, int x, int y, int width, int height)
+{
+    if (!ui__alive(w, "ui_widget_move"))
+        return -1;
+    if (w->parent == NULL)
+        return ui__fail("ui_widget_move", EINVAL, "a window can't be moved by the program");
+    if (width < 0 || height < 0)
+        return ui__fail("ui_widget_move", EINVAL, "negative size %dx%d", width, height);
+    w->auto_w = w->auto_h = false;
+    ui__place(w, x, y, width, height);
     return 0;
 }
 
@@ -424,6 +441,7 @@ int ui_widget_set_font(ui_widget *w, int slot)
         return ui__fail("ui_widget_set_font", EINVAL, "font %d: only the built-in fonts 0-4",
                         slot);
     w->font = slot;
+    ui__refit(w);
     ui_widget_invalidate(w);
     return 0;
 }

@@ -264,6 +264,18 @@ int ui_draw_line(ui_widget *w, int x1, int y1, int x2, int y2, int color)
                          (uint8_t)color));
 }
 
+int ui_draw_circle(ui_widget *w, int cx, int cy, int r, int color, bool fill)
+{
+    if (!drawing(w, "ui_draw_circle") || !color_ok(color, "ui_draw_circle"))
+        return -1;
+    if (r < 0)
+        return ui__fail("ui_draw_circle", EINVAL, "radius %d", r);
+    if (!reserve(9))
+        return out_of_memory("ui_draw_circle");
+    return added(fc_circle(batch.b + batch.n, batch.cap - batch.n, px(cx), py(cy),
+                           (uint16_t)(r > 65535 ? 65535 : r), (uint8_t)color, fill));
+}
+
 int ui_draw_text(ui_widget *w, int x, int y, const char *utf8, int fg, int bg)
 {
     if (!drawing(w, "ui_draw_text") || !color_ok(fg, "ui_draw_text"))

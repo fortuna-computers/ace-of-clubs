@@ -2,6 +2,9 @@
 // ui_*.c file has one job:
 // - ui_widget.c: the tree, create and (deferred) destroy, move, enable,
 //   show, flags, user data, callbacks; argument checks and error lines.
+// - ui_text.c, ui_utf8.c: the generic text (set/get, auto size, lines) and
+//   UTF-8 helpers.
+// - ui_label.c, ui_button.c: the widgets.
 // - ui_window.c: windows on the WM, the window proc (face, Tab, Enter,
 //   Esc), the WM's events (close, resize, menu, focus, lost, theme).
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
@@ -54,6 +57,8 @@ struct ui_widget {
     int tab_index;
     unsigned serial;           // creation order
     int font;
+    char *text;                // NULL: ""
+    bool auto_w, auto_h;       // size follows the text (UI_MSG_FIT)
     void *user;
     ui_handler *handlers;
     int nhandlers;
@@ -102,6 +107,30 @@ void ui__visit(ui_widget *w, ui__visit_fn fn, void *ctx);
 ui_rect ui__intersect(ui_rect a, ui_rect b);
 ui_rect ui__bounds(ui_rect a, ui_rect b);   // bounding rectangle (empty ones ignored)
 bool ui__empty(ui_rect r);
+
+// Resize and move without making the size explicit (ui_widget_move does).
+void ui__place(ui_widget *w, int x, int y, int width, int height);
+
+// ---- ui_text.c ----
+// Constructor of a widget with a text: copies the text (invalid UTF-8:
+// EINVAL, NULL), a w or h of 0 means auto, then fits and sets flags.
+ui_widget *ui__text_widget_new(const char *fn, ui_widget *parent, ui_proc proc, int x, int y,
+                               int w, int h, const char *text, size_t data_size,
+                               unsigned flags);
+// Ask w's proc for its fitted size and apply it to the auto dimensions.
+void ui__refit(ui_widget *w);
+// The text's lines (split on \n; "" has none): their count and the widest
+// one in pixels, in w's font.
+int ui__text_extent(ui_widget *w, const char *text, int *width);
+// Draw the lines of text at y, each aligned (UI_ALIGN_*) inside the x range
+// [x, x + width).
+void ui__draw_lines(ui_widget *w, const char *text, int x, int y, int width, int align, int fg);
+// UTF-8 (ui_utf8.c). next/prev: byte index of the following / preceding
+// code point (an invalid byte counts as one); count: code points.
+bool ui__utf8_valid(const char *s);
+size_t ui__utf8_count(const char *s);
+size_t ui__utf8_next(const char *s, size_t i);
+size_t ui__utf8_prev(const char *s, size_t i);
 
 // ---- ui_window.c ----
 ui_widget *ui__window_by_id(int id);

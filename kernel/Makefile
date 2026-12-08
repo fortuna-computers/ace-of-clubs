@@ -263,8 +263,15 @@ test:
 	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
 	    -o $(HOST_BUILD)/test_ui ../sdk/ui/test/test_ui.c ../sdk/ui/test/fake_backend.c \
 	    ../sdk/ui/ui_widget.c ../sdk/ui/ui_window.c ../sdk/ui/ui_input.c ../sdk/ui/ui_paint.c \
-	    ../sdk/ui/ui_loop.c ../sdk/ui/ui_theme.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
+	    ../sdk/ui/ui_loop.c ../sdk/ui/ui_theme.c ../sdk/ui/ui_text.c ../sdk/ui/ui_utf8.c \
+	    ../sdk/ui/ui_label.c ../sdk/ui/ui_button.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
 	$(HOST_BUILD)/test_ui
+	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
+	    -o $(HOST_BUILD)/test_ui_widgets ../sdk/ui/test/test_ui_widgets.c ../sdk/ui/test/fake_backend.c \
+	    ../sdk/ui/ui_widget.c ../sdk/ui/ui_window.c ../sdk/ui/ui_input.c ../sdk/ui/ui_paint.c \
+	    ../sdk/ui/ui_loop.c ../sdk/ui/ui_theme.c ../sdk/ui/ui_text.c ../sdk/ui/ui_utf8.c \
+	    ../sdk/ui/ui_label.c ../sdk/ui/ui_button.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
+	$(HOST_BUILD)/test_ui_widgets
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

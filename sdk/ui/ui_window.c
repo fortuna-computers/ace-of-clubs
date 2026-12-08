@@ -166,6 +166,11 @@ int ui_window_set_cancel(ui_window *win, ui_widget *w)
     return set_key_widget(win, w, &win->win->cancel, "ui_window_set_cancel");
 }
 
+ui_widget *ui_window_default(ui_window *win)
+{
+    return window_ok(win, "ui_window_default") ? win->win->def : NULL;
+}
+
 ui_widget *ui__window_by_id(int id)
 {
     for (ui_widget *r = ui_g.windows; r != NULL; r = r->win->next) {

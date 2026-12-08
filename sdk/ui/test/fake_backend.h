@@ -5,7 +5,7 @@
 //
 // Log lines: "create 1 200x100 bg15 fixed \"title\"", "destroy 1",
 // "title 1 \"x\"", "menu 1 3", "batch 1" (then its commands:
-// "clip 10,10 40x20", "rect 0,0 40x20 c15 fill", "line 0,0 39,0 c5",
+// "clip 10,10 40x20", "rect 0,0 40x20 c15 fill", "line 0,0 39,0 c5", "circle 5,5 r3 c2 fill",
 // "text 4,4 f0 c0 bg- \"3\"", "image 1,2 s7", "pixels 12 c0", or "op 0xNN").
 #pragma once
 

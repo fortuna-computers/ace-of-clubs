@@ -105,6 +105,8 @@ int ui_window_id(ui_window *win);
 // (cancel), when no focused widget handled the key; NULL: none.
 int ui_window_set_default(ui_window *win, ui_widget *w);
 int ui_window_set_cancel(ui_window *win, ui_widget *w);
+// The current default widget (NULL: none, or not a window).
+ui_widget *ui_window_default(ui_window *win);
 
 // ---- Widgets ---------------------------------------------------------------
 
@@ -122,6 +124,7 @@ int ui_default_proc(ui_widget *w, int msg, void *arg);
 // widget; meanwhile calls on it give EINVAL. A window: it closes.
 int ui_widget_destroy(ui_widget *w);
 // Move and resize (UI_MSG_RESIZE when the size changed). A window can't.
+// The size becomes explicit: the widget is no longer auto-sized.
 int ui_widget_move(ui_widget *w, int x, int y, int width, int height);
 // Position in the parent and size; any pointer may be NULL.
 void ui_widget_rect(ui_widget *w, int *x, int *y, int *width, int *height);
@@ -142,8 +145,16 @@ int ui_widget_set_tab_index(ui_widget *w, int n);
 int ui_widget_focus(ui_widget *w);
 // Focused in its window, and the window has the keyboard.
 bool ui_widget_has_focus(ui_widget *w);
-// A built-in font, 0-4 (default 0: 7x14).
+// A built-in font, 0-4 (default 0: 7x14). Auto-sized widgets refit.
 int ui_widget_set_font(ui_widget *w, int slot);
+// The widget's text (caption or contents; every widget can hold one),
+// UTF-8, copied. Sends UI_MSG_SET_TEXT; auto-sized dimensions are
+// recomputed (UI_MSG_FIT). Never calls the program's callbacks. 0, or -1
+// and errno: EINVAL for invalid UTF-8, or what the widget's proc refused
+// with.
+int ui_widget_set_text(ui_widget *w, const char *utf8);
+// Never NULL ("" when none); valid until the next change of the text.
+const char *ui_widget_text(ui_widget *w);
 // Repaint w (and what lies on it) at the end of this dispatch.
 void ui_widget_invalidate(ui_widget *w);
 // The mouse goes to w until every button is up (a press does this itself).
@@ -162,13 +173,17 @@ enum {
     UI_FOCUS,         // window: got or lost the keyboard (arg: bool *)
     UI_LOST,          // window: the card's images and fonts are gone (kshell): upload yours again
     UI_EVENT_WIDGET = 100,
+    UI_CLICKED = UI_EVENT_WIDGET,   // button: pressed and released over it (arg NULL)
+    UI_CHANGED,       // a widget's state or contents changed by the user
+    UI_ACTIVATE,      // Enter in a text field (arg NULL)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
 // One callback per (widget, event): sets or replaces it; cb NULL removes it.
 int ui_on(ui_widget *w, int event, ui_cb cb, void *user);
 // For procs: call the program's callback for event, if one is set. 1 when
-// one ran, 0 when none, -1 for a bad widget.
+// one ran, 0 when none (a proc can then do something else with the event,
+// like the text field's Enter), -1 for a bad widget.
 int ui_emit(ui_widget *w, int event, void *arg);
 
 // ---- Messages to procs -----------------------------------------------------
@@ -192,6 +207,9 @@ enum {
     UI_MSG_ENABLE,       // bool *: enabled now, itself and through its parents
     UI_MSG_THEME,        // arg NULL: the colors changed
     UI_MSG_DEFAULT_KEY,  // ui_key *: Enter or Esc for the window's default or cancel widget
+    UI_MSG_SET_TEXT,     // ui_set_text *: ui_default_proc stores the text, refits, repaints
+                         // (a proc that refuses sets error, returns 1, skips the default)
+    UI_MSG_FIT,          // ui_size * (in: the size now; out: the size the text wants)
 };
 
 typedef struct {
@@ -228,11 +246,18 @@ typedef struct {
     int w, h;
 } ui_size;
 
+typedef struct {
+    const char *text;    // valid UTF-8
+    int error;           // out: an errno value to refuse the text
+} ui_set_text;
+
 // ---- Drawing, for procs, during UI_MSG_PAINT only --------------------------
 // Widget coordinates; colors are palette indices 0-15; 0, or -1 and errno.
 
 int ui_draw_rect(ui_widget *w, int x, int y, int width, int height, int color, bool fill);
 int ui_draw_line(ui_widget *w, int x1, int y1, int x2, int y2, int color);
+// A circle of radius r around (cx, cy).
+int ui_draw_circle(ui_widget *w, int cx, int cy, int r, int color, bool fill);
 // One line of UTF-8 in w's font; bg -1: transparent.
 int ui_draw_text(ui_widget *w, int x, int y, const char *utf8, int fg, int bg);
 // Light top and left, dark bottom and right (swapped when sunken).
@@ -266,3 +291,23 @@ enum {
 
 // A role's palette index 0-15; -1 and EINVAL for an unknown role.
 int ui_color(int role);
+
+// ---- Label (task 9.2.2) ----------------------------------------------------
+
+// Static text: lines split on \n, no word wrap, text past the width is
+// clipped. Not focusable; mouse and keys pass to the parent. A width or
+// height of 0 fits the text (see ui_widget_set_text). Color: TEXT, or
+// TEXT_DISABLED when the label is disabled.
+ui_widget *ui_label_new(ui_widget *parent, int x, int y, int w, int h, const char *text);
+#define UI_ALIGN_LEFT 0
+#define UI_ALIGN_CENTER 1
+#define UI_ALIGN_RIGHT 2
+int ui_label_set_align(ui_widget *w, int align);   // EINVAL for another value
+
+// ---- Button (task 9.2.3) ---------------------------------------------------
+
+// A push button. Event UI_CLICKED (arg NULL) when pressed and released over
+// it with the left button, with Space, with Enter while focused, or when it
+// is the window's default (Enter) or cancel (Esc) widget. A width or
+// height of 0 fits the text.
+ui_widget *ui_button_new(ui_widget *parent, int x, int y, int w, int h, const char *text);

@@ -7,7 +7,7 @@ lists features but is not kept up to date for now. Add only what the next
 session needs.
 
 ## Where we are
-- Firmware boots to `init` → `sh` on the UART terminal (graphics card's terminal on screen); kshell on demand (BOOT button or `kshell`): a monitor that freezes the computer while it runs. Programs are ELF files from `/sys` or `/sd`, one process each, with their own memory, fds, environment and current directory.
+- Firmware boots to `init` → `sh` on the UART, and the window manager on the card's screen (`[init] session = wm`, the default; `sh` leaves the card's terminal showing sh; the board battery forces `sh` for its run); kshell on demand (BOOT button or `kshell`): a monitor that freezes the computer while it runs. Programs are ELF files from `/sys` or `/sd`, one process each, with their own memory, fds, environment and current directory.
 - Userland: `sh` (line editor, pipes, aliases, `.shrc`), ~40 sbase tools, `vi` (neatvi), Lua 5.5.1 with C modules (`require` of `.so` through the kernel's `dlopen`).
 - Program SDK in `sdk/` (programs and Lua C modules, make and CMake).
 - Source: kernel (ESP-IDF project; `make` here) in `kernel/`, `/sys`'s programs in `programs/`, Claude's notes in `.claude/`, human docs in `doc/` (DECISIONS 2026-12-06, Repository layout).

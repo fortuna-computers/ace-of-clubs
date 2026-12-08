@@ -1,4 +1,4 @@
-// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3): the messages GUI programs
+// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1): the messages GUI programs
 // (clients) and the window manager (programs/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 3
+#define WM_PROTO_VERSION 4
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -80,6 +80,27 @@
 #define WM_MENU_TITLE_LABEL_MAX 20     // bytes of a title's label
 #define WM_MENU_ITEM_FIXED 9           // an item's bytes before its label
 
+// The theme's colors by role (THEME_GET, THEME; task 9.2.1): THEME carries a
+// table the WM fills and clients index with these. A client that knows more
+// roles than the table holds uses its own defaults for the rest, so new
+// roles go at the end.
+typedef enum {
+    WM_COLOR_FACE,                 // window background, button faces
+    WM_COLOR_TEXT,                 // text on FACE
+    WM_COLOR_TEXT_DISABLED,        // disabled text
+    WM_COLOR_EDGE,                 // outlines
+    WM_COLOR_BEVEL_LIGHT,          // the light side of a bevel
+    WM_COLOR_BEVEL_DARK,           // the dark side of a bevel
+    WM_COLOR_FIELD,                // text field and list background
+    WM_COLOR_FIELD_TEXT,           // their text
+    WM_COLOR_HIGHLIGHT,            // selection
+    WM_COLOR_HIGHLIGHT_TEXT,       // selected text
+    WM_COLOR_FOCUS,                // the focus rectangle
+    WM_COLOR_COUNT,
+} wm_color_role;
+
+#define WM_THEME_COLORS_MAX 32         // THEME's table, at most
+
 // Data bytes that fit in one DRAW or UPLOAD message after its header.
 #define WM_DRAW_FIRST_DATA (WM_OUT_MSGSIZE - 8)
 #define WM_DRAW_CONT_DATA (WM_OUT_MSGSIZE - 4)
@@ -105,6 +126,7 @@ typedef enum {
     WM_SYNC = 0x30,
     WM_LIST = 0x31,
     WM_THEME_RELOAD = 0x32,
+    WM_THEME_GET = 0x33,
 
     WM_WELCOME = 0x80,
     WM_REPLY = 0x81,
@@ -119,6 +141,8 @@ typedef enum {
     WM_LIST_WINDOW = 0x97,
     WM_MENU = 0x98,
     WM_STATE = 0x99,
+    WM_THEME = 0x9A,
+    WM_THEME_CHANGED = 0x9B,
 } wm_msg_type;
 
 typedef struct {
@@ -165,6 +189,10 @@ typedef struct {
         } menu_set;
         uint16_t menu_id;    // MENU (id = window): the item picked
         uint8_t state;       // WINDOW_STATE, STATE (id = window): WM_STATE_*
+        struct {          // THEME: count colors, indexed by wm_color_role
+            uint8_t count;
+            uint8_t colors[WM_THEME_COLORS_MAX];
+        } theme;
         struct {
             uint32_t owner;
             wm_rect r;           // client part on screen

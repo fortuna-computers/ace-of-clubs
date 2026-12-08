@@ -103,6 +103,11 @@ prerequisites, or `SOURCES app.c ${ACE_WM_CLIENT}` with CMake (it brings the
 card's library too). The full interface, protocol and rules are in
 `doc/wm.md`; samples: `programs/tests/wmdemo/` and `programs/tests/wmtest/`.
 
+Programs with widgets use the widget library `<ui.h>` (in `ui/`) on top of
+it: windows made of widgets, `ui_run`, callbacks. Build with `$(ACE_UI)`
+(make) or `${ACE_UI}` (CMake), which brings the WM's and the card's
+libraries too. `ui/ui.h` is the reference; sample: `programs/tests/uidemo/`.
+
 ## What a program is
 
 - Standard C (C23 by default), newlib's headers plus `include/`: `<ace.h>`

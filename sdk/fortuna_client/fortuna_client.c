@@ -375,6 +375,16 @@ int fc_set_background(uint8_t *buf, size_t max, uint16_t id, uint8_t color)
     return put_bytes(buf, max, cmd, sizeof cmd);
 }
 
+int fc_set_clip(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t w, uint16_t h)
+{
+    uint8_t cmd[9] = { 0x9A };
+    put_u16(&cmd[1], (uint16_t)x);
+    put_u16(&cmd[3], (uint16_t)y);
+    put_u16(&cmd[5], w);
+    put_u16(&cmd[7], h);
+    return put_bytes(buf, max, cmd, sizeof cmd);
+}
+
 int fc_pointer(uint8_t *buf, size_t max, bool show)
 {
     return put_bytes(buf, max, (const uint8_t[]){ 0xF2, show ? 1 : 0 }, 2);
@@ -489,6 +499,7 @@ static void decode(const uint8_t *e, FcEvent *out)
         out->part = (FcPart)e[4];
         out->mouse_button = (FcMouseButton){
             .button = e[5],
+            .double_click = (e[1] & 0x20) != 0,
             .x = (int16_t)get_u16(&e[6]),
             .y = (int16_t)get_u16(&e[8]),
         };

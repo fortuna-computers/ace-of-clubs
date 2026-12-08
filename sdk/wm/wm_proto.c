@@ -177,6 +177,7 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
     case WM_FONT_ALLOC:
     case WM_SYNC:
     case WM_LIST:
+    case WM_THEME_GET:
         put16(&w, m->req);
         break;
     case WM_MENU_SET:
@@ -185,6 +186,13 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         put_bytes(&w, m->menu_set.items, m->menu_set.len);
         break;
     case WM_THEME_RELOAD:
+    case WM_THEME_CHANGED:
+        break;
+    case WM_THEME:
+        if (m->theme.count > WM_THEME_COLORS_MAX)
+            return -1;
+        put8(&w, m->theme.count);
+        put_bytes(&w, m->theme.colors, m->theme.count);
         break;
     case WM_MENU:
         put16(&w, m->id);
@@ -295,6 +303,7 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
     case WM_FONT_ALLOC:
     case WM_SYNC:
     case WM_LIST:
+    case WM_THEME_GET:
         m->req = get16(&r);
         break;
     case WM_MENU_SET:
@@ -303,7 +312,17 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         get_rest(&r, &m->menu_set.items, &m->menu_set.len);
         break;
     case WM_THEME_RELOAD:
+    case WM_THEME_CHANGED:
         break;
+    case WM_THEME: {
+        m->theme.count = get8(&r);
+        if (m->theme.count > WM_THEME_COLORS_MAX)
+            return -1;
+        const uint8_t *colors = get_bytes(&r, m->theme.count);
+        if (colors != NULL)
+            memcpy(m->theme.colors, colors, m->theme.count);
+        break;
+    }
     case WM_MENU:
         m->id = get16(&r);
         m->menu_id = get16(&r);
@@ -382,6 +401,7 @@ const char *wm_msg_name(uint8_t type)
         { WM_MENU_SET, "MENU_SET" },
         { WM_WINDOW_STATE, "WINDOW_STATE" },
         { WM_THEME_RELOAD, "THEME_RELOAD" },
+        { WM_THEME_GET, "THEME_GET" },
         { WM_WELCOME, "WELCOME" },
         { WM_REPLY, "REPLY" },
         { WM_ERROR, "ERROR" },
@@ -395,6 +415,8 @@ const char *wm_msg_name(uint8_t type)
         { WM_LIST_WINDOW, "LIST_WINDOW" },
         { WM_MENU, "MENU" },
         { WM_STATE, "STATE" },
+        { WM_THEME, "THEME" },
+        { WM_THEME_CHANGED, "THEME_CHANGED" },
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         if (names[i].type == type)
@@ -465,7 +487,9 @@ int wm_card_encode(const FcEvent *ev, uint8_t *buf)
 {
     writer w = { .p = buf, .max = FC_EVENT_MAX_SIZE };
     put8(&w, (uint8_t)ev->type);
-    put8(&w, (uint8_t)((ev->pressed ? 0x10 : 0) | (ev->modifiers & 0x0F)));
+    bool double_click = ev->type == FC_EV_MOUSE_BUTTON && ev->mouse_button.double_click;
+    put8(&w, (uint8_t)((ev->pressed ? 0x10 : 0) | (double_click ? 0x20 : 0)
+                       | (ev->modifiers & 0x0F)));
     put16(&w, ev->window);
     switch (ev->type) {
     case FC_EV_KEYBOARD:

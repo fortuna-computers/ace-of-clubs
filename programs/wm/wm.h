@@ -118,7 +118,7 @@ long wm_card_largest_free(void);
 // A window is gone: a pointer grab on it ends.
 void wm_window_gone(uint16_t id);
 
-// THEME_RELOAD: read the [wm] keys again and redraw everything.
+// THEME_RELOAD: read the [wm] and [ui] keys again, redraw everything, tell the clients.
 void wm_theme_reload_now(void);
 
 // Quit the GUI at the end of this loop round (Quit GUI, Ctrl+Alt+Backspace).
@@ -146,6 +146,8 @@ void clis_disconnect_all(const char *why);
 client_t *cli_by_serial(uint32_t serial);
 // After the card lost its slots (kshell): LOST to everyone.
 void clis_lost(void);
+// After a theme reload (the WM has redrawn its parts): THEME_CHANGED to everyone.
+void clis_theme_changed(void);
 
 // ---- wm_windows.c ------------------------------------------------------
 extern win_t wm_windows[WM_WINDOWS_MAX];

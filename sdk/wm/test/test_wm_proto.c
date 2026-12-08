@@ -164,8 +164,15 @@ static void test_card_events(void)
     assert(got.mouse_motion.dy == 7 && got.mouse_motion.buttons == 1);
 
     ev = (FcEvent){ .type = FC_EV_MOUSE_BUTTON, .pressed = true, .window = 5,
-                    .mouse_button = { FC_BUTTON_RIGHT, 10, -10 } };
+                    .mouse_button = { .button = FC_BUTTON_RIGHT, .x = 10, .y = -10 } };
     assert(wm_card_encode(&ev, raw) == 10);
+    // The double-click flag (card protocol 3) goes through.
+    ev.mouse_button.double_click = true;
+    assert(wm_card_encode(&ev, raw) == 10);
+    fc_parser_init(&p);
+    for (int i = 0; i < 10; i++)
+        fc_parser_feed(&p, raw[i], &got);
+    assert(got.mouse_button.double_click && got.mouse_button.x == 10 && got.mouse_button.y == -10);
     ev = (FcEvent){ .type = FC_EV_EXPOSE, .window = 5, .expose = { 1, 2, 3, 4, 0 } };
     assert(wm_card_encode(&ev, raw) == 14);
     ev = (FcEvent){ .type = FC_EV_ECHO };
@@ -260,6 +267,32 @@ static void test_states(void)
     assert(o.list_window.flags == 0x70);
 }
 
+// The theme (task 9.2.1): THEME_GET, THEME's color table, THEME_CHANGED.
+static void test_theme(void)
+{
+    wm_msg m = { .type = WM_THEME_GET, .req = 77 }, o;
+    assert(round_trip(&m, &o) == 3 && o.req == 77);
+    m = (wm_msg){ .type = WM_THEME, .theme = { .count = WM_COLOR_COUNT } };
+    for (int i = 0; i < WM_COLOR_COUNT; i++)
+        m.theme.colors[i] = (uint8_t)(15 - i);
+    assert(round_trip(&m, &o) == 2 + WM_COLOR_COUNT && o.theme.count == WM_COLOR_COUNT);
+    assert(memcmp(o.theme.colors, m.theme.colors, WM_COLOR_COUNT) == 0);
+    m.theme.count = 0;
+    assert(round_trip(&m, &o) == 2 && o.theme.count == 0);
+    m.theme.count = WM_THEME_COLORS_MAX + 1;
+    assert(wm_pack(&m, buf, sizeof buf) == -1);
+    m.theme.count = 3;
+    assert(wm_pack(&m, buf, sizeof buf) == 5);
+    assert(wm_unpack(buf, 4, &o) == -1);   // a color short
+    buf[1] = WM_THEME_COLORS_MAX + 1;
+    assert(wm_unpack(buf, 5, &o) == -1);   // a count past the table
+    m = (wm_msg){ .type = WM_THEME_CHANGED };
+    assert(round_trip(&m, &o) == 1);
+    assert(strcmp(wm_msg_name(WM_THEME), "THEME") == 0);
+    assert(strcmp(wm_msg_name(WM_THEME_GET), "THEME_GET") == 0);
+    assert(strcmp(wm_msg_name(WM_THEME_CHANGED), "THEME_CHANGED") == 0);
+}
+
 int main(void)
 {
     test_requests_round_trip();
@@ -269,6 +302,7 @@ int main(void)
     test_card_events();
     test_menus();
     test_states();
+    test_theme();
     printf("test_wm_proto: all passed\n");
     return 0;
 }

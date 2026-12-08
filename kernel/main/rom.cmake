@@ -47,6 +47,9 @@ set(program_sources_gfxdemo "${ACE_FORTUNA_CLIENT}")
 set(program_sources_wm ${ACE_WM_CLIENT})
 set(program_sources_wmtest ${ACE_WM_CLIENT})
 set(program_sources_wmdemo ${ACE_WM_CLIENT})
+# Programs with widgets link the widget library (which brings the WM's).
+set(program_sources_uitest ${ACE_UI})
+set(program_sources_uidemo ${ACE_UI})
 # Extra linker flags per program. Lua exports its C API for C modules.
 set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map)
 set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map")
@@ -84,7 +87,8 @@ function(rom_program name out_var)
                 LDFLAGS ${program_ldflags_${base}}
                 DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}}
                         "${ACE_SDK}/fortuna_client/fortuna_client.h"
-                        "${ACE_SDK}/wm/wm_proto.h" "${ACE_SDK}/wm/wm_client.h")
+                        "${ACE_SDK}/wm/wm_proto.h" "${ACE_SDK}/wm/wm_client.h"
+                        "${ACE_SDK}/ui/ui.h" "${ACE_SDK}/ui/ui_internal.h" "${ACE_SDK}/ui/ui_backend.h")
     set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
 endfunction()
 

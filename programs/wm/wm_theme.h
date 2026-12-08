@@ -1,8 +1,10 @@
-// The window manager's theme (task 9.1.1): colors, the desktop pattern, the
-// font and the shadows, from the [wm] settings (/sys/etc/system.conf holds
-// the defaults: the card demo's look). Plain C, host-tested
-// (test/test_wm_menu.c): the WM passes a getter over ace_config_get, the
-// tests a table.
+// The window manager's theme (tasks 9.1.1, 9.2.1): colors, the desktop
+// pattern, the font and the shadows, from the [wm] settings, and the widget
+// colors from the [ui] ones (/sys/etc/system.conf holds the defaults: the
+// card demo's look). The WM is the theme's only reader: clients get the
+// colors by role (wm_theme_colors, THEME in wm_proto.h). Plain C,
+// host-tested (test/test_wm_menu.c): the WM passes a getter over
+// ace_config_get, the tests a table.
 #pragma once
 
 #include <stdbool.h>
@@ -30,10 +32,14 @@ typedef struct {
     uint8_t shadow;                // or WM_THEME_NONE
     uint8_t title, title_text;
     uint8_t title_focused, title_focused_text;
+    // [ui]: widgets' colors that no [wm] key gives (wm_theme_colors).
+    uint8_t ui_face, ui_text, ui_bevel_dark, ui_field, ui_field_text, ui_focus;
 } wm_theme;
 
-// A [wm] key's value into buf: true when it is set (and not empty).
-typedef bool (*wm_theme_get_fn)(void *ctx, const char *key, char *buf, size_t size);
+// A key's value (section "wm" or "ui") into buf: true when it is set (and
+// not empty).
+typedef bool (*wm_theme_get_fn)(void *ctx, const char *section, const char *key, char *buf,
+                                size_t size);
 
 // Read the theme: each key that isn't set gets its default; a bad value
 // gets the default too, and a line in errors ("wm.desktop = 99: not a
@@ -43,6 +49,11 @@ int wm_theme_load(wm_theme_get_fn get, void *ctx, wm_theme *t, char *errors, siz
 
 // The defaults alone.
 void wm_theme_defaults(wm_theme *t);
+
+// The color table clients get (THEME), indexed by wm_color_role
+// (wm_proto.h): up to max colors; returns how many (WM_COLOR_COUNT at most).
+// A bevel of none gives FACE as the light side.
+int wm_theme_colors(const wm_theme *t, uint8_t *colors, int max);
 
 // A built-in font's cell size (slots 0-4).
 int wm_font_w(uint8_t font);

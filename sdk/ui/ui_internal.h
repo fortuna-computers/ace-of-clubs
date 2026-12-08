@@ -1,0 +1,134 @@
+// The widget library's shared internals (ui.h is the interface). Each
+// ui_*.c file has one job:
+// - ui_widget.c: the tree, create and (deferred) destroy, move, enable,
+//   show, flags, user data, callbacks; argument checks and error lines.
+// - ui_window.c: windows on the WM, the window proc (face, Tab, Enter,
+//   Esc), the WM's events (close, resize, menu, focus, lost, theme).
+// - ui_input.c: mouse and keyboard routing, focus and Tab order.
+// - ui_paint.c: dirty areas, the flush (one draw batch per window), the
+//   ui_draw_* helpers.
+// - ui_loop.c: ui_init/ui_exit, ui_run, ui_dispatch, fd watches, timers.
+// - ui_theme.c: the color table.
+// Only ui_backend.h talks to the WM.
+#pragma once
+
+#include <stdalign.h>
+#include <stddef.h>
+
+#include "ui.h"
+#include "ui_backend.h"
+
+#define UI_MAGIC 0x55495747u   // "UIWG": a live widget
+
+typedef struct {
+    int x, y, w, h;
+} ui_rect;
+
+typedef struct {
+    int event;
+    ui_cb cb;
+    void *user;
+} ui_handler;
+
+// What only a window (a root widget) has.
+typedef struct {
+    int id;                    // the WM's window id
+    ui_widget *focus;          // the focused widget (NULL: none yet)
+    ui_widget *def, *cancel;   // DEFAULT_KEY on Enter / Esc
+    ui_widget *capture;        // gets the mouse until every button is up
+    unsigned buttons;          // buttons held (bit n = button n)
+    bool keyboard;             // the WM gave this window the keyboard
+    ui_widget *next;           // the next window
+} ui_win;
+
+struct ui_widget {
+    uint32_t magic;            // UI_MAGIC while allocated
+    ui_widget *parent;         // NULL for a window
+    ui_widget *first, *last;   // children, in creation order (later on top)
+    ui_widget *prev, *next;    // siblings
+    ui_proc proc;
+    int x, y, w, h;            // in the parent's coordinates
+    unsigned flags;            // UI_FOCUSABLE...
+    bool disabled, hidden;     // itself (ui_widget_enabled/visible add the parents)
+    bool dying;                // destroyed, freed after the dispatch
+    int tab_index;
+    unsigned serial;           // creation order
+    int font;
+    void *user;
+    ui_handler *handlers;
+    int nhandlers;
+    ui_rect dirty;             // to repaint, window coordinates (w 0: nothing)
+    ui_win *win;               // a window's part; NULL for other widgets
+    alignas(max_align_t) unsigned char data[];   // the proc's block
+};
+
+// The library's state.
+typedef struct {
+    bool connected;
+    ui_widget *windows;        // roots, linked by win->next
+    int depth;                 // > 0: inside a dispatch or a proc/callback
+    bool reap;                 // widgets are dying
+    bool quit;
+    unsigned serial;
+    ui_widget *hover;          // under the pointer (ENTER sent)
+    ui_widget *painting;       // in UI_MSG_PAINT: the only one that may draw
+    int paint_x, paint_y;      // its origin in the window
+} ui_state;
+
+extern ui_state ui_g;
+
+// ---- ui_widget.c ----
+// Log "ui: fn: what" on stderr and set errno to err; returns -1.
+int ui__fail(const char *fn, int err, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+// w is allocated (dying allowed): false after logging.
+bool ui__valid(ui_widget *w, const char *fn);
+// w is allocated and not dying: false after logging.
+bool ui__alive(ui_widget *w, const char *fn);
+// Send msg to w's proc (counts as a callback: destroys are deferred).
+int ui__send(ui_widget *w, int msg, void *arg);
+ui_widget *ui__root(ui_widget *w);
+// w's rectangle in window coordinates, and cut by its parents'.
+ui_rect ui__abs_rect(ui_widget *w);
+ui_rect ui__clip_rect(ui_widget *w);
+bool ui__in_subtree(ui_widget *w, ui_widget *top);
+// Free dying widgets (DESTROY first, children first); close dying windows.
+void ui__reap(void);
+// Mark root (a window) and its tree dying.
+void ui__destroy_tree(ui_widget *root);
+// Every widget of a window, in painter's order (parents before children).
+typedef void (*ui__visit_fn)(ui_widget *w, void *ctx);
+void ui__visit(ui_widget *w, ui__visit_fn fn, void *ctx);
+
+ui_rect ui__intersect(ui_rect a, ui_rect b);
+ui_rect ui__bounds(ui_rect a, ui_rect b);   // bounding rectangle (empty ones ignored)
+bool ui__empty(ui_rect r);
+
+// ---- ui_window.c ----
+ui_widget *ui__window_by_id(int id);
+void ui__window_event(const wm_event *ev);
+int ui__live_windows(void);
+
+// ---- ui_input.c ----
+void ui__card_event(ui_widget *root, const FcEvent *ev);
+// The focus is on a widget that can't have it (hidden, disabled, dying):
+// move it to the next one in Tab order; give a window without focus its
+// first focusable widget.
+void ui__focus_fix(ui_widget *root);
+// w is going away (hidden, disabled, dying): pointers to it are dropped.
+void ui__forget(ui_widget *w);
+bool ui__focus_next(ui_widget *root, int dir);
+void ui__set_focus(ui_widget *root, ui_widget *w);
+
+// ---- ui_paint.c ----
+void ui__dirty_add(ui_widget *w, ui_rect r);
+// Repaint whatever lies in r (window coordinates) in root's window.
+void ui__invalidate_area(ui_widget *root, ui_rect r);
+void ui__invalidate_all(ui_widget *root);
+// Paint what is dirty in every window: one draw batch each.
+void ui__flush(void);
+void ui__paint_free(void);
+
+// ---- ui_theme.c ----
+int ui__theme_fetch(void);
+void ui__theme_defaults(void);
+void ui__theme_changed(void);

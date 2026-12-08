@@ -1,0 +1,362 @@
+// Painting (ui_internal.h): dirty areas, the flush and the ui_draw_* helpers.
+//
+// Each widget keeps one dirty rectangle (window coordinates, the bounding
+// rectangle of what was invalidated). The flush walks a window's tree in
+// painter's order (parents first, later siblings on top); a widget paints
+// its own dirty area plus whatever was painted before it that overlaps it
+// (a parent or a sibling below drew over it), each time behind a card clip
+// set to that area cut by its parents. A window's drawing goes out as one
+// draw batch; the WM's set target in front of it clears the clip.
+#include "ui_internal.h"
+
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+// ---- Dirty areas ---------------------------------------------------------------
+
+void ui__dirty_add(ui_widget *w, ui_rect r)
+{
+    w->dirty = ui__bounds(w->dirty, r);
+}
+
+typedef struct {
+    ui_rect r;
+} area_ctx;
+
+static void touch(ui_widget *w, void *ctx)
+{
+    ui_rect r = ui__intersect(((area_ctx *)ctx)->r, ui__abs_rect(w));
+    if (!ui__empty(r))
+        ui__dirty_add(w, r);
+}
+
+void ui__invalidate_area(ui_widget *root, ui_rect r)
+{
+    area_ctx c = { r };
+    ui__visit(root, touch, &c);
+}
+
+static void whole(ui_widget *w, void *ctx)
+{
+    (void)ctx;
+    ui__dirty_add(w, ui__abs_rect(w));
+}
+
+void ui__invalidate_all(ui_widget *root)
+{
+    ui__visit(root, whole, NULL);
+}
+
+void ui_widget_invalidate(ui_widget *w)
+{
+    if (ui__alive(w, "ui_widget_invalidate"))
+        ui__dirty_add(w, ui__abs_rect(w));
+}
+
+// ---- The batch --------------------------------------------------------------------
+
+static struct {
+    uint8_t *b;
+    size_t n, cap;
+    int win;            // the window it is for
+    ui_rect clip;       // the clip set last in it
+    bool failed;        // a send failed: drop the rest of this flush
+} batch;
+
+static void batch_send(void)
+{
+    if (batch.n > 0 && !batch.failed && uib_draw(batch.win, batch.b, batch.n) < 0) {
+        ui__fail("ui_dispatch", errno, "drawing in window %d: %s", batch.win, strerror(errno));
+        batch.failed = true;
+    }
+    batch.n = 0;
+}
+
+static bool put_clip(void);
+
+// Room for need more bytes; a batch about to pass the WM's limit is sent
+// first and the next one starts with the clip again.
+static bool reserve(size_t need)
+{
+    if (batch.n + need > WM_BATCH_MAX) {
+        batch_send();
+        if (need + 9 > WM_BATCH_MAX || !put_clip())
+            return false;
+    }
+    if (batch.n + need <= batch.cap)
+        return true;
+    size_t cap = batch.cap ? batch.cap : 1024;
+    while (cap < batch.n + need)
+        cap *= 2;
+    uint8_t *b = realloc(batch.b, cap);
+    if (b == NULL)
+        return false;
+    batch.b = b;
+    batch.cap = cap;
+    return true;
+}
+
+// A command written by fc_*: its length k, or -1 when it didn't fit.
+static int added(int k)
+{
+    if (k < 0)
+        return -1;
+    batch.n += (size_t)k;
+    return 0;
+}
+
+static bool put_clip(void)
+{
+    if (!reserve(9))
+        return false;
+    ui_rect c = batch.clip;
+    return added(fc_set_clip(batch.b + batch.n, batch.cap - batch.n, (int16_t)c.x, (int16_t)c.y,
+                             (uint16_t)c.w, (uint16_t)c.h)) == 0;
+}
+
+void ui__paint_free(void)
+{
+    free(batch.b);
+    batch = (typeof(batch)){ 0 };
+}
+
+// ---- The flush ----------------------------------------------------------------------
+
+typedef struct {
+    ui_rect *r;
+    int n, cap;
+} painted_list;
+
+static void painted_add(painted_list *p, ui_rect r)
+{
+    if (p->n == p->cap) {
+        int cap = p->cap ? p->cap * 2 : 16;
+        ui_rect *n = realloc(p->r, (size_t)cap * sizeof *n);
+        if (n == NULL)
+            return;   // out of memory: only overlaps go unrepainted
+        p->r = n;
+        p->cap = cap;
+    }
+    p->r[p->n++] = r;
+}
+
+// Paint w's tree inside clip (window coordinates).
+static void paint_tree(ui_widget *w, ui_rect clip, painted_list *painted)
+{
+    if (w->hidden || w->dying)
+        return;
+    ui_rect abs = ui__abs_rect(w);
+    ui_rect c = ui__intersect(abs, clip);
+    if (ui__empty(c))
+        return;   // its children are clipped to it
+    ui_rect d = ui__intersect(w->dirty, c);
+    for (int i = 0; i < painted->n; i++)
+        d = ui__bounds(d, ui__intersect(painted->r[i], c));
+    if (!ui__empty(d)) {
+        batch.clip = d;
+        if (put_clip()) {
+            ui_paint p = { d.x - abs.x, d.y - abs.y, d.w, d.h };
+            ui_g.painting = w;
+            ui_g.paint_x = abs.x;
+            ui_g.paint_y = abs.y;
+            ui__send(w, UI_MSG_PAINT, &p);
+            ui_g.painting = NULL;
+        }
+        painted_add(painted, d);
+    }
+    for (ui_widget *ch = w->first; ch != NULL; ch = ch->next)
+        paint_tree(ch, c, painted);
+}
+
+static void clean(ui_widget *w, void *ctx)
+{
+    (void)ctx;
+    w->dirty = (ui_rect){ 0, 0, 0, 0 };
+}
+
+static void any_dirty(ui_widget *w, void *ctx)
+{
+    if (!ui__empty(w->dirty) && !w->dying)
+        *(bool *)ctx = true;
+}
+
+void ui__flush(void)
+{
+    for (ui_widget *r = ui_g.windows; r != NULL; r = r->win->next) {
+        if (r->dying)
+            continue;
+        ui__focus_fix(r);
+        bool dirty = false;
+        ui__visit(r, any_dirty, &dirty);
+        if (!dirty)
+            continue;
+        batch.win = r->win->id;
+        batch.n = 0;
+        batch.failed = false;
+        painted_list painted = { 0 };
+        paint_tree(r, ui__abs_rect(r), &painted);
+        free(painted.r);
+        ui__visit(r, clean, NULL);
+        batch_send();
+    }
+}
+
+// ---- Drawing helpers --------------------------------------------------------------------
+
+// w may draw now (it is in its PAINT): false after logging.
+static bool drawing(ui_widget *w, const char *fn)
+{
+    if (!ui__alive(w, fn))
+        return false;
+    if (ui_g.painting != w) {
+        ui__fail(fn, EINVAL, "drawing outside the widget's UI_MSG_PAINT");
+        return false;
+    }
+    return true;
+}
+
+static bool color_ok(int c, const char *fn)
+{
+    if (c >= 0 && c <= 15)
+        return true;
+    ui__fail(fn, EINVAL, "color %d: not 0-15", c);
+    return false;
+}
+
+static int16_t px(int x)
+{
+    x += ui_g.paint_x;
+    return (int16_t)(x < -32768 ? -32768 : x > 32767 ? 32767 : x);
+}
+
+static int16_t py(int y)
+{
+    y += ui_g.paint_y;
+    return (int16_t)(y < -32768 ? -32768 : y > 32767 ? 32767 : y);
+}
+
+static int out_of_memory(const char *fn)
+{
+    return ui__fail(fn, ENOMEM, "no room for the draw batch");
+}
+
+int ui_draw_rect(ui_widget *w, int x, int y, int width, int height, int color, bool fill)
+{
+    if (!drawing(w, "ui_draw_rect") || !color_ok(color, "ui_draw_rect"))
+        return -1;
+    if (width <= 0 || height <= 0)
+        return 0;
+    if (!reserve(11))
+        return out_of_memory("ui_draw_rect");
+    return added(fc_rect(batch.b + batch.n, batch.cap - batch.n, px(x), py(y),
+                         (uint16_t)(width > 65535 ? 65535 : width),
+                         (uint16_t)(height > 65535 ? 65535 : height), (uint8_t)color, fill));
+}
+
+int ui_draw_line(ui_widget *w, int x1, int y1, int x2, int y2, int color)
+{
+    if (!drawing(w, "ui_draw_line") || !color_ok(color, "ui_draw_line"))
+        return -1;
+    if (!reserve(10))
+        return out_of_memory("ui_draw_line");
+    return added(fc_line(batch.b + batch.n, batch.cap - batch.n, px(x1), py(y1), px(x2), py(y2),
+                         (uint8_t)color));
+}
+
+int ui_draw_text(ui_widget *w, int x, int y, const char *utf8, int fg, int bg)
+{
+    if (!drawing(w, "ui_draw_text") || !color_ok(fg, "ui_draw_text"))
+        return -1;
+    if (bg != -1 && !color_ok(bg, "ui_draw_text"))
+        return -1;
+    if (utf8 == NULL)
+        return ui__fail("ui_draw_text", EINVAL, "no text (NULL)");
+    size_t len = strlen(utf8);
+    if (len > 65535)
+        return ui__fail("ui_draw_text", EINVAL, "text of %zu bytes", len);
+    if (!reserve(11 + len))
+        return out_of_memory("ui_draw_text");
+    return added(fc_text(batch.b + batch.n, batch.cap - batch.n, px(x), py(y), (uint16_t)w->font,
+                         (uint8_t)fg, bg < 0 ? FC_TRANSPARENT : (uint8_t)bg, utf8,
+                         (uint16_t)len));
+}
+
+int ui_draw_bevel(ui_widget *w, int x, int y, int width, int height, bool sunken)
+{
+    if (!drawing(w, "ui_draw_bevel"))
+        return -1;
+    if (width <= 0 || height <= 0)
+        return 0;
+    int light = ui_color(UI_COLOR_BEVEL_LIGHT), dark = ui_color(UI_COLOR_BEVEL_DARK);
+    int tl = sunken ? dark : light, br = sunken ? light : dark;
+    int x2 = x + width - 1, y2 = y + height - 1;
+    if (ui_draw_line(w, x, y, x2, y, tl) < 0 || ui_draw_line(w, x, y, x, y2, tl) < 0
+        || ui_draw_line(w, x, y2, x2, y2, br) < 0 || ui_draw_line(w, x2, y, x2, y2, br) < 0)
+        return -1;
+    return 0;
+}
+
+int ui_draw_focus(ui_widget *w, int x, int y, int width, int height)
+{
+    if (!drawing(w, "ui_draw_focus"))
+        return -1;
+    if (width <= 0 || height <= 0)
+        return 0;
+    // Every other pixel around the rectangle.
+    size_t max = (size_t)width + (size_t)height + 4;
+    if (max > 16000)
+        return ui__fail("ui_draw_focus", EINVAL, "rectangle %dx%d too big", width, height);
+    FcPoint *pts = malloc(max * sizeof *pts);
+    if (pts == NULL)
+        return out_of_memory("ui_draw_focus");
+    size_t n = 0;
+    int x2 = x + width - 1, y2 = y + height - 1;
+    for (int i = x; i <= x2; i += 2) {
+        pts[n++] = (FcPoint){ px(i), py(y) };
+        if (y2 != y)
+            pts[n++] = (FcPoint){ px(i), py(y2) };
+    }
+    for (int j = y + 2; j < y2; j += 2) {
+        pts[n++] = (FcPoint){ px(x), py(j) };
+        if (x2 != x)
+            pts[n++] = (FcPoint){ px(x2), py(j) };
+    }
+    int r = -1;
+    if (reserve(4 + 4 * n))
+        r = added(fc_pixels(batch.b + batch.n, batch.cap - batch.n, pts, (uint16_t)n,
+                            (uint8_t)ui_color(UI_COLOR_FOCUS)));
+    free(pts);
+    return r < 0 ? out_of_memory("ui_draw_focus") : 0;
+}
+
+int ui_draw_image(ui_widget *w, int x, int y, int slot)
+{
+    if (!drawing(w, "ui_draw_image"))
+        return -1;
+    if (slot < 0 || slot > 65535)
+        return ui__fail("ui_draw_image", EINVAL, "slot %d", slot);
+    if (!reserve(7))
+        return out_of_memory("ui_draw_image");
+    return added(fc_image(batch.b + batch.n, batch.cap - batch.n, px(x), py(y), (uint16_t)slot));
+}
+
+// The built-in fonts' cells (as the card's: 7x14, 8x15, 8x16, 8x16, 6x9).
+static const uint8_t cells[5][2] = { { 7, 14 }, { 8, 15 }, { 8, 16 }, { 8, 16 }, { 6, 9 } };
+
+int ui_text_width(ui_widget *w, const char *utf8)
+{
+    if (!ui__valid(w, "ui_text_width"))
+        return -1;
+    if (utf8 == NULL)
+        return ui__fail("ui_text_width", EINVAL, "no text (NULL)");
+    int chars = 0;
+    for (const char *p = utf8; *p != '\0'; p++)
+        chars += ((unsigned char)*p & 0xC0) != 0x80;
+    return chars * cells[w->font][0];
+}
+
+int ui_font_height(ui_widget *w)
+{
+    return ui__valid(w, "ui_font_height") ? cells[w->font][1] : -1;
+}

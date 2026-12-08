@@ -190,7 +190,7 @@ static bool origin(void *ctx, uint16_t window, FcPart part, int *x, int *y)
 static FcEvent button(uint16_t window, FcPart part, uint8_t b, bool pressed, int16_t x, int16_t y)
 {
     return (FcEvent){ .type = FC_EV_MOUSE_BUTTON, .window = window, .part = part,
-                      .pressed = pressed, .mouse_button = { b, x, y } };
+                      .pressed = pressed, .mouse_button = { .button = b, .x = x, .y = y } };
 }
 
 static void test_grab(void)

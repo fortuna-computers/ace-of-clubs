@@ -275,6 +275,13 @@ void clis_lost(void)
         cli_send(&wm_clients[i], &m);
 }
 
+void clis_theme_changed(void)
+{
+    wm_msg m = { .type = WM_THEME_CHANGED };
+    for (int i = 0; i < WM_CLIENTS_MAX; i++)
+        cli_send(&wm_clients[i], &m);
+}
+
 // ---- Requests ---------------------------------------------------------
 
 // c's window id, or NULL after an ERROR (unknown: EINVAL; another's: EPERM).
@@ -536,6 +543,14 @@ static void handle(client_t *c, const wm_msg *m)
     case WM_LIST:
         list(c, m->req);
         break;
+    case WM_THEME_GET: {
+        wm_msg t = { .type = WM_THEME };
+        t.theme.count = (uint8_t)wm_theme_colors(&wm_theme_now, t.theme.colors,
+                                                 WM_THEME_COLORS_MAX);
+        cli_send(c, &t);
+        reply(c, m->req, 0, t.theme.count);
+        break;
+    }
     default:
         error(c, EINVAL, m->type, m->id);
         break;

@@ -1,0 +1,268 @@
+// The widget library (task 9.2.1): windows made of widgets, on top of the
+// window manager's client library (<wm_client.h>). Retained mode: the
+// program builds its widgets once; the library keeps the tree, repaints
+// what changed and calls the program's callbacks. Compiled into each
+// program (ACE_UI in the SDK's ace.mk / ace-program.cmake).
+//
+// - A window is the root widget of a tree. Every widget has a parent, a
+//   position relative to it, and is clipped to it (by the graphics card,
+//   at the pixel). Later children are on top of earlier ones.
+// - Each widget kind is a message proc, int proc(w, msg, arg): it returns 1
+//   when it handled the message, else it passes it to ui_default_proc.
+//   Programs get typed functions and callbacks (ui_on); custom widgets are
+//   procs too (example below).
+// - Drawing happens only in UI_MSG_PAINT, with the ui_draw_* helpers, in
+//   the widget's coordinates; colors come from the theme (ui_color).
+// - The loop: ui_run, or the program's own poll on ui_fd() and the
+//   ui_next_timeout(), calling ui_dispatch.
+// - Errors: constructors return NULL, other calls -1, with errno; bad
+//   arguments (NULL, a widget being destroyed, drawing outside PAINT) give
+//   EINVAL and a line on stderr naming the function. Nothing aborts.
+// - Not thread-safe: one thread uses the library.
+//
+// A custom widget, a box that counts clicks:
+//
+//     typedef struct { int clicks; } counter;
+//
+//     static int counter_proc(ui_widget *w, int msg, void *arg) {
+//         counter *c = ui_widget_data(w);
+//         switch (msg) {
+//         case UI_MSG_PAINT: {
+//             char s[16]; int x, y, cw, ch;
+//             ui_widget_rect(w, &x, &y, &cw, &ch);
+//             snprintf(s, sizeof s, "%d", c->clicks);
+//             ui_draw_bevel(w, 0, 0, cw, ch, false);
+//             ui_draw_text(w, 4, 4, s, ui_color(UI_COLOR_TEXT), -1);
+//             return 1; }
+//         case UI_MSG_MOUSE_UP:
+//             if (((ui_mouse *)arg)->inside) { c->clicks++; ui_widget_invalidate(w); }
+//             return 1;
+//         }
+//         return ui_default_proc(w, msg, arg);
+//     }
+//
+//     ui_init();
+//     ui_window *win = ui_window_new("Counter", 200, 100, 0);
+//     ui_widget_new(win, counter_proc, 10, 10, 60, 24, sizeof(counter));
+//     ui_run();
+//     ui_exit();
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "wm_proto.h"
+
+typedef struct ui_widget ui_widget;   // opaque; a window is a ui_widget too
+typedef ui_widget ui_window;
+
+// ---- The library and the loop ----------------------------------------------
+
+// Connect to the window manager and get the theme. 0, or -1 and errno
+// (wm_connect's: ENOENT when no WM runs).
+int ui_init(void);
+// Destroy every window and widget (DESTROY to each), drop timers and fd
+// watches, disconnect.
+void ui_exit(void);
+// Dispatch until ui_quit or until no window is left: 0, or -1 and errno
+// (ECONNRESET: the WM is gone).
+int ui_run(void);
+void ui_quit(void);
+// The fd to poll (POLLIN) for the WM's events, when the program runs its
+// own loop; -1 when not connected.
+int ui_fd(void);
+// Handle everything waiting (no blocking): the WM's events, watched fds
+// that are ready, due timers; then repaint what changed. 0, or -1 and errno.
+int ui_dispatch(void);
+// ms until the next timer is due (0: due now), -1 when there is none.
+int ui_next_timeout(void);
+
+typedef void (*ui_fd_cb)(int fd, short revents, void *user);
+// Call cb when fd has events (poll's POLLIN, POLLOUT...): an id, or -1.
+int ui_watch_fd(int fd, short events, ui_fd_cb cb, void *user);
+int ui_unwatch_fd(int id);
+
+typedef void (*ui_timer_cb)(int id, void *user);
+// Call cb in ms milliseconds, and then every ms if repeat: an id, or -1.
+// Due timers run in order of due time.
+int ui_timer(int ms, bool repeat, ui_timer_cb cb, void *user);
+int ui_timer_cancel(int id);
+
+// ---- Windows ---------------------------------------------------------------
+
+#define UI_RESIZABLE 0x01             // otherwise fixed (no resizing, no maximize)
+
+// A new window, its client part w x h, placed by the WM.
+ui_window *ui_window_new(const char *title, int w, int h, unsigned flags);
+int ui_window_set_title(ui_window *win, const char *title);
+// Menus in the WM's menu bar (wm_menu_item in wm_proto.h); picks come as
+// UI_MENU. n 0 removes them.
+int ui_window_set_menu(ui_window *win, const wm_menu_item *items, size_t n);
+// The WM's window id, for direct <wm_client.h> calls.
+int ui_window_id(ui_window *win);
+// The widget that gets UI_MSG_DEFAULT_KEY on Enter (default) or Esc
+// (cancel), when no focused widget handled the key; NULL: none.
+int ui_window_set_default(ui_window *win, ui_widget *w);
+int ui_window_set_cancel(ui_window *win, ui_widget *w);
+
+// ---- Widgets ---------------------------------------------------------------
+
+typedef int (*ui_proc)(ui_widget *w, int msg, void *arg);
+
+// A widget in parent (a window or another widget) at x, y (parent's
+// coordinates), with a private block of data_size bytes for its proc,
+// zeroed. The proc gets UI_MSG_CREATE.
+ui_widget *ui_widget_new(ui_widget *parent, ui_proc proc, int x, int y, int w, int h,
+                         size_t data_size);
+void *ui_widget_data(ui_widget *w);
+int ui_default_proc(ui_widget *w, int msg, void *arg);
+// Destroy w and its children (DESTROY to each, children first). Deferred
+// until the current dispatch returns, so callbacks never see a freed
+// widget; meanwhile calls on it give EINVAL. A window: it closes.
+int ui_widget_destroy(ui_widget *w);
+// Move and resize (UI_MSG_RESIZE when the size changed). A window can't.
+int ui_widget_move(ui_widget *w, int x, int y, int width, int height);
+// Position in the parent and size; any pointer may be NULL.
+void ui_widget_rect(ui_widget *w, int *x, int *y, int *width, int *height);
+ui_widget *ui_widget_parent(ui_widget *w);   // NULL for a window
+ui_window *ui_widget_window(ui_widget *w);
+// Disabled widgets (themselves or through a parent) get no input and draw
+// greyed (UI_MSG_ENABLE tells them).
+int ui_widget_enable(ui_widget *w, bool on);
+int ui_widget_show(ui_widget *w, bool on);
+bool ui_widget_enabled(ui_widget *w);         // itself and every parent
+bool ui_widget_visible(ui_widget *w);         // itself and every parent
+
+#define UI_FOCUSABLE 0x01             // takes the keyboard focus (Tab, a click)
+#define UI_MNEMONIC 0x02              // reserved, unused in 9.2
+int ui_widget_set_flags(ui_widget *w, unsigned flags);
+// Tab order: creation order unless set; lower first, ties in creation order.
+int ui_widget_set_tab_index(ui_widget *w, int n);
+int ui_widget_focus(ui_widget *w);
+// Focused in its window, and the window has the keyboard.
+bool ui_widget_has_focus(ui_widget *w);
+// A built-in font, 0-4 (default 0: 7x14).
+int ui_widget_set_font(ui_widget *w, int slot);
+// Repaint w (and what lies on it) at the end of this dispatch.
+void ui_widget_invalidate(ui_widget *w);
+// The mouse goes to w until every button is up (a press does this itself).
+int ui_widget_capture(ui_widget *w);
+void ui_widget_set_user(ui_widget *w, void *user);
+void *ui_widget_user(ui_widget *w);
+
+// ---- Program callbacks -----------------------------------------------------
+
+// Events for ui_on. Widgets' own events (UI_CLICKED...) are numbered from
+// UI_EVENT_WIDGET up.
+enum {
+    UI_CLOSE = 1,     // window: its close box; with no callback the window is destroyed
+    UI_RESIZED,       // window: new client size (arg: ui_size *)
+    UI_MENU,          // window: a menu item picked (arg: int *, the item's id)
+    UI_FOCUS,         // window: got or lost the keyboard (arg: bool *)
+    UI_LOST,          // window: the card's images and fonts are gone (kshell): upload yours again
+    UI_EVENT_WIDGET = 100,
+};
+
+typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
+// One callback per (widget, event): sets or replaces it; cb NULL removes it.
+int ui_on(ui_widget *w, int event, ui_cb cb, void *user);
+// For procs: call the program's callback for event, if one is set. 1 when
+// one ran, 0 when none, -1 for a bad widget.
+int ui_emit(ui_widget *w, int event, void *arg);
+
+// ---- Messages to procs -----------------------------------------------------
+
+enum {
+    UI_MSG_CREATE = 1,   // arg NULL
+    UI_MSG_DESTROY,      // arg NULL; the widget is freed after it
+    UI_MSG_PAINT,        // ui_paint *
+    UI_MSG_MOUSE_DOWN,   // ui_mouse *
+    UI_MSG_MOUSE_UP,     // ui_mouse * (inside: released over the widget)
+    UI_MSG_MOUSE_MOVE,   // ui_mouse * (buttons held)
+    UI_MSG_WHEEL,        // ui_mouse * (wheel); bubbles to parents until handled
+    UI_MSG_ENTER,        // arg NULL: the pointer came over the widget
+    UI_MSG_LEAVE,        // arg NULL
+    UI_MSG_KEY_DOWN,     // ui_key *; unhandled keys bubble to parents, then the window
+    UI_MSG_KEY_UP,       // ui_key *
+    UI_MSG_CHAR,         // ui_key *: after a KEY_DOWN nobody handled, when it has a character
+    UI_MSG_FOCUS_IN,     // arg NULL
+    UI_MSG_FOCUS_OUT,    // arg NULL
+    UI_MSG_RESIZE,       // ui_size *: the new size (ui_widget_move)
+    UI_MSG_ENABLE,       // bool *: enabled now, itself and through its parents
+    UI_MSG_THEME,        // arg NULL: the colors changed
+    UI_MSG_DEFAULT_KEY,  // ui_key *: Enter or Esc for the window's default or cancel widget
+};
+
+typedef struct {
+    int x, y, w, h;      // the area to paint, in the widget's coordinates
+} ui_paint;
+
+#define UI_MOD_SHIFT 0x01
+#define UI_MOD_CTRL 0x02
+#define UI_MOD_ALT 0x04
+#define UI_MOD_SUPER 0x08
+
+#define UI_BUTTON_LEFT 0
+#define UI_BUTTON_RIGHT 1
+#define UI_BUTTON_MIDDLE 2
+
+typedef struct {
+    int x, y;            // pointer, in the widget's coordinates
+    int button;          // DOWN, UP: UI_BUTTON_*
+    unsigned buttons;    // MOVE: held, bit n = button n
+    unsigned mods;       // UI_MOD_*
+    bool inside;         // UP: released over the widget
+    bool double_click;   // DOWN: the second press of a double click
+    int wheel;           // WHEEL: +1 up, -1 down
+} ui_mouse;
+
+typedef struct {
+    int hid;             // USB HID key code
+    unsigned mods;       // UI_MOD_*
+    uint32_t ch;         // the Unicode character (0: none)
+    char utf8[5];        // ch as UTF-8, NUL-ended
+} ui_key;
+
+typedef struct {
+    int w, h;
+} ui_size;
+
+// ---- Drawing, for procs, during UI_MSG_PAINT only --------------------------
+// Widget coordinates; colors are palette indices 0-15; 0, or -1 and errno.
+
+int ui_draw_rect(ui_widget *w, int x, int y, int width, int height, int color, bool fill);
+int ui_draw_line(ui_widget *w, int x1, int y1, int x2, int y2, int color);
+// One line of UTF-8 in w's font; bg -1: transparent.
+int ui_draw_text(ui_widget *w, int x, int y, const char *utf8, int fg, int bg);
+// Light top and left, dark bottom and right (swapped when sunken).
+int ui_draw_bevel(ui_widget *w, int x, int y, int width, int height, bool sunken);
+// A dotted rectangle in the FOCUS color.
+int ui_draw_focus(ui_widget *w, int x, int y, int width, int height);
+// The image in a card slot (wm_image_alloc, wm_upload).
+int ui_draw_image(ui_widget *w, int x, int y, int slot);
+// Pixels of utf8 in w's font (a fixed-width cell per character); -1 for a
+// bad widget.
+int ui_text_width(ui_widget *w, const char *utf8);
+int ui_font_height(ui_widget *w);
+
+// ---- Theme -----------------------------------------------------------------
+
+// Color roles: the WM's (wm_color_role), same numbers.
+enum {
+    UI_COLOR_FACE = WM_COLOR_FACE,
+    UI_COLOR_TEXT = WM_COLOR_TEXT,
+    UI_COLOR_TEXT_DISABLED = WM_COLOR_TEXT_DISABLED,
+    UI_COLOR_EDGE = WM_COLOR_EDGE,
+    UI_COLOR_BEVEL_LIGHT = WM_COLOR_BEVEL_LIGHT,
+    UI_COLOR_BEVEL_DARK = WM_COLOR_BEVEL_DARK,
+    UI_COLOR_FIELD = WM_COLOR_FIELD,
+    UI_COLOR_FIELD_TEXT = WM_COLOR_FIELD_TEXT,
+    UI_COLOR_HIGHLIGHT = WM_COLOR_HIGHLIGHT,
+    UI_COLOR_HIGHLIGHT_TEXT = WM_COLOR_HIGHLIGHT_TEXT,
+    UI_COLOR_FOCUS = WM_COLOR_FOCUS,
+    UI_COLOR_COUNT = WM_COLOR_COUNT,
+};
+
+// A role's palette index 0-15; -1 and EINVAL for an unknown role.
+int ui_color(int role);

@@ -16,3 +16,4 @@
 
 [Demos]
 WM demo = /sys/tests/wmdemo
+Widgets demo = /sys/tests/uidemo

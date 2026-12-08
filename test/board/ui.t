@@ -1,0 +1,20 @@
+# Widget library (task 9.2.1): uitest starts /sys/wm itself (its log in a
+# file) and checks, against the real WM, ui_init, windows (created,
+# retitled, menus, destroyed), widgets drawn (every batch reaches the card,
+# nothing refused), THEME_GET against the [ui]/[wm] settings, THEME_CHANGED
+# after `config set ui.face 7` and a reload (the old value put back), timers
+# in order and on time, an fd watch, ui_run ending with the last window,
+# and no window left by a killed program. Then sh's screen is back. The
+# behavior (routing, focus, painting) is host-tested in sdk/ui/test/;
+# uidemo is for checks by hand.
+% needs card
+% timeout 60
+
+$ /sys/tests/uitest
+...
+~ uitest: \d+ passed, 0 failed
+
+# --- the card is in terminal mode again: it answers the size request
+$ /sys/tests/winsize
+~ \d+ rows, \d+ columns
+$ ls /mq

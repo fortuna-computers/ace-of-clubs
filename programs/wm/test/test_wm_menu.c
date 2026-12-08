@@ -17,10 +17,13 @@ typedef struct {
     const char *key, *value;
 } pair;
 
-static bool table_get(void *ctx, const char *key, char *buf, size_t size)
+// Keys in the table are "section.key".
+static bool table_get(void *ctx, const char *section, const char *key, char *buf, size_t size)
 {
+    char name[64];
+    snprintf(name, sizeof name, "%s.%s", section, key);
     for (const pair *p = ctx; p->key != NULL; p++) {
-        if (strcmp(p->key, key) == 0) {
+        if (strcmp(p->key, name) == 0) {
             snprintf(buf, size, "%s", p->value);
             return true;
         }
@@ -41,17 +44,19 @@ static void test_theme_defaults(void)
     assert(t.bevel == 5 && t.shadow == 0);
     assert(t.title == 15 && t.title_text == 0 && t.title_focused == 3 && t.title_focused_text == 15);
     assert(wm_theme_bar_h(&t) == 18 && wm_theme_row_h(&t) == 16 && wm_theme_shadow_w(&t) == 2);
+    assert(t.ui_face == 15 && t.ui_text == 0 && t.ui_bevel_dark == 0 && t.ui_field == 15);
+    assert(t.ui_field_text == 0 && t.ui_focus == 0);
 }
 
 static void test_theme_values(void)
 {
     pair good[] = {
-        { "desktop", "0" }, { "desktop_pattern", "checker" }, { "desktop_pattern_color", "15" },
-        { "font", "2" }, { "bar", "1" }, { "bar_text", "2" }, { "menu", "3" },
-        { "menu_text", "4" }, { "menu_disabled", "6" }, { "highlight", "7" },
-        { "highlight_text", "8" }, { "edge", "9" }, { "bevel", "none" }, { "shadow", "none" },
-        { "title", "10" }, { "title_text", "11" }, { "title_focused", "12" },
-        { "title_focused_text", "13" }, { "unknown_key", "whatever" }, { NULL, NULL },
+        { "wm.desktop", "0" }, { "wm.desktop_pattern", "checker" }, { "wm.desktop_pattern_color", "15" },
+        { "wm.font", "2" }, { "wm.bar", "1" }, { "wm.bar_text", "2" }, { "wm.menu", "3" },
+        { "wm.menu_text", "4" }, { "wm.menu_disabled", "6" }, { "wm.highlight", "7" },
+        { "wm.highlight_text", "8" }, { "wm.edge", "9" }, { "wm.bevel", "none" }, { "wm.shadow", "none" },
+        { "wm.title", "10" }, { "wm.title_text", "11" }, { "wm.title_focused", "12" },
+        { "wm.title_focused_text", "13" }, { "wm.unknown_key", "whatever" }, { NULL, NULL },
     };
     wm_theme t;
     char errors[256];
@@ -63,7 +68,7 @@ static void test_theme_values(void)
     assert(t.title == 10 && t.title_text == 11 && t.title_focused == 12 && t.title_focused_text == 13);
     assert(wm_theme_bar_h(&t) == 20 && wm_theme_shadow_w(&t) == 0);
 
-    pair pattern_none[] = { { "desktop_pattern", "none" }, { "bevel", "7" }, { NULL, NULL } };
+    pair pattern_none[] = { { "wm.desktop_pattern", "none" }, { "wm.bevel", "7" }, { NULL, NULL } };
     assert(wm_theme_load(table_get, pattern_none, &t, errors, sizeof errors) == 0);
     assert(t.desktop_pattern == WM_PATTERN_NONE && t.bevel == 7);
 }
@@ -71,8 +76,8 @@ static void test_theme_values(void)
 static void test_theme_bad_values(void)
 {
     pair bad[] = {
-        { "desktop", "99" }, { "font", "9" }, { "bevel", "maybe" }, { "title", "none" },
-        { "desktop_pattern", "stripes" }, { "edge", "-1" }, { "bar", "3x" }, { NULL, NULL },
+        { "wm.desktop", "99" }, { "wm.font", "9" }, { "wm.bevel", "maybe" }, { "wm.title", "none" },
+        { "wm.desktop_pattern", "stripes" }, { "wm.edge", "-1" }, { "wm.bar", "3x" }, { NULL, NULL },
     };
     wm_theme t;
     char errors[1024];
@@ -88,6 +93,53 @@ static void test_theme_bad_values(void)
 
     char small[8];   // cut, still a string
     assert(wm_theme_load(table_get, bad, &t, small, sizeof small) == 7 && strlen(small) == 7);
+}
+
+// The [ui] keys (task 9.2.1): read like [wm]'s, in their own section.
+static void test_theme_ui_keys(void)
+{
+    pair good[] = {
+        { "ui.face", "7" }, { "ui.text", "1" }, { "ui.bevel_dark", "2" }, { "ui.field", "3" },
+        { "ui.field_text", "4" }, { "ui.focus", "6" }, { "wm.face", "9" }, { NULL, NULL },
+    };
+    wm_theme t;
+    char errors[256];
+    assert(wm_theme_load(table_get, good, &t, errors, sizeof errors) == 0);
+    assert(t.ui_face == 7 && t.ui_text == 1 && t.ui_bevel_dark == 2 && t.ui_field == 3);
+    assert(t.ui_field_text == 4 && t.ui_focus == 6);
+
+    pair bad[] = { { "ui.face", "16" }, { "ui.focus", "none" }, { NULL, NULL } };
+    assert(wm_theme_load(table_get, bad, &t, errors, sizeof errors) == 2);
+    assert(t.ui_face == 15 && t.ui_focus == 0);
+    assert(strstr(errors, "ui.face = 16: not a color 0-15; default 15 used\n") != NULL);
+    assert(strstr(errors, "ui.focus = none: not a color 0-15; default 0 used\n") != NULL);
+}
+
+// THEME's table: [ui] keys and the [wm] ones that mean the same.
+static void test_theme_colors(void)
+{
+    wm_theme t;
+    wm_theme_defaults(&t);
+    uint8_t c[WM_THEME_COLORS_MAX];
+    assert(wm_theme_colors(&t, c, WM_THEME_COLORS_MAX) == WM_COLOR_COUNT);
+    const uint8_t want[WM_COLOR_COUNT] = { 15, 0, 5, 0, 5, 0, 15, 0, 3, 15, 0 };
+    assert(memcmp(c, want, WM_COLOR_COUNT) == 0);
+
+    pair p[] = {
+        { "ui.face", "7" }, { "wm.menu_disabled", "8" }, { "wm.edge", "1" }, { "wm.bevel", "none" },
+        { "ui.bevel_dark", "2" }, { "wm.highlight", "4" }, { "wm.highlight_text", "6" },
+        { NULL, NULL },
+    };
+    char errors[64];
+    assert(wm_theme_load(table_get, p, &t, errors, sizeof errors) == 0);
+    assert(wm_theme_colors(&t, c, WM_THEME_COLORS_MAX) == WM_COLOR_COUNT);
+    assert(c[WM_COLOR_FACE] == 7 && c[WM_COLOR_TEXT_DISABLED] == 8 && c[WM_COLOR_EDGE] == 1);
+    assert(c[WM_COLOR_BEVEL_LIGHT] == 7);   // bevel none: FACE
+    assert(c[WM_COLOR_BEVEL_DARK] == 2 && c[WM_COLOR_HIGHLIGHT] == 4);
+    assert(c[WM_COLOR_HIGHLIGHT_TEXT] == 6);
+
+    memset(c, 99, sizeof c);
+    assert(wm_theme_colors(&t, c, 3) == 3 && c[2] == 8 && c[3] == 99);   // cut to max
 }
 
 // ---- Menu sets -----------------------------------------------------------
@@ -627,6 +679,8 @@ int main(void)
     test_theme_defaults();
     test_theme_values();
     test_theme_bad_values();
+    test_theme_ui_keys();
+    test_theme_colors();
     test_valid_set();
     test_refusals();
     test_layout();

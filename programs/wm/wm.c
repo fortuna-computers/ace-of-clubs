@@ -199,13 +199,13 @@ static void screen_from_info(void)
 
 // ---- The theme -----------------------------------------------------------------
 
-static bool config_get(void *ctx, const char *key, char *buf, size_t size)
+static bool config_get(void *ctx, const char *section, const char *key, char *buf, size_t size)
 {
     (void)ctx;
-    return ace_config_get("wm", key, "", buf, size) == 0 && buf[0] != '\0';
+    return ace_config_get(section, key, "", buf, size) == 0 && buf[0] != '\0';
 }
 
-// Read the [wm] keys into wm_theme_now; bad values are logged.
+// Read the [wm] and [ui] keys into wm_theme_now; bad values are logged.
 static void theme_load(void)
 {
     static char errors[1024];
@@ -228,6 +228,7 @@ void wm_theme_reload_now(void)
     theme_load();
     wins_theme_changed();
     bar_theme_changed();
+    clis_theme_changed();
 }
 
 void wm_quit(void)

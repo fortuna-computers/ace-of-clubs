@@ -1,4 +1,4 @@
-// The window manager's client library (tasks 9.0.3, 9.1.1, 9.1.3): what a GUI program
+// The window manager's client library (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1): what a GUI program
 // uses to get windows, draw in them and receive their input, all through
 // the window manager (programs/wm, which must be running). doc/wm.md is the
 // full description. Compiled into each program (ACE_WM_CLIENT in the SDK's
@@ -51,6 +51,7 @@ typedef enum {
     WM_EV_ERROR,             // error: a request without a reply failed
     WM_EV_MENU,              // menu: the user picked a menu item (or its shortcut)
     WM_EV_STATE,             // state: the window was minimized, maximized or restored
+    WM_EV_THEME_CHANGED,     // the theme was reloaded: wm_theme_get again
 } wm_event_type;
 
 typedef struct {
@@ -157,8 +158,15 @@ int wm_upload(int slot, const void *file, size_t n);
 // (8 KB, about 200 items of 30-byte labels).
 int wm_menu_set(uint16_t win, const wm_menu_item *items, size_t n);
 
-// Make the WM reread its theme (the [wm] settings) and redraw. Asynchronous.
+// Make the WM reread its theme (the [wm] and [ui] settings) and redraw.
+// Asynchronous; every client then gets WM_EV_THEME_CHANGED.
 int wm_theme_reload(void);
+
+// The theme's colors by role (wm_color_role in wm_proto.h; task 9.2.1):
+// the WM's table into colors, up to max of them. Returns how many the WM
+// sent (it may be fewer than WM_COLOR_COUNT: an older WM; the caller keeps
+// its own defaults for the rest), or -1 and errno.
+int wm_theme_get(uint8_t *colors, int max);
 
 // Wait until everything sent so far has reached the card.
 int wm_sync(void);

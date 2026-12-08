@@ -275,6 +275,8 @@ int main(int argc, char **argv)
         case WM_EV_POPUP_OUTSIDE:
             close_menu();
             break;
+        case WM_EV_THEME_CHANGED:
+            break;   // its colors are its own
         case WM_EV_ERROR:
             fprintf(stderr, "wmdemo: %s refused: %s\n", wm_msg_name(ev.error.msg_type),
                     strerror(ev.error.err));

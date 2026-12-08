@@ -31,6 +31,9 @@ static struct {
     wm_client_info *list_c;
     wm_window_info *list_w;
     int list_nc, list_nw, list_clients, list_windows;
+    // wm_theme_get's sink while it runs.
+    uint8_t *theme;
+    int theme_max, theme_count;
 } conn = { .out = -1, .in = -1 };
 
 static uint8_t send_buf[WM_OUT_MSGSIZE];
@@ -168,6 +171,9 @@ static bool to_event(const wm_msg *m, wm_event *ev)
     case WM_POPUP_OUTSIDE:
         ev->type = WM_EV_POPUP_OUTSIDE;
         return true;
+    case WM_THEME_CHANGED:
+        ev->type = WM_EV_THEME_CHANGED;
+        return true;
     case WM_STATE:
         ev->type = WM_EV_STATE;
         ev->state.window = m->id;
@@ -266,6 +272,13 @@ static int wait_reply(uint16_t req, uint16_t *value)
         }
         if (m.type == WM_LIST_CLIENT || m.type == WM_LIST_WINDOW) {
             list_item(&m);
+            continue;
+        }
+        if (m.type == WM_THEME) {
+            conn.theme_count = m.theme.count;
+            int n = m.theme.count < conn.theme_max ? m.theme.count : conn.theme_max;
+            if (n > 0)
+                memcpy(conn.theme, m.theme.colors, (size_t)n);
             continue;
         }
         wm_event ev;
@@ -590,6 +603,19 @@ int wm_theme_reload(void)
 {
     wm_msg m = { .type = WM_THEME_RELOAD };
     return post(&m);
+}
+
+int wm_theme_get(uint8_t *colors, int max)
+{
+    if (colors == NULL && max > 0)
+        return fail(EINVAL);
+    conn.theme = colors;
+    conn.theme_max = max > 0 ? max : 0;
+    conn.theme_count = 0;
+    wm_msg m = { .type = WM_THEME_GET };
+    int r = request(&m);
+    conn.theme_max = 0;
+    return r < 0 ? -1 : conn.theme_count;
 }
 
 int wm_sync(void)

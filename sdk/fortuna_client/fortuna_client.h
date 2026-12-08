@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FC_PROTOCOL_VERSION 2
+#define FC_PROTOCOL_VERSION 3
 #define FC_EVENT_MAX_SIZE 22   // the info event
 
 // ---- Commands ------------------------------------------------------------
@@ -247,7 +247,8 @@ int fc_set_focus(uint8_t *buf, size_t max, uint16_t id);
 // root's frame is empty). A window that doesn't exist leaves no target:
 // drawing is dropped until the next set target. Client coordinates start at
 // the client area's corner, frame coordinates at the window's outer corner;
-// frame drawing never touches the client area.
+// frame drawing never touches the client area. Clears the clip rectangle
+// (fc_set_clip).
 int fc_set_target(uint8_t *buf, size_t max, uint16_t window, FcPart part);
 
 // Set insets (0x95), GUI mode: the window's frame widths change, and the
@@ -316,6 +317,19 @@ int fc_window_zone_set(uint8_t *buf, size_t max, uint16_t id, uint8_t set);
 // filled or exposed at once. Dropped (logged by the card) for an unknown id.
 int fc_set_background(uint8_t *buf, size_t max, uint16_t id, uint8_t color);
 
+// Set clip (0x9A): drawing commands (0x20-0x2B) then draw only inside this
+// rectangle, in the target part's coordinates, as well as inside what the
+// part shows; everything is cut at the pixel (half a glyph, an image's
+// edge), and clear (0x20) fills only that. A width or height of 0 draws
+// nothing. It follows the window when it moves, and lasts until the next
+// fc_set_target (the way to clear it: set the same target again), the
+// target's destruction or a mode switch, so one client's clip never reaches
+// another's drawing. Exposes and hit-testing ignore it. In graphics mode it
+// clips the screen (window 0's client area) until the next mode switch;
+// scroll (0x2E) ignores it. Dropped (logged by the card) in GUI mode
+// without a target.
+int fc_set_clip(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t w, uint16_t h);
+
 // Mouse pointer (0xF2): show or hide it. It shows by default whenever a mouse
 // is connected; a hidden pointer stays hidden across mouse hot-plug and mode
 // switches. The card moves it by itself, from the mouse; the image is fixed.
@@ -349,6 +363,13 @@ int fc_defragment(uint8_t *buf, size_t max);
 //   events for the frame; frame drawing never touches the client area.
 // - Zones (fc_define_zone_set) let the card move and resize windows and
 //   press frame buttons; act on a frame button's release with `inside` set.
+// - Double clicks: the card marks the second press (double_click in
+//   FcMouseButton) of the same button within 400 ms and 4 px of the first,
+//   on the same window and part; every press and release still comes as
+//   usual, so a widget acts on the first click and adds the double-click
+//   action on the second. A third quick press counts as a first again.
+// - Widgets: fc_set_clip keeps each one inside its own rectangle; set it
+//   after fc_set_target, which clears it.
 // The demo's API reference (fc_demo) has a page on this and a first-window
 // example.
 
@@ -396,6 +417,8 @@ typedef struct {
 
 typedef struct {
     uint8_t button;        // FC_BUTTON_*
+    bool double_click;     // a press: the second of a double click (left, right
+                           // or middle; see protocol.md § Events)
     int16_t x, y;          // pointer position in the part's coordinates
                            // (outside GUI mode: framebuffer pixels)
 } FcMouseButton;

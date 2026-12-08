@@ -1,0 +1,388 @@
+// uitest: checks the widget library (sdk/ui, task 9.2.1) against the real
+// window manager: what the host tests (sdk/ui/test/) can't, since they use
+// a fake WM. Needs the graphics card, and no WM running: it starts /sys/wm
+// itself, with its log in uitest.log (sh has no 2>), and kills it at the
+// end. Prints one line per failed check and a summary.
+// uitest hold: a window with a widget; runs until killed.
+#include <ace/config.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <ui.h>
+#include <unistd.h>
+#include <wm_client.h>
+
+extern char **environ;
+
+static int failed, passed;
+
+#define CHECK(cond) do {                                                    \
+        if (cond) {                                                         \
+            passed++;                                                       \
+        } else {                                                            \
+            failed++;                                                       \
+            fprintf(stderr, "FAIL line %d: %s (errno %d %s)\n", __LINE__,   \
+                    #cond, errno, strerror(errno));                         \
+        }                                                                   \
+    } while (0)
+
+#define LOG "uitest.log"
+
+static int wm_pid;
+
+// ---- Helpers ------------------------------------------------------------
+
+static long now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long)t.tv_sec * 1000L + t.tv_nsec / 1000000L;
+}
+
+static void sleep_ms(int ms)
+{
+    usleep((useconds_t)ms * 1000);
+}
+
+static int spawn(const char *path, char *const argv[], int out)
+{
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    if (out >= 0) {
+        posix_spawn_file_actions_adddup2(&fa, out, 1);
+        posix_spawn_file_actions_adddup2(&fa, out, 2);
+    }
+    int pid;
+    int err = posix_spawn(&pid, path, &fa, NULL, argv, environ);
+    posix_spawn_file_actions_destroy(&fa);
+    return err == 0 ? pid : -1;
+}
+
+static int wait_code(int pid)
+{
+    int status = 0;
+    if (waitpid(pid, &status, 0) != pid)
+        return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+
+static bool file_has(const char *path, const char *text)
+{
+    static char buf[16384];
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return false;
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    buf[n > 0 ? n : 0] = '\0';
+    return strstr(buf, text) != NULL;
+}
+
+static bool exists(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0;
+}
+
+static wm_client_info clients[16];
+static wm_window_info windows[64];
+static int nclients, nwindows;
+
+static bool list(void)
+{
+    return wm_list(clients, 16, &nclients, windows, 64, &nwindows) == 0;
+}
+
+static wm_client_info *client_of(int pid)
+{
+    for (int i = 0; i < nclients && i < 16; i++) {
+        if (clients[i].pid == pid)
+            return &clients[i];
+    }
+    return NULL;
+}
+
+static wm_window_info *window_titled(const char *title)
+{
+    for (int i = 0; i < nwindows && i < 64; i++) {
+        if (strcmp(windows[i].title, title) == 0)
+            return &windows[i];
+    }
+    return NULL;
+}
+
+static int windows_of(int pid)
+{
+    int n = 0;
+    for (int i = 0; i < nwindows && i < 64; i++)
+        n += windows[i].owner == pid;
+    return n;
+}
+
+// Dispatch for ms.
+static void pump(int ms)
+{
+    for (long end = now_ms() + ms; now_ms() < end;) {
+        struct pollfd p = { .fd = ui_fd(), .events = POLLIN };
+        int t = ui_next_timeout();
+        int left = (int)(end - now_ms());
+        poll(&p, 1, t >= 0 && t < left ? t : left);
+        ui_dispatch();
+    }
+}
+
+// ---- A probe widget ---------------------------------------------------------
+
+typedef struct {
+    int paints, themes;
+} probe;
+
+static int probe_proc(ui_widget *w, int msg, void *arg)
+{
+    probe *p = ui_widget_data(w);
+    int ww, hh;
+    switch (msg) {
+    case UI_MSG_PAINT:
+        p->paints++;
+        ui_widget_rect(w, NULL, NULL, &ww, &hh);
+        ui_draw_bevel(w, 0, 0, ww, hh, false);
+        ui_draw_text(w, 3, 3, "uitest", ui_color(UI_COLOR_TEXT), -1);
+        ui_draw_focus(w, 1, 1, ww - 2, hh - 2);
+        return 1;
+    case UI_MSG_THEME:
+        p->themes++;
+        return 1;
+    }
+    return ui_default_proc(w, msg, arg);
+}
+
+// ---- Modes ------------------------------------------------------------------
+
+static int child_hold(void)
+{
+    if (ui_init() < 0)
+        return 2;
+    ui_window *win = ui_window_new("uitest hold", 120, 60, 0);
+    if (win == NULL || ui_widget_new(win, probe_proc, 5, 5, 80, 24, sizeof(probe)) == NULL)
+        return 3;
+    ui_run();
+    ui_exit();
+    return 0;
+}
+
+// ---- Checks -------------------------------------------------------------------
+
+static void test_start(void)
+{
+    errno = 0;
+    CHECK(ui_init() == -1 && errno == ENOENT);   // no WM yet
+    int log = open(LOG, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    CHECK(log >= 0);
+    char *argv[] = { "wm", NULL };
+    wm_pid = spawn("/sys/wm", argv, log);
+    close(log);
+    CHECK(wm_pid > 0);
+    long end = now_ms() + 5000;
+    while (!file_has(LOG, "wm: running") && now_ms() < end)
+        sleep_ms(50);
+    CHECK(file_has(LOG, "wm: running"));
+    CHECK(ui_init() == 0);
+    CHECK(ui_fd() >= 0);
+}
+
+static probe *probe_of(ui_widget *w)
+{
+    return ui_widget_data(w);
+}
+
+static void test_windows(void)
+{
+    ui_window *win = ui_window_new("uitest one", 200, 100, 0);
+    CHECK(win != NULL && ui_window_id(win) > 0);
+    ui_widget *a = ui_widget_new(win, probe_proc, 10, 10, 100, 24, sizeof(probe));
+    ui_widget *box = ui_widget_new(win, probe_proc, 10, 40, 60, 30, sizeof(probe));
+    ui_widget *clipped = ui_widget_new(box, probe_proc, 30, 10, 60, 30, sizeof(probe));
+    CHECK(a != NULL && box != NULL && clipped != NULL);
+    pump(300);
+    CHECK(a && probe_of(a)->paints >= 1 && probe_of(clipped)->paints >= 1);
+    CHECK(wm_sync() == 0);   // every batch reached the card
+
+    CHECK(ui_window_set_title(win, "uitest renamed") == 0);
+    wm_menu_item items[] = { { .depth = 0, .label = "File" },
+                             { .depth = 1, .id = 1, .label = "Quit" } };
+    CHECK(ui_window_set_menu(win, items, 2) == 0);
+    ui_window *two = ui_window_new("uitest two", 100, 50, UI_RESIZABLE);
+    CHECK(two != NULL);
+    pump(200);
+    CHECK(wm_sync() == 0 && list());
+    wm_window_info *w1 = window_titled("uitest renamed");
+    wm_window_info *w2 = window_titled("uitest two");
+    CHECK(w1 != NULL && w1->menus && w1->fixed && w1->motion && w1->r.w == 200);
+    CHECK(w2 != NULL && !w2->fixed);
+    wm_client_info *me = client_of(getpid());
+    CHECK(me != NULL && me->windows == 2 && me->dropped == 0);   // nothing refused
+
+    CHECK(ui_widget_destroy(two) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 0);
+}
+
+// THEME_GET's table matches the settings; a reload brings THEME_CHANGED.
+static void test_theme(void)
+{
+    uint8_t c[WM_THEME_COLORS_MAX];
+    CHECK(wm_theme_get(c, WM_THEME_COLORS_MAX) == WM_COLOR_COUNT);
+    char v[16];
+    ace_config_get("ui", "face", "15", v, sizeof v);
+    CHECK(c[WM_COLOR_FACE] == atoi(v) && ui_color(UI_COLOR_FACE) == atoi(v));
+    ace_config_get("ui", "focus", "0", v, sizeof v);
+    CHECK(c[WM_COLOR_FOCUS] == atoi(v));
+    ace_config_get("wm", "highlight", "3", v, sizeof v);
+    CHECK(c[WM_COLOR_HIGHLIGHT] == atoi(v) && ui_color(UI_COLOR_HIGHLIGHT) == atoi(v));
+    ace_config_get("wm", "edge", "0", v, sizeof v);
+    CHECK(c[WM_COLOR_EDGE] == atoi(v));
+
+    ui_window *win = ui_window_new("uitest theme", 100, 50, 0);
+    ui_widget *a = ui_widget_new(win, probe_proc, 5, 5, 50, 20, sizeof(probe));
+    pump(200);
+    char old[16];
+    bool had = ace_config_get("ui", "face", "", old, sizeof old) == 0 && old[0] != '\0';
+    CHECK(ace_config_set("ui", "face", "7") == 0);
+    CHECK(wm_theme_reload() == 0);
+    for (long end = now_ms() + 2000; now_ms() < end && ui_color(UI_COLOR_FACE) != 7;)
+        pump(50);
+    CHECK(ui_color(UI_COLOR_FACE) == 7 && a != NULL && probe_of(a)->themes == 1);
+    if (had)
+        ace_config_set("ui", "face", old);
+    else
+        ace_config_unset("ui", "face");
+    CHECK(wm_theme_reload() == 0);
+    for (long end = now_ms() + 2000; now_ms() < end && ui_color(UI_COLOR_FACE) == 7;)
+        pump(50);
+    CHECK(ui_color(UI_COLOR_FACE) != 7);
+    ui_widget_destroy(win);
+    pump(50);
+}
+
+static char order[16];
+static long fired_at[3];
+static long timers_start;
+
+static void on_timer(int id, void *user)
+{
+    (void)id;
+    int i = (int)(intptr_t)user;
+    size_t n = strlen(order);
+    order[n] = (char)('a' + i);
+    order[n + 1] = '\0';
+    fired_at[i] = now_ms() - timers_start;
+}
+
+static int pipe_hits;
+
+static void on_pipe(int fd, short revents, void *user)
+{
+    (void)user;
+    char ch;
+    if ((revents & POLLIN) && read(fd, &ch, 1) == 1)
+        pipe_hits++;
+}
+
+static void test_loop(void)
+{
+    order[0] = '\0';
+    timers_start = now_ms();
+    ui_timer(120, false, on_timer, (void *)2);
+    ui_timer(40, false, on_timer, (void *)0);
+    ui_timer(80, false, on_timer, (void *)1);
+    pump(300);
+    CHECK(strcmp(order, "abc") == 0);
+    // On time: never early, late by a tick or so at most.
+    CHECK(fired_at[0] >= 40 && fired_at[0] <= 60);
+    CHECK(fired_at[1] >= 80 && fired_at[1] <= 100);
+    CHECK(fired_at[2] >= 120 && fired_at[2] <= 140);
+
+    int p[2];
+    CHECK(pipe(p) == 0);
+    int id = ui_watch_fd(p[0], POLLIN, on_pipe, NULL);
+    CHECK(id > 0 && write(p[1], "x", 1) == 1);
+    pump(50);
+    CHECK(pipe_hits == 1);
+    CHECK(ui_unwatch_fd(id) == 0);
+    close(p[0]);
+    close(p[1]);
+}
+
+static void destroy_win(int id, void *user)
+{
+    (void)id;
+    ui_widget_destroy(user);
+}
+
+static void test_run_ends(void)
+{
+    ui_window *win = ui_window_new("uitest run", 100, 50, 0);
+    CHECK(win != NULL);
+    ui_timer(200, false, destroy_win, win);
+    long start = now_ms();
+    CHECK(ui_run() == 0 && now_ms() - start < 2000);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 0);
+}
+
+// A killed program leaves no window behind.
+static void test_killed(void)
+{
+    char *argv[] = { "uitest", "hold", NULL };
+    int pid = spawn("/sys/tests/uitest", argv, -1);
+    CHECK(pid > 0);
+    bool up = false;
+    for (long end = now_ms() + 3000; !up && now_ms() < end; sleep_ms(50))
+        up = list() && windows_of(pid) == 1;
+    CHECK(up);
+    CHECK(kill(pid, SIGKILL) == 0 && wait_code(pid) == 128 + SIGKILL);
+    bool gone = false;
+    for (long end = now_ms() + 2000; !gone && now_ms() < end; sleep_ms(50))
+        gone = list() && client_of(pid) == NULL && windows_of(pid) == 0;
+    CHECK(gone);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc >= 2) {
+        if (strcmp(argv[1], "hold") == 0)
+            return child_hold();
+        fprintf(stderr, "usage: uitest [hold]\n");
+        return 2;
+    }
+    if (exists("/mq/wm")) {
+        fprintf(stderr, "uitest: a window manager is running already; stop it first\n");
+        return 1;
+    }
+    test_start();
+    test_windows();
+    test_theme();
+    test_loop();
+    test_run_ends();
+    test_killed();
+    CHECK(!file_has(LOG, "out of sync"));   // no card errors all along
+    ui_exit();
+    if (wm_pid > 0) {
+        kill(wm_pid, SIGTERM);
+        wait_code(wm_pid);
+    }
+    if (failed == 0)
+        unlink(LOG);   // kept when something failed
+    printf("uitest: %d passed, %d failed\n", passed, failed);
+    return failed > 0;
+}

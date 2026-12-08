@@ -1,0 +1,30 @@
+// The widget library's only contact with the window manager (task 9.2.1):
+// a narrow interface the library calls. ui_backend_wm.c is the real one
+// (over <wm_client.h>); the host tests link a fake (test/fake_backend.c)
+// that records draw batches and lets a test inject events.
+// Calls return like <wm_client.h>'s: -1 and errno on failure.
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "wm_client.h"
+
+int uib_connect(void);
+void uib_disconnect(void);
+int uib_fd(void);                       // -1: none to poll
+
+// A window placed by the WM: its id, or -1.
+int uib_window_create(const char *title, int w, int h, uint8_t background, bool fixed);
+int uib_window_destroy(int win);
+int uib_window_title(int win, const char *title);
+int uib_menu_set(int win, const wm_menu_item *items, size_t n);
+// One batch of card commands for the window's client part.
+int uib_draw(int win, const uint8_t *bytes, size_t n);
+// The theme's colors by role: how many, or -1.
+int uib_theme_get(uint8_t *colors, int max);
+// The next event without waiting: 1 (*ev filled), 0 (none), or -1.
+int uib_event_next(wm_event *ev);
+// A monotonic clock, in ms (timers).
+long uib_now_ms(void);

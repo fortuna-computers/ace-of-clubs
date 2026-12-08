@@ -94,6 +94,7 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `sbase.t` | every sbase tool |
 | `fs.t` | `/sd` and `/sys` rules, paths, big files, renames, names (spaces, UTF-8, long), deep trees, many files |
 | `programs.t` | `fdtest`, `pipetest`, `acetest`, `dltest`; exit codes 141/134; stdin; long pipelines; background jobs |
+| `pty.t` | `ptytest`: `openpty`, master and slave sides, echo, Ctrl-C/Ctrl-D, window size, hang-up, flow control, limits, sh on a pty; the UART terminal afterwards |
 | `crash.t` | CPU faults end only the faulting program, with the right exit code and sh's message; what it owned is freed |
 | `threads.t` | `threadtest` (pthreads, C11 threads); a process with threads ending by exit, `thrd_exit`, a fault, a force-stop and `kill` |
 | `config.t` | settings: the `config` command, a hand-edited `/sd/etc/system.conf`, Lua `ace.config_*` |

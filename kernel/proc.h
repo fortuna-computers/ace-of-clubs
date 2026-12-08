@@ -35,6 +35,7 @@ typedef struct tty tty_t;   // drivers/tty.h
 #define PROC_THREADS_TOTAL 64   // threads in all processes together
 
 // Exit codes of a stopped process, like a shell's 128 + signal number.
+#define PROC_EXIT_HANGUP      129   // its pty's master side closed (SIGHUP)
 #define PROC_EXIT_INTERRUPTED 130   // Ctrl-C (SIGINT)
 #define PROC_EXIT_ILLEGAL     132   // CPU fault: illegal instruction (SIGILL)
 #define PROC_EXIT_ABORTED     134   // freed memory it did not own (SIGABRT)

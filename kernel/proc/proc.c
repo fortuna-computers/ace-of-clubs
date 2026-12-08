@@ -4,6 +4,7 @@
 #include "proc.h"
 
 #include <errno.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -205,12 +206,15 @@ static int log_to_console(const char *fmt, va_list args)
     return vfprintf(_REENT_STDOUT(_GLOBAL_REENT), fmt, args);
 }
 
-// Ctrl-C on a TTY, called from its input task.
-static void interrupt_foreground(int pgid)
+// Ctrl-C (SIGINT) or a hang-up (SIGHUP) on a TTY, called from the task
+// that fed its input or closed its pty's master side. The group ends as if
+// killed by the signal: 128 + sig (130 for Ctrl-C, 129 for a hang-up).
+static void interrupt_foreground(int pgid, int sig)
 {
-    int err = proc_kill_group(pgid, PROC_EXIT_INTERRUPTED);
+    int err = proc_kill_group(pgid, 128 + sig);
     if (err != 0 && err != -ESRCH)   // -ESRCH: they had just ended
-        ESP_LOGE(TAG, "Ctrl-C: interrupting group %d: %s", pgid, strerror(-err));
+        ESP_LOGE(TAG, "%s: ending group %d: %s", sig == SIGHUP ? "hang-up" : "Ctrl-C",
+                 pgid, strerror(-err));
 }
 
 void proc_init(void)

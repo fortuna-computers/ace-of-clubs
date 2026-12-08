@@ -101,6 +101,10 @@ int proc_isatty(int fd);
 int proc_fstat(int fd, struct stat *st);
 int proc_ftruncate(int fd, off_t length);
 int proc_pipe(int fds[2]);
+// Put a and b on the calling process's two lowest free fds (fds[0], fds[1]),
+// taking over one holder of each. On failure (-EMFILE, -ESRCH) both are
+// closed. proc_pipe's and proc_openpty's last step.
+int proc_fd_add_two(file_t *a, file_t *b, int fds[2], const char *call);
 int proc_fcntl(int fd, int cmd, ...);
 int proc_dup(int fd);
 int proc_dup2(int fd, int fd2);
@@ -155,7 +159,10 @@ tty_t *proc_tty_at(int fd, const char *call);   // the terminal at fd; NULL with
 struct termios;
 int proc_tcgetattr(int fd, struct termios *t);
 int proc_tcsetattr(int fd, int action, const struct termios *t);
-int proc_ioctl(int fd, unsigned long request, ...);   // TIOCGWINSZ, FIONBIO, FIONREAD
+int proc_ioctl(int fd, unsigned long request, ...);   // TIOCGWINSZ/TIOCSWINSZ, FIONBIO, FIONREAD
+struct winsize;
+int proc_openpty(int *master, int *slave, char *name, const struct termios *t,
+                 const struct winsize *ws);
 
 // The environment (proc_libc.c), the calling process's own.
 char *proc_getenv(const char *name);

@@ -451,3 +451,6 @@ inet_ntoa          proc_inet_ntoa    # one buffer per process
 # <ace/proc.h>: the clean shutdown (task 9.1.2, kernel/proc/proc_shutdown.c)
 ace_reboot            proc_ace_reboot
 ace_halt              proc_ace_halt
+
+# pty.h: pseudo-terminals (task 15.3, kernel/proc/proc_termios.c)
+openpty            proc_openpty

@@ -24,7 +24,7 @@ static void uart_write(void *dev, const char *bytes, size_t len)
     uart_write_bytes(UART_PORT, bytes, len);
 }
 
-static const tty_backend_t uart_backend = { "UART0", uart_write };
+static const tty_backend_t uart_backend = { .name = "UART0", .write = uart_write };
 
 static void rx_task(void *arg)
 {

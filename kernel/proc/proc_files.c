@@ -215,29 +215,34 @@ int proc_isatty(int fd)
     return 1;
 }
 
+int proc_fd_add_two(file_t *a, file_t *b, int fds[2], const char *call)
+{
+    proc_rec_t *rec = lock_process(call);
+    int fd_a = rec != NULL ? proc_fd_add(rec->fds, a) : -ESRCH;
+    int fd_b = fd_a >= 0 ? proc_fd_add(rec->fds, b) : fd_a;
+    if (fd_a >= 0 && fd_b < 0)
+        proc_fd_take(rec->fds, fd_a);
+    if (rec != NULL)
+        proc_unlock();
+    if (fd_b < 0) {
+        file_close(a);
+        file_close(b);
+        return fd_b;
+    }
+    fds[0] = fd_a;
+    fds[1] = fd_b;
+    return 0;
+}
+
 int proc_pipe(int fds[2])
 {
     if (fds == NULL)
         return fail(-EFAULT);
     file_t *r, *w;
     int err = file_open_pipe(&r, &w);
-    if (err != 0)
-        return fail(err);
-    proc_rec_t *rec = lock_process("pipe");
-    int fd_r = rec != NULL ? proc_fd_add(rec->fds, r) : -ESRCH;
-    int fd_w = fd_r >= 0 ? proc_fd_add(rec->fds, w) : fd_r;
-    if (fd_r >= 0 && fd_w < 0)
-        proc_fd_take(rec->fds, fd_r);
-    if (rec != NULL)
-        proc_unlock();
-    if (fd_w < 0) {
-        file_close(r);
-        file_close(w);
-        return fail(fd_w);
-    }
-    fds[0] = fd_r;
-    fds[1] = fd_w;
-    return 0;
+    if (err == 0)
+        err = proc_fd_add_two(r, w, fds, "pipe");
+    return err != 0 ? fail(err) : 0;
 }
 
 // F_DUPFD's and dup's work: one more holder of fd's file, in the lowest

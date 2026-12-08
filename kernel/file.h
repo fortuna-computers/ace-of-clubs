@@ -2,7 +2,8 @@
 // struct file.
 //
 // A file_t is one open thing: a terminal, a file on the VFS, one end of
-// a pipe, a directory, a buffer in memory, a message queue or a socket.
+// a pipe, a directory, a buffer in memory, a message queue, a socket or a
+// pty's master side.
 // read, write, lseek and close work the same on every kind; each
 // kind does them its own way. A file is reference-counted: several fds (0, 1
 // and 2 on one terminal) and stdio streams can share it, and it is really
@@ -30,8 +31,21 @@ typedef struct ipc_mq ipc_mq_t;   // ipc.h
 // the VFS's error: -ENOENT, -EACCES, -ENFILE...; -ENOMEM.
 int file_open_path(const char *path, int flags, mode_t mode, file_t **out);
 
-// A file on a terminal (one holder), or NULL when memory runs out.
+// A file on a terminal (one holder), or NULL when memory runs out. The
+// terminal counts its files (tty_file_opened): a pty's slave side lasts
+// while one is open.
 file_t *file_open_tty(tty_t *tty);
+
+// A new pseudo-terminal (drivers/pty.h) of rows x cols: *master is its
+// master side (reads give what the slave side printed, writes type; not a
+// terminal: file_is_tty is false; reads and writes wait in 100 ms steps
+// that ask the wait check; O_NONBLOCK is ignored, as on a pipe), *slave a
+// terminal file on its TTY. Each has one holder. Returns 0, -EINVAL (size
+// outside 1..TTY_SIZE_MAX), -ENOSPC (PTY_MAX ptys open) or -ENOMEM.
+int file_open_pty(unsigned rows, unsigned cols, file_t **master, file_t **slave);
+
+// The pty f is the master side of, or NULL when f is not one.
+struct pty *file_pty(const file_t *f);
 
 // A new pipe: bytes written to *write_end are read, in order, from
 // *read_end. Each end has one holder. A read waits for data and returns 0

@@ -13,9 +13,10 @@
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 
-// TTY numbers. One for now: the serial terminal on UART0 (the DevKit's
+// TTY numbers. One static TTY: the serial terminal on UART0 (the DevKit's
 // "UART" port). kshell doesn't use it: it talks to UART0 itself while the
-// computer is frozen (kshell.h).
+// computer is frozen (kshell.h). Pseudo-terminals (drivers/pty.h) make
+// more TTYs at run time; they have no number.
 #define TTY_UART   0   // the everyday terminal (init, sh)
 #define TTY_COUNT  1
 
@@ -34,8 +35,10 @@ esp_err_t tty_init(void);
 // The TTY with the given number, or NULL (logged) if there is none.
 tty_t *tty_get(int number);
 
-// What tty_read returns when its timeout runs out.
+// What tty_read and tty_write_wait return when their timeout runs out.
 #define TTY_TIMEOUT (-1)
+// What tty_write_wait returns on a hung-up TTY (tty_hung_up).
+#define TTY_HUNG_UP (-2)
 
 // Read up to len bytes into buf. Blocks until input is available or the
 // timeout (in ticks; portMAX_DELAY waits forever) runs out. In canonical
@@ -43,16 +46,36 @@ tty_t *tty_get(int number);
 // is returned over several reads, and Ctrl-D ends a line without '\n'.
 // Returns the number of bytes read; 0 for end of file (Ctrl-D on an empty
 // line in canonical mode, once per Ctrl-D: the next read waits again);
-// TTY_TIMEOUT when the timeout ran out.
+// TTY_TIMEOUT when the timeout ran out. On a hung-up TTY, once the queued
+// input is read, it returns 0 at once.
 ssize_t tty_read(tty_t *tty, char *buf, size_t len, TickType_t timeout);
 
 // Whether a read would return without waiting: input is queued (in
-// canonical mode only whole lines and Ctrl-D are) or end of file. Like a
-// waiting read, it shows what is pending on the mirror (a prompt).
+// canonical mode only whole lines and Ctrl-D are), end of file, or the TTY
+// is hung up. Like a waiting read, it shows what is pending on the mirror
+// (a prompt).
 bool tty_readable(tty_t *tty);
 
-// Write len bytes. '\n' is sent as "\r\n". Returns len.
+// Write len bytes. '\n' is sent as "\r\n". Returns len. Never waits: on a
+// TTY whose backend has limited room (a pty), what does not fit is dropped
+// (logged). For the kernel's own messages; programs write with
+// tty_write_wait.
 size_t tty_write(tty_t *tty, const char *buf, size_t len);
+
+// Write up to len bytes ('\n' as "\r\n"), waiting up to timeout (ticks) for
+// the backend to have room. Writers take turns: one writes while the others
+// wait. Returns how many bytes of buf went (at least 1; fewer than len when
+// the timeout ran out after some went), TTY_TIMEOUT when none could, or
+// TTY_HUNG_UP. The caller loops in short steps, so a stopped process is
+// noticed (file_tty.c).
+ssize_t tty_write_wait(tty_t *tty, const char *buf, size_t len, TickType_t timeout);
+
+// Whether a write would take some bytes without waiting (false when hung up).
+bool tty_writable(tty_t *tty);
+
+// Whether the TTY is hung up: its terminal went away (a pty's master side
+// closed). Reads then give end of file, writes TTY_HUNG_UP.
+bool tty_hung_up(tty_t *tty);
 
 // Change the mode (TTY_* flags). Switching canonical mode off hands any
 // half-typed line to readers as it is. ESP_ERR_INVALID_ARG on unknown flags.
@@ -67,30 +90,42 @@ unsigned tty_get_mode(const tty_t *tty);
 void tty_set_timing(tty_t *tty, unsigned vmin, unsigned vtime);
 void tty_get_timing(const tty_t *tty, unsigned *vmin, unsigned *vtime);
 
-// The terminal's size in character cells. Taken from the size reports the
-// terminal sends (ESC [ 8 ; rows ; cols t), which never reach readers; the
-// TTY asks for one at boot (ESC [ 18 t). 24 x 80 until a report arrives.
+// The terminal's size in character cells. The UART TTY takes it from the
+// size reports the terminal sends (ESC [ 8 ; rows ; cols t), which never
+// reach readers; it asks for one at boot (ESC [ 18 t). 24 x 80 until a
+// report arrives. Other TTYs (ptys) are told with tty_set_size.
 void tty_get_size(const tty_t *tty, unsigned *rows, unsigned *cols);
 
-// Ctrl-C. The TTY knows which processes are in the foreground (the ones
-// the user is typing to) only as a process group number; what stopping
-// them means is up to the interrupt handler, which the process module
-// installs at boot.
+// The largest size tty_set_size takes, either way.
+#define TTY_SIZE_MAX 999
+
+// Set the size (ioctl TIOCSWINSZ). ESP_ERR_INVALID_ARG when rows or cols is
+// outside 1..TTY_SIZE_MAX; ESP_ERR_NOT_SUPPORTED on a TTY that takes its
+// size from the terminal's reports (the UART's).
+esp_err_t tty_set_size(tty_t *tty, unsigned rows, unsigned cols);
+
+// Ctrl-C and hang-up. The TTY knows which processes are in the foreground
+// (the ones the user is typing to) only as a process group number; what
+// stopping them means is up to the interrupt handler, which the process
+// module installs at boot.
 //
 // While a foreground group is set and the mode has TTY_SIGNALS, Ctrl-C
 // (canonical or raw) echoes "^C", drops the half-typed line and any unread
-// input, and calls the handler with that group from the TTY's input task.
-// The handler may block (that input waits meanwhile) but must not call back
-// into this TTY. With no foreground group (0, the start) or TTY_SIGNALS off,
-// Ctrl-C is an ordinary byte: passed on in raw mode, ignored in canonical
-// mode.
-typedef void (*tty_interrupt_handler_t)(int pgid);
+// input, and calls the handler with that group and SIGINT from the task
+// that fed the input. When the TTY hangs up (a pty's master side closed),
+// the handler gets the foreground group, if any, and SIGHUP, whatever the
+// mode. The handler runs outside the TTY's lock; it may block (that input
+// or close waits meanwhile) but must not call back into this TTY. With no
+// foreground group (0, the start) or TTY_SIGNALS off, Ctrl-C is an ordinary
+// byte: passed on in raw mode, ignored in canonical mode.
+typedef void (*tty_interrupt_handler_t)(int pgid, int sig);
 
 // Set the handler for every TTY; NULL: Ctrl-C only echoes and drops input.
 void tty_set_interrupt_handler(tty_interrupt_handler_t handler);
 
-// Called, for every TTY, after input is queued for readers: whatever waits for a TTY to become
-// readable or writable (poll()) looks again. It must not block or call
+// Called, for every TTY, after input is queued for readers, input is read,
+// output room frees up or the TTY hangs up: whatever waits for a TTY (or a
+// pty's master side) to become readable or writable (poll()) looks again. It must not block or call
 // back into the TTY. The process module sets it once at boot; NULL (the
 // start): nothing is called.
 void tty_set_change_hook(void (*hook)(void));
@@ -100,3 +135,9 @@ void tty_set_foreground(tty_t *tty, int pgid);
 
 // The foreground process group, or 0 for none.
 int tty_get_foreground(tty_t *tty);
+
+// Files open on the TTY (file_tty.c tells it of each open and close). When
+// the last one closes, the backend hears of it (a pty: its slave side is
+// gone).
+void tty_file_opened(tty_t *tty);
+void tty_file_closed(tty_t *tty);

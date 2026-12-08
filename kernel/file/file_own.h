@@ -1,5 +1,6 @@
 // The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c,
-// file_pipe.c, file_dir.c, file_mem.c, file_mq.c, file_sock.c, file_gfx.c).
+// file_pipe.c, file_dir.c, file_mem.c, file_mq.c, file_sock.c, file_gfx.c,
+// file_pty.c).
 // Private to the file module.
 #pragma once
 
@@ -32,6 +33,7 @@ struct file {
     union {
         struct vfs_file *vfs;   // VFS file (file_vfs.c)
         tty_t *tty;      // terminal
+        struct pty *pty;     // a pty's master side (file_pty.c)
         struct pipe *pipe;   // either end of a pipe (file_pipe.c)
         char *dir_path;      // directory: its absolute path (file_dir.c)
         struct mem_file *mem;   // memory file (file_mem.c)

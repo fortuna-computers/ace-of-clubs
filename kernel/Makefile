@@ -135,6 +135,9 @@ test:
 	    drivers/tty/test/test_tty.c drivers/tty/tty_escape.c drivers/tty/tty_ldisc.c drivers/tty/tty_queue.c drivers/tty/tty_report.c \
 	    lib/utf8.c
 	$(HOST_BUILD)/test_tty
+	cc $(HOST_CFLAGS) -I drivers/tty -o $(HOST_BUILD)/test_pty_ring \
+	    drivers/tty/test/test_pty_ring.c drivers/tty/pty_ring.c
+	$(HOST_BUILD)/test_pty_ring
 	cc $(HOST_CFLAGS) -I . -I kshell -o $(HOST_BUILD)/test_kshell \
 	    kshell/test/test_kshell.c kshell/kshell_line.c kshell/kshell_parse.c kshell/kshell_format.c \
 	    kshell/kshell_banner.c lib/utf8.c

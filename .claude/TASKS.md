@@ -57,8 +57,9 @@ Fixes and workflow improvements that don't belong to a milestone. Take them any 
 
 | Task | Planned | Implemented |
 |---|:-:|:-:|
-| 15.1 libvterm: port it (MIT, Paul Evans' library: a VT220/xterm escape-sequence parser and screen model) and make it available to programs (SDK library or built into `/sys`, to decide). Andre chose it, 2026-12-07; it is a new dependency, so confirm the version and how it is vendored when planning. |  |  |
-| 15.2 A small host-side/board test or demo program that feeds escape sequences through it and dumps the screen, to prove the port before 8.12 and 9.3 depend on it. |  |  |
+| 15.1 libvterm: port it (MIT, Paul Evans' library: a VT220/xterm escape-sequence parser and screen model) and make it available to programs (SDK library or built into `/sys`, to decide). Andre chose it, 2026-12-07; it is a new dependency, so confirm the version and how it is vendored when planning. Settled 2026-12-08: `sdk/vterm/`, release 0.3.3 unchanged, `ACE_VTERM` (DECISIONS "libvterm (15.1)"). Plan `vterm.md` (with 15.2). | ✅ |  |
+| 15.2 A small host-side/board test or demo program that feeds escape sequences through it and dumps the screen, to prove the port before 8.12 and 9.3 depend on it. Host tests in `make test` and `/sys/tests/vtdump` + `vterm.t`. Plan `vterm.md` (with 15.1). | ✅ |  |
+| 15.3 Pseudo-terminals: a kernel pty (a second TTY backend whose other end is an fd for a program, with the full line discipline, termios, foreground group and window size on the slave side), so a terminal emulator can run `sh` as a child. A new kernel interface (ABI): to plan with Andre. Needs 15.1 only for its users. Added 2026-12-08 (9.3 order: 15.1/15.2, then 15.3, then 9.3). |  |  |
 
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
@@ -119,7 +120,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.14 Lua binding: `ui.so` C module over the C API (objects with properties, the tree owns widgets, errors raise; DECISIONS "Lua ui binding (9.2.14)"). Needs the rest of 9.2. Split in two (2026-12-08): 9.2.14a standard widgets, windows, events, loop, timers, menus, dialogs, boxes, clipboard, plus a new C event `UI_DESTROYED` (plan `ui-lua.md`); 9.2.14b custom widgets, drawing, images, Lua demo, needs 9.2.14a (plan `ui-lua-custom.md`). | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click. The card already marks double clicks (card task 17.13, flags bit 5) and fortuna_client, the WM and `ui_mouse.double_click` pass them on; split in two (2026-12-08): 9.2.15a widgets: word select in the text field and text area (drag extends by words), UI_ACTIVATE on a list box row (plan `ui-double-click.md`); 9.2.15b title bar toggles maximize, needs a card change first (prompt `.claude/prompts/card-title-double-click.md`; plan `wm-title-double-click.md`). Needs 9.2.5. Asked by Andre 2026-12-07. | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.2.16 Lua fd watches: `ui.watch(fd or socket, events, fn)` over `ui_watch_fd`, so `ui.run` also serves `posix` fds and LuaSocket sockets (left out of 9.2.14 by Andre, 2026-12-08; meanwhile scripts can poll `ui.fd()` themselves). Needs 9.2.14a. |  |  |
-| 9.3 GUI terminal (xterm-like; needs 15.1). |  |  |
+| 9.3 GUI terminal (xterm-like; needs 15.1 and 15.3). |  |  |
 | 9.4 Useful apps: file manager, settings, clock, Wi-Fi config. |  |  |
 | 9.5 Programming IDE (from the 3.4 editor; Lua first, C later). |  |  |
 | 9.6 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). |  |  |

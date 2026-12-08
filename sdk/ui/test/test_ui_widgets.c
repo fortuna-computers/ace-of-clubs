@@ -252,6 +252,16 @@ static void test_label(void)
     assert(ui_dispatch() == 0);
     assert(fake_count("clip 150,150 20x14") == 1);
 
+    // Changing the text erases the old text: the label is transparent, so
+    // the parent repaints the label's area before the new text is drawn.
+    ui_widget *fixed = ui_label_new(win, 150, 170, 60, 14, "Hello world");
+    assert(ui_dispatch() == 0);
+    fake_clear();
+    assert(ui_widget_set_text(fixed, "Hi") == 0 && ui_dispatch() == 0);
+    assert(fake_count("clip 150,170 60x14") >= 1);   // the window's and the label's
+    assert(fake_count("rect 0,0 300x200") == 1);   // the window's face, behind the label
+    assert(fake_count("text 150,170 f0 c0 bg- \"Hi\"") == 1);
+
     // Not focusable.
     ui_widget *l2 = ui_label_new(win, 0, 160, 0, 0, "x");
     assert(ui_widget_focus(l2) == -1);

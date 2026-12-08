@@ -22,6 +22,13 @@ static int label_proc(ui_widget *w, int msg, void *arg)
         ui__draw_lines(w, ui_widget_text(w), 0, 0, w->w, l->align, fg);
         return 1;
     }
+    case UI_MSG_SET_TEXT:
+        // Transparent: the old text sits on the parent's paint, so the parent
+        // must repaint the old area too. The label's own dirty area alone
+        // would draw the new text over the old one.
+        if (ui_widget_visible(w))
+            ui__invalidate_area(ui__root(w), ui__clip_rect(w));
+        return ui_default_proc(w, msg, arg);
     }
     return ui_default_proc(w, msg, arg);
 }

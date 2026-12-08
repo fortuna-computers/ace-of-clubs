@@ -16,7 +16,7 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item (or per `+` gr
 
 ## Queue rules
 
-- Locks (see `.claude/WORKING_AGREEMENT.md`): before spawning the first agent, take `.claude/DEV.lock` yourself (task list and start time). If it already exists, stop, show me its content and propose deleting it. The agents do not touch the lock. After the last agent has pushed, delete `.claude/DEV.lock`. Create `.claude/TEST.lock` (items, time, last commit hash) only if I asked for a full TEST run; otherwise leave none. If the queue stops on a failure, leave `DEV.lock` in place and tell me.
+- Locks (see `.claude/WORKING_AGREEMENT.md`): before spawning the first agent, take `.claude/DEV.lock` yourself (task list and start time). If it already exists, stop, show me its content and propose deleting it. The agents do not touch the lock. After the last agent has pushed, delete `.claude/DEV.lock`. `.claude/TEST.lock` guards the board: the agents take it only while flashing or running board tests and delete it right after (see DEVELOP.md "Locks"). If the queue stops on a failure, leave `DEV.lock` in place and tell me.
 - One subagent per item, except that task numbers joined with `+` go to one agent. It develops them in order, makes one commit per task, and deletes the shared plan file in the last commit. Report, push and escalation rules apply to the whole batch. Before starting, check that every task in a `+` group is annotated with the same plan file in TASKS.md; if not, say so and stop.
 - Spawn one general-purpose agent at a time, passing the item's model (explicit or auto-chosen) in the Agent tool's `model` parameter. Wait for it to finish and read its report before spawning the next. Never run two in parallel (development is never parallel).
 - Before starting, find the plan file of each task-number item (`.claude/TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file, say which and stop. Instruction items need no plan file.
@@ -26,7 +26,7 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item (or per `+` gr
 - Before starting a queue, ask the user whether anything outside the repo that the plans depend on (e.g. the graphics card's firmware) is ready; do not start if a plan's "Needs" section lists something unconfirmed.
 - While waiting for an agent, do not post status messages. Message the user only when an agent reports a result or a decision is needed; the harness's completion notices that repeat an already relayed report need no reply.
 - Do not do the development yourself, and do not answer an agent's design question on my behalf: relay it to me.
-- When all are done, give me one summary: per item, the model used (and the escalations, with why), the commit hash, minimal test result, and the decisions and open questions it recorded. Say whether `TEST.lock` was created (only on request), and that a DOCUMENTATION session (`/wrapup`) does the `Docs:` commit.
+- When all are done, give me one summary: per item, the model used (and the escalations, with why), the commit hash, minimal test result, and the decisions and open questions it recorded. Say that no `TEST.lock` is left, so a TEST session can run the full battery, and that a DOCUMENTATION session (`/wrapup`) does the `Docs:` commit.
 
 ## Choosing the model (auto items)
 
@@ -58,7 +58,7 @@ Instruction item, steps 1-2:
 
 Steps 3-6, the same for both:
 
-> 3. The queue already holds `.claude/DEV.lock`; do not take or remove it.
+> 3. The queue already holds `.claude/DEV.lock`; do not take or remove it. Take `.claude/TEST.lock` (task, time) only around flashing, `kshell-drive.sh` and `make board-test`, and delete it right after, in every outcome. If it exists, a TEST session is using the board: keep to code and host tests, wait, or report the block; never delete it.
 > 4. Iterate with host `make test` and `kernel/tools/kshell-drive.sh` (quick commands over the debug USB port), not with `make board-test`. Run the board test files the change touches (`BOARD_TEST_ARGS="<names>" make board-test`) once when the change is done, and again only after a fix for a failure they found: aim for at most 2-3 `board-test` runs per task. Never the full battery: a TEST session runs it.
 > 5. Never commit broken code: the tests you ran must pass. Commit and push to master, with `Decisions:` and `Open questions:` sections in the message body. For a task-number item, delete the plan file in the same commit and update the task's annotation in .claude/TASKS.md as CLAUDE.md describes. Do not edit other .claude/ docs; a DOCUMENTATION session does that later.
 > 6. While working, report your state to me periodically in one line (what you finished, what you are doing, blockers); the main session relays it to the user. At the end, report in under 15 lines: commit hash, tests run and result, decisions, open questions, anything surprising.

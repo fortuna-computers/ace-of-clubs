@@ -23,13 +23,13 @@ Changing code, programs, tests and build files. Never parallel. Read
   in silence.
 
 ## Locks
-- Before changing code: check `.claude/DEV.lock` (master rules). `TEST.lock` doesn't block development, but it
-  does block the board: while `TEST.lock` exists, TEST is using the board, so don't flash it or
-  run board tests (host `make test` is fine); if the board is needed, wait or ask me. Take
-  `DEV.lock` with the task and start time.
-- When all development is finished and pushed: delete `DEV.lock`. Create
-  `.claude/TEST.lock` (task, time, commit hash) only if I ask for a full TEST run; otherwise leave no
-  `TEST.lock` behind (delete any you find that DEVELOP left, once your own board tests are done).
+- Development: check `.claude/DEV.lock` (master rules); if it exists, stop. Take it with the
+  task and start time, and delete it when all development is finished and pushed.
+- Board: while writing code, don't hold `TEST.lock`. Take `.claude/TEST.lock` (task, time) only
+  for the moments the board is in use: flashing, `kshell-drive.sh`, `make board-test`. Delete it
+  right after, in every outcome (also on a failure or timeout). If it exists, TEST (or another
+  session) is using the board: keep working on code and host tests, wait, or ask me; never
+  delete it without my OK. Host `make test` needs no lock.
 
 ## Tests
 - Run a minimal set only: host `make test` and the board tests the change touches

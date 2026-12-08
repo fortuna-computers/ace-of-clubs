@@ -20,7 +20,7 @@ that track's file and follow it; if I don't say, ask. Never act outside the trac
 | DOCUMENTATION | `agreements/DOCUMENTATION.md` | move and add snippets in docs | Sonnet | any number |
 
 Hand-off between tracks: PLAN writes `.claude/plans/<topic>.md` -> DEVELOP implements it and
-hands the tree to TEST via `TEST.lock` (created only when I ask for a full run) -> TEST reports in `.claude/FAILURE.md`.
+hands the tree to TEST (I start it; the board is shared through `TEST.lock`) -> TEST reports in `.claude/FAILURE.md`.
 
 ## Git (all sessions)
 - Everyone commits and pushes straight to `master`. No branches, no PRs.
@@ -36,15 +36,18 @@ hands the tree to TEST via `TEST.lock` (created only when I ask for a full run) 
   changed by any number of sessions in parallel, but only by PLAN and DOCUMENTATION sessions,
   plus the narrow exceptions in the other tracks' files.
 - **Development** (changing code, programs, tests or build files) is never parallel. It is
-  guarded by `.claude/DEV.lock`. **Running the full test battery** is guarded by
-  `.claude/TEST.lock`. Neither lock is committed (keep both in `.gitignore`).
+  guarded by `.claude/DEV.lock`, held for the whole development. **The board** (flashing it,
+  `kshell-drive.sh`, `make board-test`, by any session) is guarded by `.claude/TEST.lock`, held
+  only while the board is in use. Neither lock is committed (keep both in `.gitignore`).
 - A lock file records the task and the start time.
 - If the lock you need exists: do not proceed. Tell me which task holds it, show its content,
   and propose deleting it. Delete it only if I confirm.
 - A lock left behind by a session that ended is still a lock: it is removed only with my OK.
-- Lock order: DEVELOP takes `DEV.lock`; when done, it deletes `DEV.lock` (and creates
-  `TEST.lock` only if I ask for a full TEST run); TEST deletes `TEST.lock` when its run ends. The two locks are independent:
-  DEVELOP and TEST sessions may run at the same time.
+- Lock use: DEVELOP takes `DEV.lock` when it starts and deletes it when development is done
+  (so two developments never overlap). Whoever needs the board (DEVELOP to flash or run board
+  tests, TEST for the full battery) takes `TEST.lock` just before and deletes it right after,
+  in every outcome (so two sessions never use the board at once). The locks are independent:
+  DEVELOP can write code while TEST runs; DEVELOP waits for the board if TEST holds it.
 
 ## Tests health
 - Failing tests come first: fix them before starting new work. `.claude/FAILURE.md` lists

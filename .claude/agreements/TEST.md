@@ -4,8 +4,10 @@ Running the full test battery and reporting failures. One at a time (test lock).
 `.claude/WORKING_AGREEMENT.md` (master) first.
 
 ## Start
-- Run only when `.claude/TEST.lock` exists (DEVELOP created it). If it doesn't, ask me.
-- Don't touch `.claude/DEV.lock`; if it exists, development is running: wait and tell me.
+- Take `.claude/TEST.lock` (time, commit under test) before using the board. If it already exists, DEVELOP
+  (or another session) is using the board: show its content and wait or ask me.
+- Don't touch `.claude/DEV.lock`. If it exists, development is running in parallel: test the
+  last pushed commit (`git pull` first), and say so in the report.
 
 ## Run
 - Full battery: host `make test`, then the whole `make board-test` (~4 min).
@@ -21,5 +23,5 @@ Running the full test battery and reporting failures. One at a time (test lock).
 - Commit and push `FAILURE.md` (documents are allowed at any point).
 - **Delete `TEST.lock` last** (`rm .claude/TEST.lock`), then tell me the result. Do it in every
   outcome: all green, failures, a run that aborted or hit a timeout, a stuck board. A stale
-  lock blocks DEVELOP from the board (master rules), so never end the session with it still
+  lock blocks DEVELOP from the board, so never end the session with it still
   there. Before saying you're done, check that the file is gone (`ls .claude/TEST.lock`).

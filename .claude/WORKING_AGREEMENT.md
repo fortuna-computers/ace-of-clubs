@@ -20,7 +20,7 @@ that track's file and follow it; if I don't say, ask. Never act outside the trac
 | DOCUMENTATION | `agreements/DOCUMENTATION.md` | move and add snippets in docs | Sonnet | any number |
 
 Hand-off between tracks: PLAN writes `.claude/plans/<topic>.md` -> DEVELOP implements it and
-hands the tree to TEST via `TEST.lock` -> TEST reports in `.claude/FAILURE.md`.
+hands the tree to TEST via `TEST.lock` (created only when I ask for a full run) -> TEST reports in `.claude/FAILURE.md`.
 
 ## Git (all sessions)
 - Everyone commits and pushes straight to `master`. No branches, no PRs.
@@ -42,8 +42,8 @@ hands the tree to TEST via `TEST.lock` -> TEST reports in `.claude/FAILURE.md`.
 - If the lock you need exists: do not proceed. Tell me which task holds it, show its content,
   and propose deleting it. Delete it only if I confirm.
 - A lock left behind by a session that ended is still a lock: it is removed only with my OK.
-- Lock order: DEVELOP takes `DEV.lock`; when done, it deletes `DEV.lock` and creates
-  `TEST.lock`; TEST deletes `TEST.lock` when its run ends. The two locks are independent:
+- Lock order: DEVELOP takes `DEV.lock`; when done, it deletes `DEV.lock` (and creates
+  `TEST.lock` only if I ask for a full TEST run); TEST deletes `TEST.lock` when its run ends. The two locks are independent:
   DEVELOP and TEST sessions may run at the same time.
 
 ## Tests health

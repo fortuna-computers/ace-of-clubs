@@ -27,8 +27,9 @@ Changing code, programs, tests and build files. Never parallel. Read
   does block the board: while `TEST.lock` exists, TEST is using the board, so don't flash it or
   run board tests (host `make test` is fine); if the board is needed, wait or ask me. Take
   `DEV.lock` with the task and start time.
-- When all development is finished and pushed: delete `DEV.lock` and create `.claude/TEST.lock`
-  (task, time, commit hash), which hands the tree to a TEST session.
+- When all development is finished and pushed: delete `DEV.lock`. Create
+  `.claude/TEST.lock` (task, time, commit hash) only if I ask for a full TEST run; otherwise leave no
+  `TEST.lock` behind (delete any you find that DEVELOP left, once your own board tests are done).
 
 ## Tests
 - Run a minimal set only: host `make test` and the board tests the change touches

@@ -16,7 +16,7 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item (or per `+` gr
 
 ## Queue rules
 
-- Locks (see `.claude/WORKING_AGREEMENT.md`): before spawning the first agent, take `.claude/DEV.lock` yourself (task list and start time). If it already exists, stop, show me its content and propose deleting it. The agents do not touch the lock. After the last agent has pushed, delete `.claude/DEV.lock` and create `.claude/TEST.lock` (items, time, last commit hash) so a TEST session runs the full battery. If the queue stops on a failure, leave `DEV.lock` in place and tell me.
+- Locks (see `.claude/WORKING_AGREEMENT.md`): before spawning the first agent, take `.claude/DEV.lock` yourself (task list and start time). If it already exists, stop, show me its content and propose deleting it. The agents do not touch the lock. After the last agent has pushed, delete `.claude/DEV.lock`. Create `.claude/TEST.lock` (items, time, last commit hash) only if I asked for a full TEST run; otherwise leave none. If the queue stops on a failure, leave `DEV.lock` in place and tell me.
 - One subagent per item, except that task numbers joined with `+` go to one agent. It develops them in order, makes one commit per task, and deletes the shared plan file in the last commit. Report, push and escalation rules apply to the whole batch. Before starting, check that every task in a `+` group is annotated with the same plan file in TASKS.md; if not, say so and stop.
 - Spawn one general-purpose agent at a time, passing the item's model (explicit or auto-chosen) in the Agent tool's `model` parameter. Wait for it to finish and read its report before spawning the next. Never run two in parallel (development is never parallel).
 - Before starting, find the plan file of each task-number item (`.claude/TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file, say which and stop. Instruction items need no plan file.
@@ -26,7 +26,7 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item (or per `+` gr
 - Before starting a queue, ask the user whether anything outside the repo that the plans depend on (e.g. the graphics card's firmware) is ready; do not start if a plan's "Needs" section lists something unconfirmed.
 - While waiting for an agent, do not post status messages. Message the user only when an agent reports a result or a decision is needed; the harness's completion notices that repeat an already relayed report need no reply.
 - Do not do the development yourself, and do not answer an agent's design question on my behalf: relay it to me.
-- When all are done, give me one summary: per item, the model used (and the escalations, with why), the commit hash, minimal test result, and the decisions and open questions it recorded. Say that `TEST.lock` is created, so a TEST session can run the full battery, and that a DOCUMENTATION session (`/wrapup`) does the `Docs:` commit.
+- When all are done, give me one summary: per item, the model used (and the escalations, with why), the commit hash, minimal test result, and the decisions and open questions it recorded. Say whether `TEST.lock` was created (only on request), and that a DOCUMENTATION session (`/wrapup`) does the `Docs:` commit.
 
 ## Choosing the model (auto items)
 

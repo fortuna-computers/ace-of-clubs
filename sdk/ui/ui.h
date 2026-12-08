@@ -219,6 +219,10 @@ enum {
     UI_CLICKED = UI_EVENT_WIDGET,   // button: pressed and released over it (arg NULL)
     UI_CHANGED,       // a widget's state or contents changed by the user
     UI_ACTIVATE,      // Enter in a text field (arg NULL)
+    UI_TERM_INPUT,    // terminal (ui_term.h): bytes for the program (arg: ui_term_data *)
+    UI_TERM_RESIZED,  // terminal: rows or columns changed (read ui_term_size; arg NULL)
+    UI_TERM_TITLE,    // terminal: the program set a title (arg: const char *, UTF-8)
+    UI_TERM_BELL,     // terminal: BEL (arg NULL)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);

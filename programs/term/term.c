@@ -6,7 +6,7 @@
 //   term [-g ROWSxCOLS] [command [args...]]
 //
 // Settings, in the [term] section of system.conf: font (built-in 0-4), fg and
-// bg (card colors 0-15).
+// bg (card colors 0-15), scrollback (lines kept, 0-100000).
 //
 // The window closing hangs the pty up (the command gets SIGHUP, sh end of
 // file); the command ending closes the window. term exits with the command's
@@ -39,7 +39,7 @@ extern char **environ;
 #define SELF "/sys/term"
 #define MAX_SIBLINGS 16
 
-enum { MENU_NEW = 1, MENU_CLOSE };
+enum { MENU_NEW = 1, MENU_CLOSE, MENU_COPY, MENU_PASTE, MENU_SELECT_ALL, MENU_CLEAR_SCROLLBACK };
 
 // The built-in fonts' cell sizes (ui_paint.c's table: only fonts 0-4 exist), to
 // size the window before the widget exists.
@@ -254,6 +254,18 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case MENU_CLOSE:
         ui_widget_destroy(app.win);
         break;
+    case MENU_COPY:
+        ui_widget_edit(app.term, UI_EDIT_COPY);
+        break;
+    case MENU_PASTE:
+        ui_widget_edit(app.term, UI_EDIT_PASTE);
+        break;
+    case MENU_SELECT_ALL:
+        ui_widget_edit(app.term, UI_EDIT_SELECT_ALL);
+        break;
+    case MENU_CLEAR_SCROLLBACK:
+        ui_term_clear_scrollback(app.term);
+        break;
     }
 }
 
@@ -285,8 +297,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "term: can't reach the window manager: %s\n", strerror(errno));
         return 1;
     }
-    app.win = ui_window_new("Terminal", cols * font_cell[font][0], rows * font_cell[font][1],
-                            UI_RESIZABLE);
+    app.win = ui_window_new("Terminal", cols * font_cell[font][0] + UI_SCROLL_SIZE,
+                            rows * font_cell[font][1], UI_RESIZABLE);
     app.term = app.win != NULL ? ui_term_new(app.win, 0, 0, rows, cols) : NULL;
     if (app.term == NULL) {
         fprintf(stderr, "term: can't make the window: %s\n", strerror(errno));
@@ -295,6 +307,7 @@ int main(int argc, char **argv)
     }
     ui_widget_set_font(app.term, font);
     ui_term_set_colors(app.term, fg, bg);
+    ui_term_set_scrollback(app.term, config_int("scrollback", 1000, 100000));
     ui_size px = ui_term_pixels(app.term, rows, cols);
     ui_widget_move(app.term, 0, 0, px.w, px.h);
 
@@ -302,6 +315,12 @@ int main(int argc, char **argv)
         { 0, 0, 0, 0, 0, "File" },
         { 1, 0, MENU_NEW, 0, 0, "New Terminal" },
         { 1, 0, MENU_CLOSE, 0, 0, "Close" },
+        { 0, 0, 0, 0, 0, "Edit" },
+        { 1, 0, MENU_COPY, WM_MOD_CTRL | WM_MOD_SHIFT, 'C', "Copy" },
+        { 1, 0, MENU_PASTE, WM_MOD_CTRL | WM_MOD_SHIFT, 'V', "Paste" },
+        { 1, 0, MENU_SELECT_ALL, 0, 0, "Select All" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, 0, MENU_CLEAR_SCROLLBACK, 0, 0, "Clear Scrollback" },
     };
     ui_window_set_menu(app.win, menu, sizeof menu / sizeof menu[0]);
     ui_on(app.win, UI_MENU, on_menu, NULL);

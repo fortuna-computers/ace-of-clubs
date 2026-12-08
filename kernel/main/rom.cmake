@@ -41,6 +41,7 @@ set(program_cflags_vi -w)
 # flags, so warnings are off for the whole program (vtdump.c is also compiled
 # with warnings on, by make test).
 set(program_cflags_vtdump -w)
+set(program_cflags_term -w)
 # Lua: our settings (programs/lua/lua_ace.h) without touching upstream's files.
 set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_ace.h")
 # Extra sources per program, besides its folder's .c files. The programs
@@ -57,6 +58,8 @@ set(program_sources_uitest ${ACE_UI})
 set(program_sources_uidemo ${ACE_UI})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
 set(program_sources_vtdump ${ACE_VTERM})
+# The terminal links the terminal widget (libvterm, and the widget library).
+set(program_sources_term ${ACE_UI_TERM})
 # Extra linker flags per program. Lua exports its C API for C modules.
 set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map)
 set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map")

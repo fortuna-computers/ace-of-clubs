@@ -120,6 +120,18 @@ CMake: `CFLAGS -w`). It allocates with the program's `malloc` (PSRAM), about
 ~583 KB. Reference: `vterm/include/vterm.h` and upstream's documentation;
 sample: `programs/tests/vtdump/`.
 
+## Terminal widget
+
+`ui/ui_term.h` is a terminal in a widget: `ui_term_new()` makes a rows x cols
+grid, `ui_term_write()` feeds it what a terminal receives (text and escape
+sequences, parsed by libvterm), and the `UI_TERM_INPUT` event carries what it
+sends back (keys, replies). Also `UI_TERM_RESIZED`, `UI_TERM_TITLE` and
+`UI_TERM_BELL`. It takes every key and draws with the graphics card's palette
+(16 ANSI colors, bold as bright). Build with `$(ACE_UI_TERM)` (make) or
+`${ACE_UI_TERM}` (CMake), which bring libvterm and the widget library; build
+such a program with `-w` for libvterm's sake. `ui_term.h` is the reference;
+sample: `programs/term/` (the `term` program, which glues it to a pty).
+
 ## What a program is
 
 - Standard C (C23 by default), newlib's headers plus `include/`: `<ace.h>`

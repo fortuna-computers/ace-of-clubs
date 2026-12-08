@@ -55,8 +55,11 @@ ACE_UI := $(wildcard $(ACE_SDK)/ui/ui_*.c) $(ACE_WM_CLIENT)
 # libvterm unchanged: a program that parses escape sequences adds it to its
 # prerequisites.
 ACE_VTERM := $(wildcard $(ACE_SDK)/vterm/src/*.c)
+# The terminal widget (<ui_term.h>: ui_term_new(), ui_term_write()...): libvterm
+# in a widget, with both libraries it needs.
+ACE_UI_TERM := $(wildcard $(ACE_SDK)/ui/term/*.c) $(ACE_VTERM) $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
-              $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/ui/*.h) \
+              $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 

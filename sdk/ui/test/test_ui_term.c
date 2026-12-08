@@ -7,6 +7,7 @@
 #include "fake_backend.h"
 #include "ui.h"
 #include "ui_term.h"
+#include "ui_term_internal.h"
 
 #define HID_A 0x04
 #define HID_ENTER 0x28
@@ -15,6 +16,11 @@
 #define HID_TAB 0x2B
 #define HID_F1 0x3A
 #define HID_UP 0x52
+#define HID_DOWN 0x51
+#define HID_C 0x06
+#define HID_V 0x19
+#define HID_PAGEUP 0x4B
+#define HID_PAGEDOWN 0x4E
 
 static ui_window *win;
 static ui_widget *term;
@@ -128,20 +134,20 @@ static void test_size(void)
     ui_term_size(term, &rows, &cols);
     assert(rows == 10 && cols == 40);
     ui_size px = ui_term_pixels(term, 25, 80);
-    assert(px.w == 560 && px.h == 350);   // the 7x14 font
+    assert(px.w == 560 + UI_SCROLL_SIZE && px.h == 350);   // the 7x14 font
     // The widget is the size of its cells.
     int x, y, w, h;
     ui_widget_rect(term, &x, &y, &w, &h);
-    assert(w == 280 && h == 140);
+    assert(w == 280 + UI_SCROLL_SIZE && h == 140);
     // A resize to 10x40 cells' worth of pixels: whole cells, plus a strip.
-    ui_widget_move(term, 0, 0, 7 * 20 + 3, 14 * 5 + 5);
+    ui_widget_move(term, 0, 0, 7 * 20 + 3 + UI_SCROLL_SIZE, 14 * 5 + 5);
     ui_term_size(term, &rows, &cols);
     assert(rows == 5 && cols == 20 && resized == 1);
-    ui_widget_move(term, 0, 0, 7 * 20 + 6, 14 * 5);   // the same cells: nothing to report
+    ui_widget_move(term, 0, 0, 7 * 20 + 6 + UI_SCROLL_SIZE, 14 * 5);   // the same cells: nothing to report
     assert(resized == 1);
     // Text at the top left survives; the cell grid is the new one.
     put("hello");
-    ui_widget_move(term, 0, 0, 7 * 10, 14 * 3);
+    ui_widget_move(term, 0, 0, 7 * 10 + UI_SCROLL_SIZE, 14 * 3);
     ui_term_size(term, &rows, &cols);
     assert(rows == 3 && cols == 10 && resized == 2);
     repaint();
@@ -229,7 +235,7 @@ static void test_damage_only(void)
 static void test_strips(void)
 {
     setup();
-    ui_widget_move(term, 0, 0, 7 * 10 + 4, 14 * 3 + 5);
+    ui_widget_move(term, 0, 0, 7 * 10 + 4 + UI_SCROLL_SIZE, 14 * 3 + 5);
     repaint();
     log_has("rect 70,0 4x47 c0 fill");   // right of the cells
     log_has("rect 0,42 70x5 c0 fill");   // below them
@@ -386,6 +392,457 @@ static void test_replies(void)
     teardown();
 }
 
+
+// ---- Scrollback ring ------------------------------------------------------------
+
+static void fill_row(VTermScreenCell *cells, int cols, const char *text)
+{
+    size_t n = strlen(text);
+    for (int i = 0; i < cols; i++) {
+        ui_term__blank_cell(&cells[i]);
+        if ((size_t)i < n)
+            cells[i].chars[0] = (unsigned char)text[i];
+    }
+}
+
+static char first_char(const ui_term_sb *sb, int n, int cols)
+{
+    VTermScreenCell cells[40];
+    assert(ui_term__sb_get(sb, n, cols, cells));
+    return (char)cells[0].chars[0];
+}
+
+static void test_ring(void)
+{
+    VTermScreenCell cells[40];
+    ui_term_sb *sb = ui_term__sb_new(3);
+    assert(sb != NULL && ui_term__sb_count(sb) == 0);
+    assert(!ui_term__sb_pop(sb, 10, cells));
+    for (char c = 'a'; c <= 'e'; c++) {
+        char text[2] = { c, '\0' };
+        fill_row(cells, 10, text);
+        assert(ui_term__sb_push(sb, 10, cells) == 0);
+    }
+    // Past capacity the oldest go: c, d, e stay.
+    assert(ui_term__sb_count(sb) == 3 && ui_term__sb_dropped(sb) == 2);
+    assert(first_char(sb, 0, 10) == 'c' && first_char(sb, 2, 10) == 'e');
+    assert(!ui_term__sb_get(sb, 3, 10, cells));
+    // Another width: cut, or padded with blanks; styles and wide characters survive.
+    fill_row(cells, 10, "xy");
+    cells[1].attrs.bold = 1;
+    vterm_color_indexed(&cells[1].fg, 4);
+    cells[2].chars[0] = 0x4E2D;
+    cells[2].width = 2;
+    cells[3].chars[0] = (uint32_t)-1;
+    assert(ui_term__sb_push(sb, 10, cells) == 0);
+    VTermScreenCell got[40];
+    assert(ui_term__sb_pop(sb, 20, got));
+    assert(got[0].chars[0] == 'x' && got[1].chars[0] == 'y' && got[1].attrs.bold);
+    assert(VTERM_COLOR_IS_INDEXED(&got[1].fg) && got[1].fg.indexed.idx == 4);
+    assert(!got[0].attrs.bold && VTERM_COLOR_IS_DEFAULT_FG(&got[0].fg));
+    assert(got[2].chars[0] == 0x4E2D && got[2].width == 2 && got[3].chars[0] == (uint32_t)-1);
+    assert(got[15].chars[0] == 0 && VTERM_COLOR_IS_DEFAULT_BG(&got[15].bg));
+    // The newest comes back first.
+    assert(ui_term__sb_pop(sb, 10, got) && got[0].chars[0] == 'e');
+    assert(ui_term__sb_count(sb) == 1);   // d
+    fill_row(cells, 10, "abcdefghij");
+    ui_term__sb_push(sb, 10, cells);
+    assert(ui_term__sb_full(sb, 1) && !ui_term__sb_full(sb, 0));
+    assert(ui_term__sb_pop(sb, 4, got) && got[3].chars[0] == 'd');   // cut to 4 columns
+    // Capacity changes keep the newest.
+    ui_term__sb_push(sb, 10, cells);
+    assert(ui_term__sb_count(sb) == 2);
+    assert(ui_term__sb_set_capacity(sb, 1) == 0);
+    assert(ui_term__sb_count(sb) == 1 && first_char(sb, 0, 10) == 'a');
+    ui_term__sb_clear(sb);
+    assert(ui_term__sb_count(sb) == 0);
+    ui_term__sb_free(sb);
+    // Capacity 0 keeps nothing, but counts the rows.
+    sb = ui_term__sb_new(0);
+    assert(ui_term__sb_push(sb, 10, cells) == 0);
+    assert(ui_term__sb_count(sb) == 0 && ui_term__sb_dropped(sb) == 1);
+    assert(!ui_term__sb_pop(sb, 10, got));
+    ui_term__sb_clear(sb);
+    ui_term__sb_free(sb);
+}
+
+// ---- Scrollback in the widget -----------------------------------------------------
+
+#define PX(col) ((col) * 7 + 3)   // a point inside the cell (7x14 font)
+#define PY(row) ((row) * 14 + 5)
+
+// Lines "L01".."L<n>", the last without a line break: 10 rows show the last 10.
+static void lines(int n)
+{
+    for (int i = 1; i <= n; i++) {
+        char text[16];
+        snprintf(text, sizeof text, i < n ? "L%02d\r\n" : "L%02d", i);
+        put(text);
+    }
+}
+
+static void top_is(const char *line)
+{
+    repaint();
+    char want[64];
+    snprintf(want, sizeof want, "text 0,0 f0 c15 bg0 \"%s", line);
+    log_has(want);
+}
+
+static void test_scrollback(void)
+{
+    setup();
+    lines(30);   // 20 rows scrolled off
+    top_is("L21");
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);   // a page: 10 rows
+    assert(input_len == 0);             // not for the program
+    top_is("L11");
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);
+    top_is("L01");
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);   // the oldest is the limit
+    top_is("L01");
+    key(HID_DOWN, 0, UI_MOD_SHIFT);     // a line
+    top_is("L02");
+    key(HID_PAGEDOWN, 0, UI_MOD_SHIFT);
+    top_is("L12");
+    // The cursor is out of the view.
+    assert(fake_count("bg6") == 0);
+    // A key for the program snaps back to the bottom.
+    key(0x04, 'a', 0);
+    input_is("a");
+    top_is("L21");
+    // Output does too.
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);
+    top_is("L11");
+    put("z");
+    top_is("L21");
+    // A bare Shift is no key for the program.
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);
+    fake_key(1, 0xE1, 0, UI_MOD_SHIFT, true);
+    flush();
+    top_is("L11");
+    teardown();
+}
+
+static void test_wheel(void)
+{
+    setup();
+    lines(30);
+    fake_press(1, 3, PX(5), PY(5), true);   // wheel up: 3 rows
+    flush();
+    top_is("L18");
+    fake_press(1, 4, PX(5), PY(5), true);   // down
+    flush();
+    top_is("L21");
+    fake_press(1, 4, PX(5), PY(5), true);   // already at the bottom
+    flush();
+    top_is("L21");
+    teardown();
+}
+
+static void test_alt_screen(void)
+{
+    setup();
+    lines(30);
+    put("\033[?1049h");
+    lines(30);   // no scrollback on the alternate screen
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);
+    input_is("\033[5;2~");   // the program's
+    fake_press(1, 3, PX(5), PY(5), true);
+    flush();
+    top_is("L21");
+    put("\033[?1049l");
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);   // the main screen's scrollback is back
+    top_is("L11");
+    teardown();
+}
+
+static void test_clear_scrollback(void)
+{
+    setup();
+    lines(30);
+    ui_term_clear_scrollback(term);
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);
+    top_is("L21");
+    lines(30);
+    put("\033[3J");   // the program asks for it too
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);
+    top_is("L21");
+    assert(ui_term_set_scrollback(term, 5) == 0);
+    lines(30);
+    key(HID_PAGEUP, 0, UI_MOD_SHIFT);
+    top_is("L16");   // 5 rows kept
+    assert(ui_term_set_scrollback(term, -1) == -1);
+    teardown();
+}
+
+// ---- Selection ----------------------------------------------------------------------
+
+static void drag(int c0, int r0, int c1, int r1)
+{
+    fake_press(1, 0, PX(c0), PY(r0), true);
+    flush();
+    fake_move(1, PX(c1), PY(r1), 1);
+    flush();
+    fake_press(1, 0, PX(c1), PY(r1), false);
+    flush();
+}
+
+static void clip_is(const char *want)
+{
+    if (strcmp(fake_clip(), want) != 0) {
+        fprintf(stderr, "clipboard \"%s\", want \"%s\"\n", fake_clip(), want);
+        assert(false);
+    }
+}
+
+static void test_selection(void)
+{
+    setup();
+    put("\r\nXXabcd  \r\nEFGHIJ");
+    drag(2, 1, 3, 2);
+    clip_is("abcd\nEFGH");   // copied on release
+    repaint();
+    log_has("c0 bg15");      // drawn inverted
+    // The other way round gives the same text; trailing blanks go.
+    fake_clip_put(WM_CLIP_TEXT, "");
+    drag(3, 2, 2, 1);
+    clip_is("abcd\nEFGH");
+    drag(4, 1, 20, 1);
+    clip_is("cd");
+    // A click selects nothing and takes the old selection away.
+    fake_clip_put(WM_CLIP_TEXT, "kept");
+    fake_press(1, 0, PX(1), PY(1), true);
+    flush();
+    fake_press(1, 0, PX(1), PY(1), false);
+    flush();
+    clip_is("kept");
+    repaint();
+    assert(fake_count("bg15") == 0);
+    teardown();
+}
+
+static void test_selection_wrap_wide(void)
+{
+    setup();
+    char text[64];
+    memset(text, 'a', 40);
+    memcpy(text + 40, "bcd", 4);
+    put(text);   // one row full, wrapped onto the next
+    drag(0, 0, 10, 1);
+    char want[64];
+    memset(want, 'a', 40);
+    memcpy(want + 40, "bcd", 4);
+    clip_is(want);   // no line break at the wrap
+    put("\r\n\r\na\xE4\xB8\xAD" "b");   // a, a wide character in columns 1-2, b
+    drag(2, 3, 3, 3);   // from the right half
+    clip_is("\xE4\xB8\xAD" "b");
+    teardown();
+}
+
+static void test_double_click(void)
+{
+    setup();
+    put("ls /sys/tests/hello now\r\na    b");
+    fake_press(1, 0, PX(8), PY(0), true);
+    flush();
+    fake_press(1, 0, PX(8), PY(0), false);
+    flush();
+    fake_press_double(1, 0, PX(8), PY(0));
+    flush();
+    fake_press(1, 0, PX(8), PY(0), false);
+    flush();
+    clip_is("/sys/tests/hello");
+    // Dragging after it grows by words.
+    fake_press_double(1, 0, PX(8), PY(0));
+    flush();
+    fake_move(1, PX(21), PY(0), 1);
+    flush();
+    fake_press(1, 0, PX(21), PY(0), false);
+    flush();
+    clip_is("/sys/tests/hello now");
+    // A run of blanks is selected as a run.
+    fake_press_double(1, 0, PX(3), PY(1));
+    flush();
+    repaint();
+    log_has("text 7,14 f0 c0 bg15 \"    \"");
+    teardown();
+}
+
+static void test_selection_cleared(void)
+{
+    setup();
+    put("one\r\ntwo\r\nthree");
+    drag(0, 1, 2, 1);
+    repaint();
+    assert(fake_count("bg15") >= 1);
+    put("\r\nfour");   // elsewhere: the selection stays
+    repaint();
+    assert(fake_count("bg15") >= 1);
+    put("\033[2;1HXYZ");   // over it: gone
+    repaint();
+    assert(fake_count("bg15") == 0);
+    teardown();
+    // Scrolling moves the text but keeps the selection on it.
+    setup();
+    put("\r\nsel\r\n");
+    drag(0, 1, 2, 1);
+    lines(30);   // "sel" is in the scrollback now
+    for (int i = 0; i < 3; i++)
+        key(HID_PAGEUP, 0, UI_MOD_SHIFT);   // to the top
+    repaint();
+    assert(fake_count("bg15") >= 1);
+    teardown();
+}
+
+static void test_select_all(void)
+{
+    setup();
+    lines(15);   // 5 rows in the scrollback
+    assert(ui_widget_edit(term, UI_EDIT_COPY) == 0);   // nothing selected
+    assert(ui_widget_edit(term, UI_EDIT_SELECT_ALL) == 1);
+    assert(ui_widget_edit(term, UI_EDIT_COPY) == 1);
+    clip_is("L01\nL02\nL03\nL04\nL05\nL06\nL07\nL08\nL09\nL10\nL11\nL12\nL13\nL14\nL15");
+    assert(ui_widget_edit(term, UI_EDIT_CUT) == 0);
+    teardown();
+}
+
+static void test_select_scrolled(void)
+{
+    setup();
+    lines(30);
+    // Dragged past the top edge: the view scrolls and the selection follows.
+    fake_press(1, 0, PX(0), PY(0), true);
+    flush();
+    fake_move(1, PX(2), -5, 1);
+    flush();
+    fake_advance(50);
+    flush();
+    fake_advance(50);
+    flush();
+    top_is("L1");   // L19, from its third character inverted
+    log_has("text 14,0 f0 c0 bg15 \"9");
+    fake_press(1, 0, PX(2), -5, false);
+    flush();
+    clip_is("9\nL20\nL");   // L19 from column 2, L20, L21 up to column 0
+    teardown();
+}
+
+// ---- Clipboard and paste ----------------------------------------------------------
+
+static void test_paste(void)
+{
+    setup();
+    fake_clip_put(WM_CLIP_TEXT, "a\nb\x01\x1b" "c\tz");
+    fake_press(1, 2, PX(5), PY(5), true);   // middle click
+    flush();
+    fake_press(1, 2, PX(5), PY(5), false);
+    flush();
+    input_is("a\rbc\tz");   // line breaks as Enter, controls dropped
+    put("\033[?2004h");
+    fake_press(1, 2, PX(5), PY(5), true);
+    flush();
+    input_is("\033[200~a\nbc\tz\033[201~");
+    key(HID_V, 0, UI_MOD_CTRL | UI_MOD_SHIFT);
+    input_is("\033[200~a\nbc\tz\033[201~");
+    assert(ui_widget_edit(term, UI_EDIT_PASTE) == 1);
+    input_is("\033[200~a\nbc\tz\033[201~");
+    put("\033[?2004l");
+    // An empty clipboard pastes nothing.
+    fake_clip_put(WM_CLIP_TEXT, "");
+    key(HID_V, 0, UI_MOD_CTRL | UI_MOD_SHIFT);
+    assert(input_len == 0);
+    // Ctrl+Shift+C copies the selection again; plain Ctrl+C is the interrupt.
+    put("hello");
+    drag(0, 0, 4, 0);
+    fake_clip_put(WM_CLIP_TEXT, "other");
+    key(HID_C, 0, UI_MOD_CTRL | UI_MOD_SHIFT);
+    clip_is("hello");
+    assert(input_len == 0);
+    key(HID_C, 'c', UI_MOD_CTRL);
+    input_is("\003");
+    teardown();
+}
+
+// ---- Mouse reports --------------------------------------------------------------------
+
+static void test_mouse_reports(void)
+{
+    setup();
+    put("\033[?1000h");
+    fake_press(1, 0, PX(5), PY(3), true);
+    flush();
+    fake_press(1, 0, PX(5), PY(3), false);
+    flush();
+    input_is("\033[M &$\033[M#&$");   // X10: button 0, column 5, row 3 (+ 33)
+    // Shift: the mouse selects, the program gets nothing.
+    put("hello");
+    fake_press_mods(1, 0, PX(0), PY(0), true, UI_MOD_SHIFT);
+    flush();
+    fake_move(1, PX(4), PY(0), 1);
+    flush();
+    fake_press_mods(1, 0, PX(4), PY(0), false, UI_MOD_SHIFT);
+    flush();
+    assert(input_len == 0);
+    clip_is("hello");
+    // SGR form, the wheel and the right button.
+    put("\033[?1006h");
+    fake_press(1, 0, PX(5), PY(3), true);
+    flush();
+    fake_press(1, 0, PX(5), PY(3), false);
+    flush();
+    input_is("\033[<0;6;4M\033[<0;6;4m");
+    fake_press(1, 3, PX(5), PY(3), true);
+    flush();
+    input_is("\033[<64;6;4M");   // wheel up
+    fake_clear();
+    fake_press(1, 1, PX(5), PY(3), true);
+    flush();
+    input_is("\033[<2;6;4M");
+    assert(fake_count("menu popup") == 0);   // the program has the right button
+    fake_press(1, 1, PX(5), PY(3), false);
+    flush();
+    input_is("\033[<2;6;4m");
+    // Drags are reported with ?1002.
+    put("\033[?1002h");
+    fake_press(1, 0, PX(1), PY(1), true);
+    flush();
+    fake_move(1, PX(2), PY(1), 1);
+    flush();
+    fake_press(1, 0, PX(2), PY(1), false);
+    flush();
+    input_is("\033[<0;2;2M\033[<32;3;2M\033[<0;3;2m");
+    // Off again: the mouse selects.
+    put("\033[?1002l\033[?1000l");
+    drag(0, 0, 4, 0);
+    assert(input_len == 0);
+    teardown();
+}
+
+static void test_menu(void)
+{
+    setup();
+    fake_press(1, 1, PX(5), PY(3), true);
+    flush();
+    assert(fake_count("menu popup 1 38,47 5") == 1);   // Copy, Paste, Select All, -, Clear
+    fake_press(1, 1, PX(5), PY(3), false);
+    flush();
+    put("\033[?1000h");
+    fake_clear();
+    fake_press(1, 1, PX(5), PY(3), true);
+    flush();
+    input_is("\033[M\"&$");
+    assert(fake_count("menu popup") == 0);
+    fake_press(1, 1, PX(5), PY(3), false);
+    flush();
+    input_len = 0;
+    input[0] = '\0';
+    fake_press_mods(1, 1, PX(5), PY(3), true, UI_MOD_SHIFT);   // Shift: the menu
+    flush();
+    assert(fake_count("menu popup") == 1);
+    teardown();
+}
+
 // ---- Events ---------------------------------------------------------------------
 
 static void test_events(void)
@@ -448,6 +905,20 @@ int main(void)
     test_replies();
     test_events();
     test_errors();
+    test_ring();
+    test_scrollback();
+    test_wheel();
+    test_alt_screen();
+    test_clear_scrollback();
+    test_selection();
+    test_selection_wrap_wide();
+    test_double_click();
+    test_selection_cleared();
+    test_select_all();
+    test_select_scrolled();
+    test_paste();
+    test_mouse_reports();
+    test_menu();
     printf("test_ui_term: all passed\n");
     return 0;
 }

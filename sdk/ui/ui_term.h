@@ -10,6 +10,12 @@
 //
 // Colors are the card's, as its own terminal mode: the 16 ANSI colors on the
 // 16-color palette (bold as bright), 256 colors and RGB to the nearest.
+// The mouse selects (a drag, or a double-click on a word; releasing copies to
+// the clipboard), the middle button and Ctrl+Shift+V paste, Ctrl+Shift+C
+// copies, and the right button opens a Copy / Paste / Select All / Clear
+// Scrollback menu (UI_MSG_EDIT, ui_widget_edit, work as in a text area). When
+// the program asks for mouse reports the mouse goes to it instead, except with
+// Shift held.
 // The widget takes every key (Tab, Enter, Esc, Shift+F10 too) and focuses on a
 // click. Its font is the widget's (ui_widget_set_font); after changing it,
 // resize the widget to ui_term_pixels so rows and columns follow.
@@ -29,13 +35,23 @@ ui_widget *ui_term_new(ui_widget *parent, int x, int y, int rows, int cols);
 // Feed bytes from the program (escape sequences and text). 0, or -1 and errno.
 int ui_term_write(ui_widget *t, const void *bytes, size_t len);
 
-// Rows and columns now: they follow the widget's size (whole cells; the
-// strip left over is painted in the background color), and
+// Rows and columns now: they follow the widget's size less the scrollbar
+// (whole cells; the strip left over is painted in the background color), and
 // UI_TERM_RESIZED says when they change.
 void ui_term_size(ui_widget *t, int *rows, int *cols);
 
-// Pixel size of rows x cols cells in t's font (to size a window or the widget).
+// Pixel size of rows x cols cells in t's font, and the scrollbar (to size a
+// window or the widget).
 ui_size ui_term_pixels(ui_widget *t, int rows, int cols);
+
+// Scrollback: the rows that scrolled off the top of the main screen (not the
+// alternate screen's), up to lines of them (default 1000, 0 keeps none, at
+// most 100000). The widget's right edge is a scrollbar of UI_SCROLL_SIZE
+// pixels; Shift+PgUp/PgDn/Up/Down and the wheel scroll, and any output or key
+// sent to the program snaps back to the bottom. Shrinking drops the oldest.
+int ui_term_set_scrollback(ui_widget *t, int lines);
+// Throws the scrollback away.
+void ui_term_clear_scrollback(ui_widget *t);
 
 // The default foreground and background, card palette numbers 0-15 (white on
 // black until set).

@@ -283,6 +283,11 @@ test:
 	    ../sdk/vterm/test/test_vterm.c $(HOST_BUILD)/vterm/*.o
 	$(HOST_BUILD)/test_vterm
 	cc $(HOST_CFLAGS) -std=gnu11 -I ../sdk/vterm/include -I ../sdk/include -fsyntax-only ../programs/tests/vtdump/vtdump.c
+	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/term -I ../sdk/ui/test -I ../sdk/wm \
+	    -I ../sdk/fortuna_client -I ../sdk/vterm/include -o $(HOST_BUILD)/test_ui_term \
+	    ../sdk/ui/test/test_ui_term.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) $(wildcard ../sdk/ui/term/*.c) \
+	    ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c $(HOST_BUILD)/vterm/*.o
+	$(HOST_BUILD)/test_ui_term
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

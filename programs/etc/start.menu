@@ -14,6 +14,8 @@
 # Entries before any [...] are at the top of the Start menu. A label is up
 # to 40 bytes. Programs started here write to the window manager's log.
 
+Terminal = /sys/term
+
 [Demos]
 WM demo = /sys/tests/wmdemo
 Widgets demo = /sys/tests/uidemo

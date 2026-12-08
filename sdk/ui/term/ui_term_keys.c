@@ -68,7 +68,7 @@ static const KeyMap special[256] = {
     [0x73] = { .key = VTERM_KEY_FUNCTION(24) },
 };
 
-static VTermModifier modifiers(unsigned mods)
+VTermModifier ui_term__vmods(unsigned mods)
 {
     unsigned m = VTERM_MOD_NONE;
     if (mods & UI_MOD_SHIFT)
@@ -88,7 +88,7 @@ static bool libvterm_keypad_char(uint32_t ch)
 
 void ui_term__key(VTerm *vt, const ui_key *k)
 {
-    VTermModifier mod = modifiers(k->mods);
+    VTermModifier mod = ui_term__vmods(k->mods);
     VTermKey key = VTERM_KEY_NONE;
     const KeyMap *map = (k->hid >= 0 && k->hid < 256) ? &special[k->hid] : NULL;
     if (map != NULL) {

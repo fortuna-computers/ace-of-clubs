@@ -305,8 +305,17 @@ static int vi_readiseq(void)
 	}
 	if ('A' <= k && k <= 'Z')
 		return 1;
-	while (('0' <= k && k <= '9') || k == ';')
+	int num = 0, mods = 0;	/* the key number, then ;modifiers */
+	while (('0' <= k && k <= '9') || k == ';') {
+		if (k == ';')
+			mods = 1;
+		else if (!mods)
+			num = num * 10 + (k - '0');
 		k = vi_read();
+	}
+	/* Ace port: Page Up and Page Down mean ^B and ^F */
+	if (k == '~' && (num == 5 || num == 6))
+		vi_back(num == 5 ? TK_CTL('b') : TK_CTL('f'));
 	return 1;
 }
 

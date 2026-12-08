@@ -106,3 +106,19 @@ def test_shell_commands_are_refused(b):
 def test_utf8_text(b):
     vi(b, "u.txt", "iação 日本" + ESC + "0x:wq\r")
     expect_file(b, "u.txt", ["ção 日本"])
+
+
+def test_page_keys_act_as_ctrl_f_and_b(b):
+    # Page Down/Up (ESC [ 6 ~ / 5 ~, also with a modifier) mean ^F and ^B; the
+    # GUI terminal sends them as such, and neatvi alone would skip them.
+    b.run("seq 1 200 > p1.txt; cp p1.txt p2.txt; cp p1.txt p3.txt")
+    vi(b, "p1.txt", ESC + "[6~dd:wq\r")
+    vi(b, "p2.txt", "\x06dd:wq\r")
+    out1, _ = b.run("cat p1.txt")
+    out2, _ = b.run("cat p2.txt")
+    if len(out1) != 199 or out1 != out2:
+        raise TestFailure("Page Down is not Ctrl-F: %d lines vs %d" % (len(out1), len(out2)))
+    vi(b, "p3.txt", ESC + "[6;2~" + ESC + "[6~" + ESC + "[5~dd:wq\r")
+    out3, _ = b.run("cat p3.txt")
+    if len(out3) != 199 or out3 == out1:
+        raise TestFailure("Page Up did not go back a page")

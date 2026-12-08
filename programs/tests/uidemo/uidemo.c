@@ -1,5 +1,10 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.9, a
+// mouse and keyboard; each widget task adds its widget here. In 9.2.10, a
+// "Group, image, progress" window: a group box holding a framed image (a
+// 16x16 pattern uploaded here and again after kshell) and an empty framed
+// one; a "Progress" group with a bar running 0-100 with its percent, a bar
+// of -50..50 moved by two buttons, and a busy bar a button turns on and
+// off; a group with two radios beside another group's, one choice each. In 9.2.9, a
 // "Context menus" window: a right-click (or Shift+F10, the Menu key) on its
 // background opens a popup menu (items, a separator, a disabled item, a
 // checked one, a submenu; the pick is printed), and a list box has its own
@@ -21,6 +26,7 @@
 // (`wm &`, then `/sys/tests/uidemo &`); the close box ends it.
 #include <stdio.h>
 #include <ui.h>
+#include <wm_client.h>
 
 #define HID_SPACE 0x2C
 
@@ -390,6 +396,107 @@ static void context_window(void)
     ui_on(l, UI_MENU_CLOSED, menu_pick, "list");
 }
 
+// A 16x16 FVB (4 bits per pixel, no transparency): concentric squares.
+static int demo_slot = -1;
+
+static void upload_demo_image(void)
+{
+    uint8_t fvb[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 255, 0 };
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 16; x += 2) {
+            int dx0 = x < 8 ? 7 - x : x - 8, dx1 = x + 1 < 8 ? 6 - x : x - 7;
+            int dy = y < 8 ? 7 - y : y - 8;
+            int a = (dx0 > dy ? dx0 : dy) % 14 + 1, b = (dx1 > dy ? dx1 : dy) % 14 + 1;
+            fvb[9 + y * 8 + x / 2] = (uint8_t)(a << 4 | b);
+        }
+    }
+    if (demo_slot < 0)
+        demo_slot = wm_image_alloc();
+    if (demo_slot < 0 || wm_upload(demo_slot, fvb, sizeof fvb) < 0)
+        perror("uidemo: image upload");
+}
+
+static void reupload(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)arg;
+    (void)user;
+    if (event == UI_LOST)
+        upload_demo_image();
+}
+
+static void auto_progress(int id, void *user)
+{
+    (void)id;
+    ui_widget *bar = user;
+    int v = ui_progress_value(bar);
+    ui_progress_set(bar, v >= 100 ? 0 : v + 1);
+}
+
+typedef struct {
+    ui_widget *bar;
+    int step;
+} stepper;
+
+static void step_bar(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)arg;
+    stepper *s = user;
+    if (event == UI_CLICKED)
+        ui_progress_set(s->bar, ui_progress_value(s->bar) + s->step);
+}
+
+static void toggle_busy(ui_widget *w, int event, void *arg, void *user)
+{
+    static bool busy;
+    (void)w;
+    (void)arg;
+    if (event != UI_CLICKED)
+        return;
+    busy = !busy;
+    ui_progress_set_busy(user, busy);
+}
+
+static void group_window(void)
+{
+    static stepper minus, plus;
+    ui_window *win = ui_window_new("Group, image, progress", 330, 330, 0);
+    if (win == NULL)
+        return;
+    int fh = ui_font_height(win);
+    upload_demo_image();
+    ui_on(win, UI_LOST, reupload, NULL);
+
+    ui_widget *g = ui_group_new(win, 10, 10, 150, 80, "Image");
+    ui_widget *im = ui_image_new(g, 10, fh + 6, 60, 50, demo_slot, 16, 16);
+    ui_image_set_frame(im, true);
+    ui_widget *empty = ui_image_new(g, 80, fh + 6, 60, 50, -1, 0, 0);
+    ui_image_set_frame(empty, true);
+
+    ui_widget *pg = ui_group_new(win, 10, 100, 310, 150, "Progress");
+    ui_widget *auto_bar = ui_progress_new(pg, 10, fh + 6, 290, 18);
+    ui_progress_set_text(auto_bar, true);
+    ui_timer(100, true, auto_progress, auto_bar);
+    ui_widget *range_bar = ui_progress_new(pg, 10, fh + 34, 200, 18);
+    ui_progress_set_range(range_bar, -50, 50);
+    ui_progress_set(range_bar, 0);
+    ui_progress_set_text(range_bar, true);
+    minus = (stepper){ range_bar, -10 };
+    plus = (stepper){ range_bar, 10 };
+    ui_on(ui_button_new(pg, 220, fh + 32, 36, 22, "-10"), UI_CLICKED, step_bar, &minus);
+    ui_on(ui_button_new(pg, 262, fh + 32, 36, 22, "+10"), UI_CLICKED, step_bar, &plus);
+    ui_widget *busy_bar = ui_progress_new(pg, 10, fh + 64, 200, 18);
+    ui_on(ui_button_new(pg, 220, fh + 62, 80, 22, "Busy"), UI_CLICKED, toggle_busy, busy_bar);
+
+    ui_widget *r1 = ui_group_new(win, 10, 260, 150, 60, "Size");
+    ui_radio_new(r1, 10, fh + 4, 0, 0, "Small");
+    ui_radio_new(r1, 10, fh + 24, 0, 0, "Large");
+    ui_widget *r2 = ui_group_new(win, 170, 260, 150, 60, "Color");
+    ui_radio_new(r2, 10, fh + 4, 0, 0, "Red");
+    ui_radio_new(r2, 10, fh + 24, 0, 0, "Blue");
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -415,6 +522,7 @@ int main(void)
     list_window();
     dropdown_window();
     context_window();
+    group_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

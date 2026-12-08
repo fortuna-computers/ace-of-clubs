@@ -55,6 +55,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | --- | --- |
 | [Shell](modules/apps/shell.md) | Unix-style shell on the kernel terminal, with PATH lookup. |
 | [GUI](modules/apps/gui.md) | X-style separate application with a Windows-style API. |
+| [Widget library](modules/apps/ui.md) | `sdk/ui/`: retained-mode widgets over the GUI's client library. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
 | [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/sys/lua`). |
 | [coreutils](modules/apps/coreutils.md) | Small tools ported from sbase; ABI audit. |

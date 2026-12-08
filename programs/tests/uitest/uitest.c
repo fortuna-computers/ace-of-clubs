@@ -436,6 +436,39 @@ static void test_dropdown(void)
     CHECK(wm_sync() == 0);
 }
 
+// Group box, image, progress bar (task 9.2.10): drawn against the real WM
+// (nothing refused), an image from a slot the program uploaded, a busy bar
+// and a bar destroyed while busy (its timer must go with it).
+static void test_group_image_progress(void)
+{
+    ui_window *win = ui_window_new("uitest group", 240, 200, 0);
+    CHECK(win != NULL);
+    uint8_t fvb[9 + 4 * 8] = { 'F', 'B', 1, 8, 0, 8, 0, 255, 0 };
+    memset(fvb + 9, 0x37, sizeof fvb - 9);
+    int slot = wm_image_alloc();
+    CHECK(slot >= 0 && wm_upload(slot, fvb, sizeof fvb) == 0);
+    ui_widget *g = ui_group_new(win, 10, 10, 220, 180, "Group");
+    ui_widget *im = ui_image_new(g, 10, 20, 40, 30, slot, 8, 8);
+    CHECK(g && im && ui_image_set_frame(im, true) == 0);
+    ui_widget *bar = ui_progress_new(g, 10, 60, 200, 18);
+    ui_widget *busy = ui_progress_new(g, 10, 90, 200, 18);
+    CHECK(bar && busy);
+    if (!bar || !busy)
+        return;
+    CHECK(ui_progress_set_text(bar, true) == 0 && ui_progress_set(bar, 42) == 0);
+    CHECK(ui_progress_set_busy(busy, true) == 0);
+    pump(300);   // the busy block moves
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = (list(), client_of(getpid()));
+    CHECK(me != NULL && me->dropped == 0);
+    CHECK(ui_widget_destroy(busy) == 0);
+    pump(200);   // the timer is gone: nothing paints a freed widget
+    CHECK(wm_sync() == 0);
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0 && wm_image_free(slot) == 0);
+}
+
 // Popup menus (task 9.2.9): the WM opens them (its windows aren't listed);
 // a second one closes the first (UI_MENU_CLOSED on its widget); refusals.
 static int menu_closed[2];
@@ -634,6 +667,7 @@ int main(int argc, char **argv)
     test_scrolls();
     test_lists();
     test_dropdown();
+    test_group_image_progress();
     test_popup_menu();
     test_theme();
     test_loop();

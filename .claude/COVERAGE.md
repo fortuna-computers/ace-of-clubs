@@ -362,6 +362,11 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
   4) and clients after the WM is killed. Then sh's screen is back.
 - `wm -s` (a session started by init: no Quit GUI) runs and answers `wm list`.
 
+### `ui.t`: widget library (tasks 9.2.1-9.2.9; skipped without the card)
+- `uitest` (339+ checks) starts `/sys/wm` itself and checks, against the real WM and card: `ui_init`; windows (created, retitled, menus, destroyed); widgets drawn (label, buttons, circle, check boxes and radios, text fields, scrollbars, list boxes, drop-downs: every batch reaches the card, nothing refused); `THEME_GET` against the `[ui]`/`[wm]` settings and `THEME_CHANGED` after `config set ui.face 7` and a reload (old value put back); timers in order and on time; a drop-down's popup window appearing and going; popup menus (opened by the WM, not listed as windows, one closing the other, refusals); an fd watch; `ui_run` ending with the last window; no window left by a killed program. Then sh's screen is back (`winsize` answers, `/mq` lists).
+- Left out: routing, focus, painting and widget behavior (host-tested in `sdk/ui/test/`); the look and feel on screen (`uidemo`, by hand).
+- Host tests (`make test`): `sdk/ui/test/` (core, widgets, field, scroll, list, drop-down, context menus) over a fake backend; the WM's popup-menu set, layout and navigation in `programs/wm/test/test_wm_menu.c`.
+
 ### `test_terminal.py`: typing at the terminal (28)
 - **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,
   Home, End, Left/Right with insertion, Backspace erasing a whole UTF-8

@@ -279,6 +279,10 @@ int ui_draw_text(ui_widget *w, int x, int y, const char *utf8, int fg, int bg);
 int ui_draw_bevel(ui_widget *w, int x, int y, int width, int height, bool sunken);
 // A dotted rectangle in the FOCUS color.
 int ui_draw_focus(ui_widget *w, int x, int y, int width, int height);
+// Narrow drawing to this rectangle, cut by the widget's own clip, until the
+// next call or the end of this UI_MSG_PAINT. Width or height 0: nothing is
+// drawn.
+int ui_draw_clip(ui_widget *w, int x, int y, int width, int height);
 // The image in a card slot (wm_image_alloc, wm_upload).
 int ui_draw_image(ui_widget *w, int x, int y, int slot);
 // Pixels of utf8 in w's font (a fixed-width cell per character); -1 for a
@@ -475,3 +479,44 @@ int ui_dropdown_set_rows(ui_widget *w, int rows);
 // items stays closed; EINVAL when it is disabled or hidden.
 int ui_dropdown_open(ui_widget *w, bool open);
 bool ui_dropdown_is_open(ui_widget *w);
+
+// ---- Group box (task 9.2.10) -----------------------------------------------
+
+// An etched frame with a caption (the first line of the text; NULL or "":
+// none). A real parent: children are placed from its top-left corner (below
+// ui_font_height for the caption row), clipped to it, hidden and disabled
+// with it; radio buttons inside it form one group. Width and height are
+// required (0: EINVAL). Mouse and keys bubble.
+ui_widget *ui_group_new(ui_widget *parent, int x, int y, int w, int h, const char *text);
+
+// ---- Image (task 9.2.10) -----------------------------------------------------
+
+// Shows a card image slot the program allocated and uploaded itself
+// (wm_image_alloc, wm_upload; upload again on UI_LOST): the widget never
+// uploads, frees or checks it. Drawn centered, clipped, no scaling; the
+// size of the image (the FVB header's) is needed to center it. slot -1:
+// empty; else 0-1023. Width, height and the image size are required (EINVAL
+// for 0 widget size, a bad slot or a negative image size). Not drawn
+// grayed when disabled. No events: mouse and keys bubble.
+ui_widget *ui_image_new(ui_widget *parent, int x, int y, int w, int h, int slot, int img_w,
+                        int img_h);
+int ui_image_set(ui_widget *w, int slot, int img_w, int img_h);
+// A sunken frame, 2 px thick inside the widget (the image is centered in
+// what is left).
+int ui_image_set_frame(ui_widget *w, bool on);
+
+// ---- Progress bar (task 9.2.10) ----------------------------------------------
+
+// A horizontal bar: range (default 0-100), value (default the minimum),
+// solid fill. Width and height are required. No events, not focusable.
+ui_widget *ui_progress_new(ui_widget *parent, int x, int y, int w, int h);
+// min < max (else EINVAL, nothing changes); the value is clamped.
+int ui_progress_set_range(ui_widget *w, int min, int max);
+// Clamped to the range; the same value does not repaint.
+int ui_progress_set(ui_widget *w, int value);
+int ui_progress_value(ui_widget *w);   // -1 and EINVAL for a bad widget
+// Show "42%" centered, in two colors across the fill's edge.
+int ui_progress_set_text(ui_widget *w, bool on);
+// Indeterminate mode: a block bounces back and forth (a 50 ms repeating
+// timer runs meanwhile); off shows the value again.
+int ui_progress_set_busy(ui_widget *w, bool on);

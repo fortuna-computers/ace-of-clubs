@@ -40,6 +40,7 @@ Changing code, programs, tests and build files. Never parallel. Read
   listing what was settled or left open (the conversation is gone after `/clear`).
 - Delete the task's plan file in the same commit and update its annotation in
   `.claude/TASKS.md`. Don't edit other `.claude/` docs; a DOCUMENTATION session does.
+- Exception to "don't edit other `.claude/` docs": add your task's files to the module's Code map (the module file named in the plan). The DOCUMENTATION session still owns the prose of the module file.
 
 ## Failing tests first
 - Read `.claude/FAILURE.md` at start. Failures listed there come before new work, unless I say otherwise.

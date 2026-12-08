@@ -23,6 +23,8 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item (or per `+` gr
 - If an agent stops because of the 5-hour usage limit (HTTP 429), it is not trouble and not a reason to escalate: resume the same agent with SendMessage once the limit resets, and tell the user.
 - Escalation (auto items only; an explicit model is never changed): if the agent is in trouble, as defined under "Choosing the model", escalate once per rung of the ladder instead of stopping. Otherwise a failure follows the next rule.
 - Stop the whole queue on the first failure that is not escalated: a push error, a question the agent could not resolve from the plan, or trouble on the top of the ladder. Show me the agent's report and wait.
+- Before starting a queue, ask the user whether anything outside the repo that the plans depend on (e.g. the graphics card's firmware) is ready; do not start if a plan's "Needs" section lists something unconfirmed.
+- While waiting for an agent, do not post status messages. Message the user only when an agent reports a result or a decision is needed; the harness's completion notices that repeat an already relayed report need no reply.
 - Do not do the development yourself, and do not answer an agent's design question on my behalf: relay it to me.
 - When all are done, give me one summary: per item, the model used (and the escalations, with why), the commit hash, minimal test result, and the decisions and open questions it recorded. Say that `TEST.lock` is created, so a TEST session can run the full battery, and that a DOCUMENTATION session (`/wrapup`) does the `Docs:` commit.
 

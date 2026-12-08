@@ -34,6 +34,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_theme.c`, `wm_theme.h`: the theme's keys, defaults and checks from the `[wm]` settings (plain C).
 - `wm_route.c`, `wm_route.h`: mouse-motion merging, the pointer grab, the escape keys (plain C).
 - `wm_batch.c`, `wm_batch.h`: a client's DRAW or UPLOAD messages put back together as one write (plain C).
+- `wm_popupmenu.c`: popup (context) menus (`MENU_POPUP`): runs `wm_menu`'s popup mode with the bar's list drawing (task 9.2.9).
 - `wm_alloc.c`, `wm_alloc.h`: window ids and the card's image and font slots (plain C).
 - `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`.
 
@@ -41,6 +42,9 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_client.c`, `wm_client.h`: the client library (queues, HELLO, windows, drawing, events).
 - `wm_proto.c`, `wm_proto.h`: message packing and unpacking, shared with the WM.
 - `test/test_wm_proto.c`: host test of the protocol.
+
+`sdk/ui/` (the widget library, whose Code map is in [ui.md](ui.md)):
+- `ui_context.c`: the library side of popup menus: `ui_popup_menu` sends `MENU_POPUP`, `MENU_POPUP_DONE` comes back as `UI_MENU` / `UI_MENU_CLOSED`; context-menu bubbling (`UI_MSG_CONTEXT`).
 
 ## Open questions
 

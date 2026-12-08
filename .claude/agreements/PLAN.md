@@ -27,6 +27,7 @@ may run in parallel. Read `.claude/WORKING_AGREEMENT.md` (master) first.
   lines of code, is split into several tasks (e.g. 9.2.1a, 9.2.1b), each buildable and
   testable alone. Smaller tasks keep agent context low and let auto-selection pick Sonnet
   more often.
+- Code map for series: The first task of a series that builds a new module (e.g. 9.2.1 for the widget library) must create the module file in `.claude/modules/` with a Code map (file -> one-line purpose) as part of its own commit, and each later task of the series adds its files to that map in its own commit. Plans for such tasks list this as a step.
 - Annotate the task in `.claude/TASKS.md` with the plan file name (CLAUDE.md describes how).
 - A DEVELOP session develops it and deletes the plan file in the same commit; its decisions
   and open questions are carried by that commit message.

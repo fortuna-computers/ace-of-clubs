@@ -72,6 +72,7 @@ static struct {
     int win;            // the window it is for
     ui_rect clip;       // the clip set last in it
     bool failed;        // a send failed: drop the rest of this flush
+    ui_rect own;        // the clip the painting widget started with
 } batch;
 
 static void batch_send(void)
@@ -164,7 +165,7 @@ static void paint_tree(ui_widget *w, ui_rect clip, painted_list *painted)
     for (int i = 0; i < painted->n; i++)
         d = ui__bounds(d, ui__intersect(painted->r[i], c));
     if (!ui__empty(d)) {
-        batch.clip = d;
+        batch.clip = batch.own = d;
         if (put_clip()) {
             ui_paint p = { d.x - abs.x, d.y - abs.y, d.w, d.h };
             ui_g.painting = w;
@@ -249,6 +250,21 @@ static int16_t py(int y)
 static int out_of_memory(const char *fn)
 {
     return ui__fail(fn, ENOMEM, "no room for the draw batch");
+}
+
+int ui_draw_clip(ui_widget *w, int x, int y, int width, int height)
+{
+    if (!drawing(w, "ui_draw_clip"))
+        return -1;
+    ui_rect r = { 0, 0, 0, 0 };
+    if (width > 0 && height > 0) {
+        r = ui__intersect((ui_rect){ ui_g.paint_x + x, ui_g.paint_y + y, width, height },
+                          batch.own);   // empty: all zero
+    }
+    batch.clip = r;
+    if (!put_clip())
+        return out_of_memory("ui_draw_clip");
+    return 0;
 }
 
 int ui_draw_rect(ui_widget *w, int x, int y, int width, int height, int color, bool fill)

@@ -11,6 +11,7 @@
 //   Esc), the WM's events (close, resize, menu, focus, lost, theme).
 // - ui_popup.c: popups, floating windows owned by a widget (the drop-down's list).
 // - ui_scroll.c: the scrollbar.
+// - ui_group.c, ui_image.c, ui_progress.c: group box, image, progress bar.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
 // - ui_context.c: context menus (UI_MSG_CONTEXT's bubbling, ui_popup_menu and

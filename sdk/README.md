@@ -108,6 +108,18 @@ it: windows made of widgets, `ui_run`, callbacks. Build with `$(ACE_UI)`
 (make) or `${ACE_UI}` (CMake), which brings the WM's and the card's
 libraries too. `ui/ui.h` is the reference; sample: `programs/tests/uidemo/`.
 
+## Terminal emulation
+
+libvterm (Paul Evans, MIT; `vterm/`, upstream files unchanged, version in
+`vterm/README.ace`) parses VT220/xterm escape sequences and keeps the screen:
+`vterm_new()`, `vterm_input_write()`, `vterm_screen_get_cell()`... Build with
+`$(ACE_VTERM)` (make) or `${ACE_VTERM}` (CMake); upstream's code warns under
+`-Wall -Wextra`, so build such a program with `-w` (make: `CFLAGS += -w`;
+CMake: `CFLAGS -w`). It allocates with the program's `malloc` (PSRAM), about
+75 bytes a cell (both screens): a 25x80 terminal costs ~147 KB, 50x160
+~583 KB. Reference: `vterm/include/vterm.h` and upstream's documentation;
+sample: `programs/tests/vtdump/`.
+
 ## What a program is
 
 - Standard C (C23 by default), newlib's headers plus `include/`: `<ace.h>`

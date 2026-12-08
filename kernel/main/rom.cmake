@@ -36,6 +36,11 @@ set(program_stack_size_tlstest 16384) # a TLS handshake runs on the caller's sta
 # Extra compiler flags per program. neatvi (programs/vi/, upstream with a few
 # marked patches) warns under -Wextra, as sbase does: warnings off.
 set(program_cflags_vi -w)
+# vtdump links libvterm (sdk/vterm/, upstream unchanged), which warns under
+# -Wall -Wextra and the ROM's -Werror; the ACE recipes have no per-source
+# flags, so warnings are off for the whole program (vtdump.c is also compiled
+# with warnings on, by make test).
+set(program_cflags_vtdump -w)
 # Lua: our settings (programs/lua/lua_ace.h) without touching upstream's files.
 set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_ace.h")
 # Extra sources per program, besides its folder's .c files. The programs
@@ -50,6 +55,8 @@ set(program_sources_wmdemo ${ACE_WM_CLIENT})
 # Programs with widgets link the widget library (which brings the WM's).
 set(program_sources_uitest ${ACE_UI})
 set(program_sources_uidemo ${ACE_UI})
+# The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
+set(program_sources_vtdump ${ACE_VTERM})
 # Extra linker flags per program. Lua exports its C API for C modules.
 set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map)
 set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map")
@@ -88,7 +95,8 @@ function(rom_program name out_var)
                 DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}}
                         "${ACE_SDK}/fortuna_client/fortuna_client.h"
                         "${ACE_SDK}/wm/wm_proto.h" "${ACE_SDK}/wm/wm_client.h"
-                        "${ACE_SDK}/ui/ui.h" "${ACE_SDK}/ui/ui_internal.h" "${ACE_SDK}/ui/ui_backend.h")
+                        "${ACE_SDK}/ui/ui.h" "${ACE_SDK}/ui/ui_internal.h" "${ACE_SDK}/ui/ui_backend.h"
+                        "${ACE_SDK}/vterm/include/vterm.h" "${ACE_SDK}/vterm/include/vterm_keycodes.h")
     set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
 endfunction()
 

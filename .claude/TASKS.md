@@ -57,8 +57,8 @@ Fixes and workflow improvements that don't belong to a milestone. Take them any 
 
 | Task | Planned | Implemented |
 |---|:-:|:-:|
-| 15.1 libvterm: port it (MIT, Paul Evans' library: a VT220/xterm escape-sequence parser and screen model) and make it available to programs (SDK library or built into `/sys`, to decide). Andre chose it, 2026-12-07; it is a new dependency, so confirm the version and how it is vendored when planning. Settled 2026-12-08: `sdk/vterm/`, release 0.3.3 unchanged, `ACE_VTERM` (DECISIONS "libvterm (15.1)"). Plan `vterm.md` (with 15.2). | ✅ |  |
-| 15.2 A small host-side/board test or demo program that feeds escape sequences through it and dumps the screen, to prove the port before 8.12 and 9.3 depend on it. Host tests in `make test` and `/sys/tests/vtdump` + `vterm.t`. Plan `vterm.md` (with 15.1). | ✅ |  |
+| 15.1 libvterm: port it (MIT, Paul Evans' library: a VT220/xterm escape-sequence parser and screen model) and make it available to programs (SDK library or built into `/sys`, to decide). Andre chose it, 2026-12-07; it is a new dependency, so confirm the version and how it is vendored when planning. Settled 2026-12-08: `sdk/vterm/`, release 0.3.3 unchanged, `ACE_VTERM` (DECISIONS "libvterm (15.1)"). Implemented: `sdk/vterm/`, `.claude/modules/apps/vterm.md`. | ✅ | ✅ |
+| 15.2 A small host-side/board test or demo program that feeds escape sequences through it and dumps the screen, to prove the port before 8.12 and 9.3 depend on it. Host tests in `make test` and `/sys/tests/vtdump` + `vterm.t`. Implemented: `make test` (`test_vterm`), `vtdump`, `vterm.t`. | ✅ | ✅ |
 | 15.3 Pseudo-terminals: a kernel pty (a second TTY backend whose other end is an fd for a program, with the full line discipline, termios, foreground group and window size on the slave side), so a terminal emulator can run `sh` as a child. Added 2026-12-08 (9.3 order: 15.1/15.2, then 15.3, then 9.3). Settled 2026-12-08: BSD `openpty()`, `TIOCSWINSZ`, Unix hang-up (DECISIONS "Pseudo-terminals (15.3)"). Plan `pty.md`. | ✅ |  |
 
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)

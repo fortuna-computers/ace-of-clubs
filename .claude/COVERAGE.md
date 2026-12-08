@@ -346,6 +346,10 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - `/sys/lualib` layout and `/sys/tests/luasec.lua` on loopback: argument checks, refused and failed handshakes, the handshake timeout, `socket.http` routed to `ssl.https`. Real handshakes: `test_tls.py`. `lua.t` and `luasocket.t` list `ssl` and `ssl.lua` too.
 - Left out: a scheme-changing redirect keeping `cafile`/`verify`.
 
+### `vterm.t`: libvterm (13)
+- `/sys/tests/vtdump` on the board: text and line breaks, cursor position, clear and move, wrap and scroll, a wide UTF-8 character, `-a` pen runs (palette and RGB colors, bold, underline), a 50x160 screen, `-m` printing a memory figure, usage errors (exit 2). Escape-sequence behavior is host-tested (`sdk/vterm/test/`).
+- Left out: replies (DA, DSR; vtdump discards them), alternate screen and resize on the board.
+
 ### `gpu.t`: graphics card (2; skipped without the card)
 - The window size comes from the card's report; `acetest gpu` puts the card
   back in terminal mode.

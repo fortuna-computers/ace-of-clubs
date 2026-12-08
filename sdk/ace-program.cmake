@@ -51,7 +51,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
                -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm"
-               -I "${ACE_SDK}/ui")
+               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/vterm/include")
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
 # fc_parser_feed()): a program that draws adds it to its SOURCES;
 # --gc-sections drops what it doesn't use.
@@ -63,6 +63,9 @@ set(ACE_WM_CLIENT "${ACE_SDK}/wm/wm_client.c" "${ACE_SDK}/wm/wm_proto.c" "${ACE_
 # GUI programs with widgets; it includes the WM's client library.
 file(GLOB ACE_UI "${ACE_SDK}/ui/ui_*.c")
 list(APPEND ACE_UI ${ACE_WM_CLIENT})
+# The terminal emulator library (<vterm.h>: vterm_new(), vterm_input_write()...),
+# libvterm unchanged: a program that parses escape sequences adds it to its SOURCES.
+file(GLOB ACE_VTERM "${ACE_SDK}/vterm/src/*.c")
 # -Bsymbolic: a program's calls to its own global functions are bound when
 # it is linked, not looked up by name on the board (where the kernel's
 # symbols would come first). -u: keep rodata_align.c's constant even when a

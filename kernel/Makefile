@@ -126,6 +126,8 @@ HOST_BUILD   = build/host
 # The widget library's sources for its host tests (sdk/ui/test/).
 UI_HOST_SRC  = $(filter-out %/ui_backend_wm.c,$(wildcard ../sdk/ui/ui_*.c))
 HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
+# libvterm (sdk/vterm/, upstream unchanged) warns under -Wall -Wextra; its sources get no warnings.
+VTERM_HOST_CFLAGS = -std=c99 -g -w -I ../sdk/vterm/include
 
 test:
 	mkdir -p $(HOST_BUILD)
@@ -270,6 +272,14 @@ test:
 	        -o $(HOST_BUILD)/$$t ../sdk/ui/test/$$t.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
 	        ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c && $(HOST_BUILD)/$$t || exit 1; \
 	done
+	mkdir -p $(HOST_BUILD)/vterm
+	for f in $(wildcard ../sdk/vterm/src/*.c); do \
+	    cc $(VTERM_HOST_CFLAGS) -c -o $(HOST_BUILD)/vterm/$$(basename $$f .c).o $$f || exit 1; \
+	done
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../sdk/vterm/include -o $(HOST_BUILD)/test_vterm \
+	    ../sdk/vterm/test/test_vterm.c $(HOST_BUILD)/vterm/*.o
+	$(HOST_BUILD)/test_vterm
+	cc $(HOST_CFLAGS) -std=gnu11 -I ../sdk/vterm/include -I ../sdk/include -fsyntax-only ../programs/tests/vtdump/vtdump.c
 	@$(MAKE) --no-print-directory test-sdk
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make

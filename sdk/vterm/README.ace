@@ -1,0 +1,15 @@
+libvterm 0.3.3 (Paul Evans, MIT; see LICENSE)
+https://www.leonerd.org.uk/code/libvterm/libvterm-0.3.3.tar.gz
+Vendored 2026-12-08 (task 15.1); 0.3.3 was the newest release then.
+
+Upstream files unchanged: LICENSE, include/*.h, src/*.c, src/*.h, src/*.inc,
+src/encoding/*.inc. Left out: Makefile, t/ (Perl test suite), bin/, doc/,
+the .tbl/.pl generators. To update, re-copy the same list from a new release.
+Our host tests: test/test_vterm.c (the only file here that is ours).
+
+The library allocates with the program's malloc, so a terminal lives in PSRAM
+and is freed with the process. Measured on the board (vtdump -m, which counts
+the program's code too): 1x1 44 KB, 25x80 192 KB (+147 KB), 50x160 627 KB
+(+583 KB): about 75 bytes a cell for both screens (main and alternate).
+
+Upstream warns under -Wall -Wextra: programs that link it build with -w.

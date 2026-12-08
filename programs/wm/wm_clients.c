@@ -400,7 +400,7 @@ static uint8_t list_flags(const win_t *w)
                      | (w->motion ? WM_LIST_MOTION : 0) | (w->menu != NULL ? WM_LIST_MENUS : 0)
                      | (w->state == WM_STATE_MINIMIZED ? WM_LIST_MINIMIZED : 0)
                      | (w->state == WM_STATE_MAXIMIZED ? WM_LIST_MAXIMIZED : 0)
-                     | (w->fixed ? WM_LIST_FIXED : 0));
+                     | (w->fixed ? WM_LIST_FIXED : 0) | (w->modal ? WM_LIST_MODAL : 0));
 }
 
 static void list(client_t *c, uint16_t req)
@@ -426,7 +426,7 @@ static void list(client_t *c, uint16_t req)
             continue;
         wm_msg m = { .type = WM_LIST_WINDOW, .id = w->id,
                      .list_window = { .owner = (uint32_t)w->owner->pid, .r = win_client(w),
-                                      .flags = list_flags(w) } };
+                                      .flags = list_flags(w), .owner_window = w->owner_id } };
         // The title cut to fit, at a character's start.
         size_t len = strlen(w->title);
         if (len > WM_LIST_TITLE_MAX) {
@@ -478,6 +478,8 @@ static void menu_popup(client_t *c, const wm_msg *m)
     wm_menu *menu = NULL;
     int r = w->state == WM_STATE_MINIMIZED
                 ? (snprintf(why, sizeof why, "minimized"), -EINVAL)
+            : win_blocked(w)   // a dialog over it: the menu couldn't be used
+                ? (snprintf(why, sizeof why, "blocked by a modal dialog"), -EINVAL)
                 : wm_menu_popup_parse(m->menu_popup.items, m->menu_popup.len,
                                       m->menu_popup.count, &menu, why, sizeof why);
     if (r == -ENOMEM)
@@ -533,7 +535,8 @@ static void handle(client_t *c, const wm_msg *m)
     case WM_WINDOW_STATE:
         if ((w = own_window(c, m)) == NULL)
             break;
-        if (w->popup || m->state > WM_STATE_MAXIMIZED
+        // An owned dialog's state follows its owner's.
+        if (w->popup || w->owner_id != 0 || m->state > WM_STATE_MAXIMIZED
             || (m->state == WM_STATE_MAXIMIZED && w->fixed))
             error(c, EINVAL, m->type, m->id);
         else

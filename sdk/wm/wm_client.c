@@ -228,6 +228,8 @@ static void list_item(const wm_msg *m)
                 .minimized = (m->list_window.flags & WM_LIST_MINIMIZED) != 0,
                 .maximized = (m->list_window.flags & WM_LIST_MAXIMIZED) != 0,
                 .fixed = (m->list_window.flags & WM_LIST_FIXED) != 0,
+                .modal = (m->list_window.flags & WM_LIST_MODAL) != 0,
+                .owner_window = m->list_window.owner_window,
             };
             strcpy(w->title, m->list_window.title);
         }
@@ -443,7 +445,8 @@ int wm_window_create(const wm_window_spec *spec)
     const char *title = spec->title != NULL ? spec->title : "";
     bool auto_place = spec->x == WM_PLACE_AUTO && spec->y == WM_PLACE_AUTO;
     if (strlen(title) > WM_TITLE_MAX || spec->w < 0 || spec->h < 0 || spec->w > 65535
-        || spec->h > 65535 || (spec->w == 0) != (spec->h == 0)
+        || spec->h > 65535 || (spec->w == 0) != (spec->h == 0) || spec->owner < 0
+        || spec->owner > 65535
         || (!auto_place && (spec->x < -32767 || spec->x > 32767 || spec->y < -32767
                             || spec->y > 32767)))
         return fail(EINVAL);
@@ -453,7 +456,9 @@ int wm_window_create(const wm_window_spec *spec)
                              .background = spec->background,
                              .flags = (uint8_t)((spec->motion ? WM_WINDOW_MOTION : 0)
                                                 | (spec->popup ? WM_WINDOW_POPUP : 0)
-                                                | (spec->fixed ? WM_WINDOW_FIXED : 0)) } };
+                                                | (spec->fixed ? WM_WINDOW_FIXED : 0)
+                                                | (spec->modal ? WM_WINDOW_MODAL : 0)),
+                             .owner = (uint16_t)spec->owner } };
     strcpy(m.create.title, title);
     return request(&m);
 }

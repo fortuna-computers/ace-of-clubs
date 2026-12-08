@@ -109,7 +109,8 @@ static void close_box(void)
 bool switcher_key(const FcEvent *ev)
 {
     const wm_mru *m = wins_mru();
-    switch (wm_switch_key(&sw, ev, m->ids, m->n, wm_focus)) {
+    win_t *f = wm_focus != 0 ? win_find(wm_focus) : NULL;   // a dialog: its root is listed
+    switch (wm_switch_key(&sw, ev, m->ids, m->n, f != NULL ? win_root(f)->id : wm_focus)) {
     case WM_SWITCH_PASS:
         return false;
     case WM_SWITCH_TAKEN:

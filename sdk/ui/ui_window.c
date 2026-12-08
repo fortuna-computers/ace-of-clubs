@@ -42,8 +42,11 @@ static int window_proc(ui_widget *w, int msg, void *arg)
         }
         if ((k->hid == HID_ENTER || k->hid == HID_KP_ENTER) && k->mods == 0)
             return default_key(w->win->def, k);
-        if (k->hid == HID_ESC && k->mods == 0)
+        if (k->hid == HID_ESC && k->mods == 0) {
+            if (w->win->cancel == NULL && w->win->dialog && !w->win->ended)
+                return ui_dialog_end(w, UI_ID_CANCEL) == 0;
             return default_key(w->win->cancel, k);
+        }
         return 0;
     }
     }
@@ -52,36 +55,41 @@ static int window_proc(ui_widget *w, int msg, void *arg)
 
 ui_window *ui_window_new(const char *title, int w, int h, unsigned flags)
 {
+    return ui__window_new("ui_window_new", title, w, h, flags, 0, false);
+}
+
+ui_window *ui__window_new(const char *fn, const char *title, int w, int h, unsigned flags,
+                          int owner, bool modal)
+{
     if (!ui_g.connected) {
-        ui__fail("ui_window_new", ENOTCONN, "ui_init has not been called");
+        ui__fail(fn, ENOTCONN, "ui_init has not been called");
         return NULL;
     }
     if (w <= 0 || h <= 0 || w > 32767 || h > 32767) {
-        ui__fail("ui_window_new", EINVAL, "size %dx%d", w, h);
+        ui__fail(fn, EINVAL, "size %dx%d", w, h);
         return NULL;
     }
     if (flags & ~(unsigned)UI_RESIZABLE) {
-        ui__fail("ui_window_new", EINVAL, "unknown flags 0x%x", flags);
+        ui__fail(fn, EINVAL, "unknown flags 0x%x", flags);
         return NULL;
     }
     if (title == NULL)
         title = "";
     if (strlen(title) > WM_TITLE_MAX) {
-        ui__fail("ui_window_new", EINVAL, "title longer than %d bytes", WM_TITLE_MAX);
+        ui__fail(fn, EINVAL, "title longer than %d bytes", WM_TITLE_MAX);
         return NULL;
     }
     int id = uib_window_create(title, w, h, (uint8_t)ui_color(UI_COLOR_FACE),
-                               !(flags & UI_RESIZABLE));
+                               !(flags & UI_RESIZABLE), owner, modal);
     if (id < 0) {
         int err = errno;
-        ui__fail("ui_window_new", err, "the WM refused \"%s\" %dx%d: %s", title, w, h,
-                 strerror(err));
+        ui__fail(fn, err, "the WM refused \"%s\" %dx%d: %s", title, w, h, strerror(err));
         return NULL;
     }
     ui_widget *root = ui__window_make(id, w, h);
     if (root == NULL) {
         uib_window_destroy(id);
-        ui__fail("ui_window_new", ENOMEM, "out of memory");
+        ui__fail(fn, ENOMEM, "out of memory");
     }
     return root;
 }
@@ -277,6 +285,7 @@ void ui__window_event(const wm_event *ev)
         keyboard(root, ev->focus_in);
         break;
     case WM_EV_CLOSE_REQUESTED:
+        // No callback: destroyed (a dialog: ended with UI_ID_CANCEL).
         if (ui_emit(root, UI_CLOSE, NULL) == 0)
             ui_widget_destroy(root);
         break;

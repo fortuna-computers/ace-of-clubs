@@ -1,4 +1,4 @@
-// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9): the messages GUI programs
+// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9, 9.2.12): the messages GUI programs
 // (clients) and the window manager (programs/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 5
+#define WM_PROTO_VERSION 6
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -41,6 +41,7 @@
 #define WM_WINDOW_MOTION 0x01          // mouse-motion events
 #define WM_WINDOW_POPUP 0x02           // a popup: no frame, above normal windows
 #define WM_WINDOW_FIXED 0x04           // no resizing, no maximize (dialogs)
+#define WM_WINDOW_MODAL 0x08           // a modal dialog: blocks its owner (task 9.2.12)
 
 // LIST_WINDOW flags.
 #define WM_LIST_POPUP 0x01
@@ -50,6 +51,7 @@
 #define WM_LIST_MINIMIZED 0x10
 #define WM_LIST_MAXIMIZED 0x20
 #define WM_LIST_FIXED 0x40
+#define WM_LIST_MODAL 0x80
 
 // Window states (WINDOW_STATE, STATE; task 9.1.3).
 #define WM_STATE_NORMAL 0
@@ -164,7 +166,8 @@ typedef struct {
         struct {
             wm_rect r;   // client part; x = y = WM_PLACE_AUTO: placed; w = h = 0: default size
             uint8_t background, flags;
-            char title[WM_TITLE_MAX + 1];
+            char title[WM_TITLE_MAX + 1];   // NUL-ended in the message, owner after it
+            uint16_t owner;  // the window a modal dialog blocks; 0: none
         } create;
         wm_rect configure;   // client part
         char title[WM_TITLE_MAX + 1];      // WINDOW_TITLE
@@ -211,7 +214,8 @@ typedef struct {
             uint32_t owner;
             wm_rect r;           // client part on screen
             uint8_t flags;       // WM_LIST_*
-            char title[WM_LIST_TITLE_MAX + 1];
+            char title[WM_LIST_TITLE_MAX + 1];   // NUL-ended in the message, owner_window after it
+            uint16_t owner_window;   // a dialog's owner (WINDOW_CREATE's owner); 0: none
         } list_window;
     };
 } wm_msg;

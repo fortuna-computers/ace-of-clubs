@@ -108,6 +108,40 @@ int ui_window_set_cancel(ui_window *win, ui_widget *w);
 // The current default widget (NULL: none, or not a window).
 ui_widget *ui_window_default(ui_window *win);
 
+// ---- Dialogs (task 9.2.12a) -------------------------------------------------
+// A dialog is a window the WM keeps modal over its owner: the owner gets
+// no input while the dialog is open (the program's other windows do), and
+// its close box and the user's clicks bring the dialog up. Destroying the
+// owner (or ui_exit) ends its dialogs first, newest first, with -1 and
+// ECANCELED; the WM going ends them with -1 and ECONNRESET.
+
+// Results of dialogs (UI_DIALOG_DONE's int, ui_dialog_run's return).
+enum { UI_ID_OK = 1, UI_ID_CANCEL, UI_ID_YES, UI_ID_NO };
+
+// A modal window over owner (a window, maybe a dialog; NULL: no owner,
+// centered on the screen, blocks nothing), client part w x h (both > 0),
+// placed by the WM (centered over the owner); flags as ui_window_new. Fill
+// it with widgets like any window. Its close box, and Esc when no cancel
+// widget is set, end it with UI_ID_CANCEL (a UI_CLOSE callback replaces
+// the close box's). NULL and errno (EINVAL: a bad size, an owner that is
+// not a window).
+ui_window *ui_dialog_new(ui_window *owner, const char *title, int w, int h, unsigned flags);
+// Close it with result (>= 0): UI_DIALOG_DONE (arg int *) on the dialog,
+// then it is destroyed (its widgets are freed after the dispatch, like
+// ui_widget_destroy; the window goes from the screen at once). 0, or -1
+// and errno (EINVAL: not a dialog, already ended, result < 0).
+// ui_widget_destroy on a dialog that hasn't ended = ui_dialog_end(dlg,
+// UI_ID_CANCEL).
+int ui_dialog_end(ui_window *dlg, int result);
+// Run a nested loop (timers, fd watches and the other windows go on) until
+// dlg ends: its result, or -1 and errno (ECANCELED: its owner was
+// destroyed or ui_quit ran; ECONNRESET: the WM is gone; EINVAL: not a
+// dialog, or one that ended). UI_DIALOG_DONE still fires first. Nested
+// runs return in order: one whose dialog ended while an inner run goes on
+// returns its result when the inner one has returned. ui_quit ends every
+// running dialog with ECANCELED, and stays set for the outer ui_run.
+int ui_dialog_run(ui_window *dlg);
+
 // ---- Widgets ---------------------------------------------------------------
 
 typedef int (*ui_proc)(ui_widget *w, int msg, void *arg);
@@ -177,6 +211,7 @@ enum {
     UI_LOST,          // window: the card's images and fonts are gone (kshell): upload yours again
     UI_MENU_CLOSED,   // any widget: its popup menu closed, after its UI_MENU if picked (arg NULL)
     UI_CONTEXT,       // any widget: its context menu is asked for (arg: ui_context *)
+    UI_DIALOG_DONE,   // dialog: it ended (arg: int *, the result; -1 when aborted, errno set)
     UI_EVENT_WIDGET = 100,
     UI_CLICKED = UI_EVENT_WIDGET,   // button: pressed and released over it (arg NULL)
     UI_CHANGED,       // a widget's state or contents changed by the user

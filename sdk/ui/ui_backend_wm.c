@@ -19,11 +19,12 @@ int uib_fd(void)
     return wm_fd();
 }
 
-int uib_window_create(const char *title, int w, int h, uint8_t background, bool fixed)
+int uib_window_create(const char *title, int w, int h, uint8_t background, bool fixed,
+                      int owner, bool modal)
 {
     wm_window_spec spec = { .x = WM_PLACE_AUTO, .y = WM_PLACE_AUTO, .w = w, .h = h,
                             .background = background, .motion = true, .fixed = fixed,
-                            .title = title };
+                            .title = title, .modal = modal, .owner = owner };
     return wm_window_create(&spec);
 }
 

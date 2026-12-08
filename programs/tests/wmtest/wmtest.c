@@ -888,6 +888,101 @@ static void test_states(void)
     CHECK(wm_sync() == 0);
 }
 
+// listed(win) has the focus within a second (the WM moves it on from a
+// blocked window by the card's events, after a sync's echo).
+static bool focused_soon(int win)
+{
+    for (long end = now_ms() + 1000; now_ms() < end; sleep_ms(50)) {
+        if (wm_sync() == 0 && list() && listed(win) != NULL && listed(win)->focused)
+            return true;
+    }
+    return false;
+}
+
+static int modal_window(int owner, bool modal, bool popup, int w, int h)
+{
+    wm_window_spec s = { .x = WM_PLACE_AUTO, .y = WM_PLACE_AUTO, .w = w, .h = h,
+                         .modal = modal, .popup = popup, .owner = owner, .fixed = true,
+                         .title = "dialog" };
+    return wm_window_create(&s);
+}
+
+// Modal dialogs (task 9.2.12a): placement over the owner, focus, the list,
+// refusals, the owner's states and destroy.
+static void test_modal(void)
+{
+    const wm_info *s = wm_screen();
+    wm_event ev;
+    int a = window("owner", 100, 100, 300, 200, false);
+    CHECK(a > 0 && event_for(WM_EV_FOCUS, a, 1000, &ev) && ev.focus_in);
+
+    // Centered over the owner's frame; the focus goes to it, not the owner.
+    int d = modal_window(a, true, false, 100, 50);
+    CHECK(d > 0 && event_for(WM_EV_GEOMETRY, d, 1000, &ev));
+    int ox = 100 - FRAME_LEFT, oy = 100 - FRAME_TOP;
+    int ow = 300 + FRAME_LEFT + FRAME_RIGHT, oh = 200 + FRAME_TOP + FRAME_BOTTOM;
+    int dw = 100 + FRAME_LEFT + FRAME_RIGHT, dh = 50 + FRAME_TOP + FRAME_BOTTOM;
+    CHECK(ev.geometry.x == ox + (ow - dw) / 2 + FRAME_LEFT
+          && ev.geometry.y == oy + (oh - dh) / 2 + FRAME_TOP);
+    CHECK(event_for(WM_EV_FOCUS, d, 1000, &ev) && ev.focus_in);
+    CHECK(focused_soon(d) && !listed(a)->focused);
+    CHECK(!event_for(WM_EV_FOCUS, a, 300, &ev));   // the owner never told it has it
+    CHECK(list() && listed(d) != NULL && listed(d)->modal && listed(d)->owner_window == a);
+    char owned[32];
+    snprintf(owned, sizeof owned, ", modal, owner %d", a);
+    CHECK(listed_with(d, owned));
+
+    // Refused: an owner without modal, a popup owner, modal with popup,
+    // another client's owner; WINDOW_STATE on the dialog; a popup menu on
+    // the blocked owner.
+    errno = 0;
+    CHECK(modal_window(a, false, false, 50, 30) < 0 && errno == EINVAL);
+    int pop = window(NULL, 10, 100, 50, 30, true);
+    errno = 0;
+    CHECK(pop > 0 && modal_window(pop, true, false, 50, 30) < 0 && errno == EINVAL);
+    errno = 0;
+    CHECK(modal_window(0, true, true, 50, 30) < 0 && errno == EINVAL);
+    CHECK(wm_window_destroy(pop) == 0);
+    int pid = spawn_self("hold", "0");
+    CHECK(pid > 0 && wait_client(pid, 2));
+    wm_window_info *other = window_of(pid);
+    CHECK(other != NULL);
+    if (other != NULL) {
+        errno = 0;
+        CHECK(modal_window(other->id, true, false, 50, 30) < 0 && errno == EPERM);
+    }
+    CHECK(kill(pid, SIGTERM) == 0);
+    wait_code(pid);
+    CHECK(wait_client_gone(pid));
+    CHECK(wm_window_state((uint16_t)d, WM_STATE_MINIMIZED) == 0);
+    CHECK(error_event(EINVAL, WM_WINDOW_STATE, d, 1000));
+    wm_menu_item item = { 0, 0, 1, 0, 0, "Item" };
+    CHECK(wm_menu_popup((uint16_t)a, 5, 5, &item, 1) == 0);
+    CHECK(error_event(EINVAL, WM_MENU_POPUP, a, 1000));
+
+    // The owner minimized: the dialog with it; restored: both, the dialog focused.
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_MINIMIZED) == 0);
+    CHECK(state_event(a, WM_STATE_MINIMIZED, 1000) && state_event(d, WM_STATE_MINIMIZED, 1000));
+    CHECK(wm_sync() == 0 && list() && listed(a) != NULL && listed(a)->minimized
+          && listed(d) != NULL && listed(d)->minimized);
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_NORMAL) == 0);
+    CHECK(state_event(a, WM_STATE_NORMAL, 1000) && state_event(d, WM_STATE_NORMAL, 1000));
+    CHECK(focused_soon(d) && !listed(a)->minimized && !listed(d)->minimized);
+    CHECK(!listed(a)->focused);
+
+    // No owner: centered on the work area (below the bar), blocks nothing.
+    int f = modal_window(0, true, false, 100, 50);
+    CHECK(f > 0 && event_for(WM_EV_GEOMETRY, f, 1000, &ev));
+    CHECK(s != NULL && ev.geometry.x == (s->width - dw) / 2 + FRAME_LEFT
+          && ev.geometry.y == BAR_H + (s->height - BAR_H - dh) / 2 + FRAME_TOP);
+    CHECK(wm_window_destroy(f) == 0);
+
+    // Destroying the owner destroys its dialog.
+    CHECK(wm_window_destroy(a) == 0 && wm_sync() == 0 && list());
+    CHECK(listed(a) == NULL && listed(d) == NULL);
+    CHECK(!event_for(WM_EV_ERROR, 0, 300, &ev));
+}
+
 // `wm reload` rereads the theme: a bad value is logged, a good one isn't.
 static void test_theme(void)
 {
@@ -1003,6 +1098,7 @@ int main(int argc, char **argv)
     test_popup_menus();
     test_bar_strip();
     test_states();
+    test_modal();
     test_theme();
     test_old_version();
     test_window_budget();

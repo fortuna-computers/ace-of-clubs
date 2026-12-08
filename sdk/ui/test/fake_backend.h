@@ -3,7 +3,8 @@
 // in a log, decodes draw batches, and lets a test inject events and move
 // the clock.
 //
-// Log lines: "create 1 200x100 bg15 fixed \"title\"", "destroy 1",
+// Log lines: "create 1 200x100 bg15 fixed \"title\"" (a dialog: "... fixed
+// owner 1 modal \"title\""), "destroy 1",
 // "title 1 \"x\"", "popup 2 10,20 100x50 bg15", "menu 1 3", "menu popup 1 10,20 3",
 // "batch 1" (then its commands:
 // "clip 10,10 40x20", "rect 0,0 40x20 c15 fill", "line 0,0 39,0 c5", "circle 5,5 r3 c2 fill",

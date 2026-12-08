@@ -26,8 +26,8 @@ the library, the protocol under it, and the rules both follow.
   window 3: client 12, 100,50 300x200, focused, menus "Editor"
   ```
 
-  A window's line also says `popup`, `motion`, `minimized`, `maximized`
-  and `fixed` when they apply.
+  A window's line also says `popup`, `motion`, `minimized`, `maximized`,
+  `fixed`, `modal` and `owner N` (a dialog's owner window) when they apply.
 
 - `wm reload` makes the running WM reread its theme (below) and redraw
   everything. Both exit 1, with a message on stderr, when no WM runs.
@@ -92,9 +92,9 @@ library is not thread-safe.
 | `wm_disconnect()` | Close; the WM destroys the program's windows and frees its slots. Exiting does the same. |
 | `wm_fd()` | The queue events arrive on, for `poll()`: `POLLIN` an event (or a reply) waits; `POLLHUP` the WM is gone. |
 | `wm_screen()` | Screen width, height and the maximum windows (root included): the card's, less the 4 the WM keeps for its bar, menus and dialog. |
-| `wm_window_create(&spec)` | A window: its id, or `EINVAL` (a bad spec), `ENOSPC` (the card's table is full). |
+| `wm_window_create(&spec)` | A window: its id, or `EINVAL` (a bad spec; for a dialog: an owner without `modal`, an unknown or popup owner, `modal` with `popup`), `EPERM` (another program's owner), `ENOSPC` (the card's table is full). |
 | `wm_window_destroy(win)`, `wm_window_configure(win, x, y, w, h)`, `wm_window_title(win, s)`, `wm_window_motion(win, on)` | Asynchronous: a failure comes back as an `WM_EV_ERROR` event. |
-| `wm_window_state(win, state)` | Minimize (`WM_STATE_MINIMIZED`), maximize (`WM_STATE_MAXIMIZED`) or restore (`WM_STATE_NORMAL`) the program's own normal window. Asynchronous: `WM_EV_STATE` follows the change; `EINVAL` (a popup, an unknown state, maximized for a fixed window) and `EPERM` come as `WM_EV_ERROR`. |
+| `wm_window_state(win, state)` | Minimize (`WM_STATE_MINIMIZED`), maximize (`WM_STATE_MAXIMIZED`) or restore (`WM_STATE_NORMAL`) the program's own normal window. Asynchronous: `WM_EV_STATE` follows the change; `EINVAL` (a popup, an owned dialog, an unknown state, maximized for a fixed window) and `EPERM` come as `WM_EV_ERROR`. |
 | `wm_draw(win, bytes, n)` | Whole `fc_*` commands for the window's client part, up to 256 KB (`EMSGSIZE` above). |
 | `wm_image_alloc()`, `wm_font_alloc()` | A slot of the program's own (images 0–1023, fonts 8–15), or `ENOSPC`. |
 | `wm_image_free(slot)`, `wm_font_free(slot)` | Asynchronous; the card's copy is deleted. |
@@ -111,7 +111,10 @@ library is not thread-safe.
 both 0 for a default size, one of them alone is `EINVAL`), `background` (the
 color the card fills exposed areas with; `FC_BACKGROUND_NONE` for none),
 `motion` (mouse-motion events), `popup`, `fixed` (no resizing, no
-maximize: dialogs), `title` (up to 63 bytes of UTF-8).
+maximize: dialogs), `title` (up to 63 bytes of UTF-8), `modal` and `owner`
+(a modal dialog and the program's window it blocks, 0 for none: "Modal
+windows" below). Fields left out of a designated initializer are 0: a
+normal window.
 
 ### Events (`wm_event`)
 
@@ -313,6 +316,51 @@ program with `wm_window_state`. Each change sends `WM_EV_STATE`.
   nothing for a click on a move zone), keyboard shortcuts for minimize,
   maximize or close.
 
+### Modal windows
+
+A window created with `modal` and an `owner` (one of the program's own
+normal windows, maybe a dialog itself) is a **dialog** that blocks its
+owner until it is destroyed (task 9.2.12a). Only the owner is blocked: the
+program's other windows keep working. A window is *blocked* while it owns a
+dialog; the windows it owns, directly or through its dialogs, are its
+*chain*, and the last dialog of the chain (the newest, when one window owns
+several) is its *top*.
+
+- **Placement.** With `WM_PLACE_AUTO` and a size, the dialog's frame is
+  centered over its owner's frame (`modal` with no owner: over the screen
+  below the bar), then moved inside the screen below the bar. When the
+  owner moves later, the dialog stays where it is.
+- **Frame.** An owned dialog has the move and close boxes only (no
+  minimize, maximize or resize), whatever `fixed` says.
+- **Owner minimized** when the dialog is created: the WM restores it first.
+  The program's popups get `WM_EV_POPUP_OUTSIDE`, an open popup menu on the
+  owner closes (`WM_EV_MENU_POPUP_DONE`, not picked), and a pointer grab on
+  the owner ends.
+- **Focus.** The dialog gets the focus. Whenever the focus lands on a
+  blocked window (a click, its title bar dragged, the WM's own pick), it
+  goes on to the window's top, raised. The owner is never told it has the
+  focus.
+- **Mouse and keys.** The owner's client part gets no mouse or key events.
+  Its close box does nothing but bring the top up; its minimize and
+  maximize boxes work.
+- **States.** Minimizing the owner minimizes its chain; restoring it
+  restores the chain and focuses its top. Maximizing or restoring the owner
+  between normal and maximized leaves its dialogs where they are. A
+  dialog's own state follows its owner's: `wm_window_state` on it is
+  refused (`EINVAL`).
+- **Alt+Tab and the Windows menu** leave owned dialogs out; picking a
+  blocked window brings up its top.
+- **Menus.** `wm_menu_set` on a blocked owner still works (the bar shows
+  the focused dialog's menus meanwhile); `wm_menu_popup` on it is refused
+  (`EINVAL`).
+- **Destroy.** Destroying a window destroys its chain first, without
+  events. A program that disconnects loses all its windows, as always.
+- `modal` with no owner: placed like a dialog (over the screen) and
+  otherwise a normal window: it blocks nothing.
+- Not yet (provisional): owned windows that aren't modal (tool palettes;
+  refused now), application-modal dialogs (blocking all of a program's
+  windows), a cue (flash, beep) when the user clicks a blocked owner.
+
 ## How it behaves
 
 - **Drawing.** A `wm_draw` is a *batch*: the WM puts it together and
@@ -365,7 +413,8 @@ program with `wm_window_state`. Each change sends `WM_EV_STATE`.
 
 The library speaks it; a program in another language (Lua's `string.pack`)
 can too. Every message is a type byte, then fixed little-endian fields; text
-and data run to the message's end. The layouts are in `sdk/wm/wm_proto.h`
+and data run to the message's end (except where a table says NUL-ended:
+a field follows the text). The layouts are in `sdk/wm/wm_proto.h`
 (`wm_pack`, `wm_unpack`).
 
 **Connection.** The WM holds the queue `/wm`. A client creates
@@ -384,7 +433,7 @@ On `/wm`:
 |---|---|---|
 | 0x01 | HELLO | version (u8), pid (u32) |
 
-The protocol is version 5 (popup menus, task 9.2.9); a client of
+The protocol is version 6 (modal windows, task 9.2.12a); a client of
 another version gets `EPROTO`.
 
 Client to WM, on `.out` (`req`: u16, chosen by the client and echoed in the
@@ -392,7 +441,7 @@ REPLY):
 
 | Type | Message | Fields | Answer |
 |---|---|---|---|
-| 0x10 | WINDOW_CREATE | req, x, y (i16), w, h (u16), background (u8), flags (u8: bit 0 motion, bit 1 popup, bit 2 fixed), title | REPLY: window id |
+| 0x10 | WINDOW_CREATE | req, x, y (i16), w, h (u16), background (u8), flags (u8: bit 0 motion, bit 1 popup, bit 2 fixed, bit 3 modal), title (NUL-ended), owner (u16; 0 none) | REPLY: window id |
 | 0x11 | WINDOW_DESTROY | window (u16) | |
 | 0x12 | WINDOW_CONFIGURE | window, x, y, w, h (client part) | GEOMETRY if it changed |
 | 0x13 | WINDOW_TITLE | window, title | |
@@ -424,7 +473,7 @@ WM to client, on `.in`:
 | 0x94 | LOST | |
 | 0x95 | POPUP_OUTSIDE | popup window |
 | 0x96 | LIST_CLIENT | pid (u32), windows (u8), image slots (u16), font slots (u8), `.in` fill (u8), merged motions (u32), dropped messages (u32) |
-| 0x97 | LIST_WINDOW | window, owner pid (u32), x, y, w, h, flags (u8: bit 0 popup, bit 1 focused, bit 2 motion, bit 3 menus, bit 4 minimized, bit 5 maximized, bit 6 fixed), title (up to 40 bytes) |
+| 0x97 | LIST_WINDOW | window, owner pid (u32), x, y, w, h, flags (u8: bit 0 popup, bit 1 focused, bit 2 motion, bit 3 menus, bit 4 minimized, bit 5 maximized, bit 6 fixed, bit 7 modal), title (up to 40 bytes, NUL-ended), owner window (u16; 0 none) |
 | 0x98 | MENU | window, id (u16): the item picked |
 | 0x99 | STATE | window, state (u8): after the change, after any GEOMETRY it caused |
 | 0x9C | MENU_POPUP_DONE | window, picked (u8: 0/1), id (u16: the item, when picked) |

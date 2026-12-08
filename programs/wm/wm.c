@@ -269,6 +269,13 @@ static client_t *owner_of(uint16_t window)
     return w != NULL ? w->owner : NULL;
 }
 
+// A window that owns a modal dialog: no keys or mouse for its client part.
+static bool blocked(uint16_t window)
+{
+    win_t *w = window != 0 ? win_find(window) : NULL;
+    return w != NULL && win_blocked(w);
+}
+
 static void keyboard(const FcEvent *ev)
 {
     switch (wm_keys_filter(&keys, ev)) {
@@ -304,6 +311,8 @@ static void keyboard(const FcEvent *ev)
             dialog_key(ev);
             break;
         }
+        if (blocked(ev->window))
+            break;   // before the focus moved on to its dialog
         cli_card_event(owner_of(ev->window), ev);
         break;
     }
@@ -343,7 +352,7 @@ static void route(const FcEvent *ev)
             wins_motion_all(true);
         }
     }
-    if (r & WM_ROUTE_DELIVER) {
+    if ((r & WM_ROUTE_DELIVER) && !blocked(out.window)) {
         client_t *c = owner_of(out.window);
         if (out.type == FC_EV_MOUSE_MOTION)
             cli_motion(c, &out);
@@ -634,12 +643,17 @@ static int list(void)
         printf("client %d%s: %d windows, %d images, %d fonts, .in %d, merged %u, dropped %u\n",
                c[i].pid, c[i].self ? " (this wm list)" : "", c[i].windows, c[i].images,
                c[i].fonts, c[i].in_fill, c[i].merged, c[i].dropped);
-    for (int i = 0; i < nw && i < WM_WINDOWS_MAX; i++)
-        printf("window %d: client %d, %d,%d %ux%u%s%s%s%s%s%s%s \"%s\"\n", w[i].id, w[i].owner,
-               w[i].r.x, w[i].r.y, w[i].r.w, w[i].r.h, w[i].popup ? ", popup" : "",
+    for (int i = 0; i < nw && i < WM_WINDOWS_MAX; i++) {
+        char owner[24] = "";
+        if (w[i].owner_window != 0)
+            snprintf(owner, sizeof owner, ", owner %d", w[i].owner_window);
+        printf("window %d: client %d, %d,%d %ux%u%s%s%s%s%s%s%s%s%s \"%s\"\n", w[i].id,
+               w[i].owner, w[i].r.x, w[i].r.y, w[i].r.w, w[i].r.h, w[i].popup ? ", popup" : "",
                w[i].focused ? ", focused" : "", w[i].motion ? ", motion" : "",
                w[i].menus ? ", menus" : "", w[i].minimized ? ", minimized" : "",
-               w[i].maximized ? ", maximized" : "", w[i].fixed ? ", fixed" : "", w[i].title);
+               w[i].maximized ? ", maximized" : "", w[i].fixed ? ", fixed" : "",
+               w[i].modal ? ", modal" : "", owner, w[i].title);
+    }
     wm_disconnect();
     return 0;
 }

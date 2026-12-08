@@ -39,6 +39,8 @@ typedef struct {
     bool popup;            // a popup (menu, tooltip): no frame, above normal windows, never focused
     bool fixed;            // no resizing and no maximize (dialogs)
     const char *title;     // up to WM_TITLE_MAX bytes of UTF-8; NULL: none
+    bool modal;            // a modal dialog (task 9.2.12): blocks owner until it goes
+    int owner;             // the modal dialog's owner, one of this program's windows; 0: none
 } wm_window_spec;
 
 typedef enum {
@@ -100,6 +102,8 @@ typedef struct {
     bool popup, focused, motion;
     bool menus;              // it has menus (wm_menu_set)
     bool minimized, maximized, fixed;
+    bool modal;              // a modal dialog
+    int owner_window;        // the dialog's owner window; 0: none
     char title[WM_LIST_TITLE_MAX + 1];
 } wm_window_info;
 
@@ -122,6 +126,10 @@ const wm_info *wm_screen(void);
 
 // A new window: its id, or -1 and errno (EINVAL: a bad spec; ENOSPC: the
 // card's window table is full). GEOMETRY and then Exposes follow.
+// A modal dialog with an owner (doc/wm.md "Modal windows") blocks it: the
+// WM centers it over the owner and keeps the owner's focus and clicks for
+// it. EINVAL also for an owner without modal, a popup or unknown owner,
+// modal with popup; EPERM: another program's owner.
 int wm_window_create(const wm_window_spec *spec);
 int wm_window_destroy(int win);
 // Move or resize the client part (the WM decides; a GEOMETRY follows when

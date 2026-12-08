@@ -171,10 +171,15 @@ int uib_fd(void)
     return -1;
 }
 
-int uib_window_create(const char *title, int w, int h, uint8_t background, bool fixed)
+int uib_window_create(const char *title, int w, int h, uint8_t background, bool fixed,
+                      int owner, bool modal)
 {
     int id = ++next_window;
-    logf_("create %d %dx%d bg%u%s \"%s\"", id, w, h, background, fixed ? " fixed" : "", title);
+    char extra[32] = "";
+    if (owner != 0 || modal)
+        snprintf(extra, sizeof extra, " owner %d%s", owner, modal ? " modal" : "");
+    logf_("create %d %dx%d bg%u%s%s \"%s\"", id, w, h, background, fixed ? " fixed" : "", extra,
+          title);
     return id;
 }
 

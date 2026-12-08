@@ -19,6 +19,7 @@
 //   the WM's answers).
 // - ui_paint.c: dirty areas, the flush (one draw batch per window), the
 //   ui_draw_* helpers.
+// - ui_dialog.c: dialogs (modal windows): end, the nested run, aborts.
 // - ui_loop.c: ui_init/ui_exit, ui_run, ui_dispatch, fd watches, timers.
 // - ui_theme.c: the color table.
 // Only ui_backend.h talks to the WM.
@@ -57,6 +58,9 @@ typedef struct {
     int gx, gy;                // the client part's position on screen (last GEOMETRY)
     ui_widget *popup;          // this window's open popup (a root), NULL: none
     ui_widget *owner;          // for a popup: the widget that opened it
+    bool dialog;               // made by ui_dialog_new
+    bool ended;                // a dialog: ended (ui_dialog_end, or aborted)
+    ui_widget *dlg_owner;      // a dialog: the window it blocks; NULL: none
 } ui_win;
 
 struct ui_widget {
@@ -113,6 +117,9 @@ ui_rect ui__clip_rect(ui_widget *w);
 bool ui__in_subtree(ui_widget *w, ui_widget *top);
 // Free dying widgets (DESTROY first, children first); close dying windows.
 void ui__reap(void);
+// A dying window off the screen now, not at the reap (tell_wm false: the
+// WM is gone, just forget its id).
+void ui__window_close_now(ui_widget *root, bool tell_wm);
 // Mark root (a window) and its tree dying.
 void ui__destroy_tree(ui_widget *root);
 // Every widget of a window, in painter's order (parents before children).
@@ -148,6 +155,9 @@ size_t ui__utf8_next(const char *s, size_t i);
 size_t ui__utf8_prev(const char *s, size_t i);
 
 // ---- ui_window.c ----
+// ui_window_new's work, for a dialog too (owner: a WM window id, 0 none).
+ui_window *ui__window_new(const char *fn, const char *title, int w, int h, unsigned flags,
+                          int owner, bool modal);
 ui_widget *ui__window_by_id(int id);
 void ui__window_event(const wm_event *ev);
 int ui__live_windows(void);
@@ -158,6 +168,20 @@ ui_widget *ui__window_make(int id, int w, int h);
 // Send k as UI_MSG_DEFAULT_KEY to the window's default widget (what Enter
 // does): 1 when there was one to send it to, 0 when not.
 int ui__window_default_key(ui_widget *w, ui_key *k);
+
+// ---- ui_dialog.c (task 9.2.12a) ----
+// root (a window) is being destroyed: a dialog that hasn't ended ends with
+// UI_ID_CANCEL, and is destroyed by that (true: nothing more to do); any
+// other window's chain of dialogs ends with -1/ECANCELED, newest first.
+bool ui__dialog_destroying(ui_widget *root);
+// Every dialog that hasn't ended ends with -1 and err, newest first
+// (ui_exit: ECANCELED; the WM gone: ECONNRESET).
+void ui__dialogs_abort_all(int err);
+
+// ---- ui_loop.c ----
+// Wait until the WM's fd or a watched fd is ready or the next timer is due
+// (ui_run's and ui_dialog_run's wait). 0, or -1 and errno (logged as fn).
+int ui__loop_wait(const char *fn);
 
 // ---- ui_popup.c (floating windows owned by a widget; one per window) ----
 // Open a popup of w x h whose corner is at x, y from owner's corner. NULL

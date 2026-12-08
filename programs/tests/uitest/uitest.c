@@ -1,4 +1,4 @@
-// uitest: checks the widget library (sdk/ui, task 9.2.1) against the real
+// uitest: checks the widget library (sdk/ui, task 9.2.1 on) against the real
 // window manager: what the host tests (sdk/ui/test/) can't, since they use
 // a fake WM. Needs the graphics card, and no WM running: it starts /sys/wm
 // itself, with its log in uitest.log (sh has no 2>), and kills it at the
@@ -649,6 +649,54 @@ static void test_loop(void)
     close(p[1]);
 }
 
+// ---- Dialogs (task 9.2.12a) ------------------------------------------------------
+
+static void end_with_4(int id, void *user)
+{
+    (void)id;
+    ui_dialog_end(user, 4);
+}
+
+static void destroy_it(int id, void *user)
+{
+    (void)id;
+    ui_widget_destroy(user);
+}
+
+// A dialog over a window: centered on it by the WM, focused, owner set;
+// ui_dialog_run returns what a timer ends it with; the owner destroyed in
+// a run: ECANCELED.
+static void test_dialogs(void)
+{
+    ui_window *owner = ui_window_new("uitest owner", 300, 200, 0);
+    CHECK(owner != NULL);
+    pump(200);
+    ui_window *d = ui_dialog_new(owner, "uitest dialog", 120, 60, 0);
+    CHECK(d != NULL);
+    pump(300);
+    CHECK(wm_sync() == 0 && list());
+    wm_window_info *o = window_titled("uitest owner"), *w = window_titled("uitest dialog");
+    CHECK(o != NULL && w != NULL);
+    if (o != NULL && w != NULL) {
+        CHECK(w->modal && w->owner_window == o->id && w->focused && !o->focused);
+        // Same frame insets on both: the client parts share a center.
+        CHECK(abs(o->r.x + o->r.w / 2 - (w->r.x + w->r.w / 2)) <= 1
+              && abs(o->r.y + o->r.h / 2 - (w->r.y + w->r.h / 2)) <= 1);
+    }
+    ui_timer(100, false, end_with_4, d);
+    CHECK(ui_dialog_run(d) == 4);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
+
+    ui_window *d2 = ui_dialog_new(owner, "uitest dialog 2", 120, 60, 0);
+    CHECK(d2 != NULL);
+    ui_timer(100, false, destroy_it, owner);
+    errno = 0;
+    CHECK(ui_dialog_run(d2) == -1 && errno == ECANCELED);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 0);
+}
+
 static void destroy_win(int id, void *user)
 {
     (void)id;
@@ -706,6 +754,7 @@ int main(int argc, char **argv)
     test_areas();
     test_popup_menu();
     test_theme();
+    test_dialogs();
     test_loop();
     test_run_ends();
     test_killed();

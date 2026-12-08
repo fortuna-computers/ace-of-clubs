@@ -1,6 +1,7 @@
 // Window states' rules (task 9.1.3), apart from the WM's I/O: the
 // most-recently-used order of the normal windows, the Alt+Tab switcher's
-// keys, and the rectangles of maximize and restore. Plain C, host-tested
+// keys, the rectangles of maximize and restore, and modal dialogs' place
+// and chain (task 9.2.12a). Plain C, host-tested
 // (test/test_wm_states.c).
 #pragma once
 
@@ -80,3 +81,15 @@ wm_rect wm_work_area(int screen_w, int screen_h, int bar_h);
 // kept at or below the bar (a font change: the frame grows or shrinks
 // around the client part).
 wm_rect wm_reframe(wm_rect outer, FcInsets old, FcInsets now, int bar_h);
+
+// ---- Modal dialogs (task 9.2.12a) -----------------------------------------
+
+// Where a dialog's outer rectangle (w x h) goes: centered over the outer
+// rectangle over, then moved inside work (its right and bottom edges
+// first, so one bigger than work goes to work's top-left corner).
+wm_rect wm_center_over(wm_rect over, int w, int h, wm_rect work);
+
+// The top of id's chain: the newest dialog it owns (dialog_of; 0: none),
+// then that one's, and so on; id itself when it owns none. Stops after
+// WM_MRU_MAX steps (a cycle can't happen, but a bug must not hang the WM).
+uint16_t wm_modal_top(uint16_t id, uint16_t (*dialog_of)(void *ctx, uint16_t id), void *ctx);

@@ -15,8 +15,10 @@ int uib_connect(void);
 void uib_disconnect(void);
 int uib_fd(void);                       // -1: none to poll
 
-// A window placed by the WM: its id, or -1.
-int uib_window_create(const char *title, int w, int h, uint8_t background, bool fixed);
+// A window placed by the WM: its id, or -1. modal: a modal dialog (task
+// 9.2.12a) over owner (a WM window id; 0: none).
+int uib_window_create(const char *title, int w, int h, uint8_t background, bool fixed,
+                      int owner, bool modal);
 // A popup (no frame, above windows, never focused) with its client part at
 // x, y on screen: its id, or -1.
 int uib_popup_create(int x, int y, int w, int h, uint8_t background);

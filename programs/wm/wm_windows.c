@@ -19,6 +19,14 @@
 // minimized, the card has it off screen (it has no hide command), so it
 // isn't drawn and gets no mouse events, while the table keeps where it was.
 // The focus goes back to the most recently used visible window (wm_mru).
+//
+// Modal dialogs (task 9.2.12a; doc/wm.md "Modal windows"): a window with
+// an owner_id is a dialog that blocks its owner. The windows a window owns,
+// directly or through its dialogs, are its chain; the newest at the end is
+// its top. A blocked window never keeps the focus (it goes to its top), its
+// client part gets no mouse events, and its chain follows it when it is
+// minimized, restored or destroyed. Owned dialogs stay out of the MRU
+// order (so out of Alt+Tab), which lists their root window instead.
 #include "wm.h"
 
 #include <errno.h>
@@ -351,7 +359,8 @@ void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused, 
 
 static int frame_kind(const win_t *w)
 {
-    return w->state == WM_STATE_MAXIMIZED ? WM_FRAME_MAXIMIZED
+    return w->owner_id != 0 ? WM_FRAME_DIALOG
+         : w->state == WM_STATE_MAXIMIZED ? WM_FRAME_MAXIMIZED
          : w->fixed ? WM_FRAME_FIXED
          : WM_FRAME_NORMAL;
 }
@@ -412,6 +421,89 @@ void win_label(const win_t *w, char *buf, size_t size)
     snprintf(buf, size, min ? "[%s]" : "%s", name);
 }
 
+// ---- Modal dialogs --------------------------------------------------------------
+
+static uint32_t births;
+
+// The newest dialog id owns; 0: none.
+static uint16_t dialog_of(void *ctx, uint16_t id)
+{
+    (void)ctx;
+    const win_t *newest = NULL;
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {
+        const win_t *d = &wm_windows[i];
+        if (d->used && d->owner_id == id && (newest == NULL || d->born > newest->born))
+            newest = d;
+    }
+    return newest != NULL ? newest->id : 0;
+}
+
+bool win_blocked(const win_t *w)
+{
+    return dialog_of(NULL, w->id) != 0;
+}
+
+win_t *win_top(win_t *w)
+{
+    win_t *top = win_find(wm_modal_top(w->id, dialog_of, NULL));
+    return top != NULL ? top : w;
+}
+
+win_t *win_root(win_t *w)
+{
+    for (int steps = 0; steps < WM_WINDOWS_MAX && w->owner_id != 0; steps++) {
+        win_t *owner = win_find(w->owner_id);
+        if (owner == NULL)
+            break;
+        w = owner;
+    }
+    return w;
+}
+
+static wm_rect work_area(void);
+static void popups_outside(const client_t *owner);
+
+// WINDOW_CREATE's owner: 0 when it may own a dialog, or a negative errno.
+static int check_owner(const client_t *c, const wm_msg *m, win_t **owner)
+{
+    uint8_t flags = m->create.flags;
+    bool modal = (flags & WM_WINDOW_MODAL) != 0;
+    *owner = NULL;
+    if (modal && (flags & WM_WINDOW_POPUP)) {
+        wm_log("client %d: WINDOW_CREATE modal and popup", c->pid);
+        return -EINVAL;
+    }
+    if (m->create.owner == 0)
+        return 0;
+    win_t *o = win_find(m->create.owner);
+    const char *why = !modal ? "an owner without modal (reserved)"
+                    : o == NULL ? "an unknown owner"
+                    : o->popup ? "a popup owner"
+                    : NULL;
+    if (why == NULL && o->owner != c) {
+        wm_log("client %d: WINDOW_CREATE owner %u is another program's", c->pid, o->id);
+        return -EPERM;
+    }
+    if (why != NULL) {
+        wm_log("client %d: WINDOW_CREATE %s (%u)", c->pid, why, m->create.owner);
+        return -EINVAL;
+    }
+    *owner = o;
+    return 0;
+}
+
+// A dialog opens over owner: it is visible (a minimized owner is restored:
+// the user must see the question), its pointer grab ends, and its
+// program's popups and popup menu close.
+static void block_owner(win_t *owner)
+{
+    if (owner->state == WM_STATE_MINIMIZED)
+        win_set_state(owner, owner->unminimize);
+    wm_window_gone(owner->id);
+    pmenu_window_going(owner, false);
+    popups_outside(owner->owner);
+}
+
 // Keep the outer rectangle's top at or below the bar's bottom.
 static int16_t below_bar(int y)
 {
@@ -422,10 +514,16 @@ int win_create(client_t *owner, const wm_msg *m)
 {
     wm_rect r = m->create.r;
     bool popup = (m->create.flags & WM_WINDOW_POPUP) != 0;
+    bool modal = (m->create.flags & WM_WINDOW_MODAL) != 0;
     bool place = r.x == WM_PLACE_AUTO && r.y == WM_PLACE_AUTO;
     if ((r.w == 0) != (r.h == 0)
-        || (m->create.flags & ~(WM_WINDOW_MOTION | WM_WINDOW_POPUP | WM_WINDOW_FIXED)))
+        || (m->create.flags
+            & ~(WM_WINDOW_MOTION | WM_WINDOW_POPUP | WM_WINDOW_FIXED | WM_WINDOW_MODAL)))
         return -EINVAL;
+    win_t *dlg_owner;
+    int err = check_owner(owner, m, &dlg_owner);
+    if (err < 0)
+        return err;
     if (win_count(NULL) + 1 + WM_OWN_WINDOWS >= wm_screen_now.max_windows)
         return -ENOSPC;
     win_t *w = NULL;
@@ -444,18 +542,30 @@ int win_create(client_t *owner, const wm_msg *m)
     uint16_t id = win_new_id();
     if (id == 0)
         return -ENOSPC;
+    if (dlg_owner != NULL)
+        block_owner(dlg_owner);
+    int16_t left = (int16_t)(r.x - in.left);
     int16_t top = place ? FC_PLACE_AUTO : below_bar(r.y - in.top);
+    if (modal && place && r.w != 0) {   // centered over its owner, or the work area
+        wm_rect over = dlg_owner != NULL && dlg_owner->outer.w != 0 ? dlg_owner->outer
+                                                                    : work_area();
+        wm_rect at = wm_center_over(over, (int)ow, (int)oh, work_area());
+        left = at.x;
+        top = at.y;
+        place = false;
+    }
     *w = (win_t){ .used = true, .id = id, .owner = owner, .insets = in, .popup = popup,
                   .motion = (m->create.flags & WM_WINDOW_MOTION) != 0,
-                  .fixed = (m->create.flags & WM_WINDOW_FIXED) != 0, .pending = -1,
-                  .background = m->create.background, .stamp = ++stamps };
+                  .fixed = (m->create.flags & WM_WINDOW_FIXED) != 0, .modal = modal,
+                  .owner_id = dlg_owner != NULL ? dlg_owner->id : 0, .born = ++births,
+                  .pending = -1, .background = m->create.background, .stamp = ++stamps };
     strcpy(w->title, m->create.title);
     // Until the card says where (FC_EV_CONFIGURED), the geometry is unknown: w 0.
     if (!place && r.w != 0)
-        w->outer = (wm_rect){ (int16_t)(r.x - in.left), top, (uint16_t)ow, (uint16_t)oh };
+        w->outer = (wm_rect){ left, top, (uint16_t)ow, (uint16_t)oh };
 
     FcWindow fw = { .id = id,
-                    .x = place ? FC_PLACE_AUTO : (int16_t)(r.x - in.left),
+                    .x = place ? FC_PLACE_AUTO : left,
                     .y = top,
                     .w = (uint16_t)ow, .h = (uint16_t)oh, .background = m->create.background,
                     .flags = (uint8_t)((popup ? FC_WINDOW_POPUP : 0)
@@ -463,11 +573,11 @@ int win_create(client_t *owner, const wm_msg *m)
                     .insets = in };
     wm_cmd c = { 0 };
     WM_CMD(c, fc_create_window, &fw);
-    if (!popup && w->fixed)
-        WM_CMD(c, fc_window_zone_set, id, WM_FRAME_FIXED);
+    if (!popup && frame_kind(w) != WM_FRAME_NORMAL)   // fixed, an owned dialog
+        WM_CMD(c, fc_window_zone_set, id, (uint8_t)frame_kind(w));
     if (!popup) {
         WM_CMD(c, fc_set_focus, id);
-        wm_mru_front(&mru, id);
+        wm_mru_front(&mru, win_root(w)->id);
     }
     wm_cmd_flush(&c);
     if (popup) {
@@ -483,13 +593,29 @@ void win_announce(win_t *w)
         send_geometry(w);
 }
 
+// d is in w's chain (w owns it, directly or through its dialogs).
+static bool in_chain(const win_t *w, win_t *d)
+{
+    for (int steps = 0; steps < WM_WINDOWS_MAX && d != NULL && d->owner_id != 0; steps++) {
+        if (d->owner_id == w->id)
+            return true;
+        d = win_find(d->owner_id);
+    }
+    return false;
+}
+
 void win_destroy(win_t *w)
 {
+    // Its chain first, newest first (its program asked: no events).
+    bool chain_focused = wm_focus != 0 && in_chain(w, win_find(wm_focus));
+    for (uint16_t d; (d = dialog_of(NULL, w->id)) != 0;)
+        win_destroy(win_find(d));
     uint16_t id = w->id;
     wm_mru_remove(&mru, id);
     wm_cmd c = { 0 };
     WM_CMD(c, fc_destroy_window, id);
-    if (id == wm_focus)   // the card's pick is the topmost; the WM's, the last used
+    // The card's pick is the topmost; the WM's, the last used.
+    if (id == wm_focus || chain_focused)
         focus_elsewhere(&c);
     wm_cmd_flush(&c);
     bar_menus_changing(w);
@@ -597,6 +723,10 @@ void win_frame_button(const FcEvent *ev)
         return;
     switch (ev->frame_button.button) {
     case BOX_CLOSE: {
+        if (win_blocked(w)) {   // ignored: its dialog asks first
+            win_activate(w);
+            break;
+        }
         wm_msg m = { .type = WM_CLOSE_REQUESTED, .id = w->id };
         cli_send(w->owner, &m);
         break;
@@ -635,10 +765,22 @@ void win_focus_changed(uint16_t now, uint16_t previous)
         wm_cmd c = { 0 };
         focus_elsewhere(&c);
         wm_cmd_flush(&c);
+    } else if (w != NULL && !w->popup && win_blocked(w)) {
+        // A click or drag on a blocked window, or focus_elsewhere's pick:
+        // the focus goes on to its top. The owner is never told; nor is the
+        // top, when it had the focus, that it lost it meanwhile.
+        uint16_t top = win_top(w)->id;
+        wm_cmd c = { 0 };
+        WM_CMD(c, fc_set_focus, top);
+        wm_cmd_flush(&c);
+        win_raised(now);
+        if (previous != top)
+            send_focus(previous, false);
+        return;
     } else if (w != NULL) {
         win_raised(now);
         if (!w->popup)
-            wm_mru_front(&mru, now);
+            wm_mru_front(&mru, win_root(w)->id);
     }
     send_focus(previous, false);
     send_focus(now, true);
@@ -689,7 +831,8 @@ void win_set_state(win_t *w, uint8_t state)
     WM_CMD(c, fc_window_zone_set, w->id, (uint8_t)frame_kind(w));
     card_configure(&c, w, w->outer);
     if (state == WM_STATE_MINIMIZED) {
-        wm_mru_back(&mru, w->id);
+        if (w->owner_id == 0)
+            wm_mru_back(&mru, w->id);
         if (w->id == wm_focus)
             focus_elsewhere(&c);
     } else if (old == WM_STATE_MINIMIZED) {
@@ -707,6 +850,14 @@ void win_set_state(win_t *w, uint8_t state)
         send_geometry(w);
     draw_frame(w);   // the maximize box became restore, or back
     send_state(w);
+    // Its chain follows a minimize and the restore from it (not maximize
+    // and restore between normal and maximized: dialogs stay where they are).
+    bool follow = state == WM_STATE_MINIMIZED || old == WM_STATE_MINIMIZED;
+    for (int i = 0; follow && i < WM_WINDOWS_MAX; i++) {
+        win_t *d = &wm_windows[i];
+        if (d->used && d->owner_id == w->id && (d->state == WM_STATE_MINIMIZED) != (state == WM_STATE_MINIMIZED))
+            win_set_state(d, state == WM_STATE_MINIMIZED ? WM_STATE_MINIMIZED : d->unminimize);
+    }
 }
 
 void win_request_state(win_t *w, uint8_t state)
@@ -719,12 +870,10 @@ void win_request_state(win_t *w, uint8_t state)
 
 void win_activate(win_t *w)
 {
-    if (w->state == WM_STATE_MINIMIZED) {
-        win_set_state(w, w->unminimize);   // focuses it
-        return;
-    }
+    if (w->state == WM_STATE_MINIMIZED)
+        win_set_state(w, w->unminimize);   // focuses it, and restores its chain
     wm_cmd c = { 0 };
-    WM_CMD(c, fc_set_focus, w->id);
+    WM_CMD(c, fc_set_focus, win_top(w)->id);
     wm_cmd_flush(&c);
 }
 

@@ -59,6 +59,7 @@ int ui_init(void)
 
 void ui_exit(void)
 {
+    ui__dialogs_abort_all(ECANCELED);
     for (ui_widget *r = ui_g.windows; r != NULL; r = r->win->next)
         ui__destroy_tree(r);
     int depth = ui_g.depth;
@@ -244,6 +245,8 @@ int ui_dispatch(void)
         int r = uib_event_next(&ev);
         if (r < 0) {
             err = errno;
+            if (err == ECONNRESET)
+                ui__dialogs_abort_all(ECONNRESET);
             break;
         }
         if (r == 0)
@@ -272,18 +275,25 @@ int ui_run(void)
             return -1;
         if (ui_g.quit || ui__live_windows() == 0)
             break;
-        int n = loop.nw + 1;
-        struct pollfd *p = malloc((size_t)n * sizeof *p);
-        if (p == NULL)
-            return ui__fail("ui_run", ENOMEM, "out of memory");
-        p[0] = (struct pollfd){ .fd = uib_fd(), .events = POLLIN };
-        for (int i = 0; i < loop.nw; i++)
-            p[i + 1] = (struct pollfd){ .fd = loop.w[i].fd, .events = loop.w[i].events };
-        int r = poll(p, (nfds_t)n, ui_next_timeout());
-        free(p);
-        if (r < 0 && errno != EINTR)
-            return ui__fail("ui_run", errno, "poll: %s", strerror(errno));
+        if (ui__loop_wait("ui_run") < 0)
+            return -1;
     }
     ui_g.quit = false;
+    return 0;
+}
+
+int ui__loop_wait(const char *fn)
+{
+    int n = loop.nw + 1;
+    struct pollfd *p = malloc((size_t)n * sizeof *p);
+    if (p == NULL)
+        return ui__fail(fn, ENOMEM, "out of memory");
+    p[0] = (struct pollfd){ .fd = uib_fd(), .events = POLLIN };
+    for (int i = 0; i < loop.nw; i++)
+        p[i + 1] = (struct pollfd){ .fd = loop.w[i].fd, .events = loop.w[i].events };
+    int r = poll(p, (nfds_t)n, ui_next_timeout());
+    free(p);
+    if (r < 0 && errno != EINTR)
+        return ui__fail(fn, errno, "poll: %s", strerror(errno));
     return 0;
 }

@@ -117,6 +117,23 @@ static void get_text(reader *r, char *out, size_t max)
     r->at = r->n;
 }
 
+// A NUL-ended text of at most max bytes (the NUL not counted) into out.
+static void get_cstr(reader *r, char *out, size_t max)
+{
+    out[0] = '\0';
+    if (r->bad)
+        return;
+    const uint8_t *p = r->p + r->at, *nul = memchr(p, 0, r->n - r->at);
+    size_t len = nul != NULL ? (size_t)(nul - p) : 0;
+    if (nul == NULL || len > max) {
+        r->bad = true;
+        return;
+    }
+    memcpy(out, p, len);
+    out[len] = '\0';
+    r->at += len + 1;
+}
+
 // The rest of the message as data.
 static void get_rest(reader *r, const uint8_t **data, size_t *len)
 {
@@ -142,6 +159,8 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         put8(&w, m->create.background);
         put8(&w, m->create.flags);
         put_text(&w, m->create.title, WM_TITLE_MAX);
+        put8(&w, 0);
+        put16(&w, m->create.owner);
         break;
     case WM_WINDOW_DESTROY:
     case WM_IMAGE_FREE:
@@ -257,6 +276,8 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         put_rect(&w, m->list_window.r);
         put8(&w, m->list_window.flags);
         put_text(&w, m->list_window.title, WM_LIST_TITLE_MAX);
+        put8(&w, 0);
+        put16(&w, m->list_window.owner_window);
         break;
     default:
         return -1;
@@ -279,7 +300,8 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         m->create.r = get_rect(&r);
         m->create.background = get8(&r);
         m->create.flags = get8(&r);
-        get_text(&r, m->create.title, WM_TITLE_MAX);
+        get_cstr(&r, m->create.title, WM_TITLE_MAX);
+        m->create.owner = get16(&r);
         break;
     case WM_WINDOW_DESTROY:
     case WM_IMAGE_FREE:
@@ -397,7 +419,8 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         m->list_window.owner = get32(&r);
         m->list_window.r = get_rect(&r);
         m->list_window.flags = get8(&r);
-        get_text(&r, m->list_window.title, WM_LIST_TITLE_MAX);
+        get_cstr(&r, m->list_window.title, WM_LIST_TITLE_MAX);
+        m->list_window.owner_window = get16(&r);
         break;
     default:
         return -1;

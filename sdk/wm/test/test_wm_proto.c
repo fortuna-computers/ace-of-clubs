@@ -28,7 +28,7 @@ static void test_requests_round_trip(void)
                   .create = { .r = { WM_PLACE_AUTO, -5, 300, 200 }, .background = 255,
                               .flags = WM_WINDOW_MOTION | WM_WINDOW_POPUP } };
     strcpy(m.create.title, "héllo");
-    assert(round_trip(&m, &o) == 13 + (int)strlen("héllo"));
+    assert(round_trip(&m, &o) == 16 + (int)strlen("héllo"));
     assert(o.req == 7 && o.create.r.x == WM_PLACE_AUTO && o.create.r.y == -5);
     assert(o.create.r.w == 300 && o.create.r.h == 200 && o.create.background == 255);
     assert(o.create.flags == 3 && strcmp(o.create.title, "héllo") == 0);
@@ -320,6 +320,39 @@ static void test_popup_menu(void)
     assert(strcmp(wm_msg_name(WM_MENU_POPUP_DONE), "MENU_POPUP_DONE") == 0);
 }
 
+// Modal windows (task 9.2.12a): WINDOW_CREATE's modal flag and owner,
+// LIST_WINDOW's owner and modal bit.
+static void test_modal(void)
+{
+    wm_msg m = { .type = WM_WINDOW_CREATE, .req = 3,
+                 .create = { .r = { WM_PLACE_AUTO, WM_PLACE_AUTO, 200, 80 },
+                             .flags = WM_WINDOW_MODAL | WM_WINDOW_FIXED, .owner = 513 } }, o;
+    strcpy(m.create.title, "Ask");
+    assert(round_trip(&m, &o) == 16 + 3);
+    assert(o.create.flags == (WM_WINDOW_MODAL | WM_WINDOW_FIXED) && o.create.owner == 513);
+    assert(strcmp(o.create.title, "Ask") == 0);
+    m.create.owner = 0;   // no owner
+    round_trip(&m, &o);
+    assert(o.create.owner == 0);
+    m.create.title[0] = '\0';
+    assert(round_trip(&m, &o) == 16 && o.create.title[0] == '\0');
+
+    // The old layout (protocol 5: the title runs to the end, no owner) is refused.
+    strcpy(m.create.title, "Ask");
+    int n = wm_pack(&m, buf, sizeof buf);
+    assert(wm_unpack(buf, (size_t)n - 3, &o) == -1);   // no NUL, no owner
+    assert(wm_unpack(buf, (size_t)n - 1, &o) == -1);   // owner cut short
+    buf[n] = 0;
+    assert(wm_unpack(buf, (size_t)n + 1, &o) == -1);   // a byte too many
+
+    m = (wm_msg){ .type = WM_LIST_WINDOW, .id = 9,
+                  .list_window = { .owner = 77, .flags = WM_LIST_MODAL, .owner_window = 4 } };
+    memset(m.list_window.title, 'a', WM_LIST_TITLE_MAX);
+    assert(round_trip(&m, &o) <= WM_IN_MSGSIZE);
+    assert(o.list_window.owner_window == 4 && o.list_window.flags == WM_LIST_MODAL);
+    assert(o.list_window.owner == 77 && strlen(o.list_window.title) == WM_LIST_TITLE_MAX);
+}
+
 int main(void)
 {
     test_requests_round_trip();
@@ -331,6 +364,7 @@ int main(void)
     test_states();
     test_theme();
     test_popup_menu();
+    test_modal();
     printf("test_wm_proto: all passed\n");
     return 0;
 }

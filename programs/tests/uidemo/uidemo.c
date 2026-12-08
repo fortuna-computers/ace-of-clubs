@@ -1,5 +1,12 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.11, a
+// mouse and keyboard; each widget task adds its widget here. In 9.2.12a, a
+// "Dialogs" window: one button opens a custom dialog (asynchronous: its
+// result comes as UI_DIALOG_DONE), another one runs a dialog with
+// ui_dialog_run whose own button runs a second one over it; a label shows
+// the results. Check: clicking the blocked owner raises its dialog, the
+// owner's close box does nothing, Alt+Tab and the Windows menu list one
+// entry, minimizing and restoring the owner takes the dialog along, and
+// the dialog stays put when the owner is dragged. In 9.2.11, a
 // "Text areas" window: a notes area (word wrap; Enter inserts a line, Tab a
 // tab, Ctrl+Tab moves the focus, Ctrl+Enter prints the text), a no-wrap area
 // with a horizontal bar, and a read-only log a timer feeds every second
@@ -28,6 +35,7 @@
 // focus it with Tab / Shift+Tab and press Space; one is disabled, one sits
 // half outside a smaller panel to show clipping. Start it under the WM
 // (`wm &`, then `/sys/tests/uidemo &`); the close box ends it.
+#include <stdint.h>
 #include <stdio.h>
 #include <ui.h>
 #include <wm_client.h>
@@ -537,6 +545,102 @@ static void area_window(void)
     ui_timer(1000, true, log_tick, log);
 }
 
+// ---- Dialogs (9.2.12a) -------------------------------------------------------
+
+static ui_widget *dialog_label;
+
+static void dialog_button(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    ui_dialog_end(ui_widget_window(w), (int)(intptr_t)user);
+}
+
+static const char *result_name(int r)
+{
+    return r == UI_ID_OK ? "OK" : r == UI_ID_CANCEL ? "Cancel" : r < 0 ? "aborted" : "?";
+}
+
+static void show_result(const char *what, int r)
+{
+    char text[64];
+    snprintf(text, sizeof text, "%s: %s", what, result_name(r));
+    ui_widget_set_text(dialog_label, text);
+}
+
+// A dialog over owner with a line of text and OK / Cancel (Enter / Esc).
+static ui_window *ok_cancel(ui_window *owner, const char *title, const char *text)
+{
+    ui_window *d = ui_dialog_new(owner, title, 240, 90, 0);
+    if (d == NULL)
+        return NULL;
+    ui_label_new(d, 10, 10, 220, 0, text);
+    ui_widget *ok = ui_button_new(d, 70, 55, 70, 0, "OK");
+    ui_widget *cancel = ui_button_new(d, 150, 55, 70, 0, "Cancel");
+    ui_on(ok, UI_CLICKED, dialog_button, (void *)(intptr_t)UI_ID_OK);
+    ui_on(cancel, UI_CLICKED, dialog_button, (void *)(intptr_t)UI_ID_CANCEL);
+    ui_window_set_default(d, ok);
+    ui_window_set_cancel(d, cancel);
+    return d;
+}
+
+static void async_done(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    show_result("Custom", *(int *)arg);
+}
+
+static void open_async(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_window *d = ok_cancel(ui_widget_window(w), "Custom dialog", "An asynchronous dialog.");
+    if (d != NULL)
+        ui_on(d, UI_DIALOG_DONE, async_done, NULL);
+}
+
+static void run_inner(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_window *d = ok_cancel(ui_widget_window(w), "Inner dialog", "Over the first one.");
+    if (d != NULL)
+        show_result("Inner", ui_dialog_run(d));
+}
+
+static void run_nested(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_window *d = ok_cancel(ui_widget_window(w), "Outer dialog", "Run with ui_dialog_run.");
+    if (d == NULL)
+        return;
+    ui_widget *more = ui_button_new(d, 10, 55, 50, 0, "More");
+    ui_on(more, UI_CLICKED, run_inner, NULL);
+    ui_widget_set_text(dialog_label, "Inner: none");
+    int r = ui_dialog_run(d);
+    char text[64];
+    snprintf(text, sizeof text, "%s; outer: %s", ui_widget_text(dialog_label), result_name(r));
+    ui_widget_set_text(dialog_label, text);
+}
+
+static void dialogs_window(void)
+{
+    ui_window *win = ui_window_new("Dialogs", 300, 110, 0);
+    if (win == NULL)
+        return;
+    ui_widget *custom = ui_button_new(win, 10, 10, 130, 0, "Custom dialog");
+    ui_widget *nested = ui_button_new(win, 150, 10, 140, 0, "Nested (run)");
+    ui_on(custom, UI_CLICKED, open_async, NULL);
+    ui_on(nested, UI_CLICKED, run_nested, NULL);
+    dialog_label = ui_label_new(win, 10, 60, 280, 0, "No dialog yet");
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -564,6 +668,7 @@ int main(void)
     context_window();
     group_window();
     area_window();
+    dialogs_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

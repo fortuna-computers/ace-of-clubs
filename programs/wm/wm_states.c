@@ -129,3 +129,30 @@ wm_rect wm_reframe(wm_rect outer, FcInsets old, FcInsets now, int bar_h)
                       (uint16_t)(cw + now.left + now.right),
                       (uint16_t)(ch + now.top + now.bottom) };
 }
+
+// ---- Modal dialogs ----------------------------------------------------------
+
+wm_rect wm_center_over(wm_rect over, int w, int h, wm_rect work)
+{
+    int x = over.x + (over.w - w) / 2, y = over.y + (over.h - h) / 2;
+    if (x + w > work.x + work.w)
+        x = work.x + work.w - w;
+    if (y + h > work.y + work.h)
+        y = work.y + work.h - h;
+    if (x < work.x)
+        x = work.x;
+    if (y < work.y)
+        y = work.y;
+    return (wm_rect){ (int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h };
+}
+
+uint16_t wm_modal_top(uint16_t id, uint16_t (*dialog_of)(void *ctx, uint16_t id), void *ctx)
+{
+    for (int steps = 0; steps < WM_MRU_MAX; steps++) {
+        uint16_t next = dialog_of(ctx, id);
+        if (next == 0)
+            break;
+        id = next;
+    }
+    return id;
+}

@@ -205,6 +205,8 @@ int ui_widget_destroy(ui_widget *w)
     if (!ui__alive(w, "ui_widget_destroy"))
         return -1;
     ui_widget *root = ui__root(w);
+    if (w == root && root->win != NULL && ui__dialog_destroying(root))
+        return 0;   // a dialog: ended, which destroyed it
     if (w != root && ui_widget_visible(w))
         ui__invalidate_area(root, ui__clip_rect(w));   // what lies under it shows
     ui__destroy_tree(w);
@@ -279,10 +281,21 @@ void ui__reap(void)
         free(root->win);
         root->win = NULL;
         free_tree(root);
-        if (ui_g.connected && uib_window_destroy(id) < 0)
+        if (ui_g.connected && id != 0 && uib_window_destroy(id) < 0)
             ui__fail("ui_widget_destroy", errno, "window %d: the WM refused: %s", id,
                      strerror(errno));
     }
+}
+
+void ui__window_close_now(ui_widget *root, bool tell_wm)
+{
+    int id = root->win->id;
+    if (id == 0)
+        return;
+    root->win->id = 0;   // the reap won't destroy it again
+    if (tell_wm && ui_g.connected && uib_window_destroy(id) < 0)
+        ui__fail("ui_widget_destroy", errno, "window %d: the WM refused: %s", id,
+                 strerror(errno));
 }
 
 // ---- Geometry and state -----------------------------------------------------

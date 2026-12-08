@@ -12,6 +12,12 @@
 #define CTRL 0x02
 #define ALT 0x04
 
+static uint16_t owner_table(void *ctx, uint16_t id)
+{
+    const uint16_t *owned = ctx;
+    return id < 16 ? owned[id] : 0;
+}
+
 static bool odd(void *ctx, uint16_t id)
 {
     (void)ctx;
@@ -135,11 +141,46 @@ static void test_rects(void)
     assert(r.x == 100 && r.y == 50 && r.w == 204 && r.h == 123);
 }
 
+// Modal dialogs (task 9.2.12a): placement and the chain's top.
+static void test_modal(void)
+{
+    wm_rect work = { 0, 20, 640, 460 };
+    wm_rect r = wm_center_over((wm_rect){ 100, 100, 300, 200 }, 100, 50, work);
+    assert(r.x == 200 && r.y == 175 && r.w == 100 && r.h == 50);
+    // Near the screen's edges: moved inside the work area.
+    r = wm_center_over((wm_rect){ 560, 400, 100, 100 }, 200, 150, work);
+    assert(r.x == 440 && r.y == 330);
+    r = wm_center_over((wm_rect){ -80, 20, 100, 40 }, 200, 150, work);
+    assert(r.x == 0 && r.y == 20);
+    // Bigger than the work area: its top-left corner.
+    r = wm_center_over((wm_rect){ 100, 100, 300, 200 }, 700, 500, work);
+    assert(r.x == 0 && r.y == 20 && r.w == 700 && r.h == 500);
+    // No owner: centered on the work area.
+    r = wm_center_over(work, 200, 100, work);
+    assert(r.x == 220 && r.y == 200);
+
+    // dialog_of from a table: owned[id] is id's newest dialog.
+    static uint16_t owned[16];
+    memset(owned, 0, sizeof owned);
+    assert(wm_modal_top(1, owner_table, owned) == 1);   // no dialog
+    owned[1] = 2, owned[2] = 3, owned[3] = 4;           // a chain of 3
+    assert(wm_modal_top(1, owner_table, owned) == 4);
+    assert(wm_modal_top(3, owner_table, owned) == 4);
+    owned[5] = 7;                                      // two on 5: the newest, 7
+    assert(wm_modal_top(5, owner_table, owned) == 7);
+    owned[3] = 15;                                     // broken: 15 isn't in the table
+    assert(wm_modal_top(1, owner_table, owned) == 15);
+    owned[8] = 9, owned[9] = 8;                        // a cycle: the guard stops it
+    uint16_t top = wm_modal_top(8, owner_table, owned);
+    assert(top == 8 || top == 9);
+}
+
 int main(void)
 {
     test_mru();
     test_switcher();
     test_rects();
+    test_modal();
     printf("test_wm_states: all passed\n");
     return 0;
 }

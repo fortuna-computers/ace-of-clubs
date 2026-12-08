@@ -106,6 +106,8 @@ static bool above(const win_t *a, const win_t *b)
 
 // Every normal window by title (item id: the window's), the focused one
 // checked, minimized ones in brackets; "No windows" when there are none.
+// Owned dialogs are left out: their root window stands for them (checked
+// when one of them has the focus).
 static wm_menu *windows_menu(void)
 {
     static const win_t *order[WM_WINDOWS_MAX];
@@ -114,18 +116,20 @@ static wm_menu *windows_menu(void)
     int n = 0;
     for (int i = 0; i < WM_WINDOWS_MAX; i++) {
         const win_t *w = &wm_windows[i];
-        if (!w->used || w->popup)
+        if (!w->used || w->popup || w->owner_id != 0)
             continue;
         int j = n++;
         for (; j > 0 && above(w, order[j - 1]); j--)   // insertion sort: a few dozen at most
             order[j] = order[j - 1];
         order[j] = w;
     }
+    win_t *f = wm_focus != 0 ? win_find(wm_focus) : NULL;
+    uint16_t focused = f != NULL ? win_root(f)->id : 0;
     items[0] = (wm_menu_item){ .depth = 0, .label = "Windows" };
     for (int i = 0; i < n; i++) {
         win_label(order[i], labels[i], sizeof labels[i]);
         items[1 + i] = (wm_menu_item){ .depth = 1, .id = order[i]->id, .label = labels[i],
-                                       .flags = order[i]->id == wm_focus ? WM_MENU_CHECKED : 0 };
+                                       .flags = order[i]->id == focused ? WM_MENU_CHECKED : 0 };
     }
     if (n == 0)
         items[++n] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_DISABLED, .label = "No windows" };

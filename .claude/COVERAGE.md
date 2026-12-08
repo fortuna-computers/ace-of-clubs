@@ -354,6 +354,10 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - `/sys/tests/ptytest` (~100 checks) on the board: `openpty` on both sides, echo and line editing, Ctrl-C and Ctrl-D, window size, hang-up both ways, flow control, the 8-pty limit, `sh` on a pty, no child left behind (`ace_proc_list`). Then the UART terminal still answers `echo`. Ring buffer on the host (`test_pty_ring`).
 - Left out: `TIOCSWINSZ` on the UART, a flood on the mirror, controlling-terminal behavior (none exists).
 
+### `term.t`: GUI terminal (task 9.3a; skipped without the card)
+- `term` against the real WM and card: usage error (exit 2), no WM (exit 1), a command that ends (its status becomes term's: 0, 7, 127 for a missing command; the window goes with it, `wm list` shows none), term killed while a command runs (the pty hangs up: the command is gone), the WM refused nothing (its log), then the card is back in terminal mode.
+- Left out: typing, colors, `vi` inside, resize, selection, scrollback, the wheel and mouse reports (the widget is host-tested in `sdk/ui/test/test_ui_term.c`; the rest by hand).
+
 ### `gpu.t`: graphics card (2; skipped without the card)
 - The window size comes from the card's report; `acetest gpu` puts the card
   back in terminal mode.

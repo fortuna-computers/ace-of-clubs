@@ -128,3 +128,78 @@ void ui__draw_lines(ui_widget *w, const char *text, int x, int y, int width, int
         free(copy);
     }
 }
+
+// ---- Word wrap --------------------------------------------------------------------------
+
+typedef struct {
+    int (*measure)(void *ctx, const char *s, size_t n);
+    void *ctx;
+    int width;
+    char *out;
+    size_t o;
+} wrapper;
+
+static void emit(wrapper *r, const char *s, size_t n)
+{
+    memcpy(r->out + r->o, s, n);
+    r->o += n;
+}
+
+// One paragraph (no \n inside): breaks at spaces, else between code points.
+static void wrap_para(wrapper *r, const char *p, size_t len)
+{
+    size_t ls = 0;            // start of the current line
+    size_t brk = 0, brk_end = 0;
+    bool have_brk = false, prev_space = true;   // a leading run is no break point
+    size_t i = 0;
+    while (i < len) {
+        size_t j = ui__utf8_next(p, i);
+        if (j > len)
+            j = len;
+        if (p[i] == ' ') {
+            if (!prev_space) {
+                brk = i;
+                have_brk = true;
+            }
+            brk_end = j;
+            prev_space = true;
+            i = j;
+            continue;
+        }
+        if (i > ls && r->measure(r->ctx, p + ls, j - ls) > r->width) {
+            if (have_brk) {
+                emit(r, p + ls, brk - ls);
+                ls = brk_end;
+            } else {
+                emit(r, p + ls, i - ls);
+                ls = i;
+            }
+            emit(r, "\n", 1);
+            have_brk = false;
+            prev_space = ls == i;
+            continue;   // look at the same character on the new line
+        }
+        prev_space = false;
+        i = j;
+    }
+    emit(r, p + ls, len - ls);
+}
+
+char *ui__wrap(const char *text, int width,
+               int (*measure)(void *ctx, const char *s, size_t n), void *ctx)
+{
+    size_t len = strlen(text);
+    wrapper r = { measure, ctx, width, malloc(2 * len + 1), 0 };
+    if (r.out == NULL)
+        return NULL;
+    for (const char *p = text;;) {
+        const char *nl = strchr(p, '\n');
+        wrap_para(&r, p, nl != NULL ? (size_t)(nl - p) : strlen(p));
+        if (nl == NULL)
+            break;
+        emit(&r, "\n", 1);
+        p = nl + 1;
+    }
+    r.out[r.o] = '\0';
+    return r.out;
+}

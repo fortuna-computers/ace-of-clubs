@@ -302,6 +302,23 @@ int ui_draw_circle(ui_widget *w, int cx, int cy, int r, int color, bool fill)
                            (uint16_t)(r > 65535 ? 65535 : r), (uint8_t)color, fill));
 }
 
+int ui__draw_polygon(ui_widget *w, const int (*pts)[2], int n, int color, bool fill)
+{
+    if (!drawing(w, "ui_draw_polygon") || !color_ok(color, "ui_draw_polygon"))
+        return -1;
+    if (n < 3 || n > 256)
+        return ui__fail("ui_draw_polygon", EINVAL, "%d points", n);
+    FcPoint p[257];
+    for (int i = 0; i < n; i++)
+        p[i] = (FcPoint){ px(pts[i][0]), py(pts[i][1]) };
+    if (!fill)
+        p[n++] = p[0];   // the card leaves an open polyline open
+    if (!reserve(5 + 4 * (size_t)n))
+        return out_of_memory("ui_draw_polygon");
+    return added(fc_polyline(batch.b + batch.n, batch.cap - batch.n, p, (uint16_t)n,
+                             (uint8_t)color, fill));
+}
+
 int ui_draw_text(ui_widget *w, int x, int y, const char *utf8, int fg, int bg)
 {
     if (!drawing(w, "ui_draw_text") || !color_ok(fg, "ui_draw_text"))
@@ -381,6 +398,15 @@ int ui_draw_image(ui_widget *w, int x, int y, int slot)
 
 // The built-in fonts' cells (as the card's: 7x14, 8x15, 8x16, 8x16, 6x9).
 static const uint8_t cells[5][2] = { { 7, 14 }, { 8, 15 }, { 8, 16 }, { 8, 16 }, { 6, 9 } };
+
+bool ui__font_cell(int slot, int *cell_w, int *cell_h)
+{
+    if (slot < 0 || slot > 4)
+        return false;
+    *cell_w = cells[slot][0];
+    *cell_h = cells[slot][1];
+    return true;
+}
 
 int ui_text_width(ui_widget *w, const char *utf8)
 {

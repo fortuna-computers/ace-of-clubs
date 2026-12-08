@@ -589,3 +589,49 @@ int ui_progress_set_text(ui_widget *w, bool on);
 // Indeterminate mode: a block bounces back and forth (a 50 ms repeating
 // timer runs meanwhile); off shows the value again.
 int ui_progress_set_busy(ui_widget *w, bool on);
+
+// ---- Message box and input box (task 9.2.12b) ----------------------------------
+
+// Message box flags: one button set | one icon | one default.
+#define UI_MB_OK            0x000
+#define UI_MB_OK_CANCEL     0x001
+#define UI_MB_YES_NO        0x002
+#define UI_MB_YES_NO_CANCEL 0x003
+#define UI_MB_INFO          0x010
+#define UI_MB_WARNING       0x020
+#define UI_MB_ERROR         0x030
+#define UI_MB_QUESTION      0x040
+#define UI_MB_DEFAULT2      0x100   // the second button is the default (else the first)
+#define UI_MB_DEFAULT3      0x200   // the third
+
+// A message box (a dialog) over owner (NULL: centered on the screen): the
+// text (\n breaks lines, long lines wrap at about 2/3 of the screen's
+// width), an optional icon and the buttons "OK", "Cancel", "Yes", "No".
+// Esc and the close box give UI_ID_CANCEL, or UI_ID_NO with no Cancel
+// button (OK alone: UI_ID_OK). cb (may be NULL) is the UI_DIALOG_DONE
+// callback. Returns the box (ui_dialog_end closes it), or NULL and errno
+// (EINVAL: unknown flags, a default past the last button, NULL or invalid
+// text).
+ui_window *ui_message_box(ui_window *owner, const char *title, const char *text,
+                          unsigned flags, ui_cb cb, void *user);
+// Blocking (ui_dialog_run): the result, or -1 and errno.
+int ui_message_box_run(ui_window *owner, const char *title, const char *text, unsigned flags);
+
+#define UI_IB_PASSWORD 0x01
+
+// An input box (a dialog): the prompt (wrapped like a message box's text;
+// NULL: none), a text field holding initial (NULL: empty) all selected,
+// OK (default) and Cancel. Results UI_ID_OK or UI_ID_CANCEL. The field keeps
+// the default limit (255 bytes). NULL and errno on failure (EINVAL: unknown
+// flags, invalid UTF-8).
+ui_window *ui_input_box(ui_window *owner, const char *title, const char *prompt,
+                        const char *initial, unsigned flags, ui_cb cb, void *user);
+// The box's text, valid until its UI_DIALOG_DONE callback returns (the
+// library's copy); NULL and EINVAL for anything but a live input box.
+const char *ui_input_box_text(ui_window *box);
+// Blocking: with UI_ID_OK copies the text into buf (NUL-ended; the field's
+// limit is size - 1 bytes, so nothing is cut); buf is untouched otherwise.
+// -1 and errno on failure (EINVAL: size < 2, or initial longer than
+// size - 1).
+int ui_input_box_run(ui_window *owner, const char *title, const char *prompt,
+                     const char *initial, unsigned flags, char *buf, size_t size);

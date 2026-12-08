@@ -147,6 +147,12 @@ int ui__text_extent(ui_widget *w, const char *text, int *width);
 // Draw the lines of text at y, each aligned (UI_ALIGN_*) inside the x range
 // [x, x + width).
 void ui__draw_lines(ui_widget *w, const char *text, int x, int y, int width, int align, int fg);
+// Word wrap (task 9.2.12b): a malloc'd copy of text with \n where lines break
+// (at spaces, which are dropped; the text's own \n kept; a word wider than
+// width cut between code points; at least one code point per line). measure
+// gives the pixel width of the first n bytes of s. NULL: out of memory.
+char *ui__wrap(const char *text, int width,
+               int (*measure)(void *ctx, const char *s, size_t n), void *ctx);
 // UTF-8 (ui_utf8.c). next/prev: byte index of the following / preceding
 // code point (an invalid byte counts as one); count: code points.
 bool ui__utf8_valid(const char *s);
@@ -369,3 +375,27 @@ void ui__dropdown_changed(ui_widget *w);
 
 // ---- ui_field.c ----
 #define UI_CURSOR_BLINK_MS 500
+
+// ---- ui_paint.c, for ui_msgbox.c ----
+// Built-in font slot's cell size (0-4); false for another slot.
+bool ui__font_cell(int slot, int *cell_w, int *cell_h);
+// A polygon (at most 256 points) filled or as a closed outline; PAINT only.
+// pts: n x, y pairs, in widget coordinates.
+int ui__draw_polygon(ui_widget *w, const int (*pts)[2], int n, int color, bool fill);
+
+// ---- ui_msgbox.c / ui_inputbox.c (task 9.2.12b) ----
+// text wrapped to at most max_px (font cell cw x ch): the malloc'd copy, its
+// line count and widest line in pixels. NULL (ENOMEM): out of memory.
+char *ui__box_wrap(const char *text, int cw, int max_px, int *lines, int *widest);
+// The widest content of a box: 2/3 of the screen's width less the margins.
+int ui__box_max_width(void);
+// The box's private first child, holding the box's field (NULL for a
+// message box): its way to know what kind of dialog it is.
+ui_widget *ui__box_tag_new(ui_window *dlg, ui_widget *field);
+ui_widget *ui__box_tag_field(ui_window *dlg);   // NULL: not an input box
+#define UI_BOX_MARGIN 12
+#define UI_BOX_GAP 8
+// The common width of buttons with these labels (at least 64).
+int ui__box_button_w(const char *const *labels, int n, int cw);
+// A button of dlg whose click ends the dialog with result id.
+ui_widget *ui__box_button(ui_window *dlg, const char *label, int id, int x, int y, int w, int h);

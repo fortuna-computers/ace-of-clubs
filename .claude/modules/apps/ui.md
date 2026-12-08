@@ -20,6 +20,7 @@ Built-in SDK library, tasks 9.2.1-9.2.10 (later tasks add to the map when they l
 - `ui_paint.c`: dirty areas, the flush (one batch per window), the `ui_draw_*` helpers.
 - `ui_loop.c`: `ui_init`/`ui_exit`, `ui_run`, `ui_dispatch`, fd watches and timers; `ui__loop_wait` (the poll `ui_run` and `ui_dialog_run` share).
 - `ui_dialog.c`: dialogs (9.2.12a): `ui_dialog_new`/`_end`/`_run`, the dialog state on `ui_win` (dialog, ended, owner), the nested runs' results, aborts (owner destroyed, `ui_exit`, the WM gone). Host test `test/test_ui_dialog.c`.
+- `ui_msgbox.c`: message box (9.2.12b) and what both boxes share (wrap helper, buttons that end the dialog, the private tag child that marks a box and holds its field); `ui_inputbox.c`: input box and the `_run` copy into the caller's buffer. `ui_text.c` has `ui__wrap`; `ui_paint.c` has `ui__draw_polygon` and `ui__font_cell`. Host test `test/test_ui_msgbox.c`.
 - `ui_theme.c`: colors by role (the WM's `THEME_GET` table, built-in defaults for the rest).
 - `ui_text.c`: the generic text of widgets (`ui_widget_set_text`), auto size, multi-line helpers.
 - `ui_utf8.c`: strict UTF-8 helpers.

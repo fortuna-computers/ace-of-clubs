@@ -1,11 +1,11 @@
-# Widget library (tasks 9.2.1-9.2.12a): uitest starts /sys/wm itself (its log in a
+# Widget library (tasks 9.2.1-9.2.12b): uitest starts /sys/wm itself (its log in a
 # file) and checks, against the real WM, ui_init, windows (created,
 # retitled, menus, destroyed), widgets (including text fields) drawn (every batch reaches the card,
 # nothing refused), THEME_GET against the [ui]/[wm] settings, THEME_CHANGED
 # after `config set ui.face 7` and a reload (the old value put back), timers
 # in order and on time, a group box, an image slot and a busy progress bar drawn (and the bar destroyed while busy), text areas (a log capped at 1 KB under 200 appends), a drop-down's popup window appearing and going, popup
 # menus (opened by the WM, one closing the other, refusals), dialogs (centered
-# over the owner and focused, ui_dialog_run's result, ECANCELED when the
+# over the owner and focused, ui_dialog_run's result, a message box and an input box, ECANCELED when the
 # owner goes), an fd watch, ui_run ending with the last window,
 # and no window left by a killed program. Then sh's screen is back. The
 # behavior (routing, focus, painting) is host-tested in sdk/ui/test/;

@@ -558,7 +558,8 @@ static void dialog_button(ui_widget *w, int event, void *arg, void *user)
 
 static const char *result_name(int r)
 {
-    return r == UI_ID_OK ? "OK" : r == UI_ID_CANCEL ? "Cancel" : r < 0 ? "aborted" : "?";
+    return r == UI_ID_OK ? "OK" : r == UI_ID_CANCEL ? "Cancel" : r == UI_ID_YES ? "Yes"
+           : r == UI_ID_NO ? "No" : r < 0 ? "aborted" : "?";
 }
 
 static void show_result(const char *what, int r)
@@ -629,16 +630,62 @@ static void run_nested(ui_widget *w, int event, void *arg, void *user)
     ui_widget_set_text(dialog_label, text);
 }
 
+// Message boxes: user is the flags.
+static void open_msgbox(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    static const char *text = "Replace the existing file?\nIt has unsaved changes, and a long "
+                              "line that has to wrap at a word, not in the middle.";
+    show_result("Message box", ui_message_box_run(ui_widget_window(w), "Message box", text,
+                                                  (unsigned)(uintptr_t)user));
+}
+
+static void open_input(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    char buf[64];
+    int r = ui_input_box_run(ui_widget_window(w), user != NULL ? "Password" : "Input box",
+                             user != NULL ? "Password:" : "Your name:", user != NULL ? NULL : "Ada",
+                             user != NULL ? UI_IB_PASSWORD : 0, buf, sizeof buf);
+    char text[96];
+    if (r == UI_ID_OK)
+        snprintf(text, sizeof text, "Input: OK \"%s\"", buf);
+    else
+        snprintf(text, sizeof text, "Input: %s", result_name(r));
+    ui_widget_set_text(dialog_label, text);
+}
+
 static void dialogs_window(void)
 {
-    ui_window *win = ui_window_new("Dialogs", 300, 110, 0);
+    ui_window *win = ui_window_new("Dialogs", 300, 230, 0);
     if (win == NULL)
         return;
     ui_widget *custom = ui_button_new(win, 10, 10, 130, 0, "Custom dialog");
     ui_widget *nested = ui_button_new(win, 150, 10, 140, 0, "Nested (run)");
     ui_on(custom, UI_CLICKED, open_async, NULL);
     ui_on(nested, UI_CLICKED, run_nested, NULL);
-    dialog_label = ui_label_new(win, 10, 60, 280, 0, "No dialog yet");
+    static const struct {
+        const char *label;
+        unsigned flags;
+    } boxes[] = {
+        { "OK, info", UI_MB_OK | UI_MB_INFO },
+        { "OK/Cancel, question", UI_MB_OK_CANCEL | UI_MB_QUESTION },
+        { "Yes/No, warning", UI_MB_YES_NO | UI_MB_WARNING },
+        { "Yes/No/Cancel, error", UI_MB_YES_NO_CANCEL | UI_MB_ERROR | UI_MB_DEFAULT2 },
+        { "No icon", UI_MB_OK },
+    };
+    for (size_t i = 0; i < sizeof boxes / sizeof boxes[0]; i++) {
+        ui_widget *b = ui_button_new(win, 10 + (int)(i % 2) * 140, 45 + (int)(i / 2) * 30, 130, 0,
+                                     boxes[i].label);
+        ui_on(b, UI_CLICKED, open_msgbox, (void *)(uintptr_t)boxes[i].flags);
+    }
+    ui_widget *in = ui_button_new(win, 150, 105 + 30, 140, 0, "Input box");
+    ui_widget *pw = ui_button_new(win, 10, 105 + 30, 130, 0, "Password box");
+    ui_on(in, UI_CLICKED, open_input, NULL);
+    ui_on(pw, UI_CLICKED, open_input, (void *)1);
+    dialog_label = ui_label_new(win, 10, 200, 280, 0, "No dialog yet");
 }
 
 int main(void)

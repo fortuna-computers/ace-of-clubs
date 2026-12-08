@@ -697,6 +697,65 @@ static void test_dialogs(void)
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 0);
 }
 
+// ---- Message box and input box (task 9.2.12b) ---------------------------------
+
+static void end_with_yes(int id, void *user)
+{
+    (void)id;
+    ui_dialog_end(user, UI_ID_YES);
+}
+
+static void end_with_ok(int id, void *user)
+{
+    (void)id;
+    ui_dialog_end(user, UI_ID_OK);
+}
+
+static char box_text[64];
+
+static void keep_text(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event, (void)user;
+    const char *t = *(int *)arg == UI_ID_OK ? ui_input_box_text(w) : NULL;
+    snprintf(box_text, sizeof box_text, "%s", t != NULL ? t : "");
+}
+
+// The boxes' size is in a sane range and they are centered over their
+// owner; the blocking run returns what ends the box. (The _run forms hide
+// the box, so the timers here end boxes made by the async forms, which the
+// _run forms are built on; the host tests cover the copy into buf.)
+static void test_boxes(void)
+{
+    ui_window *owner = ui_window_new("uitest owner", 300, 200, 0);
+    CHECK(owner != NULL);
+    pump(200);
+    ui_window *mb = ui_message_box(owner, "uitest box", "Delete the file?\nThis cannot be undone.",
+                                   UI_MB_YES_NO | UI_MB_WARNING, NULL, NULL);
+    CHECK(mb != NULL);
+    pump(300);
+    CHECK(wm_sync() == 0 && list());
+    wm_window_info *o = window_titled("uitest owner"), *w = window_titled("uitest box");
+    CHECK(o != NULL && w != NULL);
+    if (o != NULL && w != NULL) {
+        CHECK(w->modal && w->owner_window == o->id && w->focused);
+        CHECK(w->r.w >= 100 && w->r.w <= 2 * 640 / 3 && w->r.h >= 60 && w->r.h <= 200);
+        CHECK(abs(o->r.x + o->r.w / 2 - (w->r.x + w->r.w / 2)) <= 1
+              && abs(o->r.y + o->r.h / 2 - (w->r.y + w->r.h / 2)) <= 1);
+    }
+    ui_timer(100, false, end_with_yes, mb);
+    CHECK(ui_dialog_run(mb) == UI_ID_YES);
+
+    ui_window *ib = ui_input_box(owner, "uitest input", "Name:", "initial", 0, keep_text, NULL);
+    CHECK(ib != NULL);
+    ui_timer(100, false, end_with_ok, ib);
+    CHECK(ui_dialog_run(ib) == UI_ID_OK && strcmp(box_text, "initial") == 0);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
+    ui_widget_destroy(owner);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 0);
+}
+
 static void destroy_win(int id, void *user)
 {
     (void)id;
@@ -755,6 +814,7 @@ int main(int argc, char **argv)
     test_popup_menu();
     test_theme();
     test_dialogs();
+    test_boxes();
     test_loop();
     test_run_ends();
     test_killed();

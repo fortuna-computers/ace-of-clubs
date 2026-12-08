@@ -5,19 +5,22 @@ argument-hint: <items in order: task numbers or "quoted instructions", each opti
 disable-model-invocation: true
 ---
 
-Run the items in `$ARGUMENTS` sequentially, one subagent per item, in the order given.
+Run the items in `$ARGUMENTS` sequentially, one subagent per item (or per `+` group), in the order given.
 
 ## Arguments
 
 - Items, in execution order. An item is either a task number (e.g. `8.10`, developed from its plan file) or an instruction in double quotes (e.g. `"fix the ping timeout in nc"`, developed from the instruction alone, with no plan file). Example: `/run-tasks 8.10 "fix the ping timeout" 8.12`.
+- Consecutive task numbers that share one plan file can be joined with `+` (e.g. `/run-tasks 9.2.2+9.2.3 9.2.4`).
 - Optional model per item: a suffix `@<model>` right after the item (`8.10@opus`, `"fix it"@haiku`), where `<model>` is one of `sonnet`, `opus`, `haiku`, `fable`. It is the model of the agent that develops that item.
 - Optional `--model <model>`: the default for items without a suffix. With neither suffix nor `--model`, the item's model is **auto**: you pick it (see "Choosing the model"). An unknown model name: stop and ask.
 
 ## Queue rules
 
 - Locks (see `.claude/WORKING_AGREEMENT.md`): before spawning the first agent, take `.claude/DEV.lock` yourself (task list and start time). If it already exists, stop, show me its content and propose deleting it. The agents do not touch the lock. After the last agent has pushed, delete `.claude/DEV.lock` and create `.claude/TEST.lock` (items, time, last commit hash) so a TEST session runs the full battery. If the queue stops on a failure, leave `DEV.lock` in place and tell me.
+- One subagent per item, except that task numbers joined with `+` go to one agent. It develops them in order, makes one commit per task, and deletes the shared plan file in the last commit. Report, push and escalation rules apply to the whole batch. Before starting, check that every task in a `+` group is annotated with the same plan file in TASKS.md; if not, say so and stop.
 - Spawn one general-purpose agent at a time, passing the item's model (explicit or auto-chosen) in the Agent tool's `model` parameter. Wait for it to finish and read its report before spawning the next. Never run two in parallel (development is never parallel).
 - Before starting, find the plan file of each task-number item (`.claude/TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file, say which and stop. Instruction items need no plan file.
+- If an agent stops because of the 5-hour usage limit (HTTP 429), it is not trouble and not a reason to escalate: resume the same agent with SendMessage once the limit resets, and tell the user.
 - Escalation (auto items only; an explicit model is never changed): if the agent is in trouble, as defined under "Choosing the model", escalate once per rung of the ladder instead of stopping. Otherwise a failure follows the next rule.
 - Stop the whole queue on the first failure that is not escalated: a push error, a question the agent could not resolve from the plan, or trouble on the top of the ladder. Show me the agent's report and wait.
 - Do not do the development yourself, and do not answer an agent's design question on my behalf: relay it to me.
@@ -28,7 +31,7 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item, in the order 
 Pick by reading the plan (or the instruction), not by guessing from the title. Ladder, cheapest first: `haiku` < `sonnet` < `opus`. Auto never uses `fable`, neither as a first pick nor by escalation; only an explicit `@fable` or `--model fable` does.
 - `haiku`: mechanical, narrow changes (rename, doc-only, one small file, a clear fix with its test named).
 - `sonnet`: the default for ordinary tasks: a new program or command, a module change with a clear plan.
-- `opus`: kernel work with concurrency, memory, the loader, the ABI, or a plan touching many modules.
+- `opus`: reserve it for work that needs it: concurrency, memory, the loader, the ABI, or a protocol change across modules. A large plan on well-understood code is `sonnet`, not `opus`.
 Say the chosen model and one line of why before spawning.
 
 Trouble means the agent reports it could not finish for a reason other than a design question: tests still failing after its own attempts to fix them, it gave up or looped, or the change does not build. A design question is never trouble: relay it to me, as always.
@@ -37,11 +40,11 @@ To escalate: read the report and `git status`. The previous agent may have left 
 
 ## Prompt for each agent
 
-For a task-number item use the first block; for an instruction item use the second. Fill in `<TASK>`, `<PLAN>` and `<INSTRUCTION>`.
+For a task-number item use the first block; for an instruction item use the second. Fill in `<TASK>` (one task, or several for a `+` group), `<PLAN>` and `<INSTRUCTION>`.
 
 Task-number item, steps 1-2:
 
-> You are developing task <TASK> of the Ace of Clubs project.
+> You are developing task <TASK> of the Ace of Clubs project. If several tasks are listed, do them in order, one commit each.
 > 1. Read CLAUDE.md, .claude/STATUS.md, and the plan <PLAN>. Read only the module files the plan names. If a module file has a **Code map**, read it first and open only the source files the plan needs.
 > 2. Follow the plan. Do not depart from it. If you hit a decision the plan does not settle (interfaces, module structure, anything large), do not guess: stop and report the question.
 

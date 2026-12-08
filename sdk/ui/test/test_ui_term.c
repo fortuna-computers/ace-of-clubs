@@ -359,6 +359,10 @@ static void test_keys(void)
     input_is("\x03");
     key(HID_UP, 0, 0);
     input_is("\033[A");
+    key(HID_PAGEUP, 0, 0);
+    input_is("\033[5~");
+    key(0x4E, 0, 0);
+    input_is("\033[6~");
     put("\033[?1h");
     key(HID_UP, 0, 0);
     input_is("\033OA");

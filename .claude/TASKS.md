@@ -126,7 +126,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.3a Widget and `term`: drawing with the card terminal's colors and attributes, keys, cursor, resize, title, bell, exit/hang-up, Start menu entry. Needs 15.1/15.2, 15.3. | ✅ | ✅ |
 | &nbsp;&nbsp;&nbsp;9.3b Scrollback (1000 lines), selection with copy-on-select into the one clipboard, middle-click and Ctrl+Shift+C/V, Edit and context menus, xterm mouse reporting (Shift overrides). Needs 9.3a. Plan `term-select.md`. | ✅ |  |
 | 9.4 Useful apps, in subtasks (2026-12-08; the file manager is its own task, 9.9). |  |  |
-| &nbsp;&nbsp;&nbsp;9.4a Wi-Fi config, started from the Wi-Fi icon (9.1.2): scan, pick a network, password, status, off; the GUI version of 8.2's `wifi`. Needs 9.2.5, 9.2.7, 9.2.12b. |  |  |
+| &nbsp;&nbsp;&nbsp;9.4a Wi-Fi config, started from the Wi-Fi icon (9.1.2): scan, pick a network, password, status, off; the GUI version of 8.2's `wifi`. Needs 9.2.5, 9.2.7, 9.2.12b. Plan `wificonf.md` (2026-12-08: `/sys/wificonf`, opened by "Configure..." in the Wi-Fi drop-down, not in the Start menu). | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.4b Calendar, started from the clock icon (9.1.2): month view, today marked, month and year steps; uses the clock (7, 8). Needs 9.2.2, 9.2.3. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4c Programmer calculator: integer math in hex, decimal, octal and binary, bit operations, a display in each base. Needs 9.2.2, 9.2.3. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4d Notepad: a text area with open and save (file name through 9.2.12b), copy/paste (9.2.13). Needs 9.2.11, 9.2.12b, 9.2.13. |  |  |

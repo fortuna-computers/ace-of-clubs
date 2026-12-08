@@ -122,3 +122,11 @@ def test_page_keys_act_as_ctrl_f_and_b(b):
     out3, _ = b.run("cat p3.txt")
     if len(out3) != 199 or out3 == out1:
         raise TestFailure("Page Up did not go back a page")
+
+
+def test_home_end_keys_act_as_0_and_dollar(b):
+    # Home/End (ESC [ H / F from the GUI terminal, ESC [ 1~ / 4~ elsewhere).
+    vi(b, "he.txt", "iabc def" + ESC + ESC + "[Hx" + ESC + "[Fx:wq\r")
+    expect_file(b, "he.txt", ["bc de"])
+    vi(b, "he2.txt", "iabc def" + ESC + ESC + "[1~x" + ESC + "[4~x:wq\r")
+    expect_file(b, "he2.txt", ["bc de"])

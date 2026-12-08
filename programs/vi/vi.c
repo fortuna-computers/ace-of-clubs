@@ -303,6 +303,10 @@ static int vi_readiseq(void)
 		vi_back("kjlh"[k - 'A']);
 		return 1;
 	}
+	if (k == 'H' || k == 'F') {	/* Ace port: Home and End mean 0 and $ */
+		vi_back(k == 'H' ? '0' : '$');
+		return 1;
+	}
 	if ('A' <= k && k <= 'Z')
 		return 1;
 	int num = 0, mods = 0;	/* the key number, then ;modifiers */
@@ -316,6 +320,10 @@ static int vi_readiseq(void)
 	/* Ace port: Page Up and Page Down mean ^B and ^F */
 	if (k == '~' && (num == 5 || num == 6))
 		vi_back(num == 5 ? TK_CTL('b') : TK_CTL('f'));
+	if (k == '~' && (num == 1 || num == 7))
+		vi_back('0');
+	if (k == '~' && (num == 4 || num == 8))
+		vi_back('$');
 	return 1;
 }
 

@@ -358,6 +358,10 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - `term` against the real WM and card: usage error (exit 2), no WM (exit 1), a command that ends (its status becomes term's: 0, 7, 127 for a missing command; the window goes with it, `wm list` shows none), term killed while a command runs (the pty hangs up: the command is gone), the WM refused nothing (its log), then the card is back in terminal mode.
 - Left out: typing, colors, `vi` inside, resize, selection, scrollback, the wheel and mouse reports (the widget is host-tested in `sdk/ui/test/test_ui_term.c`; the rest by hand).
 
+### `wificonf.t`: Wi-Fi config app (task 9.4a; skipped without the card)
+- `wificonf` against the real WM and card: usage error (exit 2), no WM (exit 1), the window titled "Wi-Fi" in `wm list` while the start-up scan runs, gone when the program is killed, the WM refused nothing (its log), then the card is back in terminal mode.
+- Left out: the list contents, connecting (right and wrong password, open network), the check box, Forget, and the drop-down's Configure... and its raise of a running copy (by hand). The texts are host-tested (`programs/wificonf/test/test_wificonf.c`), the drop-down's items in `test_wm_start.c`.
+
 ### `gpu.t`: graphics card (2; skipped without the card)
 - The window size comes from the card's report; `acetest gpu` puts the card
   back in terminal mode.

@@ -56,6 +56,7 @@ set(program_sources_wmdemo ${ACE_WM_CLIENT})
 # Programs with widgets link the widget library (which brings the WM's).
 set(program_sources_uitest ${ACE_UI})
 set(program_sources_uidemo ${ACE_UI})
+set(program_sources_wificonf ${ACE_UI})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
 set(program_sources_vtdump ${ACE_VTERM})
 # The terminal links the terminal widget (libvterm, and the widget library).

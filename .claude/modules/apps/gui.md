@@ -23,13 +23,13 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_clients.c`: connections, HELLO, clients' requests and drawing, non-blocking sends and backlog, cleanup.
 - `wm_windows.c`: the window table, frames (boxes, zones, shadow), the desktop and the card's window commands.
 - `wm_menubar.c`: the menu bar and the open drop-downs and submenus (draws `wm_menu` rules, sends MENU).
-- `wm_barparts.c`: the bar's own titles (Start, Windows, Wi-Fi, clock) as small menus.
-- `wm_start.c`: the Start menu's items; launching and reaping programs, About, kshell, Quit GUI, Restart, Turn off.
+- `wm_barparts.c`: the bar's own titles (Start, Windows, Wi-Fi, clock) as small menus; the Wi-Fi one ends with "Configure..." (opens `/sys/wificonf`).
+- `wm_start.c`: the Start menu's items; launching and reaping programs, `start_open_app` (start a program or raise its window), About, kshell, Quit GUI, Restart, Turn off.
 - `wm_dialog.c`: the WM's own dialogs (confirmations, About).
 - `wm_switcher.c`: the Alt+Tab switcher box.
 - `wm_menu.c`, `wm_menu.h`: menu sets, layout, shortcuts and navigation rules (plain C, host-tested).
 - `wm_startmenu.c`, `wm_startmenu.h`: Start menu items from `start.menu` files and command-line splitting (plain C).
-- `wm_status.c`, `wm_status.h`: the clock's text and the Wi-Fi drop-down's lines (plain C).
+- `wm_status.c`, `wm_status.h`: the clock's text and the Wi-Fi drop-down's lines and items (plain C).
 - `wm_states.c`, `wm_states.h`: most-recently-used order, Alt+Tab keys, maximize and restore rectangles (plain C).
 - `wm_theme.c`, `wm_theme.h`: the theme's keys, defaults and checks from the `[wm]` settings (plain C).
 - `wm_route.c`, `wm_route.h`: mouse-motion merging, the pointer grab, the escape keys (plain C).

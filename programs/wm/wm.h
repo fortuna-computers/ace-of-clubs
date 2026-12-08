@@ -364,6 +364,10 @@ bool parts_tick(bool *wifi);
 wm_menu *start_menu_read(void);
 // A Start menu item picked.
 void start_pick(uint16_t id);
+// Open the program at path for the bar (Wi-Fi > Configure...): the window of
+// the copy this launched before, raised, if it still runs; else start one.
+void start_open_app(const char *path);
+#define WM_WIFI_APP "/sys/wificonf"
 // Reap the programs the Start menu launched that ended (logged).
 void start_reap(void);
 // End the programs it launched that still run (the GUI quits).

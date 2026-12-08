@@ -273,6 +273,41 @@ static void test_wifi_lines(void)
     assert(n == 2 && strcmp(lines[0], "No network saved") == 0 && strcmp(lines[1], "Idle") == 0);
 }
 
+static void check_items(const ace_wifi_status_t *st, int lines_n)
+{
+    char lines[WM_WIFI_LINES][WM_WIFI_LINE_MAX];
+    wm_menu_item items[WM_WIFI_ITEMS];
+    int n = wm_wifi_items(st, lines, items, WM_WIFI_ITEMS);
+    assert(n == lines_n + 3);
+    assert(items[0].depth == 0 && strcmp(items[0].label, "Wi-Fi") == 0);
+    for (int i = 1; i <= lines_n; i++)
+        assert(items[i].depth == 1 && (items[i].flags & WM_MENU_DISABLED));
+    assert(items[n - 2].depth == 1 && (items[n - 2].flags & WM_MENU_SEPARATOR));
+    assert(items[n - 1].id == WM_WIFI_CONFIGURE && items[n - 1].flags == 0
+           && strcmp(items[n - 1].label, "Configure...") == 0);
+    static uint8_t buf[WM_MENU_ITEMS_MAX * (WM_MENU_ITEM_FIXED + WM_MENU_LABEL_MAX + 1)];
+    int len = wm_menu_encode(items, (size_t)n, buf, sizeof buf);
+    assert(len > 0);
+    wm_menu *m;
+    char why[128];
+    assert(wm_menu_parse(buf, (size_t)len, (uint16_t)n, &m, why, sizeof why) == 0);
+    wm_menu_free(m);
+}
+
+static void test_wifi_items(void)
+{
+    ace_wifi_status_t st = { .state = ACE_WIFI_CONNECTED, .ssid = "home", .rssi = -61, .ip = 1 };
+    check_items(&st, 4);
+    st = (ace_wifi_status_t){ .state = ACE_WIFI_OFF, .ssid = "home" };
+    check_items(&st, 2);
+    st = (ace_wifi_status_t){ .state = ACE_WIFI_IDLE };
+    check_items(&st, 2);
+    st = (ace_wifi_status_t){ .state = ACE_WIFI_CONNECTING, .ssid = "x", .last_error = "wrong password" };
+    check_items(&st, 3);
+    st = (ace_wifi_status_t){ .state = ACE_WIFI_CONNECTED, .ssid = "x", .last_error = "e" };
+    check_items(&st, 5);
+}
+
 static void test_about_text(void)
 {
     char buf[32];
@@ -298,6 +333,7 @@ int main(void)
     test_split();
     test_clock();
     test_wifi_lines();
+    test_wifi_items();
     test_about_text();
     printf("test_wm_start: all passed\n");
     return 0;

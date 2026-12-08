@@ -183,11 +183,9 @@ static void wifi_poll(void)
 static wm_menu *wifi_menu(void)
 {
     char lines[WM_WIFI_LINES][WM_WIFI_LINE_MAX];
-    int n = wm_wifi_lines(&wifi, lines);
-    const char *p[WM_WIFI_LINES];
-    for (int i = 0; i < n; i++)
-        p[i] = lines[i];
-    return info_menu("Wi-Fi", p, n);
+    wm_menu_item items[WM_WIFI_ITEMS];
+    int n = wm_wifi_items(&wifi, lines, items, WM_WIFI_ITEMS);
+    return parts_menu_of(items, n, "Wi-Fi");
 }
 
 // ---- The parts ---------------------------------------------------------------
@@ -337,6 +335,8 @@ void parts_pick(int part, uint16_t id)
         win_t *w = win_find(id);
         if (w != NULL && !w->popup)   // gone meanwhile: nothing
             win_activate(w);
+    } else if (part == PART_WIFI && id == WM_WIFI_CONFIGURE) {
+        start_open_app(WM_WIFI_APP);
     }
 }
 

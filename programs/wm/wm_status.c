@@ -66,6 +66,20 @@ int wm_wifi_lines(const ace_wifi_status_t *st, char lines[WM_WIFI_LINES][WM_WIFI
     return n;
 }
 
+int wm_wifi_items(const ace_wifi_status_t *st, char lines[WM_WIFI_LINES][WM_WIFI_LINE_MAX],
+                  wm_menu_item *items, int max)
+{
+    if (max < WM_WIFI_ITEMS)
+        return 0;
+    int n = 0, lines_n = wm_wifi_lines(st, lines);
+    items[n++] = (wm_menu_item){ .depth = 0, .label = "Wi-Fi" };
+    for (int i = 0; i < lines_n; i++)
+        items[n++] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_DISABLED, .label = lines[i] };
+    items[n++] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_SEPARATOR };
+    items[n++] = (wm_menu_item){ .depth = 1, .id = WM_WIFI_CONFIGURE, .label = "Configure..." };
+    return n;
+}
+
 void wm_ip_text(uint32_t ip, char *buf, size_t size)
 {
     const uint8_t *a = (const uint8_t *)&ip;   // network order: first byte first

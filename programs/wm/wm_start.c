@@ -31,6 +31,7 @@ static const char *const menu_files[] = { "/sys/etc/start.menu", "/sd/etc/start.
 static wm_start_menu sm;               // the last one read: its command lines
 static int launched[LAUNCHED_MAX];
 static int nlaunched;
+static int app_pid = -1;               // the last start_open_app launch
 
 // ---- The menu ----------------------------------------------------------------
 
@@ -93,7 +94,8 @@ static void couldnt_start(const char *what, const char *why)
     dialog_open("Start menu", lines, 1, NULL, "OK", NULL);
 }
 
-static void launch(const char *command)
+// Starts command; its pid, or -1 (logged, and the dialog shown).
+static int launch(const char *command)
 {
     char line[WM_START_COMMAND_MAX + 1], why[96];
     snprintf(line, sizeof line, "%s", command);
@@ -101,18 +103,18 @@ static void launch(const char *command)
     if (wm_start_split(line, argv, why, sizeof why) < 0) {
         wm_log("start.menu: \"%s\": %s; not started", command, why);
         couldnt_start(command, why);
-        return;
+        return -1;
     }
     start_reap();
     if (nlaunched == LAUNCHED_MAX) {
         couldnt_start(argv[0], "too many programs");
-        return;
+        return -1;
     }
     int p[2];
     if (pipe(p) < 0) {
         wm_log("couldn't start %s: pipe: %s", argv[0], strerror(errno));
         couldnt_start(argv[0], strerror(errno));
-        return;
+        return -1;
     }
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
@@ -132,10 +134,11 @@ static void launch(const char *command)
     if (r != 0) {
         wm_log("couldn't start %s: %s", argv[0], strerror(r));
         couldnt_start(argv[0], strerror(r));
-        return;
+        return -1;
     }
     launched[nlaunched++] = pid;
     wm_log("started pid %d: %s", pid, command);
+    return pid;
 }
 
 static void forget(int pid, int status)
@@ -221,6 +224,27 @@ static void confirm(const char *title, const char *question, const char *ok, voi
     dialog_open(title, lines, 1, "Cancel", ok, on_ok);
 }
 
+void start_open_app(const char *path)
+{
+    start_reap();
+    bool running = false;
+    for (int i = 0; i < nlaunched; i++)
+        running |= launched[i] == app_pid;
+    if (!running || app_pid < 0) {
+        app_pid = launch(path);
+        return;
+    }
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {
+        win_t *w = &wm_windows[i];
+        if (w->used && !w->popup && w->owner_id == 0 && w->owner != NULL
+            && w->owner->pid == app_pid) {
+            win_activate(w);
+            return;
+        }
+    }
+    wm_log("%s is starting", path);
+}
+
 void start_pick(uint16_t id)
 {
     switch (id) {
@@ -252,5 +276,5 @@ void start_pick(uint16_t id)
     }
     const char *command = wm_start_command(&sm, id);
     if (command != NULL)
-        launch(command);
+        launch(command);   // the pid isn't needed
 }

@@ -623,6 +623,20 @@ def find_files(names):
     return chosen
 
 
+def session_sh(board):
+    """The tests need the card in terminal mode, so init must not start the
+    window manager (system.conf [init] session defaults to wm). Set it to sh
+    on the card and reboot; returns True if it was changed (main puts it back)."""
+    out, _ = board.run("config get init.session")
+    if out == ["sh"]:
+        return False
+    out, status = board.run("config set init.session sh")
+    if status != 0:
+        raise TestFailure(f"can't set init.session to sh (is the SD card in?): {out}")
+    board.reset()
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("files", nargs="*")
@@ -637,6 +651,7 @@ def main():
     board = Board(args.uart, OUT)
     # Opening the UART has just reset the board: wait for that boot.
     board.after_boot(0)
+    changed = False if args.cmd else session_sh(board)
     if args.cmd:
         out, status = board.run(args.cmd, timeout=60)
         print("\n".join(out))
@@ -654,6 +669,8 @@ def main():
             first = False
         else:
             run_file(board, path, args, results)
+    if changed:
+        board.run("config unset init.session")   # back to the default
     board.close()
 
     if board.retyped:

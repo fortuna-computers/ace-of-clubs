@@ -1,8 +1,11 @@
 // init: process 1. The kernel starts it at boot; it sets up the first
-// environment and runs the shell on the terminal, starting a new one each
-// time the shell exits (exit, Ctrl-D). It never ends.
+// environment, runs the shell on the terminal, starting a new one each time
+// it exits (exit, Ctrl-D), and, when [init] session in system.conf is wm (the
+// default), the window manager beside it. It never ends.
+#include <ace/config.h>
 #include <errno.h>
 #include <spawn.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,28 +14,86 @@
 #include <unistd.h>
 
 #define SHELL       "/sys/sh"
+#define WM          "/sys/wm"
 #define PATH        "/sys"
 #define HOME        "/sd/home"   // sh runs $HOME/.shrc at start
 #define QUICK_EXIT  2   // seconds: a shell ending sooner is failing, not used
 #define RETRY_PAUSE 5   // seconds to wait before starting it again then
+#define WM_TRIES    2   // quick window manager endings in a row before giving up
+#define POLL_MS     100 // how often init looks at its children
 
 extern char **environ;
 
-// Start the shell and wait for it. Returns its wait status, or -1 (errno
-// set) when it could not start or be waited for.
-static int run_shell(void)
+// Start a program with init's environment. Returns its pid, or -1 (errno set).
+static pid_t start(const char *path, char *const argv[])
 {
-    char *argv[] = { SHELL, NULL };
     pid_t pid;
-    int err = posix_spawn(&pid, SHELL, NULL, NULL, argv, environ);
+    int err = posix_spawn(&pid, path, NULL, NULL, argv, environ);
     if (err != 0) {
         errno = err;
         return -1;
     }
-    int status;
-    if (waitpid(pid, &status, 0) < 0)
-        return -1;
-    return status;
+    return pid;
+}
+
+// A program init keeps running: the pid, when it started, and, for the one
+// that may be given up, how many times in a row it ended at once.
+struct job {
+    const char *path;
+    char *const *argv;
+    pid_t pid;          // 0: not running
+    time_t started;
+    time_t restart_at;  // when to start it again (0: now)
+    int quick;          // consecutive quick endings
+    bool given_up;
+};
+
+static void job_start(struct job *j)
+{
+    j->started = time(NULL);
+    j->pid = start(j->path, j->argv);
+    if (j->pid < 0) {
+        fprintf(stderr, "init: %s: %s\n", j->path, strerror(errno));
+        j->pid = 0;
+        j->started = 0;   // counts as a quick ending
+    }
+}
+
+// The job ended (or never started): plan its restart. The shell is started
+// again for ever; the window manager is given up after WM_TRIES quick
+// endings in a row (the shell on the UART is then what is left).
+static void job_ended(struct job *j, int max_quick)
+{
+    time_t now = time(NULL);
+    j->pid = 0;
+    if (now - j->started >= QUICK_EXIT) {
+        j->quick = 0;
+        j->restart_at = 0;
+        return;
+    }
+    j->quick++;
+    if (max_quick > 0 && j->quick >= max_quick) {
+        fprintf(stderr, "init: %s ended at once %d times; not starting it again\n",
+                j->path, j->quick);
+        j->given_up = true;
+        return;
+    }
+    fprintf(stderr, "init: %s ended at once; starting it again in %d s\n",
+            j->path, RETRY_PAUSE);
+    j->restart_at = now + RETRY_PAUSE;
+}
+
+static void job_tick(struct job *j, pid_t ended, int max_quick)
+{
+    if (j->given_up)
+        return;
+    if (j->pid > 0 && j->pid == ended)
+        job_ended(j, max_quick);
+    if (j->pid == 0 && time(NULL) >= j->restart_at) {
+        job_start(j);
+        if (j->pid == 0)
+            job_ended(j, max_quick);
+    }
 }
 
 int main(void)
@@ -42,14 +103,24 @@ int main(void)
     if (setenv("HOME", HOME, 1) != 0)
         fprintf(stderr, "init: HOME not set: %s\n", strerror(errno));
 
+    char session[16];
+    ace_config_get("init", "session", "wm", session, sizeof session);
+    bool want_wm = strcmp(session, "wm") == 0;
+    if (!want_wm && strcmp(session, "sh") != 0)
+        fprintf(stderr, "init: init.session '%s' is not wm or sh; starting sh only\n", session);
+
+    char *sh_argv[] = { SHELL, NULL };
+    char *wm_argv[] = { WM, "-s", NULL };
+    struct job sh = { .path = SHELL, .argv = sh_argv };
+    struct job wm = { .path = WM, .argv = wm_argv, .given_up = !want_wm };
+
     for (;;) {
-        time_t start = time(NULL);
-        if (run_shell() < 0)
-            fprintf(stderr, "init: %s: %s\n", SHELL, strerror(errno));
-        if (time(NULL) - start < QUICK_EXIT) {
-            fprintf(stderr, "init: %s ended at once; starting it again in %d s\n",
-                    SHELL, RETRY_PAUSE);
-            sleep(RETRY_PAUSE);
-        }
+        pid_t ended = waitpid(-1, NULL, WNOHANG);
+        if (ended < 0)
+            ended = 0;   // no children yet or any more
+        job_tick(&sh, ended, 0);
+        job_tick(&wm, ended, WM_TRIES);
+        if (ended == 0)
+            usleep(POLL_MS * 1000);
     }
 }

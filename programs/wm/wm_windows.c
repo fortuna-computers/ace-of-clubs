@@ -220,7 +220,8 @@ win_t *win_find(uint16_t id)
 static bool id_used(void *ctx, uint16_t id)
 {
     (void)ctx;
-    return win_find(id) != NULL || bar_owns(id) || dialog_owns(id) || switcher_owns(id);
+    return win_find(id) != NULL || bar_owns(id) || pmenu_owns(id) || dialog_owns(id)
+           || switcher_owns(id);
 }
 
 uint16_t win_new_id(void)
@@ -469,8 +470,10 @@ int win_create(client_t *owner, const wm_msg *m)
         wm_mru_front(&mru, id);
     }
     wm_cmd_flush(&c);
-    if (popup)
+    if (popup) {
         bar_raise();
+        pmenu_raise();
+    }
     return id;
 }
 
@@ -490,6 +493,7 @@ void win_destroy(win_t *w)
         focus_elsewhere(&c);
     wm_cmd_flush(&c);
     bar_menus_changing(w);
+    pmenu_window_going(w, true);
     wm_menu_free(w->menu);
     *w = (win_t){ 0 };
     wm_window_gone(id);
@@ -694,6 +698,7 @@ void win_set_state(win_t *w, uint8_t state)
     wm_cmd_flush(&c);
     wm_debug("window %u: state %u -> %u", w->id, old, state);
     if (state == WM_STATE_MINIMIZED) {
+        pmenu_window_going(w, false);
         popups_outside(w->owner);
         wm_window_gone(w->id);   // a pointer grab on it ends
     }

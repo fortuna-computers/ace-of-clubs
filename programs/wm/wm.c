@@ -225,6 +225,7 @@ void wm_theme_reload_now(void)
     dialog_close();
     switcher_close();
     bar_close();
+    pmenu_close();
     theme_load();
     wins_theme_changed();
     bar_theme_changed();
@@ -255,6 +256,7 @@ static void recover(void)
     swallowed = 0;
     dialog_lost();
     switcher_lost();
+    pmenu_lost();
     wins_recreate();
     desktop_setup();
     bar_setup();
@@ -288,6 +290,10 @@ static void keyboard(const FcEvent *ev)
         if (switcher_key(ev)) {   // Alt+Tab, and every key while its box is open
             if (ev->pressed)
                 wm_keys_keep(&keys, ev->key.hid);
+            break;
+        }
+        if (ev->pressed && pmenu_key(ev)) {   // every key while a popup menu is open
+            wm_keys_keep(&keys, ev->key.hid);
             break;
         }
         if (ev->pressed && bar_key(ev)) {
@@ -325,6 +331,31 @@ static bool popups_outside(const FcEvent *ev)
     return any;
 }
 
+// A mouse event for the clients' windows, through the pointer grab.
+static void route(const FcEvent *ev)
+{
+    FcEvent out;
+    int r = wm_grab_route(&grab, ev, win_origin, NULL, &out);
+    if (r & WM_ROUTE_STARTED) {
+        win_t *w = win_find(out.window);
+        if (w != NULL && w->motion) {
+            grab_motion = true;
+            wins_motion_all(true);
+        }
+    }
+    if (r & WM_ROUTE_DELIVER) {
+        client_t *c = owner_of(out.window);
+        if (out.type == FC_EV_MOUSE_MOTION)
+            cli_motion(c, &out);
+        else
+            cli_card_event(c, &out);
+    }
+    if ((r & WM_ROUTE_ENDED) && grab_motion) {
+        grab_motion = false;
+        wins_motion_all(false);
+    }
+}
+
 static void mouse(const FcEvent *ev)
 {
     bool button = ev->type == FC_EV_MOUSE_BUTTON && ev->mouse_button.button <= FC_BUTTON_MIDDLE;
@@ -339,6 +370,23 @@ static void mouse(const FcEvent *ev)
         if (button && ev->pressed && !grab.active)
             popups_outside(ev);   // the clients' popups close; the press is the bar's
         bar_mouse(ev);
+        return;
+    }
+    if (pmenu_owns(ev->window)) {   // a program's popup menu, the WM's to run
+        if (button && ev->pressed && !grab.active)
+            popups_outside(ev);
+        // The press that opened it may still be held: its release ends the
+        // grab (the program gets it, as any release of its press). Moved
+        // to the screen before a pick closes the menu's windows.
+        FcEvent release = *ev;
+        pmenu_to_screen(&release);
+        pmenu_mouse(ev);
+        if (grab.active && button && !ev->pressed)
+            route(&release);
+        return;
+    }
+    if (!grab.active && pmenu_press_outside(ev)) {
+        swallowed |= bit;   // it closed the popup menu, and goes nowhere
         return;
     }
     if (!grab.active && bar_press_outside(ev)) {
@@ -362,26 +410,7 @@ static void mouse(const FcEvent *ev)
             }
         }
     }
-    FcEvent out;
-    int r = wm_grab_route(&grab, ev, win_origin, NULL, &out);
-    if (r & WM_ROUTE_STARTED) {
-        win_t *w = win_find(out.window);
-        if (w != NULL && w->motion) {
-            grab_motion = true;
-            wins_motion_all(true);
-        }
-    }
-    if (r & WM_ROUTE_DELIVER) {
-        client_t *c = owner_of(out.window);
-        if (out.type == FC_EV_MOUSE_MOTION)
-            cli_motion(c, &out);
-        else
-            cli_card_event(c, &out);
-    }
-    if ((r & WM_ROUTE_ENDED) && grab_motion) {
-        grab_motion = false;
-        wins_motion_all(false);
-    }
+    route(ev);
 }
 
 static wm_rect rect_of(int16_t x, int16_t y, uint16_t w, uint16_t h)
@@ -403,6 +432,9 @@ static void handle_event(const FcEvent *ev)
         if (bar_owns(ev->window)) {
             if (ev->expose.count == 0)
                 bar_exposed(ev->window);
+        } else if (pmenu_owns(ev->window)) {
+            if (ev->expose.count == 0)
+                pmenu_exposed(ev->window);
         } else if (dialog_owns(ev->window)) {
             dialog_exposed(ev);
         } else if (switcher_owns(ev->window)) {

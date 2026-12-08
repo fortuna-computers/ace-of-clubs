@@ -66,6 +66,7 @@ static void draw(void)
 static void open_box(void)
 {
     bar_close();   // its menus' places in the window budget
+    pmenu_close();
     const wm_theme *t = &wm_theme_now;
     int font_w = wm_font_w(t->font), s = wm_theme_shadow_w(t);
     int chars = 16;

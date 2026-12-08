@@ -1,4 +1,4 @@
-// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1): the messages GUI programs
+// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9): the messages GUI programs
 // (clients) and the window manager (programs/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 4
+#define WM_PROTO_VERSION 5
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -79,6 +79,8 @@
 #define WM_MENU_LABEL_MAX 40           // bytes of an item's label
 #define WM_MENU_TITLE_LABEL_MAX 20     // bytes of a title's label
 #define WM_MENU_ITEM_FIXED 9           // an item's bytes before its label
+// A popup menu's items (MENU_POPUP, task 9.2.9) have no titles: depth 0 an
+// item, 1 a submenu item. Their shortcuts are shown, not bound.
 
 // The theme's colors by role (THEME_GET, THEME; task 9.2.1): THEME carries a
 // table the WM fills and clients index with these. A client that knows more
@@ -117,6 +119,7 @@ typedef enum {
     WM_WINDOW_MOTION_SET = 0x14,
     WM_MENU_SET = 0x15,
     WM_WINDOW_STATE = 0x16,
+    WM_MENU_POPUP = 0x17,
     WM_DRAW = 0x18,
     WM_IMAGE_ALLOC = 0x20,
     WM_IMAGE_FREE = 0x21,
@@ -143,6 +146,7 @@ typedef enum {
     WM_STATE = 0x99,
     WM_THEME = 0x9A,
     WM_THEME_CHANGED = 0x9B,
+    WM_MENU_POPUP_DONE = 0x9C,
 } wm_msg_type;
 
 typedef struct {
@@ -188,6 +192,16 @@ typedef struct {
             size_t len;
         } menu_set;
         uint16_t menu_id;    // MENU (id = window): the item picked
+        struct {          // MENU_POPUP (id = window): count items (wm_menu_encode) at (x, y)
+            int16_t x, y;        // the window's client coordinates
+            uint16_t count;
+            const uint8_t *items;
+            size_t len;
+        } menu_popup;
+        struct {          // MENU_POPUP_DONE (id = window): the popup menu closed
+            uint8_t picked;      // 1: an item was picked, 0: dismissed
+            uint16_t item;       // the item's id, when picked
+        } popup_done;
         uint8_t state;       // WINDOW_STATE, STATE (id = window): WM_STATE_*
         struct {          // THEME: count colors, indexed by wm_color_role
             uint8_t count;

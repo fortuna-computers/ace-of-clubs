@@ -13,6 +13,8 @@
 // - ui_scroll.c: the scrollbar.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
+// - ui_context.c: context menus (UI_MSG_CONTEXT's bubbling, ui_popup_menu and
+//   the WM's answers).
 // - ui_paint.c: dirty areas, the flush (one draw batch per window), the
 //   ui_draw_* helpers.
 // - ui_loop.c: ui_init/ui_exit, ui_run, ui_dispatch, fd watches, timers.
@@ -171,6 +173,17 @@ bool ui__screen_size(int *w, int *h);
 // A key for a window with a popup: 1 when it is spent, 0 when the popup
 // closed meanwhile and the key goes on its normal way.
 int ui__popup_key(ui_widget *owner_root, ui_key *k);
+
+// ---- ui_context.c (task 9.2.9) ----
+// UI_MSG_CONTEXT to w at (x, y) in w's coordinates, bubbling up to the
+// first enabled widget that handles it.
+void ui__context(ui_widget *w, int x, int y, bool keyboard);
+// The WM's answer to a popup menu: MENU_POPUP_DONE, or an ERROR for
+// MENU_POPUP (the asking widget's entry is dropped).
+void ui__menu_done(const wm_event *ev);
+void ui__menu_refused(int window);
+// The library disconnects: nothing waits for an answer any more.
+void ui__menu_reset(void);
 
 // ---- ui_input.c ----
 void ui__card_event(ui_widget *root, const FcEvent *ev);

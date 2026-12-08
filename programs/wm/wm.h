@@ -7,7 +7,8 @@
 // wm.c: the card, the main loop, events from the card. wm_clients.c:
 // connections, requests, sending to clients, cleanup. wm_windows.c: the
 // window table, frames, the desktop and the card's window commands.
-// wm_menubar.c: the menu bar and the open menus. wm_barparts.c: the bar's
+// wm_menubar.c: the menu bar and the open menus. wm_popupmenu.c: the
+// programs' popup (context) menus. wm_barparts.c: the bar's
 // own titles (the Start menu's card, Wi-Fi, the clock). wm_start.c: the
 // Start menu's items (launching programs, Quit GUI, Restart, Turn off).
 // wm_dialog.c: the WM's own dialogs (confirmations, About). wm_switcher.c:
@@ -251,6 +252,45 @@ void bar_theme_changed(void);
 int bar_timeout(void);
 // Redraw the clock when its text changed, follow the Wi-Fi status.
 void bar_tick(void);
+// Shared with wm_popupmenu.c: the menus' metrics from the theme; a popup
+// window of the WM's (0: no id left, logged) and its end (*id then 0); a
+// drop-down or submenu l of m drawn in window id, highlighting item (and
+// mark, a parent whose submenu is open).
+wm_menu_metrics bar_metrics(void);
+uint16_t bar_create_popup(wm_rect r, uint8_t background);
+void bar_destroy_popup(uint16_t *id);
+void bar_draw_list(uint16_t id, const wm_menu *m, const wm_menu_list *l, int item, int mark);
+
+// ---- wm_popupmenu.c ----------------------------------------------------
+// The popup (context) menu a program asks for (MENU_POPUP, task 9.2.9): the
+// bar's drop-down and submenu, at a point, run by wm_menu.h's rules. One
+// at a time, and never with the bar's menus open; MENU_POPUP_DONE tells
+// its program when it closes.
+
+// Open m (wm_menu_popup_parse's, now owned) for window w at screen (x, y):
+// the one open closes first (DONE, not picked), the bar's menus too.
+void pmenu_open(win_t *w, wm_menu *m, int x, int y);
+bool pmenu_owns(uint16_t id);
+bool pmenu_is_open(void);
+// Closed without a pick (DONE picked 0): Esc, Alt+Tab, the bar opening, the
+// theme changing.
+void pmenu_close(void);
+void pmenu_mouse(const FcEvent *ev);
+// A mouse event on its windows moved to the screen's (window 0).
+void pmenu_to_screen(FcEvent *ev);
+// A mouse event outside the popup menu: true for a press that closed it (it
+// then goes nowhere).
+bool pmenu_press_outside(const FcEvent *ev);
+void pmenu_exposed(uint16_t id);
+// A key press while it is open: true when it took it (every key but F10,
+// which closes it and goes on to the bar).
+bool pmenu_key(const FcEvent *ev);
+// w is being destroyed (no DONE: it is gone) or minimized (DONE picked 0).
+void pmenu_window_going(const win_t *w, bool destroyed);
+// A client popup appeared: the open menus go back on top.
+void pmenu_raise(void);
+// kshell emptied the card: the menu is gone (DONE picked 0).
+void pmenu_lost(void);
 
 // ---- wm_barparts.c -----------------------------------------------------
 // The bar's own titles, each a small menu of the WM's joined with the

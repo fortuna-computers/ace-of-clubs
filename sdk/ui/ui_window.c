@@ -247,7 +247,13 @@ void ui__window_event(const wm_event *ev)
         ui__theme_changed();
         return;
     }
+    if (ev->type == WM_EV_MENU_POPUP_DONE) {
+        ui__menu_done(ev);
+        return;
+    }
     if (ev->type == WM_EV_ERROR) {
+        if (ev->error.msg_type == WM_MENU_POPUP)
+            ui__menu_refused(ev->error.id);
         ui__fail("ui_dispatch", ev->error.err, "the WM refused %s for window or slot %u: %s",
                  wm_msg_name(ev->error.msg_type), ev->error.id, strerror(ev->error.err));
         return;

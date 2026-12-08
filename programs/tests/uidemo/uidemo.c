@@ -1,5 +1,9 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.8, a
+// mouse and keyboard; each widget task adds its widget here. In 9.2.9, a
+// "Context menus" window: a right-click (or Shift+F10, the Menu key) on its
+// background opens a popup menu (items, a separator, a disabled item, a
+// checked one, a submenu; the pick is printed), and a list box has its own
+// (a right press selects the row first). In 9.2.8, a
 // "Drop-downs" window: five colors (a label shows the pick), 40 items (a
 // scrollbar in the list), one at the window's bottom (drag the window low
 // on the screen and it opens upward) and a disabled one. In 9.2.7, a "Lists" window: a single list of 30 rows (Enter
@@ -309,6 +313,83 @@ static void dropdown_window(void)
     ui_widget_enable(off, false);
 }
 
+// Context menus (task 9.2.9): the window's background and a list box.
+enum { CM_CUT = 1, CM_COPY, CM_PASTE, CM_WRAP, CM_RED, CM_GREEN, CM_OPEN, CM_REMOVE };
+static bool wrap = true;
+
+static void menu_pick(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    if (event == UI_MENU_CLOSED) {
+        printf("uidemo: %s: popup menu closed\n", (const char *)user);
+        fflush(stdout);
+        return;
+    }
+    int id = *(int *)arg;
+    static const char *const names[] = { "?", "Cut", "Copy", "Paste", "Wrap", "Red", "Green",
+                                         "Open", "Remove" };
+    printf("uidemo: %s: picked %s\n", (const char *)user,
+           id > 0 && id <= CM_REMOVE ? names[id] : "?");
+    if (id == CM_WRAP)
+        wrap = !wrap;
+    if (id == CM_REMOVE && ui_list_selected(w) >= 0)
+        ui_list_remove(w, ui_list_selected(w));
+    fflush(stdout);
+}
+
+static void background_menu(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    ui_context *c = arg;
+    const wm_menu_item items[] = {
+        { 0, 0, CM_CUT, WM_MOD_CTRL, 'x', "Cut" },
+        { 0, 0, CM_COPY, WM_MOD_CTRL, 'c', "Copy" },
+        { 0, WM_MENU_DISABLED, CM_PASTE, WM_MOD_CTRL, 'v', "Paste" },
+        { 0, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 0, wrap ? WM_MENU_CHECKED : 0, CM_WRAP, 0, 0, "Wrap" },
+        { 0, 0, 0, 0, 0, "Color" },
+        { 1, 0, CM_RED, 0, 0, "Red" },
+        { 1, 0, CM_GREEN, 0, 0, "Green" },
+    };
+    printf("uidemo: context menu at %d,%d%s\n", c->x, c->y, c->keyboard ? " (keyboard)" : "");
+    fflush(stdout);
+    ui_popup_menu(w, c->x, c->y, items, sizeof items / sizeof items[0]);
+}
+
+static void row_menu(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    ui_context *c = arg;
+    int sel = ui_list_selected(w);
+    const wm_menu_item items[] = {
+        { 0, sel < 0 ? WM_MENU_DISABLED : 0, CM_OPEN, 0, 0, "Open" },
+        { 0, sel < 0 ? WM_MENU_DISABLED : 0, CM_REMOVE, 0, 0, "Remove" },
+    };
+    ui_popup_menu(w, c->x, c->y, items, 2);
+}
+
+static void context_window(void)
+{
+    ui_window *win = ui_window_new("Context menus", 260, 170, 0);
+    if (win == NULL)
+        return;
+    ui_label_new(win, 10, 10, 0, 0, "Right-click here, or Shift+F10");
+    ui_on(win, UI_CONTEXT, background_menu, NULL);
+    ui_on(win, UI_MENU, menu_pick, "window");
+    ui_on(win, UI_MENU_CLOSED, menu_pick, "window");
+    ui_widget *l = ui_list_new(win, 10, 40, 160, 120, 0);
+    char text[32];
+    for (int i = 0; i < 10; i++) {
+        snprintf(text, sizeof text, "File %d.txt", i);
+        ui_list_add(l, text, i);
+    }
+    ui_on(l, UI_CONTEXT, row_menu, NULL);
+    ui_on(l, UI_MENU, menu_pick, "list");
+    ui_on(l, UI_MENU_CLOSED, menu_pick, "list");
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -333,6 +414,7 @@ int main(void)
     scroll_window();
     list_window();
     dropdown_window();
+    context_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

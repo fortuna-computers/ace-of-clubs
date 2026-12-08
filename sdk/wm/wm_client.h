@@ -52,6 +52,7 @@ typedef enum {
     WM_EV_MENU,              // menu: the user picked a menu item (or its shortcut)
     WM_EV_STATE,             // state: the window was minimized, maximized or restored
     WM_EV_THEME_CHANGED,     // the theme was reloaded: wm_theme_get again
+    WM_EV_MENU_POPUP_DONE,   // popup_done: a popup menu (wm_menu_popup) closed
 } wm_event_type;
 
 typedef struct {
@@ -70,6 +71,11 @@ typedef struct {
             uint16_t window;     // the window whose menus it is
             uint16_t id;         // the item's id (wm_menu_item.id)
         } menu;
+        struct {
+            uint16_t window;     // the window it opened on
+            bool picked;         // an item was picked (else dismissed)
+            uint16_t id;         // the item's id, when picked
+        } popup_done;
         struct {
             uint16_t window;
             uint8_t state;       // WM_STATE_NORMAL, WM_STATE_MINIMIZED, WM_STATE_MAXIMIZED
@@ -157,6 +163,17 @@ int wm_upload(int slot, const void *file, size_t n);
 // another program's window). EMSGSIZE: the set doesn't fit one message
 // (8 KB, about 200 items of 30-byte labels).
 int wm_menu_set(uint16_t win, const wm_menu_item *items, size_t n);
+
+// A popup (context) menu (task 9.2.9): the WM opens its own drop-down with
+// items at (x, y) in win's client coordinates and runs it (its look, keys
+// and mouse rules are the menu bar's). items have no titles: depth 0 an
+// item, 1 a submenu item; shortcuts are shown but not bound. Asynchronous:
+// WM_EV_MENU_POPUP_DONE follows when it closes, picked or not (none when
+// win is destroyed meanwhile). One at a time: a new one closes the open
+// one (its DONE, not picked, comes first). A refusal comes as WM_EV_ERROR
+// (EINVAL: unknown or minimized window, a bad set; EPERM: another
+// program's window). EMSGSIZE: the set doesn't fit one message.
+int wm_menu_popup(uint16_t win, int x, int y, const wm_menu_item *items, size_t n);
 
 // Make the WM reread its theme (the [wm] and [ui] settings) and redraw.
 // Asynchronous; every client then gets WM_EV_THEME_CHANGED.

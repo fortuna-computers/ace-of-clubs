@@ -184,6 +184,12 @@ static bool to_event(const wm_msg *m, wm_event *ev)
         ev->menu.window = m->id;
         ev->menu.id = m->menu_id;
         return true;
+    case WM_MENU_POPUP_DONE:
+        ev->type = WM_EV_MENU_POPUP_DONE;
+        ev->popup_done.window = m->id;
+        ev->popup_done.picked = m->popup_done.picked != 0;
+        ev->popup_done.id = m->popup_done.item;
+        return true;
     case WM_ERROR:
         ev->type = WM_EV_ERROR;
         ev->window = 0;
@@ -596,6 +602,24 @@ int wm_menu_set(uint16_t win, const wm_menu_item *items, size_t n)
         return fail(EMSGSIZE);
     wm_msg m = { .type = WM_MENU_SET, .id = win,
                  .menu_set = { .count = (uint16_t)n, .items = bytes, .len = (size_t)len } };
+    return send_msg(&m);
+}
+
+int wm_menu_popup(uint16_t win, int x, int y, const wm_menu_item *items, size_t n)
+{
+    if (check_connected() < 0)
+        return -1;
+    if (n > 65535)
+        return fail(EMSGSIZE);
+    if (x < INT16_MIN || x > INT16_MAX || y < INT16_MIN || y > INT16_MAX)
+        return fail(EINVAL);
+    static uint8_t bytes[WM_OUT_MSGSIZE];
+    int len = wm_menu_encode(items, n, bytes, WM_OUT_MSGSIZE - 9);   // 9: the header
+    if (len < 0)
+        return fail(EMSGSIZE);
+    wm_msg m = { .type = WM_MENU_POPUP, .id = win,
+                 .menu_popup = { .x = (int16_t)x, .y = (int16_t)y, .count = (uint16_t)n,
+                                 .items = bytes, .len = (size_t)len } };
     return send_msg(&m);
 }
 

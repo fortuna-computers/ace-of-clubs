@@ -467,6 +467,30 @@ static void menu_set(client_t *c, const wm_msg *m)
     bar_menus_changed(w);
 }
 
+// MENU_POPUP: the window's popup menu opened at its point, or an ERROR and a
+// log line naming the rule.
+static void menu_popup(client_t *c, const wm_msg *m)
+{
+    win_t *w = own_window(c, m);
+    if (w == NULL)
+        return;
+    char why[96];
+    wm_menu *menu = NULL;
+    int r = w->state == WM_STATE_MINIMIZED
+                ? (snprintf(why, sizeof why, "minimized"), -EINVAL)
+                : wm_menu_popup_parse(m->menu_popup.items, m->menu_popup.len,
+                                      m->menu_popup.count, &menu, why, sizeof why);
+    if (r == -ENOMEM)
+        snprintf(why, sizeof why, "out of memory");
+    if (r < 0) {
+        wm_log("MENU_POPUP window %u %s", w->id, why);
+        error(c, -r, m->type, m->id);
+        return;
+    }
+    wm_rect at = win_client(w);
+    pmenu_open(w, menu, at.x + m->menu_popup.x, at.y + m->menu_popup.y);
+}
+
 static void handle(client_t *c, const wm_msg *m)
 {
     if (m->type != WM_DRAW && m->type != WM_UPLOAD && wm_batch_discard(&c->batch))
@@ -502,6 +526,9 @@ static void handle(client_t *c, const wm_msg *m)
         break;
     case WM_MENU_SET:
         menu_set(c, m);
+        break;
+    case WM_MENU_POPUP:
+        menu_popup(c, m);
         break;
     case WM_WINDOW_STATE:
         if ((w = own_window(c, m)) == NULL)

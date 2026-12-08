@@ -5,6 +5,9 @@
 #include <errno.h>
 #include <stdlib.h>
 
+#define HID_F10 0x43
+#define HID_MENU 0x65   // the Menu (Application) key
+
 // ---- Focus and Tab order ------------------------------------------------------
 
 static bool focusable(ui_widget *w)
@@ -205,6 +208,17 @@ static void wheel(ui_widget *root, const FcEvent *ev)
     }
 }
 
+// After a right press's MOUSE_DOWN: UI_MSG_CONTEXT to the widget under the
+// pointer (x, y: window coordinates).
+static void context_press(ui_widget *root, ui_widget *under, int b, int x, int y)
+{
+    if (b != UI_BUTTON_RIGHT || root->dying)
+        return;
+    ui_widget *w = under != NULL && !under->dying ? under : root;
+    ui_rect r = ui__abs_rect(w);
+    ui__context(w, x - r.x, y - r.y, false);
+}
+
 static void button(ui_widget *root, const FcEvent *ev)
 {
     ui_win *win = root->win;
@@ -229,6 +243,7 @@ static void button(ui_widget *root, const FcEvent *ev)
             m.button = b;
             m.double_click = ev->mouse_button.double_click;
             mouse_send(to, UI_MSG_MOUSE_DOWN, &m);
+            context_press(root, under, b, x, y);
             return;
         }
         // The first press: from the widget under the pointer up through its
@@ -248,6 +263,7 @@ static void button(ui_widget *root, const FcEvent *ev)
                 break;
             }
         }
+        context_press(root, under, b, x, y);
         return;
     }
     if (!(win->buttons & (1u << b)))
@@ -345,6 +361,12 @@ static void key(ui_widget *root, const FcEvent *ev)
     utf8_of(k.ch, k.utf8);
     if (ev->pressed && root->win->popup != NULL && ui__popup_key(root, &k) == 1)
         return;
+    bool context = (k.hid == HID_F10 && k.mods == UI_MOD_SHIFT)
+                   || (k.hid == HID_MENU && k.mods == 0);
+    if (ev->pressed && context) {   // the focused widget's context menu
+        ui__context(to, 0, to->h, true);
+        return;
+    }
     if (!ev->pressed) {
         if (ui_widget_enabled(to))
             ui__send(to, UI_MSG_KEY_UP, &k);

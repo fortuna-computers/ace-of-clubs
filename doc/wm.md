@@ -39,7 +39,9 @@ the library, the protocol under it, and the rules both follow.
 - Escape keys, never passed to programs (neither the press nor its
   release): **Ctrl+Alt+Backspace** quits the WM; **Ctrl+Alt+W** disconnects
   the program that owns the focused window (its windows go, the WM logs
-  "client <pid> closed by Ctrl+Alt+W"); **F10** opens the menus;
+  "client <pid> closed by Ctrl+Alt+W"); **F10** opens the menus (with
+  any modifiers but Shift: **Shift+F10** is the program's, its context
+  menu key);
   **Alt+Tab** and **Alt+Shift+Tab** open the window switcher (below,
   "Window states").
 
@@ -100,6 +102,7 @@ library is not thread-safe.
 | `wm_sync()` | Waits until everything sent so far reached the card. |
 | `wm_list(...)` | The WM's clients and windows (what `wm list` prints). |
 | `wm_menu_set(win, items, n)` | The window's menus (below): the whole set, replacing what it had; `n` 0 removes them. Asynchronous (`EINVAL`, `EPERM` come as `WM_EV_ERROR`); `EMSGSIZE` when the set doesn't fit one 8 KB message (about 200 items of 30-byte labels). |
+| `wm_menu_popup(win, x, y, items, n)` | A popup (context) menu at (x, y) in the window's client coordinates (below, "Popup menus"). Asynchronous: `WM_EV_MENU_POPUP_DONE` follows when it closes; refusals (`EINVAL`, `EPERM`) come as `WM_EV_ERROR`; `EMSGSIZE` as for `wm_menu_set`. |
 | `wm_theme_reload()` | The WM rereads its theme and redraws (what `wm reload` sends). Asynchronous. |
 | `wm_event_next(&ev, timeout_ms)` | The next event: 1, 0 on timeout (-1 waits forever), or -1 (`ECONNRESET`: the WM is gone or dropped the program). |
 
@@ -122,6 +125,7 @@ maximize: dialogs), `title` (up to 63 bytes of UTF-8).
 | `WM_EV_POPUP_OUTSIDE` | `window`: the popup | A mouse press landed outside the program's popups. The press itself is not delivered. |
 | `WM_EV_ERROR` | `error.err`, `error.msg_type`, `error.id` | A request without a reply failed (`EPERM`: another program's window or slot; `EINVAL`: unknown). |
 | `WM_EV_MENU` | `menu.window`, `menu.id` | The user picked a menu item, by the mouse, the keyboard or its shortcut. |
+| `WM_EV_MENU_POPUP_DONE` | `popup_done.window`, `popup_done.picked`, `popup_done.id` | A popup menu closed: an item picked (`picked` true, its `id`), or dismissed (Esc, a press outside it, its window minimized, the bar opening, Alt+Tab, a newer popup menu, kshell). None when its window was destroyed. |
 | `WM_EV_STATE` | `state.window`, `state.state` | The window was minimized, maximized or restored (by the user or `wm_window_state`), after the `WM_EV_GEOMETRY` the change caused. A new window starts normal and gets none. |
 
 ### Menus
@@ -167,7 +171,7 @@ it had, and logs the rule: `wm: MENU_SET window 5 item 7: depth jumps 0 ->
 to 2; every title and submenu lists something besides separators; titles
 aren't separators or empty; no shortcut on a title or a parent; at most 12
 titles and 255 items; no two items with the same shortcut; no shortcut on
-the WM's keys (F10, Ctrl+Alt+Backspace, Ctrl+Alt+W, Alt+Tab,
+the WM's keys (F10 without Shift, Ctrl+Alt+Backspace, Ctrl+Alt+W, Alt+Tab,
 Alt+Shift+Tab). Only normal windows have menus (a popup's: `EINVAL`).
 
 To change an item (a check mark, enabling it), send the whole set again;
@@ -191,6 +195,40 @@ a set sent for a window whose menu is open closes it first.
   disabled item's shortcut is swallowed: no event, no key.
 - The focus moving, the window's destruction or its program's exit close an
   open menu.
+
+### Popup menus
+
+`wm_menu_popup(win, x, y, items, n)` opens a popup (context) menu: the
+WM's own drop-down, with the bar's look, mouse and keys, its top-left at
+(x, y) in the window's client coordinates. Programs open one on a right
+press, Shift+F10 or the Menu key (the widget library does: `ui_popup_menu`).
+
+- **Items:** `wm_menu_item` without titles: depth 0 an item, 1 an item in
+  a submenu (the parent is the depth 0 item before it). Flags as in the
+  bar; shortcuts are drawn but not bound (bind them with `wm_menu_set`).
+- **Rules** (`EINVAL`, logged as `wm: MENU_POPUP window 5 item 2: depth 2
+  over 1`; nothing opens): at least one item, and one that can be picked
+  (not a separator, disabled or a parent); depths 0 and 1, up one level at a
+  time; the label, separator and shortcut rules of `wm_menu_set` (item
+  numbers counted from 0 in the popup's own list); not on a minimized or
+  unknown window (`EINVAL`) or another program's (`EPERM`). Popups may have
+  one.
+- **Placement:** past the screen's right edge it opens to the left of the
+  point, past the bottom above it, never over the bar; one too tall is cut.
+- **One at a time:** a new one closes the open one (its DONE, not picked,
+  first); it closes the bar's open menu, and opening the bar (F10, a click)
+  closes it.
+- **Mouse:** as the bar's drop-downs: moving highlights, resting on a parent
+  opens its submenu, a release or a click over an item picks it, so
+  press-drag-release from the press that opened it works. The release of
+  that press within 4 pixels of the point, before the pointer moved
+  farther, picks nothing. A press outside closes it and isn't delivered.
+- **Keys:** every key is the menu's while it is open: Up/Down, Right into a
+  submenu, Left out of one, Enter picks, Esc closes (in a submenu: back to
+  the top level). F10 closes it and opens the bar.
+- **Closing:** `WM_EV_MENU_POPUP_DONE` after a pick (`picked`, `id`; no
+  `WM_EV_MENU`) or a dismissal; none when the window was destroyed or the
+  program left.
 
 ### The bar's own titles
 
@@ -346,7 +384,7 @@ On `/wm`:
 |---|---|---|
 | 0x01 | HELLO | version (u8), pid (u32) |
 
-The protocol is version 3 (window states, task 9.1.3); a client of
+The protocol is version 5 (popup menus, task 9.2.9); a client of
 another version gets `EPROTO`.
 
 Client to WM, on `.out` (`req`: u16, chosen by the client and echoed in the
@@ -361,6 +399,7 @@ REPLY):
 | 0x14 | WINDOW_MOTION | window, on (u8) | |
 | 0x15 | MENU_SET | window, count (u16), then `count` items: depth (u8), flags (u8), id (u16), modifiers (u8), key (u32), label (UTF-8, NUL-ended) | |
 | 0x16 | WINDOW_STATE | window, state (u8: 0 normal, 1 minimized, 2 maximized) | STATE when it changed |
+| 0x17 | MENU_POPUP | window, x, y (i16: client coordinates), count (u16), then `count` items as MENU_SET's | MENU_POPUP_DONE when it closes |
 | 0x18 | DRAW | flags (u8: bit 0 more follows, bit 1 continuation), window, [not on continuations: total length (u32)], fc bytes | |
 | 0x20 | IMAGE_ALLOC | req | REPLY: slot |
 | 0x21 | IMAGE_FREE | slot (u16) | |
@@ -388,6 +427,7 @@ WM to client, on `.in`:
 | 0x97 | LIST_WINDOW | window, owner pid (u32), x, y, w, h, flags (u8: bit 0 popup, bit 1 focused, bit 2 motion, bit 3 menus, bit 4 minimized, bit 5 maximized, bit 6 fixed), title (up to 40 bytes) |
 | 0x98 | MENU | window, id (u16): the item picked |
 | 0x99 | STATE | window, state (u8): after the change, after any GEOMETRY it caused |
+| 0x9C | MENU_POPUP_DONE | window, picked (u8: 0/1), id (u16: the item, when picked) |
 
 A DRAW or UPLOAD bigger than one message is split: the first message
 carries the total length and has "more follows" set; continuations have the

@@ -436,6 +436,65 @@ static void test_dropdown(void)
     CHECK(wm_sync() == 0);
 }
 
+// Popup menus (task 9.2.9): the WM opens them (its windows aren't listed);
+// a second one closes the first (UI_MENU_CLOSED on its widget); refusals.
+static int menu_closed[2];
+
+static void on_menu_closed(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)arg;
+    menu_closed[(intptr_t)user]++;
+}
+
+static void test_popup_menu(void)
+{
+    ui_window *win = ui_window_new("uitest popup menu", 200, 100, 0);
+    CHECK(win != NULL);
+    ui_widget *a = ui_label_new(win, 10, 10, 0, 0, "a");
+    ui_widget *b = ui_label_new(win, 10, 40, 0, 0, "b");
+    CHECK(a != NULL && b != NULL);
+    if (!win || !a || !b)
+        return;
+    ui_on(a, UI_MENU_CLOSED, on_menu_closed, (void *)0);
+    ui_on(b, UI_MENU_CLOSED, on_menu_closed, (void *)1);
+    pump(100);
+    CHECK(wm_sync() == 0 && list());
+    int before = nwindows;
+    const wm_menu_item items[] = {
+        { 0, 0, 1, 0, 0, "Cut" },
+        { 0, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 0, WM_MENU_DISABLED, 2, 0, 0, "Paste" },
+        { 0, 0, 0, 0, 0, "More" },
+        { 1, 0, 3, 0, 0, "Deeper" },
+    };
+    CHECK(ui_popup_menu(a, 5, 5, items, 5) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && nwindows == before);
+    CHECK(!file_has(LOG, "MENU_POPUP"));   // not refused
+    CHECK(ui_popup_menu(b, 5, 5, items, 5) == 0);
+    pump(200);
+    CHECK(menu_closed[0] == 1 && menu_closed[1] == 0);
+    // Refused: no items (by the library), a depth-2 item (by the WM, logged).
+    errno = 0;
+    CHECK(ui_popup_menu(a, 0, 0, items, 0) == -1 && errno == EINVAL);
+    const wm_menu_item deep[] = { { 0, 0, 1, 0, 0, "a" }, { 1, 0, 2, 0, 0, "b" },
+                                  { 2, 0, 3, 0, 0, "c" } };
+    CHECK(ui_popup_menu(a, 0, 0, deep, 3) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+    char line[80];
+    snprintf(line, sizeof line, "MENU_POPUP window %d item 2: depth 2 over 1", ui_window_id(win));
+    CHECK(file_has(LOG, line));
+    CHECK(menu_closed[0] == 1 && menu_closed[1] == 0);   // b's is still open
+    wm_client_info *me = list() ? client_of(getpid()) : NULL;
+    CHECK(me != NULL && me->dropped == 1);   // the refusal only
+    CHECK(ui_widget_destroy(win) == 0);   // its menu goes with it, no DONE
+    pump(100);
+    CHECK(wm_sync() == 0 && menu_closed[1] == 0);
+}
+
 // THEME_GET's table matches the settings; a reload brings THEME_CHANGED.
 static void test_theme(void)
 {
@@ -575,6 +634,7 @@ int main(int argc, char **argv)
     test_scrolls();
     test_lists();
     test_dropdown();
+    test_popup_menu();
     test_theme();
     test_loop();
     test_run_ends();

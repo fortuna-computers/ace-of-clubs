@@ -485,6 +485,8 @@ static void test_ownership_and_death(void)
         CHECK(error_event(EPERM, WM_DRAW, w->id, 1000));
         wm_menu_item items[] = { { 0, 0, 0, 0, 0, "File" }, { 1, 0, 1, 0, 0, "Quit" } };
         CHECK(wm_menu_set(w->id, items, 2) == 0 && error_event(EPERM, WM_MENU_SET, w->id, 1000));
+        CHECK(wm_menu_popup(w->id, 5, 5, items + 1, 1) == 0
+              && error_event(EPERM, WM_MENU_POPUP, w->id, 1000));
     }
     CHECK(wm_image_free(0) == 0 && error_event(EPERM, WM_IMAGE_FREE, 0, 1000));
     static const uint8_t fvb[9 + 2] = { 'F', 'B', 1, 2, 0, 1, 0, 255, 0, 0x12 };
@@ -689,6 +691,66 @@ static void test_menus(void)
     errno = 0;
     CHECK(wm_menu_set((uint16_t)win, many, 300) == -1 && errno == EMSGSIZE);
     CHECK(wm_window_destroy(win) == 0);
+}
+
+// A MENU_POPUP that must be refused with EINVAL, the WM's log naming rule.
+static void popup_refused(int win, const wm_menu_item *items, size_t n, const char *rule)
+{
+    CHECK(wm_menu_popup((uint16_t)win, 5, 5, items, n) == 0);
+    CHECK(error_event(EINVAL, WM_MENU_POPUP, win, 1000));
+    char line[96];
+    snprintf(line, sizeof line, "MENU_POPUP window %d %s", win, rule);
+    CHECK(wm_sync() == 0 && file_has(LOG, line));
+}
+
+// Popup menus (task 9.2.9): opened, replaced, refused, gone with the window.
+static void test_popup_menus(void)
+{
+    int win = window("popup menus", WM_PLACE_AUTO, WM_PLACE_AUTO, 200, 100, false);
+    CHECK(win > 0);
+    const wm_menu_item items[] = {
+        { 0, 0, 1, WM_MOD_CTRL, 'x', "Cut" },
+        { 0, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 0, WM_MENU_DISABLED, 2, 0, 0, "Paste" },
+        { 0, 0, 0, 0, 0, "More" },
+        { 1, 0, 3, WM_MOD_SHIFT, WM_KEY_HID(0x43), "Shift+F10 shown" },
+    };
+    size_t n = sizeof items / sizeof items[0];
+    wm_event ev;
+    CHECK(wm_menu_popup((uint16_t)win, 10, 10, items, n) == 0 && wm_sync() == 0);
+    CHECK(!event_for(WM_EV_ERROR, 0, 200, &ev));
+    // A second one closes the first: its DONE, not picked.
+    CHECK(wm_menu_popup((uint16_t)win, 150, 80, items, n) == 0);
+    CHECK(event_for(WM_EV_MENU_POPUP_DONE, win, 1000, &ev) && ev.popup_done.window == win
+          && !ev.popup_done.picked);
+    // Refusals leave it open.
+    popup_refused(win, items, 0, "no items");
+    const wm_menu_item deep[] = { { 0, 0, 1, 0, 0, "a" }, { 1, 0, 2, 0, 0, "b" },
+                                  { 2, 0, 3, 0, 0, "c" } };
+    popup_refused(win, deep, 3, "item 2: depth 2 over 1");
+    const wm_menu_item lines[] = { { 0, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+                                   { 0, WM_MENU_DISABLED, 1, 0, 0, "grey" } };
+    popup_refused(win, lines, 2, "no item can be picked");
+    const wm_menu_item f10[] = { { 0, 0, 1, 0, WM_KEY_HID(0x43), "a" } };
+    popup_refused(win, f10, 1, "item 0: F10 is the window manager's key");
+    CHECK(wm_menu_popup(9999, 5, 5, items, n) == 0 && error_event(EINVAL, WM_MENU_POPUP, 9999, 1000));
+    int pop = window(NULL, 10, 100, 50, 30, true);   // a popup may have one
+    CHECK(pop > 0 && wm_menu_popup((uint16_t)pop, 0, 0, items, n) == 0);
+    CHECK(event_for(WM_EV_MENU_POPUP_DONE, win, 1000, &ev) && !ev.popup_done.picked);
+    CHECK(wm_window_destroy(pop) == 0 && wm_sync() == 0);   // gone with it: no DONE
+    CHECK(!event_for(WM_EV_MENU_POPUP_DONE, 0, 200, &ev));
+    // Minimized: closed (DONE), and refused.
+    CHECK(wm_menu_popup((uint16_t)win, 10, 10, items, n) == 0);
+    CHECK(wm_window_state((uint16_t)win, WM_STATE_MINIMIZED) == 0);
+    CHECK(event_for(WM_EV_MENU_POPUP_DONE, win, 1000, &ev) && !ev.popup_done.picked);
+    popup_refused(win, items, n, "minimized");
+    // Too big for one message.
+    static wm_menu_item many[300];
+    for (int i = 0; i < 300; i++)
+        many[i] = (wm_menu_item){ 0, 0, (uint16_t)i, 0, 0, "An item with a long label, 36 b." };
+    errno = 0;
+    CHECK(wm_menu_popup((uint16_t)win, 0, 0, many, 300) == -1 && errno == EMSGSIZE);
+    CHECK(wm_window_destroy(win) == 0 && wm_sync() == 0);
 }
 
 // No window goes into the bar's strip.
@@ -938,6 +1000,7 @@ int main(int argc, char **argv)
     test_half();
     test_list();
     test_menus();
+    test_popup_menus();
     test_bar_strip();
     test_states();
     test_theme();

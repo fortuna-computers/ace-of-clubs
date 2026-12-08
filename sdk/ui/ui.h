@@ -175,6 +175,8 @@ enum {
     UI_MENU,          // window: a menu item picked (arg: int *, the item's id)
     UI_FOCUS,         // window: got or lost the keyboard (arg: bool *)
     UI_LOST,          // window: the card's images and fonts are gone (kshell): upload yours again
+    UI_MENU_CLOSED,   // any widget: its popup menu closed, after its UI_MENU if picked (arg NULL)
+    UI_CONTEXT,       // any widget: its context menu is asked for (arg: ui_context *)
     UI_EVENT_WIDGET = 100,
     UI_CLICKED = UI_EVENT_WIDGET,   // button: pressed and released over it (arg NULL)
     UI_CHANGED,       // a widget's state or contents changed by the user
@@ -214,6 +216,8 @@ enum {
                          // (a proc that refuses sets error, returns 1, skips the default)
     UI_MSG_FIT,          // ui_size * (in: the size now; out: the size the text wants)
     UI_MSG_TAB_STOP,     // arg NULL: may Tab (or Shift+Tab) land on w? 1 yes (the default), 0 skip
+    UI_MSG_CONTEXT,      // ui_context *: a context menu asked for; bubbles to parents until
+                         // handled (ui_default_proc: UI_CONTEXT when a callback is set)
 };
 
 typedef struct {
@@ -249,6 +253,13 @@ typedef struct {
 typedef struct {
     int w, h;
 } ui_size;
+
+// UI_MSG_CONTEXT and UI_CONTEXT (task 9.2.9): where the menu goes, in the
+// widget's coordinates (a proc may change it before passing it on).
+typedef struct {
+    int x, y;            // the pointer; from the keyboard, (0, the widget's height)
+    bool keyboard;       // Shift+F10 or the Menu key, on the focused widget
+} ui_context;
 
 typedef struct {
     const char *text;    // valid UTF-8
@@ -295,6 +306,27 @@ enum {
 
 // A role's palette index 0-15; -1 and EINVAL for an unknown role.
 int ui_color(int role);
+
+// ---- Context menus (task 9.2.9) ---------------------------------------------
+
+// A right press sends UI_MSG_MOUSE_DOWN and then UI_MSG_CONTEXT (the
+// pointer's position) to the widget under the pointer; Shift+F10 or the
+// Menu key send UI_MSG_CONTEXT (keyboard true, at the widget's bottom-left)
+// to the focused widget, or the window. A disabled widget passes it to its
+// first enabled parent. Unhandled, it bubbles to the parents and the
+// window, the point converted to each; the first with a UI_CONTEXT
+// callback gets it, typically to call ui_popup_menu.
+//
+// A popup menu drawn and run by the WM (its look and keys are the menu
+// bar's) with items (wm_menu_item, no titles: depth 0 an item, 1 an item of
+// a submenu; shortcuts are shown, not bound), its top-left at x, y in w's
+// coordinates. Then, on w: UI_MENU (arg: int *, the item's id, as the
+// window's menu bar) when an item is picked, and always UI_MENU_CLOSED
+// after it (none when w was destroyed meanwhile). One at a time: a new one
+// closes the open one (its widget gets UI_MENU_CLOSED). A set the WM
+// refuses comes back as a logged line, no callback. 0, or -1 and errno
+// (EINVAL: no items, a bad widget; EMSGSIZE: too many for one message).
+int ui_popup_menu(ui_widget *w, int x, int y, const wm_menu_item *items, size_t n);
 
 // ---- Label (task 9.2.2) ----------------------------------------------------
 

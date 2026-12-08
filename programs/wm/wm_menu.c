@@ -37,7 +37,8 @@ static bool is_hid(uint32_t key)
     return (key & WM_KEY_HID_FLAG) != 0;
 }
 
-// The WM's own keys, which no shortcut may take: F10 (any modifiers),
+// The WM's own keys, which no shortcut may take: F10 (any modifiers but
+// Shift: Shift+F10 is the program's context menu key, task 9.2.9),
 // Ctrl+Alt+Backspace and Ctrl+Alt+W (as the escape keys: Ctrl and Alt, any
 // others), Alt+Tab and Alt+Shift+Tab (task 9.1.3).
 static const char *reserved(uint8_t mods, uint32_t key)
@@ -45,7 +46,7 @@ static const char *reserved(uint8_t mods, uint32_t key)
     uint32_t hid = is_hid(key) ? key & 0xFF : 0;
     uint32_t ch = is_hid(key) ? 0 : fold(key);
     bool ctrl_alt = (mods & (WM_MOD_CTRL | WM_MOD_ALT)) == (WM_MOD_CTRL | WM_MOD_ALT);
-    if (hid == WM_HID_F10)
+    if (hid == WM_HID_F10 && !(mods & WM_MOD_SHIFT))
         return "F10";
     if (ctrl_alt && (hid == WM_HID_BACKSPACE || ch == '\b'))
         return "Ctrl+Alt+Backspace";
@@ -66,92 +67,89 @@ static bool same_shortcut(const wm_menu_entry *a, const wm_menu_entry *b)
 
 // The checks that need the whole list: empty titles and submenus,
 // shortcuts on titles and parents, duplicates.
-static int check_tree(const wm_menu *m, char *why, size_t size)
+static int check_tree(const wm_menu *m, int first, char *why, size_t size)
 {
-    for (int i = 0; i < m->n; i++) {
+    for (int i = first; i < m->n; i++) {
         const wm_menu_entry *e = &m->items[i];
         if (e->depth == 0 && !e->has_children)
-            return refuse(why, size, "item %d: title \"%s\" has no items", i, e->label);
+            return refuse(why, size, "item %d: title \"%s\" has no items", i - first, e->label);
         if (e->has_children) {
             if (e->flags & WM_MENU_SEPARATOR)
-                return refuse(why, size, "item %d: a separator with a submenu", i);
+                return refuse(why, size, "item %d: a separator with a submenu", i - first);
             bool any = false;
             for (int j = i + 1; j < m->n && m->items[j].depth > e->depth; j++)
                 any |= m->items[j].parent == i && !(m->items[j].flags & WM_MENU_SEPARATOR);
             if (!any)
-                return refuse(why, size, "item %d: \"%s\" lists only separators", i, e->label);
+                return refuse(why, size, "item %d: \"%s\" lists only separators", i - first,
+                              e->label);
             if (e->key != 0)
-                return refuse(why, size, "item %d: a shortcut on %s", i,
+                return refuse(why, size, "item %d: a shortcut on %s", i - first,
                               e->depth == 0 ? "a title" : "a submenu's parent");
         }
         if (e->key == 0 || (e->flags & WM_MENU_SEPARATOR))
             continue;
-        for (int j = 0; j < i; j++) {
+        for (int j = first; j < i; j++) {
             const wm_menu_entry *o = &m->items[j];
             if (o->key != 0 && !(o->flags & WM_MENU_SEPARATOR) && same_shortcut(e, o)) {
                 char text[32];
                 wm_menu_shortcut_text(e->mods, e->key, text, sizeof text);
-                return refuse(why, size, "item %d: shortcut %s already on item %d", i, text, j);
+                return refuse(why, size, "item %d: shortcut %s already on item %d", i - first, text,
+                              j - first);
             }
         }
     }
     return 0;
 }
 
-int wm_menu_parse(const uint8_t *bytes, size_t len, uint16_t count, wm_menu **out, char *why,
-                  size_t size)
+// The items' checks and the entries, after first entries of the caller's
+// (0, or 1 for a popup menu's own title, task 9.2.9). Item numbers and
+// depths in the reasons are the sender's.
+static int parse_items(wm_menu *m, int first, int count, size_t len, char *why, size_t size)
 {
-    *out = NULL;
-    if (count == 0)
-        return len == 0 ? 0 : refuse(why, size, "count 0, but %zu bytes of items", len);
-    if (count > WM_MENU_ITEMS_MAX)
-        return refuse(why, size, "%u items, more than %d", count, WM_MENU_ITEMS_MAX);
-    wm_menu *m = calloc(1, sizeof *m + count * sizeof m->items[0]);
-    uint8_t *copy = malloc(len);
-    if (m == NULL || copy == NULL) {
-        free(m);
-        free(copy);
-        return -ENOMEM;
-    }
-    memcpy(copy, bytes, len);
-    m->bytes = copy;
-    m->n = count;
-
+    uint8_t *copy = m->bytes;
     int r = 0, titles = 0;
     int16_t last_at[WM_MENU_DEPTH_MAX + 1] = { -1, -1, -1 };   // the latest item of each depth
+    if (first > 0)
+        last_at[0] = 0;
     size_t at = 0;
-    for (int i = 0; i < count && r == 0; i++) {
+    for (int k = 0; k < count && r == 0; k++) {
+        int i = first + k;
         wm_menu_item it;
         if (!wm_menu_decode(copy, len, &at, &it)) {
-            r = refuse(why, size, "item %d: the bytes end in it", i);
+            r = refuse(why, size, "item %d: the bytes end in it", k);
+            break;
+        }
+        if (it.depth > WM_MENU_DEPTH_MAX - first) {
+            r = refuse(why, size, "item %d: depth %u over %d", k, it.depth,
+                       WM_MENU_DEPTH_MAX - first);
             break;
         }
         wm_menu_entry *e = &m->items[i];
-        *e = (wm_menu_entry){ .depth = it.depth, .flags = it.flags, .mods = it.mods & MODS,
-                              .id = it.id, .key = it.key, .label = it.label, .parent = -1 };
+        *e = (wm_menu_entry){ .depth = (uint8_t)(it.depth + first), .flags = it.flags,
+                              .mods = it.mods & MODS, .id = it.id, .key = it.key,
+                              .label = it.label, .parent = -1 };
         int prev = i == 0 ? -1 : m->items[i - 1].depth;
         size_t bytes_max = e->depth == 0 ? WM_MENU_TITLE_LABEL_MAX : WM_MENU_LABEL_MAX;
         bool separator = (e->flags & WM_MENU_SEPARATOR) != 0;
         const char *taken = e->key != 0 ? reserved(e->mods, e->key) : NULL;
         if (i == 0 && e->depth != 0)
             r = refuse(why, size, "item 0: depth %u, not a title", e->depth);
-        else if (e->depth > WM_MENU_DEPTH_MAX)
-            r = refuse(why, size, "item %d: depth %u over %d", i, e->depth, WM_MENU_DEPTH_MAX);
         else if (e->depth > prev + 1)
-            r = refuse(why, size, "item %d: depth jumps %d -> %u", i, prev, e->depth);
+            r = refuse(why, size, "item %d: depth jumps %d -> %u", k, prev - first,
+                       e->depth - first);
         else if (e->depth == 0 && separator)
-            r = refuse(why, size, "item %d: a separator as a title", i);
+            r = refuse(why, size, "item %d: a separator as a title", k);
         else if (e->depth == 0 && e->label[0] == '\0')
-            r = refuse(why, size, "item %d: an empty title", i);
+            r = refuse(why, size, "item %d: an empty title", k);
         else if (e->depth == 0 && ++titles > WM_MENU_TITLES_MAX)
-            r = refuse(why, size, "item %d: more than %d titles", i, WM_MENU_TITLES_MAX);
+            r = refuse(why, size, "item %d: more than %d titles", k, WM_MENU_TITLES_MAX);
         else if (strlen(e->label) > bytes_max)
-            r = refuse(why, size, "item %d: a label of %zu bytes, over %zu", i, strlen(e->label),
+            r = refuse(why, size, "item %d: a label of %zu bytes, over %zu", k, strlen(e->label),
                        bytes_max);
         else if (is_hid(e->key) && (e->key & ~WM_KEY_HID_FLAG) > 0xFF)
-            r = refuse(why, size, "item %d: key 0x%08X: not a HID code", i, (unsigned)e->key);
+            r = refuse(why, size, "item %d: key 0x%08X: not a HID code", k, (unsigned)e->key);
         else if (taken != NULL && !separator)
-            r = refuse(why, size, "item %d: %s is the window manager's key", i, taken);
+            r = refuse(why, size, "item %d: %s is the window manager's key", k, taken);
         if (r != 0)
             break;
         if (separator)
@@ -167,14 +165,74 @@ int wm_menu_parse(const uint8_t *bytes, size_t len, uint16_t count, wm_menu **ou
     }
     if (r == 0 && at != len)
         r = refuse(why, size, "%zu bytes after the last item", len - at);
-    if (r == 0)
-        r = check_tree(m, why, size);
+    return r;
+}
+
+// count items from bytes after first entries (left zeroed for the caller).
+static int parse(const uint8_t *bytes, size_t len, int first, uint16_t count, wm_menu **out,
+                 char *why, size_t size)
+{
+    *out = NULL;
+    if (count > WM_MENU_ITEMS_MAX - first)
+        return refuse(why, size, "%u items, more than %d", count, WM_MENU_ITEMS_MAX - first);
+    int n = first + count;
+    wm_menu *m = calloc(1, sizeof *m + (size_t)n * sizeof m->items[0]);
+    uint8_t *copy = malloc(len > 0 ? len : 1);
+    if (m == NULL || copy == NULL) {
+        free(m);
+        free(copy);
+        return -ENOMEM;
+    }
+    memcpy(copy, bytes, len);
+    m->bytes = copy;
+    m->n = n;
+    if (first > 0)
+        m->items[0] = (wm_menu_entry){ .label = "", .parent = -1 };
+    int r = parse_items(m, first, count, len, why, size);
     if (r != 0) {
         wm_menu_free(m);
         return r;
     }
     *out = m;
     return 0;
+}
+
+int wm_menu_parse(const uint8_t *bytes, size_t len, uint16_t count, wm_menu **out, char *why,
+                  size_t size)
+{
+    *out = NULL;
+    if (count == 0)
+        return len == 0 ? 0 : refuse(why, size, "count 0, but %zu bytes of items", len);
+    int r = parse(bytes, len, 0, count, out, why, size);
+    if (r == 0 && (r = check_tree(*out, 0, why, size)) != 0) {
+        wm_menu_free(*out);
+        *out = NULL;
+    }
+    return r;
+}
+
+int wm_menu_popup_parse(const uint8_t *bytes, size_t len, uint16_t count, wm_menu **out,
+                        char *why, size_t size)
+{
+    *out = NULL;
+    if (count == 0)
+        return refuse(why, size, "no items");
+    int r = parse(bytes, len, 1, count, out, why, size);
+    if (r != 0)
+        return r;
+    wm_menu *m = *out;
+    bool pickable = false;
+    for (int i = 1; i < m->n; i++)
+        pickable |= wm_menu_selectable(m, i) && !m->items[i].has_children;
+    if (!pickable)
+        r = refuse(why, size, "no item can be picked");
+    else
+        r = check_tree(m, 1, why, size);
+    if (r != 0) {
+        wm_menu_free(m);
+        *out = NULL;
+    }
+    return r;
 }
 
 void wm_menu_free(wm_menu *m)
@@ -351,6 +409,19 @@ void wm_menu_sub_layout(const wm_menu *m, const wm_menu_list *drop, int parent,
     cut_rows(out, mx);
 }
 
+void wm_menu_popup_layout(const wm_menu *m, int x, int y, const wm_menu_metrics *mx,
+                          wm_menu_list *out)
+{
+    list_rows(m, 0, mx, out);
+    if (x + out->r.w > mx->screen_w)
+        x -= out->w;                // to the left of the point
+    if (y + out->r.h > mx->screen_h)
+        y -= out->r.h - mx->shadow; // above it
+    out->r.x = (int16_t)(x > 0 ? x : 0);
+    out->r.y = (int16_t)(y > mx->bar_h ? y : mx->bar_h);
+    cut_rows(out, mx);
+}
+
 // ---- Shortcuts ----------------------------------------------------------
 
 int wm_menu_shortcut(const wm_menu *m, uint8_t mods, uint8_t hid, uint32_t ch, bool *disabled)
@@ -464,7 +535,10 @@ static void open_lists(const wm_menu_state *s, const wm_menu *m, const wm_menu_m
     drop->parent = sub->parent = -1;
     if (s->title < 0)
         return;
-    wm_menu_drop_layout(m, t, s->title, mx, drop);
+    if (s->popup)
+        wm_menu_popup_layout(m, s->x, s->y, mx, drop);
+    else
+        wm_menu_drop_layout(m, t, s->title, mx, drop);
     if (s->sub >= 0)
         wm_menu_sub_layout(m, drop, s->sub, mx, sub);
 }
@@ -483,7 +557,7 @@ static place locate(const wm_menu_state *s, const wm_menu *m, const wm_menu_metr
     } else if (drop.parent >= 0 && inside(drop.r, x, y)) {
         p.in_drop = true;
         p.drop_row = row_at(&drop, x, y);
-    } else if (y >= 0 && y < mx->bar_h && x >= 0 && x < mx->screen_w) {
+    } else if (!s->popup && y >= 0 && y < mx->bar_h && x >= 0 && x < mx->screen_w) {
         p.bar = true;
         for (int i = 0; i < t.n; i++) {
             if (x >= t.x[i] && x < t.x[i] + t.w[i])
@@ -538,6 +612,11 @@ wm_menu_out wm_menu_pointer(wm_menu_state *s, const wm_menu *m, const wm_menu_me
         return s->title >= 0 ? close_all(s) : none;
     place p = locate(s, m, mx, x, y);
     bool open = s->title >= 0;
+    // A popup menu opened by a press: its release near the point picks nothing.
+    bool near = abs(x - s->x) <= WM_MENU_POPUP_SLOP && abs(y - s->y) <= WM_MENU_POPUP_SLOP;
+    bool opening_release = s->fresh && near && kind == WM_MENU_RELEASE;
+    if (kind == WM_MENU_PRESS || !near)
+        s->fresh = false;
     switch (kind) {
     case WM_MENU_PRESS:
         if (p.title >= 0) {
@@ -564,8 +643,10 @@ wm_menu_out wm_menu_pointer(wm_menu_state *s, const wm_menu *m, const wm_menu_me
         }
     case WM_MENU_RELEASE:
         s->held = false;
-        if (!open)
+        if (!open || opening_release) {
+            s->fresh = false;
             return none;
+        }
         if (p.in_sub && wm_menu_selectable(m, p.sub_row))
             return pick(s, p.sub_row);
         if (p.in_drop && wm_menu_selectable(m, p.drop_row) && !m->items[p.drop_row].has_children)
@@ -647,6 +728,15 @@ void wm_menu_open_title_keys(wm_menu_state *s, const wm_menu *m, int title)
     key_title(s, m, title);
 }
 
+void wm_menu_open_popup(wm_menu_state *s, int x, int y)
+{
+    *s = WM_MENU_CLOSED;
+    s->title = 0;
+    s->popup = s->fresh = true;
+    s->x = (int16_t)x;
+    s->y = (int16_t)y;
+}
+
 bool wm_menu_open_keys(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx)
 {
     wm_menu_titles t;
@@ -669,12 +759,17 @@ wm_menu_out wm_menu_key(wm_menu_state *s, const wm_menu *m, const wm_menu_metric
     switch (hid) {
     case WM_HID_ESC:
     case WM_HID_F10:
+        if (s->popup && hid == WM_HID_ESC && s->sub >= 0) {   // back to the top level
+            s->item = s->sub;
+            s->sub = s->sub_item = -1;
+            return none;
+        }
         return close_all(s);
     case WM_HID_LEFT:
         if (in_sub) {
             s->item = s->sub;
             s->sub = s->sub_item = -1;
-        } else {
+        } else if (!s->popup) {
             key_title(s, m, next_title(s, m, mx, -1));
         }
         return none;
@@ -684,7 +779,7 @@ wm_menu_out wm_menu_key(wm_menu_state *s, const wm_menu *m, const wm_menu_metric
         } else if (!in_sub && wm_menu_selectable(m, s->item) && m->items[s->item].has_children) {
             s->sub = s->item;
             s->sub_item = first(m, s->sub);
-        } else {
+        } else if (!s->popup) {
             key_title(s, m, next_title(s, m, mx, +1));
         }
         if (s->sub >= 0 && !wm_menu_selectable(m, s->sub_item))

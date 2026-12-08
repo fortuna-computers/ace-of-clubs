@@ -287,8 +287,37 @@ static int popup_mouse(ui_widget *w, list *l, int msg, const ui_mouse *m)
     return 1;
 }
 
+// A right press (task 9.2.9): a row that isn't selected is selected as by
+// a plain click; on a selected row the selection stays (the context menu
+// is for it). UI_MSG_CONTEXT follows.
+static int right_down(ui_widget *w, list *l, const ui_mouse *m)
+{
+    int r = row_at(w, l, m->y);
+    if (r < 0 || m->x >= text_w(w, l) + BORDER)
+        return 1;
+    if (l->it->v[r].selected)
+        set_cur(w, l, r);
+    else
+        changed_event(w, click_row(w, l, r, 0));
+    return 1;
+}
+
+// UI_MSG_CONTEXT from the keyboard: at the current row's bottom-left.
+static void context_at_row(ui_widget *w, const list *l, ui_context *c)
+{
+    if (!c->keyboard || l->cur < 0)
+        return;
+    int row = l->cur - l->top;
+    if (row < 0 || row >= visible_rows(w))
+        return;   // scrolled away: the widget's bottom-left
+    c->x = BORDER;
+    c->y = BORDER + (row + 1) * row_h(w);
+}
+
 static int mouse_down(ui_widget *w, list *l, const ui_mouse *m)
 {
+    if (m->button == UI_BUTTON_RIGHT)
+        return right_down(w, l, m);
     if (m->button != UI_BUTTON_LEFT)
         return 0;
     int r = row_at(w, l, m->y);
@@ -418,6 +447,10 @@ static int list_proc(ui_widget *w, int msg, void *arg)
         return 1;
     case UI_MSG_KEY_DOWN:
         return key_down(w, l, arg);
+    case UI_MSG_CONTEXT:
+        if (!l->popup)
+            context_at_row(w, l, arg);
+        return ui_default_proc(w, msg, arg);
     case UI_MSG_ENABLE:
         if (!*(bool *)arg)
             l->captured = false;

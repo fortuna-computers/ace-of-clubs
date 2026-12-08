@@ -25,6 +25,8 @@ int uib_screen(int *w, int *h);
 int uib_window_destroy(int win);
 int uib_window_title(int win, const char *title);
 int uib_menu_set(int win, const wm_menu_item *items, size_t n);
+// A popup (context) menu at x, y in the window's client coordinates.
+int uib_menu_popup(int win, int x, int y, const wm_menu_item *items, size_t n);
 // One batch of card commands for the window's client part.
 int uib_draw(int win, const uint8_t *bytes, size_t n);
 // The theme's colors by role: how many, or -1.

@@ -293,6 +293,33 @@ static void test_theme(void)
     assert(strcmp(wm_msg_name(WM_THEME_CHANGED), "THEME_CHANGED") == 0);
 }
 
+// Popup menus (task 9.2.9): MENU_POPUP and MENU_POPUP_DONE.
+static void test_popup_menu(void)
+{
+    wm_menu_item items[] = { { .depth = 0, .id = 1, .label = "Cut" },
+                             { .depth = 0, .flags = WM_MENU_SEPARATOR },
+                             { .depth = 0, .id = 2, .label = "More" },
+                             { .depth = 1, .id = 3, .label = "Deeper" } };
+    uint8_t bytes[256];
+    int len = wm_menu_encode(items, 4, bytes, sizeof bytes);
+    assert(len > 0);
+    wm_msg m = { .type = WM_MENU_POPUP, .id = 9,
+                 .menu_popup = { .x = -5, .y = 300, .count = 4, .items = bytes,
+                                 .len = (size_t)len } }, o;
+    assert(round_trip(&m, &o) == 9 + len);
+    assert(o.id == 9 && o.menu_popup.x == -5 && o.menu_popup.y == 300);
+    assert(o.menu_popup.count == 4 && o.menu_popup.len == (size_t)len);
+    assert(memcmp(o.menu_popup.items, bytes, (size_t)len) == 0);
+    assert(wm_unpack(buf, 8, &o) == -1);   // the count cut short
+
+    m = (wm_msg){ .type = WM_MENU_POPUP_DONE, .id = 9, .popup_done = { .picked = 1, .item = 700 } };
+    assert(round_trip(&m, &o) == 6);
+    assert(o.id == 9 && o.popup_done.picked == 1 && o.popup_done.item == 700);
+    assert(wm_unpack(buf, 5, &o) == -1);
+    assert(strcmp(wm_msg_name(WM_MENU_POPUP), "MENU_POPUP") == 0);
+    assert(strcmp(wm_msg_name(WM_MENU_POPUP_DONE), "MENU_POPUP_DONE") == 0);
+}
+
 int main(void)
 {
     test_requests_round_trip();
@@ -303,6 +330,7 @@ int main(void)
     test_menus();
     test_states();
     test_theme();
+    test_popup_menu();
     printf("test_wm_proto: all passed\n");
     return 0;
 }

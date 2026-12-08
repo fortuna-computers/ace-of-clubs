@@ -211,6 +211,13 @@ int uib_menu_set(int win, const wm_menu_item *items, size_t n)
     return 0;
 }
 
+int uib_menu_popup(int win, int x, int y, const wm_menu_item *items, size_t n)
+{
+    (void)items;
+    logf_("menu popup %d %d,%d %zu", win, x, y, n);
+    return 0;
+}
+
 static int i16(const uint8_t *p)
 {
     return (int16_t)(p[0] | p[1] << 8);

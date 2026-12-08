@@ -185,6 +185,18 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         put16(&w, m->menu_set.count);
         put_bytes(&w, m->menu_set.items, m->menu_set.len);
         break;
+    case WM_MENU_POPUP:
+        put16(&w, m->id);
+        put16(&w, (uint16_t)m->menu_popup.x);
+        put16(&w, (uint16_t)m->menu_popup.y);
+        put16(&w, m->menu_popup.count);
+        put_bytes(&w, m->menu_popup.items, m->menu_popup.len);
+        break;
+    case WM_MENU_POPUP_DONE:
+        put16(&w, m->id);
+        put8(&w, m->popup_done.picked);
+        put16(&w, m->popup_done.item);
+        break;
     case WM_THEME_RELOAD:
     case WM_THEME_CHANGED:
         break;
@@ -311,6 +323,18 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         m->menu_set.count = get16(&r);
         get_rest(&r, &m->menu_set.items, &m->menu_set.len);
         break;
+    case WM_MENU_POPUP:
+        m->id = get16(&r);
+        m->menu_popup.x = (int16_t)get16(&r);
+        m->menu_popup.y = (int16_t)get16(&r);
+        m->menu_popup.count = get16(&r);
+        get_rest(&r, &m->menu_popup.items, &m->menu_popup.len);
+        break;
+    case WM_MENU_POPUP_DONE:
+        m->id = get16(&r);
+        m->popup_done.picked = get8(&r);
+        m->popup_done.item = get16(&r);
+        break;
     case WM_THEME_RELOAD:
     case WM_THEME_CHANGED:
         break;
@@ -400,6 +424,7 @@ const char *wm_msg_name(uint8_t type)
         { WM_LIST, "LIST" },
         { WM_MENU_SET, "MENU_SET" },
         { WM_WINDOW_STATE, "WINDOW_STATE" },
+        { WM_MENU_POPUP, "MENU_POPUP" },
         { WM_THEME_RELOAD, "THEME_RELOAD" },
         { WM_THEME_GET, "THEME_GET" },
         { WM_WELCOME, "WELCOME" },
@@ -417,6 +442,7 @@ const char *wm_msg_name(uint8_t type)
         { WM_STATE, "STATE" },
         { WM_THEME, "THEME" },
         { WM_THEME_CHANGED, "THEME_CHANGED" },
+        { WM_MENU_POPUP_DONE, "MENU_POPUP_DONE" },
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         if (names[i].type == type)

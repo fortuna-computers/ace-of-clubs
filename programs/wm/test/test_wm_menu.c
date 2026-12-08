@@ -227,6 +227,14 @@ static void test_valid_set(void)
     wm_menu_free(m);
 
     assert(parse(NULL, 0, &m) == 0 && m == NULL);   // count 0: no menus
+    // Shift+F10 is the program's (the context menu key, task 9.2.9).
+    wm_menu_item shift_f10[] = { I(0, 0, 0, 0, 0, "T"),
+                                 I(1, 0, 1, SHIFT, WM_KEY_HID(WM_HID_F10), "a") };
+    assert(parse(shift_f10, 2, &m) == 0);
+    bool disabled;
+    assert(wm_menu_shortcut(m, SHIFT, WM_HID_F10, 0, &disabled) == 1);
+    assert(wm_menu_shortcut(m, 0, WM_HID_F10, 0, &disabled) == -1);
+    wm_menu_free(m);
     assert(wm_menu_parse(bytes, 3, 0, &m, why, sizeof why) == -EINVAL);
 }
 
@@ -259,7 +267,9 @@ static void test_refusals(void)
     REFUSED("item 2: shortcut F5 already on item 1", I(0, 0, 0, 0, 0, "T"),
             I(1, 0, 1, 0, WM_KEY_HID(0x3E), "a"), I(1, 0, 2, 0, WM_KEY_HID(0x3E), "b"));
     REFUSED("item 1: F10 is the window manager's key", I(0, 0, 0, 0, 0, "T"),
-            I(1, 0, 1, SHIFT, WM_KEY_HID(WM_HID_F10), "a"));
+            I(1, 0, 1, CTRL, WM_KEY_HID(WM_HID_F10), "a"));
+    REFUSED("item 1: F10 is the window manager's key", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, 0, WM_KEY_HID(WM_HID_F10), "a"));
     REFUSED("item 1: Ctrl+Alt+W is the window manager's key", I(0, 0, 0, 0, 0, "T"),
             I(1, 0, 1, CTRL | ALT, 'w', "a"));
     REFUSED("item 1: Ctrl+Alt+Backspace is the window manager's key", I(0, 0, 0, 0, 0, "T"),
@@ -479,7 +489,9 @@ typedef struct {
 static void nav_layout(nav *n)
 {
     wm_menu_bar_layout(n->m, &mx, &n->t);
-    if (n->s.title >= 0)
+    if (n->s.popup)
+        wm_menu_popup_layout(n->m, n->s.x, n->s.y, &mx, &n->drop);
+    else if (n->s.title >= 0)
         wm_menu_drop_layout(n->m, &n->t, n->s.title, &mx, &n->drop);
     if (n->s.sub >= 0)
         wm_menu_sub_layout(n->m, &n->drop, n->s.sub, &mx, &n->sub);
@@ -674,6 +686,193 @@ static void test_keys(void)
     wm_menu_free(n.m);
 }
 
+// ---- Popup menus (task 9.2.9) ---------------------------------------------
+
+static int popup_parse(const wm_menu_item *items, size_t n, wm_menu **m)
+{
+    int len = wm_menu_encode(items, n, bytes, sizeof bytes);
+    assert(len >= 0);
+    why[0] = '\0';
+    return wm_menu_popup_parse(bytes, (size_t)len, (uint16_t)n, m, why, sizeof why);
+}
+
+#define POPUP_REFUSED(text, ...) do {                                        \
+        wm_menu_item items_[] = { __VA_ARGS__ };                             \
+        wm_menu *m_ = (wm_menu *)1;                                          \
+        int r_ = popup_parse(items_, sizeof items_ / sizeof items_[0], &m_); \
+        if (r_ != -EINVAL || strstr(why, text) == NULL) {                    \
+            fprintf(stderr, "expected \"%s\", got %d \"%s\"\n", text, r_, why); \
+            assert(false);                                                   \
+        }                                                                    \
+        assert(m_ == NULL);                                                  \
+    } while (0)
+
+static const wm_menu_item popup_items[] = {
+    I(0, 0, 1, CTRL, 'x', "Cut"),                               // 1
+    I(0, 0, 2, 0, 0, "Copy"),                                   // 2
+    I(0, WM_MENU_SEPARATOR, 0, 0, 0, ""),                       // 3
+    I(0, WM_MENU_DISABLED, 3, 0, 0, "Paste"),                   // 4
+    I(0, WM_MENU_CHECKED, 4, 0, 0, "Wrap"),                     // 5
+    I(0, 0, 0, 0, 0, "More"),                                   // 6
+    I(1, 0, 5, 0, 0, "One"),                                    // 7
+    I(1, 0, 6, 0, 0, "Two"),                                    // 8
+};
+#define POPUP_N (sizeof popup_items / sizeof popup_items[0])
+
+static wm_menu *popup_menu(void)
+{
+    wm_menu *m;
+    assert(popup_parse(popup_items, POPUP_N, &m) == 0 && m != NULL && m->n == (int)POPUP_N + 1);
+    return m;
+}
+
+static void test_popup_set(void)
+{
+    wm_menu *m = popup_menu();
+    assert(m->items[0].depth == 0 && m->items[0].has_children && m->items[0].parent == -1);
+    assert(m->items[1].depth == 1 && m->items[1].parent == 0 && m->items[1].id == 1);
+    assert(strcmp(m->items[1].label, "Cut") == 0 && m->items[1].key == 'x');
+    assert(m->items[6].has_children && m->items[7].depth == 2 && m->items[7].parent == 6);
+    assert(m->items[4].disabled && !wm_menu_selectable(m, 3));
+    wm_menu_free(m);
+
+    m = (wm_menu *)1;
+    assert(wm_menu_popup_parse(bytes, 0, 0, &m, why, sizeof why) == -EINVAL && m == NULL);
+    assert(strstr(why, "no items") != NULL);
+    POPUP_REFUSED("no item can be picked", I(0, WM_MENU_SEPARATOR, 0, 0, 0, ""),
+                  I(0, WM_MENU_SEPARATOR, 0, 0, 0, ""));
+    POPUP_REFUSED("no item can be picked", I(0, WM_MENU_DISABLED, 1, 0, 0, "a"));
+    POPUP_REFUSED("item 1: depth 2 over 1", I(0, 0, 1, 0, 0, "a"), I(2, 0, 2, 0, 0, "b"));
+    POPUP_REFUSED("item 0: depth jumps -1 -> 1", I(1, 0, 1, 0, 0, "a"));
+    POPUP_REFUSED("item 1: a label of 41 bytes, over 40", I(0, 0, 1, 0, 0, "a"),
+                  I(0, 0, 2, 0, 0, "12345678901234567890123456789012345678901"));
+    POPUP_REFUSED("item 0: \"a\" lists only separators", I(0, 0, 1, 0, 0, "a"),
+                  I(1, WM_MENU_SEPARATOR, 0, 0, 0, ""), I(0, 0, 2, 0, 0, "b"));
+    POPUP_REFUSED("item 1: shortcut Ctrl+S already on item 0", I(0, 0, 1, CTRL, 's', "a"),
+                  I(0, 0, 2, CTRL, 's', "b"));
+    POPUP_REFUSED("item 0: F10 is the window manager's key",
+                  I(0, 0, 1, 0, WM_KEY_HID(WM_HID_F10), "a"));
+    // 254 items at most (the menu's own title is the 255th).
+    static wm_menu_item many[255];
+    for (int i = 0; i < 255; i++)
+        many[i] = I(0, 0, (uint16_t)i, 0, 0, "a");
+    assert(popup_parse(many, 254, &m) == 0 && m->n == 255);
+    wm_menu_free(m);
+    assert(popup_parse(many, 255, &m) == -EINVAL && strstr(why, "255 items, more than 254"));
+}
+
+static void test_popup_layout(void)
+{
+    wm_menu *m = popup_menu();
+    wm_menu_list l;
+    wm_menu_popup_layout(m, 100, 200, &mx, &l);
+    assert(l.parent == 0 && l.n == (int)POPUP_N - 2);   // the submenu's two are not in it
+    assert(l.r.x == 100 && l.r.y == 200 && l.w > 0 && l.r.w == l.w + mx.shadow);
+    // Past the right edge: to the left of the point; past the bottom: above it.
+    wm_menu_popup_layout(m, 630, 470, &mx, &l);
+    assert(l.r.x == 630 - l.w && l.r.y == 470 - (l.r.h - mx.shadow));
+    // Never over the bar.
+    wm_menu_popup_layout(m, 0, 5, &mx, &l);
+    assert(l.r.x == 0 && l.r.y == mx.bar_h);
+    // Too tall: under the bar, cut at the bottom.
+    static wm_menu_item many[60];
+    for (int i = 0; i < 60; i++)
+        many[i] = I(0, 0, (uint16_t)i, 0, 0, "item");
+    wm_menu *tall;
+    assert(popup_parse(many, 60, &tall) == 0);
+    wm_menu_popup_layout(tall, 10, 300, &mx, &l);
+    assert(l.r.y == mx.bar_h && l.r.y + l.r.h == mx.screen_h && l.n < 60 && l.n > 20);
+    wm_menu_free(tall);
+    wm_menu_free(m);
+}
+
+static void test_popup_nav(void)
+{
+    static nav n;
+    n.m = popup_menu();
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    assert(n.s.popup && n.s.title == 0 && n.s.item == -1 && n.drop.r.x == 200);
+    int x, y;
+
+    // The release of the press that opened it, near the point: nothing.
+    wm_menu_out o = ptr(&n, WM_MENU_RELEASE, 202, 153);
+    assert(o.pick == -1 && !o.closed && n.s.title == 0);
+    // Once moved away, a release over an item picks it.
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    ptr(&n, WM_MENU_MOTION, 203, 152);   // still near
+    assert(n.s.fresh);
+    row_at(&n.drop, 2, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.item == 2 && !n.s.fresh);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == 2 && o.closed && n.s.title == -1 && !n.s.popup);
+    // Even back over the point after a move: the release picks.
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    row_at(&n.drop, 1, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    ptr(&n, WM_MENU_MOTION, 200, 150 + 6);
+    o = ptr(&n, WM_MENU_RELEASE, 200, 150 + 6);
+    assert(o.pick == 1);
+    // Click on an item picks; a press outside closes, swallowed; the bar's
+    // strip is outside too.
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    row_at(&n.drop, 5, &x, &y);
+    ptr(&n, WM_MENU_PRESS, x, y);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == 5);
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    o = ptr(&n, WM_MENU_PRESS, 600, 400);
+    assert(o.closed && o.swallow && o.pick == -1);
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    o = ptr(&n, WM_MENU_PRESS, 10, 5);
+    assert(o.closed && o.swallow);
+    // Resting on the parent opens its submenu; a release there picks.
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    row_at(&n.drop, 6, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    assert(n.s.sub == 6);
+    row_at(&n.sub, 8, &x, &y);
+    ptr(&n, WM_MENU_MOTION, x, y);
+    o = ptr(&n, WM_MENU_RELEASE, x, y);
+    assert(o.pick == 8);
+
+    // Keys: Down from nothing gives the first; disabled and separators skipped.
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    key(&n, WM_HID_DOWN);
+    assert(n.s.item == 1);
+    key(&n, WM_HID_DOWN);
+    key(&n, WM_HID_DOWN);   // skips the separator and disabled Paste
+    assert(n.s.item == 5);
+    key(&n, WM_HID_LEFT);   // the top level: nothing
+    key(&n, WM_HID_RIGHT);  // not a parent: nothing
+    assert(n.s.title == 0 && n.s.item == 5 && n.s.sub == -1);
+    key(&n, WM_HID_DOWN);
+    key(&n, WM_HID_RIGHT);  // into the submenu
+    assert(n.s.sub == 6 && n.s.sub_item == 7);
+    key(&n, WM_HID_LEFT);   // out of it
+    assert(n.s.sub == -1 && n.s.item == 6);
+    key(&n, WM_HID_RIGHT);
+    o = key(&n, WM_HID_ESC);   // in a submenu: back one level
+    assert(!o.closed && n.s.title == 0 && n.s.sub == -1 && n.s.item == 6);
+    o = key(&n, WM_HID_ESC);   // at the top: closed
+    assert(o.closed && o.pick == -1 && n.s.title == -1);
+    wm_menu_open_popup(&n.s, 200, 150);
+    nav_layout(&n);
+    key(&n, WM_HID_DOWN);
+    key(&n, WM_HID_DOWN);
+    o = key(&n, WM_HID_ENTER);
+    assert(o.pick == 2 && o.closed);
+    wm_menu_free(n.m);
+}
+
 int main(void)
 {
     test_theme_defaults();
@@ -688,6 +887,9 @@ int main(void)
     test_shortcuts();
     test_mouse();
     test_keys();
+    test_popup_set();
+    test_popup_layout();
+    test_popup_nav();
     printf("test_wm_menu: all passed\n");
     return 0;
 }

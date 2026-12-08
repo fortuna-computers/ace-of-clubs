@@ -277,6 +277,8 @@ int main(int argc, char **argv)
             break;
         case WM_EV_THEME_CHANGED:
             break;   // its colors are its own
+        case WM_EV_MENU_POPUP_DONE:
+            break;   // it opens no popup menus (uidemo does)
         case WM_EV_ERROR:
             fprintf(stderr, "wmdemo: %s refused: %s\n", wm_msg_name(ev.error.msg_type),
                     strerror(ev.error.err));

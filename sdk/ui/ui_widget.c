@@ -182,6 +182,8 @@ int ui_default_proc(ui_widget *w, int msg, void *arg)
         ui_widget_invalidate(w);
         return 1;
     }
+    if (msg == UI_MSG_CONTEXT)
+        return ui_emit(w, UI_CONTEXT, arg) == 1;
     return msg == UI_MSG_TAB_STOP;
 }
 

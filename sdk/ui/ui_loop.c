@@ -69,6 +69,7 @@ void ui_exit(void)
     free(loop.t);
     loop = (typeof(loop)){ 0 };
     ui__paint_free();
+    ui__menu_reset();
     if (ui_g.connected)
         uib_disconnect();
     ui_g = (ui_state){ 0 };

@@ -59,6 +59,11 @@ int uib_menu_set(int win, const wm_menu_item *items, size_t n)
     return wm_menu_set((uint16_t)win, items, n);
 }
 
+int uib_menu_popup(int win, int x, int y, const wm_menu_item *items, size_t n)
+{
+    return wm_menu_popup((uint16_t)win, x, y, items, n);
+}
+
 int uib_draw(int win, const uint8_t *bytes, size_t n)
 {
     return wm_draw(win, bytes, n);

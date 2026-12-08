@@ -1,7 +1,8 @@
-# Window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3): wmtest starts /sys/wm itself (its
+# Window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3, 9.2.9): wmtest starts /sys/wm itself (its
 # log in a file, since sh has no 2>) and checks connecting, windows, drawing
 # batches, ownership, slots, uploads, cleanup after a killed, half-done or
-# hung client, `wm list`, popups, menus (MENU_SET and its refusals), the
+# hung client, `wm list`, popups, menus (MENU_SET and its refusals), popup
+# menus (MENU_POPUP: replaced, refused, closed with their window), the
 # bar's strip, window states (WINDOW_STATE: maximize, minimize, restore,
 # the focus after a minimize, refusals, fixed windows), `wm reload` (a bad theme value logged), a v1 client refused,
 # the window budget, and clients after the WM is killed. Then sh's screen

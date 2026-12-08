@@ -262,7 +262,7 @@ test:
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client \
 	    -o $(HOST_BUILD)/test_wm_states ../programs/wm/test/test_wm_states.c ../programs/wm/wm_states.c
 	$(HOST_BUILD)/test_wm_states
-	for t in test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown; do \
+	for t in test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown test_ui_context; do \
 	    cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
 	        -o $(HOST_BUILD)/$$t ../sdk/ui/test/$$t.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
 	        ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c && $(HOST_BUILD)/$$t || exit 1; \

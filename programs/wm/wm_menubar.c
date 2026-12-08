@@ -27,7 +27,7 @@ static wm_menu_list drop, sub;         // the open menus' layouts
 // the focus change before the press, so the press still is the menus'.
 static uint16_t focused_by_press;
 
-static wm_menu_metrics metrics(void)
+wm_menu_metrics bar_metrics(void)
 {
     const wm_theme *t = &wm_theme_now;
     wm_menu_metrics mx = { .font_w = wm_font_w(t->font), .font_h = wm_font_h(t->font),
@@ -80,7 +80,7 @@ static const wm_menu *shown_menu(void)
 
 // ---- Windows ---------------------------------------------------------------
 
-static uint16_t create_popup(wm_rect r, uint8_t background)
+uint16_t bar_create_popup(wm_rect r, uint8_t background)
 {
     uint16_t id = win_new_id();
     if (id == 0) {
@@ -95,7 +95,7 @@ static uint16_t create_popup(wm_rect r, uint8_t background)
     return id;
 }
 
-static void destroy_popup(uint16_t *id)
+void bar_destroy_popup(uint16_t *id)
 {
     if (*id == 0)
         return;
@@ -128,7 +128,7 @@ static void draw_bar(void)
     if (bar_id == 0)
         return;
     const wm_theme *t = &wm_theme_now;
-    wm_menu_metrics mx = metrics();
+    wm_menu_metrics mx = bar_metrics();
     const wm_menu *m = shown_menu();
     wm_menu_bar_layout(m, &mx, &titles);
     int w = mx.screen_w, h = mx.bar_h;
@@ -158,15 +158,12 @@ static void draw_bar(void)
     wm_cmd_flush(&c);
 }
 
-// A drop-down or submenu, highlighting item (and mark, a parent whose
-// submenu is open).
-static void draw_list(uint16_t id, const wm_menu_list *l, int item, int mark)
+void bar_draw_list(uint16_t id, const wm_menu *m, const wm_menu_list *l, int item, int mark)
 {
-    const wm_menu *m = shown_menu();
     if (id == 0 || m == NULL)
         return;
     const wm_theme *t = &wm_theme_now;
-    wm_menu_metrics mx = metrics();
+    wm_menu_metrics mx = bar_metrics();
     int w = l->w, h = l->r.h - mx.shadow, s = mx.shadow;
     static wm_cmd c;   // off the stack (8 KB, shared with the kernel's calls)
     WM_CMD(c, fc_set_target, id, FC_PART_CLIENT);
@@ -213,12 +210,12 @@ static void draw_list(uint16_t id, const wm_menu_list *l, int item, int mark)
 
 static void draw_drop(void)
 {
-    draw_list(drop_id, &drop, st.item, st.sub);
+    bar_draw_list(drop_id, shown_menu(), &drop, st.item, st.sub);
 }
 
 static void draw_sub(void)
 {
-    draw_list(sub_id, &sub, st.sub_item, -1);
+    bar_draw_list(sub_id, shown_menu(), &sub, st.sub_item, -1);
 }
 
 void bar_exposed(uint16_t id)
@@ -236,6 +233,8 @@ void bar_exposed(uint16_t id)
 // Bring the windows in line with st, which was old.
 static void apply(const wm_menu_state *old)
 {
+    if (st.title >= 0 && old->title < 0)
+        pmenu_close();   // one open menu at a time: the bar's or a popup menu
     if (st.title != old->title && st.title >= 0 && part_of(st.title) != PART_PROGRAM) {
         // Read when it opens: start.menu's edits, the time, the Wi-Fi status.
         parts_refresh(part_of(st.title));
@@ -246,23 +245,23 @@ static void apply(const wm_menu_state *old)
         rebuild();
     }
     const wm_menu *m = shown_menu();
-    wm_menu_metrics mx = metrics();
+    wm_menu_metrics mx = bar_metrics();
     if (st.title != old->title) {
-        destroy_popup(&sub_id);
-        destroy_popup(&drop_id);
+        bar_destroy_popup(&sub_id);
+        bar_destroy_popup(&drop_id);
         if (st.title >= 0 && m != NULL) {
             wm_menu_bar_layout(m, &mx, &titles);
             wm_menu_drop_layout(m, &titles, st.title, &mx, &drop);
-            drop_id = create_popup(drop.r, wm_theme_now.menu);   // its Exposes draw it
+            drop_id = bar_create_popup(drop.r, wm_theme_now.menu);   // its Exposes draw it
         }
         draw_bar();
     } else if (st.title < 0) {
         return;
     } else if (st.sub != old->sub) {
-        destroy_popup(&sub_id);
+        bar_destroy_popup(&sub_id);
         if (st.sub >= 0 && m != NULL) {
             wm_menu_sub_layout(m, &drop, st.sub, &mx, &sub);
-            sub_id = create_popup(sub.r, wm_theme_now.menu);
+            sub_id = bar_create_popup(sub.r, wm_theme_now.menu);
         }
         draw_drop();
     } else {
@@ -347,7 +346,7 @@ void bar_mouse(const FcEvent *ev)
     }
     if ((st.title < 0 && kind != WM_MENU_PRESS) || menu == NULL)
         return;
-    wm_menu_metrics mx = metrics();
+    wm_menu_metrics mx = bar_metrics();
     wm_menu_state old = st;
     wm_menu_out o = wm_menu_pointer(&st, menu, &mx, kind, x, y);
     result(&old, o);
@@ -370,7 +369,7 @@ bool bar_press_outside(const FcEvent *ev)
 bool bar_key(const FcEvent *ev)
 {
     uint8_t hid = ev->key.hid;
-    wm_menu_metrics mx = metrics();
+    wm_menu_metrics mx = bar_metrics();
     if (st.title >= 0) {
         if (menu == NULL) {
             bar_close();
@@ -382,7 +381,9 @@ bool bar_key(const FcEvent *ev)
         return true;
     }
     win_t *w = win_focused();
-    if (hid == WM_HID_F10) {   // the WM's key: the program's first title, else Start
+    // F10 is the WM's key: the program's first title, else Start. Shift+F10
+    // is the program's (its context menu, task 9.2.9).
+    if (hid == WM_HID_F10 && !(ev->modifiers & WM_MOD_SHIFT)) {
         if (menu != NULL && menu->n > 0) {
             wm_menu_state old = st;
             bool program = w != NULL && w->menu != NULL && w->id == menu_win;
@@ -413,8 +414,8 @@ void bar_setup(void)
     bar_id = drop_id = sub_id = 0;   // the card has none (start, or kshell emptied it)
     parts_setup();
     rebuild();
-    wm_menu_metrics mx = metrics();
-    bar_id = create_popup((wm_rect){ 0, 0, (uint16_t)mx.screen_w, (uint16_t)mx.bar_h },
+    wm_menu_metrics mx = bar_metrics();
+    bar_id = bar_create_popup((wm_rect){ 0, 0, (uint16_t)mx.screen_w, (uint16_t)mx.bar_h },
                           wm_theme_now.bar);
 }
 
@@ -465,11 +466,11 @@ void bar_raise(void)
     if (st.title < 0)
         return;
     // No raise command: the open menus are made again, on top.
-    destroy_popup(&sub_id);
-    destroy_popup(&drop_id);
-    drop_id = create_popup(drop.r, wm_theme_now.menu);
+    bar_destroy_popup(&sub_id);
+    bar_destroy_popup(&drop_id);
+    drop_id = bar_create_popup(drop.r, wm_theme_now.menu);
     if (st.sub >= 0)
-        sub_id = create_popup(sub.r, wm_theme_now.menu);
+        sub_id = bar_create_popup(sub.r, wm_theme_now.menu);
 }
 
 void bar_theme_changed(void)
@@ -479,7 +480,7 @@ void bar_theme_changed(void)
     rebuild();
     if (bar_id == 0)
         return;
-    wm_menu_metrics mx = metrics();
+    wm_menu_metrics mx = bar_metrics();
     wm_cmd c = { 0 };
     WM_CMD(c, fc_set_background, bar_id, wm_theme_now.bar);
     WM_CMD(c, fc_configure_window, bar_id, 0, 0, (uint16_t)mx.screen_w, (uint16_t)mx.bar_h);

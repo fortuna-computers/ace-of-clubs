@@ -53,6 +53,13 @@ int wm_menu_parse(const uint8_t *bytes, size_t len, uint16_t count, wm_menu **ou
                   size_t size);
 void wm_menu_free(wm_menu *m);
 
+// A popup menu's items (MENU_POPUP, task 9.2.9: no titles, depth 0 items, 1
+// submenu items), checked as MENU_SET's and kept as a menu with a title of
+// its own (item 0, no label) above them, their depths one more. Also
+// refused: no items, none that can be picked (separators, disabled items).
+int wm_menu_popup_parse(const uint8_t *bytes, size_t len, uint16_t count, wm_menu **out,
+                        char *why, size_t size);
+
 // The menus parts[0..n-1] (NULL: none) one after the other, as one menu
 // with its own copy of the labels (the bar's: the WM's titles around the
 // focused window's, task 9.1.2). first[i] is where part i starts, first[n]
@@ -106,6 +113,12 @@ void wm_menu_drop_layout(const wm_menu *m, const wm_menu_titles *t, int title,
 void wm_menu_sub_layout(const wm_menu *m, const wm_menu_list *drop, int parent,
                         const wm_menu_metrics *mx, wm_menu_list *out);
 
+// A popup menu's list (wm_menu_popup_parse's title 0) with its top-left at
+// screen (x, y): to the left of the point past the screen's right edge,
+// above it past the bottom, never over the bar (then cut at the bottom).
+void wm_menu_popup_layout(const wm_menu *m, int x, int y, const wm_menu_metrics *mx,
+                          wm_menu_list *out);
+
 // ---- Shortcuts ----------------------------------------------------------
 
 // The item whose shortcut is this key press (exact modifiers; characters
@@ -124,9 +137,17 @@ typedef struct {
     int sub;                       // the open submenu's parent, -1: none
     int sub_item;                  // the highlighted submenu item, -1: none
     bool held;                     // a button held since a press on the menus
+    // A popup menu (task 9.2.9): title is its own 0, its list at (x, y), no
+    // bar; fresh until a press, or the pointer leaving the point by more
+    // than WM_MENU_POPUP_SLOP (the release of the press that opened it then
+    // picks nothing).
+    bool popup, fresh;
+    int16_t x, y;
 } wm_menu_state;
 
-#define WM_MENU_CLOSED ((wm_menu_state){ -1, -1, -1, -1, false })
+#define WM_MENU_POPUP_SLOP 4
+
+#define WM_MENU_CLOSED ((wm_menu_state){ .title = -1, .item = -1, .sub = -1, .sub_item = -1 })
 
 typedef enum { WM_MENU_PRESS, WM_MENU_RELEASE, WM_MENU_MOTION } wm_menu_pointer_kind;
 
@@ -141,6 +162,11 @@ typedef struct {
 // switches titles and opens submenus; a press outside closes everything.
 wm_menu_out wm_menu_pointer(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx,
                             wm_menu_pointer_kind kind, int x, int y);
+
+// Open a popup menu (wm_menu_popup_parse's) at screen (x, y), nothing
+// highlighted. The rules then are the bar's, but: no titles (Left and Right
+// don't leave the list), Esc in a submenu goes back to the top level.
+void wm_menu_open_popup(wm_menu_state *s, int x, int y);
 
 // F10: open the first title, its first item highlighted. false: no menus.
 bool wm_menu_open_keys(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx);

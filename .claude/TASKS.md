@@ -17,6 +17,7 @@ Fixes and workflow improvements that don't belong to a milestone. Take them any 
 | Task | Planned | Implemented |
 |---|:-:|:-:|
 | 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests` whole; agents iterate without the board; plan size limit; a code map for the WM. Done (plan deleted). | ✅ | ✅ |
+| 16.2 Bug: a label is not cleaned when its text changes, so the new text is drawn over the old one. A label must erase its area (background) before redrawing. Add a test that changes a label's text. |  |  |
 
 ### 1. Housekeeping
 

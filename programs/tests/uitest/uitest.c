@@ -238,6 +238,46 @@ static void test_windows(void)
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 0);
 }
 
+// The label, the buttons and a circle reach the card, and the WM refuses
+// nothing.
+static int circle_proc(ui_widget *w, int msg, void *arg)
+{
+    if (msg == UI_MSG_PAINT) {
+        ui_draw_circle(w, 10, 10, 8, ui_color(UI_COLOR_TEXT), true);
+        ui_draw_circle(w, 10, 10, 9, ui_color(UI_COLOR_TEXT), false);
+        return 1;
+    }
+    return ui_default_proc(w, msg, arg);
+}
+
+static void test_widgets(void)
+{
+    ui_window *win = ui_window_new("uitest widgets", 240, 120, 0);
+    CHECK(win != NULL);
+    ui_widget *label = ui_label_new(win, 10, 10, 0, 0, "A label\nof two lines");
+    ui_widget *ok = ui_button_new(win, 10, 50, 0, 0, "OK");
+    ui_widget *off = ui_button_new(win, 90, 50, 0, 0, "Disabled");
+    ui_widget *circle = ui_widget_new(win, circle_proc, 200, 10, 21, 21, 0);
+    CHECK(label && ok && off && circle);
+    if (!ok)
+        return;
+    ui_window_set_default(win, ok);
+    ui_widget_enable(off, false);
+    ui_label_set_align(label, UI_ALIGN_CENTER);
+    int w, h;
+    ui_widget_rect(ok, NULL, NULL, &w, &h);
+    CHECK(w == 64 && h == ui_font_height(ok) + 8);
+    pump(300);
+    CHECK(ui_widget_set_text(ok, "A longer caption") == 0);
+    pump(300);
+    CHECK(wm_sync() == 0 && list());
+    wm_client_info *me = client_of(getpid());
+    CHECK(me != NULL && me->dropped == 0);   // nothing refused
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // THEME_GET's table matches the settings; a reload brings THEME_CHANGED.
 static void test_theme(void)
 {
@@ -371,6 +411,7 @@ int main(int argc, char **argv)
     }
     test_start();
     test_windows();
+    test_widgets();
     test_theme();
     test_loop();
     test_run_ends();

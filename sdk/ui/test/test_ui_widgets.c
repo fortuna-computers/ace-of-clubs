@@ -287,8 +287,280 @@ static void test_label_passes_clicks(void)
     finish();
 }
 
+
+// ---- Button ------------------------------------------------------------------------
+
+static int clicked;
+static ui_widget *last_clicked;
+
+static void on_click(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    clicked++;
+    last_clicked = w;
+}
+
+static ui_widget *button_at(ui_window *win, int x, int y, const char *text)
+{
+    ui_widget *b = ui_button_new(win, x, y, 0, 0, text);
+    assert(b != NULL && ui_on(b, UI_CLICKED, on_click, NULL) == 0);
+    return b;
+}
+
+static void press(int x, int y, bool down)
+{
+    fake_press(1, UI_BUTTON_LEFT, x, y, down);
+    assert(ui_dispatch() == 0);
+}
+
+static void key(int hid, bool down)
+{
+    fake_key(1, hid, 0, 0, down);
+    assert(ui_dispatch() == 0);
+}
+
+static void test_button_fit(void)
+{
+    start();
+    ui_window *win = ui_window_new("B", 300, 200, 0);
+    ui_widget *ok = ui_button_new(win, 0, 0, 0, 0, "OK");
+    ui_widget *wide = ui_button_new(win, 0, 0, 0, 0, "A fairly long caption");   // 21 chars
+    ui_widget *two = ui_button_new(win, 0, 0, 0, 0, "Two\nlines");
+    ui_widget *fixed = ui_button_new(win, 0, 0, 90, 30, "OK");
+    ui_widget *half = ui_button_new(win, 0, 0, 0, 30, "OK");
+    assert(is_size(ok, 64, 22));           // minimum width 64
+    assert(is_size(wide, 21 * 7 + 24, 22));
+    assert(is_size(two, 64, 36));
+    assert(is_size(fixed, 90, 30) && is_size(half, 64, 30));
+    // The text grows past the minimum.
+    assert(ui_widget_set_text(ok, "Ten chars!!") == 0 && is_size(ok, 11 * 7 + 24, 22));
+    // Focusable, and the first widget gets the focus.
+    assert(ui_widget_focus(ok) == 0);
+    finish();
+}
+
+static void test_button_look(void)
+{
+    start();
+    ui_window *win = ui_window_new("B", 200, 100, 0);
+    ui_widget *b = button_at(win, 10, 10, "OK");
+    ui_widget *c = button_at(win, 100, 10, "Cancel");
+    fake_push(&(wm_event){ .type = WM_EV_FOCUS, .window = 1, .focus_in = true });
+    assert(ui_widget_focus(c) == 0);
+    fake_clear();
+    assert(ui_dispatch() == 0);
+    // Raised: light (5) top and left, dark (0) bottom and right; text centered.
+    assert(fake_count("line 10,10 73,10 c5") == 1 && fake_count("line 10,31 73,31 c0") == 1);
+    assert(fake_count("text 35,14 f0 c0 bg- \"OK\"") == 1);
+    assert(fake_count("pixels") == 1);   // the focus rectangle: on c only
+
+    // Pressed: sunken, text moved 1,1.
+    fake_clear();
+    fake_press(1, UI_BUTTON_LEFT, 20, 20, true);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("line 10,10 73,10 c0") == 1 && fake_count("line 10,31 73,31 c5") == 1);
+    assert(fake_count("text 36,15 f0 c0 bg- \"OK\"") == 1);
+    fake_clear();
+    fake_press(1, UI_BUTTON_LEFT, 20, 20, false);
+    assert(ui_dispatch() == 0 && fake_count("line 10,10 73,10 c5") == 1);
+
+    // Disabled: TEXT_DISABLED, and no pressed look.
+    assert(ui_widget_enable(b, false) == 0);
+    fake_clear();
+    assert(ui_dispatch() == 0);
+    assert(fake_count("text 35,14 f0 c5 bg- \"OK\"") == 1);
+    fake_clear();
+    press(20, 20, true);
+    assert(fake_batches() == 0);
+    press(20, 20, false);
+    finish();
+}
+
+static void test_button_default_outline(void)
+{
+    start();
+    ui_window *win = ui_window_new("B", 200, 100, 0);
+    ui_widget *b = button_at(win, 10, 10, "OK");
+    ui_widget *c = button_at(win, 100, 10, "Cancel");
+    assert(ui_window_default(win) == NULL);
+    assert(ui_window_set_default(win, b) == 0 && ui_window_default(win) == b);
+    fake_clear();
+    assert(ui_dispatch() == 0);
+    // An EDGE outline (c0) around b, the bevel one pixel in; c has none.
+    assert(fake_count("rect 10,10 64x22 c0") == 1);
+    assert(fake_count("line 11,11 72,11 c5") == 1);
+    assert(fake_count("line 100,10 ") >= 1);   // c's bevel starts at its edge
+    (void)c;
+    finish();
+}
+
+static void test_button_mouse(void)
+{
+    start();
+    ui_window *win = ui_window_new("B", 200, 100, 0);
+    ui_widget *b = button_at(win, 10, 10, "OK");   // 10,10 .. 74,32
+    assert(ui_dispatch() == 0);
+
+    // Press and release inside: one CLICKED.
+    clicked = 0;
+    press(20, 20, true);
+    assert(clicked == 0);   // not before the release
+    press(22, 21, false);
+    assert(clicked == 1 && last_clicked == b);
+
+    // Release outside: none.
+    press(20, 20, true);
+    fake_move(1, 150, 80, 1);
+    press(150, 80, false);
+    assert(clicked == 1);
+
+    // Drag out and back in: CLICKED, and the look follows the pointer.
+    press(20, 20, true);
+    fake_move(1, 150, 80, 1);
+    fake_clear();
+    assert(ui_dispatch() == 0 && fake_count("line 10,10 73,10 c5") == 1);   // raised again
+    fake_move(1, 30, 20, 1);
+    fake_clear();
+    assert(ui_dispatch() == 0 && fake_count("line 10,10 73,10 c0") == 1);   // sunken
+    press(30, 20, false);
+    assert(clicked == 2);
+
+    // Right and middle buttons do nothing.
+    fake_press(1, UI_BUTTON_RIGHT, 20, 20, true);
+    fake_press(1, UI_BUTTON_RIGHT, 20, 20, false);
+    fake_press(1, UI_BUTTON_MIDDLE, 20, 20, true);
+    fake_press(1, UI_BUTTON_MIDDLE, 20, 20, false);
+    assert(ui_dispatch() == 0 && clicked == 2);
+
+    // Disabled: no CLICKED by the mouse.
+    ui_widget_enable(b, false);
+    press(20, 20, true);
+    press(20, 20, false);
+    assert(clicked == 2);
+    ui_widget_enable(b, true);
+
+    // Disabled while pressed: the release does nothing.
+    press(20, 20, true);
+    ui_widget_enable(b, false);
+    ui_widget_enable(b, true);
+    press(20, 20, false);
+    assert(clicked == 2);
+
+    // A hidden button can't be clicked; set_text emits nothing.
+    assert(ui_widget_set_text(b, "Other") == 0 && clicked == 2);
+    finish();
+}
+
+static void test_button_keys(void)
+{
+    start();
+    ui_window *win = ui_window_new("B", 300, 100, 0);
+    ui_widget *ok = button_at(win, 10, 10, "OK");
+    ui_widget *cancel = button_at(win, 100, 10, "Cancel");
+    ui_widget *other = button_at(win, 200, 10, "Other");
+    ui_window_set_default(win, ok);
+    ui_window_set_cancel(win, cancel);
+    assert(ui_dispatch() == 0 && ui_widget_has_focus(ok) == false);   // no keyboard yet
+    fake_push(&(wm_event){ .type = WM_EV_FOCUS, .window = 1, .focus_in = true });
+    assert(ui_dispatch() == 0);
+    assert(ui_widget_focus(other) == 0);
+
+    // Space down then up on the focused button: CLICKED on the up.
+    clicked = 0;
+    fake_clear();
+    key(HID_SPACE, true);
+    assert(clicked == 0 && fake_count("line 200,10 263,10 c0") == 1);   // pressed look
+    key(HID_SPACE, false);
+    assert(clicked == 1 && last_clicked == other);
+
+    // Space down, Tab away, Space up: nothing.
+    key(HID_SPACE, true);
+    key(HID_TAB, true);
+    assert(ui_widget_has_focus(ok));   // wrapped to the first
+    key(HID_SPACE, false);
+    assert(clicked == 1);
+    ui_widget_focus(other);
+    key(HID_SPACE, false);   // an up with no down before it
+    assert(clicked == 1);
+
+    // Enter on a focused button: that button's CLICKED, not the default's.
+    key(HID_ENTER, true);
+    assert(clicked == 2 && last_clicked == other);
+    fake_key(1, 0x58, 0, 0, true);   // keypad Enter
+    assert(ui_dispatch() == 0 && clicked == 3 && last_clicked == other);
+
+    // Esc: the cancel button's CLICKED (Esc bubbles from a focused button).
+    key(HID_ESC, true);
+    assert(clicked == 4 && last_clicked == cancel);
+
+    // With a label focused nowhere... Enter reaches the default button when
+    // the focused widget doesn't take it.
+    ui_widget *plain = ui_widget_new(win, ui_default_proc, 0, 50, 10, 10, 0);
+    ui_widget_set_flags(plain, UI_FOCUSABLE);
+    ui_widget_focus(plain);
+    key(HID_ENTER, true);
+    assert(clicked == 5 && last_clicked == ok);
+
+    // Disabled: no CLICKED by key or by DEFAULT_KEY.
+    ui_widget_enable(ok, false);
+    key(HID_ENTER, true);
+    assert(clicked == 5);
+    ui_widget_enable(ok, true);
+    ui_widget_enable(other, false);
+    ui_widget_focus(plain);
+    key(HID_SPACE, true);
+    key(HID_SPACE, false);
+    assert(clicked == 5);
+    finish();
+}
+
+// A button destroyed (or disabled) by its own callback.
+static void kill_cb(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    clicked++;
+    if (user == NULL)
+        ui_widget_destroy(w);
+    else
+        ui_widget_enable(w, false);
+}
+
+static void test_button_own_callback(void)
+{
+    start();
+    ui_window *win = ui_window_new("B", 200, 100, 0);
+    ui_widget *b = ui_button_new(win, 10, 10, 0, 0, "Die");
+    ui_on(b, UI_CLICKED, kill_cb, NULL);
+    ui_widget *d = ui_button_new(win, 100, 10, 0, 0, "Off");
+    ui_on(d, UI_CLICKED, kill_cb, d);
+    assert(ui_dispatch() == 0);
+    clicked = 0;
+    press(20, 20, true);
+    press(20, 20, false);
+    assert(clicked == 1);
+    assert(ui_dispatch() == 0);
+    press(110, 20, true);
+    press(110, 20, false);
+    assert(clicked == 2 && !ui_widget_enabled(d));
+    // And again by key.
+    ui_widget_enable(d, true);
+    ui_widget_focus(d);
+    key(HID_ENTER, true);
+    assert(clicked == 3 && !ui_widget_enabled(d));
+    finish();
+}
+
 int main(void)
 {
+    test_button_fit();
+    test_button_look();
+    test_button_default_outline();
+    test_button_mouse();
+    test_button_keys();
+    test_button_own_callback();
     test_utf8();
     test_text();
     test_auto_size();

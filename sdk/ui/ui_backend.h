@@ -17,6 +17,11 @@ int uib_fd(void);                       // -1: none to poll
 
 // A window placed by the WM: its id, or -1.
 int uib_window_create(const char *title, int w, int h, uint8_t background, bool fixed);
+// A popup (no frame, above windows, never focused) with its client part at
+// x, y on screen: its id, or -1.
+int uib_popup_create(int x, int y, int w, int h, uint8_t background);
+// The screen's size: 0, or -1.
+int uib_screen(int *w, int *h);
 int uib_window_destroy(int win);
 int uib_window_title(int win, const char *title);
 int uib_menu_set(int win, const wm_menu_item *items, size_t n);

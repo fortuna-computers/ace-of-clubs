@@ -65,22 +65,30 @@ ui_window *ui_window_new(const char *title, int w, int h, unsigned flags)
         ui__fail("ui_window_new", EINVAL, "title longer than %d bytes", WM_TITLE_MAX);
         return NULL;
     }
+    int id = uib_window_create(title, w, h, (uint8_t)ui_color(UI_COLOR_FACE),
+                               !(flags & UI_RESIZABLE));
+    if (id < 0) {
+        int err = errno;
+        ui__fail("ui_window_new", err, "the WM refused \"%s\" %dx%d: %s", title, w, h,
+                 strerror(err));
+        return NULL;
+    }
+    ui_widget *root = ui__window_make(id, w, h);
+    if (root == NULL) {
+        uib_window_destroy(id);
+        ui__fail("ui_window_new", ENOMEM, "out of memory");
+    }
+    return root;
+}
+
+// The root widget for the WM window id (a window or a popup).
+ui_widget *ui__window_make(int id, int w, int h)
+{
     ui_widget *root = calloc(1, sizeof *root);
     ui_win *win = calloc(1, sizeof *win);
     if (root == NULL || win == NULL) {
         free(root);
         free(win);
-        ui__fail("ui_window_new", ENOMEM, "out of memory");
-        return NULL;
-    }
-    int id = uib_window_create(title, w, h, (uint8_t)ui_color(UI_COLOR_FACE),
-                               !(flags & UI_RESIZABLE));
-    if (id < 0) {
-        int err = errno;
-        free(root);
-        free(win);
-        ui__fail("ui_window_new", err, "the WM refused \"%s\" %dx%d: %s", title, w, h,
-                 strerror(err));
         return NULL;
     }
     win->id = id;
@@ -192,8 +200,15 @@ int ui__live_windows(void)
 
 static void geometry(ui_widget *root, const wm_rect *g)
 {
-    if (g->w == root->w && g->h == root->h)
+    bool moved = g->x != root->win->gx || g->y != root->win->gy;
+    root->win->gx = g->x;
+    root->win->gy = g->y;
+    if (g->w == root->w && g->h == root->h) {
+        if (moved)
+            ui__popup_dismiss(root);   // its popup would be left behind
         return;
+    }
+    ui__popup_dismiss(root);
     root->w = g->w;
     root->h = g->h;
     ui__invalidate_all(root);
@@ -203,6 +218,8 @@ static void geometry(ui_widget *root, const wm_rect *g)
 
 static void keyboard(ui_widget *root, bool on)
 {
+    if (!on)
+        ui__popup_dismiss(root);
     root->win->keyboard = on;
     if (root->win->focus != NULL)
         ui_widget_invalidate(root->win->focus);
@@ -214,6 +231,7 @@ static void lost(void)
     for (ui_widget *r = ui_g.windows; r != NULL; r = r->win->next) {
         if (r->dying)
             continue;
+        ui__popup_dismiss(r);
         ui_emit(r, UI_LOST, NULL);
         ui__invalidate_all(r);
     }
@@ -256,7 +274,13 @@ void ui__window_event(const wm_event *ev)
         ui_emit(root, UI_MENU, &id);
         break;
     }
+    case WM_EV_STATE:
+        ui__popup_dismiss(root);
+        break;
+    case WM_EV_POPUP_OUTSIDE:
+        ui__popup_outside(root);
+        break;
     default:
-        break;   // states, popups: nothing for the library yet
+        break;
     }
 }

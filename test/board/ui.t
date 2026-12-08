@@ -3,7 +3,7 @@
 # retitled, menus, destroyed), widgets (including text fields) drawn (every batch reaches the card,
 # nothing refused), THEME_GET against the [ui]/[wm] settings, THEME_CHANGED
 # after `config set ui.face 7` and a reload (the old value put back), timers
-# in order and on time, an fd watch, ui_run ending with the last window,
+# in order and on time, a drop-down's popup window appearing and going, an fd watch, ui_run ending with the last window,
 # and no window left by a killed program. Then sh's screen is back. The
 # behavior (routing, focus, painting) is host-tested in sdk/ui/test/;
 # uidemo is for checks by hand.

@@ -9,8 +9,9 @@
 //   widgets.
 // - ui_window.c: windows on the WM, the window proc (face, Tab, Enter,
 //   Esc), the WM's events (close, resize, menu, focus, lost, theme).
+// - ui_popup.c: popups, floating windows owned by a widget (the drop-down's list).
 // - ui_scroll.c: the scrollbar.
-// - ui_items.c, ui_list.c: the rows store and the list box.
+// - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
 // - ui_paint.c: dirty areas, the flush (one draw batch per window), the
 //   ui_draw_* helpers.
@@ -26,6 +27,9 @@
 #include "ui_backend.h"
 
 #define UI_MAGIC 0x55495747u   // "UIWG": a live widget
+
+// Private messages (ui.h's are the public ones).
+#define UI_MSG_POPUP_CLOSED 1000   // arg NULL: the widget's popup closed by itself
 
 typedef struct {
     int x, y, w, h;
@@ -46,6 +50,9 @@ typedef struct {
     unsigned buttons;          // buttons held (bit n = button n)
     bool keyboard;             // the WM gave this window the keyboard
     ui_widget *next;           // the next window
+    int gx, gy;                // the client part's position on screen (last GEOMETRY)
+    ui_widget *popup;          // this window's open popup (a root), NULL: none
+    ui_widget *owner;          // for a popup: the widget that opened it
 } ui_win;
 
 struct ui_widget {
@@ -141,6 +148,30 @@ ui_widget *ui__window_by_id(int id);
 void ui__window_event(const wm_event *ev);
 int ui__live_windows(void);
 
+// A window made of an existing WM window id: linked, painted, CREATE sent.
+ui_widget *ui__window_make(int id, int w, int h);
+
+// ---- ui_popup.c (floating windows owned by a widget; one per window) ----
+// Open a popup of w x h whose corner is at x, y from owner's corner. NULL
+// and errno on failure. The popup's root paints FACE; the caller adds
+// widgets. While it is open the owner window's keys go to the popup's
+// focused widget, then to owner alone (ui__popup_key).
+ui_widget *ui__popup_open(ui_widget *owner, int x, int y, int w, int h);
+// Close it without telling the owner.
+void ui__popup_close(ui_widget *popup);
+// Closed by someone else (the WM, the owner's window): UI_MSG_POPUP_CLOSED
+// to the owner. No-ops when there is no popup.
+void ui__popup_dismiss(ui_widget *owner_root);
+void ui__popup_outside(ui_widget *popup);
+// w is hidden, disabled or dying: a popup it owns goes with it.
+void ui__popup_forget(ui_widget *w);
+// The widget's rectangle on screen, and the screen's size (false: unknown).
+ui_rect ui__screen_rect(ui_widget *w);
+bool ui__screen_size(int *w, int *h);
+// A key for a window with a popup: 1 when it is spent, 0 when the popup
+// closed meanwhile and the key goes on its normal way.
+int ui__popup_key(ui_widget *owner_root, ui_key *k);
+
 // ---- ui_input.c ----
 void ui__card_event(ui_widget *root, const FcEvent *ev);
 // The focus is on a widget that can't have it (hidden, disabled, dying):
@@ -216,6 +247,11 @@ size_t ui__edit_word_prev(const ui_edit *e, size_t i);
 size_t ui__edit_word_next(const ui_edit *e, size_t i);
 
 // ---- ui_scroll.c ----
+// An arrow button (FACE, bevel, a triangle: dir 0 up, 1 down, 2 left, 3 right);
+// pressed: sunken and shifted; active: TEXT instead of TEXT_DISABLED. Used
+// by the drop-down too.
+void ui__draw_arrow(ui_widget *w, int x, int y, int bw, int bh, int dir, bool pressed,
+                    bool active);
 #define UI_REPEAT_DELAY_MS 400   // a held scrollbar button repeats after this
 #define UI_REPEAT_MS 50          // and then at this interval
 #define UI_THUMB_MIN 8           // the thumb's shortest length
@@ -241,6 +277,23 @@ void ui__items_clear(ui_items *it);
 
 // ---- ui_list.c: the list box (task 9.2.7) ----
 // Rows come from ui_items; see ui.h.
+// The list a drop-down shows in its popup: it draws the rows of `shared`
+// (the drop-down's store, not copied), highlights the current row instead
+// of the selection and never changes the store; the row it picked (Enter,
+// a click, a release over it) is announced as UI_ACTIVATE, to be read with
+// ui_list_current.
+ui_widget *ui__list_new_popup(ui_widget *parent, int x, int y, int w, int h, ui_items *shared);
+// The store changed under it (rows gone or added): clamp, relayout, repaint.
+void ui__list_refresh(ui_widget *w);
+void ui__list_set_current(ui_widget *w, int index);   // and show it
+// Draw text cut to what fits in room pixels.
+void ui__draw_cut(ui_widget *w, const char *text, int x, int y, int room, int color);
+
+// ---- ui_dropdown.c (task 9.2.8) ----
+// ui_list_* on a drop-down: its rows, NULL when w is something else.
+ui_items *ui__dropdown_items(ui_widget *w);
+// Its rows changed: refit, repaint, refresh an open list.
+void ui__dropdown_changed(ui_widget *w);
 
 // ---- ui_field.c ----
 #define UI_CURSOR_BLINK_MS 500

@@ -390,6 +390,7 @@ int ui_widget_enable(ui_widget *w, bool on)
         ui__visit(w, forget, NULL);
     ui__visit(w, send_enable, NULL);
     ui_widget_invalidate(w);
+    ui__reap();   // a popup of w's, closed above
     return 0;
 }
 
@@ -410,6 +411,7 @@ int ui_widget_show(ui_widget *w, bool on)
     } else {
         ui__visit(w, forget, NULL);
         ui__focus_fix(root);
+        ui__reap();   // a popup of w's, closed above
     }
     return 0;
 }

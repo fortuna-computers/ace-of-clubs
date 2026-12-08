@@ -27,6 +27,23 @@ int uib_window_create(const char *title, int w, int h, uint8_t background, bool 
     return wm_window_create(&spec);
 }
 
+int uib_popup_create(int x, int y, int w, int h, uint8_t background)
+{
+    wm_window_spec spec = { .x = x, .y = y, .w = w, .h = h, .background = background,
+                            .motion = true, .popup = true };
+    return wm_window_create(&spec);
+}
+
+int uib_screen(int *w, int *h)
+{
+    const wm_info *info = wm_screen();
+    if (info == NULL)
+        return -1;
+    *w = info->width;
+    *h = info->height;
+    return 0;
+}
+
 int uib_window_destroy(int win)
 {
     return wm_window_destroy(win);

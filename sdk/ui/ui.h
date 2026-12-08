@@ -417,3 +417,29 @@ int ui_list_select_none(ui_widget *w);
 int ui_list_current(ui_widget *w);                   // the keyboard cursor, -1: empty
 // Scroll so that the row is visible (as little as needed).
 int ui_list_show(ui_widget *w, int index);
+
+// ---- Drop-down (task 9.2.8) ----------------------------------------------------
+
+// A box showing the chosen item and an arrow; it opens a list in a popup
+// window to pick from. List only (no typing). Closed and focused, Up, Down,
+// Home and End pick another item without opening; Alt+Down, F4 and Space
+// open it. Open: Up, Down, PgUp, PgDn, Home and End move the highlight,
+// Enter, Alt+Up and F4 pick it, Esc closes with no change, Tab closes and
+// moves the focus; a click on a row picks it, and so does pressing on the
+// box, dragging and releasing over a row. The items and the selection are
+// the ui_list_* calls' (add, insert, remove, clear, count, text, data,
+// set_text, set_data, selected, is_selected, select, select_none; current
+// is the selection and show does nothing; no UI_LIST_MULTI): ui_list_select(w, i, false)
+// on the selected item leaves none selected. UI_CHANGED (arg NULL): the user
+// picked another item; the program's calls are silent. ui_widget_set_text
+// is refused (EINVAL): the text shown is the selected item's. A width of 0
+// fits the widest item (at least 10 cells) and the arrow, a height of 0 one
+// line plus 6 px; both follow the items while automatic.
+ui_widget *ui_dropdown_new(ui_widget *parent, int x, int y, int w, int h);
+// The most rows the open list shows, 1-32 (default 8; a scrollbar past
+// that). EINVAL outside the range.
+int ui_dropdown_set_rows(ui_widget *w, int rows);
+// Open or close the list from the program (silent). A drop-down with no
+// items stays closed; EINVAL when it is disabled or hidden.
+int ui_dropdown_open(ui_widget *w, bool open);
+bool ui_dropdown_is_open(ui_widget *w);

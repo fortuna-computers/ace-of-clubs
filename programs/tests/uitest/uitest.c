@@ -402,6 +402,40 @@ static void test_lists(void)
     CHECK(wm_sync() == 0);
 }
 
+// A drop-down opens its list as a popup window of this program, and closes it.
+static void test_dropdown(void)
+{
+    ui_window *win = ui_window_new("uitest dropdown", 200, 100, 0);
+    CHECK(win != NULL);
+    ui_widget *dd = ui_dropdown_new(win, 10, 10, 0, 0);
+    CHECK(dd != NULL);
+    if (!dd)
+        return;
+    for (int i = 0; i < 12; i++) {
+        char text[24];
+        snprintf(text, sizeof text, "Choice %d", i);
+        CHECK(ui_list_add(dd, text, i) == i);
+    }
+    pump(100);
+    CHECK(wm_sync() == 0 && list());
+    int before = windows_of(getpid());
+    CHECK(ui_dropdown_open(dd, true) == 0 && ui_dropdown_is_open(dd));
+    pump(100);
+    CHECK(wm_sync() == 0 && list());
+    int popups = 0;
+    for (int i = 0; i < nwindows && i < 64; i++)
+        popups += windows[i].owner == getpid() && windows[i].popup;
+    CHECK(popups == 1 && windows_of(getpid()) == before + 1);
+    CHECK(ui_dropdown_open(dd, false) == 0 && !ui_dropdown_is_open(dd));
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == before);
+    wm_client_info *me = client_of(getpid());
+    CHECK(me != NULL && me->dropped == 0);
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // THEME_GET's table matches the settings; a reload brings THEME_CHANGED.
 static void test_theme(void)
 {
@@ -540,6 +574,7 @@ int main(int argc, char **argv)
     test_fields();
     test_scrolls();
     test_lists();
+    test_dropdown();
     test_theme();
     test_loop();
     test_run_ends();

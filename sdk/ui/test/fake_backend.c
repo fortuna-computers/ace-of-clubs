@@ -16,6 +16,7 @@ static int theme_n;
 static long clock_offset;
 static int next_window;
 static int fail_event;
+static int screen_w = 640, screen_h = 480;
 
 static void logf_(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void logf_(const char *fmt, ...)
@@ -38,6 +39,8 @@ void fake_reset(void)
     clock_offset = 0;
     next_window = 0;
     fail_event = 0;
+    screen_w = 640;
+    screen_h = 480;
     const uint8_t dflt[WM_COLOR_COUNT] = { 15, 0, 5, 0, 5, 0, 15, 0, 3, 15, 0 };
     fake_set_theme(dflt, WM_COLOR_COUNT);
 }
@@ -139,6 +142,18 @@ void fake_wm(int type, int win)
     fake_push(&(wm_event){ .type = (wm_event_type)type, .window = (uint16_t)win });
 }
 
+void fake_geometry(int win, int x, int y, int w, int h)
+{
+    fake_push(&(wm_event){ .type = WM_EV_GEOMETRY, .window = (uint16_t)win,
+                           .geometry = { (int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h } });
+}
+
+void fake_set_screen(int w, int h)
+{
+    screen_w = w;
+    screen_h = h;
+}
+
 // ---- The backend ------------------------------------------------------------------
 
 int uib_connect(void)
@@ -161,6 +176,20 @@ int uib_window_create(const char *title, int w, int h, uint8_t background, bool 
     int id = ++next_window;
     logf_("create %d %dx%d bg%u%s \"%s\"", id, w, h, background, fixed ? " fixed" : "", title);
     return id;
+}
+
+int uib_popup_create(int x, int y, int w, int h, uint8_t background)
+{
+    int id = ++next_window;
+    logf_("popup %d %d,%d %dx%d bg%u", id, x, y, w, h, background);
+    return id;
+}
+
+int uib_screen(int *w, int *h)
+{
+    *w = screen_w;
+    *h = screen_h;
+    return 0;
 }
 
 int uib_window_destroy(int win)

@@ -1,5 +1,8 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.7, a "Lists" window: a single list of 30 rows (Enter
+// mouse and keyboard; each widget task adds its widget here. In 9.2.8, a
+// "Drop-downs" window: five colors (a label shows the pick), 40 items (a
+// scrollbar in the list), one at the window's bottom (drag the window low
+// on the screen and it opens upward) and a disabled one. In 9.2.7, a "Lists" window: a single list of 30 rows (Enter
 // prints the row), a multiple one and a disabled one. In 9.2.6, a
 // "Scrollbars" window: horizontal and vertical bars with their value shown, and a disabled one. In 9.2.5, a
 // "Fields" window: a name field (Enter prints it), a password field, a field
@@ -264,6 +267,48 @@ static void list_window(void)
     ui_on(multi, UI_CHANGED, picked, "multi");
 }
 
+static void color_picked(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    int sel = ui_list_selected(w);
+    char text[48];
+    snprintf(text, sizeof text, "Picked: %s", sel >= 0 ? ui_list_text(w, sel) : "(none)");
+    ui_widget_set_text(user, text);
+    printf("uidemo: drop-down: %s\n", text);
+    fflush(stdout);
+}
+
+// Drop-downs: five colors with a label for the pick, 40 items, one at the
+// bottom of a tall window, and a disabled one.
+static void dropdown_window(void)
+{
+    ui_window *win = ui_window_new("Drop-downs", 300, 400, 0);
+    if (win == NULL)
+        return;
+    static const char *colors[] = { "Red", "Green", "Blue", "Yellow", "Magenta" };
+    ui_widget *label = ui_label_new(win, 10, 40, 200, 0, "Picked: (none)");
+    ui_widget *colorbox = ui_dropdown_new(win, 10, 10, 0, 0);
+    for (int i = 0; i < 5; i++)
+        ui_list_add(colorbox, colors[i], i);
+    ui_on(colorbox, UI_CHANGED, color_picked, label);
+    ui_widget *many = ui_dropdown_new(win, 10, 80, 150, 0);
+    char text[32];
+    for (int i = 0; i < 40; i++) {
+        snprintf(text, sizeof text, "Item number %d", i);
+        ui_list_add(many, text, i);
+    }
+    ui_list_select(many, 3, true);
+    ui_widget *low = ui_dropdown_new(win, 10, 370, 0, 0);
+    for (int i = 0; i < 5; i++)
+        ui_list_add(low, colors[i], i);
+    ui_dropdown_set_rows(low, 5);
+    ui_widget *off = ui_dropdown_new(win, 10, 120, 0, 0);
+    ui_list_add(off, "Disabled", 0);
+    ui_list_select(off, 0, true);
+    ui_widget_enable(off, false);
+}
+
 int main(void)
 {
     if (ui_init() < 0) {
@@ -287,6 +332,7 @@ int main(void)
     fields_window();
     scroll_window();
     list_window();
+    dropdown_window();
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

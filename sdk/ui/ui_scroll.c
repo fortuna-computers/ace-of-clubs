@@ -201,18 +201,24 @@ static void triangle(ui_widget *w, int x, int y, int bw, int bh, int dir, int co
     }
 }
 
+void ui__draw_arrow(ui_widget *w, int x, int y, int bw, int bh, int dir, bool pressed,
+                    bool active)
+{
+    ui_draw_rect(w, x, y, bw, bh, ui_color(UI_COLOR_FACE), true);
+    ui_draw_bevel(w, x, y, bw, bh, pressed);
+    int shift = pressed ? 1 : 0;
+    triangle(w, x + shift, y + shift, bw, bh, dir,
+             ui_color(active ? UI_COLOR_TEXT : UI_COLOR_TEXT_DISABLED));
+}
+
 static void paint_arrow(ui_widget *w, const scroll *s, const geom *g, bool fwd)
 {
     int x, y, bw, bh;
     put_rect(s, fwd ? g->len - g->arrow : 0, g->arrow, 0, g->thick, &x, &y, &bw, &bh);
     int part = fwd ? PART_ARROW_FWD : PART_ARROW_BACK;
     bool pressed = g->active && s->part == part && s->on_part;
-    ui_draw_rect(w, x, y, bw, bh, ui_color(UI_COLOR_FACE), true);
-    ui_draw_bevel(w, x, y, bw, bh, pressed);
     int dir = s->vertical ? (fwd ? 1 : 0) : (fwd ? 3 : 2);
-    int shift = pressed ? 1 : 0;
-    triangle(w, x + shift, y + shift, bw, bh, dir,
-             ui_color(g->active ? UI_COLOR_TEXT : UI_COLOR_TEXT_DISABLED));
+    ui__draw_arrow(w, x, y, bw, bh, dir, pressed, g->active);
 }
 
 static void paint(ui_widget *w, const scroll *s)

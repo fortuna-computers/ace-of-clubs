@@ -103,6 +103,7 @@ void ui__forget(ui_widget *w)
     ui_widget *root = ui__root(w);
     if (root->win == NULL)
         return;
+    ui__popup_forget(w);
     if (root->win->capture == w)
         root->win->capture = NULL;
     if (w->dying && root->win->def == w)
@@ -162,6 +163,21 @@ static void mouse_send(ui_widget *w, int msg, ui_mouse *m)
 {
     if (w != NULL && !w->dying && ui_widget_enabled(w))
         ui__send(w, msg, m);
+}
+
+// The owner window holds the pointer from a press while its popup is open:
+// the popup's widgets get motion and the release, in the popup's own
+// coordinates (press-drag-release). The widget of the popup under the
+// pointer, or NULL.
+static ui_widget *popup_under(ui_widget *root, int x, int y, int *px, int *py)
+{
+    ui_widget *p = root->win->popup;
+    if (p == NULL || root->win->capture == NULL)
+        return NULL;
+    *px = root->win->gx + x - p->win->gx;
+    *py = root->win->gy + y - p->win->gy;
+    ui_widget *h = hit(p, *px, *py, 0, 0);
+    return h == p ? NULL : h;
 }
 
 static void hover(ui_widget *w)
@@ -237,6 +253,14 @@ static void button(ui_widget *root, const FcEvent *ev)
     if (!(win->buttons & (1u << b)))
         return;   // pressed elsewhere (another window, the frame)
     win->buttons &= ~(1u << b);
+    int px, py;
+    ui_widget *pw = popup_under(root, x, y, &px, &py);
+    if (pw != NULL) {
+        ui_mouse m = mouse_at(pw, px, py, ev->modifiers);
+        m.button = b;
+        m.inside = true;
+        mouse_send(pw, UI_MSG_MOUSE_UP, &m);
+    }
     ui_widget *to = win->capture;
     if (win->buttons == 0)
         win->capture = NULL;
@@ -256,6 +280,16 @@ static void motion(ui_widget *root, const FcEvent *ev)
 {
     int x = ev->mouse_motion.x, y = ev->mouse_motion.y;
     ui_widget *to = root->win->capture;
+    int px, py;
+    ui_widget *pw = popup_under(root, x, y, &px, &py);
+    if (root->win->popup != NULL && to != NULL) {
+        if (pw != NULL) {
+            ui_mouse m = mouse_at(pw, px, py, ev->modifiers);
+            m.buttons = ev->mouse_motion.buttons;
+            mouse_send(pw, UI_MSG_MOUSE_MOVE, &m);
+        }
+        return;
+    }
     if (to == NULL) {
         to = hit(root, x, y, 0, 0);
         hover(to);
@@ -309,6 +343,8 @@ static void key(ui_widget *root, const FcEvent *ev)
     ui_widget *to = root->win->focus != NULL ? root->win->focus : root;
     ui_key k = { .hid = ev->key.hid, .mods = ev->modifiers, .ch = ev->key.ch };
     utf8_of(k.ch, k.utf8);
+    if (ev->pressed && root->win->popup != NULL && ui__popup_key(root, &k) == 1)
+        return;
     if (!ev->pressed) {
         if (ui_widget_enabled(to))
             ui__send(to, UI_MSG_KEY_UP, &k);

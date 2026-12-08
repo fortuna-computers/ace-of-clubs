@@ -350,6 +350,10 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - `/sys/tests/vtdump` on the board: text and line breaks, cursor position, clear and move, wrap and scroll, a wide UTF-8 character, `-a` pen runs (palette and RGB colors, bold, underline), a 50x160 screen, `-m` printing a memory figure, usage errors (exit 2). Escape-sequence behavior is host-tested (`sdk/vterm/test/`).
 - Left out: replies (DA, DSR; vtdump discards them), alternate screen and resize on the board.
 
+### `pty.t`: pseudo-terminals (task 15.3)
+- `/sys/tests/ptytest` (~100 checks) on the board: `openpty` on both sides, echo and line editing, Ctrl-C and Ctrl-D, window size, hang-up both ways, flow control, the 8-pty limit, `sh` on a pty, no child left behind (`ace_proc_list`). Then the UART terminal still answers `echo`. Ring buffer on the host (`test_pty_ring`).
+- Left out: `TIOCSWINSZ` on the UART, a flood on the mirror, controlling-terminal behavior (none exists).
+
 ### `gpu.t`: graphics card (2; skipped without the card)
 - The window size comes from the card's report; `acetest gpu` puts the card
   back in terminal mode.

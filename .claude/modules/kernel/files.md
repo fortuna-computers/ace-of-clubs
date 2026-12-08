@@ -24,6 +24,10 @@ Interface: `kernel/file.h`. Code: `kernel/file/`.
 - Each end is one `file_t`; the pipe tracks only whether each end is open. Several fds or processes share an end through the file's reference count, so the pipe sees an end closed only when its last holder lets go. The second end to close frees the pipe.
 - Wrong-way use (`read` on the write end, `write` on the read end) is `EBADF`; `lseek` is `ESPIPE`; `isatty` is false.
 
+## Pty master (task 15.3)
+
+`file_open_pty(&master, &slave)` (`file.h`, `file/file_pty.c`) makes a pty and both files, like `file_open_pipe`; `openpty` adds them with `proc_fd_add_two` (`proc_files.c`, which `pipe` uses too). The master reads the slave's output ring and writes into its input; details in [terminal](terminal.md). The slave is a TTY file (`file_tty.c`), which now waits for room on writes and gives EIO and `POLLHUP` after a hang-up.
+
 ## Waiting on several files: poll and select (task 6.4)
 
 DECISIONS 2026-12-06 "poll and select". Code: `kernel/file/file_poll.c` (pollers), each kind's `poll` op, `kernel/proc/proc_poll.c` (the calls).

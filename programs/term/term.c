@@ -1,0 +1,341 @@
+// term: a terminal in a window (task 9.3a). Opens a window with the terminal
+// widget (sdk/ui/ui_term.h), runs a command on a pseudo-terminal (sh by
+// default) and shows what it prints; the keys typed go to it. Needs the window
+// manager.
+//
+//   term [-g ROWSxCOLS] [command [args...]]
+//
+// Settings, in the [term] section of system.conf: font (built-in 0-4), fg and
+// bg (card colors 0-15).
+//
+// The window closing hangs the pty up (the command gets SIGHUP, sh end of
+// file); the command ending closes the window. term exits with the command's
+// status.
+#include <ace/config.h>
+#include <errno.h>
+#include <poll.h>
+#include <pty.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "ui.h"
+#include "ui_term.h"
+
+extern char **environ;
+
+#define DEFAULT_ROWS 25
+#define DEFAULT_COLS 80
+#define MAX_CELLS 500           // as the widget
+#define READ_MAX 4096
+#define HANGUP_WAIT_MS 2000     // after the window closed: the command's time to end
+#define SELF "/sys/term"
+#define MAX_SIBLINGS 16
+
+enum { MENU_NEW = 1, MENU_CLOSE };
+
+// The built-in fonts' cell sizes (ui_paint.c's table: only fonts 0-4 exist), to
+// size the window before the widget exists.
+static const int font_cell[5][2] = { { 7, 14 }, { 8, 15 }, { 8, 16 }, { 8, 16 }, { 6, 9 } };
+
+static struct {
+    ui_window *win;
+    ui_widget *term;
+    int master;
+    pid_t child;
+    bool reaped;          // the child was waited for
+    int status;           // its wait status
+    pid_t siblings[MAX_SIBLINGS];   // terminals started by File > New Terminal
+} app = { .master = -1 };
+
+static void usage(void)
+{
+    fprintf(stderr, "usage: term [-g ROWSxCOLS] [command [args...]]\n");
+}
+
+// "ROWSxCOLS", both 1..MAX_CELLS.
+static bool parse_size(const char *s, int *rows, int *cols)
+{
+    char *end;
+    long r = strtol(s, &end, 10);
+    if (end == s || *end != 'x')
+        return false;
+    s = end + 1;
+    long c = strtol(s, &end, 10);
+    if (end == s || *end != '\0')
+        return false;
+    if (r < 1 || c < 1 || r > MAX_CELLS || c > MAX_CELLS)
+        return false;
+    *rows = (int)r;
+    *cols = (int)c;
+    return true;
+}
+
+static int config_int(const char *key, int dflt, int max)
+{
+    char buf[ACE_CONFIG_VALUE_MAX + 1];
+    char *end;
+    if (ace_config_get("term", key, "", buf, sizeof buf) != 0 || buf[0] == '\0')
+        return dflt;
+    long v = strtol(buf, &end, 10);
+    if (*end != '\0' || v < 0 || v > max) {
+        fprintf(stderr, "term: [term] %s = %s: want 0..%d, using %d\n", key, buf, max, dflt);
+        return dflt;
+    }
+    return (int)v;
+}
+
+// ---- The command -----------------------------------------------------------------
+
+static pid_t spawn_command(int slave, const char *path, char *const argv[])
+{
+    posix_spawn_file_actions_t fa;
+    posix_spawnattr_t at;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawnattr_init(&at);
+    for (int fd = 0; fd < 3; fd++)
+        posix_spawn_file_actions_adddup2(&fa, slave, fd);
+    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
+    posix_spawnattr_setpgroup(&at, 0);   // its own group: the pty's foreground job
+    pid_t pid;
+    int err = posix_spawn(&pid, path, &fa, &at, argv, environ);
+    posix_spawn_file_actions_destroy(&fa);
+    posix_spawnattr_destroy(&at);
+    if (err != 0) {
+        fprintf(stderr, "term: can't run %s: %s\n", path, strerror(err));
+        return -1;
+    }
+    return pid;
+}
+
+static void child_ended(void)
+{
+    if (!app.reaped && app.child > 0) {
+        if (waitpid(app.child, &app.status, 0) == app.child)
+            app.reaped = true;
+        else
+            fprintf(stderr, "term: waitpid %d: %s\n", (int)app.child, strerror(errno));
+    }
+}
+
+// The window closed: hang the pty up, give the command a moment, then SIGHUP.
+static void hang_up(void)
+{
+    if (app.master >= 0)
+        close(app.master);
+    app.master = -1;
+    if (app.reaped || app.child <= 0)
+        return;
+    for (int waited = 0; waited < HANGUP_WAIT_MS && !app.reaped; waited += 50) {
+        if (waitpid(app.child, &app.status, WNOHANG) == app.child)
+            app.reaped = true;
+        else
+            nanosleep(&(struct timespec){ .tv_nsec = 50 * 1000000L }, NULL);
+    }
+    if (!app.reaped) {
+        fprintf(stderr, "term: pid %d did not end after the hang-up: SIGHUP\n", (int)app.child);
+        kill(app.child, SIGHUP);
+    }
+    child_ended();
+}
+
+// ---- Events ----------------------------------------------------------------------
+
+static void on_master(int fd, short revents, void *user)
+{
+    (void)revents;
+    (void)user;
+    char buf[READ_MAX];
+    ssize_t n = read(fd, buf, sizeof buf);
+    if (n > 0) {
+        ui_term_write(app.term, buf, (size_t)n);
+        return;
+    }
+    if (n < 0 && (errno == EAGAIN || errno == EINTR))
+        return;
+    if (n < 0 && errno != EIO)
+        fprintf(stderr, "term: read: %s\n", strerror(errno));
+    // End of file or EIO: every slave fd is closed, the command is gone.
+    child_ended();
+    ui_widget_destroy(app.win);
+}
+
+static void on_input(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    const ui_term_data *d = arg;
+    size_t done = 0;
+    while (done < d->len) {
+        ssize_t n = write(app.master, d->bytes + done, d->len - done);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            if (errno != EIO)   // EIO: the command is gone, on_master will see it
+                fprintf(stderr, "term: write: %s\n", strerror(errno));
+            return;
+        }
+        done += (size_t)n;
+    }
+}
+
+static void on_resized(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    struct winsize ws = { 0 };
+    int rows, cols;
+    ui_term_size(w, &rows, &cols);
+    ws.ws_row = (unsigned short)rows;
+    ws.ws_col = (unsigned short)cols;
+    if (ioctl(app.master, TIOCSWINSZ, &ws) < 0)
+        fprintf(stderr, "term: TIOCSWINSZ %dx%d: %s\n", rows, cols, strerror(errno));
+}
+
+static void on_title(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    ui_window_set_title(app.win, arg);
+}
+
+static void on_window_resized(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    const ui_size *s = arg;
+    ui_widget_move(app.term, 0, 0, s->w, s->h);
+}
+
+static void new_terminal(void)
+{
+    // A closed terminal is a zombie until its opener waits for it: do it now.
+    int free_slot = -1;
+    for (int i = 0; i < MAX_SIBLINGS; i++) {
+        if (app.siblings[i] != 0 && waitpid(app.siblings[i], NULL, WNOHANG) == app.siblings[i])
+            app.siblings[i] = 0;
+        if (app.siblings[i] == 0 && free_slot < 0)
+            free_slot = i;
+    }
+    posix_spawnattr_t at;
+    posix_spawnattr_init(&at);
+    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
+    posix_spawnattr_setpgroup(&at, 0);
+    char *argv[] = { "term", NULL };
+    pid_t pid;
+    int err = posix_spawn(&pid, SELF, NULL, &at, argv, environ);
+    posix_spawnattr_destroy(&at);
+    if (err != 0)
+        fprintf(stderr, "term: can't run %s: %s\n", SELF, strerror(err));
+    else if (free_slot >= 0)
+        app.siblings[free_slot] = pid;   // none free: it stays a zombie until term ends
+}
+
+static void on_menu(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    switch (*(int *)arg) {
+    case MENU_NEW:
+        new_terminal();
+        break;
+    case MENU_CLOSE:
+        ui_widget_destroy(app.win);
+        break;
+    }
+}
+
+// ---- Main ------------------------------------------------------------------------
+
+int main(int argc, char **argv)
+{
+    int rows = DEFAULT_ROWS, cols = DEFAULT_COLS;
+    int first = 1;
+    if (argc > 1 && strcmp(argv[1], "-g") == 0) {
+        if (argc < 3 || !parse_size(argv[2], &rows, &cols)) {
+            usage();
+            return 2;
+        }
+        first = 3;
+    }
+    char *default_cmd[] = { "sh", NULL };
+    char **cmd = default_cmd;
+    const char *path = "/sys/sh";
+    if (first < argc) {
+        cmd = &argv[first];
+        path = cmd[0];   // no search: the command is a path
+    }
+    int font = config_int("font", 0, 4);
+    int fg = config_int("fg", 15, 15);
+    int bg = config_int("bg", 0, 15);
+
+    if (ui_init() != 0) {
+        fprintf(stderr, "term: can't reach the window manager: %s\n", strerror(errno));
+        return 1;
+    }
+    app.win = ui_window_new("Terminal", cols * font_cell[font][0], rows * font_cell[font][1],
+                            UI_RESIZABLE);
+    app.term = app.win != NULL ? ui_term_new(app.win, 0, 0, rows, cols) : NULL;
+    if (app.term == NULL) {
+        fprintf(stderr, "term: can't make the window: %s\n", strerror(errno));
+        ui_exit();
+        return 1;
+    }
+    ui_widget_set_font(app.term, font);
+    ui_term_set_colors(app.term, fg, bg);
+    ui_size px = ui_term_pixels(app.term, rows, cols);
+    ui_widget_move(app.term, 0, 0, px.w, px.h);
+
+    static const wm_menu_item menu[] = {
+        { 0, 0, 0, 0, 0, "File" },
+        { 1, 0, MENU_NEW, 0, 0, "New Terminal" },
+        { 1, 0, MENU_CLOSE, 0, 0, "Close" },
+    };
+    ui_window_set_menu(app.win, menu, sizeof menu / sizeof menu[0]);
+    ui_on(app.win, UI_MENU, on_menu, NULL);
+    ui_on(app.win, UI_RESIZED, on_window_resized, NULL);
+    ui_widget_focus(app.term);
+
+    int slave;
+    struct winsize ws = { .ws_row = (unsigned short)rows, .ws_col = (unsigned short)cols };
+    if (openpty(&app.master, &slave, NULL, NULL, &ws) < 0) {
+        fprintf(stderr, "term: openpty: %s\n", strerror(errno));
+        ui_exit();
+        return 1;
+    }
+    setenv("TERM", "xterm-16color", 1);
+    app.child = spawn_command(slave, path, cmd);
+    // Its group is the pty's foreground job: Ctrl-C and the hang-up reach it
+    // (sh does this for its own jobs; a plain program never would).
+    if (app.child > 0 && tcsetpgrp(slave, app.child) < 0)
+        fprintf(stderr, "term: tcsetpgrp %d: %s\n", (int)app.child, strerror(errno));
+    close(slave);
+    if (app.child < 0) {
+        close(app.master);
+        ui_exit();
+        return 127;
+    }
+    ui_on(app.term, UI_TERM_INPUT, on_input, NULL);
+    ui_on(app.term, UI_TERM_RESIZED, on_resized, NULL);
+    ui_on(app.term, UI_TERM_TITLE, on_title, NULL);
+    ui_watch_fd(app.master, POLLIN, on_master, NULL);
+
+    ui_run();
+    ui_exit();
+    hang_up();
+    if (!app.reaped)
+        return 1;
+    return WIFEXITED(app.status) ? WEXITSTATUS(app.status) : 128 + WTERMSIG(app.status);
+}

@@ -37,6 +37,7 @@ Built-in SDK library, tasks 9.2.1-9.2.10 (later tasks add to the map when they l
 - `ui_popup.c`: library-private popups: a floating card window owned by a widget (the drop-down's list).
 - `ui_dropdown.c`: drop-down (9.2.8), list only.
 - `ui_context.c`: context menus (9.2.9): `UI_MSG_CONTEXT` bubbling and `ui_popup_menu`, answered by the WM.
+- `ui_clip.c`: the clipboard (9.2.13): `ui_clip_set_text`/`ui_clip_text`, `ui_widget_edit`, and the field's and area's shared helpers (edit keys, paste filter and fit, the built-in Cut/Copy/Paste/Select All menu). Host test `test/test_ui_clip.c`.
 - `ui_group.c`: group box (9.2.10): etched frame, caption, a real parent.
 - `ui_image.c`: image (9.2.10): a program-owned card slot drawn centered, optional sunken frame.
 - `ui_progress.c`: progress bar (9.2.10): range, fill, percent text, busy mode on a 50 ms timer. `ui_draw_clip` (narrows drawing inside PAINT) is in `ui_paint.c`.

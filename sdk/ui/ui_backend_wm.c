@@ -80,6 +80,16 @@ int uib_event_next(wm_event *ev)
     return wm_event_next(ev, 0);
 }
 
+int uib_clip_set(uint8_t type, const void *data, size_t n)
+{
+    return wm_clip_set(type, data, n);
+}
+
+void *uib_clip_get(uint8_t *type, size_t *n)
+{
+    return wm_clip_get(type, n);
+}
+
 long uib_now_ms(void)
 {
     struct timespec t;

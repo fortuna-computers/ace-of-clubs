@@ -1,4 +1,4 @@
-// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9, 9.2.12): the messages GUI programs
+// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9, 9.2.12, 9.2.13): the messages GUI programs
 // (clients) and the window manager (programs/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 6
+#define WM_PROTO_VERSION 7
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -111,6 +111,12 @@ typedef enum {
 #define WM_UPLOAD_FIRST_DATA (WM_OUT_MSGSIZE - 10)
 #define WM_UPLOAD_CONT_DATA (WM_OUT_MSGSIZE - 6)
 
+// The clipboard (task 9.2.13): CLIP_SET is chunked as UPLOAD (id = the
+// type), CLIP_GET is answered by CLIP_DATA messages, then a REPLY.
+#define WM_CLIP_MAX 65536              // bytes the clipboard holds, at most
+#define WM_CLIP_TEXT 0                 // the clipboard's type: UTF-8 text (the only one now)
+#define WM_CLIP_DATA_MAX (WM_IN_MSGSIZE - 3)   // bytes of one CLIP_DATA
+
 typedef enum {
     WM_HELLO = 0x01,
 
@@ -132,6 +138,8 @@ typedef enum {
     WM_LIST = 0x31,
     WM_THEME_RELOAD = 0x32,
     WM_THEME_GET = 0x33,
+    WM_CLIP_SET = 0x34,
+    WM_CLIP_GET = 0x35,
 
     WM_WELCOME = 0x80,
     WM_REPLY = 0x81,
@@ -149,6 +157,7 @@ typedef enum {
     WM_THEME = 0x9A,
     WM_THEME_CHANGED = 0x9B,
     WM_MENU_POPUP_DONE = 0x9C,
+    WM_CLIP_DATA = 0x9D,
 } wm_msg_type;
 
 typedef struct {
@@ -172,13 +181,14 @@ typedef struct {
         wm_rect configure;   // client part
         char title[WM_TITLE_MAX + 1];      // WINDOW_TITLE
         bool on;                           // WINDOW_MOTION_SET; FOCUS: gained
-        struct {          // DRAW (id = window), UPLOAD (id = slot)
+        struct {          // DRAW (id = window), UPLOAD (id = slot), CLIP_SET (id = type)
             uint8_t flags;    // WM_CHUNK_*
             uint32_t total;   // first message only: the batch's length
             const uint8_t *data;
             size_t len;
         } chunk;
         struct { uint8_t version; uint16_t width, height; uint8_t max_windows; } welcome;
+        struct { const uint8_t *data; size_t len; } clip_data;   // CLIP_DATA (req): some clipboard bytes
         struct { int16_t status; uint16_t value; } reply;
         struct { int16_t err; uint8_t msg_type; } error;   // id: the failed message's window/slot
         struct { const uint8_t *bytes; size_t len; } card;  // CARD_EVENT: the card's raw event

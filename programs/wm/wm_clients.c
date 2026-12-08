@@ -133,6 +133,106 @@ static void error(client_t *c, int err, uint8_t type, uint16_t id)
     cli_send(c, &m);
 }
 
+// ---- The clipboard's stream ---------------------------------------------
+
+// A CLIP_GET's answer goes on while c's .in has room and nothing waits in
+// its backlog: CLIP_DATA messages, then the REPLY. Returns false when .in
+// filled up first (the rest waits for the next round).
+static bool clip_pump(client_t *c)
+{
+    if (!c->clip_out.active || c->bl_count > 0)
+        return c->bl_count == 0;
+    clip_buf *b = c->clip_out.buf;
+    uint32_t len = b != NULL ? b->len : 0;
+    while (c->clip_out.offset < len) {
+        uint32_t n = len - c->clip_out.offset;
+        if (n > WM_CLIP_DATA_MAX)
+            n = WM_CLIP_DATA_MAX;
+        wm_msg m = { .type = WM_CLIP_DATA, .req = c->clip_out.req,
+                     .clip_data = { b->bytes + c->clip_out.offset, n } };
+        uint8_t buf[WM_IN_MSGSIZE];
+        int k = wm_pack(&m, buf, sizeof buf);
+        if (mq_send(c->in, (const char *)buf, (size_t)k, 0) != 0) {
+            if (errno != EAGAIN) {
+                cli_disconnect(c, "its queue failed");
+                return false;
+            }
+            if (c->full_since == 0)
+                c->full_since = wm_now_ms();
+            return false;
+        }
+        c->full_since = 0;   // it reads: the hung timer starts again when .in fills
+        c->clip_out.offset += n;
+    }
+    uint16_t req = c->clip_out.req;
+    uint8_t type = b != NULL ? b->type : WM_CLIP_TEXT;
+    wm_debug("client %d: clipboard sent (%u bytes)", c->pid, (unsigned)len);
+    clip_drop(b);
+    c->clip_out.active = false;
+    c->clip_out.buf = NULL;
+    reply(c, req, 0, type);
+    return true;
+}
+
+// CLIP_GET: the answer starts at once; one at a time per client.
+static void clip_get(client_t *c, uint16_t req)
+{
+    if (c->clip_out.active) {
+        reply(c, req, EBUSY, 0);
+        return;
+    }
+    clip_buf *b = clip_take();
+    c->clip_out.active = true;
+    c->clip_out.buf = b;
+    c->clip_out.offset = 0;
+    c->clip_out.req = req;
+    wm_debug("client %d: CLIP_GET (%u bytes)", c->pid, b != NULL ? (unsigned)b->len : 0u);
+    clip_pump(c);
+}
+
+// A whole CLIP_SET batch: the clipboard replaced, or the reason not.
+static void clip_done(client_t *c)
+{
+    wm_batch *b = &c->batch;
+    uint16_t req = b->req, type = b->id;
+    uint32_t len = b->total;
+    int status = clip_set(type, b->buf + WM_BATCH_HEADROOM, len);
+    if (status != 0)
+        wm_log("client %d: CLIP_SET of %u bytes refused: %s", c->pid, (unsigned)len,
+               strerror(status));
+    else
+        wm_debug("client %d: clipboard set (type %u, %u bytes)", c->pid, (unsigned)type,
+                 (unsigned)len);
+    wm_batch_clear(b);
+    reply(c, req, status, 0);
+}
+
+// CLIP_SET's first message: an empty clipboard (total 0) and the size limit
+// are settled here; true when the batch goes on to wm_batch_feed.
+static bool clip_first(client_t *c, const wm_msg *m)
+{
+    if (m->chunk.total == 0 && m->chunk.len == 0 && !(m->chunk.flags & WM_CHUNK_MORE)) {
+        if (wm_batch_discard(&c->batch))
+            wm_log("client %d: unfinished batch discarded", c->pid);
+        int status = clip_set(m->id, NULL, 0);
+        wm_debug("client %d: clipboard cleared", c->pid);
+        reply(c, m->req, status, 0);
+        return false;
+    }
+    if (m->chunk.total > WM_CLIP_MAX) {
+        if (wm_batch_discard(&c->batch))
+            wm_log("client %d: unfinished batch discarded", c->pid);
+        wm_batch_refuse(&c->batch, m);
+        wm_log("client %d: CLIP_SET of %u bytes refused: %s", c->pid,
+               (unsigned)m->chunk.total, strerror(EFBIG));
+        reply(c, m->req, EFBIG, 0);
+        return false;
+    }
+    return true;
+}
+
+// ---- Service ------------------------------------------------------------
+
 void clis_service(void)
 {
     long now = wm_now_ms();
@@ -147,7 +247,10 @@ void clis_service(void)
             c->bl_head = (c->bl_head + 1) % WM_BACKLOG;
             c->bl_count--;
         }
-        if (c->bl_count == 0)
+        bool clip_flowing = clip_pump(c);
+        if (!c->used)
+            continue;
+        if (c->bl_count == 0 && clip_flowing)
             c->full_since = 0;
         if (c->full_since != 0 && now - c->full_since > WM_HUNG_MS) {
             cli_disconnect(c, "hung (its queue stayed full for 2 s)");
@@ -173,6 +276,8 @@ int clis_timeout(void)
         }
         if (c->motion.held || c->bl_count > 0)
             left = left < 0 || left > 50 ? 50 : left;   // room comes back without a wake
+        if (c->clip_out.active)   // a clipboard stream: 64 KB is ~1100 messages
+            left = left < 0 || left > 10 ? 10 : left;
         if (left >= 0 && (t < 0 || left < t))
             t = left;
     }
@@ -257,6 +362,7 @@ void cli_disconnect(client_t *c, const char *why)
     wm_cmd_flush(&cmd);
     if (wm_batch_discard(&c->batch))
         wm_log("client %d: its unfinished batch discarded", c->pid);
+    clip_drop(c->clip_out.buf);
     mq_close(c->out);
     mq_close(c->in);
     *c = (client_t){ 0 };
@@ -363,6 +469,8 @@ static void upload_done(client_t *c)
 static void chunk(client_t *c, const wm_msg *m)
 {
     bool first = !(m->chunk.flags & WM_CHUNK_CONT);
+    if (first && m->type == WM_CLIP_SET && !clip_first(c, m))
+        return;
     if (first && m->type == WM_DRAW) {
         win_t *w = win_find(m->id);
         if (w == NULL || w->owner != c) {
@@ -378,8 +486,8 @@ static void chunk(client_t *c, const wm_msg *m)
     if (discarded)
         wm_log("client %d: unfinished batch discarded (a new one began)", c->pid);
     if (r < 0) {
-        if (m->type == WM_UPLOAD && first)
-            reply(c, m->req, -r, m->id);
+        if (m->type != WM_DRAW && first)
+            reply(c, m->req, -r, m->type == WM_UPLOAD ? m->id : 0);
         else
             error(c, -r, m->type, m->id);
         return;
@@ -390,8 +498,10 @@ static void chunk(client_t *c, const wm_msg *m)
     }
     if (r == WM_BATCH_DONE && m->type == WM_DRAW)
         draw_done(c);
-    else if (r == WM_BATCH_DONE)
+    else if (r == WM_BATCH_DONE && m->type == WM_UPLOAD)
         upload_done(c);
+    else if (r == WM_BATCH_DONE)
+        clip_done(c);
 }
 
 static uint8_t list_flags(const win_t *w)
@@ -495,7 +605,8 @@ static void menu_popup(client_t *c, const wm_msg *m)
 
 static void handle(client_t *c, const wm_msg *m)
 {
-    if (m->type != WM_DRAW && m->type != WM_UPLOAD && wm_batch_discard(&c->batch))
+    if (m->type != WM_DRAW && m->type != WM_UPLOAD && m->type != WM_CLIP_SET
+        && wm_batch_discard(&c->batch))
         wm_log("client %d: unfinished batch discarded (%s came)", c->pid, wm_msg_name(m->type));
     win_t *w;
     int r;
@@ -547,7 +658,11 @@ static void handle(client_t *c, const wm_msg *m)
         break;
     case WM_DRAW:
     case WM_UPLOAD:
+    case WM_CLIP_SET:
         chunk(c, m);
+        break;
+    case WM_CLIP_GET:
+        clip_get(c, m->req);
         break;
     case WM_IMAGE_ALLOC:
     case WM_FONT_ALLOC:

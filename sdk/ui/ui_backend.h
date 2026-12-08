@@ -35,5 +35,8 @@ int uib_draw(int win, const uint8_t *bytes, size_t n);
 int uib_theme_get(uint8_t *colors, int max);
 // The next event without waiting: 1 (*ev filled), 0 (none), or -1.
 int uib_event_next(wm_event *ev);
+// The WM's clipboard (task 9.2.13), as wm_clip_set / wm_clip_get.
+int uib_clip_set(uint8_t type, const void *data, size_t n);
+void *uib_clip_get(uint8_t *type, size_t *n);
 // A monotonic clock, in ms (timers).
 long uib_now_ms(void);

@@ -34,6 +34,11 @@ static struct {
     // wm_theme_get's sink while it runs.
     uint8_t *theme;
     int theme_max, theme_count;
+    // wm_clip_get's sink while it runs: CLIP_DATA of clip_req appended.
+    bool clip_on, clip_bad;
+    uint16_t clip_req;
+    uint8_t *clip;
+    size_t clip_len, clip_cap;
 } conn = { .out = -1, .in = -1 };
 
 static uint8_t send_buf[WM_OUT_MSGSIZE];
@@ -236,6 +241,37 @@ static void list_item(const wm_msg *m)
     }
 }
 
+// A CLIP_DATA for wm_clip_get: appended, while it fits WM_CLIP_MAX (more
+// is the WM's mistake, EPROTO once the REPLY comes).
+static void clip_data(const wm_msg *m)
+{
+    if (!conn.clip_on || m->req != conn.clip_req || conn.clip_bad)
+        return;
+    size_t n = m->clip_data.len;
+    if (n > WM_CLIP_MAX - conn.clip_len) {
+        fprintf(stderr, "wm_clip_get: the WM sent more than %d bytes\n", WM_CLIP_MAX);
+        conn.clip_bad = true;
+        return;
+    }
+    if (conn.clip_len + n + 1 > conn.clip_cap) {
+        size_t cap = conn.clip_cap * 2;
+        if (cap < conn.clip_len + n + 1)
+            cap = conn.clip_len + n + 1;
+        if (cap < 256)
+            cap = 256;
+        uint8_t *p = realloc(conn.clip, cap);
+        if (p == NULL) {
+            fprintf(stderr, "wm_clip_get: out of memory for %zu bytes\n", cap);
+            conn.clip_bad = true;
+            return;
+        }
+        conn.clip = p;
+        conn.clip_cap = cap;
+    }
+    memcpy(conn.clip + conn.clip_len, m->clip_data.data, n);
+    conn.clip_len += n;
+}
+
 // Read one message from .in, waiting up to timeout_ms (-1: forever).
 // Returns 1 with *m (its bytes in buf), 0 on timeout, -1/errno.
 static int receive(wm_msg *m, uint8_t *buf, int timeout_ms)
@@ -280,6 +316,10 @@ static int wait_reply(uint16_t req, uint16_t *value)
         }
         if (m.type == WM_LIST_CLIENT || m.type == WM_LIST_WINDOW) {
             list_item(&m);
+            continue;
+        }
+        if (m.type == WM_CLIP_DATA) {
+            clip_data(&m);
             continue;
         }
         if (m.type == WM_THEME) {
@@ -645,6 +685,58 @@ int wm_theme_get(uint8_t *colors, int max)
     int r = request(&m);
     conn.theme_max = 0;
     return r < 0 ? -1 : conn.theme_count;
+}
+
+int wm_clip_set(uint8_t type, const void *data, size_t n)
+{
+    if (check_connected() < 0)
+        return -1;
+    if (n > WM_CLIP_MAX)
+        return fail(EFBIG);
+    if (data == NULL && n > 0)
+        return fail(EINVAL);
+    uint16_t req = ++conn.req;
+    if (send_chunks(WM_CLIP_SET, type, req, data, n) < 0)
+        return -1;
+    int status = wait_reply(req, NULL);
+    if (status < 0)
+        return -1;
+    return status > 0 ? fail(status) : 0;
+}
+
+void *wm_clip_get(uint8_t *type, size_t *n)
+{
+    if (check_connected() < 0)
+        return NULL;
+    uint16_t req = ++conn.req;
+    wm_msg m = { .type = WM_CLIP_GET, .req = req };
+    if (send_msg(&m) < 0)
+        return NULL;
+    conn.clip_on = true;
+    conn.clip_bad = false;
+    conn.clip_req = req;
+    uint16_t value = 0;
+    int status = wait_reply(req, &value);
+    uint8_t *buf = conn.clip;
+    size_t len = conn.clip_len;
+    bool bad = conn.clip_bad;
+    conn.clip_on = false;
+    conn.clip = NULL;
+    conn.clip_len = conn.clip_cap = 0;
+    int err = status < 0 ? errno : status > 0 ? status : bad ? EPROTO : 0;
+    if (err == 0 && buf == NULL && (buf = malloc(1)) == NULL)
+        err = ENOMEM;
+    if (err != 0) {
+        free(buf);
+        errno = err;
+        return NULL;
+    }
+    buf[len] = '\0';
+    if (type != NULL)
+        *type = (uint8_t)value;
+    if (n != NULL)
+        *n = len;
+    return buf;
 }
 
 int wm_sync(void)

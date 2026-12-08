@@ -36,7 +36,8 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_batch.c`, `wm_batch.h`: a client's DRAW or UPLOAD messages put back together as one write (plain C).
 - `wm_popupmenu.c`: popup (context) menus (`MENU_POPUP`): runs `wm_menu`'s popup mode with the bar's list drawing (task 9.2.9).
 - `wm_alloc.c`, `wm_alloc.h`: window ids and the card's image and font slots (plain C).
-- `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`.
+- `wm_clip.c`: the clipboard's store (task 9.2.13): one reference-counted buffer, its checks (64 KB, type, UTF-8); the CLIP_GET stream and CLIP_SET's batch are in `wm_clients.c` (plain C, host-tested).
+- `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_clip.c`.
 
 `sdk/wm/`:
 - `wm_client.c`, `wm_client.h`: the client library (queues, HELLO, windows, drawing, events).

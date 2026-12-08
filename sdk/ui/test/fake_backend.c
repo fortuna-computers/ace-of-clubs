@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -17,6 +18,10 @@ static long clock_offset;
 static int next_window;
 static int fail_event;
 static int screen_w = 640, screen_h = 480;
+static char *clip_text;
+static size_t clip_len;
+static uint8_t clip_type;
+static int clip_err;
 
 static void logf_(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void logf_(const char *fmt, ...)
@@ -41,6 +46,8 @@ void fake_reset(void)
     fail_event = 0;
     screen_w = 640;
     screen_h = 480;
+    fake_clip_put(0, "");
+    clip_err = 0;
     const uint8_t dflt[WM_COLOR_COUNT] = { 15, 0, 5, 0, 5, 0, 15, 0, 3, 15, 0 };
     fake_set_theme(dflt, WM_COLOR_COUNT);
 }
@@ -98,6 +105,24 @@ void fake_advance(long ms)
 void fake_fail_next_event(int err)
 {
     fail_event = err;
+}
+
+void fake_clip_put(uint8_t type, const char *text)
+{
+    free(clip_text);
+    clip_len = strlen(text);
+    clip_text = strdup(text);
+    clip_type = type;
+}
+
+const char *fake_clip(void)
+{
+    return clip_text != NULL ? clip_text : "";
+}
+
+void fake_clip_fail(int err)
+{
+    clip_err = err;
 }
 
 static void card(int win, FcEvent ev)
@@ -218,8 +243,10 @@ int uib_menu_set(int win, const wm_menu_item *items, size_t n)
 
 int uib_menu_popup(int win, int x, int y, const wm_menu_item *items, size_t n)
 {
-    (void)items;
     logf_("menu popup %d %d,%d %zu", win, x, y, n);
+    for (size_t i = 0; i < n; i++)
+        logf_("menu item %u f0x%x \"%s\"", items[i].id, items[i].flags,
+              items[i].label != NULL ? items[i].label : "");
     return 0;
 }
 
@@ -306,6 +333,41 @@ int uib_event_next(wm_event *ev)
     q_head = (q_head + 1) % 256;
     q_count--;
     return 1;
+}
+
+int uib_clip_set(uint8_t type, const void *data, size_t n)
+{
+    if (clip_err != 0) {
+        errno = clip_err;
+        clip_err = 0;
+        return -1;
+    }
+    char *copy = malloc(n + 1);
+    if (copy == NULL)
+        return -1;
+    memcpy(copy, data, n);
+    copy[n] = '\0';
+    free(clip_text);
+    clip_text = copy;
+    clip_len = n;
+    clip_type = type;
+    return 0;
+}
+
+void *uib_clip_get(uint8_t *type, size_t *n)
+{
+    if (clip_err != 0) {
+        errno = clip_err;
+        clip_err = 0;
+        return NULL;
+    }
+    char *copy = malloc(clip_len + 1);
+    if (copy == NULL)
+        return NULL;
+    memcpy(copy, fake_clip(), clip_len + 1);
+    *type = clip_type;
+    *n = clip_len;
+    return copy;
 }
 
 long uib_now_ms(void)

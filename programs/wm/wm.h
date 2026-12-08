@@ -12,7 +12,7 @@
 // own titles (the Start menu's card, Wi-Fi, the clock). wm_start.c: the
 // Start menu's items (launching programs, Quit GUI, Restart, Turn off).
 // wm_dialog.c: the WM's own dialogs (confirmations, About). wm_switcher.c:
-// the Alt+Tab box. The plain-C rules (wm_alloc, wm_batch, wm_route,
+// the Alt+Tab box. wm_clip.c: the clipboard's store. The plain-C rules (wm_alloc, wm_batch, wm_route,
 // wm_menu, wm_theme, wm_startmenu, wm_status, wm_states) are host-tested.
 #pragma once
 
@@ -43,6 +43,15 @@
 #define WM_SELF 255              // the WM's own slot owner (the desktop tile)
 
 typedef struct client client_t;
+
+// The clipboard's bytes (wm_clip.c), shared by reference: a CLIP_SET while
+// a CLIP_GET streams doesn't change what that stream sends.
+typedef struct {
+    int refs;
+    uint8_t type;                // WM_CLIP_TEXT
+    uint32_t len;
+    uint8_t bytes[];
+} clip_buf;
 
 typedef struct {
     bool used;
@@ -80,6 +89,13 @@ struct client {
     uint8_t backlog_len[WM_BACKLOG];
     int bl_head, bl_count;
     long full_since;             // ms when .in filled up; 0: not full
+    // A CLIP_GET being answered: CLIP_DATA from offset on, then the REPLY.
+    struct {
+        bool active;
+        clip_buf *buf;           // a reference; NULL: the clipboard was empty
+        uint32_t offset;
+        uint16_t req;
+    } clip_out;
     uint32_t dropped;
     uint32_t serial;             // tells a reused table entry apart
 };
@@ -152,6 +168,19 @@ client_t *cli_by_serial(uint32_t serial);
 void clis_lost(void);
 // After a theme reload (the WM has redrawn its parts): THEME_CHANGED to everyone.
 void clis_theme_changed(void);
+
+// ---- wm_clip.c (task 9.2.13) ----------------------------------------------
+// The clipboard: up to WM_CLIP_MAX bytes of a type (only WM_CLIP_TEXT, valid
+// UTF-8), kept until replaced; it outlives the client that set it. Plain C
+// (host test test/test_wm_clip.c); the streaming is wm_clients.c's.
+
+// Replace the clipboard with len bytes of type (len 0: empty it). 0, or an
+// errno: EFBIG (over WM_CLIP_MAX), EINVAL (another type), EILSEQ (not
+// UTF-8), ENOMEM. The clipboard is unchanged on error.
+int clip_set(unsigned type, const uint8_t *data, size_t len);
+// A new reference to the clipboard, NULL when it is empty; clip_drop ends it.
+clip_buf *clip_take(void);
+void clip_drop(clip_buf *b);
 
 // ---- wm_windows.c ------------------------------------------------------
 extern win_t wm_windows[WM_WINDOWS_MAX];

@@ -32,6 +32,12 @@ the library, the protocol under it, and the rules both follow.
 - `wm reload` makes the running WM reread its theme (below) and redraw
   everything. Both exit 1, with a message on stderr, when no WM runs.
 
+- `wm clip` prints the clipboard (below, "Clipboard") to stdout, with no
+  newline added; `wm clip set [WORDS...]` sets it to the words joined by
+  spaces, or to stdin when there are none; `wm clip clear` empties it.
+  Errors: `wm clip: <what>: <reason>`, exit 1 (`File too large` past
+  64 KB, `Illegal byte sequence` for text that isn't UTF-8).
+
 - The WM runs until it is killed, or until Ctrl+Alt+Backspace or the Start
   menu's Quit GUI. When it quits, it ends the programs it launched from the
   Start menu (as `kill` does); the card goes back to terminal mode (the
@@ -104,6 +110,8 @@ library is not thread-safe.
 | `wm_menu_set(win, items, n)` | The window's menus (below): the whole set, replacing what it had; `n` 0 removes them. Asynchronous (`EINVAL`, `EPERM` come as `WM_EV_ERROR`); `EMSGSIZE` when the set doesn't fit one 8 KB message (about 200 items of 30-byte labels). |
 | `wm_menu_popup(win, x, y, items, n)` | A popup (context) menu at (x, y) in the window's client coordinates (below, "Popup menus"). Asynchronous: `WM_EV_MENU_POPUP_DONE` follows when it closes; refusals (`EINVAL`, `EPERM`) come as `WM_EV_ERROR`; `EMSGSIZE` as for `wm_menu_set`. |
 | `wm_theme_reload()` | The WM rereads its theme and redraws (what `wm reload` sends). Asynchronous. |
+| `wm_clip_set(type, data, n)` | Replace the clipboard with `n` bytes of `type` (`WM_CLIP_TEXT`, UTF-8: the only one now); `n` 0 empties it. Waits: 0, or `EFBIG` (over 64 KB), `EINVAL` (another type), `EILSEQ` (not UTF-8). |
+| `wm_clip_get(&type, &n)` | The clipboard: a malloc'd copy with a NUL after its `n` bytes (the caller frees); empty: `""`, `n` 0, type 0. NULL and `errno` on error. |
 | `wm_event_next(&ev, timeout_ms)` | The next event: 1, 0 on timeout (-1 waits forever), or -1 (`ECONNRESET`: the WM is gone or dropped the program). |
 
 `wm_window_spec`: `x`, `y` (the client part's corner on screen; both
@@ -361,6 +369,15 @@ several) is its *top*.
   refused now), application-modal dialogs (blocking all of a program's
   windows), a cue (flash, beep) when the user clicks a blocked owner.
 
+### Clipboard
+
+The WM keeps one clipboard (task 9.2.13): up to 64 KB (`WM_CLIP_MAX`) of
+one type, for now only UTF-8 text (type 0, `WM_CLIP_TEXT`; other values
+are reserved). It is replaced whole by each `wm_clip_set` and outlives the
+program that set it; a WM restart empties it. There is no change
+notification. The widget library's text field and area use it for
+cut, copy and paste (`ui_clip_*`, `ui_widget_edit` in `sdk/ui/ui.h`).
+
 ## How it behaves
 
 - **Drawing.** A `wm_draw` is a *batch*: the WM puts it together and
@@ -433,7 +450,7 @@ On `/wm`:
 |---|---|---|
 | 0x01 | HELLO | version (u8), pid (u32) |
 
-The protocol is version 6 (modal windows, task 9.2.12a); a client of
+The protocol is version 7 (the clipboard, task 9.2.13); a client of
 another version gets `EPROTO`.
 
 Client to WM, on `.out` (`req`: u16, chosen by the client and echoed in the
@@ -458,6 +475,8 @@ REPLY):
 | 0x30 | SYNC | req | REPLY once a card echo sent after everything before it came back |
 | 0x31 | LIST | req | LIST_CLIENT and LIST_WINDOW messages, then REPLY (value: how many) |
 | 0x32 | THEME_RELOAD | | |
+| 0x34 | CLIP_SET | req, flags (as DRAW), type (u16, < 256), [first: total length (u32)], bytes | REPLY: status (0, `EFBIG`, `EINVAL`, `EILSEQ`) |
+| 0x35 | CLIP_GET | req | CLIP_DATA messages, then REPLY (status 0, value: the type) |
 
 WM to client, on `.in`:
 
@@ -477,12 +496,23 @@ WM to client, on `.in`:
 | 0x98 | MENU | window, id (u16): the item picked |
 | 0x99 | STATE | window, state (u8): after the change, after any GEOMETRY it caused |
 | 0x9C | MENU_POPUP_DONE | window, picked (u8: 0/1), id (u16: the item, when picked) |
+| 0x9D | CLIP_DATA | req (CLIP_GET's), up to 61 bytes of the clipboard, to the message's end |
 
 A DRAW or UPLOAD bigger than one message is split: the first message
 carries the total length and has "more follows" set; continuations have the
 continuation bit, and the last one has "more follows" clear. Any other
 message in between, or a new first message, discards the unfinished batch.
 UPLOAD's kind (image or font) comes from the file's magic.
+
+CLIP_SET is split the same way; a total of 0 (one message, no data)
+empties the clipboard. The total is checked against 64 KB on the first
+message (`EFBIG` at once, the rest of the batch dropped), the type and the
+UTF-8 once the batch is whole; the clipboard changes only when all of it
+passed. CLIP_GET's answer is a stream of CLIP_DATA messages the WM sends
+as `.in` has room (it never waits on a client; events may come between
+them), then the REPLY; an empty clipboard gets only the REPLY. One CLIP_GET
+at a time per client (another one meanwhile: `EBUSY`); a CLIP_SET meanwhile
+doesn't change what the stream sends.
 
 ## Limits (provisional)
 

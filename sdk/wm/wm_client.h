@@ -193,6 +193,16 @@ int wm_theme_reload(void);
 // its own defaults for the rest), or -1 and errno.
 int wm_theme_get(uint8_t *colors, int max);
 
+// The clipboard (task 9.2.13; doc/wm.md "Clipboard"), kept by the WM; it
+// outlives the program that set it. Replace it with n bytes of the given
+// type (WM_CLIP_TEXT: UTF-8 text, the only one now); n 0 clears it. 0, or
+// -1 and errno (EFBIG: over WM_CLIP_MAX = 65536; EINVAL: another type;
+// EILSEQ: not UTF-8).
+int wm_clip_set(uint8_t type, const void *data, size_t n);
+// The clipboard: malloc'd, n bytes plus a NUL; the caller frees. Empty:
+// a 1-byte buffer "" with *n 0 and *type 0. NULL and errno on error.
+void *wm_clip_get(uint8_t *type, size_t *n);
+
 // Wait until everything sent so far has reached the card.
 int wm_sync(void);
 

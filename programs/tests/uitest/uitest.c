@@ -4,6 +4,9 @@
 // itself, with its log in uitest.log (sh has no 2>), and kills it at the
 // end. Prints one line per failed check and a summary.
 // uitest hold: a window with a widget; runs until killed.
+// uitest clip: the clipboard through ui_clip_* against a running WM (task
+// 9.2.13): 3000 bytes set and read back, then empty; prints "ok" or what
+// failed, and leaves the clipboard empty.
 #include <ace/config.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -176,6 +179,37 @@ static int child_hold(void)
     ui_run();
     ui_exit();
     return 0;
+}
+
+// One clipboard round trip: text set, read back equal. false: printed why.
+static bool clip_round_trip(const char *text)
+{
+    size_t n = strlen(text);
+    if (ui_clip_set_text(text, n) < 0)
+        return false;   // ui_clip_* log their errors
+    char *back = ui_clip_text();
+    if (back == NULL)
+        return false;
+    bool same = strcmp(back, text) == 0;
+    if (!same)
+        fprintf(stderr, "uitest clip: set %zu bytes, read back %zu different ones\n", n,
+                strlen(back));
+    free(back);
+    return same;
+}
+
+static int child_clip(void)
+{
+    if (ui_init() < 0)
+        return 2;
+    static char text[3001];
+    for (int i = 0; i < 3000; i++)
+        text[i] = (char)('a' + i % 26);
+    text[1500] = '\n';
+    bool ok = clip_round_trip(text) && clip_round_trip("");
+    ui_exit();
+    printf("%s\n", ok ? "ok" : "failed");
+    return ok ? 0 : 1;
 }
 
 // ---- Checks -------------------------------------------------------------------
@@ -794,7 +828,9 @@ int main(int argc, char **argv)
     if (argc >= 2) {
         if (strcmp(argv[1], "hold") == 0)
             return child_hold();
-        fprintf(stderr, "usage: uitest [hold]\n");
+        if (strcmp(argv[1], "clip") == 0)
+            return child_clip();
+        fprintf(stderr, "usage: uitest [hold | clip]\n");
         return 2;
     }
     if (exists("/mq/wm")) {

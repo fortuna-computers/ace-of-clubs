@@ -1,5 +1,6 @@
 // Context menus (ui.h, task 9.2.9): UI_MSG_CONTEXT's bubbling, and popup
-// menus, which the WM draws and runs. The library remembers which widget
+// menus, which the WM draws and runs. A pick goes to the widget's proc
+// first (UI_MSG_MENU, task 9.2.13), then to the program (UI_MENU). The library remembers which widget
 // asked for each popup menu until the WM answers (MENU_POPUP_DONE, or an
 // ERROR when it refused it); answers come in the order of the requests, per
 // window, so the oldest entry of the answer's window is the one it is for.
@@ -129,10 +130,14 @@ void ui__menu_done(const wm_event *ev)
         fprintf(stderr, "ui: popup menu of window %d closed: its widget is gone\n", window);
         return;
     }
+    // The proc first (the text widgets' built-in menu), then the program.
     if (ev->popup_done.picked) {
         int id = ev->popup_done.id;
-        ui_emit(w, UI_MENU, &id);
+        if (ui__send(w, UI_MSG_MENU, &id) == 0)
+            ui_emit(w, UI_MENU, &id);
     }
+    if (!w->dying)
+        ui__send(w, UI_MSG_MENU_CLOSED, NULL);
     ui_emit(w, UI_MENU_CLOSED, NULL);
 }
 

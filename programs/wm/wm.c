@@ -1,4 +1,4 @@
-// wm: the window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3; wm.h, doc/wm.md).
+// wm: the window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3, 9.2.13; wm.h, doc/wm.md).
 //
 //   wm [-v] [-s]  run: take the graphics card in GUI mode and serve clients
 //               on /wm until killed, Ctrl+Alt+Backspace or the Start menu's
@@ -6,6 +6,9 @@
 //               -s: a session started by init (task 9.6): no Quit GUI
 //   wm list     print the running WM's clients and windows
 //   wm reload   make the running WM reread its theme ([wm] settings)
+//   wm clip     print the clipboard (no newline added)
+//   wm clip set [WORDS...]  set it to the words joined by spaces, or stdin
+//   wm clip clear           empty it
 //
 // This file: the card (open, GUI mode, writes, events), the main loop, and
 // what each card event means for the clients.
@@ -673,19 +676,115 @@ static int reload(void)
     return r;
 }
 
+// ---- wm clip -----------------------------------------------------------------
+
+// stdin to EOF, up to WM_CLIP_MAX bytes: malloc'd, its length in *n; NULL
+// and errno (EFBIG: more than that).
+static char *read_stdin(size_t *n)
+{
+    char *buf = malloc(WM_CLIP_MAX + 1);
+    if (buf == NULL)
+        return NULL;
+    size_t len = 0;
+    while (len <= WM_CLIP_MAX) {
+        ssize_t r = read(0, buf + len, WM_CLIP_MAX + 1 - len);
+        if (r < 0 && errno == EINTR)
+            continue;
+        if (r < 0) {
+            free(buf);
+            return NULL;
+        }
+        if (r == 0)
+            break;
+        len += (size_t)r;
+    }
+    if (len > WM_CLIP_MAX) {
+        free(buf);
+        errno = EFBIG;
+        return NULL;
+    }
+    *n = len;
+    return buf;
+}
+
+// The words joined by one space: malloc'd, its length in *n.
+static char *join_words(int argc, char **argv, size_t *n)
+{
+    size_t len = 0;
+    for (int i = 0; i < argc; i++)
+        len += strlen(argv[i]) + 1;
+    char *buf = malloc(len);
+    if (buf == NULL)
+        return NULL;
+    size_t at = 0;
+    for (int i = 0; i < argc; i++) {
+        size_t k = strlen(argv[i]);
+        memcpy(buf + at, argv[i], k);
+        at += k;
+        buf[at++] = ' ';
+    }
+    *n = at > 0 ? at - 1 : 0;
+    return buf;
+}
+
+// argv: what follows "clip" (argc words).
+static int clip(int argc, char **argv)
+{
+    if (argc > 0 && strcmp(argv[0], "set") != 0
+        && !(argc == 1 && strcmp(argv[0], "clear") == 0)) {
+        fprintf(stderr, "usage: wm clip [set [WORDS...] | clear]\n");
+        return 2;
+    }
+    if (wm_connect() < 0) {
+        fprintf(stderr, "wm: can't reach the window manager: %s\n", strerror(errno));
+        return 1;
+    }
+    const char *what = "get";
+    int r = 0;
+    if (argc == 0) {
+        size_t n;
+        char *text = wm_clip_get(NULL, &n);
+        if (text == NULL)
+            r = -1;
+        else if (fwrite(text, 1, n, stdout) != n || fflush(stdout) != 0)
+            what = "stdout", r = -1;
+        free(text);
+    } else if (strcmp(argv[0], "clear") == 0) {
+        what = "clear";
+        r = wm_clip_set(WM_CLIP_TEXT, NULL, 0);
+    } else {
+        size_t n = 0;
+        char *text = argc > 1 ? join_words(argc - 1, argv + 1, &n) : read_stdin(&n);
+        what = argc > 1 ? "set" : "stdin";
+        if (text == NULL) {
+            r = -1;
+        } else {
+            what = "set";
+            r = wm_clip_set(WM_CLIP_TEXT, text, n);
+        }
+        free(text);
+    }
+    if (r < 0)
+        fprintf(stderr, "wm clip: %s: %s\n", what, strerror(errno));
+    wm_disconnect();
+    return r < 0 ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "list") == 0)
         return list();
     if (argc == 2 && strcmp(argv[1], "reload") == 0)
         return reload();
+    if (argc >= 2 && strcmp(argv[1], "clip") == 0)
+        return clip(argc - 2, argv + 2);
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-v") == 0) {
             wm_verbose = true;
         } else if (strcmp(argv[i], "-s") == 0) {
             wm_session = true;
         } else {
-            fprintf(stderr, "usage: wm [-v] [-s] | wm list | wm reload\n");
+            fprintf(stderr, "usage: wm [-v] [-s] | wm list | wm reload | wm clip [set [WORDS...] | clear]\n");
             return 2;
         }
     }

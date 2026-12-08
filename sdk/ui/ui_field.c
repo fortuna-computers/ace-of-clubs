@@ -9,6 +9,7 @@
 #include "ui_internal.h"
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,6 +34,7 @@ typedef struct {
     bool blink_on;            // the cursor is in its visible half
     int timer;                // the blink timer's id; 0: none
     size_t scroll;            // first visible cell
+    bool own_menu;            // the built-in Cut/Copy/Paste menu is open
 } field;
 
 static field *sync_in(ui_widget *w)
@@ -229,11 +231,80 @@ static void put(ui_widget *w, field *f, const char *utf8)
     done(w, f, err == 0);
 }
 
+// ---- Clipboard ---------------------------------------------------------------------
+
+static int paste(ui_widget *w, field *f)
+{
+    ui_edit *e = &f->ed;
+    size_t a, b;
+    ui__edit_range(e, &a, &b);
+    size_t room = e->max == 0 ? SIZE_MAX : e->max - (ui__edit_len(e) - (b - a));
+    char *text = ui__clip_paste_text(false, room);
+    if (text == NULL)
+        return -1;
+    int r = 0;
+    if (text[0] != '\0') {
+        put(w, f, text);
+        r = 1;
+    }
+    free(text);
+    return r;
+}
+
+// UI_MSG_EDIT: 1 done, 0 not applicable, -1 a clipboard error (logged).
+static int edit_cmd(ui_widget *w, field *f, ui_edit_cmd cmd)
+{
+    ui_edit *e = &f->ed;
+    size_t a, b;
+    ui__edit_range(e, &a, &b);
+    switch (cmd) {
+    case UI_EDIT_CUT:
+    case UI_EDIT_COPY: {
+        if (f->password || a == b)
+            return 0;
+        if (ui_clip_set_text(ui__edit_str(e) + a, b - a) < 0)
+            return -1;
+        if (cmd == UI_EDIT_COPY)
+            return 1;
+        bool changed = false;
+        if (ui__edit_delete(e, 1, false, &changed) == ENOMEM)
+            out_of_memory();
+        done(w, f, changed);
+        return 1;
+    }
+    case UI_EDIT_PASTE:
+        return paste(w, f);
+    case UI_EDIT_SELECT_ALL:
+        ui__edit_select(e, 0, ui__edit_len(e));
+        done(w, f, false);
+        return 1;
+    }
+    return 0;
+}
+
+// UI_MSG_CONTEXT: the program's UI_CONTEXT callback, or the built-in menu.
+static int context(ui_widget *w, field *f, const ui_context *c)
+{
+    if (ui_emit(w, UI_CONTEXT, (void *)c) == 1)
+        return 1;
+    if (!ui_widget_has_focus(w))
+        ui_widget_focus(w);
+    bool sel = ui__edit_has_selection(&f->ed) && !f->password;
+    if (ui__clip_menu(w, c, sel, sel, true) == 0)
+        f->own_menu = true;
+    return 1;
+}
+
 static bool key_down(ui_widget *w, field *f, const ui_key *k)
 {
     ui_edit *e = &f->ed;
     if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
         return false;
+    int cmd = ui__clip_key(k);
+    if (cmd >= 0) {
+        edit_cmd(w, f, (ui_edit_cmd)cmd);
+        return true;
+    }
     bool shift = k->mods & UI_MOD_SHIFT, ctrl = k->mods & UI_MOD_CTRL;
     const char *s = ui__edit_str(e);
     size_t a, b;
@@ -384,6 +455,21 @@ static int field_proc(ui_widget *w, int msg, void *arg)
         put(w, f, k->utf8);
         return 1;
     }
+    case UI_MSG_EDIT:
+        return edit_cmd(w, f, *(ui_edit_cmd *)arg);
+    case UI_MSG_CONTEXT:
+        return context(w, f, arg);
+    case UI_MSG_MENU: {
+        int cmd = ui__clip_menu_cmd(*(int *)arg);
+        if (!f->own_menu || cmd < 0)
+            break;
+        f->own_menu = false;
+        edit_cmd(w, f, (ui_edit_cmd)cmd);
+        return 1;
+    }
+    case UI_MSG_MENU_CLOSED:
+        f->own_menu = false;
+        return 1;
     }
     return ui_default_proc(w, msg, arg);
 }

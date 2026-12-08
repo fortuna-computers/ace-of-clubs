@@ -1,5 +1,9 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.12a, a
+// mouse and keyboard; each widget task adds its widget here. In 9.2.13, the
+// clipboard: Ctrl+X/C/V (and Ctrl+Ins, Shift+Del, Shift+Ins) and a
+// right-click menu in every field and area, and an Edit menu on the
+// "Fields" and "Text areas" windows acting on the focused widget; check
+// copying between them, between two programs, and `wm clip` from sh. In 9.2.12a, a
 // "Dialogs" window: one button opens a custom dialog (asynchronous: its
 // result comes as UI_DIALOG_DONE), another one runs a dialog with
 // ui_dialog_run whose own button runs a second one over it; a label shows
@@ -185,6 +189,39 @@ static void activated(ui_widget *w, int event, void *arg, void *user)
     printf("uidemo: %s: \"%s\"\n", (const char *)user, ui_widget_text(w));
 }
 
+// An Edit menu (task 9.2.13) acting on the window's focused widget. No
+// shortcuts: Ctrl+X/C/V go to the field or area itself.
+enum { EDIT_CUT = 1, EDIT_COPY, EDIT_PASTE, EDIT_SELECT_ALL };
+
+static void edit_pick(ui_widget *win, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    static const ui_edit_cmd cmds[] = { UI_EDIT_CUT, UI_EDIT_COPY, UI_EDIT_PASTE,
+                                        UI_EDIT_SELECT_ALL };
+    int id = *(int *)arg;
+    ui_widget *target = ui_window_focused(win);
+    if (id < EDIT_CUT || id > EDIT_SELECT_ALL || target == NULL)
+        return;
+    int r = ui_widget_edit(target, cmds[id - 1]);
+    printf("uidemo: Edit menu: %s\n", r == 1 ? "done" : r == 0 ? "not applicable" : "failed");
+    fflush(stdout);
+}
+
+static void edit_menu(ui_window *win)
+{
+    const wm_menu_item items[] = {
+        { 0, 0, 0, 0, 0, "Edit" },
+        { 1, 0, EDIT_CUT, 0, 0, "Cut" },
+        { 1, 0, EDIT_COPY, 0, 0, "Copy" },
+        { 1, 0, EDIT_PASTE, 0, 0, "Paste" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, 0, EDIT_SELECT_ALL, 0, 0, "Select All" },
+    };
+    ui_window_set_menu(win, items, sizeof items / sizeof items[0]);
+    ui_on(win, UI_MENU, edit_pick, NULL);
+}
+
 static void fields_window(void)
 {
     ui_window *win = ui_window_new("Fields", 260, 150, 0);
@@ -204,6 +241,7 @@ static void fields_window(void)
     ui_widget_enable(off, false);
     ui_on(name, UI_ACTIVATE, activated, "name");
     ui_on(pass, UI_ACTIVATE, activated, "password");
+    edit_menu(win);
 }
 
 static void show_scroll(ui_widget *w, int event, void *arg, void *user)
@@ -543,6 +581,7 @@ static void area_window(void)
     ui_area_set_readonly(log, true);
     ui_area_set_max_length(log, 1024);
     ui_timer(1000, true, log_tick, log);
+    edit_menu(win);
 }
 
 // ---- Dialogs (9.2.12a) -------------------------------------------------------

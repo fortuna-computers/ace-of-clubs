@@ -107,6 +107,9 @@ int ui_window_set_default(ui_window *win, ui_widget *w);
 int ui_window_set_cancel(ui_window *win, ui_widget *w);
 // The current default widget (NULL: none, or not a window).
 ui_widget *ui_window_default(ui_window *win);
+// The window's focused widget (NULL: none, or not a window): an Edit
+// menu's target (ui_widget_edit).
+ui_widget *ui_window_focused(ui_window *win);
 
 // ---- Dialogs (task 9.2.12a) -------------------------------------------------
 // A dialog is a window the WM keeps modal over its owner: the owner gets
@@ -253,6 +256,10 @@ enum {
     UI_MSG_TAB_STOP,     // arg NULL: may Tab (or Shift+Tab) land on w? 1 yes (the default), 0 skip
     UI_MSG_CONTEXT,      // ui_context *: a context menu asked for; bubbles to parents until
                          // handled (ui_default_proc: UI_CONTEXT when a callback is set)
+    UI_MSG_EDIT,         // ui_edit_cmd *: cut, copy, paste or select all (ui_widget_edit):
+                         // 1 done, 0 not applicable (ui_default_proc), -1 failed (errno)
+    UI_MSG_MENU,         // int *: an item of a popup menu this widget opened was picked;
+                         // 1 the proc took it, 0 (ui_default_proc) the program's UI_MENU gets it
 };
 
 typedef struct {
@@ -365,7 +372,37 @@ int ui_color(int role);
 // closes the open one (its widget gets UI_MENU_CLOSED). A set the WM
 // refuses comes back as a logged line, no callback. 0, or -1 and errno
 // (EINVAL: no items, a bad widget; EMSGSIZE: too many for one message).
+// The pick goes to w's proc first (UI_MSG_MENU); UI_MENU follows only when
+// the proc leaves it (returns 0): the text field and area take the picks of
+// their own built-in menu.
 int ui_popup_menu(ui_widget *w, int x, int y, const wm_menu_item *items, size_t n);
+
+// ---- Clipboard (task 9.2.13) -------------------------------------------------
+
+// The window manager's clipboard as text (wm_clip_set / wm_clip_get): it
+// outlives the program that set it, up to 64 KB. Set it to n bytes of
+// UTF-8 (n 0 empties it): 0, or -1 and errno (EFBIG: over 65536 bytes;
+// EILSEQ: not UTF-8).
+int ui_clip_set_text(const char *utf8, size_t n);
+// The clipboard's text, malloc'd (the caller frees): "" when it is empty or
+// holds something else than text; NULL and errno on error.
+char *ui_clip_text(void);
+
+// Editing commands (UI_MSG_EDIT). The text field and area know them: keys
+// Ctrl+X / Shift+Del (cut), Ctrl+C / Ctrl+Ins (copy), Ctrl+V / Shift+Ins
+// (paste), Ctrl+A (select all), and a built-in right-click menu with the
+// same (a UI_CONTEXT callback on the widget replaces it). Cut and copy need
+// a selection; a password field doesn't give its text (no cut or copy), a
+// read-only area takes none (no cut or paste). A paste replaces the
+// selection with what fits the length limit (cut at a whole code point),
+// one UI_CHANGED; the field turns each line break into a space, the area
+// keeps them as '\n' and tabs; other control characters are dropped.
+typedef enum { UI_EDIT_CUT, UI_EDIT_COPY, UI_EDIT_PASTE, UI_EDIT_SELECT_ALL } ui_edit_cmd;
+// Send UI_MSG_EDIT to w (for a program's Edit menu, with ui_window_focused):
+// 1 done, 0 not applicable (no selection, read-only, password, another kind
+// of widget), -1 and errno (EINVAL: a bad widget or command; the clipboard's
+// errors, logged).
+int ui_widget_edit(ui_widget *w, ui_edit_cmd cmd);
 
 // ---- Label (task 9.2.2) ----------------------------------------------------
 

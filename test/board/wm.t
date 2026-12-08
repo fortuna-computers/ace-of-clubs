@@ -1,4 +1,4 @@
-# Window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3, 9.2.9, 9.2.12a): wmtest starts /sys/wm itself (its
+# Window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3, 9.2.9, 9.2.12a, 9.2.13): wmtest starts /sys/wm itself (its
 # log in a file, since sh has no 2>) and checks connecting, windows, drawing
 # batches, ownership, slots, uploads, cleanup after a killed, half-done or
 # hung client, `wm list`, popups, menus (MENU_SET and its refusals), popup
@@ -10,7 +10,7 @@
 # the window budget, and clients after the WM is killed. Then sh's screen
 # is back. `wm -s` (a session started by init: no Quit GUI) runs and
 # answers `wm list`; the Start menu, the clock and Wi-Fi need a mouse (by
-# hand).
+# hand). The clipboard: `wm clip` and `uitest clip`.
 % needs card
 % timeout 90
 
@@ -36,4 +36,44 @@ $ lua -e 'P = require("posix") w = P.spawn({"/sys/wm", "-s"}) P.sleep(3) l = P.s
 ...
 list	0
 wm	137
+$ ls /mq
+
+# --- the clipboard (task 9.2.13): `wm clip` against a WM whose log goes to a
+# file; set from words and stdin, clear, a 64 KB round trip, 64 KB + 1 and
+# invalid UTF-8 refused (the clipboard kept), `uitest clip` (ui_clip_*)
+$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
+true
+$ wm clip | wc -c
+~ \s*0
+$ wm clip set hello world
+$ wm clip; echo
+hello world
+$ printf 'a\nb\n' | wm clip set
+$ wm clip | wc -l
+~ \s*2
+$ wm clip clear
+$ wm clip | wc -c
+~ \s*0
+$ lua -e 'f = string.rep("0123456789abcde\n", 4096) io.open("f", "w"):write(f) io.open("g", "w"):write(f, "x")'
+$ wm clip set < f
+$ wm clip | cmp - f
+$ wm clip set < g
+wm clip: stdin: File too large
+? 1
+$ printf '\377' | wm clip set
+wm clip: set: Illegal byte sequence
+? 1
+$ wm clip | wc -c
+~ \s*65536
+$ /sys/tests/uitest clip
+ok
+$ wm clip | wc -c
+~ \s*0
+$ wm clip paste
+usage: wm clip [set [WORDS...] | clear]
+? 2
+$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
+true
+$ grep -c 'CLIP_SET of 1 bytes refused: Illegal byte sequence' wm.log
+1
 $ ls /mq

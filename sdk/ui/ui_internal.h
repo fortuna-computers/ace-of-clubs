@@ -17,6 +17,8 @@
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
 // - ui_context.c: context menus (UI_MSG_CONTEXT's bubbling, ui_popup_menu and
 //   the WM's answers).
+// - ui_clip.c: the clipboard (ui_clip_*), ui_widget_edit, and what the text
+//   field and area share for it (keys, paste filtering, the built-in menu).
 // - ui_paint.c: dirty areas, the flush (one draw batch per window), the
 //   ui_draw_* helpers.
 // - ui_dialog.c: dialogs (modal windows): end, the nested run, aborts.
@@ -35,6 +37,7 @@
 
 // Private messages (ui.h's are the public ones).
 #define UI_MSG_POPUP_CLOSED 1000   // arg NULL: the widget's popup closed by itself
+#define UI_MSG_MENU_CLOSED 1001    // arg NULL: a popup menu the widget opened closed (after UI_MSG_MENU)
 
 typedef struct {
     int x, y, w, h;
@@ -298,6 +301,22 @@ size_t ui__edit_word_next(const ui_edit *e, size_t i);
 // whole lines go from the start (the text area's log: ui_area_append); cur
 // and anchor move back by what went (0 when theirs went). 0, or ENOMEM.
 int ui__edit_append(ui_edit *e, const char *s);
+
+// ---- ui_clip.c: the clipboard for the text field and area (task 9.2.13) ----
+// The editing command of a key (Ctrl+X/C/V, Shift+Del, Ctrl+Ins,
+// Shift+Ins); -1 for other keys.
+int ui__clip_key(const ui_key *k);
+// The clipboard's text made fit for a paste: for a field (multiline false)
+// line breaks become spaces, for an area "\r\n" and "\r" become "\n" and
+// tabs stay; other controls (< 0x20, 0x7F) go. Cut to room bytes at a
+// whole code point. malloc'd; NULL on error (logged, errno set).
+char *ui__clip_paste_text(bool multiline, size_t room);
+// The built-in Cut / Copy / Paste / Select All menu at c's point on w
+// (the items' ids: the command + 1). 0, or -1 (logged).
+int ui__clip_menu(ui_widget *w, const ui_context *c, bool can_cut, bool can_copy,
+                  bool can_paste);
+// The command of a built-in menu item id; -1 for another id.
+int ui__clip_menu_cmd(int id);
 
 // ---- ui_rows.c: the text area's layout (task 9.2.11) ----
 // A string cut into rows, with no widgets and no drawing. A '\n' ends a

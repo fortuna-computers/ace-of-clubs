@@ -192,6 +192,14 @@ ui_widget *ui_window_default(ui_window *win)
     return window_ok(win, "ui_window_default") ? win->win->def : NULL;
 }
 
+ui_widget *ui_window_focused(ui_window *win)
+{
+    if (!window_ok(win, "ui_window_focused"))
+        return NULL;
+    ui_widget *f = win->win->focus;
+    return f != NULL && !f->dying ? f : NULL;
+}
+
 ui_widget *ui__window_by_id(int id)
 {
     for (ui_widget *r = ui_g.windows; r != NULL; r = r->win->next) {

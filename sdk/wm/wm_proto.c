@@ -184,7 +184,8 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         break;
     case WM_DRAW:
     case WM_UPLOAD:
-        if (m->type == WM_UPLOAD)
+    case WM_CLIP_SET:
+        if (m->type != WM_DRAW)
             put16(&w, m->req);
         put8(&w, m->chunk.flags);
         put16(&w, m->id);
@@ -197,7 +198,12 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
     case WM_SYNC:
     case WM_LIST:
     case WM_THEME_GET:
+    case WM_CLIP_GET:
         put16(&w, m->req);
+        break;
+    case WM_CLIP_DATA:
+        put16(&w, m->req);
+        put_bytes(&w, m->clip_data.data, m->clip_data.len);
         break;
     case WM_MENU_SET:
         put16(&w, m->id);
@@ -325,7 +331,8 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         break;
     case WM_DRAW:
     case WM_UPLOAD:
-        if (m->type == WM_UPLOAD)
+    case WM_CLIP_SET:
+        if (m->type != WM_DRAW)
             m->req = get16(&r);
         m->chunk.flags = get8(&r);
         m->id = get16(&r);
@@ -338,7 +345,12 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
     case WM_SYNC:
     case WM_LIST:
     case WM_THEME_GET:
+    case WM_CLIP_GET:
         m->req = get16(&r);
+        break;
+    case WM_CLIP_DATA:
+        m->req = get16(&r);
+        get_rest(&r, &m->clip_data.data, &m->clip_data.len);
         break;
     case WM_MENU_SET:
         m->id = get16(&r);
@@ -466,6 +478,9 @@ const char *wm_msg_name(uint8_t type)
         { WM_THEME, "THEME" },
         { WM_THEME_CHANGED, "THEME_CHANGED" },
         { WM_MENU_POPUP_DONE, "MENU_POPUP_DONE" },
+        { WM_CLIP_SET, "CLIP_SET" },
+        { WM_CLIP_GET, "CLIP_GET" },
+        { WM_CLIP_DATA, "CLIP_DATA" },
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         if (names[i].type == type)

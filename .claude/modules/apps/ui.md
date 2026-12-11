@@ -46,6 +46,33 @@ Built-in SDK library, tasks 9.2.1-9.2.13 (later tasks add to the map when they l
 
 Related files outside `sdk/ui/`: `programs/wm/wm_popupmenu.c` (the WM's side of popup menus, see [gui.md](gui.md)), `programs/tests/uitest/`, `programs/tests/uidemo/`, `test/board/ui.t`.
 
+## Adding a widget
+
+What a widget task touches, so plans and developers don't have to search the build files again:
+- **Sources**: `sdk/ui/ui_<name>.c`, public functions in `ui.h`, private declarations in a new
+  section of `ui_internal.h` (and a line in its file list at the top). The `ui_*.c` glob is read
+  at configure time: touch `kernel/main/rom.cmake` after adding a file.
+- **A widget that brings its own library** (like the terminal: libvterm): the vendored library
+  goes in `sdk/<lib>/` with a `README.ace` (version, URL, files, "upstream unchanged"); the widget
+  goes in `sdk/ui/<name>/` with its header `sdk/ui/ui_<name>.h`; programs opt in with
+  `ACE_UI_<NAME>` (the widget's sources + the library + `ACE_UI`), defined in `sdk/ace.mk` and
+  `sdk/ace-program.cmake` (add `-I` and the headers to the SDK header list there too), used in
+  `kernel/main/rom.cmake` as `set(program_sources_<prog> ${ACE_UI_<NAME>})`. Vendored code that
+  warns forces `-w` on the whole program (`program_cflags_<prog>`): check first.
+- **Widget code pattern**: create with `ui__text_widget_new(fn, parent, proc, ...)` (or
+  `ui_widget_new`), state in `ui_widget_data(w)`, flag `UI_FOCUSABLE` for keyboard widgets;
+  check the kind at each API call (`w->proc != my_proc` → EINVAL) and report errors with
+  `ui__fail(fn, errno, ...)`. A scrollbar is a child `ui_scroll_new(...)` with `ui_on(bar,
+  UI_CHANGED, ...)`, hidden when not needed (`ui_area.c` is the model). Events go at the end of
+  `ui.h`'s event enum. Font cell: `ui__font_cell`.
+- **Host tests**: `sdk/ui/test/test_ui_<name>.c` on the fake backend (`fake_backend.c/h`). Add
+  the name to the explicit list in `kernel/Makefile`'s `test` loop (`for t in test_ui ...`); a test
+  that links an extra library gets its own lines, like `test_ui_term`.
+- **Board and by hand**: a `test_<name>()` in `programs/tests/uitest/uitest.c` (run by
+  `test/board/ui.t`, which matches its "N passed, 0 failed" line), and a window in
+  `programs/tests/uidemo/uidemo.c` for checks by eye.
+- **Docs**: the Code map above (or the widget's own module file, for a series).
+
 ## Public API
 
 `sdk/ui/ui.h` is the reference; it is not copied here. Shape: windows are root widgets; typed functions and callbacks outside (`ui_button_new`, `ui_on(w, UI_CLICKED, cb, user)`), a message proc inside each widget kind, so custom widgets are procs too. Errors: NULL or -1 with errno, logged on stderr, never silent. Programs and widgets use built-in fonts 0-4 only.
@@ -60,7 +87,7 @@ Related files outside `sdk/ui/`: `programs/wm/wm_popupmenu.c` (the WM's side of 
 
 ## Tests
 
-- Host (`make test`): `sdk/ui/test/`: `test_ui.c` (core), `test_ui_widgets.c` (text, label, button, check, radio), `test_ui_field.c`, `test_ui_rows.c` (layout and append), `test_ui_area.c`, `test_ui_scroll.c`, `test_ui_list.c`, `test_ui_dropdown.c`, `test_ui_context.c`, over `fake_backend.c/h` (a fake WM that logs calls and lets tests inject events). The Makefile builds the ui tests in a loop over the glob of `ui_*.c`.
+- Host (`make test`): `sdk/ui/test/`: `test_ui.c` (core), `test_ui_widgets.c` (text, label, button, check, radio), `test_ui_field.c`, `test_ui_rows.c` (layout and append), `test_ui_area.c`, `test_ui_scroll.c`, `test_ui_list.c`, `test_ui_dropdown.c`, `test_ui_context.c`, over `fake_backend.c/h` (a fake WM that logs calls and lets tests inject events). The Makefile builds the ui tests in a loop over an explicit list of test names, linking the glob of `ui_*.c`.
 - Board: `test/board/ui.t` runs `/sys/tests/uitest`, which starts `/sys/wm` itself and checks the library against the real WM and card (what a fake can't). See COVERAGE.md.
 - `uidemo` (`programs/tests/uidemo/`, also in the Start menu under Demos): windows for checks by hand: counters and clipping, Buttons, Choices, Fields, Scrollbars, Lists, Drop-downs, Context menus.
 

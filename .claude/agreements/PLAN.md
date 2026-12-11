@@ -13,13 +13,26 @@ may run in parallel. Read `.claude/WORKING_AGREEMENT.md` (master) first.
 - Work iteratively: make something work first, refine later.
 - For every important request, interview me **one question at a time** before acting.
 - Each interview question starts with a short background: what the thing is and why it's being asked.
-- Exception (to save tokens): for minor and medium choices, group 2-3 related questions in one
-  turn. Only major decisions (interfaces, structure, infrastructure) stay one at a time.
+- Only major decisions (interfaces, module structure, infrastructure, new dependencies) get a
+  question of their own, one at a time.
+- Minor and medium choices go in **one defaults sheet** at the end of the interview: numbered
+  items with my pick, so Andre answers "ok" or "change 3 to ...". Each item gets one line of
+  background, not a paragraph. (Each turn resends the whole context, so fewer turns save tokens.)
 - Prefer asking me over deciding yourself on anything major.
 - When the interview is over, say so explicitly (e.g. "No more questions, writing the plan
   now.") so I know I can step away.
 
 ## Plans
+- **Write each fact once.** The decisions and their reasons go only in `DECISIONS.md` (one
+  entry per task series). Everywhere else points to it:
+  - The plan's Decisions section names the entry (`DECISIONS "Markdown view (9.2.18)"`) and lists
+    only what the code needs and the entry lacks (exact signatures, constants).
+  - The `TASKS.md` row gets the split, the plan names and the Effort, not the decisions again.
+  - `STATUS.md` gets nothing per plan: planned tasks are found through `TASKS.md`'s annotations.
+  - `OPEN_QUESTIONS.md` gets only the provisional picks, not the plan's Open section copied.
+- Read narrowly: for a widget, read "Adding a widget" in `modules/apps/ui.md` instead of the
+  build files; for the graphics card, grep `~/prj/fortuna-graphics-card/doc/` (`protocol.md`)
+  instead of listing the repo.
 - Work the plan out with me (interview as above), then write it to `.claude/plans/<topic>.md`:
   goal, the decisions taken, the steps in order, the tests, and what stays open.
 - Write it so that a fresh DEVELOP session with no memory of the conversation can develop it alone.
@@ -46,4 +59,5 @@ may run in parallel. Read `.claude/WORKING_AGREEMENT.md` (master) first.
   Read it (grep the topic) before revisiting; don't re-discuss settled decisions unless I ask.
 
 ## Handoff
-- Keep `.claude/STATUS.md` (what's done, what's next) up to date when planning changes it.
+- Touch `.claude/STATUS.md` only when planning changes what's next at the milestone level
+  (never to list plan files: `TASKS.md` holds those).

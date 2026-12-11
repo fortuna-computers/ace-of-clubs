@@ -142,6 +142,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.10 Pixel art editor (GUI, Andre 2026-12-08): draw and edit small pictures with a pixel grid, a 16-color palette, and a transparent color; save and load in the card's image format, FVB (4 bpp, uncompressed or RLE; spec in `../fortuna-graphics-card/doc/modules/images.md`), so a picture made here shows on the card unchanged. Palette, how the grid is drawn (a new widget or a program only), and the file dialogs to settle at planning. Needs 9.2.12. Added 2026-12-08. |  |  |  |
 | 9.11 Markdown viewer app (GUI): opens a Markdown file (`/sys`, `/sd`) in a window with the 9.2.18 widget; Back/forward and a table of contents from the headings. Needs 9.2.12 (open dialog), 9.2.18. Added 2026-12-08. |  |  |  |
 | 9.12 Help navigator (GUI): browses the system's help as Markdown (index of the programs and the shell, links between pages, search by name); the pages are the user documentation of 12.2. Needs 9.11, 9.2.18. Added 2026-12-08. |  |  |  |
+| 9.13 Multiple virtual displays (virtual desktops): the WM keeps several desktops, each with its own windows; switch with keys (e.g. Ctrl+Alt+Left/Right) and from the bar, move a window to another desktop, and Alt+Tab and the window list show the current desktop. Open: how many, whether the Start menu and bar are shared, the protocol impact (clients see only their desktop's Expose/visibility), and whether it reuses minimize. Needs 9.1.3. Added 2026-12-11. |  |  |  |
 
 ### 10. I2C API (anytime after 2)
 

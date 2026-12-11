@@ -8,8 +8,8 @@ Changing code, programs, tests and build files. Never parallel. Read
   to do. If neither exists, stop and tell me to plan it in a PLAN session.
 
 ## How it runs
-- The work is done by subagents, one per item, through the `run-tasks` skill
-  (`/run-tasks 8.10 "fix the ping timeout"@haiku`). The main session coordinates and reports;
+- The work is done by subagents, one per item, through the `/dev` skill with items
+  (`/dev 8.10 "fix the ping timeout"@haiku`). The main session coordinates and reports;
   it does not develop itself.
 - Unless I name a model, Claude chooses the best agent for each item (the skill's auto ladder).
 - **Design changes need my OK.** If the work reveals something the plan doesn't settle or a

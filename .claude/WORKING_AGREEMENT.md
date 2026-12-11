@@ -15,7 +15,7 @@ that track's file and follow it; if I don't say, ask. Never act outside the trac
 | Track | File | Does | Model | Parallel? |
 |---|---|---|---|---|
 | PLAN | `agreements/PLAN.md` | design, tasks, plan files | Opus | any number |
-| DEVELOP | `agreements/DEVELOP.md` | code, via subagents (`run-tasks`) | per task | one (dev lock) |
+| DEVELOP | `agreements/DEVELOP.md` | code, via subagents (`/dev <items>`) | per task | one (dev lock) |
 | TEST | `agreements/TEST.md` | full test battery, `FAILURE.md` | Haiku | one (test lock) |
 | DOCUMENTATION | `agreements/DOCUMENTATION.md` | move and add snippets in docs | Sonnet | any number |
 

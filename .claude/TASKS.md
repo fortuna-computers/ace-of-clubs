@@ -85,7 +85,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | **Step 6, encryption** | | |  |
 | 8.11 TLS for programs (mbedTLS, part of ESP-IDF, through the SDK); HTTPS in `fetch`. | ✅ | ✅ |  |
 | 8.17 Lua `ssl` module: a LuaSec-compatible subset (`ssl.wrap`, `dohandshake`, `ssl.https`) over `<ace/tls.h>` → needs 8.11, 8.13 (split out of 8.11, 2026-12-06). | ✅ | ✅ |  |
-| 8.12 SSH client (needs 15.1, libvterm); decide the library (needs approval as a new dependency). |  |  |  |
+| 8.12 SSH client. Planned 2026-12-11 (DECISIONS "SSH client (8.12)"): our own on Monocypher, modern subset only (curve25519-sha256, ssh-ed25519, chacha20-poly1305@openssh.com), password and keyboard-interactive login; no libvterm (bytes pass through like telnet). Split: 8.12a `getentropy` + crypto (`ssh-crypto.md`), 8.12b protocol engine + known_hosts (`ssh-proto.md`, after a), 8.12c the `ssh` program + board tests against a private sshd on the Pi (`ssh-client.md`, after b); 8.12d ed25519 key login (`$HOME/.ssh/id_ed25519`, OpenSSH format, unencrypted) and our own `ssh-keygen -t ed25519`, not planned. | ✅ |  | a: M, b: L, c: M |
 | **Maybe, later** | | |  |
 | 8.6 Remote access: telnet server and/or file transfer over HTTP. Also solves the bench problem (UART0 wired either to the graphics card or to the Pi/USB bridge). |  |  |  |
 | 8.7 SSH server (or similar secure remote shell) for remote login; decide the library (needs approval as a new dependency) and how it relates to 8.6 telnet. |  |  |  |

@@ -12,7 +12,7 @@ Project-specific notes on the agreement:
 - Branching: commit and push straight to `master` for now. We'll move to branch/PR per feature later.
 - Board tests: DEVELOP sessions run only the battery files the change touches (`BOARD_TEST_ARGS="poll ipc" make board-test`; names are the `test/board/*.t` files) plus host `make test`. The full battery (~4 min) is run by the TEST session, which reports in `.claude/FAILURE.md`.
 - Ending a task: DEVELOP commits and pushes the code, with `Decisions:` and `Open questions:` sections in the commit message body listing what was settled or left open (the conversation is gone after `/clear`, so the commit carries them), then deletes `DEV.lock`. `TEST.lock` is not a hand-off: it guards the board and is held only while flashing or running board tests. The `.claude/` docs, including the STATUS handoff, are then updated by `/wrapup` in a DOCUMENTATION session, as a separate `Docs:` commit.
-- Sessions follow the tracks in `.claude/agreements/`; start one with `/agreement plan|develop|test|documentation`.
+- Sessions follow the tracks in `.claude/agreements/`; start one with `/planning`, `/dev`, `/test` or `/doc`.
 
 ## Documentation map
 

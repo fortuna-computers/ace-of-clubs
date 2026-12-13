@@ -2,4 +2,17 @@
 
 Ace of Clubs' own text programs, run from the shell.
 
-- (to be written)
+- [sh](sh.md): the shell
+- [init](init.md): the first program
+- [config](config.md): the settings
+- [halt and reboot](power.md)
+- [wifi](wifi.md)
+- [ntp](ntp.md)
+- [host](host.md)
+- [ping](ping.md)
+- [nc](nc.md)
+- [telnet](telnet.md)
+- [fetch](fetch.md)
+- [gopher](gopher.md)
+- [i2c](i2c.md)
+- [mq](mq.md)

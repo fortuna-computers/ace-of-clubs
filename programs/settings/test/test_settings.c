@@ -1,0 +1,410 @@
+// Host tests of the Settings app's plain C (tasks 9.4f-a, 9.4f-b): settings_model.c,
+// settings_theme.c, settings_text.c, and the built-in theme files.
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "settings_model.h"
+#include "settings_text.h"
+#include "settings_theme.h"
+
+// ---- A fake config -------------------------------------------------------------------------
+
+static struct { char section[16], key[32], value[64]; } cfg[16];
+static int cfg_n;
+static char log_[512];
+static int fail_on = -1;   // the Nth set/unset call (0-based) fails with ENOENT
+static int calls;
+
+static int cfg_find(const char *s, const char *k)
+{
+    for (int i = 0; i < cfg_n; i++)
+        if (!strcmp(cfg[i].section, s) && !strcmp(cfg[i].key, k))
+            return i;
+    return -1;
+}
+
+static void cfg_put(const char *s, const char *k, const char *v)
+{
+    int i = cfg_find(s, k);
+    if (i < 0) {
+        i = cfg_n++;
+        snprintf(cfg[i].section, sizeof cfg[i].section, "%s", s);
+        snprintf(cfg[i].key, sizeof cfg[i].key, "%s", k);
+    }
+    snprintf(cfg[i].value, sizeof cfg[i].value, "%s", v);
+}
+
+static int f_has(const char *s, const char *k) { return cfg_find(s, k) >= 0; }
+
+static int f_get(const char *s, const char *k, char *buf, size_t size)
+{
+    int i = cfg_find(s, k);
+    snprintf(buf, size, "%s", i >= 0 ? cfg[i].value : "");
+    return 0;
+}
+
+static int f_set(const char *s, const char *k, const char *v)
+{
+    if (calls++ == fail_on) {
+        errno = ENOENT;
+        return -1;
+    }
+    cfg_put(s, k, v);
+    snprintf(log_ + strlen(log_), sizeof log_ - strlen(log_), "set %s.%s=%s;", s, k, v);
+    return 0;
+}
+
+static int f_unset(const char *s, const char *k)
+{
+    if (calls++ == fail_on) {
+        errno = ENOENT;
+        return -1;
+    }
+    int i = cfg_find(s, k);
+    if (i >= 0)
+        cfg[i] = cfg[--cfg_n];
+    snprintf(log_ + strlen(log_), sizeof log_ - strlen(log_), "unset %s.%s;", s, k);
+    return 0;
+}
+
+static const sm_ops ops = { f_has, f_get, f_set, f_unset };
+
+static sm_key keys[3] = { { .section = "wm", .key = "a" }, { .section = "wm", .key = "b" },
+                          { .section = "clock", .key = "c" } };
+static sm_model m;
+
+static void fresh(void)
+{
+    cfg_n = 0;
+    log_[0] = '\0';
+    fail_on = -1;
+    calls = 0;
+    cfg_put("wm", "a", "1");
+    cfg_put("wm", "b", "2");
+    sm_init(&m, &ops, keys, 3);
+    assert(sm_load(&m, NULL) == 0);
+}
+
+static void test_model(void)
+{
+    fresh();
+    assert(!sm_dirty(&m));
+    assert(strcmp(sm_get(&m, 0), "1") == 0 && sm_get(&m, 2) == NULL);
+    sm_set(&m, 0, "5");
+    assert(sm_dirty(&m) && sm_key_dirty(&m, 0));
+    sm_set(&m, 0, "1");
+    assert(!sm_dirty(&m));                       // set back: clean again
+    sm_set(&m, 2, "x");
+    assert(sm_key_dirty(&m, 2));                 // a key that wasn't set
+    sm_set(&m, 2, NULL);
+    assert(!sm_dirty(&m));
+
+    // Apply writes only the changed keys, in order, and reports the old values.
+    sm_set(&m, 2, "z");
+    sm_set(&m, 0, "7");
+    int failed = -1;
+    assert(sm_apply(&m, &failed) == 0);
+    assert(strcmp(log_, "set wm.a=7;set clock.c=z;") == 0);
+    assert(m.keys[0].written && !m.keys[1].written && m.keys[2].written);
+    assert(strcmp(m.keys[0].prev, "1") == 0 && m.keys[0].prev_set);
+    assert(!m.keys[2].prev_set);
+    assert(!sm_dirty(&m) && strcmp(sm_loaded(&m, 0), "7") == 0);
+
+    // Unsetting a key.
+    sm_set(&m, 1, NULL);
+    log_[0] = '\0';
+    assert(sm_apply(&m, &failed) == 0 && strcmp(log_, "unset wm.b;") == 0);
+    assert(sm_loaded(&m, 1) == NULL);
+
+    // A failing set stops at the key; the ones before stay written and loaded.
+    fresh();
+    sm_set(&m, 0, "8");
+    sm_set(&m, 1, "9");
+    fail_on = 1;
+    errno = 0;
+    assert(sm_apply(&m, &failed) == -1 && errno == ENOENT && failed == 1);
+    assert(strcmp(sm_loaded(&m, 0), "8") == 0 && strcmp(sm_loaded(&m, 1), "2") == 0);
+    assert(sm_key_dirty(&m, 1) && !sm_key_dirty(&m, 0));
+
+    // Revert drops the edits.
+    sm_revert(&m);
+    assert(!sm_dirty(&m) && strcmp(sm_get(&m, 1), "2") == 0);
+
+    // Restore unsets every key, also the unchanged ones, then reloads.
+    fresh();
+    assert(sm_restore(&m, NULL) == 0);
+    assert(strcmp(log_, "unset wm.a;unset wm.b;unset clock.c;") == 0);
+    assert(sm_get(&m, 0) == NULL && !sm_dirty(&m));
+    assert(sm_find(&m, "clock", "c") == 2 && sm_find(&m, "wm", "c") == -1);
+}
+
+// ---- Themes --------------------------------------------------------------------------------
+
+static void test_valid(void)
+{
+    assert(st_valid(ST_COLOR, "0") && st_valid(ST_COLOR, "15"));
+    assert(!st_valid(ST_COLOR, "16") && !st_valid(ST_COLOR, "-1") && !st_valid(ST_COLOR, "x"));
+    assert(!st_valid(ST_COLOR, "") && !st_valid(ST_COLOR, "none") && !st_valid(ST_COLOR, "07"));
+    assert(st_valid(ST_COLOR_NONE, "none") && st_valid(ST_COLOR_NONE, "9"));
+    assert(st_valid(ST_FONT, "4") && !st_valid(ST_FONT, "5"));
+}
+
+static int key_index(const char *section, const char *key)
+{
+    for (int i = 0; i < ST_NKEYS; i++)
+        if (!strcmp(st_keys[i].section, section) && !strcmp(st_keys[i].key, key))
+            return i;
+    return -1;
+}
+
+static void test_parse(void)
+{
+    st_theme t;
+    st_parse("# a theme\r\n; more\r\n\r\n[wm]\r\nbar = 7\r\nbar_text=  3  \r\n"
+             "desktop = 5\r\nclock_format = %H\r\nbevel = none\r\nshadow = 16\r\nfoo = 1\r\n"
+             "no equals here\r\n[ui]\r\nface = 4\r\n[other]\r\nbar = 9\r\n[wm]\r\nfont = 2",
+             &t);
+    assert(t.has[key_index("wm", "bar")] && !strcmp(t.val[key_index("wm", "bar")], "7"));
+    assert(!strcmp(t.val[key_index("wm", "bar_text")], "3"));
+    assert(!strcmp(t.val[key_index("wm", "bevel")], "none"));
+    assert(!t.has[key_index("wm", "shadow")] && t.bad == 1);      // a bad value: that key only
+    assert(t.ignored == 3);                                        // desktop, clock_format, foo
+    assert(!strcmp(t.val[key_index("ui", "face")], "4"));
+    assert(!t.has[key_index("ui", "text")]);                       // a missing key stays
+    assert(!strcmp(t.val[key_index("wm", "font")], "2"));          // the last line has no \n
+    assert(!t.has[key_index("wm", "menu")]);
+
+    st_parse("", &t);
+    for (int i = 0; i < ST_NKEYS; i++)
+        assert(!t.has[i]);
+    st_parse("bar = 3\n[ui]\nbar = 3\n", &t);                      // outside [wm]; not a [ui] key
+    assert(!t.has[0] && t.ignored == 1);
+}
+
+static void test_matches(void)
+{
+    st_theme t;
+    st_parse("[wm]\nbar = 7\nbevel = none\n", &t);
+    const char *vals[ST_NKEYS] = { 0 };
+    vals[key_index("wm", "bar")] = "7";
+    vals[key_index("wm", "bevel")] = "none";
+    assert(st_matches(&t, vals));
+    vals[key_index("wm", "bar")] = "8";
+    assert(!st_matches(&t, vals));
+    vals[key_index("wm", "bar")] = NULL;
+    assert(!st_matches(&t, vals));
+    st_parse("", &t);
+    assert(!st_matches(&t, vals));                                 // names nothing: matches nothing
+}
+
+static void test_names(void)
+{
+    char n[ST_NAME_MAX];
+    assert(st_name("classic.conf", n, sizeof n) && !strcmp(n, "Classic"));
+    assert(st_name("high-contrast.conf", n, sizeof n) && !strcmp(n, "High-contrast"));
+    assert(!st_name("notes.txt", n, sizeof n) && !st_name(".conf", n, sizeof n));
+    assert(!st_name("conf", n, sizeof n));
+
+    st_list l = { .n = 0 };
+    assert(st_list_add(&l, "/sys/etc/themes", "dark.conf"));
+    assert(st_list_add(&l, "/sys/etc/themes", "classic.conf"));
+    assert(!st_list_add(&l, "/sys/etc/themes", "README"));
+    assert(st_list_add(&l, "/sd/etc/themes", "dark.conf"));        // replaces
+    assert(st_list_add(&l, "/sd/etc/themes", "amber.conf"));
+    st_list_sort(&l);
+    assert(l.n == 3 && !strcmp(l.e[0].name, "Amber") && !strcmp(l.e[1].name, "Classic")
+           && !strcmp(l.e[2].name, "Dark") && !strcmp(l.e[2].path, "/sd/etc/themes/dark.conf"));
+}
+
+static char *slurp(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    assert(f != NULL);
+    char *buf = calloc(1, 8192);
+    fread(buf, 1, 8191, f);
+    fclose(f);
+    return buf;
+}
+
+// The value of [section] key in INI text, or NULL.
+static const char *ini_get(const char *text, const char *section, const char *key, char *out)
+{
+    char cur[32] = "";
+    while (*text) {
+        char line[200];
+        size_t n = strcspn(text, "\n");
+        snprintf(line, sizeof line, "%.*s", (int)n, text);
+        text += n + (text[n] == '\n');
+        if (line[0] == '[') {
+            snprintf(cur, sizeof cur, "%s", line + 1);
+            cur[strcspn(cur, "]")] = '\0';
+        } else if (line[0] != '#' && strcmp(cur, section) == 0) {
+            char k[40], v[100];
+            if (sscanf(line, "%39[^ =] = %99[^\n]", k, v) == 2 && !strcmp(k, key)) {
+                snprintf(out, 100, "%s", v);
+                return out;
+            }
+        }
+    }
+    return NULL;
+}
+
+static void test_builtin_themes(void)
+{
+    char *system = slurp("../programs/etc/system.conf");
+    char *classic = slurp("../programs/etc/themes/classic.conf");
+    st_theme t;
+    st_parse(classic, &t);
+    assert(t.bad == 0 && t.ignored == 0);
+    for (int i = 0; i < ST_NKEYS; i++) {
+        char buf[100];
+        assert(t.has[i]);                                          // every key the page owns
+        const char *def = ini_get(system, st_keys[i].section, st_keys[i].key, buf);
+        assert(def != NULL && !strcmp(def, t.val[i]));             // and the same as the default
+    }
+    free(system);
+    free(classic);
+    const char *others[] = { "dark", "high-contrast" };
+    for (int k = 0; k < 2; k++) {
+        char path[80];
+        snprintf(path, sizeof path, "../programs/etc/themes/%s.conf", others[k]);
+        char *text = slurp(path);
+        st_parse(text, &t);
+        assert(t.bad == 0 && t.ignored == 0);
+        for (int i = 0; i < ST_NKEYS; i++)
+            assert(t.has[i]);
+        free(text);
+    }
+}
+
+// ---- Text helpers --------------------------------------------------------------------------
+
+static void test_offsets(void)
+{
+    int m_;
+    assert(stx_offset_parse("+00:00", &m_) && m_ == 0);
+    assert(stx_offset_parse("-03:00", &m_) && m_ == -180);
+    assert(stx_offset_parse("+05:45", &m_) && m_ == 345);
+    assert(stx_offset_parse("+14:00", &m_) && m_ == 840);
+    assert(stx_offset_parse("-12:00", &m_) && m_ == -720);
+    const char *bad[] = { "+14:30", "-12:30", "3:00", "+3:00", "+03:60", "", "+03:0a", "03:00:00",
+                          "+0300" };
+    for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        assert(!stx_offset_parse(bad[i], &m_));
+    assert(stx_offset_shift(-180, 60) == 14400);
+    assert(stx_offset_shift(345, -570) == -54900);
+    char buf[8];
+    stx_offset_format(-570, buf, sizeof buf);
+    assert(!strcmp(buf, "-09:30"));
+    stx_offset_format(345, buf, sizeof buf);
+    assert(!strcmp(buf, "+05:45"));
+    stx_offset_format(0, buf, sizeof buf);
+    assert(!strcmp(buf, "+00:00"));
+    // The list: ascending, every entry parses back, -12:00 first and +14:00 last.
+    assert(stx_offset_count == 38 && stx_offsets[0] == -720 && stx_offsets[37] == 840);
+    for (int i = 0; i < stx_offset_count; i++) {
+        stx_offset_format(stx_offsets[i], buf, sizeof buf);
+        assert(stx_offset_parse(buf, &m_) && m_ == stx_offsets[i]);
+        assert(i == 0 || stx_offsets[i] > stx_offsets[i - 1]);
+    }
+    assert(stx_offset_index(-180) >= 0 && stx_offset_index(-181) == -1);
+    assert(stx_offsets[stx_offset_index(525)] == 525);              // +08:45
+}
+
+static void test_fields(void)
+{
+    int a, b, c;
+    assert(stx_parse_date("2026-12-08", &a, &b, &c) && a == 2026 && b == 12 && c == 8);
+    assert(stx_parse_date("  2026-12-08  ", &a, &b, &c));
+    assert(stx_parse_date("2028-02-29", &a, &b, &c));
+    assert(!stx_parse_date("2027-02-29", &a, &b, &c));
+    const char *bad_d[] = { "2026-02-30", "2026-13-01", "1999-12-31", "2100-01-01", "2026-1-01",
+                            "2026/12/08", "", "2026-12-08x", "2026-00-10", "2026-12-00" };
+    for (unsigned i = 0; i < sizeof bad_d / sizeof bad_d[0]; i++)
+        assert(!stx_parse_date(bad_d[i], &a, &b, &c));
+    assert(stx_parse_time("23:59:59", &a, &b, &c) && a == 23 && b == 59 && c == 59);
+    assert(stx_parse_time(" 00:00:00 ", &a, &b, &c));
+    const char *bad_t[] = { "24:00:00", "12:60:00", "12:00", "12:00:60", "1:00:00", "" };
+    for (unsigned i = 0; i < sizeof bad_t / sizeof bad_t[0]; i++)
+        assert(!stx_parse_time(bad_t[i], &a, &b, &c));
+}
+
+static void test_names_text(void)
+{
+    assert(stx_hostname_ok("ace-of-clubs") && stx_hostname_ok("a"));
+    assert(!stx_hostname_ok("") && !stx_hostname_ok("-a") && !stx_hostname_ok("a-")
+           && !stx_hostname_ok("a b") && !stx_hostname_ok("a_b"));
+    char long33[40], long32[40];
+    memset(long33, 'a', 33);
+    long33[33] = '\0';
+    memset(long32, 'a', 32);
+    long32[32] = '\0';
+    assert(!stx_hostname_ok(long33) && stx_hostname_ok(long32));
+    assert(stx_server_ok("pool.ntp.org") && !stx_server_ok("") && !stx_server_ok("a b"));
+    assert(stx_clock_kind_of("%H:%M") == STX_CLOCK_24);
+    assert(stx_clock_kind_of("%I:%M %p") == STX_CLOCK_12);
+    assert(stx_clock_kind_of("%H:%M:%S") == STX_CLOCK_CUSTOM);
+}
+
+static void test_sizes(void)
+{
+    char b[24];
+    stx_size(0, b, sizeof b);
+    assert(!strcmp(b, "0 B"));
+    stx_size(1023, b, sizeof b);
+    assert(!strcmp(b, "1023 B"));
+    stx_size(1024, b, sizeof b);
+    assert(!strcmp(b, "1 KB"));
+    stx_size(512 * 1024, b, sizeof b);
+    assert(!strcmp(b, "512 KB"));
+    stx_size(1572864, b, sizeof b);
+    assert(!strcmp(b, "1.5 MB"));
+    stx_size((uint64_t)(29.7 * 1024 * 1024 * 1024), b, sizeof b);
+    assert(!strcmp(b, "29.7 GB"));
+
+    ace_mount_t sd = { .path = "/sd", .slot = 1, .type = "FAT32",
+                       .size = (uint64_t)(29.7 * 1024 * 1024 * 1024),
+                       .free = (uint64_t)(12.1 * 1024 * 1024 * 1024) };
+    char row[64];
+    stx_storage_row(&sd, row, sizeof row);
+    assert(!strcmp(row, "/sd  FAT32  29.7 GB, 12.1 GB free"));
+    ace_mount_t sys = { .path = "/sys", .slot = -1, .type = "ROM", .size = 1572864, .read_only = true };
+    stx_storage_row(&sys, row, sizeof row);
+    assert(!strcmp(row, "/sys  ROM  1.5 MB, read-only"));
+}
+
+static void test_ntp_text(void)
+{
+    ace_ntp_status_t st = { .state = ACE_NTP_OFF };
+    char s[64];
+    stx_ntp_text(&st, s, sizeof s);
+    assert(!strcmp(s, "NTP is off"));
+    st.state = ACE_NTP_WAITING;
+    snprintf(st.server, sizeof st.server, "pool.ntp.org");
+    stx_ntp_text(&st, s, sizeof s);
+    assert(!strcmp(s, "Waiting for pool.ntp.org"));
+    st.state = ACE_NTP_SYNCED;
+    st.last_sync = 1796731201;                                     // 2026-12-08 12:00:01
+    stx_ntp_text(&st, s, sizeof s);
+    assert(!strcmp(s, "Synced 2026-12-08 12:00:01"));
+}
+
+int main(void)
+{
+    test_model();
+    test_valid();
+    test_parse();
+    test_matches();
+    test_names();
+    test_builtin_themes();
+    test_offsets();
+    test_fields();
+    test_names_text();
+    test_sizes();
+    test_ntp_text();
+    puts("test_settings: ok");
+    return 0;
+}

@@ -1,0 +1,82 @@
+# sh
+
+The shell. `init` starts it at boot on the serial terminal.
+
+## Synopsis
+
+```
+sh
+sh -c COMMAND [NAME [ARG...]]
+```
+
+## Description
+
+`sh` reads a line, runs it, and shows the prompt again. It is a small Unix-style
+shell, written for Ace of Clubs, with a line editor.
+
+**Commands.** A command is a program name and arguments. A name with a `/` is a
+path. Otherwise `sh` looks in the current directory first, then in each
+directory of `PATH` (default `/sys`). Exit codes: 127 not found, 126 found but
+not runnable, 2 a syntax error.
+
+| Syntax | Meaning |
+|---|---|
+| `a "b c" 'd e' f\ g` | quotes and `\` keep spaces; `"..."` expands `$`, `'...'` does not |
+| `a \| b` | pipe (up to 8 commands) |
+| `< file`, `> file`, `>> file` | redirect input, output, append |
+| `a; b` | one after the other |
+| `a &` | run in the background |
+| `NAME=value` | set a variable (all variables are environment variables) |
+| `$NAME`, `${NAME}`, `$?` | a variable, the last exit code |
+| `$0`-`$9`, `${10}`, `$#`, `$@`, `$*` | parameters (with `sh -c`) |
+| `# text` | comment |
+
+A line has at most 8 pipelines of at most 8 commands, 32 words per command and
+510 bytes.
+
+**Built-in commands:** `cd [DIR]`, `pwd`, `exit [CODE]`, `shift`, `set`,
+`unset NAME...`, `jobs`, `kshell`, `alias`, `unalias`. They cannot be piped,
+redirected or backgrounded.
+
+**Aliases.** `alias NAME=TEXT` replaces the first word of a command with TEXT
+(which can hold options, pipes and `;`). `alias` alone lists them, `alias NAME`
+shows one, `unalias NAME...` and `unalias -a` remove them. Up to 32.
+
+**Prompt.** The variable `PS1` is the prompt: `\w` is the current directory, `\$`
+a `$`, `\\` a backslash. Default `\w$ `.
+
+**Keys.** Left and Right, Home and End (or Ctrl-A and Ctrl-E) move; Up and
+Down browse the history; Backspace and Delete erase; Ctrl-K erases to the end
+of the line and Ctrl-U the whole line; Tab completes names; Ctrl-L clears the
+screen. **Ctrl-C** stops the running program (and its whole pipeline); at the
+prompt it does nothing. **Ctrl-D** at an empty line ends the shell: `init`
+starts a new one.
+
+**Start file.** `$HOME/.shrc` runs before the first prompt. See
+[Configuration](../../configuration.md).
+
+## Options
+
+`-c COMMAND [NAME [ARG...]]` runs COMMAND line by line, without a prompt,
+`.shrc` or job control, with NAME as `$0` and the ARGs as `$1`...; it exits with
+the last status. This is what `system()` runs.
+
+## Examples
+
+```sh
+NAME="Ace of Clubs"; echo $NAME | tr a-z A-Z > /sd/out.txt
+count 30 &
+jobs
+alias ll='ls -l'
+```
+
+## Oddities
+
+- No `&&`, `||`, `if`, `while`, `for`, functions or globbing (`*`).
+- An unquoted variable that expands to nothing is dropped (`echo $UNSET` passes
+  no argument), but values are never split: `$X` holding spaces is one
+  argument.
+- `NAME=value` must be alone on the line (`X=1 cmd` is an error).
+- Up to 8 background jobs are tracked; a 9th runs but is not announced.
+- A killed program prints `Killed` (exit 137); a crash prints `Segmentation
+  fault` (139).

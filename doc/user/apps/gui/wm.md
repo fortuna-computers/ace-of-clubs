@@ -1,0 +1,64 @@
+# The desktop (window manager)
+
+The window manager (`wm`) draws the desktop on the monitor: the menu bar, the
+Start menu, and the windows of GUI programs. `init` starts it at boot
+(`init.session = wm`); from the shell, `wm &` starts it by hand.
+
+## What it does
+
+- **The menu bar** at the top. At the left, the Ace of Clubs card opens the
+  **Start menu**, then the menus of the focused program. At the right: the
+  **Windows** menu, the **Wi-Fi** menu and the clock.
+- **The Start menu** lists About Ace of Clubs, the programs of
+  `start.menu` ([Configuration](../../configuration.md)), **kshell**, **Quit GUI**
+  (when `wm` was not started by `init`), **Restart...** and **Turn off...**.
+- **Windows** have a frame with a title bar and three boxes: minimize,
+  maximize (restore, when maximized) and close. Drag the title bar to move a
+  window, and the edges and corners to resize it. A click focuses and raises
+  a window; keys go to the focused window.
+
+## How to use it
+
+- **Minimize** hides the window; the Windows menu brings it back (minimized
+  windows are shown in brackets).
+- **Maximize** makes the window fill the screen below the bar; it cannot be
+  moved or resized meanwhile.
+- **Alt+Tab** shows a box listing the windows, most recently used first; keep
+  Alt down and press Tab (or Down) to move down, Shift+Tab (or Up) to move up,
+  and let go of Alt to switch. Esc cancels. Alt+Shift+Tab starts at the last
+  window.
+- **Wi-Fi menu**: the status and **Configure...**, which opens the
+  [Wi-Fi window](wificonf.md).
+- **Clipboard**: text widgets support copy, cut and paste; the clipboard is
+  shared by all programs.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| Alt+Tab, Alt+Shift+Tab | the window switcher |
+| F10 | open the menus |
+| Ctrl+Alt+W | disconnect the program that owns the focused window |
+| Ctrl+Alt+Backspace | quit the window manager |
+
+## The `wm` command
+
+```
+wm [-v] [-s]      run the window manager (-v logs every message)
+wm list           the clients and windows
+wm reload         reread the theme
+wm clip           print the clipboard
+wm clip set [WORDS...]   set it (or from standard input)
+wm clip clear     empty it
+```
+
+`wm reload` and the others fail with a message when no window manager is
+running. The look comes from the `wm.*` settings: see
+[Configuration](../../configuration.md).
+
+## Oddities
+
+- A double-click on the title bar does not maximize.
+- When you leave [kshell](../../kshell.md), the windows are redrawn by their programs.
+- Occasionally the card stops sending window events after a window is moved to
+  exactly the right edge of the screen (a known problem on the card's side).

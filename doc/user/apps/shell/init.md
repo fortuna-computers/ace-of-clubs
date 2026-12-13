@@ -1,0 +1,17 @@
+# init
+
+The first program (process 1).
+
+## Synopsis
+
+`init` is started by the kernel at boot; you do not run it.
+
+## Description
+
+`init` sets the environment (`PATH=/sys`, `HOME=/sd/home`), starts `sh` on the
+serial terminal, and starts it again each time it ends (after a 5-second pause
+when it ended within 2 seconds, so a broken shell does not spin). When
+`init.session` is `wm` (the default) it also starts the window manager, `wm -s`,
+and restarts it too, but gives up after two endings in a row within 2 seconds,
+leaving the shell. `init` itself never ends and cannot be killed. If `init`
+cannot start, the computer boots into [kshell](../../kshell.md).

@@ -267,6 +267,11 @@ test:
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wificonf -I ../sdk/include \
 	    -o $(HOST_BUILD)/test_wificonf ../programs/wificonf/test/test_wificonf.c ../programs/wificonf/wificonf_text.c
 	$(HOST_BUILD)/test_wificonf
+	cc $(HOST_CFLAGS) -std=c2x -D_POSIX_C_SOURCE=200809L -I ../programs/settings -I ../sdk/include \
+	    -o $(HOST_BUILD)/test_settings ../programs/settings/test/test_settings.c \
+	    ../programs/settings/settings_model.c ../programs/settings/settings_theme.c \
+	    ../programs/settings/settings_text.c
+	$(HOST_BUILD)/test_settings
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client \
 	    -o $(HOST_BUILD)/test_wm_states ../programs/wm/test/test_wm_states.c ../programs/wm/wm_states.c
 	$(HOST_BUILD)/test_wm_states

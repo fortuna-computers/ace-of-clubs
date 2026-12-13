@@ -7,7 +7,8 @@
 #
 # Options: --model <name> (default: the CLI's default model).
 # Items use /dev's syntax, one shell argument each. The report is .claude/QUEUE_REPORT.md,
-# the raw session output .claude/queue-logs/.
+# the raw session output .claude/queue-logs/. Each session has Remote Control on, named
+# "queue <n>: <item>", so it shows in the Claude app.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
@@ -70,10 +71,11 @@ n=0
 for item in "$@"; do
     n=$((n + 1))
     out="$LOGS/$n.json"
+    rc=(--remote-control "queue $n: $item")   # follow it from the phone (claude.ai/code)
     log "item $n: $item"
     head_before=$(git rev-parse HEAD)
     claude -p "/dev --unattended $(printf '%q' "$item")" "${MODEL_ARGS[@]}" \
-        --permission-mode auto --output-format json > "$out" 2>>"$LOGS/driver.log"
+        "${rc[@]}" --permission-mode auto --output-format json > "$out" 2>>"$LOGS/driver.log"
     errors=0
     while :; do
         read -r kind sid wait < <(classify "$out")
@@ -94,9 +96,9 @@ for item in "$@"; do
         esac
         if [ "$sid" = "-" ]; then          # nothing to resume: start the item over
             claude -p "/dev --unattended $(printf '%q' "$item")" "${MODEL_ARGS[@]}" \
-                --permission-mode auto --output-format json > "$out" 2>>"$LOGS/driver.log"
+                "${rc[@]}" --permission-mode auto --output-format json > "$out" 2>>"$LOGS/driver.log"
         else
-            claude -p --resume "$sid" "${MODEL_ARGS[@]}" --permission-mode auto --output-format json \
+            claude -p --resume "$sid" "${MODEL_ARGS[@]}" "${rc[@]}" --permission-mode auto --output-format json \
                 "The session was interrupted (usage limit or error). Continue the item where you stopped." \
                 > "$out" 2>>"$LOGS/driver.log"
         fi

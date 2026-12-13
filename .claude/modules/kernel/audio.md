@@ -9,7 +9,7 @@ Part of the kernel (roadmap section 11). Sound out of the I2S audio kit: the bee
 | PCM5102 DAC (headphones, own 3.5 mm jack) | GND, 3V3, BCK, DIN, LRCK, XSMT | BCK GPIO 40, LRCK GPIO 41, DIN GPIO 42. No SCK pin: runs on its internal clock. XSMT tied to 3V3 (always unmuted). |
 | NS4168 amplifier (small speaker), 3V3 only | GND, 3V3, LRCLK, BCLK, DIN, CTRL | Same I2S lines as the DAC. CTRL on GPIO 2: high = amp on, low = speaker muted. |
 | BEEP line | ESP32 GPIO 38 <- Pico GPIO 11 | Active high, internal pull-down on the ESP32. |
-| Volume knob (proposal) | rotary encoder on two GPIOs, click = mute | Not wired; GPIOs not picked. |
+| Volume knob (future) | rotary encoder on two GPIOs, click = mute | Not on this board; a later board version (11.5). |
 
 Both modules are I2S receivers on one bus, so they play at the same time. No Bluetooth audio: the ESP32-S3 has only Bluetooth Low Energy, and ordinary headphones need classic Bluetooth (A2DP).
 
@@ -31,11 +31,11 @@ Both modules are I2S receivers on one bus, so they play at the same time. No Blu
 - **2026-12-13, Stolen channels.** A channel is a handle with a generation number. When it is stolen the old handle becomes invalid and the owner's next call on it returns an error; no event is sent. Why: no event plumbing; a stale handle can't touch the new owner's note.
 - **2026-12-13, PCM streams.** Up to 2 at once (e.g. a music player in the background). Input rates 11, 22, 44.1 and 48 kHz, converted to 44.1 kHz by linear interpolation; mono or stereo, 8 or 16 bits.
 - **2026-12-13, MP3 stays out of the kernel.** Decoding is a library the program links (e.g. minimp3, about 20-30 KB); the kernel only takes PCM. Why: only programs that play MP3 pay for it.
-- **2026-12-13, Master volume only.** One software volume, also stepped by the encoder; no per-channel or per-stream volume. Why: the encoder sends only steps, so knob and software never disagree; the ADSR envelope already sets how loud each note is.
+- **2026-12-13, Master volume only.** One software volume (a future encoder would only step it); no per-channel or per-stream volume. Why: the encoder sends only steps, so knob and software never disagree; the ADSR envelope already sets how loud each note is.
 
 ## Open questions
 
 - [ ] Exact API names and calls (the 11.3 plan).
 - [ ] Move XSMT to a free GPIO so the OS can mute the headphones and avoid pops?
 - [ ] Add a headphone-detect switch later?
-- [ ] Rotary encoder: which two GPIOs plus the click (free: 1, 39, 47, maybe 15/16; task 11.5).
+- [ ] Rotary encoder (future, 11.5): which two GPIOs plus the click (free today: 1, 39, 47, maybe 15/16).

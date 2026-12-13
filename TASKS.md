@@ -114,7 +114,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;11.3d Master volume: API and a `volume` command. |  |  |
 | &nbsp;&nbsp;&nbsp;11.4a `play file.wav` (MP3 later, own task: minimp3 is a new dependency). |  |  |
 | &nbsp;&nbsp;&nbsp;11.4b Small synth/tracker demo. |  |  |
-| 11.5 Rotary encoder for volume (click = mute) → needs free GPIOs (see `audio.md` Open questions). |  |  |
+| 11.5 Later: rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. |  |  |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. |  |  |
 | 11.7 Maybe: headphone-detect switch. |  |  |
 

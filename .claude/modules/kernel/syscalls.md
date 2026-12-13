@@ -32,43 +32,7 @@ The ABI is everything a program built with the SDK (`sdk/`) relies on: the symbo
 
 ## What v1 contains
 
-| Area | Header | What | Notes |
-|------|--------|------|-------|
-| C library | `<stdio.h>`, `<stdlib.h>`, `<string.h>`, `<ctype.h>`, `<math.h>`, `<time.h>`, `<setjmp.h>`, `<locale.h>`, `<wchar.h>`, `<wctype.h>` | Common stdio, stdlib, string, ctype, math, time; a few wide-char calls (for musl's regex) | Plus newlib internals the macros expand to: `__errno`, `__getreent` (the process's own `stdin`/`stdout`/`stderr`), `_ctype_`. `environ` is the process's own. |
-| Memory | `<stdlib.h>`, `<ace.h>` | `malloc` family in PSRAM; `ace_malloc_fast` in internal RAM | [memory](memory.md) |
-| Files | `<fcntl.h>`, `<unistd.h>`, `<sys/stat.h>`, `<dirent.h>` | File descriptors, `*at` calls, directories, `stat`, `ftruncate`, `fcntl` (`F_DUPFD`, `F_GETFD`/`F_SETFD`, `F_GETFL`/`F_SETFL`), `dup`, `dup2` | FAT has no links, devices or permissions: see below. [files](files.md) |
-| Terminal | `<termios.h>`, `<sys/ioctl.h>`, `<pty.h>`, `<ace/tty.h>` | `tcgetattr`/`tcsetattr`, `tcgetpgrp`/`tcsetpgrp`, `openpty`, `ioctl` (`TIOCGWINSZ`, `TIOCSWINSZ` on a pty; `FIONBIO`, `FIONREAD` on sockets), `ace_tty_is_shown` | [terminal](terminal.md) |
-| Processes | `<spawn.h>`, `<sys/wait.h>`, `<signal.h>`, `<stdlib.h>`, `<ace/proc.h>` | `posix_spawn` subset, `waitpid`, `getpid`, `exit`, `abort`, `system`, `kill`, `ace_proc_list`, `ace_reboot`, `ace_halt` | [processes](processes.md) |
-| Time | `<time.h>`, `<unistd.h>` | `time`, `clock_gettime`, `clock_settime` (also sets the DS1307), `clock` (the process's CPU time), `sleep`, `usleep`, `nanosleep` (killable; `*remaining` always 0), `gettimeofday` | [clock](clock.md) |
-| Threads | `<pthread.h>`, `<sched.h>`, `<threads.h>` | pthreads subset (threads, attributes for stack size and detach state, mutexes, condition variables, `pthread_once`, keys), `sched_yield`; all of C11 `<threads.h>` | Calls return an errno value. 8 per process, 64 in all. Cancellation, thread signals, scheduling and `setstack` fail with ENOTSUP; no `thread_local`. [processes](processes.md) |
-| Message queues | `<mqueue.h>` | `mq_open`, `mq_close`, `mq_unlink`, `mq_send`, `mq_receive`, `mq_timedsend`, `mq_timedreceive`, `mq_getattr`, `mq_setattr`, `mq_notify` | `mqd_t` is an fd (`read`/`write` are one message); freed on its last close; priority 0 only; `mq_notify` ENOSYS. [ipc](ipc.md) |
-| Waiting on fds | `<poll.h>`, `<sys/poll.h>`, `<sys/select.h>` | `poll`, `select` | Pipes, terminals, queues and sockets wait; other kinds are always ready; at most 64 entries per `poll`, `FD_SETSIZE` 64. [open files](files.md) |
-| Sockets | `<sys/socket.h>`, `<netinet/in.h>`, `<netinet/tcp.h>`, `<arpa/inet.h>`, `<netdb.h>` | `gethostname` (the `wifi.hostname` setting, or `ace-of-clubs`), `socket`, `bind`, `listen`, `accept`, `connect`, `shutdown`, `send`, `recv`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`, `getsockopt`, `setsockopt`, `getsockname`, `getpeername`; `getaddrinfo`, `freeaddrinfo`, `gai_strerror`, `getnameinfo`, `gethostbyname`; `inet_pton`, `inet_ntop`, `inet_addr`, `inet_aton`, `inet_ntoa` | lwIP's structs and numbers (`net_abi.h`); a socket is an fd; IPv4, IPv6, raw; 16 in the system; no SIGPIPE; `getnameinfo` numeric only; no `socketpair`, `gethostbyaddr`, `h_errno`. [networking](networking.md) |
-| Modules | `<dlfcn.h>` | `dlopen`, `dlsym`, `dlclose`, `dlerror` | Functions only; one copy per process. [loader](loader.md) |
-| Monitor | `<ace.h>` | `ace_kshell` | Hands the terminal to kshell. |
-| SD card | `<ace/fs.h>`, `<ace/sd.h>` | `ace_fs_mounts`, `_mount`, `_eject`, `_format`, `_partitions`, `_open_files`; `ace_sd_present`, `_info`, `_read`, `_write` | Machine-wide; raw writes refused (EBUSY) while mounted. [filesystem](filesystem.md), [drivers](drivers.md) |
-| Settings | `<ace/config.h>` | `ace_config_has`, `_get`, `_set`, `_unset`, `_entry` | `/sys/etc` under `/sd/etc`; writes go to `/sd/etc/system.conf`. [config](config.md) |
-| I2C bus | `<ace/i2c.h>` | `ace_i2c_transfer`, `ace_i2c_scan` | Machine-wide; the kernel's devices (0x68, the clock) EACCES. [drivers](drivers.md) |
-| Wi-Fi | `<ace/wifi.h>` | `ace_wifi_connect`, `_on`, `_off`, `_forget`, `_scan`, `_status` | Machine-wide; connect returns at once (poll status); on/off save `wifi.enabled`. [networking](networking.md) |
-| NTP | `<ace/ntp.h>` | `ace_ntp_sync` (returns at once), `ace_ntp_status` | Machine-wide; settings `clock.utc_offset`, `ntp.*`. [clock](clock.md) |
-| TLS | `<ace/tls.h>` | `ace_tls_start(fd, opts, err, errlen)` upgrades a connected TCP socket in place, `ace_tls_info` | Client only; the session belongs to the socket fd. 8 in the system (ENFILE); EALREADY for an fd already TLS (seen only while a slot is free). `FIONREAD` on a TLS fd still counts raw bytes. A non-blocking write that gets EAGAIN must be retried with the same bytes. [networking](networking.md) |
-| Graphics card | `<ace/gpu.h>` | `ace_gpu_terminal_mode` | Drawing waits for 9.0.1 (planned). |
-| Helpers | `<ace/utf8.h>`, `<ace/path.h>` | `ace_utf8_reset`, `_feed`, `_last_start`; `ace_path_resolve` | The kernel's own copies, mapped straight in. |
-
-### Calls that do less than the standard allows
-
-Each fails or does nothing in a way the standard permits; the `symbols.txt` line or the header says which.
-
-- `signal`: ENOSYS (no handlers). `kill(pid, sig)` ends its target with exit code 128 + sig; its limits are in OPEN_QUESTIONS ("`kill()` limits").
-- A process the kernel ends gets 128 + the matching signal as its exit code, reported by `waitpid` as a normal exit (`WIFSIGNALED` is never true): 130 Ctrl-C, 132 illegal instruction, 134 `abort` or a bad `free`, 135 bus error (a load the memory can't serve, e.g. a byte from ROM code), 136 integer divide by zero, 137 `kill`, 139 bad address, 141 broken pipe. The CPU faults (132, 135, 136, 139) are task 6.1; see [processes](processes.md).
-- `setlocale`: only `"C"`. `tmpnam`: NULL. `tmpfile`: a memory file of up to 1 MB.
-- `umask` always 022; `chmod`, `chown`, `lchown` succeed and do nothing; `symlink`, `mknod` fail with EPERM; `utimensat` sets only the modification time.
-- `getpwuid`, `getgrgid`, `getpwnam`, `getgrnam`: NULL (one user, no names; `ls` prints numbers).
-- `sysconf`: `_SC_ARG_MAX`, `_SC_OPEN_MAX`; others EINVAL. `fmemopen`: `"r"`/`"rb"` only.
-- `posix_spawn`: file actions dup2 and close only; the only attribute flag is `POSIX_SPAWN_SETPGROUP`.
-- `fcntl`: `FD_CLOEXEC` is accepted and not kept (`F_GETFD` gives 0: no exec); `O_NONBLOCK` is kept only by queues and sockets; other kinds' `F_GETFL` says `O_RDWR`. `dup2` onto an fd under a stdio stream moves the stream with it (`dup2(s, 1)` sends `printf` to `s`); `dup` and `F_DUPFD` don't.
-- Sockets: a send to a closed connection fails (EPIPE, ECONNRESET or ENOTCONN) and never ends the process; `getaddrinfo` takes port numbers only and gives one family per name; `IP_PKTINFO` is off in lwIP.
-- Threads: `pthread_attr_getstacksize` gives 0 until set (meaning main's size); condition variables use only `CLOCK_REALTIME`; `thrd_sleep` never reports an interruption (a kill ends the process).
+Every header and call, with what each does less than the standard allows, is in `doc/developer/` (`posix/README.md`: the POSIX and C headers, each with "Not supported" and "Different from POSIX"; `ace/README.md`: the `<ace/...>` headers; `getting-started-sdk.md`: exit codes). `sdk/symbols.txt` is the list itself. Not repeated here.
 
 ## Not in v1
 
@@ -79,7 +43,7 @@ Waiting for a task or a program that needs it: graphics drawing and key events (
 1. Add the line to `sdk/symbols.txt` in its area, with a comment if it does less than the standard allows.
 2. A standard call: the kernel's version if it touches files, paths, memory or the process; newlib's if it is pure. A system call: an `ace_` wrapper in `proc_ace.c` with an ABI type if it returns a struct, declared in its `<ace/AREA.h>` with its errors.
 3. Once v1 is frozen: raise `ACE_API_VERSION`.
-4. Update this page's table if a new area or header appears.
+4. Update the `doc/developer/` page of the header (a new header gets a new page).
 
 ## Decisions
 

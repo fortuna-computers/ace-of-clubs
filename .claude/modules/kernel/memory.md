@@ -2,10 +2,7 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-- Internal RAM (\~512 KB, fast) holds the OS, drivers and task stacks. The 8 MB PSRAM holds programs and their data.
-- malloc and free go through the OS API, so each allocation belongs to a process.
-- Programs also get a fast allocator for internal RAM. It returns an error when that RAM runs out; the program decides whether to fall back to malloc.
-- Protection: the S3 cannot isolate processes. The OS trusts programs: a stray write into the kernel's or another process's memory goes unnoticed. What the kernel does catch is a CPU fault in a program (bad pointer, illegal instruction, divide by zero): it ends only that process (task 6.1, [processes](processes.md), "Crash isolation"). A stack overflow still halts the chip. Stack guards and heap checks may be added later.
+What lives where, per-process blocks, the fast allocator, stacks and protection, as users and programs see them: `doc/internals/memory.md`, `doc/internals/modules/kernel-mem.md`, `ace_malloc_fast` in `doc/developer/ace/ace.md`. Stack guards and heap checks may be added later.
 
 Related: [processes](processes.md).
 

@@ -42,6 +42,11 @@ Make this session a PLAN session: designing the solution, organizing the tasks, 
   - The `TASKS.md` row gets the split, the plan names and the Effort, not the decisions again.
   - `STATUS.md` gets nothing per plan: planned tasks are found through `TASKS.md`'s annotations.
   - `OPEN_QUESTIONS.md` gets only the provisional picks, not the plan's Open section copied.
+- Start from `doc/`: the current behavior of what the task touches (the program's page, the
+  header's page, the internals page) is there; `.claude/modules/` adds the why and the Code
+  map. List in the plan the `doc/` pages the task adds or changes (DEVELOP updates them).
+- Write each fact once, part two: behavior, interfaces, limits and errors go in `doc/`
+  (written by DEVELOP), never repeated in `.claude/`; module files point to the page.
 - Read narrowly: for a widget, read "Adding a widget" in `modules/apps/ui.md` instead of the
   build files; for the graphics card, grep `~/prj/fortuna-graphics-card/doc/` (`protocol.md`)
   instead of listing the repo.

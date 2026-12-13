@@ -2,10 +2,7 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-- FreeRTOS only has tasks, so the OS adds processes: a process table where each process owns its resources (files, memory, windows, sockets) and one or more threads.
-- Each thread is a FreeRTOS task. Ending a thread stops only that task.
-- Programs are ELF files loaded by Espressif's elf\_loader. They are standard C: main() gets argc/argv and returns an exit code.
-- When a process ends, the OS stops its threads and frees everything it held, as Linux does (see Threads below).
+A process table on top of FreeRTOS tasks: each process owns its resources and one or more threads (each a task). As users and programs see it (spawn, wait, kill, groups, threads, crashes, exit codes): `doc/internals/processes.md`, `doc/developer/posix/spawn.md`, `pthread.md`, `threads.md`, `doc/developer/getting-started-sdk.md`; the header: `doc/internals/modules/kernel-proc.md`.
 
 Related: [memory](memory.md) (per-process allocations), [syscalls](syscalls.md) (symbol resolution at load time).
 

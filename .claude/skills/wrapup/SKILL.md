@@ -13,7 +13,7 @@ Run in a fresh session after a task's code commit. Arguments (optional): a commi
    - `TASKS.md`: when a task is implemented, delete its row from Part 1 and add it to Part 2 (done) under the same section heading, automatically and without asking; when a section has no open rows left, remove its whole table from Part 1. Never renumber tasks.
    - Decisions: one entry per decision from the commit message (what and why, 1–2 lines), in the `## Decisions` section of the module's file, or in `.claude/DECISIONS.md` if it is cross-cutting (workflow, repository, build, hardware-wide).
    - `.claude/OPEN_QUESTIONS.md`: add the new ones (question, provisional choice, where in code); remove those the commits settled.
-   - `.claude/modules/**/<module>.md`: for each module whose interface or design changed.
+   - `.claude/modules/**/<module>.md`: for each module whose design changed: the why and the Code map only. Behavior, interfaces, limits and errors are in `doc/` (DEVELOP's): link the page, don't copy it.
    - `.claude/COVERAGE.md`: if `test/board/` changed, or a hand check (its "Checks by hand" section) was added or done.
    - `.claude/design.md`: only if the module list or overall picture changed.
    - Never write `doc/`: DEVELOP keeps it in sync. If a commit left a `doc/` page out of date, add it to STATUS's "Next".

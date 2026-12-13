@@ -76,7 +76,7 @@ What a widget task touches, so plans and developers don't have to search the bui
 
 ## Public API
 
-`sdk/ui/ui.h` is the reference; it is not copied here. Shape: windows are root widgets; typed functions and callbacks outside (`ui_button_new`, `ui_on(w, UI_CLICKED, cb, user)`), a message proc inside each widget kind, so custom widgets are procs too. Errors: NULL or -1 with errno, logged on stderr, never silent. Programs and widgets use built-in fonts 0-4 only.
+`sdk/ui/ui.h` is the reference, documented for programmers in `doc/developer/gui/ui.md`, `widgets.md`, `ui-widgets.md`, `ui-term.md`; it is not copied here. Shape: windows are root widgets; typed functions and callbacks outside (`ui_button_new`, `ui_on(w, UI_CLICKED, cb, user)`), a message proc inside each widget kind, so custom widgets are procs too. Errors: NULL or -1 with errno, logged on stderr, never silent. Programs and widgets use built-in fonts 0-4 only.
 
 ## Message flow
 

@@ -8,25 +8,7 @@ Built-in application: `sh`, in `/sys` (`programs/sh/`). See [design.md](../../de
 
 ## Usage
 
-    /> /sys/sh
-    /$ NAME="Ace of Clubs"; hello $NAME | upper > /sd/out.txt
-    /$ count 30 &
-    [5]
-
-| Syntax | |
-|--------|--|
-| `prog "a b" 'c d' e\ f` | quotes and `\` keep spaces; `"..."` expands `$`, `'...'` doesn't |
-| `a \| b`, `< in`, `> out`, `>> log` | pipes (up to 8 commands) and redirections |
-| `prog &`, `a; b` | background; one after another |
-| `NAME=value`, `$NAME`, `${NAME}`, `$?` | variables (all in the environment); last exit code |
-| `alias [NAME[=TEXT]...]`, `unalias NAME...` / `unalias -a` | aliases (see below) |
-| `cd [DIR]`, `pwd`, `set`, `unset NAME...`, `jobs`, `exit [CODE]`, `kshell` (`ace_kshell()`: kshell takes the terminal; its `exit` comes back) | built-ins (can't be piped, redirected or backgrounded) |
-
-Ctrl-C stops the foreground pipeline; at the prompt it does nothing. `exit` or Ctrl-D ends it, and init starts a new one. `PS1` is the prompt (`\w` current directory, `\$`, `\\`; default `\w$ `).
-
-**Aliases** (`sh_alias.c`, host-tested in `test/test_alias.c`): before a line is parsed, the first word of each command (line start, after `|`, `;`, `&`) that is an unquoted alias name is replaced by the alias's text, which is expanded again; an alias being expanded is not expanded inside itself (`alias ls='ls -l'`). Names: letters, digits, `_ . -`; 32 aliases; kept only in the shell. `alias` prints them as `alias NAME='TEXT'`.
-
-**Start file**: an interactive sh runs `$HOME/.shrc` (init sets `HOME=/sd/home`) line by line before the first prompt. It must never lock the user out (init restarts a sh that exits, so an ending `.shrc` would loop): errors are reported as `sh: FILE:LINE: ...` and the next line runs; a Ctrl-C'd command (exit 130) or `exit` skips the rest of the file; a missing file or `$HOME` is silent.
+Syntax, built-ins, aliases, `.shrc`, `PS1`, `sh -c`, lookup and exit codes: `doc/user/apps/shell/sh.md` (and `.shrc` in `doc/user/configuration.md`). Aliases are `sh_alias.c`, host-tested in `test/test_alias.c`.
 
 ## Structure
 

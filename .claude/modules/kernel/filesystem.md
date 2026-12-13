@@ -2,9 +2,7 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-- Unix-style paths on ESP-IDF's VFS: every top-level name is a mount point, and `/` is a read-only directory listing them. The SD card's first FAT partition is `/sd`, further FAT partitions `/sd2`, `/sd3`... (partition-table order, non-FAT slots skipped); a card with no partition table is one volume, `/sd`. The built-in applications live in a read-only ROM disk at `/sys`, built into the firmware (see below). Example: `/sd/games/tetris`. Each process has its own current directory, inherited from the process that started it (the VFS has none: the kernel resolves relative paths before calling it; see [files](files.md)).
-- FAT through FatFs, which ESP-IDF includes and connects to the VFS.
-- Programs use the standard C file functions (fopen, fwrite…), exported by the OS so file access goes through the Ace of Clubs API.
+Unix-style mount points on ESP-IDF's VFS (`/`, `/sys`, `/sd`, `/sd2`..., `/mq`), FAT through FatFs. As users and programs see it: `doc/user/files.md`, `doc/internals/filesystems.md`, `doc/developer/ace/ace-fs.md`; the header: `doc/internals/modules/kernel-fs.md`.
 
 Related: [drivers](drivers.md) (SD card), [syscalls](syscalls.md), [kshell](kshell.md) (file commands).
 

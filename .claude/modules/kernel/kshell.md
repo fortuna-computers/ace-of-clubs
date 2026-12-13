@@ -2,9 +2,7 @@
 
 Part of the kernel. See [design.md](../../design.md) for the overview.
 
-- kshell is built into the kernel: a monitor that freezes the computer while it runs.
-- It talks to the serial terminal (UART0) itself, without the [terminal](terminal.md) layer, so it keeps working when the shell or the TTY have failed.
-- The computer boots to `sh` (through `init`); kshell is entered on demand (BOOT button, sh's `kshell`, `ace_kshell()`), and its `exit` lets everything go on.
+A monitor built into the kernel that freezes the computer while it runs and talks to UART0 itself, without the terminal layer. What it is and its commands, for users: `doc/user/kshell.md`; the header: `doc/internals/modules/kernel-kshell.md`.
 
 Related: [shell](../apps/shell.md) (the full shell that follows kshell).
 
@@ -47,36 +45,14 @@ kshell is an emergency shell, a kernel debugger and a home for temporary feature
 
 ### Commands
 
+The commands and their use are in `doc/user/kshell.md`; the rows below keep what it leaves out.
+
 | Command | What it does |
 | --- | --- |
-| `ram ADDR` | hex dump of 256 bytes (16 lines of 16) from ADDR |
-| `ram START..END` | hex dump from START to END, both included |
-| `wram ADDR BYTE...` | write the bytes from ADDR on; silent on success |
-| `mmap` | memory map: the chip's regions and what the MMU maps now |
-| `heap` | per heap (internal, PSRAM, DMA): total, free, largest free block, minimum ever free, in KB; then the bytes all programs hold (sum of `proc_list`) |
-| `sd` | start the SD card and show its info (type, size, name, serial, date, bus clock) |
-| `sdr SECTOR` | hex dump of one 512-byte SD card sector; the address column is the offset in the sector |
-| `ls [PATH]` | list a directory: date, size or `<DIR>`, name; `ls /` lists the mount points |
-| `cat FILE` | print a file as it is |
-| `catb FILE` | hex dump of a file (same layout as `ram`; the address column is the offset in the file) |
-| `cd [DIR]` / `pwd` | change / show kshell's current directory; `cd` alone goes to `/` |
-| `mkdir DIR` | make a directory |
-| `rm FILE` | delete a file; a directory is refused (`use rmdir`) |
 | `cp FILE NEWFILE` | copy one file, across volumes too. NEWFILE is the full target name (a directory is refused, no `-r`); an existing file asks `Replace ...? (y/N)`. The same file (names equal ignoring ASCII case, as FAT does) is refused. A failed copy removes the partial target |
 | `mv PATH NEWPATH` | `rename()` a file or directory on one volume; same target rules as `cp`. FAT's rename never replaces, so after a yes the old target is removed only once rename says EEXIST. A case-only rename (`a.txt` → `A.txt`) asks nothing. Across volumes: "use cp, then rm" |
 | `rmdir DIR` | delete an empty directory; a non-empty one gives `directory not empty` (checked first: FatFs would say "permission denied") |
-| `write FILE` | create or replace FILE, then read lines (echo, Backspace) until an empty line; each line is written with `\n`. For testing writes |
-| `mount` | mount the SD card if it isn't, then list the mounts (path, slot, type, size, free, mode) |
-| `eject [-f]` | unmount the SD card; with files open it refuses and says how many, `-f` closes them first. The current directory falls back to `/` if it was on the card |
-| `part` | the SD card's partition table: slot, type byte, start, sectors, size, and where it is mounted or why not |
-| `format` | show the card, ask `Erase card? (y/N)` (`y`/`yes` only), then one FAT32 partition over the card, and mount it |
-| `ps` | the process table: pid, parent, state (`to kill` after `kill`), threads, PSRAM and RAM bytes, name |
-| `kill PID` | stop a running process (exit 137) when kshell exits; until then `ps` shows it as `to kill`. PID in decimal, as `ps` shows it |
 | `tasks` | every FreeRTOS task, sorted by name: state, priority, core (or `any`), stack high-water mark (bytes free), CPU % of one core since boot. Needs `CONFIG_FREERTOS_USE_TRACE_FACILITY` and `CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS` (64-bit counter, so it doesn't wrap after 71 min) |
-| `gpu [send BYTE...\|demo\|resync\|clock KHZ]` | the graphics card link: state, raw bytes, test picture, resync, SPI clock (see [drivers](drivers.md)) |
-| `date` | show the date and time (or `The clock is not set.`) |
-| `date YYYY-MM-DD HH:MM[:SS]` | set both clocks through `clock_set()` (see [clock](clock.md)); years 2000..2099, checked by `kshell_parse_datetime` |
-| `edit FILE` | the full-screen editor (below) |
 | `help [NAME]` | list the sections and their command names (`(none)` for an empty one, like `test` now); `help SECTION` shows the usage line of each command in it, `help COMMAND` just that one |
 
 - Addresses are raw CPU addresses. Numbers are always hex; `0x` is optional.

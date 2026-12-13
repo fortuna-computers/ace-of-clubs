@@ -6,16 +6,7 @@ This file holds the overall ideas and the module index. Each module's details an
 
 ## Hardware
 
-| Component | Role | Connection |
-| --- | --- | --- |
-| ESP32-S3-DevKit N16R8 | Main CPU: 16 MB flash, 8 MB PSRAM, Wi-Fi | — |
-| Fortuna Graphics Card | Video (VGA), keyboard and mouse | SPI |
-| SD card | Storage (FAT) | SPI (for now) |
-| Audio: PCM5102 DAC + NS4168 amp | 3.5 mm headphone jack and speaker | I2S |
-| Real-time clock (DS1307) | Keeps time while off (coin cell) | I2C |
-| External I/O port | Connecting other devices | Not decided; I2C and/or SPI |
-
-The Fortuna Graphics Card is a separate project (Raspberry Pi Pico 2). See [drivers](modules/kernel/drivers.md).
+The parts, the block diagram and the pinout are in `doc/internals/hardware.md`; the graphics card in `doc/internals/graphics-card.md`. Not decided yet: the external I/O port (I2C and/or SPI). Audio (PCM5102 DAC + NS4168 amp, I2S) is wired but has no driver.
 
 ## Architecture
 

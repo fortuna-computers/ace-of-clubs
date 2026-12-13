@@ -28,6 +28,9 @@ file (a leaf of the tree).
 - Every folder has a `README.md`: a short introduction and an **ordered list of links**
   to its children (pages and subfolders). The order of that list is the order shown in
   the Help app's tree, and GitHub shows it as the folder's landing page.
+- `doc/README.md`, the landing page, also lists **every page** as one nested list (the
+  folder READMEs' lists, in their order). A new page goes in its folder's README and in
+  that tree, in the same commit.
 - File names are short, lowercase, with `-` between words, and **unique across `doc/`**
   (`README.md` excepted), so search by name (9.12) finds one page. Where names would
   clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the

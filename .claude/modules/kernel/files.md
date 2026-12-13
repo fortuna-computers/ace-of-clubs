@@ -4,6 +4,8 @@ Part of the kernel. See [design.md](../../design.md) for the overview.
 
 The Unix model: each process has its own table of **file descriptors** (fds), small numbers that point to kernel **open files**. `read(fd)` and `write(fd)` do whatever the open file's kind does, so a program never knows whether fd 1 is the terminal, a file or a pipe. That is what the shell's `>` and `|` will rely on (tasks 2.4, 3.2).
 
+As programs and users see it: `doc/internals/filesystems.md`, `doc/internals/ipc.md` (pipes), `doc/developer/posix/unistd.md`, `fcntl.md`, `poll.md`; the header: `doc/internals/modules/kernel-file.md`.
+
 ## Open files: the `file` module
 
 Interface: `kernel/file.h`. Code: `kernel/file/`.

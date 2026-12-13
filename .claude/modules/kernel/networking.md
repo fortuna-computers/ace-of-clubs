@@ -4,7 +4,7 @@ Part of the kernel. See [design.md](../../design.md) for the overview.
 
 A kernel module for Wi-Fi networking, built on ESP-IDF's lwIP stack and its BSD sockets API.
 
-Related: [drivers](drivers.md) (Wi-Fi).
+Related: [drivers](drivers.md) (Wi-Fi). As users and programs see it: `doc/internals/networking.md`, `doc/user/network.md`, `doc/developer/posix/socket.md`, `netdb.md`, `doc/developer/ace/ace-wifi.md`, `ace-tls.md`, `ace-ntp.md`.
 
 Roadmap: milestone 8 in `TASKS.md` (order decided 2026-12-06, DECISIONS). Open: SSH (8.12, needs libvterm 15.1) and the "maybe" tasks.
 
@@ -39,8 +39,8 @@ Decisions: DECISIONS "Socket API for programs (8.8)"; the rest in the 8.8 commit
 
 ## Network programs (tasks 8.2, 8.14, 8.4, 8.13, 8.9, 8.5, 8.10, done 2026-12-06)
 
-All are programs in `/sys` on top of the socket API; no kernel part beyond three libc calls.
-- `wifi` (`programs/wifi/`): status (the `ifconfig` stand-in), scan, `connect [SSID [PASS]]` (pick list from a scan, password prompt with echo off, waits up to 20 s), on, off, forget. `wifi.t`.
+All are programs in `/sys` on top of the socket API; no kernel part beyond three libc calls. Their use and options are in `doc/user/apps/shell/` (`wifi`, `ping`, `nc`, `host`, `telnet`, `fetch`, `gopher`) and the Lua modules in `doc/developer/lua/`; the bullets keep the implementation.
+- `wifi` (`programs/wifi/`); test `wifi.t`.
 - `ping` (`programs/ping/`, logic in `ping_icmp.c`, host-tested): raw ICMP sockets, IPv4 and IPv6. lwIP fills the ICMPv6 checksum itself (no `IPV6_CHECKSUM`); `ping_parse` skips an IPv6 header if present. With a terminal on stdin it turns ISIG off and reads Ctrl-C itself to print the statistics. `ping.t`, `test_terminal.py`.
 - `nc` (`programs/nc/`, args in `nc_args.c`) and `host`: our own. `nc` half-closes at stdin EOF (some servers, e.g. example.com behind Cloudflare, then close without answering: no `-N`-less mode yet). lwIP reports a refused connect as ECONNRESET in `SO_ERROR`: `nc` and the LuaSocket port map it to ECONNREFUSED themselves. `net.t`.
 - `telnet host [port]` (`programs/telnet/`: `telnet_proto.c` state machine, host-tested; `telnet.c` I/O). Passive client; options ECHO, SGA, BINARY, TTYPE (XTERM-16COLOR, XTERM, ANSI in turn), NAWS (rechecked every second). Cooked until the server says WILL ECHO, then raw. Ctrl-] quits (in line mode only followed by Enter: no VEOL; Ctrl-C is the immediate escape). Ctrl-D is ignored on a terminal; with a file or pipe on stdin, EOF stops reading and the client waits for the server to close. `telnet.t` (`nc -l` as the server; `sleep 3 | nc -l -w 2`, since `< /dev/null` makes nc half-close at once).

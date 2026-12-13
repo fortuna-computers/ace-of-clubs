@@ -112,14 +112,12 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles. |  |  |
 | &nbsp;&nbsp;&nbsp;11.3c PCM streams: 2 at once, rate conversion to 44.1 kHz, 8/16-bit, mono/stereo. |  |  |
 | &nbsp;&nbsp;&nbsp;11.3d Master volume: API and a `volume` command. |  |  |
-| &nbsp;&nbsp;&nbsp;11.4a `play file.wav` (MP3 later, own task: minimp3 is a new dependency). |  |  |
-| &nbsp;&nbsp;&nbsp;11.4b Small synth/tracker demo. |  |  |
 | 11.5 Later: rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. |  |  |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. |  |  |
 | 11.7 Maybe: headphone-detect switch. |  |  |
 | 11.8 Volume button on the bar, next to the clock: a slider for the master volume and a speaker/phone switch (CTRL on GPIO 2, headphones always on the DAC); needs 11.2b, 11.3d. |  |  |
-| 11.9 Synthesizer program: choose a channel's waveform and envelope (11.3b), play the notes on the keyboard; overlaps 11.4b, needs 11.3b. |  |  |
-| 11.10 WAV player: `play file.wav` through the PCM streams; overlaps 11.4a, needs 11.3c. |  |  |
+| 11.9 Synthesizer program: choose a channel's waveform and envelope (11.3b), play the notes on the keyboard; needs 11.3b. |  |  |
+| 11.10 WAV player: `play file.wav` through the PCM streams; needs 11.3c. |  |  |
 | 11.11 MP3 player: needs 11.10 and a decoder library (minimp3 is a new dependency: Andre's OK first). |  |  |
 
 ### 12. Project webpage

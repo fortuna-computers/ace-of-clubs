@@ -36,3 +36,4 @@ Make this session a TEST session: running the full test battery and reporting fa
   outcome: all green, failures, a run that aborted or hit a timeout, a stuck board. A stale
   lock blocks DEVELOP from the board, so never end the session with it still
   there. Before saying you're done, check that the file is gone (`ls .claude/TEST.lock`).
+- **Phone notification**: after the lock is gone, call `PushNotification` (load it with ToolSearch `select:PushNotification` if its schema is not available) with a one-line message: the result (all green, or the number of failures and flakes) and the commit tested; or that the run aborted and why. If the tool is unavailable or fails, say so in one line.

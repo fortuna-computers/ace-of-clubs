@@ -15,6 +15,7 @@ Filled by 9.2.19a1 and each later task of the series (file -> one-line purpose).
   - **Folding.** By syntax, functions and comments only: Lua `function … end` and long comments, C function bodies and `/* */`, Markdown heading sections. [-]/[+] in the gutter.
   - **vi mode.** `ui_code_set_vi`; core motions/operators/visual/replace mode `R`, plus `.` repeat, text objects, `f t F T ; , %`, search `/ ? n N * #` and `:s`/`:%s` with regex. The app draws the mode and command line (`UI_CODE_VI_STATUS`); `:` commands other than `:<n>` and `:s` go to the app as `UI_CODE_COMMAND`. Regex: neatvi's `regex.c` (ISC, same as `/sys/vi`: ERE + `\<` `\>`, UTF-8 aware, small) vendored unchanged in `sdk/regex/` with renamed symbols; chosen over moving musl's regex out of sbase (bigger, wide-char based).
   - Why: a code view must stay fast on big files and be usable by a GUI vi user; policy (files, dialogs, status bar, ex commands) stays in apps. Andre's choices.
+- **2026-12-13, Code editor options (9.5d) planned.** `ui_code_set_options(w, flags)` / `ui_code_options(w)` switch at run time what was fixed: line numbers (`UI_CODE_NO_LINE_NUMBERS`, until now a creation flag only), and new `UI_CODE_NO_AUTO_INDENT`, `UI_CODE_NO_BRACKETS`, `UI_CODE_NO_FOLDING`; all on by default (flags turn things off, as the existing one). Why: the IDE's Settings (9.5) apply editor options to open tabs without recreating the widget. Plan `code-options.md`.
 
 ## Open questions
 

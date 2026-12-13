@@ -116,3 +116,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`wm list` shows no desktop.** A desktop column would change the LIST reply (protocol), against the "no protocol change" choice; add it with the first protocol change that needs desktops. Plan `wm-desks.md`.
 - **Client popups hide with their desktop** (and get `POPUP_OUTSIDE` on a switch); one a program keeps open comes back with its desktop. `wm_windows.c` (9.14a).
 - **The WM's own dialog (About, Restart, Turn off) shows on every desktop**: it is outside the window table. `wm_dialog.c`.
+
+## IDE (9.5)
+- **Files changed outside the IDE aren't noticed** (no reload prompt; saving overwrites them). `programs/ide/ide_tabs.c` (9.5e2).
+- **No keyboard focus on the tab strip** and no drag reordering (`ui_tabs`, 9.5a).

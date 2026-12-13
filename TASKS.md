@@ -74,7 +74,12 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.4g Settings: Processes page (memory and processes, Kill): g1 `ace_mem_info` (`mem-info.md`), g2 the page (`settings-processes.md`, after g1). | ✅ | g1: S, g2: M |
-| 9.5 Programming IDE, Lua first, C later; includes the text editor app on the code editor widget (was 9.8). |  |  |
+| 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |
+| &nbsp;&nbsp;&nbsp;9.5a Tab strip widget `ui_tabs` (`ui-tabs.md`). | ✅ | M |
+| &nbsp;&nbsp;&nbsp;9.5b Split widget `ui_split` (`ui-split.md`). | ✅ | S |
+| &nbsp;&nbsp;&nbsp;9.5c File dialog folder mode `UI_FILE_FOLDER`, needs 9.2.21 (`ui-file-folder.md`). | ✅ | S |
+| &nbsp;&nbsp;&nbsp;9.5d Code editor options at run time, needs 9.2.19a2, d (`code-options.md`). | ✅ | S |
+| &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core (`ide-core.md`), e2 shell: window, tree, tabs, editor, needs a, b, 9.2.17b, 9.2.19b, 9.4d2 (`ide-shell.md`), e3 projects, Markdown and hex tabs, needs c, 9.2.18c, 9.16a2 (`ide-projects.md`), e4 Play and output (`ide-run.md`), e5 Settings dialog, needs d, 9.2.20, 9.3c1, 9.2.19c3 (`ide-settings.md`). | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M |
 | 9.9 File manager, two panes (`modules/apps/files.md`). Order: a1 → a2 (after 9.2.17b); b; c after b, 9.2.17c, a1; d after c, a2. |  |  |
 | &nbsp;&nbsp;&nbsp;9.9a Drag and drop in `sdk/ui`: a1 core and list box, double-click activate (`drag-list.md`), a2 tree as target (`drag-tree.md`). | ✅ | a1: M, a2: S |
 | &nbsp;&nbsp;&nbsp;9.9b File-operations core, pure C (`files-ops.md`). | ✅ | M |

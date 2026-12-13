@@ -265,9 +265,12 @@ pair. `ui_emit` is for widget procs: it calls the program's callback, if any.
 | `UI_DIALOG_DONE` | dialog | it ended (`int *`, the result; -1 when aborted) |
 | `UI_CLICKED` | button | pressed and released over it |
 | `UI_CHANGED` | widgets | state or contents changed **by the user** |
-| `UI_ACTIVATE` | field, area, list | Enter (Ctrl+Enter in an area); a double-click on a list row |
+| `UI_ACTIVATE` | field, area, list, tree | Enter (Ctrl+Enter in an area); a double-click on a list or tree row |
+| `UI_EXPAND` | tree | a node with no children yet is opening: add them now (`ui_tree_node *`) |
+| `UI_COLLAPSE` | tree | the user closed a node; its children may be removed (`ui_tree_node *`) |
 
-The calls a program makes never emit `UI_CHANGED`. The terminal widget's events
+The calls a program makes never emit `UI_CHANGED`; a tree's `ui_tree_expand` and
+`ui_tree_show` emit `UI_EXPAND` for a node they open that has no children yet. The terminal widget's events
 are in [ui_term.h](ui-term.md).
 
 ## Custom widgets

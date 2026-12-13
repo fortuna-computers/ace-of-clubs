@@ -28,7 +28,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 3.10 Shell message of the day and a `help` command. |  |  |
 | 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S |
 | 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (`service-init.md`), b `service` command, `svctest`, `service.t` (`service-cmd.md`). Order: a → b. | ✅ | a: M, b: M |
-| 3.15 Port `gzip`, `gunzip` and `tar`. sbase has `tar` (check its `-z`, which may run an external `gzip`); `gzip`/`gunzip` come from elsewhere (new third-party code needs Andre's OK). |  |  |
+| 3.15 `gzip`, `gunzip` and `tar` (`modules/apps/coreutils.md`): a zlib in `sdk/zlib/`, our own `gzip`/`gunzip` (`gzip.md`), b sbase's `tar`, `-z` spawning gzip, needs a (`tar.md`). | ✅ | a: S, b: S |
 
 ### 5. Lua C modules → needs 4
 
@@ -55,7 +55,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (done, `modules/apps/ui.md`). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (done, `modules/apps/ui.md`), b title bar maximize (done, `modules/apps/gui.md`). | ✅ | a: S, b: S |
 | &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (done, `modules/apps/ui.md`). | ✅ | S |
-| &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (done, `modules/apps/ui.md`), b widget (`tree-view.md`), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S |
+| &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (done, `modules/apps/ui.md`), b widget (done), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S |
 | &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (`md-doc.md`), b layout (`md-layout.md`), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  |
@@ -85,7 +85,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.9b File-operations core, pure C (`files-ops.md`). | ✅ | M |
 | &nbsp;&nbsp;&nbsp;9.9c The program: panes, open, menus, new folder, rename, delete (`files-app.md`). | ✅ | M |
 | &nbsp;&nbsp;&nbsp;9.9d Cut/Copy/Paste, progress dialog, drag wiring (`files-paste.md`). | ✅ | M |
-| 9.10 Pixel art editor `pixed` (FVB images; `modules/apps/pixed.md`): a pure core, image, FVB, tools, undo (`pixed-core.md`), b the program, needs a, 9.2.21 (`pixed-app.md`). | ✅ | a: M, b: M |
+| 9.10 Pixel art editor `pixed` (FVB images; `modules/apps/pixed.md`): a pure core, image, FVB, tools, undo (`pixed-core.md`), b the program, needs a, 9.2.21 (`pixed-app.md`), c `.fvb.gz` files, needs b, 3.15a (`pixed-gzip.md`). | ✅ | a: M, b: M, c: S |
 | 9.11 Markdown viewer `mdview`: one page, Edit opens Notepad, opened by the file manager for `.md` (`modules/apps/mdview.md`); needs 9.2.18c, 9.2.21 (`mdview-app.md`). | ✅ | M |
 | 9.12 Help, the docs with a tree from `doc/README.md` (`modules/apps/help.md`): a `doc/*.md` into `/sys/doc` (`help-rom-docs.md`), b tree parser, needs 9.2.18a (`help-tree.md`), c the program, needs a, b, 9.2.17b, 9.2.18c (`help-app.md`). | ✅ | a: S, b: S, c: M |
 | 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S |

@@ -166,6 +166,68 @@ set_data, selected, select...; no multi-selection). `UI_CHANGED` when the user
 picks another item. `ui_widget_set_text` is refused: the text shown is the
 selected item's.
 
+## Tree view
+
+```c fragment
+typedef struct ui_tree_node ui_tree_node;
+ui_widget *ui_tree_new(ui_widget *parent, int x, int y, int w, int h);
+ui_tree_node *ui_tree_add(ui_widget *t, ui_tree_node *parent, const char *utf8, intptr_t data);
+ui_tree_node *ui_tree_insert(ui_widget *t, ui_tree_node *parent, int index,
+                             const char *utf8, intptr_t data);
+int ui_tree_remove(ui_widget *t, ui_tree_node *n);
+int ui_tree_remove_children(ui_widget *t, ui_tree_node *n);
+ui_tree_node *ui_tree_parent(ui_widget *t, ui_tree_node *n);
+int ui_tree_child_count(ui_widget *t, ui_tree_node *n);
+ui_tree_node *ui_tree_child(ui_widget *t, ui_tree_node *n, int index);
+const char *ui_tree_text(ui_widget *t, ui_tree_node *n);
+intptr_t ui_tree_data(ui_widget *t, ui_tree_node *n);
+int ui_tree_set_text(ui_widget *t, ui_tree_node *n, const char *utf8);
+int ui_tree_set_data(ui_widget *t, ui_tree_node *n, intptr_t data);
+int ui_tree_set_expandable(ui_widget *t, ui_tree_node *n, bool on);
+int ui_tree_expand(ui_widget *t, ui_tree_node *n, bool open);
+bool ui_tree_is_expanded(ui_widget *t, ui_tree_node *n);
+ui_tree_node *ui_tree_selected(ui_widget *t);
+int ui_tree_select(ui_widget *t, ui_tree_node *n);
+int ui_tree_show(ui_widget *t, ui_tree_node *n);
+```
+
+A tree of one-line nodes, each with its UTF-8 text (copied) and an `intptr_t`
+value, drawn as rows indented 16 pixels per level, with a [+]/[-] box in front
+of a node that has children or is *expandable*, and a vertical scroll bar shown
+only when needed. Rows wider than the widget are cut. One node at most is
+selected. A node is named by its pointer, valid until it or an ancestor is
+removed; every call takes the tree first, and a `parent` or node of `NULL`
+means the top level where the prototype allows it. A node of another tree is
+refused (`EINVAL`, logged).
+
+Keys: Up, Down, PgUp, PgDn, Home and End move the selection over the visible
+rows; Right opens a closed node, then goes to its first child; Left closes an
+open node, else goes to its parent; keypad + and - open and close; Enter emits
+`UI_ACTIVATE` (with no callback it goes on to the window's default button).
+Mouse: a press on a box opens or closes its node; a press on a row selects it;
+a double-click on a row opens or closes it (when it has a box) and emits
+`UI_ACTIVATE`; the wheel scrolls three rows; a right press selects the row
+before the context menu.
+
+Children can be loaded lazily: mark a node with `ui_tree_set_expandable` and
+add its children in the `UI_EXPAND` callback (`arg`: the node), which runs
+before a node with no children opens. With still none after it, the node
+becomes a leaf (no box, not opened). `UI_COLLAPSE` (`arg`: the node) follows
+the user closing a node; the children stay, and the callback may remove them
+(the node stays expandable, so the next opening asks again). `UI_CHANGED` when
+the user changes the selection, also when closing a node that held it (the
+node is then selected). The program's calls are silent, except that
+`ui_tree_expand(t, n, true)` and `ui_tree_show` emit `UI_EXPAND` for a node they
+open that has no children yet. Callbacks may change the tree, even remove the
+node at hand.
+
+Removing the selected node, or one above it, selects its next sibling, else the
+previous one, else its parent, else nothing, silently; `ui_tree_remove_children`
+moves a selection among the children to the node (`NULL` clears the tree).
+`ui_tree_select` of a node inside a closed one selects it without showing it;
+`ui_tree_show` opens its ancestors and scrolls to it. A width of 0 fits 20
+cells and the scroll bar, a height of 0 fits 8 rows.
+
 ## Group box
 
 ```c fragment

@@ -51,4 +51,4 @@ DECISIONS "Documentation on the device (9.12a)". For the code:
   (the longest path).
 
 ## Open
-- gzip the pages once the system can read gzip (Andre: maybe, later).
+- Pages stay uncompressed (DECISIONS "Documentation on the device (9.12a)").

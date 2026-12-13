@@ -1,5 +1,8 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
-// mouse and keyboard; each widget task adds its widget here. In 9.2.13, the
+// mouse and keyboard; each widget task adds its widget here. In 9.2.17b, a
+// "Tree" window: a fake file system whose folders fill lazily when opened
+// (UI_EXPAND; "empty" turns into a leaf), a label showing the selection and
+// Enter or a double-click printing the node's path. In 9.2.13, the
 // clipboard: Ctrl+X/C/V (and Ctrl+Ins, Shift+Del, Shift+Ins) and a
 // right-click menu in every field and area, and an Edit menu on the
 // "Fields" and "Text areas" windows acting on the focused widget; check
@@ -730,6 +733,115 @@ static void dialogs_window(void)
     dialog_label = ui_label_new(win, 10, 200, 280, 0, "No dialog yet");
 }
 
+// Tree view (9.2.17b): a fake file system. Each entry names its parent
+// (-1: the top level); a folder's children are added only when it opens.
+static const struct {
+    const char *name;
+    int parent;
+    bool folder;
+} fake_fs[] = {
+    {"home", -1, true},     // 0
+    {"sys", -1, true},      // 1
+    {"empty", -1, true},    // 2: no children, turns into a leaf
+    {"readme.txt", -1, false},
+    {"andre", 0, true},     // 4
+    {"guest", 0, true},     // 5
+    {"notes.txt", 4, false},
+    {"projects", 4, true},  // 7
+    {"ace.c", 7, false},
+    {"ace.h", 7, false},
+    {"Makefile", 7, false},
+    {"todo.md", 5, false},
+    {"sh", 1, false},
+    {"lua", 1, false},
+    {"tests", 1, true},     // 14
+    {"uidemo", 14, false},
+    {"uitest", 14, false},
+};
+#define FAKE_FS_N (int)(sizeof fake_fs / sizeof fake_fs[0])
+
+// Add the entries under `parent` (-1: the top level) as children of node.
+static void fs_fill(ui_widget *t, ui_tree_node *node, int parent)
+{
+    for (int i = 0; i < FAKE_FS_N; i++) {
+        if (fake_fs[i].parent != parent)
+            continue;
+        ui_tree_node *n = ui_tree_add(t, node, fake_fs[i].name, i);
+        if (n != NULL && fake_fs[i].folder)
+            ui_tree_set_expandable(t, n, true);
+    }
+}
+
+static void tree_expand(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    ui_tree_node *n = arg;
+    fs_fill(w, n, (int)ui_tree_data(w, n));
+}
+
+// The node's path into buf: "/home/andre/notes.txt" (cut to fit).
+static void tree_path(ui_widget *t, ui_tree_node *n, char *buf, size_t size)
+{
+    ui_tree_node *chain[16];
+    int depth = 0;
+    for (; n != NULL && depth < 16; n = ui_tree_parent(t, n))
+        chain[depth++] = n;
+    size_t len = 0;
+    buf[0] = '\0';
+    while (depth-- > 0 && len + 1 < size) {
+        buf[len++] = '/';
+        const char *name = ui_tree_text(t, chain[depth]);
+        size_t k = strlen(name);
+        if (k > size - 1 - len)
+            k = size - 1 - len;
+        memcpy(buf + len, name, k);
+        len += k;
+    }
+    buf[len] = '\0';
+}
+
+static void tree_selected(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    char path[128], text[160];
+    ui_tree_node *n = ui_tree_selected(w);
+    if (n != NULL)
+        tree_path(w, n, path, sizeof path);
+    snprintf(text, sizeof text, "Selected: %s", n != NULL ? path : "(none)");
+    ui_widget_set_text(user, text);
+}
+
+static void tree_activated(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    char path[128];
+    ui_tree_node *n = ui_tree_selected(w);
+    if (n == NULL)
+        return;
+    tree_path(w, n, path, sizeof path);
+    printf("uidemo: tree: activated %s\n", path);
+    fflush(stdout);
+}
+
+static void tree_window(void)
+{
+    ui_window *win = ui_window_new("Tree", 260, 200, 0);
+    if (win == NULL)
+        return;
+    ui_widget *t = ui_tree_new(win, 10, 10, 240, 150);
+    ui_widget *label = ui_label_new(win, 10, 170, 240, 0, "Selected: (none)");
+    if (t == NULL)
+        return;
+    fs_fill(t, NULL, -1);
+    ui_on(t, UI_EXPAND, tree_expand, NULL);
+    ui_on(t, UI_CHANGED, tree_selected, label);
+    ui_on(t, UI_ACTIVATE, tree_activated, NULL);
+}
+
 static void counters_window(void)
 {
     ui_window *win = ui_window_new("Widgets", 300, 160, 0);
@@ -761,6 +873,7 @@ static const struct {
     {"group", group_window},
     {"areas", area_window},
     {"dialogs", dialogs_window},
+    {"tree", tree_window},
 };
 #define NWINDOWS (sizeof windows / sizeof windows[0])
 

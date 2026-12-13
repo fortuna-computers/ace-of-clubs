@@ -436,6 +436,62 @@ static void test_lists(void)
     CHECK(wm_sync() == 0);
 }
 
+// The tree view (9.2.17b) drawn against the real WM and card: three
+// levels, a lazy node filled in UI_EXPAND, a selection shown by
+// ui_tree_show, a removal. The behavior is host-tested.
+static int tree_expands;
+
+static void tree_fill(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    tree_expands++;
+    for (int i = 0; i < 3; i++)
+        ui_tree_add(w, arg, "lazy child", i);
+}
+
+static void test_tree(void)
+{
+    ui_window *win = ui_window_new("uitest tree", 300, 150, 0);
+    CHECK(win != NULL);
+    ui_widget *t = ui_tree_new(win, 10, 10, 280, 130);
+    CHECK(t != NULL);
+    if (t == NULL)
+        return;
+    ui_on(t, UI_EXPAND, tree_fill, NULL);
+    ui_tree_node *last = NULL;
+    char text[32];
+    for (int i = 0; i < 20; i++) {
+        snprintf(text, sizeof text, "Folder %d", i);
+        ui_tree_node *top = ui_tree_add(t, NULL, text, i);
+        CHECK(top != NULL);
+        for (int j = 0; top != NULL && j < 3; j++) {
+            ui_tree_node *mid = ui_tree_add(t, top, "Sub", j);
+            last = ui_tree_add(t, mid, "Leaf", j);
+        }
+    }
+    CHECK(last != NULL && ui_tree_child_count(t, NULL) == 20);
+    ui_tree_node *lazy = ui_tree_child(t, NULL, 1);
+    CHECK(ui_tree_remove_children(t, lazy) == 0 && ui_tree_set_expandable(t, lazy, true) == 0);
+    CHECK(ui_tree_expand(t, lazy, true) == 0 && tree_expands == 1);
+    CHECK(ui_tree_child_count(t, lazy) == 3 && ui_tree_is_expanded(t, lazy));
+    CHECK(ui_tree_expand(t, ui_tree_child(t, NULL, 0), true) == 0);
+    CHECK(ui_tree_select(t, last) == 0 && ui_tree_show(t, last) == 0);
+    CHECK(ui_tree_selected(t) == last && ui_tree_is_expanded(t, ui_tree_parent(t, last)));
+    pump(100);
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = client_of(getpid());
+    CHECK(me != NULL && me->dropped == 0);   // nothing refused
+    ui_tree_node *parent = ui_tree_parent(t, last);
+    CHECK(ui_tree_remove(t, last) == 0 && ui_tree_selected(t) == parent);   // its only child: the parent
+    CHECK(ui_tree_remove_children(t, NULL) == 0 && ui_tree_selected(t) == NULL);
+    pump(100);
+    CHECK(wm_sync() == 0);
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // A drop-down opens its list as a popup window of this program, and closes it.
 static void test_dropdown(void)
 {
@@ -844,6 +900,7 @@ int main(int argc, char **argv)
     test_fields();
     test_scrolls();
     test_lists();
+    test_tree();
     test_dropdown();
     test_group_image_progress();
     test_areas();

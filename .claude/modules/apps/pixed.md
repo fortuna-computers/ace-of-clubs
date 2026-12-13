@@ -25,6 +25,8 @@ Filled by 9.10a and 9.10b (file -> one-line purpose).
   - **Left out**: Lua binding, selection and clipboard, text tool, rotate, PNG import/export (`fvb-convert` on the PC), several windows, remembered settings.
   - Why: Andre's picks (2026-12-13); the program shell on Notepad's model.
 
+- **2026-12-13, Gzipped images (9.10c).** pixed reads and writes `.fvb.gz` through zlib (`sdk/zlib/`, coreutils.md "gzip, gunzip and tar (3.15)"), in the core's `px_load`/`px_save`. The name decides: a path ending in `.gz` is saved gzipped, any other plain; loading always goes through `gzopen`, which reads gzip and plain alike. No "Compress" option. Why: the suffix is what `gzip`/`gunzip` use (least surprise); the core stays host-testable. Andre's choice (mdview's `.md.gz` dropped with the plain docs: DECISIONS "Documentation on the device (9.12a)").
+
 ## Open questions
 
 OPEN_QUESTIONS "Pixel editor (9.10)".

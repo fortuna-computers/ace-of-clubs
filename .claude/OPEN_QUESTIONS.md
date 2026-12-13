@@ -125,3 +125,7 @@ Provisional choices made in code or tests, waiting for a decision.
 ## IDE (9.5)
 - **Files changed outside the IDE aren't noticed** (no reload prompt; saving overwrites them). `programs/ide/ide_tabs.c` (9.5e2).
 - **No keyboard focus on the tab strip** and no drag reordering (`ui_tabs`, 9.5a).
+
+## tar stops at a symlink entry (3.15b)
+
+- sbase's `tar -x` stops the whole extraction at the first entry the SD card can't hold (symlink, hard link, device, FIFO: `symlink`/`link`/`mknod` fail with EPERM; `eprintf` at `programs/sbase/tar.c:310-337`). Provisional: kept as upstream (the message names the entry). Alternative: an `ACE PATCH` that warns and skips such entries, so archives from a PC with a stray symlink still extract. Lives in `programs/sbase/tar.c`.

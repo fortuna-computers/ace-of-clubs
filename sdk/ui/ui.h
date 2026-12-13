@@ -219,12 +219,14 @@ enum {
                       // UI_MSG_DESTROY; w may only be identified, no calls on it
     UI_EVENT_WIDGET = 100,
     UI_CLICKED = UI_EVENT_WIDGET,   // button: pressed and released over it (arg NULL)
-    UI_CHANGED,       // a widget's state or contents changed by the user
-    UI_ACTIVATE,      // Enter in a text field (arg NULL)
+    UI_CHANGED,       // a widget's state or contents changed by the user (list, tree...)
+    UI_ACTIVATE,      // Enter in a text field, list or tree; a double-click on a row (arg NULL)
     UI_TERM_INPUT,    // terminal (ui_term.h): bytes for the program (arg: ui_term_data *)
     UI_TERM_RESIZED,  // terminal: rows or columns changed (read ui_term_size; arg NULL)
     UI_TERM_TITLE,    // terminal: the program set a title (arg: const char *, UTF-8)
     UI_TERM_BELL,     // terminal: BEL (arg NULL)
+    UI_EXPAND,        // tree: a node with no children is opening: add them now (arg: ui_tree_node *)
+    UI_COLLAPSE,      // tree: the user closed a node; its children may be removed (arg: ui_tree_node *)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
@@ -596,6 +598,68 @@ int ui_dropdown_set_rows(ui_widget *w, int rows);
 // items stays closed; EINVAL when it is disabled or hidden.
 int ui_dropdown_open(ui_widget *w, bool open);
 bool ui_dropdown_is_open(ui_widget *w);
+
+// ---- Tree view (task 9.2.17) ----------------------------------------------------
+
+// A tree of one-line nodes (UTF-8 text and an intptr_t value each; the tree
+// keeps copies of the text), drawn as rows indented 16 px per level, with a
+// [+]/[-] box in front of a node that has children or is expandable, and a
+// vertical scrollbar that shows only when the rows don't fit. Rows wider
+// than the widget are cut. Single selection. Focusable. A node is named by
+// its pointer, valid until it (or an ancestor) is removed; every call takes
+// the tree first, and a node of another tree (or a removed one) is EINVAL,
+// logged.
+// Keys: Up, Down, PgUp, PgDn, Home, End move the selection over the visible
+// rows; Right opens a closed node, then goes to its first child; Left
+// closes an open node, else goes to its parent; keypad + and - open and
+// close; Enter emits UI_ACTIVATE (with no callback it goes on to the
+// window's default widget). Mouse: a press on a box opens or closes the
+// node; a press on a row selects it; a double-click on a row opens or closes
+// it (when it has a box) and emits UI_ACTIVATE; the wheel scrolls 3 rows; a
+// right press selects the row, then the context menu (UI_CONTEXT) follows.
+// Events: UI_CHANGED (arg NULL): the user changed the selection, also when
+// closing a node that held it (the node is then selected). UI_EXPAND (arg:
+// the node): an expandable node with no children is opening; the callback
+// adds them (lazy loading); with none after it the node becomes a leaf
+// (expandable cleared, not opened). UI_COLLAPSE (arg: the node): the user
+// closed it; the children stay, and the callback may remove them (keep it
+// expandable to be asked again). The program's calls are silent, except
+// ui_tree_expand(open) and ui_tree_show, which emit UI_EXPAND for a node
+// they open that has no children yet. The callbacks may change the tree,
+// even remove the node at hand. A width of 0 fits 20 cells and the
+// scrollbar, a height of 0 fits 8 rows.
+typedef struct ui_tree_node ui_tree_node;
+ui_widget *ui_tree_new(ui_widget *parent, int x, int y, int w, int h);
+// parent NULL: the top level. The new node, or NULL and errno (EINVAL: bad
+// parent, index or text; ENOMEM). insert: index == child count appends.
+ui_tree_node *ui_tree_add(ui_widget *t, ui_tree_node *parent, const char *utf8, intptr_t data);
+ui_tree_node *ui_tree_insert(ui_widget *t, ui_tree_node *parent, int index,
+                             const char *utf8, intptr_t data);
+// Removing the selected node, or one above it, selects its next sibling,
+// else the previous, else its parent, else none; silently.
+int ui_tree_remove(ui_widget *t, ui_tree_node *n);           // and its subtree
+// n NULL: clears the tree. A selection among them moves to n (none: cleared).
+int ui_tree_remove_children(ui_widget *t, ui_tree_node *n);
+ui_tree_node *ui_tree_parent(ui_widget *t, ui_tree_node *n);  // NULL: top level (or errno)
+int ui_tree_child_count(ui_widget *t, ui_tree_node *n);       // n NULL: the top level
+ui_tree_node *ui_tree_child(ui_widget *t, ui_tree_node *n, int index);  // n NULL: the top level
+const char *ui_tree_text(ui_widget *t, ui_tree_node *n);
+intptr_t ui_tree_data(ui_widget *t, ui_tree_node *n);         // 0 and EINVAL for a bad node
+int ui_tree_set_text(ui_widget *t, ui_tree_node *n, const char *utf8);
+int ui_tree_set_data(ui_widget *t, ui_tree_node *n, intptr_t data);
+// Expandable: the node shows a [+] box before it has children (UI_EXPAND fills it).
+int ui_tree_set_expandable(ui_widget *t, ui_tree_node *n, bool on);
+// Open (UI_EXPAND first when it has no children) or close (a selection
+// below moves to n, silently). A node inside a closed one keeps its state
+// for when its ancestors open.
+int ui_tree_expand(ui_widget *t, ui_tree_node *n, bool open);
+bool ui_tree_is_expanded(ui_widget *t, ui_tree_node *n);
+ui_tree_node *ui_tree_selected(ui_widget *t);                 // NULL: none
+// n NULL: none. A node inside a closed one is selected but stays hidden
+// (no scrolling, nothing opened): ui_tree_show shows it.
+int ui_tree_select(ui_widget *t, ui_tree_node *n);
+// Open n's ancestors and scroll so that it is visible.
+int ui_tree_show(ui_widget *t, ui_tree_node *n);
 
 // ---- Group box (task 9.2.10) -----------------------------------------------
 

@@ -14,6 +14,7 @@ functions and events, in the [widget reference](ui-widgets.md).
 | [Scroll bar](ui-widgets.md#scroll-bar) | `ui_scroll_new` | scrolling and sliders | `UI_CHANGED` |
 | [List box](ui-widgets.md#list-box) | `ui_list_new` | pick one or several rows | `UI_CHANGED`, `UI_ACTIVATE` |
 | [Drop-down](ui-widgets.md#drop-down) | `ui_dropdown_new` | pick one item from a list that opens | `UI_CHANGED` |
+| [Tree view](ui-widgets.md#tree-view) | `ui_tree_new` | a hierarchy of nodes that open and close | `UI_CHANGED`, `UI_ACTIVATE`, `UI_EXPAND`, `UI_COLLAPSE` |
 | [Group box](ui-widgets.md#group-box) | `ui_group_new` | a frame with a caption around other widgets | none |
 | [Image](ui-widgets.md#image) | `ui_image_new` | a picture from a card slot | none |
 | [Progress bar](ui-widgets.md#progress-bar) | `ui_progress_new` | how far a task has got | none |
@@ -26,7 +27,7 @@ To see them all at work, run the demo program, `/sys/tests/uidemo` (also in the
 Start menu, under Demos, as "Widgets demo"); its source is
 `programs/tests/uidemo/`. It opens all its windows; `uidemo NAME...` opens only
 the named ones (`counters`, `buttons`, `choices`, `fields`, `scrollbars`,
-`lists`, `dropdowns`, `menus`, `group`, `areas`, `dialogs`).
+`lists`, `dropdowns`, `menus`, `group`, `areas`, `dialogs`, `tree`).
 
 ## Screenshots
 

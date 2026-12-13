@@ -28,6 +28,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 3.10 Shell message of the day and a `help` command. |  |  |
 | 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S |
 | 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init. |  |  |
+| 3.15 Port `gzip`, `gunzip` and `tar`. sbase has `tar` (check its `-z`, which may run an external `gzip`); `gzip`/`gunzip` come from elsewhere (new third-party code needs Andre's OK). |  |  |
 
 ### 5. Lua C modules → needs 4
 

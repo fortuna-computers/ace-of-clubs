@@ -9,7 +9,7 @@ Part of the kernel (roadmap section 11). Sound out of the I2S audio kit: the bee
 | PCM5102 DAC (headphones, own 3.5 mm jack) | GND, 3V3, BCK, DIN, LRCK, XSMT | BCK GPIO 40, LRCK GPIO 41, DIN GPIO 42. No SCK pin: runs on its internal clock. XSMT tied to 3V3 (always unmuted). |
 | NS4168 amplifier (small speaker), 3V3 only | GND, 3V3, LRCLK, BCLK, DIN, CTRL | Same I2S lines as the DAC. CTRL on GPIO 2: high = amp on, low = speaker muted. |
 | BEEP line | ESP32 GPIO 38 <- Pico GPIO 11 | Active high, internal pull-down on the ESP32. |
-| Volume knob (future) | rotary encoder on two GPIOs, click = mute | Not on this board; a later board version (11.5). |
+| Volume knob (future) | rotary encoder on two GPIOs, click = mute | Not on this board; a later board version (14.22). |
 
 Both modules are I2S receivers on one bus, so they play at the same time. No Bluetooth audio: the ESP32-S3 has only Bluetooth Low Energy, and ordinary headphones need classic Bluetooth (A2DP).
 
@@ -38,4 +38,4 @@ Both modules are I2S receivers on one bus, so they play at the same time. No Blu
 - [ ] Exact API names and calls (the 11.3 plan).
 - [ ] Move XSMT to a free GPIO so the OS can mute the headphones and avoid pops?
 - [ ] Add a headphone-detect switch later?
-- [ ] Rotary encoder (future, 11.5): which two GPIOs plus the click (free today: 1, 39, 47, maybe 15/16).
+- [ ] Rotary encoder (future, 14.22): which two GPIOs plus the click (free today: 1, 39, 47, maybe 15/16).

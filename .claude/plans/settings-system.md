@@ -1,7 +1,7 @@
 # Plan: Settings app, Date & time + System pages (task 9.4f-b)
 
-Needs 9.4f-a (`settings-appearance.md`: `/sys/settings`, the page mechanism,
-`settings_model`, `.claude/modules/apps/settings.md`). Read that module file
+Needs 9.4f-a (done: `/sys/settings`, the page mechanism, `settings_model`,
+`.claude/modules/apps/settings.md`). Read that module file
 first: it describes the page interface as built. Decisions: DECISIONS
 "Settings app (9.4f)" (Andre, 2026-12-08).
 

@@ -60,7 +60,8 @@ and the Wi-Fi configuration window save them in the board's flash memory.
 16-color palette, plus a few choices (`wm.desktop_pattern`: `none`, `dots` or
 `checker`; `wm.font`: 0-4; `wm.clock_format`: a `strftime` format such as
 `%H:%M`). The comments of `/sys/etc/system.conf` list every key. Apply a change
-with `wm reload`.
+with `wm reload`, or change them in the [Settings](apps/gui/settings.md)
+window, which also offers ready-made themes.
 
 ## The shell's start file: `.shrc`
 

@@ -1,8 +1,8 @@
 # The `ui` module
 
 `/sys/lualib/ui.so` is the [widget library](../gui/ui.md) for Lua: windows, the
-built-in widgets, events, timers, menus, dialogs and the clipboard. It needs the
-window manager (`/sys/wm`) to be running.
+built-in widgets, events, timers, fd watches, menus, dialogs and the clipboard.
+It needs the window manager (`/sys/wm`) to be running.
 
 ```lua fragment
 local ui = require "ui"
@@ -43,10 +43,55 @@ where any property or handler may be given:
 | `ui.run()`, `ui.quit()` | the loop until the last window is gone, or `quit` |
 | `ui.dispatch()`, `ui.fd()`, `ui.next_timeout()` | your own loop: `fd` and the timeout are `nil` when there is none |
 | `ui.timer(ms, fn [, repeat])` | a timer object with `:cancel()` and `:active()`; `fn(timer)` |
+| `ui.watch(target, events, fn)` | call `fn` when an fd is ready, see [Watching fds](#watching-fds) |
 | `ui.clipboard()`, `ui.set_clipboard(s)` | the WM's clipboard as text |
 | `ui.color(role)` | the palette index of `"face"`, `"text"`, `"text_disabled"`, `"edge"`, `"bevel_light"`, `"bevel_dark"`, `"field"`, `"field_text"`, `"highlight"`, `"highlight_text"` or `"focus"` |
 | `ui.dialog{owner, title, w, h, resizable, ondone}` | a modal window, see below |
 | `ui.message_box{...}`, `ui.input_box{...}` | see below |
+
+## Watching fds
+
+`ui.watch(target, events, fn)` makes the loop (`ui.run`, `ui.dispatch` and the
+loops of blocking dialogs and boxes) also wait on one of your own fds, so the
+windows keep working while a socket, pipe or message queue has nothing to say.
+It returns a watch object, and the loop calls `fn(watch, ev)` when the fd is
+ready.
+
+- `target`: an fd number, a `posix.fd` (through its `fileno`), or anything with
+  a `getfd` method (LuaSocket sockets, `ssl` connections). The fd is read once,
+  here. A `getfd` that returns -1 (a closed socket) raises.
+- `events`: `"r"` (readable), `"w"` (writable) or `"rw"`. `ev` has the letters
+  that happened, in the order `r w h e`: `h` is a hang-up (the other end
+  closed), `e` an error. For example `"r"`, `"rh"`, `"h"`.
+- Fields: `target` (read-only), `events` (can be set: `"w"` while a
+  non-blocking connect finishes, then `"r"`), `active` (read-only, false once
+  the watch has ended). `watch:cancel()` ends it, and does nothing on a watch
+  that already ended.
+- A watch lives until `cancel()`, until it ends itself or until `ui.exit()`,
+  whether Lua still holds it or not, and it keeps its target from being
+  collected.
+- An event with `h` or `e` but no `r` ends the watch after `fn` returns. With
+  `"rh"` the watch stays, so the last data can be read. A TCP socket whose peer
+  closed only says `"r"`, and `receive` then returns `nil, "closed"`: cancel the
+  watch there.
+- Data that LuaSocket has already read into its own buffer leaves the fd "not
+  readable". The loop checks for it: after any handler returns, a watch asking
+  `"r"` whose target's `dirty()` is true is called again with `"r"`. So reading
+  one line per call gets every line.
+- Closing an fd that is still watched is an error: the loop raises
+  `ui.watch: fd N was closed while watched (cancel the watch first)`.
+- An error in `fn` stops the loop like any handler error.
+
+```lua fragment
+local socket = require "socket"
+local conn = assert(socket.connect("127.0.0.1", 7000))
+conn:settimeout(0)
+ui.watch(conn, "r", function(w, ev)
+  local line, err = conn:receive("*l")
+  if line then log.text = log.text .. line .. "\n"
+  elseif err == "closed" then w:cancel(); conn:close() end
+end)
+```
 
 ## Properties and methods of every widget
 

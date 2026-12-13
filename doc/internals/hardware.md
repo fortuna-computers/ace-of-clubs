@@ -53,8 +53,14 @@ CR2032 coin cell, so the time survives power-off. The clock holds local time.
 **USB hub.** An Adafruit 4-port hub breakout (CH334) takes the keyboard and
 mouse and connects to the Pico's USB.
 
-**Audio.** A PCM5102 DAC board (3.5 mm jack) and an NS4168 amplifier board
-(speaker) are on the schematic for I2S sound. The system has no audio driver yet.
+**Audio.** A PCM5102 DAC board (headphones, its own 3.5 mm jack) and an NS4168
+amplifier board (small speaker), from one I2S kit, share the same three I2S lines:
+both only listen, so they play at the same time. The DAC has no clock (SCK) pin and
+runs on its internal clock; its XSMT (mute) pin is tied to 3.3 V, so it is never
+muted. The amplifier's CTRL pin turns the speaker on (high) or off (low); there is
+no headphone-detect pin, so switching is manual. No Bluetooth audio: the ESP32-S3
+has only Bluetooth Low Energy, and headphones need classic Bluetooth (A2DP). The
+system has no audio driver yet; the pins below are reserved for it.
 
 **Power.** The board runs from USB 5 V. A small buck converter module makes 3.3 V
 for the peripherals that need their own.
@@ -79,7 +85,9 @@ for the peripherals that need their own.
 | Card IRQ | 14 | from the card, low: events waiting |
 | Card BUSY | 18 | from the card, high: busy |
 | Card RESYNC | 21 | to the card, low pulse: resync |
-| Card BEEP | 38 | from the card, high: play the bell |
+| Card BEEP | 38 | from the card (its GPIO 11), high: play the bell for as long as it stays high; internal pull-down |
+| I2S BCK / LRCK / DIN | 40 / 41 / 42 | to both audio boards (no driver yet) |
+| Speaker on | 2 | to the amplifier's CTRL, high: speaker on |
 | RGB LED | 48 | on the board |
 
 The pins come from the drivers' sources (`kernel/drivers/`); the schematic is the

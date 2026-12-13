@@ -7,6 +7,7 @@
 //   lui_dialog.c  dialogs, message box, input box
 //   lui_custom.c  widgets written in Lua (message handlers), the drawing methods
 //   lui_image.c   card images (objects that upload themselves again) and the image widget
+//   lui_watch.c   fd watches (ui.watch) and the re-fire of buffered (dirty) targets
 #pragma once
 
 #include <stdbool.h>
@@ -73,6 +74,8 @@ int lui_traceback(lua_State *L);
 int lui_role(const char *name);                          // a theme role by name, -1 unknown
 bool lui_pcall_result(lua_State *L, int nargs);          // fn and args on the stack; true if it returned true
 void lui_pcall_handler(lua_State *L, int nargs);         // fn and args on the stack; keeps errors
+void lui_set_pending(lua_State *L);                      // pops an error; kept if it is the first (ui_quit)
+bool lui_has_pending(lua_State *L);
 void lui_fail(lua_State *L, const char *what);           // raises "ui: what: <errno text>"
 void lui_open_dialogs(lua_State *L);
 void lui_open_images(lua_State *L);                      // ui.image
@@ -109,6 +112,13 @@ lua_Integer lui_arg_int(lua_State *L, int idx, const char *what);
 bool lui_arg_bool(lua_State *L, int idx, const char *what);
 const char *lui_arg_str(lua_State *L, int idx, const char *what);
 int lui_arg_enum(lua_State *L, int idx, const char *what, const char *const *names);
+
+// lui_watch.c
+int lui_l_watch(lua_State *L);                           // ui.watch(target, events, fn)
+void lui_open_watches(lua_State *L);
+void lui_reset_watches(lua_State *L);                    // after ui_exit: every watch inactive
+void lui_watches_lost(void);                             // the module state is closing
+void lui_watch_after_handler(lua_State *L);              // after every Lua handler: re-fire dirty targets
 
 // lui_menu.c
 // Build the items of the table at idx: a menu bar (titles at depth 0) or a popup

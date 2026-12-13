@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include <unistd.h>
 
 #include "lauxlib.h"
 #include "lua.h"
@@ -179,7 +180,41 @@ static int f_fail_next_event(lua_State *L)
     return 0;
 }
 
+// Pipes for the fd-watch tests (watch.lua): thin wrappers over the host's calls.
+static int f_pipe(lua_State *L)
+{
+    int fds[2];
+    if (pipe(fds) < 0)
+        return luaL_error(L, "pipe failed");
+    lua_pushinteger(L, fds[0]);
+    lua_pushinteger(L, fds[1]);
+    return 2;
+}
+
+static int f_write(lua_State *L)
+{
+    size_t n;
+    const char *s = luaL_checklstring(L, 2, &n);
+    lua_pushinteger(L, write((int)luaL_checkinteger(L, 1), s, n));
+    return 1;
+}
+
+static int f_read(lua_State *L)
+{
+    char buf[256];
+    ssize_t n = read((int)luaL_checkinteger(L, 1), buf, sizeof buf);
+    lua_pushlstring(L, buf, n > 0 ? (size_t)n : 0);
+    return 1;
+}
+
+static int f_close(lua_State *L)
+{
+    lua_pushinteger(L, close((int)luaL_checkinteger(L, 1)));
+    return 1;
+}
+
 static const luaL_Reg fake_functions[] = {
+    { "pipe", f_pipe }, { "write", f_write }, { "read", f_read }, { "close", f_close },
     { "reset", f_reset }, { "log", f_log }, { "clear", f_clear }, { "count", f_count },
     { "press", f_press }, { "press_double", f_press_double }, { "move", f_move },
     { "key", f_key }, { "images", f_images }, { "menu", f_menu }, { "popup_done", f_popup_done }, { "focus", f_focus }, { "wm", f_wm }, { "geometry", f_geometry }, { "advance", f_advance },

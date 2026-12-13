@@ -55,23 +55,33 @@ int lui_traceback(lua_State *L)
 
 // fn and nargs arguments are on the stack top. An error is kept (the first one)
 // and ends the loops (ui_quit); the module function that runs them re-raises it.
+void lui_set_pending(lua_State *L)
+{
+    if (!lui_has_pending(L)) {
+        lua_pushvalue(L, -1);
+        lua_rawsetp(L, LUA_REGISTRYINDEX, &pending_key);
+        ui_quit();
+    }
+    lua_pop(L, 1);
+}
+
+bool lui_has_pending(lua_State *L)
+{
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &pending_key);
+    bool have = !lua_isnil(L, -1);
+    lua_pop(L, 1);
+    return have;
+}
+
 void lui_pcall_handler(lua_State *L, int nargs)
 {
     int base = lua_gettop(L) - nargs;
     lua_pushcfunction(L, lui_traceback);
     lua_insert(L, base);
-    if (lua_pcall(L, nargs, 0, base) != LUA_OK) {
-        lua_rawgetp(L, LUA_REGISTRYINDEX, &pending_key);
-        bool have = !lua_isnil(L, -1);
-        lua_pop(L, 1);
-        if (!have) {
-            lua_pushvalue(L, -1);
-            lua_rawsetp(L, LUA_REGISTRYINDEX, &pending_key);
-            ui_quit();
-        }
-        lua_pop(L, 1);
-    }
+    if (lua_pcall(L, nargs, 0, base) != LUA_OK)
+        lui_set_pending(L);
     lua_remove(L, base);
+    lui_watch_after_handler(L);
 }
 
 bool lui_pcall_result(lua_State *L, int nargs)
@@ -81,19 +91,13 @@ bool lui_pcall_result(lua_State *L, int nargs)
     lua_insert(L, base);
     bool handled = false;
     if (lua_pcall(L, nargs, 1, base) != LUA_OK) {
-        lua_rawgetp(L, LUA_REGISTRYINDEX, &pending_key);
-        bool have = !lua_isnil(L, -1);
-        lua_pop(L, 1);
-        if (!have) {
-            lua_pushvalue(L, -1);
-            lua_rawsetp(L, LUA_REGISTRYINDEX, &pending_key);
-            ui_quit();
-        }
+        lui_set_pending(L);
     } else {
         handled = lua_type(L, -1) == LUA_TBOOLEAN && lua_toboolean(L, -1);
+        lua_pop(L, 1);
     }
-    lua_pop(L, 1);   // the result or the error
     lua_remove(L, base);
+    lui_watch_after_handler(L);
     return handled;
 }
 
@@ -125,6 +129,7 @@ static int l_exit(lua_State *L)
     ui_exit();
     inited = false;
     lui_reset_objects(L);
+    lui_reset_watches(L);
     lua_newtable(L);
     lua_rawsetp(L, LUA_REGISTRYINDEX, &timers_key);
     lui_raise_pending(L);
@@ -350,6 +355,7 @@ static int state_gc(lua_State *L)
         lui_enter(L);
         ui_exit();
         inited = false;
+        lui_watches_lost();
     }
     return 0;
 }
@@ -358,13 +364,14 @@ static const luaL_Reg functions[] = {
     { "init", l_init }, { "exit", l_exit }, { "run", l_run }, { "quit", l_quit },
     { "dispatch", l_dispatch }, { "fd", l_fd }, { "next_timeout", l_next_timeout },
     { "timer", l_timer }, { "clipboard", l_clipboard }, { "set_clipboard", l_set_clipboard },
-    { "color", l_color }, { "window", l_window },
+    { "color", l_color }, { "window", l_window }, { "watch", lui_l_watch },
     { NULL, NULL },
 };
 
 int luaopen_ui(lua_State *L)
 {
     lui_open_objects(L);
+    lui_open_watches(L);
     if (luaL_newmetatable(L, TIMER_META)) {
         lua_pushvalue(L, -1);
         lua_setfield(L, -2, "__index");

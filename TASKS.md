@@ -54,7 +54,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.2 Widget library. |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (done, `modules/apps/ui.md`). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (done, `modules/apps/ui.md`), b title bar maximize (done, `modules/apps/gui.md`). | ✅ | a: S, b: S |
-| &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (`ui-lua-watch.md`). | ✅ | S |
+| &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (done, `modules/apps/ui.md`). | ✅ | S |
 | &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (`tree-store.md`), b widget (`tree-view.md`), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S |
 | &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (`md-doc.md`), b layout (`md-layout.md`), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |

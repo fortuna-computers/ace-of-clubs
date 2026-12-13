@@ -1,4 +1,4 @@
--- uilua.lua: the Lua binding of the widget library (task 9.2.14a) against the real
+-- uilua.lua: the Lua binding of the widget library (tasks 9.2.14a, 9.2.16) against the real
 -- window manager: it starts /sys/wm itself. Needs the graphics card.
 -- Run: lua /sys/tests/uilua.lua      Prints failures and a summary.
 local passed, failed = 0, 0
@@ -97,10 +97,64 @@ if connected then
   check(result == "ok", "dialog ended by a timer: " .. tostring(result))
   check(not dlg.alive, "dialog destroyed")
 
-  -- ui.run ends with the last window.
+  -- Fd watches (9.2.16). A LuaSocket loopback connection: three lines in one
+  -- send arrive as one readable event; LuaSocket buffers them, and the binding's
+  -- dirty re-fire hands each to its own call.
+  local function pump_until(cond, ms)
+    for _ = 1, ms // 10 do
+      if cond() then return true end
+      ui.dispatch(); posix.sleep(0.01)
+    end
+    return cond()
+  end
+  local socket = require "socket"
+  local server = assert(socket.bind("127.0.0.1", 0))
+  local _, port = server:getsockname()
+  server:settimeout(2)
+  local client = assert(socket.connect("127.0.0.1", tonumber(port)))
+  local peer = assert(server:accept())
+  client:settimeout(0)
+  local lines, sev, closed = {}, {}, false
+  local wsock = ui.watch(client, "r", function(w, ev)
+    sev[#sev + 1] = ev
+    if not ev:find("r", 1, true) then return end   -- 'h'/'e' alone: auto-canceled
+    local line, err = client:receive("*l")
+    if line then lines[#lines + 1] = line
+    elseif err == "closed" then closed = true; w:cancel() end
+  end)
+  check(wsock.target == client and wsock.events == "r", "socket watch fields")
+  peer:send("one\ntwo\nthree\n")
+  pump_until(function() return #lines == 3 end, 2000)
+  check(#lines == 3 and lines[1] == "one" and lines[3] == "three",
+        "socket watch got three lines: " .. table.concat(lines, ",") .. " events " .. table.concat(sev, ","))
+  peer:close()
+  pump_until(function() return not wsock.active end, 2000)
+  check(not wsock.active, "socket watch ended after the close: events " .. table.concat(sev, ","))
+  print("uilua: socket close events " .. table.concat(sev, ",") .. (closed and " (receive: closed)" or ""))
+  client:close()
+
+  -- A posix pipe, posix.fd objects as targets: closing the write end ends the watch.
+  local pr, pw = posix.pipe()
+  local got, pev = "", {}
+  local wpipe = ui.watch(pr, "r", function(_, ev)
+    pev[#pev + 1] = ev
+    if ev:find("r", 1, true) then got = got .. pr:read() end
+  end)
+  pw:write("ping")
+  pump_until(function() return got == "ping" end, 1000)
+  pw:close()
+  pump_until(function() return not wpipe.active end, 1000)
+  check(got == "ping" and not wpipe.active, "pipe watch: got '" .. got .. "', events " .. table.concat(pev, ","))
+  pr:close()
+
+  -- ui.run ends with the last window, even with a watch active.
+  local wlisten = ui.watch(server, "r", function() end)
   ui.timer(100, function() if win.alive then win:destroy() end end)
   ui.run()
   check(not win.alive, "ui.run ended with the last window")
+  check(wlisten.active, "a watch stays active after ui.run")
+  wlisten:cancel()
+  server:close()
   ui.exit()
 end
 -- The WM's log shows nothing refused.

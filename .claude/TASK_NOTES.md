@@ -2,10 +2,6 @@
 
 Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-12): the history, settled points and open questions that used to sit in the table. Not read at session start: grep the task number (`grep -n -A1 '^## 9.2.17' .claude/TASK_NOTES.md`). The current plan or module file is the source of truth for a task; this file is where the row's own words went.
 
-## 3.12
-
-3.12 Mouse support in the terminal: mouse events reach terminal programs (e.g. xterm-style reporting escape sequences), plus selecting and pasting text. The card's terminal already does it (xterm mouse reporting, copy/paste: card repo `doc/modules/terminal.md`); left here: check that the reports reach programs through our TTY, and the scope.
-
 ## 15.1
 
 15.1 libvterm: port it (MIT, Paul Evans' library: a VT220/xterm escape-sequence parser and screen model) and make it available to programs (SDK library or built into `/sys`, to decide). Andre chose it, 2026-12-07; it is a new dependency, so confirm the version and how it is vendored when planning. Settled 2026-12-08: `sdk/vterm/`, release 0.3.3 unchanged, `ACE_VTERM` (DECISIONS "libvterm (15.1)"). Implemented: `sdk/vterm/`, `.claude/modules/apps/vterm.md`.

@@ -25,6 +25,8 @@ Three layers:
 
 **Programs' terminal modes** (termios, `proc_termios.c`): `ICANON` → `TTY_CANONICAL`, `ECHO` → `TTY_ECHO`, `ISIG` → `TTY_SIGNALS` (off: Ctrl-C is a plain byte even with a foreground group), `ICRNL` → `TTY_CRNL` (raw mode delivers Enter's `\r` as `\n`, echoed `\r\n`; provisional, OPEN_QUESTIONS), `VMIN`/`VTIME` → `tty_set_timing`. All four flags are in `TTY_DEFAULT_MODE`.
 
+Mouse: the card's terminal turns the mouse into xterm reports (its `doc/modules/terminal.md`); they reach programs in raw mode byte for byte (X10 bytes included: DEL, >= 0x80), and canonical mode and sh's editor drop SGR reports whole (X10 ones leak their 3 trailing bytes, as on Linux). Checked by reading the code (2026-12-13); task 3.12, to test it, was dropped.
+
 Not in the TTY: ANSI escape interpretation (the terminal emulator at the far end does it), job control and signals beyond Ctrl-C, keyboard/mouse in GUI or games mode.
 
 Tests: `make test` in `kernel/` runs the line discipline and queue tests on the host.

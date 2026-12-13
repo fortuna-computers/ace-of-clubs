@@ -166,6 +166,8 @@ input boxes, the clipboard. Custom widgets, drawing and images are 9.2.14b
    `ondone(box, result, text)`. Both use the non-blocking C calls with the
    binding's `UI_DIALOG_DONE` callback (it copies the input box's text) and
    `ui_dialog_run` for the blocking form.
+   If 9.2.21 is developed first: `ui.file_dialog{owner, mode = 'open'|'save', title,
+   path, filter, ondone}` → the path, or `nil, 'cancel'` (blocking), like the input box.
    If 9.2.20 is done: `ui.font_dialog{owner, title, font, ondone}` → the font
    (0-4), or `nil, 'cancel'` (blocking); `ondone(d, result, font)`.
 9. **Host tests** (`make test`, `kernel/Makefile`). Build the vendored Lua

@@ -248,7 +248,7 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 ## 9.2.21
 
-9.2.21 Open/Load/Save dialog: a global standard dialog in the WM (the window manager's own, shared by every app, not each app's own) to pick a file to open, load or save, browsing `/sys` and `/sd`. Asked by Andre 2026-12-13 with the `/doc` session. Users: Notepad (9.4d, open and save), the pixel art editor (9.10, load and save FVB), the Markdown viewer (9.11, open), the IDE (9.5). Open questions for planning: a library dialog in `sdk/ui` or a WM service, and the interface (Andre's call).
+9.2.21 Open/Load/Save dialog: a global standard dialog in the WM (the window manager's own, shared by every app, not each app's own) to pick a file to open, load or save, browsing `/sys` and `/sd`. Asked by Andre 2026-12-13 with the `/doc` session. Users: Notepad (9.4d, open and save), the pixel art editor (9.10, load and save FVB), the Markdown viewer (9.11, open), the IDE (9.5). Planned 2026-12-13: a library dialog, not the WM (ui.md "File dialog (9.2.21)").
 
 ## 9.3
 

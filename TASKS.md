@@ -112,7 +112,7 @@ Order: 12.3 (screenshots) before 12.2, so the pages get their screenshots.
 | &nbsp;&nbsp;&nbsp;12.2h Internals 1: hardware, kernel overview, boot, memory, processes, file systems, IPC. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2i Internals 2: drivers, kernel modules, graphics card, networking, build; final link check (last). Plan `docs-pages.md`; needs 12.2a-h. | ✅ | M |
 | 12.3 Screenshots of the card's screen from the PC, for the documentation. Split in two (12.3a done): | ✅ |  |
-| &nbsp;&nbsp;&nbsp;12.3b WM request, `screenshot` program, `kernel/tools/screenshot.py` (PNG + FVB). Plan `screenshot.md`; needs 12.3a. | ✅ | M |
+| &nbsp;&nbsp;&nbsp;12.3b WM request, `screenshot` program, `kernel/tools/screenshot.py` (PNG + FVB). Developed 2026-12-13 (code in 24b4dc8, closed by the commit after it); plan deleted. | ✅ | M |
 
 ### 14. Far future
 

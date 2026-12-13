@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Host tests for screenshot.py (task 12.3b): FVB decoding (raw and RLE),
-the PNG it writes, and the base64 block's extraction. Run by `make test`."""
+the PNG it writes, the base64 block's extraction, and the terminal
+mirror's decoding. Run by `make test`."""
 
 import base64
 import os
@@ -83,8 +84,22 @@ def test_extract():
         raise AssertionError(f"accepted {bad!r}")
 
 
+def test_mirror():
+    # Debug log lines as tty.c's mirror writes them: colors, other lines in
+    # between, a long output line split in two, input and other terminals.
+    log = ('\x1b[0;32mI (100) tty: tty0 < "screenshot\\r"\x1b[0m\n'
+           'I (101) tty: tty0 > "-----BEGIN FVB-----\\r\\n"\n'
+           'I (102) proc: 7 screenshot started by 2, group 7\n'
+           'I (103) tty: tty0 > "QUJD"\n'
+           'I (104) tty: tty0 > "REVG\\r\\n"\n'
+           'I (105) tty: tty1 > "not this terminal\\r\\n"\n')
+    assert shot.mirror_text(log) == "-----BEGIN FVB-----\r\nQUJDREVG\r\n"
+    assert shot.unescape(r'a\tb\x1b[K\"\\x41') == 'a\tb\x1b[K"\\x41'
+
+
 if __name__ == "__main__":
     test_decode()
     test_png()
     test_extract()
+    test_mirror()
     print("test_screenshot: all passed")

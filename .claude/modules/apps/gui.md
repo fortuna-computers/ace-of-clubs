@@ -37,12 +37,15 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_popupmenu.c`: popup (context) menus (`MENU_POPUP`): runs `wm_menu`'s popup mode with the bar's list drawing (task 9.2.9).
 - `wm_alloc.c`, `wm_alloc.h`: window ids and the card's image and font slots (plain C).
 - `wm_clip.c`: the clipboard's store (task 9.2.13): one reference-counted buffer, its checks (64 KB, type, UTF-8); the CLIP_GET stream and CLIP_SET's batch are in `wm_clients.c` (plain C, host-tested).
-- `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_clip.c`.
+- `wm_shot.c`, `wm_shot.h`: a screenshot's state (task 12.3b): one shot at a time, the rectangle asked of the card, the chunks forwarded or dropped, the final REPLY (plain C, host-tested); `WM_SHOT` and the card's chunks are handled in `wm_clients.c`.
+- `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_clip.c`, `test_wm_shot.c`.
 
 `sdk/wm/`:
 - `wm_client.c`, `wm_client.h`: the client library (queues, HELLO, windows, drawing, events).
 - `wm_proto.c`, `wm_proto.h`: message packing and unpacking, shared with the WM.
 - `test/test_wm_proto.c`: host test of the protocol.
+
+Other parts of screenshots (12.3b): the program `programs/screenshot/screenshot.c` (`screenshot [-w] [-d SECONDS] [-o FILE]`) and the PC script `kernel/tools/screenshot.py` (over the debug USB port; host test `test_screenshot.py`).
 
 `sdk/ui/` (the widget library, whose Code map is in [ui.md](ui.md)):
 - `ui_context.c`: the library side of popup menus: `ui_popup_menu` sends `MENU_POPUP`, `MENU_POPUP_DONE` comes back as `UI_MENU` / `UI_MENU_CLOSED`; context-menu bubbling (`UI_MSG_CONTEXT`).

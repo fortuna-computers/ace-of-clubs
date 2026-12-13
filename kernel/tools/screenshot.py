@@ -3,26 +3,28 @@
 
     kernel/tools/screenshot.py [-w] [-d N] [--port PORT] out.png
 
-Types `screenshot [-w] [-d N]` into sh over the UART (the window manager
-must be running), reads the picture it prints as base64 between
-"-----BEGIN FVB-----" and "-----END FVB-----", and writes two files:
-out.fvb, the bytes exactly as the graphics card sent them (its own image
-format, for the Help app), and out.png, decoded from it (for GitHub).
+Types `screenshot [-w] [-d N]` into sh over the board's debug USB port
+(the window manager must be running), reads the picture it prints as
+base64 between "-----BEGIN FVB-----" and "-----END FVB-----" from the
+terminal mirror (CONFIG_TTY_MIRROR: the debug log's `tty0 > "..."`
+lines), and writes two files: out.fvb, the bytes exactly as the graphics
+card sent them (its own image format, for the Help app), and out.png,
+decoded from it (for GitHub).
 
     -w          the focused window, frame included (default: the whole screen)
     -d N        the board waits N seconds first (to open a menu meanwhile)
-    --port      the UART port (default: the CH340, /dev/serial/by-id/usb-1a86_*)
+    --port      the debug USB port (default: /dev/serial/by-id/usb-Espressif_*)
 
-Opening the UART resets the board (the CH340's DTR/RTS lines drive its
-auto-reset circuit, as for the board test battery), so the picture is of
-the session that boot starts: the desktop, or what -d leaves time to open.
-Needs Python 3 and pyserial (as the battery, test/board/run.py, whose UART
-code this uses). The PNG is written with the standard library
+The debug USB port, unlike the CH340 UART, opens without resetting the
+board (as kernel/tools/kshell-drive.sh uses it), so the picture is of the
+session as it is: open what you want on the screen, then run this.
+Needs Python 3 and pyserial. The PNG is written with the standard library
 only (zlib, struct): an 8-bit palette image in the card's 16 colors.
 """
 
 import argparse
 import base64
+import glob
 import os
 import re
 import struct
@@ -33,7 +35,11 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 BEGIN, END = "-----BEGIN FVB-----", "-----END FVB-----"
 TIMEOUT = 60   # seconds for the whole picture to arrive
-WM_TRIES, WM_WAIT = 5, 2   # after the boot, the window manager starts within seconds
+PORT = "/dev/serial/by-id/usb-Espressif_*"
+# A terminal mirror line of the debug log (kernel/drivers/tty/tty.c,
+# mirror_log): what went to tty0, escaped by tty_escape.c.
+MIRROR = re.compile(r'tty0 > "(.*)"\s*$')
+ESCAPES = {"r": "\r", "n": "\n", "t": "\t", "a": "\a", "b": "\b", '"': '"', "\\": "\\"}
 
 # The card's 16 colors, copied from the card's repository,
 # tools/fvb-convert/fortuna.pal (JASC-PAL).
@@ -118,30 +124,54 @@ def extract_base64(text):
         raise ValueError(f"bad base64 between the markers: {e}") from None
 
 
+def unescape(text):
+    """The bytes a mirror line stands for (the reverse of tty_escape.c), as
+    text: \\r, \\n, \\t, \\a, \\b, \\", \\\\ and \\xNN."""
+    return re.sub(r'\\(x[0-9a-f]{2}|.)',
+                  lambda m: chr(int(m.group(1)[1:], 16)) if len(m.group(1)) == 3
+                  else ESCAPES.get(m.group(1), m.group(0)), text)
+
+
+def mirror_text(log):
+    """What went to the terminal, from debug log lines (other lines and
+    ESP-IDF's color codes are dropped)."""
+    out = []
+    for line in log.splitlines():
+        m = MIRROR.search(re.sub(r"\x1b\[[0-9;]*m", "", line))
+        if m:
+            out.append(unescape(m.group(1)))
+    return "".join(out)
+
+
 def take(args):
     """Type the screenshot command into sh; the base64 block's bytes."""
-    sys.path.insert(0, os.path.join(HERE, "..", "..", "test", "board"))
-    import run   # the board battery's UART code (needs pyserial)
+    import serial   # pyserial
 
-    board = run.Board(args.port, os.path.join(HERE, "..", "build", "screenshot"))
-    try:
-        # As for the battery: opening the CH340 resets the board, so this
-        # waits for that boot, then for the window manager to start.
-        board.after_boot(0)
-        command = "screenshot" + (" -w" if args.w else "") + (f" -d {args.d}" if args.d else "")
-        for attempt in range(WM_TRIES):
-            start = board.enter(command)
-            m = board.wait_for(re.escape(END) + r"|screenshot: ([^\r\n]*)\r?\n", TIMEOUT + args.d,
-                               start=start)
-            if m.group(0) == END:
-                return extract_base64(run.clean(board.uart.text(start)))
-            if "needs the window manager" not in m.group(1) or attempt == WM_TRIES - 1:
+    ports = sorted(glob.glob(args.port))
+    if not ports:
+        raise ValueError(f"no debug USB port matches {args.port}")
+    command = "screenshot" + (" -w" if args.w else "") + (f" -d {args.d}" if args.d else "")
+    text, partial, seen_mirror = "", b"", False
+    with serial.Serial(ports[0], 115200, timeout=0.2) as port:
+        port.write(b"\r")   # a fresh prompt, so a half-typed line doesn't spoil the command
+        time.sleep(0.5)
+        port.reset_input_buffer()
+        port.write(command.encode() + b"\r")
+        end = time.monotonic() + TIMEOUT + args.d
+        while time.monotonic() < end:
+            lines = (partial + port.read(4096)).split(b"\n")
+            partial = lines.pop()   # an incomplete last line waits for the next read
+            new = mirror_text(b"\n".join(lines).decode("latin-1"))
+            seen_mirror |= new != ""
+            text += new
+            if END in text:
+                return extract_base64(text)
+            m = re.search(r"screenshot: ([^\r\n]*)\r?\n", text)
+            if m:
                 raise ValueError(f"the board said: screenshot: {m.group(1)}")
-            time.sleep(WM_WAIT)
-    except (run.TestFailure, run.BoardCrash) as e:
-        raise ValueError(str(e)) from None
-    finally:
-        board.close()
+    if not seen_mirror:
+        raise ValueError("no terminal mirror lines on the debug port (CONFIG_TTY_MIRROR off?)")
+    raise ValueError(f"no {END} within {TIMEOUT + args.d} s")
 
 
 def main():
@@ -149,7 +179,7 @@ def main():
     parser.add_argument("png", help="the PNG to write (the FVB goes next to it, as .fvb)")
     parser.add_argument("-w", action="store_true", help="the focused window, frame included")
     parser.add_argument("-d", type=int, default=0, metavar="N", help="wait N seconds first")
-    parser.add_argument("--port", default="/dev/serial/by-id/usb-1a86_*")
+    parser.add_argument("--port", default=PORT)
     args = parser.parse_args()
     if not args.png.endswith(".png"):
         parser.error("the output file must end in .png")

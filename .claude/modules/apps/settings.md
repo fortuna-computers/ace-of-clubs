@@ -44,6 +44,6 @@ The system's settings in one window: a list of pages on the left, the selected p
 - The offset shift and a running NTP sync can race (NTP wins at its next sync; harmless).
 - One copy at a time isn't enforced (a plain `start.menu` entry).
 - Themes don't carry the background.
-- Color picking is a numbered drop-down plus a swatch, not a grid.
+- Color picking is a numbered drop-down plus a swatch, not a grid. (9.3c1 moves both into the widget library, items "N Name": ui.md "Terminal settings (9.3c)".)
 - No CPU use per process on the Processes page (kshell's `tasks` has it; not in the ABI).
 - The look of Dark and High-contrast: Andre judges them on the board.

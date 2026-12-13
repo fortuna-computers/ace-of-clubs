@@ -23,10 +23,9 @@ int ui_color_dropdown_select(ui_widget *dd, int color);
 ui_widget *ui_swatch_new(ui_widget *parent, int x, int y, int w, int h);
 int ui_swatch_set(ui_widget *s, int color);   // EINVAL outside -2..15
 ```
-- Names: the card's palette (`~/prj/fortuna-graphics-card/src/` grep `palette.c`); a
-  private 16-entry table. Known: 0 black, 3 blue, 4 green, 5 sky blue, 6 lime, 7 cyan,
-  8 red, 9 magenta, 10 dark orange, 11 violet, 12 orange, 14 yellow, 15 white
-  (`sdk/ui/term/ui_term_colors.c:6`); read 1, 2, 13 from the card.
+- Names (card `src/framebuffer/palette.c:11-26`), a private 16-entry table: 0 Black,
+  1 Navy, 2 Dark green, 3 Blue, 4 Green, 5 Sky blue, 6 Lime, 7 Cyan, 8 Red, 9 Magenta,
+  10 Dark orange, 11 Violet, 12 Orange, 13 Pink, 14 Yellow, 15 White.
 
 ## Steps
 1. `sdk/ui/ui_color.c` (new; touch `kernel/main/rom.cmake`), declarations in `ui.h` after

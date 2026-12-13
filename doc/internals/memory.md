@@ -1,0 +1,51 @@
+# Memory
+
+## What is where
+
+| Memory | Size | Holds |
+|---|---|---|
+| Internal RAM | about 512 KB | the kernel, drivers, FreeRTOS, task stacks up to 16 KB, `ace_malloc_fast` blocks |
+| PSRAM | 8 MB (octal) | programs (code and data), their `malloc` blocks, pipe buffers, larger stacks |
+| Flash | 16 MB | the firmware (kernel and the `/sys` ROM disk), settings |
+
+The flash layout (`kernel/partitions.csv`):
+
+| Partition | Offset | Size | |
+|---|---|---|---|
+| `nvs` | 0x9000 | 24 KB | ESP-IDF's settings store (the saved Wi-Fi network) |
+| `phy_init` | 0xF000 | 4 KB | the radio's calibration |
+| `factory` | 0x10000 | about 16 MB | the firmware, `/sys` included |
+
+PSRAM is slower than internal RAM; the chip's cache hides much of it. Three busy
+processes can each take longer than they would alone, because of contention for it.
+
+## Per-process memory
+
+A program's `malloc`, `calloc`, `realloc` and `strdup` are kernel wrappers. Each
+block gets a 24-byte header and is linked into its process's list, so:
+
+- every block belongs to a process, and **all are freed when it ends**;
+- `free` of a pointer the process does not own ends it (exit 134);
+- `ps` shows each process's PSRAM and fast bytes.
+
+`ace_malloc_fast` allocates in internal RAM, and refuses an allocation that would
+leave less than 64 KB free there, so a program cannot starve the kernel or new task
+stacks. Its blocks are released with plain `free`.
+
+## Stacks
+
+A process's main thread gets the stack its ELF file asks for (default 8 KB, at most
+1 MB): up to 16 KB in internal RAM, more in PSRAM. A stack overflow is **not**
+caught per process: FreeRTOS's check halts the chip. Each process logs its stack
+use when it ends.
+
+## Protection
+
+The chip cannot isolate processes. A stray write goes unnoticed. What the kernel
+catches is a CPU fault (a bad pointer, an illegal instruction, a division by zero):
+a handler per exception cause ends only the faulting process, as long as the fault
+is in the program's own code. See [Processes](processes.md).
+
+The kernel's own code uses plain `malloc` on its heaps; memory that newlib takes on
+a program's behalf (a `FILE`'s buffer) is the kernel's, freed by `fclose`.
+See [kernel-mem](modules/kernel-mem.md).

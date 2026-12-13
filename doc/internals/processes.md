@@ -1,0 +1,75 @@
+# Processes and the program loader
+
+## Processes
+
+FreeRTOS has tasks only. The `proc` module adds **processes**: a table of up to 16
+entries (zombies included), each with its own files, memory, environment, current
+directory and one or more threads (each a FreeRTOS task).
+
+- **Start.** There is no `fork`. `proc_spawn_file(path, ...)` loads an ELF file and
+  starts its `main` in a new task; `posix_spawn` is the program-facing form. The
+  child gets three descriptors for its standard streams (the terminal by default).
+- **pids** grow from 1 and wrap; a freed pid is not reused soon.
+- **Ending.** `exit` or returning from `main` ends the process. It stays a
+  *zombie*, with its exit code, until its parent waits for it. Children of the
+  kernel, and orphans, are freed as soon as they end. Only the parent may wait.
+- **Kill.** `kill` asks a process to stop: it ends at its next terminal read or
+  write (these wake every 100 ms to check). If it has not stopped after 2 seconds,
+  its task is deleted by force, and a lock it held at that moment stays taken.
+- **Process groups.** Each process is in a group; the terminal has a foreground
+  group, and Ctrl-C stops all of it (exit 130). A shell makes each pipeline a group.
+- **Waiting.** `waitpid` waits in 100 ms steps and checks for a kill between them,
+  so a waiting shell can be stopped.
+- **Environment.** Each process has its own `NAME=value` list, copied from its
+  parent's at spawn.
+- **Standard streams.** At spawn the kernel opens three `stdio` streams on the
+  process's descriptors and makes them the task's own.
+
+### Threads
+
+A process can have threads (`pthread_create`, C11 `thrd_create`), each a task
+sharing the process's memory and descriptors. When a process ends, its threads are
+stopped; `exit` waits up to 2 seconds for threads that do not reach a check.
+Cancellation, signals to threads and scheduling attributes are not supported.
+
+### Signals
+
+There are none: `kill` ends its target with exit code 128 + the signal number,
+and Ctrl-C ends the foreground group. A write to a pipe no one reads ends the
+writer with 141.
+
+### Crashes
+
+An exception handler for each CPU fault cause replaces ESP-IDF's panic. When the
+fault is in the program's own code (or in a module it loaded, or a ROM C library
+function it called directly), the handler records the cause, the address and a few
+return addresses, rewrites the exception frame, and the process ends as killed
+after the debug console logs where. Exit codes: 139 for bad addresses, 132 for
+illegal instructions, 135 for bus errors, 136 for a division by zero. A fault
+where a kernel lock could be held halts the chip instead. See
+[Getting started with the SDK](../developer/getting-started-sdk.md) for the codes.
+
+## The loader
+
+The loader (`kernel/loader/`) turns an ELF file into a running program with
+Espressif's `elf_loader`:
+
+1. The file is read through the VFS, so `/sys` and `/sd` work alike.
+2. Code and data are copied into **PSRAM** (the code through the data bus, and run
+   through its instruction-bus alias). Each spawn loads its own copy.
+3. Undefined names are **resolved** by the kernel's own table, generated at build
+   time from `sdk/symbols.txt`: a line `sin` passes newlib's function through, and
+   `exit proc_exit` maps a name to a kernel function. A name not in the table makes
+   the load fail with `ENOSYS`, and the debug console names it.
+4. `environ` is resolved per program, to a variable in its own image.
+5. The stack size comes from the ELF's `PT_GNU_STACK` header.
+
+Errors: `ENOENT`, `ENOEXEC` (not an ELF, no entry point, or constructors and
+destructors, which are not supported), `ENOSYS` (an unexported symbol), `ENOMEM`,
+`EIO`. Loads take turns, because elf_loader's resolver gets no context.
+
+`dlopen` loads a module (a Lua C module) into the calling process the same way,
+with its own copy, freed when the process ends.
+
+Pages for the headers: [kernel-proc](modules/kernel-proc.md),
+[kernel-loader](modules/kernel-loader.md).

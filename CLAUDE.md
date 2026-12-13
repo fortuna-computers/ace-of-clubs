@@ -23,7 +23,7 @@ Project-specific notes on the agreement:
 - `.claude/OPEN_QUESTIONS.md`: provisional choices made in code/tests.
 - `.claude/COVERAGE.md`: what the board test battery (`test/board/`) checks, file by file, what it leaves out, and the checks Andre does by hand.
 - `.claude/FAILURE.md`: the last full battery run (written by TEST).
-- `doc/`: human documentation (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`, `board-testing.md`; `card-prompts/`: prompts for Andre to paste into a graphics-card session). Not kept up to date for now: update it **only when asked**, not with other changes.
+- `doc/`: the user documentation (user, developer and internals), read in the Help app and on GitHub. It follows `.claude/DOCUMENTATION.md` (read it before writing a page) and is kept in sync: DEVELOP updates the reference pages its change affects, in the same commit; `/doc` sessions write the guides. Until the migration (12.2) it still holds the old files (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`, `board-testing.md`; `card-prompts/`: prompts for Andre to paste into a graphics-card session).
 
 To save tokens: at session start read only `.claude/STATUS.md`. Don't read `.claude/DECISIONS.md` or `.claude/OPEN_QUESTIONS.md` whole; grep `.claude/` for the topic at hand. Keep build and serial output short (`make` is quiet by default; `make V=1` only when the full log is needed). Read only the module files relevant to the current task, not the whole `.claude/modules/` tree. When a module's design changes, update its file. Update `design.md` only if the overall picture or the module list changes.
 

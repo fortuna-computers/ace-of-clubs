@@ -100,8 +100,8 @@ library is `<wm_client.h>` (in `wm/`): `wm_connect`, `wm_window_create`,
 `wm_draw` (the same `fc_*` command bytes, for one window's client part),
 `wm_event_next`. Build with `$(ACE_WM_CLIENT)` in the make rule's
 prerequisites, or `SOURCES app.c ${ACE_WM_CLIENT}` with CMake (it brings the
-card's library too). The full interface, protocol and rules are in
-`doc/wm.md`; samples: `programs/tests/wmdemo/` and `programs/tests/wmtest/`.
+card's library too). The full interface, protocol and rules will be in
+`doc/` (12.2); samples: `programs/tests/wmdemo/` and `programs/tests/wmtest/`.
 
 Programs with widgets use the widget library `<ui.h>` (in `ui/`) on top of
 it: windows made of widgets, `ui_run`, callbacks. Build with `$(ACE_UI)`

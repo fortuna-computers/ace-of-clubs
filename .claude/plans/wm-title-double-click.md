@@ -3,7 +3,7 @@
 ## Goal
 A double-click with the left button on a window's title bar toggles maximized and
 normal, like the maximize box. **Needs the card change** in
-`doc/card-prompts/card-title-double-click.md` first: don't start until the card
+`git show 3ff2db9:doc/card-prompts/card-title-double-click.md` (paste it into a card session) first: don't start until the card
 project has it (check its `doc/protocol.md` § Events for "move zone").
 
 ## Why the card
@@ -30,8 +30,7 @@ the WM as frame-part mouse-button events and are already marked.
    `mouse()`, `wm_route.c`); add a `win_title_double_click(win_t *w, x, y)` in
    `wm_windows.c` that hit-tests the title (reuse the frame geometry used to build
    the zone set) and toggles with `win_set_state`.
-2. `doc/wm.md`: one line under window states (human doc, in scope because it
-   describes the feature).
+2. `doc/`: if the window-manager user page exists (12.2), one line on it.
 3. Host test in the WM's tests (the frame geometry / toggle rule, if the existing
    tests cover `wm_windows.c`); otherwise a `wmtest` check is not possible (no
    synthetic card double-click): hand check.

@@ -62,7 +62,7 @@ Make this session a PLAN session: designing the solution, organizing the tasks, 
 - A DEVELOP session develops it and deletes the plan file in the same commit (git history
   keeps it); its decisions and open questions are carried by that commit message.
 - A request for another project (e.g. the graphics card) is written as a prompt in
-  `doc/card-prompts/`, for me to paste into a session there.
+  the conversation, for me to paste into a session there (no file).
 
 ## Tests (in plans)
 - Write tests from the use cases / business rules I give. Look actively for corner cases;

@@ -2,8 +2,7 @@
 
 Short on purpose: it is read at the start of every session. Finished roadmap
 sections are in Part 2 of `TASKS.md`; the details of each piece of work are in
-its commit message and its module file (`.claude/modules/`). `doc/FEATURES.md`
-lists features but is not kept up to date for now. Add only what the next
+its commit message and its module file (`.claude/modules/`). The old `doc/` files (FEATURES, wm, kernel-api, ...) were deleted for 12.2; read them with `git show 3ff2db9:doc/<file>`. Add only what the next
 session needs.
 
 ## Where we are
@@ -12,9 +11,9 @@ session needs.
 - Program SDK in `sdk/` (programs and Lua C modules, make and CMake).
 - Source: kernel (ESP-IDF project; `make` here) in `kernel/`, `/sys`'s programs in `programs/`, Claude's notes in `.claude/`, human docs in `doc/` (DECISIONS 2026-12-06, Repository layout).
 - Networking (milestone 8, except SSH and the "maybe" tasks): Wi-Fi, sockets, NTP, TLS and the network programs. See `modules/kernel/networking.md`, `clock.md`.
-- Window manager (9.0, 9.1.1-9.1.3): menu bar, Start menu, window states, Alt+Tab. See `doc/wm.md`, `modules/apps/gui.md` (with its Code map).
+- Window manager (9.0, 9.1.1-9.1.3): menu bar, Start menu, window states, Alt+Tab. See `modules/apps/gui.md` (with its Code map).
 - Widget library (9.2.1-9.2.13: through dialogs and the clipboard; WM protocol 7): `sdk/ui/`, core, label to progress bar; `uitest`/`uidemo`. See `modules/apps/ui.md` and the `9.2.x` commits.
-- libvterm (15.1/15.2, `sdk/vterm/`, `modules/apps/vterm.md`) and pseudo-terminals (15.3, `openpty`, `modules/kernel/terminal.md`) are done, and so is the GUI terminal (9.3a/b: the `term` program and the widget `sdk/ui/ui_term.h`, `sdk/ui/term/`, with scrollback, selection and mouse reports; `modules/apps/ui.md`, DECISIONS "GUI terminal as built"). The Wi-Fi config app is done (9.4a: `/sys/wificonf`, opened by "Configure..." in the Wi-Fi drop-down; `modules/apps/wificonf.md`). Planned tasks: their `TASKS.md` rows name the plan (`.claude/plans/`) and what each waits for; two wait for card changes (prompts in `doc/card-prompts/`, to paste into a card session). Earlier milestones (6, 7, 10.1, 13.1, 16.1) are in Part 2 of `TASKS.md`.
+- libvterm (15.1/15.2, `sdk/vterm/`, `modules/apps/vterm.md`) and pseudo-terminals (15.3, `openpty`, `modules/kernel/terminal.md`) are done, and so is the GUI terminal (9.3a/b: the `term` program and the widget `sdk/ui/ui_term.h`, `sdk/ui/term/`, with scrollback, selection and mouse reports; `modules/apps/ui.md`, DECISIONS "GUI terminal as built"). The Wi-Fi config app is done (9.4a: `/sys/wificonf`, opened by "Configure..." in the Wi-Fi drop-down; `modules/apps/wificonf.md`). Planned tasks: their `TASKS.md` rows name the plan (`.claude/plans/`) and what each waits for; two wait for card changes (prompts: `git show 3ff2db9:doc/card-prompts/<file>`, to paste into a card session). Earlier milestones (6, 7, 10.1, 13.1, 16.1) are in Part 2 of `TASKS.md`.
 - Board battery (last full runs, 2026-12-07, with the echo-checked runner): 618-621 passed, 1-4 failed, 2-7 skipped; the failures are unrelated flakes (see below).
 
 ## Next

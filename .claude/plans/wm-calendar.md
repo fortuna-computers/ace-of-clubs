@@ -131,8 +131,8 @@ Expected size: ~400-600 lines with tests. One task.
    bar must still behave; the clock itself needs a mouse, checked by hand).
 5. Docs (DEVELOP's doc exception): `gui.md` Code map lines for
    `wm_calendar.c/h`, `wm_calview.c` and the changed purpose of
-   `wm_barparts.c`/`wm_status.c` if it changes; `doc/wm.md` the clock
-   paragraph (kept current by developing sessions).
+   `wm_barparts.c`/`wm_status.c` if it changes; the clock
+   paragraph of the window-manager page in `doc/`, if it exists (12.2).
 6. Delete this plan in the same commit; the commit message carries
    `Decisions:` and `Open questions:`.
 

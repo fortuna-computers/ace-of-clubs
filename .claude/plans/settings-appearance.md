@@ -38,7 +38,7 @@ prompt) and two pages: **Background** and **Appearance**. Started from a
   new patterns): `desktop` (color), `desktop_pattern` (radio: none / dots /
   checker), `desktop_pattern_color` (color; disabled when the pattern is
   none), and a **preview** box (a custom widget drawing the desktop color and
-  pattern as the WM does: `doc/wm.md` "The theme": dots = one pixel every 4,
+  pattern as the WM does: `git show 3ff2db9:doc/wm.md` "The theme": dots = one pixel every 4,
   rows offset; checker).
 - **Appearance page**: a **theme** drop-down (presets) plus **every key**:
   - Theme presets are **files**: `/sys/etc/themes/*.conf` (built in, from

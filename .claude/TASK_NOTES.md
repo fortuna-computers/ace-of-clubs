@@ -48,7 +48,7 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 ## 9.2.15
 
-9.2.15 Double-click. The card already marks double clicks (card task 17.13, flags bit 5) and fortuna_client, the WM and `ui_mouse.double_click` pass them on; split in two (2026-12-08): 9.2.15a widgets: word select in the text field and text area (drag extends by words), UI_ACTIVATE on a list box row (plan `ui-double-click.md`); 9.2.15b title bar toggles maximize, needs a card change first (prompt `doc/card-prompts/card-title-double-click.md`; plan `wm-title-double-click.md`). Needs 9.2.5. Asked by Andre 2026-12-07.
+9.2.15 Double-click. The card already marks double clicks (card task 17.13, flags bit 5) and fortuna_client, the WM and `ui_mouse.double_click` pass them on; split in two (2026-12-08): 9.2.15a widgets: word select in the text field and text area (drag extends by words), UI_ACTIVATE on a list box row (plan `ui-double-click.md`); 9.2.15b title bar toggles maximize, needs a card change first (prompt `git show 3ff2db9:doc/card-prompts/card-title-double-click.md`; plan `wm-title-double-click.md`). Needs 9.2.5. Asked by Andre 2026-12-07.
 
 ## 9.2.17
 
@@ -72,7 +72,7 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 ## 9.4f
 
-9.4f Settings app `/sys/settings` (reworked 2026-12-08, Andre: DECISIONS "Settings app (9.4f)"): a category list of pages, Apply/Revert/Restore defaults. Terminal settings moved to `term` itself (9.3c). Needs 9.2.7, 9.2.5. Split in three: 9.4f-a window, page mechanism, Background and Appearance (theme files), plan `settings-appearance.md`; 9.4f-b Date & time and System pages, plan `settings-system.md` (after 9.4f-a); 9.4f-c Input page (keyboard layout, double-click time, pointer speed, key repeat), waits for the card change in `doc/card-prompts/card-input-settings.md` (to paste into a card session).
+9.4f Settings app `/sys/settings` (reworked 2026-12-08, Andre: DECISIONS "Settings app (9.4f)"): a category list of pages, Apply/Revert/Restore defaults. Terminal settings moved to `term` itself (9.3c). Needs 9.2.7, 9.2.5. Split in three: 9.4f-a window, page mechanism, Background and Appearance (theme files), plan `settings-appearance.md`; 9.4f-b Date & time and System pages, plan `settings-system.md` (after 9.4f-a); 9.4f-c Input page (keyboard layout, double-click time, pointer speed, key repeat), waits for the card change in `git show 3ff2db9:doc/card-prompts/card-input-settings.md` (to paste into a card session).
 
 ## 9.4g
 

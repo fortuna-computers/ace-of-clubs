@@ -111,3 +111,8 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Binary files open in `/sys/hexedit`**, which doesn't exist yet (task 9.16): the spawn fails with an error box. Lives in `programs/files/files_open.c`.
 - **Read-only places by path prefix** (`/`, `/sys`), not by asking the file system. Lives in `files_path.c` `fp_read_only`.
 - **Not planned:** list columns, properties, cross-window drag (needs a WM protocol message), a Lua binding of drag-and-drop.
+
+## WM virtual desktops (9.14)
+- **`wm list` shows no desktop.** A desktop column would change the LIST reply (protocol), against the "no protocol change" choice; add it with the first protocol change that needs desktops. Plan `wm-desks.md`.
+- **Client popups hide with their desktop** (and get `POPUP_OUTSIDE` on a switch); one a program keeps open comes back with its desktop. `wm_windows.c` (9.14a).
+- **The WM's own dialog (About, Restart, Turn off) shows on every desktop**: it is outside the window table. `wm_dialog.c`.

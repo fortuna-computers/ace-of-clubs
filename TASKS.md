@@ -84,7 +84,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.11 Markdown viewer `mdview`: one page, Edit opens Notepad, opened by the file manager for `.md` (`modules/apps/mdview.md`); needs 9.2.18c, 9.2.21 (`mdview-app.md`). | ✅ | M |
 | 9.12 Help, the docs with a tree from `doc/README.md` (`modules/apps/help.md`): a `doc/*.md` into `/sys/doc` (`help-rom-docs.md`), b tree parser, needs 9.2.18a (`help-tree.md`), c the program, needs a, b, 9.2.17b, 9.2.18c (`help-app.md`). | ✅ | a: S, b: S, c: M |
 | 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S |
-| 9.14 Virtual desktops in the WM. |  |  |
+| 9.14 Virtual desktops in the WM, 4 fixed, Alt+1..4 (`modules/apps/gui.md`): a rules, switching and keys (`wm-desks.md`), b numbers on the bar, Windows menu groups and Move (`wm-desks-bar.md`), needs a. | ✅ | a: M, b: S |
 | 9.15 Andre: redraw the UI. |  |  |
 | 9.16 Hex editor `hexedit`, opens binary files from the file manager (9.9) (`modules/apps/hexedit.md`): a1 widget `ui_hex`, view (`hex-view.md`), a2 its editing, needs 9.4d1 (`hex-edit.md`), b the program, needs 9.2.21 (`hexedit-app.md`). Order: a1 → a2 → b. | ✅ | a1: M, a2: M, b: M |
 | 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (`game-core.md`), b tutorial, c full-screen smoke test, d WM full-screen handover, e full-screen backend + Ctrl+Enter, f card features (window back buffer, frame-shown event, windowed scroll; waits for the card), g Lua binding `game.so` + `/sys/game` runner. | a | a: M |

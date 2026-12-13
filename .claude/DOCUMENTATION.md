@@ -41,8 +41,11 @@ Pages must look right in the Markdown view widget as well as on GitHub:
 - No raw HTML (it is shown as text) and no Mermaid.
 - Diagrams are ASCII art in code blocks.
 - Images go in an `img/` folder next to the page. For now the Help app shows only their
-  alt text as a placeholder, so always write alt text that is useful on its own. A
-  format the computer can show may be added later.
+  alt text as a placeholder, so always write alt text that is useful on its own.
+- Screenshots are taken with `kernel/tools/screenshot.py` (12.3), which saves each shot
+  twice: `name.png` (linked from the page, shown on GitHub) and `name.fvb` (the graphics
+  card's own format, as the card sent it). Commit both: the Help app will show the
+  `.fvb` later.
 - Links that leave `doc/` (the schematic, the graphics card) are absolute GitHub URLs,
   since `doc/` will be copied into the firmware on its own.
 - Keep tables narrow (few columns, short cells) and code lines at most 80 columns.
@@ -96,7 +99,7 @@ Shell program:
 GUI application:
 
     # Name
-    ![screenshot: <what it shows>](img/name.png)   (once screenshots exist)
+    ![screenshot: <what it shows>](img/name.png)
     ## What it does
     ## How to use it
     ## Keys
@@ -111,8 +114,7 @@ that adds it updates the pages.
 one page: a table of the tools (what each does, how it differs from the usual one).
 
 **Screenshots** where they help: user pages on GUI applications, the GUI library's
-widgets. There is no way to take them yet, so pages leave the image out until one
-exists.
+widgets (see "Rendering limits" for how to take them).
 
 ## Examples
 

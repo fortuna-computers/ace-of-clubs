@@ -94,19 +94,24 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 ### 12. Project webpage
 
+Order: 12.3 (screenshots) before 12.2, so the pages get their screenshots.
+
 | Task | Planned | Effort |
 |---|:-:|---|
 | 12.1 Project webpage: a placeholder now, the real page after 9.3. |  |  |
 | 12.2 User and programmer documentation in Markdown (`doc/`, standard `.claude/DOCUMENTATION.md`). Split in nine: | ✅ |  |
 | &nbsp;&nbsp;&nbsp;12.2a Skeleton (folder READMEs), board-testing how-to into `test/board/README.md`, `make examples-test`, first example. Plan `docs-skeleton.md`. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2b User documentation. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
-| &nbsp;&nbsp;&nbsp;12.2c Applications (shell, POSIX, GUI). Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
+| &nbsp;&nbsp;&nbsp;12.2c Applications (shell, POSIX, GUI). Plan `docs-pages.md`; needs 12.2a, 12.3b. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2d Developer getting started, POSIX headers. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2e Ace of Clubs headers and Lua modules. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
-| &nbsp;&nbsp;&nbsp;12.2f GUI development. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
+| &nbsp;&nbsp;&nbsp;12.2f GUI development. Plan `docs-pages.md`; needs 12.2a, 12.3b. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2g Examples. Plan `docs-pages.md`; needs 12.2a (best after 12.2d-f). | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2h Internals 1: hardware, kernel overview, boot, memory, processes, file systems, IPC. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2i Internals 2: drivers, kernel modules, graphics card, networking, build; final link check (last). Plan `docs-pages.md`; needs 12.2a-h. | ✅ | M |
+| 12.3 Screenshots of the card's screen from the PC, for the documentation. Split in two: | ✅ |  |
+| &nbsp;&nbsp;&nbsp;12.3a Card change: screenshot command, FVB in host-paced chunks (graphics card project; prompt summary in TASK_NOTES). | ✅ |  |
+| &nbsp;&nbsp;&nbsp;12.3b WM request, `screenshot` program, `kernel/tools/screenshot.py` (PNG + FVB). Plan `screenshot.md`; needs 12.3a. | ✅ | M |
 
 ### 14. Far future
 

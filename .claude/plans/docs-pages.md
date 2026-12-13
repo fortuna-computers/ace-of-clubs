@@ -19,13 +19,18 @@ DECISIONS "Documentation standard (12.2)". The rules, templates and topic list a
 3. Write the pages of your section, with unique file names (DOCUMENTATION.md "Tree").
    In the folder `README.md`s, turn your "(to be written)" items into links, and add the
    leaf pages you create, in a sensible reading order.
-4. Examples: complete programs under "Example(s)" headings; anything partial is marked
+4. Screenshots (12.2c, 12.2f): with the board in the WM session, open the program and
+   run `kernel/tools/screenshot.py -w doc/.../img/<name>.png` (holding `.claude/TEST.lock`
+   while you use the board). It writes `<name>.png` and `<name>.fvb`; commit both and link
+   the PNG with useful alt text. You can't see the monitor, so check the PNG by
+   reading it back.
+5. Examples: complete programs under "Example(s)" headings; anything partial is marked
    `c fragment` / `lua fragment`. Lua only where a binding exists.
-5. Run `make examples-test` (from `kernel/`, after `source load-esp32.sh`) and fix your
+6. Run `make examples-test` (from `kernel/`, after `source load-esp32.sh`) and fix your
    examples until it passes. No other tests: doc-only changes need no board run.
-6. **Don't change code.** A bug, a missing feature or a doc/code mismatch you can't
+7. **Don't change code.** A bug, a missing feature or a doc/code mismatch you can't
    settle from the code goes under `Open questions:` in the commit message.
-7. Commit with `Decisions:` and `Open questions:` sections; update your task's annotation
+8. Commit with `Decisions:` and `Open questions:` sections; update your task's annotation
    in `TASKS.md`. If you are the last of 12.2b-12.2i, delete this plan.
 
 Size: about 10-25 pages per task. If a section turns out much bigger, write the most
@@ -54,7 +59,8 @@ Sources: old `FEATURES.md`, `programming.md`; `programs/etc/`, `programs/init/`,
   sources `programs/sbase/README-ace`, `programs/sbase-port/`), `vi.md` (neatvi as
   built, the arrow-key note), `lua.md` (running Lua, `require`, where modules are).
 - `doc/user/apps/gui/`: `wm.md` (the desktop: menu bar, Start menu, window states,
-  Alt+Tab, the theme), `term.md`, `wificonf.md`. GUI template, no screenshot yet.
+  Alt+Tab, the theme), `term.md`, `wificonf.md`, and `screenshot.md` if 12.3b didn't
+  write it. GUI template, with screenshots.
 Sources: each program's source (usage, options), `modules/apps/shell.md`, `coreutils.md`, `vi.md`, old `wm.md` "Running it", "The theme"
 and "How it behaves", `modules/apps/gui.md`, `modules/apps/*.md`.
 
@@ -89,7 +95,7 @@ Sources: `sdk/include/ace.h`, `sdk/include/ace/*.h`, old `lua-modules.md`,
 `wm-client.md` (`wm_client.h`: events, menus, popup menus, window states, modal windows,
 clipboard), `ui.md` (`ui.h`: core, the run loop, callbacks, themes; split into a few pages
 by widget group if one page passes ~400 lines), `widgets.md` (the visual index: each
-widget with an ASCII sketch of how it looks and a link to its section), `ui-term.md`
+widget with a screenshot from `uidemo` and a link to its section), `ui-term.md`
 (`ui_term.h`). Examples: one small window, a dialog.
 Sources: `sdk/wm/wm_client.h`, `sdk/ui/ui.h`, `sdk/ui/ui_term.h`, old `wm.md` "Building
 a GUI program" and "The library", `modules/apps/ui.md` and `gui.md`,

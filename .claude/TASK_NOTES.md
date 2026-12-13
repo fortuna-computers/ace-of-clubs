@@ -308,7 +308,7 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 ## 12.2
 
-12.2 Full user and programmer documentation: a user guide (system, shell, programs, the GUI) and a programmer guide (SDK, syscalls, building programs), written as Markdown files in `doc/` (the single source; standard in `.claude/DOCUMENTATION.md`), browsed on GitHub and, once the help navigator (9.12) is done, copied into the firmware. Done by DEVELOP. Needs 9.12 for the in-system part; the writing itself can start earlier. Added 2026-12-08. Planned 2026-12-13 (DECISIONS "Documentation standard (12.2)"): split in nine, 12.2a skeleton and `make examples-test` (plan `docs-skeleton.md`), 12.2b-i the pages (shared plan `docs-pages.md`, one section each; the last developed deletes it). Screenshots wait for a way to take them (a card command that returns the framebuffer was suggested, not added).
+12.2 Full user and programmer documentation: a user guide (system, shell, programs, the GUI) and a programmer guide (SDK, syscalls, building programs), written as Markdown files in `doc/` (the single source; standard in `.claude/DOCUMENTATION.md`), browsed on GitHub and, once the help navigator (9.12) is done, copied into the firmware. Done by DEVELOP. Needs 9.12 for the in-system part; the writing itself can start earlier. Added 2026-12-08. Planned 2026-12-13 (DECISIONS "Documentation standard (12.2)"): split in nine, 12.2a skeleton and `make examples-test` (plan `docs-skeleton.md`), 12.2b-i the pages (shared plan `docs-pages.md`, one section each; the last developed deletes it). Screenshots come from 12.3, done first.
 
 ## 14.4
 
@@ -325,3 +325,7 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 ## B1
 
 B1 Freeze the pin budget: kshell button, I2C/GPIO expansion header (VSync dropped with 9.0.1's plan, 2026-12-06). Free today: GPIO 1, 39, 47 (38 is BEEP).
+
+## 12.3
+
+12.3 Screenshots (added and planned 2026-12-13, Andre; `modules/apps/gui.md` "Screenshots (12.3)"). 12.3a, the card change, asked of the graphics card project (prompt given in the conversation 2026-12-13): a command that starts a capture of a rectangle (all zeros = whole screen) of the composed screen as shown, without pointer or FPS overlay, in graphics and GUI modes; a command asking for the next chunk; a chunk event (length, up to ~240 bytes of the FVB stream, a last flag), one chunk per request; builders and the event in `fortuna_client`; protocol version +1; opcodes chosen there. 12.3b, plan `screenshot.md`, needs 12.3a.

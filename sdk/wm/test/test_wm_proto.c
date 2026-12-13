@@ -384,6 +384,28 @@ static void test_clip(void)
     assert(strcmp(wm_msg_name(WM_CLIP_DATA), "CLIP_DATA") == 0);
 }
 
+// Screenshots (task 12.3b): SHOT, then SHOT_DATA messages.
+static void test_shot(void)
+{
+    wm_msg m = { .type = WM_SHOT, .req = 0x4321, .shot_what = WM_SHOT_WINDOW }, o;
+    assert(round_trip(&m, &o) == 4 && o.req == 0x4321 && o.shot_what == WM_SHOT_WINDOW);
+    assert(wm_unpack(buf, 3, &o) == -1);   // what missing
+
+    static uint8_t data[WM_SHOT_DATA_MAX];
+    for (size_t i = 0; i < sizeof data; i++)
+        data[i] = (uint8_t)(i * 7);
+    m = (wm_msg){ .type = WM_SHOT_DATA, .req = 3, .shot_data = { data, sizeof data } };
+    assert(round_trip(&m, &o) == WM_IN_MSGSIZE);
+    assert(o.req == 3 && o.shot_data.len == WM_SHOT_DATA_MAX);
+    assert(memcmp(o.shot_data.data, data, sizeof data) == 0);
+    m.shot_data.len = 0;
+    assert(round_trip(&m, &o) == 3 && o.shot_data.len == 0);
+    assert(wm_unpack(buf, 2, &o) == -1);   // req cut short
+
+    assert(strcmp(wm_msg_name(WM_SHOT), "SHOT") == 0);
+    assert(strcmp(wm_msg_name(WM_SHOT_DATA), "SHOT_DATA") == 0);
+}
+
 int main(void)
 {
     test_requests_round_trip();
@@ -393,6 +415,7 @@ int main(void)
     test_card_events();
     test_menus();
     test_states();
+    test_shot();
     test_theme();
     test_popup_menu();
     test_modal();

@@ -1,4 +1,4 @@
-// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9, 9.2.12, 9.2.13): the messages GUI programs
+// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9, 9.2.12, 9.2.13, 12.3b): the messages GUI programs
 // (clients) and the window manager (programs/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 7
+#define WM_PROTO_VERSION 8
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -117,6 +117,13 @@ typedef enum {
 #define WM_CLIP_TEXT 0                 // the clipboard's type: UTF-8 text (the only one now)
 #define WM_CLIP_DATA_MAX (WM_IN_MSGSIZE - 3)   // bytes of one CLIP_DATA
 
+// Screenshots (task 12.3b): SHOT is answered by SHOT_DATA messages (the
+// card's FVB file, in order), then a REPLY. A card chunk is up to 240
+// bytes and an .in message 64, so each chunk goes out as up to 4 SHOT_DATA.
+#define WM_SHOT_SCREEN 0               // SHOT's what: the whole screen
+#define WM_SHOT_WINDOW 1               // the focused window, frame included
+#define WM_SHOT_DATA_MAX (WM_IN_MSGSIZE - 3)   // bytes of one SHOT_DATA
+
 typedef enum {
     WM_HELLO = 0x01,
 
@@ -140,6 +147,7 @@ typedef enum {
     WM_THEME_GET = 0x33,
     WM_CLIP_SET = 0x34,
     WM_CLIP_GET = 0x35,
+    WM_SHOT = 0x36,
 
     WM_WELCOME = 0x80,
     WM_REPLY = 0x81,
@@ -158,6 +166,7 @@ typedef enum {
     WM_THEME_CHANGED = 0x9B,
     WM_MENU_POPUP_DONE = 0x9C,
     WM_CLIP_DATA = 0x9D,
+    WM_SHOT_DATA = 0x9E,
 } wm_msg_type;
 
 typedef struct {
@@ -189,6 +198,8 @@ typedef struct {
         } chunk;
         struct { uint8_t version; uint16_t width, height; uint8_t max_windows; } welcome;
         struct { const uint8_t *data; size_t len; } clip_data;   // CLIP_DATA (req): some clipboard bytes
+        uint8_t shot_what;   // SHOT (req): WM_SHOT_SCREEN or WM_SHOT_WINDOW
+        struct { const uint8_t *data; size_t len; } shot_data;   // SHOT_DATA (req): some FVB bytes
         struct { int16_t status; uint16_t value; } reply;
         struct { int16_t err; uint8_t msg_type; } error;   // id: the failed message's window/slot
         struct { const uint8_t *bytes; size_t len; } card;  // CARD_EVENT: the card's raw event

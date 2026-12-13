@@ -39,6 +39,11 @@ static struct {
     uint16_t clip_req;
     uint8_t *clip;
     size_t clip_len, clip_cap;
+    // wm_shot's sink while it runs: SHOT_DATA of shot_req passed on.
+    bool shot_on;
+    uint16_t shot_req;
+    wm_shot_sink shot_sink;
+    void *shot_ctx;
 } conn = { .out = -1, .in = -1 };
 
 static uint8_t send_buf[WM_OUT_MSGSIZE];
@@ -320,6 +325,11 @@ static int wait_reply(uint16_t req, uint16_t *value)
         }
         if (m.type == WM_CLIP_DATA) {
             clip_data(&m);
+            continue;
+        }
+        if (m.type == WM_SHOT_DATA) {
+            if (conn.shot_on && m.req == conn.shot_req)
+                conn.shot_sink(conn.shot_ctx, m.shot_data.data, m.shot_data.len);
             continue;
         }
         if (m.type == WM_THEME) {
@@ -737,6 +747,27 @@ void *wm_clip_get(uint8_t *type, size_t *n)
     if (n != NULL)
         *n = len;
     return buf;
+}
+
+int wm_shot(uint8_t what, wm_shot_sink sink, void *ctx)
+{
+    if (sink == NULL)
+        return fail(EINVAL);
+    if (check_connected() < 0)
+        return -1;
+    uint16_t req = ++conn.req;
+    wm_msg m = { .type = WM_SHOT, .req = req, .shot_what = what };
+    if (send_msg(&m) < 0)
+        return -1;
+    conn.shot_on = true;
+    conn.shot_req = req;
+    conn.shot_sink = sink;
+    conn.shot_ctx = ctx;
+    int status = wait_reply(req, NULL);
+    conn.shot_on = false;
+    if (status < 0)
+        return -1;
+    return status > 0 ? fail(status) : 0;
 }
 
 int wm_sync(void)

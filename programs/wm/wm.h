@@ -13,7 +13,7 @@
 // Start menu's items (launching programs, Quit GUI, Restart, Turn off).
 // wm_dialog.c: the WM's own dialogs (confirmations, About). wm_switcher.c:
 // the Alt+Tab box. wm_clip.c: the clipboard's store. The plain-C rules (wm_alloc, wm_batch, wm_route,
-// wm_menu, wm_theme, wm_startmenu, wm_status, wm_states) are host-tested.
+// wm_menu, wm_theme, wm_startmenu, wm_status, wm_states, wm_shot) are host-tested.
 #pragma once
 
 #include <mqueue.h>
@@ -27,6 +27,7 @@
 #include "wm_menu.h"
 #include "wm_proto.h"
 #include "wm_route.h"
+#include "wm_shot.h"
 #include "wm_startmenu.h"
 #include "wm_states.h"
 #include "wm_status.h"
@@ -135,6 +136,9 @@ void wm_sync_request(client_t *c, uint16_t req);
 // handling the events that come meanwhile). -1: no answer.
 long wm_card_largest_free(void);
 
+// The card's protocol version, from its last info event.
+uint8_t wm_card_protocol(void);
+
 // A window is gone: a pointer grab on it ends.
 void wm_window_gone(uint16_t id);
 
@@ -166,6 +170,9 @@ void clis_disconnect_all(const char *why);
 client_t *cli_by_serial(uint32_t serial);
 // After the card lost its slots (kshell): LOST to everyone.
 void clis_lost(void);
+// A screenshot chunk from the card (task 12.3b): forwarded to the SHOT's
+// client as SHOT_DATA, then its REPLY after the last one.
+void cli_shot_chunk(const FcScreenshotChunk *chunk);
 // After a theme reload (the WM has redrawn its parts): THEME_CHANGED to everyone.
 void clis_theme_changed(void);
 

@@ -163,6 +163,11 @@ long wm_card_largest_free(void)
     return query_info(INFO_WAIT_MS) ? (long)card_info.largest_free_block : -1;
 }
 
+uint8_t wm_card_protocol(void)
+{
+    return card_info.protocol_version;
+}
+
 void wm_sync_request(client_t *c, uint16_t req)
 {
     if (sync_count == SYNCS_MAX) {
@@ -486,6 +491,9 @@ static void handle_event(const FcEvent *ev)
         break;
     case FC_EV_ECHO:
         echoed(ev->echo);
+        break;
+    case FC_EV_SCREENSHOT:
+        cli_shot_chunk(&ev->screenshot);
         break;
     case FC_EV_INFO:
         card_info = ev->info;

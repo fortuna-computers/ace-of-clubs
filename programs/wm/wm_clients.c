@@ -174,6 +174,86 @@ static bool clip_pump(client_t *c)
     return true;
 }
 
+// ---- Screenshots (task 12.3b) ---------------------------------------------
+
+// One shot at a time, for any client. The card is asked for the next chunk
+// only when the client's .in has room for all of it, so a slow reader slows
+// the shot down instead of filling its backlog. A client that goes away
+// mid-shot doesn't stop it: the chunks are still asked for (and dropped)
+// up to the last, so the card's capture ends cleanly.
+static wm_shot_state shot;
+
+static void shot_ask(void)
+{
+    wm_cmd cmd = { 0 };
+    WM_CMD(cmd, fc_screenshot_next);
+    wm_cmd_flush(&cmd);
+    wm_shot_asked(&shot, wm_now_ms());
+}
+
+// Ask for the next chunk when its client has room for it; end an overdue shot.
+static void shot_pump(void)
+{
+    if (!shot.active)
+        return;
+    client_t *c = cli_by_serial(shot.client);
+    if (wm_shot_overdue(&shot, wm_now_ms())) {
+        wm_log("screenshot: the card sent no chunk for %d ms (%u bytes so far)", WM_SHOT_WAIT_MS,
+               (unsigned)shot.bytes);
+        if (c != NULL)
+            reply(c, shot.req, EIO, 0);
+        return;
+    }
+    if (shot.asked)
+        return;
+    if (c == NULL || (c->bl_count == 0 && in_fill(c) <= WM_IN_MAXMSG - WM_SHOT_PIECES))
+        shot_ask();
+}
+
+static void shot_request(client_t *c, const wm_msg *m)
+{
+    win_t *f = win_focused();
+    wm_rect r;
+    int err = wm_shot_begin(&shot, m->shot_what, wm_card_protocol(), f != NULL ? &f->outer : NULL,
+                            c->serial, m->req, &r);
+    if (err != 0) {
+        wm_debug("client %d: SHOT %u refused: %s", c->pid, m->shot_what, strerror(err));
+        reply(c, m->req, err, 0);
+        return;
+    }
+    wm_debug("client %d: SHOT %u at %d,%d %ux%u", c->pid, m->shot_what, r.x, r.y, r.w, r.h);
+    wm_cmd cmd = { 0 };
+    WM_CMD(cmd, fc_screenshot_start, (uint16_t)r.x, (uint16_t)r.y, r.w, r.h);
+    wm_cmd_flush(&cmd);
+    shot_pump();
+}
+
+void cli_shot_chunk(const FcScreenshotChunk *chunk)
+{
+    uint32_t serial = shot.client;
+    uint16_t req = shot.req;
+    int status;
+    if (!wm_shot_chunk(&shot, chunk, &status)) {
+        wm_debug("screenshot: a chunk nobody waits for dropped");
+        return;
+    }
+    client_t *c = cli_by_serial(serial);
+    for (size_t at = 0; c != NULL && at < chunk->length; at += WM_SHOT_DATA_MAX) {
+        size_t n = chunk->length - at;
+        if (n > WM_SHOT_DATA_MAX)
+            n = WM_SHOT_DATA_MAX;
+        wm_msg m = { .type = WM_SHOT_DATA, .req = req, .shot_data = { chunk->data + at, n } };
+        cli_send(c, &m);
+    }
+    if (status < 0) {
+        shot_pump();
+        return;
+    }
+    wm_debug("screenshot: done, %u bytes (%s)", (unsigned)shot.bytes, status == 0 ? "ok" : "no picture");
+    if (c != NULL)
+        reply(c, req, status, 0);
+}
+
 // CLIP_GET: the answer starts at once; one at a time per client.
 static void clip_get(client_t *c, uint16_t req)
 {
@@ -259,6 +339,7 @@ void clis_service(void)
         if (c->motion.held && c->bl_count == 0 && in_fill(c) < WM_MERGE_AT)
             flush_motion(c);
     }
+    shot_pump();
 }
 
 int clis_timeout(void)
@@ -279,6 +360,12 @@ int clis_timeout(void)
         if (c->clip_out.active)   // a clipboard stream: 64 KB is ~1100 messages
             left = left < 0 || left > 10 ? 10 : left;
         if (left >= 0 && (t < 0 || left < t))
+            t = left;
+    }
+    if (shot.active) {   // room for the next chunk, or the card's deadline
+        long l = shot.asked ? shot.asked_at + WM_SHOT_WAIT_MS - now : 10;
+        int left = l > 0 ? (int)l : 0;
+        if (t < 0 || left < t)
             t = left;
     }
     return t;
@@ -663,6 +750,9 @@ static void handle(client_t *c, const wm_msg *m)
         break;
     case WM_CLIP_GET:
         clip_get(c, m->req);
+        break;
+    case WM_SHOT:
+        shot_request(c, m);
         break;
     case WM_IMAGE_ALLOC:
     case WM_FONT_ALLOC:

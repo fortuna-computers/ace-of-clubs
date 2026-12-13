@@ -205,6 +205,14 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         put16(&w, m->req);
         put_bytes(&w, m->clip_data.data, m->clip_data.len);
         break;
+    case WM_SHOT:
+        put16(&w, m->req);
+        put8(&w, m->shot_what);
+        break;
+    case WM_SHOT_DATA:
+        put16(&w, m->req);
+        put_bytes(&w, m->shot_data.data, m->shot_data.len);
+        break;
     case WM_MENU_SET:
         put16(&w, m->id);
         put16(&w, m->menu_set.count);
@@ -352,6 +360,14 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         m->req = get16(&r);
         get_rest(&r, &m->clip_data.data, &m->clip_data.len);
         break;
+    case WM_SHOT:
+        m->req = get16(&r);
+        m->shot_what = get8(&r);
+        break;
+    case WM_SHOT_DATA:
+        m->req = get16(&r);
+        get_rest(&r, &m->shot_data.data, &m->shot_data.len);
+        break;
     case WM_MENU_SET:
         m->id = get16(&r);
         m->menu_set.count = get16(&r);
@@ -481,6 +497,8 @@ const char *wm_msg_name(uint8_t type)
         { WM_CLIP_SET, "CLIP_SET" },
         { WM_CLIP_GET, "CLIP_GET" },
         { WM_CLIP_DATA, "CLIP_DATA" },
+        { WM_SHOT, "SHOT" },
+        { WM_SHOT_DATA, "SHOT_DATA" },
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         if (names[i].type == type)

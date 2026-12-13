@@ -1,4 +1,4 @@
-// The window manager's client library (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1): what a GUI program
+// The window manager's client library (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 12.3b): what a GUI program
 // uses to get windows, draw in them and receive their input, all through
 // the window manager (programs/wm, which must be running). doc/wm.md is the
 // full description. Compiled into each program (ACE_WM_CLIENT in the SDK's
@@ -202,6 +202,18 @@ int wm_clip_set(uint8_t type, const void *data, size_t n);
 // The clipboard: malloc'd, n bytes plus a NUL; the caller frees. Empty:
 // a 1-byte buffer "" with *n 0 and *type 0. NULL and errno on error.
 void *wm_clip_get(uint8_t *type, size_t *n);
+
+// A screenshot (task 12.3b; doc/wm.md "Screenshots"): the card's picture of
+// the whole screen (what = WM_SHOT_SCREEN) or of the focused window, frame
+// included (WM_SHOT_WINDOW), as the monitor shows it, without the pointer.
+// The picture is an FVB file (the card's image format), passed to sink in
+// order, a piece at a time (up to WM_SHOT_DATA_MAX bytes each). 0, or -1
+// and errno: ENOENT (no focused window), ENOTSUP (the card is too old),
+// EBUSY (another program's shot is running), EIO (the card sent no
+// picture), EINVAL (an unknown what). After an error, sink may have had
+// part of a file.
+typedef void (*wm_shot_sink)(void *ctx, const uint8_t *bytes, size_t len);
+int wm_shot(uint8_t what, wm_shot_sink sink, void *ctx);
 
 // Wait until everything sent so far has reached the card.
 int wm_sync(void);

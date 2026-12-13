@@ -53,6 +53,7 @@ set(program_sources_gfxdemo "${ACE_FORTUNA_CLIENT}")
 set(program_sources_wm ${ACE_WM_CLIENT})
 set(program_sources_wmtest ${ACE_WM_CLIENT})
 set(program_sources_wmdemo ${ACE_WM_CLIENT})
+set(program_sources_screenshot ${ACE_WM_CLIENT})
 # Programs with widgets link the widget library (which brings the WM's).
 set(program_sources_uitest ${ACE_UI})
 set(program_sources_uidemo ${ACE_UI})

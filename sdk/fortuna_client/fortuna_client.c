@@ -16,10 +16,12 @@ enum {
     RESIZE_REQUESTED_SIZE = 12,
     FRAME_BUTTON_SIZE = 6,
     FOCUS_CHANGED_SIZE = 6,
+    SCREENSHOT_MIN_SIZE = 3,   // type, flags, length; then length bytes
 };
 static_assert(INFO_SIZE <= FC_EVENT_MAX_SIZE && ECHO_SIZE <= FC_EVENT_MAX_SIZE
               && KEY_MAX_SIZE <= FC_EVENT_MAX_SIZE && MOUSE_MOTION_SIZE <= FC_EVENT_MAX_SIZE
-              && EXPOSE_SIZE <= FC_EVENT_MAX_SIZE);
+              && EXPOSE_SIZE <= FC_EVENT_MAX_SIZE
+              && SCREENSHOT_MIN_SIZE + FC_SCREENSHOT_CHUNK_MAX <= FC_EVENT_MAX_SIZE);
 
 static int put_bytes(uint8_t *buf, size_t max, const uint8_t *bytes, size_t n)
 {
@@ -73,6 +75,21 @@ static int put_payload(uint8_t *buf, size_t max, size_t head, const uint8_t *dat
     for (size_t i = 0; i < n; i++)
         buf[head + i] = data[i];
     return (int)(head + n);
+}
+
+int fc_screenshot_start(uint8_t *buf, size_t max, uint16_t x, uint16_t y, uint16_t w, uint16_t h)
+{
+    uint8_t cmd[9] = { 0x03 };
+    uint8_t *p = put_u16(&cmd[1], x);
+    p = put_u16(p, y);
+    p = put_u16(p, w);
+    put_u16(p, h);
+    return put_bytes(buf, max, cmd, sizeof cmd);
+}
+
+int fc_screenshot_next(uint8_t *buf, size_t max)
+{
+    return put_bytes(buf, max, (const uint8_t[]){ 0x04 }, 1);
 }
 
 int fc_upload_image(uint8_t *buf, size_t max, uint16_t slot, const uint8_t *fvb, uint32_t size)
@@ -448,6 +465,10 @@ static size_t event_size(const uint8_t *e, size_t len)
     case FC_EV_RESIZE_REQUESTED: return RESIZE_REQUESTED_SIZE;
     case FC_EV_FRAME_BUTTON: return FRAME_BUTTON_SIZE;
     case FC_EV_FOCUS_CHANGED: return FOCUS_CHANGED_SIZE;
+    case FC_EV_SCREENSHOT:
+        // A length over the maximum is a broken stream: stop at the maximum.
+        return len < SCREENSHOT_MIN_SIZE ? SCREENSHOT_MIN_SIZE
+             : SCREENSHOT_MIN_SIZE + (e[2] < FC_SCREENSHOT_CHUNK_MAX ? e[2] : FC_SCREENSHOT_CHUNK_MAX);
     default:         return 0;
     }
 }
@@ -552,6 +573,12 @@ static void decode(const uint8_t *e, FcEvent *out)
     case FC_EV_FOCUS_CHANGED:
         out->window = get_u16(&e[2]);
         out->focus_changed = (FcFocusChanged){ .previous = get_u16(&e[4]) };
+        break;
+    case FC_EV_SCREENSHOT:
+        out->screenshot.last = (e[1] & 0x40) != 0;
+        out->screenshot.length = e[2] < FC_SCREENSHOT_CHUNK_MAX ? e[2] : FC_SCREENSHOT_CHUNK_MAX;
+        for (int i = 0; i < out->screenshot.length; i++)
+            out->screenshot.data[i] = e[3 + i];
         break;
     default:
         break;

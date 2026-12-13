@@ -10,8 +10,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FC_PROTOCOL_VERSION 3
-#define FC_EVENT_MAX_SIZE 22   // the info event
+#define FC_PROTOCOL_VERSION 4
+#define FC_EVENT_MAX_SIZE 243   // a screenshot chunk: 3 + FC_SCREENSHOT_CHUNK_MAX
+#define FC_SCREENSHOT_CHUNK_MAX 240
 
 // ---- Commands ------------------------------------------------------------
 
@@ -49,6 +50,24 @@ int fc_mode_switch(uint8_t *buf, size_t max, FcMode mode, FcResolution resolutio
 // resolution: switch to a 4:3 one first.
 typedef enum { FC_ASPECT_4_3 = 0, FC_ASPECT_16_9 = 1 } FcAspect;
 int fc_aspect_ratio(uint8_t *buf, size_t max, FcAspect aspect);
+
+// Screenshot start (0x03): captures the screen as the monitor shows it
+// (graphics and GUI modes; the front buffer with double buffering), without
+// the mouse pointer or the FPS overlay, as an FVB file (fvb-convert --to-png
+// turns it into a PNG). x, y, w, h: the rectangle, clipped to the screen;
+// all 0 = the whole screen. Nothing is sent back yet: ask for the file with
+// fc_screenshot_next. A start while a capture runs restarts it; a mode
+// switch drops it. Dropped (logged) in terminal mode.
+int fc_screenshot_start(uint8_t *buf, size_t max, uint16_t x, uint16_t y, uint16_t w, uint16_t h);
+
+// Screenshot next (0x04): the card answers with one FC_EV_SCREENSHOT event,
+// the next up to FC_SCREENSHOT_CHUNK_MAX bytes of the FVB file; keep asking
+// until one comes with `last` set. The card reads the screen row by row as
+// the chunks go out, so rows sent later may show a newer picture. With no
+// capture running (none started, already finished, off-screen rectangle,
+// terminal mode, dropped by a mode switch) the answer is an empty last
+// chunk. Works in terminal mode too.
+int fc_screenshot_next(uint8_t *buf, size_t max);
 
 // Image upload (0x10): stores an FVB file (from fvb-convert) in an image
 // slot, 0-1023: 7 + size bytes. The card rejects an upload into a slot in
@@ -384,6 +403,7 @@ typedef enum {
     FC_EV_RESIZE_REQUESTED = 7,   // GUI mode only
     FC_EV_FRAME_BUTTON = 8,    // GUI mode only
     FC_EV_FOCUS_CHANGED = 9,   // GUI mode only
+    FC_EV_SCREENSHOT = 10,     // one per fc_screenshot_next
     // Not from the card: a first byte of a type this library can't parse
     // (yet). One byte was consumed; the stream is probably out of sync.
     FC_EV_ERROR = 0xFF,
@@ -471,6 +491,15 @@ typedef struct {
     uint16_t previous;     // the window that had it
 } FcFocusChanged;
 
+// A piece of a screenshot's FVB file (fc_screenshot_next), in order: the
+// header comes first. last: the file is complete (an empty last chunk: no
+// capture was running).
+typedef struct {
+    bool last;
+    uint8_t length;        // 0..FC_SCREENSHOT_CHUNK_MAX
+    uint8_t data[FC_SCREENSHOT_CHUNK_MAX];
+} FcScreenshotChunk;
+
 enum { FC_OUTPUT_VGA = 0, FC_OUTPUT_DVI = 1, FC_OUTPUT_EMULATOR = 2 };
 
 typedef struct {
@@ -514,6 +543,7 @@ typedef struct {
         FcResizeRequested resize_requested;   // FC_EV_RESIZE_REQUESTED
         FcFrameButton frame_button;   // FC_EV_FRAME_BUTTON
         FcFocusChanged focus_changed;   // FC_EV_FOCUS_CHANGED
+        FcScreenshotChunk screenshot;   // FC_EV_SCREENSHOT
         uint8_t error_byte;   // FC_EV_ERROR
     };
 } FcEvent;

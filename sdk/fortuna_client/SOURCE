@@ -1,4 +1,4 @@
 Vendored unchanged from the Fortuna Graphics Card repository
 (https://github.com/fortuna-computers/fortuna-graphics-card),
 client/fortuna_client.{h,c}, by update.sh. Last commit touching client/:
-489959b 2026-12-07 Tasks 17.12, 17.13: set clip (0x9A) and the double-click flag; protocol version 3
+3f23d6b 2026-12-13 Task 13.7: screenshot read-back (0x03 start, 0x04 next, event 10); protocol version 4

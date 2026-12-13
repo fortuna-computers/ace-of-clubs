@@ -77,6 +77,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.12 Help navigator over Markdown pages. |  |  |
 | 9.13 Services app: list the services, start/stop each, "start at boot" check box → needs 3.14. |  |  |
 | 9.13 Virtual desktops in the WM. |  |  |
+| 9.15 Andre: redraw the UI. |  |  |
 
 ### 10. I2C API (anytime after 2)
 

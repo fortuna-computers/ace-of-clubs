@@ -57,6 +57,7 @@ static void (*change_hook)(void);
 
 // Under lock.
 static FcParser parser;
+static FcEvent parsed;                   // ~250 bytes: kept off the writers' stacks
 static WORD_ALIGNED_ATTR uint8_t tx_buf[WRITE_CHUNK];   // internal RAM: DMA reads it
 static WORD_ALIGNED_ATTR uint8_t rx_buf[WRITE_CHUNK];
 static uint32_t stream_errors;           // bytes that started no known event
@@ -89,15 +90,14 @@ static void feed(const uint8_t *bytes, size_t n)
 {
     for (size_t i = 0; i < n; i++) {
         size_t len = parser.len + 1;   // the event's length, if this byte ends it
-        FcEvent ev;
-        if (!fc_parser_feed(&parser, bytes[i], &ev))
+        if (!fc_parser_feed(&parser, bytes[i], &parsed))
             continue;
-        if (ev.type == FC_EV_ERROR) {
+        if (parsed.type == FC_EV_ERROR) {
             stream_errors++;
             continue;
         }
-        if (ev.type == FC_EV_INFO) {
-            info = ev.info;
+        if (parsed.type == FC_EV_INFO) {
+            info = parsed.info;
             have_info = true;
             xSemaphoreGive(info_arrived);
             if (!events_open)
@@ -128,21 +128,35 @@ static void report_losses(void)
     logged_unread = unread_drops;
 }
 
+// The card sends each byte 8 transfer bytes late (its SPI TX FIFO), and
+// its IRQ goes off once its queue is empty, while the last bytes may still
+// wait in that FIFO. They are read now when the stream was still running
+// as the transfer ended: mid-event, or its last byte not idle (a 61-byte
+// screenshot chunk ends that way after 64 bytes). Under lock.
+static bool stream_running(const uint8_t *rx, size_t n)
+{
+    return parser.len > 0 || (n > 0 && rx[n - 1] != IDLE_BYTE);
+}
+
 static void reader_task(void *arg)
 {
     (void)arg;
+    bool running = false;   // the last read ended with the stream running
     for (;;) {
-        esp_err_t err = gpu_wait_irq(IRQ_WAIT_MS);
-        if (err == ESP_ERR_TIMEOUT)
-            continue;
-        if (err != ESP_OK) {
-            vTaskDelay(pdMS_TO_TICKS(IRQ_WAIT_MS));
-            continue;
+        if (!running) {
+            esp_err_t err = gpu_wait_irq(IRQ_WAIT_MS);
+            if (err == ESP_ERR_TIMEOUT)
+                continue;
+            if (err != ESP_OK) {
+                vTaskDelay(pdMS_TO_TICKS(IRQ_WAIT_MS));
+                continue;
+            }
         }
         bool got = false;
         bool failed = false;
         xSemaphoreTake(lock, portMAX_DELAY);
-        for (int i = 0; i < READ_ROUND_CHUNKS && gpu_irq(); i++) {
+        running = true;
+        for (int i = 0; i < READ_ROUND_CHUNKS && (running || gpu_irq()); i++) {
             if (gpu_transfer(NULL, rx_buf, READ_CHUNK) != ESP_OK) {
                 failed = true;
                 break;
@@ -150,7 +164,10 @@ static void reader_task(void *arg)
             for (int k = 0; k < READ_CHUNK; k++)
                 got |= rx_buf[k] != IDLE_BYTE;
             feed(rx_buf, READ_CHUNK);
+            running = stream_running(rx_buf, READ_CHUNK);
         }
+        if (failed)
+            running = false;
         report_losses();
         xSemaphoreGive(lock);
         if (failed || !got)
@@ -163,7 +180,7 @@ static void reader_task(void *arg)
 static int send_locked(const uint8_t *bytes, size_t n)
 {
     esp_err_t err = ESP_OK;
-    size_t done = 0;
+    size_t done = 0, last = 0;
     while (done < n && err == ESP_OK) {
         size_t k = n - done < WRITE_CHUNK ? n - done : WRITE_CHUNK;
         memcpy(tx_buf, bytes + done, k);
@@ -171,6 +188,16 @@ static int send_locked(const uint8_t *bytes, size_t n)
         if (err == ESP_OK) {
             feed(rx_buf, k);
             done += k;
+            last = k;
+        }
+    }
+    // Events the card queued during the write: their tail, still in its
+    // FIFO (stream_running).
+    for (int i = 0; i < READ_ROUND_CHUNKS && err == ESP_OK && stream_running(rx_buf, last); i++) {
+        err = gpu_transfer(NULL, rx_buf, READ_CHUNK);
+        if (err == ESP_OK) {
+            feed(rx_buf, READ_CHUNK);
+            last = READ_CHUNK;
         }
     }
     report_losses();

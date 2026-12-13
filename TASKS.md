@@ -71,7 +71,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4b Calendar from the clock icon (`wm-calendar.md`). | ✅ | M |
 | &nbsp;&nbsp;&nbsp;9.4c Calculator, Standard and Programmer: a engine (`calc-engine.md`), b UI (`calc-ui.md`). | ✅ | a: M, b: M |
 | &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M |
-| &nbsp;&nbsp;&nbsp;9.4e Simple games: Solitaire, Flappy Bird. |  |  |
+| &nbsp;&nbsp;&nbsp;9.4e Simple games (which ones: open; candidates in TASK_NOTES), on the game library → needs 9.17. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.4g Settings: Processes page (memory and processes, Kill): g1 `ace_mem_info` (`mem-info.md`), g2 the page (`settings-processes.md`, after g1). | ✅ | g1: S, g2: M |
 | 9.5 Programming IDE, Lua first, C later; includes the text editor app on the code editor widget (was 9.8). |  |  |
@@ -86,6 +86,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.13 Services app: list the services, start/stop each, "start at boot" check box → needs 3.14. |  |  |
 | 9.13 Virtual desktops in the WM. |  |  |
 | 9.15 Andre: redraw the UI. |  |  |
+| 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (`game-core.md`), b tutorial, c full-screen smoke test, d WM full-screen handover, e full-screen backend + Ctrl+Enter, f card features (window back buffer, frame-shown event, windowed scroll; waits for the card), g Lua binding `game.so` + `/sys/game` runner. | a | a: M |
 | 9.16 Hex editor `hexedit`: opens binary files from the file manager (9.9). |  |  |
 
 ### 10. I2C API (anytime after 2)

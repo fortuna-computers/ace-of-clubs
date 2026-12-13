@@ -47,6 +47,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Shell](modules/apps/shell.md) | Unix-style shell on the kernel terminal, with PATH lookup. |
 | [GUI](modules/apps/gui.md) | X-style separate application with a Windows-style API. |
 | [Widget library](modules/apps/ui.md) | `sdk/ui/`: retained-mode widgets over the GUI's client library. |
+| [Game library](modules/apps/game.md) | `sdk/game/`: a thin layer over the card protocol for 320x240 games, in a window or full screen, opt-in `ACE_GAME`. |
 | [Code editor](modules/apps/code-editor.md) | `sdk/ui/code/`: the code editor widget (highlighting, folding, vi mode), opt-in `ACE_UI_CODE`. |
 | [Wi-Fi config app](modules/apps/wificonf.md) | `programs/wificonf/`: window version of `wifi`, opened from the WM's Wi-Fi drop-down. |
 | [Settings app](modules/apps/settings.md) | `programs/settings/`: pages for the system's settings (background, appearance, date & time, system), in the Start menu. |

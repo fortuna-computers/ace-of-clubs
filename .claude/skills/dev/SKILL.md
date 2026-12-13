@@ -25,13 +25,13 @@ If `$ARGUMENTS` starts with `--unattended`, follow the Unattended section below.
 
 ## Unattended: `/dev --unattended <item>`
 
-Started by `.claude/skills/dev/queue.sh` (headless, one session per item, while I sleep). It develops exactly one item under the queue rules below, with these overrides:
+Started by `.claude/skills/dev/queue.sh` (one interactive session per item, with nobody at the keyboard, while I sleep). It develops exactly one item under the queue rules below, with these overrides:
 
 - **Nobody answers questions.** Never ask and never wait. Skip the "outside the repo is ready?" question: if the plan's "Needs" lists something not confirmed in the plan, `STATUS.md` or `TASKS.md`, skip the item.
 - **Skip instead of stopping.** Where the rules say to stop and ask me (design question, change outside the plan, missing plan file, ambiguous instruction, tests still failing after your own attempts, the ~45-minute limit, a push error), skip the item: run `git stash push -u -m "queue: <item> skipped"` if the tree has changes, delete `TEST.lock` if you took it, and record the item as SKIPPED. Never decide a question on my behalf to avoid skipping.
 - **Dependencies.** Read `.claude/QUEUE_REPORT.md` first. If the item depends on an item recorded there as SKIPPED or FAILED (its plan or `TASKS.md` says it builds on it), skip it too, reason "depends on <item>".
 - **Locks.** `DEV.lock` belongs to the driver: don't take, check or delete it. If `TEST.lock` is held by someone else, wait for it up to 30 minutes, checking every few minutes, then skip.
-- **Report**: append to `.claude/QUEUE_REPORT.md` (never committed) one entry: `## <item>`, then a line starting `DONE <hash>` or `SKIPPED: <reason>`, then the tests run and their result, and the decisions and open questions (for a skip: the exact question for me, the options you see, and the stash name). No push notification; the driver sends one at the end.
+- **Report**: append to `.claude/QUEUE_REPORT.md` (never committed) one entry: `## <item>`, then a line starting `DONE <hash>` or `SKIPPED: <reason>`, then the tests run and their result, and the decisions and open questions. Write it last: the driver takes it as the end of the item and closes the session (for a skip: the exact question for me, the options you see, and the stash name). No push notification; the driver sends one at the end.
 
 ## With items: develop a queue
 

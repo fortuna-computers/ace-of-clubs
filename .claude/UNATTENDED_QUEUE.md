@@ -1,7 +1,7 @@
 # Unattended dev queue: how to use it
 
 Leave a list of DEVELOP items running overnight. `.claude/skills/dev/queue.sh` runs each item in its own
-headless Claude session (`claude -p "/dev --unattended <item>"`), so every item starts with a fresh
+interactive Claude session (`claude --remote-control "/dev --unattended <item>"`, in its own tmux window), so every item starts with a fresh
 context. An item that needs you is skipped, and the queue moves on. When the 5-hour usage limit is hit,
 the queue waits for the reset and continues. Why it works this way: DECISIONS "Unattended dev queue".
 The rules each session follows: the Unattended section of `.claude/skills/dev/SKILL.md`.
@@ -29,9 +29,10 @@ tmux new -s queue '.claude/skills/dev/queue.sh 9.11 9.12a+9.12b "fix the ping ti
 
 ## Follow it
 
-- The sessions are headless (`claude -p`), so they don't show in the Claude app: `--remote-control` only
-  works for interactive sessions, and `-p` ignores it silently. To watch one from the phone, SSH in and
-  `tmux attach -t queue`, or read the newest transcript in `~/.claude/projects/<project>/*.jsonl`.
+- Each session has Remote Control on, named `queue <n>: <item>`: it shows in the Claude app (claude.ai/code),
+  where you can watch it. Don't type into it: the driver decides the item is over when the session writes
+  its report entry and ends its turn, and then closes it.
+- In tmux, each session runs in its own window (`q<n>`) next to the driver's: `Ctrl-b n` / `Ctrl-b p`.
 - `.claude/queue-logs/driver.log`: one line per event (item start, commits, limit waits, stashes).
 - `.claude/QUEUE_REPORT.md`: one entry per finished item.
 - A push notification arrives when the queue ends.
@@ -59,12 +60,17 @@ lock by hand. Delete `.claude/TEST.lock` too if a session was using the board.
 
 ## When something goes wrong
 
-- **Every item fails at once**: look at `.claude/queue-logs/<n>.json` (the session's result). Common
-  causes are that `/dev` didn't start in headless mode, or that actions were refused by the `auto`
-  permission mode. Allow the refused commands in `.claude/settings.json`.
+- **Every item fails at once**: `driver.log` holds the sessions' error output and the session id of each
+  item; read that session's transcript (`~/.claude/projects/<project>/<id>.jsonl`), or watch the next item's
+  window. Common causes are a startup dialog that waits for a key, or actions refused by the `auto`
+  permission mode (allow them in `.claude/settings.json`).
 - **The limit wait looks wrong**: `driver.log` shows how long it sleeps. If it can't read the reset time from
-  the message, it retries every 20 minutes, which is harmless: a refused call uses no tokens.
-- **Network or overload errors**: retried 3 times, 5 minutes apart, then the item is marked FAILED.
+  the message, it retries every 20 minutes, which is harmless: a refused call uses no tokens. The driver reads the limit
+  from the session's transcript (the last entry is an API error with `"error":"rate_limit"`).
+- **Network or overload errors**, or a session window that closed by itself: retried 3 times, 5 minutes
+  apart (resuming the same session), then the item is marked FAILED. An item still running after 4 hours
+  is marked FAILED.
+- **An item that never writes its report entry** is taken as ended 10 minutes after its last turn.
 - **Never edit `queue.sh` while a queue runs**: bash reads a script as it goes, so the running driver
   would execute the edited text from the middle.
 - **Do a trial run first** after changing the script: one small instruction item, e.g.

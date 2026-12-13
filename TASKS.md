@@ -27,6 +27,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|
 | 3.10 Shell message of the day and a `help` command. |  |  |
 | 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S |
+| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init. |  |  |
 
 ### 5. Lua C modules → needs 4
 
@@ -42,7 +43,8 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | **Step 6, encryption** | | |
 | 8.12 SSH client: a crypto (`ssh-crypto.md`), b protocol (`ssh-proto.md`), c program (`ssh-client.md`). | ✅ | a: M, b: L, c: M |
 | **Maybe, later** | | |
-| 8.6 Telnet server or file transfer over HTTP. |  |  |
+| 8.6a Telnet server `telnetd` (`telnetd.md`); supervised by init once 3.14 exists. | ✅ | M |
+| 8.6b File transfer over HTTP (`httpd`). |  |  |
 
 ### 9. GUI → needs 9.0
 
@@ -73,6 +75,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.10 Pixel art editor (FVB images). |  |  |
 | 9.11 Markdown viewer app. |  |  |
 | 9.12 Help navigator over Markdown pages. |  |  |
+| 9.13 Services app: list the services, start/stop each, "start at boot" check box → needs 3.14. |  |  |
 | 9.13 Virtual desktops in the WM. |  |  |
 
 ### 10. I2C API (anytime after 2)

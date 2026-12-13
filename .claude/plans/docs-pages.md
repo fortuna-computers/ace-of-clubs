@@ -53,7 +53,7 @@ Sources: old `FEATURES.md`, `programming.md`; `programs/etc/`, `programs/init/`,
 
 ## 12.2c Applications
 - `doc/user/apps/shell/`: one page per program of ours that runs in the shell (`sh`,
-  `wifi`, `ntp`, `ping`, `nc`, `telnet`, `fetch`, `gopher`, `i2c`, `mq`, `config`,
+  `wifi`, `ntp`, `ping`, `nc`, `telnet`, `telnetd` (if built), `fetch`, `gopher`, `i2c`, `mq`, `config`,
   `host`, `halt` and `reboot` on one page, `init`). Shell program template.
 - `doc/user/apps/posix/`: `sbase.md` (one table: tool, what it does, how it differs;
   sources `programs/sbase/README-ace`, `programs/sbase-port/`), `vi.md` (neatvi as

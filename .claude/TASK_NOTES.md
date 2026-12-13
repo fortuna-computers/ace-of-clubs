@@ -85,3 +85,243 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 ## 9.13
 
 9.13 Multiple virtual displays (virtual desktops): the WM keeps several desktops, each with its own windows; switch with keys (e.g. Ctrl+Alt+Left/Right) and from the bar, move a window to another desktop, and Alt+Tab and the window list show the current desktop. Open: how many, whether the Start menu and bar are shared, the protocol impact (clients see only their desktop's Expose/visibility), and whether it reuses minimize. Needs 9.1.3. Added 2026-12-11.
+
+## 16.1
+
+16.1 Faster development tasks: `boot.t` stops listing `/sys/tests` whole; agents iterate without the board; plan size limit; a code map for the WM. Done (plan deleted).
+
+## 16.2
+
+16.2 Bug: a label is not cleaned when its text changes, so the new text is drawn over the old one. A label must erase its area (background) before redrawing. Add a test that changes a label's text.
+
+## 1.5
+
+1.5 Possible: Espressif QEMU to run the firmware without the board (needs OK for a new tool). First half of 14.4.
+
+## 1.6
+
+1.6 exFAT: turn on `FF_FS_EXFAT` (64-bit sector numbers) so cards of 64 GB and up, formatted by a PC, can be read.
+
+## 1.7
+
+1.7 Program folders: move the shell programs into `/sys/sh` and the graphic (window manager) programs into `/sys/wm`, and add both to the PATH. Which program is which, and where the PATH is set, to settle at planning; the move touches `programs/`, the ROM build (`kernel/main/rom.cmake`) and the SDK. Added 2026-12-08.
+
+## 3.5
+
+3.5 binutils, small: `readelf`/`nm`/`size`/`strings` (most of it is useful only with the C compiler, 14.2).
+
+## 3.10
+
+3.10 MOTD and a `help` command for the shell: a message of the day shown when the shell starts (file location and content to settle at the task), and `help` listing the shell's builtins and the programs in `/sys`.
+
+## 3.11
+
+3.11 Terminal scrollback: scroll back through earlier output (keys, e.g. Shift+PageUp/PageDown). Where the history lives (ESP32 or graphics card) and the key handling to settle at the task.
+
+## 6.4
+
+6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3). Done 2026-12-06: `poll`, `select`, Lua `posix.poll` (DECISIONS "poll and select"; `files.md`); sockets with 8.8 (a socket in the set: 10 ms steps).
+
+## 15.2
+
+15.2 A small host-side/board test or demo program that feeds escape sequences through it and dumps the screen, to prove the port before 8.12 and 9.3 depend on it. Host tests in `make test` and `/sys/tests/vtdump` + `vterm.t`. Implemented: `make test` (`test_vterm`), `vtdump`, `vterm.t`.
+
+## 8.1
+
+8.1 Wi-Fi in the kernel: station mode, DHCP, DNS, connect at boot, reconnect when the link drops; `<ace/wifi.h>` and Lua `ace.wifi_*` (done 2026-12-06, `networking.md`).
+
+## 8.8
+
+8.8 Sockets for programs: a socket file kind, the BSD socket API in the SDK, `getaddrinfo` (done 2026-12-06, `networking.md`).
+
+## 8.2
+
+8.2 `wifi` command: scan, set network and password, status (with MAC, IP, netmask, gateway, DNS: it stands in for `ifconfig`), off (terminal; GUI version in 9.3).
+
+## 8.14
+
+8.14 `ping` (ICMP raw socket): the first end-to-end test. Our own, not toybox (DECISIONS 2026-12-06).
+
+## 8.4
+
+8.4 netutils, our own: `nc` (netcat) and `host` (DNS lookup). `ifconfig` dropped (`wifi status` shows the addresses), `traceroute` moved to 8.16 (DECISIONS 2026-12-06 "netutils (8.4)").
+
+## 8.17
+
+8.17 Lua `ssl` module: a LuaSec-compatible subset (`ssl.wrap`, `dohandshake`, `ssl.https`) over `<ace/tls.h>` → needs 8.11, 8.13 (split out of 8.11, 2026-12-06).
+
+## 8.6
+
+8.6 Remote access: telnet server and/or file transfer over HTTP. Also solves the bench problem (UART0 wired either to the graphics card or to the Pi/USB bridge).
+
+## 8.7
+
+8.7 SSH server (or similar secure remote shell) for remote login; decide the library (needs approval as a new dependency) and how it relates to 8.6 telnet.
+
+## 8.16
+
+8.16 `traceroute` (our own, on raw sockets: needs per-packet TTL and ICMP "time exceeded"). Moved out of 8.4, 2026-12-06.
+
+## 9.0.1
+
+9.0.1 Graphics card protocol module on top of `gpu` (info query, events, drawing commands, raw framebuffer blit); VSync pin (dropped 2026-12-06: not needed over SPI, `fc_swap` + `fc_echo` signals a flip; DECISIONS "Graphics card protocol module").
+
+## 9.0.2
+
+9.0.2 Keyboard/mouse input reaching the ESP32 as events (key down/up), and where it physically enters. Covered by 9.0.1, no code of its own (2026-12-07, DECISIONS "Input events (9.0.2)"): built when 9.0.1 is.
+
+## 9.0.3
+
+9.0.3 Client ↔ window-manager IPC, on top of 6.3's mechanism. Everything through the WM (only it opens the card); queues `/wm` + two per client; `POLLHUP` on queues; a minimal `programs/wm` and `doc/wm.md` (DECISIONS "Window-manager IPC (9.0.3)"). Needs 9.0.1 built.
+
+## 9.1
+
+9.1 Window manager: a full desktop on top of 9.0.3's WM (split 2026-12-07, DECISIONS "WM menu bar (9.1.1)").
+
+## 9.1.2
+
+9.1.2 The bar's own parts: the Ace of Clubs icon opening the Start menu (launches programs), a clock and a Wi-Fi icon (red line when not connected) at the right; `ace_reboot`/`ace_halt` (done 2026-12-07; plan `wm-start.md` developed and deleted: commit message, `doc/wm.md`).
+
+## 9.1.3
+
+9.1.3 Window management: minimize, maximize, Alt+Tab, the list of windows (done 2026-12-07 except the title bar's double-click, which needs the card to report a click on a move zone; plan `wm-windows.md` developed and deleted: commit message, `doc/wm.md`).
+
+## 9.2
+
+9.2 Widget library (GUI toolkit for client apps, `sdk/ui/`): retained mode, absolute positions, colors from the WM theme; one core subtask, then one per widget (2026-12-07, DECISIONS "Widget library (9.2)"). Used by 9.3–9.5 apps.
+
+## 9.2.2
+
+9.2.2 Label. Needs 9.2.1. (done 2026-12-07; plan `ui-label-button.md` developed and deleted: commit messages, `sdk/ui/ui.h`; also the generic text, size-0 fit, `UI_CHANGED`).
+
+## 9.2.3
+
+9.2.3 Button (default button on Enter, cancel on Esc). Needs 9.2.1. (done 2026-12-07; plan `ui-label-button.md` developed and deleted: commit message, `sdk/ui/ui.h`).
+
+## 9.2.4
+
+9.2.4 Check box and radio button (radio groups). Needs 9.2.1, 9.2.2/9.2.3. (done 2026-12-07; plan `ui-check-radio.md` developed and deleted: commit message, `sdk/ui/ui.h`; also `UI_MSG_TAB_STOP`).
+
+## 9.2.5
+
+9.2.5 Text field: single line, cursor, selection, password mode. Needs 9.2.1, 9.2.2/9.2.3. (done 2026-12-07; plan `ui-field.md` developed and deleted: commit message, `sdk/ui/ui.h`; buffer logic in `sdk/ui/ui_edit.c`).
+
+## 9.2.6
+
+9.2.6 Scrollbar. Needs 9.2.1. (done 2026-12-07; plan `ui-scroll-list.md` developed and deleted with 9.2.7: commit message, `sdk/ui/ui.h`, `sdk/ui/ui_scroll.c`; also `ui_widget_invalidate_rect`).
+
+## 9.2.7
+
+9.2.7 List box: single and multi selection, keyboard navigation. Needs 9.2.6. (done 2026-12-07; plan `ui-scroll-list.md` developed and deleted: commit message, `sdk/ui/ui.h`; rows in `sdk/ui/ui_items.c`).
+
+## 9.2.8
+
+9.2.8 Drop-down (combo box), in a card popup. Needs 9.2.7. (done 2026-12-07; plan `ui-dropdown.md` developed and deleted: commit message, `sdk/ui/ui.h`; popups in `sdk/ui/ui_popup.c`, drop-down in `sdk/ui/ui_dropdown.c`).
+
+## 9.2.10
+
+9.2.10 Group box, image, progress bar. Needs 9.2.1, 9.2.2/9.2.3. (done 2026-12-07; plan `ui-group-image-progress.md` developed and deleted: commit message, `sdk/ui/ui.h`; `sdk/ui/ui_group.c`, `ui_image.c`, `ui_progress.c`, `ui_draw_clip` in `ui_paint.c`).
+
+## 9.2.11
+
+9.2.11 Text area: plain multi-line field (forms, notes, logs); the full editor is 9.8. Needs 9.2.6. (done 2026-12-07; plan `ui-area.md` developed and deleted: commit message, `sdk/ui/ui.h`; `sdk/ui/ui_area.c`, `ui_rows.c`).
+
+## 9.2.16
+
+9.2.16 Lua fd watches: `ui.watch(fd or socket, events, fn)` over `ui_watch_fd`, so `ui.run` also serves `posix` fds and LuaSocket sockets (left out of 9.2.14 by Andre, 2026-12-08; meanwhile scripts can poll `ui.fd()` themselves). Needs 9.2.14a. Plan `ui-lua-watch.md` (2026-12-08).
+
+## 9.2.18d
+
+9.2.18d Markdown view: text selection and copy (drag to select across styles, wrapped lines and tables; Ctrl+C, Edit and context menus, `ui_clip_*`). Needs 9.2.18c. Left out of 9.2.18 by Andre, 2026-12-11.
+
+## 9.2.19
+
+9.2.19 Code editor widget: multi-line editor for source code, for the text editor app (9.8) and scripts. Needs 9.2.6 (scrollbar), 9.2.11 (text area), 9.2.13 (clipboard). Added 2026-12-11. Split in three: 9.2.19a editing, 9.2.19b and 9.2.19c need a and are independent of each other.
+
+## 9.2.19a
+
+9.2.19a Code editor: editing with focus on code (configurable TAB width and tabs or spaces, no wrap, horizontal scroll, line numbers, auto-indent, monospace font, selection, clipboard, undo/redo). Needs 9.2.11.
+
+## 9.2.19b
+
+9.2.19b Code editor: syntax highlighting, first for Lua and Markdown (per-language rules; whether to use an existing library is a new dependency, to confirm when planning). Needs 9.2.19a.
+
+## 9.2.19c
+
+9.2.19c Code editor: vi mode (basic navigation, modes, search; `:` commands such as `:w` and `:q` bubble up to the host as a callback/event). Needs 9.2.19a.
+
+## 9.3
+
+9.3 GUI terminal (xterm-like; needs 15.1 and 15.3): a terminal widget in `sdk/ui` (`ui_term.h`, `ACE_UI_TERM`) and the `term` program on a pty (DECISIONS "GUI terminal (9.3)"). Split in two (2026-12-08).
+
+## 9.3a
+
+9.3a Widget and `term`: drawing with the card terminal's colors and attributes, keys, cursor, resize, title, bell, exit/hang-up, Start menu entry. Needs 15.1/15.2, 15.3.
+
+## 9.3c
+
+9.3c Terminal settings in `term` itself (Andre, 2026-12-08: not in the Settings app): font and colors (`[term]` keys), from a menu in the terminal window. Needs 9.3a.
+
+## 9.4b
+
+9.4b Calendar, started from the clock icon (9.1.2): month view, today marked, month steps (no year steps: Andre, 2026-12-08); uses the clock (7, 8). Plan `wm-calendar.md` (2026-12-08: the clock's drop-down itself, drawn by the WM; do after 9.4a).
+
+## 9.4d
+
+9.4d Notepad: a text area with open and save (file name through 9.2.12b), copy/paste (9.2.13). Needs 9.2.11, 9.2.12b, 9.2.13.
+
+## 9.4e
+
+9.4e Simple games, first Solitaire, then Flappy Bird (both optional, as Andre suggested: pick them when planned). Key events (9.0.2) and timers (9.2.1). Needs 9.2.1.
+
+## 9.6
+
+9.6 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). Done 2026-12-08 (Andre's call): init starts `/sys/wm -s` by default (`[init] session`, `programs/init/init.c`).
+
+## 9.7
+
+9.7 Desktop management: a program (and/or WM config) to control the WM desktop: set the background (color, image), and similar desktop settings (e.g. persisted through `config`, 7). Needs 9.1; needs a design pass on where the settings live and how a client tells the WM (extends 9.0.3 IPC).
+
+## 9.8
+
+9.8 Multi-line editor widget: a larger task in several steps, base for a text editor, a programming editor (syntax highlighting later, free and vi modes) and maybe the GUI terminal. To be defined. Needs 9.2.11.
+
+## 9.9
+
+9.9 File manager (GUI, Andre 2026-12-08: too large for 9.4): a tree view of the volumes and folders (`/sys`, `/sd`), with open, copy, move, rename, delete, new folder, and confirmation through 9.2.12b. Needs 9.2.17, 9.2.12b, 9.2.13. To be split into subtasks when planned.
+
+## 9.11
+
+9.11 Markdown viewer app (GUI): opens a Markdown file (`/sys`, `/sd`) in a window with the 9.2.18 widget; Back/forward and a table of contents from the headings. Needs 9.2.12 (open dialog), 9.2.18. Added 2026-12-08.
+
+## 9.12
+
+9.12 Help navigator (GUI): browses the system's help as Markdown (index of the programs and the shell, links between pages, search by name); the pages are the user documentation of 12.2. Needs 9.11, 9.2.18. Added 2026-12-08.
+
+## 10.1
+
+10.1 The DS1307 already shares the bus (GPIO 8/9): programs need a shared, locked bus. Done 2026-12-06: `drivers/i2c`, `<ace/i2c.h>`, the `i2c` command (`drivers.md` "I2C bus driver").
+
+## 11.1
+
+11.1 Wire the Lonely Binary I2S kit (wiring in DECISIONS.md and `.claude/modules/kernel/drivers.md`); check the amp's L/R pad.
+
+## 12.2
+
+12.2 Full user and programmer documentation: a user guide (system, shell, programs, the GUI) and a programmer guide (SDK, syscalls, building programs), written as Markdown files in `/sys` for the help navigator (9.12) and for the webpage. Needs 9.12 for the in-system part; the writing itself can start earlier. Added 2026-12-08.
+
+## 14.4
+
+14.4 Ace of Clubs emulator on the PC → needs 4 and a stable 9.0.1. Two halves: the ESP32 side (Espressif QEMU, could come early, see 1.5) and the graphics card side (an SDL program speaking our GPU protocol).
+
+## 14.5
+
+14.5 Parallel (or QSPI) link to the graphics card. Not in this board's version (no pins: only 1, 38, 39, 47 are free); for a future board.
+
+## 14.6
+
+14.6 Port DOOM (doomgeneric; WAD on the SD card) → needs 4.2, 9.0.1 (framebuffer blit), 9.0.2 (key events), 11 (optional), and a faster link (a 64 KB frame takes ~0.4 s at today's 1.2 MHz SPI).
+
+## B1
+
+B1 Freeze the pin budget: kshell button, I2C/GPIO expansion header (VSync dropped with 9.0.1's plan, 2026-12-06). Free today: GPIO 1, 39, 47 (38 is BEEP).

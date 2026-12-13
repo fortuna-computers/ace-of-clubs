@@ -15,7 +15,7 @@ Follow the skill and never act outside the track.
 | Track | Skill | Does | Model | Parallel? |
 |---|---|---|---|---|
 | PLAN | `/planning` | design, tasks, plan files | Opus | any number |
-| DEVELOP | `/dev` | code, via subagents (`/dev <items>`) | per task | one (dev lock) |
+| DEVELOP | `/dev` | code, in the session itself (`/dev <items>`) | the session's | one (dev lock) |
 | TEST | `/test` | full test battery, `FAILURE.md` | Haiku | one (test lock) |
 | DOCUMENTATION | `/doc` | move and add snippets in docs | Sonnet | any number |
 

@@ -75,13 +75,18 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.4g Settings: Processes page (memory and processes, Kill): g1 `ace_mem_info` (`mem-info.md`), g2 the page (`settings-processes.md`, after g1). | ✅ | g1: S, g2: M |
 | 9.5 Programming IDE, Lua first, C later; includes the text editor app on the code editor widget (was 9.8). |  |  |
-| 9.9 File manager built on the tree view. |  |  |
+| 9.9 File manager, two panes (`modules/apps/files.md`). Order: a1 → a2 (after 9.2.17b); b; c after b, 9.2.17c, a1; d after c, a2. |  |  |
+| &nbsp;&nbsp;&nbsp;9.9a Drag and drop in `sdk/ui`: a1 core and list box, double-click activate (`drag-list.md`), a2 tree as target (`drag-tree.md`). | ✅ | a1: M, a2: S |
+| &nbsp;&nbsp;&nbsp;9.9b File-operations core, pure C (`files-ops.md`). | ✅ | M |
+| &nbsp;&nbsp;&nbsp;9.9c The program: panes, open, menus, new folder, rename, delete (`files-app.md`). | ✅ | M |
+| &nbsp;&nbsp;&nbsp;9.9d Cut/Copy/Paste, progress dialog, drag wiring (`files-paste.md`). | ✅ | M |
 | 9.10 Pixel art editor (FVB images). |  |  |
 | 9.11 Markdown viewer app. |  |  |
 | 9.12 Help navigator over Markdown pages. |  |  |
 | 9.13 Services app: list the services, start/stop each, "start at boot" check box → needs 3.14. |  |  |
 | 9.13 Virtual desktops in the WM. |  |  |
 | 9.15 Andre: redraw the UI. |  |  |
+| 9.16 Hex editor `hexedit`: opens binary files from the file manager (9.9). |  |  |
 
 ### 10. I2C API (anytime after 2)
 

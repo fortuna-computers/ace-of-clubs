@@ -1,0 +1,26 @@
+# File manager (`files`, task 9.9)
+
+A two-pane file manager after Win95 Explorer: a folder tree on the left, the selected folder's contents on the right, with open, copy, move (Cut/Copy/Paste and drag-and-drop), rename, delete and new folder. C on `sdk/ui`, in the Start menu (`File Manager`). Built in five tasks: 9.9a1 drag-and-drop core and list box (library), 9.9a2 tree drop targets (library), 9.9b file-operations core (pure C, host-tested), 9.9c the program, 9.9d paste, progress and drag wiring. What it does for users: `doc/user/apps/gui/files.md` (written by 9.9c). The library parts are in [ui.md](ui.md) (Decisions "Drag and drop (9.9a)").
+
+## Code map
+
+Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9a1, 9.9a2) go in [ui.md](ui.md)'s Code map.
+
+## Decisions
+
+- **2026-12-13, File manager (9.9).** (Andre.)
+  - **Layout: two panes, Explorer-style.** Left a tree (9.2.17) of folders only, one root per volume listed in `/` (not `mq`), lazy (`UI_EXPAND` lists the folder; no subfolders: a leaf), drive and folder icons (9.2.17c, small images built into the program). Right a plain list box (`UI_LIST_MULTI`): folders first as `name/`, then files, case-insensitive; dotfiles shown; no icons, no columns (columns may come later). Tree fixed at 1/3 of the width (no splitter); a status bar: "N items", "N selected", or one file's size. Window ~520x320, resizable; title "path - File Manager".
+  - **Navigation.** Tree selection shows that folder in the list; Enter or double-click on a folder row enters it and the tree follows (`ui_tree_show`); Backspace = Up; F5 = Refresh; Tab switches panes. No file watching: the view refreshes after the program's own operations and on F5. `files [folder]` starts there.
+  - **Open: a built-in table** (not a config file; Andre: simplest). `.txt .md .c .h .lua .conf .ini .menu .sh .shrc` -> `notepad`; an ELF (magic `\x7fELF`) -> `term <path>` (CLI programs get a terminal); otherwise the first 512 bytes decide: no NUL -> `notepad`, else `hexedit` (task 9.16; until it exists the spawn fails and an error box says so). Programs are started with `posix_spawn`, not waited for.
+  - **Copy and move: Cut/Copy/Paste** (Edit menu, Ctrl+X/C/V) on an **internal clipboard** (absolute paths + cut/copy flag; not the WM's text clipboard; lost on exit). Paste after Cut moves and clears it; after Copy it stays. Pasting a copy into its own folder makes "Copy of name". Folders copy recursively. Same volume (first path component): `rename()`; across volumes (or `EXDEV`): copy then delete. A folder into itself or a subfolder: refused with an error box.
+  - **Drag-and-drop, inside the window** (library support: ui.md "Drag and drop (9.9a)"). Sources: list rows; targets: tree nodes, folder rows of the list. Win95 rule: same volume = move, other volume = copy; Ctrl forces copy, Shift forces move. No effect over `/`, `/sys`, the source's own folder, or the dragged item itself. Cross-window drag is not planned (a later task if wanted).
+  - **Long operations** run in 4 KB steps from a 0 ms `ui_timer`, so the UI stays live; a modal progress dialog (bar by bytes, current file name, Cancel) shows once an operation passes 0.5 s; Cancel stops after the current step and removes the partial file. First error stops the operation: an error box naming the file and `strerror` (what was done stays done).
+  - **Name clash:** "Replace name?" Yes/No/Cancel (No skips it, Cancel stops). **Delete:** "Delete 'name'?" / "Delete these N items?" Yes/No; recursive; no recycle bin. **Rename / New Folder:** input box (old name / "New Folder"); empty, `.`, `..`, a `/`, or an existing name: error box; the new item is selected.
+  - **Read-only places:** `/` and `/sys` by path prefix: Paste, Delete, Rename, New Folder greyed, drops refused.
+  - **Menus:** File (Open Enter, New Folder Ctrl+Shift+N, Rename F2, Delete Del, Close), Edit (Cut, Copy, Paste, Select All Ctrl+A), View (Up Backspace, Refresh F5); the same items as a context menu on list rows and tree nodes, greyed where they don't apply.
+  - **Left out:** list columns, properties, Yes to all, cross-window drag, a Lua binding of drag-and-drop.
+  - Why: Andre's picks; Explorer is the theme; the pure core (9.9b) keeps the file logic testable on the host.
+
+## Open questions
+
+See OPEN_QUESTIONS "File manager (9.9)".

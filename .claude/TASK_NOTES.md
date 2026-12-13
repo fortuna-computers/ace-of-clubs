@@ -290,7 +290,7 @@ Planned 2026-12-13, widened by Andre to memory and processes with Kill: settings
 
 ## 9.9
 
-9.9 File manager (GUI, Andre 2026-12-08: too large for 9.4): a tree view of the volumes and folders (`/sys`, `/sd`), with open, copy, move, rename, delete, new folder, and confirmation through 9.2.12b. Needs 9.2.17, 9.2.12b, 9.2.13. To be split into subtasks when planned.
+9.9 File manager (GUI, Andre 2026-12-08: too large for 9.4): a tree view of the volumes and folders (`/sys`, `/sd`), with open, copy, move, rename, delete, new folder, and confirmation through 9.2.12b. Needs 9.2.17, 9.2.12b, 9.2.13. Planned 2026-12-13 (`modules/apps/files.md` "File manager (9.9)", `modules/apps/ui.md` "Drag and drop (9.9a)"): two panes (folder tree + list), built-in open table, internal Cut/Copy/Paste, in-window drag-and-drop; split a1, a2, b, c, d.
 
 ## 9.11
 
@@ -331,3 +331,7 @@ B1 Freeze the pin budget: kshell button, I2C/GPIO expansion header (VSync droppe
 ## 12.3
 
 12.3 Screenshots (added and planned 2026-12-13, Andre; `modules/apps/gui.md` "Screenshots (12.3)"). 12.3a, the card change, asked of the graphics card project (prompt given in the conversation 2026-12-13): a command that starts a capture of a rectangle (all zeros = whole screen) of the composed screen as shown, without pointer or FPS overlay, in graphics and GUI modes; a command asking for the next chunk; a chunk event (length, up to ~240 bytes of the FVB stream, a last flag), one chunk per request; builders and the event in `fortuna_client`; protocol version +1; opcodes chosen there. Done by the card 2026-12-13 (commit 3f23d6b, protocol 4: 0x03 start, 0x04 next, event type 10; details in plan `screenshot.md`). 12.3b, plan `screenshot.md`, needs 12.3a.
+
+## 9.16
+
+9.16 Hex editor `hexedit` (Andre 2026-12-13, while planning 9.9): the file manager opens binary files (a NUL in the first 512 bytes) with `/sys/hexedit PATH`; until it exists that open fails with an error box. GUI or terminal program: to be decided when planned.

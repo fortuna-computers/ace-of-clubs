@@ -104,3 +104,10 @@ Provisional choices made in code or tests, waiting for a decision.
 - Notepad's 64 KB file cap (`NP_MAX`) is provisional: 9.4d1 measures typing at 64 KB on the board (`uitest areabench`); above ~50 ms per edit it drops to 32 KB. The 32 KB undo history cap per widget (`UI_UNDO_MAX`) is provisional too.
 - **Terminal cursor after reset** (9.3c2): a full reset (RIS) or DECSCUSR 0 may give libvterm's blinking block instead of the configured `[term]` cursor. Provisional: accepted if restoring is not cheap. Lives in `sdk/ui/term/ui_term.c` (`on_settermprop`).
 - **Window resize past the screen** (9.3c3): `ui_window_resize` with a size larger than the screen: provisional, the WM places or clips as it likes and the program follows its GEOMETRY. Lives in `sdk/ui/ui_window.c`, `programs/wm/wm_windows.c` (`win_configure`).
+
+## File manager (9.9)
+
+- **No "Yes to all"** on name clashes (the message box has Yes/No/Cancel only): each clash asks. Lives in `programs/files/files_job.c` (9.9d).
+- **Binary files open in `/sys/hexedit`**, which doesn't exist yet (task 9.16): the spawn fails with an error box. Lives in `programs/files/files_open.c`.
+- **Read-only places by path prefix** (`/`, `/sys`), not by asking the file system. Lives in `files_path.c` `fp_read_only`.
+- **Not planned:** list columns, properties, cross-window drag (needs a WM protocol message), a Lua binding of drag-and-drop.

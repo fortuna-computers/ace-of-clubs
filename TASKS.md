@@ -150,6 +150,8 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 14.17 Package management: `pkg install` fetches programs into `/sd` from an HTTP index. |  |  |  |
 | 14.18 ESP-NOW support: peer-to-peer link (chat, file transfer) between the Ace and later cards, no router. |  |  |  |
 | 14.19 BASIC and Forth interpreters, with support in the IDE (9.5). |  |  |  |
+| 14.20 Music tracker: compose chiptunes on the audio channels → needs 11. |  |  |  |
+| 14.21 RAM disk (`/tmp`) in PSRAM. |  |  |  |
 
 ### 16. Bugs and improvements
 

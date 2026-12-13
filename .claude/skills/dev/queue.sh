@@ -5,7 +5,8 @@
 #
 #   tmux new -s queue '.claude/skills/dev/queue.sh 9.11 9.12a+9.12b "fix the ping timeout"'
 #
-# Options: --model <name> (default: the CLI's default model).
+# Options: --model <name> overrides the model of every item. Without it, each item runs on the
+# model recommended for it in TASKS.md's Model column (item_model below).
 # How to use it: .claude/UNATTENDED_QUEUE.md.
 # Items use /dev's syntax, one shell argument each. The report is .claude/QUEUE_REPORT.md,
 # the driver's log .claude/queue-logs/driver.log. Each session has Remote Control on, named
@@ -22,8 +23,8 @@
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
-MODEL_ARGS=()
-if [ "${1:-}" = "--model" ]; then MODEL_ARGS=(--model "$2"); shift 2; fi
+MODEL_OVERRIDE=
+if [ "${1:-}" = "--model" ]; then MODEL_OVERRIDE=$2; shift 2; fi
 [ $# -gt 0 ] || { echo "usage: $0 [--model M] ITEM..." >&2; exit 2; }
 [ -n "${TMUX:-}" ] || { echo "Run it inside tmux (see .claude/UNATTENDED_QUEUE.md)." >&2; exit 2; }
 
@@ -39,6 +40,46 @@ ERROR_SETTLE=60            # an API error must stay the last transcript entry th
 POLL=15
 
 log() { echo "[$(date '+%F %T')] $*" | tee -a "$LOGS/driver.log"; }
+
+# Prints the model for an item: the recommended one from TASKS.md's Model column ("a2: Opus"
+# picks part a2; a "+" group or a number without a part takes the strongest model listed).
+# Instructions (no task number) and tasks without a recommendation get Sonnet, with a warning.
+item_model() {
+    python3 - "$1" <<'PYITEM'
+import re, sys
+RANK = {"haiku": 1, "sonnet": 2, "opus": 3}
+DEFAULT = "sonnet"
+models = []
+rows = {}
+for line in open("TASKS.md", encoding="utf-8"):
+    if not line.startswith("|") or line.startswith("| Task"):
+        continue
+    first = line.split("|")[1].replace("&nbsp;", "").replace("*", "").split()
+    if first:
+        rows.setdefault(first[0], line.rstrip()[:-1].rsplit("|", 1)[1].strip())
+for part in sys.argv[1].split("+"):
+    m = re.fullmatch(r"(\d+(?:\.\d+)*)([a-z]*)(\d*)", part.strip())
+    if not m:
+        print("item_model: no task number in '" + part + "'; using " + DEFAULT, file=sys.stderr)
+        models.append(DEFAULT); continue
+    number, letters, digits = m.groups()
+    cell = rows.get(number + letters, rows.get(number))
+    if cell is None:
+        print("item_model: no row for '" + part + "' in TASKS.md; using " + DEFAULT, file=sys.stderr)
+        models.append(DEFAULT); continue
+    named = dict(p.split(": ", 1) for p in cell.split(", ") if ": " in p)
+    if letters + digits in named:
+        models.append(named[letters + digits].lower())
+    elif named:
+        models.append(max((v.lower() for v in named.values()), key=RANK.get))
+    elif cell.lower() in RANK:
+        models.append(cell.lower())
+    else:
+        print("item_model: no recommended model for '" + part + "' (Model is '" + cell + "'); using " + DEFAULT, file=sys.stderr)
+        models.append(DEFAULT)
+print(max(models, key=RANK.get))
+PYITEM
+}
 
 if [ -e "$LOCK" ]; then
     echo "$LOCK exists; resolve it first:" >&2; cat "$LOCK" >&2; exit 1
@@ -129,7 +170,11 @@ n=0
 for item in "$@"; do
     n=$((n + 1))
     sid=$(python3 -c 'import uuid; print(uuid.uuid4())')
-    log "item $n: $item (session $sid)"
+    if [ -n "$MODEL_OVERRIDE" ]; then model=$MODEL_OVERRIDE
+    elif ! model=$(item_model "$item"); then log "item $n: no model; skipped"; continue
+    fi
+    MODEL_ARGS=(--model "$model")
+    log "item $n: $item (model $model, session $sid)"
     head_before=$(git rev-parse HEAD)
     mode=new errors=0
     while :; do

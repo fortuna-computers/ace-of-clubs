@@ -23,7 +23,9 @@ tmux new -s queue '.claude/skills/dev/queue.sh 9.11 9.12a+9.12b "fix the ping ti
 
 - One shell argument per item, with `/dev`'s syntax: a task number, `+` for tasks that share one plan
   file, or a quoted instruction.
-- `--model <name>` as the first argument picks the model for every item (e.g. `--model sonnet`, which
+- Without `--model`, each item runs on the model recommended for it in `TASKS.md`'s Model column (Haiku,
+  Sonnet or Opus). Instructions and tasks without a recommendation run on Sonnet, with a warning in the output.
+- `--model <name>` as the first argument overrides that for every item (e.g. `--model sonnet`, which
   uses less of the usage limit when the plans are detailed).
 - Detach with `Ctrl-b d`; the queue keeps running. Reattach with `tmux attach -t queue`.
 

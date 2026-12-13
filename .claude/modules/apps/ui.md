@@ -159,3 +159,4 @@ Short notes from the 9.2.x commit messages first, then the full entries moved fr
 - The popup API (`ui_popup.c`) stays private until a second user (tooltips) needs it.
 - Popup menus too tall for the screen are cut, like the bar's. A refused popup menu gives the asking widget no `UI_MENU_CLOSED` (only a log line). Shift+F10 freed from the WM and the 4 px opening-release rule are provisional (OPEN_QUESTIONS "Window manager").
 - Bug, task 16.2: a label isn't cleaned when its text changes.
+- **2026-12-13, Fake clock in the UI host tests (16.3).** `fake_backend.c`'s `uib_now_ms` is fully fake (no real monotonic time added); the tests link with `-Wl,--wrap=poll` (host test builds only, `kernel/Makefile`) so an event-loop wait advances the fake clock instead of blocking. Why: `test_ui_term` failed ~1 in 60 runs from real time leaking in; now 0 in 200.

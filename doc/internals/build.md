@@ -1,0 +1,76 @@
+# Build system
+
+## The firmware
+
+The firmware is an **ESP-IDF v6.1.1 project** for the ESP32-S3 N16R8 in `kernel/`,
+driven by a Makefile wrapper. In each shell, once:
+
+```sh
+source load-esp32.sh     # in kernel/
+```
+
+| Command | What it does |
+|---|---|
+| `make` | build `build/esp32s3/ace-of-clubs.bin` (quiet; `V=1` for the full log) |
+| `make flash` | flash over the "USB" port (native USB) |
+| `make monitor` | the debug console on the "USB" port |
+| `make serial` | the computer's terminal on the "UART" port |
+| `make run` | flash, then monitor |
+| `make menuconfig` | edit the ESP-IDF configuration |
+| `make size` | memory usage |
+| `make test` | host unit tests, and the SDK checks |
+| `make examples-test` | the inline examples of `doc/` |
+| `make board-test` | the board test battery over the UART |
+| `make reset`, `make erase`, `make clean` | restart, erase the flash, clean |
+
+The wrapper only forwards to `idf.py`; ESP-IDF's CMake and Ninja do the build.
+The firmware is **a single ESP-IDF component**: `kernel/main/CMakeLists.txt` lists
+every module folder. The module interfaces are headers directly in `kernel/` and
+`kernel/drivers/` (included as `"fs.h"` and `"drivers/tty.h"`), and each module's
+sources and private headers live in `kernel/<module>/` or `kernel/drivers/<driver>/`.
+
+Settings are in `kernel/sdkconfig.defaults` (octal PSRAM, 240 MHz, the custom
+partition table, FatFs with UTF-8 names and file locks, the elf_loader choices,
+FreeRTOS run-time statistics, lwIP and mbedTLS), and the flash layout in
+`kernel/partitions.csv` (see [Memory](memory.md)).
+
+## The ROM disk and `/sys`
+
+`kernel/main/rom.cmake` packs the `programs/` folder into the firmware:
+
+- every plain file is embedded as const data (with C23's `#embed`);
+- every subfolder `programs/<name>/` is a program: its `.c` files are compiled into
+  the ELF file `<name>`; a subfolder named `<name>.so` is a Lua C module;
+- folders listed in `rom_subdirs` (such as `tests`) are directories of the disk;
+- the sbase tools are built one ELF each from `programs/sbase/` and the port code in
+  `programs/sbase-port/`, from the names in `sbase_tools`;
+- per-program stack sizes and compiler flags are set in the same file.
+
+Programs are compiled with the SDK's own recipe and the same cross-compiler, with
+the standard C headers and the SDK's, and nothing from ESP-IDF. The SDK's check
+fails the build when a program uses a symbol that `sdk/symbols.txt` does not list.
+
+## The SDK
+
+`sdk/` holds what is needed to build a program outside the tree: `ace.mk` (make)
+and `ace-program.cmake` (CMake) are the same recipe and must change together;
+`make test` builds `sdk/example` with each and fails if the two programs differ
+byte for byte. See [Getting started with the SDK](../developer/getting-started-sdk.md).
+
+## Tests
+
+- **`make test`** runs the host unit tests: plain-C parts of the modules (the
+  line editor, paths, memory lists, pipes, the Wi-Fi retry policy, the widget
+  library's logic and so on) built with the PC's compiler, with no board and no
+  ESP-IDF. With the ESP-IDF environment loaded it also checks the SDK's two recipes
+  and runs the examples checker's self-test.
+- **`make examples-test`** builds and parses the inline examples of `doc/`.
+- **`make board-test`** (`test/board/`, about 4 minutes) drives `sh` over the UART
+  from a PC through the CH340 and checks what the board does; see
+  `test/board/README.md`.
+
+## Documentation
+
+`doc/` is the single source of truth for the documentation; there is no site
+generator. It is browsed on GitHub, and a copy is meant to be built into the
+firmware for the Help application.

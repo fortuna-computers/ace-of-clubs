@@ -11,6 +11,6 @@ How Ace of Clubs is built, for those who want to understand or change it.
 - [IPC](ipc.md)
 - [Kernel drivers](drivers/README.md)
 - [Kernel modules](modules/README.md)
-- (to be written) Graphics card
-- (to be written) Networking
-- (to be written) Build system
+- [Graphics card](graphics-card.md)
+- [Networking](networking.md)
+- [Build system](build.md)

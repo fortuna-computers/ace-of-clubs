@@ -99,8 +99,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort |
 |---|:-:|---|
 | 12.1 Project webpage: a placeholder now, the real page after 9.3. |  |  |
-| 12.2 User and programmer documentation in Markdown (`doc/`, standard `.claude/DOCUMENTATION.md`). Split in nine: | ✅ |  |
-| &nbsp;&nbsp;&nbsp;12.2i Internals 2: drivers, kernel modules, graphics card, networking, build; final link check (last). Plan `docs-pages.md`; needs 12.2a-h. | ✅ | M |
 
 ### 14. Far future
 
@@ -284,6 +282,8 @@ What the shell (3) needs from the kernel.
 - [x] 12.2f GUI development (`doc/developer/gui/`: overview, wm_client, ui, widgets, ui_term; no screenshots yet). Developed 2026-12-13.
 - [x] 12.2g Examples (`doc/developer/examples/`, 17 pages). Developed 2026-12-13.
 - [x] 12.2h Internals 1 (`doc/internals/`: hardware, kernel overview, boot, memory, processes, file systems, IPC). Developed 2026-12-13.
+- [x] 12.2i Internals 2 (`doc/internals/drivers/`, `modules/`, graphics card, networking, build; link check). Developed 2026-12-13.
+- [x] 12.2 User and programmer documentation in Markdown (`doc/`), nine parts 12.2a-i. Developed 2026-12-13.
 - [x] 12.3a Card change for screenshots: start (0x03) and next (0x04) commands, FVB in host-paced chunks (event type 10). Done 2026-12-13 in the graphics card project (commit 3f23d6b, protocol 4).
 - [x] 12.3b WM request (`WM_SHOT`), `screenshot` program, `kernel/tools/screenshot.py` (PNG + FVB over the debug USB port). Developed 2026-12-13 (code in 24b4dc8, closed by f3644df).
 

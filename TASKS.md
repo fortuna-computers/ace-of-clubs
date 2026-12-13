@@ -109,8 +109,7 @@ Order: 12.3 (screenshots) before 12.2, so the pages get their screenshots.
 | &nbsp;&nbsp;&nbsp;12.2g Examples. Plan `docs-pages.md`; needs 12.2a (best after 12.2d-f). | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2h Internals 1: hardware, kernel overview, boot, memory, processes, file systems, IPC. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2i Internals 2: drivers, kernel modules, graphics card, networking, build; final link check (last). Plan `docs-pages.md`; needs 12.2a-h. | ✅ | M |
-| 12.3 Screenshots of the card's screen from the PC, for the documentation. Split in two: | ✅ |  |
-| &nbsp;&nbsp;&nbsp;12.3a Card change: screenshot command, FVB in host-paced chunks (graphics card project). Done there 2026-12-13 (card commit 3f23d6b, protocol 4). | ✅ |  |
+| 12.3 Screenshots of the card's screen from the PC, for the documentation. Split in two (12.3a done): | ✅ |  |
 | &nbsp;&nbsp;&nbsp;12.3b WM request, `screenshot` program, `kernel/tools/screenshot.py` (PNG + FVB). Plan `screenshot.md`; needs 12.3a. | ✅ | M |
 
 ### 14. Far future
@@ -277,6 +276,10 @@ What the shell (3) needs from the kernel.
 ### 10. I2C API (anytime after 2)
 
 - [x] 10.1 Shared, locked I2C bus for programs.
+
+### 12. Project webpage
+
+- [x] 12.3a Card change for screenshots: start (0x03) and next (0x04) commands, FVB in host-paced chunks (event type 10). Done 2026-12-13 in the graphics card project (commit 3f23d6b, protocol 4); not yet tried on the Pico.
 
 ### 13. kshell rewrite → needs 3.6, 3.7, 3.8
 - [x] 13.1 Rewrite kshell as a stop-the-world kernel monitor for emergencies, debugging and temporary feature tests: a top-priority kernel task (not a process) that freezes every other task by starvation and resumes them exactly on exit; its own polled UART console (no TTY; TTY_KSHELL removed); memory, tasks, heap, ps/kill, card rescue, file commands, gpu, date, a small `edit` editor and a `test` section; runs no programs. 9.6's button enters it. Done 2026-12-06: `.claude/modules/kernel/kshell.md`.

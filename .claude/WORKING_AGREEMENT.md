@@ -1,7 +1,7 @@
 # Working Agreement: master (reusable across projects)
 
 Several Claude sessions work at once, each in one **track**. This file holds the rules every
-session follows. The session's track file in `.claude/agreements/` holds the rest.
+session follows. The track's skill (`.claude/skills/<skill>/SKILL.md`) holds the rest.
 
 ## Goals
 Hobby projects. Working with Claude has two goals:
@@ -9,15 +9,15 @@ Hobby projects. Working with Claude has two goals:
 2. Learn how to use Claude (and Claude Code) well.
 
 ## Tracks
-At session start I say which track the session is (e.g. "you are a DEVELOP session"). Read
-that track's file and follow it; if I don't say, ask. Never act outside the track.
+I start a session with its track's skill (e.g. `/dev`); if I don't, ask which track it is.
+Follow the skill and never act outside the track.
 
-| Track | File | Does | Model | Parallel? |
+| Track | Skill | Does | Model | Parallel? |
 |---|---|---|---|---|
-| PLAN | `agreements/PLAN.md` | design, tasks, plan files | Opus | any number |
-| DEVELOP | `agreements/DEVELOP.md` | code, via subagents (`/dev <items>`) | per task | one (dev lock) |
-| TEST | `agreements/TEST.md` | full test battery, `FAILURE.md` | Haiku | one (test lock) |
-| DOCUMENTATION | `agreements/DOCUMENTATION.md` | move and add snippets in docs | Sonnet | any number |
+| PLAN | `/planning` | design, tasks, plan files | Opus | any number |
+| DEVELOP | `/dev` | code, via subagents (`/dev <items>`) | per task | one (dev lock) |
+| TEST | `/test` | full test battery, `FAILURE.md` | Haiku | one (test lock) |
+| DOCUMENTATION | `/doc` | move and add snippets in docs | Sonnet | any number |
 
 Hand-off between tracks: PLAN writes `.claude/plans/<topic>.md` -> DEVELOP implements it and
 hands the tree to TEST (I start it; the board is shared through `TEST.lock`) -> TEST reports in `.claude/FAILURE.md`.
@@ -34,20 +34,11 @@ hands the tree to TEST (I start it; the board is shared through `TEST.lock`) -> 
 ## Parallel sessions and locks
 - **Documents** (specs, design notes, roadmap, status, decisions, open questions, plans) may be
   changed by any number of sessions in parallel, but only by PLAN and DOCUMENTATION sessions,
-  plus the narrow exceptions in the other tracks' files.
-- **Development** (changing code, programs, tests or build files) is never parallel. It is
-  guarded by `.claude/DEV.lock`, held for the whole development. **The board** (flashing it,
-  `kshell-drive.sh`, `make board-test`, by any session) is guarded by `.claude/TEST.lock`, held
-  only while the board is in use. Neither lock is committed (keep both in `.gitignore`).
-- A lock file records the task and the start time.
-- If the lock you need exists: do not proceed. Tell me which task holds it, show its content,
-  and propose deleting it. Delete it only if I confirm.
-- A lock left behind by a session that ended is still a lock: it is removed only with my OK.
-- Lock use: DEVELOP takes `DEV.lock` when it starts and deletes it when development is done
-  (so two developments never overlap). Whoever needs the board (DEVELOP to flash or run board
-  tests, TEST for the full battery) takes `TEST.lock` just before and deletes it right after,
-  in every outcome (so two sessions never use the board at once). The locks are independent:
-  DEVELOP can write code while TEST runs; DEVELOP waits for the board if TEST holds it.
+  plus the narrow exceptions in the other tracks' skills.
+- **Development** (changing code, programs, tests or build files) is never parallel: it is
+  guarded by `.claude/DEV.lock`. **The board** is guarded by `.claude/TEST.lock`. The `/dev` and
+  `/test` skills say how to take and release them.
+- A lock someone else holds, even one left by a session that ended, is removed only with my OK.
 
 ## Tests health
 - Failing tests come first: fix them before starting new work. `.claude/FAILURE.md` lists
@@ -106,7 +97,7 @@ Apply these to all code Claude writes. If a request pulls against one, say so.
 
 ## Session handoff
 - `.claude/STATUS.md` says what's done and what's next; read it at session start instead of
-  rediscovering the project. Who updates it is in each track's file.
+  rediscovering the project. Who updates it is in each track's skill.
 
 ## Retrospectives
 - Every few sessions, or when friction shows up, propose updates to this agreement

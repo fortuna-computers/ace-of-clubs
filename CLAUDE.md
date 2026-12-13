@@ -7,27 +7,25 @@ A homebrew computer, the first of a series named after playing cards (Ace of Clu
 @.claude/WORKING_AGREEMENT.md
 
 Project-specific notes on the agreement:
-- The agreement says `docs/`; in this repo Claude's documents live in `.claude/` (`.claude/STATUS.md`, `.claude/DECISIONS.md`, `.claude/OPEN_QUESTIONS.md`, plans in `.claude/plans/`). `doc/` is the human documentation.
-- Plans and tasks: when a plan is finished for a task in `.claude/TASKS.md`, annotate that task with the name of the plan file (`.claude/plans/<topic>.md`). When the plan is developed and its file deleted, update the annotation accordingly.
+- Claude's documents live in `.claude/`; `TASKS.md` (the roadmap, shared with Andre) is at the repo root; `doc/` is the human documentation.
+- Plans and tasks: when a plan is finished for a task in `TASKS.md`, annotate that task with the name of the plan file (`.claude/plans/<topic>.md`). A DEVELOP session deletes the plan file when the task is developed (git history keeps it) and updates the annotation.
 - Branching: commit and push straight to `master` for now. We'll move to branch/PR per feature later.
-- Board tests: DEVELOP sessions run only the battery files the change touches (`BOARD_TEST_ARGS="poll ipc" make board-test`; names are the `test/board/*.t` files) plus host `make test`. The full battery (~4 min) is run by the TEST session, which reports in `.claude/FAILURE.md`.
-- Ending a task: DEVELOP commits and pushes the code, with `Decisions:` and `Open questions:` sections in the commit message body listing what was settled or left open (the conversation is gone after `/clear`, so the commit carries them), then deletes `DEV.lock`. `TEST.lock` is not a hand-off: it guards the board and is held only while flashing or running board tests. The `.claude/` docs, including the STATUS handoff, are then updated by `/wrapup` in a DOCUMENTATION session, as a separate `Docs:` commit.
-- Sessions follow the tracks in `.claude/agreements/`; start one with `/planning`, `/dev`, `/test` or `/doc`.
+- Sessions follow the tracks; start one with `/planning`, `/dev`, `/test` or `/doc` (each skill holds its track's rules).
 
 ## Documentation map
 
+- `TASKS.md` (repo root): the roadmap. Part 1 holds the open tasks, one table per numbered section (Task, Planned, Effort); Part 2 the done tasks, by section. Read the current milestone's section when picking work. Never renumber tasks.
 - `.claude/STATUS.md`: what's done and what's next. Read it at session start.
-- `.claude/TASKS.md`: the roadmap (numbered milestones and dependencies). Read the current milestone's section when picking work. Each section is a table (Task, Planned, Implemented); never renumber or remove tasks.
 - `.claude/TASK_NOTES.md`: the long original texts of shortened TASKS.md rows, by task number. Grep it; don't read it whole.
-- `.claude/TASKS.md`, Part 2: the done tasks, by section. (`.claude/DONE.md` is only a pointer.)
-- `.claude/DECISIONS.md`: settled decisions. Check it before reopening a topic.
+- Decisions: settled ones, each an entry (what and why) with a bold title. A module's decisions are in the `## Decisions` section of its module file; cross-cutting ones (workflow, repository, build, hardware-wide) in `.claude/DECISIONS.md`; superseded ones in `.claude/DECISIONS_ARCHIVE.md` (not read). A reference like DECISIONS "Settings app (9.4f)" names an entry by title: grep `.claude/` for it. Check before reopening a topic.
 - `.claude/design.md`: overall design and the **module index**.
-- `.claude/modules/kernel/*.md`, `.claude/modules/apps/*.md`: one file per module, with its details and open design questions.
+- `.claude/modules/kernel/*.md`, `.claude/modules/apps/*.md`: one file per module, with its details, Code map, decisions and open design questions.
 - `.claude/OPEN_QUESTIONS.md`: provisional choices made in code/tests.
-- `.claude/COVERAGE.md`: what the board test battery (`test/board/`) checks, file by file, and what it leaves out.
-- `doc/`: human documentation (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`). Not kept up to date for now: update it **only when asked**, not with other changes.
+- `.claude/COVERAGE.md`: what the board test battery (`test/board/`) checks, file by file, what it leaves out, and the checks Andre does by hand.
+- `.claude/FAILURE.md`: the last full battery run (written by TEST).
+- `doc/`: human documentation (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`, `board-testing.md`; `card-prompts/`: prompts for Andre to paste into a graphics-card session). Not kept up to date for now: update it **only when asked**, not with other changes.
 
-To save tokens: at session start read only `.claude/STATUS.md`. Don't read `.claude/DECISIONS.md` or `.claude/OPEN_QUESTIONS.md` whole; grep them for the topic at hand. Keep build and serial output short (`make` is quiet by default; `make V=1` only when the full log is needed). Read only the module files relevant to the current task, not the whole `.claude/modules/` tree. When a module's design changes, update its file. Update `design.md` only if the overall picture or the module list changes.
+To save tokens: at session start read only `.claude/STATUS.md`. Don't read `.claude/DECISIONS.md` or `.claude/OPEN_QUESTIONS.md` whole; grep `.claude/` for the topic at hand. Keep build and serial output short (`make` is quiet by default; `make V=1` only when the full log is needed). Read only the module files relevant to the current task, not the whole `.claude/modules/` tree. When a module's design changes, update its file. Update `design.md` only if the overall picture or the module list changes.
 
 ## Status
 

@@ -41,6 +41,18 @@ Lookup: a name with `/` is a path; otherwise the current directory first, then e
 
 The parser, expansion and prompt are plain C with host tests (`programs/sh/test/test_sh.c`, `make test`).
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-05, Own shell.** The userland shell (3.2) is written by us, spawn-based, with a parser modeled on xv6's `sh.c`; no reused shell and no `fork`/`vfork` emulation. Why: real `fork` is impossible without per-process address translation; `vfork` + BusyBox `hush` would need a large permanent ABI (signals, `execve`, `waitpid`...) and a GPL dependency. `vfork` stays possible later.
+- **2026-12-05, Shell v1 (task 3.2).** `sh` in `/sys`: every variable is in the environment (`NAME=value`, `unset`, `$NAME`, `${NAME}`, `$?`; no `export`); lines are read in the TTY's canonical mode (no history yet); a command name is looked up in the current directory first, then `PATH` (DOS order); defaults `PATH=/sys`, `PS1='\w$ '` (`\w`, `\$`, `\\`). Built-ins `cd`, `pwd`, `exit`, `unset`, `set` (lists the variables, until `env` exists), `jobs`. `stat` and `access` exported for the lookup. Why: the simplest shell that covers the task; history needs raw mode and termios exports later.
+- **2026-12-05, sh line editor, Tab completion, Ctrl-L.** `sh` reads each line in raw mode with its own editor (`sh_edit.c`: cursor, Home/End, Delete, Ctrl-A/E/K/U, Up/Down history of 32 lines, Ctrl-L clears the screen, Ctrl-C drops the line, Ctrl-D exits) and puts the terminal back to line mode before running a command. Tab (`sh_complete.c`, policy apart from the editor): first word of a command completes built-ins and programs (current directory, then `PATH`), other words complete paths; a second Tab lists. kshell keeps its own editor (frozen). Why: the shell needs keys the canonical TTY hides; one editor serves history, Tab and Ctrl-L.
+- **2026-12-05, Home directory is `/sd/home`.** init sets `HOME=/sd/home`; no `/home` mount (the root is virtual and lists only mounts). sh still starts in `/`. Why: Andre's choice; no new fs code. With no card there is no home and `.shrc` is skipped.
+- **2026-12-05, sh aliases.** POSIX-like: `alias NAME=TEXT`, `alias` (lists as re-usable commands), `alias NAME`, `unalias NAME...`/`-a`; textual expansion of each command's first word before parsing (text may hold `|`, `;`), nested but never self-recursive; shell-only (not inherited). Why: least surprise for bash/sh users; `alias ls='ls -l'` works.
+- **2026-12-05, `.shrc` never locks the user out.** An interactive sh runs `$HOME/.shrc` line by line; failing lines are reported (`FILE:LINE`) and skipped; Ctrl-C on a command or `exit` skips the rest of the file (`exit` does not end sh); missing file silent. Why: init restarts a sh that ends, so an ending or hanging `.shrc` would loop with no way to a prompt.
+- **2026-12-05, `sh -c` in POSIX form.** `sh -c COMMAND [NAME [ARG...]]`: NAME is `$0`, the ARGs `$1`...; positional parameters `$0`-`$9`, `${10}`, `$#`, `$@`, `$*`, `"$@"`, `"$*"`, and `shift [N]`. Other arguments to sh are a usage error (no `sh FILE` yet). A non-interactive sh does no job control: its pipelines stay in its own process group. Andre's choice (full form over a bare `sh -c CMD`).
+
 ## Open questions
 
 - [x] Default PATH: `/sys`, set by sh when missing; variables live in each process's environment (DECISIONS 2026-12-05).

@@ -118,3 +118,14 @@ No batch of exports: each 3.3 task lists the calls its tool needs and exports th
   - Not supported by sbase (left as is): GNU `od -t x1z` (use `od -A x -t x1 -t c`; task 3.3.23's hexdump), `test -a`/`-o`, `od -c`.
   - Not checked: `xargs -P` (parallel), `tail -f` noticing a file that grows (no second writer in tests), `sort` of a file bigger than PSRAM allows.
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-05, coreutils from sbase.** coreutils (3.3) are ported from suckless sbase (MIT), one tool at a time, each its own ELF; gaps borrowed from OpenBSD. Why: separate small POSIX programs suit a loader with no code sharing (a multi-call binary like BusyBox or Toybox would load whole for each command); permissive license; readable code.
+- **2026-12-05, sbase layout.** sbase is copied unchanged into `programs/sbase/`; port code lives in `programs/sbase-port/`; `rom.cmake` builds one ELF per name in `sbase_tools` from the tool's `.c` plus a shared `libsbase.a`, with only `main` exported (so unused library code is dropped). Why: tools share `libutil`/`libutf`, so a folder per tool under `programs/` would duplicate them; keeping upstream unchanged makes updates a re-copy. Newlib functions that allocate inside are rewritten in the port on the program's `malloc`, not in the kernel, so they add no ABI.
+- **2026-12-05, `ls` colors by patching sbase.** `ls.c` colors directories and links when stdout is a terminal and `NO_COLOR` is unset (no flag). Why: keep the real tool; no execute bits exist, so programs aren't colored. Patches are marked `ACE PATCH`.
+- **2026-12-05, `basename`/`dirname` in the sbase port.** POSIX versions in `programs/sbase-port/ace_compat.c`, not kernel exports. Why: pure functions, newlib has none; no ABI added.
+- **2026-12-05, Regular expressions: musl's, in the sbase port.** musl 1.2.5's `regcomp`/`regexec`/`regerror`/`regfree` (TRE, MIT) copied unchanged into `programs/sbase-port/musl/` and linked into `grep` and `sed`; its `regex.h` replaces newlib's for sbase. Why: newlib's allocates from its own heap (internal RAM, untracked, leaks when a tool is killed); this one uses the tool's tracked PSRAM `malloc` and adds no kernel ABI. Alternative was a kernel wrapper tracking newlib's compiled regexes.
+- **2026-12-05, sbase ports use `posix_spawnp` for `fork`+`exec`.** `env CMD` spawns, waits and ends with the child's status (126/127 when the spawn fails); `xargs` and `find -exec` spawn in place of `fork`; a failed spawn counts as the child's failed exit. `env -i` empties the environment through `unsetenv` (writing `*environ = NULL` would leak the kernel's strings). Marked `ACE PATCH`.
+- **2026-12-05, `strptime` in the sbase port.** Fixed-width numeric fields (`%Y %y %m %d %H %M %S`) in `ace_compat.c`; newlib's reads numbers greedily, so `touch -t 202001021530` failed. Not exported by the kernel.

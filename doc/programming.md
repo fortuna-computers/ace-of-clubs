@@ -288,7 +288,7 @@ adding to the symbol table.
 
 ## Not available yet
 
-These are planned (see `.claude/TASKS.md`) but not there today: environment
+These are planned (see `TASKS.md`) but not there today: environment
 variables, pipes and redirection, directory listing, `dup`, threads,
 signals and catching Ctrl-C, raw terminal input, sockets and networking,
 graphics, sound, and a way to build programs outside the firmware tree. The

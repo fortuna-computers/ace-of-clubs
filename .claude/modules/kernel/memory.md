@@ -18,6 +18,13 @@ Interface: `kernel/mem.h`. Code: `kernel/mem/`.
 - `mem.c` is plain C with host tests (`test/test_mem.c`, a fake raw allocator); `mem_raw_esp.c` is the ESP-IDF heap under it (`heap_caps_malloc`).
 - The kernel itself still uses plain `malloc`. Memory newlib takes for a program on its own (a `FILE`'s buffer) is the kernel heap, freed by `fclose`.
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-04, Per-process memory.** Tracked blocks: a program's `malloc`/`calloc`/`realloc`/`free`/`strdup` are kernel wrappers that link each block into its process's list; the kernel frees the list when the process ends. They allocate in PSRAM; `malloc_fast` allocates in internal RAM, keeps a 64 KB reserve for the kernel, and its blocks are released with plain `free`. Why: no size limit per process (unlike a private heap each), simple, and usage per process is free to show.
+- **2026-12-04, mem module.** New `mem` module (`mem.h`, `kernel/mem/`): tracked allocation on an owner list, no knowledge of processes; proc keeps one list per process. Why: host-testable mechanism, kept apart from the process table.
+
 ## Open questions
 
 - [x] How to hook ESP-IDF's panic handling so a crashing process is killed instead of rebooting the chip: a handler per exception cause (`xt_set_exception_handler`) that rewrites the exception frame (task 6.1, DECISIONS 2026-12-06).

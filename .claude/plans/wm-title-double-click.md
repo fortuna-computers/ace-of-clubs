@@ -3,7 +3,7 @@
 ## Goal
 A double-click with the left button on a window's title bar toggles maximized and
 normal, like the maximize box. **Needs the card change** in
-`.claude/prompts/card-title-double-click.md` first: don't start until the card
+`doc/card-prompts/card-title-double-click.md` first: don't start until the card
 project has it (check its `doc/protocol.md` § Events for "move zone").
 
 ## Why the card

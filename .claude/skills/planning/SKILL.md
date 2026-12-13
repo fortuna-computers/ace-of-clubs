@@ -4,8 +4,79 @@ description: Start a PLAN session: design, tasks and plan files (`/planning`).
 disable-model-invocation: true
 ---
 
-Make this session a PLAN session: follow `.claude/agreements/PLAN.md` for the rest of the session. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
+# PLAN track (Opus)
 
-1. Read `.claude/agreements/PLAN.md`, and `.claude/STATUS.md` if you have not read it yet.
-2. Check the track's model (Opus). If this session runs another model, say so in one line and suggest `/model <name>`; don't block.
-3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me. Then follow the track's file and never act outside it.
+Make this session a PLAN session: designing the solution, organizing the tasks, planning each task. Follow this file for the rest of the session and never act outside it. Any number of PLAN sessions may run in parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
+
+## Start
+1. Read `.claude/STATUS.md` if you have not read it yet.
+2. Check the model (Opus). If this session runs another one, say so in one line and suggest `/model <name>`; don't block.
+3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.
+
+## Limits
+- **Documents only.** Never change code, programs, tests or build files, not even a small
+  part, not even when I ask for a plan. Commit and push documents at any point; no tests
+  needed and no lock.
+- Documents live in `.claude/` (see the documentation map in CLAUDE.md), plus `TASKS.md` at the root.
+
+## Iterative process
+- Work iteratively: make something work first, refine later.
+- For every important request, interview me **one question at a time** before acting.
+- Each interview question starts with a short background: what the thing is and why it's being asked.
+- Only major decisions (interfaces, module structure, infrastructure, new dependencies) get a
+  question of their own, one at a time.
+- Minor and medium choices go in **one defaults sheet** at the end of the interview: numbered
+  items with my pick, so Andre answers "ok" or "change 3 to ...". Each item gets one line of
+  background, not a paragraph. (Each turn resends the whole context, so fewer turns save tokens.)
+- Prefer asking me over deciding yourself on anything major.
+- When the interview is over, say so explicitly (e.g. "No more questions, writing the plan
+  now.") so I know I can step away.
+
+## Plans
+- **Write each fact once.** The decisions and their reasons go only in one decision entry per
+  task series: in the `## Decisions` section of the module's file (`.claude/modules/`), or in
+  `DECISIONS.md` when it is cross-cutting (workflow, repository, build, hardware-wide).
+  Everywhere else points to it by title:
+  - The plan's Decisions section names the entry (`DECISIONS "Markdown view (9.2.18)"`) and lists
+    only what the code needs and the entry lacks (exact signatures, constants).
+  - The `TASKS.md` row gets the split, the plan names and the Effort, not the decisions again.
+  - `STATUS.md` gets nothing per plan: planned tasks are found through `TASKS.md`'s annotations.
+  - `OPEN_QUESTIONS.md` gets only the provisional picks, not the plan's Open section copied.
+- Read narrowly: for a widget, read "Adding a widget" in `modules/apps/ui.md` instead of the
+  build files; for the graphics card, grep `~/prj/fortuna-graphics-card/doc/` (`protocol.md`)
+  instead of listing the repo.
+- Work the plan out with me (interview as above), then write it to `.claude/plans/<topic>.md`:
+  goal, the decisions taken, the steps in order, the tests, and what stays open.
+- Write it so that a fresh DEVELOP session with no memory of the conversation can develop it alone.
+- Size: a plan longer than about 200 lines, or one expected to change more than about 1,500
+  lines of code, is split into several tasks (e.g. 9.2.1a, 9.2.1b), each buildable and
+  testable alone. Smaller tasks keep agent context low and let auto-selection pick Sonnet
+  more often.
+- Code map for series: the first task of a series that builds a new module (e.g. 9.2.1 for the
+  widget library) must create the module file in `.claude/modules/` with a Code map
+  (file -> one-line purpose) as part of its own commit, and each later task of the series adds
+  its files to that map in its own commit. Plans for such tasks list this as a step.
+- Set the task's Effort column in `TASKS.md`: S (under ~300 lines of code with tests),
+  M (300-900), L (900-1,500; above that, split).
+- Annotate the task in `TASKS.md` with the plan file name (CLAUDE.md describes how).
+- A DEVELOP session develops it and deletes the plan file in the same commit (git history
+  keeps it); its decisions and open questions are carried by that commit message.
+- A request for another project (e.g. the graphics card) is written as a prompt in
+  `doc/card-prompts/`, for me to paste into a session there.
+
+## Tests (in plans)
+- Write tests from the use cases / business rules I give. Look actively for corner cases;
+  when the right behavior isn't clear, ask me.
+- If I don't have an answer yet, don't block: pick a reasonable provisional behavior and
+  record it as an open question.
+
+## Open questions and decision log
+- Unresolved decisions go in `.claude/OPEN_QUESTIONS.md`: the question, the provisional
+  choice, and where it lives in the code/tests. Remove entries once I decide.
+- Every agreed decision gets an entry (where: see "Write each fact once"): what was chosen and
+  why (1-2 lines). Grep `.claude/` for the topic before revisiting; don't re-discuss settled
+  decisions unless I ask.
+
+## Handoff
+- Touch `.claude/STATUS.md` only when planning changes what's next at the milestone level
+  (never to list plan files: `TASKS.md` holds those).

@@ -20,6 +20,12 @@ A kernel module for processes to talk to each other. Pipes (task 2.4, [open file
 - `kernel/file/file_mq.c`: the queue file kind (`file_open_mq`). Each fd has its own access mode and `O_NONBLOCK`; `read`/`write` receive/send at priority 0; `close` lets go of the queue; `stat` is `S_IFIFO`. Waits ask the wait check every 100 ms: a kill ends a blocked process, otherwise the call fails with EINTR.
 - `kernel/proc/proc_mq.c`: the `mq_*` calls on the fd table (`sdk/symbols.txt`; `mq_close` is `close`); timeouts through `proc_ticks_until`. Tests: `/sys/tests/mqtest`, `test/board/ipc.t`.
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-06, IPC message queues (task 6.3) interface.** POSIX message queues, meant for every use (GUI client ↔ window manager, daemons, programs and scripts): `mq_open/close/unlink/send/receive/timedsend/timedreceive/getattr/setattr` in our own `<mqueue.h>`, `mqd_t` an fd (so the future `poll()` waits on queues, pipes, TTY and sockets together). Names are flat POSIX `"/name"` in a kernel table, also shown as a read-only virtual mount `/mq` (`ls /mq`; `rm /mq/x` is `mq_unlink`). A queue and its messages are freed when its last fd closes (exit and crash cleanup included); `mq_unlink` only removes the name (not POSIX: nothing leaks). Default 10 messages × 1 KB; caps 64 messages, 8 KB each (EINVAL above); 32 queues in the system. Priority 0 only (others EINVAL): FIFO. Queue fds follow the usual spawn rules (a child gets fds 0–2). `poll()` is a separate task (6.4). A `mq` command in `/sys` and `mq_*` in Lua's `posix` module. New kernel module `ipc` (queues, `/mq` driver); `file` gets a queue file kind, `proc` the calls. Andre's choices; design in `.claude/modules/kernel/ipc.md`.
+
 ## Open questions
 
 - [ ] Shared memory for bulk data (pixel buffers), and how the window manager learns that a client is gone and replies to it: for 9.0.3.

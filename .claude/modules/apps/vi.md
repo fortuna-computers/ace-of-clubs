@@ -9,6 +9,13 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - Keys: Page Up / Page Down (`ESC[5~` / `ESC[6~`, with or without `;modifiers`) push back Ctrl-B / Ctrl-F in `vi_readiseq` (marked patch); other `ESC [ n ~` sequences are still skipped.
 - Updating: copy the same file list from a newer upstream, then re-apply the marked patches.
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-05, `vi` is neatvi (task 3.3.38).** Ali Gholami Rudi's neatvi (ISC), upstream `cdc7612`, in `programs/vi/` with marked patches (no `poll`, Ctrl-Z does nothing, the first-change bug), built with warnings off. Chosen over toybox's `vi` (in toybox's unreviewed `pending/`) for a complete, maintained editor. `:!` and filters are dropped for now (stubs in `ace_port.c`; later with `posix_spawn` + pipes), and so is the LSP client. Task 3.4 (nano-sized editor) counts as done by `vi`; the IDE (9.5) picks its own editor later. Andre's choices.
+- **2026-12-08, PgUp/PgDn in `vi`.** neatvi skipped every `ESC [ n ~` sequence; `ESC[5~`/`ESC[6~` (with or without modifiers) now act as Ctrl-B / Ctrl-F (one screen minus a line), like the arrows' Ace-port mapping.
+
 ## Open questions
 
 - `:!` and filters through `posix_spawn` + pipes (rewrite `cmd.c`); filters need reading and writing a child at once (`poll` on pipes, there since 6.4).

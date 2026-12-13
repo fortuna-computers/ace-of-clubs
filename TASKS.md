@@ -129,7 +129,7 @@ Human documentation (`doc/`), changed only when asked.
 
 # Part 2: Done
 
-Finished roadmap tasks, under their section headings. Numbers stay as they were. Moved here from the former `.claude/DONE.md`.
+Finished roadmap tasks, under their section headings. Numbers stay as they were. Moved here from the former `DONE.md`.
 
 ## Track A: software
 

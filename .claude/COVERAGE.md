@@ -8,56 +8,9 @@ and what isn't; the test files named below are all in `test/board/`.
 Keep it up to date: when a test file gains or loses a section, change its
 entry here.
 
-## Running it by hand
+## Running it
 
-Before you start:
-- The board is on the bench, with both USB cables (UART and USB) plugged in
-  and an SD card inserted.
-- Nothing else has the UART port open (close `make serial` / picocom).
-  `make monitor` on the USB port can stay open, but then the runner can't
-  read panics.
-- Python 3 with pyserial (`python3 -c "import serial"`). No ESP-IDF needed.
-- Flash the firmware you want to test first (`make flash` in `kernel/`).
-- Don't type on the board's keyboard while it runs: those keys reach sh too.
-
-Commands, from `kernel/`:
-
-| Command | What it does |
-|---|---|
-| `make board-test` | everything except the destructive tests (~3 min) |
-| `make board-test BOARD_TEST_ARGS="sh vi"` | only `sh.t` and `test_vi.py` (names without `.t` / `test_`) |
-| `make board-test BOARD_TEST_ARGS="-v lua"` | list every test, passed ones too |
-| `make board-test BOARD_TEST_ARGS="--destructive destructive"` | only the destructive tests |
-| `make board-test BOARD_TEST_ARGS="--destructive"` | everything |
-
-Or call the runner directly (from the repo root):
-
-    test/board/run.py                    # same as make board-test
-    test/board/run.py fs programs        # some files
-    test/board/run.py --no-reset sbase   # no reset between files (faster)
-    test/board/run.py --cmd 'ls /sd'     # reset, run one sh command, print it and its status
-
-Reading the result:
-- Each file name is printed, then one line per failure, with what was expected
-  and what came back (`-v` also prints `ok` lines).
-- If the board crashed, the failure shows the panic lines from the debug log,
-  and the runner resets the board and goes on.
-- The last line is the summary: passed, failed, skipped, seconds, and whether
-  the graphics card answered. Exit status: 0 if nothing failed.
-- `warning:` lines report odd things seen outside the tests (e.g. a boot that
-  asked for the date).
-- The raw traffic of both ports is in `test/board/out/uart.log` and
-  `debug.log`, overwritten by each run.
-
-Typed input is echo-checked: the runner types each sh line in 32-byte chunks
-with an 8 ms idle gap, without Enter, compares sh's echo with it and, on a
-mismatch (bytes garbled on the UART link; see STATUS), clears the line and
-types it again (5 tries). The summary counts the retyped lines (5-19 a run is
-normal). Keys sent with `b.send()` (vi, the Lua REPL) and lines over sh's 510
-bytes aren't checked. Details: `test/board/README.md`.
-
-The tests work in `/sd/tmp/bt`, which is emptied at the start of each file
-and left there afterwards (for inspection).
+By hand: `doc/board-testing.md`.
 
 ## What is covered
 
@@ -464,3 +417,19 @@ On purpose, or not possible from the UART:
 - **kshell's** `sdr`, `wram`, `eject` and `date` errors, setting the date
   from kshell, `edit`'s PgUp/PgDn, sideways scrolling, a file over 64 KB,
   and a resize while editing.
+
+## Checks by hand
+
+What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
+
+- Try by hand: `uidemo` (Dialogs window, message/input boxes, modal behavior, Edit menu cut/copy/paste in the field and text area; see OPEN_QUESTIONS "Dialog look"); the window manager with `wmdemo` on the real card, mouse and keyboard (menus: press-drag-release, click-click, F10, shortcuts; Start menu, About, kshell, Quit GUI, Restart/Turn off; clock, Wi-Fi icon going red with `wifi off`; minimize/maximize boxes, Windows menu, Alt+Tab; `config set wm.font 2` + `wm reload`); `wificonf` from the Wi-Fi drop-down (Configure... twice, a real connect with the right and a wrong password, Forget, the check box); the new network programs on the real keyboard and screen over Wi-Fi (`telnet` raw mode against telehack.com; the `gopher` browser on floodgap; `fetch` https; a real NTP sync, after `config set clock.utc_offset -03:00`; joining a real network, a wrong password, router off/on); `vi` (Esc and arrows over the UART, resize, long lines); `term` from the Start menu (typing, colors, `vi` inside it, resize, closing with a job running; mouse selection, wheel, Shift+PgUp, paste, `vi` with the mouse; File > New Terminal; `[term]` settings); the BOOT button (during `sh`, and while a program draws); kshell's `edit` on the real screen.
+
+### Not checked on the board
+
+Neither by the battery nor by hand yet.
+
+- Needs a file copied to the card: a program run from `/sd`; a Lua module from `/sd/lib/lua/` (`make -C sdk/example`, copy `build/hellomod.so`).
+- `ace_fs_format` from a program.
+- Eject refused with files open, from kshell; non-ASCII file names (kshell; sh's completion); `date` set from kshell.
+- sh editor: `VMIN`=0 reads, wide (wrapped) lines redraw wrongly.
+- `mv` to another writable volume; big directories; `xargs -P`; a resize while `vi` runs.

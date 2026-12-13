@@ -42,6 +42,32 @@ newlib turns `fopen`, `read`, `opendir`... into calls to ESP-IDF's `vfs` compone
 - Only the VFS interface: the loader reads programs through it too and copies them to PSRAM. A direct pointer lookup (running programs in place) would need code sharing (see [loader](loader.md)).
 - Flash layout (`kernel/partitions.csv`): the firmware partition (`factory`) takes all the flash after nvs and phy_init, about 16 MB, so `/sys` can grow without a layout change.
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-04, Paths: Unix-style mount points, no drive letters.** Files are reached through ESP-IDF's VFS with plain libc calls on paths like `/sd/games/tetris`; DOS drive letters are dropped. Why: the VFS already gives mountable path prefixes, so no translation layer is needed.
+- **2026-12-04, SD mount names.** The first FAT partition is `/sd`, further FAT partitions `/sd2`, `/sd3`... in table order (empty and non-FAT slots skipped); a card with no MBR is `/sd`. The flash ROM disk will be `/sys`. Why: the usual one-partition card gets the short name.
+- **2026-12-04, fs module interface.** `kernel/fs/` with `fs_mount_sd()`, `fs_unmount_sd()`, `fs_format_sd()`, `fs_mounts()`; FatFs gets its own disk-I/O driver on top of `sd.h`, so the SD driver keeps owning the card. Why: small interface; everything else is standard C.
+- **2026-12-04, SD mounting.** Mount at boot if a card is in; kshell `mount` / `eject` for a swap; no hot-plug yet. Mounts are read-only for now. Why: simplest; writing comes later. *Now read-write (2026-12-04, Writable SD mounts).*
+- **2026-12-04, Format.** kshell `format` erases the whole card after a `y/N` prompt: an MBR with one FAT32 partition at 4 MiB. Why: the standard layout PCs and cameras use; the 4 MiB start matches SD erase blocks.
+- **2026-12-04, Writable SD mounts.** Every FAT partition mounts read-write (replaces "read-only for now" in SD mounting); no `mount -w` opt-in. Why: simplest, `fs.h` unchanged.
+- **2026-12-04, ROM disk.** `/sys` is the files of the `programs/` folder packed into the firmware at build time (`const` data plus a generated table), served by a small read-only VFS driver; not a FAT image in a flash partition. Flat (subfolders ignored), immutable, its size the sum of its files. Why: no FAT overhead or fixed-size partition; the data is already memory-mapped in flash.
+- **2026-12-04, ROM disk interface.** VFS only (plain libc on `/sys/...`); a direct pointer lookup waits for the ELF loader. Code lives in the fs module (`fs_rom.c`), with `fs_mount_rom()` in `fs.h`, and `fs_mounts()` lists `/sys`. Why: one place to ask what is mounted; no interface without a present need.
+- **2026-12-04, Eject with files open.** `fs_unmount_sd(bool force)` returns `esp_err_t`: with files open it refuses (`ESP_ERR_INVALID_STATE`; `fs_sd_open_files()` says how many); `force` closes them first (FatFs flushes; stdio buffers are lost), kshell `eject -f`. Open fds are read from `esp_vfs_dump_fds()`. Why: no silent data loss, but a way out when a program can't close its files.
+- **2026-12-04, Free space.** `fs_mount_t.free` (bytes, 0 for /sys), filled by `fs_mounts()`; kshell `mount` shows a Free column. Why: one place for mount facts; no new command.
+- **2026-12-04, kshell cp and mv.** `cp FILE NEWFILE`, `mv PATH NEWPATH`: the target is the full new path (no copying into a directory, no `-r`); an existing target asks `Replace ...? (y/N)`; `mv` stays on one volume. No `stat`/`touch` for now. Why: minimal; asking protects files more than Unix does.
+- **2026-12-04, Root directory.** fs registers a read-only VFS driver at the empty prefix (`fs_mount_root()`, at boot before `/sys`): `/` lists the mount points, other unclaimed paths are ENOENT. Why: programs can `opendir("/")`; kshell loses its special case.
+- **2026-12-04, UTF-8 file names.** `CONFIG_FATFS_API_ENCODING_UTF_8`: path and `readdir()` bytes are UTF-8 (was code page 437). Why: matches PCs, the terminal and C source; the graphics card's font will need UTF-8 or a placeholder.
+- **2026-12-04, FatFs file locks.** `CONFIG_FATFS_FS_LOCK=24` (80 since 2026-12-06). Why: a second open of a file being written fails instead of corrupting the volume (the file module now shares one open between a writer and its readers: 2026-12-06 fix-up).
+- **2026-12-05, SD names stay tied to partition slots.** Slot 2 is `/sd2` even if slot 1 fails to mount. Why: a path always means the same partition.
+- **2026-12-05, `eject` counts open files by parsing `esp_vfs_dump_fds()`.** Not our own counter. Why: ESP-IDF's fd table is the one source of truth; a second count could drift. Revisit with per-process fd tables (2.3).
+- **2026-12-05, ROM file names.** At most 31 characters, no `"` or `\`; a bad name fails the build. Why: fails at build time, never at run time.
+- **2026-12-05, Unix metadata FAT lacks.** `chmod`, `chown`, `lchown` succeed doing nothing on a file that exists (as Linux's vfat with `quiet`); `umask` always 022; `symlink`, `mknod` fail with `EPERM`. Why: `cp -p`/`-a` count a failed chown/chmod as an error, and `mv` across volumes then keeps the source.
+- **2026-12-05, Made-up inode numbers.** `stat` sets `st_dev` to a hash (FNV-1a) of the mount point and `st_ino` to a hash of the absolute path. Why: tree walks (`recurse.c`) skip a directory whose (dev, ino) they've seen, and FAT has no inodes (all were 0). A collision is possible but very unlikely.
+- **2026-12-05, `rename` replaces the target.** As POSIX: a file replaces a file, a directory an empty directory (FatFs refuses any existing name). The target is removed first, so it is not atomic. Lives in `proc_files.c` (`proc_rename`).
+- **2026-12-06, The ROM disk is mounted at `/sys`.** Renamed from `/rom` (PATH, `/sys/etc/system.conf`, `/sys/lualib`, the docs). Internal names stay (`fs_rom*`, `rom.cmake`, "ROM disk", the config layer label `rom`). Andre's choice.
+
 ## Open questions
 
 - [ ] Whether internal flash also holds user files.

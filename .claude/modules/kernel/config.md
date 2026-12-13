@@ -34,6 +34,12 @@ Programs reach it as `ace_config_*` in `<ace/config.h>` (`proc_ace.c` maps error
 - `config` (`programs/config/`): `config` lists `rom`/`sd`, `section.key = value`; `config get s.k` (exit 1 when unset), `config set s.k value` (one argument: quote spaces), `config unset s.k`. Usage errors exit 2.
 - Lua (`programs/lualib/ace.so`): `config_has`, `config_get(s, k [, default])` (nil when unset and no default), `config_set`, `config_unset`, `config_entries()` → list of `{section, key, value, from_sd}`.
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-06, Config storage (task 7.1).** Settings are one INI file (`[section]`, `key = value`) in two layers: `/sys/etc/system.conf`, read-only defaults built into the firmware like the programs, and `/sd/etc/system.conf`, the user's; a key on the SD card counts instead of the built-in one (merge per key). No NVS, no new partition. A kernel module `config` exported as `<ace/config.h>`: `ace_config_has`, `ace_config_get(section, key, dflt, buf, size)`, `ace_config_set`, `ace_config_unset`, `ace_config_entry(i, &e)`; front-ends: a `config` command and Lua `ace.config_*`. Nothing applies a setting yet. Why: user-editable text files with one format for every program, that work with built-in defaults when there is no card. Andre's choices.
+
 ## Open questions
 
 See OPEN_QUESTIONS ("Config"). Not done: nothing applies a setting yet (time zone, boot-to-GUI come with their tasks).

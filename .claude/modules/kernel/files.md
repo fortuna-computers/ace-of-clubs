@@ -88,6 +88,21 @@ Code: `kernel/proc/proc_fd.c` (table bookkeeping and fopen modes, plain C, host-
 
 `open`, `close`, `read`, `write`, `lseek`, `isatty`, `fstat`, `ftruncate` (VFS files only, `file_truncate`), `fileno`, `fdopen`, `fmemopen`, `chdir`, `getcwd`, `pipe`, `openat`, `fstatat`, `poll`, `select`, `faccessat`, `unlinkat`, `fdopendir`, `fcntl`, `dup`, `dup2`, plus the kernel's `fopen`, `fclose`, `freopen`, `remove`, `rename` (`sdk/symbols.txt`). A kernel task calling one of them gets `ESRCH` and an error log: kernel code uses newlib's own calls on absolute paths.
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-04, Per-process files, first step.** Only `FILE*` streams are tracked (`fopen`/`fclose` wrappers, closed at exit). The per-process fd table comes with exporting `open`/`read`/`write`. Why: programs can't call `open` yet, so streams are the only files they can hold.
+- **2026-12-05, File descriptors: the Unix model.** Each process has its own fd table (16, fds 0/1/2 included) on reference-counted open files of several kinds (terminal, VFS file, later pipe); fds 0/1/2 are its TTY, and stdin/stdout/stderr and `fopen` streams sit on fds. Why: pipes (2.4) and the shell's `>`/`|` (3.2) then only change what an fd points to.
+- **2026-12-05, `file` module.** Open files (`file_t`, a kind's operations, reference count) are their own module (`kernel/file.h`); proc keeps each process's fd table and the exported calls. Why: a new kind (pipes) is added in one place.
+- **2026-12-05, Pipes: only `pipe()` exported for now.** The program-facing spawn/wait is designed with the shell (3.2), when its needs are known. Why: each export is permanent ABI.
+- **2026-12-05, Broken pipe ends the writer with 141.** A write to a pipe with no reader ends the process with `PROC_EXIT_PIPE` (141), like SIGPIPE's default, also when it happens in the flush at exit. Why: programs that ignore write errors would otherwise spin forever (`yes | head`).
+- **2026-12-05, `file_set_wait_check`.** The stop check (was `file_set_tty_check`) guards every kind that waits: terminal and pipe. Why: one hook, named for what it does.
+- **2026-12-05, Directory fds for the `*at` calls.** A fourth file kind, the directory (`file_open_dir`), holds only its absolute path; `openat`, `fstatat`, `faccessat`, `unlinkat`, `fdopendir`, `utimensat` join names to it. Why: sbase's `recurse.c`/`rm.c` (rm -r, mv across volumes, later du, find, which, test) stay unchanged; the alternative, a path-based rewrite in the port, would be a patch per tool.
+- **2026-12-05, `fmemopen` is a kernel memory file.** A fifth file kind, `file_open_mem` (read-only copy of the buffer); exported `fmemopen` supports `"r"`/`"rb"` and makes a tracked stream on an fd, like `fopen`. Why: standard name, closed with the process, no sbase patch; `grep -e` and `sed` only read. Alternative was patching both tools.
+- **2026-12-05, `tmpfile()` is a memory file.** A new file kind mode, `file_open_tmp`: empty, read/write, grows in PSRAM up to 1 MB (`FILE_TMP_MAX`, then `EFBIG`), lseek past the end and `ftruncate` work, freed on its last close. Why: no `/tmp`, the SD card may be missing, and a nameless scratch file is all tmpfile promises. The 1 MB cap is Andre's choice.
+- **2026-12-06, poll and select (task 6.4).** Programs get `poll()` (`<poll.h>`, `<sys/poll.h>`, ours; ESP-IDF's bit values) and `select()` (newlib's `<sys/select.h>`, done as `poll` on the sets' fds). Waiting is by wake-ups, not stepping: each file kind answers a `poll` op, and pipes, queues and terminals nudge every waiting poller on change (task notifications; the TTY driver through a change hook proc sets at boot), with 100 ms steps kept for Ctrl-C and kill. Userland: Lua `posix.poll`, neatvi's `poll` restored, `mq recv` on several queues. Sockets join with 8.8's socket kind. Andre's choices; `files.md` "Waiting on several files".
+
 ## Open questions
 
 - [x] fd inheritance at spawn: the parent passes three fds (DECISIONS 2026-12-05). `dup`, `dup2` and `fcntl` came with 8.8 (`proc_files.c`): `dup2` onto an fd moves the process's stdio streams on it along (`proc_streams_follow`); `dup` and `F_DUPFD` don't.

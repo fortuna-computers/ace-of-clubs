@@ -17,6 +17,16 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - **REPL.** `lua.c` reads lines with `fgets` (no readline), so editing is the TTY's canonical mode: Backspace, Ctrl-U, no history, 255-byte lines. Leave with Ctrl-D at the prompt (end of file: `fgets` returns NULL) or `os.exit()`. Ctrl-C ends `lua` (exit 130), even at the prompt: there are no signals, so `lua.c`'s SIGINT handler is never installed (`signal()` fails with ENOSYS).
 - Speed (240 MHz, stack in PSRAM): a million-iteration arithmetic loop 1.1 s, `fib(25)` 0.34 s. With the stack in internal RAM it was the same within `os.clock`'s 10 ms.
 
+## Decisions
+
+Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
+
+- **2026-12-05, Interpreter: Lua only.** The built-in interpreted language is Lua; MicroPython is dropped. Why: Lua is plain ISO C made for embedding and runs as an ordinary program; MicroPython is a whole port with its own build and a GC that must scan Xtensa's register windows.
+- **2026-12-05, Lua 5.5.1, vendored, all libraries.** Upstream `src/` copied unchanged into `programs/lua/` (no download at build time); every standard library on, with what the OS can't do failing cleanly. Why: no old Lua code to keep; 5.5's compact arrays and incremental major GC suit 8 MB PSRAM and interactive programs.
+- **2026-12-06, Where `require` looks.** `package.cpath` `/sd/lib/lua/?.so;/sys/lualib/?.so;./?.so`, `package.path` the same directories for `?.lua` and `?/init.lua`. Built-in modules go in `/sys/lualib/` (`/sys/lua` is the interpreter), a second ROM subdirectory. Andre's choice.
+- **2026-12-06, The SDK builds Lua C modules.** `ace_lua_module()` / `$(ACE_LINK_LUA_MODULE)`, Lua's headers copied into `sdk/lua/` (checked against `programs/lua/` by `make test`), modules export only `luaopen_*`, the symbol check also allows `lua_*`/`luaL_*`/`luaopen_*`; `lua` exports only its C API (version script). In the ROM disk, a folder named `<name>.so` is a module. Andre's choice (SDK now).
+- **2026-12-06, Lua system call modules: `posix` and `ace`.** Two built-in C modules in `/sys/lualib/`: `posix` for the standard calls Lua's `io`/`os` lack (fds, dirs, stat, spawn/wait/kill, pipes, terminal, clock), `ace` for the system's own (`ps`, mounts, eject, format, partitions, SD info, kshell, tty, gpu mode, path_resolve). Nothing Lua can already do natively; no raw SD sector access; no `fdopen`. Failures return `nil, message, errno` (as io.open); fds are userdata closed by the GC or `<close>`. Andre's choices. Function list: `.claude/modules/apps/interpreter.md`.
+
 ## Open questions
 
 - [ ] Ctrl-C interrupting the running chunk instead of ending `lua` (needs signals: the TTY's handler would call a program's SIGINT handler).

@@ -7,11 +7,21 @@ disable-model-invocation: true
 
 ## Without items: start a DEVELOP session
 
-If `$ARGUMENTS` is empty, make this session a DEVELOP session: follow `.claude/agreements/DEVELOP.md` for the rest of the session. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
+If `$ARGUMENTS` is empty, make this session a DEVELOP session: changing code, programs, tests and build files. Follow this section (and the queue rules below, when I give items) for the rest of the session and never act outside it. Never parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
-1. Read `.claude/agreements/DEVELOP.md`, and `.claude/STATUS.md` if you have not read it yet.
-2. Check `.claude/DEV.lock`: if it exists, do not proceed; tell me which task holds it, show its content, and propose deleting it. Never delete it without my OK. The track's model is per task.
-3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me. Then follow the track's file and never act outside it.
+1. Read `.claude/STATUS.md` if you have not read it yet, and `.claude/FAILURE.md`: failures listed there come before new work, unless I say otherwise.
+2. Check `.claude/DEV.lock`: if it exists, do not proceed; tell me which task holds it, show its content, and propose deleting it. Never delete it without my OK (a lock left by a session that ended is still a lock). The track's model is per task.
+3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.
+
+### DEVELOP rules (also for the queue below)
+
+- **Input**: only a pre-planned task (a plan file in `.claude/plans/`) or a clear instruction of what to do. If neither exists, stop and tell me to plan it in a PLAN session (`/planning`).
+- **Subagents do the work**, one per item, through this skill with items (`/dev 8.10 "fix the ping timeout"@haiku`). The main session coordinates and reports; it does not develop itself. Unless I name a model, Claude chooses one per item (the auto ladder below).
+- **Design changes need my OK.** If the work reveals something the plan doesn't settle or a change of design (interfaces, structure, anything large), the agent stops and reports the question; the main session relays it to me. Never decide it on my behalf.
+- **Reporting**: subagents report their state periodically (what they just finished, what they're doing, blockers), not only at the end; the main session relays it to me in short messages.
+- **Locks** (files recording the task and start time; never committed, they're in `.gitignore`): `.claude/DEV.lock` is held for the whole development, so two developments never overlap. `.claude/TEST.lock` guards the board and is held only while it is in use: flashing, `kshell-drive.sh`, `make board-test`; delete it right after, in every outcome (also on a failure or timeout). If `TEST.lock` exists, TEST (or another session) is using the board: keep working on code and host tests, wait, or ask me; never delete it without my OK. Host `make test` needs no lock.
+- **Tests**: a minimal set only: host `make test` and the board test files the change touches (`BOARD_TEST_ARGS="poll ipc" make board-test`; names are the `test/board/*.t` files). The full battery (~4 min) is the TEST track's job. Never commit broken code: the tests that were run must pass.
+- **Commit**: commit and push to master. The message body has `Decisions:` and `Open questions:` sections listing what was settled or left open (the conversation is gone after `/clear`). Delete the task's plan file in the same commit and update its annotation in `TASKS.md`. Don't edit other `.claude/` docs, except adding the task's files to the module's Code map (the module file named in the plan); a DOCUMENTATION session (`/wrapup`) does the rest, as a separate `Docs:` commit.
 
 ## With items: run a development queue
 
@@ -26,10 +36,10 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item (or per `+` gr
 
 ### Queue rules
 
-- Locks (see `.claude/WORKING_AGREEMENT.md`): before spawning the first agent, take `.claude/DEV.lock` yourself (task list and start time). If it already exists, stop, show me its content and propose deleting it. The agents do not touch the lock. After the last agent has pushed, delete `.claude/DEV.lock`. `.claude/TEST.lock` guards the board: the agents take it only while flashing or running board tests and delete it right after (see DEVELOP.md "Locks"). If the queue stops on a failure, leave `DEV.lock` in place and tell me.
+- Locks (see "DEVELOP rules" above): before spawning the first agent, take `.claude/DEV.lock` yourself (task list and start time). If it already exists, stop, show me its content and propose deleting it. The agents do not touch the lock. After the last agent has pushed, delete `.claude/DEV.lock`. `.claude/TEST.lock` guards the board: the agents take it only while flashing or running board tests and delete it right after (see "DEVELOP rules" above). If the queue stops on a failure, leave `DEV.lock` in place and tell me.
 - One subagent per item, except that task numbers joined with `+` go to one agent. It develops them in order, makes one commit per task, and deletes the shared plan file in the last commit. Report, push and escalation rules apply to the whole batch. Before starting, check that every task in a `+` group is annotated with the same plan file in TASKS.md; if not, say so and stop.
 - Spawn one general-purpose agent at a time, passing the item's model (explicit or auto-chosen) in the Agent tool's `model` parameter. Wait for it to finish and read its report before spawning the next. Never run two in parallel (development is never parallel).
-- Before starting, find the plan file of each task-number item (`.claude/TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file, say which and stop. Instruction items need no plan file.
+- Before starting, find the plan file of each task-number item (`TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file, say which and stop. Instruction items need no plan file.
 - If an agent stops because of the 5-hour usage limit (HTTP 429), it is not trouble and not a reason to escalate: resume the same agent with SendMessage once the limit resets, and tell the user.
 - Escalation (auto items only; an explicit model is never changed): if the agent is in trouble, as defined under "Choosing the model", escalate once per rung of the ladder instead of stopping. Otherwise a failure follows the next rule.
 - Stop the whole queue on the first failure that is not escalated: a push error, a question the agent could not resolve from the plan, or trouble on the top of the ladder. Show me the agent's report and wait.
@@ -70,5 +80,5 @@ Steps 3-6, the same for both:
 
 > 3. The queue already holds `.claude/DEV.lock`; do not take or remove it. Take `.claude/TEST.lock` (task, time) only around flashing, `kshell-drive.sh` and `make board-test`, and delete it right after, in every outcome. If it exists, a TEST session is using the board: keep to code and host tests, wait, or report the block; never delete it.
 > 4. Iterate with host `make test` and `kernel/tools/kshell-drive.sh` (quick commands over the debug USB port), not with `make board-test`. Run the board test files the change touches (`BOARD_TEST_ARGS="<names>" make board-test`) once when the change is done, and again only after a fix for a failure they found: aim for at most 2-3 `board-test` runs per task. Never the full battery: a TEST session runs it.
-> 5. Never commit broken code: the tests you ran must pass. Commit and push to master, with `Decisions:` and `Open questions:` sections in the message body. For a task-number item, delete the plan file in the same commit and update the task's annotation in .claude/TASKS.md as CLAUDE.md describes. Do not edit other .claude/ docs; a DOCUMENTATION session does that later.
+> 5. Never commit broken code: the tests you ran must pass. Commit and push to master, with `Decisions:` and `Open questions:` sections in the message body. For a task-number item, delete the plan file in the same commit and update the task's annotation in TASKS.md as CLAUDE.md describes. Do not edit other .claude/ docs; a DOCUMENTATION session does that later.
 > 6. While working, report your state to me periodically in one line (what you finished, what you are doing, blockers); the main session relays it to the user. At the end, report in under 15 lines: commit hash, tests run and result, decisions, open questions, anything surprising.

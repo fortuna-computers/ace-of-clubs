@@ -52,7 +52,7 @@ Not started at boot. Entered with the **BOOT button** (GPIO 0) or from a program
 - **vi** (`/sys/vi`, neatvi by Ali Gholami Rudi, ISC licence, upstream `cdc7612` in `programs/vi/` with small patches marked `Ace of Clubs`): full vi/ex editor: normal, insert and ex modes, counts, motions, `x` `dd` `yy` `p`, undo/redo, `.`, marks, registers, `/` `?` search (its own regex), `:s`, `:w` `:q` `:wq` `:q!` `:e`, UTF-8, syntax highlighting, several buffers; uses the terminal's size. Ctrl-C acts as Esc. Not supported: `:!`, filters (`!`, `:r !cmd`, `:w !cmd`) and the language-server commands (they print "shell commands are not supported here" or fail); Ctrl-Z does nothing. Saves in place (writes, then `ftruncate`). Patched: the first change after opening a file counted as no change, so `:q` dropped it (upstream bug).
 
 ## 6. Docs
-- Design docs per module (`.claude/modules/`), decision log, open questions, roadmap (`.claude/TASKS.md`).
+- Design docs per module (`.claude/modules/`), decision log, open questions, roadmap (`TASKS.md`).
 - System documentation snapshots: `doc/programming.md`, `doc/kernel.md`.
 - Kernel API reference, kept up to date: `doc/kernel-api.md`.
 

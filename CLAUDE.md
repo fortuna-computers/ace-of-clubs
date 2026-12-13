@@ -18,6 +18,7 @@ Project-specific notes on the agreement:
 
 - `.claude/STATUS.md`: what's done and what's next. Read it at session start.
 - `.claude/TASKS.md`: the roadmap (numbered milestones and dependencies). Read the current milestone's section when picking work. Each section is a table (Task, Planned, Implemented); never renumber or remove tasks.
+- `.claude/TASK_NOTES.md`: the long original texts of shortened TASKS.md rows, by task number. Grep it; don't read it whole.
 - `.claude/DONE.md`: roadmap sections whose tasks are all done, moved from TASKS.md whole.
 - `.claude/DECISIONS.md`: settled decisions. Check it before reopening a topic.
 - `.claude/design.md`: overall design and the **module index**.

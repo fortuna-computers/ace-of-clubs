@@ -19,7 +19,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort |
 |---|:-:|---|
-| 1.6 exFAT: read cards of 64 GB and up (`FF_FS_EXFAT`). |  |  |
 | 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. |  |  |
 
 ### 3. Shell → needs 2

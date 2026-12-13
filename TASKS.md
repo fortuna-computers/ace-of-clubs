@@ -11,154 +11,154 @@ Decisions that need a full interview when reached: **9.0.3** (GUI IPC; interview
 
 # Part 1: Open tasks
 
-Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is implemented, move its row to Part 2 (same section heading).
+Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is implemented, move its row to Part 2 (same section heading). Model: the recommended model to develop the task with: Opus for L effort or hard cores (protocols, crypto, kernel and WM state), Sonnet for most M and S work with a UI or a widget, Haiku for small S glue, docs and data; `—` for groups and finished parts.
 
 ## Track A: software
 
 ### 1. Housekeeping
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. Plan `rom-layout.md`; after 12.3b. | ✅ | M |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. Plan `rom-layout.md`; after 12.3b. | ✅ | M | Sonnet |
 
 ### 3. Shell → needs 2
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 3.10 Shell message of the day and a `help` command. |  |  |
-| 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S |
-| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (`service-init.md`), b `service` command, `svctest`, `service.t` (`service-cmd.md`). Order: a → b. | ✅ | a: M, b: M |
-| 3.15 `gzip`, `gunzip` and `tar` (`modules/apps/coreutils.md`): a zlib in `sdk/zlib/`, our own `gzip`/`gunzip` (`gzip.md`), b sbase's `tar`, `-z` spawning gzip, needs a (`tar.md`). | ✅ | a: S, b: S |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 3.10 Shell message of the day and a `help` command. |  |  |  |
+| 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S | Haiku |
+| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (`service-init.md`), b `service` command, `svctest`, `service.t` (`service-cmd.md`). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
+| 3.15 `gzip`, `gunzip` and `tar` (`modules/apps/coreutils.md`): a zlib in `sdk/zlib/`, our own `gzip`/`gunzip` (`gzip.md`), b sbase's `tar`, `-z` spawning gzip, needs a (`tar.md`). | ✅ | a: S, b: S | a: Sonnet, b: Haiku |
 
 ### 5. Lua C modules → needs 4
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 5.2 Later: Lua bindings for gpu, audio, i2c. |  |  |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 5.2 Later: Lua bindings for gpu, audio, i2c. |  |  |  |
 
 ### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
 Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| **Step 6, encryption** | | |
-| 8.12 SSH client: a crypto (`ssh-crypto.md`), b protocol (`ssh-proto.md`), c program (`ssh-client.md`). | ✅ | a: M, b: L, c: M |
-| **Maybe, later** | | |
-| 8.6a Telnet server `telnetd` (`telnetd.md`); supervised by init once 3.14 exists. | ✅ | M |
-| 8.6b File transfer over HTTP (`httpd`). |  |  |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| **Step 6, encryption** | | |  |
+| 8.12 SSH client: a crypto (`ssh-crypto.md`), b protocol (`ssh-proto.md`), c program (`ssh-client.md`). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
+| **Maybe, later** | | |  |
+| 8.6a Telnet server `telnetd` (`telnetd.md`); supervised by init once 3.14 exists. | ✅ | M | Sonnet |
+| 8.6b File transfer over HTTP (`httpd`). |  |  |  |
 
 ### 9. GUI → needs 9.0
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 9.2 Widget library. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (done, `modules/apps/ui.md`). | ✅ | a: L, b: M |
-| &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (done, `modules/apps/ui.md`), b title bar maximize (done, `modules/apps/gui.md`). | ✅ | a: S, b: S |
-| &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (done, `modules/apps/ui.md`). | ✅ | S |
-| &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (done, `modules/apps/ui.md`), b widget (done), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S |
-| &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (`md-doc.md`), b layout (`md-layout.md`), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M |
-| &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  |
-| &nbsp;&nbsp;&nbsp;9.2.19a Code editor: a1 buffer, pure (`code-buffer.md`), a2 widget: gutter, keys, mouse, undo, brackets, find/replace (`code-widget.md`). | ✅ | a1: M, a2: L |
-| &nbsp;&nbsp;&nbsp;9.2.19b Code editor: syntax highlighting, Lua/C/Markdown, toggle comment (`code-syntax.md`). | ✅ | M |
-| &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode: c1 engine core (`code-vi-core.md`), c2 `.`, text objects, `f t %` (`code-vi-extras.md`), c3 widget glue (`code-vi-widget.md`), c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c1: L, c2: M, c3: M, c4: M |
-| &nbsp;&nbsp;&nbsp;9.2.19d Code editor: folding by syntax, functions and comments (`code-fold.md`). | ✅ | M |
-| &nbsp;&nbsp;&nbsp;9.2.20 Font dialog: a standard library dialog to pick a built-in font (`ui_font_dialog_run`), for the IDE, `term` (9.3c), Notepad (`ui-font-dialog.md`). | ✅ | S |
-| &nbsp;&nbsp;&nbsp;9.2.21 Open/Save file dialog: a standard library dialog (`ui_file_dialog_run`) to pick a file to open or save, for Notepad (9.4d), the pixel art editor (9.10), the Markdown viewer (9.11), the IDE (9.5) (`ui-file-dialog.md`). | ✅ | M |
-| 9.3 GUI terminal (`term` program and widget). | ✅ |  |
-| &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (`term-cursor.md`, after c1); c3 settings dialog (`term-settings.md`, after c2 and 9.2.20). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M |
-| 9.4 Useful apps. |  |  |
-| &nbsp;&nbsp;&nbsp;9.4b Calendar from the clock icon (`wm-calendar.md`). | ✅ | M |
-| &nbsp;&nbsp;&nbsp;9.4c Calculator, Standard and Programmer: a engine (`calc-engine.md`), b UI (`calc-ui.md`). | ✅ | a: M, b: M |
-| &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M |
-| &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M |
-| &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
-| &nbsp;&nbsp;&nbsp;9.4g Settings: Processes page (memory and processes, Kill): g1 `ace_mem_info` (`mem-info.md`), g2 the page (`settings-processes.md`, after g1). | ✅ | g1: S, g2: M |
-| 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |
-| &nbsp;&nbsp;&nbsp;9.5a Tab strip widget `ui_tabs` (`ui-tabs.md`). | ✅ | M |
-| &nbsp;&nbsp;&nbsp;9.5b Split widget `ui_split` (`ui-split.md`). | ✅ | S |
-| &nbsp;&nbsp;&nbsp;9.5c File dialog folder mode `UI_FILE_FOLDER`, needs 9.2.21 (`ui-file-folder.md`). | ✅ | S |
-| &nbsp;&nbsp;&nbsp;9.5d Code editor options at run time, needs 9.2.19a2, d (`code-options.md`). | ✅ | S |
-| &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core (`ide-core.md`), e2 shell: window, tree, tabs, editor, needs a, b, 9.2.17b, 9.2.19b, 9.4d2 (`ide-shell.md`), e3 projects, Markdown and hex tabs, needs c, 9.2.18c, 9.16a2 (`ide-projects.md`), e4 Play and output (`ide-run.md`), e5 Settings dialog, needs d, 9.2.20, 9.3c1, 9.2.19c3 (`ide-settings.md`). | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M |
-| 9.9 File manager, two panes (`modules/apps/files.md`). Order: a1 → a2 (after 9.2.17b); b; c after b, 9.2.17c, a1; d after c, a2. |  |  |
-| &nbsp;&nbsp;&nbsp;9.9a Drag and drop in `sdk/ui`: a1 core and list box, double-click activate (`drag-list.md`), a2 tree as target (`drag-tree.md`). | ✅ | a1: M, a2: S |
-| &nbsp;&nbsp;&nbsp;9.9b File-operations core, pure C (`files-ops.md`). | ✅ | M |
-| &nbsp;&nbsp;&nbsp;9.9c The program: panes, open, menus, new folder, rename, delete (`files-app.md`). | ✅ | M |
-| &nbsp;&nbsp;&nbsp;9.9d Cut/Copy/Paste, progress dialog, drag wiring (`files-paste.md`). | ✅ | M |
-| 9.10 Pixel art editor `pixed` (FVB images; `modules/apps/pixed.md`): a pure core, image, FVB, tools, undo (`pixed-core.md`), b the program, needs a, 9.2.21 (`pixed-app.md`), c `.fvb.gz` files, needs b, 3.15a (`pixed-gzip.md`). | ✅ | a: M, b: M, c: S |
-| 9.11 Markdown viewer `mdview`: one page, Edit opens Notepad, opened by the file manager for `.md` (`modules/apps/mdview.md`); needs 9.2.18c, 9.2.21 (`mdview-app.md`). | ✅ | M |
-| 9.12 Help, the docs with a tree from `doc/README.md` (`modules/apps/help.md`): a `doc/*.md` into `/sys/doc` (`help-rom-docs.md`), b tree parser, needs 9.2.18a (`help-tree.md`), c the program, needs a, b, 9.2.17b, 9.2.18c (`help-app.md`). | ✅ | a: S, b: S, c: M |
-| 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S |
-| 9.14 Virtual desktops in the WM, 4 fixed, Alt+1..4 (`modules/apps/gui.md`): a rules, switching and keys (`wm-desks.md`), b numbers on the bar, Windows menu groups and Move (`wm-desks-bar.md`), needs a. | ✅ | a: M, b: S |
-| 9.15 Andre: redraw the UI. |  |  |
-| 9.16 Hex editor `hexedit`, opens binary files from the file manager (9.9) (`modules/apps/hexedit.md`): a1 widget `ui_hex`, view (`hex-view.md`), a2 its editing, needs 9.4d1 (`hex-edit.md`), b the program, needs 9.2.21 (`hexedit-app.md`). Order: a1 → a2 → b. | ✅ | a1: M, a2: M, b: M |
-| 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (`game-core.md`), b tutorial (`game-tutorial.md`, after a), c protocol 5 smoke test (`game-smoke.md`; needs the card reflashed; stop and report), d WM full-screen handover (`game-handover.md`), e1 full-screen backend (`game-fullscreen.md`), e2 run-time switch + Ctrl+Enter (`game-toggle.md`), f1 WM double-buffered windows + frame events (`game-wm-double.md`), f2 game windows on them (`game-double.md`), g1 Lua binding `game.so` (`game-lua.md`), g2 runner `/sys/game` (`game-runner.md`). Order: a, c → d → e1 → e2 → f1 → f2 → g1 → g2; b any time after a. | ✅ | a: M, b: S, c: S, d: M, e1: M, e2: S, f1: M, f2: S, g1: M, g2: S |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 9.2 Widget library. |  |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (done, `modules/apps/ui.md`). | ✅ | a: L, b: M | — |
+| &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (done, `modules/apps/ui.md`), b title bar maximize (done, `modules/apps/gui.md`). | ✅ | a: S, b: S | — |
+| &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (done, `modules/apps/ui.md`). | ✅ | S | — |
+| &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (done, `modules/apps/ui.md`), b widget (done), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S | c: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (`md-doc.md`), b layout (`md-layout.md`), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M | a: Sonnet, b: Opus, c: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  | — |
+| &nbsp;&nbsp;&nbsp;9.2.19a Code editor: a1 buffer, pure (`code-buffer.md`), a2 widget: gutter, keys, mouse, undo, brackets, find/replace (`code-widget.md`). | ✅ | a1: M, a2: L | a1: Sonnet, a2: Opus |
+| &nbsp;&nbsp;&nbsp;9.2.19b Code editor: syntax highlighting, Lua/C/Markdown, toggle comment (`code-syntax.md`). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode: c1 engine core (`code-vi-core.md`), c2 `.`, text objects, `f t %` (`code-vi-extras.md`), c3 widget glue (`code-vi-widget.md`), c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c1: L, c2: M, c3: M, c4: M | c1: Opus, c2: Sonnet, c3: Sonnet, c4: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.2.19d Code editor: folding by syntax, functions and comments (`code-fold.md`). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.2.20 Font dialog: a standard library dialog to pick a built-in font (`ui_font_dialog_run`), for the IDE, `term` (9.3c), Notepad (`ui-font-dialog.md`). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.2.21 Open/Save file dialog: a standard library dialog (`ui_file_dialog_run`) to pick a file to open or save, for Notepad (9.4d), the pixel art editor (9.10), the Markdown viewer (9.11), the IDE (9.5) (`ui-file-dialog.md`). | ✅ | M | Sonnet |
+| 9.3 GUI terminal (`term` program and widget). | ✅ |  | — |
+| &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (`term-cursor.md`, after c1); c3 settings dialog (`term-settings.md`, after c2 and 9.2.20). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M | c1: Sonnet, c2: Sonnet, c3: Sonnet |
+| 9.4 Useful apps. |  |  |  |
+| &nbsp;&nbsp;&nbsp;9.4b Calendar from the clock icon (`wm-calendar.md`). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.4c Calculator, Standard and Programmer: a engine (`calc-engine.md`), b UI (`calc-ui.md`). | ✅ | a: M, b: M | a: Sonnet, b: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M | c: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.4g Settings: Processes page (memory and processes, Kill): g1 `ace_mem_info` (`mem-info.md`), g2 the page (`settings-processes.md`, after g1). | ✅ | g1: S, g2: M | Sonnet |
+| 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
+| &nbsp;&nbsp;&nbsp;9.5a Tab strip widget `ui_tabs` (`ui-tabs.md`). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.5b Split widget `ui_split` (`ui-split.md`). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.5c File dialog folder mode `UI_FILE_FOLDER`, needs 9.2.21 (`ui-file-folder.md`). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.5d Code editor options at run time, needs 9.2.19a2, d (`code-options.md`). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core (`ide-core.md`), e2 shell: window, tree, tabs, editor, needs a, b, 9.2.17b, 9.2.19b, 9.4d2 (`ide-shell.md`), e3 projects, Markdown and hex tabs, needs c, 9.2.18c, 9.16a2 (`ide-projects.md`), e4 Play and output (`ide-run.md`), e5 Settings dialog, needs d, 9.2.20, 9.3c1, 9.2.19c3 (`ide-settings.md`). | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M | e1: Sonnet, e2: Opus, e3: Sonnet, e4: Sonnet, e5: Sonnet |
+| 9.9 File manager, two panes (`modules/apps/files.md`). Order: a1 → a2 (after 9.2.17b); b; c after b, 9.2.17c, a1; d after c, a2. |  |  |  |
+| &nbsp;&nbsp;&nbsp;9.9a Drag and drop in `sdk/ui`: a1 core and list box, double-click activate (`drag-list.md`), a2 tree as target (`drag-tree.md`). | ✅ | a1: M, a2: S | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.9b File-operations core, pure C (`files-ops.md`). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.9c The program: panes, open, menus, new folder, rename, delete (`files-app.md`). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.9d Cut/Copy/Paste, progress dialog, drag wiring (`files-paste.md`). | ✅ | M | Sonnet |
+| 9.10 Pixel art editor `pixed` (FVB images; `modules/apps/pixed.md`): a pure core, image, FVB, tools, undo (`pixed-core.md`), b the program, needs a, 9.2.21 (`pixed-app.md`), c `.fvb.gz` files, needs b, 3.15a (`pixed-gzip.md`). | ✅ | a: M, b: M, c: S | a: Sonnet, b: Sonnet, c: Haiku |
+| 9.11 Markdown viewer `mdview`: one page, Edit opens Notepad, opened by the file manager for `.md` (`modules/apps/mdview.md`); needs 9.2.18c, 9.2.21 (`mdview-app.md`). | ✅ | M | Sonnet |
+| 9.12 Help, the docs with a tree from `doc/README.md` (`modules/apps/help.md`): a `doc/*.md` into `/sys/doc` (`help-rom-docs.md`), b tree parser, needs 9.2.18a (`help-tree.md`), c the program, needs a, b, 9.2.17b, 9.2.18c (`help-app.md`). | ✅ | a: S, b: S, c: M | a: Haiku, b: Haiku, c: Sonnet |
+| 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S | Sonnet |
+| 9.14 Virtual desktops in the WM, 4 fixed, Alt+1..4 (`modules/apps/gui.md`): a rules, switching and keys (`wm-desks.md`), b numbers on the bar, Windows menu groups and Move (`wm-desks-bar.md`), needs a. | ✅ | a: M, b: S | a: Sonnet, b: Sonnet |
+| 9.15 Andre: redraw the UI. |  |  |  |
+| 9.16 Hex editor `hexedit`, opens binary files from the file manager (9.9) (`modules/apps/hexedit.md`): a1 widget `ui_hex`, view (`hex-view.md`), a2 its editing, needs 9.4d1 (`hex-edit.md`), b the program, needs 9.2.21 (`hexedit-app.md`). Order: a1 → a2 → b. | ✅ | a1: M, a2: M, b: M | Sonnet |
+| 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (`game-core.md`), b tutorial (`game-tutorial.md`, after a), c protocol 5 smoke test (`game-smoke.md`; needs the card reflashed; stop and report), d WM full-screen handover (`game-handover.md`), e1 full-screen backend (`game-fullscreen.md`), e2 run-time switch + Ctrl+Enter (`game-toggle.md`), f1 WM double-buffered windows + frame events (`game-wm-double.md`), f2 game windows on them (`game-double.md`), g1 Lua binding `game.so` (`game-lua.md`), g2 runner `/sys/game` (`game-runner.md`). Order: a, c → d → e1 → e2 → f1 → f2 → g1 → g2; b any time after a. | ✅ | a: M, b: S, c: S, d: M, e1: M, e2: S, f1: M, f2: S, g1: M, g2: S | a: Opus, b: Haiku, c: Sonnet, d: Opus, e1: Opus, e2: Sonnet, f1: Opus, f2: Sonnet, g1: Sonnet, g2: Sonnet |
 
 ### 10. I2C API (anytime after 2)
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 10.2 Maybe: GPIO, I2C and SPI on an expansion header. |  |  |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 10.2 Maybe: GPIO, I2C and SPI on an expansion header. |  |  |  |
 
 ### 11. Audio (when the kit arrives; design in `.claude/modules/kernel/audio.md`)
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 11.1 Wire the I2S audio kit and check the BEEP pull-down (Andre, by hand). |  |  |
-| &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. |  |  |
-| &nbsp;&nbsp;&nbsp;11.2b I2S driver (DMA, fixed 44.1 kHz) and speaker on/off; removes 11.2a's command. |  |  |
-| &nbsp;&nbsp;&nbsp;11.2c Mixer task: sums the sources, master volume, no clipping; silence when idle. |  |  |
-| &nbsp;&nbsp;&nbsp;11.3a Beep (sine, fades, the BEEP line, a program call, the terminal bell); its plan designs the whole audio API (beep, synth, PCM, volume). |  |  |
-| &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles. |  |  |
-| &nbsp;&nbsp;&nbsp;11.3c PCM streams: 2 at once, rate conversion to 44.1 kHz, 8/16-bit, mono/stereo. |  |  |
-| &nbsp;&nbsp;&nbsp;11.3d Master volume: API and a `volume` command. |  |  |
-| 11.5 Later: rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. |  |  |
-| 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. |  |  |
-| 11.7 Maybe: headphone-detect switch. |  |  |
-| 11.8 Volume button on the bar, next to the clock: a slider for the master volume and a speaker/phone switch (CTRL on GPIO 2, headphones always on the DAC); needs 11.2b, 11.3d. |  |  |
-| 11.9 Synthesizer program: choose a channel's waveform and envelope (11.3b), play the notes on the keyboard; needs 11.3b. |  |  |
-| 11.10 WAV player: `play file.wav` through the PCM streams; needs 11.3c. |  |  |
-| 11.11 MP3 player: needs 11.10 and a decoder library (minimp3 is a new dependency: Andre's OK first). |  |  |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 11.1 Wire the I2S audio kit and check the BEEP pull-down (Andre, by hand). |  |  |  |
+| &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. |  |  |  |
+| &nbsp;&nbsp;&nbsp;11.2b I2S driver (DMA, fixed 44.1 kHz) and speaker on/off; removes 11.2a's command. |  |  |  |
+| &nbsp;&nbsp;&nbsp;11.2c Mixer task: sums the sources, master volume, no clipping; silence when idle. |  |  |  |
+| &nbsp;&nbsp;&nbsp;11.3a Beep (sine, fades, the BEEP line, a program call, the terminal bell); its plan designs the whole audio API (beep, synth, PCM, volume). |  |  |  |
+| &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles. |  |  |  |
+| &nbsp;&nbsp;&nbsp;11.3c PCM streams: 2 at once, rate conversion to 44.1 kHz, 8/16-bit, mono/stereo. |  |  |  |
+| &nbsp;&nbsp;&nbsp;11.3d Master volume: API and a `volume` command. |  |  |  |
+| 11.5 Later: rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. |  |  |  |
+| 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. |  |  |  |
+| 11.7 Maybe: headphone-detect switch. |  |  |  |
+| 11.8 Volume button on the bar, next to the clock: a slider for the master volume and a speaker/phone switch (CTRL on GPIO 2, headphones always on the DAC); needs 11.2b, 11.3d. |  |  |  |
+| 11.9 Synthesizer program: choose a channel's waveform and envelope (11.3b), play the notes on the keyboard; needs 11.3b. |  |  |  |
+| 11.10 WAV player: `play file.wav` through the PCM streams; needs 11.3c. |  |  |  |
+| 11.11 MP3 player: needs 11.10 and a decoder library (minimp3 is a new dependency: Andre's OK first). |  |  |  |
 
 ### 12. Project webpage
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 12.1 Project webpage: a placeholder now, the real page after 9.3. |  |  |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 12.1 Project webpage: a placeholder now, the real page after 9.3. |  |  |  |
 
 ### 14. Far future
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 14.1 GUI polish: proportional fonts. |  |  |
-| 14.2 C compiler (+ the rest of binutils). |  |  |
-| 14.3 Simple browser → needs 8.5, 9. |  |  |
-| 14.4 Emulator on the PC. |  |  |
-| 14.5 Parallel or QSPI link to the graphics card. |  |  |
-| 14.6 Port DOOM. |  |  |
-| 14.7 Firmware update from SD or network. |  |  |
-| 14.8 Games and demos showing graphics + audio. |  |  |
-| 14.9 Shared libraries for programs. |  |  |
-| 14.10 Possible: Espressif QEMU to run the firmware without the board. (was 1.5) |  |  |
-| 14.11 Small binutils: `readelf`, `nm`, `size`, `strings`. (was 3.5) |  |  |
-| 14.12 SSH server. (was 8.7) |  |  |
-| 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |
-| 14.14 `traceroute`, on raw sockets. (was 8.16) |  |  |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 14.1 GUI polish: proportional fonts. |  |  |  |
+| 14.2 C compiler (+ the rest of binutils). |  |  |  |
+| 14.3 Simple browser → needs 8.5, 9. |  |  |  |
+| 14.4 Emulator on the PC. |  |  |  |
+| 14.5 Parallel or QSPI link to the graphics card. |  |  |  |
+| 14.6 Port DOOM. |  |  |  |
+| 14.7 Firmware update from SD or network. |  |  |  |
+| 14.8 Games and demos showing graphics + audio. |  |  |  |
+| 14.9 Shared libraries for programs. |  |  |  |
+| 14.10 Possible: Espressif QEMU to run the firmware without the board. (was 1.5) |  |  |  |
+| 14.11 Small binutils: `readelf`, `nm`, `size`, `strings`. (was 3.5) |  |  |  |
+| 14.12 SSH server. (was 8.7) |  |  |  |
+| 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |  |
+| 14.14 `traceroute`, on raw sockets. (was 8.16) |  |  |  |
 
 ### 16. Bugs and improvements
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 
 
 # Documentation
 
 Human documentation (`doc/`), changed only when asked.
 
-| Task | Planned | Effort |
-|---|:-:|---|
-| D1 Bring `doc/` (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`, `wm.md`) up to date with the code. |  |  |
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| D1 Bring `doc/` (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`, `wm.md`) up to date with the code. |  |  |  |
 
 # Part 2: Done
 

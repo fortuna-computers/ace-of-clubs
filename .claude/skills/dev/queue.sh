@@ -6,6 +6,7 @@
 #   tmux new -s queue '.claude/skills/dev/queue.sh 9.11 9.12a+9.12b "fix the ping timeout"'
 #
 # Options: --model <name> (default: the CLI's default model).
+# How to use it: .claude/UNATTENDED_QUEUE.md.
 # Items use /dev's syntax, one shell argument each. The report is .claude/QUEUE_REPORT.md,
 # the raw session output .claude/queue-logs/. Each session has Remote Control on, named
 # "queue <n>: <item>", so it shows in the Claude app.

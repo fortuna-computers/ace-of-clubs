@@ -1,0 +1,68 @@
+# Unattended dev queue: how to use it
+
+Leave a list of DEVELOP items running overnight. `.claude/skills/dev/queue.sh` runs each item in its own
+headless Claude session (`claude -p "/dev --unattended <item>"`), so every item starts with a fresh
+context. An item that needs you is skipped, and the queue moves on. When the 5-hour usage limit is hit,
+the queue waits for the reset and continues. Why it works this way: DECISIONS "Unattended dev queue".
+The rules each session follows: the Unattended section of `.claude/skills/dev/SKILL.md`.
+
+## Before starting
+
+- No `.claude/DEV.lock`, and a clean working tree (`git status`): the script refuses otherwise.
+- Every task-number item has a plan file annotated in `TASKS.md` (unplanned items are skipped).
+- Anything outside the repo that a plan's "Needs" lists (e.g. graphics card firmware) is done, and that
+  is written in the plan, `STATUS.md` or `TASKS.md`. Nobody will be asked, so an unconfirmed need is a skip.
+- Order the items so that dependencies come first. An item that builds on a skipped one is skipped too.
+- Leave the board connected and free (no TEST session running): items wait at most 30 minutes for `TEST.lock`.
+
+## Start
+
+```
+tmux new -s queue '.claude/skills/dev/queue.sh 9.11 9.12a+9.12b "fix the ping timeout in nc"'
+```
+
+- One shell argument per item, with `/dev`'s syntax: a task number, `+` for tasks that share one plan
+  file, or a quoted instruction.
+- `--model <name>` as the first argument picks the model for every item (e.g. `--model sonnet`, which
+  uses less of the usage limit when the plans are detailed).
+- Detach with `Ctrl-b d`; the queue keeps running. Reattach with `tmux attach -t queue`.
+
+## Follow it
+
+- Each session has Remote Control on, named `queue <n>: <item>`: it shows in the Claude app (claude.ai/code),
+  where you can watch it. You can't answer it: the session never waits for input.
+- `.claude/queue-logs/driver.log`: one line per event (item start, commits, limit waits, stashes).
+- `.claude/QUEUE_REPORT.md`: one entry per finished item.
+- A push notification arrives when the queue ends.
+
+## In the morning
+
+1. Read `.claude/QUEUE_REPORT.md`. Each item is `DONE <hash>` (with tests, decisions and open questions)
+   or `SKIPPED: <reason>` (with the question for you, the options, and the stash name).
+2. Done items are already committed and pushed to master.
+3. For each skipped item, answer its question. Then either restore its partial work and continue in an
+   interactive `/dev` session:
+   ```
+   git stash list                   # find "queue: <item> skipped"
+   git stash pop stash@{N}
+   ```
+   or drop the stash (`git stash drop stash@{N}`) and rerun the item in the next queue.
+4. A stash named `queue: leftover of <item>` means a session died mid-work: check it the same way.
+5. Hand the tree to TEST (`/test`) for the full battery, and run `/wrapup` for the `Docs:` commit.
+
+## Stop it early
+
+`tmux kill-session -t queue` (or `Ctrl-c` in its window). The script then leaves `.claude/DEV.lock` behind
+and may leave a half-done item in the tree. Check `git status`, stash or discard the changes, and delete the
+lock by hand. Delete `.claude/TEST.lock` too if a session was using the board.
+
+## When something goes wrong
+
+- **Every item fails at once**: look at `.claude/queue-logs/<n>.json` (the session's result). Common
+  causes are that `/dev` didn't start in headless mode, or that actions were refused by the `auto`
+  permission mode. Allow the refused commands in `.claude/settings.json`.
+- **The limit wait looks wrong**: `driver.log` shows how long it sleeps. If it can't read the reset time from
+  the message, it retries every 20 minutes, which is harmless: a refused call uses no tokens.
+- **Network or overload errors**: retried 3 times, 5 minutes apart, then the item is marked FAILED.
+- **Do a trial run first** after changing the script: one small instruction item, e.g.
+  `.claude/skills/dev/queue.sh "add a comment to kernel/main/main.c saying hello"`, then revert its commit.

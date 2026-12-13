@@ -22,9 +22,8 @@ Follow the skill and never act outside the track.
 Hand-off between tracks: PLAN writes `.claude/plans/<topic>.md` -> DEVELOP implements it and
 hands the tree to TEST (I start it; the board is shared through `TEST.lock`) -> TEST reports in `.claude/FAILURE.md`.
 
-Unattended DEVELOP (overnight): `tmux new -s queue '.claude/skills/dev/queue.sh <items>'` runs each item
-in a fresh headless session (Remote Control on), skips items that need me (work stashed, question in
-`.claude/QUEUE_REPORT.md`) and waits out the usage limit. Read the report in the morning.
+Unattended DEVELOP (overnight queue, fresh context per item, skips what needs me, waits out the usage
+limit): see `.claude/UNATTENDED_QUEUE.md`.
 
 ## Git (all sessions)
 - Everyone commits and pushes straight to `master`. No branches, no PRs.

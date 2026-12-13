@@ -7,7 +7,7 @@ Part of the kernel. See [design.md](../../design.md) for the overview (including
 | Fortuna Graphics Card | SPI | Separate project (Raspberry Pi Pico 2). Three video modes (serial terminal, user interface, games). Handles keyboard and mouse and does much of the drawing. Its SPI protocol is documented in that project. |
 | SD card | SPI (for now) | FAT, see [file system](filesystem.md). |
 | Wi-Fi | Built in | See [networking](networking.md). |
-| Audio | I2S | PCM5102 DAC (3.5 mm headphone jack) and NS4168 amp (speaker), same output. |
+| Audio | I2S | PCM5102 DAC (3.5 mm headphone jack) and NS4168 amp (speaker), same output. Design in [audio.md](audio.md). |
 | I2C bus | I2C | One bus for the RTC and programs' devices (`<ace/i2c.h>`). |
 | Real-time clock | I2C | DS1307, keeps time while off (coin cell). |
 | External I/O port | Not decided; I2C and/or SPI | Connecting other devices. |
@@ -95,7 +95,7 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
 
 - [ ] Graphics: who owns the SPI bus in each video mode, and how a game takes it over.
 - [ ] Graphics: VSync pin (the card's VGA VSYNC) for frame pacing; not assigned yet.
-- [ ] Audio: API for programs, including speaker on/off. (Hardware decided, see DECISIONS.md.)
+- [ ] Audio: API for programs, including speaker on/off; XSMT on a GPIO; headphone detect. See [audio.md](audio.md), Open questions.
 - [x] Real-time clock chip: DS1307 (see DECISIONS.md).
 - [ ] Battery standby with the ESP32's deep sleep (internal RTC timer, wake on main power), for a later custom board. Needs a low-quiescent regulator and a power switch-over; a 32 kHz crystal for accuracy would take GPIO 15/16.
 - [ ] External I/O: buses and connector.

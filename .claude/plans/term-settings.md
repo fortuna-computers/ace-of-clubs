@@ -15,12 +15,24 @@ window and saved. Effort M. After 9.3c1, 9.3c2 and 9.2.20 (font dialog).
   to this window (`ui_widget_set_font`, `ui_term_set_colors`, `ui_term_set_cursor`,
   `ui_term_set_scrollback`) and `ace_config_set("term", ...)` each key; a set failing ->
   one message box with the error (the window keeps the new settings).
-- Font change keeps rows x cols: the window's client size becomes `ui_term_pixels(rows,
-  cols)`. The library can't resize a window today (`ui_widget_move` refuses windows,
-  `sdk/ui/ui_widget.c:336`); `wm_window_configure` exists (`sdk/wm/wm_client.h:137`).
-  **Ask Andre** before adding a library call (e.g. `ui_window_resize`): it is an interface.
+- Font change keeps rows x cols: ask for client size `ui_term_pixels(rows, cols)` with
+  the new library call below; the widget follows in `on_window_resized` (`term.c:212`)
+  and the pty in `on_resized`. Maximized window: no resize, rows x cols adjust.
+
+```c
+// Ask the WM for a new client size w x h, the top-left corner kept (the
+// library's gx/gy, ui_window.c:222). The WM decides: the size counts when
+// UI_RESIZED comes. 0, or -1 and errno (EINVAL: not a window, w or h < 1).
+int ui_window_resize(ui_window *win, int w, int h);
+```
+  Next to `ui_window_set_title` in `ui.h` (~line 98); built on `wm_window_configure`
+  (`sdk/wm/wm_client.h:137`). A size over the screen: whatever the WM's GEOMETRY says
+  (provisional, OPEN_QUESTIONS "Window resize past the screen").
 
 ## Steps
+0. Library: `ui_window_resize` in `sdk/ui/ui_window.c`; host test in
+   `sdk/ui/test/test_ui.c` with the fake WM (CONFIGURE sent with gx/gy and the size; EINVAL
+   cases; UI_RESIZED only after the fake GEOMETRY). Doc: `doc/developer/gui/` ui page.
 1. `programs/term/term_settings.[ch]`: pure part (schemes table, scheme-from-colors,
    key parse/format, validation), host-tested (`programs/term/test/test_term_settings.c`,
    add to `kernel/Makefile` host tests).

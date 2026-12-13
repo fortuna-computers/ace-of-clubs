@@ -19,7 +19,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort |
 |---|:-:|---|
-| 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. |  |  |
+| 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. Plan `rom-layout.md`; after 12.3b. | ✅ | M |
 
 ### 3. Shell → needs 2
 

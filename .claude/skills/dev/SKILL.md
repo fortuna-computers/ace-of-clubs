@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 ## Without items: start a DEVELOP session
 
-If `$ARGUMENTS` is empty, make this session a DEVELOP session: changing code, programs, tests and build files. Follow this section (and the queue rules below, when I give items) for the rest of the session and never act outside it. Never parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
+If `$ARGUMENTS` starts with `--unattended`, follow the Unattended section below. If `$ARGUMENTS` is empty, make this session a DEVELOP session: changing code, programs, tests and build files. Follow this section (and the queue rules below, when I give items) for the rest of the session and never act outside it. Never parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
 1. Read `.claude/STATUS.md` if you have not read it yet, and `.claude/FAILURE.md`: failures listed there come before new work, unless I say otherwise.
 2. Check `.claude/DEV.lock`: if it exists, do not proceed; tell me which task holds it, show its content, and propose deleting it. Never delete it without my OK (a lock left by a session that ended is still a lock).
@@ -22,6 +22,16 @@ If `$ARGUMENTS` is empty, make this session a DEVELOP session: changing code, pr
 - **Locks** (files recording the task and start time; never committed, they're in `.gitignore`): `.claude/DEV.lock` is held for the whole development, so two developments never overlap. `.claude/TEST.lock` guards the board and is held only while it is in use: flashing, `kshell-drive.sh`, `make board-test`; delete it right after, in every outcome (also on a failure or timeout). If `TEST.lock` exists, TEST (or another session) is using the board: keep working on code and host tests, wait, or ask me; never delete it without my OK. Host `make test` needs no lock.
 - **Tests**: iterate with host `make test` and `kernel/tools/kshell-drive.sh` (quick commands over the debug USB port), not with `make board-test`. Run the board test files the change touches (`BOARD_TEST_ARGS="poll ipc" make board-test`; names are the `test/board/*.t` files) once when the change is done, and again only after a fix for a failure they found: aim for at most 2-3 `board-test` runs per task. Never the full battery (~4 min): that is the TEST track's job. Never commit broken code: the tests that were run must pass.
 - **Commit**: commit and push to master. The message body has `Decisions:` and `Open questions:` sections listing what was settled or left open (the conversation is gone after `/clear`). Delete the task's plan file in the same commit and update its annotation in `TASKS.md`. Update the `doc/` pages (API headers, programs, apps, internals) the change adds or affects, following `.claude/DOCUMENTATION.md`, in the same commit. Don't edit other `.claude/` docs, except adding the task's files to the module's Code map (the module file named in the plan); a DOCUMENTATION session (`/wrapup`) does the rest, as a separate `Docs:` commit.
+
+## Unattended: `/dev --unattended <item>`
+
+Started by `.claude/skills/dev/queue.sh` (headless, one session per item, while I sleep). It develops exactly one item under the queue rules below, with these overrides:
+
+- **Nobody answers questions.** Never ask and never wait. Skip the "outside the repo is ready?" question: if the plan's "Needs" lists something not confirmed in the plan, `STATUS.md` or `TASKS.md`, skip the item.
+- **Skip instead of stopping.** Where the rules say to stop and ask me (design question, change outside the plan, missing plan file, ambiguous instruction, tests still failing after your own attempts, the ~45-minute limit, a push error), skip the item: run `git stash push -u -m "queue: <item> skipped"` if the tree has changes, delete `TEST.lock` if you took it, and record the item as SKIPPED. Never decide a question on my behalf to avoid skipping.
+- **Dependencies.** Read `.claude/QUEUE_REPORT.md` first. If the item depends on an item recorded there as SKIPPED or FAILED (its plan or `TASKS.md` says it builds on it), skip it too, reason "depends on <item>".
+- **Locks.** `DEV.lock` belongs to the driver: don't take, check or delete it. If `TEST.lock` is held by someone else, wait for it up to 30 minutes, checking every few minutes, then skip.
+- **Report**: append to `.claude/QUEUE_REPORT.md` (never committed) one entry: `## <item>`, then a line starting `DONE <hash>` or `SKIPPED: <reason>`, then the tests run and their result, and the decisions and open questions (for a skip: the exact question for me, the options you see, and the stash name). No push notification; the driver sends one at the end.
 
 ## With items: develop a queue
 

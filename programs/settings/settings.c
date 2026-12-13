@@ -20,7 +20,8 @@
 #define PAGE_W (WIN_W - PAGE_X - MARGIN)
 #define PAGE_H (WIN_H - 2 * MARGIN - BUTTON_H - 8)
 
-static settings_page *const pages[] = { &page_background, &page_appearance };
+static settings_page *const pages[] = { &page_background, &page_appearance, &page_datetime,
+                                        &page_system };
 #define NPAGES ((int)(sizeof pages / sizeof pages[0]))
 
 static struct {

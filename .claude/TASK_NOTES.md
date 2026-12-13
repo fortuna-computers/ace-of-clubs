@@ -238,6 +238,14 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 9.2.19c Code editor: vi mode (basic navigation, modes, search; `:` commands such as `:w` and `:q` bubble up to the host as a callback/event). Needs 9.2.19a.
 
+## 9.2.19d
+
+9.2.19d Code editor: code folding by syntax (functions and long comments; Markdown heading sections). Added 2026-12-13 by the 9.2.19 planning. Needs 9.2.19b.
+
+## 9.2.20
+
+9.2.20 Font dialog: a standard modal dialog in the widget library to pick one of the built-in fonts (0-4) with a preview, like Win32's ChooseFont. Asked by Andre 2026-12-13 while planning 9.2.19 (the code editor's font is set by the app). Users: the IDE (9.5), `term` (9.3c), Notepad (9.4d).
+
 ## 9.3
 
 9.3 GUI terminal (xterm-like; needs 15.1 and 15.3): a terminal widget in `sdk/ui` (`ui_term.h`, `ACE_UI_TERM`) and the `term` program on a pty (DECISIONS "GUI terminal (9.3)"). Split in two (2026-12-08).

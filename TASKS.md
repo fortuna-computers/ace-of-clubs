@@ -57,10 +57,12 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (`tree-store.md`), b widget (`tree-view.md`), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S |
 | &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (`md-doc.md`), b layout (`md-layout.md`), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget, in three parts. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.19a Code editor: editing, line numbers, undo. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.19b Code editor: syntax highlighting. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.19c Code editor: vi mode. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  |
+| &nbsp;&nbsp;&nbsp;9.2.19a Code editor: a1 buffer, pure (`code-buffer.md`), a2 widget: gutter, keys, mouse, undo, brackets, find/replace (`code-widget.md`). | ✅ | a1: M, a2: L |
+| &nbsp;&nbsp;&nbsp;9.2.19b Code editor: syntax highlighting, Lua/C/Markdown, toggle comment (`code-syntax.md`). | ✅ | M |
+| &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode: c1 engine core (`code-vi-core.md`), c2 `.`, text objects, `f t %` (`code-vi-extras.md`), c3 widget glue (`code-vi-widget.md`), c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c1: L, c2: M, c3: M, c4: M |
+| &nbsp;&nbsp;&nbsp;9.2.19d Code editor: folding by syntax, functions and comments (`code-fold.md`). | ✅ | M |
+| &nbsp;&nbsp;&nbsp;9.2.20 Font dialog: a standard library dialog to pick a built-in font (`ui_font_dialog_run`), for the IDE, `term` (9.3c), Notepad. |  |  |
 | 9.3 GUI terminal (`term` program and widget). | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.3c Font and colors settings in `term`. |  |  |
 | 9.4 Useful apps. |  |  |

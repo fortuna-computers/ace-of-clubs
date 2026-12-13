@@ -55,7 +55,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (done, `modules/apps/ui.md`). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (done, `modules/apps/ui.md`), b title bar maximize (done, `modules/apps/gui.md`). | ✅ | a: S, b: S |
 | &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (done, `modules/apps/ui.md`). | ✅ | S |
-| &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (`tree-store.md`), b widget (`tree-view.md`), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S |
+| &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (done, `modules/apps/ui.md`), b widget (`tree-view.md`), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S |
 | &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (`md-doc.md`), b layout (`md-layout.md`), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  |

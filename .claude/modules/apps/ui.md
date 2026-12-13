@@ -33,6 +33,7 @@ Built-in SDK library, tasks 9.2.1-9.2.13 (later tasks add to the map when they l
 - `ui_area.c`: text area (9.2.11): keys, mouse, scrollbars, blink, drawing, append/cap. `ui_rows.c`: its layout into rows (pure; wrap, tabs, row-end affinity); `ui_edit.c` also has `ui__edit_append`.
 - `ui_scroll.c`: scrollbar (9.2.6), Win32's model (min, max, page, value).
 - `ui_items.c`: a list's rows (text copies, value, selected flag); pure, shared with the drop-down.
+- `ui_tree_store.c`: the tree view's nodes (opaque pointers, ordered kids, lazy-children flag) and visible rows, flattened depth first; pure (9.2.17a).
 - `ui_list.c`: list box (9.2.7), single and extended multi selection.
 - `ui_popup.c`: library-private popups: a floating card window owned by a widget (the drop-down's list).
 - `ui_dropdown.c`: drop-down (9.2.8), list only.
@@ -89,7 +90,7 @@ What a widget task touches, so plans and developers don't have to search the bui
 
 ## Tests
 
-- Host (`make test`): `sdk/ui/test/`: `test_ui.c` (core), `test_ui_widgets.c` (text, label, button, check, radio), `test_ui_field.c`, `test_ui_rows.c` (layout and append), `test_ui_area.c`, `test_ui_scroll.c`, `test_ui_list.c`, `test_ui_dropdown.c`, `test_ui_context.c`, over `fake_backend.c/h` (a fake WM that logs calls and lets tests inject events). The Makefile builds the ui tests in a loop over an explicit list of test names, linking the glob of `ui_*.c`.
+- Host (`make test`): `sdk/ui/test/`: `test_ui.c` (core), `test_ui_widgets.c` (text, label, button, check, radio), `test_ui_field.c`, `test_ui_rows.c` (layout and append), `test_ui_area.c`, `test_ui_scroll.c`, `test_ui_list.c`, `test_ui_dropdown.c`, `test_ui_context.c`, `test_ui_tree_store.c` (the tree's node store), over `fake_backend.c/h` (a fake WM that logs calls and lets tests inject events). The Makefile builds the ui tests in a loop over an explicit list of test names, linking the glob of `ui_*.c`.
 - Board: `test/board/ui.t` runs `/sys/tests/uitest`, which starts `/sys/wm` itself and checks the library against the real WM and card (what a fake can't). See COVERAGE.md.
 - `uidemo` (`programs/tests/uidemo/`, also in the Start menu under Demos): windows for checks by hand: counters and clipping, Buttons, Choices, Fields, Scrollbars, Lists, Drop-downs, Context menus.
 

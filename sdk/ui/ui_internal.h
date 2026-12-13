@@ -14,6 +14,7 @@
 // - ui_area.c (with ui_rows.c, its layout, and ui_edit.c): the text area.
 // - ui_group.c, ui_image.c, ui_progress.c: group box, image, progress bar.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
+// - ui_tree_store.c: the tree view's nodes and visible rows (pure).
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
 // - ui_context.c: context menus (UI_MSG_CONTEXT's bubbling, ui_popup_menu and
 //   the WM's answers).
@@ -395,6 +396,57 @@ void ui__draw_cut(ui_widget *w, const char *text, int x, int y, int room, int co
 ui_items *ui__dropdown_items(ui_widget *w);
 // Its rows changed: refit, repaint, refresh an open list.
 void ui__dropdown_changed(ui_widget *w);
+
+// ---- ui_tree_store.c: the tree view's nodes (task 9.2.17a) ----
+// A node is named by its pointer, stable for its life; removing a node frees
+// it and its subtree, so a pointer kept after that dangles (the program's
+// bug, as with free). Top-level nodes are the kids of a hidden root, which
+// is their parent here (the widget shows it as NULL).
+typedef struct ui_tree_node ui_tree_node;
+struct ui_tree_node {
+    ui_tree_node *parent;      // the hidden root for top-level nodes; NULL: the root itself
+    ui_tree_node **kids;       // growable, owned
+    int nkids, cap;
+    char *text;                // owned copy, valid UTF-8
+    intptr_t data;
+    int icon;                  // card slot, -1: none (drawn in 9.2.17c)
+    bool expanded, expandable; // expandable: shows [+] before it has kids (UI_EXPAND fills it)
+    void *owner;               // the store it belongs to (the boundary check)
+};
+
+typedef struct {
+    ui_tree_node root;         // hidden: its kids are the top level
+    ui_tree_node **rows;       // the visible rows, depth first, rebuilt when stale
+    int *depth;                // each row's level (0: top)
+    int nrows, rows_cap;
+    bool stale;
+    unsigned removals;         // counts removals (the widget's callback guard)
+} ui_tree_store;
+
+// Errors as ui_items: 0 or an errno value, nothing changed on an error,
+// no logging (the widget logs at the API boundary).
+void ui__tree_init(ui_tree_store *s);
+void ui__tree_free(ui_tree_store *s);   // every node
+// n != NULL and a live node of s.
+bool ui__tree_owned(const ui_tree_store *s, const ui_tree_node *n);
+// parent NULL: the top level; index == its child count appends. EINVAL: a
+// parent not in s, index out of range, NULL or invalid UTF-8 text; ENOMEM.
+int ui__tree_insert(ui_tree_store *s, ui_tree_node *parent, int index, const char *text,
+                    intptr_t data, ui_tree_node **out);
+int ui__tree_remove(ui_tree_store *s, ui_tree_node *n);             // and its subtree
+int ui__tree_remove_children(ui_tree_store *s, ui_tree_node *n);    // n NULL: all (clear)
+int ui__tree_set_text(ui_tree_store *s, ui_tree_node *n, const char *text);
+int ui__tree_index(const ui_tree_node *n);   // its place among its siblings
+void ui__tree_set_expanded(ui_tree_store *s, ui_tree_node *n, bool on);
+bool ui__tree_visible(const ui_tree_store *s, const ui_tree_node *n);   // every ancestor expanded
+// Rebuild rows/depth if stale; the row count, or -1 when out of memory.
+int ui__tree_rows(ui_tree_store *s);
+int ui__tree_row_of(ui_tree_store *s, const ui_tree_node *n);   // -1: hidden
+// Who takes the selection if n goes: the next sibling, else the previous,
+// else the parent, else NULL.
+ui_tree_node *ui__tree_after_remove(const ui_tree_node *n);
+bool ui__tree_has_box(const ui_tree_node *n);   // kids or expandable: the [+]/[-] box
+bool ui__tree_contains(const ui_tree_node *a, const ui_tree_node *n);   // n is a or below a
 
 // ---- ui_field.c ----
 #define UI_CURSOR_BLINK_MS 500

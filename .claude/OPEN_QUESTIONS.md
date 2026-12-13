@@ -105,6 +105,11 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Terminal cursor after reset** (9.3c2): a full reset (RIS) or DECSCUSR 0 may give libvterm's blinking block instead of the configured `[term]` cursor. Provisional: accepted if restoring is not cheap. Lives in `sdk/ui/term/ui_term.c` (`on_settermprop`).
 - **Window resize past the screen** (9.3c3): `ui_window_resize` with a size larger than the screen: provisional, the WM places or clips as it likes and the program follows its GEOMETRY. Lives in `sdk/ui/ui_window.c`, `programs/wm/wm_windows.c` (`win_configure`).
 
+## Pixel editor (9.10)
+
+- **Grid repaint speed.** The zoomed grid is drawn as rectangles (same-color runs merged, visible part only); a 640x480 noisy image at low zoom may need tens of thousands of rects per repaint. Provisional: accepted; 9.10b measures it (plan `pixed-app.md` step 5). Fallback if slow: build the visible part zoomed as an FVB, upload it to a slot and draw it with one image command. Lives in `programs/pixed/px_canvas.c`.
+- **Preview of images bigger than the panel** shows their centered part (the `ui_image` widget centers). Lives in `programs/pixed/pixed.c`.
+
 ## File manager (9.9)
 
 - **No "Yes to all"** on name clashes (the message box has Yes/No/Cancel only): each clash asks. Lives in `programs/files/files_job.c` (9.9d).

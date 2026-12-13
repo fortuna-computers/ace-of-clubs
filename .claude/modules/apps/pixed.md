@@ -1,0 +1,30 @@
+# Pixel editor (`/sys/pixed`, task 9.10)
+
+A GUI pixel art editor for the card's image format, FVB (4 bpp, the card's 16 fixed colors, one optional transparent index; spec in `../fortuna-graphics-card/doc/modules/images.md`), so a picture made here shows on the card unchanged. C on `sdk/ui`. In the Start menu; the file manager opens `.fvb` files with it. Built in two tasks: 9.10a the pure core (`plans/pixed-core.md`), 9.10b the program (`plans/pixed-app.md`). What it does for users: `doc/user/apps/gui/pixed.md` (written by 9.10b).
+
+## Code map
+
+Filled by 9.10a and 9.10b (file -> one-line purpose).
+
+## Decisions
+
+- **2026-12-13, Pixel editor (9.10).** (Andre.)
+  - **Everything in the program** (`programs/pixed/`): a pure, host-tested core (image buffer, FVB read/write, tools, undo, text helpers) and a private custom widget proc for the zoomed grid. No `ui_pixels` library widget and no shared `sdk/` FVB module: only one user today; move them into the library when a second one appears (an icon editor, a Lua binding). The games' `common/pixmap.c` only writes FVB from text maps and stays as it is.
+  - **Palette = the card's 16 fixed colors** (a hardware DAC, card DECISIONS 2026-11-27): no palette editing. A strip of 16 swatches; left click = primary color, right click = secondary; two overlapping squares show the pair; the transparent index carries a small "T".
+  - **Transparency as FVB has it**: at most one index is transparent (header byte 0-15, or 255 none). Its pixels show as a checkerboard. Image > "Transparent: Primary Color" / "No Transparency". No eraser: paint with the transparent color.
+  - **Size** 1x1 to 640x480 (the card's screen). New asks `WxH` in an input box (default `32x32`); `pixed [file]`, a missing file = a new image with that name at the default size.
+  - **Tools**: Pencil, Line, Rectangle, Filled Rectangle, Fill (4-connected flood), Pick (eyedropper); left button paints the primary color, right the secondary. Chosen by a column of tool buttons and a Tools menu (radio items).
+  - **Zoom** 1, 2, 4, 8, 16, 32x (Ctrl+= / Ctrl+-); a new or opened image starts at the largest zoom that fits the view, at most 16x; scroll bars when it doesn't fit. View > Grid (default on) draws pixel lines at 4x and above.
+  - **Drawing the grid**: rectangles, same-color runs of a row merged, only the visible part; during a stroke only the changed cells are invalidated. (The card can't scale images.) Repaint speed on noisy images: OPEN_QUESTIONS "Pixel editor (9.10)".
+  - **Preview**: 1:1 in the side panel, the image encoded to FVB and uploaded into an owned card slot (`wm_upload`) when a stroke or command ends (again on `UI_LOST`), shown by a `ui_image` widget; larger than the panel: its centered part.
+  - **Undo by inverse steps**, not whole-image snapshots (Andre): a step keeps only what reverses it: pixel edits (strokes, fill, clear) the bounding rectangle of the change with its old pixels (packed 4 bpp; undo swaps them in and the swapped-out pixels become the redo step); flips nothing (self-inverse); transparency the old index; canvas size the old size and, when it shrinks, the old image. At most 100 steps and 1 MB of saved pixels (oldest go; the newest is always kept); a new edit drops redo. Why: a pencil stroke costs bytes, not 150 KB.
+  - **Image menu**: Canvas Size... (input box `WxH`; crops or extends from the top-left, new area in the secondary color), Flip Horizontal, Flip Vertical, Clear (to the secondary color), the two transparency items. No rotate.
+  - **Menus**: File (New, Open, Save, Save As, Exit), Edit (Undo, Redo), View (Zoom In, Zoom Out, Grid, Status Bar), Tools, Image, Help (About). The unsaved-changes prompt as Notepad (modules/apps/notepad.md).
+  - **Files**: file dialog (9.2.21), filter `FVB images|*.fvb|All files|*`. Save writes version 1, raw or RLE whichever is smaller (raw on a tie), as `fvb-convert`; saved in place (truncate and write). Open accepts version 1, format 0 or 1; anything else, or over 640x480, an error box naming the file and the reason.
+  - **Status bar**: `12, 7 | color 9 | 32x32 | 8x` (position blank outside the image; color = the pixel under the pointer).
+  - **Left out**: Lua binding, selection and clipboard, text tool, rotate, PNG import/export (`fvb-convert` on the PC), several windows, remembered settings.
+  - Why: Andre's picks (2026-12-13); the program shell on Notepad's model.
+
+## Open questions
+
+OPEN_QUESTIONS "Pixel editor (9.10)".

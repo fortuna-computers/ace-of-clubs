@@ -56,6 +56,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Service manager](modules/apps/services.md) | init's supervised services, `sdk/service/` client library, the `service` command (3.14) and the Settings Services page (9.13). |
 | [Notepad](modules/apps/notepad.md) | `programs/notepad/`: plain-text editor after Windows Notepad, in the Start menu (9.4d). |
 | [Hex editor](modules/apps/hexedit.md) | `programs/hexedit/` and the `ui_hex` widget: GUI hex editor, opened by the file manager for binary files (9.16). |
+| [Pixel editor](modules/apps/pixed.md) | `programs/pixed/`: pixel art editor for FVB images, the card's 16 colors, in the Start menu; opened by the file manager for `.fvb` (9.10). |
 | [File manager](modules/apps/files.md) | `programs/files/`: two-pane file manager (folder tree + list), copy/move/drag, in the Start menu (9.9). |
 | [Markdown viewer](modules/apps/mdview.md) | `programs/mdview/`: shows one `.md` file, opened by the file manager; Edit hands it to Notepad (9.11). |
 | [IDE](modules/apps/ide.md) | `programs/ide/`: Lua IDE: projects (folders), file tree, tabs (code editor, Markdown, hex), Play in an output pane, settings (9.5). |

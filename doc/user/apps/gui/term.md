@@ -1,5 +1,7 @@
 # term
 
+![screenshot: a terminal window showing the date and two `ls -l` listings](img/term.png)
+
 A terminal in a window: it runs `sh` (or another command) and shows what it
 prints. Open it from the Start menu.
 

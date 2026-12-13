@@ -39,8 +39,10 @@
 // focus it with Tab / Shift+Tab and press Space; one is disabled, one sits
 // half outside a smaller panel to show clipping. Start it under the WM
 // (`wm &`, then `/sys/tests/uidemo &`); the close box ends it.
+// `uidemo NAME...` opens only the named windows (the table above main).
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <ui.h>
 #include <wm_client.h>
 
@@ -727,17 +729,11 @@ static void dialogs_window(void)
     dialog_label = ui_label_new(win, 10, 200, 280, 0, "No dialog yet");
 }
 
-int main(void)
+static void counters_window(void)
 {
-    if (ui_init() < 0) {
-        perror("uidemo: ui_init");
-        return 1;
-    }
     ui_window *win = ui_window_new("Widgets", 300, 160, 0);
-    if (win == NULL) {
-        ui_exit();
-        return 1;
-    }
+    if (win == NULL)
+        return;
     counter_new(win, 10, 10);
     counter_new(win, 80, 10);
     ui_widget *off = counter_new(win, 150, 10);
@@ -745,16 +741,58 @@ int main(void)
     ui_widget *panel = ui_widget_new(win, panel_proc, 10, 50, 120, 60, 0);
     counter_new(panel, 80, 20);   // half outside the panel: clipped
     counter_new(panel, 10, 10);
-    buttons_window();
-    choices_window();
-    fields_window();
-    scroll_window();
-    list_window();
-    dropdown_window();
-    context_window();
-    group_window();
-    area_window();
-    dialogs_window();
+}
+
+// The demo's windows, in the order they open. `uidemo NAME...` opens only
+// the named ones (one at a time, for a screenshot of a single window).
+static const struct {
+    const char *name;
+    void (*open)(void);
+} windows[] = {
+    {"counters", counters_window},
+    {"buttons", buttons_window},
+    {"choices", choices_window},
+    {"fields", fields_window},
+    {"scrollbars", scroll_window},
+    {"lists", list_window},
+    {"dropdowns", dropdown_window},
+    {"menus", context_window},
+    {"group", group_window},
+    {"areas", area_window},
+    {"dialogs", dialogs_window},
+};
+#define NWINDOWS (sizeof windows / sizeof windows[0])
+
+static int find_window(const char *name)
+{
+    for (size_t i = 0; i < NWINDOWS; i++)
+        if (strcmp(windows[i].name, name) == 0)
+            return (int)i;
+    return -1;
+}
+
+int main(int argc, char **argv)
+{
+    for (int i = 1; i < argc; i++) {
+        if (find_window(argv[i]) < 0) {
+            fprintf(stderr, "uidemo: no window '%s'; the windows are:", argv[i]);
+            for (size_t j = 0; j < NWINDOWS; j++)
+                fprintf(stderr, " %s", windows[j].name);
+            fputc('\n', stderr);
+            return 1;
+        }
+    }
+    if (ui_init() < 0) {
+        perror("uidemo: ui_init");
+        return 1;
+    }
+    if (argc < 2) {
+        for (size_t i = 0; i < NWINDOWS; i++)
+            windows[i].open();
+    } else {
+        for (int i = 1; i < argc; i++)
+            windows[find_window(argv[i])].open();
+    }
     int r = ui_run();
     if (r < 0)
         perror("uidemo");

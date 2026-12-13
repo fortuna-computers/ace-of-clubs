@@ -24,4 +24,30 @@ functions and events, in the [widget reference](ui-widgets.md).
 
 To see them all at work, run the demo program, `/sys/tests/uidemo` (also in the
 Start menu, under Demos, as "Widgets demo"); its source is
-`programs/tests/uidemo/`.
+`programs/tests/uidemo/`. It opens all its windows; `uidemo NAME...` opens only
+the named ones (`counters`, `buttons`, `choices`, `fields`, `scrollbars`,
+`lists`, `dropdowns`, `menus`, `group`, `areas`, `dialogs`).
+
+## Screenshots
+
+The demo's windows.
+
+![screenshot: labels and buttons: a centered two-line label, OK (the default), Cancel, a disabled button and "Click me"](img/ui-buttons.png)
+
+![screenshot: check boxes (one disabled and checked), two radio groups and a label showing the choices](img/ui-choices.png)
+
+![screenshot: text fields: a name with its text selected, a password field, a field limited to 5 bytes and a disabled one](img/ui-fields.png)
+
+![screenshot: text areas: a word-wrapped notes area, a no-wrap area with a horizontal scroll bar, and a read-only log](img/ui-areas.png)
+
+![screenshot: horizontal and vertical scroll bars with their values, and a disabled one](img/ui-scrollbars.png)
+
+![screenshot: list boxes: a single-choice list, a multiple-choice one and a disabled one, with scroll bars](img/ui-lists.png)
+
+![screenshot: drop-downs, closed: a color, a long list, a disabled one and one at the window's bottom](img/ui-dropdowns.png)
+
+![screenshot: group boxes holding two framed images, progress bars (one with its percent, one moved by -10 and +10, a busy bar) and two radio groups](img/ui-group.png)
+
+![screenshot: buttons that open the message and input boxes](img/ui-dialogs.png)
+
+![screenshot: custom widgets: counter boxes, one disabled, two in a panel that clips the one half outside it](img/ui-counters.png)

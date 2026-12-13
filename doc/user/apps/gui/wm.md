@@ -1,5 +1,7 @@
 # The desktop (window manager)
 
+![screenshot: the desktop: the menu bar with the focused program's File and Edit menus, the Windows and Wi-Fi icons and the clock, a demo window and a terminal over it](img/wm.png)
+
 The window manager (`wm`) draws the desktop on the monitor: the menu bar, the
 Start menu, and the windows of GUI programs. `init` starts it at boot
 (`init.session = wm`); from the shell, `wm &` starts it by hand.

@@ -70,7 +70,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4c Calculator, Standard and Programmer: a engine (`calc-engine.md`), b UI (`calc-ui.md`). | ✅ | a: M, b: M |
 | &nbsp;&nbsp;&nbsp;9.4d Notepad: a text area with open and save. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4e Simple games: Solitaire, Flappy Bird. |  |  |
-| &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance (done, `modules/apps/settings.md`), b system (`settings-system.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
+| &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.4g Decide the Settings app's memory overview (PLAN session). |  |  |
 | 9.5 Programming IDE, Lua first, C later; includes the text editor app on the code editor widget (was 9.8). |  |  |
 | 9.9 File manager built on the tree view. |  |  |

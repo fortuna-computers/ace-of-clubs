@@ -2,7 +2,8 @@
 
 ![screenshot: the Settings window on the Background page](img/settings.png)
 
-The place to change how the computer looks. Open it from the Start menu.
+The place to change how the computer looks and behaves. Open it from the Start
+menu.
 
 ## What it does
 
@@ -18,6 +19,9 @@ The pages:
   the pattern's color, with a preview.
 - **Appearance**: a **theme** and every color of the menu bar, menus, title
   bars and windows, plus the font of the menu bar and title bars.
+- **Date & time**: set the clock by hand, the UTC offset, network time (NTP)
+  and the format of the clock in the menu bar.
+- **System**: the hostname and the SD card.
 
 ## How to use it
 
@@ -35,6 +39,38 @@ The pages:
   *Shadows* can also be **none**.
 - Without an SD card, **Apply** says it can't save the setting and changes
   nothing.
+
+### Date & time
+
+- **Set clock** sets the clock to the date (`YYYY-MM-DD`, 2000 to 2099) and
+  time (`HH:MM:SS`) in the two fields, at once (no Apply needed). The fields
+  show the current time when the page opens. The clock chip keeps the time
+  across reboots. With NTP on, the next sync corrects what you set.
+- **UTC offset** is the distance of your local time from UTC, from -12:00 to
+  +14:00. **Not set** (the default) makes NTP do nothing. The clock holds local
+  time, so when you apply a new offset the clock moves by the difference: going
+  from -03:00 to +01:00 moves it 4 hours ahead. From or to **Not set** the
+  clock doesn't move. There is no daylight saving: change the offset twice a
+  year.
+- **Use NTP** and **Server** choose whether and where the time comes from.
+  **Sync now** asks the server at once. The line under it shows the state
+  (updated every second), and the last error, if any. After an Apply that
+  changes the offset or an NTP setting, a sync starts.
+- **Menu bar clock**: 24-hour or 12-hour. A format set by hand in
+  `system.conf` shows as a third choice, **Custom**.
+
+### System
+
+![screenshot: the System page](img/settings-system.png)
+
+- **Hostname** is the name the computer gives the router. It changes at the
+  next boot. It has 1 to 32 letters, digits or `-`, and doesn't start or end
+  with `-`.
+- **Storage** lists the mounted volumes with their size and free space.
+  **Eject SD** unmounts the card so you can remove it; if programs have files
+  open on it, it says how many and does nothing. **Mount SD** mounts a card
+  that was inserted or ejected. Both act at once. After an eject there is no
+  `/sd/etc/system.conf`, so Apply on any page says it can't save.
 
 ### Themes
 

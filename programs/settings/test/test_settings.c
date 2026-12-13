@@ -382,6 +382,9 @@ static void test_ntp_text(void)
     char s[64];
     stx_ntp_text(&st, s, sizeof s);
     assert(!strcmp(s, "NTP is off"));
+    st.state = ACE_NTP_NO_OFFSET;
+    stx_ntp_text(&st, s, sizeof s);
+    assert(!strcmp(s, "Set the UTC offset first"));
     st.state = ACE_NTP_WAITING;
     snprintf(st.server, sizeof st.server, "pool.ntp.org");
     stx_ntp_text(&st, s, sizeof s);

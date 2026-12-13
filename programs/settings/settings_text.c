@@ -183,7 +183,7 @@ void stx_ntp_text(const ace_ntp_status_t *st, char *out, size_t size)
         snprintf(out, size, "NTP is off");
         break;
     case ACE_NTP_NO_OFFSET:
-        snprintf(out, size, "Set the UTC offset for NTP to work");
+        snprintf(out, size, "Set the UTC offset first");
         break;
     case ACE_NTP_WAITING:
         snprintf(out, size, "Waiting for %s", st->server);

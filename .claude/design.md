@@ -58,7 +58,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Widget library](modules/apps/ui.md) | `sdk/ui/`: retained-mode widgets over the GUI's client library. |
 | [Code editor](modules/apps/code-editor.md) | `sdk/ui/code/`: the code editor widget (highlighting, folding, vi mode), opt-in `ACE_UI_CODE`. |
 | [Wi-Fi config app](modules/apps/wificonf.md) | `programs/wificonf/`: window version of `wifi`, opened from the WM's Wi-Fi drop-down. |
-| [Settings app](modules/apps/settings.md) | `programs/settings/`: pages for the system's settings (background, appearance; date & time and system next), in the Start menu. |
+| [Settings app](modules/apps/settings.md) | `programs/settings/`: pages for the system's settings (background, appearance, date & time, system), in the Start menu. |
 | [libvterm](modules/apps/vterm.md) | `sdk/vterm/`: VT220/xterm parser and screen model, vendored unchanged. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
 | [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/sys/lua`). |

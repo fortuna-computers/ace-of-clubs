@@ -74,6 +74,29 @@ void lui_pcall_handler(lua_State *L, int nargs)
     lua_remove(L, base);
 }
 
+bool lui_pcall_result(lua_State *L, int nargs)
+{
+    int base = lua_gettop(L) - nargs;
+    lua_pushcfunction(L, lui_traceback);
+    lua_insert(L, base);
+    bool handled = false;
+    if (lua_pcall(L, nargs, 1, base) != LUA_OK) {
+        lua_rawgetp(L, LUA_REGISTRYINDEX, &pending_key);
+        bool have = !lua_isnil(L, -1);
+        lua_pop(L, 1);
+        if (!have) {
+            lua_pushvalue(L, -1);
+            lua_rawsetp(L, LUA_REGISTRYINDEX, &pending_key);
+            ui_quit();
+        }
+    } else {
+        handled = lua_type(L, -1) == LUA_TBOOLEAN && lua_toboolean(L, -1);
+    }
+    lua_pop(L, 1);   // the result or the error
+    lua_remove(L, base);
+    return handled;
+}
+
 void lui_raise_pending(lua_State *L)
 {
     lua_rawgetp(L, LUA_REGISTRYINDEX, &pending_key);
@@ -265,16 +288,44 @@ static int l_set_clipboard(lua_State *L)
     return 0;
 }
 
+static const char *const role_names[] = { "face", "text", "text_disabled", "edge", "bevel_light",
+                                          "bevel_dark", "field", "field_text", "highlight",
+                                          "highlight_text", "focus", NULL };
+static const int role_values[] = { UI_COLOR_FACE, UI_COLOR_TEXT, UI_COLOR_TEXT_DISABLED,
+                                   UI_COLOR_EDGE, UI_COLOR_BEVEL_LIGHT, UI_COLOR_BEVEL_DARK,
+                                   UI_COLOR_FIELD, UI_COLOR_FIELD_TEXT, UI_COLOR_HIGHLIGHT,
+                                   UI_COLOR_HIGHLIGHT_TEXT, UI_COLOR_FOCUS };
+
+int lui_role(const char *name)
+{
+    for (int i = 0; role_names[i] != NULL; i++) {
+        if (strcmp(role_names[i], name) == 0)
+            return role_values[i];
+    }
+    return -1;
+}
+
+// A palette index 0-15, or a role name (resolved by the theme).
+int lui_color_arg(lua_State *L, int idx)
+{
+    if (lua_type(L, idx) == LUA_TSTRING) {
+        int role = lui_role(lua_tostring(L, idx));
+        if (role < 0)
+            luaL_error(L, "ui: unknown color role '%s'", lua_tostring(L, idx));
+        int c = ui_color(role);
+        if (c < 0)
+            lui_fail(L, "color");
+        return c;
+    }
+    lua_Integer c = lui_arg_int(L, idx, "color");
+    if (c < 0 || c > 15)
+        luaL_error(L, "ui: color %d is not a palette index (0-15)", (int)c);
+    return (int)c;
+}
+
 static int l_color(lua_State *L)
 {
-    static const char *const roles[] = { "face", "text", "text_disabled", "edge", "bevel_light",
-                                         "bevel_dark", "field", "field_text", "highlight",
-                                         "highlight_text", "focus", NULL };
-    static const int values[] = { UI_COLOR_FACE, UI_COLOR_TEXT, UI_COLOR_TEXT_DISABLED,
-                                  UI_COLOR_EDGE, UI_COLOR_BEVEL_LIGHT, UI_COLOR_BEVEL_DARK,
-                                  UI_COLOR_FIELD, UI_COLOR_FIELD_TEXT, UI_COLOR_HIGHLIGHT,
-                                  UI_COLOR_HIGHLIGHT_TEXT, UI_COLOR_FOCUS };
-    int role = values[lui_arg_enum(L, 1, "role", roles)];
+    int role = role_values[lui_arg_enum(L, 1, "role", role_names)];
     lui_ensure_init(L, "ui.color");
     int c = ui_color(role);
     if (c < 0)
@@ -333,5 +384,6 @@ int luaopen_ui(lua_State *L)
     lua_setfield(L, LUA_REGISTRYINDEX, "ace.ui.state");
     luaL_newlib(L, functions);
     lui_open_dialogs(L);
+    lui_open_images(L);
     return 1;
 }

@@ -84,6 +84,44 @@ A list's `items` is an array of strings or `{text, value}` pairs; a row's value
 is any Lua value (`list:value(row)`). `list.selected` is the first selected row
 or `nil`; setting it to `nil` selects none. A list's `text(row)` is a method.
 
+## Custom widgets
+
+`parent:widget{x, y, w, h, focusable, on<message>...}` makes a widget you draw and
+handle yourself. A handler returns `true` when it handled the message; any other
+result runs the default (keys, the wheel and context menus go to the parent).
+`onpaint` always counts as handled, and nothing is drawn under it.
+
+| Handler | Arguments |
+|---|---|
+| `onpaint(w, r)` | `r = {x, y, w, h}`: the area to repaint |
+| `onmousedown`, `onmouseup`, `onmousemove`, `onwheel (w, m)` | `m = {x, y, button, buttons, mods, inside (up), double (down), wheel}` |
+| `onkeydown`, `onkeyup`, `onchar (w, k)` | `k = {hid, key, char, mods}`; `key` is lowercase (`"left"`, `"enter"`, `"f5"`, `"a"`) |
+| `onenter`, `onleave`, `onfocusin`, `onfocusout`, `ontheme` | `(w)` |
+| `onresize(w, width, height)`, `onenable(w, bool)` | |
+
+`button` is `"left"`, `"right"` or `"middle"`; `buttons` and `mods` are tables of
+booleans (`left`, `right`, `middle`; `shift`, `ctrl`, `alt`, `super`). Extra:
+`w:capture()` sends the mouse to the widget until every button is up, and
+`w.font_height`. Library widgets take no low-level handlers.
+
+Drawing methods work on any widget, only inside `onpaint` (elsewhere they raise).
+A color is a palette index 0-15 or a role name as in `ui.color`:
+`draw_rect(x, y, w, h, color [, fill])`, `draw_line(x1, y1, x2, y2, color)`,
+`draw_circle(cx, cy, r, color [, fill])`, `draw_text(x, y, s, fg [, bg])`,
+`draw_bevel(x, y, w, h [, sunken])`, `draw_focus(x, y, w, h)`,
+`clip(x, y, w, h)`, `draw_image(x, y, image)`; `text_width(s)` works anywhere.
+
+## Images
+
+`ui.image{file = path}` or `ui.image{data = string}` loads an FVB image onto the
+card: an object with `w`, `h`, `slot` and `free()`. A string that is not an FVB
+image raises. The module keeps the bytes and uploads them again by itself when the
+card loses its images (kshell). An image nobody holds is freed by the garbage
+collector; `free()` of an image an image widget shows raises.
+
+`parent:image{x, y, w, h, image = img, frame = true}` shows one (`image` is
+readable and writable; `nil` empties it).
+
 ## Menus
 
 ```lua fragment

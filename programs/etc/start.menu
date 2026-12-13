@@ -20,3 +20,4 @@ Settings = /sys/settings
 [Demos]
 WM demo = /sys/tests/wmdemo
 Widgets demo = /sys/tests/uidemo
+Lua widgets demo = /sys/lua /sys/tests/uidemo.lua

@@ -970,11 +970,14 @@ CONSTRUCTOR(c_list, kind_list)
 CONSTRUCTOR(c_dropdown, kind_dropdown)
 CONSTRUCTOR(c_group, kind_group)
 CONSTRUCTOR(c_progress, kind_progress)
+CONSTRUCTOR(c_widget, lui_kind_custom)
+CONSTRUCTOR(c_image, lui_kind_image)
 
 static const lui_meth container_meths[] = {
     { "label", c_label }, { "button", c_button }, { "check", c_check }, { "radio", c_radio },
     { "field", c_field }, { "area", c_area }, { "scroll", c_scroll }, { "list", c_list },
     { "dropdown", c_dropdown }, { "group", c_group }, { "progress", c_progress },
+    { "widget", c_widget }, { "image", c_image },
     { NULL, NULL },
 };
 

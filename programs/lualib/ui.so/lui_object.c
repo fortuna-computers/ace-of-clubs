@@ -128,6 +128,10 @@ static void destroyed_cb(ui_widget *w, int event, void *arg, void *user)
     o->w = NULL;
     o->state = LUI_DYING;   // ondestroy sees a dead widget whose data is still there
     lua_getiuservalue(L, self, 1);
+    lua_getfield(L, -1, "_image");
+    if (!lua_isnil(L, -1))
+        lui_image_unshow(L, lua_gettop(L));
+    lua_pop(L, 1);
     lua_rawgeti(L, -1, UI_DESTROYED);
     if (!lua_isnil(L, -1)) {
         lua_pushvalue(L, self);
@@ -155,6 +159,8 @@ void lui_wrap(lua_State *L, ui_widget *w, const lui_kind *k)
     lua_rawsetp(L, -2, w);
     lua_pop(L, 1);
     ui_on(w, UI_DESTROYED, destroyed_cb, NULL);
+    if (k->top)
+        ui_on(w, UI_LOST, lui_cb, NULL);
 }
 
 void lui_push(lua_State *L, ui_widget *w)
@@ -188,9 +194,10 @@ void lui_set_handler(lua_State *L, int self, int event, int vidx)
     lua_pushvalue(L, vidx);
     lua_rawseti(L, -2, event);
     lua_pop(L, 1);
-    if (event == UI_DESTROYED)   // the binding's own callback is always set
+    if (event == UI_DESTROYED || event >= LUI_MSG_BASE)   // not library events
         return;
-    ui_on(o->w, event, lua_isnil(L, vidx) ? NULL : lui_cb, NULL);
+    // UI_LOST keeps the binding's callback: it uploads the images again.
+    ui_on(o->w, event, lua_isnil(L, vidx) && event != UI_LOST ? NULL : lui_cb, NULL);
 }
 
 // The Lua id of the picked menu item: the window's bar ids are 1.., a popup's 1000..
@@ -255,6 +262,8 @@ void lui_cb(ui_widget *w, int event, void *arg, void *user)
     int self = lua_gettop(L);
     lua_getiuservalue(L, self, 1);
     int uv = lua_gettop(L);
+    if (event == UI_LOST)
+        lui_images_lost(L);
     if (event == UI_DIALOG_DONE)
         lui_dialog_record(L, w, uv, *(int *)arg);
     lua_rawgeti(L, uv, event);
@@ -371,6 +380,12 @@ static int obj_index(lua_State *L)
                 lua_rawgeti(L, -1, h->event);
                 return 1;
             }
+        }
+    }
+    for (const lui_meth *m = lui_draw_meths; m->name != NULL; m++) {
+        if (strcmp(m->name, key) == 0) {
+            lua_pushcfunction(L, m->fn);
+            return 1;
         }
     }
     return luaL_error(L, "ui: no property '%s' in %s", key, o->kind->name);

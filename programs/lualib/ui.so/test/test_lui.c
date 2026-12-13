@@ -4,6 +4,8 @@
 // the global table `fake`. `require 'ui'` finds luaopen_ui directly.
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
 
 #include "lauxlib.h"
 #include "lua.h"
@@ -12,6 +14,53 @@
 #include "fake_backend.h"
 
 int luaopen_ui(lua_State *L);
+
+// The image slots of the WM client (not linked in these tests): stubs that log.
+static char image_log[4096];
+static bool slot_used[64];
+
+static void image_note(const char *fmt, int a)
+{
+    size_t n = strlen(image_log);
+    snprintf(image_log + n, sizeof image_log - n, fmt, a);
+}
+
+int wm_image_alloc(void)
+{
+    for (int i = 0; i < 64; i++) {
+        if (!slot_used[i]) {
+            slot_used[i] = true;
+            image_note("alloc %d\n", i);
+            return i;
+        }
+    }
+    return -1;
+}
+
+int wm_image_free(int slot)
+{
+    slot_used[slot] = false;
+    image_note("free %d\n", slot);
+    return 0;
+}
+
+int wm_upload(int slot, const void *file, size_t n)
+{
+    (void)file;
+    char line[48];
+    snprintf(line, sizeof line, "upload %d %zu\n", slot, n);
+    strncat(image_log, line, sizeof image_log - strlen(image_log) - 1);
+    return 0;
+}
+
+static int f_images(lua_State *L)
+{
+    bool clear = lua_toboolean(L, 1);
+    lua_pushstring(L, image_log);
+    if (clear)
+        image_log[0] = '\0';
+    return 1;
+}
 
 static int f_reset(lua_State *L)
 {
@@ -133,7 +182,7 @@ static int f_fail_next_event(lua_State *L)
 static const luaL_Reg fake_functions[] = {
     { "reset", f_reset }, { "log", f_log }, { "clear", f_clear }, { "count", f_count },
     { "press", f_press }, { "press_double", f_press_double }, { "move", f_move },
-    { "key", f_key }, { "menu", f_menu }, { "popup_done", f_popup_done }, { "focus", f_focus }, { "wm", f_wm }, { "geometry", f_geometry }, { "advance", f_advance },
+    { "key", f_key }, { "images", f_images }, { "menu", f_menu }, { "popup_done", f_popup_done }, { "focus", f_focus }, { "wm", f_wm }, { "geometry", f_geometry }, { "advance", f_advance },
     { "clip", f_clip }, { "clip_put", f_clip_put }, { "fail_next_event", f_fail_next_event },
     { NULL, NULL },
 };

@@ -5,6 +5,8 @@
 //   lui_kinds.c   the kinds' property and method tables (data)
 //   lui_menu.c    Lua menu tables <-> wm_menu_item arrays, key strings
 //   lui_dialog.c  dialogs, message box, input box
+//   lui_custom.c  widgets written in Lua (message handlers), the drawing methods
+//   lui_image.c   card images (objects that upload themselves again) and the image widget
 #pragma once
 
 #include <stdbool.h>
@@ -15,6 +17,7 @@
 #include "ui.h"
 
 #define LUI_META "ace.ui.widget"
+#define LUI_MSG_BASE 1000        // handler keys of a custom widget's messages: LUI_MSG_BASE + UI_MSG_*
 #define LUI_POPUP_ID_BASE 1000   // C menu ids: 1.. the window's bar, 1000.. a popup menu
 
 typedef struct lui_kind lui_kind;
@@ -56,6 +59,8 @@ struct lui_kind {
     bool top;                                            // a window: no x, y; w and h required
 };
 
+extern const lui_kind lui_kind_custom, lui_kind_image;
+extern const lui_meth lui_draw_meths[];                  // on every widget, found after the kind's own
 extern const lui_kind lui_kind_common, lui_kind_container, lui_kind_widget, lui_kind_window,
     lui_kind_dialog;
 
@@ -65,9 +70,15 @@ void lui_enter(lua_State *L);
 void lui_ensure_init(lua_State *L, const char *what);
 void lui_raise_pending(lua_State *L);                    // re-raise a handler's error, if any
 int lui_traceback(lua_State *L);
+int lui_role(const char *name);                          // a theme role by name, -1 unknown
+bool lui_pcall_result(lua_State *L, int nargs);          // fn and args on the stack; true if it returned true
 void lui_pcall_handler(lua_State *L, int nargs);         // fn and args on the stack; keeps errors
 void lui_fail(lua_State *L, const char *what);           // raises "ui: what: <errno text>"
-void lui_open_dialogs(lua_State *L);                     // adds ui.dialog & co to the table on top
+void lui_open_dialogs(lua_State *L);
+void lui_open_images(lua_State *L);                      // ui.image
+void lui_images_lost(lua_State *L);                      // the card lost its images: upload them again
+void lui_image_unshow(lua_State *L, int idx);            // a widget stopped showing the image at idx
+int lui_color_arg(lua_State *L, int idx);                // a palette index or a role name -> palette index                     // adds ui.dialog & co to the table on top
 void lui_dialog_record(lua_State *L, ui_widget *w, int uv, int result);   // UI_DIALOG_DONE, before the handler
 int lui_dialog_args(lua_State *L, int uv, int result);   // pushes the handler's arguments after the dialog
 int lui_push_result(lua_State *L, int result);           // 1 or 2 values: the result, or nil and why

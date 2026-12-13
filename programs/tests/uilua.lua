@@ -62,6 +62,23 @@ if connected then
   lbl:popup_menu(0, 0, { { "Copy", id = "copy" }, { "Paste", id = "paste" } })
   pump(200)
 
+  -- A custom widget painted, and an image from data shown in an image widget.
+  local painted = 0
+  local canvas = win:widget{ x = 200, y = 5, w = 60, h = 40, onpaint = function(w)
+    painted = painted + 1
+    w:draw_rect(0, 0, 60, 40, "field", true)
+    w:draw_line(0, 0, 59, 39, "text")
+    w:draw_circle(30, 20, 8, 3)
+    w:draw_text(2, 2, "lua", "text")
+    w:draw_bevel(0, 0, 60, 40, true)
+  end }
+  local fvb = "FB\1\8\0\8\0\255\0" .. string.rep("\17", 4 * 8)
+  local img = ui.image{ data = fvb }
+  local picture = win:image{ x = 200, y = 50, w = 20, h = 20, image = img, frame = true }
+  check(img.w == 8 and img.h == 8 and picture.image == img, "image")
+  pump(300)
+  check(painted > 0, "custom widget painted")
+
   local fired = 0
   ui.timer(50, function() fired = fired + 1 end)
   local rep = ui.timer(30, function() fired = fired + 10 end, true)
@@ -86,6 +103,8 @@ if connected then
   check(not win.alive, "ui.run ended with the last window")
   ui.exit()
 end
+-- The WM's log shows nothing refused.
+check(not log_has("out of sync") and not log_has("refused"), "the WM refused nothing")
 
 if wm then posix.kill(wm); posix.wait(wm) end
 log:close()

@@ -18,7 +18,7 @@ session needs.
 - Board battery (last full runs, 2026-12-07, with the echo-checked runner): 618-621 passed, 1-4 failed, 2-7 skipped; the failures are unrelated flakes (see below).
 
 ## Next
-- Roadmap: `TASKS.md`. Open: 1.5, 1.7 (milestone 1); 3.5, 3.6, 3.10, 3.13 (shell); the rest of 9.2; 9.3c; 9.4-9.12; 5.2 waits for 9.0/11; 8.12 (SSH); 10.2, 11, 14. Milestone 4 done (ABI v1 in `modules/kernel/syscalls.md`, still a draft: OPEN_QUESTIONS "ABI v1 freeze").
+- Roadmap: `TASKS.md`. Open: 1.5, 1.7 (milestone 1); bugs 16.3, 16.4 (flaky tests); 3.5, 3.6, 3.10, 3.13 (shell); the rest of 9.2; 9.3c; 9.4-9.12; 5.2 waits for 9.0/11; 8.12 (SSH); 10.2, 11, 14. Milestone 4 done (ABI v1 in `modules/kernel/syscalls.md`, still a draft: OPEN_QUESTIONS "ABI v1 freeze").
 - Andre's call on hardware: the UART garbling below. Cheapest test: unplug the graphics card's TX from GPIO44 and rerun the battery.
 - Checks for Andre to do by hand, and what the battery leaves out: `.claude/COVERAGE.md`, "Checks by hand".
 
@@ -26,6 +26,7 @@ session needs.
 - **Card stops sending window events** (~1 run in 4) after a window moved to exactly x = screen width (the WM now moves minimized windows further right); not looked into on the card's side: worth a card bug report. Title-bar double-click to maximize: task 9.2.15b, after the card change.
 - **UART input garbling** (OPEN_QUESTIONS "UART garbling and the shared GPIO44"): bytes reach the board with bits flipped (0 of 100 typed lines garbled with Wi-Fi off, 20-63 of 100 with it on); long gap-free bursts slip after ~130-250 bytes. Likely cause: two transmitters on GPIO44 (the CH343 bridge and the graphics card's TX), pushed over by supply noise; hardware fix is Andre's call. The runner works around it (echo-check and retype); kshell over the UART with Wi-Fi on stays unusable (the kshell test runs with Wi-Fi off). `i2c scan` phantom devices at 0x32/0x34 look like the same noise.
 - `wifi.t` race (1 in 4 runs): after `wifi off`, `wifi` showed "connected" with 0.0.0.0, then scan/connect failed ("Network interface is not configured"). A `net_wifi` state bug, not investigated.
+- WM startup glitch (task 16.4): `wm.t` failed once right after boot, the info query got a garbled answer ("event stream out of step") and the WM quit; the 12.3b `gfx.c` reader change may make it likelier. Not yet looked into.
 - `wm.t` minimize flake (wmtest's minimize check, `wm.t` ~line 777): failed in 2 of the last ~6 board runs, passed alone on rerun; 9.1.3's code, not investigated.
 - `i2c.t:8` flake (2 of 4 full runs, 2026-12-07): `i2c scan | grep -x 68` printed no line, though the DS1307 was found at boot; the next line (EPERM, as designed) passed. Not investigated; suspect bus noise (see the UART garbling note).
 - `test_terminal.py: test_ctrl_c_stops_a_program_with_busy_threads` flake (1 of 4 full runs, 2026-12-07): no prompt within 6 s after Ctrl-C during `threadtest busy 3` (the test asserts < 4 s; forced stop is at 2 s, DECISIONS 2026-12-06 threads). Not investigated.

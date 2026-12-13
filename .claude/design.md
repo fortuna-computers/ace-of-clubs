@@ -52,6 +52,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Wi-Fi config app](modules/apps/wificonf.md) | `programs/wificonf/`: window version of `wifi`, opened from the WM's Wi-Fi drop-down. |
 | [Settings app](modules/apps/settings.md) | `programs/settings/`: pages for the system's settings (background, appearance, date & time, system), in the Start menu. |
 | [Notepad](modules/apps/notepad.md) | `programs/notepad/`: plain-text editor after Windows Notepad, in the Start menu (9.4d). |
+| [Hex editor](modules/apps/hexedit.md) | `programs/hexedit/` and the `ui_hex` widget: GUI hex editor, opened by the file manager for binary files (9.16). |
 | [File manager](modules/apps/files.md) | `programs/files/`: two-pane file manager (folder tree + list), copy/move/drag, in the Start menu (9.9). |
 | [libvterm](modules/apps/vterm.md) | `sdk/vterm/`: VT220/xterm parser and screen model, vendored unchanged. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |

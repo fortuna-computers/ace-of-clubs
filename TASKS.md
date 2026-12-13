@@ -87,7 +87,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.13 Virtual desktops in the WM. |  |  |
 | 9.15 Andre: redraw the UI. |  |  |
 | 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (`game-core.md`), b tutorial, c full-screen smoke test, d WM full-screen handover, e full-screen backend + Ctrl+Enter, f card features (window back buffer, frame-shown event, windowed scroll; waits for the card), g Lua binding `game.so` + `/sys/game` runner. | a | a: M |
-| 9.16 Hex editor `hexedit`: opens binary files from the file manager (9.9). |  |  |
+| 9.16 Hex editor `hexedit`, opens binary files from the file manager (9.9) (`modules/apps/hexedit.md`): a1 widget `ui_hex`, view (`hex-view.md`), a2 its editing, needs 9.4d1 (`hex-edit.md`), b the program, needs 9.2.21 (`hexedit-app.md`). Order: a1 → a2 → b. | ✅ | a1: M, a2: M, b: M |
 
 ### 10. I2C API (anytime after 2)
 

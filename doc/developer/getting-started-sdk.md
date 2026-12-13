@@ -128,12 +128,21 @@ when the system's reserve would be touched. Release both with `free()`.
 
 Time is local time (no time zones). See [the time example](examples/ex-time.md).
 
+## Lua C modules
+
+A module is built the same way, with `$(ACE_LINK_LUA_MODULE)` (make; the
+target names the file, `build/hellomod.so`) or `ace_lua_module(hellomod SOURCES
+hellomod.c)` (CMake; target `ace_hellomod.so`), with the same options but no
+stack size. It gets Lua 5.5's headers (`sdk/lua/`), exports only its
+`luaopen_*` functions, and may call Lua's C API besides the system's calls.
+Copy it to `/sd/lib/lua/` on the card, then `require "hellomod"` in `lua`. The
+kernel's `dlopen` gives each `lua` process its own copy, linked to that
+process's Lua. A sample is `sdk/example/hellomod.c`. See also
+[Lua modules](lua/README.md).
+
 ## Other libraries
 
-- Programs that draw on the graphics card or open windows use the libraries in
-  `sdk/`: see [GUI development](gui/README.md) and the
-  [graphics card header](ace/README.md).
-- Lua C modules are built with `$(ACE_LINK_LUA_MODULE)` or `ace_lua_module()`;
-  see [Lua modules](lua/README.md).
-- libvterm (a terminal emulator library) is in `sdk/vterm/`: see
-  [GUI development](gui/README.md).
+- Programs that draw on the graphics card use `<fortuna_client.h>`: see
+  [ace/gpu.h](ace/ace-gpu.md).
+- Programs with windows and widgets, and libvterm (a terminal emulator
+  library): see [GUI development](gui/README.md).

@@ -129,7 +129,14 @@ HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
 # libvterm (sdk/vterm/, upstream unchanged) warns under -Wall -Wextra; its sources get no warnings.
 VTERM_HOST_CFLAGS = -std=c99 -g -w -I ../sdk/vterm/include
 
-test:
+# The vendored Lua as a host library, for the Lua binding's tests (without lua.c).
+LUA_HOST_SRC = $(filter-out ../programs/lua/lua.c,$(wildcard ../programs/lua/*.c))
+$(HOST_BUILD)/liblua.a: $(LUA_HOST_SRC)
+	mkdir -p $(HOST_BUILD)/lua
+	for f in $(LUA_HOST_SRC); do cc -O1 -w -std=gnu11 -DLUA_USE_LINUX -c -o $(HOST_BUILD)/lua/$$(basename $$f .c).o $$f || exit 1; done
+	ar rcs $@ $(HOST_BUILD)/lua/*.o
+
+test: $(HOST_BUILD)/liblua.a
 	mkdir -p $(HOST_BUILD)
 	cc $(HOST_CFLAGS) -I . -I drivers/tty -o $(HOST_BUILD)/test_tty \
 	    drivers/tty/test/test_tty.c drivers/tty/tty_escape.c drivers/tty/tty_ldisc.c drivers/tty/tty_queue.c drivers/tty/tty_report.c \
@@ -287,6 +294,11 @@ test:
 	        -Wl,--wrap=poll -o $(HOST_BUILD)/$$t ../sdk/ui/test/$$t.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
 	        ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c && $(HOST_BUILD)/$$t || exit 1; \
 	done
+	cc $(HOST_CFLAGS) -std=gnu2x -D_DEFAULT_SOURCE -I ../programs/lualib/ui.so -I ../sdk/lua -I ../sdk/ui -I ../sdk/ui/test \
+	    -I ../sdk/wm -I ../sdk/fortuna_client -Wl,--wrap=poll -o $(HOST_BUILD)/test_lui \
+	    ../programs/lualib/ui.so/test/test_lui.c $(wildcard ../programs/lualib/ui.so/lui*.c) ../sdk/ui/test/fake_backend.c \
+	    $(UI_HOST_SRC) ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c $(HOST_BUILD)/liblua.a -lm -ldl
+	$(HOST_BUILD)/test_lui $(wildcard ../programs/lualib/ui.so/test/*.lua)
 	mkdir -p $(HOST_BUILD)/vterm
 	for f in $(wildcard ../sdk/vterm/src/*.c); do \
 	    cc $(VTERM_HOST_CFLAGS) -c -o $(HOST_BUILD)/vterm/$$(basename $$f .c).o $$f || exit 1; \

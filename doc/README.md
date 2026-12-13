@@ -37,7 +37,7 @@ built). Every page:
   - [Ace of Clubs headers](developer/ace/README.md)
     - [ace.h](developer/ace/ace.md), [ace/config.h](developer/ace/ace-config.md), [ace/fs.h](developer/ace/ace-fs.md), [ace/gpu.h](developer/ace/ace-gpu.md), [ace/i2c.h](developer/ace/ace-i2c.md), [ace/ntp.h](developer/ace/ace-ntp.md), [ace/path.h](developer/ace/ace-path.md), [ace/proc.h](developer/ace/ace-proc.md), [ace/sd.h](developer/ace/ace-sd.md), [ace/tls.h](developer/ace/ace-tls.md), [ace/tty.h](developer/ace/ace-tty.md), [ace/utf8.h](developer/ace/ace-utf8.md), [ace/wifi.h](developer/ace/ace-wifi.md)
   - [Lua modules](developer/lua/README.md)
-    - [`posix`](developer/lua/lua-posix.md), [`ace`](developer/lua/lua-ace.md), [`socket`](developer/lua/lua-socket.md), [`ssl`](developer/lua/lua-ssl.md)
+    - [`posix`](developer/lua/lua-posix.md), [`ace`](developer/lua/lua-ace.md), [`socket`](developer/lua/lua-socket.md), [`ssl`](developer/lua/lua-ssl.md), [`ui`](developer/lua/lua-ui.md)
   - [GUI development](developer/gui/README.md)
     - [Overview](developer/gui/gui-overview.md)
     - [wm_client.h](developer/gui/wm-client.md)

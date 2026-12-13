@@ -10,6 +10,7 @@ for modules. All modules are in `/sys/lualib/`.
   settings, Wi-Fi and NTP.
 - [`socket`](lua-socket.md): LuaSocket, for networking.
 - [`ssl`](lua-ssl.md): TLS and HTTPS.
+- [`ui`](lua-ui.md): windows and widgets (the widget library).
 
 Your own C modules are built with `$(ACE_LINK_LUA_MODULE)` (make) or
 `ace_lua_module()` (CMake): see [Getting started with the SDK](../getting-started-sdk.md).

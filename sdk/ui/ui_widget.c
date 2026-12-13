@@ -226,6 +226,16 @@ static void free_tree(ui_widget *w)
         free_tree(c);
     }
     ui__send(w, UI_MSG_DESTROY, NULL);
+    // UI_DESTROYED: ui_emit refuses a dying widget, so look the callback up here.
+    for (int i = 0; i < w->nhandlers; i++) {
+        if (w->handlers[i].event == UI_DESTROYED) {
+            ui_handler h = w->handlers[i];
+            ui_g.depth++;
+            h.cb(w, UI_DESTROYED, NULL, h.user);
+            ui_g.depth--;
+            break;
+        }
+    }
     if (ui_g.hover == w)
         ui_g.hover = NULL;
     free(w->handlers);

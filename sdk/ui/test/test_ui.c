@@ -815,9 +815,64 @@ static void test_errors(void)
     err_release();
 }
 
+// UI_DESTROYED: after the proc's DESTROY, children first; also from a close
+// box, ui_exit and a destroy inside a callback (which waits for the dispatch).
+static void on_destroyed(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    assert(event == UI_DESTROYED && arg == NULL);
+    note("%s DESTROYED", (const char *)user);
+}
+
+static void destroy_b_in_timer(int id, void *user)
+{
+    (void)id;
+    assert(ui_widget_destroy(user) == 0);
+    note("timer end");
+}
+
+static void test_destroyed_event(void)
+{
+    start();
+    ui_window *win = ui_window_new("D", 200, 100, 0);
+    ui_widget *a = probe_new(win, "a", 10, 10, 50, 50, 0);
+    ui_widget *a1 = probe_new(a, "a1", 5, 5, 10, 10, 0);
+    ui_widget *b = probe_new(win, "b", 70, 10, 50, 50, 0);
+    assert(ui_on(a, UI_DESTROYED, on_destroyed, "a") == 0);
+    assert(ui_on(a1, UI_DESTROYED, on_destroyed, "a1") == 0);
+    assert(ui_on(b, UI_DESTROYED, on_destroyed, "b") == 0);
+    assert(ui_on(win, UI_DESTROYED, on_destroyed, "win") == 0);
+
+    msgs_clear();
+    assert(ui_widget_destroy(a) == 0);
+    assert(strcmp(msgs, "a1 DESTROY;a1 DESTROYED;a DESTROY;a DESTROYED;") == 0);
+
+    // Inside a callback: the event comes after the dispatch.
+    msgs_clear();
+    assert(ui_timer(1, false, destroy_b_in_timer, b) >= 0);
+    fake_advance(5);
+    assert(ui_dispatch() == 0);
+    assert(strcmp(msgs, "timer end;b DESTROY;b DESTROYED;") == 0);
+
+    // The close box with no UI_CLOSE callback.
+    msgs_clear();
+    fake_wm(WM_EV_CLOSE_REQUESTED, 1);
+    assert(ui_dispatch() == 0 && seen("win DESTROYED"));
+
+    // ui_exit destroys what is left.
+    ui_window *w2 = ui_window_new("E", 100, 50, 0);
+    ui_widget *c = probe_new(w2, "c", 0, 0, 10, 10, 0);
+    assert(ui_on(c, UI_DESTROYED, on_destroyed, "c") == 0);
+    assert(ui_on(w2, UI_DESTROYED, on_destroyed, "w2") == 0);
+    msgs_clear();
+    finish();
+    assert(seen("c DESTROY;c DESTROYED;") && seen("w2 DESTROYED"));
+}
+
 int main(void)
 {
     test_tree();
+    test_destroyed_event();
     test_deferred_destroy();
     test_callbacks();
     test_paint();

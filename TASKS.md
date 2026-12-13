@@ -52,7 +52,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort |
 |---|:-:|---|
 | 9.2 Widget library. |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (`ui-lua.md`), b custom widgets (`ui-lua-custom.md`). | ✅ | a: L, b: M |
+| &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (`ui-lua-custom.md`). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (`ui-double-click.md`), b title bar maximize (`wm-title-double-click.md`). | ✅ | a: S, b: S |
 | &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (`ui-lua-watch.md`). | ✅ | S |
 | &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (`tree-store.md`), b widget (`tree-view.md`), c lines and icons (`tree-lines.md`). | ✅ | a: M, b: L, c: S |

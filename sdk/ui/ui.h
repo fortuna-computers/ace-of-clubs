@@ -215,6 +215,8 @@ enum {
     UI_MENU_CLOSED,   // any widget: its popup menu closed, after its UI_MENU if picked (arg NULL)
     UI_CONTEXT,       // any widget: its context menu is asked for (arg: ui_context *)
     UI_DIALOG_DONE,   // dialog: it ended (arg: int *, the result; -1 when aborted, errno set)
+    UI_DESTROYED,     // any widget: about to be freed (arg NULL); children first, after the proc's
+                      // UI_MSG_DESTROY; w may only be identified, no calls on it
     UI_EVENT_WIDGET = 100,
     UI_CLICKED = UI_EVENT_WIDGET,   // button: pressed and released over it (arg NULL)
     UI_CHANGED,       // a widget's state or contents changed by the user

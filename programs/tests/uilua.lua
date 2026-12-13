@@ -1,0 +1,94 @@
+-- uilua.lua: the Lua binding of the widget library (task 9.2.14a) against the real
+-- window manager: it starts /sys/wm itself. Needs the graphics card.
+-- Run: lua /sys/tests/uilua.lua      Prints failures and a summary.
+local passed, failed = 0, 0
+local function check(ok, what)
+  if ok then passed = passed + 1
+  else failed = failed + 1; print("FAIL: " .. what) end
+end
+
+local posix = require "posix"
+local log = posix.open("uilua.log", "w")
+local wm = posix.spawn({ "/sys/wm" }, { stdout = log, stderr = log })
+check(wm ~= nil, "start the window manager")
+
+local ok, ui = pcall(require, "ui")
+check(ok, "require 'ui': " .. tostring(ui))
+if not ok then os.exit(1) end
+
+-- ui.init succeeds once the WM runs.
+local function log_has(text)
+  local f = io.open("uilua.log")
+  if not f then return false end
+  local all = f:read("a")
+  f:close()
+  return all:find(text, 1, true) ~= nil
+end
+local up = false
+for _ = 1, 100 do
+  if log_has("wm: running") then up = true; break end
+  posix.sleep(0.1)
+end
+check(up, "the window manager is running")
+local connected = up and pcall(ui.init)
+check(connected, "ui.init")
+
+local function pump(ms)
+  for _ = 1, ms // 10 do ui.dispatch(); posix.sleep(0.01) end   -- not os.clock: it counts CPU time
+end
+
+if connected then
+  local win = ui.window{ title = "uilua", w = 300, h = 200, resizable = true }
+  check(win.alive and win.kind == "window", "window")
+  local clicks = 0
+  win:label{ x = 5, y = 5, text = "label", align = "center", w = 60, h = 14 }
+  win:button{ x = 5, y = 25, w = 60, h = 20, text = "btn", onclick = function() clicks = clicks + 1 end }
+  win:check{ x = 5, y = 50, text = "check", checked = true }
+  win:radio{ x = 5, y = 70, text = "radio", selected = true }
+  local fld = win:field{ x = 5, y = 90, w = 100, text = "field" }
+  win:area{ x = 5, y = 115, w = 100, h = 40, text = "area" }
+  win:scroll{ x = 130, y = 5, h = 80, max = 50, page = 5, value = 3 }
+  local list = win:list{ x = 150, y = 5, w = 80, h = 60, items = { "a", "b", "c" }, selected = 2 }
+  win:dropdown{ x = 150, y = 70, w = 80, items = { "x", "y" }, selected = 1 }
+  win:group{ x = 150, y = 95, w = 100, h = 40, text = "group" }
+  win:progress{ x = 5, y = 165, w = 100, h = 12, value = 40, show_text = true }
+  check(list.selected == 2 and list:text(2) == "b" and fld.text == "field", "widget state")
+  pump(300)
+
+  win.menu = { { "File", { "Open", id = "open", key = "Ctrl+O" }, "-", { "Quit", id = "quit" } } }
+  check(win.menu ~= nil, "menu bar")
+  pump(200)
+  local lbl = win:label{ x = 200, y = 150, text = "ctx", w = 40, h = 14 }
+  lbl:popup_menu(0, 0, { { "Copy", id = "copy" }, { "Paste", id = "paste" } })
+  pump(200)
+
+  local fired = 0
+  ui.timer(50, function() fired = fired + 1 end)
+  local rep = ui.timer(30, function() fired = fired + 10 end, true)
+  pump(400)
+  rep:cancel()
+  check(fired >= 11, "timers: " .. fired)
+
+  ui.set_clipboard("uilua ✓")
+  check(ui.clipboard() == "uilua ✓", "clipboard round trip")
+  check(ui.color("face") >= 0, "theme color")
+
+  local result
+  local dlg = ui.dialog{ owner = win, title = "dlg", w = 120, h = 60 }
+  ui.timer(200, function() dlg:close("ok") end)
+  result = dlg:run()
+  check(result == "ok", "dialog ended by a timer: " .. tostring(result))
+  check(not dlg.alive, "dialog destroyed")
+
+  -- ui.run ends with the last window.
+  ui.timer(100, function() if win.alive then win:destroy() end end)
+  ui.run()
+  check(not win.alive, "ui.run ended with the last window")
+  ui.exit()
+end
+
+if wm then posix.kill(wm); posix.wait(wm) end
+log:close()
+check(connected, "done")
+print(string.format("uilua: %d passed, %d failed", passed, failed))
+if failed > 0 then os.exit(1) else os.remove("uilua.log") end

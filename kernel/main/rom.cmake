@@ -59,6 +59,8 @@ set(program_sources_uitest ${ACE_UI})
 set(program_sources_uidemo ${ACE_UI})
 set(program_sources_wificonf ${ACE_UI})
 set(program_sources_settings ${ACE_UI})
+# The Lua binding of the widget library (programs/lualib/ui.so) links it too.
+set(program_sources_ui.so ${ACE_UI})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
 set(program_sources_vtdump ${ACE_VTERM})
 # The terminal links the terminal widget (libvterm, and the widget library).
@@ -89,7 +91,8 @@ function(rom_program name out_var)
     endif()
     get_filename_component(base "${name}" NAME)
     if(base MATCHES "^(.+)\\.so$")
-        ace_lua_module(${CMAKE_MATCH_1} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES ${sources}
+        ace_lua_module(${CMAKE_MATCH_1} NO_TARGET OUTPUT_DIR "${program_dir}"
+                       SOURCES ${sources} ${program_sources_${base}}
                        CFLAGS ${program_cflags} DEPENDS ${headers} ${program_sdk_headers})
         set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)
         return()

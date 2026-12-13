@@ -7,7 +7,6 @@ Keep rows short (one or two lines: what, plan file, dependency). History, settle
 
 Suggested path: `1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9`. 10 and 11 fit anywhere (11 waits for the audio kit); 13 follows 3.
 kshell is frozen (DECISIONS 2026-12-05): bug fixes and only the small hooks other tasks need; anything that would grow it goes to the shell (3).
-Track B (hardware) runs in parallel.
 Decisions that need a full interview when reached: **9.0.3** (GUI IPC; interviewed and planned 2026-12-07).
 
 # Part 1: Open tasks
@@ -20,7 +19,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort |
 |---|:-:|---|
-| 1.5 Possible: Espressif QEMU to run the firmware without the board. |  |  |
 | 1.6 exFAT: read cards of 64 GB and up (`FF_FS_EXFAT`). |  |  |
 | 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. |  |  |
 
@@ -28,16 +26,9 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort |
 |---|:-:|---|
-| 3.5 Small binutils: `readelf`, `nm`, `size`, `strings`. |  |  |
 | 3.10 Shell message of the day and a `help` command. |  |  |
 | 3.11 Terminal scrollback with Shift+PageUp/PageDown. |  |  |
 | 3.12 Mouse reports reaching terminal programs through our TTY. |  |  |
-
-### 3.6 kshell back to a monitor
-
-| Task | Planned | Effort |
-|---|:-:|---|
-| 3.6 Move kshell's file commands to coreutils. |  |  |
 
 ### 5. Lua C modules → needs 4
 
@@ -54,9 +45,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 8.12 SSH client: a crypto (`ssh-crypto.md`), b protocol (`ssh-proto.md`), c program (`ssh-client.md`). | ✅ | a: M, b: L, c: M |
 | **Maybe, later** | | |
 | 8.6 Telnet server or file transfer over HTTP. |  |  |
-| 8.7 SSH server. |  |  |
-| 8.15 Resolver config file (DNS servers, static hosts). |  |  |
-| 8.16 `traceroute`, on raw sockets. |  |  |
 
 ### 9. GUI → needs 9.0
 
@@ -80,11 +68,9 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4c Calculator, Standard and Programmer: a engine (`calc-engine.md`), b UI (`calc-ui.md`). | ✅ | a: M, b: M |
 | &nbsp;&nbsp;&nbsp;9.4d Notepad: a text area with open and save. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4e Simple games: Solitaire, Flappy Bird. |  |  |
-| &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance (`settings-appearance.md`), b system (`settings-system.md`), c input. | ✅ | a: L, b: M |
+| &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance (`settings-appearance.md`), b system (`settings-system.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.4g Decide the Settings app's memory overview (PLAN session). |  |  |
-| 9.5 Programming IDE, Lua first, C later. |  |  |
-| 9.7 Desktop settings: background color and image. |  |  |
-| 9.8 Text editor app on the code editor widget. |  |  |
+| 9.5 Programming IDE, Lua first, C later; includes the text editor app on the code editor widget (was 9.8). |  |  |
 | 9.9 File manager built on the tree view. |  |  |
 | 9.10 Pixel art editor (FVB images). |  |  |
 | 9.11 Markdown viewer app. |  |  |
@@ -126,13 +112,20 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 14.7 Firmware update from SD or network. |  |  |
 | 14.8 Games and demos showing graphics + audio. |  |  |
 | 14.9 Shared libraries for programs. |  |  |
+| 14.10 Possible: Espressif QEMU to run the firmware without the board. (was 1.5) |  |  |
+| 14.11 Small binutils: `readelf`, `nm`, `size`, `strings`. (was 3.5) |  |  |
+| 14.12 SSH server. (was 8.7) |  |  |
+| 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |
+| 14.14 `traceroute`, on raw sockets. (was 8.16) |  |  |
 
-## Track B: hardware (Andre)
+
+# Documentation
+
+Human documentation (`doc/`), changed only when asked.
 
 | Task | Planned | Effort |
 |---|:-:|---|
-| B1 Freeze the pin budget. |  |  |
-| B2 Schematic → needs B1. |  |  |
+| D1 Bring `doc/` (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`, `wm.md`) up to date with the code. |  |  |
 
 # Part 2: Done
 

@@ -60,7 +60,7 @@ runs on its internal clock; its XSMT (mute) pin is tied to 3.3 V, so it is never
 muted. The amplifier's CTRL pin turns the speaker on (high) or off (low); there is
 no headphone-detect pin, so switching is manual. No Bluetooth audio: the ESP32-S3
 has only Bluetooth Low Energy, and headphones need classic Bluetooth (A2DP). The
-system has no audio driver yet; the pins below are reserved for it.
+boards are wired, but the system has no audio driver yet.
 
 **Power.** The board runs from USB 5 V. A small buck converter module makes 3.3 V
 for the peripherals that need their own.

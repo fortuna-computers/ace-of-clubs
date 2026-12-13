@@ -101,11 +101,10 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 |---|:-:|---|---|
 | 10.2 Maybe: GPIO, I2C and SPI on an expansion header. |  |  |  |
 
-### 11. Audio (when the kit arrives; design in `.claude/modules/kernel/audio.md`)
+### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 11.1 Wire the I2S audio kit and check the BEEP pull-down (Andre, by hand). |  |  |  |
 | &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. |  |  |  |
 | &nbsp;&nbsp;&nbsp;11.2b I2S driver (DMA, fixed 44.1 kHz) and speaker on/off; removes 11.2a's command. |  |  |  |
 | &nbsp;&nbsp;&nbsp;11.2c Mixer task: sums the sources, master volume, no clipping; silence when idle. |  |  |  |
@@ -304,6 +303,10 @@ What the shell (3) needs from the kernel.
 ### 10. I2C API (anytime after 2)
 
 - [x] 10.1 Shared, locked I2C bus for programs.
+
+### 11. Audio
+
+- [x] 11.1 I2S audio kit and BEEP line wired (2026-12-13). Checked in software, not by hand: 11.2a's tone proves the I2S wiring, 11.3a the BEEP line (OPEN_QUESTIONS "Audio wiring unknowns").
 
 ### 12. Project webpage
 

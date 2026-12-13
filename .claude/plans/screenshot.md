@@ -8,11 +8,28 @@ as base64, and the script saves it twice: the FVB as received (for the Help app 
 converted from it (for GitHub).
 
 ## Needs
-**12.3a, the card change** (Andre pastes the prompt into a card session; summary in
-`TASK_NOTES.md` 12.3). Don't start until the card project has it: check its
-`doc/protocol.md` for the screenshot commands and that `client/fortuna_client.h` has
-their builders and the chunk event. Then refresh the vendored client with
-`sdk/fortuna_client/update.sh`.
+12.3a is **done** on the card side (fortuna-graphics-card commit 3f23d6b, protocol
+version 4; its `doc/protocol.md` § "Screenshot (0x03 start, 0x04 next)"). Not yet tried
+on the Pico itself: Andre flashes the card's new firmware before the hand check.
+
+## The card's interface (as built)
+- `0x03` start: x, y, w, h (u16 LE); all 0 = whole screen, clipped to the screen.
+  Builder `fc_screenshot_start(buf, max, x, y, w, h)` (9 bytes). No reply.
+- `0x04` next: builder `fc_screenshot_next(buf, max)` (1 byte). Always answered by
+  exactly one event `FC_EV_SCREENSHOT` (type 10): `ev.screenshot` is
+  `FcScreenshotChunk { bool last; uint8_t length; uint8_t data[240]; }`. Every chunk but
+  the last carries 240 bytes.
+- Concatenated chunk data = a standard FVB file (9-byte header "FB", version 1, width,
+  height u16, transparent = 255, format; format 0 raw: two pixels per byte, high nibble
+  first, odd widths padded to a whole byte per row; format 1 RLE: high nibble = run
+  length - 1, low nibble = color, runs never cross a row). The card picks the format.
+- **An empty last chunk with no data before it = no screenshot** (rectangle off screen,
+  capture dropped by a mode switch, terminal mode). Use only when the info query's
+  `protocol_version >= 4`.
+- `FC_EVENT_MAX_SIZE` is now 243 (was 22); `FcEvent` and `FcParser` are ~250 bytes each.
+- References in the card repo: `fvb_decode()` in `src/images/fvb.{h,c}` (port it to
+  Python for the script), `tools/fortuna-host/skeleton.c` `step_screenshot()` (the
+  start / next loop), `fvb-convert --to-png` (decodes FVB, useful to cross-check by hand).
 
 ## Decisions
 `modules/apps/gui.md` "Screenshots (12.3)". Exact names to use here:
@@ -20,7 +37,9 @@ their builders and the chunk event. Then refresh the vendored client with
   one byte of what (0 = whole screen, 1 = focused window, frame included). The WM
   answers with `WM_SHOT_DATA` messages (the next free WM-to-client number), each carrying
   one card chunk unchanged, then a `REPLY` (0 = ok, or an errno: `ENOENT` no focused
-  window, `ENOTSUP` the card lacks the command, `EBUSY` another shot is running).
+  window, `ENOTSUP` the card's protocol version is below 4, `EBUSY` another shot is
+  running, `EIO` the card sent an empty last chunk with no data before it, i.e. no
+  picture).
   `WM_PROTO_VERSION` 7 → 8. Client side: `wm_shot(conn, what, callback, ctx)` in
   `wm_client.h`, calling `callback(ctx, bytes, len)` per chunk; returns 0 or the error.
 - Copy the pattern of `CLIP_GET` (a stream of data messages, then a REPLY) in
@@ -29,9 +48,16 @@ their builders and the chunk event. Then refresh the vendored client with
   line (standard base64, `=` padding).
 
 ## Steps
-1. **Vendored client:** run `sdk/fortuna_client/update.sh`, then build everything; fix
-   only what the new client version needs (if the card's protocol version changed,
-   update any check of it).
+1. **Vendored client:** run `sdk/fortuna_client/update.sh`, then build everything. Fix
+   only what the new client version needs. **Check the size growth**: `FcEvent` and
+   `FcParser` are ~250 bytes now. Places to check:
+   - `kernel/gfx/gfx.c`: an `FcEvent` on the stack of a kernel task, and a static
+     parser;
+   - `programs/wm/wm.c`: `FcEvent` locals in `route`/`mouse` and the event loop;
+   - `programs/wm/wm_clients.c`: `send_card`. If the WM sends whole `FcEvent` structs
+     through the queues, its messages grow ~10x: send only the bytes the event needs,
+     or check the queue message size.
+   Look at the stack sizes too. Run `BOARD_TEST_ARGS="gpu wm"` after this step.
 2. **WM** (`programs/wm/`):
    - Handle `WM_SHOT` in `wm_clients.c`. Whole screen: rectangle all zeros. Focused
      window: its frame rectangle (geometry in `wm_windows.c`). Send the card's start
@@ -56,8 +82,8 @@ their builders and the chunk event. Then refresh the vendored client with
      `out.png` and `out.fvb` (same name, the bytes exactly as the card sent them).
    - Types `screenshot [-w] [-d N]` into sh, reads up to the END marker (timeout 60 s),
      and decodes the base64.
-   - Writes the FVB, decodes it (header, raw or RLE: the card's
-     `doc/modules/images.md` § FVB) and writes an 8-bit palette PNG with `zlib` and
+   - Writes the FVB, decodes it (header, raw or RLE, as above: a port of
+     the card's `fvb_decode()`) and writes an 8-bit palette PNG with `zlib` and
      `struct`.
    - Keeps the 16-color palette as a table in the script, copied from the card's
      `tools/fvb-convert/fortuna.pal`, with a comment naming that file.

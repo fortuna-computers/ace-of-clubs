@@ -298,11 +298,11 @@ Planned 2026-12-13, widened by Andre to memory and processes with Kill: settings
 
 ## 9.11
 
-9.11 Markdown viewer app (GUI): opens a Markdown file (`/sys`, `/sd`) in a window with the 9.2.18 widget; Back/forward and a table of contents from the headings. Needs 9.2.12 (open dialog), 9.2.18. Added 2026-12-08.
+9.11 Markdown viewer app (GUI): opens a Markdown file (`/sys`, `/sd`) in a window with the 9.2.18 widget; Back/forward and a table of contents from the headings. Needs 9.2.12 (open dialog), 9.2.18. Added 2026-12-08. Planned 2026-12-13 (mdview.md, "Markdown viewer (9.11)"): reshaped by Andre as a plain one-page viewer (no history, no table of contents) with Edit; plan `mdview-app.md`.
 
 ## 9.12
 
-9.12 Help navigator (GUI): browses the system's help as Markdown (index of the programs and the shell, links between pages, search by name); the pages are the user documentation of 12.2. Needs 9.11, 9.2.18. Added 2026-12-08.
+9.12 Help navigator (GUI): browses the system's help as Markdown (index of the programs and the shell, links between pages, search by name); the pages are the user documentation of 12.2. Needs 9.11, 9.2.18. Added 2026-12-08. Planned 2026-12-13 (help.md, "Help (9.12)"; DECISIONS "Documentation on the device (9.12a)"): its own program, a tree from `doc/README.md` beside the page, no search for now; split a/b/c, plans `help-rom-docs.md`, `help-tree.md`, `help-app.md`.
 
 ## 10.1
 

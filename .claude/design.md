@@ -56,6 +56,8 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Notepad](modules/apps/notepad.md) | `programs/notepad/`: plain-text editor after Windows Notepad, in the Start menu (9.4d). |
 | [Hex editor](modules/apps/hexedit.md) | `programs/hexedit/` and the `ui_hex` widget: GUI hex editor, opened by the file manager for binary files (9.16). |
 | [File manager](modules/apps/files.md) | `programs/files/`: two-pane file manager (folder tree + list), copy/move/drag, in the Start menu (9.9). |
+| [Markdown viewer](modules/apps/mdview.md) | `programs/mdview/`: shows one `.md` file, opened by the file manager; Edit hands it to Notepad (9.11). |
+| [Help](modules/apps/help.md) | `programs/help/`: the documentation (`/sys/doc/`) with a tree from its README beside the page (9.12). |
 | [libvterm](modules/apps/vterm.md) | `sdk/vterm/`: VT220/xterm parser and screen model, vendored unchanged. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
 | [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/sys/lua`). |

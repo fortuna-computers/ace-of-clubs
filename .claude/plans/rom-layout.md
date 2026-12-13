@@ -36,7 +36,7 @@ Sources: `programs/sh/<prog>/` and `programs/wm/<prog>/` (so `programs/sh/sh/` a
    - Comments that name old paths (proc.h:104 example, uitest/wmtest headers): update them.
 5. **Host tests**: `make test` must pass. kernel/proc/test/test_proc_table.c sets PATH `/sys`. If that only feeds its own expectations, leave it; otherwise change it to the new PATH.
 6. **Board tests** (`test/board/`): grep for `/sys/` and update every program path (about 30 files: sh.t, programs.t, wm.t, term.t, wificonf.t, crash.t, ...). New checks, in `programs.t` or `fs.t`:
-   - `ls /sys` prints exactly `README etc init lualib sh tests wm`.
+   - `ls /sys` prints exactly `README etc init lualib sh tests wm` (plus `doc` once 9.12a is in).
    - `echo $PATH` prints `/sys/sh:/sys/wm`.
    - A /sys/sh program and a /sys/wm program are found by bare name, e.g. `command -v` (if sh has it) or running `ls` and `wificonf --help`/an error exit; use what sh supports.
    - `ls /sys/ls` fails (no compatibility path).

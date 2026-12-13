@@ -27,7 +27,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|
 | 3.10 Shell message of the day and a `help` command. |  |  |
 | 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S |
-| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init. |  |  |
+| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (`service-init.md`), b `service` command, `svctest`, `service.t` (`service-cmd.md`). Order: a → b. | ✅ | a: M, b: M |
 | 3.15 Port `gzip`, `gunzip` and `tar`. sbase has `tar` (check its `-z`, which may run an external `gzip`); `gzip`/`gunzip` come from elsewhere (new third-party code needs Andre's OK). |  |  |
 
 ### 5. Lua C modules → needs 4
@@ -83,7 +83,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.10 Pixel art editor (FVB images). |  |  |
 | 9.11 Markdown viewer app. |  |  |
 | 9.12 Help navigator over Markdown pages. |  |  |
-| 9.13 Services app: list the services, start/stop each, "start at boot" check box → needs 3.14. |  |  |
+| 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S |
 | 9.14 Virtual desktops in the WM. |  |  |
 | 9.15 Andre: redraw the UI. |  |  |
 | 9.16 Hex editor `hexedit`, opens binary files from the file manager (9.9) (`modules/apps/hexedit.md`): a1 widget `ui_hex`, view (`hex-view.md`), a2 its editing, needs 9.4d1 (`hex-edit.md`), b the program, needs 9.2.21 (`hexedit-app.md`). Order: a1 → a2 → b. | ✅ | a1: M, a2: M, b: M |

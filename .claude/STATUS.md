@@ -27,7 +27,7 @@ session needs.
 - Checks for Andre to do by hand, and what the battery leaves out: `.claude/COVERAGE.md`, "Checks by hand".
 
 ## Seen, not fixed
-- **Card stops sending window events** (~1 run in 4) after a window moved to exactly x = screen width (the WM now moves minimized windows further right); not looked into on the card's side: worth a card bug report. Title-bar double-click to maximize: task 9.2.15b, after the card change.
+- **Card stops sending window events** (~1 run in 4) after a window moved to exactly x = screen width (the WM now moves minimized windows further right); not looked into on the card's side: worth a card bug report.
 - **UART input garbling** (OPEN_QUESTIONS "UART garbling and the shared GPIO44"): bytes reach the board with bits flipped (0 of 100 typed lines garbled with Wi-Fi off, 20-63 of 100 with it on); long gap-free bursts slip after ~130-250 bytes. Likely cause: two transmitters on GPIO44 (the CH343 bridge and the graphics card's TX), pushed over by supply noise; hardware fix is Andre's call. The runner works around it (echo-check and retype); kshell over the UART with Wi-Fi on stays unusable (the kshell test runs with Wi-Fi off). `i2c scan` phantom devices at 0x32/0x34 look like the same noise.
 - `wifi.t` race (1 in 4 runs): after `wifi off`, `wifi` showed "connected" with 0.0.0.0, then scan/connect failed ("Network interface is not configured"). A `net_wifi` state bug, not investigated.
 - WM startup glitch (task 16.4): `wm.t` failed once right after boot, the info query got a garbled answer ("event stream out of step") and the WM quit; the 12.3b `gfx.c` reader change may make it likelier. Not yet looked into. `settings.t` and `wificonf.t` flake ~1 in 3 runs on it too (9.4f).

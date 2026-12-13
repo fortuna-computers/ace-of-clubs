@@ -82,6 +82,14 @@ wm_rect wm_work_area(int screen_w, int screen_h, int bar_h);
 // around the client part).
 wm_rect wm_reframe(wm_rect outer, FcInsets old, FcInsets now, int bar_h);
 
+// The title bar of a frame outer_w wide, for a double click there (task
+// 9.2.15b): whether (x, y), in frame coordinates, is inside the move
+// zone's rectangle (wm_windows.c's zone sets: edge in from the left and
+// top, title_h high, up to the `boxes` boxes of title_h each at the right,
+// left of the shadow). A maximized frame has no move zone but the same
+// title bar.
+bool wm_on_title(int outer_w, int x, int y, int edge, int title_h, int shadow_w, int boxes);
+
 // ---- Modal dialogs (task 9.2.12a) -----------------------------------------
 
 // Where a dialog's outer rectangle (w x h) goes: centered over the outer

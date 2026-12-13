@@ -742,6 +742,21 @@ void win_frame_button(const FcEvent *ev)
     }
 }
 
+bool win_title_double_click(uint16_t id, int x, int y)
+{
+    win_t *w = win_find(id);
+    if (w == NULL || w->popup)
+        return false;
+    int kind = frame_kind(w);
+    if (!wm_on_title(w->outer.w, x, y, EDGE, title_h(), shadow_w(), box_count(kind)))
+        return false;
+    if (win_blocked(w))   // its dialog comes first
+        win_activate(w);
+    else if (kind == WM_FRAME_NORMAL || kind == WM_FRAME_MAXIMIZED)   // has the maximize box
+        win_set_state(w, w->state == WM_STATE_MAXIMIZED ? WM_STATE_NORMAL : WM_STATE_MAXIMIZED);
+    return true;
+}
+
 // FOCUS to id's program, when what it was last told changes. A minimized
 // window is never told it has the focus.
 static void send_focus(uint16_t id, bool in)

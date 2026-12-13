@@ -236,6 +236,11 @@ int win_count(const client_t *owner);
 void win_configured(uint16_t id, wm_rect outer);
 void win_resize_requested(uint16_t id, wm_rect outer);
 void win_frame_button(const FcEvent *ev);
+// A double click (its second press) on a window's frame part, at (x, y) in
+// frame coordinates: on the title bar it maximizes or restores, as the
+// maximize box does. Returns whether it was on the title bar (the press
+// and its release are then the WM's).
+bool win_title_double_click(uint16_t id, int x, int y);
 void win_focus_changed(uint16_t now, uint16_t previous);
 void win_frame_exposed(uint16_t id);
 void win_raised(uint16_t id);

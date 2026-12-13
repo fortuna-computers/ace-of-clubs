@@ -24,7 +24,8 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 - **Minimize** hides the window; the Windows menu brings it back (minimized
   windows are shown in brackets).
 - **Maximize** makes the window fill the screen below the bar; it cannot be
-  moved or resized meanwhile.
+  moved or resized meanwhile. A double-click on the title bar does the same,
+  and restores a maximized window (not for fixed-size windows and dialogs).
 - **Alt+Tab** shows a box listing the windows, most recently used first; keep
   Alt down and press Tab (or Down) to move down, Shift+Tab (or Up) to move up,
   and let go of Alt to switch. Esc cancels. Alt+Shift+Tab starts at the last
@@ -60,7 +61,6 @@ running. The look comes from the `wm.*` settings: see
 
 ## Oddities
 
-- A double-click on the title bar does not maximize.
 - When you leave [kshell](../../kshell.md), the windows are redrawn by their programs.
 - Occasionally the card stops sending window events after a window is moved to
   exactly the right edge of the screen (a known problem on the card's side).

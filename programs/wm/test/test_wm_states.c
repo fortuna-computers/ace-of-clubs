@@ -175,8 +175,25 @@ static void test_modal(void)
     assert(top == 8 || top == 9);
 }
 
+static void test_title(void)
+{
+    // 200 wide, edge 1, title 16, shadow 3, three boxes: the title is
+    // x 1..148 (200 - 48 - 1 - 3 = 148, exclusive), y 1..16.
+    assert(wm_on_title(200, 1, 1, 1, 16, 3, 3));
+    assert(wm_on_title(200, 147, 16, 1, 16, 3, 3));
+    assert(!wm_on_title(200, 148, 5, 1, 16, 3, 3));    // the minimize box
+    assert(!wm_on_title(200, 0, 5, 1, 16, 3, 3));      // the left edge
+    assert(!wm_on_title(200, 50, 0, 1, 16, 3, 3));     // the top edge
+    assert(!wm_on_title(200, 50, 17, 1, 16, 3, 3));    // the line under the title
+    assert(!wm_on_title(200, 50, -2, 1, 16, 3, 3));
+    // One box (a dialog): more title.
+    assert(wm_on_title(200, 170, 5, 1, 16, 3, 1));
+    assert(!wm_on_title(200, 180, 5, 1, 16, 3, 1));
+}
+
 int main(void)
 {
+    test_title();
     test_mru();
     test_switcher();
     test_rects();

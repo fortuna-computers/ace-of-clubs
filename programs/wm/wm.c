@@ -429,6 +429,14 @@ static void mouse(const FcEvent *ev)
                 swallowed |= bit;
                 return;
             }
+            // The card sends a move zone's double click as a frame-part
+            // press (protocol 6); a maximized frame's presses come anyway.
+            if (!grab.active && ev->part == FC_PART_FRAME && ev->mouse_button.double_click
+                && ev->mouse_button.button == FC_BUTTON_LEFT
+                && win_title_double_click(ev->window, ev->mouse_button.x, ev->mouse_button.y)) {
+                swallowed |= bit;   // its release isn't the program's
+                return;
+            }
         }
     }
     route(ev);

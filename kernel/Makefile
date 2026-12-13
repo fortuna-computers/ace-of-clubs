@@ -90,7 +90,7 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial run monitor menuconfig size test test-sdk board-test bear netlist reset erase clean distclean
+.PHONY: idf-env all check flash serial run monitor menuconfig size test test-sdk examples-test board-test bear netlist reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -296,6 +296,7 @@ test:
 	    ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c $(HOST_BUILD)/vterm/*.o
 	$(HOST_BUILD)/test_ui_term
 	@$(MAKE) --no-print-directory test-sdk
+	@python3 ../test/examples/check.py --self-test --build $(abspath $(HOST_BUILD))/examples-selftest
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make
 # the same program and module: build sdk/example with each and compare the
@@ -304,6 +305,11 @@ SDK_TEST = $(abspath $(HOST_BUILD))/sdk
 # Board tests (test/board/README.md): drives sh over UART0 from this machine.
 board-test:
 	python3 ../test/board/run.py --uart '$(UART_PORT)' $(BOARD_TEST_ARGS)
+
+# The inline examples of doc/ (test/examples/check.py): C blocks built with the
+# SDK, Lua blocks parsed. Not part of `make test`, except the checker's own test.
+examples-test:
+	@python3 ../test/examples/check.py --build $(abspath $(HOST_BUILD))/examples
 
 test-sdk:
 	@if ! command -v xtensa-esp32s3-elf-gcc >/dev/null; then \

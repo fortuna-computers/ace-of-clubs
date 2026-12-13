@@ -100,7 +100,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 |---|:-:|---|
 | 12.1 Project webpage: a placeholder now, the real page after 9.3. |  |  |
 | 12.2 User and programmer documentation in Markdown (`doc/`, standard `.claude/DOCUMENTATION.md`). Split in nine: | ✅ |  |
-| &nbsp;&nbsp;&nbsp;12.2a Skeleton (folder READMEs), board-testing how-to into `test/board/README.md`, `make examples-test`, first example. Plan `docs-skeleton.md`. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2b User documentation. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2c Applications (shell, POSIX, GUI). Plan `docs-pages.md`; needs 12.2a, 12.3b. | ✅ | M |
 | &nbsp;&nbsp;&nbsp;12.2d Developer getting started, POSIX headers. Plan `docs-pages.md`; needs 12.2a. | ✅ | M |
@@ -284,6 +283,7 @@ What the shell (3) needs from the kernel.
 
 ### 12. Project webpage
 
+- [x] 12.2a Documentation skeleton (folder READMEs), board-testing how-to in `test/board/README.md`, `make examples-test` (`test/examples/check.py`), first example. Developed 2026-12-13.
 - [x] 12.3a Card change for screenshots: start (0x03) and next (0x04) commands, FVB in host-paced chunks (event type 10). Done 2026-12-13 in the graphics card project (commit 3f23d6b, protocol 4).
 - [x] 12.3b WM request (`WM_SHOT`), `screenshot` program, `kernel/tools/screenshot.py` (PNG + FVB over the debug USB port). Developed 2026-12-13 (code in 24b4dc8, closed by f3644df).
 

@@ -133,6 +133,13 @@ Order: 12.3 (screenshots) before 12.2, so the pages get their screenshots.
 | 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |
 | 14.14 `traceroute`, on raw sockets. (was 8.16) |  |  |
 
+### 16. Bugs and improvements
+
+| Task | Planned | Effort |
+|---|:-:|---|
+| 16.3 Flaky `test_ui_term` (~1 in 5): `uib_now_ms` (`sdk/ui/test/fake_backend.c:380`) adds the fake offset to the real monotonic clock; make the fake clock fully fake. |  |  |
+| 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |
+
 
 # Documentation
 

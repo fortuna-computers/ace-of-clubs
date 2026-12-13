@@ -25,8 +25,11 @@ hands the tree to TEST (I start it; the board is shared through `TEST.lock`) -> 
 ## Git (all sessions)
 - Everyone commits and pushes straight to `master`. No branches, no PRs.
 - Commit and push after each piece of work, without asking.
-- Commit everything in the tree (`git add -A`), including other sessions' changes: just keep
-  merging and pushing it all to master.
+- DEVELOP and TEST commit everything in the tree (`git add -A`), including other sessions'
+  document changes: just keep merging and pushing it all to master.
+- PLAN and DOCUMENTATION sessions commit only their own files (`git add .claude TASKS.md doc`),
+  never `git add -A`, and never commit code while `.claude/DEV.lock` exists: the tree may hold
+  a running development's untested code (24b4dc8 swept one into a Docs commit on 2026-12-13).
 - Before pushing, `git pull --rebase --autostash` If it conflicts, stop and tell me.
 - Never commit broken code: tests must pass first. A doc-only commit needs no test run.
 - Code, comments, docs and commit messages are in English, even when we talk in Portuguese.

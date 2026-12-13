@@ -308,6 +308,10 @@ Planned 2026-12-13, widened by Andre to memory and processes with Kill: settings
 
 10.1 The DS1307 already shares the bus (GPIO 8/9): programs need a shared, locked bus. Done 2026-12-06: `drivers/i2c`, `<ace/i2c.h>`, the `i2c` command (`drivers.md` "I2C bus driver").
 
+## 11 (reorganized 2026-12-13)
+
+11.2 was "I2S driver, speaker on/off"; 11.3 "Audio API for programs (a device fd if 2.3 exists)"; 11.4 "`play file.wav`; then a small synth/tracker demo". Split after the audio design (`modules/kernel/audio.md`). Estimates: 2a S, 2b S, 2c S-M, 3a M, 3b M-L, 3c M, 3d S, 4a S, 4b M, 5-7 S. Lua bindings for audio stay in 5.2. Free GPIOs: 1, 39, 47 (and 15/16, freed by the SD DAT1/DAT2 decision; check): the encoder needs 3, XSMT one more.
+
 ## 11.1
 
 11.1 Wire the Lonely Binary I2S kit (wiring in DECISIONS.md and `.claude/modules/kernel/drivers.md`); check the amp's L/R pad.

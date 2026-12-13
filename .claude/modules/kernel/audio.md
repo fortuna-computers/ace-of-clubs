@@ -38,4 +38,4 @@ Both modules are I2S receivers on one bus, so they play at the same time. No Blu
 - [ ] Exact API names and calls (the 11.3 plan).
 - [ ] Move XSMT to a free GPIO so the OS can mute the headphones and avoid pops?
 - [ ] Add a headphone-detect switch later?
-- [ ] Rotary encoder: which two GPIOs (plus the click).
+- [ ] Rotary encoder: which two GPIOs plus the click (free: 1, 39, 47, maybe 15/16; task 11.5).

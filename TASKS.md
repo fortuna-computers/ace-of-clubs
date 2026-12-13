@@ -100,14 +100,23 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 |---|:-:|---|
 | 10.2 Maybe: GPIO, I2C and SPI on an expansion header. |  |  |
 
-### 11. Audio (when the kit arrives)
+### 11. Audio (when the kit arrives; design in `.claude/modules/kernel/audio.md`)
 
 | Task | Planned | Effort |
 |---|:-:|---|
-| 11.1 Wire the I2S audio kit. |  |  |
-| 11.2 I2S driver, speaker on/off. |  |  |
-| 11.3 Audio API for programs (a device fd if 2.3 exists). |  |  |
-| 11.4 `play file.wav`; then a small synth/tracker demo. |  |  |
+| 11.1 Wire the I2S audio kit and check the BEEP pull-down (Andre, by hand). |  |  |
+| &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. |  |  |
+| &nbsp;&nbsp;&nbsp;11.2b I2S driver (DMA, fixed 44.1 kHz) and speaker on/off; removes 11.2a's command. |  |  |
+| &nbsp;&nbsp;&nbsp;11.2c Mixer task: sums the sources, master volume, no clipping; silence when idle. |  |  |
+| &nbsp;&nbsp;&nbsp;11.3a Beep (sine, fades, the BEEP line, a program call, the terminal bell); its plan designs the whole audio API (beep, synth, PCM, volume). |  |  |
+| &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles. |  |  |
+| &nbsp;&nbsp;&nbsp;11.3c PCM streams: 2 at once, rate conversion to 44.1 kHz, 8/16-bit, mono/stereo. |  |  |
+| &nbsp;&nbsp;&nbsp;11.3d Master volume: API and a `volume` command. |  |  |
+| &nbsp;&nbsp;&nbsp;11.4a `play file.wav` (MP3 later, own task: minimp3 is a new dependency). |  |  |
+| &nbsp;&nbsp;&nbsp;11.4b Small synth/tracker demo. |  |  |
+| 11.5 Rotary encoder for volume (click = mute) → needs free GPIOs (see `audio.md` Open questions). |  |  |
+| 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. |  |  |
+| 11.7 Maybe: headphone-detect switch. |  |  |
 
 ### 12. Project webpage
 

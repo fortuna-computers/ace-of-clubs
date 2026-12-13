@@ -20,8 +20,7 @@
 #define PAGE_W (WIN_W - PAGE_X - MARGIN)
 #define PAGE_H (WIN_H - 2 * MARGIN - BUTTON_H - 8)
 
-static settings_page *const pages[] = { &page_background, &page_appearance, &page_datetime,
-                                        &page_system };
+static settings_page *const pages[] = { &page_background, &page_appearance };
 #define NPAGES ((int)(sizeof pages / sizeof pages[0]))
 
 static struct {
@@ -202,16 +201,13 @@ static bool build(void)
         return false;
     for (int i = 0; i < NPAGES; i++) {
         settings_page *p = pages[i];
-        int failed = 0;
-        if (sm_load(p->model, &failed) < 0) {
-            char text[160];
-            snprintf(text, sizeof text, "Can't read %s.%s: %s", p->model->keys[failed].section,
-                     p->model->keys[failed].key, strerror(errno));
-            fprintf(stderr, "settings: %s\n", text);
-        }
         app.boxes[i] = ui_widget_new(app.win, ui_default_proc, PAGE_X, MARGIN, PAGE_W, PAGE_H, 0);
         if (app.boxes[i] == NULL || !p->build(app.boxes[i], PAGE_W, PAGE_H))
             return false;
+        int failed = 0;
+        if (sm_load(p->model, &failed) < 0)   // after build: a page fills its keys there
+            fprintf(stderr, "settings: can't read %s.%s: %s\n", p->model->keys[failed].section,
+                    p->model->keys[failed].key, strerror(errno));
         p->load();
         ui_widget_show(app.boxes[i], i == 0);
         ui_list_add(app.list, p->name, i);

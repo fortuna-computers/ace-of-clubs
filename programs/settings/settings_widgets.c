@@ -10,7 +10,7 @@ void sw_number_items(ui_widget *dd, int max, bool allow_none)
     if (allow_none)
         ui_list_add(dd, "none", -1);
     for (int i = 0; i <= max; i++) {
-        char s[4];
+        char s[12];
         snprintf(s, sizeof s, "%d", i);
         ui_list_add(dd, s, i);
     }

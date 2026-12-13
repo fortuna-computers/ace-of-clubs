@@ -58,6 +58,7 @@ set(program_sources_screenshot ${ACE_WM_CLIENT})
 set(program_sources_uitest ${ACE_UI})
 set(program_sources_uidemo ${ACE_UI})
 set(program_sources_wificonf ${ACE_UI})
+set(program_sources_settings ${ACE_UI})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
 set(program_sources_vtdump ${ACE_VTERM})
 # The terminal links the terminal widget (libvterm, and the widget library).
@@ -172,8 +173,8 @@ endfunction()
 # Folders of programs/ that are directories of /sys (their entries are files and
 # program folders, as at the top). Only one level, and the list is fixed.
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
-# etc: the built-in settings (kernel/config.h).
-set(rom_subdirs tests lualib etc)
+# etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
+set(rom_subdirs tests lualib etc etc/themes)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip sbase sbase-port luasocket luasocket-port luassl)
@@ -192,7 +193,7 @@ foreach(dir IN ITEMS "" ${rom_subdirs})
     list(SORT rom_paths)
     foreach(path IN LISTS rom_paths)
         get_filename_component(name "${path}" NAME)
-        if(dir STREQUAL "" AND (name IN_LIST rom_subdirs OR name IN_LIST rom_skip))
+        if("${dir_prefix}${name}" IN_LIST rom_subdirs OR (dir STREQUAL "" AND name IN_LIST rom_skip))
             continue()
         endif()
         string(LENGTH "${name}" name_length)

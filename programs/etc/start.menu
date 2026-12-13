@@ -15,6 +15,7 @@
 # to 40 bytes. Programs started here write to the window manager's log.
 
 Terminal = /sys/term
+Settings = /sys/settings
 
 [Demos]
 WM demo = /sys/tests/wmdemo

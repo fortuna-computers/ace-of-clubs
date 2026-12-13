@@ -1,0 +1,27 @@
+# unistd.h
+
+File descriptors, the current directory, processes and the terminal. `fcntl.h` has the calls that open files: see [fcntl.h](fcntl.md).
+
+## Functions
+
+**Files and directories:** `read`, `write`, `close`, `lseek`, `isatty`, `chdir`, `getcwd`, `pipe`, `dup`, `dup2`, `access`, `ftruncate`, `faccessat`, `unlinkat`
+
+**Processes and the terminal:** `getpid`, `tcgetpgrp`, `tcsetpgrp`, `tcgetattr`, `tcsetattr`, `ioctl`, `sysconf`, `gethostname`
+
+**Time:** `sleep`, `usleep`
+
+**Not supported:** `fork`, `exec*`, `getppid`, `getuid`, `geteuid`, `getgid`, `fsync`, `fdatasync`, `sync`, `truncate`, `pread`, `pwrite`, `readv`, `writev`, `dup3`, `pipe2`, `alarm`, `pause`, `ttyname`, `setsid`, `setpgid`, `getopt`
+
+## Different from POSIX
+
+- There is no `fork` and no `exec`: start programs with `posix_spawn` ([spawn.h](spawn.md)).
+- At most 16 file descriptors per process (`sysconf(_SC_OPEN_MAX)`). Descriptors 0, 1 and 2 are the process's terminal, or what the parent gave it.
+- `getcwd(NULL, size)` fails with `EINVAL` (it does not allocate).
+- `access` ignores the mode: whatever exists is readable, writable and runnable. Writing to `/sys` still fails (`EROFS`).
+- `ftruncate` works on files on `/sd`.
+- `sleep`, `usleep` and `nanosleep` return early when Ctrl-C or `kill` stops the process; the remaining time reported is always 0.
+- `sysconf` knows `_SC_ARG_MAX` (16384) and `_SC_OPEN_MAX` (16); anything else fails with `EINVAL`.
+- `gethostname` gives the setting `wifi.hostname` (or its default).
+- `tcgetattr` and `tcsetattr`: see [termios.h](termios.md). `ioctl`: `TIOCGWINSZ` on terminals, and a few socket requests (`FIONBIO`); any other request fails with `ENOTTY`.
+- `tcsetpgrp(fd, 0)` means "no foreground group" (not POSIX); there are no sessions or controlling terminals.
+- A write to a pipe no one reads ends the process with 141 (there is no `SIGPIPE`).

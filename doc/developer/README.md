@@ -2,7 +2,7 @@
 
 How to write programs for Ace of Clubs.
 
-- (to be written) Getting started with the SDK
+- [Getting started with the SDK](getting-started-sdk.md)
 - [POSIX and standard C headers](posix/README.md)
 - [Ace of Clubs headers](ace/README.md)
 - [Lua modules](lua/README.md)

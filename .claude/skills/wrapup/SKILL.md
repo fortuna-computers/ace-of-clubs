@@ -10,7 +10,7 @@ Run in a fresh session after a task's code commit. Arguments (optional): a commi
 1. **Find what to document.** `git log --oneline -15`, pick the commits, then for each read `git show --stat --format=%B <c>`. The message body's `Decisions:` and `Open questions:` sections are the source for those docs. Look at diffs only where needed (`git show <c> -- '*.h' 'test/board/*'`), not whole diffs.
 2. **Update, touching only what changed** (grep the big files, don't read them whole; edit in place):
    - `.claude/STATUS.md`: what's done, what's next.
-   - `.claude/TASKS.md`: tick finished tasks. When a section's tasks are all done, move the section whole to `.claude/DONE.md`. Never renumber or remove tasks.
+   - `.claude/TASKS.md`: when a task is implemented, delete its row from Part 1 and add it to Part 2 (done) under the same section heading, automatically and without asking; when a section has no open rows left, remove its whole table from Part 1. Never renumber tasks.
    - `.claude/DECISIONS.md`: one entry per decision from the commit message (what and why, 1–2 lines).
    - `.claude/OPEN_QUESTIONS.md`: add the new ones (question, provisional choice, where in code); remove those the commits settled.
    - `.claude/modules/**/<module>.md`: for each module whose interface or design changed.

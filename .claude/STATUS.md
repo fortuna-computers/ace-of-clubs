@@ -1,7 +1,7 @@
 # Status
 
 Short on purpose: it is read at the start of every session. Finished roadmap
-sections are in `.claude/DONE.md`; the details of each piece of work are in
+sections are in Part 2 of `.claude/TASKS.md`; the details of each piece of work are in
 its commit message and its module file (`.claude/modules/`). `doc/FEATURES.md`
 lists features but is not kept up to date for now. Add only what the next
 session needs.

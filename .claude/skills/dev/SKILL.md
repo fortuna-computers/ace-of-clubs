@@ -46,6 +46,7 @@ Run the items in `$ARGUMENTS` sequentially, one subagent per item (or per `+` gr
 - Before starting a queue, ask the user whether anything outside the repo that the plans depend on (e.g. the graphics card's firmware) is ready; do not start if a plan's "Needs" section lists something unconfirmed.
 - While waiting for an agent, do not post status messages. Message the user only when an agent reports a result or a decision is needed; the harness's completion notices that repeat an already relayed report need no reply.
 - Do not do the development yourself, and do not answer an agent's design question on my behalf: relay it to me.
+- **Phone notification**: when the queue ends or stops waiting for me, call `PushNotification` (load it with ToolSearch `select:PushNotification` if its schema is not available) with a one-line message: all items done and pushed, or stopped (failure, design question, lock) and why. Send it right before the final summary or relay. If the tool is unavailable or fails, say so in one line and carry on.
 - When all are done, give me one summary: per item, the model used (and the escalations, with why), the commit hash, minimal test result, and the decisions and open questions it recorded. Say that no `TEST.lock` is left, so a TEST session can run the full battery, and that a DOCUMENTATION session (`/wrapup`) does the `Docs:` commit.
 
 ### Choosing the model (auto items)

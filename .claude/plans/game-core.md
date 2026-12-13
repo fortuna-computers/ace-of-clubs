@@ -66,8 +66,9 @@ int game_scroll(int dx, int dy, uint8_t color); // window: -1/ENOTSUP until the 
 int game_flush(void);           // send what is queued now (0, or -1/errno)
 
 // Images: FVB files (the card's format) in card slots; the library keeps a copy
-// and uploads it again after LOST. The handle is the card slot.
-int game_image_load(const char *path);          // slot, or -1/errno (ENOENT, EINVAL bad FVB header, ENOSPC, ENOMEM)
+// and uploads it again after LOST. The handle is the library's own number
+// (from 1), not the card slot: the slot behind it changes in full screen (9.17e).
+int game_image_load(const char *path);          // handle, or -1/errno (ENOENT, EINVAL bad FVB header, ENOSPC, ENOMEM)
 int game_image_upload(const void *fvb, size_t n); // same, from memory (copied)
 int game_image_size(int img, int *w, int *h);   // from the FVB header; -1/EBADF unknown handle
 void game_image_free(int img);
@@ -76,7 +77,7 @@ void game_image_free(int img);
 - Drawing outside draw(): allowed (queued, sent by game_flush or the next frame). Draw calls clip nothing themselves (the card clips); coordinates are passed as `int16_t`.
 - The frame buffer is a growing PSRAM byte buffer; past `WM_BATCH_MAX` (`sdk/wm/wm_proto.h:31`, 256 KB) it is flushed mid-frame. `wm_draw` blocks while the WM is behind: that is the window's only back-pressure.
 - Loop (`game_clock.c`, pure, host-tested): step = 1e6/fps µs; each iteration adds elapsed time to an accumulator, runs `update` while it holds a step, at most 4 steps (the rest dropped: no spiral of death), then `draw` + send if at least one step ran, then waits for events until the next step is due (`wm_event_next(ev, timeout)`, `sdk/wm/wm_client.h:228`). Events are delivered between steps, before update.
-- Input: the card sends no key repeat outside terminal mode (card `doc/modules/input.md`, "Key repeat"), so one DOWN/UP per key. Key state is a 256-bit set; on focus loss every held key gets a KEY_UP event and is cleared. Close box (`WM_EV_CLOSE_REQUESTED`) is `GAME_EV_QUIT`. `WM_EV_LOST`: re-upload every image (same slots), then an EXPOSE of the whole area. Card Expose events pass through as `GAME_EV_EXPOSE` (games that clear every frame can ignore them).
+- Input: the card sends no key repeat outside terminal mode (card `doc/modules/input.md`, "Key repeat"), so one DOWN/UP per key. Key state is a 256-bit set; on focus loss every held key gets a KEY_UP event and is cleared. Close box (`WM_EV_CLOSE_REQUESTED`) is `GAME_EV_QUIT`. `WM_EV_LOST`: re-upload every image (same slots; handles map to slots in `game_image.c`, the draw calls write the slot), then an EXPOSE of the whole area. Card Expose events pass through as `GAME_EV_EXPOSE` (games that clear every frame can ignore them).
 - Logging: library errors to stderr with `game:` and what failed (e.g. `game: image /sd/x.fvb: bad FVB header`).
 
 ## Steps
@@ -92,7 +93,7 @@ void game_image_free(int img);
 
 ## Tests
 
-- Host: 60 fps step is 16666 µs; 3 steps' time → 3 updates; 10 steps' time → 4 updates (rest dropped); no time → no draw; fps 0 or 61 ignored. Key: DOWN sets, UP clears, focus loss emits UPs for held keys only; a mouse event's coordinates pass through; a modifier byte maps. Buffer: `game_rect` bytes equal `fc_rect`'s; a frame past WM_BATCH_MAX flushes in two batches; `game_image_ex` with sw 0 sends no sub-region bit. Images: a bad magic is EINVAL with nothing allocated; LOST re-uploads every live image into its slot and not freed ones; `game_image_size` reads the header.
+- Host: 60 fps step is 16666 µs; 3 steps' time → 3 updates; 10 steps' time → 4 updates (rest dropped); no time → no draw; fps 0 or 61 ignored. Key: DOWN sets, UP clears, focus loss emits UPs for held keys only; a mouse event's coordinates pass through; a modifier byte maps. Buffer: `game_rect` bytes equal `fc_rect`'s; a frame past WM_BATCH_MAX flushes in two batches; `game_image_ex` with sw 0 sends no sub-region bit. Images: a bad magic is EINVAL with nothing allocated; LOST re-uploads every live image into its slot and not freed ones; `game_image` writes the handle's slot, not the handle; `game_image_size` reads the header.
 - Board: `game.t` (step 4); `gamedemo` by hand (smoothness, fps shown, flicker as expected without a back buffer).
 
 ## Open

@@ -92,7 +92,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.14 Virtual desktops in the WM, 4 fixed, Alt+1..4 (`modules/apps/gui.md`): a rules, switching and keys (`wm-desks.md`), b numbers on the bar, Windows menu groups and Move (`wm-desks-bar.md`), needs a. | ✅ | a: M, b: S |
 | 9.15 Andre: redraw the UI. |  |  |
 | 9.16 Hex editor `hexedit`, opens binary files from the file manager (9.9) (`modules/apps/hexedit.md`): a1 widget `ui_hex`, view (`hex-view.md`), a2 its editing, needs 9.4d1 (`hex-edit.md`), b the program, needs 9.2.21 (`hexedit-app.md`). Order: a1 → a2 → b. | ✅ | a1: M, a2: M, b: M |
-| 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (`game-core.md`), b tutorial, c full-screen smoke test, d WM full-screen handover, e full-screen backend + Ctrl+Enter, f card features (window back buffer, frame-shown event, windowed scroll; waits for the card), g Lua binding `game.so` + `/sys/game` runner. | a | a: M |
+| 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (`game-core.md`), b tutorial (`game-tutorial.md`, after a), c protocol 5 smoke test (`game-smoke.md`; needs the card reflashed; stop and report), d WM full-screen handover (`game-handover.md`), e1 full-screen backend (`game-fullscreen.md`), e2 run-time switch + Ctrl+Enter (`game-toggle.md`), f1 WM double-buffered windows + frame events (`game-wm-double.md`), f2 game windows on them (`game-double.md`), g1 Lua binding `game.so` (`game-lua.md`), g2 runner `/sys/game` (`game-runner.md`). Order: a, c → d → e1 → e2 → f1 → f2 → g1 → g2; b any time after a. | ✅ | a: M, b: S, c: S, d: M, e1: M, e2: S, f1: M, f2: S, g1: M, g2: S |
 
 ### 10. I2C API (anytime after 2)
 

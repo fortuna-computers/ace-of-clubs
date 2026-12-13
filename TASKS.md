@@ -144,6 +144,11 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 14.12 SSH server. (was 8.7) |  |  |  |
 | 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |  |
 | 14.14 `traceroute`, on raw sockets. (was 8.16) |  |  |  |
+| 14.15 Syscall tracer `strace prog`: print each syscall a program makes, with its arguments and result. |  |  |  |
+| 14.16 Shared folder over Wi-Fi: mount a folder of the PC on the Ace (e.g. a 9P client), to build there and run here. |  |  |  |
+| 14.17 Package management: `pkg install` fetches programs into `/sd` from an HTTP index. |  |  |  |
+| 14.18 ESP-NOW support: peer-to-peer link (chat, file transfer) between the Ace and later cards, no router. |  |  |  |
+| 14.19 BASIC and Forth interpreters, with support in the IDE (9.5). |  |  |  |
 
 ### 16. Bugs and improvements
 

@@ -30,6 +30,13 @@ The system's settings in one window: a list of pages on the left, the selected p
 
 - **2026-12-13, Settings app 9.4f-a as built.** Plan followed (`settings-appearance.md`, developed and deleted). Window 480x336, fixed. Pages are rows of a table in `settings.c`; a page's model is filled in its `build` (the Appearance keys come from `st_keys`), so `main` builds a page before `sm_load`. The unsaved-edit prompt is Yes/No/Cancel ("Apply your changes? (No throws them away.)"), the message box having no custom labels. `/sys/etc/themes` needed `rom.cmake` to accept a second-level ROM subdirectory (`rom_subdirs` now holds `etc/themes`).
 - **2026-12-13, Settings app 9.4f-b as built.** Plan followed (`settings-system.md`, developed and deleted). Time field without seconds is rejected; the NTP status line is "Set the UTC offset first" (29 characters fit). The model keeps `written` and `prev` per key so the Date & time page can compute the offset shift after Apply. The mount list refreshes only on show and after Eject/Mount (not on a timer): a card swapped while the page is open shows after leaving and returning.
+- **2026-12-13, Processes page and ace_mem_info (9.4g).** (Andre.) Settings gets a fifth page, **Processes**, last in the list: system memory and the process list, with a Kill button. Why its own page: the System page is full (hostname, storage) and a process list needs the room; a separate task-manager app was not wanted.
+  - Memory: a "Memory" group, one row per heap (internal RAM, PSRAM): a progress bar of used/total and a label "120 KB free of 320 KB, largest 96 KB". The lowest free since boot is in the call and in Lua, not on the page (a debugging number).
+  - Processes: a list of fixed-width text rows (PID, name, PSRAM, fast RAM, threads, state; the font is fixed-width), refreshed every 2 s while the page is shown (timer cancelled when hidden); the selection follows its pid across refreshes.
+  - Kill: any process but init (the kernel refuses pid 1), `kill(pid, SIGKILL)` (exit 137), always after a Yes/No box naming it ("End process 12 (term)? Its unsaved work is lost."), with an extra sentence for `wm` ("Every window closes, this one too.") and for Settings itself ("This closes Settings."). Disabled with no selection, for pid 1 and for ended rows. Why a confirm and no protected list: `kill()` ends a process at once (no signal handlers), but Andre wants to be able to end anything.
+  - A page with no keys (empty model) disables Apply, Revert and Restore defaults.
+  - Kernel interface: a new header `<ace/mem.h>` with `int ace_mem_info(ace_mem_info_t *out)`, the struct holding two `ace_heap_info_t` (`internal`, `psram`: total, free, largest free block, min free since boot); Lua `ace.mem_info()`. Why: no call let a program read free memory (only kshell's `heap`); memory is its own area, not a process call; per-process use already comes from `ace_proc_list`. Layers: `mem_heap_info` in the mem module (`mem_raw_esp.c`, the same heap capabilities programs allocate with), `proc_ace_mem_info` copies it into the ABI type.
+  - Split: 9.4g1 the call (`plans/mem-info.md`), 9.4g2 the page (`plans/settings-processes.md`).
 
 ## Open
 
@@ -38,4 +45,5 @@ The system's settings in one window: a list of pages on the left, the selected p
 - One copy at a time isn't enforced (a plain `start.menu` entry).
 - Themes don't carry the background.
 - Color picking is a numbered drop-down plus a swatch, not a grid.
+- No CPU use per process on the Processes page (kshell's `tasks` has it; not in the ABI).
 - The look of Dark and High-contrast: Andre judges them on the board.

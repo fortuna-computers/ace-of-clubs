@@ -73,7 +73,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4d Notepad: a text area with open and save. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4e Simple games: Solitaire, Flappy Bird. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
-| &nbsp;&nbsp;&nbsp;9.4g Decide the Settings app's memory overview (PLAN session). |  |  |
+| &nbsp;&nbsp;&nbsp;9.4g Settings: Processes page (memory and processes, Kill): g1 `ace_mem_info` (`mem-info.md`), g2 the page (`settings-processes.md`, after g1). | ✅ | g1: S, g2: M |
 | 9.5 Programming IDE, Lua first, C later; includes the text editor app on the code editor widget (was 9.8). |  |  |
 | 9.9 File manager built on the tree view. |  |  |
 | 9.10 Pixel art editor (FVB images). |  |  |

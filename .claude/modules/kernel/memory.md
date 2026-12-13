@@ -21,6 +21,7 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
 
 - **2026-12-04, Per-process memory.** Tracked blocks: a program's `malloc`/`calloc`/`realloc`/`free`/`strdup` are kernel wrappers that link each block into its process's list; the kernel frees the list when the process ends. They allocate in PSRAM; `malloc_fast` allocates in internal RAM, keeps a 64 KB reserve for the kernel, and its blocks are released with plain `free`. Why: no size limit per process (unlike a private heap each), simple, and usage per process is free to show.
 - **2026-12-04, mem module.** New `mem` module (`mem.h`, `kernel/mem/`): tracked allocation on an owner list, no knowledge of processes; proc keeps one list per process. Why: host-testable mechanism, kept apart from the process table.
+- **2026-12-13, Heap query for programs.** `mem_heap_info` (total, free, largest, min free per kind) feeds `ace_mem_info` in `<ace/mem.h>`, for the Settings Processes page: settings.md, DECISIONS "Processes page and ace_mem_info (9.4g)".
 
 ## Open questions
 

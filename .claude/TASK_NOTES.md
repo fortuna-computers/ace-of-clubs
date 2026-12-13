@@ -74,6 +74,8 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 9.4g Decide the Settings app's memory overview (PLAN session, Andre decides): where it lives (a "Memory" block on the System page of 9.4f-b, or its own page); what it shows (internal RAM and PSRAM used/free/largest block, use per process, refresh by timer); and the kernel interface that feeds it, since no call lets a program read memory use today (`mem_list_t` tracks bytes per process and kind; free space is only in the ESP-IDF heap; see `modules/kernel/memory.md`). Output: DECISIONS entry and a plan file; then update `plans/settings-system.md`. Needs 9.4f-a.
 
+Planned 2026-12-13, widened by Andre to memory and processes with Kill: settings.md DECISIONS "Processes page and ace_mem_info (9.4g)"; the note about `settings-system.md` is superseded.
+
 ## 9.10
 
 9.10 Pixel art editor (GUI, Andre 2026-12-08): draw and edit small pictures with a pixel grid, a 16-color palette, and a transparent color; save and load in the card's image format, FVB (4 bpp, uncompressed or RLE; spec in `../fortuna-graphics-card/doc/modules/images.md`), so a picture made here shows on the card unchanged. Palette, how the grid is drawn (a new widget or a program only), and the file dialogs to settle at planning. Needs 9.2.12. Added 2026-12-08.

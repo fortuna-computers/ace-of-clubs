@@ -19,7 +19,7 @@ session needs.
 - Documentation (12.2a-i, done 2026-12-13): `doc/` has user, developer and internals pages (SDK headers, examples checked by `make examples-test`, internals); the driver/module pages are generated from the kernel headers' comments. Screenshots done (wm, term, wificonf, ten uidemo windows; `uidemo <window>` opens one alone).
 
 ## Next
-- Settings app: 9.4f-a and b done (`modules/apps/settings.md`); 9.4c input page and 9.4g memory overview open. The plan file `settings-system.md` is deleted: 9.4g's note about updating it for a Memory block is stale (plan it afresh).
+- Settings app: 9.4f-a and b done (`modules/apps/settings.md`); 9.4c input page open; 9.4g (Processes page: memory, processes, Kill) planned as g1 + g2.
 - Docs to finish: screenshots of the Start menu and Wi-Fi drop-down (need a click/F10 on the card); re-verify on the board the "Hung programs" and "Pointer grab" texts; check `doc/internals/hardware.md`'s pinout against the schematic; task 1.7 (ROM layout) will make `/sys/<name>` paths in the pages stale; the ABI lacks sscanf/strtok/atof/getopt (worth a task); no Lua binding for `ace_i2c_*`, `ace_tls_*`, `ace_utf8_*`; no telnetd page (not built).
 - Roadmap: `TASKS.md`. Open: 1.5, 1.7 (milestone 1); bug 16.4 (flaky tests; 16.3 done); 3.5, 3.6, 3.10, 3.13 (shell); the rest of 9.2; 9.3c; 9.4-9.12; 5.2 waits for 9.0/11; 8.12 (SSH); 10.2, 11, 14. Milestone 4 done (ABI v1 in `modules/kernel/syscalls.md`, still a draft: OPEN_QUESTIONS "ABI v1 freeze").
 - Andre's call on hardware: the UART garbling below. Cheapest test: unplug the graphics card's TX from GPIO44 and rerun the battery.

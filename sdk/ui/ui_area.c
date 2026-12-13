@@ -42,6 +42,8 @@ typedef struct {
     bool wrap, readonly;
     bool at_row_end;          // the cursor sits at the end of a wrapped row
     bool dragging;            // the left button went down on the area
+    bool by_word;             // ... with a double-click: the drag extends by words
+    size_t word_from, word_to;   // the double-clicked word (bytes)
     bool blink_on;            // the cursor is in its visible half
     bool vshown, hshown;
     int timer;                // the blink timer's id; 0: none
@@ -598,10 +600,12 @@ static bool is_printable(uint32_t ch)
 
 // ---- Mouse ---------------------------------------------------------------------------
 
-// Put the cursor where the pointer is. Past the top or bottom edge it goes
-// one row beyond the view, and past a side one cell, so dragging scrolls a
-// step per motion event; below the last row it goes to the text's end.
-static void mouse(ui_widget *w, area *a, const ui_mouse *m, bool extend)
+// The byte under the pointer: with round, the nearest boundary (a cursor
+// place; *at_end: at a wrapped row's end), else the start of the character
+// under it. Past the top or bottom edge it is one row beyond the view, and
+// past a side one cell, so dragging scrolls a step per motion event; below
+// the last row it is the text's end.
+static size_t hit(ui_widget *w, area *a, const ui_mouse *m, bool round, bool *at_end)
 {
     const char *s = ui__edit_str(&a->ed);
     int fh = ui_font_height(w), cw = cell_w(w), vc = vis_cells(w, a), vr = vis_rows(w, a);
@@ -612,27 +616,77 @@ static void mouse(ui_widget *w, area *a, const ui_mouse *m, bool extend)
         row = a->top + vr;
     else
         row = a->top + (m->y - PAD) / fh;
-    size_t byte;
-    bool at_end = false;
-    if (row < 0) {
-        byte = 0;
-    } else if (row >= a->rows.n) {
-        byte = ui__edit_len(&a->ed);
-    } else {
-        int col;
-        if (m->x < PAD)
-            col = a->left > 0 ? a->left - 1 : 0;
-        else if (m->x >= text_right(w, a))
-            col = a->left + vc + 1;
-        else
-            col = a->left + (m->x - PAD + cw / 2) / cw;
-        byte = ui__rows_byte(&a->rows, s, row, col);
-        at_end = soft_end(a, row, byte);
+    *at_end = false;
+    if (row < 0)
+        return 0;
+    if (row >= a->rows.n)
+        return ui__edit_len(&a->ed);
+    int col;
+    if (m->x < PAD)
+        col = a->left > 0 ? a->left - 1 : 0;
+    else if (m->x >= text_right(w, a))
+        col = a->left + vc + (round ? 1 : 0);
+    else
+        col = a->left + (m->x - PAD + (round ? cw / 2 : 0)) / cw;
+    size_t byte = ui__rows_byte(&a->rows, s, row, col);
+    size_t first = a->rows.start[row];
+    if (round) {
+        *at_end = soft_end(a, row, byte);
+        return byte;
     }
+    // ui__rows_byte rounds inside a tab, and a wrapped row's end is the next
+    // row's start: step back to the character the column lies in.
+    if (byte > first && (ui__rows_col(&a->rows, s, row, byte) > col || soft_end(a, row, byte)))
+        byte = ui__utf8_prev(s, byte);
+    return byte;
+}
+
+// Put the cursor where the pointer is (see hit).
+static void mouse(ui_widget *w, area *a, const ui_mouse *m, bool extend)
+{
+    bool at_end;
+    size_t byte = hit(w, a, m, true, &at_end);
     ui__edit_move(&a->ed, byte, extend);
     a->at_row_end = at_end;
     a->goal = -1;
     done(w, a, false);
+}
+
+// The word-class run (ui__edit_word_at) of the character under the pointer.
+static void word_under(ui_widget *w, area *a, const ui_mouse *m, size_t *from, size_t *to)
+{
+    bool at_end;
+    ui__edit_word_at(&a->ed, hit(w, a, m, false, &at_end), from, to);
+}
+
+static void select_words(ui_widget *w, area *a, size_t anchor, size_t cur)
+{
+    ui__edit_select(&a->ed, anchor, cur);
+    a->at_row_end = false;
+    a->goal = -1;
+    done(w, a, false);
+}
+
+// A double-click: select the word under the pointer, cursor at its end.
+static void mouse_double(ui_widget *w, area *a, const ui_mouse *m)
+{
+    word_under(w, a, m, &a->word_from, &a->word_to);
+    a->by_word = true;
+    select_words(w, a, a->word_from, a->word_to);
+}
+
+// A drag after a double-click: the selection grows by whole words and always
+// holds the double-clicked one.
+static void mouse_word_drag(ui_widget *w, area *a, const ui_mouse *m)
+{
+    size_t from, to;
+    word_under(w, a, m, &from, &to);
+    if (from < a->word_from)
+        select_words(w, a, a->word_to, from);
+    else if (to > a->word_to)
+        select_words(w, a, a->word_from, to);
+    else
+        select_words(w, a, a->word_from, a->word_to);
 }
 
 // ---- The proc ------------------------------------------------------------------------
@@ -690,6 +744,7 @@ static int area_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_FOCUS_OUT:
     case UI_MSG_ENABLE:
         a->dragging = false;
+        a->by_word = false;
         blink_sync(w, a, false);
         ui_widget_invalidate(w);
         return 1;
@@ -698,17 +753,24 @@ static int area_proc(ui_widget *w, int msg, void *arg)
         if (m->button != UI_BUTTON_LEFT)
             return 0;
         a->dragging = true;
-        mouse(w, a, m, m->mods & UI_MOD_SHIFT);
+        a->by_word = false;
+        if (m->double_click)
+            mouse_double(w, a, m);
+        else
+            mouse(w, a, m, m->mods & UI_MOD_SHIFT);
         return 1;
     }
     case UI_MSG_MOUSE_MOVE:
-        if (a->dragging)
+        if (a->dragging && a->by_word)
+            mouse_word_drag(w, a, arg);
+        else if (a->dragging)
             mouse(w, a, arg, true);
         return 1;
     case UI_MSG_MOUSE_UP:
         if (((ui_mouse *)arg)->button != UI_BUTTON_LEFT)
             return 0;
         a->dragging = false;
+        a->by_word = false;
         return 1;
     case UI_MSG_WHEEL:
         set_top(w, a, a->top - ((ui_mouse *)arg)->wheel * WHEEL_ROWS);

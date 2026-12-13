@@ -31,6 +31,8 @@ typedef struct {
     ui_edit ed;
     bool password;
     bool dragging;            // the left button went down on the field
+    bool by_word;             // ... with a double-click: the drag extends by words
+    size_t word_from, word_to;   // the double-clicked word (bytes)
     bool blink_on;            // the cursor is in its visible half
     int timer;                // the blink timer's id; 0: none
     size_t scroll;            // first visible cell
@@ -358,9 +360,10 @@ static bool is_printable(uint32_t ch)
     return ch >= 0x20 && ch != 0x7F && !(ch >= 0x80 && ch < 0xA0);
 }
 
-// The cell under pointer column x; past an edge, one cell beyond the view,
-// so dragging scrolls a cell per motion event.
-static size_t cell_at(ui_widget *w, field *f, int x)
+// The cell under pointer column x: with round, the nearest boundary (a
+// cursor place), else the character under it. Past an edge, one cell beyond
+// the view, so dragging scrolls a cell per motion event.
+static size_t cell_at(ui_widget *w, field *f, int x, bool round)
 {
     const char *s = ui__edit_str(&f->ed);
     size_t count = ui__utf8_count(s), vis = visible(w), cell;
@@ -368,15 +371,46 @@ static size_t cell_at(ui_widget *w, field *f, int x)
     if (x < PAD)
         cell = f->scroll > 0 ? f->scroll - 1 : 0;
     else if (x >= w->w - PAD)
-        cell = f->scroll + vis + 1;
+        cell = f->scroll + vis + (round ? 1 : 0);
     else
-        cell = f->scroll + (size_t)((x - PAD + cw / 2) / cw);
+        cell = f->scroll + (size_t)((x - PAD + (round ? cw / 2 : 0)) / cw);
     return cell > count ? count : cell;
 }
 
 static void mouse(ui_widget *w, field *f, const ui_mouse *m, bool extend)
 {
-    ui__edit_move(&f->ed, byte_of(ui__edit_str(&f->ed), cell_at(w, f, m->x)), extend);
+    ui__edit_move(&f->ed, byte_of(ui__edit_str(&f->ed), cell_at(w, f, m->x, true)), extend);
+    done(w, f, false);
+}
+
+// The word-class run (ui__edit_word_at) of the character under the pointer.
+static void word_under(ui_widget *w, field *f, const ui_mouse *m, size_t *from, size_t *to)
+{
+    size_t i = byte_of(ui__edit_str(&f->ed), cell_at(w, f, m->x, false));
+    ui__edit_word_at(&f->ed, i, from, to);
+}
+
+// A double-click: select the word under the pointer, cursor at its end.
+static void mouse_double(ui_widget *w, field *f, const ui_mouse *m)
+{
+    word_under(w, f, m, &f->word_from, &f->word_to);
+    ui__edit_select(&f->ed, f->word_from, f->word_to);
+    f->by_word = true;
+    done(w, f, false);
+}
+
+// A drag after a double-click: the selection grows by whole words and always
+// holds the double-clicked one.
+static void mouse_word_drag(ui_widget *w, field *f, const ui_mouse *m)
+{
+    size_t a, b;
+    word_under(w, f, m, &a, &b);
+    if (a < f->word_from)
+        ui__edit_select(&f->ed, f->word_to, a);
+    else if (b > f->word_to)
+        ui__edit_select(&f->ed, f->word_from, b);
+    else
+        ui__edit_select(&f->ed, f->word_from, f->word_to);
     done(w, f, false);
 }
 
@@ -426,6 +460,7 @@ static int field_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_FOCUS_OUT:
     case UI_MSG_ENABLE:
         f->dragging = false;
+        f->by_word = false;
         blink_sync(w, f, false);
         ui_widget_invalidate(w);
         return 1;
@@ -434,17 +469,24 @@ static int field_proc(ui_widget *w, int msg, void *arg)
         if (m->button != UI_BUTTON_LEFT)
             return 0;
         f->dragging = true;
-        mouse(w, f, m, m->mods & UI_MOD_SHIFT);
+        f->by_word = false;
+        if (m->double_click)
+            mouse_double(w, f, m);
+        else
+            mouse(w, f, m, m->mods & UI_MOD_SHIFT);
         return 1;
     }
     case UI_MSG_MOUSE_MOVE:
-        if (f->dragging)
+        if (f->dragging && f->by_word)
+            mouse_word_drag(w, f, arg);
+        else if (f->dragging)
             mouse(w, f, arg, true);
         return 1;
     case UI_MSG_MOUSE_UP:
         if (((ui_mouse *)arg)->button != UI_BUTTON_LEFT)
             return 0;
         f->dragging = false;
+        f->by_word = false;
         return 1;
     case UI_MSG_KEY_DOWN:
         return key_down(w, f, arg);

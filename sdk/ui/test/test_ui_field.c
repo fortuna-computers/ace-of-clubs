@@ -102,6 +102,42 @@ static void test_edit_words(void)
     free(e.text);
 }
 
+static void word_at_is(ui_edit *e, size_t i, size_t from, size_t to)
+{
+    size_t a = 99, b = 99;
+    ui__edit_word_at(e, i, &a, &b);
+    assert(a == from && b == to);
+}
+
+static void test_edit_word_at(void)
+{
+    ui_edit e = { .max = 255 };
+    word_at_is(&e, 0, 0, 0);   // empty text
+    ui__edit_set(&e, "ab_1  .,x\ny\n\nz");
+    // a b _ 1 sp sp . , x \n y \n \n z
+    // 0 1 2 3 4  5  6 7 8 9  10 11 12 13
+    word_at_is(&e, 0, 0, 4);
+    word_at_is(&e, 3, 0, 4);
+    word_at_is(&e, 4, 4, 6);    // blanks
+    word_at_is(&e, 6, 6, 8);    // punctuation
+    word_at_is(&e, 8, 8, 9);
+    word_at_is(&e, 9, 8, 9);    // on the '\n': the character before
+    word_at_is(&e, 10, 10, 11); // a line of its own: the '\n's not taken
+    word_at_is(&e, 12, 12, 12); // an empty line: empty
+    word_at_is(&e, 14, 13, 14); // the end: the character before
+    word_at_is(&e, 99, 13, 14); // clamped
+    ui__edit_set(&e, "x\n");
+    word_at_is(&e, 2, 2, 2);    // the end after a '\n'
+    ui__edit_set(&e, "a\tb");
+    word_at_is(&e, 1, 1, 2);    // a tab is a blank
+    // UTF-8 stays whole: "a\xc3\xa7\xc3\xa3o x"
+    ui__edit_set(&e, "a\xc3\xa7\xc3\xa3o x");
+    word_at_is(&e, 3, 0, 6);
+    e.one_word = true;
+    word_at_is(&e, 7, 0, 8);
+    free(e.text);
+}
+
 static void test_edit_max(void)
 {
     ui_edit e = { .max = 3 };
@@ -527,6 +563,108 @@ static void test_mouse_select_and_scroll(void)
     ui_exit();
 }
 
+// The middle of the field's cell c (text origin x 13, 7 px a cell).
+#define CELL_X(c) (10 + 3 + 7 * (c) + 3)
+
+static void dbl(int x)
+{
+    fake_press_double(1, UI_BUTTON_LEFT, x, 20);
+    assert(ui_dispatch() == 0);
+}
+
+static void drag_to(int x)
+{
+    fake_move(1, x, 20, 1);
+    assert(ui_dispatch() == 0);
+}
+
+static void release(int x)
+{
+    fake_press(1, UI_BUTTON_LEFT, x, 20, false);
+    assert(ui_dispatch() == 0);
+}
+
+static void test_double_click(void)
+{
+    ui_window *win;
+    ui_widget *f = setup(&win);
+    ui_widget_set_text(f, "foo bar_baz qux");
+    // A first press, then the double: the word under the pointer.
+    click(CELL_X(6), 20);
+    dbl(CELL_X(6));
+    sel_is(f, 4, 11);
+    release(CELL_X(6));
+    // The right half of the word's last cell still takes the word (no rounding).
+    dbl(10 + 3 + 7 * 10 + 6);
+    sel_is(f, 4, 11);
+    release(0);
+    // On the space: the space.
+    dbl(CELL_X(3));
+    sel_is(f, 3, 4);
+    release(0);
+    // Past the end of the text: the last word.
+    dbl(CELL_X(18));
+    sel_is(f, 12, 15);
+    release(0);
+    // Drag into "qux": "bar_baz qux"; into "foo": "foo bar_baz", cursor at 0;
+    // back inside the word: just it.
+    dbl(CELL_X(5));
+    drag_to(CELL_X(13));
+    sel_is(f, 4, 15);
+    drag_to(CELL_X(1));
+    sel_is(f, 0, 11);
+    key(HID_RIGHT, UI_MOD_SHIFT);   // the cursor was at 0, the anchor at 11
+    sel_is(f, 1, 11);
+    dbl(CELL_X(5));
+    drag_to(CELL_X(8));
+    sel_is(f, 4, 11);
+    // Released: moves change nothing; a single click places the cursor.
+    release(CELL_X(8));
+    drag_to(CELL_X(13));
+    sel_is(f, 4, 11);
+    fake_press(1, UI_BUTTON_LEFT, 10 + 3 + 7 * 2, 20, true);
+    assert(ui_dispatch() == 0);
+    sel_is(f, 2, 2);
+    drag_to(10 + 3 + 7 * 6);
+    sel_is(f, 2, 6);   // a plain drag, not by words
+    release(0);
+    // Punctuation run.
+    ui_widget_set_text(f, "a...b");
+    dbl(CELL_X(2));
+    sel_is(f, 1, 4);
+    release(0);
+    // A UTF-8 word stays whole.
+    ui_widget_set_text(f, "a\xc3\xa7\xc3\xa3o x");
+    dbl(CELL_X(1));
+    sel_is(f, 0, 6);
+    release(0);
+    // Empty text: nothing, no crash.
+    ui_widget_set_text(f, "");
+    dbl(CELL_X(1));
+    sel_is(f, 0, 0);
+    release(0);
+    // Password: all of it.
+    ui_widget_set_text(f, "one two");
+    assert(ui_field_set_password(f, true) == 0);
+    dbl(CELL_X(1));
+    sel_is(f, 0, 7);
+    release(0);
+    assert(ui_field_set_password(f, false) == 0);
+    // A drag past the right edge scrolls and extends by words. 20 cells
+    // visible; the words are 4 cells and a space.
+    ui_widget_set_text(f, "aaaa bbbb cccc dddd eeee ffff gggg");
+    key(HID_HOME, 0);
+    dbl(CELL_X(1));
+    sel_is(f, 0, 4);
+    drag_to(10 + 146 + 30);   // cell 20: "eeee" (20..24)
+    sel_is(f, 0, 24);
+    redraw(f);
+    assert(fake_count("\"aaaa bbbb cccc dddd \"") == 0);   // scrolled
+    release(0);
+    assert(changes == 0);
+    ui_exit();
+}
+
 static void test_selection_look(void)
 {
     ui_window *win;
@@ -622,6 +760,7 @@ int main(void)
     test_edit_insert();
     test_edit_delete();
     test_edit_words();
+    test_edit_word_at();
     test_edit_max();
     test_fit_and_paint();
     test_typing_and_changed();
@@ -631,6 +770,7 @@ int main(void)
     test_password();
     test_tab_and_click_focus();
     test_mouse_select_and_scroll();
+    test_double_click();
     test_selection_look();
     test_blink();
     test_disabled();

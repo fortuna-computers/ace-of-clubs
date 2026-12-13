@@ -296,13 +296,14 @@ static void entered(ui_widget *w, int event, void *arg, void *user)
     (void)event;
     (void)arg;
     int cur = ui_list_current(w);
-    printf("uidemo: %s: Enter on \"%s\" (data %ld)\n", (const char *)user,
+    printf("uidemo: %s: activated \"%s\" (data %ld)\n", (const char *)user,
            cur >= 0 ? ui_list_text(w, cur) : "", cur >= 0 ? (long)ui_list_data(w, cur) : 0L);
     fflush(stdout);
 }
 
-// List boxes: a single one of 30 rows (Enter prints the row), a multiple
-// one (Ctrl and Shift click, Shift+arrows, Ctrl+Space) and a disabled one.
+// List boxes: a single one of 30 rows (Enter or a double-click prints the
+// row), a multiple one (Ctrl and Shift click, Shift+arrows, Ctrl+Space) and a
+// disabled one.
 static void list_window(void)
 {
     ui_window *win = ui_window_new("Lists", 400, 150, 0);

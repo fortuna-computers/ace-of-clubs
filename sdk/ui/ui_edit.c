@@ -131,6 +131,46 @@ size_t ui__edit_word_next(const ui_edit *e, size_t i)
     return i;
 }
 
+// The class of a byte for a double-click: 0 word, 1 blank, 2 other.
+static int char_class(unsigned char c)
+{
+    if (is_word(c))
+        return 0;
+    if (c == ' ' || c == '\t')
+        return 1;
+    return 2;
+}
+
+void ui__edit_word_at(const ui_edit *e, size_t i, size_t *from, size_t *to)
+{
+    const char *s = ui__edit_str(e);
+    size_t len = strlen(s);
+    if (i > len)
+        i = len;
+    if (e->one_word) {
+        *from = 0;
+        *to = len;
+        return;
+    }
+    // A double-click past the end, or on a line break, takes the character
+    // before it; a line break itself is never selected.
+    if (i == len || s[i] == '\n') {
+        if (i == 0 || s[i - 1] == '\n') {
+            *from = *to = i;
+            return;
+        }
+        i--;
+    }
+    int cls = char_class((unsigned char)s[i]);
+    size_t a = i, b = i;
+    while (a > 0 && s[a - 1] != '\n' && char_class((unsigned char)s[a - 1]) == cls)
+        a--;
+    while (b < len && s[b] != '\n' && char_class((unsigned char)s[b]) == cls)
+        b++;
+    *from = a;
+    *to = b;
+}
+
 int ui__edit_delete(ui_edit *e, int dir, bool word, bool *changed)
 {
     const char *s = ui__edit_str(e);

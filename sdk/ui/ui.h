@@ -455,7 +455,10 @@ ui_widget *ui_radio_selected(ui_widget *parent);
 // ---- Text field (task 9.2.5) ---------------------------------------------------
 
 // A single-line text field: cursor, selection (Shift+arrows, mouse drag,
-// Ctrl+A), Ctrl+arrows by word, a blinking cursor. The text is UTF-8
+// Ctrl+A), Ctrl+arrows by word, a blinking cursor. A double-click selects
+// the word under the pointer (or the run of blanks or punctuation; a
+// password field: all of it); a drag that follows extends by whole words.
+// The text is UTF-8
 // (ui_widget_set_text / ui_widget_text); ui_widget_set_text puts the cursor
 // at the end and never calls the program's callbacks. UI_CHANGED (arg NULL)
 // after each edit by the user; UI_ACTIVATE (arg NULL) on Enter: with a
@@ -475,7 +478,8 @@ int ui_field_selection(ui_widget *w, size_t *start, size_t *end);
 
 // ---- Text area (task 9.2.11) ---------------------------------------------------
 
-// A multi-line text area: the text field's keys and mouse, over rows.
+// A multi-line text area: the text field's keys and mouse (double-click
+// included; a line break is never part of the word), over rows.
 // Word wrap (a long word breaks at the edge) unless UI_AREA_NOWRAP; a
 // vertical scrollbar (and with NOWRAP a horizontal one) shows only when
 // needed. '\t' is drawn to the next multiple of 8 cells; '\r' is dropped
@@ -533,8 +537,9 @@ int ui_scroll_set_step(ui_widget *w, int step);
 // keeps copies of the text), with a vertical scrollbar that shows only when
 // the rows don't fit. Focusable. Keys: Up, Down, PgUp, PgDn, Home, End move
 // the current row (the one with the dotted focus rectangle) and select it;
-// Enter emits UI_ACTIVATE (with no callback it goes on to the window's
-// default widget); the wheel scrolls 3 rows without touching the selection.
+// Enter or a double-click on a row (without Shift or Ctrl) emits
+// UI_ACTIVATE (with no callback it goes on to the window's default
+// widget); the wheel scrolls 3 rows without touching the selection.
 // With UI_LIST_MULTI the selection is "extended": a click selects one row,
 // Ctrl+click toggles a row, Shift+click selects a range from the anchor (the
 // last row clicked without Shift); Shift+arrows extend, Ctrl+arrows move the

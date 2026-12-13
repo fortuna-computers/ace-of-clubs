@@ -297,6 +297,10 @@ void ui__edit_move(ui_edit *e, size_t to, bool extend);
 void ui__edit_select(ui_edit *e, size_t start, size_t end);
 size_t ui__edit_word_prev(const ui_edit *e, size_t i);
 size_t ui__edit_word_next(const ui_edit *e, size_t i);
+// The run of one class (word, blank, other) around the character at byte i,
+// for a double-click; never a line break. i at the end or on a '\n': the
+// character before it, else the empty range at i. one_word: all the text.
+void ui__edit_word_at(const ui_edit *e, size_t i, size_t *from, size_t *to);
 // Add s at the end without touching the cursor or the selection. Past max,
 // whole lines go from the start (the text area's log: ui_area_append); cur
 // and anchor move back by what went (0 when theirs went). 0, or ENOMEM.

@@ -62,7 +62,10 @@ int ui_field_selection(ui_widget *w, size_t *start, size_t *end);
 ```
 
 A single-line text field with a cursor (blinking), a selection (Shift+arrows,
-mouse drag, Ctrl+A) and Ctrl+arrows by word. The text is UTF-8 (set with
+mouse drag, Ctrl+A) and Ctrl+arrows by word. A double-click selects the word
+under the pointer (or the run of blanks or punctuation; in a password field,
+all the text), and a drag that follows extends the selection by whole words.
+The text is UTF-8 (set with
 `ui_widget_set_text`, which puts the cursor at the end; read with
 `ui_widget_text`). `UI_CHANGED` after each edit by the user; `UI_ACTIVATE` on
 Enter: with a callback set, Enter stops there, otherwise it goes on to the
@@ -86,7 +89,8 @@ int ui_area_select(ui_widget *w, size_t start, size_t end);
 int ui_area_selection(ui_widget *w, size_t *start, size_t *end);
 ```
 
-A multi-line text area: the text field's keys and mouse, over rows. Words wrap
+A multi-line text area: the text field's keys and mouse (double-click
+included; a line break is never part of the word), over rows. Words wrap
 (a long word breaks at the edge) unless `UI_AREA_NOWRAP`; a vertical scroll bar
 (and, with no wrap, a horizontal one) shows only when needed. Keys: arrows,
 Home and End by row, PgUp and PgDn, Ctrl+Home and Ctrl+End, Shift extends,
@@ -138,8 +142,8 @@ int ui_list_show(ui_widget *w, int index);
 
 A list of one-line rows, each with its UTF-8 text (copied) and an `intptr_t`
 value, and a vertical scroll bar shown only when needed. Keys: Up, Down, PgUp,
-PgDn, Home and End move the current row and select it; Enter emits
-`UI_ACTIVATE`; the wheel scrolls three rows. With `UI_LIST_MULTI` the selection
+PgDn, Home and End move the current row and select it; Enter, or a
+double-click on a row without Shift or Ctrl, emits `UI_ACTIVATE`; the wheel scrolls three rows. With `UI_LIST_MULTI` the selection
 is extended: a click selects one row, Ctrl+click toggles, Shift+click selects a
 range; Shift+arrows extend, Ctrl+arrows move the current row only, Space selects
 and Ctrl+Space toggles. `UI_CHANGED` once per user action. A width of 0 fits

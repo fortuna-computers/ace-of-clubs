@@ -145,7 +145,12 @@ void fake_press_mods(int win, int button, int x, int y, bool pressed, unsigned m
 
 void fake_press_double(int win, int button, int x, int y)
 {
-    card(win, (FcEvent){ .type = FC_EV_MOUSE_BUTTON, .pressed = true,
+    fake_press_double_mods(win, button, x, y, 0);
+}
+
+void fake_press_double_mods(int win, int button, int x, int y, unsigned mods)
+{
+    card(win, (FcEvent){ .type = FC_EV_MOUSE_BUTTON, .pressed = true, .modifiers = (uint8_t)mods,
                          .mouse_button = { .button = (uint8_t)button, .x = (int16_t)x,
                                            .y = (int16_t)y, .double_click = true } });
 }

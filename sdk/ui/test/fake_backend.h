@@ -33,6 +33,7 @@ void fake_clip_fail(int err);
 void fake_press(int win, int button, int x, int y, bool pressed);
 void fake_press_mods(int win, int button, int x, int y, bool pressed, unsigned mods);
 void fake_press_double(int win, int button, int x, int y);   // a press that is the second of a double click
+void fake_press_double_mods(int win, int button, int x, int y, unsigned mods);
 void fake_move(int win, int x, int y, unsigned buttons);
 void fake_key(int win, int hid, uint32_t ch, unsigned mods, bool pressed);
 void fake_expose(int win, int x, int y, int w, int h);

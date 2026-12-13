@@ -325,6 +325,10 @@ static int mouse_down(ui_widget *w, list *l, const ui_mouse *m)
         return 1;
     l->captured = true;
     changed_event(w, click_row(w, l, r, m->mods));
+    // The first click of a double-click selected the row: the second
+    // activates it, as Enter does.
+    if (m->double_click && !(m->mods & (UI_MOD_SHIFT | UI_MOD_CTRL)))
+        ui_emit(w, UI_ACTIVATE, NULL);
     return 1;
 }
 

@@ -476,6 +476,70 @@ static void test_mouse(void)
     ui_exit();
 }
 
+static void dbl(int x, int y)
+{
+    fake_press_double(1, UI_BUTTON_LEFT, x, y);
+    assert(ui_dispatch() == 0);
+}
+
+// The middle of cell col in row (window coordinates).
+#define CX(col) (AX + 3 + 7 * (col) + 3)
+#define RY(row) (AY + 3 + 14 * (row) + 5)
+
+static void test_double_click(void)
+{
+    ui_window *win;
+    ui_widget *a = setup(&win, 0);
+    // Rows (10 cells): "hello " (0-6), "world " (6-12), "bigger" (12-18), "ab" (19-21).
+    ui_widget_set_text(a, "hello world bigger\nab");
+    // A word on a middle row.
+    dbl(CX(2), RY(1));
+    sel_is(a, 6, 11);
+    release(CX(2), RY(1));
+    // Past a wrapped row's end: its last character (the space).
+    dbl(CX(8), RY(0));
+    sel_is(a, 5, 6);
+    release(0, 0);
+    // After a click at a wrap end (the cursor drawn at row 0's end), the
+    // double-click's cursor (byte 6) is drawn at row 1's start.
+    click(CX(8), RY(0));
+    sel_is(a, 6, 6);
+    dbl(CX(5), RY(0));
+    sel_is(a, 5, 6);
+    release(0, 0);
+    repaint(a);
+    assert(fake_count("line 13,27 13,40 c0") == 1);
+    // At a line's end: the word, without the '\n'.
+    dbl(CX(8), RY(2));
+    sel_is(a, 12, 18);
+    release(0, 0);
+    // A drag across rows extends by words, both ways.
+    dbl(CX(2), RY(1));
+    move(CX(0), RY(3));
+    sel_is(a, 6, 21);
+    move(CX(1), RY(0));
+    sel_is(a, 0, 11);
+    key(HID_RIGHT, UI_MOD_SHIFT);   // the cursor was at 0
+    sel_is(a, 1, 11);
+    release(0, 0);
+    // An empty line: an empty selection, the cursor there.
+    ui_widget_set_text(a, "ab\n\ncd");
+    dbl(CX(3), RY(1));
+    sel_is(a, 3, 3);
+    release(0, 0);
+    // Below the last row: the last word.
+    dbl(CX(1), RY(3));
+    sel_is(a, 4, 6);
+    release(0, 0);
+    // Ending in '\n': below the last row is the empty line after it.
+    ui_widget_set_text(a, "ab\n");
+    dbl(CX(1), RY(3));
+    sel_is(a, 3, 3);
+    release(0, 0);
+    assert(changes == 0);
+    ui_exit();
+}
+
 static void test_wheel(void)
 {
     ui_window *win;
@@ -524,6 +588,7 @@ int main(void)
     test_limit_typing();
     test_append();
     test_mouse();
+    test_double_click();
     test_wheel();
     test_resize_and_misuse();
     printf("test_ui_area: all passed\n");

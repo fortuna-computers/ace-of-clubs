@@ -322,6 +322,47 @@ static void test_enter(void)
     ui_exit();
 }
 
+static void double_click(int button, int row, unsigned mods)
+{
+    fake_press_double_mods(1, button, LIST_X, ROW_Y(row), mods);
+    assert(ui_dispatch() == 0);
+    fake_press_mods(1, button, LIST_X, ROW_Y(row), false, mods);
+    assert(ui_dispatch() == 0);
+}
+
+static void test_double_click(void)
+{
+    ui_widget *l = setup(0, 5, 3);
+    assert(ui_on(l, UI_ACTIVATE, on_event, NULL) == 0);
+    click(1, 0);   // a single click: no UI_ACTIVATE
+    assert(activates == 0 && ui_list_selected(l) == 1);
+    double_click(UI_BUTTON_LEFT, 1, 0);
+    assert(activates == 1 && ui_list_selected(l) == 1);
+    // A first click on a row, then the double on another (the card's rules
+    // make this rare): the double's row is selected, then activated.
+    double_click(UI_BUTTON_LEFT, 2, 0);
+    assert(activates == 2 && ui_list_selected(l) == 2);
+    // Below the last row: nothing.
+    double_click(UI_BUTTON_LEFT, 4, 0);
+    assert(activates == 2);
+    // The right button: no activation.
+    double_click(UI_BUTTON_RIGHT, 0, 0);
+    assert(activates == 2);
+    ui_exit();
+
+    // In a multi list, Ctrl (toggle) and Shift (range) don't activate.
+    l = setup(UI_LIST_MULTI, 5, 3);
+    assert(ui_on(l, UI_ACTIVATE, on_event, NULL) == 0);
+    click(0, 0);
+    double_click(UI_BUTTON_LEFT, 2, UI_MOD_CTRL);
+    double_click(UI_BUTTON_LEFT, 1, UI_MOD_SHIFT);
+    assert(activates == 0);
+    double_click(UI_BUTTON_LEFT, 1, 0);
+    assert(activates == 1);
+    sel_is(l, "1");
+    ui_exit();
+}
+
 static void test_empty(void)
 {
     ui_widget *l = setup(0, 5, 0);
@@ -526,6 +567,7 @@ int main(void)
     test_remove_shifts();
     test_single_mouse_keys();
     test_enter();
+    test_double_click();
     test_empty();
     test_multi();
     test_drag();

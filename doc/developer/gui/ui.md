@@ -265,7 +265,7 @@ pair. `ui_emit` is for widget procs: it calls the program's callback, if any.
 | `UI_DIALOG_DONE` | dialog | it ended (`int *`, the result; -1 when aborted) |
 | `UI_CLICKED` | button | pressed and released over it |
 | `UI_CHANGED` | widgets | state or contents changed **by the user** |
-| `UI_ACTIVATE` | field, area, list | Enter (Ctrl+Enter in an area) |
+| `UI_ACTIVATE` | field, area, list | Enter (Ctrl+Enter in an area); a double-click on a list row |
 
 The calls a program makes never emit `UI_CHANGED`. The terminal widget's events
 are in [ui_term.h](ui-term.md).

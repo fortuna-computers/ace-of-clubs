@@ -284,7 +284,7 @@ test:
 	python3 -B tools/test_screenshot.py
 	for t in test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown test_ui_context test_ui_group test_ui_rows test_ui_area test_ui_dialog test_ui_msgbox test_ui_clip; do \
 	    cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
-	        -o $(HOST_BUILD)/$$t ../sdk/ui/test/$$t.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
+	        -Wl,--wrap=poll -o $(HOST_BUILD)/$$t ../sdk/ui/test/$$t.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
 	        ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c && $(HOST_BUILD)/$$t || exit 1; \
 	done
 	mkdir -p $(HOST_BUILD)/vterm
@@ -296,7 +296,7 @@ test:
 	$(HOST_BUILD)/test_vterm
 	cc $(HOST_CFLAGS) -std=gnu11 -I ../sdk/vterm/include -I ../sdk/include -fsyntax-only ../programs/tests/vtdump/vtdump.c
 	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/term -I ../sdk/ui/test -I ../sdk/wm \
-	    -I ../sdk/fortuna_client -I ../sdk/vterm/include -o $(HOST_BUILD)/test_ui_term \
+	    -I ../sdk/fortuna_client -I ../sdk/vterm/include -Wl,--wrap=poll -o $(HOST_BUILD)/test_ui_term \
 	    ../sdk/ui/test/test_ui_term.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) $(wildcard ../sdk/ui/term/*.c) \
 	    ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c $(HOST_BUILD)/vterm/*.o
 	$(HOST_BUILD)/test_ui_term

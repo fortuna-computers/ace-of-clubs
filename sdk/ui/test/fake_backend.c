@@ -5,8 +5,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <poll.h>
 #include <string.h>
-#include <time.h>
 
 static char log_buf[1 << 16];
 static size_t log_len;
@@ -14,7 +14,7 @@ static wm_event queue[256];
 static int q_head, q_count;
 static uint8_t theme[WM_THEME_COLORS_MAX];
 static int theme_n;
-static long clock_offset;
+static long clock_offset;   // the fake clock, in ms
 static int next_window;
 static int fail_event;
 static int screen_w = 640, screen_h = 480;
@@ -377,9 +377,22 @@ void *uib_clip_get(uint8_t *type, size_t *n)
     return copy;
 }
 
+// The tests link with -Wl,--wrap=poll. A wait in the event loop (ui_run, ui_dialog_run)
+// would otherwise block for real on a timeout counted in fake time; here it ends at once,
+// as if the time had passed, and the fake clock jumps by the wait.
+int __real_poll(struct pollfd *fds, nfds_t n, int timeout);
+int __wrap_poll(struct pollfd *fds, nfds_t n, int timeout)
+{
+    if (timeout <= 0)
+        return __real_poll(fds, n, timeout);
+    int r = __real_poll(fds, n, 0);
+    if (r == 0)
+        clock_offset += timeout;
+    return r;
+}
+
 long uib_now_ms(void)
 {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long)t.tv_sec * 1000L + t.tv_nsec / 1000000L + clock_offset;
+    // Fully fake: only fake_advance() moves it, so timing tests are deterministic.
+    return clock_offset;
 }

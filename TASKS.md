@@ -125,7 +125,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 | Task | Planned | Effort |
 |---|:-:|---|
-| 16.3 Flaky `test_ui_term` (~1 in 5): `uib_now_ms` (`sdk/ui/test/fake_backend.c:380`) adds the fake offset to the real monotonic clock; make the fake clock fully fake. |  |  |
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |
 
 
@@ -302,3 +301,4 @@ What the shell (3) needs from the kernel.
 
 - [x] 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests`, a code map for the WM.
 - [x] 16.2 Bug: a label does not erase its old text when the text changes.
+- [x] 16.3 Flaky `test_ui_term`: the fake clock of the UI test backend is fully fake (the event-loop `poll` is wrapped to advance it).

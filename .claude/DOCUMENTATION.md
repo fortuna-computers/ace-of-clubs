@@ -1,19 +1,23 @@
 # Documentation standard
 
-The user documentation lives in `doc/` and follows this standard. It is read in two
-places from the same files:
-- **On the computer**: the Help application (9.12) shows the pages with a tree of the
-  sections on the left. The pages are rendered by the Markdown view widget (9.2.18).
+The user documentation lives in `doc/` and follows this standard. `doc/` is the **single
+source of truth**: every other place that shows the documentation is built from it, never
+edited on its own.
 - **On the web**: the `doc/` folder browsed on GitHub, linked from the project webpage (12.1).
+- **On the computer** (later): once the Help application (9.12) is complete, the build
+  copies `doc/` into the firmware. The Help app shows the pages with a tree of the sections
+  on the left, rendered by the Markdown view widget (9.2.18).
 
 Documentation is in English. Titles are short.
 
 ## Keeping it in sync
 
-Documentation is always kept in sync with development:
-- **DEVELOP** updates the reference pages (API functions, programs, apps) for anything it
-  adds or changes, in the same commit as the code.
-- **DOCUMENTATION** sessions (`/doc`) write and update the guides, overviews and theory pages.
+Documentation is always kept in sync with development, and writing it is DEVELOP's job
+(`/dev`), because it needs the code and may need build changes (the examples):
+- A code change updates the pages it affects (API, programs, apps, internals) in the same
+  commit.
+- New pages and larger rewrites are roadmap tasks (12.2 and later), planned and developed
+  like code.
 
 ## Tree
 
@@ -33,9 +37,9 @@ file (a leaf of the tree).
 Pages must look right in the Markdown view widget as well as on GitHub:
 - No raw HTML (it is shown as text) and no Mermaid.
 - Diagrams are ASCII art in code blocks.
-- Images (screenshots) show only on the web: on the computer the widget shows `[alt]`.
-  Always write alt text that is useful on its own. Images go in an `img/` folder next to
-  the page and are not packed into the `/sys` ROM disk.
+- Images (screenshots, the schematic) go in an `img/` folder next to the page. For now
+  the Help app shows only their alt text as a placeholder, so always write alt text that
+  is useful on its own. A format the computer can show may be added later.
 - Keep tables narrow (few columns, short cells) and code lines at most 80 columns.
 
 ## Kinds of page
@@ -43,21 +47,35 @@ Pages must look right in the Markdown view widget as well as on GitHub:
 **Theory** (an overview or a concept): explanatory text, with ASCII diagrams where they
 help.
 
-**Reference** (an API function, a program, an app): follows a standard similar to
+**Reference** (an API header, a program, an app): follows a standard similar to
 https://devdocs.io/c/algorithm/bsearch, but much less dense. No "See also" or references
-section. Templates:
+section.
 
-Function (Ace of Clubs API, or a POSIX function that behaves differently):
+**APIs are documented by header, not by function.** One page per header, both for POSIX
+and standard C headers (`stdio.h`, `unistd.h`, ...) and for Ace of Clubs' own headers. A
+header page starts with a short introduction and a list of its functions:
+- POSIX and standard C headers: the list says what is supported and what is not. Only
+  the functions that behave differently from POSIX get a section of their own.
+- Ace of Clubs headers: every function gets a section.
 
-    # name
-    ## Synopsis
-    C prototype, with its #include. Lua prototype, when a Lua binding exists.
-    ## Description
-    ## Parameters
-    ## Return value
-    ## Notes
+Templates:
+
+Header page:
+
+    # stdio.h
+    What the header is for, in a few lines.
+    ## Functions
+    List of the functions (for POSIX: supported or not, one line each).
+    ## name
+    One section per documented function:
+    ### Synopsis
+    C prototype. Lua prototype, when a Lua binding exists.
+    ### Description
+    ### Parameters
+    ### Return value
+    ### Notes
     Only when there is something to note (limits, differences from POSIX).
-    ## Example
+    ### Example
     C, and Lua when a binding exists.
 
 Shell program:
@@ -78,13 +96,9 @@ GUI application:
     ## How to use it
     ## Keys
 
-**Lua.** Lua prototypes and examples are given only where a Lua binding exists (today:
-the `posix` and `ace` modules). Where none exists, the page shows C only.
-
-**POSIX.** The standard C and POSIX functions are not documented one by one: one page per
-header (`stdio.h`, `unistd.h`, ...) lists the functions that are supported and what
-differs. A function gets its own page only when it behaves differently from POSIX. Every
-Ace of Clubs specific function gets its own page.
+**Lua.** Document the Lua bindings that exist today (the `posix` and `ace` modules).
+Where a function has no binding, the page shows C only. When a binding is added, the
+change that adds it updates the page.
 
 **Screenshots** where they help: user pages on GUI applications, the GUI library's
 widgets.
@@ -114,11 +128,15 @@ Each example page shows its file and explains it.
   - Oddities: what is different in Ace of Clubs from other computers
 - **Developer documentation**
   - Getting started: the SDK, building a program, running it from the SD card
-  - POSIX APIs (one page per header, see above)
-  - Ace of Clubs APIs
+  - POSIX APIs (one page per header)
+  - Ace of Clubs APIs (one page per header)
   - GUI development (with a visual index of the widgets)
   - Examples (see above)
 - **Ace of Clubs internals**
+  - Hardware: what the computer is made of (ESP32-S3 N16R8, SD card, real-time clock,
+    the graphics card link, UART and USB ports, power, buttons), the schematic (an
+    image of `schematic.pdf`, the KiCad files in `schematic/`) and an explanation of it,
+    block by block, with the pinout
   - Kernel overview
   - Boot sequence
   - Memory: internal RAM and PSRAM
@@ -127,7 +145,7 @@ Each example page shows its file and explains it.
   - IPC
   - Kernel drivers
   - Kernel modules
-  - Graphics card and its SPI protocol
+  - Graphics card: a brief overview (what it does, how it is connected), then a link to
+    its project page, https://github.com/fortuna-computers/fortuna-graphics-card
   - Networking
-  - Build and tests
-  - Hardware and pinout
+  - Build system

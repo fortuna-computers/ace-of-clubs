@@ -14,13 +14,11 @@ Make this session a DOCUMENTATION session: moving things around and adding snipp
 3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.
 
 ## Rules
-- Documents only (`.claude/`, `TASKS.md`, `doc/`): never code, programs, tests or build files.
+- Documents only (`.claude/`, `TASKS.md`): never code, programs, tests or build files.
   Commit and push at any point; no tests, no lock.
 - No design work and no interviews: if the edit needs a decision, say so and ask, or hand it
   to a PLAN session (`/planning`).
-- `doc/` (the user documentation) follows `.claude/DOCUMENTATION.md`. DOCUMENTATION sessions
-  write and update its guides, overviews and theory pages; DEVELOP keeps the reference pages
-  in sync with the code.
+- `doc/` (the user documentation) is written only by DEVELOP (`.claude/DOCUMENTATION.md`).
 
 ## Typical work
 - Move text between documents, add a snippet to the right file, fix cross-references, tidy

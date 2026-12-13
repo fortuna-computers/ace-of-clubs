@@ -16,7 +16,7 @@ Run in a fresh session after a task's code commit. Arguments (optional): a commi
    - `.claude/modules/**/<module>.md`: for each module whose interface or design changed.
    - `.claude/COVERAGE.md`: if `test/board/` changed, or a hand check (its "Checks by hand" section) was added or done.
    - `.claude/design.md`: only if the module list or overall picture changed.
-   - `doc/`: DEVELOP already updated the reference pages; if the commits changed something a guide or overview page describes, update that page too (`.claude/DOCUMENTATION.md`).
+   - Never write `doc/`: DEVELOP keeps it in sync. If a commit left a `doc/` page out of date, add it to STATUS's "Next".
 3. **If something is unclear** (a decision without a reason, a task you can't match), ask rather than invent.
-4. **Commit and push** only the `.claude/` files, `TASKS.md` and `doc/`: subject `Docs: <task>`, plus the commit attribution lines. No test run needed.
+4. **Commit and push** only the `.claude/` files and `TASKS.md`: subject `Docs: <task>`, plus the commit attribution lines. No test run needed.
 5. Report in a few lines what was updated.

@@ -66,11 +66,11 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.20 Font dialog: a standard library dialog to pick a built-in font (`ui_font_dialog_run`), for the IDE, `term` (9.3c), Notepad (`ui-font-dialog.md`). | ✅ | S |
 | &nbsp;&nbsp;&nbsp;9.2.21 Open/Save file dialog: a standard library dialog (`ui_file_dialog_run`) to pick a file to open or save, for Notepad (9.4d), the pixel art editor (9.10), the Markdown viewer (9.11), the IDE (9.5) (`ui-file-dialog.md`). | ✅ | M |
 | 9.3 GUI terminal (`term` program and widget). | ✅ |  |
-| &nbsp;&nbsp;&nbsp;9.3c Font and colors settings in `term`. |  |  |
+| &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (`term-cursor.md`, after c1); c3 settings dialog (`term-settings.md`, after c2 and 9.2.20). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M |
 | 9.4 Useful apps. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4b Calendar from the clock icon (`wm-calendar.md`). | ✅ | M |
 | &nbsp;&nbsp;&nbsp;9.4c Calculator, Standard and Programmer: a engine (`calc-engine.md`), b UI (`calc-ui.md`). | ✅ | a: M, b: M |
-| &nbsp;&nbsp;&nbsp;9.4d Notepad: a text area with open and save. |  |  |
+| &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M |
 | &nbsp;&nbsp;&nbsp;9.4e Simple games: Solitaire, Flappy Bird. |  |  |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M |
 | &nbsp;&nbsp;&nbsp;9.4g Settings: Processes page (memory and processes, Kill): g1 `ace_mem_info` (`mem-info.md`), g2 the page (`settings-processes.md`, after g1). | ✅ | g1: S, g2: M |

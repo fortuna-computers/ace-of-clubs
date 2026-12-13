@@ -98,3 +98,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`kill` through kshell-drive.sh.** `kill PID` typed right after `kshell@3` sometimes did not take (three uidemos left running). Provisional: not looked into.
 - **`test_kshell.py` setup flake.** "gpio isr service already installed"; not looked at (seen in 16.3).
 - **Missing screenshots.** The Start menu and Wi-Fi drop-down have none (menus need a click or F10 on the card).
+
+## Notepad (9.4d)
+
+- Notepad's 64 KB file cap (`NP_MAX`) is provisional: 9.4d1 measures typing at 64 KB on the board (`uitest areabench`); above ~50 ms per edit it drops to 32 KB. The 32 KB undo history cap per widget (`UI_UNDO_MAX`) is provisional too.

@@ -10,7 +10,7 @@ entry here.
 
 ## Running it
 
-By hand: `doc/board-testing.md`.
+By hand: `test/board/README.md` "Running it by hand" (from 12.2a; until then `doc/board-testing.md`).
 
 ## What is covered
 

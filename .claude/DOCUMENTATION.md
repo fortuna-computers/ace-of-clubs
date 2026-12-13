@@ -24,11 +24,14 @@ Documentation is always kept in sync with development, and writing it is DEVELOP
 Documentation is organized as a tree, and the folders follow it. Each page is one `.md`
 file (a leaf of the tree).
 
-- Every folder has an `index.md`: a short introduction and an **ordered list of links**
+- Three top folders: `doc/user/`, `doc/developer/`, `doc/internals/`.
+- Every folder has a `README.md`: a short introduction and an **ordered list of links**
   to its children (pages and subfolders). The order of that list is the order shown in
-  the Help app's tree, and on GitHub it is the folder's landing page.
-- File names are short, lowercase, with `-` between words, and **unique across `doc/`**,
-  so search by name (9.12) finds one page.
+  the Help app's tree, and GitHub shows it as the folder's landing page.
+- File names are short, lowercase, with `-` between words, and **unique across `doc/`**
+  (`README.md` excepted), so search by name (9.12) finds one page. Where names would
+  clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the
+  kernel's `fs.h`), `ex-i2c.md` (an example).
 - Links are relative (`../posix/stdio.md`, `#return-value`), so they work both on the
   computer and on GitHub.
 
@@ -37,9 +40,11 @@ file (a leaf of the tree).
 Pages must look right in the Markdown view widget as well as on GitHub:
 - No raw HTML (it is shown as text) and no Mermaid.
 - Diagrams are ASCII art in code blocks.
-- Images (screenshots, the schematic) go in an `img/` folder next to the page. For now
-  the Help app shows only their alt text as a placeholder, so always write alt text that
-  is useful on its own. A format the computer can show may be added later.
+- Images go in an `img/` folder next to the page. For now the Help app shows only their
+  alt text as a placeholder, so always write alt text that is useful on its own. A
+  format the computer can show may be added later.
+- Links that leave `doc/` (the schematic, the graphics card) are absolute GitHub URLs,
+  since `doc/` will be copied into the firmware on its own.
 - Keep tables narrow (few columns, short cells) and code lines at most 80 columns.
 
 ## Kinds of page
@@ -91,17 +96,23 @@ Shell program:
 GUI application:
 
     # Name
-    ![screenshot: <what it shows>](img/name.png)
+    ![screenshot: <what it shows>](img/name.png)   (once screenshots exist)
     ## What it does
     ## How to use it
     ## Keys
 
 **Lua.** Document the Lua bindings that exist today (the `posix` and `ace` modules).
-Where a function has no binding, the page shows C only. When a binding is added, the
-change that adds it updates the page.
+The Lua prototype goes in the matching function's section of the header page; each Lua
+module also has a page listing its functions, linking to those sections. Where a
+function has no binding, the page shows C only. When a binding is added, the change
+that adds it updates the pages.
+
+**Programs.** Our own programs, `vi` and `lua` get a page each. The sbase tools share
+one page: a table of the tools (what each does, how it differs from the usual one).
 
 **Screenshots** where they help: user pages on GUI applications, the GUI library's
-widgets.
+widgets. There is no way to take them yet, so pages leave the image out until one
+exists.
 
 ## Examples
 
@@ -109,8 +120,12 @@ Examples are small programs that each show one specific thing, in C and in Lua (
 binding exists). For example: send data over I2C, get the time, build a simple window.
 There can be many of them.
 
-They are real files in `doc/examples/` that the build compiles, so they can't go stale.
-Each example page shows its file and explains it.
+Examples are **inline**: code blocks in the pages. Every ` ```c ` or ` ```lua ` block
+under an "Example" or "Examples" heading must be a **complete program**: `make
+examples-test` extracts those blocks, compiles the C ones with the SDK and parses the Lua
+ones, so they can't go stale. A block that is only a fragment says so in its info string
+(` ```c fragment `, ` ```lua fragment `) and is skipped. Shell blocks (` ```sh `) are not
+checked. The example pages are in `doc/developer/examples/` (`ex-<topic>.md`).
 
 ## Topics
 
@@ -134,9 +149,10 @@ Each example page shows its file and explains it.
   - Examples (see above)
 - **Ace of Clubs internals**
   - Hardware: what the computer is made of (ESP32-S3 N16R8, SD card, real-time clock,
-    the graphics card link, UART and USB ports, power, buttons), the schematic (an
-    image of `schematic.pdf`, the KiCad files in `schematic/`) and an explanation of it,
-    block by block, with the pinout
+    the graphics card link, UART and USB ports, power, buttons), an ASCII block diagram,
+    a link to the schematic
+    (https://github.com/fortuna-computers/ace-of-clubs/blob/master/schematic.pdf; KiCad
+    files in `schematic/`) and an explanation of it, block by block, with the pinout
   - Kernel overview
   - Boot sequence
   - Memory: internal RAM and PSRAM

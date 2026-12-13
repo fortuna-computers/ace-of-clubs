@@ -308,7 +308,7 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 ## 12.2
 
-12.2 Full user and programmer documentation: a user guide (system, shell, programs, the GUI) and a programmer guide (SDK, syscalls, building programs), written as Markdown files in `doc/` (the single source; standard in `.claude/DOCUMENTATION.md`), browsed on GitHub and, once the help navigator (9.12) is done, copied into the firmware. Done by DEVELOP. Needs 9.12 for the in-system part; the writing itself can start earlier. Added 2026-12-08.
+12.2 Full user and programmer documentation: a user guide (system, shell, programs, the GUI) and a programmer guide (SDK, syscalls, building programs), written as Markdown files in `doc/` (the single source; standard in `.claude/DOCUMENTATION.md`), browsed on GitHub and, once the help navigator (9.12) is done, copied into the firmware. Done by DEVELOP. Needs 9.12 for the in-system part; the writing itself can start earlier. Added 2026-12-08. Planned 2026-12-13 (DECISIONS "Documentation standard (12.2)"): split in nine, 12.2a skeleton and `make examples-test` (plan `docs-skeleton.md`), 12.2b-i the pages (shared plan `docs-pages.md`, one section each; the last developed deletes it). Screenshots wait for a way to take them (a card command that returns the framebuffer was suggested, not added).
 
 ## 14.4
 

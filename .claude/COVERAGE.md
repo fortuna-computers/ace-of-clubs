@@ -339,6 +339,9 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 - Left out: routing, focus, painting and widget behavior (host-tested in `sdk/ui/test/`); the look and feel on screen (`uidemo`, by hand).
 - Host tests (`make test`): `sdk/ui/test/` (core, widgets, field, scroll, list, drop-down, context menus, group/image/progress, rows, text area, dialogs, message/input box, clipboard) over a fake backend; the WM's popup-menu set, layout and navigation in `programs/wm/test/test_wm_menu.c`.
 
+### `uilua.t`: Lua ui binding (task 9.2.14a; skipped without the card)
+- `/sys/tests/uilua.lua` against the real WM and card: `require 'ui'`, one widget of each kind, a menu bar, a popup menu, timers, the clipboard, a dialog ended by a timer, `ui.run` ending with the last window. Left out: behavior of each kind (host-tested in `programs/lualib/ui.so/test/*.lua` over the fake WM, `make test`); custom widgets and images (9.2.14b).
+
 ### `test_terminal.py`: typing at the terminal (28)
 - **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,
   Home, End, Left/Right with insertion, Backspace erasing a whole UTF-8

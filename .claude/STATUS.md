@@ -17,7 +17,7 @@ session needs.
 - Board battery (last full runs, 2026-12-07, with the echo-checked runner): 618-621 passed, 1-4 failed, 2-7 skipped; the failures are unrelated flakes (see below).
 
 ## Next
-- Roadmap: `TASKS.md`. Open: 1.5, 1.7 (milestone 1); 3.5, 3.6, 3.10, 3.11, 3.13 (shell); the rest of 9.2; 9.3c; 9.4-9.12; 5.2 waits for 9.0/11; 8.12 (SSH); 10.2, 11, 14. Milestone 4 done (ABI v1 in `modules/kernel/syscalls.md`, still a draft: OPEN_QUESTIONS "ABI v1 freeze").
+- Roadmap: `TASKS.md`. Open: 1.5, 1.7 (milestone 1); 3.5, 3.6, 3.10, 3.13 (shell); the rest of 9.2; 9.3c; 9.4-9.12; 5.2 waits for 9.0/11; 8.12 (SSH); 10.2, 11, 14. Milestone 4 done (ABI v1 in `modules/kernel/syscalls.md`, still a draft: OPEN_QUESTIONS "ABI v1 freeze").
 - Andre's call on hardware: the UART garbling below. Cheapest test: unplug the graphics card's TX from GPIO44 and rerun the battery.
 - Checks for Andre to do by hand, and what the battery leaves out: `.claude/COVERAGE.md`, "Checks by hand".
 

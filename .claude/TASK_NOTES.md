@@ -106,10 +106,6 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 3.10 MOTD and a `help` command for the shell: a message of the day shown when the shell starts (file location and content to settle at the task), and `help` listing the shell's builtins and the programs in `/sys`.
 
-## 3.11
-
-3.11 Terminal scrollback: scroll back through earlier output (keys, e.g. Shift+PageUp/PageDown). Where the history lives (ESP32 or graphics card) and the key handling to settle at the task.
-
 ## 6.4
 
 6.4 `poll()` on pipes, the TTY, message queues and sockets (→ needed by 8, 9.0.3). Done 2026-12-06: `poll`, `select`, Lua `posix.poll` (DECISIONS "poll and select"; `files.md`); sockets with 8.8 (a socket in the set: 10 ms steps).

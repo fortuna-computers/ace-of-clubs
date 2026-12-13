@@ -26,7 +26,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort |
 |---|:-:|---|
 | 3.10 Shell message of the day and a `help` command. |  |  |
-| 3.11 Terminal scrollback with Shift+PageUp/PageDown. |  |  |
 | 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S |
 
 ### 5. Lua C modules → needs 4

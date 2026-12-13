@@ -29,8 +29,9 @@ tmux new -s queue '.claude/skills/dev/queue.sh 9.11 9.12a+9.12b "fix the ping ti
 
 ## Follow it
 
-- Each session has Remote Control on, named `queue <n>: <item>`: it shows in the Claude app (claude.ai/code),
-  where you can watch it. You can't answer it: the session never waits for input.
+- The sessions are headless (`claude -p`), so they don't show in the Claude app: `--remote-control` only
+  works for interactive sessions, and `-p` ignores it silently. To watch one from the phone, SSH in and
+  `tmux attach -t queue`, or read the newest transcript in `~/.claude/projects/<project>/*.jsonl`.
 - `.claude/queue-logs/driver.log`: one line per event (item start, commits, limit waits, stashes).
 - `.claude/QUEUE_REPORT.md`: one entry per finished item.
 - A push notification arrives when the queue ends.
@@ -64,5 +65,7 @@ lock by hand. Delete `.claude/TEST.lock` too if a session was using the board.
 - **The limit wait looks wrong**: `driver.log` shows how long it sleeps. If it can't read the reset time from
   the message, it retries every 20 minutes, which is harmless: a refused call uses no tokens.
 - **Network or overload errors**: retried 3 times, 5 minutes apart, then the item is marked FAILED.
+- **Never edit `queue.sh` while a queue runs**: bash reads a script as it goes, so the running driver
+  would execute the edited text from the middle.
 - **Do a trial run first** after changing the script: one small instruction item, e.g.
   `.claude/skills/dev/queue.sh "add a comment to kernel/main/main.c saying hello"`, then revert its commit.

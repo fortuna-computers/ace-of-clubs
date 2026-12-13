@@ -1,0 +1,99 @@
+# Configuration
+
+## Settings: `system.conf`
+
+Settings are kept in a text file with sections:
+
+```
+[wifi]
+hostname = ace-of-clubs
+
+[ntp]
+server = pool.ntp.org
+```
+
+There are two files:
+
+- `/sys/etc/system.conf`: the built-in defaults, part of the firmware.
+- `/sd/etc/system.conf`: yours. A key here counts instead of the one built in;
+  a key left out keeps the built-in value.
+
+Format: `[section]` names (letters, digits, `_`, `-`), `key = value` lines
+(spaces around the value are dropped; no quotes), and `#` comments only at the
+start of a line. A bad line is skipped and logged.
+
+Use the `config` command ([config](apps/shell/config.md)) to read and change
+them without editing the file:
+
+```sh
+config                          # every setting and where it comes from
+config get wifi.hostname
+config set clock.utc_offset -03:00
+config unset clock.utc_offset
+```
+
+Settings are read when the program that uses them needs them; some, such as
+`init.session`, only at boot.
+
+### The settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `init.session` | `wm` | what `init` starts: `wm` (window manager and shell) or `sh` (shell only) |
+| `wifi.enabled` | `yes` | `no` keeps the radio off across boots |
+| `wifi.hostname` | `ace-of-clubs` | the name given to the router (DHCP) |
+| `clock.utc_offset` | not set | minutes east of UTC as `+HH:MM` / `-HH:MM`; NTP does nothing until it is set |
+| `ntp.enabled` | `yes` | set the clock from the network |
+| `ntp.server` | `pool.ntp.org` | the NTP server |
+| `ntp.interval` | `3600` | seconds between syncs (15 or more) |
+| `gopher.home` | `gopher://gopher.floodgap.com/` | the page `gopher` opens with no URL |
+| `wm.*` | see below | the window manager's theme |
+| `ui.*` | see below | colors of widgets in GUI programs |
+| `term.*` | see below | the `term` program: `font`, `fg`, `bg`, `scrollback` |
+
+The Wi-Fi network name and password are not in `system.conf`: `wifi connect`
+and the Wi-Fi configuration window save them in the board's flash memory.
+
+### The theme
+
+`wm.*` and `ui.*` keys are colors, as numbers 0-15 from the graphics card's
+16-color palette, plus a few choices (`wm.desktop_pattern`: `none`, `dots` or
+`checker`; `wm.font`: 0-4; `wm.clock_format`: a `strftime` format such as
+`%H:%M`). The comments of `/sys/etc/system.conf` list every key. Apply a change
+with `wm reload`.
+
+## The shell's start file: `.shrc`
+
+An interactive `sh` runs `$HOME/.shrc` (`/sd/home/.shrc`) line by line before
+the first prompt: a good place for aliases and variables.
+
+```sh
+alias ll='ls -l'
+PATH=/sys:/sd/bin
+```
+
+A failing line is reported as `sh: FILE:LINE: ...` and the next one runs; the
+file can never lock you out.
+
+## The Start menu: `start.menu`
+
+The programs in the window manager's Start menu come from two files read each
+time the menu opens: `/sys/etc/start.menu` (built in) and `/sd/etc/start.menu`
+(yours). Your top-level entries come after the built-in ones, and a section
+named as a built-in one adds to it.
+
+```
+# Label = command line
+Terminal = /sys/term
+
+[Demos]
+Widgets demo = /sys/tests/uidemo
+-
+```
+
+- `Label = /absolute/path arg arg`: an entry. The first word is an absolute
+  path; arguments are split on spaces (no quotes).
+- `[Name]`: a submenu with the entries below it.
+- `-`: a separator.
+- Labels are at most 40 bytes. Programs started here write to the window
+  manager's log.

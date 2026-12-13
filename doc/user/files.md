@@ -1,0 +1,45 @@
+# Files and volumes
+
+All files are in one tree, as on Unix. Paths use `/`. The root, `/`, is
+virtual: it only lists the volumes mounted below it.
+
+## Volumes
+
+| Mount point | What it is |
+|---|---|
+| `/sys` | the **ROM disk**: the programs and files built into the firmware. Read-only: the only way to change it is to rebuild and flash the firmware |
+| `/sd` | the first FAT partition of the SD card |
+| `/sd2`, `/sd3`... | further FAT partitions of the same card |
+
+The SD card is mounted at boot if one is inserted. Only FAT partitions with a
+classic (MBR) partition table are read; a card with a GPT table shows as one
+unreadable slot.
+
+## The SD card
+
+- **Names.** FAT file names are not case sensitive (`A.txt` and `a.txt` are
+  the same file) but keep the case you gave them. UTF-8 names work.
+- **Dates.** Files get the real date, from the clock. If the clock was never
+  set, dates count from 1980-01-01 from boot.
+- **Home.** `/sd/home` is `$HOME`. The shell runs `/sd/home/.shrc` when it
+  starts (see [Configuration](configuration.md)).
+- **Settings.** `/sd/etc/` holds your settings and menu entries.
+- **Programs.** A program you build is copied to the card and run by path
+  (`/sd/hello`). Lua modules go in `/sd/lib/lua/`.
+
+## Removing the card
+
+Eject the card before pulling it out, so nothing is half written. From the
+shell use the `eject` command of [kshell](kshell.md) (press BOOT, type
+`eject`, then `exit`); it refuses while files are open on the card, and
+`eject -f` closes them first. Programs can do the same with `ace_fs_eject()`
+([developer documentation](../developer/README.md)).
+
+A new or empty card can be formatted from kshell with `format`: it erases the
+card and makes one FAT32 partition. It asks first.
+
+## Limits
+
+- A file can have one writer and any number of readers at once.
+- At most 16 files are open per process (see [Oddities](oddities.md)).
+- There are no permissions, owners or links (see [Oddities](oddities.md)).

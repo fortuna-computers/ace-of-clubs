@@ -1,0 +1,200 @@
+#include "settings_text.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+// ---- UTC offset ---------------------------------------------------------------------
+
+#define H(h) ((h) * 60)
+const int stx_offsets[] = {
+    H(-12), H(-11), H(-10), -9 * 60 - 30, H(-9), H(-8), H(-7), H(-6), H(-5), H(-4),
+    -3 * 60 - 30, H(-3), H(-2), H(-1), 0, H(1), H(2), H(3), 3 * 60 + 30, H(4), 4 * 60 + 30,
+    H(5), 5 * 60 + 30, 5 * 60 + 45, H(6), 6 * 60 + 30, H(7), H(8), 8 * 60 + 45, H(9),
+    9 * 60 + 30, H(10), 10 * 60 + 30, H(11), H(12), 12 * 60 + 45, H(13), H(14),
+};
+const int stx_offset_count = sizeof stx_offsets / sizeof stx_offsets[0];
+
+bool stx_offset_parse(const char *text, int *minutes)
+{
+    if (strlen(text) != 6 || (text[0] != '+' && text[0] != '-') || text[3] != ':')
+        return false;
+    for (int i = 1; i < 6; i++)
+        if (i != 3 && !isdigit((unsigned char)text[i]))
+            return false;
+    int h = (text[1] - '0') * 10 + (text[2] - '0'), m = (text[4] - '0') * 10 + (text[5] - '0');
+    int total = h * 60 + m;
+    if (m > 59 || (text[0] == '-' ? total > 12 * 60 : total > 14 * 60))
+        return false;
+    *minutes = text[0] == '-' ? -total : total;
+    return true;
+}
+
+void stx_offset_format(int minutes, char *out, size_t size)
+{
+    int a = minutes < 0 ? -minutes : minutes;
+    snprintf(out, size, "%c%02d:%02d", minutes < 0 ? '-' : '+', a / 60, a % 60);
+}
+
+int stx_offset_index(int minutes)
+{
+    for (int i = 0; i < stx_offset_count; i++)
+        if (stx_offsets[i] == minutes)
+            return i;
+    return -1;
+}
+
+long stx_offset_shift(int from_minutes, int to_minutes)
+{
+    return (long)(to_minutes - from_minutes) * 60;
+}
+
+// ---- The clock fields -----------------------------------------------------------------
+
+static void trimmed(const char *text, char *out, size_t size)
+{
+    while (*text == ' ')
+        text++;
+    snprintf(out, size, "%s", text);
+    size_t n = strlen(out);
+    while (n > 0 && out[n - 1] == ' ')
+        out[--n] = '\0';
+}
+
+// "dd<sep>dd<sep>dd" style: widths of each number, and the separator.
+static bool numbers(const char *s, const int *widths, int count, char sep, int *out)
+{
+    for (int k = 0; k < count; k++) {
+        out[k] = 0;
+        for (int i = 0; i < widths[k]; i++, s++) {
+            if (!isdigit((unsigned char)*s))
+                return false;
+            out[k] = out[k] * 10 + (*s - '0');
+        }
+        if (k < count - 1 && *s++ != sep)
+            return false;
+    }
+    return *s == '\0';
+}
+
+bool stx_parse_date(const char *text, int *year, int *month, int *day)
+{
+    char s[16];
+    trimmed(text, s, sizeof s);
+    static const int widths[] = { 4, 2, 2 };
+    int v[3];
+    if (!numbers(s, widths, 3, '-', v) || v[0] < 2000 || v[0] > 2099 || v[1] < 1 || v[1] > 12)
+        return false;
+    static const int days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    int max = days[v[1] - 1] + (v[1] == 2 && v[0] % 4 == 0);   // 2000-2099: every 4th is leap
+    if (v[2] < 1 || v[2] > max)
+        return false;
+    *year = v[0];
+    *month = v[1];
+    *day = v[2];
+    return true;
+}
+
+bool stx_parse_time(const char *text, int *hour, int *min, int *sec)
+{
+    char s[16];
+    trimmed(text, s, sizeof s);
+    static const int widths[] = { 2, 2, 2 };
+    int v[3];
+    if (!numbers(s, widths, 3, ':', v) || v[0] > 23 || v[1] > 59 || v[2] > 59)
+        return false;
+    *hour = v[0];
+    *min = v[1];
+    *sec = v[2];
+    return true;
+}
+
+// ---- Names ------------------------------------------------------------------------------
+
+bool stx_hostname_ok(const char *name)
+{
+    size_t n = strlen(name);
+    if (n < 1 || n > 32 || name[0] == '-' || name[n - 1] == '-')
+        return false;
+    for (size_t i = 0; i < n; i++)
+        if (!isalnum((unsigned char)name[i]) && name[i] != '-')
+            return false;
+    return true;
+}
+
+bool stx_server_ok(const char *name)
+{
+    size_t n = strlen(name);
+    if (n < 1 || n > ACE_NTP_SERVER_MAX)
+        return false;
+    for (size_t i = 0; i < n; i++)
+        if (isspace((unsigned char)name[i]))
+            return false;
+    return true;
+}
+
+stx_clock_kind stx_clock_kind_of(const char *format)
+{
+    if (strcmp(format, STX_CLOCK_24_FORMAT) == 0)
+        return STX_CLOCK_24;
+    if (strcmp(format, STX_CLOCK_12_FORMAT) == 0)
+        return STX_CLOCK_12;
+    return STX_CLOCK_CUSTOM;
+}
+
+// ---- Texts --------------------------------------------------------------------------------
+
+void stx_size(uint64_t bytes, char *out, size_t size)
+{
+    static const char *const units[] = { "B", "KB", "MB", "GB", "TB" };
+    if (bytes < 1024) {
+        snprintf(out, size, "%u B", (unsigned)bytes);
+        return;
+    }
+    int u = 0;
+    uint64_t tenths = bytes * 10;   // the value in tenths of the unit, rounded
+    while (tenths >= 10240 && u < 4) {
+        tenths = (tenths + 512) / 1024;
+        u++;
+    }
+    if (tenths % 10 == 0)
+        snprintf(out, size, "%u %s", (unsigned)(tenths / 10), units[u]);
+    else
+        snprintf(out, size, "%u.%u %s", (unsigned)(tenths / 10), (unsigned)(tenths % 10), units[u]);
+}
+
+void stx_storage_row(const ace_mount_t *m, char *out, size_t size)
+{
+    char total[16], room[16];
+    stx_size(m->size, total, sizeof total);
+    if (m->read_only) {
+        snprintf(out, size, "%s  %s  %s, read-only", m->path, m->type, total);
+    } else {
+        stx_size(m->free, room, sizeof room);
+        snprintf(out, size, "%s  %s  %s, %s free", m->path, m->type, total, room);
+    }
+}
+
+void stx_ntp_text(const ace_ntp_status_t *st, char *out, size_t size)
+{
+    switch (st->state) {
+    case ACE_NTP_OFF:
+        snprintf(out, size, "NTP is off");
+        break;
+    case ACE_NTP_NO_OFFSET:
+        snprintf(out, size, "Set the UTC offset for NTP to work");
+        break;
+    case ACE_NTP_WAITING:
+        snprintf(out, size, "Waiting for %s", st->server);
+        break;
+    case ACE_NTP_SYNCED: {
+        time_t t = (time_t)st->last_sync;   // local time, so gmtime shows it as is
+        struct tm tm;
+        char when[24] = "";
+        if (gmtime_r(&t, &tm) != NULL)
+            strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &tm);
+        snprintf(out, size, "Synced %s", when);
+        break; }
+    }
+}

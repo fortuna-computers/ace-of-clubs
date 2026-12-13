@@ -62,7 +62,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.19b Code editor: syntax highlighting, Lua/C/Markdown, toggle comment (`code-syntax.md`). | ✅ | M |
 | &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode: c1 engine core (`code-vi-core.md`), c2 `.`, text objects, `f t %` (`code-vi-extras.md`), c3 widget glue (`code-vi-widget.md`), c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c1: L, c2: M, c3: M, c4: M |
 | &nbsp;&nbsp;&nbsp;9.2.19d Code editor: folding by syntax, functions and comments (`code-fold.md`). | ✅ | M |
-| &nbsp;&nbsp;&nbsp;9.2.20 Font dialog: a standard library dialog to pick a built-in font (`ui_font_dialog_run`), for the IDE, `term` (9.3c), Notepad. |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.20 Font dialog: a standard library dialog to pick a built-in font (`ui_font_dialog_run`), for the IDE, `term` (9.3c), Notepad (`ui-font-dialog.md`). | ✅ | S |
 | 9.3 GUI terminal (`term` program and widget). | ✅ |  |
 | &nbsp;&nbsp;&nbsp;9.3c Font and colors settings in `term`. |  |  |
 | 9.4 Useful apps. |  |  |

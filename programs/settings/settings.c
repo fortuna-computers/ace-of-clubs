@@ -6,6 +6,7 @@
 #include <ace/config.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wm_client.h>
 
@@ -237,7 +238,8 @@ int main(int argc, char **argv)
         ui_exit();
         return 1;
     }
-    if (pages[0]->shown != NULL)
+    if (getenv("SETTINGS_PAGE")) { ui_list_select(app.list, 1, true); show_page(1); }
+    else if (pages[0]->shown != NULL)
         pages[0]->shown();
     update_buttons();
     ui_widget_focus(app.list);

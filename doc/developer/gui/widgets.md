@@ -1,0 +1,27 @@
+# Widgets
+
+The widgets of the widget library at a glance. Each is described, with its
+functions and events, in the [widget reference](ui-widgets.md).
+
+| Widget | Constructor | What it is for | Event |
+|---|---|---|---|
+| [Label](ui-widgets.md#label) | `ui_label_new` | static text | none |
+| [Button](ui-widgets.md#button) | `ui_button_new` | a push button | `UI_CLICKED` |
+| [Check box](ui-widgets.md#check-box-and-radio-button) | `ui_check_new` | an on/off choice | `UI_CHANGED` |
+| [Radio button](ui-widgets.md#check-box-and-radio-button) | `ui_radio_new` | one choice out of a group | `UI_CHANGED` |
+| [Text field](ui-widgets.md#text-field) | `ui_field_new` | one line of text, or a password | `UI_CHANGED`, `UI_ACTIVATE` |
+| [Text area](ui-widgets.md#text-area) | `ui_area_new` | many lines of text, a log | `UI_CHANGED`, `UI_ACTIVATE` |
+| [Scroll bar](ui-widgets.md#scroll-bar) | `ui_scroll_new` | scrolling and sliders | `UI_CHANGED` |
+| [List box](ui-widgets.md#list-box) | `ui_list_new` | pick one or several rows | `UI_CHANGED`, `UI_ACTIVATE` |
+| [Drop-down](ui-widgets.md#drop-down) | `ui_dropdown_new` | pick one item from a list that opens | `UI_CHANGED` |
+| [Group box](ui-widgets.md#group-box) | `ui_group_new` | a frame with a caption around other widgets | none |
+| [Image](ui-widgets.md#image) | `ui_image_new` | a picture from a card slot | none |
+| [Progress bar](ui-widgets.md#progress-bar) | `ui_progress_new` | how far a task has got | none |
+| [Terminal](ui-term.md) | `ui_term_new` | a terminal emulator | `UI_TERM_*` |
+| [Message box](ui.md#message-and-input-boxes) | `ui_message_box` | a dialog with a text and buttons | `UI_DIALOG_DONE` |
+| [Input box](ui.md#message-and-input-boxes) | `ui_input_box` | a dialog asking for text | `UI_DIALOG_DONE` |
+| [Custom widget](ui.md#custom-widgets) | `ui_widget_new` | anything, drawn by your own proc | yours |
+
+To see them all at work, run the demo program, `/sys/tests/uidemo` (also in the
+Start menu, under Demos, as "Widgets demo"); its source is
+`programs/tests/uidemo/`.

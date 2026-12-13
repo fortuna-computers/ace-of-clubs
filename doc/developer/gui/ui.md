@@ -1,0 +1,393 @@
+# ui.h
+
+The widget library: windows made of widgets, on top of the window manager's
+client library ([`wm_client.h`](wm-client.md)). It is **retained mode**: the
+program builds its widgets once; the library keeps the tree, repaints what
+changed and calls the program's callbacks. Compiled into each program with
+`$(ACE_UI)`; see the [overview](gui-overview.md). The widgets themselves are in
+[Widgets](widgets.md) (index) and [Widget reference](ui-widgets.md).
+
+Concepts:
+
+- A **window** is the root widget of a tree. Every widget has a parent, a
+  position relative to it, and is clipped to it (by the graphics card, to the
+  pixel). Later children are on top of earlier ones.
+- Each widget kind is a **message proc**, `int proc(w, msg, arg)`: it returns 1
+  when it handled the message, else it passes it to `ui_default_proc`. Programs
+  get typed functions and callbacks (`ui_on`); custom widgets are procs too.
+- Drawing happens only in `UI_MSG_PAINT`, with the `ui_draw_*` helpers, in the
+  widget's coordinates; colors come from the theme (`ui_color`).
+- Errors: constructors return `NULL`, other calls -1, with `errno`; bad
+  arguments (`NULL`, a widget being destroyed, drawing outside paint) give
+  `EINVAL` and a line on standard error naming the function. Nothing aborts.
+- The library is **not thread-safe**: one thread uses it.
+
+## Example
+
+A window with a label, a text field and a button; the button shows a message box.
+
+```c
+#include <stdio.h>
+#include <ui.h>
+
+static void greet(ui_widget *button, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    ui_widget *field = user;
+    char text[300];
+    snprintf(text, sizeof text, "Hello, %s!", ui_widget_text(field));
+    ui_message_box_run(ui_widget_window(button), "Greeting", text,
+                       UI_MB_OK | UI_MB_INFO);
+}
+
+int main(void)
+{
+    if (ui_init() < 0) {
+        perror("ui_init");
+        return 1;
+    }
+    ui_window *win = ui_window_new("Greeter", 240, 90, 0);
+    ui_label_new(win, 10, 14, 0, 0, "Name:");
+    ui_widget *name = ui_field_new(win, 60, 10, 160, 0);
+    ui_widget *button = ui_button_new(win, 10, 50, 0, 0, "Greet");
+    ui_on(button, UI_CLICKED, greet, name);
+    ui_window_set_default(win, button);   // Enter presses it
+
+    ui_run();
+    ui_exit();
+    return 0;
+}
+```
+
+## The library and the loop
+
+```c fragment
+int ui_init(void);
+void ui_exit(void);
+int ui_run(void);
+void ui_quit(void);
+int ui_fd(void);
+int ui_dispatch(void);
+int ui_next_timeout(void);
+```
+
+- `ui_init` connects to the window manager and gets the theme. It returns 0, or
+  -1 with `wm_connect`'s errors (`ENOENT` when no window manager runs).
+- `ui_exit` destroys every window and widget and disconnects.
+- `ui_run` dispatches events until `ui_quit` is called or no window is left. It
+  returns 0, or -1 with `ECONNRESET` (the window manager is gone).
+- A program with its own loop polls `ui_fd()` (`POLLIN`) with the timeout
+  `ui_next_timeout()` (ms until the next timer; 0: due now; -1: none) and calls
+  `ui_dispatch()`, which handles everything waiting without blocking: events,
+  ready watched descriptors, due timers; then it repaints what changed.
+
+### Timers and file descriptors
+
+```c fragment
+typedef void (*ui_fd_cb)(int fd, short revents, void *user);
+int ui_watch_fd(int fd, short events, ui_fd_cb cb, void *user);
+int ui_unwatch_fd(int id);
+
+typedef void (*ui_timer_cb)(int id, void *user);
+int ui_timer(int ms, bool repeat, ui_timer_cb cb, void *user);
+int ui_timer_cancel(int id);
+```
+
+`ui_watch_fd` calls `cb` when `fd` has the `poll` events asked for (a pipe from a
+worker thread, a socket, a pty...). `ui_timer` calls `cb` after `ms`
+milliseconds, and then every `ms` if `repeat`. Both return an id, or -1.
+
+## Windows
+
+```c fragment
+#define UI_RESIZABLE 0x01
+ui_window *ui_window_new(const char *title, int w, int h, unsigned flags);
+int ui_window_set_title(ui_window *win, const char *title);
+int ui_window_set_menu(ui_window *win, const wm_menu_item *items, size_t n);
+int ui_window_id(ui_window *win);
+int ui_window_set_default(ui_window *win, ui_widget *w);
+int ui_window_set_cancel(ui_window *win, ui_widget *w);
+ui_widget *ui_window_default(ui_window *win);
+ui_widget *ui_window_focused(ui_window *win);
+```
+
+`ui_window_new` makes a window whose client part is `w` x `h`, placed by the
+window manager. Without `UI_RESIZABLE` it is fixed (no resizing, no maximize).
+`ui_window_set_menu` puts menus in the window manager's menu bar (see
+[`wm_menu_set`](wm-client.md#menus)); picks come as `UI_MENU`. `ui_window_id` is
+the window manager's id, for direct `wm_client.h` calls.
+
+The **default** widget gets `UI_MSG_DEFAULT_KEY` on Enter, and the **cancel**
+widget on Esc, when the focused widget did not handle the key. A button set as
+either one is clicked.
+
+## Dialogs
+
+A dialog is a window the window manager keeps modal over its owner: the owner
+gets no input while it is open (the program's other windows do), and the user's
+clicks on the owner bring the dialog up.
+
+```c fragment
+enum { UI_ID_OK = 1, UI_ID_CANCEL, UI_ID_YES, UI_ID_NO };
+
+ui_window *ui_dialog_new(ui_window *owner, const char *title, int w, int h, unsigned flags);
+int ui_dialog_end(ui_window *dlg, int result);
+int ui_dialog_run(ui_window *dlg);
+```
+
+- `ui_dialog_new`: a modal window over `owner` (`NULL`: centered on the screen,
+  blocks nothing), placed by the window manager. Fill it with widgets like any
+  window. Its close box, and Esc when no cancel widget is set, end it with
+  `UI_ID_CANCEL` (a `UI_CLOSE` callback replaces the close box's).
+- `ui_dialog_end`: closes it with `result` (0 or more): `UI_DIALOG_DONE` (the
+  result, as an `int *`) is sent to the dialog, and it is destroyed.
+- `ui_dialog_run`: runs a nested loop (timers, watched descriptors and the other
+  windows go on) until the dialog ends, and returns its result, or -1 with
+  `ECANCELED` (its owner was destroyed, or `ui_quit` ran), `ECONNRESET` or
+  `EINVAL`. Destroying the owner (or `ui_exit`) ends its dialogs first, newest
+  first.
+
+### Message and input boxes
+
+```c fragment
+#define UI_MB_OK            0x000
+#define UI_MB_OK_CANCEL     0x001
+#define UI_MB_YES_NO        0x002
+#define UI_MB_YES_NO_CANCEL 0x003
+#define UI_MB_INFO          0x010
+#define UI_MB_WARNING       0x020
+#define UI_MB_ERROR         0x030
+#define UI_MB_QUESTION      0x040
+#define UI_MB_DEFAULT2      0x100
+#define UI_MB_DEFAULT3      0x200
+
+ui_window *ui_message_box(ui_window *owner, const char *title, const char *text,
+                          unsigned flags, ui_cb cb, void *user);
+int ui_message_box_run(ui_window *owner, const char *title, const char *text,
+                       unsigned flags);
+
+#define UI_IB_PASSWORD 0x01
+ui_window *ui_input_box(ui_window *owner, const char *title, const char *prompt,
+                        const char *initial, unsigned flags, ui_cb cb, void *user);
+const char *ui_input_box_text(ui_window *box);
+int ui_input_box_run(ui_window *owner, const char *title, const char *prompt,
+                     const char *initial, unsigned flags, char *buf, size_t size);
+```
+
+A **message box** shows the text (`\n` breaks lines; long lines wrap at about
+two thirds of the screen's width), an optional icon and the buttons OK, Cancel,
+Yes and No, chosen by the flags: one button set, one icon, one default. Esc and
+the close box give `UI_ID_CANCEL`, or `UI_ID_NO` with no Cancel button.
+`ui_message_box` returns the box and calls `cb` (the `UI_DIALOG_DONE` callback,
+may be `NULL`) when it ends; `ui_message_box_run` blocks and returns the result.
+
+An **input box** shows a prompt and a text field holding `initial`, all
+selected, with OK (the default) and Cancel. `ui_input_box_run` copies the text
+into `buf` on `UI_ID_OK` (the field's limit is `size - 1` bytes).
+
+## Widgets and their functions
+
+```c fragment
+typedef int (*ui_proc)(ui_widget *w, int msg, void *arg);
+
+ui_widget *ui_widget_new(ui_widget *parent, ui_proc proc, int x, int y, int w, int h,
+                         size_t data_size);
+void *ui_widget_data(ui_widget *w);
+int ui_widget_destroy(ui_widget *w);
+int ui_widget_move(ui_widget *w, int x, int y, int width, int height);
+void ui_widget_rect(ui_widget *w, int *x, int *y, int *width, int *height);
+ui_widget *ui_widget_parent(ui_widget *w);
+ui_window *ui_widget_window(ui_widget *w);
+int ui_widget_enable(ui_widget *w, bool on);
+int ui_widget_show(ui_widget *w, bool on);
+bool ui_widget_enabled(ui_widget *w);
+bool ui_widget_visible(ui_widget *w);
+int ui_widget_set_flags(ui_widget *w, unsigned flags);   // UI_FOCUSABLE
+int ui_widget_set_tab_index(ui_widget *w, int n);
+int ui_widget_focus(ui_widget *w);
+bool ui_widget_has_focus(ui_widget *w);
+int ui_widget_set_font(ui_widget *w, int slot);
+int ui_widget_set_text(ui_widget *w, const char *utf8);
+const char *ui_widget_text(ui_widget *w);
+void ui_widget_invalidate(ui_widget *w);
+void ui_widget_invalidate_rect(ui_widget *w, int x, int y, int width, int height);
+int ui_widget_capture(ui_widget *w);
+void ui_widget_set_user(ui_widget *w, void *user);
+void *ui_widget_user(ui_widget *w);
+```
+
+- `ui_widget_new` makes a widget in `parent` at `x`, `y` (the parent's
+  coordinates), with a private zeroed block of `data_size` bytes for its proc
+  (`ui_widget_data`). The proc gets `UI_MSG_CREATE`. All the built-in
+  constructors are built on it ([Widget reference](ui-widgets.md)).
+- `ui_widget_destroy` destroys the widget and its children (`UI_MSG_DESTROY` to
+  each, children first). It is **deferred** until the current dispatch returns,
+  so callbacks never see a freed widget; calls on it meanwhile give `EINVAL`. On
+  a window it closes the window.
+- `ui_widget_move` moves and resizes (a window cannot). The size becomes
+  explicit: the widget is no longer auto-sized. A width or height of 0 in a
+  constructor means "fit the text".
+- Disabled widgets (themselves or through a parent) get no input and draw
+  greyed. Hidden ones are not drawn.
+- **Focus and Tab.** A widget with `UI_FOCUSABLE` takes the keyboard focus (Tab or
+  a click). The Tab order is creation order unless `ui_widget_set_tab_index`
+  says otherwise (lower first).
+- `ui_widget_set_font` selects a built-in font, 0 to 4 (default 0, 7x14).
+- `ui_widget_set_text` sets the widget's text (a caption or the contents), UTF-8,
+  copied; it recomputes auto-sized dimensions and never calls the program's
+  callbacks. `ui_widget_text` is never `NULL` and is valid until the text changes.
+- `ui_widget_invalidate` repaints the widget (and what lies on it) at the end of
+  this dispatch.
+- `ui_widget_capture` sends the mouse to the widget until every button is up (a
+  press does this itself).
+
+## Callbacks
+
+```c fragment
+typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
+int ui_on(ui_widget *w, int event, ui_cb cb, void *user);
+int ui_emit(ui_widget *w, int event, void *arg);
+```
+
+`ui_on` sets (or, with `cb` `NULL`, removes) the callback of a (widget, event)
+pair. `ui_emit` is for widget procs: it calls the program's callback, if any.
+
+| Event | On | Meaning (`arg`) |
+|---|---|---|
+| `UI_CLOSE` | window | the close box; with no callback the window is destroyed |
+| `UI_RESIZED` | window | a new client size (`ui_size *`) |
+| `UI_MENU` | window | a menu item was picked (`int *`, the item's id) |
+| `UI_FOCUS` | window | got or lost the keyboard (`bool *`) |
+| `UI_LOST` | window | the card's images and fonts are gone (kshell): upload yours again |
+| `UI_MENU_CLOSED` | any | its popup menu closed |
+| `UI_CONTEXT` | any | its context menu is asked for (`ui_context *`) |
+| `UI_DIALOG_DONE` | dialog | it ended (`int *`, the result; -1 when aborted) |
+| `UI_CLICKED` | button | pressed and released over it |
+| `UI_CHANGED` | widgets | state or contents changed **by the user** |
+| `UI_ACTIVATE` | field, area, list | Enter (Ctrl+Enter in an area) |
+
+The calls a program makes never emit `UI_CHANGED`. The terminal widget's events
+are in [ui_term.h](ui-term.md).
+
+## Custom widgets
+
+A widget kind is a proc. This one counts clicks:
+
+```c fragment
+typedef struct { int clicks; } counter;
+
+static int counter_proc(ui_widget *w, int msg, void *arg)
+{
+    counter *c = ui_widget_data(w);
+    switch (msg) {
+    case UI_MSG_PAINT: {
+        char s[16]; int x, y, cw, ch;
+        ui_widget_rect(w, &x, &y, &cw, &ch);
+        snprintf(s, sizeof s, "%d", c->clicks);
+        ui_draw_bevel(w, 0, 0, cw, ch, false);
+        ui_draw_text(w, 4, 4, s, ui_color(UI_COLOR_TEXT), -1);
+        return 1; }
+    case UI_MSG_MOUSE_UP:
+        if (((ui_mouse *)arg)->inside) { c->clicks++; ui_widget_invalidate(w); }
+        return 1;
+    }
+    return ui_default_proc(w, msg, arg);
+}
+
+// ui_widget_new(win, counter_proc, 10, 10, 60, 24, sizeof(counter));
+```
+
+The messages a proc gets:
+
+| Message | `arg` | Meaning |
+|---|---|---|
+| `UI_MSG_CREATE`, `UI_MSG_DESTROY` | | the widget was made, or is about to be freed |
+| `UI_MSG_PAINT` | `ui_paint *` | draw the area given (the widget's coordinates) |
+| `UI_MSG_MOUSE_DOWN`, `_UP`, `_MOVE` | `ui_mouse *` | mouse; `_UP`'s `inside` says whether it was released over the widget |
+| `UI_MSG_WHEEL` | `ui_mouse *` | the wheel; bubbles to the parents until handled |
+| `UI_MSG_ENTER`, `UI_MSG_LEAVE` | | the pointer came over or left |
+| `UI_MSG_KEY_DOWN`, `_UP` | `ui_key *` | keys; unhandled ones bubble to the parents, then the window |
+| `UI_MSG_CHAR` | `ui_key *` | after a key press nobody handled, when it has a character |
+| `UI_MSG_FOCUS_IN`, `UI_MSG_FOCUS_OUT` | | keyboard focus |
+| `UI_MSG_RESIZE` | `ui_size *` | the new size |
+| `UI_MSG_ENABLE` | `bool *` | enabled or disabled (itself and through its parents) |
+| `UI_MSG_THEME` | | the colors changed |
+| `UI_MSG_DEFAULT_KEY` | `ui_key *` | Enter or Esc for the window's default or cancel widget |
+| `UI_MSG_SET_TEXT`, `UI_MSG_FIT` | | the text changed; how big the text wants the widget |
+| `UI_MSG_TAB_STOP` | | may Tab land here? 1 (default) or 0 |
+| `UI_MSG_CONTEXT` | `ui_context *` | a context menu was asked for; bubbles |
+| `UI_MSG_EDIT` | `ui_edit_cmd *` | cut, copy, paste or select all |
+| `UI_MSG_MENU` | `int *` | an item of a popup menu this widget opened was picked |
+
+`ui_mouse` has `x`, `y`, `button`, `buttons`, `mods`, `inside`, `double_click`
+and `wheel`; `ui_key` has `hid` (the USB HID code), `mods`, `ch` (the Unicode
+character, 0: none) and `utf8`. The modifier bits are `UI_MOD_SHIFT`,
+`UI_MOD_CTRL`, `UI_MOD_ALT` and `UI_MOD_SUPER`; the buttons `UI_BUTTON_LEFT`,
+`_RIGHT` and `_MIDDLE`.
+
+### Drawing (during `UI_MSG_PAINT` only)
+
+```c fragment
+int ui_draw_rect(ui_widget *w, int x, int y, int width, int height, int color, bool fill);
+int ui_draw_line(ui_widget *w, int x1, int y1, int x2, int y2, int color);
+int ui_draw_circle(ui_widget *w, int cx, int cy, int r, int color, bool fill);
+int ui_draw_text(ui_widget *w, int x, int y, const char *utf8, int fg, int bg);
+int ui_draw_bevel(ui_widget *w, int x, int y, int width, int height, bool sunken);
+int ui_draw_focus(ui_widget *w, int x, int y, int width, int height);
+int ui_draw_clip(ui_widget *w, int x, int y, int width, int height);
+int ui_draw_image(ui_widget *w, int x, int y, int slot);
+int ui_text_width(ui_widget *w, const char *utf8);
+int ui_font_height(ui_widget *w);
+```
+
+Coordinates are the widget's; colors are palette indices 0 to 15. `ui_draw_text`
+draws one line of UTF-8 in the widget's font (`bg` of -1 is transparent).
+`ui_draw_clip` narrows drawing to a rectangle until the next call or the end of
+the paint. `ui_draw_image` draws a card image slot you allocated and uploaded
+(`wm_image_alloc`, `wm_upload`).
+
+## Theme
+
+```c fragment
+int ui_color(int role);
+```
+
+The color (a palette index 0 to 15) of a role: `UI_COLOR_FACE`, `_TEXT`,
+`_TEXT_DISABLED`, `_EDGE`, `_BEVEL_LIGHT`, `_BEVEL_DARK`, `_FIELD`, `_FIELD_TEXT`,
+`_HIGHLIGHT`, `_HIGHLIGHT_TEXT` and `_FOCUS`. -1 with `EINVAL` for an unknown
+role. The colors come from the `wm.*` and `ui.*` settings
+([Configuration](../../user/configuration.md)); a widget gets `UI_MSG_THEME`
+when they change.
+
+## Context menus
+
+```c fragment
+int ui_popup_menu(ui_widget *w, int x, int y, const wm_menu_item *items, size_t n);
+```
+
+A right press sends `UI_MSG_MOUSE_DOWN` and then `UI_MSG_CONTEXT` to the widget
+under the pointer; Shift+F10 or the Menu key send it to the focused widget (or
+the window). Unhandled, it bubbles to the parents and the window; the first
+with a `UI_CONTEXT` callback gets it, typically to call `ui_popup_menu`. The
+menu is drawn and run by the window manager, with its top-left at `x`, `y` in
+`w`'s coordinates (items as in [`wm_menu_popup`](wm-client.md#menus)). `w` then
+gets `UI_MENU` (the item's id) when one is picked, and `UI_MENU_CLOSED` always.
+
+## Clipboard
+
+```c fragment
+int ui_clip_set_text(const char *utf8, size_t n);
+char *ui_clip_text(void);
+typedef enum { UI_EDIT_CUT, UI_EDIT_COPY, UI_EDIT_PASTE, UI_EDIT_SELECT_ALL } ui_edit_cmd;
+int ui_widget_edit(ui_widget *w, ui_edit_cmd cmd);
+```
+
+The window manager's clipboard, as text: `ui_clip_set_text` sets it (`n` 0 empties
+it; `EFBIG` over 64 KB, `EILSEQ` for text that is not UTF-8) and `ui_clip_text`
+returns a `malloc`'d copy (`""` when empty or not text). The text field and
+the text area support cut (Ctrl+X, Shift+Del), copy (Ctrl+C, Ctrl+Ins), paste
+(Ctrl+V, Shift+Ins) and select all (Ctrl+A), and a right-click menu with them.
+`ui_widget_edit` sends one of them to a widget (for a program's Edit menu, with
+`ui_window_focused`): 1 done, 0 not applicable (no selection, read-only,
+password), -1 with `errno`.

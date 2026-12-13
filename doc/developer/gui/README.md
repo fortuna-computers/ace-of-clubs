@@ -2,4 +2,9 @@
 
 Writing programs with windows.
 
-- (to be written)
+- [Overview](gui-overview.md): the window manager, its clients, building a GUI program
+- [wm_client.h](wm-client.md): windows, drawing, events, menus, the clipboard
+- [ui.h](ui.md): the widget library: the loop, windows, dialogs, callbacks, custom widgets
+- [Widgets](widgets.md): the widgets at a glance
+- [Widget reference](ui-widgets.md): every widget's functions
+- [ui_term.h](ui-term.md): the terminal widget

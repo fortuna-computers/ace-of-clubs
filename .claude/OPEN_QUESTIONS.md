@@ -102,3 +102,4 @@ Provisional choices made in code or tests, waiting for a decision.
 ## Notepad (9.4d)
 
 - Notepad's 64 KB file cap (`NP_MAX`) is provisional: 9.4d1 measures typing at 64 KB on the board (`uitest areabench`); above ~50 ms per edit it drops to 32 KB. The 32 KB undo history cap per widget (`UI_UNDO_MAX`) is provisional too.
+- **Terminal cursor after reset** (9.3c2): a full reset (RIS) or DECSCUSR 0 may give libvterm's blinking block instead of the configured `[term]` cursor. Provisional: accepted if restoring is not cheap. Lives in `sdk/ui/term/ui_term.c` (`on_settermprop`).

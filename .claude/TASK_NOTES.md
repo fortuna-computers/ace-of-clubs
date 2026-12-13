@@ -278,6 +278,8 @@ Planned 2026-12-13, widened by Andre to memory and processes with Kill: settings
 
 2026-12-13: on hold until the game library (9.17). Candidates offered: Minesweeper, Solitaire (Klondike), 2048, Snake, a falling-blocks game, a Flappy-style scroller, Reversi/four in a row vs. the computer; Claude's pick was Minesweeper + Snake first.
 
+2026-12-13 (planned): Andre picked Tetris, Space Invaders and Lunar Lander clones, Snake and Klondike; built as original games in those genres (Drop, Swarm, Lander), see `modules/apps/games.md`.
+
 ## 9.6
 
 9.6 Boot into the GUI by default; a physical button enters kshell (idea: the DevKit's BOOT button, GPIO 0, costs no pin). Done 2026-12-08 (Andre's call): init starts `/sys/wm -s` by default (`[init] session`, `programs/init/init.c`).

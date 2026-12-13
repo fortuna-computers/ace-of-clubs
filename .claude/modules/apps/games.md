@@ -1,0 +1,24 @@
+# Games (`programs/games/`, task 9.4e)
+
+Five small games on the game library ([game.md](game.md), `sdk/game/`), each a program in `/sys/games/<name>`, listed in the Start menu's `[Games]` submenu. Behavior, rules and keys: `doc/user/apps/games/` (written by DEVELOP, starting with 9.4e1).
+
+## Code map
+
+Created by 9.4e1; each later game adds its files.
+
+## Decisions
+
+- **2026-12-13, Games (9.4e).** Andre's choices:
+  - **Five games**, each one subtask: e1 `snake`, e2 `drop` (falling blocks), e3 `lander`, e4 `swarm` (alien shooter), e5a Klondike rules + e5b `solitaire`. Andre asked for Tetris, Space Invaders and Lunar Lander clones. They are built as original games in those genres, with their own names and art (no trademarked names, no copied piece/alien art or look; Swarm has no bunkers).
+  - **Layout:** `programs/games/<name>/` → `/sys/games/<name>` (a `rom_subdirs` folder, like `tests`); shared code in `programs/games/common/`. That folder is not a program: it is compiled into each game through `program_sources_<name>` in `kernel/main/rom.cmake`, and it is not an SDK library (it moves to `sdk/game` if Lua or other games need it).
+  - **Art:** text pixel maps in the C source (`.` transparent, `0`-`9` `a`-`f` palette colors 0-15), turned into FVB bytes in memory by `common/pixmap.c` and uploaded with `game_image_upload`. No PNG pipeline, no data files in the ROM disk. Solitaire's card faces are rects, text and small suit sprites.
+  - **Code shape:** per game, `<name>_rules.[ch]` holds the pure logic (no `game.h`; randomness from a seed it is given; host-tested in `make test`, like `calc_std`). `<name>.c` draws and maps input on `game.h`.
+  - **High scores:** `$HOME/.scores`, one `name value` line per game, through `common/scores.c`. Snake keeps the longest length, Drop and Lander and Swarm the best score, Solitaire the fastest win in seconds. A missing or unwritable file is logged to stderr, and the game plays on.
+  - **Common keys:** Esc or the close box quits; P pauses; F2 starts a new game. Every real-time game pauses when its window loses focus.
+  - **Per game** (details in the plans, `games-*.md`, then in `doc/`): Snake 16-pixel grid, speeds up every 5 apples; Drop 10x20 well, 7 pieces, next preview, ±1 wall kick, level every 10 lines, no ghost or hold; Lander random terrain with ×2 and ×5 pads, ship polygon rotated in code in 15° steps (the card rotates images only by 90°); Swarm 4x8 formation, one diver at a time, one player shot at a time, 3 lives; Solitaire draw 1 (`-3` for draw 3), unlimited redeals, drag, double-click to foundation, unlimited Ctrl+Z, auto-complete, 35x50 cards.
+  - **Tests:** host tests for the rules; on the board `test/board/games.t`, one stanza per game in the `wificonf.t` style (window opens with its title in `wm list`, goes when killed, WM refused nothing); playing is checked by hand.
+  - **Docs:** `doc/user/apps/games/` (README with the list and the common keys, one page per game with a screenshot).
+
+## Open
+
+- None yet.

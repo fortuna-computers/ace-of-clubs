@@ -246,6 +246,10 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 9.2.20 Font dialog: a standard modal dialog in the widget library to pick one of the built-in fonts (0-4) with a preview, like Win32's ChooseFont. Asked by Andre 2026-12-13 while planning 9.2.19 (the code editor's font is set by the app). Users: the IDE (9.5), `term` (9.3c), Notepad (9.4d).
 
+## 9.2.21
+
+9.2.21 Open/Load/Save dialog: a global standard dialog in the WM (the window manager's own, shared by every app, not each app's own) to pick a file to open, load or save, browsing `/sys` and `/sd`. Asked by Andre 2026-12-13 with the `/doc` session. Users: Notepad (9.4d, open and save), the pixel art editor (9.10, load and save FVB), the Markdown viewer (9.11, open), the IDE (9.5). Open questions for planning: a library dialog in `sdk/ui` or a WM service, and the interface (Andre's call).
+
 ## 9.3
 
 9.3 GUI terminal (xterm-like; needs 15.1 and 15.3): a terminal widget in `sdk/ui` (`ui_term.h`, `ACE_UI_TERM`) and the `term` program on a pty (DECISIONS "GUI terminal (9.3)"). Split in two (2026-12-08).

@@ -20,7 +20,7 @@
 #define PANEL_W 112
 #define STATUS_H 16
 #define PREVIEW 96
-#define FILTER "FVB images|*.fvb|All files|*"
+#define FILTER "FVB images|*.fvb;*.fvb.gz|All files|*"
 #define DEFAULT_SIZE "32x32"
 
 enum {

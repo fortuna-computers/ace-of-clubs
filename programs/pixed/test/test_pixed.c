@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <zlib.h>
 
 #include "px_fvb.h"
 #include "px_image.h"
@@ -170,6 +171,62 @@ static void test_file(void)
     close(fd);
     CHECK(px_load(path, &back, err, sizeof err) == -1 && strstr(err, "too big"));
     unlink(path);
+}
+
+static void test_gzip(void)
+{
+    char path[] = "/tmp/pixed_gz_XXXXXX", gzpath[64], err[200];
+    int fd = mkstemp(path);
+    CHECK(fd >= 0);
+    close(fd);
+    snprintf(gzpath, sizeof gzpath, "%s.fvb.gz", path);
+    px_image im = make(9, 5, 1), back = make(2, 2, 3);
+    px_set(&im, 3, 3, 12);
+    im.transparent = 1;
+
+    // Round trip; the name decides: a .gz name is gzipped.
+    CHECK(px_save(gzpath, &im, err, sizeof err) == 0);
+    FILE *f = fopen(gzpath, "rb");
+    unsigned char magic[2] = { 0, 0 };
+    CHECK(f && fread(magic, 1, 2, f) == 2 && magic[0] == 0x1f && magic[1] == 0x8b);
+    if (f) fclose(f);
+    CHECK(px_load(gzpath, &back, err, sizeof err) == 0 && same(&im, &back));
+    px_image_free(&back);
+
+    // A plain name is plain; a gzipped file under a plain name still loads.
+    CHECK(px_save(path, &im, err, sizeof err) == 0);
+    f = fopen(path, "rb");
+    CHECK(f && fread(magic, 1, 2, f) == 2 && magic[0] == 'F' && magic[1] == 'B');
+    if (f) fclose(f);
+    CHECK(rename(gzpath, path) == 0);
+    CHECK(px_load(path, &back, err, sizeof err) == 0 && same(&im, &back));
+    px_image_free(&back);
+    px_image_free(&im);
+
+    // A truncated gzip is refused with a reason, and the image is untouched.
+    im = make(9, 5, 1);
+    CHECK(px_save(gzpath, &im, err, sizeof err) == 0);
+    fd = open(gzpath, O_RDWR);
+    off_t size = lseek(fd, 0, SEEK_END);
+    CHECK(size > 4 && ftruncate(fd, size / 2) == 0);
+    close(fd);
+    back = make(2, 2, 3);
+    CHECK(px_load(gzpath, &back, err, sizeof err) == -1 && err[0] != '\0');
+    CHECK(back.w == 2 && back.h == 2);
+    px_image_free(&back);
+    px_image_free(&im);
+
+    // A gzip that inflates past the raw maximum is refused.
+    gzFile gz = gzopen(gzpath, "wb");
+    CHECK(gz != NULL);
+    static unsigned char zeros[4096];
+    for (int i = 0; gz && i < 40; i++)   // 160 KB: over the 153609-byte maximum
+        CHECK(gzwrite(gz, zeros, sizeof zeros) == (int)sizeof zeros);
+    if (gz) gzclose(gz);
+    CHECK(px_load(gzpath, &back, err, sizeof err) == -1 && strstr(err, "too big"));
+
+    unlink(path);
+    unlink(gzpath);
 }
 
 static void test_line_rect(void)
@@ -470,6 +527,7 @@ int main(void)
     test_image();
     test_fvb();
     test_file();
+    test_gzip();
     test_line_rect();
     test_fill();
     test_flip_canvas();

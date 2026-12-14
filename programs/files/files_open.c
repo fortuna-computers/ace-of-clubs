@@ -16,6 +16,13 @@ static bool has_ext(const char *name, const char *ext)
     return dot && strcasecmp(dot + 1, ext) == 0;
 }
 
+// ".fvb.gz": the image format, gzipped (pixed reads and writes it).
+static bool has_fvb_gz_ext(const char *name)
+{
+    size_t len = strlen(name);
+    return len >= 7 && strcasecmp(name + len - 7, ".fvb.gz") == 0;
+}
+
 static bool has_text_ext(const char *name)
 {
     const char *dot = strrchr(name, '.');
@@ -31,7 +38,7 @@ fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n)
 {
     if (n >= 4 && memcmp(head, "\x7f" "ELF", 4) == 0)
         return FO_TERM;
-    if (has_ext(name, "fvb"))
+    if (has_ext(name, "fvb") || has_fvb_gz_ext(name))
         return FO_PIXED;
     if (has_text_ext(name))
         return FO_NOTEPAD;

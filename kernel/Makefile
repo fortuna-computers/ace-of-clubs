@@ -224,10 +224,15 @@ test: $(HOST_BUILD)/liblua.a
 	    ../programs/files/files_open.c ../programs/files/files_ops.c \
 	    ../programs/files/files_clip.c
 	$(HOST_BUILD)/test_files
-	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/pixed -o $(HOST_BUILD)/test_pixed \
+	mkdir -p $(HOST_BUILD)/zlib
+	for f in $(wildcard ../sdk/zlib/src/*.c); do \
+	    cc -std=gnu11 -g -w -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include -c -o $(HOST_BUILD)/zlib/$$(basename $$f .c).o $$f || exit 1; \
+	done
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/pixed -I ../sdk/zlib/include \
+	    -o $(HOST_BUILD)/test_pixed \
 	    ../programs/pixed/test/test_pixed.c ../programs/pixed/px_image.c ../programs/pixed/px_fvb.c \
 	    ../programs/pixed/px_file.c ../programs/pixed/px_tools.c ../programs/pixed/px_undo.c \
-	    ../programs/pixed/px_text.c ../programs/pixed/px_runs.c
+	    ../programs/pixed/px_text.c ../programs/pixed/px_runs.c $(HOST_BUILD)/zlib/*.o
 	$(HOST_BUILD)/test_pixed
 	cc $(HOST_CFLAGS) -I ../programs/term -o $(HOST_BUILD)/test_term_settings \
 	    ../programs/term/test/test_term_settings.c ../programs/term/term_settings.c
@@ -328,10 +333,6 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../sdk/vterm/include -o $(HOST_BUILD)/test_vterm \
 	    ../sdk/vterm/test/test_vterm.c $(HOST_BUILD)/vterm/*.o
 	$(HOST_BUILD)/test_vterm
-	mkdir -p $(HOST_BUILD)/zlib
-	for f in $(wildcard ../sdk/zlib/src/*.c); do \
-	    cc -std=gnu11 -g -w -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include -c -o $(HOST_BUILD)/zlib/$$(basename $$f .c).o $$f || exit 1; \
-	done
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include -o $(HOST_BUILD)/test_zlib \
 	    ../sdk/zlib/test/test_zlib.c $(HOST_BUILD)/zlib/*.o
 	$(HOST_BUILD)/test_zlib

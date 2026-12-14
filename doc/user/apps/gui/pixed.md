@@ -80,11 +80,14 @@ edit discards the steps that were undone.
 
 ## Files
 
-Open and Save use the file dialog, with the filter `FVB images`. Save As adds
-`.fvb` when the typed name has no extension. Save writes version 1 of the
-format, raw or run-length coded, whichever is smaller. A file that can't be
-read or written gives a message naming the file and the reason; the picture on
-screen stays as it was. Closing, New and Open ask first when there are unsaved
+Open and Save use the file dialog, with the filter `FVB images` (`.fvb` and
+`.fvb.gz`). Save As adds `.fvb` when the typed name has no extension. The name
+decides the compression: a name ending in `.gz` (`cat.fvb.gz`) is saved gzipped,
+as `gzip` writes it, and any other name plain. Open reads both, whatever the
+name. `gunzip -k cat.fvb.gz` gives the plain file on the same disk. Save writes
+version 1 of the format, raw or run-length coded, whichever is smaller. A file
+that can't be read or written gives a message naming the file and the reason;
+the picture on screen stays as it was. Closing, New and Open ask first when there are unsaved
 changes (the title starts with `*`).
 
 On a PC, `fvb-convert` (in the graphics card's repository) converts between

@@ -27,6 +27,8 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
   - **Settings**: a modal dialog with pages on `ui_tabs`: Editor (font, tab width, spaces/tabs, vi mode, auto-indent, line numbers, bracket matching, folding), Colors (each syntax class, background), Layout (tree left/right, toolbar, status bar, output height), Run (save before Play, clear output each run, interpreter path), Files (Markdown opens in, reopen last project). OK applies to every open tab and saves `[ide]`; Cancel drops. No remappable keys, no init script (later tasks if wanted).
   - Why: Andre's outline (project folder, tree, tabs, kinds, Alt+, / Alt+., "very configurable") and his choices B (Play, no debugger), library widgets for tabs and split, `.project`, a Settings dialog, a folder mode in the file dialog.
 
+- **2026-12-14, IDE core (9.5e1).** Unknown `.project` keys with `=` are kept in `extra` silently, lines without `=` are kept and warned; bad, absolute, `..` or too-long paths and values are dropped with a stderr warning; `active` is range-checked after the whole file is parsed (it may precede the tabs) and -1 is not written. Error scanner: the first match of any line is kept until a `lua: ` line matches, which locks it; a line counts when its newline arrives. The UTF-8 check is local (no overlongs, surrogates, > U+10FFFF); a sequence cut at the end of the 4 KB head is accepted. `ide_recent_load` skips gaps and duplicates; save unsets the keys past n.
+
 ## Open questions
 
 See OPEN_QUESTIONS "IDE (9.5)".

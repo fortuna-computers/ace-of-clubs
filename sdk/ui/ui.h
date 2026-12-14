@@ -590,6 +590,10 @@ int ui_hex_set_data(ui_widget *w, const void *bytes, size_t n);
 const uint8_t *ui_hex_data(ui_widget *w, size_t *n);
 // The limit in bytes (default 0: none). Lower than the length: EINVAL.
 int ui_hex_set_max_length(ui_widget *w, size_t bytes);
+// The offset the first byte shows in the offset column (default 0). Only the
+// column changes: the cursor, the selection and every ui_hex_* position stay
+// 0-based. Kept by ui_hex_set_data. -1 and EINVAL for another widget.
+int ui_hex_set_base(ui_widget *w, size_t base);
 // Select start..end (clamped to 0..length); the cursor goes to end, the
 // view scrolls to show it. start == end: no selection.
 int ui_hex_select(ui_widget *w, size_t start, size_t end);

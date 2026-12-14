@@ -784,6 +784,8 @@ static void test_hex(void)
     char *clip = ui_clip_text();
     CHECK(clip != NULL && strcmp(clip, "03 04 05 06") == 0);
     free(clip);
+    CHECK(ui_hex_set_base(hex, 0x13) == 0);   // painting is a hand check
+    CHECK(ui_hex_selection(hex, &s, &e) == 0 && s == 3 && e == 7);
     CHECK(ui_hex_set_max_length(hex, 40) == 0);
     errno = 0;
     CHECK(ui_hex_set_data(hex, b, 41) < 0 && errno == EFBIG);

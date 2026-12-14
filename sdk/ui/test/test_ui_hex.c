@@ -155,6 +155,10 @@ static void test_row_text(void)
     assert(strcmp(out, "00000010:  40 41 42 43 44 45 46 47  48 49 4A 4B 4C 4D 4E 4F "
                        "|@ABCDEFGHIJKLMNO|") == 0);
     assert(strlen(out) == 78 && out[60] == '|' && out[77] == '|');
+    ui__hex_row_text(out, b, 16, 0x13);
+    assert(strncmp(out, "00000013:", 9) == 0);
+    ui__hex_row_text(out, b, 16, 0x23);
+    assert(strncmp(out, "00000023:", 9) == 0);
     uint8_t s[3] = { 'A', 'B', 'C' };
     ui__hex_row_text(out, s, 3, 0);
     assert(strncmp(out, "00000000:  41 42 43 ", 20) == 0);
@@ -201,6 +205,12 @@ static void test_data(void)
     // The limit.
     uint8_t b[10] = { 1, 2, 3 };
     assert(ui_hex_set_data(h, b, 10) == 0);
+    // The base: only the offset column's number moves (the row text is checked in test_row_text).
+    assert(ui_hex_select(h, 2, 4) == 0);
+    assert(ui_hex_set_base(h, 0x13) == 0);
+    sel_is(h, 2, 4);
+    assert(ui_hex_set_data(h, b, 10) == 0);   // keeps the base and the selection's 0-based positions
+    assert(ui_hex_set_base(h, 0) == 0);
     quiet(true);
     assert(ui_hex_set_max_length(h, 5) == -1 && errno == EINVAL);
     quiet(false);
@@ -212,6 +222,9 @@ static void test_data(void)
     assert(n == 10 && d[2] == 3);   // unchanged
     // Another kind of widget.
     ui_widget *l = ui_label_new(win, 0, 0, 0, 0, "x");
+    quiet(true);
+    assert(ui_hex_set_base(l, 1) == -1 && errno == EINVAL);
+    quiet(false);
     quiet(true);
     assert(ui_hex_set_data(l, b, 1) == -1 && errno == EINVAL);
     assert(ui_hex_data(l, &n) == NULL && errno == EINVAL);

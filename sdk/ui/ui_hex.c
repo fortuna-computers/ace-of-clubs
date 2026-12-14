@@ -42,6 +42,7 @@
 typedef struct {
     uint8_t *buf;             // malloc'd, at least 1 byte (so the data is never NULL)
     size_t n, max;            // length; limit (0: none)
+    size_t base;              // the offset the first byte shows in the offset column
     size_t cur, anchor;       // the cursor (0..n) and where the selection started
     size_t drag_from;         // the byte the left button went down on
     bool ascii;               // the cursor is in the ASCII pane
@@ -215,7 +216,7 @@ static void paint_row(ui_widget *w, const hexv *h, int r, int y, bool focused, i
         ui_draw_rect(w, PAD + (COL_ASCII + (int)b) * cw, y, cw, fh, hl, true);
     }
     char line[80];
-    ui__hex_row_text(line, h->buf + off, cnt, off);
+    ui__hex_row_text(line, h->buf + off, cnt, h->base + off);
     char head[10];
     memcpy(head, line, 9);
     head[9] = '\0';
@@ -917,6 +918,16 @@ int ui_hex_set_max_length(ui_widget *w, size_t bytes)
         return ui__fail("ui_hex_set_max_length", EINVAL, "limit %zu is below the length %zu",
                         bytes, h->n);
     h->max = bytes;
+    return 0;
+}
+
+int ui_hex_set_base(ui_widget *w, size_t base)
+{
+    hexv *h = hex_of(w, "ui_hex_set_base");
+    if (h == NULL)
+        return -1;
+    h->base = base;
+    ui_widget_invalidate(w);
     return 0;
 }
 

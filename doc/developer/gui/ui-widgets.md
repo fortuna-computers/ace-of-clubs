@@ -122,6 +122,7 @@ ui_widget *ui_hex_new(ui_widget *parent, int x, int y, int w, int h);
 int ui_hex_set_data(ui_widget *w, const void *bytes, size_t n);
 const uint8_t *ui_hex_data(ui_widget *w, size_t *n);
 int ui_hex_set_max_length(ui_widget *w, size_t bytes);
+int ui_hex_set_base(ui_widget *w, size_t base);
 int ui_hex_select(ui_widget *w, size_t start, size_t end);
 int ui_hex_selection(ui_widget *w, size_t *start, size_t *end);
 int ui_hex_set_insert(ui_widget *w, bool on);
@@ -194,6 +195,7 @@ clamps both ends to the length and puts the cursor at `end`; `ui_hex_selection`
 returns the anchor and the cursor as set, not ordered (equal: no selection).
 `ui_hex_set_max_length` sets a limit in bytes (default 0: none); data over it is
 refused with `EFBIG`, and a limit below the current length with `EINVAL`. The
+`ui_hex_set_base` sets the offset the first byte shows in the offset column (default 0, any value; the column shows its low 32 bits); only the column changes, and positions in every `ui_hex_*` call stay 0-based. The
 cursor and the selection show only while the widget has the focus. A width of 0
 fits a row (79 cells) and the scroll bar, a height of 0 fits 8 rows; a narrower
 widget clips the right part. The scroll bar shows when the rows don't fit; the

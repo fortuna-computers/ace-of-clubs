@@ -4,7 +4,11 @@ A GUI hex editor: one hex view (offset | 16 bytes | ASCII), File / Edit / View /
 
 ## Code map
 
-The widget's files go in [ui.md](ui.md)'s Code map (9.16a1, a2). The program's files are filled in here by 9.16b (file -> one-line purpose).
+The widget's files go in [ui.md](ui.md)'s Code map (9.16a1, a2). The program (`programs/wm/hexedit/`):
+- `hexedit.c`: window, menus, view, files, Find and Go To wiring.
+- `hx_core.[ch]`: pure parts: find/offset parsing, search, status and title text (host-tested).
+- `hx_file.[ch]`: load and save a whole file.
+- `test/test_hexedit.c`: host test.
 
 ## Decisions
 

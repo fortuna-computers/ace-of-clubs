@@ -217,6 +217,10 @@ TESTS += test_notepad
 test_notepad_SRC   = ../programs/wm/notepad/test/test_notepad.c ../programs/wm/notepad/np_text.c ../programs/wm/notepad/np_file.c
 test_notepad_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/notepad
 
+TESTS += test_hexedit
+test_hexedit_SRC   = ../programs/wm/hexedit/test/test_hexedit.c ../programs/wm/hexedit/hx_core.c ../programs/wm/hexedit/hx_file.c
+test_hexedit_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/hexedit
+
 TESTS += test_term_settings
 test_term_settings_SRC   = ../programs/wm/term/test/test_term_settings.c ../programs/wm/term/term_settings.c
 test_term_settings_FLAGS = -I ../programs/wm/term

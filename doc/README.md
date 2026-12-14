@@ -25,6 +25,7 @@ page:
       - [Calculator](user/apps/gui/calc.md)
       - [Notepad](user/apps/gui/notepad.md)
       - [Pixel Editor](user/apps/gui/pixed.md)
+      - [Hex Editor](user/apps/gui/hexedit.md)
       - [File Manager](user/apps/gui/files.md)
       - [Markdown viewer](user/apps/gui/mdview.md)
       - [Help](user/apps/gui/help.md)

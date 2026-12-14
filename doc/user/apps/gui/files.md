@@ -39,8 +39,8 @@ Enter or a double-click opens the selected entry:
   - any other file opens in the text editor unless its first 512 bytes hold a
     zero byte, then in the hex editor (`/sys/wm/hexedit`).
 
-If that program does not exist the window says so (for now Notepad and the hex
-editor are not built). With several files selected, **Open** opens each one.
+If that program does not exist the window says so.
+With several files selected, **Open** opens each one.
 
 ## Keys and menus
 

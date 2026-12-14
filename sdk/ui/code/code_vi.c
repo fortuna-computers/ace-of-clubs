@@ -47,11 +47,15 @@ enum {
     K_PGUP,
     K_PGDN,
     K_GG,              // "gg", for the motion table
+    K_FIND,            // f F t T, for the motion table: the kind and character are in pf_kind, pf_ch
     K_CTRL = 0x120000, // + 'a'..'z'
 };
 #define CTRL(c) (K_CTRL + (c))
 
 #define COUNT_MAX 100000
+
+// Kinds of change for '.' (code_vi_change.kind).
+enum { R_NONE, R_MOTION, R_LINES, R_TEXTOBJ, R_CMD, R_VISUAL };
 
 struct code_vi_replaced {
     char kind;      // 'r' typed over orig, 'a' appended, 'n' line break inserted
@@ -199,6 +203,58 @@ static void set_reg(code_vi *v, char *text, bool linewise)
         v->yank(v->user, text, linewise);
 }
 
+// ---- Change record for '.' ------------------------------------------------------------
+
+// Starts the record of a change that is about to run. Changes that open an
+// insert or replace session go on collecting the keys typed in it.
+static void rec_begin(code_vi *v, int kind, int count, char op, uint32_t key, uint32_t arg)
+{
+    if (v->replaying)
+        return;
+    code_vi_change *c = &v->last;
+    c->kind = kind;
+    c->count = count;
+    c->op = op;
+    c->key = key;
+    c->arg = arg;
+    c->fkind = 0;
+    c->vlines = c->vchars = 0;
+    c->vline = false;
+    c->nins = 0;
+    v->rec_ins = op == 'c' || (kind == R_CMD && key < 0x80 && strchr("iaIAoORS", (int)key) != NULL);
+}
+
+// A key typed in an insert or replace session that is being recorded.
+static void rec_key(code_vi *v, uint32_t k)
+{
+    if (!v->rec_ins || v->replaying)
+        return;
+    code_vi_change *c = &v->last;
+    if (k == K_BS) {
+        if (c->nins > 0)
+            c->nins--;
+        return;
+    }
+    if (k == CTRL('z') || k == CTRL('y')) {
+        c->nins = 0;
+        return;
+    }
+    if (k >= 0x110000 && k != K_ENTER && k != K_TAB)
+        return;
+    if (c->nins == c->capins) {
+        int cap = c->capins ? c->capins * 2 : 32;
+        uint32_t *n = realloc(c->ins, (size_t)cap * sizeof *n);
+        if (n == NULL) {
+            v->rec_ins = false;
+            c->nins = 0;
+            return;
+        }
+        c->ins = n;
+        c->capins = cap;
+    }
+    c->ins[c->nins++] = k;
+}
+
 static void start_insert(code_vi *v, code_vi_mode mode)
 {
     v->mode = mode;
@@ -344,6 +400,8 @@ typedef struct {
     bool has;       // a count was typed
     char op;        // the pending operator
     unsigned flags; // in: the table's; out: may change (cw)
+    char fkind;     // out: set by a find motion: the f F t T it ran, and its character
+    uint32_t fch;
 } mctx;
 
 typedef bool (*motion_fn)(mctx *m, ui_code_pos *p);
@@ -555,6 +613,68 @@ static bool m_N(mctx *m, ui_code_pos *p)
     return search(m->v, m->v->last_search, !m->v->last_backward, m->n, p);
 }
 
+// f F t T on the cursor's line: the count-th occurrence of ch. repeat: this is
+// ';' or ',', where t and T skip the match next to the cursor (vim without
+// cpo-;), so that repeating does not stay put.
+static bool find_char(mctx *m, ui_code_pos *p, char kind, uint32_t ch, bool repeat)
+{
+    if (kind == 0)
+        return false;
+    size_t len;
+    const char *s = code_buf_line(m->v->buf, p->line, &len);
+    char u[5] = {0};
+    size_t ul = (size_t)utf8_put(ch, u);
+    bool fwd = kind == 'f' || kind == 't', till = kind == 't' || kind == 'T';
+    size_t i = (size_t)p->col;
+    if (repeat && till && m->n == 1) {
+        size_t adj = fwd ? ui__utf8_next(s, i) : i > 0 ? ui__utf8_prev(s, i) : i;
+        if (adj != i && adj < len && ul <= len - adj && memcmp(s + adj, u, ul) == 0)
+            i = adj;
+    }
+    for (int k = 0; k < m->n; k++) {
+        do {
+            if (fwd) {
+                if (i >= len || (i = ui__utf8_next(s, i)) >= len)
+                    return false;
+            } else {
+                if (i == 0)
+                    return false;
+                i = ui__utf8_prev(s, i);
+            }
+        } while (ul > len - i || memcmp(s + i, u, ul) != 0);
+    }
+    if (till)
+        i = fwd ? ui__utf8_prev(s, i) : ui__utf8_next(s, i);
+    p->col = (int)i;
+    if (fwd)
+        m->flags |= M_INCL;
+    m->fkind = kind;
+    m->fch = ch;
+    return true;
+}
+
+static bool m_find(mctx *m, ui_code_pos *p)
+{
+    return find_char(m, p, m->v->pf_kind, m->v->pf_ch, false);
+}
+
+static bool m_semi(mctx *m, ui_code_pos *p)
+{
+    return find_char(m, p, m->v->find_kind, m->v->find_ch, true);
+}
+
+static bool m_comma(mctx *m, ui_code_pos *p)
+{
+    static const char from[] = "fFtT", to[] = "FfTt";
+    const char *k = m->v->find_kind != 0 ? strchr(from, m->v->find_kind) : NULL;
+    return k != NULL && find_char(m, p, to[k - from], m->v->find_ch, true);
+}
+
+static bool m_percent(mctx *m, ui_code_pos *p)
+{
+    return code_vi__match(m->v->buf, *p, m->v->skip, m->v->skip_user, p);
+}
+
 // The motions: the rules (linewise, inclusive, goal column) are data here,
 // so the parser and the operators stay generic.
 static const struct {
@@ -596,6 +716,10 @@ static const struct {
     {K_PGUP, m_page_up, M_LINE | M_GOAL},
     {'n', m_n, 0},
     {'N', m_N, 0},
+    {K_FIND, m_find, 0},
+    {';', m_semi, 0},
+    {',', m_comma, 0},
+    {'%', m_percent, M_INCL},
 };
 
 static int find_motion(uint32_t k)
@@ -620,7 +744,7 @@ static void reset_pending(code_vi *v)
 
 static void do_motion(code_vi *v, int i)
 {
-    mctx m = {v, total_count(v), v->count || v->count2, v->op, motions[i].flags};
+    mctx m = {v, total_count(v), v->count || v->count2, v->op, motions[i].flags, 0, 0};
     ui_code_pos p = v->cursor;
     bool ok = motions[i].fn(&m, &p);
     char op = v->op;
@@ -628,6 +752,10 @@ static void do_motion(code_vi *v, int i)
     if (!ok)
         return;
     if (op != 0) {
+        if (op != 'y') {
+            rec_begin(v, R_MOTION, m.has ? m.n : 0, op, m.fkind ? K_FIND : motions[i].key, m.fch);
+            v->last.fkind = m.fkind;
+        }
         op_motion(v, op, p, m.flags & M_LINE, m.flags & M_INCL);
         return;
     }
@@ -987,6 +1115,7 @@ static void leave_insert(code_vi *v)
     }
     v->mode = CODE_VI_NORMAL;
     v->nrep = 0;
+    v->rec_ins = false;
     if (v->cursor.col > 0)
         v->cursor = code_buf_prev(v->buf, v->cursor);
 }
@@ -1020,6 +1149,7 @@ static void insert_newline(code_vi *v)
 static int insert_key(code_vi *v, uint32_t k)
 {
     ui_code_pos c = v->cursor;
+    rec_key(v, k);
     switch (k) {
     case K_ESC:
         leave_insert(v);
@@ -1045,8 +1175,11 @@ static int insert_key(code_vi *v, uint32_t k)
         edit(v, c, after(v, c), "", NULL);
         return 1;
     }
-    if (k >= 0x110000)
-        return 0;   // the host's: arrows, Home, End, PgUp, PgDn, other Ctrl keys
+    if (k >= 0x110000) {   // the host's (arrows, Home, End, PgUp, PgDn, other Ctrl keys) move the cursor: what was typed so far is not repeated
+        if (v->rec_ins && !v->replaying)
+            v->last.nins = 0;
+        return 0;
+    }
     char u[5] = {0};
     utf8_put(k, u);
     insert_text(v, u);
@@ -1112,6 +1245,7 @@ static void replace_back(code_vi *v)
 
 static int replace_key(code_vi *v, uint32_t k)
 {
+    rec_key(v, k);
     switch (k) {
     case K_ESC:
         leave_insert(v);
@@ -1128,6 +1262,8 @@ static int replace_key(code_vi *v, uint32_t k)
         return 1;
     }
     if (k >= 0x110000) {
+        if (v->rec_ins && !v->replaying)
+            v->last.nins = 0;
         v->nrep = 0;   // the host moves the cursor: what was typed over is forgotten
         return 0;
     }
@@ -1142,12 +1278,172 @@ static void visual_op(code_vi *v, char op)
     range r = {pmin(v->anchor, v->cursor), code_buf_cmp(v->anchor, v->cursor) <= 0 ? v->cursor : v->anchor,
                v->mode == CODE_VI_VISUAL_LINE || op == '>' || op == '<', {0, 0}};
     r.start = r.a;
+    if (op != 'y' && !v->replaying) {   // '.' repeats it over the same number of lines or characters
+        rec_begin(v, R_VISUAL, v->count || v->count2 ? total_count(v) : 0, op, 0, 0);
+        v->last.vline = v->mode == CODE_VI_VISUAL_LINE;
+        v->last.vlines = r.b.line - r.a.line + 1;
+        size_t len;
+        const char *s = code_buf_line(v->buf, r.b.line, &len);
+        size_t i = r.a.line == r.b.line ? (size_t)r.a.col : 0;
+        int n = 1;
+        for (; s != NULL && i < (size_t)r.b.col; i = ui__utf8_next(s, i))
+            n++;
+        v->last.vchars = n;
+    }
     if (!r.linewise)
         r.b = after(v, r.b);
     int times = total_count(v);
     reset_pending(v);
     v->mode = CODE_VI_NORMAL;
     do_op(v, op, r, times);
+}
+
+// dd, cc, yy, >>, <<: n lines from the cursor.
+static void line_op(code_vi *v, char op, int n)
+{
+    int last = v->cursor.line + n - 1;
+    if (last >= lines(v))
+        last = lines(v) - 1;
+    do_op(v, op, (range){v->cursor, P(last, 0), true, v->cursor}, 1);
+}
+
+// An operator over a text object's range [a, e).
+static void apply_obj(code_vi *v, char op, ui_code_pos a, ui_code_pos e)
+{
+    range r = {a, e, false, a};
+    if (op == '>' || op == '<') {
+        r.linewise = true;
+        r.b = P(e.line - (e.col == 0 && e.line > a.line), 0);
+    } else if (op == 'd' && e.line > a.line && a.col <= code_vi__first_nonblank(v->buf, a.line)) {
+        // vim: a multi-line delete from the indent to a line end is linewise
+        size_t len;
+        const char *s = code_buf_line(v->buf, e.line, &len);
+        size_t i = (size_t)e.col;
+        while (i < len && (s[i] == ' ' || s[i] == '\t'))
+            i++;
+        if (i >= len) {
+            r.linewise = true;
+            r.b = P(e.line, 0);
+        }
+    }
+    if (!r.linewise && code_buf_cmp(a, e) == 0) {   // empty: only c does something
+        if (op == 'c') {
+            v->cursor = a;
+            start_insert(v, CODE_VI_INSERT);
+        }
+        return;
+    }
+    do_op(v, op, r, 1);
+}
+
+// The key after i or a: select the object (visual) or run the pending operator on it.
+static void textobj_key(code_vi *v, bool around, uint32_t k)
+{
+    int n = total_count(v), cnt = v->count || v->count2 ? n : 0;
+    char op = v->op;
+    reset_pending(v);
+    ui_code_pos a, e;
+    if (!code_vi__textobj(v->buf, v->cursor, k, around, n, v->skip, v->skip_user, &a, &e))
+        return;
+    if (visual(v)) {
+        if (code_buf_cmp(a, e) < 0) {
+            v->anchor = a;
+            v->cursor = code_buf_prev(v->buf, e);
+        }
+        return;
+    }
+    if (op != 'y')
+        rec_begin(v, R_TEXTOBJ, cnt, op, k, around ? 'a' : 'i');
+    apply_obj(v, op, a, e);
+}
+
+// '.' of a visual operator: the same number of lines or characters from the cursor.
+static void replay_visual(code_vi *v)
+{
+    code_vi_change *c = &v->last;
+    int last = v->cursor.line + c->vlines - 1;
+    if (last >= lines(v))
+        last = lines(v) - 1;
+    ui_code_pos t = v->cursor;
+    v->anchor = v->cursor;
+    if (c->vline) {
+        t.line = last;
+    } else {
+        if (c->vlines > 1)
+            t = P(last, 0);
+        size_t len;
+        const char *s = code_buf_line(v->buf, t.line, &len);
+        size_t i = (size_t)t.col;
+        for (int k = 1; k < c->vchars && i < len; k++) {
+            size_t nx = ui__utf8_next(s, i);
+            if (nx >= len)
+                break;
+            i = nx;
+        }
+        t.col = (int)i;
+    }
+    v->cursor = t;
+    v->mode = c->vline ? CODE_VI_VISUAL_LINE : CODE_VI_VISUAL;
+    visual_op(v, c->op);
+}
+
+static bool command(code_vi *v, uint32_t k);
+
+// '.': runs the last change again through the same functions, with a new
+// count if one was typed, then types its recorded insert keys. The whole
+// repeat is one undo step: the group begun for this key stays open until the
+// session is left (leave_insert is called with the group already released,
+// so code_vi_key closes it).
+static void repeat_last(code_vi *v, int newcount)
+{
+    code_vi_change *c = &v->last;
+    if (c->kind == R_NONE)
+        return;
+    if (newcount)
+        c->count = newcount;
+    int n = c->count;
+    v->replaying = true;
+    reset_pending(v);
+    v->count = n;
+    switch (c->kind) {
+    case R_MOTION:
+        v->op = c->op;
+        if (c->fkind) {
+            v->find_kind = v->pf_kind = c->fkind;
+            v->find_ch = v->pf_ch = c->arg;
+        }
+        do_motion(v, find_motion(c->key));
+        break;
+    case R_LINES:
+        reset_pending(v);
+        line_op(v, c->op, n ? n : 1);
+        break;
+    case R_TEXTOBJ:
+        v->op = c->op;
+        textobj_key(v, c->arg == 'a', c->key);
+        break;
+    case R_CMD:
+        if (c->key == 'r')
+            replace_chars(v, c->arg, n ? n : 1);
+        else
+            command(v, c->key);
+        break;
+    case R_VISUAL:
+        replay_visual(v);
+        break;
+    }
+    reset_pending(v);
+    if (v->mode == CODE_VI_INSERT || v->mode == CODE_VI_REPLACE) {
+        for (int i = 0; i < c->nins; i++) {
+            if (v->mode == CODE_VI_REPLACE)
+                replace_key(v, c->ins[i]);
+            else
+                insert_key(v, c->ins[i]);
+        }
+        v->group = false;
+        leave_insert(v);
+    }
+    v->replaying = false;
 }
 
 static void enter_visual(code_vi *v, code_vi_mode m)
@@ -1166,7 +1462,12 @@ static bool command(code_vi *v, uint32_t k)
 {
     int n = total_count(v);
     ui_code_pos *c = &v->cursor;
+    if (k < 0x80 && strchr("JiaIAoORpPS", (int)k) != NULL)
+        rec_begin(v, R_CMD, v->count, 0, k, 0);
     switch (k) {
+    case '.':
+        repeat_last(v, v->count);
+        break;
     case 'x':
     case K_DEL:
         op_key(v, 'd', 'l');
@@ -1183,6 +1484,7 @@ static bool command(code_vi *v, uint32_t k)
     case 's':
         if (len_of(v, c->line) == 0) {   // nothing to change: just insert
             reset_pending(v);
+            rec_begin(v, R_CMD, 0, 'c', 's', 0);
             start_insert(v, CODE_VI_INSERT);
         } else {
             op_key(v, 'c', 'l');
@@ -1252,10 +1554,33 @@ static bool command(code_vi *v, uint32_t k)
 static int normal_key(code_vi *v, uint32_t k)
 {
     if (v->prefix == 'r') {
-        int n = total_count(v);
+        int n = total_count(v), cnt = v->count;
         reset_pending(v);
-        if (k < 0x110000 || k == K_ENTER)
+        if (k < 0x110000 || k == K_ENTER) {
+            rec_begin(v, R_CMD, cnt, 0, 'r', k);
             replace_chars(v, k, n);
+        }
+        return 1;
+    }
+    if (v->prefix == 'f' || v->prefix == 'F' || v->prefix == 't' || v->prefix == 'T') {
+        char kind = v->prefix;
+        v->prefix = 0;
+        if (k < 0x110000) {
+            v->find_kind = v->pf_kind = kind;
+            v->find_ch = v->pf_ch = k;
+            do_motion(v, find_motion(K_FIND));
+        } else {
+            reset_pending(v);
+        }
+        return 1;
+    }
+    if (v->prefix == 'i' || v->prefix == 'a') {
+        bool around = v->prefix == 'a';
+        v->prefix = 0;
+        if (k < 0x110000)
+            textobj_key(v, around, k);
+        else
+            reset_pending(v);
         return 1;
     }
     if (v->prefix == 'g') {
@@ -1276,6 +1601,10 @@ static int normal_key(code_vi *v, uint32_t k)
         if (visual(v) && !v->op && !v->count)
             v->mode = CODE_VI_NORMAL;
         reset_pending(v);
+        return 1;
+    }
+    if (k == 'f' || k == 'F' || k == 't' || k == 'T' || ((k == 'i' || k == 'a') && (v->op || visual(v)))) {
+        v->prefix = (char)k;
         return 1;
     }
     int m = find_motion(k);
@@ -1313,11 +1642,11 @@ static int normal_key(code_vi *v, uint32_t k)
     }
     if (k < 0x80 && strchr("dcy<>", (int)k) != NULL) {
         if (v->op == (char)k) {   // dd, cc, yy, >>, <<: count lines from the cursor
-            int n = total_count(v), last = v->cursor.line + n - 1;
-            if (last >= lines(v))
-                last = lines(v) - 1;
+            int n = total_count(v), cnt = v->count || v->count2 ? n : 0;
             reset_pending(v);
-            do_op(v, (char)k, (range){v->cursor, P(last, 0), true, v->cursor}, 1);
+            if (k != 'y')
+                rec_begin(v, R_LINES, cnt, (char)k, 0, 0);
+            line_op(v, (char)k, n);
         } else if (v->op) {
             reset_pending(v);
         } else {
@@ -1353,6 +1682,9 @@ void code_vi_free(code_vi *v)
     free(v->reg);
     free(v->last_search);
     free(v->rep);
+    free(v->last.ins);
+    v->last.ins = NULL;
+    v->last.nins = v->last.capins = 0;
     v->reg = v->last_search = NULL;
     v->rep = NULL;
     v->group = false;

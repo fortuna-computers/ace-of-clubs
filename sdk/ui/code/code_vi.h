@@ -26,6 +26,25 @@ typedef enum {
 
 typedef struct code_vi_replaced code_vi_replaced;
 
+// Says whether the character at p is inside a string or comment (so a
+// bracket there does not count); the host passes the highlighter's answer.
+typedef bool (*code_vi_skip_fn)(void *u, ui_code_pos p);
+
+// The last change, for '.': the parsed command plus the keys typed in its
+// insert or replace session.
+typedef struct {
+    int kind;                // R_* in code_vi.c; 0: none yet
+    int count;               // 0: none typed
+    char op;                 // d c y > <
+    uint32_t key;            // motion, command or text object key
+    uint32_t arg;            // r's character, f/t's character, 'i' or 'a' of an object
+    char fkind;              // f F t T, for a find motion
+    int vlines, vchars;      // a visual change: lines, and characters (last line if several)
+    bool vline;              // linewise visual
+    uint32_t *ins;           // keys typed after it in insert/replace mode
+    int nins, capins;
+} code_vi_change;
+
 typedef struct {
     // host
     code_buf *buf;
@@ -35,6 +54,8 @@ typedef struct {
     void (*yank)(void *u, const char *text, bool linewise);   // each yank and delete; may be NULL
     char *(*paste)(void *u, bool *linewise);         // malloc'd text for p/P; NULL: use the register
     void (*command)(void *u, const char *cmd);       // a ':' line other than :<n>; may be NULL
+    code_vi_skip_fn skip;                            // for % and bracket objects; may be NULL
+    void *skip_user;
     void *user;
     // out (cursor also host, see above)
     ui_code_pos cursor, anchor;   // anchor: the other end of the visual selection (== cursor outside visual)
@@ -61,6 +82,13 @@ typedef struct {
     bool last_backward;
     code_vi_replaced *rep;        // replace mode: what each typed key overwrote
     int nrep, caprep;
+    code_vi_change last;          // for '.'
+    bool rec_ins;                 // the insert session in progress is recorded into last.ins
+    bool replaying;               // '.' is running: nothing is recorded
+    char find_kind;               // the last f F t T (0: none) and its character
+    uint32_t find_ch;
+    char pf_kind;                 // the find being run: set by the parser or the replay
+    uint32_t pf_ch;
 } code_vi;
 
 // Zeroes the engine's state and sets the defaults (normal mode, tabs 4,
@@ -87,5 +115,14 @@ ui_code_pos code_vi__last_char(const code_buf *b, ui_code_pos p);   // onto a ch
 int code_vi__cell(const code_buf *b, int tab, ui_code_pos p);       // display cell of p
 int code_vi__col_at_cell(const code_buf *b, int tab, int line, int cell);   // the character at cell
 int code_vi__indent_cells(const code_buf *b, int tab, int line, int *bytes);   // width and length of the indent
+
+// ---- Internal: text objects and % (code_vi_textobj.c) ----------------------------------
+// The charwise range [a, e) of text object obj (w W ( ) b [ ] { } B < > " ' `)
+// around cur; around: the a- form. False: no such object there.
+bool code_vi__textobj(const code_buf *b, ui_code_pos cur, uint32_t obj, bool around, int count,
+                      code_vi_skip_fn skip, void *u, ui_code_pos *a, ui_code_pos *e);
+// The partner of the first ()[]{} at or after cur on its line.
+bool code_vi__match(const code_buf *b, ui_code_pos cur, code_vi_skip_fn skip, void *u,
+                    ui_code_pos *out);
 
 #endif

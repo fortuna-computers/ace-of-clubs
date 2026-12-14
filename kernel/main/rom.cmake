@@ -61,6 +61,7 @@ set(program_sources_wificonf ${ACE_UI})
 set(program_sources_settings ${ACE_UI})
 set(program_sources_calc ${ACE_UI})
 set(program_sources_files ${ACE_UI})
+set(program_sources_pixed ${ACE_UI})
 # The Lua binding of the widget library (programs/lualib/ui.so) links it too.
 set(program_sources_ui.so ${ACE_UI})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).

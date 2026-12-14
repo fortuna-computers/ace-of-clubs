@@ -22,6 +22,7 @@ built). Every page:
       - [Wi-Fi configuration](user/apps/gui/wificonf.md)
       - [Settings](user/apps/gui/settings.md)
       - [Calculator](user/apps/gui/calc.md)
+      - [Pixel Editor](user/apps/gui/pixed.md)
       - [File Manager](user/apps/gui/files.md)
       - [screenshot](user/apps/gui/screenshot.md)
     - [Shell applications](user/apps/shell/README.md)

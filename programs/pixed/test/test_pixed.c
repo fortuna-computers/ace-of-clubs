@@ -8,6 +8,7 @@
 
 #include "px_fvb.h"
 #include "px_image.h"
+#include "px_runs.h"
 #include "px_text.h"
 #include "px_tools.h"
 #include "px_undo.h"
@@ -434,8 +435,38 @@ static void test_text(void)
     CHECK(strcmp(s, "Untitled - Pixel Editor") == 0);
 }
 
+typedef struct { int n; int x[16], len[16], color[16]; } runs_out;
+
+static void collect(void *user, int x, int len, int color)
+{
+    runs_out *o = user;
+    if (o->n < 16) {
+        o->x[o->n] = x; o->len[o->n] = len; o->color[o->n] = color;
+    }
+    o->n++;
+}
+
+static void test_runs(void)
+{
+    const uint8_t row[] = { 3, 3, 3, 5, 7, 7, 7, 7, 3 };
+    runs_out o = { 0 };
+    px_row_runs(row, 9, PX_NO_TRANSPARENT, collect, &o);
+    CHECK(o.n == 4);
+    CHECK(o.x[0] == 0 && o.len[0] == 3 && o.color[0] == 3);
+    CHECK(o.x[1] == 3 && o.len[1] == 1 && o.color[1] == 5);
+    CHECK(o.x[2] == 4 && o.len[2] == 4 && o.color[2] == 7);
+    CHECK(o.x[3] == 8 && o.len[3] == 1 && o.color[3] == 3);
+    o = (runs_out){ 0 };
+    px_row_runs(row, 9, 7, collect, &o);                 // 7 is transparent: reported as -1
+    CHECK(o.n == 4 && o.color[2] == -1 && o.len[2] == 4 && o.color[1] == 5);
+    o = (runs_out){ 0 };
+    px_row_runs(row, 0, 7, collect, &o);
+    CHECK(o.n == 0);
+}
+
 int main(void)
 {
+    test_runs();
     test_image();
     test_fvb();
     test_file();

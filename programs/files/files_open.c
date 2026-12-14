@@ -10,6 +10,12 @@ static const char *const TEXT_EXT[] = {
     "txt", "md", "c", "h", "lua", "conf", "ini", "menu", "sh", "shrc",
 };
 
+static bool has_ext(const char *name, const char *ext)
+{
+    const char *dot = strrchr(name, '.');
+    return dot && strcasecmp(dot + 1, ext) == 0;
+}
+
 static bool has_text_ext(const char *name)
 {
     const char *dot = strrchr(name, '.');
@@ -25,6 +31,8 @@ fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n)
 {
     if (n >= 4 && memcmp(head, "\x7f" "ELF", 4) == 0)
         return FO_TERM;
+    if (has_ext(name, "fvb"))
+        return FO_PIXED;
     if (has_text_ext(name))
         return FO_NOTEPAD;
     if (n > 0 && memchr(head, '\0', n))
@@ -39,6 +47,8 @@ const char *fo_opener_path(fo_opener o)
         return "/sys/term";
     case FO_HEXEDIT:
         return "/sys/hexedit";
+    case FO_PIXED:
+        return "/sys/pixed";
     default:
         return "/sys/notepad";
     }

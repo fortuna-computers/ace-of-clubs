@@ -163,6 +163,8 @@ static void test_open(void)
     CHECK(fo_open_with("prog.txt", elf, 6) == FO_TERM);   // ELF magic wins
     CHECK(fo_open_with("prog", elf, 6) == FO_TERM);
     CHECK(fo_open_with("data.bin", bin, 4) == FO_HEXEDIT);
+    CHECK(fo_open_with("a.fvb", bin, 4) == FO_PIXED && fo_open_with("A.FVB", txt, 5) == FO_PIXED);
+    CHECK(strcmp(fo_opener_path(FO_PIXED), "/sys/pixed") == 0);
     CHECK(fo_open_with("empty", NULL, 0) == FO_NOTEPAD);
     CHECK(fo_open_with("notes", txt, 5) == FO_NOTEPAD);
     CHECK(!strcmp(fo_opener_path(FO_NOTEPAD), "/sys/notepad"));

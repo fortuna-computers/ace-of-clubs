@@ -81,7 +81,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.9b File-operations core, pure C (done; `programs/files/files_ops.c`). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.9c The program: panes, open, menus, new folder, rename, delete (done; `programs/files/files.c`). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.9d Cut/Copy/Paste, progress dialog, drag wiring (done; `files_clip.c`, `files_job.c`, `files.c`). | ✅ | M | Sonnet |
-| 9.10 Pixel art editor `pixed` (FVB images; `modules/apps/pixed.md`): a pure core, image, FVB, tools, undo (done, ✅ 9.10a), b the program, needs a, 9.2.21 (`pixed-app.md`), c `.fvb.gz` files, needs b, 3.15a (`pixed-gzip.md`). | ✅ | a: M, b: M, c: S | a: Sonnet, b: Sonnet, c: Haiku |
+| 9.10 Pixel art editor `pixed` (FVB images; `modules/apps/pixed.md`): a pure core, image, FVB, tools, undo (done, ✅ 9.10a), b the program (done, ✅ 9.10b), c `.fvb.gz` files, needs b, 3.15a (`pixed-gzip.md`). | ✅ | a: M, b: M, c: S | a: Sonnet, b: Sonnet, c: Haiku |
 | 9.11 Markdown viewer `mdview`: one page, Edit opens Notepad, opened by the file manager for `.md` (`modules/apps/mdview.md`); needs 9.2.18c, 9.2.21 (`mdview-app.md`). | ✅ | M | Sonnet |
 | 9.12 Help, the docs with a tree from `doc/README.md` (`modules/apps/help.md`): a `doc/*.md` into `/sys/doc` (`help-rom-docs.md`), b tree parser, needs 9.2.18a (`help-tree.md`), c the program, needs a, b, 9.2.17b, 9.2.18c (`help-app.md`). | ✅ | a: S, b: S, c: M | a: Haiku, b: Haiku, c: Sonnet |
 | 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S | Sonnet |

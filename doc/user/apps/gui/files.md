@@ -34,6 +34,7 @@ Enter or a double-click opens the selected entry:
   - an ELF program runs in a terminal window (`/sys/term`);
   - a file with the extension `.txt`, `.md`, `.c`, `.h`, `.lua`, `.conf`, `.ini`,
     `.menu`, `.sh` or `.shrc` opens in `/sys/notepad`;
+  - a file with the extension `.fvb` opens in the pixel editor (`/sys/pixed`);
   - any other file opens in the text editor unless its first 512 bytes hold a
     zero byte, then in the hex editor (`/sys/hexedit`).
 

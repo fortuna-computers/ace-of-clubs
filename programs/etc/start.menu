@@ -20,6 +20,7 @@ File Manager = /sys/files
 
 [Accessories]
 Calculator = /sys/calc
+Pixel Editor = /sys/pixed
 
 [Demos]
 WM demo = /sys/tests/wmdemo

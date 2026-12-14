@@ -12,6 +12,13 @@ A GUI pixel art editor for the card's image format, FVB (4 bpp, the card's 16 fi
 - `px_tools.[ch]`: line, rectangle, scanline flood fill, flip, canvas size; each returns the changed bounds.
 - `px_undo.[ch]`: inverse-step undo/redo (pixels packed 4 bpp, flip, transparency, canvas). Note `px_undo_canvas(u, before, new_w, new_h, color)` and `px_undo_pixels(u, old_image, rect)`.
 - `px_text.[ch]`: size parser, fit zoom, status line, window title.
+- `px_runs.[ch]`: splits a row into same-color runs (transparent = -1) for the canvas; host-tested.
+
+The program (9.10b), UI code, not host-tested:
+- `pixed.h`: `px_doc` (image, undo, path, modified, tool, colors, zoom, grid), shared by the widgets and `pixed.c`.
+- `pixed.c`: main, window layout, menus (resent only when a state flips), file commands, image commands, preview upload, zoom and scroll.
+- `px_canvas.[ch]`: the canvas widget (paint, strokes, hooks `edited/pointer/picked/scrolled`).
+- `px_palette.[ch]`: the 16 swatches and the primary/secondary pair.
 
 ## Decisions
 

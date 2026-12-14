@@ -107,8 +107,10 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## Pixel editor (9.10)
 
-- **Grid repaint speed.** The zoomed grid is drawn as rectangles (same-color runs merged, visible part only); a 640x480 noisy image at low zoom may need tens of thousands of rects per repaint. Provisional: accepted; 9.10b measures it (plan `pixed-app.md` step 5). Fallback if slow: build the visible part zoomed as an FVB, upload it to a slot and draw it with one image command. Lives in `programs/pixed/px_canvas.c`.
+- **Grid repaint speed.** The zoomed grid is drawn as rectangles (same-color runs merged, visible part only); a 640x480 noisy image at low zoom may need tens of thousands of rects per repaint. Provisional: accepted. 9.10b did NOT measure it (built unattended, nobody to watch the card): Andre to time a 640x480 noisy image at 1x and 2x by hand. Fallback if slow: build the visible part zoomed as an FVB, upload it to a slot and draw it with one image command. Lives in `programs/pixed/px_canvas.c`.
 - **Preview of images bigger than the panel** shows their centered part (the `ui_image` widget centers). Lives in `programs/pixed/pixed.c`.
+
+- **Fill and Clear** record an undo step even when no pixel changes; a pointer leaving the canvas mid-stroke goes on (the mouse is captured). Menu commands are ignored while a stroke is in progress. Lives in `px_canvas.c`, `pixed.c` (9.10b).
 
 ## File manager (9.9)
 

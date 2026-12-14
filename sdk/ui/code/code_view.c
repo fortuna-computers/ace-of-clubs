@@ -18,6 +18,8 @@
 #define HID_ENTER 0x28
 #define HID_BACKSPACE 0x2A
 #define HID_TAB 0x2B
+#define HID_LBRACKET 0x2F
+#define HID_RBRACKET 0x30
 #define HID_SLASH 0x38
 #define HID_F3 0x3C
 #define HID_HOME 0x4A
@@ -327,13 +329,14 @@ static void key_tab(ui_widget *w, code_view *v, bool shift)
 
 // ---- Moving keys ---------------------------------------------------------------------
 
-// dr lines up or down at the goal cell (taken from the cursor when none).
+// dr rows up or down (folded lines are one row) at the goal cell (taken from
+// the cursor when none).
 static ui_code_pos vmove(code_view *v, int dr)
 {
     if (v->goal < 0)
         v->goal = code__cell_of(v, v->cur.line, v->cur.col);
-    int l = v->cur.line + dr, n = code_buf_lines(v->buf);
-    l = l < 0 ? 0 : l >= n ? n - 1 : l;
+    int r = code__row_of(v, v->cur.line) + dr, n = code__rows(v);
+    int l = code__line_of(v, r < 0 ? 0 : r >= n ? n - 1 : r);
     return (ui_code_pos){ l, code__col_at(v, l, v->goal, true) };
 }
 
@@ -561,6 +564,12 @@ bool code__key_down(ui_widget *w, code_view *v, const ui_key *k)
             ui_emit(w, UI_CODE_CURSOR, NULL);
         }
         return true;
+    case HID_LBRACKET:
+    case HID_RBRACKET:
+        if (!ctrl || !shift)
+            return false;
+        code__fold_cursor(w, v, k->hid == HID_LBRACKET);
+        return true;
     case HID_F3:
         if (ctrl)
             return false;
@@ -612,8 +621,8 @@ static int hit_row(ui_widget *w, const code_view *v, const ui_mouse *m)
 // The line under the pointer, clamped to the text.
 static int hit_line(ui_widget *w, const code_view *v, const ui_mouse *m)
 {
-    int row = hit_row(w, v, m), n = code_buf_lines(v->buf);
-    return row < 0 ? 0 : row >= n ? n - 1 : row;
+    int row = hit_row(w, v, m);
+    return code__line_of(v, row < 0 ? 0 : row >= code__rows(v) ? code__rows(v) - 1 : row);
 }
 
 // The place under the pointer: with round, the nearest boundary (a cursor
@@ -624,16 +633,16 @@ static ui_code_pos hit(ui_widget *w, const code_view *v, const ui_mouse *m, bool
     int row = hit_row(w, v, m), cw = code__cell_w(w), tx = code__text_x(w, v);
     if (row < 0)
         return (ui_code_pos){ 0, 0 };
-    if (row >= code_buf_lines(v->buf))
+    if (row >= code__rows(v))
         return text_end(v);
-    int cell;
+    int line = code__line_of(v, row), cell;
     if (m->x < tx)
         cell = v->left > 0 ? v->left - 1 : 0;
     else if (m->x >= code__text_right(w, v))
         cell = v->left + code__vis_cells(w, v) + (round ? 1 : 0);
     else
         cell = v->left + (m->x - tx + (round ? cw / 2 : 0)) / cw;
-    return (ui_code_pos){ row, code__col_at(v, row, cell, round) };
+    return (ui_code_pos){ line, code__col_at(v, line, cell, round) };
 }
 
 // Lines a..b (any order), whole, the cursor at the far end from `from`.
@@ -666,7 +675,16 @@ void code__mouse_down(ui_widget *w, code_view *v, const ui_mouse *m)
     code__snap(v, &snap);
     v->dragging = true;
     v->by_word = v->by_line = false;
-    bool gutter = v->numbers && m->x < code__text_x(w, v) - code__cell_w(w) / 2;
+    bool gutter = code__gutter_on(v) && m->x < code__text_x(w, v) - code__cell_w(w) / 2;
+    int fx = code__fold_x(w, v);
+    if (gutter && fx >= 0 && m->x >= fx && m->x < fx + CODE_FOLD_W && m->y >= CODE_PAD
+        && m->y < code__text_bottom(w, v)) {
+        code__fold_sync(v);
+        if (code__fold_toggle(w, v, hit_line(w, v, m))) {
+            v->dragging = false;
+            return;
+        }
+    }
     if (gutter) {
         v->by_line = true;
         v->line_from = hit_line(w, v, m);

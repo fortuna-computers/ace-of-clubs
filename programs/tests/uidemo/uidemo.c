@@ -1044,7 +1044,7 @@ static void markdown_window(void)
 // 9.2.19a2: the code editor on a few hundred lines of Lua. The label under it
 // shows the cursor and "modified"; Ctrl+F asks for a word and finds it (F3
 // and Shift+F3 find it again).
-static ui_widget *code_view, *code_label, *code_lang;
+static ui_widget *code_view, *code_label, *code_lang, *code_fold_btn, *code_unfold_btn;
 
 static char *code_sample(void)
 {
@@ -1138,6 +1138,16 @@ static void code_lang_picked(ui_widget *dd, int event, void *arg, void *user)
     code_status(code_view, 0, NULL, NULL);
 }
 
+// 9.2.19d: fold every region, or open them all.
+static void code_fold_all(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)arg;
+    ui_code_fold_all(code_view, user != NULL);
+    code_status(code_view, 0, NULL, NULL);
+}
+
 static void code_resized(ui_widget *win, int event, void *arg, void *user)
 {
     (void)win;
@@ -1145,7 +1155,9 @@ static void code_resized(ui_widget *win, int event, void *arg, void *user)
     (void)user;
     const ui_size *s = arg;
     ui_widget_move(code_view, 10, 10, s->w - 20, s->h - 42);
-    ui_widget_move(code_label, 10, s->h - 26, s->w - 140, ui_font_height(code_label));
+    ui_widget_move(code_label, 10, s->h - 26, s->w - 380, ui_font_height(code_label));
+    ui_widget_move(code_fold_btn, s->w - 360, s->h - 30, 110, 0);
+    ui_widget_move(code_unfold_btn, s->w - 240, s->h - 30, 110, 0);
     ui_widget_move(code_lang, s->w - 120, s->h - 30, 110, 0);
 }
 
@@ -1154,7 +1166,13 @@ static void code_window(void)
     ui_window *win = ui_window_new("Code editor", 460, 330, UI_RESIZABLE);
     if (win == NULL)
         return;
-    code_label = ui_label_new(win, 10, 304, 320, 0, "Ln 1, Col 1");
+    code_label = ui_label_new(win, 10, 304, 80, 0, "Ln 1, Col 1");
+    code_fold_btn = ui_button_new(win, 100, 300, 110, 0, "Fold all");
+    code_unfold_btn = ui_button_new(win, 220, 300, 110, 0, "Unfold all");
+    if (code_fold_btn != NULL && code_unfold_btn != NULL) {
+        ui_on(code_fold_btn, UI_CLICKED, code_fold_all, code_fold_btn);
+        ui_on(code_unfold_btn, UI_CLICKED, code_fold_all, NULL);
+    }
     code_lang = ui_dropdown_new(win, 340, 300, 110, 0);
     if (code_lang != NULL) {
         ui_list_add(code_lang, "No language", 0);

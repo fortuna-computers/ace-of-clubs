@@ -40,12 +40,14 @@ static int digits_of(int n)
     return d < MIN_DIGITS ? MIN_DIGITS : d;
 }
 
-// The gutter: the digits and one cell for the separator line.
+// The gutter: the digits, the fold boxes' column when the language has
+// regions, and one cell for the separator line.
 int code__gutter_w(ui_widget *w, const code_view *v)
 {
-    if (!v->numbers)
+    if (!code__gutter_on(v))
         return 0;
-    return (digits_of(code_buf_lines(v->buf)) + 1) * code__cell_w(w);
+    return ((v->numbers ? digits_of(code_buf_lines(v->buf)) : 0) + 1) * code__cell_w(w)
+           + (code_syn_lang(v->syn) != NULL ? CODE_FOLD_W : 0);
 }
 
 int code__text_x(ui_widget *w, const code_view *v)
@@ -78,7 +80,7 @@ int code__vis_rows(ui_widget *w, const code_view *v)
 
 static int top_max(ui_widget *w, const code_view *v)
 {
-    int n = code_buf_lines(v->buf) - code__vis_rows(w, v);
+    int n = code__rows(v) - code__vis_rows(w, v);
     return n > 0 ? n : 0;
 }
 
@@ -144,8 +146,8 @@ bool code__sel(const code_view *v, ui_code_pos *a, ui_code_pos *b)
 
 // ---- Invalidation --------------------------------------------------------------------
 
-// Rows of lines l0..l1 (any order), the gutter included, where in view.
-static void inval_lines(ui_widget *w, const code_view *v, int l0, int l1)
+// Rows r0..r1 (any order), the gutter included, where in view.
+static void inval_rows(ui_widget *w, const code_view *v, int l0, int l1)
 {
     if (l0 > l1) {
         int t = l0;
@@ -164,6 +166,12 @@ static void inval_lines(ui_widget *w, const code_view *v, int l0, int l1)
                               (l1 - l0 + 1) * fh);
 }
 
+// The same for lines (a hidden line is its fold's row).
+static void inval_lines(ui_widget *w, const code_view *v, int l0, int l1)
+{
+    inval_rows(w, v, code__row_of(v, l0), code__row_of(v, l1));
+}
+
 static void on_change(void *u, int line, int old_n, int new_n)
 {
     ui_widget *w = u;
@@ -171,12 +179,13 @@ static void on_change(void *u, int line, int old_n, int new_n)
     v->widest_dirty = true;
     v->have_match = false;
     code_syn_changed(v->syn, line, old_n, new_n);
+    code_fold_changed(v->fold, line, old_n, new_n);
     // A change in a multi-line construct (a block comment's start) recolors
     // the lines below; repaint the rest of the view when a language is set.
     if (old_n == new_n && code_syn_lang(v->syn) == NULL)
         inval_lines(w, v, line, line + new_n - 1);
     else
-        inval_lines(w, v, line, v->top + code__vis_rows(w, v));
+        inval_rows(w, v, code__row_of(v, line), v->top + code__vis_rows(w, v));
 }
 
 // ---- Layout and scrollbars -----------------------------------------------------------
@@ -222,6 +231,7 @@ void code__relayout(ui_widget *w, code_view *v)
 {
     if (v->hbar == NULL)
         return;
+    code__fold_sync(v);
     int digits = v->numbers ? digits_of(code_buf_lines(v->buf)) : 0;
     if (digits != v->digits) {
         v->digits = digits;
@@ -247,7 +257,7 @@ void code__relayout(ui_widget *w, code_view *v)
                   UI_SCROLL_SIZE);
     ui_widget_show(v->vbar, true);
     ui_widget_show(v->hbar, h);
-    set_bar(v->vbar, v->vbar_set, code_buf_lines(v->buf), code__vis_rows(w, v), v->top);
+    set_bar(v->vbar, v->vbar_set, code__rows(v), code__vis_rows(w, v), v->top);
     set_bar(v->hbar, v->hbar_set, content_cells(w, v), code__vis_cells(w, v), v->left);
 }
 
@@ -258,10 +268,11 @@ void code__show_cursor(ui_widget *w, code_view *v)
     if (v->hbar == NULL)
         return;
     int vr = code__vis_rows(w, v), vc = code__vis_cells(w, v), top = v->top, left = v->left;
-    if (v->cur.line < top)
-        top = v->cur.line;
-    else if (v->cur.line >= top + vr)
-        top = v->cur.line - vr + 1;
+    int crow = code__row_of(v, v->cur.line);
+    if (crow < top)
+        top = crow;
+    else if (crow >= top + vr)
+        top = crow - vr + 1;
     int cell = code__cell_of(v, v->cur.line, v->cur.col);
     int m = SIDE_MARGIN < (vc - 1) / 2 ? SIDE_MARGIN : (vc - 1) / 2;
     if (cell < left + m)
@@ -368,6 +379,8 @@ bool code__finish(ui_widget *w, code_view *v, const code_snap *s)
 {
     v->cur = code_buf_clamp(v->buf, v->cur);
     v->anchor = code_buf_clamp(v->buf, v->anchor);
+    if (code__fold_reveal(v))   // the cursor never stays inside a fold
+        ui_widget_invalidate(w);
     code__relayout(w, v);
     code__show_cursor(w, v);
     find_brackets(v);
@@ -427,8 +440,8 @@ void code__blink_restart(ui_widget *w, code_view *v)
 
 // Draw s[from, to) of a line, starting at cell col_from, only the cells in
 // view; tabs as spaces. y is the row's top.
-static void draw_run(ui_widget *w, const code_view *v, const char *s, size_t from, size_t to,
-                     int col_from, int y, int fg, bool bold)
+void code__draw_run(ui_widget *w, const code_view *v, const char *s, size_t from, size_t to,
+                    int col_from, int y, int fg, bool bold)
 {
     if (to <= from)
         return;
@@ -477,9 +490,10 @@ static void bracket_box(ui_widget *w, const code_view *v, ui_code_pos p, int y)
                  ui_color(UI_COLOR_HIGHLIGHT), false);
 }
 
-// Left part of a line: the gutter. Fold boxes (9.2.19d) go here too.
-static void paint_gutter(ui_widget *w, const code_view *v, int line, int y)
+// Left part of a line: the line number and the fold box.
+static void paint_gutter(ui_widget *w, code_view *v, int line, int y)
 {
+    code__paint_fold(w, v, line, y);
     if (!v->numbers)
         return;
     char num[16];
@@ -506,7 +520,7 @@ static void draw_styled(ui_widget *w, const code_view *v, int line, const char *
             sa = at;
         if (sa > at) {   // the gap before the span
             int c = v->class_color[UI_CODE_NORMAL];
-            draw_run(w, v, s, at, sa, code__cell_of(v, line, (int)at), y,
+            code__draw_run(w, v, s, at, sa, code__cell_of(v, line, (int)at), y,
                      plain || c < 0 ? fg : c, false);
             at = sa;
         }
@@ -515,14 +529,14 @@ static void draw_styled(ui_widget *w, const code_view *v, int line, const char *
         size_t e = sb < to ? sb : to;
         if (e > at) {
             int cls = sp[i].cls, c = v->class_color[cls];
-            draw_run(w, v, s, at, e, code__cell_of(v, line, (int)at), y,
+            code__draw_run(w, v, s, at, e, code__cell_of(v, line, (int)at), y,
                      plain || c < 0 ? fg : c, !plain && (v->class_bold >> cls & 1));
             at = e;
         }
     }
 }
 
-static void paint_line(ui_widget *w, const code_view *v, int line, int y, bool focused, int fg,
+static void paint_line(ui_widget *w, code_view *v, int line, int y, bool focused, int fg,
                        bool enabled)
 {
     size_t len;
@@ -550,6 +564,7 @@ static void paint_line(ui_widget *w, const code_view *v, int line, int y, bool f
     draw_styled(w, v, line, s, 0, sa, y, fg, sp, ns, false);
     draw_styled(w, v, line, s, sa, sb, y, ui_color(UI_COLOR_HIGHLIGHT_TEXT), sp, ns, true);
     draw_styled(w, v, line, s, sb, len, y, fg, sp, ns, false);
+    code__paint_fold_marker(w, v, line, y);
     if (focused && v->brackets_found) {
         if (v->br_a.line == line)
             bracket_box(w, v, v->br_a, y);
@@ -561,6 +576,7 @@ static void paint_line(ui_widget *w, const code_view *v, int line, int y, bool f
 static void paint(ui_widget *w, code_view *v, const ui_paint *p)
 {
     bool enabled = ui_widget_enabled(w);
+    code__fold_sync(v);
     blink_sync(w, v, false);
     int cw = code__cell_w(w), fh = ui_font_height(w);
     ui_draw_rect(w, 0, 0, w->w, w->h,
@@ -570,7 +586,7 @@ static void paint(ui_widget *w, code_view *v, const ui_paint *p)
         ui_draw_rect(w, w->w - CODE_BORDER - UI_SCROLL_SIZE, w->h - CODE_BORDER - UI_SCROLL_SIZE,
                      UI_SCROLL_SIZE, UI_SCROLL_SIZE, ui_color(UI_COLOR_FACE), true);
     int bottom = code__text_bottom(w, v);
-    if (v->numbers) {
+    if (code__gutter_on(v)) {
         int sep = code__text_x(w, v) - cw / 2 - 1;
         ui_draw_rect(w, CODE_BORDER, CODE_BORDER, sep - CODE_BORDER, bottom - CODE_BORDER + 1,
                      ui_color(UI_COLOR_FACE), true);
@@ -578,15 +594,15 @@ static void paint(ui_widget *w, code_view *v, const ui_paint *p)
     }
     bool focused = enabled && ui_widget_has_focus(w);
     int fg = ui_color(enabled ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
-    int vr = code__vis_rows(w, v), n = code_buf_lines(v->buf);
+    int vr = code__vis_rows(w, v), n = code__rows(v);
     for (int i = 0; i < vr && v->top + i < n; i++) {
         int y = CODE_PAD + i * fh;
         if (p != NULL && (y + fh <= p->y || y >= p->y + p->h))
             continue;
-        paint_line(w, v, v->top + i, y, focused, fg, enabled);
+        paint_line(w, v, code__line_of(v, v->top + i), y, focused, fg, enabled);
     }
     if (focused && v->blink_on) {
-        int row = v->cur.line - v->top;
+        int row = code__row_of(v, v->cur.line) - v->top;
         int col = code__cell_of(v, v->cur.line, v->cur.col) - v->left;
         if (row >= 0 && row < vr && col >= 0 && col <= code__vis_cells(w, v)) {
             int x = code__text_x(w, v) + col * cw, y = CODE_PAD + row * fh;
@@ -604,6 +620,7 @@ static void reset_view(ui_widget *w, code_view *v)
     v->goal = -1;
     v->have_match = false;
     v->widest_dirty = true;
+    code_fold_reset(v->fold);
     code__relayout(w, v);
     find_brackets(v);
     ui_scroll_set_value(v->vbar, 0);
@@ -623,6 +640,8 @@ int code__proc(ui_widget *w, int msg, void *arg)
         v->buf = NULL;
         code_syn_free(v->syn);
         v->syn = NULL;
+        code_fold_free(v->fold);
+        v->fold = NULL;
         free(v->needle);
         v->needle = NULL;
         return 1;
@@ -736,7 +755,8 @@ ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned f
     v->widest_dirty = true;
     v->vbar_set[0] = v->hbar_set[0] = -1;
     v->syn = code_syn_new();
-    if (v->syn == NULL) {
+    v->fold = code_fold_new();
+    if (v->syn == NULL || v->fold == NULL) {
         ui_widget_destroy(n);
         ui__fail("ui_code_new", ENOMEM, "out of memory");
         return NULL;
@@ -962,6 +982,7 @@ int ui_code_set_language(ui_widget *w, const char *name)
     if (name != NULL && (lang = code_lang_find(name)) == NULL)
         return ui__fail("ui_code_set_language", EINVAL, "unknown language \"%s\"", name);
     code_syn_set_lang(v->syn, lang);
+    code_fold_reset(v->fold);   // the regions are the language's
     code_snap s;
     code__snap(v, &s);
     code__finish(w, v, &s);   // the bracket match may differ

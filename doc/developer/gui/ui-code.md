@@ -1,8 +1,8 @@
 # ui_code.h
 
 The code editor: a widget for source code, with a line-number gutter, no word
-wrap, tabs that line up, undo and redo, bracket matching, syntax highlighting (Lua, C, Markdown), toggling line comments,
-and find and replace.
+wrap, tabs that line up, undo and redo, bracket matching, syntax highlighting (Lua, C, Markdown), toggling line comments, folding
+of functions and comments, and find and replace.
 It is the base of the IDE and the text editor.
 
 It is compiled apart from the other widgets: build with `$(ACE_UI_CODE)` (make)
@@ -40,6 +40,7 @@ The cursor, selection and boxes show only while the widget has the focus.
 | Ctrl+F, Ctrl+H | `UI_CODE_FIND`, `UI_CODE_REPLACE`: the program shows its dialog |
 | F3, Shift+F3 | find the last needle again, forward or backward |
 | Ctrl+/ | comments or uncomments the selected lines (`ui_code_toggle_comment`) |
+| Ctrl+Shift+[ , Ctrl+Shift+] | fold the innermost region around the cursor; unfold the folded region the cursor is in (see Folding) |
 | Ctrl+Enter | `UI_ACTIVATE` when the program listens; otherwise it goes on to the window |
 
 Ctrl+Tab and Ctrl+Shift+Tab are left to the window (focus). Read-only, the editing
@@ -58,6 +59,28 @@ printing the text again one pixel to the right. A line shows at most 128 colored
 runs (the rest of a longer line stays plain). Markdown code inside a fenced block
 is not highlighted by its own language. Brackets inside strings, comments and
 Markdown code don't count for the bracket match.
+
+**Folding.** With a language set, the regions below can be folded: a [-] box (a
+[+] when folded) in the gutter, in a 12-pixel column after the line numbers, marks
+the first line of each. A folded region shows its first line followed by a dim
+` ... `; the rest of its lines, up to and including the closing one, are hidden,
+and the vertical bar counts visible rows. Regions of at least 2 lines, and they nest
+(folding an outer region and unfolding it again keeps an inner fold folded):
+
+| Language | Regions |
+|---|---|
+| Lua | `function ... end` (global, `local function`, methods, anonymous functions on several lines) and long comments `--[[ ]]`. Other blocks (`if`, `for`...) don't fold |
+| C | a `{` at brace depth 0 to its `}` (a function body; also a struct or an initializer, which can't be told apart; a `{` alone on its line folds from the line above) and multi-line `/* */` comments. Lines starting with `#` are ignored |
+| Markdown | a `#` heading's section, up to the next heading of the same or a higher level (or the end); a heading inside a fenced block is no heading |
+
+Click a box to toggle it. The cursor never stays in a hidden line: Up, Down, PgUp
+and PgDn step over a fold, and anything else that would put the cursor in one (Right
+at the end of the first line, a find, `ui_code_set_cursor`, an undo) opens the folds
+that hide it. Folding with the cursor inside the region moves it to the first line.
+An edit that touches a folded region's lines, other than typing within its first
+line, drops that fold, and so does one that changes the region (a deleted `end`).
+Folds are not saved with the text. The regions are read again after every edit: on a
+text of many thousands of lines, typing may feel slower.
 
 **Mouse.** A click puts the cursor at the nearest boundary, Shift+click extends
 the selection, a drag selects (past an edge the view scrolls a step per
@@ -174,6 +197,13 @@ out of range are clamped into the text (to the start of a UTF-8 sequence).
   same lines. It does nothing (returns 0) with no language, in Markdown, or when
   all lines are blank. The key does nothing when the widget is read-only; the call
   works anyway.
+
+- `ui_code_fold(w, line, folded)` folds or unfolds the region starting at `line`
+  (0-based; the outermost one when several start there). -1 with `ENOENT` when no
+  region starts there, or when there is no language. A cursor in the hidden lines
+  moves to the first line. `ui_code_fold_all` folds or unfolds every region.
+  `ui_code_folded` tells whether the region starting at `line` is folded. They don't
+  emit events.
 
 Every function takes a widget made by `ui_code_new`; any other widget gives -1
 (`false`, `NULL`) with `EINVAL`. Errors are logged.

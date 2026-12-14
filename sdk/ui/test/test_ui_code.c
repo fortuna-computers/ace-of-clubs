@@ -19,6 +19,8 @@
 #define HID_BACKSPACE 0x2A
 #define HID_TAB 0x2B
 #define HID_SLASH 0x38
+#define HID_LBRACKET 0x2F
+#define HID_RBRACKET 0x30
 #define HID_F3 0x3C
 #define HID_HOME 0x4A
 #define HID_PAGEUP 0x4B
@@ -602,7 +604,7 @@ static void test_rescan(void)
     type("--[[");   // a long comment opens: the lines below change class
     ui_code_set_cursor(c, (ui_code_pos){ 3, 0 });
     assert(code_syn_class_at(v->syn, v->buf, (ui_code_pos){ 2, 0 }) == UI_CODE_COMMENT);
-    // a thousand lines, one edit in the middle: two lines at most
+    // a thousand lines, one edit in the middle: a few lines, not the text
     char *big = malloc(10000 * 8);
     size_t n = 0;
     for (int i = 0; i < 1000; i++)
@@ -614,7 +616,8 @@ static void test_rescan(void)
     ui_code_set_cursor(c, (ui_code_pos){ 500, 0 });
     type("local ");
     code_syn_class_at(v->syn, v->buf, (ui_code_pos){ 999, 0 });
-    assert(code_syn_scanned(v->syn) - before <= 2);
+    // (the fold regions are re-read after each of the six keys: one line each)
+    assert(code_syn_scanned(v->syn) - before <= 2 * 6);
 }
 
 static void test_toggle_comment(void)
@@ -698,6 +701,100 @@ static void test_highlight_paint(void)
     assert(fake_count("local x = 1 -- hi") >= 1);
 }
 
+
+// ---- Folding (9.2.19d) ----
+
+#define FOLD_LUA "function a()\n  x = 1\n  y = 2\nend\nlocal z = 3\nfunction b()\n  w = 4\nend\nlast = 5"
+
+static void test_fold(void)
+{
+    ui_widget *c = setup(FOLD_LUA);
+    code_view *v = view(c);
+    // no language: nothing to fold
+    errno = 0;
+    assert(ui_code_fold(c, 0, true) == -1 && errno == ENOENT);
+    assert(ui_code_set_language(c, "lua") == 0);
+    assert(!ui_code_folded(c, 0) && code__rows(v) == 9);
+    errno = 0;
+    assert(ui_code_fold(c, 1, true) == -1 && errno == ENOENT);
+    // fold the first function: three lines hide, the cursor on line 2 moves to line 0
+    ui_code_set_cursor(c, (ui_code_pos){ 2, 3 });
+    assert(ui_code_fold(c, 0, true) == 0 && ui_code_folded(c, 0));
+    assert(code__rows(v) == 6);
+    cur_is(c, 0, 3);
+    // Down skips the hidden lines
+    key(HID_DOWN, 0);
+    cur_is(c, 4, 3);
+    key(HID_UP, 0);
+    cur_is(c, 0, 3);
+    // the gutter box: with the language the gutter has a 12 px column after the digits
+    ui_code_fold_all(c, false);
+    assert(code__rows(v) == 9);
+    int bx = CX + 3 + 3 * 7 + 6, by = CY + 3 + 7;   // the box of line 0
+    click(bx, by, 0);
+    assert(ui_code_folded(c, 0) && code__rows(v) == 6);
+    click(bx, by, 0);
+    assert(!ui_code_folded(c, 0) && code__rows(v) == 9);
+    click(bx, CY + 3 + 14 + 7, 0);   // line 1 has no box: a gutter click selects the line
+    assert(!ui_code_folded(c, 0));
+    // keys: Ctrl+Shift+[ folds the region around the cursor, ] unfolds
+    ui_code_set_cursor(c, (ui_code_pos){ 6, 2 });
+    key(HID_LBRACKET, CTRL | SHIFT);
+    assert(ui_code_folded(c, 5) && code__rows(v) == 7);
+    cur_is(c, 5, 2);
+    key(HID_RBRACKET, CTRL | SHIFT);
+    assert(!ui_code_folded(c, 5) && code__rows(v) == 9);
+    // fold all, then a program move into a fold opens it
+    assert(ui_code_fold_all(c, true) == 0 && code__rows(v) == 4);
+    ui_code_set_cursor(c, (ui_code_pos){ 1, 0 });
+    assert(!ui_code_folded(c, 0) && ui_code_folded(c, 5));
+    cur_is(c, 1, 0);
+    // find opens the fold around its match
+    assert(ui_code_find(c, "w = 4", 0) == 1);
+    assert(!ui_code_folded(c, 5));
+    // typing on a folded first line keeps the fold; the marker line is the same row
+    ui_code_fold(c, 5, true);
+    ui_code_set_cursor(c, (ui_code_pos){ 5, 12 });
+    type("x");
+    assert(ui_code_folded(c, 5));
+    // an edit below shifts it
+    ui_code_set_cursor(c, (ui_code_pos){ 4, 0 });
+    key(HID_ENTER, 0);
+    assert(ui_code_folded(c, 6) && !ui_code_folded(c, 5));
+    // selecting into a fold opens it; so does an undo that edits inside one
+    ui_widget_set_text(c, FOLD_LUA);
+    assert(ui_code_fold(c, 0, true) == 0);
+    ui_code_select(c, (ui_code_pos){ 2, 2 }, (ui_code_pos){ 2, 3 });
+    assert(!ui_code_folded(c, 0));
+    ui_code_insert(c, "Q");
+    assert(ui_code_fold(c, 0, true) == 0 && ui_code_folded(c, 0));
+    assert(ui_code_undo(c) == 1);
+    assert(!ui_code_folded(c, 0));
+    cur_is(c, 2, 3);
+    // the language going away takes the regions along
+    ui_code_fold(c, 0, true);
+    assert(ui_code_set_language(c, NULL) == 0);
+    assert(!ui_code_folded(c, 0) && code__rows(v) == 9);
+}
+
+static void test_fold_md_c(void)
+{
+    ui_widget *c = setup("# A\ntext\n## B\nmore\n# C\nlast");
+    code_view *v = view(c);
+    assert(ui_code_set_language(c, "markdown") == 0);
+    assert(ui_code_fold(c, 0, true) == 0 && code__rows(v) == 3);
+    assert(ui_code_fold(c, 2, true) == 0 && code__rows(v) == 3);   // inside A: already hidden
+    assert(ui_code_fold(c, 0, false) == 0 && code__rows(v) == 5);   // B stays folded
+    assert(ui_code_folded(c, 2));
+    // vertical bar counts rows
+    assert(v->vbar_set[0] == 5);
+    c = setup("int f(void)\n{\n  return 0;\n}\n/* a\n b */\n");
+    v = view(c);
+    assert(ui_code_set_language(c, "c") == 0);
+    assert(ui_code_fold_all(c, true) == 0 && code__rows(v) == 3);   // f, the comment, the last empty line
+    assert(ui_code_folded(c, 0) && ui_code_folded(c, 4));
+}
+
 int main(void)
 {
     test_load();
@@ -717,6 +814,8 @@ int main(void)
     test_rescan();
     test_toggle_comment();
     test_highlight_paint();
+    test_fold();
+    test_fold_md_c();
     puts("test_ui_code: ok");
     return 0;
 }

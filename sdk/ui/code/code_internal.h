@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "code_buf.h"
+#include "code_fold.h"
 #include "code_syntax.h"
 #include "ui_code.h"
 #include "ui_internal.h"
@@ -20,7 +21,7 @@ typedef struct {
     code_buf *buf;
     ui_code_pos cur, anchor;    // the cursor and the selection's other end (== cur: none)
     int goal;                   // the cell Up/Down keep; -1: none
-    int top, left;              // first visible line, first visible cell
+    int top, left;              // first visible row (not line: folds hide lines), first visible cell
     int tab_w;                  // 1..16
     bool spaces;                // Tab inserts spaces
     bool readonly, numbers;
@@ -43,6 +44,7 @@ typedef struct {
     bool brackets_found;
     ui_code_pos br_a, br_b;
     code_syn *syn;              // highlighting cache (created with the widget)
+    code_fold *fold;            // regions and folded set (9.2.19d)
     int8_t class_color[UI_CODE_CLASS_COUNT];   // palette index; -1: the field's text color
     uint16_t class_bold;        // a bit per class
     ui_widget *vbar, *hbar;
@@ -81,6 +83,26 @@ void code__show_cursor(ui_widget *w, code_view *v);
 void code__set_top(ui_widget *w, code_view *v, int t);
 void code__blink_restart(ui_widget *w, code_view *v);
 void code__out_of_memory(void);
+void code__draw_run(ui_widget *w, const code_view *v, const char *s, size_t from, size_t to,
+                    int col_from, int y, int fg, bool bold);
+
+// ---- code_fold_view.c (9.2.19d): folds in the widget ----
+#define CODE_FOLD_W 12   // the gutter column of the [-]/[+] boxes (the language has regions)
+void code__fold_sync(code_view *v);                 // rescan the regions when the text changed
+int code__rows(const code_view *v);                       // visible rows
+int code__row_of(const code_view *v, int line);           // a hidden line: its fold's row
+int code__line_of(const code_view *v, int row);
+int code__fold_x(ui_widget *w, const code_view *v);             // x of the box column; -1: none
+// The gutter's pieces: whether there is one, and the box and ` ... ` of a line.
+bool code__gutter_on(const code_view *v);
+void code__paint_fold(ui_widget *w, code_view *v, int line, int y);
+void code__paint_fold_marker(ui_widget *w, code_view *v, int line, int y);
+// Fold or unfold the cursor's innermost region (Ctrl+Shift+[ and ]); true when something changed.
+bool code__fold_cursor(ui_widget *w, code_view *v, bool fold);
+// A click on a box: toggles the region starting at line. false: none there.
+bool code__fold_toggle(ui_widget *w, code_view *v, int line);
+// The cursor's line is hidden: open what hides it. True when folds were opened.
+bool code__fold_reveal(code_view *v);
 // Replace [a, b) with s, cursor after it, selection cleared. 0, or -1 (logged).
 int code__replace(code_view *v, ui_code_pos a, ui_code_pos b, const char *s, int kind);
 // Selection ordered; false when empty.

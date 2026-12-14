@@ -69,6 +69,16 @@ int ui_code_set_class_style(ui_widget *w, ui_code_class cls, bool bold);
 // when there is no language or it has no line comment.
 int ui_code_toggle_comment(ui_widget *w);
 
+// Folding (9.2.19d): regions come from the language (Lua functions and long
+// comments, C function bodies and block comments, Markdown heading sections).
+// A folded region shows its first line; the rest is hidden. The cursor never
+// stays in hidden lines: anything that moves it there opens the fold. Folds
+// aren't saved, and an edit that touches a folded region's lines drops its fold.
+// Fold or unfold the region that starts at line; -1 with ENOENT when none does.
+int ui_code_fold(ui_widget *w, int line, bool folded);
+int ui_code_fold_all(ui_widget *w, bool folded);
+bool ui_code_folded(ui_widget *w, int line);
+
 // Find: plain text, one line, wraps around the text once.
 #define UI_CODE_BACKWARD 0x01
 #define UI_CODE_ICASE    0x02   // ASCII letters only

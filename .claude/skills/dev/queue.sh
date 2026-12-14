@@ -8,6 +8,8 @@
 # The items come from .claude/NEXT.txt (gitignored), one per line, blank lines ignored. The
 # driver takes the first line, and when the item ends (done, skipped or failed) deletes that line
 # and reads the file again, so the list can be edited and reordered while the queue runs.
+# A line that starts with a task number (or a "+" group) may carry a note after it, e.g.
+# "9.11 keep the old API too": the session gets it as Andre's instruction for that item.
 # Options: --model <name> overrides the model of every item. Without it, each item runs on the
 # model recommended for it in TASKS.md's Model column (item_model below).
 # How to use it: .claude/UNATTENDED_QUEUE.md.
@@ -165,7 +167,7 @@ window_alive() { tmux list-windows -a -F '#{window_id}' 2>/dev/null | grep -qx "
 # Runs one session (new, or resumed when $2 is "resume") in its own tmux window and waits
 # for it to end. Sets OUTCOME (done | limit | error | timeout) and WAIT.
 run_session() {
-    local n=$1 mode=$2 item=$3 sid=$4 marker="$LOGS/$n.stop"
+    local n=$1 mode=$2 item=$3 sid=$4 note=$5 marker="$LOGS/$n.stop"
     local transcript="$TRANSCRIPTS/$sid.jsonl" reports_before args wid
     reports_before=$(grep -c '^## ' "$REPORT")
     rm -f "$marker"
@@ -173,7 +175,9 @@ run_session() {
     if [ "$mode" = resume ]; then
         args+=(--resume "$sid" "The session was interrupted (usage limit or error). Continue the item where you stopped.")
     else
-        args+=(--session-id "$sid" "/dev --unattended $(printf '%q' "$item")")
+        local prompt="/dev --unattended $(printf '%q' "$item")"
+        [ -n "$note" ] && prompt+=" note: $note"
+        args+=(--session-id "$sid" "$prompt")
     fi
     wid=$(tmux new-window -P -F '#{window_id}' -n "q$n" -c "$PWD" -e "QUEUE_MARKER=$PWD/$marker" \
         bash -c 'claude "$@" 2>>"$0"' "$PWD/$LOGS/driver.log" "${args[@]}")
@@ -199,18 +203,24 @@ run_session() {
 }
 
 n=0
-while item=$(next_item) && [ -n "$item" ]; do
+TASK_RE='^[0-9]+(\.[0-9]+)*[a-z]*[0-9]*(\+[0-9]+(\.[0-9]+)*[a-z]*[0-9]*)*'
+while line=$(next_item) && [ -n "$line" ]; do
     n=$((n + 1))
+    # "<task> <note>": split off the note; any other line is the item as a whole.
+    item=$line note=
+    if [[ $line =~ ($TASK_RE)[[:space:]]+(.*)$ ]]; then
+        item=${BASH_REMATCH[1]} note=${line#"$item"} note=${note#"${note%%[![:space:]]*}"}
+    fi
     sid=$(python3 -c 'import uuid; print(uuid.uuid4())')
     if [ -n "$MODEL_OVERRIDE" ]; then model=$MODEL_OVERRIDE
-    elif ! model=$(item_model "$item"); then log "item $n: no model; skipped"; remove_item "$item"; continue
+    elif ! model=$(item_model "$item"); then log "item $n: no model; skipped"; remove_item "$line"; continue
     fi
     MODEL_ARGS=(--model "$model")
-    log "item $n: $item (model $model, session $sid)"
+    log "item $n: $item${note:+ (note: $note)} (model $model, session $sid)"
     head_before=$(git rev-parse HEAD)
     mode=new errors=0
     while :; do
-        run_session "$n" "$mode" "$item" "$sid"
+        run_session "$n" "$mode" "$item" "$sid" "$note"
         case "$OUTCOME" in
         done) break ;;
         timeout)
@@ -242,7 +252,7 @@ while item=$(next_item) && [ -n "$item" ]; do
         printf 'Leftover changes of %s stashed as "queue: leftover of %s".\n\n' "$item" "$item" >> "$REPORT"
     fi
     [ "$(git rev-parse HEAD)" != "$head_before" ] && log "item $n: committed $(git log --oneline "$head_before"..HEAD | tr '\n' ' ')"
-    remove_item "$item"
+    remove_item "$line"
 done
 
 rm -f "$LOCK"

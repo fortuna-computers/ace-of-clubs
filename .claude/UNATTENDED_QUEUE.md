@@ -23,8 +23,13 @@ Write the items in `.claude/NEXT.txt` (gitignored), one per line, with `/dev`'s 
 ```
 9.11
 9.12a+9.12b
+9.13 keep the old flag working too
 fix the ping timeout in nc
 ```
+
+- A task line may carry a **note** after the task number (or `+` group), separated by a space: the session
+  gets it as your instruction for that item, on top of the plan (the note wins where they conflict). An
+  instruction line needs no note; start it with a word, not a number, or it is read as a task and a note.
 
 Then:
 

@@ -787,6 +787,17 @@ static void test_hex(void)
     CHECK(ui_hex_set_max_length(hex, 40) == 0);
     errno = 0;
     CHECK(ui_hex_set_data(hex, b, 41) < 0 && errno == EFBIG);
+    // Editing (9.16a2): replace in insert mode shrinks, undo restores, Cut needs insert mode.
+    CHECK(ui_hex_set_insert(hex, true) == 0 && ui_hex_insert(hex));
+    CHECK(ui_hex_replace(hex, 1, 3, "\xAA", 1) == 0);
+    size_t n = 0;
+    const uint8_t *d = ui_hex_data(hex, &n);
+    CHECK(n == 39 && d[1] == 0xAA && d[2] == 3);
+    CHECK(ui_widget_edit(hex, UI_EDIT_UNDO) == 1);
+    d = ui_hex_data(hex, &n);
+    CHECK(n == 40 && d[1] == 1 && d[2] == 2);
+    CHECK(ui_hex_set_insert(hex, false) == 0);
+    CHECK(ui_hex_select(hex, 0, 2) == 0 && ui_widget_can_edit(hex, UI_EDIT_CUT) == 0);
     pump(100);
     CHECK(wm_sync() == 0);
     wm_client_info *me = (list(), client_of(getpid()));

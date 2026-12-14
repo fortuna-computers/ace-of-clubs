@@ -1,7 +1,7 @@
 // Hex view (task 9.16a1): a byte buffer as rows of offset | 16 hex bytes |
 // ASCII, with one cursor in two panes, a selection, a vertical scrollbar,
-// the mouse, Copy and Select All. The widget owns a copy of the data. No
-// editing yet (9.16a2). Unlike the text area, rows are fixed: row r holds
+// the mouse, and editing (task 9.16a2: typing in both panes, overwrite and
+// insert modes, delete, cut, paste, undo). The widget owns a copy of the data. Unlike the text area, rows are fixed: row r holds
 // bytes 16r..16r+15, so there is no layout to compute.
 //
 // Columns (in font cells): the offset 0-8 ("%08X:"), hex byte i at
@@ -15,6 +15,9 @@
 #include <string.h>
 
 #define HID_A 0x04
+#define HID_BACKSPACE 0x2A
+#define HID_INSERT 0x49
+#define HID_DELETE 0x4C
 #define HID_TAB 0x2B
 #define HID_PAGEUP 0x4B
 #define HID_HOME 0x4A
@@ -45,6 +48,9 @@ typedef struct {
     bool dragging;
     bool vshown;
     bool own_menu;            // the built-in Copy / Select All menu is open
+    bool insert, readonly;
+    bool low;                 // the high nibble of the byte at the cursor is typed
+    ui_undo undo;
     int top;                  // first visible row
     ui_widget *vbar;
 } hexv;
@@ -152,6 +158,13 @@ static void show_cursor(ui_widget *w, hexv *h)
     ui_scroll_set_value(h->vbar, h->top);
 }
 
+// The cursor moved by itself (not by typing): the next typing starts a step.
+static void moved(hexv *h)
+{
+    h->low = false;
+    ui__undo_seal(&h->undo);
+}
+
 static void set_top(ui_widget *w, hexv *h, int t)
 {
     int max = top_max(w, h);
@@ -229,6 +242,11 @@ static void paint_row(ui_widget *w, const hexv *h, int r, int y, bool focused, i
         if (has)
             ui_draw_text(w, ax, y, (char[]){ line[COL_ASCII + b], '\0' }, bg, -1);
         ui_draw_rect(w, hx - 1, y, 2 * cw + 2, fh, fx, false);
+    } else if (h->low && has) {   // the first digit is typed: the second cell is the cursor
+        ui_draw_rect(w, hx, y, cw, fh, fx, false);
+        ui_draw_rect(w, hx + cw, y, cw, fh, fx, true);
+        ui_draw_text(w, hx + cw, y, (char[]){ line[hex_col(b) + 1], '\0' }, bg, -1);
+        ui_draw_rect(w, ax - 1, y, cw + 2, fh, fx, false);
     } else {
         ui_draw_rect(w, hx, y, 2 * cw, fh, fx, true);
         if (has)
@@ -261,6 +279,7 @@ static void move_to(ui_widget *w, hexv *h, size_t pos, bool extend)
     h->cur = pos;
     if (!extend)
         h->anchor = pos;
+    moved(h);
     show_cursor(w, h);
     ui_widget_invalidate(w);
 }
@@ -272,12 +291,249 @@ static int page_rows(ui_widget *w)
 
 // ---- Clipboard -----------------------------------------------------------------------
 
+// ---- Editing -------------------------------------------------------------------------
+
+// Replace start..end with n bytes: the undo step first (from the cursor as it
+// is), then the data. 0, or -1 with errno set (ENOMEM; EFBIG over the limit);
+// nothing changes on an error. The caller places the cursor.
+static int splice(ui_widget *w, hexv *h, size_t start, size_t end, const void *bytes, size_t n,
+                  int kind)
+{
+    size_t newn = h->n - (end - start) + n;
+    if (h->max != 0 && newn > h->max)
+        return ui__fail("ui_hex", EFBIG, "%zu bytes would pass the limit of %zu", newn, h->max);
+    if (newn > h->n) {
+        uint8_t *nb = realloc(h->buf, newn);
+        if (nb == NULL)
+            return ui__fail("ui_hex", ENOMEM, "out of memory for %zu bytes", newn);
+        h->buf = nb;
+    }
+    if (kind >= 0)
+        ui__undo_record(&h->undo, kind, start, (const char *)h->buf + start, end - start, bytes, n,
+                        h->cur, h->anchor);
+    memmove(h->buf + start + n, h->buf + end, h->n - end);
+    if (n > 0)
+        memcpy(h->buf + start, bytes, n);
+    h->n = newn;
+    relayout(w, h);
+    return 0;
+}
+
+// A user edit is done: the cursor is at `at`, no selection; one UI_CHANGED.
+static void edited(ui_widget *w, hexv *h, size_t at)
+{
+    h->cur = h->anchor = at > h->n ? h->n : at;
+    show_cursor(w, h);
+    ui_widget_invalidate(w);
+    ui_emit(w, UI_CHANGED, NULL);
+}
+
+// Type one byte: INS replaces the selection (or inserts at the cursor); OVR
+// drops the selection and overwrites at its start (appends at the end).
+// The cursor goes after it.
+static void put_byte(ui_widget *w, hexv *h, uint8_t byte)
+{
+    size_t lo, hi;
+    range(h, &lo, &hi);
+    if (!h->insert)
+        hi = lo < h->n ? lo + 1 : lo;
+    if (splice(w, h, lo, hi, &byte, 1, UI_UNDO_BYTES) == 0)
+        edited(w, h, lo + 1);
+}
+
+// The hex digit value of c, or -1.
+static int digit(int c)
+{
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
+         : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+// Type one hex digit: the first sets (OVR) or inserts (INS) a byte with that
+// high nibble and moves to the low one; the second completes it.
+static void type_digit(ui_widget *w, hexv *h, int d)
+{
+    if (h->low) {
+        uint8_t b = (uint8_t)((h->buf[h->cur] & 0xF0) | d);
+        if (splice(w, h, h->cur, h->cur + 1, &b, 1, UI_UNDO_BYTES) == 0) {
+            h->low = false;
+            edited(w, h, h->cur + 1);
+        }
+        return;
+    }
+    size_t lo, hi;
+    range(h, &lo, &hi);
+    uint8_t b = (uint8_t)(d << 4);
+    if (h->insert) {
+        if (splice(w, h, lo, hi, &b, 1, UI_UNDO_BYTES) < 0)
+            return;
+    } else {
+        if (lo < h->n)
+            b |= h->buf[lo] & 0x0F;
+        if (splice(w, h, lo, lo < h->n ? lo + 1 : lo, &b, 1, UI_UNDO_BYTES) < 0)
+            return;
+    }
+    edited(w, h, lo);
+    h->low = true;
+}
+
+// Backspace and Delete in INS (the selection goes whole).
+static void delete_back(ui_widget *w, hexv *h, bool back)
+{
+    size_t lo, hi;
+    range(h, &lo, &hi);
+    int kind = UI_UNDO_OTHER;
+    if (lo == hi) {
+        if (h->low)
+            hi = lo + 1;   // the half-typed byte
+        else if (back && lo > 0)
+            lo--;
+        else if (!back && lo < h->n)
+            hi = lo + 1;
+        else
+            return;
+        kind = UI_UNDO_DELETE;
+    }
+    h->low = false;
+    if (splice(w, h, lo, hi, NULL, 0, kind) == 0)
+        edited(w, h, lo);
+}
+
+static void backspace_ovr(ui_widget *w, hexv *h)
+{
+    if (h->low) {
+        h->low = false;
+        ui_widget_invalidate(w);
+    } else if (h->cur > 0) {
+        move_to(w, h, h->cur - 1, false);
+    }
+    ui_emit(w, UI_HEX_CURSOR, NULL);
+}
+
+// Hex digit pairs, blanks between them; NULL (nothing changes) on anything
+// else or an odd digit count. *n is the number of bytes.
+static uint8_t *parse_hex(const char *t, size_t *n)
+{
+    uint8_t *out = malloc(strlen(t) / 2 + 1);
+    if (out == NULL)
+        return NULL;
+    size_t len = 0;
+    int hi = -1;
+    for (; *t != '\0'; t++) {
+        if (*t == ' ' || *t == '\t' || *t == '\r' || *t == '\n')
+            continue;
+        int d = digit((unsigned char)*t);
+        if (d < 0)
+            goto bad;
+        if (hi < 0)
+            hi = d;
+        else {
+            out[len++] = (uint8_t)(hi << 4 | d);
+            hi = -1;
+        }
+    }
+    if (hi >= 0)
+        goto bad;
+    *n = len;
+    return out;
+bad:
+    free(out);
+    return NULL;
+}
+
+static int paste(ui_widget *w, hexv *h)
+{
+    char *text = ui_clip_text();
+    if (text == NULL)
+        return 0;
+    uint8_t *bytes = NULL;
+    size_t n = 0;
+    if (h->ascii) {
+        n = strlen(text);
+        bytes = (uint8_t *)text;
+    } else {
+        bytes = parse_hex(text, &n);
+    }
+    size_t lo, hi;
+    range(h, &lo, &hi);
+    int r = 0;
+    if (bytes != NULL && n > 0) {
+        if (h->insert) {
+            if (h->max != 0) {
+                size_t room = h->max - (h->n - (hi - lo));
+                if (n > room)
+                    n = room;
+            }
+        } else {
+            n = lo >= h->n ? 0 : n > h->n - lo ? h->n - lo : n;
+        }
+        if (n > 0) {
+            hi = h->insert ? hi : lo + n;
+            if (splice(w, h, lo, hi, bytes, n, UI_UNDO_OTHER) < 0) {
+                r = -1;
+            } else {
+                edited(w, h, lo + n);
+                r = 1;
+            }
+        }
+    }
+    if (bytes != (uint8_t *)text)
+        free(bytes);
+    free(text);
+    return r;
+}
+
+// Undo or redo one step (the bytes and the cursor from before it).
+static int undo_redo(ui_widget *w, hexv *h, bool redo)
+{
+    const ui_undo_step *st = redo ? ui__undo_forward(&h->undo) : ui__undo_back(&h->undo);
+    if (st == NULL || h->readonly)
+        return 0;
+    size_t pos = st->pos;
+    int r = redo ? splice(w, h, pos, pos + st->rlen, st->inserted, st->ilen, -1)
+                 : splice(w, h, pos, pos + st->ilen, st->removed, st->rlen, -1);
+    if (r < 0)
+        return -1;
+    size_t at = redo ? pos + st->ilen : st->cur;
+    if (redo)
+        ui__undo_applied(&h->undo);
+    else
+        ui__undo_taken(&h->undo);
+    h->low = false;
+    edited(w, h, at);
+    return 1;
+}
+
+// UI_MSG_CAN_EDIT: would edit_cmd do something now?
+static int can_edit(const hexv *h, ui_edit_cmd cmd)
+{
+    bool sel = h->cur != h->anchor;
+    switch (cmd) {
+    case UI_EDIT_CUT:
+        return sel && h->insert && !h->readonly;
+    case UI_EDIT_COPY:
+        return sel;
+    case UI_EDIT_PASTE:
+        return !h->readonly;
+    case UI_EDIT_SELECT_ALL:
+        return 1;
+    case UI_EDIT_UNDO:
+        return !h->readonly && ui__undo_can_undo(&h->undo);
+    case UI_EDIT_REDO:
+        return !h->readonly && ui__undo_can_redo(&h->undo);
+    }
+    return 0;
+}
+
 // 1 done, 0 not applicable, -1 a clipboard error (logged).
 static int edit_cmd(ui_widget *w, hexv *h, ui_edit_cmd cmd)
 {
     size_t lo, hi;
     range(h, &lo, &hi);
     switch (cmd) {
+    case UI_EDIT_CUT:
+        if (!can_edit(h, cmd))
+            return 0;
+        __attribute__((fallthrough));   // copy first
     case UI_EDIT_COPY: {
         if (lo == hi)
             return 0;
@@ -298,20 +554,30 @@ static int edit_cmd(ui_widget *w, hexv *h, ui_edit_cmd cmd)
         }
         int r = ui_clip_set_text(text, len);
         free(text);
-        return r < 0 ? -1 : 1;
+        if (r < 0)
+            return -1;
+        if (cmd == UI_EDIT_CUT) {
+            h->low = false;
+            if (splice(w, h, lo, hi, NULL, 0, UI_UNDO_OTHER) < 0)
+                return -1;
+            edited(w, h, lo);
+        }
+        return 1;
     }
     case UI_EDIT_SELECT_ALL:
         h->anchor = 0;
         h->cur = h->n;
+        moved(h);
         show_cursor(w, h);
         ui_widget_invalidate(w);
         ui_emit(w, UI_HEX_CURSOR, NULL);
         return 1;
-    case UI_EDIT_CUT:
     case UI_EDIT_PASTE:
+        return h->readonly ? 0 : paste(w, h);
     case UI_EDIT_UNDO:
+        return undo_redo(w, h, false);
     case UI_EDIT_REDO:
-        return 0;   // editing comes with 9.16a2
+        return undo_redo(w, h, true);
     }
     return 0;
 }
@@ -322,7 +588,8 @@ static int context(ui_widget *w, hexv *h, const ui_context *c)
         return 1;
     if (!ui_widget_has_focus(w))
         ui_widget_focus(w);
-    if (ui__clip_menu(w, c, false, h->cur != h->anchor, false) == 0)
+    if (ui__clip_menu_undo(w, c, can_edit(h, UI_EDIT_UNDO), can_edit(h, UI_EDIT_CUT),
+                           can_edit(h, UI_EDIT_COPY), can_edit(h, UI_EDIT_PASTE)) == 0)
         h->own_menu = true;
     return 1;
 }
@@ -331,14 +598,26 @@ static int context(ui_widget *w, hexv *h, const ui_context *c)
 
 static bool key_down(ui_widget *w, hexv *h, const ui_key *k)
 {
-    if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
-        return false;
-    int cmd = ui__clip_key(k);
+    int cmd = ui__undo_key(k);
+    if (cmd < 0 && !(k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL)))
+        cmd = ui__clip_key(k);
     if (cmd >= 0) {
         edit_cmd(w, h, (ui_edit_cmd)cmd);
         return true;
     }
+    if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
+        return false;
     bool shift = k->mods & UI_MOD_SHIFT, ctrl = k->mods & UI_MOD_CTRL;
+    if (!ctrl && k->ch >= 0x20 && k->ch < 0x7F) {
+        int d = digit((int)k->ch);
+        if (h->readonly || (!h->ascii && d < 0))
+            return false;
+        if (h->ascii)
+            put_byte(w, h, (uint8_t)k->ch);
+        else
+            type_digit(w, h, d);
+        return true;
+    }
     size_t pos = h->cur, page = (size_t)page_rows(w) * 16;
     switch (k->hid) {
     case HID_LEFT:
@@ -379,6 +658,23 @@ static bool key_down(ui_widget *w, hexv *h, const ui_key *k)
     case HID_END:
         pos = ctrl ? h->n : pos - pos % 16 + 15;
         break;
+    case HID_BACKSPACE:
+    case HID_DELETE:
+        if (ctrl || shift || h->readonly)
+            return false;
+        if (h->insert)
+            delete_back(w, h, k->hid == HID_BACKSPACE);
+        else if (k->hid == HID_BACKSPACE)
+            backspace_ovr(w, h);
+        return true;
+    case HID_INSERT:
+        if (ctrl || shift)
+            return false;
+        h->insert = !h->insert;
+        moved(h);
+        ui_widget_invalidate(w);
+        ui_emit(w, UI_HEX_CURSOR, NULL);
+        return true;
     case HID_A:
         if (!ctrl || shift)
             return false;
@@ -392,6 +688,7 @@ static bool key_down(ui_widget *w, hexv *h, const ui_key *k)
         if (shift)
             return false;
         h->ascii = !h->ascii;
+        moved(h);
         ui_widget_invalidate(w);
         ui_emit(w, UI_HEX_CURSOR, NULL);
         return true;
@@ -453,6 +750,7 @@ static void mouse_drag(ui_widget *w, hexv *h, const ui_mouse *m)
         h->anchor = a + 1 > h->n ? h->n : a + 1;
         h->cur = b;
     }
+    moved(h);
     show_cursor(w, h);
     ui_widget_invalidate(w);
     ui_emit(w, UI_HEX_CURSOR, NULL);
@@ -465,6 +763,7 @@ static int hex_proc(ui_widget *w, int msg, void *arg)
     hexv *h = data_of(w);
     switch (msg) {
     case UI_MSG_DESTROY:
+        ui__undo_free(&h->undo);
         free(h->buf);
         h->buf = NULL;
         return 1;
@@ -511,6 +810,8 @@ static int hex_proc(ui_widget *w, int msg, void *arg)
         return key_down(w, h, arg);
     case UI_MSG_EDIT:
         return edit_cmd(w, h, *(ui_edit_cmd *)arg);
+    case UI_MSG_CAN_EDIT:
+        return can_edit(h, *(ui_edit_cmd *)arg);
     case UI_MSG_CONTEXT:
         return context(w, h, arg);
     case UI_MSG_MENU: {
@@ -590,6 +891,8 @@ int ui_hex_set_data(ui_widget *w, const void *bytes, size_t n)
     h->top = 0;
     h->ascii = false;
     h->dragging = false;
+    h->low = false;
+    ui__undo_clear(&h->undo);
     relayout(w, h);
     ui_widget_invalidate(w);
     return 0;
@@ -624,6 +927,7 @@ int ui_hex_select(ui_widget *w, size_t start, size_t end)
         return -1;
     h->anchor = start > h->n ? h->n : start;
     h->cur = end > h->n ? h->n : end;
+    moved(h);
     show_cursor(w, h);
     ui_widget_invalidate(w);
     return 0;
@@ -638,5 +942,59 @@ int ui_hex_selection(ui_widget *w, size_t *start, size_t *end)
         *start = h->anchor;
     if (end != NULL)
         *end = h->cur;
+    return 0;
+}
+
+int ui_hex_set_insert(ui_widget *w, bool on)
+{
+    hexv *h = hex_of(w, "ui_hex_set_insert");
+    if (h == NULL)
+        return -1;
+    if (h->insert != on) {
+        h->insert = on;
+        moved(h);
+        ui_widget_invalidate(w);
+    }
+    return 0;
+}
+
+bool ui_hex_insert(ui_widget *w)
+{
+    hexv *h = hex_of(w, "ui_hex_insert");
+    return h != NULL && h->insert;
+}
+
+int ui_hex_set_readonly(ui_widget *w, bool on)
+{
+    hexv *h = hex_of(w, "ui_hex_set_readonly");
+    if (h == NULL)
+        return -1;
+    h->readonly = on;
+    moved(h);
+    return 0;
+}
+
+int ui_hex_replace(ui_widget *w, size_t start, size_t end, const void *bytes, size_t n)
+{
+    hexv *h = hex_of(w, "ui_hex_replace");
+    if (h == NULL)
+        return -1;
+    if (bytes == NULL && n > 0)
+        return ui__fail("ui_hex_replace", EINVAL, "NULL bytes with length %zu", n);
+    if (start > h->n)
+        start = h->n;
+    if (end > h->n)
+        end = h->n;
+    if (start > end) {
+        size_t t = start;
+        start = end;
+        end = t;
+    }
+    if (splice(w, h, start, end, bytes, n, UI_UNDO_OTHER) < 0)
+        return -1;
+    moved(h);
+    h->cur = h->anchor = start + n;
+    show_cursor(w, h);
+    ui_widget_invalidate(w);
     return 0;
 }

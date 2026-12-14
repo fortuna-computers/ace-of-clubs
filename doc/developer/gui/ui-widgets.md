@@ -124,13 +124,17 @@ const uint8_t *ui_hex_data(ui_widget *w, size_t *n);
 int ui_hex_set_max_length(ui_widget *w, size_t bytes);
 int ui_hex_select(ui_widget *w, size_t start, size_t end);
 int ui_hex_selection(ui_widget *w, size_t *start, size_t *end);
+int ui_hex_set_insert(ui_widget *w, bool on);
+bool ui_hex_insert(ui_widget *w);
+int ui_hex_set_readonly(ui_widget *w, bool on);
+int ui_hex_replace(ui_widget *w, size_t start, size_t end, const void *bytes, size_t n);
 ```
 
 A byte buffer as rows of 16: the offset, the bytes in hex (two groups of 8) and
 the ASCII column between bars (printable characters as they are, others as `.`).
 The widget keeps its own copy of the data (`ui_hex_set_data`, which resets the
-cursor, the view and the selection; `ui_hex_data` borrows it back). It is a
-viewer for now: editing arrives in a later task.
+cursor, the view, the selection and the undo history; `ui_hex_data` borrows it
+back). It is also an editor, described below.
 
 There is one cursor, a position from 0 to the length (the length is the empty
 cell after the last byte), in the hex pane or the ASCII pane. Tab switches the
@@ -142,8 +146,47 @@ clicked pane, a drag selects (the bytes at both ends included), the wheel
 scrolls 3 rows, and the right button opens a Copy and Select All menu (a
 `UI_CONTEXT` callback replaces it). Copy from the hex pane puts `7F 45 4C` on
 the clipboard; from the ASCII pane, the characters of the ASCII column.
-`ui_widget_edit` takes `UI_EDIT_COPY` and `UI_EDIT_SELECT_ALL`; cut and paste
-return 0.
+`ui_widget_edit` takes every `ui_edit_cmd`; `ui_widget_can_edit` tells which
+apply (for an Edit menu's greying).
+
+**Editing.** The widget has two modes. In overwrite mode (the default) typing
+replaces the byte at the cursor and the cursor moves on; at the end of the data
+it appends. In insert mode typing inserts. The Ins key toggles the mode (and
+emits `UI_HEX_CURSOR`, so a program can follow it); `ui_hex_set_insert` and
+`ui_hex_insert` set and read it.
+
+- Hex pane: two digits (`0-9`, `a-f`, `A-F`; other characters are ignored)
+  make a byte. The first sets the high nibble and the cursor shows the low
+  one; the second completes the byte and moves on. In insert mode the first
+  digit inserts a byte with that high nibble and 0 below (`D` gives `D0`). A
+  move clears the half-typed state and keeps the byte as it is.
+- ASCII pane: a printable character (0x20-0x7E) writes or inserts its byte.
+- Backspace and Delete delete in insert mode (the selection whole, else the
+  byte before or at the cursor). In overwrite mode Backspace moves left (back
+  to the high nibble first) and Delete does nothing.
+- Cut (Ctrl+X, Shift+Del) works in insert mode with a selection; in overwrite
+  mode it returns 0.
+- Paste (Ctrl+V, Shift+Ins): the hex pane parses digit pairs with blanks or
+  line breaks between them, and anything else (or an odd digit count) is
+  refused: `ui_widget_edit` returns 0 and nothing changes. The ASCII pane takes
+  the text's bytes. Insert mode replaces the selection or inserts at the
+  cursor, cut to the length limit; overwrite mode writes from the selection's
+  start (or the cursor) and stops at the end of the data.
+- Undo (Ctrl+Z, Alt+Backspace) and Redo (Ctrl+Y): a run of typing is one
+  step; a cursor move, a pane or mode switch, or typing after a delete starts
+  the next; paste, cut and deleting a selection are a step each. The history
+  keeps up to 32 KB of bytes (the oldest steps go first, the newest stays), a
+  new edit drops the redo side and `ui_hex_set_data` clears both.
+- Every user edit emits one `UI_CHANGED` (arg NULL); `ui_hex_set_data` and
+  `ui_hex_replace` do not.
+
+`ui_hex_set_readonly(w, true)` stops typing, delete, cut, paste and undo; the
+cursor, the selection and Copy still work. `ui_hex_replace(w, start, end,
+bytes, n)` replaces the bytes `start..end` (any order, clamped) with `n` bytes
+(`bytes` may be `NULL` when `n` is 0) in any mode, as one undo step; the cursor
+goes after the new bytes and nothing is selected. It returns -1 with `EINVAL`
+(not a hex view, or `NULL` bytes with `n > 0`), `EFBIG` (the result would pass
+the limit; the data is unchanged) or `ENOMEM`.
 
 `UI_HEX_CURSOR` (arg NULL) comes when the user moves the cursor or the
 selection, or switches pane; the program's own calls never emit. `ui_hex_select`

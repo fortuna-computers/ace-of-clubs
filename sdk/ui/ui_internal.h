@@ -319,7 +319,8 @@ int ui__toggle_proc(ui_widget *w, int msg, void *arg, const ui_toggle_ops *ops);
 // `done` steps are applied; the ones after them can be redone.
 #define UI_UNDO_MAX 32768   // bytes of stored text (removed + inserted) per widget
 
-enum { UI_UNDO_OTHER, UI_UNDO_TYPE, UI_UNDO_DELETE };   // what made a step
+enum { UI_UNDO_OTHER, UI_UNDO_TYPE, UI_UNDO_DELETE,
+       UI_UNDO_BYTES };   // what made a step (BYTES: typing in the hex view)
 
 typedef struct {
     size_t pos, rlen, ilen;

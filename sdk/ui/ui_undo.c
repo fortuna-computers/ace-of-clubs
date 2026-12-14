@@ -9,6 +9,9 @@
 // - a deletion next to the last deletion (Backspace before it, Delete at the
 //   same place) joins it;
 // - anything else (paste, cut, replace, another place, another kind) is new.
+// - hex view typing (UI_UNDO_BYTES, bytes may be blank, and a typed byte may
+//   overwrite one): the next byte joins it, as does the second digit of a
+//   byte (one byte replacing the last typed one);
 // Past UI_UNDO_MAX bytes of stored text the oldest steps go, but the newest
 // is always kept.
 #include "ui_internal.h"
@@ -78,6 +81,34 @@ static bool merge(ui_undo *u, int kind, size_t pos, const char *removed, size_t 
     ui_undo_step *l = &u->steps[u->done - 1];
     if (kind != l->kind || kind == UI_UNDO_OTHER)
         return false;
+    if (kind == UI_UNDO_BYTES) {
+        if (rlen == 1 && ilen == 1 && l->ilen > 0 && pos + 1 == l->pos + l->ilen) {
+            l->inserted[l->ilen - 1] = inserted[0];   // the second digit: the original is kept
+            return true;
+        }
+        if (pos != l->pos + l->ilen || (rlen != 0 && !(rlen == ilen && l->rlen == l->ilen)))
+            return false;
+        char *nr = rlen > 0 ? realloc(l->removed, l->rlen + rlen) : l->removed;
+        if (rlen > 0 && nr == NULL) {
+            *fail = true;
+            return false;
+        }
+        l->removed = nr;
+        char *ni = realloc(l->inserted, l->ilen + ilen);
+        if (ni == NULL) {
+            *fail = true;
+            return false;
+        }
+        memcpy(ni + l->ilen, inserted, ilen);
+        l->inserted = ni;
+        l->ilen += ilen;
+        if (rlen > 0) {
+            memcpy(nr + l->rlen, removed, rlen);
+            l->rlen += rlen;
+        }
+        u->bytes += ilen + rlen;
+        return true;
+    }
     if (kind == UI_UNDO_TYPE) {
         if (rlen != 0 || pos != l->pos + l->ilen)
             return false;

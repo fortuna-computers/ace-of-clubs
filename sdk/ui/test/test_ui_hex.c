@@ -372,9 +372,8 @@ static void test_copy(void)
     assert(ui_hex_select(h, 0, 3) == 0);
     key(HID_C, CTRL);
     clip_is(".AB");
-    // Cut and Paste do nothing yet.
+    // Cut does nothing in overwrite mode.
     assert(ui_widget_edit(h, UI_EDIT_CUT) == 0);
-    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 0);
     // Select All then Copy of no bytes: 0.
     assert(ui_hex_set_data(h, NULL, 0) == 0);
     assert(ui_widget_edit(h, UI_EDIT_SELECT_ALL) == 1);
@@ -407,6 +406,338 @@ static void test_paint(void)
     ui_exit();
 }
 
+// ---- Editing (9.16a2) ----
+
+static int changes;
+
+static void on_change(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    changes++;
+}
+
+static void typech(int c)
+{
+    fake_key(1, HID_CHAR, (uint32_t)c, 0, true);
+    assert(ui_dispatch() == 0);
+    fake_key(1, HID_CHAR, (uint32_t)c, 0, false);
+    assert(ui_dispatch() == 0);
+}
+
+static void typestr(const char *t)
+{
+    for (; *t; t++)
+        typech(*t);
+}
+
+static ui_widget *esetup(ui_window **win, const uint8_t *b, size_t n)
+{
+    ui_widget *h = setup(win, 0);
+    assert(ui_hex_set_data(h, b, n) == 0);
+    assert(ui_on(h, UI_CHANGED, on_change, NULL) == 0);
+    changes = 0;
+    return h;
+}
+
+static void data_is(ui_widget *h, const char *hex)
+{
+    size_t n;
+    const uint8_t *d = ui_hex_data(h, &n);
+    char got[200] = "";
+    for (size_t i = 0; i < n; i++)
+        sprintf(got + strlen(got), "%s%02X", i ? " " : "", d[i]);
+    if (strcmp(got, hex) != 0)
+        fprintf(stderr, "data \"%s\", want \"%s\"\n", got, hex);
+    assert(strcmp(got, hex) == 0);
+}
+
+static void test_type_hex(void)
+{
+    ui_window *win;
+    uint8_t z[2] = { 0, 0 };
+    ui_widget *h = esetup(&win, z, 2);
+    typech('4');
+    data_is(h, "40 00");
+    sel_is(h, 0, 0);
+    typech('1');
+    data_is(h, "41 00");
+    sel_is(h, 1, 1);
+    assert(changes == 2);
+    typech('g');            // ignored
+    typech(' ');
+    assert(changes == 2);
+    // One digit then Right keeps the high nibble and clears low.
+    typech('f');
+    key(HID_LEFT, 0);
+    key(HID_RIGHT, 0);
+    typech('2');
+    typech('3');
+    data_is(h, "41 23");
+    // Typing at the end appends.
+    sel_is(h, 2, 2);
+    typech('A');
+    typech('b');
+    data_is(h, "41 23 AB");
+    // One undo step for the second run, '23' and the appended 'AB'.
+    assert(ui_widget_edit(h, UI_EDIT_UNDO) == 1);
+    data_is(h, "41 F0");   // back to after the lone digit
+    ui_exit();
+}
+
+static void test_type_insert(void)
+{
+    ui_window *win;
+    uint8_t z[2] = { 0, 0 };
+    ui_widget *h = esetup(&win, z, 2);
+    assert(ui_hex_set_insert(h, true) == 0 && ui_hex_insert(h));
+    key(HID_RIGHT, 0);
+    typech('4');
+    data_is(h, "00 40 00");
+    typech('1');
+    data_is(h, "00 41 00");
+    sel_is(h, 2, 2);
+    // A selection is replaced by the new byte.
+    assert(ui_hex_select(h, 0, 3) == 0);
+    typech('7');
+    data_is(h, "70");
+    typech('7');
+    data_is(h, "77");
+    // The Ins key toggles and emits.
+    cursors = 0;
+    key(0x49, 0);
+    assert(!ui_hex_insert(h) && cursors == 1);
+    key(0x49, 0);
+    assert(ui_hex_insert(h) && cursors == 2);
+    ui_exit();
+}
+
+static void test_type_ascii(void)
+{
+    ui_window *win;
+    uint8_t z[3] = { 0, 0, 0 };
+    ui_widget *h = esetup(&win, z, 3);
+    key(HID_TAB, 0);
+    typech('A');
+    data_is(h, "41 00 00");
+    sel_is(h, 1, 1);
+    fake_key(1, HID_CHAR, 0x01, 0, true);   // a control character: ignored
+    assert(ui_dispatch() == 0);
+    assert(changes == 1);
+    assert(ui_hex_set_insert(h, true) == 0);
+    typech('b');
+    data_is(h, "41 62 00 00");
+    ui_exit();
+}
+
+static void test_delete(void)
+{
+    ui_window *win;
+    uint8_t b[4] = { 1, 2, 3, 4 };
+    ui_widget *h = esetup(&win, b, 4);
+    // Overwrite: Backspace moves, Delete does nothing.
+    key(HID_RIGHT, 0);
+    key(HID_BACKSPACE, 0);
+    sel_is(h, 0, 0);
+    key(HID_DELETE, 0);
+    data_is(h, "01 02 03 04");
+    assert(changes == 0);
+    typech('f');
+    key(HID_BACKSPACE, 0);   // low set: back to the high nibble, byte kept
+    sel_is(h, 0, 0);
+    // Insert.
+    assert(ui_hex_set_insert(h, true) == 0);
+    key(HID_DELETE, 0);
+    data_is(h, "02 03 04");
+    key(HID_RIGHT, 0);
+    key(HID_BACKSPACE, 0);
+    data_is(h, "03 04");
+    key(HID_END, CTRL);
+    key(HID_DELETE, 0);     // at the length: nothing
+    data_is(h, "03 04");
+    assert(ui_hex_select(h, 0, 2) == 0);
+    key(HID_BACKSPACE, 0);
+    data_is(h, "");
+    ui_exit();
+}
+
+static void test_cut_paste(void)
+{
+    ui_window *win;
+    uint8_t b[4] = { 0, 1, 2, 3 };
+    ui_widget *h = esetup(&win, b, 4);
+    assert(ui_hex_select(h, 0, 2) == 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_CUT) == 0);
+    assert(ui_widget_edit(h, UI_EDIT_CUT) == 0);
+    assert(ui_hex_set_insert(h, true) == 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_CUT) == 1);
+    assert(ui_widget_edit(h, UI_EDIT_CUT) == 1);
+    clip_is("00 01");
+    data_is(h, "02 03");
+    assert(changes == 1);
+    // Paste hex.
+    assert(ui_clip_set_text("de AD\nbe ef", 11) == 0);
+    sel_is(h, 0, 0);
+    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 1);
+    data_is(h, "DE AD BE EF 02 03");
+    sel_is(h, 4, 4);
+    // Refused clipboards change nothing.
+    const char *bad[] = { "DEA", "DE XX", "" };
+    for (int i = 0; i < 3; i++) {
+        assert(ui_clip_set_text(bad[i], strlen(bad[i])) == 0);
+        assert(ui_widget_edit(h, UI_EDIT_PASTE) == 0);
+    }
+    data_is(h, "DE AD BE EF 02 03");
+    // Overwrite: from the cursor, cut at the end of the data.
+    assert(ui_hex_set_insert(h, false) == 0);
+    assert(ui_hex_select(h, 4, 4) == 0);
+    assert(ui_clip_set_text("11 22 33 44", 11) == 0);
+    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 1);
+    data_is(h, "DE AD BE EF 11 22");
+    sel_is(h, 6, 6);
+    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 0);   // at the end nothing fits
+    // Insert past the limit: cut to fit.
+    assert(ui_hex_set_insert(h, true) == 0);
+    assert(ui_hex_set_max_length(h, 8) == 0);
+    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 1);
+    data_is(h, "DE AD BE EF 11 22 11 22");
+    // ASCII pane: the text's bytes.
+    key(HID_TAB, 0);
+    assert(ui_hex_set_max_length(h, 0) == 0);
+    assert(ui_clip_set_text("\xc3\xa9", 2) == 0);
+    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 1);
+    data_is(h, "DE AD BE EF 11 22 11 22 C3 A9");
+    ui_exit();
+}
+
+static void test_undo(void)
+{
+    ui_window *win;
+    uint8_t b[4] = { 0, 0, 0, 0 };
+    ui_widget *h = esetup(&win, b, 4);
+    assert(ui_widget_can_edit(h, UI_EDIT_UNDO) == 0);
+    typestr("112233");               // one step
+    data_is(h, "11 22 33 00");
+    assert(ui_widget_can_edit(h, UI_EDIT_UNDO) == 1);
+    assert(ui_widget_edit(h, UI_EDIT_UNDO) == 1);
+    data_is(h, "00 00 00 00");
+    sel_is(h, 0, 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_UNDO) == 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_REDO) == 1);
+    assert(ui_widget_edit(h, UI_EDIT_REDO) == 1);
+    data_is(h, "11 22 33 00");
+    // A cursor jump between two typings: two steps.
+    assert(ui_widget_edit(h, UI_EDIT_UNDO) == 1);
+    typestr("11");
+    key(HID_END, CTRL);
+    key(HID_LEFT, 0);
+    typestr("99");
+    data_is(h, "11 00 00 99");
+    assert(ui_widget_edit(h, UI_EDIT_UNDO) == 1);
+    data_is(h, "11 00 00 00");
+    sel_is(h, 3, 3);
+    assert(ui_widget_edit(h, UI_EDIT_UNDO) == 1);
+    data_is(h, "00 00 00 00");
+    // A new edit clears redo.
+    assert(ui_widget_can_edit(h, UI_EDIT_REDO) == 1);
+    typech('5');
+    assert(ui_widget_can_edit(h, UI_EDIT_REDO) == 0);
+    // set_data clears everything.
+    assert(ui_hex_set_data(h, b, 4) == 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_UNDO) == 0);
+    // Insert-mode typing undoes whole too, with the half byte.
+    assert(ui_hex_set_insert(h, true) == 0);
+    typestr("abc");
+    data_is(h, "AB C0 00 00 00 00");
+    assert(ui_widget_edit(h, UI_EDIT_UNDO) == 1);
+    data_is(h, "00 00 00 00");
+    // Ctrl+Z / Ctrl+Y keys.
+    assert(ui_widget_edit(h, UI_EDIT_REDO) == 1);
+    key(0x1D, CTRL);   // Z
+    data_is(h, "00 00 00 00");
+    key(0x1C, CTRL);   // Y
+    data_is(h, "AB C0 00 00 00 00");
+    ui_exit();
+}
+
+static void test_undo_cap(void)
+{
+    ui_window *win;
+    ui_widget *h = esetup(&win, NULL, 0);
+    assert(ui_hex_set_insert(h, true) == 0);
+    size_t n = 40 * 1024;
+    uint8_t *big = calloc(n, 1);
+    char *hexs = malloc(n * 3 + 1);
+    for (size_t i = 0; i < n; i++)
+        memcpy(hexs + 3 * i, "00 ", 3);
+    assert(ui_clip_set_text(hexs, n * 3 - 1) == 0);
+    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 1);
+    size_t len;
+    ui_hex_data(h, &len);
+    assert(len == n);
+    typech('4');
+    typech('1');   // the paste's step is over the cap and goes
+    assert(ui_widget_edit(h, UI_EDIT_UNDO) == 1);
+    ui_hex_data(h, &len);
+    assert(len == n);
+    assert(ui_widget_can_edit(h, UI_EDIT_UNDO) == 0);
+    free(big);
+    free(hexs);
+    ui_exit();
+}
+
+static void test_readonly_replace(void)
+{
+    ui_window *win;
+    uint8_t b[4] = { 1, 2, 3, 4 };
+    ui_widget *h = esetup(&win, b, 4);
+    assert(ui_hex_select(h, 0, 2) == 0);
+    assert(ui_hex_set_readonly(h, true) == 0);
+    typech('f');
+    key(HID_DELETE, 0);
+    assert(ui_clip_set_text("AA", 2) == 0);
+    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_PASTE) == 0);
+    assert(ui_widget_edit(h, UI_EDIT_COPY) == 1);
+    clip_is("01 02");
+    data_is(h, "01 02 03 04");
+    assert(changes == 0);
+    assert(ui_hex_set_readonly(h, false) == 0);
+    // ui_hex_replace: silent, any mode, one undo step, ordered and clamped.
+    assert(ui_hex_set_insert(h, true) == 0);
+    assert(ui_hex_replace(h, 3, 1, "\xAA", 1) == 0);
+    data_is(h, "01 AA 04");
+    sel_is(h, 2, 2);
+    assert(changes == 0);
+    assert(ui_widget_edit(h, UI_EDIT_UNDO) == 1);
+    data_is(h, "01 02 03 04");
+    assert(ui_hex_replace(h, 99, 100, "\x09", 1) == 0);
+    data_is(h, "01 02 03 04 09");
+    assert(ui_hex_set_max_length(h, 5) == 0);
+    quiet(true);
+    assert(ui_hex_replace(h, 0, 0, "\x01", 1) == -1 && errno == EFBIG);
+    assert(ui_hex_replace(h, 0, 0, NULL, 1) == -1 && errno == EINVAL);
+    quiet(false);
+    data_is(h, "01 02 03 04 09");
+    ui_exit();
+}
+
+static void test_can_edit(void)
+{
+    ui_window *win;
+    uint8_t b[2] = { 1, 2 };
+    ui_widget *h = esetup(&win, b, 2);
+    assert(ui_widget_can_edit(h, UI_EDIT_COPY) == 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_PASTE) == 1);
+    assert(ui_widget_can_edit(h, UI_EDIT_SELECT_ALL) == 1);
+    assert(ui_widget_can_edit(h, UI_EDIT_UNDO) == 0);
+    assert(ui_hex_select(h, 0, 1) == 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_COPY) == 1);
+    assert(ui_widget_can_edit(h, UI_EDIT_CUT) == 0);
+    assert(ui_hex_set_insert(h, true) == 0);
+    assert(ui_widget_can_edit(h, UI_EDIT_CUT) == 1);
+    ui_exit();
+}
+
 int main(void)
 {
     test_row_text();
@@ -420,6 +751,15 @@ int main(void)
     test_copy();
     test_select();
     test_paint();
+    test_type_hex();
+    test_type_insert();
+    test_type_ascii();
+    test_delete();
+    test_cut_paste();
+    test_undo();
+    test_undo_cap();
+    test_readonly_replace();
+    test_can_edit();
     puts("test_ui_hex: ok");
     return 0;
 }

@@ -596,6 +596,32 @@ int ui_hex_select(ui_widget *w, size_t start, size_t end);
 // The selection as set: *start the anchor, *end the cursor (not ordered);
 // start == end when there is none. Either pointer may be NULL.
 int ui_hex_selection(ui_widget *w, size_t *start, size_t *end);
+// Editing. Overwrite mode (default): typing replaces the byte at the cursor
+// and the cursor moves on; at the end of the data it appends. Insert mode:
+// typing inserts. Hex pane: two digits make a byte (the first sets the high
+// nibble, the cursor shows the low one until the second or a move; in
+// insert mode the first digit inserts D0 for "D"); other characters are
+// ignored. ASCII pane: a printable character writes its byte. Keys: Ins
+// toggles the mode (UI_HEX_CURSOR follows); Backspace and Delete delete in
+// insert mode (the selection whole), Backspace moves left in overwrite; Cut
+// (insert mode, with a selection), Paste (the hex pane parses digit pairs
+// with blanks between, anything else is refused: ui_widget_edit returns 0;
+// the ASCII pane takes the text's bytes; overwrite mode writes from the
+// selection start or cursor and stops at the end of the data), Undo
+// (Ctrl+Z, Alt+Backspace) and Redo (Ctrl+Y). Every user edit emits one
+// UI_CHANGED (arg NULL); the program's calls (ui_hex_set_data,
+// ui_hex_replace) never do. The undo history holds up to 32 KB of bytes and
+// is cleared by ui_hex_set_data; a run of typing is one step.
+// Insert mode (default off). -1 and errno EINVAL for another widget.
+int ui_hex_set_insert(ui_widget *w, bool on);
+bool ui_hex_insert(ui_widget *w);   // false and EINVAL for another widget
+// Read-only: no typing, cut, paste, delete or undo; the cursor and Copy work.
+int ui_hex_set_readonly(ui_widget *w, bool on);
+// Replace the bytes start..end (ordered, clamped) with n bytes (NULL when n
+// is 0), whatever the mode: one undo step, silent. The cursor goes after the
+// new bytes, no selection. -1 and errno (EINVAL; EFBIG: the result would
+// pass the limit, nothing changes; ENOMEM).
+int ui_hex_replace(ui_widget *w, size_t start, size_t end, const void *bytes, size_t n);
 
 // ---- Scrollbar (task 9.2.6) --------------------------------------------------
 

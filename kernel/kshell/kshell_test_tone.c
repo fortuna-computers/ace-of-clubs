@@ -22,20 +22,23 @@
 
 static void usage(void)
 {
-    kshell_print("usage: tone [both|left|right] [16|32]\n");
+    kshell_print("usage: tone [both|left|right] [16|24|32] [msb]\n");
 }
 
 void kshell_test_tone(int argc, char **argv)
 {
     bool left = true, right = true;
     int slot = 32;
+    bool msb = false;
     const char *mode = "both";
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "both") == 0) { left = right = true; mode = "both"; }
         else if (strcmp(argv[i], "left") == 0) { left = true; right = false; mode = "left"; }
         else if (strcmp(argv[i], "right") == 0) { left = false; right = true; mode = "right"; }
         else if (strcmp(argv[i], "16") == 0) slot = 16;
+        else if (strcmp(argv[i], "24") == 0) slot = 24;
         else if (strcmp(argv[i], "32") == 0) slot = 32;
+        else if (strcmp(argv[i], "msb") == 0) msb = true;
         else { usage(); return; }
     }
 
@@ -58,8 +61,10 @@ void kshell_test_tone(int argc, char **argv)
 
     i2s_std_config_t cfg = {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(RATE),
-        .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT,
-                                                        I2S_SLOT_MODE_STEREO),
+        .slot_cfg = msb ? (i2s_std_slot_config_t)I2S_STD_MSB_SLOT_DEFAULT_CONFIG(
+                              I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO)
+                        : (i2s_std_slot_config_t)I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(
+                              I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
             .mclk = I2S_GPIO_UNUSED,
             .bclk = PIN_BCK,
@@ -69,7 +74,9 @@ void kshell_test_tone(int argc, char **argv)
         },
     };
     cfg.slot_cfg.slot_bit_width = slot == 32 ? I2S_SLOT_BIT_WIDTH_32BIT
+                                : slot == 24 ? I2S_SLOT_BIT_WIDTH_24BIT
                                              : I2S_SLOT_BIT_WIDTH_16BIT;
+    if (slot == 24) cfg.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_384;   // 24-bit slots need a multiple of 3
     err = i2s_channel_init_std_mode(tx, &cfg);
     if (err != ESP_OK) { failed = "i2s_channel_init_std_mode"; goto out; }
     err = i2s_channel_enable(tx);
@@ -94,7 +101,7 @@ void kshell_test_tone(int argc, char **argv)
         if (kshell_interrupted()) break;
     }
     i2s_channel_disable(tx);
-    kshell_print("tone: %u frames, slot %d, %s\n", done, slot, mode);
+    kshell_print("tone: %u frames, slot %d, %s%s\n", done, slot, mode, msb ? ", msb" : "");
 
 out:
     if (failed) kshell_print("tone: %s: %s\n", failed, esp_err_to_name(err));

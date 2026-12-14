@@ -755,3 +755,20 @@ const char *ui_input_box_text(ui_window *box);
 // size - 1).
 int ui_input_box_run(ui_window *owner, const char *title, const char *prompt,
                      const char *initial, unsigned flags, char *buf, size_t size);
+
+// ---- Font dialog (task 9.2.20) ---------------------------------------------
+// A font dialog (a dialog) over owner (NULL: centered on the screen): a list
+// of the built-in fonts, a preview of sample text in the selected font, OK
+// (default) and Cancel. initial (0-4) is selected first; title NULL: "Font".
+// Enter or a double-click on a row: OK; Esc and the close box: Cancel.
+// cb (may be NULL) is the UI_DIALOG_DONE callback. NULL and errno on failure
+// (EINVAL: initial out of range).
+ui_window *ui_font_dialog(ui_window *owner, const char *title, int initial,
+                          ui_cb cb, void *user);
+// The selected font (0-4), valid until its UI_DIALOG_DONE callback returns;
+// -1 and EINVAL for anything but a live font dialog.
+int ui_font_dialog_font(ui_window *dlg);
+// Blocking (ui_dialog_run): *font is the initial pick; with UI_ID_OK the pick
+// is written into it, untouched otherwise. The result, or -1 and errno
+// (EINVAL: font NULL or *font out of range).
+int ui_font_dialog_run(ui_window *owner, const char *title, int *font);

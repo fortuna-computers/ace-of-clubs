@@ -808,6 +808,13 @@ static void end_with_ok(int id, void *user)
 }
 
 static char box_text[64];
+static int box_font = -1;
+
+static void keep_font(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event, (void)arg, (void)user;
+    box_font = ui_font_dialog_font(w);   // readable inside the callback
+}
 
 static void keep_text(ui_widget *w, int event, void *arg, void *user)
 {
@@ -845,6 +852,25 @@ static void test_boxes(void)
     CHECK(ib != NULL);
     ui_timer(100, false, end_with_ok, ib);
     CHECK(ui_dialog_run(ib) == UI_ID_OK && strcmp(box_text, "initial") == 0);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
+
+    // The font dialog: modal, owned, focused and centered like the message box.
+    ui_window *fd = ui_font_dialog(owner, "uitest font", 2, keep_font, NULL);
+    CHECK(fd != NULL);
+    pump(300);
+    CHECK(wm_sync() == 0 && list());
+    o = window_titled("uitest owner");
+    w = window_titled("uitest font");
+    CHECK(o != NULL && w != NULL);
+    if (o != NULL && w != NULL) {
+        CHECK(w->modal && w->owner_window == o->id && w->focused);
+        CHECK(w->r.w <= 640 && w->r.h <= 200);
+        CHECK(abs(o->r.x + o->r.w / 2 - (w->r.x + w->r.w / 2)) <= 1
+              && abs(o->r.y + o->r.h / 2 - (w->r.y + w->r.h / 2)) <= 1);
+    }
+    ui_timer(100, false, end_with_ok, fd);
+    CHECK(ui_dialog_run(fd) == UI_ID_OK && box_font == 2);
     pump(100);
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
     ui_widget_destroy(owner);

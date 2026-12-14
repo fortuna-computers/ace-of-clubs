@@ -186,6 +186,28 @@ An **input box** shows a prompt and a text field holding `initial`, all
 selected, with OK (the default) and Cancel. `ui_input_box_run` copies the text
 into `buf` on `UI_ID_OK` (the field's limit is `size - 1` bytes).
 
+### Font dialog
+
+```c fragment
+ui_window *ui_font_dialog(ui_window *owner, const char *title, int initial,
+                          ui_cb cb, void *user);
+int ui_font_dialog_font(ui_window *dlg);
+int ui_font_dialog_run(ui_window *owner, const char *title, int *font);
+```
+
+A **font dialog** lists the card's built-in fonts (0-4: Fortuna 7x14, Toshiba
+8x15, VGA 8x16, IBM 8x16, Tiny5 6x9), with a preview of two lines of sample
+text in the selected one, and OK (the default) and Cancel. `initial` (0-4) is
+selected first; `title` `NULL` is "Font". Enter or a double-click on a row is
+OK; Esc and the close box are Cancel. `ui_font_dialog` returns the dialog and
+calls `cb` (the `UI_DIALOG_DONE` callback, may be `NULL`) when it ends; inside
+`cb`, `ui_font_dialog_font` gives the pick (0-4). It returns -1 and `EINVAL`
+for anything that is not a live font dialog, and `ui_font_dialog` fails with
+`EINVAL` when `initial` is out of range. `ui_font_dialog_run` blocks: `*font`
+is the initial pick, written with the new one on `UI_ID_OK` and left alone
+otherwise; it returns the result, or -1 and `EINVAL` for a `NULL` `font` or
+one out of range.
+
 ## Widgets and their functions
 
 ```c fragment

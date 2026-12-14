@@ -10,7 +10,8 @@
 // "Dialogs" window: one button opens a custom dialog (asynchronous: its
 // result comes as UI_DIALOG_DONE), another one runs a dialog with
 // ui_dialog_run whose own button runs a second one over it; a label shows
-// the results. Check: clicking the blocked owner raises its dialog, the
+// the results; a "Font..." button runs the font dialog (9.2.20) and applies the
+// pick to a sample label. Check: clicking the blocked owner raises its dialog, the
 // owner's close box does nothing, Alt+Tab and the Windows menu list one
 // entry, minimizing and restoring the owner takes the dialog along, and
 // the dialog stays put when the owner is dragged. In 9.2.11, a
@@ -702,6 +703,20 @@ static void open_input(ui_widget *w, int event, void *arg, void *user)
     ui_widget_set_text(dialog_label, text);
 }
 
+static int sample_font;
+
+static void open_font(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event, (void)arg;
+    int font = sample_font;
+    int r = ui_font_dialog_run(ui_widget_window(w), "Font", &font);
+    if (r == UI_ID_OK)
+        sample_font = font;
+    ui_widget *label = user;
+    ui_widget_set_font(label, sample_font);
+    ui_widget_set_text(label, r == UI_ID_OK ? "Font: OK, this is the sample" : "Font: not changed");
+}
+
 static void dialogs_window(void)
 {
     ui_window *win = ui_window_new("Dialogs", 300, 230, 0);
@@ -731,6 +746,9 @@ static void dialogs_window(void)
     ui_on(in, UI_CLICKED, open_input, NULL);
     ui_on(pw, UI_CLICKED, open_input, (void *)1);
     dialog_label = ui_label_new(win, 10, 200, 280, 0, "No dialog yet");
+    ui_widget *fb = ui_button_new(win, 10, 105 + 60, 130, 0, "Font...");
+    ui_widget *sample = ui_label_new(win, 10, 105 + 60 + 30, 280, 0, "Sample text");
+    ui_on(fb, UI_CLICKED, open_font, sample);
 }
 
 // Tree view (9.2.17b): a fake file system. Each entry names its parent

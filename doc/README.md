@@ -92,3 +92,4 @@ page:
   - [Graphics card](internals/graphics-card.md)
   - [Networking](internals/networking.md)
   - [Build system](internals/build.md)
+- [Credits](credits.md)

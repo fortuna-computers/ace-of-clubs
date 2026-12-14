@@ -70,7 +70,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. Plan [`audio-i2s.md`](.claude/plans/audio-i2s.md); needs Andre at the board (listening). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. Plan [`audio-i2s.md`](.claude/plans/audio-i2s.md); needs Andre at the board (listening). Done 2026-12-14 (results in the plan's Decisions). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.2b I2S driver (DMA, fixed 44.1 kHz) and speaker on/off; removes 11.2a's command. Plan [`audio-i2s.md`](.claude/plans/audio-i2s.md); after 11.2a's report. | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.2c Mixer task: sums the registered sources, master volume (saved), no clipping; silence when idle; kshell `audio mixtest`. Plan [`audio-mixer.md`](.claude/plans/audio-mixer.md); after 11.2b. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.3a Beep: kernel source, `ace_beep`, the BEEP line (rising edge), `beep` program, `term` bell; the whole API's shape in audio.md "Audio API and beep (11.3a)". Plan [`audio-beep.md`](.claude/plans/audio-beep.md); after 11.2c. | ✅ | M | Sonnet |

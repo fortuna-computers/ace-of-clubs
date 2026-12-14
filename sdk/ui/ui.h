@@ -231,6 +231,10 @@ enum {
     UI_TERM_BELL,     // terminal: BEL (arg NULL)
     UI_EXPAND,        // tree: a node with no children is opening: add them now (arg: ui_tree_node *)
     UI_COLLAPSE,      // tree: the user closed a node; its children may be removed (arg: ui_tree_node *)
+    UI_DRAG_BEGIN,    // source: the user started dragging selected rows (arg: ui_drag *); see "Drag and drop"
+    UI_DRAG_OVER,     // target: the pointer moved over it during a drag (arg: ui_drag *)
+    UI_DROP,          // target: released over it with an effect other than NONE (arg: ui_drag *)
+    UI_DRAG_END,      // source: the drag is over, dropped or not (arg: ui_drag *)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
@@ -576,6 +580,36 @@ int ui_list_select_none(ui_widget *w);
 int ui_list_current(ui_widget *w);                   // the keyboard cursor, -1: empty
 // Scroll so that the row is visible (as little as needed).
 int ui_list_show(ui_widget *w, int index);
+
+// ---- Drag and drop (task 9.9a) ---------------------------------------------
+// Inside one window; the library tracks the gesture and the target, the
+// payload stays with the program (it knows its own selection). A drag starts
+// when the user presses on an already selected row (no Ctrl or Shift) of a
+// list box that has a UI_DRAG_BEGIN callback and moves 4 px or more. The
+// callback sets d->accept = true to start it; otherwise the drag selects
+// rows as it always did. While it lasts, each move sends UI_DRAG_OVER to the
+// widget under the pointer (or its nearest parent with that callback), which
+// sets d->effect (UI_DROP_NONE comes in). A release over a target whose last
+// effect isn't NONE sends it UI_DROP, then the source gets UI_DRAG_END (also
+// when the drag is cancelled by Esc, or released over no target: effect
+// NONE). A widget that was left gets no message: clear its drop row when the
+// next UI_DRAG_OVER goes to another widget, and on UI_DRAG_END. A source
+// destroyed during the drag gets no UI_DRAG_END. Near a list's top or bottom
+// edge (within one row) the list scrolls one row per 100 ms.
+typedef enum { UI_DROP_NONE, UI_DROP_COPY, UI_DROP_MOVE } ui_drop_effect;
+typedef struct {
+    ui_widget *source;      // the widget the drag started on
+    int x, y;               // the pointer, in the receiving widget's coordinates
+    unsigned mods;          // UI_MOD_* held now
+    bool accept;            // UI_DRAG_BEGIN: set by the source's callback
+    ui_drop_effect effect;  // UI_DRAG_OVER: set by the target's callback; UI_DROP and UI_DRAG_END: the result
+} ui_drag;
+// The row at x, y (widget coordinates), -1 over no row, the scrollbar or a bad widget.
+int ui_list_row_at(ui_widget *w, int x, int y);
+// Outline a row as the drop target (a 1 px rectangle in the selection color,
+// apart from the selection); -1 clears it. EINVAL for a row out of range or a
+// widget that isn't a list box. Cleared by ui_list_clear and when the row is removed.
+int ui_list_set_drop_row(ui_widget *w, int index);
 
 // ---- Drop-down (task 9.2.8) ----------------------------------------------------
 

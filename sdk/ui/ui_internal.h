@@ -16,6 +16,7 @@
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
 // - ui_color.c: the color drop-down and the swatch.
 // - ui_tree_store.c: the tree view's nodes and visible rows (pure).
+// - ui_drag.c: drag and drop (the gesture and the target; the list box arms it).
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
 // - ui_context.c: context menus (UI_MSG_CONTEXT's bubbling, ui_popup_menu and
 //   the WM's answers).
@@ -39,6 +40,8 @@
 
 // Private messages (ui.h's are the public ones).
 #define UI_MSG_POPUP_CLOSED 1000   // arg NULL: the widget's popup closed by itself
+#define UI_MSG_DRAG_BEGUN 1002     // arg bool *: UI_DRAG_BEGIN was accepted (a drag started) or not
+#define UI_MSG_DRAG_SCROLL 1003    // arg ui_drag_scroll *: see below
 #define UI_MSG_MENU_CLOSED 1001    // arg NULL: a popup menu the widget opened closed (after UI_MSG_MENU)
 
 typedef struct {
@@ -225,6 +228,31 @@ void ui__menu_done(const wm_event *ev);
 void ui__menu_refused(int window);
 // The library disconnects: nothing waits for an answer any more.
 void ui__menu_reset(void);
+
+// ---- ui_drag.c ----
+// During a drag the widget under the pointer gets UI_MSG_DRAG_SCROLL: query
+// (step false: y is in, dir the answer: -1 up, 1 down, 0 none), then every
+// 100 ms with step true, scroll one row in dir.
+typedef struct {
+    int y;
+    int dir;
+    bool step;
+} ui_drag_scroll;
+// A press on a selected row of w (widget coordinates): true when a drag may
+// start (w has a UI_DRAG_BEGIN callback). Release or the 4 px move decides.
+bool ui__drag_arm(ui_widget *w, int x, int y);
+// The pointer moved in window root (window coordinates, buttons held): true
+// when the drag took the move (the capturing widget must not see it).
+bool ui__drag_motion(ui_widget *root, int x, int y, unsigned mods, unsigned buttons);
+// The left button went up in root.
+void ui__drag_release(ui_widget *root, int x, int y, unsigned mods);
+// Esc in root: true when it cancelled a drag.
+bool ui__drag_key(ui_widget *root, int hid);
+// w is going away.
+void ui__drag_forget(ui_widget *w);
+void ui__drag_reset(void);
+// The topmost visible widget of root at x, y (window coordinates), NULL outside.
+ui_widget *ui__hit(ui_widget *root, int x, int y);
 
 // ---- ui_input.c ----
 void ui__card_event(ui_widget *root, const FcEvent *ev);

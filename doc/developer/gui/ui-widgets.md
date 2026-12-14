@@ -138,6 +138,8 @@ int ui_list_select(ui_widget *w, int index, bool on);
 int ui_list_select_none(ui_widget *w);
 int ui_list_current(ui_widget *w);
 int ui_list_show(ui_widget *w, int index);
+int ui_list_row_at(ui_widget *w, int x, int y);        // the row at x, y (widget coordinates), -1: none
+int ui_list_set_drop_row(ui_widget *w, int index);     // outline a row as drop target, -1: none
 ```
 
 A list of one-line rows, each with its UTF-8 text (copied) and an `intptr_t`
@@ -148,6 +150,15 @@ is extended: a click selects one row, Ctrl+click toggles, Shift+click selects a
 range; Shift+arrows extend, Ctrl+arrows move the current row only, Space selects
 and Ctrl+Space toggles. `UI_CHANGED` once per user action. A width of 0 fits
 20 cells and the scroll bar, a height of 0 fits 8 rows.
+
+`ui_list_row_at` gives the row under a point (-1 below the last row, on the
+border or on the scroll bar). `ui_list_set_drop_row` draws a 1 px outline in the
+selection color around a row, apart from the selection; `-1`, `ui_list_clear`
+and removing that row clear it (`EINVAL` for a row out of range or a widget that
+isn't a list box). Both are for drag and drop: see
+[Drag and drop](ui.md#drag-and-drop). With a `UI_DRAG_BEGIN` callback, a plain
+press on a selected row no longer selects it at once: it waits for the release
+(then the row alone is selected) or for the drag.
 
 ## Drop-down
 

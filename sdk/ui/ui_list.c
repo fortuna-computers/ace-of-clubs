@@ -32,6 +32,8 @@ typedef struct {
     int cur;              // the current row, -1 when empty
     int anchor;           // where a Shift range starts, -1: none
     bool captured;        // the left button is held, from this list's press
+    int pending;          // a press on a selected row waits for a drag or the release (-1: none)
+    int drop;             // the drop row (ui_list_set_drop_row), -1: none
     bool bar_shown;
     ui_widget *bar;
 } list;
@@ -243,6 +245,8 @@ static void paint(ui_widget *w, const list *l, const ui_paint *p)
             ui_draw_rect(w, BORDER, ry, tw, rh, sel_bg, true);
         ui__draw_cut(w, item->text, BORDER + PAD, ry + 1, tw - 2 * PAD, on ? sel_fg : fg);
     }
+    if (l->drop >= l->top && l->drop < l->it->n && l->drop < l->top + vis)
+        ui_draw_rect(w, BORDER, BORDER + (l->drop - l->top) * rh, tw, rh, sel_bg, false);
     if (en && !l->popup && ui_widget_has_focus(w)) {
         int row = l->cur >= 0 ? l->cur : 0;
         if (row >= l->top && row < l->top + vis)
@@ -314,6 +318,24 @@ static void context_at_row(ui_widget *w, const list *l, ui_context *c)
     c->y = BORDER + (row + 1) * row_h(w);
 }
 
+// During a drag over this list: the edge bands scroll (ui_drag.c).
+static int drag_scroll(ui_widget *w, list *l, ui_drag_scroll *s)
+{
+    if (l->popup)
+        return 0;
+    if (s->step) {
+        set_top(w, l, l->top + s->dir);
+        return 1;
+    }
+    int rh = row_h(w);
+    s->dir = 0;
+    if (s->y < rh && l->top > 0)
+        s->dir = -1;
+    else if (s->y >= w->h - rh && l->top < top_max(w, l))
+        s->dir = 1;
+    return 1;
+}
+
 static int mouse_down(ui_widget *w, list *l, const ui_mouse *m)
 {
     if (m->button == UI_BUTTON_RIGHT)
@@ -324,6 +346,13 @@ static int mouse_down(ui_widget *w, list *l, const ui_mouse *m)
     if (r < 0 || m->x >= text_w(w, l) + BORDER)
         return 1;
     l->captured = true;
+    // A plain press on a selected row may start a drag: the click (select
+    // only this row) then waits for the release, or for the drag to be refused.
+    if (!l->popup && !m->double_click && l->it->v[r].selected
+        && !(m->mods & (UI_MOD_SHIFT | UI_MOD_CTRL)) && ui__drag_arm(w, m->x, m->y)) {
+        l->pending = r;
+        return 1;
+    }
     changed_event(w, click_row(w, l, r, m->mods));
     // The first click of a double-click selected the row: the second
     // activates it, as Enter does.
@@ -445,7 +474,22 @@ static int list_proc(ui_widget *w, int msg, void *arg)
         if (((ui_mouse *)arg)->button != UI_BUTTON_LEFT)
             return 0;
         l->captured = false;
+        if (l->pending >= 0) {   // released without a drag: the click
+            int r = l->pending;
+            l->pending = -1;
+            changed_event(w, click_row(w, l, r, 0));
+        }
         return 1;
+    case UI_MSG_DRAG_BEGUN:
+        if (l->pending >= 0 && !*(bool *)arg) {   // refused: the press selects, the drag goes on as always
+            int r = l->pending;
+            l->pending = -1;
+            changed_event(w, click_row(w, l, r, 0));
+        }
+        l->pending = -1;
+        return 1;
+    case UI_MSG_DRAG_SCROLL:
+        return drag_scroll(w, l, arg);
     case UI_MSG_WHEEL:
         set_top(w, l, l->top - ((ui_mouse *)arg)->wheel * WHEEL_ROWS);
         return 1;
@@ -457,7 +501,7 @@ static int list_proc(ui_widget *w, int msg, void *arg)
         return ui_default_proc(w, msg, arg);
     case UI_MSG_ENABLE:
         if (!*(bool *)arg)
-            l->captured = false;
+            l->captured = false, l->pending = -1;
         return 1;
     case UI_MSG_DESTROY:
         ui__items_clear(&l->own);
@@ -476,7 +520,7 @@ static ui_widget *list_create(ui_widget *parent, int x, int y, int w, int h, uns
         return NULL;
     list *l = ui_widget_data(n);
     l->flags = flags;
-    l->cur = l->anchor = -1;
+    l->cur = l->anchor = l->pending = l->drop = -1;
     if (shared != NULL) {
         l->it = shared;
         l->popup = true;
@@ -577,6 +621,8 @@ int ui_list_insert(ui_widget *w, int index, const char *utf8, intptr_t data)
             l->cur++;
         if (l->anchor >= index)
             l->anchor++;
+        if (l->drop >= index)
+            l->drop++;
     }
     layout(w, l);
     inv_text(w, l);
@@ -613,6 +659,8 @@ int ui_list_remove(ui_widget *w, int index)
     }
     l->cur = after_remove(l->cur, index, it->n);
     l->anchor = l->anchor < 0 ? -1 : after_remove(l->anchor, index, it->n);
+    l->drop = l->drop == index ? -1 : l->drop > index ? l->drop - 1 : l->drop;
+    l->pending = -1;
     layout(w, l);
     inv_text(w, l);
     return 0;
@@ -629,7 +677,7 @@ int ui_list_clear(ui_widget *w)
         ui__dropdown_changed(w);
         return 0;
     }
-    l->cur = l->anchor = -1;
+    l->cur = l->anchor = l->pending = l->drop = -1;
     l->top = 0;
     layout(w, l);
     inv_text(w, l);
@@ -759,5 +807,32 @@ int ui_list_show(ui_widget *w, int index)
         return -1;
     if (l != NULL)
         ensure_visible(w, l, index);
+    return 0;
+}
+
+int ui_list_row_at(ui_widget *w, int x, int y)
+{
+    if (!ui__alive(w, "ui_list_row_at") || w->proc != list_proc)
+        return -1;
+    list *l = ui_widget_data(w);
+    if (x < BORDER || x >= BORDER + text_w(w, l) || y >= w->h - BORDER)
+        return -1;
+    return row_at(w, l, y);
+}
+
+int ui_list_set_drop_row(ui_widget *w, int index)
+{
+    if (!ui__alive(w, "ui_list_set_drop_row"))
+        return -1;
+    if (w->proc != list_proc)
+        return ui__fail("ui_list_set_drop_row", EINVAL, "not a list box");
+    list *l = ui_widget_data(w);
+    if (index < -1 || index >= l->it->n)
+        return ui__fail("ui_list_set_drop_row", EINVAL, "row %d of %d", index, l->it->n);
+    if (index != l->drop) {
+        inv_row(w, l, l->drop);
+        l->drop = index;
+        inv_row(w, l, index);
+    }
     return 0;
 }

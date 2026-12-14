@@ -4,6 +4,8 @@
 // itself, with its log in uitest.log (sh has no 2>), and kills it at the
 // end. Prints one line per failed check and a summary.
 // uitest hold: a window with a widget; runs until killed.
+// uitest drag: two lists to drag selected rows between (task 9.9a), by hand;
+// prints each drag event; Ctrl copies, otherwise move. Runs until closed.
 // uitest clip: the clipboard through ui_clip_* against a running WM (task
 // 9.2.13): 3000 bytes set and read back, then empty; prints "ok" or what
 // failed, and leaves the clipboard empty.
@@ -176,6 +178,71 @@ static int child_hold(void)
     ui_window *win = ui_window_new("uitest hold", 120, 60, 0);
     if (win == NULL || ui_widget_new(win, probe_proc, 5, 5, 80, 24, sizeof(probe)) == NULL)
         return 3;
+    ui_run();
+    ui_exit();
+    return 0;
+}
+
+static void drag_event(ui_widget *w, int event, void *arg, void *user)
+{
+    ui_widget *other = user;
+    ui_drag *d = arg;
+    const char *name = ui_widget_text(w);
+    switch (event) {
+    case UI_DRAG_BEGIN:
+        d->accept = true;
+        printf("%s: begin\n", name);
+        break;
+    case UI_DRAG_OVER:
+        d->effect = d->mods & UI_MOD_CTRL ? UI_DROP_COPY : UI_DROP_MOVE;
+        if (d->source == w)
+            d->effect = UI_DROP_NONE;   // not onto itself
+        ui_list_set_drop_row(w, d->effect == UI_DROP_NONE ? -1 : ui_list_row_at(w, d->x, d->y));
+        ui_list_set_drop_row(other, -1);
+        break;
+    case UI_DROP:
+        printf("%s: drop effect %d on row %d\n", name, d->effect, ui_list_row_at(w, d->x, d->y));
+        ui_list_set_drop_row(w, -1);
+        break;
+    case UI_DRAG_END:
+        printf("%s: end effect %d\n", name, d->effect);
+        ui_list_set_drop_row(w, -1);
+        ui_list_set_drop_row(other, -1);
+        break;
+    case UI_ACTIVATE:
+        printf("%s: activate row %d\n", name, ui_list_current(w));
+        break;
+    }
+    fflush(stdout);
+}
+
+static int child_drag(void)
+{
+    if (ui_init() < 0)
+        return 2;
+    ui_window *win = ui_window_new("uitest drag", 300, 180, 0);
+    ui_widget *a = ui_list_new(win, 8, 8, 130, 160, UI_LIST_MULTI);
+    ui_widget *b = ui_list_new(win, 160, 8, 130, 160, UI_LIST_MULTI);
+    if (a == NULL || b == NULL)
+        return 3;
+    ui_widget_set_text(a, "left");
+    ui_widget_set_text(b, "right");
+    for (int i = 0; i < 20; i++) {
+        char s[16];
+        snprintf(s, sizeof s, "left %d", i);
+        ui_list_add(a, s, i);
+        snprintf(s, sizeof s, "right %d", i);
+        ui_list_add(b, s, i);
+    }
+    ui_widget *both[2] = { a, b };
+    for (int i = 0; i < 2; i++) {
+        ui_widget *w = both[i];
+        ui_on(w, UI_DRAG_BEGIN, drag_event, both[1 - i]);
+        ui_on(w, UI_DRAG_OVER, drag_event, both[1 - i]);
+        ui_on(w, UI_DROP, drag_event, both[1 - i]);
+        ui_on(w, UI_DRAG_END, drag_event, both[1 - i]);
+        ui_on(w, UI_ACTIVATE, drag_event, both[1 - i]);
+    }
     ui_run();
     ui_exit();
     return 0;
@@ -944,7 +1011,9 @@ int main(int argc, char **argv)
             return child_hold();
         if (strcmp(argv[1], "clip") == 0)
             return child_clip();
-        fprintf(stderr, "usage: uitest [hold | clip]\n");
+        if (strcmp(argv[1], "drag") == 0)
+            return child_drag();
+        fprintf(stderr, "usage: uitest [hold | clip | drag]\n");
         return 2;
     }
     if (exists("/mq/wm")) {

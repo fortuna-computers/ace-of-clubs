@@ -34,7 +34,8 @@ Built-in SDK library, tasks 9.2.1-9.2.13 (later tasks add to the map when they l
 - `ui_scroll.c`: scrollbar (9.2.6), Win32's model (min, max, page, value).
 - `ui_items.c`: a list's rows (text copies, value, selected flag); pure, shared with the drop-down.
 - `ui_tree_store.c`: the tree view's nodes (opaque pointers, ordered kids, lazy-children flag) and visible rows, flattened depth first; pure (9.2.17a).
-- `ui_list.c`: list box (9.2.7), single and extended multi selection.
+- `ui_list.c`: list box (9.2.7), single and extended multi selection; drag source and target (9.9a1: `pending` press, `drop` row, `UI_MSG_DRAG_BEGUN`/`UI_MSG_DRAG_SCROLL`).
+- `ui_drag.c`: drag and drop (9.9a1): the one gesture state (idle, armed, active, cancelled), the 4 px threshold, `UI_DRAG_OVER` routing through `ui__hit`, the auto-scroll timer; hooked from `ui_input.c` (motion, left release, Esc, `ui__forget`).
 - `ui_tree.c`: tree view widget (9.2.17b) over `ui_tree_store.c`: boxes, keys, mouse, scrollbar child, UI_EXPAND/UI_COLLAPSE; `still_there` re-finds a node after each callback; dotted lines (`paint_lines`, over `ui__draw_dots` in `ui_paint.c`; column 0 is left free for the top level's) and per-node icons (9.2.17c; one icon size per tree, the program owns the slots).
 - `ui_popup.c`: library-private popups: a floating card window owned by a widget (the drop-down's list).
 - `ui_dropdown.c`: drop-down (9.2.8), list only.
@@ -91,7 +92,7 @@ What a widget task touches, so plans and developers don't have to search the bui
 
 ## Tests
 
-- Host (`make test`): `sdk/ui/test/`: `test_ui.c` (core), `test_ui_widgets.c` (text, label, button, check, radio), `test_ui_field.c`, `test_ui_rows.c` (layout and append), `test_ui_area.c`, `test_ui_scroll.c`, `test_ui_list.c`, `test_ui_dropdown.c`, `test_ui_context.c`, `test_ui_tree_store.c` (the tree's node store), `test_ui_tree.c` (the tree widget), over `fake_backend.c/h` (a fake WM that logs calls and lets tests inject events). The Makefile builds the ui tests in a loop over an explicit list of test names, linking the glob of `ui_*.c`.
+- Host (`make test`): `sdk/ui/test/`: `test_ui.c` (core), `test_ui_widgets.c` (text, label, button, check, radio), `test_ui_field.c`, `test_ui_rows.c` (layout and append), `test_ui_area.c`, `test_ui_scroll.c`, `test_ui_list.c`, `test_ui_drag.c`, `test_ui_dropdown.c`, `test_ui_context.c`, `test_ui_tree_store.c` (the tree's node store), `test_ui_tree.c` (the tree widget), over `fake_backend.c/h` (a fake WM that logs calls and lets tests inject events). The Makefile builds the ui tests in a loop over an explicit list of test names, linking the glob of `ui_*.c`.
 - Board: `test/board/ui.t` runs `/sys/tests/uitest`, which starts `/sys/wm` itself and checks the library against the real WM and card (what a fake can't). See COVERAGE.md.
 - `uidemo` (`programs/tests/uidemo/`, also in the Start menu under Demos): windows for checks by hand: counters and clipping, Buttons, Choices, Fields, Scrollbars, Lists, Drop-downs, Context menus.
 
@@ -166,7 +167,7 @@ Short notes from the 9.2.x commit messages first, then the full entries moved fr
 - Uploaded fonts in widgets (the library can't know their cell size). Scrolling in GUI mode (0x2E is dropped there): scrolled widgets repaint. Leave detection uses the next motion elsewhere.
 - The blink period is a library constant, not a `[ui]` key (needs a protocol change).
 - Text fields: no read-only mode, input filter or undo; password fields must refuse copy/cut (the clipboard, 9.2.13, exists now: check that the password flag is honored).
-- Lists: no horizontal scroll, type-ahead, owner-drawn rows or double-click. `ui_list_*` also takes a drop-down (vs `ui_dropdown_add`...): provisional. The wheel doesn't change a closed drop-down. No mnemonics or button image.
+- Lists: no horizontal scroll, type-ahead or owner-drawn rows. `ui_list_*` also takes a drop-down (vs `ui_dropdown_add`...): provisional. The wheel doesn't change a closed drop-down. No mnemonics or button image.
 - The popup API (`ui_popup.c`) stays private until a second user (tooltips) needs it.
 - Popup menus too tall for the screen are cut, like the bar's. A refused popup menu gives the asking widget no `UI_MENU_CLOSED` (only a log line). Shift+F10 freed from the WM and the 4 px opening-release rule are provisional (OPEN_QUESTIONS "Window manager").
 - Bug, task 16.2: a label isn't cleaned when its text changes.

@@ -101,6 +101,7 @@ void ui__focus_fix(ui_widget *root)
 
 void ui__forget(ui_widget *w)
 {
+    ui__drag_forget(w);
     if (ui_g.hover == w)
         ui_g.hover = NULL;
     ui_widget *root = ui__root(w);
@@ -153,6 +154,11 @@ static ui_widget *hit(ui_widget *w, int x, int y, int ox, int oy)
             return h;
     }
     return w;
+}
+
+ui_widget *ui__hit(ui_widget *root, int x, int y)
+{
+    return hit(root, x, y, 0, 0);
 }
 
 static ui_mouse mouse_at(ui_widget *w, int x, int y, unsigned mods)
@@ -269,6 +275,10 @@ static void button(ui_widget *root, const FcEvent *ev)
     if (!(win->buttons & (1u << b)))
         return;   // pressed elsewhere (another window, the frame)
     win->buttons &= ~(1u << b);
+    if (b == FC_BUTTON_LEFT)
+        ui__drag_release(root, x, y, ev->modifiers);
+    if (root->dying)
+        return;
     int px, py;
     ui_widget *pw = popup_under(root, x, y, &px, &py);
     if (pw != NULL) {
@@ -295,6 +305,8 @@ static void button(ui_widget *root, const FcEvent *ev)
 static void motion(ui_widget *root, const FcEvent *ev)
 {
     int x = ev->mouse_motion.x, y = ev->mouse_motion.y;
+    if (ui__drag_motion(root, x, y, ev->modifiers, ev->mouse_motion.buttons))
+        return;
     ui_widget *to = root->win->capture;
     int px, py;
     ui_widget *pw = popup_under(root, x, y, &px, &py);
@@ -355,6 +367,8 @@ static int bubble(ui_widget *w, int msg, ui_key *k)
 
 static void key(ui_widget *root, const FcEvent *ev)
 {
+    if (ev->pressed && ui__drag_key(root, ev->key.hid))
+        return;
     ui__focus_fix(root);
     ui_widget *to = root->win->focus != NULL ? root->win->focus : root;
     ui_key k = { .hid = ev->key.hid, .mods = ev->modifiers, .ch = ev->key.ch };

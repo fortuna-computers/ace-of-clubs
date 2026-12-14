@@ -162,6 +162,13 @@ void fake_move(int win, int x, int y, unsigned buttons)
                                            .buttons = (uint8_t)buttons } });
 }
 
+void fake_move_mods(int win, int x, int y, unsigned buttons, unsigned mods)
+{
+    card(win, (FcEvent){ .type = FC_EV_MOUSE_MOTION, .modifiers = (uint8_t)mods,
+                         .mouse_motion = { .x = (int16_t)x, .y = (int16_t)y,
+                                           .buttons = (uint8_t)buttons } });
+}
+
 void fake_key(int win, int hid, uint32_t ch, unsigned mods, bool pressed)
 {
     card(win, (FcEvent){ .type = FC_EV_KEYBOARD, .pressed = pressed, .modifiers = (uint8_t)mods,

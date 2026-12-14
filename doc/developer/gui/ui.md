@@ -425,6 +425,48 @@ draws one line of UTF-8 in the widget's font (`bg` of -1 is transparent).
 the paint. `ui_draw_image` draws a card image slot you allocated and uploaded
 (`wm_image_alloc`, `wm_upload`).
 
+## Drag and drop
+
+Inside one window, from a list box to a list box (or itself). The library tracks
+the gesture and the target; what is dragged stays with the program, which knows
+its own selection.
+
+```c fragment
+typedef enum { UI_DROP_NONE, UI_DROP_COPY, UI_DROP_MOVE } ui_drop_effect;
+typedef struct {
+    ui_widget *source;      // the widget the drag started on
+    int x, y;               // the pointer, in the receiving widget's coordinates
+    unsigned mods;          // UI_MOD_* held now
+    bool accept;            // UI_DRAG_BEGIN: set by the source's callback
+    ui_drop_effect effect;  // UI_DRAG_OVER: set by the target's callback; UI_DROP and UI_DRAG_END: the result
+} ui_drag;
+```
+
+The flow, with the events as `ui_on` callbacks (argument `ui_drag *`):
+
+1. The user presses on an already selected row of a list box (no Ctrl or
+   Shift) and moves 4 px or more. If the list has a `UI_DRAG_BEGIN` callback it
+   runs on the source; it sets `d->accept = true` to start the drag. Without
+   the callback, or without `accept`, nothing changes: the drag selects rows as
+   usual.
+2. On every move the widget under the pointer (or the nearest parent with the
+   callback) gets `UI_DRAG_OVER` and sets `d->effect`; it comes in as
+   `UI_DROP_NONE`. The source gets it too when the pointer is over it, and may
+   refuse. A widget the pointer left gets no message: clear its drop row
+   (`ui_list_set_drop_row(w, -1)`) when the next `UI_DRAG_OVER` goes to another
+   widget, and on `UI_DRAG_END`.
+3. Releasing the button sends one last `UI_DRAG_OVER`; if the target answered
+   COPY or MOVE it gets `UI_DROP` (`d->effect` is the answer), then the source
+   gets `UI_DRAG_END` with the same effect (`UI_DROP_NONE` when nothing was
+   dropped). Esc cancels the drag: `UI_DRAG_END` with NONE, no drop, and the
+   rest of the gesture is ignored.
+4. A target destroyed during the drag means no drop; a source destroyed gets no
+   `UI_DRAG_END`.
+
+Near a list's top or bottom edge (within one row) the list scrolls one row per
+100 ms, and `UI_DRAG_OVER` is sent again after each step. `uitest drag` opens
+two lists to try it by hand.
+
 ## Theme
 
 ```c fragment

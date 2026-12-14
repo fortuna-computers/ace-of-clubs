@@ -4,11 +4,11 @@ One program, two modes, Standard (pocket calculator over `double`) and Programme
 
 ## Code map
 
-- `programs/calc/calc_keys.h`: key codes shared by both engines (clear keys are lower-case letters so they never clash with the hex digits).
-- `programs/calc/calc_std.[ch]`: Standard engine: immediate evaluation left to right, no precedence; entry text up to 16 digits; `%` pocket rule; `Error` until `C`/`CE`.
-- `programs/calc/calc_prog.[ch]`: Programmer engine: token array (64, one slot kept free for `=`) evaluated by recursive descent with C's precedence; parentheses up to 16; values are bit patterns masked to the width; `calc_prog_text` renders any base.
-- `programs/calc/calc.c`: `main`, `-p`; the button tables (`STD_BUTTONS`, `PROG_BUTTONS`: label, key, grid cell and span as data); the keys widget (takes the keyboard, maps keys); the display widget; radio groups; the View menu.
-- `programs/calc/test/test_calc_std.c`, `test_calc_prog.c`: host tests (in `make test`).
+- `programs/wm/calc/calc_keys.h`: key codes shared by both engines (clear keys are lower-case letters so they never clash with the hex digits).
+- `programs/wm/calc/calc_std.[ch]`: Standard engine: immediate evaluation left to right, no precedence; entry text up to 16 digits; `%` pocket rule; `Error` until `C`/`CE`.
+- `programs/wm/calc/calc_prog.[ch]`: Programmer engine: token array (64, one slot kept free for `=`) evaluated by recursive descent with C's precedence; parentheses up to 16; values are bit patterns masked to the width; `calc_prog_text` renders any base.
+- `programs/wm/calc/calc.c`: `main`, `-p`; the button tables (`STD_BUTTONS`, `PROG_BUTTONS`: label, key, grid cell and span as data); the keys widget (takes the keyboard, maps keys); the display widget; radio groups; the View menu.
+- `programs/wm/calc/test/test_calc_std.c`, `test_calc_prog.c`: host tests (in `make test`).
 - `test/board/calc.t`: board smoke test (windows open and close, nothing refused).
 
 ## Decisions

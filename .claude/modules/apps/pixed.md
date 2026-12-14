@@ -4,7 +4,7 @@ A GUI pixel art editor for the card's image format, FVB (4 bpp, the card's 16 fi
 
 ## Code map
 
-`programs/pixed/` (9.10a, the core; 9.10b adds the program files). No UI includes; host test `test/test_pixed.c` (`make test`).
+`programs/wm/pixed/` (9.10a, the core; 9.10b adds the program files). No UI includes; host test `test/test_pixed.c` (`make test`).
 
 - `px_image.[ch]`: the pixel buffer (`px_image`, one byte a pixel), `px_rect`, `px_get`/`px_set`.
 - `px_fvb.[ch]`: FVB v1 decode (error texts) and encode (raw or RLE, the smaller).
@@ -23,7 +23,7 @@ The program (9.10b), UI code, not host-tested:
 ## Decisions
 
 - **2026-12-13, Pixel editor (9.10).** (Andre.)
-  - **Everything in the program** (`programs/pixed/`): a pure, host-tested core (image buffer, FVB read/write, tools, undo, text helpers) and a private custom widget proc for the zoomed grid. No `ui_pixels` library widget and no shared `sdk/` FVB module: only one user today; move them into the library when a second one appears (an icon editor, a Lua binding). The games' `common/pixmap.c` only writes FVB from text maps and stays as it is.
+  - **Everything in the program** (`programs/wm/pixed/`): a pure, host-tested core (image buffer, FVB read/write, tools, undo, text helpers) and a private custom widget proc for the zoomed grid. No `ui_pixels` library widget and no shared `sdk/` FVB module: only one user today; move them into the library when a second one appears (an icon editor, a Lua binding). The games' `common/pixmap.c` only writes FVB from text maps and stays as it is.
   - **Palette = the card's 16 fixed colors** (a hardware DAC, card DECISIONS 2026-11-27): no palette editing. A strip of 16 swatches; left click = primary color, right click = secondary; two overlapping squares show the pair; the transparent index carries a small "T".
   - **Transparency as FVB has it**: at most one index is transparent (header byte 0-15, or 255 none). Its pixels show as a checkerboard. Image > "Transparent: Primary Color" / "No Transparency". No eraser: paint with the transparent color.
   - **Size** 1x1 to 640x480 (the card's screen). New asks `WxH` in an input box (default `32x32`); `pixed [file]`, a missing file = a new image with that name at the default size.

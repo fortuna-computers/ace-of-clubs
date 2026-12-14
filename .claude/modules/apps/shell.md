@@ -1,6 +1,6 @@
 # Shell
 
-Built-in application: `sh`, in `/sys` (`programs/sh/`). See [design.md](../../design.md) for the overview.
+Built-in application: `sh`, in `/sys` (`programs/sh/sh/`). See [design.md](../../design.md) for the overview.
 
 - It is an ordinary program: it talks to the terminal through its stdin/stdout, and starts programs with `posix_spawn` (no `fork`; DECISIONS 2026-12-05, "Own shell", "Program-facing spawn").
 - `init` (process 1) starts it at boot on the serial terminal and starts a new one whenever it exits (task 3.7/3.8).
@@ -21,7 +21,7 @@ Three steps per line, modeled on xv6's `sh.c`:
 
 Lookup: a name with `/` is a path; otherwise the current directory first, then each `PATH` directory (DOS order), checked with `stat` (regular files only). Exit codes: 127 not found, 126 found but not runnable, 2 for syntax and usage errors.
 
-The parser, expansion and prompt are plain C with host tests (`programs/sh/test/test_sh.c`, `make test`).
+The parser, expansion and prompt are plain C with host tests (`programs/sh/sh/test/test_sh.c`, `make test`).
 
 ## Decisions
 

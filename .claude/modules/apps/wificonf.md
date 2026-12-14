@@ -4,10 +4,10 @@ The window version of `wifi` (8.2): status, scan, pick a network, password, Wi-F
 
 ## Code map
 
-- `programs/wificonf/wificonf.c`: `main`, the window and widgets, callbacks, the scan thread.
-- `programs/wificonf/wificonf_text.[ch]`: plain C, host-tested: list rows (`wc_rows` drops hidden SSIDs and merges duplicates, `wc_row_text`), status lines, scan and save-warning texts.
-- `programs/wificonf/test/test_wificonf.c`: host tests (in `make test`).
-- `programs/wm/wm_status.c` (`wm_wifi_items`), `wm_barparts.c`, `wm_start.c` (`start_open_app`): the WM side.
+- `programs/wm/wificonf/wificonf.c`: `main`, the window and widgets, callbacks, the scan thread.
+- `programs/wm/wificonf/wificonf_text.[ch]`: plain C, host-tested: list rows (`wc_rows` drops hidden SSIDs and merges duplicates, `wc_row_text`), status lines, scan and save-warning texts.
+- `programs/wm/wificonf/test/test_wificonf.c`: host tests (in `make test`).
+- `programs/wm/wm/wm_status.c` (`wm_wifi_items`), `wm_barparts.c`, `wm_start.c` (`start_open_app`): the WM side.
 - `test/board/wificonf.t`: board smoke test.
 
 ## Behavior

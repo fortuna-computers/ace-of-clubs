@@ -70,7 +70,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 10.2 GUI application for I2C `/sys/i2cgui`: a window to scan the bus and read/write device registers, on the shared bus of 10.1 (`modules/apps/i2cgui.md`, `i2c-gui.md`). | ✅ | M | Sonnet |
-| 10.3 I2C GUI live register map: selecting a device reads registers 0x00-0xFF into the hex view, edits in place write back; needs 9.16a2 (`modules/apps/i2cgui.md`). |  |  |  |
+| 10.3 I2C GUI register editing (`modules/apps/i2cgui.md`): a `ui_hex_set_base`, offset column from a base (`ui-hex-base.md`), b editable hex view + Write changes in `i2cgui`, needs 10.2, 9.16a2 (`i2c-gui-edit.md`). Order: a → b. | ✅ | a: S, b: S | Sonnet |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 

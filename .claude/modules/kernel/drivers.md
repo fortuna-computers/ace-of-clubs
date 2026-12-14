@@ -66,7 +66,7 @@ Task 10.1 (DECISIONS 2026-12-06, "I2C bus").
   - Limits: `ACE_I2C_ADDR_MIN` 0x08 / `MAX` 0x77 (the standard's reserved ranges refused), `ACE_I2C_SPEED_MIN`/`MAX` (checked equal to the driver's), `ACE_I2C_LEN_MAX` 1024 each way.
   - errno: EINVAL bad address, speed or length; EACCES the kernel's devices (table `kernel_owned[]`: `DS1307_I2C_ADDRESS`); ENXIO no answer or NACK; ETIMEDOUT; ENODEV no bus; EIO other.
   - Machine-wide, like the SD calls: nothing stops two programs driving the same device.
-- **`i2c` command** (`programs/i2c/`): `i2c scan` (one hex address per line), `i2c read [-s HZ] ADDR [REG] COUNT` (hex, 16 a line), `i2c write [-s HZ] ADDR BYTE...`; numbers C style (`0x68`). Exit 1 on a bus error, 2 on bad arguments.
+- **`i2c` command** (`programs/sh/i2c/`): `i2c scan` (one hex address per line), `i2c read [-s HZ] ADDR [REG] COUNT` (hex, 16 a line), `i2c write [-s HZ] ADDR BYTE...`; numbers C style (`0x68`). Exit 1 on a bus error, 2 on bad arguments.
 - Checked on the board (`test/board/i2c.t`): the DS1307 is the only device, so a successful program transfer is not checked yet. Provisional choices in OPEN_QUESTIONS ("I2C").
 - Later: Lua bindings (5.2), the broader external I/O port (10.2).
 

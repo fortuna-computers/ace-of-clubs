@@ -22,7 +22,21 @@ registers. C with the widget library, on `<ace/i2c.h>`. Behavior:
   widgets (`ui_hex` can't edit yet); a live register map assumes 8-bit
   registers and side-effect-free reads, so it waits as task 10.3 after
   9.16a2. Andre's choices; plan `.claude/plans/i2c-gui.md`.
+- **2026-12-14, I2C GUI register editing (10.3) planned.** No separate map
+  view: 10.2's form becomes editable. After a Read with a register, the hex
+  view takes overwrite edits (insert kept off); "Write changes" writes each
+  changed byte as its own `[reg, value]` transaction (devices don't all
+  auto-increment), in ascending order, to the address/speed/register of the
+  last Read (not the fields), then reads the range back and names the bytes
+  that differ. Read/Scan with pending changes ask Yes/No. The offset column
+  shows register numbers through a new widget call `ui_hex_set_base` (10.3a:
+  only the column, positions stay 0-based). Why: explicit writes are safer on
+  real hardware than write-per-keystroke (`UI_CHANGED` fires on the first
+  digit), and reading a whole map on select can trigger read side effects
+  (FIFOs, self-clearing flags); a base keeps edits from landing on the wrong
+  register. Andre's choices; plans `ui-hex-base.md`, `i2c-gui-edit.md`.
 
 ## Open
 
 - Scan on the UI thread: OPEN_QUESTIONS "I2C GUI scan on the UI thread".
+- 16-bit register addresses (EEPROMs 24C32 and up) are not supported; registers are 8-bit.

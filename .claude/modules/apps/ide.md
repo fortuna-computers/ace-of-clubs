@@ -6,16 +6,16 @@ A programming IDE for Lua: a project is a folder, a tree of its files on the lef
 
 Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library parts (9.5a-d) go in [ui.md](ui.md)'s Code map and [code-editor.md](code-editor.md)'s.
 
-- `programs/ide/ide_project.[ch]`: the `.project` file: parse, format (unknown keys kept), path check (9.5e1).
-- `programs/ide/ide_recent.[ch]`: the last-8 projects list, load/save through get/set callbacks (9.5e1).
-- `programs/ide/ide_kind.[ch]`: file kind by extension and the first 4 KB (NUL, UTF-8) (9.5e1).
-- `programs/ide/ide_errscan.[ch]`: finds `file.lua:N:` in run output fed in chunks, strips ANSI (9.5e1).
-- `programs/ide/test/test_ide.c`: host tests of the four, in `make test`.
+- `programs/wm/ide/ide_project.[ch]`: the `.project` file: parse, format (unknown keys kept), path check (9.5e1).
+- `programs/wm/ide/ide_recent.[ch]`: the last-8 projects list, load/save through get/set callbacks (9.5e1).
+- `programs/wm/ide/ide_kind.[ch]`: file kind by extension and the first 4 KB (NUL, UTF-8) (9.5e1).
+- `programs/wm/ide/ide_errscan.[ch]`: finds `file.lua:N:` in run output fed in chunks, strips ANSI (9.5e1).
+- `programs/wm/ide/test/test_ide.c`: host tests of the four, in `make test`.
 
 ## Decisions
 
 - **2026-12-13, IDE (9.5).** (Andre.)
-  - **Scope**: Lua only for now; projects, tree, tabs, editors, settings and **Play** (run, no debugger). C on `sdk/ui` (the widgets have no Lua binding), `programs/ide/`, `/sys/ide`, Start menu "IDE"; `ide [folder]` opens a project.
+  - **Scope**: Lua only for now; projects, tree, tabs, editors, settings and **Play** (run, no debugger). C on `sdk/ui` (the widgets have no Lua binding), `programs/wm/ide/`, `/sys/ide`, Start menu "IDE"; `ide [folder]` opens a project.
   - **Window**: menus File / Edit / View / Project / Run / Help; a toolbar of buttons (New File, Save, ▶ Play, ■ Stop); a status bar (Ln:Col, language, modified, vi mode); resizable, size remembered in `[ide]`. Left the tree, right the tabs, in a `ui_split`; the output pane under the tabs in a second `ui_split`.
   - **Project = a folder with an optional `.project`** (`key = value` lines: `main`, `args`, `tab` repeated in order, `active`, `expanded` repeated; unknown keys kept; written by the IDE when the project closes). Missing: any folder still opens, Play runs `main.lua`, else the current tab's file. New Project picks a parent folder (the file dialog's folder mode, 9.5c), asks the name, creates the folder, `.project` (`main = main.lua`) and a hello-world `main.lua`. Why a file in the folder: the project travels with it; its own parser because `ace_config` reads only `system.conf`.
   - **Recent projects**: last 8 in `[ide] recent1..8`, File > Recent; a missing folder is dropped when picked. No project open: a pane listing them. "Reopen last project at start": off by default.

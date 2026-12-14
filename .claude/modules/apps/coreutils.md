@@ -124,7 +124,7 @@ No batch of exports: each 3.3 task lists the calls its tool needs and exports th
 
 Code map:
 - `sdk/zlib/` (upstream, unchanged; `README.ace`), `sdk/zlib/test/test_zlib.c` (host test, `make test`)
-- `programs/gzip/gzip.c` (both tools), `programs/gunzip/gunzip.c` (the wrapper)
+- `programs/sh/gzip/gzip.c` (both tools), `programs/sh/gunzip/gunzip.c` (the wrapper)
 - `programs/tests/hello.txt.gz` (made by GNU gzip), `test/board/gzip.t`
 
 ## Decisions

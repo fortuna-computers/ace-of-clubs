@@ -21,8 +21,9 @@ static void show_state(void)
                  (unsigned)s.timeouts, i2s_out_speaker_on() ? "on" : "off");
     audio_stats_t m;
     audio_stats(&m);
-    kshell_print("mixer %s, volume %d, blocks %llu, limited %llu\n", m.running ? "running" : "idle",
-                 m.volume, (unsigned long long)m.blocks, (unsigned long long)m.limited);
+    kshell_print("mixer %s, volume %d, blocks %llu, limited %llu, beeps %u\n",
+                 m.running ? "running" : "idle", m.volume, (unsigned long long)m.blocks,
+                 (unsigned long long)m.limited, (unsigned)m.beeps);
 }
 
 // Parse a decimal number in [lo, hi]; false when text is not one.
@@ -86,6 +87,12 @@ void kshell_cmd_audio(int argc, char **argv)
     } else if (strcmp(argv[1], "mixtest") == 0 && argc == 2) {
         audio_test_arm();
         kshell_print("mixtest: armed, plays 1 s after kshell exits\n");
+    } else if (strcmp(argv[1], "beep") == 0 && argc == 2) {
+        esp_err_t err = audio_beep();
+        if (err == ESP_OK)
+            kshell_print("beep: armed, plays after kshell exits\n");
+        else
+            kshell_print("beep: %s\n", esp_err_to_name(err));
     } else if (strcmp(argv[1], "volume") == 0 && argc == 2) {
         kshell_print("volume %d\n", audio_get_volume());
     } else if (strcmp(argv[1], "volume") == 0 && argc == 3 && parse_range(argv[2], 0, AUDIO_VOLUME_MAX, &v)) {
@@ -94,6 +101,6 @@ void kshell_cmd_audio(int argc, char **argv)
         if (err != ESP_OK)
             kshell_print("not saved: %s\n", esp_err_to_name(err));
     } else {
-        kshell_print("usage: audio [tone HZ MS | speaker on|off | mixtest | volume [N]]   (HZ 20..20000, MS 1..10000, N 0..100)\n");
+        kshell_print("usage: audio [tone HZ MS | speaker on|off | mixtest | beep | volume [N]]   (HZ 20..20000, MS 1..10000, N 0..100)\n");
     }
 }

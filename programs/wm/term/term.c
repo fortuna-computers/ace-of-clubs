@@ -13,6 +13,7 @@
 // The window closing hangs the pty up (the command gets SIGHUP, sh end of
 // file); the command ending closes the window. term exits with the command's
 // status.
+#include <ace/audio.h>
 #include <ace/config.h>
 #include <errno.h>
 #include <poll.h>
@@ -218,6 +219,16 @@ static void on_resized(ui_widget *w, int event, void *arg, void *user)
     ws.ws_col = (unsigned short)cols;
     if (ioctl(app.master, TIOCSWINSZ, &ws) < 0)
         fprintf(stderr, "term: TIOCSWINSZ %dx%d: %s\n", rows, cols, strerror(errno));
+}
+
+// The widget already flashes; the sound is the program's part. No audio is not an error here.
+static void on_bell(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)arg;
+    (void)user;
+    ace_beep();
 }
 
 static void on_title(ui_widget *w, int event, void *arg, void *user)
@@ -454,6 +465,7 @@ int main(int argc, char **argv)
     ui_on(app.term, UI_TERM_INPUT, on_input, NULL);
     ui_on(app.term, UI_TERM_RESIZED, on_resized, NULL);
     ui_on(app.term, UI_TERM_TITLE, on_title, NULL);
+    ui_on(app.term, UI_TERM_BELL, on_bell, NULL);
     ui_watch_fd(app.master, POLLIN, on_master, NULL);
 
     ui_run();

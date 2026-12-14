@@ -44,6 +44,11 @@ esp_err_t audio_init(void);
 // or an interrupt handler. Does nothing before audio_init().
 void audio_wake(void);
 
+// Play the system beep (880 Hz, 100 ms) through the mixer; a beep while one
+// plays starts it over. Safe from an interrupt handler. ESP_ERR_INVALID_STATE:
+// audio_init() did not succeed.
+esp_err_t audio_beep(void);
+
 // Set the master volume, 0..AUDIO_VOLUME_MAX; it applies at once (ramped over
 // a block, no click) and is saved when it changed. ESP_ERR_INVALID_ARG out of
 // range. When saving fails (no SD card) the volume still applies and the
@@ -60,6 +65,7 @@ typedef struct {
     uint64_t limited;    // blocks where the limiter lowered the gain
     uint32_t timeouts;   // writes to the I2S driver that timed out
     int      volume;
+    uint32_t beeps;      // audio_beep calls that played
 } audio_stats_t;
 
 // Copy the counters out. All zero before audio_init(). out NULL does nothing.

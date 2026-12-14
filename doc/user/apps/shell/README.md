@@ -16,5 +16,6 @@ Ace of Clubs' own text programs, run from the shell.
 - [ssh](ssh.md)
 - [fetch](fetch.md)
 - [gopher](gopher.md)
+- [beep](beep.md)
 - [i2c](i2c.md)
 - [mq](mq.md)

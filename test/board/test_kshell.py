@@ -310,6 +310,29 @@ def test_audio_mixer(b):
         leave(b)
 
 
+def test_audio_beep(b):
+    def counters():
+        out = "\n".join(k(b, "audio"))
+        m = re.search(r"blocks (\d+), limited \d+, beeps (\d+)", out)
+        assert m, out
+        return int(m.group(1)), int(m.group(2))
+    enter(b)
+    try:
+        blocks, beeps = counters()
+        out = "\n".join(k(b, "audio beep"))
+        assert "armed" in out, out
+    finally:
+        leave(b)
+    time.sleep(1)
+    enter(b)
+    try:
+        blocks2, beeps2 = counters()
+        assert beeps2 == beeps + 1, (beeps, beeps2)
+        assert 17 <= blocks2 - blocks <= 22, (blocks, blocks2)
+    finally:
+        leave(b)
+
+
 def test_gpu_command(b):
     if not b.card:
         raise Skip("no graphics card")

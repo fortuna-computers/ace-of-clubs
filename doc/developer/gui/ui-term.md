@@ -69,7 +69,7 @@ int ui_term_set_cursor(ui_widget *t, int color, int shape, bool blink);
 | `UI_TERM_INPUT` | bytes for the program (`ui_term_data *`) |
 | `UI_TERM_RESIZED` | rows or columns changed (read `ui_term_size`) |
 | `UI_TERM_TITLE` | the program set a title (`const char *`, UTF-8) |
-| `UI_TERM_BELL` | a BEL arrived |
+| `UI_TERM_BELL` | a BEL arrived (the widget flashes the screen; the sound is the program's: [`term`](../../user/apps/gui/term.md) calls `ace_beep`) |
 
 ## Example
 

@@ -48,3 +48,8 @@ afterwards.
 | Ctrl+Shift+C | copy the selection |
 | Ctrl+Shift+V | paste |
 | everything else | goes to the program in the terminal |
+
+## Bell
+
+A BEL character (`printf '\a'`) flashes the terminal's colors for a moment and
+plays the system [beep](../shell/beep.md).

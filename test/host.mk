@@ -132,6 +132,11 @@ TESTS += test_mix
 test_mix_SRC   = audio/test/test_mix.c audio/mix.c
 test_mix_FLAGS = -I . -I audio
 
+TESTS += test_beep
+test_beep_SRC   = audio/test/test_beep.c audio/beep_gen.c
+test_beep_FLAGS = -I . -I audio
+test_beep_LDLIBS = -lm
+
 TESTS += test_compat
 test_compat_SRC   = ../programs/sbase-port/test/test_compat.c ../programs/sbase-port/ace_compat.c
 test_compat_FLAGS = -Wno-nonnull-compare -D_POSIX_C_SOURCE=200809L -I ../programs/sbase-port

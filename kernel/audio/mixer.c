@@ -8,6 +8,7 @@
 
 #include "audio.h"
 #include "audio_test.h"
+#include "beep.h"
 #include "drivers/i2s_out.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -148,17 +149,23 @@ esp_err_t audio_init(void)
     esp_err_t err = audio_add_source("test", audio_test_fill);
     if (err != ESP_OK)
         return err;
+    err = beep_add_source();
+    if (err != ESP_OK) {
+        a.count--;
+        return err;
+    }
     a.volume = read_saved_volume();
     a.started = true;
     if (xTaskCreatePinnedToCore(mixer_task, "audio_mix", TASK_STACK, NULL, TASK_PRIORITY,
                                 &a.task, TASK_CORE) != pdPASS) {
         a.started = false;
-        a.count--;
+        a.count -= 2;
         ESP_LOGE(TAG, "cannot start the mixer task");
         return ESP_ERR_NO_MEM;
     }
     ESP_LOGI(TAG, "mixer: %u sources, volume %d, core %d, priority %d",
              (unsigned)a.count, a.volume, TASK_CORE, TASK_PRIORITY);
+    beep_init();   // after the task exists, so an early BEEP edge finds it to wake
     return ESP_OK;
 }
 
@@ -201,4 +208,5 @@ void audio_stats(audio_stats_t *out_stats)
     *out_stats = a.stats;
     portEXIT_CRITICAL(&lock);
     out_stats->volume = a.volume;
+    out_stats->beeps = beep_count();
 }

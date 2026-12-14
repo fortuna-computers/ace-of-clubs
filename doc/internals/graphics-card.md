@@ -35,7 +35,7 @@ screenshot chunks and events.
    GPIO 14  IRQ       <------------   low: events waiting
    GPIO 18  BUSY      <------------   high: busy, wait before sending
    GPIO 21  RESYNC    ------------>   low pulse: drop unrun bytes
-   GPIO 38  BEEP      <------------   high: play the bell
+   GPIO 38  BEEP      <------------   rising edge: one 100 ms beep
 ```
 
 The link is SPI2 on the ESP32's IO_MUX pins (up to 80 MHz, set lower by default).

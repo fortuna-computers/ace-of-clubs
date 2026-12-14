@@ -77,7 +77,7 @@ Numbers in memory and disk commands are hexadecimal (`0x` optional).
 | Command | What it does |
 |---|---|
 | `gpu` | the link to the graphics card; `gpu send`, `demo`, `resync`, `clock` |
-| `audio` | the audio output: status; `audio tone HZ MS` plays a square wave; `audio speaker on\|off` switches the speaker; `audio mixtest` queues a 1 s tone in the mixer (it plays after kshell exits); `audio volume [N]` shows or sets the master volume (0..100, saved in `/sd/var/volume`) |
+| `audio` | the audio output: status; `audio tone HZ MS` plays a square wave; `audio speaker on\|off` switches the speaker; `audio mixtest` queues a 1 s tone in the mixer (it plays after kshell exits); `audio beep` queues the system beep the same way; `audio volume [N]` shows or sets the master volume (0..100, saved in `/sd/var/volume`) |
 | `date` | show the date and time; `date YYYY-MM-DD HH:MM[:SS]` sets them |
 | `help [NAME]` | help |
 | `exit` | leave kshell |

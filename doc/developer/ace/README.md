@@ -7,6 +7,7 @@ function, with its C prototype and, where a Lua binding exists, its Lua
 prototype ([Lua modules](../lua/README.md)).
 
 - [ace.h](ace.md): fast memory, kshell, the API version
+- [ace/audio.h](ace-audio.md): sound (the beep)
 - [ace/config.h](ace-config.md): the settings
 - [ace/fs.h](ace-fs.md): volumes, mounting, the SD card's partitions
 - [ace/gpu.h](ace-gpu.md): the graphics card

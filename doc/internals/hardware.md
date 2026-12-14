@@ -87,7 +87,7 @@ for the peripherals that need their own.
 | Card IRQ | 14 | from the card, low: events waiting |
 | Card BUSY | 18 | from the card, high: busy |
 | Card RESYNC | 21 | to the card, low pulse: resync |
-| Card BEEP | 38 | from the card (its GPIO 11), high: play the bell for as long as it stays high; internal pull-down |
+| Card BEEP | 38 | from the card (its GPIO 11), each rising edge plays one fixed 100 ms beep (read by the audio module, `audio.h`); internal pull-down |
 | I2S BCK / LRCK / DIN | 40 / 41 / 42 | to both audio boards ([driver](drivers/drv-i2s_out.md)) |
 | Speaker on | 2 | to the amplifier's CTRL, high: speaker on |
 | RGB LED | 48 | on the board |

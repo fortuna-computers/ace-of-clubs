@@ -347,6 +347,7 @@ static const command_t commands[] = {
       "  audio tone HZ MS   a square wave (HZ 20..20000, decimal) for MS ms (1..10000)\n"
       "  audio speaker on|off  switch the speaker amplifier (the headphones stay on)\n"
       "  audio mixtest      arm a 1 s tone in the mixer; it plays after kshell exits\n"
+      "  audio beep         arm the system beep; it plays after kshell exits\n"
       "  audio volume [N]   show or set the master volume (0..100, saved)\n" },
     { "edit", "files", kshell_cmd_edit,
       "  edit FILE          edit a text file on a full screen (Ctrl-S save, Ctrl-Q quit)\n" },

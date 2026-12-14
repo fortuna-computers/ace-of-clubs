@@ -21,6 +21,7 @@ Kernel-internal interface (not available to programs). Functions return `esp_err
 - [`audio_add_source`](#audio_add_source)
 - [`audio_init`](#audio_init)
 - [`audio_wake`](#audio_wake)
+- [`audio_beep`](#audio_beep)
 - [`audio_set_volume`](#audio_set_volume)
 - [`audio_get_volume`](#audio_get_volume)
 - [`audio_stats`](#audio_stats)
@@ -53,6 +54,7 @@ typedef struct {
     uint64_t limited;    // blocks where the limiter lowered the gain
     uint32_t timeouts;   // writes to the I2S driver that timed out
     int      volume;
+    uint32_t beeps;      // audio_beep calls that played
 } audio_stats_t;
 ```
 
@@ -98,6 +100,27 @@ void audio_wake(void);
 
 A source has sound to play: wake the mixer if it is idle. Safe from a task
 or an interrupt handler. Does nothing before audio_init().
+
+## audio_beep
+
+### Synopsis
+
+```c fragment
+esp_err_t audio_beep(void);
+```
+
+### Description
+
+Play the system beep through the mixer: 880 Hz sine, 100 ms, 5 ms linear
+fades, peak 8000 before the master volume, the same on both sides. A beep
+requested while one plays starts it over (the fade-in again); nothing queues.
+Safe from an interrupt handler. `ESP_ERR_INVALID_STATE`: `audio_init()` did
+not succeed.
+
+The beep is a mixer source (`kernel/audio/beep.c`, generator in `beep_gen.c`).
+The same call runs on each rising edge of the card's BEEP line (GPIO 38, input
+with pull-down): each edge is one fixed 100 ms beep, the falling edge is
+ignored. Programs use [`ace_beep`](../../developer/ace/ace-audio.md).
 
 ## audio_set_volume
 

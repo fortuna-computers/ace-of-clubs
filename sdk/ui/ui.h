@@ -599,6 +599,23 @@ int ui_dropdown_set_rows(ui_widget *w, int rows);
 int ui_dropdown_open(ui_widget *w, bool open);
 bool ui_dropdown_is_open(ui_widget *w);
 
+// ---- Color drop-down and swatch (task 9.3c1) --------------------------------
+
+// A drop-down (every ui_list_* / ui_dropdown_* call works on it) of the 16
+// palette colors, items "N Name" (data = N), plus "none" (data -1) first when
+// allow_none; 8 rows open. w 0: fits.
+ui_widget *ui_color_dropdown_new(ui_widget *parent, int x, int y, int w, bool allow_none);
+// The selected color 0-15, -1 none, -2 nothing selected; -2 and EINVAL for
+// anything but a color drop-down.
+int ui_color_dropdown_color(ui_widget *dd);
+// Select color (silent); -1 selects "none" (EINVAL without it); -2 selects
+// nothing. EINVAL for anything but a color drop-down or another value.
+int ui_color_dropdown_select(ui_widget *dd, int color);
+// A beveled box filled with a palette color; -1: "none" (face, crossed out),
+// -2: empty (the default).
+ui_widget *ui_swatch_new(ui_widget *parent, int x, int y, int w, int h);
+int ui_swatch_set(ui_widget *s, int color);   // EINVAL outside -2..15 or not a swatch
+
 // ---- Tree view (task 9.2.17) ----------------------------------------------------
 
 // A tree of one-line nodes (UTF-8 text and an intptr_t value each; the tree

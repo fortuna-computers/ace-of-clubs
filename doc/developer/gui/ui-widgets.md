@@ -166,6 +166,29 @@ set_data, selected, select...; no multi-selection). `UI_CHANGED` when the user
 picks another item. `ui_widget_set_text` is refused: the text shown is the
 selected item's.
 
+## Color drop-down and swatch
+
+```c fragment
+ui_widget *ui_color_dropdown_new(ui_widget *parent, int x, int y, int w, bool allow_none);
+int ui_color_dropdown_color(ui_widget *dd);
+int ui_color_dropdown_select(ui_widget *dd, int color);
+ui_widget *ui_swatch_new(ui_widget *parent, int x, int y, int w, int h);
+int ui_swatch_set(ui_widget *s, int color);
+```
+
+A drop-down of the 16 palette colors, items "N Name" ("0 Black" ... "15 White"),
+with "none" first when `allow_none`; it opens 8 rows, and every `ui_list_*` and
+`ui_dropdown_*` call works on it. A width of 0 fits. `ui_color_dropdown_color`
+returns the selected color 0-15, -1 for "none" and -2 for nothing selected (also
+for a widget that is not a color drop-down, with `EINVAL`).
+`ui_color_dropdown_select` picks a color silently (`UI_CHANGED` is for the
+user's picks); -1 selects "none" (`EINVAL` when the drop-down has no such item)
+and -2 selects nothing.
+
+A swatch is a beveled box filled with a palette color: `ui_swatch_set` takes
+0-15, -1 for "none" (the face color, crossed out) or -2 for empty (the default);
+anything else is `EINVAL`.
+
 ## Tree view
 
 ```c fragment

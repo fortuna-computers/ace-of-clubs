@@ -8,7 +8,7 @@ The system's settings in one window: a list of pages on the left, the selected p
 - `programs/settings/settings.h`: the page interface (`settings_page`: name, model, build, load, check, applied, shown, hidden) and what pages call (`settings_edited`, `settings_say`, `settings_theme_reload`, `settings_config_ops`).
 - `programs/settings/settings_model.[ch]`: plain C, host-tested: a page's keys with loaded and pending values (set or not set); dirty, apply (changed keys only, in order, remembers the old values in `prev`), revert, restore. Config calls through `sm_ops`.
 - `programs/settings/settings_theme.[ch]`: plain C, host-tested: the Appearance keys table (`st_keys`), color validation, theme file parser, theme names and the merged list of `/sys/etc/themes` and `/sd/etc/themes`.
-- `programs/settings/settings_widgets.[ch]`: color/number drop-downs, the swatch and the desktop preview widgets.
+- `programs/settings/settings_widgets.[ch]`: the font-number drop-down, color string helpers (the color drop-down and swatch are `sdk/ui`'s) and the desktop preview widget.
 - `programs/settings/settings_text.[ch]`: plain C, host-tested: UTC offset parse/format/list/shift, date and time field checks, hostname and NTP server checks, clock-format kind, size and storage-row text, NTP status text, and the Processes page's heap text, row/header, killable check and kill question.
 - `programs/settings/page_background.c`, `page_appearance.c`, `page_datetime.c`, `page_system.c`, `page_processes.c`: the pages (Processes: no keys, a 2 s timer while shown, kill with a confirm).
 - `programs/settings/test/test_settings.c`: host tests (in `make test`), including a check that `classic.conf` equals `system.conf`'s defaults.

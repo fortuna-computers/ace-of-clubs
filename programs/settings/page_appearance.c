@@ -18,7 +18,7 @@ static sm_key keys[ST_NKEYS];
 static sm_model model = { .ops = &settings_config_ops, .keys = keys, .n = ST_NKEYS };
 
 static struct {
-    ui_widget *theme, *roles, *value, *swatch, *value_label, *key_label;
+    ui_widget *theme, *roles, *value, *color, *color_none, *swatch, *value_label, *key_label;
     st_list themes;
     st_theme parsed[ST_THEMES_MAX];
     int role;
@@ -88,12 +88,16 @@ static void show_role(void)
 {
     const st_key *k = &st_keys[w.role];
     const char *v = sm_get(&model, w.role);
+    ui_widget *shown = k->kind == ST_FONT ? w.value
+                       : k->kind == ST_COLOR_NONE ? w.color_none : w.color;
+    ui_widget *all[] = { w.value, w.color, w.color_none };
+    for (int i = 0; i < 3; i++)
+        ui_widget_show(all[i], all[i] == shown);
     if (k->kind == ST_FONT)
-        sw_number_items(w.value, 4, false);
+        sw_dropdown_select(w.value, v != NULL ? v : "");
     else
-        sw_number_items(w.value, 15, k->kind == ST_COLOR_NONE);
-    sw_dropdown_select(w.value, v != NULL ? v : "");
-    sw_swatch_set(w.swatch, k->kind == ST_FONT ? NULL : v);
+        ui_color_dropdown_select(shown, sw_color_of(v));
+    ui_swatch_set(w.swatch, k->kind == ST_FONT ? -2 : sw_color_of(v));
     char hint[48];
     snprintf(hint, sizeof hint, "[%s] %s", k->section, k->key);
     ui_widget_set_text(w.key_label, hint);
@@ -124,11 +128,15 @@ static void on_value(ui_widget *dd, int event, void *arg, void *user)
 {
     (void)event; (void)arg; (void)user;
     char v[8];
-    sw_dropdown_value(dd, v, sizeof v);
+    if (st_keys[w.role].kind == ST_FONT) {
+        sw_dropdown_value(dd, v, sizeof v);
+    } else {
+        int c = ui_color_dropdown_color(dd);
+        sw_color_string(c, v, sizeof v);
+        ui_swatch_set(w.swatch, c);
+    }
     sm_set(&model, w.role, v);
     refresh_row(w.role);
-    if (st_keys[w.role].kind != ST_FONT)
-        sw_swatch_set(w.swatch, v);
     sync_theme();
     settings_edited();
 }
@@ -162,13 +170,14 @@ static bool build(ui_widget *box, int width, int height)
     w.theme = ui_dropdown_new(box, 60, 0, 160, 0);
     w.roles = ui_list_new(box, 0, 32, 196, height - 32, 0);
     w.value_label = ui_label_new(box, 208, 36, 130, 16, "Color:");
-    w.value = ui_dropdown_new(box, 208, 54, 72, 0);
-    w.swatch = sw_swatch_new(box, 288, 54, 40, 22);
+    w.value = sw_number_dropdown(box, 208, 54, 72, 4);   // fonts
+    w.color = ui_color_dropdown_new(box, 208, 54, 72, false);
+    w.color_none = ui_color_dropdown_new(box, 208, 54, 72, true);
+    w.swatch = ui_swatch_new(box, 288, 54, 40, 22);
     w.key_label = ui_label_new(box, 208, 86, 140, 16, "");
     if (w.theme == NULL || w.roles == NULL || w.value_label == NULL || w.value == NULL
-        || w.swatch == NULL || w.key_label == NULL)
+        || w.color == NULL || w.color_none == NULL || w.swatch == NULL || w.key_label == NULL)
         return false;
-    ui_dropdown_set_rows(w.value, 8);
     for (int t = 0; t < w.themes.n; t++)
         ui_list_add(w.theme, w.themes.e[t].name, t);
     ui_list_add(w.theme, "Custom", -1);
@@ -178,6 +187,8 @@ static bool build(ui_widget *box, int width, int height)
     ui_list_select(w.roles, 0, true);
     ui_on(w.roles, UI_CHANGED, on_role, NULL);
     ui_on(w.value, UI_CHANGED, on_value, NULL);
+    ui_on(w.color, UI_CHANGED, on_value, NULL);
+    ui_on(w.color_none, UI_CHANGED, on_value, NULL);
     ui_on(w.theme, UI_CHANGED, on_theme, NULL);
     return true;
 }

@@ -27,7 +27,7 @@ static void refresh(void)
 {
     const char *color = sm_get(&model, K_COLOR), *pattern = sm_get(&model, K_PATTERN);
     const char *pcolor = sm_get(&model, K_PATTERN_COLOR);
-    sw_swatch_set(w.swatch, color);
+    ui_swatch_set(w.swatch, sw_color_of(color));
     sw_preview_set(w.preview, color, pattern, pcolor);
     bool none = pattern == NULL || strcmp(pattern, "none") == 0;
     ui_widget_enable(w.pattern_color, !none);
@@ -38,8 +38,8 @@ static void load(void)
 {
     const char *c = sm_get(&model, K_COLOR), *p = sm_get(&model, K_PATTERN);
     const char *pc = sm_get(&model, K_PATTERN_COLOR);
-    sw_dropdown_select(w.color, c != NULL ? c : "");
-    sw_dropdown_select(w.pattern_color, pc != NULL ? pc : "");
+    ui_color_dropdown_select(w.color, sw_color_of(c));
+    ui_color_dropdown_select(w.pattern_color, sw_color_of(pc));
     for (int i = 0; i < NPATTERNS; i++)
         if (p != NULL && strcmp(p, patterns[i]) == 0)
             ui_radio_set(w.radios[i]);
@@ -50,7 +50,7 @@ static void on_dropdown(ui_widget *dd, int event, void *arg, void *user)
 {
     (void)event; (void)arg;
     char v[8];
-    sw_dropdown_value(dd, v, sizeof v);
+    sw_color_string(ui_color_dropdown_color(dd), v, sizeof v);
     sm_set(&model, (int)(intptr_t)user, v);
     refresh();
     settings_edited();
@@ -67,14 +67,14 @@ static void on_radio(ui_widget *r, int event, void *arg, void *user)
 static bool build(ui_widget *box, int width, int height)
 {
     (void)width; (void)height;
-    w.color = sw_color_dropdown(box, 112, 0, 72, false);
-    w.swatch = sw_swatch_new(box, 192, 0, 40, 22);
+    w.color = ui_color_dropdown_new(box, 112, 0, 72, false);
+    w.swatch = ui_swatch_new(box, 192, 0, 40, 22);
     ui_label_new(box, 0, 3, 108, 16, "Desktop color:");
     ui_widget *group = ui_group_new(box, 0, 36, 176, 84, "Pattern");
     for (int i = 0; group != NULL && i < NPATTERNS; i++)
         w.radios[i] = ui_radio_new(group, 8, 18 + i * 20, 150, 20, pattern_labels[i]);
     w.pattern_color_label = ui_label_new(box, 0, 133, 108, 16, "Pattern color:");
-    w.pattern_color = sw_color_dropdown(box, 112, 130, 72, false);
+    w.pattern_color = ui_color_dropdown_new(box, 112, 130, 72, false);
     ui_widget *pgroup = ui_group_new(box, 0, 164, 176, 104, "Preview");
     w.preview = pgroup != NULL ? sw_preview_new(pgroup, 8, 18, 160, 78) : NULL;
     if (w.color == NULL || w.swatch == NULL || group == NULL || w.pattern_color == NULL

@@ -29,6 +29,7 @@ typedef struct {
     int rows;                 // rows the open list shows at most
     ui_widget *popup;         // the open list's window, NULL: closed
     ui_widget *plist;         // the list box in it
+    bool color;               // made by ui_color_dropdown_new (ui_color.c)
 } dropdown;
 
 static int dropdown_proc(ui_widget *w, int msg, void *arg);
@@ -279,6 +280,17 @@ static dropdown *dropdown_of(ui_widget *w, const char *fn)
         return NULL;
     }
     return ui_widget_data(w);
+}
+
+void ui__dropdown_set_color(ui_widget *w)
+{
+    if (w->proc == dropdown_proc)
+        ((dropdown *)ui_widget_data(w))->color = true;
+}
+
+bool ui__dropdown_is_color(ui_widget *w)
+{
+    return w->proc == dropdown_proc && ((dropdown *)ui_widget_data(w))->color;
 }
 
 ui_items *ui__dropdown_items(ui_widget *w)

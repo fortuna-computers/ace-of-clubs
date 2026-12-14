@@ -14,6 +14,7 @@
 // - ui_area.c (with ui_rows.c, its layout, and ui_edit.c): the text area.
 // - ui_group.c, ui_image.c, ui_progress.c: group box, image, progress bar.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
+// - ui_color.c: the color drop-down and the swatch.
 // - ui_tree_store.c: the tree view's nodes and visible rows (pure).
 // - ui_input.c: mouse and keyboard routing, focus and Tab order.
 // - ui_context.c: context menus (UI_MSG_CONTEXT's bubbling, ui_popup_menu and
@@ -398,6 +399,9 @@ int ui__draw_dots(ui_widget *w, int x1, int y1, int x2, int y2, int color);
 ui_items *ui__dropdown_items(ui_widget *w);
 // Its rows changed: refit, repaint, refresh an open list.
 void ui__dropdown_changed(ui_widget *w);
+// ui_color.c marks its drop-downs, and asks whether one is its own.
+void ui__dropdown_set_color(ui_widget *w);
+bool ui__dropdown_is_color(ui_widget *w);
 
 // ---- ui_tree_store.c: the tree view's nodes (task 9.2.17a) ----
 // A node is named by its pointer, stable for its life; removing a node frees

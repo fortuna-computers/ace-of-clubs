@@ -24,16 +24,6 @@ ui_widget *sw_number_dropdown(ui_widget *parent, int x, int y, int w, int max)
     return dd;
 }
 
-ui_widget *sw_color_dropdown(ui_widget *parent, int x, int y, int w, bool allow_none)
-{
-    ui_widget *dd = ui_dropdown_new(parent, x, y, w, 0);
-    if (dd != NULL) {
-        sw_number_items(dd, 15, allow_none);
-        ui_dropdown_set_rows(dd, 8);
-    }
-    return dd;
-}
-
 void sw_dropdown_value(ui_widget *dd, char *buf, size_t size)
 {
     int sel = ui_list_selected(dd);
@@ -53,52 +43,23 @@ void sw_dropdown_select(ui_widget *dd, const char *value)
     ui_list_select_none(dd);
 }
 
-// ---- Swatch -----------------------------------------------------------------------------------
+// ---- Colors in the model's strings ------------------------------------------------------------
 
-typedef struct {
-    int color;   // 0-15, -1 none, -2 nothing
-} swatch;
-
-static int swatch_proc(ui_widget *w, int msg, void *arg)
+int sw_color_of(const char *s)
 {
-    swatch *s = ui_widget_data(w);
-    if (msg == UI_MSG_CREATE) {
-        s->color = -2;
-        return 1;
-    }
-    if (msg == UI_MSG_PAINT) {
-        int x, y, cw, ch;
-        ui_widget_rect(w, &x, &y, &cw, &ch);
-        ui_draw_bevel(w, 0, 0, cw, ch, true);
-        if (s->color >= 0) {
-            ui_draw_rect(w, 2, 2, cw - 4, ch - 4, s->color, true);
-        } else if (s->color == -1) {
-            ui_draw_rect(w, 2, 2, cw - 4, ch - 4, ui_color(UI_COLOR_FACE), true);
-            ui_draw_line(w, 2, 2, cw - 3, ch - 3, ui_color(UI_COLOR_TEXT));
-            ui_draw_line(w, 2, ch - 3, cw - 3, 2, ui_color(UI_COLOR_TEXT));
-        }
-        return 1;
-    }
-    return ui_default_proc(w, msg, arg);
-}
-
-ui_widget *sw_swatch_new(ui_widget *parent, int x, int y, int w, int h)
-{
-    return ui_widget_new(parent, swatch_proc, x, y, w, h, sizeof(swatch));
-}
-
-static int color_of(const char *s)
-{
-    if (s == NULL)
+    if (s == NULL || s[0] == '\0')
         return -2;
     return strcmp(s, "none") == 0 ? -1 : atoi(s);
 }
 
-void sw_swatch_set(ui_widget *w, const char *color)
+void sw_color_string(int color, char *buf, size_t size)
 {
-    swatch *s = ui_widget_data(w);
-    s->color = color_of(color);
-    ui_widget_invalidate(w);
+    if (color == -1)
+        snprintf(buf, size, "none");
+    else if (color >= 0)
+        snprintf(buf, size, "%d", color);
+    else
+        snprintf(buf, size, "%s", "");
 }
 
 // ---- Preview ----------------------------------------------------------------------------------
@@ -145,8 +106,8 @@ ui_widget *sw_preview_new(ui_widget *parent, int x, int y, int w, int h)
 void sw_preview_set(ui_widget *w, const char *color, const char *pattern, const char *pattern_color)
 {
     preview *p = ui_widget_data(w);
-    p->bg = color == NULL ? -1 : color_of(color);
-    p->fg = color_of(pattern_color);
+    p->bg = color == NULL ? -1 : sw_color_of(color);
+    p->fg = sw_color_of(pattern_color);
     p->pattern = pattern == NULL ? -1 : strcmp(pattern, "dots") == 0 ? 1
                  : strcmp(pattern, "checker") == 0 ? 2 : 0;
     if (p->fg < 0 && p->pattern > 0)

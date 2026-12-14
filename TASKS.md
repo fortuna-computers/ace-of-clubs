@@ -92,6 +92,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | &nbsp;&nbsp;&nbsp;11.11a Smoke: vendor minimp3 `sdk/mp3/`, `mp3smoke` measures µs/frame and stack on the board, `tone.mp3`; stop and report. Plan [`mp3-smoke.md`](.claude/plans/mp3-smoke.md). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.11b MP3 reader `<mp3.h>` (Xing length/TOC seek, tags skipped), host tests with ffmpeg-made fixtures, `doc/developer/mp3.md`. Plan [`mp3-lib.md`](.claude/plans/mp3-lib.md); needs 11.11a, 11.10a. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.11c `<audiofile.h>` (sniffs WAV/MP3); `play` and `player` switch to it, Files opens `.mp3`, `audio.t`. Plan [`audiofile.md`](.claude/plans/audiofile.md); needs 11.11b, 11.10. | ✅ | M | Sonnet |
+| 11.12 MOD playback: ProTracker `.mod` files (4 channels, patterns, samples, effects) in `play` and `player`, via its own reader like `<wav.h>` and `<mp3.h>`; needs 11.11c. Plan with `/planning` first. | | M | Sonnet |
 
 ### 12. Project webpage
 

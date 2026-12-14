@@ -1,5 +1,5 @@
 // sh, the userland shell: the pure parts (parser, word expansion, prompt),
-// which build for the host too (programs/sh/test). sh.c runs what they produce.
+// which build for the host too (programs/sh/sh/test). sh.c runs what they produce.
 //
 // A line goes through three steps, like xv6's sh: the parser splits it into
 // a list of pipelines of commands, keeping each word raw (quotes and $

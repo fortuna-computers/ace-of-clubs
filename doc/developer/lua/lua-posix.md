@@ -132,7 +132,7 @@ Sets the modification time to `mtime` (seconds since 1970), or to now.
 ### `posix.spawnp(argv [, opts])` → pid
 Starts a program as a new process, running beside this one. `argv` is a list
 of strings: `argv[1]` is the program, the rest its arguments (at most 63
-strings). `spawn` needs a path (`"/sys/ls"`); `spawnp` also searches `PATH`
+strings). `spawn` needs a path (`"/sys/sh/ls"`); `spawnp` also searches `PATH`
 for a bare name (`"ls"`). The child gets this process's environment and
 current directory.
 

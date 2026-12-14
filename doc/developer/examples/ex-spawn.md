@@ -1,7 +1,7 @@
 # Example: run a program and wait for it
 
 Start `ls /sys` as a new process and wait for it to end. There is no `fork`:
-`posix_spawnp` starts a program by name (searching `PATH`, and `/sys` when it is
+`posix_spawnp` starts a program by name (searching `PATH`, and `/sys/sh:/sys/wm` when it is
 not set). The child shares the terminal. See [spawn.h](../posix/spawn.md).
 
 ## Example

@@ -1,5 +1,5 @@
 -- uilua.lua: the Lua binding of the widget library (tasks 9.2.14a, 9.2.16) against the real
--- window manager: it starts /sys/wm itself. Needs the graphics card.
+-- window manager: it starts /sys/wm/wm itself. Needs the graphics card.
 -- Run: lua /sys/tests/uilua.lua      Prints failures and a summary.
 local passed, failed = 0, 0
 local function check(ok, what)
@@ -9,7 +9,7 @@ end
 
 local posix = require "posix"
 local log = posix.open("uilua.log", "w")
-local wm = posix.spawn({ "/sys/wm" }, { stdout = log, stderr = log })
+local wm = posix.spawn({ "/sys/wm/wm" }, { stdout = log, stderr = log })
 check(wm ~= nil, "start the window manager")
 
 local ok, ui = pcall(require, "ui")

@@ -15,12 +15,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 ## Track A: software
 
-### 1. Housekeeping
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. Plan `rom-layout.md`; after 12.3b. | ✅ | M | Sonnet |
-
 ### 3. Shell → needs 2
 
 | Task | Planned | Effort | Model |
@@ -154,6 +148,7 @@ Finished roadmap tasks, under their section headings. Numbers stay as they were.
 - [x] 1.3 Review `.claude/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).
 - [x] 1.4 kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).
 - [x] 1.8 Incremental, parallel host tests: `make test`'s rules moved to `test/host.mk` (one block per test, shared `libui.a`/`libvterm.a`/`libz.a`/`liblua.a`, header deps, `-j`, a stamp per test so only what changed reruns; `make test-all`, `J=<n>`). Cold run 50 s (was 100-185 s), no change 0.3 s, one ui source touched 2 s.
+- [x] 1.7 Program folders: the shell programs in `/sys/sh`, the window programs in `/sys/wm`, both on the PATH (`/sys/sh:/sys/wm`); sources in `programs/sh/<prog>/` and `programs/wm/<prog>/`.
 
 ### 2. Process environment
 What the shell (3) needs from the kernel.

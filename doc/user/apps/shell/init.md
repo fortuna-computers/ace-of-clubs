@@ -8,7 +8,7 @@ The first program (process 1).
 
 ## Description
 
-`init` sets the environment (`PATH=/sys`, `HOME=/sd/home`), starts `sh` on the
+`init` sets the environment (`PATH=/sys/sh:/sys/wm`, `HOME=/sd/home`), starts `sh` on the
 serial terminal, and starts it again each time it ends (after a 5-second pause
 when it ended within 2 seconds, so a broken shell does not spin). When
 `init.session` is `wm` (the default) it also starts the window manager, `wm -s`,

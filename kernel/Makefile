@@ -140,7 +140,7 @@ test-all:
 
 # The SDK's two build recipes (sdk/ace-program.cmake, sdk/ace.mk) must make
 # the same program and module: build sdk/example with each and compare the
-# bytes. The SDK's Lua headers must be Lua's own (programs/lua/).
+# bytes. The SDK's Lua headers must be Lua's own (programs/sh/lua/).
 SDK_TEST = $(abspath $(HOST_BUILD))/sdk
 # Board tests (test/board/README.md): drives sh over UART0 from this machine.
 board-test:
@@ -160,7 +160,7 @@ test-sdk:
 	cmake --build $(SDK_TEST)/cmake >/dev/null && \
 	cmp $(SDK_TEST)/make/hello $(SDK_TEST)/cmake/hello && \
 	cmp $(SDK_TEST)/make/hellomod.so $(SDK_TEST)/cmake/hellomod.so && \
-	for h in lua.h luaconf.h lauxlib.h lualib.h; do cmp ../programs/lua/$$h ../sdk/lua/$$h || exit 1; done && \
+	for h in lua.h luaconf.h lauxlib.h lualib.h; do cmp ../programs/sh/lua/$$h ../sdk/lua/$$h || exit 1; done && \
 	echo "test-sdk: sdk/example built with make and with CMake: identical; Lua headers match"
 
 # Compilation database for clangd. The firmware's entries come from the one

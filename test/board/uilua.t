@@ -1,5 +1,5 @@
 # The Lua binding of the widget library (task 9.2.14a): /sys/tests/uilua.lua starts
-# /sys/wm itself and checks `require 'ui'` on the board (the module, the library
+# /sys/wm/wm itself and checks `require 'ui'` on the board (the module, the library
 # and the symbol check), one widget of each kind, a menu bar, a popup menu,
 # timers, the clipboard, a dialog ended by a timer, fd watches (9.2.16: a
 # LuaSocket loopback connection through the dirty re-fire, a posix pipe) and

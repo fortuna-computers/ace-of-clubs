@@ -20,9 +20,9 @@
 #include "ui.h"
 #include "ui_md.h"
 
-#define MDV_EDITOR "/sys/notepad"   // the one place to switch to the IDE
-#define MDV_SELF "/sys/mdview"
-#define MDV_HELP "/sys/help"
+#define MDV_EDITOR "/sys/wm/notepad"   // the one place to switch to the IDE
+#define MDV_SELF "/sys/wm/mdview"
+#define MDV_HELP "/sys/wm/help"
 #define MDV_HELP_PAGE "user/apps/gui/mdview.md"
 #define WIN_W 480
 #define WIN_H 320

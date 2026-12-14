@@ -1,5 +1,5 @@
 // The window manager's messages: packing and unpacking (wm_proto.h).
-// Plain C, host-tested (programs/wm/test/test_wm_proto.c).
+// Plain C, host-tested (programs/wm/wm/test/test_wm_proto.c).
 #include "wm_proto.h"
 
 #include <string.h>

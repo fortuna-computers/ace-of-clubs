@@ -17,13 +17,13 @@ $ term
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
+$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
 true
 
 # --- a command that ends: the window closes, its status is term's
 $ term -g 10x40 /sys/tests/hello; echo $?
 0
-$ term -g 5x20 /sys/sh -c 'exit 7'; echo $?
+$ term -g 5x20 /sys/sh/sh -c 'exit 7'; echo $?
 7
 $ term /sys/nosuch; echo $?
 ~ term: can't run /sys/nosuch: .*
@@ -32,7 +32,7 @@ $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the window stays while the command runs; term going away hangs the pty up
-$ lua -e 'P = require("posix") A = require("ace") t = P.spawn({"/sys/term", "-g", "5x20", "/sys/tests/count", "60"}) P.sleep(3) function counting() n = 0 for _, p in ipairs(A.ps()) do if p.name == "count" and p.state == "running" then n = n + 1 end end return n end print("before", counting()) P.kill(t, 15) P.wait(t) P.sleep(1) print("after", counting())'
+$ lua -e 'P = require("posix") A = require("ace") t = P.spawn({"/sys/wm/term", "-g", "5x20", "/sys/tests/count", "60"}) P.sleep(3) function counting() n = 0 for _, p in ipairs(A.ps()) do if p.name == "count" and p.state == "running" then n = n + 1 end end return n end print("before", counting()) P.kill(t, 15) P.wait(t) P.sleep(1) print("after", counting())'
 before	1
 after	0
 $ wm list

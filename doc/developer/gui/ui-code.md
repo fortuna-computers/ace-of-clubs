@@ -256,7 +256,7 @@ int  ui_code_vi_status(ui_widget *w, ui_code_vi_info *s);
   modes highlight the selection, the cursor's character included.
 - Mouse: outside insert mode a click puts the cursor on a character, a drag or a
   double-click selects (visual mode).
-- Search patterns are extended regular expressions as in `/sys/vi` (neatvi's
+- Search patterns are extended regular expressions as in `/sys/sh/vi` (neatvi's
   engine): `+ ? | ( ) {}` need no backslash, `[...]`, `^ $`, `\<` `\>` (word
   start and end; there is no `\w`), UTF-8 aware. A match stays within one line, an
   empty line never matches, search is case-sensitive, and a bad pattern shows

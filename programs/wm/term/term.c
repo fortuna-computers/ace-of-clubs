@@ -41,7 +41,7 @@ extern char **environ;
 #define MAX_CELLS 500           // as the widget
 #define READ_MAX 4096
 #define HANGUP_WAIT_MS 2000     // after the window closed: the command's time to end
-#define SELF "/sys/term"
+#define SELF "/sys/wm/term"
 #define MAX_SIBLINGS 16
 
 enum { MENU_NEW = 1, MENU_CLOSE, MENU_COPY, MENU_PASTE, MENU_SELECT_ALL, MENU_CLEAR_SCROLLBACK, MENU_SETTINGS };
@@ -379,7 +379,7 @@ int main(int argc, char **argv)
     }
     char *default_cmd[] = { "sh", NULL };
     char **cmd = default_cmd;
-    const char *path = "/sys/sh";
+    const char *path = "/sys/sh/sh";
     if (first < argc) {
         cmd = &argv[first];
         path = cmd[0];   // no search: the command is a path

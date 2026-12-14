@@ -2,7 +2,7 @@
 
 `/sys/lualib/ui.so` is the [widget library](../gui/ui.md) for Lua: windows, the
 built-in widgets, events, timers, fd watches, menus, dialogs and the clipboard.
-It needs the window manager (`/sys/wm`) to be running.
+It needs the window manager (`/sys/wm/wm`) to be running.
 
 ```lua fragment
 local ui = require "ui"

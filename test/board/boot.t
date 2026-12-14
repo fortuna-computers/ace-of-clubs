@@ -4,7 +4,7 @@ $ echo hello
 hello
 
 $ echo $PATH $HOME
-/sys /sd/home
+/sys/sh:/sys/wm /sd/home
 
 $ /sys/tests/hello
 Hello, world!
@@ -26,17 +26,27 @@ $ ls /sys/tests/hello /sys/tests/hello.txt
 /sys/tests/hello.txt
 
 $ ls /sys | grep -c .
-~ [4-9][0-9]
+8
 
-$ ls /sys/init /sys/sh /sys/lua /sys/vi
+$ ls /sys | grep -x -e README -e doc -e etc -e init -e lualib -e sh -e tests -e wm | grep -c .
+8
+
+$ which wm
+/sys/wm/wm
+
+$ test -e /sys/ls; echo $?
+1
+
+$ ls /sys/init /sys/sh/sh /sys/sh/lua /sys/sh/vi
 /sys/init
-/sys/lua
-/sys/sh
-/sys/vi
+/sys/sh/lua
+/sys/sh/sh
+/sys/sh/vi
 
 $ ls /sys/doc
 README.md
 developer
+game
 internals
 user
 
@@ -49,10 +59,10 @@ calc.md
 files.md
 
 $ which ls sh lua vi
-/sys/ls
-/sys/sh
-/sys/lua
-/sys/vi
+/sys/sh/ls
+/sys/sh/sh
+/sys/sh/lua
+/sys/sh/vi
 
 $ pwd
 /sd/tmp/bt

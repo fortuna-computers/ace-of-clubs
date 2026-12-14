@@ -1,4 +1,4 @@
-// gzip and gunzip (task 3.15a): one source, built twice (programs/gunzip/gunzip.c
+// gzip and gunzip (task 3.15a): one source, built twice (programs/sh/gunzip/gunzip.c
 // defines GZ_DECOMPRESS and includes this file). Built on zlib's gz* calls over
 // file descriptors (sdk/zlib/).
 //

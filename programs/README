@@ -1,13 +1,21 @@
 This is /sys, the Ace of Clubs ROM disk.
 
 Its files are built into the firmware: they are read-only, and the only way
-to change them is to rebuild and flash the firmware. The only directory is
-/sys/tests, fixed in the build (rom_subdirs in kernel/main/rom.cmake).
+to change them is to rebuild and flash the firmware. The directories are fixed
+in the build (rom_subdirs in kernel/main/rom.cmake).
 
-init (process 1, started at boot), sh (the shell init runs), lua (the
-Lua 5.5 interpreter), mq (message queues: mq recv, mq send), i2c (the I2C bus: i2c scan, read, write), wifi, ping, nc, host, telnet, fetch, gopher (network tools), reboot and halt (shut the system down cleanly), wm (the window manager) and the Unix tools (ls, cat, grep, sed, find... from
-sbase) live here. From sh, type a program's name from any
-directory (PATH is /sys).
+/sys/sh holds the text programs: sh (the shell init runs), lua (the Lua 5.5
+interpreter), vi, mq (message queues), i2c (the I2C bus), wifi, ping, nc, host,
+telnet, fetch, gopher (network tools), reboot and halt (shut the system down
+cleanly), gzip, gunzip, screenshot, and the Unix tools (ls, cat, grep, sed,
+find... from sbase).
+
+/sys/wm holds the programs that open a window: wm (the window manager), term,
+files, settings, help, mdview, pixed, calc, wificonf.
+
+/sys/init (process 1, started at boot) stays at the top. From sh, type a
+program's name from any directory: PATH is /sys/sh:/sys/wm.
 
 /sys/tests holds the demo and test programs: hello, count, upper, leak (memory
 and files the system must take back), fdtest, pipetest, and hello.txt.
+/sys/lualib holds Lua's built-in modules and /sys/etc the built-in settings.

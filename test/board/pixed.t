@@ -18,17 +18,17 @@ $ echo hi > /sd/bad.fvb
 $ rm -f /sd/px.fvb
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
+$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
 true
 
 # --- a new image
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/pixed"}) P.sleep(2) P.wait(P.spawn({"/sys/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/pixed"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "Untitled - Pixel Editor"
 ...
 
 # --- a file that does not exist yet
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/pixed","/sd/px.fvb"}) P.sleep(2) P.wait(P.spawn({"/sys/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/pixed","/sd/px.fvb"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "px.fvb - Pixel Editor"
 ...

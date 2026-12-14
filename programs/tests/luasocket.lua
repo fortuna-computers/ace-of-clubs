@@ -219,7 +219,7 @@ check(qp:find("=E9", 1, true) and mime.unqp(qp) == "caf\233 =", "quoted-printabl
 -- socket.http against a second lua ---------------------------------------------
 local posix = require "posix"
 local sport = 5090
-local pid = assert(posix.spawn({ "/sys/lua", "/sys/tests/luasocket.lua", "server", tostring(sport) }))
+local pid = assert(posix.spawn({ "/sys/sh/lua", "/sys/tests/luasocket.lua", "server", tostring(sport) }))
 local http = require "socket.http"
 socket.sleep(1)
 local body, code, headers = http.request("http://127.0.0.1:" .. sport .. "/")

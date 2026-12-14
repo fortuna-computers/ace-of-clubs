@@ -1,4 +1,4 @@
-# Window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3, 9.2.9, 9.2.12a, 9.2.13): wmtest starts /sys/wm itself (its
+# Window manager (tasks 9.0.3, 9.1.1, 9.1.2, 9.1.3, 9.2.9, 9.2.12a, 9.2.13): wmtest starts /sys/wm/wm itself (its
 # log in a file, since sh has no 2>) and checks connecting, windows, drawing
 # batches, ownership, slots, uploads, cleanup after a killed, half-done or
 # hung client, `wm list`, popups, menus (MENU_SET and its refusals), popup
@@ -30,7 +30,7 @@ $ /sys/tests/winsize
 $ ls /mq
 
 # --- wm -s runs (its log lines come first), answers wm list, ends on kill
-$ lua -e 'P = require("posix") w = P.spawn({"/sys/wm", "-s"}) P.sleep(3) l = P.spawn({"/sys/wm", "list"}) print("list", select(2, P.wait(l))) P.kill(w, 9) print("wm", select(2, P.wait(w)))'
+$ lua -e 'P = require("posix") w = P.spawn({"/sys/wm/wm", "-s"}) P.sleep(3) l = P.spawn({"/sys/wm/wm", "list"}) print("list", select(2, P.wait(l))) P.kill(w, 9) print("wm", select(2, P.wait(w)))'
 ...
 ~ client \d+ \(this wm list\): 0 windows.*
 ...
@@ -41,7 +41,7 @@ $ ls /mq
 # --- the clipboard (task 9.2.13): `wm clip` against a WM whose log goes to a
 # file; set from words and stdin, clear, a 64 KB round trip, 64 KB + 1 and
 # invalid UTF-8 refused (the clipboard kept), `uitest clip` (ui_clip_*)
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
+$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
 true
 $ wm clip | wc -c
 ~ \s*0

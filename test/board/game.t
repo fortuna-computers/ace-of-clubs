@@ -1,4 +1,4 @@
-# Game library (task 9.17a): gametest starts /sys/wm itself (its log in a
+# Game library (task 9.17a): gametest starts /sys/wm/wm itself (its log in a
 # file) and checks, against the real WM: game_open (ENOENT with no WM, then
 # a fixed 320x240 window titled as asked, EISCONN twice), a frame with every
 # draw call accepted (no error event), image upload, size and free (the

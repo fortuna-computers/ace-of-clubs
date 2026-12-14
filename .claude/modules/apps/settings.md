@@ -1,6 +1,6 @@
-# Settings app (`/sys/settings`, task 9.4f)
+# Settings app (`/sys/wm/settings`, task 9.4f)
 
-The system's settings in one window: a list of pages on the left, the selected page on the right, Apply / Revert / Restore defaults under it. C on `sdk/ui`. In the Start menu (`Settings = /sys/settings`, after Terminal). Decisions are DECISIONS "Settings app (9.4f)" (Andre, 2026-12-08).
+The system's settings in one window: a list of pages on the left, the selected page on the right, Apply / Revert / Restore defaults under it. C on `sdk/ui`. In the Start menu (`Settings = /sys/wm/settings`, after Terminal). Decisions are DECISIONS "Settings app (9.4f)" (Andre, 2026-12-08).
 
 ## Code map
 

@@ -1,7 +1,7 @@
 // The terminal widget (task 9.3a): libvterm in a widget. The program feeds it
 // what a terminal receives (ui_term_write) and sends on what it asks to
 // transmit (UI_TERM_INPUT): the keys typed, and replies such as the cursor
-// position report. The widget knows nothing of ptys: programs/term/ glues it
+// position report. The widget knows nothing of ptys: programs/wm/term/ glues it
 // to one; an IDE console or an SSH window can use it the same way.
 //
 // Compiled apart from the ui_*.c files (ACE_UI_TERM in the SDK's recipes:

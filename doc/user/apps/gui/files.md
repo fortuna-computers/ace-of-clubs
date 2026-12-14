@@ -31,13 +31,13 @@ Enter or a double-click opens the selected entry:
 
 - a folder: the list shows it and the tree follows;
 - a file: a program opens it, chosen by a built-in table:
-  - an ELF program runs in a terminal window (`/sys/term`);
+  - an ELF program runs in a terminal window (`/sys/wm/term`);
   - a file with the extension `.txt`, `.c`, `.h`, `.lua`, `.conf`, `.ini`,
-    `.menu`, `.sh` or `.shrc` opens in `/sys/notepad`;
-  - a file with the extension `.md` opens in the Markdown viewer (`/sys/mdview`);
-  - a file with the extension `.fvb` or `.fvb.gz` opens in the pixel editor (`/sys/pixed`);
+    `.menu`, `.sh` or `.shrc` opens in `/sys/wm/notepad`;
+  - a file with the extension `.md` opens in the Markdown viewer (`/sys/wm/mdview`);
+  - a file with the extension `.fvb` or `.fvb.gz` opens in the pixel editor (`/sys/wm/pixed`);
   - any other file opens in the text editor unless its first 512 bytes hold a
-    zero byte, then in the hex editor (`/sys/hexedit`).
+    zero byte, then in the hex editor (`/sys/wm/hexedit`).
 
 If that program does not exist the window says so (for now Notepad and the hex
 editor are not built). With several files selected, **Open** opens each one.

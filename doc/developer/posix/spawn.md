@@ -13,7 +13,7 @@ Starting programs. There is no `fork` or `exec`: a program starts another with `
 - `posix_spawn_file_actions_adddup2` can only map onto descriptors 0, 1 and 2 (the child's standard input, output and error). Pipes, files and sockets all work as sources.
 - `envp` must be `NULL` or `environ`: the child gets the parent's environment. `posix_spawn_file_actions_addclose` on a descriptor above 2 does nothing. Anything else is `ENOTSUP`.
 - `POSIX_SPAWN_SETPGROUP` is the only attribute flag; with `posix_spawnattr_setpgroup(&attr, 0)` the child starts a new process group, which is how a shell makes a job.
-- `posix_spawnp` searches `PATH`; with no `PATH` set it searches `/sys`. An empty `PATH` entry is the current directory.
+- `posix_spawnp` searches `PATH`; with no `PATH` set it searches `/sys/sh:/sys/wm`. An empty `PATH` entry is the current directory.
 - `waitpid(pid, &status, options)`: `pid` is a process id, or -1 for any child. Groups (`pid` 0 or below -1) fail with `EINVAL`, and `WNOHANG` is the only option. Every end reports as a normal exit (`WIFEXITED`) with code 128 + signal for a stopped process.
 
 ## Example

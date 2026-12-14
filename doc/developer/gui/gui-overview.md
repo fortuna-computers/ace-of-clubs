@@ -1,7 +1,7 @@
 # GUI development overview
 
 Programs with windows do not open the graphics card. They are **clients of the
-window manager** (`/sys/wm`), which owns the card in GUI mode, draws the menu
+window manager** (`/sys/wm/wm`), which owns the card in GUI mode, draws the menu
 bar and the windows' frames, and gives each program the events of its own
 windows.
 

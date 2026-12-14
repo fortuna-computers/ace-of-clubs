@@ -1,6 +1,6 @@
 // sh's aliases: a table of NAME -> text, and the expansion of a line's
 // command names before it is parsed. Pure C, built for the host too
-// (programs/sh/test/test_alias.c).
+// (programs/sh/sh/test/test_alias.c).
 //
 // Expansion is textual, as in POSIX shells: the first word of each command
 // (at the start of the line and after |, ; and &) that is an alias is

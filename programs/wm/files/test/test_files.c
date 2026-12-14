@@ -155,7 +155,7 @@ static void test_open(void)
     const unsigned char txt[] = "hello";
     CHECK(fo_open_with("a.txt", txt, 5) == FO_NOTEPAD);
     CHECK(fo_open_with("README.MD", txt, 5) == FO_MDVIEW && fo_open_with("a.md", bin, 4) == FO_MDVIEW);
-    CHECK(!strcmp(fo_opener_path(FO_MDVIEW), "/sys/mdview"));
+    CHECK(!strcmp(fo_opener_path(FO_MDVIEW), "/sys/wm/mdview"));
     CHECK(fo_open_with("x.lua", bin, 4) == FO_NOTEPAD);   // extension beats content
     CHECK(fo_open_with("main.c", txt, 5) == FO_NOTEPAD && fo_open_with("a.h", txt, 5) == FO_NOTEPAD);
     CHECK(fo_open_with("a.conf", txt, 5) == FO_NOTEPAD && fo_open_with("a.ini", txt, 5) == FO_NOTEPAD);
@@ -166,12 +166,12 @@ static void test_open(void)
     CHECK(fo_open_with("data.bin", bin, 4) == FO_HEXEDIT);
     CHECK(fo_open_with("a.fvb", bin, 4) == FO_PIXED && fo_open_with("A.FVB", txt, 5) == FO_PIXED);
     CHECK(fo_open_with("cat.fvb.gz", bin, 4) == FO_PIXED && fo_open_with("x.gz", bin, 4) == FO_HEXEDIT);
-    CHECK(strcmp(fo_opener_path(FO_PIXED), "/sys/pixed") == 0);
+    CHECK(strcmp(fo_opener_path(FO_PIXED), "/sys/wm/pixed") == 0);
     CHECK(fo_open_with("empty", NULL, 0) == FO_NOTEPAD);
     CHECK(fo_open_with("notes", txt, 5) == FO_NOTEPAD);
-    CHECK(!strcmp(fo_opener_path(FO_NOTEPAD), "/sys/notepad"));
-    CHECK(!strcmp(fo_opener_path(FO_TERM), "/sys/term"));
-    CHECK(!strcmp(fo_opener_path(FO_HEXEDIT), "/sys/hexedit"));
+    CHECK(!strcmp(fo_opener_path(FO_NOTEPAD), "/sys/wm/notepad"));
+    CHECK(!strcmp(fo_opener_path(FO_TERM), "/sys/wm/term"));
+    CHECK(!strcmp(fo_opener_path(FO_HEXEDIT), "/sys/wm/hexedit"));
 }
 
 static void test_new_args(void)

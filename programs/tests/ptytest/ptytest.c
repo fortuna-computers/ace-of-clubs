@@ -511,7 +511,7 @@ static void test_sh(void)
     int m, s;
     CHECK(openpty(&m, &s, NULL, NULL, NULL) == 0);
     char *argv[] = { "sh", NULL };
-    int pid = spawn_on(s, "/sys/sh", argv, true);
+    int pid = spawn_on(s, "/sys/sh/sh", argv, true);
     CHECK(pid > 0);
     close(s);
     int err;

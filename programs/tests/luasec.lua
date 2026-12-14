@@ -135,7 +135,7 @@ conn:close(); peer:close(); silent:close()
 -- plain-text server: the handshake fails with a message -------------------------------
 local posix = require "posix"
 local pport = 5092
-local pid = assert(posix.spawn({ "/sys/lua", "/sys/tests/luasec.lua", "server", tostring(pport) }))
+local pid = assert(posix.spawn({ "/sys/sh/lua", "/sys/tests/luasec.lua", "server", tostring(pport) }))
 socket.sleep(1)
 local s2 = assert(socket.connect("127.0.0.1", pport))
 local c2 = assert(ssl.wrap(s2, { mode = "client", protocol = "any", verify = "none" }))

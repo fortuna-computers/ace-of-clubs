@@ -4,7 +4,7 @@ Built-in SDK library, tasks 9.2.1-9.2.13 (later tasks add to the map when they l
 
 - A retained-mode toolkit: the program builds its widgets once, the library keeps the tree, repaints what changed and routes the card's mouse and keyboard events.
 - A static library compiled into each program (`ACE_UI` in `sdk/ace.mk`, `sdk/ace-program.cmake`, `kernel/main/rom.cmake`), like `sdk/wm`. Not a shared `.so`, not in the kernel ABI.
-- Needs the graphics card in GUI mode and the window manager (`/sys/wm`).
+- Needs the graphics card in GUI mode and the window manager (`/sys/wm/wm`).
 - Keep the Code map below current when a task adds or splits files (DEVELOP adds its files to the map; DOCUMENTATION owns the rest of this file).
 
 ## Code map
@@ -97,7 +97,7 @@ What a widget task touches, so plans and developers don't have to search the bui
 ## Tests
 
 - Host (`make test`): `sdk/ui/test/`: `test_ui.c` (core), `test_ui_widgets.c` (text, label, button, check, radio), `test_ui_field.c`, `test_ui_rows.c` (layout and append), `test_ui_area.c`, `test_ui_scroll.c`, `test_ui_list.c`, `test_ui_drag.c`, `test_ui_dropdown.c`, `test_ui_context.c`, `test_ui_tree_store.c` (the tree's node store), `test_ui_tree.c` (the tree widget), over `fake_backend.c/h` (a fake WM that logs calls and lets tests inject events). The Makefile builds the ui tests in a loop over an explicit list of test names, linking the glob of `ui_*.c`.
-- Board: `test/board/ui.t` runs `/sys/tests/uitest`, which starts `/sys/wm` itself and checks the library against the real WM and card (what a fake can't). See COVERAGE.md.
+- Board: `test/board/ui.t` runs `/sys/tests/uitest`, which starts `/sys/wm/wm` itself and checks the library against the real WM and card (what a fake can't). See COVERAGE.md.
 - `uidemo` (`programs/tests/uidemo/`, also in the Start menu under Demos): windows for checks by hand: counters and clipping, Buttons, Choices, Fields, Scrollbars, Lists, Drop-downs, Context menus.
 
 ## Decisions

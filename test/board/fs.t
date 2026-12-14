@@ -56,7 +56,7 @@ $ seq 1 5 > s; seq 6 7 >> s; wc -l < s; echo x > s; cat s
 x
 $ printf '' > zero; wc -c zero
 ~ \s*0 zero
-$ cat /sys/lua > bin; cmp /sys/lua bin; echo $?
+$ cat /sys/sh/lua > bin; cmp /sys/sh/lua bin; echo $?
 0
 
 # --- rename and remove rules

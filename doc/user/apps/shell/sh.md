@@ -16,7 +16,7 @@ shell, written for Ace of Clubs, with a line editor.
 
 **Commands.** A command is a program name and arguments. A name with a `/` is a
 path. Otherwise `sh` looks in the current directory first, then in each
-directory of `PATH` (default `/sys`). Exit codes: 127 not found, 126 found but
+directory of `PATH` (default `/sys/sh:/sys/wm`). Exit codes: 127 not found, 126 found but
 not runnable, 2 a syntax error.
 
 | Syntax | Meaning |

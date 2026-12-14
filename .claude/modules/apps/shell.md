@@ -37,7 +37,7 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
 
 ## Open questions
 
-- [x] Default PATH: `/sys`, set by sh when missing; variables live in each process's environment (DECISIONS 2026-12-05).
+- [x] Default PATH: `/sys/sh:/sys/wm`, set by sh when missing; variables live in each process's environment (DECISIONS 2026-12-05).
 - [x] Name of the full shell: `sh`.
 - [x] Line editing with history, Tab completion, Ctrl-L (2026-12-05; `sh_edit.c`, `sh_complete.c`, DECISIONS). Open: lines wider than the screen, `~` and `$VAR` completion, Ctrl-R search.
 - [ ] `NAME=value cmd` (for one command only) and unexported shell variables: not supported.

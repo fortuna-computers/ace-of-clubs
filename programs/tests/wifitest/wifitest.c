@@ -2,7 +2,7 @@
 // status, bad arguments, scan, and an off/on round trip with the
 // wifi.enabled setting. Leaves Wi-Fi on or off as it found it. Prints one
 // line per failed check and a summary.
-// Trying a real network is the `wifi` command's job (programs/wifi/).
+// Trying a real network is the `wifi` command's job (programs/sh/wifi/).
 #include <errno.h>
 #include <stdbool.h>
 #include <stdio.h>

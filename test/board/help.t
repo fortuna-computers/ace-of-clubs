@@ -15,15 +15,15 @@ $ help
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
+$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
 true
 
 # --- Contents, a page by name
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/help"}) P.sleep(2) P.wait(P.spawn({"/sys/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/help"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "Help - Contents"
 ...
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/help", "user/apps/gui/term.md"}) P.sleep(2) P.wait(P.spawn({"/sys/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/help", "user/apps/gui/term.md"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "Help - term"
 ...

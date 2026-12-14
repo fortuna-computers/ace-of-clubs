@@ -70,7 +70,7 @@ the first prompt: a good place for aliases and variables.
 
 ```sh
 alias ll='ls -l'
-PATH=/sys:/sd/bin
+PATH=/sys/sh:/sys/wm:/sd/bin
 ```
 
 A failing line is reported as `sh: FILE:LINE: ...` and the next one runs; the
@@ -85,7 +85,7 @@ named as a built-in one adds to it.
 
 ```
 # Label = command line
-Terminal = /sys/term
+Terminal = /sys/wm/term
 
 [Demos]
 Widgets demo = /sys/tests/uidemo

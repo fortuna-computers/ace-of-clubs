@@ -1,6 +1,6 @@
-# Help (`/sys/help`, task 9.12)
+# Help (`/sys/wm/help`, task 9.12)
 
-Browses the user documentation (`doc/`, copied to `/sys/doc/` in the firmware) in a window: a tree on the left built from `/sys/doc/README.md`'s nested list of links, the page on the right in the Markdown view widget (`sdk/ui/ui_md.h`, 9.2.18). Read-only. C on `sdk/ui`. In the Start menu (`Help = /sys/help`). Built in three tasks: 9.12a docs in the ROM, 9.12b the tree parser (pure, host-tested), 9.12c the program. What it does for users: `doc/user/apps/gui/help.md` (written by 9.12c).
+Browses the user documentation (`doc/`, copied to `/sys/doc/` in the firmware) in a window: a tree on the left built from `/sys/doc/README.md`'s nested list of links, the page on the right in the Markdown view widget (`sdk/ui/ui_md.h`, 9.2.18). Read-only. C on `sdk/ui`. In the Start menu (`Help = /sys/wm/help`). Built in three tasks: 9.12a docs in the ROM, 9.12b the tree parser (pure, host-tested), 9.12c the program. What it does for users: `doc/user/apps/gui/help.md` (written by 9.12c).
 
 ## Code map
 

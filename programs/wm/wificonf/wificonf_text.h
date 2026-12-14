@@ -1,5 +1,5 @@
 // The Wi-Fi config app's texts (task 9.4a): plain C with no ui calls, so
-// they are host-tested (programs/wificonf/test/test_wificonf.c).
+// they are host-tested (programs/wm/wificonf/test/test_wificonf.c).
 #pragma once
 
 #include <stddef.h>

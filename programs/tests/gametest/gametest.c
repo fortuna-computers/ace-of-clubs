@@ -1,7 +1,7 @@
 // gametest: checks the game library (sdk/game, task 9.17a) against the real
 // window manager: what the host tests (sdk/game/test/) can't, since they use
 // a fake backend. Needs the graphics card, and no WM running: it starts
-// /sys/wm itself, with its log in gametest.log, and kills it at the end.
+// /sys/wm/wm itself, with its log in gametest.log, and kills it at the end.
 // Prints one line per failed check, the fps the window reached, and a summary.
 #include <errno.h>
 #include <fcntl.h>
@@ -131,7 +131,7 @@ static void test_start(void)
     int log = open(LOG, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     CHECK(log >= 0);
     char *argv[] = { "wm", NULL };
-    wm_pid = spawn("/sys/wm", argv, log);
+    wm_pid = spawn("/sys/wm/wm", argv, log);
     close(log);
     CHECK(wm_pid > 0);
     long end = now_ms() + 5000;

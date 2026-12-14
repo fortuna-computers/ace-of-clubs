@@ -1,5 +1,5 @@
 // The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9, 9.2.12, 9.2.13, 12.3b): the messages GUI programs
-// (clients) and the window manager (programs/wm) exchange over POSIX
+// (clients) and the window manager (programs/wm/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
 //

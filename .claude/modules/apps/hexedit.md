@@ -1,6 +1,6 @@
-# Hex editor (`/sys/hexedit`, task 9.16)
+# Hex editor (`/sys/wm/hexedit`, task 9.16)
 
-A GUI hex editor: one hex view (offset | 16 bytes | ASCII), File / Edit / View / Help menus, a status bar. C on `sdk/ui`. The file manager (9.9) opens binary files with it (`/sys/hexedit PATH`, `modules/apps/files.md`); no Start menu entry. Built in three tasks: 9.16a1 the library widget `ui_hex`, view part (`plans/hex-view.md`), 9.16a2 its editing (`plans/hex-edit.md`), 9.16b the program (`plans/hexedit-app.md`). What it does for users: `doc/user/apps/gui/hexedit.md` (written by 9.16b); the widget's API: `doc/` page of `ui.h` (written by 9.16a1/a2).
+A GUI hex editor: one hex view (offset | 16 bytes | ASCII), File / Edit / View / Help menus, a status bar. C on `sdk/ui`. The file manager (9.9) opens binary files with it (`/sys/wm/hexedit PATH`, `modules/apps/files.md`); no Start menu entry. Built in three tasks: 9.16a1 the library widget `ui_hex`, view part (`plans/hex-view.md`), 9.16a2 its editing (`plans/hex-edit.md`), 9.16b the program (`plans/hexedit-app.md`). What it does for users: `doc/user/apps/gui/hexedit.md` (written by 9.16b); the widget's API: `doc/` page of `ui.h` (written by 9.16a1/a2).
 
 ## Code map
 

@@ -1,4 +1,4 @@
-# Calculator (`/sys/calc`, task 9.4c)
+# Calculator (`/sys/wm/calc`, task 9.4c)
 
 One program, two modes, Standard (pocket calculator over `double`) and Programmer (64-bit integer, width, sign, base, whole expressions), switched from the window's View menu; Start menu: Accessories > Calculator. What it does for the user: `doc/user/apps/gui/calc.md`. The logic is two pure C engines, host-tested; `calc.c` only maps buttons and keys to key codes and shows the engines' text.
 

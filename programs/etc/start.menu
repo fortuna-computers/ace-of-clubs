@@ -14,16 +14,16 @@
 # Entries before any [...] are at the top of the Start menu. A label is up
 # to 40 bytes. Programs started here write to the window manager's log.
 
-Terminal = /sys/term
-Settings = /sys/settings
-Help = /sys/help
-File Manager = /sys/files
+Terminal = /sys/wm/term
+Settings = /sys/wm/settings
+Help = /sys/wm/help
+File Manager = /sys/wm/files
 
 [Accessories]
-Calculator = /sys/calc
-Pixel Editor = /sys/pixed
+Calculator = /sys/wm/calc
+Pixel Editor = /sys/wm/pixed
 
 [Demos]
 WM demo = /sys/tests/wmdemo
 Widgets demo = /sys/tests/uidemo
-Lua widgets demo = /sys/lua /sys/tests/uidemo.lua
+Lua widgets demo = /sys/sh/lua /sys/tests/uidemo.lua

@@ -1,6 +1,6 @@
-# Notepad (`/sys/notepad`, task 9.4d)
+# Notepad (`/sys/wm/notepad`, task 9.4d)
 
-A plain-text editor after Windows' `notepad.exe`: one text area, File / Edit / Format / View / Help menus, a status bar. C on `sdk/ui`. In the Start menu (`Notepad = /sys/notepad`). Built in four tasks: 9.4d1 undo and text area additions (library), 9.4d2 find dialog (library), 9.4d3 program core, 9.4d4 find, replace, go to, font and remembered settings. What it does for users: `doc/user/apps/gui/notepad.md` (written by 9.4d3).
+A plain-text editor after Windows' `notepad.exe`: one text area, File / Edit / Format / View / Help menus, a status bar. C on `sdk/ui`. In the Start menu (`Notepad = /sys/wm/notepad`). Built in four tasks: 9.4d1 undo and text area additions (library), 9.4d2 find dialog (library), 9.4d3 program core, 9.4d4 find, replace, go to, font and remembered settings. What it does for users: `doc/user/apps/gui/notepad.md` (written by 9.4d3).
 
 ## Code map
 

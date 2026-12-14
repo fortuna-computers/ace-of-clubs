@@ -1,6 +1,6 @@
 // The window manager's client library (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 12.3b): what a GUI program
 // uses to get windows, draw in them and receive their input, all through
-// the window manager (programs/wm, which must be running). doc/wm.md is the
+// the window manager (programs/wm/wm, which must be running). doc/wm.md is the
 // full description. Compiled into each program (ACE_WM_CLIENT in the SDK's
 // ace.mk / ace-program.cmake).
 //

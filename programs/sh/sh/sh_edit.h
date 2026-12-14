@@ -2,7 +2,7 @@
 // feeds each byte here. It handles the cursor, history (Up/Down), Tab
 // completion, Ctrl-L and the usual Ctrl keys, and draws through one output
 // callback. Pure C (completion aside, which only reads directories), so it
-// builds for the host too (programs/sh/test).
+// builds for the host too (programs/sh/sh/test).
 #pragma once
 
 #include <stdbool.h>

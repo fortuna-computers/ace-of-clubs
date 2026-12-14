@@ -11,7 +11,7 @@ typedef enum { FO_NOTEPAD, FO_TERM, FO_HEXEDIT, FO_PIXED, FO_MDVIEW } fo_opener;
 // An ELF opens in the terminal, `.fvb` in pixed, `.md` in mdview, a text extension in the notepad (compared
 // case-insensitively); otherwise a NUL in head means hexedit, else notepad.
 fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n);
-// "/sys/notepad", "/sys/term", "/sys/hexedit", "/sys/pixed" or "/sys/mdview".
+// "/sys/wm/notepad", "/sys/wm/term", "/sys/wm/hexedit", "/sys/wm/pixed" or "/sys/wm/mdview".
 const char *fo_opener_path(fo_opener o);
 
 #endif

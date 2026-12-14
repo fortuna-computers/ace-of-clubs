@@ -1,6 +1,6 @@
 neatvi's regular expression engine (regex.c, regex.h), unchanged.
 Source: https://github.com/aligrudi/neatvi, upstream commit cdc7612, ISC licence
-(Ali Gholami Rudi). Same files as programs/vi/.
+(Ali Gholami Rudi). Same files as programs/sh/vi/.
 
 Its API uses POSIX names (regcomp, regex_t...) with its own types, which would
 clash with the C library's. ace_regex.h renames them (ace_re_comp, ace_re_exec,

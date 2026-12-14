@@ -33,7 +33,7 @@ set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
 set(program_stack_size_vi 32768)
 set(program_stack_size_fetch 16384)   # URL buffers, the resolver, printf and getaddrinfo overflow 8 KB
 set(program_stack_size_tlstest 16384) # a TLS handshake runs on the caller's stack
-# Extra compiler flags per program. neatvi (programs/vi/, upstream with a few
+# Extra compiler flags per program. neatvi (programs/sh/vi/, upstream with a few
 # marked patches) warns under -Wextra, as sbase does: warnings off.
 set(program_cflags_vi -w)
 # vtdump links libvterm (sdk/vterm/, upstream unchanged), which warns under
@@ -45,8 +45,8 @@ set(program_cflags_term -w)
 # gzip and gunzip link zlib (sdk/zlib/, upstream unchanged), which warns under -Wall -Wextra.
 set(program_cflags_gzip -w)
 set(program_cflags_gunzip -w)
-# Lua: our settings (programs/lua/lua_ace.h) without touching upstream's files.
-set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_ace.h")
+# Lua: our settings (programs/sh/lua/lua_ace.h) without touching upstream's files.
+set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/lua/lua_ace.h")
 # Extra sources per program, besides its folder's .c files. The programs
 # that draw link the graphics card's client library.
 set(program_sources_gputest "${ACE_FORTUNA_CLIENT}")
@@ -83,12 +83,12 @@ set(program_sources_vtdump ${ACE_VTERM})
 set(program_sources_gzip ${ACE_ZLIB})
 set(program_sources_gunzip ${ACE_ZLIB})
 # gunzip.c includes gzip's source: rebuild it when that changes.
-set(program_depends_gunzip "${CMAKE_CURRENT_LIST_DIR}/../../programs/gzip/gzip.c")
+set(program_depends_gunzip "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/gzip/gzip.c")
 # The terminal links the terminal widget (libvterm, and the widget library).
 set(program_sources_term ${ACE_UI_TERM})
 # Extra linker flags per program. Lua exports its C API for C modules.
-set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map)
-set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_exports.map")
+set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/lua/lua_exports.map)
+set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/lua/lua_exports.map")
 # sbase tree walks recurse once per directory level. A path has at most 255
 # bytes, so at most ~126 levels; sized for that (measured per level: ls -R
 # 530 B, cp -r 1.2 KB, rm -r 240 B, plus ~4 KB base). In PSRAM.
@@ -131,7 +131,7 @@ function(rom_program name out_var)
 endfunction()
 
 # sbase tools (programs/sbase/, upstream unchanged; DECISIONS 2026-12-05): each name
-# in sbase_tools becomes the ELF /sys/<name>, built from <name>.c, sbase's
+# in sbase_tools becomes the ELF /sys/sh/sh/<name>, built from <name>.c, sbase's
 # libutil and libutf, and the port's own files (programs/sbase-port/: a header
 # forced into every file and replacements for newlib functions, see
 # .claude/modules/apps/coreutils.md). Unused code is dropped by --gc-sections.
@@ -196,12 +196,23 @@ endfunction()
 
 # Folders of programs/ that are directories of /sys (their entries are files and
 # program folders, as at the top). Only one level, and the list is fixed.
+# sh: the text programs (programs/sh/<prog>/, plus the sbase tools); wm: the
+# programs that open a window. Both are on the PATH (DECISIONS "ROM disk layout (1.7)").
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
 # etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
-set(rom_subdirs tests lualib etc etc/themes)
+set(rom_subdirs sh wm tests lualib etc etc/themes)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip sbase sbase-port luasocket luasocket-port luassl)
+
+# sh and wm share one PATH, so a name in both would be ambiguous (and the two
+# programs would overwrite each other's output in program_dir).
+file(GLOB sh_names RELATIVE "${rom_dir}/sh" CONFIGURE_DEPENDS "${rom_dir}/sh/*")
+foreach(name IN LISTS sh_names)
+    if(EXISTS "${rom_dir}/wm/${name}")
+        message(FATAL_ERROR "programs/sh/${name} and programs/wm/${name}: the same name on the PATH")
+    endif()
+endforeach()
 
 set(rom_data "")
 set(rom_table "")
@@ -269,8 +280,8 @@ foreach(name IN LISTS sbase_tools)
     if(NOT EXISTS "${sbase_dir}/${name}.c")
         message(FATAL_ERROR "sbase_tools: programs/sbase/${name}.c does not exist")
     endif()
-    if(EXISTS "${rom_dir}/${name}")
-        message(FATAL_ERROR "sbase tool ${name}: programs/${name} has the same name in /sys")
+    if(EXISTS "${rom_dir}/sh/${name}" OR EXISTS "${rom_dir}/wm/${name}")
+        message(FATAL_ERROR "sbase tool ${name}: programs/sh/${name} or programs/wm/${name} has the same name in /sys")
     endif()
     string(LENGTH "${name}" name_length)
     if(name_length GREATER rom_name_max)
@@ -282,7 +293,7 @@ foreach(name IN LISTS sbase_tools)
            "static const uint8_t file_${rom_index}[] __attribute__((aligned(4))) = {\n"
            "#embed \"${path}\"\n"
            "};\n")
-    string(APPEND rom_table "    { \"${name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
+    string(APPEND rom_table "    { \"sh/${name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
     if(name STREQUAL "test")
         set(sbase_test_index ${rom_index})
     endif()
@@ -342,10 +353,10 @@ while(luasocket_files)
     string(APPEND rom_table "    { \"${luasocket_name}\", file_${rom_index}, sizeof file_${rom_index} },\n")
     math(EXPR rom_index "${rom_index} + 1")
 endwhile()
-# /sys/[ is test under its other name, sharing its bytes (test.c checks
+# /sys/sh/sh/[ is test under its other name, sharing its bytes (test.c checks
 # argv[0] for "[" and then wants a closing "]").
 if(DEFINED sbase_test_index)
-    string(APPEND rom_table "    { \"[\", file_${sbase_test_index}, sizeof file_${sbase_test_index} },\n")
+    string(APPEND rom_table "    { \"sh/[\", file_${sbase_test_index}, sizeof file_${sbase_test_index} },\n")
 endif()
 
 # file(CONFIGURE) rewrites the file only when its text changes.

@@ -1,6 +1,6 @@
 // wmtest: checks the window manager and its client library (tasks 9.0.3,
 // 9.1.1, 9.1.3).
-// Needs the graphics card, and no WM running: it starts /sys/wm itself,
+// Needs the graphics card, and no WM running: it starts /sys/wm/wm itself,
 // with its log in wmtest.log (sh has no 2>), and kills it at the end.
 // Prints one line per failed check and a summary.
 // wmtest child: draws 200 batches into its own window, then syncs.
@@ -379,7 +379,7 @@ static void test_start(void)
     int log = open(LOG, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     CHECK(log >= 0);
     char *argv[] = { "wm", NULL };
-    wm_pid = spawn("/sys/wm", argv, log);
+    wm_pid = spawn("/sys/wm/wm", argv, log);
     close(log);
     CHECK(wm_pid > 0);
     // /wm exists before the card is ready; "running" comes once it serves.
@@ -390,7 +390,7 @@ static void test_start(void)
 
     // A second WM refuses to start.
     int log2 = open(LOG2, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    int pid = spawn("/sys/wm", argv, log2);
+    int pid = spawn("/sys/wm/wm", argv, log2);
     close(log2);
     CHECK(pid > 0 && wait_code(pid) == 1);
     CHECK(file_has(LOG2, "another window manager is running"));
@@ -569,7 +569,7 @@ static void test_list(void)
 
     int out = open(LIST_OUT, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     char *argv[] = { "wm", "list", NULL };
-    int pid = spawn("/sys/wm", argv, out);
+    int pid = spawn("/sys/wm/wm", argv, out);
     close(out);
     CHECK(pid > 0 && wait_code(pid) == 0);
     char line[96];
@@ -602,7 +602,7 @@ static bool listed_with(int win, const char *text)
 {
     int out = open(LIST_OUT, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     char *argv[] = { "wm", "list", NULL };
-    int pid = spawn("/sys/wm", argv, out);
+    int pid = spawn("/sys/wm/wm", argv, out);
     close(out);
     if (pid < 0 || wait_code(pid) != 0)
         return false;
@@ -990,11 +990,11 @@ static void test_theme(void)
     int before = file_count(LOG, bad);
     char *argv[] = { "wm", "reload", NULL };
     CHECK(ace_config_set("wm", "desktop", "99") == 0);
-    int pid = spawn("/sys/wm", argv, -1);
+    int pid = spawn("/sys/wm/wm", argv, -1);
     CHECK(pid > 0 && wait_code(pid) == 0);
     CHECK(file_count(LOG, bad) == before + 1);
     CHECK(ace_config_unset("wm", "desktop") == 0);
-    pid = spawn("/sys/wm", argv, -1);
+    pid = spawn("/sys/wm/wm", argv, -1);
     CHECK(pid > 0 && wait_code(pid) == 0);
     CHECK(file_count(LOG, bad) == before + 1);
     CHECK(file_count(LOG, "theme reloaded") >= 2);

@@ -1,6 +1,6 @@
 // uitest: checks the widget library (sdk/ui, task 9.2.1 on) against the real
 // window manager: what the host tests (sdk/ui/test/) can't, since they use
-// a fake WM. Needs the graphics card, and no WM running: it starts /sys/wm
+// a fake WM. Needs the graphics card, and no WM running: it starts /sys/wm/wm
 // itself, with its log in uitest.log (sh has no 2>), and kills it at the
 // end. Prints one line per failed check and a summary.
 // uitest hold: a window with a widget; runs until killed.
@@ -336,7 +336,7 @@ static void test_start(void)
     int log = open(LOG, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     CHECK(log >= 0);
     char *argv[] = { "wm", NULL };
-    wm_pid = spawn("/sys/wm", argv, log);
+    wm_pid = spawn("/sys/wm/wm", argv, log);
     close(log);
     CHECK(wm_pid > 0);
     long end = now_ms() + 5000;

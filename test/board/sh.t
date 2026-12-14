@@ -34,7 +34,7 @@ unset: A=B: not a variable name
 ? 1
 $ X=5; set
 ...
-PATH=/sys
+PATH=/sys/sh:/sys/wm
 ...
 X=5
 ...
@@ -152,7 +152,7 @@ $ cp /sys/tests/hello myprog; myprog | head -n 1
 Hello, world!
 $ ./myprog | head -n 1
 Hello, world!
-$ PATH=/nowhere; ls; /sys/echo $?; PATH=/sys
+$ PATH=/nowhere; ls; /sys/sh/echo $?; PATH=/sys/sh:/sys/wm
 sh: ls: command not found
 127
 

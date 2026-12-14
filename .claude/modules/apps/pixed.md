@@ -1,4 +1,4 @@
-# Pixel editor (`/sys/pixed`, task 9.10)
+# Pixel editor (`/sys/wm/pixed`, task 9.10)
 
 A GUI pixel art editor for the card's image format, FVB (4 bpp, the card's 16 fixed colors, one optional transparent index; spec in `../fortuna-graphics-card/doc/modules/images.md`), so a picture made here shows on the card unchanged. C on `sdk/ui`. In the Start menu; the file manager opens `.fvb` files with it. Built in two tasks: 9.10a the pure core (done), 9.10b the program (`plans/pixed-app.md`). What it does for users: `doc/user/apps/gui/pixed.md` (written by 9.10b).
 

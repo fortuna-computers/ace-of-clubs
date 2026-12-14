@@ -190,7 +190,7 @@ $ test -s fruit; echo $?; touch empty; test -s empty; echo $?
 $ printenv HOME
 /sd/home
 $ env | grep '^PATH='
-PATH=/sys
+PATH=/sys/sh:/sys/wm
 $ env FOO=bar printenv FOO
 bar
 # Crashed the chip on 2026-12-06: printenv got environ == NULL.
@@ -199,7 +199,7 @@ $ env -i printenv | wc -l
 $ env false; echo $?
 1
 $ which cat; which nosuch; echo $?
-/sys/cat
+/sys/sh/cat
 which: nosuch: not an external command
 2
 

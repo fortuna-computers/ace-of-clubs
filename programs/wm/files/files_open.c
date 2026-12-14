@@ -53,14 +53,14 @@ const char *fo_opener_path(fo_opener o)
 {
     switch (o) {
     case FO_TERM:
-        return "/sys/term";
+        return "/sys/wm/term";
     case FO_HEXEDIT:
-        return "/sys/hexedit";
+        return "/sys/wm/hexedit";
     case FO_PIXED:
-        return "/sys/pixed";
+        return "/sys/wm/pixed";
     case FO_MDVIEW:
-        return "/sys/mdview";
+        return "/sys/wm/mdview";
     default:
-        return "/sys/notepad";
+        return "/sys/wm/notepad";
     }
 }

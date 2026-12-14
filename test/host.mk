@@ -73,7 +73,7 @@ UI_LIBS     = $(FAKE_BACKEND) $(B)/libui.a
 UI_LDFLAGS  = -Wl,--wrap=poll
 
 # The vendored Lua as a host library (without lua.c), for the Lua binding's tests.
-liblua_SRC  = $(filter-out ../programs/lua/lua.c,$(wildcard ../programs/lua/*.c))
+liblua_SRC  = $(filter-out ../programs/sh/lua/lua.c,$(wildcard ../programs/sh/lua/*.c))
 liblua_BASE = -O1 -w -std=gnu11 -DLUA_USE_LINUX
 
 libvterm_SRC  = $(wildcard ../sdk/vterm/src/*.c)
@@ -181,70 +181,70 @@ test_loader_symbols_SRC   = loader/test/test_loader_symbols.c loader/loader_symb
 test_loader_symbols_FLAGS = -I . -I loader
 
 TESTS += test_sh
-test_sh_SRC   = ../programs/sh/test/test_sh.c ../programs/sh/sh_parse.c ../programs/sh/sh_expand.c
-test_sh_FLAGS = -I ../programs/sh
+test_sh_SRC   = ../programs/sh/sh/test/test_sh.c ../programs/sh/sh/sh_parse.c ../programs/sh/sh/sh_expand.c
+test_sh_FLAGS = -I ../programs/sh/sh
 
 TESTS += test_alias
-test_alias_SRC   = ../programs/sh/test/test_alias.c ../programs/sh/sh_alias.c
-test_alias_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh
+test_alias_SRC   = ../programs/sh/sh/test/test_alias.c ../programs/sh/sh/sh_alias.c
+test_alias_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/sh
 
 TESTS += test_ping
-test_ping_SRC   = ../programs/ping/test/test_ping.c ../programs/ping/ping_icmp.c
-test_ping_FLAGS = -I ../programs/ping
+test_ping_SRC   = ../programs/sh/ping/test/test_ping.c ../programs/sh/ping/ping_icmp.c
+test_ping_FLAGS = -I ../programs/sh/ping
 
 TESTS += test_mdview
-test_mdview_SRC   = ../programs/mdview/test/test_mdview.c ../programs/mdview/mdview_link.c
-test_mdview_FLAGS = -I ../programs/mdview
+test_mdview_SRC   = ../programs/wm/mdview/test/test_mdview.c ../programs/wm/mdview/mdview_link.c
+test_mdview_FLAGS = -I ../programs/wm/mdview
 
 TESTS += test_help_tree
-test_help_tree_SRC   = ../programs/help/test/test_help_tree.c ../programs/help/help_tree.c ../sdk/md4c/md4c.c
-test_help_tree_FLAGS = -I ../programs/help -I ../sdk/md4c -DDOC_DIR=\"../doc\"
+test_help_tree_SRC   = ../programs/wm/help/test/test_help_tree.c ../programs/wm/help/help_tree.c ../sdk/md4c/md4c.c
+test_help_tree_FLAGS = -I ../programs/wm/help -I ../sdk/md4c -DDOC_DIR=\"../doc\"
 test_help_tree_DEPS  = $(shell find ../doc -name '*.md')
 
 TESTS += test_files
-test_files_SRC   = ../programs/files/test/test_files.c ../programs/files/files_path.c \
-                   ../programs/files/files_open.c ../programs/files/files_ops.c ../programs/files/files_clip.c
-test_files_FLAGS = -D_DEFAULT_SOURCE -I ../programs/files
+test_files_SRC   = ../programs/wm/files/test/test_files.c ../programs/wm/files/files_path.c \
+                   ../programs/wm/files/files_open.c ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c
+test_files_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/files
 
 TESTS += test_pixed
-test_pixed_SRC   = ../programs/pixed/test/test_pixed.c ../programs/pixed/px_image.c ../programs/pixed/px_fvb.c \
-                   ../programs/pixed/px_file.c ../programs/pixed/px_tools.c ../programs/pixed/px_undo.c \
-                   ../programs/pixed/px_text.c ../programs/pixed/px_runs.c
-test_pixed_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/pixed -I ../sdk/zlib/include
+test_pixed_SRC   = ../programs/wm/pixed/test/test_pixed.c ../programs/wm/pixed/px_image.c ../programs/wm/pixed/px_fvb.c \
+                   ../programs/wm/pixed/px_file.c ../programs/wm/pixed/px_tools.c ../programs/wm/pixed/px_undo.c \
+                   ../programs/wm/pixed/px_text.c ../programs/wm/pixed/px_runs.c
+test_pixed_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/wm/pixed -I ../sdk/zlib/include
 test_pixed_LIBS  = $(B)/libz.a
 
 TESTS += test_term_settings
-test_term_settings_SRC   = ../programs/term/test/test_term_settings.c ../programs/term/term_settings.c
-test_term_settings_FLAGS = -I ../programs/term
+test_term_settings_SRC   = ../programs/wm/term/test/test_term_settings.c ../programs/wm/term/term_settings.c
+test_term_settings_FLAGS = -I ../programs/wm/term
 
 TESTS += test_nc_args
-test_nc_args_SRC   = ../programs/nc/test/test_nc_args.c ../programs/nc/nc_args.c
-test_nc_args_FLAGS = -I ../programs/nc
+test_nc_args_SRC   = ../programs/sh/nc/test/test_nc_args.c ../programs/sh/nc/nc_args.c
+test_nc_args_FLAGS = -I ../programs/sh/nc
 
 TESTS += test_telnet_proto
-test_telnet_proto_SRC   = ../programs/telnet/test/test_telnet_proto.c ../programs/telnet/telnet_proto.c
-test_telnet_proto_FLAGS = -I ../programs/telnet
+test_telnet_proto_SRC   = ../programs/sh/telnet/test/test_telnet_proto.c ../programs/sh/telnet/telnet_proto.c
+test_telnet_proto_FLAGS = -I ../programs/sh/telnet
 
 TESTS += test_gopher
-test_gopher_SRC   = ../programs/gopher/test/test_gopher.c ../programs/gopher/gopher_url.c \
-                    ../programs/gopher/gopher_menu.c ../programs/gopher/gopher_hist.c
-test_gopher_FLAGS = -D_DEFAULT_SOURCE -I ../programs/gopher
+test_gopher_SRC   = ../programs/sh/gopher/test/test_gopher.c ../programs/sh/gopher/gopher_url.c \
+                    ../programs/sh/gopher/gopher_menu.c ../programs/sh/gopher/gopher_hist.c
+test_gopher_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/gopher
 
 TESTS += test_url
-test_url_SRC   = ../programs/fetch/test/test_url.c ../programs/fetch/url.c
-test_url_FLAGS = -I ../programs/fetch
+test_url_SRC   = ../programs/sh/fetch/test/test_url.c ../programs/sh/fetch/url.c
+test_url_FLAGS = -I ../programs/sh/fetch
 
 TESTS += test_http
-test_http_SRC   = ../programs/fetch/test/test_http.c ../programs/fetch/http.c ../programs/fetch/url.c
-test_http_FLAGS = -I ../programs/fetch
+test_http_SRC   = ../programs/sh/fetch/test/test_http.c ../programs/sh/fetch/http.c ../programs/sh/fetch/url.c
+test_http_FLAGS = -I ../programs/sh/fetch
 
 TESTS += test_fetch_args
-test_fetch_args_SRC   = ../programs/fetch/test/test_fetch_args.c ../programs/fetch/fetch_args.c
-test_fetch_args_FLAGS = -I ../programs/fetch
+test_fetch_args_SRC   = ../programs/sh/fetch/test/test_fetch_args.c ../programs/sh/fetch/fetch_args.c
+test_fetch_args_FLAGS = -I ../programs/sh/fetch
 
 TESTS += test_edit
-test_edit_SRC   = ../programs/sh/test/test_edit.c ../programs/sh/sh_edit.c ../programs/sh/sh_complete.c
-test_edit_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh
+test_edit_SRC   = ../programs/sh/sh/test/test_edit.c ../programs/sh/sh/sh_edit.c ../programs/sh/sh/sh_complete.c
+test_edit_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/sh
 
 TESTS += test_loader_stack
 test_loader_stack_SRC   = loader/test/test_loader_stack.c loader/loader_stack.c
@@ -266,35 +266,35 @@ TESTS += test_net_tls_err
 test_net_tls_err_SRC   = net/test/test_net_tls_err.c net/net_tls_err.c
 test_net_tls_err_FLAGS = -I net
 
-WM_INC = -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client
+WM_INC = -I ../programs/wm/wm -I ../sdk/wm -I ../sdk/fortuna_client
 
 TESTS += test_wm_proto
 test_wm_proto_SRC   = ../sdk/wm/test/test_wm_proto.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
 test_wm_proto_FLAGS = -std=c2x -I ../sdk/wm -I ../sdk/fortuna_client
 
 TESTS += test_wm_parts
-test_wm_parts_SRC   = ../programs/wm/test/test_wm_parts.c ../programs/wm/wm_alloc.c ../programs/wm/wm_batch.c \
-                      ../programs/wm/wm_route.c
+test_wm_parts_SRC   = ../programs/wm/wm/test/test_wm_parts.c ../programs/wm/wm/wm_alloc.c ../programs/wm/wm/wm_batch.c \
+                      ../programs/wm/wm/wm_route.c
 test_wm_parts_FLAGS = -std=c2x $(WM_INC)
 
 TESTS += test_wm_calendar
-test_wm_calendar_SRC   = ../programs/wm/test/test_wm_calendar.c ../programs/wm/wm_calendar.c
-test_wm_calendar_FLAGS = -std=c2x -I ../programs/wm
+test_wm_calendar_SRC   = ../programs/wm/wm/test/test_wm_calendar.c ../programs/wm/wm/wm_calendar.c
+test_wm_calendar_FLAGS = -std=c2x -I ../programs/wm/wm
 
 TESTS += test_wm_menu
-test_wm_menu_SRC   = ../programs/wm/test/test_wm_menu.c ../programs/wm/wm_menu.c ../programs/wm/wm_desks.c \
-                     ../programs/wm/wm_theme.c ../sdk/wm/wm_proto.c
+test_wm_menu_SRC   = ../programs/wm/wm/test/test_wm_menu.c ../programs/wm/wm/wm_menu.c ../programs/wm/wm/wm_desks.c \
+                     ../programs/wm/wm/wm_theme.c ../sdk/wm/wm_proto.c
 test_wm_menu_FLAGS = -std=c2x $(WM_INC)
 
 TESTS += test_wm_start
-test_wm_start_SRC   = ../programs/wm/test/test_wm_start.c ../programs/wm/wm_startmenu.c ../programs/wm/wm_status.c \
-                      ../programs/wm/wm_menu.c ../programs/wm/wm_desks.c ../sdk/wm/wm_proto.c
+test_wm_start_SRC   = ../programs/wm/wm/test/test_wm_start.c ../programs/wm/wm/wm_startmenu.c ../programs/wm/wm/wm_status.c \
+                      ../programs/wm/wm/wm_menu.c ../programs/wm/wm/wm_desks.c ../sdk/wm/wm_proto.c
 test_wm_start_FLAGS = -std=c2x $(WM_INC) -I ../sdk/include
 
 TESTS += test_ide
-test_ide_SRC   = ../programs/ide/test/test_ide.c ../programs/ide/ide_project.c ../programs/ide/ide_recent.c \
-                 ../programs/ide/ide_kind.c ../programs/ide/ide_errscan.c
-test_ide_FLAGS = -I ../programs/ide
+test_ide_SRC   = ../programs/wm/ide/test/test_ide.c ../programs/wm/ide/ide_project.c ../programs/wm/ide/ide_recent.c \
+                 ../programs/wm/ide/ide_kind.c ../programs/wm/ide/ide_errscan.c
+test_ide_FLAGS = -I ../programs/wm/ide
 
 TESTS += test_game
 test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
@@ -302,38 +302,38 @@ test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
 test_game_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client
 
 TESTS += test_wificonf
-test_wificonf_SRC   = ../programs/wificonf/test/test_wificonf.c ../programs/wificonf/wificonf_text.c
-test_wificonf_FLAGS = -std=c2x -I ../programs/wificonf -I ../sdk/include
+test_wificonf_SRC   = ../programs/wm/wificonf/test/test_wificonf.c ../programs/wm/wificonf/wificonf_text.c
+test_wificonf_FLAGS = -std=c2x -I ../programs/wm/wificonf -I ../sdk/include
 
 TESTS += test_calc_std
-test_calc_std_SRC    = ../programs/calc/test/test_calc_std.c ../programs/calc/calc_std.c
-test_calc_std_FLAGS  = -std=c2x -I ../programs/calc
+test_calc_std_SRC    = ../programs/wm/calc/test/test_calc_std.c ../programs/wm/calc/calc_std.c
+test_calc_std_FLAGS  = -std=c2x -I ../programs/wm/calc
 test_calc_std_LDLIBS = -lm
 
 TESTS += test_calc_prog
-test_calc_prog_SRC   = ../programs/calc/test/test_calc_prog.c ../programs/calc/calc_prog.c
-test_calc_prog_FLAGS = -std=c2x -I ../programs/calc
+test_calc_prog_SRC   = ../programs/wm/calc/test/test_calc_prog.c ../programs/wm/calc/calc_prog.c
+test_calc_prog_FLAGS = -std=c2x -I ../programs/wm/calc
 
 TESTS += test_settings
-test_settings_SRC   = ../programs/settings/test/test_settings.c ../programs/settings/settings_model.c \
-                      ../programs/settings/settings_theme.c ../programs/settings/settings_text.c
-test_settings_FLAGS = -std=c2x -D_POSIX_C_SOURCE=200809L -I ../programs/settings -I ../sdk/include
+test_settings_SRC   = ../programs/wm/settings/test/test_settings.c ../programs/wm/settings/settings_model.c \
+                      ../programs/wm/settings/settings_theme.c ../programs/wm/settings/settings_text.c
+test_settings_FLAGS = -std=c2x -D_POSIX_C_SOURCE=200809L -I ../programs/wm/settings -I ../sdk/include
 test_settings_DEPS  = ../programs/etc/system.conf $(wildcard ../programs/etc/themes/*.conf)
 
 TESTS += test_wm_states
-test_wm_states_SRC   = ../programs/wm/test/test_wm_states.c ../programs/wm/wm_states.c
+test_wm_states_SRC   = ../programs/wm/wm/test/test_wm_states.c ../programs/wm/wm/wm_states.c
 test_wm_states_FLAGS = -std=c2x $(WM_INC)
 
 TESTS += test_wm_desks
-test_wm_desks_SRC   = ../programs/wm/test/test_wm_desks.c ../programs/wm/wm_desks.c
+test_wm_desks_SRC   = ../programs/wm/wm/test/test_wm_desks.c ../programs/wm/wm/wm_desks.c
 test_wm_desks_FLAGS = -std=c2x $(WM_INC)
 
 TESTS += test_wm_clip
-test_wm_clip_SRC   = ../programs/wm/test/test_wm_clip.c ../programs/wm/wm_clip.c
+test_wm_clip_SRC   = ../programs/wm/wm/test/test_wm_clip.c ../programs/wm/wm/wm_clip.c
 test_wm_clip_FLAGS = -std=c2x $(WM_INC) -I ../sdk/include
 
 TESTS += test_wm_shot
-test_wm_shot_SRC   = ../programs/wm/test/test_wm_shot.c ../programs/wm/wm_shot.c
+test_wm_shot_SRC   = ../programs/wm/wm/test/test_wm_shot.c ../programs/wm/wm/wm_shot.c
 test_wm_shot_FLAGS = -std=c2x $(WM_INC)
 
 # The code editor's parts (sdk/ui/code/), without a backend.
@@ -442,7 +442,7 @@ $(B)/examples-selftest.ok: ../test/examples/check.py
 # builds changes. Without the toolchain it prints its skip line and writes no stamp.
 SDK_DEPS = $(shell find ../sdk/example ../sdk/include -type f) ../sdk/ace.mk ../sdk/ace-program.cmake \
            ../sdk/symbols.txt $(wildcard ../sdk/lua/*.h) \
-           $(addprefix ../programs/lua/,lua.h luaconf.h lauxlib.h lualib.h)
+           $(addprefix ../programs/sh/lua/,lua.h luaconf.h lauxlib.h lualib.h)
 $(B)/sdk.ok: $(SDK_DEPS)
 	@if command -v xtensa-esp32s3-elf-gcc >/dev/null; then $(MAKE) --no-print-directory test-sdk && touch $@; \
 	else $(MAKE) --no-print-directory test-sdk; fi

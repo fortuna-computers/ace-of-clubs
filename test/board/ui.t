@@ -1,4 +1,4 @@
-# Widget library (tasks 9.2.1-9.2.17b): uitest starts /sys/wm itself (its log in a
+# Widget library (tasks 9.2.1-9.2.17b): uitest starts /sys/wm/wm itself (its log in a
 # file) and checks, against the real WM, ui_init, windows (created,
 # retitled, menus, destroyed), widgets (including text fields) drawn (every batch reaches the card,
 # nothing refused), THEME_GET against the [ui]/[wm] settings, THEME_CHANGED

@@ -20,6 +20,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. Plan `rom-layout.md`; after 12.3b. | ✅ | M | Sonnet |
+| 1.8 Incremental, parallel host tests: `make test`'s rules move to `test/host.mk` (one block per test, shared `libui.a`/`libvterm.a`, header deps, `-j`, a stamp per test so only what changed reruns; `make test-all`). Plan `host-tests-incremental.md`; after the running queue (it edits `kernel/Makefile`). | ✅ | M | Sonnet |
 
 ### 3. Shell → needs 2
 

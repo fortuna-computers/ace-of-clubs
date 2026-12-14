@@ -3,4 +3,5 @@ kernel/managed_components/
 .claude/DEV.lock
 .claude/TEST.lock
 .claude/QUEUE_REPORT.md
+.claude/NEXT.txt
 .claude/queue-logs/

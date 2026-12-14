@@ -12,20 +12,34 @@ The rules each session follows: the Unattended section of `.claude/skills/dev/SK
 - Every task-number item has a plan file annotated in `TASKS.md` (unplanned items are skipped).
 - Anything outside the repo that a plan's "Needs" lists (e.g. graphics card firmware) is done, and that
   is written in the plan, `STATUS.md` or `TASKS.md`. Nobody will be asked, so an unconfirmed need is a skip.
-- Order the items so that dependencies come first. An item that builds on a skipped one is skipped too.
+- The items are in `.claude/NEXT.txt` (see Start). Order them so that dependencies come first. An item that builds on a skipped one is skipped too.
 - Leave the board connected and free (no TEST session running): items wait at most 30 minutes for `TEST.lock`.
 
 ## Start
 
+Write the items in `.claude/NEXT.txt` (gitignored), one per line, with `/dev`'s syntax: a task number,
+`+` for tasks that share one plan file, or an instruction (no quotes needed). Blank lines are ignored.
+
 ```
-tmux new -s queue '.claude/skills/dev/queue.sh 9.11 9.12a+9.12b "fix the ping timeout in nc"'
+9.11
+9.12a+9.12b
+fix the ping timeout in nc
 ```
 
-- One shell argument per item, with `/dev`'s syntax: a task number, `+` for tasks that share one plan
-  file, or a quoted instruction.
+Then:
+
+```
+tmux new -s queue .claude/skills/dev/queue.sh
+```
+
+- The driver runs the first line. When that item ends (done, skipped or failed), it deletes that line and
+  reads the file again for the next one. So you can **edit the file while the queue runs**: reorder, add or
+  remove items. The running item is not affected; it is found and deleted by its text, wherever it moved.
+  Don't change the running item's line itself, or it will run again. If your editor holds the file open,
+  reload it before saving: the driver rewrites it after each item. The queue ends when the file is empty.
 - Without `--model`, each item runs on the model recommended for it in `TASKS.md`'s Model column (Haiku,
   Sonnet or Opus). Instructions and tasks without a recommendation run on Sonnet, with a warning in the output.
-- `--model <name>` as the first argument overrides that for every item (e.g. `--model sonnet`, which
+- `--model <name>` (the only argument) overrides that for every item (e.g. `--model sonnet`, which
   uses less of the usage limit when the plans are detailed).
 - Detach with `Ctrl-b d`; the queue keeps running. Reattach with `tmux attach -t queue`.
 
@@ -75,5 +89,5 @@ lock by hand. Delete `.claude/TEST.lock` too if a session was using the board.
 - **An item that never writes its report entry** is taken as ended 10 minutes after its last turn.
 - **Never edit `queue.sh` while a queue runs**: bash reads a script as it goes, so the running driver
   would execute the edited text from the middle.
-- **Do a trial run first** after changing the script: one small instruction item, e.g.
-  `.claude/skills/dev/queue.sh "add a comment to kernel/main/main.c saying hello"`, then revert its commit.
+- **Do a trial run first** after changing the script: one small instruction item in `NEXT.txt`, e.g.
+  `add a comment to kernel/main/main.c saying hello`, then revert its commit.

@@ -3,12 +3,15 @@
 # (fresh context per item), skips items that need a question answered, and waits
 # out the usage limit. Run it inside tmux; each session gets its own tmux window:
 #
-#   tmux new -s queue '.claude/skills/dev/queue.sh 9.11 9.12a+9.12b "fix the ping timeout"'
+#   tmux new -s queue .claude/skills/dev/queue.sh
 #
+# The items come from .claude/NEXT.txt (gitignored), one per line, blank lines ignored. The
+# driver takes the first line, and when the item ends (done, skipped or failed) deletes that line
+# and reads the file again, so the list can be edited and reordered while the queue runs.
 # Options: --model <name> overrides the model of every item. Without it, each item runs on the
 # model recommended for it in TASKS.md's Model column (item_model below).
 # How to use it: .claude/UNATTENDED_QUEUE.md.
-# Items use /dev's syntax, one shell argument each. The report is .claude/QUEUE_REPORT.md,
+# Items use /dev's syntax (no shell quoting). The report is .claude/QUEUE_REPORT.md,
 # the driver's log .claude/queue-logs/driver.log. Each session has Remote Control on, named
 # "queue <n>: <item>", so it shows in the Claude app.
 #
@@ -25,10 +28,11 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 
 MODEL_OVERRIDE=
 if [ "${1:-}" = "--model" ]; then MODEL_OVERRIDE=$2; shift 2; fi
-[ $# -gt 0 ] || { echo "usage: $0 [--model M] ITEM..." >&2; exit 2; }
+[ $# -eq 0 ] || { echo "usage: $0 [--model M]  (items come from .claude/NEXT.txt)" >&2; exit 2; }
 [ -n "${TMUX:-}" ] || { echo "Run it inside tmux (see .claude/UNATTENDED_QUEUE.md)." >&2; exit 2; }
 
 LOCK=.claude/DEV.lock
+NEXT=.claude/NEXT.txt
 REPORT=.claude/QUEUE_REPORT.md
 LOGS=.claude/queue-logs
 TRANSCRIPTS="$HOME/.claude/projects/$(pwd | tr '/' '-')"
@@ -81,6 +85,33 @@ print(max(models, key=RANK.get))
 PYITEM
 }
 
+# Prints the first item of NEXT.txt (first non-blank line, trimmed); nothing when it is empty.
+next_item() {
+    [ -e "$NEXT" ] && awk 'NF { sub(/^[ \t]+/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$NEXT"
+}
+
+# Deletes the first line of NEXT.txt equal to $1 (trimmed). It matches by text, not position,
+# because the list may have been reordered while the item ran; a line already gone is fine.
+remove_item() {
+    python3 - "$NEXT" "$1" <<'PYREMOVE'
+import os, sys
+path, item = sys.argv[1], sys.argv[2]
+try:
+    lines = open(path, encoding="utf-8").read().splitlines(keepends=True)
+except FileNotFoundError:
+    sys.exit()
+for i, line in enumerate(lines):
+    if line.strip() == item:
+        del lines[i]
+        open(path + ".tmp", "w", encoding="utf-8").writelines(lines)
+        os.replace(path + ".tmp", path)
+        break
+PYREMOVE
+}
+
+if [ -z "$(next_item)" ]; then
+    echo "$NEXT is missing or empty: write the items there, one per line." >&2; exit 2
+fi
 if [ -e "$LOCK" ]; then
     echo "$LOCK exists; resolve it first:" >&2; cat "$LOCK" >&2; exit 1
 fi
@@ -89,8 +120,9 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 mkdir -p "$LOGS"
-echo "Unattended queue (driver): $* Started $(date -Iseconds)" > "$LOCK"
-printf '# Queue report %s\n\nItems: %s\n\n' "$(date '+%F %T')" "$*" > "$REPORT"
+echo "Unattended queue (driver), items from $NEXT. Started $(date -Iseconds)" > "$LOCK"
+printf '# Queue report %s\n\nItems at start (from %s): %s\n\n' "$(date '+%F %T')" "$NEXT" \
+    "$(awk 'NF' "$NEXT" | paste -sd ' ')" > "$REPORT"
 
 # The Stop hook copies its input to $QUEUE_MARKER; only queue sessions set that variable.
 HOOK_CMD='[ -n "$QUEUE_MARKER" ] && cat > "$QUEUE_MARKER.tmp" && mv "$QUEUE_MARKER.tmp" "$QUEUE_MARKER"; exit 0'
@@ -167,11 +199,11 @@ run_session() {
 }
 
 n=0
-for item in "$@"; do
+while item=$(next_item) && [ -n "$item" ]; do
     n=$((n + 1))
     sid=$(python3 -c 'import uuid; print(uuid.uuid4())')
     if [ -n "$MODEL_OVERRIDE" ]; then model=$MODEL_OVERRIDE
-    elif ! model=$(item_model "$item"); then log "item $n: no model; skipped"; continue
+    elif ! model=$(item_model "$item"); then log "item $n: no model; skipped"; remove_item "$item"; continue
     fi
     MODEL_ARGS=(--model "$model")
     log "item $n: $item (model $model, session $sid)"
@@ -210,11 +242,12 @@ for item in "$@"; do
         printf 'Leftover changes of %s stashed as "queue: leftover of %s".\n\n' "$item" "$item" >> "$REPORT"
     fi
     [ "$(git rev-parse HEAD)" != "$head_before" ] && log "item $n: committed $(git log --oneline "$head_before"..HEAD | tr '\n' ' ')"
+    remove_item "$item"
 done
 
 rm -f "$LOCK"
 log "queue finished"
 summary=$(grep -cE '^(DONE)' "$REPORT"; true)
 claude -p --model haiku --permission-mode auto \
-    "Call the PushNotification tool (load it with ToolSearch select:PushNotification) with this message, then stop: 'Dev queue finished ($# items, $summary done). Report: .claude/QUEUE_REPORT.md'" \
+    "Call the PushNotification tool (load it with ToolSearch select:PushNotification) with this message, then stop: 'Dev queue finished ($n items, $summary done). Report: .claude/QUEUE_REPORT.md'" \
     >/dev/null 2>&1 || log "push notification failed"

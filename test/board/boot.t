@@ -45,6 +45,7 @@ $ ls /sys/init /sys/sh/sh /sys/sh/lua /sys/sh/vi
 
 $ ls /sys/doc
 README.md
+credits.md
 developer
 game
 internals

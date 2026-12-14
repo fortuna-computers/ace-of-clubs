@@ -21,8 +21,8 @@
    | `init` | `proc_spawn_file("/sys/init")` becomes process 1 |
 
 3. **`init`** (`programs/init/`) sets `PATH` and `HOME`, starts `sh` on the
-   terminal, and, when `init.session` is `wm`, the window manager. It restarts them
-   when they end (see [init](../user/apps/shell/init.md)).
+   terminal, and, when `init.session` is `wm`, the window manager. Each start is in
+   `$HOME` (falling back to `/`). It restarts them when they end (see [init](../user/apps/shell/init.md)).
 4. **`sh`** runs `$HOME/.shrc` and shows the prompt.
 
 If `/sys/init` cannot start, the kernel enters [kshell](../user/kshell.md): the

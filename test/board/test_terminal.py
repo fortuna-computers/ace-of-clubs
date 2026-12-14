@@ -273,6 +273,21 @@ def test_ctrl_d_on_empty_line_exits_a_nested_sh(b):
     b.sync()
 
 
+def test_new_shell_starts_in_home(b):
+    # init starts each shell in $HOME (3.13); the battery's own cwd is /sd/tmp/bt
+    b.run("mkdir -p /sd/home")
+    start = b.uart.size()
+    b.send(CTRL["d"])
+    b.wait_for(r"exit\r?\n", 3, start=start)
+    b.wait_for(PROMPT, 5, start=start)
+    b.quiet(0.3)
+    out, status = b.run("pwd")
+    if out != ["/sd/home"] or status != 0:
+        raise TestFailure(f"new shell: pwd expected ['/sd/home'], got {out!r} (status {status})")
+    b.run("cd /sd/tmp/bt")
+    b.sync()
+
+
 def test_shrc_runs_at_start(b):
     b.run(r"printf 'alias rcok=\"echo rc works\"\nnosuch_cmd_x\necho second line ran\n' > .shrc")
     start = b.uart.size()

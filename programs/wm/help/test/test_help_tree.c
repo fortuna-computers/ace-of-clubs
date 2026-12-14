@@ -140,7 +140,10 @@ static void test_readme(void)
     CHECK(top != NULL && top->next != NULL && top->next->next != NULL && top->next->next->next != NULL
           && strcmp(top->next->next->next->text, "Internals") == 0);
     CHECK(top != NULL && top->next != NULL && top->next->next != NULL && top->next->next->next != NULL
-          && top->next->next->next->next == NULL);
+          && top->next->next->next->next != NULL
+          && strcmp(top->next->next->next->next->text, "Credits") == 0);
+    CHECK(top != NULL && top->next != NULL && top->next->next != NULL && top->next->next->next != NULL
+          && top->next->next->next->next != NULL && top->next->next->next->next->next == NULL);
 
     const help_node *sh = help_tree_find(root, "user/apps/shell/sh.md");
     CHECK(sh != NULL && strcmp(sh->text, "sh") == 0);

@@ -48,8 +48,26 @@ struct job {
     bool given_up;
 };
 
+// Move init to $HOME before a job starts, so the job and what it starts begin
+// there. If home can't be entered, use /. Logs one line when that changes.
+static void enter_home(void)
+{
+    static bool failed_last;   // the last try failed (so the next failure is not new)
+    if (chdir(HOME) == 0) {
+        failed_last = false;
+        return;
+    }
+    int err = errno;
+    if (chdir("/") != 0)
+        fprintf(stderr, "init: chdir /: %s\n", strerror(errno));
+    if (!failed_last)
+        fprintf(stderr, "init: home %s: %s; starting in /\n", HOME, strerror(err));
+    failed_last = true;
+}
+
 static void job_start(struct job *j)
 {
+    enter_home();
     j->started = time(NULL);
     j->pid = start(j->path, j->argv);
     if (j->pid < 0) {

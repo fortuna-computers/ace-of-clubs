@@ -237,6 +237,7 @@ ace_kshell         kshell_enter
 # wrappers with the ABI's own types (proc_ace.c), errors as -1 and errno.
 # <ace/proc.h>, <ace/tty.h>
 ace_proc_list         proc_ace_proc_list
+ace_mem_info          proc_ace_mem_info
 ace_tty_is_shown      proc_ace_tty_is_shown
 # <ace/fs.h>: machine-wide; eject and format close other programs' files
 ace_fs_mounts         proc_ace_fs_mounts

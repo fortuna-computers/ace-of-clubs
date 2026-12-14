@@ -26,7 +26,7 @@ block gets a 24-byte header and is linked into its process's list, so:
 
 - every block belongs to a process, and **all are freed when it ends**;
 - `free` of a pointer the process does not own ends it (exit 134);
-- `ps` shows each process's PSRAM and fast bytes.
+- `ps` shows each process's PSRAM and fast bytes; programs read the heaps themselves with [`ace_mem_info`](../developer/ace/ace-mem.md).
 
 `ace_malloc_fast` allocates in internal RAM, and refuses an allocation that would
 leave less than 64 KB free there, so a program cannot starve the kernel or new task

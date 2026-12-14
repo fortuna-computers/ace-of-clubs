@@ -16,6 +16,7 @@
 #include "file.h"
 #include "fs.h"
 #include "gfx.h"
+#include "mem.h"
 #include "path.h"
 #include "proc.h"
 #include "proc_fd.h"
@@ -24,6 +25,7 @@
 #include <ace/config.h>
 #include <ace/fs.h>
 #include <ace/gpu.h>
+#include <ace/mem.h>
 #include <ace/path.h>
 #include <ace/proc.h>
 #include <ace/sd.h>
@@ -113,6 +115,29 @@ int proc_ace_tty_is_shown(int fd)
     // kshell no longer hides the terminal: while it runs, nothing else does.
     tty_t *tty = proc_tty_at(fd, "ace_tty_is_shown");
     return tty == NULL ? -1 : 1;
+}
+
+// <ace/mem.h>
+
+static void copy_heap(ace_heap_info_t *o, mem_kind_t kind)
+{
+    mem_heap_info_t h;
+    mem_heap_info(kind, &h);
+    o->total = h.total;
+    o->free = h.free;
+    o->largest = h.largest;
+    o->min_free = h.min_free;
+}
+
+int proc_ace_mem_info(ace_mem_info_t *out)
+{
+    if (out == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
+    copy_heap(&out->internal, MEM_FAST);
+    copy_heap(&out->psram, MEM_PSRAM);
+    return 0;
 }
 
 // <ace/fs.h>

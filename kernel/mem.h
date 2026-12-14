@@ -24,6 +24,11 @@ typedef enum {
 
 typedef struct mem_block mem_block_t;
 
+// ESP-IDF's heap for one kind, as it is now (the numbers can be stale by
+// the time the caller reads them). MEM_FAST_RESERVE is not subtracted.
+typedef struct { size_t total, free, largest, min_free; } mem_heap_info_t;
+void mem_heap_info(mem_kind_t kind, mem_heap_info_t *out);
+
 // One owner's blocks. Zero it (or use MEM_LIST_INIT) before first use.
 typedef struct {
     mem_block_t *head;

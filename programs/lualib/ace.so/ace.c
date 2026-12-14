@@ -11,6 +11,7 @@
 #include <ace/config.h>
 #include <ace/fs.h>
 #include <ace/gpu.h>
+#include <ace/mem.h>
 #include <ace/ntp.h>
 #include <ace/path.h>
 #include <ace/proc.h>
@@ -82,6 +83,29 @@ static int l_ps(lua_State *L)
         set_int(L, "threads", p->threads);
         lua_rawseti(L, -2, i + 1);
     }
+    return 1;
+}
+
+// mem_info(): { internal = {total, free, largest, min_free}, psram = {...} },
+// in bytes.
+static void push_heap(lua_State *L, const char *key, const ace_heap_info_t *h)
+{
+    lua_createtable(L, 0, 4);
+    set_int(L, "total", (lua_Integer)h->total);
+    set_int(L, "free", (lua_Integer)h->free);
+    set_int(L, "largest", (lua_Integer)h->largest);
+    set_int(L, "min_free", (lua_Integer)h->min_free);
+    lua_setfield(L, -2, key);
+}
+
+static int l_mem_info(lua_State *L)
+{
+    ace_mem_info_t m;
+    if (ace_mem_info(&m) == -1)
+        return fail(L, "mem_info");
+    lua_createtable(L, 0, 2);
+    push_heap(L, "internal", &m.internal);
+    push_heap(L, "psram", &m.psram);
     return 1;
 }
 
@@ -425,6 +449,7 @@ int luaopen_ace(lua_State *L)
 {
     static const luaL_Reg functions[] = {
         { "ps", l_ps },
+        { "mem_info", l_mem_info },
         { "kshell", l_kshell },
         { "reboot", l_reboot },
         { "halt", l_halt },

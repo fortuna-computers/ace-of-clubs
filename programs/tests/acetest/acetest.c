@@ -7,6 +7,7 @@
 // acetest gpu: also puts the graphics card back in terminal mode.
 #include <errno.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,8 +15,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <ace.h>
 #include <ace/fs.h>
 #include <ace/gpu.h>
+#include <ace/mem.h>
 #include <ace/path.h>
 #include <ace/proc.h>
 #include <ace/sd.h>
@@ -182,9 +185,50 @@ static void test_utf8_path(void)
     CHECK(!ace_path_resolve("/", "abcdef", out, 4));
 }
 
+static void check_heap(const ace_heap_info_t *h)
+{
+    CHECK(h->total > 0 && h->free <= h->total);
+    CHECK(h->largest <= h->free && h->min_free <= h->free);
+}
+
+// free before and after taking a block of size bytes from one heap.
+static void check_moves(const char *what, void *(*take)(size_t), size_t size, bool psram)
+{
+    ace_mem_info_t a, b;
+    CHECK(ace_mem_info(&a) == 0);
+    void *p = take(size);
+    if (p == NULL) {
+        printf("acetest: %s allocation refused, skipping its free-memory check\n", what);
+        return;
+    }
+    CHECK(ace_mem_info(&b) == 0);
+    size_t before = psram ? a.psram.free : a.internal.free;
+    size_t during = psram ? b.psram.free : b.internal.free;
+    CHECK(during + size <= before);
+    free(p);
+    CHECK(ace_mem_info(&b) == 0);
+    size_t after = psram ? b.psram.free : b.internal.free;
+    CHECK(after + 4096 >= before);   // other tasks allocate meanwhile
+}
+
+static void test_mem(void)
+{
+    errno = 0;
+    CHECK(ace_mem_info(NULL) == -1 && errno == EFAULT);
+    ace_mem_info_t m;
+    CHECK(ace_mem_info(&m) == 0);
+    check_heap(&m.internal);
+    check_heap(&m.psram);
+    CHECK(m.psram.total > 4 * 1024 * 1024);
+    CHECK(m.internal.total > 100 * 1024);
+    check_moves("fast", ace_malloc_fast, 32 * 1024, false);
+    check_moves("psram", malloc, 256 * 1024, true);
+}
+
 int main(int argc, char **argv)
 {
     test_kill();
+    test_mem();
     test_tty();
     test_card();
     test_utf8_path();

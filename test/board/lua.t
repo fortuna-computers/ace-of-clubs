@@ -24,6 +24,8 @@ $ lua -e 'error("uncaught")'; echo $?
 1
 $ lua -e 'local t = {} for i = 1, 50000 do t[i] = tostring(i) end print(#t, collectgarbage("count") > 0)'
 50000	true
+$ lua -e 'local ace = require("ace") local m = ace.mem_info() print(m.psram.total > m.psram.free, m.internal.largest <= m.internal.free)'
+true	true
 $ lua -e 'print(os.time() > 1700000000, type(os.clock()), os.getenv("HOME"))'
 true	number	/sd/home
 $ lua -e 'print(os.date("%Y") >= "2025")'
@@ -80,6 +82,7 @@ socket
 socket.lua
 ssl
 ssl.lua
+ui.so
 $ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'
 42
 $ lua -e 'print(pcall(require, "nosuchmodule"))'

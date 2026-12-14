@@ -11,6 +11,7 @@ prototype ([Lua modules](../lua/README.md)).
 - [ace/fs.h](ace-fs.md): volumes, mounting, the SD card's partitions
 - [ace/gpu.h](ace-gpu.md): the graphics card
 - [ace/i2c.h](ace-i2c.md): the I2C bus
+- [ace/mem.h](ace-mem.md): the system memory
 - [ace/ntp.h](ace-ntp.md): the network clock
 - [ace/path.h](ace-path.md): path resolution
 - [ace/proc.h](ace-proc.md): the process list, reboot and halt

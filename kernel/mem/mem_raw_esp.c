@@ -21,3 +21,14 @@ void mem_raw_free(void *ptr)
 {
     heap_caps_free(ptr);
 }
+
+void mem_heap_info(mem_kind_t kind, mem_heap_info_t *out)
+{
+    uint32_t caps = kind == MEM_PSRAM ? PSRAM_CAPS : FAST_CAPS;
+    multi_heap_info_t info;
+    heap_caps_get_info(&info, caps);
+    out->total = heap_caps_get_total_size(caps);
+    out->free = info.total_free_bytes;
+    out->largest = info.largest_free_block;
+    out->min_free = info.minimum_free_bytes;
+}

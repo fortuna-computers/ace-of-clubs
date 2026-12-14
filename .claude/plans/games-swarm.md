@@ -28,6 +28,8 @@ Settled: `modules/apps/games.md`, "Games (9.4e)". Not a clone of a named game: t
   - **End:** `scores_put("swarm", score, false)`.
   - **Usage and errors:** as Snake.
 
+- **Sound** (Settled: `modules/apps/games.md`, "Games: sound (9.4e)"; API in `doc/game/audio.md`.): `swarm_rules` reports events per step (player shot, alien hit and kind, diver starts/ends, player hit, formation step, wave cleared, extra life, game over). `swarm.c` plays: shot a fast square slide down, alien hit a noise burst, diver a rising triangle whine while diving (held sfx, stopped when it ends), player hit a long noise slide, extra life a jingle. The formation's beat is one low sfx per sideways step, cycling through 4 bass pitches of our own choosing, so it speeds up by itself as S drops. No background tune. M mutes (`common/sound.h`).
+
 ## Steps
 
 1. `programs/games/swarm/swarm_rules.[ch]`, `swarm.c`; `program_sources_swarm` in `rom.cmake`.
@@ -49,6 +51,8 @@ Settled: `modules/apps/games.md`, "Games (9.4e)". Not a clone of a named game: t
   - Game over: at 0 lives, and when the formation reaches y 205.
   - Waves: wave 2 starts 6 px lower. An extra life comes at 5000.
 - Board: the `games.t` stanza. By hand: the difficulty curve; the frame rate with ~35 sprites (`game_fps` in a debug corner if it is low).
+
+- Sound: host tests that each event is reported once, and the formation step event's rate follows S. By hand: listen; the beat speeds up as aliens die.
 
 ## Open
 

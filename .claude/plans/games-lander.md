@@ -28,6 +28,8 @@ Settled: `modules/apps/games.md`, "Games (9.4e)". What the code needs:
   - **End:** game over at 0 ships; `scores_put("lander", score, false)`.
   - **Usage and errors:** as Snake.
 
+- **Sound** (Settled: `modules/apps/games.md`, "Games: sound (9.4e)"; API in `doc/game/audio.md`.): thrust is a held noise sfx (`ms` 0) started when thrust starts and stopped when it ends; its pitch and level follow the throttle with `game_sfx_set` each step (only when they change). Landing (the rules report landed and the pad's ×): a jingle, longer on ×5; crash: a noise slide down with a long release; low fuel: `game_beep` once at 20 %. No background tune (silence and thrust are the mood). M mutes (`common/sound.h`); pause, focus loss and game over stop the thrust note.
+
 ## Steps
 
 1. `programs/games/lander/lander_rules.[ch]`, `lander.c`; `program_sources_lander` in `rom.cmake`.
@@ -49,6 +51,8 @@ Settled: `modules/apps/games.md`, "Games (9.4e)". What the code needs:
   - Contact: a soft upright touchdown on the ×5 pad scores (50 + fuel/10) × 5. Too fast is a crash, and so is tilted 15°. Off a pad is a crash, and so is half on a pad.
   - Game over: after 3 crashes.
 - Board: the `games.t` stanza. By hand: whether the constants feel right.
+
+- Sound: host tests that the rules report landed/crashed once, with the pad factor. By hand: thrust follows the key, landing and crash sounds, no stuck thrust note after pause or Esc.
 
 ## Open
 

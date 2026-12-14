@@ -370,7 +370,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - `gametest` starts `/sys/wm/wm` itself and checks, against the real WM and card: `game_open` (ENOENT with no WM; a fixed 320x240 window with motion, titled as asked, in `wm list`; EISCONN when open), one frame of every draw call accepted (no error event), image upload/size/free (the client's slot count), a bad FVB header (EINVAL) and a missing file (ENOENT), `game_scroll`'s ENOTSUP, `game_run` at 60 fps for 2 s (120 +- 10 updates, `game_fps` > 0; the line `gametest: N updates, M frames...` records what the window reached), nothing left after `game_close`.
 - Left out: the loop math, event translation, key state, command bytes and re-upload on LOST (host-tested in `sdk/game/test/test_game.c`, `make test`); smoothness and flicker (`gamedemo`, by hand).
 
-### `test_terminal.py`: typing at the terminal (28)
+### `test_terminal.py`: typing at the terminal (29)
 - **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,
   Home, End, Left/Right with insertion, Backspace erasing a whole UTF-8
   character, history Up/Down.
@@ -384,7 +384,8 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   Backspace) in canonical mode; typed lines to `upper`; `ISIG` off reading
   Ctrl-C as byte 0x03.
 - **sh start-up and jobs:** `.shrc` runs at start, reports a failing line
-  and keeps going; the `[N] done` notice of a background job.
+  and keeps going; a new top-level sh starts in `$HOME` (`/sd/home`, 3.13);
+  the `[N] done` notice of a background job.
 - **Output and files:** `ls` colors directories on a terminal and not in a
   pipe; `tail -f` follows a file another process appends to; a file being
   written by another process can be read.
@@ -453,6 +454,7 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- Start-in-home (3.13): boot with no card, or with no `/sd/home`: init logs one line on the UART (`init: home /sd/home: <error>; starting in /`), printed once per change, and `pwd` in the first sh prints `/`.
 - Desktops on the bar and in the Windows menu (9.14b): the highlighted number follows Alt+1..4 and clicks on the numbers; the Windows menu groups windows under "Desktop N" across desktops; "Move to desktop" moves the focused window (its own desktop greyed; menu greyed with no focus); the program's titles don't run under the numbers.
 - Virtual desktops (9.14a): switch with windows on 2 desktops, each keeping its own focus; move a window with Alt+Shift+2 and bring it back with Alt+2 (it redraws); a minimized window stays minimized across switches; Alt+Tab lists only this desktop; a combo box drop-down closes when switching; after kshell the windows are still on their desktops; a Start menu item for a program running on another desktop switches there.
 

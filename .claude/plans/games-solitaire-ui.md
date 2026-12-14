@@ -28,6 +28,8 @@ Settled: `modules/apps/games.md`, "Games (9.4e)". What the code needs:
 - **Command line:** `solitaire [-3] [-s seed]`. `-s` is for the board test and bug reports. A bad argument prints `usage: solitaire [-3] [-s seed]` and exits 2; no WM exits 1.
 - **Frame rate:** at most ~60 face-up cards are drawn per frame. Set `game_set_fps(30)` if gamedemo's measurements (9.17a's module Open) show 60 is out of reach.
 
+- **Sound** (Settled: `modules/apps/games.md`, "Games: sound (9.4e)"; API in `doc/game/audio.md`.): a short noise click on every card placed (move, flip, deal from stock), a softer click when an illegal drop returns the card, a quiet rising blip per card reaching a foundation (double-click or auto-complete), and an original win tune (MML, not looping) when the game is won. No background tune. M mutes (`common/sound.h`).
+
 ## Steps
 
 1. `programs/games/solitaire/solitaire.c` (and `sol_layout.[ch]` if the layout math, meaning pile rects and hit-testing, is worth host-testing apart: it is; pure functions from pile/index to rect and from a point to pile/index). Remove `games/solitaire` from `rom_skip` (put there by e5a). `program_sources_solitaire` in `rom.cmake`.
@@ -46,6 +48,8 @@ Settled: `modules/apps/games.md`, "Games (9.4e)". What the code needs:
   - Squeezing: a 19-card column shrinks its step so the last card ends by y 239.
   - Drops: the most-overlapping target is chosen.
 - Board: the `games.t` stanza. By hand: drag feel, double-click, undo, draw 3, a won game (try `-s` seeds until an easy one), flicker while dragging (no back buffer until 9.17f).
+
+- Sound: by hand: clicks on moves, the win tune.
 
 ## Open
 

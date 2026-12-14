@@ -25,6 +25,8 @@ Settled: `modules/apps/games.md`, "Games (9.4e)". Not a clone of any named game:
   - **Game over:** shown in the well; `scores_put("drop", score, false)`.
   - **Usage and errors:** as Snake (`usage: drop`, exit 2; no WM, exit 1).
 
+- **Sound** (Settled: `modules/apps/games.md`, "Games: sound (9.4e)"; API in `doc/game/audio.md`.): `drop_rules` reports events per step (a bitmask: moved, rotated, locked, lines cleared and how many, level up, game over). `drop.c` plays: move a short square tick (very low level), rotate a slightly higher tick, lock a low thud (triangle), 1-3 lines a rising arpeggio (3 quick sfx), 4 lines a bigger chord, level up a short jingle, game over a falling slide and the tune stops. An original looping 3-voice tune (melody, bass, noise drums) speeds up per level (restarted with a higher `t`); no existing melody (no Korobeiniki). M mutes (`common/sound.h`).
+
 ## Steps
 
 1. `programs/games/drop/drop_rules.[ch]`, `drop.c`; `program_sources_drop` in `kernel/main/rom.cmake` (as snake's).
@@ -48,6 +50,8 @@ Settled: `modules/apps/games.md`, "Games (9.4e)". Not a clone of any named game:
   - Levels: level 2 at 10 lines, and the G it gives.
   - Game over: when a spawn overlaps.
 - Board: the `games.t` stanza. By hand: the feel of the key repeat and soft drop.
+
+- Sound: host tests that the rules report each event once (a clear of 4 reports 4; a lock that also ends the game reports both). By hand: listen.
 
 ## Open
 

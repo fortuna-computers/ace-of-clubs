@@ -19,6 +19,8 @@ Created by 9.4e1; each later game adds its files.
   - **Tests:** host tests for the rules; on the board `test/board/games.t`, one stanza per game in the `wificonf.t` style (window opens with its title in `wm list`, goes when killed, WM refused nothing); playing is checked by hand.
   - **Docs:** `doc/user/apps/games/` (README with the list and the common keys, one page per game with a screenshot).
 
+- **2026-12-14, Games: sound (9.4e).** Every game has sound through the game library's audio (`game.md`, "Game audio (9.17h)"), synth only (sfx and MML tunes), so games.md's "no data files in the ROM disk" holds. Each game has its own original tune: no folk or arcade melodies (Drop gets no Korobeiniki). New common key **M** mutes/unmutes (not saved), in `common/sound.[ch]`: `snd_sfx` skips while muted, P pause calls `game_audio_pause(true)`, resume `game_audio_pause(muted)`. The rules stay pure: they report events (Snake ate/died, Drop lines cleared, ...) and `<name>.c` plays the sounds. Per game: Snake eat blip, death slide, tune; Drop move tick, rotate, line clear (4 lines: a bigger chord), level-up jingle, tune; Lander held noise thrust following the throttle, landing jingle, crash noise; Swarm shot, hit, player death, a step beat speeding up as the formation shrinks (an sfx per step); Solitaire card-place click, win tune. The games wait for 9.17h1 and h2 too. Andre accepted these as a defaults sheet.
+
 ## Open
 
 - None yet.

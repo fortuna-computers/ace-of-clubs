@@ -50,6 +50,7 @@ built). Every page:
     - [Widgets](developer/gui/widgets.md)
     - [Widget reference](developer/gui/ui-widgets.md)
     - [ui_term.h](developer/gui/ui-term.md)
+    - [ui_md.h](developer/gui/ui-md.md)
   - [Examples](developer/examples/README.md)
     - [The time](developer/examples/ex-time.md)
     - [List a directory](developer/examples/ex-dir.md)

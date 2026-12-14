@@ -236,7 +236,7 @@ static int add_heading(ctx_t *c)
     char *anchor = make_anchor(d, text);
     int e = anchor ? grow((void **)&d->headings, &d->headings_cap, d->nheadings + 1, sizeof *d->headings) : ENOMEM;
     if (e) { free(text); free(anchor); return e; }
-    d->headings[d->nheadings++] = (ui_md_heading){ c->cur, b->level, text, anchor };
+    d->headings[d->nheadings++] = (ui_md_head){ c->cur, b->level, text, anchor };
     return 0;
 }
 

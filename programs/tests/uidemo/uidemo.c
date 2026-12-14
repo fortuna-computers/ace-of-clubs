@@ -50,6 +50,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <ui.h>
+#include <ui_md.h>
 #include <wm_client.h>
 
 #define HID_SPACE 0x2C
@@ -947,6 +948,61 @@ static void counters_window(void)
     counter_new(panel, 10, 10);
 }
 
+// 9.2.18c: a Markdown view with a page using every feature. The "#top" link
+// jumps in the page (the program decides: the view only reports links); any
+// other link is shown in the label under the view.
+static const char md_sample[] =
+    "# Markdown view\n\n"
+    "Text with **bold**, *italic*, ***both***, ~~strikethrough~~, `inline code` and a\n"
+    "[link to the end](#the-end). An [external link](https://example.com/page) is\n"
+    "shown below the view. Tab moves between links, Enter follows one.\n\n"
+    "## Headings\n\n### Level 3\n\n#### Level 4 (dim)\n\n##### Level 5\n\n###### Level 6\n\n"
+    "## Lists\n\n- one\n- two\n  - nested\n    - deeper\n      - deepest\n"
+    "- three\n\n1. first\n2. second\n10. tenth\n\n- [x] done\n- [ ] to do\n\n"
+    "## Quote, code and rule\n\n> A quote with *style*\n>\n> > and a nested one\n\n"
+    "```c\nint main(void)\n{\n\treturn 0; /* a tab, and a rather long line that goes past the window's edge */\n}\n```\n\n---\n\n"
+    "## Table\n\n| Name | Qty | Notes |\n|:-----|:---:|------:|\n| apple | 3 | a long note that makes the table wider than the window |\n| fig | 12 | short |\n\n"
+    "## Image and HTML\n\n![a picture](pic.png)\n\n<b>raw HTML is shown as text</b>\n\n"
+    "## The end\n\nThe last paragraph. [Back to the top](#markdown-view).\n";
+
+static void md_link(ui_widget *md, int event, void *arg, void *user)
+{
+    (void)event;
+    const char *target = arg;
+    if (target[0] == '#')
+        ui_md_scroll_to_anchor(md, target + 1);
+    else
+        ui_widget_set_text(user, target);
+}
+
+static ui_widget *md_view, *md_label;
+
+static void md_resized(ui_widget *win, int event, void *arg, void *user)
+{
+    (void)win;
+    (void)event;
+    (void)user;
+    const ui_size *s = arg;
+    ui_widget_move(md_view, 10, 10, s->w - 20, s->h - 42);
+    ui_widget_move(md_label, 10, s->h - 26, s->w - 20, ui_font_height(md_label));
+}
+
+static void markdown_window(void)
+{
+    ui_window *win = ui_window_new("Markdown", 420, 330, UI_RESIZABLE);
+    if (win == NULL)
+        return;
+    ui_widget *label = ui_label_new(win, 10, 304, 400, 0, "(external links show here)");
+    ui_widget *md = ui_md_new(win, 10, 10, 400, 288, 0);
+    if (md == NULL || label == NULL)
+        return;
+    ui_md_set_text(md, md_sample, sizeof md_sample - 1);
+    ui_on(md, UI_LINK, md_link, label);
+    md_view = md;
+    md_label = label;
+    ui_on(win, UI_RESIZED, md_resized, NULL);
+}
+
 // The demo's windows, in the order they open. `uidemo NAME...` opens only
 // the named ones (one at a time, for a screenshot of a single window).
 static const struct {
@@ -965,6 +1021,7 @@ static const struct {
     {"areas", area_window},
     {"dialogs", dialogs_window},
     {"tree", tree_window},
+    {"markdown", markdown_window},
 };
 #define NWINDOWS (sizeof windows / sizeof windows[0])
 

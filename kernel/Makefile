@@ -342,6 +342,11 @@ test: $(HOST_BUILD)/liblua.a
 	    ../sdk/ui/test/test_ui_term.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) $(wildcard ../sdk/ui/term/*.c) \
 	    ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c $(HOST_BUILD)/vterm/*.o
 	$(HOST_BUILD)/test_ui_term
+	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui -I ../sdk/ui/md -I ../sdk/ui/test -I ../sdk/wm \
+	    -I ../sdk/fortuna_client -I ../sdk/md4c -Wl,--wrap=poll -o $(HOST_BUILD)/test_ui_md \
+	    ../sdk/ui/test/test_ui_md.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) $(wildcard ../sdk/ui/md/*.c) ../sdk/md4c/md4c.c \
+	    ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
+	$(HOST_BUILD)/test_ui_md
 	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c \
 	    -o $(HOST_BUILD)/test_ui_md_doc ../sdk/ui/test/test_ui_md_doc.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
 	$(HOST_BUILD)/test_ui_md_doc

@@ -330,3 +330,7 @@ focusable. The width and height are required.
 ## Terminal
 
 The terminal widget is described in [ui_term.h](ui-term.md).
+
+## Markdown view
+
+The Markdown view is described in [ui_md.h](ui-md.md).

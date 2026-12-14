@@ -47,7 +47,7 @@ typedef struct {
 } ui_md_table;
 
 // text: the heading's plain text; anchor: GitHub's slug ("hello-world", "intro-1").
-typedef struct { int block; int level; char *text; char *anchor; } ui_md_heading;
+typedef struct { int block; int level; char *text; char *anchor; } ui_md_head;
 
 typedef struct {
     char *text;                 // decoded text every run points into, NUL-terminated
@@ -56,7 +56,7 @@ typedef struct {
     ui_md_block *blocks;        int nblocks, blocks_cap;
     ui_md_table *tables;        int ntables, tables_cap;
     char **links;               int nlinks, links_cap;   // targets as written, owned
-    ui_md_heading *headings;    int nheadings, headings_cap;
+    ui_md_head *headings;    int nheadings, headings_cap;
 } ui_md_doc;
 
 // Parses src[0..len) (GitHub dialect, raw HTML shown as text) into d, which

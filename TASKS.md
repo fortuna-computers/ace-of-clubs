@@ -56,7 +56,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (done, `modules/apps/ui.md`). | ✅ | a: L, b: M | — |
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (done, `modules/apps/ui.md`), b title bar maximize (done, `modules/apps/gui.md`). | ✅ | a: S, b: S | — |
 | &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (done, `modules/apps/ui.md`). | ✅ | S | — |
-| &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (done, `modules/apps/markdown.md`), b layout (`md-layout.md`), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M | a: Sonnet, b: Opus, c: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (done, `modules/apps/markdown.md`), b layout (done), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M | a: Sonnet, b: Opus, c: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  | — |
 | &nbsp;&nbsp;&nbsp;9.2.19a Code editor: a1 buffer, pure (`code-buffer.md`), a2 widget: gutter, keys, mouse, undo, brackets, find/replace (`code-widget.md`). | ✅ | a1: M, a2: L | a1: Sonnet, a2: Opus |

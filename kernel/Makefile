@@ -345,6 +345,10 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c \
 	    -o $(HOST_BUILD)/test_ui_md_doc ../sdk/ui/test/test_ui_md_doc.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
 	$(HOST_BUILD)/test_ui_md_doc
+	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c \
+	    -o $(HOST_BUILD)/test_ui_md_layout ../sdk/ui/test/test_ui_md_layout.c ../sdk/ui/md/md_layout.c \
+	    ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
+	$(HOST_BUILD)/test_ui_md_layout
 	@$(MAKE) --no-print-directory test-sdk
 	@python3 ../test/examples/check.py --self-test --build $(abspath $(HOST_BUILD))/examples-selftest
 

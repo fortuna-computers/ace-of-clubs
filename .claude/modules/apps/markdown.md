@@ -13,3 +13,5 @@ Task 9.2.18: a Markdown widget for the UI library. 9.2.18a (done) is the documen
 - `sdk/ui/md/md_internal.h`: private declarations (`ui_md_doc`, `ui__md_parse`, `ui__md_free`), one line per file at its top.
 - `sdk/ui/md/md_doc.c`: md4c's callbacks into the model.
 - `sdk/ui/test/test_ui_md_doc.c`: host test (`make test`).
+- `sdk/ui/md/md_layout.c`: the layout (9.2.18b): blocks to positioned fragments (`ui_md_frag`), decorations (`ui_md_deco`: rules, quote bars, code boxes, table grid, task boxes) and link boxes (`ui_md_hit`); metrics are named constants at its top. Inline text goes pieces (runs + generated `[`/`]`) -> one cell per code point -> `flow()` (wrap) -> `finish_line()` (alignment, table cut, code backgrounds, hits).
+- `sdk/ui/test/test_ui_md_layout.c`: host test (`make test`).

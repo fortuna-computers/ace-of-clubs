@@ -138,6 +138,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
+| 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 
 
 

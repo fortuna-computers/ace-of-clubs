@@ -1,0 +1,458 @@
+# Host unit tests: incremental and parallel. Run by `make test` / `make test-all`
+# in kernel/ (kernel/Makefile calls this file as a sub-make with cwd = kernel/,
+# so every path below is relative to kernel/).
+#
+# Each test is a block of variables; the generic rules at the end build its
+# objects (with header dependencies), link it, run it and write a stamp
+# build/host/<test>.ok. A test reruns only when its binary or a listed input
+# changed. The output of a run is in build/host/<test>.log.
+#
+# To add a test, add one block and put its name in TESTS:
+#
+#   TESTS += test_path
+#   test_path_SRC   = lib/test/test_path.c lib/path.c   # sources (compiled per test)
+#   test_path_FLAGS = -I .                              # compile flags, after HOST_CFLAGS
+#   # optional:
+#   #   test_x_LDFLAGS = -Wl,--wrap=poll   link flags
+#   #   test_x_LIBS    = $(B)/libui.a      archives/objects linked after the sources
+#   #   test_x_LDLIBS  = -lm               system libraries
+#   #   test_x_DEPS    = file ...          other inputs the test reads (rerun when they change)
+#   #   test_x_ARGS    = args ...          command-line arguments of the run
+
+B            = $(HOST_BUILD)
+$(shell mkdir -p $(HOST_BUILD))
+HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
+VTERM_HOST_CFLAGS = -std=c99 -g -w -I ../sdk/vterm/include
+
+# --- Generic rules ----------------------------------------------------------
+
+# One object of <1> (a test or library) from source <2>; the object name keeps
+# the source path ("/" becomes "__") so two sources never collide.
+define OBJ_RULE
+$(B)/obj/$(1)/$(subst /,__,$(2)).o: $(2)
+	@mkdir -p $$(@D)
+	cc $(or $($(1)_BASE),$(HOST_CFLAGS)) $($(1)_FLAGS) -MMD -MP -c -o $$@ $$<
+endef
+
+define OBJS
+$(foreach s,$($(1)_SRC),$(B)/obj/$(1)/$(subst /,__,$(s)).o)
+endef
+
+# A static library <1>: build/host/<1>.a from <1>_SRC.
+define LIB_RULE
+$(foreach s,$($(1)_SRC),$(eval $(call OBJ_RULE,$(1),$(s))))
+$(B)/$(1).a: $(call OBJS,$(1))
+	rm -f $$@
+	ar rcs $$@ $$^
+endef
+
+# A test <1>: link, then run into a stamp.
+define TEST_RULE
+$(foreach s,$($(1)_SRC),$(eval $(call OBJ_RULE,$(1),$(s))))
+$(B)/$(1): $(call OBJS,$(1)) $($(1)_LIBS)
+	cc $(HOST_CFLAGS) $($(1)_FLAGS) $($(1)_LDFLAGS) -o $$@ $(call OBJS,$(1)) $($(1)_LIBS) $($(1)_LDLIBS)
+$(B)/$(1).ok: $(B)/$(1) $($(1)_DEPS)
+	@if $(B)/$(1) $($(1)_ARGS) > $(B)/$(1).log 2>&1; then echo "PASS $(1)"; touch $$@; \
+	else echo "FAIL $(1)"; cat $(B)/$(1).log; rm -f $$@; exit 1; fi
+endef
+
+# --- Shared libraries -------------------------------------------------------
+
+# The widget library's sources for the ui host tests (sdk/ui/test/).
+UI_HOST_SRC = $(filter-out %/ui_backend_wm.c,$(wildcard ../sdk/ui/ui_*.c))
+UI_INC      = -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client
+
+libui_SRC   = $(UI_HOST_SRC) ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
+libui_FLAGS = -std=c2x -D_DEFAULT_SOURCE $(UI_INC)
+# fake_backend.c defines __wrap_poll: linked as an object, never from the archive
+# (an archive member is only pulled for a symbol already undefined).
+libui_OBJ_SRC = ../sdk/ui/test/fake_backend.c
+FAKE_BACKEND  = $(B)/obj/libui/$(subst /,__,$(libui_OBJ_SRC)).o
+$(eval $(call OBJ_RULE,libui,$(libui_OBJ_SRC)))
+UI_LIBS     = $(FAKE_BACKEND) $(B)/libui.a
+UI_LDFLAGS  = -Wl,--wrap=poll
+
+# The vendored Lua as a host library (without lua.c), for the Lua binding's tests.
+liblua_SRC  = $(filter-out ../programs/lua/lua.c,$(wildcard ../programs/lua/*.c))
+liblua_BASE = -O1 -w -std=gnu11 -DLUA_USE_LINUX
+
+libvterm_SRC  = $(wildcard ../sdk/vterm/src/*.c)
+libvterm_BASE = $(VTERM_HOST_CFLAGS)
+
+libz_SRC   = $(wildcard ../sdk/zlib/src/*.c)
+libz_BASE  = -std=gnu11 -g -w -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include
+
+LIBS = libui liblua libvterm libz
+
+# --- Tests ------------------------------------------------------------------
+
+TESTS += test_tty
+test_tty_SRC   = drivers/tty/test/test_tty.c drivers/tty/tty_escape.c drivers/tty/tty_ldisc.c \
+                 drivers/tty/tty_queue.c drivers/tty/tty_report.c lib/utf8.c
+test_tty_FLAGS = -I . -I drivers/tty
+
+TESTS += test_pty_ring
+test_pty_ring_SRC   = drivers/tty/test/test_pty_ring.c drivers/tty/pty_ring.c
+test_pty_ring_FLAGS = -I drivers/tty
+
+TESTS += test_kshell
+test_kshell_SRC   = kshell/test/test_kshell.c kshell/kshell_line.c kshell/kshell_parse.c \
+                    kshell/kshell_format.c kshell/kshell_banner.c lib/utf8.c
+test_kshell_FLAGS = -I . -I kshell
+
+TESTS += test_edbuf
+test_edbuf_SRC   = kshell/test/test_edbuf.c kshell/kshell_edbuf.c
+test_edbuf_FLAGS = -I . -I kshell
+
+TESTS += test_utf8
+test_utf8_SRC   = lib/test/test_utf8.c lib/utf8.c
+test_utf8_FLAGS = -I .
+
+TESTS += test_path
+test_path_SRC   = lib/test/test_path.c lib/path.c
+test_path_FLAGS = -I .
+
+TESTS += test_file
+test_file_SRC   = file/test/test_file.c file/file.c file/file_vfs.c file/file_dir.c file/file_mem.c
+test_file_FLAGS = -D_DEFAULT_SOURCE -I . -I file
+
+TESTS += test_pipe_buf
+test_pipe_buf_SRC   = file/test/test_pipe_buf.c file/pipe_buf.c
+test_pipe_buf_FLAGS = -I . -I file
+
+TESTS += test_mq_buf
+test_mq_buf_SRC   = ipc/test/test_mq_buf.c ipc/mq_buf.c
+test_mq_buf_FLAGS = -I . -I ipc
+
+TESTS += test_compat
+test_compat_SRC   = ../programs/sbase-port/test/test_compat.c ../programs/sbase-port/ace_compat.c
+test_compat_FLAGS = -Wno-nonnull-compare -D_POSIX_C_SOURCE=200809L -I ../programs/sbase-port
+
+TESTS += test_fs
+test_fs_SRC   = fs/test/test_fs.c fs/fs_mbr.c
+test_fs_FLAGS = -I . -I fs
+
+TESTS += test_fs_rom
+test_fs_rom_SRC   = fs/test/test_fs_rom.c fs/fs_rom_dir.c
+test_fs_rom_FLAGS = -I . -I fs
+
+TESTS += test_fs_fds
+test_fs_fds_SRC   = fs/test/test_fs_fds.c fs/fs_fds.c
+test_fs_fds_FLAGS = -I . -I fs
+
+TESTS += test_ds1307
+test_ds1307_SRC   = drivers/ds1307/test/test_ds1307.c drivers/ds1307/ds1307_regs.c
+test_ds1307_FLAGS = -I . -I drivers/ds1307
+
+TESTS += test_gpu_flow
+test_gpu_flow_SRC   = drivers/gpu/test/test_gpu_flow.c drivers/gpu/gpu_flow.c
+test_gpu_flow_FLAGS = -I . -I drivers/gpu
+
+TESTS += test_gfx_events
+test_gfx_events_SRC   = gfx/test/test_gfx_events.c gfx/gfx_events.c
+test_gfx_events_FLAGS = -I . -I gfx
+
+TESTS += test_clock
+test_clock_SRC   = clock/test/test_clock.c clock/clock_parse.c
+test_clock_FLAGS = -I . -I clock
+
+TESTS += test_proc_table
+test_proc_table_SRC   = proc/test/test_proc_table.c proc/proc_table.c proc/proc_env.c
+test_proc_table_FLAGS = -I . -I proc
+
+TESTS += test_proc_fd
+test_proc_fd_SRC   = proc/test/test_proc_fd.c proc/proc_fd.c
+test_proc_fd_FLAGS = -I . -I proc
+
+TESTS += test_proc_env
+test_proc_env_SRC   = proc/test/test_proc_env.c proc/proc_env.c
+test_proc_env_FLAGS = -I . -I proc
+
+TESTS += test_proc_sig
+test_proc_sig_SRC   = proc/test/test_proc_sig.c proc/proc_sig.c
+test_proc_sig_FLAGS = -D_DEFAULT_SOURCE -I . -I proc
+
+TESTS += test_mem
+test_mem_SRC   = mem/test/test_mem.c mem/mem.c
+test_mem_FLAGS = -I . -I mem
+
+TESTS += test_loader_symbols
+test_loader_symbols_SRC   = loader/test/test_loader_symbols.c loader/loader_symbols.c
+test_loader_symbols_FLAGS = -I . -I loader
+
+TESTS += test_sh
+test_sh_SRC   = ../programs/sh/test/test_sh.c ../programs/sh/sh_parse.c ../programs/sh/sh_expand.c
+test_sh_FLAGS = -I ../programs/sh
+
+TESTS += test_alias
+test_alias_SRC   = ../programs/sh/test/test_alias.c ../programs/sh/sh_alias.c
+test_alias_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh
+
+TESTS += test_ping
+test_ping_SRC   = ../programs/ping/test/test_ping.c ../programs/ping/ping_icmp.c
+test_ping_FLAGS = -I ../programs/ping
+
+TESTS += test_mdview
+test_mdview_SRC   = ../programs/mdview/test/test_mdview.c ../programs/mdview/mdview_link.c
+test_mdview_FLAGS = -I ../programs/mdview
+
+TESTS += test_help_tree
+test_help_tree_SRC   = ../programs/help/test/test_help_tree.c ../programs/help/help_tree.c ../sdk/md4c/md4c.c
+test_help_tree_FLAGS = -I ../programs/help -I ../sdk/md4c -DDOC_DIR=\"../doc\"
+test_help_tree_DEPS  = $(shell find ../doc -name '*.md')
+
+TESTS += test_files
+test_files_SRC   = ../programs/files/test/test_files.c ../programs/files/files_path.c \
+                   ../programs/files/files_open.c ../programs/files/files_ops.c ../programs/files/files_clip.c
+test_files_FLAGS = -D_DEFAULT_SOURCE -I ../programs/files
+
+TESTS += test_pixed
+test_pixed_SRC   = ../programs/pixed/test/test_pixed.c ../programs/pixed/px_image.c ../programs/pixed/px_fvb.c \
+                   ../programs/pixed/px_file.c ../programs/pixed/px_tools.c ../programs/pixed/px_undo.c \
+                   ../programs/pixed/px_text.c ../programs/pixed/px_runs.c
+test_pixed_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/pixed -I ../sdk/zlib/include
+test_pixed_LIBS  = $(B)/libz.a
+
+TESTS += test_term_settings
+test_term_settings_SRC   = ../programs/term/test/test_term_settings.c ../programs/term/term_settings.c
+test_term_settings_FLAGS = -I ../programs/term
+
+TESTS += test_nc_args
+test_nc_args_SRC   = ../programs/nc/test/test_nc_args.c ../programs/nc/nc_args.c
+test_nc_args_FLAGS = -I ../programs/nc
+
+TESTS += test_telnet_proto
+test_telnet_proto_SRC   = ../programs/telnet/test/test_telnet_proto.c ../programs/telnet/telnet_proto.c
+test_telnet_proto_FLAGS = -I ../programs/telnet
+
+TESTS += test_gopher
+test_gopher_SRC   = ../programs/gopher/test/test_gopher.c ../programs/gopher/gopher_url.c \
+                    ../programs/gopher/gopher_menu.c ../programs/gopher/gopher_hist.c
+test_gopher_FLAGS = -D_DEFAULT_SOURCE -I ../programs/gopher
+
+TESTS += test_url
+test_url_SRC   = ../programs/fetch/test/test_url.c ../programs/fetch/url.c
+test_url_FLAGS = -I ../programs/fetch
+
+TESTS += test_http
+test_http_SRC   = ../programs/fetch/test/test_http.c ../programs/fetch/http.c ../programs/fetch/url.c
+test_http_FLAGS = -I ../programs/fetch
+
+TESTS += test_fetch_args
+test_fetch_args_SRC   = ../programs/fetch/test/test_fetch_args.c ../programs/fetch/fetch_args.c
+test_fetch_args_FLAGS = -I ../programs/fetch
+
+TESTS += test_edit
+test_edit_SRC   = ../programs/sh/test/test_edit.c ../programs/sh/sh_edit.c ../programs/sh/sh_complete.c
+test_edit_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh
+
+TESTS += test_loader_stack
+test_loader_stack_SRC   = loader/test/test_loader_stack.c loader/loader_stack.c
+test_loader_stack_FLAGS = -I loader
+
+TESTS += test_config_parse
+test_config_parse_SRC   = config/test/test_config_parse.c config/config_parse.c
+test_config_parse_FLAGS = -I . -I config
+
+TESTS += test_net_policy
+test_net_policy_SRC   = net/test/test_net_policy.c net/net_policy.c
+test_net_policy_FLAGS = -I net
+
+TESTS += test_net_addrinfo
+test_net_addrinfo_SRC   = net/test/test_net_addrinfo.c net/net_addrinfo.c
+test_net_addrinfo_FLAGS = -I net
+
+TESTS += test_net_tls_err
+test_net_tls_err_SRC   = net/test/test_net_tls_err.c net/net_tls_err.c
+test_net_tls_err_FLAGS = -I net
+
+WM_INC = -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client
+
+TESTS += test_wm_proto
+test_wm_proto_SRC   = ../sdk/wm/test/test_wm_proto.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
+test_wm_proto_FLAGS = -std=c2x -I ../sdk/wm -I ../sdk/fortuna_client
+
+TESTS += test_wm_parts
+test_wm_parts_SRC   = ../programs/wm/test/test_wm_parts.c ../programs/wm/wm_alloc.c ../programs/wm/wm_batch.c \
+                      ../programs/wm/wm_route.c
+test_wm_parts_FLAGS = -std=c2x $(WM_INC)
+
+TESTS += test_wm_calendar
+test_wm_calendar_SRC   = ../programs/wm/test/test_wm_calendar.c ../programs/wm/wm_calendar.c
+test_wm_calendar_FLAGS = -std=c2x -I ../programs/wm
+
+TESTS += test_wm_menu
+test_wm_menu_SRC   = ../programs/wm/test/test_wm_menu.c ../programs/wm/wm_menu.c ../programs/wm/wm_desks.c \
+                     ../programs/wm/wm_theme.c ../sdk/wm/wm_proto.c
+test_wm_menu_FLAGS = -std=c2x $(WM_INC)
+
+TESTS += test_wm_start
+test_wm_start_SRC   = ../programs/wm/test/test_wm_start.c ../programs/wm/wm_startmenu.c ../programs/wm/wm_status.c \
+                      ../programs/wm/wm_menu.c ../programs/wm/wm_desks.c ../sdk/wm/wm_proto.c
+test_wm_start_FLAGS = -std=c2x $(WM_INC) -I ../sdk/include
+
+TESTS += test_ide
+test_ide_SRC   = ../programs/ide/test/test_ide.c ../programs/ide/ide_project.c ../programs/ide/ide_recent.c \
+                 ../programs/ide/ide_kind.c ../programs/ide/ide_errscan.c
+test_ide_FLAGS = -I ../programs/ide
+
+TESTS += test_game
+test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
+                  $(filter-out %/game_backend_wm.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c
+test_game_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client
+
+TESTS += test_wificonf
+test_wificonf_SRC   = ../programs/wificonf/test/test_wificonf.c ../programs/wificonf/wificonf_text.c
+test_wificonf_FLAGS = -std=c2x -I ../programs/wificonf -I ../sdk/include
+
+TESTS += test_calc_std
+test_calc_std_SRC    = ../programs/calc/test/test_calc_std.c ../programs/calc/calc_std.c
+test_calc_std_FLAGS  = -std=c2x -I ../programs/calc
+test_calc_std_LDLIBS = -lm
+
+TESTS += test_calc_prog
+test_calc_prog_SRC   = ../programs/calc/test/test_calc_prog.c ../programs/calc/calc_prog.c
+test_calc_prog_FLAGS = -std=c2x -I ../programs/calc
+
+TESTS += test_settings
+test_settings_SRC   = ../programs/settings/test/test_settings.c ../programs/settings/settings_model.c \
+                      ../programs/settings/settings_theme.c ../programs/settings/settings_text.c
+test_settings_FLAGS = -std=c2x -D_POSIX_C_SOURCE=200809L -I ../programs/settings -I ../sdk/include
+test_settings_DEPS  = ../programs/etc/system.conf $(wildcard ../programs/etc/themes/*.conf)
+
+TESTS += test_wm_states
+test_wm_states_SRC   = ../programs/wm/test/test_wm_states.c ../programs/wm/wm_states.c
+test_wm_states_FLAGS = -std=c2x $(WM_INC)
+
+TESTS += test_wm_desks
+test_wm_desks_SRC   = ../programs/wm/test/test_wm_desks.c ../programs/wm/wm_desks.c
+test_wm_desks_FLAGS = -std=c2x $(WM_INC)
+
+TESTS += test_wm_clip
+test_wm_clip_SRC   = ../programs/wm/test/test_wm_clip.c ../programs/wm/wm_clip.c
+test_wm_clip_FLAGS = -std=c2x $(WM_INC) -I ../sdk/include
+
+TESTS += test_wm_shot
+test_wm_shot_SRC   = ../programs/wm/test/test_wm_shot.c ../programs/wm/wm_shot.c
+test_wm_shot_FLAGS = -std=c2x $(WM_INC)
+
+# The code editor's parts (sdk/ui/code/), without a backend.
+CODE_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/code $(UI_INC)
+CODE_SYN   = ../sdk/ui/code/code_syntax.c ../sdk/ui/code/code_lang_lua.c ../sdk/ui/code/code_lang_c.c \
+             ../sdk/ui/code/code_lang_md.c ../sdk/ui/code/code_buf.c ../sdk/ui/ui_utf8.c
+
+TESTS += test_code_buf
+test_code_buf_SRC   = ../sdk/ui/test/test_code_buf.c ../sdk/ui/code/code_buf.c ../sdk/ui/ui_utf8.c
+test_code_buf_FLAGS = $(CODE_FLAGS)
+
+TESTS += test_code_syntax
+test_code_syntax_SRC   = ../sdk/ui/test/test_code_syntax.c $(CODE_SYN)
+test_code_syntax_FLAGS = $(CODE_FLAGS)
+
+TESTS += test_code_fold
+test_code_fold_SRC   = ../sdk/ui/test/test_code_fold.c ../sdk/ui/code/code_fold.c ../sdk/ui/code/code_regions.c $(CODE_SYN)
+test_code_fold_FLAGS = $(CODE_FLAGS)
+
+TESTS += test_code_vi
+test_code_vi_SRC   = ../sdk/ui/test/test_code_vi.c ../sdk/ui/code/code_vi.c ../sdk/ui/code/code_vi_motion.c \
+                     ../sdk/ui/code/code_vi_textobj.c ../sdk/ui/code/code_vi_search.c ../sdk/regex/ace_regex.c \
+                     ../sdk/ui/code/code_buf.c ../sdk/ui/ui_utf8.c
+test_code_vi_FLAGS = $(CODE_FLAGS)
+
+# The widget tests: the test's own source, the shared libui.a and fake_backend.o.
+UI_TESTS = test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown test_ui_context \
+           test_ui_group test_ui_rows test_ui_area test_ui_hex test_ui_dialog test_ui_msgbox test_ui_fontdlg \
+           test_ui_filedlg test_ui_color test_ui_clip test_ui_tree_store test_ui_tree test_ui_drag test_ui_tabs \
+           test_ui_split
+TESTS += $(UI_TESTS)
+$(foreach t,$(UI_TESTS),$(eval $(t)_SRC = ../sdk/ui/test/$(t).c))
+$(foreach t,$(UI_TESTS),$(eval $(t)_FLAGS = -std=c2x -D_DEFAULT_SOURCE $(UI_INC)))
+$(foreach t,$(UI_TESTS),$(eval $(t)_LIBS = $(UI_LIBS)))
+$(foreach t,$(UI_TESTS),$(eval $(t)_LDFLAGS = $(UI_LDFLAGS)))
+
+TESTS += test_ui_code
+test_ui_code_SRC     = ../sdk/ui/test/test_ui_code.c $(wildcard ../sdk/ui/code/*.c) ../sdk/regex/ace_regex.c
+test_ui_code_FLAGS   = $(CODE_FLAGS)
+test_ui_code_LIBS    = $(UI_LIBS)
+test_ui_code_LDFLAGS = $(UI_LDFLAGS)
+
+TESTS += test_lui
+test_lui_SRC     = ../programs/lualib/ui.so/test/test_lui.c $(wildcard ../programs/lualib/ui.so/lui*.c)
+test_lui_FLAGS   = -std=gnu2x -D_DEFAULT_SOURCE -I ../programs/lualib/ui.so -I ../sdk/lua $(UI_INC)
+test_lui_LIBS    = $(UI_LIBS) $(B)/liblua.a
+test_lui_LDFLAGS = $(UI_LDFLAGS)
+test_lui_LDLIBS  = -lm -ldl
+test_lui_ARGS    = $(wildcard ../programs/lualib/ui.so/test/*.lua)
+test_lui_DEPS    = $(test_lui_ARGS)
+
+TESTS += test_vterm
+test_vterm_SRC   = ../sdk/vterm/test/test_vterm.c
+test_vterm_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/vterm/include
+test_vterm_LIBS  = $(B)/libvterm.a
+
+TESTS += test_zlib
+test_zlib_SRC   = ../sdk/zlib/test/test_zlib.c
+test_zlib_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include
+test_zlib_LIBS  = $(B)/libz.a
+
+TESTS += test_ui_term
+test_ui_term_SRC     = ../sdk/ui/test/test_ui_term.c $(wildcard ../sdk/ui/term/*.c)
+test_ui_term_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/term $(UI_INC) -I ../sdk/vterm/include
+test_ui_term_LIBS    = $(UI_LIBS) $(B)/libvterm.a
+test_ui_term_LDFLAGS = $(UI_LDFLAGS)
+
+# The markdown tests run under UBSan, so test_ui_md compiles its own widget
+# objects with it instead of linking libui.a.
+TESTS += test_ui_md
+test_ui_md_SRC     = ../sdk/ui/test/test_ui_md.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
+                     $(wildcard ../sdk/ui/md/*.c) ../sdk/md4c/md4c.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
+test_ui_md_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui -I ../sdk/ui/md $(UI_INC) -I ../sdk/md4c
+test_ui_md_LDFLAGS = -fsanitize=undefined $(UI_LDFLAGS)
+
+TESTS += test_ui_md_doc
+test_ui_md_doc_SRC     = ../sdk/ui/test/test_ui_md_doc.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
+test_ui_md_doc_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
+test_ui_md_doc_LDFLAGS = -fsanitize=undefined
+
+TESTS += test_ui_md_layout
+test_ui_md_layout_SRC     = ../sdk/ui/test/test_ui_md_layout.c ../sdk/ui/md/md_layout.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
+test_ui_md_layout_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
+test_ui_md_layout_LDFLAGS = -fsanitize=undefined
+
+# --- Checks that are not a compiled test ------------------------------------
+
+CHECKS = screenshot vtdump examples-selftest sdk
+
+$(B)/screenshot.ok: tools/test_screenshot.py tools/screenshot.py
+	@if python3 -B tools/test_screenshot.py > $(B)/screenshot.log 2>&1; then echo "PASS screenshot"; touch $@; \
+	else echo "FAIL screenshot"; cat $(B)/screenshot.log; rm -f $@; exit 1; fi
+
+# vtdump is a program for the board; here it is only syntax-checked.
+$(B)/vtdump.ok: ../programs/tests/vtdump/vtdump.c $(wildcard ../sdk/vterm/include/*.h)
+	@if cc $(HOST_CFLAGS) -std=gnu11 -I ../sdk/vterm/include -I ../sdk/include -fsyntax-only $< > $(B)/vtdump.log 2>&1; \
+	then echo "PASS vtdump (syntax)"; touch $@; \
+	else echo "FAIL vtdump"; cat $(B)/vtdump.log; rm -f $@; exit 1; fi
+
+$(B)/examples-selftest.ok: ../test/examples/check.py
+	@if python3 ../test/examples/check.py --self-test --build $(abspath $(B))/examples-selftest > $(B)/examples-selftest.log 2>&1; \
+	then echo "PASS examples-selftest"; touch $@; \
+	else echo "FAIL examples-selftest"; cat $(B)/examples-selftest.log; rm -f $@; exit 1; fi
+
+# test-sdk (kernel/Makefile) builds sdk/example both ways; it reruns when what it
+# builds changes. Without the toolchain it prints its skip line and writes no stamp.
+SDK_DEPS = $(shell find ../sdk/example ../sdk/include -type f) ../sdk/ace.mk ../sdk/ace-program.cmake \
+           ../sdk/symbols.txt $(wildcard ../sdk/lua/*.h) \
+           $(addprefix ../programs/lua/,lua.h luaconf.h lauxlib.h lualib.h)
+$(B)/sdk.ok: $(SDK_DEPS)
+	@if command -v xtensa-esp32s3-elf-gcc >/dev/null; then $(MAKE) --no-print-directory test-sdk && touch $@; \
+	else $(MAKE) --no-print-directory test-sdk; fi
+
+# --- Wiring -----------------------------------------------------------------
+
+$(foreach l,$(LIBS),$(eval $(call LIB_RULE,$(l))))
+$(foreach t,$(TESTS),$(eval $(call TEST_RULE,$(t))))
+
+-include $(wildcard $(B)/obj/*/*.d)
+
+.PHONY: test
+test: $(addprefix $(B)/,$(addsuffix .ok,$(TESTS) $(CHECKS)))

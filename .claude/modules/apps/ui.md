@@ -75,8 +75,8 @@ What a widget task touches, so plans and developers don't have to search the bui
   UI_CHANGED, ...)`, hidden when not needed (`ui_area.c` is the model). Events go at the end of
   `ui.h`'s event enum. Font cell: `ui__font_cell`.
 - **Host tests**: `sdk/ui/test/test_ui_<name>.c` on the fake backend (`fake_backend.c/h`). Add
-  the name to the explicit list in `kernel/Makefile`'s `test` loop (`for t in test_ui ...`); a test
-  that links an extra library gets its own lines, like `test_ui_term`.
+  a block to `test/host.mk` (the `UI_TESTS` list links `libui.a` and `fake_backend.o`); a test
+  that needs an extra library or flags gets its own block, like `test_ui_term`.
 - **Board and by hand**: a `test_<name>()` in `programs/tests/uitest/uitest.c` (run by
   `test/board/ui.t`, which matches its "N passed, 0 failed" line), and a window in
   `programs/tests/uidemo/uidemo.c` for checks by eye.

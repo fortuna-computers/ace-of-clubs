@@ -20,7 +20,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 1.7 Move shell programs to `/sys/sh` and GUI programs to `/sys/wm`, both on the PATH. Plan `rom-layout.md`; after 12.3b. | ✅ | M | Sonnet |
-| 1.8 Incremental, parallel host tests: `make test`'s rules move to `test/host.mk` (one block per test, shared `libui.a`/`libvterm.a`, header deps, `-j`, a stamp per test so only what changed reruns; `make test-all`). Plan `host-tests-incremental.md`; after the running queue (it edits `kernel/Makefile`). | ✅ | M | Sonnet |
 
 ### 3. Shell → needs 2
 
@@ -150,6 +149,7 @@ Finished roadmap tasks, under their section headings. Numbers stay as they were.
 - [x] 1.2 Report upstream: the elf_loader `.text` rounding bug and the GNU ld 2.45 `.eh_frame` crash (`.claude/modules/kernel/loader.md`). Dropped: kept as permanent workarounds (DECISIONS 2026-12-05).
 - [x] 1.3 Review `.claude/OPEN_QUESTIONS.md` (TTY input choices, kshell choices).
 - [x] 1.4 kshell: more inspection commands (heap, tasks); Ctrl-C to stop its own long output (`ram`, `cat`).
+- [x] 1.8 Incremental, parallel host tests: `make test`'s rules moved to `test/host.mk` (one block per test, shared `libui.a`/`libvterm.a`/`libz.a`/`liblua.a`, header deps, `-j`, a stamp per test so only what changed reruns; `make test-all`, `J=<n>`). Cold run 50 s (was 100-185 s), no change 0.3 s, one ui source touched 2 s.
 
 ### 2. Process environment
 What the shell (3) needs from the kernel.

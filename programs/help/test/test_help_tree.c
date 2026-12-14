@@ -130,15 +130,17 @@ static void test_readme(void)
         return;
     }
 
-    // The three top-level items, in order.
+    // The four top-level items, in order.
     const help_node *top = root;
     CHECK(top != NULL && strcmp(top->text, "User documentation") == 0);
     CHECK(top != NULL && top->next != NULL
           && strcmp(top->next->text, "Developer documentation") == 0);
     CHECK(top != NULL && top->next != NULL && top->next->next != NULL
-          && strcmp(top->next->next->text, "Internals") == 0);
-    CHECK(top != NULL && top->next != NULL && top->next->next != NULL
-          && top->next->next->next == NULL);
+          && strcmp(top->next->next->text, "Game development") == 0);
+    CHECK(top != NULL && top->next != NULL && top->next->next != NULL && top->next->next->next != NULL
+          && strcmp(top->next->next->next->text, "Internals") == 0);
+    CHECK(top != NULL && top->next != NULL && top->next->next != NULL && top->next->next->next != NULL
+          && top->next->next->next->next == NULL);
 
     const help_node *sh = help_tree_find(root, "user/apps/shell/sh.md");
     CHECK(sh != NULL && strcmp(sh->text, "sh") == 0);

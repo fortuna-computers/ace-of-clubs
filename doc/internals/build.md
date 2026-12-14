@@ -18,7 +18,8 @@ source load-esp32.sh     # in kernel/
 | `make run` | flash, then monitor |
 | `make menuconfig` | edit the ESP-IDF configuration |
 | `make size` | memory usage |
-| `make test` | host unit tests, and the SDK checks |
+| `make test` | host unit tests that changed, and the SDK checks |
+| `make test-all` | every host unit test, whether or not it changed |
 | `make examples-test` | the inline examples of `doc/` |
 | `make board-test` | the board test battery over the UART |
 | `make reset`, `make erase`, `make clean` | restart, erase the flash, clean |
@@ -66,6 +67,13 @@ byte for byte. See [Getting started with the SDK](../developer/getting-started-s
   library's logic and so on) built with the PC's compiler, with no board and no
   ESP-IDF. With the ESP-IDF environment loaded it also checks the SDK's two recipes
   and runs the examples checker's self-test.
+  It is incremental and parallel: each test leaves a stamp `build/host/<test>.ok`
+  and reruns only when its sources, a header they include or a file it reads
+  changed (so a run after a small change takes seconds). `make test-all` reruns
+  everything; `J=<n>` sets the number of parallel jobs (default: every core). A
+  test's output is in `build/host/<test>.log`; a failure prints `FAIL <test>` and
+  that log. The rules are in `test/host.mk`: to add a host test, add one block there
+  (its sources, flags and libraries) and its name in `TESTS`.
 - **`make examples-test`** builds and parses the inline examples of `doc/`.
 - **`make board-test`** (`test/board/`, about 4 minutes) drives `sh` over the UART
   from a PC through the CH340 and checks what the board does; see

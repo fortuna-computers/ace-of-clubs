@@ -345,7 +345,9 @@ static const command_t commands[] = {
     { "audio", "audio", kshell_cmd_audio,
       "  audio              show the I2S output: rate, frames written, timeouts, speaker\n"
       "  audio tone HZ MS   a square wave (HZ 20..20000, decimal) for MS ms (1..10000)\n"
-      "  audio speaker on|off  switch the speaker amplifier (the headphones stay on)\n" },
+      "  audio speaker on|off  switch the speaker amplifier (the headphones stay on)\n"
+      "  audio mixtest      arm a 1 s tone in the mixer; it plays after kshell exits\n"
+      "  audio volume [N]   show or set the master volume (0..100, saved)\n" },
     { "edit", "files", kshell_cmd_edit,
       "  edit FILE          edit a text file on a full screen (Ctrl-S save, Ctrl-Q quit)\n" },
     { "date", "system", cmd_date,
@@ -376,7 +378,7 @@ static const section_t sections[] = {
     { "graphics", "Graphics card link (SPI2) commands (bytes are hex):\n",
       "With no card, BUSY reads high and gpu send fails after 2 s.\n" },
     { "audio", "Audio output (I2S) commands (numbers are decimal):\n",
-      "The output is mono. Ctrl-C stops a long tone.\n" },
+      "The output is mono. Ctrl-C stops a long tone. The mixer is frozen while kshell runs.\n" },
     { "system", "Other commands:\n", "" },
     { "test", "Temporary feature tests:\n", "" },
 };

@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio.h"
+#include "audio/audio_test.h"
 #include "drivers/i2s_out.h"
 #include "kshell_con.h"
 
@@ -17,6 +19,10 @@ static void show_state(void)
     kshell_print("rate %u, slot %u, frames %llu, timeouts %u, speaker %s\n",
                  (unsigned)s.rate, (unsigned)s.slot_bits, (unsigned long long)s.frames,
                  (unsigned)s.timeouts, i2s_out_speaker_on() ? "on" : "off");
+    audio_stats_t m;
+    audio_stats(&m);
+    kshell_print("mixer %s, volume %d, blocks %llu, limited %llu\n", m.running ? "running" : "idle",
+                 m.volume, (unsigned long long)m.blocks, (unsigned long long)m.limited);
 }
 
 // Parse a decimal number in [lo, hi]; false when text is not one.
@@ -30,6 +36,8 @@ static bool parse_range(const char *text, long lo, long hi, long *value)
     return true;
 }
 
+// Writes the driver directly, not through the mixer: safe, because the mixer
+// task is frozen while kshell runs.
 static void tone(long hz, long ms)
 {
     static int16_t buf[BLOCK * 2];
@@ -63,7 +71,7 @@ void kshell_cmd_audio(int argc, char **argv)
         kshell_print("audio: output not set up (see the debug console)\n");
         return;
     }
-    long hz, ms;
+    long hz, ms, v;
     if (argc == 1) {
         show_state();
     } else if (strcmp(argv[1], "tone") == 0 && argc == 4
@@ -75,7 +83,17 @@ void kshell_cmd_audio(int argc, char **argv)
     } else if (strcmp(argv[1], "speaker") == 0 && argc == 3 && strcmp(argv[2], "off") == 0) {
         i2s_out_speaker(false);
         kshell_print("speaker off\n");
+    } else if (strcmp(argv[1], "mixtest") == 0 && argc == 2) {
+        audio_test_arm();
+        kshell_print("mixtest: armed, plays 1 s after kshell exits\n");
+    } else if (strcmp(argv[1], "volume") == 0 && argc == 2) {
+        kshell_print("volume %d\n", audio_get_volume());
+    } else if (strcmp(argv[1], "volume") == 0 && argc == 3 && parse_range(argv[2], 0, AUDIO_VOLUME_MAX, &v)) {
+        esp_err_t err = audio_set_volume((int)v);
+        kshell_print("volume %d\n", audio_get_volume());
+        if (err != ESP_OK)
+            kshell_print("not saved: %s\n", esp_err_to_name(err));
     } else {
-        kshell_print("usage: audio [tone HZ MS | speaker on|off]   (HZ 20..20000, MS 1..10000)\n");
+        kshell_print("usage: audio [tone HZ MS | speaker on|off | mixtest | volume [N]]   (HZ 20..20000, MS 1..10000, N 0..100)\n");
     }
 }

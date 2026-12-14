@@ -28,6 +28,7 @@
 #   espressif__elf_loader          loader: programs from /sys (managed component,
 #                                  main/idf_component.yml)
 idf_component_register(SRC_DIRS "."
+                                "../audio"
                                 "../clock"
                                 "../config"
                                 "../drivers/ds1307"

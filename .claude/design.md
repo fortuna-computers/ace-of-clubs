@@ -38,7 +38,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Terminal and input](modules/kernel/terminal.md) | The TTY (one, on UART0): canonical and raw modes, termios; input routing per video mode. |
 | [kshell](modules/kernel/kshell.md) | Built-in kernel monitor: freezes the computer while it runs; emergencies, debugging, temporary feature tests. |
 | [Drivers](modules/kernel/drivers.md) | Graphics card, SD card, Wi-Fi, audio DAC, I2C bus, RTC, external I/O. |
-| [Audio](modules/kernel/audio.md) | I2S driver, 44.1 kHz mixer task, beep, 16-channel synthesizer, 2 PCM streams, master volume. Designed, not built. |
+| [Audio](modules/kernel/audio.md) | I2S driver, 44.1 kHz mixer task, beep, 16-channel synthesizer, 2 PCM streams, master volume. Driver and mixer built (`kernel/audio/`); beep, synthesizer, PCM and the API not yet. |
 | Library (`kernel/lib/`) | Small pure-C helpers shared by modules, no module doc of their own: `utf8.h` (UTF-8 decoding for the line editors). |
 
 ### Built-in applications

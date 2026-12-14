@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "audio.h"
 #include "clock.h"
 #include "drivers/ds1307.h"
 #include "drivers/i2c.h"
@@ -73,6 +74,10 @@ void app_main(void)
         say(tty, "SD card bus setup failed (see the debug console)\n");
     else if (sd_present() && fs_mount_sd() != ESP_OK)
         say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
+
+    // After the card: the saved volume is read from it.
+    if (audio_init() != ESP_OK)
+        say(tty, "Audio mixer not started (see the debug console)\n");
 
     // After the card, so its settings (wifi.enabled, wifi.hostname) count.
     // Connecting goes on in the background.

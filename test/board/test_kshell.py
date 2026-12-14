@@ -280,6 +280,36 @@ def test_audio_command(b):
         leave(b)
 
 
+def test_audio_mixer(b):
+    def state():
+        out = "\n".join(k(b, "audio"))
+        m = re.search(r"mixer (\w+), volume (\d+), blocks (\d+)", out)
+        assert m, out
+        return m.group(1), int(m.group(2)), int(m.group(3))
+    enter(b)
+    try:
+        mode, volume, before = state()
+        assert mode == "idle", mode
+        out = "\n".join(k(b, "audio mixtest"))
+        assert "armed" in out, out
+    finally:
+        leave(b)
+    time.sleep(2)
+    enter(b)
+    try:
+        mode, volume, after = state()
+        assert mode == "idle", mode
+        assert 165 <= after - before <= 190, (before, after)
+        out = "\n".join(k(b, "audio volume 30"))
+        assert "volume 30" in out, out   # "not saved" is fine without an SD card
+        _, v, _ = state()
+        assert v == 30, v
+        out = "\n".join(k(b, "audio volume %d" % volume))
+        assert "volume %d" % volume in out, out
+    finally:
+        leave(b)
+
+
 def test_gpu_command(b):
     if not b.card:
         raise Skip("no graphics card")

@@ -92,7 +92,7 @@ page:
   - [Kernel drivers](internals/drivers/README.md)
     - [tty.h](internals/drivers/drv-tty.md), [pty.h](internals/drivers/drv-pty.md), [sd.h](internals/drivers/drv-sd.md), [gpu.h](internals/drivers/drv-gpu.md), [ds1307.h](internals/drivers/drv-ds1307.md), [i2c.h](internals/drivers/drv-i2c.md), [temp.h](internals/drivers/drv-temp.md), [i2s_out.h](internals/drivers/drv-i2s_out.md)
   - [Kernel modules](internals/modules/README.md)
-    - [clock.h](internals/modules/kernel-clock.md), [config.h](internals/modules/kernel-config.md), [file.h](internals/modules/kernel-file.md), [fs.h](internals/modules/kernel-fs.md), [gfx.h](internals/modules/kernel-gfx.md), [ipc.h](internals/modules/kernel-ipc.md), [kshell.h](internals/modules/kernel-kshell.md), [loader.h](internals/modules/kernel-loader.md), [mem.h](internals/modules/kernel-mem.md), [net.h and net_abi.h](internals/modules/kernel-net.md), [proc.h](internals/modules/kernel-proc.md), [path.h and utf8.h](internals/modules/kernel-lib.md)
+    - [audio.h](internals/modules/kernel-audio.md), [clock.h](internals/modules/kernel-clock.md), [config.h](internals/modules/kernel-config.md), [file.h](internals/modules/kernel-file.md), [fs.h](internals/modules/kernel-fs.md), [gfx.h](internals/modules/kernel-gfx.md), [ipc.h](internals/modules/kernel-ipc.md), [kshell.h](internals/modules/kernel-kshell.md), [loader.h](internals/modules/kernel-loader.md), [mem.h](internals/modules/kernel-mem.md), [net.h and net_abi.h](internals/modules/kernel-net.md), [proc.h](internals/modules/kernel-proc.md), [path.h and utf8.h](internals/modules/kernel-lib.md)
   - [Graphics card](internals/graphics-card.md)
   - [Networking](internals/networking.md)
   - [Build system](internals/build.md)

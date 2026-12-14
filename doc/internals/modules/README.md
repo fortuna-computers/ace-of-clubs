@@ -3,6 +3,7 @@
 The kernel's modules, one page per header (in `kernel/`). The overview is in
 [Kernel overview](../kernel-overview.md).
 
+- [audio.h](kernel-audio.md): the audio mixer and master volume
 - [clock.h](kernel-clock.md): the system clock
 - [config.h](kernel-config.md): the settings
 - [file.h](kernel-file.md): open files and descriptors

@@ -12,7 +12,7 @@ loader for programs compiled to ELF files.
   -----------------------------------------------------------------
   kernel modules
      proc   loader   mem   file   fs   ipc   tty/terminal
-     net    clock    config  gfx   kshell   lib
+     net    clock    config  gfx   kshell   lib   audio
   -----------------------------------------------------------------
   drivers   tty (UART0)  sd  gpu (SPI2)  ds1307  i2c
   -----------------------------------------------------------------
@@ -34,6 +34,7 @@ only that process.
 | `fs` | volumes: the root, the ROM disk, FAT partitions on the SD card | [File systems](filesystems.md), [kernel-fs](modules/kernel-fs.md) |
 | `ipc` | POSIX message queues | [IPC](ipc.md), [kernel-ipc](modules/kernel-ipc.md) |
 | `net` | Wi-Fi, lwIP sockets, TLS, NTP | [Networking](networking.md), [kernel-net](modules/kernel-net.md) |
+| `audio` | the mixer task: sums the sound sources, master volume, limiter, writes the I2S output | [kernel-audio](modules/kernel-audio.md) |
 | `clock` | the system clock from the DS1307 | [kernel-clock](modules/kernel-clock.md) |
 | `config` | the `system.conf` settings | [kernel-config](modules/kernel-config.md) |
 | `gfx` | the graphics card's byte stream for programs | [kernel-gfx](modules/kernel-gfx.md) |

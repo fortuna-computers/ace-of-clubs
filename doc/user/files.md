@@ -23,6 +23,7 @@ unreadable slot.
   set, dates count from 1980-01-01 from boot.
 - **Home.** `/sd/home` is `$HOME`. The shell runs `/sd/home/.shrc` when it
   starts (see [Configuration](configuration.md)).
+- **Volume.** `/sd/var/volume` holds the saved master volume, one number from 0 to 100.
 - **Settings.** `/sd/etc/` holds your settings and menu entries.
 - **Programs.** A program you build is copied to the card and run by path
   (`/sd/hello`). Lua modules go in `/sd/lib/lua/`.

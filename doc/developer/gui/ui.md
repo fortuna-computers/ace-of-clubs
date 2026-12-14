@@ -406,8 +406,9 @@ The messages a proc gets:
 | `UI_MSG_SET_TEXT`, `UI_MSG_FIT` | | the text changed; how big the text wants the widget |
 | `UI_MSG_TAB_STOP` | | may Tab land here? 1 (default) or 0 |
 | `UI_MSG_CONTEXT` | `ui_context *` | a context menu was asked for; bubbles |
-| `UI_MSG_EDIT` | `ui_edit_cmd *` | cut, copy, paste or select all |
+| `UI_MSG_EDIT` | `ui_edit_cmd *` | cut, copy, paste, select all, undo or redo |
 | `UI_MSG_MENU` | `int *` | an item of a popup menu this widget opened was picked |
+| `UI_MSG_CAN_EDIT` | `ui_edit_cmd *` | return 1 if the command applies now, else 0 (`ui_widget_can_edit`) |
 
 `ui_mouse` has `x`, `y`, `button`, `buttons`, `mods`, `inside`, `double_click`
 and `wheel`; `ui_key` has `hid` (the USB HID code), `mods`, `ch` (the Unicode
@@ -513,8 +514,10 @@ gets `UI_MENU` (the item's id) when one is picked, and `UI_MENU_CLOSED` always.
 ```c fragment
 int ui_clip_set_text(const char *utf8, size_t n);
 char *ui_clip_text(void);
-typedef enum { UI_EDIT_CUT, UI_EDIT_COPY, UI_EDIT_PASTE, UI_EDIT_SELECT_ALL } ui_edit_cmd;
+typedef enum { UI_EDIT_CUT, UI_EDIT_COPY, UI_EDIT_PASTE, UI_EDIT_SELECT_ALL,
+               UI_EDIT_UNDO, UI_EDIT_REDO } ui_edit_cmd;
 int ui_widget_edit(ui_widget *w, ui_edit_cmd cmd);
+int ui_widget_can_edit(ui_widget *w, ui_edit_cmd cmd);
 ```
 
 The window manager's clipboard, as text: `ui_clip_set_text` sets it (`n` 0 empties
@@ -524,4 +527,25 @@ the text area support cut (Ctrl+X, Shift+Del), copy (Ctrl+C, Ctrl+Ins), paste
 (Ctrl+V, Shift+Ins) and select all (Ctrl+A), and a right-click menu with them.
 `ui_widget_edit` sends one of them to a widget (for a program's Edit menu, with
 `ui_window_focused`): 1 done, 0 not applicable (no selection, read-only,
-password), -1 with `errno`.
+password, nothing to undo), -1 with `errno`. `ui_widget_can_edit` asks whether
+a command would do something now (for greying the menu): 1 yes, 0 no (also for
+a widget that does not edit), -1 with `errno` (`EINVAL`: a bad widget or
+command). For paste it says 1 when the widget takes text; it does not look at
+the clipboard.
+
+### Undo
+
+The text field and the text area keep an undo history: Ctrl+Z or Alt+Backspace
+undo, Ctrl+Y redoes (`UI_EDIT_UNDO`, `UI_EDIT_REDO`, and an Undo item at the top
+of the built-in menu). Undo and redo change the text like a user edit, so
+`UI_CHANGED` follows. A run of typing is one step (a blank typed after a
+non-blank starts the next one, so "hello world" takes two undos); a run of
+Backspace or Delete in one place is one step; a paste, a cut, typing over a
+selection, and `ui_area_replace` are steps of their own. Moving the cursor,
+clicking, undo and redo end a run. Undo puts back the text and the selection as
+they were before the step; redo puts the cursor after the redone text. A new
+edit drops what could be redone. `ui_widget_set_text`, `ui_area_append` and a
+cut made by a lower length limit clear the history. It holds up to 32 KB of
+stored text (the removed and inserted text of all steps; the oldest steps go
+first, the newest is kept even if bigger). A password field keeps none. A
+read-only area does not undo.

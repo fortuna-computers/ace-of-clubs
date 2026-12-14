@@ -101,7 +101,7 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## Notepad (9.4d)
 
-- Notepad's 64 KB file cap (`NP_MAX`) is provisional: 9.4d1 measures typing at 64 KB on the board (`uitest areabench`); above ~50 ms per edit it drops to 32 KB. The 32 KB undo history cap per widget (`UI_UNDO_MAX`) is provisional too.
+- Notepad's 64 KB file cap (`NP_MAX`) is provisional: 9.4d1 measured `ui_area_replace` on a 64 KB area on the board (`uitest areabench`, 2026-12-14): 78 ms per edit with wrap on, 61 ms off; both above ~50 ms, so Andre decides whether it drops to 32 KB (the paint of the whole text, not the edit, is likely the cost). The 32 KB undo history cap per widget (`UI_UNDO_MAX`) is provisional too.
 - **Terminal cursor after reset** (9.3c2): a full reset (RIS) or DECSCUSR 0 may give libvterm's blinking block instead of the configured `[term]` cursor. Provisional: accepted if restoring is not cheap. Lives in `sdk/ui/term/ui_term.c` (`on_settermprop`).
 - **Window resize past the screen** (9.3c3): `ui_window_resize` with a size larger than the screen: provisional, the WM places or clips as it likes and the program follows its GEOMETRY. Lives in `sdk/ui/ui_window.c`, `programs/wm/wm_windows.c` (`win_configure`).
 

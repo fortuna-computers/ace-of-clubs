@@ -51,7 +51,9 @@ size_t ui__edit_snap(const ui_edit *e, size_t i)
 }
 
 // Replace bytes [from, to) with ins (len inslen); the cursor goes after it.
-static int splice(ui_edit *e, size_t from, size_t to, const char *ins, size_t inslen)
+// kind says what the edit is for the undo history; -1: not recorded (the
+// caller clears the history or is undoing).
+static int splice(ui_edit *e, size_t from, size_t to, const char *ins, size_t inslen, int kind)
 {
     const char *s = ui__edit_str(e);
     size_t len = strlen(s), newlen = len - (to - from) + inslen;
@@ -64,6 +66,10 @@ static int splice(ui_edit *e, size_t from, size_t to, const char *ins, size_t in
     memcpy(n + from, ins, inslen);
     memcpy(n + from + inslen, s + to, len - to);
     n[newlen] = '\0';
+    // A failed record clears the history: editing goes on without undo.
+    if (kind >= 0 && !e->one_word)
+        ui__undo_record(&e->undo, kind, from, s + from, to - from, ins, inslen, e->cur,
+                        e->anchor);
     free(e->text);
     e->text = n;
     e->cur = e->anchor = from + inslen;
@@ -75,7 +81,8 @@ int ui__edit_set(ui_edit *e, const char *s)
     size_t len = strlen(s);
     if (e->max != 0 && len > e->max)
         return EINVAL;
-    return splice(e, 0, ui__edit_len(e), s, len);
+    ui__undo_clear(&e->undo);
+    return splice(e, 0, ui__edit_len(e), s, len, -1);
 }
 
 int ui__edit_set_max(ui_edit *e, size_t max)
@@ -89,7 +96,8 @@ int ui__edit_set_max(ui_edit *e, size_t max)
     while (cut < len && ui__utf8_next(s, cut) <= max)
         cut = ui__utf8_next(s, cut);
     size_t cur = e->cur < cut ? e->cur : cut, anchor = e->anchor < cut ? e->anchor : cut;
-    int err = splice(e, cut, len, "", 0);
+    ui__undo_clear(&e->undo);
+    int err = splice(e, cut, len, "", 0, -1);
     e->cur = cur;
     e->anchor = anchor;
     return err;
@@ -97,7 +105,68 @@ int ui__edit_set_max(ui_edit *e, size_t max)
 
 int ui__edit_insert(ui_edit *e, const char *s)
 {
-    return splice(e, lo(e), hi(e), s, strlen(s));
+    return splice(e, lo(e), hi(e), s, strlen(s), UI_UNDO_OTHER);
+}
+
+int ui__edit_type(ui_edit *e, const char *s)
+{
+    // Typing over a selection is a step of its own, as a paste is.
+    return splice(e, lo(e), hi(e), s, strlen(s),
+                  e->cur == e->anchor ? UI_UNDO_TYPE : UI_UNDO_OTHER);
+}
+
+int ui__edit_replace(ui_edit *e, size_t from, size_t to, const char *s)
+{
+    from = ui__edit_snap(e, from);
+    to = ui__edit_snap(e, to);
+    if (from > to)
+        return EINVAL;
+    return splice(e, from, to, s, strlen(s), UI_UNDO_OTHER);
+}
+
+bool ui__edit_can_undo(const ui_edit *e)
+{
+    return !e->one_word && ui__undo_can_undo(&e->undo);
+}
+
+bool ui__edit_can_redo(const ui_edit *e)
+{
+    return !e->one_word && ui__undo_can_redo(&e->undo);
+}
+
+int ui__edit_undo(ui_edit *e, bool *changed)
+{
+    const ui_undo_step *st = e->one_word ? NULL : ui__undo_back(&e->undo);
+    *changed = false;
+    if (st == NULL)
+        return 0;
+    int err = splice(e, st->pos, st->pos + st->ilen, st->removed, st->rlen, -1);
+    if (err != 0)
+        return err;
+    e->cur = st->cur;
+    e->anchor = st->anchor;
+    ui__undo_taken(&e->undo);
+    *changed = true;
+    return 0;
+}
+
+int ui__edit_redo(ui_edit *e, bool *changed)
+{
+    const ui_undo_step *st = e->one_word ? NULL : ui__undo_forward(&e->undo);
+    *changed = false;
+    if (st == NULL)
+        return 0;
+    int err = splice(e, st->pos, st->pos + st->rlen, st->inserted, st->ilen, -1);
+    if (err != 0)
+        return err;
+    ui__undo_applied(&e->undo);
+    *changed = true;
+    return 0;
+}
+
+void ui__edit_free(ui_edit *e)
+{
+    ui__undo_free(&e->undo);
 }
 
 static bool is_word(unsigned char c)
@@ -184,11 +253,12 @@ int ui__edit_delete(ui_edit *e, int dir, bool word, bool *changed)
     *changed = from != to;
     if (!*changed)
         return 0;
-    return splice(e, from, to, "", 0);
+    return splice(e, from, to, "", 0, lo(e) == hi(e) ? UI_UNDO_DELETE : UI_UNDO_OTHER);
 }
 
 void ui__edit_move(ui_edit *e, size_t to, bool extend)
 {
+    ui__undo_seal(&e->undo);
     e->cur = ui__edit_snap(e, to);
     if (!extend)
         e->anchor = e->cur;
@@ -196,12 +266,14 @@ void ui__edit_move(ui_edit *e, size_t to, bool extend)
 
 void ui__edit_select(ui_edit *e, size_t start, size_t end)
 {
+    ui__undo_seal(&e->undo);
     e->anchor = ui__edit_snap(e, start);
     e->cur = ui__edit_snap(e, end);
 }
 
 int ui__edit_append(ui_edit *e, const char *s)
 {
+    ui__undo_clear(&e->undo);   // the offsets in the steps would shift
     const char *old = ui__edit_str(e);
     size_t oldlen = strlen(old), addlen = strlen(s), len = oldlen + addlen;
     // Where the kept text starts: the first line start (never the very end)

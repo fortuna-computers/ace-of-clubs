@@ -749,6 +749,8 @@ static int edit_cmd(ui_widget *w, term *t, ui_edit_cmd cmd)
         select_all(w, t);
         return 1;
     case UI_EDIT_CUT:
+    case UI_EDIT_UNDO:
+    case UI_EDIT_REDO:
         break;   // the screen is not editable
     }
     return 0;

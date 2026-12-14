@@ -10,7 +10,7 @@ functions and events, in the [widget reference](ui-widgets.md).
 | [Check box](ui-widgets.md#check-box-and-radio-button) | `ui_check_new` | an on/off choice | `UI_CHANGED` |
 | [Radio button](ui-widgets.md#check-box-and-radio-button) | `ui_radio_new` | one choice out of a group | `UI_CHANGED` |
 | [Text field](ui-widgets.md#text-field) | `ui_field_new` | one line of text, or a password | `UI_CHANGED`, `UI_ACTIVATE` |
-| [Text area](ui-widgets.md#text-area) | `ui_area_new` | many lines of text, a log | `UI_CHANGED`, `UI_ACTIVATE` |
+| [Text area](ui-widgets.md#text-area) | `ui_area_new` | many lines of text, a log | `UI_CHANGED`, `UI_ACTIVATE`, `UI_AREA_CURSOR` |
 | [Hex view](ui-widgets.md#hex-view) | `ui_hex_new` | bytes as hex and ASCII (viewing; editing comes later) | `UI_HEX_CURSOR` |
 | [Scroll bar](ui-widgets.md#scroll-bar) | `ui_scroll_new` | scrolling and sliders | `UI_CHANGED` |
 | [List box](ui-widgets.md#list-box) | `ui_list_new` | pick one or several rows | `UI_CHANGED`, `UI_ACTIVATE` |

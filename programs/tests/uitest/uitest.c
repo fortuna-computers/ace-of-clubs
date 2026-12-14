@@ -6,6 +6,7 @@
 // uitest hold: a window with a widget; runs until killed.
 // uitest drag: two lists and a tree to drag selected rows between (task 9.9a), by hand;
 // prints each drag event; Ctrl copies, otherwise move. Runs until closed.
+// uitest areabench: times ui_area_replace on a 64 KB area (needs a running WM).
 // uitest clip: the clipboard through ui_clip_* against a running WM (task
 // 9.2.13): 3000 bytes set and read back, then empty; prints "ok" or what
 // failed, and leaves the clipboard empty.
@@ -325,6 +326,53 @@ static int child_clip(void)
     ui_exit();
     printf("%s\n", ok ? "ok" : "failed");
     return ok ? 0 : 1;
+}
+
+// uitest areabench (task 9.4d1): a measurement, not a check. A text area with
+// 64 KB of text (80-byte lines); 20 ui_area_replace calls inserting one
+// character in the middle, each followed by a dispatch that flushes the paint.
+static int bench_once(bool wrap)
+{
+    ui_window *win = ui_window_new("uitest areabench", 400, 300, 0);
+    ui_widget *area = win != NULL ? ui_area_new(win, 5, 5, 380, 280, wrap ? 0 : UI_AREA_NOWRAP)
+                                  : NULL;
+    if (area == NULL)
+        return -1;
+    ui_area_set_max_length(area, 0);
+    static char text[65 * 1024];
+    size_t n = 0;
+    for (int line = 0; n + 81 < 64 * 1024; line++) {
+        int len = snprintf(text + n, 81, "%04d ", line);
+        for (; len < 79; len++)
+            text[n + len] = (char)('a' + len % 26);
+        text[n + 79] = '\n';
+        n += 80;
+    }
+    text[n] = '\0';
+    ui_widget_set_text(area, text);
+    ui_dispatch();
+    long start = now_ms();
+    for (int i = 0; i < 20; i++) {
+        if (ui_area_replace(area, n / 2, n / 2, "x") < 0)
+            return -1;
+        ui_dispatch();
+    }
+    long ms = (now_ms() - start) / 20;
+    printf("areabench: %ld ms per edit (wrap %s)\n", ms, wrap ? "on" : "off");
+    ui_widget_destroy(win);
+    ui_dispatch();
+    return 0;
+}
+
+static int child_areabench(void)
+{
+    if (ui_init() < 0)
+        return 2;
+    int r = bench_once(true);
+    if (r == 0)
+        r = bench_once(false);
+    ui_exit();
+    return r == 0 ? 0 : 1;
 }
 
 // ---- Checks -------------------------------------------------------------------
@@ -1219,7 +1267,9 @@ int main(int argc, char **argv)
             return child_clip();
         if (strcmp(argv[1], "drag") == 0)
             return child_drag();
-        fprintf(stderr, "usage: uitest [hold | clip | drag]\n");
+        if (strcmp(argv[1], "areabench") == 0)
+            return child_areabench();
+        fprintf(stderr, "usage: uitest [hold | clip | drag | areabench]\n");
         return 2;
     }
     if (exists("/mq/wm")) {

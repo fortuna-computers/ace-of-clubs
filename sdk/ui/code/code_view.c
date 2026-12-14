@@ -166,6 +166,9 @@ int code__edit_cmd(ui_widget *w, code_view *v, ui_edit_cmd cmd)
         user_done(w, v, &snap, false, false);
         return 1;
     }
+    case UI_EDIT_UNDO:
+    case UI_EDIT_REDO:
+        return 0;   // the code editor has its own undo keys
     }
     return 0;
 }

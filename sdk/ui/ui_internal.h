@@ -313,12 +313,52 @@ typedef struct {
 // anything else goes to ui_default_proc.
 int ui__toggle_proc(ui_widget *w, int msg, void *arg, const ui_toggle_ops *ops);
 
+// ---- ui_undo.c (the undo history of a text field or area, task 9.4d1; pure) ----
+// A list of steps, each a replacement of `rlen` bytes at `pos` (text `removed`)
+// by `ilen` bytes (`inserted`), and the cursor and anchor from before it.
+// `done` steps are applied; the ones after them can be redone.
+#define UI_UNDO_MAX 32768   // bytes of stored text (removed + inserted) per widget
+
+enum { UI_UNDO_OTHER, UI_UNDO_TYPE, UI_UNDO_DELETE };   // what made a step
+
+typedef struct {
+    size_t pos, rlen, ilen;
+    char *removed, *inserted;   // malloc'd, not NUL-ended; NULL when empty
+    size_t cur, anchor;         // the selection before the step
+    int kind;
+} ui_undo_step;
+
+typedef struct {
+    ui_undo_step *steps;
+    int n, done, cap;
+    size_t bytes;               // stored text
+    bool open;                  // the last applied step may take more (a run)
+} ui_undo;
+
+// Add a step (a run of typing or deleting joins the last one; see the plan
+// rules in ui_undo.c). Steps that were undone are dropped. 0 or ENOMEM (the
+// history is then cleared).
+int ui__undo_record(ui_undo *u, int kind, size_t pos, const char *removed, size_t rlen,
+                    const char *inserted, size_t ilen, size_t cur, size_t anchor);
+void ui__undo_seal(ui_undo *u);                // the next edit starts a new step
+bool ui__undo_can_undo(const ui_undo *u);
+bool ui__undo_can_redo(const ui_undo *u);
+// The step to take back (NULL when none); `taken` then moves it to the redo side.
+const ui_undo_step *ui__undo_back(const ui_undo *u);
+void ui__undo_taken(ui_undo *u);
+// The step to apply again (NULL when none); `applied` moves it back.
+const ui_undo_step *ui__undo_forward(const ui_undo *u);
+void ui__undo_applied(ui_undo *u);
+void ui__undo_clear(ui_undo *u);               // drops every step (keeps the memory of the list)
+void ui__undo_free(ui_undo *u);
+
 // ---- ui_edit.c (the text field's buffer; offsets are bytes on code point starts) ----
 typedef struct {
     char *text;        // malloc'd, NUL-ended; NULL: ""
     size_t max;        // bytes; 0: no limit
     size_t cur, anchor;   // the selection lies between them
-    bool one_word;     // password: word moves jump to the ends
+    bool one_word;     // password: word moves jump to the ends (and no undo history)
+    ui_undo undo;
 } ui_edit;
 
 const char *ui__edit_str(const ui_edit *e);
@@ -328,8 +368,20 @@ void ui__edit_range(const ui_edit *e, size_t *start, size_t *end);   // ordered
 size_t ui__edit_snap(const ui_edit *e, size_t i);   // clamped, moved back to a code point start
 // The next four return 0, ENOSPC (over max: nothing changed), EINVAL (set:
 // text over max), or ENOMEM. The cursor ends after what was written.
-int ui__edit_set(ui_edit *e, const char *s);
-int ui__edit_insert(ui_edit *e, const char *s);   // replaces the selection
+int ui__edit_set(ui_edit *e, const char *s);        // clears the history
+int ui__edit_insert(ui_edit *e, const char *s);   // replaces the selection; its own undo step
+int ui__edit_type(ui_edit *e, const char *s);     // the same, as typing: a run joins one step
+// Replace bytes [from, to) (snapped, clamped; from > to swapped by the caller:
+// EINVAL) with s, one undo step, the cursor after it. As insert's errors.
+int ui__edit_replace(ui_edit *e, size_t from, size_t to, const char *s);
+// Undo or redo one step: *changed tells whether there was one. 0, ENOSPC (it
+// would pass max: nothing changes) or ENOMEM. The cursor and the selection go
+// back as they were before the step (redo: the cursor after the text).
+int ui__edit_undo(ui_edit *e, bool *changed);
+int ui__edit_redo(ui_edit *e, bool *changed);
+bool ui__edit_can_undo(const ui_edit *e);          // false for a password edit
+bool ui__edit_can_redo(const ui_edit *e);
+void ui__edit_free(ui_edit *e);                    // the history (the text is the widget's)
 int ui__edit_set_max(ui_edit *e, size_t max);      // cuts at a whole code point
 // Delete the selection, or one code point (or word) before (dir < 0) or
 // after (dir > 0) the cursor; *changed tells whether anything went.
@@ -351,6 +403,9 @@ int ui__edit_append(ui_edit *e, const char *s);
 // The editing command of a key (Ctrl+X/C/V, Shift+Del, Ctrl+Ins,
 // Shift+Ins); -1 for other keys.
 int ui__clip_key(const ui_key *k);
+// Ctrl+Z, Alt+Backspace: UI_EDIT_UNDO; Ctrl+Y: UI_EDIT_REDO; else -1. Only the
+// text field and area use it (the code editor keeps its own).
+int ui__undo_key(const ui_key *k);
 // The clipboard's text made fit for a paste: for a field (multiline false)
 // line breaks become spaces, for an area "\r\n" and "\r" become "\n" and
 // tabs stay; other controls (< 0x20, 0x7F) go. Cut to room bytes at a
@@ -360,6 +415,9 @@ char *ui__clip_paste_text(bool multiline, size_t room);
 // (the items' ids: the command + 1). 0, or -1 (logged).
 int ui__clip_menu(ui_widget *w, const ui_context *c, bool can_cut, bool can_copy,
                   bool can_paste);
+// The same with an Undo item and a separator first (text field and area).
+int ui__clip_menu_undo(ui_widget *w, const ui_context *c, bool can_undo, bool can_cut,
+                       bool can_copy, bool can_paste);
 // The command of a built-in menu item id; -1 for another id.
 int ui__clip_menu_cmd(int id);
 

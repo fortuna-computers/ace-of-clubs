@@ -28,7 +28,7 @@ Built-in SDK library, tasks 9.2.1-9.2.13 (later tasks add to the map when they l
 - `ui_button.c`: push button (9.2.3).
 - `ui_toggle.c`: what the check box and radio button share: size, look, press logic.
 - `ui_check.c`, `ui_radio.c`: check box and radio button, radio groups, Tab stops (9.2.4).
-- `ui_edit.c`: the text field's buffer (UTF-8, cursor, selection, length limit); pure.
+- `ui_edit.c`: the text field's buffer (UTF-8, cursor, selection, length limit); pure. `ui_undo.c`: its undo history (9.4d1: steps, run rules, 32 KB cap); pure; host test `test/test_ui_undo.c` (also the widgets' undo, `ui_area_replace`, `ui_area_set_wrap`, `UI_AREA_CURSOR`).
 - `ui_field.c`: text field (9.2.5): keys, mouse, scrolling, blink, drawing.
 - `ui_hex.c`: hex view (9.16a1; rows of 16, two panes, pure helpers `ui__hex_row_text`/`ui__hex_hit`; tests `test_ui_hex.c`).
 - `ui_area.c`: text area (9.2.11): keys, mouse, scrollbars, blink, drawing, append/cap. `ui_rows.c`: its layout into rows (pure; wrap, tabs, row-end affinity); `ui_edit.c` also has `ui__edit_append`.
@@ -171,7 +171,7 @@ Short notes from the 9.2.x commit messages first, then the full entries moved fr
 - Dirty areas are one bounding rectangle per widget: fine until measured.
 - Uploaded fonts in widgets (the library can't know their cell size). Scrolling in GUI mode (0x2E is dropped there): scrolled widgets repaint. Leave detection uses the next motion elsewhere.
 - The blink period is a library constant, not a `[ui]` key (needs a protocol change).
-- Text fields: no read-only mode, input filter or undo; password fields must refuse copy/cut (the clipboard, 9.2.13, exists now: check that the password flag is honored).
+- Text fields: no read-only mode or input filter; password fields must refuse copy/cut (the clipboard, 9.2.13, exists now: check that the password flag is honored).
 - Lists: no horizontal scroll, type-ahead or owner-drawn rows. `ui_list_*` also takes a drop-down (vs `ui_dropdown_add`...): provisional. The wheel doesn't change a closed drop-down. No mnemonics or button image.
 - The popup API (`ui_popup.c`) stays private until a second user (tooltips) needs it.
 - Popup menus too tall for the screen are cut, like the bar's. A refused popup menu gives the asking widget no `UI_MENU_CLOSED` (only a log line). Shift+F10 freed from the WM and the 4 px opening-release rule are provisional (OPEN_QUESTIONS "Window manager").

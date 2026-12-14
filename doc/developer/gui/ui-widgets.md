@@ -75,7 +75,8 @@ window's default widget. A width of 0 fits 20 cells.
 `ui_field_set_max_length` limits the text in bytes (default 255; 0: none).
 `ui_field_select` selects bytes `start` to `end`; `ui_field_selection` reads the
 selection (`start == end` when none). The field has a built-in context menu with
-cut, copy, paste and select all.
+undo, cut, copy, paste and select all. Ctrl+Z, Alt+Backspace and Ctrl+Y undo
+and redo (see [Undo](ui.md#undo)).
 
 ## Text area
 
@@ -87,6 +88,8 @@ int ui_area_set_max_length(ui_widget *w, size_t bytes);
 int ui_area_append(ui_widget *w, const char *utf8);
 int ui_area_select(ui_widget *w, size_t start, size_t end);
 int ui_area_selection(ui_widget *w, size_t *start, size_t *end);
+int ui_area_replace(ui_widget *w, size_t start, size_t end, const char *utf8);
+int ui_area_set_wrap(ui_widget *w, bool on);
 ```
 
 A multi-line text area: the text field's keys and mouse (double-click
@@ -100,6 +103,17 @@ Ctrl+Enter emits `UI_ACTIVATE`. `UI_CHANGED` after each edit by the user.
 `ui_area_append` adds text at the end (past the limit, whole lines go from the
 start), and scrolls to the end if the last row was visible; handy as a log.
 `ui_area_set_readonly` stops typing.
+
+`ui_area_replace` replaces bytes `start` to `end` with `utf8` (both clamped to
+the text and moved back to a code point start; `start > end` is `EINVAL`) as one
+undo step, puts the cursor after the new text and scrolls to it. It is silent
+(no `UI_CHANGED`). Errors: `EINVAL` (invalid UTF-8), `EFBIG` (the result would
+pass the length limit; nothing changes), `ENOMEM`. `ui_area_set_wrap` turns word
+wrap on or off after creation (what `UI_AREA_NOWRAP` sets); the text, the cursor
+and the selection stay, and the view follows the cursor. `UI_AREA_CURSOR` (arg
+`NULL`) comes after a key or the mouse changed the cursor or the selection,
+typing and undo included, once per action; the program's own calls never emit it.
+Read the place with `ui_area_selection`. Undo and redo: see [Undo](ui.md#undo).
 
 ## Hex view
 

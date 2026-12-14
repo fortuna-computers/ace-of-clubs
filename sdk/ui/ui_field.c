@@ -224,9 +224,9 @@ static void out_of_memory(void)
     ui__fail("ui_field", ENOMEM, "out of memory");
 }
 
-static void put(ui_widget *w, field *f, const char *utf8)
+static void put(ui_widget *w, field *f, const char *utf8, bool typed)
 {
-    int err = ui__edit_insert(&f->ed, utf8);
+    int err = typed ? ui__edit_type(&f->ed, utf8) : ui__edit_insert(&f->ed, utf8);
     if (err == ENOMEM)
         out_of_memory();
     sync_out(w, f);
@@ -246,7 +246,7 @@ static int paste(ui_widget *w, field *f)
         return -1;
     int r = 0;
     if (text[0] != '\0') {
-        put(w, f, text);
+        put(w, f, text, false);
         r = 1;
     }
     free(text);
@@ -280,6 +280,36 @@ static int edit_cmd(ui_widget *w, field *f, ui_edit_cmd cmd)
         ui__edit_select(e, 0, ui__edit_len(e));
         done(w, f, false);
         return 1;
+    case UI_EDIT_UNDO:
+    case UI_EDIT_REDO: {
+        bool changed = false;
+        int err = cmd == UI_EDIT_UNDO ? ui__edit_undo(e, &changed) : ui__edit_redo(e, &changed);
+        if (err == ENOMEM)
+            out_of_memory();
+        if (!changed)
+            return 0;
+        done(w, f, true);
+        return 1;
+    }
+    }
+    return 0;
+}
+
+// UI_MSG_CAN_EDIT: would edit_cmd do something now?
+static int can_edit(const field *f, ui_edit_cmd cmd)
+{
+    bool sel = ui__edit_has_selection(&f->ed);
+    switch (cmd) {
+    case UI_EDIT_CUT:
+    case UI_EDIT_COPY:
+        return sel && !f->password;
+    case UI_EDIT_PASTE:
+    case UI_EDIT_SELECT_ALL:
+        return 1;
+    case UI_EDIT_UNDO:
+        return ui__edit_can_undo(&f->ed);
+    case UI_EDIT_REDO:
+        return ui__edit_can_redo(&f->ed);
     }
     return 0;
 }
@@ -292,7 +322,7 @@ static int context(ui_widget *w, field *f, const ui_context *c)
     if (!ui_widget_has_focus(w))
         ui_widget_focus(w);
     bool sel = ui__edit_has_selection(&f->ed) && !f->password;
-    if (ui__clip_menu(w, c, sel, sel, true) == 0)
+    if (ui__clip_menu_undo(w, c, can_edit(f, UI_EDIT_UNDO), sel, sel, true) == 0)
         f->own_menu = true;
     return 1;
 }
@@ -300,13 +330,15 @@ static int context(ui_widget *w, field *f, const ui_context *c)
 static bool key_down(ui_widget *w, field *f, const ui_key *k)
 {
     ui_edit *e = &f->ed;
-    if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
-        return false;
-    int cmd = ui__clip_key(k);
+    int cmd = ui__undo_key(k);
+    if (cmd < 0 && !(k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL)))
+        cmd = ui__clip_key(k);
     if (cmd >= 0) {
         edit_cmd(w, f, (ui_edit_cmd)cmd);
         return true;
     }
+    if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
+        return false;
     bool shift = k->mods & UI_MOD_SHIFT, ctrl = k->mods & UI_MOD_CTRL;
     const char *s = ui__edit_str(e);
     size_t a, b;
@@ -425,6 +457,7 @@ static int field_proc(ui_widget *w, int msg, void *arg)
         if (f->timer != 0)
             ui_timer_cancel(f->timer);
         f->timer = 0;
+        ui__edit_free(&f->ed);
         return 1;
     case UI_MSG_FIT: {
         ui_size *s = arg;
@@ -494,11 +527,13 @@ static int field_proc(ui_widget *w, int msg, void *arg)
         const ui_key *k = arg;
         if ((k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER)) || !is_printable(k->ch))
             return 0;
-        put(w, f, k->utf8);
+        put(w, f, k->utf8, true);
         return 1;
     }
     case UI_MSG_EDIT:
         return edit_cmd(w, f, *(ui_edit_cmd *)arg);
+    case UI_MSG_CAN_EDIT:
+        return can_edit(f, *(ui_edit_cmd *)arg);
     case UI_MSG_CONTEXT:
         return context(w, f, arg);
     case UI_MSG_MENU: {
@@ -540,6 +575,7 @@ int ui_field_set_password(ui_widget *w, bool on)
         return -1;
     f->password = on;
     f->ed.one_word = on;
+    ui__undo_clear(&f->ed.undo);   // nothing typed should linger
     ui_widget_invalidate(w);
     return 0;
 }

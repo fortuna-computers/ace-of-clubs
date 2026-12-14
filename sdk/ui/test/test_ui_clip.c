@@ -328,12 +328,13 @@ static void test_context_menu(void)
     fake_clip_put(0, "XY");
     fake_clear();
     right_press(20, 15);
-    assert(fake_count("menu popup 1 20,15 5") == 1);
+    assert(fake_count("menu popup 1 20,15 7") == 1);
     assert(fake_count("menu item 1 f0x2 \"Cut\"") == 1);
     assert(fake_count("menu item 2 f0x2 \"Copy\"") == 1);
     assert(fake_count("menu item 3 f0x0 \"Paste\"") == 1);
-    assert(fake_count("menu item 0 f0x1 \"\"") == 1);
+    assert(fake_count("menu item 0 f0x1 \"\"") == 2);
     assert(fake_count("menu item 4 f0x0 \"Select All\"") == 1);
+    assert(fake_count("menu item 5 f0x2 \"Undo\"") == 1);   // nothing to undo yet
     popup_done(true, 3);
     text_is(field, "abcdXY");
     assert(changes == 1 && menus == 0);   // the field took it: no UI_MENU
@@ -371,7 +372,7 @@ static void test_context_menu(void)
     select_(area, 0, 3);
     fake_clear();
     right_press(30, 50);
-    assert(fake_count("menu popup 1 30,50 5") == 1);
+    assert(fake_count("menu popup 1 30,50 7") == 1);
     assert(fake_count("menu item 1 f0x2 \"Cut\"") == 1);
     assert(fake_count("menu item 2 f0x0 \"Copy\"") == 1);
     assert(fake_count("menu item 3 f0x2 \"Paste\"") == 1);

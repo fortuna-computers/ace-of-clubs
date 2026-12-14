@@ -244,6 +244,7 @@ enum {
     UI_CODE_COMMAND,  // code editor, vi mode: a ':' command for the program (arg: const char *, without the ':')
     UI_TAB_CLOSE,     // tab strip: the user asked to close a tab (arg: int *, its index); the program removes it
     UI_SPLIT_LAYOUT,  // split: the panes' sizes changed (arg NULL); lay out the panes' children
+    UI_AREA_CURSOR,   // text area: the user moved the cursor or the selection (arg NULL)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
@@ -285,6 +286,8 @@ enum {
                          // 1 done, 0 not applicable (ui_default_proc), -1 failed (errno)
     UI_MSG_MENU,         // int *: an item of a popup menu this widget opened was picked;
                          // 1 the proc took it, 0 (ui_default_proc) the program's UI_MENU gets it
+    UI_MSG_CAN_EDIT,     // ui_edit_cmd *: return 1 if the command applies now, else 0
+                         // (ui_widget_can_edit; ui_default_proc: 0)
 };
 
 typedef struct {
@@ -422,12 +425,26 @@ char *ui_clip_text(void);
 // selection with what fits the length limit (cut at a whole code point),
 // one UI_CHANGED; the field turns each line break into a space, the area
 // keeps them as '\n' and tabs; other control characters are dropped.
-typedef enum { UI_EDIT_CUT, UI_EDIT_COPY, UI_EDIT_PASTE, UI_EDIT_SELECT_ALL } ui_edit_cmd;
+// Undo: the field and area keep a history (Ctrl+Z or Alt+Backspace undo, Ctrl+Y
+// redoes; UI_CHANGED like any edit). A run of typing is one step (a blank typed
+// after a non-blank starts the next), so is a run of deleting in one place;
+// a paste, a cut, or typing over a selection is a step of its own, and a
+// cursor move ends a run. Undo puts back the text and the selection as they
+// were before the step. ui_widget_set_text, ui_area_append and a cut by a
+// lower length limit clear it; it holds up to 32 KB of text (oldest steps go
+// first); a password field keeps none.
+typedef enum { UI_EDIT_CUT, UI_EDIT_COPY, UI_EDIT_PASTE, UI_EDIT_SELECT_ALL,
+               UI_EDIT_UNDO, UI_EDIT_REDO } ui_edit_cmd;
 // Send UI_MSG_EDIT to w (for a program's Edit menu, with ui_window_focused):
 // 1 done, 0 not applicable (no selection, read-only, password, another kind
 // of widget), -1 and errno (EINVAL: a bad widget or command; the clipboard's
 // errors, logged).
 int ui_widget_edit(ui_widget *w, ui_edit_cmd cmd);
+// Whether cmd would do something on w now (for an Edit menu's greying): 1
+// yes, 0 no (nothing to undo, no selection, read-only, another kind of
+// widget), -1 and errno (EINVAL: a bad widget or command). Paste: 1 when w
+// takes text (the clipboard isn't asked: it may be empty).
+int ui_widget_can_edit(ui_widget *w, ui_edit_cmd cmd);
 
 // ---- Label (task 9.2.2) ----------------------------------------------------
 
@@ -529,6 +546,18 @@ int ui_area_append(ui_widget *w, const char *utf8);
 // As ui_field_select / ui_field_selection; select scrolls to show the cursor.
 int ui_area_select(ui_widget *w, size_t start, size_t end);
 int ui_area_selection(ui_widget *w, size_t *start, size_t *end);
+// Replace bytes [start, end) with utf8 (both clamped to the text and moved
+// back to a code point start; start > end: EINVAL), one undo step; the
+// cursor goes after the new text and the view follows it. Silent: no
+// UI_CHANGED. -1 and errno: EINVAL (invalid UTF-8), EFBIG (past the length
+// limit: nothing changes), ENOMEM.
+int ui_area_replace(ui_widget *w, size_t start, size_t end, const char *utf8);
+// Word wrap on or off (what UI_AREA_NOWRAP sets at creation). The cursor
+// and selection stay; the view follows the cursor.
+int ui_area_set_wrap(ui_widget *w, bool on);
+// UI_AREA_CURSOR (arg NULL): after a key or the mouse changed the cursor or the
+// selection (typing and undo too), once per action; the program's own calls
+// never emit it. Read the place with ui_area_selection.
 
 // ---- Hex view (task 9.16) ---------------------------------------------------
 

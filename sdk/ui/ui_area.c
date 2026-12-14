@@ -52,6 +52,7 @@ typedef struct {
     int goal;                 // the column Up/Down keep; -1: none
     ui_widget *vbar, *hbar;
     bool own_menu;            // the built-in Cut/Copy/Paste menu is open
+    size_t rep_cur, rep_anchor;   // the selection when the message came: UI_AREA_CURSOR if it differs
 } area;
 
 static int area_proc(ui_widget *w, int msg, void *arg);
@@ -60,6 +61,8 @@ static area *sync_in(ui_widget *w)
 {
     area *a = ui_widget_data(w);
     a->ed.text = w->text;
+    a->rep_cur = a->ed.cur;
+    a->rep_anchor = a->ed.anchor;
     return a;
 }
 
@@ -386,13 +389,20 @@ static void done(ui_widget *w, area *a, bool changed)
     sync_out(w, a);
     relayout_and_show(w, a);
     blink_sync(w, a, true);
+    bool moved = a->ed.cur != a->rep_cur || a->ed.anchor != a->rep_anchor;
+    a->rep_cur = a->ed.cur;
+    a->rep_anchor = a->ed.anchor;
+    if (moved)
+        ui_emit(w, UI_AREA_CURSOR, NULL);
     if (changed)
         ui_emit(w, UI_CHANGED, NULL);
 }
 
-static void put(ui_widget *w, area *a, const char *utf8)
+// typed: the text comes from the keyboard (a run of it is one undo step),
+// else a paste.
+static void put(ui_widget *w, area *a, const char *utf8, bool typed)
 {
-    int err = ui__edit_insert(&a->ed, utf8);
+    int err = typed ? ui__edit_type(&a->ed, utf8) : ui__edit_insert(&a->ed, utf8);
     if (err == ENOMEM)
         out_of_memory();
     sync_out(w, a);
@@ -444,7 +454,7 @@ static int paste(ui_widget *w, area *a)
         return -1;
     int r = 0;
     if (text[0] != '\0') {
-        put(w, a, text);
+        put(w, a, text, false);
         r = 1;
     }
     free(text);
@@ -482,6 +492,42 @@ static int edit_cmd(ui_widget *w, area *a, ui_edit_cmd cmd)
         a->goal = -1;
         done(w, a, false);
         return 1;
+    case UI_EDIT_UNDO:
+    case UI_EDIT_REDO: {
+        if (a->readonly)
+            return 0;
+        bool changed = false;
+        int err = cmd == UI_EDIT_UNDO ? ui__edit_undo(e, &changed) : ui__edit_redo(e, &changed);
+        if (err == ENOMEM)
+            out_of_memory();
+        if (!changed)
+            return 0;
+        a->at_row_end = false;
+        a->goal = -1;
+        done(w, a, true);
+        return 1;
+    }
+    }
+    return 0;
+}
+
+// UI_MSG_CAN_EDIT: would edit_cmd do something now?
+static int can_edit(const area *a, ui_edit_cmd cmd)
+{
+    bool sel = ui__edit_has_selection(&a->ed);
+    switch (cmd) {
+    case UI_EDIT_CUT:
+        return sel && !a->readonly;
+    case UI_EDIT_COPY:
+        return sel;
+    case UI_EDIT_PASTE:
+        return !a->readonly;
+    case UI_EDIT_SELECT_ALL:
+        return 1;
+    case UI_EDIT_UNDO:
+        return !a->readonly && ui__edit_can_undo(&a->ed);
+    case UI_EDIT_REDO:
+        return !a->readonly && ui__edit_can_redo(&a->ed);
     }
     return 0;
 }
@@ -494,7 +540,8 @@ static int context(ui_widget *w, area *a, const ui_context *c)
     if (!ui_widget_has_focus(w))
         ui_widget_focus(w);
     bool sel = ui__edit_has_selection(&a->ed);
-    if (ui__clip_menu(w, c, sel && !a->readonly, sel, !a->readonly) == 0)
+    if (ui__clip_menu_undo(w, c, can_edit(a, UI_EDIT_UNDO), sel && !a->readonly, sel,
+                           !a->readonly) == 0)
         a->own_menu = true;
     return 1;
 }
@@ -502,13 +549,15 @@ static int context(ui_widget *w, area *a, const ui_context *c)
 static bool key_down(ui_widget *w, area *a, const ui_key *k)
 {
     ui_edit *e = &a->ed;
-    if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
-        return false;
-    int cmd = ui__clip_key(k);
+    int cmd = ui__undo_key(k);
+    if (cmd < 0 && !(k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL)))
+        cmd = ui__clip_key(k);
     if (cmd >= 0) {
         edit_cmd(w, a, (ui_edit_cmd)cmd);
         return true;
     }
+    if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
+        return false;
     bool shift = k->mods & UI_MOD_SHIFT, ctrl = k->mods & UI_MOD_CTRL;
     const char *s = ui__edit_str(e);
     size_t a0, b0;
@@ -572,7 +621,7 @@ static bool key_down(ui_widget *w, area *a, const ui_key *k)
     case HID_KP_ENTER:
         if (ctrl || a->readonly)
             return activate(w, k);
-        put(w, a, "\n");
+        put(w, a, "\n", true);
         return true;
     case HID_TAB:
         if (ctrl) {
@@ -581,7 +630,7 @@ static bool key_down(ui_widget *w, area *a, const ui_key *k)
         }
         if (a->readonly || shift)
             return false;
-        put(w, a, "\t");
+        put(w, a, "\t", true);
         return true;
     default:
         return false;
@@ -700,6 +749,7 @@ static int area_proc(ui_widget *w, int msg, void *arg)
             ui_timer_cancel(a->timer);
         a->timer = 0;
         ui__rows_free(&a->rows);
+        ui__edit_free(&a->ed);
         return 1;
     case UI_MSG_FIT: {
         ui_size *s = arg;
@@ -782,11 +832,13 @@ static int area_proc(ui_widget *w, int msg, void *arg)
         if (a->readonly || (k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER))
             || !is_printable(k->ch))
             return 0;
-        put(w, a, k->utf8);
+        put(w, a, k->utf8, true);
         return 1;
     }
     case UI_MSG_EDIT:
         return edit_cmd(w, a, *(ui_edit_cmd *)arg);
+    case UI_MSG_CAN_EDIT:
+        return can_edit(a, *(ui_edit_cmd *)arg);
     case UI_MSG_CONTEXT:
         return context(w, a, arg);
     case UI_MSG_MENU: {
@@ -914,5 +966,44 @@ int ui_area_selection(ui_widget *w, size_t *start, size_t *end)
         *start = lo;
     if (end != NULL)
         *end = hi;
+    return 0;
+}
+
+int ui_area_replace(ui_widget *w, size_t start, size_t end, const char *utf8)
+{
+    area *a = area_of(w, "ui_area_replace");
+    if (a == NULL)
+        return -1;
+    if (start > end)
+        return ui__fail("ui_area_replace", EINVAL, "start %zu is past end %zu", start, end);
+    if (utf8 == NULL || !ui__utf8_valid(utf8))
+        return ui__fail("ui_area_replace", EINVAL, "invalid UTF-8");
+    char *clean = without_cr(utf8);
+    if (clean == NULL)
+        return ui__fail("ui_area_replace", ENOMEM, "out of memory");
+    int err = ui__edit_replace(&a->ed, start, end, clean);
+    free(clean);
+    sync_out(w, a);
+    if (err == ENOSPC)
+        return ui__fail("ui_area_replace", EFBIG, "the text would pass the %zu-byte limit",
+                        a->ed.max);
+    if (err != 0)
+        return ui__fail("ui_area_replace", err, "replacing the text: %s", strerror(err));
+    a->at_row_end = false;
+    a->goal = -1;
+    relayout_and_show(w, a);
+    return 0;
+}
+
+int ui_area_set_wrap(ui_widget *w, bool on)
+{
+    area *a = area_of(w, "ui_area_set_wrap");
+    if (a == NULL)
+        return -1;
+    a->wrap = on;
+    a->left = 0;
+    a->at_row_end = false;
+    a->goal = -1;
+    relayout_and_show(w, a);
     return 0;
 }

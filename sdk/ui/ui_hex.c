@@ -309,6 +309,8 @@ static int edit_cmd(ui_widget *w, hexv *h, ui_edit_cmd cmd)
         return 1;
     case UI_EDIT_CUT:
     case UI_EDIT_PASTE:
+    case UI_EDIT_UNDO:
+    case UI_EDIT_REDO:
         return 0;   // editing comes with 9.16a2
     }
     return 0;

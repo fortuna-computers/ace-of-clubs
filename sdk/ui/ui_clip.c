@@ -11,6 +11,9 @@
 #define HID_C 0x06
 #define HID_V 0x19
 #define HID_X 0x1B
+#define HID_Y 0x1C
+#define HID_Z 0x1D
+#define HID_BACKSPACE 0x2A
 #define HID_INSERT 0x49
 #define HID_DELETE 0x4C
 
@@ -45,9 +48,31 @@ int ui_widget_edit(ui_widget *w, ui_edit_cmd cmd)
 {
     if (!ui__alive(w, "ui_widget_edit"))
         return -1;
-    if (cmd < UI_EDIT_CUT || cmd > UI_EDIT_SELECT_ALL)
+    if (cmd < UI_EDIT_CUT || cmd > UI_EDIT_REDO)
         return ui__fail("ui_widget_edit", EINVAL, "unknown command %d", (int)cmd);
     return ui__send(w, UI_MSG_EDIT, &cmd);
+}
+
+int ui_widget_can_edit(ui_widget *w, ui_edit_cmd cmd)
+{
+    if (!ui__alive(w, "ui_widget_can_edit"))
+        return -1;
+    if (cmd < UI_EDIT_CUT || cmd > UI_EDIT_REDO)
+        return ui__fail("ui_widget_can_edit", EINVAL, "unknown command %d", (int)cmd);
+    return ui__send(w, UI_MSG_CAN_EDIT, &cmd) > 0 ? 1 : 0;
+}
+
+int ui__undo_key(const ui_key *k)
+{
+    if (k->mods == UI_MOD_CTRL) {
+        if (k->hid == HID_Z)
+            return UI_EDIT_UNDO;
+        if (k->hid == HID_Y)
+            return UI_EDIT_REDO;
+    } else if (k->mods == UI_MOD_ALT && k->hid == HID_BACKSPACE) {
+        return UI_EDIT_UNDO;
+    }
+    return -1;
 }
 
 int ui__clip_key(const ui_key *k)
@@ -103,10 +128,14 @@ char *ui__clip_paste_text(bool multiline, size_t room)
     return text;
 }
 
-int ui__clip_menu(ui_widget *w, const ui_context *c, bool can_cut, bool can_copy,
-                  bool can_paste)
+// can_undo: 1 or 0 shows an Undo item (enabled or not) above the rest; -1 none.
+static int menu(ui_widget *w, const ui_context *c, int can_undo, bool can_cut, bool can_copy,
+                bool can_paste)
 {
     wm_menu_item items[] = {
+        { .id = UI_EDIT_UNDO + 1, .flags = can_undo > 0 ? 0 : WM_MENU_DISABLED,
+          .mods = WM_MOD_CTRL, .key = 'Z', .label = "Undo" },
+        { .flags = WM_MENU_SEPARATOR },
         { .id = UI_EDIT_CUT + 1, .flags = can_cut ? 0 : WM_MENU_DISABLED, .mods = WM_MOD_CTRL,
           .key = 'X', .label = "Cut" },
         { .id = UI_EDIT_COPY + 1, .flags = can_copy ? 0 : WM_MENU_DISABLED,
@@ -116,10 +145,23 @@ int ui__clip_menu(ui_widget *w, const ui_context *c, bool can_cut, bool can_copy
         { .flags = WM_MENU_SEPARATOR },
         { .id = UI_EDIT_SELECT_ALL + 1, .mods = WM_MOD_CTRL, .key = 'A', .label = "Select All" },
     };
-    return ui_popup_menu(w, c->x, c->y, items, sizeof items / sizeof items[0]);
+    int skip = can_undo < 0 ? 2 : 0;
+    return ui_popup_menu(w, c->x, c->y, items + skip, sizeof items / sizeof items[0] - skip);
+}
+
+int ui__clip_menu(ui_widget *w, const ui_context *c, bool can_cut, bool can_copy,
+                  bool can_paste)
+{
+    return menu(w, c, -1, can_cut, can_copy, can_paste);
+}
+
+int ui__clip_menu_undo(ui_widget *w, const ui_context *c, bool can_undo, bool can_cut,
+                       bool can_copy, bool can_paste)
+{
+    return menu(w, c, can_undo, can_cut, can_copy, can_paste);
 }
 
 int ui__clip_menu_cmd(int id)
 {
-    return id >= UI_EDIT_CUT + 1 && id <= UI_EDIT_SELECT_ALL + 1 ? id - 1 : -1;
+    return id >= UI_EDIT_CUT + 1 && id <= UI_EDIT_REDO + 1 ? id - 1 : -1;
 }

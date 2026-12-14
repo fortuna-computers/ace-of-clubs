@@ -7,3 +7,15 @@ $ echo $?
 $ beep x
 usage: beep
 ? 2
+
+# PCM streams (task 11.3c2): pcmtest checks ace_pcm_open (that it sounds is
+# a check by hand: pcmtest tone).
+
+% timeout 30
+
+$ /sys/tests/pcmtest
+...
+~ pcmtest: \d+ passed, 0 failed
+$ /sys/tests/pcmtest x
+usage: pcmtest [tone]
+? 2

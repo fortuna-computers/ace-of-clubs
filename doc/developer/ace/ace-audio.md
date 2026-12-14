@@ -1,6 +1,6 @@
 # ace/audio.h
 
-Sound. The kernel mixes every source into one output (the headphone jack and the speaker), so programs never fight over it; the master volume applies to all of them. The system beep and the 16-channel synthesizer are available. Every call returns -1 and sets `errno` on failure.
+Sound. The kernel mixes every source into one output (the headphone jack and the speaker), so programs never fight over it; the master volume applies to all of them. The system beep, the 16-channel synthesizer and PCM streams are available. Every call returns -1 and sets `errno` on failure.
 
 See also the [`beep`](../../user/apps/shell/beep.md) command.
 
@@ -8,6 +8,7 @@ See also the [`beep`](../../user/apps/shell/beep.md) command.
 
 - [`ace_beep`](#ace_beep)
 - [`ace_synth_play`](#ace_synth_play), [`ace_synth_set`](#ace_synth_set), [`ace_synth_release`](#ace_synth_release)
+- [`ace_pcm_open`](#ace_pcm_open)
 
 ## ace_beep
 
@@ -70,6 +71,22 @@ int ace_synth_release(int handle);
 
 Starts the note's release. Returns 0. Errors as `ace_synth_set`; `ESTALE` also for a note that is already releasing.
 
+## ace_pcm_open
+
+```c fragment
+int ace_pcm_open(uint32_t rate, int bits, int channels);
+```
+
+Opens a stream for raw samples and returns its file descriptor (write-only). `rate` is 8000 to 48000 Hz, `bits` 8 (unsigned) or 16 (signed, little endian), `channels` 1 (heard on both sides) or 2 (interleaved left, right). The kernel converts to the mixer's 44.1 kHz stereo; at most 2 streams play at once. Samples are full scale before the master volume, so keep them well below the 16-bit limit (the beep peaks at 8000).
+
+- `write` takes any length and blocks while the stream's buffer (about 186 ms) is full, so a loop writing a file plays it in real time. A byte count that is not a whole sample frame is kept until the rest arrives. Ctrl-C interrupts a blocked write.
+- With `O_NONBLOCK` (`fcntl`), `write` takes what fits, or fails with `EAGAIN` when nothing does. `poll` reports `POLLOUT` when a quarter of the buffer is free.
+- `close` returns at once; what is queued plays out and then the stream's slot frees (a new open may get `EBUSY` for up to about 190 ms). Streams are closed when the program ends.
+- If the program writes too slowly the stream plays silence (an underrun, counted by `audio` in kshell).
+- `read` fails with `EBADF`, `lseek` with `ESPIPE`.
+
+Returns the fd. Errors: `EINVAL` (bad rate, bits or channels), `EBUSY` (both streams are taken), `ENODEV` (no audio), `EMFILE` (no free fd).
+
 ## Example
 
 A "pew": a falling square wave.
@@ -90,6 +107,27 @@ int main(void)
     }
     ace_synth_release(h);
     usleep(100000);   // let the release be heard before the program ends
+    return 0;
+}
+```
+
+A PCM stream: half a second of 440 Hz, 8-bit mono at 8000 Hz.
+
+```c
+#include <ace/audio.h>
+#include <stdint.h>
+#include <unistd.h>
+
+int main(void)
+{
+    uint8_t buf[4000];   // 0.5 s
+    for (int i = 0; i < 4000; i++)
+        buf[i] = (i % 18) < 9 ? 160 : 96;   // 128 is silence
+    int fd = ace_pcm_open(8000, 8, 1);
+    if (fd < 0)
+        return 1;
+    write(fd, buf, sizeof buf);
+    close(fd);   // the rest plays out
     return 0;
 }
 ```

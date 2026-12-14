@@ -87,6 +87,7 @@ operations (read, write, seek, close, stat, poll):
 | pty master | see [IPC](ipc.md) |
 | socket | lwIP, see [Networking](networking.md) |
 | message queue | see [IPC](ipc.md) |
+| PCM stream | write-only, from `ace_pcm_open`; see [ace/audio.h](../developer/ace/ace-audio.md) |
 | memory file | `tmpfile`, `fmemopen` |
 
 Open files are **reference counted**: descriptors 0 to 2 share one terminal file,

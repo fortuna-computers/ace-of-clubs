@@ -1,9 +1,13 @@
 // The Ace of Clubs calls of <ace/audio.h>: the mixer's sound sources for
-// programs (kernel/audio.h). Only the beep so far (11.3a).
+// programs (kernel/audio.h): the beep (11.3a), the synthesizer (11.3b) and
+// PCM streams (11.3c).
 #include <errno.h>
 #include <stddef.h>
 
 #include "audio.h"
+#include "file.h"
+#include "proc_fd.h"
+#include "proc_own.h"
 #include "proc.h"
 #include <ace/audio.h>
 
@@ -46,4 +50,32 @@ int proc_ace_synth_set(int handle, uint32_t hz, int level)
 int proc_ace_synth_release(int handle)
 {
     return errno_result(synth_release(proc_self(), handle));
+}
+
+// A PCM output stream as an fd (file_pcm.c); like proc_mq_open.
+int proc_ace_pcm_open(uint32_t rate, int bits, int channels)
+{
+    audio_pcm_t *s;
+    esp_err_t err = audio_pcm_open(rate, bits, channels, &s);
+    if (err != ESP_OK) {
+        errno = err == ESP_ERR_INVALID_ARG ? EINVAL
+              : err == ESP_ERR_NOT_FOUND ? EBUSY : ENODEV;
+        return -1;
+    }
+    file_t *f;
+    int e = file_open_pcm(s, &f);
+    if (e != 0) {
+        audio_pcm_close(s);
+        errno = -e;
+        return -1;
+    }
+    proc_rec_t *rec = proc_lock_self();
+    int fd = rec != NULL ? proc_fd_add(rec->fds, f) : -ESRCH;
+    proc_unlock();
+    if (fd < 0) {
+        file_close(f);
+        errno = -fd;
+        return -1;
+    }
+    return fd;
 }

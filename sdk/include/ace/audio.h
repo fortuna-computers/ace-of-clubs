@@ -53,3 +53,17 @@ int ace_synth_set(int handle, uint32_t hz, int level);
 // Starts the note's release. Errors as ace_synth_set; ESTALE also when it is
 // already releasing.
 int ace_synth_release(int handle);
+
+// --- PCM streams: a write-only fd that plays raw samples. At most 2 at once.
+
+// Opens a stream of rate Hz (8000-48000), bits 8 (unsigned) or 16 (signed,
+// little endian) and channels 1 or 2, and returns its fd. The kernel converts
+// to 44.1 kHz stereo; write blocks while its ~186 ms buffer is full. With
+// O_NONBLOCK (fcntl) write takes what fits, or fails with EAGAIN; poll reports
+// POLLOUT when a quarter of the buffer is free. close returns at once and
+// what is queued plays out. read fails with EBADF, lseek with ESPIPE. Samples
+// are full scale before the master volume.
+// EINVAL: a bad rate, bits or channels. EBUSY: both streams are taken (a
+// closed one counts until it has played out). ENODEV: there is no audio.
+// EMFILE: no free fd.
+int ace_pcm_open(uint32_t rate, int bits, int channels);

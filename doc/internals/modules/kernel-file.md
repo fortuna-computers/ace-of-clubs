@@ -27,6 +27,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`file_open_mem`](#file_open_mem)
 - [`file_open_tmp`](#file_open_tmp)
 - [`file_open_mq`](#file_open_mq)
+- [`file_open_pcm`](#file_open_pcm)
 - [`file_mq`](#file_mq)
 - [`file_mq_flags`](#file_mq_flags)
 - [`file_mq_send`](#file_mq_send)
@@ -233,6 +234,22 @@ holders of q: closing the file lets go of it. flags: O_RDONLY, O_WRONLY
 or O_RDWR, and O_NONBLOCK. read and write take and add one whole message
 (read's buffer must fit the queue's message size). Returns 0 and the
 file (one holder) in *out, or -ENOMEM (q is still the caller's then).
+
+## file_open_pcm
+
+### Synopsis
+
+```c fragment
+int file_open_pcm(audio_pcm_t *s, file_t **out);
+```
+
+### Description
+
+A write-only file on PCM stream s (audio.h), taking it over: closing the
+file closes the stream (what is queued plays out). write converts and
+queues samples, waiting for room unless O_NONBLOCK (then a short write, or
+-EAGAIN when nothing fits). read is -EBADF, lseek -ESPIPE. Returns 0 and
+the file (one holder) in *out, or -ENOMEM (s is still the caller's then).
 
 ## file_mq
 

@@ -1,5 +1,5 @@
 // The inside of a file_t, for the file kinds (file_vfs.c, file_tty.c,
-// file_pipe.c, file_dir.c, file_mem.c, file_mq.c, file_sock.c, file_gfx.c,
+// file_pipe.c, file_dir.c, file_mem.c, file_mq.c, file_pcm.c, file_sock.c, file_gfx.c,
 // file_pty.c).
 // Private to the file module.
 #pragma once
@@ -41,6 +41,11 @@ struct file {
             ipc_mq_t *q;
             int flags;          // O_ACCMODE bits and O_NONBLOCK (file_mq.c)
         } mq;               // message queue
+        struct {
+            struct audio_pcm *s;
+            int flags;          // O_NONBLOCK (file_pcm.c)
+            void *space;        // FreeRTOS semaphore the mixer's space hook gives
+        } pcm;              // PCM output stream
         struct {
             int s;              // lwIP's socket (net.h)
             int flags;          // O_NONBLOCK (file_sock.c)

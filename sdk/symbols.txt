@@ -263,6 +263,7 @@ ace_beep              proc_ace_beep
 ace_synth_play        proc_ace_synth_play
 ace_synth_set         proc_ace_synth_set
 ace_synth_release     proc_ace_synth_release
+ace_pcm_open          proc_ace_pcm_open
 # <ace/gpu.h>: the graphics card (kernel/gfx.h); fc_* are compiled into each program
 ace_gpu_terminal_mode proc_ace_gpu_terminal_mode
 ace_gpu_open          proc_ace_gpu_open

@@ -24,7 +24,8 @@ struct msghdr;
 
 typedef struct tty tty_t;     // drivers/tty.h
 typedef struct file file_t;
-typedef struct ipc_mq ipc_mq_t;   // ipc.h
+typedef struct ipc_mq ipc_mq_t;
+typedef struct audio_pcm audio_pcm_t;   // audio.h
 
 // Open the file at path (absolute) on the VFS. flags and mode are open()'s
 // (O_RDONLY, O_CREAT...). Returns 0 and the file (one holder) in *out, or
@@ -88,6 +89,13 @@ int file_open_tmp(file_t **out);
 // (read's buffer must fit the queue's message size). Returns 0 and the
 // file (one holder) in *out, or -ENOMEM (q is still the caller's then).
 int file_open_mq(ipc_mq_t *q, int flags, file_t **out);
+
+// A write-only file on PCM stream s (audio.h), taking it over: closing the
+// file closes the stream (what is queued plays out). write converts and queues
+// samples, waiting for room unless O_NONBLOCK (then a short write, or -EAGAIN
+// when nothing fits). read is -EBADF, lseek -ESPIPE. Returns 0 and the file
+// (one holder) in *out, or -ENOMEM (s is still the caller's then).
+int file_open_pcm(audio_pcm_t *s, file_t **out);
 
 // The queue f is on, or NULL when f is not a message queue.
 ipc_mq_t *file_mq(const file_t *f);

@@ -714,6 +714,39 @@ static void test_areas(void)
     CHECK(wm_sync() == 0);
 }
 
+// The hex view (task 9.16a1): data, selection, Copy and the limit against
+// the real WM and card, nothing refused.
+static void test_hex(void)
+{
+    ui_window *win = ui_window_new("uitest hex", 600, 160, 0);
+    CHECK(win != NULL);
+    ui_widget *hex = ui_hex_new(win, 10, 10, 0, 0);
+    CHECK(hex != NULL);
+    if (!hex)
+        return;
+    uint8_t b[40];
+    for (int i = 0; i < 40; i++)
+        b[i] = (uint8_t)i;
+    CHECK(ui_hex_set_data(hex, b, sizeof b) == 0);
+    CHECK(ui_hex_select(hex, 3, 7) == 0);
+    size_t s = 0, e = 0;
+    CHECK(ui_hex_selection(hex, &s, &e) == 0 && s == 3 && e == 7);
+    CHECK(ui_widget_edit(hex, UI_EDIT_COPY) == 1);
+    char *clip = ui_clip_text();
+    CHECK(clip != NULL && strcmp(clip, "03 04 05 06") == 0);
+    free(clip);
+    CHECK(ui_hex_set_max_length(hex, 40) == 0);
+    errno = 0;
+    CHECK(ui_hex_set_data(hex, b, 41) < 0 && errno == EFBIG);
+    pump(100);
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = (list(), client_of(getpid()));
+    CHECK(me != NULL && me->dropped == 0);
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // The Markdown view (task 9.2.18c): text, table of contents, scrolling and
 // every style drawn against the real WM and card, nothing refused.
 static void test_md(void)
@@ -1112,6 +1145,7 @@ int main(int argc, char **argv)
     test_dropdown();
     test_group_image_progress();
     test_areas();
+    test_hex();
     test_md();
     test_popup_menu();
     test_theme();

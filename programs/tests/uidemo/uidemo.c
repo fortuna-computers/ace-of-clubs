@@ -594,6 +594,42 @@ static void area_window(void)
     edit_menu(win);
 }
 
+// ---- Hex view (9.16a1) -----------------------------------------------------------
+
+static void hex_cursor(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    size_t a, b;
+    char line[64];
+    ui_hex_selection(w, &a, &b);
+    snprintf(line, sizeof line, "cursor %zu, selection %zu..%zu", b, a, b);
+    ui_widget_set_text(user, line);
+}
+
+// The view of this program's own first 4 KB.
+static void hex_window(void)
+{
+    ui_window *win = ui_window_new("Hex view", 600, 180, 0);
+    if (win == NULL)
+        return;
+    ui_label_new(win, 10, 8, 0, 0, "The first 4 KB of /sys/tests/uidemo (Tab: hex/ASCII pane):");
+    ui_widget *hex = ui_hex_new(win, 10, 26, 0, 0);
+    ui_widget *info = ui_label_new(win, 10, 150, 570, 0, "");
+    if (hex == NULL || info == NULL)
+        return;
+    uint8_t buf[4096];
+    size_t n = 0;
+    FILE *f = fopen("/sys/tests/uidemo", "rb");
+    if (f != NULL) {
+        n = fread(buf, 1, sizeof buf, f);
+        fclose(f);
+    }
+    ui_hex_set_data(hex, buf, n);
+    ui_on(hex, UI_HEX_CURSOR, hex_cursor, info);
+    edit_menu(win);
+}
+
 // ---- Dialogs (9.2.12a) -------------------------------------------------------
 
 static ui_widget *dialog_label;
@@ -1022,6 +1058,7 @@ static const struct {
     {"dialogs", dialogs_window},
     {"tree", tree_window},
     {"markdown", markdown_window},
+    {"hex", hex_window},
 };
 #define NWINDOWS (sizeof windows / sizeof windows[0])
 

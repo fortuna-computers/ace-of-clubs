@@ -101,6 +101,47 @@ Ctrl+Enter emits `UI_ACTIVATE`. `UI_CHANGED` after each edit by the user.
 start), and scrolls to the end if the last row was visible; handy as a log.
 `ui_area_set_readonly` stops typing.
 
+## Hex view
+
+```c fragment
+ui_widget *ui_hex_new(ui_widget *parent, int x, int y, int w, int h);
+int ui_hex_set_data(ui_widget *w, const void *bytes, size_t n);
+const uint8_t *ui_hex_data(ui_widget *w, size_t *n);
+int ui_hex_set_max_length(ui_widget *w, size_t bytes);
+int ui_hex_select(ui_widget *w, size_t start, size_t end);
+int ui_hex_selection(ui_widget *w, size_t *start, size_t *end);
+```
+
+A byte buffer as rows of 16: the offset, the bytes in hex (two groups of 8) and
+the ASCII column between bars (printable characters as they are, others as `.`).
+The widget keeps its own copy of the data (`ui_hex_set_data`, which resets the
+cursor, the view and the selection; `ui_hex_data` borrows it back). It is a
+viewer for now: editing arrives in a later task.
+
+There is one cursor, a position from 0 to the length (the length is the empty
+cell after the last byte), in the hex pane or the ASCII pane. Tab switches the
+pane; the other pane outlines the cursor's byte. Keys: arrows, PgUp and PgDn,
+Home and End (within the row), Ctrl+Home and Ctrl+End (the whole data), Shift
+extends the selection, Ctrl+A selects all, Ctrl+C or Ctrl+Ins copies,
+Ctrl+Tab and Ctrl+Shift+Tab move the focus. A click puts the cursor in the
+clicked pane, a drag selects (the bytes at both ends included), the wheel
+scrolls 3 rows, and the right button opens a Copy and Select All menu (a
+`UI_CONTEXT` callback replaces it). Copy from the hex pane puts `7F 45 4C` on
+the clipboard; from the ASCII pane, the characters of the ASCII column.
+`ui_widget_edit` takes `UI_EDIT_COPY` and `UI_EDIT_SELECT_ALL`; cut and paste
+return 0.
+
+`UI_HEX_CURSOR` (arg NULL) comes when the user moves the cursor or the
+selection, or switches pane; the program's own calls never emit. `ui_hex_select`
+clamps both ends to the length and puts the cursor at `end`; `ui_hex_selection`
+returns the anchor and the cursor as set, not ordered (equal: no selection).
+`ui_hex_set_max_length` sets a limit in bytes (default 0: none); data over it is
+refused with `EFBIG`, and a limit below the current length with `EINVAL`. The
+cursor and the selection show only while the widget has the focus. A width of 0
+fits a row (79 cells) and the scroll bar, a height of 0 fits 8 rows; a narrower
+widget clips the right part. The scroll bar shows when the rows don't fit; the
+end position counts, so 128 bytes are 9 rows.
+
 ## Scroll bar
 
 ```c fragment

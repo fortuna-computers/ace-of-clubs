@@ -30,6 +30,7 @@ Built-in SDK library, tasks 9.2.1-9.2.13 (later tasks add to the map when they l
 - `ui_check.c`, `ui_radio.c`: check box and radio button, radio groups, Tab stops (9.2.4).
 - `ui_edit.c`: the text field's buffer (UTF-8, cursor, selection, length limit); pure.
 - `ui_field.c`: text field (9.2.5): keys, mouse, scrolling, blink, drawing.
+- `ui_hex.c`: hex view (9.16a1; rows of 16, two panes, pure helpers `ui__hex_row_text`/`ui__hex_hit`; tests `test_ui_hex.c`).
 - `ui_area.c`: text area (9.2.11): keys, mouse, scrollbars, blink, drawing, append/cap. `ui_rows.c`: its layout into rows (pure; wrap, tabs, row-end affinity); `ui_edit.c` also has `ui__edit_append`.
 - `ui_scroll.c`: scrollbar (9.2.6), Win32's model (min, max, page, value).
 - `ui_items.c`: a list's rows (text copies, value, selected flag); pure, shared with the drop-down.

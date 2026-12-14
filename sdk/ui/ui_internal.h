@@ -12,6 +12,7 @@
 // - ui_popup.c: popups, floating windows owned by a widget (the drop-down's list).
 // - ui_scroll.c: the scrollbar.
 // - ui_area.c (with ui_rows.c, its layout, and ui_edit.c): the text area.
+// - ui_hex.c: the hex view.
 // - ui_group.c, ui_image.c, ui_progress.c: group box, image, progress bar.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
 // - ui_color.c: the color drop-down and the swatch.
@@ -384,6 +385,14 @@ int ui__rows_col(const ui_rows *r, const char *s, int row, size_t byte);
 size_t ui__rows_byte(const ui_rows *r, const char *s, int row, int col);
 // Where the row ends: before its '\n', or the next row's start at a wrap break.
 size_t ui__rows_end(const ui_rows *r, const char *s, int row);
+
+// ---- ui_hex.c (task 9.16a1): pure helpers, for the host test ----
+// One row's text (78 characters, NUL-ended in out): the offset, n (<= 16)
+// bytes of b in hex and ASCII, a short row padded.
+void ui__hex_row_text(char out[80], const uint8_t *b, size_t n, size_t off);
+// A cell column of the row's text -> the byte in the row (0-15; 16 past the
+// ASCII column's end) and the pane (0 hex, 1 ASCII, -1 the offset).
+int ui__hex_hit(int cell_x, int *pane);
 
 // ---- ui_scroll.c ----
 // An arrow button (FACE, bevel, a triangle: dir 0 up, 1 down, 2 left, 3 right);

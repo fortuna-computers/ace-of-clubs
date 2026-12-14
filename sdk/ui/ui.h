@@ -236,6 +236,7 @@ enum {
     UI_DRAG_OVER,     // target: the pointer moved over it during a drag (arg: ui_drag *)
     UI_DROP,          // target: released over it with an effect other than NONE (arg: ui_drag *)
     UI_DRAG_END,      // source: the drag is over, dropped or not (arg: ui_drag *)
+    UI_HEX_CURSOR,    // hex view: the user moved the cursor or selection, or switched pane (arg NULL)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
@@ -521,6 +522,43 @@ int ui_area_append(ui_widget *w, const char *utf8);
 // As ui_field_select / ui_field_selection; select scrolls to show the cursor.
 int ui_area_select(ui_widget *w, size_t start, size_t end);
 int ui_area_selection(ui_widget *w, size_t *start, size_t *end);
+
+// ---- Hex view (task 9.16) ---------------------------------------------------
+
+// Bytes as rows of 16: "%08X:" offset, two groups of 8 hex bytes, the ASCII
+// column between '|' (0x20-0x7E, others '.'). The widget owns a copy of
+// the data. One cursor, a position 0..length (length = past the last byte,
+// drawn as an empty cell), in the hex or the ASCII pane (Tab switches; the
+// other pane outlines the cursor's byte). Keys: arrows, PgUp/PgDn,
+// Home/End (row), Ctrl+Home/End (data); Shift extends the selection;
+// Ctrl+A, Ctrl+C / Ctrl+Ins (Copy); Ctrl+Tab and Ctrl+Shift+Tab move the
+// focus. Mouse: a click puts the cursor in the clicked pane, a drag selects
+// (both end bytes included), the wheel scrolls 3 rows; the right button
+// opens a Copy / Select All menu (a UI_CONTEXT callback replaces it).
+// Copy: the hex pane gives "7F 45 4C", the ASCII pane the ASCII column's
+// characters. Selection and cursor show only while the widget has the focus.
+// UI_HEX_CURSOR (arg NULL) when the user moves the cursor or the selection
+// or switches pane; the program's calls never emit. A width of 0 fits a row
+// (79 cells) and the scrollbar, a height of 0 fits 8 rows; a narrower widget
+// clips the right part. The scrollbar shows when the rows (the end position
+// counts: 128 bytes are 9 rows) don't fit.
+ui_widget *ui_hex_new(ui_widget *parent, int x, int y, int w, int h);
+// Replace the data with a copy of n bytes (bytes may be NULL when n is 0):
+// cursor and view to 0, no selection, the hex pane. -1 and errno (EINVAL:
+// not a hex view; EFBIG: over the limit; ENOMEM).
+int ui_hex_set_data(ui_widget *w, const void *bytes, size_t n);
+// The data, borrowed (valid until the next change), never NULL for a hex
+// view (a 0-length one gives a pointer to nothing); *n its length. NULL and
+// errno EINVAL for another widget.
+const uint8_t *ui_hex_data(ui_widget *w, size_t *n);
+// The limit in bytes (default 0: none). Lower than the length: EINVAL.
+int ui_hex_set_max_length(ui_widget *w, size_t bytes);
+// Select start..end (clamped to 0..length); the cursor goes to end, the
+// view scrolls to show it. start == end: no selection.
+int ui_hex_select(ui_widget *w, size_t start, size_t end);
+// The selection as set: *start the anchor, *end the cursor (not ordered);
+// start == end when there is none. Either pointer may be NULL.
+int ui_hex_selection(ui_widget *w, size_t *start, size_t *end);
 
 // ---- Scrollbar (task 9.2.6) --------------------------------------------------
 

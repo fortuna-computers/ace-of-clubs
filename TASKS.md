@@ -70,7 +70,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 10.2 Maybe: GPIO, I2C and SPI on an expansion header. |  |  |  |
+| 10.2 GUI application for I2C: a window to scan the bus and read/write device registers, on the shared bus of 10.1. |  |  |  |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 

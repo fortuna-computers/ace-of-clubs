@@ -143,7 +143,7 @@ set(sbase_dir "${CMAKE_CURRENT_LIST_DIR}/../../programs/sbase")
 set(sbase_port_dir "${CMAKE_CURRENT_LIST_DIR}/../../programs/sbase-port")
 set(sbase_tools echo true false cat ls pwd mkdir rmdir rm cp mv touch head tail wc grep sed sort
                 uniq cut tr tee od cmp basename dirname date sleep printf test env printenv which
-                find xargs du seq strings)   # one name per ported tool (tasks 3.3.x)
+                find xargs du seq strings tar)   # one name per ported tool (tasks 3.3.x)
 # sbase_cflags come after the SDK's (ACE_CFLAGS): the later -std wins, and -w
 # silences every warning.
 set(sbase_cflags -std=gnu11 -w

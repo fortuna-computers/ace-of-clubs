@@ -35,6 +35,7 @@ or directory`).
 | `sleep` | wait | |
 | `sort` | sort lines | |
 | `strings` | print the text in binary files | |
+| `tar` | create, list and extract tar archives; `-z` filters through gzip | `-z` runs `/sys/sh/gzip` and waits for it; no `-j`, `-J`, `-Z` or `-a` (their programs are not on the card); extraction stops at a symlink, hard link, device or FIFO entry; owners are ignored; `-m` is accepted |
 | `tee` | copy input to files and output | |
 | `touch` | change a file's time or create it | `-t` takes `YYYYMMDDhhmm` |
 | `tr` | translate or delete characters | |

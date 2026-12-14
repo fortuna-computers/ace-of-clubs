@@ -12,13 +12,19 @@
 #include <grp.h>
 #include <libgen.h>
 #include <pwd.h>
+#include <spawn.h> /* ACE PATCH */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h> /* ACE PATCH */
 #include <unistd.h>
 
 #include "fs.h"
 #include "util.h"
+
+#ifndef makedev /* ACE PATCH: newlib's sysmacros.h has none; mknod fails anyway */
+#define makedev(ma, mi) (((ma) << 8) | (mi))
+#endif
 
 #define BLKSIZ (sizeof (struct header)) /* must equal 512 bytes */
 
@@ -96,6 +102,28 @@ popdirtime(void)
 	return NULL;
 }
 
+/* ACE PATCH (doc/modules/apps/coreutils.md): no fork. The filter is spawned
+ * with posix_spawnp, and its pid is kept so that main can wait for it. */
+static pid_t filterpid;
+
+static void
+startfilter(int in, int out, const char *tool, const char *flags)
+{
+	posix_spawn_file_actions_t fa;
+	char *argv[] = { (char *)tool, (char *)flags, NULL };
+	int r;
+
+	if ((r = posix_spawn_file_actions_init(&fa)) ||
+	    (r = posix_spawn_file_actions_adddup2(&fa, in, 0)) ||
+	    (r = posix_spawn_file_actions_adddup2(&fa, out, 1)) ||
+	    (r = posix_spawnp(&filterpid, tool, &fa, NULL, argv, environ))) {
+		errno = r;
+		eprintf("spawn %s:", tool);
+	}
+	posix_spawn_file_actions_destroy(&fa);
+}
+
+/* Pipe into the filter, which writes to fd. */
 static int
 comp(int fd, const char *tool, const char *flags)
 {
@@ -103,24 +131,12 @@ comp(int fd, const char *tool, const char *flags)
 
 	if (pipe(fds) < 0)
 		eprintf("pipe:");
-
-	switch (fork()) {
-	case -1:
-		eprintf("fork:");
-	case 0:
-		dup2(fd, 1);
-		dup2(fds[0], 0);
-		close(fds[0]);
-		close(fds[1]);
-
-		execlp(tool, tool, flags, NULL);
-		weprintf("execlp %s:", tool);
-		_exit(1);
-	}
+	startfilter(fds[0], fd, tool, flags);
 	close(fds[0]);
 	return fds[1];
 }
 
+/* The filter reads fd. */
 static int
 decomp(int fd, const char *tool, const char *flags)
 {
@@ -128,22 +144,31 @@ decomp(int fd, const char *tool, const char *flags)
 
 	if (pipe(fds) < 0)
 		eprintf("pipe:");
-
-	switch (fork()) {
-	case -1:
-		eprintf("fork:");
-	case 0:
-		dup2(fd, 0);
-		dup2(fds[1], 1);
-		close(fds[0]);
-		close(fds[1]);
-
-		execlp(tool, tool, flags, NULL);
-		weprintf("execlp %s:", tool);
-		_exit(1);
-	}
+	startfilter(fd, fds[1], tool, flags);
 	close(fds[1]);
 	return fds[0];
+}
+
+/* ACE PATCH: upstream never waits for the filter, so tar could exit before
+ * gzip has written the archive. Done with the pipe: when creating, closing it
+ * ends gzip's input; when listing or extracting, drain the rest first (tar
+ * stops at the end-of-archive blocks, and gzip may still be writing). */
+static void
+finishfilter(char mode, int fd)
+{
+	char buf[4096];
+	int status;
+
+	if (mode != 'c')
+		while (read(fd, buf, sizeof(buf)) > 0)
+			;
+	close(fd);
+	if (waitpid(filterpid, &status, 0) < 0)
+		eprintf("waitpid %s:", filtertool);
+	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+		weprintf("%s failed\n", filtertool);
+		exit(1);
+	}
 }
 
 static ssize_t
@@ -658,5 +683,7 @@ main(int argc, char *argv[])
 		usage();
 	}
 
+	if (filterpid) /* ACE PATCH */
+		finishfilter(mode, tarfd);
 	return recurse_status;
 }

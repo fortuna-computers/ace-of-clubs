@@ -136,6 +136,7 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `boot.t` | environment init gives sh, mounts, the ROM disk |
 | `sh.t` | quoting, variables, `$?`, pipes, redirections, `sh -c` and positional parameters, built-ins, PATH lookup, aliases, `&`, the line limit, syntax errors |
 | `sbase.t` | every sbase tool |
+| `tar.t` | tar, with `-z` through gzip |
 | `fs.t` | `/sd` and `/sys` rules, paths, big files, renames, names (spaces, UTF-8, long), deep trees, many files |
 | `programs.t` | `fdtest`, `pipetest`, `acetest`, `dltest`; exit codes 141/134; stdin; long pipelines; background jobs |
 | `pty.t` | `ptytest`: `openpty`, master and slave sides, echo, Ctrl-C/Ctrl-D, window size, hang-up, flow control, limits, sh on a pty; the UART terminal afterwards |

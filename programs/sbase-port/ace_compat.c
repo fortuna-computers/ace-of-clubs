@@ -228,3 +228,18 @@ void weprintf(const char *fmt, ...)
     xvprintf(fmt, ap);
     va_end(ap);
 }
+
+// One user, as with chown: every file is ours.
+uid_t getuid(void)
+{
+    return 0;
+}
+
+// FAT has no hard links (the kernel's symlink fails with EPERM too).
+int link(const char *oldpath, const char *newpath)
+{
+    (void)oldpath;
+    (void)newpath;
+    errno = EPERM;
+    return -1;
+}

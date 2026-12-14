@@ -21,7 +21,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 3.10 Shell message of the day and a `help` command. |  |  |  |
 | 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (`service-init.md`), b `service` command, `svctest`, `service.t` (`service-cmd.md`). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
-| 3.15b `tar` (`modules/apps/coreutils.md`): sbase's `tar`, `-z` spawning gzip (`tar.md`). | ✅ | S | Haiku |
 
 ### 5. Lua C modules → needs 4
 
@@ -198,8 +197,9 @@ What the shell (3) needs from the kernel.
   - [x] 3.3.37 Terminal API for programs (prerequisite of `vi`). **Done 2026-12-05: `tcgetattr`/`tcsetattr` (termios subset: `ICANON`, `ECHO`, `ISIG`, `ICRNL`, `VMIN`/`VTIME`), `ioctl(TIOCGWINSZ)` from the size reports the terminal sends (DECISIONS).** Original text: raw/canonical and echo switch (`tcgetattr`/`tcsetattr`, or an `ioctl` on the TTY's `tty_set_mode`), window size (`ioctl(TIOCGWINSZ)`; the TTY has no size today, fall back to asking the terminal with `ESC[6n`), and a read with timeout (`poll`/`select` or `VMIN`/`VTIME`) to tell a bare Esc from an arrow-key sequence. The TTY already has raw mode and a read timeout inside the kernel; this exports them to programs. Interface decision: interview first.
   - [x] 3.3.38 `vi`: **Done 2026-12-05: neatvi in `/sys/vi` (DECISIONS); no `:!`/filters yet.** simple modal editor (normal/insert/command modes, `:w` `:q` `:wq`, movement, `x` `dd` `yy` `p`, `/` search, ANSI escapes for drawing). sbase has no `vi`: reuse a small existing one rather than write it. Candidates to check when starting: toybox `vi` (0BSD, permissive); BusyBox `vi` (GPLv2: licence conflict with the rest, so probably not). New third-party code needs Andre's OK. Needs: 3.3.37; `fopen`/`fread`/`fwrite`, `stat`, `rename` (save through a temp file), `realloc`; `strndup`/`getline` if the port uses them (tracked-memory fix from 3.3.1). Also covers most of 3.4 (nano-sized editor): decide then whether 3.4 becomes this one.
 - [x] 3.4 Text editor (nano-sized, terminal). Seed of the IDE (9.5). **Done by 3.3.38 (`vi`, Andre's choice 2026-12-05); the IDE (9.5) picks its own editor later.**
-- 3.15 `gzip`, `gunzip` and `tar` (open parts in Part 1).
+- 3.15 `gzip`, `gunzip` and `tar`.
   - [x] 3.15a zlib 1.4 in `sdk/zlib/`, our own `gzip` and `gunzip`.
+  - [x] 3.15b sbase's `tar`; `-z` spawns `/sys/sh/gzip` and waits for it (`test/board/tar.t`).
 
 ### 3.7 Init and boot
 - [x] 3.7 `init` replaces kshell as process 1 (kshell runs as process 1 today only so it can wait for its children). **Done 2026-12-05: `/sys/init` is pid 1 and runs `sh`; kshell is entered on demand (BOOT button, sh's `kshell`) on its own virtual TTY.**

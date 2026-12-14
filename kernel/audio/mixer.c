@@ -154,17 +154,23 @@ esp_err_t audio_init(void)
         a.count--;
         return err;
     }
+    err = synth_add_source();
+    if (err != ESP_OK) {
+        a.count -= 2;
+        return err;
+    }
     a.volume = read_saved_volume();
     a.started = true;
     if (xTaskCreatePinnedToCore(mixer_task, "audio_mix", TASK_STACK, NULL, TASK_PRIORITY,
                                 &a.task, TASK_CORE) != pdPASS) {
         a.started = false;
-        a.count -= 2;
+        a.count -= 3;
         ESP_LOGE(TAG, "cannot start the mixer task");
         return ESP_ERR_NO_MEM;
     }
     ESP_LOGI(TAG, "mixer: %u sources, volume %d, core %d, priority %d",
              (unsigned)a.count, a.volume, TASK_CORE, TASK_PRIORITY);
+    synth_init();
     beep_init();   // after the task exists, so an early BEEP edge finds it to wake
     return ESP_OK;
 }

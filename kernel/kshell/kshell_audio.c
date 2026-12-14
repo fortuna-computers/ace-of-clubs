@@ -24,6 +24,7 @@ static void show_state(void)
     kshell_print("mixer %s, volume %d, blocks %llu, limited %llu, beeps %u\n",
                  m.running ? "running" : "idle", m.volume, (unsigned long long)m.blocks,
                  (unsigned long long)m.limited, (unsigned)m.beeps);
+    kshell_print("synth %d of 16 channels busy\n", synth_busy());
 }
 
 // Parse a decimal number in [lo, hi]; false when text is not one.
@@ -87,6 +88,12 @@ void kshell_cmd_audio(int argc, char **argv)
     } else if (strcmp(argv[1], "mixtest") == 0 && argc == 2) {
         audio_test_arm();
         kshell_print("mixtest: armed, plays 1 s after kshell exits\n");
+    } else if (strcmp(argv[1], "synthtest") == 0 && argc == 2) {
+        esp_err_t err = synth_demo_start();
+        if (err == ESP_OK)
+            kshell_print("synthtest: plays after kshell exits\n");
+        else
+            kshell_print("synthtest: %s\n", esp_err_to_name(err));
     } else if (strcmp(argv[1], "beep") == 0 && argc == 2) {
         esp_err_t err = audio_beep();
         if (err == ESP_OK)
@@ -101,6 +108,6 @@ void kshell_cmd_audio(int argc, char **argv)
         if (err != ESP_OK)
             kshell_print("not saved: %s\n", esp_err_to_name(err));
     } else {
-        kshell_print("usage: audio [tone HZ MS | speaker on|off | mixtest | beep | volume [N]]   (HZ 20..20000, MS 1..10000, N 0..100)\n");
+        kshell_print("usage: audio [tone HZ MS | speaker on|off | mixtest | synthtest | beep | volume [N]]   (HZ 20..20000, MS 1..10000, N 0..100)\n");
     }
 }

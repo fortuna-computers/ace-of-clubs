@@ -410,6 +410,7 @@ Runs with Wi-Fi off (settings file restored at once, so only until the next boot
   after `exit` (sh reports it); `kill` of a pid that isn't running.
 - `audio`: `audio tone 440 200` grows the frame count by at least 8820; `audio speaker off`/`on` show in `audio` (11.2b; the sound itself is a check by hand).
 - `audio mixtest` (`test_audio_mixer`, 11.2c): the mixer is idle, the block count grows by 165-190 after the tone, `audio volume 30` shows and is restored. Host `test_mix`: sum, volume ramp, limiter and its release, clamp, idle detection, `mix_parse_volume`.
+- `audio synthtest` (`test_audio_synth`, 11.3b1): `audio` shows `synth 0 of 16`, 1-2 channels busy within 1 s of the scale starting, 0 after 3 s. Host `test_synth`: handles, allocation and stealing order, owners, error codes, sustain 0, envelope times, `release_owner`, sine pitch, noise, generation wrap, the steal fade.
 - The freeze: a background `count` prints nothing while kshell is up and
   goes on with the next number after `exit`, with no catching up.
 - `ls` on the card three times while a job (`seq | tee`) writes there
@@ -456,6 +457,7 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- Synthesizer (11.3b1): `audio synthtest` in kshell, then `exit`: a clean C major scale of 8 square notes, no click between notes.
 - Mixer (11.2c): `audio mixtest` in kshell, then `exit`: 1 s of a 440 Hz tone plays with no click at its start or end; `audio volume 30` is quieter, and the volume survives a reboot.
 - Audio output (11.2b): in kshell `audio tone 440 500` sounds in the headphones and in the speaker; `audio speaker off` silences only the speaker; no pop at boot.
 - System monitor public IP (9.18c): with Wi-Fi connected the `Public` line shows an address within ~10 s (and `Public -` when `wm.public_ip_url` is empty or the server is down; the WM logs one failure line). Not in the battery (no text view of the panel); host `test_wm_pubip` covers the URL and answer rules.

@@ -25,8 +25,26 @@ Kernel-internal interface (not available to programs). Functions return `esp_err
 - [`audio_set_volume`](#audio_set_volume)
 - [`audio_get_volume`](#audio_get_volume)
 - [`audio_stats`](#audio_stats)
+- [`synth_play`](#synth_play)
+- [`synth_set`](#synth_set)
+- [`synth_release`](#synth_release)
+- [`synth_release_owner`](#synth_release_owner)
+- [`synth_busy`](#synth_busy)
 
 ## Types and constants
+
+The synthesizer's envelope (`audio/synth_adsr.h`): times in milliseconds (0 to
+10000, 0 jumps), sustain 0..100 % of the note's level. Same layout as the
+program-side `ace_adsr_t`.
+
+```c fragment
+typedef struct {
+    uint16_t attack_ms, decay_ms, release_ms;
+    uint8_t  sustain;
+} synth_adsr_t;
+```
+
+`SYNTH_PRIO_LOW` (0) and `SYNTH_PRIO_HIGH` (1) are the priorities.
 
 ```c fragment
 #define AUDIO_RATE           44100
@@ -160,3 +178,84 @@ void audio_stats(audio_stats_t *out);
 ### Description
 
 Copy the counters out. All zero before audio_init(). out NULL does nothing.
+
+## synth_play
+
+### Synopsis
+
+```c fragment
+int synth_play(int owner, int prio, int wave, const synth_adsr_t *env, uint32_t hz, int level);
+```
+
+### Description
+
+Start a note and return its handle (>= 16), or a negative errno (like
+`proc_kill`). `owner` is a pid (kshell and the kernel use 0). `wave` is 0..3
+(square, sine, triangle, noise), `env` NULL means attack 5 ms, decay 0,
+sustain 100 %, release 50 ms; `hz` 20..20000 (for noise, the rate the random
+value changes); `level` 0..100, where 100 is amplitude 8000 before the master
+volume.
+
+A free channel is taken. Otherwise a HIGH note steals a releasing LOW note,
+then the oldest LOW, then the oldest HIGH; a stolen note is cut with a ~1 ms
+fade. Errors: `-EINVAL` for a bad argument, `-EBUSY` for a LOW note with no
+free channel, `-ENODEV` when the mixer is not running. A sustain of 0 makes a
+note that decays to silence and frees itself.
+
+The handle is `generation << 4 | channel`; the generation changes each time a
+channel is taken, so the handle of an ended or stolen note is recognized.
+The synthesizer is a mixer source (`kernel/audio/synth.c`, core in
+`synth_core.c`).
+
+## synth_set
+
+### Synopsis
+
+```c fragment
+int synth_set(int owner, int handle, uint32_t hz, int level);
+```
+
+### Description
+
+Change a note's pitch (at once, the phase keeps going: no click) and level
+(ramped over one block). It works during the release. `-EINVAL` for a
+malformed handle (< 16) or `hz`/`level` out of range, `-EPERM` for another
+owner's note, `-ESTALE` when the note ended or was stolen.
+
+## synth_release
+
+### Synopsis
+
+```c fragment
+int synth_release(int owner, int handle);
+```
+
+### Description
+
+Start a note's release. The same errors as `synth_set`; a note that is already
+releasing gives `-ESTALE`.
+
+## synth_release_owner
+
+### Synopsis
+
+```c fragment
+void synth_release_owner(int owner);
+```
+
+### Description
+
+Release every note of an owner (a process, at exit): the notes get their
+release time, not a cut.
+
+## synth_busy
+
+### Synopsis
+
+```c fragment
+int synth_busy(void);
+```
+
+### Description
+
+Channels in use, 0..16 (kshell `audio` shows it).

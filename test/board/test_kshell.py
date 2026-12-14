@@ -333,6 +333,33 @@ def test_audio_beep(b):
         leave(b)
 
 
+def test_audio_synth(b):
+    def busy():
+        out = "\n".join(k(b, "audio"))
+        m = re.search(r"synth (\d+) of 16 channels busy", out)
+        assert m, out
+        return int(m.group(1))
+    enter(b)
+    try:
+        assert busy() == 0
+        out = "\n".join(k(b, "audio synthtest"))
+        assert "plays after kshell exits" in out, out
+    finally:
+        leave(b)
+    time.sleep(0.8)
+    enter(b)
+    try:
+        assert 1 <= busy() <= 2
+    finally:
+        leave(b)
+    time.sleep(3)
+    enter(b)
+    try:
+        assert busy() == 0
+    finally:
+        leave(b)
+
+
 def test_gpu_command(b):
     if not b.card:
         raise Skip("no graphics card")

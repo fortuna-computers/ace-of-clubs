@@ -137,6 +137,11 @@ test_beep_SRC   = audio/test/test_beep.c audio/beep_gen.c
 test_beep_FLAGS = -I . -I audio
 test_beep_LDLIBS = -lm
 
+TESTS += test_synth
+test_synth_SRC   = audio/test/test_synth.c audio/synth_core.c
+test_synth_FLAGS = -I . -I audio
+test_synth_LDLIBS = -lm
+
 TESTS += test_compat
 test_compat_SRC   = ../programs/sbase-port/test/test_compat.c ../programs/sbase-port/ace_compat.c
 test_compat_FLAGS = -Wno-nonnull-compare -D_POSIX_C_SOURCE=200809L -I ../programs/sbase-port

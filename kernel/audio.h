@@ -16,6 +16,7 @@
 #include <stdint.h>
 
 #include "esp_err.h"
+#include "audio/synth_adsr.h"
 
 #define AUDIO_RATE           44100
 #define AUDIO_BLOCK          256     // frames per mixed block (5.8 ms)
@@ -70,3 +71,36 @@ typedef struct {
 
 // Copy the counters out. All zero before audio_init(). out NULL does nothing.
 void audio_stats(audio_stats_t *out);
+
+// --- Synthesizer (task 11.3b): 16 channels of square, sine, triangle or noise
+// with an ADSR envelope, mixed as a source. Calls return a value >= 0 or
+// -errno (like proc_kill). `owner` is a pid (kshell and the kernel use 0).
+
+#define SYNTH_PRIO_LOW  0   // the values of ACE_SYNTH_LOW / ACE_SYNTH_HIGH
+#define SYNTH_PRIO_HIGH 1
+
+// Start a note and return its handle (>= 16). prio SYNTH_PRIO_LOW/HIGH, wave
+// 0..3 (square, sine, triangle, noise), env NULL = attack 5 ms, decay 0,
+// sustain 100 %, release 50 ms, hz 20..20000 (for noise, the rate the random
+// value changes), level 0..100 (100 = amplitude 8000 before the master volume).
+// A free channel is taken; otherwise a HIGH note steals a releasing LOW note,
+// then the oldest LOW, then the oldest HIGH; a stolen note is cut with a ~1 ms
+// fade. Errors: -EINVAL a bad argument, -EBUSY a LOW note and no free channel,
+// -ENODEV the mixer is not running.
+int synth_play(int owner, int prio, int wave, const synth_adsr_t *env, uint32_t hz, int level);
+
+// Change a note's pitch (at once, no click) and level (ramped over a block).
+// Works during the release. -EINVAL a malformed handle or hz/level out of
+// range, -EPERM another owner's note, -ESTALE the note ended or was stolen.
+int synth_set(int owner, int handle, uint32_t hz, int level);
+
+// Start a note's release. Same errors as synth_set; -ESTALE also for a note
+// already releasing.
+int synth_release(int owner, int handle);
+
+// Release every note of an owner (a process at exit): they get their release,
+// not a cut.
+void synth_release_owner(int owner);
+
+// Channels in use (0..16), for kshell.
+int synth_busy(void);

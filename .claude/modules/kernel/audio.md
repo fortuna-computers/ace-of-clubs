@@ -46,8 +46,9 @@ Both modules are I2S receivers on one bus, so they play at the same time. No Blu
 - `kernel/audio/mix.c`, `mix.h`: the arithmetic (sum, volume ramp, limiter, volume parsing); pure C, host-tested by `audio/test/test_mix.c`.
 - `kernel/audio/test_source.c`, `audio_test.h`: the 1 s test tone behind kshell `audio mixtest`.
 - `kernel/audio/beep.c`, `beep.h`: the beep source, `audio_beep`, the BEEP pin (GPIO 38, rising edge); `beep_gen.c`, `beep_gen.h`: the sine generator, pure C, host-tested by `audio/test/test_beep.c`.
+- `kernel/audio/synth_core.c`, `synth_core.h`, `synth_adsr.h`: the synthesizer core (channels, oscillators, envelopes, allocation), pure C, host-tested by `audio/test/test_synth.c`; `synth.c`: the mixer source, spinlock, the `synth_*` calls and the kshell scale (`synth_demo_start`).
 - `kernel/proc/proc_ace_audio.c`: `ace_beep` for programs; `sdk/include/ace/audio.h`; `programs/sh/beep/`; `programs/wm/term/term.c` calls it on the bell.
-- `kernel/kshell/kshell_audio.c`: `audio`, `audio mixtest`, `audio beep`, `audio volume`.
+- `kernel/kshell/kshell_audio.c`: `audio`, `audio mixtest`, `audio synthtest`, `audio beep`, `audio volume`.
 
 ## Open questions
 

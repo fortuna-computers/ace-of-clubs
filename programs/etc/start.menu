@@ -16,6 +16,7 @@
 
 Terminal = /sys/term
 Settings = /sys/settings
+Help = /sys/help
 File Manager = /sys/files
 
 [Accessories]

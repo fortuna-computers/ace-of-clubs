@@ -25,6 +25,7 @@ built). Every page:
       - [Pixel Editor](user/apps/gui/pixed.md)
       - [File Manager](user/apps/gui/files.md)
       - [Markdown viewer](user/apps/gui/mdview.md)
+      - [Help](user/apps/gui/help.md)
       - [screenshot](user/apps/gui/screenshot.md)
     - [Shell applications](user/apps/shell/README.md)
       - [sh](user/apps/shell/sh.md), [init](user/apps/shell/init.md), [config](user/apps/shell/config.md), [halt and reboot](user/apps/shell/power.md), [wifi](user/apps/shell/wifi.md), [ntp](user/apps/shell/ntp.md), [host](user/apps/shell/host.md), [ping](user/apps/shell/ping.md), [nc](user/apps/shell/nc.md), [telnet](user/apps/shell/telnet.md), [fetch](user/apps/shell/fetch.md), [gopher](user/apps/shell/gopher.md), [i2c](user/apps/shell/i2c.md), [mq](user/apps/shell/mq.md)

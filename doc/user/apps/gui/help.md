@@ -1,0 +1,51 @@
+# Help
+
+Shows this documentation in a window: a tree of pages on the left, the page on
+the right. It reads `/sys/doc` (a copy of the `doc/` folder in the firmware)
+and never changes anything. It is in the Start menu as **Help**.
+
+## Usage
+
+```
+help [page]
+```
+
+`page` is relative to `/sys/doc` and may end in `#anchor`
+(`help user/apps/gui/term.md`). With no page, Contents (the documentation's
+`README.md`) is shown. A page that can't be opened gives an error box
+`Can't open page: <reason>`, then Contents. More than one argument prints a
+usage line and exits 2. Without the window manager running it prints
+`help: can't reach the window manager: ...` and exits 1. If `/sys/doc/README.md`
+can't be read, an error box names the reason and the program exits 1.
+
+The window's title is `Help - <page name>`.
+
+## The tree and the page
+
+The tree is the list in the documentation's `README.md`: **Contents** first,
+then one node per link, the top level opened. Click a node, or move to it with
+the arrow keys and press Enter, to show its page. The page follows the
+[Markdown view](../../../developer/gui/ui-md.md): Up, Down, PgUp, PgDn, Space,
+Home, End, the wheel and the scrollbar scroll; Tab moves the focus from link to
+link and Enter follows it.
+
+## Links
+
+- `#anchor` scrolls the page to that heading.
+- A link to another `.md` page of the documentation shows it and selects its
+  node in the tree (opening its branch). A page with no node leaves the tree
+  with no selection, and its first heading names the window.
+- Any other link (`https://...`, a file that isn't a `.md`, a page outside
+  `/sys/doc`) gives a box `External link: <target>`; Help doesn't follow it.
+
+## Menus and keys
+
+| Item | Key | What it does |
+|---|---|---|
+| File > Close | Ctrl+W | Closes the window. |
+| Go > Back | Alt+Left | The previous page, at its scroll position. Greyed when there is none. |
+| Go > Forward | Alt+Right | Undoes a Back. Greyed when there is none. |
+| Go > Contents | Alt+Home | Shows Contents. |
+
+Back and Forward remember 32 pages. Showing a new page (a link, a tree node,
+Contents, an `#anchor`) clears Forward.

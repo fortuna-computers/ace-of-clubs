@@ -83,7 +83,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.9d Cut/Copy/Paste, progress dialog, drag wiring (done; `files_clip.c`, `files_job.c`, `files.c`). | ✅ | M | Sonnet |
 | 9.10 Pixel art editor `pixed` (FVB images; `modules/apps/pixed.md`): a pure core, image, FVB, tools, undo (done, ✅ 9.10a), b the program (done, ✅ 9.10b), c `.fvb.gz` files (done, ✅ 9.10c). | ✅ | a: M, b: M, c: S | a: Sonnet, b: Sonnet, c: Haiku |
 | 9.11 Markdown viewer `mdview`: one page, Edit opens Notepad, opened by the file manager for `.md` (`modules/apps/mdview.md`) (done, ✅ 9.11). | ✅ | M | Sonnet |
-| 9.12 Help, the docs with a tree from `doc/README.md` (`modules/apps/help.md`): a `doc/*.md` into `/sys/doc` (done, ✅ 9.12a), b tree parser (done, ✅ 9.12b), c the program, needs a, b, 9.2.17b, 9.2.18c (`help-app.md`). | ✅ | a: S, b: S, c: M | a: Haiku, b: Haiku, c: Sonnet |
+| 9.12 Help, the docs with a tree from `doc/README.md` (`modules/apps/help.md`): a `doc/*.md` into `/sys/doc` (done, ✅ 9.12a), b tree parser (done, ✅ 9.12b), c the program (done, ✅ 9.12c). | ✅ | a: S, b: S, c: M | a: Haiku, b: Haiku, c: Sonnet |
 | 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S | Sonnet |
 | 9.14 Virtual desktops in the WM, 4 fixed, Alt+1..4 (`modules/apps/gui.md`): a rules, switching and keys (`wm-desks.md`), b numbers on the bar, Windows menu groups and Move (`wm-desks-bar.md`), needs a. | ✅ | a: M, b: S | a: Sonnet, b: Sonnet |
 | 9.15 Andre: redraw the UI. |  |  |  |

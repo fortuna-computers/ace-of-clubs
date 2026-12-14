@@ -65,6 +65,7 @@ set(program_sources_settings ${ACE_UI})
 set(program_sources_calc ${ACE_UI})
 set(program_sources_files ${ACE_UI})
 set(program_sources_mdview ${ACE_UI_MD})
+set(program_sources_help ${ACE_UI_MD})
 # pixed reads and writes .fvb.gz: zlib (upstream unchanged, so -w like gzip).
 set(program_sources_pixed ${ACE_UI} ${ACE_ZLIB})
 set(program_cflags_pixed -w)

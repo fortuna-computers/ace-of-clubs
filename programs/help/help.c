@@ -1,0 +1,406 @@
+// help: the documentation in /sys/doc (task 9.12c). A tree on the left, built
+// from README.md's list of links (help_tree.h), and the page on the right in
+// the Markdown view. Read-only, with Back and Forward.
+//
+//   help [page]       page: relative to /sys/doc, may end in #anchor
+#include <ace/path.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <wm_client.h>
+
+#include "help_tree.h"
+#include "ui.h"
+#include "ui_md.h"
+
+#define HELP_ROOT "/sys/doc"
+#define HELP_INDEX "README.md"
+#define HIST_MAX 32
+#define WIN_W 560
+#define WIN_H 360
+#define HID_LEFT 0x50
+#define HID_RIGHT 0x4F
+#define HID_HOME 0x4A
+
+enum { M_BACK = 1, M_FORWARD, M_CONTENTS, M_CLOSE };
+
+typedef struct {
+    char page[ACE_PATH_SIZE];   // relative to HELP_ROOT, no #anchor
+    int scroll;
+} hist_entry;
+
+static struct {
+    ui_window *win;
+    ui_widget *tree, *md;
+    help_node *nodes;                // the parsed README
+    help_node contents;              // the first node: the README itself
+    char cur[ACE_PATH_SIZE];         // the page shown; "" before the first one
+    hist_entry back[HIST_MAX], fwd[HIST_MAX];
+    int nback, nfwd;
+} app;
+
+static void say(unsigned icon, const char *fmt, const char *a, const char *b)
+{
+    char text[PATH_MAX + 80];
+    snprintf(text, sizeof text, fmt, a, b);
+    ui_message_box_run(app.win, "Help", text, UI_MB_OK | icon);
+}
+
+// ---- Files --------------------------------------------------------------------------------------
+
+// The whole file in a malloc'd buffer; NULL and errno on failure.
+static char *slurp(const char *path, size_t *len)
+{
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return NULL;
+    struct stat st;
+    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
+        int e = fstat(fd, &st) < 0 ? errno : EISDIR;
+        close(fd);
+        errno = e;
+        return NULL;
+    }
+    char *buf = malloc((size_t)st.st_size + 1);
+    if (buf == NULL) {
+        close(fd);
+        errno = ENOMEM;
+        return NULL;
+    }
+    size_t got = 0;
+    while (got < (size_t)st.st_size) {
+        ssize_t r = read(fd, buf + got, (size_t)st.st_size - got);
+        if (r < 0 && errno == EINTR)
+            continue;
+        if (r <= 0)
+            break;
+        got += (size_t)r;
+    }
+    close(fd);
+    if (got < (size_t)st.st_size) {
+        free(buf);
+        errno = EIO;
+        return NULL;
+    }
+    *len = got;
+    return buf;
+}
+
+// ---- Tree <-> pages -------------------------------------------------------------------------------
+
+// Does a node's page (as written, maybe with #anchor) name file (no anchor)?
+static bool names_file(const char *page, const char *file)
+{
+    size_t n = strcspn(page, "#");
+    return strlen(file) == n && strncmp(page, file, n) == 0;
+}
+
+static ui_tree_node *find_in(ui_tree_node *parent, const char *file)
+{
+    int n = ui_tree_child_count(app.tree, parent);
+    for (int i = 0; i < n; i++) {
+        ui_tree_node *c = ui_tree_child(app.tree, parent, i);
+        const help_node *h = (const help_node *)ui_tree_data(app.tree, c);
+        if (h != NULL && names_file(h->page, file))
+            return c;
+        ui_tree_node *deep = find_in(c, file);
+        if (deep != NULL)
+            return deep;
+    }
+    return NULL;
+}
+
+static void add_nodes(ui_tree_node *parent, help_node *n)
+{
+    for (; n != NULL; n = n->next) {
+        ui_tree_node *t = ui_tree_add(app.tree, parent, n->text, (intptr_t)n);
+        if (t != NULL)
+            add_nodes(t, n->child);
+    }
+}
+
+// ---- Menu and history -----------------------------------------------------------------------------
+
+static void send_menu(void)
+{
+    const wm_menu_item items[] = {
+        { 0, 0, 0, 0, 0, "File" },
+        { 1, 0, M_CLOSE, WM_MOD_CTRL, 'w', "Close" },
+        { 0, 0, 0, 0, 0, "Go" },
+        { 1, app.nback > 0 ? 0 : WM_MENU_DISABLED, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
+        { 1, app.nfwd > 0 ? 0 : WM_MENU_DISABLED, M_FORWARD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
+        { 1, 0, M_CONTENTS, WM_MOD_ALT, WM_KEY_HID(HID_HOME), "Contents" },
+    };
+    ui_window_set_menu(app.win, items, sizeof items / sizeof items[0]);
+}
+
+static void push(hist_entry *list, int *n, const char *page, int scroll)
+{
+    if (*n == HIST_MAX) {   // the oldest goes
+        memmove(list, list + 1, (HIST_MAX - 1) * sizeof *list);
+        (*n)--;
+    }
+    snprintf(list[*n].page, sizeof list[*n].page, "%s", page);
+    list[*n].scroll = scroll;
+    (*n)++;
+}
+
+// ---- Showing a page --------------------------------------------------------------------------------
+
+enum { NAV_NEW, NAV_BACK, NAV_FORWARD };   // how the page is reached; decides the history
+
+static const char *base_name(const char *path)
+{
+    const char *s = strrchr(path, '/');
+    return s != NULL ? s + 1 : path;
+}
+
+// Show page (relative to HELP_ROOT; anchor NULL: use scroll). On failure an error box and
+// the old page stays. false then.
+static bool show(const char *page, const char *anchor, int scroll, int how)
+{
+    char path[ACE_PATH_SIZE];
+    snprintf(path, sizeof path, "%s/%s", HELP_ROOT, page);
+    size_t len = 0;
+    char *text = slurp(path, &len);
+    if (text == NULL) {
+        say(UI_MB_ERROR, "Can't open page: %s%s", strerror(errno), "");
+        return false;
+    }
+    int before = ui_md_scroll(app.md);
+    int r = ui_md_set_text(app.md, text, len);
+    int e = errno;
+    free(text);
+    if (r < 0) {
+        say(UI_MB_ERROR, "Can't open page: %s%s", strerror(e), "");
+        return false;
+    }
+    if (app.cur[0] != '\0') {
+        if (how == NAV_NEW) {
+            push(app.back, &app.nback, app.cur, before);
+            app.nfwd = 0;
+        } else if (how == NAV_BACK) {
+            push(app.fwd, &app.nfwd, app.cur, before);
+        } else {
+            push(app.back, &app.nback, app.cur, before);
+        }
+    }
+    snprintf(app.cur, sizeof app.cur, "%s", page);
+    if (anchor != NULL && anchor[0] != '\0')
+        ui_md_scroll_to_anchor(app.md, anchor);
+    else
+        ui_md_set_scroll(app.md, scroll);
+
+    ui_tree_node *node = strcmp(page, HELP_INDEX) == 0 ? ui_tree_child(app.tree, NULL, 0) : find_in(NULL, page);
+    const char *name = NULL;
+    if (node != NULL) {
+        name = ui_tree_text(app.tree, node);
+        ui_tree_show(app.tree, node);
+    } else if (ui_md_heading_count(app.md) > 0) {
+        ui_md_heading(app.md, 0, NULL, &name, NULL);
+    }
+    ui_tree_select(app.tree, node);
+    char title[PATH_MAX + 16];
+    snprintf(title, sizeof title, "Help - %s", name != NULL ? name : base_name(page));
+    ui_window_set_title(app.win, title);
+    send_menu();
+    return true;
+}
+
+// Split "page#anchor" in place; the anchor ("" when none).
+static const char *split_anchor(char *s)
+{
+    char *h = strchr(s, '#');
+    if (h == NULL)
+        return "";
+    *h = '\0';
+    return h + 1;
+}
+
+static void go_history(hist_entry *from, int *nfrom, int how)
+{
+    if (*nfrom == 0)
+        return;
+    hist_entry e = from[--*nfrom];
+    if (!show(e.page, NULL, e.scroll, how))
+        (*nfrom)++;   // couldn't go: keep the entry
+}
+
+// ---- Links -----------------------------------------------------------------------------------------
+
+static bool has_scheme(const char *s)
+{
+    size_t i = 0;
+    while (s[i] >= 'a' && s[i] <= 'z')
+        i++;
+    return i > 0 && s[i] == ':';
+}
+
+static void follow(const char *target)
+{
+    if (target[0] == '#') {
+        int before = ui_md_scroll(app.md);
+        if (ui_md_scroll_to_anchor(app.md, target + 1) == 0) {
+            push(app.back, &app.nback, app.cur, before);
+            app.nfwd = 0;
+            send_menu();
+        }
+        return;
+    }
+    char rel[ACE_PATH_SIZE];
+    snprintf(rel, sizeof rel, "%s", target);
+    const char *anchor = split_anchor(rel);
+    size_t n = strlen(rel);
+    if (has_scheme(target) || n < 3 || strcmp(rel + n - 3, ".md") != 0) {
+        say(UI_MB_INFO, "External link: %s%s", target, "");
+        return;
+    }
+    char dir[ACE_PATH_SIZE + 16], path[ACE_PATH_SIZE];
+    snprintf(dir, sizeof dir, "%s/%s", HELP_ROOT, app.cur);
+    char *slash = strrchr(dir, '/');
+    *slash = '\0';
+    if (!ace_path_resolve(dir, rel, path, sizeof path) ||
+        strncmp(path, HELP_ROOT "/", sizeof HELP_ROOT) != 0) {
+        say(UI_MB_INFO, "External link: %s%s", target, "");
+        return;
+    }
+    show(path + sizeof HELP_ROOT, anchor, 0, NAV_NEW);
+}
+
+static void on_link(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    follow(arg);
+}
+
+// ---- Window ----------------------------------------------------------------------------------------
+
+static void on_tree(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_tree_node *sel = ui_tree_selected(app.tree);
+    const help_node *h = sel != NULL ? (const help_node *)ui_tree_data(app.tree, sel) : NULL;
+    if (h == NULL)
+        return;
+    char page[ACE_PATH_SIZE];
+    snprintf(page, sizeof page, "%s", h->page);
+    const char *anchor = split_anchor(page);
+    if (strcmp(page, app.cur) == 0 && anchor[0] == '\0')
+        return;
+    if (!show(page, anchor, 0, NAV_NEW)) {   // put the selection back
+        ui_tree_node *old = strcmp(app.cur, HELP_INDEX) == 0 ? ui_tree_child(app.tree, NULL, 0) : find_in(NULL, app.cur);
+        ui_tree_select(app.tree, old);
+    }
+}
+
+static void on_menu(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    switch (*(int *)arg) {
+    case M_BACK:
+        go_history(app.back, &app.nback, NAV_BACK);
+        break;
+    case M_FORWARD:
+        go_history(app.fwd, &app.nfwd, NAV_FORWARD);
+        break;
+    case M_CONTENTS:
+        if (strcmp(app.cur, HELP_INDEX) != 0)
+            show(HELP_INDEX, NULL, 0, NAV_NEW);
+        break;
+    case M_CLOSE:
+        ui_quit();
+        break;
+    }
+}
+
+static void layout(int w, int h)
+{
+    int tw = w / 3;
+    ui_widget_move(app.tree, 0, 0, tw, h);
+    ui_widget_move(app.md, tw + 4, 0, w - tw - 4, h);
+}
+
+static void on_resized(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    const ui_size *s = arg;
+    layout(s->w, s->h);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 2) {
+        fprintf(stderr, "usage: help [page]\n");
+        return 2;
+    }
+    if (ui_init() != 0) {
+        fprintf(stderr, "help: can't reach the window manager: %s\n", strerror(errno));
+        return 1;
+    }
+    app.win = ui_window_new("Help", WIN_W, WIN_H, UI_RESIZABLE);
+    app.tree = app.win != NULL ? ui_tree_new(app.win, 0, 0, WIN_W / 3, WIN_H) : NULL;
+    app.md = app.tree != NULL ? ui_md_new(app.win, WIN_W / 3 + 4, 0, WIN_W - WIN_W / 3 - 4, WIN_H, 0) : NULL;
+    if (app.md == NULL) {
+        fprintf(stderr, "help: can't make the window: %s\n", strerror(errno));
+        ui_exit();
+        return 1;
+    }
+
+    size_t len = 0;
+    char *readme = slurp(HELP_ROOT "/" HELP_INDEX, &len);
+    if (readme == NULL) {
+        say(UI_MB_ERROR, "Can't read " HELP_ROOT "/" HELP_INDEX ": %s%s", strerror(errno), "");
+        ui_exit();
+        return 1;
+    }
+    app.nodes = help_tree_parse(readme, len);
+    int perr = errno;
+    free(readme);
+    if (app.nodes == NULL) {
+        say(UI_MB_ERROR, "Can't read the contents of " HELP_INDEX ": %s%s", strerror(perr), "");
+        ui_exit();
+        return 1;
+    }
+    app.contents = (help_node){ "Contents", HELP_INDEX, NULL, NULL };
+    ui_tree_add(app.tree, NULL, app.contents.text, (intptr_t)&app.contents);
+    add_nodes(NULL, app.nodes);
+    int top = ui_tree_child_count(app.tree, NULL);
+    for (int i = 1; i < top; i++)
+        ui_tree_expand(app.tree, ui_tree_child(app.tree, NULL, i), true);
+
+    ui_on(app.md, UI_LINK, on_link, NULL);
+    ui_on(app.tree, UI_CHANGED, on_tree, NULL);
+    ui_on(app.tree, UI_ACTIVATE, on_tree, NULL);
+    ui_on(app.win, UI_MENU, on_menu, NULL);
+    ui_on(app.win, UI_RESIZED, on_resized, NULL);
+    send_menu();
+
+    bool ok = false;
+    if (argc == 2) {
+        char page[ACE_PATH_SIZE];
+        snprintf(page, sizeof page, "%s", argv[1]);
+        const char *anchor = split_anchor(page);
+        ok = show(page, anchor, 0, NAV_NEW);
+    }
+    if (!ok)
+        show(HELP_INDEX, NULL, 0, NAV_NEW);
+    ui_widget_focus(app.md);
+    ui_run();
+    ui_exit();
+    help_tree_free(app.nodes);
+    return 0;
+}

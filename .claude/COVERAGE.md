@@ -330,6 +330,10 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - `mdview`: usage error (exit 2), no WM (exit 1), a window titled "page.md - Viewer", gone when the program is killed, the WM refused nothing (its log). Host: `programs/mdview/test/test_mdview.c` (link classification).
 - Left out (by hand): a page with `#anchor` links, a relative `../x.md#sec` link, an `https://` link and a `.png` link (scroll, new window, box, box); `mdview /sys/doc/README.md` (Edit greyed) and a file on `/sd` (Edit starts Notepad, or a box while Notepad is missing); `mdview /sd/missing.md` (error box, Open dialog, Cancel exits 1); `mdview` alone (Open dialog, Cancel exits 0); Ctrl+O, F5 keeping the scroll, resize, Help menu (box until 9.12c); the file manager opening `.md`.
 
+### `help.t`: Help (task 9.12c; skipped without the card)
+- `help`: usage error (exit 2), no WM (exit 1), a window titled "Help - Contents", `help user/apps/gui/term.md` titled "Help - term", gone with the program, the WM refused nothing. Host: `programs/help/test/test_help_tree.c`.
+- Left out (by hand): click through the tree at three depths, incl. a leaf from a multi-link row (`wifi`): page and title follow; a link between pages (gui README to `term.md`): node selected and branch opened; an `#anchor` link then Back (scroll restored); Back, Back, Forward; a new link after Back greys Forward; a link out of `doc/` (`https://`, `../kernel/...`): the box; `help nosuch.md` (error box, then Contents); the look and the resize.
+
 ### `wificonf.t`: Wi-Fi config app (task 9.4a; skipped without the card)
 - `wificonf` against the real WM and card: usage error (exit 2), no WM (exit 1), the window titled "Wi-Fi" in `wm list` while the start-up scan runs, gone when the program is killed, the WM refused nothing (its log), then the card is back in terminal mode.
 - Left out: the list contents, connecting (right and wrong password, open network), the check box, Forget, and the drop-down's Configure... and its raise of a running copy (by hand). The texts are host-tested (`programs/wificonf/test/test_wificonf.c`), the drop-down's items in `test_wm_start.c`.

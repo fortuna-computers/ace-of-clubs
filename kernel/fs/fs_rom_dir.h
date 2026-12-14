@@ -1,11 +1,13 @@
 // The ROM disk's file table: lookup and reads. Plain C, no ESP-IDF,
 // host-tested.
 //
-// /sys is fixed at build time: main/rom.cmake packs every file of the programs/
-// folder into the firmware as const data (which stays in flash, mapped by the
-// MMU) and generates the table fs_rom_files[]. A file in a directory has the
-// directory in its name ("test/hello"); directories exist only through the
-// names of their files, one level deep.
+// /sys is fixed at build time. Today main/rom.cmake packs every file of the
+// programs/ folder into the firmware as const data and generates the table
+// fs_rom_files[]; 16.6b replaces that with a flash image (kernel/tools/mkrom.py
+// writes it, fs_rom_image_header/files below read it; the format is in
+// doc/internals/filesystems.md). A file in a directory has the directory in its
+// name ("test/hello"); directories exist only through the names of their
+// files, one level deep.
 #pragma once
 
 #include <stdbool.h>
@@ -23,6 +25,31 @@ typedef struct {
 // The generated table (build/.../fs_rom_files.c).
 extern const fs_rom_file_t fs_rom_files[];
 extern const size_t fs_rom_file_count;
+
+#define FS_ROM_IMAGE_FORMAT 1
+#define FS_ROM_HEADER_SIZE  48
+
+typedef struct {
+    uint32_t api;          // ACE_API_VERSION of the programs
+    uint32_t count;        // files
+    uint32_t image_size;   // bytes
+    char built[24];        // "2026-12-14 15:42", NUL-terminated
+} fs_rom_header_t;
+
+// Check the header at img (len bytes readable, at least FS_ROM_HEADER_SIZE):
+// magic, format, api == kernel_api, image_size >= header + table. On false,
+// err holds the reason ("no ROM image (blank partition)" when the magic bytes
+// are all 0xFF, "not a ROM image", "image format 2, kernel reads 1",
+// "image built for API 2, kernel has API 1").
+bool fs_rom_image_header(const void *img, size_t len, uint32_t kernel_api,
+                         fs_rom_header_t *out, char *err, size_t errlen);
+
+// Check the table of a header-checked image (len >= h->image_size) and fill
+// files[h->count] with pointers into img. On false, err names the entry
+// ("entry 17: data past the end", "entry 3: name not terminated",
+// "entry 5: names out of order").
+bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
+                        fs_rom_file_t *files, char *err, size_t errlen);
 
 // Whether path, as the VFS passes it ("" or "/"), is the disk's root.
 bool fs_rom_is_root(const char *path);

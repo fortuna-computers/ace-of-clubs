@@ -143,6 +143,12 @@ test_fs_FLAGS = -I . -I fs
 TESTS += test_fs_rom
 test_fs_rom_SRC   = fs/test/test_fs_rom.c fs/fs_rom_dir.c
 test_fs_rom_FLAGS = -I . -I fs
+test_fs_rom_ARGS  = $(B)/rom_fixture.img
+test_fs_rom_DEPS  = $(B)/rom_fixture.img
+
+# mkrom.py's output for a fixture manifest: the reader test parses it.
+$(B)/rom_fixture.img: tools/mkrom.py fs/test/rom_fixture/manifest.txt $(wildcard fs/test/rom_fixture/*)
+	python3 -B tools/mkrom.py --api 5 --built "2026-01-02 03:04" fs/test/rom_fixture/manifest.txt $@
 
 TESTS += test_fs_fds
 test_fs_fds_SRC   = fs/test/test_fs_fds.c fs/fs_fds.c
@@ -485,7 +491,21 @@ test_ui_md_select_LDFLAGS = -fsanitize=undefined
 
 # --- Checks that are not a compiled test ------------------------------------
 
-CHECKS = screenshot vtdump examples-selftest sdk
+CHECKS = mkrom screenshot vtdump examples-selftest sdk
+
+# mkrom.py refuses a duplicate name, a missing source and an image over --max-size.
+$(B)/mkrom.ok: tools/mkrom.py fs/test/rom_fixture/manifest.txt
+	@set -e; m=$(B)/mkrom_dup.txt; \
+	{ cat fs/test/rom_fixture/manifest.txt; echo "empty	fs/test/rom_fixture/empty"; } > $$m; \
+	if python3 -B tools/mkrom.py --api 5 --built x $$m $(B)/mkrom_x.img 2> $(B)/mkrom.log; then \
+	    echo "FAIL mkrom: duplicate accepted"; exit 1; fi; \
+	if python3 -B tools/mkrom.py --api 5 --built x --max-size 100 fs/test/rom_fixture/manifest.txt $(B)/mkrom_x.img 2>> $(B)/mkrom.log; then \
+	    echo "FAIL mkrom: --max-size ignored"; exit 1; fi; \
+	printf 'a\tnope\n' > $$m; \
+	if python3 -B tools/mkrom.py --api 5 --built x $$m $(B)/mkrom_x.img 2>> $(B)/mkrom.log; then \
+	    echo "FAIL mkrom: missing source accepted"; exit 1; fi; \
+	grep -q duplicate $(B)/mkrom.log && grep -q "over the limit" $(B)/mkrom.log; \
+	echo "PASS mkrom"; touch $@
 
 $(B)/screenshot.ok: tools/test_screenshot.py tools/screenshot.py
 	@if python3 -B tools/test_screenshot.py > $(B)/screenshot.log 2>&1; then echo "PASS screenshot"; touch $@; \

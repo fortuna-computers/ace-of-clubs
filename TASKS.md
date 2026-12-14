@@ -131,7 +131,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 |---|:-:|---|---|
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
-| 16.6 Move the ROM disk out of the app image into its own flash partition (4 MB app, ~12 MB `rom`), so the 41 s kernel link stops copying 5 MB of `/sys` and a program-only change flashes only `rom` (filesystem.md "ROM disk in its own partition (16.6)"): a: image format, `mkrom.py` and the C reader, host-tested ([`rom-image.md`](.claude/plans/rom-image.md)), b: partition, build, mount, board check first ([`rom-partition.md`](.claude/plans/rom-partition.md)). Order: a → b. | ✅ | a: S, b: M | Sonnet |
+| 16.6 Move the ROM disk out of the app image into its own flash partition (4 MB app, ~12 MB `rom`), so the 41 s kernel link stops copying 5 MB of `/sys` and a program-only change flashes only `rom` (filesystem.md "ROM disk in its own partition (16.6)"): a: image format, `mkrom.py` and the C reader, host-tested (done), b: partition, build, mount, board check first ([`rom-partition.md`](.claude/plans/rom-partition.md)). Order: a → b. | ✅ | a: S, b: M | Sonnet |
 
 
 

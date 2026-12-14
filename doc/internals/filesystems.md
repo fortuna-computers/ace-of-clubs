@@ -25,6 +25,29 @@ PSRAM like any other. `/sys/doc` holds the user documentation: every `doc/**/*.m
 page at the same relative path (no images), so Help and the pages' links work
 offline.
 
+**Image format (16.6a; the firmware switches to it in 16.6b).** The disk will be an
+image in its own flash partition, written by `kernel/tools/mkrom.py` and read in
+place by `fs_rom_image_header` / `fs_rom_image_files` (`kernel/fs/fs_rom_dir.h`).
+All integers are little-endian 32-bit; offsets count from the image's start.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0 | magic | the bytes `AROM` |
+| 4 | format | 1 |
+| 8 | api | `ACE_API_VERSION` the programs were built against |
+| 12 | count | number of files (0 is allowed) |
+| 16 | image_size | bytes of the whole image |
+| 20 | built | 24 bytes, `"YYYY-MM-DD HH:MM"`, NUL-padded; display only |
+| 44 | reserved | 0 |
+| 48 | table | `count` entries of `name_off, data_off, size` (12 bytes each), sorted by name (`strcmp`), names unique |
+| then | names | each NUL-terminated, with its folder (`"tests/hello"`) |
+| then | data | each file's bytes, starting 4-byte aligned |
+
+The reader refuses a wrong magic (a blank partition is reported as such), format or
+API version, and names the first bad table entry (data past the end, unterminated
+name, names out of order). One path component is at most 31 bytes; whole names have
+no limit.
+
 ## FAT on the SD card
 
 FAT is FatFs through the VFS. The card is read through `fs_disk.c`, which gives each

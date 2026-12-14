@@ -1,0 +1,3 @@
+hello.txt	fs/test/rom_fixture/hello.txt
+empty	fs/test/rom_fixture/empty
+tests/sub	fs/test/rom_fixture/sub.txt

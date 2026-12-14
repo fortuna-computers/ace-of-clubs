@@ -1,6 +1,94 @@
 #include "fs_rom_dir.h"
 
+#include <stdio.h>
 #include <string.h>
+
+#define TABLE_ENTRY 12   // name_off, data_off, size
+
+static uint32_t get32(const uint8_t *p)
+{
+    uint32_t v;
+    memcpy(&v, p, 4);   // the image is little-endian, like the CPUs we run on
+    return v;
+}
+
+bool fs_rom_image_header(const void *img, size_t len, uint32_t kernel_api,
+                         fs_rom_header_t *out, char *err, size_t errlen)
+{
+    const uint8_t *p = img;
+    if (len < FS_ROM_HEADER_SIZE) {
+        snprintf(err, errlen, "image too short (%u bytes)", (unsigned)len);
+        return false;
+    }
+    if (memcmp(p, "AROM", 4) != 0) {
+        bool blank = p[0] == 0xFF && p[1] == 0xFF && p[2] == 0xFF && p[3] == 0xFF;
+        snprintf(err, errlen, blank ? "no ROM image (blank partition)" : "not a ROM image");
+        return false;
+    }
+    uint32_t format = get32(p + 4), api = get32(p + 8);
+    if (format != FS_ROM_IMAGE_FORMAT) {
+        snprintf(err, errlen, "image format %u, kernel reads %u", (unsigned)format,
+                 FS_ROM_IMAGE_FORMAT);
+        return false;
+    }
+    if (api != kernel_api) {
+        snprintf(err, errlen, "image built for API %u, kernel has API %u", (unsigned)api,
+                 (unsigned)kernel_api);
+        return false;
+    }
+    uint32_t count = get32(p + 12), size = get32(p + 16);
+    if ((uint64_t)size > len || (uint64_t)size < FS_ROM_HEADER_SIZE + (uint64_t)count * TABLE_ENTRY) {
+        snprintf(err, errlen, "image size %u does not fit %u files in %u bytes", (unsigned)size,
+                 (unsigned)count, (unsigned)len);
+        return false;
+    }
+    out->api = api;
+    out->count = count;
+    out->image_size = size;
+    memcpy(out->built, p + 20, sizeof out->built);
+    out->built[sizeof out->built - 1] = '\0';
+    return true;
+}
+
+bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
+                        fs_rom_file_t *files, char *err, size_t errlen)
+{
+    const uint8_t *p = img;
+    if (len < h->image_size) {
+        snprintf(err, errlen, "image truncated");
+        return false;
+    }
+    uint32_t strings = FS_ROM_HEADER_SIZE + h->count * TABLE_ENTRY;   // header checked: no overflow
+    for (uint32_t i = 0; i < h->count; i++) {
+        const uint8_t *e = p + FS_ROM_HEADER_SIZE + (size_t)i * TABLE_ENTRY;
+        uint32_t name_off = get32(e), data_off = get32(e + 4), size = get32(e + 8);
+        if (name_off < strings || name_off >= h->image_size) {
+            snprintf(err, errlen, "entry %u: name outside the image", (unsigned)i);
+            return false;
+        }
+        const char *name = (const char *)p + name_off;
+        if (memchr(name, '\0', h->image_size - name_off) == NULL) {
+            snprintf(err, errlen, "entry %u: name not terminated", (unsigned)i);
+            return false;
+        }
+        if (name[0] == '\0') {
+            snprintf(err, errlen, "entry %u: empty name", (unsigned)i);
+            return false;
+        }
+        if ((uint64_t)data_off + size > h->image_size) {
+            snprintf(err, errlen, "entry %u: data past the end", (unsigned)i);
+            return false;
+        }
+        if (i > 0 && strcmp(files[i - 1].name, name) >= 0) {
+            snprintf(err, errlen, "entry %u: names out of order", (unsigned)i);
+            return false;
+        }
+        files[i].name = name;
+        files[i].data = p + data_off;
+        files[i].size = size;
+    }
+    return true;
+}
 
 bool fs_rom_is_root(const char *path)
 {

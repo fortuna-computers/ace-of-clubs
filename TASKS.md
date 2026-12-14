@@ -67,7 +67,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M | c: Sonnet |
 | 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.5a Tab strip widget `ui_tabs` (`ui-tabs.md`). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.5b Split widget `ui_split` (`ui-split.md`). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.5c File dialog folder mode `UI_FILE_FOLDER`, needs 9.2.21 (`ui-file-folder.md`). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.5d Code editor options at run time, needs 9.2.19a2, d (`code-options.md`). | ✅ | S | Sonnet |
@@ -302,6 +301,8 @@ What the shell (3) needs from the kernel.
   - [x] 9.4a Wi-Fi config app.
   - [x] 9.4g Settings Processes page: g1 `ace_mem_info`, g2 the page.
   - [x] 9.4c Calculator, Standard and Programmer: a engines (`programs/calc/calc_std`, `calc_prog`), b the window (`/sys/calc`, `modules/apps/calc.md`).
+- 9.5 Programming IDE for Lua (open parts in Part 1).
+  - [x] 9.5a Tab strip widget `ui_tabs` (`sdk/ui/ui_tabs.c`): tabs with text and data, modified dot, close box, scroll arrows, `UI_CHANGED`/`UI_TAB_CLOSE`.
 - [x] 9.6 Boot into the GUI by default.
 
 ### 10. I2C API (anytime after 2)

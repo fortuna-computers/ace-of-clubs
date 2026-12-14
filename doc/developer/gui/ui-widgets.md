@@ -368,6 +368,44 @@ shows "42%" over it. `ui_progress_set_busy` makes a block bounce back and forth
 (an indeterminate wait; a 50 ms timer runs meanwhile). No events, not
 focusable. The width and height are required.
 
+## Tab strip
+
+```c fragment
+ui_widget *ui_tabs_new(ui_widget *parent, int x, int y, int w);
+int ui_tabs_height(int font);
+int ui_tabs_add(ui_widget *t, const char *utf8, intptr_t data);
+int ui_tabs_insert(ui_widget *t, int index, const char *utf8, intptr_t data);
+int ui_tabs_remove(ui_widget *t, int index);
+int ui_tabs_count(ui_widget *t);
+int ui_tabs_selected(ui_widget *t);
+int ui_tabs_select(ui_widget *t, int index);
+int ui_tabs_find(ui_widget *t, intptr_t data);
+const char *ui_tabs_text(ui_widget *t, int index);
+intptr_t ui_tabs_data(ui_widget *t, int index);
+int ui_tabs_set_text(ui_widget *t, int index, const char *utf8);
+int ui_tabs_set_modified(ui_widget *t, int index, bool on);
+int ui_tabs_set_closable(ui_widget *t, int index, bool on);
+```
+
+A row of tabs, each with a text and an `intptr_t` of your own. The strip only draws
+and reports: your program shows and hides its own page widgets when the selection
+changes, and switches tabs from its own keys with `ui_tabs_select`. It is not
+focusable. The height comes from the font (`ui_tabs_height(0)`, 20 px for the
+default font); a width of 0 means the parent's width.
+
+- A tab is 6 to 24 cells wide, so long texts are cut. `ui_tabs_set_modified` draws a
+  dot before the text; `ui_tabs_set_closable` adds a small × box (off by default).
+- Adding does not select, except the first tab of an empty strip. Inserting before
+  the selected tab keeps the selection on its tab. Removing the selected tab selects
+  the next one, else the previous. All calls from the program are silent (no events).
+- When the tabs do not fit, two arrow buttons appear at the right end; the mouse
+  wheel scrolls too. `ui_tabs_select` scrolls the tab into view.
+- `UI_CHANGED` (arg NULL) comes when the user clicks a tab other than the selected
+  one. `UI_TAB_CLOSE` (arg `int *`: the tab's index) comes on a click on the × box or
+  a middle click on a closable tab; the strip does not remove the tab, your callback
+  decides and calls `ui_tabs_remove`.
+- A bad index gives -1 (NULL, or 0 for `ui_tabs_data`) and `EINVAL`.
+
 ## Terminal
 
 The terminal widget is described in [ui_term.h](ui-term.md).

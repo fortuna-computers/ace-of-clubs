@@ -785,6 +785,25 @@ static void test_code(void)
     CHECK(wm_sync() == 0);
 }
 
+// The tab strip (task 9.5a) against the real WM: counts, selection, removal.
+static void test_tabs(void)
+{
+    ui_window *win = ui_window_new("uitest tabs", 300, 100, 0);
+    CHECK(win != NULL);
+    ui_widget *t = ui_tabs_new(win, 5, 5, 0);
+    CHECK(t != NULL);
+    if (!t)
+        return;
+    CHECK(ui_tabs_add(t, "one", 1) == 0 && ui_tabs_add(t, "two", 2) == 1);
+    CHECK(ui_tabs_add(t, "three", 3) == 2 && ui_tabs_count(t) == 3);
+    CHECK(ui_tabs_selected(t) == 0 && ui_tabs_select(t, 2) == 0 && ui_tabs_selected(t) == 2);
+    CHECK(ui_tabs_set_modified(t, 1, true) == 0 && ui_tabs_set_closable(t, 1, true) == 0);
+    pump(100);
+    CHECK(ui_tabs_remove(t, 2) == 0 && ui_tabs_selected(t) == 1 && ui_tabs_find(t, 2) == 1);
+    CHECK(ui_tabs_remove(t, 9) == -1 && errno == EINVAL);
+    CHECK(ui_widget_destroy(win) == 0);
+}
+
 // The Markdown view (task 9.2.18c): text, table of contents, scrolling and
 // every style drawn against the real WM and card, nothing refused.
 static void test_md(void)
@@ -1185,6 +1204,7 @@ int main(int argc, char **argv)
     test_areas();
     test_hex();
     test_code();
+    test_tabs();
     test_md();
     test_popup_menu();
     test_theme();

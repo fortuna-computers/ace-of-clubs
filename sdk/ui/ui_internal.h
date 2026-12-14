@@ -15,6 +15,7 @@
 // - ui_hex.c: the hex view.
 // - ui_group.c, ui_image.c, ui_progress.c: group box, image, progress bar.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
+// - ui_tabs.c: the tab strip.
 // - ui_color.c: the color drop-down and the swatch.
 // - ui_tree_store.c: the tree view's nodes and visible rows (pure).
 // - ui_drag.c: drag and drop (the gesture and the target; the list box arms it).
@@ -438,6 +439,10 @@ void ui__list_set_current(ui_widget *w, int index);   // and show it
 void ui__draw_cut(ui_widget *w, const char *text, int x, int y, int room, int color);
 // A dotted horizontal or vertical line (dots on even widget coordinates); EINVAL when slanted.
 int ui__draw_dots(ui_widget *w, int x1, int y1, int x2, int y2, int color);
+
+// ---- ui_tabs.c (task 9.5a) ----
+// A tab's width for a cell width, its text length in characters and its marks (pure).
+int ui__tabs_width(int cell_w, int text_cells, bool modified, bool closable);
 
 // ---- ui_dropdown.c (task 9.2.8) ----
 // ui_list_* on a drop-down: its rows, NULL when w is something else.

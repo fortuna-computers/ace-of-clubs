@@ -223,7 +223,7 @@ enum {
                       // UI_MSG_DESTROY; w may only be identified, no calls on it
     UI_EVENT_WIDGET = 100,
     UI_CLICKED = UI_EVENT_WIDGET,   // button: pressed and released over it (arg NULL)
-    UI_CHANGED,       // a widget's state or contents changed by the user (list, tree...)
+    UI_CHANGED,       // a widget's state or contents changed by the user (list, tree, tabs...)
     UI_ACTIVATE,      // Enter in a text field, list or tree; a double-click on a row (arg NULL)
     UI_TERM_INPUT,    // terminal (ui_term.h): bytes for the program (arg: ui_term_data *)
     UI_TERM_RESIZED,  // terminal: rows or columns changed (read ui_term_size; arg NULL)
@@ -242,6 +242,7 @@ enum {
     UI_CODE_REPLACE,  // code editor: Ctrl+H, show a replace dialog (arg NULL)
     UI_CODE_VI_STATUS,  // code editor, vi mode: mode, command line or message changed (arg: const ui_code_vi_info *)
     UI_CODE_COMMAND,  // code editor, vi mode: a ':' command for the program (arg: const char *, without the ':')
+    UI_TAB_CLOSE,     // tab strip: the user asked to close a tab (arg: int *, its index); the program removes it
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
@@ -819,6 +820,33 @@ int ui_progress_set_text(ui_widget *w, bool on);
 // Indeterminate mode: a block bounces back and forth (a 50 ms repeating
 // timer runs meanwhile); off shows the value again.
 int ui_progress_set_busy(ui_widget *w, bool on);
+
+// ---- Tab strip (task 9.5a) ----------------------------------------------------
+
+// A row of tabs; height from the font (ui_tabs_height). w 0: the parent's width.
+// Not focusable: the program switches tabs from its own keys (ui_tabs_select) and
+// shows and hides its own pages. When the tabs don't fit, two arrows scroll them.
+ui_widget *ui_tabs_new(ui_widget *parent, int x, int y, int w);
+int ui_tabs_height(int font);                       // the strip's height for a font (-1 EINVAL)
+// Add at the end / insert at index (0..count). The new index, or -1 and errno.
+// Adding doesn't select (the first tab added to an empty strip is selected, silently).
+int ui_tabs_add(ui_widget *t, const char *utf8, intptr_t data);
+int ui_tabs_insert(ui_widget *t, int index, const char *utf8, intptr_t data);
+// Removing the selected tab selects the next one, else the previous, silently.
+int ui_tabs_remove(ui_widget *t, int index);
+int ui_tabs_count(ui_widget *t);
+int ui_tabs_selected(ui_widget *t);                 // -1: none (empty strip)
+int ui_tabs_select(ui_widget *t, int index);        // silent; scrolls it into view
+int ui_tabs_find(ui_widget *t, intptr_t data);      // first index with data, or -1
+const char *ui_tabs_text(ui_widget *t, int index);
+intptr_t ui_tabs_data(ui_widget *t, int index);
+int ui_tabs_set_text(ui_widget *t, int index, const char *utf8);
+int ui_tabs_set_modified(ui_widget *t, int index, bool on);   // draws a dot before the text
+int ui_tabs_set_closable(ui_widget *t, int index, bool on);   // a x box; default off
+// Events: UI_CHANGED (arg NULL) when the user picks a tab (not for a click on the
+// selected one); UI_TAB_CLOSE (arg int *: the tab's index) on a click on the x box or
+// a middle click on a closable tab: the program decides and calls ui_tabs_remove.
+// A bad index: -1 (NULL, 0) and EINVAL.
 
 // ---- Message box and input box (task 9.2.12b) ----------------------------------
 

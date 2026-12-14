@@ -342,7 +342,7 @@ test: $(HOST_BUILD)/liblua.a
 	    ../sdk/ui/test/test_ui_code.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) $(wildcard ../sdk/ui/code/*.c) ../sdk/regex/ace_regex.c \
 	    ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
 	$(HOST_BUILD)/test_ui_code
-	for t in test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown test_ui_context test_ui_group test_ui_rows test_ui_area test_ui_hex test_ui_dialog test_ui_msgbox test_ui_fontdlg test_ui_filedlg test_ui_color test_ui_clip test_ui_tree_store test_ui_tree test_ui_drag; do \
+	for t in test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown test_ui_context test_ui_group test_ui_rows test_ui_area test_ui_hex test_ui_dialog test_ui_msgbox test_ui_fontdlg test_ui_filedlg test_ui_color test_ui_clip test_ui_tree_store test_ui_tree test_ui_drag test_ui_tabs; do \
 	    cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
 	        -Wl,--wrap=poll -o $(HOST_BUILD)/$$t ../sdk/ui/test/$$t.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
 	        ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c && $(HOST_BUILD)/$$t || exit 1; \

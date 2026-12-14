@@ -1,4 +1,5 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
+// In 9.5a, a "Tabs" window: a tab strip over three pages, a modified and a closable tab, and "Many" adding 12 tabs for the scroll arrows.
 // mouse and keyboard; each widget task adds its widget here. In 9.2.17b, a
 // "Tree" window: a fake file system whose folders fill lazily when opened
 // (UI_EXPAND; "empty" turns into a leaf), a label showing the selection and
@@ -1254,6 +1255,70 @@ static void code_window(void)
     ui_on(win, UI_RESIZED, code_resized, NULL);
 }
 
+// "Tabs" window (task 9.5a): a tab strip over three pages shown and hidden by
+// UI_CHANGED; the second tab is closable and modified, "Many" adds 12 tabs
+// to show the scroll arrows, "Close" in each tab removes it.
+static ui_widget *tabs_strip, *tabs_pages[3], *tabs_status;
+
+static void tabs_show_page(void)
+{
+    int sel = ui_tabs_selected(tabs_strip);
+    for (int i = 0; i < 3; i++)
+        ui_widget_show(tabs_pages[i], i == sel);
+}
+
+static void tabs_changed(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w, (void)event, (void)arg, (void)user;
+    tabs_show_page();
+    char s[40];
+    snprintf(s, sizeof s, "Selected: %d", ui_tabs_selected(tabs_strip));
+    ui_widget_set_text(tabs_status, s);
+}
+
+static void tabs_close(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event, (void)user;
+    ui_tabs_remove(w, *(int *)arg);
+    tabs_show_page();
+}
+
+static void tabs_many(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w, (void)event, (void)arg, (void)user;
+    for (int i = 0; i < 12; i++) {
+        char s[24];
+        snprintf(s, sizeof s, "Extra tab %d", i + 1);
+        int k = ui_tabs_add(tabs_strip, s, 100 + i);
+        if (k >= 0)
+            ui_tabs_set_closable(tabs_strip, k, true);
+    }
+}
+
+static void tabs_window(void)
+{
+    ui_window *win = ui_window_new("Tabs", 340, 160, 0);
+    if (win == NULL)
+        return;
+    int th = ui_tabs_height(0);
+    tabs_strip = ui_tabs_new(win, 10, 10, 320);
+    static const char *const names[3] = { "First", "Second", "A third, longer tab" };
+    for (int i = 0; i < 3; i++) {
+        ui_tabs_add(tabs_strip, names[i], i);
+        char s[40];
+        snprintf(s, sizeof s, "Page %d", i + 1);
+        tabs_pages[i] = ui_label_new(win, 20, 10 + th + 14, 200, 18, s);
+        ui_widget_show(tabs_pages[i], i == 0);
+    }
+    ui_tabs_set_modified(tabs_strip, 1, true);
+    ui_tabs_set_closable(tabs_strip, 1, true);
+    ui_on(tabs_strip, UI_CHANGED, tabs_changed, NULL);
+    ui_on(tabs_strip, UI_TAB_CLOSE, tabs_close, NULL);
+    tabs_status = ui_label_new(win, 10, 100, 200, 18, "Selected: 0");
+    ui_widget *many = ui_button_new(win, 10, 124, 70, 24, "Many");
+    ui_on(many, UI_CLICKED, tabs_many, NULL);
+}
+
 // The demo's windows, in the order they open. `uidemo NAME...` opens only
 // the named ones (one at a time, for a screenshot of a single window).
 static const struct {
@@ -1275,6 +1340,7 @@ static const struct {
     {"markdown", markdown_window},
     {"hex", hex_window},
     {"code", code_window},
+    {"tabs", tabs_window},
 };
 #define NWINDOWS (sizeof windows / sizeof windows[0])
 

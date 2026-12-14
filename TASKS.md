@@ -53,7 +53,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 9.2 Widget library. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |  |
+| &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy: d1 selection model (`md-select.md`), d2 widget, mdview and Help menus, needs d1 (`md-select-view.md`). | ✅ | d1: M, d2: M | d1: Sonnet, d2: Sonnet |
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |

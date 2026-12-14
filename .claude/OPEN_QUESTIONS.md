@@ -148,6 +148,7 @@ Provisional choices made in code or tests, waiting for a decision.
 
 - **Audio mixer numbers.** Provisional, agreed in a defaults sheet but not heard yet: task `audio_mix` at priority 10 on core 1; volume curve gain = (v/100)²; default volume 50; limiter release ~200 ms (1/35 of full gain per 5.8 ms block). Live in `kernel/audio/mixer.c` and `mix.c` once built (plan `audio-mixer.md`). Revisit when the beep and synth are heard.
 - **Beep numbers (11.3a).** Provisional, from a defaults sheet, not heard yet: 880 Hz sine, 100 ms, 5 ms linear fades, amplitude ±8000 before the master volume; a restart mid-beep jumps to the fade-in. Live in `kernel/audio/beep_gen.c` once built (plan `audio-beep.md`). Revisit when heard.
+- **Volume save delay (11.3d).** The volume is written to `/sd/var/volume` 1 s after the last change, so a reboot or power-off within that second loses it; no shutdown hook flushes it. Lives in `kernel/audio/volume.c` once built (plan `audio-volume.md`).
 
 ## Synth numbers (11.3b)
 

@@ -23,15 +23,17 @@ and PCM are 11.3a-c); a built-in test source proves it on the board.
   #define AUDIO_BLOCK       256      // frames per mixed block
   #define AUDIO_MAX_SOURCES 8
   #define AUDIO_VOLUME_MAX  100
+  #define AUDIO_VOLUME_DEFAULT 50
+  #define AUDIO_VOLUME_FILE "/sd/var/volume"   // one line, "50\n"
 
   // Adds nframes interleaved L,R samples (16-bit range) into acc.
   // Runs in the mixer task: must not block. Returns false when silent.
   typedef bool (*audio_fill_fn)(int32_t *acc, size_t nframes);
 
   esp_err_t audio_add_source(const char *name, audio_fill_fn fill); // before audio_init
-  esp_err_t audio_init(void);          // reads audio.volume, starts the task
+  esp_err_t audio_init(void);          // reads AUDIO_VOLUME_FILE, starts the task
   void      audio_wake(void);          // a source has sound: task or ISR
-  esp_err_t audio_set_volume(int v);   // 0..100, saves audio.volume
+  esp_err_t audio_set_volume(int v);   // 0..100, saves AUDIO_VOLUME_FILE
   int       audio_get_volume(void);
 
   typedef struct {
@@ -48,8 +50,9 @@ and PCM are 11.3a-c); a built-in test source proves it on the board.
   `audio_init` when `i2s_out` isn't up → `ESP_ERR_INVALID_STATE` (check with
   a zero-frame `i2s_out_write`, which returns INVALID_STATE before init, or a
   stats field if 11.2b added one). `audio_set_volume` out of range →
-  `ESP_ERR_INVALID_ARG`; a failed `config_set` (no SD) is logged, the volume
-  still applies, and it returns that error so a caller can say "not saved".
+  `ESP_ERR_INVALID_ARG`; a failed save (no SD) is logged, the volume
+  still applies, and it returns that error so a caller can say "not saved"
+  (11.3d makes the save deferred and drops this error).
   It writes only when the value changed. `audio_wake` before init: no-op.
 - Task: `audio_mix`, priority 10, pinned to core 1, 4 KB stack; static
   buffers (`int32_t acc[2*AUDIO_BLOCK]`, `int16_t out[2*AUDIO_BLOCK]`).
@@ -68,9 +71,13 @@ and PCM are 11.3a-c); a built-in test source proves it on the board.
   Then each sample is clamped to ±32767 (the ramp's start may still poke
   over). Count `limited` when `lim < 1.0` for the block.
 - Driver timeouts: `ESP_LOGW` on the first and every 100th, go on.
-- Saving: `config_set("audio", "volume", "NN")` in the caller's task; never
-  called from the mixer task. Boot reads `config_get("audio","volume","50",...)`;
-  a bad value logs and uses 50.
+- Saving: not in `system.conf` (Andre, 2026-12-14: the volume isn't a
+  setting to edit by hand, and the slider of 11.8 would rewrite that file
+  constantly). `AUDIO_VOLUME_FILE` holds one line, the number; the write
+  (`mkdir /sd/var` accepting `EEXIST`, then `open` O_WRONLY|O_CREAT|O_TRUNC,
+  like `kernel/config/config.c:176,205`) runs in the caller's task, never the
+  mixer's. Boot reads it with `mix_parse_volume` (trailing `\n` allowed); a
+  missing file uses `AUDIO_VOLUME_DEFAULT` silently, a bad one logs and uses it.
 
 ## Steps
 
@@ -91,8 +98,8 @@ and PCM are 11.3a-c); a built-in test source proves it on the board.
    become `doc/internals/modules/kernel-audio.md`) and
    `kernel/audio/mixer.c`: the table, the task, wake, volume (a
    `portMUX`/atomic int for the target, read once a block), stats under a
-   spinlock (`portENTER_CRITICAL`, they are a few words), the config read and
-   write. `ESP_LOGI` once at init: sources registered, volume, core,
+   spinlock (`portENTER_CRITICAL`, they are a few words), the volume file's read
+   and write. `ESP_LOGI` once at init: sources registered, volume, core,
    priority. Add `"../audio"` to `SRC_DIRS` in `kernel/main/CMakeLists.txt`.
 3. Test source, `kernel/audio/test_source.c` (declared in a private
    `kernel/audio/audio_test.h`): a 440 Hz square wave at ±2000 for 1 s,
@@ -102,18 +109,14 @@ and PCM are 11.3a-c); a built-in test source proves it on the board.
 4. `kernel/main/main.c`: `audio_init()` after the SD mount (after line ~71,
    before `net_init`); on failure `say(tty, "Audio mixer not started (see
    the debug console)\n")`. `i2s_out_init()` stays where 11.2b put it.
-5. `programs/etc/system.conf`: a section
-   ```
-   [audio]
-   # Master volume, 0-100 (quiet to full). Changes are saved to the SD card.
-   volume = 50
-   ```
+5. (Dropped: no `[audio]` section in `programs/etc/system.conf`; the volume
+   lives in `AUDIO_VOLUME_FILE`, see Decisions.)
 6. kshell (`kernel/kshell/kshell_audio.c` from 11.2b):
    - `audio` gains a second line: `mixer idle, volume 50, blocks N, limited N`
      (`running` when not idle).
    - `audio mixtest`: `audio_test_arm()`, prints `mixtest: armed, plays 1 s
      after kshell exits` (kshell freezes the mixer task while it runs).
-   - `audio volume [N]`: show, or set (prints `not saved: <err>` on a config
+   - `audio volume [N]`: show, or set (prints `not saved: <err>` on a save
      error). 11.3d adds the program API and the `volume` command; this one is
      for checks.
    - `audio tone` (11.2b) keeps writing the driver directly: safe, the mixer
@@ -151,8 +154,8 @@ and PCM are 11.3a-c); a built-in test source proves it on the board.
    - `doc/internals/kernel-overview.md` (and `boot.md` if it lists the init
      steps): the audio module and where it starts.
    - `doc/user/kshell.md`: `audio mixtest`, `audio volume`, the mixer line.
-   - The page that lists `system.conf`'s settings, if one does (`grep -rl
-     "utc_offset" doc/`): `audio.volume`.
+   - `doc/user/files.md` (or the page listing `/sd`'s layout; `grep -rl
+     "/sd/var" doc/`): `/sd/var/volume`, the saved master volume.
    - `.claude/modules/kernel/audio.md`: replace "Not built yet: this file
      holds the design..." with "Driver (11.2b) and mixer (11.2c) built; API
      (11.3) not yet", and add a `## Code map` (`audio.h`, `mixer.c`, `mix.c`/`mix.h`,
@@ -168,4 +171,4 @@ and PCM are 11.3a-c); a built-in test source proves it on the board.
   core 1, the squared volume curve, default 50, ~200 ms limiter release.
   Revisit when the beep and synth are heard.
 - If boot without an SD card should still remember the volume (e.g. NVS):
-  not now; the config layer is on the SD card.
+  not now; the volume file is on the SD card.

@@ -83,9 +83,9 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Plan `audio-synth.md`; needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.3c1 PCM streams, kernel side: conversion to 44.1 kHz stereo (any rate 8-48 kHz, 8/16-bit, mono/stereo), 2 rings, mixer source, `audio_pcm_*`, kshell `audio pcmtest`. Plan `audio-pcm.md`; after 11.3a. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.3c2 PCM stream fds: `file_pcm.c`, `ace_pcm_open` (write blocks, O_NONBLOCK, poll, close drains), `pcmtest`. Plan `audio-pcm.md`; after 11.3c1. | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.3d Master volume: API for programs and a `volume` command (the kernel call and saving come with 11.2c). |  |  |  |
+| &nbsp;&nbsp;&nbsp;11.3d Master volume: `ace_audio_volume`/`ace_audio_set_volume`, `volume [N|+N|-N]` command, deferred save to `/sd/var/volume` (`audio_save` task). Plan `audio-volume.md`; needs 11.2c, 11.3a. | ✅ | S | Sonnet |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. |  |  |  |
-| 11.8 Volume button on the bar, next to the clock: a slider for the master volume and a speaker/phone switch (CTRL on GPIO 2, headphones always on the DAC); needs 11.2b, 11.3d. |  |  |  |
+| 11.8 Volume button on the bar, next to the clock: a slider for the master volume and a speaker/phone switch (CTRL on GPIO 2, headphones always on the DAC); needs 11.2b, 11.3d (no change notification: read the volume when the menu opens). |  |  |  |
 | 11.9 Synthesizer program: choose a channel's waveform and envelope (11.3b), play the notes on the keyboard; needs 11.3b. |  |  |  |
 | 11.10 WAV player: `play file.wav` through the PCM streams; needs 11.3c. |  |  |  |
 | 11.11 MP3 player: needs 11.10 and a decoder library (minimp3 is a new dependency: Andre's OK first). |  |  |  |

@@ -60,7 +60,9 @@ runs on its internal clock; its XSMT (mute) pin is tied to 3.3 V, so it is never
 muted. The amplifier's CTRL pin turns the speaker on (high) or off (low); there is
 no headphone-detect pin, so switching is manual. No Bluetooth audio: the ESP32-S3
 has only Bluetooth Low Energy, and headphones need classic Bluetooth (A2DP). The
-boards are wired, but the system has no audio driver yet.
+boards are wired and the output driver is [i2s_out.h](drivers/drv-i2s_out.md). The
+audio output is mono: the kit's left I2S slot is dead, so the driver sends the
+mix of both channels in both slots.
 
 **Power.** The board runs from USB 5 V. A small buck converter module makes 3.3 V
 for the peripherals that need their own.
@@ -86,7 +88,7 @@ for the peripherals that need their own.
 | Card BUSY | 18 | from the card, high: busy |
 | Card RESYNC | 21 | to the card, low pulse: resync |
 | Card BEEP | 38 | from the card (its GPIO 11), high: play the bell for as long as it stays high; internal pull-down |
-| I2S BCK / LRCK / DIN | 40 / 41 / 42 | to both audio boards (no driver yet) |
+| I2S BCK / LRCK / DIN | 40 / 41 / 42 | to both audio boards ([driver](drivers/drv-i2s_out.md)) |
 | Speaker on | 2 | to the amplifier's CTRL, high: speaker on |
 | RGB LED | 48 | on the board |
 

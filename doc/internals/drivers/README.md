@@ -10,3 +10,4 @@ The drivers, one page per driver header. Each driver has a public header in
 - [ds1307.h](drv-ds1307.md): the real-time clock
 - [i2c.h](drv-i2c.md): the I2C bus
 - [temp.h](drv-temp.md): the die temperature sensor
+- [i2s_out.h](drv-i2s_out.md): the I2S audio output (headphones and speaker)

@@ -1,6 +1,6 @@
 # Audio
 
-Part of the kernel (roadmap section 11). Sound out of the I2S audio kit: the beep, a 16-channel synthesizer and PCM streams, mixed by the kernel. Not built yet: this file holds the design settled before the driver. The pins and the hardware decision are in [drivers.md](drivers.md) ("Audio hardware and pins", "BEEP pin").
+Part of the kernel (roadmap section 11). Sound out of the I2S audio kit: the beep, a 16-channel synthesizer and PCM streams, mixed by the kernel. Driver built (11.2b, `drivers/i2s_out`); mixer and API not yet: this file holds the design settled before them. The pins and the hardware decision are in [drivers.md](drivers.md) ("Audio hardware and pins", "BEEP pin").
 
 ## Hardware
 

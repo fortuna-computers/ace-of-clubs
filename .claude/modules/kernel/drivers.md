@@ -20,7 +20,7 @@ Board: ESP32-S3 N16R8 DevKitC-1 style. Off-limits: 26–37 (flash and octal PSRA
 
 | Device | Bus | Pins |
 | --- | --- | --- |
-| Audio (Lonely Binary I2S kit: PCM5102 DAC + NS4168 amp) | I2S, GPIO matrix | BCK 40, LRCK 41, DIN 42 to both boards; amp CTRL 2 (out, high = speaker on); DAC XSMT to 3.3 V. Wired 2026-12-13 (11.1); no driver yet. |
+| Audio (Lonely Binary I2S kit: PCM5102 DAC + NS4168 amp) | I2S, GPIO matrix | BCK 40, LRCK 41, DIN 42 to both boards; amp CTRL 2 (out, high = speaker on); DAC XSMT to 3.3 V. Wired 2026-12-13 (11.1); driver `i2s_out` (11.2b). |
 
 DAT1/DAT2 are unused in SPI mode and not wired (the breakout pulls them up); 4-bit SDMMC would need two more pins. Card detect (DET) reads high with a card in: the breakout grounds it with no card and pulls it up (4.7 kΩ) with one. The breakout has pull-ups on all card lines.
 
@@ -54,6 +54,12 @@ DAT1/DAT2 are unused in SPI mode and not wired (the breakout pulls them up); 4-b
 ## Temperature sensor driver (`kernel/drivers/temp/`)
 
 - `temp.c`: `temp_read()` (`kernel/drivers/temp.h`) over ESP-IDF's `temperature_sensor` (-10..80 C), installed and enabled on the first read under a mutex, then kept on. Behind `ace_temperature` (`proc_ace.c`, task 9.18a).
+
+## I2S audio output (`kernel/drivers/i2s_out/`)
+
+Task 11.2b (DECISIONS "I2S audio output driver (11.2)"; mono mixdown and 24-bit slots: plan decisions of 2026-12-14, `audio.md`). API in [`drv-i2s_out.md`](../../../doc/internals/drivers/drv-i2s_out.md).
+
+- **Code map.** `kernel/drivers/i2s_out.h` (interface); `i2s_out/i2s_out.c` (channel setup, mono mixdown in 256-frame chunks under a mutex, stats); `kernel/kshell/kshell_audio.c` (`audio`: status, `tone HZ MS`, `speaker on|off`); started in `kernel/main/main.c` after the clock block; board test `test_audio_command` in `test_kshell.py`.
 
 ## I2C bus driver (`kernel/drivers/i2c/`)
 

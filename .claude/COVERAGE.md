@@ -408,6 +408,7 @@ Runs with Wi-Fi off (settings file restored at once, so only until the next boot
   `catb`, `cp`, `mv`, `mkdir`, `ls`, `rmdir`, `rm` (and sh sees the result).
 - `ps` shows a job started in sh; `kill` marks it `to kill` and it ends
   after `exit` (sh reports it); `kill` of a pid that isn't running.
+- `audio`: `audio tone 440 200` grows the frame count by at least 8820; `audio speaker off`/`on` show in `audio` (11.2b; the sound itself is a check by hand).
 - The freeze: a background `count` prints nothing while kshell is up and
   goes on with the next number after `exit`, with no catching up.
 - `ls` on the card three times while a job (`seq | tee`) writes there
@@ -454,6 +455,7 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- Audio output (11.2b): in kshell `audio tone 440 500` sounds in the headphones and in the speaker; `audio speaker off` silences only the speaker; no pop at boot.
 - System monitor public IP (9.18c): with Wi-Fi connected the `Public` line shows an address within ~10 s (and `Public -` when `wm.public_ip_url` is empty or the server is down; the WM logs one failure line). Not in the battery (no text view of the panel); host `test_wm_pubip` covers the URL and answer rules.
 - System monitor panel's look (9.18b): top right under the bar, the three charts scrolling left once a second, labels and lines readable in the default colors (white on the green dotted desktop), the panel redrawn without the pattern behind it, a window dragged over it and away leaves it whole; `config set wm show_monitor no` + `wm reload` removes it and the pattern comes back; Settings → Appearance lists "System monitor" and "System monitor background".
 - Start-in-home (3.13): boot with no card, or with no `/sd/home`: init logs one line on the UART (`init: home /sd/home: <error>; starting in /`), printed once per change, and `pwd` in the first sh prints `/`.

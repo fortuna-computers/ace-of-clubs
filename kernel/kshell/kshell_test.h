@@ -8,5 +8,4 @@
 // undisturbed; it must not wait for another task to do something.
 #pragma once
 
-// tone [both|left|right] [16|24|32] [msb]: 3 s of 440 Hz on the I2S audio (11.2a).
-void kshell_test_tone(int argc, char **argv);
+// No tests at the moment.

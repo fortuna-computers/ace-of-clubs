@@ -16,6 +16,7 @@
    | clock | `i2c_init`, `ds1307_init`, `clock_load`: the system clock is set from the clock chip. If the chip was never set, the date and time are asked |
    | file systems | `fs_mount_root` (`/`), `fs_mount_rom` (`/sys`), `ipc_init` (`/mq`) |
    | SD card | `sd_init`; if a card is present, `fs_mount_sd` mounts `/sd`, `/sd2`... Booting without a card is fine |
+   | audio | `i2s_out_init`: the I2S output starts (silence) and the speaker turns on |
    | network | `net_init`: Wi-Fi starts, using the settings from the card; connecting goes on in the background |
    | processes | `proc_init`, `kshell_init` (the kshell task and the BOOT button) |
    | `init` | `proc_spawn_file("/sys/init")` becomes process 1 |

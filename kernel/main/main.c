@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "drivers/ds1307.h"
 #include "drivers/i2c.h"
+#include "drivers/i2s_out.h"
 #include "drivers/gpu.h"
 #include "drivers/sd.h"
 #include "drivers/tty.h"
@@ -56,6 +57,9 @@ void app_main(void)
             say(tty, "Real-time clock not read (see the debug console)\n");
         }
     }
+
+    if (i2s_out_init() != ESP_OK)
+        say(tty, "Audio output setup failed (see the debug console)\n");
 
     if (fs_mount_root() != ESP_OK)
         say(tty, "Root directory / not mounted (see the debug console)\n");

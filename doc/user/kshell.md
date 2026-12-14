@@ -77,6 +77,7 @@ Numbers in memory and disk commands are hexadecimal (`0x` optional).
 | Command | What it does |
 |---|---|
 | `gpu` | the link to the graphics card; `gpu send`, `demo`, `resync`, `clock` |
+| `audio` | the audio output: status; `audio tone HZ MS` plays a square wave; `audio speaker on\|off` switches the speaker |
 | `date` | show the date and time; `date YYYY-MM-DD HH:MM[:SS]` sets them |
 | `help [NAME]` | help |
 | `exit` | leave kshell |

@@ -24,6 +24,7 @@
 #include "kshell_build.h"
 #include "kshell_files.h"
 #include "kshell_format.h"
+#include "kshell_audio.h"
 #include "kshell_gpu.h"
 #include "kshell_line.h"
 #include "kshell_mem.h"
@@ -341,6 +342,10 @@ static const command_t commands[] = {
       "  gpu demo           draw a test picture for 5 s, then back to text\n"
       "  gpu resync         pulse RESYNC: the card drops unrun bytes\n"
       "  gpu clock KHZ      set the SPI clock (decimal kHz, e.g. 1200)\n" },
+    { "audio", "audio", kshell_cmd_audio,
+      "  audio              show the I2S output: rate, frames written, timeouts, speaker\n"
+      "  audio tone HZ MS   a square wave (HZ 20..20000, decimal) for MS ms (1..10000)\n"
+      "  audio speaker on|off  switch the speaker amplifier (the headphones stay on)\n" },
     { "edit", "files", kshell_cmd_edit,
       "  edit FILE          edit a text file on a full screen (Ctrl-S save, Ctrl-Q quit)\n" },
     { "date", "system", cmd_date,
@@ -348,8 +353,6 @@ static const command_t commands[] = {
       "  date YYYY-MM-DD HH:MM[:SS]  set them\n" },
     { "exit", "system", cmd_exit,
       "  exit               leave kshell; the computer goes on where it stopped\n" },
-    { "tone", "test", kshell_test_tone,
-      "  tone [both|left|right] [16|24|32] [msb]  3 s of 440 Hz on the I2S audio\n" },
     { "help", "system", cmd_help,
       "  help [NAME]        list the commands, or explain a section or command\n" },
 };
@@ -372,6 +375,8 @@ static const section_t sections[] = {
       "Nothing runs while kshell is up: processes stay where they were until exit.\n" },
     { "graphics", "Graphics card link (SPI2) commands (bytes are hex):\n",
       "With no card, BUSY reads high and gpu send fails after 2 s.\n" },
+    { "audio", "Audio output (I2S) commands (numbers are decimal):\n",
+      "The output is mono. Ctrl-C stops a long tone.\n" },
     { "system", "Other commands:\n", "" },
     { "test", "Temporary feature tests:\n", "" },
 };

@@ -256,6 +256,30 @@ def test_alternate_screen(b):
     assert "\x1b[?1049l" in left, repr(left[:80])
 
 
+def test_audio_command(b):
+    enter(b)
+    try:
+        def frames():
+            out = "\n".join(k(b, "audio"))
+            m = re.search(r"frames (\d+)", out)
+            assert m, out
+            return int(m.group(1)), out
+        before, _ = frames()
+        out = "\n".join(k(b, "audio tone 440 200"))
+        assert "error" not in out.lower() and "failed" not in out.lower(), out
+        after, _ = frames()
+        assert after - before >= 8820, (before, after)
+        k(b, "audio speaker off")
+        _, out = frames()
+        assert "speaker off" in out, out
+        k(b, "audio speaker on")
+        _, out = frames()
+        assert "speaker on" in out, out
+        assert "error" not in out.lower(), out
+    finally:
+        leave(b)
+
+
 def test_gpu_command(b):
     if not b.card:
         raise Skip("no graphics card")

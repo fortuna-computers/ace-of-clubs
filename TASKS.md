@@ -70,8 +70,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. Plan [`audio-i2s.md`](.claude/plans/audio-i2s.md); needs Andre at the board (listening). Done 2026-12-14 (results in the plan's Decisions). | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.2b I2S driver (DMA, fixed 44.1 kHz) and speaker on/off; removes 11.2a's command. Plan [`audio-i2s.md`](.claude/plans/audio-i2s.md); after 11.2a's report. | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.2c Mixer task: sums the registered sources, master volume (saved), no clipping; silence when idle; kshell `audio mixtest`. Plan [`audio-mixer.md`](.claude/plans/audio-mixer.md); after 11.2b. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.3a Beep: kernel source, `ace_beep`, the BEEP line (rising edge), `beep` program, `term` bell; the whole API's shape in audio.md "Audio API and beep (11.3a)". Plan [`audio-beep.md`](.claude/plans/audio-beep.md); after 11.2c. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Plan [`audio-synth.md`](.claude/plans/audio-synth.md); needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
@@ -329,6 +327,8 @@ What the shell (3) needs from the kernel.
 ### 11. Audio
 
 - [x] 11.1 I2S audio kit and BEEP line wired (2026-12-13). Checked in software, not by hand: 11.2a's tone proves the I2S wiring, 11.3a the BEEP line (OPEN_QUESTIONS "Audio wiring unknowns").
+- [x] 11.2a Smoke test: a 440 Hz square wave over I2S (temporary kshell `tone`); heard by Andre 2026-12-14, results in OPEN_QUESTIONS "Audio wiring unknowns".
+- [x] 11.2b I2S driver `drivers/i2s_out.h` (44.1 kHz, 16-bit data in 24-bit slots, mono mixdown, DMA with silence when idle), speaker on/off, kshell `audio` (2026-12-14; `doc/internals/drivers/drv-i2s_out.md`).
 
 ### 12. Project webpage
 

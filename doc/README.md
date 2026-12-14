@@ -26,6 +26,7 @@ page:
       - [Notepad](user/apps/gui/notepad.md)
       - [Pixel Editor](user/apps/gui/pixed.md)
       - [Hex Editor](user/apps/gui/hexedit.md)
+      - [I2C Bus](user/apps/gui/i2cgui.md)
       - [File Manager](user/apps/gui/files.md)
       - [Markdown viewer](user/apps/gui/mdview.md)
       - [Help](user/apps/gui/help.md)

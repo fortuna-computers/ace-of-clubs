@@ -57,7 +57,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 10.2 GUI application for I2C `/sys/i2cgui`: a window to scan the bus and read/write device registers, on the shared bus of 10.1 (`modules/apps/i2cgui.md`, `i2c-gui.md`). | ✅ | M | Sonnet |
 | 10.3 I2C GUI register editing (`modules/apps/i2cgui.md`): a `ui_hex_set_base`, offset column from a base (`ui-hex-base.md`), b editable hex view + Write changes in `i2cgui`, needs 10.2, 9.16a2 (`i2c-gui-edit.md`). Order: a → b. | ✅ | a: S, b: S | Sonnet |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
@@ -308,6 +307,7 @@ What the shell (3) needs from the kernel.
 ### 10. I2C API (anytime after 2)
 
 - [x] 10.1 Shared, locked I2C bus for programs.
+- [x] 10.2 GUI application for I2C `/sys/wm/i2cgui` (`modules/apps/i2cgui.md`).
 
 ### 11. Audio
 

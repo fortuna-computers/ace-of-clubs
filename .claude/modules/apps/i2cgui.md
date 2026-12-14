@@ -6,7 +6,10 @@ registers. C with the widget library, on `<ace/i2c.h>`. Behavior:
 
 ## Code map
 
-(Added by 10.2's DEVELOP.)
+- `programs/wm/i2cgui/i2cgui.c`: the window (`/sys/wm/i2cgui`): widgets, Scan/Read/Write on `<ace/i2c.h>`.
+- `programs/wm/i2cgui/i2cgui_text.[ch]`: number and byte-list parsing, list rows, status texts (no `ui.h`).
+- `programs/wm/i2cgui/test/test_i2cgui.c`: host test of the text code (`test/host.mk`).
+- `test/board/i2cgui.t`: usage, no WM, the window's title in `wm list`.
 
 ## Decisions
 
@@ -35,6 +38,11 @@ registers. C with the widget library, on `<ace/i2c.h>`. Behavior:
   digit), and reading a whole map on select can trigger read side effects
   (FIFOs, self-clearing flags); a base keeps edits from landing on the wrong
   register. Andre's choices; plans `ui-hex-base.md`, `i2c-gui-edit.md`.
+
+- **2026-12-14, I2C GUI app (10.2) as built.** Installed as `/sys/wm/i2cgui`
+  (not `/sys/i2cgui`: ROM layout 1.7); window "I2C", 680x330, fixed; list 150 px
+  wide at the left, hex view at its natural width (offsets from 0). Double
+  commas in Bytes are skipped, the status line shows field errors as planned.
 
 ## Open
 

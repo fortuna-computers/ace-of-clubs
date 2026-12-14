@@ -23,6 +23,7 @@ File Manager = /sys/wm/files
 [Accessories]
 Calculator = /sys/wm/calc
 Pixel Editor = /sys/wm/pixed
+I2C Bus = /sys/wm/i2cgui
 
 [Demos]
 WM demo = /sys/tests/wmdemo

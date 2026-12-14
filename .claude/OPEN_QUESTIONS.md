@@ -142,7 +142,7 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## I2C GUI scan on the UI thread (10.2)
 
-- **I2C GUI scan on the UI thread.** `ace_i2c_scan` probes 112 addresses (50 ms timeout each, `kernel/drivers/i2c/` `PROBE_TIMEOUT_MS`); normally well under a second, but a stuck bus could freeze the window for seconds. Provisional: called directly from the Scan callback (simplest). Alternative: a thread + pipe + `ui_watch_fd`, as `wificonf`'s scan. Lives in `programs/i2cgui/i2cgui.c` once built (plan `i2c-gui.md`).
+- **I2C GUI scan on the UI thread.** `ace_i2c_scan` probes 112 addresses (50 ms timeout each, `kernel/drivers/i2c/` `PROBE_TIMEOUT_MS`); normally well under a second, but a stuck bus could freeze the window for seconds. Provisional: called directly from the Scan callback (simplest). Alternative: a thread + pipe + `ui_watch_fd`, as `wificonf`'s scan. Lives in `programs/wm/i2cgui/i2cgui.c`.
 
 ## Audio mixer numbers (11.2c)
 

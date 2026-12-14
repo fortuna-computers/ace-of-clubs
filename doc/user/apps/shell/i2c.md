@@ -35,3 +35,5 @@ i2c read 0x50 0x00 16
 
 A missing device and a refusal to answer both give the same error. `scan` may
 show phantom devices at 0x32 and 0x34 (see [Oddities](../../oddities.md)).
+
+See also: [I2C Bus](../gui/i2cgui.md), the window version.

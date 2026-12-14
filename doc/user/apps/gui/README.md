@@ -10,6 +10,7 @@ Programs that open windows on the graphics card's screen.
 - [Notepad](notepad.md): edit plain text
 - [Pixel Editor](pixed.md): draw 16-color FVB images
 - [Hex Editor](hexedit.md): view and edit the bytes of a file
+- [I2C Bus](i2cgui.md): scan the I2C bus, read and write registers
 - [File Manager](files.md): browse, open, rename and delete files
 - [Markdown viewer](mdview.md): read a `.md` file
 - [Help](help.md): browse this documentation

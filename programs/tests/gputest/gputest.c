@@ -200,6 +200,9 @@ static void test_echo_and_info(int fd)
     CHECK(in_order == 20);
     FcInfo info;
     CHECK(query_info(fd, &info));
+    if (info.protocol_version != FC_PROTOCOL_VERSION || info.mode != FC_MODE_TERMINAL)
+        fprintf(stderr, "gputest: info answer protocol %u mode %u\n", (unsigned)info.protocol_version,
+                (unsigned)info.mode);
     CHECK(info.protocol_version == FC_PROTOCOL_VERSION);
     CHECK(info.mode == FC_MODE_TERMINAL);
 }

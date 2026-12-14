@@ -14,6 +14,7 @@ socket
 socket.lua
 ssl
 ssl.lua
+ui.so
 $ ls /sys/lualib/socket
 core.so
 ftp.lua

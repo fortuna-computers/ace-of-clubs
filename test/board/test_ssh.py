@@ -103,7 +103,7 @@ def board_home(b, name):
     """Point the board's HOME at a fresh scratch directory."""
     path = f"/sd/tmp/{name}"
     b.run(f"rm -r {path}; mkdir {path}")
-    b.run(f"export HOME={path}")
+    b.run(f"HOME={path}")   # sh has no export: an assignment sets the environment
     return path
 
 
@@ -193,5 +193,5 @@ def test_no_terminal_no_question(b):
     board_home(b, "sshtest4")
     out, status = b.run(f"echo | {ssh_cmd(st)} true", timeout=30)
     assert status == 255 and any("no terminal to ask" in l for l in out), out
-    b.run(f"export HOME={state['old_home']}; rm -r /sd/tmp/sshtest /sd/tmp/sshtest3 /sd/tmp/sshtest4")
+    b.run(f"HOME={state['old_home']}; rm -r /sd/tmp/sshtest /sd/tmp/sshtest3 /sd/tmp/sshtest4")
     cleanup()

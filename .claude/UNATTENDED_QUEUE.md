@@ -12,7 +12,8 @@ The rules each session follows: the Unattended section of `.claude/skills/dev/SK
 - Every task-number item has a plan file annotated in `TASKS.md` (unplanned items are skipped).
 - Anything outside the repo that a plan's "Needs" lists (e.g. graphics card firmware) is done, and that
   is written in the plan, `STATUS.md` or `TASKS.md`. Nobody will be asked, so an unconfirmed need is a skip.
-- The items are in `.claude/NEXT.txt` (see Start). Order them so that dependencies come first. An item that builds on a skipped one is skipped too.
+- The items are in `.claude/NEXT.txt` (see Start). Dependencies are added and ordered for you at start
+  (below), but check what it added. An item that builds on a skipped one is skipped too.
 - Leave the board connected and free (no TEST session running): items wait at most 30 minutes for `TEST.lock`.
 
 ## Start
@@ -37,6 +38,12 @@ Then:
 tmux new -s queue .claude/skills/dev/queue.sh
 ```
 
+- **Dependency check**: before starting, a short read-only Claude call (Sonnet) reads `TASKS.md` and the
+  plans, inserts each listed task's missing (not yet done) dependencies right before the first item that
+  needs them, and moves a listed dependency that comes too late. The driver rewrites `NEXT.txt`, prints the
+  changes and the new queue, and starts after 60 seconds (Enter: now; Ctrl-c: abort). If it got something
+  wrong, abort, fix `NEXT.txt` and start with `--no-deps`, which skips the check. Items added while the
+  queue runs are not checked.
 - The driver runs the first line. When that item ends (done, skipped or failed), it deletes that line and
   reads the file again for the next one. So you can **edit the file while the queue runs**: reorder, add or
   remove items. The running item is not affected; it is found and deleted by its text, wherever it moved.
@@ -44,7 +51,7 @@ tmux new -s queue .claude/skills/dev/queue.sh
   reload it before saving: the driver rewrites it after each item. The queue ends when the file is empty.
 - Without `--model`, each item runs on the model recommended for it in `TASKS.md`'s Model column (Haiku,
   Sonnet or Opus). Instructions and tasks without a recommendation run on Sonnet, with a warning in the output.
-- `--model <name>` (the only argument) overrides that for every item (e.g. `--model sonnet`, which
+- `--model <name>` overrides that for every item (e.g. `--model sonnet`, which
   uses less of the usage limit when the plans are detailed).
 - Detach with `Ctrl-b d`; the queue keeps running. Reattach with `tmux attach -t queue`.
 

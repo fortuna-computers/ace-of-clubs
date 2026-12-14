@@ -10,6 +10,8 @@
 # and reads the file again, so the list can be edited and reordered while the queue runs.
 # A line that starts with a task number (or a "+" group) may carry a note after it, e.g.
 # "9.11 keep the old API too": the session gets it as Andre's instruction for that item.
+# Before starting, a short Claude call (resolve_deps below) adds the missing dependencies of the
+# listed tasks to NEXT.txt, in order; --no-deps skips that.
 # Options: --model <name> overrides the model of every item. Without it, each item runs on the
 # model recommended for it in TASKS.md's Model column (item_model below).
 # How to use it: .claude/UNATTENDED_QUEUE.md.
@@ -36,9 +38,15 @@ die() {
     exit 1
 }
 
-MODEL_OVERRIDE=
-if [ "${1:-}" = "--model" ]; then MODEL_OVERRIDE=$2; shift 2; fi
-[ $# -eq 0 ] || die "usage: $0 [--model M]  (items come from .claude/NEXT.txt)"
+MODEL_OVERRIDE= CHECK_DEPS=1
+while [ $# -gt 0 ]; do
+    case $1 in
+    --model) MODEL_OVERRIDE=${2:-}; shift 2 || break ;;
+    --no-deps) CHECK_DEPS=0; shift ;;
+    *) break ;;
+    esac
+done
+[ $# -eq 0 ] || die "usage: $0 [--model M] [--no-deps]  (items come from .claude/NEXT.txt)"
 [ -n "${TMUX:-}" ] || die "run it inside tmux (see .claude/UNATTENDED_QUEUE.md)"
 
 LOCK=.claude/DEV.lock
@@ -129,6 +137,52 @@ if [ -n "$(git status --porcelain)" ]; then
     die "the working tree is dirty; commit or stash it first:
 $(git status --short)"
 fi
+
+# Adds the missing dependencies of NEXT.txt's tasks, each before the first item that needs it,
+# and moves a listed dependency that comes after its dependent. Dependencies are free text in
+# TASKS.md and the plans ("after X", "needs X", "Order: a -> b"), so a read-only Claude call
+# reads them; the driver writes the list it returns, shows the changes and waits a minute.
+resolve_deps() {
+    local out list
+    echo "Checking the dependencies of $NEXT (a short Claude call)..."
+    out=$(claude -p --model sonnet --allowedTools "Read Grep Glob Bash(git log:*)" <<'PROMPT'
+You check task dependencies for the unattended dev queue of this repository. Use only read-only tools.
+
+.claude/NEXT.txt holds the queue, one item per line: a task number or a "+" group of them (e.g. 9.12a+9.12b),
+optionally followed by a note (free text after a space), or a free-text instruction (a line not starting with
+a task number).
+
+For each task item, find the tasks it depends on: its row in TASKS.md Part 1 and its parent row ("after X",
+"needs X", "Order: a1 -> a2 -> b"), and the dependency lines of its plan file in .claude/plans/ (the row names
+it). A task number without a part (e.g. 9.4g) stands for all its parts, in their order. Follow dependencies
+recursively. A dependency counts as done when it is in TASKS.md Part 2 (done tasks), its row says it is done,
+or `git log --oneline --grep '^<task>[: ]'` finds its commit. Ignore dependencies on whole milestones
+("needs 9.0") and on things outside the repo (hardware, the graphics card).
+
+Make the new list:
+- Insert each missing (not done, not in the list) dependency right before the first item that needs it,
+  dependencies before dependents, at the finest granularity the roadmap uses (e.g. 9.2.18a, not 9.2.18).
+- Move a listed item that comes after an item depending on it to right before that item.
+- Change nothing else: keep every other line, its order, and its note exactly as written. Don't touch
+  free-text instructions.
+
+Answer with the complete new list between a line "BEGIN LIST" and a line "END LIST", one item per line,
+then one line per change: "+ <task>  (needed by <item>)" or "moved <task> before <item>". If nothing
+changes, give the list unchanged and the line "no changes".
+PROMPT
+    ) || die "the dependency check failed (claude exited with an error); fix it, or start with --no-deps"
+    list=$(printf '%s\n' "$out" | awk '/^END LIST$/ { f = 0 } f; /^BEGIN LIST$/ { f = 1 }')
+    [ -n "$list" ] || die "the dependency check gave no list; its answer:
+$out
+Start with --no-deps to skip the check."
+    printf '%s\n' "$list" > "$NEXT.tmp" && mv "$NEXT.tmp" "$NEXT"
+    printf '%s\n' "$out" | awk '/^END LIST$/ { f = 1; next } f && NF'
+    echo "Queue: $(awk 'NF' "$NEXT" | paste -sd ' ')"
+    read -rt 60 -p "Starting in 60 s (Enter: now, Ctrl-c: abort and edit $NEXT, then start with --no-deps). " || echo
+}
+
+[ "$CHECK_DEPS" = 1 ] && resolve_deps
+[ -n "$(next_item)" ] || die "$NEXT is empty after the dependency check"
 
 mkdir -p "$LOGS"
 echo "Unattended queue (driver), items from $NEXT. Started $(date -Iseconds)" > "$LOCK"

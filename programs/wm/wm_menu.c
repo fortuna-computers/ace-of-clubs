@@ -314,12 +314,13 @@ void wm_menu_bar_layout(const wm_menu *m, const wm_menu_metrics *mx, wm_menu_tit
     int limit = mx->screen_w;   // where the right titles start
     for (int k = 0; k < right; k++)
         limit -= mx->right_w[k];
+    int prog_limit = limit - mx->desks_w;   // the program's titles stop before the desktop cells
     if (left)
         place_title(out, title[0], 0, mx->left_w);
     int x = WM_BAR_LEFT;
     for (int k = left; k < n - right; k++) {
         int w = (wm_menu_chars(m->items[title[k]].label) + 2) * mx->font_w;
-        if (x + w > limit)
+        if (x + w > prog_limit)
             break;   // left out: no room (provisional)
         place_title(out, title[k], x, w);
         x += w;

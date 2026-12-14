@@ -10,7 +10,8 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 
 - **The menu bar** at the top. At the left, the Ace of Clubs card opens the
   **Start menu**, then the menus of the focused program. At the right: the
-  **Windows** menu, the **Wi-Fi** menu and the clock.
+  the desktop numbers **1** to **4** (the current desktop highlighted; a
+  click switches to it), the **Windows** menu, the **Wi-Fi** menu and the clock.
 - **The Start menu** lists About Ace of Clubs, the programs of
   `start.menu` ([Configuration](../../configuration.md)), **kshell**, **Quit GUI**
   (when `wm` was not started by `init`), **Restart...** and **Turn off...**.
@@ -33,7 +34,10 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   windows, minimized state and focus. Choosing a window of another desktop
   (Alt+Tab is limited to this desktop; the Start menu opening a program that
   already runs elsewhere) switches to it. Open drop-downs and menus close
-  when you switch.
+  when you switch. The **Windows** menu lists the windows by desktop, under
+  a "Desktop N" heading each (most recently used first inside a group), and
+  ends with **Move to desktop**, a submenu that moves the focused window
+  (greyed when no window has the focus; its own desktop is greyed).
 - **Alt+Tab** shows a box listing this desktop's windows, most recently used first; keep
   Alt down and press Tab (or Down) to move down, Shift+Tab (or Up) to move up,
   and let go of Alt to switch. Esc cancels. Alt+Shift+Tab starts at the last

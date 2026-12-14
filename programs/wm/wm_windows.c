@@ -1085,6 +1085,7 @@ void desk_switch(int n)
     desks_place(&c, NULL);
     focus_elsewhere(&c);
     wm_cmd_flush(&c);
+    bar_desks_changed();
 }
 
 void desk_move(win_t *w, int n)

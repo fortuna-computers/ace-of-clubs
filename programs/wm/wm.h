@@ -259,6 +259,8 @@ int desk_now(void);
 bool win_hidden(const win_t *w);
 // Switch to desktop n (0..WM_DESKS-1), or move w's chain to it.
 void desk_switch(int n);
+// The bar redraws its desktop cells (after desk_switch, task 9.14b).
+void bar_desks_changed(void);
 void desk_move(win_t *w, int n);
 // Modal dialogs (task 9.2.12a; doc/wm.md "Modal windows"). w owns a
 // dialog (it is blocked); the last dialog of w's chain (w itself when it
@@ -378,6 +380,12 @@ enum { PART_START, PART_PROGRAM, PART_WINDOWS, PART_WIFI, PART_CLOCK, PARTS };
 
 // The Ace image uploaded (at start, and after kshell emptied the slots).
 void parts_setup(void);
+// The desktop cells "1".."4" (task 9.14b): not a menu, so no part; the bar
+// puts them left of its right titles. Width of all four; drawing at x; the
+// cell a bar x (relative to the cells' start) falls in, or -1.
+int parts_desks_w(void);
+void parts_draw_desks(wm_cmd *c, int x, int h);
+int parts_desk_at(int dx);
 // A part's menu (NULL for PART_PROGRAM, or when it couldn't be built).
 const wm_menu *parts_menu(int part);
 // Build a part again: Start rereads start.menu, Windows lists the windows,

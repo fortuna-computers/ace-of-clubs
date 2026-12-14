@@ -9,6 +9,7 @@
 
 #include <ace/config.h>
 #include <ace/wifi.h>
+#include "wm_desks.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -113,7 +114,7 @@ static wm_menu *windows_menu(void)
 {
     static const win_t *order[WM_WINDOWS_MAX];
     static char labels[WM_WINDOWS_MAX][WM_MENU_LABEL_MAX + 1];
-    static wm_menu_item items[1 + WM_WINDOWS_MAX];
+    static wm_menu_item items[1 + WM_DESK_MENU_MAX(WM_WINDOWS_MAX)];
     int n = 0;
     for (int i = 0; i < WM_WINDOWS_MAX; i++) {
         const win_t *w = &wm_windows[i];
@@ -126,15 +127,23 @@ static wm_menu *windows_menu(void)
     }
     win_t *f = wm_focus != 0 ? win_find(wm_focus) : NULL;
     uint16_t focused = f != NULL ? win_root(f)->id : 0;
-    items[0] = (wm_menu_item){ .depth = 0, .label = "Windows" };
+    static uint8_t desk[WM_WINDOWS_MAX];
+    static uint16_t id[WM_WINDOWS_MAX];
+    static const char *label[WM_WINDOWS_MAX];
+    static bool checked[WM_WINDOWS_MAX];
+    int focus_desk = -1;
     for (int i = 0; i < n; i++) {
         win_label(order[i], labels[i], sizeof labels[i]);
-        items[1 + i] = (wm_menu_item){ .depth = 1, .id = order[i]->id, .label = labels[i],
-                                       .flags = order[i]->id == focused ? WM_MENU_CHECKED : 0 };
+        desk[i] = order[i]->desk;
+        id[i] = order[i]->id;
+        label[i] = labels[i];
+        checked[i] = order[i]->id == focused;
+        if (checked[i])
+            focus_desk = order[i]->desk;
     }
-    if (n == 0)
-        items[++n] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_DISABLED, .label = "No windows" };
-    return parts_menu_of(items, 1 + n, "Windows");
+    items[0] = (wm_menu_item){ .depth = 0, .label = "Windows" };
+    int k = 1 + wm_desk_menu_items(desk, id, label, checked, n, focus_desk, items + 1);
+    return parts_menu_of(items, k, "Windows");
 }
 
 // ---- The clock ---------------------------------------------------------------
@@ -278,6 +287,40 @@ int parts_title_w(int part)
     return 0;
 }
 
+// ---- The desktop cells ---------------------------------------------------------
+
+static int desk_cell_w(void)
+{
+    return wm_font_w(wm_theme_now.font) + 2 * PAD;
+}
+
+int parts_desks_w(void)
+{
+    return WM_DESKS * desk_cell_w();
+}
+
+int parts_desk_at(int dx)
+{
+    int n = dx < 0 ? -1 : dx / desk_cell_w();
+    return n >= 0 && n < WM_DESKS ? n : -1;
+}
+
+// The current desktop is drawn as an open title is, the others as closed ones.
+void parts_draw_desks(wm_cmd *c, int x, int h)
+{
+    const wm_theme *t = &wm_theme_now;
+    int w = desk_cell_w();
+    for (int d = 0; d < WM_DESKS; d++) {
+        bool cur = d == desk_now();
+        int cx = x + d * w;
+        if (cur)
+            WM_CMD(*c, fc_rect, (int16_t)cx, 1, (uint16_t)w, (uint16_t)(h - 2), t->highlight, true);
+        char digit[2] = { (char)('1' + d), 0 };
+        WM_CMD(*c, fc_text, (int16_t)(cx + PAD), 2, t->font, cur ? t->highlight_text : t->bar_text,
+               FC_TRANSPARENT, digit, 1);
+    }
+}
+
 // A bitmap ('#': a pixel), row by row in runs of pixels.
 static void draw_bitmap(wm_cmd *c, const char *const rows[], int w, int h, int x0, int y0,
                         uint8_t color)
@@ -334,6 +377,12 @@ void parts_pick(int part, uint16_t id)
     if (part == PART_START) {
         start_pick(id);
     } else if (part == PART_WINDOWS) {
+        if (id >= WM_DESK_MOVE_ID && id < WM_DESK_MOVE_ID + WM_DESKS) {
+            win_t *f = wm_focus != 0 ? win_find(wm_focus) : NULL;
+            if (f != NULL)
+                desk_move(f, id - WM_DESK_MOVE_ID);
+            return;
+        }
         win_t *w = win_find(id);
         if (w != NULL && !w->popup)   // gone meanwhile: nothing
             win_activate(w);

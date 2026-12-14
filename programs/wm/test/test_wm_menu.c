@@ -422,6 +422,16 @@ static void test_joined_bar(void)
     wm_menu_bar_layout(m, &narrow, &t);
     assert(t.n == 4 && t.item[1] == first[1] && t.item[2] == first[2] && t.item[3] == first[3]);
 
+    // The desktop cells' room (task 9.14b): program titles stop before it.
+    wm_menu_metrics cells = narrow;
+    cells.desks_w = 40;
+    wm_menu_bar_layout(m, &cells, &t);
+    assert(t.n == 3 && t.item[1] == first[2] && t.item[2] == first[3]);   // the program's title no longer fits
+    cells = bar;
+    cells.desks_w = 40;
+    wm_menu_bar_layout(m, &cells, &t);
+    assert(t.n == 7 && t.x[5] == 640 - 72);   // the right titles stay put
+
     // Keys: F10 on the program's first title; Right runs to Wi-Fi, the clock,
     // then wraps to the Start title.
     wm_menu_state s = WM_MENU_CLOSED;

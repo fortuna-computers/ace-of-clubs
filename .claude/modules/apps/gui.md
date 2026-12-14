@@ -32,7 +32,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_menu.c`, `wm_menu.h`: menu sets, layout, shortcuts and navigation rules (plain C, host-tested).
 - `wm_startmenu.c`, `wm_startmenu.h`: Start menu items from `start.menu` files and command-line splitting (plain C).
 - `wm_status.c`, `wm_status.h`: the clock's text and the Wi-Fi drop-down's lines and items (plain C).
-- `wm_desks.c`, `wm_desks.h`: the desktop keys Alt+1..4 / Alt+Shift+1..4 and the reserved-shortcut test (plain C, host-tested); the desktops themselves are `desk_switch`/`desk_move` in `wm_windows.c` (`win_t.desk`).
+- `wm_desks.c`, `wm_desks.h`: the desktop keys Alt+1..4 / Alt+Shift+1..4 and the reserved-shortcut test (plain C, host-tested), and the Windows menu's grouped items (`wm_desk_menu_items`; the bar's number cells are in `wm_barparts.c`/`wm_menubar.c`, not menu titles: `wm_menu_metrics.desks_w` reserves their room); the desktops themselves are `desk_switch`/`desk_move` in `wm_windows.c` (`win_t.desk`).
 - `wm_states.c`, `wm_states.h`: most-recently-used order, Alt+Tab keys, maximize and restore rectangles (plain C).
 - `wm_theme.c`, `wm_theme.h`: the theme's keys, defaults and checks from the `[wm]` settings (plain C).
 - `wm_route.c`, `wm_route.h`: mouse-motion merging, the pointer grab, the escape keys (plain C).

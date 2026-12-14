@@ -80,6 +80,7 @@ typedef struct {
     int left_w;
     int right_n;
     int right_w[WM_MENU_RIGHT_MAX];
+    int desks_w;                   // room left of the right titles for the desktop cells (task 9.14b); they are not menu titles
 } wm_menu_metrics;
 
 // The bar's titles that fit, left to right: the left one, then the others

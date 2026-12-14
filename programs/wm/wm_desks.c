@@ -29,3 +29,42 @@ bool wm_desk_reserved(uint8_t mods, uint32_t key)
     }
     return key >= '1' && key < '1' + WM_DESKS;
 }
+
+int wm_desk_menu_items(const uint8_t *desk, const uint16_t *id, const char *const *label,
+                       const bool *checked, int n, int focus_desk, wm_menu_item *out)
+{
+    static const char *const heading[WM_DESKS] = { "Desktop 1", "Desktop 2", "Desktop 3",
+                                                   "Desktop 4" };
+    static const char *const number[WM_DESKS] = { "1", "2", "3", "4" };
+    int k = 0;
+    if (n == 0) {
+        out[k++] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_DISABLED, .label = "No windows" };
+        return k;
+    }
+    bool first = true;
+    for (int d = 0; d < WM_DESKS; d++) {
+        bool heading_done = false;
+        for (int i = 0; i < n; i++) {
+            if (desk[i] != d)
+                continue;
+            if (!heading_done) {
+                if (!first)
+                    out[k++] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_SEPARATOR };
+                out[k++] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_DISABLED,
+                                           .label = heading[d] };
+                heading_done = true;
+                first = false;
+            }
+            out[k++] = (wm_menu_item){ .depth = 1, .id = id[i], .label = label[i],
+                                       .flags = checked[i] ? WM_MENU_CHECKED : 0 };
+        }
+    }
+    out[k++] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_SEPARATOR };
+    out[k++] = (wm_menu_item){ .depth = 1, .label = "Move to desktop",
+                               .flags = focus_desk < 0 ? WM_MENU_DISABLED : 0 };
+    for (int d = 0; d < WM_DESKS; d++)
+        out[k++] = (wm_menu_item){ .depth = 2, .id = (uint16_t)(WM_DESK_MOVE_ID + d),
+                                   .label = number[d],
+                                   .flags = d == focus_desk ? WM_MENU_DISABLED : 0 };
+    return k;
+}

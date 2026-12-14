@@ -42,7 +42,17 @@ wm_menu_metrics bar_metrics(void)
         if (parts_menu(part) != NULL)
             mx.right_w[mx.right_n++] = parts_title_w(part);
     }
+    mx.desks_w = parts_desks_w();
     return mx;
+}
+
+// Where the desktop cells start: left of the right titles.
+static int desks_x(const wm_menu_metrics *mx)
+{
+    int x = mx->screen_w - mx->desks_w;
+    for (int k = 0; k < mx->right_n; k++)
+        x -= mx->right_w[k];
+    return x;
 }
 
 // Which part item is in.
@@ -142,6 +152,7 @@ static void draw_bar(void)
         WM_CMD(c, fc_line, 0, 0, 0, (int16_t)(h - 2), t->bevel);
     }
     WM_CMD(c, fc_line, 0, (int16_t)(h - 1), (int16_t)(w - 1), (int16_t)(h - 1), t->edge);
+    parts_draw_desks(&c, desks_x(&mx), h);
     for (int i = 0; i < titles.n; i++) {
         bool open = titles.item[i] == st.title;
         int part = part_of(titles.item[i]);
@@ -367,6 +378,14 @@ void bar_mouse(const FcEvent *ev)
         x += ev->mouse_button.x;
         y += ev->mouse_button.y;
     }
+    if (ev->window == bar_id && kind == WM_MENU_PRESS) {   // the desktop cells: not menu titles
+        wm_menu_metrics dm = bar_metrics();
+        int d = x >= desks_x(&dm) && y < dm.bar_h ? parts_desk_at(x - desks_x(&dm)) : -1;
+        if (d >= 0) {
+            desk_switch(d);
+            return;
+        }
+    }
     if ((st.title < 0 && kind != WM_MENU_PRESS) || menu == NULL)
         return;
     if (cal_active && ev->window == drop_id) {   // the calendar's: only its buttons act
@@ -460,6 +479,11 @@ void bar_focus_changed(void)
         focused_by_press = wm_focus;
     bar_close();
     rebuild();
+    draw_bar();
+}
+
+void bar_desks_changed(void)
+{
     draw_bar();
 }
 

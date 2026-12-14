@@ -21,3 +21,17 @@ int wm_desk_key(const FcEvent *ev, bool *move);
 // desktop keys, which no program may take: Alt or Alt+Shift with HID
 // 0x1E-0x21 or the characters '1'-'4'.
 bool wm_desk_reserved(uint8_t mods, uint32_t key);
+
+// The Windows menu's items below its title (task 9.14b): the n windows,
+// already in MRU order, grouped by desktop. Each desktop that has windows
+// gets a disabled heading "Desktop N", and the groups are set apart by
+// separators; inside a group the order is kept. Then a separator and
+// "Move to desktop" with a submenu of 1-4 (ids WM_DESK_MOVE_ID + desktop),
+// disabled when no window has the focus (focus_desk < 0), the item of the
+// focused window's own desktop disabled. With no windows: "No windows".
+// out holds at least WM_DESK_MENU_MAX(n) items; returns how many it wrote.
+#define WM_DESK_MOVE_ID 0xFF01   // above every window id
+#define WM_DESK_MENU_MAX(n) ((n) + 2 * WM_DESKS + 6)
+
+int wm_desk_menu_items(const uint8_t *desk, const uint16_t *id, const char *const *label,
+                       const bool *checked, int n, int focus_desk, wm_menu_item *out);

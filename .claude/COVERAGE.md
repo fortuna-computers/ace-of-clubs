@@ -448,6 +448,7 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- Desktops on the bar and in the Windows menu (9.14b): the highlighted number follows Alt+1..4 and clicks on the numbers; the Windows menu groups windows under "Desktop N" across desktops; "Move to desktop" moves the focused window (its own desktop greyed; menu greyed with no focus); the program's titles don't run under the numbers.
 - Virtual desktops (9.14a): switch with windows on 2 desktops, each keeping its own focus; move a window with Alt+Shift+2 and bring it back with Alt+2 (it redraws); a minimized window stays minimized across switches; Alt+Tab lists only this desktop; a combo box drop-down closes when switching; after kshell the windows are still on their desktops; a Start menu item for a program running on another desktop switches there.
 
 - Settings > Processes (9.4g): bars and numbers look right and move; run `term` from the Start menu, it appears within 2 s; select it, Kill, Yes: it closes and its row goes; select `wm`, Kill: the question has the extra sentence (answer No); `init` has Kill disabled; Apply/Revert/Restore are disabled on this page and come back on another page.

@@ -298,6 +298,10 @@ test: $(HOST_BUILD)/liblua.a
 	    -o $(HOST_BUILD)/test_wm_start ../programs/wm/test/test_wm_start.c ../programs/wm/wm_startmenu.c \
 	    ../programs/wm/wm_status.c ../programs/wm/wm_menu.c ../programs/wm/wm_desks.c ../sdk/wm/wm_proto.c
 	$(HOST_BUILD)/test_wm_start
+	cc $(HOST_CFLAGS) -I ../programs/ide -o $(HOST_BUILD)/test_ide \
+	    ../programs/ide/test/test_ide.c ../programs/ide/ide_project.c ../programs/ide/ide_recent.c \
+	    ../programs/ide/ide_kind.c ../programs/ide/ide_errscan.c
+	$(HOST_BUILD)/test_ide
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wificonf -I ../sdk/include \
 	    -o $(HOST_BUILD)/test_wificonf ../programs/wificonf/test/test_wificonf.c ../programs/wificonf/wificonf_text.c
 	$(HOST_BUILD)/test_wificonf

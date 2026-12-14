@@ -6,6 +6,12 @@ A programming IDE for Lua: a project is a folder, a tree of its files on the lef
 
 Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library parts (9.5a-d) go in [ui.md](ui.md)'s Code map and [code-editor.md](code-editor.md)'s.
 
+- `programs/ide/ide_project.[ch]`: the `.project` file: parse, format (unknown keys kept), path check (9.5e1).
+- `programs/ide/ide_recent.[ch]`: the last-8 projects list, load/save through get/set callbacks (9.5e1).
+- `programs/ide/ide_kind.[ch]`: file kind by extension and the first 4 KB (NUL, UTF-8) (9.5e1).
+- `programs/ide/ide_errscan.[ch]`: finds `file.lua:N:` in run output fed in chunks, strips ANSI (9.5e1).
+- `programs/ide/test/test_ide.c`: host tests of the four, in `make test`.
+
 ## Decisions
 
 - **2026-12-13, IDE (9.5).** (Andre.)

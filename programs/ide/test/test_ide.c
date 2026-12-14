@@ -1,0 +1,219 @@
+// Host tests of the IDE core: .project, recent list, file kinds, error scanner.
+#include "../ide_errscan.h"
+#include "../ide_kind.h"
+#include "../ide_project.h"
+#include "../ide_recent.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
+#define STREQ(a, b) CHECK(!strcmp((a), (b)))
+
+static void parse(ide_project *p, const char *t)
+{
+    ide_project_init(p);
+    CHECK(ide_project_parse(p, t, strlen(t), "t") == 0);
+}
+
+static void test_project(void)
+{
+    ide_project p;
+    ide_project_init(&p);
+    STREQ(p.main, "main.lua"); STREQ(p.args, ""); CHECK(p.active == -1 && p.ntabs == 0);
+    ide_project_free(&p);
+
+    parse(&p, "");
+    STREQ(p.main, "main.lua"); CHECK(p.nextra == 0);
+    char *s = ide_project_format(&p);
+    STREQ(s, "main = main.lua\nargs = \n");
+    free(s); ide_project_free(&p);
+
+    const char *full = "main = app/run.lua\nargs = -v x\ntab = a.lua\ntab = sub/b.c\nactive = 1\n"
+                       "expanded = sub\nexpanded = sub/deep\n# a comment\n\ncolor = red\n";
+    parse(&p, full);
+    STREQ(p.main, "app/run.lua"); STREQ(p.args, "-v x");
+    CHECK(p.ntabs == 2 && p.active == 1 && p.nexpanded == 2 && p.nextra == 3);
+    STREQ(p.tabs[1], "sub/b.c"); STREQ(p.expanded[1], "sub/deep");
+    s = ide_project_format(&p);
+    STREQ(s, full);
+    free(s); ide_project_free(&p);
+
+    // blanks and CRLF; repeated main
+    parse(&p, "  main   =   one.lua  \r\nmain=two.lua\r\n\ttab =  x.lua \r\nactive=0");
+    STREQ(p.main, "two.lua"); CHECK(p.ntabs == 1 && p.active == 0);
+    STREQ(p.tabs[0], "x.lua");
+    ide_project_free(&p);
+
+    // bad paths dropped
+    char longp[400];
+    memset(longp, 'a', sizeof longp - 1); longp[sizeof longp - 1] = 0;
+    char text[1024];
+    snprintf(text, sizeof text, "tab = /abs\ntab = ../x\ntab = a/../../b\ntab = %s\nmain = ../m.lua\ntab = ok/..x\n", longp);
+    fprintf(stderr, "(expected warnings follow)\n");
+    parse(&p, text);
+    CHECK(p.ntabs == 1); STREQ(p.tabs[0], "ok/..x"); STREQ(p.main, "main.lua"); CHECK(p.nextra == 0);
+    ide_project_free(&p);
+
+    // active out of range / not a number / before the tabs
+    parse(&p, "tab = a\nactive = 5\n");
+    CHECK(p.active == -1); ide_project_free(&p);
+    parse(&p, "active = 1\ntab = a\ntab = b\n");
+    CHECK(p.active == 1); ide_project_free(&p);
+    parse(&p, "tab = a\nactive = x\n");
+    CHECK(p.active == -1); ide_project_free(&p);
+
+    // a line without '=' is kept
+    parse(&p, "garbage\n");
+    CHECK(p.nextra == 1); STREQ(p.extra[0], "garbage"); ide_project_free(&p);
+
+    ide_project_init(&p);
+    CHECK(ide_project_add_tab(&p, "x.lua") == 0 && ide_project_add_tab(&p, "/x") == -1);
+    CHECK(ide_project_add_expanded(&p, "d") == 0 && p.ntabs == 1 && p.nexpanded == 1);
+    ide_project_free(&p);
+}
+
+struct cfg { char key[16][16], val[16][IDE_PATH_MAX]; int n; };
+static int cfg_get(const char *k, char *buf, size_t n, void *u)
+{
+    struct cfg *c = u;
+    for (int i = 0; i < c->n; i++)
+        if (!strcmp(c->key[i], k) && c->val[i][0]) { snprintf(buf, n, "%s", c->val[i]); return 0; }
+    return -1;
+}
+static int cfg_set(const char *k, const char *v, void *u)
+{
+    struct cfg *c = u;
+    int i;
+    for (i = 0; i < c->n; i++) if (!strcmp(c->key[i], k)) break;
+    if (i == c->n) { strcpy(c->key[c->n++], k); }
+    snprintf(c->val[i], IDE_PATH_MAX, "%s", v ? v : "");
+    return 0;
+}
+
+static void test_recent(void)
+{
+    ide_recent r = {0};
+    ide_recent_push(&r, "/a"); ide_recent_push(&r, "/b"); ide_recent_push(&r, "/c");
+    CHECK(r.n == 3); STREQ(r.path[0], "/c"); STREQ(r.path[2], "/a");
+    ide_recent_push(&r, "/a");
+    CHECK(r.n == 3); STREQ(r.path[0], "/a"); STREQ(r.path[1], "/c"); STREQ(r.path[2], "/b");
+    char p[8];
+    for (int i = 0; i < 10; i++) { snprintf(p, sizeof p, "/p%d", i); ide_recent_push(&r, p); }
+    CHECK(r.n == 8); STREQ(r.path[0], "/p9"); STREQ(r.path[7], "/p2");
+    ide_recent_remove(&r, "/p5");
+    CHECK(r.n == 7); STREQ(r.path[4], "/p4"); STREQ(r.path[5], "/p3");
+    ide_recent_remove(&r, "/nope");
+    CHECK(r.n == 7);
+
+    struct cfg c = {0};
+    cfg_set("recent1", "/x", &c); cfg_set("recent3", "/z", &c); cfg_set("recent4", "/x", &c);
+    ide_recent_ops ops = { cfg_get, cfg_set, &c };
+    CHECK(ide_recent_load(&r, &ops) == 0);
+    CHECK(r.n == 2); STREQ(r.path[0], "/x"); STREQ(r.path[1], "/z");
+    CHECK(ide_recent_save(&r, &ops) == 0);
+    char v[IDE_PATH_MAX];
+    CHECK(cfg_get("recent1", v, sizeof v, &c) == 0 && !strcmp(v, "/x"));
+    CHECK(cfg_get("recent2", v, sizeof v, &c) == 0 && !strcmp(v, "/z"));
+    CHECK(cfg_get("recent3", v, sizeof v, &c) == -1);
+    CHECK(cfg_get("recent4", v, sizeof v, &c) == -1);
+}
+
+static void test_kind(void)
+{
+    CHECK(ide_file_kind("a.lua", "x", 1) == IDE_KIND_LUA);
+    CHECK(ide_file_kind("dir.d/A.LUA", "x", 1) == IDE_KIND_LUA);
+    CHECK(ide_file_kind("a.c", "x", 1) == IDE_KIND_C);
+    CHECK(ide_file_kind("a.H", "x", 1) == IDE_KIND_C);
+    CHECK(ide_file_kind("a.md", "x", 1) == IDE_KIND_MARKDOWN);
+    CHECK(ide_file_kind("a.markdown", "x", 1) == IDE_KIND_MARKDOWN);
+    CHECK(ide_file_kind("README", "hi\n", 3) == IDE_KIND_TEXT);
+    CHECK(ide_file_kind("dir.d/README", "hi\n", 3) == IDE_KIND_TEXT);
+    CHECK(ide_file_kind("a.txt", "h\xc3\xa9", 3) == IDE_KIND_TEXT);
+    CHECK(ide_file_kind("prog", "\x7f" "ELF\0\1", 6) == IDE_KIND_BINARY);
+    CHECK(ide_file_kind("a.md", "ab\0cd", 5) == IDE_KIND_BINARY);
+    CHECK(ide_file_kind("a.lua", "\xff\xfe", 2) == IDE_KIND_BINARY);
+    CHECK(ide_file_kind("a.txt", "\xc3(", 2) == IDE_KIND_BINARY);
+    CHECK(ide_file_kind("a.txt", "\xed\xa0\x80", 3) == IDE_KIND_BINARY);     // surrogate
+    CHECK(ide_file_kind("a.txt", "\xc0\x80", 2) == IDE_KIND_BINARY);         // overlong
+    CHECK(ide_file_kind("a.txt", "", 0) == IDE_KIND_TEXT);
+    CHECK(ide_file_kind("a.c", "", 0) == IDE_KIND_C);
+
+    static char buf[IDE_KIND_HEAD + 100];
+    memset(buf, 'a', sizeof buf);
+    memcpy(buf + IDE_KIND_HEAD - 1, "\xe2\x82\xac", 3);      // a euro sign cut after its first byte
+    CHECK(ide_file_kind("a.txt", buf, IDE_KIND_HEAD) == IDE_KIND_TEXT);
+    CHECK(ide_file_kind("a.txt", buf, sizeof buf) == IDE_KIND_TEXT);
+    buf[IDE_KIND_HEAD + 10] = 0;                                // beyond the head: not looked at
+    CHECK(ide_file_kind("a.txt", buf, sizeof buf) == IDE_KIND_TEXT);
+    buf[IDE_KIND_HEAD - 5] = 0;
+    CHECK(ide_file_kind("a.txt", buf, sizeof buf) == IDE_KIND_BINARY);
+}
+
+// Feed the text whole and split at each byte; both must find the same.
+static int scan(const char *text, char *path, int *line)
+{
+    ide_errscan *s = ide_errscan_new();
+    const char *pp; int ln, found, found2;
+    size_t n = strlen(text);
+    ide_errscan_feed(s, text, n);
+    found = ide_errscan_result(s, &pp, &ln);
+    if (found) { strcpy(path, pp); *line = ln; }
+    for (size_t cut = 0; cut <= n; cut++) {
+        ide_errscan_reset(s);
+        ide_errscan_feed(s, text, cut);
+        ide_errscan_feed(s, text + cut, n - cut);
+        found2 = ide_errscan_result(s, &pp, &ln);
+        CHECK(found2 == found);
+        if (found2 && found) { CHECK(!strcmp(pp, path) && ln == *line); }
+    }
+    ide_errscan_free(s);
+    return found;
+}
+
+static void test_errscan(void)
+{
+    char path[IDE_PATH_MAX]; int line = 0;
+    CHECK(scan("lua: main.lua:3: attempt to call a nil value\n", path, &line));
+    STREQ(path, "main.lua"); CHECK(line == 3);
+
+    CHECK(scan("hello\nstack traceback:\n\tsub/a.lua:7: in function 'f'\nlua: main.lua:3: boom\n"
+               "\t[C]: in ?\n", path, &line));
+    STREQ(path, "main.lua"); CHECK(line == 3);
+
+    CHECK(scan("\t[C]: in ?\n\t[string \"x\"]:1: in main chunk\n", path, &line) == 0);
+    CHECK(scan("lua: [string \"a.lua\"]:1: x\n", path, &line) == 0);
+    CHECK(scan("\x1b[31mlua: \x1b[1m./sub/a.lua:12:\x1b[0m bad\n", path, &line));
+    STREQ(path, "./sub/a.lua"); CHECK(line == 12);
+    CHECK(scan("lua: main.lua: no digits\nlua: main.lua:x: nope\n", path, &line) == 0);
+    CHECK(scan("print at x.lua:5:\n", path, &line));
+    STREQ(path, "x.lua"); CHECK(line == 5);
+    CHECK(scan("first.lua:1: x\nfirst.lua:2:\nsecond.lua:9: y\n", path, &line));
+    STREQ(path, "first.lua"); CHECK(line == 1);   // the first match stays
+
+    // a line over 512 bytes: the part after is ignored
+    static char big[2000];
+    memset(big, 'x', sizeof big - 1); big[sizeof big - 1] = 0;
+    memcpy(big + 600, " late.lua:4: x", 14);
+    strcat(big, "\n");
+    CHECK(scan(big, path, &line) == 0);
+
+    ide_errscan *s = ide_errscan_new();
+    const char *pp; int ln;
+    ide_errscan_feed(s, "lua: a.lua:2: x\n", 16);
+    CHECK(ide_errscan_result(s, &pp, &ln) && ln == 2);
+    ide_errscan_reset(s);
+    CHECK(ide_errscan_result(s, &pp, &ln) == 0);
+    ide_errscan_feed(s, "lua: b.lua:5: x\n", 16);
+    CHECK(ide_errscan_result(s, &pp, &ln) && ln == 5 && !strcmp(pp, "b.lua"));
+    ide_errscan_free(s);
+}
+
+int main(void)
+{
+    test_project(); test_recent(); test_kind(); test_errscan();
+    printf("test_ide: %d checks, %d failed\n", checks, fails);
+    return fails != 0;
+}

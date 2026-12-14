@@ -53,31 +53,14 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 9.2 Widget library. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (done, `modules/apps/ui.md`). | ✅ | a: L, b: M | — |
-| &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (done, `modules/apps/ui.md`), b title bar maximize (done, `modules/apps/gui.md`). | ✅ | a: S, b: S | — |
-| &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (done, `modules/apps/ui.md`). | ✅ | S | — |
-| &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (done, `modules/apps/markdown.md`), b layout (done), c widget (done). | ✅ | a: M, b: L, c: M | a: Sonnet, b: Opus, c: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  | — |
-| 9.3 GUI terminal (`term` program and widget). | ✅ |  | — |
-| &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (done); c3 settings dialog (done). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M | c1: Sonnet, c2: Sonnet, c3: Sonnet |
 | 9.4 Useful apps. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.4b Calendar from the clock icon. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M | c: Sonnet |
 | 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core ✅, e2 shell: window, tree, tabs, editor, needs a, b, 9.2.17b, 9.2.19b, 9.4d2 (`ide-shell.md`), e3 projects, Markdown and hex tabs, needs c, 9.2.18c, 9.16a2 (`ide-projects.md`), e4 Play and output (`ide-run.md`), e5 Settings dialog, needs d, 9.2.20, 9.3c1, 9.2.19c3 (`ide-settings.md`). | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M | e1: Sonnet, e2: Opus, e3: Sonnet, e4: Sonnet, e5: Sonnet |
-| 9.9 File manager, two panes (`modules/apps/files.md`). Order: a1 → a2 (after 9.2.17b); b; c after b, 9.2.17c, a1; d after c, a2. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.9a Drag and drop in `sdk/ui`: a1 core and list box (done), a2 tree as target (done). | ✅ | a1: M, a2: S | Sonnet |
-| &nbsp;&nbsp;&nbsp;9.9b File-operations core, pure C (done; `programs/files/files_ops.c`). | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;9.9c The program: panes, open, menus, new folder, rename, delete (done; `programs/files/files.c`). | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;9.9d Cut/Copy/Paste, progress dialog, drag wiring (done; `files_clip.c`, `files_job.c`, `files.c`). | ✅ | M | Sonnet |
-| 9.10 Pixel art editor `pixed` (FVB images; `modules/apps/pixed.md`): a pure core, image, FVB, tools, undo (done, ✅ 9.10a), b the program (done, ✅ 9.10b), c `.fvb.gz` files (done, ✅ 9.10c). | ✅ | a: M, b: M, c: S | a: Sonnet, b: Sonnet, c: Haiku |
-| 9.11 Markdown viewer `mdview`: one page, Edit opens Notepad, opened by the file manager for `.md` (`modules/apps/mdview.md`) (done, ✅ 9.11). | ✅ | M | Sonnet |
-| 9.12 Help, the docs with a tree from `doc/README.md` (`modules/apps/help.md`): a `doc/*.md` into `/sys/doc` (done, ✅ 9.12a), b tree parser (done, ✅ 9.12b), c the program (done, ✅ 9.12c). | ✅ | a: S, b: S, c: M | a: Haiku, b: Haiku, c: Sonnet |
 | 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S | Sonnet |
-| 9.14 Virtual desktops in the WM, 4 fixed, Alt+1..4 (`modules/apps/gui.md`): a rules, switching and keys (done 9.14a), b numbers on the bar, Windows menu groups and Move (done 9.14b). | ✅ | a: M, b: S | a: Sonnet, b: Sonnet |
 | 9.15 Andre: redraw the UI. |  |  |  |
 | 9.16 Hex editor `hexedit`, opens binary files from the file manager (9.9) (`modules/apps/hexedit.md`): a1 widget `ui_hex`, view (developed), a2 its editing, needs 9.4d1 (`hex-edit.md`), b the program, needs 9.2.21 (`hexedit-app.md`). Order: a1 → a2 → b. | ✅ | a1: M, a2: M, b: M | Sonnet |
 | 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (`game-core.md`), b tutorial (`game-tutorial.md`, after a), c protocol 5 smoke test (`game-smoke.md`; needs the card reflashed; stop and report), d WM full-screen handover (`game-handover.md`), e1 full-screen backend (`game-fullscreen.md`), e2 run-time switch + Ctrl+Enter (`game-toggle.md`), f1 WM double-buffered windows + frame events (`game-wm-double.md`), f2 game windows on them (`game-double.md`), g1 Lua binding `game.so` (`game-lua.md`), g2 runner `/sys/game` (`game-runner.md`). Order: a, c → d → e1 → e2 → f1 → f2 → g1 → g2; b any time after a. | ✅ | a: M, b: S, c: S, d: M, e1: M, e2: S, f1: M, f2: S, g1: M, g2: S | a: Opus, b: Haiku, c: Sonnet, d: Opus, e1: Opus, e2: Sonnet, f1: Opus, f2: Sonnet, g1: Sonnet, g2: Sonnet |
@@ -220,6 +203,8 @@ What the shell (3) needs from the kernel.
   - [x] 3.3.37 Terminal API for programs (prerequisite of `vi`). **Done 2026-12-05: `tcgetattr`/`tcsetattr` (termios subset: `ICANON`, `ECHO`, `ISIG`, `ICRNL`, `VMIN`/`VTIME`), `ioctl(TIOCGWINSZ)` from the size reports the terminal sends (DECISIONS).** Original text: raw/canonical and echo switch (`tcgetattr`/`tcsetattr`, or an `ioctl` on the TTY's `tty_set_mode`), window size (`ioctl(TIOCGWINSZ)`; the TTY has no size today, fall back to asking the terminal with `ESC[6n`), and a read with timeout (`poll`/`select` or `VMIN`/`VTIME`) to tell a bare Esc from an arrow-key sequence. The TTY already has raw mode and a read timeout inside the kernel; this exports them to programs. Interface decision: interview first.
   - [x] 3.3.38 `vi`: **Done 2026-12-05: neatvi in `/sys/vi` (DECISIONS); no `:!`/filters yet.** simple modal editor (normal/insert/command modes, `:w` `:q` `:wq`, movement, `x` `dd` `yy` `p`, `/` search, ANSI escapes for drawing). sbase has no `vi`: reuse a small existing one rather than write it. Candidates to check when starting: toybox `vi` (0BSD, permissive); BusyBox `vi` (GPLv2: licence conflict with the rest, so probably not). New third-party code needs Andre's OK. Needs: 3.3.37; `fopen`/`fread`/`fwrite`, `stat`, `rename` (save through a temp file), `realloc`; `strndup`/`getline` if the port uses them (tracked-memory fix from 3.3.1). Also covers most of 3.4 (nano-sized editor): decide then whether 3.4 becomes this one.
 - [x] 3.4 Text editor (nano-sized, terminal). Seed of the IDE (9.5). **Done by 3.3.38 (`vi`, Andre's choice 2026-12-05); the IDE (9.5) picks its own editor later.**
+- 3.15 `gzip`, `gunzip` and `tar` (open parts in Part 1).
+  - [x] 3.15a zlib 1.4 in `sdk/zlib/`, our own `gzip` and `gunzip`.
 
 ### 3.7 Init and boot
 - [x] 3.7 `init` replaces kshell as process 1 (kshell runs as process 1 today only so it can wait for its children). **Done 2026-12-05: `/sys/init` is pid 1 and runs `sh`; kshell is entered on demand (BOOT button, sh's `kshell`) on its own virtual TTY.**
@@ -281,7 +266,11 @@ What the shell (3) needs from the kernel.
   - [x] 9.2.11 Text area.
   - [x] 9.2.12 Dialogs: modal windows, message box, input box.
   - [x] 9.2.13 Clipboard in the WM, with copy/cut/paste in text widgets.
+  - [x] 9.2.14 Lua binding `ui.so`: a standard widgets, b custom widgets.
+  - [x] 9.2.15 Double-click: a word select, b title bar maximize.
+  - [x] 9.2.16 Lua `ui.watch` for fds and sockets.
   - [x] 9.2.17 Tree view: a store, b widget, c dotted lines and icons (`ui_tree_*`).
+  - [x] 9.2.18 Markdown view: a model (md4c), b layout, c widget `ui_md` (`modules/apps/markdown.md`).
   - [x] 9.2.19a Code editor: a1 buffer (`sdk/ui/code/code_buf.c`), a2 widget (`ui_code_*`, `<ui_code.h>`).
   - [x] 9.2.19b Code editor: syntax highlighting (Lua, C, Markdown: `ui_code_set_language`, class colors), Ctrl+/ toggle comment, bracket matching skips strings and comments (`sdk/ui/code/code_syntax.c`, `code_lang_*.c`).
   - [x] 9.2.19d Code editor: folding by syntax (Lua functions and long comments, C function bodies and block comments, Markdown sections): [-]/[+] gutter boxes, Ctrl+Shift+[ ], `ui_code_fold*` (`sdk/ui/code/code_fold.c`, `code_regions.c`, `code_fold_view.c`). The vi `z` commands go with 9.2.19c3.
@@ -294,16 +283,26 @@ What the shell (3) needs from the kernel.
 - [x] 9.3 GUI terminal (`term` program and widget).
   - [x] 9.3a Widget and `term` program.
   - [x] 9.3b Scrollback, selection, mouse reports.
+  - [x] 9.3c Terminal settings: c1 color drop-down and swatch, c2 cursor API and keys, c3 settings dialog.
 - 9.4 Useful apps (open parts in Part 1).
   - [x] 9.4a Wi-Fi config app.
+  - [x] 9.4b Calendar drop-down under the bar's clock.
   - [x] 9.4g Settings Processes page: g1 `ace_mem_info`, g2 the page.
   - [x] 9.4c Calculator, Standard and Programmer: a engines (`programs/calc/calc_std`, `calc_prog`), b the window (`/sys/calc`, `modules/apps/calc.md`).
 - 9.5 Programming IDE for Lua (open parts in Part 1).
+  - [x] 9.5e1 IDE core, pure C (`programs/ide`: `.project`, recent list, file kinds, Lua error scanner).
   - [x] 9.5d Code editor options at run time: `ui_code_set_options`/`ui_code_options`, flags `UI_CODE_NO_AUTO_INDENT`, `_NO_BRACKETS`, `_NO_FOLDING` (`sdk/ui/code/`).
   - [x] 9.5c File dialog folder mode `UI_FILE_FOLDER` (`ui_filedlg.c`): folders only, Select returns the typed, selected or shown folder.
   - [x] 9.5b Split widget `ui_split` (`sdk/ui/ui_split.c`): two panes and a draggable bar, `UI_SPLIT_LAYOUT`/`UI_CHANGED`.
   - [x] 9.5a Tab strip widget `ui_tabs` (`sdk/ui/ui_tabs.c`): tabs with text and data, modified dot, close box, scroll arrows, `UI_CHANGED`/`UI_TAB_CLOSE`.
 - [x] 9.6 Boot into the GUI by default.
+- [x] 9.9 File manager, two panes (`modules/apps/files.md`): a drag and drop in `sdk/ui` (a1 list, a2 tree), b file-operations core, c the program, d Cut/Copy/Paste, progress, drag.
+- [x] 9.10 Pixel art editor `pixed` (`modules/apps/pixed.md`): a core, b program, c `.fvb.gz`.
+- [x] 9.11 Markdown viewer `mdview` (`modules/apps/mdview.md`).
+- [x] 9.12 Help, the docs browser (`modules/apps/help.md`): a `/sys/doc`, b tree parser, c program.
+- [x] 9.14 Virtual desktops in the WM: a switching and keys, b bar numbers, Windows menu groups, Move.
+- 9.16 Hex editor (open parts in Part 1).
+  - [x] 9.16a1 Hex view widget `ui_hex`.
 
 ### 10. I2C API (anytime after 2)
 

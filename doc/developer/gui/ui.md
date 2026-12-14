@@ -212,6 +212,50 @@ is the initial pick, written with the new one on `UI_ID_OK` and left alone
 otherwise; it returns the result, or -1 and `EINVAL` for a `NULL` `font` or
 one out of range.
 
+### Find and Replace dialog
+
+```c fragment
+#define UI_FIND_CASE 0x01   // match case (else ASCII letters fold)
+#define UI_FIND_WORD 0x02   // whole words only
+#define UI_FIND_UP   0x04   // search backward
+#define UI_FIND_WRAP 0x08   // go on from the other end
+#define UI_FIND_TEXT_MAX 128   // bytes, NUL included, of what and with
+typedef enum { UI_FIND_NEXT, UI_FIND_REPLACE_ONE, UI_FIND_REPLACE_ALL } ui_find_action;
+typedef struct {
+    ui_find_action action;
+    unsigned flags;
+    char what[UI_FIND_TEXT_MAX];   // never "" in a UI_FIND event
+    char with[UI_FIND_TEXT_MAX];   // "" in find mode
+} ui_find_req;
+
+ui_window *ui_find_dialog(ui_window *owner, bool replace, const ui_find_req *init,
+                          ui_cb cb, void *user);
+int ui_find_dialog_run(ui_window *owner, bool replace, ui_find_req *req,
+                       ui_cb cb, void *user);
+```
+
+A **find dialog** asks the user what to look for and hands the program
+requests; it searches nothing itself. It has a "Find what:" field (and
+"Replace with:" in replace mode), the check boxes Match case, Whole word and
+Wrap around, a Direction group (Up or Down) in find mode only (replace
+searches down), and buttons on the right. `init` (may be `NULL`) fills the
+fields and options (`with` and `UI_FIND_UP` are ignored in the other mode).
+
+`cb` (may be `NULL`) gets `UI_FIND` (arg `ui_find_req *`, valid during the
+call) for each button press, and `UI_DIALOG_DONE`. In find mode, Find Next
+(the default) emits `UI_FIND` and ends the dialog with `UI_ID_OK`. In replace
+mode, Find Next, Replace and Replace All emit and the dialog stays open;
+Cancel, Esc and the close box end it with `UI_ID_CANCEL`. The three buttons
+(and Enter) do nothing while "Find what" is empty, and each field takes at most
+`UI_FIND_TEXT_MAX - 1` bytes. The callback may change the owner's text, or
+open a message box over the dialog (`ui_message_box_run(dlg, ...)`).
+
+`ui_find_dialog` returns the dialog, or `NULL` with `EINVAL` (owner not a
+window, texts not NUL-ended or not UTF-8, unknown flags). `ui_find_dialog_run`
+blocks: `req` is the initial state, and on return holds the last request sent
+(left alone if none was), so F3 can repeat it. It returns the result, or -1
+and `EINVAL` for a `NULL` `req`.
+
 ### File dialog
 
 ```c fragment
@@ -348,6 +392,7 @@ pair. `ui_emit` is for widget procs: it calls the program's callback, if any.
 | `UI_MENU_CLOSED` | any | its popup menu closed |
 | `UI_CONTEXT` | any | its context menu is asked for (`ui_context *`) |
 | `UI_DIALOG_DONE` | dialog | it ended (`int *`, the result; -1 when aborted) |
+| `UI_FIND` | find dialog | a button asked for a search (`ui_find_req *`) |
 | `UI_CLICKED` | button | pressed and released over it |
 | `UI_CHANGED` | widgets | state or contents changed **by the user** |
 | `UI_ACTIVATE` | field, area, list, tree | Enter (Ctrl+Enter in an area); a double-click on a list or tree row |

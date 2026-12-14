@@ -52,6 +52,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <ui.h>
 #include <ui_code.h>
 #include <ui_md.h>
@@ -777,9 +778,47 @@ static void open_file(ui_widget *w, int event, void *arg, void *user)
     ui_message_box_run(ui_widget_window(w), "File dialog", text, UI_MB_OK | UI_MB_INFO);
 }
 
+// Find dialog (9.4d2): a plain forward search over a text area, to show the use.
+static void on_find(ui_widget *dlg, int event, void *arg, void *user)
+{
+    (void)dlg;
+    if (event != UI_FIND)
+        return;
+    const ui_find_req *r = arg;
+    ui_widget *area = user;
+    const char *text = ui_widget_text(area);
+    size_t from = 0, s, e;
+    if (ui_area_selection(area, &s, &e) == 0)
+        from = e;
+    const char *hit = NULL;
+    for (int pass = 0; pass < 2 && hit == NULL; pass++) {
+        const char *p = text + (pass == 0 ? from : 0);
+        for (; *p != '\0' && hit == NULL; p++) {
+            size_t n = strlen(r->what);
+            if ((r->flags & UI_FIND_CASE) ? strncmp(p, r->what, n) == 0
+                                          : strncasecmp(p, r->what, n) == 0)
+                hit = p;
+        }
+        if (!(r->flags & UI_FIND_WRAP))
+            break;
+    }
+    if (hit != NULL)
+        ui_area_select(area, (size_t)(hit - text), (size_t)(hit - text) + strlen(r->what));
+    else
+        ui_message_box_run(ui_widget_window(dlg), "Find", "Not found", UI_MB_OK | UI_MB_INFO);
+}
+
+static void open_find(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event, (void)arg;
+    static ui_find_req req;
+    ui_find_dialog_run(ui_widget_window(w), false, &req,
+                       on_find, user);
+}
+
 static void dialogs_window(void)
 {
-    ui_window *win = ui_window_new("Dialogs", 300, 300, 0);
+    ui_window *win = ui_window_new("Dialogs", 300, 370, 0);
     if (win == NULL)
         return;
     ui_widget *custom = ui_button_new(win, 10, 10, 130, 0, "Custom dialog");
@@ -815,6 +854,10 @@ static void dialogs_window(void)
     ui_on(sb, UI_CLICKED, open_file, (void *)1);
     ui_widget *fob = ui_button_new(win, 10, 265, 130, 0, "Select folder...");
     ui_on(fob, UI_CLICKED, open_file, (void *)2);
+    ui_widget *area = ui_area_new(win, 10, 300, 280, 60, 0);
+    ui_widget_set_text(area, "The quick brown fox jumps over the lazy dog.\nFind the fox again.");
+    ui_widget *fib = ui_button_new(win, 150, 265, 140, 0, "Find...");
+    ui_on(fib, UI_CLICKED, open_find, area);
 }
 
 // Tree view (9.2.17b): a fake file system. Each entry names its parent

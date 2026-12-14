@@ -245,6 +245,7 @@ enum {
     UI_TAB_CLOSE,     // tab strip: the user asked to close a tab (arg: int *, its index); the program removes it
     UI_SPLIT_LAYOUT,  // split: the panes' sizes changed (arg NULL); lay out the panes' children
     UI_AREA_CURSOR,   // text area: the user moved the cursor or the selection (arg NULL)
+    UI_FIND,          // find dialog: a button asked for a search (arg: ui_find_req *)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
@@ -961,6 +962,38 @@ int ui_font_dialog_font(ui_window *dlg);
 // is written into it, untouched otherwise. The result, or -1 and errno
 // (EINVAL: font NULL or *font out of range).
 int ui_font_dialog_run(ui_window *owner, const char *title, int *font);
+
+// ---- Find dialog (task 9.4d2) ----------------------------------------------
+#define UI_FIND_CASE 0x01   // match case (else ASCII letters fold)
+#define UI_FIND_WORD 0x02   // whole words only
+#define UI_FIND_UP   0x04   // search backward
+#define UI_FIND_WRAP 0x08   // go on from the other end
+#define UI_FIND_TEXT_MAX 128   // bytes, NUL included, of what and with
+typedef enum { UI_FIND_NEXT, UI_FIND_REPLACE_ONE, UI_FIND_REPLACE_ALL } ui_find_action;
+typedef struct {
+    ui_find_action action;
+    unsigned flags;
+    char what[UI_FIND_TEXT_MAX];   // never "" in a UI_FIND event
+    char with[UI_FIND_TEXT_MAX];   // "" in find mode
+} ui_find_req;
+// A Find (replace false) or Replace dialog over owner (a window; NULL:
+// centered, owns nothing). It searches nothing: it hands the app requests.
+// init (may be NULL) fills the fields and options. cb (may be NULL) gets
+// UI_FIND (arg ui_find_req *, valid during the call) for each button press,
+// and UI_DIALOG_DONE. Find: "Find Next" emits UI_FIND, then the dialog ends
+// with UI_ID_OK. Replace: "Find Next", "Replace" and "Replace All" emit and
+// the dialog stays; Cancel, Esc and the close box end it (UI_ID_CANCEL). The
+// buttons are off while "Find what" is empty. Replace mode has no Direction
+// (it searches down). The callback may open a message box over the dialog or
+// change the owner's text. NULL and errno (EINVAL: owner not a window, text
+// not NUL-ended or not UTF-8, unknown flags).
+ui_window *ui_find_dialog(ui_window *owner, bool replace, const ui_find_req *init,
+                          ui_cb cb, void *user);
+// Blocking (ui_dialog_run): req in = the initial state (as init), out = the
+// last request sent (action, flags, texts; untouched if none was), so F3 can
+// repeat it. The result, or -1 and errno (EINVAL: req NULL, or as above).
+int ui_find_dialog_run(ui_window *owner, bool replace, ui_find_req *req,
+                       ui_cb cb, void *user);
 
 // ---- File dialog (task 9.2.21) ---------------------------------------------
 typedef enum { UI_FILE_OPEN, UI_FILE_SAVE, UI_FILE_FOLDER } ui_file_mode;

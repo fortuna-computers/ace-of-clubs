@@ -88,7 +88,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 11.8 Volume button on the bar, next to the clock: slider for the master volume, speaker on/off (headphones always play). Split, DECISIONS "Volume button (11.8) planned" (`modules/kernel/audio.md`). Order: a → b. | ✅ | | |
 | &nbsp;&nbsp;&nbsp;11.8a Speaker switch for programs: `ace_audio_speaker`/`ace_audio_set_speaker`, saved in `/sd/var/speaker`, `volume speaker [on\|off]`. Plan `volume-speaker.md`; after 11.3d. | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.8b WM: speaker icon on the bar and its drop-down (slider, Speaker line), drawn by the WM like the calendar. Plan `volume-bar.md`; after 11.8a. | ✅ | M | Sonnet |
-| 11.9 Synthesizer program: choose a channel's waveform and envelope (11.3b), play the notes on the keyboard; needs 11.3b. |  |  |  |
+| 11.9 Synthesizer program `/sys/wm/synth` (`modules/apps/synth.md`): a slider widget `ui_slider` (`ui-slider.md`), b the program: waveform, level and ADSR sliders, notes on the keyboard, on-screen piano, needs a, 11.3b2 (`synth-app.md`). Order: a → b. | ✅ | a: S, b: M | Sonnet |
 | 11.10 WAV player: `play file.wav` through the PCM streams; needs 11.3c. |  |  |  |
 | 11.11 MP3 player: needs 11.10 and a decoder library (minimp3 is a new dependency: Andre's OK first). |  |  |  |
 

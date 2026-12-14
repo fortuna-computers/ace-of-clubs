@@ -157,3 +157,7 @@ Provisional choices made in code or tests, waiting for a decision.
 ## PCM level (11.3c)
 
 - **PCM level.** Provisional, from a defaults sheet: PCM samples enter the mixer at full scale before the master volume, so a loud WAV is far louder than the beep (±8000) and the limiter pumps when both play; no per-stream gain ("Master volume only"). Lives in `kernel/audio/pcm.c` once built (plan `audio-pcm.md`). Revisit when heard (11.10).
+
+## Synth program patch (11.9b)
+
+- **Synth program patch.** Provisional, from a defaults sheet: `synth` does not save its patch between runs; it starts at Square, level 50, attack 4 ms, decay 100 ms, sustain 50 %, release 289 ms. Lives in `programs/wm/synth/synth.c` once built (plan `synth-app.md`). Revisit after playing it.

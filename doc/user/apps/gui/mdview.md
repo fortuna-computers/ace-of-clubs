@@ -1,0 +1,46 @@
+# Markdown viewer
+
+Shows one Markdown file in a window. It reads the file and never changes it.
+The file manager opens `.md` files in it; you can also start it by hand.
+
+## Usage
+
+```
+mdview [file]
+```
+
+With no file, the Open dialog asks for one (Cancel quits). A file that can't
+be read gives an error box naming the file and the reason, then the Open
+dialog; Cancel there quits with status 1. More than one argument prints a
+usage line and exits 2. Without the window manager running it prints
+`mdview: can't reach the window manager: ...` and exits 1.
+
+The window's title is `name.md - Viewer`. The page fills the window and
+follows its size. Up, Down, PgUp, PgDn, Space, Home and End scroll; so do the
+mouse wheel and the scrollbar. Tab moves the focus from link to link and Enter
+follows the focused link. The page is drawn as described in
+[the Markdown view](../../../developer/gui/ui-md.md) (headings, lists, task lists,
+quotes, code, tables, links, bold, italic, strikethrough; images show as
+`[alt]`).
+
+## Menus and keys
+
+| Item | Key | What it does |
+|---|---|---|
+| File > Open... | Ctrl+O | Pick another file (filter `Markdown`, or all files); the dialog starts at the current file. |
+| File > Edit | Ctrl+E | Starts the editor (`/sys/notepad`) on the file and goes on; the viewer doesn't wait. Greyed for a file under `/sys` (read-only). |
+| File > Reload | F5 | Reads the file again and keeps the scroll position. Use it after saving in the editor. |
+| File > Close | Ctrl+W | Closes the window. |
+| Help > About the viewer | | Starts `/sys/help` on this page. |
+
+If the editor or Help isn't installed, a box says `Can't start <program>:
+<reason>`.
+
+## Links
+
+- `#section`: scrolls to that heading (nothing happens if the page has none).
+- A relative path to a `.md` file, with or without `#section`: opens it in
+  another viewer window, resolved against the folder of the current file (the
+  `#section` part is dropped).
+- Anything else (`https://...`, `mailto:...`, another file type): a box says
+  `Can't open link: <target>`.

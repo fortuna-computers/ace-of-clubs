@@ -9,4 +9,5 @@ Programs that open windows on the graphics card's screen.
 - [Calculator](calc.md): standard and programmer
 - [Pixel Editor](pixed.md): draw 16-color FVB images
 - [File Manager](files.md): browse, open, rename and delete files
+- [Markdown viewer](mdview.md): read a `.md` file
 - [screenshot](screenshot.md): a picture of the screen

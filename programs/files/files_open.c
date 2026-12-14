@@ -7,7 +7,7 @@
 #include <strings.h>
 
 static const char *const TEXT_EXT[] = {
-    "txt", "md", "c", "h", "lua", "conf", "ini", "menu", "sh", "shrc",
+    "txt", "c", "h", "lua", "conf", "ini", "menu", "sh", "shrc",
 };
 
 static bool has_ext(const char *name, const char *ext)
@@ -40,6 +40,8 @@ fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n)
         return FO_TERM;
     if (has_ext(name, "fvb") || has_fvb_gz_ext(name))
         return FO_PIXED;
+    if (has_ext(name, "md"))
+        return FO_MDVIEW;
     if (has_text_ext(name))
         return FO_NOTEPAD;
     if (n > 0 && memchr(head, '\0', n))
@@ -56,6 +58,8 @@ const char *fo_opener_path(fo_opener o)
         return "/sys/hexedit";
     case FO_PIXED:
         return "/sys/pixed";
+    case FO_MDVIEW:
+        return "/sys/mdview";
     default:
         return "/sys/notepad";
     }

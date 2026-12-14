@@ -4,7 +4,9 @@ Shows one Markdown file in a window, read-only, on the Markdown view widget (`sd
 
 ## Code map
 
-Filled by 9.11 (file -> one-line purpose).
+- `programs/mdview/mdview.c`: the program: window, menu, load/reload/open, links, Edit (`MDV_EDITOR`).
+- `programs/mdview/mdview_link.c`: pure: classify a link (anchor, `.md` path, other); host test `test/test_mdview.c`.
+- `rom.cmake`: `program_sources_mdview` = `ACE_UI_MD`.
 
 ## Decisions
 

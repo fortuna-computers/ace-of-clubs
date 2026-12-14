@@ -154,7 +154,8 @@ static void test_open(void)
     const unsigned char bin[] = { 1, 2, 0, 3 };
     const unsigned char txt[] = "hello";
     CHECK(fo_open_with("a.txt", txt, 5) == FO_NOTEPAD);
-    CHECK(fo_open_with("README.MD", txt, 5) == FO_NOTEPAD);
+    CHECK(fo_open_with("README.MD", txt, 5) == FO_MDVIEW && fo_open_with("a.md", bin, 4) == FO_MDVIEW);
+    CHECK(!strcmp(fo_opener_path(FO_MDVIEW), "/sys/mdview"));
     CHECK(fo_open_with("x.lua", bin, 4) == FO_NOTEPAD);   // extension beats content
     CHECK(fo_open_with("main.c", txt, 5) == FO_NOTEPAD && fo_open_with("a.h", txt, 5) == FO_NOTEPAD);
     CHECK(fo_open_with("a.conf", txt, 5) == FO_NOTEPAD && fo_open_with("a.ini", txt, 5) == FO_NOTEPAD);

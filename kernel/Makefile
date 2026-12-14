@@ -219,6 +219,9 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -I ../programs/ping -o $(HOST_BUILD)/test_ping \
 	    ../programs/ping/test/test_ping.c ../programs/ping/ping_icmp.c
 	$(HOST_BUILD)/test_ping
+	cc $(HOST_CFLAGS) -I ../programs/mdview -o $(HOST_BUILD)/test_mdview \
+	    ../programs/mdview/test/test_mdview.c ../programs/mdview/mdview_link.c
+	$(HOST_BUILD)/test_mdview
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/files -o $(HOST_BUILD)/test_files \
 	    ../programs/files/test/test_files.c ../programs/files/files_path.c \
 	    ../programs/files/files_open.c ../programs/files/files_ops.c \

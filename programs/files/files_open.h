@@ -5,13 +5,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-typedef enum { FO_NOTEPAD, FO_TERM, FO_HEXEDIT, FO_PIXED } fo_opener;
+typedef enum { FO_NOTEPAD, FO_TERM, FO_HEXEDIT, FO_PIXED, FO_MDVIEW } fo_opener;
 
 // head = the file's first bytes (up to 512; n may be 0 for an empty file).
-// An ELF opens in the terminal, `.fvb` in pixed, a text extension in the notepad (compared
+// An ELF opens in the terminal, `.fvb` in pixed, `.md` in mdview, a text extension in the notepad (compared
 // case-insensitively); otherwise a NUL in head means hexedit, else notepad.
 fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n);
-// "/sys/notepad", "/sys/term" or "/sys/hexedit".
+// "/sys/notepad", "/sys/term", "/sys/hexedit", "/sys/pixed" or "/sys/mdview".
 const char *fo_opener_path(fo_opener o);
 
 #endif

@@ -7,6 +7,7 @@ Programs that open windows on the graphics card's screen.
 - [Wi-Fi configuration](wificonf.md)
 - [Settings](settings.md): background and appearance
 - [Calculator](calc.md): standard and programmer
+- [Notepad](notepad.md): edit plain text
 - [Pixel Editor](pixed.md): draw 16-color FVB images
 - [File Manager](files.md): browse, open, rename and delete files
 - [Markdown viewer](mdview.md): read a `.md` file

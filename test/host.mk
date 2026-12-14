@@ -213,6 +213,10 @@ test_pixed_SRC   = ../programs/wm/pixed/test/test_pixed.c ../programs/wm/pixed/p
 test_pixed_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/wm/pixed -I ../sdk/zlib/include
 test_pixed_LIBS  = $(B)/libz.a
 
+TESTS += test_notepad
+test_notepad_SRC   = ../programs/wm/notepad/test/test_notepad.c ../programs/wm/notepad/np_text.c ../programs/wm/notepad/np_file.c
+test_notepad_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/notepad
+
 TESTS += test_term_settings
 test_term_settings_SRC   = ../programs/wm/term/test/test_term_settings.c ../programs/wm/term/term_settings.c
 test_term_settings_FLAGS = -I ../programs/wm/term

@@ -15,6 +15,7 @@
 # to 40 bytes. Programs started here write to the window manager's log.
 
 Terminal = /sys/wm/term
+Notepad = /sys/wm/notepad
 Settings = /sys/wm/settings
 Help = /sys/wm/help
 File Manager = /sys/wm/files

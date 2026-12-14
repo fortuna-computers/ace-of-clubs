@@ -40,6 +40,6 @@ Both modules are I2S receivers on one bus, so they play at the same time. No Blu
 
 ## Open questions
 
-- [ ] Move XSMT to a free GPIO so the OS can mute the headphones and avoid pops?
+- [ ] Move XSMT to a free GPIO so the OS can mute the headphones and avoid pops? (11.6) Since 11.2b the clocks never stop while running, so pops could remain only at power-up, reset/reboot/flash/panic (clocks stop) and maybe kshell. Andre checks by ear first; if worth it: XSMT on GPIO 1 with a ~10 kΩ pull-down, `i2s_out_dac_mute(bool)`, unmute after the clocks start, mute in a shutdown handler (and panic if possible). Costs one of the GPIOs 14.22 wants.
 - [ ] Add a headphone-detect switch later?
 - [ ] Rotary encoder (future, 14.22): which two GPIOs plus the click (free today: 1, 39, 47, maybe 15/16).

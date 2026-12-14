@@ -334,6 +334,9 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/code -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client -o $(HOST_BUILD)/test_code_fold \
 	    ../sdk/ui/test/test_code_fold.c ../sdk/ui/code/code_fold.c ../sdk/ui/code/code_regions.c ../sdk/ui/code/code_syntax.c ../sdk/ui/code/code_lang_lua.c ../sdk/ui/code/code_lang_c.c ../sdk/ui/code/code_lang_md.c ../sdk/ui/code/code_buf.c ../sdk/ui/ui_utf8.c
 	$(HOST_BUILD)/test_code_fold
+	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/code -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client -o $(HOST_BUILD)/test_code_vi \
+	    ../sdk/ui/test/test_code_vi.c ../sdk/ui/code/code_vi.c ../sdk/ui/code/code_vi_motion.c ../sdk/ui/code/code_buf.c ../sdk/ui/ui_utf8.c
+	$(HOST_BUILD)/test_code_vi
 	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/code -I ../sdk/ui/test -I ../sdk/wm \
 	    -I ../sdk/fortuna_client -Wl,--wrap=poll -o $(HOST_BUILD)/test_ui_code \
 	    ../sdk/ui/test/test_ui_code.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) $(wildcard ../sdk/ui/code/*.c) \

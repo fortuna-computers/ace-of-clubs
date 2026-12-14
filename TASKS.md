@@ -59,7 +59,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (done, `modules/apps/markdown.md`), b layout (done), c widget (done). | ✅ | a: M, b: L, c: M | a: Sonnet, b: Opus, c: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  | — |
-| &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode: c1 engine core (`code-vi-core.md`), c2 `.`, text objects, `f t %` (`code-vi-extras.md`), c3 widget glue (`code-vi-widget.md`), c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c1: L, c2: M, c3: M, c4: M | c1: Opus, c2: Sonnet, c3: Sonnet, c4: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode (c1 engine core done): c2 `.`, text objects, `f t %` (`code-vi-extras.md`), c3 widget glue (`code-vi-widget.md`), c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c2: M, c3: M, c4: M | c2: Sonnet, c3: Sonnet, c4: Sonnet |
 | 9.3 GUI terminal (`term` program and widget). | ✅ |  | — |
 | &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (done); c3 settings dialog (done). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M | c1: Sonnet, c2: Sonnet, c3: Sonnet |
 | 9.4 Useful apps. |  |  |  |
@@ -290,6 +290,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.2.19a Code editor: a1 buffer (`sdk/ui/code/code_buf.c`), a2 widget (`ui_code_*`, `<ui_code.h>`).
   - [x] 9.2.19b Code editor: syntax highlighting (Lua, C, Markdown: `ui_code_set_language`, class colors), Ctrl+/ toggle comment, bracket matching skips strings and comments (`sdk/ui/code/code_syntax.c`, `code_lang_*.c`).
   - [x] 9.2.19d Code editor: folding by syntax (Lua functions and long comments, C function bodies and block comments, Markdown sections): [-]/[+] gutter boxes, Ctrl+Shift+[ ], `ui_code_fold*` (`sdk/ui/code/code_fold.c`, `code_regions.c`, `code_fold_view.c`). The vi `z` commands go with 9.2.19c3.
+  - [x] 9.2.19c1 Code editor: vi engine core, pure (`sdk/ui/code/code_vi.c`, `code_vi_motion.c`): motions with counts, operators `d c y > <`, visual `v V`, insert and replace modes, undo, plain search `/ ? n N`, `:` line (`:<n>` here, the rest to the host). Not yet wired to the widget (9.2.19c3).
   - [x] 9.2.20 Font dialog (`ui_font_dialog`, `ui_font_dialog_run`).
   - [x] 9.2.21 Open/Save file dialog (`ui_file_dialog`, `ui_file_dialog_run`).
 - [x] 9.3 GUI terminal (`term` program and widget).

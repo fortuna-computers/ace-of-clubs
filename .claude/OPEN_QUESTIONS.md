@@ -152,3 +152,7 @@ Provisional choices made in code or tests, waiting for a decision.
 ## Synth numbers (11.3b)
 
 - **Synth numbers.** Provisional, from a defaults sheet, not heard yet: level 100 = ±8000 before the master volume; default envelope (NULL) 5 ms attack, 0 decay, sustain 100, 50 ms release; a stolen note fades over 44 samples (~1 ms); sine from a 256-entry table without interpolation; noise from a 16-bit LFSR (taps 0xB400). Live in `kernel/audio/synth_core.c` once built (plan `audio-synth.md`). Revisit when heard (11.9).
+
+## PCM level (11.3c)
+
+- **PCM level.** Provisional, from a defaults sheet: PCM samples enter the mixer at full scale before the master volume, so a loud WAV is far louder than the beep (±8000) and the limiter pumps when both play; no per-stream gain ("Master volume only"). Lives in `kernel/audio/pcm.c` once built (plan `audio-pcm.md`). Revisit when heard (11.10).

@@ -88,7 +88,7 @@ static void close_file(fj_job *j, bool remove_partial)
 static bool exists_cb(const char *path)
 {
     struct stat st;
-    return lstat(path, &st) == 0;
+    return stat(path, &st) == 0;
 }
 
 static char *xstrdup(const char *s)
@@ -183,7 +183,7 @@ static void scan_one(fj_job *j)
     todo t = j->stack[--j->nstack];
     j->current = t.src;
     struct stat st;
-    if (lstat(t.src, &st) < 0) {
+    if (stat(t.src, &st) < 0) {
         int e = errno;
         fail(j, e, t.src);
         free(t.src);
@@ -210,8 +210,8 @@ static void scan_one(fj_job *j)
     if (!is_dir)
         return;
 
-    char **names;
-    int n;
+    char **names = NULL;
+    int n = 0;
     int e = read_names(t.src, &names, &n);
     if (e) {
         fail(j, e, t.src);
@@ -312,7 +312,7 @@ static bool needs_ask(const fj_job *j, int i)
 {
     const entry *e = &j->ents[i];
     struct stat st;
-    if (lstat(e->dst, &st) < 0)
+    if (stat(e->dst, &st) < 0)
         return false;
     if (j->approved == i)
         return false;
@@ -334,7 +334,7 @@ static bool copy_chunk(fj_job *j)
     entry *e = &j->ents[j->cur];
     if (j->in < 0) {
         struct stat st;
-        if (lstat(e->dst, &st) == 0 && S_ISDIR(st.st_mode)) {
+        if (stat(e->dst, &st) == 0 && S_ISDIR(st.st_mode)) {
             fail(j, EISDIR, e->dst);
             return false;
         }
@@ -391,7 +391,7 @@ static bool make_dir(fj_job *j)
 {
     entry *e = &j->ents[j->cur];
     struct stat st;
-    if (lstat(e->dst, &st) == 0) {
+    if (stat(e->dst, &st) == 0) {
         if (S_ISDIR(st.st_mode)) {
             j->cur++;
             return true;
@@ -414,7 +414,7 @@ static bool make_dir(fj_job *j)
 static int try_rename(fj_job *j, const entry *top)
 {
     struct stat st;
-    if (lstat(top->dst, &st) == 0 && top->is_dir && S_ISDIR(st.st_mode))
+    if (stat(top->dst, &st) == 0 && top->is_dir && S_ISDIR(st.st_mode))
         return 0;   // merge: rename would fail on a full folder
     if (strcmp(top->src, top->dst) == 0)
         return 1;

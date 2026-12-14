@@ -16,6 +16,7 @@
 
 Terminal = /sys/term
 Settings = /sys/settings
+File Manager = /sys/files
 
 [Accessories]
 Calculator = /sys/calc

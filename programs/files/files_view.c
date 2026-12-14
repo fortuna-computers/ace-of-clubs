@@ -1,0 +1,354 @@
+// files_view.c: see files_view.h.
+#include "files_view.h"
+
+#include <dirent.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+
+#include "files_icons.h"
+
+// ---- Reading a folder ---------------------------------------------------------------
+
+static void free_entries(fv_entry *e, int n)
+{
+    for (int i = 0; i < n; i++)
+        free(e[i].name);
+    free(e);
+}
+
+static int compare(const void *a, const void *b)
+{
+    const fv_entry *x = a, *y = b;
+    if (x->is_dir != y->is_dir)
+        return x->is_dir ? -1 : 1;
+    int c = strcasecmp(x->name, y->name);
+    return c != 0 ? c : strcmp(x->name, y->name);
+}
+
+static bool entry_is_dir(const char *dir, const struct dirent *de)
+{
+    if (de->d_type != DT_UNKNOWN)
+        return de->d_type == DT_DIR;
+    char path[FP_PATH_MAX];
+    struct stat st;
+    return fp_join(path, sizeof path, dir, de->d_name) == 0 && stat(path, &st) == 0
+           && S_ISDIR(st.st_mode);
+}
+
+// The entries of dir, sorted. -1 and errno on failure (nothing is kept).
+static int scan(const char *dir, bool dirs_only, fv_entry **out, int *n_out)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL)
+        return -1;
+    fv_entry *e = NULL;
+    int n = 0, cap = 0, err = 0;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL) {
+        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0)
+            continue;
+        bool is_dir = entry_is_dir(dir, de);
+        if (dirs_only && !is_dir)
+            continue;
+        if (n == cap) {
+            fv_entry *g = realloc(e, (size_t)(cap ? cap * 2 : 32) * sizeof *e);
+            if (g == NULL) {
+                err = ENOMEM;
+                break;
+            }
+            e = g;
+            cap = cap ? cap * 2 : 32;
+        }
+        e[n].name = strdup(de->d_name);
+        if (e[n].name == NULL) {
+            err = ENOMEM;
+            break;
+        }
+        e[n].is_dir = is_dir;
+        n++;
+    }
+    closedir(d);
+    if (err != 0) {
+        free_entries(e, n);
+        errno = err;
+        return -1;
+    }
+    qsort(e, (size_t)n, sizeof *e, compare);
+    *out = e;
+    *n_out = n;
+    return 0;
+}
+
+// ---- The tree -------------------------------------------------------------------------
+
+static ui_tree_node *add_folder(fview *v, ui_tree_node *parent, const char *name, int icon)
+{
+    ui_tree_node *n = ui_tree_add(v->tree, parent, name, 0);
+    if (n == NULL)
+        return NULL;
+    ui_tree_set_icon(v->tree, n, icon);
+    ui_tree_set_expandable(v->tree, n, true);
+    return n;
+}
+
+int fv_roots(fview *v)
+{
+    fv_entry *e;
+    int n;
+    if (scan("/", false, &e, &n) < 0)
+        return -1;
+    for (int i = 0; i < n; i++)
+        if (strcmp(e[i].name, "mq") != 0)
+            add_folder(v, NULL, e[i].name, files_icon_drive());
+    free_entries(e, n);
+    return 0;
+}
+
+int fv_fill_node(fview *v, ui_tree_node *node)
+{
+    char path[FP_PATH_MAX];
+    fv_entry *e;
+    int n;
+    if (fv_node_path(v, node, path, sizeof path) < 0 || scan(path, true, &e, &n) < 0)
+        return 0;
+    int added = 0;
+    for (int i = 0; i < n; i++)
+        if (add_folder(v, node, e[i].name, files_icon_folder()) != NULL)
+            added++;
+    free_entries(e, n);
+    return added;
+}
+
+int fv_node_path(fview *v, ui_tree_node *node, char *out, size_t size)
+{
+    // Walk up to the root, then write the names from the root down.
+    ui_tree_node *chain[64];
+    int depth = 0;
+    for (ui_tree_node *p = node; p != NULL; p = ui_tree_parent(v->tree, p)) {
+        if (depth == 64) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        chain[depth++] = p;
+    }
+    out[0] = '\0';
+    size_t len = 0;
+    while (depth > 0) {
+        const char *name = ui_tree_text(v->tree, chain[--depth]);
+        int w = snprintf(out + len, size - len, "/%s", name != NULL ? name : "");
+        if (w < 0 || (size_t)w >= size - len) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        len += (size_t)w;
+    }
+    return 0;
+}
+
+static ui_tree_node *child_named(fview *v, ui_tree_node *parent, const char *name, size_t len)
+{
+    int count = ui_tree_child_count(v->tree, parent);
+    for (int i = 0; i < count; i++) {
+        ui_tree_node *c = ui_tree_child(v->tree, parent, i);
+        const char *t = ui_tree_text(v->tree, c);
+        if (t != NULL && strlen(t) == len && strncmp(t, name, len) == 0)
+            return c;
+    }
+    return NULL;
+}
+
+ui_tree_node *fv_find_node(fview *v, const char *path)
+{
+    ui_tree_node *node = NULL;
+    const char *p = path;
+    while (*p == '/')
+        p++;
+    if (*p == '\0')
+        return NULL;
+    while (*p != '\0') {
+        size_t len = strcspn(p, "/");
+        if (node != NULL && ui_tree_child_count(v->tree, node) == 0)
+            ui_tree_expand(v->tree, node, true);   // UI_EXPAND fills it
+        node = child_named(v, node, p, len);
+        if (node == NULL)
+            return NULL;
+        p += len;
+        while (*p == '/')
+            p++;
+    }
+    return node;
+}
+
+void fv_refresh_tree(fview *v, const char *path)
+{
+    ui_tree_node *node = fv_find_node(v, path);
+    if (node == NULL)
+        return;
+    ui_tree_remove_children(v->tree, node);
+    int added = fv_fill_node(v, node);
+    ui_tree_set_expandable(v->tree, node, added > 0);
+}
+
+// ---- The list ----------------------------------------------------------------------------
+
+// A folder's name ends in '/'.
+static void row_text(const fv_entry *e, char *out, size_t size)
+{
+    snprintf(out, size, "%s%s", e->name, e->is_dir ? "/" : "");
+}
+
+static void add_row(fview *v, int i)
+{
+    char text[FP_NAME_MAX + 2];
+    row_text(&v->e[i], text, sizeof text);
+    if (ui_list_add(v->list, text, i) == 0)
+        return;
+    // Not valid UTF-8: show '?' for the bytes that are not ASCII.
+    for (char *c = text; *c; c++)
+        if ((unsigned char)*c >= 0x80)
+            *c = '?';
+    ui_list_add(v->list, text, i);
+}
+
+int fv_show(fview *v, const char *path)
+{
+    fv_entry *e;
+    int n;
+    if (scan(path, false, &e, &n) < 0)
+        return -1;
+    bool same = strcmp(path, v->cwd) == 0;
+    char **keep = NULL;
+    int nkeep = 0;
+    if (same) {
+        int rows = ui_list_count(v->list);
+        keep = calloc((size_t)rows + 1, sizeof *keep);
+        for (int i = 0; keep != NULL && i < rows; i++)
+            if (ui_list_is_selected(v->list, i)) {
+                int idx = (int)ui_list_data(v->list, i);
+                if (idx >= 0 && idx < v->n && (keep[nkeep] = strdup(v->e[idx].name)) != NULL)
+                    nkeep++;
+            }
+    }
+    ui_list_clear(v->list);
+    free_entries(v->e, v->n);
+    v->e = e;
+    v->n = n;
+    snprintf(v->cwd, sizeof v->cwd, "%s", path);
+    for (int i = 0; i < n; i++)
+        add_row(v, i);
+    for (int k = 0; k < nkeep; k++) {
+        for (int i = 0; i < n; i++)
+            if (strcmp(e[i].name, keep[k]) == 0)
+                ui_list_select(v->list, i, true);   // row i is entry i
+        free(keep[k]);
+    }
+    free(keep);
+    return 0;
+}
+
+int fv_row_path(fview *v, int row, char *out, size_t size, bool *is_dir)
+{
+    if (row < 0 || row >= ui_list_count(v->list))
+        return -1;
+    int idx = (int)ui_list_data(v->list, row);
+    if (idx < 0 || idx >= v->n)
+        return -1;
+    if (is_dir != NULL)
+        *is_dir = v->e[idx].is_dir;
+    return fp_join(out, size, v->cwd, v->e[idx].name);
+}
+
+bool fv_select_name(fview *v, const char *name)
+{
+    int rows = ui_list_count(v->list);
+    for (int i = 0; i < rows; i++) {
+        int idx = (int)ui_list_data(v->list, i);
+        if (idx >= 0 && idx < v->n && strcmp(v->e[idx].name, name) == 0) {
+            ui_list_select_none(v->list);
+            ui_list_select(v->list, i, true);
+            ui_list_show(v->list, i);
+            return true;
+        }
+    }
+    return false;
+}
+
+char **fv_targets(fview *v, bool from_tree, int *n_out)
+{
+    *n_out = 0;
+    int count = 0;
+    int rows = ui_list_count(v->list);
+    ui_tree_node *node = from_tree ? ui_tree_selected(v->tree) : NULL;
+    if (from_tree)
+        count = node != NULL;
+    else
+        for (int i = 0; i < rows; i++)
+            count += ui_list_is_selected(v->list, i);
+    if (count == 0)
+        return NULL;
+    char **out = malloc((size_t)count * (sizeof *out + FP_PATH_MAX));
+    if (out == NULL)
+        return NULL;
+    char *strings = (char *)(out + count);
+    int k = 0;
+    if (from_tree) {
+        if (fv_node_path(v, node, strings, FP_PATH_MAX) == 0)
+            out[k++] = strings;
+    } else {
+        for (int i = 0; i < rows && k < count; i++) {
+            char *s = strings + (size_t)k * FP_PATH_MAX;
+            if (ui_list_is_selected(v->list, i) && fv_row_path(v, i, s, FP_PATH_MAX, NULL) == 0)
+                out[k++] = s;
+        }
+    }
+    if (k == 0) {
+        free(out);
+        errno = ENAMETOOLONG;
+        return NULL;
+    }
+    *n_out = k;
+    return out;
+}
+
+void fv_status(fview *v, char *out, size_t size)
+{
+    int rows = ui_list_count(v->list), selected = 0, first = -1;
+    for (int i = 0; i < rows; i++)
+        if (ui_list_is_selected(v->list, i)) {
+            if (first < 0)
+                first = i;
+            selected++;
+        }
+    if (selected == 0) {
+        snprintf(out, size, "%d item%s", rows, rows == 1 ? "" : "s");
+        return;
+    }
+    char path[FP_PATH_MAX];
+    bool is_dir = false;
+    struct stat st;
+    if (selected == 1 && fv_row_path(v, first, path, sizeof path, &is_dir) == 0 && !is_dir
+        && stat(path, &st) == 0) {
+        const char *name = strrchr(path, '/') + 1;
+        double kb = (double)st.st_size / 1024;
+        if (st.st_size < 1024)
+            snprintf(out, size, "%s  %lld B", name, (long long)st.st_size);
+        else if (kb < 1024)
+            snprintf(out, size, "%s  %.1f KB", name, kb);
+        else
+            snprintf(out, size, "%s  %.1f MB", name, kb / 1024);
+        return;
+    }
+    snprintf(out, size, "%d selected", selected);
+}
+
+void fv_free(fview *v)
+{
+    free_entries(v->e, v->n);
+    v->e = NULL;
+    v->n = 0;
+}

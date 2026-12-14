@@ -4,19 +4,58 @@ A programming environment for Lua: a project folder's files in a tree on the
 left, the open files in tabs of a code editor on the right. From a terminal:
 
 ```
-ide <folder>
+ide [folder]
 ```
 
-The folder is the project; the title is "name - IDE". It is opened from the
-Start menu too ("IDE"); opening a project from the window, running programs
-and settings come later.
+A project is a folder. With a folder, the IDE opens it and the title is
+"name - IDE"; without one it opens the project named by `[ide] reopen = 1`
+(the newest recent one, if it still exists) or shows the start pane. It is
+also in the Start menu ("IDE"). Running programs and settings come later.
 
 ```
 ide /sd/games/snake
 ```
 
-With no folder the IDE prints its usage and exits with status 2; a folder
+More than one argument prints the usage and exits with status 2; a folder
 that doesn't exist, or a file, is an error (status 1).
+
+## Projects
+
+With no project open the window shows the **start pane**: the recent
+projects (Enter or a double-click opens one) and the buttons **New
+Project...** and **Open Project...**.
+
+The **Project** menu:
+- **New Project...**: pick the parent folder, type the name (not empty, no
+  `/`, not an existing folder); the IDE makes the folder with a `.project`
+  file and a `main.lua` that prints `Hello from <name>!`, opens it and opens
+  `main.lua`. If it can't (under `/sys`, a full card) it says why and leaves
+  nothing behind.
+- **Open Project...**: pick a folder. Opening one while another is open closes
+  the first (it may ask to save).
+- **Recent**: the last 8 projects, in `[ide] recent1` ... `recent8`. A folder
+  that is gone gives "Folder not found" and is dropped from the list.
+- **Close Project**: back to the start pane.
+- **Properties...**: the main file and the arguments, saved in `.project` at once.
+
+Closing a project (also by opening another one, Exit or the window's close
+box) asks to save the changed files, then writes `.project` in the folder.
+If the folder can't be written (`/sys`) the project still works, and the
+failure goes to the program's stderr.
+
+`.project` is a text file of `key = value` lines; the tree hides it:
+
+| Key | Meaning |
+|---|---|
+| `main` | the file Play runs, relative to the folder (default `main.lua`) |
+| `args` | its arguments, split on blanks |
+| `tab` | an open file, relative; repeated, in tab order |
+| `active` | the number (from 0) of the selected `tab` |
+| `expanded` | an open folder in the tree, relative; repeated |
+
+Unknown keys and comments are kept. Opening a project opens the `tab` files
+that still exist and the `expanded` folders; missing ones are skipped. A
+folder without `.project` opens as it is, and gets one when it closes.
 
 ## The tree
 
@@ -39,9 +78,19 @@ The divider between the tree and the tabs can be dragged.
 
 Each open file has a tab; opening it again switches to its tab. Two open
 files with the same name show "name - folder/". `.lua` files are highlighted
-as Lua, `.c` and `.h` as C, `.md` as Markdown; other text files are plain.
-Binary files (a NUL byte or bytes that aren't UTF-8 at the start) aren't
-opened yet. Bytes that aren't UTF-8 further in become `�`, with a warning.
+as Lua, `.c` and `.h` as C; other text files are plain. Bytes that aren't
+UTF-8 further in become `�`, with a warning.
+
+**Markdown** (`.md`, `.markdown`): `[ide] md_open` = `ask` (default), `editor`
+or `viewer`. Ask shows "Open name in the viewer? (No: the editor)" with Yes,
+No and Cancel. The viewer is read-only; a link to another `.md` file opens it
+in a new viewer tab, `#anchor` links scroll, other links do nothing. Edit >
+**Open in Editor** opens the same file in a code-editor tab (a file may have
+both). When a project reopens, Markdown tabs open in the editor unless
+`md_open` is `viewer`.
+
+**Binary files** (a NUL byte or bytes that aren't UTF-8 at the start) open in
+a read-only hex view; the status bar shows `Offset 0x1A2 | Binary (read-only)`.
 
 The editor is the system's code editor: line numbers, auto-indent, bracket
 matching, folding, undo. A dot on a tab marks unsaved changes. **Save**
@@ -49,16 +98,16 @@ writes the file in place. Closing a tab (its × box, the middle button, or
 Ctrl+W), or the window, asks "Save changes to name?" for each unsaved file;
 Cancel stops the close.
 
-The status bar shows `Ln 12, Col 5 | Lua | Modified`.
+The status bar shows `Ln 12, Col 5 | Lua | Modified` (a Markdown viewer: `Markdown (viewer)`).
 
 ## Menus and keys
 
 | Menu | Items |
 |---|---|
 | File | New File (Ctrl+N), Save (Ctrl+S), Save All (Ctrl+Shift+S), Close Tab (Ctrl+W), Exit |
-| Edit | Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Toggle Comment (Ctrl+/) |
+| Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Toggle Comment (Ctrl+/) |
 | View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.) |
-| Project | greyed for now |
+| Project | New Project, Open Project, Recent, Close Project, Properties |
 | Run | greyed for now |
 | Help | About |
 

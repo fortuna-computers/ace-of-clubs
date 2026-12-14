@@ -25,4 +25,16 @@ void ide_tab_name(const char *const *paths, int n, int i, char *out, size_t size
 // valid sequence becomes U+FFFD, counted in *bad. NULL when out of memory.
 char *ide_text_fix(const char *s, size_t len, size_t *bad);
 
+// A new project's name: 1-63 bytes, not "." or "..", no '/' or control character.
+bool ide_name_ok(const char *name);
+
+// path relative to root (both absolute, root without a trailing '/'), in out: the empty
+// string for root itself. 0, or -1 when path is not root or below it, or out is too small.
+int ide_rel_path(const char *root, const char *path, char *out, size_t size);
+
+// A Markdown link as the absolute path it names, relative to the file `from` (absolute):
+// "#anchor" and "?query" dropped, "." and ".." folded. 0, or -1 when it is not a local
+// .md / .markdown file (empty, a "scheme:" link, another extension) or doesn't fit.
+int ide_md_link_path(const char *from, const char *link, char *out, size_t size);
+
 #endif

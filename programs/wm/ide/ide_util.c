@@ -1,5 +1,6 @@
 // ide_util.c -- the IDE window's pure helpers. See ide_util.h.
 #include "ide_util.h"
+#include "ide_kind.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -96,4 +97,75 @@ char *ide_text_fix(const char *s, size_t len, size_t *bad)
     // Shrink when the text was clean or nearly (the usual case).
     char *small = realloc(out, o + 1);
     return small != NULL ? small : out;
+}
+
+bool ide_name_ok(const char *name)
+{
+    size_t n = strlen(name);
+    if (n < 1 || n > 63 || strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
+        return false;
+    for (size_t i = 0; i < n; i++)
+        if (name[i] == '/' || (unsigned char)name[i] < 0x20)
+            return false;
+    return true;
+}
+
+int ide_rel_path(const char *root, const char *path, char *out, size_t size)
+{
+    size_t rl = strlen(root);
+    if (strncmp(path, root, rl) != 0 || (path[rl] != '\0' && path[rl] != '/'))
+        return -1;
+    const char *rel = path + rl + (path[rl] == '/');
+    if (strlen(rel) >= size)
+        return -1;
+    strcpy(out, rel);
+    return 0;
+}
+
+int ide_md_link_path(const char *from, const char *link, char *out, size_t size)
+{
+    size_t ll = strcspn(link, "#?");
+    size_t colon = strcspn(link, ":/");
+    if (ll == 0 || link[colon] == ':')
+        return -1;
+    char joined[512];
+    if (link[0] == '/') {
+        if (ll >= sizeof joined)
+            return -1;
+        snprintf(joined, sizeof joined, "%.*s", (int)ll, link);
+    } else {
+        const char *slash = strrchr(from, '/');
+        int dl = slash != NULL ? (int)(slash - from) : 0;
+        if ((size_t)snprintf(joined, sizeof joined, "%.*s/%.*s", dl, from, (int)ll, link)
+            >= sizeof joined)
+            return -1;
+    }
+    // Fold "." and ".." component by component into out.
+    size_t len = 0;
+    if (size < 2)
+        return -1;
+    out[0] = '\0';
+    for (char *c = joined; *c != '\0';) {
+        char *e = c + strcspn(c, "/");
+        size_t cl = (size_t)(e - c);
+        if (cl == 0 || (cl == 1 && c[0] == '.')) {
+            /* skip */
+        } else if (cl == 2 && c[0] == '.' && c[1] == '.') {
+            char *s = strrchr(out, '/');
+            len = s != NULL ? (size_t)(s - out) : 0;
+            out[len] = '\0';
+        } else {
+            if (len + 1 + cl >= size)
+                return -1;
+            out[len++] = '/';
+            memcpy(out + len, c, cl);
+            len += cl;
+            out[len] = '\0';
+        }
+        c = *e == '/' ? e + 1 : e;
+    }
+    const char *name = strrchr(out, '/');
+    if (len == 0 || ide_file_kind(name != NULL ? name + 1 : out, "", 0) != IDE_KIND_MARKDOWN)
+        return -1;
+    return 0;
 }

@@ -8,14 +8,18 @@
 #include "ui.h"
 #include "ui_code.h"
 #include "ide_kind.h"
+#include "ide_project.h"   // IDE_PATH_MAX
+#include "ide_recent.h"
 
-#define IDE_PATH_MAX 256
+// What a tab shows: the page widget's type. A path may have two tabs, an editor and a viewer.
+typedef enum { IDE_VIEW_EDITOR, IDE_VIEW_MD, IDE_VIEW_HEX } ide_view;
 
 // An open file: one tab, one page widget. The tab's data points to it.
 typedef struct {
     char path[IDE_PATH_MAX];   // absolute
     ide_kind kind;
-    ui_widget *page;           // the code editor
+    ide_view view;
+    ui_widget *page;           // ui_code, ui_md or ui_hex by view
     bool searched;             // a ui_code_find ran on this page (find_again works)
 } ide_file;
 
@@ -23,8 +27,13 @@ typedef struct {
     ui_window *win;
     ui_widget *split, *tree, *tabs, *status;
     ui_widget *b_new, *b_save, *b_play, *b_stop;
+    bool open;                 // a project is open (else the start pane shows)
     char root[IDE_PATH_MAX];   // the project folder, absolute, no trailing '/'
     char name[64];             // its last component (the tree's root node, the title)
+    ide_project proj;          // its .project (main, args, extra lines kept for the write)
+    ide_recent recent;         // the last projects, newest first
+    unsigned menu_gen;         // bumped when the menu's content changes (the recent list)
+    ui_widget *start_label, *start_list, *start_new, *start_open;   // the start pane
     ui_find_req last;          // the last find request, for F3 and other tabs
     bool have_last;
 } ide_app;
@@ -35,17 +44,29 @@ extern ide_app app;
 void ide_error(const char *what, const char *path, int err);   // "Can't <what> <path>: <err>"
 void ide_refresh(void);                 // status bar and menu after a change
 void ide_find_open(bool replace);       // the find or replace dialog on the current editor
+void ide_menu_changed(void);            // rebuild the menu on the next ide_refresh
 
 // ide_tree.c
-int ide_tree_init(void);                // the root node, open; -1 on failure (logged)
+int ide_tree_init(void);                // the tree's callbacks; -1 on failure (logged)
+int ide_tree_open_root(void);           // the root node for app.root, open; -1 on failure
+void ide_tree_close_root(void);         // drop every node
+void ide_tree_collect_expanded(ide_project *p);          // open folders into p->expanded
+void ide_tree_restore_expanded(const ide_project *p);    // open them again; missing ones skipped
 void ide_tree_refresh(void);            // re-read the open folders, keep expansion and selection
 void ide_tree_new_file(void);           // New File in the selected folder (asks the name)
 
 // ide_tabs.c
 void ide_tabs_init(void);               // app.tabs made: its callbacks
 void ide_tabs_layout(int w, int h);     // pane 1's size: the strip and the pages
-void ide_tab_open(const char *path);    // open (or select) a file in a tab
+void ide_tab_open(const char *path);    // open (or select) a file in a tab; Markdown by [ide] md_open
+void ide_tab_open_quiet(const char *path);   // the same, never asking (Markdown: the editor unless md_open = viewer)
+void ide_tab_open_as(const char *path, ide_view view);   // a Markdown file in this view
 ide_file *ide_tab_current(void);        // NULL: no tab
+ide_file *ide_tab_editor(void);         // the current tab if it is a code editor, else NULL
+int ide_tab_count(void);
+ide_file *ide_tab_at(int index);
+int ide_tab_selected(void);             // -1: none
+void ide_tab_drop_all(void);            // close every tab without asking
 bool ide_tab_save(ide_file *f);         // false: failed (a box said why)
 bool ide_tab_save_all(void);
 bool ide_tab_close(int index);          // asks when modified; false: cancelled or failed
@@ -54,5 +75,18 @@ void ide_tab_step(int delta);           // previous / next, wrapping
 void ide_tab_sync(ide_file *f);         // the tab's dot and the status from the editor
 void ide_tab_renamed(const char *from, const char *to);   // a file or folder moved
 void ide_tab_deleted(const char *path);  // a file was deleted: close its tab, no question
+
+// ide_proj.c
+int ide_proj_resolve(const char *arg, char *out, size_t size);   // arg as an absolute folder; -1 errno
+void ide_proj_init(void);               // the start pane's widgets and callbacks
+void ide_proj_layout(int w, int h);     // the start pane in pane 1's size
+void ide_proj_start(const char *folder);   // at start: the folder, else the reopen setting, else the start pane
+bool ide_proj_open(const char *folder); // closes the current project first; false: not opened (a box said why)
+bool ide_proj_close(void);              // saves .project; false: the user cancelled
+void ide_proj_new(void);                // New Project...: folder, name, files
+void ide_proj_pick(void);               // Open Project...: the folder dialog
+void ide_proj_open_recent(int i);       // the recent list's i-th entry
+void ide_proj_properties(void);
+         // Project > Properties...: Main file, Arguments
 
 #endif

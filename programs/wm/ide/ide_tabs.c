@@ -6,7 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <sys/stat.h>
+
+#include <ace/config.h>
+
 #include "ide.h"
+#include "ui_md.h"
 #include "ide_util.h"
 
 static struct {
@@ -83,11 +88,17 @@ ide_file *ide_tab_current(void)
     return sel >= 0 ? file_at(sel) : NULL;
 }
 
+// Only an editor page has unsaved changes (the other views are read-only).
+static bool modified(ide_file *f)
+{
+    return f->view == IDE_VIEW_EDITOR && ui_code_modified(f->page);
+}
+
 void ide_tab_sync(ide_file *f)
 {
     int i = ui_tabs_find(app.tabs, (intptr_t)f);
     if (i >= 0)
-        ui_tabs_set_modified(app.tabs, i, ui_code_modified(f->page));
+        ui_tabs_set_modified(app.tabs, i, modified(f));
     ide_refresh();
 }
 
@@ -146,11 +157,97 @@ static void select_index(int i)
     show_selected();
 }
 
-void ide_tab_open(const char *path)
+// Markdown asks (or the setting says): IDE_VIEW_MD, IDE_VIEW_EDITOR, or -1 when cancelled.
+static int md_choice(const char *path, bool ask)
+{
+    char v[ACE_CONFIG_VALUE_MAX + 1] = "ask";
+    if (ace_config_get("ide", "md_open", "ask", v, sizeof v) != 0)
+        strcpy(v, "ask");
+    if (strcmp(v, "viewer") == 0)
+        return IDE_VIEW_MD;
+    if (strcmp(v, "editor") == 0 || !ask)
+        return IDE_VIEW_EDITOR;
+    char q[IDE_PATH_MAX + 64];
+    snprintf(q, sizeof q, "Open %s in the viewer? (No: the editor)", base_name(path));
+    switch (ui_message_box_run(app.win, "IDE", q, UI_MB_YES_NO_CANCEL | UI_MB_QUESTION)) {
+    case UI_ID_YES: return IDE_VIEW_MD;
+    case UI_ID_NO: return IDE_VIEW_EDITOR;
+    default: return -1;
+    }
+}
+
+// A link in a Markdown viewer: "#anchor" scrolls, a local .md file opens in a viewer tab,
+// anything else is ignored.
+static void on_md(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    ide_file *f = user;
+    const char *target = arg;
+    if (target[0] == '#') {
+        ui_md_scroll_to_anchor(w, target + 1);
+        return;
+    }
+    char p[IDE_PATH_MAX];
+    struct stat st;
+    if (ide_md_link_path(f->path, target, p, sizeof p) != 0)
+        return;
+    if (stat(p, &st) != 0)
+        fprintf(stderr, "ide: link %s (from %s): %s\n", p, f->path, strerror(errno));
+    else
+        ide_tab_open_as(p, IDE_VIEW_MD);
+}
+
+static void on_hex(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    ide_refresh();
+}
+
+// The page for a view, in pane 1 at the pages' place; NULL and errno on failure.
+// text is the file's UTF-8 (for the editor and the viewer), raw its bytes (the hex view).
+static ui_widget *make_page(ide_file *f, const char *text, const char *raw, size_t len)
+{
+    ui_widget *parent = ui_split_pane(app.split, 1);
+    ui_widget *page = NULL;
+    switch (f->view) {
+    case IDE_VIEW_EDITOR:
+        page = ui_code_new(parent, 0, lay.strip_h, lay.w, lay.h, 0);
+        if (page != NULL && ui_widget_set_text(page, text) != 0)
+            goto fail;
+        ui_code_set_language(page, language(f->kind));
+        ui_on(page, UI_CHANGED, on_editor, f);
+        ui_on(page, UI_CODE_CURSOR, on_editor, f);
+        ui_on(page, UI_CODE_FIND, on_editor, f);
+        ui_on(page, UI_CODE_REPLACE, on_editor, f);
+        break;
+    case IDE_VIEW_MD:
+        page = ui_md_new(parent, 0, lay.strip_h, lay.w, lay.h, 0);
+        if (page != NULL && ui_md_set_text(page, text, strlen(text)) != 0)
+            goto fail;
+        ui_on(page, UI_LINK, on_md, f);
+        break;
+    case IDE_VIEW_HEX:
+        page = ui_hex_new(parent, 0, lay.strip_h, lay.w, lay.h);
+        if (page != NULL && (ui_hex_set_data(page, raw, len) != 0 || ui_hex_set_readonly(page, true) != 0))
+            goto fail;
+        ui_on(page, UI_HEX_CURSOR, on_hex, f);
+        break;
+    }
+    return page;
+fail: {
+        int err = errno;
+        ui_widget_destroy(page);
+        errno = err;
+        return NULL;
+    }
+}
+
+// want: a view for a Markdown file, or -1 for the setting; ask: may the setting ask.
+static void open_file(const char *path, int want, bool ask)
 {
     int n = ui_tabs_count(app.tabs);
     for (int i = 0; i < n; i++)
-        if (strcmp(file_at(i)->path, path) == 0) {
+        if (strcmp(file_at(i)->path, path) == 0 && (want < 0 || (int)file_at(i)->view == want)) {
             select_index(i);
             return;
         }
@@ -165,49 +262,54 @@ void ide_tab_open(const char *path)
         return;
     }
     ide_kind kind = ide_file_kind(path, raw, len < IDE_KIND_HEAD ? len : IDE_KIND_HEAD);
+    int view = IDE_VIEW_EDITOR;
     if (kind == IDE_KIND_BINARY) {
+        view = IDE_VIEW_HEX;
+    } else if (kind == IDE_KIND_MARKDOWN) {
+        view = want >= 0 ? want : md_choice(path, ask);
+        if (view < 0) {
+            free(raw);
+            return;
+        }
+    }
+    size_t bad = 0;
+    char *text = NULL;
+    if (view != IDE_VIEW_HEX && (text = ide_text_fix(raw, len, &bad)) == NULL) {
         free(raw);
-        char t[IDE_PATH_MAX + 64];
-        snprintf(t, sizeof t, "%s is a binary file: the IDE doesn't open those yet.", path);
-        ui_message_box_run(app.win, "IDE", t, UI_MB_OK | UI_MB_INFO);
+        ide_error("open", path, ENOMEM);
         return;
     }
-    size_t bad;
-    char *text = ide_text_fix(raw, len, &bad);
-    free(raw);
     ide_file *f = calloc(1, sizeof *f);
-    ui_widget *page = text != NULL && f != NULL
-                      ? ui_code_new(ui_split_pane(app.split, 1), 0, lay.strip_h, lay.w, lay.h, 0) : NULL;
-    if (page == NULL || ui_widget_set_text(page, text) != 0) {
-        int err = errno != 0 ? errno : ENOMEM;
-        if (page != NULL)
-            ui_widget_destroy(page);
-        free(text);
+    ui_widget *page = NULL;
+    if (f != NULL) {
+        snprintf(f->path, sizeof f->path, "%s", path);
+        f->kind = kind;
+        f->view = (ide_view)view;
+        errno = 0;
+        page = make_page(f, text, raw, len);
+    }
+    int err = errno != 0 ? errno : ENOMEM;
+    free(raw);
+    free(text);
+    if (page == NULL) {
         free(f);
         ide_error("open", path, err);
         return;
     }
-    free(text);
-    snprintf(f->path, sizeof f->path, "%s", path);
-    f->kind = kind;
     f->page = page;
-    ui_code_set_language(page, language(kind));
     ui_widget_show(page, false);
-    ui_on(page, UI_CHANGED, on_editor, f);
-    ui_on(page, UI_CODE_CURSOR, on_editor, f);
-    ui_on(page, UI_CODE_FIND, on_editor, f);
-    ui_on(page, UI_CODE_REPLACE, on_editor, f);
     int i = ui_tabs_add(app.tabs, base_name(path), (intptr_t)f);
     if (i < 0) {
+        err = errno;
         ui_widget_destroy(page);
         free(f);
-        ide_error("open", path, errno);
+        ide_error("open", path, err);
         return;
     }
     ui_tabs_set_closable(app.tabs, i, true);
     rename_tabs();
     select_index(i);
-    if (bad > 0) {
+    if (bad > 0 && view == IDE_VIEW_EDITOR) {
         char t[IDE_PATH_MAX + 128];
         snprintf(t, sizeof t, "%s: %zu byte%s that %s not UTF-8 became \xEF\xBF\xBD; saving keeps that.",
                  path, bad, bad == 1 ? "" : "s", bad == 1 ? "was" : "were");
@@ -215,8 +317,14 @@ void ide_tab_open(const char *path)
     }
 }
 
+void ide_tab_open(const char *path) { open_file(path, -1, true); }
+void ide_tab_open_quiet(const char *path) { open_file(path, -1, false); }
+void ide_tab_open_as(const char *path, ide_view view) { open_file(path, (int)view, false); }
+
 bool ide_tab_save(ide_file *f)
 {
+    if (f->view != IDE_VIEW_EDITOR)
+        return true;
     size_t len;
     char *text = ui_code_text(f->page, &len);
     if (text == NULL) {
@@ -249,7 +357,7 @@ bool ide_tab_save_all(void)
     int n = ui_tabs_count(app.tabs);
     bool ok = true;
     for (int i = 0; i < n; i++)
-        if (ui_code_modified(file_at(i)->page))
+        if (modified(file_at(i)))
             ok = ide_tab_save(file_at(i)) && ok;
     return ok;
 }
@@ -257,7 +365,7 @@ bool ide_tab_save_all(void)
 // Yes saved (or not modified), No dropped: true; Cancel or a failed save: false.
 static bool may_drop(ide_file *f)
 {
-    if (!ui_code_modified(f->page))
+    if (!modified(f))
         return true;
     int i = ui_tabs_find(app.tabs, (intptr_t)f);
     select_index(i);
@@ -322,7 +430,7 @@ void ide_tab_renamed(const char *from, const char *to)
         }
         strcpy(f->path, np);
         ide_kind k = ide_file_kind(np, "", 0);   // by the new extension
-        if (k != f->kind) {
+        if (k != f->kind && f->view == IDE_VIEW_EDITOR) {
             f->kind = k;
             ui_code_set_language(f->page, language(k));
         }
@@ -333,13 +441,26 @@ void ide_tab_renamed(const char *from, const char *to)
 
 void ide_tab_deleted(const char *path)
 {
-    int n = ui_tabs_count(app.tabs);
-    for (int i = 0; i < n; i++)
-        if (strcmp(file_at(i)->path, path) == 0) {
+    for (int i = ui_tabs_count(app.tabs) - 1; i >= 0; i--)   // an editor and a viewer may share it
+        if (strcmp(file_at(i)->path, path) == 0)
             remove_tab(i);
-            return;
-        }
 }
+
+void ide_tab_drop_all(void)
+{
+    for (int i = ui_tabs_count(app.tabs) - 1; i >= 0; i--)
+        remove_tab(i);
+}
+
+ide_file *ide_tab_editor(void)
+{
+    ide_file *f = ide_tab_current();
+    return f != NULL && f->view == IDE_VIEW_EDITOR ? f : NULL;
+}
+
+int ide_tab_count(void) { return ui_tabs_count(app.tabs); }
+ide_file *ide_tab_at(int index) { return file_at(index); }
+int ide_tab_selected(void) { return ui_tabs_selected(app.tabs); }
 
 static void on_tabs(ui_widget *w, int event, void *arg, void *user)
 {

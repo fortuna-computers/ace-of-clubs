@@ -253,10 +253,45 @@ static void test_text_fix(void)
     STREQ(s, ""); CHECK(bad == 0); free(s);
 }
 
+static void test_proj_helpers(void)
+{
+    CHECK(ide_name_ok("demo") && ide_name_ok("a b") && ide_name_ok("ü"));
+    CHECK(!ide_name_ok("") && !ide_name_ok(".") && !ide_name_ok("..") && !ide_name_ok("a/b"));
+    CHECK(!ide_name_ok("a\nb"));
+    char big[80];
+    memset(big, 'x', 64); big[64] = 0;
+    CHECK(!ide_name_ok(big));
+    big[63] = 0;
+    CHECK(ide_name_ok(big));
+
+    char out[32];
+    CHECK(ide_rel_path("/sd/p", "/sd/p/a/b.lua", out, sizeof out) == 0); STREQ(out, "a/b.lua");
+    CHECK(ide_rel_path("/sd/p", "/sd/p", out, sizeof out) == 0); STREQ(out, "");
+    CHECK(ide_rel_path("/sd/p", "/sd/pq/a", out, sizeof out) == -1);
+    CHECK(ide_rel_path("/sd/p", "/sd/other", out, sizeof out) == -1);
+    CHECK(ide_rel_path("/sd/p", "/sd/p/0123456789012345678901234567890123", out, sizeof out) == -1);
+    CHECK(ide_rel_path("", "/a", out, sizeof out) == 0); STREQ(out, "a");
+
+    char p[64];
+    CHECK(ide_md_link_path("/sd/p/doc/a.md", "b.md", p, sizeof p) == 0); STREQ(p, "/sd/p/doc/b.md");
+    CHECK(ide_md_link_path("/sd/p/doc/a.md", "../c.md#top", p, sizeof p) == 0); STREQ(p, "/sd/p/c.md");
+    CHECK(ide_md_link_path("/sd/p/doc/a.md", "./x/./y.MD", p, sizeof p) == 0); STREQ(p, "/sd/p/doc/x/y.MD");
+    CHECK(ide_md_link_path("/a.md", "b.md", p, sizeof p) == 0); STREQ(p, "/b.md");
+    CHECK(ide_md_link_path("/a.md", "/abs/z.md", p, sizeof p) == 0); STREQ(p, "/abs/z.md");
+    CHECK(ide_md_link_path("/a/b.md", "../../c.md", p, sizeof p) == 0); STREQ(p, "/c.md");
+    CHECK(ide_md_link_path("/a.md", "http://x/y.md", p, sizeof p) == -1);
+    CHECK(ide_md_link_path("/a.md", "mailto:x@y.md", p, sizeof p) == -1);
+    CHECK(ide_md_link_path("/a.md", "img.png", p, sizeof p) == -1);
+    CHECK(ide_md_link_path("/a.md", "#only", p, sizeof p) == -1);
+    CHECK(ide_md_link_path("/a.md", "", p, sizeof p) == -1);
+    CHECK(ide_md_link_path("/sd/p/a.md", "deep/deeper/deepest/file.md", p, 20) == -1);
+}
+
 int main(void)
 {
     test_project(); test_recent(); test_kind(); test_errscan();
     test_tree_sort(); test_tab_name(); test_text_fix();
+    test_proj_helpers();
     printf("test_ide: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

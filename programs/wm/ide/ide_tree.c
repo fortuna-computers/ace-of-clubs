@@ -350,15 +350,54 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
 
 int ide_tree_init(void)
 {
-    ui_tree_node *root = ui_tree_add(app.tree, NULL, app.name, NODE_FOLDER);
-    if (root == NULL)
-        return -1;
     ui_on(app.tree, UI_EXPAND, on_expand, NULL);
     ui_on(app.tree, UI_ACTIVATE, on_activate, NULL);
     ui_on(app.tree, UI_CONTEXT, on_context, NULL);
     ui_on(app.tree, UI_MENU, on_menu, NULL);
+    return 0;
+}
+
+int ide_tree_open_root(void)
+{
+    ui_tree_node *root = ui_tree_add(app.tree, NULL, app.name, NODE_FOLDER);
+    if (root == NULL)
+        return -1;
     ui_tree_set_expandable(app.tree, root, true);
     ui_tree_expand(app.tree, root, true);
     ui_tree_select(app.tree, root);
     return 0;
+}
+
+void ide_tree_close_root(void)
+{
+    ui_tree_node *root = root_node();
+    if (root != NULL)
+        ui_tree_remove(app.tree, root);
+}
+
+// The open folders as paths relative to the project, parents first.
+void ide_tree_collect_expanded(ide_project *p)
+{
+    path_list open = { 0 };
+    collect_expanded(root_node(), &open);
+    for (int i = 0; i < open.n; i++) {
+        char rel[IDE_PATH_MAX];
+        if (ide_rel_path(app.root, open.path[i], rel, sizeof rel) == 0 && rel[0] != '\0'
+            && ide_project_add_expanded(p, rel) != 0)
+            fprintf(stderr, "ide: can't keep %s as open in .project: %s\n", rel, strerror(errno));
+        free(open.path[i]);
+    }
+    free(open.path);
+}
+
+void ide_tree_restore_expanded(const ide_project *p)
+{
+    for (int i = 0; i < p->nexpanded; i++) {
+        char path[IDE_PATH_MAX];
+        if ((size_t)snprintf(path, sizeof path, "%s/%s", app.root, p->expanded[i]) >= sizeof path)
+            continue;
+        ui_tree_node *n = find_node(path);
+        if (n != NULL && is_folder(n))
+            ui_tree_expand(app.tree, n, true);   // UI_EXPAND fills it
+    }
 }

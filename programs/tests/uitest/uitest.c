@@ -816,6 +816,12 @@ static void keep_font(ui_widget *w, int event, void *arg, void *user)
     box_font = ui_font_dialog_font(w);   // readable inside the callback
 }
 
+static void end_with_cancel(int id, void *user)
+{
+    (void)id;
+    ui_dialog_end(user, UI_ID_CANCEL);
+}
+
 static void keep_text(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event, (void)user;
@@ -866,11 +872,31 @@ static void test_boxes(void)
     if (o != NULL && w != NULL) {
         CHECK(w->modal && w->owner_window == o->id && w->focused);
         CHECK(w->r.w <= 640 && w->r.h <= 200);
-        CHECK(abs(o->r.x + o->r.w / 2 - (w->r.x + w->r.w / 2)) <= 1
-              && abs(o->r.y + o->r.h / 2 - (w->r.y + w->r.h / 2)) <= 1);
+        // The dialog is 546 px wide: clamped to the screen rather than centered when the owner is off-center.
+        CHECK(w->r.x >= 0 && w->r.y >= 0 && w->r.x + w->r.w <= 640 && w->r.y + w->r.h <= 480);
     }
     ui_timer(100, false, end_with_ok, fd);
     CHECK(ui_dialog_run(fd) == UI_ID_OK && box_font == 2);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
+
+    // The file dialog (9.2.21), on the volumes' listing: modal, owned, focused, on the screen.
+    ui_window *fl = ui_file_dialog(owner, UI_FILE_OPEN, "uitest file", "/", "All|*", NULL, NULL);
+    CHECK(fl != NULL);
+    pump(300);
+    CHECK(wm_sync() == 0 && list());
+    o = window_titled("uitest owner");
+    w = window_titled("uitest file");
+    CHECK(o != NULL && w != NULL);
+    if (o != NULL && w != NULL) {
+        CHECK(w->modal && w->owner_window == o->id && w->focused);
+        CHECK(w->r.w <= 640 && w->r.h <= 480);
+        // Not centered when that would push it off the screen (it is 310 px tall).
+        CHECK(w->r.x >= 0 && w->r.y >= 0 && w->r.x + w->r.w <= 640 && w->r.y + w->r.h <= 480);
+    }
+    CHECK(ui_file_dialog_path(fl) == NULL);
+    ui_timer(100, false, end_with_cancel, fl);
+    CHECK(ui_dialog_run(fl) == UI_ID_CANCEL);
     pump(100);
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
     ui_widget_destroy(owner);

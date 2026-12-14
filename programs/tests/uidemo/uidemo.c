@@ -11,7 +11,8 @@
 // result comes as UI_DIALOG_DONE), another one runs a dialog with
 // ui_dialog_run whose own button runs a second one over it; a label shows
 // the results; a "Font..." button runs the font dialog (9.2.20) and applies the
-// pick to a sample label. Check: clicking the blocked owner raises its dialog, the
+// pick to a sample label; "Open file..." and "Save file..." run the file dialog (9.2.21)
+// and show the picked path in a message box. Check: clicking the blocked owner raises its dialog, the
 // owner's close box does nothing, Alt+Tab and the Windows menu list one
 // entry, minimizing and restoring the owner takes the dialog along, and
 // the dialog stays put when the owner is dragged. In 9.2.11, a
@@ -44,6 +45,7 @@
 // half outside a smaller panel to show clipping. Start it under the WM
 // (`wm &`, then `/sys/tests/uidemo &`); the close box ends it.
 // `uidemo NAME...` opens only the named windows (the table above main).
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -717,9 +719,24 @@ static void open_font(ui_widget *w, int event, void *arg, void *user)
     ui_widget_set_text(label, r == UI_ID_OK ? "Font: OK, this is the sample" : "Font: not changed");
 }
 
+static void open_file(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event, (void)arg;
+    static char path[256];
+    ui_file_mode mode = user != NULL ? UI_FILE_SAVE : UI_FILE_OPEN;
+    int r = ui_file_dialog_run(ui_widget_window(w), mode, NULL,
+                               "Lua|*.lua|Markdown|*.md;*.markdown|All files|*", path, sizeof path);
+    char text[300];
+    if (r == UI_ID_OK)
+        snprintf(text, sizeof text, "%s: %s", user != NULL ? "Save" : "Open", path);
+    else
+        snprintf(text, sizeof text, "File: %s", r < 0 ? strerror(errno) : result_name(r));
+    ui_message_box_run(ui_widget_window(w), "File dialog", text, UI_MB_OK | UI_MB_INFO);
+}
+
 static void dialogs_window(void)
 {
-    ui_window *win = ui_window_new("Dialogs", 300, 230, 0);
+    ui_window *win = ui_window_new("Dialogs", 300, 270, 0);
     if (win == NULL)
         return;
     ui_widget *custom = ui_button_new(win, 10, 10, 130, 0, "Custom dialog");
@@ -749,6 +766,10 @@ static void dialogs_window(void)
     ui_widget *fb = ui_button_new(win, 10, 105 + 60, 130, 0, "Font...");
     ui_widget *sample = ui_label_new(win, 10, 105 + 60 + 30, 280, 0, "Sample text");
     ui_on(fb, UI_CLICKED, open_font, sample);
+    ui_widget *ob = ui_button_new(win, 10, 235, 130, 0, "Open file...");
+    ui_widget *sb = ui_button_new(win, 150, 235, 140, 0, "Save file...");
+    ui_on(ob, UI_CLICKED, open_file, NULL);
+    ui_on(sb, UI_CLICKED, open_file, (void *)1);
 }
 
 // Tree view (9.2.17b): a fake file system. Each entry names its parent

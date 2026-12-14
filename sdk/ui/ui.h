@@ -772,3 +772,35 @@ int ui_font_dialog_font(ui_window *dlg);
 // is written into it, untouched otherwise. The result, or -1 and errno
 // (EINVAL: font NULL or *font out of range).
 int ui_font_dialog_run(ui_window *owner, const char *title, int *font);
+
+// ---- File dialog (task 9.2.21) ---------------------------------------------
+typedef enum { UI_FILE_OPEN, UI_FILE_SAVE } ui_file_mode;
+// A file dialog (a dialog) over owner (NULL: centered on the screen) to pick a
+// file to open or save: the folder shown with an Up button, a list (folders
+// first, as "name/"), a "File name:" field and, with a filter, a "Files of
+// type:" drop-down; Open/Save (default) and Cancel. Enter or a double-click on
+// a folder enters it, on a file picks it; Backspace in the list goes up; a
+// path typed in the field (relative or absolute) enters a folder or picks a
+// file, and a name with * or ? filters the list. `/` lists the volumes.
+// Open: the file must exist. Save: no extension is added, an existing file asks
+// "Replace it?", and `/` and `/sys` (and below) are refused as read-only.
+// title NULL: "Open" or "Save As". path (may be NULL or ""): a folder to start
+// in, or a file (its folder, its name in the field); else the folder the last
+// file dialog of the process ended in, else the current folder. filter (may be
+// NULL: all files): "label|pat;pat|label|pat", patterns matched on the name with
+// fnmatch, e.g. "Markdown|*.md;*.markdown|All files|*"; the first pair is the
+// initial type; folders are always listed. Paths are at most 255 bytes.
+// cb (may be NULL) is the UI_DIALOG_DONE callback. NULL and errno on failure
+// (EINVAL: bad mode, malformed filter).
+ui_window *ui_file_dialog(ui_window *owner, ui_file_mode mode, const char *title,
+                          const char *path, const char *filter, ui_cb cb, void *user);
+// The picked absolute path, valid until its UI_DIALOG_DONE callback returns
+// (with UI_ID_OK; NULL before); NULL and EINVAL for anything but a live file
+// dialog.
+const char *ui_file_dialog_path(ui_window *dlg);
+// Blocking (ui_dialog_run): path in = the start (as above), out on UI_ID_OK =
+// the absolute path picked, untouched otherwise. The result, or -1 and errno
+// (EINVAL: path NULL, size 0, path not NUL-ended in size, bad mode or filter;
+// ENAMETOOLONG: the picked path doesn't fit in size - 1, path untouched).
+int ui_file_dialog_run(ui_window *owner, ui_file_mode mode, const char *title,
+                       const char *filter, char *path, size_t size);

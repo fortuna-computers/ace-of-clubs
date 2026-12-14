@@ -208,6 +208,55 @@ is the initial pick, written with the new one on `UI_ID_OK` and left alone
 otherwise; it returns the result, or -1 and `EINVAL` for a `NULL` `font` or
 one out of range.
 
+### File dialog
+
+```c fragment
+typedef enum { UI_FILE_OPEN, UI_FILE_SAVE } ui_file_mode;
+ui_window *ui_file_dialog(ui_window *owner, ui_file_mode mode, const char *title,
+                          const char *path, const char *filter, ui_cb cb, void *user);
+const char *ui_file_dialog_path(ui_window *dlg);
+int ui_file_dialog_run(ui_window *owner, ui_file_mode mode, const char *title,
+                       const char *filter, char *path, size_t size);
+```
+
+A **file dialog** picks a file to open or save (about 400x310 pixels, not
+resizable). It shows the folder (cut on the left with `...` when long) and an
+**Up** button, a list (folders first, as `name/`, then files; each group sorted
+without regard to case; dotfiles included), a **File name:** field, a **Files of
+type:** drop-down (only when there is a filter) and **Open** or **Save** (the
+default) and **Cancel**. `/` lists the volumes (`sys`, `sd`...), not `mq`.
+
+`title` `NULL` is "Open" or "Save As". `path` (may be `NULL` or empty) is where to
+start: a folder, or a file (its folder is shown and its name is in the field).
+Without it the dialog starts in the folder the last file dialog of the process
+ended in, else in the current folder; a folder that can't be read falls back to
+the current folder, then `/`.
+
+`filter` (may be `NULL`: all files) is `"label|pat;pat|label|pat"`: pairs of a
+label and `;`-separated patterns, matched on the file name with `fnmatch`, e.g.
+`"Markdown|*.md;*.markdown|All files|*"`. The first pair is the initial type;
+folders are always listed. A malformed filter (an empty label or pattern list, an
+odd number of fields) fails with `EINVAL`.
+
+Keys and clicks: Enter or a double-click on a folder enters it, on a file picks
+it; Backspace goes up (while the field has the focus it edits the text, as
+usual). A name typed in the field is relative to the folder shown, or absolute
+(`.` and `..` are resolved): a folder is entered, a name with `*` or `?`
+filters the list, anything else is the file. Open needs the file to exist;
+Save refuses `/` and `/sys` (and below) as read-only (the check is by path, so a
+write-protected SD card isn't seen), needs the folder to exist, and asks
+"Replace it?" for an existing file. Each refusal is an error box and the
+dialog stays. No extension is added on Save. Paths are at most 255 bytes.
+
+`ui_file_dialog` returns the dialog and calls `cb` (the `UI_DIALOG_DONE`
+callback, may be `NULL`) when it ends; inside `cb`, after `UI_ID_OK`,
+`ui_file_dialog_path` gives the absolute, normalized path (it is `NULL` for any
+other result, and `EINVAL` is set for anything that is not a live file dialog).
+`ui_file_dialog_run` blocks: `path` is the start, and on `UI_ID_OK` is replaced
+by the picked path (left alone otherwise). It returns the result, or -1 with
+`EINVAL` (`path` `NULL` or not terminated within `size`, `size` 0, bad mode or
+filter) or `ENAMETOOLONG` (the picked path doesn't fit in `size`).
+
 ## Widgets and their functions
 
 ```c fragment

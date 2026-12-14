@@ -3,7 +3,7 @@
 ## Goal
 A third mode for the library file dialog (9.2.21, `sdk/ui/ui_filedlg.c`, `ui_filedir.c`) to
 pick a folder: the IDE's Open Project and New Project (9.5e3). One layer, one tested commit.
-Effort S. **Needs 9.2.21 developed** (`plans/ui-file-dialog.md` until then; read the code,
+Effort S. **Needs 9.2.21 developed** (developed; read the code,
 not the plan, once it exists).
 
 ## Decisions

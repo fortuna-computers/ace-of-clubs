@@ -22,7 +22,7 @@ pixed.md, Decisions, "Gzipped images (9.10c)". What the code needs:
     unchanged.
 - **The app** (`programs/pixed/pixed.c`):
   - dialog filter `"FVB images|*.fvb;*.fvb.gz|All files|*"` (`;` lists patterns,
-    `ui-file-dialog.md:19`; if 9.2.21 is built differently, follow its doc page);
+    the file dialog doc page (`doc/developer/gui/ui.md`, "File dialog"));
   - Save As adds `.fvb` only when the name ends in neither `.fvb` nor `.fvb.gz`;
   - the title shows the name as it is (`cat.fvb.gz - Pixel Editor`).
 - **File manager:** if 9.9c is in, map `.fvb.gz` -> `/sys/pixed` in its opener table

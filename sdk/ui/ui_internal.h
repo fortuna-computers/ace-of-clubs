@@ -476,3 +476,35 @@ ui_widget *ui__box_tag_field(ui_window *dlg);   // NULL: not an input box
 int ui__box_button_w(const char *const *labels, int n, int cw);
 // A button of dlg whose click ends the dialog with result id.
 ui_widget *ui__box_button(ui_window *dlg, const char *label, int id, int x, int y, int w, int h);
+
+// ---- ui_filedir.c (task 9.2.21): the file dialog's folder and path rules ----
+#define UI_FD_MAX_TYPES 16
+#define UI_FD_PATH_MAX 255          // the longest path the dialog handles
+typedef struct {
+    char *buf;                      // owned: the filter string with '|' turned into NUL
+    int n;
+    const char *label[UI_FD_MAX_TYPES];
+    const char *pats[UI_FD_MAX_TYPES];   // "pat;pat"
+} ui_fd_filter;
+typedef struct {
+    char *name;
+    bool dir;
+} ui_fd_entry;
+// Parse "label|pat;pat|label|pat" (NULL: no types, n = 0). -1 and EINVAL when
+// malformed (an empty label or pattern list, an odd number of fields).
+int ui__fd_filter_parse(const char *filter, ui_fd_filter *f);
+void ui__fd_filter_free(ui_fd_filter *f);
+// Does name match one of the ';'-separated patterns (NULL: all)?
+bool ui__fd_match(const char *pats, const char *name);
+// The folder's entries: all folders, the files matching pats (NULL: all);
+// folders first, then files, each case-insensitive. Hides "mq" at "/". The
+// count (free *out with ui__fd_free), or -1 and errno.
+int ui__fd_read(const char *dir, const char *pats, ui_fd_entry **out);
+void ui__fd_free(ui_fd_entry *e, int n);
+// typed (absolute or relative to dir) normalized into out (no ".", "..", "//",
+// no trailing "/" except "/"). -1 and ENAMETOOLONG past 255 bytes or n.
+int ui__fd_join(const char *dir, const char *typed, char *out, size_t n);
+// path's folder into out (at least as long as path); "/" for "/".
+void ui__fd_parent(const char *path, char *out);
+// "/", "/sys" and below: no saving there.
+bool ui__fd_readonly(const char *path);

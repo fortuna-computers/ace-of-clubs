@@ -1,7 +1,8 @@
 // files: the file manager (task 9.9c). A tree of folders on the left, the
 // current folder's contents on the right, a status bar under both. Open,
-// New Folder, Rename and Delete work; Cut, Copy and Paste are in the menus
-// but greyed until 9.9d.
+// New Folder, Rename and Delete work, and so do Cut, Copy and Paste (an
+// internal clipboard) and dragging rows onto folders; every copy, move and
+// delete is a job with a progress dialog (files_job.c).
 //
 //   files [folder]
 #include <errno.h>
@@ -16,7 +17,9 @@
 #include <unistd.h>
 #include <wm_client.h>
 
+#include "files_clip.h"
 #include "files_icons.h"
+#include "files_job.h"
 #include "files_open.h"
 #include "files_ops.h"
 #include "files_path.h"
@@ -29,7 +32,6 @@
 #define HID_F2 0x3B
 #define HID_F5 0x3E
 #define HID_DELETE 0x4C
-#define STEPS_PER_TICK 16
 
 enum {
     M_OPEN = 1, M_NEWDIR, M_RENAME, M_DELETE, M_CLOSE,
@@ -44,12 +46,18 @@ static struct {
     fview v;
     unsigned menu_mask;       // the commands the menu bar shows enabled
     bool menu_sent;
+    fclip clip;
     struct {
-        fj_job *j;
-        int timer;
         bool from_tree;       // the job's target was the tree's selected folder
+        bool cut;             // a move of the clipboard: clear it at the end
+        fj_kind kind;
         char parent[FP_PATH_MAX];   // the folder its targets were in
+        char dest[FP_PATH_MAX];     // the folder they went to ("" for a delete)
     } job;
+    struct {                  // the rows being dragged, taken at UI_DRAG_BEGIN
+        char **paths;
+        int n;
+    } drag;
 } app;
 
 // ---- Messages ---------------------------------------------------------------------------
@@ -100,7 +108,7 @@ static unsigned enabled(bool tree_pane)
                     fv_row_path(&app.v, i, first, sizeof first, NULL);
             }
     }
-    bool idle = app.job.j == NULL;
+    bool idle = !fjob_busy();
     unsigned m = 1u << M_CLOSE | 1u << M_REFRESH;
     if (!tree_pane && n >= 1)
         m |= 1u << M_OPEN;
@@ -114,6 +122,12 @@ static unsigned enabled(bool tree_pane)
         m |= 1u << M_DELETE;
     if (idle && n == 1 && changeable(first))
         m |= 1u << M_RENAME;
+    if (idle && n >= 1)
+        m |= 1u << M_COPY;
+    if (idle && n >= 1 && changeable(first))
+        m |= 1u << M_CUT;
+    if (idle && !fclip_empty(&app.clip) && !fp_read_only(app.v.cwd))
+        m |= 1u << M_PASTE;
     return m;
 }
 
@@ -131,9 +145,9 @@ static void send_menu(unsigned mask)
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_CLOSE, WM_MOD_CTRL, 'w', "Close" },
         { 0, 0, 0, 0, 0, "Edit" },
-        { 1, WM_MENU_DISABLED, M_CUT, WM_MOD_CTRL, 'x', "Cut" },
-        { 1, WM_MENU_DISABLED, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
-        { 1, WM_MENU_DISABLED, M_PASTE, WM_MOD_CTRL, 'v', "Paste" },
+        { 1, FLAG(M_CUT), M_CUT, WM_MOD_CTRL, 'x', "Cut" },
+        { 1, FLAG(M_COPY), M_COPY, WM_MOD_CTRL, 'c', "Copy" },
+        { 1, FLAG(M_PASTE), M_PASTE, WM_MOD_CTRL, 'v', "Paste" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, FLAG(M_SELALL), M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
         { 0, 0, 0, 0, 0, "View" },
@@ -147,8 +161,8 @@ static void send_menu(unsigned mask)
 static void update_ui(void)
 {
     char text[FP_PATH_MAX + 32];
-    if (app.job.j != NULL)
-        snprintf(text, sizeof text, "Deleting...");
+    if (fjob_busy())
+        snprintf(text, sizeof text, "%s...", fjob_verb());
     else
         fv_status(&app.v, text, sizeof text);
     ui_widget_set_text(app.status, text);
@@ -288,7 +302,7 @@ static bool ask_name(const char *title, const char *prompt, const char *initial,
 static void cmd_new_folder(void)
 {
     char name[FP_NAME_MAX + 1], path[FP_PATH_MAX];
-    if (app.job.j != NULL || fp_read_only(app.v.cwd))
+    if (fjob_busy() || fp_read_only(app.v.cwd))
         return;
     if (!ask_name("New Folder", "Name of the new folder:", "New Folder", name, sizeof name))
         return;
@@ -310,7 +324,7 @@ static void cmd_rename(bool tree_pane)
     char old[FP_PATH_MAX], parent[FP_PATH_MAX], path[FP_PATH_MAX], name[FP_NAME_MAX + 1];
     snprintf(old, sizeof old, "%s", t[0]);
     free(t);
-    if (n != 1 || app.job.j != NULL || !changeable(old) || fp_parent(parent, sizeof parent, old) < 0)
+    if (n != 1 || fjob_busy() || !changeable(old) || fp_parent(parent, sizeof parent, old) < 0)
         return;
     if (!ask_name("Rename", "New name:", base_name(old), name, sizeof name)
         || strcmp(name, base_name(old)) == 0)
@@ -338,50 +352,53 @@ static void cmd_rename(bool tree_pane)
     }
 }
 
-// ---- Delete ---------------------------------------------------------------------------------------
+// ---- Jobs: Delete, Paste and drops --------------------------------------------------------------
 
-static void job_end(void)
+static const char *job_noun(fj_kind kind)
 {
-    ui_timer_cancel(app.job.timer);
-    fj_free(app.job.j);
-    app.job.j = NULL;
+    return kind == FJ_COPY ? "copy" : kind == FJ_DELETE ? "delete" : "move";
 }
 
-static void job_tick(int id, void *user);
-
-static void job_arm(void)
+// files_job.c calls this when the job ended (and is freed).
+static void job_done(fj_state st, int err, const char *path, void *user)
 {
-    app.job.timer = ui_timer(0, false, job_tick, NULL);
-}
-
-static void job_tick(int id, void *user)
-{
-    (void)id;
     (void)user;
-    if (app.job.j == NULL)
-        return;
-    fj_state st = FJ_MORE;
-    for (int i = 0; i < STEPS_PER_TICK && st == FJ_MORE; i++)
-        st = fj_step(app.job.j);
-    if (st == FJ_MORE) {
-        job_arm();
-        return;
-    }
-    const char *failed = NULL;
-    int err = st == FJ_FAILED ? fj_error(app.job.j, &failed) : 0;
-    char failed_path[FP_PATH_MAX];
-    snprintf(failed_path, sizeof failed_path, "%s", failed != NULL ? failed : "");
     bool from_tree = app.job.from_tree;
-    char parent[FP_PATH_MAX];
+    char parent[FP_PATH_MAX], dest[FP_PATH_MAX];
     snprintf(parent, sizeof parent, "%s", app.job.parent);
-    job_end();
+    snprintf(dest, sizeof dest, "%s", app.job.dest);
+    // What was moved is gone from where it was, even when the job stopped.
+    if (app.job.cut)
+        fclip_clear(&app.clip);
     fv_refresh_tree(&app.v, parent);
-    if (from_tree)
+    if (dest[0] != '\0')
+        fv_refresh_tree(&app.v, dest);
+    if (from_tree && app.job.kind == FJ_DELETE)
         go_to(parent);
     else
         refresh();
-    if (st == FJ_FAILED)
-        error_box("Can't delete %s: %s", failed_path, err);
+    if (st == FJ_FAILED) {
+        char fmt[48];
+        snprintf(fmt, sizeof fmt, "Can't %s %%s: %%s", job_noun(app.job.kind));
+        error_box(fmt, path, err);
+    }
+}
+
+// Start a job over the n paths in srcs; they all come from one folder.
+static bool job_start(fj_kind kind, const char *const *srcs, int n, const char *dest, bool from_tree,
+                      bool cut)
+{
+    if (fjob_start(app.win, kind, srcs, n, dest, job_done, NULL) < 0) {
+        error_box("Can't %s: %s", job_noun(kind), errno);
+        return false;
+    }
+    app.job.kind = kind;
+    app.job.from_tree = from_tree;
+    app.job.cut = cut;
+    snprintf(app.job.dest, sizeof app.job.dest, "%s", dest != NULL ? dest : "");
+    fp_parent(app.job.parent, sizeof app.job.parent, srcs[0]);
+    update_ui();
+    return true;
 }
 
 static void cmd_delete(bool tree_pane)
@@ -390,7 +407,7 @@ static void cmd_delete(bool tree_pane)
     char **t = fv_targets(&app.v, tree_pane, &n);
     if (t == NULL)
         return;
-    if (app.job.j != NULL || !changeable(t[0])) {
+    if (fjob_busy() || !changeable(t[0])) {
         free(t);
         return;
     }
@@ -404,17 +421,143 @@ static void cmd_delete(bool tree_pane)
         free(t);
         return;
     }
-    app.job.j = fj_new(FJ_DELETE, (const char *const *)t, n, NULL);
-    if (app.job.j == NULL) {
-        error_box("Can't delete %s: %s", base_name(t[0]), errno);
-        free(t);
-        return;
-    }
-    app.job.from_tree = tree_pane;
-    fp_parent(app.job.parent, sizeof app.job.parent, t[0]);
+    job_start(FJ_DELETE, (const char *const *)t, n, NULL, tree_pane, false);
     free(t);
-    job_arm();
+}
+
+// Cut and Copy fill the clipboard; nothing is touched until Paste.
+static void cmd_clip(bool tree_pane, bool cut)
+{
+    int n;
+    char **t = fv_targets(&app.v, tree_pane, &n);
+    if (t == NULL)
+        return;
+    if (!fjob_busy() && (!cut || changeable(t[0])) && fclip_set(&app.clip, (const char *const *)t, n, cut) < 0)
+        error_box("Can't %s: %s", cut ? "cut" : "copy", errno);
+    free(t);
     update_ui();
+}
+
+static void cmd_paste(void)
+{
+    if (fjob_busy() || fclip_empty(&app.clip) || fp_read_only(app.v.cwd))
+        return;
+    char parent[FP_PATH_MAX];
+    fj_kind kind = FJ_COPY;
+    if (app.clip.cut) {
+        // Cut into the folder the items came from changes nothing.
+        if (fp_parent(parent, sizeof parent, app.clip.paths[0]) == 0 && strcmp(parent, app.v.cwd) == 0)
+            return;
+        kind = fp_same_volume(app.clip.paths[0], app.v.cwd) ? FJ_MOVE_RENAME : FJ_MOVE_COPY;
+    }
+    job_start(kind, (const char *const *)app.clip.paths, app.clip.n, app.v.cwd, false, app.clip.cut);
+}
+
+// ---- Drag and drop ----------------------------------------------------------------------------
+
+static void drag_free(void)
+{
+    free(app.drag.paths);
+    app.drag.paths = NULL;
+    app.drag.n = 0;
+}
+
+// What dropping the dragged rows into dest does, by the Win95 rule: the same
+// volume moves, another copies; Ctrl forces a copy, Shift a move. Nothing
+// into a read-only folder, the rows' own folder, or a folder inside a row.
+static ui_drop_effect drop_effect(const char *dest, unsigned mods)
+{
+    if (app.drag.n == 0 || fjob_busy() || fp_read_only(dest))
+        return UI_DROP_NONE;
+    char parent[FP_PATH_MAX];
+    for (int i = 0; i < app.drag.n; i++) {
+        const char *src = app.drag.paths[i];
+        if (fp_parent(parent, sizeof parent, src) < 0 || strcmp(parent, dest) == 0
+            || fp_inside(src, dest))
+            return UI_DROP_NONE;
+    }
+    // Moving out of a read-only folder would delete there: only copy.
+    if (fp_read_only(parent) || (mods & UI_MOD_CTRL))
+        return UI_DROP_COPY;
+    if (mods & UI_MOD_SHIFT)
+        return UI_DROP_MOVE;
+    return fp_same_volume(app.drag.paths[0], dest) ? UI_DROP_MOVE : UI_DROP_COPY;
+}
+
+// The folder under the pointer in widget w: a tree node, or a folder row
+// that isn't one of the rows being dragged.
+static bool drop_target(ui_widget *w, const ui_drag *d, char *dest, size_t size,
+                        ui_tree_node **node, int *row)
+{
+    *node = NULL;
+    *row = -1;
+    if (w == app.v.tree) {
+        *node = ui_tree_node_at(w, d->x, d->y);
+        return *node != NULL && fv_node_path(&app.v, *node, dest, size) == 0;
+    }
+    int r = ui_list_row_at(w, d->x, d->y);
+    bool is_dir = false;
+    if (r < 0 || ui_list_is_selected(w, r) || fv_row_path(&app.v, r, dest, size, &is_dir) < 0
+        || !is_dir)
+        return false;
+    *row = r;
+    return true;
+}
+
+static void on_drag_begin(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    ui_drag *d = arg;
+    drag_free();
+    if (fjob_busy())
+        return;
+    app.drag.paths = fv_targets(&app.v, false, &app.drag.n);
+    d->accept = app.drag.paths != NULL;
+}
+
+static void on_drag_over(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    ui_drag *d = arg;
+    char dest[FP_PATH_MAX];
+    ui_tree_node *node;
+    int row;
+    d->effect = UI_DROP_NONE;
+    if (drop_target(w, d, dest, sizeof dest, &node, &row))
+        d->effect = drop_effect(dest, d->mods);
+    bool ok = d->effect != UI_DROP_NONE;
+    // Outline only the target the drop would go to, in only one pane.
+    ui_tree_set_drop_node(app.v.tree, ok && node != NULL ? node : NULL);
+    ui_list_set_drop_row(app.v.list, ok && row >= 0 ? row : -1);
+}
+
+static void on_drop(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    ui_drag *d = arg;
+    char dest[FP_PATH_MAX];
+    ui_tree_node *node;
+    int row;
+    if (!drop_target(w, d, dest, sizeof dest, &node, &row) || d->effect == UI_DROP_NONE)
+        return;
+    bool copy = d->effect == UI_DROP_COPY;
+    fj_kind kind = copy ? FJ_COPY : fp_same_volume(app.drag.paths[0], dest) ? FJ_MOVE_RENAME : FJ_MOVE_COPY;
+    job_start(kind, (const char *const *)app.drag.paths, app.drag.n, dest, false, false);
+}
+
+static void on_drag_end(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_tree_set_drop_node(app.v.tree, NULL);
+    ui_list_set_drop_row(app.v.list, -1);
+    drag_free();
 }
 
 // ---- Commands -------------------------------------------------------------------------------------
@@ -426,6 +569,9 @@ static void run_command(int id, bool tree_pane)
     case M_NEWDIR: cmd_new_folder(); break;
     case M_RENAME: cmd_rename(tree_pane); break;
     case M_DELETE: cmd_delete(tree_pane); break;
+    case M_CUT: cmd_clip(tree_pane, true); break;
+    case M_COPY: cmd_clip(tree_pane, false); break;
+    case M_PASTE: cmd_paste(); break;
     case M_CLOSE: ui_widget_destroy(app.win); break;
     case M_SELALL:
         for (int i = 0; i < ui_list_count(app.v.list); i++)
@@ -460,15 +606,15 @@ static void on_context(ui_widget *w, int event, void *arg, void *user)
     bool empty_area = !tree_pane && !c->keyboard && ui_list_row_at(w, c->x, c->y) < 0;
     const wm_menu_item row_items[] = {
         { 0, FLAG(M_OPEN), M_OPEN, 0, 0, "Open" },
-        { 0, WM_MENU_DISABLED, M_CUT, 0, 0, "Cut" },
-        { 0, WM_MENU_DISABLED, M_COPY, 0, 0, "Copy" },
-        { 0, WM_MENU_DISABLED, M_PASTE, 0, 0, "Paste" },
+        { 0, FLAG(M_CUT), M_CUT, 0, 0, "Cut" },
+        { 0, FLAG(M_COPY), M_COPY, 0, 0, "Copy" },
+        { 0, FLAG(M_PASTE), M_PASTE, 0, 0, "Paste" },
         { 0, FLAG(M_DELETE), M_DELETE, 0, 0, "Delete" },
         { 0, FLAG(M_RENAME), M_RENAME, 0, 0, "Rename" },
         { 0, FLAG(M_NEWDIR), M_NEWDIR, 0, 0, "New Folder" },
     };
     const wm_menu_item empty_items[] = {
-        { 0, WM_MENU_DISABLED, M_PASTE, 0, 0, "Paste" },
+        { 0, FLAG(M_PASTE), M_PASTE, 0, 0, "Paste" },
         { 0, FLAG(M_NEWDIR), M_NEWDIR, 0, 0, "New Folder" },
         { 0, 0, M_REFRESH, 0, 0, "Refresh" },
     };
@@ -587,6 +733,12 @@ static bool build(void)
     ui_on(app.v.list, UI_CHANGED, on_list_changed, NULL);
     ui_on(app.v.list, UI_ACTIVATE, on_activate, NULL);
     ui_on(app.v.list, UI_CONTEXT, on_context, NULL);
+    ui_on(app.v.list, UI_DRAG_BEGIN, on_drag_begin, NULL);
+    ui_on(app.v.list, UI_DRAG_OVER, on_drag_over, NULL);
+    ui_on(app.v.list, UI_DROP, on_drop, NULL);
+    ui_on(app.v.list, UI_DRAG_END, on_drag_end, NULL);
+    ui_on(app.v.tree, UI_DRAG_OVER, on_drag_over, NULL);
+    ui_on(app.v.tree, UI_DROP, on_drop, NULL);
     ui_on(app.v.list, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
@@ -669,8 +821,9 @@ int main(int argc, char **argv)
     go_to(start);
     ui_run();
     ui_exit();
-    if (app.job.j != NULL)
-        fj_free(app.job.j);
+    fjob_abort();
+    fclip_clear(&app.clip);
+    drag_free();
     fv_free(&app.v);
     return 0;
 }

@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "files_clip.h"
 #include "files_open.h"
 #include "files_ops.h"
 #include "files_path.h"
@@ -440,10 +441,27 @@ static void test_fds(void)
     free(srcs[0]);
 }
 
+static void test_clip(void)
+{
+    fclip c = { 0 };
+    const char *a[] = { "/sd/a", "/sd/b" }, *b[] = { "/sd/c" };
+    CHECK(fclip_empty(&c));
+    CHECK(fclip_set(&c, NULL, 0, false) == -1 && errno == EINVAL);
+    CHECK(fclip_set(&c, a, 2, true) == 0 && c.n == 2 && c.cut && !strcmp(c.paths[1], "/sd/b"));
+    CHECK(c.paths[0] != a[0]);   // a copy
+    const char *bad[] = { "/sd/x", NULL };
+    CHECK(fclip_set(&c, bad, 2, false) == -1 && errno == EINVAL);
+    CHECK(c.n == 2 && c.cut);    // kept on failure
+    CHECK(fclip_set(&c, b, 1, false) == 0 && c.n == 1 && !c.cut && !strcmp(c.paths[0], "/sd/c"));
+    fclip_clear(&c);
+    CHECK(fclip_empty(&c) && c.paths == NULL && !c.cut);
+}
+
 int main(void)
 {
     snprintf(root, sizeof root, "/tmp/test_files_XXXXXX");
     if (!mkdtemp(root)) { perror("mkdtemp"); return 2; }
+    test_clip();
     test_path();
     test_copy_name();
     test_open();

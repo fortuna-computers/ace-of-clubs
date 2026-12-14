@@ -1,6 +1,7 @@
 # File Manager
 
-Browse the files on the computer, open them, make folders, rename and delete.
+Browse the files on the computer, open them, make folders, rename, delete,
+copy and move.
 Open it from the Start menu (**File Manager**), or from a shell:
 
 ```
@@ -48,7 +49,7 @@ editor are not built). With several files selected, **Open** opens each one.
 | File | Rename | F2 |
 | File | Delete | Del |
 | File | Close | Ctrl+W |
-| Edit | Cut, Copy, Paste | Ctrl+X, Ctrl+C, Ctrl+V (not working yet: greyed) |
+| Edit | Cut, Copy, Paste | Ctrl+X, Ctrl+C, Ctrl+V |
 | Edit | Select All | Ctrl+A |
 | View | Up | Backspace |
 | View | Refresh | F5 |
@@ -66,7 +67,43 @@ asks for confirmation, then removes the files and folders (everything inside a
 folder too). There is no recycle bin. A long delete runs while the window stays
 usable; the status bar says "Deleting..." and the changing commands are greyed.
 A failure stops it and an error box names the file and the reason; what was
-already deleted stays deleted.
+already deleted stays deleted. Long jobs show a progress dialog (see below).
+
+## Cut, Copy and Paste
+
+**Copy** and **Cut** remember the selected items (in a clipboard of the File
+Manager only: not the text clipboard, and it is lost when the program ends);
+**Paste** puts them in the folder shown. Copying a folder copies everything
+inside it. Paste after Copy can be repeated; pasting a copy into its own folder
+makes "Copy of name" (then "Copy (2) of name"...). Paste after Cut moves the
+items and empties the clipboard; on the same volume (`/sd`, say) a move is
+instant (a rename), between volumes it copies and then deletes. Cut and Paste in
+the same folder do nothing. A folder can't be copied or moved into itself.
+
+If an item with the same name is already in the folder, a box asks "Replace
+it?": **Yes** replaces a file (a folder is merged: the files inside ask in turn),
+**No** skips that item, **Cancel** stops the job. The first error stops it and
+an error box names the file and the reason.
+
+## Dragging
+
+Press on selected rows, move the pointer 4 pixels and the rows are dragged. Drop
+them on a folder in the tree or a folder row in the list (the target is
+outlined). The same rule as Windows 95: inside one volume the rows are moved, to
+another volume they are copied. Hold **Ctrl** to always copy, **Shift** to always
+move. Nothing happens (no outline) over a read-only place, the rows' own folder,
+a row being dragged, or a folder inside the dragged one; Esc cancels. Rows
+dragged out of `/sys` are only copied. A collapsed tree folder under the pointer
+opens after a second.
+
+## The progress dialog
+
+Copies, moves and deletes run while the window stays usable. A job that takes
+more than half a second opens a dialog with the name being worked on and a
+progress bar (by bytes; a delete counts items). **Cancel** (or Esc) stops it
+after the current step and removes a partly written file; what was already done
+stays done. While a job runs the status bar says "Copying...", "Moving..." or
+"Deleting..." and the commands that change files are greyed.
 
 ## Read-only places
 

@@ -7,7 +7,9 @@
 #include <stdint.h>
 
 #include <ace/fs.h>
+#include <ace/mem.h>
 #include <ace/ntp.h>
+#include <ace/proc.h>
 
 // ---- UTC offset: "+HH:MM", minutes east, -12:00..+14:00 ------------------------
 bool stx_offset_parse(const char *text, int *minutes);
@@ -41,3 +43,18 @@ void stx_size(uint64_t bytes, char *out, size_t size);
 void stx_storage_row(const ace_mount_t *m, char *out, size_t size);
 // The NTP state in a line; the last error is shown apart.
 void stx_ntp_text(const ace_ntp_status_t *st, char *out, size_t size);
+
+// ---- The Processes page (task 9.4g2) --------------------------------------------------------
+// "120 KB free of 320 KB, largest 96 KB".
+void stx_heap_text(const ace_heap_info_t *h, char *out, size_t size);
+// One list row in fixed-width columns (the font is fixed-width, so they line up):
+// pid, name, PSRAM, fast RAM, threads, state. Sizes are short ("7.9M", "64K", "0B").
+// Every row is STX_PROC_ROW_WIDTH cells; the header has the same columns.
+#define STX_PROC_ROW_WIDTH 42
+void stx_proc_header(char *out, size_t size);
+void stx_proc_row(const ace_proc_info_t *p, char *out, size_t size);
+// Kill is allowed for a running process other than init (pid 1).
+bool stx_proc_killable(const ace_proc_info_t *p);
+// "End process 12 (term)? Its unsaved work is lost.", plus a sentence for the
+// window manager and one for self (this program).
+void stx_kill_question(const ace_proc_info_t *p, int self, char *out, size_t size);

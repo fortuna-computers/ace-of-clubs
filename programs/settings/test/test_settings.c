@@ -395,6 +395,93 @@ static void test_ntp_text(void)
     assert(!strcmp(s, "Synced 2026-12-08 12:00:01"));
 }
 
+static ace_proc_info_t proc(int pid, const char *name, int state, size_t psram, size_t fast, int threads)
+{
+    ace_proc_info_t p = { .pid = pid, .state = state, .mem_psram = psram, .mem_fast = fast,
+                          .threads = threads };
+    snprintf(p.name, sizeof p.name, "%s", name);
+    return p;
+}
+
+static void test_processes_text(void)
+{
+    char s[128];
+    ace_heap_info_t h = { .total = 320 * 1024, .free = 120 * 1024, .largest = 96 * 1024 };
+    stx_heap_text(&h, s, sizeof s);
+    assert(!strcmp(s, "120 KB free of 320 KB, largest 96 KB"));
+    h = (ace_heap_info_t){ .total = 8 * 1024 * 1024, .free = 0, .largest = 0 };
+    stx_heap_text(&h, s, sizeof s);
+    assert(!strcmp(s, "0 B free of 8 MB, largest 0 B"));
+    h.free = h.largest = h.total;
+    stx_heap_text(&h, s, sizeof s);
+    assert(!strcmp(s, "8 MB free of 8 MB, largest 8 MB"));
+
+    // Rows: all the same width, and the same as the header.
+    stx_proc_header(s, sizeof s);
+    size_t width = strlen(s);
+    assert(width == STX_PROC_ROW_WIDTH);
+    ace_proc_info_t rows[] = {
+        proc(1, "init", ACE_PROC_RUNNING, 0, 0, 0),
+        proc(9999, "abcdefghijklmno", ACE_PROC_RUNNING, 8 * 1024 * 1024 - 100000, 1047040, 12),
+        proc(12, "x", ACE_PROC_EXITED, 7, 64 * 1024, 1),
+        proc(13, "term", ACE_PROC_KILLED, 1500000, 100, 0),
+        proc(14, "odd", 77, 1023, 1024, 3),
+    };
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        stx_proc_row(&rows[i], s, sizeof s);
+        assert(strlen(s) == width);
+    }
+    stx_proc_row(&rows[0], s, sizeof s);
+    assert(!strcmp(s, "   1 init               0B    0B  0 run   "));
+    stx_proc_row(&rows[1], s, sizeof s);
+    assert(strstr(s, "9999 abcdefghijklmno  7.9M 1022K 12 run") != NULL);
+    stx_proc_row(&rows[2], s, sizeof s);
+    assert(strstr(s, "exited") != NULL && strstr(s, "7B") != NULL && strstr(s, "64K") != NULL);
+    stx_proc_row(&rows[3], s, sizeof s);
+    assert(strstr(s, "killed") != NULL && strstr(s, "1.4M") != NULL);
+    stx_proc_row(&rows[4], s, sizeof s);
+    assert(strstr(s, " ?     ") != NULL);
+
+    assert(!stx_proc_killable(&rows[0]));
+    ace_proc_info_t five = proc(5, "sh", ACE_PROC_RUNNING, 0, 0, 1);
+    assert(stx_proc_killable(&five));
+    five.state = ACE_PROC_EXITED;
+    assert(!stx_proc_killable(&five));
+    five.state = ACE_PROC_KILLED;
+    assert(!stx_proc_killable(&five));
+
+    ace_proc_info_t term = proc(12, "term", ACE_PROC_RUNNING, 0, 0, 1);
+    stx_kill_question(&term, 5, s, sizeof s);
+    assert(!strcmp(s, "End process 12 (term)? Its unsaved work is lost."));
+    ace_proc_info_t wm = proc(3, "wm", ACE_PROC_RUNNING, 0, 0, 1);
+    stx_kill_question(&wm, 5, s, sizeof s);
+    assert(!strcmp(s, "End process 3 (wm)? Its unsaved work is lost. Every window closes, this one too."));
+    ace_proc_info_t me = proc(5, "settings", ACE_PROC_RUNNING, 0, 0, 1);
+    stx_kill_question(&me, 5, s, sizeof s);
+    assert(!strcmp(s, "End process 5 (settings)? Its unsaved work is lost. This closes Settings."));
+    me = proc(5, "wm", ACE_PROC_RUNNING, 0, 0, 1);
+    stx_kill_question(&me, 5, s, sizeof s);
+    assert(strstr(s, "this one too.") != NULL && strstr(s, "This closes Settings.") != NULL);
+    for (size_t size = 1; size < 90; size++) {   // cut cleanly, never past size
+        char small[128];
+        memset(small, 'Z', sizeof small);
+        stx_kill_question(&me, 5, small, size);
+        assert(strlen(small) < size && small[size] == 'Z');
+    }
+}
+
+static void test_empty_model(void)
+{
+    sm_model m = { .ops = &ops, .keys = NULL, .n = 0 };
+    int failed = -1;
+    assert(sm_load(&m, &failed) == 0);
+    assert(!sm_dirty(&m));
+    assert(sm_apply(&m, &failed) == 0);
+    assert(sm_restore(&m, &failed) == 0);
+    sm_revert(&m);
+    assert(failed == -1);
+}
+
 int main(void)
 {
     test_model();
@@ -408,6 +495,8 @@ int main(void)
     test_names_text();
     test_sizes();
     test_ntp_text();
+    test_processes_text();
+    test_empty_model();
     puts("test_settings: ok");
     return 0;
 }

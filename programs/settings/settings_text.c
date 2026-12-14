@@ -198,3 +198,66 @@ void stx_ntp_text(const ace_ntp_status_t *st, char *out, size_t size)
         break; }
     }
 }
+
+// ---- The Processes page ----------------------------------------------------------------------
+
+void stx_heap_text(const ace_heap_info_t *h, char *out, size_t size)
+{
+    char room[16], total[16], big[16];
+    stx_size(h->free, room, sizeof room);
+    stx_size(h->total, total, sizeof total);
+    stx_size(h->largest, big, sizeof big);
+    snprintf(out, size, "%s free of %s, largest %s", room, total, big);
+}
+
+// stx_size squeezed into 5 cells: "7.9M", "64K", "1023K", "0B".
+static void short_size(uint64_t bytes, char *out, size_t size)
+{
+    char text[12];
+    stx_size(bytes, text, sizeof text);
+    char *space = strchr(text, ' ');
+    char unit = space[1];
+    *space = '\0';
+    if (strlen(text) + 1 > 5) {   // "1023.5": drop the decimals
+        char *dot = strchr(text, '.');
+        if (dot != NULL)
+            *dot = '\0';
+    }
+    snprintf(out, size, "%s%c", text, unit);
+}
+
+#define ROW_FORMAT "%4s %-15s %5s %5s %2s %-6s"
+
+void stx_proc_header(char *out, size_t size)
+{
+    snprintf(out, size, ROW_FORMAT, "PID", "NAME", "PSRAM", "FAST", "TH", "STATE");
+}
+
+void stx_proc_row(const ace_proc_info_t *p, char *out, size_t size)
+{
+    char pid[16], psram[16], fast[16], threads[16];
+    snprintf(pid, sizeof pid, "%d", p->pid);
+    snprintf(threads, sizeof threads, "%d", p->threads);
+    short_size(p->mem_psram, psram, sizeof psram);
+    short_size(p->mem_fast, fast, sizeof fast);
+    const char *state = p->state == ACE_PROC_RUNNING ? "run"
+                        : p->state == ACE_PROC_EXITED ? "exited"
+                        : p->state == ACE_PROC_KILLED ? "killed" : "?";
+    char name[ACE_PROC_NAME_MAX + 1];
+    snprintf(name, sizeof name, "%s", p->name);
+    snprintf(out, size, ROW_FORMAT, pid, name, psram, fast, threads, state);
+}
+
+bool stx_proc_killable(const ace_proc_info_t *p)
+{
+    return p->state == ACE_PROC_RUNNING && p->pid != 1;
+}
+
+void stx_kill_question(const ace_proc_info_t *p, int self, char *out, size_t size)
+{
+    int n = snprintf(out, size, "End process %d (%s)? Its unsaved work is lost.", p->pid, p->name);
+    if (strcmp(p->name, "wm") == 0 && n >= 0 && (size_t)n < size)
+        n += snprintf(out + n, size - n, " Every window closes, this one too.");
+    if (p->pid == self && n >= 0 && (size_t)n < size)
+        snprintf(out + n, size - n, " This closes Settings.");
+}

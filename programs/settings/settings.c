@@ -21,7 +21,7 @@
 #define PAGE_H (WIN_H - 2 * MARGIN - BUTTON_H - 8)
 
 static settings_page *const pages[] = { &page_background, &page_appearance, &page_datetime,
-                                        &page_system };
+                                        &page_system, &page_processes };
 #define NPAGES ((int)(sizeof pages / sizeof pages[0]))
 
 static struct {
@@ -55,9 +55,12 @@ void settings_say(const char *text, unsigned icon)
 
 static void update_buttons(void)
 {
-    bool dirty = sm_dirty(pages[app.cur]->model);
-    ui_widget_enable(app.apply, dirty);
-    ui_widget_enable(app.revert, dirty);
+    const sm_model *m = pages[app.cur]->model;
+    bool keys = m->n > 0;   // a page with no keys (Processes) has nothing to apply
+    bool dirty = sm_dirty(m);
+    ui_widget_enable(app.apply, keys && dirty);
+    ui_widget_enable(app.revert, keys && dirty);
+    ui_widget_enable(app.restore, keys);
 }
 
 void settings_edited(void)

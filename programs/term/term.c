@@ -6,7 +6,9 @@
 //   term [-g ROWSxCOLS] [command [args...]]
 //
 // Settings, in the [term] section of system.conf: font (built-in 0-4), fg and
-// bg (card colors 0-15), scrollback (lines kept, 0-100000).
+// bg (card colors 0-15), cursor_color (0-15), cursor_shape (block, underline,
+// bar), cursor_blink (yes, no), scrollback (lines kept, 0-100000). Edit >
+// Settings... edits them for the window and saves them.
 //
 // The window closing hangs the pty up (the command gets SIGHUP, sh end of
 // file); the command ending closes the window. term exits with the command's
@@ -27,6 +29,9 @@
 #include <unistd.h>
 
 #include "ui.h"
+#include "term_settings.h"
+#include "wm_client.h"
+#include "term_settings_ui.h"
 #include "ui_term.h"
 
 extern char **environ;
@@ -39,7 +44,7 @@ extern char **environ;
 #define SELF "/sys/term"
 #define MAX_SIBLINGS 16
 
-enum { MENU_NEW = 1, MENU_CLOSE, MENU_COPY, MENU_PASTE, MENU_SELECT_ALL, MENU_CLEAR_SCROLLBACK };
+enum { MENU_NEW = 1, MENU_CLOSE, MENU_COPY, MENU_PASTE, MENU_SELECT_ALL, MENU_CLEAR_SCROLLBACK, MENU_SETTINGS };
 
 // The built-in fonts' cell sizes (ui_paint.c's table: only fonts 0-4 exist), to
 // size the window before the widget exists.
@@ -50,6 +55,7 @@ static struct {
     ui_widget *term;
     int master;
     pid_t child;
+    ts_config cfg;        // what the window shows now (the dialog edits a copy)
     bool reaped;          // the child was waited for
     int status;           // its wait status
     pid_t siblings[MAX_SIBLINGS];   // terminals started by File > New Terminal
@@ -255,6 +261,79 @@ static void new_terminal(void)
         app.siblings[free_slot] = pid;   // none free: it stays a zombie until term ends
 }
 
+// ---- Settings (Edit > Settings...) ----------------------------------------------------
+
+static bool is_maximized(void)
+{
+    wm_client_info clients[8];
+    wm_window_info wins[32];
+    int nc = 0, nw = 0;
+    if (wm_list(clients, 8, &nc, wins, 32, &nw) < 0)
+        return false;
+    for (int i = 0; i < nw && i < 32; i++)
+        if (wins[i].id == ui_window_id(app.win))
+            return wins[i].maximized;
+    return false;
+}
+
+// Show cfg in this window. A new font keeps rows x cols by asking for a new
+// window size (the widget follows in on_window_resized); a maximized window
+// keeps its size and shows other rows x cols.
+static void apply_settings(const ts_config *cfg)
+{
+    bool font_changed = cfg->font != app.cfg.font;
+    int rows, cols;
+    ui_term_size(app.term, &rows, &cols);
+    app.cfg = *cfg;
+    ui_widget_set_font(app.term, cfg->font);
+    ui_term_set_colors(app.term, cfg->fg, cfg->bg);
+    ui_term_set_cursor(app.term, cfg->cursor_color, cfg->cursor_shape, cfg->cursor_blink);
+    ui_term_set_scrollback(app.term, cfg->scrollback);
+    if (font_changed && !is_maximized()) {
+        ui_size px = ui_term_pixels(app.term, rows, cols);
+        ui_window_resize(app.win, px.w, px.h);
+    }
+}
+
+// Write each key to [term] (new terminals read them). One message for all
+// the failures: the window keeps the new settings.
+static void save_settings(const ts_config *cfg)
+{
+    char num[8][12];
+    const struct { const char *key; const char *value; } keys[] = {
+        { "font", NULL }, { "fg", NULL }, { "bg", NULL }, { "cursor_color", NULL },
+        { "cursor_shape", ts_shape_names[cfg->cursor_shape] },
+        { "cursor_blink", ts_yesno_names[cfg->cursor_blink ? 0 : 1] }, { "scrollback", NULL },
+    };
+    const int ints[] = { cfg->font, cfg->fg, cfg->bg, cfg->cursor_color, 0, 0, cfg->scrollback };
+    char err[160] = "";
+    int failed = 0;
+    for (int i = 0; i < 7; i++) {
+        const char *value = keys[i].value;
+        if (value == NULL) {
+            ts_format_int(ints[i], num[i], sizeof num[i]);
+            value = num[i];
+        }
+        if (ace_config_set("term", keys[i].key, value) < 0 && failed++ == 0)
+            snprintf(err, sizeof err, "Can't save [term] %s: %s", keys[i].key, strerror(errno));
+    }
+    if (failed > 0) {
+        fprintf(stderr, "term: %d settings not saved: %s\n", failed, err);
+        ui_message_box_run(app.win, "Terminal Settings",
+                           "The settings are used in this window, but could not be saved.\n"
+                           "Is the SD card in?", UI_MB_ERROR);
+    }
+}
+
+static void edit_settings(void)
+{
+    ts_config cfg = app.cfg;
+    if (term_settings_run(app.win, &cfg) != UI_ID_OK)
+        return;
+    apply_settings(&cfg);
+    save_settings(&cfg);
+}
+
 static void on_menu(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w;
@@ -279,6 +358,9 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case MENU_CLEAR_SCROLLBACK:
         ui_term_clear_scrollback(app.term);
         break;
+    case MENU_SETTINGS:
+        edit_settings();
+        break;
     }
 }
 
@@ -302,9 +384,16 @@ int main(int argc, char **argv)
         cmd = &argv[first];
         path = cmd[0];   // no search: the command is a path
     }
-    int font = config_int("font", 0, 4);
-    int fg = config_int("fg", 15, 15);
-    int bg = config_int("bg", 0, 15);
+    app.cfg = (ts_config){
+        .font = config_int("font", 0, 4),
+        .fg = config_int("fg", 15, 15),
+        .bg = config_int("bg", 0, 15),
+        .cursor_color = config_int("cursor_color", 6, 15),
+        .cursor_shape = config_word("cursor_shape", ts_shape_names, 0),
+        .cursor_blink = config_word("cursor_blink", ts_yesno_names, 0) == 0,
+        .scrollback = config_int("scrollback", 1000, TS_SCROLLBACK_MAX),
+    };
+    int font = app.cfg.font;
 
     if (ui_init() != 0) {
         fprintf(stderr, "term: can't reach the window manager: %s\n", strerror(errno));
@@ -319,12 +408,9 @@ int main(int argc, char **argv)
         return 1;
     }
     ui_widget_set_font(app.term, font);
-    ui_term_set_colors(app.term, fg, bg);
-    static const char *const shapes[] = { "block", "underline", "bar", NULL };
-    static const char *const yesno[] = { "yes", "no", NULL };
-    ui_term_set_cursor(app.term, config_int("cursor_color", 6, 15), config_word("cursor_shape", shapes, 0),
-                       config_word("cursor_blink", yesno, 0) == 0);
-    ui_term_set_scrollback(app.term, config_int("scrollback", 1000, 100000));
+    ui_term_set_colors(app.term, app.cfg.fg, app.cfg.bg);
+    ui_term_set_cursor(app.term, app.cfg.cursor_color, app.cfg.cursor_shape, app.cfg.cursor_blink);
+    ui_term_set_scrollback(app.term, app.cfg.scrollback);
     ui_size px = ui_term_pixels(app.term, rows, cols);
     ui_widget_move(app.term, 0, 0, px.w, px.h);
 
@@ -338,6 +424,8 @@ int main(int argc, char **argv)
         { 1, 0, MENU_SELECT_ALL, 0, 0, "Select All" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
         { 1, 0, MENU_CLEAR_SCROLLBACK, 0, 0, "Clear Scrollback" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, 0, MENU_SETTINGS, 0, 0, "Settings..." },
     };
     ui_window_set_menu(app.win, menu, sizeof menu / sizeof menu[0]);
     ui_on(app.win, UI_MENU, on_menu, NULL);

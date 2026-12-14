@@ -219,6 +219,9 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -I ../programs/ping -o $(HOST_BUILD)/test_ping \
 	    ../programs/ping/test/test_ping.c ../programs/ping/ping_icmp.c
 	$(HOST_BUILD)/test_ping
+	cc $(HOST_CFLAGS) -I ../programs/term -o $(HOST_BUILD)/test_term_settings \
+	    ../programs/term/test/test_term_settings.c ../programs/term/term_settings.c
+	$(HOST_BUILD)/test_term_settings
 	cc $(HOST_CFLAGS) -I ../programs/nc -o $(HOST_BUILD)/test_nc_args \
 	    ../programs/nc/test/test_nc_args.c ../programs/nc/nc_args.c
 	$(HOST_BUILD)/test_nc_args

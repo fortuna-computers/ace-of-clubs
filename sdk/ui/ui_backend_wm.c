@@ -55,6 +55,11 @@ int uib_window_title(int win, const char *title)
     return wm_window_title(win, title);
 }
 
+int uib_window_configure(int win, int x, int y, int w, int h)
+{
+    return wm_window_configure(win, x, y, w, h);
+}
+
 int uib_menu_set(int win, const wm_menu_item *items, size_t n)
 {
     return wm_menu_set((uint16_t)win, items, n);

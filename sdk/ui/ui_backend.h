@@ -26,6 +26,8 @@ int uib_popup_create(int x, int y, int w, int h, uint8_t background);
 int uib_screen(int *w, int *h);
 int uib_window_destroy(int win);
 int uib_window_title(int win, const char *title);
+// Ask the WM to move or resize the client part (a GEOMETRY follows).
+int uib_window_configure(int win, int x, int y, int w, int h);
 int uib_menu_set(int win, const wm_menu_item *items, size_t n);
 // A popup (context) menu at x, y in the window's client coordinates.
 int uib_menu_popup(int win, int x, int y, const wm_menu_item *items, size_t n);

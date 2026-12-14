@@ -625,6 +625,14 @@ static void test_window_events(void)
     fake_push(&(wm_event){ .type = WM_EV_GEOMETRY, .window = 1, .geometry = { 9, 9, 150, 80 } });
     assert(ui_dispatch() == 0 && resized_w == 0);
 
+    // ui_window_resize: CONFIGURE with the last GEOMETRY's corner; the size
+    // counts only when the GEOMETRY comes.
+    fake_clear();
+    assert(ui_window_resize(w1, 200, 90) == 0 && fake_count("configure 1 9,9 200x90") == 1);
+    assert(resized_w == 0);
+    fake_push(&(wm_event){ .type = WM_EV_GEOMETRY, .window = 1, .geometry = { 9, 9, 200, 90 } });
+    assert(ui_dispatch() == 0 && resized_w == 200 && resized_h == 90);
+
     // Menu: the item's id.
     fake_push(&(wm_event){ .type = WM_EV_MENU, .window = 1, .menu = { 1, 5 } });
     assert(ui_dispatch() == 0 && menu_id == 5);
@@ -632,7 +640,7 @@ static void test_window_events(void)
     // Lost: UI_LOST, then everything repainted.
     fake_clear();
     fake_wm(WM_EV_LOST, 0);
-    assert(ui_dispatch() == 0 && losts == 1 && fake_count("clip 0,0 150x80") == 1);
+    assert(ui_dispatch() == 0 && losts == 1 && fake_count("clip 0,0 200x90") == 1);
 
     // Events for a window that's gone are ignored.
     fake_expose(2, 0, 0, 10, 10);
@@ -809,6 +817,8 @@ static void test_errors(void)
     assert(ui_widget_focus(a) == -1 && errno == EINVAL);   // not focusable
     assert(err_has("ui: ui_widget_focus:"));
     assert(ui_window_set_title(a, "t") == -1 && err_has("ui: ui_window_set_title: not a window"));
+    assert(ui_window_resize(a, 10, 10) == -1 && errno == EINVAL && err_has("ui: ui_window_resize: not a window"));
+    assert(ui_window_resize(win, 0, 10) == -1 && errno == EINVAL && err_has("ui: ui_window_resize: size 0x10"));
     assert(ui_widget_set_flags(a, 0x80) == -1 && errno == EINVAL);
     assert(ui_init() == -1 && errno == EISCONN);
     finish();

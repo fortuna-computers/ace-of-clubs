@@ -64,7 +64,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode: c1 engine core (`code-vi-core.md`), c2 `.`, text objects, `f t %` (`code-vi-extras.md`), c3 widget glue (`code-vi-widget.md`), c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c1: L, c2: M, c3: M, c4: M | c1: Opus, c2: Sonnet, c3: Sonnet, c4: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.19d Code editor: folding by syntax, functions and comments (`code-fold.md`). | ✅ | M | Sonnet |
 | 9.3 GUI terminal (`term` program and widget). | ✅ |  | — |
-| &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (done); c3 settings dialog (`term-settings.md`, after c2 and 9.2.20). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M | c1: Sonnet, c2: Sonnet, c3: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (done); c3 settings dialog (done). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M | c1: Sonnet, c2: Sonnet, c3: Sonnet |
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4b Calendar from the clock icon (`wm-calendar.md`). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4c Calculator, Standard and Programmer: a engine (`calc-engine.md`), b UI (`calc-ui.md`). | ✅ | a: M, b: M | a: Sonnet, b: Sonnet |

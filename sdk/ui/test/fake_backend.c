@@ -246,6 +246,12 @@ int uib_window_title(int win, const char *title)
     return 0;
 }
 
+int uib_window_configure(int win, int x, int y, int w, int h)
+{
+    logf_("configure %d %d,%d %dx%d", win, x, y, w, h);
+    return 0;
+}
+
 int uib_menu_set(int win, const wm_menu_item *items, size_t n)
 {
     (void)items;

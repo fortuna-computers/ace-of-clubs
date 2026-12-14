@@ -145,6 +145,18 @@ int ui_window_set_title(ui_window *win, const char *title)
     return 0;
 }
 
+int ui_window_resize(ui_window *win, int w, int h)
+{
+    if (!window_ok(win, "ui_window_resize"))
+        return -1;
+    if (w < 1 || h < 1)
+        return ui__fail("ui_window_resize", EINVAL, "size %dx%d: both must be at least 1", w, h);
+    if (uib_window_configure(win->win->id, win->win->gx, win->win->gy, w, h) < 0)
+        return ui__fail("ui_window_resize", errno, "window %d: %s", win->win->id,
+                        strerror(errno));
+    return 0;
+}
+
 int ui_window_set_menu(ui_window *win, const wm_menu_item *items, size_t n)
 {
     if (!window_ok(win, "ui_window_set_menu"))

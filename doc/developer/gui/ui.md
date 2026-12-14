@@ -104,6 +104,7 @@ milliseconds, and then every `ms` if `repeat`. Both return an id, or -1.
 #define UI_RESIZABLE 0x01
 ui_window *ui_window_new(const char *title, int w, int h, unsigned flags);
 int ui_window_set_title(ui_window *win, const char *title);
+int ui_window_resize(ui_window *win, int w, int h);
 int ui_window_set_menu(ui_window *win, const wm_menu_item *items, size_t n);
 int ui_window_id(ui_window *win);
 int ui_window_set_default(ui_window *win, ui_widget *w);
@@ -114,6 +115,9 @@ ui_widget *ui_window_focused(ui_window *win);
 
 `ui_window_new` makes a window whose client part is `w` x `h`, placed by the
 window manager. Without `UI_RESIZABLE` it is fixed (no resizing, no maximize).
+`ui_window_resize` asks the window manager for a new client size `w` x `h`, keeping the
+top-left corner; the window manager decides, and the new size counts when `UI_RESIZED`
+arrives. It returns 0, or -1 and `errno` (`EINVAL`: not a window, `w` or `h` below 1).
 `ui_window_set_menu` puts menus in the window manager's menu bar (see
 [`wm_menu_set`](wm-client.md#menus)); picks come as `UI_MENU`. `ui_window_id` is
 the window manager's id, for direct `wm_client.h` calls.

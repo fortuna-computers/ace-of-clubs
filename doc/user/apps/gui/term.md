@@ -24,6 +24,16 @@ From the Start menu, choose **Terminal**. **File > New Terminal** opens another
 one. Select text with the mouse; **Edit > Copy** and **Paste** use the
 clipboard. **Edit > Clear Scrollback** forgets what scrolled off.
 
+**Edit > Settings...** opens a dialog for the terminal's look: a **scheme** (White on
+black, Black on white, Green phosphor, Amber, or Custom when the colors match none), the
+**font** (Change... opens the font dialog), the **foreground**, **background** and
+**cursor** colors, the cursor shape (block, underline, bar), whether it blinks and the
+scrollback size (0 to 100000 lines). OK applies it to this window at once (a new font
+keeps the rows and columns by resizing the window, unless it is maximized) and saves it in
+`[term]` for terminals opened afterwards; other open terminals keep theirs. Cancel changes
+nothing. If the SD card is not in, the window still uses the new settings and a message
+says they could not be saved.
+
 Settings are in the `[term]` section: `font` (0-4), `fg` and `bg` (colors 0-15),
 `scrollback` (lines kept, up to 100000), `cursor_color` (0-15, default 6),
 `cursor_shape` (`block`, `underline` or `bar`) and `cursor_blink` (`yes` or `no`). A bad

@@ -96,6 +96,10 @@ int ui_timer_cancel(int id);
 // A new window, its client part w x h, placed by the WM.
 ui_window *ui_window_new(const char *title, int w, int h, unsigned flags);
 int ui_window_set_title(ui_window *win, const char *title);
+// Ask the WM for a new client size w x h, the top-left corner kept (the
+// library's last GEOMETRY position). The WM decides: the size counts when
+// UI_RESIZED comes. 0, or -1 and errno (EINVAL: not a window, w or h < 1).
+int ui_window_resize(ui_window *win, int w, int h);
 // Menus in the WM's menu bar (wm_menu_item in wm_proto.h); picks come as
 // UI_MENU. n 0 removes them.
 int ui_window_set_menu(ui_window *win, const wm_menu_item *items, size_t n);

@@ -7,6 +7,7 @@ See also the [`beep`](../../user/apps/shell/beep.md) command.
 ## Functions
 
 - [`ace_beep`](#ace_beep)
+- [`ace_audio_volume`](#ace_audio_volume), [`ace_audio_set_volume`](#ace_audio_set_volume)
 - [`ace_synth_play`](#ace_synth_play), [`ace_synth_set`](#ace_synth_set), [`ace_synth_release`](#ace_synth_release)
 - [`ace_pcm_open`](#ace_pcm_open)
 
@@ -29,6 +30,42 @@ Plays the system beep and returns at once: an 880 Hz tone of 100 ms with short f
 ### Notes
 
 Lua has no binding for this function yet.
+
+## ace_audio_volume
+
+### Synopsis
+
+```c fragment
+int ace_audio_volume(void);
+```
+
+### Description
+
+Returns the master volume, 0 (quiet) to 100 (full).
+
+### Return value
+
+The volume, or -1 with `ENODEV` (there is no audio).
+
+## ace_audio_set_volume
+
+### Synopsis
+
+```c fragment
+int ace_audio_set_volume(int v);
+```
+
+### Description
+
+Sets the master volume, 0 to 100. It applies at once to every sound and is saved on the SD card (`/sd/var/volume`) about a second after the last change, so a slider can call it on every step. A reboot within that second loses the change. Nothing tells other programs about the change: they see it when they read it again.
+
+### Return value
+
+0, or -1 with `EINVAL` (out of range) or `ENODEV` (there is no audio).
+
+### Notes
+
+Lua has no binding for these functions yet.
 
 ## Synthesizer
 

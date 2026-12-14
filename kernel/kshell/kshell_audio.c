@@ -21,9 +21,9 @@ static void show_state(void)
                  (unsigned)s.timeouts, i2s_out_speaker_on() ? "on" : "off");
     audio_stats_t m;
     audio_stats(&m);
-    kshell_print("mixer %s, volume %d, blocks %llu, limited %llu, beeps %u\n",
+    kshell_print("mixer %s, volume %d, blocks %llu, limited %llu, beeps %u, saves %u, save failures %u\n",
                  m.running ? "running" : "idle", m.volume, (unsigned long long)m.blocks,
-                 (unsigned long long)m.limited, (unsigned)m.beeps);
+                 (unsigned long long)m.limited, (unsigned)m.beeps, (unsigned)m.saves, (unsigned)m.save_errors);
     kshell_print("synth %d of 16 channels busy\n", synth_busy());
     kshell_print("pcm %d/%d, underruns %u\n", m.pcm_open, AUDIO_PCM_STREAMS, (unsigned)m.pcm_underruns);
 }
@@ -131,7 +131,7 @@ void kshell_cmd_audio(int argc, char **argv)
         esp_err_t err = audio_set_volume((int)v);
         kshell_print("volume %d\n", audio_get_volume());
         if (err != ESP_OK)
-            kshell_print("not saved: %s\n", esp_err_to_name(err));
+            kshell_print("volume: %s\n", esp_err_to_name(err));
     } else {
         kshell_print("usage: audio [tone HZ MS | speaker on|off | mixtest | synthtest | pcmtest | beep | volume [N]]   (HZ 20..20000, MS 1..10000, N 0..100)\n");
     }

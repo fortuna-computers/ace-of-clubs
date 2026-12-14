@@ -19,3 +19,32 @@ $ /sys/tests/pcmtest
 $ /sys/tests/pcmtest x
 usage: pcmtest [tone]
 ? 2
+
+# Master volume (task 11.3d). The last two checks wait for the deferred save.
+
+$ volume 30
+$ volume
+30
+$ volume +5
+$ volume
+35
+$ volume -50
+$ volume
+0
+$ volume +200
+$ volume
+100
+$ volume 101
+volume: Invalid argument
+? 1
+$ volume x
+usage: volume [N|+N|-N]
+? 2
+$ volume 1 2
+usage: volume [N|+N|-N]
+? 2
+$ volume 40
+$ sleep 2
+$ cat /sd/var/volume
+40
+$ volume 50

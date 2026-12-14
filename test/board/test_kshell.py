@@ -301,11 +301,38 @@ def test_audio_mixer(b):
         assert mode == "idle", mode
         assert 165 <= after - before <= 190, (before, after)
         out = "\n".join(k(b, "audio volume 30"))
-        assert "volume 30" in out, out   # "not saved" is fine without an SD card
+        assert "volume 30" in out, out
         _, v, _ = state()
         assert v == 30, v
         out = "\n".join(k(b, "audio volume %d" % volume))
         assert "volume %d" % volume in out, out
+    finally:
+        leave(b)
+
+
+def test_audio_volume_save(b):
+    def state():
+        out = "\n".join(k(b, "audio"))
+        m = re.search(r"volume (\d+), blocks \d+, limited \d+, beeps \d+, saves (\d+), save failures (\d+)", out)
+        assert m, out
+        return int(m.group(1)), int(m.group(2)), int(m.group(3))
+    enter(b)
+    try:
+        start, saves, errors = state()
+        final = 41 if start == 40 else 40   # must differ from what is saved
+        for v in list(range(31, 40)) + [final]:
+            out = "\n".join(k(b, "audio volume %d" % v))
+            assert "volume %d" % v in out, out
+    finally:
+        leave(b)
+    time.sleep(2)
+    enter(b)
+    try:
+        v, now, now_errors = state()
+        assert v == final, v
+        assert now == saves + 1, (saves, now)
+        assert now_errors == errors, (errors, now_errors)
+        k(b, "audio volume 50")
     finally:
         leave(b)
 

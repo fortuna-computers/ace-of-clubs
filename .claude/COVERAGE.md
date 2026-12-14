@@ -482,3 +482,5 @@ Neither by the battery nor by hand yet.
 - Eject refused with files open, from kshell; non-ASCII file names (kshell; sh's completion); `date` set from kshell.
 - sh editor: `VMIN`=0 reads, wide (wrapped) lines redraw wrongly.
 - `mv` to another writable volume; big directories; `xargs -P`; a resize while `vi` runs.
+
+- Master volume (11.3d): `volume` in `audio.t` (set, +N/-N clamping, errors, the file after 2 s) and `test_audio_volume_save` (ten sets, one write). Hand check: `volume 10` then `volume 100` while `pcmtest tone` or a synth note plays changes the loudness without a click; the volume survives a reboot (wait 2 s first).

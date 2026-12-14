@@ -8,6 +8,14 @@
 // ENODEV: there is no audio (the mixer did not start at boot).
 int ace_beep(void);
 
+// The master volume, 0-100. ENODEV: there is no audio.
+int ace_audio_volume(void);
+
+// Sets the master volume, 0-100 (quiet to full). It applies at once and is
+// saved on the SD card about a second after the last change. EINVAL: out of
+// range. ENODEV: there is no audio.
+int ace_audio_set_volume(int v);
+
 // --- Synthesizer: 16 channels mixed by the kernel. Each note has a waveform
 // and an ADSR envelope; the kernel owns the notes, so ending the program
 // releases them.

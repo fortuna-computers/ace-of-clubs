@@ -21,6 +21,30 @@ int proc_ace_beep(void)
     return 0;
 }
 
+int proc_ace_audio_volume(void)
+{
+    int v = audio_get_volume();
+    if (v < 0) {
+        errno = ENODEV;
+        return -1;
+    }
+    return v;
+}
+
+int proc_ace_audio_set_volume(int v)
+{
+    esp_err_t err = audio_set_volume(v);
+    if (err == ESP_ERR_INVALID_ARG) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (err != ESP_OK) {   // ESP_ERR_INVALID_STATE: the mixer did not start
+        errno = ENODEV;
+        return -1;
+    }
+    return 0;
+}
+
 _Static_assert(sizeof(ace_adsr_t) == sizeof(synth_adsr_t) &&
                offsetof(ace_adsr_t, sustain) == offsetof(synth_adsr_t, sustain) &&
                offsetof(ace_adsr_t, release_ms) == offsetof(synth_adsr_t, release_ms),

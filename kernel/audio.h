@@ -50,13 +50,13 @@ void audio_wake(void);
 // audio_init() did not succeed.
 esp_err_t audio_beep(void);
 
-// Set the master volume, 0..AUDIO_VOLUME_MAX; it applies at once (ramped over
-// a block, no click) and is saved when it changed. ESP_ERR_INVALID_ARG out of
-// range. When saving fails (no SD card) the volume still applies and the
-// error is returned, so a caller can say "not saved".
+// Sets the master volume (0..AUDIO_VOLUME_MAX); applies from the next block
+// (ramped, no click) and is saved to AUDIO_VOLUME_FILE about 1 s after the last
+// change. ESP_ERR_INVALID_ARG: out of range. ESP_ERR_INVALID_STATE:
+// audio_init did not succeed.
 esp_err_t audio_set_volume(int v);
 
-// The master volume now.
+// The master volume, or -1 when audio_init did not succeed.
 int audio_get_volume(void);
 
 // Counters, as audio_stats() reports them.
@@ -66,6 +66,7 @@ typedef struct {
     uint64_t limited;    // blocks where the limiter lowered the gain
     uint32_t timeouts;   // writes to the I2S driver that timed out
     int      volume;
+    uint32_t saves, save_errors;   // volume file writes
     uint32_t beeps;      // audio_beep calls that played
     int      pcm_open;   // PCM streams open or draining
     uint32_t pcm_underruns;   // PCM frames played as silence because a stream ran dry

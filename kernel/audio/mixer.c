@@ -15,12 +15,12 @@
 #include "freertos/task.h"
 #include "mix.h"
 #include "pcm.h"
+#include "volume.h"
 
 #define TAG "audio"
 #define TASK_PRIORITY 10
 #define TASK_CORE     1
 #define TASK_STACK    4096
-#define VAR_DIR       "/sd/var"
 
 static struct {
     const char    *names[AUDIO_MAX_SOURCES];
@@ -94,47 +94,6 @@ static void mixer_task(void *arg)
     }
 }
 
-// The saved volume, or the default (a missing file silently, a bad one logged).
-static int read_saved_volume(void)
-{
-    FILE *f = fopen(AUDIO_VOLUME_FILE, "r");
-    if (f == NULL)
-        return AUDIO_VOLUME_DEFAULT;
-    char line[16] = "";
-    if (fgets(line, sizeof line, f) == NULL)
-        line[0] = '\0';
-    fclose(f);
-    int v = mix_parse_volume(line);
-    if (v < 0) {
-        ESP_LOGW(TAG, "%s: not a volume, using %d", AUDIO_VOLUME_FILE, AUDIO_VOLUME_DEFAULT);
-        return AUDIO_VOLUME_DEFAULT;
-    }
-    return v;
-}
-
-static esp_err_t save_volume(int v)
-{
-    if (mkdir(VAR_DIR, 0777) != 0 && errno != EEXIST) {
-        ESP_LOGW(TAG, "%s: %s", VAR_DIR, strerror(errno));
-        return ESP_FAIL;
-    }
-    int fd = open(AUDIO_VOLUME_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (fd < 0) {
-        ESP_LOGW(TAG, "%s: %s", AUDIO_VOLUME_FILE, strerror(errno));
-        return ESP_FAIL;
-    }
-    char text[8];
-    int len = snprintf(text, sizeof text, "%d\n", v);
-    bool ok = write(fd, text, (size_t)len) == len;
-    if (!ok)
-        ESP_LOGW(TAG, "%s: write failed: %s", AUDIO_VOLUME_FILE, strerror(errno));
-    if (close(fd) != 0) {
-        ESP_LOGW(TAG, "%s: close failed: %s", AUDIO_VOLUME_FILE, strerror(errno));
-        ok = false;
-    }
-    return ok ? ESP_OK : ESP_FAIL;
-}
-
 esp_err_t audio_init(void)
 {
     if (a.started) {
@@ -165,7 +124,7 @@ esp_err_t audio_init(void)
         a.count -= 3;
         return err;
     }
-    a.volume = read_saved_volume();
+    a.volume = volume_load();
     a.started = true;
     if (xTaskCreatePinnedToCore(mixer_task, "audio_mix", TASK_STACK, NULL, TASK_PRIORITY,
                                 &a.task, TASK_CORE) != pdPASS) {
@@ -174,6 +133,8 @@ esp_err_t audio_init(void)
         ESP_LOGE(TAG, "cannot start the mixer task");
         return ESP_ERR_NO_MEM;
     }
+    if (volume_start_saver(a.volume, audio_get_volume) != ESP_OK)
+        ESP_LOGW(TAG, "volume changes will not be saved");
     ESP_LOGI(TAG, "mixer: %u sources, volume %d, core %d, priority %d",
              (unsigned)a.count, a.volume, TASK_CORE, TASK_PRIORITY);
     synth_init();
@@ -198,19 +159,20 @@ void audio_wake(void)
 
 esp_err_t audio_set_volume(int v)
 {
+    if (!a.started)
+        return ESP_ERR_INVALID_STATE;
     if (v < 0 || v > AUDIO_VOLUME_MAX) {
         ESP_LOGW(TAG, "volume %d is out of range 0..%d", v, AUDIO_VOLUME_MAX);
         return ESP_ERR_INVALID_ARG;
     }
-    if (v == a.volume)
-        return ESP_OK;
     a.volume = v;
-    return save_volume(v);
+    volume_changed();
+    return ESP_OK;
 }
 
 int audio_get_volume(void)
 {
-    return a.volume;
+    return a.started ? a.volume : -1;
 }
 
 void audio_stats(audio_stats_t *out_stats)
@@ -222,6 +184,8 @@ void audio_stats(audio_stats_t *out_stats)
     portEXIT_CRITICAL(&lock);
     out_stats->volume = a.volume;
     out_stats->beeps = beep_count();
+    out_stats->saves = volume_saves();
+    out_stats->save_errors = volume_save_errors();
     out_stats->pcm_open = pcm_open_count();
     out_stats->pcm_underruns = pcm_underrun_count();
 }

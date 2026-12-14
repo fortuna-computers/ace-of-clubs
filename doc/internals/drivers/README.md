@@ -9,3 +9,4 @@ The drivers, one page per driver header. Each driver has a public header in
 - [gpu.h](drv-gpu.md): the link to the graphics card (SPI2)
 - [ds1307.h](drv-ds1307.md): the real-time clock
 - [i2c.h](drv-i2c.md): the I2C bus
+- [temp.h](drv-temp.md): the die temperature sensor

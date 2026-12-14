@@ -51,6 +51,10 @@ DAT1/DAT2 are unused in SPI mode and not wired (the breakout pulls them up); 4-b
 - The chip runs on 5 V; its SDA/SCL pull-ups must go to 3.3 V. The ESP32's internal pull-ups are on too, only to keep the lines high with no module.
 - Checked on the board.
 
+## Temperature sensor driver (`kernel/drivers/temp/`)
+
+- `temp.c`: `temp_read()` (`kernel/drivers/temp.h`) over ESP-IDF's `temperature_sensor` (-10..80 C), installed and enabled on the first read under a mutex, then kept on. Behind `ace_temperature` (`proc_ace.c`, task 9.18a).
+
 ## I2C bus driver (`kernel/drivers/i2c/`)
 
 Task 10.1 (DECISIONS 2026-12-06, "I2C bus").

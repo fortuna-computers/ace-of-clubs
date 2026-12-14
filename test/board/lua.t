@@ -26,6 +26,10 @@ $ lua -e 'local t = {} for i = 1, 50000 do t[i] = tostring(i) end print(#t, coll
 50000	true
 $ lua -e 'local ace = require("ace") local m = ace.mem_info() print(m.psram.total > m.psram.free, m.internal.largest <= m.internal.free)'
 true	true
+$ lua -e 'local ace = require("ace") local c = ace.cpu_times() print(#c.busy, #c.total, c.busy[1] <= c.total[1], c.busy[2] <= c.total[2])'
+2	2	true	true
+$ lua -e 'local t = require("ace").temperature() print(math.type(t), t > 10 and t < 90)'
+float	true
 $ lua -e 'print(os.time() > 1700000000, type(os.clock()), os.getenv("HOME"))'
 true	number	/sd/home
 $ lua -e 'print(os.date("%Y") >= "2025")'

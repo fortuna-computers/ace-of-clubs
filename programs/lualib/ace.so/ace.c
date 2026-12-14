@@ -16,6 +16,7 @@
 #include <ace/path.h>
 #include <ace/proc.h>
 #include <ace/sd.h>
+#include <ace/sys.h>
 #include <ace/tty.h>
 #include <ace/wifi.h>
 
@@ -106,6 +107,35 @@ static int l_mem_info(lua_State *L)
     lua_createtable(L, 0, 2);
     push_heap(L, "internal", &m.internal);
     push_heap(L, "psram", &m.psram);
+    return 1;
+}
+
+// cpu_times(): { busy = {c0, c1}, total = {c0, c1} } in microseconds since
+// boot. temperature(): degrees Celsius (41.5).
+static int l_cpu_times(lua_State *L)
+{
+    ace_cpu_times_t t;
+    if (ace_cpu_times(&t) == -1)
+        return fail(L, "cpu_times");
+    lua_createtable(L, 0, 2);
+    for (int field = 0; field < 2; field++) {
+        const uint64_t *v = field == 0 ? t.busy_us : t.total_us;
+        lua_createtable(L, ACE_CPU_CORES, 0);
+        for (int c = 0; c < ACE_CPU_CORES; c++) {
+            lua_pushinteger(L, (lua_Integer)v[c]);
+            lua_rawseti(L, -2, c + 1);
+        }
+        lua_setfield(L, -2, field == 0 ? "busy" : "total");
+    }
+    return 1;
+}
+
+static int l_temperature(lua_State *L)
+{
+    int tenths;
+    if (ace_temperature(&tenths) == -1)
+        return fail(L, "temperature");
+    lua_pushnumber(L, tenths / 10.0);
     return 1;
 }
 
@@ -450,6 +480,8 @@ int luaopen_ace(lua_State *L)
     static const luaL_Reg functions[] = {
         { "ps", l_ps },
         { "mem_info", l_mem_info },
+        { "cpu_times", l_cpu_times },
+        { "temperature", l_temperature },
         { "kshell", l_kshell },
         { "reboot", l_reboot },
         { "halt", l_halt },

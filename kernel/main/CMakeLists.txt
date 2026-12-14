@@ -16,6 +16,7 @@
 #   esp_driver_i2s                 audio DAC
 #   esp_driver_i2c                 I2C bus: real-time clock, programs
 #   esp_driver_gpio                chip selects, interrupts
+#   esp_driver_tsens               die temperature (drivers/temp)
 #   esp_driver_uart                serial terminal / kshell
 #   esp_driver_usb_serial_jtag     debug input on the USB port (TTY_USB_INPUT)
 #   esp_wifi, esp_netif, lwip,
@@ -33,6 +34,7 @@ idf_component_register(SRC_DIRS "."
                                 "../drivers/gpu"
                                 "../drivers/i2c"
                                 "../drivers/sd"
+                                "../drivers/temp"
                                 "../drivers/tty"
                                 "../file"
                                 "../fs"
@@ -51,7 +53,7 @@ idf_component_register(SRC_DIRS "."
                        PRIV_REQUIRES freertos esp_psram esp_common
                                      vfs fatfs sdmmc esp_driver_sdspi
                                      esp_driver_spi esp_driver_i2s
-                                     esp_driver_i2c esp_driver_gpio
+                                     esp_driver_i2c esp_driver_gpio esp_driver_tsens
                                      esp_driver_uart esp_driver_usb_serial_jtag
                                      esp_wifi esp_netif lwip esp_event
                                      nvs_flash hal soc log

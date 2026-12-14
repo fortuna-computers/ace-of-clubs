@@ -73,7 +73,7 @@ def build_lua_checker(build):
         "for(int i=1;i<c;i++) if(luaL_loadfile(L,v[i])!=LUA_OK){\n"
         'fprintf(stderr,"%s\\n",lua_tostring(L,-1));bad=1;lua_pop(L,1);}\n'
         "return bad;}\n")
-    lua = os.path.join(ROOT, "programs", "lua")
+    lua = os.path.join(ROOT, "programs", "sh", "lua")
     srcs = [os.path.join(lua, f) for f in sorted(os.listdir(lua))
             if f.endswith(".c") and f not in ("lua.c", "luac.c")]
     r = subprocess.run(["gcc", "-O0", "-w", "-I", lua, drv, *srcs, "-o", exe, "-lm"],

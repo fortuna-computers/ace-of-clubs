@@ -20,6 +20,7 @@ prototype and its Lua prototype.
 
 ## Processes and the system
 
+- `ace.cpu_times()`, `ace.temperature()`: CPU busy and total time per core (µs), and the chip temperature (°C). See [`ace_cpu_times`](../ace/ace-sys.md#ace_cpu_times).
 - `ace.mem_info()`: the heaps (`internal`, `psram`; `total`, `free`, `largest`, `min_free`). See [`ace_mem_info`](../ace/ace-mem.md).
 - `ace.ps()`: the processes. See [`ace_proc_list`](../ace/ace-proc.md#ace_proc_list).
 - `ace.kshell()`: enter kshell. See [`ace_kshell`](../ace/ace.md#ace_kshell).

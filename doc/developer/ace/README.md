@@ -16,6 +16,7 @@ prototype ([Lua modules](../lua/README.md)).
 - [ace/path.h](ace-path.md): path resolution
 - [ace/proc.h](ace-proc.md): the process list, reboot and halt
 - [ace/sd.h](ace-sd.md): raw SD card sectors
+- [ace/sys.h](ace-sys.md): CPU load and temperature
 - [ace/tls.h](ace-tls.md): TLS on a socket
 - [ace/tty.h](ace-tty.md): terminals
 - [ace/utf8.h](ace-utf8.md): UTF-8 decoding

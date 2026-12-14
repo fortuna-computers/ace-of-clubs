@@ -6,13 +6,18 @@
 // <ace/utf8.h> and <ace/path.h> need no wrapper: symbols.txt points their
 // names straight at lib/, and the checks below keep the types in step.
 #include <errno.h>
+#include <stdint.h>
 #include <stddef.h>
 #include <string.h>
 
 #include "config.h"
 #include "drivers/sd.h"
+#include "drivers/temp.h"
 #include "drivers/tty.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "file.h"
 #include "fs.h"
 #include "gfx.h"
@@ -29,6 +34,7 @@
 #include <ace/path.h>
 #include <ace/proc.h>
 #include <ace/sd.h>
+#include <ace/sys.h>
 #include <ace/tty.h>
 #include <ace/utf8.h>
 
@@ -137,6 +143,38 @@ int proc_ace_mem_info(ace_mem_info_t *out)
     }
     copy_heap(&out->internal, MEM_FAST);
     copy_heap(&out->psram, MEM_PSRAM);
+    return 0;
+}
+
+// <ace/sys.h>
+
+int proc_ace_cpu_times(ace_cpu_times_t *out)
+{
+    if (out == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
+    // The idle task's run time is the time the core did nothing; both
+    // counters are microseconds from esp_timer (sdkconfig.defaults).
+    uint64_t total = (uint64_t)esp_timer_get_time();
+    for (int core = 0; core < ACE_CPU_CORES; core++) {
+        uint64_t idle = ulTaskGetIdleRunTimeCounterForCore(core);
+        out->total_us[core] = total;
+        out->busy_us[core] = idle >= total ? 0 : total - idle;
+    }
+    return 0;
+}
+
+int proc_ace_temperature(int *tenths_c)
+{
+    if (tenths_c == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
+    if (temp_read(tenths_c) != ESP_OK) {
+        errno = EIO;
+        return -1;
+    }
     return 0;
 }
 

@@ -13,12 +13,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <ace.h>
 #include <ace/fs.h>
 #include <ace/gpu.h>
 #include <ace/mem.h>
+#include <ace/sys.h>
 #include <ace/path.h>
 #include <ace/proc.h>
 #include <ace/sd.h>
@@ -211,6 +213,35 @@ static void check_moves(const char *what, void *(*take)(size_t), size_t size, bo
     CHECK(after + 4096 >= before);   // other tasks allocate meanwhile
 }
 
+static void test_sys(void)
+{
+    errno = 0;
+    CHECK(ace_cpu_times(NULL) == -1 && errno == EFAULT);
+    errno = 0;
+    CHECK(ace_temperature(NULL) == -1 && errno == EFAULT);
+
+    ace_cpu_times_t a, b;
+    CHECK(ace_cpu_times(&a) == 0);
+    clock_t start = clock();   // busy loop for ~100 ms of CPU time
+    while (clock() - start < CLOCKS_PER_SEC / 10)
+        ;
+    CHECK(ace_cpu_times(&b) == 0);
+    bool grew = false;
+    for (int c = 0; c < ACE_CPU_CORES; c++) {
+        CHECK(b.total_us[c] > a.total_us[c]);
+        CHECK(a.busy_us[c] <= a.total_us[c] && b.busy_us[c] <= b.total_us[c]);
+        CHECK(b.busy_us[c] >= a.busy_us[c]);
+        grew = grew || b.busy_us[c] > a.busy_us[c];
+    }
+    CHECK(grew);
+
+    int t1 = 0, t2 = 0;
+    CHECK(ace_temperature(&t1) == 0);
+    CHECK(t1 > 100 && t1 < 900);
+    CHECK(ace_temperature(&t2) == 0);
+    CHECK(t2 > 100 && t2 < 900);
+}
+
 static void test_mem(void)
 {
     errno = 0;
@@ -229,6 +260,7 @@ int main(int argc, char **argv)
 {
     test_kill();
     test_mem();
+    test_sys();
     test_tty();
     test_card();
     test_utf8_path();

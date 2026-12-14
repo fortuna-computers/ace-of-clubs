@@ -239,6 +239,9 @@ ace_kshell         kshell_enter
 ace_proc_list         proc_ace_proc_list
 ace_mem_info          proc_ace_mem_info
 ace_tty_is_shown      proc_ace_tty_is_shown
+# <ace/sys.h>
+ace_cpu_times         proc_ace_cpu_times
+ace_temperature       proc_ace_temperature
 # <ace/fs.h>: machine-wide; eject and format close other programs' files
 ace_fs_mounts         proc_ace_fs_mounts
 ace_fs_mount          proc_ace_fs_mount

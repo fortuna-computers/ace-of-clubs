@@ -28,7 +28,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 3.10 Shell message of the day and a `help` command. |  |  |  |
 | 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S | Haiku |
 | 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (`service-init.md`), b `service` command, `svctest`, `service.t` (`service-cmd.md`). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
-| 3.15 `gzip`, `gunzip` and `tar` (`modules/apps/coreutils.md`): a zlib in `sdk/zlib/`, our own `gzip`/`gunzip` (done, ✅ 3.15a), b sbase's `tar`, `-z` spawning gzip, needs a (`tar.md`). | ✅ | a: S, b: S | a: Sonnet, b: Haiku |
+| 3.15b `tar` (`modules/apps/coreutils.md`): sbase's `tar`, `-z` spawning gzip (`tar.md`). | ✅ | S | Haiku |
 
 ### 5. Lua C modules → needs 4
 
@@ -56,13 +56,13 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
-| &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M | c: Sonnet |
+| &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page. |  |  |  |
 | 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core ✅, e2 shell: window, tree, tabs, editor, needs a, b, 9.2.17b, 9.2.19b, 9.4d2 (`ide-shell.md`), e3 projects, Markdown and hex tabs, needs c, 9.2.18c, 9.16a2 (`ide-projects.md`), e4 Play and output (`ide-run.md`), e5 Settings dialog, needs d, 9.2.20, 9.3c1, 9.2.19c3 (`ide-settings.md`). | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M | e1: Sonnet, e2: Opus, e3: Sonnet, e4: Sonnet, e5: Sonnet |
 | 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S | Sonnet |
 | 9.15 Andre: redraw the UI. |  |  |  |
 | 9.16 Hex editor `hexedit`, opens binary files from the file manager (9.9) (`modules/apps/hexedit.md`): a1 widget `ui_hex`, view (developed), a2 its editing, needs 9.4d1 (`hex-edit.md`), b the program, needs 9.2.21 (`hexedit-app.md`). Order: a1 → a2 → b. | ✅ | a1: M, a2: M, b: M | Sonnet |
-| 9.17 Game library `sdk/game/` (`modules/apps/game.md`): a windowed core (developed), b tutorial (developed, after a), c protocol 5 smoke test (`game-smoke.md`; needs the card reflashed; stop and report), d WM full-screen handover (`game-handover.md`), e1 full-screen backend (`game-fullscreen.md`), e2 run-time switch + Ctrl+Enter (`game-toggle.md`), f1 WM double-buffered windows + frame events (`game-wm-double.md`), f2 game windows on them (`game-double.md`), g1 Lua binding `game.so` (`game-lua.md`), g2 runner `/sys/game` (`game-runner.md`). Order: a, c → d → e1 → e2 → f1 → f2 → g1 → g2; b any time after a. | ✅ | a: M, b: S, c: S, d: M, e1: M, e2: S, f1: M, f2: S, g1: M, g2: S | a: Opus, b: Haiku, c: Sonnet, d: Opus, e1: Opus, e2: Sonnet, f1: Opus, f2: Sonnet, g1: Sonnet, g2: Sonnet |
+| 9.17 Game library `sdk/game/` (`modules/apps/game.md`): b tutorial (developed, after a), c protocol 5 smoke test (`game-smoke.md`; needs the card reflashed; stop and report), d WM full-screen handover (`game-handover.md`), e1 full-screen backend (`game-fullscreen.md`), e2 run-time switch + Ctrl+Enter (`game-toggle.md`), f1 WM double-buffered windows + frame events (`game-wm-double.md`), f2 game windows on them (`game-double.md`), g1 Lua binding `game.so` (`game-lua.md`), g2 runner `/sys/game` (`game-runner.md`). Order: c → d → e1 → e2 → f1 → f2 → g1 → g2; b any time. | ✅ | b: S, c: S, d: M, e1: M, e2: S, f1: M, f2: S, g1: M, g2: S | b: Haiku, c: Sonnet, d: Opus, e1: Opus, e2: Sonnet, f1: Opus, f2: Sonnet, g1: Sonnet, g2: Sonnet |
 | 9.18 System monitor panel on the desktop, drawn by the WM (`modules/apps/gui.md`): a kernel `<ace/sys.h>`, CPU times and temperature (`sysmon-kernel.md`), b WM panel and Settings colors (`sysmon-panel.md`), c public IP lookup (`sysmon-pubip.md`). Order: a → b → c. | ✅ | a: S, b: M, c: S | Sonnet |
 
 ### 10. I2C API (anytime after 2)
@@ -130,13 +130,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 
 
-# Documentation
-
-Human documentation (`doc/`), changed only when asked.
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| D1 Bring `doc/` (`FEATURES.md`, `kernel-api.md`, `programming.md`, `kernel.md`, `wm.md`) up to date with the code. |  |  |  |
 
 # Part 2: Done
 
@@ -289,6 +282,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.4a Wi-Fi config app.
   - [x] 9.4b Calendar drop-down under the bar's clock.
   - [x] 9.4g Settings Processes page: g1 `ace_mem_info`, g2 the page.
+  - [x] 9.4f Settings app: a Background and Appearance pages (6e18759), b Date & time and System pages (1946113).
   - [x] 9.4c Calculator, Standard and Programmer: a engines (`programs/calc/calc_std`, `calc_prog`), b the window (`/sys/calc`, `modules/apps/calc.md`).
 - 9.5 Programming IDE for Lua (open parts in Part 1).
   - [x] 9.5e1 IDE core, pure C (`programs/ide`: `.project`, recent list, file kinds, Lua error scanner).
@@ -304,6 +298,8 @@ What the shell (3) needs from the kernel.
 - [x] 9.14 Virtual desktops in the WM: a switching and keys, b bar numbers, Windows menu groups, Move.
 - 9.16 Hex editor (open parts in Part 1).
   - [x] 9.16a1 Hex view widget `ui_hex`.
+- 9.17 Game library (open parts in Part 1).
+  - [x] 9.17a Windowed core: `sdk/game/`, `gamedemo`, `gametest` (5cbd515).
 
 ### 10. I2C API (anytime after 2)
 
@@ -315,6 +311,7 @@ What the shell (3) needs from the kernel.
 
 ### 12. Project webpage
 
+- [x] D1 Bring the old `doc/` files up to date: superseded by 12.2, which replaced them.
 - [x] 12.2a Documentation skeleton (folder READMEs), board-testing how-to in `test/board/README.md`, `make examples-test` (`test/examples/check.py`), first example. Developed 2026-12-13.
 - [x] 12.2b User documentation (`doc/user/`: overview, getting started, files, configuration, network, kshell, oddities). Developed 2026-12-13.
 - [x] 12.2c Applications (`doc/user/apps/`: shell, POSIX and GUI pages; no screenshots yet). Developed 2026-12-13.

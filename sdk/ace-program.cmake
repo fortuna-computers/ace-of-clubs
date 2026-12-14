@@ -75,6 +75,10 @@ file(GLOB ACE_ZLIB "${ACE_SDK}/zlib/src/*.c")
 # in a widget, with both libraries it needs.
 file(GLOB ACE_UI_TERM "${ACE_SDK}/ui/term/*.c")
 list(APPEND ACE_UI_TERM ${ACE_VTERM} ${ACE_UI})
+# The code editor (<ui_code.h>, 9.2.19): its text model and widget, with the
+# widget library. Opt-in like the terminal.
+file(GLOB ACE_UI_CODE "${ACE_SDK}/ui/code/*.c")
+list(APPEND ACE_UI_CODE ${ACE_UI})
 # The Markdown view (9.2.18): the document model over md4c (unchanged, compiles
 # warning-free), in a widget, with both libraries it needs.
 file(GLOB ACE_UI_MD "${ACE_SDK}/ui/md/*.c")

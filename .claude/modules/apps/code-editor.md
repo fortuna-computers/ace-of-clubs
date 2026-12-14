@@ -6,6 +6,11 @@ A widget of the widget library ([ui.md](ui.md)) for source code: the base of the
 
 Filled by 9.2.19a1 and each later task of the series (file -> one-line purpose).
 
+- `sdk/ui/ui_code.h`: public header; for now only `ui_code_pos {line, col}` (the widget API comes with a2).
+- `sdk/ui/code/code_buf.h`, `code_buf.c` (a1): the pure text buffer: lines, clamp and moves, `code_buf_replace` (one primitive for every edit, `splice()`), undo/redo history (steps of `{a, removed, inserted}` records, typing/delete run merging, groups, 256 KB cap, save point), plain-text find and replace-all, change hook. Private to the widget.
+- `sdk/ui/test/test_code_buf.c`: host tests of the buffer (links only `code_buf.c` + `ui_utf8.c`).
+- Build: `ACE_UI_CODE` in `sdk/ace.mk` and `sdk/ace-program.cmake` (no program uses it yet).
+
 ## Decisions
 
 - **2026-12-13, Code editor (9.2.19).** A new opt-in widget, not an extension of the text area (whose whole-text relayout and 16 KB cap don't fit code): `sdk/ui/ui_code.h`, sources in `sdk/ui/code/`, `ACE_UI_CODE`; reuses the scrollbar, clipboard helpers and UTF-8 code. Built as: a1 buffer (pure), a2 widget, b highlighting, d folding, c1-c4 vi mode.

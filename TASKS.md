@@ -59,7 +59,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (done, `modules/apps/markdown.md`), b layout (done), c widget (done). | ✅ | a: M, b: L, c: M | a: Sonnet, b: Opus, c: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  | — |
-| &nbsp;&nbsp;&nbsp;9.2.19a Code editor: a1 buffer, pure (`code-buffer.md`), a2 widget: gutter, keys, mouse, undo, brackets, find/replace (`code-widget.md`). | ✅ | a1: M, a2: L | a1: Sonnet, a2: Opus |
+| &nbsp;&nbsp;&nbsp;9.2.19a Code editor: a1 buffer, pure (done, `sdk/ui/code/code_buf.c`), a2 widget: gutter, keys, mouse, undo, brackets, find/replace (`code-widget.md`). | ✅ | a1: M, a2: L | a1: Sonnet, a2: Opus |
 | &nbsp;&nbsp;&nbsp;9.2.19b Code editor: syntax highlighting, Lua/C/Markdown, toggle comment (`code-syntax.md`). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode: c1 engine core (`code-vi-core.md`), c2 `.`, text objects, `f t %` (`code-vi-extras.md`), c3 widget glue (`code-vi-widget.md`), c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c1: L, c2: M, c3: M, c4: M | c1: Opus, c2: Sonnet, c3: Sonnet, c4: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.19d Code editor: folding by syntax, functions and comments (`code-fold.md`). | ✅ | M | Sonnet |

@@ -325,6 +325,9 @@ test: $(HOST_BUILD)/liblua.a
 	    -o $(HOST_BUILD)/test_wm_shot ../programs/wm/test/test_wm_shot.c ../programs/wm/wm_shot.c
 	$(HOST_BUILD)/test_wm_shot
 	python3 -B tools/test_screenshot.py
+	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client -o $(HOST_BUILD)/test_code_buf \
+	    ../sdk/ui/test/test_code_buf.c ../sdk/ui/code/code_buf.c ../sdk/ui/ui_utf8.c
+	$(HOST_BUILD)/test_code_buf
 	for t in test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown test_ui_context test_ui_group test_ui_rows test_ui_area test_ui_hex test_ui_dialog test_ui_msgbox test_ui_fontdlg test_ui_filedlg test_ui_color test_ui_clip test_ui_tree_store test_ui_tree test_ui_drag; do \
 	    cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client \
 	        -Wl,--wrap=poll -o $(HOST_BUILD)/$$t ../sdk/ui/test/$$t.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \

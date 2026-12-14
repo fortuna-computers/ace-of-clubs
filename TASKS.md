@@ -71,7 +71,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Done 2026-12-14; needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.3c1 PCM streams, kernel side: conversion to 44.1 kHz stereo (any rate 8-48 kHz, 8/16-bit, mono/stereo), 2 rings, mixer source, `audio_pcm_*`, kshell `audio pcmtest`. Plan [`audio-pcm.md`](.claude/plans/audio-pcm.md); after 11.3a. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.3c2 PCM stream fds: `file_pcm.c`, `ace_pcm_open` (write blocks, O_NONBLOCK, poll, close drains), `pcmtest`. Plan [`audio-pcm.md`](.claude/plans/audio-pcm.md); after 11.3c1. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.3d Master volume: `ace_audio_volume`/`ace_audio_set_volume`, `volume [N|+N|-N]` command, deferred save to `/sd/var/volume` (`audio_save` task). Plan [`audio-volume.md`](.claude/plans/audio-volume.md); needs 11.2c, 11.3a. | ✅ | S | Sonnet |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
@@ -330,6 +329,7 @@ What the shell (3) needs from the kernel.
 - [x] 11.2c Mixer task `kernel/audio/` (`audio.h`): registered sources, master volume saved in `/sd/var/volume`, limiter, silence when idle, kshell `audio mixtest` and `audio volume` (2026-12-14; `doc/internals/modules/kernel-audio.md`).
 - [x] 11.3a Beep: `audio_beep`, the BEEP line (GPIO 38, rising edge), `ace_beep` (`<ace/audio.h>`), `beep` program, `term` bell (2026-12-14; `doc/developer/ace/ace-audio.md`).
 - [x] 11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_*` calls, exit cleanup, `synthtest` (2026-12-14; `doc/developer/ace/ace-audio.md`). Kernel side (b1): `synth_core.c` (16 channels, waveforms, ADSR, priority stealing, generation handles), `synth.c` mixer source, `synth_*` in `kernel/audio.h`, kshell `audio synthtest`.
+- [x] 11.3c1 PCM streams, kernel side: `audio_pcm_*` (`kernel/audio.h`), conversion to 44.1 kHz stereo (8-48 kHz, 8/16-bit, mono/stereo), 2 rings of 8192 frames, mixer source, kshell `audio pcmtest` (2026-12-14; `doc/internals/modules/kernel-audio.md`). 11.3c2 (the fd) is open, plan [`audio-pcm.md`](.claude/plans/audio-pcm.md).
 
 ### 12. Project webpage
 

@@ -142,6 +142,10 @@ test_synth_SRC   = audio/test/test_synth.c audio/synth_core.c
 test_synth_FLAGS = -I . -I audio
 test_synth_LDLIBS = -lm
 
+TESTS += test_pcm
+test_pcm_SRC   = audio/test/test_pcm.c audio/pcm_conv.c audio/pcm_ring.c
+test_pcm_FLAGS = -I . -I audio
+
 TESTS += test_compat
 test_compat_SRC   = ../programs/sbase-port/test/test_compat.c ../programs/sbase-port/ace_compat.c
 test_compat_FLAGS = -Wno-nonnull-compare -D_POSIX_C_SOURCE=200809L -I ../programs/sbase-port

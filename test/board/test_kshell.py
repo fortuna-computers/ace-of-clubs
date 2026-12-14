@@ -333,6 +333,31 @@ def test_audio_beep(b):
         leave(b)
 
 
+def test_audio_pcm(b):
+    def counters():
+        out = "\n".join(k(b, "audio"))
+        m = re.search(r"blocks (\d+)", out)
+        p = re.search(r"pcm (\d+)/2, underruns (\d+)", out)
+        assert m and p, out
+        return int(m.group(1)), int(p.group(1)), int(p.group(2))
+    enter(b)
+    try:
+        blocks, pcm, _ = counters()
+        assert pcm == 0
+        out = "\n".join(k(b, "audio pcmtest"))
+        assert "plays after kshell exits" in out, out
+    finally:
+        leave(b)
+    time.sleep(1)
+    enter(b)
+    try:
+        blocks2, pcm2, _ = counters()
+        assert pcm2 == 0, pcm2
+        assert blocks2 - blocks >= 30, (blocks, blocks2)
+    finally:
+        leave(b)
+
+
 def test_audio_synth(b):
     def busy():
         out = "\n".join(k(b, "audio"))

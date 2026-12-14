@@ -25,6 +25,29 @@ static void show_state(void)
                  m.running ? "running" : "idle", m.volume, (unsigned long long)m.blocks,
                  (unsigned long long)m.limited, (unsigned)m.beeps);
     kshell_print("synth %d of 16 channels busy\n", synth_busy());
+    kshell_print("pcm %d/%d, underruns %u\n", m.pcm_open, AUDIO_PCM_STREAMS, (unsigned)m.pcm_underruns);
+}
+
+// 0.5 s of a 440 Hz square at 22050 Hz, 8-bit mono, queued on a stream. Only the
+// ring's ~186 ms fit while kshell freezes the mixer; they play after it exits.
+static void pcmtest(void)
+{
+    enum { RATE = 22050, LEN = RATE / 2 };
+    static uint8_t buf[LEN];
+    for (unsigned i = 0; i < LEN; i++)
+        buf[i] = (i * 440 % RATE) < RATE / 2 ? 128 + 40 : 128 - 40;
+    audio_pcm_t *s;
+    esp_err_t err = audio_pcm_open(RATE, 8, 1, &s);
+    if (err != ESP_OK) {
+        kshell_print("pcmtest: %s\n", esp_err_to_name(err));
+        return;
+    }
+    size_t pos = 0, n;
+    while (pos < LEN && (n = audio_pcm_write(s, buf + pos, LEN - pos)) > 0)
+        pos += n;
+    kshell_print("pcmtest: queued %u frames, plays after kshell exits\n",
+                 (unsigned)(AUDIO_PCM_FRAMES - audio_pcm_space(s)));
+    audio_pcm_close(s);
 }
 
 // Parse a decimal number in [lo, hi]; false when text is not one.
@@ -94,6 +117,8 @@ void kshell_cmd_audio(int argc, char **argv)
             kshell_print("synthtest: plays after kshell exits\n");
         else
             kshell_print("synthtest: %s\n", esp_err_to_name(err));
+    } else if (strcmp(argv[1], "pcmtest") == 0 && argc == 2) {
+        pcmtest();
     } else if (strcmp(argv[1], "beep") == 0 && argc == 2) {
         esp_err_t err = audio_beep();
         if (err == ESP_OK)
@@ -108,6 +133,6 @@ void kshell_cmd_audio(int argc, char **argv)
         if (err != ESP_OK)
             kshell_print("not saved: %s\n", esp_err_to_name(err));
     } else {
-        kshell_print("usage: audio [tone HZ MS | speaker on|off | mixtest | synthtest | beep | volume [N]]   (HZ 20..20000, MS 1..10000, N 0..100)\n");
+        kshell_print("usage: audio [tone HZ MS | speaker on|off | mixtest | synthtest | pcmtest | beep | volume [N]]   (HZ 20..20000, MS 1..10000, N 0..100)\n");
     }
 }

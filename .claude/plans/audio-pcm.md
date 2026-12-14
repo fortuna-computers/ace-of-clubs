@@ -71,7 +71,7 @@ kind, the program call and a test program.
 - The hook (11.3c2's `file_pcm.c`): `xSemaphoreGive(space)` and
   `file_poll_wake()`; both non-blocking.
 
-## 11.3c1: kernel side (S-M)
+## ~~11.3c1: kernel side (S-M)~~ (done)
 
 1. `kernel/audio/pcm_conv.c` + `pcm_conv.h` (private, pure C):
    ```c

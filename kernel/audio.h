@@ -67,6 +67,8 @@ typedef struct {
     uint32_t timeouts;   // writes to the I2S driver that timed out
     int      volume;
     uint32_t beeps;      // audio_beep calls that played
+    int      pcm_open;   // PCM streams open or draining
+    uint32_t pcm_underruns;   // PCM frames played as silence because a stream ran dry
 } audio_stats_t;
 
 // Copy the counters out. All zero before audio_init(). out NULL does nothing.
@@ -104,3 +106,35 @@ void synth_release_owner(int owner);
 
 // Channels in use (0..16), for kshell.
 int synth_busy(void);
+
+// --- PCM streams (task 11.3c): a program writes raw samples, the kernel
+// converts them to 44.1 kHz stereo 16-bit and queues them for the mixer. At
+// most AUDIO_PCM_STREAMS at once. The level is full scale before the master
+// volume.
+
+#define AUDIO_PCM_STREAMS 2
+#define AUDIO_PCM_FRAMES  8192      // ring per stream, output frames (~186 ms)
+typedef struct audio_pcm audio_pcm_t;
+
+// A stream of rate Hz (8000..48000), bits 8 (unsigned) or 16 (signed LE),
+// channels 1 or 2. ESP_ERR_INVALID_ARG, ESP_ERR_NOT_FOUND (both streams busy,
+// incl. draining), ESP_ERR_INVALID_STATE (mixer not started).
+esp_err_t audio_pcm_open(uint32_t rate, int bits, int channels, audio_pcm_t **out);
+
+// Converts and queues as many whole input frames of buf as fit; keeps a
+// trailing partial frame (<= 3 bytes). Never blocks. Returns bytes taken (0
+// when the ring is full or the stream is closed). Wakes the mixer when it
+// queued frames.
+size_t audio_pcm_write(audio_pcm_t *s, const void *buf, size_t len);
+
+// Free output frames in the ring.
+size_t audio_pcm_space(const audio_pcm_t *s);
+
+// Called by the mixer whenever space reaches AUDIO_PCM_FRAMES/4 from below (and
+// when a closed stream finishes draining); task context, must not block. NULL:
+// none.
+void audio_pcm_set_space_hook(audio_pcm_t *s, void (*hook)(void *arg), void *arg);
+
+// Stops taking writes; what is queued plays out, then the slot frees itself.
+// Returns at once. s is invalid after.
+void audio_pcm_close(audio_pcm_t *s);

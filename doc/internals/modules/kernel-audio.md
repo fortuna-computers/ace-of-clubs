@@ -30,6 +30,11 @@ Kernel-internal interface (not available to programs). Functions return `esp_err
 - [`synth_release`](#synth_release)
 - [`synth_release_owner`](#synth_release_owner)
 - [`synth_busy`](#synth_busy)
+- [`audio_pcm_open`](#audio_pcm_open)
+- [`audio_pcm_write`](#audio_pcm_write)
+- [`audio_pcm_space`](#audio_pcm_space)
+- [`audio_pcm_set_space_hook`](#audio_pcm_set_space_hook)
+- [`audio_pcm_close`](#audio_pcm_close)
 
 ## Types and constants
 
@@ -73,6 +78,8 @@ typedef struct {
     uint32_t timeouts;   // writes to the I2S driver that timed out
     int      volume;
     uint32_t beeps;      // audio_beep calls that played
+    int      pcm_open;   // PCM streams open or draining
+    uint32_t pcm_underruns;   // PCM frames played as silence because a stream ran dry
 } audio_stats_t;
 ```
 
@@ -259,3 +266,81 @@ int synth_busy(void);
 ### Description
 
 Channels in use, 0..16 (kshell `audio` shows it).
+
+## audio_pcm_open
+
+### Synopsis
+
+```c fragment
+#define AUDIO_PCM_STREAMS 2
+#define AUDIO_PCM_FRAMES  8192      // ring per stream, output frames (~186 ms)
+typedef struct audio_pcm audio_pcm_t;
+
+esp_err_t audio_pcm_open(uint32_t rate, int bits, int channels, audio_pcm_t **out);
+```
+
+### Description
+
+Open a PCM stream: raw samples of `rate` Hz (8000..48000), `bits` 8 (unsigned)
+or 16 (signed, little-endian), `channels` 1 or 2, converted to 44.1 kHz stereo
+16-bit by linear interpolation and mixed at full scale (before the master
+volume). At most `AUDIO_PCM_STREAMS` at once. `ESP_ERR_INVALID_ARG` for a bad
+format, `ESP_ERR_NOT_FOUND` when both streams are busy (a closed stream still
+playing out counts), `ESP_ERR_INVALID_STATE` when the mixer is not running.
+The source is `kernel/audio/pcm.c`; the converter (`pcm_conv.c`) and the ring
+(`pcm_ring.c`) are pure C, tested on the host.
+
+## audio_pcm_write
+
+### Synopsis
+
+```c fragment
+size_t audio_pcm_write(audio_pcm_t *s, const void *buf, size_t len);
+```
+
+### Description
+
+Convert and queue as many whole input frames of `buf` as fit in the ring; a
+trailing partial frame (up to 3 bytes) is kept for the next write. Never
+blocks. Returns the bytes taken: 0 when the ring is full or the stream is
+closed. Wakes the mixer when it queued frames. Two threads may write one
+stream (a mutex orders them).
+
+## audio_pcm_space
+
+### Synopsis
+
+```c fragment
+size_t audio_pcm_space(const audio_pcm_t *s);
+```
+
+### Description
+
+Free output frames in the ring (`AUDIO_PCM_FRAMES` when empty).
+
+## audio_pcm_set_space_hook
+
+### Synopsis
+
+```c fragment
+void audio_pcm_set_space_hook(audio_pcm_t *s, void (*hook)(void *arg), void *arg);
+```
+
+### Description
+
+Register a function the mixer calls when the free space reaches
+`AUDIO_PCM_FRAMES / 4` from below, and when a closed stream finishes playing
+out. It runs in the mixer task and must not block. `NULL` removes it.
+
+## audio_pcm_close
+
+### Synopsis
+
+```c fragment
+void audio_pcm_close(audio_pcm_t *s);
+```
+
+### Description
+
+Stop taking writes. What is queued plays out, then the slot frees itself.
+Returns at once; `s` is invalid afterwards.

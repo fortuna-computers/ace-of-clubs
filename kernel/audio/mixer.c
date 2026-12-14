@@ -14,6 +14,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mix.h"
+#include "pcm.h"
 
 #define TAG "audio"
 #define TASK_PRIORITY 10
@@ -159,18 +160,24 @@ esp_err_t audio_init(void)
         a.count -= 2;
         return err;
     }
+    err = pcm_add_source();
+    if (err != ESP_OK) {
+        a.count -= 3;
+        return err;
+    }
     a.volume = read_saved_volume();
     a.started = true;
     if (xTaskCreatePinnedToCore(mixer_task, "audio_mix", TASK_STACK, NULL, TASK_PRIORITY,
                                 &a.task, TASK_CORE) != pdPASS) {
         a.started = false;
-        a.count -= 3;
+        a.count -= 4;
         ESP_LOGE(TAG, "cannot start the mixer task");
         return ESP_ERR_NO_MEM;
     }
     ESP_LOGI(TAG, "mixer: %u sources, volume %d, core %d, priority %d",
              (unsigned)a.count, a.volume, TASK_CORE, TASK_PRIORITY);
     synth_init();
+    pcm_init();
     beep_init();   // after the task exists, so an early BEEP edge finds it to wake
     return ESP_OK;
 }
@@ -215,4 +222,6 @@ void audio_stats(audio_stats_t *out_stats)
     portEXIT_CRITICAL(&lock);
     out_stats->volume = a.volume;
     out_stats->beeps = beep_count();
+    out_stats->pcm_open = pcm_open_count();
+    out_stats->pcm_underruns = pcm_underrun_count();
 }

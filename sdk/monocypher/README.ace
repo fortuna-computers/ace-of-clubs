@@ -1,0 +1,16 @@
+Monocypher 4.0.2 (Loup Vaillant et al., CC0 or BSD-2-Clause; see LICENCE.md)
+https://monocypher.org/download/monocypher-4.0.2.tar.gz
+Tarball SHA-256: 38d07179738c0c90677dba3ceb7a7b8496bcfea758ba1a53e803fed30ae0879c
+Tarball SHA-512 checked against monocypher-4.0.2.tar.gz.sha512 on the site.
+Vendored 2026-12-14 (task 8.12a), for the SSH client (8.12). 4.0.3 was out
+by then; 4.0.2 is the version the SSH decision approved.
+
+Upstream unchanged: LICENCE.md, src/monocypher.c, src/monocypher.h,
+src/optional/monocypher-ed25519.c, src/optional/monocypher-ed25519.h (all
+flat in this folder). Left out: tests, doc, makefile, change-prefix.sh.
+To update, re-copy the same list from a new release.
+
+Used: X25519, ChaCha20 (crypto_chacha20_djb, the 64-bit-nonce variant that
+OpenSSH uses), Poly1305, crypto_verify16, crypto_wipe, and the optional
+SHA-512 Ed25519 (crypto_ed25519_check), not the core BLAKE2b one.
+Pure C, no allocation, no system calls. Built with -w like libvterm.

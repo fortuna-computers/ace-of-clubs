@@ -82,7 +82,11 @@ libvterm_BASE = $(VTERM_HOST_CFLAGS)
 libz_SRC   = $(wildcard ../sdk/zlib/src/*.c)
 libz_BASE  = -std=gnu11 -g -w -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include
 
-LIBS = libui liblua libvterm libz
+# Monocypher (sdk/monocypher/, upstream unchanged) for the SSH client's tests.
+libmonocypher_SRC  = ../sdk/monocypher/monocypher.c ../sdk/monocypher/monocypher-ed25519.c
+libmonocypher_BASE = -std=c99 -g -w
+
+LIBS = libui liblua libvterm libz libmonocypher
 
 # --- Tests ------------------------------------------------------------------
 
@@ -232,6 +236,13 @@ test_nc_args_FLAGS = -I ../programs/sh/nc
 TESTS += test_telnet_proto
 test_telnet_proto_SRC   = ../programs/sh/telnet/test/test_telnet_proto.c ../programs/sh/telnet/telnet_proto.c
 test_telnet_proto_FLAGS = -I ../programs/sh/telnet
+
+TESTS += test_ssh_crypto
+test_ssh_crypto_SRC   = ../programs/sh/ssh/test/test_ssh_crypto.c ../programs/sh/ssh/sha256.c \
+                        ../programs/sh/ssh/wire.c ../programs/sh/ssh/cipher.c ../programs/sh/ssh/kex.c \
+                        ../programs/sh/ssh/b64.c
+test_ssh_crypto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/monocypher
+test_ssh_crypto_LIBS  = $(B)/libmonocypher.a
 
 TESTS += test_telnetd_addr
 test_telnetd_addr_SRC   = ../programs/sh/telnetd/test/test_telnetd_addr.c ../programs/sh/telnetd/telnetd_addr.c

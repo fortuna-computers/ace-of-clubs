@@ -213,7 +213,8 @@ endfunction()
 set(rom_subdirs sh wm tests lualib etc etc/themes)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl)
+# sh/ssh: the SSH client's library code, host-tested only until task 8.12c gives it a main.
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl sh/ssh)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).
@@ -238,7 +239,7 @@ foreach(dir IN ITEMS "" ${rom_subdirs})
     list(SORT rom_paths)
     foreach(path IN LISTS rom_paths)
         get_filename_component(name "${path}" NAME)
-        if("${dir_prefix}${name}" IN_LIST rom_subdirs OR (dir STREQUAL "" AND name IN_LIST rom_skip))
+        if("${dir_prefix}${name}" IN_LIST rom_subdirs OR "${dir_prefix}${name}" IN_LIST rom_skip)
             continue()
         endif()
         string(LENGTH "${name}" name_length)

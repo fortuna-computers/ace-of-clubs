@@ -12,6 +12,7 @@
 
 #include "clock.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "proc_env.h"
@@ -188,6 +189,27 @@ int proc_nanosleep(const struct timespec *request, struct timespec *remaining)
     killable_sleep((uint64_t)request->tv_sec * 1000000 + ((uint64_t)request->tv_nsec + 999) / 1000);
     if (remaining != NULL)
         remaining->tv_sec = remaining->tv_nsec = 0;
+    return 0;
+}
+
+// getentropy (POSIX 2024): the hardware RNG. True random while Wi-Fi or
+// Bluetooth runs (the radio feeds it); otherwise seeded once at boot.
+// ESP-IDF's own getentropy fails a long request with EIO; POSIX says EINVAL.
+#define GETENTROPY_MAX 256
+
+int proc_getentropy(void *buf, size_t len)
+{
+    if (len > GETENTROPY_MAX) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (len == 0)
+        return 0;
+    if (buf == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
+    esp_fill_random(buf, len);
     return 0;
 }
 

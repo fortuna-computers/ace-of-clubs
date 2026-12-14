@@ -64,6 +64,21 @@ Decisions: DECISIONS "TLS for programs (8.11)", "TLS as built (8.11)", "Lua `ssl
 - **Tests.** `make test` (`test_net_tls_err`, fetch's), `/sys/tests/tlstest` (errno cases and failed handshakes on loopback; modes `hold`, `enfile`, `get`; hold threads use 20 KB stacks, since up to 16 KB the kernel puts thread stacks in internal RAM and 8 x 16 KB didn't fit next to Wi-Fi), `test/board/tls.t`, `test/board/test_tls.py` (a Python `ssl` server on the Pi over Wi-Fi, skipped without it: verified, unknown CA, `-k`, another host, expired, TLS 1.2, `-v`, 256 KB body, ENFILE; test CA in `test/board/tls/`). The ENFILE test is there, not in `tls.t`: 8 loopback connections need 17 lwIP sockets (16 in the system). By hand over Wi-Fi: example.com, www.google.com, the badssl.com failure hosts.
 - **Lua `ssl`** (`programs/luassl/`): a LuaSec-compatible client subset of our own, installed in LuaSec's layout under `/sys/lualib/`. `ssl/core.so` (`start`, `info`; 6 KB) and `ssl.lua`, whose connection wraps the LuaSocket TCP object (the kernel upgrades the fd in place); `ssl/https.lua` is a thin guard (proxy and `create` refusals) over `socket.http.request`, the URL's scheme picks the transport. Subset: `newcontext`, `wrap`, `sni`, `dohandshake`, `send`/`receive`/`settimeout`/`close`/`getfd`/`dirty`/`getstats`, `info` (cipher is the kernel's name), `getpeercertificate` (`notafter()` is "Mon DD HH:MM:SS YYYY GMT"), `getpeerverification`. Differences from LuaSec: verify on by default (`verify = "none"` opts out); every `protocol` value means 1.2 or 1.3; `dohandshake` blocks (bounded by `settimeout`), never "wantread"; `wrap` keeps `sock` valid; redirects are `socket.http`'s (a scheme-changing one loses the request's `cafile`/`verify`: OPEN_QUESTIONS); proxies refused. Tests: `luasec.t`, `/sys/tests/luasec.lua` (loopback), `test_lua_*` in `test_tls.py`.
 
+## SSH client (8.12; a done 2026-12-14)
+
+Decisions: the "SSH client (8.12) planned" entry below. 8.12b and 8.12c add their files to this Code map.
+
+**Code map**
+- `sdk/monocypher/`: Monocypher 4.0.2, upstream unchanged (`README.ace`: version, URL, checksums). X25519, ChaCha20 (`crypto_chacha20_djb`), Poly1305, the SHA-512 Ed25519 (`monocypher-ed25519.c`). Built with `-w`.
+- `programs/sh/ssh/sha256.c/.h`: SHA-256, incremental and one-shot.
+- `programs/sh/ssh/wire.c/.h`: SSH data types over caller buffers (writer and reader with an error flag), mpint from big-endian bytes, name-lists.
+- `programs/sh/ssh/cipher.c/.h`: `chacha20-poly1305@openssh.com` (length, open, seal).
+- `programs/sh/ssh/kex.c/.h`: curve25519-sha256 math (key pair from `getentropy`, shared secret, exchange hash, key derivation) and the ssh-ed25519 host-key signature check.
+- `programs/sh/ssh/b64.c/.h`: base64 and `SHA256:` fingerprints.
+- `programs/sh/ssh/test/test_ssh_crypto.c`: host test (`make test`); its header comment holds the Python script that made the vectors.
+- `kernel/proc/proc_libc.c` `proc_getentropy`: `getentropy` for programs (`esp_fill_random`); checks in `acetest`.
+- `kernel/main/rom.cmake`: `sh/ssh` is in `rom_skip` until 8.12c gives the folder a `main` (then remove it).
+
 ## Decisions
 
 Moved from DECISIONS.md (2026-12-13); new entries for this module go here.

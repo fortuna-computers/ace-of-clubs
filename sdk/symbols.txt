@@ -216,6 +216,7 @@ strftime
 sleep              proc_sleep      # was newlib's until 3.3.27: now Ctrl-C stops a sleeper at once
 usleep             proc_usleep
 nanosleep          proc_nanosleep  # Ctrl-C and kill stop it; *remaining is always 0 (task 8.13)
+getentropy         proc_getentropy  # <unistd.h>; hardware RNG, max 256 bytes (task 8.12a)
 gettimeofday                       # wall clock; tz ignored (task 8.13)
 clock              proc_clock          # CPU time of the calling process
 difftime

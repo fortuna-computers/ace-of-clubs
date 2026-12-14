@@ -1,6 +1,6 @@
 // acetest: checks the kernel functions programs get (task 4.1): kill(),
 // ace_proc_list, ace_tty_is_shown, the card calls of <ace/fs.h> and
-// <ace/sd.h>, <ace/utf8.h>, <ace/path.h>. Needs a mounted card at /sd.
+// <ace/sd.h>, <ace/utf8.h>, <ace/path.h>, getentropy. Needs a mounted card at /sd.
 // Prints one line per failed check and a summary.
 // acetest eject: also ejects and remounts the card, and rewrites its last
 // sector with its own bytes while it is unmounted (no file may be open).
@@ -94,6 +94,25 @@ static void test_kill(void)
     CHECK(kill(child, 0) == -1 && errno == ESRCH);
     errno = 0;
     CHECK(kill(-30000, SIGTERM) == -1 && errno == ESRCH);
+}
+
+// getentropy (task 8.12a): POSIX's limits, and the bytes look random.
+static void test_entropy(void)
+{
+    unsigned char a[257], b[32];
+    CHECK(getentropy(a, 0) == 0);
+    CHECK(getentropy(a, 256) == 0);
+    errno = 0;
+    CHECK(getentropy(a, 257) == -1 && errno == EINVAL);
+    errno = 0;
+    CHECK(getentropy(NULL, 16) == -1 && errno == EFAULT);
+    CHECK(getentropy(a, 32) == 0 && getentropy(b, 32) == 0);
+    CHECK(memcmp(a, b, 32) != 0);
+    bool all_zero = true;
+    for (int i = 0; i < 32; i++)
+        if (b[i] != 0)
+            all_zero = false;
+    CHECK(!all_zero);
 }
 
 static void test_tty(void)
@@ -262,6 +281,7 @@ int main(int argc, char **argv)
     test_mem();
     test_sys();
     test_tty();
+    test_entropy();
     test_card();
     test_utf8_path();
     for (int i = 1; i < argc; i++) {

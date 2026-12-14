@@ -64,8 +64,40 @@ static void test_texts(void)
     ig_scan_error_text(ENODEV, s, sizeof s);  CHECK(strncmp(s, "Scan: ", 6) == 0);
 }
 
+static void test_edit(void)
+{
+    uint8_t a[1024], b[1024];
+    uint16_t out[1024];
+    char s[IG_TEXT_MAX];
+    memset(a, 0, sizeof a);
+    memcpy(b, a, sizeof b);
+    CHECK(ig_changes(a, b, 0, out) == 0);
+    CHECK(ig_changes(a, b, 1024, out) == 0);
+    b[0] = 1;
+    CHECK(ig_changes(a, b, 1, out) == 1 && out[0] == 0);
+    b[1023] = 2;
+    CHECK(ig_changes(a, b, 1024, out) == 2 && out[0] == 0 && out[1] == 1023);
+    memset(b, 9, sizeof b);
+    CHECK(ig_changes(a, b, 1024, out) == 1024 && out[1023] == 1023);
+    ig_changed_text(1, s, sizeof s);  CHECK(strcmp(s, "1 byte changed (not written).") == 0);
+    ig_changed_text(3, s, sizeof s);  CHECK(strcmp(s, "3 bytes changed (not written).") == 0);
+    uint8_t bad[5] = { 0x12, 0x15, 0x16, 0x17, 0x18 };
+    ig_wrote_text(1, bad, 0, s, sizeof s);  CHECK(strcmp(s, "Wrote 1 byte.") == 0);
+    ig_wrote_text(3, bad, 1, s, sizeof s);
+    CHECK(strcmp(s, "Wrote 3 bytes; 1 read back different (0x12).") == 0);
+    ig_wrote_text(3, bad, 4, s, sizeof s);
+    CHECK(strcmp(s, "Wrote 3 bytes; 4 read back different (0x12, 0x15, 0x16, 0x17).") == 0);
+    ig_wrote_text(3, bad, 5, s, sizeof s);
+    CHECK(strcmp(s, "Wrote 3 bytes; 5 read back different (0x12, 0x15, 0x16, 0x17, ...).") == 0);
+    ig_stopped_text(0x12, ENXIO, s, sizeof s);
+    CHECK(strncmp(s, "Write stopped at register 0x12: ", 32) == 0);
+    ig_discard_text(1, s, sizeof s);  CHECK(strcmp(s, "Discard 1 unwritten change?") == 0);
+    ig_discard_text(2, s, sizeof s);  CHECK(strcmp(s, "Discard 2 unwritten changes?") == 0);
+}
+
 int main(void)
 {
+    test_edit();
     test_number();
     test_bytes();
     test_texts();

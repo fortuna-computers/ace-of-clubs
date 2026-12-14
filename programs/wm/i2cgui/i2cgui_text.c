@@ -87,3 +87,44 @@ void ig_scan_error_text(int err, char *buf, size_t size)
 {
     snprintf(buf, size, "Scan: %s", strerror(err));
 }
+
+int ig_changes(const uint8_t *old, const uint8_t *now, size_t n, uint16_t *out)
+{
+    int k = 0;
+    for (size_t i = 0; i < n; i++)
+        if (old[i] != now[i])
+            out[k++] = (uint16_t)i;
+    return k;
+}
+
+void ig_changed_text(int n, char *buf, size_t size)
+{
+    snprintf(buf, size, "%d byte%s changed (not written).", n, n == 1 ? "" : "s");
+}
+
+// bad holds the register numbers of the bytes that read back different.
+void ig_wrote_text(int n, const uint8_t *bad, int nbad, char *buf, size_t size)
+{
+    int len = snprintf(buf, size, "Wrote %d byte%s", n, n == 1 ? "" : "s");
+    if (nbad > 0 && len > 0 && (size_t)len < size) {
+        len += snprintf(buf + len, size - len, "; %d read back different (", nbad);
+        for (int i = 0; i < nbad && i < 4 && (size_t)len < size; i++)
+            len += snprintf(buf + len, size - len, "%s0x%02x", i ? ", " : "", bad[i]);
+        if (nbad > 4 && (size_t)len < size)
+            len += snprintf(buf + len, size - len, ", ...");
+        if ((size_t)len < size)
+            len += snprintf(buf + len, size - len, ")");
+    }
+    if ((size_t)len < size)
+        snprintf(buf + len, size - len, ".");
+}
+
+void ig_stopped_text(int reg, int err, char *buf, size_t size)
+{
+    snprintf(buf, size, "Write stopped at register 0x%02x: %s.", reg, strerror(err));
+}
+
+void ig_discard_text(int n, char *buf, size_t size)
+{
+    snprintf(buf, size, "Discard %d unwritten change%s?", n, n == 1 ? "" : "s");
+}

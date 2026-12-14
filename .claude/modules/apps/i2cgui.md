@@ -43,6 +43,11 @@ registers. C with the widget library, on `<ace/i2c.h>`. Behavior:
   (not `/sys/i2cgui`: ROM layout 1.7); window "I2C", 680x330, fixed; list 150 px
   wide at the left, hex view at its natural width (offsets from 0). Double
   commas in Bytes are skipped, the status line shows field errors as planned.
+- **2026-12-14, I2C GUI register editing (10.3b) as built.** `ig_changes` and
+  the edit texts in `i2cgui_text.[ch]`; "Write changes" sits in the Bytes row
+  (Write narrowed, window unchanged). Read-back mismatches are listed by
+  register number. If the read-back itself fails the view keeps the edits.
+  Closing with unwritten changes doesn't ask.
 
 ## Open
 

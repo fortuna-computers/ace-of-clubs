@@ -33,6 +33,22 @@ Numbers are C style: `0x50` is hex, `80` decimal. Bytes are separated by
 spaces and/or commas (`0x10 0xff`, `16,255`); an empty item between commas is
 skipped.
 
+## Editing registers
+
+After a Read **with a Register**, the hex view is editable (overwrite only:
+Ins stays off, and a changed length is refused). The offset column then shows
+register numbers. Nothing is sent while you type; the status line counts the
+bytes changed and **Write changes** turns on. It writes each changed byte as
+its own transaction (register, value), in ascending order, to the address,
+speed and register of the last Read (not the fields), then reads the range
+back. The status line names any byte that reads back different (up to four):
+write-only and self-clearing registers do that. A write that fails stops
+there (`Write stopped at register 0x12: ...`) and the view shows the read-back.
+
+Only 8-bit registers are supported: changes at register 0x100 or above are
+refused. Read and Scan ask `Discard N unwritten changes?` first. Closing the
+window does not ask. A Read without a Register stays read-only.
+
 ## Errors
 
 They only appear in the status line: `0x50: No such device or address` (nothing

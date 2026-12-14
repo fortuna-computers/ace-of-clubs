@@ -57,7 +57,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 10.3 I2C GUI register editing (`modules/apps/i2cgui.md`): a `ui_hex_set_base`, offset column from a base (done), b editable hex view + Write changes in `i2cgui`, needs 10.2, 9.16a2 (`i2c-gui-edit.md`). Order: a → b. | ✅ | a: S, b: S | Sonnet |
+| 10.3 I2C GUI register editing (`modules/apps/i2cgui.md`): a `ui_hex_set_base`, offset column from a base (done), b editable hex view + Write changes in `i2cgui` (done), needs 10.2, 9.16a2. Order: a → b. | | a: S, b: S | Sonnet |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 

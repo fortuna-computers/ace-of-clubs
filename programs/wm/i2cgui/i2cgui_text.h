@@ -26,3 +26,12 @@ void ig_read_text(int n, int addr, int reg, char *buf, size_t size);   // reg < 
 void ig_write_text(int n, int addr, char *buf, size_t size);
 void ig_error_text(int addr, int err, char *buf, size_t size);         // "0x50: No such ..."
 void ig_scan_error_text(int err, char *buf, size_t size);              // "Scan: ..."
+
+// Editing (10.3b). The offsets where now differs from old, ascending, into
+// out (room for n); returns how many.
+int ig_changes(const uint8_t *old, const uint8_t *now, size_t n, uint16_t *out);
+void ig_changed_text(int n, char *buf, size_t size);       // "3 bytes changed (not written)."
+void ig_wrote_text(int n, const uint8_t *bad, int nbad, char *buf, size_t size);
+                                                            
+void ig_stopped_text(int reg, int err, char *buf, size_t size);
+void ig_discard_text(int n, char *buf, size_t size);       // "Discard 3 unwritten changes?"

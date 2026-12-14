@@ -56,3 +56,9 @@ void ui_term_clear_scrollback(ui_widget *t);
 // The default foreground and background, card palette numbers 0-15 (white on
 // black until set).
 int ui_term_set_colors(ui_widget *t, int fg, int bg);
+
+enum { UI_TERM_CURSOR_BLOCK, UI_TERM_CURSOR_UNDERLINE, UI_TERM_CURSOR_BAR };
+// The default cursor: color 0-15 (lime, 6, until set), shape UI_TERM_CURSOR_*
+// and blink (block, blinking). A program can still change the shape and blink
+// with DECSCUSR. Returns 0, or -1 with EINVAL.
+int ui_term_set_cursor(ui_widget *t, int color, int shape, bool blink);

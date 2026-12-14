@@ -218,6 +218,35 @@ static void test_default_colors(void)
     teardown();
 }
 
+static void test_cursor_config(void)
+{
+    setup();
+    assert(ui_term_set_cursor(term, 16, 0, true) == -1);
+    assert(ui_term_set_cursor(term, 1, 3, true) == -1);
+    assert(ui_term_set_cursor(term, -1, 0, true) == -1);
+    // Block in color 3: the cell inverted in it.
+    assert(ui_term_set_cursor(term, 3, UI_TERM_CURSOR_BLOCK, false) == 0);
+    put("ab");
+    repaint();
+    log_has("text 14,0 f0 c0 bg3 \" \"");
+    // Steady: still on after a blink period.
+    fake_advance(500);
+    flush();
+    repaint();
+    assert(fake_count("bg3") == 1);
+    // Underline and bar draw a rectangle in the color.
+    assert(ui_term_set_cursor(term, 5, UI_TERM_CURSOR_UNDERLINE, true) == 0);
+    key(HID_A, 'a', 0);   // a key starts the blink phase with the cursor shown
+    repaint();
+    log_has("rect 14,12 7x2 c5 fill");
+    // A program's DECSCUSR (steady bar) still overrides.
+    put("\033[6 q");
+    key(HID_A, 'a', 0);
+    repaint();
+    log_has("rect 14,0 2x14 c5 fill");
+    teardown();
+}
+
 static void test_damage_only(void)
 {
     setup();
@@ -903,6 +932,7 @@ int main(void)
     test_attrs();
     test_scroll();
     test_cursor();
+    test_cursor_config();
     test_unfocused();
     test_blink_text();
     test_keys();

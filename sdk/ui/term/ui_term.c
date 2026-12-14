@@ -41,6 +41,7 @@ typedef struct {
     bool cursor_visible;         // the program's choice (DECTCEM)
     bool cursor_blink;
     int cursor_shape;            // VTERM_PROP_CURSORSHAPE_*
+    int cursor_color;            // card palette number
     bool blink_on;               // the phase of the cursor and blinking text
     bool blink_text_seen;        // a blinking cell was painted: the tick repaints all
     int blink_timer, flash_timer;   // ids, -1: none
@@ -502,8 +503,8 @@ static pen pen_of(term *t, const VTermScreenCell *c, bool block, bool selected)
         }
     }
     if (block) {
-        p.fg = p.bg;
-        p.bg = TERM_LIME;
+        p.fg = t->bg;
+        p.bg = t->cursor_color;
     }
     return p;
 }
@@ -605,11 +606,11 @@ static void paint_row(ui_widget *w, term *t, int row, int col0, int col1)
         cell_size(w, &cw, &ch);
         int x = t->cursor.col * cw, y = row * ch;
         if (t->cursor_shape == VTERM_PROP_CURSORSHAPE_UNDERLINE)
-            ui_draw_rect(w, x, y + ch - 2, cw, 2, TERM_LIME, true);
+            ui_draw_rect(w, x, y + ch - 2, cw, 2, t->cursor_color, true);
         else if (t->cursor_shape == VTERM_PROP_CURSORSHAPE_BAR_LEFT)
-            ui_draw_rect(w, x, y, 2, ch, TERM_LIME, true);
+            ui_draw_rect(w, x, y, 2, ch, t->cursor_color, true);
         else if (block && !focus)
-            ui_draw_rect(w, x, y, cw, ch, TERM_LIME, false);
+            ui_draw_rect(w, x, y, cw, ch, t->cursor_color, false);
     }
 }
 
@@ -997,7 +998,8 @@ static int create(ui_widget *w, term *t)
 {
     *t = (term){ .rows = 25, .cols = 80, .fg = TERM_WHITE, .bg = TERM_BLACK, .gray = TERM_SKY_BLUE,
                  .cursor_visible = true, .cursor_blink = true,
-                 .cursor_shape = VTERM_PROP_CURSORSHAPE_BLOCK, .blink_on = true,
+                 .cursor_shape = VTERM_PROP_CURSORSHAPE_BLOCK, .cursor_color = TERM_LIME,
+                 .blink_on = true,
                  .blink_timer = -1, .flash_timer = -1, .autoscroll_timer = -1 };
     t->run = malloc((size_t)t->cols * 4 + 1);
     t->rowbuf = malloc((size_t)t->cols * sizeof *t->rowbuf);
@@ -1215,6 +1217,23 @@ int ui_term_set_colors(ui_widget *w, int fg, int bg)
     t->fg = fg;
     t->bg = bg;
     ui_widget_invalidate(w);
+    return 0;
+}
+
+int ui_term_set_cursor(ui_widget *w, int color, int shape, bool blink)
+{
+    term *t = get(w, "ui_term_set_cursor");
+    if (t == NULL)
+        return -1;
+    if (color < 0 || color > 15 || shape < UI_TERM_CURSOR_BLOCK || shape > UI_TERM_CURSOR_BAR)
+        return ui__fail("ui_term_set_cursor", EINVAL, "color %d (0..15), shape %d (0..2)", color, shape);
+    static const int vshape[] = { VTERM_PROP_CURSORSHAPE_BLOCK, VTERM_PROP_CURSORSHAPE_UNDERLINE,
+                                  VTERM_PROP_CURSORSHAPE_BAR_LEFT };
+    invalidate_cursor(w, t);
+    t->cursor_color = color;
+    t->cursor_shape = vshape[shape];
+    t->cursor_blink = blink;
+    invalidate_cursor(w, t);
     return 0;
 }
 

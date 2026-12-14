@@ -92,6 +92,19 @@ static int config_int(const char *key, int dflt, int max)
     return (int)v;
 }
 
+// A word from a fixed list: its index, or dflt (with a warning) when it is something else.
+static int config_word(const char *key, const char *const *words, int dflt)
+{
+    char buf[ACE_CONFIG_VALUE_MAX + 1];
+    if (ace_config_get("term", key, "", buf, sizeof buf) != 0 || buf[0] == '\0')
+        return dflt;
+    for (int i = 0; words[i] != NULL; i++)
+        if (strcmp(buf, words[i]) == 0)
+            return i;
+    fprintf(stderr, "term: [term] %s = %s: want %s, using %s\n", key, buf, words[0], words[dflt]);
+    return dflt;
+}
+
 // ---- The command -----------------------------------------------------------------
 
 static pid_t spawn_command(int slave, const char *path, char *const argv[])
@@ -307,6 +320,10 @@ int main(int argc, char **argv)
     }
     ui_widget_set_font(app.term, font);
     ui_term_set_colors(app.term, fg, bg);
+    static const char *const shapes[] = { "block", "underline", "bar", NULL };
+    static const char *const yesno[] = { "yes", "no", NULL };
+    ui_term_set_cursor(app.term, config_int("cursor_color", 6, 15), config_word("cursor_shape", shapes, 0),
+                       config_word("cursor_blink", yesno, 0) == 0);
     ui_term_set_scrollback(app.term, config_int("scrollback", 1000, 100000));
     ui_size px = ui_term_pixels(app.term, rows, cols);
     ui_widget_move(app.term, 0, 0, px.w, px.h);

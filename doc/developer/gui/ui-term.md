@@ -39,6 +39,7 @@ ui_size ui_term_pixels(ui_widget *t, int rows, int cols);
 int ui_term_set_scrollback(ui_widget *t, int lines);
 void ui_term_clear_scrollback(ui_widget *t);
 int ui_term_set_colors(ui_widget *t, int fg, int bg);
+int ui_term_set_cursor(ui_widget *t, int color, int shape, bool blink);
 ```
 
 - `ui_term_new` makes a terminal of `rows` x `cols` cells in the widget's font
@@ -56,6 +57,10 @@ int ui_term_set_colors(ui_widget *t, int fg, int bg);
 - `ui_term_clear_scrollback` throws it away.
 - `ui_term_set_colors` sets the default foreground and background (palette
   numbers 0 to 15; white on black until set).
+- `ui_term_set_cursor(t, color, shape, blink)` sets the default cursor: color 0 to 15
+  (lime, 6, until set), shape `UI_TERM_CURSOR_BLOCK`, `_UNDERLINE` or `_BAR`, and
+  blink. A program can still change the shape and blink (DECSCUSR). Returns 0, or -1
+  with `EINVAL`.
 
 ## Events
 

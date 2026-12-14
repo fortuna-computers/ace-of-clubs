@@ -234,7 +234,7 @@ int  ui_code_vi_status(ui_widget *w, ui_code_vi_info *s);
 - `ui_code_vi_status` fills `s`; the strings stay valid until the next key.
 - Keys: motions with counts, the operators `d c y > <`, `v` and `V`, insert and
   replace modes (`i a o I A O R`, `r`), `u` and Ctrl+R, `.`, text objects (`iw aw`,
-  brackets, quotes), `f t F T ; ,`, `%`, and `/ ? n N` plain-text search. Ctrl+Z
+  brackets, quotes), `f t F T ; ,`, `%`, and regular-expression search `/ ? n N * #` (see below). Ctrl+Z
   and Ctrl+Y undo and redo. `zc zo za` close, open and toggle the fold at the
   cursor, `zM` and `zR` close and open all. Esc is always taken (it never cancels a
   dialog). Keys vi has no use for (Ctrl+Tab, F3...) bubble; insert mode keeps the
@@ -243,6 +243,20 @@ int  ui_code_vi_status(ui_widget *w, ui_code_vi_info *s);
   modes highlight the selection, the cursor's character included.
 - Mouse: outside insert mode a click puts the cursor on a character, a drag or a
   double-click selects (visual mode).
+- Search patterns are extended regular expressions as in `/sys/vi` (neatvi's
+  engine): `+ ? | ( ) {}` need no backslash, `[...]`, `^ $`, `\<` `\>` (word
+  start and end; there is no `\w`), UTF-8 aware. A match stays within one line, an
+  empty line never matches, search is case-sensitive, and a bad pattern shows
+  "Invalid pattern: ...". `/` with an empty pattern reuses the last one; `*` and `#`
+  search `\<word\>` for the word at or after the cursor, forward and backward.
+- `:s/re/new/[g][i]` substitutes on the cursor's line, `:%s/re/new/[g][i]` on all
+  lines; any character after `s` can be the delimiter (`:s#a/b#c#`). In `new`, `&` is
+  the match, `\1`-`\9` the groups, `\&` and `\\` the characters themselves; `\n` is
+  not supported. `g` replaces every match in a line, `i` ignores case. An empty `re`
+  reuses the last search pattern, which `:s` also sets for `n`. The message is "N
+  substitutions on M lines" or "Pattern not found: re"; the cursor goes to the last
+  changed line, and one `u` undoes the whole command. No other ranges and no `c`
+  flag; `.` does not repeat a `:s`.
 - `:<number>` goes to a line. Any other `:` command reaches the program as
   `UI_CODE_COMMAND` with the text after the colon (`"w"`, `"wq"`, `"e foo.lua"`);
   with no callback the message is "Not an editor command: <cmd>". The event comes

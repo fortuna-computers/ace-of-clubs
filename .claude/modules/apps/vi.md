@@ -13,6 +13,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 
 Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
 
+- Note (9.2.19c4): `sdk/regex/` holds a second, unchanged copy of neatvi's `regex.c`/`regex.h` (renamed symbols, for the code editor's vi mode); a later task may make `/sys/vi` use it.
 - **2026-12-05, `vi` is neatvi (task 3.3.38).** Ali Gholami Rudi's neatvi (ISC), upstream `cdc7612`, in `programs/vi/` with marked patches (no `poll`, Ctrl-Z does nothing, the first-change bug), built with warnings off. Chosen over toybox's `vi` (in toybox's unreviewed `pending/`) for a complete, maintained editor. `:!` and filters are dropped for now (stubs in `ace_port.c`; later with `posix_spawn` + pipes), and so is the LSP client. Task 3.4 (nano-sized editor) counts as done by `vi`; the IDE (9.5) picks its own editor later. Andre's choices.
 - **2026-12-08, PgUp/PgDn in `vi`.** neatvi skipped every `ESC [ n ~` sequence; `ESC[5~`/`ESC[6~` (with or without modifiers) now act as Ctrl-B / Ctrl-F (one screen minus a line), like the arrows' Ace-port mapping.
 

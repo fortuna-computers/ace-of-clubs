@@ -59,7 +59,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (done, `modules/apps/markdown.md`), b layout (done), c widget (done). | ✅ | a: M, b: L, c: M | a: Sonnet, b: Opus, c: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  | — |
-| &nbsp;&nbsp;&nbsp;9.2.19c Code editor vi mode (c1 engine core, c2 extras, c3 widget glue done): c4 regex search and `:s` (`code-vi-regex.md`). | ✅ | c4: M | c4: Sonnet |
 | 9.3 GUI terminal (`term` program and widget). | ✅ |  | — |
 | &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (done); c3 settings dialog (done). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M | c1: Sonnet, c2: Sonnet, c3: Sonnet |
 | 9.4 Useful apps. |  |  |  |
@@ -293,6 +292,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.2.19c1 Code editor: vi engine core, pure (`sdk/ui/code/code_vi.c`, `code_vi_motion.c`): motions with counts, operators `d c y > <`, visual `v V`, insert and replace modes, undo, plain search `/ ? n N`, `:` line (`:<n>` here, the rest to the host). Not yet wired to the widget (9.2.19c3).
   - [x] 9.2.19c2 Code editor: vi engine extras, pure: `.` repeat (with count, insert text, visual by size), text objects (`iw aw iW aW`, brackets, quotes), `f t F T ; ,` and `%` (`sdk/ui/code/code_vi_textobj.c`). Still not wired to the widget (9.2.19c3).
   - [x] 9.2.19c3 Code editor: vi mode in the widget: `ui_code_set_vi`, key routing, block cursor, visual selection, `UI_CODE_VI_STATUS` and `UI_CODE_COMMAND`, clipboard, `zc zo za zM zR` (`sdk/ui/code/code_vi_glue.c`). uidemo's code window has a vi check box and status line.
+  - [x] 9.2.19c4 Code editor: vi regex search `/ ? n N * #` and `:s`/`:%s` with `&`, `\1`-`\9`, flags `g i` (`sdk/ui/code/code_vi_search.c`; neatvi's regex vendored unchanged in `sdk/regex/`).
   - [x] 9.2.20 Font dialog (`ui_font_dialog`, `ui_font_dialog_run`).
   - [x] 9.2.21 Open/Save file dialog (`ui_file_dialog`, `ui_file_dialog_run`).
 - [x] 9.3 GUI terminal (`term` program and widget).

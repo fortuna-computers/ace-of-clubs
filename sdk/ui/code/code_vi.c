@@ -613,6 +613,16 @@ static bool m_N(mctx *m, ui_code_pos *p)
     return search(m->v, m->v->last_search, !m->v->last_backward, m->n, p);
 }
 
+static bool m_star(mctx *m, ui_code_pos *p)
+{
+    return code_vi__star(m->v, false, m->n, p);
+}
+
+static bool m_hash(mctx *m, ui_code_pos *p)
+{
+    return code_vi__star(m->v, true, m->n, p);
+}
+
 // f F t T on the cursor's line: the count-th occurrence of ch. repeat: this is
 // ';' or ',', where t and T skip the match next to the cursor (vim without
 // cpo-;), so that repeating does not stay put.
@@ -716,6 +726,8 @@ static const struct {
     {K_PGUP, m_page_up, M_LINE | M_GOAL},
     {'n', m_n, 0},
     {'N', m_N, 0},
+    {'*', m_star, 0},
+    {'#', m_hash, 0},
     {K_FIND, m_find, 0},
     {';', m_semi, 0},
     {',', m_comma, 0},
@@ -776,22 +788,7 @@ static void op_key(code_vi *v, char op, uint32_t motion_key)
 
 static bool search(code_vi *v, const char *pat, bool backward, int count, ui_code_pos *p)
 {
-    ui_code_pos at = *p;
-    for (int i = 0; i < count; i++) {
-        ui_code_pos from, to, start = backward ? at : after(v, at);
-        bool wrapped = false;
-        if (code_buf_find(v->buf, pat, start, backward ? CODE_FIND_BACKWARD : 0, &from, &to,
-                          &wrapped) <= 0) {
-            msg(v, "Pattern not found: %.55s", pat);
-            return false;
-        }
-        if (wrapped)
-            msg(v, "%s", backward ? "search hit TOP, continuing at BOTTOM"
-                                  : "search hit BOTTOM, continuing at TOP");
-        at = from;
-    }
-    *p = at;
-    return true;
+    return code_vi__search(v, pat, backward, count, p);
 }
 
 // ---- Commands -----------------------------------------------------------------------
@@ -1004,6 +1001,8 @@ static void run_colon(code_vi *v, char *cmd)
         v->cursor = P((int)l - 1, code_vi__first_nonblank(v->buf, (int)l - 1));
         return;
     }
+    if (code_vi__substitute(v, cmd))
+        return;
     if (v->command != NULL)
         v->command(v->user, cmd);
     else

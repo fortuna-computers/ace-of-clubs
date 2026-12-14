@@ -125,4 +125,13 @@ bool code_vi__textobj(const code_buf *b, ui_code_pos cur, uint32_t obj, bool aro
 bool code_vi__match(const code_buf *b, ui_code_pos cur, code_vi_skip_fn skip, void *u,
                     ui_code_pos *out);
 
+// ---- Internal: regex search and :s (code_vi_search.c) ---------------------------------
+// A regex search (neatvi's ERE, case-sensitive) from p, count times, wrapping;
+// moves *p and sets v->message ("Pattern not found", "search hit ..."). False: no move.
+bool code_vi__search(code_vi *v, const char *pat, bool backward, int count, ui_code_pos *p);
+// * and #: the word at or after p, searched as \<word\>; records it as the last pattern.
+bool code_vi__star(code_vi *v, bool backward, int count, ui_code_pos *p);
+// :s and :%s. False: cmd is not one (the host gets it); true: done, v->message set.
+bool code_vi__substitute(code_vi *v, const char *cmd);
+
 #endif

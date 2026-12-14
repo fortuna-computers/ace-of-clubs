@@ -672,6 +672,90 @@ static void test_repeat(void)
     run("ab\nab", P(0, 0), "vlcx<esc>j0.", "x\nx", 1, 0);
 }
 
+static void test_regex(void)
+{
+    move("a fooo b", P(0, 0), "/fo+<cr>", 0, 2);
+    move("xx b a", P(0, 0), "/a|b<cr>", 0, 3);
+    move("this is", P(0, 0), "/\\<is\\><cr>", 0, 5);
+    move("this is", P(0, 1), "/\\<is\\><cr>", 0, 5);   // not in the middle of "this"
+    move("ax\nbx\nx", P(0, 0), "/^x<cr>", 2, 0);
+    move("x ax\nx", P(0, 1), "/^x<cr>", 1, 0);
+    move("xa\nbx", P(0, 0), "/x$<cr>", 1, 1);
+    move("a éb é.", P(0, 0), "/é.<cr>", 0, 2);
+    code_vi *v = mk("abc");
+    keys(v, "/(<cr>");
+    assert(strncmp(v->message, "Invalid pattern", 15) == 0);
+    expect_cur(v, 0, 0);
+    v = mk("ab\nab\nab");
+    v->cursor = P(1, 0);
+    keys(v, "?ab<cr>");
+    expect_cur(v, 0, 0);
+    keys(v, "?ab<cr>");
+    expect_cur(v, 2, 0);
+    assert(strstr(v->message, "search hit TOP") != NULL);
+    keys(v, "n");
+    expect_cur(v, 1, 0);
+    keys(v, "NN");
+    expect_cur(v, 0, 0);
+    assert(strstr(v->message, "search hit BOTTOM") != NULL);
+    v = mk("foo foobar foo\nxfoo foo");
+    keys(v, "*");
+    expect_cur(v, 0, 11);
+    keys(v, "*");
+    expect_cur(v, 1, 5);
+    keys(v, "#");
+    expect_cur(v, 0, 11);
+    keys(v, "#");
+    expect_cur(v, 0, 0);
+    keys(v, "w");
+    keys(v, "*");   // foobar: alone
+    expect_cur(v, 0, 4);
+    assert(strstr(v->message, "search hit BOTTOM") != NULL);
+    v = mk("  +  ");
+    keys(v, "*");
+    assert(strcmp(v->message, "No string under cursor") == 0);
+    run("foo b foo", P(0, 0), "d*", "foo", 0, 0);
+}
+
+static void test_substitute(void)
+{
+    run("aaa a\nabab", P(0, 0), ":s/a/b/<cr>", "baa a\nabab", 0, 0);
+    run("aaa a\nabab", P(0, 0), ":s/a/b/g<cr>", "bbb b\nabab", 0, 0);
+    run("Aaa a", P(0, 0), ":s/a/b/gi<cr>", "bbb b", 0, 0);
+    run("Aaa a", P(0, 0), ":s/a/b/g<cr>", "Abb b", 0, 0);
+    run("k=1\n  n=2 z", P(0, 0), ":%s/([a-z]+)=/\\1 = /g<cr>", "k = 1\n  n = 2 z", 1, 2);
+    run("k=1", P(0, 0), ":s/[a-z]=/<&&>/<cr>", "<k=k=>1", 0, 0);
+    run("a&b", P(0, 0), ":s/&/\\&\\\\/<cr>", "a&\\b", 0, 0);
+    run("a/b", P(0, 0), ":s#a/b#c/d#<cr>", "c/d", 0, 0);
+    run("a/b", P(0, 0), ":s/a\\/b/x\\/y/<cr>", "x/y", 0, 0);
+    run("hello", P(0, 0), ":s/l+//<cr>", "heo", 0, 0);
+    run("é x é", P(0, 0), ":s/é/e/g<cr>", "e x e", 0, 0);
+    run("aa aa", P(0, 0), ":s/\\<a/X/g<cr>", "Xa Xa", 0, 0);
+    code_vi *v = mk("abc abc\nabc");
+    keys(v, ":s/x/y/<cr>");
+    assert(strcmp(v->message, "Pattern not found: x") == 0);
+    keys(v, "/b<cr>:s//Z/<cr>");   // empty: the last pattern
+    expect_text(v, "aZc abc\nabc");
+    assert(strcmp(v->message, "1 substitution on 1 line") == 0);
+    keys(v, ":%s/b/Y/g<cr>");
+    assert(strcmp(v->message, "2 substitutions on 2 lines") == 0);
+    expect_text(v, "aZc aYc\naYc");
+    expect_cur(v, 1, 0);
+    keys(v, "u");   // one undo step for the whole :%s
+    expect_text(v, "aZc abc\nabc");
+    keys(v, ":s/(/x/<cr>");
+    assert(strncmp(v->message, "Invalid pattern", 15) == 0);
+    keys(v, ":s/a/b/q<cr>");
+    assert(strncmp(v->message, "Trailing characters", 19) == 0);
+    command[0] = '\0';
+    keys(v, ":set x<cr>");   // not a :s: the host gets it
+    assert(strcmp(command, "set x") == 0);
+    v = mk("a a a");
+    keys(v, ":s/a/b/<cr>.");   // . does not repeat :s
+    expect_text(v, "b a a");
+    run("x\nx", P(0, 0), ":s/x/y/<cr>jn", "y\nx", 1, 0);   // n finds the :s pattern
+}
+
 int main(void)
 {
     test_hjkl();
@@ -694,6 +778,8 @@ int main(void)
     test_percent();
     test_textobj();
     test_repeat();
+    test_regex();
+    test_substitute();
     printf("test_code_vi: ok\n");
     return 0;
 }

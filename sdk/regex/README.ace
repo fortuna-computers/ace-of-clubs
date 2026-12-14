@@ -1,0 +1,13 @@
+neatvi's regular expression engine (regex.c, regex.h), unchanged.
+Source: https://github.com/aligrudi/neatvi, upstream commit cdc7612, ISC licence
+(Ali Gholami Rudi). Same files as programs/vi/.
+
+Its API uses POSIX names (regcomp, regex_t...) with its own types, which would
+clash with the C library's. ace_regex.h renames them (ace_re_comp, ace_re_exec,
+ace_re_error, ace_re_free, ace_re_t, ace_re_match_t) and ace_regex.c compiles
+regex.c under those names: build only ace_regex.c, and include "ace_regex.h"
+(not <regex.h>) where the engine is used, with -I sdk/regex.
+
+Quirks: ERE syntax; an empty string never matches (not even ^$); regcomp returns
+1 on a bad pattern and regerror writes nothing; \< and \> at the first byte
+passed to regexec see no earlier character.

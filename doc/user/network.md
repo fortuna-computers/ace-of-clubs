@@ -51,6 +51,7 @@ gets an address. See [ntp](apps/shell/ntp.md).
 | [`ping`](apps/shell/ping.md) | ICMP echo requests |
 | [`nc`](apps/shell/nc.md) | send and receive bytes over TCP or UDP |
 | [`telnet`](apps/shell/telnet.md) | a Telnet client |
+| [`telnetd`](apps/shell/telnetd.md) | a Telnet server: a shell over the network |
 | [`fetch`](apps/shell/fetch.md) | HTTP and HTTPS downloads, like `curl` |
 | [`gopher`](apps/shell/gopher.md) | a Gopher browser |
 

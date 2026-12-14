@@ -225,6 +225,18 @@ TESTS += test_telnet_proto
 test_telnet_proto_SRC   = ../programs/sh/telnet/test/test_telnet_proto.c ../programs/sh/telnet/telnet_proto.c
 test_telnet_proto_FLAGS = -I ../programs/sh/telnet
 
+TESTS += test_telnetd_addr
+test_telnetd_addr_SRC   = ../programs/sh/telnetd/test/test_telnetd_addr.c ../programs/sh/telnetd/telnetd_addr.c
+test_telnetd_addr_FLAGS = -I ../programs/sh/telnetd
+
+TESTS += test_telnetd_auth
+test_telnetd_auth_SRC   = ../programs/sh/telnetd/test/test_telnetd_auth.c ../programs/sh/telnetd/telnetd_auth.c
+test_telnetd_auth_FLAGS = -I ../programs/sh/telnetd
+
+TESTS += test_telnetd_proto
+test_telnetd_proto_SRC   = ../programs/sh/telnetd/test/test_telnetd_proto.c ../programs/sh/telnetd/telnetd_proto.c
+test_telnetd_proto_FLAGS = -I ../programs/sh/telnetd
+
 TESTS += test_gopher
 test_gopher_SRC   = ../programs/sh/gopher/test/test_gopher.c ../programs/sh/gopher/gopher_url.c \
                     ../programs/sh/gopher/gopher_menu.c ../programs/sh/gopher/gopher_hist.c

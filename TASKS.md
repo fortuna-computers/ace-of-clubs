@@ -37,7 +37,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | **Step 6, encryption** | | |  |
 | 8.12 SSH client: a crypto (`ssh-crypto.md`), b protocol (`ssh-proto.md`), c program (`ssh-client.md`). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
 | **Maybe, later** | | |  |
-| 8.6a Telnet server `telnetd` (`telnetd.md`); supervised by init once 3.14 exists. | ✅ | M | Sonnet |
 | 8.6b File transfer over HTTP (`httpd`). |  |  |  |
 
 ### 9. GUI → needs 9.0
@@ -236,6 +235,7 @@ What the shell (3) needs from the kernel.
 - [x] 8.4 `nc` and `host`.
 - [x] 8.3 NTP to correct the DS1307's drift.
 - [x] 8.9 `telnet` client.
+- [x] 8.6a Telnet server `telnetd`.
 - [x] 8.5 curl-like `fetch`, plain HTTP.
 - [x] 8.10 Full-screen gopher client.
 - [x] 8.11 TLS for programs (mbedTLS) and HTTPS in `fetch`.

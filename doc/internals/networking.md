@@ -57,7 +57,7 @@ is stepped, never slewed. See [ace/ntp.h](../developer/ace/ace-ntp.md).
 ## Policy and mechanism
 
 The kernel provides the mechanism (sockets, TLS, the clock); everything else is a
-program: `wifi`, `ping`, `nc`, `host`, `telnet`, `fetch`, `gopher` and the Wi-Fi
+program: `wifi`, `ping`, `nc`, `host`, `telnet`, `telnetd`, `fetch`, `gopher` and the Wi-Fi
 window, and the Lua modules `socket` and `ssl`. See
 [Wi-Fi and network](../user/network.md).
 

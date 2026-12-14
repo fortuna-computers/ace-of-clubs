@@ -22,6 +22,26 @@ Tab moves a focus box to the next link (scrolling it into view), Shift+Tab to th
 previous one; past the last link (or before the first) the focus leaves the
 widget. Enter on a focused link follows it.
 
+**Selection.** Dragging with the left button selects text across styles, wrapped
+lines, blocks and table cells (in document order, so a table goes row by row). A
+press on a link that moves 4 px or more selects instead of following the link; a
+release without moving still follows it, and a still click elsewhere clears the
+selection. A double click selects a word and the drag then extends by words;
+Shift+click extends the selection from its anchor; dragging past the top or
+bottom edge scrolls every 50 ms. Selected text is drawn in `UI_COLOR_HIGHLIGHT_TEXT`
+on `UI_COLOR_HIGHLIGHT`. Ctrl+C or Ctrl+Insert copy, Ctrl+A selects all, and a
+right click opens the built-in menu (Copy, Select All; Cut and Paste greyed); a
+`UI_CONTEXT` callback replaces it. `ui_widget_edit` takes `UI_EDIT_COPY` (1; 0
+with nothing selected; -1 with `errno` `EFBIG` when the text is over 65536
+bytes, nothing is copied) and `UI_EDIT_SELECT_ALL` (1); Cut and Paste give 0.
+The copy is the plain text as shown, not the Markdown source: a blank line
+between blocks (a newline between tight list items and table rows), headings
+without `#`, no `> ` for quotes, rules skipped, list markers `- `, `N. `,
+`[ ] `/`[x] ` (only when the selection includes the item's start) indented two
+spaces per extra level, hard breaks as newlines, table cells joined by tabs,
+image text as `[alt]`. The selection survives scrolling, resizing and a font
+change; `ui_md_set_text` clears it.
+
 **Links.** The widget does no navigation. A click on a link (press and release on
 the same link) or Enter on the focused one sends `UI_LINK`, with the target as
 written in the text. `#anchor` links are sent too: the program decides whether to

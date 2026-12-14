@@ -10,6 +10,7 @@
 #include "md_internal.h"
 #include "ui_internal.h"
 
+#define HID_A 0x04
 #define HID_ENTER 0x28
 #define HID_TAB 0x2B
 #define HID_SPACE 0x2C
@@ -26,8 +27,12 @@
 #define WHEEL_LINES 3
 #define FIT_CELLS 60
 #define FIT_ROWS 20
+#define DRAG_PX 4             // a press on a link moves this far before it selects instead
+#define CLIP_MAX 65536        // the most ui_clip_set_text takes
+#define AUTOSCROLL_MS 50      // while a selection is dragged past the top or bottom edge
 
-typedef struct {
+typedef struct md md;
+struct md {
     ui_md_doc doc;
     ui_md_layout lay;
     bool has_text;
@@ -37,9 +42,19 @@ typedef struct {
     int press_link;           // the link the left button went down on; -1: none
     int font;                 // the font the layout was made for
     ui_widget *bar;
-} md;
+    uint32_t anchor, end;     // the selection [min, max) in document offsets; equal: none
+    bool dragging;
+    bool by_word;             // the drag extends by whole words
+    uint32_t word_from, word_to;   // the double-clicked word
+    int press_x, press_y;     // where the left button went down
+    int last_x, last_y;       // the pointer's last point while dragging
+    int scroll_timer;         // autoscroll; -1: none
+    bool own_menu;            // the built-in Copy / Select All menu is open
+};
+
 
 static int md_proc(ui_widget *w, int msg, void *arg);
+static int edit_cmd(ui_widget *w, md *m, ui_edit_cmd cmd);
 
 // ---- Geometry ------------------------------------------------------------------------
 
@@ -167,6 +182,8 @@ typedef struct {
     const md *m;
     int ox, oy;               // the page's origin in the widget (scroll applied)
     ui_paint clip;            // paint rectangle within the view, widget coordinates
+    bool limited;             // clip_to also stays inside lim (a selected span's cells)
+    ui_paint lim;
     char *buf;
     size_t cap;
 } pen;
@@ -176,6 +193,12 @@ static void clip_to(pen *p, int x, int y, int w, int h)
     int x1 = x < p->clip.x ? p->clip.x : x, y1 = y < p->clip.y ? p->clip.y : y;
     int x2 = x + w > p->clip.x + p->clip.w ? p->clip.x + p->clip.w : x + w;
     int y2 = y + h > p->clip.y + p->clip.h ? p->clip.y + p->clip.h : y + h;
+    if (p->limited) {
+        if (p->lim.x > x1) x1 = p->lim.x;
+        if (p->lim.y > y1) y1 = p->lim.y;
+        if (p->lim.x + p->lim.w < x2) x2 = p->lim.x + p->lim.w;
+        if (p->lim.y + p->lim.h < y2) y2 = p->lim.y + p->lim.h;
+    }
     ui_draw_clip(p->w, x1, y1, x2 > x1 ? x2 - x1 : 0, y2 > y1 ? y2 - y1 : 0);
 }
 
@@ -223,16 +246,20 @@ static const char *frag_text(pen *p, const ui_md_frag *f)
     return p->buf;
 }
 
-static void paint_frag(pen *p, const ui_md_frag *f)
+// Code points in the first n bytes of t (a whole-code-point cut).
+static int cp_count(const char *t, uint32_t n)
+{
+    int c = 0;
+    for (uint32_t i = 0; i < n; i++)
+        c += ((unsigned char)t[i] & 0xC0) != 0x80;
+    return c;
+}
+
+// The glyphs of s at (x, y) in color fg: bold by overstrike, italic by two clipped draws.
+static void draw_glyphs(pen *p, const ui_md_frag *f, const char *s, int x, int y, int tw, int fg)
 {
     ui_widget *w = p->w;
-    const char *s = frag_text(p, f);
-    if (s == NULL)
-        return;
     int ch = p->m->lay.ch;
-    int x = p->ox + f->x, y = p->oy + f->y, tw = ui_text_width(w, s);
-    int fg = ui_color(f->style & UI_MD_LINK ? UI_COLOR_HIGHLIGHT
-                      : f->style & UI_MD_DIM ? UI_COLOR_TEXT_DISABLED : UI_COLOR_FIELD_TEXT);
     bool bold = f->style & UI_MD_BOLD, italic = f->style & UI_MD_ITALIC;
     if (italic) {
         // Slanted: the top half one pixel to the right.
@@ -244,14 +271,57 @@ static void paint_frag(pen *p, const ui_md_frag *f)
         }
         clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
     } else {
+        clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
         ui_draw_text(w, x, y, s, fg, -1);
         if (bold)
             ui_draw_text(w, x + 1, y, s, fg, -1);
     }
+}
+
+static void draw_lines(pen *p, const ui_md_frag *f, int x, int y, int tw, int fg)
+{
+    int ch = p->m->lay.ch;
     if (f->style & UI_MD_STRIKE)
-        ui_draw_line(w, x, y + ch / 2, x + tw - 1, y + ch / 2, fg);
+        ui_draw_line(p->w, x, y + ch / 2, x + tw - 1, y + ch / 2, fg);
     if (f->style & UI_MD_LINK)
-        ui_draw_line(w, x, y + ch - 1, x + tw - 1, y + ch - 1, fg);
+        ui_draw_line(p->w, x, y + ch - 1, x + tw - 1, y + ch - 1, fg);
+}
+
+static void paint_frag(pen *p, int idx)
+{
+    const ui_md_frag *f = &p->m->lay.frags[idx];
+    ui_widget *w = p->w;
+    const char *s = frag_text(p, f);
+    if (s == NULL)
+        return;
+    int ch = p->m->lay.ch, cw = p->m->lay.cw;
+    int x = p->ox + f->x, y = p->oy + f->y, tw = ui_text_width(w, s);
+    int fg = ui_color(f->style & UI_MD_LINK ? UI_COLOR_HIGHLIGHT
+                      : f->style & UI_MD_DIM ? UI_COLOR_TEXT_DISABLED : UI_COLOR_FIELD_TEXT);
+    p->limited = false;
+    draw_glyphs(p, f, s, x, y, tw, fg);
+    draw_lines(p, f, x, y, tw, fg);
+    uint32_t from, to;
+    if (p->m->anchor == p->m->end)
+        return;
+    uint32_t a = p->m->anchor < p->m->end ? p->m->anchor : p->m->end;
+    uint32_t b = p->m->anchor < p->m->end ? p->m->end : p->m->anchor;
+    if (!ui__md_frag_sel(&p->m->lay, idx, a, b, &from, &to))
+        return;
+    // The selected cells: their background, then the glyphs again on it. The
+    // lines (underline, strike) go over it in the selection's text color.
+    const char *t = f->gen ? p->m->lay.gen : p->m->doc.text;
+    int c0 = cp_count(t + f->off, from), c1 = c0 + cp_count(t + f->off + from, to - from);
+    int sx = x + c0 * cw, sw = (c1 - c0) * cw;
+    int hl = ui_color(UI_COLOR_HIGHLIGHT), ht = ui_color(UI_COLOR_HIGHLIGHT_TEXT);
+    p->limited = true;
+    p->lim = (ui_paint){ sx, y, sw, ch };
+    clip_to(p, sx, y, sw, ch);
+    ui_draw_rect(w, sx, y, sw, ch, hl, true);
+    draw_glyphs(p, f, s, x, y, tw, ht);
+    draw_lines(p, f, x, y, tw, ht);
+    p->limited = false;
+    clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
 }
 
 static void paint(ui_widget *w, md *m, const ui_paint *pr)
@@ -274,7 +344,7 @@ static void paint(ui_widget *w, md *m, const ui_paint *pr)
     const ui_md_layout *l = &m->lay;
     int top = y1 - p.oy, bottom = y2 - p.oy;   // page coordinates
     for (int i = ui__md_first_frag_at(l, top); i < l->nfrags && l->frags[i].y < bottom; i++)
-        paint_frag(&p, &l->frags[i]);
+        paint_frag(&p, i);
     if (m->focus_link >= 0 && ui_widget_has_focus(w) && ui_widget_enabled(w))
         for (int i = 0; i < l->nhits; i++)
             if (l->hits[i].link == m->focus_link)
@@ -323,6 +393,16 @@ static bool key_down(ui_widget *w, md *m, const ui_key *k)
     int line = m->lay.ch > 0 ? m->lay.ch : 1;
     int page = view_h(w) - line > line ? view_h(w) - line : line;
     unsigned others = k->mods & ~(unsigned)UI_MOD_SHIFT;
+    if (!(k->mods & ~(unsigned)(UI_MOD_SHIFT | UI_MOD_CTRL))) {
+        if (ui__clip_key(k) == UI_EDIT_COPY) {
+            edit_cmd(w, m, UI_EDIT_COPY);
+            return true;
+        }
+        if (k->hid == HID_A && k->mods == UI_MOD_CTRL) {
+            edit_cmd(w, m, UI_EDIT_SELECT_ALL);
+            return true;
+        }
+    }
     if (k->hid == HID_TAB && others == 0) {
         bool back = k->mods & UI_MOD_SHIFT;
         int next = step_link(m, m->focus_link, back ? -1 : 1);
@@ -373,6 +453,182 @@ static int link_at(ui_widget *w, const md *m, const ui_mouse *mouse)
     return ui__md_hit_at(&m->lay, mouse->x - BORDER, mouse->y - BORDER + m->scroll);
 }
 
+// ---- Selection -----------------------------------------------------------------------
+
+static bool has_sel(const md *m)
+{
+    return m->has_text && m->anchor != m->end;
+}
+
+static void sel_range(const md *m, uint32_t *a, uint32_t *b)
+{
+    *a = m->anchor < m->end ? m->anchor : m->end;
+    *b = m->anchor < m->end ? m->end : m->anchor;
+}
+
+static void autoscroll_stop(md *m)
+{
+    if (m->scroll_timer >= 0)
+        ui_timer_cancel(m->scroll_timer);
+    m->scroll_timer = -1;
+}
+
+static void sel_clear(ui_widget *w, md *m)
+{
+    bool had = m->anchor != m->end;
+    m->anchor = m->end = 0;
+    m->dragging = m->by_word = false;
+    autoscroll_stop(m);
+    if (had)
+        ui_widget_invalidate(w);
+}
+
+// The offset under the widget point (x, y). While a drag is past an edge the
+// view can still scroll toward, the point is held at the edge, so the end
+// doesn't run ahead of the autoscroll.
+static uint32_t pos_of(ui_widget *w, md *m, int x, int y, bool drag)
+{
+    if (drag) {
+        if (y < BORDER && m->scroll > 0)
+            y = BORDER;
+        else if (y >= BORDER + view_h(w) && m->scroll < max_scroll(w, m))
+            y = BORDER + view_h(w) - 1;
+    }
+    return ui__md_pos_at(&m->lay, &m->doc, x - BORDER, y - BORDER + m->scroll);
+}
+
+// Moves the selection's end to pos; a drag by words keeps the first word whole.
+static void sel_end(ui_widget *w, md *m, uint32_t pos)
+{
+    uint32_t from = m->anchor, to = m->end;
+    if (m->by_word) {
+        uint32_t nf, nt;
+        ui__md_word_at(&m->doc, pos, &nf, &nt);
+        if (nf < m->word_from) {
+            m->anchor = m->word_to;
+            m->end = nf;
+        } else {
+            m->anchor = m->word_from;
+            m->end = nt > m->word_to ? nt : m->word_to;
+        }
+    } else {
+        m->end = pos;
+    }
+    if (from != m->anchor || to != m->end)
+        ui_widget_invalidate(w);
+}
+
+static void autoscroll_tick(int id, void *user)
+{
+    (void)id;
+    ui_widget *w = user;
+    md *m = ui_widget_data(w);
+    int dir = m->last_y < BORDER ? -1 : m->last_y >= BORDER + view_h(w) ? 1 : 0;
+    if (!m->dragging || dir == 0) {
+        autoscroll_stop(m);
+        return;
+    }
+    set_scroll(w, m, m->scroll + dir * (m->lay.ch > 0 ? m->lay.ch : 1));
+    sel_end(w, m, pos_of(w, m, m->last_x, m->last_y, true));
+}
+
+static int copy_selection(md *m)
+{
+    uint32_t a, b;
+    sel_range(m, &a, &b);
+    size_t len;
+    char *text = ui__md_sel_text(&m->doc, a, b, &len);
+    if (text == NULL)
+        return ui__fail("ui_md", errno, "copying the selection: %s", strerror(errno));
+    if (len > CLIP_MAX) {      // the clipboard's limit (ui_clip_set_text): refuse, never truncate
+        free(text);
+        return ui__fail("ui_md", EFBIG, "the selection is %zu bytes, over the clipboard's %d", len, CLIP_MAX);
+    }
+    int r = ui_clip_set_text(text, len);
+    free(text);
+    return r < 0 ? -1 : 1;
+}
+
+// UI_MSG_EDIT: Copy and Select All; Cut and Paste give 0 (the text is read-only).
+static int edit_cmd(ui_widget *w, md *m, ui_edit_cmd cmd)
+{
+    switch (cmd) {
+    case UI_EDIT_COPY:
+        return has_sel(m) ? copy_selection(m) : 0;
+    case UI_EDIT_SELECT_ALL:
+        if (!m->has_text)
+            return 0;
+        m->anchor = 0;
+        m->end = (uint32_t)m->doc.text_len;
+        m->by_word = false;
+        ui_widget_invalidate(w);
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static int can_edit(const md *m, ui_edit_cmd cmd)
+{
+    return cmd == UI_EDIT_COPY ? has_sel(m) : cmd == UI_EDIT_SELECT_ALL && m->has_text;
+}
+
+static int context(ui_widget *w, md *m, const ui_context *c)
+{
+    if (ui_emit(w, UI_CONTEXT, (void *)c) == 1)
+        return 1;
+    if (!ui_widget_has_focus(w))
+        ui_widget_focus(w);
+    if (ui__clip_menu(w, c, false, has_sel(m), false) == 0)
+        m->own_menu = true;
+    return 1;
+}
+
+static void mouse_down(ui_widget *w, md *m, const ui_mouse *mouse)
+{
+    m->press_link = -1;
+    if (!m->has_text)
+        return;
+    uint32_t pos = pos_of(w, m, mouse->x, mouse->y, false);
+    m->dragging = true;
+    m->by_word = false;
+    m->press_x = m->last_x = mouse->x;
+    m->press_y = m->last_y = mouse->y;
+    if (mouse->mods & UI_MOD_SHIFT) {
+        sel_end(w, m, pos);
+        return;
+    }
+    if (mouse->double_click) {
+        ui__md_word_at(&m->doc, pos, &m->word_from, &m->word_to);
+        m->anchor = m->word_from;
+        m->end = m->word_to;
+        m->by_word = true;
+    } else {
+        m->press_link = link_at(w, m, mouse);
+        m->anchor = m->end = pos;
+    }
+    ui_widget_invalidate(w);
+}
+
+static void mouse_move(ui_widget *w, md *m, const ui_mouse *mouse)
+{
+    if (!m->dragging || !(mouse->buttons & (1u << UI_BUTTON_LEFT)))
+        return;
+    if (m->press_link >= 0) {    // the link may still be clicked
+        if (abs(mouse->x - m->press_x) < DRAG_PX && abs(mouse->y - m->press_y) < DRAG_PX)
+            return;
+        m->press_link = -1;
+    }
+    m->last_x = mouse->x;
+    m->last_y = mouse->y;
+    sel_end(w, m, pos_of(w, m, mouse->x, mouse->y, true));
+    bool past = mouse->y < BORDER || mouse->y >= BORDER + view_h(w);
+    if (!past)
+        autoscroll_stop(m);
+    else if (m->scroll_timer < 0)
+        m->scroll_timer = ui_timer(AUTOSCROLL_MS, true, autoscroll_tick, w);
+}
+
 // ---- The proc ------------------------------------------------------------------------
 
 static int md_proc(ui_widget *w, int msg, void *arg)
@@ -380,6 +636,7 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     md *m = ui_widget_data(w);
     switch (msg) {
     case UI_MSG_DESTROY:
+        autoscroll_stop(m);
         ui__md_layout_free(&m->lay);
         ui__md_free(&m->doc);
         return 1;
@@ -408,6 +665,8 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_FOCUS_OUT:
     case UI_MSG_ENABLE:
         m->press_link = -1;
+        m->dragging = false;
+        autoscroll_stop(m);
         if (msg == UI_MSG_FOCUS_OUT)
             m->focus_link = -1;
         ui_widget_invalidate(w);
@@ -419,9 +678,12 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         const ui_mouse *mouse = arg;
         if (mouse->button != UI_BUTTON_LEFT)
             return 0;
-        m->press_link = link_at(w, m, mouse);
+        mouse_down(w, m, mouse);
         return 1;
     }
+    case UI_MSG_MOUSE_MOVE:
+        mouse_move(w, m, arg);
+        return 1;
     case UI_MSG_MOUSE_UP: {
         const ui_mouse *mouse = arg;
         if (mouse->button != UI_BUTTON_LEFT)
@@ -429,6 +691,8 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         int link = mouse->inside ? link_at(w, m, mouse) : -1;
         int pressed = m->press_link;
         m->press_link = -1;
+        m->dragging = false;
+        autoscroll_stop(m);
         if (pressed >= 0 && link == pressed)
             emit_link(w, m, link);
         return 1;
@@ -438,6 +702,23 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         return 1;
     case UI_MSG_KEY_DOWN:
         return key_down(w, m, arg);
+    case UI_MSG_EDIT:
+        return edit_cmd(w, m, *(ui_edit_cmd *)arg);
+    case UI_MSG_CAN_EDIT:
+        return can_edit(m, *(ui_edit_cmd *)arg);
+    case UI_MSG_CONTEXT:
+        return context(w, m, arg);
+    case UI_MSG_MENU: {
+        int cmd = ui__clip_menu_cmd(*(int *)arg);
+        if (!m->own_menu || cmd < 0)
+            break;
+        m->own_menu = false;
+        edit_cmd(w, m, (ui_edit_cmd)cmd);
+        return 1;
+    }
+    case UI_MSG_MENU_CLOSED:
+        m->own_menu = false;
+        return 1;
     }
     return ui_default_proc(w, msg, arg);
 }
@@ -454,6 +735,7 @@ ui_widget *ui_md_new(ui_widget *parent, int x, int y, int w, int h, unsigned fla
         return NULL;
     md *m = ui_widget_data(n);
     m->focus_link = m->press_link = -1;
+    m->scroll_timer = -1;
     m->bar = ui_scroll_new(n, 0, 0, UI_SCROLL_SIZE, UI_SCROLL_SIZE, true);
     if (m->bar == NULL) {
         ui_widget_destroy(n);
@@ -504,6 +786,7 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     m->scroll = 0;
     m->font = w->font;
     m->focus_link = m->press_link = -1;
+    sel_clear(w, m);
     ui_scroll_set_step(m->bar, m->lay.ch);
     place_bar(w, m);
     ui_widget_invalidate(w);

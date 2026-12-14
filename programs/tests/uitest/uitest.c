@@ -915,6 +915,15 @@ static void test_md(void)
     CHECK(ui_md_scroll_to_anchor(md, "nothing") == -1 && errno == ENOENT);
     CHECK(ui_md_set_scroll(md, 100000) == 0 && ui_md_scroll(md) > 0);
     CHECK(ui_md_set_scroll(md, 0) == 0 && ui_md_scroll(md) == 0);
+    // Select all and copy: the plain text as shown (9.2.18d).
+    CHECK(ui_widget_edit(md, UI_EDIT_SELECT_ALL) == 1 && ui_widget_edit(md, UI_EDIT_COPY) == 1);
+    char *copied = ui_clip_text();
+    static const char head[] = "Title\n\nPlain, bold, italic, both, struck, code, a link.\n\n"
+                               "- item\n  - nested\n[x] done\n[ ] todo\n\nquote\n\ncode block\n\n";
+    size_t n = copied ? strlen(copied) : 0;
+    CHECK(copied != NULL && strncmp(copied, head, sizeof head - 1) == 0);
+    CHECK(n >= 9 && strcmp(copied + n - 9, "last line") == 0);
+    free(copied);
     pump(100);
     CHECK(wm_sync() == 0);
     wm_client_info *me = (list(), client_of(getpid()));

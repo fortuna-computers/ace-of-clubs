@@ -1,6 +1,6 @@
 // mdview: the Markdown viewer (task 9.11). One Markdown file in a window,
 // read-only, on the Markdown view widget. Links to other .md files open
-// another mdview; Edit hands the file to the editor.
+// another mdview; Open in Editor hands the file to the editor.
 //
 //   mdview [file]
 #include <ace/path.h>
@@ -28,7 +28,7 @@
 #define WIN_H 320
 #define HID_F5 0x3E
 
-enum { M_OPEN = 1, M_EDIT, M_RELOAD, M_CLOSE, M_HELP };
+enum { M_OPEN = 1, M_EDIT, M_RELOAD, M_CLOSE, M_COPY, M_SELALL, M_HELP };
 
 extern char **environ;
 
@@ -50,17 +50,20 @@ static bool read_only(const char *path)
     return strncmp(path, "/sys/", 5) == 0 || strcmp(path, "/sys") == 0;
 }
 
-// The menu bar; Edit is greyed for a page under /sys.
+// The menu bar; Open in Editor is greyed for a page under /sys.
 static void send_menu(void)
 {
     unsigned edit = app.path[0] == '\0' || read_only(app.path) ? WM_MENU_DISABLED : 0;
     const wm_menu_item items[] = {
         { 0, 0, 0, 0, 0, "File" },
         { 1, 0, M_OPEN, WM_MOD_CTRL, 'o', "Open..." },
-        { 1, edit, M_EDIT, WM_MOD_CTRL, 'e', "Edit" },
+        { 1, edit, M_EDIT, WM_MOD_CTRL, 'e', "Open in Editor" },
         { 1, 0, M_RELOAD, 0, WM_KEY_HID(HID_F5), "Reload" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_CLOSE, WM_MOD_CTRL, 'w', "Close" },
+        { 0, 0, 0, 0, 0, "Edit" },
+        { 1, 0, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
+        { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, M_HELP, 0, 0, "About the viewer" },
     };
@@ -255,6 +258,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         break;
     case M_CLOSE:
         ui_quit();
+        break;
+    case M_COPY:
+        ui_widget_edit(app.md, UI_EDIT_COPY);    // 0 with nothing selected: harmless
+        break;
+    case M_SELALL:
+        ui_widget_edit(app.md, UI_EDIT_SELECT_ALL);
         break;
     case M_HELP: {
         char *argv[] = { MDV_HELP, MDV_HELP_PAGE, NULL };

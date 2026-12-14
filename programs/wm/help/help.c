@@ -27,7 +27,7 @@
 #define HID_RIGHT 0x4F
 #define HID_HOME 0x4A
 
-enum { M_BACK = 1, M_FORWARD, M_CONTENTS, M_CLOSE };
+enum { M_BACK = 1, M_FORWARD, M_CONTENTS, M_CLOSE, M_COPY, M_SELALL };
 
 typedef struct {
     char page[ACE_PATH_SIZE];   // relative to HELP_ROOT, no #anchor
@@ -131,6 +131,9 @@ static void send_menu(void)
     const wm_menu_item items[] = {
         { 0, 0, 0, 0, 0, "File" },
         { 1, 0, M_CLOSE, WM_MOD_CTRL, 'w', "Close" },
+        { 0, 0, 0, 0, 0, "Edit" },
+        { 1, 0, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
+        { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
         { 0, 0, 0, 0, 0, "Go" },
         { 1, app.nback > 0 ? 0 : WM_MENU_DISABLED, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
         { 1, app.nfwd > 0 ? 0 : WM_MENU_DISABLED, M_FORWARD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
@@ -321,6 +324,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         break;
     case M_CLOSE:
         ui_quit();
+        break;
+    case M_COPY:
+        ui_widget_edit(app.md, UI_EDIT_COPY);    // 0 with nothing selected: harmless
+        break;
+    case M_SELALL:
+        ui_widget_edit(app.md, UI_EDIT_SELECT_ALL);
         break;
     }
 }

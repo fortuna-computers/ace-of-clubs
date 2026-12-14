@@ -28,10 +28,15 @@ quotes, code, tables, links, bold, italic, strikethrough; images show as
 | Item | Key | What it does |
 |---|---|---|
 | File > Open... | Ctrl+O | Pick another file (filter `Markdown`, or all files); the dialog starts at the current file. |
-| File > Edit | Ctrl+E | Starts the editor (`/sys/wm/notepad`) on the file and goes on; the viewer doesn't wait. Greyed for a file under `/sys` (read-only). |
+| File > Open in Editor | Ctrl+E | Starts the editor (`/sys/wm/notepad`) on the file and goes on; the viewer doesn't wait. Greyed for a file under `/sys` (read-only). |
 | File > Reload | F5 | Reads the file again and keeps the scroll position. Use it after saving in the editor. |
 | File > Close | Ctrl+W | Closes the window. |
+| Edit > Copy | Ctrl+C | Copies the selected text (plain text, as shown). |
+| Edit > Select All | Ctrl+A | Selects the whole page. |
 | Help > About the viewer | | Starts `/sys/wm/help` on this page. |
+
+Select text by dragging with the mouse (double click selects a word, Shift+click
+extends, dragging past the edge scrolls); right click offers Copy and Select All.
 
 If the editor or Help isn't installed, a box says `Can't start <program>:
 <reason>`.

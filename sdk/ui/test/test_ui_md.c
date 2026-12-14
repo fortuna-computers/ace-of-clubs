@@ -432,6 +432,226 @@ static void test_font_change(void)
     ui_exit();
 }
 
+// ---- Selection and copy (9.2.18d2) ----
+
+#define HID_A 0x04
+#define HID_C 0x06
+#define HID_INSERT 0x49
+
+static void clip_is(const char *want)
+{
+    if (strcmp(fake_clip(), want) != 0)
+        fprintf(stderr, "clipboard \"%s\", want \"%s\"\n", fake_clip(), want);
+    assert(strcmp(fake_clip(), want) == 0);
+}
+
+static void press_at(int x, int y, unsigned mods)
+{
+    fake_press_mods(1, UI_BUTTON_LEFT, x, y, true, mods);
+    assert(ui_dispatch() == 0);
+}
+
+static void move_to(int x, int y)
+{
+    fake_move(1, x, y, 1);
+    assert(ui_dispatch() == 0);
+}
+
+static void release_at(int x, int y)
+{
+    fake_press(1, UI_BUTTON_LEFT, x, y, false);
+    assert(ui_dispatch() == 0);
+}
+
+static void drag(int x0, int y0, int x1, int y1)
+{
+    press_at(x0, y0, 0);
+    move_to(x1, y1);
+    release_at(x1, y1);
+}
+
+// "alpha beta" at y 6..20 (cell n spans x 6+7n..), "gamma delta" at y 27..41.
+#define TWO "alpha beta\n\ngamma delta\n"
+
+static void test_select_drag_and_copy(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, TWO);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 0);          // nothing selected
+    fake_clip_put(0, "keep");
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 0);
+    clip_is("keep");
+    drag(49, 10, 28, 31);                                  // "beta" .. "gam"
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("beta\n\ngam");
+    // A still click clears it.
+    click(10, 10);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 0);
+    // Backwards.
+    drag(28, 31, 49, 10);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("beta\n\ngam");
+    // Cut and Paste are refused.
+    assert(ui_widget_edit(m, UI_EDIT_CUT) == 0 && ui_widget_edit(m, UI_EDIT_PASTE) == 0);
+    // Select All, then Ctrl+C and Ctrl+Ins.
+    fake_clip_put(0, "");
+    key(HID_A, UI_MOD_CTRL);
+    key(HID_C, UI_MOD_CTRL);
+    clip_is("alpha beta\n\ngamma delta");
+    fake_clip_put(0, "");
+    key(HID_INSERT, UI_MOD_CTRL);
+    clip_is("alpha beta\n\ngamma delta");
+    // A new text clears the selection; a resize keeps it.
+    fake_clip_put(0, "");
+    ui_widget_move(m, 0, 0, 150, 100);
+    assert(ui_dispatch() == 0);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("alpha beta\n\ngamma delta");
+    set(m, TWO);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 0);
+    ui_exit();
+}
+
+static void test_select_links(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, "[ab](#x) c\n");
+    drag(8, 10, 10, 10);                                   // 2 px: still a click
+    assert(links == 1 && strcmp(last_link, "#x") == 0);
+    drag(8, 10, 18, 10);                                   // 10 px: a selection
+    assert(links == 1);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("ab");
+    ui_exit();
+}
+
+static void test_select_words(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, TWO);
+    fake_press_double(1, UI_BUTTON_LEFT, 49, 10);
+    assert(ui_dispatch() == 0);
+    release_at(49, 10);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("beta");
+    // A drag after the double click extends by whole words.
+    fake_press_double(1, UI_BUTTON_LEFT, 49, 10);
+    assert(ui_dispatch() == 0);
+    move_to(28, 31);
+    release_at(28, 31);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("beta\n\ngamma");
+    // Shift+click extends from the anchor.
+    click(49, 10);
+    press_at(28, 31, UI_MOD_SHIFT);
+    release_at(28, 31);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("beta\n\ngam");
+    assert(links == 0);
+    ui_exit();
+}
+
+static void test_select_paint(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, "alpha\n");
+    assert(ui_widget_edit(m, UI_EDIT_SELECT_ALL) == 1);
+    repaint(m);
+    char want[80];
+    snprintf(want, sizeof want, "rect 6,6 35x14 c%d fill", ui_color(UI_COLOR_HIGHLIGHT));
+    assert(fake_count(want) == 1);
+    snprintf(want, sizeof want, "text 6,6 f0 c%d", ui_color(UI_COLOR_HIGHLIGHT_TEXT));
+    assert(fake_count(want) == 1);
+    // A part of it only.
+    drag(13, 10, 27, 10);                                  // "lp"
+    repaint(m);
+    snprintf(want, sizeof want, "rect 13,6 14x14 c%d fill", ui_color(UI_COLOR_HIGHLIGHT));
+    assert(fake_count(want) == 1);
+    ui_exit();
+}
+
+static void test_select_menu(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, TWO);
+    fake_clear();
+    fake_press(1, UI_BUTTON_RIGHT, 20, 10, true);
+    assert(ui_dispatch() == 0);
+    fake_press(1, UI_BUTTON_RIGHT, 20, 10, false);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("menu popup 1 20,10 5") == 1);
+    assert(fake_count("menu item 1 f0x2 \"Cut\"") == 1);
+    assert(fake_count("menu item 2 f0x2 \"Copy\"") == 1);       // nothing selected
+    assert(fake_count("menu item 3 f0x2 \"Paste\"") == 1);
+    fake_push(&(wm_event){ .type = WM_EV_MENU_POPUP_DONE, .popup_done = { .window = 1, .picked = false } });
+    assert(ui_dispatch() == 0);
+    drag(49, 10, 28, 31);
+    fake_clear();
+    fake_press(1, UI_BUTTON_RIGHT, 20, 10, true);
+    assert(ui_dispatch() == 0);
+    fake_press(1, UI_BUTTON_RIGHT, 20, 10, false);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("menu item 2 f0x0 \"Copy\"") == 1);
+    fake_push(&(wm_event){ .type = WM_EV_MENU_POPUP_DONE, .popup_done = { .window = 1, .picked = true, .id = 2 } });
+    assert(ui_dispatch() == 0);
+    clip_is("beta\n\ngam");
+    ui_exit();
+}
+
+static void test_select_autoscroll(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    char *p = paragraphs(20, "line");
+    set(m, p);
+    free(p);
+    press_at(10, 10, 0);
+    move_to(10, 130);                                      // below the view
+    assert(ui_md_scroll(m) == 0);
+    fake_advance(50);
+    assert(ui_dispatch() == 0);
+    int s1 = ui_md_scroll(m);
+    assert(s1 > 0);
+    fake_advance(50);
+    assert(ui_dispatch() == 0);
+    assert(ui_md_scroll(m) > s1);
+    release_at(10, 130);
+    int s2 = ui_md_scroll(m);
+    fake_advance(100);
+    assert(ui_dispatch() == 0);
+    assert(ui_md_scroll(m) == s2);                         // the timer is gone
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    assert(strlen(fake_clip()) > 20);
+    ui_exit();
+}
+
+static void test_select_too_big(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    size_t n = 70000;
+    char *big = malloc(n + 2);
+    memset(big, 'a', n);
+    big[n] = '\n';
+    big[n + 1] = '\0';
+    assert(ui_md_set_text(m, big, n + 1) == 0);
+    free(big);
+    assert(ui_widget_edit(m, UI_EDIT_SELECT_ALL) == 1);
+    fake_clip_put(0, "keep");
+    quiet(true);
+    errno = 0;
+    int r = ui_widget_edit(m, UI_EDIT_COPY);
+    quiet(false);
+    assert(r == -1 && errno == EFBIG);
+    clip_is("keep");
+    ui_exit();
+}
+
 int main(void)
 {
     test_creation_and_misuse();
@@ -447,6 +667,13 @@ int main(void)
     test_wrapped_link_focus_boxes();
     test_resize();
     test_font_change();
+    test_select_drag_and_copy();
+    test_select_links();
+    test_select_words();
+    test_select_paint();
+    test_select_menu();
+    test_select_autoscroll();
+    test_select_too_big();
     printf("test_ui_md: all passed\n");
     return 0;
 }

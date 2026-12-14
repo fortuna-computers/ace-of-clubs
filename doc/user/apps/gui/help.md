@@ -43,9 +43,14 @@ link and Enter follows it.
 | Item | Key | What it does |
 |---|---|---|
 | File > Close | Ctrl+W | Closes the window. |
+| Edit > Copy | Ctrl+C | Copies the selected text of the page. |
+| Edit > Select All | Ctrl+A | Selects the whole page. |
 | Go > Back | Alt+Left | The previous page, at its scroll position. Greyed when there is none. |
 | Go > Forward | Alt+Right | Undoes a Back. Greyed when there is none. |
 | Go > Contents | Alt+Home | Shows Contents. |
+
+Select text on the page by dragging with the mouse (double click selects a word,
+Shift+click extends); right click offers Copy and Select All.
 
 Back and Forward remember 32 pages. Showing a new page (a link, a tree node,
 Contents, an `#anchor`) clears Forward.

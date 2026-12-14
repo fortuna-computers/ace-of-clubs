@@ -14,6 +14,18 @@
 // focus leaves the widget. A click on a link, or Enter on the focused link,
 // sends UI_LINK.
 //
+// Selection: dragging with the mouse selects text across styles, wrapped lines,
+// blocks and table cells (a press on a link that moves 4 px or more selects
+// instead of following it); a double click selects a word and the drag then
+// extends by words; Shift+click extends the selection; dragging past the top or
+// bottom edge scrolls. Ctrl+C or Ctrl+Insert copies, Ctrl+A selects all, and
+// the right-click menu offers Copy and Select All (a UI_CONTEXT callback
+// replaces it); ui_widget_edit takes UI_EDIT_COPY (1; 0 with nothing selected;
+// -1 and errno EFBIG over 64 KB, nothing copied) and UI_EDIT_SELECT_ALL, and
+// gives 0 for Cut and Paste. The copy is the text as shown, not the Markdown:
+// a blank line between blocks, tabs between table cells, list markers kept.
+// ui_md_set_text clears the selection.
+//
 // The widget does no navigation: every link is sent, "#anchor" ones too. The
 // program decides (ui_md_scroll_to_anchor, open a file, nothing) and keeps
 // any Back history, with ui_md_scroll and ui_md_set_scroll.

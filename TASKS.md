@@ -33,8 +33,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| **Step 6, encryption** | | |  |
-| 8.12 SSH client: a crypto (done), b protocol (done), c program (done; key login and `ssh-keygen` are 8.12d, not planned). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
 | **Maybe, later** | | |  |
 | 8.6b HTTP file server `httpd` (browse, upload, manage, drag & drop; `modules/kernel/networking.md`): b1 shared `[remote]` settings + `programs/lib/remote/`, telnetd moved (`httpd-remote.md`); b2 server core, GET/HEAD and listings (`httpd-core.md`); b3 PUT/DELETE/MKCOL/MOVE + `ace-upload.sh` (`httpd-write.md`); b4 the page's script (`httpd-page.md`). Order: b1 → b2 → b3 → b4. | ✅ | b1: S, b2: M, b3: M, b4: S | b1: Sonnet, b2: Opus, b3: Opus, b4: Sonnet |
 
@@ -42,13 +40,9 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 9.2 Widget library. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy: d1 selection model ✅, d2 widget, mdview and Help menus ✅ (done). | ✅ | d1: M, d2: M | d1: Sonnet, d2: Sonnet |
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, with sound, all after 9.17a, 9.17h1 and h2 (`modules/apps/games.md`): e1 folder, shared code and Snake ([`games-snake.md`](.claude/plans/games-snake.md)), e2 Drop, falling blocks ([`games-drop.md`](.claude/plans/games-drop.md)), e3 Lander ([`games-lander.md`](.claude/plans/games-lander.md)), e4 Swarm, alien shooter ([`games-swarm.md`](.claude/plans/games-swarm.md)), e5a Klondike engine ([`games-solitaire-rules.md`](.claude/plans/games-solitaire-rules.md)), e5b Solitaire ([`games-solitaire-ui.md`](.claude/plans/games-solitaire-ui.md), after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
-| 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core ✅, e2 shell: window, tree, tabs, editor ✅, e3 projects, Markdown and hex tabs ✅, e4 Play and output ✅, e5 Settings dialog ✅. | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M | e1: Sonnet, e2: Opus, e3: Sonnet, e4: Sonnet, e5: Sonnet |
 | 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 ([`settings-services.md`](.claude/plans/settings-services.md)). | ✅ | S | Sonnet |
 | 9.15 Andre: redraw the UI. |  |  |  |
 
@@ -71,12 +65,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | 9.17h3 Samples and the PCM stream; needs 11.11c, 11.3c2 ([`game-sound.md`](.claude/plans/game-sound.md)). | ✅ | M | Sonnet |
 | 9.17h4 Music files ([`game-music.md`](.claude/plans/game-music.md)). | ✅ | S | Sonnet |
 | 9.17h5 Lua `game.audio`, after g1 ([`game-lua-audio.md`](.claude/plans/game-lua-audio.md)). | ✅ | M | Sonnet |
-
-### 10. I2C API (anytime after 2)
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| 10.3 I2C GUI register editing (`modules/apps/i2cgui.md`): a `ui_hex_set_base`, offset column from a base (done), b editable hex view + Write changes in `i2cgui` (done), needs 10.2, 9.16a2. Order: a → b. | | a: S, b: S | Sonnet |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 
@@ -256,6 +244,7 @@ What the shell (3) needs from the kernel.
 - [x] 8.10 Full-screen gopher client.
 - [x] 8.11 TLS for programs (mbedTLS) and HTTPS in `fetch`.
 - [x] 8.17 Lua `ssl` module over TLS.
+- [x] 8.12 SSH client: a crypto, b protocol, c program (`ssh`). Key login and `ssh-keygen` are 8.12d, not planned.
 
 ### 9. GUI → needs 9.0
 
@@ -267,7 +256,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.1.1 Menu bar with the focused window's menus; theme in `[wm]` keys.
   - [x] 9.1.2 Start menu, clock and Wi-Fi icon on the bar.
   - [x] 9.1.3 Minimize, maximize, Alt+Tab, window list.
-- 9.2 Widget library (open parts in Part 1).
+- [x] 9.2 Widget library.
   - [x] 9.2.1 Core: windows, widgets, event loop, theme.
   - [x] 9.2.2 Label.
   - [x] 9.2.3 Button.
@@ -286,6 +275,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.2.16 Lua `ui.watch` for fds and sockets.
   - [x] 9.2.17 Tree view: a store, b widget, c dotted lines and icons (`ui_tree_*`).
   - [x] 9.2.18 Markdown view: a model (md4c), b layout, c widget `ui_md` (`modules/apps/markdown.md`).
+  - [x] 9.2.18d Markdown view: text selection and copy (d1 selection model, d2 widget, mdview and Help menus).
   - [x] 9.2.19a Code editor: a1 buffer (`sdk/ui/code/code_buf.c`), a2 widget (`ui_code_*`, `<ui_code.h>`).
   - [x] 9.2.19b Code editor: syntax highlighting (Lua, C, Markdown: `ui_code_set_language`, class colors), Ctrl+/ toggle comment, bracket matching skips strings and comments (`sdk/ui/code/code_syntax.c`, `code_lang_*.c`).
   - [x] 9.2.19d Code editor: folding by syntax (Lua functions and long comments, C function bodies and block comments, Markdown sections): [-]/[+] gutter boxes, Ctrl+Shift+[ ], `ui_code_fold*` (`sdk/ui/code/code_fold.c`, `code_regions.c`, `code_fold_view.c`). The vi `z` commands go with 9.2.19c3.
@@ -306,7 +296,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.4f Settings app: a Background and Appearance pages (6e18759), b Date & time and System pages (1946113).
   - [x] 9.4c Calculator, Standard and Programmer: a engines (`programs/calc/calc_std`, `calc_prog`), b the window (`/sys/calc`, `modules/apps/calc.md`).
   - [x] 9.4d Notepad (`modules/apps/notepad.md`): d1 undo and text area additions, d2 find dialog, d3 program core, d4 find/replace/go to/font/settings.
-- 9.5 Programming IDE for Lua (open parts in Part 1).
+- [x] 9.5 Programming IDE for Lua.
   - [x] 9.5e1 IDE core, pure C (`programs/ide`: `.project`, recent list, file kinds, Lua error scanner).
   - [x] 9.5e5 IDE Settings dialog (`ide_conf.[ch]` the `[ide]` keys, `ide_settings.c`: Editor, Colors, Layout, Run, Files pages; Edit > Settings...).
   - [x] 9.5e4 IDE Play, Stop and the output pane (`ide_run.c`: pty, `ui_term`, F4 to the error).
@@ -332,6 +322,7 @@ What the shell (3) needs from the kernel.
 
 - [x] 10.1 Shared, locked I2C bus for programs.
 - [x] 10.2 GUI application for I2C `/sys/wm/i2cgui` (`modules/apps/i2cgui.md`).
+- [x] 10.3 I2C GUI register editing: a `ui_hex_set_base` (offset column from a base), b editable hex view and Write changes in `i2cgui`.
 
 ### 11. Audio
 

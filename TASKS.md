@@ -85,7 +85,9 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;11.3c2 PCM stream fds: `file_pcm.c`, `ace_pcm_open` (write blocks, O_NONBLOCK, poll, close drains), `pcmtest`. Plan `audio-pcm.md`; after 11.3c1. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.3d Master volume: `ace_audio_volume`/`ace_audio_set_volume`, `volume [N|+N|-N]` command, deferred save to `/sd/var/volume` (`audio_save` task). Plan `audio-volume.md`; needs 11.2c, 11.3a. | ✅ | S | Sonnet |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
-| 11.8 Volume button on the bar, next to the clock: a slider for the master volume and a speaker/phone switch (CTRL on GPIO 2, headphones always on the DAC); needs 11.2b, 11.3d (no change notification: read the volume when the menu opens). |  |  |  |
+| 11.8 Volume button on the bar, next to the clock: slider for the master volume, speaker on/off (headphones always play). Split, DECISIONS "Volume button (11.8) planned" (`modules/kernel/audio.md`). Order: a → b. | ✅ | | |
+| &nbsp;&nbsp;&nbsp;11.8a Speaker switch for programs: `ace_audio_speaker`/`ace_audio_set_speaker`, saved in `/sd/var/speaker`, `volume speaker [on\|off]`. Plan `volume-speaker.md`; after 11.3d. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.8b WM: speaker icon on the bar and its drop-down (slider, Speaker line), drawn by the WM like the calendar. Plan `volume-bar.md`; after 11.8a. | ✅ | M | Sonnet |
 | 11.9 Synthesizer program: choose a channel's waveform and envelope (11.3b), play the notes on the keyboard; needs 11.3b. |  |  |  |
 | 11.10 WAV player: `play file.wav` through the PCM streams; needs 11.3c. |  |  |  |
 | 11.11 MP3 player: needs 11.10 and a decoder library (minimp3 is a new dependency: Andre's OK first). |  |  |  |

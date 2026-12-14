@@ -32,6 +32,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_menu.c`, `wm_menu.h`: menu sets, layout, shortcuts and navigation rules (plain C, host-tested).
 - `wm_startmenu.c`, `wm_startmenu.h`: Start menu items from `start.menu` files and command-line splitting (plain C).
 - `wm_status.c`, `wm_status.h`: the clock's text and the Wi-Fi drop-down's lines and items (plain C).
+- `wm_desks.c`, `wm_desks.h`: the desktop keys Alt+1..4 / Alt+Shift+1..4 and the reserved-shortcut test (plain C, host-tested); the desktops themselves are `desk_switch`/`desk_move` in `wm_windows.c` (`win_t.desk`).
 - `wm_states.c`, `wm_states.h`: most-recently-used order, Alt+Tab keys, maximize and restore rectangles (plain C).
 - `wm_theme.c`, `wm_theme.h`: the theme's keys, defaults and checks from the `[wm]` settings (plain C).
 - `wm_route.c`, `wm_route.h`: mouse-motion merging, the pointer grab, the escape keys (plain C).
@@ -40,7 +41,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_alloc.c`, `wm_alloc.h`: window ids and the card's image and font slots (plain C).
 - `wm_clip.c`: the clipboard's store (task 9.2.13): one reference-counted buffer, its checks (64 KB, type, UTF-8); the CLIP_GET stream and CLIP_SET's batch are in `wm_clients.c` (plain C, host-tested).
 - `wm_shot.c`, `wm_shot.h`: a screenshot's state (task 12.3b): one shot at a time, the rectangle asked of the card, the chunks forwarded or dropped, the final REPLY (plain C, host-tested); `WM_SHOT` and the card's chunks are handled in `wm_clients.c`.
-- `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_clip.c`, `test_wm_shot.c`, `test_wm_calendar.c`.
+- `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_desks.c`, `test_wm_clip.c`, `test_wm_shot.c`, `test_wm_calendar.c`.
 
 `sdk/wm/`:
 - `wm_client.c`, `wm_client.h`: the client library (queues, HELLO, windows, drawing, events).

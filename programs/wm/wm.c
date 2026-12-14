@@ -13,6 +13,7 @@
 // This file: the card (open, GUI mode, writes, events), the main loop, and
 // what each card event means for the clients.
 #include "wm.h"
+#include "wm_desks.h"
 
 #include <ace/config.h>
 #include <ace/gpu.h>
@@ -309,6 +310,18 @@ static void keyboard(const FcEvent *ev)
         if (switcher_key(ev)) {   // Alt+Tab, and every key while its box is open
             if (ev->pressed)
                 wm_keys_keep(&keys, ev->key.hid);
+            break;
+        }
+        bool move;
+        int desk = wm_desk_key(ev, &move);
+        if (desk >= 0) {   // Alt+1..4, Alt+Shift+1..4; not during a pointer grab
+            if (!grab.active) {
+                if (!move)
+                    desk_switch(desk);
+                else if (win_focused() != NULL)
+                    desk_move(win_focused(), desk);
+            }
+            wm_keys_keep(&keys, ev->key.hid);
             break;
         }
         if (ev->pressed && pmenu_key(ev)) {   // every key while a popup menu is open

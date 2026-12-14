@@ -67,6 +67,7 @@ typedef struct {
     bool modal;                  // WM_WINDOW_MODAL: a modal dialog (task 9.2.12a)
     uint16_t owner_id;           // the window this dialog blocks; 0: none
     uint32_t born;               // creation order: an owner's newest dialog is its top
+    uint8_t desk;                // its virtual desktop 0..WM_DESKS-1 (task 9.14a)
     uint8_t state;               // WM_STATE_*
     uint8_t unminimize;          // minimized: the state a restore by the user goes back to
     wm_rect normal;              // maximized (also when minimized since): the rectangle a restore gives back
@@ -253,6 +254,12 @@ void win_request_state(win_t *w, uint8_t state);
 // The user picked w (the Windows menu, Alt+Tab): restored if minimized (to
 // the state it had), raised and focused (its top, when blocked).
 void win_activate(win_t *w);
+// The current desktop (task 9.14a); a window of another one is off screen.
+int desk_now(void);
+bool win_hidden(const win_t *w);
+// Switch to desktop n (0..WM_DESKS-1), or move w's chain to it.
+void desk_switch(int n);
+void desk_move(win_t *w, int n);
 // Modal dialogs (task 9.2.12a; doc/wm.md "Modal windows"). w owns a
 // dialog (it is blocked); the last dialog of w's chain (w itself when it
 // owns none); the window at the bottom of w's chain (w when not owned).

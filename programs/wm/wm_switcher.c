@@ -108,7 +108,14 @@ static void close_box(void)
 
 bool switcher_key(const FcEvent *ev)
 {
-    const wm_mru *m = wins_mru();
+    const wm_mru *all = wins_mru();
+    wm_mru here = { 0 };   // this desktop's windows only
+    for (int i = 0; i < all->n; i++) {
+        win_t *w = win_find(all->ids[i]);
+        if (w != NULL && !win_hidden(w))
+            here.ids[here.n++] = all->ids[i];
+    }
+    const wm_mru *m = &here;
     win_t *f = wm_focus != 0 ? win_find(wm_focus) : NULL;   // a dialog: its root is listed
     switch (wm_switch_key(&sw, ev, m->ids, m->n, f != NULL ? win_root(f)->id : wm_focus)) {
     case WM_SWITCH_PASS:

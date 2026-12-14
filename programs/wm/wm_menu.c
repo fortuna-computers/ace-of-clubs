@@ -1,5 +1,6 @@
 // Menus: checks, layout, shortcuts and navigation (wm_menu.h).
 #include "wm_menu.h"
+#include "wm_desks.h"
 
 #include <errno.h>
 #include <stdarg.h>
@@ -40,7 +41,8 @@ static bool is_hid(uint32_t key)
 // The WM's own keys, which no shortcut may take: F10 (any modifiers but
 // Shift: Shift+F10 is the program's context menu key, task 9.2.9),
 // Ctrl+Alt+Backspace and Ctrl+Alt+W (as the escape keys: Ctrl and Alt, any
-// others), Alt+Tab and Alt+Shift+Tab (task 9.1.3).
+// others), Alt+Tab and Alt+Shift+Tab (task 9.1.3), and the desktop keys
+// Alt+1..4 and Alt+Shift+1..4 (task 9.14a).
 static const char *reserved(uint8_t mods, uint32_t key)
 {
     uint32_t hid = is_hid(key) ? key & 0xFF : 0;
@@ -55,6 +57,8 @@ static const char *reserved(uint8_t mods, uint32_t key)
     if ((mods == WM_MOD_ALT || mods == (WM_MOD_ALT | WM_MOD_SHIFT))
         && (hid == WM_HID_TAB || ch == '\t'))
         return "Alt+Tab";
+    if (wm_desk_reserved(mods, key))
+        return "Alt+1..4";
     return NULL;
 }
 

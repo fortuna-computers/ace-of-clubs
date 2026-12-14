@@ -276,6 +276,17 @@ static void test_refusals(void)
             I(1, 0, 1, CTRL | ALT, WM_KEY_HID(WM_HID_BACKSPACE), "a"));
     REFUSED("item 1: Alt+Tab is the window manager's key", I(0, 0, 0, 0, 0, "T"),
             I(1, 0, 1, ALT | SHIFT, WM_KEY_HID(WM_HID_TAB), "a"));
+    REFUSED("item 1: Alt+1..4 is the window manager's key", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, ALT, '2', "a"));
+    REFUSED("item 1: Alt+1..4 is the window manager's key", I(0, 0, 0, 0, 0, "T"),
+            I(1, 0, 1, ALT | SHIFT, WM_KEY_HID(0x21), "a"));
+    {   // Ctrl+2 and Alt+5 are free
+        wm_menu_item ok[] = { I(0, 0, 0, 0, 0, "T"), I(1, 0, 1, CTRL, '2', "a"),
+                              I(1, 0, 2, ALT, '5', "b") };
+        wm_menu *m;
+        assert(parse(ok, 3, &m) == 0);
+        wm_menu_free(m);
+    }
     REFUSED("not a HID code", I(0, 0, 0, 0, 0, "T"), I(1, 0, 1, 0, WM_KEY_HID(0x100), "a"));
 
     // More than 12 titles; more than 255 items.

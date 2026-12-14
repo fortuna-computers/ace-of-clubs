@@ -291,12 +291,12 @@ test: $(HOST_BUILD)/liblua.a
 	    ../programs/wm/test/test_wm_calendar.c ../programs/wm/wm_calendar.c
 	$(HOST_BUILD)/test_wm_calendar
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client -o $(HOST_BUILD)/test_wm_menu \
-	    ../programs/wm/test/test_wm_menu.c ../programs/wm/wm_menu.c ../programs/wm/wm_theme.c \
+	    ../programs/wm/test/test_wm_menu.c ../programs/wm/wm_menu.c ../programs/wm/wm_desks.c ../programs/wm/wm_theme.c \
 	    ../sdk/wm/wm_proto.c
 	$(HOST_BUILD)/test_wm_menu
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client -I ../sdk/include \
 	    -o $(HOST_BUILD)/test_wm_start ../programs/wm/test/test_wm_start.c ../programs/wm/wm_startmenu.c \
-	    ../programs/wm/wm_status.c ../programs/wm/wm_menu.c ../sdk/wm/wm_proto.c
+	    ../programs/wm/wm_status.c ../programs/wm/wm_menu.c ../programs/wm/wm_desks.c ../sdk/wm/wm_proto.c
 	$(HOST_BUILD)/test_wm_start
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wificonf -I ../sdk/include \
 	    -o $(HOST_BUILD)/test_wificonf ../programs/wificonf/test/test_wificonf.c ../programs/wificonf/wificonf_text.c
@@ -315,6 +315,9 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client \
 	    -o $(HOST_BUILD)/test_wm_states ../programs/wm/test/test_wm_states.c ../programs/wm/wm_states.c
 	$(HOST_BUILD)/test_wm_states
+	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client \
+	    -o $(HOST_BUILD)/test_wm_desks ../programs/wm/test/test_wm_desks.c ../programs/wm/wm_desks.c
+	$(HOST_BUILD)/test_wm_desks
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client -I ../sdk/include \
 	    -o $(HOST_BUILD)/test_wm_clip ../programs/wm/test/test_wm_clip.c ../programs/wm/wm_clip.c
 	$(HOST_BUILD)/test_wm_clip

@@ -105,6 +105,13 @@ loses the focus; no `WM_EV_GEOMETRY` is sent, and drawing to it is accepted and
 dropped. Restoring puts it back where it was, raised and focused, and the
 program redraws on the Expose events.
 
+A window on another virtual desktop (Alt+1..4) behaves the same way: it is off
+screen, gets no mouse events and no focus, drawing to it is dropped, and the
+program redraws on the Expose events when the user comes back. No `WM_EV_STATE`
+is sent for it, and its state (normal, minimized, maximized) is kept. A
+dialog belongs to its owner's desktop. A window created while the user is on
+desktop 2 is on desktop 2.
+
 **Modal windows.** A window created with `modal` and an `owner` blocks that
 window: the window manager centers the dialog over the owner and keeps the
 owner's focus and clicks for the dialog. Most programs use the widget
@@ -226,7 +233,7 @@ int wm_menu_popup(uint16_t win, int x, int y, const wm_menu_item *items, size_t 
 
 `wm_menu_set` gives a window menus. The window manager shows the focused
 window's menus in its menu bar and sends `WM_EV_MENU` when an item is picked,
-by the mouse, by F10 and the keyboard, or by its shortcut. `items` is the whole
+by the mouse, by F10 and the keyboard, or by its shortcut (Alt+1..4 and Alt+Shift+1..4 belong to the desktops and are refused). `items` is the whole
 set: titles at depth 0, their items at depth 1 and submenu items at depth 2
 (submenus go one level deep). It replaces the window's menus; `n` 0 removes
 them. Limits: 12 titles, 255 items, labels of 40 bytes (20 for titles), and

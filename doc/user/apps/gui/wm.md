@@ -26,7 +26,15 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 - **Maximize** makes the window fill the screen below the bar; it cannot be
   moved or resized meanwhile. A double-click on the title bar does the same,
   and restores a maximized window (not for fixed-size windows and dialogs).
-- **Alt+Tab** shows a box listing the windows, most recently used first; keep
+- **Desktops**: there are four virtual desktops. **Alt+1** to **Alt+4**
+  switch to one; **Alt+Shift+1** to **Alt+Shift+4** move the focused window
+  (with its dialogs) to another desktop. A window stays on the desktop it
+  was opened on; the programs are not told. Each desktop keeps its own
+  windows, minimized state and focus. Choosing a window of another desktop
+  (Alt+Tab is limited to this desktop; the Start menu opening a program that
+  already runs elsewhere) switches to it. Open drop-downs and menus close
+  when you switch.
+- **Alt+Tab** shows a box listing this desktop's windows, most recently used first; keep
   Alt down and press Tab (or Down) to move down, Shift+Tab (or Up) to move up,
   and let go of Alt to switch. Esc cancels. Alt+Shift+Tab starts at the last
   window.
@@ -45,6 +53,8 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 | Key | Action |
 |---|---|
 | Alt+Tab, Alt+Shift+Tab | the window switcher |
+| Alt+1..4 | switch to desktop 1-4 |
+| Alt+Shift+1..4 | move the focused window to desktop 1-4 |
 | F10 | open the menus |
 | Ctrl+Alt+W | disconnect the program that owns the focused window |
 | Ctrl+Alt+Backspace | quit the window manager |

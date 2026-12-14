@@ -28,6 +28,7 @@
 // minimized, restored or destroyed. Owned dialogs stay out of the MRU
 // order (so out of Alt+Tab), which lists their root window instead.
 #include "wm.h"
+#include "wm_desks.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -43,6 +44,7 @@ uint16_t wm_focus;
 static wm_ids ids;
 static uint32_t stamps;
 static wm_mru mru;                 // the normal windows, last focused first
+static uint8_t desk_cur;           // the current virtual desktop
 static int tile_slot = -1;         // the desktop tile's image slot
 
 int wm_bar_h(void)
@@ -371,7 +373,24 @@ static void draw_frame(win_t *w)
         wm_frame_draw(w->id, w->outer, w->title, w->id == wm_focus, frame_kind(w));
 }
 
-// The card's configure for w to outer, or off screen while minimized: a
+int desk_now(void)
+{
+    return desk_cur;
+}
+
+bool win_hidden(const win_t *w)
+{
+    return w->desk != desk_cur;
+}
+
+// Off screen: minimized, or on another desktop.
+static bool off_screen(const win_t *w)
+{
+    return w->state == WM_STATE_MINIMIZED || win_hidden(w);
+}
+
+// The card's configure for w to outer, or off screen while minimized or on
+// another desktop: a
 // screen's width further right (at least at the screen's right edge), so
 // the card's move copies none of its pixels. A move that kept a 1-pixel
 // column to copy at the right edge left the card sending no more window
@@ -379,7 +398,7 @@ static void draw_frame(win_t *w)
 static void card_configure(wm_cmd *c, const win_t *w, wm_rect outer)
 {
     int w0 = wm_screen_now.width;
-    int16_t x = w->state != WM_STATE_MINIMIZED ? outer.x
+    int16_t x = !off_screen(w) ? outer.x
               : (int16_t)(outer.x > 0 ? outer.x + w0 : w0);
     WM_CMD(*c, fc_configure_window, w->id, x, outer.y, outer.w, outer.h);
 }
@@ -388,7 +407,7 @@ static bool visible(void *ctx, uint16_t id)
 {
     (void)ctx;
     win_t *w = win_find(id);
-    return w != NULL && w->state != WM_STATE_MINIMIZED;
+    return w != NULL && !off_screen(w);
 }
 
 // The focus to the most recently used visible window, or the root.
@@ -558,14 +577,18 @@ int win_create(client_t *owner, const wm_msg *m)
                   .motion = (m->create.flags & WM_WINDOW_MOTION) != 0,
                   .fixed = (m->create.flags & WM_WINDOW_FIXED) != 0, .modal = modal,
                   .owner_id = dlg_owner != NULL ? dlg_owner->id : 0, .born = ++births,
+                  .desk = dlg_owner != NULL ? dlg_owner->desk : desk_cur,
                   .pending = -1, .background = m->create.background, .stamp = ++stamps };
     strcpy(w->title, m->create.title);
     // Until the card says where (FC_EV_CONFIGURED), the geometry is unknown: w 0.
     if (!place && r.w != 0)
         w->outer = (wm_rect){ left, top, (uint16_t)ow, (uint16_t)oh };
 
+    // A dialog of a window on another desktop is created off screen.
     FcWindow fw = { .id = id,
-                    .x = place ? FC_PLACE_AUTO : left,
+                    .x = place ? FC_PLACE_AUTO
+                       : win_hidden(w) ? (int16_t)(left > 0 ? left + wm_screen_now.width : wm_screen_now.width)
+                       : left,
                     .y = top,
                     .w = (uint16_t)ow, .h = (uint16_t)oh, .background = m->create.background,
                     .flags = (uint8_t)((popup ? FC_WINDOW_POPUP : 0)
@@ -575,7 +598,7 @@ int win_create(client_t *owner, const wm_msg *m)
     WM_CMD(c, fc_create_window, &fw);
     if (!popup && frame_kind(w) != WM_FRAME_NORMAL)   // fixed, an owned dialog
         WM_CMD(c, fc_window_zone_set, id, (uint8_t)frame_kind(w));
-    if (!popup) {
+    if (!popup && !win_hidden(w)) {
         WM_CMD(c, fc_set_focus, id);
         wm_mru_front(&mru, win_root(w)->id);
     }
@@ -692,6 +715,11 @@ void win_configured(uint16_t id, wm_rect outer)
         wm_cmd_flush(&c);
     }
     set_outer(w, outer);
+    if (win_hidden(w) && outer.x < wm_screen_now.width) {   // placed on screen: off it again
+        wm_cmd c = { 0 };
+        card_configure(&c, w, outer);
+        wm_cmd_flush(&c);
+    }
     if (w->pending >= 0) {   // a WINDOW_STATE that came before the placement
         uint8_t state = (uint8_t)w->pending;
         w->pending = -1;
@@ -762,7 +790,7 @@ bool win_title_double_click(uint16_t id, int x, int y)
 static void send_focus(uint16_t id, bool in)
 {
     win_t *w = win_find(id);
-    if (w == NULL || w->told_focus == in || (in && w->state == WM_STATE_MINIMIZED))
+    if (w == NULL || w->told_focus == in || (in && off_screen(w)))
         return;
     w->told_focus = in;
     wm_msg m = { .type = WM_FOCUS, .id = id, .on = in };
@@ -774,7 +802,7 @@ void win_focus_changed(uint16_t now, uint16_t previous)
 {
     wm_focus = now;
     win_t *w = win_find(now);
-    if (w != NULL && w->state == WM_STATE_MINIMIZED) {
+    if (w != NULL && off_screen(w)) {
         // The card's pick (the focused window or the dialog went): not a
         // minimized window.
         wm_cmd c = { 0 };
@@ -850,7 +878,7 @@ void win_set_state(win_t *w, uint8_t state)
             wm_mru_back(&mru, w->id);
         if (w->id == wm_focus)
             focus_elsewhere(&c);
-    } else if (old == WM_STATE_MINIMIZED) {
+    } else if (old == WM_STATE_MINIMIZED && !win_hidden(w)) {
         WM_CMD(c, fc_set_focus, w->id);   // raised and focused; its Exposes follow
     }
     wm_cmd_flush(&c);
@@ -885,6 +913,8 @@ void win_request_state(win_t *w, uint8_t state)
 
 void win_activate(win_t *w)
 {
+    if (win_hidden(w))
+        desk_switch(w->desk);
     if (w->state == WM_STATE_MINIMIZED)
         win_set_state(w, w->unminimize);   // focuses it, and restores its chain
     wm_cmd c = { 0 };
@@ -995,7 +1025,7 @@ void wins_recreate(void)
     for (int i = 0; i < n; i++) {
         win_t *w = order[i];
         bool known = w->outer.w != 0;
-        bool off = w->state == WM_STATE_MINIMIZED;   // stays off screen
+        bool off = off_screen(w);   // stays off screen
         FcWindow fw = { .id = w->id,
                         .x = !known ? FC_PLACE_AUTO
                            : off ? (int16_t)wm_screen_now.width
@@ -1015,4 +1045,64 @@ void wins_recreate(void)
         WM_CMD(c, fc_set_focus, wm_focus);
         wm_cmd_flush(&c);
     }
+}
+
+// ---- Virtual desktops (task 9.14a) ------------------------------------------
+
+// Put every placed window where it belongs after a desktop change: on
+// screen or off it. Only the windows in the set are touched.
+static void desks_place(wm_cmd *c, const win_t *only_chain_of)
+{
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {
+        const win_t *w = &wm_windows[i];
+        if (!w->used || w->outer.w == 0)
+            continue;
+        if (only_chain_of != NULL && win_root((win_t *)w) != only_chain_of)
+            continue;
+        card_configure(c, w, w->outer);
+        if (c->n > sizeof c->b - 64)
+            wm_cmd_flush(c);
+    }
+}
+
+void desk_switch(int n)
+{
+    if (n < 0 || n >= WM_DESKS || n == desk_cur)
+        return;
+    switcher_close();
+    pmenu_close();
+    bar_close();
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {   // a client's popups close with their desktop
+        win_t *p = &wm_windows[i];
+        if (p->used && p->popup && p->desk == desk_cur) {
+            wm_msg m = { .type = WM_POPUP_OUTSIDE, .id = p->id };
+            cli_send(p->owner, &m);
+        }
+    }
+    wm_debug("desktop %d", n + 1);
+    desk_cur = (uint8_t)n;
+    wm_cmd c = { 0 };
+    desks_place(&c, NULL);
+    focus_elsewhere(&c);
+    wm_cmd_flush(&c);
+}
+
+void desk_move(win_t *w, int n)
+{
+    if (w == NULL || n < 0 || n >= WM_DESKS || n == w->desk)
+        return;
+    win_t *root = win_root(w);
+    bool had_focus = wm_focus != 0 && win_find(wm_focus) != NULL
+                     && win_root(win_find(wm_focus)) == root;
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {
+        win_t *d = &wm_windows[i];
+        if (d->used && win_root(d) == root)
+            d->desk = (uint8_t)n;
+    }
+    wm_debug("window %u moved to desktop %d", root->id, n + 1);
+    wm_cmd c = { 0 };
+    desks_place(&c, root);
+    if (had_focus)
+        focus_elsewhere(&c);
+    wm_cmd_flush(&c);
 }

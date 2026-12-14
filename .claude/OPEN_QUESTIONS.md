@@ -139,3 +139,7 @@ Provisional choices made in code or tests, waiting for a decision.
 ## System monitor sizes and rates (9.18)
 
 - Provisional picks, agreed in a defaults sheet but not tried on the screen: panel 128 px wide, top right, 8 px margins; charts 120 × 24 px with 120 s of history (1 px/s); public IP every 10 min (1 min after a failure); default `monitor` color. Lives in `programs/wm/wm_monitor_data.c` and `wm_pubip.c` once built (plans `sysmon-panel.md`, `sysmon-pubip.md`). Revisit after Andre sees it.
+
+## I2C GUI scan on the UI thread (10.2)
+
+- **I2C GUI scan on the UI thread.** `ace_i2c_scan` probes 112 addresses (50 ms timeout each, `kernel/drivers/i2c/` `PROBE_TIMEOUT_MS`); normally well under a second, but a stuck bus could freeze the window for seconds. Provisional: called directly from the Scan callback (simplest). Alternative: a thread + pipe + `ui_watch_fd`, as `wificonf`'s scan. Lives in `programs/i2cgui/i2cgui.c` once built (plan `i2c-gui.md`).

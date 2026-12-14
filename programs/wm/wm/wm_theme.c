@@ -12,6 +12,7 @@ typedef enum {
     COLOR_OR_NONE,    // 0-15 or none
     PATTERN,          // none, dots, checker
     FONT,             // 0-4
+    YES_NO,           // yes or no
 } kind;
 
 // Every key: its kind, where it goes, and its default (the card demo look,
@@ -41,6 +42,9 @@ static const struct {
     { "wm", "title_text", COLOR, offsetof(wm_theme, title_text), "0" },
     { "wm", "title_focused", COLOR, offsetof(wm_theme, title_focused), "3" },
     { "wm", "title_focused_text", COLOR, offsetof(wm_theme, title_focused_text), "15" },
+    { "wm", "show_monitor", YES_NO, offsetof(wm_theme, show_monitor), "yes" },
+    { "wm", "monitor", COLOR, offsetof(wm_theme, monitor), "15" },
+    { "wm", "monitor_back", COLOR_OR_NONE, offsetof(wm_theme, monitor_back), "none" },
     { "ui", "face", COLOR, offsetof(wm_theme, ui_face), "15" },
     { "ui", "text", COLOR, offsetof(wm_theme, ui_text), "0" },
     { "ui", "bevel_dark", COLOR, offsetof(wm_theme, ui_bevel_dark), "0" },
@@ -59,6 +63,7 @@ static const char *const allowed[] = {
     [COLOR_OR_NONE] = "not a color 0-15 or none",
     [PATTERN] = "not none, dots or checker",
     [FONT] = "not a font 0-4",
+    [YES_NO] = "not yes or no",
 };
 
 static const uint8_t font_sizes[][2] = { { 7, 14 }, { 8, 15 }, { 8, 16 }, { 8, 16 }, { 6, 9 } };
@@ -95,6 +100,11 @@ static bool parse(kind k, const char *s, wm_theme *t, size_t at)
         if (!number(s, 0, 4, &v))
             return false;
         *field = (uint8_t)v;
+        return true;
+    case YES_NO:
+        if (strcmp(s, "yes") != 0 && strcmp(s, "no") != 0)
+            return false;
+        *(bool *)field = s[0] == 'y';
         return true;
     case PATTERN:
         for (size_t i = 0; i < sizeof patterns / sizeof patterns[0]; i++) {

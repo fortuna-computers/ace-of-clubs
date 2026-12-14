@@ -59,7 +59,9 @@ and the Wi-Fi configuration window save them in the board's flash memory.
 `wm.*` and `ui.*` keys are colors, as numbers 0-15 from the graphics card's
 16-color palette, plus a few choices (`wm.desktop_pattern`: `none`, `dots` or
 `checker`; `wm.font`: 0-4; `wm.clock_format`: a `strftime` format such as
-`%H:%M`). The comments of `/sys/etc/system.conf` list every key. Apply a change
+`%H:%M`; `wm.show_monitor`: `yes` or `no`, the system monitor panel on the
+desktop, with its colors `wm.monitor` (graphs, bar and text) and
+`wm.monitor_back` (a color, or `none` for the desktop's plain color)). The comments of `/sys/etc/system.conf` list every key. Apply a change
 with `wm reload`, or change them in the [Settings](apps/gui/settings.md)
 window, which also offers ready-made themes.
 

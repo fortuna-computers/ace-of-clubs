@@ -165,7 +165,7 @@ static size_t tile_file(uint8_t *f)
 }
 
 // The pattern over a rectangle of the root, tile by tile, each cut to it.
-static void paint_desktop(int x, int y, int w, int h)
+static void paint_pattern(int x, int y, int w, int h)
 {
     if (wm_theme_now.desktop_pattern == WM_PATTERN_NONE || tile_slot < 0 || w <= 0 || h <= 0)
         return;
@@ -187,8 +187,31 @@ static void paint_desktop(int x, int y, int w, int h)
     wm_cmd_flush(&c);
 }
 
+// The pattern, except under the monitor panel (which paints its own fill),
+// then the panel's part of the rectangle.
+static void paint_desktop(int x, int y, int w, int h)
+{
+    wm_rect p;
+    if (!monitor_rect(&p)) {
+        paint_pattern(x, y, w, h);
+        return;
+    }
+    int x1 = x + w, y1 = y + h, px1 = p.x + p.w, py1 = p.y + p.h;
+    int top = p.y > y ? (p.y < y1 ? p.y : y1) : y;                  // rows above the panel
+    int bottom = py1 < y1 ? (py1 > y ? py1 : y) : y1;               // rows below it
+    paint_pattern(x, y, w, top - y);
+    paint_pattern(x, bottom, w, y1 - bottom);
+    int mid0 = top, mid1 = bottom;
+    int left = p.x > x ? (p.x < x1 ? p.x : x1) : x;
+    int right = px1 < x1 ? (px1 > x ? px1 : x) : x1;
+    paint_pattern(x, mid0, left - x, mid1 - mid0);
+    paint_pattern(right, mid0, x1 - right, mid1 - mid0);
+    monitor_paint(x, y, w, h);
+}
+
 void desktop_setup(void)
 {
+    monitor_setup();
     if (tile_slot < 0)
         tile_slot = wm_slot_alloc(&wm_images, WM_SELF);
     if (tile_slot < 0) {

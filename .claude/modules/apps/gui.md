@@ -26,6 +26,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_barparts.c`: the bar's own titles (Start, Windows, Wi-Fi, clock) as small menus (the clock's list is a placeholder: the calendar replaces it); the Wi-Fi one ends with "Configure..." (opens `/sys/wm/wificonf`).
 - `wm_start.c`: the Start menu's items; launching and reaping programs, `start_open_app` (start a program or raise its window), About, kshell, Quit GUI, Restart, Turn off.
 - `wm_calview.c`: the calendar drop-down under the clock (9.4b): drawn into the open clock title's popup, its clicks, keys and 1 s tick, called from `wm_menubar.c`.
+- `wm_monitor_data.c`/`.h`: the system monitor panel's rules (9.18b): sample history, percent math, text formatters, layout; host-tested. `wm_monitor.c`: samples the kernel each second and draws the panel into the root (charts scroll under a clip), exposes repaint it; `wm_windows.c` `paint_desktop` leaves its rectangle alone.
 - `wm_calendar.c`, `wm_calendar.h`: the calendar's month math, grid, layout and hit test (plain C, host-tested).
 - `wm_dialog.c`: the WM's own dialogs (confirmations, About).
 - `wm_switcher.c`: the Alt+Tab switcher box.

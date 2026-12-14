@@ -14,7 +14,7 @@ typedef struct {
     st_kind kind;
 } st_key;
 
-#define ST_NKEYS 21
+#define ST_NKEYS 23
 extern const st_key st_keys[ST_NKEYS];   // the Appearance page's keys, in the page's order
 
 // Is value a good one for the key's kind?

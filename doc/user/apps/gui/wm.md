@@ -12,6 +12,19 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   **Start menu**, then the menus of the focused program. At the right: the
   the desktop numbers **1** to **4** (the current desktop highlighted; a
   click switches to it), the **Windows** menu, the **Wi-Fi** menu and the clock.
+- **The system monitor** is a panel at the desktop's top right, under all
+  the windows (a window covers it; it shows on every desktop). In a small font
+  it shows three charts of the last two minutes, one sample a second: the CPU
+  load (both cores together), the internal RAM and the PSRAM in use, each with
+  its percent and, for the memories, the free amount; then the chip's
+  temperature (the die sensor: about 2 degrees off the room's), the hostname,
+  the IP address and the public address (`Public -` until it is known) or
+  `Disconnected`, and the SD card's use as a bar with `used / size` (looked at
+  every 30 seconds; `No SD card` without one). Turn it off with
+  `wm.show_monitor = no` and its colors with `wm.monitor` and `wm.monitor_back`
+  ([Configuration](../../configuration.md)), then `wm reload`.
+
+  ![screenshot: the desktop with the system monitor panel at the top right](img/wm-monitor.png)
 - **The Start menu** lists About Ace of Clubs, the programs of
   `start.menu` ([Configuration](../../configuration.md)), **kshell**, **Quit GUI**
   (when `wm` was not started by `init`), **Restart...** and **Turn off...**.

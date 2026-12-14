@@ -32,6 +32,10 @@ typedef struct {
     uint8_t shadow;                // or WM_THEME_NONE
     uint8_t title, title_text;
     uint8_t title_focused, title_focused_text;
+    // The system monitor panel on the desktop (task 9.18b).
+    bool show_monitor;
+    uint8_t monitor;               // graphs, bar and text
+    uint8_t monitor_back;          // the panel's fill, or WM_THEME_NONE: the plain desktop color
     // [ui]: widgets' colors that no [wm] key gives (wm_theme_colors).
     uint8_t ui_face, ui_text, ui_bevel_dark, ui_field, ui_field_text, ui_focus;
 } wm_theme;

@@ -999,6 +999,13 @@ static void test_theme(void)
     CHECK(file_count(LOG, bad) == before + 1);
     CHECK(file_count(LOG, "theme reloaded") >= 2);
     CHECK(wm_theme_reload() == 0 && wm_sync() == 0);   // from the library too
+
+    // The system monitor panel (9.18b): hidden and shown again, the WM stays up.
+    CHECK(ace_config_set("wm", "show_monitor", "no") == 0);
+    CHECK(wm_theme_reload() == 0 && wm_sync() == 0);
+    CHECK(ace_config_set("wm", "show_monitor", "yes") == 0);
+    CHECK(wm_theme_reload() == 0 && wm_sync() == 0 && list());
+    CHECK(ace_config_unset("wm", "show_monitor") == 0);
 }
 
 // A client of another protocol version is refused.

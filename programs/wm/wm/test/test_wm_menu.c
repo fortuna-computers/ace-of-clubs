@@ -115,6 +115,26 @@ static void test_theme_ui_keys(void)
     assert(strstr(errors, "ui.focus = none: not a color 0-15; default 0 used\n") != NULL);
 }
 
+// The system monitor's keys (task 9.18b).
+static void test_theme_monitor_keys(void)
+{
+    wm_theme t;
+    char errors[256];
+    pair none[] = { { NULL, NULL } };
+    assert(wm_theme_load(table_get, none, &t, errors, sizeof errors) == 0);
+    assert(t.show_monitor && t.monitor == 15 && t.monitor_back == WM_THEME_NONE);
+
+    pair good[] = { { "wm.show_monitor", "no" }, { "wm.monitor", "9" }, { "wm.monitor_back", "4" },
+                    { NULL, NULL } };
+    assert(wm_theme_load(table_get, good, &t, errors, sizeof errors) == 0);
+    assert(!t.show_monitor && t.monitor == 9 && t.monitor_back == 4);
+
+    pair bad[] = { { "wm.show_monitor", "maybe" }, { "wm.monitor", "none" }, { NULL, NULL } };
+    assert(wm_theme_load(table_get, bad, &t, errors, sizeof errors) == 2);
+    assert(t.show_monitor && t.monitor == 15);
+    assert(strstr(errors, "wm.show_monitor = maybe: not yes or no; default yes used\n") != NULL);
+}
+
 // THEME's table: [ui] keys and the [wm] ones that mean the same.
 static void test_theme_colors(void)
 {
@@ -900,6 +920,7 @@ int main(void)
     test_theme_values();
     test_theme_bad_values();
     test_theme_ui_keys();
+    test_theme_monitor_keys();
     test_theme_colors();
     test_valid_set();
     test_refusals();

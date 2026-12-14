@@ -25,6 +25,8 @@ const st_key st_keys[ST_NKEYS] = {
     { "ui", "field", "Field", ST_COLOR },
     { "ui", "field_text", "Field text", ST_COLOR },
     { "ui", "focus", "Focus rectangle", ST_COLOR },
+    { "wm", "monitor", "System monitor", ST_COLOR },
+    { "wm", "monitor_back", "System monitor background", ST_COLOR_NONE },
     { "wm", "font", "Font", ST_FONT },
 };
 

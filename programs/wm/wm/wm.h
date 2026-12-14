@@ -107,6 +107,16 @@ typedef struct {
     uint8_t max_windows;         // the card's, root included
 } wm_screen_info;
 
+// ---- wm_monitor.c: the system monitor panel on the desktop (task 9.18b) ---
+// monitor_setup reads the theme and screen and samples once; the desktop's
+// setup then paints (monitor_paint, clipped to a rectangle). monitor_rect is
+// the panel's rectangle when shown (the pattern leaves it alone).
+void monitor_setup(void);
+void monitor_paint(int x, int y, int w, int h);
+bool monitor_rect(wm_rect *r);
+void monitor_tick(void);
+int monitor_timeout(void);   // ms to the next sample, -1 when hidden
+
 // ---- wm.c --------------------------------------------------------------
 extern bool wm_verbose;
 extern bool wm_session;          // -s: started by init (task 9.6), so no Quit GUI

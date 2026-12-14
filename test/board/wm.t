@@ -30,7 +30,7 @@ $ /sys/tests/winsize
 $ ls /mq
 
 # --- wm -s runs (its log lines come first), answers wm list, ends on kill
-$ lua -e 'P = require("posix") w = P.spawn({"/sys/wm/wm", "-s"}) P.sleep(3) l = P.spawn({"/sys/wm/wm", "list"}) print("list", select(2, P.wait(l))) P.kill(w, 9) print("wm", select(2, P.wait(w)))'
+$ lua -e 'P = require("posix") w = P.spawn({"/sys/wm/wm", "-s"}) P.sleep(3) l = P.spawn({"/sys/wm/wm", "list"}) r = select(2, P.wait(l)) P.sleep(0.5) print("list", r) P.kill(w, 9) print("wm", select(2, P.wait(w)))'
 ...
 ~ client \d+ \(this wm list\): 0 windows.*
 ...

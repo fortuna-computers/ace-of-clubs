@@ -612,8 +612,11 @@ static void loop(void)
             fds[n++] = (struct pollfd){ .fd = c->in, .events = c->bl_count > 0 ? POLLOUT : 0 };
         }
         int timeout = clis_timeout(), bar = bar_timeout();
-        if (timeout < 0 || bar < timeout)
+        if (timeout < 0 || (bar >= 0 && bar < timeout))
             timeout = bar;
+        int mon = monitor_timeout();
+        if (timeout < 0 || (mon >= 0 && mon < timeout))
+            timeout = mon;
         int rep = wm_repeat_timeout(&repeat, wm_now_ms());
         if (timeout < 0 || (rep >= 0 && rep < timeout))
             timeout = rep;
@@ -643,6 +646,7 @@ static void loop(void)
         }
         clis_service();
         bar_tick();
+        monitor_tick();
         start_reap();
     }
 }

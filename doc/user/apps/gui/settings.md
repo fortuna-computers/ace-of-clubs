@@ -18,7 +18,8 @@ The pages:
 - **Background**: the desktop's color, its pattern (none, dots or checker) and
   the pattern's color, with a preview.
 - **Appearance**: a **theme** and every color of the menu bar, menus, title
-  bars and windows, plus the font of the menu bar and title bars.
+  bars and windows, plus the font of the menu bar and title bars, and the colors of the system
+  monitor panel on the desktop.
 - **Date & time**: set the clock by hand, the UTC offset, network time (NTP)
   and the format of the clock in the menu bar.
 - **System**: the hostname and the SD card.

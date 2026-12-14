@@ -89,7 +89,11 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;11.8a Speaker switch for programs: `ace_audio_speaker`/`ace_audio_set_speaker`, saved in `/sd/var/speaker`, `volume speaker [on\|off]`. Plan `volume-speaker.md`; after 11.3d. | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.8b WM: speaker icon on the bar and its drop-down (slider, Speaker line), drawn by the WM like the calendar. Plan `volume-bar.md`; after 11.8a. | ✅ | M | Sonnet |
 | 11.9 Synthesizer program `/sys/wm/synth` (`modules/apps/synth.md`): a slider widget `ui_slider` (`ui-slider.md`), b the program: waveform, level and ADSR sliders, notes on the keyboard, on-screen piano, needs a, 11.3b2 (`synth-app.md`). Order: a → b. | ✅ | a: S, b: M | Sonnet |
-| 11.10 WAV player: `play file.wav` through the PCM streams; needs 11.3c. |  |  |  |
+| 11.10 WAV playback (`modules/apps/player.md`, DECISIONS "WAV playback (11.10)"): a reader library, a text and a GUI player. Order: a → b, c1 → c2 (b and c1 independent). | ✅ | | |
+| &nbsp;&nbsp;&nbsp;11.10a WAV reader `sdk/wav/` (`<wav.h>`, always 16-bit out, `wav_open_mem`), host tests, `doc/developer/wav.md`. Plan `wav-lib.md`. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.10b `play [-q] file...`: progress line, keys (pause, seek, next), `tone.wav`, `audio.t`. Plan `play-cmd.md`; needs 11.10a, 11.3c2. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.10c1 GUI `player`: sleek dark window drawn in code (7-segment LCD, scrolling title, seek bar, transport, volume bar), folder playlist, Start menu, Files opens `.wav`. Plan `player-app.md`; needs 11.10a, 11.3c2 (11.3d for the volume bar). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.10c2 Player spectrum: 256-point integer FFT, 16 bars with peak caps. Plan `player-app.md`; after 11.10c1. | ✅ | S | Sonnet |
 | 11.11 MP3 player: needs 11.10 and a decoder library (minimp3 is a new dependency: Andre's OK first). |  |  |  |
 
 ### 12. Project webpage

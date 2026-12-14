@@ -28,10 +28,18 @@
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
+# Startup errors: started as `tmux new -s queue ...`, the window would close before the message
+# could be read, so wait for Enter there.
+die() {
+    echo "queue.sh: $*" >&2
+    [ -n "${TMUX:-}" ] && read -rp "Press Enter to close. "
+    exit 1
+}
+
 MODEL_OVERRIDE=
 if [ "${1:-}" = "--model" ]; then MODEL_OVERRIDE=$2; shift 2; fi
-[ $# -eq 0 ] || { echo "usage: $0 [--model M]  (items come from .claude/NEXT.txt)" >&2; exit 2; }
-[ -n "${TMUX:-}" ] || { echo "Run it inside tmux (see .claude/UNATTENDED_QUEUE.md)." >&2; exit 2; }
+[ $# -eq 0 ] || die "usage: $0 [--model M]  (items come from .claude/NEXT.txt)"
+[ -n "${TMUX:-}" ] || die "run it inside tmux (see .claude/UNATTENDED_QUEUE.md)"
 
 LOCK=.claude/DEV.lock
 NEXT=.claude/NEXT.txt
@@ -112,13 +120,14 @@ PYREMOVE
 }
 
 if [ -z "$(next_item)" ]; then
-    echo "$NEXT is missing or empty: write the items there, one per line." >&2; exit 2
+    die "$NEXT is missing or empty: write the items there, one per line"
 fi
 if [ -e "$LOCK" ]; then
-    echo "$LOCK exists; resolve it first:" >&2; cat "$LOCK" >&2; exit 1
+    die "$LOCK exists; resolve it first: $(cat "$LOCK")"
 fi
 if [ -n "$(git status --porcelain)" ]; then
-    echo "Working tree is dirty; commit or stash it first." >&2; git status --short >&2; exit 1
+    die "the working tree is dirty; commit or stash it first:
+$(git status --short)"
 fi
 
 mkdir -p "$LOGS"

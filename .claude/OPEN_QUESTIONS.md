@@ -143,3 +143,7 @@ Provisional choices made in code or tests, waiting for a decision.
 ## I2C GUI scan on the UI thread (10.2)
 
 - **I2C GUI scan on the UI thread.** `ace_i2c_scan` probes 112 addresses (50 ms timeout each, `kernel/drivers/i2c/` `PROBE_TIMEOUT_MS`); normally well under a second, but a stuck bus could freeze the window for seconds. Provisional: called directly from the Scan callback (simplest). Alternative: a thread + pipe + `ui_watch_fd`, as `wificonf`'s scan. Lives in `programs/i2cgui/i2cgui.c` once built (plan `i2c-gui.md`).
+
+## Audio mixer numbers (11.2c)
+
+- **Audio mixer numbers.** Provisional, agreed in a defaults sheet but not heard yet: task `audio_mix` at priority 10 on core 1; volume curve gain = (v/100)²; default volume 50; limiter release ~200 ms (1/35 of full gain per 5.8 ms block). Live in `kernel/audio/mixer.c` and `mix.c` once built (plan `audio-mixer.md`). Revisit when the beep and synth are heard.

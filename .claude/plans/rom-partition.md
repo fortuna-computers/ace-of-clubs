@@ -7,7 +7,9 @@ Task 16.6b in `TASKS.md`; needs 16.6a ([`rom-image.md`](rom-image.md): the forma
 `/sys` leaves the app image: the build writes `rom.bin` (16.6a's format) and flashes it into
 a `rom` data partition; the kernel maps it at mount. The kernel link stops copying 5 MB
 (`fs_rom_files.c`, measured 40.9 s link, TASK_NOTES 16.6) and a program-only change rewrites
-only the `rom` region of the flash.
+only the `rom` region of the flash. With the `build_time.c` fix (step 4), a no-change build and
+a program-only build no longer relink the kernel at all (today any build a minute after the
+last one relinks: 44.7 s in `.ninja_log`, 2026-12-14).
 
 ## Decisions
 - DECISIONS "Flash layout (16.6)" and filesystem.md "ROM disk in its own partition (16.6)".
@@ -27,6 +29,13 @@ only the `rom` region of the flash.
   so no make target of our own is needed.
 
 ## Steps
+0. **Measure the link before changing anything** (5 minutes, numbers go in the commit
+   message; does not block the rest). In `kernel/build/esp32s3`: `ninja -t commands
+   ace-of-clubs.elf | tail -1` gives the link command; run it with `/usr/bin/time -v`
+   (wall time, max RSS, major page faults = swapping), then again without `-Wl,--cref` and
+   `-Wl,-Map=...`. The host is a Pi with 1.8 GB and ~700 MB in swap: this says whether the
+   time goes to the 5 MB of `/sys`, the map file or memory pressure. Report the numbers to
+   Andre; if the map file dominates, propose dropping `--cref` as a follow-up (not in this task).
 1. **Smoke check first (stop and report to Andre if it fails).** Partition table change;
    `rom.cmake` builds `rom.bin` (step 2) and flashes it; `fs_rom.c` maps it (step 3) and logs
    the mapped address and size. `make flash` on the board (the partition table changes, so
@@ -51,20 +60,33 @@ only the `rom` region of the flash.
    `fs_rom.h`, or a reason out-parameter: DEVELOP's choice, private header). Add hints to
    the API and blank reasons: `"...: run make flash"`. Without `/sys`, init fails and kshell
    starts (`main.c:96`), as today.
-4. **Transparency:** the boot log line becomes
+4. **Stop the per-minute relink** (`kernel/main/CMakeLists.txt:66-78`,
+   `main/build_time.cmake`). Today the `build_time` custom target runs on every build and
+   rewrites `build_time.c` whenever the minute changed, so every build relinks. Required
+   behavior: a no-change `make` and a `make` after changing only a program do not relink
+   `ace-of-clubs.elf`; any change to a kernel source (or a header it includes) still
+   refreshes the time shown by kshell's banner (`kshell/kshell.c:495`). Suggested
+   mechanism: make `build_time.c` an `add_custom_command` OUTPUT whose DEPENDS are the
+   main component's other objects (`$<TARGET_OBJECTS:${COMPONENT_LIB}>` minus
+   `build_time.c.obj`, if CMake/ninja accept it without a cycle), so the stamp is
+   rewritten only when one of them was rebuilt. If that cannot be made to work cleanly,
+   stop and ask Andre (the fallback is dropping the stamp and showing the
+   `esp_app_get_description()` date, which goes stale: his call).
+5. **Transparency:** the boot log line becomes
    `/sys: N files, B bytes, image of 2026-12-14 15:42, read-only`; `fs_rom_info()` fills
    the same time into the `/sys` mount row if `fs_mount_t` has a free-text field, otherwise
    log only (do not change `fs.h`'s struct for this).
-5. **Measure** (in the commit message): no-change `make` time, `make` after touching one
-   program's `.c`, the link step's time (`build/esp32s3/idf.log` or `ninja -d stats`), and the
+6. **Measure** (in the commit message): no-change `make` time, `make` after touching one
+   program's `.c` (both must show no kernel link), `make` after touching one kernel `.c`
+   (relinks; kshell's banner shows the new time), the link step's time (`build/esp32s3/idf.log` or `ninja -d stats`), and the
    app `.bin` size. Compare with TASK_NOTES 16.6 (52 s, 40.9 s link, 6.3 MB bin).
-6. **Docs** (same commit): `doc/internals/memory.md` flash layout table (`factory` 4 MB,
+7. **Docs** (same commit): `doc/internals/memory.md` flash layout table (`factory` 4 MB,
    `rom` ~12 MB); `doc/internals/filesystems.md` "The ROM disk" (lives in the `rom`
    partition, mapped at mount, the refusal reasons); `doc/internals/build.md` (`rom.cmake`
    writes `rom.bin`, `make flash` writes only what changed); `kernel/Makefile`'s header
    comment if it mentions the layout. `.claude/modules/kernel/filesystem.md`: the "Flash
    layout" bullet and the ROM disk build bullet (line ~36), Code map.
-7. `.claude/COVERAGE.md` "Checks by hand": bump `ACE_API_VERSION` in a scratch build, flash
+8. `.claude/COVERAGE.md` "Checks by hand": bump `ACE_API_VERSION` in a scratch build, flash
    only the app (`idf.py app-flash`), see "image built for API ..." and kshell; reflash.
 
 ## Tests
@@ -76,5 +98,4 @@ only the `rom` region of the flash.
   touch a program, `make flash`, see esptool skip the app region.
 
 ## Open
-Nothing. If the `build_time.c` stamp still makes no-change builds slow after this, that is a
-new task (TASK_NOTES 16.6), not part of this one.
+Nothing. Step 0's numbers may suggest a follow-up task (map file, memory); Andre decides.

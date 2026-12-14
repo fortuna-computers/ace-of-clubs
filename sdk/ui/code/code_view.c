@@ -223,7 +223,7 @@ static void key_enter(ui_widget *w, code_view *v)
 {
     ui_code_pos a, b;
     code__sel(v, &a, &b);
-    int ind = indent_of(v, a.line);
+    int ind = v->auto_indent ? indent_of(v, a.line) : 0;
     ind = ind < a.col ? ind : a.col;
     char *s = malloc((size_t)ind + 2);
     if (s == NULL) {

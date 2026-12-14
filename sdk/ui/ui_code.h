@@ -25,6 +25,9 @@ typedef struct {
 } ui_code_pos;
 
 #define UI_CODE_NO_LINE_NUMBERS 0x01
+#define UI_CODE_NO_AUTO_INDENT  0x02   // Enter doesn't copy the line above's indentation
+#define UI_CODE_NO_BRACKETS     0x04   // no bracket-match boxes
+#define UI_CODE_NO_FOLDING      0x08   // no fold boxes, no fold keys; all folds opened
 
 // w or h 0: 80 x 25 cells of the widget's font, with the gutter and bars.
 ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
@@ -78,6 +81,14 @@ int ui_code_toggle_comment(ui_widget *w);
 int ui_code_fold(ui_widget *w, int line, bool folded);
 int ui_code_fold_all(ui_widget *w, bool folded);
 bool ui_code_folded(ui_widget *w, int line);
+
+// The option flags above (the ones ui_code_new takes), changed on a live
+// widget: the gutter, the cursor and the view follow. -1 with EINVAL on
+// unknown bits. With folding off every fold is opened, the fold keys (and vi's
+// z commands) do nothing and ui_code_fold, ui_code_fold_all fail with ENOTSUP;
+// turning it on again finds the regions again, all open.
+int ui_code_set_options(ui_widget *w, unsigned flags);
+unsigned ui_code_options(ui_widget *w);
 
 // Find: plain text, one line, wraps around the text once.
 #define UI_CODE_BACKWARD 0x01

@@ -777,6 +777,72 @@ static void test_fold(void)
     assert(!ui_code_folded(c, 0) && code__rows(v) == 9);
 }
 
+// ---- Options at run time (9.5d) ----
+
+static void test_options(void)
+{
+    ui_widget *c = setup("  f(x)\n");
+    code_view *v = view(c);
+    assert(ui_code_options(c) == 0);
+    int g_all = code__gutter_w(c, v);
+    // unknown bits
+    errno = 0;
+    assert(ui_code_set_options(c, 0x10) == -1 && errno == EINVAL);
+    errno = 0;
+    assert(ui_code_new(c->parent, 0, 0, 0, 0, 0x10) == NULL && errno == EINVAL);
+    assert(ui_code_options(c) == 0);
+    // creation with every flag
+    unsigned all = UI_CODE_NO_LINE_NUMBERS | UI_CODE_NO_AUTO_INDENT | UI_CODE_NO_BRACKETS
+                   | UI_CODE_NO_FOLDING;
+    ui_widget *n = ui_code_new(c->parent, 0, 200, 0, 0, all);
+    assert(n != NULL && ui_code_options(n) == all);
+    // line numbers: the gutter goes away and comes back
+    assert(ui_code_set_options(c, UI_CODE_NO_LINE_NUMBERS) == 0);
+    assert(ui_code_options(c) == UI_CODE_NO_LINE_NUMBERS);
+    assert(code__gutter_w(c, v) == 0);
+    assert(ui_code_set_options(c, 0) == 0 && code__gutter_w(c, v) == g_all);
+    // with a language the fold column stays when only the numbers go
+    assert(ui_code_set_language(c, "lua") == 0);
+    int g_lang = code__gutter_w(c, v);
+    assert(ui_code_set_options(c, UI_CODE_NO_LINE_NUMBERS) == 0);
+    assert(code__gutter_w(c, v) == 7 + CODE_FOLD_W && code__fold_x(c, v) >= 0);
+    assert(ui_code_set_options(c, UI_CODE_NO_LINE_NUMBERS | UI_CODE_NO_FOLDING) == 0);
+    assert(code__gutter_w(c, v) == 0 && code__fold_x(c, v) < 0);
+    assert(ui_code_set_options(c, UI_CODE_NO_FOLDING) == 0);
+    assert(code__gutter_w(c, v) == g_lang - CODE_FOLD_W && code__fold_x(c, v) < 0);
+    assert(ui_code_set_options(c, 0) == 0 && code__gutter_w(c, v) == g_lang);
+    // auto-indent
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 6 });
+    key(HID_ENTER, 0);
+    text_is(c, "  f(x)\n  \n");
+    assert(ui_code_set_options(c, UI_CODE_NO_AUTO_INDENT) == 0);
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 6 });
+    key(HID_ENTER, 0);
+    text_is(c, "  f(x)\n\n  \n");
+    // brackets
+    ui_widget_set_text(c, "(a)");
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 1 });
+    assert(v->brackets_found);
+    assert(ui_code_set_options(c, UI_CODE_NO_BRACKETS) == 0 && !v->brackets_found);
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 0 });
+    assert(!v->brackets_found);
+    assert(ui_code_set_options(c, 0) == 0 && v->brackets_found);
+    // folding off opens every fold, the keys and the API stop
+    ui_widget_set_text(c, FOLD_LUA);
+    assert(ui_code_fold(c, 0, true) == 0 && code__rows(v) == 6);
+    assert(ui_code_set_options(c, UI_CODE_NO_FOLDING) == 0);
+    assert(!ui_code_folded(c, 0) && code__rows(v) == 9);
+    errno = 0;
+    assert(ui_code_fold(c, 0, true) == -1 && errno == ENOTSUP);
+    errno = 0;
+    assert(ui_code_fold_all(c, true) == -1 && errno == ENOTSUP);
+    ui_code_set_cursor(c, (ui_code_pos){ 6, 2 });
+    key(HID_LBRACKET, CTRL | SHIFT);
+    assert(code__rows(v) == 9);
+    assert(ui_code_set_options(c, 0) == 0 && code__rows(v) == 9);
+    assert(ui_code_fold(c, 0, true) == 0 && code__rows(v) == 6);
+}
+
 static void test_fold_md_c(void)
 {
     ui_widget *c = setup("# A\ntext\n## B\nmore\n# C\nlast");
@@ -979,6 +1045,7 @@ int main(void)
     test_highlight_paint();
     test_fold();
     test_fold_md_c();
+    test_options();
     test_vi_basic();
     test_vi_no_command_callback();
     test_vi_clipboard();

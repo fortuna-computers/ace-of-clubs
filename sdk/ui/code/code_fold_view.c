@@ -44,12 +44,12 @@ int code__line_of(const code_view *v, int row)
 
 bool code__gutter_on(const code_view *v)
 {
-    return v->numbers || code_syn_lang(v->syn) != NULL;
+    return v->numbers || (v->folding && code_syn_lang(v->syn) != NULL);
 }
 
 int code__fold_x(ui_widget *w, const code_view *v)
 {
-    if (code_syn_lang(v->syn) == NULL)
+    if (!v->folding || code_syn_lang(v->syn) == NULL)
         return -1;
     return CODE_PAD + (v->numbers ? v->digits * code__cell_w(w) : 0);
 }
@@ -108,6 +108,8 @@ bool code__fold_reveal(code_view *v)
 
 bool code__fold_cursor(ui_widget *w, code_view *v, bool fold)
 {
+    if (!v->folding)
+        return false;
     code__fold_sync(v);
     const code_range *r = code_fold_region_around(v->fold, v->cur.line, !fold);
     if (r == NULL)
@@ -124,6 +126,8 @@ bool code__fold_cursor(ui_widget *w, code_view *v, bool fold)
 
 bool code__fold_toggle(ui_widget *w, code_view *v, int line)
 {
+    if (!v->folding)
+        return false;
     code__fold_sync(v);
     if (code_fold_region_at(v->fold, line) == NULL)
         return false;
@@ -155,6 +159,8 @@ int ui_code_fold(ui_widget *w, int line, bool folded)
     code_view *v = view_of(w, "ui_code_fold");
     if (v == NULL)
         return -1;
+    if (!v->folding)
+        return ui__fail("ui_code_fold", ENOTSUP, "folding is off");
     code__fold_sync(v);
     if (code_fold_region_at(v->fold, line) == NULL)
         return ui__fail("ui_code_fold", ENOENT, "no foldable region starts at line %d", line);
@@ -171,6 +177,8 @@ int ui_code_fold_all(ui_widget *w, bool folded)
     code_view *v = view_of(w, "ui_code_fold_all");
     if (v == NULL)
         return -1;
+    if (!v->folding)
+        return ui__fail("ui_code_fold_all", ENOTSUP, "folding is off");
     code__fold_sync(v);
     code_snap s;
     code__snap(v, &s);

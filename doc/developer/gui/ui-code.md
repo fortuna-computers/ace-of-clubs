@@ -100,6 +100,11 @@ steps go first). Undoing back to the point the program marked as saved
 ```c fragment
 typedef struct { int line, col; } ui_code_pos;
 #define UI_CODE_NO_LINE_NUMBERS 0x01
+#define UI_CODE_NO_AUTO_INDENT  0x02
+#define UI_CODE_NO_BRACKETS     0x04
+#define UI_CODE_NO_FOLDING      0x08
+int ui_code_set_options(ui_widget *w, unsigned flags);
+unsigned ui_code_options(ui_widget *w);
 ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
 char *ui_code_text(ui_widget *w, size_t *len);
 size_t ui_code_replaced(ui_widget *w);
@@ -142,8 +147,16 @@ out of range are clamped into the text (to the start of a UTF-8 sequence).
 
 - `ui_code_new` makes an editor at `x`, `y` in `parent`, `w` x `h` pixels (0: 80
   x 25 cells of its font, plus the gutter, the scroll bar and the borders).
-  `UI_CODE_NO_LINE_NUMBERS` leaves out the gutter. `NULL` and `errno` on failure
-  (logged).
+  The flags turn options off: `UI_CODE_NO_LINE_NUMBERS` leaves out the line
+  numbers (the fold boxes stay when the language has regions),
+  `UI_CODE_NO_AUTO_INDENT` makes Enter not copy the line's indentation,
+  `UI_CODE_NO_BRACKETS` draws no bracket-match boxes, `UI_CODE_NO_FOLDING`
+  draws no fold boxes. `NULL` and `errno` on failure (logged).
+- `ui_code_set_options` replaces the flags on a live editor (the gutter and
+  the view follow); `-1` with `EINVAL` for unknown bits. `ui_code_options`
+  returns them. Turning folding off opens every fold; the fold keys (also vi's
+  `z` commands) then do nothing and `ui_code_fold`, `ui_code_fold_all` fail
+  with `ENOTSUP`. Turning it on again finds the regions again, all open.
 - `ui_widget_set_text` loads a text: the cursor goes to the start, the view to
   the top, the undo history is cleared and the text is unmodified. `\r` is
   dropped (CRLF text is kept as LF). `ui_code_replaced` counts the bytes the

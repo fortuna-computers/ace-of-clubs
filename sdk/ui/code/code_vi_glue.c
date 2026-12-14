@@ -242,6 +242,8 @@ void code__vi_enter(code_view *v, bool visual)
 // After a z: c closes, o opens, a toggles the fold at the cursor; M closes all, R opens all.
 static void fold_key(ui_widget *w, code_view *v, uint32_t ch)
 {
+    if (!v->folding)
+        return;
     code_snap snap;
     code__snap(v, &snap);
     switch (ch) {

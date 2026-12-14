@@ -28,6 +28,7 @@ typedef struct {
     int tab_w;                  // 1..16
     bool spaces;                // Tab inserts spaces
     bool readonly, numbers;
+    bool auto_indent, brackets, folding;   // the options (9.5d); numbers is the fourth
     bool vshown, hshown;        // the vertical one is always shown once laid out
     int widest;                 // cells of the widest line (valid unless widest_dirty)
     bool widest_dirty;

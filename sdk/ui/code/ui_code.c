@@ -47,7 +47,7 @@ int code__gutter_w(ui_widget *w, const code_view *v)
     if (!code__gutter_on(v))
         return 0;
     return ((v->numbers ? digits_of(code_buf_lines(v->buf)) : 0) + 1) * code__cell_w(w)
-           + (code_syn_lang(v->syn) != NULL ? CODE_FOLD_W : 0);
+           + (v->folding && code_syn_lang(v->syn) != NULL ? CODE_FOLD_W : 0);
 }
 
 int code__text_x(ui_widget *w, const code_view *v)
@@ -340,6 +340,10 @@ bool code__bracket_skip(void *u, ui_code_pos p)
 
 static void find_brackets(code_view *v)
 {
+    if (!v->brackets) {
+        v->brackets_found = false;
+        return;
+    }
     v->brackets_found = code_bracket_match(v->buf, v->cur, code_syn_lang(v->syn) != NULL ? code__bracket_skip : NULL,
                                            v, &v->br_a, &v->br_b) == 1;
 }
@@ -749,9 +753,20 @@ int code__proc(ui_widget *w, int msg, void *arg)
 
 // ---- The API -------------------------------------------------------------------------
 
+#define CODE_OPTION_BITS ((unsigned)(UI_CODE_NO_LINE_NUMBERS | UI_CODE_NO_AUTO_INDENT \
+                                     | UI_CODE_NO_BRACKETS | UI_CODE_NO_FOLDING))
+
+static void set_option_fields(code_view *v, unsigned flags)
+{
+    v->numbers = !(flags & UI_CODE_NO_LINE_NUMBERS);
+    v->auto_indent = !(flags & UI_CODE_NO_AUTO_INDENT);
+    v->brackets = !(flags & UI_CODE_NO_BRACKETS);
+    v->folding = !(flags & UI_CODE_NO_FOLDING);
+}
+
 ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags)
 {
-    if (flags & ~(unsigned)UI_CODE_NO_LINE_NUMBERS) {
+    if (flags & ~CODE_OPTION_BITS) {
         ui__fail("ui_code_new", EINVAL, "unknown flags 0x%x", flags);
         return NULL;
     }
@@ -768,7 +783,7 @@ ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned f
     }
     code_view *v = ui_widget_data(n);
     v->buf = buf;
-    v->numbers = !(flags & UI_CODE_NO_LINE_NUMBERS);
+    set_option_fields(v, flags);
     v->tab_w = 4;
     v->spaces = true;
     v->goal = -1;
@@ -925,6 +940,34 @@ int ui_code_set_tabs(ui_widget *w, int width, bool spaces)
     code__show_cursor(w, v);
     ui_widget_invalidate(w);
     return 0;
+}
+
+int ui_code_set_options(ui_widget *w, unsigned flags)
+{
+    code_view *v = code_of(w, "ui_code_set_options");
+    if (v == NULL)
+        return -1;
+    if (flags & ~CODE_OPTION_BITS)
+        return ui__fail("ui_code_set_options", EINVAL, "unknown flags 0x%x", flags);
+    bool was_folding = v->folding;
+    set_option_fields(v, flags);
+    code_snap s;
+    code__snap(v, &s);
+    if (was_folding && !v->folding && code_fold_all(v->fold, false) != 0)
+        code__out_of_memory();
+    v->digits = 0;   // the gutter's width is worked out again
+    code__finish(w, v, &s);
+    ui_widget_invalidate(w);
+    return 0;
+}
+
+unsigned ui_code_options(ui_widget *w)
+{
+    code_view *v = code_of(w, "ui_code_options");
+    if (v == NULL)
+        return 0;
+    return (v->numbers ? 0 : UI_CODE_NO_LINE_NUMBERS) | (v->auto_indent ? 0 : UI_CODE_NO_AUTO_INDENT)
+           | (v->brackets ? 0 : UI_CODE_NO_BRACKETS) | (v->folding ? 0 : UI_CODE_NO_FOLDING);
 }
 
 int ui_code_set_readonly(ui_widget *w, bool on)

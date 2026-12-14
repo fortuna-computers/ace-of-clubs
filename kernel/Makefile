@@ -224,6 +224,11 @@ test: $(HOST_BUILD)/liblua.a
 	    ../programs/files/files_open.c ../programs/files/files_ops.c \
 	    ../programs/files/files_clip.c
 	$(HOST_BUILD)/test_files
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/pixed -o $(HOST_BUILD)/test_pixed \
+	    ../programs/pixed/test/test_pixed.c ../programs/pixed/px_image.c ../programs/pixed/px_fvb.c \
+	    ../programs/pixed/px_file.c ../programs/pixed/px_tools.c ../programs/pixed/px_undo.c \
+	    ../programs/pixed/px_text.c
+	$(HOST_BUILD)/test_pixed
 	cc $(HOST_CFLAGS) -I ../programs/term -o $(HOST_BUILD)/test_term_settings \
 	    ../programs/term/test/test_term_settings.c ../programs/term/term_settings.c
 	$(HOST_BUILD)/test_term_settings

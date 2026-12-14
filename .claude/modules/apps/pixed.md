@@ -1,10 +1,17 @@
 # Pixel editor (`/sys/pixed`, task 9.10)
 
-A GUI pixel art editor for the card's image format, FVB (4 bpp, the card's 16 fixed colors, one optional transparent index; spec in `../fortuna-graphics-card/doc/modules/images.md`), so a picture made here shows on the card unchanged. C on `sdk/ui`. In the Start menu; the file manager opens `.fvb` files with it. Built in two tasks: 9.10a the pure core (`plans/pixed-core.md`), 9.10b the program (`plans/pixed-app.md`). What it does for users: `doc/user/apps/gui/pixed.md` (written by 9.10b).
+A GUI pixel art editor for the card's image format, FVB (4 bpp, the card's 16 fixed colors, one optional transparent index; spec in `../fortuna-graphics-card/doc/modules/images.md`), so a picture made here shows on the card unchanged. C on `sdk/ui`. In the Start menu; the file manager opens `.fvb` files with it. Built in two tasks: 9.10a the pure core (done), 9.10b the program (`plans/pixed-app.md`). What it does for users: `doc/user/apps/gui/pixed.md` (written by 9.10b).
 
 ## Code map
 
-Filled by 9.10a and 9.10b (file -> one-line purpose).
+`programs/pixed/` (9.10a, the core; 9.10b adds the program files). No UI includes; host test `test/test_pixed.c` (`make test`).
+
+- `px_image.[ch]`: the pixel buffer (`px_image`, one byte a pixel), `px_rect`, `px_get`/`px_set`.
+- `px_fvb.[ch]`: FVB v1 decode (error texts) and encode (raw or RLE, the smaller).
+- `px_file.c`: `px_load`/`px_save`, whole files (declared in `px_fvb.h`).
+- `px_tools.[ch]`: line, rectangle, scanline flood fill, flip, canvas size; each returns the changed bounds.
+- `px_undo.[ch]`: inverse-step undo/redo (pixels packed 4 bpp, flip, transparency, canvas). Note `px_undo_canvas(u, before, new_w, new_h, color)` and `px_undo_pixels(u, old_image, rect)`.
+- `px_text.[ch]`: size parser, fit zoom, status line, window title.
 
 ## Decisions
 

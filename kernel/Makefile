@@ -222,6 +222,9 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -I ../programs/mdview -o $(HOST_BUILD)/test_mdview \
 	    ../programs/mdview/test/test_mdview.c ../programs/mdview/mdview_link.c
 	$(HOST_BUILD)/test_mdview
+	cc $(HOST_CFLAGS) -I ../programs/help -I ../sdk/md4c -DDOC_DIR=\"../doc\" -o $(HOST_BUILD)/test_help_tree \
+	    ../programs/help/test/test_help_tree.c ../programs/help/help_tree.c ../sdk/md4c/md4c.c
+	$(HOST_BUILD)/test_help_tree
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/files -o $(HOST_BUILD)/test_files \
 	    ../programs/files/test/test_files.c ../programs/files/files_path.c \
 	    ../programs/files/files_open.c ../programs/files/files_ops.c \

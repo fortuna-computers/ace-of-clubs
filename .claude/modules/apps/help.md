@@ -6,6 +6,9 @@ Browses the user documentation (`doc/`, copied to `/sys/doc/` in the firmware) i
 
 Filled by 9.12b and 9.12c (file -> one-line purpose).
 
+- `programs/help/help_tree.h`, `help_tree.c`: parses `doc/README.md`'s first list of links into a `help_node` tree (md4c; pure C).
+- `programs/help/test/test_help_tree.c`: host test on small texts and on the real README (every page must exist under `doc/`).
+
 ## Decisions
 
 - **2026-12-13, Help (9.12).** (Andre.)

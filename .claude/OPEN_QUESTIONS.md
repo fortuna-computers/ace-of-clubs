@@ -148,3 +148,7 @@ Provisional choices made in code or tests, waiting for a decision.
 
 - **Audio mixer numbers.** Provisional, agreed in a defaults sheet but not heard yet: task `audio_mix` at priority 10 on core 1; volume curve gain = (v/100)²; default volume 50; limiter release ~200 ms (1/35 of full gain per 5.8 ms block). Live in `kernel/audio/mixer.c` and `mix.c` once built (plan `audio-mixer.md`). Revisit when the beep and synth are heard.
 - **Beep numbers (11.3a).** Provisional, from a defaults sheet, not heard yet: 880 Hz sine, 100 ms, 5 ms linear fades, amplitude ±8000 before the master volume; a restart mid-beep jumps to the fade-in. Live in `kernel/audio/beep_gen.c` once built (plan `audio-beep.md`). Revisit when heard.
+
+## Synth numbers (11.3b)
+
+- **Synth numbers.** Provisional, from a defaults sheet, not heard yet: level 100 = ±8000 before the master volume; default envelope (NULL) 5 ms attack, 0 decay, sustain 100, 50 ms release; a stolen note fades over 44 samples (~1 ms); sine from a 256-entry table without interpolation; noise from a 16-bit LFSR (taps 0xB400). Live in `kernel/audio/synth_core.c` once built (plan `audio-synth.md`). Revisit when heard (11.9).

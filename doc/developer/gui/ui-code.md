@@ -208,9 +208,54 @@ out of range are clamped into the text (to the start of a UTF-8 sequence).
 Every function takes a widget made by `ui_code_new`; any other widget gives -1
 (`false`, `NULL`) with `EINVAL`. Errors are logged.
 
+## vi mode
+
+`ui_code_set_vi(w, true)` makes the keys follow vi (off by default). The widget
+edits the text and the `:` / `/` line; the program draws what vi shows around
+it: the mode, the line being typed and messages (`UI_CODE_VI_STATUS`).
+
+```c
+typedef enum { UI_CODE_VI_NORMAL, UI_CODE_VI_INSERT, UI_CODE_VI_REPLACE, UI_CODE_VI_VISUAL,
+               UI_CODE_VI_VISUAL_LINE, UI_CODE_VI_PENDING, UI_CODE_VI_CMDLINE } ui_code_vi_mode;
+typedef struct {
+    ui_code_vi_mode mode;   // PENDING: a count, operator or prefix is typed
+    const char *cmdline;    // ":wq", "/foo"; "" when none
+    int cmd_cursor;         // byte offset in cmdline
+    const char *message;    // "" when none
+} ui_code_vi_info;
+int  ui_code_set_vi(ui_widget *w, bool on);
+bool ui_code_vi(ui_widget *w);
+int  ui_code_vi_status(ui_widget *w, ui_code_vi_info *s);
+```
+
+- `ui_code_set_vi(w, true)` starts in normal mode; `false` ends a pending command
+  and an open insert session. Unlike the other calls, it emits `UI_CODE_VI_STATUS`
+  (after `false`: normal, no line, no message), so a status bar always matches.
+- `ui_code_vi_status` fills `s`; the strings stay valid until the next key.
+- Keys: motions with counts, the operators `d c y > <`, `v` and `V`, insert and
+  replace modes (`i a o I A O R`, `r`), `u` and Ctrl+R, `.`, text objects (`iw aw`,
+  brackets, quotes), `f t F T ; ,`, `%`, and `/ ? n N` plain-text search. Ctrl+Z
+  and Ctrl+Y undo and redo. `zc zo za` close, open and toggle the fold at the
+  cursor, `zM` and `zR` close and open all. Esc is always taken (it never cancels a
+  dialog). Keys vi has no use for (Ctrl+Tab, F3...) bubble; insert mode keeps the
+  widget's arrows, Home, End, Page keys and clipboard keys.
+- Cursor: a steady block (an underline in replace mode) outside insert mode; visual
+  modes highlight the selection, the cursor's character included.
+- Mouse: outside insert mode a click puts the cursor on a character, a drag or a
+  double-click selects (visual mode).
+- `:<number>` goes to a line. Any other `:` command reaches the program as
+  `UI_CODE_COMMAND` with the text after the colon (`"w"`, `"wq"`, `"e foo.lua"`);
+  with no callback the message is "Not an editor command: <cmd>". The event comes
+  after the status event, last, so the program may close the window on it.
+- Clipboard: yanks and deletes also go to the clipboard. `p` pastes the clipboard
+  when something else than the widget put its text there, else the register
+  (so line-wise yanks paste as lines).
+- vi edits ignore `ui_code_set_readonly`. Setting a new text with `ui_widget_set_text`
+  resets the vi state (mode, register, `.`).
+
 ## Events
 
-The program's own calls never emit.
+The program's own calls never emit, except `ui_code_set_vi`.
 
 | Event | When (`arg`) |
 |---|---|
@@ -219,6 +264,8 @@ The program's own calls never emit.
 | `UI_CODE_FIND` | Ctrl+F: show a find dialog, then call `ui_code_find` (NULL) |
 | `UI_CODE_REPLACE` | Ctrl+H: show a replace dialog, then call `ui_code_replace`... (NULL) |
 | `UI_ACTIVATE` | Ctrl+Enter (NULL) |
+| `UI_CODE_VI_STATUS` | vi mode: the mode, command line or message changed, also by `ui_code_set_vi` (`const ui_code_vi_info *`) |
+| `UI_CODE_COMMAND` | vi mode: a `:` command for the program (`const char *`, without the colon) |
 
 ## Example
 

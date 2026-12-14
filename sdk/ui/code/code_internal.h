@@ -17,8 +17,11 @@
 #define CODE_BORDER 2   // the sunken bevel
 #define CODE_PAD 3      // between the widget's edge and the gutter or text
 
+typedef struct code_vi_host code_vi_host;
+
 typedef struct {
     code_buf *buf;
+    code_vi_host *vh;           // vi mode (9.2.19c3); NULL: off
     ui_code_pos cur, anchor;    // the cursor and the selection's other end (== cur: none)
     int goal;                   // the cell Up/Down keep; -1: none
     int top, left;              // first visible row (not line: folds hide lines), first visible cell
@@ -117,6 +120,25 @@ void code__mouse_move(ui_widget *w, code_view *v, const ui_mouse *m);
 int code__context(ui_widget *w, code_view *v, const ui_context *c);
 // Ctrl+/ and ui_code_toggle_comment: 1 changed, 0 nothing to do, -1 out of memory.
 int code__toggle_comment(ui_widget *w, code_view *v);
+
+// ---- code_vi_glue.c (9.2.19c3): vi mode in the widget; code_vi.h has the engine ----
+// The engine's mode type is not visible here: modes are passed as ints (CODE_VI_*).
+int code__vi_set(ui_widget *w, code_view *v, bool on);
+void code__vi_free(code_view *v);
+void code__vi_reset(ui_widget *w, code_view *v);    // the text was replaced
+int code__vi_status(const code_view *v, ui_code_vi_info *s);
+void code__vi_status_sync(ui_widget *w, code_view *v);   // after the mouse changed the mode
+int code__vi_key(ui_widget *w, code_view *v, const ui_key *k);   // 1: consumed
+bool code__vi_insertish(const code_view *v);        // insert or replace mode
+int code__vi_shape(const code_view *v);             // cursor: 0 bar, 1 block, 2 underline
+ui_code_pos code__vi_clamp(const code_view *v, ui_code_pos p);   // onto a character
+// The selection to draw in visual modes (inclusive of the cursor's character).
+bool code__vi_vsel(const code_view *v, ui_code_pos *a, ui_code_pos *b);
+// Mouse: leave a pending command or visual mode (mode 0: normal) or enter visual (mode 1).
+void code__vi_enter(code_view *v, bool visual);
+int code__vi_is_cmdline(const code_view *v);
+bool code__vi_is_visual(const code_view *v);
+bool code__bracket_skip(void *u, ui_code_pos p);
 
 // ---- code_brackets.c (pure) ----
 #define CODE_BRACKET_LINES 10000   // the farthest a partner is looked for

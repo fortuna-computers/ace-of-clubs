@@ -476,6 +476,16 @@ static bool activate(ui_widget *w)
 
 bool code__key_down(ui_widget *w, code_view *v, const ui_key *k)
 {
+    if (v->vh != NULL) {
+        if (code__vi_key(w, v, k))
+            return true;
+        // vi has no use for it: insert mode keeps the widget's own keys (arrows,
+        // Home, End, Page keys, clipboard); the other modes only the fold keys.
+        bool fold = (k->hid == HID_LBRACKET || k->hid == HID_RBRACKET)
+                    && k->mods == (UI_MOD_CTRL | UI_MOD_SHIFT);
+        if (!code__vi_insertish(v) && !fold)
+            return false;
+    }
     if (k->mods & ~(UI_MOD_SHIFT | UI_MOD_CTRL))
         return false;
     bool shift = k->mods & UI_MOD_SHIFT, ctrl = k->mods & UI_MOD_CTRL;
@@ -598,6 +608,8 @@ static bool is_printable(uint32_t ch)
 
 bool code__char(ui_widget *w, code_view *v, const ui_key *k)
 {
+    if (v->vh != NULL)   // vi took every character in KEY_DOWN
+        return false;
     if (v->readonly || (k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER))
         || !is_printable(k->ch))
         return false;
@@ -669,6 +681,48 @@ static void select_words(code_view *v, ui_code_pos from, ui_code_pos to)
     }
 }
 
+// vi mode, outside insert: a click puts the cursor on the character, a
+// double click selects the word (visual), a drag selects (visual). True when
+// the click was taken.
+static bool vi_mouse_down(ui_widget *w, code_view *v, const ui_mouse *m, bool gutter)
+{
+    if (code__vi_insertish(v))
+        return false;
+    if (code__vi_is_cmdline(v)) {   // the line is being typed
+        v->dragging = false;
+        return true;
+    }
+    ui_code_pos p = gutter ? (ui_code_pos){ hit_line(w, v, m), 0 } : hit(w, v, m, false);
+    p = code__vi_clamp(v, p);
+    if (m->double_click && !gutter) {
+        ui_code_pos from, to;
+        code_buf_word_at(v->buf, p, &from, &to);
+        v->anchor = from;
+        v->cur = code_buf_cmp(from, to) < 0 ? code_buf_prev(v->buf, to) : from;
+        code__vi_enter(v, true);
+        v->dragging = false;
+        return true;
+    }
+    code__vi_enter(v, false);
+    v->cur = v->anchor = p;
+    return true;
+}
+
+// A drag in vi mode: the first move away from the click starts visual mode.
+static bool vi_mouse_move(ui_widget *w, code_view *v, const ui_mouse *m)
+{
+    if (code__vi_insertish(v))
+        return false;
+    ui_code_pos p = code__vi_clamp(v, hit(w, v, m, false));
+    if (!code__vi_is_visual(v)) {
+        if (code_buf_cmp(p, v->cur) == 0)
+            return true;
+        code__vi_enter(v, true);
+    }
+    v->cur = p;
+    return true;
+}
+
 void code__mouse_down(ui_widget *w, code_view *v, const ui_mouse *m)
 {
     code_snap snap;
@@ -685,7 +739,9 @@ void code__mouse_down(ui_widget *w, code_view *v, const ui_mouse *m)
             return;
         }
     }
-    if (gutter) {
+    if (v->vh != NULL && vi_mouse_down(w, v, m, gutter)) {
+        // taken
+    } else if (gutter) {
         v->by_line = true;
         v->line_from = hit_line(w, v, m);
         select_lines(v, v->line_from, v->line_from);
@@ -701,6 +757,7 @@ void code__mouse_down(ui_widget *w, code_view *v, const ui_mouse *m)
     }
     code_buf_break_run(v->buf);
     user_done(w, v, &snap, false, false);
+    code__vi_status_sync(w, v);
 }
 
 void code__mouse_move(ui_widget *w, code_view *v, const ui_mouse *m)
@@ -709,7 +766,9 @@ void code__mouse_move(ui_widget *w, code_view *v, const ui_mouse *m)
         return;
     code_snap snap;
     code__snap(v, &snap);
-    if (v->by_line) {
+    if (v->vh != NULL && vi_mouse_move(w, v, m)) {
+        // taken
+    } else if (v->by_line) {
         select_lines(v, v->line_from, hit_line(w, v, m));
     } else if (v->by_word) {
         ui_code_pos from, to;
@@ -719,4 +778,5 @@ void code__mouse_move(ui_widget *w, code_view *v, const ui_mouse *m)
         v->cur = hit(w, v, m, true);
     }
     user_done(w, v, &snap, false, false);
+    code__vi_status_sync(w, v);
 }

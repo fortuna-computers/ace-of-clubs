@@ -795,6 +795,169 @@ static void test_fold_md_c(void)
     assert(ui_code_folded(c, 0) && ui_code_folded(c, 4));
 }
 
+
+// ---- vi mode (9.2.19c3) ----
+
+#define HID_ESC 0x29
+
+static int vi_status_n, vi_cmd_n;
+static ui_code_vi_mode vi_mode_seen;
+static char vi_cmdline_seen[64], vi_msg_seen[96], vi_command[64];
+
+static void on_vi(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)user;
+    if (event == UI_CODE_VI_STATUS) {
+        const ui_code_vi_info *st = arg;
+        vi_status_n++;
+        vi_mode_seen = st->mode;
+        snprintf(vi_cmdline_seen, sizeof vi_cmdline_seen, "%s", st->cmdline);
+        snprintf(vi_msg_seen, sizeof vi_msg_seen, "%s", st->message);
+    } else if (event == UI_CODE_COMMAND) {
+        vi_cmd_n++;
+        snprintf(vi_command, sizeof vi_command, "%s", (const char *)arg);
+    }
+}
+
+static ui_widget *vi_setup(const char *text, bool command_cb)
+{
+    ui_widget *c = setup(text);
+    vi_status_n = vi_cmd_n = 0;
+    vi_mode_seen = UI_CODE_VI_INSERT;
+    vi_cmdline_seen[0] = vi_msg_seen[0] = vi_command[0] = '\0';
+    assert(ui_on(c, UI_CODE_VI_STATUS, on_vi, NULL) == 0);
+    if (command_cb)
+        assert(ui_on(c, UI_CODE_COMMAND, on_vi, NULL) == 0);
+    assert(!ui_code_vi(c));
+    assert(ui_code_set_vi(c, true) == 0);
+    assert(ui_code_vi(c));
+    return c;
+}
+
+static void test_vi_basic(void)
+{
+    ui_widget *c = vi_setup("hello world\nsecond line\nthird", true);
+    assert(vi_status_n == 1 && vi_mode_seen == UI_CODE_VI_NORMAL);   // set_vi fires it
+    type("w");
+    cur_is(c, 0, 6);
+    type("i");
+    assert(vi_mode_seen == UI_CODE_VI_INSERT);
+    type("XY");
+    text_is(c, "hello XYworld\nsecond line\nthird");
+    assert(changes == 2);
+    key(HID_ESC, 0);
+    assert(vi_mode_seen == UI_CODE_VI_NORMAL);
+    cur_is(c, 0, 7);   // one left of the insert point
+    type("dd");
+    text_is(c, "second line\nthird");
+    key(HID_Z, CTRL);   // Ctrl+Z is u
+    text_is(c, "hello XYworld\nsecond line\nthird");
+    key(HID_Y, CTRL);   // Ctrl+Y is redo
+    text_is(c, "second line\nthird");
+    type(":5");
+    assert(vi_mode_seen == UI_CODE_VI_CMDLINE && strcmp(vi_cmdline_seen, ":5") == 0);
+    key(HID_ENTER, 0);
+    cur_is(c, 1, 0);
+    assert(vi_mode_seen == UI_CODE_VI_NORMAL && vi_cmdline_seen[0] == '\0');
+    assert(vi_cmd_n == 0);
+    type(":w");
+    key(HID_ENTER, 0);
+    assert(vi_cmd_n == 1 && strcmp(vi_command, "w") == 0);
+    assert(vi_mode_seen == UI_CODE_VI_NORMAL && vi_cmdline_seen[0] == '\0');
+    ui_code_vi_info st;
+    assert(ui_code_vi_status(c, &st) == 0 && st.mode == UI_CODE_VI_NORMAL);
+    ui_code_pos before;
+    ui_code_cursor(c, &before);
+    key(HID_TAB, CTRL);   // bubbles: not ours
+    cur_is(c, before.line, before.col);
+}
+
+static void test_vi_no_command_callback(void)
+{
+    ui_widget *c = vi_setup("abc", false);
+    type(":w");
+    key(HID_ENTER, 0);
+    assert(vi_cmd_n == 0);
+    assert(strcmp(vi_msg_seen, "Not an editor command: w") == 0);
+    assert(vi_mode_seen == UI_CODE_VI_NORMAL);
+    (void)c;
+}
+
+static void test_vi_clipboard(void)
+{
+    ui_widget *c = vi_setup("one\ntwo\n", true);
+    type("yy");
+    assert(strcmp(fake_clip(), "one\n") == 0 || strcmp(fake_clip(), "one") == 0);
+    fake_clip_put(0, "FOREIGN");   // another client sets the clipboard
+    type("p");
+    char *t = ui_code_text(c, NULL);
+    assert(strstr(t, "FOREIGN") != NULL);
+    free(t);
+    type("u");
+    type("yw");
+    type("$p");   // our own text: the register is used
+    t = ui_code_text(c, NULL);
+    assert(strstr(t, "FOREIGN") == NULL);
+    free(t);
+}
+
+static void test_vi_esc_and_visual(void)
+{
+    ui_widget *c = vi_setup("abcdef\nxyz", true);
+    key(HID_ESC, 0);   // consumed: nothing else sees it
+    assert(vi_mode_seen == UI_CODE_VI_NORMAL);
+    type("vl");
+    assert(vi_mode_seen == UI_CODE_VI_VISUAL);
+    sel_is(c, 0, 0, 0, 2);   // the cursor's character is in
+    type("d");
+    text_is(c, "cdef\nxyz");
+    type("V");
+    assert(vi_mode_seen == UI_CODE_VI_VISUAL_LINE);
+    sel_is(c, 0, 0, 0, 4);
+    key(HID_ESC, 0);
+    // fold keys do not break things when there is no language
+    type("zc");
+    type("zR");
+    // vi off: normal editing again
+    assert(ui_code_set_vi(c, false) == 0);
+    assert(vi_mode_seen == UI_CODE_VI_NORMAL && vi_cmdline_seen[0] == '\0');
+    type("Q");
+    text_is(c, "Qcdef\nxyz");
+}
+
+static void test_vi_paint_mouse(void)
+{
+    ui_widget *c = vi_setup("hello\nworld", true);
+    fake_clear();
+    fake_expose(1, 0, 0, 700, 400);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("hello") >= 1);
+    click(px(3) + 1, py(0), 0);   // a click puts the cursor on the character
+    cur_is(c, 0, 3);
+    click(px(30), py(0), 0);   // past the end: the last character
+    cur_is(c, 0, 4);
+    fake_press_double(1, UI_BUTTON_LEFT, px(1) + 1, py(1));
+    assert(ui_dispatch() == 0);
+    fake_press(1, UI_BUTTON_LEFT, px(1) + 1, py(1), false);
+    assert(ui_dispatch() == 0);
+    assert(vi_mode_seen == UI_CODE_VI_VISUAL);
+    sel_is(c, 1, 0, 1, 5);
+    key(HID_ESC, 0);
+}
+
+static void test_vi_readme(void)
+{
+    ui_widget *c = vi_setup("a\nb", true);
+    ui_code_set_vi(c, false);
+    ui_code_set_vi(c, true);
+    type("A");
+    type("!");
+    ui_code_set_vi(c, false);   // an open insert session ends cleanly
+    text_is(c, "a!\nb");
+    assert(ui_code_undo(c) == 1);
+}
+
 int main(void)
 {
     test_load();
@@ -816,6 +979,12 @@ int main(void)
     test_highlight_paint();
     test_fold();
     test_fold_md_c();
+    test_vi_basic();
+    test_vi_no_command_callback();
+    test_vi_clipboard();
+    test_vi_esc_and_visual();
+    test_vi_paint_mouse();
+    test_vi_readme();
     puts("test_ui_code: ok");
     return 0;
 }

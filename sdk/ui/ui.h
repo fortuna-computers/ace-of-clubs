@@ -240,6 +240,8 @@ enum {
     UI_CODE_CURSOR,   // code editor (ui_code.h): the user moved the cursor or selection (arg NULL)
     UI_CODE_FIND,     // code editor: Ctrl+F, show a find dialog (arg NULL)
     UI_CODE_REPLACE,  // code editor: Ctrl+H, show a replace dialog (arg NULL)
+    UI_CODE_VI_STATUS,  // code editor, vi mode: mode, command line or message changed (arg: const ui_code_vi_info *)
+    UI_CODE_COMMAND,  // code editor, vi mode: a ':' command for the program (arg: const char *, without the ':')
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);

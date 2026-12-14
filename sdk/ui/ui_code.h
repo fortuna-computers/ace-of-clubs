@@ -95,4 +95,34 @@ int ui_code_replace(ui_widget *w, const char *repl);
 // Every match, as one undo step; the count.
 int ui_code_replace_all(ui_widget *w, const char *needle, const char *repl, unsigned flags);
 
+// vi mode (9.2.19c). Off by default; on, the keys follow vi (normal, insert,
+// replace and visual modes, counts, operators, text objects, `.`, `/` search)
+// and the program draws what vi shows besides the text: the mode, the `:` or
+// `/` line while it is typed (the focus stays on the widget, which edits it)
+// and messages. The cursor is a steady block outside insert mode. Esc is
+// always taken. Every `:` command except `:<number>` goes to the program as
+// UI_CODE_COMMAND ("w", "wq", "e foo.lua"); with no callback set, the
+// message becomes "Not an editor command: <cmd>". Yanks and deletes also go
+// to the clipboard; `p` pastes the clipboard when another client changed it.
+// Ctrl+Z and Ctrl+Y undo and redo. zc zo za zM zR fold.
+typedef enum {
+    UI_CODE_VI_NORMAL, UI_CODE_VI_INSERT, UI_CODE_VI_REPLACE, UI_CODE_VI_VISUAL,
+    UI_CODE_VI_VISUAL_LINE, UI_CODE_VI_PENDING, UI_CODE_VI_CMDLINE
+} ui_code_vi_mode;
+
+typedef struct {
+    ui_code_vi_mode mode;
+    const char *cmdline;   // ":wq", "/foo"; "" when none
+    int cmd_cursor;        // byte offset in cmdline
+    const char *message;   // "" when none
+} ui_code_vi_info;
+
+// on: normal mode; off: a pending command and an open insert session end.
+// Fires UI_CODE_VI_STATUS (unlike other calls by the program, so a status
+// bar always matches). The program's own edits are not subject to vi.
+int ui_code_set_vi(ui_widget *w, bool on);
+bool ui_code_vi(ui_widget *w);
+// The strings stay valid until the next key.
+int ui_code_vi_status(ui_widget *w, ui_code_vi_info *s);
+
 #endif

@@ -138,6 +138,8 @@ int code__col_at(const code_view *v, int n, int cell, bool round)
 
 bool code__sel(const code_view *v, ui_code_pos *a, ui_code_pos *b)
 {
+    if (code__vi_vsel(v, a, b))
+        return code_buf_cmp(*a, *b) != 0;
     bool fwd = code_buf_cmp(v->anchor, v->cur) <= 0;
     *a = fwd ? v->anchor : v->cur;
     *b = fwd ? v->cur : v->anchor;
@@ -329,7 +331,7 @@ int code__replace(code_view *v, ui_code_pos a, ui_code_pos b, const char *s, int
 }
 
 // Brackets in strings, comments and Markdown code don't count.
-static bool bracket_skip(void *u, ui_code_pos p)
+bool code__bracket_skip(void *u, ui_code_pos p)
 {
     code_view *v = u;
     int cls = code_syn_class_at(v->syn, v->buf, p);
@@ -338,7 +340,7 @@ static bool bracket_skip(void *u, ui_code_pos p)
 
 static void find_brackets(code_view *v)
 {
-    v->brackets_found = code_bracket_match(v->buf, v->cur, code_syn_lang(v->syn) != NULL ? bracket_skip : NULL,
+    v->brackets_found = code_bracket_match(v->buf, v->cur, code_syn_lang(v->syn) != NULL ? code__bracket_skip : NULL,
                                            v, &v->br_a, &v->br_b) == 1;
 }
 
@@ -601,12 +603,28 @@ static void paint(ui_widget *w, code_view *v, const ui_paint *p)
             continue;
         paint_line(w, v, code__line_of(v, v->top + i), y, focused, fg, enabled);
     }
-    if (focused && v->blink_on) {
+    int shape = v->vh != NULL ? code__vi_shape(v) : 0;
+    if (focused && (shape != 0 || v->blink_on)) {   // vi's block and underline don't blink
         int row = code__row_of(v, v->cur.line) - v->top;
         int col = code__cell_of(v, v->cur.line, v->cur.col) - v->left;
         if (row >= 0 && row < vr && col >= 0 && col <= code__vis_cells(w, v)) {
             int x = code__text_x(w, v) + col * cw, y = CODE_PAD + row * fh;
-            ui_draw_line(w, x, y, x, y + fh - 1, ui_color(UI_COLOR_FIELD_TEXT));
+            int fg_cur = ui_color(UI_COLOR_FIELD_TEXT);
+            if (shape == 0) {
+                ui_draw_line(w, x, y, x, y + fh - 1, fg_cur);
+            } else if (shape == 2) {
+                ui_draw_rect(w, x, y + fh - 2, cw, 2, fg_cur, true);
+            } else {
+                ui_draw_rect(w, x, y, cw, fh, fg_cur, true);
+                size_t len;
+                const char *s = code_buf_line(v->buf, v->cur.line, &len);
+                if (s != NULL && (size_t)v->cur.col < len && s[v->cur.col] != '\t') {
+                    char ch[5] = { 0 };
+                    size_t n = ui__utf8_next(s, (size_t)v->cur.col) - (size_t)v->cur.col;
+                    memcpy(ch, s + v->cur.col, n < 4 ? n : 4);
+                    ui_draw_text(w, x, y, ch, ui_color(UI_COLOR_FIELD), -1);
+                }
+            }
         }
     }
 }
@@ -636,6 +654,7 @@ int code__proc(ui_widget *w, int msg, void *arg)
         if (v->timer != 0)
             ui_timer_cancel(v->timer);
         v->timer = 0;
+        code__vi_free(v);
         code_buf_free(v->buf);
         v->buf = NULL;
         code_syn_free(v->syn);
@@ -669,6 +688,7 @@ int code__proc(ui_widget *w, int msg, void *arg)
             return 1;
         }
         reset_view(w, v);
+        code__vi_reset(w, v);
         return 1;
     }
     case UI_MSG_RESIZE:
@@ -1129,4 +1149,28 @@ int ui_code_replace_all(ui_widget *w, const char *needle, const char *repl, unsi
     v->anchor = v->cur;   // clamped by finish
     code__finish(w, v, &s);
     return n;
+}
+
+int ui_code_set_vi(ui_widget *w, bool on)
+{
+    code_view *v = code_of(w, "ui_code_set_vi");
+    return v == NULL ? -1 : code__vi_set(w, v, on);
+}
+
+bool ui_code_vi(ui_widget *w)
+{
+    code_view *v = code_of(w, "ui_code_vi");
+    return v != NULL && v->vh != NULL;
+}
+
+int ui_code_vi_status(ui_widget *w, ui_code_vi_info *s)
+{
+    code_view *v = code_of(w, "ui_code_vi_status");
+    if (v == NULL)
+        return -1;
+    if (s == NULL) {
+        ui__fail("ui_code_vi_status", EINVAL, "no status buffer");
+        return -1;
+    }
+    return code__vi_status(v, s);
 }

@@ -1045,6 +1045,7 @@ static void markdown_window(void)
 // shows the cursor and "modified"; Ctrl+F asks for a word and finds it (F3
 // and Shift+F3 find it again).
 static ui_widget *code_view, *code_label, *code_lang, *code_fold_btn, *code_unfold_btn;
+static ui_widget *code_vi_check, *code_vi_label;   // 9.2.19c3
 
 static char *code_sample(void)
 {
@@ -1102,6 +1103,52 @@ static void code_status(ui_widget *w, int event, void *arg, void *user)
     ui_widget_set_text(code_label, text);
 }
 
+// 9.2.19c3: the vi check box, its status label (mode, command line, message)
+// and the ex commands the widget hands over (:q closes the window).
+static void code_vi_toggle(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_code_set_vi(code_view, ui_check_get(w));
+    if (!ui_code_vi(code_view))
+        ui_widget_set_text(code_vi_label, "");
+    ui_widget_focus(code_view);
+}
+
+static void code_vi_status(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    static const char *const modes[] = { "NORMAL", "INSERT", "REPLACE", "VISUAL", "V-LINE",
+                                         "PENDING", "" };
+    const ui_code_vi_info *s = arg;
+    char text[300];
+    if (!ui_code_vi(code_view))
+        text[0] = '\0';
+    else if (s->mode == UI_CODE_VI_CMDLINE)
+        snprintf(text, sizeof text, "%s", s->cmdline);
+    else if (s->message[0] != '\0')
+        snprintf(text, sizeof text, "%s", s->message);
+    else
+        snprintf(text, sizeof text, "-- %s --", modes[s->mode]);
+    ui_widget_set_text(code_vi_label, text);
+}
+
+static void code_vi_command(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    const char *cmd = arg;
+    if (strcmp(cmd, "q") == 0 || strcmp(cmd, "q!") == 0)
+        ui_widget_destroy(ui_widget_window(w));
+    else if (strcmp(cmd, "w") == 0)
+        ui_code_set_modified(w, false);
+    else
+        ui_widget_set_text(code_vi_label, "Not an editor command");
+}
+
 static void code_find(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
@@ -1154,7 +1201,9 @@ static void code_resized(ui_widget *win, int event, void *arg, void *user)
     (void)event;
     (void)user;
     const ui_size *s = arg;
-    ui_widget_move(code_view, 10, 10, s->w - 20, s->h - 42);
+    ui_widget_move(code_view, 10, 10, s->w - 20, s->h - 62);
+    ui_widget_move(code_vi_check, 10, s->h - 52, 80, 0);
+    ui_widget_move(code_vi_label, 100, s->h - 50, s->w - 110, ui_font_height(code_vi_label));
     ui_widget_move(code_label, 10, s->h - 26, s->w - 380, ui_font_height(code_label));
     ui_widget_move(code_fold_btn, s->w - 360, s->h - 30, 110, 0);
     ui_widget_move(code_unfold_btn, s->w - 240, s->h - 30, 110, 0);
@@ -1163,17 +1212,21 @@ static void code_resized(ui_widget *win, int event, void *arg, void *user)
 
 static void code_window(void)
 {
-    ui_window *win = ui_window_new("Code editor", 460, 330, UI_RESIZABLE);
+    ui_window *win = ui_window_new("Code editor", 460, 350, UI_RESIZABLE);
     if (win == NULL)
         return;
-    code_label = ui_label_new(win, 10, 304, 80, 0, "Ln 1, Col 1");
-    code_fold_btn = ui_button_new(win, 100, 300, 110, 0, "Fold all");
-    code_unfold_btn = ui_button_new(win, 220, 300, 110, 0, "Unfold all");
+    code_label = ui_label_new(win, 10, 324, 80, 0, "Ln 1, Col 1");
+    code_vi_check = ui_check_new(win, 10, 298, 80, 0, "vi mode");
+    code_vi_label = ui_label_new(win, 100, 300, 350, 0, "");
+    if (code_vi_check != NULL)
+        ui_on(code_vi_check, UI_CHANGED, code_vi_toggle, NULL);
+    code_fold_btn = ui_button_new(win, 100, 320, 110, 0, "Fold all");
+    code_unfold_btn = ui_button_new(win, 220, 320, 110, 0, "Unfold all");
     if (code_fold_btn != NULL && code_unfold_btn != NULL) {
         ui_on(code_fold_btn, UI_CLICKED, code_fold_all, code_fold_btn);
         ui_on(code_unfold_btn, UI_CLICKED, code_fold_all, NULL);
     }
-    code_lang = ui_dropdown_new(win, 340, 300, 110, 0);
+    code_lang = ui_dropdown_new(win, 340, 320, 110, 0);
     if (code_lang != NULL) {
         ui_list_add(code_lang, "No language", 0);
         ui_list_add(code_lang, "Lua", 1);
@@ -1181,9 +1234,10 @@ static void code_window(void)
         ui_list_add(code_lang, "Markdown", 3);
         ui_on(code_lang, UI_CHANGED, code_lang_picked, NULL);
     }
-    code_view = ui_code_new(win, 10, 10, 440, 288, 0);
+    code_view = ui_code_new(win, 10, 10, 440, 284, 0);
     char *text = code_sample();
-    if (code_view == NULL || code_label == NULL || text == NULL) {
+    if (code_view == NULL || code_label == NULL || code_vi_check == NULL || code_vi_label == NULL
+        || text == NULL) {
         free(text);
         return;
     }
@@ -1195,6 +1249,8 @@ static void code_window(void)
     ui_on(code_view, UI_CODE_CURSOR, code_status, NULL);
     ui_on(code_view, UI_CHANGED, code_status, NULL);
     ui_on(code_view, UI_CODE_FIND, code_find, NULL);
+    ui_on(code_view, UI_CODE_VI_STATUS, code_vi_status, NULL);
+    ui_on(code_view, UI_CODE_COMMAND, code_vi_command, NULL);
     ui_on(win, UI_RESIZED, code_resized, NULL);
 }
 

@@ -117,6 +117,12 @@ bool monitor_rect(wm_rect *r);
 void monitor_tick(void);
 int monitor_timeout(void);   // ms to the next sample, -1 when hidden
 
+// ---- wm_pubip.c: the public IP lookup thread (task 9.18c) -----------------
+#define PUBIP_URL_MAX 128
+void wm_pubip_set_url(const char *url);        // "" or a non-http URL: lookup off
+void wm_pubip_set_connected(bool connected);   // Wi-Fi state, from the 1 s sample
+void wm_pubip_get(char out[16]);               // the address, "" while unknown
+
 // ---- wm.c --------------------------------------------------------------
 extern bool wm_verbose;
 extern bool wm_session;          // -s: started by init (task 9.6), so no Quit GUI

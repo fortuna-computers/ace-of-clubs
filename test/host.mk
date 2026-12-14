@@ -285,6 +285,10 @@ TESTS += test_wm_monitor
 test_wm_monitor_SRC   = ../programs/wm/wm/test/test_wm_monitor.c ../programs/wm/wm/wm_monitor_data.c
 test_wm_monitor_FLAGS = -std=c2x -I ../programs/wm/wm -I ../sdk/include
 
+TESTS += test_wm_pubip
+test_wm_pubip_SRC   = ../programs/wm/wm/test/test_wm_pubip.c ../programs/wm/wm/wm_pubip_parse.c
+test_wm_pubip_FLAGS = -std=c2x -I ../programs/wm/wm
+
 TESTS += test_wm_menu
 test_wm_menu_SRC   = ../programs/wm/wm/test/test_wm_menu.c ../programs/wm/wm/wm_menu.c ../programs/wm/wm/wm_desks.c \
                      ../programs/wm/wm/wm_theme.c ../sdk/wm/wm_proto.c

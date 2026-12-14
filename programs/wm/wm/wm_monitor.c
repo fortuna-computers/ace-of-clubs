@@ -199,8 +199,13 @@ static void sample_net(bool changed[LINES])
         wm_ip_text(st.ip, ip, sizeof ip);
         snprintf(line, sizeof line, "IP %s", ip);
         set_text(L_IP, line, changed);
-        set_text(L_PUBLIC, "Public -", changed);   // 9.18c fills it
+        wm_pubip_set_connected(true);
+        char pub[16];
+        wm_pubip_get(pub);
+        snprintf(line, sizeof line, "Public %s", pub[0] ? pub : "-");
+        set_text(L_PUBLIC, line, changed);
     } else {
+        wm_pubip_set_connected(false);
         set_text(L_IP, "Disconnected", changed);
         set_text(L_PUBLIC, "", changed);
     }
@@ -287,8 +292,15 @@ int monitor_timeout(void)
 void monitor_setup(void)
 {
     shown = wm_theme_now.show_monitor;
-    if (!shown)
+    char url[PUBIP_URL_MAX];
+    if (!shown || ace_config_get("wm", "public_ip_url", "http://api.ipify.org/", url,
+                                 sizeof url) != 0)
+        url[0] = '\0';
+    wm_pubip_set_url(url);   // a changed URL starts a new lookup
+    if (!shown) {
+        wm_pubip_set_connected(false);
         return;
+    }
     mon_layout_make(wm_screen_now.width, wm_theme_bar_h(&wm_theme_now), &lay);
     memset(hist, 0, sizeof hist);
     memset(text, 0, sizeof text);

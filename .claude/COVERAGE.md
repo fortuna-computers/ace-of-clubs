@@ -454,6 +454,7 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- System monitor public IP (9.18c): with Wi-Fi connected the `Public` line shows an address within ~10 s (and `Public -` when `wm.public_ip_url` is empty or the server is down; the WM logs one failure line). Not in the battery (no text view of the panel); host `test_wm_pubip` covers the URL and answer rules.
 - System monitor panel's look (9.18b): top right under the bar, the three charts scrolling left once a second, labels and lines readable in the default colors (white on the green dotted desktop), the panel redrawn without the pattern behind it, a window dragged over it and away leaves it whole; `config set wm show_monitor no` + `wm reload` removes it and the pattern comes back; Settings → Appearance lists "System monitor" and "System monitor background".
 - Start-in-home (3.13): boot with no card, or with no `/sd/home`: init logs one line on the UART (`init: home /sd/home: <error>; starting in /`), printed once per change, and `pwd` in the first sh prints `/`.
 - Desktops on the bar and in the Windows menu (9.14b): the highlighted number follows Alt+1..4 and clicks on the numbers; the Windows menu groups windows under "Desktop N" across desktops; "Move to desktop" moves the focused window (its own desktop greyed; menu greyed with no focus); the program's titles don't run under the numbers.

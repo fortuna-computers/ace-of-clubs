@@ -18,11 +18,19 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   load (both cores together), the internal RAM and the PSRAM in use, each with
   its percent and, for the memories, the free amount; then the chip's
   temperature (the die sensor: about 2 degrees off the room's), the hostname,
-  the IP address and the public address (`Public -` until it is known) or
+  the IP address and the public address (`Public -` until it is known; see below) or
   `Disconnected`, and the SD card's use as a bar with `used / size` (looked at
   every 30 seconds; `No SD card` without one). Turn it off with
   `wm.show_monitor = no` and its colors with `wm.monitor` and `wm.monitor_back`
   ([Configuration](../../configuration.md)), then `wm reload`.
+
+  The public address comes from an outside server: while Wi-Fi is connected
+  the WM sends a plain HTTP request (`GET /` to `wm.public_ip_url`, by default
+  `http://api.ipify.org/`) right after connecting, every 10 minutes, and again
+  after a minute when it failed. The panel therefore sends traffic to that
+  server and shows what it answers when it is a dotted address. A failure is
+  logged once on the WM's standard error. Set `wm.public_ip_url` empty to turn
+  the lookup off; only `http://host[:port]/path` is accepted (no HTTPS).
 
   ![screenshot: the desktop with the system monitor panel at the top right](img/wm-monitor.png)
 - **The Start menu** lists About Ace of Clubs, the programs of

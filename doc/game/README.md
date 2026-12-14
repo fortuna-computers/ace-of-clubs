@@ -11,4 +11,5 @@ The library is static: a game links it with `$(ACE_GAME)` (make) or
 window manager must be running.
 
 - [Overview](overview.md)
+- [Tutorial: Catch](tutorial.md)
 - [game.h](game-h.md)

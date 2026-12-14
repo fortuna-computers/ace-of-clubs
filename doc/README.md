@@ -75,6 +75,7 @@ page:
     - [A window with widgets](developer/examples/ex-widgets.md)
 - [Game development](game/README.md)
   - [Overview](game/overview.md)
+  - [Tutorial: Catch](game/tutorial.md)
   - [game.h](game/game-h.md)
 - [Internals](internals/README.md)
   - [Hardware](internals/hardware.md)

@@ -50,6 +50,7 @@ Settings are read when the program that uses them needs them; some, such as
 | `wm.*` | see below | the window manager's theme |
 | `ui.*` | see below | colors of widgets in GUI programs |
 | `term.*` | see below | the `term` program: `font`, `fg`, `bg`, `scrollback` |
+| `notepad.*` | `wrap`, `statusbar`, `font` | the `notepad` program: `wrap`, `statusbar`, `font` (it saves them when changed from its menus) |
 
 The Wi-Fi network name and password are not in `system.conf`: `wifi connect`
 and the Wi-Fi configuration window save them in the board's flash memory.

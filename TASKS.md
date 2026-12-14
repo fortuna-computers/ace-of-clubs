@@ -46,7 +46,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.2 Widget library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy: d1 selection model (`md-select.md`), d2 widget, mdview and Help menus, needs d1 (`md-select-view.md`). | ✅ | d1: M, d2: M | d1: Sonnet, d2: Sonnet |
 | 9.4 Useful apps. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (developed), d2 find dialog (developed; plan deleted), d3 program core (developed), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, with sound, all after 9.17a, 9.17h1 and h2 (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
 | 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
@@ -289,6 +288,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.4g Settings Processes page: g1 `ace_mem_info`, g2 the page.
   - [x] 9.4f Settings app: a Background and Appearance pages (6e18759), b Date & time and System pages (1946113).
   - [x] 9.4c Calculator, Standard and Programmer: a engines (`programs/calc/calc_std`, `calc_prog`), b the window (`/sys/calc`, `modules/apps/calc.md`).
+  - [x] 9.4d Notepad (`modules/apps/notepad.md`): d1 undo and text area additions, d2 find dialog, d3 program core, d4 find/replace/go to/font/settings.
 - 9.5 Programming IDE for Lua (open parts in Part 1).
   - [x] 9.5e1 IDE core, pure C (`programs/ide`: `.project`, recent list, file kinds, Lua error scanner).
   - [x] 9.5d Code editor options at run time: `ui_code_set_options`/`ui_code_options`, flags `UI_CODE_NO_AUTO_INDENT`, `_NO_BRACKETS`, `_NO_FOLDING` (`sdk/ui/code/`).

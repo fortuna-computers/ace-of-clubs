@@ -18,19 +18,39 @@ changes (undoing back to the saved text does not clear it).
 | Menu | Items |
 |---|---|
 | File | New (Ctrl+N), Open (Ctrl+O), Save (Ctrl+S), Save As (Ctrl+Shift+S), Exit |
-| Edit | Undo (Ctrl+Z), Redo (Ctrl+Y), Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete, Select All (Ctrl+A) |
-| Format | Word Wrap |
+| Edit | Undo (Ctrl+Z), Redo (Ctrl+Y), Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete, Find (Ctrl+F), Find Next (F3), Find Previous (Shift+F3), Replace (Ctrl+H), Go To (Ctrl+G), Select All (Ctrl+A), Time/Date (F5) |
+| Format | Word Wrap, Font |
 | View | Status Bar |
 | Help | About |
 
-Find, Find Next (F3), Find Previous (Shift+F3), Replace (Ctrl+H), Go To
-(Ctrl+G), Time/Date (F5) and Font are in the menus but greyed for now.
+### Find, replace, go to
+
+- **Find** opens the Find dialog (Find what, Match case, Whole word, Wrap
+  around, Up/Down). If a short one-line text is selected, it fills "Find what".
+  A match is selected; with none, a box says `Cannot find "text"`.
+- **Find Next** (F3) and **Find Previous** (Shift+F3) repeat the last search
+  from the selection (Find Previous searches backward). With no search made
+  yet they open the Find dialog.
+- **Replace** (Ctrl+H) has Find Next, Replace and Replace All. Replace changes
+  the selection if it is exactly a match, then finds the next one. Replace All
+  is one undo step and reports the count; a result over 64 KB is refused.
+  Replace searches down only.
+- **Go To** (Ctrl+G) asks for a line number. It is greyed while Word Wrap is on.
+- **Time/Date** (F5) inserts `HH:MM YYYY-MM-DD` (local time) over the selection.
+- **Font** picks one of the built-in fonts (0-4) for the text.
+
+Whole words are runs of ASCII letters, digits, `_` and any non-ASCII
+character. Without Match case, only ASCII letters fold.
+
+Word Wrap, Status Bar and the font are saved in `system.conf`'s `[notepad]`
+section (`wrap`, `statusbar`, `font`; see
+[configuration](../../configuration.md)) and used at the next start.
 
 New, Open, Exit and the close box ask "Save changes to name?" when there are
 unsaved changes. Save on an untitled text works as Save As. Open and Save As
 use the file dialog, which lists `*.txt` files or all files.
 
-Word Wrap (on) and Status Bar (on) are checked items. The status bar reads
+Word Wrap and Status Bar are checked items (both on by default). The status bar reads
 `Ln 12, Col 5 | LF | UTF-8`: the line and column of the cursor (the column
 counts characters, not bytes), and the file's line endings.
 

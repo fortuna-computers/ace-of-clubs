@@ -151,8 +151,73 @@ static void test_file(void)
     rmdir(dir);
 }
 
+static bool F(const char *txt, size_t off, const char *w, unsigned fl, size_t *s, size_t *e)
+{
+    return np_find(txt, strlen(txt), off, w, fl, s, e);
+}
+
+static void test_find(void)
+{
+    size_t s, e;
+    CHECK(F("abcabc", 0, "bc", 0, &s, &e) && s == 1 && e == 3);
+    CHECK(F("abcabc", 3, "bc", 0, &s, &e) && s == 4 && e == 6);
+    CHECK(!F("abcabc", 6, "bc", 0, &s, &e));
+    CHECK(F("abcabc", 6, "bc", NP_FIND_WRAP, &s, &e) && s == 1 && e == 3);
+    CHECK(F("abcabc", 6, "bc", NP_FIND_UP, &s, &e) && s == 4 && e == 6);
+    CHECK(F("abcabc", 4, "bc", NP_FIND_UP, &s, &e) && s == 1 && e == 3);
+    CHECK(!F("abcabc", 1, "bc", NP_FIND_UP, &s, &e));
+    CHECK(F("abcabc", 1, "bc", NP_FIND_UP | NP_FIND_WRAP, &s, &e) && s == 4 && e == 6);
+    CHECK(!F("ABC", 0, "abc", NP_FIND_CASE, &s, &e));
+    CHECK(F("ABC", 0, "abc", 0, &s, &e) && s == 0 && e == 3);
+    const char *w = "cat concat cat_x cat.";
+    CHECK(F(w, 0, "cat", NP_FIND_WORD, &s, &e) && s == 0);
+    CHECK(F(w, 3, "cat", NP_FIND_WORD, &s, &e) && s == 17 && e == 20);
+    CHECK(!F(w, 20, "cat", NP_FIND_WORD, &s, &e));
+    CHECK(!F("\xC3\xA9x", 0, "x", NP_FIND_WORD, &s, &e));
+    CHECK(F("a \xC3\xA9 b", 0, "\xC3\xA9", 0, &s, &e) && s == 2 && e == 4);
+    CHECK(!F("ab", 0, "abc", 0, &s, &e));
+    CHECK(!F("ab", 0, "", 0, &s, &e));
+    // a wrapped search finds the match under the cursor, too
+    CHECK(F("xay", 3, "xay", NP_FIND_WRAP, &s, &e) && s == 0);
+}
+
+static void test_replace_all(void)
+{
+    size_t n;
+    char *r = np_replace_all("aXbXc", "X", "YY", 0, &n);
+    CHECK(strcmp(r, "aYYbYYc") == 0 && n == 2);
+    free(r);
+    r = np_replace_all("aXbxc", "x", "", 0, &n);
+    CHECK(strcmp(r, "abc") == 0 && n == 2);
+    free(r);
+    r = np_replace_all("aXbxc", "x", "", NP_FIND_CASE, &n);
+    CHECK(strcmp(r, "aXbc") == 0 && n == 1);
+    free(r);
+    r = np_replace_all("cat concat", "cat", "dog", NP_FIND_WORD, &n);
+    CHECK(strcmp(r, "dog concat") == 0 && n == 1);
+    free(r);
+    r = np_replace_all("abc", "z", "q", 0, &n);
+    CHECK(strcmp(r, "abc") == 0 && n == 0);
+    free(r);
+    r = np_replace_all("a a", "a", "aa", NP_FIND_UP | NP_FIND_WRAP, &n);
+    CHECK(strcmp(r, "aa aa") == 0 && n == 2);
+    free(r);
+}
+
+static void test_time_date(void)
+{
+    char buf[20];
+    setenv("TZ", "UTC", 1);
+    tzset();
+    np_time_date(buf, sizeof buf, 1700000000);   // 2023-11-14 22:13:20 UTC
+    CHECK(strcmp(buf, "22:13 2023-11-14") == 0);
+}
+
 int main(void)
 {
+    test_find();
+    test_replace_all();
+    test_time_date();
     test_check();
     test_crlf();
     test_position();

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 int np_check(const char *buf, size_t n, size_t *bad)
 {
@@ -109,4 +110,101 @@ void np_title(char *out, size_t size, const char *path, bool modified)
         name = s != NULL ? s + 1 : path;
     }
     snprintf(out, size, "%s%s - Notepad", modified ? "*" : "", name);
+}
+
+static bool is_word(uint8_t c)
+{
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+        || c == '_' || c >= 0x80;
+}
+
+static uint8_t fold(uint8_t c)
+{
+    return c >= 'A' && c <= 'Z' ? c + 32 : c;
+}
+
+// Does what (wl bytes) match text at i?
+static bool match_at(const char *text, size_t len, size_t i, const char *what, size_t wl,
+                     unsigned flags)
+{
+    if (i + wl > len)
+        return false;
+    for (size_t k = 0; k < wl; k++) {
+        uint8_t a = (uint8_t)text[i + k], b = (uint8_t)what[k];
+        if (flags & NP_FIND_CASE ? a != b : fold(a) != fold(b))
+            return false;
+    }
+    if (flags & NP_FIND_WORD) {
+        if (i > 0 && is_word((uint8_t)text[i - 1]))
+            return false;
+        if (i + wl < len && is_word((uint8_t)text[i + wl]))
+            return false;
+    }
+    return true;
+}
+
+bool np_find(const char *text, size_t len, size_t off, const char *what,
+             unsigned flags, size_t *s, size_t *e)
+{
+    size_t wl = strlen(what);
+    if (wl == 0 || wl > len)
+        return false;
+    if (off > len)
+        off = len;
+    size_t last = len - wl;           // the last possible start
+    if (flags & NP_FIND_UP) {
+        // Starts i with i + wl <= off, going down; then (wrap) from the end.
+        for (size_t i = off >= wl ? off - wl + 1 : 0; i-- > 0;)
+            if (match_at(text, len, i, what, wl, flags))
+                { *s = i; *e = i + wl; return true; }
+        if (flags & NP_FIND_WRAP)
+            for (size_t i = last + 1; i-- > 0;)
+                if (match_at(text, len, i, what, wl, flags))
+                    { *s = i; *e = i + wl; return true; }
+        return false;
+    }
+    for (size_t i = off; i <= last; i++)
+        if (match_at(text, len, i, what, wl, flags))
+            { *s = i; *e = i + wl; return true; }
+    if (flags & NP_FIND_WRAP)
+        for (size_t i = 0; i <= last && i < off + wl; i++)
+            if (match_at(text, len, i, what, wl, flags))
+                { *s = i; *e = i + wl; return true; }
+    return false;
+}
+
+char *np_replace_all(const char *text, const char *what, const char *with,
+                     unsigned flags, size_t *count)
+{
+    size_t len = strlen(text), wl = strlen(what), rl = strlen(with), n = 0;
+    flags &= NP_FIND_CASE | NP_FIND_WORD;
+    if (wl > 0)
+        for (size_t i = 0; i < len;) {
+            if (match_at(text, len, i, what, wl, flags)) { n++; i += wl; }
+            else i++;
+        }
+    *count = n;
+    char *out = malloc(len - n * wl + n * rl + 1);
+    if (out == NULL)
+        return NULL;
+    size_t o = 0;
+    for (size_t i = 0; i < len;) {
+        if (wl > 0 && match_at(text, len, i, what, wl, flags)) {
+            memcpy(out + o, with, rl);
+            o += rl;
+            i += wl;
+        } else {
+            out[o++] = text[i++];
+        }
+    }
+    out[o] = '\0';
+    return out;
+}
+
+void np_time_date(char *out, size_t size, time_t t)
+{
+    struct tm tm;
+    localtime_r(&t, &tm);
+    if (strftime(out, size, "%H:%M %Y-%m-%d", &tm) == 0 && size > 0)
+        out[0] = '\0';
 }

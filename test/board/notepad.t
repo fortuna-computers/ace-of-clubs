@@ -2,7 +2,7 @@
 # usage (exit 2), no WM (exit 1), the window opening with its title in
 # `wm list` (Untitled, a missing file's name), a file too big refused with a
 # box and an Untitled window, going away with the program, then the card back
-# in terminal mode. The menus, editing, saving and the look are by hand
+# in terminal mode, and the [notepad] defaults. The menus, editing, saving and the look are by hand
 # (COVERAGE.md "Checks by hand").
 % needs card
 % timeout 90
@@ -55,3 +55,11 @@ $ ls /mq
 # --- the card is in terminal mode again
 $ /sys/tests/winsize
 ~ \d+ rows, \d+ columns
+
+# --- the [notepad] defaults (9.4d4); the commands are by hand
+$ config get notepad.wrap
+1
+$ config get notepad.statusbar
+1
+$ config get notepad.font
+0

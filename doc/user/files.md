@@ -7,7 +7,7 @@ virtual: it only lists the volumes mounted below it.
 
 | Mount point | What it is |
 |---|---|
-| `/sys` | the **ROM disk**: the programs and files built into the firmware. Read-only: the only way to change it is to rebuild and flash the firmware |
+| `/sys` | the **ROM disk**: the programs and files built into the firmware, including the documentation in `/sys/doc`. Read-only: the only way to change it is to rebuild and flash the firmware |
 | `/sd` | the first FAT partition of the SD card |
 | `/sd2`, `/sd3`... | further FAT partitions of the same card |
 

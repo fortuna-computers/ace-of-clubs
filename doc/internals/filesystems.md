@@ -21,7 +21,9 @@ functions; a path goes to the longest prefix that matches whole components.
 `/sys` is a table of files compiled into the firmware (`kernel/main/rom.cmake`
 packs the `programs/` folder). It is read-only (`EROFS`) and has one level of
 subdirectories (`tests`, `lualib`, `etc`). Programs on it load from flash into
-PSRAM like any other.
+PSRAM like any other. `/sys/doc` holds the user documentation: every `doc/**/*.md`
+page at the same relative path (no images), so Help and the pages' links work
+offline.
 
 ## FAT on the SD card
 

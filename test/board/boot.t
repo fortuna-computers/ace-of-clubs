@@ -34,6 +34,20 @@ $ ls /sys/init /sys/sh /sys/lua /sys/vi
 /sys/sh
 /sys/vi
 
+$ ls /sys/doc
+README.md
+developer
+internals
+user
+
+$ head -1 /sys/doc/README.md
+~ ^# Ace of Clubs documentation$
+
+$ ls /sys/doc/user/apps/gui | head -3
+README.md
+calc.md
+files.md
+
 $ which ls sh lua vi
 /sys/ls
 /sys/sh

@@ -42,6 +42,8 @@ FreeRTOS run-time statistics, lwIP and mbedTLS), and the flash layout in
 - every subfolder `programs/<name>/` is a program: its `.c` files are compiled into
   the ELF file `<name>`; a subfolder named `<name>.so` is a Lua C module;
 - folders listed in `rom_subdirs` (such as `tests`) are directories of the disk;
+- every `doc/**/*.md` page is a file of `/sys/doc/` at the same relative path
+  (images are left out);
 - the sbase tools are built one ELF each from `programs/sbase/` and the port code in
   `programs/sbase-port/`, from the names in `sbase_tools`;
 - per-program stack sizes and compiler flags are set in the same file.

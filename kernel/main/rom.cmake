@@ -233,6 +233,31 @@ foreach(dir IN ITEMS "" ${rom_subdirs})
     endforeach()
 endforeach()
 
+# The user documentation (doc/, DECISIONS "Documentation on the device (9.12a)"):
+# every .md page as /sys/doc/<same path>, so the links between pages keep working
+# and Help reads /sys/doc/README.md. Images are left out (the Markdown view shows
+# them as [alt]). The folders are not in rom_subdirs: that list is fixed.
+get_filename_component(doc_dir "${CMAKE_CURRENT_LIST_DIR}/../../doc" ABSOLUTE)
+file(GLOB_RECURSE doc_paths CONFIGURE_DEPENDS "${doc_dir}/*.md")
+list(SORT doc_paths)
+foreach(path IN LISTS doc_paths)
+    file(RELATIVE_PATH relative "${doc_dir}" "${path}")
+    get_filename_component(name "${relative}" NAME)
+    string(LENGTH "${name}" name_length)
+    if(name_length GREATER rom_name_max)
+        message(FATAL_ERROR "doc/${relative}: name longer than ${rom_name_max} characters")
+    endif()
+    if(relative MATCHES "[\"\\\\]")
+        message(FATAL_ERROR "doc/${relative}: quotes and backslashes are not allowed in names")
+    endif()
+    string(APPEND rom_data
+           "static const uint8_t file_${rom_index}[] __attribute__((aligned(4))) = {\n"
+           "#embed \"${path}\"\n"
+           "};\n")
+    string(APPEND rom_table "    { \"doc/${relative}\", file_${rom_index}, sizeof file_${rom_index} },\n")
+    math(EXPR rom_index "${rom_index} + 1")
+endforeach()
+
 foreach(name IN LISTS sbase_tools)
     if(NOT EXISTS "${sbase_dir}/${name}.c")
         message(FATAL_ERROR "sbase_tools: programs/sbase/${name}.c does not exist")

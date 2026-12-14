@@ -99,6 +99,9 @@ def check_c(code, build, n):
     elif re.search(r'#\s*include\s*[<"]ui\.h[>"]', code):
         libs = "$(ACE_UI)"
         extra = ""
+    elif re.search(r'#\s*include\s*[<"]game\.h[>"]', code):
+        libs = "$(ACE_GAME)"
+        extra = ""
     elif re.search(r'#\s*include\s*[<"]wm_client\.h[>"]', code):
         libs = "$(ACE_WM_CLIENT)"
         extra = ""

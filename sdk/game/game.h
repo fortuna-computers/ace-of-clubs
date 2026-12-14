@@ -1,0 +1,110 @@
+// The game library (task 9.17): a thin layer over the graphics card's
+// protocol for games. A game gets a 320x240 area (a window, through the
+// window manager), draws with calls that map one-to-one to card commands,
+// keeps images in card slots, reads keys and the mouse, and runs a
+// fixed-step loop (60 fps by default). doc/game/ is the full description;
+// doc/game/game-h.md documents every call.
+//
+// Static, compiled into each program (ACE_GAME in the SDK's ace.mk /
+// ace-program.cmake). One game per process; not thread-safe. Calls that can
+// fail return -1 and set errno; the library also logs what failed to stderr
+// ("game: ...").
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define GAME_W 320
+#define GAME_H 240
+
+// Open the game's window: connects to the WM, creates a fixed 320x240 window
+// titled title (auto-placed, mouse motion on, background 0). 0, or -1 and
+// errno (the WM's: ENOENT no WM...; EISCONN already open). flags: 0 (reserved).
+int game_open(const char *title, unsigned flags);
+void game_close(void);          // frees slots, destroys the window, disconnects
+
+typedef enum { GAME_EV_KEY_DOWN = 1, GAME_EV_KEY_UP, GAME_EV_MOUSE_DOWN,
+               GAME_EV_MOUSE_UP, GAME_EV_MOUSE_MOVE, GAME_EV_WHEEL,
+               GAME_EV_EXPOSE, GAME_EV_FOCUS, GAME_EV_QUIT } game_event_type;
+
+#define GAME_MOD_SHIFT 1        // game_event.mods: the card's modifier bits
+#define GAME_MOD_CTRL 2
+#define GAME_MOD_ALT 4
+#define GAME_MOD_SUPER 8
+
+typedef struct {
+    game_event_type type;
+    uint8_t key;        // HID code (GAME_KEY_*)
+    char ch[5];         // the key's character, UTF-8, "" for none (KEY_DOWN/UP)
+    uint8_t mods;       // GAME_MOD_*
+    int x, y;           // mouse, in game coordinates; EXPOSE: the area's corner
+    int w, h;           // EXPOSE: the area's size
+    int button;         // 0 left, 1 right, 2 middle; WHEEL: +1 up, -1 down
+    bool focus;         // FOCUS: got (true) or lost (false)
+} game_event;
+
+// USB HID key codes of the keys games use most (game_event.key,
+// game_key_down). Letters: GAME_KEY_A + n; digits 1-9: GAME_KEY_1 + n - 1.
+#define GAME_KEY_A 0x04
+#define GAME_KEY_1 0x1E
+#define GAME_KEY_0 0x27
+#define GAME_KEY_ENTER 0x28
+#define GAME_KEY_ESCAPE 0x29
+#define GAME_KEY_BACKSPACE 0x2A
+#define GAME_KEY_TAB 0x2B
+#define GAME_KEY_SPACE 0x2C
+#define GAME_KEY_F1 0x3A        // F1-F12: GAME_KEY_F1 + n - 1
+#define GAME_KEY_RIGHT 0x4F
+#define GAME_KEY_LEFT 0x50
+#define GAME_KEY_DOWN 0x51
+#define GAME_KEY_UP 0x52
+#define GAME_KEY_LCTRL 0xE0
+#define GAME_KEY_LSHIFT 0xE1
+#define GAME_KEY_LALT 0xE2
+#define GAME_KEY_RCTRL 0xE4
+#define GAME_KEY_RSHIFT 0xE5
+#define GAME_KEY_RALT 0xE6
+
+typedef struct {
+    void (*update)(void *user);                    // one fixed step (1/fps s)
+    void (*draw)(void *user);                      // draw a frame; the library sends it after
+    void (*event)(const game_event *ev, void *user); // NULL: QUIT ends the loop, the rest ignored
+} game_callbacks;
+
+// Run the loop until game_quit, or QUIT with no event callback: 0, or -1
+// and errno (EPIPE: the WM is gone; EINVAL: not open or cb NULL).
+int game_run(const game_callbacks *cb, void *user);
+void game_quit(void);
+void game_set_fps(int fps);     // 1-60, default 60; a value outside is ignored and logged
+int game_fps(void);             // frames drawn in the last whole second
+uint32_t game_ticks(void);      // ms since game_open (CLOCK_MONOTONIC)
+bool game_key_down(uint8_t key); // held now
+
+// Drawing: queued into the frame, sent after draw() (or by game_flush).
+// Colors 0-15. Nothing is clipped here: the card clips to the game's area.
+#define GAME_TRANSPARENT 255
+void game_clear(uint8_t color);
+void game_pixel(int x, int y, uint8_t color);
+void game_line(int x0, int y0, int x1, int y1, uint8_t color);
+void game_rect(int x, int y, int w, int h, uint8_t color, bool filled);
+void game_circle(int x, int y, int r, uint8_t color, bool filled);
+void game_poly(const int *xy, int n, uint8_t color, bool filled); // n points, xy pairs
+void game_text(int x, int y, int font, uint8_t fg, uint8_t bg, const char *s); // bg GAME_TRANSPARENT
+void game_image(int x, int y, int img);
+#define GAME_FLIP_H 1
+#define GAME_FLIP_V 2
+#define GAME_ROT_90 4
+#define GAME_ROT_180 8
+#define GAME_ROT_270 12
+void game_image_ex(int x, int y, int img, int sx, int sy, int sw, int sh, unsigned flags); // sw or sh 0: whole image
+int game_scroll(int dx, int dy, uint8_t color); // window: -1/ENOTSUP (until 9.17f)
+int game_flush(void);           // send what is queued now (0, or -1/errno)
+
+// Images: FVB files (the card's format) in card slots; the library keeps a
+// copy and uploads it again after LOST. The handle is the library's own
+// number (from 1), not the card slot.
+int game_image_load(const char *path);          // handle, or -1/errno (ENOENT, EINVAL bad FVB header, ENOSPC, ENOMEM)
+int game_image_upload(const void *fvb, size_t n); // same, from memory (copied)
+int game_image_size(int img, int *w, int *h);   // from the FVB header; -1/EBADF unknown handle
+void game_image_free(int img);

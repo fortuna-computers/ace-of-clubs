@@ -74,6 +74,9 @@ set(program_sources_pixed ${ACE_UI} ${ACE_ZLIB})
 set(program_cflags_pixed -w)
 # The Lua binding of the widget library (programs/lualib/ui.so) links it too.
 set(program_sources_ui.so ${ACE_UI})
+# Games link the game library (which brings the WM's).
+set(program_sources_gamedemo ${ACE_GAME})
+set(program_sources_gametest ${ACE_GAME})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
 set(program_sources_vtdump ${ACE_VTERM})
 # gzip and gunzip link zlib.

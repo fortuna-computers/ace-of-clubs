@@ -1,0 +1,274 @@
+// gametest: checks the game library (sdk/game, task 9.17a) against the real
+// window manager: what the host tests (sdk/game/test/) can't, since they use
+// a fake backend. Needs the graphics card, and no WM running: it starts
+// /sys/wm itself, with its log in gametest.log, and kills it at the end.
+// Prints one line per failed check, the fps the window reached, and a summary.
+#include <errno.h>
+#include <fcntl.h>
+#include <game.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#include <wm_client.h>
+
+extern char **environ;
+
+static int failed, passed;
+
+#define CHECK(cond) do {                                                    \
+        if (cond) {                                                         \
+            passed++;                                                       \
+        } else {                                                            \
+            failed++;                                                       \
+            fprintf(stderr, "FAIL line %d: %s (errno %d %s)\n", __LINE__,   \
+                    #cond, errno, strerror(errno));                         \
+        }                                                                   \
+    } while (0)
+
+#define LOG "gametest.log"
+
+static int wm_pid;
+
+static long now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long)t.tv_sec * 1000L + t.tv_nsec / 1000000L;
+}
+
+static int spawn(const char *path, char *const argv[], int out)
+{
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    if (out >= 0) {
+        posix_spawn_file_actions_adddup2(&fa, out, 1);
+        posix_spawn_file_actions_adddup2(&fa, out, 2);
+    }
+    int pid;
+    int err = posix_spawn(&pid, path, &fa, NULL, argv, environ);
+    posix_spawn_file_actions_destroy(&fa);
+    return err == 0 ? pid : -1;
+}
+
+static bool file_has(const char *path, const char *text)
+{
+    static char buf[16384];
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return false;
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    buf[n > 0 ? n : 0] = '\0';
+    return strstr(buf, text) != NULL;
+}
+
+static bool exists(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0;
+}
+
+static wm_client_info clients[16];
+static wm_window_info windows[64];
+static int nclients, nwindows;
+
+static bool list(void)
+{
+    return wm_sync() == 0 && wm_list(clients, 16, &nclients, windows, 64, &nwindows) == 0;
+}
+
+static wm_client_info *me(void)
+{
+    for (int i = 0; i < nclients && i < 16; i++) {
+        if (clients[i].self)
+            return &clients[i];
+    }
+    return NULL;
+}
+
+static wm_window_info *my_window(void)
+{
+    for (int i = 0; i < nwindows && i < 64; i++) {
+        if (windows[i].owner == getpid())
+            return &windows[i];
+    }
+    return NULL;
+}
+
+// Read the events waiting for up to ms: whether any was an error (a
+// refused message). The game loop isn't running, so nothing else reads them.
+static bool any_error(int ms)
+{
+    bool err = false;
+    wm_event ev;
+    long end = now_ms() + ms;
+    while (now_ms() < end) {
+        int r = wm_event_next(&ev, 20);
+        if (r < 0)
+            return true;
+        if (r == 1 && ev.type == WM_EV_ERROR) {
+            fprintf(stderr, "gametest: error event: msg 0x%02x errno %d\n", ev.error.msg_type,
+                    ev.error.err);
+            err = true;
+        }
+    }
+    return err;
+}
+
+// A 16x16 FVB, uncompressed, transparent 0, a checker of colors 2 and 5.
+static uint8_t fvb[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 0, 0 };
+
+static void test_start(void)
+{
+    errno = 0;
+    CHECK(game_open("gametest", 0) == -1 && errno == ENOENT);   // no WM yet
+    int log = open(LOG, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    CHECK(log >= 0);
+    char *argv[] = { "wm", NULL };
+    wm_pid = spawn("/sys/wm", argv, log);
+    close(log);
+    CHECK(wm_pid > 0);
+    long end = now_ms() + 5000;
+    while (!file_has(LOG, "wm: running") && now_ms() < end)
+        usleep(50000);
+    CHECK(file_has(LOG, "wm: running"));
+}
+
+static void test_open(void)
+{
+    CHECK(game_open("gametest", 0) == 0);
+    errno = 0;
+    CHECK(game_open("again", 0) == -1 && errno == EISCONN);
+    CHECK(list());
+    wm_window_info *w = my_window();
+    CHECK(w != NULL);
+    if (w) {
+        CHECK(w->r.w == GAME_W && w->r.h == GAME_H);
+        CHECK(w->fixed && w->motion && !w->popup);
+        CHECK(strcmp(w->title, "gametest") == 0);
+    }
+}
+
+static void test_draw(void)
+{
+    for (int i = 9; i < (int)sizeof fvb; i++)
+        fvb[i] = (i / 8) % 2 ? 0x25 : 0x52;
+    int img = game_image_upload(fvb, sizeof fvb);
+    CHECK(img > 0);
+    int w = 0, h = 0;
+    CHECK(game_image_size(img, &w, &h) == 0 && w == 16 && h == 16);
+
+    game_clear(1);
+    game_pixel(5, 5, 15);
+    game_line(0, 0, 319, 239, 14);
+    game_rect(10, 10, 50, 30, 4, true);
+    game_rect(10, 50, 50, 30, 4, false);
+    game_circle(160, 120, 30, 10, true);
+    game_circle(160, 120, 40, 11, false);
+    int xy[] = { 200, 10, 260, 10, 230, 60 };
+    game_poly(xy, 3, 13, true);
+    game_poly(xy, 3, 15, false);
+    game_text(4, 220, 0, 15, GAME_TRANSPARENT, "gametest");
+    game_text(4, 200, 4, 0, 15, "tiny");
+    game_image(100, 100, img);
+    game_image_ex(120, 100, img, 4, 4, 8, 8, GAME_FLIP_H | GAME_ROT_90);
+    CHECK(game_flush() == 0);
+    CHECK(!any_error(300));
+
+    errno = 0;
+    CHECK(game_scroll(0, 8, 0) == -1 && errno == ENOTSUP);
+
+    // Slots: two more, one freed.
+    int b = game_image_upload(fvb, sizeof fvb);
+    CHECK(b > 0 && b != img);
+    CHECK(list() && me() && me()->images == 2);
+    game_image_free(b);
+    CHECK(list() && me() && me()->images == 1);
+    errno = 0;
+    CHECK(game_image_size(b, &w, &h) == -1 && errno == EBADF);
+    errno = 0;
+    CHECK(game_image_load("/sd/no-such.fvb") == -1 && errno == ENOENT);
+    fvb[0] = 'X';
+    errno = 0;
+    CHECK(game_image_upload(fvb, sizeof fvb) == -1 && errno == EINVAL);
+    fvb[0] = 'F';
+    CHECK(list() && me() && me()->images == 1);
+}
+
+typedef struct {
+    int updates, draws;
+    long start;
+} run_state;
+
+static void on_update(void *user)
+{
+    run_state *s = user;
+    s->updates++;
+    if (now_ms() - s->start >= 2000)
+        game_quit();
+}
+
+static void on_draw(void *user)
+{
+    run_state *s = user;
+    s->draws++;
+    game_clear(0);
+    game_rect(s->updates % (GAME_W - 20), 100, 20, 20, 12, true);
+}
+
+static void test_run(void)
+{
+    run_state s = { 0 };
+    game_callbacks cb = { on_update, on_draw, NULL };
+    game_set_fps(60);
+    s.start = now_ms();
+    CHECK(game_run(&cb, &s) == 0);
+    long took = now_ms() - s.start;
+    int fps = game_fps();
+    printf("gametest: %d updates, %d frames in %ld ms; game_fps %d\n", s.updates, s.draws, took, fps);
+    CHECK(fps > 0);
+    CHECK(s.updates >= 110 && s.updates <= 130);
+    CHECK(took < 2500);
+    CHECK(game_ticks() >= 2000);
+}
+
+static void test_close(void)
+{
+    game_close();
+    CHECK(game_open("gametest 2", 0) == 0);   // a fresh connection: nothing left
+    CHECK(list() && me() && me()->images == 0 && me()->windows == 1);
+    game_close();
+}
+
+int main(int argc, char **argv)
+{
+    (void)argv;
+    if (argc != 1) {
+        fprintf(stderr, "usage: gametest\n");
+        return 2;
+    }
+    if (exists("/mq/wm")) {
+        fprintf(stderr, "gametest: a window manager is running already; stop it first\n");
+        return 1;
+    }
+    test_start();
+    test_open();
+    test_draw();
+    test_run();
+    test_close();
+    CHECK(!file_has(LOG, "out of sync"));   // no card errors all along
+    if (wm_pid > 0) {
+        kill(wm_pid, SIGTERM);
+        waitpid(wm_pid, NULL, 0);
+    }
+    if (failed == 0)
+        unlink(LOG);   // kept when something failed
+    printf("gametest: %d passed, %d failed\n", passed, failed);
+    return failed ? 1 : 0;
+}

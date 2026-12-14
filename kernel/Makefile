@@ -302,6 +302,10 @@ test: $(HOST_BUILD)/liblua.a
 	    ../programs/ide/test/test_ide.c ../programs/ide/ide_project.c ../programs/ide/ide_recent.c \
 	    ../programs/ide/ide_kind.c ../programs/ide/ide_errscan.c
 	$(HOST_BUILD)/test_ide
+	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client \
+	    -o $(HOST_BUILD)/test_game ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
+	    $(filter-out %/game_backend_wm.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c
+	$(HOST_BUILD)/test_game
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wificonf -I ../sdk/include \
 	    -o $(HOST_BUILD)/test_wificonf ../programs/wificonf/test/test_wificonf.c ../programs/wificonf/wificonf_text.c
 	$(HOST_BUILD)/test_wificonf

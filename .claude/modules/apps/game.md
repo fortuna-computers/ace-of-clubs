@@ -7,7 +7,17 @@ A thin C layer over the graphics card's protocol for games: drawing calls map on
 
 ## Code map
 
-Created by 9.17a.
+All in `sdk/game/` (9.17a):
+- `game.h`: the public API (reference: `doc/game/game-h.md`).
+- `game_internal.h`: what the files share (clock, input, draw buffer, image slots).
+- `game_backend.h`: the only contact with the outside (window, draw bytes, slots, events, clock); `game_backend_wm.c` is the window one over `<wm_client.h>`.
+- `game_main.c`: open/close, `game_run` (the loop), quit, fps, ticks; handles `WM_EV_LOST`.
+- `game_clock.c`: fixed-step math (`gclock`, at most 4 steps, the rest dropped) and the fps count (`gfps`); pure.
+- `game_input.c`: wm/card events to `game_event`, the held-key set, focus loss releasing keys.
+- `game_draw.c`: the frame's command buffer (grows, flushed past `WM_BATCH_MAX`) and the draw calls.
+- `game_image.c`: handles -> slots, the FVB check, the in-memory copies, re-upload after LOST.
+- `test/test_game.c` + `test/fake_backend.c`: host tests (`make test`).
+- Programs: `programs/tests/gamedemo/` (by hand), `programs/tests/gametest/` (board, `test/board/game.t`).
 
 ## Decisions
 
@@ -33,4 +43,4 @@ Created by 9.17a.
 
 ## Open
 
-- The fps a window reaches through the WM: 9.17a's gametest and 9.17c's gamesmoke measure it.
+- The fps a window reaches through the WM: 9.17a's gametest measured 81 frames in 2 s (~40 fps; `game_fps` 40) for a clear + one filled rect per frame, with 121 updates (the fixed step held). 9.17c's gamesmoke measures more.

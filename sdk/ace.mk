@@ -37,7 +37,7 @@ ACE_BUILD ?= build
 ace_cross_prefix = $(patsubst %gcc,%,$(ACE_CC))
 
 ACE_CFLAGS  = -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections \
-              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/ui -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include -I $(ACE_SDK)/md4c \
+              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/ui -I $(ACE_SDK)/game -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include -I $(ACE_SDK)/md4c \
               -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1   # what zlib's ./configure would set (<zconf.h>)
 ACE_LDFLAGS = -shared -nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Bsymbolic \
               -Wl,-u,program_rodata_align
@@ -52,6 +52,9 @@ ACE_WM_CLIENT := $(ACE_SDK)/wm/wm_client.c $(ACE_SDK)/wm/wm_proto.c $(ACE_FORTUN
 # The widget library (<ui.h>: ui_init(), ui_window_new(), ui_run()...), for
 # GUI programs with widgets; it includes the WM's client library.
 ACE_UI := $(wildcard $(ACE_SDK)/ui/ui_*.c) $(ACE_WM_CLIENT)
+# The game library (<game.h>: game_open(), game_run(), game_rect()...; task
+# 9.17), for games; it includes the WM's client library.
+ACE_GAME := $(wildcard $(ACE_SDK)/game/game_*.c) $(ACE_WM_CLIENT)
 # The terminal emulator library (<vterm.h>: vterm_new(), vterm_input_write()...),
 # libvterm unchanged: a program that parses escape sequences adds it to its
 # prerequisites.
@@ -72,7 +75,7 @@ ACE_UI_CODE := $(wildcard $(ACE_SDK)/ui/code/*.c) $(ACE_SDK)/regex/ace_regex.c $
 # Markdown adds it to its prerequisites.
 ACE_UI_MD := $(wildcard $(ACE_SDK)/ui/md/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
-              $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/md/*.h) \
+              $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/md/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
               $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map

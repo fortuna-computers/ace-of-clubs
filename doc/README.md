@@ -4,10 +4,11 @@ Ace of Clubs is a homebrew computer: an ESP32-S3 running a small operating
 system, with a separate graphics card. Programs are standard C, compiled to ELF
 files and loaded from the SD card or from the built-in ROM disk.
 
-This documentation has three parts: the user documentation (using the computer,
+This documentation has four parts: the user documentation (using the computer,
 its shell and its applications), the developer documentation (writing programs
-for it, in C and in Lua) and the internals (how the hardware and the system are
-built). Every page:
+for it, in C and in Lua), game development (writing games with the game
+library) and the internals (how the hardware and the system are built). Every
+page:
 
 - [User documentation](user/README.md)
   - [Overview](user/overview.md)
@@ -72,6 +73,9 @@ built). Every page:
     - [Load a module](developer/examples/ex-dlopen.md)
     - [A simple window](developer/examples/ex-window.md)
     - [A window with widgets](developer/examples/ex-widgets.md)
+- [Game development](game/README.md)
+  - [Overview](game/overview.md)
+  - [game.h](game/game-h.md)
 - [Internals](internals/README.md)
   - [Hardware](internals/hardware.md)
   - [Kernel overview](internals/kernel-overview.md)

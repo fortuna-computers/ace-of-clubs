@@ -1,0 +1,275 @@
+# game.h
+
+The game library: a 320x240 game in a window, drawing calls that map one to
+one to the graphics card's commands, images in card slots, keyboard and
+mouse input, and a fixed-step loop. Compiled into each game with
+`$(ACE_GAME)`; the window manager must be running. See the
+[overview](overview.md) for how it works.
+
+There is **one game per process** and the library is not thread-safe.
+Functions that can fail return -1 and set `errno`; the library also writes
+what failed to stderr, starting with `game:` (for example `game: image
+/sd/x.fvb: not an FVB file`).
+
+## Functions
+
+- Opening: `game_open`, `game_close`
+- The loop: `game_run`, `game_quit`, `game_set_fps`, `game_fps`,
+  `game_ticks`
+- Input: the `game_event` events, `game_key_down`
+- Drawing: `game_clear`, `game_pixel`, `game_line`, `game_rect`,
+  `game_circle`, `game_poly`, `game_text`, `game_image`, `game_image_ex`,
+  `game_scroll`, `game_flush`
+- Images: `game_image_load`, `game_image_upload`, `game_image_size`,
+  `game_image_free`
+
+## Opening
+
+### Synopsis
+
+```c fragment
+#define GAME_W 320
+#define GAME_H 240
+
+int game_open(const char *title, unsigned flags);
+void game_close(void);
+```
+
+### Description
+
+`game_open` connects to the window manager and opens the game's window: a
+320x240 client part that can't be resized or maximized, titled `title`,
+placed by the window manager, black (color 0) until drawn. `flags` is 0
+(reserved for full screen, later).
+
+`game_close` frees the game's images and their card slots, destroys the
+window and disconnects. A game may open again after it.
+
+### Return value
+
+`game_open`: 0, or -1 and `errno`: `EISCONN` (already open), or the window
+manager's errors (`ENOENT`: it is not running; `ENOSPC`: the card has no
+free window; see [wm_client.h](../developer/gui/wm-client.md)).
+
+## The loop
+
+### Synopsis
+
+```c fragment
+typedef struct {
+    void (*update)(void *user);
+    void (*draw)(void *user);
+    void (*event)(const game_event *ev, void *user);
+} game_callbacks;
+
+int game_run(const game_callbacks *cb, void *user);
+void game_quit(void);
+void game_set_fps(int fps);
+int game_fps(void);
+uint32_t game_ticks(void);
+```
+
+### Description
+
+`game_run` runs the game until `game_quit` is called. Each turn of the loop
+it delivers the events that came (`event`), runs the steps that are due
+(`update`, once per 1/fps of a second), and, if at least one step ran, calls
+`draw` and sends what it drew as one batch. Then it waits until the next
+step is due. When it falls behind it runs at most 4 steps in a row and
+drops the rest of the late time. Any callback may be NULL; with no `event`
+callback, `GAME_EV_QUIT` (the close box) ends the loop and the other events
+are ignored. `user` is passed to every callback.
+
+`game_quit` makes `game_run` return after the current callback. `game_set_fps`
+sets the steps per second, 1 to 60 (60 by default); another value is
+ignored and logged. `game_fps` is the frames drawn in the last whole
+second. `game_ticks` is the milliseconds since `game_open`, from the
+monotonic clock.
+
+### Return value
+
+`game_run`: 0 after `game_quit`, or -1 and `errno`: `EPIPE` (the window
+manager is gone), `EINVAL` (the game is not open, or `cb` is NULL), or a
+drawing error.
+
+### Example
+
+A square that moves with the arrow keys; Esc or the close box quits.
+
+```c
+#include <game.h>
+
+static int x = 150, y = 110;
+
+static void update(void *user)
+{
+    (void)user;
+    if (game_key_down(GAME_KEY_LEFT))  x -= 2;
+    if (game_key_down(GAME_KEY_RIGHT)) x += 2;
+    if (game_key_down(GAME_KEY_UP))    y -= 2;
+    if (game_key_down(GAME_KEY_DOWN))  y += 2;
+}
+
+static void draw(void *user)
+{
+    (void)user;
+    game_clear(1);
+    game_rect(x, y, 20, 20, 14, true);
+    game_text(4, 4, 0, 15, GAME_TRANSPARENT, "arrows move, Esc quits");
+}
+
+static void event(const game_event *ev, void *user)
+{
+    (void)user;
+    if (ev->type == GAME_EV_QUIT
+        || (ev->type == GAME_EV_KEY_DOWN && ev->key == GAME_KEY_ESCAPE))
+        game_quit();
+}
+
+int main(void)
+{
+    if (game_open("square", 0) < 0)
+        return 1;
+    game_callbacks cb = { update, draw, event };
+    int r = game_run(&cb, NULL);
+    game_close();
+    return r < 0 ? 1 : 0;
+}
+```
+
+## Input
+
+### Synopsis
+
+```c fragment
+typedef enum {
+    GAME_EV_KEY_DOWN = 1, GAME_EV_KEY_UP, GAME_EV_MOUSE_DOWN,
+    GAME_EV_MOUSE_UP, GAME_EV_MOUSE_MOVE, GAME_EV_WHEEL,
+    GAME_EV_EXPOSE, GAME_EV_FOCUS, GAME_EV_QUIT
+} game_event_type;
+
+typedef struct {
+    game_event_type type;
+    uint8_t key;     // HID code (GAME_KEY_*)
+    char ch[5];      // the key's character, UTF-8; "" for none
+    uint8_t mods;    // GAME_MOD_SHIFT 1, CTRL 2, ALT 4, SUPER 8
+    int x, y;        // mouse; EXPOSE: the area's corner
+    int w, h;        // EXPOSE: the area's size
+    int button;      // 0 left, 1 right, 2 middle; WHEEL: +1 up, -1 down
+    bool focus;      // FOCUS: got (true) or lost (false)
+} game_event;
+
+bool game_key_down(uint8_t key);
+```
+
+### Description
+
+The events `game_run` passes to the `event` callback:
+
+| Event | When | Fields |
+|---|---|---|
+| `KEY_DOWN`, `KEY_UP` | a key pressed, released | `key`, `ch`, `mods` |
+| `MOUSE_DOWN`, `MOUSE_UP` | a button | `button`, `x`, `y`, `mods` |
+| `MOUSE_MOVE` | the pointer moved | `x`, `y`, `mods` |
+| `WHEEL` | one notch | `button`, `x`, `y` |
+| `EXPOSE` | an area to redraw | `x`, `y`, `w`, `h` |
+| `FOCUS` | keyboard got or lost | `focus` |
+| `QUIT` | the close box | |
+
+Keys are USB HID codes; `<game.h>` names the common ones (`GAME_KEY_A` and
+on for letters, `GAME_KEY_1` for digits, `GAME_KEY_SPACE`,
+`GAME_KEY_ENTER`, `GAME_KEY_ESCAPE`, the arrows `GAME_KEY_LEFT` and so on,
+`GAME_KEY_F1`). There is no key repeat. Mouse coordinates are in the
+game's 320x240 area.
+
+`game_key_down` tells whether a key is held now. When the window loses the
+keyboard, every held key gets a `KEY_UP` event first, then `FOCUS`.
+
+After the card lost its images (kshell, for example) the library uploads
+them again and sends one `EXPOSE` of the whole area.
+
+## Drawing
+
+### Synopsis
+
+```c fragment
+void game_clear(uint8_t color);
+void game_pixel(int x, int y, uint8_t color);
+void game_line(int x0, int y0, int x1, int y1, uint8_t color);
+void game_rect(int x, int y, int w, int h, uint8_t color, bool filled);
+void game_circle(int x, int y, int r, uint8_t color, bool filled);
+void game_poly(const int *xy, int n, uint8_t color, bool filled);
+void game_text(int x, int y, int font, uint8_t fg, uint8_t bg,
+               const char *s);
+void game_image(int x, int y, int img);
+void game_image_ex(int x, int y, int img, int sx, int sy, int sw, int sh,
+                   unsigned flags);
+int game_scroll(int dx, int dy, uint8_t color);
+int game_flush(void);
+```
+
+### Description
+
+Each call adds one card command to the frame; `game_run` sends the frame
+after `draw`. Drawing outside `draw` is allowed: it goes with the next
+frame, or now with `game_flush`. Colors are 0-15. Coordinates are 16-bit
+and the card clips to the game's area, so shapes may run off the edges.
+
+- `game_clear`: the whole area in `color`.
+- `game_line`: both ends drawn.
+- `game_rect`: `(x, y)` is the top-left corner; nothing for a zero or
+  negative size.
+- `game_circle`: center and radius; radius 0 is one pixel.
+- `game_poly`: `n` points as `x, y` pairs in `xy`; open lines, or a filled
+  polygon (closed by itself; the card draws nothing past 256 points).
+- `game_text`: one line of UTF-8 in font slot `font` (the card's built-in
+  fonts 0-4: 0 is 7x14, 4 is 6x9); `bg` `GAME_TRANSPARENT` (255) leaves
+  the background alone.
+- `game_image`: image `img` with its top-left corner at `(x, y)`, skipping
+  its transparent color. An unknown handle draws nothing (logged).
+- `game_image_ex`: the part `sx, sy, sw, sh` of the image (the whole image
+  when `sw` or `sh` is 0), flipped (`GAME_FLIP_H`, `GAME_FLIP_V`) and then
+  turned clockwise (`GAME_ROT_90`, `GAME_ROT_180`, `GAME_ROT_270`).
+- `game_scroll`: moving the area's contents is not available in a window
+  yet.
+
+A frame larger than 256 KB is sent in pieces; the window manager makes
+the game wait while it is behind.
+
+### Return value
+
+`game_scroll`: -1 and `errno` `ENOTSUP` in a window. `game_flush`: 0, or -1
+and `errno` (`EPIPE`: the window manager is gone); the queued commands are
+dropped either way.
+
+## Images
+
+### Synopsis
+
+```c fragment
+int game_image_load(const char *path);
+int game_image_upload(const void *fvb, size_t n);
+int game_image_size(int img, int *w, int *h);
+void game_image_free(int img);
+```
+
+### Description
+
+`game_image_load` reads an FVB file (the graphics card's 16-color image
+format, uncompressed or RLE) and uploads it to a card slot;
+`game_image_upload` does the same with `n` bytes of an FVB file in memory
+(copied). Both return a handle, a number from 1 chosen by the library (not
+the card slot). The library keeps a copy of each file, to upload it again
+when the card loses its slots.
+
+`game_image_size` gives the image's width and height (either pointer may be
+NULL). `game_image_free` frees the image, its slot and its copy; an unknown
+handle is ignored. `game_close` frees every image.
+
+### Return value
+
+`game_image_load`, `game_image_upload`: the handle, or -1 and `errno`:
+`ENOENT` (no such file), `EINVAL` (not an FVB file: bad magic, version,
+size or format), `ENOSPC` (no free card slot), `ENOMEM` (no memory, here or
+on the card). `game_image_size`: 0, or -1 and `errno` `EBADF` (unknown
+handle).

@@ -1,6 +1,7 @@
 # Developer documentation
 
-How to write programs for Ace of Clubs.
+How to write programs for Ace of Clubs. Games have their own part:
+[Game development](../game/README.md).
 
 - [Getting started with the SDK](getting-started-sdk.md)
 - [zlib](zlib.md)

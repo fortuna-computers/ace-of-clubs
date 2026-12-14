@@ -34,7 +34,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | **Step 6, encryption** | | |  |
-| 8.12 SSH client: a crypto (done), b protocol (`ssh-proto.md`), c program (`ssh-client.md`). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
+| 8.12 SSH client: a crypto (done), b protocol (done), c program (`ssh-client.md`). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
 | **Maybe, later** | | |  |
 | 8.6b File transfer over HTTP (`httpd`). |  |  |  |
 

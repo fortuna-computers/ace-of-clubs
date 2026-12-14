@@ -75,6 +75,10 @@ Decisions: the "SSH client (8.12) planned" entry below. 8.12b and 8.12c add thei
 - `programs/sh/ssh/cipher.c/.h`: `chacha20-poly1305@openssh.com` (length, open, seal).
 - `programs/sh/ssh/kex.c/.h`: curve25519-sha256 math (key pair from `getentropy`, shared secret, exchange hash, key derivation) and the ssh-ed25519 host-key signature check.
 - `programs/sh/ssh/b64.c/.h`: base64 and `SHA256:` fingerprints.
+- `programs/sh/ssh/ssh_proto.c/.h`: the I/O-free SSH-2 client engine (8.12b): public calls, events, version exchange, packet layer, the one key exchange (strict KEX); `ssh_int.h` is what it shares with `ssh_conn.c` (state, message numbers, packet and event helpers).
+- `programs/sh/ssh/ssh_conn.c`: login (none to learn the methods, then password or keyboard-interactive, 3 tries) and the session channel (pty-req, shell/exec, data and windows, exit status, close).
+- `programs/sh/ssh/known_hosts.c/.h`: known_hosts lines (OpenSSH format): `kh_host_name`, `kh_check`, `kh_line`. Pure; the program does the file I/O.
+- `programs/sh/ssh/test/test_ssh_proto.c`: host test of the engine against a fake server (same crypto, fixed Ed25519 host key, chunked feeds) and of known_hosts.
 - `programs/sh/ssh/test/test_ssh_crypto.c`: host test (`make test`); its header comment holds the Python script that made the vectors.
 - `kernel/proc/proc_libc.c` `proc_getentropy`: `getentropy` for programs (`esp_fill_random`); checks in `acetest`.
 - `kernel/main/rom.cmake`: `sh/ssh` is in `rom_skip` until 8.12c gives the folder a `main` (then remove it).

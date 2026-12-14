@@ -244,6 +244,14 @@ test_ssh_crypto_SRC   = ../programs/sh/ssh/test/test_ssh_crypto.c ../programs/sh
 test_ssh_crypto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/monocypher
 test_ssh_crypto_LIBS  = $(B)/libmonocypher.a
 
+TESTS += test_ssh_proto
+test_ssh_proto_SRC   = ../programs/sh/ssh/test/test_ssh_proto.c ../programs/sh/ssh/ssh_proto.c \
+                       ../programs/sh/ssh/ssh_conn.c ../programs/sh/ssh/known_hosts.c ../programs/sh/ssh/sha256.c \
+                       ../programs/sh/ssh/wire.c ../programs/sh/ssh/cipher.c ../programs/sh/ssh/kex.c \
+                       ../programs/sh/ssh/b64.c
+test_ssh_proto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/monocypher
+test_ssh_proto_LIBS  = $(B)/libmonocypher.a
+
 TESTS += test_telnetd_addr
 test_telnetd_addr_SRC   = ../programs/sh/telnetd/test/test_telnetd_addr.c ../programs/sh/telnetd/telnetd_addr.c
 test_telnetd_addr_FLAGS = -I ../programs/sh/telnetd

@@ -602,7 +602,8 @@ bool ui_dropdown_is_open(ui_widget *w);
 // ---- Tree view (task 9.2.17) ----------------------------------------------------
 
 // A tree of one-line nodes (UTF-8 text and an intptr_t value each; the tree
-// keeps copies of the text), drawn as rows indented 16 px per level, with a
+// keeps copies of the text), drawn as rows indented 16 px per level, with
+// dotted lines joining each node to its parent (also at the top level), a
 // [+]/[-] box in front of a node that has children or is expandable, and a
 // vertical scrollbar that shows only when the rows don't fit. Rows wider
 // than the widget are cut. Single selection. Focusable. A node is named by
@@ -647,6 +648,13 @@ const char *ui_tree_text(ui_widget *t, ui_tree_node *n);
 intptr_t ui_tree_data(ui_widget *t, ui_tree_node *n);         // 0 and EINVAL for a bad node
 int ui_tree_set_text(ui_widget *t, ui_tree_node *n, const char *utf8);
 int ui_tree_set_data(ui_widget *t, ui_tree_node *n, intptr_t data);
+// Icons: one size for the whole tree (both 0: none, the default; else
+// 1-64), then a card image slot per node (-1: none, else 0-1023, uploaded
+// by the program as for ui_draw_image, and again on UI_LOST: the tree never
+// owns a slot). A node without an icon keeps the space, so the text lines
+// up. The rows grow to the icon's height when it is taller than the font.
+int ui_tree_set_icon_size(ui_widget *t, int icon_w, int icon_h);
+int ui_tree_set_icon(ui_widget *t, ui_tree_node *n, int slot);
 // Expandable: the node shows a [+] box before it has children (UI_EXPAND fills it).
 int ui_tree_set_expandable(ui_widget *t, ui_tree_node *n, bool on);
 // Open (UI_EXPAND first when it has no children) or close (a selection

@@ -385,6 +385,45 @@ int ui_draw_focus(ui_widget *w, int x, int y, int width, int height)
     return r < 0 ? out_of_memory("ui_draw_focus") : 0;
 }
 
+// A dotted horizontal or vertical line (one pixel in two, on even widget
+// coordinates, so neighbouring lines and rows line up). Private: the tree
+// view's connecting lines.
+int ui__draw_dots(ui_widget *w, int x1, int y1, int x2, int y2, int color)
+{
+    if (!drawing(w, "ui__draw_dots"))
+        return -1;
+    if (x1 != x2 && y1 != y2)
+        return ui__fail("ui__draw_dots", EINVAL, "(%d,%d)-(%d,%d) is not horizontal or vertical",
+                        x1, y1, x2, y2);
+    if (!color_ok(color, "ui__draw_dots"))
+        return -1;
+    bool horiz = y1 == y2;
+    int a = horiz ? x1 : y1, b = horiz ? x2 : y2;
+    if (a > b) {
+        int t = a;
+        a = b;
+        b = t;
+    }
+    a += a & 1;   // the first even coordinate
+    if (a > b)
+        return 0;
+    size_t n = (size_t)(b - a) / 2 + 1;
+    if (n > 8000)
+        return ui__fail("ui__draw_dots", EINVAL, "line of %d pixels too long", b - a + 1);
+    FcPoint *pts = malloc(n * sizeof *pts);
+    if (pts == NULL)
+        return out_of_memory("ui__draw_dots");
+    size_t i = 0;
+    for (int c = a; c <= b; c += 2)
+        pts[i++] = horiz ? (FcPoint){ px(c), py(y1) } : (FcPoint){ px(x1), py(c) };
+    int r = -1;
+    if (reserve(4 + 4 * n))
+        r = added(fc_pixels(batch.b + batch.n, batch.cap - batch.n, pts, (uint16_t)n,
+                            (uint8_t)color));
+    free(pts);
+    return r < 0 ? out_of_memory("ui__draw_dots") : 0;
+}
+
 int ui_draw_image(ui_widget *w, int x, int y, int slot)
 {
     if (!drawing(w, "ui_draw_image"))

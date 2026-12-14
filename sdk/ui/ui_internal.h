@@ -390,6 +390,8 @@ void ui__list_refresh(ui_widget *w);
 void ui__list_set_current(ui_widget *w, int index);   // and show it
 // Draw text cut to what fits in room pixels.
 void ui__draw_cut(ui_widget *w, const char *text, int x, int y, int room, int color);
+// A dotted horizontal or vertical line (dots on even widget coordinates); EINVAL when slanted.
+int ui__draw_dots(ui_widget *w, int x1, int y1, int x2, int y2, int color);
 
 // ---- ui_dropdown.c (task 9.2.8) ----
 // ui_list_* on a drop-down: its rows, NULL when w is something else.
@@ -409,7 +411,7 @@ struct ui_tree_node {
     int nkids, cap;
     char *text;                // owned copy, valid UTF-8
     intptr_t data;
-    int icon;                  // card slot, -1: none (drawn in 9.2.17c)
+    int icon;                  // card slot, -1: none
     bool expanded, expandable; // expandable: shows [+] before it has kids (UI_EXPAND fills it)
     void *owner;               // the store it belongs to (the boundary check)
 };

@@ -184,6 +184,8 @@ intptr_t ui_tree_data(ui_widget *t, ui_tree_node *n);
 int ui_tree_set_text(ui_widget *t, ui_tree_node *n, const char *utf8);
 int ui_tree_set_data(ui_widget *t, ui_tree_node *n, intptr_t data);
 int ui_tree_set_expandable(ui_widget *t, ui_tree_node *n, bool on);
+int ui_tree_set_icon_size(ui_widget *t, int icon_w, int icon_h);
+int ui_tree_set_icon(ui_widget *t, ui_tree_node *n, int slot);
 int ui_tree_expand(ui_widget *t, ui_tree_node *n, bool open);
 bool ui_tree_is_expanded(ui_widget *t, ui_tree_node *n);
 ui_tree_node *ui_tree_selected(ui_widget *t);
@@ -192,9 +194,9 @@ int ui_tree_show(ui_widget *t, ui_tree_node *n);
 ```
 
 A tree of one-line nodes, each with its UTF-8 text (copied) and an `intptr_t`
-value, drawn as rows indented 16 pixels per level, with a [+]/[-] box in front
-of a node that has children or is *expandable*, and a vertical scroll bar shown
-only when needed. Rows wider than the widget are cut. One node at most is
+value, drawn as rows indented 16 pixels per level, with dotted lines joining each
+node to its parent (also at the top level), a [+]/[-] box in front of a node that
+has children or is *expandable*, and a vertical scroll bar shown only when needed. Rows wider than the widget are cut. One node at most is
 selected. A node is named by its pointer, valid until it or an ancestor is
 removed; every call takes the tree first, and a `parent` or node of `NULL`
 means the top level where the prototype allows it. A node of another tree is
@@ -208,6 +210,14 @@ Mouse: a press on a box opens or closes its node; a press on a row selects it;
 a double-click on a row opens or closes it (when it has a box) and emits
 `UI_ACTIVATE`; the wheel scrolls three rows; a right press selects the row
 before the context menu.
+
+Icons: `ui_tree_set_icon_size(t, w, h)` sets one size for the whole tree (both 0,
+the default: no icons; else 1 to 64), then `ui_tree_set_icon(t, n, slot)` gives a
+node a card image slot (-1: none, else 0 to 1023; `EINVAL` otherwise). The
+program allocates and uploads the images, and uploads them again on `UI_LOST`;
+the tree never owns a slot. The icon is drawn before the text, centered in the
+row; a node without one keeps the space, so the texts line up. Rows are as high
+as the icon plus 2 pixels when that is more than the font plus 2.
 
 Children can be loaded lazily: mark a node with `ui_tree_set_expandable` and
 add its children in the `UI_EXPAND` callback (`arg`: the node), which runs

@@ -96,10 +96,10 @@ static void key(int hid)
 }
 
 // Row height 16 (a 14 px font + 2); the tree is at (10, 10); rows start 2 px
-// down; level d's box column is window x 12 + 16 d (16 wide), its text after it.
+// down; level d's box column is window x 12 + 16 (d + 1) (16 wide; column 0 is for the lines), its text after it.
 #define ROW_Y(k) (10 + 2 + 16 * (k) + 8)
-#define BOX_X(d) (12 + 16 * (d) + 8)
-#define TEXT_X(d) (12 + 16 * ((d) + 1) + 20)
+#define BOX_X(d) (12 + 16 * ((d) + 1) + 8)
+#define TEXT_X(d) (12 + 16 * ((d) + 2) + 20)
 
 static void press(int button, int x, int row)
 {
@@ -490,17 +490,17 @@ static void test_context_and_paint(void)
     // Keyboard: under the selected row's text (row 3, depth 1).
     fake_key(1, HID_MENU, 0, 0, true);
     assert(ui_dispatch() == 0);
-    assert(contexts == 2 && ctx_x == 2 + 32 && ctx_y == 2 + 4 * 16);
+    assert(contexts == 2 && ctx_x == 2 + 48 && ctx_y == 2 + 4 * 16);
     // Paint: boxes for B (open: no vertical bar) and B2 (closed), the
     // highlight from the text's x.
     fake_clear();
     ui_widget_invalidate(t);
     assert(ui_dispatch() == 0);
-    assert(fake_count("rect 15,31 9x9") == 2);    // B's box at level 0, row 1
-    assert(fake_count("rect 31,63 9x9") == 2);    // B2's at level 1, row 3
-    assert(fake_count("line 35,65 35,69") == 1);  // B2's vertical bar: closed
-    assert(fake_count("line 19,33 19,37") == 0);  // none for B: open
-    assert(fake_count("rect 44,60 114x16 c") == 1);   // the highlight
+    assert(fake_count("rect 31,31 9x9") == 2);    // B's box at level 0, row 1
+    assert(fake_count("rect 47,63 9x9") == 2);    // B2's at level 1, row 3
+    assert(fake_count("line 51,65 51,69") == 1);  // B2's vertical bar: closed
+    assert(fake_count("line 35,33 35,37") == 0);  // none for B: open
+    assert(fake_count("rect 60,60 98x16 c") == 1);   // the highlight
     assert(fake_count("\"B2\"") == 1);
     ui_exit();
 }
@@ -521,6 +521,83 @@ static void test_disabled(void)
     ui_exit();
 }
 
+
+// The dot counts of the "pixels" commands of one paint, joined by ","; the
+// last one (the focus rectangle) is left out.
+static void dots_are(const char *want)
+{
+    char got[256] = "";
+    const char *p = fake_log();
+    while ((p = strstr(p, "\npixels ")) != NULL) {
+        p += 8;
+        const char *next = strstr(p, "\npixels ");
+        if (next == NULL)
+            break;   // the last: the focus rectangle
+        if (got[0] != '\0')
+            strcat(got, ",");
+        strncat(got, p, strcspn(p, " "));
+    }
+    if (strcmp(got, want) != 0)
+        fprintf(stderr, "dots: got \"%s\", want \"%s\"\n", got, want);
+    assert(strcmp(got, want) == 0);
+}
+
+// Dotted lines (9.2.17c). A, B (B1, B2 (B2a)), C open; each row's lines are
+// its own vertical (to the middle, or the whole row when a sibling follows),
+// the ancestors' continuing verticals, and the horizontal (shorter to a box).
+static void test_lines(void)
+{
+    ui_widget *t = setup(8);
+    fill(t);
+    ui_tree_expand(t, B, true);
+    ui_tree_expand(t, B2, true);
+    fake_clear();
+    ui_widget_invalidate(t);
+    assert(ui_dispatch() == 0);
+    dots_are("8,12,"        // A: vertical, horizontal to the text
+             "8,6,"         // B: vertical, horizontal to its box
+             "8,8,12,"      // B1: B's line goes on, own vertical, horizontal
+             "8,5,6,"       // B2: B's line, own (last child: to the middle), box
+             "8,5,12,"      // B2a: B's line (B2 is last: none), own, horizontal
+             "5,12");       // C: the last top-level node
+    ui_exit();
+}
+
+// Icons (9.2.17c).
+static void test_icons(void)
+{
+    ui_widget *t = setup(3);   // 52 px high
+    fill(t);
+    quiet(true);
+    assert(ui_tree_set_icon_size(t, 16, 0) < 0 && errno == EINVAL);
+    assert(ui_tree_set_icon_size(t, 65, 65) < 0 && errno == EINVAL);
+    assert(ui_tree_set_icon_size(t, -1, -1) < 0 && errno == EINVAL);
+    assert(ui_tree_set_icon(t, A, 1024) < 0 && errno == EINVAL);
+    assert(ui_tree_set_icon(t, A, -2) < 0 && errno == EINVAL);
+    quiet(false);
+    assert(ui_tree_set_icon_size(t, 16, 16) == 0);
+    assert(ui_tree_set_icon(t, A, 7) == 0);
+    assert(ui_tree_set_icon(t, B, -1) == 0);
+    fake_clear();
+    ui_widget_invalidate(t);
+    assert(ui_dispatch() == 0);
+    // Rows are 18 high now (16 + 2): 2 of the 3 fit; the icon is at the text's
+    // x (window 46), centered (y 10 + 2 + 1); the text 19 px further.
+    assert(fake_count("image") == 1);
+    assert(fake_count("image 46,13 s7") == 1);
+    assert(fake_count("text 65,14 f0 c") == 1 && fake_count("\"A\"") == 1);
+    assert(fake_count("text 65,32 f0 c") == 1 && fake_count("\"B\"") == 1);   // no icon: same x
+    assert(fake_count("\"C\"") == 0);
+    // Back to no icons: rows of 16, text at the old x, no image.
+    assert(ui_tree_set_icon_size(t, 0, 0) == 0);
+    fake_clear();
+    ui_widget_invalidate(t);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("image") == 0 && fake_count("text 46,13 f0 c") == 1);
+    assert(fake_count("\"C\"") == 1);
+    ui_exit();
+}
+
 int main(void)
 {
     test_api();
@@ -532,6 +609,8 @@ int main(void)
     test_show_and_scroll();
     test_context_and_paint();
     test_disabled();
+    test_lines();
+    test_icons();
     printf("test_ui_tree: all passed\n");
     return 0;
 }

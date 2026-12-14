@@ -459,12 +459,18 @@ static void test_tree(void)
     if (t == NULL)
         return;
     ui_on(t, UI_EXPAND, tree_fill, NULL);
+    // Icons (9.2.17c): a 8x8 image from a slot the program uploaded.
+    uint8_t fvb[9 + 4 * 8] = { 'F', 'B', 1, 8, 0, 8, 0, 255, 0 };
+    memset(fvb + 9, 0x37, sizeof fvb - 9);
+    int slot = wm_image_alloc();
+    CHECK(slot >= 0 && wm_upload(slot, fvb, sizeof fvb) == 0);
+    CHECK(ui_tree_set_icon_size(t, 8, 8) == 0);
     ui_tree_node *last = NULL;
     char text[32];
     for (int i = 0; i < 20; i++) {
         snprintf(text, sizeof text, "Folder %d", i);
         ui_tree_node *top = ui_tree_add(t, NULL, text, i);
-        CHECK(top != NULL);
+        CHECK(top != NULL && ui_tree_set_icon(t, top, slot) == 0);
         for (int j = 0; top != NULL && j < 3; j++) {
             ui_tree_node *mid = ui_tree_add(t, top, "Sub", j);
             last = ui_tree_add(t, mid, "Leaf", j);
@@ -489,7 +495,7 @@ static void test_tree(void)
     CHECK(wm_sync() == 0);
     CHECK(ui_widget_destroy(win) == 0);
     pump(100);
-    CHECK(wm_sync() == 0);
+    CHECK(wm_sync() == 0 && wm_image_free(slot) == 0);
 }
 
 // A drop-down opens its list as a popup window of this program, and closes it.

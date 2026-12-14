@@ -35,7 +35,7 @@ Built-in SDK library, tasks 9.2.1-9.2.13 (later tasks add to the map when they l
 - `ui_items.c`: a list's rows (text copies, value, selected flag); pure, shared with the drop-down.
 - `ui_tree_store.c`: the tree view's nodes (opaque pointers, ordered kids, lazy-children flag) and visible rows, flattened depth first; pure (9.2.17a).
 - `ui_list.c`: list box (9.2.7), single and extended multi selection.
-- `ui_tree.c`: tree view widget (9.2.17b) over `ui_tree_store.c`: boxes, keys, mouse, scrollbar child, UI_EXPAND/UI_COLLAPSE; `still_there` re-finds a node after each callback; `indent_x`/`row_h` leave room for 9.2.17c's lines and icons.
+- `ui_tree.c`: tree view widget (9.2.17b) over `ui_tree_store.c`: boxes, keys, mouse, scrollbar child, UI_EXPAND/UI_COLLAPSE; `still_there` re-finds a node after each callback; dotted lines (`paint_lines`, over `ui__draw_dots` in `ui_paint.c`; column 0 is left free for the top level's) and per-node icons (9.2.17c; one icon size per tree, the program owns the slots).
 - `ui_popup.c`: library-private popups: a floating card window owned by a widget (the drop-down's list).
 - `ui_dropdown.c`: drop-down (9.2.8), list only.
 - `ui_context.c`: context menus (9.2.9): `UI_MSG_CONTEXT` bubbling and `ui_popup_menu`, answered by the WM.

@@ -37,6 +37,7 @@ typedef struct {
     int top;              // the first visible row
     bool bar_shown;
     ui_widget *bar;
+    int icon_w, icon_h;   // one size for every icon; 0: no icons
 } tree;
 
 static int tree_proc(ui_widget *w, int msg, void *arg);
@@ -45,7 +46,9 @@ static int tree_proc(ui_widget *w, int msg, void *arg);
 
 static int row_h(ui_widget *w)
 {
-    return ui_font_height(w) + 2;
+    const tree *t = ui_widget_data(w);
+    int fh = ui_font_height(w);
+    return (t->icon_h > fh ? t->icon_h : fh) + 2;
 }
 
 static int visible_rows(ui_widget *w)
@@ -61,16 +64,30 @@ static int nrows(tree *t)
     return n < 0 ? 0 : n;
 }
 
-// Where a level's column starts: the box is centered in it (9.2.17c draws
-// the lines there too); the text starts one column further.
+// Where a level's column starts: the box is centered in it; the text starts
+// one column further. Column 0 is left free for the lines of the top level,
+// so level d's box is in column d + 1; a node's own connecting line runs in
+// column d (its parent's box column).
 static int indent_x(int depth)
 {
-    return BORDER + depth * INDENT;
+    return BORDER + (depth + 1) * INDENT;
 }
 
 static int text_x(int depth)
 {
     return indent_x(depth + 1) + PAD;
+}
+
+// The x of the dotted vertical line in column c (under that column's boxes).
+static int line_x(int c)
+{
+    return BORDER + c * INDENT + (INDENT - BOX) / 2 + BOX / 2;
+}
+
+// Room an icon takes before the text.
+static int icon_room(const tree *t)
+{
+    return t->icon_w > 0 ? t->icon_w + 3 : 0;
 }
 
 // The width rows are drawn in: inside the border, left of the scrollbar.
@@ -281,6 +298,32 @@ static void paint_box(ui_widget *w, const ui_tree_node *n, int x, int y, int bg,
         ui_draw_line(w, x + mid, y + 2, x + mid, y + BOX - 3, fg);
 }
 
+static bool has_next(const ui_tree_node *n)
+{
+    return n->parent != NULL && ui__tree_index(n) + 1 < n->parent->nkids;
+}
+
+// The dotted lines of a row (node at depth d, row y ry, height rh): the
+// node's own connector (down to the next sibling, if any), the horizontal
+// to the box or text, and the continuing lines of the ancestors that have
+// a next sibling. The box is painted over it afterwards.
+static void paint_lines(ui_widget *w, const ui_tree_node *node, int d, int ry, int rh,
+                        int right, bool box, int color)
+{
+    int mid = ry + rh / 2, lx = line_x(d);
+    const ui_tree_node *a = node;
+    for (int j = d - 1; j >= 0; j--) {
+        a = a->parent;
+        if (has_next(a) && line_x(j) < right)
+            ui__draw_dots(w, line_x(j), ry, line_x(j), ry + rh - 1, color);
+    }
+    if (lx >= right)
+        return;
+    ui__draw_dots(w, lx, ry, lx, has_next(node) ? ry + rh - 1 : mid, color);
+    int hx = (box ? indent_x(d) + (INDENT - BOX) / 2 : indent_x(d + 1)) - 1;
+    ui__draw_dots(w, lx, mid, hx < right ? hx : right - 1, mid, color);
+}
+
 static void paint(ui_widget *w, tree *t, const ui_paint *p)
 {
     bool en = ui_widget_enabled(w);
@@ -302,7 +345,9 @@ static void paint(ui_widget *w, tree *t, const ui_paint *p)
             continue;
         const ui_tree_node *node = t->s.rows[i];
         int d = t->s.depth[i], bx = indent_x(d) + (INDENT - BOX) / 2;
-        if (ui__tree_has_box(node) && bx + BOX <= right)
+        bool has_box = ui__tree_has_box(node);
+        paint_lines(w, node, d, ry, rh, right, has_box, ui_color(UI_COLOR_EDGE));
+        if (has_box && bx + BOX <= right)
             paint_box(w, node, bx, ry + (rh - BOX) / 2, bg, fg);
         int tx = indent_x(d + 1);
         if (tx >= right)
@@ -310,7 +355,11 @@ static void paint(ui_widget *w, tree *t, const ui_paint *p)
         bool on = node == t->sel;
         if (on)
             ui_draw_rect(w, tx, ry, right - tx, rh, sel_bg, true);
-        ui__draw_cut(w, node->text, text_x(d), ry + 1, right - tx - 2 * PAD, on ? sel_fg : fg);
+        int room = icon_room(t);
+        if (t->icon_w > 0 && node->icon >= 0 && text_x(d) < right)
+            ui_draw_image(w, text_x(d), ry + (rh - t->icon_h) / 2, node->icon);
+        ui__draw_cut(w, node->text, text_x(d) + room, ry + (rh - ui_font_height(w)) / 2,
+                     right - tx - 2 * PAD - room, on ? sel_fg : fg);
     }
     if (en && ui_widget_has_focus(w)) {
         int r = ui__tree_row_of(&t->s, t->sel);
@@ -657,6 +706,32 @@ int ui_tree_set_expandable(ui_widget *w, ui_tree_node *n, bool on)
         return -1;
     n->expandable = on;
     inv_node(w, t, n);
+    return 0;
+}
+
+int ui_tree_set_icon(ui_widget *w, ui_tree_node *n, int slot)
+{
+    tree *t = tree_of(w, "ui_tree_set_icon");
+    if (t == NULL || !node_ok(t, n, "ui_tree_set_icon"))
+        return -1;
+    if (slot < -1 || slot > 1023)
+        return ui__fail("ui_tree_set_icon", EINVAL, "slot %d: not -1 or 0-1023", slot);
+    n->icon = slot;
+    inv_node(w, t, n);
+    return 0;
+}
+
+int ui_tree_set_icon_size(ui_widget *w, int icon_w, int icon_h)
+{
+    tree *t = tree_of(w, "ui_tree_set_icon_size");
+    if (t == NULL)
+        return -1;
+    if (icon_w < 0 || icon_h < 0 || icon_w > 64 || icon_h > 64 || (icon_w == 0) != (icon_h == 0))
+        return ui__fail("ui_tree_set_icon_size", EINVAL,
+                        "%dx%d: both 0, or both 1-64", icon_w, icon_h);
+    t->icon_w = icon_w;
+    t->icon_h = icon_h;
+    rows_changed(w, t, NULL);
     return 0;
 }
 

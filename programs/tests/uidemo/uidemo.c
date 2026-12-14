@@ -760,6 +760,52 @@ static const struct {
 };
 #define FAKE_FS_N (int)(sizeof fake_fs / sizeof fake_fs[0])
 
+// Two 16x16 icons (4 bits per pixel, color 0 transparent): a folder and a
+// sheet of paper. Uploaded again after kshell (UI_LOST).
+static int folder_slot = -1, file_slot = -1;
+
+static void upload_tree_icons(void)
+{
+    uint8_t folder[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 255, 0 };
+    uint8_t file[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 255, 0 };
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 16; x++) {
+            int f = 0, g = 0;
+            if (y >= 3 && y <= 13 && x >= 1 && x <= 14)   // the folder: body, with a tab
+                f = y == 3 || y == 13 || x == 1 || x == 14 ? 0 : 14;
+            if (y >= 4 && y <= 5 && x >= 1 && x <= 6)
+                f = 14;
+            if (y >= 1 && y <= 14 && x >= 3 && x <= 12)   // the sheet
+                g = y == 1 || y == 14 || x == 3 || x == 12 ? 0 : 15;
+            if (g == 15 && (y == 5 || y == 7 || y == 9 || y == 11) && x >= 5 && x <= 10)
+                g = 8;
+            if (x % 2 == 0) {
+                folder[9 + y * 8 + x / 2] |= (uint8_t)(f << 4);
+                file[9 + y * 8 + x / 2] |= (uint8_t)(g << 4);
+            } else {
+                folder[9 + y * 8 + x / 2] |= (uint8_t)f;
+                file[9 + y * 8 + x / 2] |= (uint8_t)g;
+            }
+        }
+    }
+    if (folder_slot < 0)
+        folder_slot = wm_image_alloc();
+    if (file_slot < 0)
+        file_slot = wm_image_alloc();
+    if (folder_slot < 0 || file_slot < 0 || wm_upload(folder_slot, folder, sizeof folder) < 0
+        || wm_upload(file_slot, file, sizeof file) < 0)
+        perror("uidemo: tree icons upload");
+}
+
+static void tree_reupload(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)arg;
+    (void)user;
+    if (event == UI_LOST)
+        upload_tree_icons();
+}
+
 // Add the entries under `parent` (-1: the top level) as children of node.
 static void fs_fill(ui_widget *t, ui_tree_node *node, int parent)
 {
@@ -767,7 +813,10 @@ static void fs_fill(ui_widget *t, ui_tree_node *node, int parent)
         if (fake_fs[i].parent != parent)
             continue;
         ui_tree_node *n = ui_tree_add(t, node, fake_fs[i].name, i);
-        if (n != NULL && fake_fs[i].folder)
+        if (n == NULL)
+            continue;
+        ui_tree_set_icon(t, n, fake_fs[i].folder ? folder_slot : file_slot);
+        if (fake_fs[i].folder)
             ui_tree_set_expandable(t, n, true);
     }
 }
@@ -836,6 +885,9 @@ static void tree_window(void)
     ui_widget *label = ui_label_new(win, 10, 170, 240, 0, "Selected: (none)");
     if (t == NULL)
         return;
+    upload_tree_icons();
+    ui_on(win, UI_LOST, tree_reupload, NULL);
+    ui_tree_set_icon_size(t, 16, 16);
     fs_fill(t, NULL, -1);
     ui_on(t, UI_EXPAND, tree_expand, NULL);
     ui_on(t, UI_CHANGED, tree_selected, label);

@@ -348,6 +348,8 @@ static const command_t commands[] = {
       "  date YYYY-MM-DD HH:MM[:SS]  set them\n" },
     { "exit", "system", cmd_exit,
       "  exit               leave kshell; the computer goes on where it stopped\n" },
+    { "tone", "test", kshell_test_tone,
+      "  tone [both|left|right] [16|32]  3 s of 440 Hz on the I2S audio\n" },
     { "help", "system", cmd_help,
       "  help [NAME]        list the commands, or explain a section or command\n" },
 };

@@ -66,7 +66,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.3 GUI terminal (`term` program and widget). | ✅ |  | — |
 | &nbsp;&nbsp;&nbsp;9.3c Terminal settings in `term` (ui.md "Terminal settings (9.3c)"): c1 color drop-down and swatch in `sdk/ui` (`term-colors-lib.md`); c2 cursor API and keys (done); c3 settings dialog (done). | c1 ✅, c2 ✅, c3 ✅ | c1: S, c2: S, c3: M | c1: Sonnet, c2: Sonnet, c3: Sonnet |
 | 9.4 Useful apps. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.4b Calendar from the clock icon (`wm-calendar.md`). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.4b Calendar from the clock icon. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4c Calculator, Standard and Programmer: a engine (`calc-engine.md`), b UI (`calc-ui.md`). | ✅ | a: M, b: M | a: Sonnet, b: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |

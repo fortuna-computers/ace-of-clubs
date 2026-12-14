@@ -22,6 +22,7 @@ enum {
     WM_HID_F1 = 0x3A,
     WM_HID_F10 = 0x43,
     WM_HID_F12 = 0x45,
+    WM_HID_HOME = 0x4A,
     WM_HID_RIGHT = 0x4F,
     WM_HID_LEFT = 0x50,
     WM_HID_DOWN = 0x51,

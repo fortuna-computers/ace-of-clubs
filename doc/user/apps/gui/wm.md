@@ -32,6 +32,11 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   window.
 - **Wi-Fi menu**: the status and **Configure...**, which opens the
   [Wi-Fi window](wificonf.md).
+- **Clock**: click it to open a calendar of the current month, today
+  marked, with the full date and the time (ticking) below. `<` and `>` (or
+  Left and Right) step one month, **Today** (or Home) comes back to the
+  current month, Esc closes it. Weeks start on Sunday; years 1900 to 2099.
+  When the clock is not set it only says so.
 - **Clipboard**: text widgets support copy, cut and paste; the clipboard is
   shared by all programs.
 

@@ -266,6 +266,9 @@ test: $(HOST_BUILD)/liblua.a
 	    ../programs/wm/test/test_wm_parts.c ../programs/wm/wm_alloc.c ../programs/wm/wm_batch.c \
 	    ../programs/wm/wm_route.c
 	$(HOST_BUILD)/test_wm_parts
+	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -o $(HOST_BUILD)/test_wm_calendar \
+	    ../programs/wm/test/test_wm_calendar.c ../programs/wm/wm_calendar.c
+	$(HOST_BUILD)/test_wm_calendar
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wm -I ../sdk/wm -I ../sdk/fortuna_client -o $(HOST_BUILD)/test_wm_menu \
 	    ../programs/wm/test/test_wm_menu.c ../programs/wm/wm_menu.c ../programs/wm/wm_theme.c \
 	    ../sdk/wm/wm_proto.c

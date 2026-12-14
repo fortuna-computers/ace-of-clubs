@@ -2,7 +2,8 @@
 // Clubs card image at the bar's left), the Windows icon (every normal
 // window, top first), the Wi-Fi icon and the clock (flush right). Each is a
 // small menu of the WM's that wm_menubar.c joins with the focused window's
-// menus; the Wi-Fi and clock drop-downs are info only (disabled lines). The
+// menus; the Wi-Fi drop-down is info (disabled lines), the clock's a calendar
+// (wm_calview.c). The
 // texts come from wm_status.c.
 #include "wm.h"
 
@@ -157,15 +158,16 @@ static wm_menu *clock_menu(void)
     time_t t = time(NULL);
     struct tm tm;
     localtime_r(&t, &tm);
-    char date[WM_MENU_LABEL_MAX + 1], now[WM_MENU_LABEL_MAX + 1];
+    char date[WM_MENU_LABEL_MAX + 1];
     if (!wm_clock_is_set(t)) {
         const char *lines[] = { "The clock is not set" };
         return info_menu("Clock", lines, 1);
     }
+    // The calendar (wm_calview.c) is drawn in place of this list, which only
+    // gives the clock its title in the bar's menu: one disabled line stands in.
     strftime(date, sizeof date, "%A, %d %B %Y", &tm);
-    strftime(now, sizeof now, "%H:%M:%S", &tm);
-    const char *lines[] = { date, now };
-    return info_menu("Clock", lines, 2);
+    const char *lines[] = { date };
+    return info_menu("Clock", lines, 1);
 }
 
 // ---- Wi-Fi ----------------------------------------------------------------

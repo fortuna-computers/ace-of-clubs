@@ -11,6 +11,7 @@
 #include "wm.h"
 
 #include <string.h>
+#include <time.h>
 
 #define CHECK_MARK "\xE2\x9C\x93"      // U+2713
 #define ARROW "\xE2\x96\xBA"           // U+25BA, CP437's 0x10
@@ -19,6 +20,7 @@ static uint16_t bar_id, drop_id, sub_id;
 static wm_menu_state st = WM_MENU_CLOSED;
 static wm_menu *menu;                  // the bar's: the parts joined (NULL: no memory)
 static int first[PARTS + 1];           // where each part starts in it
+static bool cal_active;                // the open drop-down is the calendar (wm_calview.c), in drop_id
 static uint16_t menu_win;              // the window whose menus are in it (0: none)
 static bool wifi_stale;                // Wi-Fi changed while the menus were open
 static wm_menu_titles titles;          // the bar's
@@ -158,27 +160,34 @@ static void draw_bar(void)
     wm_cmd_flush(&c);
 }
 
+void bar_draw_frame(wm_cmd *c, int w, int h)
+{
+    const wm_theme *t = &wm_theme_now;
+    int s = wm_theme_shadow_w(t);
+    WM_CMD(*c, fc_clear, t->menu);
+    WM_CMD(*c, fc_rect, 0, 0, (uint16_t)w, (uint16_t)h, t->edge, false);
+    if (t->bevel != WM_THEME_NONE) {
+        WM_CMD(*c, fc_line, 1, 1, (int16_t)(w - 2), 1, t->bevel);
+        WM_CMD(*c, fc_line, 1, 1, 1, (int16_t)(h - 2), t->bevel);
+    }
+    if (s > 0) {
+        WM_CMD(*c, fc_rect, (int16_t)s, (int16_t)h, (uint16_t)w, (uint16_t)s, t->shadow, true);
+        WM_CMD(*c, fc_rect, (int16_t)w, (int16_t)s, (uint16_t)s, (uint16_t)h, t->shadow, true);
+        WM_CMD(*c, fc_rect, (int16_t)w, 0, (uint16_t)s, (uint16_t)s, t->desktop, true);
+        WM_CMD(*c, fc_rect, 0, (int16_t)h, (uint16_t)s, (uint16_t)s, t->desktop, true);
+    }
+}
+
 void bar_draw_list(uint16_t id, const wm_menu *m, const wm_menu_list *l, int item, int mark)
 {
     if (id == 0 || m == NULL)
         return;
-    const wm_theme *t = &wm_theme_now;
     wm_menu_metrics mx = bar_metrics();
-    int w = l->w, h = l->r.h - mx.shadow, s = mx.shadow;
+    const wm_theme *t = &wm_theme_now;
+    int w = l->w;
     static wm_cmd c;   // off the stack (8 KB, shared with the kernel's calls)
     WM_CMD(c, fc_set_target, id, FC_PART_CLIENT);
-    WM_CMD(c, fc_clear, t->menu);
-    WM_CMD(c, fc_rect, 0, 0, (uint16_t)w, (uint16_t)h, t->edge, false);
-    if (t->bevel != WM_THEME_NONE) {
-        WM_CMD(c, fc_line, 1, 1, (int16_t)(w - 2), 1, t->bevel);
-        WM_CMD(c, fc_line, 1, 1, 1, (int16_t)(h - 2), t->bevel);
-    }
-    if (s > 0) {
-        WM_CMD(c, fc_rect, (int16_t)s, (int16_t)h, (uint16_t)w, (uint16_t)s, t->shadow, true);
-        WM_CMD(c, fc_rect, (int16_t)w, (int16_t)s, (uint16_t)s, (uint16_t)h, t->shadow, true);
-        WM_CMD(c, fc_rect, (int16_t)w, 0, (uint16_t)s, (uint16_t)s, t->desktop, true);
-        WM_CMD(c, fc_rect, 0, (int16_t)h, (uint16_t)s, (uint16_t)s, t->desktop, true);
-    }
+    bar_draw_frame(&c, w, l->r.h - mx.shadow);
     for (int i = 0; i < l->n; i++) {
         const wm_menu_entry *e = &m->items[l->item[i]];
         int y = l->y[i];
@@ -210,6 +219,10 @@ void bar_draw_list(uint16_t id, const wm_menu *m, const wm_menu_list *l, int ite
 
 static void draw_drop(void)
 {
+    if (cal_active) {
+        calview_draw(drop_id);
+        return;
+    }
     bar_draw_list(drop_id, shown_menu(), &drop, st.item, st.sub);
 }
 
@@ -249,9 +262,19 @@ static void apply(const wm_menu_state *old)
     if (st.title != old->title) {
         bar_destroy_popup(&sub_id);
         bar_destroy_popup(&drop_id);
+        cal_active = st.title >= 0 && part_of(st.title) == PART_CLOCK
+                     && wm_clock_is_set(time(NULL));
         if (st.title >= 0 && m != NULL) {
             wm_menu_bar_layout(m, &mx, &titles);
             wm_menu_drop_layout(m, &titles, st.title, &mx, &drop);
+            if (cal_active) {   // the placeholder list's layout stands in for the rules; the rectangle is the calendar's
+                int x = 0;
+                for (int i = 0; i < titles.n; i++) {
+                    if (titles.item[i] == st.title)
+                        x = titles.x[i];
+                }
+                drop.r = calview_open(x, &mx);
+            }
             drop_id = bar_create_popup(drop.r, wm_theme_now.menu);   // its Exposes draw it
         }
         draw_bar();
@@ -346,6 +369,11 @@ void bar_mouse(const FcEvent *ev)
     }
     if ((st.title < 0 && kind != WM_MENU_PRESS) || menu == NULL)
         return;
+    if (cal_active && ev->window == drop_id) {   // the calendar's: only its buttons act
+        if (kind == WM_MENU_PRESS && calview_click(x - drop.r.x, y - drop.r.y))
+            calview_draw(drop_id);
+        return;
+    }
     wm_menu_metrics mx = bar_metrics();
     wm_menu_state old = st;
     wm_menu_out o = wm_menu_pointer(&st, menu, &mx, kind, x, y);
@@ -373,6 +401,12 @@ bool bar_key(const FcEvent *ev)
     if (st.title >= 0) {
         if (menu == NULL) {
             bar_close();
+            return true;
+        }
+        if (cal_active && hid != WM_HID_ESC && hid != WM_HID_F10) {
+            // Left/Right/Home act on the calendar; every other key is swallowed.
+            if (calview_key(hid))
+                calview_draw(drop_id);
             return true;
         }
         wm_menu_state old = st;
@@ -411,6 +445,7 @@ bool bar_key(const FcEvent *ev)
 void bar_setup(void)
 {
     st = WM_MENU_CLOSED;
+    cal_active = false;
     bar_id = drop_id = sub_id = 0;   // the card has none (start, or kshell emptied it)
     parts_setup();
     rebuild();
@@ -444,7 +479,14 @@ void bar_menus_changed(const win_t *w)
 
 int bar_timeout(void)
 {
-    return parts_timeout();
+    int ms = parts_timeout();
+    if (cal_active) {   // the calendar's time line: the next whole second
+        struct timespec now;
+        clock_gettime(CLOCK_REALTIME, &now);
+        int next = 1000 - (int)(now.tv_nsec / 1000000L);
+        ms = next < ms ? next : ms;
+    }
+    return ms;
 }
 
 void bar_tick(void)
@@ -459,6 +501,8 @@ void bar_tick(void)
     }
     if (redraw || wifi)
         draw_bar();
+    if (cal_active)
+        calview_tick(drop_id);
 }
 
 void bar_raise(void)

@@ -310,6 +310,26 @@ wm_menu_metrics bar_metrics(void);
 uint16_t bar_create_popup(wm_rect r, uint8_t background);
 void bar_destroy_popup(uint16_t *id);
 void bar_draw_list(uint16_t id, const wm_menu *m, const wm_menu_list *l, int item, int mark);
+// A popup's cleared background, border, bevel and shadow, w x h without the
+// shadow (in the target window already set in c).
+void bar_draw_frame(wm_cmd *c, int w, int h);
+
+// ---- wm_calview.c ------------------------------------------------------
+// The calendar under the bar's clock (task 9.4b): the open clock title's
+// drop-down, drawn and run by the WM (rules: wm_calendar.c). The bar owns
+// its window; these are its drawing and input.
+// Start on the current month; the popup's rectangle for a clock title at
+// title_x.
+wm_rect calview_open(int title_x, const wm_menu_metrics *mx);
+// Draw it all in window id (also "The clock is not set" when it isn't).
+void calview_draw(uint16_t id);
+// A press at the popup's (x, y), or Left/Right/Home: true when the month
+// changed (draw again).
+bool calview_click(int x, int y);
+bool calview_key(uint8_t hid);
+// Once a second: the time line, or all of it when the day or the clock's
+// state changed.
+void calview_tick(uint16_t id);
 
 // ---- wm_popupmenu.c ----------------------------------------------------
 // The popup (context) menu a program asks for (MENU_POPUP, task 9.2.9): the

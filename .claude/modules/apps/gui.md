@@ -23,8 +23,10 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_clients.c`: connections, HELLO, clients' requests and drawing, non-blocking sends and backlog, cleanup.
 - `wm_windows.c`: the window table, frames (boxes, zones, shadow), the desktop and the card's window commands.
 - `wm_menubar.c`: the menu bar and the open drop-downs and submenus (draws `wm_menu` rules, sends MENU).
-- `wm_barparts.c`: the bar's own titles (Start, Windows, Wi-Fi, clock) as small menus; the Wi-Fi one ends with "Configure..." (opens `/sys/wificonf`).
+- `wm_barparts.c`: the bar's own titles (Start, Windows, Wi-Fi, clock) as small menus (the clock's list is a placeholder: the calendar replaces it); the Wi-Fi one ends with "Configure..." (opens `/sys/wificonf`).
 - `wm_start.c`: the Start menu's items; launching and reaping programs, `start_open_app` (start a program or raise its window), About, kshell, Quit GUI, Restart, Turn off.
+- `wm_calview.c`: the calendar drop-down under the clock (9.4b): drawn into the open clock title's popup, its clicks, keys and 1 s tick, called from `wm_menubar.c`.
+- `wm_calendar.c`, `wm_calendar.h`: the calendar's month math, grid, layout and hit test (plain C, host-tested).
 - `wm_dialog.c`: the WM's own dialogs (confirmations, About).
 - `wm_switcher.c`: the Alt+Tab switcher box.
 - `wm_menu.c`, `wm_menu.h`: menu sets, layout, shortcuts and navigation rules (plain C, host-tested).
@@ -38,7 +40,7 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_alloc.c`, `wm_alloc.h`: window ids and the card's image and font slots (plain C).
 - `wm_clip.c`: the clipboard's store (task 9.2.13): one reference-counted buffer, its checks (64 KB, type, UTF-8); the CLIP_GET stream and CLIP_SET's batch are in `wm_clients.c` (plain C, host-tested).
 - `wm_shot.c`, `wm_shot.h`: a screenshot's state (task 12.3b): one shot at a time, the rectangle asked of the card, the chunks forwarded or dropped, the final REPLY (plain C, host-tested); `WM_SHOT` and the card's chunks are handled in `wm_clients.c`.
-- `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_clip.c`, `test_wm_shot.c`.
+- `test/`: host tests `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_clip.c`, `test_wm_shot.c`, `test_wm_calendar.c`.
 
 `sdk/wm/`:
 - `wm_client.c`, `wm_client.h`: the client library (queues, HELLO, windows, drawing, events).

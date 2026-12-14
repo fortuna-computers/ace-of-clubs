@@ -56,7 +56,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.2.14 Lua binding `ui.so`: a standard widgets (done, `modules/apps/ui.md`), b custom widgets (done, `modules/apps/ui.md`). | ✅ | a: L, b: M | — |
 | &nbsp;&nbsp;&nbsp;9.2.15 Double-click: a word select (done, `modules/apps/ui.md`), b title bar maximize (done, `modules/apps/gui.md`). | ✅ | a: S, b: S | — |
 | &nbsp;&nbsp;&nbsp;9.2.16 Lua `ui.watch` for fds and sockets (done, `modules/apps/ui.md`). | ✅ | S | — |
-| &nbsp;&nbsp;&nbsp;9.2.17 Tree view: a store (done, `modules/apps/ui.md`), b widget (done), c lines and icons (done). | ✅ | a: M, b: L, c: S | c: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.18 Markdown view: a model (`md-doc.md`), b layout (`md-layout.md`), c widget (`md-view.md`). | ✅ | a: M, b: L, c: M | a: Sonnet, b: Opus, c: Sonnet |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.19 Code editor widget (`modules/apps/code-editor.md`). Order: a1 → a2 → b → d; c1 → c2 → c3 → c4 after a2. | ✅ |  | — |
@@ -72,7 +71,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4d Notepad, after Windows' notepad.exe (`modules/apps/notepad.md`): d1 undo and text area additions (`ui-undo.md`), d2 find dialog (`ui-find-dialog.md`), d3 program core, needs 9.2.21 (`notepad-core.md`), d4 find/replace/go to/font/settings, needs 9.2.20 (`notepad-find.md`). | ✅ | d1: M, d2: S, d3: M, d4: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M | c: Sonnet |
-| &nbsp;&nbsp;&nbsp;9.4g Settings: Processes page (memory and processes, Kill): g1 `ace_mem_info` (done, `doc/developer/ace/ace-mem.md`), g2 the page (done, `doc/user/apps/gui/settings.md`). | ✅ | g1: S, g2: M | Sonnet |
 | 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.5a Tab strip widget `ui_tabs` (`ui-tabs.md`). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.5b Split widget `ui_split` (`ui-split.md`). | ✅ | S | Sonnet |
@@ -292,6 +290,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.2.11 Text area.
   - [x] 9.2.12 Dialogs: modal windows, message box, input box.
   - [x] 9.2.13 Clipboard in the WM, with copy/cut/paste in text widgets.
+  - [x] 9.2.17 Tree view: a store, b widget, c dotted lines and icons (`ui_tree_*`).
   - [x] 9.2.20 Font dialog (`ui_font_dialog`, `ui_font_dialog_run`).
   - [x] 9.2.21 Open/Save file dialog (`ui_file_dialog`, `ui_file_dialog_run`).
 - [x] 9.3 GUI terminal (`term` program and widget).
@@ -299,6 +298,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.3b Scrollback, selection, mouse reports.
 - 9.4 Useful apps (open parts in Part 1).
   - [x] 9.4a Wi-Fi config app.
+  - [x] 9.4g Settings Processes page: g1 `ace_mem_info`, g2 the page.
 - [x] 9.6 Boot into the GUI by default.
 
 ### 10. I2C API (anytime after 2)

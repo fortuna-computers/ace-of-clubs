@@ -151,6 +151,17 @@ range; Shift+arrows extend, Ctrl+arrows move the current row only, Space selects
 and Ctrl+Space toggles. `UI_CHANGED` once per user action. A width of 0 fits
 20 cells and the scroll bar, a height of 0 fits 8 rows.
 
+As a [drag and drop](ui.md#drag-and-drop) target (it is not a source):
+`ui_tree_node_at` gives the node whose row is at x, y (widget coordinates; the
+whole row width counts, boxes and indentation included; `NULL` with errno 0
+past the last row, on the border or the scroll bar; nodes hidden in a closed
+branch never match). `ui_tree_set_drop_node` draws a 1 px outline in the
+selection color around the node's icon and text, apart from the selection;
+`NULL` clears it, a node of another tree is `EINVAL`. The outline goes away
+when the node is removed or an ancestor is closed or removed. While a drag
+hovers a closed node that can open for 1 s it opens (`UI_EXPAND` first, as for
+the user), and the tree scrolls one row per 100 ms near its top or bottom edge.
+
 `ui_list_row_at` gives the row under a point (-1 below the last row, on the
 border or on the scroll bar). `ui_list_set_drop_row` draws a 1 px outline in the
 selection color around a row, apart from the selection; `-1`, `ui_list_clear`
@@ -225,6 +236,8 @@ bool ui_tree_is_expanded(ui_widget *t, ui_tree_node *n);
 ui_tree_node *ui_tree_selected(ui_widget *t);
 int ui_tree_select(ui_widget *t, ui_tree_node *n);
 int ui_tree_show(ui_widget *t, ui_tree_node *n);
+ui_tree_node *ui_tree_node_at(ui_widget *t, int x, int y);   // the node at x, y, NULL: none
+int ui_tree_set_drop_node(ui_widget *t, ui_tree_node *n);    // outline a node as drop target, NULL: none
 ```
 
 A tree of one-line nodes, each with its UTF-8 text (copied) and an `intptr_t`

@@ -595,7 +595,7 @@ int ui_list_show(ui_widget *w, int index);
 // NONE). A widget that was left gets no message: clear its drop row when the
 // next UI_DRAG_OVER goes to another widget, and on UI_DRAG_END. A source
 // destroyed during the drag gets no UI_DRAG_END. Near a list's top or bottom
-// edge (within one row) the list scrolls one row per 100 ms.
+// edge (within one row) the list or tree scrolls one row per 100 ms.
 typedef enum { UI_DROP_NONE, UI_DROP_COPY, UI_DROP_MOVE } ui_drop_effect;
 typedef struct {
     ui_widget *source;      // the widget the drag started on
@@ -723,6 +723,17 @@ ui_tree_node *ui_tree_selected(ui_widget *t);                 // NULL: none
 int ui_tree_select(ui_widget *t, ui_tree_node *n);
 // Open n's ancestors and scroll so that it is visible.
 int ui_tree_show(ui_widget *t, ui_tree_node *n);
+// The node whose row is at x, y (widget coordinates; the whole row width
+// counts, boxes and indentation included). NULL with errno 0: none (past the
+// last row, over the scrollbar or the border); hidden nodes never match.
+ui_tree_node *ui_tree_node_at(ui_widget *t, int x, int y);
+// Outline n's row (icon and text, 1 px in the selection color) as a drop
+// target, apart from the selection; NULL clears it. EINVAL for a node of
+// another tree. Cleared when the node is removed or an ancestor is
+// collapsed or removed. During a drag a collapsed node that can open opens
+// by itself after 1 s under the pointer (UI_EXPAND first, as for the user),
+// and the tree scrolls one row per 100 ms near its top or bottom edge.
+int ui_tree_set_drop_node(ui_widget *t, ui_tree_node *n);
 
 // ---- Group box (task 9.2.10) -----------------------------------------------
 

@@ -77,7 +77,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.5d Code editor options at run time, needs 9.2.19a2, d (`code-options.md`). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core (`ide-core.md`), e2 shell: window, tree, tabs, editor, needs a, b, 9.2.17b, 9.2.19b, 9.4d2 (`ide-shell.md`), e3 projects, Markdown and hex tabs, needs c, 9.2.18c, 9.16a2 (`ide-projects.md`), e4 Play and output (`ide-run.md`), e5 Settings dialog, needs d, 9.2.20, 9.3c1, 9.2.19c3 (`ide-settings.md`). | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M | e1: Sonnet, e2: Opus, e3: Sonnet, e4: Sonnet, e5: Sonnet |
 | 9.9 File manager, two panes (`modules/apps/files.md`). Order: a1 → a2 (after 9.2.17b); b; c after b, 9.2.17c, a1; d after c, a2. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.9a Drag and drop in `sdk/ui`: a1 core and list box (done), a2 tree as target (`drag-tree.md`). | ✅ | a1: M, a2: S | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.9a Drag and drop in `sdk/ui`: a1 core and list box (done), a2 tree as target (done). | ✅ | a1: M, a2: S | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.9b File-operations core, pure C (`files-ops.md`). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.9c The program: panes, open, menus, new folder, rename, delete (`files-app.md`). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.9d Cut/Copy/Paste, progress dialog, drag wiring (`files-paste.md`). | ✅ | M | Sonnet |

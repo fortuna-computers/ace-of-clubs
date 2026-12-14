@@ -30,6 +30,7 @@
 #define WHEEL_ROWS 3
 #define FIT_CELLS 20
 #define FIT_ROWS 8
+#define EXPAND_MS 1000    // a drag hovering a collapsed node opens it after this
 
 typedef struct {
     ui_tree_store s;
@@ -38,6 +39,9 @@ typedef struct {
     bool bar_shown;
     ui_widget *bar;
     int icon_w, icon_h;   // one size for every icon; 0: no icons
+    ui_tree_node *drop;   // the drop node (ui_tree_set_drop_node), NULL: none
+    ui_tree_node *hover;  // the node a drag has hovered since hover_timer began
+    int hover_timer;      // -1: none
 } tree;
 
 static int tree_proc(ui_widget *w, int msg, void *arg);
@@ -200,6 +204,28 @@ static bool still_there(tree *t, const ui_tree_node *n, unsigned removals)
     return t->s.removals == removals || reachable(&t->s.root, n);
 }
 
+// ---- Drag and drop ---------------------------------------------------------------------
+
+static void stop_hover(tree *t)
+{
+    if (t->hover_timer >= 0)
+        ui_timer_cancel(t->hover_timer);
+    t->hover_timer = -1;
+    t->hover = NULL;
+}
+
+// Node n and its subtree are going away or out of sight (a node `keep`
+// itself stays): forget the drop node and the hovered node inside it.
+static void forget_in(ui_widget *w, tree *t, const ui_tree_node *n, bool keep_n)
+{
+    if (t->drop != NULL && ui__tree_contains(n, t->drop) && !(keep_n && t->drop == n)) {
+        inv_node(w, t, t->drop);
+        t->drop = NULL;
+    }
+    if (t->hover != NULL && ui__tree_contains(n, t->hover) && !(keep_n && t->hover == n))
+        stop_hover(t);
+}
+
 // ---- Selection, opening and closing ---------------------------------------------------
 
 static void set_sel(ui_widget *w, tree *t, ui_tree_node *n)
@@ -262,6 +288,7 @@ static void close_node(ui_widget *w, tree *t, ui_tree_node *n, bool user)
     if (!n->expanded)
         return;
     bool moved = t->sel != NULL && t->sel != n && ui__tree_contains(n, t->sel);
+    forget_in(w, t, n, true);
     ui__tree_set_expanded(&t->s, n, false);
     if (moved)
         t->sel = n;   // its rows are invalidated below
@@ -360,6 +387,17 @@ static void paint(ui_widget *w, tree *t, const ui_paint *p)
             ui_draw_image(w, text_x(d), ry + (rh - t->icon_h) / 2, node->icon);
         ui__draw_cut(w, node->text, text_x(d) + room, ry + (rh - ui_font_height(w)) / 2,
                      right - tx - 2 * PAD - room, on ? sel_fg : fg);
+    }
+    if (t->drop != NULL) {   // the drop node: its icon and text in a 1 px outline
+        int r = ui__tree_row_of(&t->s, t->drop);
+        if (r >= t->top && r < t->top + vis) {
+            int d = t->s.depth[r], ox = text_x(d) - 1;
+            int ow = icon_room(t) + ui_text_width(w, t->drop->text) + 2;
+            if (ox + ow > right)
+                ow = right - ox;
+            if (ow > 0)
+                ui_draw_rect(w, ox, BORDER + (r - t->top) * rh, ow, rh, sel_bg, false);
+        }
     }
     if (en && ui_widget_has_focus(w)) {
         int r = ui__tree_row_of(&t->s, t->sel);
@@ -491,12 +529,64 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     inv_text(w, t);
 }
 
+static void hover_fired(int id, void *user)
+{
+    (void)id;
+    ui_widget *w = user;
+    tree *t = ui_widget_data(w);
+    ui_tree_node *n = t->hover;
+    t->hover_timer = -1;   // it was a one-shot
+    stop_hover(t);
+    if (n != NULL)
+        open_node(w, t, n);
+}
+
+// A drag hovers at x, y, or left (ui_drag.c): a collapsed node that can
+// open does so after EXPAND_MS over the same one.
+static void drag_hover(ui_widget *w, tree *t, const ui_drag_hover *h)
+{
+    int r = h->leave ? -1 : row_at(w, t, h->x, h->y);
+    ui_tree_node *n = r >= 0 ? t->s.rows[r] : NULL;
+    if (n != NULL && (n->expanded || !ui__tree_has_box(n)))
+        n = NULL;
+    if (n == t->hover)
+        return;
+    stop_hover(t);
+    if (n == NULL)
+        return;
+    t->hover_timer = ui_timer(EXPAND_MS, false, hover_fired, w);
+    if (t->hover_timer >= 0)
+        t->hover = n;
+}
+
+// The edge bands scroll during a drag over this tree (ui_drag.c).
+static int drag_scroll(ui_widget *w, tree *t, ui_drag_scroll *s)
+{
+    if (s->step) {
+        set_top(w, t, t->top + s->dir);
+        return 1;
+    }
+    int rh = row_h(w);
+    s->dir = 0;
+    if (s->y < BORDER + rh && t->top > 0)
+        s->dir = -1;
+    else if (s->y >= w->h - BORDER - rh && t->top < top_max(w, t))
+        s->dir = 1;
+    return 1;
+}
+
 static int tree_proc(ui_widget *w, int msg, void *arg)
 {
     tree *t = ui_widget_data(w);
     switch (msg) {
     case UI_MSG_CREATE:
         ui__tree_init(&t->s);
+        t->hover_timer = -1;
+        return 1;
+    case UI_MSG_DRAG_SCROLL:
+        return drag_scroll(w, t, arg);
+    case UI_MSG_DRAG_HOVER:
+        drag_hover(w, t, arg);
         return 1;
     case UI_MSG_FIT: {
         ui_size *s = arg;
@@ -525,6 +615,7 @@ static int tree_proc(ui_widget *w, int msg, void *arg)
         context_at_row(w, t, arg);
         return ui_default_proc(w, msg, arg);
     case UI_MSG_DESTROY:
+        stop_hover(t);
         ui__tree_free(&t->s);
         return 1;
     }
@@ -617,6 +708,7 @@ int ui_tree_remove(ui_widget *w, ui_tree_node *n)
     if (t->sel != NULL && ui__tree_contains(n, t->sel))
         t->sel = ui__tree_after_remove(n);
     ui_tree_node *p = n->parent == &t->s.root ? NULL : n->parent;
+    forget_in(w, t, n, false);
     ui__tree_remove(&t->s, n);
     rows_changed(w, t, p);
     return 0;
@@ -630,6 +722,7 @@ int ui_tree_remove_children(ui_widget *w, ui_tree_node *n)
         return -1;
     if (t->sel != NULL && t->sel != p && ui__tree_contains(p, t->sel))
         t->sel = p == &t->s.root ? NULL : p;
+    forget_in(w, t, p, true);
     ui__tree_remove_children(&t->s, n);
     if (n == NULL)
         t->top = 0;
@@ -789,5 +882,28 @@ int ui_tree_show(ui_widget *w, ui_tree_node *n)
             break;   // not reached: it has n below it
     }
     ensure_visible(w, t, ui__tree_row_of(&t->s, n));
+    return 0;
+}
+
+ui_tree_node *ui_tree_node_at(ui_widget *w, int x, int y)
+{
+    tree *t = tree_of(w, "ui_tree_node_at");
+    if (t == NULL)
+        return NULL;
+    int r = row_at(w, t, x, y);
+    errno = 0;
+    return r >= 0 ? t->s.rows[r] : NULL;
+}
+
+int ui_tree_set_drop_node(ui_widget *w, ui_tree_node *n)
+{
+    tree *t = tree_of(w, "ui_tree_set_drop_node");
+    if (t == NULL || (n != NULL && !node_ok(t, n, "ui_tree_set_drop_node")))
+        return -1;
+    if (n != t->drop) {
+        inv_node(w, t, t->drop);
+        t->drop = n;
+        inv_node(w, t, n);
+    }
     return 0;
 }

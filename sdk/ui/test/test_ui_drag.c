@@ -402,6 +402,186 @@ static void test_double_click(void)
     ui_exit();
 }
 
+// ---- The tree view as a target (9.9a2) ----
+// Tree T at (150, 10), 120 wide, 5 rows tall; node rows are 16 px like the list's.
+#define TY(k) (10 + 2 + 16 * (k) + 8)
+
+static ui_widget *T;
+static ui_tree_node *f0, *f1, *f2, *k1;   // f0: expandable, no kids; f1: kids; f2: leaf
+static int expands, expand_adds;
+static bool t_outline = true;
+
+static void tree_event(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)user;
+    if (event == UI_DRAG_OVER) {
+        ui_drag *d = arg;
+        d->effect = UI_DROP_MOVE;
+        if (t_outline)
+            ui_tree_set_drop_node(w, ui_tree_node_at(w, d->x, d->y));
+    } else if (event == UI_EXPAND) {
+        expands++;
+        if (expand_adds)
+            ui_tree_add(w, arg, "kid", 0);
+    }
+}
+
+static void tree_setup(int extra)
+{
+    setup(3, true);
+    T = ui_tree_new(ui_widget_parent(A), 150, 10, 120, 4 + 16 * 5);
+    f0 = ui_tree_add(T, NULL, "f0", 0);
+    f1 = ui_tree_add(T, NULL, "f1", 0);
+    k1 = ui_tree_add(T, f1, "k1", 0);
+    f2 = ui_tree_add(T, NULL, "f2", 0);
+    for (int i = 0; i < extra; i++)
+        ui_tree_add(T, NULL, "x", 0);
+    ui_tree_set_expandable(T, f0, true);
+    assert(ui_on(T, UI_DRAG_OVER, tree_event, NULL) == 0);
+    assert(ui_on(T, UI_EXPAND, tree_event, NULL) == 0);
+    expands = 0;
+    expand_adds = 1;
+    t_outline = true;
+    ui_list_select_none(A);
+    ui_list_select(A, 1, true);
+    pump();
+    down(AX, ROW_Y(1), 0);
+    move(AX + 5, ROW_Y(1), 0);
+    log_[0] = '\0';
+}
+
+static void test_tree_node_at(void)
+{
+    tree_setup(0);
+    // Rows: f0, f1 (closed: k1 hidden), f2.
+    assert(ui_tree_node_at(T, 100, 2) == f0);
+    assert(ui_tree_node_at(T, 3, 2 + 16) == f1);        // the whole row width counts
+    assert(ui_tree_node_at(T, 20, 2 + 16) == f1);       // on the [+] box
+    assert(ui_tree_node_at(T, 100, 2 + 32) == f2);      // k1 is hidden
+    assert(ui_tree_node_at(T, 100, 2 + 48) == NULL && errno == 0);   // past the last row
+    assert(ui_tree_node_at(T, 100, 0) == NULL);         // the border
+    up(AX + 5, ROW_Y(1));
+    ui_tree_expand(T, f1, true);
+    assert(ui_tree_node_at(T, 100, 2 + 32) == k1);
+    assert(ui_tree_node_at(T, 100, 2 + 48) == f2);
+    ui_exit();
+}
+
+static void test_tree_over_and_outline(void)
+{
+    tree_setup(0);
+    move(180, TY(2), 0);          // over f2
+    pump();
+    fake_clear();
+    ui_widget_invalidate(T);
+    pump();
+    assert(fake_count("rect 185,44 ") == 1);   // f2's outline (row 2)
+    move(180, TY(0), 0);
+    fake_clear();
+    ui_widget_invalidate(T);
+    pump();
+    assert(fake_count("rect 185,44 ") == 0 && fake_count("rect 185,12 ") == 1);
+    // Removing the drop node clears the outline; so does collapsing its parent.
+    ui_tree_remove(T, f0);
+    fake_clear();
+    ui_widget_invalidate(T);
+    pump();
+    assert(fake_count("rect 185,12 ") == 0);
+    t_outline = false;
+    assert(ui_tree_set_drop_node(T, k1) == 0);
+    ui_tree_expand(T, f1, true);
+    ui_tree_expand(T, f1, false);
+    ui_tree_expand(T, f1, true);
+    fake_clear();
+    ui_widget_invalidate(T);
+    pump();
+    assert(fake_count("rect 201,") == 0);   // k1 (depth 1) is not outlined any more
+    // A node of another tree: EINVAL.
+    ui_widget *T2 = ui_tree_new(ui_widget_parent(A), 10, 120, 100, 50);
+    ui_tree_node *o = ui_tree_add(T2, NULL, "o", 0);
+    quiet(true);
+    assert(ui_tree_set_drop_node(T, o) == -1 && errno == EINVAL);
+    quiet(false);
+    assert(ui_tree_set_drop_node(T, NULL) == 0);
+    up(180, TY(1));
+    ui_exit();
+}
+
+static void test_tree_auto_expand(void)
+{
+    tree_setup(0);
+    move(180, TY(0), 0);          // over f0 (collapsed, expandable, no kids)
+    fake_advance(999);
+    pump();
+    assert(expands == 0);
+    fake_advance(1);
+    pump();
+    assert(expands == 1 && ui_tree_is_expanded(T, f0));
+    // f0 is open (rows: f0, kid, f1, f2). Hovering f1, then another node
+    // before the time: the timer restarts.
+    move(180, TY(2), 0);
+    fake_advance(600);
+    pump();
+    move(180, TY(3), 0);          // f2, a leaf: nothing to hover
+    move(180, TY(2), 0);
+    fake_advance(999);
+    pump();
+    assert(!ui_tree_is_expanded(T, f1));
+    fake_advance(1);
+    pump();
+    assert(ui_tree_is_expanded(T, f1) && expands == 1);   // f1 has kids: no UI_EXPAND
+    // Expandable with no kids added: becomes a leaf, no crash.
+    expand_adds = 0;
+    ui_tree_node *e = ui_tree_add(T, NULL, "e", 0);
+    ui_tree_set_expandable(T, e, true);
+    ui_tree_show(T, e);
+    for (int y = 2; y < 80; y += 16)
+        if (ui_tree_node_at(T, 100, y) == e)
+            move(180, 10 + y + 8, 0);
+    fake_advance(1000);
+    pump();
+    assert(expands == 2 && !ui_tree_is_expanded(T, e));
+    up(AX, ROW_Y(0));
+    ui_exit();
+}
+
+static void test_tree_hover_ends(void)
+{
+    tree_setup(0);
+    move(180, TY(0), 0);
+    move(AX + 5, ROW_Y(1), 0);    // back over the list
+    fake_advance(2000);
+    pump();
+    assert(expands == 0);
+    move(180, TY(0), 0);
+    up(180, TY(0));               // dropped: the timer is gone
+    fake_advance(2000);
+    pump();
+    assert(expands == 0);
+    ui_exit();
+}
+
+static void test_tree_autoscroll(void)
+{
+    tree_setup(8);                // 4 + 8 = 12 rows, 5 visible
+    t_outline = false;
+    move(180, 10 + 4 + 16 * 5 - 6, 0);   // the bottom band
+    log_[0] = '\0';
+    ui_tree_node *first = ui_tree_node_at(T, 100, 2);
+    assert(first == f0);
+    for (int i = 1; i <= 3; i++) {
+        fake_advance(100);
+        pump();
+        assert(ui_tree_node_at(T, 100, 2) == ui_tree_child(T, NULL, i));
+    }
+    move(180, TY(2), 0);          // out of the band: stops
+    fake_advance(300);
+    pump();
+    assert(ui_tree_node_at(T, 100, 2) == ui_tree_child(T, NULL, 3));
+    up(180, TY(2));
+    ui_exit();
+}
+
 int main(void)
 {
     test_threshold();
@@ -413,6 +593,11 @@ int main(void)
     test_autoscroll();
     test_helpers();
     test_double_click();
+    test_tree_node_at();
+    test_tree_over_and_outline();
+    test_tree_auto_expand();
+    test_tree_hover_ends();
+    test_tree_autoscroll();
     printf("test_ui_drag: all passed\n");
     return 0;
 }

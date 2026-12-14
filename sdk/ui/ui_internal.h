@@ -42,6 +42,7 @@
 #define UI_MSG_POPUP_CLOSED 1000   // arg NULL: the widget's popup closed by itself
 #define UI_MSG_DRAG_BEGUN 1002     // arg bool *: UI_DRAG_BEGIN was accepted (a drag started) or not
 #define UI_MSG_DRAG_SCROLL 1003    // arg ui_drag_scroll *: see below
+#define UI_MSG_DRAG_HOVER 1004     // arg ui_drag_hover *: see below
 #define UI_MSG_MENU_CLOSED 1001    // arg NULL: a popup menu the widget opened closed (after UI_MSG_MENU)
 
 typedef struct {
@@ -238,6 +239,13 @@ typedef struct {
     int dir;
     bool step;
 } ui_drag_scroll;
+// The widget a drag is over gets UI_MSG_DRAG_HOVER after each UI_DRAG_OVER
+// (leave false, x/y in its coordinates), and once with leave true when the
+// pointer goes to another widget or the drag ends (the tree's auto-expand).
+typedef struct {
+    int x, y;
+    bool leave;
+} ui_drag_hover;
 // A press on a selected row of w (widget coordinates): true when a drag may
 // start (w has a UI_DRAG_BEGIN callback). Release or the 4 px move decides.
 bool ui__drag_arm(ui_widget *w, int x, int y);

@@ -26,6 +26,7 @@ static struct {
     ui_drop_effect effect;      // what it answered
     int x, y;                   // the pointer now, window coordinates
     unsigned mods;
+    ui_widget *hover;           // the widget that got UI_MSG_DRAG_HOVER last
     ui_widget *scroll;          // the widget being auto-scrolled
     int dir;                    // ... and which way
     int timer;                  // its timer, -1 none
@@ -55,6 +56,17 @@ static void stop_scroll(void)
     d.timer = -1;
     d.scroll = NULL;
     d.dir = 0;
+}
+
+// The pointer left the hovered widget (or the drag ended).
+static void leave_hover(void)
+{
+    ui_widget *h = d.hover;
+    d.hover = NULL;
+    if (h != NULL && !h->dying) {
+        ui_drag_hover hv = { .leave = true };
+        ui__send(h, UI_MSG_DRAG_HOVER, &hv);
+    }
 }
 
 static void over(ui_widget *root);
@@ -112,6 +124,16 @@ static void over(ui_widget *root)
         return;   // a callback destroyed the source
     d.target = t != NULL && !t->dying ? t : NULL;
     d.effect = d.target != NULL ? eff : UI_DROP_NONE;
+    if (d.hover != d.target)
+        leave_hover();
+    if (d.target != NULL) {
+        ui_rect r = ui__abs_rect(d.target);
+        ui_drag_hover hv = { .x = d.x - r.x, .y = d.y - r.y };
+        d.hover = d.target;
+        ui__send(d.target, UI_MSG_DRAG_HOVER, &hv);
+        if (d.ph != ACTIVE)
+            return;
+    }
     update_scroll(d.target);
 }
 
@@ -157,6 +179,7 @@ bool ui__drag_motion(ui_widget *root, int x, int y, unsigned mods, unsigned butt
         ui_widget *src = d.source;
         bool was_active = d.ph == ACTIVE;
         stop_scroll();
+        leave_hover();
         d.ph = IDLE;
         if (was_active && !src->dying) {
             ui_drag dr = drag_for(src, UI_DROP_NONE);
@@ -194,6 +217,7 @@ void ui__drag_release(ui_widget *root, int x, int y, unsigned mods)
     ui_widget *src = d.source, *tgt = d.target;
     ui_drop_effect eff = d.effect;
     stop_scroll();
+    leave_hover();
     d.ph = IDLE;
     if (tgt != NULL && !tgt->dying && eff != UI_DROP_NONE) {
         ui_drag dr = drag_for(tgt, eff);
@@ -213,6 +237,7 @@ bool ui__drag_key(ui_widget *root, int hid)
         return false;
     ui_widget *src = d.source;
     stop_scroll();
+    leave_hover();
     d.ph = CANCELLED;
     d.target = NULL;
     ui_drag dr = drag_for(src, UI_DROP_NONE);
@@ -226,12 +251,15 @@ void ui__drag_forget(ui_widget *w)
         return;
     if (w == d.scroll)
         stop_scroll();
+    if (w == d.hover)
+        d.hover = NULL;
     if (w == d.target) {
         d.target = NULL;
         d.effect = UI_DROP_NONE;
     }
     if (w == d.source) {
         stop_scroll();
+        leave_hover();
         d.ph = IDLE;
         d.source = NULL;
     }

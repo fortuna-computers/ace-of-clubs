@@ -427,7 +427,7 @@ the paint. `ui_draw_image` draws a card image slot you allocated and uploaded
 
 ## Drag and drop
 
-Inside one window, from a list box to a list box (or itself). The library tracks
+Inside one window, from a list box to a list box (or itself) or to a tree view. The library tracks
 the gesture and the target; what is dragged stays with the program, which knows
 its own selection.
 
@@ -463,8 +463,11 @@ The flow, with the events as `ui_on` callbacks (argument `ui_drag *`):
 4. A target destroyed during the drag means no drop; a source destroyed gets no
    `UI_DRAG_END`.
 
-Near a list's top or bottom edge (within one row) the list scrolls one row per
-100 ms, and `UI_DRAG_OVER` is sent again after each step. `uitest drag` opens
+Near a list's or tree's top or bottom edge (within one row) it scrolls one row
+per 100 ms, and `UI_DRAG_OVER` is sent again after each step. A tree is a
+target only (`ui_tree_node_at`, `ui_tree_set_drop_node`; clear its drop node
+like a list's drop row); a closed node that can open opens after 1 s under the
+pointer. `uitest drag` opens
 two lists to try it by hand.
 
 ## Theme

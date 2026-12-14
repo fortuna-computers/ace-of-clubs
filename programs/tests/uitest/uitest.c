@@ -4,7 +4,7 @@
 // itself, with its log in uitest.log (sh has no 2>), and kills it at the
 // end. Prints one line per failed check and a summary.
 // uitest hold: a window with a widget; runs until killed.
-// uitest drag: two lists to drag selected rows between (task 9.9a), by hand;
+// uitest drag: two lists and a tree to drag selected rows between (task 9.9a), by hand;
 // prints each drag event; Ctrl copies, otherwise move. Runs until closed.
 // uitest clip: the clipboard through ui_clip_* against a running WM (task
 // 9.2.13): 3000 bytes set and read back, then empty; prints "ok" or what
@@ -183,6 +183,36 @@ static int child_hold(void)
     return 0;
 }
 
+static ui_widget *drag_lists[2], *drag_tree;
+
+// The tree is a target only: outlines the node under the pointer and
+// expands folders (their "contents" are two made-up children) on hover.
+static void drag_tree_event(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)user;
+    ui_drag *d = arg;
+    switch (event) {
+    case UI_DRAG_OVER:
+        d->effect = d->mods & UI_MOD_CTRL ? UI_DROP_COPY : UI_DROP_MOVE;
+        ui_tree_set_drop_node(w, ui_tree_node_at(w, d->x, d->y));
+        ui_list_set_drop_row(drag_lists[0], -1);
+        ui_list_set_drop_row(drag_lists[1], -1);
+        break;
+    case UI_DROP: {
+        ui_tree_node *n = ui_tree_node_at(w, d->x, d->y);
+        printf("tree: drop effect %d on %s\n", d->effect, n != NULL ? ui_tree_text(w, n) : "(none)");
+        ui_tree_set_drop_node(w, NULL);
+        break;
+    }
+    case UI_EXPAND:
+        printf("tree: expand %s\n", ui_tree_text(w, arg));
+        ui_tree_add(w, arg, "sub 1", 0);
+        ui_tree_add(w, arg, "sub 2", 0);
+        break;
+    }
+    fflush(stdout);
+}
+
 static void drag_event(ui_widget *w, int event, void *arg, void *user)
 {
     ui_widget *other = user;
@@ -199,6 +229,7 @@ static void drag_event(ui_widget *w, int event, void *arg, void *user)
             d->effect = UI_DROP_NONE;   // not onto itself
         ui_list_set_drop_row(w, d->effect == UI_DROP_NONE ? -1 : ui_list_row_at(w, d->x, d->y));
         ui_list_set_drop_row(other, -1);
+        ui_tree_set_drop_node(drag_tree, NULL);
         break;
     case UI_DROP:
         printf("%s: drop effect %d on row %d\n", name, d->effect, ui_list_row_at(w, d->x, d->y));
@@ -208,6 +239,7 @@ static void drag_event(ui_widget *w, int event, void *arg, void *user)
         printf("%s: end effect %d\n", name, d->effect);
         ui_list_set_drop_row(w, -1);
         ui_list_set_drop_row(other, -1);
+        ui_tree_set_drop_node(drag_tree, NULL);
         break;
     case UI_ACTIVATE:
         printf("%s: activate row %d\n", name, ui_list_current(w));
@@ -220,11 +252,25 @@ static int child_drag(void)
 {
     if (ui_init() < 0)
         return 2;
-    ui_window *win = ui_window_new("uitest drag", 300, 180, 0);
+    ui_window *win = ui_window_new("uitest drag", 450, 180, 0);
     ui_widget *a = ui_list_new(win, 8, 8, 130, 160, UI_LIST_MULTI);
-    ui_widget *b = ui_list_new(win, 160, 8, 130, 160, UI_LIST_MULTI);
-    if (a == NULL || b == NULL)
+    ui_widget *b = ui_list_new(win, 148, 8, 130, 160, UI_LIST_MULTI);
+    ui_widget *t = ui_tree_new(win, 288, 8, 154, 160);
+    if (a == NULL || b == NULL || t == NULL)
         return 3;
+    for (int i = 0; i < 12; i++) {
+        char s[16];
+        snprintf(s, sizeof s, "folder %d", i);
+        ui_tree_node *n = ui_tree_add(t, NULL, s, i);
+        if (i % 2 == 0)
+            ui_tree_set_expandable(t, n, true);
+    }
+    drag_tree = t;
+    drag_lists[0] = a;
+    drag_lists[1] = b;
+    ui_on(t, UI_DRAG_OVER, drag_tree_event, NULL);
+    ui_on(t, UI_DROP, drag_tree_event, NULL);
+    ui_on(t, UI_EXPAND, drag_tree_event, NULL);
     ui_widget_set_text(a, "left");
     ui_widget_set_text(b, "right");
     for (int i = 0; i < 20; i++) {

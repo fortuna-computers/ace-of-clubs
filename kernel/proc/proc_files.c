@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "audio.h"
 #include "esp_log.h"
 #include "file.h"
 #include "path.h"
@@ -489,6 +490,7 @@ int proc_access(const char *path, int mode)
 void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left, bool forced)
 {
     *left = (proc_leftovers_t){ 0 };
+    left->pid = rec->info.pid;
     // The kernel's own buffer in its memory (proc_netdb.c), not a leak.
     if (rec->netdb != NULL && mem_owns(&rec->mem, rec->netdb))
         mem_release(&rec->mem, rec->netdb);
@@ -512,6 +514,8 @@ void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left, bool forced)
 
 void proc_close_leftovers(const proc_leftovers_t *left)
 {
+    if (left->pid > 0)
+        synth_release_owner(left->pid);   // its notes fade out on their own
     // Streams first: closing one writes what its buffer holds to its file.
     proc_close_streams(left);
     for (size_t i = 0; i < left->file_count; i++) {

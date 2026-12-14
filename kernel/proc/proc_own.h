@@ -65,6 +65,7 @@ void proc_stdio_use(proc_rec_t *rec);
 
 // What the kernel took back from an ended process.
 typedef struct {
+    int pid;          // the ended process (0: none), for its synthesizer notes
     size_t blocks;    // malloc blocks it never freed
     size_t bytes;
     proc_stream_t *streams[PROC_FILES_MAX];   // streams to close (flushing them)

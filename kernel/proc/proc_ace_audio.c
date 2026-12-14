@@ -1,8 +1,10 @@
 // The Ace of Clubs calls of <ace/audio.h>: the mixer's sound sources for
 // programs (kernel/audio.h). Only the beep so far (11.3a).
 #include <errno.h>
+#include <stddef.h>
 
 #include "audio.h"
+#include "proc.h"
 #include <ace/audio.h>
 
 int proc_ace_beep(void)
@@ -13,4 +15,35 @@ int proc_ace_beep(void)
         return -1;
     }
     return 0;
+}
+
+_Static_assert(sizeof(ace_adsr_t) == sizeof(synth_adsr_t) &&
+               offsetof(ace_adsr_t, sustain) == offsetof(synth_adsr_t, sustain) &&
+               offsetof(ace_adsr_t, release_ms) == offsetof(synth_adsr_t, release_ms),
+               "ace_adsr_t and synth_adsr_t share a layout");
+_Static_assert(ACE_SYNTH_CHANNELS == 16, "synthesizer channels");
+
+// The kernel calls return a handle or result >= 0, or -errno.
+static int errno_result(int r)
+{
+    if (r < 0) {
+        errno = -r;
+        return -1;
+    }
+    return r;
+}
+
+int proc_ace_synth_play(int prio, int wave, const ace_adsr_t *env, uint32_t hz, int level)
+{
+    return errno_result(synth_play(proc_self(), prio, wave, (const synth_adsr_t *)env, hz, level));
+}
+
+int proc_ace_synth_set(int handle, uint32_t hz, int level)
+{
+    return errno_result(synth_set(proc_self(), handle, hz, level));
+}
+
+int proc_ace_synth_release(int handle)
+{
+    return errno_result(synth_release(proc_self(), handle));
 }

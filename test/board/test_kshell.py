@@ -360,6 +360,20 @@ def test_audio_synth(b):
         leave(b)
 
 
+def test_synth_exit_cleanup(b):
+    """A program that ends with notes playing leaves no channel busy.
+    (`.t` files can't drive kshell, so the check is here.)"""
+    out = b.run("/sys/tests/synthtest hold")
+    assert str(out).count("handle") == 4, out
+    time.sleep(1)
+    enter(b)
+    try:
+        out = "\n".join(k(b, "audio"))
+        assert "synth 0 of 16" in out, out
+    finally:
+        leave(b)
+
+
 def test_gpu_command(b):
     if not b.card:
         raise Skip("no graphics card")

@@ -7,3 +7,49 @@
 // while one plays starts it over. The master volume applies.
 // ENODEV: there is no audio (the mixer did not start at boot).
 int ace_beep(void);
+
+// --- Synthesizer: 16 channels mixed by the kernel. Each note has a waveform
+// and an ADSR envelope; the kernel owns the notes, so ending the program
+// releases them.
+
+#include <stdint.h>
+
+#define ACE_SYNTH_CHANNELS 16
+
+// Waveforms.
+enum { ACE_SYNTH_SQUARE, ACE_SYNTH_SINE, ACE_SYNTH_TRIANGLE, ACE_SYNTH_NOISE };
+
+// Priorities. A LOW note fails with EBUSY when all channels are taken; a HIGH
+// note steals the channel of a releasing note, else the oldest LOW, else the
+// oldest HIGH.
+enum { ACE_SYNTH_LOW, ACE_SYNTH_HIGH };
+
+#define ACE_SYNTH_HZ_MIN   20
+#define ACE_SYNTH_HZ_MAX   20000
+#define ACE_SYNTH_TIME_MAX 10000   // ms, each of attack, decay and release
+
+// Envelope: the level rises to the note's level in attack_ms, falls to
+// sustain (0-100, % of the level) in decay_ms, holds until ace_synth_release,
+// then falls to 0 in release_ms. A time of 0 jumps. With sustain 0 the note
+// ends by itself after the decay.
+typedef struct {
+    uint16_t attack_ms, decay_ms, release_ms;
+    uint8_t  sustain;
+} ace_adsr_t;
+
+// Starts a note of frequency hz and level 0-100 (100 is full scale) and
+// returns its handle (>= 16). env NULL means the default (attack 5 ms,
+// decay 0, sustain 100 %, release 50 ms).
+// EINVAL: a bad prio, wave, hz, level, time or sustain. EBUSY: LOW priority
+// and no free channel. ENODEV: there is no audio.
+int ace_synth_play(int prio, int wave, const ace_adsr_t *env, uint32_t hz, int level);
+
+// Changes a playing note's frequency (at once, without a click) and level
+// (ramped over the next block). Allowed while it releases.
+// EINVAL: a bad handle, hz or level. EPERM: the note is another process's.
+// ESTALE: the note ended or its channel was stolen.
+int ace_synth_set(int handle, uint32_t hz, int level);
+
+// Starts the note's release. Errors as ace_synth_set; ESTALE also when it is
+// already releasing.
+int ace_synth_release(int handle);

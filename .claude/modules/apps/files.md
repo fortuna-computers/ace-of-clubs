@@ -6,6 +6,11 @@ A two-pane file manager after Win95 Explorer: a folder tree on the left, the sel
 
 Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9a1, 9.9a2) go in [ui.md](ui.md)'s Code map.
 
+- `programs/files/files_path.[ch]`: path rules, pure strings: volume, same volume, read-only (`/`, `/sys`), inside, valid name, join, parent, "Copy of" names (`fp_*`).
+- `programs/files/files_open.[ch]`: the open table: extension, ELF magic or a NUL in the first 512 bytes pick notepad, term or hexedit (`fo_open_with`).
+- `programs/files/files_ops.[ch]`: the stepwise copy / move / delete job (`fj_*`): a scan builds a pre-order entry list (no `DIR` kept across steps), then the work copies in `FJ_STEP` chunks (two fds at most), asks on clashes, renames for `FJ_MOVE_RENAME` (merge and `EXDEV` fall back to copy then delete), deletes in reverse order.
+- `programs/files/test/test_files.c`: host tests of the three (in `make test`).
+
 ## Decisions
 
 - **2026-12-13, File manager (9.9).** (Andre.)

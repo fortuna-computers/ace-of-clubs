@@ -219,6 +219,10 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -I ../programs/ping -o $(HOST_BUILD)/test_ping \
 	    ../programs/ping/test/test_ping.c ../programs/ping/ping_icmp.c
 	$(HOST_BUILD)/test_ping
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../programs/files -o $(HOST_BUILD)/test_files \
+	    ../programs/files/test/test_files.c ../programs/files/files_path.c \
+	    ../programs/files/files_open.c ../programs/files/files_ops.c
+	$(HOST_BUILD)/test_files
 	cc $(HOST_CFLAGS) -I ../programs/term -o $(HOST_BUILD)/test_term_settings \
 	    ../programs/term/test/test_term_settings.c ../programs/term/term_settings.c
 	$(HOST_BUILD)/test_term_settings

@@ -1,0 +1,17 @@
+// files_open.h: which program opens a file (a built-in table, not a config file).
+#ifndef FILES_OPEN_H
+#define FILES_OPEN_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef enum { FO_NOTEPAD, FO_TERM, FO_HEXEDIT } fo_opener;
+
+// head = the file's first bytes (up to 512; n may be 0 for an empty file).
+// An ELF opens in the terminal, a known extension in the notepad (compared
+// case-insensitively); otherwise a NUL in head means hexedit, else notepad.
+fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n);
+// "/sys/notepad", "/sys/term" or "/sys/hexedit".
+const char *fo_opener_path(fo_opener o);
+
+#endif

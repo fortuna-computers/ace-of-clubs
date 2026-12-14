@@ -3,6 +3,7 @@
 #include "../ide_kind.h"
 #include "../ide_project.h"
 #include "../ide_recent.h"
+#include "../ide_util.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -211,9 +212,51 @@ static void test_errscan(void)
     ide_errscan_free(s);
 }
 
+static void test_tree_sort(void)
+{
+    CHECK(!ide_tree_shown("") && !ide_tree_shown(".") && !ide_tree_shown("..")
+          && !ide_tree_shown(".hidden") && ide_tree_shown("main.lua") && ide_tree_shown("a.b"));
+    ide_entry e[] = { { "zeta.lua", false }, { "Sub", true }, { "alpha.lua", false },
+                      { "lib", true }, { "Beta.c", false }, { "beta.c", false } };
+    ide_tree_sort(e, 6);
+    STREQ(e[0].name, "lib"); STREQ(e[1].name, "Sub");
+    STREQ(e[2].name, "alpha.lua"); STREQ(e[3].name, "Beta.c"); STREQ(e[4].name, "beta.c");
+    STREQ(e[5].name, "zeta.lua");
+    CHECK(e[0].dir && e[1].dir && !e[2].dir);
+    ide_tree_sort(e, 0);
+}
+
+static void test_tab_name(void)
+{
+    const char *p[] = { "/sd/p/main.lua", "/sd/p/sub/a.lua", "/sd/p/a.lua", "/b.lua" };
+    char t[64];
+    ide_tab_name(p, 4, 0, t, sizeof t); STREQ(t, "main.lua");
+    ide_tab_name(p, 4, 1, t, sizeof t); STREQ(t, "a.lua - sub/");
+    ide_tab_name(p, 4, 2, t, sizeof t); STREQ(t, "a.lua - p/");
+    ide_tab_name(p, 4, 3, t, sizeof t); STREQ(t, "b.lua");
+    const char *q[] = { "/b.lua", "/sd/b.lua" };
+    ide_tab_name(q, 2, 0, t, sizeof t); STREQ(t, "b.lua - /");
+    ide_tab_name(q, 2, 1, t, sizeof t); STREQ(t, "b.lua - sd/");
+    ide_tab_name(q, 1, 0, t, sizeof t); STREQ(t, "b.lua");
+}
+
+static void test_text_fix(void)
+{
+    size_t bad;
+    char *s = ide_text_fix("a\xC3\xA9" "b", 4, &bad);
+    STREQ(s, "a\xC3\xA9" "b"); CHECK(bad == 0); free(s);
+    s = ide_text_fix("a\0" "b\xFF" "c\xE2\x82", 7, &bad);
+    STREQ(s, "a\xEF\xBF\xBD" "b\xEF\xBF\xBD" "c\xEF\xBF\xBD\xEF\xBF\xBD"); CHECK(bad == 4); free(s);
+    s = ide_text_fix("\xED\xA0\x80", 3, &bad);   // a surrogate
+    CHECK(bad == 3); free(s);
+    s = ide_text_fix("", 0, &bad);
+    STREQ(s, ""); CHECK(bad == 0); free(s);
+}
+
 int main(void)
 {
     test_project(); test_recent(); test_kind(); test_errscan();
+    test_tree_sort(); test_tab_name(); test_text_fix();
     printf("test_ide: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

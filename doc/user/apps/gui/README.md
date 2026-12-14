@@ -8,6 +8,7 @@ Programs that open windows on the graphics card's screen.
 - [Settings](settings.md): background and appearance
 - [Calculator](calc.md): standard and programmer
 - [Notepad](notepad.md): edit plain text
+- [IDE](ide.md): edit a Lua project's files
 - [Pixel Editor](pixed.md): draw 16-color FVB images
 - [Hex Editor](hexedit.md): view and edit the bytes of a file
 - [I2C Bus](i2cgui.md): scan the I2C bus, read and write registers

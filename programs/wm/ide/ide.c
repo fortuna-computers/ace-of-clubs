@@ -1,0 +1,503 @@
+// ide: a programming IDE for Lua (task 9.5). `ide <folder>` opens the folder
+// as a project: its tree on the left, the open files in code-editor tabs on
+// the right, a toolbar, menus and a status bar. This file holds the window,
+// menus, toolbar, status bar, layout, find and go to; ide_tree.c the tree,
+// ide_tabs.c the tabs. Projects, Play and Settings come in 9.5e3-e5.
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <ace/config.h>
+
+#include "ide.h"
+
+#define TB_H 26          // the toolbar row
+#define BTN_W 72
+#define STATUS_H 16
+#define TREE_W 160
+
+ide_app app;
+
+enum {
+    M_NEW_FILE = 1, M_SAVE, M_SAVE_ALL, M_CLOSE_TAB, M_EXIT,
+    M_UNDO, M_REDO, M_CUT, M_COPY, M_PASTE, M_SELECT_ALL,
+    M_FIND, M_FIND_NEXT, M_REPLACE, M_GOTO, M_COMMENT,
+    M_REFRESH, M_PREV_TAB, M_NEXT_TAB,
+    M_NEW_PROJECT, M_OPEN_PROJECT, M_CLOSE_PROJECT,   // 9.5e3
+    M_PLAY, M_STOP, M_GOTO_ERROR,                     // 9.5e4
+    M_ABOUT,
+};
+
+static int menu_state = -1;   // 1: sent with a tab open, 0: without
+
+void ide_error(const char *what, const char *path, int err)
+{
+    char t[IDE_PATH_MAX + 160];
+    if (err == ENOTEMPTY)
+        snprintf(t, sizeof t, "Can't %s %s: Folder not empty", what, path);
+    else
+        snprintf(t, sizeof t, "Can't %s %s: %s", what, path, strerror(err));
+    fprintf(stderr, "ide: %s\n", t);
+    ui_message_box_run(app.win, "IDE", t, UI_MB_OK | UI_MB_ERROR);
+}
+
+// ---- Menu, status bar ----------------------------------------------------------------
+
+static void update_menu(void)
+{
+    int st = ide_tab_current() != NULL;
+    if (st == menu_state)
+        return;
+    menu_state = st;
+    const unsigned C = WM_MOD_CTRL, S = WM_MOD_SHIFT, A = WM_MOD_ALT;
+    const uint8_t OFF = WM_MENU_DISABLED, T = st ? 0 : OFF, SEP = WM_MENU_SEPARATOR;
+    wm_menu_item items[48];
+    size_t n = 0;
+#define ITEM(depth, flags, id, mods, key, label) \
+    items[n++] = (wm_menu_item){ depth, flags, id, mods, key, label }
+    ITEM(0, 0, 0, 0, 0, "File");
+    ITEM(1, 0, M_NEW_FILE, C, 'n', "New File...");
+    ITEM(1, T, M_SAVE, C, 's', "Save");
+    ITEM(1, T, M_SAVE_ALL, C | S, 's', "Save All");
+    ITEM(1, T, M_CLOSE_TAB, C, 'w', "Close Tab");
+    ITEM(1, SEP, 0, 0, 0, "");
+    ITEM(1, 0, M_EXIT, 0, 0, "Exit");
+    ITEM(0, 0, 0, 0, 0, "Edit");
+    ITEM(1, T, M_UNDO, C, 'z', "Undo");
+    ITEM(1, T, M_REDO, C, 'y', "Redo");
+    ITEM(1, SEP, 0, 0, 0, "");
+    ITEM(1, T, M_CUT, C, 'x', "Cut");
+    ITEM(1, T, M_COPY, C, 'c', "Copy");
+    ITEM(1, T, M_PASTE, C, 'v', "Paste");
+    ITEM(1, T, M_SELECT_ALL, C, 'a', "Select All");
+    ITEM(1, SEP, 0, 0, 0, "");
+    ITEM(1, T, M_FIND, C, 'f', "Find...");
+    ITEM(1, T, M_FIND_NEXT, 0, WM_KEY_HID(0x3C), "Find Next");
+    ITEM(1, T, M_REPLACE, C, 'h', "Replace...");
+    ITEM(1, T, M_GOTO, C, 'g', "Go to Line...");
+    ITEM(1, T, M_COMMENT, C, '/', "Toggle Comment");
+    ITEM(0, 0, 0, 0, 0, "View");
+    ITEM(1, 0, M_REFRESH, 0, 0, "Refresh Tree");
+    ITEM(1, T, M_PREV_TAB, A, ',', "Previous Tab");
+    ITEM(1, T, M_NEXT_TAB, A, '.', "Next Tab");
+    ITEM(0, 0, 0, 0, 0, "Project");
+    ITEM(1, OFF, M_NEW_PROJECT, 0, 0, "New Project...");
+    ITEM(1, OFF, M_OPEN_PROJECT, 0, 0, "Open Project...");
+    ITEM(1, OFF, M_CLOSE_PROJECT, 0, 0, "Close Project");
+    ITEM(0, 0, 0, 0, 0, "Run");
+    ITEM(1, OFF, M_PLAY, 0, WM_KEY_HID(0x3E), "Play");
+    ITEM(1, OFF, M_STOP, S, WM_KEY_HID(0x3E), "Stop");
+    ITEM(1, OFF, M_GOTO_ERROR, 0, WM_KEY_HID(0x3D), "Go to Error");
+    ITEM(0, 0, 0, 0, 0, "Help");
+    ITEM(1, 0, M_ABOUT, 0, 0, "About");
+#undef ITEM
+    ui_window_set_menu(app.win, items, n);
+}
+
+static const char *kind_name(ide_kind k)
+{
+    switch (k) {
+    case IDE_KIND_LUA: return "Lua";
+    case IDE_KIND_C: return "C";
+    case IDE_KIND_MARKDOWN: return "Markdown";
+    default: return "Text";
+    }
+}
+
+static void update_status(void)
+{
+    ide_file *f = ide_tab_current();
+    char t[80] = "";
+    if (f != NULL) {
+        ui_code_pos p = { 0, 0 };
+        ui_code_cursor(f->page, &p);
+        size_t len;
+        const char *line = ui_code_line(f->page, p.line, &len);
+        int col = 1;   // in characters: count the UTF-8 lead bytes before the cursor
+        for (int i = 0; line != NULL && i < p.col && (size_t)i < len; i++)
+            col += ((unsigned char)line[i] & 0xC0) != 0x80;
+        snprintf(t, sizeof t, "Ln %d, Col %d | %s%s", p.line + 1, col, kind_name(f->kind),
+                 ui_code_modified(f->page) ? " | Modified" : "");
+    }
+    if (strcmp(t, ui_widget_text(app.status)) != 0)
+        ui_widget_set_text(app.status, t);
+}
+
+void ide_refresh(void)
+{
+    bool tab = ide_tab_current() != NULL;
+    ui_widget_enable(app.b_save, tab);
+    update_status();
+    update_menu();
+}
+
+// ---- Layout -------------------------------------------------------------------------
+
+static void layout_panes(void)
+{
+    int w, h;
+    ui_widget_rect(ui_split_pane(app.split, 0), NULL, NULL, &w, &h);
+    ui_widget_move(app.tree, 0, 0, w, h);
+    ui_widget_rect(ui_split_pane(app.split, 1), NULL, NULL, &w, &h);
+    ide_tabs_layout(w, h);
+}
+
+static void layout(int w, int h)
+{
+    int sh = h - TB_H - STATUS_H;
+    ui_widget_move(app.split, 0, TB_H, w, sh > 32 ? sh : 32);   // UI_SPLIT_LAYOUT follows
+    ui_widget_move(app.status, 4, h - STATUS_H + 2, w - 8 > 1 ? w - 8 : 1, STATUS_H - 4);
+}
+
+// ---- Find, replace, go to -------------------------------------------------------------
+
+static unsigned code_flags(unsigned f)
+{
+    return (f & UI_FIND_CASE ? 0 : UI_CODE_ICASE) | (f & UI_FIND_WORD ? UI_CODE_WORD : 0)
+         | (f & UI_FIND_UP ? UI_CODE_BACKWARD : 0);
+}
+
+static void not_found(ui_window *owner, const char *what)
+{
+    char t[UI_FIND_TEXT_MAX + 32];
+    snprintf(t, sizeof t, "Cannot find \"%s\"", what);
+    ui_message_box_run(owner, "IDE", t, UI_MB_OK | UI_MB_INFO);
+}
+
+// Carry out one find request on the current editor; boxes go over owner.
+static void do_find(ui_window *owner, const ui_find_req *r)
+{
+    ide_file *f = ide_tab_current();
+    if (f == NULL)
+        return;
+    // The editor remembers its last needle: find again only for the same search.
+    bool same = f->searched && app.have_last && strcmp(app.last.what, r->what) == 0
+                && app.last.flags == r->flags;
+    app.last = *r;
+    app.have_last = true;
+    int found;
+    switch (r->action) {
+    case UI_FIND_NEXT:
+        found = same ? ui_code_find_again(f->page, r->flags & UI_FIND_UP)
+                     : ui_code_find(f->page, r->what, code_flags(r->flags));
+        f->searched = true;
+        if (found <= 0)
+            not_found(owner, r->what);
+        break;
+    case UI_FIND_REPLACE_ONE:
+        // The first press finds; later ones replace the match and find the next.
+        found = same ? ui_code_replace(f->page, r->with)
+                     : ui_code_find(f->page, r->what, code_flags(r->flags));
+        f->searched = true;
+        ide_tab_sync(f);
+        if (found <= 0)
+            not_found(owner, r->what);
+        break;
+    case UI_FIND_REPLACE_ALL: {
+        int n = ui_code_replace_all(f->page, r->what, r->with, code_flags(r->flags));
+        ide_tab_sync(f);
+        if (n <= 0) {
+            not_found(owner, r->what);
+        } else {
+            char t[48];
+            snprintf(t, sizeof t, "Replaced %d occurrence%s", n, n == 1 ? "" : "s");
+            ui_message_box_run(owner, "IDE", t, UI_MB_OK | UI_MB_INFO);
+        }
+        break;
+    }
+    }
+    ide_refresh();
+}
+
+static void on_find(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event; (void)user;
+    do_find((ui_window *)w, arg);
+}
+
+void ide_find_open(bool replace)
+{
+    ide_file *f = ide_tab_current();
+    if (f == NULL)
+        return;
+    ui_find_req req;
+    if (app.have_last)
+        req = app.last;
+    else
+        memset(&req, 0, sizeof req);
+    req.action = UI_FIND_NEXT;
+    if (replace)
+        req.flags &= ~(unsigned)UI_FIND_UP;
+    // A short one-line selection is what the user wants to look for.
+    ui_code_pos a, b;
+    size_t len;
+    if (ui_code_selection(f->page, &a, &b) == 0 && a.line == b.line && b.col > a.col
+        && b.col - a.col < UI_FIND_TEXT_MAX) {
+        const char *line = ui_code_line(f->page, a.line, &len);
+        if (line != NULL && (size_t)b.col <= len) {
+            memcpy(req.what, line + a.col, (size_t)(b.col - a.col));
+            req.what[b.col - a.col] = '\0';
+        }
+    }
+    ui_find_dialog_run(app.win, replace, &req, on_find, NULL);
+    ui_widget_focus(f->page);
+}
+
+static void find_next(void)
+{
+    if (!app.have_last) {
+        ide_find_open(false);
+        return;
+    }
+    ui_find_req r = app.last;
+    r.action = UI_FIND_NEXT;
+    do_find(app.win, &r);
+}
+
+static void go_to_line(void)
+{
+    ide_file *f = ide_tab_current();
+    if (f == NULL)
+        return;
+    ui_code_pos p;
+    ui_code_cursor(f->page, &p);
+    int max = ui_code_line_count(f->page);
+    char init[16], buf[16], prompt[40];
+    snprintf(init, sizeof init, "%d", p.line + 1);
+    snprintf(prompt, sizeof prompt, "Line number (1-%d):", max);
+    for (;;) {
+        if (ui_input_box_run(app.win, "Go to Line", prompt, init, 0, buf, sizeof buf) != UI_ID_OK)
+            break;
+        char *end;
+        long n = strtol(buf, &end, 10);
+        if (end != buf && *end == '\0' && n >= 1 && n <= max) {
+            ui_code_set_cursor(f->page, (ui_code_pos){ (int)n - 1, 0 });
+            break;
+        }
+        ui_message_box_run(app.win, "IDE", "The line number is beyond the total number of lines",
+                           UI_MB_OK | UI_MB_INFO);
+        snprintf(init, sizeof init, "%s", buf);
+    }
+    ui_widget_focus(f->page);
+    ide_refresh();
+}
+
+// ---- Commands -------------------------------------------------------------------------
+
+static void remember_size(void)
+{
+    int w, h;
+    char s[16];
+    ui_widget_rect(app.win, NULL, NULL, &w, &h);
+    snprintf(s, sizeof s, "%d", w);
+    if (ace_config_set("ide", "width", s) != 0)
+        fprintf(stderr, "ide: can't save [ide] width: %s\n", strerror(errno));
+    snprintf(s, sizeof s, "%d", h);
+    if (ace_config_set("ide", "height", s) != 0)
+        fprintf(stderr, "ide: can't save [ide] height: %s\n", strerror(errno));
+}
+
+static void quit(void)
+{
+    if (!ide_tab_close_all())
+        return;
+    remember_size();
+    ui_widget_destroy(app.win);
+    ui_quit();
+}
+
+static void edit(ui_edit_cmd cmd)
+{
+    ide_file *f = ide_tab_current();
+    if (f == NULL)
+        return;
+    ui_widget_edit(f->page, cmd);
+    ide_tab_sync(f);
+}
+
+static void on_menu(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    ide_file *f = ide_tab_current();
+    switch (*(int *)arg) {
+    case M_NEW_FILE: ide_tree_new_file(); break;
+    case M_SAVE: if (f != NULL) ide_tab_save(f); break;
+    case M_SAVE_ALL: ide_tab_save_all(); break;
+    case M_CLOSE_TAB: if (f != NULL) ide_tab_close(ui_tabs_selected(app.tabs)); break;
+    case M_EXIT: quit(); break;
+    case M_UNDO: edit(UI_EDIT_UNDO); break;
+    case M_REDO: edit(UI_EDIT_REDO); break;
+    case M_CUT: edit(UI_EDIT_CUT); break;
+    case M_COPY: edit(UI_EDIT_COPY); break;
+    case M_PASTE: edit(UI_EDIT_PASTE); break;
+    case M_SELECT_ALL: edit(UI_EDIT_SELECT_ALL); break;
+    case M_FIND: ide_find_open(false); break;
+    case M_FIND_NEXT: find_next(); break;
+    case M_REPLACE: ide_find_open(true); break;
+    case M_GOTO: go_to_line(); break;
+    case M_COMMENT:
+        if (f != NULL) {
+            ui_code_toggle_comment(f->page);
+            ide_tab_sync(f);
+        }
+        break;
+    case M_REFRESH: ide_tree_refresh(); break;
+    case M_PREV_TAB: ide_tab_step(-1); break;
+    case M_NEXT_TAB: ide_tab_step(1); break;
+    case M_ABOUT:
+        ui_message_box_run(app.win, "About", "IDE\nA Lua IDE for the Ace of Clubs", UI_MB_OK | UI_MB_INFO);
+        break;
+    default: break;
+    }
+}
+
+static void on_button(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event; (void)arg; (void)user;
+    ide_file *f = ide_tab_current();
+    if (w == app.b_new)
+        ide_tree_new_file();
+    else if (w == app.b_save && f != NULL)
+        ide_tab_save(f);
+}
+
+static void on_close(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    quit();
+}
+
+static void on_resized(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    const ui_size *s = arg;
+    layout(s->w, s->h);
+}
+
+static void on_split(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    layout_panes();
+}
+
+// ---- Start ----------------------------------------------------------------------------
+
+// [ide] key as a size in min..max; dflt when missing or bad.
+static int config_size(const char *key, int dflt, int min, int max)
+{
+    char buf[ACE_CONFIG_VALUE_MAX + 1];
+    char *end;
+    if (ace_config_get("ide", key, "", buf, sizeof buf) != 0 || buf[0] == '\0')
+        return dflt;
+    long v = strtol(buf, &end, 10);
+    if (*end != '\0' || v < min || v > max) {
+        fprintf(stderr, "ide: [ide] %s = %s: want %d..%d, using %d\n", key, buf, min, max, dflt);
+        return dflt;
+    }
+    return (int)v;
+}
+
+// app.root and app.name from the folder argument: absolute, without trailing "/" or "/.".
+static int set_root(const char *arg)
+{
+    char path[IDE_PATH_MAX];
+    size_t n;
+    if (arg[0] == '/') {
+        n = (size_t)snprintf(path, sizeof path, "%s", arg);
+    } else {
+        char cwd[IDE_PATH_MAX];
+        if (getcwd(cwd, sizeof cwd) == NULL)
+            return -1;
+        n = (size_t)snprintf(path, sizeof path, "%s/%s", strcmp(cwd, "/") == 0 ? "" : cwd, arg);
+    }
+    if (n >= sizeof path) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    for (;;) {
+        n = strlen(path);
+        if (n > 0 && path[n - 1] == '/')
+            path[n - 1] = '\0';
+        else if (n > 1 && strcmp(path + n - 2, "/.") == 0)
+            path[n - 2] = '\0';
+        else
+            break;
+    }
+    struct stat st;
+    if (stat(path[0] != '\0' ? path : "/", &st) != 0)
+        return -1;
+    if (!S_ISDIR(st.st_mode)) {
+        errno = ENOTDIR;
+        return -1;
+    }
+    strcpy(app.root, path);
+    const char *s = strrchr(path, '/');
+    snprintf(app.name, sizeof app.name, "%s", s != NULL && s[1] != '\0' ? s + 1 : "/");
+    return 0;
+}
+
+static int make_window(void)
+{
+    int w = config_size("width", 640, 320, 2048), h = config_size("height", 400, 200, 2048);
+    char title[96];
+    snprintf(title, sizeof title, "%s - IDE", app.name);
+    app.win = ui_window_new(title, w, h, UI_RESIZABLE);
+    if (app.win == NULL)
+        return -1;
+    app.b_new = ui_button_new(app.win, 4, 2, BTN_W, TB_H - 4, "New File");
+    app.b_save = ui_button_new(app.win, 4 + (BTN_W + 4), 2, BTN_W, TB_H - 4, "Save");
+    app.b_play = ui_button_new(app.win, 4 + 2 * (BTN_W + 4) + 8, 2, BTN_W, TB_H - 4, "Play");
+    app.b_stop = ui_button_new(app.win, 4 + 3 * (BTN_W + 4) + 8, 2, BTN_W, TB_H - 4, "Stop");
+    app.split = ui_split_new(app.win, 0, TB_H, w, h - TB_H - STATUS_H, UI_SPLIT_LEFT_RIGHT);
+    app.status = ui_label_new(app.win, 4, h - STATUS_H + 2, w - 8, STATUS_H - 4, "");
+    if (app.b_new == NULL || app.b_save == NULL || app.b_play == NULL || app.b_stop == NULL
+        || app.split == NULL || app.status == NULL)
+        return -1;
+    app.tree = ui_tree_new(ui_split_pane(app.split, 0), 0, 0, TREE_W, 100);
+    app.tabs = ui_tabs_new(ui_split_pane(app.split, 1), 0, 0, 0);
+    if (app.tree == NULL || app.tabs == NULL)
+        return -1;
+    ui_widget_enable(app.b_play, false);   // 9.5e4
+    ui_widget_enable(app.b_stop, false);
+    ui_split_set_fixed(app.split, 0);
+    ui_split_set_min(app.split, 80, 120);
+    ui_split_set_size(app.split, TREE_W);
+    ui_on(app.split, UI_SPLIT_LAYOUT, on_split, NULL);
+    ui_on(app.b_new, UI_CLICKED, on_button, NULL);
+    ui_on(app.b_save, UI_CLICKED, on_button, NULL);
+    ui_on(app.win, UI_MENU, on_menu, NULL);
+    ui_on(app.win, UI_CLOSE, on_close, NULL);
+    ui_on(app.win, UI_RESIZED, on_resized, NULL);
+    ide_tabs_init();
+    layout_panes();
+    return ide_tree_init();
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 2) {
+        fprintf(stderr, "usage: ide <folder>\n");
+        return 2;
+    }
+    if (set_root(argv[1]) != 0) {
+        fprintf(stderr, "ide: %s: %s\n", argv[1], strerror(errno));
+        return 1;
+    }
+    if (ui_init() != 0) {
+        fprintf(stderr, "ide: can't reach the window manager: %s\n", strerror(errno));
+        return 1;
+    }
+    if (make_window() != 0) {
+        fprintf(stderr, "ide: can't make the window: %s\n", strerror(errno));
+        ui_exit();
+        return 1;
+    }
+    ide_refresh();
+    ui_widget_focus(app.tree);
+    int status = ui_run() < 0 ? 1 : 0;
+    ui_exit();
+    return status;
+}

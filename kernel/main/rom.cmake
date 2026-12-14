@@ -72,6 +72,9 @@ set(program_sources_i2cgui ${ACE_UI})
 set(program_sources_files ${ACE_UI})
 set(program_sources_mdview ${ACE_UI_MD})
 set(program_sources_help ${ACE_UI_MD})
+# The IDE: the code editor (which brings the widget library). 9.5e3 adds the Markdown
+# view and 9.5e4 the terminal: combine them with list(REMOVE_DUPLICATES), as uitest.
+set(program_sources_ide ${ACE_UI_CODE})
 # pixed reads and writes .fvb.gz: zlib (upstream unchanged, so -w like gzip).
 set(program_sources_pixed ${ACE_UI} ${ACE_ZLIB})
 set(program_cflags_pixed -w)

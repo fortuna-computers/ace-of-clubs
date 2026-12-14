@@ -16,6 +16,7 @@
 
 Terminal = /sys/wm/term
 Notepad = /sys/wm/notepad
+IDE = /sys/wm/ide
 Settings = /sys/wm/settings
 Help = /sys/wm/help
 File Manager = /sys/wm/files

@@ -24,6 +24,7 @@ page:
       - [Settings](user/apps/gui/settings.md)
       - [Calculator](user/apps/gui/calc.md)
       - [Notepad](user/apps/gui/notepad.md)
+      - [IDE](user/apps/gui/ide.md)
       - [Pixel Editor](user/apps/gui/pixed.md)
       - [Hex Editor](user/apps/gui/hexedit.md)
       - [I2C Bus](user/apps/gui/i2cgui.md)

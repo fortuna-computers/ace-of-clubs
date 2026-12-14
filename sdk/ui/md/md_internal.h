@@ -4,7 +4,9 @@
 //   text runs, link targets and headings with their anchors (pure, no drawing).
 // - md_layout.c: the layout: a document and a width turned into positioned
 //   text fragments, decorations and link boxes (pure, no drawing).
-// 9.2.18c (the widget) adds its file here.
+// - md_select.c: the selection model: a point to a document offset, words,
+//   the selected part of a fragment, the plain text of a selection (pure).
+// ui_md.c is the widget (9.2.18c).
 #pragma once
 
 #include <stdbool.h>
@@ -112,3 +114,31 @@ int ui__md_first_frag_at(const ui_md_layout *l, int y);
 
 // The link index under (x, y), or -1.
 int ui__md_hit_at(const ui_md_layout *l, int x, int y);
+
+// ---- the selection (md_select.c) ----
+// A position is a byte offset into doc.text (0..text_len) on a code point
+// boundary; a selection is [a, b) with a <= b.
+
+// The position nearest to (x, y), in page coordinates (the layout's, before
+// scrolling). Above the first line: 0; below the last: text_len. On a line:
+// the code point boundary nearest x in the fragment under x, else the line's
+// start or end; between two fragments of a line (table columns): the nearer
+// one's edge. A y in a gap between lines: the start of the next line.
+// Generated fragments (bullets, numbers, "[", "]") snap to the text beside them.
+uint32_t ui__md_pos_at(const ui_md_layout *l, const ui_md_doc *d, int x, int y);
+
+// The word around pos, inside pos's block (or table cell): the run of one
+// class (word: letters, digits, '_', non-ASCII; blank; other) holding the code
+// point at pos, else the one before it; an empty block gives [pos, pos).
+void ui__md_word_at(const ui_md_doc *d, uint32_t pos, uint32_t *from, uint32_t *to);
+
+// Fragment i's selected bytes for [a, b): true and *from/*to (0..frag.len,
+// from < to) when some of it is selected. A generated fragment is wholly
+// selected when the text character beside it is (the following one for
+// prefixes and "[", the preceding one for "]").
+bool ui__md_frag_sel(const ui_md_layout *l, int i, uint32_t a, uint32_t b,
+                     uint32_t *from, uint32_t *to);
+
+// The selection [a, b) as plain text (docs: ui_md.h); malloc'd, NUL-terminated,
+// *len its length. NULL and errno ENOMEM on failure. a == b gives "".
+char *ui__md_sel_text(const ui_md_doc *d, uint32_t a, uint32_t b, size_t *len);

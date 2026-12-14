@@ -451,6 +451,11 @@ test_ui_md_layout_SRC     = ../sdk/ui/test/test_ui_md_layout.c ../sdk/ui/md/md_l
 test_ui_md_layout_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
 test_ui_md_layout_LDFLAGS = -fsanitize=undefined
 
+TESTS += test_ui_md_select
+test_ui_md_select_SRC     = ../sdk/ui/test/test_ui_md_select.c ../sdk/ui/md/md_select.c ../sdk/ui/md/md_layout.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
+test_ui_md_select_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
+test_ui_md_select_LDFLAGS = -fsanitize=undefined
+
 # --- Checks that are not a compiled test ------------------------------------
 
 CHECKS = screenshot vtdump examples-selftest sdk

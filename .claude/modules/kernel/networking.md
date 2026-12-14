@@ -81,7 +81,10 @@ Decisions: the "SSH client (8.12) planned" entry below. 8.12b and 8.12c add thei
 - `programs/sh/ssh/test/test_ssh_proto.c`: host test of the engine against a fake server (same crypto, fixed Ed25519 host key, chunked feeds) and of known_hosts.
 - `programs/sh/ssh/test/test_ssh_crypto.c`: host test (`make test`); its header comment holds the Python script that made the vectors.
 - `kernel/proc/proc_libc.c` `proc_getentropy`: `getentropy` for programs (`esp_fill_random`); checks in `acetest`.
-- `kernel/main/rom.cmake`: `sh/ssh` is in `rom_skip` until 8.12c gives the folder a `main` (then remove it).
+- `programs/sh/ssh/ssh_args.c/.h`: command line (`user@host`, `-p`, `-l`, joined command); pure.
+- `programs/sh/ssh/ssh_escape.c/.h`: the `~.`, `~?`, `~~` state machine; pure.
+- `programs/sh/ssh/ssh.c` (8.12c): the program: connect, host-key question and known_hosts file I/O, prompts (own raw-mode reader), poll loop, exit status. Stack 16 KB in `rom.cmake` (peak not measured); Monocypher built with `-w` there.
+- Tests: `test_ssh_args.c` (host), `test/board/ssh.t` (loopback errors), `test/board/test_ssh.py` (a private non-root sshd on the Pi, port 2222, over Wi-Fi: every login fails by design; covers kex, host keys, prompts, Ctrl-C, changed key, no common algorithm, no terminal).
 
 ## Decisions
 

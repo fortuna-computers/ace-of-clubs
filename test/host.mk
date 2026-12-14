@@ -252,6 +252,10 @@ test_ssh_proto_SRC   = ../programs/sh/ssh/test/test_ssh_proto.c ../programs/sh/s
 test_ssh_proto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/monocypher
 test_ssh_proto_LIBS  = $(B)/libmonocypher.a
 
+TESTS += test_ssh_args
+test_ssh_args_SRC   = ../programs/sh/ssh/test/test_ssh_args.c ../programs/sh/ssh/ssh_args.c ../programs/sh/ssh/ssh_escape.c
+test_ssh_args_FLAGS = -I ../programs/sh/ssh
+
 TESTS += test_telnetd_addr
 test_telnetd_addr_SRC   = ../programs/sh/telnetd/test/test_telnetd_addr.c ../programs/sh/telnetd/telnetd_addr.c
 test_telnetd_addr_FLAGS = -I ../programs/sh/telnetd

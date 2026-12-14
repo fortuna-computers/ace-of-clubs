@@ -42,6 +42,12 @@ set(program_cflags_vi -w)
 # with warnings on, by make test).
 set(program_cflags_vtdump -w)
 set(program_cflags_term -w)
+# ssh links Monocypher (sdk/monocypher/, upstream unchanged; warnings off like zlib's).
+# Its own files are compiled with -Wall -Wextra -Werror by make test's host build.
+set(program_cflags_ssh -w -I "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher")
+set(program_sources_ssh "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher.c"
+                        "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher-ed25519.c")
+set(program_stack_size_ssh 16384)   # to start; measure the peak and record it here
 # gzip and gunzip link zlib (sdk/zlib/, upstream unchanged), which warns under -Wall -Wextra.
 set(program_cflags_gzip -w)
 set(program_cflags_gunzip -w)
@@ -213,8 +219,7 @@ endfunction()
 set(rom_subdirs sh wm tests lualib etc etc/themes)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-# sh/ssh: the SSH client's library code, host-tested only until task 8.12c gives it a main.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl sh/ssh)
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).

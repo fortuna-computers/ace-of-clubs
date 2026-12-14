@@ -34,7 +34,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | **Step 6, encryption** | | |  |
-| 8.12 SSH client: a crypto (done), b protocol (done), c program ([`ssh-client.md`](.claude/plans/ssh-client.md)). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
+| 8.12 SSH client: a crypto (done), b protocol (done), c program (done; key login and `ssh-keygen` are 8.12d, not planned). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
 | **Maybe, later** | | |  |
 | 8.6b HTTP file server `httpd` (browse, upload, manage, drag & drop; `modules/kernel/networking.md`): b1 shared `[remote]` settings + `programs/lib/remote/`, telnetd moved (`httpd-remote.md`); b2 server core, GET/HEAD and listings (`httpd-core.md`); b3 PUT/DELETE/MKCOL/MOVE + `ace-upload.sh` (`httpd-write.md`); b4 the page's script (`httpd-page.md`). Order: b1 → b2 → b3 → b4. | ✅ | b1: S, b2: M, b3: M, b4: S | b1: Sonnet, b2: Opus, b3: Opus, b4: Sonnet |
 

@@ -13,6 +13,7 @@ Ace of Clubs' own text programs, run from the shell.
 - [nc](nc.md)
 - [telnet](telnet.md)
 - [telnetd](telnetd.md)
+- [ssh](ssh.md)
 - [fetch](fetch.md)
 - [gopher](gopher.md)
 - [i2c](i2c.md)

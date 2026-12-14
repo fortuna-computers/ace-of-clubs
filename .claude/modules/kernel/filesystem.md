@@ -33,12 +33,12 @@ newlib turns `fopen`, `read`, `opendir`... into calls to ESP-IDF's `vfs` compone
 ## ROM disk (`/sys`)
 
 - Flat and immutable: the files of the `programs/` folder, packed into the firmware at build time. Not FAT and not a flash partition of its own, so it costs only the bytes of its files; its size is the sum of the file sizes.
-- Build (`kernel/main/CMakeLists.txt`): globs `programs/` (subfolders ignored; a name over 31 characters, or with `"` or `\`, fails the build) and generates `fs_rom_files.c`: one `const` array per file, filled with C23 `#embed`, and the table `fs_rom_files[]` `{name, data, size}` in name order. Sizes come from `sizeof`, and the compiler's dependency output tracks the embedded files, so editing a file rebuilds it.
-- `const` data stays in flash: the MMU maps the firmware's read-only data segment (DROM) at `0x3C000000+`, so a read is a `memcpy` from flash through the cache, and no RAM holds the files.
+- Build (`kernel/main/rom.cmake`): globs `programs/` (subfolders ignored; a name over 31 characters, or with `"` or `\`, fails the build), writes a manifest (`name<TAB>path`) and `mkrom.py` packs it into `rom.bin`, rebuilt when the manifest, a source file, a built program or `mkrom.py` changes. `ACE_API_VERSION` is read from `sdk/include/ace.h` for both the image and the kernel (`FS_ROM_KERNEL_API`).
+- The kernel maps the `rom` partition at mount (`esp_partition_mmap`: first the header, then `image_size` bytes, kept for the whole run); a read is a `memcpy` from mapped flash, and no RAM holds the files except the file table (`malloc`ed once, 12 bytes a file). `fs_rom_error()` (in `fs.h`) says why a mount was refused.
 - `fs_rom_dir.c` (plain C, host-tested in `test/test_fs_rom.c`): lookup by path, clamped reads, total size, and the image reader (`fs_rom_image_header`, `fs_rom_image_files`). `tools/mkrom.py` writes the image (fixture `fs/test/rom_fixture/`).
 - `fs_rom.c`: a VFS driver (`esp_vfs_register_fs`, flagged read-only so the VFS refuses writes itself): open/read/pread/lseek/fstat/close, stat/access, opendir/readdir/telldir/seekdir/closedir. 8 open files at once. Files have no date (`st_mtime` 0). `fs_mount_rom()` is called once at boot.
 - Only the VFS interface: the loader reads programs through it too and copies them to PSRAM. A direct pointer lookup (running programs in place) would need code sharing (see [loader](loader.md)).
-- Flash layout (`kernel/partitions.csv`): the firmware partition (`factory`) takes all the flash after nvs and phy_init, about 16 MB, so `/sys` can grow without a layout change.
+- Flash layout (`kernel/partitions.csv`): `factory` 4 MB (the firmware), `rom` 0xBF0000 (about 12 MB, the image), after nvs and phy_init.
 
 ## Decisions
 

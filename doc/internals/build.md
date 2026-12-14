@@ -37,9 +37,14 @@ FreeRTOS run-time statistics, lwIP and mbedTLS), and the flash layout in
 
 ## The ROM disk and `/sys`
 
-`kernel/main/rom.cmake` packs the `programs/` folder into the firmware:
+`kernel/main/rom.cmake` packs the `programs/` folder into `rom.bin`, the image of
+the `rom` flash partition (`kernel/tools/mkrom.py`; format in
+[File systems](filesystems.md)). `make flash` writes it with the firmware, and
+ESP-IDF's fast reflash writes only the sectors that changed, so a change to a
+program rewrites only `rom`. The kernel does not relink when only a program
+changed:
 
-- every plain file is embedded as const data (with C23's `#embed`);
+- every plain file is a file of the image;
 - every subfolder `programs/<name>/` is a program: its `.c` files are compiled into
   the ELF file `<name>`; a subfolder named `<name>.so` is a Lua C module;
 - folders listed in `rom_subdirs` (such as `tests`) are directories of the disk;

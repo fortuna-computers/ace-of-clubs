@@ -1,11 +1,9 @@
 // The ROM disk's file table: lookup and reads. Plain C, no ESP-IDF,
 // host-tested.
 //
-// /sys is fixed at build time. Today main/rom.cmake packs every file of the
-// programs/ folder into the firmware as const data and generates the table
-// fs_rom_files[]; 16.6b replaces that with a flash image (kernel/tools/mkrom.py
-// writes it, fs_rom_image_header/files below read it; the format is in
-// doc/internals/filesystems.md). A file in a directory has the directory in its
+// /sys is fixed at build time: main/rom.cmake packs the programs/ folder into
+// a flash image (kernel/tools/mkrom.py writes it, fs_rom_image_header/files
+// below read it; the format is in doc/internals/filesystems.md). A file in a directory has the directory in its
 // name ("test/hello"); directories exist only through the names of their
 // files, one level deep.
 #pragma once
@@ -21,10 +19,6 @@ typedef struct {
     const uint8_t *data;
     uint32_t size;           // bytes
 } fs_rom_file_t;
-
-// The generated table (build/.../fs_rom_files.c).
-extern const fs_rom_file_t fs_rom_files[];
-extern const size_t fs_rom_file_count;
 
 #define FS_ROM_IMAGE_FORMAT 1
 #define FS_ROM_HEADER_SIZE  48

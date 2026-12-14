@@ -57,6 +57,10 @@ esp_err_t fs_mount_root(void);
 // ESP_ERR_INVALID_STATE: already mounted.
 esp_err_t fs_mount_rom(void);
 
+// Why fs_mount_rom() refused ("ROM image refused: image built for API 2,
+// kernel has API 1: run make flash"); "" if it did not.
+const char *fs_rom_error(void);
+
 // Start the card, read its partition table and mount every FAT partition.
 // ESP_ERR_NOT_FOUND: no card in the slot. ESP_ERR_INVALID_STATE: already
 // mounted. ESP_ERR_NOT_SUPPORTED: the card has no FAT partition. Partitions

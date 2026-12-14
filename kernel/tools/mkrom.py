@@ -68,7 +68,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", type=int, required=True)
     ap.add_argument("--built", required=True)
-    ap.add_argument("--max-size", type=int)
+    ap.add_argument("--max-size", type=lambda v: int(v, 0))
     ap.add_argument("manifest")
     ap.add_argument("out")
     a = ap.parse_args()

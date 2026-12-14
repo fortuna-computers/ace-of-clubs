@@ -1,16 +1,19 @@
-// The ROM disk: a read-only VFS driver at /sys over the file table that the
-// build generates (fs_rom_dir.h). File data is const, so it stays in flash;
-// a read is a memcpy from the MMU-mapped firmware image.
+// The ROM disk: a read-only VFS driver at /sys over the image in the `rom`
+// flash partition (kernel/tools/mkrom.py writes it; the format is read by
+// fs_rom_dir.c). The partition is mapped through the flash MMU at mount, so a
+// read is a memcpy from the mapped flash.
 #include "fs_rom.h"
 
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
 #include "esp_log.h"
+#include "esp_partition.h"
 #include "esp_vfs.h"
 #include "esp_vfs_ops.h"
 #include "freertos/FreeRTOS.h"
@@ -37,6 +40,14 @@ typedef struct {
 static open_file_t open_files[MAX_OPEN_FILES];
 static portMUX_TYPE open_files_lock = portMUX_INITIALIZER_UNLOCKED;
 static bool mounted;
+static fs_rom_file_t *files;      // the image's table, built once at mount
+static size_t file_count;
+static uint64_t total_size;
+static fs_rom_header_t header;
+static char error[96];            // why the last fs_mount_rom() refused
+
+#define fs_rom_files files
+#define fs_rom_file_count file_count
 
 static void fill_stat(const fs_rom_file_t *f, struct stat *st)
 {
@@ -255,22 +266,83 @@ static const esp_vfs_fs_ops_t rom_ops = {
     .dir = &rom_dir_ops,
 };
 
+static esp_err_t refuse(esp_err_t err, const char *fmt, const char *detail)
+{
+    snprintf(error, sizeof error, fmt, detail);
+    ESP_LOGE(TAG, ROM_PATH ": %s", error);
+    return err;
+}
+
+// Map the `rom` partition and check its image; fills files, file_count, header.
+static esp_err_t map_image(void)
+{
+    const esp_partition_t *part =
+        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0x40, "rom");
+    if (part == NULL)
+        return refuse(ESP_ERR_NOT_FOUND, "no `rom` partition (%s): run make flash", "table");
+
+    // Map the header first, to learn the image's size: the flash window is
+    // shared with the app and PSRAM, so the whole partition is not mapped.
+    const void *ptr;
+    esp_partition_mmap_handle_t handle;
+    size_t head = part->size < 65536 ? part->size : 65536;
+    esp_err_t err = esp_partition_mmap(part, 0, head, ESP_PARTITION_MMAP_DATA, &ptr, &handle);
+    if (err != ESP_OK)
+        return refuse(err, "ROM partition not mapped: %s", esp_err_to_name(err));
+    char reason[80];
+    // Only the header is read here; len = the partition's size makes the check
+    // "the image fits its partition" (fs_rom_image_header compares image_size to it).
+    bool ok = head >= FS_ROM_HEADER_SIZE &&
+              fs_rom_image_header(ptr, part->size, FS_ROM_KERNEL_API, &header, reason, sizeof reason);
+    esp_partition_munmap(handle);
+    if (!ok) {
+        if (head < FS_ROM_HEADER_SIZE)
+            snprintf(reason, sizeof reason, "partition too small");
+        char hint[sizeof reason + 16];
+        snprintf(hint, sizeof hint, "%s: run make flash", reason);
+        return refuse(ESP_ERR_INVALID_VERSION, "ROM image refused: %s", hint);
+    }
+
+    err = esp_partition_mmap(part, 0, header.image_size, ESP_PARTITION_MMAP_DATA, &ptr, &handle);
+    if (err != ESP_OK)
+        return refuse(err, "ROM image not mapped: %s", esp_err_to_name(err));
+    files = malloc((header.count ? header.count : 1) * sizeof *files);
+    if (files == NULL)
+        return refuse(ESP_ERR_NO_MEM, "ROM file table: %s", "out of memory");
+    if (!fs_rom_image_files(ptr, header.image_size, &header, files, reason, sizeof reason)) {
+        free(files);
+        files = NULL;
+        return refuse(ESP_ERR_INVALID_STATE, "ROM image refused: %s", reason);
+    }
+    file_count = header.count;   // the mapping stays for the whole run
+    total_size = fs_rom_total_size(files, file_count);
+    ESP_LOGI(TAG, "rom partition at 0x%x mapped at %p, %u bytes", (unsigned)part->address, ptr,
+             (unsigned)header.image_size);
+    return ESP_OK;
+}
+
+const char *fs_rom_error(void)
+{
+    return error;
+}
+
 esp_err_t fs_mount_rom(void)
 {
     if (mounted)
         return ESP_ERR_INVALID_STATE;
-    // READONLY_FS: the VFS itself answers EROFS to write, unlink, mkdir...
-    esp_err_t err = esp_vfs_register_fs(ROM_PATH, &rom_ops,
-                                        ESP_VFS_FLAG_CONTEXT_PTR | ESP_VFS_FLAG_STATIC |
-                                            ESP_VFS_FLAG_READONLY_FS,
-                                        NULL);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, ROM_PATH ": VFS registration failed: %s", esp_err_to_name(err));
+    esp_err_t err = map_image();
+    if (err != ESP_OK)
         return err;
-    }
+    // READONLY_FS: the VFS itself answers EROFS to write, unlink, mkdir...
+    err = esp_vfs_register_fs(ROM_PATH, &rom_ops,
+                              ESP_VFS_FLAG_CONTEXT_PTR | ESP_VFS_FLAG_STATIC |
+                                  ESP_VFS_FLAG_READONLY_FS,
+                              NULL);
+    if (err != ESP_OK)
+        return refuse(err, "VFS registration failed: %s", esp_err_to_name(err));
     mounted = true;
-    ESP_LOGI(TAG, ROM_PATH ": %u files, %llu bytes, read-only", (unsigned)fs_rom_file_count,
-             (unsigned long long)fs_rom_total_size(fs_rom_files, fs_rom_file_count));
+    ESP_LOGI(TAG, ROM_PATH ": %u files, %llu bytes, image of %s, read-only", (unsigned)file_count,
+             (unsigned long long)total_size, header.built);
     return ESP_OK;
 }
 
@@ -281,7 +353,7 @@ bool fs_rom_info(fs_mount_t *out)
     *out = (fs_mount_t){
         .slot = FS_SLOT_NONE,
         .type = "ROM",
-        .size = fs_rom_total_size(fs_rom_files, fs_rom_file_count),
+        .size = total_size,
         .read_only = true,
     };
     strlcpy(out->path, ROM_PATH, sizeof out->path);

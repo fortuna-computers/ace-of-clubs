@@ -66,13 +66,19 @@ idf_component_register(SRC_DIRS "."
 include("${CMAKE_CURRENT_LIST_DIR}/rom.cmake")
 
 # Build time for kshell's boot banner (kernel/kshell/kshell_build.h). The
-# target has no outputs CMake can see as up to date, so it runs on every
-# build; the file changes once a minute at most, and then only it recompiles
-# and the firmware relinks.
+# file depends on the kernel's own sources and headers (not the host tests), so
+# it is rewritten only when one of them changed: a build with no kernel change,
+# or one that only changed a program, neither recompiles it nor relinks the
+# firmware. (Depending on the component's objects instead is a dependency cycle:
+# CMake makes a generated source an order dependency of all of them.)
+# build_time.cmake keeps the file as it is if the minute has not changed.
 set(build_time_c "${CMAKE_CURRENT_BINARY_DIR}/build_time.c")
-add_custom_target(build_time
+file(GLOB_RECURSE kernel_stamp_files CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_LIST_DIR}/../*.c" "${CMAKE_CURRENT_LIST_DIR}/../*.h")
+list(FILTER kernel_stamp_files EXCLUDE REGEX "/(build|test|tools)/")
+add_custom_command(OUTPUT "${build_time_c}"
     COMMAND ${CMAKE_COMMAND} -D "OUT=${build_time_c}" -P "${CMAKE_CURRENT_LIST_DIR}/build_time.cmake"
-    BYPRODUCTS "${build_time_c}"
-    COMMENT "Stamping the build time")
-add_dependencies(${COMPONENT_LIB} build_time)
+    DEPENDS ${kernel_stamp_files} "${CMAKE_CURRENT_LIST_DIR}/build_time.cmake"
+    COMMENT "Stamping the build time"
+    VERBATIM)
 target_sources(${COMPONENT_LIB} PRIVATE "${build_time_c}")

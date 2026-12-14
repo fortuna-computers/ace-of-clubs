@@ -18,15 +18,21 @@ functions; a path goes to the longest prefix that matches whole components.
 
 ## The ROM disk
 
-`/sys` is a table of files compiled into the firmware (`kernel/main/rom.cmake`
-packs the `programs/` folder). It is read-only (`EROFS`) and has one level of
+`/sys` is an image in the `rom` flash partition (`kernel/main/rom.cmake` packs the
+`programs/` folder into `rom.bin`; `make flash` writes it). The kernel maps the
+partition through the flash MMU at mount, so a read is a copy from mapped flash. It is read-only (`EROFS`) and has one level of
 subdirectories (`tests`, `lualib`, `etc`). Programs on it load from flash into
 PSRAM like any other. `/sys/doc` holds the user documentation: every `doc/**/*.md`
 page at the same relative path (no images), so Help and the pages' links work
 offline.
 
-**Image format (16.6a; the firmware switches to it in 16.6b).** The disk will be an
-image in its own flash partition, written by `kernel/tools/mkrom.py` and read in
+The mount is refused, with the reason on the terminal and in the log (then `/sys/init`
+is missing and kshell starts), when the partition is blank, the magic or format is
+wrong, the image was built for another `ACE_API_VERSION` than the kernel's (all
+three end with "run make flash"), or the table is damaged. The boot log line
+shows when the image was built: `/sys: 299 files, 5169232 bytes, image of 2026-12-14 15:59, read-only`.
+
+**Image format.** The image is written by `kernel/tools/mkrom.py` and read in
 place by `fs_rom_image_header` / `fs_rom_image_files` (`kernel/fs/fs_rom_dir.h`).
 All integers are little-endian 32-bit; offsets count from the image's start.
 

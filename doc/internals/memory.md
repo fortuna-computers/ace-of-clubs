@@ -6,7 +6,7 @@
 |---|---|---|
 | Internal RAM | about 512 KB | the kernel, drivers, FreeRTOS, task stacks up to 16 KB, `ace_malloc_fast` blocks |
 | PSRAM | 8 MB (octal) | programs (code and data), their `malloc` blocks, pipe buffers, larger stacks |
-| Flash | 16 MB | the firmware (kernel and the `/sys` ROM disk), settings |
+| Flash | 16 MB | the firmware, the `/sys` ROM disk (its own partition), settings |
 
 The flash layout (`kernel/partitions.csv`):
 
@@ -14,7 +14,8 @@ The flash layout (`kernel/partitions.csv`):
 |---|---|---|---|
 | `nvs` | 0x9000 | 24 KB | ESP-IDF's settings store (the saved Wi-Fi network) |
 | `phy_init` | 0xF000 | 4 KB | the radio's calibration |
-| `factory` | 0x10000 | about 16 MB | the firmware, `/sys` included |
+| `factory` | 0x10000 | 4 MB | the firmware (the kernel; about 1.4 MB today) |
+| `rom` | 0x410000 | about 12 MB | the `/sys` ROM disk (image written by the build; about 5 MB today) |
 
 PSRAM is slower than internal RAM; the chip's cache hides much of it. Three busy
 processes can each take longer than they would alone, because of contention for it.

@@ -144,5 +144,6 @@ process's Lua. A sample is `sdk/example/hellomod.c`. See also
 
 - Programs that draw on the graphics card use `<fortuna_client.h>`: see
   [ace/gpu.h](ace/ace-gpu.md).
+- Compression (gzip, deflate): see [zlib](zlib.md).
 - Programs with windows and widgets, and libvterm (a terminal emulator
   library): see [GUI development](gui/README.md).

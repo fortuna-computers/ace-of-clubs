@@ -29,7 +29,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 3.10 Shell message of the day and a `help` command. |  |  |  |
 | 3.13 Sessions (sh, wm) start in `$HOME`. Plan `start-in-home.md`. | ✅ | S | Haiku |
 | 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (`service-init.md`), b `service` command, `svctest`, `service.t` (`service-cmd.md`). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
-| 3.15 `gzip`, `gunzip` and `tar` (`modules/apps/coreutils.md`): a zlib in `sdk/zlib/`, our own `gzip`/`gunzip` (`gzip.md`), b sbase's `tar`, `-z` spawning gzip, needs a (`tar.md`). | ✅ | a: S, b: S | a: Sonnet, b: Haiku |
+| 3.15 `gzip`, `gunzip` and `tar` (`modules/apps/coreutils.md`): a zlib in `sdk/zlib/`, our own `gzip`/`gunzip` (done, ✅ 3.15a), b sbase's `tar`, `-z` spawning gzip, needs a (`tar.md`). | ✅ | a: S, b: S | a: Sonnet, b: Haiku |
 
 ### 5. Lua C modules → needs 4
 

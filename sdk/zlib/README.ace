@@ -1,0 +1,16 @@
+zlib 1.4 (Jean-loup Gailly and Mark Adler, zlib license; see LICENSE)
+https://zlib.net/zlib-1.4.tar.gz
+sha256 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
+(matches the hash published on zlib.net). Vendored 2026-12-13 (task 3.15a); 1.4
+was the newest release then.
+
+Copied unchanged: LICENSE, zlib.h and zconf.h (to include/), the library's *.c
+and private *.h (to src/). Left out: contrib/, examples/, test/, doc/, the
+build files (configure, Makefile*, CMake, bazel), win32/, amiga/, msdos/, os400/,
+qnx/, watcom/, the man page, zlib.map, zconf.h.in, FAQ, ChangeLog.
+To update, re-copy the same list from a new release.
+Our host test: test/test_zlib.c (the only file here that is ours).
+
+Upstream warns under -Wall -Wextra: programs that link it build with -w.
+Memory (deflate at level 6 about 256 KB, inflate about 44 KB) and use:
+doc/developer/zlib.md.

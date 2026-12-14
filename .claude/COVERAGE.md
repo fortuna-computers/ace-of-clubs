@@ -65,6 +65,9 @@ status), `printenv`, `which`, `date` (format and default output), `sleep`,
 `-f`), `mkdir` (`-p`), `rmdir` (non-empty), `ls` (`-l -R -a -d`, `NO_COLOR`),
 `find` (`-name -type`, `-exec ;` and `+`), `xargs` (`-n`), `du` (`-s`, `-k`).
 
+### `gzip.t`: gzip and gunzip (35)
+Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, stdin to stdout, an empty file, a 1 MB file at `-1` and `-9`, the `-9` result smaller); name rules (`.gz` exists, `-f`, `.gz` suffix, unknown suffix, `.tgz` to `.tar`); errors (not gzip, truncated: no output left); `-cdf` on a plain file; two files with one missing; usage; the terminal refusal (the battery's stdout is a tty). Left out: corrupt data in the middle of a stream (zlib's own message), multi-member files, `tar -z` (3.15b).
+
 ### `fs.t`: file systems (~40)
 - `mkdir -p` through the `/sd` mount point, and `mkdir` of an existing
   mount point.

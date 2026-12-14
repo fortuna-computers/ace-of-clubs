@@ -42,6 +42,9 @@ set(program_cflags_vi -w)
 # with warnings on, by make test).
 set(program_cflags_vtdump -w)
 set(program_cflags_term -w)
+# gzip and gunzip link zlib (sdk/zlib/, upstream unchanged), which warns under -Wall -Wextra.
+set(program_cflags_gzip -w)
+set(program_cflags_gunzip -w)
 # Lua: our settings (programs/lua/lua_ace.h) without touching upstream's files.
 set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../../programs/lua/lua_ace.h")
 # Extra sources per program, besides its folder's .c files. The programs
@@ -66,6 +69,11 @@ set(program_sources_pixed ${ACE_UI})
 set(program_sources_ui.so ${ACE_UI})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
 set(program_sources_vtdump ${ACE_VTERM})
+# gzip and gunzip link zlib.
+set(program_sources_gzip ${ACE_ZLIB})
+set(program_sources_gunzip ${ACE_ZLIB})
+# gunzip.c includes gzip's source: rebuild it when that changes.
+set(program_depends_gunzip "${CMAKE_CURRENT_LIST_DIR}/../../programs/gzip/gzip.c")
 # The terminal links the terminal widget (libvterm, and the widget library).
 set(program_sources_term ${ACE_UI_TERM})
 # Extra linker flags per program. Lua exports its C API for C modules.

@@ -118,6 +118,15 @@ No batch of exports: each 3.3 task lists the calls its tool needs and exports th
   - Not supported by sbase (left as is): GNU `od -t x1z` (use `od -A x -t x1 -t c`; task 3.3.23's hexdump), `test -a`/`-o`, `od -c`.
   - Not checked: `xargs -P` (parallel), `tail -f` noticing a file that grows (no second writer in tests), `sort` of a file bigger than PSRAM allows.
 
+## gzip and zlib (task 3.15a)
+
+`gzip` and `gunzip` (docs: `doc/user/apps/posix/gzip.md`, `doc/developer/zlib.md`). `gunzip` is a folder with one line that defines `GZ_DECOMPRESS` and includes gzip's source (the smaller change to `rom.cmake`, which builds one program per folder; `program_depends_gunzip` rebuilds it). zlib is `sdk/zlib/`; the SDK defines `HAVE_UNISTD_H`/`HAVE_STDARG_H` for it. `gzdopen` is given a `dup` of the fd, since `gzclose` closes it. Stack peak measured 3 KB: no `program_stack_size`.
+
+Code map:
+- `sdk/zlib/` (upstream, unchanged; `README.ace`), `sdk/zlib/test/test_zlib.c` (host test, `make test`)
+- `programs/gzip/gzip.c` (both tools), `programs/gunzip/gunzip.c` (the wrapper)
+- `programs/tests/hello.txt.gz` (made by GNU gzip), `test/board/gzip.t`
+
 ## Decisions
 
 Moved from DECISIONS.md (2026-12-13); new entries for this module go here.

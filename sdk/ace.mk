@@ -37,7 +37,8 @@ ACE_BUILD ?= build
 ace_cross_prefix = $(patsubst %gcc,%,$(ACE_CC))
 
 ACE_CFLAGS  = -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections \
-              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/ui -I $(ACE_SDK)/vterm/include
+              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/ui -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include \
+              -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1   # what zlib's ./configure would set (<zconf.h>)
 ACE_LDFLAGS = -shared -nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Bsymbolic \
               -Wl,-u,program_rodata_align
 ACE_LIBGCC  = $(ACE_BUILD)/ace-sdk/libgcc.a
@@ -55,12 +56,17 @@ ACE_UI := $(wildcard $(ACE_SDK)/ui/ui_*.c) $(ACE_WM_CLIENT)
 # libvterm unchanged: a program that parses escape sequences adds it to its
 # prerequisites.
 ACE_VTERM := $(wildcard $(ACE_SDK)/vterm/src/*.c)
+# zlib unchanged (<zlib.h>: deflate, inflate, gzopen/gzdopen/gzread/gzwrite on
+# fds): a program that compresses adds it to its prerequisites; zlib's sources
+# warn under -Wall -Wextra, so build the program with -w.
+ACE_ZLIB := $(wildcard $(ACE_SDK)/zlib/src/*.c)
 # The terminal widget (<ui_term.h>: ui_term_new(), ui_term_write()...): libvterm
 # in a widget, with both libraries it needs.
 ACE_UI_TERM := $(wildcard $(ACE_SDK)/ui/term/*.c) $(ACE_VTERM) $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
               $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
+              $(wildcard $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 
 ace_stack_flags = $(if $(ACE_STACK_SIZE),-Wl$(,)-z$(,)stack-size=$(ACE_STACK_SIZE) -Wl$(,)-z$(,)noexecstack)

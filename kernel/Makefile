@@ -328,6 +328,13 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -I ../sdk/vterm/include -o $(HOST_BUILD)/test_vterm \
 	    ../sdk/vterm/test/test_vterm.c $(HOST_BUILD)/vterm/*.o
 	$(HOST_BUILD)/test_vterm
+	mkdir -p $(HOST_BUILD)/zlib
+	for f in $(wildcard ../sdk/zlib/src/*.c); do \
+	    cc -std=gnu11 -g -w -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include -c -o $(HOST_BUILD)/zlib/$$(basename $$f .c).o $$f || exit 1; \
+	done
+	cc $(HOST_CFLAGS) -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include -o $(HOST_BUILD)/test_zlib \
+	    ../sdk/zlib/test/test_zlib.c $(HOST_BUILD)/zlib/*.o
+	$(HOST_BUILD)/test_zlib
 	cc $(HOST_CFLAGS) -std=gnu11 -I ../sdk/vterm/include -I ../sdk/include -fsyntax-only ../programs/tests/vtdump/vtdump.c
 	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/term -I ../sdk/ui/test -I ../sdk/wm \
 	    -I ../sdk/fortuna_client -I ../sdk/vterm/include -Wl,--wrap=poll -o $(HOST_BUILD)/test_ui_term \

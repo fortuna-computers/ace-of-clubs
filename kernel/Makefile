@@ -342,6 +342,9 @@ test: $(HOST_BUILD)/liblua.a
 	    ../sdk/ui/test/test_ui_term.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) $(wildcard ../sdk/ui/term/*.c) \
 	    ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c $(HOST_BUILD)/vterm/*.o
 	$(HOST_BUILD)/test_ui_term
+	cc $(HOST_CFLAGS) -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c \
+	    -o $(HOST_BUILD)/test_ui_md_doc ../sdk/ui/test/test_ui_md_doc.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
+	$(HOST_BUILD)/test_ui_md_doc
 	@$(MAKE) --no-print-directory test-sdk
 	@python3 ../test/examples/check.py --self-test --build $(abspath $(HOST_BUILD))/examples-selftest
 

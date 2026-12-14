@@ -1,0 +1,13 @@
+md4c 0.5.3 (Martin Mitas, MIT; see LICENSE.md)
+https://github.com/mity/md4c/archive/refs/tags/release-0.5.3.tar.gz
+Vendored 2026-12-13 (task 9.2.18a); 0.5.3 was the newest 0.5.x release then
+(0.6.0 was out too; the plan asked for 0.5.x, and its md4c.h differs).
+
+Upstream files unchanged: src/md4c.c, src/md4c.h, LICENSE.md. Left out:
+src/md4c-html.*, src/entity.*, md2html/, the CMake files, test/. To update,
+re-copy the same three files from a new release and rerun `make test`.
+Our host test: sdk/ui/test/test_ui_md_doc.c (it tests our model on top of it).
+
+It compiles warning-free with the SDK's flags (-Wall -Wextra -Werror): no -w.
+SAX-style: it allocates only a small work area per md_parse() call, with the
+program's malloc (PSRAM).

@@ -62,6 +62,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Markdown viewer](modules/apps/mdview.md) | `programs/mdview/`: shows one `.md` file, opened by the file manager; Edit hands it to Notepad (9.11). |
 | [IDE](modules/apps/ide.md) | `programs/ide/`: Lua IDE: projects (folders), file tree, tabs (code editor, Markdown, hex), Play in an output pane, settings (9.5). |
 | [Help](modules/apps/help.md) | `programs/help/`: the documentation (`/sys/doc/`) with a tree from its README beside the page (9.12). |
+| [Markdown view](modules/apps/markdown.md) | `sdk/md4c/`, `sdk/ui/md/`: md4c and the document model of the Markdown widget (9.2.18). |
 | [libvterm](modules/apps/vterm.md) | `sdk/vterm/`: VT220/xterm parser and screen model, vendored unchanged. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |
 | [Interpreted language](modules/apps/interpreter.md) | Lua 5.5 (`/sys/lua`). |

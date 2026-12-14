@@ -51,7 +51,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
                -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm"
-               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include"
+               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c"
                -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1)   # what zlib's ./configure would set (<zconf.h>)
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
 # fc_parser_feed()): a program that draws adds it to its SOURCES;
@@ -75,6 +75,10 @@ file(GLOB ACE_ZLIB "${ACE_SDK}/zlib/src/*.c")
 # in a widget, with both libraries it needs.
 file(GLOB ACE_UI_TERM "${ACE_SDK}/ui/term/*.c")
 list(APPEND ACE_UI_TERM ${ACE_VTERM} ${ACE_UI})
+# The Markdown view (9.2.18): the document model over md4c (unchanged, compiles
+# warning-free), in a widget, with both libraries it needs.
+file(GLOB ACE_UI_MD "${ACE_SDK}/ui/md/*.c")
+list(APPEND ACE_UI_MD "${ACE_SDK}/md4c/md4c.c" ${ACE_UI})
 # -Bsymbolic: a program's calls to its own global functions are bound when
 # it is linked, not looked up by name on the board (where the kernel's
 # symbols would come first). -u: keep rodata_align.c's constant even when a

@@ -38,7 +38,7 @@ Sound out of the I2S audio kit: first a test tone that proves the wiring
   - Write timeout 1000 ms; past it `i2s_out_write` returns `ESP_ERR_TIMEOUT`.
   - Test amplitude: ±2000 (about -24 dBFS): quiet on headphones.
 
-- **11.2a heard (Andre, 2026-12-14):** 32-bit slots: headphones play (both ears) from the right slot only (`left` = silence), speaker silent. 16-bit slots (`both`): speaker only. Not yet known: 16-bit `left`/`right`, headphones in 16-bit. 11.2b's slot width is undecided; may need the amp and the DAC to be run at different widths, which one I2S channel cannot do (ask Andre).
+- **11.2a heard (Andre, 2026-12-14):** 32-bit slots: headphones play (both ears) from the right slot only (`left` = silence), speaker silent. 16-bit slots (`both`): speaker only. 16-bit `left`: nothing, `right`: speaker plays: both outputs use the right slot only. 11.2b's slot width is undecided (headphones 32, speaker 16); may need the amp and the DAC to be run at different widths, which one I2S channel cannot do (ask Andre).
 
 ## 11.2a Smoke test (S, Sonnet)
 

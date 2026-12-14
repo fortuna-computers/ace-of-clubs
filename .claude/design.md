@@ -53,6 +53,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Wi-Fi config app](modules/apps/wificonf.md) | `programs/wificonf/`: window version of `wifi`, opened from the WM's Wi-Fi drop-down. |
 | [Games](modules/apps/games.md) | `programs/games/`: small games on the game library (Snake, Drop, Lander, Swarm, Solitaire), in the Start menu's Games submenu (9.4e). |
 | [Settings app](modules/apps/settings.md) | `programs/settings/`: pages for the system's settings (background, appearance, date & time, system), in the Start menu. |
+| [Calculator](modules/apps/calc.md) | `programs/calc/`: Standard and Programmer calculators; pure C engines plus the window (9.4c). |
 | [Service manager](modules/apps/services.md) | init's supervised services, `sdk/service/` client library, the `service` command (3.14) and the Settings Services page (9.13). |
 | [Notepad](modules/apps/notepad.md) | `programs/notepad/`: plain-text editor after Windows Notepad, in the Start menu (9.4d). |
 | [Hex editor](modules/apps/hexedit.md) | `programs/hexedit/` and the `ui_hex` widget: GUI hex editor, opened by the file manager for binary files (9.16). |

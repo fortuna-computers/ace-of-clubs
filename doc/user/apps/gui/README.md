@@ -6,4 +6,5 @@ Programs that open windows on the graphics card's screen.
 - [term](term.md): a terminal in a window
 - [Wi-Fi configuration](wificonf.md)
 - [Settings](settings.md): background and appearance
+- [Calculator](calc.md): standard and programmer
 - [screenshot](screenshot.md): a picture of the screen

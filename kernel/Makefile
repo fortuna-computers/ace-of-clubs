@@ -280,6 +280,12 @@ test: $(HOST_BUILD)/liblua.a
 	cc $(HOST_CFLAGS) -std=c2x -I ../programs/wificonf -I ../sdk/include \
 	    -o $(HOST_BUILD)/test_wificonf ../programs/wificonf/test/test_wificonf.c ../programs/wificonf/wificonf_text.c
 	$(HOST_BUILD)/test_wificonf
+	cc $(HOST_CFLAGS) -std=c2x -I ../programs/calc \
+	    -o $(HOST_BUILD)/test_calc_std ../programs/calc/test/test_calc_std.c ../programs/calc/calc_std.c -lm
+	$(HOST_BUILD)/test_calc_std
+	cc $(HOST_CFLAGS) -std=c2x -I ../programs/calc \
+	    -o $(HOST_BUILD)/test_calc_prog ../programs/calc/test/test_calc_prog.c ../programs/calc/calc_prog.c
+	$(HOST_BUILD)/test_calc_prog
 	cc $(HOST_CFLAGS) -std=c2x -D_POSIX_C_SOURCE=200809L -I ../programs/settings -I ../sdk/include \
 	    -o $(HOST_BUILD)/test_settings ../programs/settings/test/test_settings.c \
 	    ../programs/settings/settings_model.c ../programs/settings/settings_theme.c \

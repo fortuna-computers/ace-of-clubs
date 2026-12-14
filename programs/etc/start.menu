@@ -17,6 +17,9 @@
 Terminal = /sys/term
 Settings = /sys/settings
 
+[Accessories]
+Calculator = /sys/calc
+
 [Demos]
 WM demo = /sys/tests/wmdemo
 Widgets demo = /sys/tests/uidemo

@@ -417,3 +417,57 @@ The Markdown view is described in [ui_md.h](ui-md.md).
 ## Code editor
 
 The code editor is described in [ui_code.h](ui-code.md).
+
+## Split
+
+```c fragment
+typedef enum { UI_SPLIT_LEFT_RIGHT, UI_SPLIT_TOP_BOTTOM } ui_split_dir;
+ui_widget *ui_split_new(ui_widget *parent, int x, int y, int w, int h, ui_split_dir dir);
+ui_widget *ui_split_pane(ui_widget *s, int pane);
+int ui_split_set_fixed(ui_widget *s, int pane);
+int ui_split_set_size(ui_widget *s, int px);
+int ui_split_size(ui_widget *s);
+int ui_split_set_min(ui_widget *s, int min0, int min1);
+int ui_split_show(ui_widget *s, int pane, bool on);
+```
+
+Divides its area into two panes with a 4-pixel bar between them that the user drags
+with the mouse. The panes are plain container widgets (`ui_split_pane`: 0 is the left
+or top one, 1 the right or bottom one); put your widgets in them, placed from the
+pane's top-left corner. A split can be a pane's child, so splits nest. Both panes
+start at half. There is no keyboard way to move the bar.
+
+- `ui_split_set_fixed(s, pane)` chooses the pane that keeps its size when the split is
+  resized (default 0); the other one takes the rest. The new fixed pane keeps the size it
+  has at that moment.
+- `ui_split_set_size` sets the fixed pane's size in pixels (width for a left/right
+  split, height for a top/bottom one); `ui_split_size` returns it after clamping. Each
+  pane has a minimum (`ui_split_set_min`, default 16 and 16 pixels) and the size is
+  clamped to keep both. When the split is too small for both minimums, the other pane
+  keeps its minimum and the fixed one gets the rest, down to 0.
+- `ui_split_show(s, pane, false)` hides a pane (and its children): the other one fills
+  the split and there is no bar. Showing it again restores the size. Hiding both gives -1
+  and `EINVAL`.
+- A pane number other than 0 or 1 gives -1 (NULL for `ui_split_pane`) and `EINVAL`.
+
+Events:
+
+- `UI_SPLIT_LAYOUT` (arg NULL): the panes' sizes changed, whatever the cause (a drag, the
+  split moved or resized, `ui_split_set_size`, `ui_split_set_min`, `ui_split_show`). Read
+  the new sizes with `ui_widget_rect(ui_split_pane(s, n), ...)` and place the panes'
+  children. It is not sent at creation: do the first layout yourself.
+- `UI_CHANGED` (arg NULL): once when a drag ends with a new size, to save it. The
+  program's own calls never send it.
+
+```c fragment
+static void on_layout(ui_widget *s, int event, void *arg, void *user)
+{
+    int w, h;
+    ui_widget_rect(ui_split_pane(s, 1), NULL, NULL, &w, &h);
+    ui_widget_move(editor, 0, 0, w, h);        // fill the right pane
+}
+...
+ui_widget *s = ui_split_new(win, 0, 0, 400, 300, UI_SPLIT_LEFT_RIGHT);
+ui_on(s, UI_SPLIT_LAYOUT, on_layout, NULL);
+ui_split_set_size(s, 120);                     // fires UI_SPLIT_LAYOUT
+```

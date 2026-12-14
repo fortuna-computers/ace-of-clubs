@@ -785,6 +785,31 @@ static void test_code(void)
     CHECK(wm_sync() == 0);
 }
 
+// The split (task 9.5b) against the real WM: pane sizes after set_size and a resize.
+static void test_split(void)
+{
+    ui_window *win = ui_window_new("uitest split", 300, 120, 0);
+    CHECK(win != NULL);
+    ui_widget *s = ui_split_new(win, 0, 0, 204, 100, UI_SPLIT_LEFT_RIGHT);
+    CHECK(s != NULL);
+    if (!s)
+        return;
+    int x, y, w, h;
+    ui_widget_rect(ui_split_pane(s, 1), &x, &y, &w, &h);
+    CHECK(x == 104 && w == 100 && h == 100);
+    CHECK(ui_split_set_size(s, 60) == 0 && ui_split_size(s) == 60);
+    ui_widget_rect(ui_split_pane(s, 1), &x, &y, &w, &h);
+    CHECK(x == 64 && w == 140);
+    pump(100);
+    CHECK(ui_widget_move(s, 0, 0, 304, 100) == 0);
+    ui_widget_rect(ui_split_pane(s, 0), &x, &y, &w, &h);
+    CHECK(w == 60);
+    ui_widget_rect(ui_split_pane(s, 1), &x, &y, &w, &h);
+    CHECK(w == 240);
+    CHECK(ui_split_pane(s, 2) == NULL && errno == EINVAL);
+    CHECK(ui_widget_destroy(win) == 0);
+}
+
 // The tab strip (task 9.5a) against the real WM: counts, selection, removal.
 static void test_tabs(void)
 {
@@ -1205,6 +1230,7 @@ int main(int argc, char **argv)
     test_hex();
     test_code();
     test_tabs();
+    test_split();
     test_md();
     test_popup_menu();
     test_theme();

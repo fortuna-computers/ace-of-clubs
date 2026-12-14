@@ -1,4 +1,5 @@
 // uidemo: the widget library (sdk/ui) for checks by hand with the real
+// In 9.5b, a "Split" window: a left/right split whose right pane holds a top/bottom split, labels stretched on UI_SPLIT_LAYOUT.
 // In 9.5a, a "Tabs" window: a tab strip over three pages, a modified and a closable tab, and "Many" adding 12 tabs for the scroll arrows.
 // mouse and keyboard; each widget task adds its widget here. In 9.2.17b, a
 // "Tree" window: a fake file system whose folders fill lazily when opened
@@ -1255,6 +1256,45 @@ static void code_window(void)
     ui_on(win, UI_RESIZED, code_resized, NULL);
 }
 
+// "Split" window (task 9.5b): the program lays out each pane's label when
+// UI_SPLIT_LAYOUT comes.
+static ui_widget *split_outer, *split_inner, *split_labels[3];
+
+static void split_layout(ui_widget *s, int event, void *arg, void *user)
+{
+    (void)event, (void)arg, (void)user;
+    int n = s == split_outer ? 0 : 1;
+    for (int p = 0; p < 2; p++) {
+        int k = n == 0 ? 0 : p + 1;
+        if (n == 0 && p == 1) {
+            // The right pane holds the inner split: fill it.
+            int w, h;
+            ui_widget_rect(ui_split_pane(s, 1), NULL, NULL, &w, &h);
+            ui_widget_move(split_inner, 0, 0, w, h);
+            continue;
+        }
+        int w, h;
+        ui_widget_rect(ui_split_pane(s, p), NULL, NULL, &w, &h);
+        ui_widget_move(split_labels[k], 4, 4, w - 8 > 0 ? w - 8 : 0, 18);
+    }
+}
+
+static void split_window(void)
+{
+    ui_window *win = ui_window_new("Split", 320, 200, 0);
+    if (win == NULL)
+        return;
+    split_outer = ui_split_new(win, 5, 5, 310, 190, UI_SPLIT_LEFT_RIGHT);
+    ui_widget *right = ui_split_pane(split_outer, 1);
+    split_inner = ui_split_new(right, 0, 0, 100, 100, UI_SPLIT_TOP_BOTTOM);
+    split_labels[0] = ui_label_new(ui_split_pane(split_outer, 0), 4, 4, 60, 18, "Left");
+    split_labels[1] = ui_label_new(ui_split_pane(split_inner, 0), 4, 4, 60, 18, "Top");
+    split_labels[2] = ui_label_new(ui_split_pane(split_inner, 1), 4, 4, 60, 18, "Bottom");
+    ui_on(split_outer, UI_SPLIT_LAYOUT, split_layout, NULL);
+    ui_on(split_inner, UI_SPLIT_LAYOUT, split_layout, NULL);
+    ui_split_set_size(split_outer, 100);
+}
+
 // "Tabs" window (task 9.5a): a tab strip over three pages shown and hidden by
 // UI_CHANGED; the second tab is closable and modified, "Many" adds 12 tabs
 // to show the scroll arrows, "Close" in each tab removes it.
@@ -1340,6 +1380,7 @@ static const struct {
     {"markdown", markdown_window},
     {"hex", hex_window},
     {"code", code_window},
+    {"split", split_window},
     {"tabs", tabs_window},
 };
 #define NWINDOWS (sizeof windows / sizeof windows[0])

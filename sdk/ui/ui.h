@@ -243,6 +243,7 @@ enum {
     UI_CODE_VI_STATUS,  // code editor, vi mode: mode, command line or message changed (arg: const ui_code_vi_info *)
     UI_CODE_COMMAND,  // code editor, vi mode: a ':' command for the program (arg: const char *, without the ':')
     UI_TAB_CLOSE,     // tab strip: the user asked to close a tab (arg: int *, its index); the program removes it
+    UI_SPLIT_LAYOUT,  // split: the panes' sizes changed (arg NULL); lay out the panes' children
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
@@ -847,6 +848,27 @@ int ui_tabs_set_closable(ui_widget *t, int index, bool on);   // a x box; defaul
 // selected one); UI_TAB_CLOSE (arg int *: the tab's index) on a click on the x box or
 // a middle click on a closable tab: the program decides and calls ui_tabs_remove.
 // A bad index: -1 (NULL, 0) and EINVAL.
+
+// ---- Split (task 9.5b) ------------------------------------------------------------
+
+typedef enum { UI_SPLIT_LEFT_RIGHT, UI_SPLIT_TOP_BOTTOM } ui_split_dir;
+// Two panes (plain container widgets, ui_split_pane) and a 4-px bar between them that
+// the user drags. Each pane's children are placed by the program, from the pane's
+// top-left corner, on UI_SPLIT_LAYOUT. The panes start at half each.
+ui_widget *ui_split_new(ui_widget *parent, int x, int y, int w, int h, ui_split_dir dir);
+ui_widget *ui_split_pane(ui_widget *s, int pane);       // 0 left/top, 1 right/bottom
+// Which pane keeps its size when the split is resized (default 0); the other takes the rest.
+int ui_split_set_fixed(ui_widget *s, int pane);
+// The fixed pane's size in pixels (width or height), clamped to the minimums.
+int ui_split_set_size(ui_widget *s, int px);
+int ui_split_size(ui_widget *s);                        // after clamping; -1 on error
+int ui_split_set_min(ui_widget *s, int min0, int min1);   // default 16 and 16
+// Hide a pane: the other fills the split, no bar. Hiding both: EINVAL.
+int ui_split_show(ui_widget *s, int pane, bool on);
+// Events: UI_SPLIT_LAYOUT (arg NULL) when the panes' sizes changed for any reason (a drag,
+// the split moved or resized, set_size, set_min, show); not at creation. UI_CHANGED (arg
+// NULL) once when a user drag ends with a new size (to save it). A pane other than 0
+// or 1: -1 (NULL) and EINVAL.
 
 // ---- Message box and input box (task 9.2.12b) ----------------------------------
 

@@ -16,6 +16,7 @@
 // - ui_group.c, ui_image.c, ui_progress.c: group box, image, progress bar.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
 // - ui_tabs.c: the tab strip.
+// - ui_split.c: the split.
 // - ui_color.c: the color drop-down and the swatch.
 // - ui_tree_store.c: the tree view's nodes and visible rows (pure).
 // - ui_drag.c: drag and drop (the gesture and the target; the list box arms it).
@@ -443,6 +444,20 @@ int ui__draw_dots(ui_widget *w, int x1, int y1, int x2, int y2, int color);
 // ---- ui_tabs.c (task 9.5a) ----
 // A tab's width for a cell width, its text length in characters and its marks (pure).
 int ui__tabs_width(int cell_w, int text_cells, bool modified, bool closable);
+
+// ---- ui_split.c (task 9.5b) ----
+#define UI_SPLIT_BAR 4
+// Where the panes and the bar go along a split of `total` pixels (pure). fixed: the pane
+// that keeps `size`, clamped to its minimum and to what the other's minimum leaves; a
+// split too small for both minimums gives the other pane its minimum and the fixed pane
+// the rest, not below 0. A hidden pane has length 0 and the other fills the split.
+typedef struct {
+    int pos[2], len[2];   // each pane along the split
+    int bar;              // the bar's start, -1: none
+    int size;             // the fixed pane's clamped size
+} ui_split_geom;
+ui_split_geom ui__split_layout(int total, int fixed, int size, const int min[2],
+                               const bool shown[2]);
 
 // ---- ui_dropdown.c (task 9.2.8) ----
 // ui_list_* on a drop-down: its rows, NULL when w is something else.

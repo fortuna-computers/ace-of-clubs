@@ -94,7 +94,10 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;11.10b `play [-q] file...`: progress line, keys (pause, seek, next), `tone.wav`, `audio.t`. Plan `play-cmd.md`; needs 11.10a, 11.3c2. | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.10c1 GUI `player`: sleek dark window drawn in code (7-segment LCD, scrolling title, seek bar, transport, volume bar), folder playlist, Start menu, Files opens `.wav`. Plan `player-app.md`; needs 11.10a, 11.3c2 (11.3d for the volume bar). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.10c2 Player spectrum: 256-point integer FFT, 16 bars with peak caps. Plan `player-app.md`; after 11.10c1. | ✅ | S | Sonnet |
-| 11.11 MP3 player: needs 11.10 and a decoder library (minimp3 is a new dependency: Andre's OK first). |  |  |  |
+| 11.11 MP3 playback (`modules/apps/player.md`, DECISIONS "MP3 playback (11.11)"): minimp3 (Andre's OK 2026-12-14), `<mp3.h>`, `<audiofile.h>`; same GUI as 11.10 with MP3 added. Order: a → b → c. | ✅ | | |
+| &nbsp;&nbsp;&nbsp;11.11a Smoke: vendor minimp3 `sdk/mp3/`, `mp3smoke` measures µs/frame and stack on the board, `tone.mp3`; stop and report. Plan `mp3-smoke.md`. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.11b MP3 reader `<mp3.h>` (Xing length/TOC seek, tags skipped), host tests with ffmpeg-made fixtures, `doc/developer/mp3.md`. Plan `mp3-lib.md`; needs 11.11a, 11.10a. | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.11c `<audiofile.h>` (sniffs WAV/MP3); `play` and `player` switch to it, Files opens `.mp3`, `audio.t`. Plan `audiofile.md`; needs 11.11b, 11.10. | ✅ | M | Sonnet |
 
 ### 12. Project webpage
 

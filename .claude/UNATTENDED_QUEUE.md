@@ -63,7 +63,7 @@ tmux new -s queue .claude/skills/dev/queue.sh
 - In tmux, each session runs in its own window (`q<n>`) next to the driver's: `Ctrl-b n` / `Ctrl-b p`.
 - `.claude/queue-logs/driver.log`: one line per event (item start, commits, limit waits, stashes).
 - `.claude/QUEUE_REPORT.md`: one entry per finished item.
-- A push notification arrives when the queue ends.
+- A Slack message (#claude, via `scripts/notify-slack.sh`) arrives per finished or skipped item, and a push notification when the queue ends. The webhook URL lives in `.claude/slack-webhook` (gitignored); create it on a new machine.
 
 ## In the morning
 

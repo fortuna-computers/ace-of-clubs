@@ -5,3 +5,4 @@ kernel/managed_components/
 .claude/QUEUE_REPORT.md
 .claude/NEXT.txt
 .claude/queue-logs/
+.claude/slack-webhook

@@ -20,6 +20,7 @@ functions and events, in the [widget reference](ui-widgets.md).
 | [Image](ui-widgets.md#image) | `ui_image_new` | a picture from a card slot | none |
 | [Progress bar](ui-widgets.md#progress-bar) | `ui_progress_new` | how far a task has got | none |
 | [Terminal](ui-term.md) | `ui_term_new` | a terminal emulator | `UI_TERM_*` |
+| [Code editor](ui-code.md) | `ui_code_new` | source code: line numbers, undo, brackets, find | `UI_CHANGED`, `UI_CODE_CURSOR`, `UI_CODE_FIND`, `UI_CODE_REPLACE` |
 | [Message box](ui.md#message-and-input-boxes) | `ui_message_box` | a dialog with a text and buttons | `UI_DIALOG_DONE` |
 | [Input box](ui.md#message-and-input-boxes) | `ui_input_box` | a dialog asking for text | `UI_DIALOG_DONE` |
 | [Custom widget](ui.md#custom-widgets) | `ui_widget_new` | anything, drawn by your own proc | yours |
@@ -28,7 +29,7 @@ To see them all at work, run the demo program, `/sys/tests/uidemo` (also in the
 Start menu, under Demos, as "Widgets demo"); its source is
 `programs/tests/uidemo/`. It opens all its windows; `uidemo NAME...` opens only
 the named ones (`counters`, `buttons`, `choices`, `fields`, `scrollbars`,
-`lists`, `dropdowns`, `menus`, `group`, `areas`, `dialogs`, `tree`, `markdown`, `hex`).
+`lists`, `dropdowns`, `menus`, `group`, `areas`, `dialogs`, `tree`, `markdown`, `hex`, `code`).
 
 ## Screenshots
 

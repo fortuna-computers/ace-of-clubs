@@ -6,10 +6,15 @@ A widget of the widget library ([ui.md](ui.md)) for source code: the base of the
 
 Filled by 9.2.19a1 and each later task of the series (file -> one-line purpose).
 
-- `sdk/ui/ui_code.h`: public header; for now only `ui_code_pos {line, col}` (the widget API comes with a2).
+- `sdk/ui/ui_code.h`: public header: `ui_code_pos`, the widget API (a2); events `UI_CODE_CURSOR/FIND/REPLACE` are at the end of `ui.h`'s enum. User doc: `doc/developer/gui/ui-code.md`.
+- `sdk/ui/code/code_internal.h` (a2): the `code_view` state struct shared by the widget's files, the `code_snap`/`code__finish` pattern (snapshot before a change; after it: clamp, relayout, scroll to the cursor, brackets, invalidate what moved), bracket API.
+- `sdk/ui/code/ui_code.c` (a2): geometry (gutter, cells and tabs: `code__cell_of`/`code__col_at`), lazy widest-line measure and the scroll bars (`code__relayout`), the buffer's change hook (row invalidation), blink, painting (`paint_gutter` is the one place for 9.2.19d's fold boxes), the proc and the program API including find/replace.
+- `sdk/ui/code/code_view.c` (a2): what the user does: keys (moves, editing, Tab indent/outdent, undo, Ctrl+F/H, F3), typed characters, clipboard (`code__edit_cmd`, context menu), mouse (click, drag, double-click words, gutter lines). Every action ends in `user_done`, which emits `UI_CHANGED`/`UI_CODE_CURSOR`.
+- `sdk/ui/code/code_brackets.c` (a2): pure nesting-aware bracket match from a position, with the skip callback 9.2.19b fills for strings/comments.
+- `sdk/ui/test/test_ui_code.c` (a2): host tests of the widget on the fake backend.
 - `sdk/ui/code/code_buf.h`, `code_buf.c` (a1): the pure text buffer: lines, clamp and moves, `code_buf_replace` (one primitive for every edit, `splice()`), undo/redo history (steps of `{a, removed, inserted}` records, typing/delete run merging, groups, 256 KB cap, save point), plain-text find and replace-all, change hook. Private to the widget.
 - `sdk/ui/test/test_code_buf.c`: host tests of the buffer (links only `code_buf.c` + `ui_utf8.c`).
-- Build: `ACE_UI_CODE` in `sdk/ace.mk` and `sdk/ace-program.cmake` (no program uses it yet).
+- Build: `ACE_UI_CODE` in `sdk/ace.mk` and `sdk/ace-program.cmake`; `uitest` (`test_code`) and `uidemo` (window `code`) use it (`kernel/main/rom.cmake`); `test/examples/check.py` builds examples that include `ui_code.h` with it.
 
 ## Decisions
 

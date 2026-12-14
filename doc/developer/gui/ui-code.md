@@ -1,0 +1,192 @@
+# ui_code.h
+
+The code editor: a widget for source code, with a line-number gutter, no word
+wrap, tabs that line up, undo and redo, bracket matching, and find and replace.
+It is the base of the IDE and the text editor.
+
+It is compiled apart from the other widgets: build with `$(ACE_UI_CODE)` (make)
+or `${ACE_UI_CODE}` (CMake), which bring the widget library too.
+
+**Look.** The text is on the `FIELD` color (`FACE` when read-only) with a sunken
+bevel. The gutter on the left is on `FACE`, with the line numbers right-aligned
+in `TEXT_DISABLED` (the cursor's line in `TEXT`) and a thin line at its right;
+it is at least 3 digits wide and grows at line 1000, 10000... One code point is
+one cell of the widget's font (`ui_widget_set_font`, the built-in fonts only); a
+tab runs to the next stop of the tab width. The selection is `HIGHLIGHT`, the
+cursor a blinking bar. When the cursor is next to a bracket (`()[]{}`: the one
+after it first, else the one before), it and its partner (nesting counted, up to
+10,000 lines away) get a 1-pixel `HIGHLIGHT` box; an unmatched bracket gets none.
+The vertical scroll bar is always there, the horizontal one when the widest line
+doesn't fit; the view keeps the cursor in sight, 4 cells from the side edges.
+The cursor, selection and boxes show only while the widget has the focus.
+
+**Keys** (with the focus):
+
+| Key | Does |
+|---|---|
+| arrows, Ctrl+Left/Right | move by character, line or word; Up and Down keep the column (in cells) across short lines and tabs |
+| Home | to the first non-blank of the line; again: to column 1 |
+| End, Ctrl+Home, Ctrl+End | to the line's end, the text's start, the text's end |
+| PgUp, PgDn | a page up or down |
+| Shift + any move | extends the selection |
+| Ctrl+A | selects all |
+| Backspace, Delete | delete a character (Ctrl: a word); Backspace inside the leading spaces, with spaces for tabs, goes back to the previous tab stop |
+| Enter | a new line with the same leading blanks as the line it splits |
+| Tab | spaces to the next tab stop, or a tab character (`ui_code_set_tabs`); with a selection over several lines, indents those lines (an empty line stays empty) |
+| Shift+Tab | outdents the cursor's line or the selected lines (one tab, or up to the tab width of spaces) |
+| Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | undo; redo |
+| Ctrl+X, Ctrl+C, Ctrl+V (also Shift+Del, Ctrl+Ins, Shift+Ins) | cut, copy, paste |
+| Ctrl+F, Ctrl+H | `UI_CODE_FIND`, `UI_CODE_REPLACE`: the program shows its dialog |
+| F3, Shift+F3 | find the last needle again, forward or backward |
+| Ctrl+Enter | `UI_ACTIVATE` when the program listens; otherwise it goes on to the window |
+
+Ctrl+Tab and Ctrl+Shift+Tab are left to the window (focus). Read-only, the editing
+keys do nothing and Tab and Enter go on to the window.
+
+**Mouse.** A click puts the cursor at the nearest boundary, Shift+click extends
+the selection, a drag selects (past an edge the view scrolls a step per
+movement), a double-click selects a word (a drag after it extends by words), the
+wheel scrolls 3 lines. A click in the gutter selects the whole line, a drag there
+whole lines. The right button opens Cut, Copy, Paste and Select All (a
+`UI_CONTEXT` callback replaces it).
+
+**Undo** groups typing into words (a blank after a word, a cursor move or a switch
+between typing and deleting starts a new step); paste, cut, indenting and
+replace-all are a step each. The history keeps about 256 KB of text (the oldest
+steps go first). Undoing back to the point the program marked as saved
+(`ui_code_set_modified(w, false)`) makes the text unmodified again.
+
+## Functions
+
+```c fragment
+typedef struct { int line, col; } ui_code_pos;
+#define UI_CODE_NO_LINE_NUMBERS 0x01
+ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
+char *ui_code_text(ui_widget *w, size_t *len);
+size_t ui_code_replaced(ui_widget *w);
+int ui_code_line_count(ui_widget *w);
+const char *ui_code_line(ui_widget *w, int n, size_t *len);
+int ui_code_cursor(ui_widget *w, ui_code_pos *p);
+int ui_code_set_cursor(ui_widget *w, ui_code_pos p);
+int ui_code_select(ui_widget *w, ui_code_pos anchor, ui_code_pos cursor);
+int ui_code_selection(ui_widget *w, ui_code_pos *a, ui_code_pos *b);
+int ui_code_insert(ui_widget *w, const char *utf8);
+int ui_code_set_tabs(ui_widget *w, int width, bool spaces);
+int ui_code_set_readonly(ui_widget *w, bool on);
+bool ui_code_modified(ui_widget *w);
+int ui_code_set_modified(ui_widget *w, bool modified);
+int ui_code_undo(ui_widget *w);
+int ui_code_redo(ui_widget *w);
+bool ui_code_can_undo(ui_widget *w);
+bool ui_code_can_redo(ui_widget *w);
+#define UI_CODE_BACKWARD 0x01
+#define UI_CODE_ICASE    0x02
+#define UI_CODE_WORD     0x04
+int ui_code_find(ui_widget *w, const char *needle, unsigned flags);
+int ui_code_find_again(ui_widget *w, bool backward);
+int ui_code_replace(ui_widget *w, const char *repl);
+int ui_code_replace_all(ui_widget *w, const char *needle, const char *repl, unsigned flags);
+```
+
+A position (`ui_code_pos`) is a 0-based line and a column in bytes; positions
+out of range are clamped into the text (to the start of a UTF-8 sequence).
+
+- `ui_code_new` makes an editor at `x`, `y` in `parent`, `w` x `h` pixels (0: 80
+  x 25 cells of its font, plus the gutter, the scroll bar and the borders).
+  `UI_CODE_NO_LINE_NUMBERS` leaves out the gutter. `NULL` and `errno` on failure
+  (logged).
+- `ui_widget_set_text` loads a text: the cursor goes to the start, the view to
+  the top, the undo history is cleared and the text is unmodified. `\r` is
+  dropped (CRLF text is kept as LF). `ui_code_replaced` counts the bytes the
+  last load replaced with U+FFFD (invalid UTF-8). `ui_widget_text` gives `""`
+  for this widget: read the text with `ui_code_text`, which returns it joined
+  with `\n`, malloc'd and NUL-ended (the length in `*len` when not `NULL`), or
+  `NULL` with `ENOMEM`.
+- `ui_code_line_count` is the number of lines (at least 1). `ui_code_line` gives
+  line `n` without its `\n`, NUL-ended (its length in `*len`); it stays valid
+  until the next edit. -1/`NULL` with `EINVAL` for a line out of range.
+- `ui_code_cursor` gives the cursor. `ui_code_set_cursor` moves it (clearing the
+  selection); `ui_code_select` selects from `anchor` to `cursor` (the cursor at
+  `cursor`). Both scroll it into view. `ui_code_selection` gives the selection
+  ordered, `*a` before `*b` (equal: none).
+- `ui_code_insert` replaces the selection (or inserts at the cursor) with
+  `utf8`, as one undo step; `EINVAL` for invalid UTF-8. It works when the widget
+  is read-only too.
+- `ui_code_set_tabs` sets the tab width (1 to 16, else `EINVAL`; default 4) and
+  whether Tab inserts spaces (default) or a tab character.
+- `ui_code_set_readonly` stops the user's edits (the program's calls still edit).
+- `ui_code_modified` tells whether the text differs from the save point;
+  `ui_code_set_modified(w, false)` puts the save point here (after saving the
+  file), `true` marks the text modified with no save point.
+- `ui_code_undo` and `ui_code_redo` return 1 when they did something, 0 when
+  there was nothing to do; the text they changed comes back selected.
+  `ui_code_can_undo` and `ui_code_can_redo` tell beforehand (for menu items).
+- `ui_code_find` looks for `needle` (one line of plain text, not empty, else
+  `EINVAL`) from the start of the selection, wrapping around the text once:
+  `UI_CODE_BACKWARD` looks before it, `UI_CODE_ICASE` ignores the case of ASCII
+  letters, `UI_CODE_WORD` matches whole words only. 1: found and selected; 0:
+  not found. It remembers the needle and flags.
+- `ui_code_find_again` looks for the remembered needle from the end of the
+  selection (backward: before its start). 0 when there was no find yet.
+- `ui_code_replace`: when the selection is the last match found, it is replaced
+  with `repl` (one undo step); then the next match is found: 1 found and
+  selected, 0 not.
+- `ui_code_replace_all` replaces every match of `needle` (remembered as by
+  `ui_code_find`), as one undo step, and returns the count.
+
+Every function takes a widget made by `ui_code_new`; any other widget gives -1
+(`false`, `NULL`) with `EINVAL`. Errors are logged.
+
+## Events
+
+The program's own calls never emit.
+
+| Event | When (`arg`) |
+|---|---|
+| `UI_CHANGED` | the user edited the text (NULL) |
+| `UI_CODE_CURSOR` | the user moved the cursor or the selection, or an edit moved it (NULL) |
+| `UI_CODE_FIND` | Ctrl+F: show a find dialog, then call `ui_code_find` (NULL) |
+| `UI_CODE_REPLACE` | Ctrl+H: show a replace dialog, then call `ui_code_replace`... (NULL) |
+| `UI_ACTIVATE` | Ctrl+Enter (NULL) |
+
+## Example
+
+```c
+#include <stdio.h>
+#include <ui.h>
+#include <ui_code.h>
+
+static ui_widget *status;
+
+static void on_cursor(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_code_pos p;
+    ui_code_cursor(w, &p);
+    char text[48];
+    snprintf(text, sizeof text, "Ln %d, Col %d%s", p.line + 1, p.col + 1,
+             ui_code_modified(w) ? " *" : "");
+    ui_widget_set_text(status, text);
+}
+
+int main(void)
+{
+    if (ui_init() < 0)
+        return 1;
+    ui_window *win = ui_window_new("Code", 400, 250, 0);
+    ui_widget *code = ui_code_new(win, 10, 10, 380, 200, 0);
+    status = ui_label_new(win, 10, 220, 380, 0, "Ln 1, Col 1");
+    if (win == NULL || code == NULL || status == NULL)
+        return 1;
+    ui_widget_set_text(code, "function hello()\n\tprint(\"hi\")\nend\n");
+    ui_code_set_tabs(code, 4, false);
+    ui_on(code, UI_CODE_CURSOR, on_cursor, NULL);
+    ui_on(code, UI_CHANGED, on_cursor, NULL);
+    ui_widget_focus(code);
+    int r = ui_run();
+    ui_exit();
+    return r < 0;
+}
+```

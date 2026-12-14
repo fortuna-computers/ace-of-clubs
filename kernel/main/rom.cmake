@@ -58,8 +58,11 @@ set(program_sources_wmtest ${ACE_WM_CLIENT})
 set(program_sources_wmdemo ${ACE_WM_CLIENT})
 set(program_sources_screenshot ${ACE_WM_CLIENT})
 # Programs with widgets link the widget library (which brings the WM's).
-set(program_sources_uitest ${ACE_UI_MD})
-set(program_sources_uidemo ${ACE_UI_MD})
+# uitest and uidemo show the Markdown view and the code editor: both bring
+# the widget library, so drop the second copy.
+set(program_sources_uitest ${ACE_UI_MD} ${ACE_UI_CODE})
+list(REMOVE_DUPLICATES program_sources_uitest)
+set(program_sources_uidemo ${program_sources_uitest})
 set(program_sources_wificonf ${ACE_UI})
 set(program_sources_settings ${ACE_UI})
 set(program_sources_calc ${ACE_UI})

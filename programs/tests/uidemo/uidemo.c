@@ -48,8 +48,10 @@
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <ui.h>
+#include <ui_code.h>
 #include <ui_md.h>
 #include <wm_client.h>
 
@@ -1039,6 +1041,97 @@ static void markdown_window(void)
     ui_on(win, UI_RESIZED, md_resized, NULL);
 }
 
+// 9.2.19a2: the code editor on a few hundred lines of Lua. The label under it
+// shows the cursor and "modified"; Ctrl+F asks for a word and finds it (F3
+// and Shift+F3 find it again).
+static ui_widget *code_view, *code_label;
+
+static char *code_sample(void)
+{
+    static const char head[] =
+        "-- A sample Lua file for the code editor: brackets (), [], {} match,\n"
+        "-- tabs and spaces line up, and this comment line is long enough to need the horizontal scrollbar of the editor.\n"
+        "local M = {}\n\n";
+    static const char fn[] =
+        "-- Function %d\n"
+        "function M.f%d(list, n)\n"
+        "\tlocal total = 0\n"
+        "\tfor i = 1, #list do\n"
+        "\t\tif list[i] > n then\n"
+        "\t\t\ttotal = total + list[i] * %d\n"
+        "\t\tend\n"
+        "\tend\n"
+        "\treturn { sum = total, name = \"f%d\" }\n"
+        "end\n\n";
+    size_t size = sizeof head + 32 * (sizeof fn + 32) + 16;
+    char *s = malloc(size);
+    if (s == NULL)
+        return NULL;
+    size_t len = (size_t)snprintf(s, size, "%s", head);
+    for (int i = 1; i <= 32; i++)
+        len += (size_t)snprintf(s + len, size - len, fn, i, i, i, i);
+    snprintf(s + len, size - len, "return M\n");
+    return s;
+}
+
+static void code_status(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_code_pos p = { 0, 0 };
+    ui_code_cursor(w, &p);
+    char text[64];
+    snprintf(text, sizeof text, "Ln %d, Col %d%s", p.line + 1, p.col + 1,
+             ui_code_modified(w) ? "  modified" : "");
+    ui_widget_set_text(code_label, text);
+}
+
+static void code_find(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    char buf[64];
+    if (ui_input_box_run(ui_widget_window(w), "Find", "Find:", "total", 0, buf, sizeof buf)
+            != UI_ID_OK || buf[0] == '\0')
+        return;
+    if (ui_code_find(w, buf, 0) == 1)
+        code_status(w, 0, NULL, NULL);
+    else
+        ui_widget_set_text(code_label, "Not found");
+}
+
+static void code_resized(ui_widget *win, int event, void *arg, void *user)
+{
+    (void)win;
+    (void)event;
+    (void)user;
+    const ui_size *s = arg;
+    ui_widget_move(code_view, 10, 10, s->w - 20, s->h - 42);
+    ui_widget_move(code_label, 10, s->h - 26, s->w - 20, ui_font_height(code_label));
+}
+
+static void code_window(void)
+{
+    ui_window *win = ui_window_new("Code editor", 460, 330, UI_RESIZABLE);
+    if (win == NULL)
+        return;
+    code_label = ui_label_new(win, 10, 304, 440, 0, "Ln 1, Col 1");
+    code_view = ui_code_new(win, 10, 10, 440, 288, 0);
+    char *text = code_sample();
+    if (code_view == NULL || code_label == NULL || text == NULL) {
+        free(text);
+        return;
+    }
+    ui_widget_set_text(code_view, text);
+    free(text);
+    ui_on(code_view, UI_CODE_CURSOR, code_status, NULL);
+    ui_on(code_view, UI_CHANGED, code_status, NULL);
+    ui_on(code_view, UI_CODE_FIND, code_find, NULL);
+    ui_on(win, UI_RESIZED, code_resized, NULL);
+}
+
 // The demo's windows, in the order they open. `uidemo NAME...` opens only
 // the named ones (one at a time, for a screenshot of a single window).
 static const struct {
@@ -1059,6 +1152,7 @@ static const struct {
     {"tree", tree_window},
     {"markdown", markdown_window},
     {"hex", hex_window},
+    {"code", code_window},
 };
 #define NWINDOWS (sizeof windows / sizeof windows[0])
 

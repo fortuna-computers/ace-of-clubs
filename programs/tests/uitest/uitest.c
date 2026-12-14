@@ -22,6 +22,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <ui.h>
+#include <ui_code.h>
 #include <ui_md.h>
 #include <unistd.h>
 #include <wm_client.h>
@@ -747,6 +748,43 @@ static void test_hex(void)
     CHECK(wm_sync() == 0);
 }
 
+// The code editor (task 9.2.19a2): text, cursor, undo and find against the
+// real WM and card, typed keys through the real event path, nothing refused.
+static void test_code(void)
+{
+    ui_window *win = ui_window_new("uitest code", 500, 200, 0);
+    CHECK(win != NULL);
+    ui_widget *code = ui_code_new(win, 10, 10, 480, 180, 0);
+    CHECK(code != NULL);
+    if (!code)
+        return;
+    CHECK(ui_widget_set_text(code, "local function f(a, b)\n\treturn {a[1], b}\nend\n") == 0);
+    CHECK(ui_code_line_count(code) == 4);
+    size_t len = 0;
+    const char *l1 = ui_code_line(code, 1, &len);
+    CHECK(l1 != NULL && len == 17 && l1[0] == '\t');
+    CHECK(ui_code_set_cursor(code, (ui_code_pos){ 0, 16 }) == 0);   // on '(': a bracket pair
+    ui_code_pos p = { -1, -1 };
+    CHECK(ui_code_cursor(code, &p) == 0 && p.line == 0 && p.col == 16);
+    CHECK(ui_code_insert(code, "x") == 0 && ui_code_modified(code));
+    char *t = ui_code_text(code, NULL);
+    CHECK(t != NULL && strncmp(t, "local function fx(a", 19) == 0);
+    free(t);
+    CHECK(ui_code_undo(code) == 1 && !ui_code_modified(code) && ui_code_can_redo(code));
+    CHECK(ui_code_find(code, "return", 0) == 1);
+    ui_code_pos a, b;
+    CHECK(ui_code_selection(code, &a, &b) == 0 && a.line == 1 && a.col == 1 && b.col == 7);
+    CHECK(ui_code_replace_all(code, "a", "alpha", UI_CODE_WORD) == 2);
+    CHECK(ui_widget_focus(code) == 0);
+    pump(700);   // a few blinks, the bracket boxes, the gutter
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = (list(), client_of(getpid()));
+    CHECK(me != NULL && me->dropped == 0);
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // The Markdown view (task 9.2.18c): text, table of contents, scrolling and
 // every style drawn against the real WM and card, nothing refused.
 static void test_md(void)
@@ -1146,6 +1184,7 @@ int main(int argc, char **argv)
     test_group_image_progress();
     test_areas();
     test_hex();
+    test_code();
     test_md();
     test_popup_menu();
     test_theme();

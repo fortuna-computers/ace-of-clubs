@@ -21,6 +21,7 @@ There are two libraries, one on top of the other:
 | window manager client | [`<wm_client.h>`](wm-client.md) | windows, drawing with the card's commands, events, menus, the clipboard |
 | widget library | [`<ui.h>`](ui.md) | windows made of widgets (buttons, fields, lists...), callbacks, dialogs |
 | terminal widget | [`<ui_term.h>`](ui-term.md) | a terminal emulator in a widget |
+| code editor | [`<ui_code.h>`](ui-code.md) | source code editing in a widget |
 
 The widget library is the usual choice; use `wm_client.h` alone for programs
 that draw everything themselves (a game, a drawing area), and `<ui.h>`'s custom

@@ -237,6 +237,9 @@ enum {
     UI_DROP,          // target: released over it with an effect other than NONE (arg: ui_drag *)
     UI_DRAG_END,      // source: the drag is over, dropped or not (arg: ui_drag *)
     UI_HEX_CURSOR,    // hex view: the user moved the cursor or selection, or switched pane (arg NULL)
+    UI_CODE_CURSOR,   // code editor (ui_code.h): the user moved the cursor or selection (arg NULL)
+    UI_CODE_FIND,     // code editor: Ctrl+F, show a find dialog (arg NULL)
+    UI_CODE_REPLACE,  // code editor: Ctrl+H, show a replace dialog (arg NULL)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);

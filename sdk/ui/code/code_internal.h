@@ -1,0 +1,103 @@
+// code_internal.h: what the code editor widget's files (ui_code.c, the
+// state, API and drawing; code_view.c, keys and mouse; code_brackets.c,
+// bracket matching) share. Private to the widget.
+#ifndef CODE_INTERNAL_H
+#define CODE_INTERNAL_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "code_buf.h"
+#include "ui_code.h"
+#include "ui_internal.h"
+
+#define CODE_BORDER 2   // the sunken bevel
+#define CODE_PAD 3      // between the widget's edge and the gutter or text
+
+typedef struct {
+    code_buf *buf;
+    ui_code_pos cur, anchor;    // the cursor and the selection's other end (== cur: none)
+    int goal;                   // the cell Up/Down keep; -1: none
+    int top, left;              // first visible line, first visible cell
+    int tab_w;                  // 1..16
+    bool spaces;                // Tab inserts spaces
+    bool readonly, numbers;
+    bool vshown, hshown;        // the vertical one is always shown once laid out
+    int widest;                 // cells of the widest line (valid unless widest_dirty)
+    bool widest_dirty;
+    int digits;                 // the gutter's digit count at the last layout
+    int timer;                  // blink timer id; 0: none
+    bool blink_on;
+    bool dragging, by_word, by_line;
+    ui_code_pos word_from, word_to;   // the double-clicked word
+    int line_from;              // the gutter-clicked line
+    bool own_menu;              // the built-in clipboard menu is open
+    size_t replaced;            // U+FFFD made by the last load
+    char *needle;               // the last find; NULL: none
+    unsigned find_flags;
+    bool have_match;            // [match_a, match_b) is the last match, unchanged since
+    ui_code_pos match_a, match_b;
+    bool brackets_ok;           // bracket pair below is valid for the cursor
+    bool brackets_found;
+    ui_code_pos br_a, br_b;
+    ui_widget *vbar, *hbar;
+    int vbar_set[2], hbar_set[2];   // the range and page last given to each bar
+} code_view;
+
+// ---- ui_code.c, for code_view.c ----
+int code__proc(ui_widget *w, int msg, void *arg);
+int code__cell_w(ui_widget *w);
+int code__text_x(ui_widget *w, const code_view *v);   // where cell `left` starts
+int code__vis_rows(ui_widget *w, const code_view *v);
+int code__vis_cells(ui_widget *w, const code_view *v);
+int code__text_right(ui_widget *w, const code_view *v);
+int code__text_bottom(ui_widget *w, const code_view *v);
+int code__gutter_w(ui_widget *w, const code_view *v);
+// Cell of byte col in line n (tabs to the next stop), and back: the byte
+// at cell c (round: the nearest boundary, else the code point the cell is in).
+int code__cell_of(const code_view *v, int n, int col);
+int code__col_at(const code_view *v, int n, int cell, bool round);
+// A state change: snap before, finish after (clamps, lays out, scrolls to the
+// cursor, finds the brackets, invalidates what moved). finish: true when the
+// cursor or the selection moved.
+typedef struct {
+    ui_code_pos cur, anchor;
+    bool br;
+    ui_code_pos br_a, br_b;
+} code_snap;
+void code__snap(const code_view *v, code_snap *s);
+bool code__finish(ui_widget *w, code_view *v, const code_snap *s);
+int code__undo(ui_widget *w, code_view *v, bool redo);   // 1 done, 0 nothing
+// The last needle again (see ui_code_find_again); `again` false: a match at
+// the selection's start counts.
+int code__find(ui_widget *w, code_view *v, bool again, bool backward);
+void code__relayout(ui_widget *w, code_view *v);
+void code__show_cursor(ui_widget *w, code_view *v);
+void code__set_top(ui_widget *w, code_view *v, int t);
+void code__blink_restart(ui_widget *w, code_view *v);
+void code__out_of_memory(void);
+// Replace [a, b) with s, cursor after it, selection cleared. 0, or -1 (logged).
+int code__replace(code_view *v, ui_code_pos a, ui_code_pos b, const char *s, int kind);
+// Selection ordered; false when empty.
+bool code__sel(const code_view *v, ui_code_pos *a, ui_code_pos *b);
+
+// ---- code_view.c ----
+bool code__key_down(ui_widget *w, code_view *v, const ui_key *k);
+bool code__char(ui_widget *w, code_view *v, const ui_key *k);
+int code__edit_cmd(ui_widget *w, code_view *v, ui_edit_cmd cmd);   // UI_MSG_EDIT's result
+void code__mouse_down(ui_widget *w, code_view *v, const ui_mouse *m);
+void code__mouse_move(ui_widget *w, code_view *v, const ui_mouse *m);
+int code__context(ui_widget *w, code_view *v, const ui_context *c);
+
+// ---- code_brackets.c (pure) ----
+#define CODE_BRACKET_LINES 10000   // the farthest a partner is looked for
+// skip(u, p): true when the byte at p is inside a string or comment (9.2.19b
+// fills it in; NULL: nothing is skipped).
+typedef bool (*code_skip_fn)(void *u, ui_code_pos p);
+// The bracket after p (or, when none, before it) and its partner, nesting
+// aware. 1 with *open and *close (the opening one first), 0 when there is no
+// bracket at p or it has no partner within CODE_BRACKET_LINES lines.
+int code_bracket_match(const code_buf *b, ui_code_pos p, code_skip_fn skip, void *u,
+                       ui_code_pos *open, ui_code_pos *close);
+
+#endif

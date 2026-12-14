@@ -1,13 +1,67 @@
-// ui_code.h: the code editor widget (9.2.19). The widget itself comes with
-// 9.2.19a2; for now this header holds only the position type that the
-// private text buffer (code/code_buf.h) and the widget share.
+// ui_code.h: the code editor widget (9.2.19): source code with a line-number
+// gutter, no wrap, tabs to stops, undo, bracket matching, find and replace.
+// Programs opt in with ACE_UI_CODE (sdk/ace.mk, sdk/ace-program.cmake).
+//
+// ui_widget_set_text loads the text (cursor at 1:1, view at the top, undo
+// cleared, unmodified); read it back with ui_code_text (ui_widget_text gives
+// ""). Events: UI_CHANGED after each edit by the user, UI_CODE_CURSOR after
+// the user moved the cursor or selection (and after an edit), UI_CODE_FIND
+// and UI_CODE_REPLACE on Ctrl+F and Ctrl+H (the program shows its dialog and
+// calls ui_code_find...), UI_ACTIVATE on Ctrl+Enter. Calls by the program
+// emit no events. Every function takes a code editor first (EINVAL for
+// another widget); errors are logged as for the rest of the library.
 #ifndef UI_CODE_H
 #define UI_CODE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "ui.h"
 
 // A place in the text: 0-based line, and column in bytes (always at the start
 // of a UTF-8 sequence once clamped by the buffer).
 typedef struct {
     int line, col;
 } ui_code_pos;
+
+#define UI_CODE_NO_LINE_NUMBERS 0x01
+
+// w or h 0: 80 x 25 cells of the widget's font, with the gutter and bars.
+ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
+// The whole text, '\n'-joined, malloc'd and NUL-ended; NULL and errno.
+char *ui_code_text(ui_widget *w, size_t *len);
+size_t ui_code_replaced(ui_widget *w);           // U+FFFD made by the last load
+int ui_code_line_count(ui_widget *w);            // always >= 1
+// Line n (0-based) without its '\n', NUL-ended; valid until the next edit.
+const char *ui_code_line(ui_widget *w, int n, size_t *len);
+int ui_code_cursor(ui_widget *w, ui_code_pos *p);
+int ui_code_set_cursor(ui_widget *w, ui_code_pos p);   // clamps, clears the selection, scrolls
+int ui_code_select(ui_widget *w, ui_code_pos anchor, ui_code_pos cursor);   // scrolls to the cursor
+int ui_code_selection(ui_widget *w, ui_code_pos *a, ui_code_pos *b);   // ordered; a == b: none
+int ui_code_insert(ui_widget *w, const char *utf8);    // replaces the selection; one undo step
+int ui_code_set_tabs(ui_widget *w, int width, bool spaces);   // width 1-16; default 4, spaces
+int ui_code_set_readonly(ui_widget *w, bool on);       // the user can't edit (the program can)
+bool ui_code_modified(ui_widget *w);
+int ui_code_set_modified(ui_widget *w, bool modified);   // false: the save point is here
+int ui_code_undo(ui_widget *w);                        // 1 done, 0 nothing to undo
+int ui_code_redo(ui_widget *w);
+bool ui_code_can_undo(ui_widget *w);
+bool ui_code_can_redo(ui_widget *w);
+
+// Find: plain text, one line, wraps around the text once.
+#define UI_CODE_BACKWARD 0x01
+#define UI_CODE_ICASE    0x02   // ASCII letters only
+#define UI_CODE_WORD     0x04   // whole words
+// From the selection's start (backward: before it); 1 found and selected,
+// 0 not found. Remembers the needle and flags for the calls below.
+int ui_code_find(ui_widget *w, const char *needle, unsigned flags);
+// The last needle again, from the selection's end (backward: its start);
+// 0 when not found or no find yet. F3 and Shift+F3 call it.
+int ui_code_find_again(ui_widget *w, bool backward);
+// When the selection is the last match, replace it (one undo step); then
+// find the next match: 1 found and selected, 0 not.
+int ui_code_replace(ui_widget *w, const char *repl);
+// Every match, as one undo step; the count.
+int ui_code_replace_all(ui_widget *w, const char *needle, const char *repl, unsigned flags);
 
 #endif

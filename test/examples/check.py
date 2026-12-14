@@ -93,6 +93,9 @@ def check_c(code, build, n):
     if re.search(r'#\s*include\s*[<"]ui_term\.h[>"]', code):
         libs = "$(ACE_UI_TERM)"
         extra = "CFLAGS += -w\n"
+    elif re.search(r'#\s*include\s*[<"]ui_code\.h[>"]', code):
+        libs = "$(ACE_UI_CODE)"
+        extra = ""
     elif re.search(r'#\s*include\s*[<"]ui\.h[>"]', code):
         libs = "$(ACE_UI)"
         extra = ""

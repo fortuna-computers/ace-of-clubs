@@ -73,9 +73,12 @@ set(program_sources_files ${ACE_UI})
 set(program_sources_mdview ${ACE_UI_MD})
 set(program_sources_help ${ACE_UI_MD})
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
-# second copy). 9.5e4 adds the terminal: combine it the same way.
-set(program_sources_ide ${ACE_UI_CODE} ${ACE_UI_MD})
+# second copy), and the terminal widget for the output pane.
+set(program_sources_ide ${ACE_UI_CODE} ${ACE_UI_MD} ${ACE_UI_TERM})
 list(REMOVE_DUPLICATES program_sources_ide)
+# libvterm (upstream unchanged) warns under -Wall -Wextra, so -w like term. The IDE's own
+# sources are checked with -Wall -Wextra by hand (see the 9.5e4 commit).
+set(program_cflags_ide -w)
 # pixed reads and writes .fvb.gz: zlib (upstream unchanged, so -w like gzip).
 set(program_sources_pixed ${ACE_UI} ${ACE_ZLIB})
 set(program_cflags_pixed -w)

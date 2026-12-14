@@ -287,11 +287,22 @@ static void test_proj_helpers(void)
     CHECK(ide_md_link_path("/sd/p/a.md", "deep/deeper/deepest/file.md", p, 20) == -1);
 }
 
+static void test_split_args(void)
+{
+    char a[] = "  one two\t three  ", b[] = "", c[] = "x y z";
+    char *w[8];
+    CHECK(ide_split_args(a, w, 2) == 3);
+    STREQ(w[0], "one"); STREQ(w[1], "two");
+    CHECK(ide_split_args(b, w, 2) == 0);
+    CHECK(ide_split_args(c, w, 8) == 3);
+    STREQ(w[2], "z");
+}
+
 int main(void)
 {
     test_project(); test_recent(); test_kind(); test_errscan();
     test_tree_sort(); test_tab_name(); test_text_fix();
-    test_proj_helpers();
+    test_proj_helpers(); test_split_args();
     printf("test_ide: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

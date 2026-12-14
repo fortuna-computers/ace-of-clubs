@@ -10,7 +10,7 @@ ide [folder]
 A project is a folder. With a folder, the IDE opens it and the title is
 "name - IDE"; without one it opens the project named by `[ide] reopen = 1`
 (the newest recent one, if it still exists) or shows the start pane. It is
-also in the Start menu ("IDE"). Running programs and settings come later.
+also in the Start menu ("IDE"). Settings come later.
 
 ```
 ide /sd/games/snake
@@ -100,15 +100,44 @@ Cancel stops the close.
 
 The status bar shows `Ln 12, Col 5 | Lua | Modified` (a Markdown viewer: `Markdown (viewer)`).
 
+## Running
+
+**Play** (F5, or the toolbar button) runs the project with Lua (`/sys/sh/lua`,
+or the program named by `[ide] lua`) in the project folder: the `main` file of
+`.project` (default `main.lua`) followed by the project's arguments, split on
+blanks. When `main` doesn't exist, the file of the current tab runs if it is a
+Lua file; otherwise a box says "Nothing to run".
+
+The program's output appears in the **output pane** under the tabs, which
+shows on the first Play (View > Output, Ctrl+J, shows or hides it). It is a
+terminal: colors work, `io.read` reads what you type in the pane, Ctrl-C
+interrupts. Standard output and standard error are merged. Drag the bar above
+the pane to change its height; `[ide] output_height` (default 120, at least 48)
+keeps it.
+
+Before each run, Play saves every modified tab (`[ide] save_before_run`,
+default 1) and clears the pane (`[ide] clear_output`, default 1; else a blank
+line is left). The pane starts with `▶ main.lua` and ends with `[exited N]` (N
+is the exit status), or `[stopped]` after Stop.
+
+**Stop** (Shift+F5) hangs the terminal up; a program still alive 2 seconds
+later is killed. Play while a program runs asks "Restart it?". Closing the
+project or the IDE stops the program without asking.
+
+When a run ends with a nonzero status and its output holds a Lua error
+location (`main.lua:3:`), the status bar adds `Error: main.lua:3` and **Go to
+Error** (F4) opens that file at that line (a path outside the project opens
+too).
+
 ## Menus and keys
 
 | Menu | Items |
 |---|---|
 | File | New File (Ctrl+N), Save (Ctrl+S), Save All (Ctrl+Shift+S), Close Tab (Ctrl+W), Exit |
 | Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Toggle Comment (Ctrl+/) |
-| View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.) |
+| View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
 | Project | New Project, Open Project, Recent, Close Project, Properties |
-| Run | greyed for now |
+| Run | Play (F5), Stop (Shift+F5), Go to Error (F4) |
 | Help | About |
 
 - **Alt+,** and **Alt+.** go to the previous and next tab, wrapping around.
@@ -117,7 +146,6 @@ The status bar shows `Ln 12, Col 5 | Lua | Modified` (a Markdown viewer: `Markdo
   last search, also in another tab.
 - **Toggle Comment** adds or removes the language's line comment (`--` for
   Lua, `//` for C) on the selected lines.
-- The toolbar has **New File** and **Save**; **Play** and **Stop** are greyed
-  for now.
+- The toolbar has **New File**, **Save**, **Play** and **Stop**.
 
 The window's size is kept in `[ide] width` and `height` of `system.conf`.

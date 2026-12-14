@@ -37,4 +37,8 @@ int ide_rel_path(const char *root, const char *path, char *out, size_t size);
 // .md / .markdown file (empty, a "scheme:" link, another extension) or doesn't fit.
 int ide_md_link_path(const char *from, const char *link, char *out, size_t size);
 
+// Split s in place on blanks (spaces and tabs) into words: out[i] points into s for the first
+// max words. Returns the number of words (more than max: the extra ones were not stored).
+size_t ide_split_args(char *s, char **out, size_t max);
+
 #endif

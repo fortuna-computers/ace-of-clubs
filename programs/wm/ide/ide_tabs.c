@@ -207,7 +207,7 @@ static void on_hex(ui_widget *w, int event, void *arg, void *user)
 // text is the file's UTF-8 (for the editor and the viewer), raw its bytes (the hex view).
 static ui_widget *make_page(ide_file *f, const char *text, const char *raw, size_t len)
 {
-    ui_widget *parent = ui_split_pane(app.split, 1);
+    ui_widget *parent = app.content;
     ui_widget *page = NULL;
     switch (f->view) {
     case IDE_VIEW_EDITOR:

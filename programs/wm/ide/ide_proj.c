@@ -203,6 +203,7 @@ bool ide_proj_close(void)
 {
     if (!app.open)
         return true;
+    ide_run_stop_now();
     if (!ide_tab_close_all())
         return false;
     snapshot();
@@ -423,7 +424,7 @@ void ide_proj_init(void)
 {
     ide_project_init(&app.proj);
     ide_recent_load(&app.recent, &cfg_ops);
-    ui_widget *pane = ui_split_pane(app.split, 1);
+    ui_widget *pane = app.content;
     app.start_label = ui_label_new(pane, 8, 8, 200, 16, "");
     app.start_list = ui_list_new(pane, 8, 28, 200, 100, 0);
     app.start_new = ui_button_new(pane, 8, 140, 140, 24, "New Project...");

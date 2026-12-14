@@ -26,6 +26,7 @@ typedef struct {
 typedef struct {
     ui_window *win;
     ui_widget *split, *tree, *tabs, *status;
+    ui_widget *rsplit, *content, *out;   // the right pane's split: content (tabs, start pane) over the output term
     ui_widget *b_new, *b_save, *b_play, *b_stop;
     bool open;                 // a project is open (else the start pane shows)
     char root[IDE_PATH_MAX];   // the project folder, absolute, no trailing '/'
@@ -45,6 +46,19 @@ void ide_error(const char *what, const char *path, int err);   // "Can't <what> 
 void ide_refresh(void);                 // status bar and menu after a change
 void ide_find_open(bool replace);       // the find or replace dialog on the current editor
 void ide_menu_changed(void);            // rebuild the menu on the next ide_refresh
+int ide_config_size(const char *key, int dflt, int min, int max);   // [ide] key as a size; dflt when missing or bad
+
+// ide_run.c (Play, Stop, the output pane)
+void ide_run_init(void);                // the output terminal in the right split's pane 1; hidden
+void ide_run_layout(int w, int h);      // the output pane's size
+void ide_run_play(void);                // Run > Play (asks to restart when running)
+void ide_run_stop(void);                // Run > Stop (the end is reported later, by the loop)
+void ide_run_stop_now(void);            // stop and wait (closing the project or the IDE)
+bool ide_run_running(void);
+const char *ide_run_error(void);        // "Error: main.lua:3" after a failed run, else NULL
+void ide_run_goto_error(void);          // open the file at the error's line
+void ide_run_toggle_output(void);       // View > Output
+void ide_run_output_changed(void);      // the user dragged the bar: save the height
 
 // ide_tree.c
 int ide_tree_init(void);                // the tree's callbacks; -1 on failure (logged)

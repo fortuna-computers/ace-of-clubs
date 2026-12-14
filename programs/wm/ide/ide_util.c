@@ -169,3 +169,22 @@ int ide_md_link_path(const char *from, const char *link, char *out, size_t size)
         return -1;
     return 0;
 }
+
+size_t ide_split_args(char *s, char **out, size_t max)
+{
+    size_t n = 0;
+    while (*s != '\0') {
+        while (*s == ' ' || *s == '\t')
+            s++;
+        if (*s == '\0')
+            break;
+        if (n < max)
+            out[n] = s;
+        n++;
+        while (*s != '\0' && *s != ' ' && *s != '\t')
+            s++;
+        if (*s != '\0')
+            *s++ = '\0';
+    }
+    return n;
+}

@@ -57,6 +57,16 @@ $ config | grep recent1
 ~ .*recent1.*idetest
 $ rm idetest/.project
 
+# --- a bad [ide] value: the IDE still starts, and the warning on stderr names the key
+$ config set ide.tab_width 99
+$ lua -e 'P=require("posix") f=P.open("ide4.log","w") w=P.spawn({"/sys/wm/ide","idetest"},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "idetest - IDE"
+...
+$ cat ide4.log
+~ ide: \[ide\] tab_width = 99: .*
+$ config unset ide.tab_width
+
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
 true

@@ -10,7 +10,7 @@ ide [folder]
 A project is a folder. With a folder, the IDE opens it and the title is
 "name - IDE"; without one it opens the project named by `[ide] reopen = 1`
 (the newest recent one, if it still exists) or shows the start pane. It is
-also in the Start menu ("IDE"). Settings come later.
+also in the Start menu ("IDE"). Edit > Settings changes how it looks and behaves (see Settings below).
 
 ```
 ide /sd/games/snake
@@ -134,7 +134,7 @@ too).
 | Menu | Items |
 |---|---|
 | File | New File (Ctrl+N), Save (Ctrl+S), Save All (Ctrl+Shift+S), Close Tab (Ctrl+W), Exit |
-| Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Toggle Comment (Ctrl+/) |
+| Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Toggle Comment (Ctrl+/), Settings |
 | View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
 | Project | New Project, Open Project, Recent, Close Project, Properties |
 | Run | Play (F5), Stop (Shift+F5), Go to Error (F4) |
@@ -147,5 +147,41 @@ too).
 - **Toggle Comment** adds or removes the language's line comment (`--` for
   Lua, `//` for C) on the selected lines.
 - The toolbar has **New File**, **Save**, **Play** and **Stop**.
+
+## Settings
+
+Edit > Settings... opens a dialog with five pages. **OK** checks the values,
+writes the ones that changed to the `[ide]` section of `system.conf` and applies
+them to the open editors and the window at once (a bad value, such as a tab width
+of 99 or an interpreter that is not a file, shows a box and the dialog stays; with
+no SD card the write fails and nothing changes). **Cancel** drops everything.
+**Restore Defaults** resets the widgets of the page showing. A bad value in
+`system.conf` is reported on stderr, naming the key, and the default is used.
+
+| Page | Setting | Key (default) |
+|---|---|---|
+| Editor | Font (Change...: the font dialog) | `font` (0, built-in fonts 0-4) |
+| | Tab width | `tab_width` (4, 1-16) |
+| | Insert spaces for Tab | `tab_spaces` (yes) |
+| | Vi mode (the status bar shows the mode) | `vi` (no) |
+| | Auto-indent | `auto_indent` (yes) |
+| | Line numbers | `line_numbers` (yes) |
+| | Highlight matching brackets | `brackets` (yes) |
+| | Code folding | `folding` (yes) |
+| Colors | A color for each syntax class (none: the default) | `color_normal`, `color_keyword`, `color_builtin`, `color_string`, `color_number`, `color_comment`, `color_operator`, `color_heading`, `color_emphasis`, `color_code`, `color_link` (0-15; unset) |
+| Layout | Tree on the left or right (from the next start) | `tree_side` (left) |
+| | Toolbar, Status bar | `toolbar`, `statusbar` (yes) |
+| | Output height in pixels | `output_height` (120, 48-1024) |
+| Run | Save all files before Play | `save_before_run` (yes) |
+| | Clear the output at each run | `clear_output` (yes) |
+| | Lua interpreter | `lua` (`/sys/sh/lua`) |
+| Files | Markdown files open in: Ask each time, The editor, The viewer | `md_open` (`ask`, `editor`, `viewer`) |
+| | Reopen the last project at start | `reopen` (no) |
+
+Yes/no keys also read `1`, `0`, `on`, `off`, `true` and `false`. Keys with no
+page: `tree_width` (160, 80-1024; saved when you drag the bar between the tree
+and the tabs), `width` and `height` (the window's size, saved on exit) and
+`recent1` to `recent8` (the Recent list). The background color of the editor
+and a live preview of the colors are not there yet.
 
 The window's size is kept in `[ide] width` and `height` of `system.conf`.

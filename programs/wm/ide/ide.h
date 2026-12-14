@@ -7,6 +7,7 @@
 
 #include "ui.h"
 #include "ui_code.h"
+#include "ide_conf.h"
 #include "ide_kind.h"
 #include "ide_project.h"   // IDE_PATH_MAX
 #include "ide_recent.h"
@@ -32,6 +33,7 @@ typedef struct {
     char root[IDE_PATH_MAX];   // the project folder, absolute, no trailing '/'
     char name[64];             // its last component (the tree's root node, the title)
     ide_project proj;          // its .project (main, args, extra lines kept for the write)
+    ide_conf conf;             // the [ide] settings (ide_conf_commit changes them)
     ide_recent recent;         // the last projects, newest first
     unsigned menu_gen;         // bumped when the menu's content changes (the recent list)
     ui_widget *start_label, *start_list, *start_new, *start_open;   // the start pane
@@ -46,7 +48,11 @@ void ide_error(const char *what, const char *path, int err);   // "Can't <what> 
 void ide_refresh(void);                 // status bar and menu after a change
 void ide_find_open(bool replace);       // the find or replace dialog on the current editor
 void ide_menu_changed(void);            // rebuild the menu on the next ide_refresh
-int ide_config_size(const char *key, int dflt, int min, int max);   // [ide] key as a size; dflt when missing or bad
+extern const ide_recent_ops ide_cfg_ops;   // [ide] key = value through ace_config
+bool ide_conf_commit(const ide_conf *next);   // write what changed, then app.conf = *next; false: a write failed (stderr, nothing changed)
+void ide_conf_apply(void);              // after a change of app.conf: tabs, toolbar, status bar, layout
+void ide_relayout(void);                // place the panes again (a font changed)
+void ide_settings_run(void);            // Edit > Settings... (ide_settings.c)
 
 // ide_run.c (Play, Stop, the output pane)
 void ide_run_init(void);                // the output terminal in the right split's pane 1; hidden
@@ -80,6 +86,7 @@ ide_file *ide_tab_editor(void);         // the current tab if it is a code edito
 int ide_tab_count(void);
 ide_file *ide_tab_at(int index);
 int ide_tab_selected(void);             // -1: none
+void ide_tabs_apply_conf(void);        // app.conf's editor settings on every open code editor
 void ide_tab_drop_all(void);            // close every tab without asking
 bool ide_tab_save(ide_file *f);         // false: failed (a box said why)
 bool ide_tab_save_all(void);

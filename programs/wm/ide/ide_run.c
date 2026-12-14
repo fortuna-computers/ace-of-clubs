@@ -23,7 +23,6 @@
 #include "ide_util.h"
 #include "ui_term.h"
 
-#define LUA_DEFAULT "/sys/sh/lua"
 #define STOP_POLL_MS 100
 #define STOP_GRACE_MS 2000   // after the hang-up, then SIGHUP
 #define READ_MAX 512
@@ -103,7 +102,7 @@ static void show_output(bool on)
     run.shown = on;
     ui_split_show(app.rsplit, 1, on);
     if (on)
-        ui_split_set_size(app.rsplit, ide_config_size("output_height", 120, 48, 1024));
+        ui_split_set_size(app.rsplit, app.conf.output_height);
 }
 
 void ide_run_toggle_output(void)
@@ -113,10 +112,9 @@ void ide_run_toggle_output(void)
 
 void ide_run_output_changed(void)
 {
-    char s[16];
-    snprintf(s, sizeof s, "%d", ui_split_size(app.rsplit));
-    if (ace_config_set("ide", "output_height", s) != 0)
-        fprintf(stderr, "ide: can't save [ide] output_height: %s\n", strerror(errno));
+    ide_conf next = app.conf;
+    next.output_height = ui_split_size(app.rsplit);
+    ide_conf_commit(&next);
 }
 
 static void out_text(const char *s)
@@ -277,14 +275,6 @@ static void on_input(ui_widget *w, int event, void *arg, void *user)
 
 // ---- Play ----------------------------------------------------------------------------------
 
-static bool config_on(const char *key)
-{
-    char buf[ACE_CONFIG_VALUE_MAX + 1];
-    if (ace_config_get("ide", key, "1", buf, sizeof buf) != 0)
-        return true;
-    return strcmp(buf, "0") != 0 && strcmp(buf, "no") != 0 && strcmp(buf, "off") != 0;
-}
-
 // What to run, relative to the project folder (or absolute): the project's main file when it
 // exists, else the current tab's file when it is Lua. false: nothing (a box said so).
 static bool pick_main(char *out, size_t size)
@@ -357,12 +347,11 @@ void ide_run_play(void)
     char main_file[IDE_PATH_MAX];
     if (!pick_main(main_file, sizeof main_file))
         return;
-    if (config_on("save_before_run") && !ide_tab_save_all())
+    if (app.conf.save_before_run && !ide_tab_save_all())
         return;
 
     char lua[ACE_CONFIG_VALUE_MAX + 1];
-    if (ace_config_get("ide", "lua", LUA_DEFAULT, lua, sizeof lua) != 0 || lua[0] == '\0')
-        snprintf(lua, sizeof lua, "%s", LUA_DEFAULT);
+    snprintf(lua, sizeof lua, "%s", app.conf.lua);
     char args[IDE_PATH_MAX];
     snprintf(args, sizeof args, "%s", app.proj.args);
     char *argv[ARGS_MAX + 3];
@@ -394,7 +383,7 @@ void ide_run_play(void)
         return;
     }
 
-    if (config_on("clear_output")) {
+    if (app.conf.clear_output) {
         ui_term_clear_scrollback(app.out);
         out_text("\x1b[2J\x1b[H");
     } else {

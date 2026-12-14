@@ -102,12 +102,37 @@ void ide_tab_sync(ide_file *f)
     ide_refresh();
 }
 
+// The editor settings on one code editor. all: set every syntax color, even the unset ones
+// (to put a class back to its default); a new page needs only the ones the user chose.
+static void style_editor(ui_widget *page, bool all)
+{
+    const ide_conf *c = &app.conf;
+    unsigned opts = (c->line_numbers ? 0 : UI_CODE_NO_LINE_NUMBERS) | (c->auto_indent ? 0 : UI_CODE_NO_AUTO_INDENT)
+                  | (c->brackets ? 0 : UI_CODE_NO_BRACKETS) | (c->folding ? 0 : UI_CODE_NO_FOLDING);
+    if (ui_widget_set_font(page, c->font) != 0 || ui_code_set_tabs(page, c->tab_width, c->tab_spaces) != 0
+        || ui_code_set_options(page, opts) != 0 || ui_code_set_vi(page, c->vi) != 0)
+        fprintf(stderr, "ide: can't set the editor's settings: %s\n", strerror(errno));
+    for (int i = 0; i < IDE_CONF_CLASSES; i++)
+        if (c->color[i] >= 0)
+            ui_code_set_class_color(page, (ui_code_class)i, c->color[i]);
+        else if (all)
+            ui_code_set_class_color(page, (ui_code_class)i, ide_conf_default_color(i));
+}
+
+void ide_tabs_apply_conf(void)
+{
+    for (int i = 0; i < ui_tabs_count(app.tabs); i++)
+        if (file_at(i)->view == IDE_VIEW_EDITOR)
+            style_editor(file_at(i)->page, true);
+}
+
 static void on_editor(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)arg;
     switch (event) {
     case UI_CHANGED: ide_tab_sync(user); break;
-    case UI_CODE_CURSOR: ide_refresh(); break;
+    case UI_CODE_CURSOR:
+    case UI_CODE_VI_STATUS: ide_refresh(); break;
     case UI_CODE_FIND: ide_find_open(false); break;
     case UI_CODE_REPLACE: ide_find_open(true); break;
     }
@@ -160,12 +185,9 @@ static void select_index(int i)
 // Markdown asks (or the setting says): IDE_VIEW_MD, IDE_VIEW_EDITOR, or -1 when cancelled.
 static int md_choice(const char *path, bool ask)
 {
-    char v[ACE_CONFIG_VALUE_MAX + 1] = "ask";
-    if (ace_config_get("ide", "md_open", "ask", v, sizeof v) != 0)
-        strcpy(v, "ask");
-    if (strcmp(v, "viewer") == 0)
+    if (app.conf.md_open == IDE_MD_VIEWER)
         return IDE_VIEW_MD;
-    if (strcmp(v, "editor") == 0 || !ask)
+    if (app.conf.md_open == IDE_MD_EDITOR || !ask)
         return IDE_VIEW_EDITOR;
     char q[IDE_PATH_MAX + 64];
     snprintf(q, sizeof q, "Open %s in the viewer? (No: the editor)", base_name(path));
@@ -217,6 +239,8 @@ static ui_widget *make_page(ide_file *f, const char *text, const char *raw, size
         ui_code_set_language(page, language(f->kind));
         ui_on(page, UI_CHANGED, on_editor, f);
         ui_on(page, UI_CODE_CURSOR, on_editor, f);
+        ui_on(page, UI_CODE_VI_STATUS, on_editor, f);
+        style_editor(page, false);
         ui_on(page, UI_CODE_FIND, on_editor, f);
         ui_on(page, UI_CODE_REPLACE, on_editor, f);
         break;

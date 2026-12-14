@@ -18,22 +18,6 @@
 
 // ---- Recent list, through [ide] recent1..8 -------------------------------------------
 
-static int cfg_get(const char *key, char *buf, size_t n, void *user)
-{
-    (void)user;
-    if (!ace_config_has("ide", key))
-        return -1;
-    return ace_config_get("ide", key, "", buf, n) == 0 ? 0 : -1;
-}
-
-static int cfg_set(const char *key, const char *value, void *user)
-{
-    (void)user;
-    return value != NULL ? ace_config_set("ide", key, value) : (ace_config_unset("ide", key) < 0 ? -1 : 0);
-}
-
-static const ide_recent_ops cfg_ops = { cfg_get, cfg_set, NULL };
-
 static void fill_start_list(void)
 {
     ui_list_clear(app.start_list);
@@ -45,7 +29,7 @@ static void fill_start_list(void)
 // The list changed: save it, and refresh what shows it.
 static void recent_changed(void)
 {
-    if (ide_recent_save(&app.recent, &cfg_ops) != 0)
+    if (ide_recent_save(&app.recent, &ide_cfg_ops) != 0)
         fprintf(stderr, "ide: can't save the recent projects: %s\n", strerror(errno));
     fill_start_list();
     ide_menu_changed();
@@ -423,7 +407,7 @@ static void on_start_button(ui_widget *w, int event, void *arg, void *user)
 void ide_proj_init(void)
 {
     ide_project_init(&app.proj);
-    ide_recent_load(&app.recent, &cfg_ops);
+    ide_recent_load(&app.recent, &ide_cfg_ops);
     ui_widget *pane = app.content;
     app.start_label = ui_label_new(pane, 8, 8, 200, 16, "");
     app.start_list = ui_list_new(pane, 8, 28, 200, 100, 0);
@@ -447,10 +431,8 @@ void ide_proj_start(const char *folder)
         ide_proj_open(folder);
         return;
     }
-    char v[ACE_CONFIG_VALUE_MAX + 1] = "";
     struct stat st;
-    if (ace_config_get("ide", "reopen", "0", v, sizeof v) == 0 && strcmp(v, "1") == 0
-        && app.recent.n > 0 && stat(app.recent.path[0], &st) == 0 && S_ISDIR(st.st_mode)) {
+    if (app.conf.reopen && app.recent.n > 0 && stat(app.recent.path[0], &st) == 0 && S_ISDIR(st.st_mode)) {
         char path[IDE_PATH_MAX];
         snprintf(path, sizeof path, "%s", app.recent.path[0]);
         if (ide_proj_open(path))

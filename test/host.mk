@@ -320,7 +320,7 @@ test_wm_start_SRC   = ../programs/wm/wm/test/test_wm_start.c ../programs/wm/wm/w
 test_wm_start_FLAGS = -std=c2x $(WM_INC) -I ../sdk/include
 
 TESTS += test_ide
-test_ide_SRC   = ../programs/wm/ide/test/test_ide.c ../programs/wm/ide/ide_project.c ../programs/wm/ide/ide_recent.c \
+test_ide_SRC   = ../programs/wm/ide/test/test_ide.c ../programs/wm/ide/ide_project.c ../programs/wm/ide/ide_recent.c ../programs/wm/ide/ide_conf.c \
                  ../programs/wm/ide/ide_kind.c ../programs/wm/ide/ide_errscan.c ../programs/wm/ide/ide_util.c
 test_ide_FLAGS = -I ../programs/wm/ide
 

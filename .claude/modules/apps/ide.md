@@ -16,6 +16,8 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 - `programs/wm/ide/ide_tabs.c`: open files: tab strip, one `ui_code` page each, load/save/close, rename/delete follow-up (9.5e2).
 - `programs/wm/ide/ide_proj.c`: projects: open/close/new, `.project` load and save, recent list through `[ide] recent1..8`, Properties, the start pane (9.5e3).
 - `programs/wm/ide/ide_run.c`: Play, Stop, the output pane (pty, `ui_term`, error location for F4) (9.5e4).
+- `programs/wm/ide/ide_conf.[ch]`: the `[ide]` settings: struct, defaults, load with validation, save of the changed keys, through get/set callbacks (9.5e5).
+- `programs/wm/ide/ide_settings.c`: Edit > Settings... dialog: five pages on `ui_tabs`, OK commits and applies (9.5e5).
 - `programs/wm/ide/ide_util.[ch]`: pure helpers: tree filter and sort, tab names, UTF-8 repair on load (9.5e2).
 - `programs/wm/ide/test/test_ide.c`: host tests of the core and `ide_util`, in `make test`.
 - `test/board/ide.t`: usage and errors, the window's title in `wm list`, nothing on stderr (9.5e2).

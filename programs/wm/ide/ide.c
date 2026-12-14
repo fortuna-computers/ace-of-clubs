@@ -3,7 +3,7 @@
 // the right, a toolbar, menus and a status bar. This file holds the window,
 // menus, toolbar, status bar, layout, find and go to; ide_tree.c the tree,
 // ide_tabs.c the tabs, ide_proj.c the projects, ide_run.c Play and the output pane.
-// Settings come in 9.5e5.
+// ide_conf.c holds the settings, ide_settings.c their dialog.
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,10 +15,12 @@
 
 #include "ide.h"
 
-#define TB_H 26          // the toolbar row
+#define TB_H_FULL 26     // the toolbar row
 #define BTN_W 72
-#define STATUS_H 16
-#define TREE_W 160
+#define STATUS_H_FULL 16
+
+#define TB_H (app.conf.toolbar ? TB_H_FULL : 0)
+#define STATUS_H (app.conf.statusbar ? STATUS_H_FULL : 0)
 
 ide_app app;
 
@@ -26,12 +28,39 @@ enum {
     M_NEW_FILE = 1, M_SAVE, M_SAVE_ALL, M_CLOSE_TAB, M_EXIT,
     M_UNDO, M_REDO, M_CUT, M_COPY, M_PASTE, M_SELECT_ALL,
     M_FIND, M_FIND_NEXT, M_REPLACE, M_GOTO, M_COMMENT,
-    M_REFRESH, M_PREV_TAB, M_NEXT_TAB,
+    M_SETTINGS, M_REFRESH, M_PREV_TAB, M_NEXT_TAB,
     M_NEW_PROJECT, M_OPEN_PROJECT, M_CLOSE_PROJECT, M_PROPERTIES, M_OPEN_EDITOR,
     M_PLAY, M_STOP, M_GOTO_ERROR, M_OUTPUT,
     M_ABOUT,
     M_RECENT0 = 100,   // M_RECENT0 + i: the i-th recent project
 };
+
+static int cfg_get(const char *key, char *buf, size_t n, void *user)
+{
+    (void)user;
+    if (!ace_config_has("ide", key))
+        return -1;
+    return ace_config_get("ide", key, "", buf, n) == 0 ? 0 : -1;
+}
+
+static int cfg_set(const char *key, const char *value, void *user)
+{
+    (void)user;
+    return value != NULL ? ace_config_set("ide", key, value) : (ace_config_unset("ide", key) < 0 ? -1 : 0);
+}
+
+const ide_recent_ops ide_cfg_ops = { cfg_get, cfg_set, NULL };
+
+bool ide_conf_commit(const ide_conf *next)
+{
+    const char *failed = NULL;
+    if (ide_conf_save(next, &app.conf, &ide_cfg_ops, &failed) != 0) {
+        fprintf(stderr, "ide: can't save [ide] %s: %s\n", failed, strerror(errno));
+        return false;
+    }
+    app.conf = *next;
+    return true;
+}
 
 static long menu_state = -1;   // what the sent menu was made for (see update_menu)
 
@@ -94,6 +123,8 @@ static void update_menu(void)
     ITEM(1, T, M_REPLACE, C, 'h', "Replace...");
     ITEM(1, T, M_GOTO, C, 'g', "Go to Line...");
     ITEM(1, T, M_COMMENT, C, '/', "Toggle Comment");
+    ITEM(1, SEP, 0, 0, 0, "");
+    ITEM(1, 0, M_SETTINGS, 0, 0, "Settings...");
     ITEM(0, 0, 0, 0, 0, "View");
     ITEM(1, TP, M_REFRESH, 0, 0, "Refresh Tree");
     ITEM(1, TA, M_PREV_TAB, A, ',', "Previous Tab");
@@ -160,6 +191,12 @@ static void update_status(void)
             col += ((unsigned char)line[i] & 0xC0) != 0x80;
         snprintf(t, sizeof t, "Ln %d, Col %d | %s%s", p.line + 1, col, kind_name(f->kind),
                  ui_code_modified(f->page) ? " | Modified" : "");
+        ui_code_vi_info vi;
+        if (ui_code_vi(f->page) && ui_code_vi_status(f->page, &vi) == 0) {
+            static const char *const mode[] = { "NORMAL", "INSERT", "REPLACE", "VISUAL", "V-LINE", "PENDING", "" };
+            size_t len = strlen(t);
+            snprintf(t + len, sizeof t - len, " | %s %s", mode[vi.mode], vi.mode == UI_CODE_VI_CMDLINE ? vi.cmdline : vi.message);
+        }
     }
     const char *err = ide_run_error();
     if (err != NULL) {
@@ -182,16 +219,22 @@ void ide_refresh(void)
 
 // ---- Layout -------------------------------------------------------------------------
 
+// Which pane of the main split holds the tree (fixed at start: the widgets can't change parent).
+static int tree_pane(void)
+{
+    return app.conf.tree_right ? 1 : 0;
+}
+
 static void layout_panes(void)
 {
     int w, h;
-    ui_widget_rect(ui_split_pane(app.split, 0), NULL, NULL, &w, &h);
+    ui_widget_rect(ui_split_pane(app.split, tree_pane()), NULL, NULL, &w, &h);
     ui_widget_move(app.tree, 0, 0, w, h);
     static bool busy;   // moving rsplit makes it report its own layout
     if (busy)
         return;
     busy = true;
-    ui_widget_rect(ui_split_pane(app.split, 1), NULL, NULL, &w, &h);
+    ui_widget_rect(ui_split_pane(app.split, 1 - tree_pane()), NULL, NULL, &w, &h);
     ui_widget_move(app.rsplit, 0, 0, w, h);
     ui_widget_rect(app.content, NULL, NULL, &w, &h);
     ide_tabs_layout(w, h);
@@ -205,7 +248,27 @@ static void layout(int w, int h)
 {
     int sh = h - TB_H - STATUS_H;
     ui_widget_move(app.split, 0, TB_H, w, sh > 32 ? sh : 32);   // UI_SPLIT_LAYOUT follows
-    ui_widget_move(app.status, 4, h - STATUS_H + 2, w - 8 > 1 ? w - 8 : 1, STATUS_H - 4);
+    ui_widget_move(app.status, 4, h - STATUS_H_FULL + 2, w - 8 > 1 ? w - 8 : 1, STATUS_H_FULL - 4);
+}
+
+void ide_relayout(void)
+{
+    int w, h;
+    ui_widget_rect(app.win, NULL, NULL, &w, &h);
+    layout(w, h);
+    layout_panes();
+}
+
+// app.conf changed: the open editors, then what the window shows.
+void ide_conf_apply(void)
+{
+    ide_tabs_apply_conf();
+    ui_widget *tb[] = { app.b_new, app.b_save, app.b_play, app.b_stop };
+    for (size_t i = 0; i < sizeof tb / sizeof *tb; i++)
+        ui_widget_show(tb[i], app.conf.toolbar);
+    ui_widget_show(app.status, app.conf.statusbar);
+    ide_relayout();
+    ide_refresh();
 }
 
 // ---- Find, replace, go to -------------------------------------------------------------
@@ -345,15 +408,9 @@ static void go_to_line(void)
 
 static void remember_size(void)
 {
-    int w, h;
-    char s[16];
-    ui_widget_rect(app.win, NULL, NULL, &w, &h);
-    snprintf(s, sizeof s, "%d", w);
-    if (ace_config_set("ide", "width", s) != 0)
-        fprintf(stderr, "ide: can't save [ide] width: %s\n", strerror(errno));
-    snprintf(s, sizeof s, "%d", h);
-    if (ace_config_set("ide", "height", s) != 0)
-        fprintf(stderr, "ide: can't save [ide] height: %s\n", strerror(errno));
+    ide_conf next = app.conf;
+    ui_widget_rect(app.win, NULL, NULL, &next.width, &next.height);
+    ide_conf_commit(&next);   // a failure is on stderr
 }
 
 static void quit(void)
@@ -410,6 +467,7 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_OPEN_PROJECT: ide_proj_pick(); break;
     case M_CLOSE_PROJECT: ide_proj_close(); break;
     case M_PROPERTIES: ide_proj_properties(); break;
+    case M_SETTINGS: ide_settings_run(); break;
     case M_REFRESH: ide_tree_refresh(); break;
     case M_PREV_TAB: ide_tab_step(-1); break;
     case M_NEXT_TAB: ide_tab_step(1); break;
@@ -460,6 +518,14 @@ static void on_split(ui_widget *w, int event, void *arg, void *user)
     layout_panes();
 }
 
+static void on_tree_split(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    ide_conf next = app.conf;   // UI_CHANGED: a drag ended with a new width
+    next.tree_width = ui_split_size(app.split);
+    ide_conf_commit(&next);
+}
+
 static void on_output_split(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)event; (void)arg; (void)user;
@@ -468,24 +534,9 @@ static void on_output_split(ui_widget *w, int event, void *arg, void *user)
 
 // ---- Start ----------------------------------------------------------------------------
 
-// [ide] key as a size in min..max; dflt when missing or bad.
-int ide_config_size(const char *key, int dflt, int min, int max)
-{
-    char buf[ACE_CONFIG_VALUE_MAX + 1];
-    char *end;
-    if (ace_config_get("ide", key, "", buf, sizeof buf) != 0 || buf[0] == '\0')
-        return dflt;
-    long v = strtol(buf, &end, 10);
-    if (*end != '\0' || v < min || v > max) {
-        fprintf(stderr, "ide: [ide] %s = %s: want %d..%d, using %d\n", key, buf, min, max, dflt);
-        return dflt;
-    }
-    return (int)v;
-}
-
 static int make_window(void)
 {
-    int w = ide_config_size("width", 640, 320, 2048), h = ide_config_size("height", 400, 200, 2048);
+    int w = app.conf.width, h = app.conf.height, tp = tree_pane(), tw = app.conf.tree_width;
     app.win = ui_window_new("IDE", w, h, UI_RESIZABLE);
     if (app.win == NULL)
         return -1;
@@ -498,8 +549,8 @@ static int make_window(void)
     if (app.b_new == NULL || app.b_save == NULL || app.b_play == NULL || app.b_stop == NULL
         || app.split == NULL || app.status == NULL)
         return -1;
-    app.tree = ui_tree_new(ui_split_pane(app.split, 0), 0, 0, TREE_W, 100);
-    app.rsplit = ui_split_new(ui_split_pane(app.split, 1), 0, 0, w - TREE_W, h - TB_H - STATUS_H,
+    app.tree = ui_tree_new(ui_split_pane(app.split, tp), 0, 0, tw, 100);
+    app.rsplit = ui_split_new(ui_split_pane(app.split, 1 - tp), 0, 0, w - tw, h - TB_H - STATUS_H,
                               UI_SPLIT_TOP_BOTTOM);
     if (app.rsplit == NULL)
         return -1;
@@ -511,20 +562,28 @@ static int make_window(void)
     ui_widget_enable(app.b_stop, false);
     ui_split_set_fixed(app.rsplit, 1);
     ui_split_set_min(app.rsplit, 48, 48);
-    ui_split_set_size(app.rsplit, ide_config_size("output_height", 120, 48, 1024));
+    ui_split_set_size(app.rsplit, app.conf.output_height);
     ui_on(app.rsplit, UI_SPLIT_LAYOUT, on_split, NULL);
     ui_on(app.rsplit, UI_CHANGED, on_output_split, NULL);
     ui_on(app.b_play, UI_CLICKED, on_button, NULL);
     ui_on(app.b_stop, UI_CLICKED, on_button, NULL);
-    ui_split_set_fixed(app.split, 0);
-    ui_split_set_min(app.split, 80, 120);
-    ui_split_set_size(app.split, TREE_W);
+    ui_split_set_fixed(app.split, tp);
+    ui_split_set_min(app.split, tp == 0 ? 80 : 120, tp == 0 ? 120 : 80);
+    ui_split_set_size(app.split, tw);
     ui_on(app.split, UI_SPLIT_LAYOUT, on_split, NULL);
+    ui_on(app.split, UI_CHANGED, on_tree_split, NULL);
     ui_on(app.b_new, UI_CLICKED, on_button, NULL);
     ui_on(app.b_save, UI_CLICKED, on_button, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_CLOSE, on_close, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
+    if (!app.conf.toolbar || !app.conf.statusbar) {
+        ui_widget *tb[] = { app.b_new, app.b_save, app.b_play, app.b_stop };
+        for (size_t i = 0; i < sizeof tb / sizeof *tb; i++)
+            ui_widget_show(tb[i], app.conf.toolbar);
+        ui_widget_show(app.status, app.conf.statusbar);
+        layout(w, h);
+    }
     ide_tabs_init();
     ide_proj_init();
     ide_run_init();
@@ -547,6 +606,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "ide: can't reach the window manager: %s\n", strerror(errno));
         return 1;
     }
+    ide_conf_load(&app.conf, &ide_cfg_ops);
     if (make_window() != 0) {
         fprintf(stderr, "ide: can't make the window: %s\n", strerror(errno));
         ui_exit();

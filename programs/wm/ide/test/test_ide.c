@@ -1,4 +1,5 @@
 // Host tests of the IDE core: .project, recent list, file kinds, error scanner.
+#include "../ide_conf.h"
 #include "../ide_errscan.h"
 #include "../ide_kind.h"
 #include "../ide_project.h"
@@ -120,6 +121,90 @@ static void test_recent(void)
     CHECK(cfg_get("recent2", v, sizeof v, &c) == 0 && !strcmp(v, "/z"));
     CHECK(cfg_get("recent3", v, sizeof v, &c) == -1);
     CHECK(cfg_get("recent4", v, sizeof v, &c) == -1);
+}
+
+struct cfg2 { char key[64][24]; char val[64][IDE_PATH_MAX]; int n; };
+static int c2_get(const char *k, char *buf, size_t n, void *u)
+{
+    struct cfg2 *c = u;
+    for (int i = 0; i < c->n; i++)
+        if (!strcmp(c->key[i], k) && c->val[i][0]) { snprintf(buf, n, "%s", c->val[i]); return 0; }
+    return -1;
+}
+static int c2_set(const char *k, const char *v, void *u)
+{
+    struct cfg2 *c = u;
+    int i;
+    for (i = 0; i < c->n; i++) if (!strcmp(c->key[i], k)) break;
+    if (i == c->n) strcpy(c->key[c->n++], k);
+    snprintf(c->val[i], IDE_PATH_MAX, "%s", v ? v : "");
+    return 0;
+}
+static int c2_fail(const char *k, const char *v, void *u)
+{
+    (void)v; (void)u;
+    return strcmp(k, "vi") == 0 ? -1 : 0;
+}
+
+static void test_conf(void)
+{
+    ide_conf d, c;
+    ide_conf_defaults(&d);
+    CHECK(d.font == 0 && d.tab_width == 4 && d.tab_spaces && !d.vi && d.auto_indent);
+    CHECK(d.line_numbers && d.brackets && d.folding && !d.tree_right && d.toolbar && d.statusbar);
+    CHECK(d.output_height == 120 && d.save_before_run && d.clear_output && !d.reopen);
+    CHECK(d.md_open == IDE_MD_ASK && d.color[1] == -1);
+    STREQ(d.lua, "/sys/sh/lua");
+
+    struct cfg2 f = {0};
+    ide_recent_ops ops = { c2_get, c2_set, &f };
+    ide_conf_load(&c, &ops);                       // nothing set: the defaults
+    CHECK(c.tab_width == 4 && c.md_open == IDE_MD_ASK);
+
+    c2_set("tab_width", "8", &f); c2_set("vi", "yes", &f); c2_set("reopen", "1", &f);
+    c2_set("color_keyword", "12", &f); c2_set("tree_side", "right", &f);
+    c2_set("md_open", "viewer", &f); c2_set("lua", "/sd/lua", &f); c2_set("folding", "off", &f);
+    ide_conf_load(&c, &ops);
+    CHECK(c.tab_width == 8 && c.vi && c.reopen && c.color[1] == 12 && c.tree_right);
+    CHECK(c.md_open == IDE_MD_VIEWER && !c.folding); STREQ(c.lua, "/sd/lua");
+
+    // bad values: the default stays (stderr names the key)
+    struct cfg2 g = {0};
+    ide_recent_ops gops = { c2_get, c2_set, &g };
+    c2_set("tab_width", "99", &g); c2_set("font", "x", &g); c2_set("vi", "maybe", &g);
+    c2_set("color_string", "16", &g); c2_set("tree_side", "up", &g); c2_set("md_open", "no", &g);
+    c2_set("output_height", "5", &g); c2_set("tab_spaces", "no", &g);
+    ide_conf_load(&c, &gops);
+    CHECK(c.tab_width == 4 && c.font == 0 && !c.vi && c.color[3] == -1 && !c.tree_right);
+    CHECK(c.md_open == IDE_MD_ASK && c.output_height == 120 && !c.tab_spaces);
+
+    // save: only what changed; a color back to the default is unset
+    struct cfg2 s = {0};
+    ide_recent_ops sops = { c2_get, c2_set, &s };
+    ide_conf n = d;
+    CHECK(ide_conf_save(&n, &d, &sops, NULL) == 0 && s.n == 0);
+    n.tab_width = 2; n.color[5] = 4; n.tree_right = true; n.md_open = IDE_MD_EDITOR; n.vi = true;
+    CHECK(ide_conf_save(&n, &d, &sops, NULL) == 0 && s.n == 5);
+    char v[IDE_PATH_MAX];
+    CHECK(c2_get("tab_width", v, sizeof v, &s) == 0 && !strcmp(v, "2"));
+    CHECK(c2_get("color_comment", v, sizeof v, &s) == 0 && !strcmp(v, "4"));
+    CHECK(c2_get("tree_side", v, sizeof v, &s) == 0 && !strcmp(v, "right"));
+    CHECK(c2_get("md_open", v, sizeof v, &s) == 0 && !strcmp(v, "editor"));
+    CHECK(c2_get("vi", v, sizeof v, &s) == 0 && !strcmp(v, "yes"));
+    ide_conf m = n;
+    m.color[5] = -1;
+    CHECK(ide_conf_save(&m, &n, &sops, NULL) == 0);
+    CHECK(c2_get("color_comment", v, sizeof v, &s) == -1);
+    ide_conf_load(&c, &sops);                      // what was saved loads back
+    CHECK(c.tab_width == 2 && c.color[5] == -1 && c.tree_right && c.vi && c.md_open == IDE_MD_EDITOR);
+
+    // a failing write names its key
+    ide_recent_ops fops = { c2_get, c2_fail, &s };
+    const char *failed = NULL;
+    ide_conf z = d;
+    z.vi = true; z.font = 2;
+    CHECK(ide_conf_save(&z, &d, &fops, &failed) == -1 && failed != NULL && !strcmp(failed, "vi"));
+    CHECK(ide_conf_default_color(1) == 3 && ide_conf_default_color(99) == 0);
 }
 
 static void test_kind(void)
@@ -300,7 +385,7 @@ static void test_split_args(void)
 
 int main(void)
 {
-    test_project(); test_recent(); test_kind(); test_errscan();
+    test_project(); test_recent(); test_conf(); test_kind(); test_errscan();
     test_tree_sort(); test_tab_name(); test_text_fix();
     test_proj_helpers(); test_split_args();
     printf("test_ide: %d checks, %d failed\n", checks, fails);

@@ -170,7 +170,10 @@ static void on_change(void *u, int line, int old_n, int new_n)
     code_view *v = ui_widget_data(w);
     v->widest_dirty = true;
     v->have_match = false;
-    if (old_n == new_n)
+    code_syn_changed(v->syn, line, old_n, new_n);
+    // A change in a multi-line construct (a block comment's start) recolors
+    // the lines below; repaint the rest of the view when a language is set.
+    if (old_n == new_n && code_syn_lang(v->syn) == NULL)
         inval_lines(w, v, line, line + new_n - 1);
     else
         inval_lines(w, v, line, v->top + code__vis_rows(w, v));
@@ -314,9 +317,18 @@ int code__replace(code_view *v, ui_code_pos a, ui_code_pos b, const char *s, int
     return 0;
 }
 
+// Brackets in strings, comments and Markdown code don't count.
+static bool bracket_skip(void *u, ui_code_pos p)
+{
+    code_view *v = u;
+    int cls = code_syn_class_at(v->syn, v->buf, p);
+    return cls == UI_CODE_STRING || cls == UI_CODE_COMMENT || cls == UI_CODE_CODE;
+}
+
 static void find_brackets(code_view *v)
 {
-    v->brackets_found = code_bracket_match(v->buf, v->cur, NULL, NULL, &v->br_a, &v->br_b) == 1;
+    v->brackets_found = code_bracket_match(v->buf, v->cur, code_syn_lang(v->syn) != NULL ? bracket_skip : NULL,
+                                           v, &v->br_a, &v->br_b) == 1;
 }
 
 void code__snap(const code_view *v, code_snap *s)
@@ -416,7 +428,7 @@ void code__blink_restart(ui_widget *w, code_view *v)
 // Draw s[from, to) of a line, starting at cell col_from, only the cells in
 // view; tabs as spaces. y is the row's top.
 static void draw_run(ui_widget *w, const code_view *v, const char *s, size_t from, size_t to,
-                     int col_from, int y, int fg)
+                     int col_from, int y, int fg, bool bold)
 {
     if (to <= from)
         return;
@@ -446,8 +458,12 @@ static void draw_run(ui_widget *w, const code_view *v, const char *s, size_t fro
         col += wd;
     }
     buf[n] = '\0';
-    if (n > 0)
-        ui_draw_text(w, code__text_x(w, v) + (first - left) * cw, y, buf, fg, -1);
+    if (n > 0) {
+        int x = code__text_x(w, v) + (first - left) * cw;
+        ui_draw_text(w, x, y, buf, fg, -1);
+        if (bold)   // overstrike, as the Markdown view does
+            ui_draw_text(w, x + 1, y, buf, fg, -1);
+    }
     free(buf);
 }
 
@@ -474,7 +490,40 @@ static void paint_gutter(ui_widget *w, const code_view *v, int line, int y)
     ui_draw_text(w, x, y, num, ui_color(role), -1);
 }
 
-static void paint_line(ui_widget *w, const code_view *v, int line, int y, bool focused, int fg)
+// s[from, to) of a line in the colors of its spans (plain: fg). `plain` draws
+// it all in fg, as the selection does.
+static void draw_styled(ui_widget *w, const code_view *v, int line, const char *s, size_t from,
+                        size_t to, int y, int fg, const code_span *sp, int ns, bool plain)
+{
+    size_t at = from;
+    for (int i = 0; i <= ns && at < to; i++) {
+        size_t sa = i < ns ? (size_t)sp[i].col : to, sb = i < ns ? sa + (size_t)sp[i].len : to;
+        if (i < ns && sb <= at)
+            continue;
+        if (sa > to)
+            sa = to;
+        if (sa < at)
+            sa = at;
+        if (sa > at) {   // the gap before the span
+            int c = v->class_color[UI_CODE_NORMAL];
+            draw_run(w, v, s, at, sa, code__cell_of(v, line, (int)at), y,
+                     plain || c < 0 ? fg : c, false);
+            at = sa;
+        }
+        if (i >= ns)
+            break;
+        size_t e = sb < to ? sb : to;
+        if (e > at) {
+            int cls = sp[i].cls, c = v->class_color[cls];
+            draw_run(w, v, s, at, e, code__cell_of(v, line, (int)at), y,
+                     plain || c < 0 ? fg : c, !plain && (v->class_bold >> cls & 1));
+            at = e;
+        }
+    }
+}
+
+static void paint_line(ui_widget *w, const code_view *v, int line, int y, bool focused, int fg,
+                       bool enabled)
 {
     size_t len;
     const char *s = code_buf_line(v->buf, line, &len);
@@ -496,9 +545,11 @@ static void paint_line(ui_widget *w, const code_view *v, int line, int y, bool f
             ui_draw_rect(w, code__text_x(w, v) + (c0 - left) * cw, y, (c1 - c0) * cw,
                          ui_font_height(w), ui_color(UI_COLOR_HIGHLIGHT), true);
     }
-    draw_run(w, v, s, 0, sa, 0, y, fg);
-    draw_run(w, v, s, sa, sb, ca, y, ui_color(UI_COLOR_HIGHLIGHT_TEXT));
-    draw_run(w, v, s, sb, len, cb, y, fg);
+    const code_span *sp;
+    int ns = enabled ? code_syn_spans(v->syn, v->buf, line, &sp) : 0;
+    draw_styled(w, v, line, s, 0, sa, y, fg, sp, ns, false);
+    draw_styled(w, v, line, s, sa, sb, y, ui_color(UI_COLOR_HIGHLIGHT_TEXT), sp, ns, true);
+    draw_styled(w, v, line, s, sb, len, y, fg, sp, ns, false);
     if (focused && v->brackets_found) {
         if (v->br_a.line == line)
             bracket_box(w, v, v->br_a, y);
@@ -532,7 +583,7 @@ static void paint(ui_widget *w, code_view *v, const ui_paint *p)
         int y = CODE_PAD + i * fh;
         if (p != NULL && (y + fh <= p->y || y >= p->y + p->h))
             continue;
-        paint_line(w, v, v->top + i, y, focused, fg);
+        paint_line(w, v, v->top + i, y, focused, fg, enabled);
     }
     if (focused && v->blink_on) {
         int row = v->cur.line - v->top;
@@ -570,6 +621,8 @@ int code__proc(ui_widget *w, int msg, void *arg)
         v->timer = 0;
         code_buf_free(v->buf);
         v->buf = NULL;
+        code_syn_free(v->syn);
+        v->syn = NULL;
         free(v->needle);
         v->needle = NULL;
         return 1;
@@ -682,6 +735,17 @@ ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned f
     v->goal = -1;
     v->widest_dirty = true;
     v->vbar_set[0] = v->hbar_set[0] = -1;
+    v->syn = code_syn_new();
+    if (v->syn == NULL) {
+        ui_widget_destroy(n);
+        ui__fail("ui_code_new", ENOMEM, "out of memory");
+        return NULL;
+    }
+    for (int i = 0; i < UI_CODE_CLASS_COUNT; i++) {
+        v->class_color[i] = code_default_style[i].color;
+        if (code_default_style[i].bold)
+            v->class_bold |= (uint16_t)(1u << i);
+    }
     code_buf_on_change(buf, on_change, n);
     v->vbar = ui_scroll_new(n, 0, 0, UI_SCROLL_SIZE, UI_SCROLL_SIZE, true);
     v->hbar = v->vbar != NULL ? ui_scroll_new(n, 0, 0, UI_SCROLL_SIZE, UI_SCROLL_SIZE, false)
@@ -885,6 +949,66 @@ bool ui_code_can_redo(ui_widget *w)
 {
     code_view *v = code_of(w, "ui_code_can_redo");
     return v != NULL && code_buf_can_redo(v->buf);
+}
+
+// ---- Highlighting --------------------------------------------------------------------
+
+int ui_code_set_language(ui_widget *w, const char *name)
+{
+    code_view *v = code_of(w, "ui_code_set_language");
+    if (v == NULL)
+        return -1;
+    const code_lang *lang = NULL;
+    if (name != NULL && (lang = code_lang_find(name)) == NULL)
+        return ui__fail("ui_code_set_language", EINVAL, "unknown language \"%s\"", name);
+    code_syn_set_lang(v->syn, lang);
+    code_snap s;
+    code__snap(v, &s);
+    code__finish(w, v, &s);   // the bracket match may differ
+    ui_widget_invalidate(w);
+    return 0;
+}
+
+const char *ui_code_language(ui_widget *w)
+{
+    code_view *v = code_of(w, "ui_code_language");
+    const code_lang *l = v == NULL ? NULL : code_syn_lang(v->syn);
+    return l == NULL ? NULL : l->name;
+}
+
+int ui_code_set_class_color(ui_widget *w, ui_code_class cls, int color)
+{
+    code_view *v = code_of(w, "ui_code_set_class_color");
+    if (v == NULL)
+        return -1;
+    if ((int)cls < 0 || cls >= UI_CODE_CLASS_COUNT || color < 0 || color > 15)
+        return ui__fail("ui_code_set_class_color", EINVAL, "class %d, color %d", (int)cls, color);
+    v->class_color[cls] = (int8_t)color;
+    ui_widget_invalidate(w);
+    return 0;
+}
+
+int ui_code_set_class_style(ui_widget *w, ui_code_class cls, bool bold)
+{
+    code_view *v = code_of(w, "ui_code_set_class_style");
+    if (v == NULL)
+        return -1;
+    if ((int)cls < 0 || cls >= UI_CODE_CLASS_COUNT)
+        return ui__fail("ui_code_set_class_style", EINVAL, "class %d", (int)cls);
+    if (bold)
+        v->class_bold |= (uint16_t)(1u << cls);
+    else
+        v->class_bold &= (uint16_t)~(1u << cls);
+    ui_widget_invalidate(w);
+    return 0;
+}
+
+int ui_code_toggle_comment(ui_widget *w)
+{
+    code_view *v = code_of(w, "ui_code_toggle_comment");
+    if (v == NULL)
+        return -1;
+    return code__toggle_comment(w, v) < 0 ? -1 : 0;
 }
 
 // ---- Find and replace ----------------------------------------------------------------

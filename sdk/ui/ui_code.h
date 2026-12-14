@@ -48,6 +48,27 @@ int ui_code_redo(ui_widget *w);
 bool ui_code_can_undo(ui_widget *w);
 bool ui_code_can_redo(ui_widget *w);
 
+// Syntax highlighting (9.2.19b). The language is picked by name; mapping file
+// names to languages is the program's.
+typedef enum {
+    UI_CODE_NORMAL, UI_CODE_KEYWORD, UI_CODE_BUILTIN, UI_CODE_STRING, UI_CODE_NUMBER,
+    UI_CODE_COMMENT, UI_CODE_OPERATOR, UI_CODE_HEADING, UI_CODE_EMPHASIS, UI_CODE_CODE,
+    UI_CODE_LINK, UI_CODE_CLASS_COUNT
+} ui_code_class;
+
+// "lua", "c", "markdown", or NULL for none; EINVAL for another name. Brackets
+// in strings and comments stop counting for the bracket match.
+int ui_code_set_language(ui_widget *w, const char *name);
+const char *ui_code_language(ui_widget *w);   // NULL: none
+// The color (palette index 0-15) and weight of a class; the defaults are
+// built in. NORMAL's color is the field's text color unless set here.
+int ui_code_set_class_color(ui_widget *w, ui_code_class cls, int color);
+int ui_code_set_class_style(ui_widget *w, ui_code_class cls, bool bold);
+// As Ctrl+/: comment the selected lines (or the cursor's) with the language's
+// line comment, or remove it when they all have it; one undo step. 0 also
+// when there is no language or it has no line comment.
+int ui_code_toggle_comment(ui_widget *w);
+
 // Find: plain text, one line, wraps around the text once.
 #define UI_CODE_BACKWARD 0x01
 #define UI_CODE_ICASE    0x02   // ASCII letters only

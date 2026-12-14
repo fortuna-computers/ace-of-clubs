@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -17,6 +18,7 @@
 #define HID_ENTER 0x28
 #define HID_BACKSPACE 0x2A
 #define HID_TAB 0x2B
+#define HID_SLASH 0x38
 #define HID_F3 0x3C
 #define HID_HOME 0x4A
 #define HID_PAGEUP 0x4B
@@ -372,6 +374,97 @@ static bool user_find(ui_widget *w, code_view *v, bool backward)
     return true;
 }
 
+// ---- Toggle comment -------------------------------------------------------------------
+
+// Where the text after the blanks starts in line l, or -1 when it is blank.
+static int first_text(const code_view *v, int l)
+{
+    size_t len;
+    const char *s = code_buf_line(v->buf, l, &len);
+    size_t i = 0;
+    while (i < len && (s[i] == ' ' || s[i] == '\t'))
+        i++;
+    return i < len ? (int)i : -1;
+}
+
+// A position on line l past column c moves by delta (at c too for an insert).
+static void shift_at(ui_code_pos *p, int l, int c, int delta)
+{
+    if (p->line != l)
+        return;
+    if (delta > 0 ? p->col >= c : p->col > c)
+        p->col = delta > 0 || p->col + delta > c ? p->col + delta : c;
+}
+
+int code__toggle_comment(ui_widget *w, code_view *v)
+{
+    const code_lang *lang = code_syn_lang(v->syn);
+    if (lang == NULL || lang->line_comment == NULL)
+        return 0;
+    char marker[8];
+    snprintf(marker, sizeof marker, "%s", lang->line_comment);
+    size_t mlen = strlen(marker), tlen = mlen;
+    while (tlen > 0 && marker[tlen - 1] == ' ')
+        tlen--;
+    int first, last;
+    ui_code_pos a, b;
+    code__sel(v, &a, &b);
+    first = a.line;
+    last = b.line > a.line && b.col == 0 ? b.line - 1 : b.line;
+    bool all = true, any = false;
+    int indent = -1;
+    for (int l = first; l <= last; l++) {
+        int c = first_text(v, l);
+        if (c < 0)
+            continue;
+        size_t len;
+        const char *s = code_buf_line(v->buf, l, &len);
+        any = true;
+        if (strncmp(s + c, marker, tlen) != 0)
+            all = false;
+        if (indent < 0 || c < indent)
+            indent = c;
+    }
+    if (!any)
+        return 0;
+    code_snap snap;
+    code__snap(v, &snap);
+    code_buf_break_run(v->buf);
+    code_buf_group_begin(v->buf);
+    int rc = 1;
+    for (int l = first; l <= last && rc > 0; l++) {
+        int c = first_text(v, l);
+        if (c < 0)
+            continue;
+        size_t len;
+        const char *s = code_buf_line(v->buf, l, &len);
+        int at = all ? c : indent, delta;
+        int r;
+        if (all) {
+            int rm = (int)tlen + (c + (int)tlen < (int)len && s[c + tlen] == ' ' ? 1 : 0);
+            r = code_buf_replace(v->buf, (ui_code_pos){ l, at }, (ui_code_pos){ l, at + rm }, "",
+                                 CODE_EDIT_BLOCK, NULL);
+            delta = -rm;
+        } else {
+            r = code_buf_replace(v->buf, (ui_code_pos){ l, at }, (ui_code_pos){ l, at }, marker,
+                                 CODE_EDIT_BLOCK, NULL);
+            delta = (int)mlen;
+        }
+        if (r != 0) {
+            code__out_of_memory();
+            rc = -1;
+            break;
+        }
+        shift_at(&v->cur, l, at, delta);
+        shift_at(&v->anchor, l, at, delta);
+    }
+    code_buf_group_end(v->buf);
+    code_buf_break_run(v->buf);
+    v->goal = -1;
+    code__finish(w, v, &snap);
+    return rc;
+}
+
 // Ctrl+Enter: UI_ACTIVATE when the program listens, else it bubbles.
 static bool activate(ui_widget *w)
 {
@@ -459,6 +552,14 @@ bool code__key_down(ui_widget *w, code_view *v, const ui_key *k)
         if (!ctrl || shift)
             return false;
         ui_emit(w, k->hid == HID_F ? UI_CODE_FIND : UI_CODE_REPLACE, NULL);
+        return true;
+    case HID_SLASH:
+        if (!ctrl || shift || v->readonly)
+            return false;
+        if (code__toggle_comment(w, v) == 1) {
+            ui_emit(w, UI_CHANGED, NULL);
+            ui_emit(w, UI_CODE_CURSOR, NULL);
+        }
         return true;
     case HID_F3:
         if (ctrl)

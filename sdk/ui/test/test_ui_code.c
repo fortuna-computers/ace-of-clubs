@@ -18,6 +18,7 @@
 #define HID_ENTER 0x28
 #define HID_BACKSPACE 0x2A
 #define HID_TAB 0x2B
+#define HID_SLASH 0x38
 #define HID_F3 0x3C
 #define HID_HOME 0x4A
 #define HID_PAGEUP 0x4B
@@ -553,6 +554,150 @@ static void test_paint(void)
     assert(c->parent != NULL);
 }
 
+// ---- Highlighting (9.2.19b) ----
+
+static void test_language(void)
+{
+    ui_widget *c = setup("local x = \"a(\"");
+    assert(ui_code_language(c) == NULL);
+    assert(ui_code_set_language(c, "cobol") == -1 && errno == EINVAL);
+    assert(ui_code_language(c) == NULL);
+    assert(ui_code_set_language(c, "lua") == 0);
+    assert(strcmp(ui_code_language(c), "lua") == 0);
+    assert(ui_code_set_language(c, "c") == 0 && strcmp(ui_code_language(c), "c") == 0);
+    assert(ui_code_set_language(c, "markdown") == 0);
+    assert(ui_code_set_language(c, NULL) == 0 && ui_code_language(c) == NULL);
+    assert(ui_code_set_class_color(c, UI_CODE_CLASS_COUNT, 1) == -1 && errno == EINVAL);
+    assert(ui_code_set_class_color(c, UI_CODE_KEYWORD, 16) == -1 && errno == EINVAL);
+    assert(ui_code_set_class_color(c, UI_CODE_KEYWORD, 5) == 0);
+    assert(ui_code_set_class_style(c, UI_CODE_KEYWORD, false) == 0);
+    assert(ui_code_set_class_style(c, UI_CODE_CLASS_COUNT, true) == -1);
+}
+
+static void test_bracket_skip(void)
+{
+    //                 0123456789
+    ui_widget *c = setup("f(\"a)\", b)");
+    code_view *v = view(c);
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 1 });
+    assert(v->brackets_found && v->br_b.col == 4);    // no language: the ')' in the string counts
+    assert(ui_code_set_language(c, "lua") == 0);
+    assert(v->brackets_found && v->br_b.col == 9);
+    ui_widget_set_text(c, "( -- )\n)");
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 0 });
+    assert(v->brackets_found && v->br_b.line == 1);
+    ui_widget_set_text(c, "(\n```\n)\n```\n)");
+    assert(ui_code_set_language(c, "markdown") == 0);
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 0 });
+    assert(v->brackets_found && v->br_b.line == 4);
+}
+
+static void test_rescan(void)
+{
+    ui_widget *c = setup("a\nb\nc\n");
+    code_view *v = view(c);
+    assert(ui_code_set_language(c, "lua") == 0);
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 1 });
+    assert(code_syn_class_at(v->syn, v->buf, (ui_code_pos){ 3, 0 }) == UI_CODE_NORMAL);
+    type("--[[");   // a long comment opens: the lines below change class
+    ui_code_set_cursor(c, (ui_code_pos){ 3, 0 });
+    assert(code_syn_class_at(v->syn, v->buf, (ui_code_pos){ 2, 0 }) == UI_CODE_COMMENT);
+    // a thousand lines, one edit in the middle: two lines at most
+    char *big = malloc(10000 * 8);
+    size_t n = 0;
+    for (int i = 0; i < 1000; i++)
+        n += (size_t)sprintf(big + n, "x = %d\n", i);
+    ui_widget_set_text(c, big);
+    free(big);
+    code_syn_class_at(v->syn, v->buf, (ui_code_pos){ 999, 0 });
+    unsigned long before = code_syn_scanned(v->syn);
+    ui_code_set_cursor(c, (ui_code_pos){ 500, 0 });
+    type("local ");
+    code_syn_class_at(v->syn, v->buf, (ui_code_pos){ 999, 0 });
+    assert(code_syn_scanned(v->syn) - before <= 2);
+}
+
+static void test_toggle_comment(void)
+{
+    ui_widget *c = setup("a\n  b\n\nc");
+    // no language: nothing
+    assert(ui_code_toggle_comment(c) == 0);
+    text_is(c, "a\n  b\n\nc");
+    assert(ui_code_set_language(c, "lua") == 0);
+    // the cursor's line
+    ui_code_set_cursor(c, (ui_code_pos){ 0, 1 });
+    key(HID_SLASH, CTRL);
+    text_is(c, "-- a\n  b\n\nc");
+    assert(changes == 1);
+    ui_code_pos p;
+    ui_code_cursor(c, &p);
+    assert(p.line == 0 && p.col == 4);
+    key(HID_SLASH, CTRL);
+    text_is(c, "a\n  b\n\nc");
+    // a selection: mixed lines get commented at the least indent; blank lines stay
+    ui_code_select(c, (ui_code_pos){ 0, 0 }, (ui_code_pos){ 3, 1 });
+    key(HID_SLASH, CTRL);
+    text_is(c, "-- a\n--   b\n\n-- c");
+    ui_code_pos a, b;
+    ui_code_selection(c, &a, &b);
+    assert(a.line == 0 && b.line == 3);
+    // one undo step
+    ui_code_undo(c);
+    text_is(c, "a\n  b\n\nc");
+    ui_code_redo(c);
+    text_is(c, "-- a\n--   b\n\n-- c");
+    // all commented: uncomment
+    ui_code_select(c, (ui_code_pos){ 0, 0 }, (ui_code_pos){ 3, 1 });
+    assert(ui_code_toggle_comment(c) == 0);
+    text_is(c, "a\n  b\n\nc");
+    // a selection ending at column 0 leaves that line alone
+    ui_code_select(c, (ui_code_pos){ 0, 0 }, (ui_code_pos){ 1, 0 });
+    ui_code_toggle_comment(c);
+    text_is(c, "-- a\n  b\n\nc");
+    // partly commented lines: comment them all
+    ui_code_select(c, (ui_code_pos){ 0, 0 }, (ui_code_pos){ 1, 2 });
+    ui_code_toggle_comment(c);
+    text_is(c, "-- -- a\n--   b\n\nc");
+    // C: "// ", and the bare "//" with no space comes off too
+    ui_widget_set_text(c, "int x;\n//y");
+    assert(ui_code_set_language(c, "c") == 0);
+    ui_code_select(c, (ui_code_pos){ 1, 0 }, (ui_code_pos){ 1, 3 });
+    ui_code_toggle_comment(c);
+    text_is(c, "int x;\ny");
+    // blank only, markdown, read-only
+    ui_widget_set_text(c, "\n\n");
+    ui_code_select(c, (ui_code_pos){ 0, 0 }, (ui_code_pos){ 2, 0 });
+    assert(ui_code_toggle_comment(c) == 0);
+    text_is(c, "\n\n");
+    ui_widget_set_text(c, "x");
+    assert(ui_code_set_language(c, "markdown") == 0);
+    ui_code_toggle_comment(c);
+    text_is(c, "x");
+    assert(ui_code_set_language(c, "lua") == 0);
+    ui_code_set_readonly(c, true);
+    reset_counts();
+    key(HID_SLASH, CTRL);
+    text_is(c, "x");
+    assert(changes == 0);
+}
+
+static void test_highlight_paint(void)
+{
+    ui_widget *c = setup("local x = 1 -- hi");
+    assert(ui_code_set_language(c, "lua") == 0);
+    fake_clear();
+    fake_expose(1, 0, 0, 700, 400);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("local") >= 1);    // the keyword is its own run
+    assert(fake_count("-- hi") >= 1);
+    assert(fake_count("local x = 1 -- hi") == 0);
+    assert(ui_code_set_language(c, NULL) == 0);
+    fake_clear();
+    fake_expose(1, 0, 0, 700, 400);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("local x = 1 -- hi") >= 1);
+}
+
 int main(void)
 {
     test_load();
@@ -567,6 +712,11 @@ int main(void)
     test_find();
     test_ctrl_enter();
     test_paint();
+    test_language();
+    test_bracket_skip();
+    test_rescan();
+    test_toggle_comment();
+    test_highlight_paint();
     puts("test_ui_code: ok");
     return 0;
 }

@@ -1,7 +1,8 @@
 # ui_code.h
 
 The code editor: a widget for source code, with a line-number gutter, no word
-wrap, tabs that line up, undo and redo, bracket matching, and find and replace.
+wrap, tabs that line up, undo and redo, bracket matching, syntax highlighting (Lua, C, Markdown), toggling line comments,
+and find and replace.
 It is the base of the IDE and the text editor.
 
 It is compiled apart from the other widgets: build with `$(ACE_UI_CODE)` (make)
@@ -38,10 +39,25 @@ The cursor, selection and boxes show only while the widget has the focus.
 | Ctrl+X, Ctrl+C, Ctrl+V (also Shift+Del, Ctrl+Ins, Shift+Ins) | cut, copy, paste |
 | Ctrl+F, Ctrl+H | `UI_CODE_FIND`, `UI_CODE_REPLACE`: the program shows its dialog |
 | F3, Shift+F3 | find the last needle again, forward or backward |
+| Ctrl+/ | comments or uncomments the selected lines (`ui_code_toggle_comment`) |
 | Ctrl+Enter | `UI_ACTIVATE` when the program listens; otherwise it goes on to the window |
 
 Ctrl+Tab and Ctrl+Shift+Tab are left to the window (focus). Read-only, the editing
 keys do nothing and Tab and Enter go on to the window.
+
+**Highlighting.** `ui_code_set_language` picks `"lua"`, `"c"` or `"markdown"`
+(no language by default: the text is plain). Each line is colored by a small
+scanner of our own; the state a line ends in (inside a block comment, a long
+string, a fenced block...) is kept per line, and after an edit only the lines
+until the state is the same as before are read again. Colors are by class
+(`ui_code_class`): `KEYWORD` blue and bold, `BUILTIN` violet, `STRING` and
+`CODE` red, `NUMBER` magenta, `COMMENT` dark green, `HEADING` blue and bold,
+`EMPHASIS` dark orange, `LINK` blue; `NORMAL` and `OPERATOR` are the field's
+text color. The selection is drawn in one color, as before. Bold is drawn by
+printing the text again one pixel to the right. A line shows at most 128 colored
+runs (the rest of a longer line stays plain). Markdown code inside a fenced block
+is not highlighted by its own language. Brackets inside strings, comments and
+Markdown code don't count for the bracket match.
 
 **Mouse.** A click puts the cursor at the nearest boundary, Shift+click extends
 the selection, a drag selects (past an edge the view scrolls a step per
@@ -79,6 +95,16 @@ int ui_code_undo(ui_widget *w);
 int ui_code_redo(ui_widget *w);
 bool ui_code_can_undo(ui_widget *w);
 bool ui_code_can_redo(ui_widget *w);
+typedef enum {
+    UI_CODE_NORMAL, UI_CODE_KEYWORD, UI_CODE_BUILTIN, UI_CODE_STRING, UI_CODE_NUMBER,
+    UI_CODE_COMMENT, UI_CODE_OPERATOR, UI_CODE_HEADING, UI_CODE_EMPHASIS, UI_CODE_CODE,
+    UI_CODE_LINK, UI_CODE_CLASS_COUNT
+} ui_code_class;
+int ui_code_set_language(ui_widget *w, const char *name);
+const char *ui_code_language(ui_widget *w);
+int ui_code_set_class_color(ui_widget *w, ui_code_class cls, int color);
+int ui_code_set_class_style(ui_widget *w, ui_code_class cls, bool bold);
+int ui_code_toggle_comment(ui_widget *w);
 #define UI_CODE_BACKWARD 0x01
 #define UI_CODE_ICASE    0x02
 #define UI_CODE_WORD     0x04
@@ -133,6 +159,21 @@ out of range are clamped into the text (to the start of a UTF-8 sequence).
   selected, 0 not.
 - `ui_code_replace_all` replaces every match of `needle` (remembered as by
   `ui_code_find`), as one undo step, and returns the count.
+
+- `ui_code_set_language` sets the language by name, or none with `NULL`
+  (`EINVAL` for another name). Mapping file names to languages is the program's.
+  `ui_code_language` gives the name, `NULL` for none.
+- `ui_code_set_class_color` sets a class's color (palette index 0-15, else
+  `EINVAL`), `ui_code_set_class_style` its weight. They change this widget only.
+- `ui_code_toggle_comment` does what Ctrl+/ does: on the selected lines (the last
+  one not when the selection ends at its column 0) or the cursor's line, if every
+  non-blank line starts with the language's line comment (`-- ` for Lua, `// `
+  for C; the bare `--`/`//` counts too) it takes the comment and one following
+  space off; otherwise it puts the comment at the least indent of the non-blank
+  lines. Blank lines stay as they are. One undo step; the selection stays on the
+  same lines. It does nothing (returns 0) with no language, in Markdown, or when
+  all lines are blank. The key does nothing when the widget is read-only; the call
+  works anyway.
 
 Every function takes a widget made by `ui_code_new`; any other widget gives -1
 (`false`, `NULL`) with `EINVAL`. Errors are logged.

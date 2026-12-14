@@ -1044,7 +1044,7 @@ static void markdown_window(void)
 // 9.2.19a2: the code editor on a few hundred lines of Lua. The label under it
 // shows the cursor and "modified"; Ctrl+F asks for a word and finds it (F3
 // and Shift+F3 find it again).
-static ui_widget *code_view, *code_label;
+static ui_widget *code_view, *code_label, *code_lang;
 
 static char *code_sample(void)
 {
@@ -1074,6 +1074,21 @@ static char *code_sample(void)
     return s;
 }
 
+// 9.2.19b: a sample for each language the highlighter knows.
+static const char *const code_c_sample =
+    "#include <stdio.h>\n#define MAX(a, b) ((a) > (b) ? (a) : (b))\n\n"
+    "/* A block comment\n   over two lines. */\n"
+    "static int count(const char *s, char c)\n{\n"
+    "\tint n = 0;   // plain comment\n"
+    "\tfor (; *s != '\\0'; s++)\n\t\tif (*s == c)\n\t\t\tn += 0x10 + 1.5f > 3;\n"
+    "\tprintf(\"%d (not a bracket: ]\\n\", n);\n\treturn n;\n}\n";
+static const char *const code_md_sample =
+    "# A Markdown file\n\nSetext heading\n=============\n\n"
+    "Some *emphasis*, **strong text**, `inline code` and a [link](http://x.org),\n"
+    "or <http://example.org>. snake_case_name stays plain.\n\n"
+    "- a list item\n1. a numbered one\n> a quote\n\n"
+    "```lua\nlocal x = (1 + 2\n```\n";
+
 static void code_status(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
@@ -1102,6 +1117,27 @@ static void code_find(ui_widget *w, int event, void *arg, void *user)
         ui_widget_set_text(code_label, "Not found");
 }
 
+static void code_lang_picked(ui_widget *dd, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    static const char *const names[] = { NULL, "lua", "c", "markdown" };
+    int i = ui_list_selected(dd);
+    if (i < 0 || i > 3)
+        return;
+    if (i == 1) {
+        char *s = code_sample();
+        if (s != NULL)
+            ui_widget_set_text(code_view, s);
+        free(s);
+    } else if (i > 1) {
+        ui_widget_set_text(code_view, i == 2 ? code_c_sample : code_md_sample);
+    }
+    ui_code_set_language(code_view, names[i]);
+    code_status(code_view, 0, NULL, NULL);
+}
+
 static void code_resized(ui_widget *win, int event, void *arg, void *user)
 {
     (void)win;
@@ -1109,7 +1145,8 @@ static void code_resized(ui_widget *win, int event, void *arg, void *user)
     (void)user;
     const ui_size *s = arg;
     ui_widget_move(code_view, 10, 10, s->w - 20, s->h - 42);
-    ui_widget_move(code_label, 10, s->h - 26, s->w - 20, ui_font_height(code_label));
+    ui_widget_move(code_label, 10, s->h - 26, s->w - 140, ui_font_height(code_label));
+    ui_widget_move(code_lang, s->w - 120, s->h - 30, 110, 0);
 }
 
 static void code_window(void)
@@ -1117,7 +1154,15 @@ static void code_window(void)
     ui_window *win = ui_window_new("Code editor", 460, 330, UI_RESIZABLE);
     if (win == NULL)
         return;
-    code_label = ui_label_new(win, 10, 304, 440, 0, "Ln 1, Col 1");
+    code_label = ui_label_new(win, 10, 304, 320, 0, "Ln 1, Col 1");
+    code_lang = ui_dropdown_new(win, 340, 300, 110, 0);
+    if (code_lang != NULL) {
+        ui_list_add(code_lang, "No language", 0);
+        ui_list_add(code_lang, "Lua", 1);
+        ui_list_add(code_lang, "C", 2);
+        ui_list_add(code_lang, "Markdown", 3);
+        ui_on(code_lang, UI_CHANGED, code_lang_picked, NULL);
+    }
     code_view = ui_code_new(win, 10, 10, 440, 288, 0);
     char *text = code_sample();
     if (code_view == NULL || code_label == NULL || text == NULL) {
@@ -1126,6 +1171,9 @@ static void code_window(void)
     }
     ui_widget_set_text(code_view, text);
     free(text);
+    if (code_lang != NULL)
+        ui_list_select(code_lang, 1, true);
+    ui_code_set_language(code_view, "lua");
     ui_on(code_view, UI_CODE_CURSOR, code_status, NULL);
     ui_on(code_view, UI_CHANGED, code_status, NULL);
     ui_on(code_view, UI_CODE_FIND, code_find, NULL);

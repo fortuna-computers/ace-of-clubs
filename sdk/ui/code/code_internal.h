@@ -6,8 +6,10 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "code_buf.h"
+#include "code_syntax.h"
 #include "ui_code.h"
 #include "ui_internal.h"
 
@@ -40,6 +42,9 @@ typedef struct {
     bool brackets_ok;           // bracket pair below is valid for the cursor
     bool brackets_found;
     ui_code_pos br_a, br_b;
+    code_syn *syn;              // highlighting cache (created with the widget)
+    int8_t class_color[UI_CODE_CLASS_COUNT];   // palette index; -1: the field's text color
+    uint16_t class_bold;        // a bit per class
     ui_widget *vbar, *hbar;
     int vbar_set[2], hbar_set[2];   // the range and page last given to each bar
 } code_view;
@@ -88,6 +93,8 @@ int code__edit_cmd(ui_widget *w, code_view *v, ui_edit_cmd cmd);   // UI_MSG_EDI
 void code__mouse_down(ui_widget *w, code_view *v, const ui_mouse *m);
 void code__mouse_move(ui_widget *w, code_view *v, const ui_mouse *m);
 int code__context(ui_widget *w, code_view *v, const ui_context *c);
+// Ctrl+/ and ui_code_toggle_comment: 1 changed, 0 nothing to do, -1 out of memory.
+int code__toggle_comment(ui_widget *w, code_view *v);
 
 // ---- code_brackets.c (pure) ----
 #define CODE_BRACKET_LINES 10000   // the farthest a partner is looked for

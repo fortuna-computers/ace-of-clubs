@@ -1,6 +1,6 @@
 # Plan: Swarm, an alien shooter (9.4e4)
 
-After 9.4e1 (`games-snake.md`): it uses `programs/games/common/` and `games.t`.
+After 9.4e1 ([`games-snake.md`](games-snake.md)): it uses `programs/games/common/` and `games.t`.
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Plan: Solitaire program (9.4e5b)
 
-After 9.4e5a (`games-solitaire-rules.md`, the engine `klondike.h`) and 9.4e1 (`common/`, `games.t`).
+After 9.4e5a ([`games-solitaire-rules.md`](games-solitaire-rules.md), the engine `klondike.h`) and 9.4e1 (`common/`, `games.t`).
 
 ## Goal
 

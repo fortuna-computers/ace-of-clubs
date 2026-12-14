@@ -54,9 +54,9 @@ code needs beyond it:
 4. Docs (DEVELOP writes): new `doc/user/apps/shell/service.md` (synopsis, the output formats,
    errors, examples), linked from `doc/README.md`'s shell programs line; `doc/user/apps/shell/init.md`
    points to it. `.claude/COVERAGE.md`: a `service.t` entry and the by-hand boot check.
-5. If telnetd (8.6a) is built and 3.14a didn't add it, add `telnetd = /sys/telnetd` under
-   `[services]` in `programs/etc/system.conf` and a line about running it as a service in its
-   doc page.
+5. If telnetd (8.6a) / httpd (8.6b2) are built and 3.14a didn't add them, add
+   `telnetd = /sys/sh/telnetd` / `httpd = /sys/sh/httpd` under `[services]` in
+   `programs/etc/system.conf` and a line about running it as a service in its doc page.
 6. Run `make test` and the board battery (`BOARD_TEST_ARGS="service boot config"` first, then
    the full one per the `/dev` skill).
 7. TASKS.md: 3.14 done (move to Part 2 with 3.14a); delete this plan in the same commit.

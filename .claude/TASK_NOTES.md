@@ -12,7 +12,7 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 ## 8.12
 
-8.12 SSH client. Planned 2026-12-11 (DECISIONS "SSH client (8.12)"): our own on Monocypher, modern subset only (curve25519-sha256, ssh-ed25519, chacha20-poly1305@openssh.com), password and keyboard-interactive login; no libvterm (bytes pass through like telnet). Split: 8.12a `getentropy` + crypto (`ssh-crypto.md`), 8.12b protocol engine + known_hosts (`ssh-proto.md`, after a), 8.12c the `ssh` program + board tests against a private sshd on the Pi (`ssh-client.md`, after b); 8.12d ed25519 key login (`$HOME/.ssh/id_ed25519`, OpenSSH format, unencrypted) and our own `ssh-keygen -t ed25519`, not planned.
+8.12 SSH client. Planned 2026-12-11 (DECISIONS "SSH client (8.12)"): our own on Monocypher, modern subset only (curve25519-sha256, ssh-ed25519, chacha20-poly1305@openssh.com), password and keyboard-interactive login; no libvterm (bytes pass through like telnet). Split: 8.12a `getentropy` + crypto (`ssh-crypto.md`), 8.12b protocol engine + known_hosts (`ssh-proto.md`, after a), 8.12c the `ssh` program + board tests against a private sshd on the Pi ([`ssh-client.md`](plans/ssh-client.md), after b); 8.12d ed25519 key login (`$HOME/.ssh/id_ed25519`, OpenSSH format, unencrypted) and our own `ssh-keygen -t ed25519`, not planned.
 
 ## 8.15
 

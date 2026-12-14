@@ -1,6 +1,6 @@
 # Plan: speaker switch for programs (11.8a)
 
-One DEVELOP session, one commit. Needs 11.3d (plan `audio-volume.md`:
+One DEVELOP session, one commit. Needs 11.3d (plan [`audio-volume.md`](audio-volume.md):
 `ace_audio_volume`, the `volume` program, `kernel/audio/volume.c` and its
 `audio_save` task). Read `kernel/audio.h`, `kernel/audio/volume.c`,
 `kernel/proc/proc_ace_audio.c`, `programs/sh/volume/volume.c` and

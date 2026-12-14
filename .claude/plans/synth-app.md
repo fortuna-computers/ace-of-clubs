@@ -1,8 +1,8 @@
 # Plan: synthesizer program `synth` (11.9b)
 
 One DEVELOP session, one commit. Needs 11.9a (`ui_slider`, plan
-`ui-slider.md`) and 11.3b2 (`ace_synth_play/set/release` in
-`sdk/include/ace/audio.h`, plan `audio-synth.md`): check that both
+[`ui-slider.md`](ui-slider.md)) and 11.3b2 (`ace_synth_play/set/release` in
+`sdk/include/ace/audio.h`, plan [`audio-synth.md`](audio-synth.md)): check that both
 `ui_slider_new` (`sdk/ui/ui.h`) and `ace_synth_play` exist first; if either
 is missing, stop.
 

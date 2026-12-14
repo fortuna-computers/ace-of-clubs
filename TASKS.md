@@ -20,7 +20,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 3.10 Shell message of the day and a `help` command. |  |  |  |
-| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (`service-init.md`), b `service` command, `svctest`, `service.t` (`service-cmd.md`). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
+| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init ([`service-init.md`](.claude/plans/service-init.md)), b `service` command, `svctest`, `service.t` ([`service-cmd.md`](.claude/plans/service-cmd.md)). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
 
 ### 5. Lua C modules → needs 4
 
@@ -34,9 +34,9 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | **Step 6, encryption** | | |  |
-| 8.12 SSH client: a crypto (done), b protocol (done), c program (`ssh-client.md`). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
+| 8.12 SSH client: a crypto (done), b protocol (done), c program ([`ssh-client.md`](.claude/plans/ssh-client.md)). | ✅ | a: M, b: L, c: M | a: Opus, b: Opus, c: Sonnet |
 | **Maybe, later** | | |  |
-| 8.6b File transfer over HTTP (`httpd`). |  |  |  |
+| 8.6b HTTP file server `httpd` (browse, upload, manage, drag & drop; `modules/kernel/networking.md`): b1 shared `[remote]` settings + `programs/lib/remote/`, telnetd moved (`httpd-remote.md`); b2 server core, GET/HEAD and listings (`httpd-core.md`); b3 PUT/DELETE/MKCOL/MOVE + `ace-upload.sh` (`httpd-write.md`); b4 the page's script (`httpd-page.md`). Order: b1 → b2 → b3 → b4. | ✅ | b1: S, b2: M, b3: M, b4: S | b1: Sonnet, b2: Opus, b3: Opus, b4: Sonnet |
 
 ### 9. GUI → needs 9.0
 
@@ -45,11 +45,11 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.2 Widget library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.2.18d Markdown view: text selection and copy: d1 selection model ✅, d2 widget, mdview and Help menus ✅ (done). | ✅ | d1: M, d2: M | d1: Sonnet, d2: Sonnet |
 | 9.4 Useful apps. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.4e Games on the game library, with sound, all after 9.17a, 9.17h1 and h2 (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
+| &nbsp;&nbsp;&nbsp;9.4e Games on the game library, with sound, all after 9.17a, 9.17h1 and h2 (`modules/apps/games.md`): e1 folder, shared code and Snake ([`games-snake.md`](.claude/plans/games-snake.md)), e2 Drop, falling blocks ([`games-drop.md`](.claude/plans/games-drop.md)), e3 Lander ([`games-lander.md`](.claude/plans/games-lander.md)), e4 Swarm, alien shooter ([`games-swarm.md`](.claude/plans/games-swarm.md)), e5a Klondike engine ([`games-solitaire-rules.md`](.claude/plans/games-solitaire-rules.md)), e5b Solitaire ([`games-solitaire-ui.md`](.claude/plans/games-solitaire-ui.md), after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
 | 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core ✅, e2 shell: window, tree, tabs, editor ✅, e3 projects, Markdown and hex tabs ✅, e4 Play and output ✅, e5 Settings dialog ✅. | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M | e1: Sonnet, e2: Opus, e3: Sonnet, e4: Sonnet, e5: Sonnet |
-| 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 (`settings-services.md`). | ✅ | S | Sonnet |
+| 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 ([`settings-services.md`](.claude/plans/settings-services.md)). | ✅ | S | Sonnet |
 | 9.15 Andre: redraw the UI. |  |  |  |
 
 ### 9.17 Game library `sdk/game/` → needs 9.0
@@ -58,19 +58,19 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 9.17c Protocol 5 smoke test (`game-smoke.md`; needs the card reflashed; stop and report). | ✅ | S | Sonnet |
-| 9.17d WM full-screen handover (`game-handover.md`). | ✅ | M | Opus |
-| 9.17e1 Full-screen backend (`game-fullscreen.md`). | ✅ | M | Opus |
-| 9.17e2 Run-time switch and Ctrl+Enter (`game-toggle.md`). | ✅ | S | Sonnet |
-| 9.17f1 WM double-buffered windows and frame events (`game-wm-double.md`). | ✅ | M | Opus |
-| 9.17f2 Game windows on them (`game-double.md`). | ✅ | S | Sonnet |
-| 9.17g1 Lua binding `game.so` (`game-lua.md`). | ✅ | M | Sonnet |
-| 9.17g2 Runner `/sys/game` (`game-runner.md`). | ✅ | S | Sonnet |
-| 9.17h1 Beep, synth effects, audio thread; needs 11.3b2 (`game-sfx.md`). | ✅ | M | Sonnet |
-| 9.17h2 MML tunes (`game-mml.md`). | ✅ | M | Sonnet |
-| 9.17h3 Samples and the PCM stream; needs 11.11c, 11.3c2 (`game-sound.md`). | ✅ | M | Sonnet |
-| 9.17h4 Music files (`game-music.md`). | ✅ | S | Sonnet |
-| 9.17h5 Lua `game.audio`, after g1 (`game-lua-audio.md`). | ✅ | M | Sonnet |
+| 9.17c Protocol 5 smoke test ([`game-smoke.md`](.claude/plans/game-smoke.md); needs the card reflashed; stop and report). | ✅ | S | Sonnet |
+| 9.17d WM full-screen handover ([`game-handover.md`](.claude/plans/game-handover.md)). | ✅ | M | Opus |
+| 9.17e1 Full-screen backend ([`game-fullscreen.md`](.claude/plans/game-fullscreen.md)). | ✅ | M | Opus |
+| 9.17e2 Run-time switch and Ctrl+Enter ([`game-toggle.md`](.claude/plans/game-toggle.md)). | ✅ | S | Sonnet |
+| 9.17f1 WM double-buffered windows and frame events ([`game-wm-double.md`](.claude/plans/game-wm-double.md)). | ✅ | M | Opus |
+| 9.17f2 Game windows on them ([`game-double.md`](.claude/plans/game-double.md)). | ✅ | S | Sonnet |
+| 9.17g1 Lua binding `game.so` ([`game-lua.md`](.claude/plans/game-lua.md)). | ✅ | M | Sonnet |
+| 9.17g2 Runner `/sys/game` ([`game-runner.md`](.claude/plans/game-runner.md)). | ✅ | S | Sonnet |
+| 9.17h1 Beep, synth effects, audio thread; needs 11.3b2 ([`game-sfx.md`](.claude/plans/game-sfx.md)). | ✅ | M | Sonnet |
+| 9.17h2 MML tunes ([`game-mml.md`](.claude/plans/game-mml.md)). | ✅ | M | Sonnet |
+| 9.17h3 Samples and the PCM stream; needs 11.11c, 11.3c2 ([`game-sound.md`](.claude/plans/game-sound.md)). | ✅ | M | Sonnet |
+| 9.17h4 Music files ([`game-music.md`](.claude/plans/game-music.md)). | ✅ | S | Sonnet |
+| 9.17h5 Lua `game.audio`, after g1 ([`game-lua-audio.md`](.claude/plans/game-lua-audio.md)). | ✅ | M | Sonnet |
 
 ### 10. I2C API (anytime after 2)
 
@@ -82,28 +82,28 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. Plan `audio-i2s.md`; needs Andre at the board (listening). | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.2b I2S driver (DMA, fixed 44.1 kHz) and speaker on/off; removes 11.2a's command. Plan `audio-i2s.md`; after 11.2a's report. | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.2c Mixer task: sums the registered sources, master volume (saved), no clipping; silence when idle; kshell `audio mixtest`. Plan `audio-mixer.md`; after 11.2b. | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.3a Beep: kernel source, `ace_beep`, the BEEP line (rising edge), `beep` program, `term` bell; the whole API's shape in audio.md "Audio API and beep (11.3a)". Plan `audio-beep.md`; after 11.2c. | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Plan `audio-synth.md`; needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.3c1 PCM streams, kernel side: conversion to 44.1 kHz stereo (any rate 8-48 kHz, 8/16-bit, mono/stereo), 2 rings, mixer source, `audio_pcm_*`, kshell `audio pcmtest`. Plan `audio-pcm.md`; after 11.3a. | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.3c2 PCM stream fds: `file_pcm.c`, `ace_pcm_open` (write blocks, O_NONBLOCK, poll, close drains), `pcmtest`. Plan `audio-pcm.md`; after 11.3c1. | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.3d Master volume: `ace_audio_volume`/`ace_audio_set_volume`, `volume [N|+N|-N]` command, deferred save to `/sd/var/volume` (`audio_save` task). Plan `audio-volume.md`; needs 11.2c, 11.3a. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.2a Smoke test: 440 Hz square wave over I2S, 44.1 kHz 16-bit stereo, GPIO 2 high, low amplitude; a temporary kshell command; stop and report. Plan [`audio-i2s.md`](.claude/plans/audio-i2s.md); needs Andre at the board (listening). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.2b I2S driver (DMA, fixed 44.1 kHz) and speaker on/off; removes 11.2a's command. Plan [`audio-i2s.md`](.claude/plans/audio-i2s.md); after 11.2a's report. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.2c Mixer task: sums the registered sources, master volume (saved), no clipping; silence when idle; kshell `audio mixtest`. Plan [`audio-mixer.md`](.claude/plans/audio-mixer.md); after 11.2b. | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.3a Beep: kernel source, `ace_beep`, the BEEP line (rising edge), `beep` program, `term` bell; the whole API's shape in audio.md "Audio API and beep (11.3a)". Plan [`audio-beep.md`](.claude/plans/audio-beep.md); after 11.2c. | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Plan [`audio-synth.md`](.claude/plans/audio-synth.md); needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.3c1 PCM streams, kernel side: conversion to 44.1 kHz stereo (any rate 8-48 kHz, 8/16-bit, mono/stereo), 2 rings, mixer source, `audio_pcm_*`, kshell `audio pcmtest`. Plan [`audio-pcm.md`](.claude/plans/audio-pcm.md); after 11.3a. | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.3c2 PCM stream fds: `file_pcm.c`, `ace_pcm_open` (write blocks, O_NONBLOCK, poll, close drains), `pcmtest`. Plan [`audio-pcm.md`](.claude/plans/audio-pcm.md); after 11.3c1. | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.3d Master volume: `ace_audio_volume`/`ace_audio_set_volume`, `volume [N|+N|-N]` command, deferred save to `/sd/var/volume` (`audio_save` task). Plan [`audio-volume.md`](.claude/plans/audio-volume.md); needs 11.2c, 11.3a. | ✅ | S | Sonnet |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
 | 11.8 Volume button on the bar, next to the clock: slider for the master volume, speaker on/off (headphones always play). Split, DECISIONS "Volume button (11.8) planned" (`modules/kernel/audio.md`). Order: a → b. | ✅ | | |
-| &nbsp;&nbsp;&nbsp;11.8a Speaker switch for programs: `ace_audio_speaker`/`ace_audio_set_speaker`, saved in `/sd/var/speaker`, `volume speaker [on\|off]`. Plan `volume-speaker.md`; after 11.3d. | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.8b WM: speaker icon on the bar and its drop-down (slider, Speaker line), drawn by the WM like the calendar. Plan `volume-bar.md`; after 11.8a. | ✅ | M | Sonnet |
-| 11.9 Synthesizer program `/sys/wm/synth` (`modules/apps/synth.md`): a slider widget `ui_slider` (`ui-slider.md`), b the program: waveform, level and ADSR sliders, notes on the keyboard, on-screen piano, needs a, 11.3b2 (`synth-app.md`). Order: a → b. | ✅ | a: S, b: M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.8a Speaker switch for programs: `ace_audio_speaker`/`ace_audio_set_speaker`, saved in `/sd/var/speaker`, `volume speaker [on\|off]`. Plan [`volume-speaker.md`](.claude/plans/volume-speaker.md); after 11.3d. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.8b WM: speaker icon on the bar and its drop-down (slider, Speaker line), drawn by the WM like the calendar. Plan [`volume-bar.md`](.claude/plans/volume-bar.md); after 11.8a. | ✅ | M | Sonnet |
+| 11.9 Synthesizer program `/sys/wm/synth` (`modules/apps/synth.md`): a slider widget `ui_slider` ([`ui-slider.md`](.claude/plans/ui-slider.md)), b the program: waveform, level and ADSR sliders, notes on the keyboard, on-screen piano, needs a, 11.3b2 ([`synth-app.md`](.claude/plans/synth-app.md)). Order: a → b. | ✅ | a: S, b: M | Sonnet |
 | 11.10 WAV playback (`modules/apps/player.md`, DECISIONS "WAV playback (11.10)"): a reader library, a text and a GUI player. Order: a → b, c1 → c2 (b and c1 independent). | ✅ | | |
-| &nbsp;&nbsp;&nbsp;11.10a WAV reader `sdk/wav/` (`<wav.h>`, always 16-bit out, `wav_open_mem`), host tests, `doc/developer/wav.md`. Plan `wav-lib.md`. | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.10b `play [-q] file...`: progress line, keys (pause, seek, next), `tone.wav`, `audio.t`. Plan `play-cmd.md`; needs 11.10a, 11.3c2. | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.10c1 GUI `player`: sleek dark window drawn in code (7-segment LCD, scrolling title, seek bar, transport, volume bar), folder playlist, Start menu, Files opens `.wav`. Plan `player-app.md`; needs 11.10a, 11.3c2 (11.3d for the volume bar). | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.10c2 Player spectrum: 256-point integer FFT, 16 bars with peak caps. Plan `player-app.md`; after 11.10c1. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.10a WAV reader `sdk/wav/` (`<wav.h>`, always 16-bit out, `wav_open_mem`), host tests, `doc/developer/wav.md`. Plan [`wav-lib.md`](.claude/plans/wav-lib.md). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.10b `play [-q] file...`: progress line, keys (pause, seek, next), `tone.wav`, `audio.t`. Plan [`play-cmd.md`](.claude/plans/play-cmd.md); needs 11.10a, 11.3c2. | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.10c1 GUI `player`: sleek dark window drawn in code (7-segment LCD, scrolling title, seek bar, transport, volume bar), folder playlist, Start menu, Files opens `.wav`. Plan [`player-app.md`](.claude/plans/player-app.md); needs 11.10a, 11.3c2 (11.3d for the volume bar). | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.10c2 Player spectrum: 256-point integer FFT, 16 bars with peak caps. Plan [`player-app.md`](.claude/plans/player-app.md); after 11.10c1. | ✅ | S | Sonnet |
 | 11.11 MP3 playback (`modules/apps/player.md`, DECISIONS "MP3 playback (11.11)"): minimp3 (Andre's OK 2026-12-14), `<mp3.h>`, `<audiofile.h>`; same GUI as 11.10 with MP3 added. Order: a → b → c. | ✅ | | |
-| &nbsp;&nbsp;&nbsp;11.11a Smoke: vendor minimp3 `sdk/mp3/`, `mp3smoke` measures µs/frame and stack on the board, `tone.mp3`; stop and report. Plan `mp3-smoke.md`. | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.11b MP3 reader `<mp3.h>` (Xing length/TOC seek, tags skipped), host tests with ffmpeg-made fixtures, `doc/developer/mp3.md`. Plan `mp3-lib.md`; needs 11.11a, 11.10a. | ✅ | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;11.11c `<audiofile.h>` (sniffs WAV/MP3); `play` and `player` switch to it, Files opens `.mp3`, `audio.t`. Plan `audiofile.md`; needs 11.11b, 11.10. | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.11a Smoke: vendor minimp3 `sdk/mp3/`, `mp3smoke` measures µs/frame and stack on the board, `tone.mp3`; stop and report. Plan [`mp3-smoke.md`](.claude/plans/mp3-smoke.md). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.11b MP3 reader `<mp3.h>` (Xing length/TOC seek, tags skipped), host tests with ffmpeg-made fixtures, `doc/developer/mp3.md`. Plan [`mp3-lib.md`](.claude/plans/mp3-lib.md); needs 11.11a, 11.10a. | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;11.11c `<audiofile.h>` (sniffs WAV/MP3); `play` and `player` switch to it, Files opens `.mp3`, `audio.t`. Plan [`audiofile.md`](.claude/plans/audiofile.md); needs 11.11b, 11.10. | ✅ | M | Sonnet |
 
 ### 12. Project webpage
 

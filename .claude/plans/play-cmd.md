@@ -1,8 +1,8 @@
 # Plan: `play`, the text WAV player (11.10b)
 
 One DEVELOP session, one commit. Needs 11.10a (`sdk/wav/wav.h`, plan
-`wav-lib.md`) and 11.3c2 (`ace_pcm_open` in `sdk/include/ace/audio.h`, plan
-`audio-pcm.md`): check that both exist first; if either is missing, stop.
+[`wav-lib.md`](wav-lib.md)) and 11.3c2 (`ace_pcm_open` in `sdk/include/ace/audio.h`, plan
+[`audio-pcm.md`](audio-pcm.md)): check that both exist first; if either is missing, stop.
 
 ## Goal
 

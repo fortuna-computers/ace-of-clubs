@@ -1,7 +1,7 @@
 # Plan: volume button on the bar (11.8b)
 
 One DEVELOP session, one commit. Needs 11.8a (`ace_audio_speaker`,
-`ace_audio_set_speaker`; plan `volume-speaker.md`), 11.3d
+`ace_audio_set_speaker`; plan [`volume-speaker.md`](volume-speaker.md)), 11.3d
 (`ace_audio_volume`, `ace_audio_set_volume`) and 11.3a (`ace_beep`). Check
 `sdk/include/ace/audio.h` has all five; if not, stop.
 

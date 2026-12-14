@@ -1,7 +1,7 @@
 # Plan: slider widget `ui_slider` (11.9a)
 
 One DEVELOP session, one commit. Needs nothing beyond the widget library as
-it is. Used next by the `synth` program (11.9b, `synth-app.md`) and later by
+it is. Used next by the `synth` program (11.9b, [`synth-app.md`](synth-app.md)) and later by
 the volume button (11.8).
 
 ## Goal

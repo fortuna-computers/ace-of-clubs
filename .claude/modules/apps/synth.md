@@ -1,6 +1,6 @@
 # Synthesizer (`/sys/wm/synth`, task 11.9)
 
-A WM window that plays the kernel synthesizer (11.3b) from the keyboard: one patch (waveform, level, ADSR) for all notes, an on-screen piano. What it does for the user: `doc/user/apps/gui/synth.md` (written by 11.9b). Plans: `ui-slider.md` (11.9a), `synth-app.md` (11.9b).
+A WM window that plays the kernel synthesizer (11.3b) from the keyboard: one patch (waveform, level, ADSR) for all notes, an on-screen piano. What it does for the user: `doc/user/apps/gui/synth.md` (written by 11.9b). Plans: [`ui-slider.md`](../../plans/ui-slider.md) (11.9a), [`synth-app.md`](../../plans/synth-app.md) (11.9b).
 
 ## Code map
 

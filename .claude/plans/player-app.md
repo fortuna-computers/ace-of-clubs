@@ -1,8 +1,8 @@
 # Plan: `player`, the GUI music player (11.10c1, 11.10c2)
 
 Two DEVELOP sessions, one commit each. Both need 11.10a (`sdk/wav/wav.h`,
-plan `wav-lib.md`) and 11.3c2 (`ace_pcm_open`, plan `audio-pcm.md`); the
-volume bar needs 11.3d (`ace_audio_volume`, plan `audio-volume.md`). Check
+plan [`wav-lib.md`](wav-lib.md)) and 11.3c2 (`ace_pcm_open`, plan [`audio-pcm.md`](audio-pcm.md)); the
+volume bar needs 11.3d (`ace_audio_volume`, plan [`audio-volume.md`](audio-volume.md)). Check
 `wav_open` and `ace_pcm_open` exist first; if either is missing, stop. If
 `ace_audio_volume` is missing, build without the volume bar (leave its
 space empty) and note it in the commit. 11.10b (`play`) is not needed but

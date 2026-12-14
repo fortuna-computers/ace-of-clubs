@@ -3,7 +3,7 @@
 ## Goal
 A sixth Settings page, **Services**, after Processes: the services init knows, their state,
 Start / Stop / Restart, and a "Start at boot" check box saved through Apply. Program layer only
-(`programs/settings/`). Needs 3.14 (`sdk/service/`, plans `service-init.md`, `service-cmd.md`)
+(`programs/settings/`). Needs 3.14 (`sdk/service/`, plans [`service-init.md`](service-init.md), [`service-cmd.md`](service-cmd.md))
 and 9.4g2 (the Processes page, which makes key-less pages work and is the template for the
 list and the 2 s refresh; `plans/settings-processes.md`).
 

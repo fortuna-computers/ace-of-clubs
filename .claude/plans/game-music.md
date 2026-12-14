@@ -1,6 +1,6 @@
 # Plan: game audio, part 4: streamed music files (9.17h4)
 
-After 9.17h3 (`game-sound.md`): uses its stream, thread pacing and resampler.
+After 9.17h3 ([`game-sound.md`](game-sound.md)): uses its stream, thread pacing and resampler.
 
 ## Goal
 

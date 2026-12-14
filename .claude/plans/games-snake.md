@@ -1,6 +1,6 @@
 # Plan: games folder and Snake (9.4e1)
 
-First of the 9.4e series. Needs 9.17a (`sdk/game/`, plan `game-core.md`), 9.17h1 and 9.17h2 (game sound, `game-sfx.md`, `game-mml.md`) developed first: check that `sdk/game/game.h` exists and declares `game_music_mml` before starting.
+First of the 9.4e series. Needs 9.17a (`sdk/game/`, plan `game-core.md`), 9.17h1 and 9.17h2 (game sound, [`game-sfx.md`](game-sfx.md), [`game-mml.md`](game-mml.md)) developed first: check that `sdk/game/game.h` exists and declares `game_music_mml` before starting.
 
 ## Goal
 

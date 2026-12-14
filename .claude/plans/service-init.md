@@ -87,7 +87,8 @@ const char *service_state_name(service_state s);       // "stopped", "running", 
      `init: service telnetd ended (exit 1); starting it again in 5 s`.
 4. **Built-in definitions:** in `programs/etc/system.conf`, an empty `[services]` section with
    a comment showing the format, and `services =` (empty) under `[init]` with a comment. If
-   telnetd (8.6a) is already built, add `telnetd = /sys/telnetd` (not in `init.services`).
+   telnetd (8.6a) / httpd (8.6b2) are already built, add `telnetd = /sys/sh/telnetd` /
+   `httpd = /sys/sh/httpd` (not in `init.services`).
 5. **Host tests** (`sdk/service/test/test_service_proto.c`, `programs/init/test/test_init_service.c`,
    both in `make test`, next to `test_wm_proto` in `kernel/Makefile:259`):
    - proto: round trip of every verb; a command with spaces; a name too long / with a `.` or a

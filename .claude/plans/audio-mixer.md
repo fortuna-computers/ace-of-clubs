@@ -1,7 +1,7 @@
 # Plan: audio mixer (11.2c)
 
 One DEVELOP session, one commit. Needs 11.2b (the `i2s_out` driver, plan
-`audio-i2s.md`): read `kernel/drivers/i2s_out.h` first; if 11.2b isn't in
+[`audio-i2s.md`](audio-i2s.md)): read `kernel/drivers/i2s_out.h` first; if 11.2b isn't in
 the tree, stop.
 
 ## Goal

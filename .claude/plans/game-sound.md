@@ -1,6 +1,6 @@
 # Plan: game audio, part 3: samples and the PCM stream (9.17h3)
 
-After 9.17h1 (`game-sfx.md`) and h2. Needs 11.3c2 (`ace_pcm_open`) and 11.11c (`<audiofile.h>`, `af_open_mem`) developed: check `sdk/audiofile/` (or wherever `audiofile.md` put it) exists first.
+After 9.17h1 ([`game-sfx.md`](game-sfx.md)) and h2. Needs 11.3c2 (`ace_pcm_open`) and 11.11c (`<audiofile.h>`, `af_open_mem`) developed: check `sdk/audiofile/` (or wherever [`audiofile.md`](audiofile.md) put it) exists first.
 
 ## Goal
 

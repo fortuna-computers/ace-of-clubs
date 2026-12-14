@@ -1,9 +1,9 @@
 # Plan: master volume (11.3d)
 
 One DEVELOP session, one commit. Needs 11.2c (the mixer, plan
-`audio-mixer.md`) and 11.3a (`<ace/audio.h>`, `proc_ace_audio.c`,
+[`audio-mixer.md`](audio-mixer.md)) and 11.3a (`<ace/audio.h>`, `proc_ace_audio.c`,
 `test/board/audio.t`, `doc/developer/ace/ace-audio.md`, plan
-`audio-beep.md`): read `kernel/audio.h` and `sdk/include/ace/audio.h` first;
+[`audio-beep.md`](audio-beep.md)): read `kernel/audio.h` and `sdk/include/ace/audio.h` first;
 if either is missing, stop.
 
 ## Goal

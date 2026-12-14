@@ -4,9 +4,9 @@ Three parts over the kernel's PCM streams (11.3c, `ace_pcm_open`): the WAV
 reader library `sdk/wav/` (`<wav.h>`), the shell program `play` and the WM
 music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 `doc/user/apps/shell/play.md` (11.10b), `doc/user/apps/gui/player.md`
-(11.10c1). Plans: `wav-lib.md` (11.10a), `play-cmd.md` (11.10b),
-`player-app.md` (11.10c1, c2); MP3 (11.11): `mp3-smoke.md` (11.11a),
-`mp3-lib.md` (11.11b), `audiofile.md` (11.11c); behavior in
+(11.10c1). Plans: [`wav-lib.md`](../../plans/wav-lib.md) (11.10a), [`play-cmd.md`](../../plans/play-cmd.md) (11.10b),
+[`player-app.md`](../../plans/player-app.md) (11.10c1, c2); MP3 (11.11): [`mp3-smoke.md`](../../plans/mp3-smoke.md) (11.11a),
+[`mp3-lib.md`](../../plans/mp3-lib.md) (11.11b), [`audiofile.md`](../../plans/audiofile.md) (11.11c); behavior in
 `doc/developer/mp3.md` and `doc/developer/audiofile.md`.
 
 ## Code map

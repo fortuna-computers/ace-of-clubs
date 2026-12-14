@@ -20,7 +20,7 @@ Settled: `modules/apps/game.md`, DECISIONS "Game library (9.17)" (Lua) and "Game
 1. The module files; `rom.cmake` (as `ui.so`, line 63); `make test` wiring of the host test (as `ui.so/test/test_lui.c`).
 2. Host tests (below).
 3. Board: `programs/tests/gamelua.lua` (starts `/sys/wm` itself like `uilua.lua`), `test/board/gamelua.t` (`% needs card`), `test/board/README.md`'s table.
-4. Docs: `doc/game/lua.md` (the reference: every callback and function; differences from LÖVE in a short list: colors are palette indexes, fixed dt, no `love.graphics.push/pop`, no shaders; sound comes in 9.17h5, `game-lua-audio.md`); `doc/developer/lua/README.md` lists the module; `doc/game/README.md` page list. `.claude/modules/apps/game.md` Code map: `programs/lualib/game.so/`. `.claude/COVERAGE.md`.
+4. Docs: `doc/game/lua.md` (the reference: every callback and function; differences from LÖVE in a short list: colors are palette indexes, fixed dt, no `love.graphics.push/pop`, no shaders; sound comes in 9.17h5, [`game-lua-audio.md`](game-lua-audio.md)); `doc/developer/lua/README.md` lists the module; `doc/game/README.md` page list. `.claude/modules/apps/game.md` Code map: `programs/lualib/game.so/`. `.claude/COVERAGE.md`.
 5. TASKS.md: 9.17g1 done; delete this plan in the same commit.
 
 ## Tests

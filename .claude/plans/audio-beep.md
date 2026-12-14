@@ -1,7 +1,7 @@
 # Plan: beep (11.3a)
 
 One DEVELOP session, one commit. Needs 11.2b (`kernel/drivers/i2s_out.h`)
-and 11.2c (`kernel/audio.h`, plan `audio-mixer.md`): read `kernel/audio.h`
+and 11.2c (`kernel/audio.h`, plan [`audio-mixer.md`](audio-mixer.md)): read `kernel/audio.h`
 first; if the mixer isn't in the tree, stop.
 
 ## Goal

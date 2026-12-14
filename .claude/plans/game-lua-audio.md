@@ -1,6 +1,6 @@
 # Plan: game audio, part 5: Lua `game.audio` (9.17h5)
 
-After 9.17g1 (`game.so`, `game-lua.md`) and 9.17h1-h4 (the whole C Sound API exists).
+After 9.17g1 (`game.so`, [`game-lua.md`](game-lua.md)) and 9.17h1-h4 (the whole C Sound API exists).
 
 ## Goal
 

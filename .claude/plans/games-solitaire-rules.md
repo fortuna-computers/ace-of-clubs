@@ -1,6 +1,6 @@
 # Plan: Klondike rules engine (9.4e5a)
 
-First of two Solitaire tasks; 9.4e5b (`games-solitaire-ui.md`) builds the game on it. Needs 9.4e1 only for the folder (`programs/games/`) and `make test` wiring pattern; no game library code here.
+First of two Solitaire tasks; 9.4e5b ([`games-solitaire-ui.md`](games-solitaire-ui.md)) builds the game on it. Needs 9.4e1 only for the folder (`programs/games/`) and `make test` wiring pattern; no game library code here.
 
 ## Goal
 

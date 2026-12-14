@@ -1,6 +1,6 @@
 # Plan: game audio, part 2: MML tunes (9.17h2)
 
-After 9.17h1 (`game-sfx.md`): uses its audio thread, `gaudio_step` and the fake audio backend.
+After 9.17h1 ([`game-sfx.md`](game-sfx.md)): uses its audio thread, `gaudio_step` and the fake audio backend.
 
 ## Goal
 

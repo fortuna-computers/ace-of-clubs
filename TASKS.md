@@ -67,7 +67,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, all after 9.17a (`modules/apps/games.md`): e1 folder, shared code and Snake (`games-snake.md`), e2 Drop, falling blocks (`games-drop.md`), e3 Lander (`games-lander.md`), e4 Swarm, alien shooter (`games-swarm.md`), e5a Klondike engine (`games-solitaire-rules.md`), e5b Solitaire (`games-solitaire-ui.md`, after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app: a appearance and b system (done, `modules/apps/settings.md`), c input; also desktop settings: background color and image (was 9.7). | ✅ | a: L, b: M | c: Sonnet |
 | 9.5 Programming IDE for Lua (C later): projects, tree, tabs, Play (`modules/apps/ide.md`). Order: a, b, c (after 9.2.21), d (after 9.2.19a2, d) any time; e1 → e2 → e3 → e4 → e5. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.5c File dialog folder mode `UI_FILE_FOLDER`, needs 9.2.21 (`ui-file-folder.md`). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.5d Code editor options at run time, needs 9.2.19a2, d (`code-options.md`). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.5e IDE program: e1 pure core (`ide-core.md`), e2 shell: window, tree, tabs, editor, needs a, b, 9.2.17b, 9.2.19b, 9.4d2 (`ide-shell.md`), e3 projects, Markdown and hex tabs, needs c, 9.2.18c, 9.16a2 (`ide-projects.md`), e4 Play and output (`ide-run.md`), e5 Settings dialog, needs d, 9.2.20, 9.3c1, 9.2.19c3 (`ide-settings.md`). | ✅ | e1: S, e2: L, e3: M, e4: M, e5: M | e1: Sonnet, e2: Opus, e3: Sonnet, e4: Sonnet, e5: Sonnet |
 | 9.9 File manager, two panes (`modules/apps/files.md`). Order: a1 → a2 (after 9.2.17b); b; c after b, 9.2.17c, a1; d after c, a2. |  |  |  |
@@ -301,6 +300,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.4g Settings Processes page: g1 `ace_mem_info`, g2 the page.
   - [x] 9.4c Calculator, Standard and Programmer: a engines (`programs/calc/calc_std`, `calc_prog`), b the window (`/sys/calc`, `modules/apps/calc.md`).
 - 9.5 Programming IDE for Lua (open parts in Part 1).
+  - [x] 9.5c File dialog folder mode `UI_FILE_FOLDER` (`ui_filedlg.c`): folders only, Select returns the typed, selected or shown folder.
   - [x] 9.5b Split widget `ui_split` (`sdk/ui/ui_split.c`): two panes and a draggable bar, `UI_SPLIT_LAYOUT`/`UI_CHANGED`.
   - [x] 9.5a Tab strip widget `ui_tabs` (`sdk/ui/ui_tabs.c`): tabs with text and data, modified dot, close box, scroll arrows, `UI_CHANGED`/`UI_TAB_CLOSE`.
 - [x] 9.6 Boot into the GUI by default.

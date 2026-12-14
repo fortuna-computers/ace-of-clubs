@@ -215,7 +215,7 @@ one out of range.
 ### File dialog
 
 ```c fragment
-typedef enum { UI_FILE_OPEN, UI_FILE_SAVE } ui_file_mode;
+typedef enum { UI_FILE_OPEN, UI_FILE_SAVE, UI_FILE_FOLDER } ui_file_mode;
 ui_window *ui_file_dialog(ui_window *owner, ui_file_mode mode, const char *title,
                           const char *path, const char *filter, ui_cb cb, void *user);
 const char *ui_file_dialog_path(ui_window *dlg);
@@ -251,6 +251,16 @@ Save refuses `/` and `/sys` (and below) as read-only (the check is by path, so a
 write-protected SD card isn't seen), needs the folder to exist, and asks
 "Replace it?" for an existing file. Each refusal is an error box and the
 dialog stays. No extension is added on Save. Paths are at most 255 bytes.
+
+`UI_FILE_FOLDER` picks a **folder**: the list shows folders only, the field is
+**Folder:**, the default button is **Select**, there is no type drop-down (a
+`filter` fails with `EINVAL`) and `title` `NULL` is "Select Folder". Enter or a
+double-click on a row only enters that folder; **Select** (or Enter in the
+field) returns the folder typed in the field (relative or absolute; a missing
+folder or a file is the error box "Folder not found: path"), else the selected
+row's folder, else the folder shown. `/` can be returned, and read-only folders
+aren't refused: the program gets the error when it writes. A `path` that is a
+file starts in its folder with the field empty.
 
 `ui_file_dialog` returns the dialog and calls `cb` (the `UI_DIALOG_DONE`
 callback, may be `NULL`) when it ends; inside `cb`, after `UI_ID_OK`,

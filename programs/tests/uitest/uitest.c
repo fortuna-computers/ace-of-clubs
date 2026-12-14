@@ -1162,6 +1162,16 @@ static void test_boxes(void)
     CHECK(ui_dialog_run(fl) == UI_ID_CANCEL);
     pump(100);
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
+
+    // Folder mode (9.5c) on "/": opens and cancels (the rows are checked by the host test).
+    ui_window *fo = ui_file_dialog(owner, UI_FILE_FOLDER, NULL, "/", NULL, NULL, NULL);
+    CHECK(fo != NULL);
+    pump(300);
+    CHECK(wm_sync() == 0 && list() && window_titled("Select Folder") != NULL);
+    ui_timer(100, false, end_with_cancel, fo);
+    CHECK(ui_dialog_run(fo) == UI_ID_CANCEL);
+    pump(100);
+    CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
     ui_widget_destroy(owner);
     pump(100);
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 0);

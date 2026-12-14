@@ -125,19 +125,19 @@ static void test_join_parent(void)
 static void test_read(void)
 {
     ui_fd_entry *e;
-    int n = ui__fd_read(root, NULL, &e);
+    int n = ui__fd_read(root, NULL, false, &e);
     assert(n == 5);
     const char *want[] = { "sub", ".hid", "a.md", "B.txt", "c.MD" };
     for (int i = 0; i < n; i++)
         assert(strcmp(e[i].name, want[i]) == 0 && e[i].dir == (i == 0));
     ui__fd_free(e, n);
 
-    n = ui__fd_read(root, "*.md", &e);   // folders stay, fnmatch is case-sensitive
+    n = ui__fd_read(root, "*.md", false, &e);   // folders stay, fnmatch is case-sensitive
     assert(n == 2 && e[0].dir && strcmp(e[1].name, "a.md") == 0);
     ui__fd_free(e, n);
 
     errno = 0;
-    assert(ui__fd_read(path_of("nope"), NULL, &e) == -1 && errno == ENOENT);
+    assert(ui__fd_read(path_of("nope"), NULL, false, &e) == -1 && errno == ENOENT);
 }
 
 // ---- The dialog -----------------------------------------------------------------
@@ -428,6 +428,78 @@ static void test_errors(void)
     ui_exit();
 }
 
+static void select_sub(int id, void *user)
+{
+    (void)id, (void)user;
+    ui_widget *box = NULL;
+    for (ui_widget *r = ui_g.windows; r != NULL; r = r->win->next) {
+        if (r->win->dialog && !r->win->ended && !r->dying)
+            box = r;
+    }
+    assert(box != NULL);
+    ui_widget_set_text(FIELD(box), "sub");
+    click(button(box, "Select"));
+}
+
+static void test_folder(void)
+{
+    ui_window *win = setup();
+    // Only folders; nothing selected: Select returns the folder shown.
+    ui_window *d = open_dialog(win, UI_FILE_FOLDER, root, NULL);
+    assert(fake_count("modal \"Select Folder\"") == 1 && button(d, "Select") != NULL);
+    assert(strcmp(rows(d), "sub/") == 0 && strcmp(ui_widget_text(FIELD(d)), "") == 0);
+    click(button(d, "Select"));
+    assert(got.n == 1 && got.result == UI_ID_OK && strcmp(got.path, root) == 0);
+
+    // A selected row is picked by Select; Enter on it only enters.
+    d = open_dialog(win, UI_FILE_FOLDER, root, NULL);
+    ui_list_select(LIST(d), 0, true);
+    click(button(d, "Select"));
+    assert(got.n == 1 && strcmp(got.path, path_of("sub")) == 0);
+    d = open_dialog(win, UI_FILE_FOLDER, root, NULL);
+    ui_list_select(LIST(d), 0, true);
+    ui_widget_focus(LIST(d));
+    key(d, HID_ENTER);
+    assert(got.n == 0 && strcmp(rows(d), "") == 0);
+    click(button(d, "Select"));   // now in sub, nothing selected
+    assert(got.n == 1 && strcmp(got.path, path_of("sub")) == 0);
+
+    // Typed folders: relative, absolute, "..", missing, a file.
+    d = open_dialog(win, UI_FILE_FOLDER, path_of("sub"), NULL);
+    type_enter(d, "..", NULL);
+    assert(got.n == 1 && strcmp(got.path, root) == 0);
+    d = open_dialog(win, UI_FILE_FOLDER, root, NULL);
+    type_enter(d, "sub", NULL);
+    assert(got.n == 1 && strcmp(got.path, path_of("sub")) == 0);
+    d = open_dialog(win, UI_FILE_FOLDER, "/", NULL);
+    type_enter(d, "nodir", "OK");
+    assert(got.n == 0);
+    type_enter(d, "a.md", "OK");
+    assert(got.n == 0);
+    type_enter(d, path_of("sub"), NULL);
+    assert(got.n == 1 && strcmp(got.path, path_of("sub")) == 0);
+
+    // A file as the start: its folder, the field empty. "/" can be the result.
+    d = open_dialog(win, UI_FILE_FOLDER, path_of("a.md"), NULL);
+    assert(strcmp(ui_widget_text(FIELD(d)), "") == 0 && strcmp(rows(d), "sub/") == 0);
+    click(button(d, "Cancel"));
+    d = open_dialog(win, UI_FILE_FOLDER, "/", NULL);
+    click(button(d, "Select"));
+    assert(got.n == 1 && strcmp(got.path, "/") == 0);
+
+    // _run copies the result; a filter is refused.
+    char buf[300];
+    snprintf(buf, sizeof buf, "%s", root);
+    ui_timer(10, false, select_sub, NULL);
+    assert(ui_file_dialog_run(win, UI_FILE_FOLDER, NULL, NULL, buf, sizeof buf) == UI_ID_OK);
+    assert(strcmp(buf, path_of("sub")) == 0);
+    quiet(true);
+    errno = 0;
+    assert(ui_file_dialog(win, UI_FILE_FOLDER, NULL, NULL, "All|*", NULL, NULL) == NULL && errno == EINVAL);
+    quiet(false);
+    ui_exit();
+}
+
 int main(void)
 {
     make_tree();
@@ -438,6 +510,7 @@ int main(void)
     test_open();
     test_save();
     test_run();
+    test_folder();
     test_errors();
     rm_tree();
     printf("test_ui_filedlg: all passed\n");

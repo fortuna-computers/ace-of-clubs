@@ -99,7 +99,7 @@ static void show_dir(fd_state *st)
 static int load(fd_state *st, const char *dir)
 {
     ui_fd_entry *e = NULL;
-    int n = ui__fd_read(dir, patterns(st), &e);
+    int n = ui__fd_read(dir, patterns(st), st->mode == UI_FILE_FOLDER, &e);
     if (n < 0)
         return -1;
     if (dir != st->dir)   // reloading the folder shown: snprintf must not overlap
@@ -137,6 +137,44 @@ static bool is_dir(const char *path)
 {
     struct stat sb;
     return stat(path, &sb) == 0 && S_ISDIR(sb.st_mode);
+}
+
+static void finish(fd_state *st, const char *path)
+{
+    snprintf(st->result, sizeof st->result, "%s", path);
+    st->has_result = true;
+    ui_dialog_end(st->dlg, UI_ID_OK);
+}
+
+// Folder mode: typed text names the folder, else the selected row, else the one shown.
+static void accept_folder(fd_state *st)
+{
+    const char *text = ui_widget_text(st->field);
+    char path[UI_FD_PATH_MAX + 1];
+    if (text != NULL && text[0] != '\0') {
+        if (ui__fd_join(st->dir, text, path, sizeof path) != 0) {
+            errbox(st, "The path is too long.");
+            return;
+        }
+        if (!is_dir(path)) {
+            errbox(st, "Folder not found: %s", path);
+            return;
+        }
+    } else {
+        int row = ui_list_selected(st->list);
+        if (row >= 0) {
+            char name[300];
+            snprintf(name, sizeof name, "%s", ui_list_text(st->list, row));
+            name[strlen(name) - 1] = '\0';   // the "/"
+            if (ui__fd_join(st->dir, name, path, sizeof path) != 0) {
+                errbox(st, "The path is too long.");
+                return;
+            }
+        } else {
+            snprintf(path, sizeof path, "%s", st->dir);
+        }
+    }
+    finish(st, path);
 }
 
 static void accept(fd_state *st)
@@ -192,9 +230,7 @@ static void accept(fd_state *st)
                 return;
         }
     }
-    snprintf(st->result, sizeof st->result, "%s", path);
-    st->has_result = true;
-    ui_dialog_end(st->dlg, UI_ID_OK);
+    finish(st, path);
 }
 
 // ---- Events -----------------------------------------------------------------
@@ -225,13 +261,16 @@ static void on_row_activate(ui_widget *list, int event, void *arg, void *user)
 static void on_field_activate(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w, (void)event, (void)arg;
-    accept(user);
+    fd_state *st = user;
+    if (st->mode == UI_FILE_FOLDER)
+        accept_folder(st);
+    else
+        accept(st);
 }
 
 static void on_ok(ui_widget *w, int event, void *arg, void *user)
 {
-    (void)w, (void)event, (void)arg;
-    accept(user);
+    on_field_activate(w, event, arg, user);
 }
 
 static void on_up(ui_widget *w, int event, void *arg, void *user)
@@ -280,7 +319,7 @@ static int start(fd_state *st, const char *path)
                 strcpy(first, full);
             } else {
                 ui__fd_parent(full, first);
-                if (strcmp(full, "/") != 0)
+                if (st->mode != UI_FILE_FOLDER && strcmp(full, "/") != 0)
                     ui_widget_set_text(st->field, strrchr(full, '/') + 1);
             }
         }
@@ -299,8 +338,12 @@ ui_window *ui_file_dialog(ui_window *owner, ui_file_mode mode, const char *title
                           const char *path, const char *filter, ui_cb cb, void *user)
 {
     const char *fn = "ui_file_dialog";
-    if (mode != UI_FILE_OPEN && mode != UI_FILE_SAVE) {
+    if (mode != UI_FILE_OPEN && mode != UI_FILE_SAVE && mode != UI_FILE_FOLDER) {
         ui__fail(fn, EINVAL, "mode %d", (int)mode);
+        return NULL;
+    }
+    if (mode == UI_FILE_FOLDER && filter != NULL) {
+        ui__fail(fn, EINVAL, "a filter in folder mode");
         return NULL;
     }
     fd_state *st = calloc(1, sizeof *st);
@@ -314,11 +357,11 @@ ui_window *ui_file_dialog(ui_window *owner, ui_file_mode mode, const char *title
         return NULL;
     }
     if (title == NULL)
-        title = mode == UI_FILE_OPEN ? "Open" : "Save As";
+        title = mode == UI_FILE_OPEN ? "Open" : mode == UI_FILE_SAVE ? "Save As" : "Select Folder";
 
     int cw = 7, ch = 14;   // the dialog's own font: 0
     ui__font_cell(0, &cw, &ch);
-    const char *okname = mode == UI_FILE_OPEN ? "Open" : "Save";
+    const char *okname = mode == UI_FILE_OPEN ? "Open" : mode == UI_FILE_SAVE ? "Save" : "Select";
     const char *labels[2] = { okname, "Cancel" };
     int bw = ui__box_button_w(labels, 2, cw), bh = ch + 8, fh = ch + 6;
     int cwid = CONTENT_CELLS * cw;
@@ -352,7 +395,7 @@ ui_window *ui_file_dialog(ui_window *owner, ui_file_mode mode, const char *title
         ok = st->label != NULL && upb != NULL && st->list != NULL;
     }
     if (ok) {
-        ok = ui_label_new(dlg, UI_BOX_MARGIN, y_field + (fh - ch) / 2, labw, ch, "File name:") != NULL;
+        ok = ui_label_new(dlg, UI_BOX_MARGIN, y_field + (fh - ch) / 2, labw, ch, mode == UI_FILE_FOLDER ? "Folder:" : "File name:") != NULL;
         st->field = ok ? ui_field_new(dlg, UI_BOX_MARGIN + labw, y_field, cwid - labw, fh) : NULL;
         ok = st->field != NULL;
     }

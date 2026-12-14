@@ -567,8 +567,8 @@ void ui__fd_filter_free(ui_fd_filter *f);
 bool ui__fd_match(const char *pats, const char *name);
 // The folder's entries: all folders, the files matching pats (NULL: all);
 // folders first, then files, each case-insensitive. Hides "mq" at "/". The
-// count (free *out with ui__fd_free), or -1 and errno.
-int ui__fd_read(const char *dir, const char *pats, ui_fd_entry **out);
+// count (free *out with ui__fd_free), or -1 and errno. folders_only: no files.
+int ui__fd_read(const char *dir, const char *pats, bool folders_only, ui_fd_entry **out);
 void ui__fd_free(ui_fd_entry *e, int n);
 // typed (absolute or relative to dir) normalized into out (no ".", "..", "//",
 // no trailing "/" except "/"). -1 and ENAMETOOLONG past 255 bytes or n.

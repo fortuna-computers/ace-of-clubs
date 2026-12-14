@@ -95,7 +95,7 @@ void ui__fd_free(ui_fd_entry *e, int n)
     free(e);
 }
 
-int ui__fd_read(const char *dir, const char *pats, ui_fd_entry **out)
+int ui__fd_read(const char *dir, const char *pats, bool folders_only, ui_fd_entry **out)
 {
     DIR *d = opendir(dir);
     if (d == NULL)
@@ -115,7 +115,7 @@ int ui__fd_read(const char *dir, const char *pats, ui_fd_entry **out)
         if (stat(full, &st) != 0)
             continue;   // vanished, or a broken entry: nothing to pick
         bool isdir = S_ISDIR(st.st_mode);
-        if (!isdir && !ui__fd_match(pats, name))
+        if (!isdir && (folders_only || !ui__fd_match(pats, name)))
             continue;
         if (n == cap) {
             int ncap = cap == 0 ? 32 : cap * 2;

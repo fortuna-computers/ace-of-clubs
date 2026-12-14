@@ -764,12 +764,14 @@ static void open_file(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event, (void)arg;
     static char path[256];
-    ui_file_mode mode = user != NULL ? UI_FILE_SAVE : UI_FILE_OPEN;
+    int what = (int)(intptr_t)user;   // 0 open, 1 save, 2 folder
+    ui_file_mode mode = what == 2 ? UI_FILE_FOLDER : what == 1 ? UI_FILE_SAVE : UI_FILE_OPEN;
     int r = ui_file_dialog_run(ui_widget_window(w), mode, NULL,
-                               "Lua|*.lua|Markdown|*.md;*.markdown|All files|*", path, sizeof path);
+                               what == 2 ? NULL : "Lua|*.lua|Markdown|*.md;*.markdown|All files|*",
+                               path, sizeof path);
     char text[300];
     if (r == UI_ID_OK)
-        snprintf(text, sizeof text, "%s: %s", user != NULL ? "Save" : "Open", path);
+        snprintf(text, sizeof text, "%s: %s", what == 2 ? "Folder" : what == 1 ? "Save" : "Open", path);
     else
         snprintf(text, sizeof text, "File: %s", r < 0 ? strerror(errno) : result_name(r));
     ui_message_box_run(ui_widget_window(w), "File dialog", text, UI_MB_OK | UI_MB_INFO);
@@ -777,7 +779,7 @@ static void open_file(ui_widget *w, int event, void *arg, void *user)
 
 static void dialogs_window(void)
 {
-    ui_window *win = ui_window_new("Dialogs", 300, 270, 0);
+    ui_window *win = ui_window_new("Dialogs", 300, 300, 0);
     if (win == NULL)
         return;
     ui_widget *custom = ui_button_new(win, 10, 10, 130, 0, "Custom dialog");
@@ -811,6 +813,8 @@ static void dialogs_window(void)
     ui_widget *sb = ui_button_new(win, 150, 235, 140, 0, "Save file...");
     ui_on(ob, UI_CLICKED, open_file, NULL);
     ui_on(sb, UI_CLICKED, open_file, (void *)1);
+    ui_widget *fob = ui_button_new(win, 10, 265, 130, 0, "Select folder...");
+    ui_on(fob, UI_CLICKED, open_file, (void *)2);
 }
 
 // Tree view (9.2.17b): a fake file system. Each entry names its parent

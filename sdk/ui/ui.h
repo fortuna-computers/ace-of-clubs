@@ -934,7 +934,7 @@ int ui_font_dialog_font(ui_window *dlg);
 int ui_font_dialog_run(ui_window *owner, const char *title, int *font);
 
 // ---- File dialog (task 9.2.21) ---------------------------------------------
-typedef enum { UI_FILE_OPEN, UI_FILE_SAVE } ui_file_mode;
+typedef enum { UI_FILE_OPEN, UI_FILE_SAVE, UI_FILE_FOLDER } ui_file_mode;
 // A file dialog (a dialog) over owner (NULL: centered on the screen) to pick a
 // file to open or save: the folder shown with an Up button, a list (folders
 // first, as "name/"), a "File name:" field and, with a filter, a "Files of
@@ -950,8 +950,14 @@ typedef enum { UI_FILE_OPEN, UI_FILE_SAVE } ui_file_mode;
 // NULL: all files): "label|pat;pat|label|pat", patterns matched on the name with
 // fnmatch, e.g. "Markdown|*.md;*.markdown|All files|*"; the first pair is the
 // initial type; folders are always listed. Paths are at most 255 bytes.
+// UI_FILE_FOLDER picks a folder: the list shows folders only, the field is
+// "Folder:", the button "Select", no types (filter must be NULL: EINVAL), title
+// default "Select Folder". Select (or Enter in the field) returns the folder
+// typed (relative or absolute; "Folder not found" if it isn't one), else the
+// selected row's folder, else the folder shown; Enter or a double-click on a
+// row only enters it. `/` may be returned; read-only folders are not refused.
 // cb (may be NULL) is the UI_DIALOG_DONE callback. NULL and errno on failure
-// (EINVAL: bad mode, malformed filter).
+// (EINVAL: bad mode, malformed filter, a filter in folder mode).
 ui_window *ui_file_dialog(ui_window *owner, ui_file_mode mode, const char *title,
                           const char *path, const char *filter, ui_cb cb, void *user);
 // The picked absolute path, valid until its UI_DIALOG_DONE callback returns

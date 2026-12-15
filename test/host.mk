@@ -466,6 +466,10 @@ TESTS += test_klondike
 test_klondike_SRC   = ../programs/games/solitaire/test/test_klondike.c
 test_klondike_FLAGS = -std=c2x
 
+TESTS += test_sol_layout
+test_sol_layout_SRC   = ../programs/games/solitaire/test/test_layout.c ../programs/games/solitaire/sol_layout.c
+test_sol_layout_FLAGS = -std=c2x
+
 TESTS += test_swarm
 test_swarm_SRC   = ../programs/games/swarm/test/test_swarm.c ../programs/games/swarm/swarm_rules.c
 test_swarm_FLAGS = -std=c2x

@@ -17,6 +17,12 @@ usage: lander
 $ /sys/games/swarm x; echo $?
 usage: swarm
 2
+$ /sys/games/solitaire x; echo $?
+usage: solitaire [-3] [-s seed]
+2
+$ /sys/games/solitaire -s; echo $?
+usage: solitaire [-3] [-s seed]
+2
 $ /sys/games/snake
 ~ snake: can't reach the window manager: .*
 ? 1
@@ -53,6 +59,14 @@ $ wm list
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/games/swarm"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "Swarm"
+...
+$ wm list
+~ client \d+ \(this wm list\): 0 windows.*
+
+# --- Solitaire the same, with a fixed deal
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/games/solitaire","-3","-s","1"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "Solitaire"
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*

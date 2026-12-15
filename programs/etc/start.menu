@@ -34,6 +34,7 @@ Snake = /sys/games/snake
 Drop = /sys/games/drop
 Lander = /sys/games/lander
 Swarm = /sys/games/swarm
+Solitaire = /sys/games/solitaire
 
 [Demos]
 WM demo = /sys/tests/wmdemo

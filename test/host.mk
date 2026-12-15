@@ -462,6 +462,10 @@ test_lander_SRC    = ../programs/games/lander/test/test_lander.c ../programs/gam
 test_lander_FLAGS  = -std=c2x
 test_lander_LDLIBS = -lm
 
+TESTS += test_klondike
+test_klondike_SRC   = ../programs/games/solitaire/test/test_klondike.c
+test_klondike_FLAGS = -std=c2x
+
 TESTS += test_swarm
 test_swarm_SRC   = ../programs/games/swarm/test/test_swarm.c ../programs/games/swarm/swarm_rules.c
 test_swarm_FLAGS = -std=c2x

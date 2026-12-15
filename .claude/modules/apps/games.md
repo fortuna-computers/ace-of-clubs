@@ -11,6 +11,7 @@ Created by 9.4e1; each later game adds its files.
 - `programs/games/drop/`: `drop_rules.[ch]` (pure rules; `drop_events` returns what happened, as a bitmask), `drop.c` (sprites made in code, drawing, key repeat in `update`, sound, tune whose tempo follows the level), `test/test_drop.c`.
 - `programs/games/lander/`: `lander_rules.[ch]` (pure rules in floats; `lander_tick`, events as a bitmask, `lander_next` for a new round), `lander.c` (terrain and rotated ship polygons, held thrust sound with a throttle ramp, jingles, debris), `test/test_lander.c`.
 - `programs/games/swarm/`: `swarm_rules.[ch]` (pure rules in integer pixels; `swarm_tick`, events as a bitmask, one diver at a time in `dv`), `swarm.c` (sprites, drawing, held diver whine, formation beat), `test/test_swarm.c`.
+- `programs/games/solitaire/`: `klondike.[ch]` (pure Klondike engine, opaque `klondike`, 9.4e5a; no `main` yet, so `games/solitaire` is in `rom_skip` until 9.4e5b), `test/test_klondike.c` (includes the `.c` to build positions).
 - Build: `kernel/main/rom.cmake` (`games` in `rom_subdirs`, `games/common` in `rom_skip`, `program_sources_snake`); Start menu `programs/etc/start.menu` `[Games]`; host tests in `test/host.mk`; board `test/board/games.t`.
 
 ## Decisions

@@ -258,7 +258,7 @@ endfunction()
 set(rom_subdirs sh wm games tests tests/catch tests/gamequit tests/gameerr lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl lib games/common)   # lib: sources shared by programs (8.6b1)
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl lib games/common games/solitaire)   # lib: sources shared by programs (8.6b1); games/solitaire: no main until 9.4e5b
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).

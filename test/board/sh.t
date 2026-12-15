@@ -51,8 +51,8 @@ $ nosuchprogram; echo $?
 sh: nosuchprogram: command not found
 127
 $ /sys/tests/hello.txt; echo $?
-sh: /sys/tests/hello.txt: not a program
-~ 12[0-9]
+sh: /sys/tests/hello.txt: Permission denied
+126
 $ /sys/nothing; echo $?
 sh: /sys/nothing: no such file
 ~ 12[0-9]

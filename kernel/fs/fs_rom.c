@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "esp_log.h"
 #include "esp_partition.h"
@@ -55,7 +56,7 @@ static void fill_stat(const fs_rom_file_t *f, struct stat *st)
     if (f == NULL) {
         st->st_mode = S_IFDIR | 0555;
     } else {
-        st->st_mode = S_IFREG | 0444;
+        st->st_mode = S_IFREG | (f->exec ? 0555 : 0444);
         st->st_size = f->size;
     }
     // st_mtime 0: no date (ls shows it blank).
@@ -193,6 +194,10 @@ static int rom_access(void *ctx, const char *path, int amode)
         return -1;
     if (amode & W_OK) {
         errno = EROFS;
+        return -1;
+    }
+    if ((amode & X_OK) && !(st.st_mode & 0111)) {
+        errno = EACCES;
         return -1;
     }
     return 0;
@@ -344,6 +349,19 @@ esp_err_t fs_mount_rom(void)
     ESP_LOGI(TAG, ROM_PATH ": %u files, %llu bytes, image of %s, read-only", (unsigned)file_count,
              (unsigned long long)total_size, header.built);
     return ESP_OK;
+}
+
+int fs_rom_file_mode(const char *path, mode_t *mode)
+{
+    if (!mounted || fs_rom_is_root(path) || fs_rom_is_dir(fs_rom_files, fs_rom_file_count, path))
+        return -ENOTSUP;
+    const fs_rom_file_t *f = fs_rom_find(fs_rom_files, fs_rom_file_count, path);
+    if (f == NULL)
+        return -ENOENT;
+    struct stat st;
+    fill_stat(f, &st);
+    *mode = st.st_mode & 0777;
+    return 0;
 }
 
 bool fs_rom_info(fs_mount_t *out)

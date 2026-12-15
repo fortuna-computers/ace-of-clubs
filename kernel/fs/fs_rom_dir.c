@@ -50,6 +50,13 @@ bool fs_rom_image_header(const void *img, size_t len, uint32_t kernel_api,
     return true;
 }
 
+// Whether the file's bytes make it a program: an ELF file or a #! script.
+static bool is_executable(const uint8_t *data, uint32_t size)
+{
+    return (size >= 4 && memcmp(data, "\x7f" "ELF", 4) == 0) ||
+           (size >= 2 && memcmp(data, "#!", 2) == 0);
+}
+
 bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
                         fs_rom_file_t *files, char *err, size_t errlen)
 {
@@ -86,6 +93,7 @@ bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
         files[i].name = name;
         files[i].data = p + data_off;
         files[i].size = size;
+        files[i].exec = is_executable(files[i].data, size);
     }
     return true;
 }

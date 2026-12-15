@@ -54,6 +54,10 @@ API version, and names the first bad table entry (data past the end, unterminate
 name, names out of order). One path component is at most 31 bytes; whole names have
 no limit.
 
+A file on `/sys` is executable (`0555`) when its bytes start with `\x7fELF` or
+`#!`, else `0444`. The flag is worked out from the mapped bytes when the table is
+built at mount (`fs_rom_file_t.exec`), so the image format has no field for it.
+
 ## FAT on the SD card
 
 FAT is FatFs through the VFS. The card is read through `fs_disk.c`, which gives each
@@ -69,6 +73,12 @@ GPT disks are not read.
   shares one VFS descriptor per path, so one writer and any number of readers work.
 - Formatting writes a new MBR (the partition at sector 8192, 4 MiB, for the cards'
   erase blocks) and a FAT32 file system. Cards under about 32 MB are refused.
+- **Mode bits.** The VFS reports every FAT file as `0777`; the kernel's `stat`
+  and `fstat` replace the bits with `fs_file_mode` (`kernel/fs/fs_attr.c`): the
+  **System** attribute (0x04) is the execute bit (`0111`) and the **read-only**
+  attribute clears the write bits (`0222`). `chmod` sets the two attributes with
+  FatFs's `f_chmod`. Every OS and fsck keeps the System bit; FatFs's `f_sync`
+  keeps it too. A file created with an execute bit in its mode gets the System bit.
 - Removing the card: `eject` (kshell, or `ace_fs_eject`) unmounts it; with files
   open it refuses unless forced.
 

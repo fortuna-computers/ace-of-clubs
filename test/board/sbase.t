@@ -214,7 +214,7 @@ slept
 # --- files: touch, cp, mv, rm, mkdir, rmdir, ls
 $ touch a; ls a; touch -t 202001021530 a; ls -l a
 a
-~ -rwxrwxrwx .* Jan 02  2020 a
+~ -rw-r--r-- .* Jan 02  2020 a
 $ mkdir dir; cp fruit dir/; ls dir; cmp fruit dir/fruit; echo $?
 fruit
 0
@@ -253,7 +253,7 @@ rm: stat nosuch: No such file or directory
 $ rm -f nosuch; echo $?
 0
 $ ls -l fruit
-~ -rwxrwxrwx +0 0 +0 +26 \w{3} [ \d]\d [ \d][\d:]{4} fruit
+~ -rw-r--r-- +0 0 +0 +26 \w{3} [ \d]\d [ \d][\d:]{4} fruit
 $ ls -a | head -n 3
 a
 empty

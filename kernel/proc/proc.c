@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/reent.h>
+#include <sys/stat.h>
 
 #include "drivers/tty.h"
 #include "esp_heap_caps.h"
@@ -545,9 +546,20 @@ int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
 {
     if (path == NULL || (stdio == NULL && tty == NULL))
         return -EINVAL;
+    // Only executable files run (FAT's System attribute, or a program on /sys).
+    struct stat st;
+    int err = proc_stat_full(path, &st);
+    if (err != 0) {
+        ESP_LOGW(TAG, "spawn %s: %s", path, strerror(-err));
+        return err;
+    }
+    if (!S_ISREG(st.st_mode) || !(st.st_mode & 0111)) {
+        ESP_LOGW(TAG, "spawn %s: not executable (chmod +x)", path);
+        return -EACCES;
+    }
     loader_image_t *image;
     proc_main_t entry;
-    int err = loader_load(path, &image, &entry);
+    err = loader_load(path, &image, &entry);
     if (err != 0) {
         ESP_LOGW(TAG, "spawn %s: %s", path, strerror(-err));
         return err;

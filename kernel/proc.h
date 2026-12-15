@@ -106,7 +106,8 @@ int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[]
 // size the program declares (loader_stack_size), at least the 8 KB every
 // process gets and at most PROC_STACK_MAX. Returns the pid, or proc_spawn()'s
 // errors, or the loader's (loader.h): -ENOENT, -ENOEXEC (also for a stack
-// over PROC_STACK_MAX), -ENOSYS...
+// over PROC_STACK_MAX), -ENOSYS... -EACCES when path is a folder or a
+// file that is not executable (no execute bit: fs_file_mode in fs.h).
 int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
                     const int stdio[3], int pgid);
 

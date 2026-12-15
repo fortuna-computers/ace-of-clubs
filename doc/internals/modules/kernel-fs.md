@@ -25,6 +25,8 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`fs_unmount_sd`](#fs_unmount_sd)
 - [`fs_format_sd`](#fs_format_sd)
 - [`fs_mounts`](#fs_mounts)
+- [`fs_file_mode`](#fs_file_mode)
+- [`fs_chmod`](#fs_chmod)
 
 ## Types and constants
 
@@ -196,3 +198,38 @@ What is mounted now, /sys included (/ is not): fills out[] (up to max
 entries) in path order and returns the count. The first call after
 mounting a FAT volume may scan its FAT to count free space (FAT12/16, or
 FAT32 with no valid FSInfo); FatFs then keeps the count.
+
+## fs_file_mode
+
+### Synopsis
+
+```c fragment
+int fs_file_mode(const char *full, mode_t *mode);
+```
+
+### Description
+
+The execute and write bits of files: on FAT the System attribute is the
+execute bit and the read-only attribute clears the write bits; on /sys a
+file is executable when it is an ELF file or starts with "#!". Paths are
+full and resolved ("/sd/bin/x").
+
+The permission bits of the regular file at full: 0444 or 0644, plus 0111
+when it is executable. 0 with *mode set, or -errno (-ENOENT: no such file).
+A folder, a volume's root, or a path outside /sys and the FAT mounts:
+-ENOTSUP (the caller keeps what stat() said).
+
+## fs_chmod
+
+### Synopsis
+
+```c fragment
+int fs_chmod(const char *full, mode_t mode);
+```
+
+### Description
+
+Set the executable bit (any of 0111 in mode) and the writable bit (any of
+0222) of the file at full. A FAT folder: 0, nothing changes. On /sys:
+-EROFS (-ENOENT if there is no such file). Outside /sys and the FAT mounts:
+-ENOTSUP. FatFs errors: -ENOENT, -EROFS, -EACCES, else -EIO.

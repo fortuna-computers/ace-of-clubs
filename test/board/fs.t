@@ -16,7 +16,9 @@ $ mkdir /sys/x; echo $?
 $ echo x > /sys/new
 ~ sh: /sys/new: .*
 ? *
-$ rm /sys/README; echo $?
+# rm asks before removing a file it may not write (access W_OK fails) when
+# stdin is a terminal, so it reads from /dev/null here.
+$ rm /sys/README < /dev/null; echo $?
 rm: cannot remove '/sys/README': Read-only file system
 1
 $ touch /sys/tests/hello.txt; echo $?

@@ -1,6 +1,7 @@
 // Calls on paths for programs: changing the tree (mkdir, rmdir, unlink,
 // creat), the *at family on directory fds (openat, fstatat...), and the
-// Unix metadata FAT has no room for (owners, modes, links, devices).
+// Unix metadata FAT has no room for (owners, links, devices), and the two
+// mode bits it keeps (chmod: execute and write).
 //
 // A directory fd (file_open_dir) holds its absolute path, so each *at call
 // joins its name to that path and does what the plain call does.
@@ -15,6 +16,7 @@
 #include <utime.h>
 
 #include "file.h"
+#include "fs.h"
 #include "path.h"
 #include "proc_own.h"
 
@@ -67,8 +69,10 @@ static bool is_empty_dir(const char *full)
 // the kind first: unlink() must not remove a directory, nor rmdir() a file.
 static int remove_full(const char *full, bool dir)
 {
+    // Only the kind is needed: the VFS's stat, without the mode bits'
+    // second look-up (proc_stat_full), unless it fails (mount points).
     struct stat st;
-    int err = proc_stat_full(full, &st);
+    int err = stat(full, &st) == 0 ? 0 : proc_stat_full(full, &st);
     if (err != 0)
         return err;
     if (dir && !S_ISDIR(st.st_mode))
@@ -155,13 +159,16 @@ int proc_fstatat(int dirfd, const char *path, struct stat *st, int flags)
     return err == 0 ? 0 : fail(err);
 }
 
-// No permissions yet, as in proc_access().
+// One user, so AT_EACCESS changes nothing.
 int proc_faccessat(int dirfd, const char *path, int mode, int flags)
 {
-    if ((mode & ~(R_OK | W_OK | X_OK)) || (flags & ~(AT_EACCESS | AT_SYMLINK_NOFOLLOW)))
+    if (flags & ~(AT_EACCESS | AT_SYMLINK_NOFOLLOW))
         return fail(-EINVAL);
-    struct stat st;
-    return proc_fstatat(dirfd, path, &st, 0);
+    char full[PATH_SIZE];
+    int err = resolve_at(dirfd, path, full);
+    if (err == 0)
+        err = proc_access_full(full, mode);
+    return err == 0 ? 0 : fail(err);
 }
 
 // FAT keeps one time per file, the modification time: times[1] sets it,
@@ -185,26 +192,55 @@ int proc_utimensat(int dirfd, const char *path, const struct timespec times[2], 
     return utime(full, &ub) == 0 ? 0 : -1;   // errno from the file system
 }
 
-// No permission bits: the mask is always the usual 022 and changes nothing.
+// One user: the mask is always the usual 022 (open() applies it to the
+// create mode's execute bit) and changes nothing.
 mode_t proc_umask(mode_t mask)
 {
     (void)mask;
     return 022;
 }
 
-// One user and no permission bits: changing owner or mode succeeds and
-// does nothing (like Linux's vfat with the "quiet" option), so cp -p and
-// mv across volumes work. The file must exist.
+// One user: changing the owner succeeds and does nothing (like Linux's
+// vfat with the "quiet" option), so cp -p and mv across volumes work. The
+// file must exist.
 static int exists(const char *path)
 {
     struct stat st;
     return proc_stat(path, &st);
 }
 
+// A mode keeps only two bits: executable (any of 0111) and writable (any of
+// 0222), FAT's System and read-only attributes (fs_chmod). Where there are
+// none to keep (the root, /mq), it succeeds and does nothing.
+static int chmod_full(const char *full, mode_t mode)
+{
+    struct stat st;
+    int err = proc_stat_full(full, &st);
+    if (err != 0)
+        return err;
+    err = fs_chmod(full, mode);
+    return err == -ENOTSUP ? 0 : err;
+}
+
 int proc_chmod(const char *path, mode_t mode)
 {
-    (void)mode;
-    return exists(path);
+    char full[PATH_SIZE];
+    int err = proc_resolve(path, full);
+    if (err == 0)
+        err = chmod_full(full, mode);
+    return err == 0 ? 0 : fail(err);
+}
+
+// FAT has no links, so AT_SYMLINK_NOFOLLOW changes nothing.
+int proc_fchmodat(int dirfd, const char *path, mode_t mode, int flags)
+{
+    if (flags & ~AT_SYMLINK_NOFOLLOW)
+        return fail(-EINVAL);
+    char full[PATH_SIZE];
+    int err = resolve_at(dirfd, path, full);
+    if (err == 0)
+        err = chmod_full(full, mode);
+    return err == 0 ? 0 : fail(err);
 }
 
 int proc_chown(const char *path, uid_t uid, gid_t gid)

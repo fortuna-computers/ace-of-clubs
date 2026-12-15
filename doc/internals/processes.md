@@ -64,7 +64,7 @@ Espressif's `elf_loader`:
 4. `environ` is resolved per program, to a variable in its own image.
 5. The stack size comes from the ELF's `PT_GNU_STACK` header.
 
-Errors: `ENOENT`, `ENOEXEC` (not an ELF, no entry point, or constructors and
+Before loading, the file must have the execute bit (`fs_file_mode`, [file systems](filesystems.md)), else `EACCES` (also for a folder). Errors: `ENOENT`, `EACCES`, `ENOEXEC` (not an ELF, no entry point, or constructors and
 destructors, which are not supported), `ENOSYS` (an unexported symbol), `ENOMEM`,
 `EIO`. Loads take turns, because elf_loader's resolver gets no context.
 

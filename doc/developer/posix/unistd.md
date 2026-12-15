@@ -19,7 +19,7 @@ File descriptors, the current directory, processes and the terminal. `fcntl.h` h
 - There is no `fork` and no `exec`: start programs with `posix_spawn` ([spawn.h](spawn.md)).
 - At most 16 file descriptors per process (`sysconf(_SC_OPEN_MAX)`). Descriptors 0, 1 and 2 are the process's terminal, or what the parent gave it.
 - `getcwd(NULL, size)` fails with `EINVAL` (it does not allocate).
-- `access` ignores the mode: whatever exists is readable, writable and runnable. Writing to `/sys` still fails (`EROFS`).
+- `access` and `faccessat`: `R_OK` passes for whatever exists. `W_OK` fails with `EROFS` on `/` and `/sys` and with `EACCES` on a read-only file. `X_OK` fails with `EACCES` on a file without the execute bit ([sys/stat.h](sys-stat.md)); folders pass. There is one user, so `AT_EACCESS` changes nothing.
 - `ftruncate` works on files on `/sd`.
 - `fsync` flushes a file on `/sd` to the card. On a temporary file (`tmpfile`) or a directory it does nothing and returns 0; on a terminal, pipe or socket it fails with `EINVAL`.
 - `sleep`, `usleep` and `nanosleep` return early when Ctrl-C or `kill` stops the process; the remaining time reported is always 0.

@@ -44,4 +44,4 @@ card and makes one FAT32 partition. It asks first.
 
 - A file can have one writer and any number of readers at once.
 - At most 16 files are open per process (see [Oddities](oddities.md)).
-- There are no permissions, owners or links (see [Oddities](oddities.md)).
+- There are no owners or links; a file only has an execute and a write bit (see [Oddities](oddities.md)).

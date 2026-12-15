@@ -173,7 +173,8 @@ loaded code and data are freed when the process is freed. Its stack is the
 size the program declares (loader_stack_size), at least the 8 KB every
 process gets and at most PROC_STACK_MAX. Returns the pid, or proc_spawn()'s
 errors, or the loader's (loader.h): -ENOENT, -ENOEXEC (also for a stack
-over PROC_STACK_MAX), -ENOSYS...
+over PROC_STACK_MAX), -ENOSYS... -EACCES when path is a folder or a
+file that is not executable (no execute bit: fs_file_mode in fs.h).
 
 ## proc_wait
 

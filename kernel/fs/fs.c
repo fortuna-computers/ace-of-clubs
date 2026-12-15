@@ -15,6 +15,7 @@
 #include "esp_vfs_fat.h"
 #include "ff.h"
 #include "fs_disk.h"
+#include "fs_fat.h"
 #include "fs_fds.h"
 #include "fs_mbr.h"
 #include "fs_rom.h"
@@ -110,6 +111,21 @@ static void unmount_volume(mount_t *m)
     fs_disk_detach(m->pdrv);
     ESP_LOGI(TAG, "%s: unmounted", m->info.path);
     m->used = false;
+}
+
+bool fs_fat_drive_path(const char *full, char *out, size_t size)
+{
+    for (int i = 0; i < FS_PARTITION_MAX; i++) {
+        if (!mounts[i].used)
+            continue;
+        size_t len = strlen(mounts[i].info.path);
+        if (strncmp(full, mounts[i].info.path, len) != 0 || (full[len] != '/' && full[len] != '\0'))
+            continue;
+        char drv[3];
+        drive_name(drv, mounts[i].pdrv);
+        return (size_t)snprintf(out, size, "%s%s", drv, full + len) < size;
+    }
+    return false;
 }
 
 bool fs_sd_mounted(void)

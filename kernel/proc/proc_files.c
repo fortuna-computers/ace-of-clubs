@@ -15,6 +15,7 @@
 #include "audio.h"
 #include "esp_log.h"
 #include "file.h"
+#include "fs.h"
 #include "path.h"
 #include "proc_fd.h"
 #include "proc_own.h"
@@ -78,12 +79,27 @@ static int open_file(const char *full, int flags, mode_t mode, file_t **f)
     return err;
 }
 
+// A file that open() creates with any execute bit in mode (after the 022
+// umask) gets the execute bit (fs_chmod). Only a new file: whether it exists
+// is checked first, and only when the bit would be set.
+static bool creates_executable(const char *full, int flags, mode_t mode)
+{
+    struct stat st;
+    return (flags & O_CREAT) && (mode & ~022 & 0111) && stat(full, &st) != 0 && errno == ENOENT;
+}
+
 int proc_open_full(const char *full, int flags, mode_t mode, file_t **file)
 {
     file_t *f;
+    bool exec = creates_executable(full, flags, mode);
     int err = open_file(full, flags, mode, &f);
     if (err != 0)
         return err;
+    if (exec) {
+        int chmod_err = fs_chmod(full, 0755);
+        if (chmod_err != 0 && chmod_err != -ENOTSUP)
+            ESP_LOGW(TAG, "open %s: execute bit not set: %s", full, strerror(-chmod_err));
+    }
 
     proc_rec_t *rec = lock_process("open");
     int fd = rec != NULL ? proc_fd_add(rec->fds, f) : -ESRCH;
@@ -473,6 +489,9 @@ int proc_stat_full(const char *full, struct stat *st)
         memset(st, 0, sizeof *st);
         st->st_mode = S_IFDIR | 0555;
     }
+    mode_t mode;
+    if (S_ISREG(st->st_mode) && fs_file_mode(full, &mode) == 0)
+        st->st_mode = S_IFREG | mode;   // the VFS says 0777 for every FAT file
     set_identity(full, st);
     set_blocks(st);
     return 0;
@@ -512,14 +531,39 @@ char *proc_realpath(const char *path, char *resolved)
     return resolved;
 }
 
-// No permissions yet: whatever exists may be read, written and run (a
-// write to /sys still fails, with EROFS).
-int proc_access(const char *path, int mode)
+int proc_access_full(const char *full, int mode)
 {
     if (mode & ~(R_OK | W_OK | X_OK))
-        return fail(-EINVAL);
+        return -EINVAL;
+    // Without X_OK the VFS's access() answers in one look-up of the name
+    // (rm asks it for every file): EROFS on / and /sys, EACCES for FAT's
+    // read-only attribute. The mount points have no entry: they go on below.
+    if (!(mode & X_OK)) {
+        if (access(full, mode & W_OK ? W_OK : F_OK) == 0)
+            return 0;
+        if (errno == EROFS || errno == EACCES)
+            return -errno;
+    }
     struct stat st;
-    return proc_stat(path, &st);
+    int err = proc_stat_full(full, &st);
+    if (err != 0)
+        return err;
+    // Other answers to W_OK than EROFS and EACCES (a VFS without access)
+    // pass.
+    if ((mode & W_OK) && access(full, W_OK) != 0 && (errno == EROFS || errno == EACCES))
+        return -errno;
+    if ((mode & X_OK) && S_ISREG(st.st_mode) && !(st.st_mode & 0111))
+        return -EACCES;
+    return 0;
+}
+
+int proc_access(const char *path, int mode)
+{
+    char full[PATH_SIZE];
+    int err = proc_resolve(path, full);
+    if (err == 0)
+        err = proc_access_full(full, mode);
+    return err == 0 ? 0 : fail(err);
 }
 
 void proc_take_leftovers(proc_rec_t *rec, proc_leftovers_t *left, bool forced)

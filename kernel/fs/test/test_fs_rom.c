@@ -11,11 +11,11 @@ static const uint8_t hello[] = "Hello!";   // 7 bytes, NUL included
 static const uint8_t empty[1];
 
 static const fs_rom_file_t files[] = {
-    { "README", hello, 3 },
-    { "empty", empty, 0 },
-    { "hello.txt", hello, sizeof hello },
-    { "test/a", hello, 3 },
-    { "test/b", empty, 0 },
+    { "README", hello, 3, false },
+    { "empty", empty, 0, false },
+    { "hello.txt", hello, sizeof hello, false },
+    { "test/a", hello, 3, false },
+    { "test/b", empty, 0, false },
 };
 #define COUNT (sizeof files / sizeof files[0])
 
@@ -111,12 +111,12 @@ static void test_listing(void)
 
 // Two levels, as /sys/lualib/socket/ (LuaSocket's layout, task 8.13).
 static const fs_rom_file_t deep[] = {
-    { "lualib/ace.so", hello, 3 },
-    { "lualib/socket.lua", hello, 3 },
-    { "lualib/socket/core.so", hello, 3 },
-    { "lualib/socket/http.lua", hello, 3 },
-    { "lualib/mime/core.so", hello, 3 },
-    { "lualib/mime.lua", hello, 3 },
+    { "lualib/ace.so", hello, 3, false },
+    { "lualib/socket.lua", hello, 3, false },
+    { "lualib/socket/core.so", hello, 3, false },
+    { "lualib/socket/http.lua", hello, 3, false },
+    { "lualib/mime/core.so", hello, 3, false },
+    { "lualib/mime.lua", hello, 3, false },
 };
 #define DEEP_COUNT (sizeof deep / sizeof deep[0])
 
@@ -297,6 +297,30 @@ static void test_image_table_refusals(void)
     assert(!parse(img, len, err) && strcmp(err, "entry 1: names out of order") == 0);
 }
 
+// A file is executable when its bytes start with "\x7fELF" or "#!".
+static void test_image_exec_flag(void)
+{
+    const char *const names[] = { "a.elf", "b.sh", "c.txt", "d.elf3", "e.empty", "f.bang1" };
+    const char *const data[] = { "\x7f" "ELF\1", "#!/sys/sh/sh\n", "hello\n", "\x7f" "EL", "", "#" };
+    uint32_t sizes[6];
+    for (int i = 0; i < 6; i++)
+        sizes[i] = (uint32_t)strlen(data[i]);
+    uint8_t img[IMG_MAX];
+    char err[100];
+    size_t len = make_image(img, names, sizes, 6);
+    for (int i = 0; i < 6; i++) {
+        uint32_t off;
+        memcpy(&off, img + 48 + i * 12 + 4, 4);
+        memcpy(img + off, data[i], sizes[i]);
+    }
+    fs_rom_header_t h;
+    fs_rom_file_t f[6];
+    assert(fs_rom_image_header(img, len, API, &h, err, sizeof err));
+    assert(fs_rom_image_files(img, len, &h, f, err, sizeof err));
+    assert(f[0].exec && f[1].exec);
+    assert(!f[2].exec && !f[3].exec && !f[4].exec && !f[5].exec);
+}
+
 // The image mkrom.py wrote from fs/test/rom_fixture/manifest.txt.
 static void test_image_from_mkrom(const char *path)
 {
@@ -326,6 +350,7 @@ int main(int argc, char **argv)
     test_image_empty();
     test_image_header_refusals();
     test_image_table_refusals();
+    test_image_exec_flag();
     if (argc > 1)
         test_image_from_mkrom(argv[1]);
     test_two_levels();

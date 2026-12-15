@@ -5,12 +5,14 @@ wrong, see [Troubleshooting](troubleshooting.md).
 
 ## The system
 
-- **No users, no permissions.** Everything is allowed to everyone; there are no
-  owners, modes or links. `chmod` and `chown` succeed and do nothing. Writing to
-  `/sys` still fails (it is read-only).
-- **FAT only.** The SD card is FAT: names are not case sensitive, there are no
-  symbolic links, and files are not "executable": a program is any ELF file you
-  run by path, so `ls` does not color programs.
+- **No users.** Everything is allowed to everyone; there are no owners or
+  links, and `chown` succeeds and does nothing. Of the permission bits only two
+  are kept: execute and write (`chmod +x`, `chmod a-w`). Writing to `/sys` fails
+  (it is read-only).
+- **FAT only.** The SD card is FAT: names are not case sensitive and there are
+  no symbolic links. The execute bit is FAT's System attribute: a program copied
+  from a PC (or already on the card from before) needs `chmod +x` once before it
+  runs; `cp` keeps the bit. On Windows, `attrib +s file` sets it too.
 - **A ROM disk.** `/sys` is part of the firmware. Changing it means rebuilding
   and flashing.
 - **No `/home`, `/bin`, `/etc` at the root.** The root is virtual and lists

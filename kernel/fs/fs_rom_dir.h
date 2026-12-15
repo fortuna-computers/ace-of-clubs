@@ -18,6 +18,7 @@ typedef struct {
     const char *name;        // "README", "test/hello.txt"
     const uint8_t *data;
     uint32_t size;           // bytes
+    bool exec;               // a program: starts with "\x7fELF" or "#!"
 } fs_rom_file_t;
 
 #define FS_ROM_IMAGE_FORMAT 1

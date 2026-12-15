@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/types.h>
 
 #include "esp_err.h"
 #include "esp_vfs_ops.h"
@@ -99,3 +100,20 @@ size_t fs_mounts(fs_mount_t *out, size_t max);
 // Not in fs_mounts: it holds no files. At most FS_VIRTUAL_MAX.
 #define FS_VIRTUAL_MAX 2
 esp_err_t fs_mount_virtual(const char *path, const esp_vfs_fs_ops_t *ops);
+
+// The execute and write bits of files (doc/internals/filesystems.md): on FAT
+// the System attribute is the execute bit and the read-only attribute clears
+// the write bits; on /sys a file is executable when it is an ELF file or
+// starts with "#!". Paths are full and resolved ("/sd/bin/x").
+
+// The permission bits of the regular file at full: 0444 or 0644, plus 0111
+// when it is executable. 0 with *mode set, or -errno (-ENOENT: no such file).
+// A folder, a volume's root, or a path outside /sys and the FAT mounts:
+// -ENOTSUP (the caller keeps what stat() said).
+int fs_file_mode(const char *full, mode_t *mode);
+
+// Set the executable bit (any of 0111 in mode) and the writable bit (any of
+// 0222) of the file at full. A FAT folder: 0, nothing changes. On /sys:
+// -EROFS (-ENOENT if there is no such file). Outside /sys and the FAT mounts:
+// -ENOTSUP. FatFs errors: -ENOENT, -EROFS, -EACCES, else -EIO.
+int fs_chmod(const char *full, mode_t mode);

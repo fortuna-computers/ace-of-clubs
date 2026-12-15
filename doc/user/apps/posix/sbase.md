@@ -11,6 +11,7 @@ or directory`).
 | `[`, `test` | test file types and compare strings and numbers | |
 | `basename`, `dirname` | strip a path to its last part or its directory | |
 | `cat` | print files | |
+| `chmod` | set the execute and write bits | octal or `+x`, `a-w`...; only the execute and write bits stick |
 | `cmp` | compare two files byte by byte | |
 | `cp` | copy files and, with `-r`, directories | |
 | `cut` | cut columns or fields from lines | |
@@ -29,7 +30,7 @@ or directory`).
 | `printenv` | print environment variables | |
 | `printf` | formatted output | |
 | `pwd` | print the current directory | |
-| `rm` | remove files; `-r` directories | `-r` stops about 13 levels down |
+| `rm` | remove files; `-r` directories | `-r` stops about 13 levels down; asks first for a read-only file |
 | `sed` | stream editor | |
 | `seq` | print a sequence of numbers | |
 | `sleep` | wait | |
@@ -44,8 +45,8 @@ or directory`).
 | `which` | where a command is | |
 | `xargs` | build command lines from input | with no command it fails (it looks for `/bin/echo`); batches at 16 KB |
 
-There is no `chmod`, `chown`, `ln`, `ps` or `kill` among them (the file system
-has no modes, owners or links). For the process list, use [kshell](../../kshell.md)'s `ps`.
+There is no `chown`, `ln`, `ps` or `kill` among them (the file system
+has no owners or links). For the process list, use [kshell](../../kshell.md)'s `ps`.
 
 Regular expressions in `grep` and `sed` are musl's. The `-r` tree walks
 (`rm`, `du`) use one open file per directory level, and a process has 16: see

@@ -172,7 +172,7 @@ unlink             proc_unlink
 creat              proc_creat
 utimensat          proc_utimensat  # sets the modification time only (FAT); UTIME_NOW/OMIT as on Linux
 umask              proc_umask      # always 022, changes nothing
-chmod              proc_chmod      # succeeds, does nothing (no permission bits)
+chmod              proc_chmod      # keeps the execute and write bits (FAT's System, read-only attributes)
 chown              proc_chown      # succeeds, does nothing (one user)
 lchown             proc_lchown
 symlink            proc_symlink    # EPERM: no links on FAT
@@ -183,6 +183,7 @@ mknod              proc_mknod      # EPERM: no device files
 openat             proc_openat
 fstatat            proc_fstatat
 faccessat          proc_faccessat
+fchmodat           proc_fchmodat
 unlinkat           proc_unlinkat
 fdopendir          proc_fdopendir
 

@@ -172,12 +172,28 @@ static int vfs_close(file_t *f)
     return err;
 }
 
+// The VFS gives every FAT file 0777; the fs module knows its real bits
+// (fs_file_mode), from the path, so fstat() agrees with stat().
+#ifdef ESP_PLATFORM
+#include "fs.h"
+static void fix_mode(const char *path, struct stat *st)
+{
+    mode_t mode;
+    if (S_ISREG(st->st_mode) && fs_file_mode(path, &mode) == 0)
+        st->st_mode = S_IFREG | mode;
+}
+#else
+static void fix_mode(const char *path, struct stat *st) { (void)path, (void)st; }
+#endif
+
 static int vfs_stat(file_t *f, struct stat *st)
 {
     node_t *n = f->u.vfs->node;
     pthread_mutex_lock(&n->lock);
     int err = n->fd < 0 ? -EIO : fstat(n->fd, st) < 0 ? -errno : 0;
     pthread_mutex_unlock(&n->lock);
+    if (err == 0)
+        fix_mode(n->path, st);
     return err;
 }
 

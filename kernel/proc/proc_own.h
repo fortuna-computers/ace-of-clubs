@@ -131,6 +131,7 @@ int proc_unlinkat(int dirfd, const char *path, int flags);
 int proc_utimensat(int dirfd, const char *path, const struct timespec times[2], int flags);
 mode_t proc_umask(mode_t mask);
 int proc_chmod(const char *path, mode_t mode);
+int proc_fchmodat(int dirfd, const char *path, mode_t mode, int flags);
 int proc_chown(const char *path, uid_t uid, gid_t gid);
 int proc_lchown(const char *path, uid_t uid, gid_t gid);
 int proc_symlink(const char *target, const char *path);
@@ -240,6 +241,11 @@ int proc_open_full(const char *full, int flags, mode_t mode, file_t **file);
 // proc_files.c: stat an absolute path, the mount points included, with
 // st_dev and st_ino made up from the path (FAT has no inodes). 0 or -errno.
 int proc_stat_full(const char *full, struct stat *st);
+
+// proc_files.c: access() on an absolute path. R_OK always passes; W_OK
+// fails on read-only volumes (-EROFS) and read-only files (-EACCES); X_OK
+// fails on a file without the execute bit (-EACCES). 0 or -errno.
+int proc_access_full(const char *full, int mode);
 
 // proc_files.c, for proc_stream.c: the file at fd in the calling process's
 // table, or NULL with *err set (-EBADF; -ESRCH for a kernel task, logged

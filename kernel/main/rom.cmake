@@ -241,7 +241,8 @@ endfunction()
 # programs that open a window. Both are on the PATH (DECISIONS "ROM disk layout (1.7)").
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
 # etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
-set(rom_subdirs sh wm tests lualib etc etc/themes etc/httpd)
+# tests/catch, gamequit, gameerr: Lua game folders (not programs) for the runner.
+set(rom_subdirs sh wm tests tests/catch tests/gamequit tests/gameerr lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip sbase sbase-port luasocket luasocket-port luassl lib)   # lib: sources shared by programs (8.6b1)

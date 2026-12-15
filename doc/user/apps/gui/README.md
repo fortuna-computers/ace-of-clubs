@@ -5,6 +5,7 @@ Programs that open windows on the graphics card's screen.
 - [The desktop (window manager)](wm.md)
 - [term](term.md): a terminal in a window
 - [Wi-Fi configuration](wificonf.md)
+- [game](game.md): run a Lua game
 - [Settings](settings.md): background and appearance
 - [Calculator](calc.md): standard and programmer
 - [Synthesizer](synth.md): play notes from the keyboard

@@ -26,3 +26,34 @@ $ /sys/tests/gametest
 # --- the card is in terminal mode again: it answers the size request
 $ /sys/tests/winsize
 ~ \d+ rows, \d+ columns
+
+# --- The runner /sys/wm/game (task 9.17g2): `game PATH` runs a Lua game with no
+# game.run() in the script. Arguments and paths first (no WM needed).
+$ game
+usage: game PATH
+? 2
+$ game /nonexistent
+~ game: cannot open: /nonexistent: .*
+? 2
+$ game /sys/tests
+~ game: no main.lua in: /sys/tests
+? 2
+
+# --- under the WM: a game that quits from update exits 0; an error in update
+# prints the message and a traceback and exits 1
+$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
+true
+$ game /sys/tests/gamequit
+$ echo $?
+0
+$ game /sys/tests/gameerr
+...
+~ .*gameerr: boom
+...
+? 1
+$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
+true
+
+# --- the card is in terminal mode again
+$ /sys/tests/winsize
+~ \d+ rows, \d+ columns

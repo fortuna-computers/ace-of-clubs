@@ -13,4 +13,4 @@ window manager must be running.
 - [Overview](overview.md)
 - [Tutorial: Catch](tutorial.md)
 - [game.h](game-h.md)
-- [Games in Lua](lua.md)
+- [Games in Lua](lua.md): `require "game"`, and the `game` runner

@@ -52,7 +52,7 @@ uint32_t net_now_ms(void);
    `ace-program.cmake`, `-I .../util` in both. (One variable per header, like `ACE_WAV`, so a
    program pays only for what it uses; 16.26b adds `ACE_UTIL_PATH`, `ACE_UTIL_FILE`.)
 2. Host test `sdk/util/test/test_net_util.c` (block in `test/host.mk`): on the host's loopback,
-   `net_listen_tcp(0? no: a fixed high port, retry next on EADDRINUSE)`, `net_connect_to` to it
+   `net_listen_tcp` on a fixed high port (try the next one on `EADDRINUSE`), `net_connect_to` to it
    succeeds and returns a blocking fd (`fcntl` check); `net_accept` gives `127.0.0.1`,
    `0x7f000001`, nonblocking; `net_accept` with none waiting -> -1/`EAGAIN`; connect to a
    closed port -> `ECONNREFUSED`; connect with `cancel_fd` = a pipe's read end already written
@@ -74,10 +74,9 @@ uint32_t net_now_ms(void);
    - httpd, telnetd: `listen_on` keeps its message and calls `net_listen_tcp(port, 4)`;
      `accept_one` calls `net_accept` then its own allow check and record; `now_ms` and
      `set_nonblocking` go (`net_now_ms`, `net_set_blocking`).
-4. `.claude/modules/apps/` : create no new module file; add `sdk/util/` to the Code map of
-   `.claude/modules/apps/ui.md`? No: add it to `.claude/design.md`'s module index as "SDK util
-   library" with a new module file `.claude/modules/apps/util.md` (Code map: `net_util.[ch]`,
-   tests), as the series' first task (the planning rule "Code map for series").
+4. New module file `.claude/modules/apps/util.md` (purpose, pointer to `doc/developer/util.md`,
+   Code map: `net_util.[ch]` and its test; `## Decisions` pointing to DECISIONS "Shared
+   helpers (16.26)"), listed in `.claude/design.md`'s module index as "SDK util library".
 5. `make test`, then `make board-test BOARD_TEST_ARGS="ssh gopher telnet net fetch httpd telnetd"`
    (the file names in `test/board/`: `ssh.t`, `gopher.t`, `telnet.t`, `net.t` (nc), `fetch.t`,
    `httpd.t`, `telnetd.t`), then the full battery.

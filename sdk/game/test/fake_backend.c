@@ -177,8 +177,9 @@ static int f_event_next(wm_event *ev, int timeout_ms)
     return 1;
 }
 
-int gb_lend(bool on)
+int gb_lend(bool on, bool wait_focus)
 {
+    (void)wait_focus;
     if (lend_err) {
         errno = lend_err;
         return -1;

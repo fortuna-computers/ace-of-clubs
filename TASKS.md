@@ -43,7 +43,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 9.17e1 Full-screen backend. | ✅ | M | Opus |
-| 9.17e2 Run-time switch and Ctrl+Enter ([`game-toggle.md`](.claude/plans/game-toggle.md)). | ✅ | S | Sonnet |
+| 9.17e2 Run-time switch and Ctrl+Enter. | ✅ | S | Sonnet |
 | 9.17f1 WM double-buffered windows and frame events ([`game-wm-double.md`](.claude/plans/game-wm-double.md)). | ✅ | M | Opus |
 | 9.17f2 Game windows on them ([`game-double.md`](.claude/plans/game-double.md)). | ✅ | S | Sonnet |
 | 9.17g1 Lua binding `game.so` ([`game-lua.md`](.claude/plans/game-lua.md)). | ✅ | M | Sonnet |

@@ -665,6 +665,206 @@ static void test_escape(void)
     CHECK(!gin_is_escape(&bs));
 }
 
+// ---- Window <-> full screen at run time (9.17e2) ----
+
+typedef struct {
+    int updates, stop_after;
+    int expose, key_up, key_down, enter_down;
+    bool go_full, go_window;    // game_fullscreen on the first update
+    int result, err;
+} swcounts;
+
+static void sw_update(void *u)
+{
+    swcounts *c = u;
+    c->updates++;
+    fake_advance(16667);
+    if (c->updates == 1 && (c->go_full || c->go_window)) {
+        errno = 0;
+        c->result = game_fullscreen(c->go_full);
+        c->err = errno;
+    }
+    if (c->updates >= c->stop_after)
+        game_quit();
+}
+
+static void sw_event(const game_event *ev, void *u)
+{
+    swcounts *c = u;
+    c->expose += ev->type == GAME_EV_EXPOSE;
+    c->key_up += ev->type == GAME_EV_KEY_UP;
+    c->key_down += ev->type == GAME_EV_KEY_DOWN;
+    c->enter_down += ev->type == GAME_EV_KEY_DOWN && ev->key == 0x28;
+}
+
+static void script_card(void)       // the card's answers to a full-screen open
+{
+    card_peer = -1;
+    canned_n = 0;
+    wire_n = 0;
+    card_info(6, FC_MODE_TERMINAL, 0);
+    card_info(6, FC_MODE_DOUBLE, FC_RESOLUTION_320X240);
+}
+
+static void test_switch(void)
+{
+    game_callbacks cb = { .update = sw_update, .draw = fs_draw, .event = sw_event };
+    uint8_t fvb[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 0, 0 };
+
+    // Window -> full screen: images follow, a held key is released, one EXPOSE.
+    open_game();
+    int a = game_image_upload(fvb, sizeof fvb);
+    int b = game_image_upload(fvb, sizeof fvb);
+    CHECK(a == 1 && b == 2 && fake_slots_live() == 2);
+    fake_push(&(wm_event){ .type = WM_EV_CARD,
+                           .card = { .type = FC_EV_KEYBOARD, .pressed = true,
+                                     .key = { .hid = GAME_KEY_SPACE } } });
+    swcounts c = { .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0 && game_key_down(GAME_KEY_SPACE));
+    script_card();
+    CHECK(game_fullscreen(true) == 0);
+    CHECK(game_is_fullscreen() && fake_lent());
+    CHECK(game_fullscreen(true) == 0);                  // already: nothing more
+    card_drain();
+    uint8_t up[256];
+    int n0 = fc_upload_image(up, sizeof up, 0, fvb, sizeof fvb);
+    int n1 = fc_upload_image(up + n0, sizeof up - (size_t)n0, 1, fvb, sizeof fvb);
+    CHECK(wire_has(up, (size_t)(n0 + n1)));             // each image, once
+    CHECK(fake_slots_live() == 2);                      // the WM keeps its slots
+    int w = 0, h = 0;
+    CHECK(game_image_size(a, &w, &h) == 0 && w == 16 && h == 16);
+    c = (swcounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0);
+    CHECK(c.key_up == 1 && c.expose == 1 && !game_key_down(GAME_KEY_SPACE));
+    int c3 = game_image_upload(fvb, sizeof fvb);        // loaded in full screen
+    CHECK(c3 == 3 && fake_slots_live() == 2);
+
+    // Full screen -> window: the WM slots come back, the LOST re-uploads.
+    CHECK(game_fullscreen(false) == 0);
+    CHECK(!game_is_fullscreen() && !fake_lent());
+    CHECK(fake_slots_live() == 3);                      // c3 got its WM slot
+    CHECK(fake_uploads(0) == 1 && fake_uploads(2) == 0);
+    fake_push(&(wm_event){ .type = WM_EV_LOST });
+    c = (swcounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0 && c.expose == 1);
+    CHECK(fake_uploads(0) == 2 && fake_uploads(1) == 2 && fake_uploads(2) == 1);
+    CHECK(game_fullscreen(false) == 0);                 // already a window
+    close_peer();
+
+    // A switch from a callback; a frame being built is dropped.
+    script_card();
+    c = (swcounts){ .stop_after = 3, .go_full = true };
+    CHECK(game_run(&cb, &c) == 0 && c.result == 0 && game_is_fullscreen() && c.expose == 1);
+    c = (swcounts){ .stop_after = 3, .go_window = true };
+    CHECK(game_run(&cb, &c) == 0 && c.result == 0 && !game_is_fullscreen());
+    game_close();
+    close_peer();
+    CHECK(!fake_lent());
+
+    // The card refuses 320x240 double: the window stays, -1/ENOMEM.
+    open_game();
+    CHECK(game_image_upload(fvb, sizeof fvb) == 1);
+    card_peer = -1;
+    canned_n = 0;
+    card_info(6, FC_MODE_TERMINAL, 0);
+    card_info(6, FC_MODE_SINGLE, FC_RESOLUTION_640X480);
+    errno = 0;
+    CHECK(game_fullscreen(true) == -1 && errno == ENOMEM);
+    CHECK(!game_is_fullscreen() && !fake_lent() && fake_slots_live() == 1);
+    close_peer();
+    // The WM won't lend (the window has no focus): -1/EPERM.
+    fake_fail_lend(EPERM);
+    errno = 0;
+    CHECK(game_fullscreen(true) == -1 && errno == EPERM && !game_is_fullscreen());
+    fake_fail_lend(0);
+    game_close();
+    errno = 0;
+    CHECK(game_fullscreen(true) == -1 && errno == EINVAL);   // not open
+
+    // No WM (the card opened alone): nothing to go back to.
+    fake_reset();
+    fake_fail_open(ENOENT);
+    script_card();
+    CHECK(game_open("t", GAME_FULLSCREEN) == 0);
+    errno = 0;
+    CHECK(game_fullscreen(false) == -1 && errno == ENOENT && game_is_fullscreen());
+    CHECK(game_fullscreen(true) == 0);
+    game_close();
+    close_peer();
+    fake_fail_open(0);
+
+    // The WM is gone while full screen: leaving fails, we stay full screen.
+    open_game();
+    script_card();
+    CHECK(game_fullscreen(true) == 0);
+    card_drain();
+    int old_peer = card_peer;           // open until the game has closed its end
+    card_peer = -1;
+    canned_n = 0;
+    wire_n = 0;
+    card_info(6, FC_MODE_TERMINAL, 0);
+    card_info(6, FC_MODE_DOUBLE, FC_RESOLUTION_320X240);
+    fake_fail_lend(EPIPE);
+    errno = 0;
+    CHECK(game_fullscreen(false) == -1 && errno == ENOENT && game_is_fullscreen());
+    close(old_peer);
+    fake_fail_lend(0);
+    game_close();
+    close_peer();
+}
+
+static void test_toggle_key(void)
+{
+    game_callbacks cb = { .update = sw_update, .draw = fs_draw, .event = sw_event };
+
+    // Ctrl+Enter in the window: switches, the game sees neither key event.
+    open_game();
+    script_card();
+    fake_push(&(wm_event){ .type = WM_EV_CARD,
+                           .card = { .type = FC_EV_KEYBOARD, .pressed = true, .modifiers = GAME_MOD_CTRL,
+                                     .key = { .hid = 0x28 } } });
+    swcounts c = { .stop_after = 3 };
+    CHECK(game_run(&cb, &c) == 0);
+    CHECK(game_is_fullscreen() && c.key_down == 0 && c.expose == 1);
+    // Its release comes from the card: swallowed. Ctrl+Enter again: back.
+    uint8_t enter_up[] = { FC_EV_KEYBOARD, 0x00, 0, 0, 0x28, '\n' };
+    uint8_t ctrl_enter[] = { FC_EV_KEYBOARD, 0x10 | GAME_MOD_CTRL, 0, 0, 0x28, '\n' };
+    card_send(enter_up, sizeof enter_up);
+    c = (swcounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0 && c.key_up == 0 && game_is_fullscreen());
+    card_send(ctrl_enter, sizeof ctrl_enter);
+    c = (swcounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0 && !game_is_fullscreen() && !fake_lent() && c.key_down == 0);
+
+    // Toggle off: Ctrl+Enter is an ordinary key; with other modifiers too.
+    game_set_toggle(false);
+    fake_push(&(wm_event){ .type = WM_EV_CARD,
+                           .card = { .type = FC_EV_KEYBOARD, .pressed = true, .modifiers = GAME_MOD_CTRL,
+                                     .key = { .hid = 0x28 } } });
+    c = (swcounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0 && !game_is_fullscreen() && c.enter_down == 1);
+    game_set_toggle(true);
+    fake_push(&(wm_event){ .type = WM_EV_CARD,
+                           .card = { .type = FC_EV_KEYBOARD, .pressed = true,
+                                     .modifiers = GAME_MOD_CTRL | GAME_MOD_SHIFT, .key = { .hid = 0x28 } } });
+    c = (swcounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0 && !game_is_fullscreen() && c.enter_down == 1);
+    game_close();
+    close_peer();
+
+    // A failed switch (no WM to go back to) is logged and the game goes on.
+    fake_reset();
+    fake_fail_open(ENOENT);
+    script_card();
+    CHECK(game_open("t", GAME_FULLSCREEN) == 0);
+    card_send(ctrl_enter, sizeof ctrl_enter);
+    c = (swcounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0 && game_is_fullscreen() && c.key_down == 0);
+    game_close();
+    close_peer();
+    fake_fail_open(0);
+}
+
 int main(void)
 {
     test_clock();
@@ -678,6 +878,8 @@ int main(void)
     test_card_slots();
     test_card_loop();
     test_escape();
+    test_switch();
+    test_toggle_key();
     if (failures) {
         printf("test_game: %d of %d checks failed\n", failures, checks);
         return 1;

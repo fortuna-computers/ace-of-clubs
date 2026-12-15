@@ -35,6 +35,8 @@ what failed to stderr, starting with `game:` (for example `game: image
 
 int game_open(const char *title, unsigned flags);
 bool game_is_fullscreen(void);
+int game_fullscreen(bool on);
+void game_set_toggle(bool on);
 void game_close(void);
 ```
 
@@ -52,6 +54,23 @@ window manager to lend it the card, and the desktop freezes until the game
 closes; with none running, the game opens the card directly.
 
 `game_is_fullscreen` is true while the game runs full screen.
+
+`game_fullscreen(on)` switches between the window and full screen while the
+game runs, also from a callback. It returns when the switch is done. Images
+and their handles survive; the frame being built is dropped, held keys get a
+`GAME_EV_KEY_UP` and the game gets a `GAME_EV_EXPOSE` of the whole area, so
+it redraws (see [Switching](overview.md#switching-between-window-and-full-screen)).
+Asking for the state the game is in does nothing and returns 0. Failing
+changes nothing and returns -1 with `errno`: `ENOENT` (leaving full screen
+with no window manager to go back to: the game opened without one, or it is
+gone), `EPERM` (the window doesn't have the focus), `EBUSY` (another program
+holds the card), `ENOMEM` (the card refused 320x240 double buffered: the game
+stays in its window).
+
+**Ctrl+Enter** calls `game_fullscreen` for the player, and the game never
+sees that key (nor its release). `game_set_toggle(false)` turns it off: the
+key then reaches the game like any other. The default is on. A failed switch
+is logged on stderr (`game: Ctrl+Enter: no window manager to go back to`).
 
 While a game runs full screen, **Ctrl+Alt+Backspace** is the way out: the
 library logs `game: Ctrl+Alt+Backspace: leaving` on stderr, calls

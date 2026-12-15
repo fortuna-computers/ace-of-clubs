@@ -29,6 +29,16 @@
 #define GAME_FULLSCREEN 1
 int game_open(const char *title, unsigned flags);
 bool game_is_fullscreen(void);  // running full screen now
+// Switch between the window and full screen while running (also from a
+// callback; the frame being built is dropped). Images and handles survive;
+// the game gets the held keys' KEY_UPs and an EXPOSE of the whole area. 0
+// (also when already in that state), or -1 and errno: ENOENT leaving with no
+// WM to go back to; EPERM the window doesn't have the focus; EBUSY another
+// program holds the card; ENOMEM the card refused 320x240 double. On failure
+// nothing changed.
+int game_fullscreen(bool on);
+// Ctrl+Enter switches (default on). Off: it reaches the game as a normal key.
+void game_set_toggle(bool on);
 void game_close(void);          // frees slots, destroys the window (or gives the card back), disconnects
 
 typedef enum { GAME_EV_KEY_DOWN = 1, GAME_EV_KEY_UP, GAME_EV_MOUSE_DOWN,

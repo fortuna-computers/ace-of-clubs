@@ -94,6 +94,17 @@ static void card_event(const FcEvent *c, gin_emit emit, void *ctx)
     emit(&ev, ctx);
 }
 
+void gin_release_all(gin_emit emit, void *ctx)
+{
+    for (int k = 0; k < 256; k++) {
+        if (gin_key_down((uint8_t)k)) {
+            set_held((uint8_t)k, false);
+            game_event up = { .type = GAME_EV_KEY_UP, .key = (uint8_t)k };
+            emit(&up, ctx);
+        }
+    }
+}
+
 void gin_translate(const wm_event *in, gin_emit emit, void *ctx)
 {
     game_event ev = { 0 };
@@ -102,17 +113,10 @@ void gin_translate(const wm_event *in, gin_emit emit, void *ctx)
         card_event(&in->card, emit, ctx);
         return;
     case WM_EV_FOCUS:
-        if (!in->focus_in) {
-            // The UPs would go to the window that got the focus: release
-            // every held key here, so none stays down forever.
-            for (int k = 0; k < 256; k++) {
-                if (gin_key_down((uint8_t)k)) {
-                    set_held((uint8_t)k, false);
-                    game_event up = { .type = GAME_EV_KEY_UP, .key = (uint8_t)k };
-                    emit(&up, ctx);
-                }
-            }
-        }
+        // The UPs would go to the window that got the focus: release every
+        // held key here, so none stays down forever.
+        if (!in->focus_in)
+            gin_release_all(emit, ctx);
         ev.type = GAME_EV_FOCUS;
         ev.focus = in->focus_in;
         break;
@@ -134,4 +138,17 @@ bool gin_is_escape(const wm_event *ev)
     return ev->type == WM_EV_CARD && ev->card.type == FC_EV_KEYBOARD && ev->card.pressed
            && ev->card.key.hid == 0x2A   // Backspace
            && (ev->card.modifiers & (GAME_MOD_CTRL | GAME_MOD_ALT)) == (GAME_MOD_CTRL | GAME_MOD_ALT);
+}
+
+bool gin_is_toggle(const wm_event *ev)
+{
+    return ev->type == WM_EV_CARD && ev->card.type == FC_EV_KEYBOARD && ev->card.pressed
+           && ev->card.key.hid == 0x28   // Enter
+           && ev->card.modifiers == GAME_MOD_CTRL;
+}
+
+bool gin_is_enter_up(const wm_event *ev)
+{
+    return ev->type == WM_EV_CARD && ev->card.type == FC_EV_KEYBOARD && !ev->card.pressed
+           && ev->card.key.hid == 0x28;
 }

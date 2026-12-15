@@ -63,12 +63,12 @@ static int w_event_next(wm_event *ev, int timeout_ms)
     return gone(wm_event_next(ev, timeout_ms));
 }
 
-// Lend the card to this game (wm_fullscreen): wait for the window's focus
-// first (the WM refuses a window that doesn't have it), 1 s at most; other
-// events seen meanwhile are dropped (the game isn't running yet).
-int gb_lend(bool on)
+// Lend the card to this game (wm_fullscreen): with wait_focus, wait for the
+// window's focus first (the WM refuses a window that doesn't have it), 1 s
+// at most; other events seen meanwhile are dropped (the game isn't running yet).
+int gb_lend(bool on, bool wait_focus)
 {
-    if (on) {
+    if (on && wait_focus) {
         int64_t end = gb_now_us() + 1000000;
         for (;;) {
             int64_t left = end - gb_now_us();

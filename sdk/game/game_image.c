@@ -16,7 +16,8 @@
 
 typedef struct {
     bool used;
-    int slot;
+    int slot;        // in the backend in use
+    int other;       // the WM's slot kept while full screen, else -1
     uint8_t *data;   // the FVB file
     size_t n;
     int w, h;
@@ -90,7 +91,7 @@ static int add(uint8_t *copy, size_t n, const char *name)
         errno = err;
         return -1;
     }
-    images[i] = (image){ .used = true, .slot = slot, .data = copy, .n = n, .w = w, .h = h };
+    images[i] = (image){ .used = true, .slot = slot, .other = -1, .data = copy, .n = n, .w = w, .h = h };
     return i + 1;
 }
 
@@ -173,6 +174,8 @@ void game_image_free(int img)
     if (im == NULL)
         return;
     gb_image_free(im->slot);
+    if (im->other >= 0)
+        gb_window.image_free(im->other);
     free(im->data);
     *im = (image){ 0 };
 }
@@ -191,7 +194,7 @@ int gimg_reupload(void)
 {
     int failed = 0;
     for (int i = 0; i < nimages; i++) {
-        if (images[i].used && gb_upload(images[i].slot, images[i].data, images[i].n) < 0) {
+        if (images[i].used && images[i].slot >= 0 && gb_upload(images[i].slot, images[i].data, images[i].n) < 0) {
             fprintf(stderr, "game: image %d: upload after LOST failed: %s\n", i + 1, strerror(errno));
             failed++;
         }
@@ -210,4 +213,47 @@ void gimg_free_all(void)
     free(images);
     images = NULL;
     nimages = 0;
+}
+
+// Window -> full screen: each image keeps its WM slot (`other`) and gets a
+// card slot with its bytes. keep_other: the card was opened again after a
+// failed leave, `other` is still right. Call with the card backend selected and open.
+int gimg_to_card(bool keep_other)
+{
+    int failed = 0;
+    for (int i = 0; i < nimages; i++) {
+        image *im = &images[i];
+        if (!im->used)
+            continue;
+        if (!keep_other)
+            im->other = im->slot;
+        im->slot = gb_image_alloc();
+        if (im->slot < 0 || gb_upload(im->slot, im->data, im->n) < 0) {
+            fprintf(stderr, "game: image %d: full screen slot failed: %s\n", i + 1, strerror(errno));
+            failed++;
+        }
+    }
+    return failed ? -1 : 0;
+}
+
+// Full screen -> window: the card's slots are gone with the mode; the WM
+// slot comes back (an image loaded in full screen gets one now). The bytes
+// go up on the LOST that follows. Call with the window backend selected.
+int gimg_to_window(void)
+{
+    int failed = 0;
+    for (int i = 0; i < nimages; i++) {
+        image *im = &images[i];
+        if (!im->used)
+            continue;
+        im->slot = im->other;
+        im->other = -1;
+        if (im->slot < 0)
+            im->slot = gb_image_alloc();
+        if (im->slot < 0) {
+            fprintf(stderr, "game: image %d: no window slot: %s\n", i + 1, strerror(errno));
+            failed++;
+        }
+    }
+    return failed ? -1 : 0;
 }

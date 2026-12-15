@@ -13,6 +13,11 @@ static bool opened;
 static bool running;
 static bool fullscreen;     // the card backend is selected
 static bool lent;           // the WM has lent us the card (undo at close)
+static bool have_wm;        // the window backend is connected (the way back)
+static bool toggle = true;  // Ctrl+Enter switches window / full screen
+static bool pending_release; // the loop owes the game the KEY_UPs of the old place
+static bool pending_expose;  // ... and an EXPOSE (a way back gets LOST instead)
+static bool swallow_up;     // the Enter KEY_UP of a Ctrl+Enter is not delivered
 static int fps = 60;
 static int64_t start_us;
 static gclock loop_clock;
@@ -34,7 +39,8 @@ static int open_fullscreen(const char *title)
             return -1;
         return 0;
     }
-    if (gb_lend(true) < 0) {
+    have_wm = true;
+    if (gb_lend(true, true) < 0) {
         err = errno;
         fprintf(stderr, "game: the WM wouldn't lend the card: %s\n", strerror(err));
         goto undo_window;
@@ -44,7 +50,7 @@ static int open_fullscreen(const char *title)
     if (gb_open(title, GAME_W, GAME_H) < 0) {
         err = errno;
         gb_select(&gb_window);
-        gb_lend(false);
+        gb_lend(false, false);
         lent = false;
         goto undo_window;
     }
@@ -52,6 +58,7 @@ static int open_fullscreen(const char *title)
 undo_window:
     gb_select(&gb_window);
     gb_close();
+    have_wm = false;
     errno = err;
     return -1;
 }
@@ -74,9 +81,12 @@ int game_open(const char *title, unsigned flags)
         gb_select(&gb_window);
         if (gb_open(title, GAME_W, GAME_H) < 0)
             return -1;
+        have_wm = true;
         fullscreen = false;
     }
     opened = true;
+    pending_release = pending_expose = false;
+    swallow_up = false;
     gin_reset();
     start_us = gb_now_us();
     gfps_init(&frames, start_us);
@@ -97,12 +107,18 @@ void game_close(void)
     gb_close();                    // the card first: fds closed before the WM is told
     if (lent) {
         gb_select(&gb_window);
-        gb_lend(false);
+        gb_lend(false, false);
         gb_close();                // the window and the connection
         lent = false;
     }
+    have_wm = false;
     fullscreen = false;
     opened = false;
+}
+
+void game_set_toggle(bool on)
+{
+    toggle = on;
 }
 
 void game_quit(void)
@@ -140,6 +156,89 @@ typedef struct {
     void *user;
 } run_ctx;
 
+// What a switch leaves behind: frame bytes of the old backend, a pending
+// frame-shown, the old keys. The KEY_UPs and the EXPOSE are the loop's.
+static void switched(void)
+{
+    gdraw_reset();
+    gpace_reset(&pace);
+    pending_release = true;
+}
+
+// Window -> full screen. On failure the window stays as it was.
+static int enter_fullscreen(void)
+{
+    if (!have_wm) {
+        errno = ENOENT;
+        return -1;
+    }
+    if (gb_lend(true, false) < 0)
+        return -1;
+    lent = true;
+    gb_select(&gb_card);
+    if (gb_open("", GAME_W, GAME_H) < 0) {
+        int err = errno;
+        gb_select(&gb_window);
+        gb_lend(false, false);
+        lent = false;
+        errno = err;
+        return -1;
+    }
+    fullscreen = true;
+    gimg_to_card(false);
+    switched();
+    pending_expose = true;          // nothing says LOST: the loop sends the EXPOSE
+    fprintf(stderr, "game: full screen on\n");
+    return 0;
+}
+
+// Full screen -> window: the card first, then the WM takes it back and
+// recreates the window; the LOST that follows re-uploads and exposes.
+static int leave_fullscreen(void)
+{
+    if (!lent) {
+        errno = ENOENT;             // opened without a WM: no window to go back to
+        return -1;
+    }
+    gb_close();
+    gb_select(&gb_window);
+    if (gb_lend(false, false) < 0) {
+        // The WM is gone: take the card again and stay full screen.
+        gb_select(&gb_card);
+        if (gb_open("", GAME_W, GAME_H) < 0) {
+            fprintf(stderr, "game: lost the card and the WM: %s\n", strerror(errno));
+            gb_select(&gb_window);
+            fullscreen = false;
+            lent = false;
+            have_wm = false;
+            running = false;
+            errno = ENOENT;
+            return -1;
+        }
+        gimg_to_card(true);
+        switched();
+        errno = ENOENT;
+        return -1;
+    }
+    lent = false;
+    fullscreen = false;
+    gimg_to_window();
+    switched();
+    fprintf(stderr, "game: full screen off\n");
+    return 0;
+}
+
+int game_fullscreen(bool on)
+{
+    if (!opened) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (on == fullscreen)
+        return 0;
+    return on ? enter_fullscreen() : leave_fullscreen();
+}
+
 static void deliver(const game_event *ev, void *ctx)
 {
     run_ctx *r = ctx;
@@ -158,6 +257,17 @@ static void handle(const wm_event *ev, run_ctx *r)
         fprintf(stderr, "game: Ctrl+Alt+Backspace: leaving\n");
         game_close();
         exit(1);
+    }
+    if (toggle && gin_is_toggle(ev)) {
+        swallow_up = true;
+        if (game_fullscreen(!fullscreen) < 0)
+            fprintf(stderr, "game: Ctrl+Enter: %s\n", errno == ENOENT
+                    ? "no window manager to go back to" : strerror(errno));
+        return;
+    }
+    if (swallow_up && gin_is_enter_up(ev)) {
+        swallow_up = false;
+        return;
     }
     if (ev->type == WM_EV_CARD && ev->card.type == FC_EV_FRAME_SHOWN) {
         gpace_shown(&pace);
@@ -180,12 +290,27 @@ int game_run(const game_callbacks *cb, void *user)
         return -1;
     }
     run_ctx r = { cb, user };
-    bool paced = gb_paced();
+    bool paced;
     bool want = false;          // a step ran and its frame isn't sent yet
     running = true;
     gpace_init(&pace);
     gclock_init(&loop_clock, fps, gb_now_us());
     while (running) {
+        paced = gb_paced();     // a switch may have changed the backend
+        if (pending_release) {
+            // After a switch: keys held in the old place are released, and
+            // the game redraws everything (a switch back also gets LOST).
+            pending_release = false;
+            gin_release_all(deliver, &r);
+            if (pending_expose) {
+                pending_expose = false;
+                game_event ex = { .type = GAME_EV_EXPOSE, .w = GAME_W, .h = GAME_H };
+                deliver(&ex, &r);
+                want = true;
+            }
+            if (!running)
+                break;
+        }
         int64_t now = gb_now_us();
         int steps = gclock_advance(&loop_clock, now);
         for (int i = 0; i < steps && running; i++) {

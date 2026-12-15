@@ -84,6 +84,19 @@ sets the mode again, uploads the images again and sends `GAME_EV_EXPOSE`.
 The way out of a game that doesn't answer is **Ctrl+Alt+Backspace**, which
 leaves full screen and ends the program (see [game.h](game-h.md)).
 
+### Switching between window and full screen
+
+A running game moves between its window and full screen with Ctrl+Enter or
+`game_fullscreen(bool)`; a game opened full screen under the window manager
+can go back to a window the same way (one opened with no window manager
+can't). What survives: the images (same handles; the library uploads them
+again to the card for the new place), the update loop and its timing, the
+sound. What the game must do: redraw. After a switch it gets
+`GAME_EV_KEY_UP` for every key it held, and `GAME_EV_EXPOSE` for the whole
+area (on the way back from full screen, the one that follows the window's
+return). Frames half built at the switch are dropped. The library logs
+`game: full screen on` / `off` on stderr.
+
 ## Drawing without a back buffer
 
 In a window the card draws each command as it arrives, so a game that

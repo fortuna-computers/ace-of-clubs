@@ -57,9 +57,14 @@ void gin_reset(void);                                   // no key held
 // Translate one WM event into zero or more game events (a focus loss also
 // releases every held key). LOST is game_main.c's, not handled here.
 void gin_translate(const wm_event *ev, gin_emit emit, void *ctx);
+// Every held key released: one KEY_UP each.
+void gin_release_all(gin_emit emit, void *ctx);
 bool gin_key_down(uint8_t key);
 // Ctrl+Alt+Backspace pressed: full screen's escape hatch (not delivered as an event).
 bool gin_is_escape(const wm_event *ev);
+// Ctrl+Enter pressed (and no other modifier): the window / full screen switch (9.17e2).
+bool gin_is_toggle(const wm_event *ev);
+bool gin_is_enter_up(const wm_event *ev);   // Enter released (whatever the modifiers)
 
 // ---- game_draw.c: the frame's command buffer ----
 
@@ -71,3 +76,9 @@ void gdraw_reset(void);                                 // drop what is queued, 
 int gimg_slot(int img);                                 // the card slot behind a handle, or -1
 int gimg_reupload(void);                                // after LOST: every live image again
 void gimg_free_all(void);                               // game_close
+// Window <-> full screen (9.17e2): the card backend is selected / the window
+// backend is selected. Handles stay; slots change (the WM's slots are kept
+// while full screen, the card's are dropped at each leave). 0, or -1 when a
+// card slot or an upload failed (logged; the rest was done).
+int gimg_to_card(bool keep_other);
+int gimg_to_window(void);

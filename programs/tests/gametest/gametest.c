@@ -239,6 +239,32 @@ static void test_run(void)
     CHECK(game_ticks() >= 2000);
 }
 
+// The switch at run time (9.17e2): window -> full screen -> window, an image
+// kept across both, the window back in the WM's list, no refused message.
+static void test_switch(void)
+{
+    int img = game_image_upload(fvb, sizeof fvb);
+    CHECK(img > 0);
+    CHECK(game_fullscreen(true) == 0 && game_is_fullscreen());
+    CHECK(game_fullscreen(true) == 0);
+    game_clear(0);
+    game_image(10, 10, img);
+    CHECK(game_flush() == 0);
+    CHECK(game_fullscreen(false) == 0 && !game_is_fullscreen());
+    // The WM recreates the window and sends LOST: a short run takes it
+    // (images uploaded again), then the same handle draws.
+    run_state s = { .start = now_ms(), .run_ms = 400 };
+    game_callbacks cb = { on_update, on_draw, NULL };
+    CHECK(game_run(&cb, &s) == 0);
+    CHECK(list() && my_window() != NULL);
+    int w = 0, h = 0;
+    CHECK(game_image_size(img, &w, &h) == 0 && w == 16);
+    game_image(10, 10, img);
+    CHECK(game_flush() == 0);
+    CHECK(!any_error(300));
+    game_image_free(img);
+}
+
 // Full screen under the WM: the card lent, 60 fps paced on "frame shown",
 // the card back at game_close (a connection of ours is answered again).
 static void test_fullscreen(void)
@@ -282,6 +308,11 @@ static int run_nowm(void)
     CHECK(game_fps() >= 55 || s.updates < 100);
     game_close();
     CHECK(!game_is_fullscreen());
+    CHECK(game_open("gametest", GAME_FULLSCREEN) == 0);
+    errno = 0;
+    CHECK(game_fullscreen(false) == -1 && errno == ENOENT);   // no WM to go back to
+    CHECK(game_is_fullscreen());
+    game_close();
     printf("gametest nowm: %d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;
 }
@@ -315,6 +346,7 @@ int main(int argc, char **argv)
     test_open();
     test_draw();
     test_run();
+    test_switch();
     test_fullscreen();
     test_close();
     CHECK(!file_has(LOG, "out of sync"));   // no card errors all along

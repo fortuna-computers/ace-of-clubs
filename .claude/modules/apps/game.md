@@ -11,7 +11,7 @@ All in `sdk/game/` (9.17a):
 - `game.h`: the public API (reference: `doc/game/game-h.md`).
 - `game_internal.h`: what the files share (clock, input, draw buffer, image slots).
 - `game_backend.h`: the only contact with the outside, a table of calls (`gbackend`) that `game_open` selects; `game_backend.c` is the switch (`gb_*` go to the selected one), `game_time.c` the real clock. `game_backend_wm.c` is the window backend over `<wm_client.h>` (and `gb_lend`, the WM handover); `game_backend_card.c` (9.17e1) the full-screen one over the gpu fd (owns the slot bitmap, ends each frame with a swap, paces on frame-shown events, re-switches the mode when an info says the card left it).
-- `game_main.c`: open/close, `game_run` (the loop), quit, fps, ticks; handles `WM_EV_LOST`.
+- `game_main.c`: open/close, `game_run` (the loop), quit, fps, ticks; handles `WM_EV_LOST`; `game_fullscreen`/`game_set_toggle` and Ctrl+Enter (9.17e2: the switch is synchronous, the KEY_UPs and EXPOSE are delivered at the start of the next loop iteration; images keep their WM slot in `other` while full screen, `gimg_to_card/_to_window` in `game_image.c`; `gb_lend(on, wait_focus)`).
 - `game_clock.c`: fixed-step math (`gclock`, at most 4 steps, the rest dropped), the fps count (`gfps`) and frame pacing (`gpace`: one frame in flight, 100 ms give-up); pure.
 - `game_input.c`: wm/card events to `game_event`, the held-key set, focus loss releasing keys, `gin_is_escape` (Ctrl+Alt+Backspace).
 - `game_draw.c`: the frame's command buffer (grows, flushed past `WM_BATCH_MAX`) and the draw calls.

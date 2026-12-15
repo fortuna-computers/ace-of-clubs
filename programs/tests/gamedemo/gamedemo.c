@@ -96,6 +96,7 @@ static void draw(void *user)
     char fps[16];
     snprintf(fps, sizeof fps, "%d fps", game_fps());
     game_text(4, 4, 0, 15, 0, fps);
+    game_text(4, GAME_H - 12, 0, 15, GAME_TRANSPARENT, "Ctrl+Enter: full screen");
 }
 
 static void event(const game_event *ev, void *user)

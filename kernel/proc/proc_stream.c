@@ -313,6 +313,8 @@ FILE *proc_freopen(const char *path, const char *mode, FILE *f)
         return NULL;
     }
     fflush(f);
+    // Held while the stream has no file, so another thread's printf waits.
+    flockfile(f);
     // The old file is let go of first: FatFs refuses to open a file for
     // writing while it is open elsewhere, and the old fd's number is then
     // free for the new file when it is the lowest (freopen(..., stdout)
@@ -330,6 +332,7 @@ FILE *proc_freopen(const char *path, const char *mode, FILE *f)
     file_t *file;
     int fd = proc_open_fd(path, flags, 0666, &file);
     if (fd < 0) {
+        funlockfile(f);
         proc_fclose(f);
         errno = -fd;
         return NULL;
@@ -344,6 +347,7 @@ FILE *proc_freopen(const char *path, const char *mode, FILE *f)
     else
         fseek(f, 0, SEEK_SET);
     clearerr(f);
+    funlockfile(f);
     return f;
 }
 
@@ -401,6 +405,15 @@ static bool give_back_lock(FILE *f)
     while (xSemaphoreGetMutexHolder(lock) == self)
         xSemaphoreGiveRecursive(lock);
     return xSemaphoreGetMutexHolder(lock) == NULL;
+}
+
+void proc_release_stream_locks(proc_rec_t *rec)
+{
+    for (size_t i = 0; i < PROC_FILES_MAX; i++) {
+        proc_stream_t *s = rec->streams[i];
+        if (s != NULL)
+            give_back_lock(s->f);
+    }
 }
 
 void proc_close_streams(const proc_leftovers_t *left)

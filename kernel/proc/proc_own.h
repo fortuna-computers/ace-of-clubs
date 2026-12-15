@@ -263,6 +263,9 @@ size_t proc_streams_follow(proc_rec_t *rec, int fd, file_t *old, file_t *now,
 // proc_stream.c, for proc_take_leftovers: take rec's streams out (see
 // there for forced), and close them.
 void proc_take_streams(proc_rec_t *rec, proc_leftovers_t *left, bool forced);
+// Gives back the stream locks the calling thread holds (it is about to
+// vanish inside a stdio call), so the process's end can close those streams.
+void proc_release_stream_locks(proc_rec_t *rec);
 void proc_close_streams(const proc_leftovers_t *left);
 
 // Threads (proc_thread.c), mutexes and condition variables (proc_sync.c),

@@ -25,6 +25,7 @@
 #include "file.h"
 #include "path.h"
 #include "proc_fd.h"
+#include "proc_env.h"
 #include "proc_own.h"
 
 static const char *TAG = "proc";
@@ -129,7 +130,9 @@ static bool inherits_env(char *const envp[])
     if (envp == NULL)
         return true;
     proc_rec_t *rec = proc_lock_self();
-    bool same = rec != NULL && envp == rec->env;
+    // An empty environment has rec->env NULL, but the program sees a static
+    // empty array as its environ.
+    bool same = rec != NULL && (envp == rec->env || envp == proc_env_for_program(rec->env));
     proc_unlock();
     return same;
 }

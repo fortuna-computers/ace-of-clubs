@@ -103,7 +103,12 @@ int proc_ace_tls_start(int fd, const ace_tls_opts_t *opts, char *err, size_t err
     r = net_tls_new(file_sock(f), &o, &tls, why, sizeof why);
     free(pem);   // parsed by now: nothing of the program's is held across the wait
     if (r == -EIO)
-        say(err, errlen, "CA file", opts->ca_file, why);
+    {
+        if (opts->ca_file != NULL)
+            say(err, errlen, "CA file", opts->ca_file, why);
+        else if (err != NULL && errlen > 0)
+            snprintf(err, errlen, "built-in CA bundle: %s", why);
+    }
     if (r != 0)
         return fail(r);
     r = file_sock_tls_start(f, tls, err, errlen);

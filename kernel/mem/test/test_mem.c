@@ -30,6 +30,13 @@ void *mem_raw_alloc(mem_kind_t kind, size_t size)
     return p + 16;
 }
 
+// The host heap is anywhere, except the low page the tests use as "outside".
+bool mem_raw_in_heap(const void *ptr, size_t size)
+{
+    (void)size;
+    return (uintptr_t)ptr >= 0x10000;
+}
+
 void mem_raw_free(void *ptr)
 {
     unsigned char *p = (unsigned char *)ptr - 16;
@@ -122,6 +129,11 @@ static void test_free_rejects_foreign_pointers(void)
     // Not a block at all: zeroed memory has no magic.
     static uint64_t plain[8];
     assert(mem_release(&mine, &plain[4]) == -EINVAL);
+
+    // Unaligned, tiny and outside-the-heap pointers fail without a read.
+    assert(mem_release(&mine, (char *)&plain[4] + 1) == -EINVAL);
+    assert(mem_release(&mine, (void *)0x40) == -EINVAL);
+    assert(mem_release(&mine, (void *)0x20000001) == -EINVAL);
 
     assert(mem_release(&mine, NULL) == 0);
     assert(!mem_owns(&mine, NULL));

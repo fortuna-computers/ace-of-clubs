@@ -2,6 +2,7 @@
 #include "mem_raw.h"
 
 #include "esp_heap_caps.h"
+#include "esp_memory_utils.h"
 
 #define PSRAM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 #define FAST_CAPS  (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
@@ -20,6 +21,15 @@ void *mem_raw_alloc(mem_kind_t kind, size_t size)
 void mem_raw_free(void *ptr)
 {
     heap_caps_free(ptr);
+}
+
+bool mem_raw_in_heap(const void *ptr, size_t size)
+{
+    const char *end = (const char *)ptr + size;
+    if (end < (const char *)ptr)
+        return false;
+    return (esp_ptr_internal(ptr) && esp_ptr_internal(end - 1)) ||
+           (esp_ptr_external_ram(ptr) && esp_ptr_external_ram(end - 1));
 }
 
 void mem_heap_info(mem_kind_t kind, mem_heap_info_t *out)

@@ -271,6 +271,10 @@ static esp_err_t card_info(sd_info_t *info)
 
 int proc_ace_sd_info(ace_sd_info_t *out)
 {
+    if (out == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
     sd_info_t info;
     esp_err_t err = card_info(&info);
     if (err != ESP_OK)
@@ -397,6 +401,10 @@ int proc_ace_config_unset(const char *section, const char *key)
 
 int proc_ace_config_entry(int i, ace_config_entry_t *out)
 {
+    if (out == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
     config_entry_t e;
     esp_err_t err = i < 0 ? ESP_ERR_NOT_FOUND : config_entry((size_t)i, &e);
     if (err == ESP_ERR_NOT_FOUND) {   // here: past the end

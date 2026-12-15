@@ -54,6 +54,10 @@ int proc_ace_i2c_transfer(int addr, uint32_t speed_hz, const void *tx, size_t tx
 
 int proc_ace_i2c_scan(uint8_t *found, int max)
 {
+    if (found == NULL && max > 0) {
+        errno = EFAULT;
+        return -1;
+    }
     int n = 0;
     for (int addr = ACE_I2C_ADDR_MIN; addr <= ACE_I2C_ADDR_MAX; addr++) {
         esp_err_t err = i2c_probe((uint8_t)addr);

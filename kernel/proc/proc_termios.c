@@ -21,6 +21,10 @@ static const char *TAG = "proc";
 
 int proc_tcgetattr(int fd, struct termios *t)
 {
+    if (t == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
     tty_t *tty = proc_tty_at(fd, "tcgetattr");
     if (tty == NULL)
         return -1;
@@ -63,6 +67,10 @@ int proc_tcsetattr(int fd, int action, const struct termios *t)
 {
     if (action != TCSANOW && action != TCSADRAIN && action != TCSAFLUSH) {
         errno = EINVAL;
+        return -1;
+    }
+    if (t == NULL) {
+        errno = EFAULT;
         return -1;
     }
     tty_t *tty = proc_tty_at(fd, "tcsetattr");
@@ -122,6 +130,10 @@ int proc_ioctl(int fd, unsigned long request, ...)
     va_start(args, request);
     void *arg = va_arg(args, void *);
     va_end(args);
+    if (arg == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
     if (request == FIONBIO || request == FIONREAD)
         return file_ioctl(fd, request, arg);
     if (request != TIOCGWINSZ && request != TIOCSWINSZ) {

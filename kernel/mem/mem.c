@@ -76,9 +76,13 @@ void *mem_alloc(mem_list_t *list, mem_kind_t kind, size_t size)
 
 bool mem_owns(const mem_list_t *list, const void *ptr)
 {
-    if (ptr == NULL)
+    // A bad pointer must fail here, not fault while the header is read.
+    if (ptr == NULL || (uintptr_t)ptr % _Alignof(mem_block_t) != 0 ||
+        (uintptr_t)ptr < sizeof(mem_block_t))
         return false;
     const mem_block_t *b = block_of(ptr);
+    if (!mem_raw_in_heap(b, sizeof *b))
+        return false;
     return b->magic == MAGIC && b->list == list;
 }
 

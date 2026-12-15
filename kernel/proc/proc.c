@@ -173,6 +173,8 @@ static void __attribute__((noreturn)) vanish(proc_rec_t *rec, thread_t *th)
 {
     rec->tasks[th->slot] = NULL;
     th->task = NULL;
+    // It may stop inside a stdio call: the ender could not close that stream.
+    proc_release_stream_locks(rec);
     give();
     vTaskDeleteWithCaps(NULL);
     abort();   // not reached

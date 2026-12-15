@@ -3,7 +3,7 @@
 libgit2 vendored as an SDK library, and the `git` command (`/sys/sh/git`) built
 from libgit2's `lg2` example front-end. Behavior: `doc/user/apps/shell/git.md`
 and `doc/developer/libgit2.md` (both written by 14.24d/14.24b). Plan:
-[`git.md`](../../plans/git.md) (14.24a-d).
+[`git.md`](../../plans/git.md) (14.24a-d); the IDE's Git menu: [`git-ide.md`](../../plans/git-ide.md) (14.24e, decisions in `ide.md`).
 
 ## Code map
 

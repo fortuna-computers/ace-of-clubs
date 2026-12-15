@@ -159,6 +159,9 @@ anything else it lacks, for 14.24b's shims.
    conflicted paths and "fix them, then git add and git commit", exit 1.
    Refuses with a clear message when the working tree has changes the merge
    would touch (as libgit2's checkout reports).
+   `git status --porcelain` (or `-s`) must print git's two-letter codes and
+   nothing else (the IDE, 14.24e, reads it), and `git commit` must exit
+   non-zero on failure.
 2. Go through each `lg2` command once on the board; fix what breaks on our
    system. A command that can't work is left out of `git help` with a line
    in the doc page.

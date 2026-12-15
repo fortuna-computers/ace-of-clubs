@@ -49,6 +49,8 @@ size_t pcm_ring_pop_add(pcm_ring_t *r, int32_t *acc, size_t n)
     size_t have = pcm_ring_queued(r);
     if (n > have)
         n = have;
+    if (n == 0)
+        return 0;   // no store: a reset by close/open may have run since the load of t
     for (size_t i = 0; i < n; i++) {
         uint32_t idx = (t + (uint32_t)i) & (r->frames - 1);
         acc[2 * i] += r->buf[2 * idx];

@@ -10,7 +10,7 @@
 
 static const char *TAG = "temp";
 
-static SemaphoreHandle_t lock;
+static SemaphoreHandle_t lock;               // created on the first read
 static temperature_sensor_handle_t sensor;   // NULL until the first read
 
 // Install and enable the sensor. Called with the lock held.
@@ -37,17 +37,22 @@ esp_err_t temp_read(int *tenths_c)
     if (tenths_c == NULL)
         return ESP_ERR_INVALID_ARG;
 
-    // The first call may race with another first call; create the mutex
-    // inside a critical section.
-    static portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED;
-    taskENTER_CRITICAL(&guard);
-    if (lock == NULL)
-        lock = xSemaphoreCreateMutex();
-    taskEXIT_CRITICAL(&guard);
-    if (lock == NULL)
-        return ESP_ERR_NO_MEM;
+    // The first call may race with another first call: each creates a mutex
+    // and publishes it with a compare-and-swap; the loser deletes its own.
+    // (No FreeRTOS call may run inside a critical section.)
+    SemaphoreHandle_t cur = __atomic_load_n(&lock, __ATOMIC_ACQUIRE);
+    if (cur == NULL) {
+        SemaphoreHandle_t mine = xSemaphoreCreateMutex();
+        if (mine == NULL)
+            return ESP_ERR_NO_MEM;
+        if (__atomic_compare_exchange_n(&lock, &cur, mine, false, __ATOMIC_ACQ_REL,
+                                        __ATOMIC_ACQUIRE))
+            cur = mine;
+        else
+            vSemaphoreDelete(mine);
+    }
 
-    xSemaphoreTake(lock, portMAX_DELAY);
+    xSemaphoreTake(cur, portMAX_DELAY);
     bool first = sensor == NULL;
     esp_err_t err = first ? start() : ESP_OK;
     float celsius = 0;
@@ -56,7 +61,7 @@ esp_err_t temp_read(int *tenths_c)
         if (err != ESP_OK)
             ESP_LOGE(TAG, "read failed: %s", esp_err_to_name(err));
     }
-    xSemaphoreGive(lock);
+    xSemaphoreGive(cur);
     if (err != ESP_OK)
         return err;
 

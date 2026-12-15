@@ -32,6 +32,8 @@ static const char *TAG = "gpu";
 #define CLOCK_MIN_KHZ   100
 #define CLOCK_MAX_KHZ   80000
 
+// Set once by gpu_init; cleared (under lock) only when a clock change leaves
+// no device on the bus. Calls that use the device check it again under lock.
 static bool initialized;
 static SemaphoreHandle_t lock;          // one transfer (or resync, or clock change) at a time
 static SemaphoreHandle_t irq_edge;      // given on IRQ's falling edge
@@ -198,9 +200,13 @@ esp_err_t gpu_transfer(const void *tx, void *rx, size_t n)
 
     gpu_flow_t flow = { .wait_ready = flow_wait_ready, .exchange = flow_exchange };
     size_t done;
+    done = 0;
     xSemaphoreTake(lock, portMAX_DELAY);
-    esp_err_t err = gpu_flow_transfer(&flow, tx, rx, n, &done);
+    esp_err_t err = initialized ? gpu_flow_transfer(&flow, tx, rx, n, &done)
+                                : ESP_ERR_INVALID_STATE;
     xSemaphoreGive(lock);
+    if (err == ESP_ERR_INVALID_STATE)
+        return err;   // the link went down while this call waited for the lock
 
     if (err == ESP_ERR_TIMEOUT)
         ESP_LOGE(TAG, "card busy (or absent) for %d ms; sent %u of %u bytes",
@@ -249,12 +255,19 @@ esp_err_t gpu_set_clock(uint32_t khz)
         return ESP_ERR_INVALID_ARG;
 
     xSemaphoreTake(lock, portMAX_DELAY);
+    if (!initialized) {   // a clock change that failed while this call waited
+        xSemaphoreGive(lock);
+        return ESP_ERR_INVALID_STATE;
+    }
     uint32_t old_khz = clock_khz;
     esp_err_t err = spi_bus_remove_device(device);
     if (err == ESP_OK) {
+        device = NULL;
         err = add_device(khz);
-        if (err != ESP_OK && add_device(old_khz) != ESP_OK)
+        if (err != ESP_OK && add_device(old_khz) != ESP_OK) {
+            device = NULL;
             initialized = false;   // no device on the bus: fail every call from now on
+        }
     }
     xSemaphoreGive(lock);
 

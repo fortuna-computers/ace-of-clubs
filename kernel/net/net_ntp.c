@@ -2,7 +2,9 @@
 // sntp_sync_time(), which adds the configured UTC offset and goes through
 // clock_set() (system clock, then the DS1307).
 //
-// state_lock guards `s`. sntp_sync_time runs in lwIP's tcpip task, where
+// state_lock guards `s`. api_lock serializes the control calls (start, sync,
+// link up), so two callers never restart the lwIP client at once (lwIP
+// asserts on setoperatingmode while it runs). sntp_sync_time runs in lwIP's tcpip task, where
 // clock_set's one I2C write (~1 ms) is acceptable.
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +28,7 @@ static const char *TAG = "net";
 #define INTERVAL_DEFAULT 3600
 #define INTERVAL_MIN     15      // seconds; ESP-IDF's own minimum
 
+static SemaphoreHandle_t api_lock;
 static SemaphoreHandle_t state_lock;
 static net_ntp_status_t s;
 static char server_name[NET_NTP_SERVER_MAX + 1];   // lwIP keeps the pointer
@@ -47,7 +50,7 @@ static bool yes_no(const char *key, bool dflt)
 // whether the client should run.
 static bool read_settings(void)
 {
-    char value[CONFIG_VALUE_MAX + 1];
+    char value[CONFIG_VALUE_MAX + 1] = "";   // config_get may fail before writing it
     s.last_error[0] = '\0';
 
     if (config_get("ntp", "server", SERVER_DEFAULT, value, sizeof value) != ESP_OK
@@ -91,8 +94,8 @@ static bool read_settings(void)
     return true;
 }
 
-// (Re)start the client with the settings in s, or stop it. Called without
-// the lock: lwIP's calls take the tcpip core lock.
+// (Re)start the client with the settings in s, or stop it. Called with
+// api_lock held and state_lock free: lwIP's calls take the tcpip core lock.
 static void restart_client(bool run)
 {
     if (client_running) {
@@ -155,33 +158,50 @@ void sntp_sync_time(struct timeval *tv)
 
 // --- interface
 
-void net_ntp_start(void)
+// Read the settings and (re)start or stop the client; api_lock held.
+static void apply_settings(void)
 {
-    state_lock = xSemaphoreCreateMutex();
-    if (state_lock == NULL) {
-        ESP_LOGE(TAG, "NTP: no memory for its lock");
-        return;
-    }
     lock();
     bool run = read_settings();
     unlock();
     restart_client(run);
+}
+
+void net_ntp_start(void)
+{
+    api_lock = xSemaphoreCreateMutex();
+    state_lock = xSemaphoreCreateMutex();
+    if (api_lock == NULL || state_lock == NULL) {
+        ESP_LOGE(TAG, "NTP: no memory for its locks");
+        if (api_lock != NULL)
+            vSemaphoreDelete(api_lock);
+        if (state_lock != NULL)
+            vSemaphoreDelete(state_lock);
+        api_lock = state_lock = NULL;
+        return;
+    }
+    xSemaphoreTake(api_lock, portMAX_DELAY);
+    apply_settings();
+    xSemaphoreGive(api_lock);
 }
 
 void net_ntp_link_up(void)
 {
-    if (state_lock != NULL && client_running)
+    if (api_lock == NULL)
+        return;
+    xSemaphoreTake(api_lock, portMAX_DELAY);
+    if (client_running)
         sntp_restart();
+    xSemaphoreGive(api_lock);
 }
 
 esp_err_t net_ntp_sync(void)
 {
-    if (state_lock == NULL)
+    if (api_lock == NULL)
         return ESP_ERR_INVALID_STATE;
-    lock();
-    bool run = read_settings();
-    unlock();
-    restart_client(run);
+    xSemaphoreTake(api_lock, portMAX_DELAY);
+    apply_settings();
+    xSemaphoreGive(api_lock);
     return ESP_OK;
 }
 

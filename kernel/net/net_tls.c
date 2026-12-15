@@ -206,6 +206,10 @@ int net_tls_handshake(net_tls_t *t, char *err, size_t errlen)
 
 ssize_t net_tls_read(net_tls_t *t, void *buf, size_t len)
 {
+    // mbedtls_ssl_read with len 0 would consume a record and return 0,
+    // which reads as end of stream.
+    if (len == 0)
+        return 0;
     xSemaphoreTake(t->lock, portMAX_DELAY);
     int ret = 0;
     if (!t->eof) {

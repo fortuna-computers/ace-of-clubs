@@ -70,7 +70,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Done 2026-12-14; needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
 | 11.10 WAV playback (`modules/apps/player.md`, DECISIONS "WAV playback (11.10)"): a reader library, a text and a GUI player. Order: a → b, c1 → c2 (b and c1 independent). | ✅ | | |
 | &nbsp;&nbsp;&nbsp;11.10a WAV reader `sdk/wav/` (`<wav.h>`, always 16-bit out, `wav_open_mem`), host tests, `doc/developer/wav.md`. Plan [`wav-lib.md`](.claude/plans/wav-lib.md). | ✅ | S | Sonnet |
@@ -124,7 +123,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 |---|:-:|---|---|
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
-| 16.6 Move the ROM disk out of the app image into its own flash partition (4 MB app, ~12 MB `rom`), so the 41 s kernel link stops copying 5 MB of `/sys` and a program-only change flashes only `rom` (filesystem.md "ROM disk in its own partition (16.6)"): a: image format, `mkrom.py` and the C reader, host-tested (done), b: partition, build, mount (done, plan deleted). Order: a → b. | ✅ | a: S, b: M | Sonnet |
 
 
 
@@ -361,3 +359,5 @@ What the shell (3) needs from the kernel.
 - [x] 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests`, a code map for the WM.
 - [x] 16.2 Bug: a label does not erase its old text when the text changes.
 - [x] 16.3 Flaky `test_ui_term`: the fake clock of the UI test backend is fully fake (the event-loop `poll` is wrapped to advance it).
+
+- [x] 16.6 ROM disk in its own flash partition (4 MB app, `rom` partition): a image format, `mkrom.py` and C reader (host-tested); b partition, build, mapped mount, no kernel relink for a program-only change (2026-12-14; DECISIONS "Flash layout (16.6)", `modules/kernel/filesystem.md`).

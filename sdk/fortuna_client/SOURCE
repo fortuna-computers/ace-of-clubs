@@ -1,4 +1,4 @@
 Vendored unchanged from the Fortuna Graphics Card repository
 (https://github.com/fortuna-computers/fortuna-graphics-card),
 client/fortuna_client.{h,c}, by update.sh. Last commit touching client/:
-3f23d6b 2026-12-13 Task 13.7: screenshot read-back (0x03 start, 0x04 next, event 10); protocol version 4
+783fca0 2026-12-13 Protocol version 6: a double click on a move zone is sent as a mouse-button event

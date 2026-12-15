@@ -516,6 +516,9 @@ static void handle_event(const FcEvent *ev)
     case FC_EV_SCREENSHOT:
         cli_shot_chunk(&ev->screenshot);
         break;
+    case FC_EV_FRAME_SHOWN:   // the WM turns no frame events on (yet: 9.17f)
+        wm_log("unexpected frame-shown event for window %u", ev->window);
+        break;
     case FC_EV_INFO:
         card_info = ev->info;
         infos++;

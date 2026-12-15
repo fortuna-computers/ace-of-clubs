@@ -54,6 +54,7 @@ set(program_cflags_lua -include "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/lua
 # that draw link the graphics card's client library.
 set(program_sources_gputest "${ACE_FORTUNA_CLIENT}")
 set(program_sources_gfxdemo "${ACE_FORTUNA_CLIENT}")
+set(program_sources_gamesmoke "${ACE_FORTUNA_CLIENT}")
 # The window manager and its clients link the WM's client library (which
 # brings the card's).
 # Library shared by the network servers (8.6b1).

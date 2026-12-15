@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FC_PROTOCOL_VERSION 4
+#define FC_PROTOCOL_VERSION 6
 #define FC_EVENT_MAX_SIZE 243   // a screenshot chunk: 3 + FC_SCREENSHOT_CHUNK_MAX
 #define FC_SCREENSHOT_CHUNK_MAX 240
 
@@ -168,7 +168,10 @@ int fc_text(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t font_slot, 
 
 // Swap buffers (0x2C): shows what was drawn, at the card's next VSync;
 // commands sent after it run after the swap. In single-buffer mode it only
-// waits for the VSync, so drawing right after it does not tear.
+// waits for the VSync, so drawing right after it does not tear. In GUI
+// mode too it only waits (windows swap with fc_swap_window). With frame
+// events on (fc_frame_events, window 0), an FC_EV_FRAME_SHOWN event
+// follows each one in graphics mode.
 int fc_swap(uint8_t *buf, size_t max);
 
 // Show FPS (0x2D): an overlay in the top-right corner with the swaps (0x2C)
@@ -179,6 +182,10 @@ int fc_show_fps(uint8_t *buf, size_t max, bool on);
 // Scroll (0x2E): moves the whole screen's contents by (dx, dy); positive dx
 // moves them left, positive dy up. The exposed area gets color. Vertical
 // scrolling is the fastest; horizontal is slower, an odd dx slower still.
+// In GUI mode it scrolls the target part within the clip rectangle
+// (fc_set_clip): a double-buffered client area's back buffer, or what
+// shows on screen; there, pixels whose source was covered or off the
+// screen also get color and come back as Exposes.
 int fc_scroll(uint8_t *buf, size_t max, int16_t dx, int16_t dy, uint8_t color);
 
 // Demo (0xF0): the card shows its built-in demo and API reference, driven by
@@ -349,6 +356,40 @@ int fc_set_background(uint8_t *buf, size_t max, uint16_t id, uint8_t color);
 // without a target.
 int fc_set_clip(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t w, uint16_t h);
 
+// Double buffer (0x9B, GUI mode): gives a window's client area a back
+// buffer. Drawing into the client (fc_set_target) then goes to the back
+// buffer, and fc_swap_window shows it. Costs 2 x ((w + 1) / 2) x h bytes
+// of the image and font memory (FcInfo.available_memory) for a w x h
+// client area, as two blocks of half that (each must fit
+// FcInfo.largest_free_block); when they don't fit, the card logs it and
+// the window stays single-buffered (check the info query first). Turning
+// it on keeps the picture; one Expose of the whole client area asks for a
+// first frame. From then on the card repaints the client area itself from
+// what was last swapped in (moves, raises, windows closing above it): no
+// Exposes for it, except one whole-client Expose when a configure or new
+// insets change its size (both buffers are made again, filled with the
+// window's background; if they no longer fit, the window becomes
+// single-buffered, logged). The frame is never buffered. Off frees the
+// buffers; the screen keeps what it shows.
+int fc_double_buffer(uint8_t *buf, size_t max, uint16_t id, bool on);
+
+// Swap window (0x9C, GUI mode): at the next VSync the window's back buffer
+// becomes its front buffer and the card copies it to the screen, ahead of
+// the video (no tearing); commands after it wait for that VSync, as after
+// fc_swap. The new back buffer holds the frame before last. A window
+// without a back buffer only waits for the VSync. Each swap waits for a
+// VSync of its own: two windows swapped one after the other show on two
+// consecutive VSyncs. Dropped (logged) for an unknown window.
+int fc_swap_window(uint8_t *buf, size_t max, uint16_t id);
+
+// Frame events (0x9D): on or off for one window (off when it is created).
+// When on, each swap of the window (fc_swap_window; in graphics mode fc_swap,
+// window 0) sends an FC_EV_FRAME_SHOWN event once the frame is on screen,
+// with the card's VSync count: a host can pace itself at 60 fps without an
+// echo round trip, and see when it missed a VSync. Graphics mode's switch
+// (window 0) lasts across mode switches.
+int fc_frame_events(uint8_t *buf, size_t max, uint16_t window, bool on);
+
 // Mouse pointer (0xF2): show or hide it. It shows by default whenever a mouse
 // is connected; a hidden pointer stays hidden across mouse hot-plug and mode
 // switches. The card moves it by itself, from the mouse; the image is fixed.
@@ -387,6 +428,11 @@ int fc_defragment(uint8_t *buf, size_t max);
 //   on the same window and part; every press and release still comes as
 //   usual, so a widget acts on the first click and adds the double-click
 //   action on the second. A third quick press counts as a first again.
+//   On a move zone (title bar) the first press drags as usual, and the
+//   second, if the first didn't move the window, comes as a left-button
+//   press on the frame part, marked, in frame coordinates, and doesn't
+//   drag (its release comes too): maximize or restore there. Frame
+//   buttons and resize zones are never marked.
 // - Widgets: fc_set_clip keeps each one inside its own rectangle; set it
 //   after fc_set_target, which clears it.
 // The demo's API reference (fc_demo) has a page on this and a first-window
@@ -404,6 +450,7 @@ typedef enum {
     FC_EV_FRAME_BUTTON = 8,    // GUI mode only
     FC_EV_FOCUS_CHANGED = 9,   // GUI mode only
     FC_EV_SCREENSHOT = 10,     // one per fc_screenshot_next
+    FC_EV_FRAME_SHOWN = 11,    // after a swap, with fc_frame_events on
     // Not from the card: a first byte of a type this library can't parse
     // (yet). One byte was consumed; the stream is probably out of sync.
     FC_EV_ERROR = 0xFF,
@@ -491,6 +538,13 @@ typedef struct {
     uint16_t previous;     // the window that had it
 } FcFocusChanged;
 
+// A swap of FcEvent.window (0 in graphics mode) went on screen at this
+// VSync (the card's count, low 16 bits). Consecutive frames 1 apart: none
+// missed; 2: the frame came a VSync late.
+typedef struct {
+    uint16_t vsync;
+} FcFrameShown;
+
 // A piece of a screenshot's FVB file (fc_screenshot_next), in order: the
 // header comes first. last: the file is complete (an empty last chunk: no
 // capture was running).
@@ -518,15 +572,15 @@ typedef struct {
     uint8_t output_type;   // FC_OUTPUT_*
     uint16_t max_spi_clock_khz;
     uint8_t max_windows;   // GUI mode's windows, root included; 0 = no GUI mode
+    bool window_double_buffer;   // GUI mode's windows can be double-buffered (0x9B)
 } FcInfo;
 
 typedef struct {
     FcEventType type;
     bool pressed;
     uint8_t modifiers;     // bit 0 Shift, 1 Ctrl, 2 Alt, 3 Super
-    uint16_t window;       // keyboard, mouse, Expose, configured, resize-requested and
-                           // frame-button events:
-                           // their window (0
+    uint16_t window;       // keyboard, mouse, Expose, configured, resize-requested,
+                           // frame-button and frame-shown events: their window (0
                            // outside GUI mode: the screen); focus changed: the new
                            // focus; 0 for the others
     FcPart part;           // mouse and Expose events: the part of the window (frame
@@ -544,6 +598,7 @@ typedef struct {
         FcFrameButton frame_button;   // FC_EV_FRAME_BUTTON
         FcFocusChanged focus_changed;   // FC_EV_FOCUS_CHANGED
         FcScreenshotChunk screenshot;   // FC_EV_SCREENSHOT
+        FcFrameShown frame_shown;   // FC_EV_FRAME_SHOWN
         uint8_t error_byte;   // FC_EV_ERROR
     };
 } FcEvent;

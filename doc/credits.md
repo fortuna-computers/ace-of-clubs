@@ -55,7 +55,7 @@ LuaSec 1.3.2's API, on top of the kernel's TLS.
 | md4c | 0.5.3 | MIT | `sdk/md4c/` |
 | zlib | 1.4 | zlib | `sdk/zlib/` |
 | regex (from neatvi) | cdc7612 | ISC | `sdk/regex/` |
-| fortuna_client | protocol 4 | card repo | `sdk/fortuna_client/` |
+| fortuna_client | protocol 6 | card repo | `sdk/fortuna_client/` |
 
 **libvterm** (Paul Evans) is the terminal emulator inside the `term` program
 and the terminal widget.

@@ -16,6 +16,7 @@ enum {
     RESIZE_REQUESTED_SIZE = 12,
     FRAME_BUTTON_SIZE = 6,
     FOCUS_CHANGED_SIZE = 6,
+    FRAME_SHOWN_SIZE = 6,
     SCREENSHOT_MIN_SIZE = 3,   // type, flags, length; then length bytes
 };
 static_assert(INFO_SIZE <= FC_EVENT_MAX_SIZE && ECHO_SIZE <= FC_EVENT_MAX_SIZE
@@ -402,6 +403,29 @@ int fc_set_clip(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t w, uint
     return put_bytes(buf, max, cmd, sizeof cmd);
 }
 
+int fc_double_buffer(uint8_t *buf, size_t max, uint16_t id, bool on)
+{
+    uint8_t cmd[4] = { 0x9B };
+    put_u16(&cmd[1], id);
+    cmd[3] = on ? 1 : 0;
+    return put_bytes(buf, max, cmd, sizeof cmd);
+}
+
+int fc_swap_window(uint8_t *buf, size_t max, uint16_t id)
+{
+    uint8_t cmd[3] = { 0x9C };
+    put_u16(&cmd[1], id);
+    return put_bytes(buf, max, cmd, sizeof cmd);
+}
+
+int fc_frame_events(uint8_t *buf, size_t max, uint16_t window, bool on)
+{
+    uint8_t cmd[4] = { 0x9D };
+    put_u16(&cmd[1], window);
+    cmd[3] = on ? 1 : 0;
+    return put_bytes(buf, max, cmd, sizeof cmd);
+}
+
 int fc_pointer(uint8_t *buf, size_t max, bool show)
 {
     return put_bytes(buf, max, (const uint8_t[]){ 0xF2, show ? 1 : 0 }, 2);
@@ -465,6 +489,7 @@ static size_t event_size(const uint8_t *e, size_t len)
     case FC_EV_RESIZE_REQUESTED: return RESIZE_REQUESTED_SIZE;
     case FC_EV_FRAME_BUTTON: return FRAME_BUTTON_SIZE;
     case FC_EV_FOCUS_CHANGED: return FOCUS_CHANGED_SIZE;
+    case FC_EV_FRAME_SHOWN: return FRAME_SHOWN_SIZE;
     case FC_EV_SCREENSHOT:
         // A length over the maximum is a broken stream: stop at the maximum.
         return len < SCREENSHOT_MIN_SIZE ? SCREENSHOT_MIN_SIZE
@@ -506,6 +531,7 @@ static void decode(const uint8_t *e, FcEvent *out)
             .output_type = (e[18] >> 2) & 7,
             .max_spi_clock_khz = get_u16(&e[19]),
             .max_windows = e[21],
+            .window_double_buffer = (e[18] & 0x20) != 0,
         };
         break;
     case FC_EV_ECHO:
@@ -573,6 +599,10 @@ static void decode(const uint8_t *e, FcEvent *out)
     case FC_EV_FOCUS_CHANGED:
         out->window = get_u16(&e[2]);
         out->focus_changed = (FcFocusChanged){ .previous = get_u16(&e[4]) };
+        break;
+    case FC_EV_FRAME_SHOWN:
+        out->window = get_u16(&e[2]);
+        out->frame_shown = (FcFrameShown){ .vsync = get_u16(&e[4]) };
         break;
     case FC_EV_SCREENSHOT:
         out->screenshot.last = (e[1] & 0x40) != 0;

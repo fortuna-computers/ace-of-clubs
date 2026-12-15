@@ -50,7 +50,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 9.17c Protocol 5 smoke test ([`game-smoke.md`](.claude/plans/game-smoke.md); needs the card reflashed; stop and report). | ✅ | S | Sonnet |
 | 9.17d WM full-screen handover ([`game-handover.md`](.claude/plans/game-handover.md)). | ✅ | M | Opus |
 | 9.17e1 Full-screen backend ([`game-fullscreen.md`](.claude/plans/game-fullscreen.md)). | ✅ | M | Opus |
 | 9.17e2 Run-time switch and Ctrl+Enter ([`game-toggle.md`](.claude/plans/game-toggle.md)). | ✅ | S | Sonnet |
@@ -305,6 +304,7 @@ What the shell (3) needs from the kernel.
 - 9.17 Game library (open parts in Part 1).
   - [x] 9.17a Windowed core: `sdk/game/`, `gamedemo`, `gametest` (5cbd515).
   - [x] 9.17b Tutorial `doc/game/tutorial.md` (developed 2026-12-13).
+  - [x] 9.17c Protocol 5 smoke test: `gamesmoke`, client library to protocol 6 (developed 2026-12-14).
 - [x] 9.18 System monitor panel on the desktop, drawn by the WM (`modules/apps/gui.md`): a kernel `<ace/sys.h>`, b WM panel and Settings colors, c public IP lookup.
 
 ### 10. I2C API (anytime after 2)

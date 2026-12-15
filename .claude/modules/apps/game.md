@@ -17,7 +17,7 @@ All in `sdk/game/` (9.17a):
 - `game_draw.c`: the frame's command buffer (grows, flushed past `WM_BATCH_MAX`) and the draw calls.
 - `game_image.c`: handles -> slots, the FVB check, the in-memory copies, re-upload after LOST.
 - `test/test_game.c` + `test/fake_backend.c`: host tests (`make test`).
-- Programs: `programs/tests/gamedemo/` (by hand), `programs/tests/gametest/` (board, `test/board/game.t`).
+- Programs: `programs/tests/gamedemo/` (by hand), `programs/tests/gametest/` (board, `test/board/game.t`), `programs/tests/gamesmoke/` (9.17c: the card's protocol-5 game features, from sh with no WM; by hand).
 
 ## Decisions
 
@@ -54,4 +54,6 @@ All in `sdk/game/` (9.17a):
 
 ## Open
 
-- The fps a window reaches through the WM: 9.17a's gametest measured 81 frames in 2 s (~40 fps; `game_fps` 40) for a clear + one filled rect per frame, with 121 updates (the fixed step held). 9.17c's gamesmoke measures more.
+- The fps a window reaches through the WM: 9.17a's gametest measured 81 frames in 2 s (~40 fps; `game_fps` 40) for a clear + one filled rect per frame, with 121 updates (the fixed step held).
+- Card figures without the WM (9.17c's `gamesmoke`, 2026-12-14, protocol 6, SPI 1200 kHz; each frame clear + 20 16x16 sprite sub-regions + swap, 2 frames in flight paced by "frame shown"): graphics double buffer 320x240: 120 frames in 1998 ms, 60.0 fps, 0 VSyncs missed, swap write to event 15-34 ms (avg 33). GUI-mode double-buffered 320x240 window at an even x: 60.2 fps, 0 missed, avg 33 ms; at an odd x: 59.3 fps, 0 missed, max 42.7 ms. Frame events off: 60 swaps in 995 ms, no event. Graphics scroll (0, 1): 186 µs each. GUI: turning 0x9B on gives one whole-client Expose; 30 back-buffer scrolls + swap and a window laid over it and destroyed give none; the buffers take 76816 bytes (76800 + 16 of block headers) and all come back. The card did what `protocol.md` says.
+- Whether `gamesmoke` joins the board battery (`gfx.t` style, `% needs card`).

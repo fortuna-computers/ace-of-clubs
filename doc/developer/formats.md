@@ -1,0 +1,80 @@
+# File formats
+
+The files the system reads and writes, other than text you edit by hand. The
+settings (`system.conf`), the themes and the Start menu are in
+[Configuration](../user/configuration.md).
+
+## The palette
+
+The graphics card shows 16 colors, and every color in the system (windows,
+drawing calls, images, the games, the themes) is an **index 0 to 15**. The
+index is the pin pattern of the card's resistor DAC: bit 3 is red, bits 2 and 1
+are green, bit 0 is blue. Index 0 is black and 15 is white. There is no gray:
+shades of it come from patterns of dots (a dithered fill).
+
+## FVB images
+
+An FVB ("Fortuna VGA Bitmap") file is a picture in the 16-color palette, 4 bits
+per pixel. The [Pixel Editor](../user/apps/gui/pixed.md) reads and writes it
+(also as `.fvb.gz`, gzip-compressed), the `ui` image widgets and
+`game.graphics.newImage` load it, and [`screenshot`](../user/apps/gui/screenshot.md)
+saves one. On a PC, `fvb-convert` (in the graphics card's repository) converts
+between FVB and PNG, JPG or BMP.
+
+All numbers are little endian. The header is 9 bytes:
+
+| Field | Size | Description |
+|---|---|---|
+| Magic | 2 | the letters `FB` |
+| Version | 1 | the format version |
+| Width | 2 | in pixels |
+| Height | 2 | in pixels |
+| Transparent color | 1 | 0-15: pixels of this color are not drawn; 255: none |
+| Format | 1 | 0 = uncompressed, 1 = RLE |
+
+The pixels follow, row by row:
+
+- **Format 0:** two pixels per byte, the first in the upper 4 bits. With an odd
+  width each row ends with a half byte of zeros.
+- **Format 1 (RLE):** each byte is a run: the upper 4 bits are the count minus
+  one (1 to 16 pixels), the lower 4 bits the color. A run never crosses into
+  the next row.
+
+The card stores every image uncompressed once it is uploaded, so RLE only saves
+space on the SD card and on the way to the card.
+
+## FVF fonts
+
+An FVF file is a fixed-width bitmap font, one bit per pixel, stored as a
+character sheet. The five built-in fonts (0 to 4) need no file; a program may
+upload its own to a font slot (`wm_font_alloc` in
+[wm_client.h](gui/wm-client.md)). All numbers are little endian.
+
+| Field | Size | Description |
+|---|---|---|
+| Magic | 2 | the letters `FF` |
+| Version | 1 | the format version |
+| Format | 1 | 0 = uncompressed |
+| Character width | 1 | in pixels |
+| Character height | 1 | in pixels |
+| Characters per sheet row | 2 | the sheet's columns |
+| Range count | 1 | the number of Unicode ranges |
+| Replacement character | 4 | the code point drawn for a character the font lacks |
+
+Then one entry per range: the first code point (4 bytes) and the number of
+characters (2 bytes). The characters follow in the sheet in that order, range by
+range. The sheet is (characters per row x width) pixels wide and (rows x
+height) tall; one bit per pixel, 1 is ink, the leftmost pixel in bit 7, and each
+pixel row starts on a new byte.
+
+## Games and projects
+
+- A **game** is a Lua script, or a folder with a `main.lua` (and its images and
+  sounds beside it): see [`game`](../user/apps/gui/game.md) and
+  [Games in Lua](../game/lua.md). Games in C are programs.
+- An **IDE project** is a folder; the IDE keeps no project file. Its Git menu
+  works when the folder holds a `.git` folder ([git](../user/apps/shell/git.md)).
+- A **MOD** (`.mod`), **WAV** and **MP3** are read by the [audio file
+  reader](audiofile.md).
+- A **theme** is a `.conf` file of the same shape as `system.conf` (see
+  [Configuration](../user/configuration.md#themes)).

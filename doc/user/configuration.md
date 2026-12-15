@@ -51,12 +51,15 @@ Settings are read when the program that uses them needs them; some, such as
 | `ntp.enabled` | `yes` | set the clock from the network |
 | `ntp.server` | `pool.ntp.org` | the NTP server |
 | `ntp.interval` | `3600` | seconds between syncs (15 or more) |
+| `ssh.user` | not set | the user name `ssh` logs in as when the command line gives none ([ssh](apps/shell/ssh.md)) |
 | `gopher.home` | `gopher://gopher.floodgap.com/` | the page `gopher` opens with no URL |
 | `wm.*` | see below | the window manager's theme |
 | `ui.*` | see below | colors of widgets in GUI programs |
 | `term.*` | see below | the `term` program: `font`, `fg`, `bg`, `scrollback` |
+| `ide.*` | see the IDE page | the IDE's settings, written by its Edit > Settings ([IDE](apps/gui/ide.md)) |
 | `notepad.*` | `wrap`, `statusbar`, `font` | the `notepad` program: `wrap`, `statusbar`, `font` (it saves them when changed from its menus) |
 
+The built-in file `/sys/etc/system.conf` lists every key, with a comment each.
 The Wi-Fi network name and password are not in `system.conf`: `wifi connect`
 and the Wi-Fi configuration window save them in the board's flash memory.
 
@@ -70,6 +73,18 @@ desktop, with its colors `wm.monitor` (graphs, bar and text) and
 `wm.monitor_back` (a color, or `none` for the desktop's plain color); `wm.public_ip_url`: the `http://` address the panel asks for the public IP, empty for no lookup). The comments of `/sys/etc/system.conf` list every key. Apply a change
 with `wm reload`, or change them in the [Settings](apps/gui/settings.md)
 window, which also offers ready-made themes.
+
+### Themes
+
+The [Settings](apps/gui/settings.md) app's Appearance page offers ready-made
+themes: files `NAME.conf` in `/sys/etc/themes` (built in: `classic`, `dark` and
+`high-contrast`) and in `/sd/etc/themes` (yours; a file named like a built-in
+one replaces it). A theme has the same shape as `system.conf`: the `[wm]` and
+`[ui]` keys of the list above, except the desktop's and `clock_format`, which
+have their own pages; a key left out keeps its current value. To make one,
+copy a built-in file from `/sys/etc/themes` to `/sd/etc/themes/mine.conf`, edit
+the colors (0-15, see [the palette](../developer/formats.md#the-palette)) and
+pick it in Settings.
 
 ## The shell's start file: `.shrc`
 

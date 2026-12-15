@@ -9,7 +9,8 @@ Drawing is the card's own command bytes, built with `<fortuna_client.h>` and
 sent with `wm_draw`. There is **one connection per process** and the library is
 not thread-safe. Functions return -1 and set `errno` on failure; `ECONNRESET`
 means the window manager is gone or dropped this program (call
-`wm_disconnect`, and `wm_connect` again if you like).
+`wm_disconnect`, and `wm_connect` again if you like). The messages the library
+sends are described in [the window manager's protocol](../../internals/wm-protocol.md).
 
 ## Functions
 

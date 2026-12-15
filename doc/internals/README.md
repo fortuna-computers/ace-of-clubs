@@ -13,5 +13,6 @@ How Ace of Clubs is built, for those who want to understand or change it.
 - [Kernel drivers](drivers/README.md)
 - [Kernel modules](modules/README.md)
 - [Graphics card](graphics-card.md)
+- [The window manager's protocol](wm-protocol.md)
 - [Networking](networking.md)
 - [Build system](build.md)

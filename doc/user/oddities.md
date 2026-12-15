@@ -1,6 +1,7 @@
 # Oddities
 
-What is different in Ace of Clubs from other computers.
+What is different in Ace of Clubs from other computers. When something goes
+wrong, see [Troubleshooting](troubleshooting.md).
 
 ## The system
 

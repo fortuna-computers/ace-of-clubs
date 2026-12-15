@@ -10,3 +10,4 @@ How to use Ace of Clubs.
 - [Applications](apps/README.md)
 - [kshell](kshell.md)
 - [Oddities](oddities.md)
+- [Troubleshooting](troubleshooting.md)

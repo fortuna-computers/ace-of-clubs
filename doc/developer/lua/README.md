@@ -4,6 +4,7 @@ The modules available to Lua programs. Lua itself is described in
 [lua](../../user/apps/posix/lua.md): how to run it, and where `require` looks
 for modules. All modules are in `/sys/lualib/`.
 
+- [A tour of Lua](tutorial.md): from a first script to a window and a game.
 - [`posix`](lua-posix.md): file descriptors, directories, processes, pipes,
   the terminal, the clock and message queues.
 - [`ace`](lua-ace.md): the system's own calls: processes, volumes, the

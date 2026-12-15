@@ -11,6 +11,7 @@ for modules. All modules are in `/sys/lualib/`.
 - [`socket`](lua-socket.md): LuaSocket, for networking.
 - [`ssl`](lua-ssl.md): TLS and HTTPS.
 - [`ui`](lua-ui.md): windows and widgets (the widget library).
+- [`game`](../../game/lua.md): games, in LÖVE's shapes (the game library).
 
 Your own C modules are built with `$(ACE_LINK_LUA_MODULE)` (make) or
 `ace_lua_module()` (CMake): see [Getting started with the SDK](../getting-started-sdk.md).

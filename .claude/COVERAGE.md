@@ -379,6 +379,9 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - `gametest` also checks the run-time switch (9.17e2): `game_fullscreen(true)` (twice), an image drawn in full screen, `game_fullscreen(false)`, the window back in `wm list`, the same handle drawn with no error event; `gametest nowm`: `game_fullscreen(false)` is -1/ENOENT. Host: `test_switch`, `test_toggle_key` (images follow, KEY_UP, one EXPOSE, Ctrl+Enter swallowed with its release, toggle off, ENOMEM/EPERM/ENOENT, WM gone).
 - Left out: the loop math, event translation, key state, command bytes and re-upload on LOST (host-tested in `sdk/game/test/test_game.c`, `make test`); smoothness and flicker (`gamedemo`, by hand).
 
+### `gamelua.t`: Lua game binding (task 9.17g1; skipped without the card)
+- `/sys/tests/gamelua.lua` against the real WM and card: `require 'game'`, `conf` defaults, `load`, ~90 updates and draws in 1.5 s with shapes, text, an image and a quad, `setFullscreen(true)` then `(false)` (both `true`), the WM refused nothing. Left out: each function's behavior, callbacks, key names, argument errors and errors in callbacks (host-tested in `programs/lualib/game.so/test/*.lua`, `make test`). By hand: a LÖVE-style script (the tutorial's Catch translated) plays; flicker and fps in a window.
+
 ### `test_terminal.py`: typing at the terminal (29)
 - **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,
   Home, End, Left/Right with insertion, Backspace erasing a whole UTF-8

@@ -13,3 +13,4 @@ window manager must be running.
 - [Overview](overview.md)
 - [Tutorial: Catch](tutorial.md)
 - [game.h](game-h.md)
+- [Games in Lua](lua.md)

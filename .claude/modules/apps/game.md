@@ -17,6 +17,7 @@ All in `sdk/game/` (9.17a):
 - `game_draw.c`: the frame's command buffer (grows, flushed past `WM_BATCH_MAX`) and the draw calls.
 - `game_image.c`: handles -> slots, the FVB check, the in-memory copies, re-upload after LOST.
 - `test/test_game.c` + `test/fake_backend.c`: host tests (`make test`).
+- Lua binding `programs/lualib/game.so/` (9.17g1; `ACE_GAME` linked in, `program_sources_game.so` in `rom.cmake`): `lgame.h` (internal header), `lgame.c` (`luaopen_game`, `game.run` and the callbacks with a traceback handler, `timer`, `window`, `event`), `lgame_graphics.c` (state, shapes, images and quads; images carry the run's generation, so a stale handle is never freed or drawn), `lgame_input.c` (the HID -> name table, `keyboard`, `mouse` tracked from events); `test/test_lgame.c` + `test/*.lua` (host, over `sdk/game/test/fake_backend.c`); board: `programs/tests/gamelua.lua`, `test/board/gamelua.t`. Reference: `doc/game/lua.md`.
 - Programs: `programs/tests/gamedemo/` (by hand), `programs/tests/gametest/` (board, `test/board/game.t`), `programs/tests/gamesmoke/` (9.17c: the card's protocol-5 game features, from sh with no WM; by hand).
 
 ## Decisions

@@ -150,6 +150,7 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `lua.t` | the language, standard libraries, files, `os.execute`, scripts, `require` and C modules |
 | `gpu.t` | window size from the card, `acetest gpu` (needs the card) |
 | `game.t` | `gametest`: the game library against the real WM: window, draw calls, images, the 60 fps loop (needs the card) |
+| `gamelua.t` | `gamelua.lua`: `require "game"` on the board, a Lua game in a window (conf/load/update/draw, image, quad), full screen and back (needs the card) |
 | `test_terminal.py` | sh's line editor keys, history, Tab completion, Ctrl-C/D/L, canonical mode, `ISIG` off, `.shrc`, job notices, `ls` colors, `tail -f`, size reports in the input |
 | `test_vi.py` | vi: insert, save, quit, `:q` refusing, delete, yank/put, `:s`, search, undo, `.`, Ctrl-C as Esc, `:!` refused, UTF-8 |
 | `test_kshell.py` | entering and leaving kshell, its commands, programs from kshell, `ps` and `kill`, the hidden TTY waiting, the alternate screen |

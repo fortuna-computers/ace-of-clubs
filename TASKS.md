@@ -45,7 +45,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | 9.17e1 Full-screen backend. | ✅ | M | Opus |
 | 9.17e2 Run-time switch and Ctrl+Enter. | ✅ | S | Sonnet |
 | 9.17f2 Game windows on them. | ✅ | S | Sonnet |
-| 9.17g1 Lua binding `game.so` ([`game-lua.md`](.claude/plans/game-lua.md)). | ✅ | M | Sonnet |
 | 9.17g2 Runner `/sys/game` ([`game-runner.md`](.claude/plans/game-runner.md)). | ✅ | S | Sonnet |
 | 9.17h1 Beep, synth effects, audio thread; needs 11.3b2 ([`game-sfx.md`](.claude/plans/game-sfx.md)). | ✅ | M | Sonnet |
 | 9.17h2 MML tunes ([`game-mml.md`](.claude/plans/game-mml.md)). | ✅ | M | Sonnet |
@@ -289,6 +288,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.17b Tutorial `doc/game/tutorial.md` (developed 2026-12-13).
   - [x] 9.17c Protocol 5 smoke test: `gamesmoke`, client library to protocol 6 (developed 2026-12-14).
   - [x] 9.17f1 WM double-buffered windows and frame events: `WM_WINDOW_DOUBLE`/`WM_WINDOW_FRAMES`, `WM_EV_FRAME`, `wm_double_fits`, wmtest `test_double`; WM protocol 10 (developed 2026-12-14).
+  - [x] 9.17g1 Lua binding `game.so` (`programs/lualib/game.so/`, `doc/game/lua.md`, `test/board/gamelua.t`; developed 2026-12-15).
   - [x] 9.17d WM full-screen handover: `WM_FULLSCREEN`, `wm_fullscreen`, `programs/wm/wm/wm_lend.c`, wmtest checks; WM protocol 9 (developed 2026-12-14).
 - [x] 9.18 System monitor panel on the desktop, drawn by the WM (`modules/apps/gui.md`): a kernel `<ace/sys.h>`, b WM panel and Settings colors, c public IP lookup.
 

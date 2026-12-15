@@ -5,6 +5,7 @@
 
 $ ls /sys/lualib
 ace.so
+game.so
 ltn12.lua
 mbox.lua
 mime

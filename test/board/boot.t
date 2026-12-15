@@ -26,10 +26,10 @@ $ ls /sys/tests/hello /sys/tests/hello.txt
 /sys/tests/hello.txt
 
 $ ls /sys | grep -c .
-8
+9
 
-$ ls /sys | grep -x -e README -e doc -e etc -e init -e lualib -e sh -e tests -e wm | grep -c .
-8
+$ ls /sys | grep -x -e README -e doc -e etc -e games -e init -e lualib -e sh -e tests -e wm | grep -c .
+9
 
 $ which wm
 /sys/wm/wm

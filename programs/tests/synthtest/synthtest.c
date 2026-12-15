@@ -55,14 +55,17 @@ static void test_arguments(void)
 
 static void test_lifecycle(void)
 {
-    const ace_adsr_t slow = { 1, 0, 40, 100 };   // a release long enough to act in
+    const ace_adsr_t slow = { 1, 0, 400, 100 };   // a release long enough to act in even if this task is held up for a while
     int h = ace_synth_play(ACE_SYNTH_LOW, ACE_SYNTH_SINE, &slow, 440, 1);   // level 1: nearly silent (0 would end the release at once)
     CHECK(h >= 16);
+    // A note released before the mixer has run a block is still at envelope 0 and
+    // ends at once (nothing was audible), so let the attack finish first.
+    sleep_ms(20);
     CHECK(ace_synth_set(h, 880, 1) == 0);
     CHECK(ace_synth_release(h) == 0);
     FAILS(ace_synth_release(h), ESTALE);
     CHECK(ace_synth_set(h, 440, 1) == 0);   // still allowed while it releases
-    sleep_ms(100);
+    sleep_ms(500);
     FAILS(ace_synth_set(h, 440, 0), ESTALE);   // ended
     int d = ace_synth_play(ACE_SYNTH_LOW, ACE_SYNTH_NOISE, NULL, 440, 0);   // default envelope
     CHECK(d >= 16 && d != h);

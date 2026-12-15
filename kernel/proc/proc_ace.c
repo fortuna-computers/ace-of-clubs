@@ -156,11 +156,23 @@ int proc_ace_cpu_times(ace_cpu_times_t *out)
     }
     // The idle task's run time is the time the core did nothing; both
     // counters are microseconds from esp_timer (sdkconfig.defaults).
+    // The idle counter is only updated when the scheduler switches tasks, so
+    // while a core sits in idle it lags and busy = total - idle runs ahead, then
+    // falls back at the next sample. Callers subtract two samples (unsigned), so
+    // never return less than an earlier call did.
+    static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+    static uint64_t last_busy[ACE_CPU_CORES];
     uint64_t total = (uint64_t)esp_timer_get_time();
     for (int core = 0; core < ACE_CPU_CORES; core++) {
         uint64_t idle = ulTaskGetIdleRunTimeCounterForCore(core);
+        uint64_t busy = idle >= total ? 0 : total - idle;
+        portENTER_CRITICAL(&lock);
+        if (busy < last_busy[core])
+            busy = last_busy[core];
+        last_busy[core] = busy;
+        portEXIT_CRITICAL(&lock);
         out->total_us[core] = total;
-        out->busy_us[core] = idle >= total ? 0 : total - idle;
+        out->busy_us[core] = busy;
     }
     return 0;
 }

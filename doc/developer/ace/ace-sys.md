@@ -28,7 +28,7 @@ Lua: `ace.cpu_times()` returns `{ busy = {c0, c1}, total = {c0, c1} }`, in micro
 
 ### Description
 
-Fills `*out` with how long each of the two cores has been busy and how long it has run, both since boot. A core is busy when it runs anything but its idle task. One sample says little; the load over an interval is the difference of two samples:
+Fills `*out` with how long each of the two cores has been busy and how long it has run, both since boot. A core is busy when it runs anything but its idle task. One sample says little; the load over an interval is the difference of two samples. `busy_us` never decreases between calls, so the difference is safe in unsigned arithmetic (it can lag a little while a core idles):
 
 ```c fragment
 ace_cpu_times_t a, b;

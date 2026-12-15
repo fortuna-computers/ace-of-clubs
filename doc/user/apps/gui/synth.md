@@ -1,7 +1,7 @@
 # Synthesizer
 
 Plays the computer's synthesizer from the keyboard. Open it from the Start menu:
-**Accessories**, **Synthesizer**, or run `synth` (no arguments).
+**Programming**, **Synthesizer**, or run `synth` (no arguments).
 
 ![The Synthesizer window](img/synth.png)
 

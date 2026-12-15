@@ -8,23 +8,24 @@
 # Label = command line   an entry: the first word is an absolute path, then
 #                        its arguments, split on spaces (no quotes)
 # [Name]                 a submenu: the entries below it, up to the next [...]
+# []                     top-level entries again, from here (a run of entries
+#                        in the file's order, between the submenus)
 # -                      a separator line
 # # comment              only at the start of a line (also ;)
 #
-# Entries before any [...] are at the top of the Start menu. A label is up
+# Entries before any [...] come first in the Start menu. A label is up
 # to 40 bytes. Programs started here write to the window manager's log.
-
-Terminal = /sys/wm/term
-Notepad = /sys/wm/notepad
-IDE = /sys/wm/ide
-Settings = /sys/wm/settings
-Help = /sys/wm/help
-File Manager = /sys/wm/files
 
 [Accessories]
 Calculator = /sys/wm/calc
-Synthesizer = /sys/wm/synth
+Notepad = /sys/wm/notepad
+File Manager = /sys/wm/files
 Music Player = /sys/wm/player
+
+[Programming]
+Terminal = /sys/wm/term
+IDE = /sys/wm/ide
+Synthesizer = /sys/wm/synth
 Pixel Editor = /sys/wm/pixed
 Hex Editor = /sys/wm/hexedit
 I2C Bus = /sys/wm/i2cgui
@@ -36,7 +37,6 @@ Lander = /sys/games/lander
 Swarm = /sys/games/swarm
 Solitaire = /sys/games/solitaire
 
-[Demos]
-WM demo = /sys/tests/wmdemo
-Widgets demo = /sys/tests/uidemo
-Lua widgets demo = /sys/sh/lua /sys/tests/uidemo.lua
+[]
+Settings = /sys/wm/settings
+Help = /sys/wm/help

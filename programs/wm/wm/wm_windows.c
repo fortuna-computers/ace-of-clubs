@@ -698,6 +698,7 @@ int win_create(client_t *owner, const wm_msg *m)
         bar_raise();
         pmenu_raise();
     }
+    bar_windows_changed();
     return id;
 }
 
@@ -736,6 +737,7 @@ void win_destroy(win_t *w)
     pmenu_window_going(w, true);
     wm_menu_free(w->menu);
     *w = (win_t){ 0 };
+    bar_windows_changed();
     wm_window_gone(id);
 }
 

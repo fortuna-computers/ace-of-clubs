@@ -25,7 +25,6 @@
 // The fixed items' ids; programs are WM_START_PROGRAM + their index.
 enum {
     WM_START_ABOUT = 1,
-    WM_START_KSHELL,
     WM_START_QUIT,
     WM_START_RESTART,
     WM_START_TURN_OFF,

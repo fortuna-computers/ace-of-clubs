@@ -1,6 +1,6 @@
 // The Start menu's items (wm.h; task 9.1.2): the menu read from the
 // start.menu files (wm_startmenu.c's rules), the programs it launches and
-// reaps, About, kshell, Quit GUI, Restart and Turn off.
+// reaps, About, Quit GUI, Restart and Turn off.
 //
 // A launched program gets the WM's environment and current directory, an
 // empty stdin (a pipe whose write end is closed at once), the WM's stderr
@@ -250,10 +250,6 @@ void start_pick(uint16_t id)
     switch (id) {
     case WM_START_ABOUT:
         about();
-        return;
-    case WM_START_KSHELL:
-        wm_log("kshell from the Start menu");
-        ace_kshell();   // the WM recovers when the card comes back (wm.c)
         return;
     case WM_START_QUIT:
         start_reap();

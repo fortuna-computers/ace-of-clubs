@@ -35,8 +35,9 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 
   ![screenshot: the desktop with the system monitor panel at the top right](img/wm-monitor.png)
 - **The Start menu** lists About Ace of Clubs, the programs of
-  `start.menu` ([Configuration](../../configuration.md)), **kshell**, **Quit GUI**
-  (when `wm` was not started by `init`), **Restart...** and **Turn off...**.
+  `start.menu` ([Configuration](../../configuration.md): Accessories, Programming,
+  Games, Settings, Help), **Quit GUI** (when `wm` was not started by `init`),
+  **Restart...** and **Turn off...**. (`kshell` is not in it: run it from a shell.)
 - **Windows** have a frame with a title bar and three boxes: minimize,
   maximize (restore, when maximized) and close. Drag the title bar to move a
   window, and the edges and corners to resize it. A click focuses and raises

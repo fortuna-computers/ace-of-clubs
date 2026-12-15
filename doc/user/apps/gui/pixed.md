@@ -2,7 +2,7 @@
 
 Draws small pictures in the graphics card's image format, FVB: 16 fixed colors
 (4 bits a pixel), at most one of them transparent. A picture made here shows
-on the card unchanged. Open it from the Start menu: **Accessories**, **Pixel
+on the card unchanged. Open it from the Start menu: **Programming**, **Pixel
 Editor**, or open a `.fvb` file in the [File Manager](files.md).
 
 ```

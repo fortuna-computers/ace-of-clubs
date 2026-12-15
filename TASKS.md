@@ -87,7 +87,6 @@ Nothing open.
 | 16.30 A drop-down in a modal dialog hangs it: Terminal Settings' Scheme and color drop-downs freeze the dialog (popup inside `ui_dialog_run`'s loop). |  |  | Opus |
 | 16.31 The WM's own dialogs are blank: About, Restart... and Turn off... (`wm_dialog.c`). |  |  | Sonnet |
 | 16.32 Widget fixes: the file dialogs list a ".." folder (same as Up); a radio's focus ring moves to the radio clicked (the old one keeps its dashed outline today). |  |  | Sonnet |
-| 16.33 Start menu layout (`programs/etc/start.menu` and the WM's fixed items): About first, then Accessories, Programming, Games, Settings, Help; no Demos, no kshell (Quit GUI already shows only when the WM was started by hand). The window list icon shows the window count. TASK_NOTES 16.33. |  |  | Sonnet |
 | 16.34 Small app fixes, part 1: Files lists every name twice (`files_view.c:209` tests `ui_list_add() == 0`, but it returns the row index); Notepad's Find does nothing when opened a second time; IDE: "Play" becomes "Run", Run/Stop show only with a project open; Markdown view: `code` in its own color. |  |  | Sonnet |
 | 16.35 Small app fixes, part 2: Calculator's buttons smaller; Synthesizer plays keys without the keyboard focused and shows the letters on its keys; Music Player's Open icon; Pixel Editor's pencil-types title overlaps the pencils; I2C Bus window fits the screen; game windows' title says "(Ctrl+Enter for full screen)". |  |  | Sonnet |
 | 16.36 Terminal: an inset setting, horizontal (in character widths, each side) and vertical (in lines, top and bottom), in Terminal Settings and `[term]` config. |  |  | Sonnet |
@@ -386,3 +385,4 @@ What the shell (3) needs from the kernel.
 - [x] 16.25 git credentials, Lua modules and small tools fixes (review §13) (done 2026-12-15).
 - [x] 16.26 Duplicated code across programs and the SDK (review §5.8, 6.9, 9.11, 10.9, 11.8, 12.7): a `sdk/util/` (`net_util.h`, `path_util.h`, `file_util.h`), b/c `ui_doc.h` for notepad and hexedit (pixed not moved: its rules differ), d/e shared ui, code, md and term helpers (done 2026-12-15).
 - [x] 16.27 Boots to sh, not the GUI (done 2026-12-15: run.py restores init.session in a finally; board not attached, so the stale setting is still to clear with config unset init.session).
+- [x] 16.33 Start menu layout (`programs/etc/start.menu` and the WM's fixed items) (done 2026-12-15: layout in start.menu with a new [] line for top-level runs between submenus; kshell left out of the menu; the Windows icon shows the count; not seen on the board (none attached)).

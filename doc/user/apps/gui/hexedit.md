@@ -1,7 +1,7 @@
 # Hex Editor
 
 Shows and edits the bytes of a file: a hex view with the offset on the left and
-the ASCII text on the right. Open it from the Start menu (**Accessories**, **Hex Editor**); the File Manager opens binary files in it. From a
+the ASCII text on the right. Open it from the Start menu (**Programming**, **Hex Editor**); the File Manager opens binary files in it. From a
 terminal:
 
 ```

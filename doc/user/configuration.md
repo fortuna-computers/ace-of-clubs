@@ -118,6 +118,9 @@ Widgets demo = /sys/tests/uidemo
 - `Label = /absolute/path arg arg`: an entry. The first word is an absolute
   path; arguments are split on spaces (no quotes).
 - `[Name]`: a submenu with the entries below it.
+- `[]`: top-level entries again, from this line on. The menu follows the order
+  in which entries and sections first appear, so `[]` puts single entries (the
+  built-in Settings and Help) after the submenus.
 - `-`: a separator.
 - Labels are at most 40 bytes. Programs started here write to the window
   manager's log.

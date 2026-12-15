@@ -36,6 +36,7 @@ static int icon_slot = -1;
 static ace_wifi_status_t wifi;
 static long wifi_next;                 // when to poll it again (wm_now_ms)
 static long vol_next;                  // when to poll the volume again (wm_now_ms)
+static int wins_shown;                 // the window count the bar's Windows icon shows
 static int vol_icon = -1;              // what the bar icon shows (vol_icon_of)
 static char clock_format[64] = WM_CLOCK_FORMAT;
 static char clock_now[48];             // the bar's clock text
@@ -108,6 +109,25 @@ static const char *const wins_icon[WINS_H] = {
 };
 
 // ---- The window list ----------------------------------------------------------
+
+#define WINS_GAP 3                     // between the icon and its count
+#define WINS_DIGITS 2                  // room for the count: 99 is more than there'll be
+
+// The windows the list holds (the ones windows_menu() lists).
+static int window_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {
+        const win_t *w = &wm_windows[i];
+        n += w->used && !w->popup && w->owner_id == 0;
+    }
+    return n < 99 ? n : 99;
+}
+
+bool parts_windows_stale(void)
+{
+    return window_count() != wins_shown;
+}
 
 // Normal windows by stacking, top first (provisional: the Mac's Window menu).
 static bool above(const win_t *a, const win_t *b)
@@ -352,7 +372,7 @@ int parts_title_w(int part)
     case PART_START:
         return WM_BAR_LEFT;
     case PART_WINDOWS:
-        return WINS_W + 2 * PAD;
+        return WINS_W + WINS_GAP + WINS_DIGITS * wm_font_w(wm_theme_now.font) + 2 * PAD;
     case PART_WIFI:
         return FAN_W + 2 * PAD;
     case PART_VOLUME:
@@ -452,6 +472,13 @@ void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open)
         break;
     case PART_WINDOWS:
         draw_bitmap(c, wins_icon, WINS_W, WINS_H, x + PAD, (h - WINS_H) / 2, color);
+        wins_shown = window_count();
+        if (wins_shown > 0) {
+            char n[4];
+            snprintf(n, sizeof n, "%d", wins_shown);
+            WM_CMD(*c, fc_text, (int16_t)(x + PAD + WINS_W + WINS_GAP), 2, t->font, color,
+                   FC_TRANSPARENT, n, (uint16_t)strlen(n));
+        }
         break;
     case PART_WIFI:
         draw_fan(c, x + PAD, (h - FAN_H) / 2, color);

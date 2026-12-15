@@ -512,6 +512,12 @@ void bar_desks_changed(void)
     draw_bar();
 }
 
+void bar_windows_changed(void)
+{
+    if (parts_windows_stale())
+        draw_bar();
+}
+
 void bar_menus_changing(const win_t *w)
 {
     if (st.title >= 0 && menu_win == w->id)

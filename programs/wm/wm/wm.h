@@ -303,6 +303,8 @@ bool win_hidden(const win_t *w);
 void desk_switch(int n);
 // The bar redraws its desktop cells (after desk_switch, task 9.14b).
 void bar_desks_changed(void);
+// A window was created or destroyed: the bar redraws when its window count changed.
+void bar_windows_changed(void);
 void desk_move(win_t *w, int n);
 // Modal dialogs (task 9.2.12a; doc/wm.md "Modal windows"). w owns a
 // dialog (it is blocked); the last dialog of w's chain (w itself when it
@@ -449,6 +451,8 @@ void parts_refresh(int part);
 // A WM title's width in the bar, and the title drawn there (x, w: its
 // place; h: the bar's height; open: highlighted).
 int parts_title_w(int part);
+// The Windows icon shows a window count that is not the current one.
+bool parts_windows_stale(void);
 void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open);
 // An item of a WM part picked.
 void parts_pick(int part, uint16_t id);

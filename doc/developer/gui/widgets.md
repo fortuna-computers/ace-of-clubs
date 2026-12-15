@@ -28,8 +28,8 @@ functions and events, in the [widget reference](ui-widgets.md).
 | [Input box](ui.md#message-and-input-boxes) | `ui_input_box` | a dialog asking for text | `UI_DIALOG_DONE` |
 | [Custom widget](ui.md#custom-widgets) | `ui_widget_new` | anything, drawn by your own proc | yours |
 
-To see them all at work, run the demo program, `/sys/tests/uidemo` (also in the
-Start menu, under Demos, as "Widgets demo"); its source is
+To see them all at work, run the demo program, `/sys/tests/uidemo` (start it from a
+shell); its source is
 `programs/tests/uidemo/`. It opens all its windows; `uidemo NAME...` opens only
 the named ones (`counters`, `buttons`, `choices`, `fields`, `scrollbars`,
 `lists`, `dropdowns`, `menus`, `group`, `areas`, `dialogs`, `tree`, `markdown`, `hex`, `code`).

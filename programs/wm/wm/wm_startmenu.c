@@ -95,10 +95,7 @@ static bool parse_file(parser *p, const char *file, char *text)
         if (*l == '[' && l[strlen(l) - 1] == ']') {
             l[strlen(l) - 1] = '\0';
             char *name = trim(l + 1);
-            if (*name == '\0') {
-                say(p, "%s:%d: an empty section name; line skipped", file, number);
-                current = -2;
-            } else if (strlen(name) > WM_MENU_LABEL_MAX) {
+            if (strlen(name) > WM_MENU_LABEL_MAX) {
                 say(p, "%s:%d: a section name of %zu bytes, over %d; line skipped", file, number,
                     strlen(name), WM_MENU_LABEL_MAX);
                 current = -2;
@@ -193,10 +190,13 @@ static void entries(builder *b, parser *p)
             b->full = true;
             break;
         }
-        item(sm, 1, 0, 0, p->section[s]);
+        // "[]" is a run of top-level entries, placed where it appears.
+        bool top = p->section[s][0] == '\0';
+        if (!top)
+            item(sm, 1, 0, 0, p->section[s]);
         bool shown = false;
         for (int i = 0; i < p->n && !b->full; i++) {
-            if (p->lines[i].section == s && entry(b, 2, &p->lines[i]))
+            if (p->lines[i].section == s && entry(b, top ? 1 : 2, &p->lines[i]))
                 shown |= !p->lines[i].separator;
         }
         if (!shown) {   // cut before its first entry: the submenu goes too
@@ -234,7 +234,7 @@ int wm_start_build(wm_start_menu *sm, const wm_start_file *files, int n, bool qu
     }
     sm->text = text;
 
-    int tail = quit_gui ? 5 : 4;   // a separator and the fixed items at the end
+    int tail = quit_gui ? 4 : 3;   // a separator and the fixed items at the end
     item(sm, 0, 0, 0, TITLE);
     item(sm, 1, 0, WM_START_ABOUT, "About Ace of Clubs");
     item(sm, 1, WM_MENU_SEPARATOR, 0, "");
@@ -244,7 +244,6 @@ int wm_start_build(wm_start_menu *sm, const wm_start_file *files, int n, bool qu
     free(p.lines);
     if (sm->n > before)
         item(sm, 1, WM_MENU_SEPARATOR, 0, "");
-    item(sm, 1, 0, WM_START_KSHELL, "kshell");
     if (quit_gui)
         item(sm, 1, 0, WM_START_QUIT, "Quit GUI");
     item(sm, 1, 0, WM_START_RESTART, "Restart...");

@@ -62,21 +62,19 @@ static void expect(int i, int depth, int flags, int id, const char *label)
 static void test_start_fixed_items(void)
 {
     build2(NULL, NULL, true);   // both missing
-    assert(sm.n == 7 && logged[0] == '\0');
+    assert(sm.n == 6 && logged[0] == '\0');
     expect(0, 0, 0, 0, "Ace of Clubs");
     expect(1, 1, 0, WM_START_ABOUT, "About Ace of Clubs");
     expect(2, 1, WM_MENU_SEPARATOR, 0, "");
-    expect(3, 1, 0, WM_START_KSHELL, "kshell");
-    expect(4, 1, 0, WM_START_QUIT, "Quit GUI");
-    expect(5, 1, 0, WM_START_RESTART, "Restart...");
-    expect(6, 1, 0, WM_START_TURN_OFF, "Turn off...");
+    expect(3, 1, 0, WM_START_QUIT, "Quit GUI");
+    expect(4, 1, 0, WM_START_RESTART, "Restart...");
+    expect(5, 1, 0, WM_START_TURN_OFF, "Turn off...");
     check_valid();
     wm_start_free(&sm);
 
     build2("", "# only a comment\n", false);   // started with -s: no Quit GUI
-    assert(sm.n == 6);
-    expect(3, 1, 0, WM_START_KSHELL, "kshell");
-    expect(4, 1, 0, WM_START_RESTART, "Restart...");
+    assert(sm.n == 5);
+    expect(3, 1, 0, WM_START_RESTART, "Restart...");
     check_valid();
     wm_start_free(&sm);
 }
@@ -105,12 +103,12 @@ static void test_start_entries(void)
     expect(9, 2, WM_MENU_SEPARATOR, 0, "");
     expect(10, 2, 0, WM_START_PROGRAM + 3, "Tetris");
     expect(11, 1, WM_MENU_SEPARATOR, 0, "");
-    expect(12, 1, 0, WM_START_KSHELL, "kshell");
-    assert(sm.n == 16 && sm.programs == 4);
+    expect(12, 1, 0, WM_START_QUIT, "Quit GUI");
+    assert(sm.n == 15 && sm.programs == 4);
     assert(strcmp(wm_start_command(&sm, WM_START_PROGRAM + 0), "/sys/clock -24") == 0);
     assert(strcmp(wm_start_command(&sm, WM_START_PROGRAM + 2), "/sys/x  a  b") == 0);
     assert(wm_start_command(&sm, WM_START_PROGRAM + 4) == NULL);
-    assert(wm_start_command(&sm, WM_START_KSHELL) == NULL);
+    assert(wm_start_command(&sm, WM_START_QUIT) == NULL);
     check_valid();
     wm_start_free(&sm);
 }
@@ -133,6 +131,23 @@ static void test_start_sd_appended(void)
     wm_start_free(&sm);
 }
 
+// "[]" is a run of top-level entries where it appears (the file's order).
+static void test_start_top_level_run(void)
+{
+    build2("First = /sys/first\n[Games]\nSnake = /sys/snake\n[]\nSettings = /sys/settings\n"
+           "[Games]\nDrop = /sys/drop\n",
+           "[]\nMine = /sd/mine\n", true);
+    assert(logged[0] == '\0');
+    expect(3, 1, 0, WM_START_PROGRAM + 0, "First");
+    expect(4, 1, 0, 0, "Games");
+    expect(5, 2, 0, WM_START_PROGRAM + 1, "Snake");
+    expect(6, 2, 0, WM_START_PROGRAM + 2, "Drop");
+    expect(7, 1, 0, WM_START_PROGRAM + 3, "Settings");
+    expect(8, 1, 0, WM_START_PROGRAM + 4, "Mine");   // the "[]" of the SD file joins it
+    check_valid();
+    wm_start_free(&sm);
+}
+
 static void test_start_bad_lines(void)
 {
     char long_label[60];
@@ -145,7 +160,7 @@ static void test_start_bad_lines(void)
              " = /sys/nolabel\n"
              "%s"
              "Nothing =   \n"
-             "[]\n"
+             "[too long name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]\n"
              "Hidden = /sys/hidden\n"
              "[Empty]\n"
              "-\n",
@@ -155,7 +170,7 @@ static void test_start_bad_lines(void)
     assert(strstr(logged, "/sd/etc/start.menu:3: an empty label; line skipped\n"));
     assert(strstr(logged, "/sd/etc/start.menu:4: a label of 41 bytes, over 40; line skipped\n"));
     assert(strstr(logged, "/sd/etc/start.menu:5: an empty command; line skipped\n"));
-    assert(strstr(logged, "/sd/etc/start.menu:6: an empty section name; line skipped\n"));
+    assert(strstr(logged, "/sd/etc/start.menu:6: a section name of 57 bytes, over 40; line skipped\n"));
     assert(strstr(logged, "[Empty] has no entries; left out\n"));
     assert(sm.programs == 1);   // Good only: Hidden was in the bad section
     expect(3, 1, 0, WM_START_PROGRAM, "Good");
@@ -176,7 +191,7 @@ static void test_start_limits(void)
     assert(strstr(logged, "more than 255 menu items; the rest left out\n"));
     assert(strchr(logged, '\n') == logged + strlen(logged) - 1);   // one line
     expect(WM_MENU_ITEMS_MAX - 1, 1, 0, WM_START_TURN_OFF, "Turn off...");
-    expect(WM_MENU_ITEMS_MAX - 5, 1, WM_MENU_SEPARATOR, 0, "");
+    expect(WM_MENU_ITEMS_MAX - 4, 1, WM_MENU_SEPARATOR, 0, "");
     check_valid();
     wm_start_free(&sm);
 
@@ -328,6 +343,7 @@ int main(void)
     test_start_fixed_items();
     test_start_entries();
     test_start_sd_appended();
+    test_start_top_level_run();
     test_start_bad_lines();
     test_start_limits();
     test_split();

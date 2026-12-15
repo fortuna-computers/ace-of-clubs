@@ -1,7 +1,7 @@
 # I2C Bus
 
 Scans the I2C bus and reads and writes device registers: the window version of
-the [`i2c`](../shell/i2c.md) command. Start menu > Accessories > I2C Bus, or
+the [`i2c`](../shell/i2c.md) command. Start menu > Programming > I2C Bus, or
 from a terminal:
 
 ```

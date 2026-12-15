@@ -117,6 +117,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | 14.21 RAM disk (`/tmp`) in PSRAM. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
+| 14.24 Git client: port a git client to the Ace (clone, status, commit, pull, push) over the network → needs 8, 14.9; a PLAN session sizes it and picks the port (new library: Andre's OK first). |  |  |  |
 
 ### 16. Bugs and improvements
 

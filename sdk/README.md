@@ -5,7 +5,7 @@ tree: the program headers (`include/`), the list of system calls
 (`symbols.txt`), the build recipes (`ace.mk` for make, `ace-program.cmake` for
 CMake), the graphics card's client library (`fortuna_client/`), the window
 manager's client library (`wm/`), the widget library (`ui/`) and libvterm
-(`vterm/`). `example/` is a sample program and Lua module.
+(`vterm/`), the WAV reader (`wav/`, 11.10a). `example/` is a sample program and Lua module.
 
 The documentation is in `doc/developer/` (the single source of truth; start at
 [`doc/developer/getting-started-sdk.md`](../doc/developer/getting-started-sdk.md)).

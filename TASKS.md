@@ -71,7 +71,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Done 2026-12-14; needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
 | 11.10 WAV playback (`modules/apps/player.md`, DECISIONS "WAV playback (11.10)"): a reader library, a text and a GUI player. Order: a → b, c1 → c2 (b and c1 independent). | ✅ | | |
-| &nbsp;&nbsp;&nbsp;11.10a WAV reader `sdk/wav/` (`<wav.h>`, always 16-bit out, `wav_open_mem`), host tests, `doc/developer/wav.md`. Plan [`wav-lib.md`](.claude/plans/wav-lib.md). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.10b `play [-q] file...`: progress line, keys (pause, seek, next), `tone.wav`, `audio.t`. Plan [`play-cmd.md`](.claude/plans/play-cmd.md); needs 11.10a, 11.3c2. | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.10c1 GUI `player`: sleek dark window drawn in code (7-segment LCD, scrolling title, seek bar, transport, volume bar), folder playlist, Start menu, Files opens `.wav`. Plan [`player-app.md`](.claude/plans/player-app.md); needs 11.10a, 11.3c2 (11.3d for the volume bar). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.10c2 Player spectrum: 256-point integer FFT, 16 bars with peak caps. Plan [`player-app.md`](.claude/plans/player-app.md); after 11.10c1. | ✅ | S | Sonnet |
@@ -332,6 +331,7 @@ What the shell (3) needs from the kernel.
 - [x] 11.8a Speaker switch for programs: `ace_audio_speaker`/`ace_audio_set_speaker`, saved in `/sd/var/speaker`, `volume speaker [on|off]` (2026-12-14; `doc/user/apps/shell/volume.md`). 11.8 itself (the bar button, 11.8b) stays open in Part 1.
 - [x] 11.8 / 11.8b Volume button on the bar: speaker icon between Wi-Fi and the clock, drop-down with slider and Speaker line, drawn by the WM (`wm_volume.c`, `wm_volview.c`; 2026-12-14; `doc/user/apps/gui/wm.md`).
 - [x] 11.9 Synthesizer program `/sys/wm/synth`: a slider widget `ui_slider` (11.9a), b the program with waveform, level and ADSR sliders, keyboard notes and an on-screen piano (2026-12-14; `doc/user/apps/gui/synth.md`, `modules/apps/synth.md`).
+- [x] 11.10a WAV reader `sdk/wav/` (`<wav.h>`: `wav_open`, `wav_open_mem`, `wav_read` always 16-bit, `wav_seek`; `ACE_WAV`), host `test_wav`, `doc/developer/wav.md`.
 
 ### 12. Project webpage
 

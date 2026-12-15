@@ -508,6 +508,10 @@ test_vterm_SRC   = ../sdk/vterm/test/test_vterm.c
 test_vterm_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/vterm/include
 test_vterm_LIBS  = $(B)/libvterm.a
 
+TESTS += test_wav
+test_wav_SRC   = ../sdk/wav/test/test_wav.c ../sdk/wav/wav.c
+test_wav_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/wav
+
 TESTS += test_zlib
 test_zlib_SRC   = ../sdk/zlib/test/test_zlib.c
 test_zlib_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include

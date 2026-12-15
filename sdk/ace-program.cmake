@@ -51,7 +51,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
                -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm" -I "${ACE_SDK}/service"
-               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c"
+               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav"
                -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1)   # what zlib's ./configure would set (<zconf.h>)
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
 # fc_parser_feed()): a program that draws adds it to its SOURCES;
@@ -78,6 +78,8 @@ file(GLOB ACE_VTERM "${ACE_SDK}/vterm/src/*.c")
 # fds): a program that compresses adds it to its SOURCES; zlib's sources warn
 # under -Wall -Wextra, so give the program -w.
 file(GLOB ACE_ZLIB "${ACE_SDK}/zlib/src/*.c")
+# The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its SOURCES.
+set(ACE_WAV "${ACE_SDK}/wav/wav.c")
 # The terminal widget (<ui_term.h>: ui_term_new(), ui_term_write()...): libvterm
 # in a widget, with both libraries it needs.
 file(GLOB ACE_UI_TERM "${ACE_SDK}/ui/term/*.c")

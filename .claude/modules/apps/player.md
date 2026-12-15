@@ -13,7 +13,10 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 
 ## Code map
 
-(11.10a creates it with `sdk/wav/`; 11.10b and 11.10c add their files.)
+- `sdk/wav/wav.h`, `wav.c`: the WAV reader (11.10a; `ACE_WAV` in `sdk/ace.mk` and `ace-program.cmake`).
+- `sdk/wav/test/test_wav.c`: its host test (`test/host.mk`).
+
+(11.10b and 11.10c add their files.)
 
 ## Decisions
 

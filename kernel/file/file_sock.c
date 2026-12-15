@@ -101,6 +101,8 @@ static int tls_check(const net_tls_t *tls, int flags, const void *addr)
     return addr != NULL ? -EISCONN : 0;
 }
 
+static ssize_t send_all(file_t *f, transfer_t *tp, size_t len, const void *buf, bool nonblock);
+
 ssize_t file_sock_send(file_t *f, const void *buf, size_t len, int flags,
                        const struct sockaddr *to, uint32_t tolen)
 {
@@ -111,8 +113,26 @@ ssize_t file_sock_send(file_t *f, const void *buf, size_t len, int flags,
     int err = tls_check(t.tls, flags, to);
     if (err != 0)
         return err;
-    // A blocking stream send takes it all, as on Unix; a datagram goes in
-    // one piece or not at all.
+    // One writer at a time on a TLS session, for the whole send (a record
+    // sealed by one try must be finished by the same caller). Nonblocking
+    // callers do not wait for it.
+    if (t.tls != NULL) {
+        while (!net_tls_write_lock(t.tls, nonblock ? 0 : 10)) {
+            if (nonblock)
+                return -EAGAIN;
+            if (!file_wait_go_on())
+                return -EINTR;
+        }
+    }
+    ssize_t r = send_all(f, &t, len, buf, nonblock);
+    if (t.tls != NULL)
+        net_tls_write_unlock(t.tls);
+    return r;
+}
+
+static ssize_t send_all(file_t *f, transfer_t *tp, size_t len, const void *buf, bool nonblock)
+{
+    transfer_t t = *tp;
     size_t done = 0;
     do {
         t.buf = (char *)buf + done;

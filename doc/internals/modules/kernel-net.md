@@ -548,6 +548,8 @@ Logs one line on the debug console when it ends.
 ```c fragment
 ssize_t net_tls_read(net_tls_t *t, void *buf, size_t len);
 ssize_t net_tls_write(net_tls_t *t, const void *buf, size_t len);
+bool net_tls_write_lock(net_tls_t *t, unsigned ms);
+void net_tls_write_unlock(net_tls_t *t);
 ```
 
 ### Description
@@ -555,7 +557,13 @@ ssize_t net_tls_write(net_tls_t *t, const void *buf, size_t len);
 After the handshake. read: bytes, 0 at the end (close_notify, or a TCP
 close without it), -EAGAIN, -errno of the socket, -EIO (bad data).
 write: bytes taken, -EAGAIN, -errno. After -EAGAIN, write the same bytes
-again (the record is already sealed; mbedTLS's rule).
+again (the record is already sealed; mbedTLS's rule); the count is never
+more than `len`.
+Two threads writing one session would mix up the sealed record, so a
+writer holds the write lock from its first try to its last (the wait
+loop included): `net_tls_write_lock` waits up to `ms` (0: just try) and
+says whether it got it; `net_tls_write_unlock` gives it back. Reads need
+no lock.
 
 ## net_tls_pending
 

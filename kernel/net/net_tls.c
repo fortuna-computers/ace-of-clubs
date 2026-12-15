@@ -51,6 +51,7 @@ struct net_tls {
     mbedtls_ssl_config conf;
     mbedtls_x509_crt ca;         // the program's CAs (opts.ca_pem), if any
     SemaphoreHandle_t lock;      // one mbedTLS call at a time
+    SemaphoreHandle_t wlock;     // one writer at a time, across a whole send (sealed)
     int s;                       // lwIP's socket
     int io_err;                  // errno of the socket's last failure; 0 none
     bool verify;
@@ -107,7 +108,10 @@ int net_tls_new(int s, const net_tls_opts_t *opts, net_tls_t **out, char *err, s
         return -ENFILE;
 
     net_tls_t *t = heap_caps_calloc(1, sizeof *t, MALLOC_CAP_SPIRAM);
-    if (t == NULL || (t->lock = xSemaphoreCreateMutex()) == NULL) {
+    if (t == NULL || (t->lock = xSemaphoreCreateMutex()) == NULL
+        || (t->wlock = xSemaphoreCreateMutex()) == NULL) {
+        if (t != NULL && t->lock != NULL)
+            vSemaphoreDelete(t->lock);
         free(t);
         _lock_acquire(&count_lock);
         count--;
@@ -236,6 +240,16 @@ ssize_t net_tls_read(net_tls_t *t, void *buf, size_t len)
     return n;
 }
 
+bool net_tls_write_lock(net_tls_t *t, unsigned ms)
+{
+    return xSemaphoreTake(t->wlock, pdMS_TO_TICKS(ms)) == pdTRUE;
+}
+
+void net_tls_write_unlock(net_tls_t *t)
+{
+    xSemaphoreGive(t->wlock);
+}
+
 ssize_t net_tls_write(net_tls_t *t, const void *buf, size_t len)
 {
     if (len == 0)
@@ -248,7 +262,9 @@ ssize_t net_tls_write(net_tls_t *t, const void *buf, size_t len)
     ssize_t n;
     if (ret >= 0) {
         t->sealed = 0;
-        n = ret;
+        // A retry with fewer bytes than the sealed record must not report
+        // more than it was given.
+        n = (size_t)ret > len ? (ssize_t)len : ret;
     } else if (ret == MBEDTLS_ERR_SSL_WANT_WRITE || ret == MBEDTLS_ERR_SSL_WANT_READ) {
         if (t->sealed == 0) {
             int max = mbedtls_ssl_get_max_out_record_payload(&t->ssl);
@@ -289,6 +305,8 @@ void net_tls_free(net_tls_t *t)
     mbedtls_x509_crt_free(&t->ca);
     if (t->lock != NULL)
         vSemaphoreDelete(t->lock);
+    if (t->wlock != NULL)
+        vSemaphoreDelete(t->wlock);
     free(t);
     _lock_acquire(&count_lock);
     count--;

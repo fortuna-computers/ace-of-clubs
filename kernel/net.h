@@ -245,8 +245,14 @@ int net_tls_handshake(net_tls_t *t, char *err, size_t errlen);
 // close without it), -EAGAIN, -errno of the socket, -EIO (bad data).
 // write: bytes taken, -EAGAIN, -errno. After -EAGAIN, write the same bytes
 // again (the record is already sealed; mbedTLS's rule).
+// Two threads writing one session would mix up the sealed record, so a
+// writer holds the write lock from its first try to its last (the wait
+// loop included): net_tls_write_lock waits up to ms (0: just try) and says
+// whether it got it; net_tls_write_unlock gives it back. Reads need no lock.
 ssize_t net_tls_read(net_tls_t *t, void *buf, size_t len);
 ssize_t net_tls_write(net_tls_t *t, const void *buf, size_t len);
+bool net_tls_write_lock(net_tls_t *t, unsigned ms);
+void net_tls_write_unlock(net_tls_t *t);
 
 // Decrypted bytes waiting in the session (a read gets them at once).
 size_t net_tls_pending(net_tls_t *t);

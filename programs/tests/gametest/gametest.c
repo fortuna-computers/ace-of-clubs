@@ -181,8 +181,9 @@ static void test_draw(void)
     CHECK(game_flush() == 0);
     CHECK(!any_error(300));
 
-    errno = 0;
-    CHECK(game_scroll(0, 8, 0) == -1 && errno == ENOTSUP);
+    CHECK(game_scroll(0, 1, 0) == 0);
+    CHECK(game_flush() == 0);
+    CHECK(!any_error(300));
 
     // Slots: two more, one freed.
     int b = game_image_upload(fvb, sizeof fvb);
@@ -237,6 +238,34 @@ static void test_run(void)
     CHECK(s.updates >= 110 && s.updates <= 130);
     CHECK(took < 2500);
     CHECK(game_ticks() >= 2000);
+    CHECK(fps >= 50);   // double-buffered and paced on the card's frame events (9.17f2)
+}
+
+// Minimized (the WM drops the DRAW, so no frame events): the loop's update
+// steps keep their rate on the 100 ms fallback, with no error.
+static uint16_t min_win;
+
+static void on_update_min(void *user)
+{
+    run_state *s = user;
+    if (s->updates == 0)
+        wm_window_state(min_win, WM_STATE_MINIMIZED);
+    on_update(user);
+}
+
+static void test_minimized(void)
+{
+    CHECK(list() && my_window() != NULL);
+    min_win = (uint16_t)my_window()->id;
+    run_state s = { .run_ms = 1000 };
+    game_callbacks cb = { on_update_min, on_draw, NULL };
+    s.start = now_ms();
+    CHECK(game_run(&cb, &s) == 0);
+    printf("gametest: minimized: %d updates, %d frames\n", s.updates, s.draws);
+    CHECK(s.updates >= 50 && s.updates <= 70);
+    CHECK(s.draws >= 1);
+    CHECK(wm_window_state(min_win, WM_STATE_NORMAL) == 0);
+    CHECK(!any_error(300));
 }
 
 // The switch at run time (9.17e2): window -> full screen -> window, an image
@@ -346,6 +375,7 @@ int main(int argc, char **argv)
     test_open();
     test_draw();
     test_run();
+    test_minimized();
     test_switch();
     test_fullscreen();
     test_close();

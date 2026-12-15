@@ -162,9 +162,14 @@ void game_image_ex(int x, int y, int img, int sx, int sy, int sw, int sh, unsign
 
 int game_scroll(int dx, int dy, uint8_t color)
 {
-    (void)dx;
-    (void)dy;
-    (void)color;
-    errno = ENOTSUP;   // the card scrolls only the whole screen until 9.17f
-    return -1;
+    uint8_t *p = reserve(8);
+    if (p == NULL)
+        return -1;
+    int n = fc_scroll(p, 8, (int16_t)dx, (int16_t)dy, color);
+    if (n < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    wrote(n);
+    return 0;
 }

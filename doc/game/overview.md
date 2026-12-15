@@ -59,7 +59,7 @@ only after at least one step.
 
 In a window, the window manager copies each batch to the card along with
 every other program's drawing; a full frame with a clear and a few shapes
-reaches about 40 frames a second there.
+reaches about 40 frames a second there without the back buffer.
 
 ## Full screen
 
@@ -97,11 +97,18 @@ area (on the way back from full screen, the one that follows the window's
 return). Frames half built at the switch are dropped. The library logs
 `game: full screen on` / `off` on stderr.
 
-## Drawing without a back buffer
+## Windows: back buffer and pacing
 
-In a window the card draws each command as it arrives, so a game that
-clears and redraws every frame may flicker a little. Games that draw only
-what changed flicker less. Exposes (`GAME_EV_EXPOSE`) say which part of the
+A window is double-buffered when the card has the memory for it (about
+2 bytes per 4 pixels of the area, twice): a frame is drawn in the hidden
+buffer and shown whole by a swap, with no flicker, and paced like full
+screen (one frame at a time, on the card's "frame shown" event, 60 frames a
+second; a minimized window gets none, so frames go out at most every
+100 ms). Place the window at an even x for the best speed. When the card
+has no memory for the buffer, the library logs `game: no card memory for a
+back buffer: the window flickers` once and the window draws directly: a game
+that clears and redraws every frame may then flicker a little, and games that
+draw only what changed flicker less. Exposes (`GAME_EV_EXPOSE`) say which part of the
 window the card has wiped; a game that clears every frame can ignore them.
 
 ## Input

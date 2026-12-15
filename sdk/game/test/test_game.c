@@ -219,8 +219,11 @@ static void test_draw(void)
     CHECK(drawn_is(want, k));
     CHECK(k == 7 + 8 + 16);
 
-    errno = 0;
-    CHECK(game_scroll(0, 8, 0) == -1 && errno == ENOTSUP);
+    fake_reset();
+    CHECK(game_scroll(0, 8, 3) == 0 && game_flush() == 0);
+    uint8_t sc[8];
+    int sn = fc_scroll(sc, sizeof sc, 0, 8, 3);
+    CHECK(sn == 6 && drawn_is(sc, (size_t)sn));
     game_close();
     CHECK(fake_slots_live() == 0);
 }

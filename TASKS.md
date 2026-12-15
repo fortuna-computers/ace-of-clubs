@@ -44,7 +44,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 |---|:-:|---|---|
 | 9.17e1 Full-screen backend. | ✅ | M | Opus |
 | 9.17e2 Run-time switch and Ctrl+Enter. | ✅ | S | Sonnet |
-| 9.17f2 Game windows on them ([`game-double.md`](.claude/plans/game-double.md)). | ✅ | S | Sonnet |
+| 9.17f2 Game windows on them. | ✅ | S | Sonnet |
 | 9.17g1 Lua binding `game.so` ([`game-lua.md`](.claude/plans/game-lua.md)). | ✅ | M | Sonnet |
 | 9.17g2 Runner `/sys/game` ([`game-runner.md`](.claude/plans/game-runner.md)). | ✅ | S | Sonnet |
 | 9.17h1 Beep, synth effects, audio thread; needs 11.3b2 ([`game-sfx.md`](.claude/plans/game-sfx.md)). | ✅ | M | Sonnet |

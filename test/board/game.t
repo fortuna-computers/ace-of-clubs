@@ -2,8 +2,8 @@
 # file) and checks, against the real WM: game_open (ENOENT with no WM, then
 # a fixed 320x240 window titled as asked, EISCONN twice), a frame with every
 # draw call accepted (no error event), image upload, size and free (the
-# client's slot count), bad FVB and missing files, game_scroll's ENOTSUP,
-# game_run at 60 fps for 2 s (120 +- 10 updates, game_fps > 0), and nothing
+# client's slot count), bad FVB and missing files, game_scroll (0, no error event),
+# game_run at 60 fps for 2 s (120 +- 10 updates, game_fps >= 50), 1 s minimized (50-70 updates), and nothing
 # left after game_close. The loop math, input and command bytes are
 # host-tested in sdk/game/test/ (with the card backend over a socket); gamedemo is for checks by hand.
 % needs card

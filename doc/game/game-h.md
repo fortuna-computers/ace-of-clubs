@@ -271,15 +271,19 @@ and the card clips to the game's area, so shapes may run off the edges.
 - `game_image_ex`: the part `sx, sy, sw, sh` of the image (the whole image
   when `sw` or `sh` is 0), flipped (`GAME_FLIP_H`, `GAME_FLIP_V`) and then
   turned clockwise (`GAME_ROT_90`, `GAME_ROT_180`, `GAME_ROT_270`).
-- `game_scroll`: moving the area's contents is not available in a window
-  yet.
+- `game_scroll`: moves the area's contents by `(dx, dy)` (positive `dx`
+  moves them left, positive `dy` up); the part that comes into view is
+  filled with `color`. A vertical scroll is the fastest; an odd `dx` the
+  slowest. In a window the card scrolls the hidden buffer, so the result
+  shows with the frame's swap.
 
 A frame larger than 256 KB is sent in pieces; the window manager makes
 the game wait while it is behind.
 
 ### Return value
 
-`game_scroll`: -1 and `errno` `ENOTSUP` in a window. `game_flush`: 0, or -1
+`game_scroll`: 0 (-1 and `errno` `ENOMEM` or `EMSGSIZE` as `game_flush`'s
+errors, when the queued frame can't be sent). `game_flush`: 0, or -1
 and `errno` (`EPIPE`: the window manager is gone); the queued commands are
 dropped either way.
 

@@ -11,6 +11,9 @@ usage: snake
 $ /sys/games/drop x; echo $?
 usage: drop
 2
+$ /sys/games/lander x; echo $?
+usage: lander
+2
 $ /sys/games/snake
 ~ snake: can't reach the window manager: .*
 ? 1
@@ -31,6 +34,14 @@ $ wm list
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/games/drop"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "Drop"
+...
+$ wm list
+~ client \d+ \(this wm list\): 0 windows.*
+
+# --- Lander the same
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/games/lander"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "Lander"
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*

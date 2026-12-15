@@ -457,6 +457,11 @@ TESTS += test_drop
 test_drop_SRC   = ../programs/games/drop/test/test_drop.c ../programs/games/drop/drop_rules.c
 test_drop_FLAGS = -std=c2x
 
+TESTS += test_lander
+test_lander_SRC    = ../programs/games/lander/test/test_lander.c ../programs/games/lander/lander_rules.c
+test_lander_FLAGS  = -std=c2x
+test_lander_LDLIBS = -lm
+
 TESTS += test_synth_keys
 test_synth_keys_SRC   = ../programs/wm/synth/test/test_synth_keys.c ../programs/wm/synth/synth_keys.c
 test_synth_keys_FLAGS = -std=c2x -I ../programs/wm/synth

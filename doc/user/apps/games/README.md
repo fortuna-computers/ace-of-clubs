@@ -6,6 +6,7 @@ submenu, or from the shell (they are in `/sys/games`, not on the `PATH`).
 
 - [Snake](snake.md)
 - [Drop](drop.md)
+- [Lander](lander.md)
 
 ## Keys every game has
 

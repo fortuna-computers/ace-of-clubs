@@ -129,6 +129,35 @@ location (`main.lua:3:`), the status bar adds `Error: main.lua:3` and **Go to
 Error** (F4) opens that file at that line (a path outside the project opens
 too).
 
+## Git
+
+When the project folder holds a `.git` folder (a repository made with `git
+init` or `git clone`, see [git](../shell/git.md)), the **Git** menu works and
+the toolbar adds **⇡ Commit+Push** and **⇣ Pull**. In any other folder the
+menu items are grey and the two buttons are hidden. The IDE runs
+`/sys/sh/git` in the output pane, as Play does, so git's own messages show
+there, and a login prompt for an HTTPS remote (no matching line in
+`~/.git-credentials`) is answered by typing in the pane.
+
+- **Commit + Push** (Ctrl+Shift+K) saves every modified tab, then checks
+  `git status --porcelain`: with no changes a box says "Nothing to commit."
+  Otherwise it asks for the commit message (an empty one is refused) and
+  runs, in order, `git add -A`, `git commit -m MESSAGE` and `git push`. Each
+  command starts only when the one before succeeded; the pane ends with
+  `[exited 0]`, or `[git failed: STEP, exit N]` naming the command that
+  failed (for example a push the remote rejected).
+- **Pull** (Ctrl+Shift+L) saves every modified tab (when one can't be saved
+  it stops) and runs `git pull`. When it ends, the tree is read again, every
+  open tab whose file changed on disk is loaded again, and when the pull left
+  conflicts (`git pull` exits 1, `UU` and the like in `git status`) each
+  conflicted file opens in a tab, with git's conflict markers. Fix them, then
+  Commit + Push makes the merge commit.
+- **Status** (Git menu only) runs `git status` in the pane.
+
+A Git item while a program runs asks "Stop the program?"; Yes stops it and
+the Git item goes on once it has ended. Git items are not settings: the
+path of `git` is fixed.
+
 ## Menus and keys
 
 | Menu | Items |
@@ -138,6 +167,7 @@ too).
 | View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
 | Project | New Project, Open Project, Recent, Close Project, Properties |
 | Run | Play (F5), Stop (Shift+F5), Go to Error (F4) |
+| Git | Commit + Push (Ctrl+Shift+K), Pull (Ctrl+Shift+L), Status |
 | Help | About |
 
 - **Alt+,** and **Alt+.** go to the previous and next tab, wrapping around.
@@ -146,7 +176,8 @@ too).
   last search, also in another tab.
 - **Toggle Comment** adds or removes the language's line comment (`--` for
   Lua, `//` for C) on the selected lines.
-- The toolbar has **New File**, **Save**, **Play** and **Stop**.
+- The toolbar has **New File**, **Save**, **Play** and **Stop**, and in a Git
+  project **⇡ Commit+Push** and **⇣ Pull** (see Git above).
 
 ## Settings
 

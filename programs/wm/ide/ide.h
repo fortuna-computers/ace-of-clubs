@@ -4,6 +4,9 @@
 #define IDE_H
 #include <stdbool.h>
 #include <stddef.h>
+#include <spawn.h>
+#include <sys/types.h>
+#include <time.h>
 
 #include "ui.h"
 #include "ui_code.h"
@@ -11,6 +14,7 @@
 #include "ide_kind.h"
 #include "ide_project.h"   // IDE_PATH_MAX
 #include "ide_recent.h"
+#include "ide_seq.h"
 
 // What a tab shows: the page widget's type. A path may have two tabs, an editor and a viewer.
 typedef enum { IDE_VIEW_EDITOR, IDE_VIEW_MD, IDE_VIEW_HEX } ide_view;
@@ -22,13 +26,16 @@ typedef struct {
     ide_view view;
     ui_widget *page;           // ui_code, ui_md or ui_hex by view
     bool searched;             // a ui_code_find ran on this page (find_again works)
+    time_t mtime;              // the file's, at load or save (a Git pull reloads changed tabs)
+    off_t size;
 } ide_file;
 
 typedef struct {
     ui_window *win;
     ui_widget *split, *tree, *tabs, *status;
     ui_widget *rsplit, *content, *out;   // the right pane's split: content (tabs, start pane) over the output term
-    ui_widget *b_new, *b_save, *b_play, *b_stop;
+    ui_widget *b_new, *b_save, *b_play, *b_stop, *b_commit, *b_pull;
+    bool git;                  // the project folder has a .git folder (ide_git_check)
     bool open;                 // a project is open (else the start pane shows)
     char root[IDE_PATH_MAX];   // the project folder, absolute, no trailing '/'
     char name[64];             // its last component (the tree's root node, the title)
@@ -65,6 +72,22 @@ const char *ide_run_error(void);        // "Error: main.lua:3" after a failed ru
 void ide_run_goto_error(void);          // open the file at the error's line
 void ide_run_toggle_output(void);       // View > Output
 void ide_run_output_changed(void);      // the user dragged the bar: save the height
+// true: nothing runs. Else false, after asking question (Yes / No) unless a stop is already
+// under way; on Yes the program is stopped and again() is called when it has ended.
+bool ide_run_free(const char *question, void (*again)(void));
+// Start seq's commands in the output pane (its strings move to the run; seq is left empty).
+// on_end (may be NULL) is called when the run ends, with the last exit code, -1 when it was
+// stopped or a command couldn't start. false: nothing started (a box said why).
+bool ide_run_start(ide_seq *seq, void (*on_end)(int code));
+// posix_spawn of argv[0] in the project folder, with fa; own_group: in a new process group.
+// The pid, or -1 and errno.
+pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group);
+
+// ide_git.c (Git menu, 14.24e)
+void ide_git_check(void);               // app.git from the folder; the Git buttons shown or hidden
+void ide_git_commit_push(void);         // save all, check, ask the message, add + commit + push
+void ide_git_pull(void);                // save all, pull, then refresh, reload, open conflicts
+void ide_git_status(void);              // git status in the output pane
 
 // ide_tree.c
 int ide_tree_init(void);                // the tree's callbacks; -1 on failure (logged)
@@ -96,6 +119,7 @@ void ide_tab_step(int delta);           // previous / next, wrapping
 void ide_tab_sync(ide_file *f);         // the tab's dot and the status from the editor
 void ide_tab_renamed(const char *from, const char *to);   // a file or folder moved
 void ide_tab_deleted(const char *path);  // a file was deleted: close its tab, no question
+void ide_tabs_reload_changed(void);     // reload the tabs whose file's mtime or size changed
 
 // ide_proj.c
 int ide_proj_resolve(const char *arg, char *out, size_t size);   // arg as an absolute folder; -1 errno

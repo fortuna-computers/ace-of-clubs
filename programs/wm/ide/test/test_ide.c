@@ -1,11 +1,13 @@
-// Host tests of the IDE core: .project, recent list, file kinds, error scanner.
+// Host tests of the IDE core: .project, recent list, file kinds, error scanner, run queue.
 #include "../ide_conf.h"
 #include "../ide_errscan.h"
 #include "../ide_kind.h"
 #include "../ide_project.h"
 #include "../ide_recent.h"
+#include "../ide_seq.h"
 #include "../ide_util.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -383,11 +385,86 @@ static void test_split_args(void)
     STREQ(w[2], "z");
 }
 
+static void test_seq(void)
+{
+    char line[64];
+    const char *step;
+    char *add[] = { "/sys/sh/git", "add", "-A", NULL };
+    char *commit[] = { "/sys/sh/git", "commit", "-m", "a message", NULL };
+    char *push[] = { "/sys/sh/git", "push", NULL };
+    ide_seq s;
+
+    // three commands, all exit 0: each runs, then "[exited 0]"
+    ide_seq_init(&s, IDE_SEQ_GIT);
+    CHECK(ide_seq_push(&s, "add", add) == 0 && ide_seq_push(&s, "commit", commit) == 0
+          && ide_seq_push(&s, "push", push) == 0);
+    char *more[] = { "x", NULL };
+    errno = 0;
+    CHECK(ide_seq_push(&s, "more", more) == -1 && errno == ENOSPC);   // full
+    char *const *a = ide_seq_current(&s, &step);
+    CHECK(a != NULL && !strcmp(a[1], "add") && !strcmp(step, "add") && a[3] == NULL);
+    CHECK(ide_seq_exited(&s, 0, line, sizeof line) && line[0] == '\0');
+    a = ide_seq_current(&s, &step);
+    CHECK(a != NULL && !strcmp(a[3], "a message") && !strcmp(step, "commit"));
+    CHECK(ide_seq_exited(&s, 0, line, sizeof line));
+    a = ide_seq_current(&s, &step);
+    CHECK(a != NULL && !strcmp(step, "push"));
+    CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[exited 0]");
+    CHECK(ide_seq_current(&s, NULL) == NULL);
+    CHECK(!ide_seq_exited(&s, 0, line, sizeof line) && line[0] == '\0');
+    ide_seq_free(&s);
+    CHECK(s.n == 0 && s.kind == IDE_SEQ_GIT);
+
+    // exit 1 at step 2 stops there
+    ide_seq_init(&s, IDE_SEQ_GIT);
+    ide_seq_push(&s, "add", add); ide_seq_push(&s, "commit", commit); ide_seq_push(&s, "push", push);
+    CHECK(ide_seq_exited(&s, 0, line, sizeof line));
+    CHECK(!ide_seq_exited(&s, 1, line, sizeof line)); STREQ(line, "[git failed: commit, exit 1]");
+    CHECK(ide_seq_current(&s, NULL) == NULL);
+    ide_seq_free(&s);
+
+    // Play: one command, "[exited N]" whatever the code
+    char *play[] = { "/sys/sh/lua", "main.lua", NULL };
+    ide_seq_init(&s, IDE_SEQ_PLAY);
+    CHECK(ide_seq_push(&s, "play", play) == 0);
+    CHECK(!ide_seq_exited(&s, 3, line, sizeof line)); STREQ(line, "[exited 3]");
+    ide_seq_free(&s);
+    ide_seq_init(&s, IDE_SEQ_PLAY);
+    ide_seq_push(&s, "play", play);
+    CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[exited 0]");
+    ide_seq_free(&s);
+
+    // bad input
+    char *empty[] = { NULL };
+    errno = 0;
+    CHECK(ide_seq_push(&s, "x", empty) == -1 && errno == EINVAL);
+    CHECK(ide_seq_push(&s, "", play) == -1 && errno == EINVAL);
+    char *many[IDE_SEQ_ARGS + 2];
+    for (int i = 0; i < IDE_SEQ_ARGS + 1; i++)
+        many[i] = "a";
+    many[IDE_SEQ_ARGS + 1] = NULL;
+    CHECK(ide_seq_push(&s, "many", many) == -1 && errno == E2BIG && s.n == 0);
+    many[IDE_SEQ_ARGS] = NULL;
+    CHECK(ide_seq_push(&s, "many", many) == 0 && s.n == 1);
+    ide_seq_free(&s);
+}
+
+static void test_porcelain(void)
+{
+    STREQ(ide_porcelain_conflict("UU main.lua"), "main.lua");
+    STREQ(ide_porcelain_conflict("AA sub/a b.lua"), "sub/a b.lua");
+    CHECK(ide_porcelain_conflict("DU x") != NULL && ide_porcelain_conflict("UD x") != NULL);
+    CHECK(ide_porcelain_conflict(" M main.lua") == NULL);
+    CHECK(ide_porcelain_conflict("?? new.lua") == NULL);
+    CHECK(ide_porcelain_conflict("UU") == NULL && ide_porcelain_conflict("UU ") == NULL);
+    CHECK(ide_porcelain_conflict("UUx main") == NULL);
+}
+
 int main(void)
 {
     test_project(); test_recent(); test_conf(); test_kind(); test_errscan();
     test_tree_sort(); test_tab_name(); test_text_fix();
-    test_proj_helpers(); test_split_args();
+    test_proj_helpers(); test_split_args(); test_seq(); test_porcelain();
     printf("test_ide: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

@@ -178,6 +178,7 @@ static void show_state(bool project)
     else
         snprintf(title, sizeof title, "IDE");
     ui_window_set_title(app.win, title);
+    ide_git_check();   // after app.open changed: the Git menu and buttons
     ide_menu_changed();
     ide_refresh();
     ui_widget_focus(project ? app.tree : app.start_list);

@@ -1,6 +1,8 @@
 // ide_run.c -- Run > Play, Stop and the output pane (task 9.5e4). Play runs the project's main
 // file with Lua on a pty; the output goes to a terminal widget under the tabs and through the
-// error scanner, so F4 can open the file and line of a Lua error. One run at a time.
+// error scanner, so F4 can open the file and line of a Lua error. One run at a time. A run is
+// an ide_seq: Play is one command, a Git item (ide_git.c, 14.24e) up to three, each on a pty
+// of its own, the next started when the one before exited 0.
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -20,6 +22,7 @@
 
 #include "ide.h"
 #include "ide_errscan.h"
+#include "ide_seq.h"
 #include "ide_util.h"
 #include "ui_term.h"
 
@@ -37,7 +40,9 @@ static struct {
     int timer;                // the stop poll's timer id, -1 none
     int waited_ms;
     bool stopping;            // Stop was asked: the end prints [stopped]
-    bool restart;             // Play again when this run ends
+    void (*then)(void);       // called when this run ends (Play again, a Git item), or NULL
+    void (*on_end)(int code); // the run's own end hook (Git), or NULL; code -1: stopped or failed
+    ide_seq seq;              // the run's commands
     bool shown;               // the output pane is visible
     ide_errscan *scan;
     char err[IDE_PATH_MAX + 24];   // "Error: file:line", "" none
@@ -124,6 +129,8 @@ static void out_text(const char *s)
 
 // ---- The end -------------------------------------------------------------------------------
 
+static bool start_current(void);
+
 static void finish(int status, bool reaped)
 {
     if (run.watch >= 0)
@@ -141,23 +148,38 @@ static void finish(int status, bool reaped)
         code = 1;
     else
         code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
-    if (run.stopping)
+    char result[IDE_PATH_MAX];
+    if (run.stopping) {
         snprintf(line, sizeof line, "\r\n\x1b[90m[stopped]\x1b[0m\r\n");
-    else
-        snprintf(line, sizeof line, "\r\n\x1b[90m[exited %d]\x1b[0m\r\n", code);
+    } else if (ide_seq_exited(&run.seq, code, result, sizeof result)) {
+        if (start_current())   // the next command; a failure to start ends the run below
+            return;
+        code = -1;
+        line[0] = '\0';
+    } else {
+        snprintf(line, sizeof line, "\r\n\x1b[90m%s\x1b[0m\r\n", result);
+    }
     out_text(line);
     const char *path;
     int ln;
-    if (!run.stopping && code != 0 && ide_errscan_result(run.scan, &path, &ln) == 1) {
+    if (!run.stopping && run.seq.kind == IDE_SEQ_PLAY && code != 0
+        && ide_errscan_result(run.scan, &path, &ln) == 1) {
         snprintf(run.err_path, sizeof run.err_path, "%s", path);
         run.err_line = ln;
         snprintf(run.err, sizeof run.err, "Error: %s:%d", path, ln);
     }
-    bool again = run.restart;
-    run.stopping = run.restart = false;
+    void (*again)(void) = run.then;
+    void (*end)(int) = run.on_end;
+    int end_code = run.stopping ? -1 : code;
+    run.stopping = false;
+    run.then = NULL;
+    run.on_end = NULL;
+    ide_seq_free(&run.seq);
+    if (end != NULL)
+        end(end_code);
     ide_refresh();
     if (again)
-        ide_run_play();
+        again();
 }
 
 static void reap_poll(int id, void *user)
@@ -211,7 +233,7 @@ void ide_run_stop_now(void)
     if (!ide_run_running())
         return;
     run.stopping = true;
-    run.restart = false;
+    run.then = NULL;
     if (run.watch >= 0)
         ui_unwatch_fd(run.watch);
     if (run.timer >= 0)
@@ -240,7 +262,8 @@ static void on_master(int fd, short revents, void *user)
     ssize_t n = read(fd, buf, sizeof buf);
     if (n > 0) {
         ui_term_write(app.out, buf, (size_t)n);
-        ide_errscan_feed(run.scan, buf, (size_t)n);
+        if (run.seq.kind == IDE_SEQ_PLAY)
+            ide_errscan_feed(run.scan, buf, (size_t)n);
         return;
     }
     if (n < 0 && (errno == EAGAIN || errno == EINTR))
@@ -301,16 +324,14 @@ static bool pick_main(char *out, size_t size)
     return false;
 }
 
-static pid_t spawn_lua(int slave, const char *lua, char **argv)
+pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group)
 {
-    posix_spawn_file_actions_t fa;
     posix_spawnattr_t at;
-    posix_spawn_file_actions_init(&fa);
     posix_spawnattr_init(&at);
-    for (int fd = 0; fd < 3; fd++)
-        posix_spawn_file_actions_adddup2(&fa, slave, fd);
-    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
-    posix_spawnattr_setpgroup(&at, 0);   // its own group: the pty's foreground job
+    if (own_group) {
+        posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
+        posix_spawnattr_setpgroup(&at, 0);   // its own group: the pty's foreground job
+    }
     // posix_spawn has no chdir here: the child inherits ours, so move there around the spawn.
     char old[IDE_PATH_MAX * 2];
     bool moved = getcwd(old, sizeof old) != NULL && chdir(app.root) == 0;
@@ -318,10 +339,9 @@ static pid_t spawn_lua(int slave, const char *lua, char **argv)
         fprintf(stderr, "ide: can't change to %s: %s (running from the current folder)\n",
                 app.root, strerror(errno));
     pid_t pid;
-    int err = posix_spawn(&pid, lua, &fa, &at, argv, environ);
+    int err = posix_spawn(&pid, argv[0], fa, &at, argv, environ);
     if (moved && chdir(old) != 0)
         fprintf(stderr, "ide: can't change back to %s: %s\n", old, strerror(errno));
-    posix_spawn_file_actions_destroy(&fa);
     posix_spawnattr_destroy(&at);
     if (err != 0) {
         errno = err;
@@ -330,20 +350,122 @@ static pid_t spawn_lua(int slave, const char *lua, char **argv)
     return pid;
 }
 
+static pid_t spawn_on_pty(int slave, char *const argv[])
+{
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    for (int fd = 0; fd < 3; fd++)
+        posix_spawn_file_actions_adddup2(&fa, slave, fd);
+    pid_t pid = ide_spawn(argv, &fa, true);
+    int err = errno;
+    posix_spawn_file_actions_destroy(&fa);
+    errno = err;
+    return pid;
+}
+
+// The run's header line for its current command: Play's main file, or "git add -A".
+static void out_header(char *const *argv)
+{
+    char head[IDE_PATH_MAX + 24] = "";
+    if (run.seq.kind == IDE_SEQ_PLAY) {
+        snprintf(head, sizeof head, "%s", argv[1]);
+    } else {
+        const char *name = strrchr(argv[0], '/');
+        snprintf(head, sizeof head, "%s", name != NULL ? name + 1 : argv[0]);
+        for (int i = 1; argv[i] != NULL; i++) {
+            size_t len = strlen(head);
+            snprintf(head + len, sizeof head - len, " %s", argv[i]);
+        }
+    }
+    out_text("\x1b[90m\xe2\x96\xb6 ");
+    out_text(head);
+    out_text("\x1b[0m\r\n");
+}
+
+// Start the run's current command on a new pty. false: it couldn't (a box said why).
+static bool start_current(void)
+{
+    char *const *argv = ide_seq_current(&run.seq, NULL);
+    if (argv == NULL)
+        return false;
+    int rows, cols;
+    ui_term_size(app.out, &rows, &cols);
+    struct winsize ws = { .ws_row = (unsigned short)rows, .ws_col = (unsigned short)cols };
+    int master, slave;
+    if (openpty(&master, &slave, NULL, NULL, &ws) < 0) {
+        ide_error("open a terminal for", argv[0], errno);
+        return false;
+    }
+    setenv("TERM", "xterm-16color", 1);
+    pid_t pid = spawn_on_pty(slave, argv);
+    int err = errno;
+    if (pid > 0 && tcsetpgrp(slave, pid) < 0)
+        fprintf(stderr, "ide: tcsetpgrp %d: %s\n", (int)pid, strerror(errno));
+    close(slave);
+    if (pid < 0) {
+        close(master);
+        ide_error("run", argv[0], err);
+        return false;
+    }
+    out_header(argv);
+    run.master = master;
+    run.child = pid;
+    run.watch = ui_watch_fd(master, POLLIN, on_master, NULL);
+    ide_refresh();
+    return true;
+}
+
+bool ide_run_free(const char *question, void (*again)(void))
+{
+    if (!ide_run_running())
+        return true;
+    if (run.stopping)
+        run.then = again;
+    else if (ui_message_box_run(app.win, "IDE", question, UI_MB_YES_NO | UI_MB_QUESTION) == UI_ID_YES
+             && ide_run_running()) {
+        run.then = again;
+        ide_run_stop();
+    }
+    return false;
+}
+
+bool ide_run_start(ide_seq *seq, void (*on_end)(int code))
+{
+    if (app.out == NULL || ide_run_running() || ide_seq_current(seq, NULL) == NULL) {
+        ide_seq_free(seq);
+        return false;
+    }
+    show_output(true);
+    if (app.conf.clear_output) {
+        ui_term_clear_scrollback(app.out);
+        out_text("\x1b[2J\x1b[H");
+    } else {
+        out_text("\r\n");
+    }
+    ide_errscan_reset(run.scan);
+    run.err[0] = run.err_path[0] = '\0';
+    run.err_line = 0;
+    run.stopping = false;
+    run.seq = *seq;   // the strings move to the run
+    ide_seq_init(seq, seq->kind);
+    if (!start_current()) {
+        ide_seq_free(&run.seq);
+        if (on_end != NULL)
+            on_end(-1);
+        ide_refresh();
+        return false;
+    }
+    run.on_end = on_end;
+    ui_widget_focus(app.out);
+    return true;
+}
+
 void ide_run_play(void)
 {
     if (!app.open || app.out == NULL)
         return;
-    if (ide_run_running()) {
-        if (run.stopping)
-            run.restart = true;
-        else if (ui_message_box_run(app.win, "IDE", "The program is still running. Restart it?",
-                                    UI_MB_YES_NO | UI_MB_QUESTION) == UI_ID_YES && ide_run_running()) {
-            run.restart = true;
-            ide_run_stop();
-        }
+    if (!ide_run_free("The program is still running. Restart it?", ide_run_play))
         return;
-    }
     char main_file[IDE_PATH_MAX];
     if (!pick_main(main_file, sizeof main_file))
         return;
@@ -362,45 +484,13 @@ void ide_run_play(void)
     argc += (int)(n < ARGS_MAX ? n : ARGS_MAX);
     argv[argc] = NULL;
 
-    show_output(true);
-    int rows, cols;
-    ui_term_size(app.out, &rows, &cols);
-    struct winsize ws = { .ws_row = (unsigned short)rows, .ws_col = (unsigned short)cols };
-    int master, slave;
-    if (openpty(&master, &slave, NULL, NULL, &ws) < 0) {
-        ide_error("open a terminal for", main_file, errno);
+    ide_seq seq;
+    ide_seq_init(&seq, IDE_SEQ_PLAY);
+    if (ide_seq_push(&seq, "play", argv) != 0) {
+        ide_error("run", lua, errno);
         return;
     }
-    setenv("TERM", "xterm-16color", 1);
-    pid_t pid = spawn_lua(slave, lua, argv);
-    int err = errno;
-    if (pid > 0 && tcsetpgrp(slave, pid) < 0)
-        fprintf(stderr, "ide: tcsetpgrp %d: %s\n", (int)pid, strerror(errno));
-    close(slave);
-    if (pid < 0) {
-        close(master);
-        ide_error("run", lua, err);
-        return;
-    }
-
-    if (app.conf.clear_output) {
-        ui_term_clear_scrollback(app.out);
-        out_text("\x1b[2J\x1b[H");
-    } else {
-        out_text("\r\n");
-    }
-    char head[IDE_PATH_MAX + 24];
-    snprintf(head, sizeof head, "\x1b[90m\xe2\x96\xb6 %s\x1b[0m\r\n", main_file);
-    out_text(head);
-    ide_errscan_reset(run.scan);
-    run.err[0] = run.err_path[0] = '\0';
-    run.err_line = 0;
-    run.master = master;
-    run.child = pid;
-    run.stopping = false;
-    run.watch = ui_watch_fd(master, POLLIN, on_master, NULL);
-    ui_widget_focus(app.out);
-    ide_refresh();
+    ide_run_start(&seq, NULL);
 }
 
 // ---- Go to Error ---------------------------------------------------------------------------

@@ -188,3 +188,14 @@ size_t ide_split_args(char *s, char **out, size_t max)
     }
     return n;
 }
+
+const char *ide_porcelain_conflict(const char *line)
+{
+    static const char *const codes[] = { "UU", "AA", "DU", "UD" };
+    if (strlen(line) < 4 || line[2] != ' ')
+        return NULL;
+    for (size_t i = 0; i < sizeof codes / sizeof *codes; i++)
+        if (line[0] == codes[i][0] && line[1] == codes[i][1])
+            return line + 3;
+    return NULL;
+}

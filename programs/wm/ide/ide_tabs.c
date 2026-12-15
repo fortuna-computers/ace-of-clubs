@@ -176,6 +176,16 @@ static int read_file(const char *path, char **out, size_t *len)
     return 0;
 }
 
+// The file's mtime and size now, kept to notice a change made by git.
+static void stamp(ide_file *f)
+{
+    struct stat st;
+    if (stat(f->path, &st) == 0) {
+        f->mtime = st.st_mtime;
+        f->size = st.st_size;
+    }
+}
+
 static void select_index(int i)
 {
     ui_tabs_select(app.tabs, i);
@@ -321,6 +331,7 @@ static void open_file(const char *path, int want, bool ask)
         return;
     }
     f->page = page;
+    stamp(f);
     ui_widget_show(page, false);
     int i = ui_tabs_add(app.tabs, base_name(path), (intptr_t)f);
     if (i < 0) {
@@ -371,6 +382,7 @@ bool ide_tab_save(ide_file *f)
         ide_error("save", f->path, err);
         return false;
     }
+    stamp(f);
     ui_code_set_modified(f->page, false);
     ide_tab_sync(f);
     return true;
@@ -500,4 +512,61 @@ void ide_tabs_init(void)
     lay.strip_h = ui_tabs_height(0);
     ui_on(app.tabs, UI_CHANGED, on_tabs, NULL);
     ui_on(app.tabs, UI_TAB_CLOSE, on_tabs, NULL);
+}
+
+// Load f's file again into its page (a clean tab: git changed the file). 0, or -1 and errno.
+static int reload(ide_file *f)
+{
+    char *raw;
+    size_t len;
+    if (read_file(f->path, &raw, &len) != 0)
+        return -1;
+    int r = 0;
+    if (f->view == IDE_VIEW_HEX) {
+        r = ui_hex_set_data(f->page, raw, len);
+    } else {
+        size_t bad = 0;
+        char *text = ide_text_fix(raw, len, &bad);
+        if (text == NULL) {
+            free(raw);
+            errno = ENOMEM;
+            return -1;
+        }
+        if (f->view == IDE_VIEW_MD) {
+            r = ui_md_set_text(f->page, text, strlen(text));
+        } else {
+            ui_code_pos p = { 0, 0 };
+            ui_code_cursor(f->page, &p);
+            r = ui_widget_set_text(f->page, text);
+            if (r == 0) {
+                int lines = ui_code_line_count(f->page);
+                ui_code_set_cursor(f->page, (ui_code_pos){ p.line < lines ? p.line : lines - 1, 0 });
+                ui_code_set_modified(f->page, false);
+            }
+        }
+        free(text);
+    }
+    free(raw);
+    return r;
+}
+
+void ide_tabs_reload_changed(void)
+{
+    int n = ui_tabs_count(app.tabs);
+    for (int i = 0; i < n; i++) {
+        ide_file *f = file_at(i);
+        struct stat st;
+        if (modified(f) || stat(f->path, &st) != 0)
+            continue;   // a modified tab is never overwritten; a deleted file keeps its tab
+        if (st.st_mtime == f->mtime && st.st_size == f->size)
+            continue;
+        if (reload(f) != 0) {
+            ide_error("reload", f->path, errno);
+            continue;
+        }
+        stamp(f);
+        fprintf(stderr, "ide: reloaded %s (changed on disk)\n", f->path);
+        ui_tabs_set_modified(app.tabs, i, false);
+    }
+    ide_refresh();
 }

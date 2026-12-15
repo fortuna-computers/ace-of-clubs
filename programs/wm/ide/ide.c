@@ -3,7 +3,7 @@
 // the right, a toolbar, menus and a status bar. This file holds the window,
 // menus, toolbar, status bar, layout, find and go to; ide_tree.c the tree,
 // ide_tabs.c the tabs, ide_proj.c the projects, ide_run.c Play and the output pane.
-// ide_conf.c holds the settings, ide_settings.c their dialog.
+// ide_conf.c holds the settings, ide_settings.c their dialog, ide_git.c the Git menu.
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +17,7 @@
 
 #define TB_H_FULL 26     // the toolbar row
 #define BTN_W 72
+#define BTN_COMMIT_W 112   // "⇡ Commit+Push"
 #define STATUS_H_FULL 16
 
 #define TB_H (app.conf.toolbar ? TB_H_FULL : 0)
@@ -31,6 +32,7 @@ enum {
     M_SETTINGS, M_REFRESH, M_PREV_TAB, M_NEXT_TAB,
     M_NEW_PROJECT, M_OPEN_PROJECT, M_CLOSE_PROJECT, M_PROPERTIES, M_OPEN_EDITOR,
     M_PLAY, M_STOP, M_GOTO_ERROR, M_OUTPUT,
+    M_GIT_COMMIT, M_GIT_PULL, M_GIT_STATUS,
     M_ABOUT,
     M_RECENT0 = 100,   // M_RECENT0 + i: the i-th recent project
 };
@@ -88,13 +90,14 @@ static void update_menu(void)
     bool any = cur != NULL, editor = any && cur->view == IDE_VIEW_EDITOR, md = any && cur->view == IDE_VIEW_MD;
     bool running = ide_run_running(), has_error = ide_run_error() != NULL;
     long state = (any ? 1 : 0) | (editor ? 2 : 0) | (md ? 4 : 0) | (app.open ? 8 : 0)
-                 | (running ? 16 : 0) | (has_error ? 32 : 0) | ((long)app.menu_gen << 6);
+                 | (running ? 16 : 0) | (has_error ? 32 : 0) | (app.git ? 64 : 0) | ((long)app.menu_gen << 7);
     if (state == menu_state)
         return;
     menu_state = state;
     const unsigned C = WM_MOD_CTRL, S = WM_MOD_SHIFT, A = WM_MOD_ALT;
     const uint8_t OFF = WM_MENU_DISABLED, SEP = WM_MENU_SEPARATOR;
     const uint8_t T = editor ? 0 : OFF, TA = any ? 0 : OFF, TP = app.open ? 0 : OFF;
+    const uint8_t G = app.open && app.git ? 0 : OFF;
     wm_menu_item items[64];
     size_t n = 0;
     char recent[IDE_RECENT_MAX][WM_MENU_LABEL_MAX + 1];
@@ -155,6 +158,11 @@ static void update_menu(void)
     ITEM(1, TP, M_PLAY, 0, WM_KEY_HID(0x3E), "Play");
     ITEM(1, running ? 0 : OFF, M_STOP, S, WM_KEY_HID(0x3E), "Stop");
     ITEM(1, has_error ? 0 : OFF, M_GOTO_ERROR, 0, WM_KEY_HID(0x3D), "Go to Error");
+    ITEM(0, 0, 0, 0, 0, "Git");
+    ITEM(1, G, M_GIT_COMMIT, C | S, 'k', "Commit + Push...");
+    ITEM(1, G, M_GIT_PULL, C | S, 'l', "Pull");
+    ITEM(1, SEP, 0, 0, 0, "");
+    ITEM(1, G, M_GIT_STATUS, 0, 0, "Status");
     ITEM(0, 0, 0, 0, 0, "Help");
     ITEM(1, 0, M_ABOUT, 0, 0, "About");
 #undef ITEM
@@ -213,6 +221,8 @@ void ide_refresh(void)
     ui_widget_enable(app.b_new, app.open);
     ui_widget_enable(app.b_play, app.open);
     ui_widget_enable(app.b_stop, ide_run_running());
+    ui_widget_enable(app.b_commit, app.open && app.git);
+    ui_widget_enable(app.b_pull, app.open && app.git);
     update_status();
     update_menu();
 }
@@ -268,7 +278,7 @@ void ide_conf_apply(void)
         ui_widget_show(tb[i], app.conf.toolbar);
     ui_widget_show(app.status, app.conf.statusbar);
     ide_relayout();
-    ide_refresh();
+    ide_git_check();   // the Git buttons follow the toolbar setting too; refreshes
 }
 
 // ---- Find, replace, go to -------------------------------------------------------------
@@ -475,6 +485,9 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_STOP: ide_run_stop(); break;
     case M_GOTO_ERROR: ide_run_goto_error(); break;
     case M_OUTPUT: ide_run_toggle_output(); break;
+    case M_GIT_COMMIT: ide_git_commit_push(); break;
+    case M_GIT_PULL: ide_git_pull(); break;
+    case M_GIT_STATUS: ide_git_status(); break;
     case M_ABOUT:
         ui_message_box_run(app.win, "About", "IDE\nA Lua IDE for the Ace of Clubs", UI_MB_OK | UI_MB_INFO);
         break;
@@ -497,6 +510,10 @@ static void on_button(ui_widget *w, int event, void *arg, void *user)
         ide_run_play();
     else if (w == app.b_stop)
         ide_run_stop();
+    else if (w == app.b_commit)
+        ide_git_commit_push();
+    else if (w == app.b_pull)
+        ide_git_pull();
 }
 
 static void on_close(ui_widget *w, int event, void *arg, void *user)
@@ -544,10 +561,13 @@ static int make_window(void)
     app.b_save = ui_button_new(app.win, 4 + (BTN_W + 4), 2, BTN_W, TB_H - 4, "Save");
     app.b_play = ui_button_new(app.win, 4 + 2 * (BTN_W + 4) + 8, 2, BTN_W, TB_H - 4, "Play");
     app.b_stop = ui_button_new(app.win, 4 + 3 * (BTN_W + 4) + 8, 2, BTN_W, TB_H - 4, "Stop");
+    int gx = 4 + 4 * (BTN_W + 4) + 16;
+    app.b_commit = ui_button_new(app.win, gx, 2, BTN_COMMIT_W, TB_H - 4, "\xe2\x87\xa1 Commit+Push");
+    app.b_pull = ui_button_new(app.win, gx + BTN_COMMIT_W + 4, 2, BTN_W, TB_H - 4, "\xe2\x87\xa3 Pull");
     app.split = ui_split_new(app.win, 0, TB_H, w, h - TB_H - STATUS_H, UI_SPLIT_LEFT_RIGHT);
     app.status = ui_label_new(app.win, 4, h - STATUS_H + 2, w - 8, STATUS_H - 4, "");
     if (app.b_new == NULL || app.b_save == NULL || app.b_play == NULL || app.b_stop == NULL
-        || app.split == NULL || app.status == NULL)
+        || app.b_commit == NULL || app.b_pull == NULL || app.split == NULL || app.status == NULL)
         return -1;
     app.tree = ui_tree_new(ui_split_pane(app.split, tp), 0, 0, tw, 100);
     app.rsplit = ui_split_new(ui_split_pane(app.split, 1 - tp), 0, 0, w - tw, h - TB_H - STATUS_H,
@@ -567,6 +587,10 @@ static int make_window(void)
     ui_on(app.rsplit, UI_CHANGED, on_output_split, NULL);
     ui_on(app.b_play, UI_CLICKED, on_button, NULL);
     ui_on(app.b_stop, UI_CLICKED, on_button, NULL);
+    ui_on(app.b_commit, UI_CLICKED, on_button, NULL);
+    ui_on(app.b_pull, UI_CLICKED, on_button, NULL);
+    ui_widget_show(app.b_commit, false);   // ide_git_check shows them in a Git project
+    ui_widget_show(app.b_pull, false);
     ui_split_set_fixed(app.split, tp);
     ui_split_set_min(app.split, tp == 0 ? 80 : 120, tp == 0 ? 120 : 80);
     ui_split_set_size(app.split, tw);

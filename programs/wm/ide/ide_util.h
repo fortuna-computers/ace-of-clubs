@@ -41,4 +41,9 @@ int ide_md_link_path(const char *from, const char *link, char *out, size_t size)
 // max words. Returns the number of words (more than max: the extra ones were not stored).
 size_t ide_split_args(char *s, char **out, size_t max);
 
+// One line of `git status --porcelain` (no newline): the path when its two-letter code is a
+// conflict (UU, AA, DU, UD), else NULL. The path is the rest of the line after
+// "XY "; it points into line.
+const char *ide_porcelain_conflict(const char *line);
+
 #endif

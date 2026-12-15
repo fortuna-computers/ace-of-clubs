@@ -33,7 +33,7 @@ page:
       - [Help](user/apps/gui/help.md)
       - [screenshot](user/apps/gui/screenshot.md)
     - [Shell applications](user/apps/shell/README.md)
-      - [sh](user/apps/shell/sh.md), [init](user/apps/shell/init.md), [config](user/apps/shell/config.md), [halt and reboot](user/apps/shell/power.md), [wifi](user/apps/shell/wifi.md), [ntp](user/apps/shell/ntp.md), [host](user/apps/shell/host.md), [ping](user/apps/shell/ping.md), [nc](user/apps/shell/nc.md), [telnet](user/apps/shell/telnet.md), [telnetd](user/apps/shell/telnetd.md), [ssh](user/apps/shell/ssh.md), [fetch](user/apps/shell/fetch.md), [gopher](user/apps/shell/gopher.md), [i2c](user/apps/shell/i2c.md), [beep](user/apps/shell/beep.md), [volume](user/apps/shell/volume.md), [mq](user/apps/shell/mq.md)
+      - [sh](user/apps/shell/sh.md), [init](user/apps/shell/init.md), [service](user/apps/shell/service.md), [config](user/apps/shell/config.md), [halt and reboot](user/apps/shell/power.md), [wifi](user/apps/shell/wifi.md), [ntp](user/apps/shell/ntp.md), [host](user/apps/shell/host.md), [ping](user/apps/shell/ping.md), [nc](user/apps/shell/nc.md), [telnet](user/apps/shell/telnet.md), [telnetd](user/apps/shell/telnetd.md), [ssh](user/apps/shell/ssh.md), [fetch](user/apps/shell/fetch.md), [gopher](user/apps/shell/gopher.md), [i2c](user/apps/shell/i2c.md), [beep](user/apps/shell/beep.md), [volume](user/apps/shell/volume.md), [mq](user/apps/shell/mq.md)
     - [POSIX applications](user/apps/posix/README.md)
       - [The Unix tools (sbase)](user/apps/posix/sbase.md)
       - [gzip and gunzip](user/apps/posix/gzip.md)

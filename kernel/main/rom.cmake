@@ -62,6 +62,7 @@ set(program_sources_wmdemo ${ACE_WM_CLIENT})
 set(program_sources_screenshot ${ACE_WM_CLIENT})
 # init answers the service manager's requests: its wire format is the client library's.
 set(program_sources_init ${ACE_SERVICE})
+set(program_sources_service ${ACE_SERVICE})
 # Programs with widgets link the widget library (which brings the WM's).
 # uitest and uidemo show the Markdown view and the code editor: both bring
 # the widget library, so drop the second copy.

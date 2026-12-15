@@ -203,6 +203,9 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   options other than `SO_REUSEADDR`, `TCP_NODELAY`, `SO_TYPE`, `SO_ERROR`;
   a socket shared by two threads.
 
+### `service.t`: services and the `service` command (3.14)
+- A service defined with `config set services.bt-NAME`: start, status (state, pid, command), the log's last line, start of a running one (exit 1), stop (stopped, exit 143), restart; the list line and header; a quick crash twice ends `failed` (restarts 1, exit 1) and `start` clears it; exit 0 stays stopped; a 3 s run ending 1 restarts at once; unknown service (exit 1), bad verb and missing name (exit 2); a log over 64 KB rotated to `.log.1`. Left out: `init.services` starting at boot (needs a reboot: by hand), no SD card (output on the serial terminal).
+
 ### `config.t`: settings (25)
 - `/sys/etc/system.conf` is there; `config get` of an unset key (exit 1);
   `config set`/`get`/list with a value holding spaces, `#` and `;`; a
@@ -456,6 +459,8 @@ On purpose, or not possible from the UART:
 ## Checks by hand
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
+
+- Services at boot (3.14): `config set init.services telnetd`, reboot, `service` shows telnetd running and `telnet` to the board works; then `config unset init.services`.
 
 - Synthesizer program (11.9b; `synth_app.t` checks usage, no WM, the window "Synthesizer" going away, nothing refused; `test_synth_keys` the key map, pitches and curve). Play by ear: chords, each waveform, slow attack and long release, octave ends (1 and 7), auto-repeat does not retrigger, Alt+Tab away while holding a key silences it, a click on a slider while holding a key silences it, mouse notes on black and white keys; and judge the 11.3b "Synth numbers" (OPEN_QUESTIONS).
 - Slider (11.9a; `test_ui_slider` and uitest's `test_slider` check the behavior and that the card accepts the drawing): `uidemo slider`: the three sliders look right (sunken track, raised thumb, dotted focus rectangle), the thumb follows a drag and the number next to it follows the thumb; arrows, PgUp/PgDn, Home/End and the wheel move it.

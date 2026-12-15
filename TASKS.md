@@ -20,7 +20,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 3.10 Shell message of the day and a `help` command. |  |  |  |
-| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (done, plan deleted), b `service` command, `svctest`, `service.t` ([`service-cmd.md`](.claude/plans/service-cmd.md)). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
 
 ### 5. Lua C modules → needs 4
 
@@ -204,6 +203,7 @@ What the shell (3) needs from the kernel.
 - [x] 3.8 Boot runs the shell on the terminal instead of kshell; kshell stays reachable for emergencies (when the shell exits, or a key; settle when reached). **Done with 3.7: init starts a new `sh` when it exits; the BOOT button or sh's `kshell` enters kshell.**
 - [x] 3.9 sh aliases and a start file. **Done 2026-12-05: `alias`/`unalias`, `$HOME/.shrc` (`HOME=/sd/home` from init; DECISIONS).**
 - [x] 3.13 Sessions (sh, wm) start in `$HOME`. **Done 2026-12-14: init does `chdir($HOME)` before each start of sh and wm, falling back to `/` with one log line; board test `test_new_shell_starts_in_home`.**
+- [x] 3.14 Service manager: init starts and supervises services and keeps which start at boot (`modules/apps/services.md`). **Done 2026-12-14: a) library `sdk/service/` + init; b) the `service` command, `svctest`, board test `service.t`.**
 
 ### 4. Stable OS API v1 → needs 2, 3
 - [x] 4.1 Review `symbols.txt` together (a separate discussion; also the program build flags, `<ace.h>`, the libc calls with nothing behind them and `clock()`, see OPEN_QUESTIONS), then write it down as a documented, versioned ABI (`.claude/modules/kernel/syscalls.md`). **Done 2026-12-06: decisions in DECISIONS 2026-12-05/06; `syscalls.md` documents v1 (a draft until frozen, OPEN_QUESTIONS "ABI v1 freeze").**

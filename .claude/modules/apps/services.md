@@ -12,7 +12,7 @@ init starts and supervises **services**: long-running programs such as `telnetd`
 - `programs/init/init_child.c`: those three on the board: argv split, stdin pipe, the log file and its rotation, process group, `chdir("/")` around the spawn; SIGTERM + `waitpid`.
 - `programs/init/init_ctl.[ch]`: the queue `/init`: drain requests, call init_service, reply (dropped with a log line if the client's queue is gone).
 - Built-in definition: `programs/etc/system.conf` (`[services] telnetd`, empty `init.services`).
-- 3.14b: the `service` command, `svctest`, `service.t` (to come).
+- `programs/sh/service/service.c`: the `service` command (list, status, start, stop, restart); `programs/tests/svctest/svctest.c`: the test service (`run`, `crash`, `done`, `slow`); `test/board/service.t`: the board test (services named `bt-*`).
 
 ## Decisions
 

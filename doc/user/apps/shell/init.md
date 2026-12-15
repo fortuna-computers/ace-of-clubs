@@ -41,7 +41,7 @@ after `sh` and the window manager:
 config set init.services telnetd
 ```
 
-Others are started by hand, through `init`, by programs that use the service library
+Others are started by hand with the [service](service.md) command, or by programs that use the service library
 ([service.h](../../../developer/service.md)). `init` reads `[services]` again on
 each request, so a service added with `config set` can be started without a reboot.
 

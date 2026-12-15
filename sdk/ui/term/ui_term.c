@@ -504,40 +504,16 @@ static pen pen_of(term *t, const VTermScreenCell *c, bool block, bool selected)
     return p;
 }
 
-static size_t put_utf8(char *out, uint32_t ch)
-{
-    if (ch < 0x80) {
-        out[0] = (char)ch;
-        return 1;
-    }
-    if (ch < 0x800) {
-        out[0] = (char)(0xC0 | ch >> 6);
-        out[1] = (char)(0x80 | (ch & 0x3F));
-        return 2;
-    }
-    if (ch < 0x10000) {
-        out[0] = (char)(0xE0 | ch >> 12);
-        out[1] = (char)(0x80 | (ch >> 6 & 0x3F));
-        out[2] = (char)(0x80 | (ch & 0x3F));
-        return 3;
-    }
-    out[0] = (char)(0xF0 | ch >> 18);
-    out[1] = (char)(0x80 | (ch >> 12 & 0x3F));
-    out[2] = (char)(0x80 | (ch >> 6 & 0x3F));
-    out[3] = (char)(0x80 | (ch & 0x3F));
-    return 4;
-}
-
 // The cell's character as UTF-8. A wide character (both halves) is the font's
 // replacement character: the fonts are Latin-only, and the width stays visible.
 static size_t glyph_of(const VTermScreenCell *c, bool right_half, char *out)
 {
     if (right_half || c->width == 2)
-        return put_utf8(out, 0xFFFD);
+        return ui_term__utf8(out, 0xFFFD);
     uint32_t ch = c->chars[0];
     if (ch == 0 || ch < 0x20 || ch == 0x7F || ch > 0x10FFFF)
         ch = ' ';
-    return put_utf8(out, ch);
+    return ui_term__utf8(out, ch);
 }
 
 static bool cursor_shows(ui_widget *w, const term *t)

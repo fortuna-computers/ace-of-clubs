@@ -29,6 +29,9 @@ const char *code_buf_line(const code_buf *b, int n, size_t *len);   // NUL-ended
 
 ui_code_pos code_buf_clamp(const code_buf *b, ui_code_pos p);   // into the text, to a code point start
 int code_buf_cmp(ui_code_pos a, ui_code_pos b);
+// The text of [a, b) (a <= b, both inside the text), malloc'd and NUL-ended; *len (may be NULL)
+// is its length. NULL: out of memory.
+char *code_buf_range(const code_buf *b, ui_code_pos a, ui_code_pos e, size_t *len);
 
 // Moves (pure position math). Line ends join to the next/previous line.
 ui_code_pos code_buf_next(const code_buf *b, ui_code_pos p);        // by code point

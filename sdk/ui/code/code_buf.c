@@ -377,8 +377,9 @@ static ui_code_pos advance(ui_code_pos a, const char *s, size_t len)
 
 // ---- raw edits -----------------------------------------------------------
 
-// The text of [a, e) (both clamped, a <= e), malloc'd and NUL-ended.
-static char *range_text(const code_buf *b, ui_code_pos a, ui_code_pos e, size_t *len)
+// The text of [a, e) (both inside the text, a <= e), malloc'd and NUL-ended; *len (may be
+// NULL) is its length. NULL: out of memory.
+char *code_buf_range(const code_buf *b, ui_code_pos a, ui_code_pos e, size_t *len)
 {
     size_t total = 0;
     for (int i = a.line; i <= e.line; i++) {
@@ -399,7 +400,8 @@ static char *range_text(const code_buf *b, ui_code_pos a, ui_code_pos e, size_t 
             t[o++] = '\n';
     }
     t[o] = '\0';
-    *len = o;
+    if (len != NULL)
+        *len = o;
     return t;
 }
 
@@ -620,7 +622,7 @@ int code_buf_replace(code_buf *b, ui_code_pos a, ui_code_pos bpos, const char *s
             ins[o++] = s[i];
     ins[o] = '\0';
     slen = o;
-    rem = range_text(b, a, bpos, &rem_len);
+    rem = code_buf_range(b, a, bpos, &rem_len);
     if (rem == NULL) {
         free(ins);
         return errno = ENOMEM, -1;

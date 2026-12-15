@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "md_internal.h"
+#include "../ui_utf8.h"
 
 #define CW 7
 #define CH 14
@@ -300,8 +301,21 @@ static void test_enomem(void)
     ui__md_free(&d);
 }
 
+static void test_utf8_n(void)
+{
+    CHECK(ui__utf8_count_n("", 0) == 0);
+    CHECK(ui__utf8_count_n("abc", 3) == 3 && ui__utf8_count_n("abc", 2) == 2);
+    CHECK(ui__utf8_count_n("a\xC3\xA9z", 4) == 3);               // 2-byte
+    CHECK(ui__utf8_count_n("\xE2\x82\xAC", 3) == 1);            // 3-byte
+    CHECK(ui__utf8_count_n("\xF0\x9F\x98\x80x", 5) == 2);      // 4-byte
+    CHECK(ui__utf8_count_n("\xE2\x82\xAC", 2) == 1);            // a bound cuts a sequence: one
+    CHECK(ui__utf8_step("\xE2\x82\xAC", 3) == 3 && ui__utf8_step("\xE2\x82\xAC", 2) == 2);
+    CHECK(ui__utf8_step("a", 1) == 1 && ui__utf8_step("\xFF", 1) == 1);
+}
+
 int main(void)
 {
+    test_utf8_n();
     test_paragraphs();
     test_headings();
     test_code();

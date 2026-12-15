@@ -145,20 +145,9 @@ bool code__fold_toggle(ui_widget *w, code_view *v, int line)
 
 // ---- The API ----
 
-static code_view *view_of(ui_widget *w, const char *fn)
-{
-    if (!ui__alive(w, fn))
-        return NULL;
-    if (w->proc != code__proc) {
-        ui__fail(fn, EINVAL, "not a code editor");
-        return NULL;
-    }
-    return ui_widget_data(w);
-}
-
 int ui_code_fold(ui_widget *w, int line, bool folded)
 {
-    code_view *v = view_of(w, "ui_code_fold");
+    code_view *v = code__view_of(w, "ui_code_fold");
     if (v == NULL)
         return -1;
     if (!v->folding)
@@ -176,7 +165,7 @@ int ui_code_fold(ui_widget *w, int line, bool folded)
 
 int ui_code_fold_all(ui_widget *w, bool folded)
 {
-    code_view *v = view_of(w, "ui_code_fold_all");
+    code_view *v = code__view_of(w, "ui_code_fold_all");
     if (v == NULL)
         return -1;
     if (!v->folding)
@@ -192,7 +181,7 @@ int ui_code_fold_all(ui_widget *w, bool folded)
 
 bool ui_code_folded(ui_widget *w, int line)
 {
-    code_view *v = view_of(w, "ui_code_folded");
+    code_view *v = code__view_of(w, "ui_code_folded");
     if (v == NULL)
         return false;
     code__fold_sync(v);

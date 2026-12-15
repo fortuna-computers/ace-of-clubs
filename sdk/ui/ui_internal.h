@@ -168,6 +168,7 @@ char *ui__wrap(const char *text, int width,
                int (*measure)(void *ctx, const char *s, size_t n), void *ctx);
 // UTF-8 (ui_utf8.c). next/prev: byte index of the following / preceding
 // code point (an invalid byte counts as one); count: code points.
+// (ui_utf8.h has ui__utf8_step and ui__utf8_count_n, for text that is not NUL-ended.)
 bool ui__utf8_valid(const char *s);
 size_t ui__utf8_count(const char *s);
 size_t ui__utf8_next(const char *s, size_t i);

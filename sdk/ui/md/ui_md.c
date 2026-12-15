@@ -9,6 +9,7 @@
 
 #include "md_internal.h"
 #include "ui_internal.h"
+#include "ui_utf8.h"
 #include "ui_hid.h"
 
 
@@ -236,15 +237,6 @@ static const char *frag_text(pen *p, const ui_md_frag *f)
     return p->buf;
 }
 
-// Code points in the first n bytes of t (a whole-code-point cut).
-static int cp_count(const char *t, uint32_t n)
-{
-    int c = 0;
-    for (uint32_t i = 0; i < n; i++)
-        c += ((unsigned char)t[i] & 0xC0) != 0x80;
-    return c;
-}
-
 // The glyphs of s at (x, y) in color fg: bold by overstrike, italic by two clipped draws.
 static void draw_glyphs(pen *p, const ui_md_frag *f, const char *s, int x, int y, int tw, int fg)
 {
@@ -301,7 +293,7 @@ static void paint_frag(pen *p, int idx)
     // The selected cells: their background, then the glyphs again on it. The
     // lines (underline, strike) go over it in the selection's text color.
     const char *t = f->gen ? p->m->lay.gen : p->m->doc.text;
-    int c0 = cp_count(t + f->off, from), c1 = c0 + cp_count(t + f->off + from, to - from);
+    int c0 = (int)ui__utf8_count_n(t + f->off, from), c1 = c0 + (int)ui__utf8_count_n(t + f->off + from, to - from);
     int sx = x + c0 * cw, sw = (c1 - c0) * cw;
     int hl = ui_color(UI_COLOR_HIGHLIGHT), ht = ui_color(UI_COLOR_HIGHLIGHT_TEXT);
     p->limited = true;

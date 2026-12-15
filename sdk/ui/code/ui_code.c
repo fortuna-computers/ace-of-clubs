@@ -817,7 +817,7 @@ ui_widget *ui_code_new(ui_widget *parent, int x, int y, int w, int h, unsigned f
     return n;
 }
 
-static code_view *code_of(ui_widget *w, const char *fn)
+code_view *code__view_of(ui_widget *w, const char *fn)
 {
     if (!ui__alive(w, fn))
         return NULL;
@@ -830,7 +830,7 @@ static code_view *code_of(ui_widget *w, const char *fn)
 
 char *ui_code_text(ui_widget *w, size_t *len)
 {
-    code_view *v = code_of(w, "ui_code_text");
+    code_view *v = code__view_of(w, "ui_code_text");
     if (v == NULL)
         return NULL;
     char *t = code_buf_text(v->buf, len);
@@ -841,19 +841,19 @@ char *ui_code_text(ui_widget *w, size_t *len)
 
 size_t ui_code_replaced(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_replaced");
+    code_view *v = code__view_of(w, "ui_code_replaced");
     return v == NULL ? 0 : v->replaced;
 }
 
 int ui_code_line_count(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_line_count");
+    code_view *v = code__view_of(w, "ui_code_line_count");
     return v == NULL ? -1 : code_buf_lines(v->buf);
 }
 
 const char *ui_code_line(ui_widget *w, int n, size_t *len)
 {
-    code_view *v = code_of(w, "ui_code_line");
+    code_view *v = code__view_of(w, "ui_code_line");
     if (v == NULL)
         return NULL;
     const char *s = code_buf_line(v->buf, n, len);
@@ -864,7 +864,7 @@ const char *ui_code_line(ui_widget *w, int n, size_t *len)
 
 int ui_code_cursor(ui_widget *w, ui_code_pos *p)
 {
-    code_view *v = code_of(w, "ui_code_cursor");
+    code_view *v = code__view_of(w, "ui_code_cursor");
     if (v == NULL)
         return -1;
     if (p != NULL)
@@ -874,7 +874,7 @@ int ui_code_cursor(ui_widget *w, ui_code_pos *p)
 
 int ui_code_select(ui_widget *w, ui_code_pos anchor, ui_code_pos cursor)
 {
-    code_view *v = code_of(w, "ui_code_select");
+    code_view *v = code__view_of(w, "ui_code_select");
     if (v == NULL)
         return -1;
     code_snap s;
@@ -889,14 +889,14 @@ int ui_code_select(ui_widget *w, ui_code_pos anchor, ui_code_pos cursor)
 
 int ui_code_set_cursor(ui_widget *w, ui_code_pos p)
 {
-    if (code_of(w, "ui_code_set_cursor") == NULL)
+    if (code__view_of(w, "ui_code_set_cursor") == NULL)
         return -1;
     return ui_code_select(w, p, p);
 }
 
 int ui_code_selection(ui_widget *w, ui_code_pos *a, ui_code_pos *b)
 {
-    code_view *v = code_of(w, "ui_code_selection");
+    code_view *v = code__view_of(w, "ui_code_selection");
     if (v == NULL)
         return -1;
     ui_code_pos x, y;
@@ -910,7 +910,7 @@ int ui_code_selection(ui_widget *w, ui_code_pos *a, ui_code_pos *b)
 
 int ui_code_insert(ui_widget *w, const char *utf8)
 {
-    code_view *v = code_of(w, "ui_code_insert");
+    code_view *v = code__view_of(w, "ui_code_insert");
     if (v == NULL)
         return -1;
     if (utf8 == NULL || !ui__utf8_valid(utf8))
@@ -928,7 +928,7 @@ int ui_code_insert(ui_widget *w, const char *utf8)
 
 int ui_code_set_tabs(ui_widget *w, int width, bool spaces)
 {
-    code_view *v = code_of(w, "ui_code_set_tabs");
+    code_view *v = code__view_of(w, "ui_code_set_tabs");
     if (v == NULL)
         return -1;
     if (width < 1 || width > 16)
@@ -944,7 +944,7 @@ int ui_code_set_tabs(ui_widget *w, int width, bool spaces)
 
 int ui_code_set_options(ui_widget *w, unsigned flags)
 {
-    code_view *v = code_of(w, "ui_code_set_options");
+    code_view *v = code__view_of(w, "ui_code_set_options");
     if (v == NULL)
         return -1;
     if (flags & ~CODE_OPTION_BITS)
@@ -963,7 +963,7 @@ int ui_code_set_options(ui_widget *w, unsigned flags)
 
 unsigned ui_code_options(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_options");
+    code_view *v = code__view_of(w, "ui_code_options");
     if (v == NULL)
         return 0;
     return (v->numbers ? 0 : UI_CODE_NO_LINE_NUMBERS) | (v->auto_indent ? 0 : UI_CODE_NO_AUTO_INDENT)
@@ -972,7 +972,7 @@ unsigned ui_code_options(ui_widget *w)
 
 int ui_code_set_readonly(ui_widget *w, bool on)
 {
-    code_view *v = code_of(w, "ui_code_set_readonly");
+    code_view *v = code__view_of(w, "ui_code_set_readonly");
     if (v == NULL)
         return -1;
     v->readonly = on;
@@ -982,13 +982,13 @@ int ui_code_set_readonly(ui_widget *w, bool on)
 
 bool ui_code_modified(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_modified");
+    code_view *v = code__view_of(w, "ui_code_modified");
     return v != NULL && code_buf_modified(v->buf);
 }
 
 int ui_code_set_modified(ui_widget *w, bool modified)
 {
-    code_view *v = code_of(w, "ui_code_set_modified");
+    code_view *v = code__view_of(w, "ui_code_set_modified");
     if (v == NULL)
         return -1;
     code_buf_set_saved(v->buf, !modified);
@@ -1012,25 +1012,25 @@ int code__undo(ui_widget *w, code_view *v, bool redo)
 
 int ui_code_undo(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_undo");
+    code_view *v = code__view_of(w, "ui_code_undo");
     return v == NULL ? -1 : code__undo(w, v, false);
 }
 
 int ui_code_redo(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_redo");
+    code_view *v = code__view_of(w, "ui_code_redo");
     return v == NULL ? -1 : code__undo(w, v, true);
 }
 
 bool ui_code_can_undo(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_can_undo");
+    code_view *v = code__view_of(w, "ui_code_can_undo");
     return v != NULL && code_buf_can_undo(v->buf);
 }
 
 bool ui_code_can_redo(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_can_redo");
+    code_view *v = code__view_of(w, "ui_code_can_redo");
     return v != NULL && code_buf_can_redo(v->buf);
 }
 
@@ -1038,7 +1038,7 @@ bool ui_code_can_redo(ui_widget *w)
 
 int ui_code_set_language(ui_widget *w, const char *name)
 {
-    code_view *v = code_of(w, "ui_code_set_language");
+    code_view *v = code__view_of(w, "ui_code_set_language");
     if (v == NULL)
         return -1;
     const code_lang *lang = NULL;
@@ -1055,14 +1055,14 @@ int ui_code_set_language(ui_widget *w, const char *name)
 
 const char *ui_code_language(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_language");
+    code_view *v = code__view_of(w, "ui_code_language");
     const code_lang *l = v == NULL ? NULL : code_syn_lang(v->syn);
     return l == NULL ? NULL : l->name;
 }
 
 int ui_code_set_class_color(ui_widget *w, ui_code_class cls, int color)
 {
-    code_view *v = code_of(w, "ui_code_set_class_color");
+    code_view *v = code__view_of(w, "ui_code_set_class_color");
     if (v == NULL)
         return -1;
     if ((int)cls < 0 || cls >= UI_CODE_CLASS_COUNT || color < 0 || color > 15)
@@ -1074,7 +1074,7 @@ int ui_code_set_class_color(ui_widget *w, ui_code_class cls, int color)
 
 int ui_code_set_class_style(ui_widget *w, ui_code_class cls, bool bold)
 {
-    code_view *v = code_of(w, "ui_code_set_class_style");
+    code_view *v = code__view_of(w, "ui_code_set_class_style");
     if (v == NULL)
         return -1;
     if ((int)cls < 0 || cls >= UI_CODE_CLASS_COUNT)
@@ -1089,7 +1089,7 @@ int ui_code_set_class_style(ui_widget *w, ui_code_class cls, bool bold)
 
 int ui_code_toggle_comment(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_toggle_comment");
+    code_view *v = code__view_of(w, "ui_code_toggle_comment");
     if (v == NULL)
         return -1;
     return code__toggle_comment(w, v) < 0 ? -1 : 0;
@@ -1144,7 +1144,7 @@ static int set_needle(code_view *v, const char *fn, const char *needle, unsigned
 
 int ui_code_find(ui_widget *w, const char *needle, unsigned flags)
 {
-    code_view *v = code_of(w, "ui_code_find");
+    code_view *v = code__view_of(w, "ui_code_find");
     if (v == NULL || set_needle(v, "ui_code_find", needle, flags) != 0)
         return -1;
     return code__find(w, v, false, flags & UI_CODE_BACKWARD);
@@ -1152,13 +1152,13 @@ int ui_code_find(ui_widget *w, const char *needle, unsigned flags)
 
 int ui_code_find_again(ui_widget *w, bool backward)
 {
-    code_view *v = code_of(w, "ui_code_find_again");
+    code_view *v = code__view_of(w, "ui_code_find_again");
     return v == NULL ? -1 : code__find(w, v, true, backward);
 }
 
 int ui_code_replace(ui_widget *w, const char *repl)
 {
-    code_view *v = code_of(w, "ui_code_replace");
+    code_view *v = code__view_of(w, "ui_code_replace");
     if (v == NULL)
         return -1;
     if (repl == NULL || !ui__utf8_valid(repl))
@@ -1179,7 +1179,7 @@ int ui_code_replace(ui_widget *w, const char *repl)
 
 int ui_code_replace_all(ui_widget *w, const char *needle, const char *repl, unsigned flags)
 {
-    code_view *v = code_of(w, "ui_code_replace_all");
+    code_view *v = code__view_of(w, "ui_code_replace_all");
     if (v == NULL || set_needle(v, "ui_code_replace_all", needle, flags) != 0)
         return -1;
     if (repl == NULL || !ui__utf8_valid(repl))
@@ -1196,19 +1196,19 @@ int ui_code_replace_all(ui_widget *w, const char *needle, const char *repl, unsi
 
 int ui_code_set_vi(ui_widget *w, bool on)
 {
-    code_view *v = code_of(w, "ui_code_set_vi");
+    code_view *v = code__view_of(w, "ui_code_set_vi");
     return v == NULL ? -1 : code__vi_set(w, v, on);
 }
 
 bool ui_code_vi(ui_widget *w)
 {
-    code_view *v = code_of(w, "ui_code_vi");
+    code_view *v = code__view_of(w, "ui_code_vi");
     return v != NULL && v->vh != NULL;
 }
 
 int ui_code_vi_status(ui_widget *w, ui_code_vi_info *s)
 {
-    code_view *v = code_of(w, "ui_code_vi_status");
+    code_view *v = code__view_of(w, "ui_code_vi_status");
     if (v == NULL)
         return -1;
     if (s == NULL) {

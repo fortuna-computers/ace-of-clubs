@@ -4,26 +4,13 @@
 // boundary; a selection is [a, b). The blocks' texts abut in doc.text, so the
 // functions that cross blocks work from doc.blocks and the runs.
 #include "md_internal.h"
+#include "../ui_utf8.h"
 
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-static int cp_len(const char *t, size_t left)
-{
-    unsigned char b = (unsigned char)t[0];
-    int n = b < 0x80 ? 1 : (b & 0xE0) == 0xC0 ? 2 : (b & 0xF0) == 0xE0 ? 3 : (b & 0xF8) == 0xF0 ? 4 : 1;
-    return (size_t)n > left ? (int)left : n;
-}
-
-static int cp_count(const char *t, size_t len)
-{
-    int n = 0;
-    for (size_t i = 0; i < len; i += (size_t)cp_len(t + i, len - i)) n++;
-    return n;
-}
 
 // ---- text ranges: one per non-empty block, one per non-empty table cell ----
 
@@ -62,7 +49,7 @@ uint32_t ui__md_pos_at(const ui_md_layout *l, const ui_md_doc *d, int x, int y)
         const ui_md_frag *f = &l->frags[k];
         if (f->gen) continue;
         const char *t = d->text + f->off;
-        int fend = f->x + cp_count(t, f->len) * l->cw;
+        int fend = f->x + (int)ui__utf8_count_n(t, f->len) * l->cw;
         if (x < f->x) {
             if (!have || x - prev_x > f->x - x) return f->off;
             return prev_off;
@@ -70,7 +57,7 @@ uint32_t ui__md_pos_at(const ui_md_layout *l, const ui_md_doc *d, int x, int y)
         if (x < fend) {
             int cells = (x - f->x + l->cw / 2) / l->cw;
             uint32_t b = 0;
-            for (int c = 0; c < cells && b < f->len; c++) b += (uint32_t)cp_len(t + b, f->len - b);
+            for (int c = 0; c < cells && b < f->len; c++) b += (uint32_t)(int)ui__utf8_step(t + b, f->len - b);
             return f->off + b;
         }
         have = true;

@@ -3,6 +3,7 @@
 // Pure: no drawing. The font is a monospace grid: every code point is one
 // cell of cw x ch, whatever its style.
 #include "md_internal.h"
+#include "../ui_utf8.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -78,22 +79,6 @@ static int gen_add(st *s, const char *t, uint32_t *off)
     memcpy(l->gen + l->gen_len, t, n + 1);
     l->gen_len += n;
     return 0;
-}
-
-// ---- UTF-8 ----
-
-static int cp_len(const char *t, size_t left)
-{
-    unsigned char b = (unsigned char)t[0];
-    int n = b < 0x80 ? 1 : (b & 0xE0) == 0xC0 ? 2 : (b & 0xF0) == 0xE0 ? 3 : (b & 0xF8) == 0xF0 ? 4 : 1;
-    return (size_t)n > left ? (int)left : n;
-}
-
-static int cp_count(const char *t, size_t len)
-{
-    int n = 0;
-    for (size_t i = 0; i < len; i += (size_t)cp_len(t + i, len - i)) n++;
-    return n;
 }
 
 static const char *frag_text(const st *s, const ui_md_frag *f)
@@ -196,7 +181,7 @@ static int build_text(st *s, int first, int count, unsigned extra)
         const char *t = (pp->gen ? s->l->gen : d->text) + pp->off;
         if (pp->brk && (e = add_cell(s, (cell){ 0, p, 0, C_BRK }))) return e;
         for (uint32_t k = 0; k < pp->len;) {
-            int n = cp_len(t + k, pp->len - k);
+            int n = (int)ui__utf8_step(t + k, pp->len - k);
             if ((e = add_cell(s, (cell){ pp->off + k, p, (uint8_t)n, t[k] == ' ' ? C_SPACE : C_CHAR }))) return e;
             k += (uint32_t)n;
         }
@@ -238,13 +223,13 @@ static int finish_line(st *s, int f0, int left, int right, int cells, int align,
         ui_md_frag *f = &l->frags[k];
         f->x += dx;
         if (f->x >= s->clipx) { l->nfrags = k; break; }
-        int n = cp_count(frag_text(s, f), f->len);
+        int n = (int)ui__utf8_count_n(frag_text(s, f), f->len);
         if (f->x + n * cw > s->clipx) {
             int keep = (s->clipx - f->x) / cw;
             if (keep <= 0) { l->nfrags = k; break; }
             const char *t = frag_text(s, f);
             uint32_t b = 0;
-            for (int c = 0; c < keep; c++) b += (uint32_t)cp_len(t + b, f->len - b);
+            for (int c = 0; c < keep; c++) b += (uint32_t)(int)ui__utf8_step(t + b, f->len - b);
             f->len = b;
             l->nfrags = k + 1;
             break;
@@ -252,7 +237,7 @@ static int finish_line(st *s, int f0, int left, int right, int cells, int align,
     }
     for (int k = f0; k < l->nfrags; k++) {
         ui_md_frag f = l->frags[k];
-        int w = cp_count(frag_text(s, &f), f.len) * cw;
+        int w = (int)ui__utf8_count_n(frag_text(s, &f), f.len) * cw;
         if (code_bg && (f.style & UI_MD_CODE) && (e = add_deco(s, UI_MD_D_BOX, f.x - 1, f.y, w + 2, s->ch))) return e;
         if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, f.link))) return e;
     }
@@ -327,7 +312,7 @@ static int code_block(st *s, const ui_md_block *b, int left, int right, int top,
                 continue;
             }
             if (col >= cols) { y += s->ch; lines++; col = 0; }
-            int n = cp_len(t + i, run->len - i);
+            int n = (int)ui__utf8_step(t + i, run->len - i);
             if ((e = add_frag(s, false, run->off + i, (uint32_t)n, run->style | UI_MD_CODE, -1, x0 + col * cw, y, 1)))
                 return e;
             col++;
@@ -443,7 +428,7 @@ static int marker(st *s, const ui_md_block *b, int x, int y, int maxdigits)
         strcpy(buf, s->has_glyph && s->has_glyph(cps[k], s->ctx) ? fancy[k] : plain[k]);
     }
     if ((e = gen_add(s, buf, &off))) return e;
-    e = add_frag(s, true, off, (uint32_t)strlen(buf), 0, -1, x, y, cp_count(buf, strlen(buf)));
+    e = add_frag(s, true, off, (uint32_t)strlen(buf), 0, -1, x, y, (int)ui__utf8_count_n(buf, strlen(buf)));
     s->merge = -1;
     return e;
 }

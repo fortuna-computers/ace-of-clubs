@@ -39,6 +39,25 @@ static void type(code_buf *b, ui_code_pos *at, const char *s)
     }
 }
 
+static void test_range(void)
+{
+    code_buf *b = mk("one\ntwo\nthree");
+    size_t len = 99;
+    char *t = code_buf_range(b, P(1, 1), P(1, 1), &len);   // empty
+    assert(t != NULL && len == 0 && t[0] == '\0');
+    free(t);
+    t = code_buf_range(b, P(0, 1), P(0, 3), &len);          // inside a line
+    assert(strcmp(t, "ne") == 0 && len == 2);
+    free(t);
+    t = code_buf_range(b, P(0, 2), P(2, 2), &len);          // across lines
+    assert(strcmp(t, "e\ntwo\nth") == 0 && len == 8);
+    free(t);
+    t = code_buf_range(b, P(0, 0), P(2, 5), NULL);          // to the end, len not wanted
+    assert(strcmp(t, "one\ntwo\nthree") == 0);
+    free(t);
+    code_buf_free(b);
+}
+
 static void test_roundtrip(void)
 {
     const char *t[] = {"", "a", "a\n", "a\nb\n", "\n\n"};
@@ -387,6 +406,7 @@ static void test_hook(void)
 
 int main(void)
 {
+    test_range();
     test_roundtrip();
     test_sanitize();
     test_clamp_moves();

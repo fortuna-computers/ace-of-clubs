@@ -56,6 +56,9 @@ typedef struct {
 } code_view;
 
 // ---- ui_code.c, for code_view.c ----
+// The code editor's state of w (a live code editor), or NULL with errno set and the failure
+// logged for the API function fn.
+code_view *code__view_of(ui_widget *w, const char *fn);
 int code__proc(ui_widget *w, int msg, void *arg);
 int code__cell_w(ui_widget *w);
 int code__text_x(ui_widget *w, const code_view *v);   // where cell `left` starts

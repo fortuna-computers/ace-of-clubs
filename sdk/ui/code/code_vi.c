@@ -134,32 +134,10 @@ static bool edit(code_vi *v, ui_code_pos a, ui_code_pos b, const char *s, ui_cod
     return true;
 }
 
-// The text of [a, b) (a <= b), malloc'd.
-static char *range_text(const code_vi *v, ui_code_pos a, ui_code_pos b)
-{
-    size_t total = 1;
-    for (int l = a.line; l <= b.line; l++)
-        total += (size_t)len_of(v, l) + 1;
-    char *out = malloc(total), *o = out;
-    if (out == NULL)
-        return NULL;
-    for (int l = a.line; l <= b.line; l++) {
-        size_t len;
-        const char *s = code_buf_line(v->buf, l, &len);
-        size_t from = l == a.line ? (size_t)a.col : 0, to = l == b.line ? (size_t)b.col : len;
-        memcpy(o, s + from, to - from);
-        o += to - from;
-        if (l < b.line)
-            *o++ = '\n';
-    }
-    *o = '\0';
-    return out;
-}
-
 // Lines first..last, each followed by '\n', malloc'd.
 static char *lines_text(const code_vi *v, int first, int last)
 {
-    char *t = range_text(v, P(first, 0), P(last, len_of(v, last)));
+    char *t = code_buf_range(v->buf, P(first, 0), P(last, len_of(v, last)), NULL);
     if (t == NULL)
         return NULL;
     size_t n = strlen(t);
@@ -313,11 +291,11 @@ static void do_op(code_vi *v, char op, range r, int times)
     int first = r.a.line, last = r.b.line;
     switch (op) {
     case 'y':
-        set_reg(v, r.linewise ? lines_text(v, first, last) : range_text(v, r.a, r.b), r.linewise);
+        set_reg(v, r.linewise ? lines_text(v, first, last) : code_buf_range(v->buf, r.a, r.b, NULL), r.linewise);
         v->cursor = r.start;
         break;
     case 'd':
-        set_reg(v, r.linewise ? lines_text(v, first, last) : range_text(v, r.a, r.b), r.linewise);
+        set_reg(v, r.linewise ? lines_text(v, first, last) : code_buf_range(v->buf, r.a, r.b, NULL), r.linewise);
         if (r.linewise) {
             delete_lines(v, first, last);
             int l = first < lines(v) ? first : lines(v) - 1;
@@ -335,7 +313,7 @@ static void do_op(code_vi *v, char op, range r, int times)
             edit(v, P(first, 0), P(last, len_of(v, last)), ind, NULL);
             v->cursor = P(first, k);
         } else {
-            set_reg(v, range_text(v, r.a, r.b), false);
+            set_reg(v, code_buf_range(v->buf, r.a, r.b, NULL), false);
             edit(v, r.a, r.b, "", NULL);
             v->cursor = r.a;
         }

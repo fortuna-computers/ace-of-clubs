@@ -70,32 +70,6 @@ static void erase(ui_widget *w, code_view *v, ui_code_pos a, ui_code_pos b, int 
 
 // ---- Selected text and the clipboard -------------------------------------------------
 
-// The text of [a, b), malloc'd; NULL: out of memory.
-static char *range_text(const code_view *v, ui_code_pos a, ui_code_pos b, size_t *out_len)
-{
-    size_t total = 0;
-    for (int l = a.line; l <= b.line; l++) {
-        size_t len;
-        code_buf_line(v->buf, l, &len);
-        total += len + 1;
-    }
-    char *t = malloc(total + 1), *d = t;
-    if (t == NULL)
-        return NULL;
-    for (int l = a.line; l <= b.line; l++) {
-        size_t len;
-        const char *s = code_buf_line(v->buf, l, &len);
-        size_t from = l == a.line ? (size_t)a.col : 0, to = l == b.line ? (size_t)b.col : len;
-        memcpy(d, s + from, to - from);
-        d += to - from;
-        if (l < b.line)
-            *d++ = '\n';
-    }
-    *d = '\0';
-    *out_len = (size_t)(d - t);
-    return t;
-}
-
 int code__edit_cmd(ui_widget *w, code_view *v, ui_edit_cmd cmd)
 {
     ui_code_pos a, b;
@@ -106,7 +80,7 @@ int code__edit_cmd(ui_widget *w, code_view *v, ui_edit_cmd cmd)
         if (!sel || (cmd == UI_EDIT_CUT && v->readonly))
             return 0;
         size_t len;
-        char *t = range_text(v, a, b, &len);
+        char *t = code_buf_range(v->buf, a, b, &len);
         if (t == NULL) {
             code__out_of_memory();
             return -1;

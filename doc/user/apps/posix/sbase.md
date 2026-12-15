@@ -23,7 +23,7 @@ or directory`).
 | `find` | find files | `-exec` starts programs without `fork` |
 | `grep` | search for patterns (extended regular expressions with `-E`) | |
 | `head`, `tail` | the first or last lines; `tail -f` follows a file | |
-| `ls` | list a directory; `-l`, `-R` and so on | colors directories (bold blue), links (cyan) and executable files (bold green) when writing to a terminal and `NO_COLOR` is not set; no `.` or `..` entries; owners shown as numbers |
+| `ls` | list a directory; `-l`, `-R` and so on | colors directories (blue), links (cyan) and executable files (green), none of them bold, when writing to a terminal and `NO_COLOR` is not set; no `.` or `..` entries; owners shown as numbers |
 | `mkdir`, `rmdir` | make and remove directories | |
 | `mv` | move or rename | on one volume; across volumes it copies and removes |
 | `od` | dump files in octal and other formats | |

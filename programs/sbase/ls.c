@@ -155,11 +155,11 @@ printcolored(const char *name, mode_t mode)
 
 	if (usecolor()) {
 		if (S_ISDIR(mode))
-			start = "\033[1;34m";
+			start = "\033[34m";
 		else if (S_ISLNK(mode))
 			start = "\033[36m";
 		else if (S_ISREG(mode) && (mode & 0111))
-			start = "\033[1;32m";
+			start = "\033[32m";
 	}
 	fputs(start, stdout);
 	printname(name);

@@ -742,16 +742,6 @@ void wm_menu_open_popup(wm_menu_state *s, int x, int y)
     s->y = (int16_t)y;
 }
 
-bool wm_menu_open_keys(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx)
-{
-    wm_menu_titles t;
-    wm_menu_bar_layout(m, mx, &t);
-    if (m == NULL || t.n == 0)
-        return false;
-    key_title(s, m, t.item[0]);
-    return true;
-}
-
 wm_menu_out wm_menu_key(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx,
                         uint8_t hid)
 {

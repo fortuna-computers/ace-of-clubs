@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "fortuna_client.h"
+#include "wm_alloc.h"
 #include "wm_proto.h"
 
 #define WM_DESKS 4   // the fixed number of desktops; 0-3 in the code, 1-4 on screen
@@ -31,6 +32,7 @@ bool wm_desk_reserved(uint8_t mods, uint32_t key);
 // focused window's own desktop disabled. With no windows: "No windows".
 // out holds at least WM_DESK_MENU_MAX(n) items; returns how many it wrote.
 #define WM_DESK_MOVE_ID 0xFF01   // above every window id
+_Static_assert(WM_DESK_MOVE_ID > WM_ID_MAX, "desktop menu ids collide with window ids");
 #define WM_DESK_MENU_MAX(n) ((n) + 2 * WM_DESKS + 6)
 
 int wm_desk_menu_items(const uint8_t *desk, const uint16_t *id, const char *const *label,

@@ -170,9 +170,6 @@ wm_menu_out wm_menu_pointer(wm_menu_state *s, const wm_menu *m, const wm_menu_me
 // don't leave the list), Esc in a submenu goes back to the top level.
 void wm_menu_open_popup(wm_menu_state *s, int x, int y);
 
-// F10: open the first title, its first item highlighted. false: no menus.
-bool wm_menu_open_keys(wm_menu_state *s, const wm_menu *m, const wm_menu_metrics *mx);
-
 // Open title from the keyboard (F10 on a given title): its first item
 // highlighted.
 void wm_menu_open_title_keys(wm_menu_state *s, const wm_menu *m, int title);

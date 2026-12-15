@@ -6,8 +6,8 @@
 uint16_t wm_ids_next(wm_ids *ids, wm_id_used_fn used, void *ctx)
 {
     uint16_t id = ids->last;
-    for (int tries = 0; tries < 65535; tries++) {
-        id = id == 65535 ? 1 : (uint16_t)(id + 1);
+    for (int tries = 0; tries < WM_ID_MAX; tries++) {
+        id = id >= WM_ID_MAX ? 1 : (uint16_t)(id + 1);
         if (!used(ctx, id)) {
             ids->last = id;
             return id;

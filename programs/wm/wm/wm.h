@@ -104,6 +104,9 @@ struct client {
     } clip_out;
     uint32_t dropped;
     uint32_t serial;             // tells a reused table entry apart
+    // Set when a send finds it gone or hung: nothing more goes to it, and
+    // clis_service disconnects it (the senders' callers keep its windows).
+    const char *doomed;
 };
 
 typedef struct {
@@ -182,7 +185,8 @@ extern client_t wm_clients[WM_CLIENTS_MAX];
 extern wm_slots wm_images, wm_fonts;
 
 void cli_hello(const wm_msg *m);
-// Handle one message waiting on c's .out. false: c is gone (cleaned up).
+// Handle one message waiting on c's .out. false: c is gone (cleaned up), or
+// doomed (clis_service cleans it up).
 bool cli_receive(client_t *c);
 // Send an event or reply to c, never blocking (backlog, hung timer).
 void cli_send(client_t *c, const wm_msg *m);
@@ -190,7 +194,8 @@ void cli_send(client_t *c, const wm_msg *m);
 void cli_motion(client_t *c, const FcEvent *ev);
 // Card event for c (keyboard, mouse, Expose).
 void cli_card_event(client_t *c, const FcEvent *ev);
-// Flush backlogs and held motions where there's room; disconnect hung clients.
+// Flush backlogs and held motions where there's room; disconnect hung and
+// doomed clients (the main loop is the one place a send's failure ends a client).
 void clis_service(void);
 // ms until the nearest hung deadline or motion recheck; -1: none.
 int clis_timeout(void);
@@ -326,7 +331,6 @@ bool win_origin(void *ctx, uint16_t window, FcPart part, int *x, int *y);
 void bar_setup(void);
 // One of the bar's windows (the bar, an open menu).
 bool bar_owns(uint16_t id);
-bool bar_is_open(void);
 void bar_close(void);
 void bar_mouse(const FcEvent *ev);
 // A mouse event outside the bar and menus: true for a press that closed
@@ -402,7 +406,6 @@ bool volview_changed(void);
 // the one open closes first (DONE, not picked), the bar's menus too.
 void pmenu_open(win_t *w, wm_menu *m, int x, int y);
 bool pmenu_owns(uint16_t id);
-bool pmenu_is_open(void);
 // Closed without a pick (DONE picked 0): Esc, Alt+Tab, the bar opening, the
 // theme changing.
 void pmenu_close(void);

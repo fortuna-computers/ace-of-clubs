@@ -668,9 +668,8 @@ static void test_keys(void)
     n.m = demo_menu();
     n.s = WM_MENU_CLOSED;
     nav_layout(&n);
-    assert(!wm_menu_open_keys(&n.s, NULL, &mx));
-
-    assert(wm_menu_open_keys(&n.s, n.m, &mx) && n.s.title == 0 && n.s.item == 1);
+    wm_menu_open_title_keys(&n.s, n.m, 0);
+    assert(n.s.title == 0 && n.s.item == 1);
     key(&n, WM_HID_DOWN);
     assert(n.s.item == 2);
     key(&n, WM_HID_UP);
@@ -713,13 +712,13 @@ static void test_keys(void)
     assert(o.pick == 4 && o.closed && n.s.title == -1);
 
     // Enter on an item picks it; Esc and F10 close.
-    wm_menu_open_keys(&n.s, n.m, &mx);
+    wm_menu_open_title_keys(&n.s, n.m, 0);
     o = key(&n, WM_HID_KP_ENTER);
     assert(o.pick == 1);
-    wm_menu_open_keys(&n.s, n.m, &mx);
+    wm_menu_open_title_keys(&n.s, n.m, 0);
     o = key(&n, WM_HID_ESC);
     assert(o.closed && o.pick == -1 && n.s.title == -1);
-    wm_menu_open_keys(&n.s, n.m, &mx);
+    wm_menu_open_title_keys(&n.s, n.m, 0);
     o = key(&n, WM_HID_F10);
     assert(o.closed && n.s.title == -1);
     o = key(&n, WM_HID_DOWN);   // closed: nothing

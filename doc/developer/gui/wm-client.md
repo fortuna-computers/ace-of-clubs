@@ -39,7 +39,7 @@ int wm_sync(void);
 
 typedef struct {
     uint16_t width, height;
-    uint8_t max_windows;   // the card's, less 4 for the WM's own
+    uint8_t max_windows;   // all programs' windows together: the card's, less the root and 4 for the WM's own
 } wm_info;
 ```
 
@@ -158,8 +158,9 @@ owner without `modal`, a popup or an unknown owner; `modal` with `popup`;
 `ENOSPC` (the card's window table is full) or `EPERM` (another program's
 owner). The others return 0, or -1 and `errno`. A refusal of a request with no
 reply, such as `wm_window_state`, comes as `WM_EV_ERROR` (`EINVAL`: a popup, an
-unknown state, or maximize for a fixed window; `EPERM`: another program's
-window).
+unknown state, or maximize for a fixed window; `EINVAL` from
+`wm_window_configure`: a zero size, or one whose frame would pass 65535;
+`EPERM`: another program's window).
 
 ## Drawing
 

@@ -200,14 +200,9 @@ void wm_sync_request(client_t *c, uint16_t req)
     wm_cmd_flush(&cmd);
 }
 
-static void echoed(uint8_t tag)
+// The oldest SYNC answered and dropped from the queue.
+static void sync_answer_head(void)
 {
-    if (sync_count == 0)
-        return;   // not ours (the kernel's own echo when the card was opened)
-    if (syncs[sync_head].tag != tag) {
-        wm_log("echo %u, but SYNC %u waits", tag, syncs[sync_head].tag);
-        return;
-    }
     client_t *c = cli_by_serial(syncs[sync_head].serial);
     wm_msg m = { .type = WM_REPLY, .req = syncs[sync_head].req };
     sync_head = (sync_head + 1) % SYNCS_MAX;
@@ -215,16 +210,30 @@ static void echoed(uint8_t tag)
     cli_send(c, &m);
 }
 
-// The card is lent: the echoes the SYNCs wait for won't come; answer them.
+// An echo came back: its SYNC is answered, and so is every older one whose
+// echo got lost (the card has handled what came before this echo too).
+static void echoed(uint8_t tag)
+{
+    int at = 0;
+    while (at < sync_count && syncs[(sync_head + at) % SYNCS_MAX].tag != tag)
+        at++;
+    if (at == sync_count) {   // not ours (the kernel's own echo when the card was opened)
+        if (sync_count > 0)
+            wm_log("echo %u, but SYNC %u waits", tag, syncs[sync_head].tag);
+        return;
+    }
+    if (at > 0)
+        wm_log("echo %u: %d older SYNCs lost their echo, answered", tag, at);
+    for (int i = 0; i <= at; i++)
+        sync_answer_head();
+}
+
+// The card is lent or left GUI mode: the echoes the SYNCs wait for won't
+// come; answer them.
 static void syncs_answer_all(void)
 {
-    while (sync_count > 0) {
-        client_t *c = cli_by_serial(syncs[sync_head].serial);
-        wm_msg m = { .type = WM_REPLY, .req = syncs[sync_head].req };
-        sync_head = (sync_head + 1) % SYNCS_MAX;
-        sync_count--;
-        cli_send(c, &m);
-    }
+    while (sync_count > 0)
+        sync_answer_head();
 }
 
 static void screen_from_info(void)
@@ -291,6 +300,7 @@ void wm_window_gone(uint16_t id)
 static void recover(const char *why)
 {
     wm_log("%s: recreating %d windows", why, win_count(NULL));
+    syncs_answer_all();   // their echoes went with the card's state
     grab = (wm_grab){ 0 };
     grab_motion = false;
     swallowed = 0;

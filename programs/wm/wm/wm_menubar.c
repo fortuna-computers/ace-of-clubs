@@ -86,11 +86,6 @@ static void rebuild(void)
     menu_win = w != NULL ? w->id : 0;
 }
 
-static const wm_menu *shown_menu(void)
-{
-    return menu;
-}
-
 // ---- Windows ---------------------------------------------------------------
 
 uint16_t bar_create_popup(wm_rect r, uint8_t background)
@@ -123,11 +118,6 @@ bool bar_owns(uint16_t id)
     return id != 0 && (id == bar_id || id == drop_id || id == sub_id);
 }
 
-bool bar_is_open(void)
-{
-    return st.title >= 0;
-}
-
 // ---- Drawing ----------------------------------------------------------------
 
 static void text(wm_cmd *c, int x, int y, uint8_t color, const char *s)
@@ -142,7 +132,7 @@ static void draw_bar(void)
         return;
     const wm_theme *t = &wm_theme_now;
     wm_menu_metrics mx = bar_metrics();
-    const wm_menu *m = shown_menu();
+    const wm_menu *m = menu;
     wm_menu_bar_layout(m, &mx, &titles);
     int w = mx.screen_w, h = mx.bar_h;
     static wm_cmd c;   // off the stack (8 KB, shared with the kernel's calls)
@@ -239,7 +229,7 @@ static void draw_drop(void)
         volview_draw(drop_id);
         return;
     }
-    bar_draw_list(drop_id, shown_menu(), &drop, st.item, st.sub);
+    bar_draw_list(drop_id, menu, &drop, st.item, st.sub);
 }
 
 // After the volume view took an input: draw it again, and the bar's icon at
@@ -254,7 +244,7 @@ static void volume_follow(bool redraw)
 
 static void draw_sub(void)
 {
-    bar_draw_list(sub_id, shown_menu(), &sub, st.sub_item, -1);
+    bar_draw_list(sub_id, menu, &sub, st.sub_item, -1);
 }
 
 void bar_exposed(uint16_t id)
@@ -283,7 +273,7 @@ static void apply(const wm_menu_state *old)
         parts_refresh(PART_WIFI);
         rebuild();
     }
-    const wm_menu *m = shown_menu();
+    const wm_menu *m = menu;
     wm_menu_metrics mx = bar_metrics();
     if (st.title != old->title) {
         bar_destroy_popup(&sub_id);

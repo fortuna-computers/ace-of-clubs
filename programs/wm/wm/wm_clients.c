@@ -39,23 +39,32 @@ static int in_fill(client_t *c)
 
 // ---- Sending ----------------------------------------------------------
 
+// c can't be sent to any more. Its cleanup waits for clis_service: the
+// sender's callers may still hold c's windows (a reply mid-WINDOW_CREATE,
+// a state change walking a dialog chain).
+static void doom(client_t *c, const char *why)
+{
+    if (c->doomed == NULL)
+        c->doomed = why;
+}
+
 // Queue packed bytes for c, in order: straight into .in while it has room
 // and nothing waits before them.
 static void send_bytes(client_t *c, const uint8_t *buf, size_t n)
 {
-    if (!c->used)
+    if (!c->used || c->doomed != NULL)
         return;
     if (c->bl_count == 0) {
         if (mq_send(c->in, (const char *)buf, n, 0) == 0)
             return;
         if (errno != EAGAIN) {
-            cli_disconnect(c, "its queue failed");
+            doom(c, "its queue failed");
             return;
         }
         c->full_since = wm_now_ms();
     }
     if (c->bl_count == WM_BACKLOG) {
-        cli_disconnect(c, "hung (its queue and backlog are full)");
+        doom(c, "hung (its queue and backlog are full)");
         return;
     }
     int at = (c->bl_head + c->bl_count) % WM_BACKLOG;
@@ -140,6 +149,8 @@ static void error(client_t *c, int err, uint8_t type, uint16_t id)
 // filled up first (the rest waits for the next round).
 static bool clip_pump(client_t *c)
 {
+    if (c->doomed != NULL)
+        return false;
     if (!c->clip_out.active || c->bl_count > 0)
         return c->bl_count == 0;
     clip_buf *b = c->clip_out.buf;
@@ -154,7 +165,7 @@ static bool clip_pump(client_t *c)
         int k = wm_pack(&m, buf, sizeof buf);
         if (mq_send(c->in, (const char *)buf, (size_t)k, 0) != 0) {
             if (errno != EAGAIN) {
-                cli_disconnect(c, "its queue failed");
+                doom(c, "its queue failed");
                 return false;
             }
             if (c->full_since == 0)
@@ -330,6 +341,10 @@ void clis_service(void)
         client_t *c = &wm_clients[i];
         if (!c->used)
             continue;
+        if (c->doomed != NULL) {
+            cli_disconnect(c, c->doomed);
+            continue;
+        }
         while (c->bl_count > 0) {
             int at = c->bl_head;
             if (mq_send(c->in, (const char *)c->backlog[at], c->backlog_len[at], 0) != 0)
@@ -338,8 +353,10 @@ void clis_service(void)
             c->bl_count--;
         }
         bool clip_flowing = clip_pump(c);
-        if (!c->used)
+        if (c->doomed != NULL) {
+            cli_disconnect(c, c->doomed);
             continue;
+        }
         if (c->bl_count == 0 && clip_flowing)
             c->full_since = 0;
         if (c->full_since != 0 && now - c->full_since > WM_HUNG_MS) {
@@ -403,8 +420,9 @@ void cli_hello(const wm_msg *m)
         return;
     }
 
-    // Max windows: the card's, less the bar, the two menus and the dialog the WM keeps room for.
-    int max = wm_screen_now.max_windows - WM_OWN_WINDOWS;
+    // Max windows, as win_create counts them: the card's, less the root and
+    // the bar, the two menus and the dialog the WM keeps room for.
+    int max = wm_screen_now.max_windows - 1 - WM_OWN_WINDOWS;
     wm_msg w = { .type = WM_WELCOME,
                  .welcome = { WM_PROTO_VERSION, wm_screen_now.width, wm_screen_now.height,
                               (uint8_t)(max > 0 ? max : 0) } };
@@ -455,6 +473,8 @@ void cli_disconnect(client_t *c, const char *why)
         if (wm_slot_owner(&wm_fonts, s) == c->num) {
             wm_slot_free(&wm_fonts, s, c->num);
             WM_CMD(cmd, fc_delete_font, (uint16_t)s);
+            if (cmd.n > sizeof cmd.b - 8)
+                wm_cmd_flush(&cmd);
         }
     }
     wm_cmd_flush(&cmd);
@@ -723,7 +743,11 @@ static void handle(client_t *c, const wm_msg *m)
         break;
     case WM_WINDOW_CONFIGURE:
         if ((w = own_window(c, m)) != NULL) {
-            if (m->configure.w == 0 || m->configure.h == 0)
+            // The frame around it must fit the card's 16-bit size too.
+            const FcInsets *in = &w->insets;
+            if (m->configure.w == 0 || m->configure.h == 0
+                || (long)m->configure.w + in->left + in->right > 65535
+                || (long)m->configure.h + in->top + in->bottom > 65535)
                 error(c, EINVAL, m->type, m->id);
             else
                 win_configure(w, m->configure);
@@ -820,9 +844,9 @@ bool cli_receive(client_t *c)
     wm_msg m;
     if (wm_unpack(msg_buf, (size_t)n, &m) != 0) {
         error(c, EINVAL, msg_buf[0], 0);
-        return c->used;
+        return c->used && c->doomed == NULL;
     }
     wm_debug("<- %d %s id %u req %u", c->pid, wm_msg_name(m.type), m.id, m.req);
     handle(c, &m);
-    return c->used;
+    return c->used && c->doomed == NULL;
 }

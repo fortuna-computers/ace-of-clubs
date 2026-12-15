@@ -52,20 +52,16 @@ int wm_bar_h(void)
     return wm_theme_bar_h(&wm_theme_now);
 }
 
-static int title_h(void)
-{
-    return wm_theme_bar_h(&wm_theme_now);
-}
-
 static int shadow_w(void)
 {
     return wm_theme_shadow_w(&wm_theme_now);
 }
 
+// A title bar is as tall as the menu bar (wm_bar_h).
 FcInsets wm_frame_insets(void)
 {
     int s = shadow_w();
-    return (FcInsets){ .top = (uint16_t)(EDGE + title_h() + 1), .left = EDGE,
+    return (FcInsets){ .top = (uint16_t)(EDGE + wm_bar_h() + 1), .left = EDGE,
                        .bottom = (uint16_t)(EDGE + s), .right = (uint16_t)(EDGE + s) };
 }
 
@@ -95,7 +91,7 @@ static int box_count(int kind)
 // shadow (s) is no zone.
 static void define_zones(wm_cmd *c)
 {
-    int16_t s = (int16_t)shadow_w(), t = (int16_t)title_h();
+    int16_t s = (int16_t)shadow_w(), t = (int16_t)wm_bar_h();
     for (int kind = 0; kind < WM_FRAME_KINDS; kind++) {
         FcZone z[FC_ZONE_MAX];
         int n = 0, boxes = box_count(kind);
@@ -309,7 +305,7 @@ static void send_geometry(win_t *w)
 // Box i of the title bar (0: the rightmost) at x, its glyph in color.
 static void draw_box(wm_cmd *c, int box, int kind, int x, uint8_t color)
 {
-    int th = title_h(), k = th - 8;   // the box's outline: k x k
+    int th = wm_bar_h(), k = th - 8;   // the box's outline: k x k
     int x0 = x + 4, y0 = EDGE + 4, x1 = x0 + k - 1, y1 = y0 + k - 1;
     WM_CMD(*c, fc_rect, (int16_t)x0, (int16_t)y0, (uint16_t)k, (uint16_t)k, color, false);
     switch (box) {
@@ -344,7 +340,7 @@ void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused, 
     const wm_theme *t = &wm_theme_now;
     uint8_t bg = focused ? t->title_focused : t->title;
     uint8_t fg = focused ? t->title_focused_text : t->title_text;
-    int sh = shadow_w(), th = title_h();
+    int sh = shadow_w(), th = wm_bar_h();
     int fw = outer.w - sh, fh = outer.h - sh;   // the frame without its shadow
     if (fw < 2 * EDGE + 1 || fh < 2 * EDGE + 1)
         return;
@@ -883,7 +879,7 @@ bool win_title_double_click(uint16_t id, int x, int y)
     if (w == NULL || w->popup)
         return false;
     int kind = frame_kind(w);
-    if (!wm_on_title(w->outer.w, x, y, EDGE, title_h(), shadow_w(), box_count(kind)))
+    if (!wm_on_title(w->outer.w, x, y, EDGE, wm_bar_h(), shadow_w(), box_count(kind)))
         return false;
     if (win_blocked(w))   // its dialog comes first
         win_activate(w);

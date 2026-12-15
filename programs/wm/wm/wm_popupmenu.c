@@ -17,11 +17,6 @@ bool pmenu_owns(uint16_t id)
     return id != 0 && (id == drop_id || id == sub_id);
 }
 
-bool pmenu_is_open(void)
-{
-    return menu != NULL;
-}
-
 static void send_done(bool picked, uint16_t item)
 {
     win_t *w = win_find(menu_win);

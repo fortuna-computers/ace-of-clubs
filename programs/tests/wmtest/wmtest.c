@@ -1041,8 +1041,9 @@ static void test_old_version(void)
     CHECK(wm_sync() == 0 && file_has(LOG, line));
 }
 
-// WELCOME's max windows is the card's less the WM's own four; the WM refuses
-// a window past it.
+// WELCOME's max windows is the card's less the root and the WM's own four:
+// the windows already there and the ones made here add up to it, and the WM
+// refuses a window past it.
 static void test_window_budget(void)
 {
     const wm_info *s = wm_screen();
@@ -1057,7 +1058,7 @@ static void test_window_budget(void)
         made[n++] = id;
     }
     CHECK(errno == ENOSPC);
-    CHECK(s != NULL && n + others == s->max_windows - 1);   // the root is the card's too
+    CHECK(s != NULL && n + others == s->max_windows);
     for (int i = 0; i < n; i++)
         wm_window_destroy(made[i]);
     CHECK(wm_sync() == 0);

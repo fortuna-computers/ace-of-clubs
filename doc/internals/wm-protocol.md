@@ -95,7 +95,7 @@ or a keyboard code for keys like F1 and the arrows) and a label.
 
 | Type | Code | Fields | Meaning |
 |---|---|---|---|
-| `WELCOME` | 0x80 | version, width, height, max windows | the answer to `HELLO` |
+| `WELCOME` | 0x80 | version, width, height, max windows | the answer to `HELLO`; max windows counts all programs' windows together (the card's, less the root and the WM's own 4) |
 | `REPLY` | 0x81 | req, status, value | the answer to a request |
 | `ERROR` | 0x82 | errno, message type, id | a request without `req` failed |
 | `CARD_EVENT` | 0x90 | the card's raw event bytes | a keyboard or mouse event, in the card's own format, already translated to the window's coordinates |

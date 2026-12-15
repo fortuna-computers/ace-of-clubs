@@ -7,7 +7,10 @@
 
 // Window ids are handed out without immediate reuse (the card's advice:
 // events for an old window may still be on their way): a counter over
-// 1-65535 that wraps and skips ids in use.
+// 1-WM_ID_MAX that wraps and skips ids in use. Ids above WM_ID_MAX are
+// the WM's menu item ids (wm_desks.h), never windows.
+#define WM_ID_MAX 0xFEFF
+
 typedef struct {
     uint16_t last;
 } wm_ids;

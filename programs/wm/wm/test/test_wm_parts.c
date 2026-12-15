@@ -27,10 +27,10 @@ static void test_ids(void)
     assert(wm_ids_next(&ids, id_used, NULL) == 2);   // 1 is free again, but not reused at once
     used_ids[3] = used_ids[4] = true;
     assert(wm_ids_next(&ids, id_used, NULL) == 5);   // skips ids in use
-    ids.last = 65534;
-    assert(wm_ids_next(&ids, id_used, NULL) == 65535);
-    assert(wm_ids_next(&ids, id_used, NULL) == 1);   // wraps, never 0
-    for (int i = 1; i < 65536; i++)
+    ids.last = WM_ID_MAX - 1;
+    assert(wm_ids_next(&ids, id_used, NULL) == WM_ID_MAX);
+    assert(wm_ids_next(&ids, id_used, NULL) == 1);   // wraps, never 0 nor above WM_ID_MAX
+    for (int i = 1; i <= WM_ID_MAX; i++)
         used_ids[i] = true;
     assert(wm_ids_next(&ids, id_used, NULL) == 0);
     memset(used_ids, 0, sizeof used_ids);

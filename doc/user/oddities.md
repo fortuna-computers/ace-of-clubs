@@ -41,6 +41,7 @@ wrong, see [Troubleshooting](troubleshooting.md).
 
 ## The shell
 
+- `#!` scripts need the interpreter's full path (`#!/sys/sh/lua`): there is no `/usr/bin/env`, and a script cannot be another script's interpreter.
 - `sh` has no `&&`, `||`, `if`, `for` or globbing (`*`) yet.
 - `vi`'s arrow keys act as `k j l h`; `:!` and filters are not supported.
 

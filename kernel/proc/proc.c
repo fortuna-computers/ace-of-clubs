@@ -24,6 +24,7 @@
 #include "proc_fd.h"
 #include "proc_env.h"
 #include "proc_own.h"
+#include "proc_shebang.h"
 #include "proc_table.h"
 #include "proc_thread.h"
 
@@ -541,12 +542,9 @@ int proc_spawn(const char *name, proc_main_t entry, int argc, char *const argv[]
     return spawn(name, entry, NULL, STACK_SIZE, argc, argv, tty, stdio, pgid);
 }
 
-int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
-                    const int stdio[3], int pgid)
+// Only executable files run (FAT's System attribute, or a program on /sys).
+static int check_executable(const char *path)
 {
-    if (path == NULL || (stdio == NULL && tty == NULL))
-        return -EINVAL;
-    // Only executable files run (FAT's System attribute, or a program on /sys).
     struct stat st;
     int err = proc_stat_full(path, &st);
     if (err != 0) {
@@ -557,25 +555,93 @@ int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
         ESP_LOGW(TAG, "spawn %s: not executable (chmod +x)", path);
         return -EACCES;
     }
+    return 0;
+}
+
+// Read the file's first bytes (for a `#!` line). Returns the count or -errno.
+static int read_head(const char *path, char *buf, size_t size)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
+        return errno != 0 ? -errno : -EIO;
+    size_t n = fread(buf, 1, size, file);
+    fclose(file);
+    return (int)n;
+}
+
+int proc_spawn_file(const char *path, int argc, char *const argv[], tty_t *tty,
+                    const int stdio[3], int pgid)
+{
+    if (path == NULL || (stdio == NULL && tty == NULL))
+        return -EINVAL;
+    int err = check_executable(path);
+    if (err != 0)
+        return err;
+
+    // A `#!` script runs its interpreter, with the script's path as an argument.
+    // The interpreter's argv is copied by spawn(), so local buffers are enough.
+    char head[PROC_SHEBANG_HEAD], interp[PROC_SHEBANG_MAX], arg[PROC_SHEBANG_MAX];
+    int got = read_head(path, head, sizeof head);
+    int shebang = got >= 0 ? proc_shebang_parse(head, (size_t)got, interp, arg) : 0;
+    if (shebang < 0) {
+        ESP_LOGW(TAG, "spawn %s: bad #! line", path);
+        return shebang;
+    }
+    const char *load_path = path;
+    char *const *run_argv = argv;
+    int run_argc = argc;
+    char **script_argv = NULL;
+    if (shebang == 1) {
+        ESP_LOGD(TAG, "spawn %s: #! %s", path, interp);
+        err = check_executable(interp);
+        if (err != 0)
+            return err;
+        got = read_head(interp, head, 2);
+        if (got == 2 && head[0] == '#' && head[1] == '!') {
+            ESP_LOGW(TAG, "spawn %s: interpreter %s is a script itself", path, interp);
+            return -ENOEXEC;
+        }
+        int extra = arg[0] != '\0' ? 2 : 1;   // interp, [arg], then path and argv[1..]
+        script_argv = malloc(sizeof(char *) * (size_t)(argc + extra + 1));
+        if (script_argv == NULL)
+            return -ENOMEM;
+        int n = 0;
+        script_argv[n++] = interp;
+        if (arg[0] != '\0')
+            script_argv[n++] = arg;
+        script_argv[n++] = (char *)path;
+        for (int i = 1; i < argc; i++)
+            script_argv[n++] = argv[i];
+        script_argv[n] = NULL;
+        run_argv = script_argv;
+        run_argc = n;
+        load_path = interp;
+    }
+
     loader_image_t *image;
     proc_main_t entry;
-    err = loader_load(path, &image, &entry);
+    err = loader_load(load_path, &image, &entry);
     if (err != 0) {
-        ESP_LOGW(TAG, "spawn %s: %s", path, strerror(-err));
+        ESP_LOGW(TAG, "spawn %s: %s", load_path, strerror(-err));
+        free(script_argv);
         return err;
     }
     size_t stack_size = loader_stack_size(image);
     if (stack_size > PROC_STACK_MAX) {
         ESP_LOGW(TAG, "spawn %s: declares a %zu-byte stack; the most is %d",
-                 path, stack_size, PROC_STACK_MAX);
+                 load_path, stack_size, PROC_STACK_MAX);
         loader_free(image);
+        free(script_argv);
         return -ENOEXEC;
     }
     if (stack_size < STACK_SIZE)
         stack_size = STACK_SIZE;
+    // The process is named after the script, not its interpreter.
     const char *slash = strrchr(path, '/');
-    return spawn(slash != NULL ? slash + 1 : path, entry, image, stack_size, argc, argv,
-                 tty, stdio, pgid);
+    err = spawn(slash != NULL ? slash + 1 : path, entry, image, stack_size, run_argc,
+                run_argv, tty, stdio, pgid);
+    free(script_argv);
+    return err;
 }
 
 int proc_self(void)

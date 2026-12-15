@@ -62,4 +62,29 @@ $ chmod +x /sys/nosuch
 ~ chmod: .*nosuch: No such file or directory
 ? 1
 
+# --- #! scripts (16.7b)
+$ /sys/tests/shebang.lua a b
+~ script\s/sys/tests/shebang.lua
+~ arg\s1\sa
+~ arg\s2\sb
+$ printf '#!/sys/sh/lua\nprint(...)\n' > t/s.lua; chmod +x t/s.lua; t/s.lua x y
+~ x\sy
+$ t/s.lua; echo $?
+
+0
+$ chmod -x t/s.lua; t/s.lua
+~ sh: t/s.lua: Permission denied
+? 126
+$ printf '#!/sd/tmp/bt/t/nosuch\n' > t/n.lua; chmod +x t/n.lua; t/n.lua
+~ sh: .*no such file
+? 127
+$ printf '#!/sd/tmp/bt/t/s.lua\n' > t/i.lua; chmod +x t/i.lua t/s.lua; t/i.lua
+~ sh: .*not a program
+? 126
+$ printf '#!/sys/sh/lua -e print(42)\nprint("body")\n' > t/e.lua; chmod +x t/e.lua; t/e.lua
+42
+body
+$ lua -e 'os.execute("/sd/tmp/bt/t/s.lua x")'
+x
+
 $ rm -r t

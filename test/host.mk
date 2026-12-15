@@ -192,6 +192,10 @@ TESTS += test_proc_fd
 test_proc_fd_SRC   = proc/test/test_proc_fd.c proc/proc_fd.c
 test_proc_fd_FLAGS = -I . -I proc
 
+TESTS += test_proc_shebang
+test_proc_shebang_SRC   = proc/test/test_proc_shebang.c proc/proc_shebang.c
+test_proc_shebang_FLAGS = -I . -I proc
+
 TESTS += test_proc_env
 test_proc_env_SRC   = proc/test/test_proc_env.c proc/proc_env.c
 test_proc_env_FLAGS = -I . -I proc

@@ -17,6 +17,10 @@ vi /sd/home/hello.lua
 lua /sd/home/hello.lua
 ```
 
+To run it by name, start the file with `#!/sys/sh/lua` and make it executable:
+`chmod +x /sd/home/hello.lua`, then `/sd/home/hello.lua`. Write the interpreter's full
+path: there is no `/usr/bin/env`.
+
 The standard libraries work: `print`, `io`, `os.date`, `string.pack` and the
 rest. What the standard library lacks (directories, processes, pipes, raw
 terminal input) is in the `posix` module; the system's own calls are in `ace`.

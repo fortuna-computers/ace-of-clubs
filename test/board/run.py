@@ -658,20 +658,24 @@ def main():
         print(f"[exit {status}]")
         return 0
 
-    results = Results(args.verbose)
-    started = time.monotonic()
-    first = True
-    for path in files:
-        if first:
-            args_no_reset, args.no_reset = args.no_reset, True   # it just booted
-            run_file(board, path, args, results)
-            args.no_reset = args_no_reset
-            first = False
-        else:
-            run_file(board, path, args, results)
-    if changed:
-        board.run("config unset init.session")   # back to the default
-    board.close()
+    try:
+        results = Results(args.verbose)
+        started = time.monotonic()
+        first = True
+        for path in files:
+            if first:
+                args_no_reset, args.no_reset = args.no_reset, True   # it just booted
+                run_file(board, path, args, results)
+                args.no_reset = args_no_reset
+                first = False
+            else:
+                run_file(board, path, args, results)
+    finally:
+        # Also when a run is aborted or crashes: a left-over `sh` makes the next
+        # run think it was always set and never put it back (16.27).
+        if changed:
+            board.run("config unset init.session")   # back to the default
+        board.close()
 
     if board.retyped:
         board.warnings.append(f"{board.retyped} typed lines came back garbled and were typed again")

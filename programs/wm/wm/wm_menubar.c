@@ -20,7 +20,8 @@ static uint16_t bar_id, drop_id, sub_id;
 static wm_menu_state st = WM_MENU_CLOSED;
 static wm_menu *menu;                  // the bar's: the parts joined (NULL: no memory)
 static int first[PARTS + 1];           // where each part starts in it
-static bool cal_active;                // the open drop-down is the calendar (wm_calview.c), in drop_id
+// Which view of the WM's own owns the open drop-down (in drop_id), if any.
+static enum { VIEW_NONE, VIEW_CAL, VIEW_VOL } view;   // calendar (wm_calview.c), volume (wm_volview.c)
 static uint16_t menu_win;              // the window whose menus are in it (0: none)
 static bool wifi_stale;                // Wi-Fi changed while the menus were open
 static wm_menu_titles titles;          // the bar's
@@ -72,7 +73,7 @@ static void rebuild(void)
     win_t *w = win_focused();
     const wm_menu *parts[PARTS] = { parts_menu(PART_START), w != NULL ? w->menu : NULL,
                                     parts_menu(PART_WINDOWS), parts_menu(PART_WIFI),
-                                    parts_menu(PART_CLOCK) };
+                                    parts_menu(PART_VOLUME), parts_menu(PART_CLOCK) };
     int at[PARTS + 1];
     wm_menu *m = wm_menu_join(parts, PARTS, at);
     if (m == NULL) {
@@ -230,11 +231,25 @@ void bar_draw_list(uint16_t id, const wm_menu *m, const wm_menu_list *l, int ite
 
 static void draw_drop(void)
 {
-    if (cal_active) {
+    if (view == VIEW_CAL) {
         calview_draw(drop_id);
         return;
     }
+    if (view == VIEW_VOL) {
+        volview_draw(drop_id);
+        return;
+    }
     bar_draw_list(drop_id, shown_menu(), &drop, st.item, st.sub);
+}
+
+// After the volume view took an input: draw it again, and the bar's icon at
+// once when the volume or speaker changed.
+static void volume_follow(bool redraw)
+{
+    if (redraw)
+        volview_draw(drop_id);
+    if (volview_changed() && parts_volume_poll())
+        draw_bar();
 }
 
 static void draw_sub(void)
@@ -273,18 +288,21 @@ static void apply(const wm_menu_state *old)
     if (st.title != old->title) {
         bar_destroy_popup(&sub_id);
         bar_destroy_popup(&drop_id);
-        cal_active = st.title >= 0 && part_of(st.title) == PART_CLOCK
-                     && wm_clock_is_set(time(NULL));
+        view = VIEW_NONE;
+        if (st.title >= 0 && part_of(st.title) == PART_CLOCK && wm_clock_is_set(time(NULL)))
+            view = VIEW_CAL;
+        else if (st.title >= 0 && part_of(st.title) == PART_VOLUME)
+            view = VIEW_VOL;
         if (st.title >= 0 && m != NULL) {
             wm_menu_bar_layout(m, &mx, &titles);
             wm_menu_drop_layout(m, &titles, st.title, &mx, &drop);
-            if (cal_active) {   // the placeholder list's layout stands in for the rules; the rectangle is the calendar's
+            if (view != VIEW_NONE) {   // the placeholder list's layout stands in for the rules; the rectangle is the view's
                 int x = 0;
                 for (int i = 0; i < titles.n; i++) {
                     if (titles.item[i] == st.title)
                         x = titles.x[i];
                 }
-                drop.r = calview_open(x, &mx);
+                drop.r = view == VIEW_CAL ? calview_open(x, &mx) : volview_open(x, &mx);
             }
             drop_id = bar_create_popup(drop.r, wm_theme_now.menu);   // its Exposes draw it
         }
@@ -388,9 +406,21 @@ void bar_mouse(const FcEvent *ev)
     }
     if ((st.title < 0 && kind != WM_MENU_PRESS) || menu == NULL)
         return;
-    if (cal_active && ev->window == drop_id) {   // the calendar's: only its buttons act
+    if (view == VIEW_CAL && ev->window == drop_id) {   // the calendar's: only its buttons act
         if (kind == WM_MENU_PRESS && calview_click(x - drop.r.x, y - drop.r.y))
             calview_draw(drop_id);
+        return;
+    }
+    if (view == VIEW_VOL && ev->window == drop_id) {   // the volume's: slider and Speaker
+        int vx = x - drop.r.x, vy = y - drop.r.y;
+        bool redraw = false;
+        if (kind == WM_MENU_PRESS)
+            redraw = volview_press(vx, vy);
+        else if (kind == WM_MENU_MOTION)
+            redraw = volview_motion(vx, vy, ev->mouse_motion.buttons);
+        else
+            redraw = volview_release();
+        volume_follow(redraw);
         return;
     }
     wm_menu_metrics mx = bar_metrics();
@@ -422,10 +452,15 @@ bool bar_key(const FcEvent *ev)
             bar_close();
             return true;
         }
-        if (cal_active && hid != WM_HID_ESC && hid != WM_HID_F10) {
+        if (view == VIEW_CAL && hid != WM_HID_ESC && hid != WM_HID_F10) {
             // Left/Right/Home act on the calendar; every other key is swallowed.
             if (calview_key(hid))
                 calview_draw(drop_id);
+            return true;
+        }
+        if (view == VIEW_VOL && hid != WM_HID_ESC && hid != WM_HID_F10) {
+            // The slider's and Speaker's keys; every other key is swallowed.
+            volume_follow(volview_key(hid));
             return true;
         }
         wm_menu_state old = st;
@@ -464,7 +499,7 @@ bool bar_key(const FcEvent *ev)
 void bar_setup(void)
 {
     st = WM_MENU_CLOSED;
-    cal_active = false;
+    view = VIEW_NONE;
     bar_id = drop_id = sub_id = 0;   // the card has none (start, or kshell emptied it)
     parts_setup();
     rebuild();
@@ -504,7 +539,7 @@ void bar_menus_changed(const win_t *w)
 int bar_timeout(void)
 {
     int ms = parts_timeout();
-    if (cal_active) {   // the calendar's time line: the next whole second
+    if (view == VIEW_CAL) {   // the calendar's time line: the next whole second
         struct timespec now;
         clock_gettime(CLOCK_REALTIME, &now);
         int next = 1000 - (int)(now.tv_nsec / 1000000L);
@@ -525,7 +560,7 @@ void bar_tick(void)
     }
     if (redraw || wifi)
         draw_bar();
-    if (cal_active)
+    if (view == VIEW_CAL)
         calview_tick(drop_id);
 }
 

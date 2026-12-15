@@ -23,8 +23,10 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_clients.c`: connections, HELLO, clients' requests and drawing, non-blocking sends and backlog, cleanup.
 - `wm_windows.c`: the window table, frames (boxes, zones, shadow), the desktop and the card's window commands.
 - `wm_menubar.c`: the menu bar and the open drop-downs and submenus (draws `wm_menu` rules, sends MENU).
-- `wm_barparts.c`: the bar's own titles (Start, Windows, Wi-Fi, clock) as small menus (the clock's list is a placeholder: the calendar replaces it); the Wi-Fi one ends with "Configure..." (opens `/sys/wm/wificonf`).
+- `wm_barparts.c`: the bar's own titles (Start, Windows, Wi-Fi, volume, clock) as small menus (the clock's and volume's lists are placeholders: the calendar and the slider replace them; the volume icon is drawn from bitmaps and polled every 2 s); the Wi-Fi one ends with "Configure..." (opens `/sys/wm/wificonf`).
 - `wm_start.c`: the Start menu's items; launching and reaping programs, `start_open_app` (start a program or raise its window), About, kshell, Quit GUI, Restart, Turn off.
+- `wm_volume.c`, `wm_volume.h`: the volume drop-down's rules (layout, slider mapping, hit test, icon waves; plain C, host-tested).
+- `wm_volview.c`: the volume drop-down (11.8b): slider and Speaker line in the open volume title's popup, its clicks, drags and keys, called from `wm_menubar.c` (`view` says which of the calendar or volume owns the drop-down).
 - `wm_calview.c`: the calendar drop-down under the clock (9.4b): drawn into the open clock title's popup, its clicks, keys and 1 s tick, called from `wm_menubar.c`.
 - `wm_monitor_data.c`/`.h`: the system monitor panel's rules (9.18b): sample history, percent math, text formatters, layout; host-tested. `wm_monitor.c`: samples the kernel each second and draws the panel into the root (charts scroll under a clip), exposes repaint it; `wm_windows.c` `paint_desktop` leaves its rectangle alone. `wm_pubip_parse.c`/`.h` (9.18c): URL split, request and answer rules, host-tested; `wm_pubip.c`: the lookup thread (`wm_pubip_set_url/_set_connected/_get`), driven by the monitor's 1 s sample.
 - `wm_calendar.c`, `wm_calendar.h`: the calendar's month math, grid, layout and hit test (plain C, host-tested).

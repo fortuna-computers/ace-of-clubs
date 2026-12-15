@@ -1,18 +1,22 @@
 // The bar's own titles (wm.h; tasks 9.1.2, 9.1.3): the Start menu (an Ace of
 // Clubs card image at the bar's left), the Windows icon (every normal
-// window, top first), the Wi-Fi icon and the clock (flush right). Each is a
+// window, top first), the Wi-Fi icon, the volume icon and the clock (flush right). Each is a
 // small menu of the WM's that wm_menubar.c joins with the focused window's
 // menus; the Wi-Fi drop-down is info (disabled lines), the clock's a calendar
-// (wm_calview.c). The
+// (wm_calview.c) and the volume's a slider (wm_volview.c). The
 // texts come from wm_status.c.
 #include "wm.h"
 
+#include <ace/audio.h>
 #include <ace/config.h>
 #include <ace/wifi.h>
 #include "wm_desks.h"
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+
+#include "wm_volume.h"
 
 #define ICON_W 12
 #define ICON_H 14
@@ -22,12 +26,17 @@
 #define WINS_H 9
 #define PAD 6                          // around the right titles' icon and text
 #define WIFI_POLL_MS 2000              // provisional
+#define VOL_W 13
+#define VOL_H 9
+#define VOL_POLL_MS 2000              // provisional
 #define RED 8                          // the line across the Wi-Fi icon when not connected
 
 static wm_menu *menus[PARTS];
 static int icon_slot = -1;
 static ace_wifi_status_t wifi;
 static long wifi_next;                 // when to poll it again (wm_now_ms)
+static long vol_next;                  // when to poll the volume again (wm_now_ms)
+static int vol_icon = -1;              // what the bar icon shows (vol_icon_of)
 static char clock_format[64] = WM_CLOCK_FORMAT;
 static char clock_now[48];             // the bar's clock text
 
@@ -199,6 +208,67 @@ static wm_menu *wifi_menu(void)
     return parts_menu_of(items, n, "Wi-Fi");
 }
 
+
+// ---- Volume ----------------------------------------------------------------
+
+// The speaker silhouette, its waves (one bitmap each) and the headphones.
+static const char *const spk_icon[VOL_H] = {
+    "....#........", "...##........", "#####........", "#####........", "#####........",
+    "#####........", "#####........", "...##........", "....#........",
+};
+static const char *const wave_icon[3][VOL_H] = {
+    { ".............", ".............", ".............", ".......#.....", "........#....",
+      ".......#.....", ".............", ".............", "............." },
+    { ".............", ".............", ".........#...", "..........#..", "..........#..",
+      "..........#..", ".........#...", ".............", "............." },
+    { ".............", "...........#.", "............#", "............#", "............#",
+      "............#", "............#", "...........#.", "............." },
+};
+static const char *const cross_icon[VOL_H] = {
+    ".............", ".............", "........#...#", ".........#.#.", "..........#..",
+    ".........#.#.", "........#...#", ".............", ".............",
+};
+static const char *const head_icon[VOL_H] = {
+    "...#######...", "..#.......#..", ".#.........#.", ".#.........#.", "###.......###",
+    "###.......###", "###.......###", "###.......###", ".............",
+};
+
+enum { ICON_WAVES0, ICON_WAVES1, ICON_WAVES2, ICON_WAVES3, ICON_MUTED, ICON_HEAD };
+
+// What the bar's volume icon shows for the audio state now.
+static int vol_icon_of(void)
+{
+    int v = ace_audio_volume();
+    int speaker = v < 0 ? -1 : ace_audio_speaker();
+    if (v < 0 || speaker < 0)
+        return ICON_MUTED;   // ENODEV: no audio
+    if (!speaker)
+        return ICON_HEAD;
+    return v == 0 ? ICON_MUTED : wm_vol_waves(v);
+}
+
+// Poll the audio state; true when the icon changes.
+static bool vol_poll(void)
+{
+    int now = vol_icon_of();
+    vol_next = wm_now_ms() + VOL_POLL_MS;
+    bool changed = now != vol_icon;
+    vol_icon = now;
+    return changed;
+}
+
+bool parts_volume_poll(void)
+{
+    return vol_poll();
+}
+
+// A placeholder, like the clock's: wm_volview.c's popup is drawn in its place.
+static wm_menu *volume_menu(void)
+{
+    const char *lines[] = { "Volume" };
+    return info_menu("Volume", lines, 1);
+}
+
 // ---- The parts ---------------------------------------------------------------
 
 static void upload_icon(void)
@@ -262,6 +332,10 @@ void parts_refresh(int part)
         wifi_poll();
         m = wifi_menu();
         break;
+    case PART_VOLUME:
+        vol_poll();
+        m = volume_menu();
+        break;
     case PART_CLOCK:
         m = clock_menu();
         break;
@@ -281,6 +355,8 @@ int parts_title_w(int part)
         return WINS_W + 2 * PAD;
     case PART_WIFI:
         return FAN_W + 2 * PAD;
+    case PART_VOLUME:
+        return VOL_W + 2 * PAD;
     case PART_CLOCK:
         return wm_menu_chars(clock_now) * wm_font_w(wm_theme_now.font) + 2 * PAD;
     }
@@ -347,6 +423,21 @@ static void draw_fan(wm_cmd *c, int x0, int y0, uint8_t color)
                (int16_t)y0, RED);
 }
 
+static void draw_volume(wm_cmd *c, int x0, int y0, uint8_t color)
+{
+    if (vol_icon == ICON_HEAD) {
+        draw_bitmap(c, head_icon, VOL_W, VOL_H, x0, y0, color);
+        return;
+    }
+    draw_bitmap(c, spk_icon, VOL_W, VOL_H, x0, y0, color);
+    if (vol_icon == ICON_MUTED) {
+        draw_bitmap(c, cross_icon, VOL_W, VOL_H, x0, y0, RED);
+        return;
+    }
+    for (int k = 0; k < vol_icon - ICON_WAVES0; k++)
+        draw_bitmap(c, wave_icon[k], VOL_W, VOL_H, x0, y0, color);
+}
+
 void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open)
 {
     const wm_theme *t = &wm_theme_now;
@@ -364,6 +455,9 @@ void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open)
         break;
     case PART_WIFI:
         draw_fan(c, x + PAD, (h - FAN_H) / 2, color);
+        break;
+    case PART_VOLUME:
+        draw_volume(c, x + PAD, (h - VOL_H) / 2, color);
         break;
     case PART_CLOCK:
         WM_CMD(*c, fc_text, (int16_t)(x + PAD), 2, t->font, color, FC_TRANSPARENT, clock_now,
@@ -399,7 +493,9 @@ int parts_timeout(void)
     clock_gettime(CLOCK_REALTIME, &now);
     long clock_ms = wm_clock_next_ms(now.tv_sec, now.tv_nsec / 1000000L, clock_format);
     long wifi_ms = wifi_next - wm_now_ms();
+    long vol_ms = vol_next - wm_now_ms();
     long ms = clock_ms < wifi_ms ? clock_ms : wifi_ms;
+    ms = vol_ms < ms ? vol_ms : ms;
     return ms > 0 ? (int)ms : 0;
 }
 
@@ -422,5 +518,7 @@ bool parts_tick(bool *wifi_changed)
         if (*wifi_changed)
             wm_debug("Wi-Fi: state %d, \"%s\"", wifi.state, wifi.last_error);
     }
+    if (wm_now_ms() >= vol_next)
+        redraw |= vol_poll();
     return redraw;
 }

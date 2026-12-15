@@ -356,6 +356,21 @@ bool calview_key(uint8_t hid);
 // state changed.
 void calview_tick(uint16_t id);
 
+// ---- wm_volview.c ------------------------------------------------------
+// The volume drop-down under the bar's speaker icon (task 11.8b): a master
+// volume slider and the Speaker line, drawn and run by the WM (rules:
+// wm_volume.c). The bar owns its window; these are its drawing and input.
+// Each input function returns true when the popup must be drawn again;
+// volview_changed() then tells whether the volume or speaker changed (the
+// bar's icon follows at once).
+wm_rect volview_open(int title_x, const wm_menu_metrics *mx);
+void volview_draw(uint16_t id);
+bool volview_press(int x, int y);
+bool volview_motion(int x, int y, uint8_t buttons);
+bool volview_release(void);
+bool volview_key(uint8_t hid);
+bool volview_changed(void);
+
 // ---- wm_popupmenu.c ----------------------------------------------------
 // The popup (context) menu a program asks for (MENU_POPUP, task 9.2.9): the
 // bar's drop-down and submenu, at a point, run by wm_menu.h's rules. One
@@ -392,7 +407,7 @@ void pmenu_lost(void);
 // focused window's (wm_menu_join): the Start menu at the left (an Ace of
 // Clubs card image), the Windows icon (the window list, task 9.1.3), the
 // Wi-Fi icon and the clock flush right.
-enum { PART_START, PART_PROGRAM, PART_WINDOWS, PART_WIFI, PART_CLOCK, PARTS };
+enum { PART_START, PART_PROGRAM, PART_WINDOWS, PART_WIFI, PART_VOLUME, PART_CLOCK, PARTS };
 
 // The Ace image uploaded (at start, and after kshell emptied the slots).
 void parts_setup(void);
@@ -420,6 +435,9 @@ wm_menu *parts_menu_of(const wm_menu_item *items, int n, const char *what);
 // bar must be drawn again (*wifi: the Wi-Fi part changed).
 int parts_timeout(void);
 bool parts_tick(bool *wifi);
+// Read the volume and speaker now (the volume drop-down changed them); true
+// when the bar's icon changes.
+bool parts_volume_poll(void);
 
 // ---- wm_start.c --------------------------------------------------------
 // The Start menu read from /sys/etc/start.menu and /sd/etc/start.menu

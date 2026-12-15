@@ -12,7 +12,7 @@
 #include "wm_proto.h"
 
 #define WM_BAR_LEFT 24             // the bar's left gap (the Start icon's place, task 9.1.2)
-#define WM_MENU_RIGHT_MAX 3        // titles flush right (the Windows and Wi-Fi icons, the clock)
+#define WM_MENU_RIGHT_MAX 4        // titles flush right (the Windows, Wi-Fi and volume icons, the clock)
 
 // HID key codes the menus use.
 enum {

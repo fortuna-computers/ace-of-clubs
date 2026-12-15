@@ -11,7 +11,8 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 - **The menu bar** at the top. At the left, the Ace of Clubs card opens the
   **Start menu**, then the menus of the focused program. At the right: the
   the desktop numbers **1** to **4** (the current desktop highlighted; a
-  click switches to it), the **Windows** menu, the **Wi-Fi** menu and the clock.
+  click switches to it), the **Windows** menu, the **Wi-Fi** menu, the
+  **volume** icon and the clock.
 - **The system monitor** is a panel at the desktop's top right, under all
   the windows (a window covers it; it shows on every desktop). In a small font
   it shows three charts of the last two minutes, one sample a second: the CPU
@@ -65,6 +66,15 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   window.
 - **Wi-Fi menu**: the status and **Configure...**, which opens the
   [Wi-Fi window](wificonf.md).
+- **Volume**: the speaker icon shows the master volume with 0 to 3 waves
+  (a red cross at volume 0 or when there is no audio, headphones when the
+  speaker is off; it follows `volume` commands within 2 seconds). Click it
+  to open a slider and a **Speaker** line. Click or drag on the slider to set
+  the volume (a beep plays on release, none at 0); click Speaker to switch
+  the speaker on or off (the headphones always play). Keys, after F10 or a
+  click: Left/Down and Right/Up change the volume by 5, Home sets 0, End 100,
+  Space or Enter switch the speaker, Esc closes it. Without audio it only
+  says "No audio". See [volume](../shell/volume.md).
 - **Clock**: click it to open a calendar of the current month, today
   marked, with the full date and the time (ticking) below. `<` and `>` (or
   Left and Right) step one month, **Today** (or Home) comes back to the

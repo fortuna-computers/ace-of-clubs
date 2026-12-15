@@ -444,6 +444,15 @@ test_calc_std_SRC    = ../programs/wm/calc/test/test_calc_std.c ../programs/wm/c
 test_calc_std_FLAGS  = -std=c2x -I ../programs/wm/calc
 test_calc_std_LDLIBS = -lm
 
+TESTS += test_games_common
+test_games_common_SRC   = ../programs/games/common/test/test_common.c ../programs/games/common/pixmap.c \
+                          ../programs/games/common/scores.c ../programs/games/common/sound.c
+test_games_common_FLAGS = -std=gnu2x -I ../sdk/game -idirafter ../sdk/include
+
+TESTS += test_snake
+test_snake_SRC   = ../programs/games/snake/test/test_snake.c ../programs/games/snake/snake_rules.c
+test_snake_FLAGS = -std=c2x
+
 TESTS += test_synth_keys
 test_synth_keys_SRC   = ../programs/wm/synth/test/test_synth_keys.c ../programs/wm/synth/synth_keys.c
 test_synth_keys_FLAGS = -std=c2x -I ../programs/wm/synth

@@ -29,6 +29,9 @@ Pixel Editor = /sys/wm/pixed
 Hex Editor = /sys/wm/hexedit
 I2C Bus = /sys/wm/i2cgui
 
+[Games]
+Snake = /sys/games/snake
+
 [Demos]
 WM demo = /sys/tests/wmdemo
 Widgets demo = /sys/tests/uidemo

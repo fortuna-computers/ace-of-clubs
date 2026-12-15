@@ -1,6 +1,6 @@
 # Plan: Lander (9.4e3)
 
-After 9.4e1 ([`games-snake.md`](games-snake.md)): it uses `programs/games/common/` and `games.t`.
+After 9.4e1 (done: `programs/games/`): it uses `programs/games/common/` and `games.t`.
 
 ## Goal
 

@@ -114,7 +114,14 @@ set(program_cflags_pixed -w)
 set(program_sources_ui.so ${ACE_UI})
 # So does the Lua binding of the game library (programs/lualib/game.so).
 set(program_sources_game.so ${ACE_GAME})
-# Games link the game library (which brings the WM's).
+# Games link the game library (which brings the WM's). programs/games/common/ is
+# not a program: its files are compiled into each game (9.4e, DECISIONS "Games").
+set(GAMES_COMMON "${CMAKE_CURRENT_LIST_DIR}/../../programs/games/common/pixmap.c"
+                 "${CMAKE_CURRENT_LIST_DIR}/../../programs/games/common/scores.c"
+                 "${CMAKE_CURRENT_LIST_DIR}/../../programs/games/common/sound.c")
+set(program_sources_snake ${ACE_GAME} ${GAMES_COMMON})
+file(GLOB games_common_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/../../programs/games/common/*.h")
+set(program_depends_snake ${games_common_headers})
 set(program_sources_gamedemo ${ACE_GAME})
 set(program_sources_gametest ${ACE_GAME})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
@@ -242,10 +249,10 @@ endfunction()
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
 # etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
 # tests/catch, gamequit, gameerr: Lua game folders (not programs) for the runner.
-set(rom_subdirs sh wm tests tests/catch tests/gamequit tests/gameerr lualib etc etc/themes etc/httpd)
+set(rom_subdirs sh wm games tests tests/catch tests/gamequit tests/gameerr lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl lib)   # lib: sources shared by programs (8.6b1)
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl lib games/common)   # lib: sources shared by programs (8.6b1)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).

@@ -8,7 +8,7 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 `player-app.md` (11.10c1, c2; deleted); MP3 (11.11): [`mp3-smoke.md`](../../plans/mp3-smoke.md) (11.11a),
 [`mp3-lib.md`](../../plans/mp3-lib.md) (11.11b), [`audiofile.md`](../../plans/audiofile.md) (11.11c); behavior in
 `doc/developer/mp3.md` and `doc/developer/audiofile.md`. MOD (11.12):
-`mod-lib.md` (11.12a; deleted), [`mod-play.md`](../../plans/mod-play.md) (11.12b); behavior in
+`mod-lib.md` (11.12a; deleted), `mod-play.md` (11.12b; deleted); behavior in
 `doc/developer/mod.md`.
 
 ## Code map
@@ -18,7 +18,7 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 
 - `sdk/mp3/mp3.h`, `mp3.c`: the MP3 reader over minimp3 (11.11b; `ACE_MP3` in `sdk/ace.mk` and `ace-program.cmake`); `sdk/mp3/test/test_mp3.c` (host) with fixtures `*.mp3` made by `make_fixtures.sh` (needs the PC's ffmpeg).
 
-- `sdk/audiofile/audiofile.[ch]`: one reader over WAV and MP3 by sniffing the first bytes (11.11c; `ACE_AUDIOFILE`); `test/test_audiofile.c` (host). `play` and `player` link it.
+- `sdk/audiofile/audiofile.[ch]`: one reader over WAV, MP3 and MOD (`mod_sniff`) by sniffing the first bytes (11.11c; `ACE_AUDIOFILE`); `test/test_audiofile.c` (host). `play` and `player` link it.
 
 - `programs/sh/play/`: `play.c` (the program), `play_core.[ch]` (time and info text, seek, key parser), `test/test_play.c` (host), `make_tone_wav.py` (made `programs/tests/tone.wav`) (11.10b); board test `test/board/audio.t`.
 

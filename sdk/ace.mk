@@ -74,7 +74,7 @@ ACE_MP3 := $(ACE_SDK)/mp3/mp3.c
 # The MOD reader (<mod.h>, 11.12a): micromod is #included by mod.c, so this is one source.
 ACE_MOD := $(ACE_SDK)/mod/mod.c
 # One reader over both (<audiofile.h>, 11.11c): the usual entry for playing audio files.
-ACE_AUDIOFILE := $(ACE_SDK)/audiofile/audiofile.c $(ACE_WAV) $(ACE_MP3)
+ACE_AUDIOFILE := $(ACE_SDK)/audiofile/audiofile.c $(ACE_WAV) $(ACE_MP3) $(ACE_MOD)
 # The terminal widget (<ui_term.h>: ui_term_new(), ui_term_write()...): libvterm
 # in a widget, with both libraries it needs.
 ACE_UI_TERM := $(wildcard $(ACE_SDK)/ui/term/*.c) $(ACE_VTERM) $(ACE_UI)

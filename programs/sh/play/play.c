@@ -1,4 +1,4 @@
-// play: play WAV and MP3 files (task 11.10b; sdk/audiofile and ace_pcm_open).
+// play: play WAV, MP3 and MOD files (task 11.10b; sdk/audiofile and ace_pcm_open).
 //
 //   play [-q] file...
 //

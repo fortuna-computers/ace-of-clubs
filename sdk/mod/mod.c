@@ -83,6 +83,11 @@ static size_t pattern_end(const uint8_t *header)
     return HEADER_LEN + (size_t)4 * ch * 64 * calculate_num_patterns((signed char *)header);
 }
 
+int mod_sniff(const void *header, size_t len)
+{
+    return len >= HEADER_LEN && micromod_calculate_mod_file_len((signed char *)header) >= 0;
+}
+
 mod_t *mod_open(const char *path, mod_info_t *info)
 {
     if (open_mod) { errno = EBUSY; return NULL; }

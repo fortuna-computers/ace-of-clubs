@@ -14,6 +14,11 @@ void play_fmt_time(char *out, size_t n, uint32_t frames, uint32_t rate)
 void play_fmt_info(char *out, size_t n, const af_info_t *info)
 {
     char bits[16], chan[24], dur[20];
+    if (info->type == AF_MOD) {   // the rate and stereo are the mixer's, not the file's
+        play_fmt_time(dur, sizeof dur, info->frames, info->rate);
+        snprintf(out, n, "MOD, %d channel%s, %s", info->mod_channels, info->mod_channels == 1 ? "" : "s", dur);
+        return;
+    }
     if (info->type == AF_MP3)
         snprintf(bits, sizeof bits, "MP3 %d kbps", info->kbps);
     else if (info->src_float)

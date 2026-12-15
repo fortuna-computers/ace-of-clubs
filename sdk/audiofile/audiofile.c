@@ -6,6 +6,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "mod.h"
 #include "mp3.h"
 #include "wav.h"
 
@@ -13,13 +14,18 @@ struct af {
     af_type_t type;
     wav_t *wav;
     mp3_t *mp3;
+    mod_t *mod;
 };
 
-// Decides the format from the first bytes (at least 12 when available).
+// Decides the format from the first bytes (up to MOD_HEADER_BYTES).
 static int sniff(const unsigned char *h, size_t n, af_type_t *type)
 {
     if (n >= 12 && memcmp(h, "RIFF", 4) == 0 && memcmp(h + 8, "WAVE", 4) == 0) {
         *type = AF_WAV;
+        return 0;
+    }
+    if (mod_sniff(h, n)) {
+        *type = AF_MOD;
         return 0;
     }
     if (n >= 3 && memcmp(h, "ID3", 3) == 0) {
@@ -39,19 +45,21 @@ static int sniff(const unsigned char *h, size_t n, af_type_t *type)
     return -1;
 }
 
-static af_t *finish(af_type_t type, wav_t *w, mp3_t *m, const wav_info_t *wi, const mp3_info_t *mi,
-                    af_info_t *info)
+static af_t *finish(af_type_t type, wav_t *w, mp3_t *m, mod_t *d, const wav_info_t *wi,
+                    const mp3_info_t *mi, const mod_info_t *di, af_info_t *info)
 {
     af_t *a = malloc(sizeof *a);
     if (!a) {
         wav_close(w);
         mp3_close(m);
+        mod_close(d);
         errno = ENOMEM;
         return NULL;
     }
     a->type = type;
     a->wav = w;
     a->mp3 = m;
+    a->mod = d;
     if (info) {
         memset(info, 0, sizeof *info);
         info->type = type;
@@ -63,6 +71,12 @@ static af_t *finish(af_type_t type, wav_t *w, mp3_t *m, const wav_info_t *wi, co
             info->src_bits = wi->src_bits;
             info->src_float = wi->src_float;
             info->src_channels = wi->src_channels;
+        } else if (type == AF_MOD) {
+            info->rate = di->rate;
+            info->channels = di->channels;
+            info->frames = di->frames;
+            info->exact = true;
+            info->mod_channels = di->mod_channels;
         } else {
             info->rate = mi->rate;
             info->channels = mi->channels;
@@ -79,21 +93,37 @@ static af_t *open_as(af_type_t type, const char *path, const void *buf, size_t l
 {
     wav_info_t wi;
     mp3_info_t mi;
+    mod_info_t di;
     if (type == AF_WAV) {
         wav_t *w = path ? wav_open(path, &wi) : wav_open_mem(buf, len, &wi);
-        return w ? finish(type, w, NULL, &wi, NULL, info) : NULL;
+        return w ? finish(type, w, NULL, NULL, &wi, NULL, NULL, info) : NULL;
+    }
+    if (type == AF_MOD) {
+        mod_t *d = path ? mod_open(path, &di) : mod_open_mem(buf, len, &di);
+        return d ? finish(type, NULL, NULL, d, NULL, NULL, &di, info) : NULL;
     }
     mp3_t *m = path ? mp3_open(path, &mi) : mp3_open_mem(buf, len, &mi);
-    return m ? finish(type, NULL, m, NULL, &mi, info) : NULL;
+    return m ? finish(type, NULL, m, NULL, NULL, &mi, NULL, info) : NULL;
 }
 
 af_t *af_open(const char *path, af_info_t *info)
 {
-    unsigned char head[12];
+    unsigned char head[MOD_HEADER_BYTES];
     int fd = open(path, O_RDONLY);
     if (fd < 0)
         return NULL;
-    ssize_t n = read(fd, head, sizeof head);
+    ssize_t n = 0;
+    while (n < (ssize_t)sizeof head) {   // a short read must not hide a MOD signature
+        ssize_t r = read(fd, head + n, sizeof head - (size_t)n);
+        if (r < 0 && errno == EINTR)
+            continue;
+        if (r <= 0) {
+            if (r < 0)
+                n = -1;
+            break;
+        }
+        n += r;
+    }
     int err = errno;
     close(fd);
     if (n < 0) {
@@ -109,7 +139,7 @@ af_t *af_open(const char *path, af_info_t *info)
 af_t *af_open_mem(const void *buf, size_t len, af_info_t *info)
 {
     af_type_t type;
-    if (!buf || sniff(buf, len < 12 ? len : 12, &type) < 0) {
+    if (!buf || sniff(buf, len < MOD_HEADER_BYTES ? len : MOD_HEADER_BYTES, &type) < 0) {
         if (!buf)
             errno = EINVAL;
         return NULL;
@@ -119,17 +149,29 @@ af_t *af_open_mem(const void *buf, size_t len, af_info_t *info)
 
 long af_read(af_t *a, int16_t *out, size_t nframes)
 {
-    return a->type == AF_WAV ? wav_read(a->wav, out, nframes) : mp3_read(a->mp3, out, nframes);
+    switch (a->type) {
+    case AF_WAV: return wav_read(a->wav, out, nframes);
+    case AF_MOD: return mod_read(a->mod, out, nframes);
+    default:     return mp3_read(a->mp3, out, nframes);
+    }
 }
 
 int af_seek(af_t *a, uint32_t frame)
 {
-    return a->type == AF_WAV ? wav_seek(a->wav, frame) : mp3_seek(a->mp3, frame);
+    switch (a->type) {
+    case AF_WAV: return wav_seek(a->wav, frame);
+    case AF_MOD: return mod_seek(a->mod, frame);
+    default:     return mp3_seek(a->mp3, frame);
+    }
 }
 
 uint32_t af_tell(const af_t *a)
 {
-    return a->type == AF_WAV ? wav_tell(a->wav) : mp3_tell(a->mp3);
+    switch (a->type) {
+    case AF_WAV: return wav_tell(a->wav);
+    case AF_MOD: return mod_tell(a->mod);
+    default:     return mp3_tell(a->mp3);
+    }
 }
 
 void af_close(af_t *a)
@@ -138,5 +180,6 @@ void af_close(af_t *a)
         return;
     wav_close(a->wav);
     mp3_close(a->mp3);
+    mod_close(a->mod);
     free(a);
 }

@@ -35,3 +35,7 @@ int game_music_file(const char *path, bool loop);  // 0, or -1/errno (ENOENT, EI
 ## Open
 
 - Nothing provisional.
+
+## MOD (11.12b)
+
+`<audiofile.h>` also opens `.mod` files (one MOD per process, a second open is `EBUSY`). When this is built: `game_music_file` closes the current music file before `af_open` of the new one (so MOD to MOD changes work); `game_sound_load` of a MOD while MOD music plays returns -1 with `EBUSY` (document it in `doc/game/audio.md`); `gametest` sound mode: `game_music_file` of `tone.mod` returns 0, `playing` is true, then false after its length + 200 ms. Plan `mod-play.md` step 6 was skipped for this reason.

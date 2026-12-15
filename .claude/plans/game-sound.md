@@ -42,3 +42,7 @@ void game_sound_free(int snd);                     // stops its voices; unknown 
 ## Open
 
 - Nothing provisional.
+
+## MOD (11.12b)
+
+A MOD is one per process: `game_sound_load` of a MOD while MOD music plays returns -1 with `EBUSY`. See `game-music.md` "MOD (11.12b)".

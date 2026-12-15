@@ -51,7 +51,7 @@ static struct {
     ui_widget *face;
 
     char path[256];            // the loaded file, "" when none
-    char title[128];           // its name without ".wav"/".mp3", ASCII only
+    char title[128];           // its name without ".wav"/".mp3"/".mod", ASCII only
     af_t *wav;
     af_info_t info;
     const char *msg;           // replaces the format line until the next file plays
@@ -267,7 +267,8 @@ static void set_title(const char *path)
     const char *base = strrchr(path, '/');
     base = base ? base + 1 : path;
     size_t n = strlen(base);
-    if (n > 4 && (strcasecmp(base + n - 4, ".wav") == 0 || strcasecmp(base + n - 4, ".mp3") == 0))
+    if (n > 4 && (strcasecmp(base + n - 4, ".wav") == 0 || strcasecmp(base + n - 4, ".mp3") == 0 ||
+                  strcasecmp(base + n - 4, ".mod") == 0))
         n -= 4;
     if (n >= sizeof app.title)
         n = sizeof app.title - 1;
@@ -287,7 +288,7 @@ static void free_names(void)
     app.cur = -1;
 }
 
-// The .wav and .mp3 files of path's folder, sorted, and where path is among them.
+// The .wav, .mp3 and .mod files of path's folder, sorted, and where path is among them.
 static void read_folder(const char *path)
 {
     free_names();
@@ -384,7 +385,7 @@ static void open_dialog(void)
 {
     char path[256];
     snprintf(path, sizeof path, "%s", app.path[0] ? app.path : "/sd");
-    if (ui_file_dialog_run(app.win, UI_FILE_OPEN, "Open", "Audio files|*.wav;*.WAV;*.mp3;*.MP3|All files|*", path,
+    if (ui_file_dialog_run(app.win, UI_FILE_OPEN, "Open", "Audio files|*.wav;*.WAV;*.mp3;*.MP3;*.mod;*.MOD|All files|*", path,
                            sizeof path) != UI_ID_OK)
         return;
     if (load(path))
@@ -479,7 +480,9 @@ static void draw_text_area(ui_widget *w)
     } else if (app.wav) {
         char bits[8], line[48];
         const char *chan = app.info.src_channels == 1 ? "mono" : "stereo";
-        if (app.info.type == AF_MP3)
+        if (app.info.type == AF_MOD)
+            snprintf(line, sizeof line, "%uHz MOD %dch", (unsigned)app.info.rate / 1000, app.info.mod_channels);
+        else if (app.info.type == AF_MP3)
             snprintf(line, sizeof line, "%uHz %dkbps %s", (unsigned)app.info.rate / 1000, app.info.kbps, chan);
         else {
             snprintf(bits, sizeof bits, "%dbit", app.info.src_bits);

@@ -1,8 +1,8 @@
 # Player
 
-A small music player for WAV and MP3 files. Open it from the Start menu:
+A small music player for WAV, MP3 and MOD files. Open it from the Start menu:
 **Accessories**, **Music Player**, or run `player [file]`. The File Manager
-opens a `.wav` or `.mp3` file in it too. Its window is dark whatever the theme.
+opens a `.wav`, `.mp3` or `.mod` file in it too. Its window is dark whatever the theme.
 
 ![The Player window](img/player.png)
 
@@ -12,7 +12,7 @@ opens a `.wav` or `.mp3` file in it too. Its window is dark whatever the theme.
   digits: the time played. A click on the digits switches to the time left
   (a lit `-` shows it).
 - The file name, which scrolls when it is longer than the box, and the
-  format: rate, bits and mono or stereo (for an MP3, rate, bitrate and mono or stereo, as `44kHz 128kbps stereo`). When something is wrong the red
+  format: rate, bits and mono or stereo (for an MP3, rate, bitrate and mono or stereo, as `44kHz 128kbps stereo`; for a MOD, `44kHz MOD 4ch`). When something is wrong the red
   message `NOT AUDIO`, `UNSUPPORTED`, `AUDIO BUSY` or `NO AUDIO` takes the
   format's place until the next file plays.
 - The **spectrum**: 16 bars, low pitches on the left, that move with the
@@ -39,7 +39,7 @@ The buttons are, left to right: previous, play, pause, stop, next and open.
 
 **Previous** restarts the song when more than 3 seconds have played, else it
 goes to the previous file. When a song ends the next file of the same folder
-plays (the folder's `.wav` and `.mp3` files in alphabetical order, ignoring case); after
+plays (the folder's `.wav`, `.mp3` and `.mod` files in alphabetical order, ignoring case); after
 the last one the player stops. A file that cannot be played is skipped when
 the player moves on by itself, but not when you ask for it, so you can see why.
 

@@ -40,12 +40,14 @@ int main(void)
     time_is(4000, 8000, "0:00");
     time_is(100, 0, "0:00");
 
-    info_is((af_info_t){AF_MP3, 44100, 2, 44100 * 205, true, 0, false, 2, 128}, "44100 Hz, MP3 128 kbps, stereo, 3:25");
-    info_is((af_info_t){AF_MP3, 22050, 1, 22050 * 65, false, 0, false, 1, 64}, "22050 Hz, MP3 64 kbps, mono, ~1:05");
-    info_is((af_info_t){AF_WAV, 44100, 2, 0, true, 16, false, 2, 0}, "44100 Hz, 16-bit, stereo, 0:00");
-    info_is((af_info_t){AF_WAV, 8000, 1, 4000, true, 8, false, 1, 0}, "8000 Hz, 8-bit, mono, 0:00");
-    info_is((af_info_t){AF_WAV, 48000, 2, 48000 * 205, true, 32, true, 2, 0}, "48000 Hz, float, stereo, 3:25");
-    info_is((af_info_t){AF_WAV, 44100, 2, 44100, true, 16, false, 6, 0}, "44100 Hz, 16-bit, 6 channels, 0:01");
+    info_is((af_info_t){AF_MP3, 44100, 2, 44100 * 205, true, 0, false, 2, 128, 0}, "44100 Hz, MP3 128 kbps, stereo, 3:25");
+    info_is((af_info_t){AF_MOD, 44100, 2, 44100 * 151, true, 0, false, 0, 0, 4}, "MOD, 4 channels, 2:31");
+    info_is((af_info_t){AF_MOD, 44100, 2, 44100 * 5, true, 0, false, 0, 0, 1}, "MOD, 1 channel, 0:05");
+    info_is((af_info_t){AF_MP3, 22050, 1, 22050 * 65, false, 0, false, 1, 64, 0}, "22050 Hz, MP3 64 kbps, mono, ~1:05");
+    info_is((af_info_t){AF_WAV, 44100, 2, 0, true, 16, false, 2, 0, 0}, "44100 Hz, 16-bit, stereo, 0:00");
+    info_is((af_info_t){AF_WAV, 8000, 1, 4000, true, 8, false, 1, 0, 0}, "8000 Hz, 8-bit, mono, 0:00");
+    info_is((af_info_t){AF_WAV, 48000, 2, 48000 * 205, true, 32, true, 2, 0, 0}, "48000 Hz, float, stereo, 3:25");
+    info_is((af_info_t){AF_WAV, 44100, 2, 44100, true, 16, false, 6, 0, 0}, "44100 Hz, 16-bit, 6 channels, 0:01");
 
     CHECK(play_seek_target(100000, 5, 8000, 1000000) == 140000);
     CHECK(play_seek_target(100000, -5, 8000, 1000000) == 60000);

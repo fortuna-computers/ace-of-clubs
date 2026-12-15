@@ -77,6 +77,9 @@ $ echo $?
 $ play -q /sys/tests/tone.mp3
 $ echo $?
 0
+$ play -q /sys/tests/tone.mod
+$ echo $?
+0
 $ play -q /nope.wav
 play: /nope.wav: No such file or directory
 ? 1

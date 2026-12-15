@@ -7,8 +7,13 @@
 #include <unistd.h>
 
 #include "audiofile.h"
+#include "mod.h"
 #include "mp3.h"
 #include "wav.h"
+
+#ifndef MOD_DIR
+#define MOD_DIR "../sdk/mod/test"
+#endif
 
 #ifndef FIX_DIR
 #define FIX_DIR "../sdk/mp3/test"
@@ -79,6 +84,66 @@ static void test_sniff_mp3(const char *name)
     mp3_close(m);
 }
 
+static void test_passthrough(af_t *a, int channels);
+static char modbuf[256];
+static const char *modfix(const char *name) { snprintf(modbuf, sizeof modbuf, "%s/%s", MOD_DIR, name); return modbuf; }
+
+static void test_sniff_mod(const char *name, int channels)
+{
+    af_info_t ai;
+    mod_info_t mi;
+    mod_t *m = mod_open(modfix(name), &mi);
+    CHECK(m != NULL);
+    mod_close(m);
+    af_t *a = af_open(modfix(name), &ai);
+    CHECK(a != NULL);
+    if (!a) return;
+    CHECK(ai.type == AF_MOD && ai.rate == 44100 && ai.channels == 2 && ai.exact);
+    CHECK(ai.frames == mi.frames && ai.mod_channels == channels && ai.mod_channels == mi.mod_channels);
+    CHECK(ai.src_bits == 0 && !ai.src_float && ai.src_channels == 0 && ai.kbps == 0);
+    // Read and tell pass through; a MOD seek lands on the tick at or before the frame.
+    int16_t buf[2 * 256];
+    CHECK(af_tell(a) == 0 && af_read(a, buf, 256) == 256 && af_tell(a) == 256);
+    CHECK(ai.frames > 20000 && af_seek(a, 20000) == 0);
+    CHECK(af_tell(a) <= 20000 && af_tell(a) > 20000 - 1500);
+    uint32_t t = af_tell(a);
+    long n = af_read(a, buf, 100);
+    CHECK(n == 100 && af_tell(a) == t + 100);
+    // A second MOD is refused while this one is open, and fine after it is closed.
+    af_info_t bi;
+    CHECK(af_open(modfix(name), &bi) == NULL && errno == EBUSY);
+    af_close(a);
+    a = af_open(modfix(name), &bi);
+    CHECK(a != NULL);
+    af_close(a);
+}
+
+static void test_mod_misc(void)
+{
+    // A MOD named .wav opens as MOD: the extension is ignored.
+    char tmpl[] = "/tmp/af_testXXXXXX.wav";
+    int fd = mkstemps(tmpl, 4);
+    FILE *f = fopen(modfix("tone.mod"), "rb");
+    CHECK(fd >= 0 && f);
+    if (fd >= 0 && f) {
+        uint8_t buf[8192];
+        size_t n = fread(buf, 1, sizeof buf, f);
+        size_t total = 0;
+        while (n) { CHECK(write(fd, buf, n) == (ssize_t)n); total += n; n = fread(buf, 1, sizeof buf, f); }
+        close(fd);
+        af_info_t ai;
+        af_t *a = af_open(tmpl, &ai);
+        CHECK(a && ai.type == AF_MOD);
+        af_close(a);
+        // 1083 bytes of it: not a MOD (and not anything else).
+        CHECK(truncate(tmpl, 1083) == 0);
+        CHECK(af_open(tmpl, &ai) == NULL && errno == EINVAL);
+        (void)total;
+    }
+    if (f) fclose(f);
+    if (fd >= 0) unlink(tmpl);
+}
+
 static void test_errors(void)
 {
     af_info_t ai;
@@ -141,6 +206,9 @@ int main(void)
     test_sniff_wav();
     test_sniff_mp3("cbr_info.mp3");
     test_sniff_mp3("id3.mp3");
+    test_sniff_mod("tone.mod", 4);
+    test_sniff_mod("six.mod", 6);
+    test_mod_misc();
     test_errors();
     test_readwrite();
     if (failed) printf("%d failed\n", failed);

@@ -34,7 +34,8 @@ void pl_title_window(const char *title, int box_chars, unsigned step, char *out,
 static bool is_audio(const char *name)
 {
     const char *dot = strrchr(name, '.');
-    return dot && dot != name && (strcasecmp(dot + 1, "wav") == 0 || strcasecmp(dot + 1, "mp3") == 0);
+    return dot && dot != name && (strcasecmp(dot + 1, "wav") == 0 || strcasecmp(dot + 1, "mp3") == 0 ||
+                           strcasecmp(dot + 1, "mod") == 0);
 }
 
 int pl_playlist(const char **names, int n, const char *cur, const char **out, int max,

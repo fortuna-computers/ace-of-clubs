@@ -1,6 +1,6 @@
 # play
 
-Play WAV and MP3 files.
+Play WAV, MP3 and MOD files.
 
 ## Synopsis
 
@@ -12,7 +12,7 @@ play [-q] file...
 
 Plays each file in turn through the audio output; the master volume applies
 (see [volume](volume.md)). Before each file it prints a line such as
-`song.wav: 44100 Hz, 16-bit, stereo, 3:25` (for an MP3, `song.mp3: 44100 Hz, MP3 128 kbps, stereo, 3:25`;
+`song.wav: 44100 Hz, 16-bit, stereo, 3:25` (for an MP3, `song.mp3: 44100 Hz, MP3 128 kbps, stereo, 3:25`; for a MOD, `song.mod: MOD, 4 channels, 2:31`;
 a `~` before the length, as in `~3:25`, means it is an estimate, which happens with an MP3
 that has no frame count). The format is found from the file's first bytes, not its name. When the output is a terminal it
 also shows a progress line, `1:02 / 3:25`, updated each second.

@@ -29,6 +29,11 @@ typedef struct {
 // ENOMEM; or open/read's own errors. info may be NULL.
 mod_t *mod_open(const char *path, mod_info_t *info);
 
+// True if the first len bytes of a file (1084 are enough) start a module
+// micromod accepts: a known signature at offset 1080. Touches no state.
+#define MOD_HEADER_BYTES 1084
+int mod_sniff(const void *header, size_t len);
+
 // buf must stay valid until mod_close; it is not copied. A buffer shorter
 // than the module's full length is EINVAL (mod_open pads cut sample data).
 mod_t *mod_open_mem(const void *buf, size_t len, mod_info_t *info);

@@ -407,8 +407,8 @@ test_ide_FLAGS = -I ../programs/wm/ide
 
 TESTS += test_game
 test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
-                  $(filter-out %/game_backend_wm.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c
-test_game_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client
+                  $(filter-out %/game_backend_wm.c %/game_time.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c
+test_game_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include
 
 TESTS += test_i2cgui
 test_i2cgui_SRC   = ../programs/wm/i2cgui/test/test_i2cgui.c ../programs/wm/i2cgui/i2cgui_text.c

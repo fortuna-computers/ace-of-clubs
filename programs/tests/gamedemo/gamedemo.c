@@ -1,8 +1,8 @@
 // gamedemo: the game library (sdk/game, task 9.17a) by hand. A 16x16 sprite
 // with 4 frames is built in code (one 64x16 FVB image); N of them bounce
-// around (gamedemo [-n N], default 20), drawn as sub-regions of the sheet,
+// around (gamedemo [-f] [-n N], default 20), drawn as sub-regions of the sheet,
 // some flipped; the arrows move a player sprite; the fps is in a corner.
-// Esc or the close box quits.
+// Esc or the close box quits. -f: full screen (Ctrl+Alt+Backspace leaves).
 #include <game.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -108,17 +108,22 @@ static void event(const game_event *ev, void *user)
 int main(int argc, char **argv)
 {
     static demo d = { .n = 20, .px = GAME_W / 2, .py = GAME_H / 2 };
-    if (argc == 3 && strcmp(argv[1], "-n") == 0) {
-        d.n = atoi(argv[2]);
-    } else if (argc != 1) {
-        fprintf(stderr, "usage: gamedemo [-n N]\n");
-        return 2;
+    unsigned flags = 0;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) {
+            d.n = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "-f") == 0) {
+            flags = GAME_FULLSCREEN;
+        } else {
+            fprintf(stderr, "usage: gamedemo [-f] [-n N]\n");
+            return 2;
+        }
     }
     if (d.n < 0 || d.n > MAX_SPRITES) {
         fprintf(stderr, "gamedemo: N is 0-%d\n", MAX_SPRITES);
         return 2;
     }
-    if (game_open("gamedemo", 0) < 0) {
+    if (game_open("gamedemo", flags) < 0) {
         perror("gamedemo: game_open");
         return 1;
     }

@@ -18,11 +18,18 @@
 #define GAME_W 320
 #define GAME_H 240
 
-// Open the game's window: connects to the WM, creates a fixed 320x240 window
-// titled title (auto-placed, mouse motion on, background 0). 0, or -1 and
-// errno (the WM's: ENOENT no WM...; EISCONN already open). flags: 0 (reserved).
+// Open the game: connects to the WM and creates a fixed 320x240 window titled
+// title (auto-placed, mouse motion on, background 0). With GAME_FULLSCREEN
+// the game runs full screen instead: the card at 320x240, double-buffered,
+// borrowed from the WM (or opened directly when no WM runs). 0, or -1 and
+// errno (the WM's: ENOENT no WM (windowed only); EISCONN already open;
+// full screen: ENODEV no card, or too old for frame events; ENOMEM the card
+// has no memory for 320x240 double-buffered; EPERM/EBUSY from the WM's
+// lending).
+#define GAME_FULLSCREEN 1
 int game_open(const char *title, unsigned flags);
-void game_close(void);          // frees slots, destroys the window, disconnects
+bool game_is_fullscreen(void);  // running full screen now
+void game_close(void);          // frees slots, destroys the window (or gives the card back), disconnects
 
 typedef enum { GAME_EV_KEY_DOWN = 1, GAME_EV_KEY_UP, GAME_EV_MOUSE_DOWN,
                GAME_EV_MOUSE_UP, GAME_EV_MOUSE_MOVE, GAME_EV_WHEEL,

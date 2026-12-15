@@ -1,8 +1,14 @@
 // Host unit tests for the game library (sdk/game, task 9.17a), against the
 // fake backend (fake_backend.h). Run with `make test` in kernel/.
 #include <errno.h>
+#include <poll.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <ace/gpu.h>
+#include <fortuna_client.h>
 
 #include "fake_backend.h"
 #include "game_internal.h"
@@ -328,6 +334,337 @@ static void test_loop(void)
     game_close();
 }
 
+// ---- Pacing -------------------------------------------------------------
+
+static void test_pace(void)
+{
+    gpace p;
+    gpace_init(&p);
+    CHECK(gpace_ready(&p, 0));
+    CHECK(gpace_wait_us(&p, 0) == -1);
+    gpace_sent(&p, 1000);
+    CHECK(!gpace_ready(&p, 1000));                     // a frame in flight blocks the next
+    CHECK(gpace_wait_us(&p, 1000) == GPACE_TIMEOUT_US);
+    CHECK(!gpace_ready(&p, 1000 + GPACE_TIMEOUT_US - 1));
+    gpace_shown(&p);
+    CHECK(gpace_ready(&p, 2000));                      // "frame shown" releases it
+    gpace_shown(&p);                                   // a stray one changes nothing
+    CHECK(gpace_ready(&p, 2000));
+    gpace_sent(&p, 5000);
+    CHECK(gpace_ready(&p, 5000 + GPACE_TIMEOUT_US));   // 100 ms without one releases it
+    CHECK(p.misses == 1);
+    gpace_sent(&p, 9000);
+    gpace_reset(&p);
+    CHECK(gpace_ready(&p, 9000));
+}
+
+// ---- The card backend (full screen) over a socket standing for the gpu fd
+
+static int card_peer = -1;      // the test's end: card events in, commands out
+static int card_open_err;       // ace_gpu_open fails with this
+static uint8_t canned[256];     // events written to the card's end when the game opens it
+static size_t canned_n;
+
+int ace_gpu_open(int flags)
+{
+    CHECK(flags == ACE_GPU_EVENTS);
+    if (card_open_err) {
+        errno = card_open_err;
+        return -1;
+    }
+    int sv[2];
+    CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+    card_peer = sv[0];
+    CHECK(write(card_peer, canned, canned_n) == (ssize_t)canned_n);
+    canned_n = 0;
+    return sv[1];
+}
+
+// The commands the game wrote, read from the card's end.
+static uint8_t wire[8192];
+static size_t wire_n;
+static size_t wire_seen;        // swaps up to here were answered (card_answer_swaps)
+
+static void card_drain(void)
+{
+    for (;;) {
+        struct pollfd p = { .fd = card_peer, .events = POLLIN };
+        if (card_peer < 0 || poll(&p, 1, 0) != 1)
+            return;
+        ssize_t n = read(card_peer, wire + wire_n, sizeof wire - wire_n);
+        if (n <= 0)
+            return;
+        wire_n += (size_t)n;
+    }
+}
+
+static int count_byte(uint8_t b)
+{
+    int n = 0;
+    for (size_t i = 0; i < wire_n; i++)
+        n += wire[i] == b;
+    return n;
+}
+
+static bool wire_has(const uint8_t *bytes, size_t n)
+{
+    return wire_n >= n && memmem(wire, wire_n, bytes, n) != NULL;
+}
+
+static void card_send(const uint8_t *b, size_t n)
+{
+    if (card_peer < 0) {
+        memcpy(canned + canned_n, b, n);
+        canned_n += n;
+    } else {
+        CHECK(write(card_peer, b, n) == (ssize_t)n);
+    }
+}
+
+static void card_info(int proto, int mode, int res)
+{
+    uint8_t e[22] = { FC_EV_INFO, 0, (uint8_t)proto, (uint8_t)(mode << 4 | res) };
+    card_send(e, sizeof e);
+}
+
+static void card_frame_shown(void)
+{
+    uint8_t e[6] = { FC_EV_FRAME_SHOWN, 0, 0, 0, 1, 0 };
+    card_send(e, sizeof e);
+}
+
+// A game_open(GAME_FULLSCREEN) with the card's two answers to the open's
+// queries scripted: protocol, then the mode the card reports after the switch.
+static int open_full(int proto, int mode, int res)
+{
+    fake_reset();
+    wire_n = wire_seen = 0;
+    card_peer = -1;
+    canned_n = 0;
+    card_info(proto, FC_MODE_TERMINAL, 0);
+    card_info(proto, mode, res);
+    return game_open("test", GAME_FULLSCREEN);
+}
+
+static int open_ready(void)
+{
+    return open_full(6, FC_MODE_DOUBLE, FC_RESOLUTION_320X240);
+}
+
+static void close_peer(void)
+{
+    if (card_peer >= 0)
+        close(card_peer);
+    card_peer = -1;
+}
+
+static void test_card_open(void)
+{
+    uint8_t mode[16], on[8];
+    size_t mode_n = (size_t)fc_mode_switch(mode, sizeof mode, FC_MODE_DOUBLE, FC_RESOLUTION_320X240);
+    size_t on_n = (size_t)fc_frame_events(on, sizeof on, 0, true);
+
+    CHECK(open_ready() == 0);
+    CHECK(game_is_fullscreen());
+    CHECK(fake_opens() == 1 && fake_lent());            // the window is the way back; the card is lent
+    card_drain();
+    CHECK(wire_n == 1 + mode_n + on_n + 1);             // info, mode switch, frame events, info
+    CHECK(wire[0] == 0x00 && memcmp(wire + 1, mode, mode_n) == 0
+          && memcmp(wire + 1 + mode_n, on, on_n) == 0 && wire[wire_n - 1] == 0x00);
+    errno = 0;
+    CHECK(game_open("again", GAME_FULLSCREEN) == -1 && errno == EISCONN);
+    game_close();
+    CHECK(!game_is_fullscreen() && !fake_lent() && fake_closes() == 1);
+    card_drain();
+    uint8_t off[8];
+    size_t off_n = (size_t)fc_frame_events(off, sizeof off, 0, false);
+    CHECK(wire_has(off, off_n));                        // frame events off before the fd closes
+    close_peer();
+
+    errno = 0;
+    CHECK(open_full(4, FC_MODE_DOUBLE, FC_RESOLUTION_320X240) == -1 && errno == ENODEV);   // too old
+    CHECK(!game_is_fullscreen() && !fake_lent() && fake_closes() == 1);   // window closed again
+    close_peer();
+    errno = 0;
+    CHECK(open_full(6, FC_MODE_SINGLE, FC_RESOLUTION_640X480) == -1 && errno == ENOMEM);   // refused
+    CHECK(!fake_lent() && fake_closes() == 1);
+    close_peer();
+    errno = 0;
+    CHECK(open_full(6, FC_MODE_DOUBLE, FC_RESOLUTION_320X240) == 0);
+    game_close();
+    close_peer();
+
+    // The WM refuses to lend (EPERM): game_open fails and nothing stays open.
+    fake_reset();
+    fake_fail_lend(EPERM);
+    errno = 0;
+    CHECK(game_open("t", GAME_FULLSCREEN) == -1 && errno == EPERM && fake_closes() == 1);
+    // No card for the game: ENODEV, the lend undone.
+    fake_reset();
+    card_open_err = ENODEV;
+    errno = 0;
+    CHECK(game_open("t", GAME_FULLSCREEN) == -1 && errno == ENODEV);
+    CHECK(!fake_lent() && fake_closes() == 1);
+    card_open_err = 0;
+    // No WM at all: the card alone, no lending.
+    fake_reset();
+    fake_fail_open(ENOENT);
+    wire_n = 0;
+    card_peer = -1;
+    canned_n = 0;
+    card_info(6, FC_MODE_TERMINAL, 0);
+    card_info(6, FC_MODE_DOUBLE, FC_RESOLUTION_320X240);
+    CHECK(game_open("t", GAME_FULLSCREEN) == 0 && game_is_fullscreen() && !fake_lent());
+    game_close();
+    CHECK(!game_is_fullscreen() && fake_closes() == 0);
+    close_peer();
+    fake_fail_open(0);
+    errno = 0;
+    CHECK(game_open("t", 2) == -1 && errno == EINVAL);  // unknown flag
+}
+
+static void test_card_slots(void)
+{
+    CHECK(open_ready() == 0);
+    uint8_t fvb[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 0, 0 };
+    int a = game_image_upload(fvb, sizeof fvb);
+    int b = game_image_upload(fvb, sizeof fvb);
+    CHECK(a == 1 && b == 2);
+    card_drain();
+    uint8_t up[256];
+    int n0 = fc_upload_image(up, sizeof up, 0, fvb, sizeof fvb);
+    int n1 = fc_upload_image(up + n0, sizeof up - (size_t)n0, 1, fvb, sizeof fvb);
+    CHECK(wire_has(up, (size_t)(n0 + n1)));             // slots 0 then 1: lowest free first
+    size_t before = wire_n;
+    game_image_free(a);
+    int c = game_image_upload(fvb, sizeof fvb);
+    CHECK(c == 1);                                      // the library's handle is reused too
+    card_drain();
+    uint8_t del[8];
+    int dn = fc_delete_image(del, sizeof del, 0);
+    CHECK(wire_n > before && memmem(wire + before, wire_n - before, del, (size_t)dn) != NULL);
+    CHECK(memmem(wire + before, wire_n - before, up, (size_t)n0) != NULL);   // slot 0 again
+    game_close();
+    close_peer();
+}
+
+// ---- Full-screen loop: pacing, LOST, the escape hatch ----
+
+typedef struct {
+    int updates, draws, expose, lost_w, lost_h;
+    int stop_after;
+    bool answer;                // answer each swap with "frame shown", one update later
+    size_t swaps_seen;
+} fscounts;
+
+// Each update stands for one step of time passing: the fake clock moves on
+// (so the loop never waits for real) and the card answers the swaps it saw.
+static void fs_update(void *u)
+{
+    fscounts *c = u;
+    c->updates++;
+    fake_advance(16667);
+    card_drain();
+    int swaps = count_byte(0x2C);
+    if (c->answer) {
+        for (; (int)c->swaps_seen < swaps; c->swaps_seen++)
+            card_frame_shown();
+    }
+    if (c->updates >= c->stop_after)
+        game_quit();
+}
+
+static void fs_draw(void *u)
+{
+    ((fscounts *)u)->draws++;
+}
+
+static void fs_event(const game_event *ev, void *u)
+{
+    fscounts *c = u;
+    if (ev->type == GAME_EV_EXPOSE) {
+        c->expose++;
+        c->lost_w = ev->w;
+        c->lost_h = ev->h;
+    }
+}
+
+static void test_card_loop(void)
+{
+    game_callbacks cb = { .update = fs_update, .draw = fs_draw, .event = fs_event };
+
+    // The card answers: a frame at least every second step (the answer comes
+    // one update after the swap, the next frame one after that).
+    CHECK(open_ready() == 0);
+    fscounts c = { .stop_after = 60, .answer = true };
+    CHECK(game_run(&cb, &c) == 0);
+    card_drain();
+    CHECK(c.updates == 60);
+    CHECK(c.draws >= 28 && c.draws <= 31);
+    CHECK(count_byte(0x2C) == c.draws);                 // each frame ends with one swap
+    game_close();
+    close_peer();
+
+    // The card never answers: updates keep running while a frame is in
+    // flight; a frame goes after the 100 ms give-up.
+    CHECK(open_ready() == 0);
+    c = (fscounts){ .stop_after = 60 };
+    CHECK(game_run(&cb, &c) == 0);
+    card_drain();
+    CHECK(c.updates == 60);
+    CHECK(c.draws >= 8 && c.draws <= 11);               // 1 s of steps, a frame per ~7 steps
+    game_close();
+    close_peer();
+
+    // The card went back to terminal mode (an info that isn't 320x240
+    // double): the mode again, the images re-uploaded, the whole screen exposed.
+    CHECK(open_ready() == 0);
+    uint8_t fvb[9 + 8 * 16] = { 'F', 'B', 1, 16, 0, 16, 0, 0, 0 };
+    CHECK(game_image_upload(fvb, sizeof fvb) == 1);
+    card_drain();
+    size_t before = wire_n;
+    card_info(6, FC_MODE_TERMINAL, 0);
+    c = (fscounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0);
+    card_drain();
+    uint8_t mode[16], up[256];
+    size_t mode_n = (size_t)fc_mode_switch(mode, sizeof mode, FC_MODE_DOUBLE, FC_RESOLUTION_320X240);
+    size_t up_n = (size_t)fc_upload_image(up, sizeof up, 0, fvb, sizeof fvb);
+    CHECK(memmem(wire + before, wire_n - before, mode, mode_n) != NULL);
+    CHECK(memmem(wire + before, wire_n - before, up, up_n) != NULL);
+    CHECK(c.expose == 1 && c.lost_w == GAME_W && c.lost_h == GAME_H);
+    game_close();
+    close_peer();
+
+    // Events: keys and the mouse arrive as the card's, in game coordinates.
+    CHECK(open_ready() == 0);
+    uint8_t key[] = { FC_EV_KEYBOARD, 0x10, 0, 0, GAME_KEY_SPACE, ' ' };
+    card_send(key, sizeof key);
+    c = (fscounts){ .stop_after = 2 };
+    CHECK(game_run(&cb, &c) == 0 && game_key_down(GAME_KEY_SPACE));
+    game_close();
+    close_peer();
+}
+
+static void test_escape(void)
+{
+    wm_event bs = { .type = WM_EV_CARD,
+                    .card = { .type = FC_EV_KEYBOARD, .pressed = true,
+                              .modifiers = GAME_MOD_CTRL | GAME_MOD_ALT, .key = { .hid = 0x2A } } };
+    CHECK(gin_is_escape(&bs));
+    bs.card.modifiers = GAME_MOD_CTRL;
+    CHECK(!gin_is_escape(&bs));
+    bs.card.modifiers = GAME_MOD_CTRL | GAME_MOD_ALT | GAME_MOD_SHIFT;
+    CHECK(gin_is_escape(&bs));
+    bs.card.pressed = false;
+    CHECK(!gin_is_escape(&bs));
+    bs.card.pressed = true;
+    bs.card.key.hid = GAME_KEY_ESCAPE;
+    CHECK(!gin_is_escape(&bs));
+    bs.type = WM_EV_FOCUS;
+    CHECK(!gin_is_escape(&bs));
+}
+
 int main(void)
 {
     test_clock();
@@ -336,6 +673,11 @@ int main(void)
     test_draw();
     test_images();
     test_loop();
+    test_pace();
+    test_card_open();
+    test_card_slots();
+    test_card_loop();
+    test_escape();
     if (failures) {
         printf("test_game: %d of %d checks failed\n", failures, checks);
         return 1;

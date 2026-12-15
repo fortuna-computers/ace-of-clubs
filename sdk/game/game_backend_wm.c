@@ -3,7 +3,6 @@
 #include "game_backend.h"
 
 #include <errno.h>
-#include <time.h>
 
 static int win = -1;
 
@@ -15,7 +14,7 @@ static int gone(int r)
     return r;
 }
 
-int gb_open(const char *title, int w, int h)
+static int w_open(const char *title, int w, int h)
 {
     if (wm_connect() < 0)
         return -1;
@@ -31,7 +30,7 @@ int gb_open(const char *title, int w, int h)
     return 0;
 }
 
-void gb_close(void)
+static void w_close(void)
 {
     if (win >= 0)
         wm_window_destroy(win);
@@ -39,34 +38,52 @@ void gb_close(void)
     wm_disconnect();
 }
 
-int gb_draw(const uint8_t *bytes, size_t n)
+static int w_draw(const uint8_t *bytes, size_t n)
 {
     return gone(wm_draw(win, bytes, n));
 }
 
-int gb_image_alloc(void)
+static int w_image_alloc(void)
 {
     return gone(wm_image_alloc());
 }
 
-int gb_image_free(int slot)
+static int w_image_free(int slot)
 {
     return gone(wm_image_free(slot));
 }
 
-int gb_upload(int slot, const void *fvb, size_t n)
+static int w_upload(int slot, const void *fvb, size_t n)
 {
     return gone(wm_upload(slot, fvb, n));
 }
 
-int gb_event_next(wm_event *ev, int timeout_ms)
+static int w_event_next(wm_event *ev, int timeout_ms)
 {
     return gone(wm_event_next(ev, timeout_ms));
 }
 
-int64_t gb_now_us(void)
+// Lend the card to this game (wm_fullscreen): wait for the window's focus
+// first (the WM refuses a window that doesn't have it), 1 s at most; other
+// events seen meanwhile are dropped (the game isn't running yet).
+int gb_lend(bool on)
 {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+    if (on) {
+        int64_t end = gb_now_us() + 1000000;
+        for (;;) {
+            int64_t left = end - gb_now_us();
+            wm_event ev;
+            if (left <= 0 || wm_event_next(&ev, (int)(left / 1000)) <= 0)
+                break;
+            if (ev.type == WM_EV_FOCUS && ev.focus_in)
+                break;
+        }
+    }
+    return gone(wm_fullscreen(win, on));
 }
+
+const gbackend gb_window = {
+    .open = w_open, .close = w_close, .draw = w_draw, .frame_end = NULL,
+    .image_alloc = w_image_alloc, .image_free = w_image_free, .upload = w_upload,
+    .event_next = w_event_next, .paced = false,
+};

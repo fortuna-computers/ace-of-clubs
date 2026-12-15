@@ -13,3 +13,8 @@ void fake_advance(int64_t us);              // the clock moves on
 int fake_uploads(int slot);                 // uploads into slot so far
 int fake_slots_live(void);                  // slots allocated and not freed
 void fake_fail_events(int err);             // gb_event_next fails from now on with err
+void fake_fail_lend(int err);                // gb_lend fails from now on with err
+bool fake_lent(void);                       // the card is lent now
+int fake_opens(void);                       // window opens and closes so far
+int fake_closes(void);
+void fake_fail_open(int err);                // the window open fails with err (ENOENT: no WM)

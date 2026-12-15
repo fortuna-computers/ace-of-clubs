@@ -29,6 +29,26 @@ void gfps_init(gfps *f, int64_t now_us);
 void gfps_frame(gfps *f, int64_t now_us);
 int gfps_get(gfps *f, int64_t now_us);
 
+// Frame pacing on the card's "frame shown" events (full screen; 9.17f2 reuses
+// it for windows): at most GPACE_MAX_IN_FLIGHT frames sent and not yet shown.
+// A frame whose event doesn't come within GPACE_TIMEOUT_US (minimized, LOST)
+// is given up, so the loop never stalls. Pure.
+#define GPACE_MAX_IN_FLIGHT 1
+#define GPACE_TIMEOUT_US 100000
+
+typedef struct {
+    int in_flight;
+    int64_t sent_us;            // when the last frame was sent
+    unsigned misses;            // frames given up on, in all
+} gpace;
+
+void gpace_init(gpace *p);
+bool gpace_ready(gpace *p, int64_t now_us);         // may a frame be sent now?
+void gpace_sent(gpace *p, int64_t now_us);
+void gpace_shown(gpace *p);                         // a "frame shown" arrived
+void gpace_reset(gpace *p);                         // nothing in flight (LOST)
+int64_t gpace_wait_us(const gpace *p, int64_t now_us);   // until a frame is given up; -1 if none in flight
+
 // ---- game_input.c: wm/card events to game_event, key state ----
 
 typedef void (*gin_emit)(const game_event *ev, void *ctx);
@@ -38,6 +58,8 @@ void gin_reset(void);                                   // no key held
 // releases every held key). LOST is game_main.c's, not handled here.
 void gin_translate(const wm_event *ev, gin_emit emit, void *ctx);
 bool gin_key_down(uint8_t key);
+// Ctrl+Alt+Backspace pressed: full screen's escape hatch (not delivered as an event).
+bool gin_is_escape(const wm_event *ev);
 
 // ---- game_draw.c: the frame's command buffer ----
 

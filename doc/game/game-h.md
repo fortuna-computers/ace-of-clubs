@@ -31,7 +31,10 @@ what failed to stderr, starting with `game:` (for example `game: image
 #define GAME_W 320
 #define GAME_H 240
 
+#define GAME_FULLSCREEN 1
+
 int game_open(const char *title, unsigned flags);
+bool game_is_fullscreen(void);
 void game_close(void);
 ```
 
@@ -39,17 +42,36 @@ void game_close(void);
 
 `game_open` connects to the window manager and opens the game's window: a
 320x240 client part that can't be resized or maximized, titled `title`,
-placed by the window manager, black (color 0) until drawn. `flags` is 0
-(reserved for full screen, later).
+placed by the window manager, black (color 0) until drawn. `flags` is 0 or
+`GAME_FULLSCREEN`.
 
-`game_close` frees the game's images and their card slots, destroys the
-window and disconnects. A game may open again after it.
+With `GAME_FULLSCREEN` the game runs full screen: the card at 320x240, double
+buffered, driven by the game itself (see [Full screen](overview.md#full-screen)).
+With a window manager running, the game still opens its window, asks the
+window manager to lend it the card, and the desktop freezes until the game
+closes; with none running, the game opens the card directly.
+
+`game_is_fullscreen` is true while the game runs full screen.
+
+While a game runs full screen, **Ctrl+Alt+Backspace** is the way out: the
+library logs `game: Ctrl+Alt+Backspace: leaving` on stderr, calls
+`game_close` (the card goes back to the window manager) and exits the program
+with status 1. The game never sees that key.
+
+`game_close` frees the game's images and their card slots, gives the card
+back (full screen), destroys the window and disconnects. A game may open
+again after it.
 
 ### Return value
 
 `game_open`: 0, or -1 and `errno`: `EISCONN` (already open), or the window
-manager's errors (`ENOENT`: it is not running; `ENOSPC`: the card has no
-free window; see [wm_client.h](../developer/gui/wm-client.md)).
+manager's errors (`ENOENT`: it is not running, windowed only; `ENOSPC`: the
+card has no free window; see [wm_client.h](../developer/gui/wm-client.md)).
+`EINVAL`: an unknown flag. Full screen also fails with `ENODEV` (no card, or
+a card whose protocol is older than 5, which has no frame events), `ENOMEM`
+(the card has no memory for 320x240 double buffered) and the window
+manager's `EPERM` or `EBUSY` (the window doesn't have the focus, or the card
+is lent already).
 
 ## The loop
 

@@ -17,6 +17,10 @@ static int64_t now;
 static bool slot_used[SLOTS];
 static int uploads[SLOTS];
 static int event_err;
+static int lend_err;
+static int open_err;
+static bool lent;
+static int opens, closes;
 
 void fake_reset(void)
 {
@@ -29,6 +33,10 @@ void fake_reset(void)
     memset(slot_used, 0, sizeof slot_used);
     memset(uploads, 0, sizeof uploads);
     event_err = 0;
+    lend_err = 0;
+    open_err = 0;
+    lent = false;
+    opens = closes = 0;
 }
 
 const uint8_t *fake_drawn(size_t *n)
@@ -65,24 +73,55 @@ int fake_slots_live(void)
     return n;
 }
 
+void fake_fail_lend(int err)
+{
+    lend_err = err;
+}
+
+void fake_fail_open(int err)
+{
+    open_err = err;
+}
+
+bool fake_lent(void)
+{
+    return lent;
+}
+
+int fake_opens(void)
+{
+    return opens;
+}
+
+int fake_closes(void)
+{
+    return closes;
+}
+
 void fake_fail_events(int err)
 {
     event_err = err;
 }
 
-int gb_open(const char *title, int w, int h)
+static int f_open(const char *title, int w, int h)
 {
     (void)title;
     (void)w;
     (void)h;
+    if (open_err) {
+        errno = open_err;
+        return -1;
+    }
+    opens++;
     return 0;
 }
 
-void gb_close(void)
+static void f_close(void)
 {
+    closes++;
 }
 
-int gb_draw(const uint8_t *bytes, size_t n)
+static int f_draw(const uint8_t *bytes, size_t n)
 {
     if (n > WM_BATCH_MAX) {
         errno = EMSGSIZE;
@@ -95,7 +134,7 @@ int gb_draw(const uint8_t *bytes, size_t n)
     return 0;
 }
 
-int gb_image_alloc(void)
+static int f_image_alloc(void)
 {
     for (int i = 0; i < SLOTS; i++) {
         if (!slot_used[i]) {
@@ -107,13 +146,13 @@ int gb_image_alloc(void)
     return -1;
 }
 
-int gb_image_free(int slot)
+static int f_image_free(int slot)
 {
     slot_used[slot] = false;
     return 0;
 }
 
-int gb_upload(int slot, const void *fvb, size_t n)
+static int f_upload(int slot, const void *fvb, size_t n)
 {
     (void)fvb;
     (void)n;
@@ -121,7 +160,7 @@ int gb_upload(int slot, const void *fvb, size_t n)
     return 0;
 }
 
-int gb_event_next(wm_event *ev, int timeout_ms)
+static int f_event_next(wm_event *ev, int timeout_ms)
 {
     if (event_err) {
         errno = event_err;
@@ -137,6 +176,22 @@ int gb_event_next(wm_event *ev, int timeout_ms)
     qlen--;
     return 1;
 }
+
+int gb_lend(bool on)
+{
+    if (lend_err) {
+        errno = lend_err;
+        return -1;
+    }
+    lent = on;
+    return 0;
+}
+
+const gbackend gb_window = {
+    .open = f_open, .close = f_close, .draw = f_draw, .frame_end = NULL,
+    .image_alloc = f_image_alloc, .image_free = f_image_free, .upload = f_upload,
+    .event_next = f_event_next, .paced = false,
+};
 
 int64_t gb_now_us(void)
 {

@@ -128,3 +128,10 @@ void gin_translate(const wm_event *in, gin_emit emit, void *ctx)
     }
     emit(&ev, ctx);
 }
+
+bool gin_is_escape(const wm_event *ev)
+{
+    return ev->type == WM_EV_CARD && ev->card.type == FC_EV_KEYBOARD && ev->card.pressed
+           && ev->card.key.hid == 0x2A   // Backspace
+           && (ev->card.modifiers & (GAME_MOD_CTRL | GAME_MOD_ALT)) == (GAME_MOD_CTRL | GAME_MOD_ALT);
+}

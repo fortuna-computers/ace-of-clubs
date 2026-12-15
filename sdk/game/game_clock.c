@@ -64,3 +64,42 @@ int gfps_get(gfps *f, int64_t now_us)
     roll(f, now_us);
     return f->last;
 }
+
+void gpace_init(gpace *p)
+{
+    *p = (gpace){ 0 };
+}
+
+bool gpace_ready(gpace *p, int64_t now_us)
+{
+    if (p->in_flight > 0 && now_us - p->sent_us >= GPACE_TIMEOUT_US) {
+        p->in_flight = 0;
+        p->misses++;
+    }
+    return p->in_flight < GPACE_MAX_IN_FLIGHT;
+}
+
+void gpace_sent(gpace *p, int64_t now_us)
+{
+    p->in_flight++;
+    p->sent_us = now_us;
+}
+
+void gpace_shown(gpace *p)
+{
+    if (p->in_flight > 0)
+        p->in_flight--;
+}
+
+void gpace_reset(gpace *p)
+{
+    p->in_flight = 0;
+}
+
+int64_t gpace_wait_us(const gpace *p, int64_t now_us)
+{
+    if (p->in_flight == 0)
+        return -1;
+    int64_t left = p->sent_us + GPACE_TIMEOUT_US - now_us;
+    return left > 0 ? left : 0;
+}

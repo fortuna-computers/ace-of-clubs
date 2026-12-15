@@ -28,7 +28,7 @@ Colors are the card's palette, numbers 0 to 15.
 
 A game always draws into 320x240 pixels, with (0, 0) at the top left. In a
 window, that is the window's client part, which can't be resized. Drawing
-outside it is clipped by the card. (Full screen comes later.)
+outside it is clipped by the card. Full screen is the same 320x240 on the whole screen.
 
 ## Images live in card slots
 
@@ -60,6 +60,29 @@ only after at least one step.
 In a window, the window manager copies each batch to the card along with
 every other program's drawing; a full frame with a clear and a few shapes
 reaches about 40 frames a second there.
+
+## Full screen
+
+`game_open(title, GAME_FULLSCREEN)` runs the game full screen: the card
+switches to 320x240 with a double buffer, so a frame is drawn in the hidden
+buffer and shown whole by a swap, with no flicker. The game talks to the card
+itself. With a window manager running, the game borrows the card from it:
+the desktop, bar and other windows stop drawing and get no input until the
+game closes or exits (or dies), then everything comes back. With no window
+manager the game opens the card directly and the card returns to the text
+terminal at `game_close`.
+
+Frames are paced by the card: after each swap the card says when the frame
+was shown (at the next VSync), and the game sends the next frame only then,
+so the game runs at the screen's 60 frames a second without queueing frames
+ahead. If that answer doesn't come within 100 ms the next frame goes out
+anyway. Update steps keep their fixed rate meanwhile.
+
+If the card is reset to text mode under the game (kshell ran), the library
+sets the mode again, uploads the images again and sends `GAME_EV_EXPOSE`.
+
+The way out of a game that doesn't answer is **Ctrl+Alt+Backspace**, which
+leaves full screen and ends the program (see [game.h](game-h.md)).
 
 ## Drawing without a back buffer
 

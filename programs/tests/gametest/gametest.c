@@ -204,13 +204,14 @@ static void test_draw(void)
 typedef struct {
     int updates, draws;
     long start;
+    long run_ms;
 } run_state;
 
 static void on_update(void *user)
 {
     run_state *s = user;
     s->updates++;
-    if (now_ms() - s->start >= 2000)
+    if (now_ms() - s->start >= s->run_ms)
         game_quit();
 }
 
@@ -224,7 +225,7 @@ static void on_draw(void *user)
 
 static void test_run(void)
 {
-    run_state s = { 0 };
+    run_state s = { .run_ms = 2000 };
     game_callbacks cb = { on_update, on_draw, NULL };
     game_set_fps(60);
     s.start = now_ms();
@@ -238,6 +239,53 @@ static void test_run(void)
     CHECK(game_ticks() >= 2000);
 }
 
+// Full screen under the WM: the card lent, 60 fps paced on "frame shown",
+// the card back at game_close (a connection of ours is answered again).
+static void test_fullscreen(void)
+{
+    game_close();                           // the window of test_open
+    CHECK(game_open("gametest fs", GAME_FULLSCREEN) == 0);
+    CHECK(game_is_fullscreen());
+    int img = game_image_upload(fvb, sizeof fvb);
+    CHECK(img > 0);
+    game_image(10, 10, img);
+    CHECK(game_flush() == 0);
+
+    run_state s = { .run_ms = 2000 };
+    game_callbacks cb = { on_update, on_draw, NULL };
+    game_set_fps(60);
+    s.start = now_ms();
+    CHECK(game_run(&cb, &s) == 0);
+    int fps = game_fps();
+    printf("gametest: full screen: %d updates, %d frames in %ld ms; game_fps %d\n",
+           s.updates, s.draws, now_ms() - s.start, fps);
+    CHECK(fps >= 55);
+    CHECK(s.updates >= 110 && s.updates <= 130);
+
+    game_close();
+    CHECK(!game_is_fullscreen());
+    CHECK(wm_connect() == 0);
+    CHECK(list());                          // the WM answers: it has the card back
+    wm_disconnect();
+    usleep(300000);                         // let the WM finish recovering
+}
+
+// With no WM: the card is opened directly, runs 1 s, and goes back to
+// terminal mode at game_close (game.t checks sh answers after).
+static int run_nowm(void)
+{
+    CHECK(game_open("gametest", GAME_FULLSCREEN) == 0);
+    CHECK(game_is_fullscreen());
+    run_state s = { .start = now_ms(), .run_ms = 1000 };
+    game_callbacks cb = { on_update, on_draw, NULL };
+    CHECK(game_run(&cb, &s) == 0);
+    CHECK(game_fps() >= 55 || s.updates < 100);
+    game_close();
+    CHECK(!game_is_fullscreen());
+    printf("gametest nowm: %d passed, %d failed\n", passed, failed);
+    return failed ? 1 : 0;
+}
+
 static void test_close(void)
 {
     game_close();
@@ -248,9 +296,15 @@ static void test_close(void)
 
 int main(int argc, char **argv)
 {
-    (void)argv;
+    if (argc == 2 && strcmp(argv[1], "nowm") == 0) {
+        if (exists("/mq/wm")) {
+            fprintf(stderr, "gametest: a window manager is running already; stop it first\n");
+            return 1;
+        }
+        return run_nowm();
+    }
     if (argc != 1) {
-        fprintf(stderr, "usage: gametest\n");
+        fprintf(stderr, "usage: gametest [nowm]\n");
         return 2;
     }
     if (exists("/mq/wm")) {
@@ -261,6 +315,7 @@ int main(int argc, char **argv)
     test_open();
     test_draw();
     test_run();
+    test_fullscreen();
     test_close();
     CHECK(!file_has(LOG, "out of sync"));   // no card errors all along
     if (wm_pid > 0) {

@@ -40,8 +40,8 @@ anything else it lacks, for 14.24b's shims.
    one, under the name `qsort_r`).
 2. **The kernel's** (they touch files or paths, so they go through the
    kernel's tracked fds and path resolution):
-   - `fsync(fd)`: FatFs `f_sync` on the file under the fd. Return 0 on pipes
-     and terminals? No: `EINVAL` for an fd that is not a file, as POSIX says.
+   - `fsync(fd)`: FatFs `f_sync` on the file under the fd. `EINVAL` for an fd
+     that is not a file (pipe, terminal), as POSIX says.
    - `realpath(path, resolved)`: the kernel's path resolution (current
      directory, `.`, `..`, the mount points), then `stat` to fail with
      `ENOENT` like POSIX. Supports `resolved == NULL` (malloc'd result,
@@ -82,8 +82,8 @@ anything else it lacks, for 14.24b's shims.
      functions"), plus whatever the 14.24a grep found. `pread`/`pwrite` as
      save offset + `lseek` + `read`/`write` + restore (single-threaded, so
      safe), `getuid` 0, `getpwuid_r` `ENOENT` (libgit2 then uses `$HOME`),
-     `fchmod` no-op returning 0, `futimens` via `utime`-less no-op (FAT
-     times are not used by git's index logic beyond racy checks; note it in
+     `fchmod` no-op returning 0, `futimens` a no-op returning 0 (git's
+     index uses file times only for its racy-entry checks; note it in
      README.ace), `timegm` our own. Included with `-include` so upstream
      files stay unchanged.
 3. **Build:** `ACE_LIBGIT2` in `sdk/ace.mk` and `sdk/ace-program.cmake` (the
@@ -166,9 +166,8 @@ anything else it lacks, for 14.24b's shims.
    and at the end): init/add/commit/status/log/diff; `clone` of a local bare
    repo; commit + `push` back; a second clone, commit, push; `pull`
    fast-forward in the first; a conflicting change on both sides then
-   `pull` (conflict exit 1, markers present), fix, `add`, `commit`, `push`;
-   `.git-credentials` parsing through a `file://` remote is not possible,
-   so credentials are tested only by hand.
+   `pull` (conflict exit 1, markers present), fix, `add`, `commit`, `push`.
+   Local remotes never ask for credentials, so those are checked by hand.
    Network check: `clone --depth 1` of the small public HTTPS repo, in the
    battery's network part like `fetch`'s test.
    `COVERAGE.md`: `git.t`'s checks; in "Checks by hand": push to GitHub over

@@ -1,6 +1,6 @@
 # ace/audio.h
 
-Sound. The kernel mixes every source into one output (the headphone jack and the speaker), so programs never fight over it; the master volume applies to all of them. The system beep, the 16-channel synthesizer and PCM streams are available. Every call returns -1 and sets `errno` on failure.
+Sound. The kernel mixes every source into one output (the headphone jack and the speaker), so programs never fight over it; the master volume applies to all of them. The system beep, the 16-channel synthesizer and PCM streams are available. Every call returns -1 and sets `errno` on failure. In Lua (`ace` module, [`lua-ace.md`](../lua/lua-ace.md)) a failure gives `nil, message, errno`, as `io.open` does.
 
 See also the [`beep`](../../user/apps/shell/beep.md) command.
 
@@ -30,7 +30,7 @@ Plays the system beep and returns at once: an 880 Hz tone of 100 ms with short f
 
 ### Notes
 
-Lua has no binding for this function yet.
+Lua: `ace.beep()` returns `true`.
 
 ## ace_audio_volume
 
@@ -102,7 +102,7 @@ Switches the speaker: `on` is 1 (plays) or 0 (off). It applies at once and is sa
 
 ### Notes
 
-Lua has no binding for these functions yet.
+Lua: `ace.audio_volume()`, `ace.audio_set_volume(v)`, `ace.audio_speaker()` (a boolean), `ace.audio_set_speaker(on)` (a boolean).
 
 ## Synthesizer
 
@@ -127,7 +127,7 @@ When every channel is taken, a `ACE_SYNTH_LOW` note fails with `EBUSY`; an `ACE_
 int ace_synth_play(int prio, int wave, const ace_adsr_t *env, uint32_t hz, int level);
 ```
 
-Starts a note and returns its handle. Errors: `EINVAL` (a bad priority, waveform, frequency, level, time or sustain), `EBUSY` (LOW priority, no free channel), `ENODEV` (no audio).
+Starts a note and returns its handle. Lua: `ace.synth_play(wave, hz, level [, env [, prio]])`, names instead of enums (see [`lua-ace.md`](../lua/lua-ace.md#audio)). Errors: `EINVAL` (a bad priority, waveform, frequency, level, time or sustain), `EBUSY` (LOW priority, no free channel), `ENODEV` (no audio).
 
 ## ace_synth_set
 
@@ -135,7 +135,7 @@ Starts a note and returns its handle. Errors: `EINVAL` (a bad priority, waveform
 int ace_synth_set(int handle, uint32_t hz, int level);
 ```
 
-Changes a note's frequency (at once, the phase goes on, no click) and level (ramped over the next block, so slides have no zipper noise). Allowed while the note releases. Returns 0. Errors: `EINVAL` (a handle below 16, or a bad frequency or level), `EPERM`, `ESTALE`.
+Changes a note's frequency (at once, the phase goes on, no click) and level (ramped over the next block, so slides have no zipper noise). Allowed while the note releases. Returns 0. Lua: `ace.synth_set(handle, hz, level)`. Errors: `EINVAL` (a handle below 16, or a bad frequency or level), `EPERM`, `ESTALE`.
 
 ## ace_synth_release
 
@@ -143,7 +143,7 @@ Changes a note's frequency (at once, the phase goes on, no click) and level (ram
 int ace_synth_release(int handle);
 ```
 
-Starts the note's release. Returns 0. Errors as `ace_synth_set`; `ESTALE` also for a note that is already releasing.
+Starts the note's release. Returns 0. Lua: `ace.synth_release(handle)`. Errors as `ace_synth_set`; `ESTALE` also for a note that is already releasing.
 
 ## ace_pcm_open
 
@@ -159,7 +159,7 @@ Opens a stream for raw samples and returns its file descriptor (write-only). `ra
 - If the program writes too slowly the stream plays silence (an underrun, counted by `audio` in kshell).
 - `read` fails with `EBADF`, `lseek` with `ESPIPE`.
 
-Returns the fd. Errors: `EINVAL` (bad rate, bits or channels), `EBUSY` (both streams are taken), `ENODEV` (no audio), `EMFILE` (no free fd).
+Returns the fd. Lua: `ace.pcm_open(rate, bits, channels)` gives the fd as an integer for `posix.write` and `posix.close`. Errors: `EINVAL` (bad rate, bits or channels), `EBUSY` (both streams are taken), `ENODEV` (no audio), `EMFILE` (no free fd).
 
 ## Example
 

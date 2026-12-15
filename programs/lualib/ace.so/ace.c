@@ -1,6 +1,6 @@
 // ace: the system's own calls (<ace.h>, <ace/*.h>) for Lua: processes,
 // mounts and the SD card, the terminal, the graphics card, kshell, reboot and halt, the
-// settings (config_*), Wi-Fi (wifi_*), NTP (ntp_*). Raw
+// settings (config_*), Wi-Fi (wifi_*), NTP (ntp_*), audio and I2C. Raw
 // sector access (ace_sd_read/write) is left out on purpose. Errors come back
 // as nil, message, errno, as in io.open. The standard calls are in `posix`.
 #include <errno.h>
@@ -8,9 +8,11 @@
 #include <string.h>
 
 #include <ace.h>
+#include <ace/audio.h>
 #include <ace/config.h>
 #include <ace/fs.h>
 #include <ace/gpu.h>
+#include <ace/i2c.h>
 #include <ace/mem.h>
 #include <ace/ntp.h>
 #include <ace/path.h>
@@ -475,6 +477,164 @@ static int l_path_resolve(lua_State *L)
     return 1;
 }
 
+// --- audio
+
+static int l_beep(lua_State *L)
+{
+    return result(L, ace_beep(), "beep");
+}
+
+static int l_audio_volume(lua_State *L)
+{
+    int v = ace_audio_volume();
+    if (v == -1)
+        return fail(L, "audio_volume");
+    lua_pushinteger(L, v);
+    return 1;
+}
+
+static int l_audio_set_volume(lua_State *L)
+{
+    lua_Integer v = luaL_checkinteger(L, 1);
+    // Out of int range is out of 0-100 too; C answers EINVAL for both.
+    return result(L, ace_audio_set_volume(v < -1 || v > 1000 ? 1000 : (int)v), "audio_set_volume");
+}
+
+static int l_audio_speaker(lua_State *L)
+{
+    int v = ace_audio_speaker();
+    if (v == -1)
+        return fail(L, "audio_speaker");
+    lua_pushboolean(L, v);
+    return 1;
+}
+
+static int l_audio_set_speaker(lua_State *L)
+{
+    luaL_checktype(L, 1, LUA_TBOOLEAN);
+    return result(L, ace_audio_set_speaker(lua_toboolean(L, 1)), "audio_set_speaker");
+}
+
+// An envelope field: absent keeps the default, otherwise a non-negative integer.
+static lua_Integer env_field(lua_State *L, int idx, const char *key, lua_Integer def)
+{
+    lua_getfield(L, idx, key);
+    lua_Integer v = def;
+    if (!lua_isnil(L, -1)) {
+        v = luaL_checkinteger(L, -1);
+        if (v < 0)
+            luaL_error(L, "envelope field '%s' must not be negative", key);
+    }
+    lua_pop(L, 1);
+    return v;
+}
+
+// Values past what C accepts are clamped to a value C refuses, so the answer is EINVAL.
+static uint16_t clamp16(lua_Integer v)
+{
+    return v > 65535 ? 65535 : (uint16_t)v;
+}
+
+// synth_play(wave, hz, level [, env [, prio]]) -> handle
+static int l_synth_play(lua_State *L)
+{
+    static const char *const waves[] = { "square", "sine", "triangle", "noise", NULL };
+    static const char *const prios[] = { "low", "high", NULL };
+    int wave = luaL_checkoption(L, 1, NULL, waves);
+    lua_Integer hz = luaL_checkinteger(L, 2);
+    lua_Integer level = luaL_checkinteger(L, 3);
+    int prio = luaL_checkoption(L, 5, "low", prios);
+    ace_adsr_t env;
+    const ace_adsr_t *envp = NULL;
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        env.attack_ms = clamp16(env_field(L, 4, "attack", 5));
+        env.decay_ms = clamp16(env_field(L, 4, "decay", 0));
+        lua_Integer sus = env_field(L, 4, "sustain", 100);
+        env.sustain = sus > 255 ? 255 : (uint8_t)sus;
+        env.release_ms = clamp16(env_field(L, 4, "release", 50));
+        envp = &env;
+    }
+    uint32_t uhz = hz < 0 || hz > 100000 ? 100000 : (uint32_t)hz;   // C refuses it
+    int lv = level < -1 || level > 1000 ? 1000 : (int)level;
+    int h = ace_synth_play(prio, wave, envp, uhz, lv);
+    if (h == -1)
+        return fail(L, "synth_play");
+    lua_pushinteger(L, h);
+    return 1;
+}
+
+static int l_synth_set(lua_State *L)
+{
+    lua_Integer h = luaL_checkinteger(L, 1);
+    lua_Integer hz = luaL_checkinteger(L, 2);
+    lua_Integer level = luaL_checkinteger(L, 3);
+    int r = ace_synth_set(h < -1 || h > 1000000 ? -1 : (int)h, hz < 0 || hz > 100000 ? 100000 : (uint32_t)hz,
+                          level < -1 || level > 1000 ? 1000 : (int)level);
+    return result(L, r, "synth_set");
+}
+
+static int l_synth_release(lua_State *L)
+{
+    lua_Integer h = luaL_checkinteger(L, 1);
+    return result(L, ace_synth_release(h < -1 || h > 1000000 ? -1 : (int)h), "synth_release");
+}
+
+// pcm_open(rate, bits, channels) -> fd (a plain integer: posix.write/close it)
+static int l_pcm_open(lua_State *L)
+{
+    lua_Integer rate = luaL_checkinteger(L, 1);
+    lua_Integer bits = luaL_checkinteger(L, 2);
+    lua_Integer ch = luaL_checkinteger(L, 3);
+    int fd = ace_pcm_open(rate < 0 || rate > 1000000 ? 1000000 : (uint32_t)rate,
+                          bits < 0 || bits > 100 ? 100 : (int)bits, ch < 0 || ch > 100 ? 100 : (int)ch);
+    if (fd == -1)
+        return fail(L, "pcm_open");
+    lua_pushinteger(L, fd);
+    return 1;
+}
+
+// --- I2C
+
+// i2c_transfer(addr, tx [, rxlen [, speed_hz]]) -> the rxlen bytes read ("" if none)
+static int l_i2c_transfer(lua_State *L)
+{
+    lua_Integer addr = luaL_checkinteger(L, 1);
+    size_t txlen;
+    const char *tx = luaL_checklstring(L, 2, &txlen);
+    lua_Integer rxlen = luaL_optinteger(L, 3, 0);
+    lua_Integer speed = luaL_optinteger(L, 4, 0);
+    luaL_argcheck(L, rxlen >= 0, 3, "negative length");
+    if (rxlen > ACE_I2C_LEN_MAX || txlen > ACE_I2C_LEN_MAX) {
+        errno = EINVAL;
+        return fail(L, "i2c_transfer");
+    }
+    uint8_t rx[ACE_I2C_LEN_MAX];
+    int r = ace_i2c_transfer(addr < -1 || addr > 1000 ? -1 : (int)addr,
+                             speed < 0 || speed > 10000000 ? 10000000 : (uint32_t)speed, tx, txlen, rx,
+                             (size_t)rxlen);
+    if (r == -1)
+        return fail(L, "i2c_transfer");
+    lua_pushlstring(L, (const char *)rx, (size_t)rxlen);
+    return 1;
+}
+
+static int l_i2c_scan(lua_State *L)
+{
+    uint8_t found[120];
+    int n = ace_i2c_scan(found, sizeof found);
+    if (n == -1)
+        return fail(L, "i2c_scan");
+    if (n > (int)sizeof found)
+        n = sizeof found;
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; i++) {
+        lua_pushinteger(L, found[i]);
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
 int luaopen_ace(lua_State *L)
 {
     static const luaL_Reg functions[] = {
@@ -509,6 +669,17 @@ int luaopen_ace(lua_State *L)
         { "wifi_status", l_wifi_status },
         { "ntp_status", l_ntp_status },
         { "ntp_sync", l_ntp_sync },
+        { "beep", l_beep },
+        { "audio_volume", l_audio_volume },
+        { "audio_set_volume", l_audio_set_volume },
+        { "audio_speaker", l_audio_speaker },
+        { "audio_set_speaker", l_audio_set_speaker },
+        { "synth_play", l_synth_play },
+        { "synth_set", l_synth_set },
+        { "synth_release", l_synth_release },
+        { "pcm_open", l_pcm_open },
+        { "i2c_transfer", l_i2c_transfer },
+        { "i2c_scan", l_i2c_scan },
         { NULL, NULL },
     };
     luaL_newlib(L, functions);

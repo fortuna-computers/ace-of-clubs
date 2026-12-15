@@ -117,5 +117,60 @@ if ace.sd_present() then
 end
 check(ace.tty_is_shown(1) ~= nil, "tty_is_shown")
 
+-- Audio (skipped without it) and I2C.
+local EINVAL, EACCES, ENXIO, ESTALE = 22, 13, 6, 133
+local function fails_with(errno, r, msg, e) return r == nil and e == errno end
+local vol, vmsg, verr = ace.audio_volume()
+if vol == nil then
+  print("skip: no audio (" .. tostring(vmsg) .. ")")
+else
+  check(ace.beep() == true, "beep")
+  check(ace.audio_set_volume(37) == true and ace.audio_volume() == 37, "audio volume")
+  ace.audio_set_volume(vol)
+  check(fails_with(EINVAL, ace.audio_set_volume(101)), "volume 101 is EINVAL")
+  local sp = ace.audio_speaker()
+  check(type(sp) == "boolean" and ace.audio_set_speaker(sp) == true, "speaker")
+  check(not pcall(ace.audio_set_speaker, 1), "speaker needs a boolean")
+  local h = ace.synth_play("square", 440, 10)
+  check(math.type(h) == "integer" and h >= 16, "synth_play: " .. tostring(h))
+  check(ace.synth_set(h, 880, 10) == true, "synth_set")
+  check(ace.synth_release(h) == true, "synth_release")
+  check(fails_with(ESTALE, ace.synth_release(h)), "second synth_release is ESTALE")
+  check(not pcall(ace.synth_play, "saw", 440, 10), "unknown wave raises")
+  check(math.type(ace.synth_play("sine", 440, 10, {attack = 0, decay = 50, sustain = 0})) == "integer",
+        "synth_play with an envelope")
+  check(fails_with(EINVAL, ace.synth_play("sine", 10, 10)), "synth_play hz 10 is EINVAL")
+  local hh = ace.synth_play("triangle", 440, 10, nil, "high")
+  check(math.type(hh) == "integer", "synth_play high priority")
+  if hh then ace.synth_release(hh) end
+  local fd = ace.pcm_open(8000, 8, 1)
+  check(math.type(fd) == "integer", "pcm_open")
+  if fd then
+    check(posix.write(fd, string.rep("\128", 800)) == 800, "pcm write")
+    check(posix.close(fd) == true, "pcm close")
+  end
+  check(fails_with(EINVAL, ace.pcm_open(7000, 8, 1)), "pcm_open rate 7000 is EINVAL")
+end
+
+local found = ace.i2c_scan()
+if found == nil then
+  print("skip: no I2C")
+else
+  local listed = {}
+  for _, a in ipairs(found) do listed[a] = true end
+  check(listed[0x68], "i2c_scan lists 0x68")
+  check(fails_with(EACCES, ace.i2c_transfer(0x68, "\0", 1)), "i2c 0x68 is EACCES")
+  check(fails_with(EINVAL, ace.i2c_transfer(0x80, "\0")), "i2c address 0x80 is EINVAL")
+  check(fails_with(EINVAL, ace.i2c_transfer(0x50, "", 0)), "i2c both lengths 0 is EINVAL")
+  check(fails_with(EINVAL, ace.i2c_transfer(0x50, "\0", 2000)), "i2c rxlen 2000 is EINVAL")
+  check(not pcall(ace.i2c_transfer, 0x50, "\0", -1), "i2c negative rxlen raises")
+  for a = 0x77, 0x08, -1 do
+    if not listed[a] then
+      check(fails_with(ENXIO, ace.i2c_transfer(a, "\0")), "i2c free address is ENXIO")
+      break
+    end
+  end
+end
+
 print(string.format("syscalls.lua: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

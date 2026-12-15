@@ -37,7 +37,7 @@ With the device at `addr` (7 bits): writes `txlen` bytes from `tx` and then, wit
 
 ### Notes
 
-Lua has no binding for this function yet.
+Lua: `ace.i2c_transfer(addr, tx [, rxlen [, speed_hz]])` returns the bytes read as a string (see [`lua-ace.md`](../lua/lua-ace.md#i2c)).
 
 ## ace_i2c_scan
 

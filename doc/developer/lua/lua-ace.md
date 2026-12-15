@@ -2,14 +2,14 @@
 
 `/sys/lualib/ace.so` gives Lua programs the system's own calls: processes as
 `ps` shows them, mounts and the SD card, the terminal on screen, the graphics
-card, kshell, the clean shutdown, the settings, Wi-Fi and NTP.
+card, kshell, the clean shutdown, the settings, Wi-Fi, NTP, audio and the I2C bus.
 
 ```lua fragment
 local ace = require "ace"
 ```
 
 The standard calls are in the [`posix` module](lua-posix.md). Raw sector access
-(`ace_sd_read`, `ace_sd_write`), the I2C bus and TLS (see [`ssl`](lua-ssl.md))
+(`ace_sd_read`, `ace_sd_write`) and TLS (see [`ssl`](lua-ssl.md))
 are left out.
 
 **Errors.** A call that fails returns `nil`, a message and the `errno` number,
@@ -62,6 +62,20 @@ prototype and its Lua prototype.
   [`ace/wifi.h`](../ace/ace-wifi.md).
 - `ace.ntp_sync()`, `ace.ntp_status()`: see [`ace/ntp.h`](../ace/ace-ntp.md).
 
+## Audio
+
+- `ace.beep()`: [`ace_beep`](../ace/ace-audio.md#ace_beep).
+- `ace.audio_volume()`, `ace.audio_set_volume(v)`: [`ace_audio_volume`](../ace/ace-audio.md#ace_audio_volume). The volume is an integer 0-100.
+- `ace.audio_speaker()`, `ace.audio_set_speaker(on)`: [`ace_audio_speaker`](../ace/ace-audio.md#ace_audio_speaker). `on` must be a boolean.
+- `ace.synth_play(wave, hz, level [, env [, prio]])`: [`ace_synth_play`](../ace/ace-audio.md#ace_synth_play), returns the handle. `wave` is `"square"`, `"sine"`, `"triangle"` or `"noise"`; `prio` is `"low"` (default) or `"high"`; `env` is nil (the default envelope) or a table `{attack=, decay=, sustain=, release=}` (ms, ms, 0-100, ms) where a missing field keeps the default (5, 0, 100, 50). An unknown name or a negative field raises an error.
+- `ace.synth_set(handle, hz, level)`, `ace.synth_release(handle)`: [`ace_synth_set`](../ace/ace-audio.md#ace_synth_set), [`ace_synth_release`](../ace/ace-audio.md#ace_synth_release).
+- `ace.pcm_open(rate, bits, channels)`: [`ace_pcm_open`](../ace/ace-audio.md#ace_pcm_open). Returns the file descriptor as a plain integer: write samples with `posix.write(fd, s)` and close it with `posix.close(fd)`. It is closed when the program ends, not by the garbage collector.
+
+## I2C
+
+- `ace.i2c_transfer(addr, tx [, rxlen [, speed_hz]])`: [`ace_i2c_transfer`](../ace/ace-i2c.md#ace_i2c_transfer). `tx` is a string (`""` for a pure read); returns the `rxlen` bytes read as a string (`""` when `rxlen` is 0 or missing). `speed_hz` 0 or missing means 100 kHz.
+- `ace.i2c_scan()`: [`ace_i2c_scan`](../ace/ace-i2c.md#ace_i2c_scan). Returns an array of the addresses that answered.
+
 ## Example
 
 A small report: processes and volumes.
@@ -75,5 +89,17 @@ end
 
 for _, m in ipairs(ace.mounts()) do
   print(string.format("%-7s %-7s %8d KB free", m.path, m.type, m.free // 1024))
+end
+```
+
+A falling note, as the C "pew":
+
+```lua fragment
+local ace = require "ace"
+local posix = require "posix"
+local h = assert(ace.synth_play("square", 1200, 30, {sustain = 0, decay = 300}))
+for hz = 1200, 300, -100 do
+  ace.synth_set(h, hz, 30)
+  posix.sleep(0.03)
 end
 ```

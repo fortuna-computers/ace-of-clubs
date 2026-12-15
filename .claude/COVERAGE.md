@@ -275,7 +275,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   error in a script, reading stdin, `lua -`.
 - `/sys/tests/dltest.lua` (C modules through `require`), `require` of a Lua
   file, a missing module.
-- `/sys/tests/syscalls.lua` (55 checks of the `posix` and `ace` modules: fds,
+- `/sys/tests/syscalls.lua` (55 checks of the `posix` and `ace` modules: fds, audio (skipped without it) and I2C,
   dirs, pipes, spawn/wait/kill, termios, clock, ps, mounts, SD info), the
   modules in `/sys/lualib`. Not checked: `ace.eject`/`mount`/`format`/`kshell`,
   `posix.clock_settime`, `tcsetpgrp`.

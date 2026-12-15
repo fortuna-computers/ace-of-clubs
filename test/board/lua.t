@@ -77,6 +77,7 @@ $ lua -e 'local ace = require("ace") print(type(ace.reboot) .. " " .. type(ace.h
 function function
 $ ls /sys/lualib | sort
 ace.so
+game.so
 ltn12.lua
 mbox.lua
 mime

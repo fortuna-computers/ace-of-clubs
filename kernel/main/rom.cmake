@@ -122,6 +122,8 @@ set(GAMES_COMMON "${CMAKE_CURRENT_LIST_DIR}/../../programs/games/common/pixmap.c
 set(program_sources_snake ${ACE_GAME} ${GAMES_COMMON})
 file(GLOB games_common_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/../../programs/games/common/*.h")
 set(program_depends_snake ${games_common_headers})
+set(program_sources_drop ${ACE_GAME} ${GAMES_COMMON})
+set(program_depends_drop ${games_common_headers})
 set(program_sources_gamedemo ${ACE_GAME})
 set(program_sources_gametest ${ACE_GAME})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).

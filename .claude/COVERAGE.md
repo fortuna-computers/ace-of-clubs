@@ -342,8 +342,8 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Left out (by hand): click through the tree at three depths, incl. a leaf from a multi-link row (`wifi`): page and title follow; a link between pages (gui README to `term.md`): node selected and branch opened; an `#anchor` link then Back (scroll restored); Back, Back, Forward; a new link after Back greys Forward; a link out of `doc/` (`https://`, `../kernel/...`): the box; `help nosuch.md` (error box, then Contents); the look and the resize.
 
 ### `games.t`: the games (task 9.4e; skipped without the card)
-- `snake` against the real WM and card: usage error (exit 2), no WM (exit 1), the window titled "Snake" in `wm list`, gone when the program is killed, the WM refused nothing (its log), the card back in terminal mode. Each later game adds a stanza.
-- Left out: playing (rules, drawing, sound, pause, focus loss, high scores) is by hand. The rules and `common/` are host-tested (`test_snake`, `test_games_common`).
+- `snake` and `drop` against the real WM and card: usage error (exit 2), no WM (exit 1), the window titled "Snake" in `wm list`, gone when the program is killed, the WM refused nothing (its log), the card back in terminal mode. Each later game adds a stanza.
+- Left out: playing (rules, drawing, sound, pause, focus loss, high scores) is by hand. The rules and `common/` are host-tested (`test_snake`, `test_drop`, `test_games_common`).
 
 ### `wificonf.t`: Wi-Fi config app (task 9.4a; skipped without the card)
 - `wificonf` against the real WM and card: usage error (exit 2), no WM (exit 1), the window titled "Wi-Fi" in `wm list` while the start-up scan runs, gone when the program is killed, the WM refused nothing (its log), then the card is back in terminal mode.

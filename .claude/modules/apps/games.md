@@ -8,6 +8,7 @@ Created by 9.4e1; each later game adds its files.
 
 - `programs/games/common/` (not a program: `rom.cmake` skips it and compiles `GAMES_COMMON` into each game): `pixmap.[ch]` (text sprite to FVB, `pixmap_load`), `scores.[ch]` (`$HOME/.scores`), `sound.[ch]` (mute, pause, sfx and tune wrappers), `keys.h` (P, M, Z, F2 on top of `GAME_KEY_*`), `test/test_common.c` (host, stubs the game library).
 - `programs/games/snake/`: `snake_rules.[ch]` (pure rules, `snake_tick` returns MOVED/ATE/DIED/WON), `snake.c` (sprites, drawing, keys, sound, tune), `test/test_snake.c`.
+- `programs/games/drop/`: `drop_rules.[ch]` (pure rules; `drop_events` returns what happened, as a bitmask), `drop.c` (sprites made in code, drawing, key repeat in `update`, sound, tune whose tempo follows the level), `test/test_drop.c`.
 - Build: `kernel/main/rom.cmake` (`games` in `rom_subdirs`, `games/common` in `rom_skip`, `program_sources_snake`); Start menu `programs/etc/start.menu` `[Games]`; host tests in `test/host.mk`; board `test/board/games.t`.
 
 ## Decisions

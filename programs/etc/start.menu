@@ -31,6 +31,7 @@ I2C Bus = /sys/wm/i2cgui
 
 [Games]
 Snake = /sys/games/snake
+Drop = /sys/games/drop
 
 [Demos]
 WM demo = /sys/tests/wmdemo

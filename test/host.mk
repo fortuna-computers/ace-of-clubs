@@ -453,6 +453,10 @@ TESTS += test_snake
 test_snake_SRC   = ../programs/games/snake/test/test_snake.c ../programs/games/snake/snake_rules.c
 test_snake_FLAGS = -std=c2x
 
+TESTS += test_drop
+test_drop_SRC   = ../programs/games/drop/test/test_drop.c ../programs/games/drop/drop_rules.c
+test_drop_FLAGS = -std=c2x
+
 TESTS += test_synth_keys
 test_synth_keys_SRC   = ../programs/wm/synth/test/test_synth_keys.c ../programs/wm/synth/synth_keys.c
 test_synth_keys_FLAGS = -std=c2x -I ../programs/wm/synth

@@ -5,6 +5,7 @@ Each one opens a 320x240 window. Start them from the Start menu's **Games**
 submenu, or from the shell (they are in `/sys/games`, not on the `PATH`).
 
 - [Snake](snake.md)
+- [Drop](drop.md)
 
 ## Keys every game has
 

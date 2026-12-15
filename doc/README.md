@@ -23,6 +23,7 @@ page:
       - [Wi-Fi configuration](user/apps/gui/wificonf.md)
       - [Settings](user/apps/gui/settings.md)
       - [Calculator](user/apps/gui/calc.md)
+      - [Player](user/apps/gui/player.md)
       - [Notepad](user/apps/gui/notepad.md)
       - [IDE](user/apps/gui/ide.md)
       - [Pixel Editor](user/apps/gui/pixed.md)

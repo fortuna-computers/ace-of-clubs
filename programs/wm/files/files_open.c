@@ -42,6 +42,8 @@ fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n)
         return FO_PIXED;
     if (has_ext(name, "md"))
         return FO_MDVIEW;
+    if (has_ext(name, "wav"))
+        return FO_PLAYER;
     if (has_text_ext(name))
         return FO_NOTEPAD;
     if (n > 0 && memchr(head, '\0', n))
@@ -60,6 +62,8 @@ const char *fo_opener_path(fo_opener o)
         return "/sys/wm/pixed";
     case FO_MDVIEW:
         return "/sys/wm/mdview";
+    case FO_PLAYER:
+        return "/sys/wm/player";
     default:
         return "/sys/wm/notepad";
     }

@@ -18,7 +18,9 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 
 - `programs/sh/play/`: `play.c` (the program), `play_core.[ch]` (time and info text, seek, key parser), `test/test_play.c` (host), `make_tone_wav.py` (made `programs/tests/tone.wav`) (11.10b); board test `test/board/audio.t`.
 
-(11.10c adds its files.)
+- `programs/wm/player/`: `player.c` (the window: one custom widget, playback, keys), `player_core.[ch]` (7-segment bits, title scroll, folder playlist, seek arithmetic; `pl_playlist` also returns the count, with the index through a pointer), `test/test_player.c` (host) (11.10c1). It links `programs/sh/play/play_core.c` for `play_seek_target` (`program_sources_player` in `kernel/main/rom.cmake`). Start menu entry in `programs/etc/start.menu`; Files opens `.wav` (`FO_PLAYER`).
+
+(11.10c2 adds the spectrum files.)
 
 ## Decisions
 

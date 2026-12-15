@@ -71,7 +71,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Done 2026-12-14; needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
 | 11.10 WAV playback (`modules/apps/player.md`, DECISIONS "WAV playback (11.10)"): a reader library, a text and a GUI player. Order: a → b, c1 → c2 (b and c1 independent). | ✅ | | |
-| &nbsp;&nbsp;&nbsp;11.10c1 GUI `player`: sleek dark window drawn in code (7-segment LCD, scrolling title, seek bar, transport, volume bar), folder playlist, Start menu, Files opens `.wav`. Plan [`player-app.md`](.claude/plans/player-app.md); needs 11.10a, 11.3c2 (11.3d for the volume bar). | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.10c2 Player spectrum: 256-point integer FFT, 16 bars with peak caps. Plan [`player-app.md`](.claude/plans/player-app.md); after 11.10c1. | ✅ | S | Sonnet |
 | 11.11 MP3 playback (`modules/apps/player.md`, DECISIONS "MP3 playback (11.11)"): minimp3 (Andre's OK 2026-12-14), `<mp3.h>`, `<audiofile.h>`; same GUI as 11.10 with MP3 added. Order: a → b → c. | ✅ | | |
 | &nbsp;&nbsp;&nbsp;11.11a Smoke: vendor minimp3 `sdk/mp3/`, `mp3smoke` measures µs/frame and stack on the board, `tone.mp3`; stop and report. Plan [`mp3-smoke.md`](.claude/plans/mp3-smoke.md). | ✅ | S | Sonnet |
@@ -332,6 +331,7 @@ What the shell (3) needs from the kernel.
 - [x] 11.9 Synthesizer program `/sys/wm/synth`: a slider widget `ui_slider` (11.9a), b the program with waveform, level and ADSR sliders, keyboard notes and an on-screen piano (2026-12-14; `doc/user/apps/gui/synth.md`, `modules/apps/synth.md`).
 - [x] 11.10a WAV reader `sdk/wav/` (`<wav.h>`: `wav_open`, `wav_open_mem`, `wav_read` always 16-bit, `wav_seek`; `ACE_WAV`), host `test_wav`, `doc/developer/wav.md`.
 - [x] 11.10b `play [-q] file...`: progress line, keys (space, arrows, n, q, Ctrl-C), `tone.wav`, `audio.t`, host `test_play` (`doc/user/apps/shell/play.md`).
+- [x] 11.10c1 GUI `player` (`programs/wm/player/`): dark LCD window, seek bar, transport buttons, volume wedge, folder playlist; Start menu entry, Files opens `.wav` (`doc/user/apps/gui/player.md`). Plan `.claude/plans/player-app.md` stays for 11.10c2.
 
 ### 12. Project webpage
 

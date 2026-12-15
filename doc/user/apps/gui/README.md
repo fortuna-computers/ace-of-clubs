@@ -8,6 +8,7 @@ Programs that open windows on the graphics card's screen.
 - [Settings](settings.md): background and appearance
 - [Calculator](calc.md): standard and programmer
 - [Synthesizer](synth.md): play notes from the keyboard
+- [Player](player.md): play WAV files
 - [Notepad](notepad.md): edit plain text
 - [IDE](ide.md): edit a Lua project's files
 - [Pixel Editor](pixed.md): draw 16-color FVB images

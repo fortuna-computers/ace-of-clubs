@@ -81,6 +81,8 @@ Nothing open.
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 | 16.7 Tell an executable file from a non-executable one (SD and ROM disk have no exec bit; ELF magic? a marker?): find a way; a PLAN session (`/planning`) picks it. |  |  |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
+| 16.9 fd use-after-free in threaded processes: `close(fd)` during another thread's blocking `read(fd)` frees the file under it. Per-syscall reference plus a per-process in-use list released when a task is killed: `.claude/plans/fd-refs.md`. | ✅ | M | Opus |
+| 16.10 Full code review of the WHOLE code base, first-party only (the 2026-12-15 review skipped `programs/*`, `sdk/ui`, `sdk/game`, `kernel/net`, `kernel/fs`, `kernel/audio`, kshell, drivers). Several sessions, one area each; findings to a report, fixes as tasks. |  |  |  |
 
 
 

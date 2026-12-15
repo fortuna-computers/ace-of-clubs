@@ -57,6 +57,11 @@ int file_truncate(file_t *f, off_t length)
     return f->ops->truncate ? f->ops->truncate(f, length) : -EINVAL;
 }
 
+int file_sync(file_t *f)
+{
+    return f->ops->sync ? f->ops->sync(f) : -EINVAL;
+}
+
 short file_poll(file_t *f, short events)
 {
     short ready = f->ops->poll ? f->ops->poll(f) : (short)(POLLIN | POLLOUT);

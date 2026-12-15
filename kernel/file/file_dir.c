@@ -46,9 +46,16 @@ static int dir_stat(file_t *f, struct stat *st)
     return 0;
 }
 
+// A directory has nothing buffered (FAT writes its entries with the files).
+static int no_flush(file_t *f)
+{
+    (void)f;
+    return 0;
+}
+
 static const file_ops_t dir_ops = {
     .read = dir_read, .write = dir_write, .lseek = dir_lseek, .close = dir_close,
-    .stat = dir_stat,
+    .stat = dir_stat, .sync = no_flush,
 };
 
 int file_open_dir(const char *path, file_t **out)

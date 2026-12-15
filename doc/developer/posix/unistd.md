@@ -4,7 +4,7 @@ File descriptors, the current directory, processes and the terminal. `fcntl.h` h
 
 ## Functions
 
-**Files and directories:** `read`, `write`, `close`, `lseek`, `isatty`, `chdir`, `getcwd`, `pipe`, `dup`, `dup2`, `access`, `ftruncate`, `faccessat`, `unlinkat`
+**Files and directories:** `read`, `write`, `close`, `lseek`, `isatty`, `chdir`, `getcwd`, `pipe`, `dup`, `dup2`, `access`, `ftruncate`, `fsync`, `faccessat`, `unlinkat`
 
 **Processes and the terminal:** `getpid`, `tcgetpgrp`, `tcsetpgrp`, `tcgetattr`, `tcsetattr`, `ioctl`, `sysconf`, `gethostname`
 
@@ -12,7 +12,7 @@ File descriptors, the current directory, processes and the terminal. `fcntl.h` h
 
 **Random bytes:** `getentropy`
 
-**Not supported:** `fork`, `exec*`, `getppid`, `getuid`, `geteuid`, `getgid`, `fsync`, `fdatasync`, `sync`, `truncate`, `pread`, `pwrite`, `readv`, `writev`, `dup3`, `pipe2`, `alarm`, `pause`, `ttyname`, `setsid`, `setpgid`, `getopt`
+**Not supported:** `fork`, `exec*`, `getppid`, `getuid`, `geteuid`, `getgid`, `fdatasync`, `sync`, `truncate`, `pread`, `pwrite`, `readv`, `writev`, `dup3`, `pipe2`, `alarm`, `pause`, `ttyname`, `setsid`, `setpgid`, `getopt`
 
 ## Different from POSIX
 
@@ -21,6 +21,7 @@ File descriptors, the current directory, processes and the terminal. `fcntl.h` h
 - `getcwd(NULL, size)` fails with `EINVAL` (it does not allocate).
 - `access` ignores the mode: whatever exists is readable, writable and runnable. Writing to `/sys` still fails (`EROFS`).
 - `ftruncate` works on files on `/sd`.
+- `fsync` flushes a file on `/sd` to the card. On a temporary file (`tmpfile`) or a directory it does nothing and returns 0; on a terminal, pipe or socket it fails with `EINVAL`.
 - `sleep`, `usleep` and `nanosleep` return early when Ctrl-C or `kill` stops the process; the remaining time reported is always 0.
 - `sysconf` knows `_SC_ARG_MAX` (16384) and `_SC_OPEN_MAX` (16); anything else fails with `EINVAL`.
 - `getentropy(buf, len)` fills `buf` from the hardware random number generator; `len` is at most 256 (more fails with `EINVAL`), and a null `buf` fails with `EFAULT`. The bytes are truly random while Wi-Fi is on (the radio feeds the generator); with Wi-Fi off it was seeded only once, at boot. There is no `/dev/random`.

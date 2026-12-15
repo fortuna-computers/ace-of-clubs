@@ -72,6 +72,7 @@ strtod
 abs
 labs
 qsort
+qsort_r             # the GNU one: cmp(a, b, arg), arg last (14.24a)
 bsearch
 rand
 srand
@@ -157,6 +158,8 @@ tcgetattr          proc_tcgetattr
 tcsetattr          proc_tcsetattr
 ioctl              proc_ioctl
 ftruncate          proc_ftruncate
+fsync              proc_fsync
+realpath           proc_realpath
 
 # sys/stat.h
 stat               proc_stat

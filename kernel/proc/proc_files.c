@@ -201,6 +201,16 @@ int proc_ftruncate(int fd, off_t length)
     return err != 0 ? fail(err) : 0;
 }
 
+int proc_fsync(int fd)
+{
+    int err;
+    file_t *f = proc_file_at(fd, "fsync", &err);
+    if (f == NULL)
+        return fail(err);
+    err = file_sync(f);
+    return err != 0 ? fail(err) : 0;
+}
+
 int proc_isatty(int fd)
 {
     int err;
@@ -475,6 +485,31 @@ int proc_stat(const char *path, struct stat *st)
     if (err == 0)
         err = proc_stat_full(full, st);
     return err == 0 ? 0 : fail(err);
+}
+
+// The absolute path of an existing file, with . and .. folded by the path
+// resolution (FAT has no symbolic links). resolved: a buffer of PATH_MAX
+// bytes (kernel paths are shorter), or NULL for one from proc_malloc, which the caller frees.
+char *proc_realpath(const char *path, char *resolved)
+{
+    char full[PATH_SIZE];
+    struct stat st;
+    int err = proc_resolve(path, full);
+    if (err == 0)
+        err = proc_stat_full(full, &st);
+    if (err != 0) {
+        errno = -err;
+        return NULL;
+    }
+    if (resolved == NULL) {
+        resolved = proc_malloc(strlen(full) + 1);
+        if (resolved == NULL) {
+            errno = ENOMEM;
+            return NULL;
+        }
+    }
+    strcpy(resolved, full);
+    return resolved;
 }
 
 // No permissions yet: whatever exists may be read, written and run (a

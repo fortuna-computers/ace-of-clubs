@@ -25,7 +25,7 @@ report to Andre before 14.24c.**
 - `doc/internals/processes.md` (no `fork`; 16 fds per process) and
   `doc/internals/memory.md` (programs' code and heap in PSRAM).
 
-## 14.24a: ABI additions (kernel; Effort S)
+## 14.24a: ABI additions (kernel; Effort S) — DONE: exported only `fsync`, `realpath`, `qsort_r` (libgit2 v1.9.7 calls no others; `qsort_r` is the GNU one, so 14.24b must make libgit2 pick `GIT_QSORT_GNU` and define `_GNU_SOURCE`)
 
 Before starting, download the libgit2 release chosen for 14.24b (the newest
 release, 1.9.x or later, from its GitHub releases; check its sha256 against

@@ -204,6 +204,12 @@ int file_stat(file_t *f, struct stat *st);
 // others give -EINVAL, as does a negative length. Returns 0 or -errno.
 int file_truncate(file_t *f, off_t length);
 
+// Write what is buffered for f to the card, like fsync(). VFS files flush
+// FatFs's cache; temporary files and directories have nothing to flush (0).
+// Others (terminals, pipes, sockets...) give -EINVAL, as POSIX says.
+// Returns 0 or -errno.
+int file_sync(file_t *f);
+
 // Whether f is a terminal.
 bool file_is_tty(const file_t *f);
 

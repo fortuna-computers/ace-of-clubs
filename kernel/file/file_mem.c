@@ -128,9 +128,16 @@ static int mem_truncate(file_t *f, off_t length)
     return mem_grow(m, (size_t)length);
 }
 
+// Memory only: nothing to flush.
+static int mem_sync(file_t *f)
+{
+    (void)f;
+    return 0;
+}
+
 static const file_ops_t mem_ops = {
     .read = mem_read, .write = mem_write, .lseek = mem_lseek, .close = mem_close,
-    .stat = mem_stat, .truncate = mem_truncate,
+    .stat = mem_stat, .truncate = mem_truncate, .sync = mem_sync,
 };
 
 // A memory file holding m, or -ENOMEM (m and its data freed).

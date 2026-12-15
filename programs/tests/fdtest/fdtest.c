@@ -5,9 +5,12 @@
 // fdtest.out, so the summary goes to stderr.
 // fdtest leave: opens a file and ends without closing it (the kernel
 // closes it and logs it).
+#define _GNU_SOURCE   // newlib gives <stdlib.h>'s qsort_r the BSD order otherwise
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -60,6 +63,45 @@ static void test_open_read_write(void)
     CHECK(read(42, buf, 1) == -1 && errno == EBADF);
     errno = 0;
     CHECK(open("no-such-file", O_RDONLY) == -1 && errno == ENOENT);
+}
+
+static int cmp_dir(const void *a, const void *b, void *arg)
+{
+    int d = *(const int *)a - *(const int *)b;
+    return *(int *)arg * d;
+}
+
+static void test_fsync_realpath(void)
+{
+    write_file("sync.txt", "data");
+    int fd = open("sync.txt", O_RDWR);
+    CHECK(fd >= 3);
+    CHECK(fsync(fd) == 0);
+    CHECK(close(fd) == 0);
+    CHECK(fsync(fd) == -1 && errno == EBADF);
+    int p[2];
+    CHECK(pipe(p) == 0);
+    CHECK(fsync(p[1]) == -1 && errno == EINVAL);
+    CHECK(close(p[0]) == 0 && close(p[1]) == 0);
+    CHECK(fsync(0) == -1 && errno == EINVAL);   // a terminal
+
+    char cwd[256], want[300], got[PATH_MAX];
+    CHECK(getcwd(cwd, sizeof cwd) != NULL);
+    snprintf(want, sizeof want, "%s/sync.txt", cwd);
+    CHECK(realpath("sync.txt", got) == got && strcmp(got, want) == 0);
+    CHECK(realpath("./x/../sync.txt", got) == got && strcmp(got, want) == 0);   // folded before the lookup
+    CHECK(realpath("../", got) != NULL);   // the parent exists
+    CHECK(realpath("no-such-file", got) == NULL && errno == ENOENT);
+    char *heap = realpath("sync.txt", NULL);
+    CHECK(heap != NULL && strcmp(heap, want) == 0);
+    free(heap);
+    CHECK(remove("sync.txt") == 0);
+
+    // qsort_r passes its argument to the comparison (GNU order).
+    int v[3] = { 3, 1, 2 };
+    int dir = -1;
+    qsort_r(v, 3, sizeof v[0], cmp_dir, &dir);
+    CHECK(v[0] == 3 && v[1] == 2 && v[2] == 1);
 }
 
 static void test_streams(void)
@@ -163,6 +205,7 @@ int main(int argc, char **argv)
     close(probe);
     test_std_fds();
     test_open_read_write();
+    test_fsync_realpath();
     test_streams();
     test_fd_limit();
     test_cwd(start);

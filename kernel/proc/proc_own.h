@@ -101,6 +101,8 @@ off_t proc_lseek(int fd, off_t offset, int whence);
 int proc_isatty(int fd);
 int proc_fstat(int fd, struct stat *st);
 int proc_ftruncate(int fd, off_t length);
+int proc_fsync(int fd);
+char *proc_realpath(const char *path, char *resolved);
 int proc_pipe(int fds[2]);
 // Put a and b on the calling process's two lowest free fds (fds[0], fds[1]),
 // taking over one holder of each. On failure (-EMFILE, -ESRCH) both are

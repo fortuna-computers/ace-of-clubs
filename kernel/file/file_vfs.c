@@ -194,9 +194,18 @@ static int vfs_truncate(file_t *f, off_t length)
     return err;
 }
 
+static int vfs_sync(file_t *f)
+{
+    node_t *n = f->u.vfs->node;
+    pthread_mutex_lock(&n->lock);
+    int err = n->fd < 0 ? -EIO : fsync(n->fd) < 0 ? -errno : 0;
+    pthread_mutex_unlock(&n->lock);
+    return err;
+}
+
 static const file_ops_t vfs_ops = {
     .read = vfs_read, .write = vfs_write, .lseek = vfs_lseek, .close = vfs_close,
-    .stat = vfs_stat, .truncate = vfs_truncate,
+    .stat = vfs_stat, .truncate = vfs_truncate, .sync = vfs_sync,
 };
 
 // The node needs a mode its fd lacks: open the path again

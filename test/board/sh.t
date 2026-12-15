@@ -51,7 +51,7 @@ $ nosuchprogram; echo $?
 sh: nosuchprogram: command not found
 127
 $ /sys/tests/hello.txt; echo $?
-sh: /sys/tests/hello.txt: Permission denied
+sh: /sys/tests/hello.txt: permission denied (chmod +x /sys/tests/hello.txt?)
 126
 $ /sys/nothing; echo $?
 sh: /sys/nothing: no such file

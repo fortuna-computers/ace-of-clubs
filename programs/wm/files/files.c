@@ -247,7 +247,9 @@ static void open_file(const char *path)
     close(fd);
     if (r > 0)
         n = (size_t)r;
-    const char *prog = fo_opener_path(fo_open_with(base_name(path), head, n));
+    struct stat st;
+    bool exec = stat(path, &st) == 0 && S_ISREG(st.st_mode) && access(path, X_OK) == 0;
+    const char *prog = fo_opener_path(fo_open_with(base_name(path), head, n, exec));
     char *argv[] = { (char *)prog, (char *)path, NULL };
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);

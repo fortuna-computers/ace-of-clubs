@@ -482,6 +482,8 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- `ls` in a terminal shows programs green; double-click in Files on an executable (opens in term), a non-executable ELF (hexedit) and a `#!` script (term) (16.7c).
+
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
 - Git (14.24d): `git push` to GitHub with a token in `$HOME/.git-credentials`; the user/password prompt (not echoed); a wrong token ("authentication failed for <url>").

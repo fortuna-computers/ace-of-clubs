@@ -192,13 +192,15 @@ static void test_completion(void)
     touch("docs/notes.txt");
     touch("a file");
     touch("prog");
+    chmod("prog", 0755);   // commands complete only if executable (16.7)
+    touch("zdata");        // not executable: files complete it, commands do not
     touch(".hidden");
     setenv("PATH", "/nonexistent", 1);
 
     // A unique file name completes, with a space after it.
     fresh();
-    type("cat pr\t");
-    check_line("cat prog ");
+    type("cat zd\t");
+    check_line("cat zdata ");
 
     // A directory completes with '/' and no space.
     fresh();
@@ -249,6 +251,9 @@ static void test_completion(void)
     fresh();
     type("pro\t");
     check_line("prog ");
+    fresh();
+    type("zd\t");
+    check_line("zd");   // `zdata` is not executable: not a command
     fresh();
     type("da\t");
     check_line("da");   // `data` is a directory: not a command

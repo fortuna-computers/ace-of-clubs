@@ -13,7 +13,7 @@ hi
 $ chmod -x t/e; ls -l t/e
 ~ -rw-r--r-- .* t/e
 $ t/e hi
-~ sh: t/e: Permission denied
+~ sh: t/e: permission denied \(chmod \+x t/e\?\)
 ? 126
 $ chmod +x t/e; t/e back
 back
@@ -73,7 +73,7 @@ $ t/s.lua; echo $?
 
 0
 $ chmod -x t/s.lua; t/s.lua
-~ sh: t/s.lua: Permission denied
+~ sh: t/s.lua: permission denied \(chmod \+x t/s.lua\?\)
 ? 126
 $ printf '#!/sd/tmp/bt/t/nosuch\n' > t/n.lua; chmod +x t/n.lua; t/n.lua
 ~ sh: .*no such file
@@ -87,4 +87,21 @@ body
 $ lua -e 'os.execute("/sd/tmp/bt/t/s.lua x")'
 x
 
+$ rm -r t
+
+# --- sh looks up executables only (16.7c)
+$ mkdir t; cp /sys/sh/echo t/e; chmod -x t/e; cd t; e hi
+~ sh: e: command not found
+? 127
+$ ./e hi
+~ sh: \./e: permission denied \(chmod \+x \./e\?\)
+? 126
+$ chmod +x e; e hi
+hi
+$ ls -F
+e*
+$ cd ..
+$ cp /sys/sh/ls t/ls; chmod -x t/ls; PATH=/sd/tmp/bt/t:$PATH; ls t | head -1
+e
+$ PATH=/sys/sh:/sys/wm
 $ rm -r t

@@ -31,7 +31,9 @@ Enter or a double-click opens the selected entry:
 
 - a folder: the list shows it and the tree follows;
 - a file: a program opens it, chosen by a built-in table:
-  - an ELF program runs in a terminal window (`/sys/wm/term`);
+  - a file with an execute bit (a program, or a script whose first line is `#!`) runs in a
+    terminal window (`/sys/wm/term`), whatever its name; an ELF file without it is data and
+    opens in the hex editor (set the bit with `chmod +x` in a shell);
   - a file with the extension `.txt`, `.c`, `.h`, `.lua`, `.conf`, `.ini`,
     `.menu`, `.sh` or `.shrc` opens in `/sys/wm/notepad`;
   - a file with the extension `.md` opens in the Markdown viewer (`/sys/wm/mdview`);
@@ -73,7 +75,7 @@ already deleted stays deleted. Long jobs show a progress dialog (see below).
 
 ## Cut, Copy and Paste
 
-**Copy** and **Cut** remember the selected items (in a clipboard of the File
+A copied program keeps its execute bit. **Copy** and **Cut** remember the selected items (in a clipboard of the File
 Manager only: not the text clipboard, and it is lost when the program ends);
 **Paste** puts them in the folder shown. Copying a folder copies everything
 inside it. Paste after Copy can be repeated; pasting a copy into its own folder

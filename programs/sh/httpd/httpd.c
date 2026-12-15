@@ -55,6 +55,8 @@ typedef struct {
     int put_fd;                // the .part file being written, or -1
     long put_left;             // body bytes still to come
     int put_existed;           // the target existed: 204, else 201
+    char put_head[4];          // the body's first bytes: "\x7f""ELF" or "#!" make the file executable
+    size_t put_head_len;
     char part[HTTPD_PATH_MAX + 8];
     char out[HTTPD_IO_BUF];    // bytes to send: the response head (and a short body), then file chunks
     size_t out_len, out_off;
@@ -405,6 +407,10 @@ static void put_finish(conn_t *c)
         return;
     }
     c->log_bytes = c->req.content_length;
+    int program = (c->put_head_len >= 4 && memcmp(c->put_head, "\x7f" "ELF", 4) == 0) ||
+                   (c->put_head_len >= 2 && c->put_head[0] == '#' && c->put_head[1] == '!');
+    if (program && chmod(fs, 0755) != 0)   // the upload still succeeds
+        fprintf(stderr, "httpd: %s: chmod %s: %s\n", c->peer, fs, strerror(errno));
     if (c->put_existed)
         respond(c, 204, NULL, NULL, 0, NULL);
     else
@@ -426,6 +432,8 @@ static int put_write(conn_t *c, const char *buf, size_t n)
             respond_errno(c, err, c->req.path);
             return -1;
         }
+        for (ssize_t i = 0; i < w && c->put_head_len < sizeof c->put_head; i++)
+            c->put_head[c->put_head_len++] = buf[i];
         buf += w;
         n -= (size_t)w;
         c->put_left -= w;
@@ -477,6 +485,7 @@ static void put_start(conn_t *c)
         return;
     }
     c->put_existed = exists;
+    c->put_head_len = 0;
     c->put_left = r->content_length;
     if (r->expect_continue) {
         // Nothing was sent on this socket yet, so its buffer takes these few bytes at once.

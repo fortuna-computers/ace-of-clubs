@@ -134,8 +134,8 @@ printname(const char *name)
 }
 
 /* ACE PATCH (doc/modules/apps/coreutils.md): colors when stdout is a
- * terminal, unless NO_COLOR is set. The file system has no execute bits,
- * so only directories and links get a color. */
+ * terminal, unless NO_COLOR is set. Directories, links and executable
+ * files (any execute bit, 16.7) get a color. */
 static int
 usecolor(void)
 {
@@ -158,6 +158,8 @@ printcolored(const char *name, mode_t mode)
 			start = "\033[1;34m";
 		else if (S_ISLNK(mode))
 			start = "\033[36m";
+		else if (S_ISREG(mode) && (mode & 0111))
+			start = "\033[1;32m";
 	}
 	fputs(start, stdout);
 	printname(name);

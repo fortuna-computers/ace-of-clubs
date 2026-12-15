@@ -153,26 +153,29 @@ static void test_open(void)
     const unsigned char elf[] = { 0x7f, 'E', 'L', 'F', 1, 0 };
     const unsigned char bin[] = { 1, 2, 0, 3 };
     const unsigned char txt[] = "hello";
-    CHECK(fo_open_with("a.txt", txt, 5) == FO_NOTEPAD);
-    CHECK(fo_open_with("README.MD", txt, 5) == FO_MDVIEW && fo_open_with("a.md", bin, 4) == FO_MDVIEW);
+    CHECK(fo_open_with("a.txt", txt, 5, false) == FO_NOTEPAD);
+    CHECK(fo_open_with("README.MD", txt, 5, false) == FO_MDVIEW && fo_open_with("a.md", bin, 4, false) == FO_MDVIEW);
     CHECK(!strcmp(fo_opener_path(FO_MDVIEW), "/sys/wm/mdview"));
-    CHECK(fo_open_with("a.wav", bin, 4) == FO_PLAYER && fo_open_with("B.WAV", txt, 5) == FO_PLAYER);
-    CHECK(fo_open_with("a.mp3", bin, 4) == FO_PLAYER && fo_open_with("B.MP3", txt, 5) == FO_PLAYER);
-    CHECK(fo_open_with("song.mod", bin, 4) == FO_PLAYER && fo_open_with("S.MOD", txt, 5) == FO_PLAYER);
+    CHECK(fo_open_with("a.wav", bin, 4, false) == FO_PLAYER && fo_open_with("B.WAV", txt, 5, false) == FO_PLAYER);
+    CHECK(fo_open_with("a.mp3", bin, 4, false) == FO_PLAYER && fo_open_with("B.MP3", txt, 5, false) == FO_PLAYER);
+    CHECK(fo_open_with("song.mod", bin, 4, false) == FO_PLAYER && fo_open_with("S.MOD", txt, 5, false) == FO_PLAYER);
     CHECK(!strcmp(fo_opener_path(FO_PLAYER), "/sys/wm/player"));
-    CHECK(fo_open_with("x.lua", bin, 4) == FO_NOTEPAD);   // extension beats content
-    CHECK(fo_open_with("main.c", txt, 5) == FO_NOTEPAD && fo_open_with("a.h", txt, 5) == FO_NOTEPAD);
-    CHECK(fo_open_with("a.conf", txt, 5) == FO_NOTEPAD && fo_open_with("a.ini", txt, 5) == FO_NOTEPAD);
-    CHECK(fo_open_with("a.menu", txt, 5) == FO_NOTEPAD && fo_open_with("a.sh", txt, 5) == FO_NOTEPAD);
-    CHECK(fo_open_with(".shrc", txt, 5) == FO_NOTEPAD);
-    CHECK(fo_open_with("prog.txt", elf, 6) == FO_TERM);   // ELF magic wins
-    CHECK(fo_open_with("prog", elf, 6) == FO_TERM);
-    CHECK(fo_open_with("data.bin", bin, 4) == FO_HEXEDIT);
-    CHECK(fo_open_with("a.fvb", bin, 4) == FO_PIXED && fo_open_with("A.FVB", txt, 5) == FO_PIXED);
-    CHECK(fo_open_with("cat.fvb.gz", bin, 4) == FO_PIXED && fo_open_with("x.gz", bin, 4) == FO_HEXEDIT);
+    CHECK(fo_open_with("x.lua", bin, 4, false) == FO_NOTEPAD);   // extension beats content
+    CHECK(fo_open_with("main.c", txt, 5, false) == FO_NOTEPAD && fo_open_with("a.h", txt, 5, false) == FO_NOTEPAD);
+    CHECK(fo_open_with("a.conf", txt, 5, false) == FO_NOTEPAD && fo_open_with("a.ini", txt, 5, false) == FO_NOTEPAD);
+    CHECK(fo_open_with("a.menu", txt, 5, false) == FO_NOTEPAD && fo_open_with("a.sh", txt, 5, false) == FO_NOTEPAD);
+    CHECK(fo_open_with(".shrc", txt, 5, false) == FO_NOTEPAD);
+    CHECK(fo_open_with("prog", elf, 6, true) == FO_TERM);   // the execute bit decides
+    CHECK(fo_open_with("prog.txt", elf, 6, true) == FO_TERM);
+    CHECK(fo_open_with("prog", elf, 6, false) == FO_HEXEDIT);   // an ELF without it is data
+    CHECK(fo_open_with("x.lua", txt, 5, true) == FO_TERM);   // an executable "#!" script
+    CHECK(fo_open_with("x.lua", txt, 5, false) == FO_NOTEPAD);
+    CHECK(fo_open_with("data.bin", bin, 4, false) == FO_HEXEDIT);
+    CHECK(fo_open_with("a.fvb", bin, 4, false) == FO_PIXED && fo_open_with("A.FVB", txt, 5, false) == FO_PIXED);
+    CHECK(fo_open_with("cat.fvb.gz", bin, 4, false) == FO_PIXED && fo_open_with("x.gz", bin, 4, false) == FO_HEXEDIT);
     CHECK(strcmp(fo_opener_path(FO_PIXED), "/sys/wm/pixed") == 0);
-    CHECK(fo_open_with("empty", NULL, 0) == FO_NOTEPAD);
-    CHECK(fo_open_with("notes", txt, 5) == FO_NOTEPAD);
+    CHECK(fo_open_with("empty", NULL, 0, false) == FO_NOTEPAD);
+    CHECK(fo_open_with("notes", txt, 5, false) == FO_NOTEPAD);
     CHECK(!strcmp(fo_opener_path(FO_NOTEPAD), "/sys/wm/notepad"));
     CHECK(!strcmp(fo_opener_path(FO_TERM), "/sys/wm/term"));
     CHECK(!strcmp(fo_opener_path(FO_HEXEDIT), "/sys/wm/hexedit"));

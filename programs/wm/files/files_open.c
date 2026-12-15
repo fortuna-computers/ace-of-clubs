@@ -34,10 +34,10 @@ static bool has_text_ext(const char *name)
     return false;
 }
 
-fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n)
+fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n, bool exec)
 {
-    if (n >= 4 && memcmp(head, "\x7f" "ELF", 4) == 0)
-        return FO_TERM;
+    if (exec)
+        return FO_TERM;   // an executable ELF or #! script runs in a terminal
     if (has_ext(name, "fvb") || has_fvb_gz_ext(name))
         return FO_PIXED;
     if (has_ext(name, "md"))

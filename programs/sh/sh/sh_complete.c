@@ -2,6 +2,7 @@
 
 #include <dirent.h>
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -58,8 +59,15 @@ static int is_directory(const char *dir, const char *name)
     return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
+static int is_executable(const char *dir, const char *name)
+{
+    char path[PATH_MAX_SH * 2];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    return access(path, X_OK) == 0;
+}
+
 // Entries of dir that start with prefix. want_dirs: directories (they get a
-// '/') and files; otherwise only regular files (programs).
+// '/') and files; otherwise only executable files (programs).
 static void scan_dir(sh_matches_t *m, size_t *used, const char *dir, const char *dir_part,
                      const char *prefix, int want_dirs)
 {
@@ -75,6 +83,8 @@ static void scan_dir(sh_matches_t *m, size_t *used, const char *dir, const char 
             continue;   // hidden unless asked for
         int dir_entry = is_directory(dir, e->d_name);
         if (dir_entry && !want_dirs)
+            continue;
+        if (!dir_entry && !want_dirs && !is_executable(dir, e->d_name))
             continue;
         add_match(m, used, dir_part, e->d_name, dir_entry);
     }

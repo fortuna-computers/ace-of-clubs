@@ -369,17 +369,18 @@ static void reap_jobs(void)
 
 // --- Running programs -------------------------------------------------------
 
-static bool is_file(const char *path)
+// A regular file the user may run (the execute bit, 16.7).
+static bool is_program(const char *path)
 {
     struct stat st;
-    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && access(path, X_OK) == 0;
 }
 
 // Where the program name is: a name with '/' is a path; otherwise the
 // current directory first, then each directory in PATH (DOS order).
 static bool find_program(const char *name, char *out, size_t size)
 {
-    if (strchr(name, '/') != NULL || is_file(name)) {
+    if (strchr(name, '/') != NULL || is_program(name)) {
         snprintf(out, size, "%s", name);
         return true;
     }
@@ -388,7 +389,7 @@ static bool find_program(const char *name, char *out, size_t size)
         const char *end = strchr(path, ':');
         size_t len = end != NULL ? (size_t)(end - path) : strlen(path);
         int n = snprintf(out, size, "%.*s/%s", (int)len, path, name);
-        if (len > 0 && n > 0 && (size_t)n < size && is_file(out))
+        if (len > 0 && n > 0 && (size_t)n < size && is_program(out))
             return true;
         path = end != NULL ? end + 1 : NULL;
     }
@@ -402,6 +403,9 @@ static int spawn_failed(const char *name, int err)
     case ENOENT:
         fprintf(stderr, "sh: %s: no such file\n", name);
         return EXIT_NOT_FOUND;
+    case EACCES:
+        fprintf(stderr, "sh: %s: permission denied (chmod +x %s?)\n", name, name);
+        break;
     case ENOEXEC:
         fprintf(stderr, "sh: %s: not a program\n", name);
         break;

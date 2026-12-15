@@ -79,6 +79,22 @@ $ cmp /sd/tmp/bt-httpd/big.bin /sd/tmp/bt-httpd/up.bin
 $ fetch -s -i -X PUT -d @/sd/tmp/bt-httpd/a.txt -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/up.bin | grep -c '^HTTP/1.1 204 No Content\|^Content-Length'
 1
 $ cmp /sd/tmp/bt-httpd/a.txt /sd/tmp/bt-httpd/up.bin
+
+# --- uploaded programs and #! scripts become executable (16.7c)
+$ fetch -s -i -X PUT -d @/sys/sh/echo -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/upecho | head -1
+HTTP/1.1 201 Created
+$ fetch -s -i -X PUT -d @/sd/tmp/bt-httpd/a.txt -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/up.txt | head -1
+HTTP/1.1 201 Created
+$ ls -l /sd/tmp/bt-httpd/upecho /sd/tmp/bt-httpd/up.txt
+~ -rw-r--r-- .* /sd/tmp/bt-httpd/up.txt
+~ -rwxr-xr-x .* /sd/tmp/bt-httpd/upecho
+$ /sd/tmp/bt-httpd/upecho ran
+ran
+$ printf '#!/sys/sh/lua\nprint("script")\n' > /sd/tmp/bt-httpd/s.src
+$ fetch -s -i -X PUT -d @/sd/tmp/bt-httpd/s.src -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/ups.lua | head -1
+HTTP/1.1 201 Created
+$ /sd/tmp/bt-httpd/ups.lua
+script
 $ fetch -s -i -X PUT -d x -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sys/x | grep '^HTTP\|^403'
 HTTP/1.1 403 Forbidden
 403 Forbidden: /sys is read-only

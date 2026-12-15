@@ -16,8 +16,10 @@ shell, written for Ace of Clubs, with a line editor.
 
 **Commands.** A command is a program name and arguments. A name with a `/` is a
 path. Otherwise `sh` looks in the current directory first, then in each
-directory of `PATH` (default `/sys/sh:/sys/wm`). Exit codes: 127 not found, 126 found but
-not runnable, 2 a syntax error. A script (a file with the execute bit whose first line is `#!/sys/sh/lua`, for example) runs through the interpreter that line names (`chmod +x` first; see [posix_spawn](../../../developer/posix/spawn.md)).
+directory of `PATH` (default `/sys/sh:/sys/wm`), and runs the first file that has the execute
+bit; a file without it is skipped, so a name with no executable match is `command not found`.
+A path to a file without the execute bit prints `permission denied (chmod +x NAME?)`. Exit
+codes: 127 not found, 126 found but not runnable, 2 a syntax error. A script (a file with the execute bit whose first line is `#!/sys/sh/lua`, for example) runs through the interpreter that line names (`chmod +x` first; see [posix_spawn](../../../developer/posix/spawn.md)).
 
 | Syntax | Meaning |
 |---|---|
@@ -47,7 +49,7 @@ a `$`, `\\` a backslash. Default `\w$ `.
 
 **Keys.** Left and Right, Home and End (or Ctrl-A and Ctrl-E) move; Up and
 Down browse the history; Backspace and Delete erase; Ctrl-K erases to the end
-of the line and Ctrl-U the whole line; Tab completes names; Ctrl-L clears the
+of the line and Ctrl-U the whole line; Tab completes names (the first word of a command: built-ins, folders' executable files only); Ctrl-L clears the
 screen. **Ctrl-C** stops the running program (and its whole pipeline); at the
 prompt it does nothing. **Ctrl-D** at an empty line ends the shell: `init`
 starts a new one.

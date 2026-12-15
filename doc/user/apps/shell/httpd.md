@@ -74,7 +74,7 @@ listing; without them the listing still works, as plain HTML.
 Changing anything under `/sys` or `/` gets `403 Forbidden: /sys is read-only`;
 deleting or moving `/sd` itself gets `403` too.
 
-**PUT.** The body needs a `Content-Length`: a chunked body (what `curl -T -` sends
+**PUT.** An upload whose body starts with `\x7fELF` or `#!` is made executable (mode 755), so uploaded programs and scripts run without `chmod`. The body needs a `Content-Length`: a chunked body (what `curl -T -` sends
 from standard input) gets `411 Length Required`. The body is written to
 `PATH.part` as it arrives and renamed over PATH once it is complete, so an upload
 cut short (the connection dropped, 30 seconds without data, the card full) leaves

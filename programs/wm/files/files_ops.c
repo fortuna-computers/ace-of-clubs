@@ -343,7 +343,10 @@ static bool copy_chunk(fj_job *j)
             fail(j, errno, e->src);
             return false;
         }
-        j->out = open(e->dst, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        // A copied program stays executable (the create mode sets the bit, 16.7).
+        struct stat sst;
+        mode_t exec_bits = fstat(j->in, &sst) == 0 ? (sst.st_mode & 0111) : 0;
+        j->out = open(e->dst, O_WRONLY | O_CREAT | O_TRUNC, 0666 | exec_bits);
         if (j->out < 0) {
             int err = errno;
             close_file(j, false);

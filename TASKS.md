@@ -94,7 +94,7 @@ Nothing open.
 | 16.36 Terminal: an inset setting, horizontal (in character widths, each side) and vertical (in lines, top and bottom), in Terminal Settings and `[term]` config. |  |  | Sonnet |
 | 16.37 Files: a rename rebooted the computer (a kernel panic: a user fault would only end the program). Reproduce (Files and `mv`, file and folder, same and other case, SD and flash), read the panic, fix. Ask Andre what was renamed if it doesn't reproduce. |  |  | Opus |
 | 16.38 Files list: icons with a transparent background, an icon per row (folder, executable, other file), date and size columns. `ui_list` has no icons or columns: a new SDK interface, needs a PLAN session (`/planning`). |  |  |  |
-| 16.39 Audio: the quality is very bad; the headphones play nothing; the player has no XM support (WAV, MP3 and MOD only). Andre checks the headphones first (`play` in sh, the speaker switched off, the DAC's wiring). Needs a PLAN session (`/planning`): find the cause of the bad sound (rate, mixer, I2S, DAC), decide on an outside library (Andre's call) and XM. |  |  |  |
+| 16.39 Audio: the quality is very bad; the headphones play nothing; the player has no XM support (WAV, MP3 and MOD only). Andre checks the headphones first (`play` in sh, the speaker switched off, the DAC's wiring). Needs a PLAN session (`/planning`): find the cause of the bad sound (rate, mixer, I2S, DAC), pick an outside library (Andre agreed to one in principle, 2026-12-15; which one is still his call) and XM. |  |  |  |
 
 
 

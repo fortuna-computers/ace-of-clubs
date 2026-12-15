@@ -53,6 +53,7 @@ LuaSec 1.3.2's API, on top of the kernel's TLS.
 |---|---|---|---|
 | libvterm | 0.3.3 | MIT | `sdk/vterm/` |
 | md4c | 0.5.3 | MIT | `sdk/md4c/` |
+| minimp3 | eeac2cf | CC0 | `sdk/mp3/` |
 | zlib | 1.4 | zlib | `sdk/zlib/` |
 | regex (from neatvi) | cdc7612 | ISC | `sdk/regex/` |
 | fortuna_client | protocol 6 | card repo | `sdk/fortuna_client/` |
@@ -62,6 +63,9 @@ and the terminal widget.
 
 **md4c** (Martin Mitas) parses the Markdown shown by the Markdown view widget,
 `mdview` and the Help application.
+
+**minimp3** (lieff) decodes MP3. Only `minimp3.h` is vendored, unchanged;
+so far only the test program `/sys/tests/mp3smoke` uses it.
 
 **zlib** (Jean-loup Gailly and Mark Adler) is used by `gzip` and `gunzip`.
 

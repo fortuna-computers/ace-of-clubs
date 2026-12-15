@@ -61,7 +61,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 |---|:-:|---|---|
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
 | 11.11 MP3 playback (`modules/apps/player.md`, DECISIONS "MP3 playback (11.11)"): minimp3 (Andre's OK 2026-12-14), `<mp3.h>`, `<audiofile.h>`; same GUI as 11.10 with MP3 added. Order: a → b → c. | ✅ | | |
-| &nbsp;&nbsp;&nbsp;11.11a Smoke: vendor minimp3 `sdk/mp3/`, `mp3smoke` measures µs/frame and stack on the board, `tone.mp3`; stop and report. Plan [`mp3-smoke.md`](.claude/plans/mp3-smoke.md). | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.11b MP3 reader `<mp3.h>` (Xing length/TOC seek, tags skipped), host tests with ffmpeg-made fixtures, `doc/developer/mp3.md`. Plan [`mp3-lib.md`](.claude/plans/mp3-lib.md); needs 11.11a, 11.10a. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.11c `<audiofile.h>` (sniffs WAV/MP3); `play` and `player` switch to it, Files opens `.mp3`, `audio.t`. Plan [`audiofile.md`](.claude/plans/audiofile.md); needs 11.11b, 11.10. | ✅ | M | Sonnet |
 | 11.12 MOD playback (`modules/apps/player.md`, DECISIONS "MOD playback (11.12)"): micromod (Andre's OK 2026-12-14), `<mod.h>`, `AF_MOD` in `<audiofile.h>`, so `play`, `player` and game music take `.mod`. Order: a → b. | ✅ | | |
@@ -323,6 +322,7 @@ What the shell (3) needs from the kernel.
 - [x] 11.10b `play [-q] file...`: progress line, keys (space, arrows, n, q, Ctrl-C), `tone.wav`, `audio.t`, host `test_play` (`doc/user/apps/shell/play.md`).
 - [x] 11.10c1 GUI `player` (`programs/wm/player/`): dark LCD window, seek bar, transport buttons, volume wedge, folder playlist; Start menu entry, Files opens `.wav` (`doc/user/apps/gui/player.md`). 
 - [x] 11.10c2 Player spectrum: `player_fft.[ch]` (256-point Q15 integer FFT, `pl_bars`: 16 bars, 6 cells, peak caps), host `test_player_fft`; `pl_bars` takes ~0.4 ms on the board (2026-12-14).
+- [x] 11.11a minimp3 smoke: `sdk/mp3/minimp3.h` (eeac2cf, unchanged), `/sys/tests/mp3smoke`, `tone.mp3`/`tone128.mp3`; on the board 2.4 ms/frame mono 64k (RT x10.8), 3.0 ms/frame stereo 128k (RT x8.8), 17.5 KB stack (2026-12-14).
 
 ### 12. Project webpage
 

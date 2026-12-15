@@ -22,6 +22,8 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 
 - `programs/wm/player/player_fft.[ch]` (Q15 radix-2 FFT, Hann window, 16 log-spaced bands to levels 0..6), `test/test_player_fft.c` (host) (11.10c2). `player.c` keeps a mono ring of the fed frames and a 66 ms `spec_timer` that runs only while there is something to move.
 
+- `sdk/mp3/minimp3.h` (upstream unchanged; `README.ace`, `LICENSE`), include dir `-I sdk/mp3` in `sdk/ace.mk` and `ace-program.cmake`; `programs/tests/mp3smoke/` (board measurement, not in the battery), fixtures `programs/tests/tone.mp3`, `tone128.mp3` made by `programs/tests/make_tone_mp3.sh` (11.11a).
+
 ## Decisions
 
 - **2026-12-14, WAV playback (11.10).** One reader library and two front ends:

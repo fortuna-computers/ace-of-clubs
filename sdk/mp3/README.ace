@@ -1,0 +1,14 @@
+minimp3 (lieff, CC0; see LICENSE)
+https://github.com/lieff/minimp3
+Commit eeac2cfdd459f29581132419f870c55cb76c1ddc (master, 2026-12-13),
+vendored 2026-12-14 (task 11.11a).
+
+Upstream file unchanged: minimp3.h (only it; minimp3_ex.h, the player,
+tests and vectors are left out). To update, re-copy minimp3.h from a new
+commit and rerun /sys/tests/mp3smoke on the board.
+
+Build defines, set by the one .c file that defines MINIMP3_IMPLEMENTATION
+before including it:
+  MINIMP3_ONLY_MP3   layer III only (no MP1/MP2 code)
+  MINIMP3_NO_SIMD    the ESP32-S3 has no SSE/NEON
+  (no MINIMP3_FLOAT_OUTPUT: the output is 16-bit PCM)

@@ -43,6 +43,24 @@ The log (one line per answer: the client's address, the method, the path and the
 status, such as `httpd: 192.168.1.5: GET /sd/x.txt 200`, and for an upload its
 size, `PUT /sd/x.txt 201 (12345 bytes)`) goes to standard error.
 
+## In a browser
+
+Open `http://<board>/sd/` and give any user name and the password. A folder shows its
+entries; a click opens a folder or downloads a file. Where the folder can be written
+(not `/` or `/sys`) the page also has:
+
+- **Upload** and **New folder** at the top, **Rename** and **Delete** on each row
+  (Delete of a folder asks first and says "and everything in it").
+- **Drag & drop:** drop files anywhere on the page to upload them to the folder shown.
+  Dropped folders are not uploaded; the status line names them.
+- If a file of that name is already there, one question lists the names and asks to
+  replace them; Cancel skips only those files.
+- Files upload one at a time, each with a progress bar; the page reloads when all are done
+  (or shows a "Reload" link if one failed, with the server's error text).
+
+The page's style and script are `/sys/etc/httpd/page.css` and `page.js`, inlined in every
+listing; without them the listing still works, as plain HTML.
+
 ## Methods
 
 | Method | Does | Answers |

@@ -132,6 +132,14 @@ HTTP/1.1 404 Not Found
 $ fetch -s -i -X DELETE -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd | grep '^403'
 403 Forbidden: /sd can't be deleted or moved
 
+# --- the page: its script and body attributes
+$ fetch -s -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/ | grep -c 'data-writable="1"'
+1
+$ fetch -s -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/ | grep -c "httpd's page script (8.6b4)"
+1
+$ fetch -s -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sys/ | grep -c 'data-writable="0"'
+1
+
 # --- an upload cut short: the old file stays, no .part
 $ lua -e 'io.open("/sd/tmp/bt-httpd/R","w"):write("PUT /sd/tmp/bt-httpd/a.txt HTTP/1.1\r\nAuthorization: Basic OnB3\r\nContent-Length: 1000\r\n\r\n0123456789"):close()'
 $ nc -w 5 127.0.0.1 8080 < /sd/tmp/bt-httpd/R

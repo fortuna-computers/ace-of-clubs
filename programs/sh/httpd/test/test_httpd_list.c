@@ -46,13 +46,15 @@ int main(void)
         { "\xc3\xa9t\xc3\xa9.md", 0, 5ul * 1024 * 1024, 0 },
     };
     httpd_buf_t b = { 0 };
-    CHECK(httpd_list("/sd/x y/", e, sizeof e / sizeof e[0], &b) == 0);
+    CHECK(httpd_list("/sd/x y/", e, sizeof e / sizeof e[0], "p{color:red}\n", "var x=1;\n", &b) == 0);
     CHECK(!b.oom && strlen(b.data) == b.len);
     CHECK(has(&b, "<title>/sd/x y/</title>"));
     CHECK(has(&b, "<h1>/sd/x y/</h1>"));
     CHECK(has(&b, "<a href=\"../\">"));
     CHECK(has(&b, "<!-- page script -->"));
-    CHECK(has(&b, "<style>"));
+    CHECK(has(&b, "<style>\np{color:red}\n</style>"));
+    CHECK(has(&b, "<!-- page script -->\n<script>\nvar x=1;\n</script>"));
+    CHECK(has(&b, "<body data-path=\"/sd/x y/\" data-writable=\"1\">"));
 
     // escaping and encoding
     CHECK(has(&b, "data-name=\"&lt;a&amp;b&gt;.txt\" data-dir=\"0\""));
@@ -80,10 +82,18 @@ int main(void)
     httpd_buf_free(&b);
 
     // the root has no parent link; an empty folder is a table with a header only
-    CHECK(httpd_list("/", NULL, 0, &b) == 0);
+    CHECK(httpd_list("/", NULL, 0, NULL, NULL, &b) == 0);
     CHECK(!has(&b, "../"));
     CHECK(has(&b, "<h1>/</h1>"));
     CHECK(has(&b, "<th>Name</th>"));
+    CHECK(has(&b, "data-path=\"/\" data-writable=\"0\""));
+    CHECK(!has(&b, "<style>") && !has(&b, "<script>"));
+    httpd_buf_free(&b);
+    CHECK(httpd_list("/sys/", NULL, 0, NULL, NULL, &b) == 0);
+    CHECK(has(&b, "data-path=\"/sys/\" data-writable=\"0\""));
+    httpd_buf_free(&b);
+    CHECK(httpd_list("/sd/", NULL, 0, NULL, NULL, &b) == 0);
+    CHECK(has(&b, "data-writable=\"1\""));
     httpd_buf_free(&b);
     CHECK(b.data == NULL && b.len == 0);
 

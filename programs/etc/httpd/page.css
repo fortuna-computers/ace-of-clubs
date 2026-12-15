@@ -1,0 +1,15 @@
+body{font-family:sans-serif;margin:1em 2em}
+table{border-collapse:collapse}
+td,th{padding:2px 1em 2px 0;text-align:left}
+td.size{text-align:right}
+a{text-decoration:none}
+#bar{margin:.5em 0}
+#bar button,td.act button{margin-right:.4em}
+td.act{white-space:nowrap}
+#status{color:#a00;margin:.5em 0;white-space:pre-wrap}
+#uploads{margin:.5em 0}
+#uploads div{margin:2px 0}
+#uploads progress{width:12em;margin:0 .5em}
+body.drag{outline:3px dashed #36c;outline-offset:-8px}
+#drop{display:none;font-weight:bold;color:#36c}
+body.drag #drop{display:block}

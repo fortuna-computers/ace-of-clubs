@@ -200,6 +200,42 @@ static void free_entries(httpd_entry_t *e, size_t n)
     free(e);
 }
 
+// A file of the page (CSS, script) from /sys/etc/httpd as a malloc'ed string, or NULL with a
+// log line (the listing is then sent without it).
+static char *read_page_file(const char *name)
+{
+    char path[64];
+    snprintf(path, sizeof path, "/sys/etc/httpd/%s", name);
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        fprintf(stderr, "httpd: %s: %s\n", path, strerror(errno));
+        return NULL;
+    }
+    size_t cap = 4096, len = 0;
+    char *buf = malloc(cap);
+    while (buf != NULL) {
+        size_t got = fread(buf + len, 1, cap - len - 1, f);
+        len += got;
+        if (got == 0)
+            break;
+        if (len + 1 >= cap) {
+            char *nb = realloc(buf, cap *= 2);
+            if (nb == NULL) {
+                free(buf);
+                buf = NULL;
+            } else {
+                buf = nb;
+            }
+        }
+    }
+    fclose(f);
+    if (buf != NULL)
+        buf[len] = '\0';
+    else
+        fprintf(stderr, "httpd: %s: out of memory\n", path);
+    return buf;
+}
+
 // dir: the folder's path without the trailing '/' ("/" for the root).
 static void serve_dir(conn_t *c, const char *dir)
 {
@@ -242,9 +278,12 @@ static void serve_dir(conn_t *c, const char *dir)
             n++;
     }
     closedir(d);
-    if (!oom && httpd_list(c->req.path, e, n, &c->body) != 0)
+    char *css = read_page_file("page.css"), *js = read_page_file("page.js");
+    if (!oom && httpd_list(c->req.path, e, n, css, js, &c->body) != 0)
         oom = 1;
     free_entries(e, n);
+    free(css);
+    free(js);
     if (oom) {
         httpd_buf_free(&c->body);
         char detail[HTTPD_PATH_MAX + 32];

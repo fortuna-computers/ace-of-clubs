@@ -99,23 +99,23 @@ static int entry_cmp(const void *pa, const void *pb)
     return strcmp(a->name, b->name);
 }
 
-static const char style[] =
-    "<style>\n"
-    "body{font-family:sans-serif;margin:1em 2em}\n"
-    "table{border-collapse:collapse}\n"
-    "td,th{padding:2px 1em 2px 0;text-align:left}\n"
-    "td.size{text-align:right}\n"
-    "a{text-decoration:none}\n"
-    "</style>\n";
-
-int httpd_list(const char *path, httpd_entry_t *e, size_t n, httpd_buf_t *out)
+int httpd_list(const char *path, httpd_entry_t *e, size_t n, const char *css, const char *js,
+               httpd_buf_t *out)
 {
     qsort(e, n, sizeof *e, entry_cmp);
     add_text(out, "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>");
     add_escaped(out, path);
     add_text(out, "</title>\n");
-    add_text(out, style);
-    add_text(out, "</head>\n<body>\n<h1>");
+    if (css != NULL) {
+        add_text(out, "<style>\n");
+        add_text(out, css);
+        add_text(out, "</style>\n");
+    }
+    // The script shows its buttons only where the folder can be written (not "/" or /sys).
+    int writable = strcmp(path, "/") != 0 && strncmp(path, "/sys/", 5) != 0 && strcmp(path, "/sys") != 0;
+    add_text(out, "</head>\n<body data-path=\"");
+    add_escaped(out, path);
+    add_text(out, writable ? "\" data-writable=\"1\">\n<h1>" : "\" data-writable=\"0\">\n<h1>");
     add_escaped(out, path);
     add_text(out, "</h1>\n");
     if (strcmp(path, "/") != 0)
@@ -142,6 +142,12 @@ int httpd_list(const char *path, httpd_entry_t *e, size_t n, httpd_buf_t *out)
         add_text(out, date);
         add_text(out, "</td></tr>\n");
     }
-    add_text(out, "</table>\n<!-- page script -->\n</body>\n</html>\n");
+    add_text(out, "</table>\n<!-- page script -->\n");
+    if (js != NULL) {
+        add_text(out, "<script>\n");
+        add_text(out, js);
+        add_text(out, "</script>\n");
+    }
+    add_text(out, "</body>\n</html>\n");
     return out->oom ? -1 : 0;
 }

@@ -4,7 +4,7 @@ Three parts over the kernel's PCM streams (11.3c, `ace_pcm_open`): the WAV
 reader library `sdk/wav/` (`<wav.h>`), the shell program `play` and the WM
 music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 `doc/user/apps/shell/play.md` (11.10b), `doc/user/apps/gui/player.md`
-(11.10c1). Plans: [`wav-lib.md`](../../plans/wav-lib.md) (11.10a), [`play-cmd.md`](../../plans/play-cmd.md) (11.10b),
+(11.10c1). Plans: [`wav-lib.md`](../../plans/wav-lib.md) (11.10a),
 [`player-app.md`](../../plans/player-app.md) (11.10c1, c2); MP3 (11.11): [`mp3-smoke.md`](../../plans/mp3-smoke.md) (11.11a),
 [`mp3-lib.md`](../../plans/mp3-lib.md) (11.11b), [`audiofile.md`](../../plans/audiofile.md) (11.11c); behavior in
 `doc/developer/mp3.md` and `doc/developer/audiofile.md`. MOD (11.12):
@@ -16,7 +16,9 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 - `sdk/wav/wav.h`, `wav.c`: the WAV reader (11.10a; `ACE_WAV` in `sdk/ace.mk` and `ace-program.cmake`).
 - `sdk/wav/test/test_wav.c`: its host test (`test/host.mk`).
 
-(11.10b and 11.10c add their files.)
+- `programs/sh/play/`: `play.c` (the program), `play_core.[ch]` (time and info text, seek, key parser), `test/test_play.c` (host), `make_tone_wav.py` (made `programs/tests/tone.wav`) (11.10b); board test `test/board/audio.t`.
+
+(11.10c adds its files.)
 
 ## Decisions
 

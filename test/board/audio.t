@@ -68,3 +68,18 @@ usage: volume [N|+N|-N|speaker [on|off]]
 $! volume speaker on x
 usage: volume [N|+N|-N|speaker [on|off]]
 ? 2
+
+# play (task 11.10b): that it sounds is a check by hand.
+
+$ play -q /sys/tests/tone.wav
+$ echo $?
+0
+$ play -q /nope.wav
+play: /nope.wav: No such file or directory
+? 1
+$ play -q /sys/tests/hello.txt
+play: /sys/tests/hello.txt: not a WAV file
+? 1
+$ play
+usage: play [-q] file...
+? 2

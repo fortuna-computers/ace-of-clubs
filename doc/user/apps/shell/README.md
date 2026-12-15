@@ -18,6 +18,7 @@ Ace of Clubs' own text programs, run from the shell.
 - [fetch](fetch.md)
 - [gopher](gopher.md)
 - [beep](beep.md)
+- [play](play.md): WAV player
 - [volume](volume.md)
 - [i2c](i2c.md)
 - [mq](mq.md)

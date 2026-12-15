@@ -508,6 +508,10 @@ test_vterm_SRC   = ../sdk/vterm/test/test_vterm.c
 test_vterm_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/vterm/include
 test_vterm_LIBS  = $(B)/libvterm.a
 
+TESTS += test_play
+test_play_SRC   = ../programs/sh/play/test/test_play.c ../programs/sh/play/play_core.c
+test_play_FLAGS = -I ../programs/sh/play -I ../sdk/wav
+
 TESTS += test_wav
 test_wav_SRC   = ../sdk/wav/test/test_wav.c ../sdk/wav/wav.c
 test_wav_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/wav

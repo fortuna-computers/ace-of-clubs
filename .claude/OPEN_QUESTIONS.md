@@ -180,3 +180,16 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`game PATH` takes no script arguments (9.17g2).** `game PATH ARGS` could set `arg`; extra arguments are an error for now. Lives in `programs/wm/game/`.
 - **A lent card's image/font deletes are dropped (9.17d).** If the holder never switched modes, those images stay on the card until `recover()`'s GUI mode switch (assumed to clear them, as for kshell). Lives in `programs/wm/wm/wm_lend.c` and `wm_card_write`.
 - **Swallowed Enter KEY_UP (9.17e2).** After Ctrl+Enter, a release that never arrives could leave a stray swallowed KEY_UP. Lives in `sdk/game/game_backend.c`.
+
+## Git (14.24)
+- **A 48 KB program stack corrupts git's memory** (new objects' hex ids garbled; PSRAM stacks like 32 KB). Provisional: git's stack stays 32 KB. A kernel bug worth a task (stacks > 32 KB in `proc.c`?). `programs/sh/git/`.
+- **Bare clone keeps `refs/remotes/origin/*`** (libgit2's behavior); `git commit` with nothing new still commits (lg2). Left as is.
+- **`show-index` and `index-pack`** not tried on the board.
+- **FatFs mtimes have 2 s resolution:** a pull changing a file within 2 s of its save with the same size would not reload in the IDE (`programs/wm/ide/ide_tabs.c`).
+
+## Lua posix (5.2b)
+- **Pipes ignore `O_NONBLOCK`** in the kernel (`posix.nonblock` works on message queues). Could be honored (kernel change, not planned).
+
+## Game audio (9.17h)
+- **Decoded samples are 2 bytes/sample in PSRAM:** a long MOD or MP3 loaded as a sound can hit ENOMEM (documented in `doc/game/audio.md`).
+- **MP3 music stutter next to a busy game** is a check by hand.

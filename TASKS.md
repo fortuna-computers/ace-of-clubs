@@ -33,13 +33,6 @@ Nothing open.
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
 
-### 9.17 Game library `sdk/game/` → needs 9.0
-
-Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g1 → g2; h1 → h2 → h3 → h4 → h5. Sound: DECISIONS "Game audio (9.17h)".
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 
 | Task | Planned | Effort | Model |
@@ -79,7 +72,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | 14.21 RAM disk (`/tmp`) in PSRAM. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`; all done, plans deleted): a ABI additions (done: `fsync`, `realpath`, `qsort_r`; the others libgit2 never calls), b vendor libgit2 and offline `git` (done; Andre tests it later, c may go ahead: 2026-12-15), c network (done: TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs (done: `doc/user/apps/shell/git.md`); e IDE Git menu and buttons (done: Commit + Push, Pull, Status; `doc/user/apps/gui/ide.md` "Git"). | ✅ | a: S, b: M, c: M, d: M, e: S | a: Sonnet, b-c: Opus, d-e: Sonnet |
 
 ### 16. Bugs and improvements
 
@@ -352,6 +344,10 @@ What the shell (3) needs from the kernel.
 - [x] 15.1 Port libvterm into `sdk/vterm/`.
 - [x] 15.2 Test program that feeds escape sequences to libvterm.
 - [x] 15.3 Pseudo-terminals (`openpty`), so a terminal emulator can run `sh`.
+
+### 14. Far future
+
+- [x] 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`): a ABI additions (`fsync`, `realpath`, `qsort_r`), b vendor libgit2 and offline `git`, c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs (`doc/user/apps/shell/git.md`), e IDE Git menu and buttons (Commit + Push, Pull, Status; `doc/user/apps/gui/ide.md` "Git") (done 2026-12-15).
 
 ### 16. Bugs and improvements
 

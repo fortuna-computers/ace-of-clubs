@@ -349,6 +349,11 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - `wificonf` against the real WM and card: usage error (exit 2), no WM (exit 1), the window titled "Wi-Fi" in `wm list` while the start-up scan runs, gone when the program is killed, the WM refused nothing (its log), then the card is back in terminal mode.
 - Left out: the list contents, connecting (right and wrong password, open network), the check box, Forget, and the drop-down's Configure... and its raise of a running copy (by hand). The texts are host-tested (`programs/wificonf/test/test_wificonf.c`), the drop-down's items in `test_wm_start.c`.
 
+### `git.t` and `test_git_net.py`: git (task 14.24)
+- `git.t` (39, offline, in the scratch directory): init, add, status, commit, log, diff; a bare clone; two clones pushing to it and pulling from it: fast-forward, a merge commit, a conflict (markers, exit 1), fixing it, commit, push.
+- `test_git_net.py`: HTTPS `clone --depth 1` of octocat/Hello-World (skipped without Wi-Fi).
+- Left out: the other lg2 commands (blame, cat-file, tag, describe, for-each-ref, rev-list, rev-parse, stash, checkout, merge, ls-remote: run once by hand), push to GitHub, the credential prompt.
+
 ### `gpu.t`: graphics card (2; skipped without the card)
 - The window size comes from the card's report; `acetest gpu` puts the card
   back in terminal mode.
@@ -479,6 +484,8 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- Git (14.24d): `git push` to GitHub with a token in `$HOME/.git-credentials`; the user/password prompt (not echoed); a wrong token ("authentication failed for <url>").
+- Git in the IDE (14.24e; `ide.t` can't drive the menus): Commit + Push on a project cloned from a local bare repo, once from GitHub with `.git-credentials` and once typing the token in the pane; nothing to commit; an empty message; Pull fast-forward reloading an open tab; Pull with a conflict opening the file; a Git item while Play runs; a folder without `.git` (items grey, buttons hidden); the ⇡/⇣ glyphs and button widths.
 - HTTP file server page (8.6b4): `httpd` on the board, open it in Firefox and Chrome: browse, upload (button and drag & drop of files; a dropped folder is named in the status line and skipped), new folder, rename, delete, `/` and `/sys` read-only; a big download keeps its checksum. Done (8.6b3): `kernel/tools/ace-upload.sh` with one file, three files, a name with space and accent, a wrong password (exit 1), a 2 MB file with matching md5 in ~6 s.
 - Player spectrum (11.10c2): the bars follow the music and look in step with the sound; the screenshot in `doc/user/apps/gui/player.md` shows no playing song yet (`tone.wav` is 0.5 s).
 - Title-bar double click (9.17c, protocol 6): double-clicking a window's title bar maximizes or restores it, and nothing else bad happens.

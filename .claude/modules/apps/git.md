@@ -76,3 +76,8 @@ and `doc/developer/libgit2.md` (both written by 14.24d/14.24b). Plan:
     large repos are not a goal. On FAT, libgit2's own probe at
     init/clone is trusted to set `core.filemode`/`core.symlinks`; we force
     them only if it gets them wrong.
+  - **As built (14.24c-d):**
+    - The TLS stream wraps libgit2's own socket stream (same lookup, timeouts and errors for http and https) and upgrades the fd in place with `ace_tls_start`. A failed certificate check fails the connect (-1, never `GIT_ECERTIFICATE`): the fd is still plain then, so no certificate callback may accept it. No `wrap()`: HTTPS through an HTTP proxy is not supported.
+    - `pull` merges the FETCH_HEAD entry of the upstream branch (message "Merge branch 'X' of <url>"); a conflicted pull exits 1 and a pull refuses while a merge is in progress. `push` sends `refs/heads/B:refs/heads/B` (no upstream-name mapping). `git commit` with nothing new still makes a commit (lg2's behavior kept).
+    - git's program stack is 32 KB (HTTPS clone peaks at 25.8 KB). With 48 KB, `git add` wrote objects under garbled names (see OPEN_QUESTIONS "Git").
+    - `lg2.c` `requires_repo` 2 = repository optional (`ls-remote URL`).

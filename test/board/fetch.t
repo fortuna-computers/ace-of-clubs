@@ -232,7 +232,7 @@ usage: fetch [-fiIksvL] [-o file | -O] [-d data] [-X method] [-H header]...
 $ printf 'hello there\r\n\r\n' > R
 $ nc -l 8099 < R > Q & sleep 1; fetch http://127.0.0.1:8099/
 ~ \[\d+\]
-fetch: bad response from 127.0.0.1
+fetch: bad response from 127.0.0.1: bad status line
 ? 1
 
 # a write error: the output file in a directory that does not exist

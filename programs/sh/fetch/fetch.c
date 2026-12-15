@@ -19,9 +19,12 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <net_util.h>
 #include "fetch_args.h"
 #include "http.h"
 #include "url.h"
+
+#define FETCH_CONNECT_MS 10000   // a dead host fails after this long
 
 #define MAX_REDIRECTS    10
 #define MAX_HEADER_TEXT  (128 * 1024)   // headers kept for -i
@@ -189,16 +192,10 @@ static int conn_open(const ctx_t *ctx, conn_t *c, const url_t *u)
     int fd = -1, e = 0;
     const struct addrinfo *ai;
     for (ai = list; ai != NULL; ai = ai->ai_next) {
-        fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
-        if (fd < 0) {
-            e = errno;
-            continue;
-        }
-        if (connect(fd, ai->ai_addr, ai->ai_addrlen) == 0)
+        fd = net_connect_to(ai, FETCH_CONNECT_MS, -1);
+        if (fd >= 0)
             break;
-        e = errno == ECONNRESET ? ECONNREFUSED : errno;    // lwIP: a reset answering the SYN
-        close(fd);
-        fd = -1;
+        e = errno;
     }
     if (fd < 0) {
         err("connect to %s port %d failed: %s", u->host, u->port, strerror(e));

@@ -14,6 +14,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <net_util.h>
 #include "nc_args.h"
 
 #define CHUNK 1024
@@ -40,11 +41,6 @@ static int addr_port(const struct sockaddr *sa)
                                            : ((const struct sockaddr_in *)sa)->sin_port);
 }
 
-static void set_blocking(int fd, int blocking)
-{
-    int fl = fcntl(fd, F_GETFL, 0);
-    fcntl(fd, F_SETFL, blocking ? (fl & ~O_NONBLOCK) : (fl | O_NONBLOCK));
-}
 
 // Write all of buf to fd; 0 or -1 (errno set).
 static int write_all(int fd, const char *buf, size_t n, int is_socket)
@@ -64,41 +60,6 @@ static int write_all(int fd, const char *buf, size_t n, int is_socket)
 
 // --- connecting
 
-// A socket connected to ai, or -1 with errno set. Gives up after timeout_s
-// seconds (0: waits for the stack's own answer).
-static int connect_to(const struct addrinfo *ai, int timeout_s)
-{
-    int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
-    if (fd < 0)
-        return -1;
-    set_blocking(fd, 0);
-    int err = 0;
-    if (connect(fd, ai->ai_addr, ai->ai_addrlen) != 0) {
-        err = errno;
-        if (err == EINPROGRESS) {
-            struct pollfd p = { .fd = fd, .events = POLLOUT };
-            int r = poll(&p, 1, timeout_s > 0 ? timeout_s * 1000 : -1);
-            if (r == 0) {
-                err = ETIMEDOUT;
-            } else if (r < 0) {
-                err = errno;
-            } else {
-                socklen_t len = sizeof err;
-                if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0)
-                    err = errno;
-                else if (err == ECONNRESET)
-                    err = ECONNREFUSED;   // lwIP: a reset answering the SYN; Unix: refused
-            }
-        }
-    }
-    if (err != 0) {
-        close(fd);
-        errno = err;
-        return -1;
-    }
-    set_blocking(fd, 1);
-    return fd;
-}
 
 static int lookup(const char *host, const char *port, int socktype, struct addrinfo **list)
 {
@@ -123,7 +84,7 @@ static int tcp_connect(const char *host, int port)
         return -1;
     int fd = -1, err = 0;
     for (const struct addrinfo *ai = list; ai != NULL && fd < 0; ai = ai->ai_next) {
-        fd = connect_to(ai, args.timeout);
+        fd = net_connect_to(ai, args.timeout > 0 ? args.timeout * 1000 : -1, -1);
         err = errno;
     }
     freeaddrinfo(list);

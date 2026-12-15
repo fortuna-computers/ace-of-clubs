@@ -18,6 +18,7 @@
 #include <termios.h>
 #include <unistd.h>
 
+#include <net_util.h>
 #include "telnet_proto.h"
 
 #define USAGE "usage: telnet host [port]\n"
@@ -33,11 +34,6 @@ static int parse_port(const char *s)
     return (*s >= '0' && *s <= '9' && *end == '\0' && v >= 1 && v <= 65535) ? (int)v : -1;
 }
 
-static void set_blocking(int fd, int blocking)
-{
-    int fl = fcntl(fd, F_GETFL, 0);
-    fcntl(fd, F_SETFL, blocking ? (fl & ~O_NONBLOCK) : (fl | O_NONBLOCK));
-}
 
 // Write all of buf to fd; 0 or -1 (errno set).
 static int write_all(int fd, const uint8_t *buf, size_t n, int is_socket)
@@ -95,37 +91,6 @@ static const char *addr_text(const struct sockaddr *sa, char *buf, size_t size)
     return buf;
 }
 
-// A socket connected to ai, or -1 with errno set.
-static int connect_to(const struct addrinfo *ai)
-{
-    int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
-    if (fd < 0)
-        return -1;
-    set_blocking(fd, 0);
-    int err = 0;
-    if (connect(fd, ai->ai_addr, ai->ai_addrlen) != 0) {
-        err = errno;
-        if (err == EINPROGRESS) {
-            struct pollfd p = { .fd = fd, .events = POLLOUT };
-            if (poll(&p, 1, -1) < 0) {
-                err = errno;
-            } else {
-                socklen_t len = sizeof err;
-                if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0)
-                    err = errno;
-                else if (err == ECONNRESET)
-                    err = ECONNREFUSED;   // lwIP: a reset answering the SYN; Unix: refused
-            }
-        }
-    }
-    if (err != 0) {
-        close(fd);
-        errno = err;
-        return -1;
-    }
-    set_blocking(fd, 1);
-    return fd;
-}
 
 // The connected socket, or -1 after printing why.
 static int dial(const char *host, int port)
@@ -148,7 +113,7 @@ static int dial(const char *host, int port)
         addr_text(ai->ai_addr, text, sizeof text);
         printf("Trying %s...\n", text);
         fflush(stdout);
-        fd = connect_to(ai);
+        fd = net_connect_to(ai, -1, -1);
         if (fd < 0)
             fprintf(stderr, "telnet: connect to address %s: %s\n", text, strerror(errno));
     }

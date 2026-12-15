@@ -13,16 +13,12 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <net_util.h>
+
 #define CONNECT_MS 10000
 #define SILENCE_MS 30000
 
 #define E_CANCELLED (-2)
-
-static void set_blocking(int fd, int blocking)
-{
-    int fl = fcntl(fd, F_GETFL, 0);
-    fcntl(fd, F_SETFL, blocking ? (fl & ~O_NONBLOCK) : (fl | O_NONBLOCK));
-}
 
 // Drop what is waiting on fd, without waiting.
 static void drain(int fd)
@@ -51,40 +47,16 @@ static int wait_for(int sock, short events, int cancel_fd, int ms)
     return 1;
 }
 
-// A connected socket, or -1 with errno set (ETIMEDOUT), or E_CANCELLED.
+// A nonblocking connected socket, or -1 with errno set (ETIMEDOUT), or E_CANCELLED.
 static int connect_to(const struct addrinfo *ai, int cancel_fd)
 {
-    int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
-    if (fd < 0)
-        return -1;
-    set_blocking(fd, 0);
-    int err = 0;
-    if (connect(fd, ai->ai_addr, ai->ai_addrlen) != 0) {
-        err = errno;
-        if (err == EINPROGRESS) {
-            int r = wait_for(fd, POLLOUT, cancel_fd, CONNECT_MS);
-            if (r == E_CANCELLED) {
-                close(fd);
-                return E_CANCELLED;
-            }
-            if (r == 0) {
-                err = ETIMEDOUT;
-            } else if (r < 0) {
-                err = errno;
-            } else {
-                socklen_t len = sizeof err;
-                if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0)
-                    err = errno;
-                else if (err == ECONNRESET)
-                    err = ECONNREFUSED;   // lwIP: a reset answering the SYN; Unix: refused
-            }
-        }
+    int fd = net_connect_to(ai, CONNECT_MS, cancel_fd);
+    if (fd < 0 && errno == ECANCELED) {
+        drain(cancel_fd);
+        return E_CANCELLED;
     }
-    if (err != 0) {
-        close(fd);
-        errno = err;
-        return -1;
-    }
+    if (fd >= 0)
+        net_set_blocking(fd, false);
     return fd;
 }
 

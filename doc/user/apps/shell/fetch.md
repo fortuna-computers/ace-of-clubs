@@ -13,7 +13,7 @@ fetch [-fiIksvL] [-o FILE | -O] [-d DATA] [-X METHOD] [-H HEADER]...
 
 Requests URL and writes the body to standard output (or a file). HTTPS is
 checked against the certificates built into the firmware, with the dates
-compared with the clock.
+compared with the clock. Connecting gives up after 10 seconds ("connect to HOST port N failed: Connection timed out").
 
 ## Options
 

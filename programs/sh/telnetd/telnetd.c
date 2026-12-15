@@ -24,6 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <net_util.h>
 #include "remote.h"
 #include "telnetd_auth.h"
 #include "telnetd_proto.h"
@@ -55,13 +56,6 @@ typedef struct {
 static session_t *sessions;   // TELNETD_MAX_SESSIONS entries
 static pid_t pending_reap[16];   // shells that had not exited yet when their session closed
 static const char *password;
-
-static uint32_t now_ms(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint32_t)((uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u);
-}
 
 static void log_peer(const char *peer, const char *what)
 {
@@ -123,7 +117,7 @@ static void session_close(session_t *s, const char *why)
 static void session_finish(session_t *s, const char *why)
 {
     s->closing = 1;
-    s->close_at = now_ms() + CLOSE_GRACE_MS;
+    s->close_at = net_now_ms() + CLOSE_GRACE_MS;
     if (s->master >= 0) {   // no more shell: its output no longer matters
         close(s->master);
         s->master = -1;
@@ -234,7 +228,7 @@ static void read_socket(session_t *s)
         s->to_pty_len += dlen;
         apply_size(s);
     } else if (dlen > 0 && !s->closing) {
-        login_result(s, telnetd_login_feed(&s->login, data, dlen, now_ms(), password));
+        login_result(s, telnetd_login_feed(&s->login, data, dlen, net_now_ms(), password));
     }
 }
 
@@ -278,29 +272,21 @@ static int write_socket(session_t *s)
 
 // ---- Accepting ------------------------------------------------------------------
 
-static void set_nonblocking(int fd)
-{
-    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
-}
-
 static void accept_one(int listener, int allow_any)
 {
-    struct sockaddr_in peer;
-    socklen_t len = sizeof peer;
-    int fd = accept(listener, (struct sockaddr *)&peer, &len);
+    char ip[16];
+    uint32_t peer;
+    int fd = net_accept(listener, ip, &peer);
     if (fd < 0) {
         if (errno != EAGAIN && errno != EINTR)
             fprintf(stderr, "telnetd: accept: %s\n", strerror(errno));
         return;
     }
-    char ip[16] = "?";
-    inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip);
-    if (!remote_allowed(ntohl(peer.sin_addr.s_addr), allow_any)) {
+    if (!remote_allowed(peer, allow_any)) {
         log_peer(ip, "rejected");
         close(fd);
         return;
     }
-    set_nonblocking(fd);
     session_t *s = NULL;
     for (int i = 0; i < TELNETD_MAX_SESSIONS && s == NULL; i++)
         if (!sessions[i].active)
@@ -317,7 +303,7 @@ static void accept_one(int listener, int allow_any)
     s->master = -1;
     strcpy(s->peer, ip);
     telnetd_proto_init(&s->proto);
-    telnetd_login_init(&s->login, now_ms());
+    telnetd_login_init(&s->login, net_now_ms());
     uint8_t hello[TELNETD_HELLO_MAX];
     queue_net(s, hello, telnetd_proto_hello(&s->proto, hello));
     QUEUE_TEXT(s, TELNETD_TXT_BANNER);
@@ -327,23 +313,9 @@ static void accept_one(int listener, int allow_any)
 
 static int listen_on(int port)
 {
-    struct sockaddr_in sa;
-    memset(&sa, 0, sizeof sa);
-    sa.sin_len = sizeof sa;
-    sa.sin_family = AF_INET;
-    sa.sin_port = htons((uint16_t)port);
-    sa.sin_addr.s_addr = htonl(INADDR_ANY);
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    int one = 1;
-    if (fd >= 0)
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    if (fd < 0 || bind(fd, (struct sockaddr *)&sa, sizeof sa) != 0 || listen(fd, 4) != 0) {
+    int fd = net_listen_tcp(port, 4);
+    if (fd < 0)
         fprintf(stderr, "telnetd: bind to port %d failed: %s\n", port, strerror(errno));
-        if (fd >= 0)
-            close(fd);
-        return -1;
-    }
-    set_nonblocking(fd);
     return fd;
 }
 
@@ -369,7 +341,7 @@ static void run(int listener, int allow_any)
         session_t *owner[1 + 2 * TELNETD_MAX_SESSIONS];
         int is_master[1 + 2 * TELNETD_MAX_SESSIONS];
         int np = 0, timeout = -1;
-        uint32_t now = now_ms();
+        uint32_t now = net_now_ms();
 
         reap_pending();
         for (int i = 0; i < TELNETD_MAX_SESSIONS; i++) {
@@ -415,7 +387,7 @@ static void run(int listener, int allow_any)
         }
         if (r == 0)
             continue;
-        now = now_ms();
+        now = net_now_ms();
         // A session closed in this pass has its fds reused: skip its other entries.
         for (int i = 0; i < nsessions; i++) {
             session_t *s = owner[i];

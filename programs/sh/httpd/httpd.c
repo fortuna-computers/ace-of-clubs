@@ -22,6 +22,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <net_util.h>
 #include "httpd_fs.h"
 #include "httpd_list.h"
 #include "httpd_path.h"
@@ -70,13 +71,6 @@ typedef struct {
 
 static conn_t *conns;   // HTTPD_MAX_CONN entries
 static const char *password;
-
-static uint32_t now_ms(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint32_t)((uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u);
-}
 
 static const char *reason(int status)
 {
@@ -781,29 +775,21 @@ static int write_conn(conn_t *c, uint32_t now)
 
 // ---- Accepting ------------------------------------------------------------------
 
-static void set_nonblocking(int fd)
-{
-    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
-}
-
 static void accept_one(int listener, int allow_any, uint32_t now)
 {
-    struct sockaddr_in peer;
-    socklen_t len = sizeof peer;
-    int fd = accept(listener, (struct sockaddr *)&peer, &len);
+    char ip[16];
+    uint32_t peer;
+    int fd = net_accept(listener, ip, &peer);
     if (fd < 0) {
         if (errno != EAGAIN && errno != EINTR)
             fprintf(stderr, "httpd: accept: %s\n", strerror(errno));
         return;
     }
-    char ip[16] = "?";
-    inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip);
-    if (!remote_allowed(ntohl(peer.sin_addr.s_addr), allow_any)) {
+    if (!remote_allowed(peer, allow_any)) {
         fprintf(stderr, "httpd: %s: rejected\n", ip);
         close(fd);
         return;
     }
-    set_nonblocking(fd);
     conn_t *c = NULL;
     for (int i = 0; i < HTTPD_MAX_CONN && c == NULL; i++)
         if (conns[i].state == CONN_FREE)
@@ -833,23 +819,9 @@ static void accept_one(int listener, int allow_any, uint32_t now)
 
 static int listen_on(int port)
 {
-    struct sockaddr_in sa;
-    memset(&sa, 0, sizeof sa);
-    sa.sin_len = sizeof sa;
-    sa.sin_family = AF_INET;
-    sa.sin_port = htons((uint16_t)port);
-    sa.sin_addr.s_addr = htonl(INADDR_ANY);
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    int one = 1;
-    if (fd >= 0)
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    if (fd < 0 || bind(fd, (struct sockaddr *)&sa, sizeof sa) != 0 || listen(fd, 4) != 0) {
+    int fd = net_listen_tcp(port, 4);
+    if (fd < 0)
         fprintf(stderr, "httpd: bind to port %d failed: %s\n", port, strerror(errno));
-        if (fd >= 0)
-            close(fd);
-        return -1;
-    }
-    set_nonblocking(fd);
     return fd;
 }
 
@@ -894,7 +866,7 @@ static void run(int listener, int allow_any)
         struct pollfd pf[1 + HTTPD_MAX_CONN];
         conn_t *owner[HTTPD_MAX_CONN];
         int np = 0, timeout = -1;
-        uint32_t now = now_ms();
+        uint32_t now = net_now_ms();
 
         for (int i = 0; i < HTTPD_MAX_CONN; i++) {
             conn_t *c = &conns[i];
@@ -920,7 +892,7 @@ static void run(int listener, int allow_any)
         }
         if (r == 0)
             continue;
-        now = now_ms();
+        now = net_now_ms();
         for (int i = 0; i < nconns; i++) {
             conn_t *c = owner[i];
             short got = pf[i].revents;

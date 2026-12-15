@@ -22,6 +22,7 @@
 
 #include "ace/config.h"
 #include "known_hosts.h"
+#include <net_util.h>
 #include "ssh_args.h"
 #include "ssh_escape.h"
 #include "ssh_proto.h"
@@ -134,31 +135,9 @@ static const char *addr_text(const struct sockaddr *sa, char *buf, size_t size)
 // A nonblocking socket connected to ai, or -1 with errno set.
 static int connect_to(const struct addrinfo *ai)
 {
-    int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
-    if (fd < 0)
-        return -1;
-    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
-    int err = 0;
-    if (connect(fd, ai->ai_addr, ai->ai_addrlen) != 0) {
-        err = errno;
-        if (err == EINPROGRESS) {
-            struct pollfd p = { .fd = fd, .events = POLLOUT };
-            if (poll(&p, 1, HANDSHAKE_MS) <= 0) {
-                err = ETIMEDOUT;
-            } else {
-                socklen_t len = sizeof err;
-                if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0)
-                    err = errno;
-                else if (err == ECONNRESET)
-                    err = ECONNREFUSED;   // lwIP: a reset answering the SYN; Unix: refused
-            }
-        }
-    }
-    if (err != 0) {
-        close(fd);
-        errno = err;
-        return -1;
-    }
+    int fd = net_connect_to(ai, HANDSHAKE_MS, -1);
+    if (fd >= 0)
+        net_set_blocking(fd, false);
     return fd;
 }
 

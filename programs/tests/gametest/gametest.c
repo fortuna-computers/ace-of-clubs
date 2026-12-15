@@ -346,6 +346,41 @@ static int run_nowm(void)
     return failed ? 1 : 0;
 }
 
+// Sound (task 9.17h1): the calls against the real synthesizer. With no audio
+// (ENODEV) they are skipped, as a game would carry on silent.
+static void test_sound(void)
+{
+    game_sfx bad = { .wave = 9, .level = 50, .hz = 440, .ms = 100 };
+    CHECK(game_sfx_play(&bad) == -1 && errno == EINVAL);
+    game_sfx slide = { .wave = ACE_SYNTH_SQUARE, .level = 20, .hz = 440,
+                       .hz_end = 880, .ms = 200 };
+    int h = game_sfx_play(&slide);
+    if (h < 0 && errno == ENODEV) {
+        printf("gametest: sound skipped: no audio\n");
+        return;
+    }
+    CHECK(h >= 0);
+    CHECK(game_beep() == 0);
+    usleep(300000);                 // the slide ends by itself
+    game_sfx_stop(h);               // a stale handle: ignored
+
+    game_sfx held = { .wave = ACE_SYNTH_NOISE, .level = 0, .hz = 300 };
+    int hs[17], got = 0;
+    for (int i = 0; i < 17; i++) {
+        hs[i] = game_sfx_play(&held);
+        if (hs[i] >= 0)
+            got++;
+        else
+            CHECK(errno == EBUSY);
+    }
+    printf("gametest: %d of 17 held sfx started\n", got);
+    CHECK(got >= 16);
+    game_audio_pause(true);
+    game_sfx_set(hs[0], 500, 0);    // stale after the pause: ignored
+    for (int i = 0; i < 17; i++)
+        game_sfx_stop(hs[i]);
+}
+
 static void test_close(void)
 {
     game_close();
@@ -374,6 +409,7 @@ int main(int argc, char **argv)
     test_start();
     test_open();
     test_draw();
+    test_sound();
     test_run();
     test_minimized();
     test_switch();

@@ -13,4 +13,5 @@ window manager must be running.
 - [Overview](overview.md)
 - [Tutorial: Catch](tutorial.md)
 - [game.h](game-h.md)
+- [Sound](audio.md): beep and synth effects
 - [Games in Lua](lua.md): `require "game"`, and the `game` runner

@@ -4,7 +4,7 @@ We build a small game, Catch: a paddle at the bottom of the window catches
 stars that fall from the top. Each catch scores a point; each miss costs a
 life, and at 0 lives the game is over. Esc or the close box quits.
 
-The tutorial has five steps. Each one adds a piece to the program, and the
+The tutorial has six steps. Each one adds a piece to the program, and the
 code shown is only that piece (fragments, not complete programs). The whole
 program is at the end, under [Example](#example). It uses only
 [game.h](game-h.md), so read that page for the exact functions.
@@ -268,9 +268,48 @@ left corner at the given point. The library keeps a copy of the file, so
 when the card loses its slots (kshell takes the screen, for example) the
 library uploads the image again without the game doing anything.
 
+## Step 6: sound
+
+A catch and a miss deserve a sound. `game_sfx_play` starts a synthesized
+effect: a wave (square, sine, triangle or noise), a level from 0 to 100, a
+pitch in Hz and a length in ms. Giving `hz_end` makes the pitch slide from
+`hz` to `hz_end` over the length. The library's audio thread does the sliding,
+so the game just plays the effect and forgets it.
+
+```c fragment
+// A catch: a short square blip sliding up.
+// A miss: a longer triangle sliding down.
+static void sound_catch(void)
+{
+    game_sfx sfx = { .wave = ACE_SYNTH_SQUARE, .level = 60,
+                     .hz = 660, .hz_end = 1320, .ms = 60 };
+    game_sfx_play(&sfx);
+}
+
+static void sound_miss(void)
+{
+    game_sfx sfx = { .wave = ACE_SYNTH_TRIANGLE, .level = 80,
+                     .hz = 440, .hz_end = 110, .ms = 300 };
+    game_sfx_play(&sfx);
+}
+
+// In update(), where the star is scored:
+        if (t->x >= s->paddle_x && t->x < s->paddle_x + PADDLE_W) {
+            s->score++;
+            sound_catch();
+        } else {
+            s->lives--;
+            sound_miss();
+        }
+```
+
+The effects need no setup. If there is no sound hardware, `game_sfx_play`
+returns -1 and the game goes on silent. See [Sound](audio.md) for the other
+calls.
+
 ## Example
 
-The whole program, with the five steps together. `make examples-test`
+The whole program, with the six steps together. `make examples-test`
 compiles it with the SDK.
 
 ```c
@@ -339,6 +378,22 @@ static void spawn(state *s)
     // all slots are taken: this star is skipped
 }
 
+// A catch: a short square blip sliding up.
+// A miss: a longer triangle sliding down.
+static void sound_catch(void)
+{
+    game_sfx sfx = { .wave = ACE_SYNTH_SQUARE, .level = 60,
+                     .hz = 660, .hz_end = 1320, .ms = 60 };
+    game_sfx_play(&sfx);
+}
+
+static void sound_miss(void)
+{
+    game_sfx sfx = { .wave = ACE_SYNTH_TRIANGLE, .level = 80,
+                     .hz = 440, .hz_end = 110, .ms = 300 };
+    game_sfx_play(&sfx);
+}
+
 static void update(void *user)
 {
     state *s = user;
@@ -366,10 +421,13 @@ static void update(void *user)
         if (t->y < PADDLE_Y)
             continue;
         t->alive = false;
-        if (t->x >= s->paddle_x && t->x < s->paddle_x + PADDLE_W)
+        if (t->x >= s->paddle_x && t->x < s->paddle_x + PADDLE_W) {
             s->score++;
-        else
+            sound_catch();
+        } else {
             s->lives--;
+            sound_miss();
+        }
     }
 }
 

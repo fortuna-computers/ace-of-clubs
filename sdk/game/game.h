@@ -15,6 +15,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <ace/audio.h>
+
 #define GAME_W 320
 #define GAME_H 240
 
@@ -125,3 +127,24 @@ int game_image_load(const char *path);          // handle, or -1/errno (ENOENT, 
 int game_image_upload(const void *fvb, size_t n); // same, from memory (copied)
 int game_image_size(int img, int *w, int *h);   // from the FVB header; -1/EBADF unknown handle
 void game_image_free(int img);
+
+// ---- Sound (doc/game/audio.md) ----
+// Sound calls are safe from the game's callbacks; the library's audio thread
+// (started by game_open) steps what needs time. Before game_open or after
+// game_close they return -1/EBADF (void calls do nothing).
+int  game_beep(void);                              // ace_beep: 0 or -1/errno
+
+typedef struct {
+    uint8_t  wave;        // ACE_SYNTH_SQUARE/SINE/TRIANGLE/NOISE
+    uint8_t  level;       // 0-100
+    uint16_t hz, hz_end;  // 20-20000; slide hz -> hz_end over ms (exponential); hz_end 0 = no slide
+    uint16_t ms;          // length before release; 0 = held until game_sfx_stop (hz_end ignored)
+    ace_adsr_t env;       // all zero = the synth's default (ace_synth_play with NULL)
+} game_sfx;
+// A synth effect (priority HIGH). A handle >= 0, or -1 and errno: EINVAL (a
+// field out of range; logged "game: sfx: ..."), EBUSY (all 16 slots in use),
+// ENODEV (no audio), EBADF (not open).
+int  game_sfx_play(const game_sfx *s);
+void game_sfx_set(int h, uint32_t hz, int level);  // a playing sfx: new pitch and level, ends its slide; stale handle ignored
+void game_sfx_stop(int h);                         // release; stale handle ignored
+void game_audio_pause(bool on);                    // on: every sfx released

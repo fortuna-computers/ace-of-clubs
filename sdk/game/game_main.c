@@ -90,6 +90,7 @@ int game_open(const char *title, unsigned flags)
     gin_reset();
     start_us = gb_now_us();
     gfps_init(&frames, start_us);
+    gaudio_open();
     return 0;
 }
 
@@ -102,6 +103,7 @@ void game_close(void)
 {
     if (!opened)
         return;
+    gaudio_close();
     gdraw_reset();
     gimg_free_all();
     gb_close();                    // the card first: fds closed before the WM is told

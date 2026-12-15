@@ -82,3 +82,15 @@ void gimg_free_all(void);                               // game_close
 // card slot or an upload failed (logged; the rest was done).
 int gimg_to_card(bool keep_other);
 int gimg_to_window(void);
+
+// ---- game_audio.c, game_sfx.c: the audio thread and the synth effects (9.17h1) ----
+
+void gaudio_open(void);                 // game_open: starts the thread (when the backend runs one)
+void gaudio_close(void);                // game_close: joins it, releases every sound
+void gaudio_lock(void);
+void gaudio_unlock(void);
+bool gaudio_is_open(void);
+void gaudio_step(int64_t now_us);       // the thread's body, with the lock held; the host tests call it
+void gsfx_reset(void);
+void gsfx_step(int64_t now_us);         // slides and ends, lock held
+void gsfx_release_all(void);            // lock held

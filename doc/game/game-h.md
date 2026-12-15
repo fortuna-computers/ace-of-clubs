@@ -6,7 +6,7 @@ mouse input, and a fixed-step loop. Compiled into each game with
 `$(ACE_GAME)`; the window manager must be running. See the
 [overview](overview.md) for how it works.
 
-There is **one game per process** and the library is not thread-safe.
+There is **one game per process** and the library is not thread-safe (except the sound calls: see [Sound](audio.md)).
 Functions that can fail return -1 and set `errno`; the library also writes
 what failed to stderr, starting with `game:` (for example `game: image
 /sd/x.fvb: not an FVB file`).
@@ -22,6 +22,8 @@ what failed to stderr, starting with `game:` (for example `game: image
   `game_scroll`, `game_flush`
 - Images: `game_image_load`, `game_image_upload`, `game_image_size`,
   `game_image_free`
+- Sound: `game_beep`, `game_sfx_play`, `game_sfx_set`, `game_sfx_stop`,
+  `game_audio_pause` (see [Sound](audio.md))
 
 ## Opening
 

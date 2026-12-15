@@ -88,6 +88,7 @@ page:
   - [Overview](game/overview.md)
   - [Tutorial: Catch](game/tutorial.md)
   - [game.h](game/game-h.md)
+  - [Sound](game/audio.md)
   - [Games in Lua](game/lua.md)
 - [Internals](internals/README.md)
   - [Hardware](internals/hardware.md)

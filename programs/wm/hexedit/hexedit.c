@@ -9,6 +9,7 @@
 #include <wm_client.h>
 
 #include "ui.h"
+#include "ui_doc.h"
 #include "hx_core.h"
 #include "hx_file.h"
 
@@ -28,26 +29,18 @@ enum { MS_UNDO = 1, MS_REDO = 2, MS_CUT = 4, MS_COPY = 8, MS_DELETE = 16, MS_INS
 static struct {
     ui_window *win;
     ui_widget *view, *status;
-    char path[256];            // "" = Untitled
-    bool modified;
+    ui_doc doc;                // path, modified flag and title
     bool show_status;
     char last_find[128];       // what the user typed, for F3 and as the initial text
     uint8_t pat[FIND_MAX];
     size_t pat_len;
     bool paste_refused;        // status bar shows "Clipboard is not hex" until a cursor move
     unsigned menu_state;
-    char title[300];
 } app;
 
 static void say(const char *text, unsigned flags)
 {
     ui_message_box_run(app.win, "Hex Editor", text, UI_MB_OK | flags);
-}
-
-static const char *doc_name(void)
-{
-    const char *s = strrchr(app.path, '/');
-    return app.path[0] == '\0' ? "Untitled" : s != NULL ? s + 1 : app.path;
 }
 
 // The selection ordered; *s == *e when there is none.
@@ -60,16 +53,6 @@ static void sel_range(size_t *s, size_t *e)
 }
 
 // ---- Title, status bar, menu ----------------------------------------------------
-
-static void update_title(void)
-{
-    char t[sizeof app.title];
-    hx_title(t, sizeof t, app.path, app.modified);
-    if (strcmp(t, app.title) != 0) {
-        strcpy(app.title, t);
-        ui_window_set_title(app.win, t);
-    }
-}
 
 static void update_status(void)
 {
@@ -147,7 +130,6 @@ static void update_menu(bool force)
 
 static void refresh(void)
 {
-    update_title();
     update_status();
     update_menu(false);
 }
@@ -171,120 +153,66 @@ static void relayout(void)
 
 // ---- Files ----------------------------------------------------------------------
 
-static bool save_to(const char *path)
+// The document's callbacks (ui_doc): the content is the hex view.
+
+static int doc_save(void *user, const char *path, char *err, size_t errlen)
 {
-    char err[120];
+    (void)user;
     size_t n;
     const uint8_t *d = ui_hex_data(app.view, &n);
-    if (hx_save(path, d, n, err, sizeof err) != 0) {
-        char text[400];
-        snprintf(text, sizeof text, "Can't save %s: %s", path, err);
-        say(text, UI_MB_ERROR);
-        return false;
-    }
-    app.modified = false;
-    refresh();
-    return true;
+    return hx_save(path, d, n, err, errlen);
 }
 
-static bool save_as(void)
+// Put data in the view as a fresh document; false when the view refuses it (out of
+// memory), leaving it empty.
+static bool install(const uint8_t *data, size_t n)
 {
-    char path[256];
-    snprintf(path, sizeof path, "%s", app.path[0] != '\0' ? app.path : "/sd/");
-    if (ui_file_dialog_run(app.win, UI_FILE_SAVE, "Save As", FILTER, path, sizeof path) != UI_ID_OK)
-        return false;
-    char old[sizeof app.path];
-    strcpy(old, app.path);
-    snprintf(app.path, sizeof app.path, "%s", path);
-    if (!save_to(path)) {
-        strcpy(app.path, old);
-        return false;
-    }
-    update_title();
-    return true;
-}
-
-static bool save(void)
-{
-    return app.path[0] == '\0' ? save_as() : save_to(app.path);
-}
-
-// True when it's fine to drop the data: unmodified, or the user saved or declined.
-static bool confirm_discard(void)
-{
-    if (!app.modified)
-        return true;
-    char text[300];
-    snprintf(text, sizeof text, "Save changes to %s?", doc_name());
-    switch (ui_message_box_run(app.win, "Hex Editor", text, UI_MB_YES_NO_CANCEL | UI_MB_QUESTION)) {
-    case UI_ID_YES:
-        return save();
-    case UI_ID_NO:
-        return true;
-    default:
-        return false;
-    }
-}
-
-// Put data in the view as a fresh document. If the view refuses the data
-// (out of memory), report it and leave an empty Untitled document: keeping the
-// path would let Save truncate the file.
-static void install(const uint8_t *data, size_t n, const char *path)
-{
-    if (ui_hex_set_data(app.view, data, n) != 0) {
+    bool ok = ui_hex_set_data(app.view, data, n) == 0;
+    if (!ok)
         ui_hex_set_data(app.view, NULL, 0);
-        say("Not enough memory to show the file", UI_MB_ERROR);
-        path = "";
-    }
-    snprintf(app.path, sizeof app.path, "%s", path);
-    app.modified = false;
     app.paste_refused = false;
     refresh();
+    return ok;
 }
 
-// Load path. A missing file is a new one under that name; any other error is
-// reported and leaves an empty Untitled document.
-static void do_open(const char *path)
+// Any failure leaves an empty document; a missing file fails with ENOENT (a new one).
+static int doc_load(void *user, const char *path, char *err, size_t errlen)
 {
+    (void)user;
     uint8_t *data = NULL;
     size_t n = 0;
-    char err[160] = "";
-    if (hx_load(path, &data, &n, err, sizeof err) == 0) {
-        install(data, n, path);
+    if (hx_load(path, &data, &n, err, errlen) == 0) {
+        bool ok = install(data, n);
         free(data);
-    } else if (errno == ENOENT) {
-        install(NULL, 0, path);
-    } else {
-        char text[500];
-        if (errno == EFBIG)
-            snprintf(text, sizeof text, "%s is %s", path, err);
-        else
-            snprintf(text, sizeof text, "Can't open %s: %s", path, err);
-        say(text, UI_MB_ERROR);
-        install(NULL, 0, "");
+        if (ok)
+            return 0;
+        snprintf(err, errlen, "not enough memory to show the file");
+        errno = ENOMEM;
+        return -1;
     }
+    int e = errno;
+    install(NULL, 0);
+    errno = e;
+    return -1;
 }
 
 static void cmd_new(void)
 {
-    if (confirm_discard())
-        install(NULL, 0, "");
+    if (ui_doc_confirm_discard(&app.doc)) {
+        install(NULL, 0);
+        ui_doc_set_path(&app.doc, "");
+    }
 }
 
 static void cmd_open(void)
 {
-    if (!confirm_discard())
-        return;
-    char path[256];
-    snprintf(path, sizeof path, "%s", app.path[0] != '\0' ? app.path : "/sd/");
-    if (ui_file_dialog_run(app.win, UI_FILE_OPEN, "Open", FILTER, path, sizeof path) != UI_ID_OK)
-        return;
-    do_open(path);
+    if (ui_doc_confirm_discard(&app.doc))
+        ui_doc_open(&app.doc, NULL);
 }
 
 static void quit(void)
 {
-    if (!confirm_discard())
+    if (!ui_doc_confirm_discard(&app.doc))
         return;
     ui_widget_destroy(app.win);
     ui_quit();
@@ -309,7 +237,7 @@ static void cmd_delete(void)
     size_t s, e;
     sel_range(&s, &e);
     if (e > s && ui_hex_insert(app.view) && ui_hex_replace(app.view, s, e, NULL, 0) == 0) {
-        app.modified = true;          // program calls are silent: no UI_CHANGED
+        ui_doc_set_modified(&app.doc, true);   // program calls are silent: no UI_CHANGED
         refresh();
     }
 }
@@ -390,8 +318,8 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     switch (*(int *)arg) {
     case M_NEW: cmd_new(); break;
     case M_OPEN: cmd_open(); break;
-    case M_SAVE: save(); break;
-    case M_SAVE_AS: save_as(); break;
+    case M_SAVE: ui_doc_save(&app.doc); break;
+    case M_SAVE_AS: ui_doc_save_as(&app.doc); break;
     case M_EXIT: quit(); break;
     case M_UNDO: cmd_edit(UI_EDIT_UNDO); break;
     case M_REDO: cmd_edit(UI_EDIT_REDO); break;
@@ -421,7 +349,7 @@ static void on_view(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)arg; (void)user;
     if (event == UI_CHANGED)
-        app.modified = true;
+        ui_doc_set_modified(&app.doc, true);
     app.paste_refused = false;
     refresh();
 }
@@ -468,11 +396,11 @@ int main(int argc, char **argv)
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_CLOSE, on_close, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
-    strcpy(app.title, "Untitled - Hex Editor");
+    ui_doc_init(&app.doc, app.win, "Hex Editor", FILTER, doc_load, doc_save, NULL);
     relayout();
     update_menu(true);
     if (argc == 2)
-        do_open(argv[1]);
+        ui_doc_open(&app.doc, argv[1]);
     update_status();
     ui_widget_focus(app.view);
     int status = ui_run() < 0 ? 1 : 0;

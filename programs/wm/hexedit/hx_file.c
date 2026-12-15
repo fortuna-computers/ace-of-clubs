@@ -19,7 +19,7 @@ int hx_load(const char *path, uint8_t **data, size_t *n, char *err, size_t errsi
         return -1;
     }
     if (st.st_size > HX_MAX) {
-        snprintf(err, errsize, "%ld KB; hexedit opens up to %d KB",
+        snprintf(err, errsize, "too big (%ld KB; hexedit opens up to %d KB)",
                  (long)((st.st_size + 1023) / 1024), HX_MAX / 1024);
         errno = EFBIG;
         return -1;

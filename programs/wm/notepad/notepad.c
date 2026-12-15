@@ -11,6 +11,7 @@
 #include <wm_client.h>
 
 #include "ui.h"
+#include "ui_doc.h"
 #include "np_file.h"
 #include "np_text.h"
 
@@ -34,15 +35,13 @@ enum { MS_UNDO = 1, MS_REDO = 2, MS_CUT = 4, MS_COPY = 8, MS_WRAP = 16, MS_STATU
 static struct {
     ui_window *win;
     ui_widget *area, *status;
-    char path[256];            // "" = Untitled
+    ui_doc doc;                // path, modified flag and title
     bool crlf;
-    bool modified;
     bool wrap, show_status;
     int font;
     ui_find_req last;          // the last find request, for F3
     bool have_last;
     unsigned menu_state;
-    char title[300];
 } app;
 
 static void say(const char *text, unsigned flags)
@@ -50,23 +49,7 @@ static void say(const char *text, unsigned flags)
     ui_message_box_run(app.win, "Notepad", text, UI_MB_OK | flags);
 }
 
-static const char *doc_name(void)
-{
-    const char *s = strrchr(app.path, '/');
-    return app.path[0] == '\0' ? "Untitled" : s != NULL ? s + 1 : app.path;
-}
-
 // ---- Title, status bar, menu ----------------------------------------------------
-
-static void update_title(void)
-{
-    char t[sizeof app.title];
-    np_title(t, sizeof t, app.path, app.modified);
-    if (strcmp(t, app.title) != 0) {
-        strcpy(app.title, t);
-        ui_window_set_title(app.win, t);
-    }
-}
 
 static void update_status(void)
 {
@@ -140,7 +123,6 @@ static void update_menu(bool force)
 
 static void refresh(void)
 {
-    update_title();
     update_status();
     update_menu(false);
 }
@@ -164,115 +146,64 @@ static void relayout(void)
 
 // ---- Files ----------------------------------------------------------------------
 
-static bool save_to(const char *path)
-{
-    char err[120];
-    if (np_save(path, ui_widget_text(app.area), app.crlf, err, sizeof err) != 0) {
-        char text[400];
-        snprintf(text, sizeof text, "Can't save %s: %s", path, err);
-        say(text, UI_MB_ERROR);
-        return false;
-    }
-    app.modified = false;
-    refresh();
-    return true;
-}
-
-static bool save_as(void)
-{
-    char path[256];
-    snprintf(path, sizeof path, "%s", app.path[0] != '\0' ? app.path : "/sd/");
-    if (ui_file_dialog_run(app.win, UI_FILE_SAVE, "Save As", FILTER, path, sizeof path) != UI_ID_OK)
-        return false;
-    char old[sizeof app.path];
-    strcpy(old, app.path);
-    snprintf(app.path, sizeof app.path, "%s", path);
-    if (!save_to(path)) {
-        strcpy(app.path, old);
-        return false;
-    }
-    update_title();
-    return true;
-}
-
-static bool save(void)
-{
-    return app.path[0] == '\0' ? save_as() : save_to(app.path);
-}
-
-// True when it's fine to drop the text: unmodified, or the user saved or declined.
-static bool confirm_discard(void)
-{
-    if (!app.modified)
-        return true;
-    char text[300];
-    snprintf(text, sizeof text, "Save changes to %s?", doc_name());
-    switch (ui_message_box_run(app.win, "Notepad", text, UI_MB_YES_NO_CANCEL | UI_MB_QUESTION)) {
-    case UI_ID_YES:
-        return save();
-    case UI_ID_NO:
-        return true;
-    default:
-        return false;
-    }
-}
+// The document's callbacks (ui_doc): the content is the text area.
 
 // Put text (NUL-ended, "\n" line ends) in the area as a fresh document. If the
-// area refuses the text (out of memory), report it and leave an empty Untitled
-// document: keeping the path would let Save truncate the file.
-static void install(const char *text, const char *path, bool crlf)
+// area refuses the text (out of memory), leave it empty: the load then fails, so the
+// document keeps no path and Save can't truncate the file.
+static bool install(const char *text, bool crlf)
 {
-    if (ui_widget_set_text(app.area, text) != 0) {
+    bool ok = ui_widget_set_text(app.area, text) == 0;
+    if (!ok)
         ui_widget_set_text(app.area, "");
-        say("Not enough memory to show the file", UI_MB_ERROR);
-        path = "";
-        crlf = false;
-    }
-    snprintf(app.path, sizeof app.path, "%s", path);
-    app.crlf = crlf;
-    app.modified = false;
+    app.crlf = ok && crlf;
     refresh();
+    return ok;
 }
 
-// Load path. A missing file is a new one under that name; any other error is
-// reported and leaves an empty Untitled document.
-static void do_open(const char *path)
+static int doc_save(void *user, const char *path, char *err, size_t errlen)
 {
+    (void)user;
+    return np_save(path, ui_widget_text(app.area), app.crlf, err, errlen);
+}
+
+// Any failure leaves an empty document; a missing file fails with ENOENT (a new one).
+static int doc_load(void *user, const char *path, char *err, size_t errlen)
+{
+    (void)user;
     np_doc d;
-    char err[160] = "";
-    if (np_load(path, &d, err, sizeof err) == 0) {
-        install(d.text, path, d.crlf);
+    if (np_load(path, &d, err, errlen) == 0) {
+        bool ok = install(d.text, d.crlf);
         free(d.text);
-    } else if (errno == ENOENT) {
-        install("", path, false);
-    } else {
-        char text[500];
-        snprintf(text, sizeof text, "Can't open %s: %s", path, err);
-        say(text, UI_MB_ERROR);
-        install("", "", false);
+        if (ok)
+            return 0;
+        snprintf(err, errlen, "not enough memory to show the file");
+        errno = ENOMEM;
+        return -1;
     }
+    int e = errno;
+    install("", false);
+    errno = e;
+    return -1;
 }
 
 static void cmd_new(void)
 {
-    if (confirm_discard())
-        install("", "", false);
+    if (ui_doc_confirm_discard(&app.doc)) {
+        install("", false);
+        ui_doc_set_path(&app.doc, "");
+    }
 }
 
 static void cmd_open(void)
 {
-    if (!confirm_discard())
-        return;
-    char path[256];
-    snprintf(path, sizeof path, "%s", app.path[0] != '\0' ? app.path : "/sd/");
-    if (ui_file_dialog_run(app.win, UI_FILE_OPEN, "Open", FILTER, path, sizeof path) != UI_ID_OK)
-        return;
-    do_open(path);
+    if (ui_doc_confirm_discard(&app.doc))
+        ui_doc_open(&app.doc, NULL);
 }
 
 static void quit(void)
 {
-    if (!confirm_discard())
+    if (!ui_doc_confirm_discard(&app.doc))
         return;
     ui_widget_destroy(app.win);
     ui_quit();
@@ -292,7 +223,7 @@ static void cmd_delete(void)
     size_t s, e;
     if (ui_area_selection(app.area, &s, &e) == 0 && s != e) {
         ui_area_replace(app.area, s, e, "");
-        app.modified = true;          // program calls are silent: no UI_CHANGED
+        ui_doc_set_modified(&app.doc, true);   // program calls are silent: no UI_CHANGED
         refresh();
     }
 }
@@ -353,7 +284,7 @@ static void replace_one(ui_window *owner, const ui_find_req *r)
             box(owner, errno == EFBIG ? "The text would be too big" : "Can't replace");
             return;
         }
-        app.modified = true;
+        ui_doc_set_modified(&app.doc, true);
     }
     find_next(owner, r);
     refresh();
@@ -377,7 +308,7 @@ static void replace_all(ui_window *owner, const ui_find_req *r)
         box(owner, "Can't replace");
     } else {
         char t[48];
-        app.modified = true;
+        ui_doc_set_modified(&app.doc, true);
         snprintf(t, sizeof t, "Replaced %zu occurrence%s", n, n == 1 ? "" : "s");
         refresh();
         box(owner, t);
@@ -463,7 +394,7 @@ static void cmd_time_date(void)
     size_t s, e;
     np_time_date(t, sizeof t, time(NULL));
     if (ui_area_selection(app.area, &s, &e) == 0 && ui_area_replace(app.area, s, e, t) == 0) {
-        app.modified = true;
+        ui_doc_set_modified(&app.doc, true);
         refresh();
     } else {
         box(app.win, "Can't insert the time: the text is too big");
@@ -503,8 +434,8 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     switch (*(int *)arg) {
     case M_NEW: cmd_new(); break;
     case M_OPEN: cmd_open(); break;
-    case M_SAVE: save(); break;
-    case M_SAVE_AS: save_as(); break;
+    case M_SAVE: ui_doc_save(&app.doc); break;
+    case M_SAVE_AS: ui_doc_save_as(&app.doc); break;
     case M_EXIT: quit(); break;
     case M_UNDO: cmd_edit(UI_EDIT_UNDO); break;
     case M_REDO: cmd_edit(UI_EDIT_REDO); break;
@@ -541,7 +472,7 @@ static void on_area(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)arg; (void)user;
     if (event == UI_CHANGED)
-        app.modified = true;
+        ui_doc_set_modified(&app.doc, true);
     refresh();
 }
 
@@ -591,11 +522,11 @@ int main(int argc, char **argv)
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_CLOSE, on_close, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
-    strcpy(app.title, "Untitled - Notepad");
+    ui_doc_init(&app.doc, app.win, "Notepad", FILTER, doc_load, doc_save, NULL);
     relayout();
     update_menu(true);
     if (argc == 2)
-        do_open(argv[1]);
+        ui_doc_open(&app.doc, argv[1]);
     update_status();
     ui_widget_focus(app.area);
     int status = ui_run() < 0 ? 1 : 0;

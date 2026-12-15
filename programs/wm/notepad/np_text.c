@@ -102,16 +102,6 @@ size_t np_line_start(const char *text, unsigned ln)
     return off;
 }
 
-void np_title(char *out, size_t size, const char *path, bool modified)
-{
-    const char *name = "Untitled";
-    if (path != NULL && path[0] != '\0') {
-        const char *s = strrchr(path, '/');
-        name = s != NULL ? s + 1 : path;
-    }
-    snprintf(out, size, "%s%s - Notepad", modified ? "*" : "", name);
-}
-
 static bool is_word(uint8_t c)
 {
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')

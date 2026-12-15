@@ -76,19 +76,6 @@ static void test_position(void)
     CHECK(np_line_start("", 1) == 0);
 }
 
-static void test_title(void)
-{
-    char t[64];
-    np_title(t, sizeof t, "", false);
-    CHECK(strcmp(t, "Untitled - Notepad") == 0);
-    np_title(t, sizeof t, NULL, true);
-    CHECK(strcmp(t, "*Untitled - Notepad") == 0);
-    np_title(t, sizeof t, "/sd/docs/a.txt", false);
-    CHECK(strcmp(t, "a.txt - Notepad") == 0);
-    np_title(t, sizeof t, "b.txt", true);
-    CHECK(strcmp(t, "*b.txt - Notepad") == 0);
-}
-
 static void put(const char *path, const void *data, size_t n)
 {
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -221,7 +208,6 @@ int main(void)
     test_check();
     test_crlf();
     test_position();
-    test_title();
     test_file();
     printf("test_notepad: %d passed, %d failed\n", passed, failed);
     return failed != 0;

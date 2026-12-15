@@ -545,7 +545,7 @@ test_code_vi_FLAGS = $(CODE_FLAGS)
 UI_TESTS = test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown test_ui_context \
            test_ui_group test_ui_rows test_ui_area test_ui_hex test_ui_dialog test_ui_msgbox test_ui_fontdlg \
            test_ui_filedlg test_ui_color test_ui_clip test_ui_tree_store test_ui_tree test_ui_drag test_ui_tabs \
-           test_ui_split test_ui_undo test_ui_finddlg test_ui_slider
+           test_ui_split test_ui_undo test_ui_finddlg test_ui_slider test_ui_doc
 TESTS += $(UI_TESTS)
 $(foreach t,$(UI_TESTS),$(eval $(t)_SRC = ../sdk/ui/test/$(t).c))
 $(foreach t,$(UI_TESTS),$(eval $(t)_FLAGS = -std=c2x -D_DEFAULT_SOURCE $(UI_INC)))

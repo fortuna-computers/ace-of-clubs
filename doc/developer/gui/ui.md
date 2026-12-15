@@ -316,6 +316,64 @@ by the picked path (left alone otherwise). It returns the result, or -1 with
 `EINVAL` (`path` `NULL` or not terminated within `size`, `size` 0, bad mode or
 filter) or `ENAMETOOLONG` (the picked path doesn't fit in `size`).
 
+### File documents
+
+`<ui_doc.h>` is what a one-window editor needs to keep a file: the path, the modified
+flag, the window title and the Save, Save As, Open and "Save changes?" steps over the
+message box and the file dialog above. The app owns the content and reads and writes it
+in two callbacks; `ui_doc.c` is part of the widget library (`ACE_UI`).
+
+```c
+typedef int (*ui_doc_io)(void *user, const char *path, char *err, size_t errlen);
+
+typedef struct {
+    ui_window *win;       // the dialogs' parent; its title is kept as "[*]NAME - APP"
+    const char *app;      // "Notepad": title suffix and message box caption
+    const char *filter;   // the file dialog's filter, as ui_file_dialog_run takes it
+    ui_doc_io load, save;
+    void *user;
+    char path[256];       // "" = Untitled
+    bool modified;
+    ...
+} ui_doc;
+
+void ui_doc_init(ui_doc *d, ui_window *win, const char *app, const char *filter,
+                 ui_doc_io load, ui_doc_io save, void *user);
+const char *ui_doc_name(const ui_doc *d);
+void ui_doc_set_path(ui_doc *d, const char *path);
+void ui_doc_set_modified(ui_doc *d, bool modified);
+bool ui_doc_confirm_discard(ui_doc *d);
+bool ui_doc_save(ui_doc *d);
+bool ui_doc_save_as(ui_doc *d);
+bool ui_doc_open(ui_doc *d, const char *path);
+void ui_doc_say(ui_doc *d, const char *text, unsigned flags);
+```
+
+- A callback returns 0, or -1 with `errno` set and, in `err`, a message for the user (it
+  may stay empty: `strerror(errno)` is used). A `load` installs the content in the app;
+  when it fails it leaves the app with an empty document.
+- `ui_doc_init` clears the struct and keeps the arguments; the window may have any title
+  until the first change.
+- `ui_doc_name` is the base name of the path, or `"Untitled"`.
+- `ui_doc_set_path` is for the app after it installed new content (New: `""`): it sets the
+  path, clears `modified` and updates the title. `ui_doc_set_modified` sets the flag (the
+  app calls it with `true` when the content changes) and updates the title, which is
+  `"[*]NAME - APP"` (the `*` while modified), only when its text changes.
+- `ui_doc_confirm_discard` is true when the content may be dropped: unmodified, or the
+  user chose Yes and the save worked, or chose No. Cancel, or a failed save, give false.
+- `ui_doc_save` writes the path (Save As when it is `""`); `ui_doc_save_as` asks with the
+  Save dialog, seeded with the path or `/sd/`. They return false when the write failed (a
+  box "Can't save PATH: ERR") or the dialog was cancelled; the path and `modified` then
+  stay as they were. On success the file becomes the document's path and `modified` is
+  cleared.
+- `ui_doc_open(d, path)` loads path, or with `NULL` asks with the Open dialog (seeded the
+  same way). It does not ask about unsaved changes: call `ui_doc_confirm_discard` first. A
+  missing file (`load` failed with `ENOENT`) is a new document under that name: true. Any
+  other error shows "Can't open PATH: ERR", leaves the document Untitled and unmodified,
+  and returns false, as a cancelled dialog does (nothing changes then).
+- `ui_doc_say` shows a message box captioned with `app` (flags as `ui_message_box_run`'s,
+  `UI_MB_OK` added).
+
 ## Widgets and their functions
 
 ```c fragment

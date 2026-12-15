@@ -108,13 +108,3 @@ void hx_status(char *out, size_t size, const uint8_t *data, size_t n,
     snprintf(out, size, "Offset 0x%zX (%zu)%s%s | %s | %zu bytes", cursor, cursor, byte, sel,
              insert ? "INS" : "OVR", n);
 }
-
-void hx_title(char *out, size_t size, const char *path, bool modified)
-{
-    const char *name = "Untitled";
-    if (path != NULL && path[0] != '\0') {
-        const char *s = strrchr(path, '/');
-        name = s != NULL ? s + 1 : path;
-    }
-    snprintf(out, size, "%s%s - Hex Editor", modified ? "*" : "", name);
-}

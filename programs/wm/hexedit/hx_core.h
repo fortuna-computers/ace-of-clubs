@@ -24,7 +24,4 @@ long hx_find(const uint8_t *hay, size_t n, const uint8_t *pat, size_t m, size_t 
 void hx_status(char *out, size_t size, const uint8_t *data, size_t n,
                size_t cursor, size_t sel_len, bool insert);
 
-// "*name - Hex Editor" ("Untitled" for an empty path).
-void hx_title(char *out, size_t size, const char *path, bool modified);
-
 #endif

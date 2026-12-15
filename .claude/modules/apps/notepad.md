@@ -6,8 +6,8 @@ A plain-text editor after Windows' `notepad.exe`: one text area, File / Edit / F
 
 Filled by 9.4d3 and 9.4d4 (file -> one-line purpose). Sources in `programs/wm/notepad/`:
 
-- `notepad.c`: the window, menus (Find, Replace, Go To, Time/Date and Font greyed until 9.4d4), status bar, open/save/discard prompts.
-- `np_text.[ch]`: pure helpers (UTF-8 check, CRLF detect/strip/add, line and column, line start, title, find, replace all, time/date); `NP_MAX`.
+- `notepad.c`: the window, menus (Find, Replace, Go To, Time/Date and Font greyed until 9.4d4), status bar, the file document is a `ui_doc` (`ui_doc.h`; callbacks `doc_load`/`doc_save`).
+- `np_text.[ch]`: pure helpers (UTF-8 check, CRLF detect/strip/add, line and column, line start, find, replace all, time/date); `NP_MAX`.
 - `np_file.[ch]`: `np_load`, `np_save`.
 - `test/test_notepad.c`: host tests of the three above; board test `test/board/notepad.t`.
 

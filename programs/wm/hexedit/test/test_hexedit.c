@@ -78,17 +78,6 @@ static void test_status(void)
     CHECK(strcmp(s, "Offset 0x0 (0) | OVR | 0 bytes") == 0);
 }
 
-static void test_title(void)
-{
-    char t[64];
-    hx_title(t, sizeof t, "", false);
-    CHECK(strcmp(t, "Untitled - Hex Editor") == 0);
-    hx_title(t, sizeof t, "/sd/a/hx.bin", true);
-    CHECK(strcmp(t, "*hx.bin - Hex Editor") == 0);
-    hx_title(t, sizeof t, "x.bin", false);
-    CHECK(strcmp(t, "x.bin - Hex Editor") == 0);
-}
-
 static void test_file(void)
 {
     char path[] = "/tmp/hxtestXXXXXX";
@@ -122,7 +111,6 @@ int main(void)
     test_parse_offset();
     test_find();
     test_status();
-    test_title();
     test_file();
     printf("test_hexedit: %d passed, %d failed\n", passed, failed);
     return failed != 0;

@@ -5,8 +5,8 @@ A GUI hex editor: one hex view (offset | 16 bytes | ASCII), File / Edit / View /
 ## Code map
 
 The widget's files go in [ui.md](ui.md)'s Code map (9.16a1, a2). The program (`programs/wm/hexedit/`):
-- `hexedit.c`: window, menus, view, files, Find and Go To wiring.
-- `hx_core.[ch]`: pure parts: find/offset parsing, search, status and title text (host-tested).
+- `hexedit.c`: window, menus, view, the file document (a `ui_doc`: `doc_load`/`doc_save`), Find and Go To wiring.
+- `hx_core.[ch]`: pure parts: find/offset parsing, search, status text (host-tested).
 - `hx_file.[ch]`: load and save a whole file.
 - `test/test_hexedit.c`: host test.
 

@@ -33,10 +33,6 @@ void np_line_col(const char *text, size_t off, unsigned *ln, unsigned *col);
 // (a text ending in '\n' has an empty last line).
 size_t np_line_start(const char *text, unsigned ln);
 
-// "*name - Notepad": name = path's last component or "Untitled" (path NULL or
-// empty); the '*' when modified.
-void np_title(char *out, size_t size, const char *path, bool modified);
-
 // Find flags: the same values as ui.h's UI_FIND_* (notepad.c asserts it).
 #define NP_FIND_CASE 0x01
 #define NP_FIND_WORD 0x02

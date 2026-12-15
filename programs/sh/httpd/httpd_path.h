@@ -11,6 +11,12 @@
 // ".." segment, too long (the caller answers 400).
 const char *httpd_path_check(const char *raw, size_t n, char *out);
 
+// value: a MOVE's Destination header, a path ("/sd/new") or an absolute URL
+// ("http://host[:port]/sd/new"). Takes its path part (dropping a query) and checks it
+// as httpd_path_check does into out (size bytes, at least HTTPD_PATH_MAX). Returns NULL,
+// or what is wrong (the caller answers 400).
+const char *httpd_dest_path(const char *value, char *out, size_t size);
+
 // Percent-encodes s for a link: unreserved characters and '/' are kept. Writes at most
 // size bytes with the NUL; returns the length, or -1 if it does not fit.
 int httpd_path_encode(const char *s, char *out, size_t size);

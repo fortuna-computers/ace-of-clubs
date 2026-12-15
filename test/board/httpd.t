@@ -1,4 +1,4 @@
-# httpd (task 8.6b2), on loopback with fetch. The LAN filter can't be tried on
+# httpd (tasks 8.6b2, 8.6b3), on loopback with fetch. The LAN filter can't be tried on
 # loopback (host tests cover it). A browser on the LAN: by hand (COVERAGE).
 # "Basic OnB3" is the base64 of ":pw" (any user, password pw).
 % timeout 30
@@ -65,17 +65,88 @@ $ fetch -s -i -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-htt
 HTTP/1.1 404 Not Found
 $ fetch -s -i -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/../sys | head -1
 HTTP/1.1 400 Bad Request
-$ fetch -s -i -X PUT -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/new | grep '^HTTP\|^501'
-HTTP/1.1 501 Not Implemented
-501 Not Implemented: PUT
+$ fetch -s -i -X PUT -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/new | grep '^HTTP\|^201'
+HTTP/1.1 201 Created
+201 Created: /sd/tmp/bt-httpd/new
 $ fetch -s -i -X OPTIONS -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/ | grep '^HTTP\|^Allow'
 HTTP/1.1 405 Method Not Allowed
 Allow: GET, HEAD, PUT, DELETE, MKCOL, MOVE
 
+# --- PUT: create (201), replace (204), refused
+$ fetch -s -i -X PUT -d @/sd/tmp/bt-httpd/big.bin -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/up.bin | head -1
+HTTP/1.1 201 Created
+$ cmp /sd/tmp/bt-httpd/big.bin /sd/tmp/bt-httpd/up.bin
+$ fetch -s -i -X PUT -d @/sd/tmp/bt-httpd/a.txt -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/up.bin | grep -c '^HTTP/1.1 204 No Content\|^Content-Length'
+1
+$ cmp /sd/tmp/bt-httpd/a.txt /sd/tmp/bt-httpd/up.bin
+$ fetch -s -i -X PUT -d x -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sys/x | grep '^HTTP\|^403'
+HTTP/1.1 403 Forbidden
+403 Forbidden: /sys is read-only
+$ fetch -s -i -X PUT -d x -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/nosuch/x | grep '^HTTP\|^409'
+HTTP/1.1 409 Conflict
+409 Conflict: /sd/tmp/bt-httpd/nosuch: no such folder
+$ fetch -s -i -X PUT -d x -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/sub | grep '^409'
+409 Conflict: /sd/tmp/bt-httpd/sub: is a folder
+$ fetch -s -i -X PUT -d x http://127.0.0.1:8080/sd/tmp/bt-httpd/noauth.txt | head -1
+HTTP/1.1 401 Unauthorized
+$ ls /sd/tmp/bt-httpd | grep -c noauth
+0
+? 1
+
+# --- MKCOL
+$ fetch -s -i -X MKCOL -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/newdir | head -1
+HTTP/1.1 201 Created
+$ fetch -s -i -X MKCOL -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/newdir | grep '^HTTP\|^405'
+HTTP/1.1 405 Method Not Allowed
+405 Method Not Allowed: /sd/tmp/bt-httpd/newdir: exists
+$ fetch -s -i -X MKCOL -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/nosuch/d | head -1
+HTTP/1.1 409 Conflict
+
+# --- MOVE
+$ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' -H 'Destination: /sd/tmp/bt-httpd/newdir/moved.bin' http://127.0.0.1:8080/sd/tmp/bt-httpd/up.bin | head -1
+HTTP/1.1 201 Created
+$ cmp /sd/tmp/bt-httpd/a.txt /sd/tmp/bt-httpd/newdir/moved.bin
+$ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' -H 'Destination: /sd/tmp/bt-httpd/newdir/moved.bin' http://127.0.0.1:8080/sd/tmp/bt-httpd/a.txt | grep '^HTTP\|^412'
+HTTP/1.1 412 Precondition Failed
+412 Precondition Failed: /sd/tmp/bt-httpd/newdir/moved.bin: exists
+$ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' -H 'Destination: http://127.0.0.1:8080/sd/tmp/bt-httpd/newdir/inner' http://127.0.0.1:8080/sd/tmp/bt-httpd/newdir/ | head -1
+HTTP/1.1 409 Conflict
+$ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' -H 'Destination: http://127.0.0.1:8080/sd/tmp/bt-httpd/sp%20ace2.txt' http://127.0.0.1:8080/sd/tmp/bt-httpd/sp%20ace.txt | head -1
+HTTP/1.1 201 Created
+$ cat '/sd/tmp/bt-httpd/sp ace2.txt'
+x
+$ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' -H 'Destination: /sys/x' http://127.0.0.1:8080/sd/tmp/bt-httpd/a.txt | head -1
+HTTP/1.1 403 Forbidden
+$ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/a.txt | head -1
+HTTP/1.1 400 Bad Request
+
+# --- DELETE: a tree three levels deep, missing, /sd
+$ mkdir -p /sd/tmp/bt-httpd/del/d1/d2; echo 1 > /sd/tmp/bt-httpd/del/f1; echo 2 > /sd/tmp/bt-httpd/del/d1/f2; echo 3 > /sd/tmp/bt-httpd/del/d1/d2/f3
+$ fetch -s -i -X DELETE -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/del/ | head -1
+HTTP/1.1 204 No Content
+$ ls /sd/tmp/bt-httpd | grep -c del
+0
+? 1
+$ fetch -s -i -X DELETE -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/del | head -1
+HTTP/1.1 404 Not Found
+$ fetch -s -i -X DELETE -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd | grep '^403'
+403 Forbidden: /sd can't be deleted or moved
+
+# --- an upload cut short: the old file stays, no .part
+$ lua -e 'io.open("/sd/tmp/bt-httpd/R","w"):write("PUT /sd/tmp/bt-httpd/a.txt HTTP/1.1\r\nAuthorization: Basic OnB3\r\nContent-Length: 1000\r\n\r\n0123456789"):close()'
+$ nc -w 5 127.0.0.1 8080 < /sd/tmp/bt-httpd/R
+$ cat /sd/tmp/bt-httpd/a.txt
+hello
+$ ls /sd/tmp/bt-httpd | grep -c part
+0
+? 1
+
 # --- the log, then stop
 $ grep -c 'httpd: 127\.0\.0\.1: GET /sd/tmp/bt-httpd/a\.txt 200' /sd/tmp/bt-httpd/LOG
 1
-$ grep -c 'GET /sd/tmp/bt-httpd/a\.txt 401\|PUT /sd/tmp/bt-httpd/new 501\|GET /sd/tmp/bt-httpd/nosuch 404' /sd/tmp/bt-httpd/LOG
+$ grep -c 'GET /sd/tmp/bt-httpd/a\.txt 401\|PUT /sd/tmp/bt-httpd/new 201 (0 bytes)\|GET /sd/tmp/bt-httpd/nosuch 404' /sd/tmp/bt-httpd/LOG
 3
+$ grep -c 'PUT /sd/tmp/bt-httpd/up\.bin 201 (65536 bytes)\|PUT /sd/tmp/bt-httpd/a\.txt cut short (990 bytes missing)' /sd/tmp/bt-httpd/LOG
+2
 $ lua -e 'P=require("posix") P.kill(tonumber(io.open("/sd/tmp/bt-httpd/PID"):read("a")),15) P.sleep(1)'
 $ rm -r /sd/tmp/bt-httpd

@@ -59,6 +59,23 @@ const char *httpd_path_check(const char *raw, size_t n, char *out)
     return NULL;
 }
 
+const char *httpd_dest_path(const char *value, char *out, size_t size)
+{
+    if (size < HTTPD_PATH_MAX)
+        return "no room for the destination";
+    const char *p = value;
+    if (strncasecmp(p, "http://", 7) == 0 || strncasecmp(p, "https://", 8) == 0) {
+        p = strstr(p, "//") + 2;
+        p += strcspn(p, "/?#");   // skip host[:port]
+        if (*p != '/')
+            return "no path in the destination";
+    } else if (*p != '/') {
+        return "the destination is not a path or an http:// URL";
+    }
+    size_t n = strcspn(p, "?#");
+    return httpd_path_check(p, n, out);
+}
+
 int httpd_path_encode(const char *s, char *out, size_t size)
 {
     static const char hex[] = "0123456789ABCDEF";

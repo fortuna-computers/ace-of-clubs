@@ -1,6 +1,6 @@
-// httpd: an HTTP file server (task 8.6b2: read-only; writes come with 8.6b3). One
-// process, one poll() loop over the listening socket and every connection; each
-// connection carries one request and is closed after the response.
+// httpd: an HTTP file server (tasks 8.6b2, 8.6b3): GET and HEAD, and PUT, DELETE, MKCOL
+// and MOVE under /sd. One process, one poll() loop over the listening socket and every
+// connection; each connection carries one request and is closed after the response.
 //
 //   httpd [-p PORT]
 //
@@ -21,6 +21,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "httpd_fs.h"
 #include "httpd_list.h"
 #include "httpd_path.h"
 #include "httpd_req.h"
@@ -30,18 +31,31 @@
 #define HTTPD_IO_BUF        4096    // per connection: the response head, then file chunks
 #define HTTPD_IDLE_MS       30000   // nothing received or sent for this long: close
 #define HTTPD_AUTH_DELAY_MS 2000    // a wrong password's 401 waits this long
+#define HTTPD_DRAIN_MS      2000    // after an answer, unread body bytes are read and dropped this long
 #define HTTPD_REALM         "Ace of Clubs"
 #define HTTPD_ALLOW         "GET, HEAD, PUT, DELETE, MKCOL, MOVE"
 
-typedef enum { CONN_FREE, CONN_READ, CONN_AUTH_WAIT, CONN_SEND } conn_state_t;
+// CONN_BODY: a PUT's body is being written to its .part file. CONN_DRAIN: the answer is
+// sent and our side shut down; body bytes the client still sends are read and dropped,
+// so that closing with unread bytes doesn't reset the connection and cut the answer short.
+typedef enum { CONN_FREE, CONN_READ, CONN_AUTH_WAIT, CONN_BODY, CONN_SEND, CONN_DRAIN } conn_state_t;
 
 typedef struct {
     conn_state_t state;
     int sock;
     char peer[16];
     uint32_t last_io;          // for the idle timeout
-    uint32_t auth_at;          // CONN_AUTH_WAIT: when the 401 goes out
+    uint32_t timer_at;         // CONN_AUTH_WAIT: when the 401 goes out; CONN_DRAIN: when to close
     httpd_req_t req;
+    char pre[512];             // body bytes that came in with the head
+    size_t pre_len;
+    int body_unread;           // the request had a body not (all) read: drain before closing
+    long log_bytes;            // a PUT's size for the log line, or -1
+    // PUT
+    int put_fd;                // the .part file being written, or -1
+    long put_left;             // body bytes still to come
+    int put_existed;           // the target existed: 204, else 201
+    char part[HTTPD_PATH_MAX + 8];
     char out[HTTPD_IO_BUF];    // bytes to send: the response head (and a short body), then file chunks
     size_t out_len, out_off;
     httpd_buf_t body;          // a folder listing, sent after out
@@ -63,25 +77,48 @@ static const char *reason(int status)
 {
     switch (status) {
     case 200: return "OK";
+    case 201: return "Created";
+    case 204: return "No Content";
     case 301: return "Moved Permanently";
     case 400: return "Bad Request";
     case 401: return "Unauthorized";
     case 403: return "Forbidden";
     case 404: return "Not Found";
     case 405: return "Method Not Allowed";
+    case 409: return "Conflict";
+    case 411: return "Length Required";
+    case 412: return "Precondition Failed";
+    case 415: return "Unsupported Media Type";
     case 431: return "Request Header Fields Too Large";
     case 500: return "Internal Server Error";
     case 501: return "Not Implemented";
+    case 502: return "Bad Gateway";
     case 503: return "Service Unavailable";
     case 505: return "HTTP Version Not Supported";
+    case 507: return "Insufficient Storage";
     default: return "Unknown";
     }
 }
 
 // ---- Connections ---------------------------------------------------------------
 
+// An upload cut short: the old file (if any) stays as it was.
+static void put_abort(conn_t *c)
+{
+    if (c->put_fd < 0)
+        return;
+    close(c->put_fd);
+    c->put_fd = -1;
+    if (unlink(c->part) != 0)
+        fprintf(stderr, "httpd: %s: unlink %s: %s\n", c->peer, c->part, strerror(errno));
+}
+
 static void conn_close(conn_t *c)
 {
+    if (c->put_fd >= 0) {
+        fprintf(stderr, "httpd: %s: PUT %s cut short (%ld bytes missing)\n", c->peer, c->req.path, c->put_left);
+        put_abort(c);
+    }
     close(c->sock);
     if (c->fd >= 0)
         close(c->fd);
@@ -95,6 +132,8 @@ static void log_response(const conn_t *c, int status)
     if (r->error != NULL)
         fprintf(stderr, "httpd: %s: %s (%s) %d\n", c->peer, r->method_name[0] ? r->method_name : "-", r->error,
                 status);
+    else if (c->log_bytes >= 0)
+        fprintf(stderr, "httpd: %s: %s %s %d (%ld bytes)\n", c->peer, r->method_name, r->path, status, c->log_bytes);
     else
         fprintf(stderr, "httpd: %s: %s %s %d\n", c->peer, r->method_name, r->path, status);
 }
@@ -104,9 +143,11 @@ static void log_response(const conn_t *c, int status)
 static void respond(conn_t *c, int status, const char *headers, const char *type, unsigned long length,
                     const char *body)
 {
-    int n = snprintf(c->out, sizeof c->out,
-                     "HTTP/1.1 %d %s\r\nConnection: close\r\nContent-Length: %lu\r\n%s%s%s%s\r\n", status,
-                     reason(status), length, type ? "Content-Type: " : "", type ? type : "", type ? "\r\n" : "",
+    char clen[40] = "";   // a 204 has no body and so no Content-Length
+    if (status != 204)
+        snprintf(clen, sizeof clen, "Content-Length: %lu\r\n", length);
+    int n = snprintf(c->out, sizeof c->out, "HTTP/1.1 %d %s\r\nConnection: close\r\n%s%s%s%s%s\r\n", status,
+                     reason(status), clen, type ? "Content-Type: " : "", type ? type : "", type ? "\r\n" : "",
                      headers ? headers : "");
     if (n < 0 || (size_t)n >= sizeof c->out)   // our own headers always fit: a bug
         n = snprintf(c->out, sizeof c->out, "HTTP/1.1 500 %s\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
@@ -141,6 +182,8 @@ static void respond_errno(conn_t *c, int err, const char *path)
         respond_error(c, 404, NULL, path);
     } else if (err == EACCES || err == EROFS || err == EPERM) {
         respond_error(c, 403, NULL, path);
+    } else if (err == ENOSPC) {
+        respond_error(c, 507, NULL, path);
     } else {
         char detail[HTTPD_PATH_MAX + 64];
         snprintf(detail, sizeof detail, "%s: %s", path, strerror(err));
@@ -268,6 +311,271 @@ static void serve_get(conn_t *c)
     }
 }
 
+// ---- PUT, DELETE, MKCOL and MOVE -----------------------------------------------------
+
+// The request path without its trailing '/' ("/" stays "/"), into out (HTTPD_PATH_MAX).
+static void fs_path(const char *path, char *out)
+{
+    size_t len = strlen(path);
+    memcpy(out, path, len + 1);
+    if (len > 1 && out[len - 1] == '/')
+        out[len - 1] = '\0';
+}
+
+// NULL if fs may be changed, else why not (a 403). The root and /sys are read-only, and
+// /sd itself can't be deleted or moved (whole: the method is DELETE or MOVE). Checked on
+// the path, before the file system is touched.
+static const char *read_only(const char *fs, int whole)
+{
+    if (strcmp(fs, "/") == 0)
+        return "/ is read-only";
+    if (strcmp(fs, "/sys") == 0 || strncmp(fs, "/sys/", 5) == 0)
+        return "/sys is read-only";
+    if (whole && strcmp(fs, "/sd") == 0)
+        return "/sd can't be deleted or moved";
+    return NULL;
+}
+
+// A 409 (or another status) with "PATH: what".
+static void respond_path(conn_t *c, int status, const char *headers, const char *path, const char *what)
+{
+    char detail[HTTPD_PATH_MAX + 128];
+    snprintf(detail, sizeof detail, "%s: %s", path, what);
+    respond_error(c, status, headers, detail);
+}
+
+// "201 Created: PATH".
+static void respond_created(conn_t *c, const char *path)
+{
+    char body[HTTPD_PATH_MAX + 32];
+    snprintf(body, sizeof body, "201 Created: %s\n", path);
+    respond(c, 201, NULL, "text/plain; charset=utf-8", strlen(body), body);
+}
+
+static void put_finish(conn_t *c)
+{
+    char fs[HTTPD_PATH_MAX];
+    fs_path(c->req.path, fs);
+    int fd = c->put_fd;
+    c->put_fd = -1;
+    c->body_unread = 0;
+    if (close(fd) != 0 || rename(c->part, fs) != 0) {   // close: FatFs writes the last sectors then
+        int err = errno;
+        unlink(c->part);
+        respond_errno(c, err, c->req.path);
+        return;
+    }
+    c->log_bytes = c->req.content_length;
+    if (c->put_existed)
+        respond(c, 204, NULL, NULL, 0, NULL);
+    else
+        respond_created(c, c->req.path);
+}
+
+// Writes body bytes (at most what is left of the body) to the .part file. Returns 0,
+// or -1 after answering the error (the upload is then dropped).
+static int put_write(conn_t *c, const char *buf, size_t n)
+{
+    if ((long)n > c->put_left)
+        n = (size_t)c->put_left;
+    while (n > 0) {
+        ssize_t w = write(c->put_fd, buf, n);
+        if (w <= 0) {
+            int err = w < 0 ? errno : ENOSPC;
+            fprintf(stderr, "httpd: %s: write %s: %s\n", c->peer, c->part, strerror(err));
+            put_abort(c);
+            respond_errno(c, err, c->req.path);
+            return -1;
+        }
+        buf += w;
+        n -= (size_t)w;
+        c->put_left -= w;
+    }
+    return 0;
+}
+
+static void put_start(conn_t *c)
+{
+    const httpd_req_t *r = &c->req;
+    char fs[HTTPD_PATH_MAX];
+    fs_path(r->path, fs);
+    const char *ro = read_only(fs, 0);
+    if (ro != NULL) {
+        respond_error(c, 403, NULL, ro);
+        return;
+    }
+    if (r->path[strlen(r->path) - 1] == '/') {
+        respond_path(c, 409, NULL, r->path, "is a folder");
+        return;
+    }
+    if (r->chunked || r->content_length < 0) {
+        respond_error(c, 411, NULL, "PUT needs a Content-Length (chunked uploads are not supported)");
+        return;
+    }
+    char parent[HTTPD_PATH_MAX];
+    strcpy(parent, fs);
+    char *slash = strrchr(parent, '/');
+    slash[slash == parent ? 1 : 0] = '\0';
+    struct stat st;
+    if (stat(parent, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        respond_path(c, 409, NULL, parent, "no such folder");
+        return;
+    }
+    int exists = stat(fs, &st) == 0;
+    if (exists && S_ISDIR(st.st_mode)) {
+        respond_path(c, 409, NULL, r->path, "is a folder");
+        return;
+    }
+    for (int i = 0; i < HTTPD_MAX_CONN; i++)
+        if (&conns[i] != c && conns[i].state == CONN_BODY && strcmp(conns[i].req.path, r->path) == 0) {
+            respond_path(c, 409, NULL, r->path, "another upload to it is under way");
+            return;
+        }
+    snprintf(c->part, sizeof c->part, "%s.part", fs);
+    c->put_fd = open(c->part, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (c->put_fd < 0) {
+        respond_errno(c, errno, c->part);
+        return;
+    }
+    c->put_existed = exists;
+    c->put_left = r->content_length;
+    if (r->expect_continue) {
+        // Nothing was sent on this socket yet, so its buffer takes these few bytes at once.
+        static const char cont[] = "HTTP/1.1 100 Continue\r\n\r\n";
+        if (send(c->sock, cont, sizeof cont - 1, 0) != (ssize_t)(sizeof cont - 1)) {
+            fprintf(stderr, "httpd: %s: PUT %s: send 100 Continue: %s\n", c->peer, r->path, strerror(errno));
+            conn_close(c);
+            return;
+        }
+    }
+    c->state = CONN_BODY;
+    if (put_write(c, c->pre, c->pre_len) == 0 && c->put_left == 0)
+        put_finish(c);
+}
+
+static void read_body(conn_t *c, uint32_t now)
+{
+    size_t want = c->put_left < (long)sizeof c->out ? (size_t)c->put_left : sizeof c->out;
+    ssize_t n = recv(c->sock, c->out, want, 0);
+    if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) {
+        conn_close(c);   // logs the upload cut short and removes its .part
+        return;
+    }
+    if (n < 0)
+        return;
+    c->last_io = now;
+    if (put_write(c, c->out, (size_t)n) == 0 && c->put_left == 0)
+        put_finish(c);
+}
+
+static void serve_delete(conn_t *c)
+{
+    char fs[HTTPD_PATH_MAX];
+    fs_path(c->req.path, fs);
+    const char *ro = read_only(fs, 1);
+    if (ro != NULL) {
+        respond_error(c, 403, NULL, ro);
+        return;
+    }
+    struct stat st;
+    if (stat(fs, &st) != 0) {
+        respond_errno(c, errno, c->req.path);
+        return;
+    }
+    if (strcmp(fs, c->req.path) != 0 && !S_ISDIR(st.st_mode)) {   // "file/", as GET
+        respond_error(c, 404, NULL, c->req.path);
+        return;
+    }
+    char failed[HTTPD_PATH_MAX];
+    int err = httpd_remove_tree(fs, failed, sizeof failed);
+    if (err != 0) {
+        respond_path(c, 500, NULL, failed, strerror(err));
+        return;
+    }
+    respond(c, 204, NULL, NULL, 0, NULL);
+}
+
+static void serve_mkcol(conn_t *c)
+{
+    char fs[HTTPD_PATH_MAX];
+    fs_path(c->req.path, fs);
+    const char *ro = read_only(fs, 0);
+    if (ro != NULL) {
+        respond_error(c, 403, NULL, ro);
+        return;
+    }
+    if (c->req.chunked || c->req.content_length > 0) {
+        respond_error(c, 415, NULL, "MKCOL takes no body");
+        return;
+    }
+    if (mkdir(fs, 0755) != 0) {
+        int err = errno;
+        if (err == EEXIST)
+            respond_path(c, 405, "Allow: " HTTPD_ALLOW "\r\n", c->req.path, "exists");
+        else if (err == ENOENT || err == ENOTDIR)
+            respond_path(c, 409, NULL, c->req.path, "the folder it goes in does not exist");
+        else
+            respond_errno(c, err, c->req.path);
+        return;
+    }
+    respond_created(c, c->req.path);
+}
+
+static void serve_move(conn_t *c)
+{
+    char src[HTTPD_PATH_MAX], dpath[HTTPD_PATH_MAX], dst[HTTPD_PATH_MAX];
+    fs_path(c->req.path, src);
+    const char *ro = read_only(src, 1);
+    if (ro != NULL) {
+        respond_error(c, 403, NULL, ro);
+        return;
+    }
+    if (c->req.destination == NULL) {
+        respond_error(c, 400, NULL, "MOVE needs a Destination header");
+        return;
+    }
+    const char *bad = httpd_dest_path(c->req.destination, dpath, sizeof dpath);
+    if (bad != NULL) {
+        respond_error(c, 400, NULL, bad);
+        return;
+    }
+    fs_path(dpath, dst);
+    ro = read_only(dst, 1);
+    if (ro != NULL) {
+        respond_error(c, 403, NULL, ro);
+        return;
+    }
+    if (strcmp(src, dst) == 0) {
+        respond_path(c, 403, NULL, dst, "the source and the destination are the same");
+        return;
+    }
+    size_t sl = strlen(src);
+    if (strncmp(dst, src, sl) == 0 && dst[sl] == '/') {
+        respond_path(c, 409, NULL, dst, "a folder can't move into itself");
+        return;
+    }
+    struct stat st;
+    if (stat(src, &st) != 0) {
+        respond_errno(c, errno, c->req.path);
+        return;
+    }
+    if (stat(dst, &st) == 0) {
+        respond_path(c, 412, NULL, dst, "exists");
+        return;
+    }
+    if (rename(src, dst) != 0) {
+        int err = errno;
+        if (err == EXDEV)
+            respond_path(c, 502, NULL, dst, strerror(err));
+        else if (err == ENOENT || err == ENOTDIR)
+            respond_path(c, 409, NULL, dst, "the folder it goes in does not exist");
+        else
+            respond_errno(c, err, dst);
+        return;
+    }
+    respond_created(c, dst);
+}
+
 // ---- Requests --------------------------------------------------------------------
 
 static void handle_request(conn_t *c)
@@ -278,10 +586,16 @@ static void handle_request(conn_t *c)
         serve_get(c);
         break;
     case HTTPD_PUT:
+        put_start(c);
+        break;
     case HTTPD_DELETE:
+        serve_delete(c);
+        break;
     case HTTPD_MKCOL:
+        serve_mkcol(c);
+        break;
     case HTTPD_MOVE:
-        respond_error(c, 501, NULL, c->req.method_name);
+        serve_move(c);
         break;
     default:
         respond_error(c, 405, "Allow: " HTTPD_ALLOW "\r\n", c->req.method_name);
@@ -295,7 +609,7 @@ static void request_done(conn_t *c, uint32_t now)
         respond_error(c, 401, "WWW-Authenticate: Basic realm=\"" HTTPD_REALM "\"\r\n", NULL);
     } else if (!httpd_basic_ok(c->req.authorization, password)) {
         c->state = CONN_AUTH_WAIT;
-        c->auth_at = now + HTTPD_AUTH_DELAY_MS;
+        c->timer_at = now + HTTPD_AUTH_DELAY_MS;
     } else {
         handle_request(c);
     }
@@ -314,13 +628,39 @@ static void read_conn(conn_t *c, uint32_t now)
     c->last_io = now;
     size_t used;
     int st = httpd_req_feed(&c->req, in, (size_t)n, &used);
-    if (st == HTTPD_REQ_DONE)
-        request_done(c, now);   // a body that followed is ignored: nothing reads one yet (8.6b3)
-    else if (st != HTTPD_REQ_MORE)
+    if (st == HTTPD_REQ_DONE) {
+        size_t extra = (size_t)n - used;
+        long body = c->req.content_length > 0 ? c->req.content_length : 0;
+        if ((long)extra > body)
+            extra = (size_t)body;   // bytes past the body: a pipelined request, not served
+        memcpy(c->pre, in + used, extra);
+        c->pre_len = extra;
+        c->body_unread = c->req.chunked || body > (long)extra;
+        request_done(c, now);
+    } else if (st != HTTPD_REQ_MORE)
         respond_error(c, st, NULL, c->req.error);
 }
 
-// Returns 0 when the connection was closed.
+// The answer is sent: close, or first drain the body bytes the client may still send.
+static void conn_done(conn_t *c, uint32_t now)
+{
+    if (!c->body_unread) {
+        conn_close(c);
+        return;
+    }
+    shutdown(c->sock, SHUT_WR);
+    c->state = CONN_DRAIN;
+    c->timer_at = now + HTTPD_DRAIN_MS;
+}
+
+static void drain_conn(conn_t *c)
+{
+    ssize_t n = recv(c->sock, c->out, sizeof c->out, 0);
+    if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR))
+        conn_close(c);
+}
+
+// Returns 0 when the connection was closed or is done sending.
 static int write_conn(conn_t *c, uint32_t now)
 {
     if (c->out_off == c->out_len) {
@@ -335,12 +675,12 @@ static int write_conn(conn_t *c, uint32_t now)
                 return 0;
             }
             if (r == 0) {
-                conn_close(c);
+                conn_done(c, now);
                 return 0;
             }
             c->out_len = (size_t)r;
         } else {
-            conn_close(c);   // all sent
+            conn_done(c, now);   // all sent
             return 0;
         }
     }
@@ -414,6 +754,8 @@ static void accept_one(int listener, int allow_any, uint32_t now)
     c->state = CONN_READ;
     c->sock = fd;
     c->fd = -1;
+    c->put_fd = -1;
+    c->log_bytes = -1;
     c->last_io = now;
     strcpy(c->peer, ip);
     httpd_req_init(&c->req);
@@ -446,10 +788,14 @@ static int listen_on(int port)
 // Runs the timers of c; returns how long until its next one (ms), or -1 if it was closed.
 static int conn_timers(conn_t *c, uint32_t now)
 {
-    if (c->state == CONN_AUTH_WAIT) {
-        int32_t left = (int32_t)(c->auth_at - now);
+    if (c->state == CONN_AUTH_WAIT || c->state == CONN_DRAIN) {
+        int32_t left = (int32_t)(c->timer_at - now);
         if (left > 0)
             return left;
+        if (c->state == CONN_DRAIN) {
+            conn_close(c);
+            return -1;
+        }
         respond_error(c, 401, "WWW-Authenticate: Basic realm=\"" HTTPD_REALM "\"\r\n", NULL);
         c->last_io = now;
     }
@@ -479,7 +825,7 @@ static void run(int listener, int allow_any)
                 continue;
             if (timeout < 0 || t < timeout)
                 timeout = t;
-            short ev = c->state == CONN_READ ? POLLIN : c->state == CONN_SEND ? POLLOUT : 0;
+            short ev = c->state == CONN_SEND ? POLLOUT : c->state == CONN_AUTH_WAIT ? 0 : POLLIN;
             pf[np] = (struct pollfd){ .fd = c->sock, .events = ev };
             owner[np++] = c;
         }
@@ -500,6 +846,10 @@ static void run(int listener, int allow_any)
             short got = pf[i].revents;
             if (c->state == CONN_READ && (got & POLLIN))
                 read_conn(c, now);
+            else if (c->state == CONN_BODY && (got & POLLIN))
+                read_body(c, now);
+            else if (c->state == CONN_DRAIN && (got & POLLIN))
+                drain_conn(c);
             else if (c->state == CONN_SEND && (got & POLLOUT))
                 write_conn(c, now);
             else if (c->state != CONN_FREE && (got & (POLLHUP | POLLERR)))

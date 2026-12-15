@@ -87,6 +87,23 @@ int main(void)
     CHECK(strcmp(httpd_mime("/sd/dir.html/file"), "application/octet-stream") == 0);
     CHECK(strcmp(httpd_mime("/sd/x.exe"), "application/octet-stream") == 0);
 
+    // Destination headers (MOVE)
+    char d[HTTPD_PATH_MAX];
+    CHECK(httpd_dest_path("/sd/new.txt", d, sizeof d) == NULL && strcmp(d, "/sd/new.txt") == 0);
+    CHECK(httpd_dest_path("http://192.168.1.40/sd/a%20b", d, sizeof d) == NULL && strcmp(d, "/sd/a b") == 0);
+    CHECK(httpd_dest_path("http://ace:8080/sd/x/", d, sizeof d) == NULL && strcmp(d, "/sd/x/") == 0);
+    CHECK(httpd_dest_path("HTTP://ace/sd/x?y=1", d, sizeof d) == NULL && strcmp(d, "/sd/x") == 0);
+    CHECK(httpd_dest_path("https://ace/sd/%C3%A9", d, sizeof d) == NULL && strcmp(d, "/sd/\xc3\xa9") == 0);
+    CHECK(httpd_dest_path("/sd/x#frag", d, sizeof d) == NULL && strcmp(d, "/sd/x") == 0);
+    CHECK(httpd_dest_path("http://ace", d, sizeof d) != NULL);
+    CHECK(httpd_dest_path("http://ace?x", d, sizeof d) != NULL);
+    CHECK(httpd_dest_path("sd/x", d, sizeof d) != NULL);
+    CHECK(httpd_dest_path("", d, sizeof d) != NULL);
+    CHECK(httpd_dest_path("ftp://ace/sd/x", d, sizeof d) != NULL);
+    CHECK(httpd_dest_path("/sd/../sys/x", d, sizeof d) != NULL);
+    CHECK(httpd_dest_path("http://ace/sd/a%2Fb", d, sizeof d) != NULL);
+    CHECK(httpd_dest_path("/sd/x", d, 16) != NULL);
+
     printf("test_httpd_path: %d passed, %d failed\n", passed, failed);
     return failed != 0;
 }

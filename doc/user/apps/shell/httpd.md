@@ -1,7 +1,7 @@
 # httpd
 
-An HTTP file server: browse and download the board's files from a web browser or
-`curl`.
+An HTTP file server: browse, download, upload and manage the board's files from
+a web browser or `curl`.
 
 ## Synopsis
 
@@ -15,10 +15,9 @@ Serves the whole file tree over plain HTTP: `/` lists `/sd` and `/sys`, a folder
 is shown as an HTML page (folders first, then files by name, with size and date),
 and a file is sent as it is, with its type taken from the extension (`.html`,
 `.txt`, `.png`, ...; anything else is `application/octet-stream`). A folder asked
-for without its final `/` is redirected to it. `GET` and `HEAD` work today;
-`PUT`, `DELETE`, `MKCOL` and `MOVE` (upload, delete, new folder, rename) answer
-`501 Not Implemented` until they are built, and other methods `405`. `/sys` is
-read-only.
+for without its final `/` is redirected to it. Files are managed with `PUT`,
+`DELETE`, `MKCOL` and `MOVE` (upload, delete, new folder, move or rename; see
+[Methods](#methods)); other methods get `405`. `/` and `/sys` are read-only.
 
 It runs in the foreground until it is killed; start it by hand (`httpd &`), or let
 `init` run it as a service: it is defined as one (`services.httpd`), so
@@ -41,7 +40,45 @@ unprotected. For that reason only addresses on the local network are accepted by
 default (see `allow`). Don't expose the board to the Internet.
 
 The log (one line per answer: the client's address, the method, the path and the
-status, such as `httpd: 192.168.1.5: GET /sd/x.txt 200`) goes to standard error.
+status, such as `httpd: 192.168.1.5: GET /sd/x.txt 200`, and for an upload its
+size, `PUT /sd/x.txt 201 (12345 bytes)`) goes to standard error.
+
+## Methods
+
+| Method | Does | Answers |
+|---|---|---|
+| `GET`, `HEAD` | sends a file or a folder's listing | `200`, `301` (folder without `/`), `404` |
+| `PUT PATH` | uploads the request's body to the file PATH, creating or replacing it | `201` (created), `204` (replaced) |
+| `DELETE PATH` | deletes a file, or a folder with everything in it | `204` |
+| `MKCOL PATH` | makes a folder | `201` |
+| `MOVE PATH` | moves or renames PATH to the `Destination` header's path | `201` |
+
+Changing anything under `/sys` or `/` gets `403 Forbidden: /sys is read-only`;
+deleting or moving `/sd` itself gets `403` too.
+
+**PUT.** The body needs a `Content-Length`: a chunked body (what `curl -T -` sends
+from standard input) gets `411 Length Required`. The body is written to
+`PATH.part` as it arrives and renamed over PATH once it is complete, so an upload
+cut short (the connection dropped, 30 seconds without data, the card full) leaves
+the old file as it was and removes the `.part` file. PATH ending in `/` or naming
+a folder gets `409 Conflict`, and so does a folder that doesn't exist to hold it,
+or another upload to PATH still under way. A full card gets
+`507 Insufficient Storage`. For a request with `Expect: 100-continue` (curl sends
+it for big files), `httpd` checks all this before it asks for the body.
+
+**DELETE** of a folder deletes everything in it, deepest first. If a part fails
+(a file can't be deleted), it stops there with `500` naming that part; what was
+deleted before stays deleted. A missing PATH gets `404`.
+
+**MKCOL** gets `405` when PATH exists, `409` when the folder to hold it doesn't,
+and `415` if the request has a body.
+
+**MOVE** takes the destination from the `Destination` header, a path
+(`/sd/new.txt`) or a URL (`http://192.168.1.40/sd/new.txt`), percent-encoded like
+a request path. It never overwrites: a destination that exists gets
+`412 Precondition Failed` (an `Overwrite` header is ignored). A missing or bad
+`Destination` gets `400`; moving a folder into itself `409`; a source equal to
+the destination `403`.
 
 ## Options
 
@@ -80,4 +117,36 @@ network):
 # a browser: http://192.168.1.40/sd/
 curl -u ':my secret' http://192.168.1.40/sd/notes.txt
 curl -u ':my secret' -o song.mp3 http://192.168.1.40/sd/music/song.mp3
+curl -u ':my secret' -T song.mp3 http://192.168.1.40/sd/music/      # upload, keeps the name
+curl -u ':my secret' -X MKCOL http://192.168.1.40/sd/photos
+curl -u ':my secret' -X MOVE -H 'Destination: /sd/notes-old.txt' http://192.168.1.40/sd/notes.txt
+curl -u ':my secret' -X DELETE http://192.168.1.40/sd/photos/
+```
+
+## From the PC: `ace-upload.sh`
+
+`kernel/tools/ace-upload.sh` (in the source tree; needs bash and curl) uploads
+one or more files:
+
+```
+ace-upload.sh FILE... DEST
+```
+
+DEST is a board folder ending in `/` (the files keep their names) or, with
+exactly one FILE, a file path; it starts with `/`. It prints `FILE -> DEST` for
+each file, and stops at the first failure with curl's message.
+
+| Variable | Meaning |
+|---|---|
+| `ACE_HOST` | the board's address (required) |
+| `ACE_PORT` | the port (default 80) |
+| `ACE_PASSWORD` | the password; if it isn't set, the script asks once |
+
+The password goes to curl through standard input, not on its command line (where
+other users could see it with `ps`). Exit status: 0 all uploaded, 1 an upload
+failed, 2 a usage error.
+
+```sh
+export ACE_HOST=192.168.1.40
+kernel/tools/ace-upload.sh song.mp3 cover.png /sd/music/
 ```

@@ -307,6 +307,10 @@ test_httpd_list_SRC   = ../programs/sh/httpd/test/test_httpd_list.c ../programs/
                         ../programs/sh/httpd/httpd_path.c
 test_httpd_list_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/httpd
 
+TESTS += test_httpd_fs
+test_httpd_fs_SRC   = ../programs/sh/httpd/test/test_httpd_fs.c ../programs/sh/httpd/httpd_fs.c
+test_httpd_fs_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/httpd
+
 TESTS += test_gopher
 test_gopher_SRC   = ../programs/sh/gopher/test/test_gopher.c ../programs/sh/gopher/gopher_url.c \
                     ../programs/sh/gopher/gopher_menu.c ../programs/sh/gopher/gopher_hist.c

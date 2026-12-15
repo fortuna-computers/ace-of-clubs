@@ -206,7 +206,7 @@ static void add_row(fview *v, int i)
 {
     char text[FP_NAME_MAX + 2];
     row_text(&v->e[i], text, sizeof text);
-    if (ui_list_add(v->list, text, i) == 0)
+    if (ui_list_add(v->list, text, i) >= 0)
         return;
     // Not valid UTF-8: show '?' for the bytes that are not ASCII.
     for (char *c = text; *c; c++)

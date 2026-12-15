@@ -559,9 +559,11 @@ static void draw_icon(ui_widget *w, int kind, int cx, int cy)
         ui_draw_rect(w, cx - 4, cy - 4, 9, 9, C_BRIGHT, true);
         break;
     case BTN_EJECT:
-        for (int i = 0; i < 5; i++)
-            ui_draw_line(w, cx - 4 + i, cy - 4 + i, cx + 4 - i, cy - 4 + i, C_BRIGHT);
-        ui_draw_rect(w, cx - 4, cy + 3, 9, 2, C_BRIGHT, true);
+        // A folder (the button opens a file): its tab, then the body with a
+        // dark line where the lid opens.
+        ui_draw_rect(w, cx - 5, cy - 4, 5, 2, C_BRIGHT, true);
+        ui_draw_rect(w, cx - 5, cy - 2, 11, 8, C_BRIGHT, true);
+        ui_draw_line(w, cx - 4, cy, cx + 4, cy, C_DIM);
         break;
     }
 }

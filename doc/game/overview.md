@@ -89,7 +89,8 @@ leaves full screen and ends the program (see [game.h](game-h.md)).
 A running game moves between its window and full screen with Ctrl+Enter or
 `game_fullscreen(bool)`; a game opened full screen under the window manager
 can go back to a window the same way (one opened with no window manager
-can't). What survives: the images (same handles; the library uploads them
+can't). A game's window title ends with " (Ctrl+Enter for full screen)" while
+that switch is on (`game_set_toggle`). What survives: the images (same handles; the library uploads them
 again to the card for the new place), the update loop and its timing, the
 sound. What the game must do: redraw. After a switch it gets
 `GAME_EV_KEY_UP` for every key it held, and `GAME_EV_EXPOSE` for the whole

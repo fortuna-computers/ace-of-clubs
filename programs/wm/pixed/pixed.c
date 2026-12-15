@@ -583,13 +583,15 @@ static bool build(void)
     if (app.win == NULL)
         return false;
     int y = 4;
-    app.group = ui_group_new(app.win, 4, y, PANEL_W - 8, 6 * 18 + 18, "Tools");
+    int top = ui_font_height(app.win) + 4;   // below the group's title (16.35)
+    int group_h = top + 6 * 18 + 4;
+    app.group = ui_group_new(app.win, 4, y, PANEL_W - 8, group_h, "Tools");
     for (int t = 0; t < PX_TOOLS && app.group != NULL; t++) {
-        app.radios[t] = ui_radio_new(app.group, 4, 2 + t * 18, PANEL_W - 20, 16, TOOL_NAMES[t]);
+        app.radios[t] = ui_radio_new(app.group, 4, top + t * 18, PANEL_W - 20, 16, TOOL_NAMES[t]);
         if (app.radios[t] != NULL)
             ui_on(app.radios[t], UI_CHANGED, on_tool_radio, (void *)(intptr_t)t);
     }
-    y += 6 * 18 + 22;
+    y += group_h + 4;
     px_canvas_hooks hooks = { on_edited, on_pointer, on_picked, on_scrolled };
     app.palette = px_palette_new(app.win, 4, y, &app.doc, NULL, NULL);
     y += PX_PAL_HEIGHT + 6;

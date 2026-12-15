@@ -5,9 +5,10 @@
 //
 //   synth            no arguments
 //
-// Key-ups reach only the focused widget, so notes play only while the piano has
-// the focus; when it loses the focus (a click on a slider, Tab, the window
-// losing the keyboard) every held note is released. Esc refocuses the piano.
+// Key-ups reach only the focused widget, so the piano keeps the keyboard: the
+// sliders and the waveform drop-down are not focusable (they work by mouse),
+// and notes play wherever you click. When the window loses the keyboard every
+// held note is released. Esc refocuses the piano.
 #include <errno.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -130,6 +131,18 @@ static void paint_piano(ui_widget *w)
         ui_draw_rect(w, black_x(n), 0, BLACK_W, BLACK_H,
                      ui_color(lit(n) ? UI_COLOR_HIGHLIGHT : UI_COLOR_TEXT), true);
         ui_draw_rect(w, black_x(n), 0, BLACK_W, BLACK_H, edge, false);
+    }
+    // The key of the computer keyboard on each key of the piano.
+    int fh = ui_font_height(w);
+    for (int n = 0; n < SYNTH_KEYS; n++) {
+        char s[2] = { synth_note_letter(n), '\0' };
+        int tw = ui_text_width(w, s);
+        if (is_black(n))
+            ui_draw_text(w, black_x(n) + (BLACK_W - tw) / 2, BLACK_H - fh - 4, s,
+                         ui_color(lit(n) ? UI_COLOR_HIGHLIGHT_TEXT : UI_COLOR_FIELD), -1);
+        else
+            ui_draw_text(w, white_of(n) * WHITE_W + (WHITE_W - tw) / 2, WHITE_H - fh - 20, s,
+                         ui_color(lit(n) ? UI_COLOR_HIGHLIGHT_TEXT : UI_COLOR_FIELD_TEXT), -1);
     }
     if (ui_widget_has_focus(w))
         ui_draw_focus(w, 0, WHITE_H - 14, PIANO_W, 14);
@@ -337,6 +350,7 @@ static bool build(void)
     for (size_t i = 0; wave != NULL && i < sizeof WAVES / sizeof WAVES[0]; i++)
         ui_list_add(wave, WAVES[i], (intptr_t)i);
     if (wave != NULL) {
+        ui_widget_set_flags(wave, 0);   // not focusable: the piano keeps the keyboard
         ui_list_select(wave, app.wave, true);
         ui_on(wave, UI_CHANGED, on_wave, NULL);
     }
@@ -348,6 +362,7 @@ static bool build(void)
         ui_widget *s = ui_slider_new(win, slider_x, y, width - slider_x - MARGIN, 22);
         if (s == NULL || app.labels[i] == NULL)
             return false;
+        ui_widget_set_flags(s, 0);   // not focusable: the piano keeps the keyboard
         ui_slider_set_range(s, 0, 100);
         ui_slider_set(s, app.pos[i]);
         ui_on(s, UI_CHANGED, on_slider, (void *)(intptr_t)i);

@@ -28,10 +28,11 @@ plays A4 (440 Hz) at the starting octave.
 - **PgUp / PgDn** change the octave, 1 to 7 (the label shows the range, for
   example "Octave 4 (C4-C6)"). Notes already held keep their pitch.
 - You can also click the on-screen piano: a note plays while the button is down.
-  Keys that are playing light up.
-- Notes play only while the piano has the keyboard focus. Click a slider or press
-  Tab and the held notes stop; **Esc** brings the focus back to the piano. When
-  the window loses the keyboard (Alt+Tab) every note stops too.
+  Keys that are playing light up, and each key of the piano shows the letter of
+  the computer key that plays it.
+- The piano keeps the keyboard focus: the sliders and the waveform drop-down
+  work by mouse and don't take it, so the keys play wherever you click in the
+  window. When the window loses the keyboard (Alt+Tab) every note stops.
 
 ## The sound
 

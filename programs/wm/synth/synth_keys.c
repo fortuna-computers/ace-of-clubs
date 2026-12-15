@@ -21,6 +21,19 @@ int synth_key_note(int hid)
     return -1;
 }
 
+char synth_note_letter(int note)
+{
+    for (size_t i = 0; i < sizeof KEY_TABLE / sizeof KEY_TABLE[0]; i++) {
+        if (KEY_TABLE[i].note != note)
+            continue;
+        int hid = KEY_TABLE[i].hid;   // USB HID: 0x04.. are A-Z, 0x1E.. are 1-9, then 0
+        if (hid >= 0x04 && hid <= 0x1D)
+            return (char)('A' + hid - 0x04);
+        return hid == 0x27 ? '0' : (char)('1' + hid - 0x1E);
+    }
+    return 0;
+}
+
 uint32_t synth_note_hz(int octave, int note)
 {
     int midi = 12 * (octave + 1) + note;

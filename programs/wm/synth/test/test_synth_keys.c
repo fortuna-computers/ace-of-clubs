@@ -18,6 +18,11 @@ int main(void)
     assert(synth_key_note(0) == -1 && synth_key_note(0x2C) == -1);
     assert(synth_key_note(0x4B) == -1 && synth_key_note(100000) == -1);
 
+    // The letters printed on the piano: Z row, then S D G H J for the black keys.
+    assert(synth_note_letter(0) == 'Z' && synth_note_letter(1) == 'S' && synth_note_letter(11) == 'M');
+    assert(synth_note_letter(12) == 'Q' && synth_note_letter(13) == '2' && synth_note_letter(22) == '7');
+    assert(synth_note_letter(24) == 'I' && synth_note_letter(-1) == 0 && synth_note_letter(25) == 0);
+
     assert(synth_note_hz(4, 9) == 440);
     assert(synth_note_hz(4, 0) == 262);
     assert(synth_note_hz(5, 0) == 523);

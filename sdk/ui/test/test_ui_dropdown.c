@@ -505,8 +505,62 @@ static void test_disabled(void)
     teardown();
 }
 
+// ---- A drop-down in a dialog that ui_dialog_run is running (16.30) ---------------
+
+static ui_widget *dlg_dd;
+static ui_window *dlg_win;
+static int dlg_id;
+
+static void dlg_open_it(int id, void *user)
+{
+    (void)id, (void)user;
+    // The click on the box (the dialog's window is `dlg_id`, at 10,10 inside).
+    fake_press(dlg_id, UI_BUTTON_LEFT, 15, 15, true);
+    fake_press(dlg_id, UI_BUTTON_LEFT, 15, 15, false);
+}
+
+static void dlg_pick_row(int id, void *user)
+{
+    (void)id, (void)user;
+    assert(ui_dropdown_is_open(dlg_dd));
+    int p = last_popup();
+    fake_press(p, UI_BUTTON_LEFT, 20, 2 + 16 * 2 + 3, true);
+    fake_press(p, UI_BUTTON_LEFT, 20, 2 + 16 * 2 + 3, false);
+}
+
+static void dlg_end(int id, void *user)
+{
+    (void)id, (void)user;
+    assert(!ui_dropdown_is_open(dlg_dd) && ui_list_selected(dlg_dd) == 2);
+    assert(ui_dialog_end(dlg_win, UI_ID_OK) == 0);
+}
+
+static void test_in_dialog(void)
+{
+    ui_window *owner;
+    ui_widget *unused = setup(&owner, 1);
+    (void)unused;
+    dlg_win = ui_dialog_new(owner, "Settings", 200, 100, 0);
+    assert(dlg_win != NULL);
+    dlg_id = 2;
+    fake_geometry(dlg_id, 80, 70, 200, 100);
+    dlg_dd = ui_dropdown_new(dlg_win, 10, 10, 0, 0);
+    for (int i = 0; i < 5; i++) {
+        char text[16];
+        snprintf(text, sizeof text, "Item %d", i);
+        assert(ui_list_add(dlg_dd, text, i) == i);
+    }
+    assert(ui_dispatch() == 0);
+    ui_timer(10, false, dlg_open_it, NULL);
+    ui_timer(60, false, dlg_pick_row, NULL);
+    ui_timer(110, false, dlg_end, NULL);
+    assert(ui_dialog_run(dlg_win) == UI_ID_OK);
+    teardown();
+}
+
 int main(void)
 {
+    test_in_dialog();
     test_api();
     test_closed_keys();
     test_popup_core();

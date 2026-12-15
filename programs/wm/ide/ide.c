@@ -2,7 +2,7 @@
 // as a project: its tree on the left, the open files in code-editor tabs on
 // the right, a toolbar, menus and a status bar. This file holds the window,
 // menus, toolbar, status bar, layout, find and go to; ide_tree.c the tree,
-// ide_tabs.c the tabs, ide_proj.c the projects, ide_run.c Play and the output pane.
+// ide_tabs.c the tabs, ide_proj.c the projects, ide_run.c Run and the output pane.
 // ide_conf.c holds the settings, ide_settings.c their dialog, ide_git.c the Git menu.
 #include <errno.h>
 #include <stdio.h>
@@ -160,7 +160,7 @@ static void update_menu(void)
     ITEM(1, TP, M_CLOSE_PROJECT, 0, 0, "Close Project");
     ITEM(1, TP, M_PROPERTIES, 0, 0, "Properties...");
     ITEM(0, 0, 0, 0, 0, "Run");
-    ITEM(1, TP, M_PLAY, 0, WM_KEY_HID(0x3E), "Play");
+    ITEM(1, TP, M_PLAY, 0, WM_KEY_HID(0x3E), "Run");
     ITEM(1, running ? 0 : OFF, M_STOP, S, WM_KEY_HID(0x3E), "Stop");
     ITEM(1, has_error ? 0 : OFF, M_GOTO_ERROR, 0, WM_KEY_HID(0x3D), "Go to Error");
     ITEM(0, 0, 0, 0, 0, "Git");
@@ -224,7 +224,9 @@ void ide_refresh(void)
 {
     ui_widget_enable(app.b_save, ide_tab_editor() != NULL);
     ui_widget_enable(app.b_new, app.open);
-    ui_widget_enable(app.b_play, app.open);
+    // The run buttons are there with a project only (and with the toolbar).
+    ui_widget_show(app.b_play, app.open && app.conf.toolbar);
+    ui_widget_show(app.b_stop, app.open && app.conf.toolbar);
     ui_widget_enable(app.b_stop, ide_run_running());
     ui_widget_enable(app.b_commit, app.open && app.git);
     ui_widget_enable(app.b_pull, app.open && app.git);
@@ -278,7 +280,7 @@ void ide_relayout(void)
 void ide_conf_apply(void)
 {
     ide_tabs_apply_conf();
-    ui_widget *tb[] = { app.b_new, app.b_save, app.b_play, app.b_stop };
+    ui_widget *tb[] = { app.b_new, app.b_save };   // Run and Stop: ide_refresh
     for (size_t i = 0; i < sizeof tb / sizeof *tb; i++)
         ui_widget_show(tb[i], app.conf.toolbar);
     ui_widget_show(app.status, app.conf.statusbar);
@@ -564,7 +566,7 @@ static int make_window(void)
         return -1;
     app.b_new = ui_button_new(app.win, 4, 2, BTN_W, TB_H_FULL - 4, "New File");
     app.b_save = ui_button_new(app.win, 4 + (BTN_W + 4), 2, BTN_W, TB_H_FULL - 4, "Save");
-    app.b_play = ui_button_new(app.win, 4 + 2 * (BTN_W + 4) + 8, 2, BTN_W, TB_H_FULL - 4, "Play");
+    app.b_play = ui_button_new(app.win, 4 + 2 * (BTN_W + 4) + 8, 2, BTN_W, TB_H_FULL - 4, "Run");
     app.b_stop = ui_button_new(app.win, 4 + 3 * (BTN_W + 4) + 8, 2, BTN_W, TB_H_FULL - 4, "Stop");
     int gx = 4 + 4 * (BTN_W + 4) + 16;
     app.b_commit = ui_button_new(app.win, gx, 2, BTN_COMMIT_W, TB_H_FULL - 4, "\xe2\x87\xa1 Commit+Push");
@@ -583,8 +585,8 @@ static int make_window(void)
     app.tabs = ui_tabs_new(app.content, 0, 0, 0);
     if (app.tree == NULL || app.tabs == NULL)
         return -1;
-    ui_widget_enable(app.b_play, false);   // ide_refresh enables them
-    ui_widget_enable(app.b_stop, false);
+    ui_widget_show(app.b_play, false);   // ide_refresh shows them with a project
+    ui_widget_show(app.b_stop, false);
     ui_split_set_fixed(app.rsplit, 1);
     ui_split_set_min(app.rsplit, 48, 48);
     ui_split_set_size(app.rsplit, app.conf.output_height);
@@ -607,7 +609,7 @@ static int make_window(void)
     ui_on(app.win, UI_CLOSE, on_close, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     if (!app.conf.toolbar || !app.conf.statusbar) {
-        ui_widget *tb[] = { app.b_new, app.b_save, app.b_play, app.b_stop };
+        ui_widget *tb[] = { app.b_new, app.b_save };   // Run and Stop: ide_refresh
         for (size_t i = 0; i < sizeof tb / sizeof *tb; i++)
             ui_widget_show(tb[i], app.conf.toolbar);
         ui_widget_show(app.status, app.conf.statusbar);

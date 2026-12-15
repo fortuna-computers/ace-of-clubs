@@ -16,10 +16,10 @@
 #include "i2cgui_text.h"
 #include "ui.h"
 
-#define WIN_W 680
+#define WIN_W 622          // fits the 640x480 screen with its frame (16.35)
 #define WIN_H 330
 #define MARGIN 8
-#define LEFT_W 150
+#define LEFT_W 100
 #define RIGHT_X (MARGIN + LEFT_W + MARGIN)
 #define ROW_H 24
 #define DEFAULT_COUNT "16"

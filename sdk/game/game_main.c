@@ -24,6 +24,18 @@ static gclock loop_clock;
 static gfps frames;
 static gpace pace;
 
+// The window's title: the game's, then how to go full screen (16.35), unless
+// the game turned the Ctrl+Enter switch off. A long title gives way to the hint.
+static const char *window_title(const char *title)
+{
+    enum { TITLE_MAX = 63 };       // WM_TITLE_MAX (wm_proto.h), bytes
+    static const char hint[] = " (Ctrl+Enter for full screen)";
+    static char buf[TITLE_MAX + 1];
+    int room = toggle ? TITLE_MAX - (int)(sizeof hint - 1) : TITLE_MAX;
+    snprintf(buf, sizeof buf, "%.*s%s", room, title, toggle ? hint : "");
+    return buf;
+}
+
 // Full screen: borrow the card from the WM when one runs, else open it
 // directly. The window is created even so: it is where the game returns
 // (9.17e2). On failure nothing stays open.
@@ -31,7 +43,7 @@ static int open_fullscreen(const char *title)
 {
     int err;
     gb_select(&gb_window);
-    if (gb_open(title, GAME_W, GAME_H) < 0) {
+    if (gb_open(window_title(title), GAME_W, GAME_H) < 0) {
         if (errno != ENOENT)
             return -1;
         gb_select(&gb_card);       // no WM: the card alone
@@ -79,7 +91,7 @@ int game_open(const char *title, unsigned flags)
         fullscreen = true;
     } else {
         gb_select(&gb_window);
-        if (gb_open(title, GAME_W, GAME_H) < 0)
+        if (gb_open(window_title(title), GAME_W, GAME_H) < 0)
             return -1;
         have_wm = true;
         fullscreen = false;

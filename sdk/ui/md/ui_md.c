@@ -269,6 +269,10 @@ static void draw_lines(pen *p, const ui_md_frag *f, int x, int y, int tw, int fg
         ui_draw_line(p->w, x, y + ch - 1, x + tw - 1, y + ch - 1, fg);
 }
 
+// Code spans and blocks: the card's palette red, as the code editor's UI_CODE_CODE
+// (code_syntax.c). The palette has no theme role for it.
+#define CODE_COLOR 8
+
 static void paint_frag(pen *p, int idx)
 {
     const ui_md_frag *f = &p->m->lay.frags[idx];
@@ -280,6 +284,8 @@ static void paint_frag(pen *p, int idx)
     int x = p->ox + f->x, y = p->oy + f->y, tw = ui_text_width(w, s);
     int fg = ui_color(f->style & UI_MD_LINK ? UI_COLOR_HIGHLIGHT
                       : f->style & UI_MD_DIM ? UI_COLOR_TEXT_DISABLED : UI_COLOR_FIELD_TEXT);
+    if (!(f->style & (UI_MD_LINK | UI_MD_DIM)) && (f->style & UI_MD_CODE))
+        fg = CODE_COLOR;
     p->limited = false;
     draw_glyphs(p, f, s, x, y, tw, fg);
     draw_lines(p, f, x, y, tw, fg);

@@ -13,9 +13,11 @@ typedef struct {
     int cursor_shape;    // UI_TERM_CURSOR_BLOCK / UNDERLINE / BAR (0-2)
     bool cursor_blink;
     int scrollback;      // lines, 0..TS_SCROLLBACK_MAX
+    int inset_h, inset_v;   // empty space around the text: chars each side, lines top and bottom
 } ts_config;
 
 #define TS_SCROLLBACK_MAX 100000
+#define TS_INSET_MAX 20
 
 typedef struct {
     const char *name;
@@ -34,6 +36,9 @@ int ts_scheme_find(int fg, int bg, int cursor);
 
 // Parse a scrollback field: only digits, 0..TS_SCROLLBACK_MAX. 0, or -1.
 int ts_parse_scrollback(const char *text, int *lines);
+
+// Parse an inset field: only digits, 0..TS_INSET_MAX. 0, or -1.
+int ts_parse_inset(const char *text, int *cells);
 
 // The value written to [term] for each key (buf of at least 12 bytes).
 void ts_format_int(int v, char *buf, size_t size);

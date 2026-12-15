@@ -27,6 +27,11 @@
 
 #define MARGIN 8
 #define GAP 4
+// The key sizes (16.35: smaller than the first 48x30 and 44x36).
+#define STD_CW 38
+#define STD_CH 24
+#define PROG_CW 36
+#define PROG_CH 26
 #define MAX_BUTTONS 40
 #define BASE_LINES 5          // HEX, DEC, OCT and BIN on two lines
 #define BIN_HALF 39           // 8 groups of 4 and 7 spaces: 32 bits
@@ -289,7 +294,7 @@ static void add_radio_groups(ui_widget *parent, int x, int y)
 
 static void build_standard(ui_widget *root)
 {
-    const int cw = 48, ch = 30;
+    const int cw = STD_CW, ch = STD_CH;
     int width = 4 * cw + 3 * GAP;
     app.display = ui_widget_new(root, display_proc, MARGIN, MARGIN, width, 28, 0);
     if (app.display != NULL)
@@ -299,7 +304,7 @@ static void build_standard(ui_widget *root)
 
 static void build_programmer(ui_widget *root)
 {
-    const int cw = 44, ch = 36, left = MARGIN + 92 + MARGIN;
+    const int cw = PROG_CW, ch = PROG_CH, left = MARGIN + 92 + MARGIN;
     int width = left - MARGIN + 6 * cw + 5 * GAP;
     app.expr = ui_label_new(root, MARGIN, 4, width, 11, "");
     if (app.expr != NULL) {
@@ -351,8 +356,10 @@ static void set_menu(ui_window *win)
 // A window for the current mode; app.win stays as it was when it fails.
 static void open_window(void)
 {
-    int w = app.programmer ? 6 * 44 + 5 * GAP + 92 + 3 * MARGIN : 4 * 48 + 3 * GAP + 2 * MARGIN;
-    int h = app.programmer ? 124 + 242 + MARGIN : 44 + 6 * 30 + 5 * GAP + MARGIN;
+    int w = app.programmer ? 6 * PROG_CW + 5 * GAP + 92 + 3 * MARGIN
+                           : 4 * STD_CW + 3 * GAP + 2 * MARGIN;
+    int h = app.programmer ? 124 + 6 * PROG_CH + 5 * GAP + MARGIN
+                           : 44 + 6 * STD_CH + 5 * GAP + MARGIN;
     ui_window *win = ui_window_new("Calculator", w, h, 0);
     if (win == NULL) {
         fprintf(stderr, "calc: can't open the window: %s\n", strerror(errno));

@@ -24,6 +24,13 @@ int main(void)
     assert(ts_parse_scrollback("99999999999999999999", &n) == -1);
     assert(ts_parse_scrollback(NULL, &n) == -1);
 
+    assert(ts_parse_inset("0", &n) == 0 && n == 0);
+    assert(ts_parse_inset("20", &n) == 0 && n == 20);
+    n = 7;
+    assert(ts_parse_inset("21", &n) == -1 && n == 7);
+    assert(ts_parse_inset("", &n) == -1 && ts_parse_inset("-1", &n) == -1);
+    assert(ts_parse_inset("2x", &n) == -1 && ts_parse_inset(NULL, &n) == -1);
+
     char buf[12];
     ts_format_int(100000, buf, sizeof buf);
     assert(strcmp(buf, "100000") == 0);

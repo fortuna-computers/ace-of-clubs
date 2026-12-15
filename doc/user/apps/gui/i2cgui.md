@@ -12,7 +12,7 @@ i2cgui
 
 On the left, the list of devices found and the **Scan** button. The bus is
 scanned once when the window opens. The kernel's clock (0x68) is listed as
-"0x68 (kernel clock)". Picking a row fills the Address field.
+"0x68 (clock)". Picking a row fills the Address field.
 
 On the right:
 

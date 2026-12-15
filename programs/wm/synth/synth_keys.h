@@ -11,6 +11,10 @@
 // plays, or -1 for a key that plays nothing.
 int synth_key_note(int hid);
 
+// The character printed on the key of the computer keyboard that plays note
+// (an upper-case letter or a digit), or 0 for a note outside 0..SYNTH_KEYS-1.
+char synth_note_letter(int note);
+
 // Frequency of a note in equal temperament (A4 = 440 Hz), rounded to an
 // integer: note n of octave o is MIDI 12 * (o + 1) + n.
 uint32_t synth_note_hz(int octave, int note);

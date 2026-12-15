@@ -17,7 +17,7 @@ int ig_number(const char *text, long min, long max, long *out);
 // with err ("bad byte 'zz'", "no bytes", "more than N bytes") filled in.
 int ig_bytes(const char *text, uint8_t *out, int max, char *err, size_t err_size);
 
-// A list row: "0x50", and "0x68 (kernel clock)" for the kernel's device.
+// A list row: "0x50", and "0x68 (clock)" for the kernel's device.
 void ig_row(int addr, char *buf, size_t size);
 
 // Status line texts.

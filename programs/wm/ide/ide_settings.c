@@ -209,7 +209,7 @@ static bool build(void)
     d.out_height = ui_field_new(p, 112, 98, 56, 0);
     ui_label_new(p, 176, 102, 40, 16, "px");
     p = d.page[P_RUN];
-    d.save = ui_check_new(p, 8, 12, 0, 20, "Save all files before Play");
+    d.save = ui_check_new(p, 8, 12, 0, 20, "Save all files before Run");
     d.clear = ui_check_new(p, 8, 36, 0, 20, "Clear the output at each run");
     ui_label_new(p, 8, 74, 120, 16, "Lua interpreter:");
     d.lua = ui_field_new(p, 8, 94, 380, 0);

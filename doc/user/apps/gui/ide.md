@@ -47,7 +47,7 @@ failure goes to the program's stderr.
 
 | Key | Meaning |
 |---|---|
-| `main` | the file Play runs, relative to the folder (default `main.lua`) |
+| `main` | the file Run runs, relative to the folder (default `main.lua`) |
 | `args` | its arguments, split on blanks |
 | `tab` | an open file, relative; repeated, in tab order |
 | `active` | the number (from 0) of the selected `tab` |
@@ -102,26 +102,26 @@ The status bar shows `Ln 12, Col 5 | Lua | Modified` (a Markdown viewer: `Markdo
 
 ## Running
 
-**Play** (F5, or the toolbar button) runs the project with Lua (`/sys/sh/lua`,
+**Run** (F5, or the toolbar button) runs the project with Lua (`/sys/sh/lua`,
 or the program named by `[ide] lua`) in the project folder: the `main` file of
 `.project` (default `main.lua`) followed by the project's arguments, split on
 blanks. When `main` doesn't exist, the file of the current tab runs if it is a
 Lua file; otherwise a box says "Nothing to run".
 
 The program's output appears in the **output pane** under the tabs, which
-shows on the first Play (View > Output, Ctrl+J, shows or hides it). It is a
+shows on the first Run (View > Output, Ctrl+J, shows or hides it). It is a
 terminal: colors work, `io.read` reads what you type in the pane, Ctrl-C
 interrupts. Standard output and standard error are merged. Drag the bar above
 the pane to change its height; `[ide] output_height` (default 120, at least 48)
 keeps it.
 
-Before each run, Play saves every modified tab (`[ide] save_before_run`,
+Before each run, Run saves every modified tab (`[ide] save_before_run`,
 default 1) and clears the pane (`[ide] clear_output`, default 1; else a blank
 line is left). The pane starts with `▶ main.lua` and ends with `[exited N]` (N
 is the exit status), or `[stopped]` after Stop.
 
 **Stop** (Shift+F5) hangs the terminal up; a program still alive 2 seconds
-later gets SIGHUP, and 2 seconds after that SIGKILL. Play while a program runs asks "Restart it?". Closing the
+later gets SIGHUP, and 2 seconds after that SIGKILL. Run while a program runs asks "Restart it?". Closing the
 project or the IDE stops the program without asking.
 
 When a run ends with a nonzero status and its output holds a Lua error
@@ -135,7 +135,7 @@ When the project folder holds a `.git` folder (a repository made with `git
 init` or `git clone`, see [git](../shell/git.md)), the **Git** menu works and
 the toolbar adds **⇡ Commit+Push** and **⇣ Pull**. In any other folder the
 menu items are grey and the two buttons are hidden. The IDE runs
-`/sys/sh/git` in the output pane, as Play does, so git's own messages show
+`/sys/sh/git` in the output pane, as Run does, so git's own messages show
 there, and a login prompt for an HTTPS remote (no matching line in
 `~/.git-credentials`) is answered by typing in the pane.
 
@@ -166,7 +166,7 @@ path of `git` is fixed.
 | Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Toggle Comment (Ctrl+/), Settings |
 | View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
 | Project | New Project, Open Project, Recent, Close Project, Properties |
-| Run | Play (F5), Stop (Shift+F5), Go to Error (F4) |
+| Run | Run (F5), Stop (Shift+F5), Go to Error (F4) |
 | Git | Commit + Push (Ctrl+Shift+K), Pull (Ctrl+Shift+L), Status |
 | Help | About |
 
@@ -176,7 +176,7 @@ path of `git` is fixed.
   last search, also in another tab.
 - **Toggle Comment** adds or removes the language's line comment (`--` for
   Lua, `//` for C) on the selected lines.
-- The toolbar has **New File**, **Save**, **Play** and **Stop**, and in a Git
+- The toolbar has **New File** and **Save**, with a project open **Run** and **Stop**, and in a Git
   project **⇡ Commit+Push** and **⇣ Pull** (see Git above).
 
 ## Settings
@@ -203,7 +203,7 @@ no SD card the write fails and nothing changes). **Cancel** drops everything.
 | Layout | Tree on the left or right (from the next start) | `tree_side` (left) |
 | | Toolbar, Status bar | `toolbar`, `statusbar` (yes) |
 | | Output height in pixels | `output_height` (120, 48-1024) |
-| Run | Save all files before Play | `save_before_run` (yes) |
+| Run | Save all files before Run | `save_before_run` (yes) |
 | | Clear the output at each run | `clear_output` (yes) |
 | | Lua interpreter | `lua` (`/sys/sh/lua`) |
 | Files | Markdown files open in: Ask each time, The editor, The viewer | `md_open` (`ask`, `editor`, `viewer`) |

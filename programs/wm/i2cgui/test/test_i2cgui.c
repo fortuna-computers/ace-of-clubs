@@ -51,7 +51,7 @@ static void test_texts(void)
     char s[IG_TEXT_MAX];
     ig_row(0x08, s, sizeof s);  CHECK(strcmp(s, "0x08") == 0);
     ig_row(0x50, s, sizeof s);  CHECK(strcmp(s, "0x50") == 0);
-    ig_row(0x68, s, sizeof s);  CHECK(strcmp(s, "0x68 (kernel clock)") == 0);
+    ig_row(0x68, s, sizeof s);  CHECK(strcmp(s, "0x68 (clock)") == 0);
     ig_row(0x77, s, sizeof s);  CHECK(strcmp(s, "0x77") == 0);
     ig_found_text(0, s, sizeof s);  CHECK(strcmp(s, "No devices found.") == 0);
     ig_found_text(1, s, sizeof s);  CHECK(strcmp(s, "Found 1 device.") == 0);

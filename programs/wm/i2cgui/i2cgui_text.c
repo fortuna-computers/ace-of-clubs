@@ -53,7 +53,7 @@ int ig_bytes(const char *text, uint8_t *out, int max, char *err, size_t err_size
 
 void ig_row(int addr, char *buf, size_t size)
 {
-    snprintf(buf, size, addr == IG_KERNEL_ADDR ? "0x%02x (kernel clock)" : "0x%02x", addr);
+    snprintf(buf, size, addr == IG_KERNEL_ADDR ? "0x%02x (clock)" : "0x%02x", addr);
 }
 
 void ig_found_text(int n, char *buf, size_t size)

@@ -22,7 +22,8 @@ int ts_scheme_find(int fg, int bg, int cursor)
     return TS_CUSTOM;
 }
 
-int ts_parse_scrollback(const char *text, int *lines)
+// Only digits, at most max; 0 and *out set, or -1 (*out untouched).
+static int parse_number(const char *text, long max, int *out)
 {
     if (text == NULL || text[0] == '\0')
         return -1;
@@ -31,11 +32,21 @@ int ts_parse_scrollback(const char *text, int *lines)
         if (*p < '0' || *p > '9')
             return -1;
         v = v * 10 + (*p - '0');
-        if (v > TS_SCROLLBACK_MAX)
+        if (v > max)
             return -1;
     }
-    *lines = (int)v;
+    *out = (int)v;
     return 0;
+}
+
+int ts_parse_scrollback(const char *text, int *lines)
+{
+    return parse_number(text, TS_SCROLLBACK_MAX, lines);
+}
+
+int ts_parse_inset(const char *text, int *cells)
+{
+    return parse_number(text, TS_INSET_MAX, cells);
 }
 
 void ts_format_int(int v, char *buf, size_t size)

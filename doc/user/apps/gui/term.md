@@ -27,16 +27,20 @@ clipboard. **Edit > Clear Scrollback** forgets what scrolled off.
 **Edit > Settings...** opens a dialog for the terminal's look: a **scheme** (White on
 black, Black on white, Green phosphor, Amber, or Custom when the colors match none), the
 **font** (Change... opens the font dialog), the **foreground**, **background** and
-**cursor** colors, the cursor shape (block, underline, bar), whether it blinks and the
-scrollback size (0 to 100000 lines). OK applies it to this window at once (a new font
-keeps the rows and columns by resizing the window, unless it is maximized) and saves it in
+**cursor** colors, the cursor shape (block, underline, bar), whether it blinks, the
+scrollback size (0 to 100000 lines) and the insets (empty space around the text: the
+side inset in characters at the left and right, the top inset in lines above and below,
+each 0 to 20, shown in the background color). OK applies it to this window at once (a new font
+or inset keeps the rows and columns by resizing the window, unless it is maximized) and saves it in
 `[term]` for terminals opened afterwards; other open terminals keep theirs. Cancel changes
 nothing. If the SD card is not in, the window still uses the new settings and a message
 says they could not be saved.
 
 Settings are in the `[term]` section: `font` (0-4), `fg` and `bg` (colors 0-15),
 `scrollback` (lines kept, up to 100000), `cursor_color` (0-15, default 6),
-`cursor_shape` (`block`, `underline` or `bar`) and `cursor_blink` (`yes` or `no`). A bad
+`cursor_shape` (`block`, `underline` or `bar`), `cursor_blink` (`yes` or `no`),
+`inset_h` and `inset_v` (0-20, default 0: characters at each side, lines at the top and
+bottom). A bad
 value prints a warning on stderr and the default is used. Programs can still change the
 cursor's shape and blink with escape sequences. They apply to terminals opened
 afterwards.

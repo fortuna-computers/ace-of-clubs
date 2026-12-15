@@ -1,4 +1,4 @@
-// The Terminal Settings dialog: scheme, font, colors, cursor, scrollback.
+// The Terminal Settings dialog: scheme, font, colors, cursor, scrollback, insets.
 // It only edits a ts_config; term.c applies and saves it.
 #include "term_settings_ui.h"
 
@@ -15,6 +15,7 @@ static struct {
     ui_widget *swatch[3];
     ui_widget *shape[3];      // radios
     ui_widget *blink, *scrollback;
+    ui_widget *inset_h, *inset_v;
 } d;
 
 static int *color_slot(int i)
@@ -77,6 +78,14 @@ static void on_font(ui_widget *w, int event, void *arg, void *user)
     }
 }
 
+static void inset_error(ui_widget *field, const char *what)
+{
+    char msg[96];
+    snprintf(msg, sizeof msg, "%s must be a number from 0 to %d.", what, TS_INSET_MAX);
+    ui_message_box_run(d.dlg, "Terminal Settings", msg, UI_MB_ERROR);
+    ui_widget_focus(field);
+}
+
 static void on_ok(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w;
@@ -91,7 +100,18 @@ static void on_ok(ui_widget *w, int event, void *arg, void *user)
         ui_widget_focus(d.scrollback);
         return;
     }
+    int inset_h, inset_v;
+    if (ts_parse_inset(ui_widget_text(d.inset_h), &inset_h) < 0) {
+        inset_error(d.inset_h, "Side inset");
+        return;
+    }
+    if (ts_parse_inset(ui_widget_text(d.inset_v), &inset_v) < 0) {
+        inset_error(d.inset_v, "Top inset");
+        return;
+    }
     d.cfg.scrollback = lines;
+    d.cfg.inset_h = inset_h;
+    d.cfg.inset_v = inset_v;
     for (int i = 0; i < 3; i++)
         if (ui_radio_get(d.shape[i]))
             d.cfg.cursor_shape = i;
@@ -130,12 +150,19 @@ static bool build(void)
     ui_label_new(d.dlg, 10, 238, 96, 16, "Scrollback:");
     d.scrollback = ui_field_new(d.dlg, 112, 234, 80, 0);
     ui_label_new(d.dlg, 200, 238, 80, 16, "lines");
-    ui_widget *ok = ui_button_new(d.dlg, 190, 274, 80, 26, "OK");
-    ui_widget *cancel = ui_button_new(d.dlg, 280, 274, 80, 26, "Cancel");
+    ui_label_new(d.dlg, 10, 270, 96, 16, "Side inset:");
+    d.inset_h = ui_field_new(d.dlg, 112, 266, 80, 0);
+    ui_label_new(d.dlg, 200, 270, 150, 16, "chars, each side");
+    ui_label_new(d.dlg, 10, 302, 96, 16, "Top inset:");
+    d.inset_v = ui_field_new(d.dlg, 112, 298, 80, 0);
+    ui_label_new(d.dlg, 200, 302, 150, 16, "lines, top and bottom");
+    ui_widget *ok = ui_button_new(d.dlg, 190, 338, 80, 26, "OK");
+    ui_widget *cancel = ui_button_new(d.dlg, 280, 338, 80, 26, "Cancel");
     for (int i = 0; i < 3; i++)
         if (d.color[i] == NULL || d.swatch[i] == NULL || d.shape[i] == NULL)
             return false;
     if (d.scheme == NULL || d.font_name == NULL || change == NULL || d.blink == NULL || d.scrollback == NULL
+        || d.inset_h == NULL || d.inset_v == NULL
         || ok == NULL || cancel == NULL)
         return false;
     for (int i = 0; i < TS_SCHEMES; i++)
@@ -143,10 +170,16 @@ static bool build(void)
     ui_list_add(d.scheme, "Custom", TS_CUSTOM);
     ui_dropdown_set_rows(d.scheme, 5);
     ui_field_set_max_length(d.scrollback, 6);
+    ui_field_set_max_length(d.inset_h, 2);
+    ui_field_set_max_length(d.inset_v, 2);
 
     char buf[12];
     ts_format_int(d.cfg.scrollback, buf, sizeof buf);
     ui_widget_set_text(d.scrollback, buf);
+    ts_format_int(d.cfg.inset_h, buf, sizeof buf);
+    ui_widget_set_text(d.inset_h, buf);
+    ts_format_int(d.cfg.inset_v, buf, sizeof buf);
+    ui_widget_set_text(d.inset_v, buf);
     ui_radio_set(d.shape[d.cfg.cursor_shape]);
     ui_check_set(d.blink, d.cfg.cursor_blink);
     show_colors();
@@ -167,7 +200,7 @@ int term_settings_run(ui_window *owner, ts_config *cfg)
 {
     memset(&d, 0, sizeof d);
     d.cfg = *cfg;
-    d.dlg = ui_dialog_new(owner, "Terminal Settings", 370, 312, 0);
+    d.dlg = ui_dialog_new(owner, "Terminal Settings", 370, 376, 0);
     if (d.dlg == NULL)
         return -1;
     if (!build()) {

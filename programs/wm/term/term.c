@@ -7,7 +7,9 @@
 //
 // Settings, in the [term] section of system.conf: font (built-in 0-4), fg and
 // bg (card colors 0-15), cursor_color (0-15), cursor_shape (block, underline,
-// bar), cursor_blink (yes, no), scrollback (lines kept, 0-100000). Edit >
+// bar), cursor_blink (yes, no), scrollback (lines kept, 0-100000), inset_h
+// (empty chars at the left and right, 0-20), inset_v (empty lines above and
+// below, 0-20). Edit >
 // Settings... edits them for the window and saves them.
 //
 // The window closing hangs the pty up (the command gets SIGHUP, sh end of
@@ -54,6 +56,8 @@ static const int font_cell[5][2] = { { 7, 14 }, { 8, 15 }, { 8, 16 }, { 8, 16 },
 static struct {
     ui_window *win;
     ui_widget *term;
+    ui_widget *back;      // under the terminal: the inset shows its background color
+    int win_w, win_h;     // the window's client size
     int master;
     pid_t child;
     ts_config cfg;        // what the window shows now (the dialog edits a copy)
@@ -254,13 +258,43 @@ static void on_title(ui_widget *w, int event, void *arg, void *user)
     ui_window_set_title(app.win, arg);
 }
 
+// The inset's empty space, in pixels.
+static void inset_px(const ts_config *cfg, int *x, int *y)
+{
+    *x = cfg->inset_h * font_cell[cfg->font][0];
+    *y = cfg->inset_v * font_cell[cfg->font][1];
+}
+
+// The widgets for a client size of w x h: the backdrop fills it, the terminal
+// sits inside the inset.
+static void layout(int w, int h)
+{
+    int ix, iy;
+    inset_px(&app.cfg, &ix, &iy);
+    app.win_w = w;
+    app.win_h = h;
+    ui_widget_move(app.back, 0, 0, w, h);
+    ui_widget_move(app.term, ix, iy, w - 2 * ix > 0 ? w - 2 * ix : 1, h - 2 * iy > 0 ? h - 2 * iy : 1);
+}
+
+static int back_proc(ui_widget *w, int msg, void *arg)
+{
+    if (msg == UI_MSG_PAINT) {
+        int x, y, width, height;
+        ui_widget_rect(w, &x, &y, &width, &height);
+        ui_draw_rect(w, 0, 0, width, height, app.cfg.bg, true);
+        return 1;
+    }
+    return ui_default_proc(w, msg, arg);
+}
+
 static void on_window_resized(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w;
     (void)event;
     (void)user;
     const ui_size *s = arg;
-    ui_widget_move(app.term, 0, 0, s->w, s->h);
+    layout(s->w, s->h);
 }
 
 static void new_terminal(void)
@@ -302,12 +336,13 @@ static bool is_maximized(void)
     return false;
 }
 
-// Show cfg in this window. A new font keeps rows x cols by asking for a new
+// Show cfg in this window. A new font or inset keeps rows x cols by asking for a new
 // window size (the widget follows in on_window_resized); a maximized window
 // keeps its size and shows other rows x cols.
 static void apply_settings(const ts_config *cfg)
 {
-    bool font_changed = cfg->font != app.cfg.font;
+    bool size_changed = cfg->font != app.cfg.font || cfg->inset_h != app.cfg.inset_h
+                        || cfg->inset_v != app.cfg.inset_v;
     int rows, cols;
     ui_term_size(app.term, &rows, &cols);
     app.cfg = *cfg;
@@ -315,9 +350,14 @@ static void apply_settings(const ts_config *cfg)
     ui_term_set_colors(app.term, cfg->fg, cfg->bg);
     ui_term_set_cursor(app.term, cfg->cursor_color, cfg->cursor_shape, cfg->cursor_blink);
     ui_term_set_scrollback(app.term, cfg->scrollback);
-    if (font_changed && !is_maximized()) {
+    ui_widget_invalidate(app.back);
+    if (size_changed && !is_maximized()) {
+        int ix, iy;
+        inset_px(cfg, &ix, &iy);
         ui_size px = ui_term_pixels(app.term, rows, cols);
-        ui_window_resize(app.win, px.w, px.h);
+        ui_window_resize(app.win, px.w + 2 * ix, px.h + 2 * iy);   // the widgets follow in on_window_resized
+    } else {
+        layout(app.win_w, app.win_h);   // a maximized window keeps its size: rows x cols change
     }
 }
 
@@ -325,16 +365,18 @@ static void apply_settings(const ts_config *cfg)
 // the failures: the window keeps the new settings.
 static void save_settings(const ts_config *cfg)
 {
-    char num[8][12];
+    char num[9][12];
     const struct { const char *key; const char *value; } keys[] = {
         { "font", NULL }, { "fg", NULL }, { "bg", NULL }, { "cursor_color", NULL },
         { "cursor_shape", ts_shape_names[cfg->cursor_shape] },
         { "cursor_blink", ts_yesno_names[cfg->cursor_blink ? 0 : 1] }, { "scrollback", NULL },
+        { "inset_h", NULL }, { "inset_v", NULL },
     };
-    const int ints[] = { cfg->font, cfg->fg, cfg->bg, cfg->cursor_color, 0, 0, cfg->scrollback };
+    const int ints[] = { cfg->font, cfg->fg, cfg->bg, cfg->cursor_color, 0, 0, cfg->scrollback,
+                         cfg->inset_h, cfg->inset_v };
     char err[160] = "";
     int failed = 0;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 9; i++) {
         const char *value = keys[i].value;
         if (value == NULL) {
             ts_format_int(ints[i], num[i], sizeof num[i]);
@@ -418,6 +460,8 @@ int main(int argc, char **argv)
         .cursor_shape = config_word("cursor_shape", ts_shape_names, 0),
         .cursor_blink = config_word("cursor_blink", ts_yesno_names, 0) == 0,
         .scrollback = config_int("scrollback", 1000, TS_SCROLLBACK_MAX),
+        .inset_h = config_int("inset_h", 0, TS_INSET_MAX),
+        .inset_v = config_int("inset_v", 0, TS_INSET_MAX),
     };
     int font = app.cfg.font;
 
@@ -425,9 +469,12 @@ int main(int argc, char **argv)
         fprintf(stderr, "term: can't reach the window manager: %s\n", strerror(errno));
         return 1;
     }
-    app.win = ui_window_new("Terminal", cols * font_cell[font][0] + UI_SCROLL_SIZE,
-                            rows * font_cell[font][1], UI_RESIZABLE);
-    app.term = app.win != NULL ? ui_term_new(app.win, 0, 0, rows, cols) : NULL;
+    int ix, iy;
+    inset_px(&app.cfg, &ix, &iy);
+    app.win = ui_window_new("Terminal", cols * font_cell[font][0] + UI_SCROLL_SIZE + 2 * ix,
+                            rows * font_cell[font][1] + 2 * iy, UI_RESIZABLE);
+    app.back = app.win != NULL ? ui_widget_new(app.win, back_proc, 0, 0, 1, 1, 0) : NULL;
+    app.term = app.back != NULL ? ui_term_new(app.win, 0, 0, rows, cols) : NULL;
     if (app.term == NULL) {
         fprintf(stderr, "term: can't make the window: %s\n", strerror(errno));
         ui_exit();
@@ -438,7 +485,7 @@ int main(int argc, char **argv)
     ui_term_set_cursor(app.term, app.cfg.cursor_color, app.cfg.cursor_shape, app.cfg.cursor_blink);
     ui_term_set_scrollback(app.term, app.cfg.scrollback);
     ui_size px = ui_term_pixels(app.term, rows, cols);
-    ui_widget_move(app.term, 0, 0, px.w, px.h);
+    layout(px.w + 2 * ix, px.h + 2 * iy);
 
     static const wm_menu_item menu[] = {
         { 0, 0, 0, 0, 0, "File" },

@@ -37,6 +37,7 @@ struct index_options {
 	git_repository *repo;
 	enum index_mode mode;
 	int add_update;
+	int add_all; /* ace: -A/--all */
 };
 
 /* Forward declarations for helpers */
@@ -68,15 +69,23 @@ int lg2_add(git_repository *repo, int argc, char **argv)
 	options.repo = repo;
 
 	/* Perform the requested action with the index and files */
+	/* ace: errors stop with exit 1 (lg2 ignored them); -A adds new and
+	 * changed files, then drops the deleted ones, as git add -A. */
 	if (options.add_update) {
-		git_index_update_all(index, &array, matched_cb, &options);
+		check_lg2(git_index_update_all(index, &array, matched_cb, &options),
+			"Could not update the index", NULL);
 	} else {
-		git_index_add_all(index, &array, 0, matched_cb, &options);
+		check_lg2(git_index_add_all(index, &array, 0, matched_cb, &options),
+			"Could not add files", NULL);
+		if (options.add_all)
+			check_lg2(git_index_update_all(index, &array, matched_cb, &options),
+				"Could not update the index", NULL);
 	}
 
 	/* Cleanup memory */
-	git_index_write(index);
+	check_lg2(git_index_write(index), "Could not write the index", NULL);
 	git_index_free(index);
+	free(array.strings); /* the strings are argv's */
 
 	return 0;
 }
@@ -116,6 +125,7 @@ static void print_usage(void)
 	fprintf(stderr, "\t-n, --dry-run    dry run\n");
 	fprintf(stderr, "\t-v, --verbose    be verbose\n");
 	fprintf(stderr, "\t-u, --update     update tracked files\n");
+	fprintf(stderr, "\t-A, --all        add, update and remove all files\n");
 	exit(1);
 }
 
@@ -139,6 +149,9 @@ static void parse_opts(const char **repo_path, struct index_options *opts, struc
 				/* We might be looking at a filename */
 				break;
 			}
+		} else if (!strcmp(curr, "-A") || !strcmp(curr, "--all")) { /* ace */
+			opts->add_all = 1;
+			continue;
 		} else if (match_bool_arg(&opts->verbose, args, "--verbose") ||
 				   match_bool_arg(&opts->dry_run, args, "--dry-run") ||
 				   match_str_arg(repo_path, args, "--git-dir") ||

@@ -29,7 +29,15 @@ and `doc/developer/libgit2.md` (both written by 14.24d/14.24b). Plan:
   `common.c`. Also 14.24c: `clone --bare/--depth`, progress only on a
   terminal (`clone.c`, `fetch.c`), `ls-remote URL` outside a repository
   (`requires_repo` 2 in `lg2.c`).
-(14.24d adds its files.)
+- `programs/sh/git/pull.c` (14.24d, ours): `pull` = fetch + merge of the
+  upstream (FETCH_HEAD), fast-forward or a merge commit; conflicts exit 1.
+  14.24d's `/* ace: */` changes: `push.c` (current branch, its remote,
+  rejected refs fail), `commit.c` (MERGE_HEAD as second parent, refuses
+  conflicts, a HEAD error stops), `add.c` (`-A`, errors exit 1), `status.c`
+  (`UU`, renames `a -> b`, "Unmerged paths"), `fetch.c` (default `origin`),
+  `args.c` (calloc of 0 paths).
+- Tests: `test/board/git.t` (offline), `test/board/test_git_net.py` (HTTPS
+  `clone --depth 1`, needs Wi-Fi).
 
 ## Decisions
 

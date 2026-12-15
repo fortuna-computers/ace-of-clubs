@@ -64,16 +64,18 @@ int lg2_fetch(git_repository *repo, int argc, char **argv)
 	git_remote *remote = NULL;
 	const git_indexer_progress *stats;
 	git_fetch_options fetch_opts = GIT_FETCH_OPTIONS_INIT;
+	/* ace: no argument fetches "origin", as git does. */
+	const char *name = argc > 1 ? argv[1] : "origin";
 
-	if (argc < 2) {
-		fprintf(stderr, "usage: %s fetch <repo>\n", argv[-1]);
+	if (argc > 2) {
+		fprintf(stderr, "usage: git fetch [remote]\n");
 		return EXIT_FAILURE;
 	}
 
 	/* Figure out whether it's a named remote or a URL */
-	printf("Fetching %s for repo %p\n", argv[1], repo);
-	if (git_remote_lookup(&remote, repo, argv[1]) < 0)
-		if (git_remote_create_anonymous(&remote, repo, argv[1]) < 0)
+	printf("Fetching %s\n", name); /* ace: without lg2's "for repo <pointer>" */
+	if (git_remote_lookup(&remote, repo, name) < 0)
+		if (git_remote_create_anonymous(&remote, repo, name) < 0)
 			goto on_error;
 
 	/* Set up the callbacks (only update_tips for now) */
@@ -103,7 +105,7 @@ int lg2_fetch(git_repository *repo, int argc, char **argv)
 		printf("\rReceived %u/%u objects in %" PRIuZ " bytes (used %u local objects)\n",
 		       stats->indexed_objects, stats->total_objects, stats->received_bytes, stats->local_objects);
 	} else{
-		printf("\rReceived %u/%u objects in %" PRIuZ "bytes\n",
+		printf("\rReceived %u/%u objects in %" PRIuZ " bytes\n", /* ace: space */
 			stats->indexed_objects, stats->total_objects, stats->received_bytes);
 	}
 

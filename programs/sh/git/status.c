@@ -149,6 +149,16 @@ static void show_branch(git_repository *repo, int format)
 	git_reference_free(head);
 }
 
+/* ace: a conflicted entry's path (pull's merge conflicts). */
+static const char *conflict_path(const git_status_entry *s)
+{
+	if (s->index_to_workdir)
+		return s->index_to_workdir->old_file.path;
+	if (s->head_to_index)
+		return s->head_to_index->old_file.path;
+	return "?";
+}
+
 /**
  * This function print out an output similar to git's status command
  * in long form, including the command-line hints.
@@ -282,6 +292,23 @@ static void print_long(git_status_list *status)
 
 	header = 0;
 
+	/* ace: conflicts left by a merge (git pull), as git lists them. */
+	for (i = 0; i < maxi; ++i) {
+		s = git_status_byindex(status, i);
+
+		if (s->status & GIT_STATUS_CONFLICTED) {
+			if (!header) {
+				printf("# Unmerged paths:\n");
+				printf("#   (fix conflicts, then use \"git add <file>...\" and \"git commit\")\n");
+				printf("#\n");
+				header = 1;
+			}
+			printf("#\tboth modified:  %s\n", conflict_path(s));
+		}
+	}
+
+	header = 0;
+
 	/** Print ignored files. */
 
 	for (i = 0; i < maxi; ++i) {
@@ -320,6 +347,12 @@ static void print_short(git_repository *repo, git_status_list *status)
 
 		if (s->status == GIT_STATUS_CURRENT)
 			continue;
+
+		/* ace: a conflict is "UU path", as git prints it. */
+		if (s->status & GIT_STATUS_CONFLICTED) {
+			printf("UU %s\n", conflict_path(s));
+			continue;
+		}
 
 		a = b = c = NULL;
 		istatus = wstatus = ' ';
@@ -396,14 +429,15 @@ static void print_short(git_repository *repo, git_status_list *status)
 			c = s->index_to_workdir->new_file.path;
 		}
 
+		/* ace: renames as git prints them, "old -> new" */
 		if (istatus == 'R') {
 			if (wstatus == 'R')
-				printf("%c%c %s %s %s%s\n", istatus, wstatus, a, b, c, extra);
+				printf("%c%c %s -> %s%s\n", istatus, wstatus, a, c, extra);
 			else
-				printf("%c%c %s %s%s\n", istatus, wstatus, a, b, extra);
+				printf("%c%c %s -> %s%s\n", istatus, wstatus, a, b, extra);
 		} else {
 			if (wstatus == 'R')
-				printf("%c%c %s %s%s\n", istatus, wstatus, a, c, extra);
+				printf("%c%c %s -> %s%s\n", istatus, wstatus, a, c, extra);
 			else
 				printf("%c%c %s%s\n", istatus, wstatus, a, extra);
 		}

@@ -16,11 +16,11 @@ with `-w` too. `--gc-sections` drops what the program does not call.
 
     # CMake
     ace_program(mygit SOURCES mygit.c ${ACE_LIBGIT2}
-                CFLAGS -w ${ACE_LIBGIT2_CFLAGS} STACK_SIZE 49152)
+                CFLAGS -w ${ACE_LIBGIT2_CFLAGS} STACK_SIZE 32768)
 
     # make
     build/mygit: CFLAGS += -w $(ACE_LIBGIT2_CFLAGS)
-    build/mygit: ACE_STACK_SIZE = 49152
+    build/mygit: ACE_STACK_SIZE = 32768
     build/mygit: mygit.c $(ACE_LIBGIT2) $(ACE_DEPS)
     	$(ACE_LINK)
 
@@ -68,7 +68,9 @@ once, right after `git_libgit2_init()`: it registers the TLS stream (below).
 - **Memory.** The library is about 1.2 MB of code, loaded into PSRAM with the
   program. `git` peaks near 1.7 MB in all while committing to a small
   repository, and about 1.4 MB while cloning one over HTTPS. Stack: about
-  10 KB offline, 26 KB for a clone over HTTPS (`git` has 48 KB).
+  10 KB offline, 26 KB for a clone over HTTPS (`git` has 32 KB). Don't
+  give it more: with a 48 KB stack, `git add` wrote objects under broken
+  names (the hex id of a new object came out garbled), cause not yet known.
 - **Times on the board**, for a repository of one file: starting `git` takes
   0.6 s (loading the program); then `init` 1.6 s, `add` 0.7 s, `commit` 1.1 to
   1.6 s, `status`, `log` and `diff` 0.2 to 0.5 s. Over Wi-Fi from GitHub:

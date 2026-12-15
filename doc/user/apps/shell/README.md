@@ -15,6 +15,7 @@ Ace of Clubs' own text programs, run from the shell.
 - [telnetd](telnetd.md)
 - [httpd](httpd.md): the file server
 - [ssh](ssh.md)
+- [git](git.md)
 - [fetch](fetch.md)
 - [gopher](gopher.md)
 - [beep](beep.md)

@@ -30,6 +30,7 @@ struct {
 	{ "ls-files",     lg2_ls_files,     1 },
 	{ "ls-remote",    lg2_ls_remote,    2 },  /* ace: a URL works outside a repository */
 	{ "merge",        lg2_merge,        1 },
+	{ "pull",         lg2_pull,         1 },  /* ace: our pull.c */
 	{ "push",         lg2_push,        1  },
 	{ "remote",       lg2_remote,       1 },
 	{ "rev-list",     lg2_rev_list,     1 },
@@ -122,7 +123,7 @@ int main(int argc, char **argv)
 			}
 		} else if (commands[i].requires_repo) {
 			check_lg2(git_repository_open_ext(&repo, git_dir, 0, NULL),
-				  "Unable to open repository '%s'", git_dir);
+				  "Unable to open repository", git_dir); /* ace: no stray %s */
 		}
 
 		return_code = run_command(commands[i].fn, repo, args);

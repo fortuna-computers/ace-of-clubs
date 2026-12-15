@@ -52,7 +52,8 @@ set(program_stack_size_ssh 16384)   # to start; measure the peak and record it h
 # upstream unchanged, with zlib), which warns under -Wall -Wextra (14.24b).
 set(program_cflags_git -w ${ACE_LIBGIT2_CFLAGS})
 set(program_sources_git ${ACE_LIBGIT2})
-set(program_stack_size_git 49152)   # peaks: 9.9 KB offline (commit), 25.8 KB clone over HTTPS (14.24c)
+set(program_stack_size_git 32768)   # peaks: 9.9 KB offline (commit), 25.8 KB clone over HTTPS (14.24c).
+# 48 KB broke `git add` (a new object's hex id came out garbled, 14.24d): keep 32 KB until that is understood.
 # gzip and gunzip link zlib (sdk/zlib/, upstream unchanged), which warns under -Wall -Wextra.
 set(program_cflags_gzip -w)
 set(program_cflags_gunzip -w)

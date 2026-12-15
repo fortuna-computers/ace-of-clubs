@@ -28,8 +28,26 @@
  * - Example of performing a git commit with a comment
  *
  */
+/* ace: the commit's parents: HEAD, then the merge heads (pull.c). */
+struct commit_parents {
+	git_commit *list[8];
+	size_t count;
+	git_repository *repo;
+};
+
+static int add_merge_head(const git_oid *oid, void *payload)
+{
+	struct commit_parents *p = payload;
+
+	if (p->count == sizeof(p->list) / sizeof(p->list[0]))
+		return -1;
+	return git_commit_lookup(&p->list[p->count++], p->repo, oid);
+}
+
 int lg2_commit(git_repository *repo, int argc, char **argv)
 {
+	struct commit_parents parents = { { NULL }, 0, repo };
+	size_t i;
 	const char *opt = argv[1];
 	const char *comment = argv[2];
 	int error;
@@ -43,21 +61,23 @@ int lg2_commit(git_repository *repo, int argc, char **argv)
 
 	/* Validate args */
 	if (argc < 3 || strcmp(opt, "-m") != 0) {
-		printf ("USAGE: %s -m <comment>\n", argv[0]);
-		return -1;
+		fprintf(stderr, "usage: git commit -m <message>\n"); /* ace: stderr, exit 1 */
+		return 1;
 	}
 
 	error = git_revparse_ext(&parent, &ref, repo, "HEAD");
 	if (error == GIT_ENOTFOUND) {
 		printf("HEAD not found. Creating first commit\n");
 		error = 0;
-	} else if (error != 0) {
-		const git_error *err = git_error_last();
-		if (err) printf("ERROR %d: %s\n", err->klass, err->message);
-		else printf("ERROR %d: no detailed info\n", error);
+	} else {
+		/* ace: any other error stops here (lg2 went on and made a root commit). */
+		check_lg2(error, "Could not read HEAD", NULL);
 	}
 
 	check_lg2(git_repository_index(&index, repo), "Could not open repository index", NULL);
+	/* ace: an unfinished merge (pull's conflicts) must be fixed and added first. */
+	if (git_index_has_conflicts(index))
+		fatal("commit: unmerged files: fix the conflicts, then git add them", NULL);
 	check_lg2(git_index_write_tree(&tree_oid, index), "Could not write tree", NULL);;
 	check_lg2(git_index_write(index), "Could not write index", NULL);;
 
@@ -66,7 +86,15 @@ int lg2_commit(git_repository *repo, int argc, char **argv)
 	check_lg2(git_signature_default_from_env(&author_signature, &committer_signature, repo),
 			"Error creating signature", NULL);
 
-	check_lg2(git_commit_create_v(
+	/* ace: after a merge (pull with conflicts) the commit also has MERGE_HEAD
+	 * as a parent, and ends the merge state, as git commit does. */
+	if (parent)
+		parents.list[parents.count++] = (git_commit *)parent;
+	if (git_repository_state(repo) == GIT_REPOSITORY_STATE_MERGE)
+		check_lg2(git_repository_mergehead_foreach(repo, add_merge_head, &parents),
+			"Could not read MERGE_HEAD", NULL);
+
+	check_lg2(git_commit_create(
 		&commit_oid,
 		repo,
 		"HEAD",
@@ -75,7 +103,11 @@ int lg2_commit(git_repository *repo, int argc, char **argv)
 		NULL,
 		comment,
 		tree,
-		parent ? 1 : 0, parent), "Error creating commit", NULL);
+		parents.count, (const git_commit **)parents.list), "Error creating commit", NULL);
+	if (parents.count > 1)
+		check_lg2(git_repository_state_cleanup(repo), "Could not end the merge", NULL);
+	for (i = 1; i < parents.count; i++)
+		git_commit_free(parents.list[i]);
 
 	git_index_free(index);
 	git_signature_free(author_signature);

@@ -60,6 +60,8 @@ set(program_sources_wm ${ACE_WM_CLIENT})
 set(program_sources_wmtest ${ACE_WM_CLIENT})
 set(program_sources_wmdemo ${ACE_WM_CLIENT})
 set(program_sources_screenshot ${ACE_WM_CLIENT})
+# init answers the service manager's requests: its wire format is the client library's.
+set(program_sources_init ${ACE_SERVICE})
 # Programs with widgets link the widget library (which brings the WM's).
 # uitest and uidemo show the Markdown view and the code editor: both bring
 # the widget library, so drop the second copy.
@@ -139,6 +141,7 @@ function(rom_program name out_var)
                 DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}}
                         "${ACE_SDK}/fortuna_client/fortuna_client.h"
                         "${ACE_SDK}/wm/wm_proto.h" "${ACE_SDK}/wm/wm_client.h"
+                        "${ACE_SDK}/service/service.h" "${ACE_SDK}/service/service_proto.h"
                         "${ACE_SDK}/ui/ui.h" "${ACE_SDK}/ui/ui_internal.h" "${ACE_SDK}/ui/ui_backend.h"
                         "${ACE_SDK}/vterm/include/vterm.h" "${ACE_SDK}/vterm/include/vterm_keycodes.h")
     set(${out_var} "${program_dir}/${base}" PARENT_SCOPE)

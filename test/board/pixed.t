@@ -47,3 +47,4 @@ $ grep -ci 'refused\|error' wm.log
 ? 1
 $ rm /sd/bad.fvb
 $ ls /mq
+init

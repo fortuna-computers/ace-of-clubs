@@ -20,7 +20,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 3.10 Shell message of the day and a `help` command. |  |  |  |
-| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init ([`service-init.md`](.claude/plans/service-init.md)), b `service` command, `svctest`, `service.t` ([`service-cmd.md`](.claude/plans/service-cmd.md)). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
+| 3.14 Service manager: init starts and supervises services (servers such as `telnetd`) and keeps which start at boot; a `service start\|stop\|status NAME` command talks to init (`modules/apps/services.md`): a library `sdk/service/` + init (done, plan deleted), b `service` command, `svctest`, `service.t` ([`service-cmd.md`](.claude/plans/service-cmd.md)). Order: a → b. | ✅ | a: M, b: M | a: Opus, b: Sonnet |
 
 ### 5. Lua C modules → needs 4
 

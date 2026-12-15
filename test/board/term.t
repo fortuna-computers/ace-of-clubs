@@ -45,6 +45,7 @@ $ grep -ci 'refused\|error' wm.log
 0
 ? 1
 $ ls /mq
+init
 
 # --- the card is in terminal mode again
 $ /sys/tests/winsize

@@ -10,6 +10,7 @@ $ /sys/tests/mqtest
 $ ls / | grep mq
 mq
 $ ls /mq
+init
 $ mq send /nobody hi
 mq: /nobody: no one holds it: No such file or directory
 ? 1
@@ -19,6 +20,7 @@ $ mq recv -c 2 /bt > got & sleep 1
 ~ \[\d+\]
 $ ls /mq
 bt
+init
 $ mq info /bt
 /bt: 0 of 10 messages waiting, up to 1024 bytes each
 $ mq send /bt hello queue; echo line two | mq send /bt; sleep 1
@@ -26,6 +28,7 @@ $ cat got
 hello queue
 line two
 $ ls /mq
+init
 
 # --- sizes asked at creation, a message too big, a timeout
 $ mq recv -m 2 -s 8 /small > got & sleep 1; mq send /small 123456789; echo $?; mq send /small 12345678; sleep 1

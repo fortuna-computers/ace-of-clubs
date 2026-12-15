@@ -21,3 +21,4 @@ $ /sys/tests/uitest
 $ /sys/tests/winsize
 ~ \d+ rows, \d+ columns
 $ ls /mq
+init

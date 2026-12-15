@@ -5,6 +5,7 @@ How to write programs for Ace of Clubs. Games have their own part:
 
 - [Getting started with the SDK](getting-started-sdk.md)
 - [zlib](zlib.md)
+- [service.h: the service manager](service.md)
 - [POSIX and standard C headers](posix/README.md)
 - [Ace of Clubs headers](ace/README.md)
 - [Lua modules](lua/README.md)

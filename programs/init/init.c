@@ -1,7 +1,10 @@
 // init: process 1. The kernel starts it at boot; it sets up the first
 // environment, runs the shell on the terminal, starting a new one each time
 // it exits (exit, Ctrl-D), and, when [init] session in system.conf is wm (the
-// default), the window manager beside it. It never ends.
+// default), the window manager beside it. It also supervises the services
+// of system.conf's [services] (init_service.c), starts those in
+// init.services after sh and wm, and answers the service manager's requests
+// on the queue /init (init_ctl.c). It never ends.
 #include <ace/config.h>
 #include <errno.h>
 #include <spawn.h>
@@ -12,6 +15,9 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+#include "init_ctl.h"
+#include "init_service.h"
 
 #define SHELL       "/sys/sh/sh"
 #define WM          "/sys/wm/wm"
@@ -132,12 +138,24 @@ int main(void)
     struct job sh = { .path = SHELL, .argv = sh_argv };
     struct job wm = { .path = WM, .argv = wm_argv, .given_up = !want_wm };
 
+    ctl_open();
+    bool booted = false;
     for (;;) {
-        pid_t ended = waitpid(-1, NULL, WNOHANG);
+        int status = 0;
+        pid_t ended = waitpid(-1, &status, WNOHANG);
         if (ended < 0)
             ended = 0;   // no children yet or any more
+        // An ending goes to sh or wm if theirs, else to the services.
+        if (ended > 0 && ended != sh.pid && ended != wm.pid)
+            svc_ended(ended, WEXITSTATUS(status));
         job_tick(&sh, ended, 0);
         job_tick(&wm, ended, WM_TRIES);
+        if (!booted) {
+            svc_boot();   // after sh and wm have started
+            booted = true;
+        }
+        svc_tick();
+        ctl_poll();
         if (ended == 0)
             usleep(POLL_MS * 1000);
     }

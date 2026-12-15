@@ -12,7 +12,9 @@ telnetd [-p PORT]
 
 Listens for Telnet connections and gives each client a `sh` on a pseudo-terminal,
 so you can reach the board from the Pi or a laptop with `telnet HOST`. It runs
-in the foreground until it is killed; start it by hand (`telnetd &`).
+in the foreground until it is killed; start it by hand (`telnetd &`), or let `init` run it as a service: it is
+defined as one (`services.telnetd`), and `config set init.services telnetd` starts
+it at every boot ([init](init.md#services)).
 
 Up to 4 sessions at once; a fifth client is told `too many sessions` and
 disconnected. A client logs in with one password (no user name): 3 tries, 2

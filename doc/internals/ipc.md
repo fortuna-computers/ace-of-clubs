@@ -31,6 +31,8 @@ leaks); `mq_unlink` only removes the name.
   (`ls /mq`; `rm /mq/x` is `mq_unlink`).
 - A queue descriptor works with `poll`, `read` and `write`.
 - Blocked calls wait in 100 ms steps and end on Ctrl-C and `kill`.
+- `init` holds the queue `/init` for the service manager's requests
+  ([Services](services.md)).
 
 ## Pseudo-terminals
 

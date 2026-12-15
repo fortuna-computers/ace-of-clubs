@@ -4,7 +4,15 @@ init starts and supervises **services**: long-running programs such as `telnetd`
 
 ## Code map
 
-(Filled by 3.14a and 3.14b.)
+- `sdk/service/service.h`: the client library's interface (`service_info`, `service_list/status/start/stop/restart`, `service_state_name`).
+- `sdk/service/service_proto.[ch]`: plain C, host-tested (`sdk/service/test/test_service_proto.c`): the wire format, request and reply format/parse, errno names; compiled into both the library and init.
+- `sdk/service/service_client.c`: one request per call: creates `/svc.<pid>`, sends to `/init`, waits up to 5 s (`mq_timedreceive`), unlinks.
+- `programs/init/init.c`: `main`, the 100 ms loop (endings to sh/wm or the services, `svc_boot` once after sh and wm, `svc_tick`, `ctl_poll`), the sh and wm jobs.
+- `programs/init/init_service.[ch]`: plain C, host-tested (`programs/init/test/test_init_service.c`, fake clock/spawn/config): the table of services, reading `[services]` and `init.services` (`svc_load`), the rules (`after_end`), the request handlers. Process work through `svc_spawn`, `svc_terminate`, `svc_now` (link-time seams).
+- `programs/init/init_child.c`: those three on the board: argv split, stdin pipe, the log file and its rotation, process group, `chdir("/")` around the spawn; SIGTERM + `waitpid`.
+- `programs/init/init_ctl.[ch]`: the queue `/init`: drain requests, call init_service, reply (dropped with a log line if the client's queue is gone).
+- Built-in definition: `programs/etc/system.conf` (`[services] telnetd`, empty `init.services`).
+- 3.14b: the `service` command, `svctest`, `service.t` (to come).
 
 ## Decisions
 

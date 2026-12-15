@@ -37,3 +37,4 @@ $ grep -ci 'refused\|error' wm.log
 0
 ? 1
 $ ls /mq
+init

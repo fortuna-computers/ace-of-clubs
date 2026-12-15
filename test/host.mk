@@ -339,6 +339,17 @@ TESTS += test_wm_proto
 test_wm_proto_SRC   = ../sdk/wm/test/test_wm_proto.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
 test_wm_proto_FLAGS = -std=c2x -I ../sdk/wm -I ../sdk/fortuna_client
 
+TESTS += test_service_proto
+test_service_proto_SRC   = ../sdk/service/test/test_service_proto.c ../sdk/service/service_proto.c
+test_service_proto_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/service
+
+# init's services (programs/init/init_service.c) with fakes for the process
+# work and the configuration; <ace/config.h> is the SDK's.
+TESTS += test_init_service
+test_init_service_SRC   = ../programs/init/test/test_init_service.c ../programs/init/init_service.c \
+                          ../sdk/service/service_proto.c
+test_init_service_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/init -I ../sdk/service -I ../sdk/include
+
 TESTS += test_wm_parts
 test_wm_parts_SRC   = ../programs/wm/wm/test/test_wm_parts.c ../programs/wm/wm/wm_alloc.c ../programs/wm/wm/wm_batch.c \
                       ../programs/wm/wm/wm_route.c

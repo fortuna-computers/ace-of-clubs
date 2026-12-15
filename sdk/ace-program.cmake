@@ -50,7 +50,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # -mlongcalls: the program is loaded far from the kernel, beyond a direct
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
-               -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm"
+               -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm" -I "${ACE_SDK}/service"
                -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c"
                -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1)   # what zlib's ./configure would set (<zconf.h>)
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
@@ -60,6 +60,9 @@ set(ACE_FORTUNA_CLIENT "${ACE_SDK}/fortuna_client/fortuna_client.c")
 # The window manager's client library (<wm_client.h>: wm_connect(),
 # wm_draw()...), for GUI programs; it includes the card's client library.
 set(ACE_WM_CLIENT "${ACE_SDK}/wm/wm_client.c" "${ACE_SDK}/wm/wm_proto.c" "${ACE_FORTUNA_CLIENT}")
+# The service manager's client library (<service.h>: service_list(),
+# service_start()...; task 3.14), for programs that control init's services.
+set(ACE_SERVICE "${ACE_SDK}/service/service_client.c" "${ACE_SDK}/service/service_proto.c")
 # The widget library (<ui.h>: ui_init(), ui_window_new(), ui_run()...), for
 # GUI programs with widgets; it includes the WM's client library.
 file(GLOB ACE_UI "${ACE_SDK}/ui/ui_*.c")

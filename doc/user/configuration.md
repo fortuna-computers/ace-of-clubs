@@ -40,6 +40,8 @@ Settings are read when the program that uses them needs them; some, such as
 | Setting | Default | Meaning |
 |---|---|---|
 | `init.session` | `wm` | what `init` starts: `wm` (window manager and shell) or `sh` (shell only) |
+| `init.services` | empty | the services `init` starts at boot, separated by spaces ([init](apps/shell/init.md#services)) |
+| `services.NAME` | `telnetd` | a service: the command `init` runs for `NAME`, at most 8 ([init](apps/shell/init.md#services)) |
 | `wifi.enabled` | `yes` | `no` keeps the radio off across boots |
 | `wifi.hostname` | `ace-of-clubs` | the name given to the router (DHCP) |
 | `clock.utc_offset` | not set | minutes east of UTC as `+HH:MM` / `-HH:MM`; NTP does nothing until it is set |

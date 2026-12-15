@@ -53,6 +53,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Wi-Fi config app](modules/apps/wificonf.md) | `programs/wificonf/`: window version of `wifi`, opened from the WM's Wi-Fi drop-down. |
 | [Games](modules/apps/games.md) | `programs/games/`: small games on the game library (Snake, Drop, Lander, Swarm, Solitaire), in the Start menu's Games submenu (9.4e). |
 | [Settings app](modules/apps/settings.md) | `programs/settings/`: pages for the system's settings (background, appearance, date & time, system), in the Start menu. |
+| [Service manager](modules/apps/services.md) | `programs/init/` (init_service, init_child, init_ctl) and `sdk/service/`: init supervises the `[services]` of system.conf; the client library talks to it over the queue `/init`. |
 | [Calculator](modules/apps/calc.md) | `programs/calc/`: Standard and Programmer calculators; pure C engines plus the window (9.4c). |
 | [Synthesizer](modules/apps/synth.md) | `programs/wm/synth/`: plays the kernel synthesizer from the keyboard, with an on-screen piano (11.9). |
 | [WAV playback](modules/apps/player.md) | `sdk/wav/` WAV reader, `play` (shell) and `player` (WM music player with spectrum) over the PCM streams (11.10). |

@@ -28,6 +28,7 @@ $ /sys/tests/wmtest
 $ /sys/tests/winsize
 ~ \d+ rows, \d+ columns
 $ ls /mq
+init
 
 # --- wm -s runs (its log lines come first), answers wm list, ends on kill
 $ lua -e 'P = require("posix") w = P.spawn({"/sys/wm/wm", "-s"}) P.sleep(3) l = P.spawn({"/sys/wm/wm", "list"}) r = select(2, P.wait(l)) P.sleep(0.5) print("list", r) P.kill(w, 9) print("wm", select(2, P.wait(w)))'
@@ -37,6 +38,7 @@ $ lua -e 'P = require("posix") w = P.spawn({"/sys/wm/wm", "-s"}) P.sleep(3) l = 
 list	0
 wm	137
 $ ls /mq
+init
 
 # --- the clipboard (task 9.2.13): `wm clip` against a WM whose log goes to a
 # file; set from words and stdin, clear, a 64 KB round trip, 64 KB + 1 and
@@ -77,3 +79,4 @@ true
 $ grep -c 'CLIP_SET of 1 bytes refused: Illegal byte sequence' wm.log
 1
 $ ls /mq
+init

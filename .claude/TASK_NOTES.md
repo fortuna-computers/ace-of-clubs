@@ -349,3 +349,15 @@ B1 Freeze the pin budget: kshell button, I2C/GPIO expansion header (VSync droppe
 16.6 ROM disk in its own partition (Andre 2026-12-14, after timing `make flash`). Measured on the Pi host (4 cores, 1.8 GB RAM, ~750 MB in swap): a no-change rebuild takes ~52 s, 40.9 s of it linking `ace-of-clubs.elf` (18 MB ELF, 10.5 MB map with `--cref`; no LTO, `-Og`). The `build_time.c` stamp forces that relink on every build that changes anything. The ROM disk is 5.15 MB (296 files, `#embed`ded by `main/rom.cmake` into `fs_rom_files.c`, a 5.1 MB object); the kernel without it is ~1.4 MB. Today one `factory` app partition of 0xFF0000 holds both.
 Sketch from the conversation (not decided): `factory` app 4 MB at 0x10000, `rom` data partition ~12 MB at 0x410000; `rom.cmake` writes one image (header, file table of name/offset/size, data) instead of a C file; `make flash` flashes both, each diffed; at mount the kernel maps the partition with `esp_partition_mmap` (reads stay zero-copy) and points `fs_rom_files`/`fs_rom_file_count` at the mapped table (`fs/fs_rom_dir.h` already takes them as parameters). Risk: a kernel and ROM image from different builds (programs depend on the ABI): the header carries a magic and a build/ABI id, checked at mount.
 Open for PLAN (Andre's calls): partition sizes, and whether to keep flash for something else (OTA slot, writable data partition); on a version mismatch, refuse to mount or mount with a warning. Module structure and flash layout change: Andre decides.
+
+## 16.27-16.39
+
+From Andre's `.claude/BUGS.md` (2026-12-15, his first round of testing the GUI by hand), sorted into tasks by a PLAN session the same day. The board was not connected, so nothing was reproduced on it; causes named in the rows were found in the code.
+
+## 16.33
+
+Andre's layout (BUGS.md): About Ace of Clubs (its window is blank, 16.31); separator; Accessories: Calculator, Notepad, Music Player; Programming: Terminal, IDE, Synthesizer, Pixel editor, Hex Editor, I2C bus; Games (as today); Settings; Help; remove Demos; separator; remove kshell; Quit GUI (only if the WM was started by hand: already so, `wm_startmenu.c:249`); Restart...; Turn off.... File Manager was not in his list: provisional pick, Accessories (ask Andre). Window list icon: a small number with the window count.
+
+## 16.34
+
+IDE item, Andre's words: "Buttons Play/Stop should now show up when choosing a project". Read as "only show up once a project is chosen" (provisional; ask Andre if unsure).

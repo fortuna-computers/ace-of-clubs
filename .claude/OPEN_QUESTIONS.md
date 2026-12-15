@@ -193,3 +193,11 @@ Provisional choices made in code or tests, waiting for a decision.
 ## Game audio (9.17h)
 - **Decoded samples are 2 bytes/sample in PSRAM:** a long MOD or MP3 loaded as a sound can hit ENOMEM (documented in `doc/game/audio.md`).
 - **MP3 music stutter next to a busy game** is a check by hand.
+
+## Review fixes (16.11-16.26)
+- **No board tests** for: `exit()` with a thread in stdio, empty-env spawn, `map_image` failure, forced eject with files open, concurrent `ace_ntp_sync`, zero-length TLS read, two threads writing one TLS socket, a CR LF terminal, a client hung mid-`WINDOW_CREATE`. Host or build checks only.
+- **`ui_slider_value`/progress and `ui_scroll_value`** (a legal value of -1 or 0 cannot be told from an error): left unchanged; needs errno or an interface change (Andre's call).
+- **`fetch` https to http:** refused with no flag (the user fetches the http URL). Add a flag if wanted.
+- **`git remote -v`** still prints URLs with their token, as real git. `url_without_userinfo` has no host test.
+- **telnetd** has no head deadline (only its 60 s login deadline); `httpd` has 10 s.
+- **Flakes with no known cause** (seen once, dev of 184f05f): `gputest` `card_mode() == FC_MODE_TERMINAL` right after killing a card owner (the test now waits up to 1 s: `programs/tests/gputest/gputest.c`, after the SIGKILL); `test_git_net.py` setup "the board rebooted".

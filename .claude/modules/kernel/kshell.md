@@ -37,7 +37,7 @@ kshell is an emergency shell, a kernel debugger and a home for temporary feature
 - The buffer is one 64 KB array (malloc'd on open: the heap lock is a spinlock, never held by a frozen task) with the cursor as an offset; edits `memmove`. Bigger files are refused; a missing file opens empty (`New file`) and is created on save. Columns: a UTF-8 character is one cell, Tab runs to the next multiple of 8, other control bytes show as `?`. Up/Down keep a goal column.
 - Redraw: only the cursor's row and the status line per key; from the cursor's row down when the line count changes; everything when the view scrolls or the terminal size changes. Needs at least 3x20.
 
-**`test` section** (`kshell_test.h`): one `kshell_test_NAME.c` and one table row per temporary feature test; removing a test is deleting both. Empty now.
+**`test` section**: removed in 16.16 (`kshell_test.h` and the empty section); a temporary feature test would add one file and one table row again.
 
 **Boot banner**: `kshell_banner.c` (pure C) draws the Ace of Clubs card with info lines beside it; `print_banner()` in `kshell.c` gathers them (version from `PROJECT_VER`, chip, flash, free/total RAM and PSRAM, build date, ESP-IDF version). Shown on every entry.
 
@@ -53,7 +53,7 @@ The commands and their use are in `doc/user/kshell.md`; the rows below keep what
 | `mv PATH NEWPATH` | `rename()` a file or directory on one volume; same target rules as `cp`. FAT's rename never replaces, so after a yes the old target is removed only once rename says EEXIST. A case-only rename (`a.txt` → `A.txt`) asks nothing. Across volumes: "use cp, then rm" |
 | `rmdir DIR` | delete an empty directory; a non-empty one gives `directory not empty` (checked first: FatFs would say "permission denied") |
 | `tasks` | every FreeRTOS task, sorted by name: state, priority, core (or `any`), stack high-water mark (bytes free), CPU % of one core since boot. Needs `CONFIG_FREERTOS_USE_TRACE_FACILITY` and `CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS` (64-bit counter, so it doesn't wrap after 71 min) |
-| `help [NAME]` | list the sections and their command names (`(none)` for an empty one, like `test` now); `help SECTION` shows the usage line of each command in it, `help COMMAND` just that one |
+| `help [NAME]` | list the sections and their command names (`(none)` for an empty one); `help SECTION` shows the usage line of each command in it, `help COMMAND` just that one |
 
 - Addresses are raw CPU addresses. Numbers are always hex; `0x` is optional.
 - Every address is checked against the region table before it is touched: reading an unmapped address would panic the CPU. A bad address gives `ram: 00000000 is not readable memory (see mmap)` instead. Checks run once per 4 KiB block (regions and MMU pages are 4 KiB aligned).

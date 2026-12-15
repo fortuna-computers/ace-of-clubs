@@ -175,3 +175,8 @@ Provisional choices made in code or tests, waiting for a decision.
 ## Player spectrum (11.10c2)
 
 - **Spectrum sync.** Provisional: the bars may look out of step with the sound, since the ring of fed frames is ahead of what is playing; a kernel call for the frames still queued would fix it. In `programs/wm/player/player.c`.
+- **Games' first-guess numbers (9.4e).** Gravity table and key repeat delays (Drop), physics constants and thrust ramp (Lander), dive/fire timings and the S factor (Swarm), double-click 400 ms and drag feel (Solitaire) are untried guesses; nobody has played them on the board. Lives in `programs/games/<name>/*_rules.c` and `<name>.c`.
+- **Lua `draw` has no automatic clear (9.17g1).** LÖVE clears the frame before `draw`; ours does not. Provisional: documented as a difference. Lives in `programs/lualib/game.so/`.
+- **`game PATH` takes no script arguments (9.17g2).** `game PATH ARGS` could set `arg`; extra arguments are an error for now. Lives in `programs/wm/game/`.
+- **A lent card's image/font deletes are dropped (9.17d).** If the holder never switched modes, those images stay on the card until `recover()`'s GUI mode switch (assumed to clear them, as for kshell). Lives in `programs/wm/wm/wm_lend.c` and `wm_card_write`.
+- **Swallowed Enter KEY_UP (9.17e2).** After Ctrl+Enter, a release that never arrives could leave a stray swallowed KEY_UP. Lives in `sdk/game/game_backend.c`.

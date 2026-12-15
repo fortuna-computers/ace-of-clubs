@@ -280,13 +280,14 @@ TESTS += test_ssh_args
 test_ssh_args_SRC   = ../programs/sh/ssh/test/test_ssh_args.c ../programs/sh/ssh/ssh_args.c ../programs/sh/ssh/ssh_escape.c
 test_ssh_args_FLAGS = -I ../programs/sh/ssh
 
-TESTS += test_telnetd_addr
-test_telnetd_addr_SRC   = ../programs/sh/telnetd/test/test_telnetd_addr.c ../programs/sh/telnetd/telnetd_addr.c
-test_telnetd_addr_FLAGS = -I ../programs/sh/telnetd
+TESTS += test_remote
+test_remote_SRC   = ../programs/lib/remote/test/test_remote.c ../programs/lib/remote/remote.c
+test_remote_FLAGS = -I ../programs/lib/remote
 
 TESTS += test_telnetd_auth
-test_telnetd_auth_SRC   = ../programs/sh/telnetd/test/test_telnetd_auth.c ../programs/sh/telnetd/telnetd_auth.c
-test_telnetd_auth_FLAGS = -I ../programs/sh/telnetd
+test_telnetd_auth_SRC   = ../programs/sh/telnetd/test/test_telnetd_auth.c ../programs/sh/telnetd/telnetd_auth.c \
+                          ../programs/lib/remote/remote.c
+test_telnetd_auth_FLAGS = -I ../programs/sh/telnetd -I ../programs/lib/remote
 
 TESTS += test_telnetd_proto
 test_telnetd_proto_SRC   = ../programs/sh/telnetd/test/test_telnetd_proto.c ../programs/sh/telnetd/telnetd_proto.c

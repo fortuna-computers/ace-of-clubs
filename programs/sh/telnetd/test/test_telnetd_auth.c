@@ -18,14 +18,6 @@ static telnetd_login_result_t feed(const char *s, size_t n, uint32_t now)
 
 int main(void)
 {
-    // compare
-    CHECK(telnetd_secure_equal("abc", 3, "abc", 3));
-    CHECK(!telnetd_secure_equal("abc", 3, "abd", 3));
-    CHECK(!telnetd_secure_equal("ab", 2, "abc", 3));    // a prefix
-    CHECK(!telnetd_secure_equal("abcd", 4, "abc", 3));  // longer
-    CHECK(!telnetd_secure_equal("", 0, "abc", 3));
-    CHECK(telnetd_secure_equal("", 0, "", 0));
-
     // right at the 1st try, every kind of line end
     telnetd_login_init(&l, 0);
     CHECK(FEED("secre", 10) == TELNETD_LOGIN_MORE);

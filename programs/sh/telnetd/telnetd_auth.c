@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include "remote.h"
+
 static int due(uint32_t now, uint32_t at)
 {
     return (int32_t)(now - at) >= 0;
@@ -14,21 +16,9 @@ void telnetd_login_init(telnetd_login_t *l, uint32_t now)
     l->start = now;
 }
 
-int telnetd_secure_equal(const char *a, size_t alen, const char *b, size_t blen)
-{
-    size_t max = alen > blen ? alen : blen;
-    unsigned diff = (unsigned)(alen ^ blen);
-    for (size_t i = 0; i < max; i++) {
-        unsigned ca = i < alen ? (unsigned char)a[i] : 0;
-        unsigned cb = i < blen ? (unsigned char)b[i] : 0;
-        diff |= ca ^ cb;
-    }
-    return diff == 0;
-}
-
 static telnetd_login_result_t end_of_line(telnetd_login_t *l, uint32_t now, const char *password)
 {
-    int ok = !l->overflow && telnetd_secure_equal(l->line, l->len, password, strlen(password));
+    int ok = !l->overflow && remote_secure_equal(l->line, l->len, password, strlen(password));
     l->len = 0;
     l->overflow = 0;
     if (ok)

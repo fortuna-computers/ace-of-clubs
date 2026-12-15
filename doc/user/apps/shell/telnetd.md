@@ -45,10 +45,13 @@ opens on the UART and the screen, not over Telnet.
 
 ## Settings
 
+The password and the address filter are in the `[remote]` section, shared by every
+remote-access server (the HTTP file server will use the same two settings).
+
 | Key | Meaning |
 |---|---|
-| `telnetd.password` | the password, 1 to 64 bytes. **Required**: without it `telnetd` refuses to start |
-| `telnetd.allow` | `lan` (the default): only 127/8, 10/8, 172.16/12, 192.168/16 and 169.254/16 may connect (others are closed at once, with no bytes sent). `any`: every address |
+| `remote.password` | the password, 1 to 64 bytes. **Required**: without it `telnetd` refuses to start |
+| `remote.allow` | `lan` (the default): only 127/8, 10/8, 172.16/12, 192.168/16 and 169.254/16 may connect (others are closed at once, with no bytes sent). `any`: every address |
 | `telnetd.port` | the port (default 23) |
 
 ## Exit status
@@ -59,7 +62,7 @@ setting, the port can't be bound), 2 for a usage error.
 ## Examples
 
 ```sh
-config set telnetd.password 'my secret'
+config set remote.password 'my secret'
 telnetd &
 # from another machine:
 #   telnet ace-of-clubs

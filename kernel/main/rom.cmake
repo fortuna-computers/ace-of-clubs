@@ -56,6 +56,10 @@ set(program_sources_gputest "${ACE_FORTUNA_CLIENT}")
 set(program_sources_gfxdemo "${ACE_FORTUNA_CLIENT}")
 # The window manager and its clients link the WM's client library (which
 # brings the card's).
+# Library shared by the network servers (8.6b1).
+set(REMOTE_LIB "${CMAKE_CURRENT_LIST_DIR}/../../programs/lib/remote")
+set(program_cflags_telnetd -I "${REMOTE_LIB}")
+set(program_sources_telnetd "${REMOTE_LIB}/remote.c" "${REMOTE_LIB}/remote_conf.c")
 set(program_sources_wm ${ACE_WM_CLIENT})
 set(program_sources_wmtest ${ACE_WM_CLIENT})
 set(program_sources_wmdemo ${ACE_WM_CLIENT})
@@ -221,7 +225,7 @@ endfunction()
 set(rom_subdirs sh wm tests lualib etc etc/themes)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl)
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl lib)   # lib: sources shared by programs (8.6b1)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).

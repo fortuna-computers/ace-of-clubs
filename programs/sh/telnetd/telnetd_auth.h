@@ -6,7 +6,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define TELNETD_PASSWORD_MAX 64      // longer lines are always wrong
+#include "remote.h"
+
+#define TELNETD_PASSWORD_MAX REMOTE_PASSWORD_MAX   // longer lines are always wrong
 #define TELNETD_TRIES        3
 #define TELNETD_PAUSE_MS     2000    // after a wrong try, input is discarded
 #define TELNETD_LOGIN_MS     60000   // from connect to a correct password
@@ -43,6 +45,3 @@ telnetd_login_result_t telnetd_login_timer(telnetd_login_t *l, uint32_t now);
 
 // Milliseconds until the timer has something to say (never negative).
 uint32_t telnetd_login_wait_ms(const telnetd_login_t *l, uint32_t now);
-
-// Equal strings, in time that depends on the longer length only.
-int telnetd_secure_equal(const char *a, size_t alen, const char *b, size_t blen);

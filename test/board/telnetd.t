@@ -10,12 +10,12 @@ usage: telnetd [-p PORT]
 $ telnetd -p 0
 usage: telnetd [-p PORT]
 ? 2
-$ config unset telnetd.password; telnetd -p 2323
-telnetd: no password set (config set telnetd.password ...)
+$ config unset remote.password; telnetd -p 2323
+telnetd: no password set (config set remote.password ...)
 ? 1
-$ config set telnetd.password pw
-$ config set telnetd.allow x; telnetd -p 2323; config unset telnetd.allow
-telnetd: telnetd.allow: 'x' is not lan or any
+$ config set remote.password pw
+$ config set remote.allow x; telnetd -p 2323; config unset remote.allow
+telnetd: remote.allow: 'x' is not lan or any
 ? 0
 
 # --- start; a login with the right password

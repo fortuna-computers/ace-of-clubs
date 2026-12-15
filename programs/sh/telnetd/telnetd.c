@@ -1,10 +1,10 @@
 // telnetd: a Telnet server (task 8.6a). One process, one poll() loop over the
 // listening socket and every session (a socket, a pty master and the sh on the
-// pty's slave). Clear text: LAN only by default, password from [telnetd].
+// pty's slave). Clear text: LAN only by default, password from [remote].
 //
 //   telnetd [-p PORT]
 //
-// Settings: telnetd.port (23), telnetd.password (required), telnetd.allow
+// Settings: telnetd.port (23), remote.password (required), remote.allow
 // (lan, the default, or any). Runs in the foreground until killed.
 #include <arpa/inet.h>
 #include <ace/config.h>
@@ -24,7 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "telnetd_addr.h"
+#include "remote.h"
 #include "telnetd_auth.h"
 #include "telnetd_proto.h"
 
@@ -295,7 +295,7 @@ static void accept_one(int listener, int allow_any)
     }
     char ip[16] = "?";
     inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip);
-    if (!telnetd_allowed(ntohl(peer.sin_addr.s_addr), allow_any)) {
+    if (!remote_allowed(ntohl(peer.sin_addr.s_addr), allow_any)) {
         log_peer(ip, "rejected");
         close(fd);
         return;
@@ -457,40 +457,20 @@ int main(int argc, char **argv)
 {
     int port = 23, port_set = 0;
     if (argc == 3 && strcmp(argv[1], "-p") == 0) {
-        char *end;
-        long v = strtol(argv[2], &end, 10);
-        if (*argv[2] == '\0' || *end != '\0' || v < 1 || v > 65535)
+        if (remote_parse_port(argv[2], &port) != 0)
             return usage();
-        port = (int)v;
         port_set = 1;
     } else if (argc != 1) {
         return usage();
     }
 
-    static char pw[TELNETD_PASSWORD_MAX + 1], buf[32];
-    if (ace_config_get("telnetd", "password", "", pw, sizeof pw) != 0 || pw[0] == '\0') {
-        fprintf(stderr, "telnetd: no password set (config set telnetd.password ...)\n");
+    remote_conf_t conf;
+    if (remote_conf_load("telnetd", 23, &conf) != 0)
         return 1;
-    }
-    password = pw;
-    int allow_any = 0;
-    ace_config_get("telnetd", "allow", "lan", buf, sizeof buf);
-    if (strcmp(buf, "any") == 0) {
-        allow_any = 1;
-    } else if (strcmp(buf, "lan") != 0) {
-        fprintf(stderr, "telnetd: telnetd.allow: '%s' is not lan or any\n", buf);
-        return 1;
-    }
-    if (!port_set && ace_config_has("telnetd", "port")) {
-        ace_config_get("telnetd", "port", "23", buf, sizeof buf);
-        char *end;
-        long v = strtol(buf, &end, 10);
-        if (*buf == '\0' || *end != '\0' || v < 1 || v > 65535) {
-            fprintf(stderr, "telnetd: telnetd.port: '%s' is not a port\n", buf);
-            return 1;
-        }
-        port = (int)v;
-    }
+    password = conf.password;
+    int allow_any = conf.allow_any;
+    if (!port_set)
+        port = conf.port;
 
     sessions = calloc(TELNETD_MAX_SESSIONS, sizeof *sessions);
     if (sessions == NULL) {

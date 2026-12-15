@@ -1,5 +1,7 @@
 # Plan: Lua bindings, part a: `ace` audio and I2C (5.2a)
 
+Start from stash `5.2a partial (Lua audio/I2C bindings, untested)` (2026-12-15): ~230 lines in `ace.c` and `syscalls.lua` from an earlier session; check it against this plan before keeping it.
+
 ## Goal
 
 `ace.so` gains the audio calls of `<ace/audio.h>` and the I2C calls of `<ace/i2c.h>`, so a Lua script can beep, set the volume and speaker, play synth notes, stream PCM, and talk to I2C devices.

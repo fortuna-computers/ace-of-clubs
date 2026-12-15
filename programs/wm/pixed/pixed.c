@@ -288,11 +288,6 @@ static void on_scrolled(void *user, int dx, int dy)
     update_scroll();
 }
 
-static void on_palette(void *user)
-{
-    (void)user;
-}
-
 static void on_scrollbar(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event; (void)arg; (void)user;
@@ -601,7 +596,7 @@ static bool build(void)
     }
     y += 6 * 18 + 22;
     px_canvas_hooks hooks = { on_edited, on_pointer, on_picked, on_scrolled };
-    app.palette = px_palette_new(app.win, 4, y, &app.doc, on_palette, NULL);
+    app.palette = px_palette_new(app.win, 4, y, &app.doc, NULL, NULL);
     y += PX_PAL_HEIGHT + 6;
     app.slot = wm_image_alloc();
     app.preview = ui_image_new(app.win, 4, y, PREVIEW, PREVIEW, -1, 1, 1);

@@ -46,9 +46,27 @@ static const char *base(const char *path)
 
 static void tick(int id, void *user);
 
-static void arm(void)
+// Start the timer that drives the next step; false when the loop has no timer left.
+static bool arm_timer(void)
 {
     g.timer = ui_timer(0, false, tick, NULL);
+    return g.timer >= 0;
+}
+
+static void release(void);
+
+// Like arm_timer, but a job nothing can drive ends as failed (it would stay busy forever).
+static void arm(void)
+{
+    if (arm_timer())
+        return;
+    int err = errno != 0 ? errno : ENOMEM;
+    fprintf(stderr, "files: can't start the job timer: %s\n", strerror(err));
+    fjob_done_cb done = g.done;
+    void *u = g.user;
+    release();
+    if (done != NULL)
+        done(FJ_FAILED, err, "", u);
 }
 
 // ---- The progress dialog -----------------------------------------------------------------
@@ -235,7 +253,12 @@ int fjob_start(ui_window *owner, fj_kind kind, const char *const *srcs, int n, c
     g.user = user;
     g.want_dlg = false;
     g.show_timer = ui_timer(SHOW_AFTER_MS, false, show_timer_cb, NULL);
-    arm();
+    if (!arm_timer()) {
+        int err = errno != 0 ? errno : ENOMEM;
+        release();
+        errno = err;
+        return -1;
+    }
     return 0;
 }
 

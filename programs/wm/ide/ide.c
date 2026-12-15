@@ -57,7 +57,12 @@ bool ide_conf_commit(const ide_conf *next)
 {
     const char *failed = NULL;
     if (ide_conf_save(next, &app.conf, &ide_cfg_ops, &failed) != 0) {
-        fprintf(stderr, "ide: can't save [ide] %s: %s\n", failed, strerror(errno));
+        int err = errno;
+        fprintf(stderr, "ide: can't save [ide] %s: %s\n", failed, strerror(err));
+        // The keys before the failed one are already written: put the old values back, so the
+        // file and app.conf agree (best effort; a second failure is not reported again).
+        const char *ignored;
+        ide_conf_save(&app.conf, next, &ide_cfg_ops, &ignored);
         return false;
     }
     app.conf = *next;
@@ -557,15 +562,15 @@ static int make_window(void)
     app.win = ui_window_new("IDE", w, h, UI_RESIZABLE);
     if (app.win == NULL)
         return -1;
-    app.b_new = ui_button_new(app.win, 4, 2, BTN_W, TB_H - 4, "New File");
-    app.b_save = ui_button_new(app.win, 4 + (BTN_W + 4), 2, BTN_W, TB_H - 4, "Save");
-    app.b_play = ui_button_new(app.win, 4 + 2 * (BTN_W + 4) + 8, 2, BTN_W, TB_H - 4, "Play");
-    app.b_stop = ui_button_new(app.win, 4 + 3 * (BTN_W + 4) + 8, 2, BTN_W, TB_H - 4, "Stop");
+    app.b_new = ui_button_new(app.win, 4, 2, BTN_W, TB_H_FULL - 4, "New File");
+    app.b_save = ui_button_new(app.win, 4 + (BTN_W + 4), 2, BTN_W, TB_H_FULL - 4, "Save");
+    app.b_play = ui_button_new(app.win, 4 + 2 * (BTN_W + 4) + 8, 2, BTN_W, TB_H_FULL - 4, "Play");
+    app.b_stop = ui_button_new(app.win, 4 + 3 * (BTN_W + 4) + 8, 2, BTN_W, TB_H_FULL - 4, "Stop");
     int gx = 4 + 4 * (BTN_W + 4) + 16;
-    app.b_commit = ui_button_new(app.win, gx, 2, BTN_COMMIT_W, TB_H - 4, "\xe2\x87\xa1 Commit+Push");
-    app.b_pull = ui_button_new(app.win, gx + BTN_COMMIT_W + 4, 2, BTN_W, TB_H - 4, "\xe2\x87\xa3 Pull");
+    app.b_commit = ui_button_new(app.win, gx, 2, BTN_COMMIT_W, TB_H_FULL - 4, "\xe2\x87\xa1 Commit+Push");
+    app.b_pull = ui_button_new(app.win, gx + BTN_COMMIT_W + 4, 2, BTN_W, TB_H_FULL - 4, "\xe2\x87\xa3 Pull");
     app.split = ui_split_new(app.win, 0, TB_H, w, h - TB_H - STATUS_H, UI_SPLIT_LEFT_RIGHT);
-    app.status = ui_label_new(app.win, 4, h - STATUS_H + 2, w - 8, STATUS_H - 4, "");
+    app.status = ui_label_new(app.win, 4, h - STATUS_H_FULL + 2, w - 8, STATUS_H_FULL - 4, "");
     if (app.b_new == NULL || app.b_save == NULL || app.b_play == NULL || app.b_stop == NULL
         || app.b_commit == NULL || app.b_pull == NULL || app.split == NULL || app.status == NULL)
         return -1;

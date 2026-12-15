@@ -27,7 +27,7 @@
 #include "ui_term.h"
 
 #define STOP_POLL_MS 100
-#define STOP_GRACE_MS 2000   // after the hang-up, then SIGHUP
+#define STOP_GRACE_MS 2000   // after the hang-up, then SIGHUP; the same again, then SIGKILL
 #define READ_MAX 512
 #define ARGS_MAX 32
 
@@ -201,6 +201,9 @@ static void reap_poll(int id, void *user)
     if (run.waited_ms == STOP_GRACE_MS) {
         fprintf(stderr, "ide: pid %d did not end after the hang-up: SIGHUP\n", (int)run.child);
         kill(run.child, SIGHUP);
+    } else if (run.waited_ms == 2 * STOP_GRACE_MS) {
+        fprintf(stderr, "ide: pid %d ignored SIGHUP: SIGKILL\n", (int)run.child);
+        kill(run.child, SIGKILL);
     }
 }
 
@@ -244,9 +247,11 @@ void ide_run_stop_now(void)
     run.master = -1;
     int status = 0;
     bool reaped = false;
-    for (int waited = 0; waited <= STOP_GRACE_MS + 500 && !reaped; waited += 50) {
+    for (int waited = 0; waited <= 2 * STOP_GRACE_MS + 500 && !reaped; waited += 50) {
         if (waited == STOP_GRACE_MS)
             kill(run.child, SIGHUP);
+        else if (waited == 2 * STOP_GRACE_MS)
+            kill(run.child, SIGKILL);
         if (waitpid(run.child, &status, WNOHANG) == run.child)
             reaped = true;
         else
@@ -270,12 +275,20 @@ static void on_master(int fd, short revents, void *user)
         return;
     if (n < 0 && errno != EIO)
         fprintf(stderr, "ide: read: %s\n", strerror(errno));
-    // End of file or EIO: every slave fd is closed, the program is gone.
+    // End of file or EIO: every slave fd is closed. The program is normally gone, but one that
+    // closed its stdio and runs on is not: poll for it like a Stop does, never block.
     int status = 0;
-    bool reaped = waitpid(run.child, &status, 0) == run.child;
-    if (!reaped)
+    pid_t r = waitpid(run.child, &status, WNOHANG);
+    if (r == run.child) {
+        finish(status, true);
+        return;
+    }
+    if (r < 0 && errno != EINTR) {
         fprintf(stderr, "ide: waitpid %d: %s\n", (int)run.child, strerror(errno));
-    finish(status, reaped);
+        finish(0, false);
+        return;
+    }
+    begin_hangup();
 }
 
 static void on_input(ui_widget *w, int event, void *arg, void *user)

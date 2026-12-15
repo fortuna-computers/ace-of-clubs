@@ -366,7 +366,8 @@ bool ide_tab_save(ide_file *f)
         ide_error("save", f->path, errno);
         return false;
     }
-    // In place (truncate and write): FatFs can't rename over a file.
+    // In place (truncate and write), not temp + rename: rename removes the target first, so it is
+    // no safer. A full card leaves the file cut short; the error box below says so.
     FILE *fp = fopen(f->path, "wb");
     int err = 0;
     if (fp == NULL)

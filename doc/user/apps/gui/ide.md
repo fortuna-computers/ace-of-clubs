@@ -68,7 +68,7 @@ open folders again (files changed by other programs show up then).
 Right-click a node for:
 - **New File**, **New Folder**: in the selected folder (or the selected
   file's folder); they ask for the name. A new file opens in a tab.
-- **Rename**: asks for the new name. An open file's tab follows.
+- **Rename**: asks for the new name; a name already in use is refused. An open file's tab follows.
 - **Delete**: asks first. A folder must be empty ("Folder not empty"
   otherwise); a deleted file's tab closes without asking.
 
@@ -121,7 +121,7 @@ line is left). The pane starts with `▶ main.lua` and ends with `[exited N]` (N
 is the exit status), or `[stopped]` after Stop.
 
 **Stop** (Shift+F5) hangs the terminal up; a program still alive 2 seconds
-later is killed. Play while a program runs asks "Restart it?". Closing the
+later gets SIGHUP, and 2 seconds after that SIGKILL. Play while a program runs asks "Restart it?". Closing the
 project or the IDE stops the program without asking.
 
 When a run ends with a nonzero status and its output holds a Lua error

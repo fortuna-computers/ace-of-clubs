@@ -13,7 +13,7 @@ void sw_dropdown_value(ui_widget *dd, char *buf, size_t size);
 // Choose the item with this text, silently; none when the text isn't there.
 void sw_dropdown_select(ui_widget *dd, const char *value);
 // Put the items back for another kind of value (number dropdowns: 0..max).
-void sw_number_items(ui_widget *dd, int max, bool allow_none);
+void sw_number_items(ui_widget *dd, int max);
 
 // The model keeps colors as strings: "none", "7" or NULL/"" (nothing). The
 // ui_color_dropdown_* and ui_swatch_* calls take -1, 7 and -2.

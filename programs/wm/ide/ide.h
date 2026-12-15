@@ -56,7 +56,7 @@ void ide_refresh(void);                 // status bar and menu after a change
 void ide_find_open(bool replace);       // the find or replace dialog on the current editor
 void ide_menu_changed(void);            // rebuild the menu on the next ide_refresh
 extern const ide_recent_ops ide_cfg_ops;   // [ide] key = value through ace_config
-bool ide_conf_commit(const ide_conf *next);   // write what changed, then app.conf = *next; false: a write failed (stderr, nothing changed)
+bool ide_conf_commit(const ide_conf *next);   // write what changed, then app.conf = *next; false: a write failed (stderr; the keys already written are put back)
 void ide_conf_apply(void);              // after a change of app.conf: tabs, toolbar, status bar, layout
 void ide_relayout(void);                // place the panes again (a font changed)
 void ide_settings_run(void);            // Edit > Settings... (ide_settings.c)

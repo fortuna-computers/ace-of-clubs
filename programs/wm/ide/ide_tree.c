@@ -285,6 +285,12 @@ static void rename_node(ui_tree_node *n)
     }
     if (strcmp(from, to) == 0)
         return;
+    struct stat st;
+    // A case-only rename on FAT "exists" too: let it through.
+    if (strcasecmp(from, to) != 0 && stat(to, &st) == 0) {
+        ide_error("rename", to, EEXIST);
+        return;
+    }
     if (rename(from, to) != 0) {
         ide_error("rename", from, errno);
         return;

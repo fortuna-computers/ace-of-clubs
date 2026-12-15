@@ -314,11 +314,6 @@ void px_canvas_refresh(ui_widget *w)
     ui_widget_invalidate(w);
 }
 
-void px_canvas_refresh_rect(ui_widget *w, px_rect r)
-{
-    invalidate_cells(w, ui_widget_data(w), r);
-}
-
 bool px_canvas_busy(ui_widget *w)
 {
     return ((canvas *)ui_widget_data(w))->active;

@@ -4,11 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-void sw_number_items(ui_widget *dd, int max, bool allow_none)
+void sw_number_items(ui_widget *dd, int max)
 {
     ui_list_clear(dd);
-    if (allow_none)
-        ui_list_add(dd, "none", -1);
     for (int i = 0; i <= max; i++) {
         char s[12];
         snprintf(s, sizeof s, "%d", i);
@@ -20,7 +18,7 @@ ui_widget *sw_number_dropdown(ui_widget *parent, int x, int y, int w, int max)
 {
     ui_widget *dd = ui_dropdown_new(parent, x, y, w, 0);
     if (dd != NULL)
-        sw_number_items(dd, max, false);
+        sw_number_items(dd, max);
     return dd;
 }
 

@@ -157,11 +157,6 @@ static void put_bool(saver *s, const char *key, bool a, bool b)
 
 int ide_conf_save(const ide_conf *n, const ide_conf *o, const ide_recent_ops *ops, const char **failed)
 {
-    static const char *const color_key[IDE_CONF_CLASSES] = {
-        "color_normal", "color_keyword", "color_builtin", "color_string", "color_number",
-        "color_comment", "color_operator", "color_heading", "color_emphasis", "color_code",
-        "color_link",
-    };
     const char *dummy;
     saver s = { ops, failed != NULL ? failed : &dummy, 0 };
     put_int(&s, "font", n->font, o->font);
@@ -175,10 +170,12 @@ int ide_conf_save(const ide_conf *n, const ide_conf *o, const ide_recent_ops *op
     for (int i = 0; i < IDE_CONF_CLASSES; i++) {
         if (n->color[i] == o->color[i])
             continue;
+        char key[32];
+        snprintf(key, sizeof key, "color_%s", ide_conf_class_name[i]);
         if (n->color[i] < 0)
-            put(&s, color_key[i], NULL);
+            put(&s, key, NULL);
         else
-            put_int(&s, color_key[i], n->color[i], o->color[i]);
+            put_int(&s, key, n->color[i], o->color[i]);
     }
     if (n->tree_right != o->tree_right)
         put(&s, "tree_side", n->tree_right ? "right" : "left");

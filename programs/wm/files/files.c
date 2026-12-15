@@ -336,7 +336,8 @@ static void cmd_rename(bool tree_pane)
         error_box("Can't rename to %s: %s", name, errno);
         return;
     }
-    if (stat(path, &st) == 0) {
+    // A case-only rename on FAT finds the file itself: let it through.
+    if (strcasecmp(name, base_name(old)) != 0 && stat(path, &st) == 0) {
         error_box("Can't rename to %s: %s", name, EEXIST);
         return;
     }

@@ -25,6 +25,5 @@ bool px_canvas_busy(ui_widget *c);
 // Repaint all, after the image, zoom, grid or transparent index changed.
 void px_canvas_refresh(ui_widget *c);
 // Repaint the image cells r (after undo or redo).
-void px_canvas_refresh_rect(ui_widget *c, px_rect r);
 
 #endif

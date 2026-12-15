@@ -140,7 +140,7 @@ static void snapshot(void)
     ide_tree_collect_expanded(p);
 }
 
-// Write .project in place (FatFs can't rename over a file). A failure (the project is in
+// Write .project in place (a rename is no safer: it removes the target first). A failure (the project is in
 // /sys, a full card) is logged, not shown: the project itself still works.
 static void write_project(void)
 {

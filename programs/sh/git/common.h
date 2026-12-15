@@ -134,4 +134,11 @@ extern int cred_acquire_cb(git_credential **out,
 		unsigned int allowed_types,
 		void *payload);
 
+/**
+ * ace: copies `url` into `out` without its user and password
+ * ("https://user:token@host/x" -> "https://host/x"), for messages and
+ * commit text that must not carry a secret. Cut to fit `size`.
+ */
+extern void url_without_userinfo(char *out, size_t size, const char *url);
+
 #endif

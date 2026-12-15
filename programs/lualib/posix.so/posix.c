@@ -408,9 +408,15 @@ static int l_mq_open(lua_State *L)
     return push_fd(L, q);
 }
 
-// An absolute CLOCK_REALTIME time secs seconds from now.
-static struct timespec deadline(double secs)
+// The longest timeout: ~31 years, far from overflowing the sums below.
+#define TIMEOUT_MAX 1e9
+
+// An absolute CLOCK_REALTIME time, the timeout in argument i (seconds,
+// 0 to TIMEOUT_MAX) from now.
+static struct timespec deadline(lua_State *L, int i)
 {
+    double secs = luaL_checknumber(L, i);
+    luaL_argcheck(L, secs >= 0 && secs <= TIMEOUT_MAX, i, "timeout must be 0 to 1e9 seconds");
     struct timespec t;
     clock_gettime(CLOCK_REALTIME, &t);
     long long ns = (long long)t.tv_nsec + (long long)(secs * 1e9);
@@ -430,7 +436,7 @@ static int l_mq_send(lua_State *L)
     if (lua_isnoneornil(L, 3)) {
         r = mq_send(q, s, len, 0);
     } else {
-        struct timespec t = deadline(luaL_checknumber(L, 3));
+        struct timespec t = deadline(L, 3);
         r = mq_timedsend(q, s, len, 0, &t);
     }
     return result(L, r, NULL);
@@ -442,7 +448,7 @@ static int l_mq_receive(lua_State *L)
 {
     mqd_t q = check_fd(L, 1);
     bool timed = !lua_isnoneornil(L, 2);
-    struct timespec t = timed ? deadline(luaL_checknumber(L, 2)) : (struct timespec){ 0 };
+    struct timespec t = timed ? deadline(L, 2) : (struct timespec){ 0 };
     struct mq_attr attr;
     if (mq_getattr(q, &attr) == -1)
         return fail(L, NULL);
@@ -604,21 +610,24 @@ static int l_utime(lua_State *L)
 
 // --- processes
 
-// The fd in opts[field], dup'ed onto target in the child.
-static int add_redirect(lua_State *L, posix_spawn_file_actions_t *actions, const char *field, int target)
+// opts[field] as an fd, or -1 when absent. Raises on a bad value, so it
+// runs before anything that would need freeing.
+static int opt_fd(lua_State *L, const char *field)
 {
-    int err = 0;
+    int fd = -1;
     if (lua_getfield(L, 2, field) != LUA_TNIL) {
-        int fd = check_fd(L, -1);
-        if (fd != target)
-            err = posix_spawn_file_actions_adddup2(actions, fd, target);
+        fd = check_fd(L, -1);
+        if (fd < 0)
+            return luaL_error(L, "bad argument #2 (opts.%s = %d is not an fd)", field, fd);
     }
     lua_pop(L, 1);
-    return err;
+    return fd;
 }
 
 // spawn(argv [, opts]) and spawnp: start argv[1] with arguments argv;
 // opts.stdin, .stdout, .stderr (fds) and .pgroup (0: a new group). The pid.
+// Every argument is checked before the spawn objects exist: a raised error
+// cannot leak them.
 static int do_spawn(lua_State *L, bool search)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -629,11 +638,29 @@ static int do_spawn(lua_State *L, bool search)
     luaL_argcheck(L, argc < SPAWN_ARGS_MAX, 1, "too many arguments");
     char *argv[SPAWN_ARGS_MAX];
     for (lua_Integer i = 1; i <= argc; i++) {
-        lua_geti(L, 1, i);
-        argv[i - 1] = (char *)luaL_checkstring(L, -1);   // kept alive by the argv table
+        // Strings only: a number would be converted to a new string that
+        // nothing keeps alive once popped.
+        if (lua_geti(L, 1, i) != LUA_TSTRING)
+            return luaL_error(L, "bad argument #1 (argv[%d] is a %s, not a string)",
+                              (int)i, luaL_typename(L, -1));
+        argv[i - 1] = (char *)lua_tostring(L, -1);   // kept alive by the argv table
         lua_pop(L, 1);
     }
     argv[argc] = NULL;
+
+    int fds[3] = { -1, -1, -1 };
+    bool has_pgroup = false;
+    pid_t pgroup = 0;
+    if (lua_istable(L, 2)) {
+        fds[0] = opt_fd(L, "stdin");
+        fds[1] = opt_fd(L, "stdout");
+        fds[2] = opt_fd(L, "stderr");
+        if (lua_getfield(L, 2, "pgroup") != LUA_TNIL) {
+            pgroup = (pid_t)luaL_checkinteger(L, -1);
+            has_pgroup = true;
+        }
+        lua_pop(L, 1);
+    }
 
     posix_spawn_file_actions_t actions;
     posix_spawnattr_t attr;
@@ -643,33 +670,29 @@ static int do_spawn(lua_State *L, bool search)
         return fail(L, argv[0]);
     }
     err = posix_spawnattr_init(&attr);
-    if (err == 0 && lua_istable(L, 2)) {
-        err = add_redirect(L, &actions, "stdin", 0);
-        if (err == 0)
-            err = add_redirect(L, &actions, "stdout", 1);
-        if (err == 0)
-            err = add_redirect(L, &actions, "stderr", 2);
-        if (err == 0 && lua_getfield(L, 2, "pgroup") != LUA_TNIL) {
-            pid_t pgroup = (pid_t)luaL_checkinteger(L, -1);
+    if (err == 0) {
+        for (int target = 0; target < 3 && err == 0; target++)
+            if (fds[target] >= 0 && fds[target] != target)
+                err = posix_spawn_file_actions_adddup2(&actions, fds[target], target);
+        if (err == 0 && has_pgroup) {
             err = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
             if (err == 0)
                 err = posix_spawnattr_setpgroup(&attr, pgroup);
         }
-        lua_pop(L, 1);
-    }
-    pid_t pid = -1;
-    if (err == 0) {
-        err = search ? posix_spawnp(&pid, argv[0], &actions, &attr, argv, NULL)
-                     : posix_spawn(&pid, argv[0], &actions, &attr, argv, NULL);
+        pid_t pid = -1;
+        if (err == 0)
+            err = search ? posix_spawnp(&pid, argv[0], &actions, &attr, argv, NULL)
+                         : posix_spawn(&pid, argv[0], &actions, &attr, argv, NULL);
         posix_spawnattr_destroy(&attr);
+        if (err == 0) {
+            posix_spawn_file_actions_destroy(&actions);
+            lua_pushinteger(L, pid);
+            return 1;
+        }
     }
     posix_spawn_file_actions_destroy(&actions);
-    if (err != 0) {
-        errno = err;
-        return fail(L, argv[0]);
-    }
-    lua_pushinteger(L, pid);
-    return 1;
+    errno = err;
+    return fail(L, argv[0]);
 }
 
 static int l_spawn(lua_State *L) { return do_spawn(L, false); }

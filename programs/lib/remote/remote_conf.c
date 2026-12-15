@@ -1,6 +1,7 @@
 // Reads the [remote] settings (task 8.6b1); see remote.h. Board-tested through telnetd.t.
 #include "remote.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -10,7 +11,14 @@ int remote_conf_load(const char *prog, int default_port, remote_conf_t *c)
 {
     char buf[32];
     memset(c, 0, sizeof *c);
-    if (ace_config_get("remote", "password", "", c->password, sizeof c->password) != 0 || c->password[0] == '\0') {
+    if (ace_config_get("remote", "password", "", c->password, sizeof c->password) != 0) {
+        if (errno == ERANGE)
+            fprintf(stderr, "%s: remote.password is longer than %d characters\n", prog, REMOTE_PASSWORD_MAX);
+        else
+            fprintf(stderr, "%s: remote.password: %s\n", prog, strerror(errno));
+        return -1;
+    }
+    if (c->password[0] == '\0') {
         fprintf(stderr, "%s: no password set (config set remote.password ...)\n", prog);
         return -1;
     }

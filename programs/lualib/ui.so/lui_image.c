@@ -2,9 +2,12 @@
 // keeps them to upload again when the card loses its images (kshell: UI_LOST).
 // The image widget shows one; a shown image can't be freed.
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "lui.h"
 #include <wm_client.h>
@@ -60,6 +63,42 @@ static int image_gc(lua_State *L)
     return 0;
 }
 
+// The whole file at path, into a buffer sized to it: 0, or an errno value
+// (EFBIG over FILE_MAX). Raises nothing, so the open file can't leak.
+static int read_file(const char *path, unsigned char **bytes, size_t *len)
+{
+    struct stat st;
+    int fd = open(path, O_RDONLY), err = 0;
+    size_t n = 0;
+    unsigned char *buf = NULL;
+    if (fd < 0)
+        return errno;
+    if (fstat(fd, &st) < 0) {
+        err = errno;
+    } else if (st.st_size > FILE_MAX) {
+        err = EFBIG;
+    } else if ((buf = malloc(st.st_size > 0 ? (size_t)st.st_size : 1)) == NULL) {
+        err = ENOMEM;
+    } else {
+        while (n < (size_t)st.st_size) {
+            ssize_t r = read(fd, buf + n, (size_t)st.st_size - n);
+            if (r <= 0) {
+                err = r < 0 ? errno : EIO;   // shorter than its size said
+                break;
+            }
+            n += (size_t)r;
+        }
+    }
+    close(fd);
+    if (err) {
+        free(buf);
+        return err;
+    }
+    *bytes = buf;
+    *len = n;
+    return 0;
+}
+
 static int l_image(lua_State *L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -69,49 +108,33 @@ static int l_image(lua_State *L)
     bool have_data = !lua_isnil(L, -1);
     if ((path == NULL) == !have_data)
         luaL_error(L, "ui.image: give either file or data");
-    unsigned char *bytes = NULL;
+    const char *d = NULL;
     size_t len = 0;
-    if (have_data) {
-        const char *d = lua_tolstring(L, -1, &len);
-        if (d == NULL)
-            luaL_error(L, "ui.image: data must be a string");
-        bytes = malloc(len > 0 ? len : 1);
-        if (bytes != NULL)
-            memcpy(bytes, d, len);
-    } else {
-        FILE *f = fopen(path, "rb");
-        if (f == NULL)
-            luaL_error(L, "ui.image: %s: %s", path, strerror(errno));
-        bytes = malloc(FILE_MAX);
-        len = bytes != NULL ? fread(bytes, 1, FILE_MAX, f) : 0;
-        fclose(f);
-    }
-    if (bytes == NULL)
-        luaL_error(L, "ui.image: out of memory");
-    int w = 0, h = 0;
-    if (len < 9 || bytes[0] != 'F' || bytes[1] != 'B') {
-        free(bytes);
-        luaL_error(L, "ui.image: not an FVB image");
-    }
-    parse_header(L, bytes, len, &w, &h);
-    lui_ensure_init(L, "ui.image");
-    int slot = wm_image_alloc();
-    if (slot < 0) {
-        int err = errno;
-        free(bytes);
-        errno = err;
-        lui_fail(L, "image");
-    }
-    if (wm_upload(slot, bytes, len) < 0) {
-        int err = errno;
-        wm_image_free(slot);
-        free(bytes);
-        errno = err;
-        lui_fail(L, "image upload");
-    }
+    if (have_data && (d = lua_tolstring(L, -1, &len)) == NULL)
+        luaL_error(L, "ui.image: data must be a string");
+    // The userdata first: from here on, an error raised frees the bytes and
+    // the slot through its __gc.
     lui_image *im = lua_newuserdatauv(L, sizeof *im, 0);
-    *im = (lui_image){ .slot = slot, .w = w, .h = h, .len = len, .bytes = bytes };
+    *im = (lui_image){ .slot = -1 };
     luaL_setmetatable(L, IMAGE_META);
+    if (have_data) {
+        if ((im->bytes = malloc(len > 0 ? len : 1)) == NULL)
+            luaL_error(L, "ui.image: out of memory");
+        memcpy(im->bytes, d, len);
+    } else {
+        int err = read_file(path, &im->bytes, &len);
+        if (err == EFBIG)
+            luaL_error(L, "ui.image: %s: larger than 1 MiB, the limit", path);
+        if (err)
+            luaL_error(L, "ui.image: %s: %s", path, strerror(err));
+    }
+    im->len = len;
+    parse_header(L, im->bytes, len, &im->w, &im->h);
+    lui_ensure_init(L, "ui.image");
+    if ((im->slot = wm_image_alloc()) < 0)
+        lui_fail(L, "image");
+    if (wm_upload(im->slot, im->bytes, len) < 0)
+        lui_fail(L, "image upload");
     lua_rawgetp(L, LUA_REGISTRYINDEX, &images_key);
     lua_pushvalue(L, -2);
     lua_pushboolean(L, 1);

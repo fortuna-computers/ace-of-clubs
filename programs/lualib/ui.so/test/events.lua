@@ -98,5 +98,18 @@ local lbl = win:label{x = 10, y = 120, w = 100, h = 20, text = 'ctx', oncontext 
 click(20, 125, 1)
 assert(ctx ~= nil and ctx.x == 10 and ctx.y == 5 and ctx.keyboard == false, ctx and ctx.x)
 
+-- A coroutine that called ui functions and ended: later handlers run on the
+-- main thread, not on the dead (collected) coroutine.
+local co = coroutine.create(function()
+  win:button{x = 130, y = 120, w = 80, h = 20, text = 'Co',
+             onclick = function() got.co_main = select(2, coroutine.running()) end}
+  ui.timer(100000, function() end):cancel()
+end)
+assert(coroutine.resume(co))
+co = nil
+collectgarbage(); collectgarbage()
+click(140, 125)
+assert(got.co_main == true)
+
 ui.exit()
 print('events ok')

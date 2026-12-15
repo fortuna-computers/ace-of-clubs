@@ -25,6 +25,16 @@ local f = io.open(path, 'wb'); f:write(fvb(8, 4)); f:close()
 local fromfile = ui.image{file = path}
 os.remove(path)
 assert(fromfile.w == 8 and fromfile.h == 4 and fromfile.slot == 1)
+assert(fake.images():find('upload 1 41\n', 1, true), fake.images())   -- the file's size
+
+-- A file over 1 MiB raises (not cut), and takes no slot.
+local big = os.tmpname()
+f = io.open(big, 'wb'); f:write(fvb(8, 4), string.rep('\0', 1024 * 1024)); f:close()
+raises('larger than 1 MiB', ui.image, {file = big})
+os.remove(big)
+local after = ui.image{data = fvb(1, 1)}
+assert(after.slot == 2, after.slot)
+after:free()
 
 -- Bad input.
 raises('not an FVB image', ui.image, {data = 'hello world, not an image'})

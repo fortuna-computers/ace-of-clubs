@@ -66,8 +66,7 @@ extern const lui_kind lui_kind_common, lui_kind_container, lui_kind_widget, lui_
     lui_kind_dialog;
 
 // lui.c
-extern lua_State *lui_cur;                               // the state callbacks run on
-void lui_enter(lua_State *L);
+extern lua_State *lui_cur;                               // the state callbacks run on (lui.c)
 void lui_ensure_init(lua_State *L, const char *what);
 void lui_raise_pending(lua_State *L);                    // re-raise a handler's error, if any
 int lui_traceback(lua_State *L);

@@ -10,7 +10,7 @@
 /* What the pull merges: the remote's name and URL, and the branch on it. */
 struct pull_target {
 	const char *branch;     /* short name on the remote, e.g. "master" */
-	const char *url;
+	char url[512];          /* without user and password: it goes into messages */
 	char merge_ref[256];    /* "refs/heads/<branch>" */
 	git_oid oid;            /* the fetched commit */
 	int found;
@@ -199,7 +199,7 @@ int lg2_pull(git_repository *repo, int argc, char **argv)
 	if (git_remote_lookup(&remote, repo, remote_name) < 0 &&
 	    (err = git_remote_create_anonymous(&remote, repo, remote_name)) < 0)
 		goto out;
-	t.url = git_remote_url(remote);
+	url_without_userinfo(t.url, sizeof(t.url), git_remote_url(remote));
 
 	fetch_opts.callbacks.credentials = cred_acquire_cb;
 	if ((err = git_remote_fetch(remote, NULL, &fetch_opts, "pull")) < 0)

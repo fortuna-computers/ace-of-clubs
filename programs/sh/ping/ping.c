@@ -147,7 +147,7 @@ static int run(int sock, const struct addrinfo *ai, const char *host, const char
             if (sendto(sock, request, n, 0, ai->ai_addr, ai->ai_addrlen) < 0)
                 fprintf(stderr, "ping: sendto: %s\n", strerror(errno));
             next_send += INTERVAL_US;
-            if (count > 0 && seq >= count)
+            if (count > 0 && stats.sent >= (unsigned)count)   // seq wraps at 65535
                 deadline = now_us() + LINGER_US;
         }
         if (count > 0 && stats.received >= (unsigned)count)

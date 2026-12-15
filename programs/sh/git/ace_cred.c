@@ -30,6 +30,34 @@ typedef struct {
 	char path[FIELD_MAX];
 } cred_url;
 
+/* Volatile writes so the compiler keeps the wipe of a dead buffer. */
+static void wipe(void *p, size_t n)
+{
+	volatile unsigned char *v = p;
+	while (n--)
+		*v++ = 0;
+}
+
+void url_without_userinfo(char *out, size_t size, const char *url)
+{
+	const char *p = strstr(url, "://"), *host_end, *at = NULL;
+
+	if (!p) {
+		snprintf(out, size, "%s", url);
+		return;
+	}
+	p += 3;
+	host_end = p + strcspn(p, "/");
+	for (const char *q = p; q < host_end; q++)
+		if (*q == '@')
+			at = q;   /* the last '@', as parse_url */
+	if (!at) {
+		snprintf(out, size, "%s", url);
+		return;
+	}
+	snprintf(out, size, "%.*s%s", (int)(p - url), url, at + 1);
+}
+
 static int hexval(int c)
 {
 	if (c >= '0' && c <= '9') return c - '0';
@@ -136,6 +164,9 @@ static int from_store(cred_url *out, const cred_url *remote)
 			found = 1;
 	}
 	fclose(f);
+	wipe(line, sizeof(line));
+	if (!found)
+		wipe(out, sizeof(*out));   /* the last line read, not a match */
 	return found;
 }
 
@@ -163,11 +194,13 @@ static int prompt(const char *question, char *buf, size_t size, int echo)
 	return 0;
 }
 
+/* The message names the URL without the user and password it may hold. */
 static int fail(const char *what, const char *url)
 {
-	char msg[2 * FIELD_MAX];
+	char msg[2 * FIELD_MAX], shown[2 * FIELD_MAX];
 
-	snprintf(msg, sizeof(msg), "%s for %s", what, url);
+	url_without_userinfo(shown, sizeof(shown), url);
+	snprintf(msg, sizeof(msg), "%s for %s", what, shown);
 	git_error_set_str(GIT_ERROR_HTTP, msg);
 	return GIT_EAUTH;
 }
@@ -179,21 +212,26 @@ int cred_acquire_cb(git_credential **out,
 		void *payload)
 {
 	/* One git command, one thread: the URL of the last answer is enough to
-	 * tell a retry (the server refused it) from a first ask. */
+	 * tell a retry (the server refused it) from a first ask. Kept without
+	 * its user and password, so no secret outlives the call. */
 	static char asked[2 * FIELD_MAX];
 	cred_url remote, found;
-	char question[2 * FIELD_MAX];
+	char question[2 * FIELD_MAX], bare[2 * FIELD_MAX];
 	int error;
 
 	UNUSED(payload);
 
 	if (!(allowed_types & GIT_CREDENTIAL_USERPASS_PLAINTEXT))
 		return fail("no supported authentication (user and password only)", url);
-	if (strcmp(asked, url) == 0)
+	url_without_userinfo(bare, sizeof(bare), url);
+	if (strcmp(asked, bare) == 0)
 		return fail("authentication failed", url);
-	snprintf(asked, sizeof(asked), "%s", url);
-	if (parse_url(&remote, url) < 0)
+	snprintf(asked, sizeof(asked), "%s", bare);
+	if (parse_url(&remote, url) < 0) {
+		wipe(&remote, sizeof(remote));
 		return fail("cannot read the URL", url);
+	}
+	wipe(remote.pass, sizeof(remote.pass));   /* only the store or the user give one */
 
 	if (!from_store(&found, &remote)) {
 		if (!isatty(STDIN_FILENO))
@@ -208,11 +246,13 @@ int cred_acquire_cb(git_credential **out,
 		}
 		snprintf(question, sizeof(question), "Password for '%s://%s@%s': ",
 			 remote.scheme, found.user, remote.host);
-		if (prompt(question, found.pass, sizeof(found.pass), 0) < 0)
+		if (prompt(question, found.pass, sizeof(found.pass), 0) < 0) {
+			wipe(&found, sizeof(found));
 			return fail("no password given", url);
+		}
 	}
 
 	error = git_credential_userpass_plaintext_new(out, found.user, found.pass);
-	memset(&found, 0, sizeof(found));
+	wipe(&found, sizeof(found));
 	return error;
 }

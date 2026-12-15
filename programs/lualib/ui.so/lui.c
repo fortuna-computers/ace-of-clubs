@@ -6,7 +6,11 @@
 
 #include "lui.h"
 
-lua_State *lui_cur;                 // the state the C callbacks call Lua on
+// The state the C callbacks call Lua on: the main thread, or the thread
+// that called the loop (run, dispatch, a dialog's run...) running now. Set
+// only around those calls, and restored after: a coroutine that once called
+// a ui function may be suspended or collected when the next callback comes.
+lua_State *lui_cur;
 static bool inited;                 // ui_init succeeded (and ui_exit has not run)
 static const char pending_key;      // registry: the first error a handler raised
 static const char timers_key;       // registry: timer id -> timer userdata
@@ -18,11 +22,6 @@ typedef struct {
     bool repeat;
 } lui_timer;
 
-void lui_enter(lua_State *L)
-{
-    lui_cur = L;
-}
-
 void lui_fail(lua_State *L, const char *what)
 {
     int err = errno;
@@ -31,7 +30,6 @@ void lui_fail(lua_State *L, const char *what)
 
 void lui_ensure_init(lua_State *L, const char *what)
 {
-    lui_enter(L);
     if (inited)
         return;
     if (ui_init() < 0) {
@@ -125,8 +123,10 @@ static int l_exit(lua_State *L)
 {
     if (!inited)
         return 0;
-    lui_enter(L);
+    lua_State *saved = lui_cur;
+    lui_cur = L;   // destroy callbacks run on the caller
     ui_exit();
+    lui_cur = saved;
     inited = false;
     lui_reset_objects(L);
     lui_reset_watches(L);
@@ -140,6 +140,7 @@ static int l_run(lua_State *L)
 {
     lui_ensure_init(L, "ui.run");
     lua_State *saved = lui_cur;
+    lui_cur = L;
     int r = ui_run();
     int err = errno;
     lui_cur = saved;
@@ -157,6 +158,7 @@ static int l_dispatch(lua_State *L)
 {
     lui_ensure_init(L, "ui.dispatch");
     lua_State *saved = lui_cur;
+    lui_cur = L;
     int r = ui_dispatch();
     int err = errno;
     lui_cur = saved;
@@ -352,7 +354,7 @@ static int l_window(lua_State *L)
 static int state_gc(lua_State *L)
 {
     if (inited) {
-        lui_enter(L);
+        lui_cur = L;
         ui_exit();
         inited = false;
         lui_watches_lost();
@@ -370,6 +372,9 @@ static const luaL_Reg functions[] = {
 
 int luaopen_ui(lua_State *L)
 {
+    lua_rawgeti(L, LUA_REGISTRYINDEX, LUA_RIDX_MAINTHREAD);
+    lui_cur = lua_tothread(L, -1);   // never collected while the state lives
+    lua_pop(L, 1);
     lui_open_objects(L);
     lui_open_watches(L);
     if (luaL_newmetatable(L, TIMER_META)) {

@@ -156,7 +156,7 @@ Sets the modification time to `mtime` (seconds since 1970), or to now.
 ### `posix.spawnp(argv [, opts])` → pid
 Starts a program as a new process, running beside this one. `argv` is a list
 of strings: `argv[1]` is the program, the rest its arguments (at most 63
-strings). `spawn` needs a path (`"/sys/sh/ls"`); `spawnp` also searches `PATH`
+strings; any other value, a number too, raises). `spawn` needs a path (`"/sys/sh/ls"`); `spawnp` also searches `PATH`
 for a bare name (`"ls"`). The child gets this process's environment and
 current directory.
 
@@ -278,6 +278,7 @@ Opens a queue. `flags` is made of letters: `r` receive, `w` send (both: `rw`),
 
 ### `posix.mq_send(fd, s [, timeout])` → true
 Sends `s`. Waits for room, or up to `timeout` seconds (then fails with `ETIMEDOUT`).
+A `timeout` below 0 or over 1e9 seconds raises (also for `mq_receive`).
 
 ### `posix.mq_receive(fd [, timeout])` → string
 The oldest message. Waits for one, or up to `timeout` seconds (then `ETIMEDOUT`).

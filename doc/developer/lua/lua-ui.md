@@ -160,7 +160,7 @@ A color is a palette index 0-15 or a role name as in `ui.color`:
 
 `ui.image{file = path}` or `ui.image{data = string}` loads an FVB image onto the
 card: an object with `w`, `h`, `slot` and `free()`. A string that is not an FVB
-image raises. The module keeps the bytes and uploads them again by itself when the
+image raises, and so does a file larger than 1 MiB. The module keeps the bytes and uploads them again by itself when the
 card loses its images (kshell). An image nobody holds is freed by the garbage
 collector; `free()` of an image an image widget shows raises.
 

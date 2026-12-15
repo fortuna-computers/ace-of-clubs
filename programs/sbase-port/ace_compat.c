@@ -60,8 +60,6 @@ ssize_t getline(char **line, size_t *size, FILE *fp)
     return getdelim(line, size, '\n', fp);
 }
 
-// POSIX basename: the last part of path, trailing slashes dropped ("/" for
-// the root, "." for an empty path).
 // tsearch: newlib's allocates its nodes with its own malloc, which the
 // kernel does not track. A plain unbalanced binary tree on the program's
 // malloc; du, its one user, looks up made-up inode numbers, which come in
@@ -153,6 +151,8 @@ char *strptime(const char *s, const char *format, struct tm *tm)
     return (char *)s;
 }
 
+// POSIX basename: the last part of path, trailing slashes dropped ("/" for
+// the root, "." for an empty path).
 char *basename(char *path)
 {
     if (path == NULL || path[0] == '\0')

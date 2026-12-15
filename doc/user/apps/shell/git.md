@@ -80,7 +80,9 @@ The first line whose scheme and host (and path, if the line has one) match
 is used. With no match, `git` asks for the user and the password once (the
 password is not shown) and does not save them. GitHub takes a personal
 access token as the password, never the account password. `git` only reads
-the file: write it with an editor.
+the file: write it with an editor. A user and password written in the remote's
+URL itself are left out of the messages `git` prints and of the merge commit
+`pull` writes.
 
 ### Differences from real git
 

@@ -26,16 +26,36 @@ void gaudio_step(int64_t now_us)
     gmusic_step(now_us);
 }
 
-static void *audio_main(void *arg)
+static int16_t block[GSOUND_BLOCK * 2];
+
+// One turn: step the sounds, and with the PCM stream open mix a block and
+// write it outside the lock (the write blocks until the kernel has room,
+// which paces the loop); with no stream, sleep 5 ms.
+void gaudio_cycle(void)
 {
-    (void)arg;
-    while (!stop) {
-        gaudio_lock();
-        gaudio_step(gb_now_us());
-        gaudio_unlock();
+    gaudio_lock();
+    gaudio_step(gb_now_us());
+    bool streaming = gsound_streaming();
+    if (streaming)
+        gsound_mix(block);
+    gaudio_unlock();
+    if (streaming) {
+        if (ga_pcm_write(block, GSOUND_BLOCK) < 0 && ga_threaded()) {
+            fprintf(stderr, "game: audio: PCM write failed\n");
+            struct timespec ts = { 0, 5 * 1000000 };
+            nanosleep(&ts, NULL);
+        }
+    } else if (ga_threaded()) {
         struct timespec ts = { 0, 5 * 1000000 };
         nanosleep(&ts, NULL);
     }
+}
+
+static void *audio_main(void *arg)
+{
+    (void)arg;
+    while (!stop)
+        gaudio_cycle();
     return NULL;
 }
 
@@ -45,6 +65,7 @@ void gaudio_open(void)
     is_open = true;
     gsfx_reset();
     gmusic_reset();
+    gsound_reset();
     gaudio_unlock();
     if (ga_threaded()) {
         stop = false;
@@ -65,6 +86,7 @@ void gaudio_close(void)
     gaudio_lock();
     gsfx_release_all();
     gmusic_release_all();
+    gsound_release_all();
     is_open = false;
     gaudio_unlock();
 }
@@ -76,6 +98,7 @@ void game_audio_pause(bool on)
         if (on)
             gsfx_release_all();
         gmusic_pause(on);
+        gsound_pause(on);
     }
     gaudio_unlock();
 }

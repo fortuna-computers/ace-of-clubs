@@ -98,3 +98,13 @@ void gmusic_reset(void);                // game_open (game_music.c, 9.17h2)
 void gmusic_step(int64_t now_us);       // the tune's notes, lock held
 void gmusic_pause(bool on);             // lock held
 void gmusic_release_all(void);          // stops the music, lock held
+
+// ---- game_sound.c, game_mix.c: loaded sounds and the PCM stream (9.17h3) ----
+
+#define GSOUND_BLOCK 256                // frames mixed per stream write
+void gsound_reset(void);                // game_open
+void gsound_release_all(void);          // game_close: frees every sound, closes the stream
+bool gsound_streaming(void);            // the stream is open (lock held)
+void gsound_pause(bool on);             // lock held
+void gsound_mix(int16_t *out);          // GSOUND_BLOCK stereo frames of the voices (silence when paused), lock held
+void gaudio_cycle(void);                // one turn of the thread's loop (the host tests call it)

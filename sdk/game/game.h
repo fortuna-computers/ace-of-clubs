@@ -156,3 +156,16 @@ int  game_music_mml(const char *mml, bool loop);
 void game_music_stop(void);                        // releases the notes
 void game_music_level(int level);                  // 0-100 (default 100), scales the tune's v for later notes; out of range clamped
 bool game_music_playing(void);                     // false after a non-looping tune ends
+
+// Samples: a WAV or MP3 file decoded whole into memory (any rate, mono or
+// stereo; at most 32 loaded at once, 8 playing at once). All sounds and the
+// music files share one PCM stream, opened at the first load. An MP3 decodes
+// on the caller's stack: the program needs a 32 KB one.
+// A handle >= 0, or -1 and errno: ENOENT, EINVAL (not WAV/MP3), ENOMEM, ENOSPC
+// (32 loaded), EBUSY (no PCM stream free), ENODEV (no audio), EBADF (not open).
+int  game_sound_load(const char *path);
+int  game_sound_load_mem(const void *buf, size_t n);   // the same from memory (not kept)
+// Start the sound at level 0-100: 0, or -1 and errno (EBADF unknown handle or
+// not open, EINVAL level). The oldest voice is stolen when 8 play.
+int  game_sound_play(int snd, int level);
+void game_sound_free(int snd);                          // stops its voices; unknown handle ignored

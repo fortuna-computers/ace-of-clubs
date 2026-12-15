@@ -2,14 +2,15 @@
 
 The game library plays sound through the system's synthesizer: a beep and
 synthesized effects (sfx) and music written in MML, declared in
-[game.h](game-h.md). Samples, music files and Lua come in later releases of
-the library. Compile with `$(ACE_GAME)`
+[game.h](game-h.md). Samples (WAV, MP3, MOD files) are played through the kernel's PCM
+stream. Music files and Lua come in later releases of the library. Compile with `$(ACE_GAME)`
 as usual; nothing else is needed.
 
 ## Functions
 
 - `game_beep`
 - `game_sfx_play`, `game_sfx_set`, `game_sfx_stop`
+- `game_sound_load`, `game_sound_load_mem`, `game_sound_play`, `game_sound_free`
 - `game_music_mml`, `game_music_stop`, `game_music_level`, `game_music_playing`
 - `game_audio_pause`
 
@@ -109,6 +110,26 @@ error too. The old music, if any, goes on after an error.
 Music notes have the synthesizer's low priority: an effect takes a channel
 from a note, never the other way. When the synthesizer has no free channel
 for a note, that note is skipped (the library logs it once per tune).
+
+## Samples
+
+`game_sound_load(path)` (or `game_sound_load_mem(buf, n)`, which does not keep
+`buf`) decodes a whole WAV, MP3 or MOD file into memory (PSRAM) as 16-bit
+samples at the file's own rate, mono or stereo, and returns a handle.
+`game_sound_play(snd, level)` starts it at level 0-100; the audio thread mixes up to 8 playing
+sounds into one 44.1 kHz stereo stream (linear resampling, sum and clamp), and
+starting a ninth takes the oldest one's place. `game_sound_free` stops the
+sound's voices and releases its memory; an unknown handle is ignored. Up to 32
+sounds are loaded at once. A decoded sound takes 2 bytes per sample, so a
+10 s stereo 44.1 kHz effect takes 1.7 MB: keep samples short. An MP3 decodes on the
+caller's stack, so the program needs a 32 KB one. `game_audio_pause(true)`
+freezes the playing sounds.
+
+The stream is opened at the first load and closed by `game_close`. The
+system has one at a time: with another program playing, a load fails with
+`EBUSY`. Loading fails with `ENOENT` (no file), `EINVAL` (not WAV, MP3 or MOD,
+or empty), `ENOMEM`, `ENOSPC` (32 loaded). `game_sound_play` fails with
+`EBADF` (unknown handle) or `EINVAL` (level out of range).
 
 ## The audio thread
 

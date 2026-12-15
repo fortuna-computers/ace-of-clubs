@@ -394,6 +394,50 @@ static void test_sound(void)
     CHECK(game_music_mml("c", true) == 0);
     usleep(1000);
     game_music_stop();
+
+    // Samples (9.17h3): a 0.1 s mono 8 kHz WAV built here, loaded from a file.
+    unsigned char wav[44 + 1600];
+    unsigned data = 1600, rate = 8000;
+    memset(wav, 0, sizeof wav);
+    memcpy(wav, "RIFF", 4);
+    wav[4] = (36 + data) & 255; wav[5] = (36 + data) >> 8;
+    memcpy(wav + 8, "WAVEfmt ", 8);
+    wav[16] = 16; wav[20] = 1; wav[22] = 1;
+    wav[24] = rate & 255; wav[25] = rate >> 8;
+    wav[28] = (rate * 2) & 255; wav[29] = (rate * 2) >> 8;
+    wav[32] = 2; wav[34] = 16;
+    memcpy(wav + 36, "data", 4);
+    wav[40] = data & 255; wav[41] = data >> 8;
+    for (int i = 0; i < 800; i++) {
+        int v = (i / 10 % 2) ? 6000 : -6000;
+        wav[44 + 2 * i] = v & 255;
+        wav[45 + 2 * i] = (v >> 8) & 255;
+    }
+    const char *path = "/tmp/gametest.wav";
+    FILE *f = fopen(path, "wb");
+    if (!f) {
+        printf("gametest: sample test skipped: no /tmp\n");
+        return;
+    }
+    fwrite(wav, 1, sizeof wav, f);
+    fclose(f);
+    errno = 0;
+    CHECK(game_sound_load("/tmp/gametest-missing.wav") == -1 && errno == ENOENT);
+    int snd = game_sound_load(path);
+    if (snd < 0 && errno == EBUSY) {
+        printf("gametest: sample test skipped: no PCM stream free\n");
+    } else {
+        CHECK(snd >= 0);
+        CHECK(game_sound_play(snd, 50) == 0);
+        usleep(150000);
+        CHECK(game_sound_play(snd + 1000, 50) == -1 && errno == EBADF);
+        game_sound_free(snd);
+        CHECK(game_sound_play(snd, 50) == -1 && errno == EBADF);
+        int m = game_sound_load_mem(wav, sizeof wav);
+        CHECK(m >= 0);
+        game_sound_free(m);
+    }
+    remove(path);
 }
 
 static void test_close(void)

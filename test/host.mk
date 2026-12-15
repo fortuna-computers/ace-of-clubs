@@ -407,9 +407,13 @@ test_ide_FLAGS = -I ../programs/wm/ide
 
 TESTS += test_game
 test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
-                  $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/game/test/fake_audio.c ../sdk/fortuna_client/fortuna_client.c
-test_game_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include
+                  $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/game/test/fake_audio.c ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c
+test_game_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod
 test_game_LDLIBS = -lm -lpthread
+
+TESTS += test_gmix
+test_gmix_SRC   = ../sdk/game/test/test_gmix.c ../sdk/game/game_mix.c
+test_gmix_FLAGS = -std=c2x -I ../sdk/game
 
 TESTS += test_mml
 test_mml_SRC   = ../sdk/game/test/test_mml.c ../sdk/game/game_mml.c
@@ -418,14 +422,14 @@ test_mml_LDLIBS = -lm
 
 TESTS += test_game_audio
 test_game_audio_SRC   = ../sdk/game/test/test_game_audio.c ../sdk/game/test/fake_backend.c ../sdk/game/test/fake_audio.c \
-                        $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c
-test_game_audio_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include
+                        $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c
+test_game_audio_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod
 test_game_audio_LDLIBS = -lm -lpthread
 
 TESTS += test_lgame
 test_lgame_SRC   = ../programs/lualib/game.so/test/test_lgame.c $(wildcard ../programs/lualib/game.so/lgame*.c) ../sdk/game/test/fake_backend.c \
-                   $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/game/test/fake_audio.c ../sdk/fortuna_client/fortuna_client.c
-test_lgame_FLAGS = -std=gnu2x -D_GNU_SOURCE -I ../programs/lualib/game.so -I ../sdk/lua -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include
+                   $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/game/test/fake_audio.c ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c
+test_lgame_FLAGS = -std=gnu2x -D_GNU_SOURCE -I ../programs/lualib/game.so -I ../sdk/lua -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod
 test_lgame_LIBS  = $(B)/liblua.a
 test_lgame_LDLIBS = -lm -ldl -lpthread
 test_lgame_ARGS  = $(wildcard ../programs/lualib/game.so/test/*.lua)

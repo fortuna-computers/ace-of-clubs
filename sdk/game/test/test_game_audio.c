@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "fake_audio.h"
 #include "fake_backend.h"
@@ -301,6 +302,157 @@ static void test_music_level_pause_replace(void)
     game_close();
 }
 
+// A WAV file in memory: 16-bit mono at `rate`, n samples.
+static uint8_t *make_wav(const int16_t *smp, int n, uint32_t rate, size_t *len)
+{
+    uint32_t data = (uint32_t)n * 2;
+    uint8_t *b = calloc(1, 44 + data);
+    memcpy(b, "RIFF", 4);
+    uint32_t v = 36 + data;
+    memcpy(b + 4, &v, 4);
+    memcpy(b + 8, "WAVEfmt ", 8);
+    v = 16;
+    memcpy(b + 16, &v, 4);
+    uint16_t h = 1;                 // PCM
+    memcpy(b + 20, &h, 2);
+    memcpy(b + 22, &h, 2);          // 1 channel
+    memcpy(b + 24, &rate, 4);
+    v = rate * 2;
+    memcpy(b + 28, &v, 4);
+    h = 2;
+    memcpy(b + 32, &h, 2);
+    h = 16;
+    memcpy(b + 34, &h, 2);
+    memcpy(b + 36, "data", 4);
+    memcpy(b + 40, &data, 4);
+    memcpy(b + 44, smp, data);
+    *len = 44 + data;
+    return b;
+}
+
+static int load_wav(const int16_t *smp, int n, uint32_t rate)
+{
+    size_t len;
+    uint8_t *w = make_wav(smp, n, rate, &len);
+    int h = game_sound_load_mem(w, len);
+    int e = errno;
+    free(w);
+    errno = e;
+    return h;
+}
+
+static void cycles(int n)
+{
+    for (int i = 0; i < n; i++)
+        gaudio_cycle();
+}
+
+static void test_sound_basic(void)
+{
+    open_game();
+    int16_t s[300];
+    for (int i = 0; i < 300; i++)
+        s[i] = (int16_t)(i + 1);
+    CHECK(fa_pcm_opens() == 0);                 // lazy
+    int h = load_wav(s, 300, 44100);
+    CHECK(h >= 0 && fa_pcm_opens() == 1);
+    int h2 = load_wav(s, 300, 44100);
+    CHECK(h2 >= 0 && h2 != h && fa_pcm_opens() == 1);
+    cycles(1);
+    CHECK(fa_pcm_frames() == 256 && fa_pcm_data()[0] == 0);   // silence while nothing plays
+    CHECK(game_sound_play(h, 100) == 0);
+    cycles(2);
+    const int16_t *d = fa_pcm_data() + 256 * 2;
+    CHECK(fa_pcm_frames() == 768);
+    CHECK(d[0] == 1 && d[1] == 1 && d[2] == 2 && d[2 * 299] == 300);
+    CHECK(d[2 * 300] == 0);                     // ended
+    CHECK(game_sound_play(h, 50) == 0);
+    cycles(1);
+    CHECK(fa_pcm_data()[768 * 2] == 0 && fa_pcm_data()[768 * 2 + 2 * 99] == 50);
+    game_close();
+    CHECK(fa_pcm_closes() == 1);
+}
+
+static void test_sound_errors(void)
+{
+    open_game();
+    int16_t s[10] = { 1 };
+    CHECK(game_sound_play(0, 100) == -1 && errno == EBADF);
+    fa_pcm_fail(EBUSY);
+    CHECK(load_wav(s, 10, 44100) == -1 && errno == EBUSY && fa_pcm_opens() == 0);
+    fa_pcm_fail(0);
+    CHECK(game_sound_load("/nonexistent/x.wav") == -1 && errno == ENOENT);
+    CHECK(game_sound_load_mem("not audio at all, really", 23) == -1 && errno == EINVAL);
+    CHECK(game_sound_load(NULL) == -1 && errno == EINVAL);
+    int h = load_wav(s, 10, 44100);
+    CHECK(h >= 0);
+    CHECK(game_sound_play(h, 101) == -1 && errno == EINVAL);
+    CHECK(game_sound_play(h, -1) == -1 && errno == EINVAL);
+    CHECK(game_sound_play(h + 1, 50) == -1 && errno == EBADF);
+    game_sound_free(h);
+    CHECK(game_sound_play(h, 50) == -1 && errno == EBADF);     // stale
+    game_sound_free(h);                                       // again: ignored
+    game_sound_free(-5);
+    int hs[33], n = 0;
+    for (int i = 0; i < 33; i++) {
+        hs[i] = load_wav(s, 10, 44100);
+        if (hs[i] >= 0)
+            n++;
+        else
+            CHECK(errno == ENOSPC);
+    }
+    CHECK(n == 32 && hs[32] == -1);
+    game_close();
+    CHECK(game_sound_load_mem(s, 20) == -1 && errno == EBADF);
+}
+
+static void test_sound_voices(void)
+{
+    open_game();
+    int16_t one[1000], two[1000];
+    for (int i = 0; i < 1000; i++) {
+        one[i] = 100;
+        two[i] = 10;
+    }
+    int a = load_wav(one, 1000, 44100), b = load_wav(two, 1000, 44100);
+    for (int i = 0; i < 8; i++)
+        CHECK(game_sound_play(b, 100) == 0);
+    CHECK(game_sound_play(a, 100) == 0);        // the 9th steals the oldest
+    cycles(1);
+    CHECK(fa_pcm_data()[0] == 100 + 7 * 10);
+    game_sound_free(a);                         // free during play stops it
+    cycles(1);
+    CHECK(fa_pcm_data()[512] == 70);
+    game_audio_pause(true);
+    cycles(1);
+    CHECK(fa_pcm_data()[1024] == 0);            // silence, the stream goes on
+    game_audio_pause(false);
+    cycles(1);
+    CHECK(fa_pcm_data()[1536] == 70);           // resumed where it stopped
+    game_close();
+}
+
+static void test_sound_clamp_rate(void)
+{
+    open_game();
+    int16_t loud[400];
+    for (int i = 0; i < 400; i++)
+        loud[i] = 30000;
+    int h = load_wav(loud, 400, 44100);
+    game_sound_play(h, 100);
+    game_sound_play(h, 100);
+    cycles(1);
+    CHECK(fa_pcm_data()[0] == 32767);
+    int16_t slow[4] = { 0, 1000, 2000, 3000 };
+    int r = load_wav(slow, 4, 22050);
+    game_sound_free(h);
+    fa_reset();                                 // forget the writes
+    game_sound_play(r, 100);
+    cycles(1);
+    CHECK(fa_pcm_data()[0] == 0 && fa_pcm_data()[2] == 500 && fa_pcm_data()[4] == 1000);
+    game_close();
+}
+
 int main(void)
 {
     test_not_open();
@@ -318,6 +470,10 @@ int main(void)
     test_music_loop();
     test_music_busy_and_voices();
     test_music_level_pause_replace();
+    test_sound_basic();
+    test_sound_errors();
+    test_sound_voices();
+    test_sound_clamp_rate();
     if (failures) {
         printf("test_game_audio: %d of %d checks failed\n", failures, checks);
         return 1;

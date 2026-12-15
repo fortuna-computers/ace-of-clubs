@@ -36,6 +36,8 @@ typedef struct {
     int w, h;              // client part's size; both 0: a default size
     uint8_t background;    // color the card fills exposed areas with; FC_BACKGROUND_NONE: none
     bool motion;           // mouse-motion events from the start
+    bool double_buffer;    // the card's back buffer (WM_WINDOW_DOUBLE; ENOMEM error event if no memory)
+    bool frames;           // WM_EV_FRAME after each fc_swap_window (WM_WINDOW_FRAMES)
     bool popup;            // a popup (menu, tooltip): no frame, above normal windows, never focused
     bool fixed;            // no resizing and no maximize (dialogs)
     const char *title;     // up to WM_TITLE_MAX bytes of UTF-8; NULL: none
@@ -55,6 +57,7 @@ typedef enum {
     WM_EV_STATE,             // state: the window was minimized, maximized or restored
     WM_EV_THEME_CHANGED,     // the theme was reloaded: wm_theme_get again
     WM_EV_MENU_POPUP_DONE,   // popup_done: a popup menu (wm_menu_popup) closed
+    WM_EV_FRAME,             // frame: a swap (fc_swap_window) of a WM_WINDOW_FRAMES window is on screen
 } wm_event_type;
 
 typedef struct {
@@ -82,6 +85,10 @@ typedef struct {
             uint16_t window;
             uint8_t state;       // WM_STATE_NORMAL, WM_STATE_MINIMIZED, WM_STATE_MAXIMIZED
         } state;
+        struct {
+            uint16_t window;
+            uint16_t vsync;      // the card's VSync count (low 16 bits) of the swap
+        } frame;
     };
 } wm_event;
 

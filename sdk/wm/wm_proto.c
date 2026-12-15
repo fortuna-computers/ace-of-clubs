@@ -611,6 +611,9 @@ int wm_card_encode(const FcEvent *ev, uint8_t *buf)
         put16(&w, ev->expose.h);
         put8(&w, ev->expose.count);
         break;
+    case FC_EV_FRAME_SHOWN:
+        put16(&w, ev->frame_shown.vsync);
+        break;
     default:
         return -1;
     }

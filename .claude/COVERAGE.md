@@ -361,6 +361,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   instead of it, `wm list`'s `owner`, refusals, minimized/restored with the
   owner, destroyed with it), a v1 client refused, the window budget (card's minus
   4) and clients after the WM is killed. Then sh's screen is back.
+  `test_double` (9.17f1): a 320x240 window with `double_buffer` and `frames`: one Expose, 30 swaps give 30 `WM_EV_FRAME`s in order within 2 VSyncs each (fps in the output), the client x even also after a configure to an odd x, `fc_scroll` without error, minimized: no event and no error, no events without `frames`, windows made until one gets `ENOMEM` (it still draws), memory back after destroying them. Host: `wm_double_fits` edges, the create flags round trip, the frame event's encoding.
 - `wm -s` (a session started by init: no Quit GUI) runs and answers `wm list`.
 - Clipboard (9.2.13): `wm clip` against a WM logging to a file: set from words and stdin, clear, a 64 KB round trip, 64 KB + 1 (EFBIG) and invalid UTF-8 refused with the clipboard kept, usage, the refusal in the WM log; `uitest clip` (`ui_clip_*`).
 

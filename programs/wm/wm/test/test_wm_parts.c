@@ -53,6 +53,18 @@ static void test_slots(void)
     assert(wm_slot_owner(&fonts, 10) == 2);
 }
 
+// The back buffer's memory rule (task 9.17f1): 320x240 needs two blocks of
+// 160 x 240 = 38400 bytes.
+static void test_double_fits(void)
+{
+    assert(wm_double_fits(76800, 38400, 320, 240));          // exactly enough
+    assert(!wm_double_fits(76799, 38400, 320, 240));         // one byte short in total
+    assert(!wm_double_fits(76800, 38399, 320, 240));         // one byte short in the block
+    assert(wm_double_fits(2 * 120 * 10, 120 * 10, 239, 10)); // an odd width rounds up
+    assert(!wm_double_fits(2 * 119 * 10, 119 * 10, 239, 10));
+    assert(wm_double_fits(0, 0, 0, 0));
+}
+
 // ---- Batches ----------------------------------------------------------
 
 static uint8_t payload[3 * WM_DRAW_CONT_DATA];
@@ -341,6 +353,7 @@ int main(void)
     test_repeat();
     test_ids();
     test_slots();
+    test_double_fits();
     test_batch_one_message();
     test_batch_continuations();
     test_batch_refusals();

@@ -65,6 +65,10 @@ typedef struct {
     bool popup, motion;
     bool fixed;                  // WM_WINDOW_FIXED: no resizing, no maximize
     bool modal;                  // WM_WINDOW_MODAL: a modal dialog (task 9.2.12a)
+    bool double_wanted;          // WM_WINDOW_DOUBLE: the client asked for the card's back buffer
+    bool double_pending;         // waiting for the card's memory figures (FC_EV_INFO)
+    bool double_on;              // the card has given it the back buffer
+    bool frames;                 // WM_WINDOW_FRAMES: "frame shown" events go to its program
     uint16_t owner_id;           // the window this dialog blocks; 0: none
     uint32_t born;               // creation order: an owner's newest dialog is its top
     uint8_t desk;                // its virtual desktop 0..WM_DESKS-1 (task 9.14a)
@@ -261,6 +265,13 @@ void win_set_motion(win_t *w, bool on);
 int win_count(const client_t *owner);
 // Card events about windows.
 void win_configured(uint16_t id, wm_rect outer);
+
+// The card's info arrived: windows waiting for a back buffer (WM_WINDOW_DOUBLE)
+// get it when the figures allow, else their program an ENOMEM error (task 9.17f1).
+void wins_card_info(const FcInfo *info);
+
+// A "frame shown" event: to the window's program when it asked (WM_WINDOW_FRAMES).
+void win_frame_shown(const FcEvent *ev);
 void win_resize_requested(uint16_t id, wm_rect outer);
 void win_frame_button(const FcEvent *ev);
 // A double click (its second press) on a window's frame part, at (x, y) in

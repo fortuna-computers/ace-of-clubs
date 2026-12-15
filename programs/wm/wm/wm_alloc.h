@@ -25,6 +25,11 @@ typedef struct {
     int count;
 } wm_slots;
 
+// Whether the card has room for a double-buffered w x h client area (0x9B):
+// two blocks of ((w + 1) / 2) x h bytes, each within the largest free block,
+// both within the available memory (card protocol.md, "Memory").
+bool wm_double_fits(uint32_t avail, uint32_t largest, unsigned w, unsigned h);
+
 // A free slot for owner: its number, or -ENOSPC.
 int wm_slot_alloc(wm_slots *s, uint8_t owner);
 

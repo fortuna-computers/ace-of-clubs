@@ -61,6 +61,10 @@ Exactly one owner at a time, by mode:
   the program opens the card's events itself; when the program gives it back
   (or exits), the window manager reopens the events, switches back to GUI mode
   and recreates the windows.
+- A window made with `double_buffer` has the card's back buffer. A batch that
+  ends with the swap command makes the card's command stream wait for the next
+  VSync, so the window manager's write to the card can block for up to about
+  16 ms at that point (the other windows' drawing waits too).
 - When the last gpu descriptor closes (also at exit, a crash or a kill), the card
   goes back to terminal mode.
 

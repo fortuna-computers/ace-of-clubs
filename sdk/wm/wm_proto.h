@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 9
+#define WM_PROTO_VERSION 10
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -42,6 +42,8 @@
 #define WM_WINDOW_POPUP 0x02           // a popup: no frame, above normal windows
 #define WM_WINDOW_FIXED 0x04           // no resizing, no maximize (dialogs)
 #define WM_WINDOW_MODAL 0x08           // a modal dialog: blocks its owner (task 9.2.12)
+#define WM_WINDOW_DOUBLE 0x10          // the card's back buffer (0x9B); ENOMEM error if it doesn't fit (task 9.17f1)
+#define WM_WINDOW_FRAMES 0x20          // "frame shown" events (0x9D), as WM_EV_FRAME
 
 // LIST_WINDOW flags.
 #define WM_LIST_POPUP 0x01

@@ -160,8 +160,17 @@ static bool to_event(const wm_msg *m, wm_event *ev)
             done = fc_parser_feed(&p, m->card.bytes[i], &ev->card);
         if (!done)
             return false;
-        ev->type = WM_EV_CARD;
         ev->window = ev->card.window;
+        if (ev->card.type == FC_EV_FRAME_SHOWN) {   // not a card event for the program
+            uint16_t vsync = ev->card.frame_shown.vsync, window = ev->card.window;
+            memset(ev, 0, sizeof *ev);
+            ev->type = WM_EV_FRAME;
+            ev->window = window;
+            ev->frame.window = window;
+            ev->frame.vsync = vsync;
+            return true;
+        }
+        ev->type = WM_EV_CARD;
         return true;
     }
     case WM_GEOMETRY:
@@ -507,7 +516,9 @@ int wm_window_create(const wm_window_spec *spec)
                              .flags = (uint8_t)((spec->motion ? WM_WINDOW_MOTION : 0)
                                                 | (spec->popup ? WM_WINDOW_POPUP : 0)
                                                 | (spec->fixed ? WM_WINDOW_FIXED : 0)
-                                                | (spec->modal ? WM_WINDOW_MODAL : 0)),
+                                                | (spec->modal ? WM_WINDOW_MODAL : 0)
+                                                | (spec->double_buffer ? WM_WINDOW_DOUBLE : 0)
+                                                | (spec->frames ? WM_WINDOW_FRAMES : 0)),
                              .owner = (uint16_t)spec->owner } };
     strcpy(m.create.title, title);
     return request(&m);

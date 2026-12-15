@@ -552,6 +552,67 @@ static int16_t below_bar(int y)
     return (int16_t)(y < wm_bar_h() ? wm_bar_h() : y);
 }
 
+// ---- Double buffering and frame events (task 9.17f1) -------------------------
+
+// The back buffer needs the card's memory figures: ask (the answer, FC_EV_INFO,
+// comes in order after the card's other events; wins_card_info decides).
+static void ask_double(win_t *w, wm_cmd *c)
+{
+    w->double_pending = true;
+    w->double_on = false;
+    WM_CMD(*c, fc_info);
+}
+
+void wins_card_info(const FcInfo *info)
+{
+    uint32_t avail = info->available_memory;
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {
+        win_t *w = &wm_windows[i];
+        if (!w->used || !w->double_pending)
+            continue;
+        w->double_pending = false;
+        wm_rect cl = win_client(w);
+        unsigned cw = cl.w != 0 ? cl.w : (unsigned)(w->outer.w > w->insets.left + w->insets.right
+                                                    ? w->outer.w - w->insets.left - w->insets.right : 0);
+        unsigned ch = cl.h != 0 ? cl.h : (unsigned)(w->outer.h > w->insets.top + w->insets.bottom
+                                                    ? w->outer.h - w->insets.top - w->insets.bottom : 0);
+        if (!wm_double_fits(avail, info->largest_free_block, cw, ch)) {
+            wm_log("window %u: no room for a back buffer (%ux%u, card has %u, largest %u)",
+                   w->id, cw, ch, (unsigned)avail, (unsigned)info->largest_free_block);
+            wm_msg m = { .type = WM_ERROR, .id = w->id,
+                         .error = { .err = ENOMEM, .msg_type = WM_WINDOW_CREATE } };
+            cli_send(w->owner, &m);
+            continue;
+        }
+        avail -= 2u * (uint32_t)(((cw + 1) / 2) * ch);   // the next window sees what is left
+        wm_cmd c = { 0 };
+        WM_CMD(c, fc_double_buffer, w->id, true);
+        wm_cmd_flush(&c);
+        w->double_on = true;
+        wm_log("window %u: back buffer on (%ux%u)", w->id, cw, ch);
+    }
+}
+
+void win_frame_shown(const FcEvent *ev)
+{
+    win_t *w = win_find(ev->window);
+    if (w != NULL && w->frames)
+        cli_card_event(w->owner, ev);
+}
+
+// A double-buffered window's client area stays at an even screen x (the
+// buffer is nibble-packed: a half-byte offset would make the card shift
+// every row). Moves the outer rectangle 1 pixel left (right at the screen's
+// left edge) when the client part's x is odd.
+static wm_rect even_x(const win_t *w, wm_rect outer)
+{
+    if (!w->double_wanted || ((outer.x + w->insets.left) & 1) == 0)
+        return outer;
+    outer.x = (int16_t)(outer.x > 0 ? outer.x - 1 : outer.x + 1);
+    wm_log("window %u: moved 1 pixel to keep its client x even", w->id);
+    return outer;
+}
+
 int win_create(client_t *owner, const wm_msg *m)
 {
     wm_rect r = m->create.r;
@@ -560,8 +621,11 @@ int win_create(client_t *owner, const wm_msg *m)
     bool place = r.x == WM_PLACE_AUTO && r.y == WM_PLACE_AUTO;
     if ((r.w == 0) != (r.h == 0)
         || (m->create.flags
-            & ~(WM_WINDOW_MOTION | WM_WINDOW_POPUP | WM_WINDOW_FIXED | WM_WINDOW_MODAL)))
+            & ~(WM_WINDOW_MOTION | WM_WINDOW_POPUP | WM_WINDOW_FIXED | WM_WINDOW_MODAL
+                | WM_WINDOW_DOUBLE | WM_WINDOW_FRAMES)))
         return -EINVAL;
+    if (popup && (m->create.flags & WM_WINDOW_DOUBLE))
+        return -EINVAL;   // no frame, no client area to buffer
     win_t *dlg_owner;
     int err = check_owner(owner, m, &dlg_owner);
     if (err < 0)
@@ -599,13 +663,17 @@ int win_create(client_t *owner, const wm_msg *m)
     *w = (win_t){ .used = true, .id = id, .owner = owner, .insets = in, .popup = popup,
                   .motion = (m->create.flags & WM_WINDOW_MOTION) != 0,
                   .fixed = (m->create.flags & WM_WINDOW_FIXED) != 0, .modal = modal,
+                  .double_wanted = (m->create.flags & WM_WINDOW_DOUBLE) != 0,
+                  .frames = (m->create.flags & WM_WINDOW_FRAMES) != 0,
                   .owner_id = dlg_owner != NULL ? dlg_owner->id : 0, .born = ++births,
                   .desk = dlg_owner != NULL ? dlg_owner->desk : desk_cur,
                   .pending = -1, .background = m->create.background, .stamp = ++stamps };
     strcpy(w->title, m->create.title);
     // Until the card says where (FC_EV_CONFIGURED), the geometry is unknown: w 0.
-    if (!place && r.w != 0)
-        w->outer = (wm_rect){ left, top, (uint16_t)ow, (uint16_t)oh };
+    if (!place && r.w != 0) {
+        w->outer = even_x(w, (wm_rect){ left, top, (uint16_t)ow, (uint16_t)oh });
+        left = w->outer.x;
+    }
 
     // A dialog of a window on another desktop is created off screen.
     FcWindow fw = { .id = id,
@@ -625,6 +693,10 @@ int win_create(client_t *owner, const wm_msg *m)
         WM_CMD(c, fc_set_focus, id);
         wm_mru_front(&mru, win_root(w)->id);
     }
+    if (w->frames)
+        WM_CMD(c, fc_frame_events, id, true);
+    if (w->double_wanted)
+        ask_double(w, &c);
     wm_cmd_flush(&c);
     if (popup) {
         bar_raise();
@@ -693,6 +765,8 @@ void win_configure(win_t *w, wm_rect client)
     wm_rect outer = { (int16_t)(client.x - in->left), below_bar(client.y - in->top),
                       (uint16_t)(client.w + in->left + in->right),
                       (uint16_t)(client.h + in->top + in->bottom) };
+    if (w->state == WM_STATE_NORMAL)
+        outer = even_x(w, outer);
     wm_cmd c = { 0 };
     // Maximized: restored first (provisional). Minimized: the rectangle a
     // restore gives back, the window staying off screen.
@@ -737,6 +811,15 @@ void win_configured(uint16_t id, wm_rect outer)
         WM_CMD(c, fc_configure_window, id, outer.x, outer.y, outer.w, outer.h);
         wm_cmd_flush(&c);
     }
+    if (!off_screen(w) && w->state == WM_STATE_NORMAL) {   // placed or dragged to an odd client x
+        wm_rect even = even_x(w, outer);
+        if (even.x != outer.x) {
+            outer = even;
+            wm_cmd c = { 0 };
+            WM_CMD(c, fc_configure_window, id, outer.x, outer.y, outer.w, outer.h);
+            wm_cmd_flush(&c);
+        }
+    }
     set_outer(w, outer);
     if (win_hidden(w) && outer.x < wm_screen_now.width) {   // placed on screen: off it again
         wm_cmd c = { 0 };
@@ -761,6 +844,7 @@ void win_resize_requested(uint16_t id, wm_rect outer)
         outer.h = (uint16_t)(outer.h - cut > least ? outer.h - cut : least);
         outer.y = below_bar(outer.y);
     }
+    outer = even_x(w, outer);
     wm_cmd c = { 0 };
     WM_CMD(c, fc_configure_window, id, outer.x, outer.y, outer.w, outer.h);
     wm_cmd_flush(&c);
@@ -1062,6 +1146,11 @@ void wins_recreate(void)
         WM_CMD(c, fc_create_window, &fw);
         if (!w->popup && frame_kind(w) != WM_FRAME_NORMAL)   // fixed, maximized
             WM_CMD(c, fc_window_zone_set, w->id, (uint8_t)frame_kind(w));
+        if (w->frames)
+            WM_CMD(c, fc_frame_events, w->id, true);
+        if (w->double_wanted) {
+            ask_double(w, &c);
+        }
         wm_cmd_flush(&c);
     }
     if (visible(NULL, wm_focus)) {

@@ -73,6 +73,8 @@ typedef struct {
     const char *title;   // up to WM_TITLE_MAX (63) bytes of UTF-8; NULL: none
     bool modal;          // a modal dialog: blocks its owner until it goes
     int owner;           // the dialog's owner window of this program; 0: none
+    bool double_buffer;  // the card's back buffer for the client part (see below)
+    bool frames;         // WM_EV_FRAME after each swap
 } wm_window_spec;
 
 int wm_window_create(const wm_window_spec *spec);
@@ -118,10 +120,40 @@ window: the window manager centers the dialog over the owner and keeps the
 owner's focus and clicks for the dialog. Most programs use the widget
 library's dialogs instead ([`ui_dialog_new`](ui.md)).
 
+**Double-buffered windows (games).** With `double_buffer` the card gives the
+window's client part a back buffer (`fc_double_buffer`, which costs
+2 x ((w + 1) / 2) x h bytes of the card's image and font memory). Drawing in
+`wm_draw` goes to the back buffer, and a batch that ends with
+`fc_swap_window(id)` shows it at the next VSync, with no tearing. The card
+repaints the window from the last swapped frame when it moves or is uncovered,
+so such a window gets no Exposes for that (only one for the whole client part
+at the start, and after a resize). The swap is not a request: the program puts
+`fc_swap_window` in its own batch. The card's stream waits for that VSync, so
+the window manager's write can block up to about 16 ms: it is meant for
+programs that draw once per frame.
+
+- If the card has no room for the buffers when the window is made (the window
+  manager asks the card's free memory), the program gets `WM_EV_ERROR` with
+  `ENOMEM` and `msg_type` `WM_WINDOW_CREATE`, and the window stays
+  single-buffered. It still draws, and a swap then only waits for the VSync.
+  The buffer is made again after a card recovery (kshell).
+- The window manager keeps the client part at an **even screen x** (the buffer
+  packs two pixels to a byte): when a placement, a move or a configure would
+  leave it odd, the window is put 1 pixel left (right at the screen's left
+  edge). `WM_EV_GEOMETRY` has the real place.
+- A minimized window's drawing is dropped, swaps included: no frames.
+- `fc_scroll` works in a window's batch like any other command.
+
+With `frames`, each swap of the window sends `WM_EV_FRAME` (`ev.frame.window`,
+`ev.frame.vsync`: the card's VSync count, low 16 bits) once the frame is on
+screen: consecutive frames 1 apart missed no VSync; 2 means it came a VSync
+late. Frame events work with single-buffered windows too.
+
 ### Return value
 
 `wm_window_create` returns the window's id, or -1 with `EINVAL` (a bad spec; an
-owner without `modal`, a popup or an unknown owner; `modal` with `popup`),
+owner without `modal`, a popup or an unknown owner; `modal` with `popup`;
+`double_buffer` with `popup`),
 `ENOSPC` (the card's window table is full) or `EPERM` (another program's
 owner). The others return 0, or -1 and `errno`. A refusal of a request with no
 reply, such as `wm_window_state`, comes as `WM_EV_ERROR` (`EINVAL`: a popup, an
@@ -203,6 +235,7 @@ look only). The types:
 | `WM_EV_STATE` | the window was minimized, maximized or restored |
 | `WM_EV_THEME_CHANGED` | the theme was reloaded: call `wm_theme_get` again |
 | `WM_EV_MENU_POPUP_DONE` | a popup menu closed |
+| `WM_EV_FRAME` | a swap of a window made with `frames` is on screen: `ev.frame.window`, `ev.frame.vsync` |
 
 ### Return value
 

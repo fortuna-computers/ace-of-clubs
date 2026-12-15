@@ -622,14 +622,16 @@ static void handle_event(const FcEvent *ev)
     case FC_EV_SCREENSHOT:
         cli_shot_chunk(&ev->screenshot);
         break;
-    case FC_EV_FRAME_SHOWN:   // the WM turns no frame events on (yet: 9.17f)
-        wm_log("unexpected frame-shown event for window %u", ev->window);
+    case FC_EV_FRAME_SHOWN:
+        win_frame_shown(ev);
         break;
     case FC_EV_INFO:
         card_info = ev->info;
         infos++;
         if (ev->info.mode != FC_MODE_GUI && gpu >= 0 && wm_screen_now.max_windows != 0)
             recover("the card left GUI mode (kshell?)");
+        else
+            wins_card_info(&ev->info);
         break;
     case FC_EV_ERROR:
         card_errors++;

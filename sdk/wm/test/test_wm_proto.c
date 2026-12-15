@@ -151,6 +151,18 @@ static void test_card_events(void)
     ev.key.ch = 0;
     check_card(&ev);
 
+    // A "frame shown" event (task 9.17f1): the VSync count survives.
+    ev = (FcEvent){ .type = FC_EV_FRAME_SHOWN, .window = 12, .frame_shown = { .vsync = 0xFFFE } };
+    check_card(&ev);
+    uint8_t shown[FC_EVENT_MAX_SIZE];
+    FcParser sp;
+    fc_parser_init(&sp);
+    FcEvent sgot = { 0 };
+    int sn = wm_card_encode(&ev, shown);
+    for (int i = 0; i < sn; i++)
+        fc_parser_feed(&sp, shown[i], &sgot);
+    assert(sn == 6 && sgot.frame_shown.vsync == 0xFFFE);
+
     ev = (FcEvent){ .type = FC_EV_MOUSE_MOTION, .window = 5, .part = FC_PART_CLIENT,
                     .mouse_motion = { -3, 400, -20, 7, 1 } };
     uint8_t raw[FC_EVENT_MAX_SIZE];
@@ -261,6 +273,10 @@ static void test_states(void)
     m = (wm_msg){ .type = WM_WINDOW_CREATE, .create = { .flags = WM_WINDOW_FIXED } };
     round_trip(&m, &o);
     assert(o.create.flags == WM_WINDOW_FIXED);
+    m = (wm_msg){ .type = WM_WINDOW_CREATE,
+                  .create = { .flags = WM_WINDOW_DOUBLE | WM_WINDOW_FRAMES } };
+    round_trip(&m, &o);
+    assert(o.create.flags == (WM_WINDOW_DOUBLE | WM_WINDOW_FRAMES));
     m = (wm_msg){ .type = WM_LIST_WINDOW, .id = 2,
                   .list_window = { .flags = WM_LIST_MINIMIZED | WM_LIST_MAXIMIZED | WM_LIST_FIXED } };
     round_trip(&m, &o);

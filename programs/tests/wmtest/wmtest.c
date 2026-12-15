@@ -1192,6 +1192,112 @@ static void test_fullscreen(void)
     CHECK(wm_window_destroy(other) == 0 && wm_window_destroy(win) == 0 && wm_sync() == 0);
 }
 
+// ---- Double-buffered windows and frame events (task 9.17f1) --------------------
+
+static int game_window(const char *title, int x, int y, bool frames)
+{
+    wm_window_spec s = { .x = x, .y = y, .w = 320, .h = 240, .title = title,
+                         .double_buffer = true, .frames = frames };
+    return wm_window_create(&s);
+}
+
+// One frame: clear + swap, in one batch.
+static size_t frame_batch(uint8_t *b, size_t max, int win, int i)
+{
+    size_t n = 0;
+    n += (size_t)fc_clear(b + n, max - n, (uint8_t)(i % 16));
+    n += (size_t)fc_swap_window(b + n, max - n, (uint16_t)win);
+    return n;
+}
+
+static bool error_soon(int ms, wm_event *ev)
+{
+    return event_for(WM_EV_ERROR, 0, ms, ev);
+}
+
+static void test_double(void)
+{
+    wm_event ev;
+    uint8_t b[64];
+    int win = game_window("double", WM_PLACE_AUTO, WM_PLACE_AUTO, true);
+    CHECK(win > 0 && event_for(WM_EV_GEOMETRY, win, 2000, &ev));
+    CHECK(card_expose_for(win, 2000));
+    CHECK(wm_sync() == 0 && !error_soon(300, &ev));
+    CHECK(file_has(LOG, "back buffer on (320x240)"));
+
+    // 30 frames: an event each, in order, at 60 or 30 fps.
+    for (int i = 0; i < 30; i++)
+        CHECK(wm_draw(win, b, frame_batch(b, sizeof b, win, i)) == 0);
+    int frames = 0, first = 0, last = 0, ordered = 0;
+    long start = now_ms();
+    while (frames < 30 && event_for(WM_EV_FRAME, win, 1000, &ev)) {
+        if (frames == 0)
+            first = ev.frame.vsync;
+        else
+            ordered += (int16_t)(ev.frame.vsync - last) > 0;
+        last = ev.frame.vsync;
+        frames++;
+    }
+    CHECK(frames == 30 && ordered == 29);
+    int span = (uint16_t)(last - first);
+    CHECK(frames == 30 && span <= 29 * 2);
+    printf("wmtest: double: 30 frames in %ld ms, %d VSyncs\n", now_ms() - start, span);
+
+    // The client part's x is even, also after a move to an odd x.
+    CHECK(wm_window_configure(win, 101, 100, 320, 240) == 0);
+    bool even = false;
+    while (event_for(WM_EV_GEOMETRY, win, 500, &ev)) {
+        if (ev.geometry.x % 2 == 0 && ev.geometry.y == 100)
+            even = true;
+    }
+    CHECK(even);
+    CHECK(wm_sync() == 0 && list());
+    wm_window_info *info = NULL;
+    for (int i = 0; i < nwindows && i < 64; i++)
+        info = windows[i].id == win ? &windows[i] : info;
+    CHECK(info != NULL && info->r.x % 2 == 0);
+
+    // Scrolling into the window raises no error.
+    size_t n = (size_t)fc_scroll(b, sizeof b, 0, -8, 0);
+    CHECK(wm_draw(win, b, n) == 0 && wm_sync() == 0 && !error_soon(200, &ev));
+
+    // Minimized: the drawing is dropped, swap included: no event, no error.
+    CHECK(wm_window_state((uint16_t)win, WM_STATE_MINIMIZED) == 0);
+    CHECK(state_event(win, WM_STATE_MINIMIZED, 1000));
+    CHECK(wm_draw(win, b, frame_batch(b, sizeof b, win, 1)) == 0 && wm_sync() == 0);
+    CHECK(!event_for(WM_EV_FRAME, win, 400, &ev) && !error_soon(100, &ev));
+    CHECK(wm_window_destroy(win) == 0 && wm_sync() == 0);
+
+    // Without WM_WINDOW_FRAMES: swaps, but no events.
+    win = game_window("quiet", WM_PLACE_AUTO, WM_PLACE_AUTO, false);
+    CHECK(win > 0 && card_expose_for(win, 2000));
+    CHECK(wm_draw(win, b, frame_batch(b, sizeof b, win, 2)) == 0 && wm_sync() == 0);
+    CHECK(!event_for(WM_EV_FRAME, win, 400, &ev));
+    CHECK(wm_window_destroy(win) == 0 && wm_sync() == 0);
+
+    // Memory: windows are made until one is refused (ENOMEM); it still draws.
+    int wins[10], count = 0, refused = 0;
+    for (; count < 10 && refused == 0; count++) {
+        wins[count] = game_window("memory", WM_PLACE_AUTO, WM_PLACE_AUTO, true);
+        CHECK(wins[count] > 0);
+        CHECK(wm_sync() == 0);
+        if (error_soon(300, &ev) && ev.error.err == ENOMEM && ev.error.id == wins[count]
+            && ev.error.msg_type == WM_WINDOW_CREATE)
+            refused = wins[count];
+    }
+    CHECK(refused != 0);
+    if (refused != 0) {
+        CHECK(wm_draw(refused, b, frame_batch(b, sizeof b, refused, 3)) == 0 && wm_sync() == 0);
+        CHECK(!error_soon(300, &ev));
+    }
+    for (int i = 0; i < count; i++)
+        CHECK(wm_window_destroy(wins[i]) == 0);
+    CHECK(wm_sync() == 0);
+    win = game_window("again", WM_PLACE_AUTO, WM_PLACE_AUTO, true);   // the memory is back
+    CHECK(win > 0 && wm_sync() == 0 && !error_soon(300, &ev));
+    CHECK(wm_window_destroy(win) == 0 && wm_sync() == 0);
+}
+
 static void test_wm_killed(void)
 {
     CHECK(!file_has(LOG, "out of sync"));   // no card errors all along
@@ -1254,6 +1360,7 @@ int main(int argc, char **argv)
     test_window_budget();
     test_hang();
     test_fullscreen();
+    test_double();
     test_wm_killed();
     if (failed > 0 && wm_pid > 0)
         kill(wm_pid, SIGTERM);

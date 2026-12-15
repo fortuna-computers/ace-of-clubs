@@ -52,3 +52,9 @@ int wm_slot_count(const wm_slots *s, uint8_t owner)
         n += s->owner[i] == owner;
     return n;
 }
+
+bool wm_double_fits(uint32_t avail, uint32_t largest, unsigned w, unsigned h)
+{
+    uint64_t half = (uint64_t)((w + 1) / 2) * h;
+    return half <= largest && 2 * half <= avail;
+}

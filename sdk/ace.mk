@@ -69,6 +69,8 @@ ACE_ZLIB := $(wildcard $(ACE_SDK)/zlib/src/*.c)
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its
 # prerequisites.
 ACE_WAV := $(ACE_SDK)/wav/wav.c
+# The MP3 reader (<mp3.h>, 11.11b): the same, with minimp3; the decoder needs ~18 KB of stack.
+ACE_MP3 := $(ACE_SDK)/mp3/mp3.c
 # The terminal widget (<ui_term.h>: ui_term_new(), ui_term_write()...): libvterm
 # in a widget, with both libraries it needs.
 ACE_UI_TERM := $(wildcard $(ACE_SDK)/ui/term/*.c) $(ACE_VTERM) $(ACE_UI)
@@ -83,7 +85,7 @@ ACE_UI_MD := $(wildcard $(ACE_SDK)/ui/md/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
               $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/md/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
-              $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/wav/wav.h $(ACE_SDK)/mp3/minimp3.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
+              $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/wav/wav.h $(ACE_SDK)/mp3/minimp3.h $(ACE_SDK)/mp3/mp3.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 
 ace_stack_flags = $(if $(ACE_STACK_SIZE),-Wl$(,)-z$(,)stack-size=$(ACE_STACK_SIZE) -Wl$(,)-z$(,)noexecstack)

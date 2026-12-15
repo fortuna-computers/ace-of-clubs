@@ -16,6 +16,8 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 - `sdk/wav/wav.h`, `wav.c`: the WAV reader (11.10a; `ACE_WAV` in `sdk/ace.mk` and `ace-program.cmake`).
 - `sdk/wav/test/test_wav.c`: its host test (`test/host.mk`).
 
+- `sdk/mp3/mp3.h`, `mp3.c`: the MP3 reader over minimp3 (11.11b; `ACE_MP3` in `sdk/ace.mk` and `ace-program.cmake`); `sdk/mp3/test/test_mp3.c` (host) with fixtures `*.mp3` made by `make_fixtures.sh` (needs the PC's ffmpeg).
+
 - `programs/sh/play/`: `play.c` (the program), `play_core.[ch]` (time and info text, seek, key parser), `test/test_play.c` (host), `make_tone_wav.py` (made `programs/tests/tone.wav`) (11.10b); board test `test/board/audio.t`.
 
 - `programs/wm/player/`: `player.c` (the window: one custom widget, playback, keys), `player_core.[ch]` (7-segment bits, title scroll, folder playlist, seek arithmetic; `pl_playlist` also returns the count, with the index through a pointer), `test/test_player.c` (host) (11.10c1). It links `programs/sh/play/play_core.c` for `play_seek_target` (`program_sources_player` in `kernel/main/rom.cmake`). Start menu entry in `programs/etc/start.menu`; Files opens `.wav` (`FO_PLAYER`).

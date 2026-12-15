@@ -525,6 +525,10 @@ TESTS += test_wav
 test_wav_SRC   = ../sdk/wav/test/test_wav.c ../sdk/wav/wav.c
 test_wav_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/wav
 
+TESTS += test_mp3
+test_mp3_SRC   = ../sdk/mp3/test/test_mp3.c ../sdk/mp3/mp3.c
+test_mp3_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mp3 -DFIX_DIR=\"../sdk/mp3/test\"
+
 TESTS += test_zlib
 test_zlib_SRC   = ../sdk/zlib/test/test_zlib.c
 test_zlib_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include

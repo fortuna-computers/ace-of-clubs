@@ -417,6 +417,7 @@ Runs with Wi-Fi off (settings file restored at once, so only until the next boot
   after `exit` (sh reports it); `kill` of a pid that isn't running.
 - `audio`: `audio tone 440 200` grows the frame count by at least 8820; `audio speaker off`/`on` show in `audio` (11.2b; the sound itself is a check by hand).
 - `audio mixtest` (`test_audio_mixer`, 11.2c): the mixer is idle, the block count grows by 165-190 after the tone, `audio volume 30` shows and is restored. Host `test_mix`: sum, volume ramp, limiter and its release, clamp, idle detection, `mix_parse_volume`.
+- MP3 reader (11.11b, `sdk/mp3/`): host `test_mp3` only (Info/Xing/no-header lengths, MPEG-1 and 2, ID3v2/v1 skipped, odd read sizes, memory source, seek by TOC and proportional, errors, truncated file); no board test, the board decode is `mp3smoke`.
 - WAV reader (11.10a, `sdk/wav/`): host `test_wav` only (PCM 8/16/24/32, float, extensible, >2 channels, chunk skipping, odd data sizes, errors, seek, a temp-file read across refills, a truncated file); no board test.
 - `audio synthtest` (`test_audio_synth`, 11.3b1): `audio` shows `synth 0 of 16`, 1-2 channels busy within 1 s of the scale starting, 0 after 3 s. Host `test_synth`: handles, allocation and stealing order, owners, error codes, sustain 0, envelope times, `release_owner`, sine pitch, noise, generation wrap, the steal fade.
 - The freeze: a background `count` prints nothing while kshell is up and

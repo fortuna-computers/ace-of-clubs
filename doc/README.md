@@ -46,6 +46,7 @@ page:
   - [Getting started with the SDK](developer/getting-started-sdk.md)
   - [zlib](developer/zlib.md)
   - [WAV reader](developer/wav.md)
+  - [MP3 reader](developer/mp3.md)
   - [service.h: the service manager](developer/service.md)
   - [POSIX and standard C headers](developer/posix/README.md)
     - [stdio.h](developer/posix/stdio.md), [stdlib.h](developer/posix/stdlib.md), [string.h](developer/posix/string.md), [ctype.h](developer/posix/ctype.md), [math.h](developer/posix/math.md), [unistd.h](developer/posix/unistd.md), [fcntl.h](developer/posix/fcntl.md), [sys/stat.h](developer/posix/sys-stat.md), [dirent.h](developer/posix/dirent.md), [time.h](developer/posix/time.md), [setjmp.h](developer/posix/setjmp.md), [signal.h](developer/posix/signal.md), [locale.h](developer/posix/locale.md), [wchar.h and wctype.h](developer/posix/wchar.md), [pwd.h and grp.h](developer/posix/pwd.md), [spawn.h and sys/wait.h](developer/posix/spawn.md), [poll.h and sys/select.h](developer/posix/poll.md), [termios.h and sys/ioctl.h](developer/posix/termios.md), [pty.h](developer/posix/pty.md), [pthread.h and sched.h](developer/posix/pthread.md), [threads.h](developer/posix/threads.md), [mqueue.h](developer/posix/mqueue.md), [dlfcn.h](developer/posix/dlfcn.md), [sys/socket.h](developer/posix/socket.md), [netdb.h and arpa/inet.h](developer/posix/netdb.md)

@@ -80,6 +80,8 @@ file(GLOB ACE_VTERM "${ACE_SDK}/vterm/src/*.c")
 file(GLOB ACE_ZLIB "${ACE_SDK}/zlib/src/*.c")
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its SOURCES.
 set(ACE_WAV "${ACE_SDK}/wav/wav.c")
+# The MP3 reader (<mp3.h>, 11.11b): the same, with minimp3; the decoder needs ~18 KB of stack.
+set(ACE_MP3 "${ACE_SDK}/mp3/mp3.c")
 # The terminal widget (<ui_term.h>: ui_term_new(), ui_term_write()...): libvterm
 # in a widget, with both libraries it needs.
 file(GLOB ACE_UI_TERM "${ACE_SDK}/ui/term/*.c")

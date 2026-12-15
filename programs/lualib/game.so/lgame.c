@@ -343,6 +343,8 @@ int luaopen_game(lua_State *L)
     lua_setfield(L, -2, "keyboard");
     lgame_open_mouse(L);
     lua_setfield(L, -2, "mouse");
+    lgame_open_audio(L);
+    lua_setfield(L, -2, "audio");
     add_table(L, "timer", timer_fns);
     add_table(L, "window", window_fns);
     add_table(L, "event", event_fns);

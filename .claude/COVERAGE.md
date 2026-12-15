@@ -388,7 +388,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Left out: the loop math, event translation, key state, command bytes and re-upload on LOST (host-tested in `sdk/game/test/test_game.c`, `make test`); smoothness and flicker (`gamedemo`, by hand).
 
 ### `gamelua.t`: Lua game binding (task 9.17g1; skipped without the card)
-- `/sys/tests/gamelua.lua` against the real WM and card: `require 'game'`, `conf` defaults, `load`, ~90 updates and draws in 1.5 s with shapes, text, an image and a quad, `setFullscreen(true)` then `(false)` (both `true`), the WM refused nothing. Left out: each function's behavior, callbacks, key names, argument errors and errors in callbacks (host-tested in `programs/lualib/game.so/test/*.lua`, `make test`). By hand: a LÖVE-style script (the tutorial's Catch translated) plays; flicker and fps in a window.
+- `/sys/tests/gamelua.lua` against the real WM and card: `require 'game'`, `conf` defaults, `load`, ~90 updates and draws in 1.5 s with shapes, text, an image and a quad, `setFullscreen(true)` then `(false)` (both `true`), the WM refused nothing; `game.audio` (9.17h5): a tune plays and stops, a bad tune and a missing sample raise, beep. Left out: each function's behavior, callbacks, key names, argument errors and errors in callbacks (host-tested in `programs/lualib/game.so/test/*.lua`, `make test`). By hand: a LÖVE-style script (the tutorial's Catch translated) plays; flicker and fps in a window.
 
 ### `test_terminal.py`: typing at the terminal (29)
 - **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,

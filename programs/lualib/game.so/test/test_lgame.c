@@ -13,6 +13,7 @@
 #include "lualib.h"
 
 #include <fortuna_client.h>
+#include "fake_audio.h"
 #include "fake_backend.h"
 
 int luaopen_game(lua_State *L);
@@ -30,6 +31,7 @@ static int f_reset(lua_State *L)
 {
     (void)L;
     fake_reset();
+    fa_reset();
     return 0;
 }
 
@@ -198,7 +200,31 @@ static int f_close_requested(lua_State *L)
     return 0;
 }
 
+// The audio backend's calls so far: a list of {kind, hz, level, wave, handle}.
+static int f_audio_calls(lua_State *L)
+{
+    static const char *const kinds[] = { "play", "set", "release", "beep" };
+    lua_newtable(L);
+    for (int i = 0; i < fa_count(); i++) {
+        const fa_call *c = fa_get(i);
+        lua_newtable(L);
+        lua_pushstring(L, kinds[c->kind]);
+        lua_setfield(L, -2, "kind");
+        lua_pushinteger(L, c->hz);
+        lua_setfield(L, -2, "hz");
+        lua_pushinteger(L, c->level);
+        lua_setfield(L, -2, "level");
+        lua_pushinteger(L, c->wave);
+        lua_setfield(L, -2, "wave");
+        lua_pushinteger(L, c->handle);
+        lua_setfield(L, -2, "handle");
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
 static const luaL_Reg fake_functions[] = {
+    { "audio_calls", f_audio_calls },
     { "reset", f_reset }, { "drawn", f_drawn }, { "batches", f_batches },
     { "opens", f_opens }, { "closes", f_closes }, { "slots", f_slots },
     { "fail_open", f_fail_open },

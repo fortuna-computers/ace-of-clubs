@@ -149,6 +149,35 @@ place); `game.mouse.isDown(button)` takes 1, 2 or 3.
 Ctrl+Enter does the same as `setFullscreen` unless `conf` turned it off; in
 full screen, Ctrl+Alt+Backspace leaves and ends the program.
 
+## game.audio
+
+Sound, over the C library's Sound calls ([`audio.md`](audio.md)). Sources are
+LÖVE-shaped. Sound needs a running game: call these from `game.load` or later.
+Calls that can fail for lack of audio return `nil, message`; the constructors
+raise, naming the file or the tune's error.
+
+| Function | Does |
+|---|---|
+| `game.audio.beep()` | The system beep. `true`. |
+| `game.audio.newSource(path, type)` | `type` is required: `"static"` loads a WAV or MP3 whole (a Source you can `:play` many times, overlapping); `"stream"` plays the file (WAV, MP3 or MOD) as the music, opened at `:play`. |
+| `game.audio.newSfx{...}` | A synth effect (static). Fields: `wave` (`"square"` default, `"sine"`, `"triangle"`, `"noise"`), `freq` (Hz, 440), `to` (Hz: slide to it over `length`), `length` (seconds, 0.1; 0 = held until `:stop()`), `volume` (0-1, 1), and the envelope `attack`, `decay`, `release` (seconds) and `sustain` (0-1): give any and the others default to 5 ms, 0, 50 ms and 1. |
+| `game.audio.newTune(mml)` | An MML tune ([`audio.md`](audio.md)) as a stream Source; a bad tune raises here with the `mml:` message. |
+| `game.audio.setMusicVolume(v)` | Music volume, 0-1. |
+| `game.audio.pause(on)` | Pauses the music and the voices (for the game's own pause). |
+
+Source methods:
+
+| Method | Does |
+|---|---|
+| `:play()` | `true`, or `nil, message`. Static: a new note or voice at each call. Stream: starts the music, replacing the current one. |
+| `:stop()` | Sfx: releases its last note. Stream: stops the music if this Source started it. A sample: nothing. |
+| `:setVolume(v)`, `:getVolume()` | 0-1. Static: used by the next `:play`. Stream: applies to the music now. |
+| `:setLooping(b)`, `:isLooping()` | Streams only; on a static Source `setLooping` raises "looping needs a stream source". Takes effect at the next `:play`. |
+| `:isPlaying()` | Stream: this Source's music is playing. Sfx: its last note has not ended (by the clock). Sample: always `false`. |
+
+A Source is freed when collected (a sample's memory, a stream's music). The
+sounds are gone at the end of `game.run`.
+
 ## Example
 
 Catch (the [tutorial](tutorial.md)'s game) for `game`: move the paddle with
@@ -214,4 +243,5 @@ end
 - No `push`/`pop`, transforms, shaders, canvases or fonts objects: `print`
   takes one of the card's five fonts.
 - Images are FVB files, not PNG; there is no image data.
-- Sound arrives with `game.audio` (not built yet).
+- Sound is `game.audio` below: `newSfx` and `newTune` are ours (synth effects
+  and MML tunes), there is no positional audio and no `love.sound`.

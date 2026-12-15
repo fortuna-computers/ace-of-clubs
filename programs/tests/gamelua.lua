@@ -50,6 +50,20 @@ if up then
     img = game.graphics.newImage(path)
     quad = game.graphics.newQuad(0, 0, 8, 8)
     t_start = game.timer.getTime()
+    -- game.audio: a tune plays (the card may have no audio: then the calls fail with a message)
+    local A = game.audio
+    local okt, tune = pcall(A.newTune, "t120 o4 cdefgab")
+    check(okt, "newTune: " .. tostring(tune))
+    check(not pcall(A.newTune, "o9c"), "a bad tune raises")
+    check(not pcall(A.newSource, "/nonexistent.wav", "static"), "a missing sample raises")
+    if okt then
+      local p, perr = tune:play()
+      check(p == true and tune:isPlaying(), "a tune plays: " .. tostring(perr))
+      tune:stop()
+      check(not tune:isPlaying(), "a stopped tune is not playing")
+    end
+    local b, berr = A.beep()
+    check(b == true, "beep: " .. tostring(berr))
   end
   game.update = function(dt)
     updates = updates + 1

@@ -12,7 +12,7 @@ session needs.
 - Source: kernel (ESP-IDF project; `make` here) in `kernel/`, `/sys`'s programs in `programs/`, Claude's notes in `.claude/`, human docs in `doc/` (DECISIONS 2026-12-06, Repository layout).
 - Networking (milestone 8, except the "maybe" tasks): Wi-Fi, sockets, NTP, TLS, the network programs and the `ssh` client (8.12, password login only; `doc/user/apps/shell/ssh.md`). See `modules/kernel/networking.md`, `clock.md`.
 - HTTP file server `httpd` (8.6b, done 2026-12-14): browse, upload, rename, delete, drag & drop from a browser, and `kernel/tools/ace-upload.sh` from the PC (`doc/user/apps/shell/httpd.md`). Its look in browsers is unchecked (COVERAGE "Checks by hand").
-- Audio players (11.10-11.12): `sdk/wav/`, `play`, GUI `player` with spectrum; MP3 and MOD follow the same path (`modules/apps/player.md`).
+- Audio players (11.10, done): `sdk/wav/`, `play`, GUI `player` with spectrum (`modules/apps/player.md`). MP3 (11.11) and MOD (11.12) are planned, not started.
 - Game library card features (9.17c, 2026-12-14): the vendored client is protocol 6; `/sys/tests/gamesmoke` measured 60 fps with no missed VSync for double-buffered full screen and windows (`modules/apps/game.md`, Open). Next: 9.17d WM full-screen handover.
 - Window manager (9.0, 9.1.1-9.1.3): menu bar, Start menu, window states, Alt+Tab. See `modules/apps/gui.md` (with its Code map).
 - Lua binding `ui.so` (9.2.14a, standard widgets; `doc/developer/lua/lua-ui.md`; 9.2.14b custom widgets and images next, `ui-lua-custom.md`).

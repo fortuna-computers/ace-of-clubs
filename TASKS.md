@@ -59,7 +59,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| &nbsp;&nbsp;&nbsp;11.3b Synthesizer: 16 channels, waveforms, ADSR, priority allocation, generation handles, `ace_synth_set` for slides. b1 kernel synth (core, mixer source, kshell `audio synthtest`, host tests), b2 `ace_synth_*` calls, exit cleanup, `synthtest`, `ace-audio.md`. Done 2026-12-14; needs 11.2c, 11.3a. Order: b1 → b2. | ✅ | b1: M, b2: M | Sonnet |
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
 | 11.11 MP3 playback (`modules/apps/player.md`, DECISIONS "MP3 playback (11.11)"): minimp3 (Andre's OK 2026-12-14), `<mp3.h>`, `<audiofile.h>`; same GUI as 11.10 with MP3 added. Order: a → b → c. | ✅ | | |
 | &nbsp;&nbsp;&nbsp;11.11a Smoke: vendor minimp3 `sdk/mp3/`, `mp3smoke` measures µs/frame and stack on the board, `tone.mp3`; stop and report. Plan [`mp3-smoke.md`](.claude/plans/mp3-smoke.md). | ✅ | S | Sonnet |

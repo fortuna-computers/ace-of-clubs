@@ -270,7 +270,8 @@ int ui_file_dialog_run(ui_window *owner, ui_file_mode mode, const char *title,
 
 A **file dialog** picks a file to open or save (about 400x310 pixels, not
 resizable). It shows the folder (cut on the left with `...` when long) and an
-**Up** button, a list (folders first, as `name/`, then files; each group sorted
+**Up** button, a list (a `../` row first, which goes up like **Up**, except at
+`/`; then folders, as `name/`, then files; each group sorted
 without regard to case; dotfiles included), a **File name:** field, a **Files of
 type:** drop-down (only when there is a filter) and **Open** or **Save** (the
 default) and **Cancel**. `/` lists the volumes (`sys`, `sd`...), not `mq`.

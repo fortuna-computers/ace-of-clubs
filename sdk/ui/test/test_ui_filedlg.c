@@ -192,17 +192,34 @@ static ui_widget *nth(ui_widget *dlg, int n)
 #define FIELD(d) nth(d, 5)
 #define DROPDOWN(d) nth(d, 7)
 
+// The row names, comma separated; the "../" row (the parent folder) is left
+// out: parent_row() tests it.
 static const char *rows(ui_widget *dlg)
 {
     static char buf[300];
     buf[0] = '\0';
     ui_widget *l = LIST(dlg);
     for (int i = 0; i < ui_list_count(l); i++) {
-        if (i > 0)
+        if (strcmp(ui_list_text(l, i), "../") == 0 && ui_list_data(l, i) == 2)
+            continue;
+        if (buf[0] != '\0')
             strcat(buf, ",");
         strcat(buf, ui_list_text(l, i));
     }
     return buf;
+}
+
+// The "../" row's index: 0 when there is one, else -1.
+static int parent_row(ui_widget *dlg)
+{
+    ui_widget *l = LIST(dlg);
+    return ui_list_count(l) > 0 && ui_list_data(l, 0) == 2 ? 0 : -1;
+}
+
+// Row i of the entries, after the "../" row when there is one.
+static void select_row(ui_widget *dlg, int i)
+{
+    ui_list_select(LIST(dlg), i + (parent_row(dlg) == 0 ? 1 : 0), true);
 }
 
 static struct {
@@ -268,9 +285,16 @@ static void test_browse(void)
     assert(strcmp(rows(d), "sub/,a.md") == 0);
     assert(strcmp(ui_widget_text(FIELD(d)), "") == 0);
 
-    ui_list_select(LIST(d), 0, true);   // sub/: Enter enters it
+    select_row(d, 0);   // sub/: Enter enters it
     key(d, HID_ENTER);
     assert(strcmp(rows(d), "") == 0);   // *.md hides in.txt
+    assert(parent_row(d) == 0);         // "../" does what Up does
+    ui_list_select(LIST(d), 0, true);
+    key(d, HID_ENTER);
+    assert(strcmp(rows(d), "sub/,a.md") == 0);
+    select_row(d, 0);   // sub/ again
+    key(d, HID_ENTER);
+    assert(strcmp(rows(d), "") == 0);
     key(d, HID_BACKSPACE);
     assert(strcmp(rows(d), "sub/,a.md") == 0);
 
@@ -281,7 +305,7 @@ static void test_browse(void)
 
     // Selecting a file copies its name; Up from a folder, then the Up button.
     ui_widget_focus(LIST(d));
-    ui_list_select(LIST(d), 0, true);
+    select_row(d, 0);
     key(d, HID_ENTER);
     assert(strcmp(rows(d), "in.txt") == 0);
     click(button(d, "Up"));
@@ -318,7 +342,7 @@ static void test_open(void)
     assert(strcmp(rows(d), "in.txt") == 0);
     click(button(d, "Open"));   // empty field, nothing picked: stays
     assert(got.n == 0);
-    ui_list_select(LIST(d), 0, true);
+    select_row(d, 0);
     ui_widget_focus(LIST(d));
     key(d, HID_ENTER);
     assert(got.n == 1 && strcmp(got.path, path_of("sub/in.txt")) == 0);
@@ -453,11 +477,11 @@ static void test_folder(void)
 
     // A selected row is picked by Select; Enter on it only enters.
     d = open_dialog(win, UI_FILE_FOLDER, root, NULL);
-    ui_list_select(LIST(d), 0, true);
+    select_row(d, 0);
     click(button(d, "Select"));
     assert(got.n == 1 && strcmp(got.path, path_of("sub")) == 0);
     d = open_dialog(win, UI_FILE_FOLDER, root, NULL);
-    ui_list_select(LIST(d), 0, true);
+    select_row(d, 0);
     ui_widget_focus(LIST(d));
     key(d, HID_ENTER);
     assert(got.n == 0 && strcmp(rows(d), "") == 0);

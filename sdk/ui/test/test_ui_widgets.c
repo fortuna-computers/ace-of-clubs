@@ -787,8 +787,12 @@ static void test_radio_arrows(void)
     ui_radio_set(a);
     ui_widget_focus(a);
     changes = 0;
-    // Down: next; Right too; it takes the focus and the selection.
+    assert(ui_dispatch() == 0);
+    // Down: next; Right too; it takes the focus and the selection. The old
+    // radio's focus ring goes with the parent's repaint (the window's face).
+    fake_clear();
     key(HID_DOWN, true);
+    assert(fake_count("rect 0,0 200x200") >= 1);
     assert(ui_radio_selected(g) == b && ui_widget_has_focus(b) && changes == 1 && last_changed == b);
     // Skip a disabled and a hidden one.
     ui_widget_enable(c, false);

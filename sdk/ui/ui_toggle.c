@@ -37,6 +37,11 @@ int ui__toggle_proc(ui_widget *w, int msg, void *arg, const ui_toggle_ops *ops)
     case UI_MSG_PAINT:
         paint(w, t, ops);
         return 1;
+    case UI_MSG_FOCUS_OUT:
+        // Transparent: the focus ring is dots on the parent's paint, and
+        // only the parent can take them off (16.32).
+        ui__invalidate_behind(w);
+        break;
     }
     int r = ui__press_msg(w, &t->press, msg, arg, ops->activate);
     return r >= 0 ? r : ui_default_proc(w, msg, arg);

@@ -95,6 +95,9 @@ static void show_dir(fd_state *st)
     ui_widget_set_text(st->label, s);
 }
 
+// The list rows' data: a file, a folder, and the "../" row (the parent folder).
+enum { ROW_FILE = 0, ROW_FOLDER = 1, ROW_PARENT = 2 };
+
 // Make dir the folder shown. -1 and errno (nothing changes) when it can't be read.
 static int load(fd_state *st, const char *dir)
 {
@@ -105,10 +108,14 @@ static int load(fd_state *st, const char *dir)
     if (dir != st->dir)   // reloading the folder shown: snprintf must not overlap
         snprintf(st->dir, sizeof st->dir, "%s", dir);
     ui_list_clear(st->list);
+    char parent[UI_FD_PATH_MAX + 1];
+    ui__fd_parent(dir, parent);
+    if (strcmp(parent, dir) != 0)
+        ui_list_add(st->list, "../", ROW_PARENT);   // the same as the Up button
     for (int i = 0; i < n; i++) {
         char text[300];
         snprintf(text, sizeof text, e[i].dir ? "%s/" : "%s", e[i].name);
-        ui_list_add(st->list, text, e[i].dir ? 1 : 0);   // a name that isn't UTF-8 is skipped
+        ui_list_add(st->list, text, e[i].dir ? ROW_FOLDER : ROW_FILE);   // a name that isn't UTF-8 is skipped
     }
     ui__fd_free(e, n);
     show_dir(st);
@@ -162,7 +169,9 @@ static void accept_folder(fd_state *st)
         }
     } else {
         int row = ui_list_selected(st->list);
-        if (row >= 0) {
+        if (row >= 0 && ui_list_data(st->list, row) == ROW_PARENT) {
+            ui__fd_parent(st->dir, path);
+        } else if (row >= 0) {
             char name[300];
             snprintf(name, sizeof name, "%s", ui_list_text(st->list, row));
             name[strlen(name) - 1] = '\0';   // the "/"
@@ -182,7 +191,9 @@ static void accept(fd_state *st)
     const char *text = ui_widget_text(st->field);
     if (text == NULL || text[0] == '\0') {
         int row = ui_list_selected(st->list);
-        if (row >= 0 && ui_list_data(st->list, row) == 1) {
+        if (row >= 0 && ui_list_data(st->list, row) == ROW_PARENT) {
+            go_up(st);
+        } else if (row >= 0 && ui_list_data(st->list, row) == ROW_FOLDER) {
             char name[300], path[UI_FD_PATH_MAX + 1];
             snprintf(name, sizeof name, "%s", ui_list_text(st->list, row));
             name[strlen(name) - 1] = '\0';   // the "/"

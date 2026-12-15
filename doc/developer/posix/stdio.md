@@ -18,6 +18,6 @@ and `stderr` are the process's own streams, on its terminal (or what `sh` redire
 - `tmpfile` makes a nameless read-write file in PSRAM, up to 1 MB (`EFBIG` after that). `tmpnam` is available.
 - `perror` writes to the process's own standard error.
 - After `close(fd)` a stream on that descriptor keeps working until `fclose`. After `dup2`, the streams on the target descriptor follow it.
-- `rename` replaces an existing file or empty directory, as POSIX says, but is not atomic on FAT.
+- `rename` replaces an existing file or empty directory, as POSIX says, but is not atomic on FAT. Moving a folder into itself fails with `EINVAL`; on FAT the names are compared ignoring case (`/sd/Photos` into `/sd/photos/x`).
 
 The compiler often turns `printf("text\n")` into `puts("text")`; both are available.

@@ -80,6 +80,18 @@ $ fetch -s -i -X PUT -d @/sd/tmp/bt-httpd/a.txt -H 'Authorization: Basic OnB3' h
 1
 $ cmp /sd/tmp/bt-httpd/a.txt /sd/tmp/bt-httpd/up.bin
 
+# --- PUT never overwrites a user's PATH.part (16.23)
+$ echo mine > /sd/tmp/bt-httpd/keep.part
+$ fetch -s -i -X PUT -d @/sd/tmp/bt-httpd/a.txt -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/keep | head -1
+HTTP/1.1 201 Created
+$ cat /sd/tmp/bt-httpd/keep.part /sd/tmp/bt-httpd/keep
+mine
+hello
+$ ls /sd/tmp/bt-httpd | grep -c 'keep\.1\.part'
+0
+? 1
+$ rm /sd/tmp/bt-httpd/keep.part
+
 # --- uploaded programs and #! scripts become executable (16.7c)
 $ fetch -s -i -X PUT -d @/sys/sh/echo -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/upecho | head -1
 HTTP/1.1 201 Created
@@ -127,6 +139,10 @@ HTTP/1.1 412 Precondition Failed
 412 Precondition Failed: /sd/tmp/bt-httpd/newdir/moved.bin: exists
 $ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' -H 'Destination: http://127.0.0.1:8080/sd/tmp/bt-httpd/newdir/inner' http://127.0.0.1:8080/sd/tmp/bt-httpd/newdir/ | head -1
 HTTP/1.1 409 Conflict
+$ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' -H 'Destination: /sd/tmp/bt-httpd/NEWDIR/inner' http://127.0.0.1:8080/sd/tmp/bt-httpd/newdir | grep '^409'
+409 Conflict: /sd/tmp/bt-httpd/NEWDIR/inner: a folder can't move into itself
+$ ls /sd/tmp/bt-httpd/newdir
+moved.bin
 $ fetch -s -i -X MOVE -H 'Authorization: Basic OnB3' -H 'Destination: http://127.0.0.1:8080/sd/tmp/bt-httpd/sp%20ace2.txt' http://127.0.0.1:8080/sd/tmp/bt-httpd/sp%20ace.txt | head -1
 HTTP/1.1 201 Created
 $ cat '/sd/tmp/bt-httpd/sp ace2.txt'
@@ -143,6 +159,9 @@ HTTP/1.1 204 No Content
 $ ls /sd/tmp/bt-httpd | grep -c del
 0
 ? 1
+$ mkdir -p /sd/tmp/bt-httpd/deep/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d
+$ fetch -s -i -X DELETE -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/deep | head -1
+HTTP/1.1 204 No Content
 $ fetch -s -i -X DELETE -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd/tmp/bt-httpd/del | head -1
 HTTP/1.1 404 Not Found
 $ fetch -s -i -X DELETE -H 'Authorization: Basic OnB3' http://127.0.0.1:8080/sd | grep '^403'
@@ -164,6 +183,11 @@ hello
 $ ls /sd/tmp/bt-httpd | grep -c part
 0
 ? 1
+
+# --- a request head not complete 10 s after connecting: closed (16.23)
+$ lua -e 'io.write("GET /sd HTTP/1.1\r\n") io.flush() require("posix").sleep(12)' | nc -w 15 127.0.0.1 8080
+$ grep -c 'request head not complete in 10 s, closed' /sd/tmp/bt-httpd/LOG
+1
 
 # --- the log, then stop
 $ grep -c 'httpd: 127\.0\.0\.1: GET /sd/tmp/bt-httpd/a\.txt 200' /sd/tmp/bt-httpd/LOG

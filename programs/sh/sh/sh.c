@@ -281,16 +281,9 @@ static const struct {
     const char *name;
     int (*run)(int argc, char **argv);
 } builtins[] = {
-    { "cd", cmd_cd },
-    { "pwd", cmd_pwd },
-    { "exit", cmd_exit },
-    { "shift", cmd_shift },
-    { "unset", cmd_unset },
-    { "set", cmd_set },
-    { "jobs", cmd_jobs },
-    { "kshell", cmd_kshell },
-    { "alias", cmd_alias },
-    { "unalias", cmd_unalias },
+#define BUILTIN(name) { #name, cmd_##name },
+    SH_BUILTINS(BUILTIN)
+#undef BUILTIN
 };
 
 static int (*find_builtin(const char *name))(int, char **)
@@ -317,14 +310,18 @@ static void job_text(const sh_pipeline_t *pl, char *out, size_t size)
     }
 }
 
-static void add_job(const sh_pipeline_t *pl, int pgid, const int *pids, int count, int last_pid)
+// status: why the last command did not start, when last_pid is 0; the job
+// then ends with it, not with "done".
+static void add_job(const sh_pipeline_t *pl, int pgid, const int *pids, int count, int last_pid,
+                    int status)
 {
     printf("[%d]\n", pgid);
     for (int i = 0; i < JOBS_MAX; i++) {
         job_t *job = &jobs[i];
         if (job->pgid != 0)
             continue;
-        *job = (job_t){ .pgid = pgid, .count = count, .running = count, .last_pid = last_pid };
+        *job = (job_t){ .pgid = pgid, .count = count, .running = count, .last_pid = last_pid,
+                        .status = last_pid == 0 ? status : 0 };
         memcpy(job->pids, pids, (size_t)count * sizeof pids[0]);
         job_text(pl, job->text, sizeof job->text);
         return;
@@ -583,19 +580,24 @@ static int start_pipeline(expanded_t *e, int count, int *pids, int *started, int
         }
         int out = i < count - 1 ? link[1] : 1;
         int file_in = -1, file_out = -1;
-        bool ok = true;
-        if (e[i].in != NULL)
-            ok = (file_in = open_redirect(e[i].in, O_RDONLY)) >= 0;
-        if (ok && e[i].out != NULL)
-            ok = (file_out = open_redirect(e[i].out, O_WRONLY | O_CREAT
-                                           | (e[i].append ? O_APPEND : O_TRUNC))) >= 0;
-        pid_t pid = -1;
-        if (!ok)
-            *status = 1;
-        else if (e[i].argc == 0) {
-            fprintf(stderr, "sh: empty command in a pipeline\n");
+        // An empty command is refused before its redirections open, so
+        // `$UNSET > file` doesn't truncate the file (`> file` alone is a
+        // parse error).
+        bool ok = e[i].argc > 0;
+        if (!ok) {
+            fprintf(stderr, "sh: empty command (its words expanded to nothing)\n");
             *status = EXIT_USAGE;
-        } else
+        } else {
+            if (e[i].in != NULL)
+                ok = (file_in = open_redirect(e[i].in, O_RDONLY)) >= 0;
+            if (ok && e[i].out != NULL)
+                ok = (file_out = open_redirect(e[i].out, O_WRONLY | O_CREAT
+                                               | (e[i].append ? O_APPEND : O_TRUNC))) >= 0;
+            if (!ok)
+                *status = 1;
+        }
+        pid_t pid = -1;
+        if (ok)
             pid = spawn_cmd(&e[i], file_in >= 0 ? file_in : in, file_out >= 0 ? file_out : out,
                             pgid, status);
         if (pid > 0) {
@@ -661,7 +663,7 @@ static void run_pipeline(const sh_pipeline_t *pl)
         fflush(stdout);
         int pgid = start_pipeline(e, pl->count, pids, &started, &last_pid, &status);
         if (started > 0 && pl->background) {
-            add_job(pl, pgid, pids, started, last_pid);
+            add_job(pl, pgid, pids, started, last_pid, status);
         } else if (started > 0) {
             // The pipeline holds the terminal while it runs: Ctrl-C stops it.
             if (interactive)

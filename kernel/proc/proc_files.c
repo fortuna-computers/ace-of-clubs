@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -437,12 +438,25 @@ static int replace_target(const char *from, const char *to)
     return rename(from, to) == 0 ? 0 : -errno;
 }
 
+// A folder moved into itself would leave its tree unreachable, and FatFs does
+// not check. Every volume rename works on is FAT, which ignores case, so the
+// compare does too ("/sd/Photos" into "/sd/photos/x" is caught).
+static bool into_itself(const char *from, const char *to)
+{
+    size_t len = strlen(from);
+    struct stat st;
+    return strncasecmp(to, from, len) == 0 && to[len] == '/'
+        && proc_stat_full(from, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
 int proc_rename(const char *from, const char *to)
 {
     char full_from[PATH_SIZE], full_to[PATH_SIZE];
     int err = proc_resolve(from, full_from);
     if (err == 0)
         err = proc_resolve(to, full_to);
+    if (err == 0 && into_itself(full_from, full_to))
+        err = -EINVAL;
     if (err != 0)
         return fail(err);
     if (rename(full_from, full_to) == 0)

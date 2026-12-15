@@ -1,4 +1,5 @@
 #include "sh_complete.h"
+#include "sh.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -10,7 +11,9 @@
 #define PATH_MAX_SH 256
 
 // The built-ins of sh.c, which are not files.
-static const char *const builtins[] = { "cd", "pwd", "exit", "unset", "set", "jobs", "kshell", "alias", "unalias", NULL };
+#define BUILTIN(name) #name,
+static const char *const builtins[] = { SH_BUILTINS(BUILTIN) NULL };
+#undef BUILTIN
 
 static int is_separator(char c)
 {

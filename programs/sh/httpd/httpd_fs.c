@@ -37,33 +37,44 @@ static int first_entry(const char *buf, char *name, size_t size)
     return found;
 }
 
-// buf holds the path (len bytes); it is extended in place for the entries below it and
-// restored before returning. Returns 0 or an errno, buf then naming what failed.
-static int remove_at(char *buf, size_t len)
+// buf holds the path (base bytes); it is extended in place for the entries below it.
+// A loop, not recursion: the program's stack is 8 KB and a tree can be deep. Each step
+// looks at the deepest path in buf: a folder with an entry left goes one level down,
+// anything else is removed and buf goes back up to its parent. Returns 0 (buf restored)
+// or an errno, buf then naming what failed.
+static int remove_walk(char *buf, size_t base)
 {
-    struct stat st;
-    if (stat(buf, &st) != 0)
-        return errno;
-    if (!S_ISDIR(st.st_mode))
-        return unlink(buf) == 0 ? 0 : errno;
+    size_t len = base;
     char name[256];
     for (;;) {
-        int r = first_entry(buf, name, sizeof name);
-        if (r < 0)
+        struct stat st;
+        if (stat(buf, &st) != 0)
             return errno;
-        if (r == 0)
-            break;
-        size_t nlen = strlen(name);
-        if (len + 1 + nlen + 1 > TREE_PATH_MAX)
-            return ENAMETOOLONG;
-        buf[len] = '/';
-        memcpy(buf + len + 1, name, nlen + 1);
-        int err = remove_at(buf, len + 1 + nlen);
-        if (err != 0)
-            return err;   // buf keeps naming the entry that failed
-        buf[len] = '\0';
+        if (S_ISDIR(st.st_mode)) {
+            int r = first_entry(buf, name, sizeof name);
+            if (r < 0)
+                return errno;
+            if (r > 0) {
+                size_t nlen = strlen(name);
+                if (len + 1 + nlen + 1 > TREE_PATH_MAX)
+                    return ENAMETOOLONG;
+                buf[len] = '/';
+                memcpy(buf + len + 1, name, nlen + 1);
+                len += 1 + nlen;
+                continue;
+            }
+            if (rmdir(buf) != 0)
+                return errno;
+        } else if (unlink(buf) != 0) {
+            return errno;
+        }
+        if (len == base)
+            return 0;
+        // A name holds no '/', so the last one is the one added for it.
+        char *slash = strrchr(buf, '/');
+        *slash = '\0';
+        len = (size_t)(slash - buf);
     }
-    return rmdir(buf) == 0 ? 0 : errno;
 }
 
 int httpd_remove_tree(const char *path, char *failed, size_t size)
@@ -76,7 +87,7 @@ int httpd_remove_tree(const char *path, char *failed, size_t size)
         err = ENAMETOOLONG;
     } else {
         memcpy(buf, path, len + 1);
-        err = remove_at(buf, len);
+        err = remove_walk(buf, len);
     }
     if (err != 0)
         snprintf(failed, size, "%s", buf);

@@ -74,6 +74,11 @@ $ rm rd; echo $?
 $ rmdir r2nope; echo $?
 ~ rmdir: .*
 1
+$ mkdir Md; mv Md md/x; echo $?; ls -d Md
+~ mv: .*
+1
+Md
+$ rmdir Md
 $ rm -r rd; ls rd
 ls: lstat rd: No such file or directory
 ? 1

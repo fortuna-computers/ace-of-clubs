@@ -226,6 +226,11 @@ static void test_completion(void)
     type("a\t");
     check_line("ls data/");
 
+    // Every built-in completes as a command name (shift was missing, 16.23).
+    fresh();
+    type("shi\t");
+    check_line("shift ");
+
     // Into a directory.
     fresh();
     type("cat docs/n\t");

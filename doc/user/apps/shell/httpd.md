@@ -30,7 +30,9 @@ anything). A browser asks for it once and remembers it. A wrong password gets it
 
 Up to 4 connections at once; a fifth gets `503 Service Unavailable`. Each
 connection carries one request and is closed after the answer. A connection that
-sends or receives nothing for 30 seconds is closed. Paths are percent-decoded and
+sends or receives nothing for 30 seconds is closed, and so is one whose request
+head (the lines before the body) isn't complete 10 seconds after it connected, so
+a slow client can't hold the connections. Paths are percent-decoded and
 checked: a `.` or `..` part, `%00`, `%2F` or a path of 256 bytes or more gets
 `400 Bad Request`. Errors come as one line of text naming what failed, such as
 `404 Not Found: /sd/x.txt`.
@@ -76,8 +78,9 @@ deleting or moving `/sd` itself gets `403` too.
 
 **PUT.** An upload whose body starts with `\x7fELF` or `#!` is made executable (mode 755), so uploaded programs and scripts run without `chmod`. The body needs a `Content-Length`: a chunked body (what `curl -T -` sends
 from standard input) gets `411 Length Required`. The body is written to
-`PATH.part` as it arrives and renamed over PATH once it is complete, so an upload
-cut short (the connection dropped, 30 seconds without data, the card full) leaves
+`PATH.part` as it arrives (`PATH.1.part` to `PATH.9.part` when that name is
+taken: an existing file is never overwritten) and renamed over PATH once it is
+complete, so an upload cut short (the connection dropped, 30 seconds without data, the card full) leaves
 the old file as it was and removes the `.part` file. PATH ending in `/` or naming
 a folder gets `409 Conflict`, and so does a folder that doesn't exist to hold it,
 or another upload to PATH still under way. A full card gets
@@ -95,7 +98,8 @@ and `415` if the request has a body.
 (`/sd/new.txt`) or a URL (`http://192.168.1.40/sd/new.txt`), percent-encoded like
 a request path. It never overwrites: a destination that exists gets
 `412 Precondition Failed` (an `Overwrite` header is ignored). A missing or bad
-`Destination` gets `400`; moving a folder into itself `409`; a source equal to
+`Destination` gets `400`; moving a folder into itself `409` (names compared
+ignoring case, as FAT does: `/sd/Photos` into `/sd/photos/x` too); a source equal to
 the destination `403`.
 
 ## Options

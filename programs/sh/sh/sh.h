@@ -15,6 +15,11 @@
 #define SH_CMDS_MAX      8     // commands in one pipeline
 #define SH_PIPELINES_MAX 8     // pipelines in one line (`a; b & c`)
 
+// The built-in commands, one list for sh.c (X(name) runs cmd_name) and for
+// tab completion (sh_complete.c), so the two can't drift apart.
+#define SH_BUILTINS(X) \
+    X(cd) X(pwd) X(exit) X(shift) X(unset) X(set) X(jobs) X(kshell) X(alias) X(unalias)
+
 // One command: its raw words and redirections.
 typedef struct {
     char *words[SH_WORDS_MAX + 1];   // raw, NULL-terminated

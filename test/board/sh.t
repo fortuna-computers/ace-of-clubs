@@ -202,6 +202,14 @@ $ /sys/tests/count 1 > bg.out &
 $ sleep 2; cat bg.out
 1
 
+$ sh -c 'sleep 1 | nosuchprog & sleep 2'
+...
+~ \[[0-9]+\] exit 127  sleep 1 \| nosuchprog
+$ echo keep > keep.out; $NOSUCHVAR > keep.out; echo $?; cat keep.out
+sh: empty command (its words expanded to nothing)
+2
+keep
+
 # --- line length (512 bytes)
 $! echo xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ? *

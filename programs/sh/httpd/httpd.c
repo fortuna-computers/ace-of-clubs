@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -30,6 +31,7 @@
 #define HTTPD_MAX_CONN      4
 #define HTTPD_IO_BUF        4096    // per connection: the response head, then file chunks
 #define HTTPD_IDLE_MS       30000   // nothing received or sent for this long: close
+#define HTTPD_HEAD_MS       10000   // the request head must be in this long after accept
 #define HTTPD_AUTH_DELAY_MS 2000    // a wrong password's 401 waits this long
 #define HTTPD_DRAIN_MS      2000    // after an answer, unread body bytes are read and dropped this long
 #define HTTPD_REALM         "Ace of Clubs"
@@ -44,6 +46,7 @@ typedef struct {
     conn_state_t state;
     int sock;
     char peer[16];
+    uint32_t accepted;         // for the head deadline: a slow client can't hold a slot
     uint32_t last_io;          // for the idle timeout
     uint32_t timer_at;         // CONN_AUTH_WAIT: when the 401 goes out; CONN_DRAIN: when to close
     httpd_req_t req;
@@ -441,6 +444,26 @@ static int put_write(conn_t *c, const char *buf, size_t n)
     return 0;
 }
 
+// Creates the upload's temporary file next to fs: PATH.part, or PATH.1.part to
+// PATH.9.part when that name is taken, so a user's own file is never overwritten.
+// Returns 0, or -1 after answering the error.
+static int put_open_part(conn_t *c, const char *fs)
+{
+    for (int i = 0; i <= 9; i++) {
+        if (i == 0)
+            snprintf(c->part, sizeof c->part, "%s.part", fs);
+        else
+            snprintf(c->part, sizeof c->part, "%s.%d.part", fs, i);
+        c->put_fd = open(c->part, O_WRONLY | O_CREAT | O_EXCL, 0644);
+        if (c->put_fd >= 0)
+            return 0;
+        if (errno != EEXIST)
+            break;
+    }
+    respond_errno(c, errno, c->part);   // EEXIST: ten leftover .part files
+    return -1;
+}
+
 static void put_start(conn_t *c)
 {
     const httpd_req_t *r = &c->req;
@@ -473,17 +496,14 @@ static void put_start(conn_t *c)
         respond_path(c, 409, NULL, r->path, "is a folder");
         return;
     }
+    // Uploads go to FAT, which ignores case: "a.txt" and "A.txt" are one file.
     for (int i = 0; i < HTTPD_MAX_CONN; i++)
-        if (&conns[i] != c && conns[i].state == CONN_BODY && strcmp(conns[i].req.path, r->path) == 0) {
+        if (&conns[i] != c && conns[i].state == CONN_BODY && strcasecmp(conns[i].req.path, r->path) == 0) {
             respond_path(c, 409, NULL, r->path, "another upload to it is under way");
             return;
         }
-    snprintf(c->part, sizeof c->part, "%s.part", fs);
-    c->put_fd = open(c->part, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (c->put_fd < 0) {
-        respond_errno(c, errno, c->part);
+    if (put_open_part(c, fs) != 0)
         return;
-    }
     c->put_existed = exists;
     c->put_head_len = 0;
     c->put_left = r->content_length;
@@ -615,6 +635,8 @@ static void serve_move(conn_t *c)
         int err = errno;
         if (err == EXDEV)
             respond_path(c, 502, NULL, dst, strerror(err));
+        else if (err == EINVAL)   // the kernel's check, which ignores case on FAT
+            respond_path(c, 409, NULL, dst, "a folder can't move into itself");
         else if (err == ENOENT || err == ENOTDIR)
             respond_path(c, 409, NULL, dst, "the folder it goes in does not exist");
         else
@@ -804,7 +826,7 @@ static void accept_one(int listener, int allow_any, uint32_t now)
     c->fd = -1;
     c->put_fd = -1;
     c->log_bytes = -1;
-    c->last_io = now;
+    c->accepted = c->last_io = now;
     strcpy(c->peer, ip);
     httpd_req_init(&c->req);
 }
@@ -852,6 +874,16 @@ static int conn_timers(conn_t *c, uint32_t now)
         fprintf(stderr, "httpd: %s: idle, closed\n", c->peer);
         conn_close(c);
         return -1;
+    }
+    if (c->state == CONN_READ) {   // bytes trickling in keep it from going idle, not this
+        int32_t head = (int32_t)(c->accepted + HTTPD_HEAD_MS - now);
+        if (head <= 0) {
+            fprintf(stderr, "httpd: %s: request head not complete in %d s, closed\n", c->peer, HTTPD_HEAD_MS / 1000);
+            conn_close(c);
+            return -1;
+        }
+        if (head < idle)
+            idle = head;
     }
     return idle;
 }

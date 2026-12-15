@@ -23,10 +23,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 ### 5. Lua C modules → needs 4
 
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| 5.2 Lua bindings for every system feature that lacks one (gpu dropped: `modules/apps/interpreter.md` "Lua bindings for the rest of the system (5.2)"). |  |  |  |
-| &nbsp;&nbsp;&nbsp;5.2b `posix` gaps: nonblock, dup/dup2, openpty, getentropy, fsync ([`lua-posix-gaps.md`](.claude/plans/lua-posix-gaps.md)). | ✅ | S | Sonnet |
+Nothing open.
 
 ### 9. GUI → needs 9.0
 
@@ -180,6 +177,7 @@ What the shell (3) needs from the kernel.
 ### 5. Lua C modules → needs 4
 - [x] 5.1 A C module must link against symbols in the Lua process (`lua_pushnumber`...), not only the kernel: the shared-libraries question in `loader.md`, plus the Xtensa literal-pool problem. Major decision. Cheap alternative: the module receives a function table from Lua instead of linking by name. **Done 2026-12-06: kernel `dlopen`/`dlsym`/`dlclose`/`dlerror` (`<dlfcn.h>`), modules resolved against the program's functions then the kernel's, one copy per process; Lua `require` of `.so` modules; SDK `ace_lua_module()`; `/sys/lualib`.**
 - [x] 5.2a `ace` audio and I2C: `ace.beep`, `audio_*`, `synth_*`, `pcm_open`, `i2c_transfer`, `i2c_scan` (done 2026-12-15).
+- [x] 5.2b `posix` gaps: `nonblock`, `dup`/`dup2`, `openpty`, `getentropy`, `fsync`, `close` (done 2026-12-15; pipes ignore O_NONBLOCK in the kernel).
 
 ### 6. Processes, part 2 → needs 2
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.

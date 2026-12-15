@@ -172,5 +172,52 @@ else
   end
 end
 
+-- posix gaps (5.2b): nonblock, dup, openpty, getentropy, fsync
+do
+  local EAGAIN, EBADF = 11, 9
+  -- pipes ignore O_NONBLOCK in the kernel (queues and sockets keep it): use a queue
+  local q = posix.mq_open("/nbtest", "rwc")
+  check(posix.nonblock(q) == false, "nonblock reports false")
+  check(posix.nonblock(q, true) == true and posix.nonblock(q) == true, "nonblock on")
+  check(fails_with(EAGAIN, q:read()), "nonblocking read is EAGAIN")
+  check(q:nonblock(false) == false, "nonblock off")
+  q:close(); posix.mq_unlink("/nbtest")
+  local r, w = posix.pipe()
+  w:write("x")
+  check(r:read() == "x", "pipe read")
+
+  local d = posix.dup(w)
+  check(tostring(d):find("^posix.fd") ~= nil and d:fileno() ~= w:fileno(), "dup is a new fd")
+  check(d:write("y") == 1 and r:read() == "y", "write through a dup")
+  local r2, w2 = posix.pipe()
+  check(posix.dup2(w, w2:fileno()) == true, "dup2")
+  check(w2:write("z") == 1 and r:read() == "z", "write through dup2's target lands in the first pipe")
+  check(fails_with(EBADF, posix.dup(99)), "dup of a bad fd is EBADF")
+  w:close(); d:close(); w2:close()
+  check(r:read() == "", "end of file once every copy is closed")
+  r:close(); r2:close()
+
+  local m, s = posix.openpty(24, 80)
+  local rows, cols = posix.winsize(s)
+  check(rows == 24 and cols == 80, "openpty size: " .. tostring(rows) .. "x" .. tostring(cols))
+  m:write("hi\n")
+  check(s:read() == "hi\n", "pty master to slave")
+  s:write("ok")
+  check((m:read() or ""):find("ok", 1, true) ~= nil, "pty slave to master")
+  check(not pcall(posix.openpty, 0, 80), "openpty with 0 rows raises")
+  m:close(); s:close()
+
+  check(#posix.getentropy(16) == 16, "getentropy 16 bytes")
+  check(posix.getentropy(16) ~= posix.getentropy(16), "getentropy differs")
+  check(posix.getentropy(0) == "", "getentropy 0")
+  check(fails_with(EINVAL, posix.getentropy(257)), "getentropy 257 is EINVAL")
+
+  local f = posix.open("fsync.tmp", "w")
+  check(posix.fsync(f) == true and f:sync() == true, "fsync on a file")
+  f:close(); os.remove("fsync.tmp")
+  r, w = posix.pipe()
+  check(fails_with(EINVAL, posix.fsync(w)), "fsync on a pipe is EINVAL")
+end
+
 print(string.format("syscalls.lua: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

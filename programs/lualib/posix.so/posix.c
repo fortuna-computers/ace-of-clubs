@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <mqueue.h>
 #include <poll.h>
+#include <pty.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdbool.h>
@@ -113,6 +114,15 @@ static int fd_close(lua_State *L)
     int fd = f->fd;
     f->fd = -1;
     return result(L, close(fd), NULL);
+}
+
+// close(fd): a posix.fd (as fd:close()) or a plain integer, which the
+// caller owns (a pcm fd from ace.pcm_open).
+static int l_close(lua_State *L)
+{
+    if (lua_isinteger(L, 1))
+        return result(L, close((int)lua_tointeger(L, 1)), NULL);
+    return fd_close(L);
 }
 
 // __gc and __close: close quietly if still open.
@@ -285,6 +295,84 @@ static int l_pipe(lua_State *L)
     push_fd(L, fds[0]);
     push_fd(L, fds[1]);
     return 2;
+}
+
+// nonblock(fd [, on]): the O_NONBLOCK state after the call; with `on` sets
+// or clears it first, keeping the other flags.
+static int l_nonblock(lua_State *L)
+{
+    int fd = check_fd(L, 1);
+    int flags = fcntl(fd, F_GETFL);
+    if (flags == -1)
+        return fail(L, NULL);
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TBOOLEAN);
+        int want = lua_toboolean(L, 2) ? flags | O_NONBLOCK : flags & ~O_NONBLOCK;
+        if (want != flags && fcntl(fd, F_SETFL, want) == -1)
+            return fail(L, NULL);
+        flags = want;
+    }
+    lua_pushboolean(L, (flags & O_NONBLOCK) != 0);
+    return 1;
+}
+
+// dup(fd): a new posix.fd on the same open file (lowest free number).
+static int l_dup(lua_State *L)
+{
+    int fd = dup(check_fd(L, 1));
+    return fd == -1 ? fail(L, NULL) : push_fd(L, fd);
+}
+
+// dup2(fd, n): makes integer n a copy of fd. n stays the caller's to manage.
+static int l_dup2(lua_State *L)
+{
+    int fd = check_fd(L, 1);
+    int n = (int)luaL_checkinteger(L, 2);
+    return result(L, dup2(fd, n) == -1 ? -1 : 0, NULL);
+}
+
+// fsync(fd): flush a file to the card.
+static int l_fsync(lua_State *L)
+{
+    return result(L, fsync(check_fd(L, 1)), NULL);
+}
+
+// openpty([rows, cols]): master, slave.
+static int l_openpty(lua_State *L)
+{
+    struct winsize ws = { 0 };
+    struct winsize *wsp = NULL;
+    if (!lua_isnoneornil(L, 1) || !lua_isnoneornil(L, 2)) {
+        lua_Integer rows = luaL_checkinteger(L, 1);
+        lua_Integer cols = luaL_checkinteger(L, 2);
+        luaL_argcheck(L, rows >= 1 && rows <= 65535, 1, "rows out of range");
+        luaL_argcheck(L, cols >= 1 && cols <= 65535, 2, "columns out of range");
+        ws.ws_row = (unsigned short)rows;
+        ws.ws_col = (unsigned short)cols;
+        wsp = &ws;
+    }
+    int m, s;
+    if (openpty(&m, &s, NULL, NULL, wsp) == -1)
+        return fail(L, NULL);
+    push_fd(L, m);
+    push_fd(L, s);
+    return 2;
+}
+
+// getentropy(n): n random bytes, n at most 256.
+static int l_getentropy(lua_State *L)
+{
+    lua_Integer n = luaL_checkinteger(L, 1);
+    luaL_argcheck(L, n >= 0, 1, "negative length");
+    char buf[256];
+    if (n > (lua_Integer)sizeof buf) {
+        errno = EINVAL;
+        return fail(L, NULL);
+    }
+    if (getentropy(buf, (size_t)n) == -1)
+        return fail(L, NULL);
+    lua_pushlstring(L, buf, (size_t)n);
+    return 1;
 }
 
 // --- message queues (<mqueue.h>): fds whose reads and writes are whole messages
@@ -772,6 +860,9 @@ int luaopen_posix(lua_State *L)
         { "stat", l_fstat },
         { "isatty", l_isatty },
         { "fileno", fd_fileno },
+        { "nonblock", l_nonblock },
+        { "dup", l_dup },
+        { "sync", l_fsync },
         { "close", fd_close },
         { NULL, NULL },
     };
@@ -790,7 +881,14 @@ int luaopen_posix(lua_State *L)
         { "truncate", l_truncate },
         { "fstat", l_fstat },
         { "isatty", l_isatty },
+        { "close", l_close },
         { "pipe", l_pipe },
+        { "nonblock", l_nonblock },
+        { "dup", l_dup },
+        { "dup2", l_dup2 },
+        { "fsync", l_fsync },
+        { "openpty", l_openpty },
+        { "getentropy", l_getentropy },
         { "poll", l_poll },
         { "mq_open", l_mq_open },
         { "mq_send", l_mq_send },

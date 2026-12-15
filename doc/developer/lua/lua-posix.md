@@ -84,6 +84,30 @@ Creates a pipe. Whatever is written to `write_fd` is read from `read_fd`.
 The read end sees end of file only when **every** copy of the write end is
 closed, so after handing it to a child, close your own copy.
 
+### `posix.nonblock(fd [, on])` → boolean — also `fd:nonblock([on])`
+Reports whether the fd is nonblocking (`O_NONBLOCK`). With `on` (a boolean) it
+sets or clears the mode first, keeping the other flags. On a nonblocking fd,
+`read` with nothing waiting gives `nil, message, EAGAIN` (11). Only message queues and sockets keep the mode:
+on pipes, files and terminals it is ignored (reads still block). See
+[`fcntl.md`](../posix/fcntl.md).
+
+### `posix.dup(fd)` → fd — also `fd:dup()`
+A new `posix.fd` on the same open file, with the lowest free number. For a
+pipe, the other end sees end of file only when every copy is closed.
+
+### `posix.dup2(fd, n)` → true
+Makes the integer `n` a copy of `fd` (closing what `n` was). No `posix.fd` is
+made for `n`: it stays yours to manage, so `dup2(fd, 1)` is safe. See
+[`unistd.md`](../posix/unistd.md).
+
+### `posix.fsync(fd)` → true — also `fd:sync()`
+Flushes a file on `/sd` to the card. On a pipe or terminal it fails with
+`EINVAL`.
+
+### `posix.close(fd)` → true
+Closes a `posix.fd` (as `fd:close()`) or a plain integer fd, such as the one
+`ace.pcm_open` returns.
+
 ### `fd:fileno()` → integer
 The fd's number (for `ace.tty_is_shown`, or for printing).
 
@@ -201,6 +225,20 @@ and that may read the keyboard).
 
 ### `posix.winsize(fd)` → rows, columns
 The terminal's size in character cells.
+
+### `posix.openpty([rows, cols])` → master, slave
+Opens a pseudo-terminal pair, both `posix.fd`. With `rows` and `cols` (integers
+of at least 1) the slave starts with that window size; without, no size is set.
+The slave behaves like the serial terminal (echo, line editing, Ctrl-C); the
+master reads what the slave wrote and writes what it reads. See
+[`pty.md`](../posix/pty.md).
+
+## Random bytes
+
+### `posix.getentropy(n)` → string
+`n` bytes from the hardware random number generator, `n` from 0 to 256 (more
+gives `nil, message, EINVAL`; a negative `n` raises). Truly random while Wi-Fi
+is on; see [`unistd.md`](../posix/unistd.md).
 
 ## Time
 

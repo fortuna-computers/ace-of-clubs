@@ -27,14 +27,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 5.2 Later: Lua bindings for gpu, audio, i2c. |  |  |  |
 
-### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
-Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as first given.
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| **Maybe, later** | | |  |
-| 8.6b HTTP file server `httpd` (browse, upload, manage, drag & drop; `modules/kernel/networking.md`): b1 shared `[remote]` settings + `programs/lib/remote/`, telnetd moved (done); b2 server core, GET/HEAD and listings (done); b3 PUT/DELETE/MKCOL/MOVE + `ace-upload.sh` (done); b4 the page's script (done). Order: b1 → b2 → b3 → b4. | ✅ | b1: S, b2: M, b3: M, b4: S | b1: Sonnet, b2: Opus, b3: Opus, b4: Sonnet |
-
 ### 9. GUI → needs 9.0
 
 | Task | Planned | Effort | Model |
@@ -227,6 +219,7 @@ What the shell (3) needs from the kernel.
 - [x] 8.3 NTP to correct the DS1307's drift.
 - [x] 8.9 `telnet` client.
 - [x] 8.6a Telnet server `telnetd`.
+- [x] 8.6b HTTP file server `httpd` (`doc/user/apps/shell/httpd.md`): b1 shared `[remote]` settings and `programs/lib/remote/` (telnetd moved), b2 server core with GET/HEAD and folder listings, b3 PUT/DELETE/MKCOL/MOVE and `ace-upload.sh`, b4 the browser page (upload, folder, rename, delete, drag & drop).
 - [x] 8.5 curl-like `fetch`, plain HTTP.
 - [x] 8.10 Full-screen gopher client.
 - [x] 8.11 TLS for programs (mbedTLS) and HTTPS in `fetch`.

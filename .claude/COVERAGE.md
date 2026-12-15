@@ -288,6 +288,10 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Loopback, `nc -l` as the server: a plain service, Enter as CR LF and no Telnet bytes sent unasked, negotiation (TTYPE, NAWS, SGA, an unknown option), usage and errors. The protocol itself: 46 host checks.
 - Left out: raw mode (after WILL ECHO), Ctrl-] in both modes, NAWS after a font change, real servers (by hand).
 
+### `httpd.t`: the HTTP file server (8.6b)
+- On loopback with `fetch`: usage and setup errors, GET/HEAD of files and folder listings, Basic auth (missing at once, wrong after 2 s), error answers, PUT (create 201, replace 204, refused), MKCOL, MOVE, DELETE of a three-level tree, the page's script and body attributes, an upload cut short (the old file stays, no `.part`), the log. Host tests cover the request parser, paths, listing and LAN filter.
+- Left out: the LAN filter on a real LAN, a browser (by hand, below), a refused 2 MB PUT without `Expect` (checked once by hand: full 403 through CONN_DRAIN).
+
 ### `fetch.t`: fetch (67)
 - Loopback, `nc -l` as the server: plain GET, no scheme or path, chunked and read-to-close bodies, `-o`/`-O` and a 64 KB body, `-i -I -v`, `-d -X -H`, `-f`, `-L` (303 turns POST into GET; a loop stops), truncated bodies, errors and usage, a non-HTTP server, an unwritable output.
 - Left out: a timeout (there is none), real servers (https: `tls.t`, `test_tls.py`).
@@ -461,6 +465,9 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- HTTP file server page (8.6b4): `httpd` on the board, open it in Firefox and Chrome: browse, upload (button and drag & drop of files; a dropped folder is named in the status line and skipped), new folder, rename, delete, `/` and `/sys` read-only; a big download keeps its checksum. Done (8.6b3): `kernel/tools/ace-upload.sh` with one file, three files, a name with space and accent, a wrong password (exit 1), a 2 MB file with matching md5 in ~6 s.
+- Player spectrum (11.10c2): the bars follow the music and look in step with the sound; the screenshot in `doc/user/apps/gui/player.md` shows no playing song yet (`tone.wav` is 0.5 s).
+- Title-bar double click (9.17c, protocol 6): double-clicking a window's title bar maximizes or restores it, and nothing else bad happens.
 - Services at boot (3.14): `config set init.services telnetd`, reboot, `service` shows telnetd running and `telnet` to the board works; then `config unset init.services`.
 
 - Player (11.10c1): host `test_player` (segments, title scroll, playlist, prev rule, seek mapping) and `test_files` (`.wav` opens the player). Left out: the window (no board test; the battery runs without the WM). By hand: the look; seek bar click and drag; the volume wedge against the WM's volume bar (11.8b); Space/arrows/n/p/s/Ctrl+O; auto-advance through a folder of WAVs; Files opens a `.wav`; the pause lag.

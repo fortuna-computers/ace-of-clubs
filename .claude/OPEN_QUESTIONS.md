@@ -166,3 +166,12 @@ Provisional choices made in code or tests, waiting for a decision.
 ## MOD truncated samples (11.12a)
 
 - **MOD truncated samples.** Provisional, picked while planning: a `.mod` file shorter than its headers say, but holding the whole header and patterns (sample data cut short, common in files found online), opens with the missing bytes zero-padded; `mod_open_mem` never pads (`EINVAL`). Lives in `sdk/mod/mod.c` once built (plan [`mod-lib.md`](plans/mod-lib.md)). Revisit if a real file sounds wrong.
+
+## httpd (8.6b)
+
+- **Top-level paths.** Provisional: a path at the top level other than `/sd` and `/sys` (e.g. `PUT /x`) answers 409 "/: no such folder", not 403. In `programs/sh/httpd/httpd.c`.
+- **Missing page files.** Provisional: if `/sys/etc/httpd/page.css` or `page.js` is missing, the listing is served without them and a line is logged.
+
+## Player spectrum (11.10c2)
+
+- **Spectrum sync.** Provisional: the bars may look out of step with the sound, since the ring of fed frames is ahead of what is playing; a kernel call for the frames still queued would fix it. In `programs/wm/player/player.c`.

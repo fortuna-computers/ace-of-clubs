@@ -11,6 +11,9 @@ session needs.
 - Program SDK in `sdk/` (programs and Lua C modules, make and CMake).
 - Source: kernel (ESP-IDF project; `make` here) in `kernel/`, `/sys`'s programs in `programs/`, Claude's notes in `.claude/`, human docs in `doc/` (DECISIONS 2026-12-06, Repository layout).
 - Networking (milestone 8, except the "maybe" tasks): Wi-Fi, sockets, NTP, TLS, the network programs and the `ssh` client (8.12, password login only; `doc/user/apps/shell/ssh.md`). See `modules/kernel/networking.md`, `clock.md`.
+- HTTP file server `httpd` (8.6b, done 2026-12-14): browse, upload, rename, delete, drag & drop from a browser, and `kernel/tools/ace-upload.sh` from the PC (`doc/user/apps/shell/httpd.md`). Its look in browsers is unchecked (COVERAGE "Checks by hand").
+- Audio players (11.10-11.12): `sdk/wav/`, `play`, GUI `player` with spectrum; MP3 and MOD follow the same path (`modules/apps/player.md`).
+- Game library card features (9.17c, 2026-12-14): the vendored client is protocol 6; `/sys/tests/gamesmoke` measured 60 fps with no missed VSync for double-buffered full screen and windows (`modules/apps/game.md`, Open). Next: 9.17d WM full-screen handover.
 - Window manager (9.0, 9.1.1-9.1.3): menu bar, Start menu, window states, Alt+Tab. See `modules/apps/gui.md` (with its Code map).
 - Lua binding `ui.so` (9.2.14a, standard widgets; `doc/developer/lua/lua-ui.md`; 9.2.14b custom widgets and images next, `ui-lua-custom.md`).
 - Widget library (9.2.1-9.2.13, 9.2.17 tree view, 9.2.20 font dialog, 9.2.21 file dialog, 9.3c1 color drop-down; WM protocol 7): `sdk/ui/`, core, label to progress bar; `uitest`/`uidemo`. See `modules/apps/ui.md` and the `9.2.x` commits.

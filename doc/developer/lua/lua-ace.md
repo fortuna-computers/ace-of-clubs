@@ -8,9 +8,11 @@ card, kshell, the clean shutdown, the settings, Wi-Fi, NTP, audio and the I2C bu
 local ace = require "ace"
 ```
 
-The standard calls are in the [`posix` module](lua-posix.md). Raw sector access
-(`ace_sd_read`, `ace_sd_write`) and TLS (see [`ssl`](lua-ssl.md))
-are left out.
+The standard calls are in the [`posix` module](lua-posix.md). Left out: raw sector
+access (`ace_sd_read`, `ace_sd_write`), TLS (use the [`ssl`](lua-ssl.md) module),
+the UTF-8 helpers (`ace_utf8_*`; Lua has `utf8`), `ace_malloc_fast` and
+`ace_gpu_open` (the graphics card's own protocol; windows are the
+[`ui`](lua-ui.md) and `game` modules).
 
 **Errors.** A call that fails returns `nil`, a message and the `errno` number,
 as `io.open` does. A call with nothing else to return gives `true`.

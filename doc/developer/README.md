@@ -6,6 +6,7 @@ How to write programs for Ace of Clubs. Games have their own part:
 - [Getting started with the SDK](getting-started-sdk.md)
 - [zlib](zlib.md)
 - [libgit2](libgit2.md)
+- [Other libraries (libvterm, md4c, regex, Monocypher)](libs.md)
 - [WAV reader](wav.md)
 - [MP3 reader](mp3.md)
 - [MOD reader](mod.md)

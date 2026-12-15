@@ -147,3 +147,5 @@ process's Lua. A sample is `sdk/example/hellomod.c`. See also
 - Compression (gzip, deflate): see [zlib](zlib.md).
 - Programs with windows and widgets, and libvterm (a terminal emulator
   library): see [GUI development](gui/README.md).
+- Regular expressions, a Markdown parser, libvterm and cryptography: see
+  [Other libraries](libs.md).

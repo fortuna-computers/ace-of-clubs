@@ -4,7 +4,7 @@ Scan the bus, then read bytes from a device: write one register number and read
 back some bytes, in **one transaction**. The clock chip at address 0x68 belongs
 to the kernel and is refused (`EACCES`); to read the time, see
 [the time example](ex-time.md). See [ace/i2c.h](../ace/ace-i2c.md) and the
-[`i2c`](../../user/apps/shell/i2c.md) command. Lua has no binding for the bus.
+[`i2c`](../../user/apps/shell/i2c.md) command. In Lua the same two calls are `ace.i2c_scan()` and `ace.i2c_transfer()`.
 
 Usage: `i2cread ADDR REG COUNT` with numbers in C style (`0x50`).
 
@@ -49,4 +49,22 @@ int main(int argc, char **argv)
     printf("\n");
     return 0;
 }
+```
+
+Lua:
+
+```lua
+local ace = require "ace"
+
+local found = assert(ace.i2c_scan())
+io.write(#found, " device(s):")
+for _, addr in ipairs(found) do io.write(string.format(" 0x%02x", addr)) end
+print()
+
+if #arg == 3 then
+  local addr, reg, count = tonumber(arg[1]), tonumber(arg[2]), tonumber(arg[3])
+  -- Write the register number, then read count bytes, in one transaction.
+  local data = assert(ace.i2c_transfer(addr, string.char(reg), count))
+  print((data:gsub(".", function(c) return string.format("%02x ", c:byte()) end)))
+end
 ```

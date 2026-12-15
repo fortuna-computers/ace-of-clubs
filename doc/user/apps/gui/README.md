@@ -9,9 +9,9 @@ Programs that open windows on the graphics card's screen.
 - [Settings](settings.md): background and appearance
 - [Calculator](calc.md): standard and programmer
 - [Synthesizer](synth.md): play notes from the keyboard
-- [Player](player.md): play WAV files
+- [Player](player.md): play WAV, MP3 and MOD files
 - [Notepad](notepad.md): edit plain text
-- [IDE](ide.md): edit a Lua project's files
+- [IDE](ide.md): edit and run a project's files, with Git
 - [Pixel Editor](pixed.md): draw 16-color FVB images
 - [Hex Editor](hexedit.md): view and edit the bytes of a file
 - [I2C Bus](i2cgui.md): scan the I2C bus, read and write registers

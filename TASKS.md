@@ -43,7 +43,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 9.17h4 Music files ([`game-music.md`](.claude/plans/game-music.md)). | ✅ | S | Sonnet |
 | 9.17h5 Lua `game.audio`, after g1 ([`game-lua-audio.md`](.claude/plans/game-lua-audio.md)). | ✅ | M | Sonnet |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
@@ -293,6 +292,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.17g2 Runner `game PATH` (`programs/wm/game/`, `doc/user/apps/gui/game.md`, sample `/sys/tests/catch`, `test/board/game.t`; developed 2026-12-15).
   - [x] 9.17h1 Game sound: `game_beep`, synth effects `game_sfx_*`, `game_audio_pause`, the audio thread (`sdk/game/game_audio*.c`, `game_sfx.c`, `doc/game/audio.md`, tutorial Step 6, `test_game_audio`, gametest `test_sound`; developed 2026-12-15).
   - [x] 9.17h2 Game MML tunes: `game_music_mml/_stop/_level/_playing`, the parser `sdk/game/game_mml.c`, the player `game_music.c`, pause freezes the clock (`doc/game/audio.md` "Music: MML", tutorial tune, `test_mml`, `test_game_audio`, gametest; developed 2026-12-15).
+  - [x] 9.17h4 Game music files: `game_music_file(path, loop)`, WAV/MP3/MOD decoded block by block on the audio thread (`doc/game/audio.md` "Music files", `test_game_audio`, gametest; developed 2026-12-15).
   - [x] 9.17h3 Game samples: `game_sound_load/_load_mem/_play/_free`, the mixer `game_mix.c`, `game_sound.c`, one 44.1 kHz stereo PCM stream, WAV/MP3/MOD via `<audiofile.h>` (`doc/game/audio.md` "Samples", `test_gmix`, `test_game_audio`, gametest; developed 2026-12-15).
   - [x] 9.17e1 Full-screen backend `game_backend_card.c`, `GAME_FULLSCREEN`, `game_is_fullscreen`, gametest nowm (developed 2026-12-14).
   - [x] 9.17e2 Run-time switch `game_fullscreen`, `game_set_toggle`, Ctrl+Enter (developed 2026-12-14).

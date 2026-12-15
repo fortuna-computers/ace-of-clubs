@@ -413,16 +413,16 @@ static void test_sound(void)
         wav[44 + 2 * i] = v & 255;
         wav[45 + 2 * i] = (v >> 8) & 255;
     }
-    const char *path = "/tmp/gametest.wav";
+    const char *path = "/sd/tmp/gametest.wav";      // /tmp is not writable on the board
     FILE *f = fopen(path, "wb");
     if (!f) {
-        printf("gametest: sample test skipped: no /tmp\n");
+        printf("gametest: sample test skipped: cannot write %s\n", path);
         return;
     }
     fwrite(wav, 1, sizeof wav, f);
     fclose(f);
     errno = 0;
-    CHECK(game_sound_load("/tmp/gametest-missing.wav") == -1 && errno == ENOENT);
+    CHECK(game_sound_load("/sd/tmp/gametest-missing.wav") == -1 && errno == ENOENT);
     int snd = game_sound_load(path);
     if (snd < 0 && errno == EBUSY) {
         printf("gametest: sample test skipped: no PCM stream free\n");
@@ -436,6 +436,31 @@ static void test_sound(void)
         int m = game_sound_load_mem(wav, sizeof wav);
         CHECK(m >= 0);
         game_sound_free(m);
+
+        // Music files (9.17h4): the same WAV as the music, not looping: 0.1 s long.
+        errno = 0;
+        CHECK(game_music_file("/sd/tmp/gametest-missing.wav", false) == -1 && errno == ENOENT);
+        CHECK(game_music_file(path, false) == 0);
+        CHECK(game_music_playing());
+        usleep(300000);
+        CHECK(!game_music_playing());
+        CHECK(game_music_file(path, true) == 0);
+        usleep(300000);
+        CHECK(game_music_playing());            // looping
+        game_music_stop();
+        CHECK(!game_music_playing());
+        // A MOD as the music (one MOD per process): a second MOD replaces it, and a
+        // sample load of a MOD meanwhile is EBUSY.
+        const char *mod = "/sys/tests/tone.mod";
+        if (game_music_file(mod, true) == 0) {
+            CHECK(game_music_playing());
+            errno = 0;
+            CHECK(game_sound_load(mod) == -1 && errno == EBUSY);
+            CHECK(game_music_file(mod, true) == 0);
+            game_music_stop();
+        } else {
+            printf("gametest: MOD music skipped: %s\n", strerror(errno));
+        }
     }
     remove(path);
 }

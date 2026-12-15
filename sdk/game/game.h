@@ -155,7 +155,15 @@ void game_audio_pause(bool on);                    // on: every sfx released, th
 int  game_music_mml(const char *mml, bool loop);
 void game_music_stop(void);                        // releases the notes
 void game_music_level(int level);                  // 0-100 (default 100), scales the tune's v for later notes; out of range clamped
-bool game_music_playing(void);                     // false after a non-looping tune ends
+bool game_music_playing(void);                     // false after a non-looping tune or file ends
+
+// A WAV, MP3 or MOD file as the music, decoded a block at a time by the audio
+// thread and mixed into the PCM stream with the sounds (an MP3 decodes on the
+// thread's 32 KB stack). Replaces any music (tune or file). 0, or -1 and errno:
+// ENOENT, EINVAL (not WAV/MP3/MOD, or a rate above 175 kHz), EBUSY (no PCM stream
+// free), ENODEV (no audio), EBADF (not open). A read error later is logged
+// ("game: music: PATH: ...") and stops the music.
+int  game_music_file(const char *path, bool loop);
 
 // Samples: a WAV or MP3 file decoded whole into memory (any rate, mono or
 // stereo; at most 32 loaded at once, 8 playing at once). All sounds and the

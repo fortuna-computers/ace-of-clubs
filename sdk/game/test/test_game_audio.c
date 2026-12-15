@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "fake_audio.h"
 #include "fake_backend.h"
@@ -453,6 +454,112 @@ static void test_sound_clamp_rate(void)
     game_close();
 }
 
+// ---- music files (9.17h4) ----
+
+static char wavpath[64];
+
+// A mono 44.1 kHz ramp (frame i = i + 1) of n frames in a temp file.
+static void ramp_file(int n)
+{
+    int16_t *smp = malloc((size_t)n * 2);
+    for (int i = 0; i < n; i++)
+        smp[i] = (int16_t)(i + 1);
+    size_t len;
+    uint8_t *w = make_wav(smp, n, 44100, &len);
+    snprintf(wavpath, sizeof wavpath, "/tmp/game_music_test_%d.wav", (int)getpid());
+    FILE *f = fopen(wavpath, "wb");
+    fwrite(w, 1, len, f);
+    fclose(f);
+    free(w);
+    free(smp);
+}
+
+static void test_file_once(void)
+{
+    open_game();
+    ramp_file(1000);
+    CHECK(game_music_file(wavpath, false) == 0 && game_music_playing());
+    CHECK(fa_pcm_opens() == 1);
+    cycles(1);
+    const int16_t *d = fa_pcm_data();
+    CHECK(fa_pcm_frames() == 256 && d[0] == 1 && d[1] == 1 && d[2 * 255] == 256);
+    cycles(2);
+    CHECK(d[2 * 256] == 257 && d[2 * 767] == 768);
+    CHECK(game_music_playing());
+    cycles(1);
+    CHECK(d[2 * 999] == 1000 && d[2 * 1000] == 0);
+    CHECK(!game_music_playing());
+    cycles(1);
+    CHECK(d[2 * 1024] == 0);
+    game_close();
+    unlink(wavpath);
+}
+
+static void test_file_loop(void)
+{
+    open_game();
+    ramp_file(300);
+    CHECK(game_music_file(wavpath, true) == 0);
+    cycles(3);
+    const int16_t *d = fa_pcm_data();
+    CHECK(d[2 * 299] == 300 && d[2 * 300] == 1 && d[2 * 301] == 2);     // seamless restart
+    CHECK(d[2 * 600] == 1 && game_music_playing());
+    game_music_stop();
+    CHECK(!game_music_playing());
+    cycles(1);
+    CHECK(d[2 * 768] == 0);
+    game_close();
+    unlink(wavpath);
+}
+
+static void test_file_level_pause_replace(void)
+{
+    open_game();
+    ramp_file(1000);
+    game_music_level(50);
+    CHECK(game_music_file(wavpath, false) == 0);
+    game_audio_pause(true);
+    cycles(2);
+    const int16_t *d = fa_pcm_data();
+    CHECK(fa_pcm_frames() == 512 && d[0] == 0 && d[2 * 300] == 0);      // paused: silence, nothing consumed
+    game_audio_pause(false);
+    cycles(1);
+    CHECK(d[2 * 512] == 0 && d[2 * 512 + 2 * 199] == 100);              // level 50 of frame 200
+    // a tune replaces the file, and a file replaces the tune (its note is released)
+    CHECK(game_music_mml("c", false) == 0 && game_music_playing());
+    cycles(1);
+    CHECK(d[2 * 768] == 0);
+    step_at(1);
+    int before = count_kind(FA_RELEASE);
+    CHECK(game_music_file(wavpath, false) == 0);
+    game_music_stop();
+    CHECK(count_kind(FA_RELEASE) >= before);
+    game_close();
+    unlink(wavpath);
+}
+
+static void test_file_errors(void)
+{
+    CHECK(game_music_file("/tmp/x.wav", false) == -1 && errno == EBADF);
+    open_game();
+    CHECK(game_music_file(NULL, false) == -1 && errno == EINVAL);
+    CHECK(game_music_file("/nonexistent/x.wav", false) == -1 && errno == ENOENT);
+    CHECK(fa_pcm_opens() == 0 && !game_music_playing());
+    snprintf(wavpath, sizeof wavpath, "/tmp/game_music_test_%d.txt", (int)getpid());
+    FILE *f = fopen(wavpath, "w");
+    fputs("not audio at all, really", f);
+    fclose(f);
+    CHECK(game_music_file(wavpath, false) == -1 && errno == EINVAL);
+    unlink(wavpath);
+    ramp_file(100);
+    fa_pcm_fail(EBUSY);
+    CHECK(game_music_file(wavpath, false) == -1 && errno == EBUSY && !game_music_playing());
+    fa_pcm_fail(0);
+    CHECK(game_music_file(wavpath, false) == 0);
+    game_close();
+    unlink(wavpath);
+}
+
 int main(void)
 {
     test_not_open();
@@ -474,6 +581,10 @@ int main(void)
     test_sound_errors();
     test_sound_voices();
     test_sound_clamp_rate();
+    test_file_once();
+    test_file_loop();
+    test_file_level_pause_replace();
+    test_file_errors();
     if (failures) {
         printf("test_game_audio: %d of %d checks failed\n", failures, checks);
         return 1;

@@ -23,7 +23,7 @@ what failed to stderr, starting with `game:` (for example `game: image
 - Images: `game_image_load`, `game_image_upload`, `game_image_size`,
   `game_image_free`
 - Sound: `game_beep`, `game_sfx_play`, `game_sfx_set`, `game_sfx_stop`,
-  `game_audio_pause`, `game_music_mml`, `game_music_stop`, `game_music_level`,
+  `game_audio_pause`, `game_music_mml`, `game_music_file`, `game_music_stop`, `game_music_level`,
   `game_music_playing`, `game_sound_load`, `game_sound_load_mem`,
   `game_sound_play`, `game_sound_free` (see [Sound](audio.md))
 

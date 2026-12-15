@@ -33,6 +33,7 @@ static int16_t block[GSOUND_BLOCK * 2];
 // which paces the loop); with no stream, sleep 5 ms.
 void gaudio_cycle(void)
 {
+    gmusic_decode();
     gaudio_lock();
     gaudio_step(gb_now_us());
     bool streaming = gsound_streaming();
@@ -69,7 +70,11 @@ void gaudio_open(void)
     gaudio_unlock();
     if (ga_threaded()) {
         stop = false;
-        if (pthread_create(&thread, NULL, audio_main, NULL) == 0)
+        // an MP3 frame decodes on this thread's stack (17.5 KB, 11.11a)
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, 32 * 1024);
+        if (pthread_create(&thread, &attr, audio_main, NULL) == 0)
             thread_on = true;
         else
             fprintf(stderr, "game: audio: cannot start the thread\n");

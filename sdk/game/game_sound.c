@@ -68,6 +68,7 @@ void gsound_mix(int16_t *out)
         for (int i = 0; i < NVOICES; i++)
             if (voices[i].active && !gmix_voice_add(&voices[i].v, acc, GSOUND_BLOCK))
                 voices[i].active = false;
+        gmusic_mix(acc, GSOUND_BLOCK);
     }
     gmix_clip(out, acc, GSOUND_BLOCK);
 }
@@ -79,7 +80,7 @@ static int fail(int err)
 }
 
 // Opens the stream on the first load (before decoding, so EBUSY is quick).
-static int need_stream(void)
+int gsound_open_stream(void)
 {
     int rc = 0, err = 0;
     gaudio_lock();
@@ -186,7 +187,7 @@ int game_sound_load(const char *path)
 {
     if (!path || !gaudio_is_open())
         return fail(path ? EBADF : EINVAL);
-    if (need_stream() < 0)
+    if (gsound_open_stream() < 0)
         return -1;
     af_info_t info;
     return load(af_open(path, &info), &info);
@@ -196,7 +197,7 @@ int game_sound_load_mem(const void *buf, size_t n)
 {
     if (!buf || !gaudio_is_open())
         return fail(buf ? EBADF : EINVAL);
-    if (need_stream() < 0)
+    if (gsound_open_stream() < 0)
         return -1;
     af_info_t info;
     return load(af_open_mem(buf, n, &info), &info);

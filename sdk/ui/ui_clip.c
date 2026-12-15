@@ -3,19 +3,12 @@
 // for their editing commands: the keys, the paste filter, the built-in
 // right-click menu.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define HID_C 0x06
-#define HID_V 0x19
-#define HID_X 0x1B
-#define HID_Y 0x1C
-#define HID_Z 0x1D
-#define HID_BACKSPACE 0x2A
-#define HID_INSERT 0x49
-#define HID_DELETE 0x4C
 
 int ui_clip_set_text(const char *utf8, size_t n)
 {

@@ -3,19 +3,10 @@
 // The rows live here (ui_items); the popup's list box shows the same store
 // (ui__list_new_popup) and the ui_list_* calls work on a drop-down too.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 
-#define HID_ENTER 0x28
-#define HID_ESC 0x29
-#define HID_TAB 0x2B
-#define HID_SPACE 0x2C
-#define HID_F4 0x3D
-#define HID_HOME 0x4A
-#define HID_END 0x4D
-#define HID_DOWN 0x51
-#define HID_UP 0x52
-#define HID_KP_ENTER 0x58
 
 #define BORDER 2          // the sunken bevel
 #define PAD 3             // between the bevel and the text

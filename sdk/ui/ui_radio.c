@@ -2,13 +2,10 @@
 // selected at most, one Tab stop, arrows move the selection. UI_CHANGED
 // fires on the radio the user selected; ui_radio_set is silent.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 
-#define HID_RIGHT 0x4F
-#define HID_LEFT 0x50
-#define HID_DOWN 0x51
-#define HID_UP 0x52
 
 static int radio_proc(ui_widget *w, int msg, void *arg);
 

@@ -2,16 +2,11 @@
 // drag, wheel) or the keys. The user's changes emit UI_CHANGED; the program's
 // calls (ui_slider_set...) are silent.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdint.h>
 
-#define HID_PGUP 0x4B
-#define HID_HOME 0x4A
-#define HID_END 0x4D
-#define HID_PGDN 0x4E
-#define HID_RIGHT 0x4F
-#define HID_LEFT 0x50
 
 #define THUMB_W 10
 #define TRACK_H 4
@@ -104,8 +99,8 @@ static int key_down(ui_widget *w, slider *s, const ui_key *k)
     switch (k->hid) {
     case HID_LEFT:  user_set(w, s->value - s->step); return 1;
     case HID_RIGHT: user_set(w, s->value + s->step); return 1;
-    case HID_PGDN:  user_set(w, s->value - page); return 1;
-    case HID_PGUP:  user_set(w, s->value + page); return 1;
+    case HID_PAGEDOWN:  user_set(w, s->value - page); return 1;
+    case HID_PAGEUP:  user_set(w, s->value + page); return 1;
     case HID_HOME:  user_set(w, s->min); return 1;
     case HID_END:   user_set(w, s->max); return 1;
     }

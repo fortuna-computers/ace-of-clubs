@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "ui_internal.h"
+#include "ui_hid.h"
 #include "ui_term_internal.h"
 
 #define BLINK_MS 500   // cursor and blinking text
@@ -21,12 +22,6 @@
 #define WHEEL_LINES 3
 #define AUTOSCROLL_MS 50   // while a selection is dragged past the top or bottom edge
 
-#define HID_C 0x06
-#define HID_V 0x19
-#define HID_PAGEUP 0x4B
-#define HID_PAGEDOWN 0x4E
-#define HID_DOWN 0x51
-#define HID_UP 0x52
 
 enum { DRAG_NONE, DRAG_SELECT, DRAG_REPORT };
 enum { MENU_COPY = UI_EDIT_COPY + 1, MENU_PASTE = UI_EDIT_PASTE + 1,

@@ -1,15 +1,12 @@
 // Windows (ui_internal.h): created on the WM, the window proc (the face,
 // Tab, Enter and Esc), and the WM's events for them.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define HID_ENTER 0x28
-#define HID_ESC 0x29
-#define HID_TAB 0x2B
-#define HID_KP_ENTER 0x58
 
 // Enter / Esc: DEFAULT_KEY to the window's default / cancel widget.
 static int default_key(ui_widget *target, ui_key *k)

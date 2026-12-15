@@ -7,21 +7,13 @@
 // change (`sync_out`). One code point is one font cell (font 0 is fixed
 // width), so the view works in cells: `scroll` is the first visible cell.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define HID_ENTER 0x28
-#define HID_BACKSPACE 0x2A
-#define HID_A 0x04
-#define HID_HOME 0x4A
-#define HID_DELETE 0x4C
-#define HID_END 0x4D
-#define HID_RIGHT 0x4F
-#define HID_LEFT 0x50
-#define HID_KP_ENTER 0x58
 
 #define PAD 3                 // between the bevel and the text
 #define DEFAULT_MAX 255
@@ -33,8 +25,7 @@ typedef struct {
     bool dragging;            // the left button went down on the field
     bool by_word;             // ... with a double-click: the drag extends by words
     size_t word_from, word_to;   // the double-clicked word (bytes)
-    bool blink_on;            // the cursor is in its visible half
-    int timer;                // the blink timer's id; 0: none
+    ui__caret caret;          // the blinking caret
     size_t scroll;            // first visible cell
     bool own_menu;            // the built-in Cut/Copy/Paste menu is open
 } field;
@@ -51,16 +42,10 @@ static void sync_out(ui_widget *w, field *f)
     w->text = f->ed.text;
 }
 
-static int cell_w(ui_widget *w)
-{
-    int cw = ui_text_width(w, "0");
-    return cw > 0 ? cw : 1;
-}
-
 // Whole cells that fit between the paddings (at least 1).
 static size_t visible(ui_widget *w)
 {
-    int n = (w->w - 2 * PAD) / cell_w(w);
+    int n = (w->w - 2 * PAD) / ui__cell_w(w);
     return n < 1 ? 1 : (size_t)n;
 }
 
@@ -99,43 +84,6 @@ static void fix_scroll(ui_widget *w, field *f)
 
 // ---- Blink ------------------------------------------------------------------------
 
-static void blink_tick(int id, void *user)
-{
-    (void)id;
-    ui_widget *w = user;
-    if (w->dying)
-        return;   // the destroy cancels the timer
-    field *f = ui_widget_data(w);
-    if (!ui_widget_has_focus(w)) {
-        ui_timer_cancel(f->timer);
-        f->timer = 0;
-        ui_widget_invalidate(w);
-        return;
-    }
-    f->blink_on = !f->blink_on;
-    ui_widget_invalidate(w);
-}
-
-// The timer runs only while the field has the focus and its window the
-// keyboard; restart shows the cursor and starts a new period.
-static void blink_sync(ui_widget *w, field *f, bool restart)
-{
-    bool want = ui_widget_has_focus(w) && ui_widget_enabled(w);
-    if (!want || restart) {
-        if (f->timer != 0)
-            ui_timer_cancel(f->timer);
-        f->timer = 0;
-    }
-    if (!want)
-        return;
-    if (restart || f->timer == 0)
-        f->blink_on = true;
-    if (f->timer == 0) {
-        int id = ui_timer(UI_CURSOR_BLINK_MS, true, blink_tick, w);
-        f->timer = id > 0 ? id : 0;
-    }
-}
-
 // ---- Painting -------------------------------------------------------------------------
 
 // Draw cells [from, to) of s (already limited to the visible ones) at cell
@@ -151,7 +99,7 @@ static void draw_cells(ui_widget *w, const char *s, size_t from, size_t to, size
         return;
     memcpy(piece, s + b0, b1 - b0);
     piece[b1 - b0] = '\0';
-    ui_draw_text(w, PAD + (int)(from - first) * cell_w(w), (w->h - ui_font_height(w)) / 2, piece,
+    ui_draw_text(w, PAD + (int)(from - first) * ui__cell_w(w), (w->h - ui_font_height(w)) / 2, piece,
                  fg, -1);
     free(piece);
 }
@@ -159,9 +107,9 @@ static void draw_cells(ui_widget *w, const char *s, size_t from, size_t to, size
 static void paint(ui_widget *w, field *f)
 {
     bool enabled = ui_widget_enabled(w);
-    blink_sync(w, f, false);
+    ui__caret_sync(w, &f->caret, false);
     fix_scroll(w, f);
-    int cw = cell_w(w), fh = ui_font_height(w), ty = (w->h - fh) / 2;
+    int cw = ui__cell_w(w), fh = ui_font_height(w), ty = (w->h - fh) / 2;
     ui_draw_rect(w, 0, 0, w->w, w->h, ui_color(enabled ? UI_COLOR_FIELD : UI_COLOR_FACE), true);
     ui_draw_bevel(w, 0, 0, w->w, w->h, true);
 
@@ -200,7 +148,7 @@ static void paint(ui_widget *w, field *f)
     draw_cells(w, s, sa, sb, first, ui_color(UI_COLOR_HIGHLIGHT_TEXT));
     draw_cells(w, s, sb, last, first, fg);
     free(stars);
-    if (focused && f->blink_on) {
+    if (focused && f->caret.on) {
         int x = PAD + (int)(cell_of(real, f->ed.cur) - first) * cw;
         ui_draw_line(w, x, ty, x, ty + fh - 1, ui_color(UI_COLOR_FIELD_TEXT));
     }
@@ -215,22 +163,17 @@ static void done(ui_widget *w, field *f, bool changed)
 {
     sync_out(w, f);
     fix_scroll(w, f);
-    blink_sync(w, f, true);
+    ui__caret_sync(w, &f->caret, true);
     ui_widget_invalidate(w);
     if (changed)
         ui_emit(w, UI_CHANGED, NULL);
-}
-
-static void out_of_memory(void)
-{
-    ui__fail("ui_field", ENOMEM, "out of memory");
 }
 
 static void put(ui_widget *w, field *f, const char *utf8, bool typed)
 {
     int err = typed ? ui__edit_type(&f->ed, utf8) : ui__edit_insert(&f->ed, utf8);
     if (err == ENOMEM)
-        out_of_memory();
+        ui__out_of_memory("ui_field");
     sync_out(w, f);
     done(w, f, err == 0);
 }
@@ -239,11 +182,7 @@ static void put(ui_widget *w, field *f, const char *utf8, bool typed)
 
 static int paste(ui_widget *w, field *f)
 {
-    ui_edit *e = &f->ed;
-    size_t a, b;
-    ui__edit_range(e, &a, &b);
-    size_t room = e->max == 0 ? SIZE_MAX : e->max - (ui__edit_len(e) - (b - a));
-    char *text = ui__clip_paste_text(false, room);
+    char *text = ui__edit_paste_text(&f->ed, false);
     if (text == NULL)
         return -1;
     int r = 0;
@@ -272,7 +211,7 @@ static int edit_cmd(ui_widget *w, field *f, ui_edit_cmd cmd)
             return 1;
         bool changed = false;
         if (ui__edit_delete(e, 1, false, &changed) == ENOMEM)
-            out_of_memory();
+            ui__out_of_memory("ui_field");
         done(w, f, changed);
         return 1;
     }
@@ -287,7 +226,7 @@ static int edit_cmd(ui_widget *w, field *f, ui_edit_cmd cmd)
         bool changed = false;
         int err = cmd == UI_EDIT_UNDO ? ui__edit_undo(e, &changed) : ui__edit_redo(e, &changed);
         if (err == ENOMEM)
-            out_of_memory();
+            ui__out_of_memory("ui_field");
         if (!changed)
             return 0;
         done(w, f, true);
@@ -370,7 +309,7 @@ static bool key_down(ui_widget *w, field *f, const ui_key *k)
     case HID_BACKSPACE:
     case HID_DELETE:
         if (ui__edit_delete(e, k->hid == HID_BACKSPACE ? -1 : 1, ctrl, &changed) == ENOMEM)
-            out_of_memory();
+            ui__out_of_memory("ui_field");
         break;
     case HID_A:
         if (!ctrl || shift)
@@ -389,11 +328,6 @@ static bool key_down(ui_widget *w, field *f, const ui_key *k)
     return true;
 }
 
-static bool is_printable(uint32_t ch)
-{
-    return ch >= 0x20 && ch != 0x7F && !(ch >= 0x80 && ch < 0xA0);
-}
-
 // The cell under pointer column x: with round, the nearest boundary (a
 // cursor place), else the character under it. Past an edge, one cell beyond
 // the view, so dragging scrolls a cell per motion event.
@@ -401,7 +335,7 @@ static size_t cell_at(ui_widget *w, field *f, int x, bool round)
 {
     const char *s = ui__edit_str(&f->ed);
     size_t count = ui__utf8_count(s), vis = visible(w), cell;
-    int cw = cell_w(w);
+    int cw = ui__cell_w(w);
     if (x < PAD)
         cell = f->scroll > 0 ? f->scroll - 1 : 0;
     else if (x >= w->w - PAD)
@@ -456,14 +390,12 @@ static int field_proc(ui_widget *w, int msg, void *arg)
         f->ed.max = DEFAULT_MAX;
         return 1;
     case UI_MSG_DESTROY:
-        if (f->timer != 0)
-            ui_timer_cancel(f->timer);
-        f->timer = 0;
+        ui__caret_stop(&f->caret);
         ui__edit_free(&f->ed);
         return 1;
     case UI_MSG_FIT: {
         ui_size *s = arg;
-        s->w = DEFAULT_CELLS * cell_w(w) + 2 * PAD;
+        s->w = DEFAULT_CELLS * ui__cell_w(w) + 2 * PAD;
         s->h = ui_font_height(w) + 2 * PAD;
         return 1;
     }
@@ -490,13 +422,13 @@ static int field_proc(ui_widget *w, int msg, void *arg)
         // that follows puts the cursor where it landed.
         ui__edit_select(&f->ed, 0, ui__edit_len(&f->ed));
         fix_scroll(w, f);
-        blink_sync(w, f, true);
+        ui__caret_sync(w, &f->caret, true);
         return 1;
     case UI_MSG_FOCUS_OUT:
     case UI_MSG_ENABLE:
         f->dragging = false;
         f->by_word = false;
-        blink_sync(w, f, false);
+        ui__caret_sync(w, &f->caret, false);
         ui_widget_invalidate(w);
         return 1;
     case UI_MSG_MOUSE_DOWN: {
@@ -527,7 +459,7 @@ static int field_proc(ui_widget *w, int msg, void *arg)
         return key_down(w, f, arg);
     case UI_MSG_CHAR: {
         const ui_key *k = arg;
-        if ((k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER)) || !is_printable(k->ch))
+        if ((k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER)) || !ui__is_printable(k->ch))
             return 0;
         put(w, f, k->utf8, true);
         return 1;

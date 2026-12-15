@@ -7,6 +7,7 @@
 // Columns (in font cells): the offset 0-8 ("%08X:"), hex byte i at
 // 11 + 3i + (i >= 8) (two cells), '|' at 60, ASCII byte i at 61 + i, '|' at 77.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdint.h>
@@ -14,19 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define HID_A 0x04
-#define HID_BACKSPACE 0x2A
-#define HID_INSERT 0x49
-#define HID_DELETE 0x4C
-#define HID_TAB 0x2B
-#define HID_PAGEUP 0x4B
-#define HID_HOME 0x4A
-#define HID_END 0x4D
-#define HID_PAGEDOWN 0x4E
-#define HID_RIGHT 0x4F
-#define HID_LEFT 0x50
-#define HID_DOWN 0x51
-#define HID_UP 0x52
 
 #define BORDER 2              // the sunken bevel
 #define PAD 3                 // between the widget's edge and the text

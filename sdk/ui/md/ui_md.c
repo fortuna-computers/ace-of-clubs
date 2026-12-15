@@ -9,18 +9,8 @@
 
 #include "md_internal.h"
 #include "ui_internal.h"
+#include "ui_hid.h"
 
-#define HID_A 0x04
-#define HID_ENTER 0x28
-#define HID_TAB 0x2B
-#define HID_SPACE 0x2C
-#define HID_PAGEUP 0x4B
-#define HID_HOME 0x4A
-#define HID_END 0x4D
-#define HID_PAGEDOWN 0x4E
-#define HID_DOWN 0x51
-#define HID_UP 0x52
-#define HID_KP_ENTER 0x58
 
 #define BORDER 2              // the sunken bevel
 #define MARGIN 4              // the layout's own margin around the page (md_layout.c)

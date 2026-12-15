@@ -2,20 +2,12 @@
 // rows that don't fit, single and extended-multi selection, a current row
 // (the keyboard cursor) and an anchor for range selection.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define HID_ENTER 0x28
-#define HID_SPACE 0x2C
-#define HID_HOME 0x4A
-#define HID_PGUP 0x4B
-#define HID_END 0x4D
-#define HID_PGDN 0x4E
-#define HID_DOWN 0x51
-#define HID_UP 0x52
-#define HID_KP_ENTER 0x58
 
 #define BORDER 2          // the sunken bevel and a pixel inside it
 #define PAD 2             // between the border and the text
@@ -85,48 +77,22 @@ static void layout(ui_widget *w, list *l)
 {
     if (l->bar == NULL)
         return;
-    int vis = visible_rows(w);
-    if (l->top > top_max(w, l)) {
-        l->top = top_max(w, l);
+    if (ui__vscroll_layout(w, l->bar, &l->bar_shown, BORDER, l->it->n, visible_rows(w), &l->top))
         inv_text(w, l);
-    }
-    bool show = l->it->n > vis && w->h > 2 * BORDER && w->w > 2 * BORDER + UI_SCROLL_SIZE;
-    int bx = w->w - BORDER - UI_SCROLL_SIZE, bh = w->h - 2 * BORDER;
-    int cx, cy, cw, ch;
-    ui_widget_rect(l->bar, &cx, &cy, &cw, &ch);
-    if (show && (cx != bx || cy != BORDER || cw != UI_SCROLL_SIZE || ch != bh))
-        ui_widget_move(l->bar, bx, BORDER, UI_SCROLL_SIZE, bh);
-    if (show != l->bar_shown) {
-        l->bar_shown = show;
-        ui_widget_show(l->bar, show);
-        ui_widget_invalidate_rect(w, BORDER, BORDER, w->w - 2 * BORDER, w->h - 2 * BORDER);
-    }
-    ui_scroll_set(l->bar, 0, l->it->n, vis, l->top);
 }
 
 // Scroll to row t (clamped): true when the view moved.
 static bool set_top(ui_widget *w, list *l, int t)
 {
-    int max = top_max(w, l);
-    t = t < 0 ? 0 : t > max ? max : t;
-    if (t == l->top)
+    if (!ui__vscroll_set_top(&l->top, l->bar, t, top_max(w, l)))
         return false;
-    l->top = t;
-    if (l->bar != NULL)
-        ui_scroll_set_value(l->bar, t);
     inv_text(w, l);
     return true;
 }
 
 static void ensure_visible(ui_widget *w, list *l, int i)
 {
-    if (i < 0)
-        return;
-    int vis = visible_rows(w);
-    if (i < l->top)
-        set_top(w, l, i);
-    else if (i >= l->top + vis)
-        set_top(w, l, i - vis + 1);
+    set_top(w, l, ui__vscroll_reveal(l->top, visible_rows(w), i));
 }
 
 // ---- Selection ---------------------------------------------------------------------
@@ -404,8 +370,8 @@ static int key_down(ui_widget *w, list *l, const ui_key *k)
     switch (k->hid) {
     case HID_UP: to = l->cur - 1; break;
     case HID_DOWN: to = l->cur + 1; break;
-    case HID_PGUP: to = l->cur - page; break;
-    case HID_PGDN: to = l->cur + page; break;
+    case HID_PAGEUP: to = l->cur - page; break;
+    case HID_PAGEDOWN: to = l->cur + page; break;
     case HID_HOME: to = 0; break;
     case HID_END: to = n - 1; break;
     case HID_SPACE: to = l->cur; break;

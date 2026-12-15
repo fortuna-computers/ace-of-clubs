@@ -1,12 +1,11 @@
 // Input (ui_internal.h): the card's mouse and keyboard events routed to
 // widgets, the keyboard focus and the Tab order.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdlib.h>
 
-#define HID_F10 0x43
-#define HID_MENU 0x65   // the Menu (Application) key
 
 // ---- Focus and Tab order ------------------------------------------------------
 

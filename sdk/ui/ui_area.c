@@ -8,26 +8,13 @@
 // The whole text is laid out again on every change of text or width: fine
 // at the default 16 KB, measure before optimizing.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define HID_ENTER 0x28
-#define HID_BACKSPACE 0x2A
-#define HID_TAB 0x2B
-#define HID_A 0x04
-#define HID_PAGEUP 0x4B
-#define HID_HOME 0x4A
-#define HID_DELETE 0x4C
-#define HID_END 0x4D
-#define HID_PAGEDOWN 0x4E
-#define HID_RIGHT 0x4F
-#define HID_LEFT 0x50
-#define HID_DOWN 0x51
-#define HID_UP 0x52
-#define HID_KP_ENTER 0x58
 
 #define BORDER 2              // the sunken bevel
 #define PAD 3                 // between the widget's edge and the text
@@ -44,9 +31,8 @@ typedef struct {
     bool dragging;            // the left button went down on the area
     bool by_word;             // ... with a double-click: the drag extends by words
     size_t word_from, word_to;   // the double-clicked word (bytes)
-    bool blink_on;            // the cursor is in its visible half
     bool vshown, hshown;
-    int timer;                // the blink timer's id; 0: none
+    ui__caret caret;          // the blinking caret
     int top;                  // first visible row
     int left;                 // first visible cell (NOWRAP)
     int goal;                 // the column Up/Down keep; -1: none
@@ -71,18 +57,7 @@ static void sync_out(ui_widget *w, area *a)
     w->text = a->ed.text;
 }
 
-static void out_of_memory(void)
-{
-    ui__fail("ui_area", ENOMEM, "out of memory");
-}
-
 // ---- Geometry ------------------------------------------------------------------------
-
-static int cell_w(ui_widget *w)
-{
-    int cw = ui_text_width(w, "0");
-    return cw > 0 ? cw : 1;
-}
 
 static int text_right(ui_widget *w, const area *a)
 {
@@ -96,7 +71,7 @@ static int text_bottom(ui_widget *w, const area *a)
 
 static int vis_cells(ui_widget *w, const area *a)
 {
-    int n = (text_right(w, a) - PAD) / cell_w(w);
+    int n = (text_right(w, a) - PAD) / ui__cell_w(w);
     return n < 1 ? 1 : n;
 }
 
@@ -150,7 +125,7 @@ static void relayout(ui_widget *w, area *a)
         a->vshown = v;
         a->hshown = h;
         if (ui__rows_layout(&a->rows, s, vis_cells(w, a), a->wrap) != 0) {
-            out_of_memory();
+            ui__out_of_memory("ui_area");
             return;
         }
         bool nv = v || a->rows.n > vis_rows(w, a);
@@ -233,43 +208,6 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
 
 // ---- Blink ---------------------------------------------------------------------------
 
-static void blink_tick(int id, void *user)
-{
-    (void)id;
-    ui_widget *w = user;
-    if (w->dying)
-        return;   // the destroy cancels the timer
-    area *a = ui_widget_data(w);
-    if (!ui_widget_has_focus(w)) {
-        ui_timer_cancel(a->timer);
-        a->timer = 0;
-        ui_widget_invalidate(w);
-        return;
-    }
-    a->blink_on = !a->blink_on;
-    ui_widget_invalidate(w);
-}
-
-// The timer runs only while the area has the focus and its window the
-// keyboard; restart shows the cursor and starts a new period.
-static void blink_sync(ui_widget *w, area *a, bool restart)
-{
-    bool want = ui_widget_has_focus(w) && ui_widget_enabled(w);
-    if (!want || restart) {
-        if (a->timer != 0)
-            ui_timer_cancel(a->timer);
-        a->timer = 0;
-    }
-    if (!want)
-        return;
-    if (restart || a->timer == 0)
-        a->blink_on = true;
-    if (a->timer == 0) {
-        int id = ui_timer(UI_CURSOR_BLINK_MS, true, blink_tick, w);
-        a->timer = id > 0 ? id : 0;
-    }
-}
-
 // ---- Painting ------------------------------------------------------------------------
 
 // Draw the code points of s[from, to) that start at cell col_from of their
@@ -280,7 +218,7 @@ static void draw_run(ui_widget *w, const area *a, const char *s, size_t from, si
 {
     if (to <= from)
         return;
-    int left = a->left, vis = vis_cells(w, a), cw = cell_w(w);
+    int left = a->left, vis = vis_cells(w, a), cw = ui__cell_w(w);
     char *buf = malloc((to - from) * 8 + 1);
     if (buf == NULL)
         return;
@@ -324,7 +262,7 @@ static void paint_row(ui_widget *w, const area *a, int k, int y, bool focused, i
         sa = clamp_to(lo, rs, re);
         sb = clamp_to(hi, rs, re);
     }
-    int cw = cell_w(w), left = a->left, vis = vis_cells(w, a);
+    int cw = ui__cell_w(w), left = a->left, vis = vis_cells(w, a);
     if (sb > sa) {
         int c0 = ui__rows_col(&a->rows, s, k, sa), c1 = ui__rows_col(&a->rows, s, k, sb);
         c0 = c0 < left ? left : c0;
@@ -342,8 +280,8 @@ static void paint_row(ui_widget *w, const area *a, int k, int y, bool focused, i
 static void paint(ui_widget *w, area *a)
 {
     bool enabled = ui_widget_enabled(w);
-    blink_sync(w, a, false);
-    int cw = cell_w(w), fh = ui_font_height(w);
+    ui__caret_sync(w, &a->caret, false);
+    int cw = ui__cell_w(w), fh = ui_font_height(w);
     ui_draw_rect(w, 0, 0, w->w, w->h,
                  ui_color(enabled && !a->readonly ? UI_COLOR_FIELD : UI_COLOR_FACE), true);
     ui_draw_bevel(w, 0, 0, w->w, w->h, true);
@@ -355,7 +293,7 @@ static void paint(ui_widget *w, area *a)
     int vr = vis_rows(w, a);
     for (int i = 0; i < vr && a->top + i < a->rows.n; i++)
         paint_row(w, a, a->top + i, PAD + i * fh, focused, fg);
-    if (focused && a->blink_on) {
+    if (focused && a->caret.on) {
         int row = cursor_row(a);
         int col = ui__rows_col(&a->rows, ui__edit_str(&a->ed), row, a->ed.cur) - a->left;
         if (row >= a->top && row < a->top + vr && col >= 0 && col <= vis_cells(w, a)) {
@@ -390,7 +328,7 @@ static void done(ui_widget *w, area *a, bool changed)
 {
     sync_out(w, a);
     relayout_and_show(w, a);
-    blink_sync(w, a, true);
+    ui__caret_sync(w, &a->caret, true);
     bool moved = a->ed.cur != a->rep_cur || a->ed.anchor != a->rep_anchor;
     a->rep_cur = a->ed.cur;
     a->rep_anchor = a->ed.anchor;
@@ -406,7 +344,7 @@ static void put(ui_widget *w, area *a, const char *utf8, bool typed)
 {
     int err = typed ? ui__edit_type(&a->ed, utf8) : ui__edit_insert(&a->ed, utf8);
     if (err == ENOMEM)
-        out_of_memory();
+        ui__out_of_memory("ui_area");
     sync_out(w, a);
     a->at_row_end = false;
     a->goal = -1;
@@ -447,11 +385,7 @@ static bool activate(ui_widget *w, const ui_key *k)
 
 static int paste(ui_widget *w, area *a)
 {
-    ui_edit *e = &a->ed;
-    size_t s0, s1;
-    ui__edit_range(e, &s0, &s1);
-    size_t room = e->max == 0 ? SIZE_MAX : e->max - (ui__edit_len(e) - (s1 - s0));
-    char *text = ui__clip_paste_text(true, room);
+    char *text = ui__edit_paste_text(&a->ed, true);
     if (text == NULL)
         return -1;
     int r = 0;
@@ -480,7 +414,7 @@ static int edit_cmd(ui_widget *w, area *a, ui_edit_cmd cmd)
             return 1;
         bool changed = false;
         if (ui__edit_delete(e, 1, false, &changed) == ENOMEM)
-            out_of_memory();
+            ui__out_of_memory("ui_area");
         a->at_row_end = false;
         a->goal = -1;
         done(w, a, changed);
@@ -501,7 +435,7 @@ static int edit_cmd(ui_widget *w, area *a, ui_edit_cmd cmd)
         bool changed = false;
         int err = cmd == UI_EDIT_UNDO ? ui__edit_undo(e, &changed) : ui__edit_redo(e, &changed);
         if (err == ENOMEM)
-            out_of_memory();
+            ui__out_of_memory("ui_area");
         if (!changed)
             return 0;
         a->at_row_end = false;
@@ -612,7 +546,7 @@ static bool key_down(ui_widget *w, area *a, const ui_key *k)
         if (a->readonly)
             return false;
         if (ui__edit_delete(e, k->hid == HID_BACKSPACE ? -1 : 1, ctrl, &changed) == ENOMEM)
-            out_of_memory();
+            ui__out_of_memory("ui_area");
         break;
     case HID_A:
         if (!ctrl || shift)
@@ -644,11 +578,6 @@ static bool key_down(ui_widget *w, area *a, const ui_key *k)
     return true;
 }
 
-static bool is_printable(uint32_t ch)
-{
-    return ch >= 0x20 && ch != 0x7F && !(ch >= 0x80 && ch < 0xA0);
-}
-
 // ---- Mouse ---------------------------------------------------------------------------
 
 // The byte under the pointer: with round, the nearest boundary (a cursor
@@ -659,7 +588,7 @@ static bool is_printable(uint32_t ch)
 static size_t hit(ui_widget *w, area *a, const ui_mouse *m, bool round, bool *at_end)
 {
     const char *s = ui__edit_str(&a->ed);
-    int fh = ui_font_height(w), cw = cell_w(w), vc = vis_cells(w, a), vr = vis_rows(w, a);
+    int fh = ui_font_height(w), cw = ui__cell_w(w), vc = vis_cells(w, a), vr = vis_rows(w, a);
     int row;
     if (m->y < PAD)
         row = a->top - 1;
@@ -747,15 +676,13 @@ static int area_proc(ui_widget *w, int msg, void *arg)
     area *a = sync_in(w);
     switch (msg) {
     case UI_MSG_DESTROY:
-        if (a->timer != 0)
-            ui_timer_cancel(a->timer);
-        a->timer = 0;
+        ui__caret_stop(&a->caret);
         ui__rows_free(&a->rows);
         ui__edit_free(&a->ed);
         return 1;
     case UI_MSG_FIT: {
         ui_size *s = arg;
-        s->w = FIT_CELLS * cell_w(w) + PAD + BORDER + UI_SCROLL_SIZE;
+        s->w = FIT_CELLS * ui__cell_w(w) + PAD + BORDER + UI_SCROLL_SIZE;
         s->h = FIT_ROWS * ui_font_height(w) + 2 * PAD;
         return 1;
     }
@@ -790,14 +717,14 @@ static int area_proc(ui_widget *w, int msg, void *arg)
         relayout_and_show(w, a);
         return 1;
     case UI_MSG_FOCUS_IN:
-        blink_sync(w, a, true);
+        ui__caret_sync(w, &a->caret, true);
         ui_widget_invalidate(w);
         return 1;
     case UI_MSG_FOCUS_OUT:
     case UI_MSG_ENABLE:
         a->dragging = false;
         a->by_word = false;
-        blink_sync(w, a, false);
+        ui__caret_sync(w, &a->caret, false);
         ui_widget_invalidate(w);
         return 1;
     case UI_MSG_MOUSE_DOWN: {
@@ -832,7 +759,7 @@ static int area_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_CHAR: {
         const ui_key *k = arg;
         if (a->readonly || (k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER))
-            || !is_printable(k->ch))
+            || !ui__is_printable(k->ch))
             return 0;
         put(w, a, k->utf8, true);
         return 1;

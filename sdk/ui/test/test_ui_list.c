@@ -571,8 +571,27 @@ static void test_disabled(void)
     ui_exit();
 }
 
+// ---- The row scrolling list and tree share (ui_scroll.c) ----------------------------
+
+static void test_rows_scroll(void)
+{
+    // reveal: inside stays, above goes to the row, below shows it last, none stays
+    assert(ui__vscroll_reveal(5, 10, 7) == 5);
+    assert(ui__vscroll_reveal(5, 10, 5) == 5 && ui__vscroll_reveal(5, 10, 14) == 5);
+    assert(ui__vscroll_reveal(5, 10, 3) == 3);
+    assert(ui__vscroll_reveal(5, 10, 15) == 6);
+    assert(ui__vscroll_reveal(5, 10, -1) == 5);
+    // set_top: clamped at 0 and at max; false when it does not move
+    int top = 4;
+    assert(!ui__vscroll_set_top(&top, NULL, 4, 9) && top == 4);
+    assert(ui__vscroll_set_top(&top, NULL, 99, 9) && top == 9);
+    assert(!ui__vscroll_set_top(&top, NULL, 12, 9) && top == 9);
+    assert(ui__vscroll_set_top(&top, NULL, -3, 9) && top == 0);
+}
+
 int main(void)
 {
+    test_rows_scroll();
     test_items();
     test_api();
     test_remove_shifts();

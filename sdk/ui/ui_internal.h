@@ -296,12 +296,26 @@ int ui__theme_fetch(void);
 void ui__theme_defaults(void);
 void ui__theme_changed(void);
 
-// ---- ui_toggle.c (check box and radio button) ----
-// The state both keep first in their data block.
+// ---- ui_press.c (the press state of the button, check box and radio button) ----
 typedef struct {
     bool mouse;      // pressed with the mouse, pointer still over the widget
     bool captured;   // the left button is held, from this widget's press
     bool space;      // Space is down
+} ui__press;
+
+bool ui__press_looks_pressed(const ui__press *p);
+
+// Handles the messages that press a widget: left mouse down, move, up, Space down and up,
+// focus out (cancels a Space press) and disabling. activate runs on release over the
+// widget or on Space up. Returns what the widget proc returns for a message it handled
+// (1, or 0 for what is not a press: another button or key, Space up with no Space down), or -1
+// when the message is none of those (the proc goes on).
+int ui__press_msg(ui_widget *w, ui__press *p, int msg, void *arg, void (*activate)(ui_widget *));
+
+// ---- ui_toggle.c (check box and radio button) ----
+// The state both keep first in their data block.
+typedef struct {
+    ui__press press;
     bool on;         // checked / selected
 } ui_toggle;
 
@@ -426,6 +440,23 @@ int ui__clip_menu_undo(ui_widget *w, const ui_context *c, bool can_undo, bool ca
 // The command of a built-in menu item id; -1 for another id.
 int ui__clip_menu_cmd(int id);
 
+// ---- ui_textedit.c: what the text field and the text area share (16.26d) ----
+// The blinking caret: keep one in the widget's data; call ui__caret_sync on focus, enable and
+// each change (restart shows the caret and starts a new period) and ui__caret_stop on destroy.
+typedef struct {
+    ui_widget *w;    // set by ui__caret_sync
+    bool on;         // the caret is in its visible half
+    int timer;       // the blink timer's id; 0: none
+} ui__caret;
+void ui__caret_sync(ui_widget *w, ui__caret *c, bool restart);
+void ui__caret_stop(ui__caret *c);
+int ui__cell_w(ui_widget *w);                    // the width of one cell ("0"), at least 1
+bool ui__is_printable(uint32_t ch);               // a character a key may type
+void ui__out_of_memory(const char *fn);           // logs it, for the widget fn
+// The clipboard text a paste into e would take (multiline: keeps line ends), cut to the room
+// left under e's maximum; NULL on an error or nothing (as ui__clip_paste_text).
+char *ui__edit_paste_text(const ui_edit *e, bool multiline);
+
 // ---- ui_rows.c: the text area's layout (task 9.2.11) ----
 // A string cut into rows, with no widgets and no drawing. A '\n' ends a
 // row; the text after the last one is a row even when empty. Wrap (cells >=
@@ -468,6 +499,16 @@ void ui__draw_arrow(ui_widget *w, int x, int y, int bw, int bh, int dir, bool pr
 #define UI_REPEAT_DELAY_MS 400   // a held scrollbar button repeats after this
 #define UI_REPEAT_MS 50          // and then at this interval
 #define UI_THUMB_MIN 8           // the thumb's shortest length
+// Row scrolling shared by the list box and the tree view (top: the first visible row).
+// Where the top should be so that row i shows: top itself when it does, else the nearest.
+int ui__vscroll_reveal(int top, int vis, int i);
+// Scroll to row t clamped to 0..max, and the bar (may be NULL) with it: true when it moved
+// (the caller repaints).
+bool ui__vscroll_set_top(int *top, ui_widget *bar, int t, int max);
+// Show or hide the scrollbar (n rows, vis visible, border pixels around the rows) and set its
+// range and value; clamps *top first. true when *top was clamped (the caller repaints).
+bool ui__vscroll_layout(ui_widget *w, ui_widget *bar, bool *bar_shown, int border, int n, int vis,
+                     int *top);
 
 // ---- ui_items.c (the rows of a list box; the drop-down uses it too) ----
 typedef struct {

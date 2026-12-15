@@ -2,6 +2,7 @@
 // mapped to the buffer (code_buf.c) and the view's state (ui_code.c). Every
 // action ends in user_done, which tells the program: UI_CHANGED after an
 // edit, UI_CODE_CURSOR after the cursor or selection moved.
+#include "ui_hid.h"
 #include "code_internal.h"
 
 #include <errno.h>
@@ -10,28 +11,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define HID_A 0x04
-#define HID_F 0x09
-#define HID_H 0x0B
-#define HID_Y 0x1C
-#define HID_Z 0x1D
-#define HID_ENTER 0x28
-#define HID_BACKSPACE 0x2A
-#define HID_TAB 0x2B
-#define HID_LBRACKET 0x2F
-#define HID_RBRACKET 0x30
-#define HID_SLASH 0x38
-#define HID_F3 0x3C
-#define HID_HOME 0x4A
-#define HID_PAGEUP 0x4B
-#define HID_DELETE 0x4C
-#define HID_END 0x4D
-#define HID_PAGEDOWN 0x4E
-#define HID_RIGHT 0x4F
-#define HID_LEFT 0x50
-#define HID_DOWN 0x51
-#define HID_UP 0x52
-#define HID_KP_ENTER 0x58
 
 // Lay out, scroll and repaint after a user action, then tell the program
 // (last: a callback may destroy the widget).

@@ -4,12 +4,12 @@
 // move asks the widget under the pointer (UI_DRAG_OVER) and the release
 // drops. One drag per process; the payload is the program's.
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <stdlib.h>
 
 #define THRESHOLD 4       // px from the press, in x or y
 #define SCROLL_MS 100     // auto-scroll: one row per step
-#define HID_ESC 0x29
 
 typedef enum {
     IDLE,

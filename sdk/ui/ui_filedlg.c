@@ -2,6 +2,7 @@
 // Built like the font dialog (ui_fontdlg.c); the folder and path rules are in
 // ui_filedir.c. Design: .claude/modules/apps/ui.md, "File dialog (9.2.21)".
 #include "ui_internal.h"
+#include "ui_hid.h"
 
 #include <errno.h>
 #include <stdarg.h>
@@ -13,7 +14,6 @@
 
 #define LIST_ROWS 12
 #define CONTENT_CELLS 56
-#define HID_BACKSPACE 0x2A
 
 typedef struct {
     ui_window *dlg;

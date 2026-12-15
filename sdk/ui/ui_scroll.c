@@ -408,3 +408,47 @@ int ui_scroll_set_step(ui_widget *w, int step)
     s->step = step;
     return 0;
 }
+
+// ---- Row scrolling: what the list box and the tree view share (16.26d) ----------------
+
+int ui__vscroll_reveal(int top, int vis, int i)
+{
+    if (i < 0)
+        return top;
+    if (i < top)
+        return i;
+    return i >= top + vis ? i - vis + 1 : top;
+}
+
+bool ui__vscroll_set_top(int *top, ui_widget *bar, int t, int max)
+{
+    t = t < 0 ? 0 : t > max ? max : t;
+    if (t == *top)
+        return false;
+    *top = t;
+    if (bar != NULL)
+        ui_scroll_set_value(bar, t);
+    return true;
+}
+
+bool ui__vscroll_layout(ui_widget *w, ui_widget *bar, bool *bar_shown, int border, int n, int vis,
+                     int *top)
+{
+    int max = n - vis > 0 ? n - vis : 0;
+    bool clamped = *top > max;
+    if (clamped)
+        *top = max;
+    bool show = n > vis && w->h > 2 * border && w->w > 2 * border + UI_SCROLL_SIZE;
+    int bx = w->w - border - UI_SCROLL_SIZE, bh = w->h - 2 * border;
+    int cx, cy, cw, ch;
+    ui_widget_rect(bar, &cx, &cy, &cw, &ch);
+    if (show && (cx != bx || cy != border || cw != UI_SCROLL_SIZE || ch != bh))
+        ui_widget_move(bar, bx, border, UI_SCROLL_SIZE, bh);
+    if (show != *bar_shown) {
+        *bar_shown = show;
+        ui_widget_show(bar, show);
+        ui_widget_invalidate_rect(w, border, border, w->w - 2 * border, w->h - 2 * border);
+    }
+    ui_scroll_set(bar, 0, n, vis, *top);
+    return clamped;
+}

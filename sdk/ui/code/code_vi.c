@@ -12,24 +12,8 @@
 
 #include "ui.h"            // UI_MOD_*
 #include "ui_internal.h"   // ui__utf8_next, ui__utf8_prev
+#include "ui_hid.h"
 
-#define HID_A 0x04
-#define HID_Z 0x1D
-#define HID_ENTER 0x28
-#define HID_ESC 0x29
-#define HID_BACKSPACE 0x2A
-#define HID_TAB 0x2B
-#define HID_LBRACKET 0x2F
-#define HID_HOME 0x4A
-#define HID_PAGEUP 0x4B
-#define HID_DELETE 0x4C
-#define HID_END 0x4D
-#define HID_PAGEDOWN 0x4E
-#define HID_RIGHT 0x4F
-#define HID_LEFT 0x50
-#define HID_DOWN 0x51
-#define HID_UP 0x52
-#define HID_KP_ENTER 0x58
 
 // Keys after normalization: a Unicode character, or one of these.
 enum {

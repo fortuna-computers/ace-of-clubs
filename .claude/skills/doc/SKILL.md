@@ -4,13 +4,13 @@ description: Start a DOCUMENTATION session: moves and adds snippets in the docs 
 disable-model-invocation: true
 ---
 
-# DOCUMENTATION track (Sonnet)
+# DOCUMENTATION track (Sonnet or Haiku)
 
 Make this session a DOCUMENTATION session: moving things around and adding snippets to documents. Follow this file for the rest of the session and never act outside it. Any number of sessions in parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
 ## Start
 1. Read `.claude/STATUS.md` if you have not read it yet.
-2. Check the model (Sonnet). If this session runs another one, say so in one line and suggest `/model <name>`; don't block.
+2. Check the model: Sonnet or Haiku are fine. If this session runs another one, say so in one line and suggest `/model sonnet` (or `/model haiku`); don't block.
 3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.
 
 ## Rules

@@ -8,7 +8,7 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 `player-app.md` (11.10c1, c2; deleted); MP3 (11.11): [`mp3-smoke.md`](../../plans/mp3-smoke.md) (11.11a),
 [`mp3-lib.md`](../../plans/mp3-lib.md) (11.11b), [`audiofile.md`](../../plans/audiofile.md) (11.11c); behavior in
 `doc/developer/mp3.md` and `doc/developer/audiofile.md`. MOD (11.12):
-[`mod-lib.md`](../../plans/mod-lib.md) (11.12a), [`mod-play.md`](../../plans/mod-play.md) (11.12b); behavior in
+`mod-lib.md` (11.12a; deleted), [`mod-play.md`](../../plans/mod-play.md) (11.12b); behavior in
 `doc/developer/mod.md`.
 
 ## Code map
@@ -26,6 +26,7 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 
 - `programs/wm/player/player_fft.[ch]` (Q15 radix-2 FFT, Hann window, 16 log-spaced bands to levels 0..6), `test/test_player_fft.c` (host) (11.10c2). `player.c` keeps a mono ring of the fed frames and a 66 ms `spec_timer` that runs only while there is something to move.
 
+- `sdk/mod/mod.h`, `mod.c` (the MOD reader, 11.12a; `#include`s `micromod.c`; `ACE_MOD` in `sdk/ace.mk` and `ace-program.cmake`), `micromod.c`/`.h` (upstream unchanged; `README.ace`, `LICENSE`), `sdk/mod/test/test_mod.c` (host) with fixtures `*.mod` made by `make_mod.py`; `programs/tests/tone.mod` is a copy of `tone.mod`.
 - `sdk/mp3/minimp3.h` (upstream unchanged; `README.ace`, `LICENSE`), include dir `-I sdk/mp3` in `sdk/ace.mk` and `ace-program.cmake`; `programs/tests/mp3smoke/` (board measurement, not in the battery), fixtures `programs/tests/tone.mp3`, `tone128.mp3` made by `programs/tests/make_tone_mp3.sh` (11.11a).
 
 ## Decisions

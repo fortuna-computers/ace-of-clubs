@@ -1,0 +1,9 @@
+micromod (Martin Cameron, BSD-3; see LICENSE)
+https://github.com/martincameron/micromod
+Commit 83b5d9aebddb528ea177e115b0afed5d75f6b92a (master),
+vendored 2026-12-14 (task 11.12a).
+
+Upstream files unchanged: micromod.c and micromod.h from micromod-c/ (the
+licence is the repository's licence.txt). mod.c #includes micromod.c: do not
+compile micromod.c on its own. To update, re-copy both files and run
+test_mod (make test).

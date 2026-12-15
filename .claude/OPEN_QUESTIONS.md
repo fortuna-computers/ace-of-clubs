@@ -165,7 +165,7 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## MOD truncated samples (11.12a)
 
-- **MOD truncated samples.** Provisional, picked while planning: a `.mod` file shorter than its headers say, but holding the whole header and patterns (sample data cut short, common in files found online), opens with the missing bytes zero-padded; `mod_open_mem` never pads (`EINVAL`). Lives in `sdk/mod/mod.c` once built (plan [`mod-lib.md`](plans/mod-lib.md)). Revisit if a real file sounds wrong.
+- **MOD truncated samples.** Provisional, picked while planning: a `.mod` file shorter than its headers say, but holding the whole header and patterns (sample data cut short, common in files found online), opens with the missing bytes zero-padded; `mod_open_mem` never pads (`EINVAL`). Lives in `sdk/mod/mod.c`. Revisit if a real file sounds wrong.
 
 ## httpd (8.6b)
 

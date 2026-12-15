@@ -529,6 +529,10 @@ TESTS += test_mp3
 test_mp3_SRC   = ../sdk/mp3/test/test_mp3.c ../sdk/mp3/mp3.c
 test_mp3_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mp3 -DFIX_DIR=\"../sdk/mp3/test\"
 
+TESTS += test_mod
+test_mod_SRC   = ../sdk/mod/test/test_mod.c ../sdk/mod/mod.c
+test_mod_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mod -DFIX_DIR=\"../sdk/mod/test\"
+
 TESTS += test_audiofile
 test_audiofile_SRC   = ../sdk/audiofile/test/test_audiofile.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c
 test_audiofile_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -DFIX_DIR=\"../sdk/mp3/test\"

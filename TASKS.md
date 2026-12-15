@@ -61,7 +61,6 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 |---|:-:|---|---|
 | 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
 | 11.12 MOD playback (`modules/apps/player.md`, DECISIONS "MOD playback (11.12)"): micromod (Andre's OK 2026-12-14), `<mod.h>`, `AF_MOD` in `<audiofile.h>`, so `play`, `player` and game music take `.mod`. Order: a → b. | ✅ | | |
-| &nbsp;&nbsp;&nbsp;11.12a MOD reader `sdk/mod/` (vendored micromod, exact length, tick seek), generated fixtures, host tests, `doc/developer/mod.md`. Plan [`mod-lib.md`](.claude/plans/mod-lib.md); needs 11.11b. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;11.12b `AF_MOD` in `<audiofile.h>`; `play`, `player`, Files and game music take `.mod`; `audio.t`. Plan [`mod-play.md`](.claude/plans/mod-play.md); needs 11.12a, 11.11c. | ✅ | S | Sonnet |
 
 ### 12. Project webpage
@@ -322,6 +321,7 @@ What the shell (3) needs from the kernel.
 - [x] 11.11a minimp3 smoke: `sdk/mp3/minimp3.h` (eeac2cf, unchanged), `/sys/tests/mp3smoke`, `tone.mp3`/`tone128.mp3`; on the board 2.4 ms/frame mono 64k (RT x10.8), 3.0 ms/frame stereo 128k (RT x8.8), 17.5 KB stack (2026-12-14).
 - [x] 11.11b MP3 reader `sdk/mp3/mp3.[ch]` (`<mp3.h>`: Xing/Info exact length, estimate otherwise, TOC or proportional seek with a 3-frame pre-roll, ID3v2/v1/APE skipped), host `test_mp3` with ffmpeg-made fixtures, `doc/developer/mp3.md` (2026-12-14).
 - [x] 11.11c `<audiofile.h>` (`sdk/audiofile/`: sniffs WAV/MP3 by the first bytes, `exact` flag); `play` and `player` read through it (MP3 info line, `~` estimated length, 32 KB stacks), Files opens `.mp3`, `audio.t` (2026-12-14). Completes 11.11.
+- [x] 11.12a MOD reader `sdk/mod/mod.[ch]` (`<mod.h>`, micromod 83b5d9a vendored unchanged and `#include`d: exact length by walking ticks, seek by tick with silent replay so notes stay in phase, one MOD per process, truncated sample data zero-padded), host `test_mod` with generated fixtures (`make_mod.py`), `doc/developer/mod.md` (2026-12-14).
 
 ### 12. Project webpage
 

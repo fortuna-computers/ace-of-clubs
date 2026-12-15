@@ -167,7 +167,9 @@ Unmount all SD partitions, so the card can be removed. With files open
 (see fs_sd_open_files) it unmounts nothing and returns
 ESP_ERR_INVALID_STATE, unless force: then it closes them first, which
 writes what FatFs holds but not what is still in a FILE's own buffer;
-their owners' handles become invalid. Nothing mounted: ESP_OK.
+their owners' handles become invalid: files opened through the file
+module (`file_vfs_detach`) answer EIO to read, write, stat and sync until
+closed, and their fd numbers are freed. Nothing mounted: ESP_OK.
 
 ## fs_format_sd
 

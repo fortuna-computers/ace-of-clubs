@@ -32,6 +32,13 @@ typedef struct audio_pcm audio_pcm_t;   // audio.h
 // the VFS's error: -ENOENT, -EACCES, -ENFILE...; -ENOMEM.
 int file_open_path(const char *path, int flags, mode_t mode, file_t **out);
 
+// For a forced unmount: detach every open VFS file whose path is prefix or
+// under it. Each one's VFS fd is closed (so its number can be reused) and
+// the file is forgotten by later opens; the holders keep their file_t, and
+// reads, writes, stat and sync on it give -EIO until they close it.
+// Returns how many files were detached.
+int file_vfs_detach(const char *prefix);
+
 // A file on a terminal (one holder), or NULL when memory runs out. The
 // terminal counts its files (tty_file_opened): a pty's slave side lasts
 // while one is open.

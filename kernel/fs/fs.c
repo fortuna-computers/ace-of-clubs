@@ -3,6 +3,7 @@
 // per partition, and this file ties each window to a VFS path. The ROM disk
 // is fs_rom.c.
 #include "fs.h"
+#include "file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -269,6 +270,12 @@ int fs_sd_open_files(void)
 // Close every file still open on the mount, so FatFs writes what it holds.
 static void close_open_files(const mount_t *m)
 {
+    // Files opened through the file module first: their nodes keep the fd
+    // numbers, which must not outlive the mount (a reused number would send
+    // a holder's I/O to another file).
+    int detached = file_vfs_detach(m->info.path);
+    if (detached > 0)
+        ESP_LOGW(TAG, "%s: detached %d open files", m->info.path, detached);
     int fds[FD_MAX];
     int count = open_fds(m->info.path, fds, FD_MAX);
     if (count > FD_MAX)

@@ -281,6 +281,34 @@ static void test_writer_joins_reader(void)
     assert(file_close(r) == 0);
 }
 
+// A forced unmount detaches the files under a prefix: the fd is closed, the
+// holders get EIO, close still works, and a new open starts a fresh node.
+static void test_detach(void)
+{
+    file_t *w, *r, *other;
+    assert(file_open_path(path, O_RDWR | O_TRUNC, 0, &w) == 0);
+    assert(file_write(w, "abc", 3) == 3);
+    assert(file_open_path(path, O_RDONLY, 0, &r) == 0);
+    int fd = file_vfs_fd(w);
+    assert(file_vfs_detach("/nonexistent") == 0);
+    char prefix[64];
+    strcpy(prefix, path);
+    *strrchr(prefix, '/') = '\0';   // the directory holding the file
+    assert(file_vfs_detach(prefix) >= 1);
+    assert(!fd_open(fd));
+    char buf[4];
+    assert(file_read(r, buf, sizeof buf) == -EIO);
+    assert(file_write(w, "x", 1) == -EIO);
+    struct stat st;
+    assert(file_stat(r, &st) == -EIO);
+    assert(file_open_path(path, O_RDONLY, 0, &other) == 0);
+    assert(file_vfs_fd(other) != -1);
+    assert(file_read(other, buf, sizeof buf) == 3);
+    assert(file_close(w) == 0);
+    assert(file_close(r) == 0);
+    assert(file_close(other) == 0);
+}
+
 int main(void)
 {
     int fd = mkstemp(path);
@@ -301,6 +329,7 @@ int main(void)
     test_reader_follows_writer();
     test_seek_end_and_eof();
     test_writer_joins_reader();
+    test_detach();
     unlink(path);
     puts("file tests passed");
     return 0;

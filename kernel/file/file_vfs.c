@@ -28,6 +28,7 @@ typedef struct node {
     off_t fd_pos;         // where fd is; -1: unknown
     int holders;          // file_t's on this node
     bool writer;          // one of them may write
+    bool detached;        // off the list, fd closed (file_vfs_detach)
     pthread_mutex_t lock; // fd and fd_pos
 } node_t;
 
@@ -173,7 +174,7 @@ static int vfs_close(file_t *f)
     if (writer)
         n->writer = false;
     bool last = --n->holders == 0;
-    if (last) {
+    if (last && !n->detached) {
         node_t **p = &nodes;
         while (*p != n)
             p = &(*p)->next;
@@ -357,4 +358,35 @@ int file_open_path(const char *path, int flags, mode_t mode, file_t **out)
 int file_vfs_fd(file_t *f)
 {
     return f->ops == &vfs_ops ? f->u.vfs->node->fd : -1;
+}
+
+// A node detached: its fd is already closed and it is off the list.
+int file_vfs_detach(const char *prefix)
+{
+    size_t len = strlen(prefix);
+    while (len > 1 && prefix[len - 1] == '/')
+        len--;
+    int count = 0;
+    pthread_mutex_lock(&nodes_lock);
+    node_t **p = &nodes;
+    while (*p != NULL) {
+        node_t *n = *p;
+        bool under = strncmp(n->path, prefix, len) == 0
+                     && (n->path[len] == '/' || n->path[len] == '\0');
+        if (!under) {
+            p = &n->next;
+            continue;
+        }
+        *p = n->next;
+        pthread_mutex_lock(&n->lock);
+        if (n->fd >= 0)
+            close(n->fd);
+        n->fd = -1;   // holders now get -EIO (seek_node and friends)
+        n->fd_pos = -1;
+        n->detached = true;
+        pthread_mutex_unlock(&n->lock);
+        count++;
+    }
+    pthread_mutex_unlock(&nodes_lock);
+    return count;
 }

@@ -80,7 +80,9 @@ GPT disks are not read.
   FatFs's `f_chmod`. Every OS and fsck keeps the System bit; FatFs's `f_sync`
   keeps it too. A file created with an execute bit in its mode gets the System bit.
 - Removing the card: `eject` (kshell, or `ace_fs_eject`) unmounts it; with files
-  open it refuses unless forced.
+  open it refuses unless forced. A forced eject closes the open files: their
+  holders get `EIO` from then on (a later `close` still works), and a remounted
+  card never shares a descriptor number with them.
 
 ## Descriptors and open files
 

@@ -10,7 +10,7 @@ silence on its own. Sources plug in by registration: each one is a fill
 function the mixer calls once per block of `AUDIO_BLOCK` frames.
 
 Output is 44.1 kHz, 16-bit, interleaved L,R. The master volume is saved in
-`AUDIO_VOLUME_FILE` on the SD card. The mixer task is `audio_mix` (priority 10, core 1).
+`AUDIO_VOLUME_FILE` on the SD card, and the speaker switch in `AUDIO_SPEAKER_FILE` (`on` or `off`; missing or bad means on). The mixer task is `audio_mix` (priority 10, core 1).
 After the volume the mixer applies a peak limiter (instant attack, about 200 ms
 release) and a hard clamp to +-32767, so the sum never clips.
 
@@ -24,6 +24,7 @@ Kernel-internal interface (not available to programs). Functions return `esp_err
 - [`audio_beep`](#audio_beep)
 - [`audio_set_volume`](#audio_set_volume)
 - [`audio_get_volume`](#audio_get_volume)
+- [`audio_set_speaker`](#audio_set_speaker), [`audio_get_speaker`](#audio_get_speaker)
 - [`audio_stats`](#audio_stats)
 - [`synth_play`](#synth_play)
 - [`synth_set`](#synth_set)
@@ -58,6 +59,7 @@ typedef struct {
 #define AUDIO_VOLUME_MAX     100
 #define AUDIO_VOLUME_DEFAULT 50
 #define AUDIO_VOLUME_FILE    "/sd/var/volume"   // one line, e.g. "50\n"
+#define AUDIO_SPEAKER_FILE   "/sd/var/speaker"  // one line, "on" or "off"
 ```
 
 A sound source. Adds nframes of interleaved L,R samples (16-bit range, the
@@ -161,10 +163,36 @@ esp_err_t audio_set_volume(int v);
 Sets the master volume (0..`AUDIO_VOLUME_MAX`); applies from the next block
 (ramped, no click) and is saved to `AUDIO_VOLUME_FILE` about 1 s after the last
 change, by the `audio_save` task (priority 2): each change wakes it, it waits
-for 1 s without changes, then writes if the value differs from the last one
-saved. A failed write is logged and counted in `save_errors`; the volume still
+for 1 s without changes, then writes the volume and the speaker file, each if
+its value differs from the last one saved. A failed write is logged and counted in `save_errors`; the volume still
 applies. The gain is (v/100) squared. `ESP_ERR_INVALID_ARG`: out of range.
 `ESP_ERR_INVALID_STATE`: `audio_init` did not succeed.
+
+## audio_set_speaker
+
+### Synopsis
+
+```c fragment
+esp_err_t audio_set_speaker(bool on);
+```
+
+### Description
+
+Switches the speaker (the amp); the headphones always play. Saved to
+`AUDIO_SPEAKER_FILE` about 1 s after the last change, by the same `audio_save`
+task as the volume. `ESP_ERR_INVALID_STATE`: `audio_init` did not succeed.
+
+## audio_get_speaker
+
+### Synopsis
+
+```c fragment
+int audio_get_speaker(void);
+```
+
+### Description
+
+1 on, 0 off, -1 when `audio_init` did not succeed.
 
 ## audio_get_volume
 

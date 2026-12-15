@@ -45,6 +45,29 @@ int proc_ace_audio_set_volume(int v)
     return 0;
 }
 
+int proc_ace_audio_speaker(void)
+{
+    int on = audio_get_speaker();
+    if (on < 0) {
+        errno = ENODEV;
+        return -1;
+    }
+    return on;
+}
+
+int proc_ace_audio_set_speaker(int on)
+{
+    if (on != 0 && on != 1) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (audio_set_speaker(on == 1) != ESP_OK) {   // the mixer did not start
+        errno = ENODEV;
+        return -1;
+    }
+    return 0;
+}
+
 _Static_assert(sizeof(ace_adsr_t) == sizeof(synth_adsr_t) &&
                offsetof(ace_adsr_t, sustain) == offsetof(synth_adsr_t, sustain) &&
                offsetof(ace_adsr_t, release_ms) == offsetof(synth_adsr_t, release_ms),

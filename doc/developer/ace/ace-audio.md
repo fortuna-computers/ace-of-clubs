@@ -8,6 +8,7 @@ See also the [`beep`](../../user/apps/shell/beep.md) command.
 
 - [`ace_beep`](#ace_beep)
 - [`ace_audio_volume`](#ace_audio_volume), [`ace_audio_set_volume`](#ace_audio_set_volume)
+- [`ace_audio_speaker`](#ace_audio_speaker), [`ace_audio_set_speaker`](#ace_audio_set_speaker)
 - [`ace_synth_play`](#ace_synth_play), [`ace_synth_set`](#ace_synth_set), [`ace_synth_release`](#ace_synth_release)
 - [`ace_pcm_open`](#ace_pcm_open)
 
@@ -62,6 +63,42 @@ Sets the master volume, 0 to 100. It applies at once to every sound and is saved
 ### Return value
 
 0, or -1 with `EINVAL` (out of range) or `ENODEV` (there is no audio).
+
+## ace_audio_speaker
+
+### Synopsis
+
+```c fragment
+#include <ace/audio.h>
+
+int ace_audio_speaker(void);
+```
+
+### Description
+
+Returns 1 when the speaker plays and 0 when it is off. The headphones always play.
+
+### Return value
+
+1 or 0, or -1 with `ENODEV` (there is no audio).
+
+## ace_audio_set_speaker
+
+### Synopsis
+
+```c fragment
+#include <ace/audio.h>
+
+int ace_audio_set_speaker(int on);
+```
+
+### Description
+
+Switches the speaker: `on` is 1 (plays) or 0 (off). It applies at once and is saved on the SD card (`/sd/var/speaker`) about a second after the last change; a reboot within that second loses the change. The headphones are not affected.
+
+### Return value
+
+0, or -1 with `EINVAL` (`on` is not 0 or 1) or `ENODEV` (there is no audio).
 
 ### Notes
 

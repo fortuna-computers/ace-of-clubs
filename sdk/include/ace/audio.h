@@ -16,6 +16,14 @@ int ace_audio_volume(void);
 // range. ENODEV: there is no audio.
 int ace_audio_set_volume(int v);
 
+// 1 when the speaker plays, 0 when it is off (the headphones always play).
+// ENODEV: there is no audio.
+int ace_audio_speaker(void);
+
+// Switches the speaker: on 1, off 0; saved on the SD card about a second
+// later. EINVAL: on is not 0 or 1. ENODEV: there is no audio.
+int ace_audio_set_speaker(int on);
+
 // --- Synthesizer: 16 channels mixed by the kernel. Each note has a waveform
 // and an ADSR envelope; the kernel owns the notes, so ending the program
 // releases them.

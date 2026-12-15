@@ -125,6 +125,8 @@ esp_err_t audio_init(void)
         return err;
     }
     a.volume = volume_load();
+    bool speaker = speaker_load();
+    i2s_out_speaker(speaker);
     a.started = true;
     if (xTaskCreatePinnedToCore(mixer_task, "audio_mix", TASK_STACK, NULL, TASK_PRIORITY,
                                 &a.task, TASK_CORE) != pdPASS) {
@@ -133,7 +135,7 @@ esp_err_t audio_init(void)
         ESP_LOGE(TAG, "cannot start the mixer task");
         return ESP_ERR_NO_MEM;
     }
-    if (volume_start_saver(a.volume, audio_get_volume) != ESP_OK)
+    if (volume_start_saver(a.volume, audio_get_volume, speaker, audio_get_speaker) != ESP_OK)
         ESP_LOGW(TAG, "volume changes will not be saved");
     ESP_LOGI(TAG, "mixer: %u sources, volume %d, core %d, priority %d",
              (unsigned)a.count, a.volume, TASK_CORE, TASK_PRIORITY);
@@ -173,6 +175,20 @@ esp_err_t audio_set_volume(int v)
 int audio_get_volume(void)
 {
     return a.started ? a.volume : -1;
+}
+
+esp_err_t audio_set_speaker(bool on)
+{
+    if (!a.started)
+        return ESP_ERR_INVALID_STATE;
+    i2s_out_speaker(on);
+    volume_changed();
+    return ESP_OK;
+}
+
+int audio_get_speaker(void)
+{
+    return a.started ? (i2s_out_speaker_on() ? 1 : 0) : -1;
 }
 
 void audio_stats(audio_stats_t *out_stats)

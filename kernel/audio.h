@@ -24,6 +24,7 @@
 #define AUDIO_VOLUME_MAX     100
 #define AUDIO_VOLUME_DEFAULT 50
 #define AUDIO_VOLUME_FILE    "/sd/var/volume"   // one line, e.g. "50\n"
+#define AUDIO_SPEAKER_FILE   "/sd/var/speaker"  // one line, "on" or "off"
 
 // A sound source. Adds nframes of interleaved L,R samples (16-bit range, the
 // accumulator is 32-bit) into acc, which holds the sources before it. Runs in
@@ -58,6 +59,14 @@ esp_err_t audio_set_volume(int v);
 
 // The master volume, or -1 when audio_init did not succeed.
 int audio_get_volume(void);
+
+// Switches the speaker (the amp); the headphones always play. Saved to
+// AUDIO_SPEAKER_FILE about 1 s after the last change. ESP_ERR_INVALID_STATE:
+// audio_init did not succeed.
+esp_err_t audio_set_speaker(bool on);
+
+// 1 on, 0 off, -1 when audio_init did not succeed.
+int audio_get_speaker(void);
 
 // Counters, as audio_stats() reports them.
 typedef struct {

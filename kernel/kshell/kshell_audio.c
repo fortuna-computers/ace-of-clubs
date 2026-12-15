@@ -103,10 +103,10 @@ void kshell_cmd_audio(int argc, char **argv)
                && parse_range(argv[2], 20, 20000, &hz) && parse_range(argv[3], 1, 10000, &ms)) {
         tone(hz, ms);
     } else if (strcmp(argv[1], "speaker") == 0 && argc == 3 && strcmp(argv[2], "on") == 0) {
-        i2s_out_speaker(true);
+        audio_set_speaker(true);
         kshell_print("speaker on\n");
     } else if (strcmp(argv[1], "speaker") == 0 && argc == 3 && strcmp(argv[2], "off") == 0) {
-        i2s_out_speaker(false);
+        audio_set_speaker(false);
         kshell_print("speaker off\n");
     } else if (strcmp(argv[1], "mixtest") == 0 && argc == 2) {
         audio_test_arm();

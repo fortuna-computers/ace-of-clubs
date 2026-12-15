@@ -1,6 +1,6 @@
-// volume: show or set the master volume (task 11.3d).
+// volume: show or set the master volume and the speaker (tasks 11.3d, 11.8a).
 //
-//   volume [N|+N|-N]
+//   volume [N|+N|-N|speaker [on|off]]
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,7 @@
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: volume [N|+N|-N]\n");
+    fprintf(stderr, "usage: volume [N|+N|-N|speaker [on|off]]\n");
     return 2;
 }
 
@@ -20,8 +20,31 @@ static int fail(void)
     return 1;
 }
 
+static int speaker(int argc, char **argv)
+{
+    if (argc > 3)
+        return usage();
+    if (argc == 2) {
+        int on = ace_audio_speaker();
+        if (on < 0)
+            return fail();
+        printf("%s\n", on ? "on" : "off");
+        return 0;
+    }
+    int on;
+    if (strcmp(argv[2], "on") == 0)
+        on = 1;
+    else if (strcmp(argv[2], "off") == 0)
+        on = 0;
+    else
+        return usage();
+    return ace_audio_set_speaker(on) < 0 ? fail() : 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc >= 2 && strcmp(argv[1], "speaker") == 0)
+        return speaker(argc, argv);
     if (argc > 2)
         return usage();
     if (argc == 1) {

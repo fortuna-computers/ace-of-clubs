@@ -262,6 +262,8 @@ ace_i2c_scan          proc_ace_i2c_scan
 ace_beep              proc_ace_beep
 ace_audio_volume      proc_ace_audio_volume
 ace_audio_set_volume  proc_ace_audio_set_volume
+ace_audio_speaker     proc_ace_audio_speaker
+ace_audio_set_speaker proc_ace_audio_set_speaker
 ace_synth_play        proc_ace_synth_play
 ace_synth_set         proc_ace_synth_set
 ace_synth_release     proc_ace_synth_release

@@ -484,3 +484,4 @@ Neither by the battery nor by hand yet.
 - `mv` to another writable volume; big directories; `xargs -P`; a resize while `vi` runs.
 
 - Master volume (11.3d): `volume` in `audio.t` (set, +N/-N clamping, errors, the file after 2 s) and `test_audio_volume_save` (ten sets, one write). Hand check: `volume 10` then `volume 100` while `pcmtest tone` or a synth note plays changes the loudness without a click; the volume survives a reboot (wait 2 s first).
+- Speaker switch (11.8a): `volume speaker [on|off]` in `audio.t` (read, set, the file after 2 s, usage errors). Hand check: `volume speaker off` silences the speaker but not the headphones during `beep`; it stays off after a reboot (wait 2 s first).

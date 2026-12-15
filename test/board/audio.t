@@ -38,13 +38,33 @@ $ volume 101
 volume: Invalid argument
 ? 1
 $ volume x
-usage: volume [N|+N|-N]
+usage: volume [N|+N|-N|speaker [on|off]]
 ? 2
 $ volume 1 2
-usage: volume [N|+N|-N]
+usage: volume [N|+N|-N|speaker [on|off]]
 ? 2
 $ volume 40
 $ sleep 2
 $ cat /sd/var/volume
 40
 $ volume 50
+
+# Speaker switch (task 11.8a). The battery leaves the speaker on.
+
+$ volume speaker
+on
+$ volume speaker off
+$ volume speaker
+off
+$ sleep 2
+$ cat /sd/var/speaker
+off
+$ volume speaker on
+$ volume speaker
+on
+$! volume speaker maybe
+usage: volume [N|+N|-N|speaker [on|off]]
+? 2
+$! volume speaker on x
+usage: volume [N|+N|-N|speaker [on|off]]
+? 2

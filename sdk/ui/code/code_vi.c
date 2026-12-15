@@ -744,7 +744,7 @@ static int find_motion(uint32_t k)
 
 static int total_count(const code_vi *v)
 {
-    long n = (long)(v->count ? v->count : 1) * (v->count2 ? v->count2 : 1);
+    long long n = (long long)(v->count ? v->count : 1) * (v->count2 ? v->count2 : 1);
     return n > COUNT_MAX ? COUNT_MAX : (int)n;
 }
 

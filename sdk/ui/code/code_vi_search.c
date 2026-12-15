@@ -5,7 +5,8 @@
 // neatvi's regexec sees only the string it is given: starting a search at
 // byte k of a line passes line + k with REG_NOTBOL, and then \< at k cannot
 // look at the byte before it. find_from() makes up for that for a pattern
-// that starts with \<, the common case (* and # build one).
+// that starts with \<, the common case (* and # build one). It never matches
+// an empty string either: empty_match() covers an empty line.
 #include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
@@ -51,15 +52,34 @@ static bool compile(code_vi *v, const char *pat_s, int flags, pat *p)
     return true;
 }
 
+// Whether the pattern matches the empty rest of a line (an empty line, or
+// the end of one when notbol). The engine never matches an empty string, so
+// it gets a lone "\n" under REG_NEWLINE, where $ matches before the newline
+// and . or [^x] cannot take it; only an empty match at 0 counts.
+static bool empty_match(const pat *p, bool notbol, ace_re_match_t g[NGROUP])
+{
+    char nl[] = "\n";
+    return ace_re_exec((ace_re_t *)&p->re, nl, NGROUP, g, REG_NEWLINE | (notbol ? REG_NOTBOL : 0)) == 0
+           && g[0].rm_so == 0 && g[0].rm_eo == 0;
+}
+
 // The first match starting at byte k or later of s (len bytes): so/eo are
 // offsets in s, g[i] the groups relative to s + k (rm_so -1: unset).
 static bool find_from(const pat *p, const char *s, size_t len, size_t k, size_t *so, size_t *eo,
                       ace_re_match_t g[NGROUP])
 {
-    while (k < len) {
+    while (k <= len) {   // k == len: an empty match at the end (/^$ on an empty line)
+        if (k == len) {
+            if (!empty_match(p, k > 0, g))
+                return false;
+            *so = *eo = k;
+            return true;
+        }
         if (ace_re_exec((ace_re_t *)&p->re, (char *)s + k, NGROUP, g, k > 0 ? REG_NOTBOL : 0) != 0)
             return false;
         if (p->wbeg && k > 0 && g[0].rm_so == 0 && is_word((unsigned char)s[k - 1])) {
+            if (k >= len)
+                return false;
             k = ui__utf8_next(s, k);
             continue;
         }
@@ -97,6 +117,8 @@ static bool find_one(code_vi *v, const pat *p, bool backward, ui_code_pos at, ui
             while (find_from(p, s, len, k, &so, &eo, g) && so < limit) {
                 got = true;
                 last = so;
+                if (so >= len)
+                    break;
                 k = ui__utf8_next(s, so);
             }
         }
@@ -302,13 +324,17 @@ bool code_vi__substitute(code_vi *v, const char *cmd)
         ace_re_match_t g[NGROUP];
         sbuf out = {0};
         int here = 0;
-        while (k <= len && find_from(&re, s, len, k, &so, &eo, g)) {
+        // k == len only on the first try (an empty line): no second, empty
+        // match after one that reached the end.
+        while ((k < len || here == 0) && find_from(&re, s, len, k, &so, &eo, g)) {
             sb_add(&out, s + done, so - done);
             expand(&out, repl, s, k, g);
             here++;
             done = eo;
             k = eo;
-            if (eo == so && so < len) {   // an empty match: step over one character
+            if (eo == so) {   // an empty match: step over one character
+                if (so >= len)
+                    break;
                 size_t nx = ui__utf8_next(s, so);
                 sb_add(&out, s + so, nx - so);
                 done = k = nx;

@@ -164,14 +164,10 @@ static bool bracket_obj(const code_buf *b, ui_code_pos cur, int k, bool around, 
     char c = (size_t)cur.col < len ? s[cur.col] : '\0';
     bool opener = false;
     int ck = c != '\0' && !skipped(skip, u, cur.line, cur.col) ? kind_of(c, &opener) : -1;
-    if (ck == k && opener) {
+    if (ck == k && opener)
         open = cur;
-    } else if (ck == k && !opener) {
-        if (!scan(b, cur, -1, k, skip, u, &open))
-            return false;
-    } else if (!scan(b, cur, -1, k, skip, u, &open)) {
+    else if (!scan(b, cur, -1, k, skip, u, &open))   // on a closer too
         return false;
-    }
     for (int i = 1; i < count; i++)   // outer levels
         if (!scan(b, open, -1, k, skip, u, &open))
             return false;

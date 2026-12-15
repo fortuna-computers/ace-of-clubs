@@ -258,8 +258,8 @@ int  ui_code_vi_status(ui_widget *w, ui_code_vi_info *s);
   double-click selects (visual mode).
 - Search patterns are extended regular expressions as in `/sys/sh/vi` (neatvi's
   engine): `+ ? | ( ) {}` need no backslash, `[...]`, `^ $`, `\<` `\>` (word
-  start and end; there is no `\w`), UTF-8 aware. A match stays within one line, an
-  empty line never matches, search is case-sensitive, and a bad pattern shows
+  start and end; there is no `\w`), UTF-8 aware. A match stays within one line (an
+  empty line matches `^$`, and `:%s/^/# /` reaches it), search is case-sensitive, and a bad pattern shows
   "Invalid pattern: ...". `/` with an empty pattern reuses the last one; `*` and `#`
   search `\<word\>` for the word at or after the cursor, forward and backward.
 - `:s/re/new/[g][i]` substitutes on the cursor's line, `:%s/re/new/[g][i]` on all

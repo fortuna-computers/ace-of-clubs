@@ -15,7 +15,9 @@ struct code_syn {
     uint16_t *ends;            // state at the end of each line
     int n, cap;                // entries in use, allocated
     int valid;                 // lines [0, valid) have a trusted end state
-    int edit_end;              // the first line after the last edited range
+    int edit_end;              // the first line after the edited ranges awaiting a rescan
+    int resume, resume_end;    // an older range still to rescan, after the current one
+                               // ([resume, resume_end), resume -1: none)
     bool failed;               // out of memory: no highlighting until the language is set again
     int span_line;             // the line `spans` holds, -1: none
     int span_n;
@@ -98,8 +100,10 @@ const code_lang *code_lang_find(const char *name)
 code_syn *code_syn_new(void)
 {
     code_syn *c = calloc(1, sizeof *c);
-    if (c != NULL)
+    if (c != NULL) {
         c->span_line = -1;
+        c->resume = -1;
+    }
     return c;
 }
 
@@ -126,6 +130,7 @@ void code_syn_set_lang(code_syn *c, const code_lang *lang)
     c->lang = lang;
     c->valid = 0;
     c->edit_end = 0;
+    c->resume = -1;
     c->n = 0;
     c->failed = false;
     c->span_line = -1;
@@ -155,6 +160,8 @@ void code_syn_changed(code_syn *c, int line, int old_n, int new_n)
         return;
     }
     bool was_dirty = c->valid <= line;
+    bool waiting = c->valid < c->n;   // lines not yet rescanned
+    int d = new_n - old_n;
     int tail = line + old_n < c->n ? c->n - (line + old_n) : 0;
     int total = line + new_n + tail;
     if (!grow(c, total)) {
@@ -167,10 +174,25 @@ void code_syn_changed(code_syn *c, int line, int old_n, int new_n)
         c->ends[line + i] = STATE_UNKNOWN;
     c->n = total;
     if (!was_dirty) {
+        // An edit before the lines still waiting for their rescan (several
+        // records undone at once): they become the older range, rescanned once
+        // this edit's rescan settles, instead of being taken as right.
+        if (waiting) {
+            int from = c->valid, to = c->edit_end > from + 1 ? c->edit_end : from + 1;
+            if (c->resume >= 0 && c->resume_end > to)
+                to = c->resume_end;
+            c->resume = from >= line + old_n ? from + d : line + new_n;
+            c->resume_end = to >= line + old_n ? to + d : line + new_n;
+        }
         c->valid = line;
         c->edit_end = line + new_n;
     } else {
-        int e = c->edit_end > line ? c->edit_end + new_n - old_n : c->edit_end;
+        int e = c->edit_end > line ? c->edit_end + d : c->edit_end;
+        if (c->resume >= 0) {   // the older range joins the current one
+            int r = c->resume_end > line ? c->resume_end + d : c->resume_end;
+            e = r > e ? r : e;
+            c->resume = -1;
+        }
         c->edit_end = e > line + new_n ? e : line + new_n;
     }
 }
@@ -204,6 +226,7 @@ static bool ensure(code_syn *c, const code_buf *b, int line)
             c->ends[i] = STATE_UNKNOWN;
         c->n = lines;
         c->edit_end = lines;
+        c->resume = -1;
     }
     while (c->valid < line && c->valid < c->n) {
         int l = c->valid;
@@ -211,7 +234,18 @@ static bool ensure(code_syn *c, const code_buf *b, int line)
         int n = 0;
         bool same = scan_line(c, b, l, in, NULL, &n, 0);
         c->valid = l + 1;
+        if (c->resume >= 0 && l + 1 >= c->resume) {   // reached the older range
+            if (c->resume_end > c->edit_end)
+                c->edit_end = c->resume_end;
+            c->resume = -1;
+        }
         if (same && l + 1 >= c->edit_end) {
+            if (c->resume >= 0) {   // right up to the older range: rescan it next
+                c->valid = c->resume;
+                c->edit_end = c->resume_end;
+                c->resume = -1;
+                continue;
+            }
             c->valid = c->n;   // the rest was right all along
             break;
         }

@@ -68,6 +68,9 @@ static void test_lua(void)
     regions("lua", "-- [[ not long\nfunction f()\n  g()\nend\n", "1-3");
     // an unterminated comment runs to the end
     regions("lua", "x = 1\n--[[ never\nclosed\n", "1-3");
+    // a level over 15 is no long comment (as for the highlighter), and must not
+    // overflow the closing bracket's buffer (review §6.1)
+    regions("lua", "--[====================[ x\n]====================]\n", "");
 }
 
 static void test_c(void)

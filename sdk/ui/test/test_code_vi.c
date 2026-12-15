@@ -456,6 +456,10 @@ static void test_search(void)
     v = mk("x");
     keys(v, "n");
     assert(strcmp(v->message, "No previous search pattern") == 0);
+    move("a\n\nb", P(0, 0), "/^$<cr>", 1, 0);   // an empty line (review §6.4)
+    move("a\n\nb", P(2, 0), "?^$<cr>", 1, 0);
+    // counts multiplied past 32 bits are capped, not wrapped (review §6.5)
+    run("a\nb\nc", P(0, 0), "99999d99999d", "", 0, 0);
 }
 
 static void test_cmdline(void)
@@ -754,6 +758,13 @@ static void test_substitute(void)
     keys(v, ":s/a/b/<cr>.");   // . does not repeat :s
     expect_text(v, "b a a");
     run("x\nx", P(0, 0), ":s/x/y/<cr>jn", "y\nx", 1, 0);   // n finds the :s pattern
+    // an empty match at the end of a line (an empty line): ^ and $ (review §6.4)
+    v = mk("a\n\nb");
+    keys(v, ":%s/^/# /<cr>");
+    expect_text(v, "# a\n# \n# b");
+    v = mk("ab\n");
+    keys(v, ":%s/$/;/g<cr>");
+    expect_text(v, "ab;\n;");
 }
 
 int main(void)

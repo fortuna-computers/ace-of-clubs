@@ -195,6 +195,15 @@ static void test_cache(void)
     assert(code_syn_class_at(c, b, (ui_code_pos){ 800, 0 }) == UI_CODE_COMMENT);
     code_buf_replace(b, (ui_code_pos){ 5, 0 }, (ui_code_pos){ 6, 0 }, "", 0, NULL);   // remove the "--[[" line
     assert(code_syn_class_at(c, b, (ui_code_pos){ 800, 0 }) != UI_CODE_COMMENT);
+    // two edits before a rescan (a multi-record undo): the earlier one's range
+    // still gets rescanned (review §6.2)
+    assert(code_syn_class_at(c, b, (ui_code_pos){ 800, 0 }) != UI_CODE_COMMENT);
+    code_buf_replace(b, (ui_code_pos){ 10, 0 }, (ui_code_pos){ 10, 0 }, "--[[ ", 0, NULL);
+    code_buf_replace(b, (ui_code_pos){ 5, 0 }, (ui_code_pos){ 5, 0 }, "local ", 0, NULL);
+    assert(code_syn_class_at(c, b, (ui_code_pos){ 800, 0 }) == UI_CODE_COMMENT);
+    code_buf_replace(b, (ui_code_pos){ 10, 0 }, (ui_code_pos){ 10, 5 }, "", 0, NULL);
+    code_buf_replace(b, (ui_code_pos){ 5, 0 }, (ui_code_pos){ 5, 6 }, "", 0, NULL);
+    assert(code_syn_class_at(c, b, (ui_code_pos){ 800, 0 }) != UI_CODE_COMMENT);
     // no language: nothing
     code_syn_set_lang(c, NULL);
     assert(code_syn_spans(c, b, 10, &sp) == 0 && sp == NULL);

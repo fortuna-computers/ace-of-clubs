@@ -1024,6 +1024,30 @@ static void test_vi_readme(void)
     assert(ui_code_undo(c) == 1);
 }
 
+// A handler that turns vi off while the key is still being handled (review
+// 16.10 §6.7): the vi host is freed under the key's own status update.
+static void vi_off(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    ui_code_set_vi(w, false);
+}
+
+static void test_vi_off_in_handler(void)
+{
+    ui_widget *c = vi_setup("abc", true);
+    assert(ui_on(c, UI_CHANGED, vi_off, NULL) == 0);
+    type("x");
+    assert(!ui_code_vi(c));
+    text_is(c, "bc");
+    c = vi_setup("abc", false);
+    assert(ui_on(c, UI_CODE_COMMAND, vi_off, NULL) == 0);
+    type(":q\n");
+    assert(!ui_code_vi(c));
+    text_is(c, "abc");
+}
+
 int main(void)
 {
     test_load();
@@ -1048,6 +1072,7 @@ int main(void)
     test_options();
     test_vi_basic();
     test_vi_no_command_callback();
+    test_vi_off_in_handler();
     test_vi_clipboard();
     test_vi_esc_and_visual();
     test_vi_paint_mouse();

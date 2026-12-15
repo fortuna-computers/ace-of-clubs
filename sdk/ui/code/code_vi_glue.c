@@ -301,15 +301,18 @@ int code__vi_key(ui_widget *w, code_view *v, const ui_key *k)
     bool changed = vi->changed;
     char *cmd = h->cmd;
     h->cmd = NULL;
+    // From the first emit on, h and vi may be gone: a handler can turn vi off
+    // (ui_code_set_vi(false) frees the host), so go through v->vh again.
     if (changed)
         ui_emit(w, UI_CHANGED, NULL);
     if (moved || changed)
         ui_emit(w, UI_CODE_CURSOR, NULL);
-    status_sync(w, h, false);
+    code__vi_status_sync(w, v);
     if (cmd != NULL) {   // last: the program may close the window on it
-        if (ui_emit(w, UI_CODE_COMMAND, cmd) == 0) {
-            snprintf(vi->message, sizeof vi->message, "Not an editor command: %.50s", cmd);
-            status_sync(w, h, false);
+        if (ui_emit(w, UI_CODE_COMMAND, cmd) == 0 && v->vh != NULL) {
+            snprintf(v->vh->vi.message, sizeof v->vh->vi.message, "Not an editor command: %.50s",
+                     cmd);
+            code__vi_status_sync(w, v);
         }
         free(cmd);
     }

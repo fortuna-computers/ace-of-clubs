@@ -180,6 +180,10 @@ static void test_lists(void)
     check("> - q", ">l1t*P{:q}");
     check("1. a\n   - b", "l1t1.P{:a} | l2t*P{:b}");
     check("- a\n\n  ```\n  x\n  ```", "l1*P{:a} | l1C{c:x}");
+    // a tight item's text before a block of its own (review §6.3)
+    check("- a\n  ```\n  x\n  ```\n- b", "l1t*P{:a} | l1tC{c:x} | l1t*P{:b}");
+    check("- a\n  # h", "l1t*P{:a} | l1tH1#h{:h}");
+    check("- a\n  ***", "l1t*P{:a} | l1tR");
 }
 
 static void test_tables(void)

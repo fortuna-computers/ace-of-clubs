@@ -78,7 +78,9 @@ static int lua_long_open(const char *s, size_t len, size_t at, size_t *body)
         level++;
         j++;
     }
-    if (j >= len || s[j] != '[')
+    // Level 15 is the most the highlighter (code_lang_lua.c) knows, and the
+    // closing bracket is built in a fixed buffer.
+    if (j >= len || s[j] != '[' || level > 15)
         return -1;
     *body = j + 1;
     return level;

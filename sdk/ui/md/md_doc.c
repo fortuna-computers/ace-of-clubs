@@ -147,9 +147,14 @@ static int add_run(ctx_t *c, const char *s, size_t n, unsigned style)
 
 // ---- blocks ----
 
+static void close_implicit(ctx_t *c);
+
 static int begin_block(ctx_t *c, int kind, int level)
 {
     ui_md_doc *d = c->d;
+    // A tight list item's text block ends where the item's next block starts
+    // (a code block, heading, rule or table), or its runs would be lost.
+    close_implicit(c);
     int e = grow((void **)&d->blocks, &d->blocks_cap, d->nblocks + 1, sizeof *d->blocks);
     if (e) return e;
     ui_md_block *b = &d->blocks[d->nblocks];

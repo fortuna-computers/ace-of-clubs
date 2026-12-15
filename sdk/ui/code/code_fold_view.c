@@ -12,7 +12,9 @@
 
 void code__fold_sync(code_view *v)
 {
-    if (!code_fold_stale(v->fold))
+    // With folding off no region is shown or folded: the scan waits (the regions
+    // stay stale) until folding is turned on, instead of running per keystroke.
+    if (!v->folding || !code_fold_stale(v->fold))
         return;
     code_range *r = NULL;
     int n = code_fold_scan(v->syn, v->buf, &r);

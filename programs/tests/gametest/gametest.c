@@ -379,6 +379,21 @@ static void test_sound(void)
     game_sfx_set(hs[0], 500, 0);    // stale after the pause: ignored
     for (int i = 0; i < 17; i++)
         game_sfx_stop(hs[i]);
+
+    CHECK(game_music_mml("x", false) == -1 && errno == EINVAL);
+    CHECK(!game_music_playing());
+    CHECK(game_music_mml("t200 c8 e8 g8", false) == 0 && game_music_playing());
+    usleep(100000);
+    game_audio_pause(true);
+    game_audio_pause(false);
+    CHECK(game_music_playing());
+    game_music_level(30);
+    usleep(100000);
+    game_music_stop();
+    CHECK(!game_music_playing());
+    CHECK(game_music_mml("c", true) == 0);
+    usleep(1000);
+    game_music_stop();
 }
 
 static void test_close(void)

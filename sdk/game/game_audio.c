@@ -23,6 +23,7 @@ bool gaudio_is_open(void) { return is_open; }
 void gaudio_step(int64_t now_us)
 {
     gsfx_step(now_us);
+    gmusic_step(now_us);
 }
 
 static void *audio_main(void *arg)
@@ -43,6 +44,7 @@ void gaudio_open(void)
     gaudio_lock();
     is_open = true;
     gsfx_reset();
+    gmusic_reset();
     gaudio_unlock();
     if (ga_threaded()) {
         stop = false;
@@ -62,6 +64,7 @@ void gaudio_close(void)
     }
     gaudio_lock();
     gsfx_release_all();
+    gmusic_release_all();
     is_open = false;
     gaudio_unlock();
 }
@@ -69,7 +72,10 @@ void gaudio_close(void)
 void game_audio_pause(bool on)
 {
     gaudio_lock();
-    if (is_open && on)
-        gsfx_release_all();
+    if (is_open) {
+        if (on)
+            gsfx_release_all();
+        gmusic_pause(on);
+    }
     gaudio_unlock();
 }

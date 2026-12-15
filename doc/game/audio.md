@@ -1,14 +1,16 @@
 # Sound
 
 The game library plays sound through the system's synthesizer: a beep and
-synthesized effects (sfx), declared in [game.h](game-h.md). Music, samples
-and Lua come in later releases of the library. Compile with `$(ACE_GAME)`
+synthesized effects (sfx) and music written in MML, declared in
+[game.h](game-h.md). Samples, music files and Lua come in later releases of
+the library. Compile with `$(ACE_GAME)`
 as usual; nothing else is needed.
 
 ## Functions
 
 - `game_beep`
 - `game_sfx_play`, `game_sfx_set`, `game_sfx_stop`
+- `game_music_mml`, `game_music_stop`, `game_music_level`, `game_music_playing`
 - `game_audio_pause`
 
 ## Synopsis
@@ -28,6 +30,11 @@ int game_sfx_play(const game_sfx *s);
 void game_sfx_set(int h, uint32_t hz, int level);
 void game_sfx_stop(int h);
 void game_audio_pause(bool on);
+
+int  game_music_mml(const char *mml, bool loop);
+void game_music_stop(void);
+void game_music_level(int level);
+bool game_music_playing(void);
 ```
 
 ## Description
@@ -51,15 +58,63 @@ effect ended, or the kernel's synthesizer gave its channel to a newer
 note), and `game_sfx_set` ignores a pitch or level out of range (logged).
 
 All effects have the synthesizer's high priority. The library keeps 16
-effects at once. `game_audio_pause(true)` releases every effect (a game
-calls it when it pauses); `game_audio_pause(false)` does nothing yet, and
-later also resumes music.
+effects at once. `game_audio_pause(true)` releases every effect and the
+music's sounding notes and freezes the music's clock (a game calls it when it
+pauses); `game_audio_pause(false)` lets the music go on from where it was
+(notes start again at the next event, not in the middle of a note).
+
+## Music: MML
+
+`game_music_mml(text, loop)` plays a tune of up to 4 voices on the
+synthesizer (one note at a time per voice), replacing any music playing.
+`loop` true repeats it until `game_music_stop`; false plays it once, after
+which `game_music_playing` is false. `game_music_level(0-100)` scales the
+volume of the tune's notes from the next note on (default 100; out of range
+is clamped). One music at a time.
+
+The text is MML. Voices are separated by `;`; each has its own octave,
+length, volume, wave and envelope. Spaces, newlines and `|` (bar lines) are
+ignored; letters may be upper or lower case, except `E`.
+
+| Command | Meaning |
+|---|---|
+| `a`-`g` | A note, then an optional `+` or `#` (sharp) or `-` (flat), then an optional length: `c4`, `f+8.`, `b-2`. Pitch is equal temperament, A in octave 4 is 440 Hz. |
+| `r` | A rest, with an optional length. |
+| length | 1, 2, 4, 8, 16, 32 or 64 (a whole note divided by it), followed by up to 4 dots (each adds half of the previous). Without one, the `l` length. |
+| `l`*n* | The default length (and dots: `l8.`), at first 4. |
+| `o`*n*, `>`, `<` | Octave 0-8 (at first 4); `>` one up, `<` one down. Pitches below 20 Hz or above 20 kHz are clamped. |
+| `t`*n* | Tempo, 32-255 quarter notes per minute (default 120). One tempo for the whole tune: only before the first note or rest of voice 1. |
+| `v`*n* | Volume of the following notes, 0-100 (at first 80). |
+| `w`*n* | Wave: 0 square (at first), 1 sine, 2 triangle, 3 noise. In a noise voice the note's pitch sets the noise rate, which makes drums. |
+| `E`*a*`,`*d*`,`*s*`,`*r* | Envelope of the following notes: attack, decay and release in ms (0-65535), sustain 0-100 %. At first the synthesizer's default. |
+| `[` ... `]`*n* | Repeat the part *n* times, 2-99. Up to 4 levels deep. |
+| `&` | A tie: `c4&c8` is one note of 4 + 8. Both notes must have the same pitch. |
+
+A note sounds for 7/8 of its length, so two equal notes in a row are heard
+apart (a tie keeps one note sounding). Tunes have up to 4096 events per
+voice (a note is two events) after the repeats are expanded.
+
+```c fragment
+// Two voices: a melody on a square wave and a triangle bass.
+game_music_mml("t140 v70 o5 [e8 g8 a4 g4]2 e8 d8 c2 r2;"
+               "w2 v90 o3 [c4 g4 c4 g4]4", true);
+```
+
+Errors: `game_music_mml` returns -1 with `errno` `EINVAL` for bad text and logs
+`game: mml: voice V col C: <what>` (the column counts in the voice's own
+text), for example `game: mml: voice 2 col 14: bad length 3`. `ENOMEM` when
+memory runs out. A tune that is all rests, or has more than 4 voices, is an
+error too. The old music, if any, goes on after an error.
+
+Music notes have the synthesizer's low priority: an effect takes a channel
+from a note, never the other way. When the synthesizer has no free channel
+for a note, that note is skipped (the library logs it once per tune).
 
 ## The audio thread
 
-`game_open` starts a thread in the game's process that steps the slides
-and ends the timed effects every 5 ms, and `game_close` stops it and
-releases every effect. So sound keeps its time when the game's loop
+`game_open` starts a thread in the game's process that steps the slides,
+ends the timed effects and plays the music's notes every 5 ms, and `game_close` stops it and
+releases every effect and the music. So sound keeps its time when the game's loop
 stalls, and the sound calls are safe to make from the game's callbacks.
 
 ## Return value
@@ -68,7 +123,7 @@ stalls, and the sound calls are safe to make from the game's callbacks.
 the handle (0 or more), or -1 and `errno`: `EINVAL` (a field out of range;
 the library logs `game: sfx: <what>`), `EBUSY` (all 16 effects in use),
 `ENODEV` (no audio). All sound calls return -1 and `EBADF` before
-`game_open`.
+`game_open` (`game_music_playing` says false).
 
 ## Example
 

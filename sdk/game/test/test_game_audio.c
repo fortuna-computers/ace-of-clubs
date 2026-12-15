@@ -204,6 +204,103 @@ static void test_play_errors(void)
     game_close();
 }
 
+// ---- music (9.17h2) ----
+
+static int nth(fa_kind k, int i)    // the index in the call log of the i-th call of that kind
+{
+    for (int j = 0; j < fa_count(); j++)
+        if (fa_get(j)->kind == k && i-- == 0)
+            return j;
+    return -1;
+}
+
+static void test_music_basic(void)
+{
+    game_music_stop();                      // not open: nothing happens
+    CHECK(game_music_mml("c", false) == -1 && errno == EBADF);
+    open_game();
+    CHECK(!game_music_playing());
+    CHECK(game_music_mml("t120 c4 d4", false) == 0 && game_music_playing());
+    CHECK(count_kind(FA_PLAY) == 0);        // the audio thread steps it
+    step_at(0);
+    CHECK(count_kind(FA_PLAY) == 1);
+    CHECK(fa_get(0)->prio == ACE_SYNTH_LOW && fa_get(0)->level == 80);
+    step_at(400);
+    CHECK(count_kind(FA_RELEASE) == 0);
+    step_at(440);                           // 437.5 ms: the note's release
+    CHECK(count_kind(FA_RELEASE) == 1);
+    step_at(500);
+    CHECK(count_kind(FA_PLAY) == 2);
+    step_at(1000);                          // the end: the last note released, playing false
+    CHECK(count_kind(FA_RELEASE) == 2 && !game_music_playing());
+    game_close();
+}
+
+static void test_music_bad(void)
+{
+    open_game();
+    CHECK(game_music_mml("x", false) == -1 && errno == EINVAL);
+    CHECK(game_music_mml(NULL, false) == -1 && errno == EINVAL);
+    CHECK(!game_music_playing());
+    CHECK(game_music_mml("c", true) == 0);
+    CHECK(game_music_mml("x", true) == -1 && game_music_playing());     // the old one goes on
+    game_music_stop();
+    CHECK(!game_music_playing());
+    game_close();
+}
+
+static void test_music_loop(void)
+{
+    open_game();
+    CHECK(game_music_mml("t120 c4", true) == 0);
+    step_at(0);
+    step_at(440);
+    step_at(500);                           // the end: restarts, the note is on again
+    CHECK(count_kind(FA_PLAY) == 2 && game_music_playing());
+    step_at(1990);                          // a stall: whole rounds are skipped
+    step_at(2500);
+    CHECK(count_kind(FA_PLAY) == 4 && game_music_playing());
+    game_close();
+}
+
+static void test_music_busy_and_voices(void)
+{
+    open_game();
+    CHECK(game_music_mml("c d; e f", false) == 0);
+    fa_fail(FA_PLAY, EBUSY);
+    step_at(0);                             // both voices refused: skipped
+    fa_fail(FA_PLAY, 0);
+    CHECK(count_kind(FA_PLAY) == 2 && count_kind(FA_RELEASE) == 0);
+    step_at(500);                           // the next notes play
+    CHECK(count_kind(FA_PLAY) == 4);
+    game_close();
+}
+
+static void test_music_level_pause_replace(void)
+{
+    open_game();
+    game_music_level(50);
+    CHECK(game_music_mml("t120 c4 d4", false) == 0);
+    step_at(0);
+    CHECK(fa_get(nth(FA_PLAY, 0))->level == 40);
+    game_music_level(500);                  // clamped to 100 (later notes)
+    game_audio_pause(true);                 // releases the sounding note
+    CHECK(count_kind(FA_RELEASE) == 1);
+    fake_advance(10000000);                 // ten seconds paused
+    step_at(10000);
+    CHECK(count_kind(FA_PLAY) == 1);
+    game_audio_pause(false);
+    step_at(10100);                         // 100 ms into the tune again: next event is the OFF, nothing to release
+    CHECK(count_kind(FA_PLAY) == 1);
+    step_at(10500);
+    CHECK(count_kind(FA_PLAY) == 2);
+    CHECK(fa_get(nth(FA_PLAY, 1))->level == 80);
+    CHECK(game_music_mml("e", false) == 0);     // replaces: the sounding note is released
+    CHECK(count_kind(FA_RELEASE) == 2);
+    game_music_stop();
+    game_close();
+}
+
 int main(void)
 {
     test_not_open();
@@ -216,6 +313,11 @@ int main(void)
     test_full();
     test_close_releases();
     test_play_errors();
+    test_music_basic();
+    test_music_bad();
+    test_music_loop();
+    test_music_busy_and_voices();
+    test_music_level_pause_replace();
     if (failures) {
         printf("test_game_audio: %d of %d checks failed\n", failures, checks);
         return 1;

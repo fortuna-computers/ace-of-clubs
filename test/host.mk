@@ -411,6 +411,11 @@ test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
 test_game_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include
 test_game_LDLIBS = -lm -lpthread
 
+TESTS += test_mml
+test_mml_SRC   = ../sdk/game/test/test_mml.c ../sdk/game/game_mml.c
+test_mml_FLAGS = -std=c2x -I ../sdk/game -idirafter ../sdk/include
+test_mml_LDLIBS = -lm
+
 TESTS += test_game_audio
 test_game_audio_SRC   = ../sdk/game/test/test_game_audio.c ../sdk/game/test/fake_backend.c ../sdk/game/test/fake_audio.c \
                         $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c

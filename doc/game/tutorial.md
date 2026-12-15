@@ -303,6 +303,20 @@ static void sound_miss(void)
         }
 ```
 
+A game can have music too, written in MML (a text of notes, see
+[Sound](audio.md)). This is a short looping tune: a melody and a bass.
+Start it once after `game_open`, and stop it when the game is over:
+
+```c fragment
+// Two voices, 4 bars at 132 beats a minute.
+static const char *TUNE =
+    "t132 v60 o5 [c8 e8 g8 e8 f8 a8 g4]2 [d8 f8 a8 f8 g8 b8 >c4]2;"
+    "w2 v90 o3 [c4 g4 c4 g4 f4 c4 g4 g4]2";
+
+game_music_mml(TUNE, true);     // after game_open
+game_music_stop();              // on game over
+```
+
 The effects need no setup. If there is no sound hardware, `game_sfx_play`
 returns -1 and the game goes on silent. See [Sound](audio.md) for the other
 calls.

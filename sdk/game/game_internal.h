@@ -94,3 +94,7 @@ void gaudio_step(int64_t now_us);       // the thread's body, with the lock held
 void gsfx_reset(void);
 void gsfx_step(int64_t now_us);         // slides and ends, lock held
 void gsfx_release_all(void);            // lock held
+void gmusic_reset(void);                // game_open (game_music.c, 9.17h2)
+void gmusic_step(int64_t now_us);       // the tune's notes, lock held
+void gmusic_pause(bool on);             // lock held
+void gmusic_release_all(void);          // stops the music, lock held

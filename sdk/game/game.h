@@ -147,4 +147,12 @@ typedef struct {
 int  game_sfx_play(const game_sfx *s);
 void game_sfx_set(int h, uint32_t hz, int level);  // a playing sfx: new pitch and level, ends its slide; stale handle ignored
 void game_sfx_stop(int h);                         // release; stale handle ignored
-void game_audio_pause(bool on);                    // on: every sfx released
+void game_audio_pause(bool on);                    // on: every sfx released, the music's notes released and its clock frozen
+
+// Music: an MML tune of up to 4 voices on the synth (dialect: doc/game/audio.md).
+// Replaces any music. 0, or -1 and errno: EINVAL (bad text; logged "game: mml:
+// voice V col C: ..."), ENOMEM, EBADF (not open).
+int  game_music_mml(const char *mml, bool loop);
+void game_music_stop(void);                        // releases the notes
+void game_music_level(int level);                  // 0-100 (default 100), scales the tune's v for later notes; out of range clamped
+bool game_music_playing(void);                     // false after a non-looping tune ends

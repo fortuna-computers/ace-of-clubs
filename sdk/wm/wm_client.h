@@ -125,6 +125,8 @@ int wm_connect(void);
 void wm_disconnect(void);
 
 // The queue events arrive on, for poll() (POLLIN; POLLHUP: the WM is gone).
+// Events can already be queued (read while waiting for a reply): drain
+// wm_event_next(ev, 0) before polling.
 // -1 when not connected.
 int wm_fd(void);
 

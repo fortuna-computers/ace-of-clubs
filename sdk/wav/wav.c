@@ -82,6 +82,7 @@ static int parse(wav_t *w, wav_info_t *info)
             if (!((tag == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32)) ||
                   (fl && bits == 32))) { errno = ENOTSUP; return -1; }
             if (align != (uint32_t)ch * (uint32_t)(bits / 8)) { errno = EINVAL; return -1; }
+            if (align > RAW_BUF) { errno = ENOTSUP; return -1; }    // wav_read needs a block per buffer
             if (rate < 8000 || rate > 48000) { errno = ENOTSUP; return -1; }
             w->src_channels = ch;
             w->out_channels = ch > 2 ? 2 : ch;
@@ -122,6 +123,7 @@ static wav_t *wav_new(int fd, const uint8_t *mem, uint64_t len, wav_info_t *info
     w->fpos = (uint64_t)-1;
     if (parse(w, info) < 0) {
         int e = errno;
+        w->fd = -1;                     // wav_open closes the fd it opened
         wav_close(w);
         errno = e;
         return NULL;

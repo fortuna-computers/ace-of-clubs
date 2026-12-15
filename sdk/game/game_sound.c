@@ -7,6 +7,7 @@
 #include "game_audio_backend.h"
 #include "game_mix.h"
 
+#include <stdint.h>
 #include <audiofile.h>
 
 #include <errno.h>
@@ -105,11 +106,21 @@ static int16_t *decode(af_t *a, const af_info_t *info, uint32_t *frames)
     size_t cap = info->frames ? info->frames : 4096;
     size_t n = 0;
     int ch = info->channels;
+    // A crafted file can claim any frame count: keep cap * ch * 2 from wrapping.
+    if (ch < 1 || cap > (SIZE_MAX / 2) / (size_t)ch / sizeof(int16_t)) {
+        errno = ENOMEM;
+        return NULL;
+    }
     int16_t *buf = malloc(cap * ch * sizeof *buf);
     if (!buf)
         return NULL;
     for (;;) {
         if (n == cap) {
+            if (cap > (SIZE_MAX / 2) / (size_t)ch / sizeof(int16_t)) {
+                free(buf);
+                errno = ENOMEM;
+                return NULL;
+            }
             cap *= 2;
             int16_t *nb = realloc(buf, cap * ch * sizeof *buf);
             if (!nb) {

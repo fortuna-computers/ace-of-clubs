@@ -117,7 +117,7 @@ void game_image(int x, int y, int img);
 #define GAME_ROT_180 8
 #define GAME_ROT_270 12
 void game_image_ex(int x, int y, int img, int sx, int sy, int sw, int sh, unsigned flags); // sw or sh 0: whole image
-int game_scroll(int dx, int dy, uint8_t color); // window: -1/ENOTSUP (until 9.17f)
+int game_scroll(int dx, int dy, uint8_t color); // scrolls the area (see doc/game/game-h.md)
 int game_flush(void);           // send what is queued now (0, or -1/errno)
 
 // Images: FVB files (the card's format) in card slots; the library keeps a
@@ -165,12 +165,12 @@ bool game_music_playing(void);                     // false after a non-looping 
 // ("game: music: PATH: ...") and stops the music.
 int  game_music_file(const char *path, bool loop);
 
-// Samples: a WAV or MP3 file decoded whole into memory (any rate, mono or
+// Samples: a WAV, MP3 or MOD file decoded whole into memory (any rate, mono or
 // stereo; at most 32 loaded at once, 8 playing at once). All sounds and the
 // music files share one PCM stream, opened at the first load. An MP3 decodes
 // on the caller's stack: the program needs a 32 KB one.
-// A handle >= 0, or -1 and errno: ENOENT, EINVAL (not WAV/MP3), ENOMEM, ENOSPC
-// (32 loaded), EBUSY (no PCM stream free), ENODEV (no audio), EBADF (not open).
+// A handle >= 0, or -1 and errno: ENOENT, EINVAL (not WAV/MP3/MOD), ENOMEM, ENOSPC
+// (32 loaded), EBUSY (no PCM stream free; a MOD plays only one at a time), ENODEV (no audio), EBADF (not open).
 int  game_sound_load(const char *path);
 int  game_sound_load_mem(const void *buf, size_t n);   // the same from memory (not kept)
 // Start the sound at level 0-100: 0, or -1 and errno (EBADF unknown handle or

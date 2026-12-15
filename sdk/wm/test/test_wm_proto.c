@@ -238,6 +238,9 @@ static void test_menus(void)
     size_t at = 0;
     wm_menu_item it;
     assert(!wm_menu_decode(bytes, WM_MENU_ITEM_FIXED, &at, &it) && at == 0);
+    at = WM_MENU_ITEM_FIXED + 5;       // an offset past the end
+    assert(!wm_menu_decode(bytes, WM_MENU_ITEM_FIXED, &at, &it));
+    at = 0;
     bytes[WM_MENU_ITEM_FIXED] = 'a';   // no NUL
     assert(!wm_menu_decode(bytes, WM_MENU_ITEM_FIXED + 1, &at, &it));
 

@@ -40,6 +40,7 @@ static struct {
     gmix_voice voice;           // over src; pos is relative to src[0]
     bool eof;                   // not looping and the file is read to its end
     char path[96];
+    bool is_mod;                // the file music is a MOD
 } m = { .handle = { -1, -1, -1, -1 } };
 
 static int music_level = 100;
@@ -283,6 +284,14 @@ void gmusic_mix(int32_t *acc, int nframes)
         clear();                        // played to its end
 }
 
+static bool music_is_mod(void)
+{
+    gaudio_lock();
+    bool r = m.kind == MK_FILE && m.is_mod;
+    gaudio_unlock();
+    return r;
+}
+
 int game_music_file(const char *path, bool loop)
 {
     if (!gaudio_is_open())
@@ -292,7 +301,7 @@ int game_music_file(const char *path, bool loop)
     af_info_t info;
     af_t *af = af_open(path, &info);
     for (int tries = 0; !af && errno == EBUSY && tries < 30; tries++) {
-        if (tries == 0)
+        if (tries == 0 && music_is_mod())
             game_music_stop();          // a MOD plays only one at a time: let go of ours
         struct timespec ts = { 0, 10 * 1000000 };
         nanosleep(&ts, NULL);           // the thread may still be closing it
@@ -318,6 +327,7 @@ int game_music_file(const char *path, bool loop)
     m.gen++;
     m.kind = MK_FILE;
     m.loop = loop;
+    m.is_mod = info.type == AF_MOD;
     m.eof = false;
     m.paused = was_paused;
     m.channels = info.channels;

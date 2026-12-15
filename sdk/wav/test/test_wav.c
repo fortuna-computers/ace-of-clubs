@@ -118,6 +118,16 @@ static void test_formats(void)
     CHECK(w && wav_read(w, of, 5) == 5 && !memcmp(of, want, sizeof want));
     wav_close(w); free(bf.p);
 
+    // A block larger than the read buffer would loop forever in wav_read.
+    {
+        fmt_t big = pcm(1100, 32, 44100);
+        uint8_t zero[8] = { 0 };
+        blob bb = make(big, zero, 8, 8, NULL, 0);
+        w = wav_open_mem(bb.p, bb.n, NULL);
+        CHECK(w == NULL && errno == ENOTSUP);
+        free(bb.p);
+    }
+
     // extensible, PCM 16 and float
     int16_t s16[2] = { 1234, -5 };
     fmt_t e1 = { 1, 2, 44100, 16, 4, 1 };

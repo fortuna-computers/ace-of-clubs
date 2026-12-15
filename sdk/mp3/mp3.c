@@ -225,6 +225,7 @@ static mp3_t *mp3_new(int fd, const uint8_t *mem, uint64_t len, mp3_info_t *info
     m->fpos = (uint64_t)-1;
     if (parse(m, info) < 0) {
         int e = errno;
+        m->fd = -1;                     // mp3_open closes the fd it opened
         mp3_close(m);
         errno = e;
         return NULL;

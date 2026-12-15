@@ -538,6 +538,8 @@ int wm_menu_encode(const wm_menu_item *items, size_t n, uint8_t *buf, size_t max
 
 bool wm_menu_decode(const uint8_t *items, size_t len, size_t *at, wm_menu_item *out)
 {
+    if (*at > len)
+        return false;
     reader r = { .p = items, .n = len, .at = *at };
     out->depth = get8(&r);
     out->flags = get8(&r);

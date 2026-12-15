@@ -8,8 +8,7 @@ The decisions and their reasons: module file `.claude/modules/apps/git.md`,
 entry "Git client (14.24)". Read it first. This plan lists only what the code
 needs beyond it.
 
-Four subtasks, each one tested commit, in order. **14.24b ends with a stop:
-report to Andre before 14.24c.**
+Four subtasks, each one tested commit, in order. **14.24b ended with a stop; Andre cleared it 2026-12-15: c and d go ahead.**
 
 ## Background to read
 
@@ -59,7 +58,7 @@ anything else it lacks, for 14.24b's shims.
    `unistd.md` (`fsync`). Remove "sscanf/strtok" from STATUS's "Docs to
    finish" ABI line if they are now there.
 
-## 14.24b: vendor libgit2, first offline `git` (Effort M; ends in a STOP) — DONE (stop reported to Andre): pcre2 is `deps/pcre2` in 1.9.7; libgit2 always needs a SHA-256 backend (builtin rfc6234; SHA-256 repos stay off); `sscanf` exported (lg2 blame); `general` dropped; `utimes` must fail on a missing file (object freshen). Wait for Andre before 14.24c
+## 14.24b: vendor libgit2, first offline `git` (Effort M; ends in a STOP) — DONE (stop reported to Andre): pcre2 is `deps/pcre2` in 1.9.7; libgit2 always needs a SHA-256 backend (builtin rfc6234; SHA-256 repos stay off); `sscanf` exported (lg2 blame); `general` dropped; `utimes` must fail on a missing file (object freshen). Andre cleared the stop on 2026-12-15 (he tests 14.24b later): 14.24c may start
 
 1. **Vendor** into `sdk/libgit2/`, upstream files unchanged: `include/`,
    `src/libgit2/` (with `transports/`, `streams/`), `src/util/` (unix files,

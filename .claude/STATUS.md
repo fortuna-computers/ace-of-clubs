@@ -25,11 +25,11 @@ session needs.
 - Documentation (12.2a-i, done 2026-12-13): `doc/` has user, developer and internals pages (SDK headers, examples checked by `make examples-test`, internals); the driver/module pages are generated from the kernel headers' comments. Screenshots done (wm, term, wificonf, ten uidemo windows; `uidemo <window>` opens one alone).
 
 ## Next
-- Unattended queue (`.claude/UNATTENDED_QUEUE.md`): items come from `.claude/NEXT.txt` (editable while it runs, notes after a task number, missing dependencies added at start). Not yet trial-run. Stash `9.2.18a partial (stopped queue, md4c)` holds an unfinished 9.2.18a; md4c (new library) needs Andre's OK.
+- Unattended queue (`.claude/UNATTENDED_QUEUE.md`): items come from `.claude/NEXT.txt` (editable while it runs, notes after a task number, missing dependencies added at start). Not yet trial-run.
 - Settings app: 9.4f and 9.4g (Processes page, `ace_mem_info`) done (`modules/apps/settings.md`); 9.4c input page open. Its look on screen is unchecked (COVERAGE "Checks by hand").
 - Docs to finish: screenshots of the Start menu and Wi-Fi drop-down (need a click/F10 on the card); re-verify on the board the "Hung programs" and "Pointer grab" texts; check `doc/internals/hardware.md`'s pinout against the schematic; the ABI lacks sscanf/strtok/atof/getopt (worth a task); no Lua binding for `ace_i2c_*`, `ace_tls_*`, `ace_utf8_*`; no telnetd page (not built).
 - Roadmap: `TASKS.md`, Part 1 (the open tasks). Open now: 3.10, 3.13-3.15b (shell); the rest of 9.2, 9.4-9.5, 9.13, 9.16-9.18 (GUI); 10.2; 11 (audio); bug 16.4. Milestone 4 done (ABI v1 in `modules/kernel/syscalls.md`, still a draft: OPEN_QUESTIONS "ABI v1 freeze").
-- Andre's call on hardware: the UART garbling below. Cheapest test: unplug the graphics card's TX from GPIO44 and rerun the battery.
+- Andre's call on hardware: the UART garbling below (TASKS 16.8, deferred).
 - Checks for Andre to do by hand, and what the battery leaves out: `.claude/COVERAGE.md`, "Checks by hand".
 
 ## Seen, not fixed

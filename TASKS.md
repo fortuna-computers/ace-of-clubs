@@ -86,7 +86,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | 14.21 RAM disk (`/tmp`) in PSRAM. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`, plan [`git.md`](.claude/plans/git.md)): a ABI additions (done: `fsync`, `realpath`, `qsort_r`; the others libgit2 never calls), b vendor libgit2 and offline `git` (done; stop: Andre reviews before c), c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs; e IDE Git menu and buttons (Commit + Push, Pull, Status; [`git-ide.md`](.claude/plans/git-ide.md), after d). | ✅ | a: S, b: M, c: M, d: M, e: S | a: Sonnet, b-c: Opus, d-e: Sonnet |
+| 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`, plan [`git.md`](.claude/plans/git.md)): a ABI additions (done: `fsync`, `realpath`, `qsort_r`; the others libgit2 never calls), b vendor libgit2 and offline `git` (done; Andre tests it later, c may go ahead: 2026-12-15), c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs; e IDE Git menu and buttons (Commit + Push, Pull, Status; [`git-ide.md`](.claude/plans/git-ide.md), after d). | ✅ | a: S, b: M, c: M, d: M, e: S | a: Sonnet, b-c: Opus, d-e: Sonnet |
 
 ### 16. Bugs and improvements
 
@@ -95,6 +95,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 | 16.7 Tell an executable file from a non-executable one (SD and ROM disk have no exec bit; ELF magic? a marker?): find a way; a PLAN session (`/planning`) picks it. |  |  |  |
+| 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 
 
 

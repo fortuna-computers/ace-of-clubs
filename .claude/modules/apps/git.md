@@ -1,0 +1,49 @@
+# Git client (`sdk/libgit2/`, `git`; task 14.24)
+
+libgit2 vendored as an SDK library, and the `git` command (`/sys/sh/git`) built
+from libgit2's `lg2` example front-end. Behavior: `doc/user/apps/shell/git.md`
+and `doc/developer/libgit2.md` (both written by 14.24d/14.24b). Plan:
+[`git.md`](../../plans/git.md) (14.24a-d).
+
+## Code map
+
+(14.24b creates it with `sdk/libgit2/` and `programs/sh/git/`; 14.24c and
+14.24d add their files.)
+
+## Decisions
+
+- **2026-12-14, Git client (14.24).** Andre's picks:
+  - **Port libgit2, not our own git** (C or Lua). It gives real git behavior
+    (index, merges, packs) for the least of our own code. The real `git`
+    can't run here: it needs `fork` and `mmap`.
+  - **Vendored unchanged in `sdk/libgit2/`**, like zlib: our glue (the
+    features header, the TLS stream, the compat shims) in
+    `sdk/libgit2/ace/`. It is compiled into each program that lists
+    `ACE_LIBGIT2`, which keeps it out of the ABI and makes it not a `.so`,
+    so 14.9 (shared libraries) is not needed. Build: threads off, `mmap`
+    off, SHA-1 collision-detect, SHA-256 off, bundled llhttp and regex, our
+    zlib (`ACE_ZLIB`), no SSH (libssh2 would be another library), NTLM and
+    Negotiate off.
+  - **Front-end: libgit2's `lg2` example (CC0), installed as `git`**, so the
+    familiar syntax and most commands come nearly free. We add `pull`
+    (fetch + `lg2`'s merge: fast-forward, or a real merge leaving conflict
+    markers) and the credential callback.
+  - **Network:** HTTPS through a TLS stream registered with
+    `git_stream_register`, on our sockets plus `ace_tls_start`, with the
+    certificate checked. `http://`, `git://` and local paths also work.
+  - **Credentials: git's store format, `$HOME/.git-credentials`**, read
+    only (a fixed `credential.helper=store`, no helper programs, which
+    would need `fork`). The first line whose scheme and host (and its path,
+    if any) match wins. Otherwise one prompt for user and token (not
+    echoed), never saved. GitHub takes only tokens over HTTPS. Identity:
+    `$HOME/.gitconfig`, read by libgit2 itself.
+  - **Missing C functions, a mix:** export newlib's pure functions to all
+    programs, and give the kernel real `fsync`, `realpath` and `mkstemp`
+    (durability and path resolution must be right: a no-op `fsync` risks a
+    corrupt repo on power loss). Shim the rest privately in
+    `sdk/libgit2/ace/compat.c` (`pread`/`pwrite`, `futimens`, `fchmod`,
+    `getuid`, `getpwuid_r`, `timegm`).
+  - **Scope:** small repos and shallow clones (`--depth`). Full clones of
+    large repos are not a goal. On FAT, libgit2's own probe at
+    init/clone is trusted to set `core.filemode`/`core.symlinks`; we force
+    them only if it gets them wrong.

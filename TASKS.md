@@ -33,7 +33,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | **Maybe, later** | | |  |
-| 8.6b HTTP file server `httpd` (browse, upload, manage, drag & drop; `modules/kernel/networking.md`): b1 shared `[remote]` settings + `programs/lib/remote/`, telnetd moved (`httpd-remote.md`); b2 server core, GET/HEAD and listings (`httpd-core.md`); b3 PUT/DELETE/MKCOL/MOVE + `ace-upload.sh` (`httpd-write.md`); b4 the page's script (`httpd-page.md`). Order: b1 → b2 → b3 → b4. | ✅ | b1: S, b2: M, b3: M, b4: S | b1: Sonnet, b2: Opus, b3: Opus, b4: Sonnet |
+| 8.6b HTTP file server `httpd` (browse, upload, manage, drag & drop; `modules/kernel/networking.md`): b1 shared `[remote]` settings + `programs/lib/remote/`, telnetd moved (done); b2 server core, GET/HEAD and listings (`httpd-core.md`); b3 PUT/DELETE/MKCOL/MOVE + `ace-upload.sh` (`httpd-write.md`); b4 the page's script (`httpd-page.md`). Order: b1 → b2 → b3 → b4. | ✅ | b1: S, b2: M, b3: M, b4: S | b1: Sonnet, b2: Opus, b3: Opus, b4: Sonnet |
 
 ### 9. GUI → needs 9.0
 
@@ -114,7 +114,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | 14.21 RAM disk (`/tmp`) in PSRAM. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.24 Git client: port a git client to the Ace (clone, status, commit, pull, push) over the network → needs 8, 14.9; a PLAN session sizes it and picks the port (new library: Andre's OK first). |  |  |  |
+| 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`, plan [`git.md`](.claude/plans/git.md)): a ABI additions (`fsync`, `realpath`, `mkstemp`, newlib's `sscanf` etc.), b vendor libgit2 and offline `git` (stop and report), c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs. | ✅ | a: S, b: M, c: M, d: M | a: Sonnet, b-c: Opus, d: Sonnet |
 
 ### 16. Bugs and improvements
 

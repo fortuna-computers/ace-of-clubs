@@ -427,6 +427,35 @@ shows "42%" over it. `ui_progress_set_busy` makes a block bounce back and forth
 (an indeterminate wait; a 50 ms timer runs meanwhile). No events, not
 focusable. The width and height are required.
 
+## Slider
+
+```c fragment
+ui_widget *ui_slider_new(ui_widget *parent, int x, int y, int w, int h);
+int ui_slider_set_range(ui_widget *w, int min, int max);
+int ui_slider_set(ui_widget *w, int value);
+int ui_slider_value(ui_widget *w);
+int ui_slider_set_step(ui_widget *w, int step);
+```
+
+A horizontal slider: a sunken track and a raised thumb. The range is 0 to 100 by
+default, the value starts at the minimum and the step is 1. The width and height
+are required (EINVAL for 0); a height of about 24 looks right.
+
+It is focusable. A click on the track moves the thumb there and a drag follows the
+pointer; the wheel moves one step (up is more). Keys: Left and Right one step, PgDn and
+PgUp a tenth of the range (at least one step), Home and End the ends. Other keys
+(letters, Tab, Esc, Up, Down, and any key with Ctrl or Alt) are not consumed: they
+bubble to the parent. `UI_CHANGED` (argument NULL) is sent on every change made by
+the user, once per drag step that changes the value; `ui_slider_set`,
+`ui_slider_set_range` and `ui_slider_set_step` are silent. Values from the mouse
+are rounded to the nearest step from the minimum.
+
+`ui_slider_set_range` needs min below max (else EINVAL, nothing changes) and clamps
+the value; `ui_slider_set` clamps and does not repaint for the same value;
+`ui_slider_set_step` needs 1 or more (EINVAL). `ui_slider_value` returns -1 with
+EINVAL for another kind of widget. The slider has no label: put a `ui_label` next to
+it and update it from `UI_CHANGED`. `uidemo slider` shows three.
+
 ## Tab strip
 
 ```c fragment

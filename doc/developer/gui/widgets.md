@@ -19,6 +19,7 @@ functions and events, in the [widget reference](ui-widgets.md).
 | [Group box](ui-widgets.md#group-box) | `ui_group_new` | a frame with a caption around other widgets | none |
 | [Image](ui-widgets.md#image) | `ui_image_new` | a picture from a card slot | none |
 | [Progress bar](ui-widgets.md#progress-bar) | `ui_progress_new` | how far a task has got | none |
+| [Slider](ui-widgets.md#slider) | `ui_slider_new` | pick a number in a range | `UI_CHANGED` |
 | [Tab strip](ui-widgets.md#tab-strip) | `ui_tabs_new` | a row of tabs to switch pages | `UI_CHANGED`, `UI_TAB_CLOSE` |
 | [Split](ui-widgets.md#split) | `ui_split_new` | two panes with a draggable bar | `UI_SPLIT_LAYOUT`, `UI_CHANGED` |
 | [Terminal](ui-term.md) | `ui_term_new` | a terminal emulator | `UI_TERM_*` |

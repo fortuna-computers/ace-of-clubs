@@ -14,6 +14,7 @@
 // - ui_area.c (with ui_rows.c, its layout, and ui_edit.c): the text area.
 // - ui_hex.c: the hex view.
 // - ui_group.c, ui_image.c, ui_progress.c: group box, image, progress bar.
+// - ui_slider.c: the slider.
 // - ui_items.c, ui_list.c, ui_dropdown.c: the rows store, the list box and the drop-down.
 // - ui_tabs.c: the tab strip.
 // - ui_split.c: the split.

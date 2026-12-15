@@ -728,6 +728,36 @@ static void test_group_image_progress(void)
     CHECK(wm_sync() == 0 && wm_image_free(slot) == 0);
 }
 
+// Slider (11.9a): drawn against the real WM (nothing refused) and the API's
+// errors; the behavior is host-tested.
+static void test_slider(void)
+{
+    ui_window *win = ui_window_new("uitest slider", 240, 80, 0);
+    CHECK(win != NULL);
+    ui_widget *sl = ui_slider_new(win, 10, 10, 200, 24);
+    CHECK(sl != NULL);
+    if (!sl)
+        return;
+    CHECK(ui_slider_value(sl) == 0);
+    CHECK(ui_slider_set_range(sl, -50, 50) == 0 && ui_slider_set(sl, 20) == 0);
+    CHECK(ui_slider_value(sl) == 20);
+    CHECK(ui_slider_set(sl, 99) == 0 && ui_slider_value(sl) == 50);
+    CHECK(ui_slider_set_step(sl, 5) == 0);
+    errno = 0;
+    CHECK(ui_slider_set_range(sl, 3, 3) == -1 && errno == EINVAL);
+    errno = 0;
+    CHECK(ui_slider_set_step(sl, 0) == -1 && errno == EINVAL);
+    errno = 0;
+    CHECK(ui_slider_new(win, 0, 0, 0, 10) == NULL && errno == EINVAL);
+    pump(100);
+    CHECK(wm_sync() == 0);
+    wm_client_info *me = (list(), client_of(getpid()));
+    CHECK(me != NULL && me->dropped == 0);
+    CHECK(ui_widget_destroy(win) == 0);
+    pump(100);
+    CHECK(wm_sync() == 0);
+}
+
 // Text areas (9.2.11) drawn against the real WM: no batch refused; the cap
 // of a log under 200 appends. The behavior is host-tested.
 static void test_areas(void)
@@ -1308,6 +1338,7 @@ int main(int argc, char **argv)
     test_tree();
     test_dropdown();
     test_group_image_progress();
+    test_slider();
     test_areas();
     test_hex();
     test_code();

@@ -882,6 +882,24 @@ int ui_progress_set_text(ui_widget *w, bool on);
 // timer runs meanwhile); off shows the value again.
 int ui_progress_set_busy(ui_widget *w, bool on);
 
+// ---- Slider (task 11.9a) -----------------------------------------------------
+
+// A horizontal slider: a track and a thumb. Range default 0-100, value the
+// minimum, step 1. Focusable. Mouse: a click on the track moves the thumb
+// there and a drag follows the pointer; the wheel moves one step (up = more).
+// Keys: Left/Right one step, PgDn/PgUp a tenth of the range (at least one
+// step), Home/End the ends; other keys (letters, Tab, Esc, Up/Down) bubble to
+// the parent. UI_CHANGED (arg NULL) on every change by the user (each drag
+// step that changes the value); the calls below are silent. No label: put a
+// ui_label next to it. Width and height are required (EINVAL for 0).
+ui_widget *ui_slider_new(ui_widget *parent, int x, int y, int w, int h);
+// min < max (else EINVAL, nothing changes); the value is clamped.
+int ui_slider_set_range(ui_widget *w, int min, int max);
+// Clamped to the range; the same value does not repaint.
+int ui_slider_set(ui_widget *w, int value);
+int ui_slider_value(ui_widget *w);   // -1 and EINVAL for another kind of widget
+int ui_slider_set_step(ui_widget *w, int step);   // EINVAL below 1
+
 // ---- Tab strip (task 9.5a) ----------------------------------------------------
 
 // A row of tabs; height from the font (ui_tabs_height). w 0: the parent's width.

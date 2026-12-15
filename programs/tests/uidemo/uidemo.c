@@ -1406,6 +1406,38 @@ static void tabs_window(void)
     ui_on(many, UI_CLICKED, tabs_many, NULL);
 }
 
+// "Slider" window (11.9a): three sliders, each with a label showing its value.
+static void slider_changed(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)arg;
+    if (event != UI_CHANGED)
+        return;
+    char s[16];
+    snprintf(s, sizeof s, "%d", ui_slider_value(w));
+    ui_widget_set_text(user, s);
+}
+
+static void slider_window(void)
+{
+    static const struct { int min, max; } ranges[3] = { { 0, 100 }, { 0, 10 }, { -50, 50 } };
+    ui_window *win = ui_window_new("Slider", 280, 130, 0);
+    if (win == NULL)
+        return;
+    for (int i = 0; i < 3; i++) {
+        int y = 10 + i * 36;
+        ui_widget *val = ui_label_new(win, 220, y + 2, 50, 0, "");
+        ui_widget *sl = ui_slider_new(win, 10, y, 200, 24);
+        if (sl == NULL || val == NULL)
+            continue;
+        ui_slider_set_range(sl, ranges[i].min, ranges[i].max);
+        ui_slider_set(sl, ranges[i].min);
+        char s[16];
+        snprintf(s, sizeof s, "%d", ranges[i].min);
+        ui_widget_set_text(val, s);
+        ui_on(sl, UI_CHANGED, slider_changed, val);
+    }
+}
+
 // The demo's windows, in the order they open. `uidemo NAME...` opens only
 // the named ones (one at a time, for a screenshot of a single window).
 static const struct {
@@ -1429,6 +1461,7 @@ static const struct {
     {"code", code_window},
     {"split", split_window},
     {"tabs", tabs_window},
+    {"slider", slider_window},
 };
 #define NWINDOWS (sizeof windows / sizeof windows[0])
 

@@ -15,6 +15,10 @@ opens a `.wav` file in it too. Its window is dark whatever the theme.
   format: rate, bits and mono or stereo. When something is wrong the red
   message `NOT A WAV`, `UNSUPPORTED`, `AUDIO BUSY` or `NO AUDIO` takes the
   format's place until the next file plays.
+- The **spectrum**: 16 bars, low pitches on the left, that move with the
+  music you are hearing. Each bar is up to six cells tall (10 dB per cell); a
+  red cap holds the highest level for half a second and then falls. When you
+  pause or stop, the bars fall to zero.
 - The **seek bar**: click or drag it, and the song jumps when you let go.
 - The **volume** wedge: click or drag it to set the computer's master volume
   in steps of 5. It is the same volume as the one in the Settings app and the

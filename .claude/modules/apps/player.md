@@ -5,7 +5,7 @@ reader library `sdk/wav/` (`<wav.h>`), the shell program `play` and the WM
 music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 `doc/user/apps/shell/play.md` (11.10b), `doc/user/apps/gui/player.md`
 (11.10c1). Plans: [`wav-lib.md`](../../plans/wav-lib.md) (11.10a),
-[`player-app.md`](../../plans/player-app.md) (11.10c1, c2); MP3 (11.11): [`mp3-smoke.md`](../../plans/mp3-smoke.md) (11.11a),
+`player-app.md` (11.10c1, c2; deleted); MP3 (11.11): [`mp3-smoke.md`](../../plans/mp3-smoke.md) (11.11a),
 [`mp3-lib.md`](../../plans/mp3-lib.md) (11.11b), [`audiofile.md`](../../plans/audiofile.md) (11.11c); behavior in
 `doc/developer/mp3.md` and `doc/developer/audiofile.md`. MOD (11.12):
 [`mod-lib.md`](../../plans/mod-lib.md) (11.12a), [`mod-play.md`](../../plans/mod-play.md) (11.12b); behavior in
@@ -20,7 +20,7 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 
 - `programs/wm/player/`: `player.c` (the window: one custom widget, playback, keys), `player_core.[ch]` (7-segment bits, title scroll, folder playlist, seek arithmetic; `pl_playlist` also returns the count, with the index through a pointer), `test/test_player.c` (host) (11.10c1). It links `programs/sh/play/play_core.c` for `play_seek_target` (`program_sources_player` in `kernel/main/rom.cmake`). Start menu entry in `programs/etc/start.menu`; Files opens `.wav` (`FO_PLAYER`).
 
-(11.10c2 adds the spectrum files.)
+- `programs/wm/player/player_fft.[ch]` (Q15 radix-2 FFT, Hann window, 16 log-spaced bands to levels 0..6), `test/test_player_fft.c` (host) (11.10c2). `player.c` keeps a mono ring of the fed frames and a 66 ms `spec_timer` that runs only while there is something to move.
 
 ## Decisions
 

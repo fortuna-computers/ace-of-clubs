@@ -516,6 +516,11 @@ TESTS += test_player
 test_player_SRC   = ../programs/wm/player/test/test_player.c ../programs/wm/player/player_core.c
 test_player_FLAGS = -std=c2x -I ../programs/wm/player
 
+TESTS += test_player_fft
+test_player_fft_SRC   = ../programs/wm/player/test/test_player_fft.c ../programs/wm/player/player_fft.c
+test_player_fft_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/player
+test_player_fft_LDLIBS = -lm
+
 TESTS += test_wav
 test_wav_SRC   = ../sdk/wav/test/test_wav.c ../sdk/wav/wav.c
 test_wav_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/wav

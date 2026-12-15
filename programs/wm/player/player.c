@@ -2,7 +2,8 @@
 // the whole window (a dark LCD, a seek bar, transport buttons and a volume
 // ramp) with fixed palette colors, whatever the theme. Playback feeds an
 // ace_pcm_open stream from the WAV reader whenever the kernel says the
-// stream has room. See .claude/modules/apps/player.md.
+// stream has room; a second timer draws a 16-bar spectrum of what is
+// audible now. See .claude/modules/apps/player.md.
 //
 //   player [file.wav]
 #include <dirent.h>
@@ -21,6 +22,7 @@
 
 #include "play_core.h"
 #include "player_core.h"
+#include "player_fft.h"
 #include "ui.h"
 #include "wav.h"
 
@@ -32,10 +34,12 @@ enum { LCD_X = 4, LCD_Y = 4, LCD_W = 272, LCD_H = 56 };
 enum { TIME_X = 20, TIME_Y = 8, TIME_W = 90, TIME_H = 28 };
 enum { TITLE_X = 116, TITLE_Y = 8, TITLE_W = 156, TITLE_CHARS = 26 };
 enum { FMT_X = 116, FMT_Y = 22 };
+enum { SPEC_X = 116, SPEC_Y = 34, SPEC_W = 158, SPEC_H = 24, BAR_W = 8, BAR_PITCH = 10 };
 enum { SEEK_X = 4, SEEK_Y = 66, SEEK_W = 272, SEEK_H = 6 };
 enum { BTN_X = 4, BTN_Y = 80, BTN_W = 26, BTN_H = 20, BTN_PITCH = 28, BTN_N = 6 };
 enum { VOL_X = 184, VOL_Y = 84, VOL_W = 92, VOL_H = 12, VOL_CELLS = 10 };
-enum { TICK_MS = 250, CHUNK_FRAMES = 1024, RING_FRAMES = 8192, OUT_RATE = 44100, MAX_LIST = 256 };
+enum { TICK_MS = 250, CHUNK_FRAMES = 1024, RING_FRAMES = 8192, OUT_RATE = 44100, MAX_LIST = 256,
+       SPEC_MS = 66, PEAK_HOLD_TICKS = 8, MONO_RING = 16384 };
 
 enum { BTN_PREV, BTN_PLAY, BTN_PAUSE, BTN_STOP, BTN_NEXT, BTN_EJECT };
 enum { ST_STOPPED, ST_PLAYING, ST_PAUSED };
@@ -55,9 +59,14 @@ static struct {
     bool remaining;            // the time shows what is left
 
     int pcm;                   // the stream's fd, -1 when closed
-    int watch, timer;
+    int watch, timer, spec_timer;
     int16_t buf[CHUNK_FRAMES * 2];
     size_t have, off;          // frames read into buf; bytes of buf already written
+    // The last fed frames as mono, by file frame number mod MONO_RING: the spectrum
+    // reads the 256 that end at the position.
+    int16_t mono[MONO_RING];
+    uint8_t bars[PL_BARS], peaks[PL_BARS], hold[PL_BARS];   // levels 0..PL_CELLS
+    uint8_t shown_bars[PL_BARS], shown_peaks[PL_BARS];
     uint32_t lag;              // the stream's depth in input frames while it may hold audio
 
     unsigned step;             // the title scroll
@@ -75,7 +84,7 @@ static struct {
     // What the last paint showed, so the timer repaints only what changed.
     unsigned shown_sec, shown_step;
     int shown_thumb;
-} app = { .pcm = -1, .watch = -1, .timer = -1, .pressed = -1, .cur = -1 };
+} app = { .pcm = -1, .watch = -1, .timer = -1, .spec_timer = -1, .pressed = -1, .cur = -1 };
 
 // ---- Playback ----------------------------------------------------------------
 
@@ -116,6 +125,7 @@ static void rewind_file(void)
     if (app.wav)
         wav_seek(app.wav, 0);
     app.lag = 0;
+    memset(app.mono, 0, sizeof app.mono);
 }
 
 static void stop(void)
@@ -136,6 +146,25 @@ static void unload(void)
 }
 
 static bool next_track(bool auto_advance);
+
+// Keeps frames [from, to) of buf as mono, in the ring slot of their file frame.
+static void push_mono(size_t from, size_t to)
+{
+    int ch = app.info.channels;
+    uint32_t base = wav_tell(app.wav) - (uint32_t)app.have;
+    for (size_t i = from; i < to; i++) {
+        int l = app.buf[i * ch], r = ch > 1 ? app.buf[i * ch + 1] : l;
+        app.mono[(base + i) % MONO_RING] = (int16_t)((l + r) / 2);
+    }
+}
+
+static void spec_cb(int id, void *user);
+
+static void spec_timer_on(void)
+{
+    if (app.spec_timer < 0)
+        app.spec_timer = ui_timer(SPEC_MS, true, spec_cb, NULL);
+}
 
 static void feed_cb(int fd, short revents, void *user)
 {
@@ -165,6 +194,7 @@ static void feed_cb(int fd, short revents, void *user)
             }
             return;
         }
+        push_mono(app.off / fb, (app.off + (size_t)w) / fb);
         app.off += (size_t)w;
     }
 }
@@ -176,6 +206,7 @@ static void start(void)
     if (app.state == ST_PAUSED) {
         app.watch = ui_watch_fd(app.pcm, POLLOUT, feed_cb, NULL);
         app.state = ST_PLAYING;
+        spec_timer_on();
         redraw();
         return;
     }
@@ -193,6 +224,7 @@ static void start(void)
     app.lag = (uint32_t)((uint64_t)RING_FRAMES * app.info.rate / OUT_RATE);
     app.watch = ui_watch_fd(fd, POLLOUT, feed_cb, NULL);
     app.state = ST_PLAYING;
+    spec_timer_on();
     redraw();
 }
 
@@ -216,6 +248,7 @@ static void seek_to(uint32_t frame)
         frame = app.info.frames;
     wav_seek(app.wav, frame);
     app.have = app.off = 0;
+    memset(app.mono, 0, sizeof app.mono);
     if (app.state != ST_PLAYING)
         app.lag = 0;
     redraw();
@@ -452,6 +485,23 @@ static void draw_text_area(ui_widget *w)
     }
 }
 
+// Bar levels as stacked cells (3 px, 1 px gap): lit cells green, the top one yellow, the
+// peak cap red when it floats above the bar.
+static void draw_spectrum(ui_widget *w)
+{
+    ui_draw_rect(w, SPEC_X, SPEC_Y, SPEC_W, SPEC_H, C_BLACK, true);
+    for (int b = 0; b < PL_BARS; b++) {
+        int x = SPEC_X + b * BAR_PITCH;
+        for (int c = 0; c < app.bars[b]; c++)
+            ui_draw_rect(w, x, SPEC_Y + SPEC_H - 4 * c - 3, BAR_W, 3, c == app.bars[b] - 1 ? C_YELLOW : C_MID,
+                         true);
+        if (app.peaks[b] > app.bars[b])
+            ui_draw_rect(w, x, SPEC_Y + SPEC_H - 4 * (app.peaks[b] - 1) - 3, BAR_W, 3, C_RED, true);
+    }
+    memcpy(app.shown_bars, app.bars, sizeof app.bars);
+    memcpy(app.shown_peaks, app.peaks, sizeof app.peaks);
+}
+
 static void draw_seek(ui_widget *w)
 {
     int x = app.seeking ? app.seek_x : pl_frame_to_x(position(), SEEK_W, app.info.frames);
@@ -539,9 +589,14 @@ static void paint(ui_widget *w, const ui_paint *p)
     if (hits(p, LCD_X, LCD_Y, LCD_W, SEEK_Y - LCD_Y)) {
         ui_draw_rect(w, LCD_X, LCD_Y, LCD_W, LCD_H, C_BLACK, true);
         ui_draw_rect(w, LCD_X, LCD_Y, LCD_W, LCD_H, C_DIM, false);
-        draw_state_icon(w);
-        draw_time(w);
-        draw_text_area(w);
+        if (hits(p, 8, 8, 7, 7))
+            draw_state_icon(w);
+        if (hits(p, TIME_X, TIME_Y, TIME_W, TIME_H))
+            draw_time(w);
+        if (hits(p, TITLE_X, TITLE_Y, TITLE_W, FMT_Y + 12 - TITLE_Y))
+            draw_text_area(w);
+        if (hits(p, SPEC_X, SPEC_Y, SPEC_W, SPEC_H))
+            draw_spectrum(w);
     }
     if (hits(p, SEEK_X, SEEK_Y - 1, SEEK_W, SEEK_H + 2))
         draw_seek(w);
@@ -681,6 +736,44 @@ static void tick_cb(int id, void *user)
         ui_widget_invalidate_rect(app.face, 0, 0, W, SEEK_Y + SEEK_H + 2);
     else if (pl_frame_to_x(position(), SEEK_W, app.info.frames) != app.shown_thumb)
         ui_widget_invalidate_rect(app.face, SEEK_X, SEEK_Y - 1, SEEK_W, SEEK_H + 2);
+}
+
+// One spectrum step (every 66 ms while there is something to move): bars rise at once and
+// fall a cell per step; a peak cap holds 0.5 s, then falls a cell per step. Only the
+// spectrum is repainted, and only when a level changed.
+static void spec_cb(int id, void *user)
+{
+    (void)user;
+    uint8_t target[PL_BARS] = { 0 };
+    if (app.state == ST_PLAYING && app.wav) {
+        uint32_t pos = position();
+        int16_t win[PL_FFT_N];
+        for (int i = 0; i < PL_FFT_N; i++)    // the 256 frames that end at pos (zeros before the start)
+            win[i] = pos + (uint32_t)i >= PL_FFT_N ? app.mono[(pos + (uint32_t)i - PL_FFT_N) % MONO_RING] : 0;
+        pl_bars(win, target);
+    }
+    bool moving = false;
+    for (int b = 0; b < PL_BARS; b++) {
+        if (target[b] >= app.bars[b])
+            app.bars[b] = target[b];
+        else
+            app.bars[b]--;
+        if (app.bars[b] >= app.peaks[b]) {
+            app.peaks[b] = app.bars[b];
+            app.hold[b] = PEAK_HOLD_TICKS;
+        } else if (app.hold[b] > 0) {
+            app.hold[b]--;
+        } else {
+            app.peaks[b]--;
+        }
+        moving |= app.bars[b] || app.peaks[b];
+    }
+    if (memcmp(app.bars, app.shown_bars, sizeof app.bars) || memcmp(app.peaks, app.shown_peaks, sizeof app.peaks))
+        ui_widget_invalidate_rect(app.face, SPEC_X, SPEC_Y, SPEC_W, SPEC_H);
+    if (!moving && app.state != ST_PLAYING) {
+        ui_timer_cancel(id);
+        app.spec_timer = -1;
+    }
 }
 
 static void focus_cb(ui_widget *w, int event, void *arg, void *user)

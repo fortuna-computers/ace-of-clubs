@@ -16,18 +16,18 @@ $ config get bt.none
 $ config set bt.name 'two words # and ;'
 $ config get bt.name
 two words # and ;
-$ config | grep bt
+$ config | grep 'bt\.'
 sd  bt.name = two words # and ;
-$ config set bt.other 1; config set bt.name x; config | grep bt
+$ config set bt.other 1; config set bt.name x; config | grep 'bt\.'
 sd  bt.name = x
 sd  bt.other = 1
-$ grep -c bt /sd/etc/system.conf
+$ grep -c '^\[bt\]' /sd/etc/system.conf
 1
 $ config set bt.other 1
 $ config unset bt.name; config get bt.name
 ? 1
 $ config unset bt.name
-$ config unset bt.other; config | grep bt
+$ config unset bt.other; config | grep 'bt\.'
 ? 1
 
 # --- bad names and values

@@ -560,16 +560,19 @@ static int start(void)
     wm_cmd c = { 0 };
     wins_setup(&c);
     wm_cmd_flush(&c);
-    // Asked again when unanswered: a stream out of step (seen once, early
-    // after boot) loses the answer, and the next event start puts it back.
-    bool answered = false;
-    for (int i = 0; i < 3 && !answered; i++)
-        answered = query_info(START_WAIT_MS);
+    // Asked again when unanswered or implausible: a stream out of step (seen
+    // once, early after boot) loses the answer or garbles it (16.4), and the
+    // next event start puts the stream back.
+    bool answered = false, gui = false;
+    for (int i = 0; i < 3 && !gui; i++) {
+        answered = query_info(START_WAIT_MS) || answered;
+        gui = answered && card_info.max_windows != 0 && card_info.mode == FC_MODE_GUI;
+    }
     if (!answered) {
         wm_log("the graphics card doesn't answer its info query");
         return -1;
     }
-    if (card_info.max_windows == 0 || card_info.mode != FC_MODE_GUI) {
+    if (!gui) {
         wm_log("the graphics card has no GUI mode");
         return -1;
     }

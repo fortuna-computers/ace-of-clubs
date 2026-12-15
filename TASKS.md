@@ -25,7 +25,9 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 5.2 Later: Lua bindings for gpu, audio, i2c. |  |  |  |
+| 5.2 Lua bindings for every system feature that lacks one (gpu dropped: `modules/apps/interpreter.md` "Lua bindings for the rest of the system (5.2)"). |  |  |  |
+| &nbsp;&nbsp;&nbsp;5.2a `ace` audio and I2C ([`lua-ace-audio-i2c.md`](.claude/plans/lua-ace-audio-i2c.md)). | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.2b `posix` gaps: nonblock, dup/dup2, openpty, getentropy, fsync ([`lua-posix-gaps.md`](.claude/plans/lua-posix-gaps.md)). | ✅ | S | Sonnet |
 
 ### 9. GUI → needs 9.0
 

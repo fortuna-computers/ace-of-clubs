@@ -235,8 +235,9 @@ test_help_tree_DEPS  = $(shell find ../doc -name '*.md')
 
 TESTS += test_files
 test_files_SRC   = ../programs/wm/files/test/test_files.c ../programs/wm/files/files_path.c \
-                   ../programs/wm/files/files_open.c ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c
-test_files_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/files
+                   ../programs/wm/files/files_open.c ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c \
+                   ../sdk/util/path_util.c
+test_files_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/files -I ../sdk/util
 
 TESTS += test_pixed
 test_pixed_SRC   = ../programs/wm/pixed/test/test_pixed.c ../programs/wm/pixed/px_image.c ../programs/wm/pixed/px_fvb.c \
@@ -406,8 +407,8 @@ test_wm_start_FLAGS = -std=c2x $(WM_INC) -I ../sdk/include
 
 TESTS += test_ide
 test_ide_SRC   = ../programs/wm/ide/test/test_ide.c ../programs/wm/ide/ide_project.c ../programs/wm/ide/ide_recent.c ../programs/wm/ide/ide_conf.c \
-                 ../programs/wm/ide/ide_kind.c ../programs/wm/ide/ide_errscan.c ../programs/wm/ide/ide_util.c ../programs/wm/ide/ide_seq.c
-test_ide_FLAGS = -I ../programs/wm/ide
+                 ../programs/wm/ide/ide_kind.c ../programs/wm/ide/ide_errscan.c ../programs/wm/ide/ide_util.c ../programs/wm/ide/ide_seq.c ../sdk/util/path_util.c ../kernel/lib/path.c
+test_ide_FLAGS = -I ../programs/wm/ide -I ../sdk/util -I ../kernel -idirafter ../sdk/include -Dace_path_resolve=path_resolve
 
 TESTS += test_game
 test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
@@ -587,6 +588,14 @@ test_player_fft_LDLIBS = -lm
 TESTS += test_net_util
 test_net_util_SRC   = ../sdk/util/test/test_net_util.c ../sdk/util/net_util.c
 test_net_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util
+
+TESTS += test_path_util
+test_path_util_SRC   = ../sdk/util/test/test_path_util.c ../sdk/util/path_util.c
+test_path_util_FLAGS = -I ../sdk/util
+
+TESTS += test_file_util
+test_file_util_SRC   = ../sdk/util/test/test_file_util.c ../sdk/util/file_util.c
+test_file_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util
 
 TESTS += test_wav
 test_wav_SRC   = ../sdk/wav/test/test_wav.c ../sdk/wav/wav.c

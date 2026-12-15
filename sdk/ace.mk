@@ -86,6 +86,9 @@ ACE_LIBGIT2_CFLAGS := -D_GNU_SOURCE -include $(ace_git)/ace/compat.h -Wno-incomp
                       -I $(ace_git)/deps/llhttp -I $(ace_git)/deps/pcre2 -I $(ace_git)/deps/xdiff
 # The network helpers (<net_util.h>, 16.26a): connect with timeout, listen, accept.
 ACE_UTIL_NET := $(ACE_SDK)/util/net_util.c
+# <path_util.h> and <file_util.h> (16.26b).
+ACE_UTIL_PATH := $(ACE_SDK)/util/path_util.c
+ACE_UTIL_FILE := $(ACE_SDK)/util/file_util.c
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its
 # prerequisites.
 ACE_WAV := $(ACE_SDK)/wav/wav.c

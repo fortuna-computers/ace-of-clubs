@@ -99,6 +99,9 @@ set(ACE_LIBGIT2_CFLAGS -D_GNU_SOURCE -include "${ace_git}/ace/compat.h" -Wno-inc
                        -I "${ace_git}/deps/llhttp" -I "${ace_git}/deps/pcre2" -I "${ace_git}/deps/xdiff")
 # The network helpers (<net_util.h>, 16.26a): connect with timeout, listen, accept.
 set(ACE_UTIL_NET "${ACE_SDK}/util/net_util.c")
+# <path_util.h> and <file_util.h> (16.26b).
+set(ACE_UTIL_PATH "${ACE_SDK}/util/path_util.c")
+set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its SOURCES.
 set(ACE_WAV "${ACE_SDK}/wav/wav.c")
 # The MP3 reader (<mp3.h>, 11.11b): the same, with minimp3; the decoder needs ~18 KB of stack.

@@ -17,6 +17,8 @@
 #include "help_tree.h"
 #include "ui.h"
 #include "ui_md.h"
+#include <file_util.h>
+#include <path_util.h>
 
 #define HELP_ROOT "/sys/doc"
 #define HELP_INDEX "README.md"
@@ -52,48 +54,6 @@ static void say(unsigned icon, const char *fmt, const char *a, const char *b)
 }
 
 // ---- Files --------------------------------------------------------------------------------------
-
-// The whole file in a malloc'd buffer; NULL and errno on failure.
-static char *slurp(const char *path, size_t *len)
-{
-    int fd = open(path, O_RDONLY);
-    if (fd < 0)
-        return NULL;
-    struct stat st;
-    int e = 0;
-    if (fstat(fd, &st) < 0)
-        e = errno;
-    else if (!S_ISREG(st.st_mode))
-        e = EISDIR;
-    if (e != 0) {
-        close(fd);
-        errno = e;
-        return NULL;
-    }
-    char *buf = malloc((size_t)st.st_size + 1);
-    if (buf == NULL) {
-        close(fd);
-        errno = ENOMEM;
-        return NULL;
-    }
-    size_t got = 0;
-    while (got < (size_t)st.st_size) {
-        ssize_t r = read(fd, buf + got, (size_t)st.st_size - got);
-        if (r < 0 && errno == EINTR)
-            continue;
-        if (r <= 0)
-            break;
-        got += (size_t)r;
-    }
-    close(fd);
-    if (got < (size_t)st.st_size) {
-        free(buf);
-        errno = EIO;
-        return NULL;
-    }
-    *len = got;
-    return buf;
-}
 
 // ---- Tree <-> pages -------------------------------------------------------------------------------
 
@@ -161,12 +121,6 @@ static void push(hist_entry *list, int *n, const char *page, int scroll)
 
 enum { NAV_NEW, NAV_BACK, NAV_FORWARD };   // how the page is reached; decides the history
 
-static const char *base_name(const char *path)
-{
-    const char *s = strrchr(path, '/');
-    return s != NULL ? s + 1 : path;
-}
-
 // Show page (relative to HELP_ROOT; anchor NULL: use scroll). On failure an error box and
 // the old page stays. false then.
 static bool show(const char *page, const char *anchor, int scroll, int how)
@@ -174,7 +128,7 @@ static bool show(const char *page, const char *anchor, int scroll, int how)
     char path[ACE_PATH_SIZE];
     snprintf(path, sizeof path, "%s/%s", HELP_ROOT, page);
     size_t len = 0;
-    char *text = slurp(path, &len);
+    char *text = file_read_all(path, 0, &len);
     if (text == NULL) {
         say(UI_MB_ERROR, "Can't open page: %s%s", strerror(errno), "");
         return false;
@@ -213,7 +167,7 @@ static bool show(const char *page, const char *anchor, int scroll, int how)
     }
     ui_tree_select(app.tree, node);
     char title[PATH_MAX + 16];
-    snprintf(title, sizeof title, "Help - %s", name != NULL ? name : base_name(page));
+    snprintf(title, sizeof title, "Help - %s", name != NULL ? name : path_base(page));
     ui_window_set_title(app.win, title);
     send_menu();
     return true;
@@ -374,7 +328,7 @@ int main(int argc, char **argv)
     }
 
     size_t len = 0;
-    char *readme = slurp(HELP_ROOT "/" HELP_INDEX, &len);
+    char *readme = file_read_all(HELP_ROOT "/" HELP_INDEX, 0, &len);
     if (readme == NULL) {
         say(UI_MB_ERROR, "Can't read " HELP_ROOT "/" HELP_INDEX ": %s%s", strerror(errno), "");
         ui_exit();

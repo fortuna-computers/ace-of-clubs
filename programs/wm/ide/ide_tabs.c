@@ -13,6 +13,7 @@
 #include "ide.h"
 #include "ui_md.h"
 #include "ide_util.h"
+#include <path_util.h>
 
 static struct {
     int w, h;          // the pages' size, below the strip
@@ -22,12 +23,6 @@ static struct {
 static ide_file *file_at(int index)
 {
     return (ide_file *)ui_tabs_data(app.tabs, index);
-}
-
-static const char *base_name(const char *p)
-{
-    const char *s = strrchr(p, '/');
-    return s != NULL ? s + 1 : p;
 }
 
 static const char *language(ide_kind k)
@@ -200,7 +195,7 @@ static int md_choice(const char *path, bool ask)
     if (app.conf.md_open == IDE_MD_EDITOR || !ask)
         return IDE_VIEW_EDITOR;
     char q[IDE_PATH_MAX + 64];
-    snprintf(q, sizeof q, "Open %s in the viewer? (No: the editor)", base_name(path));
+    snprintf(q, sizeof q, "Open %s in the viewer? (No: the editor)", path_base(path));
     switch (ui_message_box_run(app.win, "IDE", q, UI_MB_YES_NO_CANCEL | UI_MB_QUESTION)) {
     case UI_ID_YES: return IDE_VIEW_MD;
     case UI_ID_NO: return IDE_VIEW_EDITOR;
@@ -333,7 +328,7 @@ static void open_file(const char *path, int want, bool ask)
     f->page = page;
     stamp(f);
     ui_widget_show(page, false);
-    int i = ui_tabs_add(app.tabs, base_name(path), (intptr_t)f);
+    int i = ui_tabs_add(app.tabs, path_base(path), (intptr_t)f);
     if (i < 0) {
         err = errno;
         ui_widget_destroy(page);
@@ -407,7 +402,7 @@ static bool may_drop(ide_file *f)
     int i = ui_tabs_find(app.tabs, (intptr_t)f);
     select_index(i);
     char q[IDE_PATH_MAX + 32];
-    snprintf(q, sizeof q, "Save changes to %s?", base_name(f->path));
+    snprintf(q, sizeof q, "Save changes to %s?", path_base(f->path));
     switch (ui_message_box_run(app.win, "IDE", q, UI_MB_YES_NO_CANCEL | UI_MB_QUESTION)) {
     case UI_ID_YES: return ide_tab_save(f);
     case UI_ID_NO: return true;

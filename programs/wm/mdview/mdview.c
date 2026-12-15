@@ -19,6 +19,8 @@
 #include "mdview_link.h"
 #include "ui.h"
 #include "ui_md.h"
+#include <file_util.h>
+#include <path_util.h>
 
 #define MDV_EDITOR "/sys/wm/notepad"   // the one place to switch to the IDE
 #define MDV_SELF "/sys/wm/mdview"
@@ -103,55 +105,6 @@ static void start_or_say(char *const argv[])
 
 // ---- Loading ------------------------------------------------------------------------------------
 
-static const char *base_name(const char *path)
-{
-    const char *s = strrchr(path, '/');
-    return s != NULL ? s + 1 : path;
-}
-
-// The whole file in a malloc'd buffer; NULL and errno on failure.
-static char *slurp(const char *path, size_t *len)
-{
-    int fd = open(path, O_RDONLY);
-    if (fd < 0)
-        return NULL;
-    struct stat st;
-    int err = 0;
-    if (fstat(fd, &st) < 0)
-        err = errno;
-    else if (!S_ISREG(st.st_mode))
-        err = EISDIR;
-    if (err != 0) {
-        close(fd);
-        errno = err;
-        return NULL;
-    }
-    char *buf = malloc((size_t)st.st_size + 1);
-    if (buf == NULL) {
-        close(fd);
-        errno = ENOMEM;
-        return NULL;
-    }
-    size_t got = 0;
-    while (got < (size_t)st.st_size) {
-        ssize_t r = read(fd, buf + got, (size_t)st.st_size - got);
-        if (r < 0 && errno == EINTR)
-            continue;
-        if (r <= 0)
-            break;
-        got += (size_t)r;
-    }
-    int e = errno;
-    close(fd);
-    if (got < (size_t)st.st_size && e != 0) {
-        free(buf);
-        errno = e;
-        return NULL;
-    }
-    *len = got;
-    return buf;
-}
-
 // Show path (absolute or relative to cwd). On failure an error box and the old page stays.
 static bool load(const char *arg)
 {
@@ -163,7 +116,7 @@ static bool load(const char *arg)
     if (!ace_path_resolve(cwd, arg, path, sizeof path))
         errno = ENAMETOOLONG;
     else
-        text = slurp(path, &len);
+        text = file_read_all(path, 0, &len);
     if (text == NULL) {
         say(UI_MB_ERROR, "Can't open %s: %s", arg, strerror(errno));
         return false;
@@ -178,7 +131,7 @@ static bool load(const char *arg)
     }
     snprintf(app.path, sizeof app.path, "%s", path);
     char title[PATH_MAX + 16];
-    snprintf(title, sizeof title, "%s - Viewer", base_name(path));
+    snprintf(title, sizeof title, "%s - Viewer", path_base(path));
     ui_window_set_title(app.win, title);
     send_menu();
     return true;

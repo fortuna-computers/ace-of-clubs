@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include <ace/config.h>
+#include <ace/path.h>
 
 #include "ide.h"
 #include "ide_util.h"
@@ -37,34 +38,19 @@ static void recent_changed(void)
 
 // ---- Paths ---------------------------------------------------------------------------
 
-// arg as an absolute folder without a trailing "/" or "/.": -1 and errno when it isn't a folder.
+// arg as a clean absolute folder ("." and ".." folded, no trailing "/"): -1 and errno when it
+// isn't a folder.
 int ide_proj_resolve(const char *arg, char *out, size_t size)
 {
-    char path[IDE_PATH_MAX];
-    size_t n;
-    if (arg[0] == '/') {
-        n = (size_t)snprintf(path, sizeof path, "%s", arg);
-    } else {
-        char cwd[IDE_PATH_MAX];
-        if (getcwd(cwd, sizeof cwd) == NULL)
-            return -1;
-        n = (size_t)snprintf(path, sizeof path, "%s/%s", strcmp(cwd, "/") == 0 ? "" : cwd, arg);
-    }
-    if (n >= sizeof path) {
+    char path[IDE_PATH_MAX], cwd[IDE_PATH_MAX];
+    if (getcwd(cwd, sizeof cwd) == NULL)
+        return -1;
+    if (!ace_path_resolve(cwd, arg, path, sizeof path)) {
         errno = ENAMETOOLONG;
         return -1;
     }
-    for (;;) {
-        n = strlen(path);
-        if (n > 0 && path[n - 1] == '/')
-            path[n - 1] = '\0';
-        else if (n > 1 && strcmp(path + n - 2, "/.") == 0)
-            path[n - 2] = '\0';
-        else
-            break;
-    }
     struct stat st;
-    if (stat(path[0] != '\0' ? path : "/", &st) != 0)
+    if (stat(path, &st) != 0)
         return -1;
     if (!S_ISDIR(st.st_mode)) {
         errno = ENOTDIR;

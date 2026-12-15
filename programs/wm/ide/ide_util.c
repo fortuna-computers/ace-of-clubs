@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <ace/path.h>
+#include <path_util.h>
 
 bool ide_tree_shown(const char *name)
 {
@@ -27,18 +29,12 @@ void ide_tree_sort(ide_entry *e, size_t n)
         qsort(e, n, sizeof *e, entry_cmp);
 }
 
-static const char *base_name(const char *p)
-{
-    const char *s = strrchr(p, '/');
-    return s != NULL ? s + 1 : p;
-}
-
 void ide_tab_name(const char *const *paths, int n, int i, char *out, size_t size)
 {
-    const char *name = base_name(paths[i]);
+    const char *name = path_base(paths[i]);
     bool twin = false;
     for (int k = 0; k < n && !twin; k++)
-        twin = k != i && strcmp(base_name(paths[k]), name) == 0;
+        twin = k != i && strcmp(path_base(paths[k]), name) == 0;
     if (!twin) {
         snprintf(out, size, "%s", name);
         return;
@@ -140,30 +136,9 @@ int ide_md_link_path(const char *from, const char *link, char *out, size_t size)
             >= sizeof joined)
             return -1;
     }
-    // Fold "." and ".." component by component into out.
-    size_t len = 0;
-    if (size < 2)
+    if (!ace_path_resolve("/", joined, out, size))
         return -1;
-    out[0] = '\0';
-    for (char *c = joined; *c != '\0';) {
-        char *e = c + strcspn(c, "/");
-        size_t cl = (size_t)(e - c);
-        if (cl == 0 || (cl == 1 && c[0] == '.')) {
-            /* skip */
-        } else if (cl == 2 && c[0] == '.' && c[1] == '.') {
-            char *s = strrchr(out, '/');
-            len = s != NULL ? (size_t)(s - out) : 0;
-            out[len] = '\0';
-        } else {
-            if (len + 1 + cl >= size)
-                return -1;
-            out[len++] = '/';
-            memcpy(out + len, c, cl);
-            len += cl;
-            out[len] = '\0';
-        }
-        c = *e == '/' ? e + 1 : e;
-    }
+    size_t len = strlen(out);
     const char *name = strrchr(out, '/');
     if (len == 0 || ide_file_kind(name != NULL ? name + 1 : out, "", 0) != IDE_KIND_MARKDOWN)
         return -1;

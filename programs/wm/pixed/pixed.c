@@ -16,6 +16,7 @@
 #include "px_text.h"
 #include "px_tools.h"
 #include "ui.h"
+#include <path_util.h>
 
 #define PANEL_W 112
 #define STATUS_H 16
@@ -59,15 +60,9 @@ static void say(const char *text, unsigned flags)
     ui_message_box_run(app.win, "Pixel Editor", text, UI_MB_OK | flags);
 }
 
-static const char *base_name(const char *path)
-{
-    const char *s = strrchr(path, '/');
-    return s != NULL ? s + 1 : path;
-}
-
 static const char *doc_name(void)
 {
-    return app.doc.path[0] != '\0' ? base_name(app.doc.path) : "Untitled";
+    return app.doc.path[0] != '\0' ? path_base(app.doc.path) : "Untitled";
 }
 
 // ---- Status, title, menus -------------------------------------------------------
@@ -332,7 +327,7 @@ static bool save_as(void)
     snprintf(path, sizeof path, "%s", app.doc.path[0] != '\0' ? app.doc.path : "/sd/");
     if (ui_file_dialog_run(app.win, UI_FILE_SAVE, "Save As", FILTER, path, sizeof path) != UI_ID_OK)
         return false;
-    if (strchr(base_name(path), '.') == NULL && strlen(path) + 5 <= sizeof path)
+    if (strchr(path_base(path), '.') == NULL && strlen(path) + 5 <= sizeof path)
         strcat(path, ".fvb");
     char old[sizeof app.doc.path];
     strcpy(old, app.doc.path);
@@ -383,7 +378,7 @@ static void do_open(const char *path)
     char err[80];
     if (px_load(path, &im, err, sizeof err) != 0) {
         char text[400];
-        snprintf(text, sizeof text, "Can't open %s: %s", base_name(path), err);
+        snprintf(text, sizeof text, "Can't open %s: %s", path_base(path), err);
         say(text, UI_MB_ERROR);
         return;
     }

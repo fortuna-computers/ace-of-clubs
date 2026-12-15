@@ -14,6 +14,8 @@ path (`-I sdk/util`) is already in the SDK's flags.
 | Header | Source variable | What |
 |---|---|---|
 | `<net_util.h>` | `ACE_UTIL_NET` | sockets: connect with a timeout, listen, accept |
+| `<path_util.h>` | `ACE_UTIL_PATH` | the last component of a path |
+| `<file_util.h>` | `ACE_UTIL_FILE` | read a whole file |
 
 ## `<net_util.h>`
 
@@ -41,3 +43,28 @@ uint32_t net_now_ms(void);
 
 Used by `ssh`, `gopher`, `telnet`, `nc`, `fetch` (connect), `httpd` and `telnetd`
 (listen, accept, clock).
+
+## `<path_util.h>`
+
+```c
+const char *path_base(const char *path);
+```
+
+The last component of `path`: what follows the last `/`. A path with no `/`, or one that
+ends in `/`, is returned whole: `"/a/b"` gives `"b"`, `"b"` gives `"b"`, `"/a/b/"` gives
+`"/a/b/"`, `"/"` gives `"/"`. The result points into `path`.
+
+To clean a path (fold `.` and `..`, drop repeated and trailing slashes) use the kernel's
+`ace_path_resolve` from [`<ace/path.h>`](ace/ace-path.md).
+
+## `<file_util.h>`
+
+```c
+char *file_read_all(const char *path, size_t max, size_t *len);
+```
+
+Reads the whole regular file at `path` into a `malloc`'d buffer with a `'\0'` after the
+last byte; free it with `free`. `*len` gets the byte count (`len` may be `NULL`). `max` is
+the largest size accepted (0: no limit). Returns `NULL` with `errno` set: the `open` or
+`read` error, `EISDIR` (not a regular file), `EFBIG` (larger than `max`), `EIO` (the file
+ended before its size), `ENOMEM`.

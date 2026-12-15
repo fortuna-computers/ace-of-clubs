@@ -39,6 +39,12 @@ $ wc -c < ide.log
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
+# --- a folder given with ".." is folded: same project title (16.26b)
+$ lua -e 'P=require("posix") f=P.open("ide1b.log","w") w=P.spawn({"/sys/wm/ide","idetest/sub/.."},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "idetest - IDE"
+...
+
 # --- no argument: the start pane (title IDE); a .project with tabs, expanded folders, the recent list
 $ lua -e 'P=require("posix") f=P.open("ide2.log","w") w=P.spawn({"/sys/wm/ide"},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...

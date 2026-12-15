@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "files_path.h"
+#include <path_util.h>
 
 #define SCAN_BATCH 16   // folders or files looked at in one scan step
 
@@ -125,12 +126,6 @@ static bool push_todo(fj_job *j, char *src, char *dst, int depth)
     return true;
 }
 
-static const char *base_of(const char *path)
-{
-    const char *s = strrchr(path, '/');
-    return s ? s + 1 : path;
-}
-
 static int cmp_names(const void *a, const void *b)
 {
     return strcmp(*(char *const *)a, *(char *const *)b);
@@ -240,7 +235,7 @@ static void scan_one(fj_job *j)
 // The destination of source i, as a fresh string; NULL with the failure set.
 static char *dest_of(fj_job *j, const char *src)
 {
-    const char *name = base_of(src);
+    const char *name = path_base(src);
     char path[FP_PATH_MAX], name2[FP_NAME_MAX + 16];
     if (src[0] != '/' || !fp_valid_name(name)) {
         fail(j, EINVAL, src);

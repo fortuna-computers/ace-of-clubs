@@ -101,18 +101,18 @@ set(program_sources_synth ${ACE_UI})
 set(program_sources_notepad ${ACE_UI})
 set(program_sources_hexedit ${ACE_UI})
 set(program_sources_i2cgui ${ACE_UI})
-set(program_sources_files ${ACE_UI})
-set(program_sources_mdview ${ACE_UI_MD})
-set(program_sources_help ${ACE_UI_MD})
+set(program_sources_files ${ACE_UI} ${ACE_UTIL_PATH})
+set(program_sources_mdview ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+set(program_sources_help ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.
-set(program_sources_ide ${ACE_UI_CODE} ${ACE_UI_MD} ${ACE_UI_TERM})
+set(program_sources_ide ${ACE_UI_CODE} ${ACE_UI_MD} ${ACE_UI_TERM} ${ACE_UTIL_PATH})
 list(REMOVE_DUPLICATES program_sources_ide)
 # libvterm (upstream unchanged) warns under -Wall -Wextra, so -w like term. The IDE's own
 # sources are checked with -Wall -Wextra by hand (see the 9.5e4 commit).
 set(program_cflags_ide -w)
 # pixed reads and writes .fvb.gz: zlib (upstream unchanged, so -w like gzip).
-set(program_sources_pixed ${ACE_UI} ${ACE_ZLIB})
+set(program_sources_pixed ${ACE_UI} ${ACE_ZLIB} ${ACE_UTIL_PATH})
 set(program_cflags_pixed -w)
 # The Lua binding of the widget library (programs/lualib/ui.so) links it too.
 set(program_sources_ui.so ${ACE_UI})

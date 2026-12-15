@@ -25,6 +25,8 @@
 #include "files_path.h"
 #include "files_view.h"
 #include "ui.h"
+#include <ace/path.h>
+#include <path_util.h>
 
 #define WIN_W 520
 #define WIN_H 320
@@ -67,12 +69,6 @@ static void error_box(const char *fmt, const char *what, int err)
     char text[FP_PATH_MAX + 96];
     snprintf(text, sizeof text, fmt, what, strerror(err));
     ui_message_box_run(app.win, "File Manager", text, UI_MB_OK | UI_MB_ERROR);
-}
-
-static const char *base_name(const char *path)
-{
-    const char *s = strrchr(path, '/');
-    return s != NULL && s[1] != '\0' ? s + 1 : path;
 }
 
 // ---- What can be done now -----------------------------------------------------------------
@@ -240,7 +236,7 @@ static void open_file(const char *path)
     size_t n = 0;
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
-        error_box("Can't open %s: %s", base_name(path), errno);
+        error_box("Can't open %s: %s", path_base(path), errno);
         return;
     }
     ssize_t r = read(fd, head, sizeof head);
@@ -249,7 +245,7 @@ static void open_file(const char *path)
         n = (size_t)r;
     struct stat st;
     bool exec = stat(path, &st) == 0 && S_ISREG(st.st_mode) && access(path, X_OK) == 0;
-    const char *prog = fo_opener_path(fo_open_with(base_name(path), head, n, exec));
+    const char *prog = fo_opener_path(fo_open_with(path_base(path), head, n, exec));
     char *argv[] = { (char *)prog, (char *)path, NULL };
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
@@ -260,7 +256,7 @@ static void open_file(const char *path)
     posix_spawnattr_destroy(&at);
     if (err != 0) {
         char what[FP_PATH_MAX + 32];
-        snprintf(what, sizeof what, "%s: %s", base_name(path), prog);
+        snprintf(what, sizeof what, "%s: %s", path_base(path), prog);
         error_box("Can't open %s: %s", what, err);
     }
 }
@@ -328,8 +324,8 @@ static void cmd_rename(bool tree_pane)
     free(t);
     if (n != 1 || fjob_busy() || !changeable(old) || fp_parent(parent, sizeof parent, old) < 0)
         return;
-    if (!ask_name("Rename", "New name:", base_name(old), name, sizeof name)
-        || strcmp(name, base_name(old)) == 0)
+    if (!ask_name("Rename", "New name:", path_base(old), name, sizeof name)
+        || strcmp(name, path_base(old)) == 0)
         return;
     struct stat st;
     if (fp_join(path, sizeof path, parent, name) < 0) {
@@ -337,12 +333,12 @@ static void cmd_rename(bool tree_pane)
         return;
     }
     // A case-only rename on FAT finds the file itself: let it through.
-    if (strcasecmp(name, base_name(old)) != 0 && stat(path, &st) == 0) {
+    if (strcasecmp(name, path_base(old)) != 0 && stat(path, &st) == 0) {
         error_box("Can't rename to %s: %s", name, EEXIST);
         return;
     }
     if (rename(old, path) < 0) {
-        error_box("Can't rename %s: %s", base_name(old), errno);
+        error_box("Can't rename %s: %s", path_base(old), errno);
         return;
     }
     fv_refresh_tree(&app.v, parent);
@@ -416,7 +412,7 @@ static void cmd_delete(bool tree_pane)
     }
     char text[FP_PATH_MAX + 32];
     if (n == 1)
-        snprintf(text, sizeof text, "Delete '%s'?", base_name(t[0]));
+        snprintf(text, sizeof text, "Delete '%s'?", path_base(t[0]));
     else
         snprintf(text, sizeof text, "Delete these %d items?", n);
     if (ui_message_box_run(app.win, "Delete", text, UI_MB_YES_NO | UI_MB_QUESTION | UI_MB_DEFAULT2)
@@ -753,40 +749,8 @@ static bool build(void)
 // arg as an absolute path without "." and ".." components or a trailing "/".
 static bool absolute_path(const char *arg, char *out, size_t size)
 {
-    char in[PATH_MAX * 2];
-    if (arg[0] == '/') {
-        snprintf(in, sizeof in, "%s", arg);
-    } else {
-        char cwd[PATH_MAX];
-        if (getcwd(cwd, sizeof cwd) == NULL)
-            return false;
-        snprintf(in, sizeof in, "%s/%s", cwd, arg);
-    }
-    size_t len = 0;
-    out[0] = '\0';
-    for (const char *p = in; *p != '\0';) {
-        size_t n = strcspn(p, "/");
-        if (n == 0) {
-            p++;
-            continue;
-        }
-        if (n == 1 && p[0] == '.') {
-            // nothing
-        } else if (n == 2 && p[0] == '.' && p[1] == '.') {
-            char *slash = strrchr(out, '/');
-            len = slash != NULL ? (size_t)(slash - out) : 0;
-            out[len] = '\0';
-        } else {
-            int w = snprintf(out + len, size - len, "/%.*s", (int)n, p);
-            if (w < 0 || (size_t)w >= size - len)
-                return false;
-            len += (size_t)w;
-        }
-        p += n;
-    }
-    if (len == 0)
-        snprintf(out, size, "/");
-    return true;
+    char cwd[PATH_MAX];
+    return getcwd(cwd, sizeof cwd) != NULL && ace_path_resolve(cwd, arg, out, size);
 }
 
 int main(int argc, char **argv)

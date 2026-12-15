@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "files_path.h"
+#include <path_util.h>
 
 #define STEPS_PER_TICK 16
 #define SHOW_AFTER_MS 500
@@ -36,12 +37,6 @@ const char *fjob_verb(void)
 bool fjob_busy(void)
 {
     return g.j != NULL;
-}
-
-static const char *base(const char *path)
-{
-    const char *s = strrchr(path, '/');
-    return s != NULL && s[1] != '\0' ? s + 1 : path;
 }
 
 static void tick(int id, void *user);
@@ -134,7 +129,7 @@ static void update_dialog(void)
         ui_progress_set(g.bar, (int)(done * BAR_MAX / total));
     }
     char text[FP_PATH_MAX + 16];
-    snprintf(text, sizeof text, "%s %s", fjob_verb(), cur != NULL ? base(cur) : "...");
+    snprintf(text, sizeof text, "%s %s", fjob_verb(), cur != NULL ? path_base(cur) : "...");
     if (strcmp(text, g.shown) != 0) {
         ui_widget_set_text(g.label, text);
         snprintf(g.shown, sizeof g.shown, "%s", text);
@@ -172,7 +167,7 @@ static void ask(void)
     char dir[FP_PATH_MAX] = "/", text[2 * FP_PATH_MAX + 64];
     if (clash == NULL)
         clash = "?";
-    const char *name = base(clash);
+    const char *name = path_base(clash);
     if (name > clash + 1)
         snprintf(dir, sizeof dir, "%.*s", (int)(name - clash - 1), clash);
     snprintf(text, sizeof text, "'%s' already exists in %s.\nReplace it?", name, dir);

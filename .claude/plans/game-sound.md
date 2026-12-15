@@ -22,7 +22,8 @@ void game_sound_free(int snd);                     // stops its voices; unknown 
 - **Mixer** `game_mix.c`, pure: `mix_block(int16_t *out, int nframes)` over the voices: each voice has a 32.32 (or 16.16) fixed-point position and step = rate/44100; linear interpolation; mono to both sides; sum in 32-bit, × level/100, clamp to 16-bit. The same resampler code is reused by h4's music file (write it as a function over a source, not inline in the voice loop).
 - **Thread pacing:** while the stream is open, each loop: lock, `gaudio_step(now)`, mix 256 frames, unlock, then `ga_pcm_write` outside the lock (it blocks). The 5 ms sleep is used only while no stream is open. Stack: measure; start at 8 KB.
 - **Pause:** voices freeze (the mixer writes silence while paused, so the stream doesn't underrun-log).
-- **Size check:** `ACE_GAME` now pulls in `<audiofile.h>` with WAV and minimp3. Add their sources to `ACE_GAME` in `sdk/ace-program.cmake:69` and `sdk/ace.mk:57`. Measure `gamedemo`'s ELF size before and after; if it grows by more than 30 KB, stop and ask Andre (option: an opt-in `ACE_GAME_SOUND` list).
+- **Size:** `ACE_GAME` now pulls in `<audiofile.h>` (WAV, minimp3, MOD). Add their sources to `ACE_GAME` in `sdk/ace-program.cmake:69` and `sdk/ace.mk:57`. Andre accepted the growth (`gamedemo` ~55 KB to ~91 KB, 2026-12-15): no opt-in list. Start from stash `queue: 9.17h3 skipped` (two exist; keep the newer, `stash@{0}`, after checking it) and fix `game_sound_load` of a MOD: `EBUSY` only while MOD music plays, not `EINVAL` always.
+- **Assets:** public domain samples (sound, images) may be downloaded from the internet; note the source in the commit.
 
 ## Steps
 

@@ -1,4 +1,6 @@
 #include "common.h"
+#include "ace_libgit2.h" /* ace */
+#include <git2/sys/errors.h> /* ace: git_error_clear */
 
 /* This part is not strictly libgit2-dependent, but you can use this
  * as a starting point for a git-like tool */
@@ -26,7 +28,7 @@ struct {
 	{ "init",         lg2_init,         0 },
 	{ "log",          lg2_log,          1 },
 	{ "ls-files",     lg2_ls_files,     1 },
-	{ "ls-remote",    lg2_ls_remote,    1 },
+	{ "ls-remote",    lg2_ls_remote,    2 },  /* ace: a URL works outside a repository */
 	{ "merge",        lg2_merge,        1 },
 	{ "push",         lg2_push,        1  },
 	{ "remote",       lg2_remote,       1 },
@@ -79,6 +81,11 @@ int main(int argc, char **argv)
 	git_libgit2_init();
 	/* ace: keep open pack files well under the 16 fds a process has. */
 	git_libgit2_opts(GIT_OPT_SET_MWINDOW_FILE_LIMIT, (size_t)8);
+	/* ace: https:// through the kernel's TLS (sdk/libgit2/ace/tls_stream.c). */
+	if (ace_libgit2_init() < 0) {
+		fprintf(stderr, "git: %s\n", git_error_last()->message);
+		return 1;
+	}
 
 	for (args.pos = 1; args.pos < args.argc; ++args.pos) {
 		char *a = args.argv[args.pos];
@@ -107,7 +114,13 @@ int main(int argc, char **argv)
 		 * Before running the actual command, create an instance
 		 * of the local repository and pass it to the function.
 		 * */
-		if (commands[i].requires_repo) {
+		/* ace: 2 = the repository is optional (opened when there is one). */
+		if (commands[i].requires_repo == 2) {
+			if (git_repository_open_ext(&repo, git_dir, 0, NULL) < 0) {
+				repo = NULL;
+				git_error_clear();
+			}
+		} else if (commands[i].requires_repo) {
 			check_lg2(git_repository_open_ext(&repo, git_dir, 0, NULL),
 				  "Unable to open repository '%s'", git_dir);
 		}

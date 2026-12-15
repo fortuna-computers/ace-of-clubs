@@ -83,7 +83,7 @@ Module: `modules/apps/game.md`. Order: c → d → e1 → e2 → f1 → f2 → g
 | 14.21 RAM disk (`/tmp`) in PSRAM. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`, plan [`git.md`](.claude/plans/git.md)): a ABI additions (done: `fsync`, `realpath`, `qsort_r`; the others libgit2 never calls), b vendor libgit2 and offline `git` (done; Andre tests it later, c may go ahead: 2026-12-15), c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs; e IDE Git menu and buttons (Commit + Push, Pull, Status; [`git-ide.md`](.claude/plans/git-ide.md), after d). | ✅ | a: S, b: M, c: M, d: M, e: S | a: Sonnet, b-c: Opus, d-e: Sonnet |
+| 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`, plan [`git.md`](.claude/plans/git.md)): a ABI additions (done: `fsync`, `realpath`, `qsort_r`; the others libgit2 never calls), b vendor libgit2 and offline `git` (done; Andre tests it later, c may go ahead: 2026-12-15), c network (done: TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs; e IDE Git menu and buttons (Commit + Push, Pull, Status; [`git-ide.md`](.claude/plans/git-ide.md), after d). | ✅ | a: S, b: M, c: M, d: M, e: S | a: Sonnet, b-c: Opus, d-e: Sonnet |
 
 ### 16. Bugs and improvements
 

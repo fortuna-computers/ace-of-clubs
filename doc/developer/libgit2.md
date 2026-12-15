@@ -16,15 +16,18 @@ with `-w` too. `--gc-sections` drops what the program does not call.
 
     # CMake
     ace_program(mygit SOURCES mygit.c ${ACE_LIBGIT2}
-                CFLAGS -w ${ACE_LIBGIT2_CFLAGS} STACK_SIZE 32768)
+                CFLAGS -w ${ACE_LIBGIT2_CFLAGS} STACK_SIZE 49152)
 
     # make
     build/mygit: CFLAGS += -w $(ACE_LIBGIT2_CFLAGS)
-    build/mygit: ACE_STACK_SIZE = 32768
+    build/mygit: ACE_STACK_SIZE = 49152
     build/mygit: mygit.c $(ACE_LIBGIT2) $(ACE_DEPS)
     	$(ACE_LINK)
 
 Compiling the library takes about 3 minutes, every time the program is built.
+
+For `https://` remotes, call `ace_libgit2_init()` (`#include "ace_libgit2.h"`)
+once, right after `git_libgit2_init()`: it registers the TLS stream (below).
 
 ## What is in
 
@@ -36,7 +39,7 @@ Compiling the library takes about 3 minutes, every time the program is built.
 | Regular expressions | bundled PCRE2 |
 | HTTP parser | bundled llhttp |
 | zlib | the SDK's (`ACE_ZLIB`) |
-| HTTPS | none yet (a TLS stream comes in task 14.24c) |
+| HTTPS | the kernel's TLS (`ace_tls_start`), certificate always checked; no proxies |
 | SSH, NTLM, Negotiate | off |
 | `mmap` | off: pack windows are read into the heap |
 
@@ -55,9 +58,19 @@ Compiling the library takes about 3 minutes, every time the program is built.
   notice files changed within the same second, and then compares contents.
 - **Hard links** fail (FAT has none): a clone from a local path copies the
   objects.
+- **HTTPS.** libgit2 has no TLS library of its own here. `ace_libgit2_init()`
+  registers a TLS stream (`GIT_STREAM_TLS`): libgit2's socket stream,
+  upgraded in place by [`ace_tls_start`](ace/ace-tls.md) once connected. The
+  server's certificate is checked against the kernel's CA bundle, with the
+  host name and the dates (so the clock must be set); a failed check fails
+  the connection ("TLS with github.com failed: ..."), and a certificate
+  callback cannot accept it. HTTPS through a proxy is not supported.
 - **Memory.** The library is about 1.2 MB of code, loaded into PSRAM with the
   program. `git` peaks near 1.7 MB in all while committing to a small
-  repository, and uses about 10 KB of stack.
+  repository, and about 1.4 MB while cloning one over HTTPS. Stack: about
+  10 KB offline, 26 KB for a clone over HTTPS (`git` has 48 KB).
 - **Times on the board**, for a repository of one file: starting `git` takes
   0.6 s (loading the program); then `init` 1.6 s, `add` 0.7 s, `commit` 1.1 to
-  1.6 s, `status`, `log` and `diff` 0.2 to 0.5 s.
+  1.6 s, `status`, `log` and `diff` 0.2 to 0.5 s. Over Wi-Fi from GitHub:
+  `clone --depth 1` of a repository of ten small files takes about 10 s,
+  and `ls-remote` about 2.5 s.

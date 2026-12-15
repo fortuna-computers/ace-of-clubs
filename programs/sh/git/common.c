@@ -126,6 +126,8 @@ int resolve_refish(git_annotated_commit **commit, git_repository *repo, const ch
 	return err;
 }
 
+/* ace: lg2's credential callback (and its prompts) replaced by ours, in ace_cred.c. */
+#if 0
 static int readline(char **out)
 {
 	int c, error = 0, length = 0, allocated = 0;
@@ -224,6 +226,7 @@ out:
 	free(pubkey);
 	return error;
 }
+#endif
 
 char *read_file(const char *path)
 {

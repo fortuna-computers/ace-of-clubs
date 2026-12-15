@@ -114,7 +114,7 @@ anything else it lacks, for 14.24b's shims.
    linking exception; `lg2` CC0; llhttp MIT; PCRE BSD; xdiff LGPL as libgit2
    ships it; sha1dc MIT).
 
-## 14.24c: network (Effort M)
+## 14.24c: network (Effort M) — DONE: TLS stream wraps libgit2's own socket stream; a failed certificate check fails the connect (no callback override); no HTTPS proxy; also `clone --bare`, `ls-remote URL` outside a repo; git stack 48 KB (clone peaks 25.8 KB)
 
 1. **TLS stream** `sdk/libgit2/ace/tls_stream.c`: a `git_stream` whose
    `connect` does `getaddrinfo` + `socket` + `connect` + `ace_tls_start`

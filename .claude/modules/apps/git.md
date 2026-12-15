@@ -21,7 +21,15 @@ and `doc/developer/libgit2.md` (both written by 14.24d/14.24b). Plan:
 - `programs/sh/git/`: libgit2's `examples/` (lg2) as `git`; our changes are
   marked `/* ace: ... */` (`lg2.c`: no `general`, the pack-file limit).
   `general.c` left out.
-(14.24c and 14.24d add their files.)
+- `sdk/libgit2/ace/tls_stream.c`, `ace_libgit2.h`: the `https://` stream
+  (libgit2's socket stream + `ace_tls_start`), registered by
+  `ace_libgit2_init()` (14.24c).
+- `programs/sh/git/ace_cred.c`: the credential callback
+  (`$HOME/.git-credentials`, else one prompt); lg2's is `#if 0` in
+  `common.c`. Also 14.24c: `clone --bare/--depth`, progress only on a
+  terminal (`clone.c`, `fetch.c`), `ls-remote URL` outside a repository
+  (`requires_repo` 2 in `lg2.c`).
+(14.24d adds its files.)
 
 ## Decisions
 

@@ -54,6 +54,7 @@ static int transfer_progress_cb(const git_indexer_progress *stats, void *payload
 		       stats->received_objects, stats->total_objects,
 		       stats->indexed_objects, stats->received_bytes);
 	}
+	fflush(stdout); /* ace: the \r lines have no \n to flush them */
 	return 0;
 }
 
@@ -77,8 +78,11 @@ int lg2_fetch(git_repository *repo, int argc, char **argv)
 
 	/* Set up the callbacks (only update_tips for now) */
 	fetch_opts.callbacks.update_refs = &update_cb;
-	fetch_opts.callbacks.sideband_progress = &progress_cb;
-	fetch_opts.callbacks.transfer_progress = transfer_progress_cb;
+	/* ace: progress only on a terminal, so scripts and tests see clean output. */
+	if (isatty(STDOUT_FILENO)) {
+		fetch_opts.callbacks.sideband_progress = &progress_cb;
+		fetch_opts.callbacks.transfer_progress = transfer_progress_cb;
+	}
 	fetch_opts.callbacks.credentials = cred_acquire_cb;
 
 	/**

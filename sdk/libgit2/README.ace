@@ -32,7 +32,8 @@ src/util/git2_features.h.in and deps/pcre2/config.h.in with ours in ace/.
 Ours, in ace/:
 - git2_features.h: the build features CMake would generate (threads, mmap and
   nanosecond times off; SHA-1 collision detection, builtin SHA-256, bundled
-  PCRE2 and llhttp, our zlib, poll; no HTTPS, SSH, NTLM or Negotiate).
+  PCRE2 and llhttp, our zlib, poll; no HTTPS backend (tls_stream.c
+  instead), SSH, NTLM or Negotiate).
 - pcre2_config.h: PCRE2's config.h values (that file name clashes with
   src/libgit2/config.h, so they come in through compat.h).
 - compat.h / compat.c: forced into every file (-include): declarations of what
@@ -44,6 +45,10 @@ Ours, in ace/:
   utimes and takes success to mean it exists), link
   (EPERM: FAT has no hard links; local clones then copy), getuid & co. (0),
   getpwuid_r (ENOENT, so libgit2 takes $HOME), __assert_func (prints, aborts).
+- ace_libgit2.h / tls_stream.c (14.24c): the TLS stream for https://, as
+  libgit2 has no HTTPS backend here. libgit2's own socket stream, upgraded in
+  place with ace_tls_start after the connect (certificate always checked);
+  registered by ace_libgit2_init(), to call after git_libgit2_init().
 
 Build switches: ACE_LIBGIT2 (the sources, zlib's included) and
 ACE_LIBGIT2_CFLAGS, in sdk/ace.mk and sdk/ace-program.cmake. Upstream warns

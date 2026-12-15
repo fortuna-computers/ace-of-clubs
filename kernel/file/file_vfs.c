@@ -17,6 +17,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 typedef struct node {
@@ -65,7 +66,18 @@ static ssize_t vfs_read(file_t *f, void *buf, size_t len)
         return -EBADF;
     node_t *n = v->node;
     pthread_mutex_lock(&n->lock);
-    ssize_t r = seek_node(n, v->pos);
+    ssize_t r = 0;
+    if (n->writer && n->fd >= 0) {
+        // FatFs grows a file when it is seeked past its end, so a reader
+        // must not seek there: end of file is a plain 0.
+        struct stat st;
+        if (fstat(n->fd, &st) == 0 && v->pos >= st.st_size) {
+            pthread_mutex_unlock(&n->lock);
+            return 0;
+        }
+    }
+    if (r == 0)
+        r = seek_node(n, v->pos);
     if (r == 0) {
         r = read(n->fd, buf, len);
         if (r < 0) {
@@ -124,13 +136,16 @@ static off_t vfs_lseek(file_t *f, off_t offset, int whence)
         pos = v->pos + offset;
         break;
     case SEEK_END:
+        // Only compute the position: FatFs would grow the file on a seek
+        // past the end (or wrap a negative one), so never seek the fd here.
+        struct stat st;
         pthread_mutex_lock(&n->lock);
-        pos = n->fd >= 0 ? lseek(n->fd, offset, SEEK_END) : -1;
+        int rc = n->fd >= 0 ? fstat(n->fd, &st) : -1;
         int err = n->fd < 0 ? EIO : errno;
-        n->fd_pos = pos;
         pthread_mutex_unlock(&n->lock);
-        if (pos < 0)
+        if (rc < 0)
             return -err;
+        pos = st.st_size + offset;
         break;
     default:
         return -EINVAL;

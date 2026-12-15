@@ -47,9 +47,6 @@ static uint64_t total_size;
 static fs_rom_header_t header;
 static char error[96];            // why the last fs_mount_rom() refused
 
-#define fs_rom_files files
-#define fs_rom_file_count file_count
-
 static void fill_stat(const fs_rom_file_t *f, struct stat *st)
 {
     memset(st, 0, sizeof *st);
@@ -79,11 +76,11 @@ static int rom_open(void *ctx, const char *path, int flags, int mode)
         errno = EROFS;
         return -1;
     }
-    if (fs_rom_is_root(path) || fs_rom_is_dir(fs_rom_files, fs_rom_file_count, path)) {
+    if (fs_rom_is_root(path) || fs_rom_is_dir(files, file_count, path)) {
         errno = EISDIR;
         return -1;
     }
-    const fs_rom_file_t *f = fs_rom_find(fs_rom_files, fs_rom_file_count, path);
+    const fs_rom_file_t *f = fs_rom_find(files, file_count, path);
     if (f == NULL) {
         errno = ENOENT;
         return -1;
@@ -174,11 +171,11 @@ static int rom_fstat(void *ctx, int fd, struct stat *st)
 static int rom_stat(void *ctx, const char *path, struct stat *st)
 {
     (void)ctx;
-    if (fs_rom_is_root(path) || fs_rom_is_dir(fs_rom_files, fs_rom_file_count, path)) {
+    if (fs_rom_is_root(path) || fs_rom_is_dir(files, file_count, path)) {
         fill_stat(NULL, st);
         return 0;
     }
-    const fs_rom_file_t *f = fs_rom_find(fs_rom_files, fs_rom_file_count, path);
+    const fs_rom_file_t *f = fs_rom_find(files, file_count, path);
     if (f == NULL) {
         errno = ENOENT;
         return -1;
@@ -206,8 +203,8 @@ static int rom_access(void *ctx, const char *path, int amode)
 static DIR *rom_opendir(void *ctx, const char *path)
 {
     (void)ctx;
-    if (!fs_rom_is_root(path) && !fs_rom_is_dir(fs_rom_files, fs_rom_file_count, path)) {
-        errno = fs_rom_find(fs_rom_files, fs_rom_file_count, path) ? ENOTDIR : ENOENT;
+    if (!fs_rom_is_root(path) && !fs_rom_is_dir(files, file_count, path)) {
+        errno = fs_rom_find(files, file_count, path) ? ENOTDIR : ENOENT;
         return NULL;
     }
     rom_dir_t *d = calloc(1, sizeof *d);
@@ -224,7 +221,7 @@ static struct dirent *rom_readdir(void *ctx, DIR *pdir)
     (void)ctx;
     rom_dir_t *d = (rom_dir_t *)pdir;
     const fs_rom_file_t *f;
-    if (!fs_rom_dir_next(fs_rom_files, fs_rom_file_count, d->path, &d->next, d->entry.d_name, &f))
+    if (!fs_rom_dir_next(files, file_count, d->path, &d->next, d->entry.d_name, &f))
         return NULL;   // end, errno unchanged
     d->entry.d_ino = (ino_t)d->next;
     d->entry.d_type = f ? DT_REG : DT_DIR;
@@ -312,11 +309,14 @@ static esp_err_t map_image(void)
     if (err != ESP_OK)
         return refuse(err, "ROM image not mapped: %s", esp_err_to_name(err));
     files = malloc((header.count ? header.count : 1) * sizeof *files);
-    if (files == NULL)
+    if (files == NULL) {
+        esp_partition_munmap(handle);
         return refuse(ESP_ERR_NO_MEM, "ROM file table: %s", "out of memory");
+    }
     if (!fs_rom_image_files(ptr, header.image_size, &header, files, reason, sizeof reason)) {
         free(files);
         files = NULL;
+        esp_partition_munmap(handle);
         return refuse(ESP_ERR_INVALID_STATE, "ROM image refused: %s", reason);
     }
     file_count = header.count;   // the mapping stays for the whole run
@@ -353,9 +353,9 @@ esp_err_t fs_mount_rom(void)
 
 int fs_rom_file_mode(const char *path, mode_t *mode)
 {
-    if (!mounted || fs_rom_is_root(path) || fs_rom_is_dir(fs_rom_files, fs_rom_file_count, path))
+    if (!mounted || fs_rom_is_root(path) || fs_rom_is_dir(files, file_count, path))
         return -ENOTSUP;
-    const fs_rom_file_t *f = fs_rom_find(fs_rom_files, fs_rom_file_count, path);
+    const fs_rom_file_t *f = fs_rom_find(files, file_count, path);
     if (f == NULL)
         return -ENOENT;
     struct stat st;

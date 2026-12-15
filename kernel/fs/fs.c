@@ -306,7 +306,9 @@ esp_err_t fs_format_sd(void)
     if (err != ESP_OK)
         return err;
     sd_info_t card;
-    sd_info(&card);
+    err = sd_info(&card);
+    if (err != ESP_OK)
+        return err;
 
     static uint8_t mbr[SD_SECTOR_SIZE];
     if (!fs_mbr_build(mbr, card.sector_count)) {

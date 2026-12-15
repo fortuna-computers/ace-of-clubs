@@ -239,6 +239,24 @@ static void test_reader_follows_writer(void)
     assert(!fd_open(fd));
 }
 
+// SEEK_END computes from the size: a negative offset before the start is
+// EINVAL and the file keeps its size; a read past the end of a shared
+// writable file returns 0.
+static void test_seek_end_and_eof(void)
+{
+    file_t *f;
+    assert(file_open_path(path, O_RDWR | O_TRUNC, 0, &f) == 0);
+    assert(file_write(f, "abc", 3) == 3);
+    assert(file_lseek(f, -1, SEEK_END) == 2);
+    assert(file_lseek(f, -4, SEEK_END) == -EINVAL);
+    assert(file_lseek(f, 0, SEEK_END) == 3);
+    assert(file_lseek(f, 10, SEEK_SET) == 10);
+    char buf[4];
+    assert(file_read(f, buf, sizeof buf) == 0);
+    assert(file_lseek(f, 0, SEEK_END) == 3);
+    assert(file_close(f) == 0);
+}
+
 // The reader first: the writer's open reopens the shared fd read-write,
 // and the reader keeps its place.
 static void test_writer_joins_reader(void)
@@ -281,6 +299,7 @@ int main(void)
     test_tmp_limit();
     test_poll_always_ready();
     test_reader_follows_writer();
+    test_seek_end_and_eof();
     test_writer_joins_reader();
     unlink(path);
     puts("file tests passed");

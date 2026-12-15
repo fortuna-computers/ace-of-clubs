@@ -117,14 +117,17 @@ static int pipe_close_end(file_t *f, bool reader)
     else
         p->buf.writer_open = false;
     bool last = !p->buf.reader_open && !p->buf.writer_open;
-    xSemaphoreGive(p->lock);
-    if (last) {
-        pipe_free(p);
-    } else {
+    // Wake the other side before unlocking: once the lock is given, the
+    // other end may close and free the pipe under us.
+    if (!last) {
         xSemaphoreGive(p->readable);
         xSemaphoreGive(p->writable);
-        file_poll_wake();
     }
+    xSemaphoreGive(p->lock);
+    if (last)
+        pipe_free(p);
+    else
+        file_poll_wake();
     return 0;
 }
 

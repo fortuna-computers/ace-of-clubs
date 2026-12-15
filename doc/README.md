@@ -45,6 +45,7 @@ page:
 - [Developer documentation](developer/README.md)
   - [Getting started with the SDK](developer/getting-started-sdk.md)
   - [zlib](developer/zlib.md)
+  - [libgit2](developer/libgit2.md)
   - [WAV reader](developer/wav.md)
   - [MP3 reader](developer/mp3.md)
   - [MOD reader](developer/mod.md)

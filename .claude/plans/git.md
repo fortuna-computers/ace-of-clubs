@@ -59,7 +59,7 @@ anything else it lacks, for 14.24b's shims.
    `unistd.md` (`fsync`). Remove "sscanf/strtok" from STATUS's "Docs to
    finish" ABI line if they are now there.
 
-## 14.24b: vendor libgit2, first offline `git` (Effort M; ends in a STOP)
+## 14.24b: vendor libgit2, first offline `git` (Effort M; ends in a STOP) — DONE (stop reported to Andre): pcre2 is `deps/pcre2` in 1.9.7; libgit2 always needs a SHA-256 backend (builtin rfc6234; SHA-256 repos stay off); `sscanf` exported (lg2 blame); `general` dropped; `utimes` must fail on a missing file (object freshen). Wait for Andre before 14.24c
 
 1. **Vendor** into `sdk/libgit2/`, upstream files unchanged: `include/`,
    `src/libgit2/` (with `transports/`, `streams/`), `src/util/` (unix files,

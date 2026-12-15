@@ -102,6 +102,10 @@ static void test_fsync_realpath(void)
     int dir = -1;
     qsort_r(v, 3, sizeof v[0], cmp_dir, &dir);
     CHECK(v[0] == 3 && v[1] == 2 && v[2] == 1);
+
+    // sscanf is newlib's (14.24b).
+    int a = 0, b = 0;
+    CHECK(sscanf("12,34", "%d,%d", &a, &b) == 2 && a == 12 && b == 34);
 }
 
 static void test_streams(void)

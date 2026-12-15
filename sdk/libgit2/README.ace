@@ -1,0 +1,51 @@
+libgit2 1.9.7 (the libgit2 contributors; GPLv2 with a linking exception, see COPYING)
+https://github.com/libgit2/libgit2/archive/refs/tags/v1.9.7.tar.gz
+sha256 1a4fbe7589e814777ae76b64734ad80f4ecad22cd33a22682a2aaea4ae5375e7
+(GitHub publishes no hash for its source archives: two downloads on 2026-12-14,
+for 14.24a and 14.24b, gave this same hash). Vendored 2026-12-14 (task 14.24b);
+1.9.7 was the newest release then.
+
+Copied unchanged: COPYING, include/ (the public headers, with the bundled
+git2/experimental.h: SHA-256 repositories off), src/libgit2/ (with streams/ and
+transports/), src/util/ (with unix/, allocators/, hash/: sha1dc/ and rfc6234/),
+deps/llhttp/, deps/pcre2/, deps/xdiff/ (each with its licence file).
+Left out: tests/, docs/, ci/, cmake/, fuzzers/, script/, src/cli/, the CMake
+files and *.in templates, git2.rc, deps/zlib and deps/chromium-zlib (we use
+sdk/zlib, ACE_ZLIB), deps/ntlmclient, deps/winhttp, src/util/win32/,
+src/util/unix/process.c (fork/exec, used only by SSH through an ssh program),
+deps/pcre2/pcre2_fuzzsupport.c, and the .c files of the backends we do not
+build: hash/{common_crypto,mbedtls,openssl,win32}.c,
+streams/{openssl_dynamic,openssl_legacy,schannel,stransport}.c,
+transports/{auth_gssapi,auth_ntlmclient,auth_sspi,winhttp}.c,
+allocators/win32_leakcheck.c. Their headers stay, since upstream files include
+them unconditionally; streams/mbedtls.c, streams/openssl.c and
+transports/ssh_libssh2.c stay too, for the empty global_init stubs that
+libgit2.c calls when the backend is off.
+libgit2's examples/ (the lg2 front-end, CC0) are programs/sh/git/, changed only
+at the spots marked /* ace: ... */; general.c (an API tour, not a command) is
+left out.
+
+To update: re-copy the same lists from a new release, check the build
+(kernel/: make) and the warnings of compat.h's declarations, and compare
+src/util/git2_features.h.in and deps/pcre2/config.h.in with ours in ace/.
+
+Ours, in ace/:
+- git2_features.h: the build features CMake would generate (threads, mmap and
+  nanosecond times off; SHA-1 collision detection, builtin SHA-256, bundled
+  PCRE2 and llhttp, our zlib, poll; no HTTPS, SSH, NTLM or Negotiate).
+- pcre2_config.h: PCRE2's config.h values (that file name clashes with
+  src/libgit2/config.h, so they come in through compat.h).
+- compat.h / compat.c: forced into every file (-include): declarations of what
+  newlib's headers leave out (lstat) and shims for what the kernel does not
+  export: pread/pwrite (seek, read or write, seek back: safe in a
+  single-threaded program), futimens and utimes (change nothing, as the
+  kernel cannot set file times and git uses them only for its racy-entry
+  checks, but fail on a missing file: libgit2 "freshens" an object with
+  utimes and takes success to mean it exists), link
+  (EPERM: FAT has no hard links; local clones then copy), getuid & co. (0),
+  getpwuid_r (ENOENT, so libgit2 takes $HOME), __assert_func (prints, aborts).
+
+Build switches: ACE_LIBGIT2 (the sources, zlib's included) and
+ACE_LIBGIT2_CFLAGS, in sdk/ace.mk and sdk/ace-program.cmake. Upstream warns
+under -Wall -Wextra: programs that link it build with -w.
+Use and memory: doc/developer/libgit2.md.

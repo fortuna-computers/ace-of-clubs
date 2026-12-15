@@ -25,6 +25,7 @@ printf
 fprintf
 sprintf
 snprintf
+sscanf              # lg2 blame -L (14.24b)
 vprintf
 vfprintf
 vsnprintf

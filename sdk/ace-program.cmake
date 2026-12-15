@@ -78,6 +78,25 @@ file(GLOB ACE_VTERM "${ACE_SDK}/vterm/src/*.c")
 # fds): a program that compresses adds it to its SOURCES; zlib's sources warn
 # under -Wall -Wextra, so give the program -w.
 file(GLOB ACE_ZLIB "${ACE_SDK}/zlib/src/*.c")
+# libgit2 1.9.7 unchanged (<git2.h>; 14.24, doc/developer/libgit2.md), with our
+# glue in libgit2/ace/ and zlib: a program that uses git adds ACE_LIBGIT2 to its
+# SOURCES and ACE_LIBGIT2_CFLAGS to its CFLAGS. Its sources warn under
+# -Wall -Wextra, so give the program -w as well.
+set(ace_git "${ACE_SDK}/libgit2")
+file(GLOB ACE_LIBGIT2 "${ace_git}/src/libgit2/*.c" "${ace_git}/src/libgit2/streams/*.c"
+                      "${ace_git}/src/libgit2/transports/*.c" "${ace_git}/src/util/*.c"
+                      "${ace_git}/src/util/unix/*.c" "${ace_git}/src/util/allocators/*.c"
+                      "${ace_git}/src/util/hash/*.c" "${ace_git}/src/util/hash/sha1dc/*.c"
+                      "${ace_git}/src/util/hash/rfc6234/*.c" "${ace_git}/deps/llhttp/*.c"
+                      "${ace_git}/deps/pcre2/*.c" "${ace_git}/deps/xdiff/*.c" "${ace_git}/ace/*.c")
+list(APPEND ACE_LIBGIT2 ${ACE_ZLIB})
+# _GNU_SOURCE: newlib's qsort_r is the GNU one only with it. compat.h declares
+# the shims (ace/compat.c) in every file, so upstream's stay unchanged.
+# int32_t is long here, int elsewhere: libgit2 mixes the two pointers, which
+# GCC 14+ rejects by default.
+set(ACE_LIBGIT2_CFLAGS -D_GNU_SOURCE -include "${ace_git}/ace/compat.h" -Wno-incompatible-pointer-types
+                       -I "${ace_git}/ace" -I "${ace_git}/include" -I "${ace_git}/src/util" -I "${ace_git}/src/libgit2"
+                       -I "${ace_git}/deps/llhttp" -I "${ace_git}/deps/pcre2" -I "${ace_git}/deps/xdiff")
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its SOURCES.
 set(ACE_WAV "${ACE_SDK}/wav/wav.c")
 # The MP3 reader (<mp3.h>, 11.11b): the same, with minimp3; the decoder needs ~18 KB of stack.

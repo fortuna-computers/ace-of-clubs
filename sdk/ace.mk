@@ -66,6 +66,24 @@ ACE_VTERM := $(wildcard $(ACE_SDK)/vterm/src/*.c)
 # fds): a program that compresses adds it to its prerequisites; zlib's sources
 # warn under -Wall -Wextra, so build the program with -w.
 ACE_ZLIB := $(wildcard $(ACE_SDK)/zlib/src/*.c)
+# libgit2 1.9.7 unchanged (<git2.h>; 14.24, doc/developer/libgit2.md), with our
+# glue in libgit2/ace/ and zlib: a program that uses git adds ACE_LIBGIT2 to its
+# prerequisites and ACE_LIBGIT2_CFLAGS to its CFLAGS. Its sources warn under
+# -Wall -Wextra, so build the program with -w as well.
+ace_git := $(ACE_SDK)/libgit2
+ACE_LIBGIT2 := $(wildcard $(ace_git)/src/libgit2/*.c $(ace_git)/src/libgit2/streams/*.c \
+                          $(ace_git)/src/libgit2/transports/*.c $(ace_git)/src/util/*.c \
+                          $(ace_git)/src/util/unix/*.c $(ace_git)/src/util/allocators/*.c \
+                          $(ace_git)/src/util/hash/*.c $(ace_git)/src/util/hash/sha1dc/*.c \
+                          $(ace_git)/src/util/hash/rfc6234/*.c $(ace_git)/deps/llhttp/*.c \
+                          $(ace_git)/deps/pcre2/*.c $(ace_git)/deps/xdiff/*.c $(ace_git)/ace/*.c) $(ACE_ZLIB)
+# _GNU_SOURCE: newlib's qsort_r is the GNU one only with it. compat.h declares
+# the shims (ace/compat.c) in every file, so upstream's stay unchanged.
+# int32_t is long here, int elsewhere: libgit2 mixes the two pointers, which
+# GCC 14+ rejects by default.
+ACE_LIBGIT2_CFLAGS := -D_GNU_SOURCE -include $(ace_git)/ace/compat.h -Wno-incompatible-pointer-types \
+                      -I $(ace_git)/ace -I $(ace_git)/include -I $(ace_git)/src/util -I $(ace_git)/src/libgit2 \
+                      -I $(ace_git)/deps/llhttp -I $(ace_git)/deps/pcre2 -I $(ace_git)/deps/xdiff
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its
 # prerequisites.
 ACE_WAV := $(ACE_SDK)/wav/wav.c
@@ -90,6 +108,7 @@ ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(w
               $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/md/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
               $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/wav/wav.h $(ACE_SDK)/mp3/minimp3.h $(ACE_SDK)/mp3/mp3.h $(ACE_SDK)/mod/mod.h $(ACE_SDK)/mod/micromod.h $(ACE_SDK)/mod/micromod.c $(ACE_SDK)/audiofile/audiofile.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
+              $(wildcard $(ACE_SDK)/libgit2/ace/*.h $(ACE_SDK)/libgit2/include/*.h $(ACE_SDK)/libgit2/include/git2/*.h) \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 
 ace_stack_flags = $(if $(ACE_STACK_SIZE),-Wl$(,)-z$(,)stack-size=$(ACE_STACK_SIZE) -Wl$(,)-z$(,)noexecstack)

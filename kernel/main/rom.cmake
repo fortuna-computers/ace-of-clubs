@@ -48,6 +48,11 @@ set(program_cflags_ssh -w -I "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher")
 set(program_sources_ssh "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher.c"
                         "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher-ed25519.c")
 set(program_stack_size_ssh 16384)   # to start; measure the peak and record it here
+# git is libgit2's lg2 front-end (programs/sh/git/) over libgit2 (sdk/libgit2/,
+# upstream unchanged, with zlib), which warns under -Wall -Wextra (14.24b).
+set(program_cflags_git -w ${ACE_LIBGIT2_CFLAGS})
+set(program_sources_git ${ACE_LIBGIT2})
+set(program_stack_size_git 32768)   # offline commands peak at 9.9 KB (commit); 14.24c measures network ones
 # gzip and gunzip link zlib (sdk/zlib/, upstream unchanged), which warns under -Wall -Wextra.
 set(program_cflags_gzip -w)
 set(program_cflags_gunzip -w)

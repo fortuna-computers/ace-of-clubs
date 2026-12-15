@@ -5,9 +5,9 @@ and `stderr` are the process's own streams, on its terminal (or what `sh` redire
 
 ## Functions
 
-**Supported:** `printf`, `fprintf`, `sprintf`, `snprintf`, `vprintf`, `vfprintf`, `vsnprintf`, `puts`, `fputs`, `fputc`, `putc`, `putchar`, `fgets`, `fgetc`, `getc`, `getchar`, `fwrite`, `fread`, `fflush`, `fopen`, `fclose`, `fdopen`, `fileno`, `fseek`, `ftell`, `feof`, `ferror`, `clearerr`, `remove`, `rename`, `perror`, `setvbuf`, `ungetc`, `freopen`, `tmpfile`, `tmpnam`, `fmemopen`
+**Supported:** `printf`, `fprintf`, `sprintf`, `snprintf`, `sscanf`, `vprintf`, `vfprintf`, `vsnprintf`, `puts`, `fputs`, `fputc`, `putc`, `putchar`, `fgets`, `fgetc`, `getc`, `getchar`, `fwrite`, `fread`, `fflush`, `fopen`, `fclose`, `fdopen`, `fileno`, `fseek`, `ftell`, `feof`, `ferror`, `clearerr`, `remove`, `rename`, `perror`, `setvbuf`, `ungetc`, `freopen`, `tmpfile`, `tmpnam`, `fmemopen`
 
-**Not supported:** `scanf`, `sscanf`, `fscanf`, `vsprintf`, `vsscanf`, `getline`, `getdelim`, `rewind`, `fgetpos`, `fsetpos`, `mkstemp`, `dprintf`, `asprintf`, `popen`
+**Not supported:** `scanf`, `fscanf`, `vsprintf`, `vsscanf`, `getline`, `getdelim`, `rewind`, `fgetpos`, `fsetpos`, `mkstemp`, `dprintf`, `asprintf`, `popen`
 
 ## Different from POSIX
 

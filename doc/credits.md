@@ -55,6 +55,8 @@ LuaSec 1.3.2's API, on top of the kernel's TLS.
 | md4c | 0.5.3 | MIT | `sdk/md4c/` |
 | minimp3 | eeac2cf | CC0 | `sdk/mp3/` |
 | zlib | 1.4 | zlib | `sdk/zlib/` |
+| libgit2 | 1.9.7 | GPLv2 + linking exception | `sdk/libgit2/` |
+| libgit2 examples (lg2) | 1.9.7 | CC0 | `programs/sh/git/` |
 | regex (from neatvi) | cdc7612 | ISC | `sdk/regex/` |
 | fortuna_client | protocol 6 | card repo | `sdk/fortuna_client/` |
 
@@ -68,6 +70,14 @@ and the terminal widget.
 so far only the test program `/sys/tests/mp3smoke` uses it.
 
 **zlib** (Jean-loup Gailly and Mark Adler) is used by `gzip` and `gunzip`.
+
+**libgit2** (the libgit2 contributors) is the Git library behind `git`, whose
+front-end is libgit2's example program `lg2` (CC0). libgit2 brings, in
+`sdk/libgit2/deps/`: **PCRE2** (Philip Hazel; BSD-3-Clause with
+the PCRE2 exception), **llhttp** (Fedor Indutny; MIT), **LibXDiff** (Davide
+Libenzi; LGPL 2.1, as libgit2 ships it) and **sha1dc** (Marc Stevens and Dan
+Shumow; MIT, in `src/util/hash/sha1dc/`). All the terms are in
+`sdk/libgit2/COPYING`.
 
 **fortuna_client** is the client library of the graphics card, from the
 Fortuna Graphics Card repository

@@ -7,8 +7,21 @@ and `doc/developer/libgit2.md` (both written by 14.24d/14.24b). Plan:
 
 ## Code map
 
-(14.24b creates it with `sdk/libgit2/` and `programs/sh/git/`; 14.24c and
-14.24d add their files.)
+- `sdk/libgit2/`: libgit2 1.9.7, upstream files unchanged; what was copied
+  and left out, and how to update: `README.ace`.
+- `sdk/libgit2/ace/git2_features.h`: the build features (CMake's generated
+  header, by hand). `pcre2_config.h`: PCRE2's settings (its `config.h`, renamed:
+  that name clashes with `src/libgit2/config.h`).
+- `sdk/libgit2/ace/compat.h`, `compat.c`: forced into every file with
+  `-include`; declarations newlib leaves out (`lstat`) and the shims
+  (`pread`/`pwrite`, `futimens`/`utimes`, `link`, `getuid` & co.,
+  `getpwuid_r`, `__assert_func`).
+- `ACE_LIBGIT2`, `ACE_LIBGIT2_CFLAGS`: `sdk/ace.mk`, `sdk/ace-program.cmake`;
+  `git`'s lines in `kernel/main/rom.cmake`.
+- `programs/sh/git/`: libgit2's `examples/` (lg2) as `git`; our changes are
+  marked `/* ace: ... */` (`lg2.c`: no `general`, the pack-file limit).
+  `general.c` left out.
+(14.24c and 14.24d add their files.)
 
 ## Decisions
 

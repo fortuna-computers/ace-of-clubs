@@ -347,8 +347,10 @@ ui_window *ui_file_dialog(ui_window *owner, ui_file_mode mode, const char *title
         return NULL;
     }
     fd_state *st = calloc(1, sizeof *st);
-    if (st == NULL)
+    if (st == NULL) {
+        ui__fail(fn, ENOMEM, "out of memory");
         return NULL;
+    }
     st->mode = mode;
     if (ui__fd_filter_parse(filter, &st->filt) != 0) {
         int err = errno;

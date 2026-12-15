@@ -622,6 +622,29 @@ static void test_cut_paste(void)
     ui_exit();
 }
 
+// Review 16.10 §5.1: a paste after a half-typed byte that leaves the cursor
+// at the end must not keep the low nibble pending (it read and spliced past
+// the data).
+static void test_paste_ends_half_byte(void)
+{
+    ui_window *win;
+    uint8_t b[4] = { 0, 1, 2, 3 };
+    ui_widget *h = esetup(&win, b, 4);
+    assert(ui_hex_set_insert(h, false) == 0);
+    assert(ui_hex_select(h, 2, 2) == 0);
+    typech('a');                     // the high nibble of byte 2
+    data_is(h, "00 01 A2 03");
+    assert(ui_clip_set_text("11 22", 5) == 0);
+    assert(ui_widget_edit(h, UI_EDIT_PASTE) == 1);
+    data_is(h, "00 01 11 22");
+    sel_is(h, 4, 4);
+    typech('5');                     // a new byte at the end, not the low nibble
+    data_is(h, "00 01 11 22 50");
+    typech('6');
+    data_is(h, "00 01 11 22 56");
+    ui_exit();
+}
+
 static void test_undo(void)
 {
     ui_window *win;
@@ -769,6 +792,7 @@ int main(void)
     test_type_ascii();
     test_delete();
     test_cut_paste();
+    test_paste_ends_half_byte();
     test_undo();
     test_undo_cap();
     test_readonly_replace();

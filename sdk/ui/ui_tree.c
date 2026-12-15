@@ -537,7 +537,7 @@ static void hover_fired(int id, void *user)
     ui_tree_node *n = t->hover;
     t->hover_timer = -1;   // it was a one-shot
     stop_hover(t);
-    if (n != NULL)
+    if (n != NULL && !w->dying)
         open_node(w, t, n);
 }
 

@@ -129,11 +129,6 @@ static int tab_at(ui_widget *w, const tabs *t, int x, int *left)
     return -1;
 }
 
-static void inv(ui_widget *w)
-{
-    ui_widget_invalidate(w);
-}
-
 // ---- Paint ---------------------------------------------------------------------------
 
 static void draw_arrow(ui_widget *w, int x, int h, bool left, bool on)
@@ -171,7 +166,7 @@ static void draw_tab(ui_widget *w, const tabs *t, int i, int x, int tw, bool en)
     ui_draw_line(w, x, top, x + tw - 2, top, light);
     ui_draw_line(w, x, top, x, h - 1, light);
     ui_draw_line(w, x + tw - 1, top, x + tw - 1, h - 1, dark);
-    int ty = top + (h - top - ui_font_height(w)) / 2 + (sel ? 0 : 0);
+    int ty = top + (h - top - ui_font_height(w)) / 2;
     int tx = x + PAD;
     if (k->modified) {
         ui_draw_circle(w, tx + 2, ty + ui_font_height(w) / 2, 2, ui_color(UI_COLOR_HIGHLIGHT), true);
@@ -213,7 +208,7 @@ static void scroll_by(ui_widget *w, tabs *t, int d)
     else if (d > 0 && !last_shown(w, t))
         t->first++;
     if (t->first != old)
-        inv(w);
+        ui_widget_invalidate(w);
 }
 
 static int mouse_down(ui_widget *w, tabs *t, const ui_mouse *m)
@@ -244,7 +239,7 @@ static int mouse_down(ui_widget *w, tabs *t, const ui_mouse *m)
     if (i != t->sel) {
         t->sel = i;
         fix_first(w, t);
-        inv(w);
+        ui_widget_invalidate(w);
         ui_emit(w, UI_CHANGED, NULL);   // last: the callback may change the strip
     }
     return 1;
@@ -280,7 +275,7 @@ static int tabs_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_RESIZE:
     case UI_MSG_THEME:
         fix_first(w, t);
-        inv(w);
+        ui_widget_invalidate(w);
         return ui_default_proc(w, msg, arg);
     }
     return ui_default_proc(w, msg, arg);
@@ -359,7 +354,7 @@ int ui_tabs_insert(ui_widget *w, int index, const char *utf8, intptr_t data)
     else if (index <= t->sel)
         t->sel++;   // the selection stays on its tab
     fix_first(w, t);
-    inv(w);
+    ui_widget_invalidate(w);
     return index;
 }
 
@@ -384,7 +379,7 @@ int ui_tabs_remove(ui_widget *w, int index)
     else if (index == t->sel && t->sel >= t->n)
         t->sel = t->n - 1;   // the last one went: the previous
     fix_first(w, t);
-    inv(w);
+    ui_widget_invalidate(w);
     return 0;
 }
 
@@ -407,7 +402,7 @@ int ui_tabs_select(ui_widget *w, int index)
         return -1;
     t->sel = index;
     fix_first(w, t);
-    inv(w);
+    ui_widget_invalidate(w);
     return 0;
 }
 
@@ -447,7 +442,7 @@ int ui_tabs_set_text(ui_widget *w, int index, const char *utf8)
     free(t->v[index].text);
     t->v[index].text = copy;
     fix_first(w, t);
-    inv(w);
+    ui_widget_invalidate(w);
     return 0;
 }
 
@@ -458,7 +453,7 @@ int ui_tabs_set_modified(ui_widget *w, int index, bool on)
         return -1;
     t->v[index].modified = on;
     fix_first(w, t);
-    inv(w);
+    ui_widget_invalidate(w);
     return 0;
 }
 
@@ -469,6 +464,6 @@ int ui_tabs_set_closable(ui_widget *w, int index, bool on)
         return -1;
     t->v[index].closable = on;
     fix_first(w, t);
-    inv(w);
+    ui_widget_invalidate(w);
     return 0;
 }

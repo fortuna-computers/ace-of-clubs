@@ -117,7 +117,8 @@ ui_widget *ui_window_focused(ui_window *win);
 window manager. Without `UI_RESIZABLE` it is fixed (no resizing, no maximize).
 `ui_window_resize` asks the window manager for a new client size `w` x `h`, keeping the
 top-left corner; the window manager decides, and the new size counts when `UI_RESIZED`
-arrives. It returns 0, or -1 and `errno` (`EINVAL`: not a window, `w` or `h` below 1).
+arrives. It returns 0, or -1 and `errno` (`EINVAL`: not a window, `w` or `h` below 1
+or above 32767).
 `ui_window_set_menu` puts menus in the window manager's menu bar (see
 [`wm_menu_set`](wm-client.md#menus)); picks come as `UI_MENU`. `ui_window_id` is
 the window manager's id, for direct `wm_client.h` calls.
@@ -518,7 +519,8 @@ The flow, with the events as `ui_on` callbacks (argument `ui_drag *`):
    dropped). Esc cancels the drag: `UI_DRAG_END` with NONE, no drop, and the
    rest of the gesture is ignored.
 4. A target destroyed during the drag means no drop; a source destroyed gets no
-   `UI_DRAG_END`.
+   `UI_DRAG_END`. A source hidden or disabled during the drag ends it: it gets
+   `UI_DRAG_END` with NONE, and the rest of the gesture is ignored.
 
 Near a list's or tree's top or bottom edge (within one row) it scrolls one row
 per 100 ms, and `UI_DRAG_OVER` is sent again after each step. A tree is a

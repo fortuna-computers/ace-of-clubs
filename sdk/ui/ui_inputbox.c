@@ -8,11 +8,14 @@
 #include <string.h>
 
 #define FIELD_CELLS 30
+#define DEFAULT_LIMIT 255   // the field's own default (ui.h)
 
-ui_window *ui_input_box(ui_window *owner, const char *title, const char *prompt,
-                        const char *initial, unsigned flags, ui_cb cb, void *user)
+// The box, its field limited to limit bytes (set before the initial text,
+// which may be longer than the field's default).
+static ui_window *box_new(const char *fn, ui_window *owner, const char *title,
+                          const char *prompt, const char *initial, unsigned flags, size_t limit,
+                          ui_cb cb, void *user)
 {
-    const char *fn = "ui_input_box";
     if (initial == NULL)
         initial = "";
     if (prompt != NULL && !ui__utf8_valid(prompt)) {
@@ -66,6 +69,7 @@ ui_window *ui_input_box(ui_window *owner, const char *title, const char *prompt,
         ui_widget *tag = box->first;
         *(ui_widget **)ui_widget_data(tag) = field;
         ok = ui_field_set_password(field, flags & UI_IB_PASSWORD) == 0 &&
+             ui_field_set_max_length(field, limit) == 0 &&
              ui_widget_set_text(field, initial) == 0 &&
              ui_field_select(field, 0, strlen(initial)) == 0;
     }
@@ -91,6 +95,13 @@ ui_window *ui_input_box(ui_window *owner, const char *title, const char *prompt,
         return NULL;
     }
     return box;
+}
+
+ui_window *ui_input_box(ui_window *owner, const char *title, const char *prompt,
+                        const char *initial, unsigned flags, ui_cb cb, void *user)
+{
+    return box_new("ui_input_box", owner, title, prompt, initial, flags, DEFAULT_LIMIT, cb,
+                   user);
 }
 
 const char *ui_input_box_text(ui_window *box)
@@ -131,15 +142,9 @@ int ui_input_box_run(ui_window *owner, const char *title, const char *prompt,
         return ui__fail("ui_input_box_run", EINVAL, "initial text longer than %zu bytes",
                         size - 1);
     run_dest dest = { buf, size };
-    ui_window *box = ui_input_box(owner, title, prompt, initial, flags, copy_out, &dest);
+    ui_window *box = box_new("ui_input_box_run", owner, title, prompt, initial, flags, size - 1,
+                             copy_out, &dest);
     if (box == NULL)
         return -1;
-    ui_widget *field = ui__box_tag_field(box);
-    if (ui_field_set_max_length(field, size - 1) != 0) {
-        int err = errno;
-        ui_widget_destroy(box);
-        errno = err;
-        return -1;
-    }
     return ui_dialog_run(box);
 }

@@ -290,8 +290,6 @@ static int page_rows(ui_widget *w)
     return vis_rows(w) - 1 > 0 ? vis_rows(w) - 1 : 1;
 }
 
-// ---- Clipboard -----------------------------------------------------------------------
-
 // ---- Editing -------------------------------------------------------------------------
 
 // Replace start..end with n bytes: the undo step first (from the cursor as it
@@ -353,6 +351,8 @@ static int digit(int c)
 // high nibble and moves to the low one; the second completes it.
 static void type_digit(ui_widget *w, hexv *h, int d)
 {
+    if (h->low && h->cur >= h->n)
+        h->low = false;   // no half-typed byte under the cursor: start a new one
     if (h->low) {
         uint8_t b = (uint8_t)((h->buf[h->cur] & 0xF0) | d);
         if (splice(w, h, h->cur, h->cur + 1, &b, 1, UI_UNDO_BYTES) == 0) {
@@ -446,6 +446,7 @@ static int paste(ui_widget *w, hexv *h)
     char *text = ui_clip_text();
     if (text == NULL)
         return 0;
+    moved(h);   // a half-typed byte ends here: the paste may leave the cursor at the end
     uint8_t *bytes = NULL;
     size_t n = 0;
     if (h->ascii) {

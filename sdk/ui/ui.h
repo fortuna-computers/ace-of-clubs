@@ -98,7 +98,8 @@ ui_window *ui_window_new(const char *title, int w, int h, unsigned flags);
 int ui_window_set_title(ui_window *win, const char *title);
 // Ask the WM for a new client size w x h, the top-left corner kept (the
 // library's last GEOMETRY position). The WM decides: the size counts when
-// UI_RESIZED comes. 0, or -1 and errno (EINVAL: not a window, w or h < 1).
+// UI_RESIZED comes. 0, or -1 and errno (EINVAL: not a window, w or h not
+// 1-32767).
 int ui_window_resize(ui_window *win, int w, int h);
 // Menus in the WM's menu bar (wm_menu_item in wm_proto.h); picks come as
 // UI_MENU. n 0 removes them.
@@ -700,7 +701,8 @@ int ui_list_show(ui_widget *w, int index);
 // when the drag is cancelled by Esc, or released over no target: effect
 // NONE). A widget that was left gets no message: clear its drop row when the
 // next UI_DRAG_OVER goes to another widget, and on UI_DRAG_END. A source
-// destroyed during the drag gets no UI_DRAG_END. Near a list's top or bottom
+// destroyed during the drag gets no UI_DRAG_END; one hidden or disabled gets
+// UI_DRAG_END with NONE. Near a list's top or bottom
 // edge (within one row) the list or tree scrolls one row per 100 ms.
 typedef enum { UI_DROP_NONE, UI_DROP_COPY, UI_DROP_MOVE } ui_drop_effect;
 typedef struct {

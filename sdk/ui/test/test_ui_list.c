@@ -212,7 +212,8 @@ static void test_api(void)
     errno = 0;
     assert(ui_list_new(l->parent, 0, 0, 10, 10, 0x80) == NULL && errno == EINVAL);
     errno = 0;
-    assert(ui_list_count(l->parent) == 0 && ui_list_select_none(l->parent) == -1);
+    assert(ui_list_count(l->parent) == -1 && errno == EINVAL);
+    assert(ui_list_select_none(l->parent) == -1);
     quiet(false);
     assert(ui_list_count(l) == 4);
     // Fit: 20 cells + borders + scrollbar, 8 rows + borders.
@@ -360,6 +361,16 @@ static void test_double_click(void)
     double_click(UI_BUTTON_LEFT, 1, 0);
     assert(activates == 1);
     sel_is(l, "1");
+    ui_exit();
+
+    // No UI_ACTIVATE callback: on to the default button, as Enter does
+    // (review 16.10 §5.3).
+    l = setup(0, 5, 3);
+    ui_widget *def = ui_button_new(l->parent, 150, 10, 0, 0, "OK");
+    assert(ui_on(def, UI_CLICKED, on_event, NULL) == 0);
+    assert(ui_window_set_default(l->parent, def) == 0);
+    double_click(UI_BUTTON_LEFT, 1, 0);
+    assert(clicks == 1 && ui_list_selected(l) == 1);
     ui_exit();
 }
 

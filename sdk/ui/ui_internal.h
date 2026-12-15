@@ -284,6 +284,9 @@ void ui__dirty_add(ui_widget *w, ui_rect r);
 // Repaint whatever lies in r (window coordinates) in root's window.
 void ui__invalidate_area(ui_widget *root, ui_rect r);
 void ui__invalidate_all(ui_widget *root);
+// Repaint w's area, parents included: for a change in a transparent widget,
+// whose old pixels sit on its parent's paint. Nothing when w is hidden.
+void ui__invalidate_behind(ui_widget *w);
 // Paint what is dirty in every window: one draw batch each.
 void ui__flush(void);
 void ui__paint_free(void);

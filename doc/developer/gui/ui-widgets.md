@@ -245,7 +245,9 @@ int ui_list_set_drop_row(ui_widget *w, int index);     // outline a row as drop 
 A list of one-line rows, each with its UTF-8 text (copied) and an `intptr_t`
 value, and a vertical scroll bar shown only when needed. Keys: Up, Down, PgUp,
 PgDn, Home and End move the current row and select it; Enter, or a
-double-click on a row without Shift or Ctrl, emits `UI_ACTIVATE`; the wheel scrolls three rows. With `UI_LIST_MULTI` the selection
+double-click on a row without Shift or Ctrl, emits `UI_ACTIVATE` (with no
+callback set, it goes on to the window's default widget); the wheel scrolls
+three rows. With `UI_LIST_MULTI` the selection
 is extended: a click selects one row, Ctrl+click toggles, Shift+click selects a
 range; Shift+arrows extend, Ctrl+arrows move the current row only, Space selects
 and Ctrl+Space toggles. `UI_CHANGED` once per user action. A width of 0 fits

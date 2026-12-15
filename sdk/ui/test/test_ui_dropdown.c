@@ -172,7 +172,7 @@ static void test_api(void)
     errno = 0;
     assert(ui_list_add(b, "x", 0) == -1 && errno == EINVAL);
     errno = 0;
-    assert(ui_list_count(b) == 0);
+    assert(ui_list_count(b) == -1 && errno == EINVAL);
     quiet(false);
     assert(ui_dropdown_set_rows(d, 1) == 0 && ui_dropdown_set_rows(d, 32) == 0);
     teardown();

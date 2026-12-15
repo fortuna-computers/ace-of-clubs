@@ -355,9 +355,13 @@ static int mouse_down(ui_widget *w, list *l, const ui_mouse *m)
     }
     changed_event(w, click_row(w, l, r, m->mods));
     // The first click of a double-click selected the row: the second
-    // activates it, as Enter does.
-    if (m->double_click && !(m->mods & (UI_MOD_SHIFT | UI_MOD_CTRL)))
-        ui_emit(w, UI_ACTIVATE, NULL);
+    // activates it, as Enter does (with no callback, on to the window's
+    // default widget).
+    if (m->double_click && !(m->mods & (UI_MOD_SHIFT | UI_MOD_CTRL))
+        && ui_emit(w, UI_ACTIVATE, NULL) == 0 && !w->dying) {
+        ui_key enter = { .hid = HID_ENTER };
+        ui__window_default_key(w, &enter);
+    }
     return 1;
 }
 
@@ -623,6 +627,8 @@ int ui_list_insert(ui_widget *w, int index, const char *utf8, intptr_t data)
             l->anchor++;
         if (l->drop >= index)
             l->drop++;
+        if (l->pending >= index)
+            l->pending++;   // the row a press waits to click keeps its text
     }
     layout(w, l);
     inv_text(w, l);
@@ -688,7 +694,7 @@ int ui_list_count(ui_widget *w)
 {
     list *l;
     ui_items *it = store_of(w, "ui_list_count", &l);
-    return it != NULL ? it->n : 0;
+    return it != NULL ? it->n : -1;
 }
 
 const char *ui_list_text(ui_widget *w, int index)

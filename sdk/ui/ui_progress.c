@@ -64,6 +64,8 @@ static void busy_tick(int id, void *user)
 {
     (void)id;
     ui_widget *w = user;
+    if (w->dying)
+        return;   // the destroy cancels the timer
     progress *p = ui_widget_data(w);
     int room = (w->w - 4) - busy_width(w->w - 4);
     if (room < 0)

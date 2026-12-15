@@ -302,6 +302,40 @@ static void test_release_without_move(void)
     ui_exit();
 }
 
+// Review 16.10 §5.5: a source hidden or disabled mid-drag gets UI_DRAG_END
+// (effect NONE); the rest of the gesture does nothing.
+static void test_source_hidden(void)
+{
+    for (int disable = 0; disable < 2; disable++) {
+        setup(6, true);
+        down(AX, ROW_Y(1), 0);
+        move(AX + 5, ROW_Y(1), 0);
+        move(BX, ROW_Y(1), 0);
+        log_[0] = '\0';
+        if (disable)
+            assert(ui_widget_enable(A, false) == 0);
+        else
+            assert(ui_widget_show(A, false) == 0);
+        expect("A:end0 ");
+        move(BX, ROW_Y(2), 0);
+        up(BX, ROW_Y(2));
+        expect("");
+        ui_exit();
+    }
+}
+
+// Review 16.10 §5.10: a row inserted above the pressed row while the press
+// waits keeps the click on the row that was pressed.
+static void test_insert_while_pending(void)
+{
+    setup(6, true);
+    down(AX, ROW_Y(2), 0);
+    assert(ui_list_insert(A, 0, "new", 99) == 0);
+    up(AX, ROW_Y(2));
+    sel_is(A, "3");   // the old row 2, now 3
+    ui_exit();
+}
+
 static void test_destroy(void)
 {
     setup(6, true);
@@ -589,6 +623,8 @@ int main(void)
     test_drop();
     test_cancel();
     test_release_without_move();
+    test_source_hidden();
+    test_insert_while_pending();
     test_destroy();
     test_autoscroll();
     test_helpers();

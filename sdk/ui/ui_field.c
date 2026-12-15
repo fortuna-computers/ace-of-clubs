@@ -103,6 +103,8 @@ static void blink_tick(int id, void *user)
 {
     (void)id;
     ui_widget *w = user;
+    if (w->dying)
+        return;   // the destroy cancels the timer
     field *f = ui_widget_data(w);
     if (!ui_widget_has_focus(w)) {
         ui_timer_cancel(f->timer);

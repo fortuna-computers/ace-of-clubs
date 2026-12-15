@@ -75,7 +75,7 @@ int ui_image_set(ui_widget *w, int slot, int img_w, int img_h)
     im->slot = slot;
     im->img_w = img_w;
     im->img_h = img_h;
-    ui_widget_invalidate(w);
+    ui__invalidate_behind(w);   // transparent: the old image sits on the parent's paint
     return 0;
 }
 
@@ -84,6 +84,6 @@ int ui_image_set_frame(ui_widget *w, bool on)
     if (!is_image(w, "ui_image_set_frame"))
         return -1;
     ((image *)w->data)->frame = on;
-    ui_widget_invalidate(w);
+    ui__invalidate_behind(w);
     return 0;
 }

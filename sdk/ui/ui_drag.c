@@ -153,7 +153,7 @@ bool ui__drag_arm(ui_widget *w, int x, int y)
 }
 
 // The move that passes the threshold: ask the source.
-static bool begin(ui_widget *root)
+static bool begin(void)
 {
     ui_widget *src = d.source;
     ui_drag dr = drag_for(src, UI_DROP_NONE);
@@ -167,7 +167,6 @@ static bool begin(ui_widget *root)
         return false;
     }
     d.ph = ACTIVE;
-    (void)root;
     return true;
 }
 
@@ -195,7 +194,7 @@ bool ui__drag_motion(ui_widget *root, int x, int y, unsigned mods, unsigned butt
     if (d.ph == ARMED) {
         if (abs(x - d.sx) < THRESHOLD && abs(y - d.sy) < THRESHOLD)
             return true;
-        if (!begin(root))
+        if (!begin())
             return d.ph == IDLE && d.source != NULL ? false : true;
     }
     over(root);
@@ -258,10 +257,17 @@ void ui__drag_forget(ui_widget *w)
         d.effect = UI_DROP_NONE;
     }
     if (w == d.source) {
+        // Hidden or disabled mid-drag: the drag ends as a drop on nothing. A
+        // dying source gets no UI_DRAG_END (ui.h).
+        bool end = d.ph == ACTIVE && !w->dying;
+        ui_drag dr = drag_for(w, UI_DROP_NONE);
         stop_scroll();
         leave_hover();
         d.ph = IDLE;
         d.source = NULL;
+        d.target = NULL;
+        if (end)
+            ui_emit(w, UI_DRAG_END, &dr);
     }
 }
 

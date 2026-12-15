@@ -428,8 +428,8 @@ int ui_widget_show(ui_widget *w, bool on)
     if (w->hidden == !on)
         return 0;
     ui_widget *root = ui__root(w);
-    if (!on && ui_widget_visible(w))
-        ui__invalidate_area(root, ui__clip_rect(w));
+    if (!on)
+        ui__invalidate_behind(w);
     w->hidden = !on;
     if (on) {
         ui_widget_invalidate(w);
@@ -467,9 +467,12 @@ int ui_widget_set_font(ui_widget *w, int slot)
     if (slot < 0 || slot > 4)
         return ui__fail("ui_widget_set_font", EINVAL, "font %d: only the built-in fonts 0-4",
                         slot);
+    // A transparent widget's old text sits on the parent's paint: repaint
+    // behind it before (the old size) and after (a refit may move its edges).
+    ui__invalidate_behind(w);
     w->font = slot;
     ui__refit(w);
-    ui_widget_invalidate(w);
+    ui__invalidate_behind(w);
     return 0;
 }
 

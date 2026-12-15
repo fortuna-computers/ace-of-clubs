@@ -37,6 +37,12 @@ void ui__invalidate_area(ui_widget *root, ui_rect r)
     ui__visit(root, touch, &c);
 }
 
+void ui__invalidate_behind(ui_widget *w)
+{
+    if (ui_widget_visible(w))
+        ui__invalidate_area(ui__root(w), ui__clip_rect(w));
+}
+
 static void whole(ui_widget *w, void *ctx)
 {
     (void)ctx;

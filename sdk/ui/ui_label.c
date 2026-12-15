@@ -26,8 +26,7 @@ static int label_proc(ui_widget *w, int msg, void *arg)
         // Transparent: the old text sits on the parent's paint, so the parent
         // must repaint the old area too. The label's own dirty area alone
         // would draw the new text over the old one.
-        if (ui_widget_visible(w))
-            ui__invalidate_area(ui__root(w), ui__clip_rect(w));
+        ui__invalidate_behind(w);
         return ui_default_proc(w, msg, arg);
     }
     return ui_default_proc(w, msg, arg);
@@ -48,6 +47,6 @@ int ui_label_set_align(ui_widget *w, int align)
     if (align < UI_ALIGN_LEFT || align > UI_ALIGN_RIGHT)
         return ui__fail("ui_label_set_align", EINVAL, "alignment %d", align);
     ((label *)w->data)->align = align;
-    ui_widget_invalidate(w);
+    ui__invalidate_behind(w);   // transparent: the old text sits on the parent's paint
     return 0;
 }

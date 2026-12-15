@@ -75,8 +75,10 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
   drop one frame (bit reservoir); encoder delay/padding not trimmed. ID3v2
   skipped, ID3v1/APE excluded; the title stays the file name. minimp3
   keeps ~16 KB of scratch on the stack: programs using it take a 32 KB
-  stack (PSRAM). A smoke test (11.11a) measures speed and stack on the
-  board before the rest. Fixtures made once with the host's ffmpeg (not
+  stack (PSRAM). The smoke test (11.11a, done) measured 17.5 KB of stack
+  (so 16 KB is too little; 32 KB stays) and 2.4-3.0 ms per 26 ms frame
+  (real-time factor 8.8-10.8, mono 64k and stereo 128k), well inside the
+  8 ms budget; `/sys/tests/mp3smoke file` reruns it. Fixtures made once with the host's ffmpeg (not
   a build dependency). No Lua binding. Why: MP3 stays out of the kernel
   (audio.md "MP3 stays out of the kernel"); one interface for every
   front end; the rest a defaults sheet Andre accepted.

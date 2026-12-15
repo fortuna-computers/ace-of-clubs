@@ -162,3 +162,7 @@ Provisional choices made in code or tests, waiting for a decision.
 ## Synth program patch (11.9b)
 
 - **Synth program patch.** Provisional, from a defaults sheet: `synth` does not save its patch between runs; it starts at Square, level 50, attack 4 ms, decay 100 ms, sustain 50 %, release 289 ms. Lives in `programs/wm/synth/synth.c` once built (plan [`synth-app.md`](plans/synth-app.md)). Revisit after playing it.
+
+## MOD truncated samples (11.12a)
+
+- **MOD truncated samples.** Provisional, picked while planning: a `.mod` file shorter than its headers say, but holding the whole header and patterns (sample data cut short, common in files found online), opens with the missing bytes zero-padded; `mod_open_mem` never pads (`EINVAL`). Lives in `sdk/mod/mod.c` once built (plan [`mod-lib.md`](plans/mod-lib.md)). Revisit if a real file sounds wrong.

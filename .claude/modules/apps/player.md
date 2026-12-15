@@ -1,4 +1,4 @@
-# WAV and MP3 playback (`sdk/wav/`, `sdk/mp3/`, `sdk/audiofile/`, `play`, `player`; tasks 11.10, 11.11)
+# WAV, MP3 and MOD playback (`sdk/wav/`, `sdk/mp3/`, `sdk/mod/`, `sdk/audiofile/`, `play`, `player`; tasks 11.10-11.12)
 
 Three parts over the kernel's PCM streams (11.3c, `ace_pcm_open`): the WAV
 reader library `sdk/wav/` (`<wav.h>`), the shell program `play` and the WM
@@ -7,7 +7,9 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 (11.10c1). Plans: [`wav-lib.md`](../../plans/wav-lib.md) (11.10a), [`play-cmd.md`](../../plans/play-cmd.md) (11.10b),
 [`player-app.md`](../../plans/player-app.md) (11.10c1, c2); MP3 (11.11): [`mp3-smoke.md`](../../plans/mp3-smoke.md) (11.11a),
 [`mp3-lib.md`](../../plans/mp3-lib.md) (11.11b), [`audiofile.md`](../../plans/audiofile.md) (11.11c); behavior in
-`doc/developer/mp3.md` and `doc/developer/audiofile.md`.
+`doc/developer/mp3.md` and `doc/developer/audiofile.md`. MOD (11.12):
+[`mod-lib.md`](../../plans/mod-lib.md) (11.12a), [`mod-play.md`](../../plans/mod-play.md) (11.12b); behavior in
+`doc/developer/mod.md`.
 
 ## Code map
 
@@ -70,9 +72,36 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
   (audio.md "MP3 stays out of the kernel"); one interface for every
   front end; the rest a defaults sheet Andre accepted.
 
+- **2026-12-14, MOD playback (11.12).** Andre's picks: vendor **micromod**
+  (Martin Cameron, BSD-3, C, integer math, computes the song's length; over
+  pocketmod, no length, and writing our own) unchanged into `sdk/mod/`, and
+  a reader `<mod.h>` with the readers' shape (`mod_open`, `_mem`, `read`,
+  `seek`, `tell`, `close`) behind `<audiofile.h>` as `AF_MOD`
+  (`af_info_t.mod_channels`, 0 for WAV/MP3). Output always 44100 Hz stereo
+  (the mixer's rate). `mod.c` `#include`s `micromod.c` to reach its static
+  tick code: seek restarts the song and steps ticks without mixing
+  (precise to a tick, ~20 ms). micromod's state is global, so one MOD per
+  process: a second open is `EBUSY`. The whole file is loaded (PSRAM),
+  over 4 MB `EFBIG`. Formats: what micromod takes (31-instrument MODs,
+  M.K./M!K!/FLT4/FLT8/xCHN/xxCH, up to 32 channels); 15-instrument
+  Soundtracker files have no signature and are `EINVAL`. The song ends at
+  micromod's end (the first jump back to an order already played); length
+  exact. If micromod pans hard (LRRL), `mod.c` blends 25 % of each side
+  into the other (fixed). `af_open` reads 1084 bytes and sniffs RIFF/WAVE,
+  then the MOD signature at 1080, then ID3/MPEG sync. Front ends: `.mod`
+  in the playlist, filter and Files; the title stays the file name.
+  Background playback: Andre's pick is the game library, whose
+  `game_music_file` (9.17h4) already streams any `<audiofile.h>` format on
+  its audio thread, so MOD music needs no new call. Fixtures from a host
+  Python script. No Lua binding. Why: a proven replayer (timing quirks are
+  easy to get wrong); one reader interface for every front end and games.
+  The rest a defaults sheet Andre accepted.
+
 ## Open
 
 - A Lua binding for `<wav.h>` (and the PCM fd), if a Lua game needs sound.
 - IMA ADPCM decoding (~80 lines) if old game or voice files turn up.
 - MP3 ID3 titles (`TIT2`/`TPE1`) in the player's title, instead of the file name.
 - Trimming the MP3 encoder delay/padding (LAME tag) for gapless playback.
+- MOD song name (20 bytes) as the player's title instead of the file name.
+- Two MODs at once in one process (per-instance replayer state), if a game needs a MOD sample while MOD music plays.

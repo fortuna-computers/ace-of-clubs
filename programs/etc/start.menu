@@ -23,6 +23,7 @@ File Manager = /sys/wm/files
 
 [Accessories]
 Calculator = /sys/wm/calc
+Synthesizer = /sys/wm/synth
 Pixel Editor = /sys/wm/pixed
 Hex Editor = /sys/wm/hexedit
 I2C Bus = /sys/wm/i2cgui

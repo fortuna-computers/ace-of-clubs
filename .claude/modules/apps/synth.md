@@ -4,7 +4,11 @@ A WM window that plays the kernel synthesizer (11.3b) from the keyboard: one pat
 
 ## Code map
 
-(Added by 11.9b.)
+- `programs/wm/synth/synth_keys.[ch]`: pure core (key table, pitch, time curve); host test `test/test_synth_keys.c`.
+- `programs/wm/synth/synth.c`: the window, the patch sliders, the held-notes table, the piano widget (keys and mouse).
+- Board test `test/board/synth_app.t`; user page `doc/user/apps/gui/synth.md`.
+
+As built: note keys work only while the piano has the focus (key-ups go to the focused widget only, so a focus loss releases every held note); Esc reaches the piano as the window's cancel widget.
 
 ## Decisions
 

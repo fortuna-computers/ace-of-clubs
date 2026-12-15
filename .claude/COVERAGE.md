@@ -457,6 +457,7 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- Synthesizer program (11.9b; `synth_app.t` checks usage, no WM, the window "Synthesizer" going away, nothing refused; `test_synth_keys` the key map, pitches and curve). Play by ear: chords, each waveform, slow attack and long release, octave ends (1 and 7), auto-repeat does not retrigger, Alt+Tab away while holding a key silences it, a click on a slider while holding a key silences it, mouse notes on black and white keys; and judge the 11.3b "Synth numbers" (OPEN_QUESTIONS).
 - Slider (11.9a; `test_ui_slider` and uitest's `test_slider` check the behavior and that the card accepts the drawing): `uidemo slider`: the three sliders look right (sunken track, raised thumb, dotted focus rectangle), the thumb follows a drag and the number next to it follows the thumb; arrows, PgUp/PgDn, Home/End and the wheel move it.
 - Synthesizer (11.3b1): `audio synthtest` in kshell, then `exit`: a clean C major scale of 8 square notes, no click between notes.
 - Mixer (11.2c): `audio mixtest` in kshell, then `exit`: 1 s of a 440 Hz tone plays with no click at its start or end; `audio volume 30` is quieter, and the volume survives a reboot.

@@ -393,6 +393,11 @@ test_calc_std_SRC    = ../programs/wm/calc/test/test_calc_std.c ../programs/wm/c
 test_calc_std_FLAGS  = -std=c2x -I ../programs/wm/calc
 test_calc_std_LDLIBS = -lm
 
+TESTS += test_synth_keys
+test_synth_keys_SRC   = ../programs/wm/synth/test/test_synth_keys.c ../programs/wm/synth/synth_keys.c
+test_synth_keys_FLAGS = -std=c2x -I ../programs/wm/synth
+test_synth_keys_LDLIBS = -lm
+
 TESTS += test_calc_prog
 test_calc_prog_SRC   = ../programs/wm/calc/test/test_calc_prog.c ../programs/wm/calc/calc_prog.c
 test_calc_prog_FLAGS = -std=c2x -I ../programs/wm/calc

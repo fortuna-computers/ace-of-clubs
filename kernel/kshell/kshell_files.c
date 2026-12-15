@@ -363,8 +363,8 @@ void kshell_cmd_mv(int argc, char **argv)
     if (rename(source, target) == 0)
         return;
     // FAT's rename never replaces a file: remove the old one (the user
-    // agreed) and try again. Other errors are checked first, so a move
-    // that can't work never loses the target.
+    // agreed) and try again. If that second rename fails the target is
+    // already gone: the message says so.
     if (errno == EEXIST && !case_only && unlink(target) == 0 && rename(source, target) == 0)
         return;
     if (errno == EXDEV)
@@ -375,19 +375,12 @@ void kshell_cmd_mv(int argc, char **argv)
 }
 
 // Read one typed line into buf (at most size - 1 characters), with echo
-// and Backspace. An LF right after a CR is skipped, so a
-// terminal sending CR LF does not give an extra empty line.
+// and Backspace.
 static void read_line(char *buf, size_t size)
 {
-    static bool after_cr;
     size_t len = 0;
     for (;;) {
         char c = (char)kshell_getc();
-        if (c == '\n' && after_cr) {
-            after_cr = false;
-            continue;
-        }
-        after_cr = (c == '\r');
         if (c == '\r' || c == '\n')
             break;
         if (c == '\b' || c == 0x7f) {

@@ -257,12 +257,10 @@ static bool ask(editor_t *ed, const char *question)
 }
 
 // Apply one key. Returns false when the editor should close.
-static bool handle_key(editor_t *ed, int key, utf8_decoder_t *utf8, bool *after_cr)
+static bool handle_key(editor_t *ed, int key, utf8_decoder_t *utf8)
 {
     kshell_edbuf_t *b = &ed->buf;
     size_t page = text_rows(ed) > 1 ? text_rows(ed) - 1 : 1;
-    bool was_cr = *after_cr;
-    *after_cr = key == '\r';
     switch (key) {
     case CTRL_Q:
         // Close unless the text changed and the user wants to stay.
@@ -280,9 +278,6 @@ static bool handle_key(editor_t *ed, int key, utf8_decoder_t *utf8, bool *after_
     case 0x7f:
     case '\b':        kshell_edbuf_backspace(b); break;
     case '\n':
-        if (was_cr)
-            break;   // CR LF terminals: one Enter
-        /* fall through */
     case '\r':
         if (!kshell_edbuf_insert(b, "\n", 1))
             snprintf(ed->message, sizeof ed->message, "Full (%d bytes)", EDIT_MAX);
@@ -301,7 +296,6 @@ static void edit_loop(editor_t *ed)
 {
     utf8_decoder_t utf8;
     utf8_reset(&utf8);
-    bool after_cr = false;
     bool full = true;   // redraw the whole screen
     for (;;) {
         unsigned rows, cols;
@@ -322,7 +316,7 @@ static void edit_loop(editor_t *ed)
         size_t lines = kshell_edbuf_lines(&ed->buf);
         size_t len = ed->buf.len;
         size_t line = kshell_edbuf_line_of(&ed->buf, ed->buf.cursor);
-        if (!handle_key(ed, read_key(), &utf8, &after_cr))
+        if (!handle_key(ed, read_key(), &utf8))
             return;
         // A new or joined line moves every line below; other edits change
         // only the line the cursor was on.

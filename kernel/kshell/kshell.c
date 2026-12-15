@@ -30,7 +30,6 @@
 #include "kshell_mem.h"
 #include "kshell_parse.h"
 #include "kshell_proc.h"
-#include "kshell_test.h"
 #include "kshell_sys.h"
 #include "drivers/sd.h"
 
@@ -347,6 +346,8 @@ static const command_t commands[] = {
       "  audio tone HZ MS   a square wave (HZ 20..20000, decimal) for MS ms (1..10000)\n"
       "  audio speaker on|off  switch the speaker amplifier (the headphones stay on)\n"
       "  audio mixtest      arm a 1 s tone in the mixer; it plays after kshell exits\n"
+      "  audio synthtest    arm a synth note; it plays after kshell exits\n"
+      "  audio pcmtest      queue 0.5 s of PCM on a stream; it plays after kshell exits\n"
       "  audio beep         arm the system beep; it plays after kshell exits\n"
       "  audio volume [N]   show or set the master volume (0..100, saved)\n" },
     { "edit", "files", kshell_cmd_edit,
@@ -381,7 +382,6 @@ static const section_t sections[] = {
     { "audio", "Audio output (I2S) commands (numbers are decimal):\n",
       "The output is mono. Ctrl-C stops a long tone. The mixer is frozen while kshell runs.\n" },
     { "system", "Other commands:\n", "" },
-    { "test", "Temporary feature tests:\n", "" },
 };
 
 #define SECTION_COUNT (sizeof sections / sizeof sections[0])

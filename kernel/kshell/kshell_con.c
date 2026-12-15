@@ -133,7 +133,14 @@ void kshell_print(const char *fmt, ...)
     va_end(args);
     if (n < 0)
         return;
-    kshell_write(buf, (size_t)n < sizeof buf ? (size_t)n : sizeof buf - 1);
+    if ((size_t)n < sizeof buf) {
+        kshell_write(buf, (size_t)n);
+        return;
+    }
+    // Too long: show the start, and keep the newline a line ends with.
+    kshell_write(buf, sizeof buf - 1);
+    if (fmt[strlen(fmt) - 1] == '\n')
+        kshell_write("\n", 1);
 }
 
 // ---- Input ----
@@ -194,6 +201,11 @@ static size_t read_sequence(char *seq)
     return len;
 }
 
+// The last byte handed out was a CR: a CR LF terminal's Enter is two bytes,
+// and the LF may arrive later than the read that took the CR, so this
+// outlives the reads (a leftover LF would be an empty line for the next one).
+static bool after_cr;
+
 static int getc_wait(uint32_t ms)
 {
     if (pending_pos < pending_len)
@@ -205,8 +217,13 @@ static int getc_wait(uint32_t ms)
         if (c != ESC) {
             char ch = (char)c;
             mirror_input(&ch, 1);
+            bool lf_of_crlf = c == '\n' && after_cr;
+            after_cr = c == '\r';
+            if (lf_of_crlf)
+                continue;
             return c;
         }
+        after_cr = false;
         char seq[SEQ_MAX];
         size_t len = read_sequence(seq);
         mirror_input(seq, len);

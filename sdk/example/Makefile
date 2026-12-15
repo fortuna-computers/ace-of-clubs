@@ -6,7 +6,7 @@ include ../ace.mk
 
 all: $(ACE_BUILD)/hello $(ACE_BUILD)/hellomod.so
 
-# ACE_STACK_SIZE is here only to show the option: 8 KB (the default) is plenty.
+# ACE_STACK_SIZE is here only to show the option: the default (8 KB) is plenty for this program; 16 KB is set to show the syntax.
 $(ACE_BUILD)/hello: ACE_STACK_SIZE = 16384
 $(ACE_BUILD)/hello: hello.c $(ACE_DEPS)
 	$(ACE_LINK)

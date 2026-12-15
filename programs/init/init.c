@@ -79,7 +79,8 @@ static void job_start(struct job *j)
     if (j->pid < 0) {
         fprintf(stderr, "init: %s: %s\n", j->path, strerror(errno));
         j->pid = 0;
-        j->started = 0;   // counts as a quick ending
+        // started stays now: a failed spawn is a quick ending, so the
+        // pause and the WM's tries apply (0 would count as a long run).
     }
 }
 
@@ -128,9 +129,11 @@ int main(void)
         fprintf(stderr, "init: HOME not set: %s\n", strerror(errno));
 
     char session[16];
-    ace_config_get("init", "session", "wm", session, sizeof session);
-    bool want_wm = strcmp(session, "wm") == 0;
-    if (!want_wm && strcmp(session, "sh") != 0)
+    int cfg = ace_config_get("init", "session", "wm", session, sizeof session);
+    bool want_wm = cfg == 0 && strcmp(session, "wm") == 0;
+    if (cfg != 0)
+        fprintf(stderr, "init: init.session: %s; starting sh only\n", strerror(cfg));
+    else if (!want_wm && strcmp(session, "sh") != 0)
         fprintf(stderr, "init: init.session '%s' is not wm or sh; starting sh only\n", session);
 
     char *sh_argv[] = { SHELL, NULL };

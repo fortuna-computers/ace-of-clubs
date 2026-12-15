@@ -32,19 +32,25 @@ static void show_state(void)
 // ring's ~186 ms fit while kshell freezes the mixer; they play after it exits.
 static void pcmtest(void)
 {
-    enum { RATE = 22050, LEN = RATE / 2 };
-    static uint8_t buf[LEN];
-    for (unsigned i = 0; i < LEN; i++)
-        buf[i] = (i * 440 % RATE) < RATE / 2 ? 128 + 40 : 128 - 40;
+    enum { RATE = 22050, LEN = RATE / 2, CHUNK = 256 };
     audio_pcm_t *s;
     esp_err_t err = audio_pcm_open(RATE, 8, 1, &s);
     if (err != ESP_OK) {
         kshell_print("pcmtest: %s\n", esp_err_to_name(err));
         return;
     }
-    size_t pos = 0, n;
-    while (pos < LEN && (n = audio_pcm_write(s, buf + pos, LEN - pos)) > 0)
+    // A small block at a time (the stack, not 11 KB of .bss); stop when the ring is full.
+    uint8_t buf[CHUNK];
+    size_t pos = 0;
+    while (pos < LEN) {
+        size_t want = LEN - pos < CHUNK ? LEN - pos : CHUNK;
+        for (size_t i = 0; i < want; i++)
+            buf[i] = ((pos + i) * 440 % RATE) < RATE / 2 ? 128 + 40 : 128 - 40;
+        size_t n = audio_pcm_write(s, buf, want);
         pos += n;
+        if (n < want)
+            break;
+    }
     kshell_print("pcmtest: queued %u frames, plays after kshell exits\n",
                  (unsigned)(AUDIO_PCM_FRAMES - audio_pcm_space(s)));
     audio_pcm_close(s);

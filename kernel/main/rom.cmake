@@ -126,6 +126,8 @@ set(program_sources_drop ${ACE_GAME} ${GAMES_COMMON})
 set(program_depends_drop ${games_common_headers})
 set(program_sources_lander ${ACE_GAME} ${GAMES_COMMON})
 set(program_depends_lander ${games_common_headers})
+set(program_sources_swarm ${ACE_GAME} ${GAMES_COMMON})
+set(program_depends_swarm ${games_common_headers})
 set(program_sources_gamedemo ${ACE_GAME})
 set(program_sources_gametest ${ACE_GAME})
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).

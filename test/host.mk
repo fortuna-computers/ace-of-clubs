@@ -462,6 +462,10 @@ test_lander_SRC    = ../programs/games/lander/test/test_lander.c ../programs/gam
 test_lander_FLAGS  = -std=c2x
 test_lander_LDLIBS = -lm
 
+TESTS += test_swarm
+test_swarm_SRC   = ../programs/games/swarm/test/test_swarm.c ../programs/games/swarm/swarm_rules.c
+test_swarm_FLAGS = -std=c2x
+
 TESTS += test_synth_keys
 test_synth_keys_SRC   = ../programs/wm/synth/test/test_synth_keys.c ../programs/wm/synth/synth_keys.c
 test_synth_keys_FLAGS = -std=c2x -I ../programs/wm/synth

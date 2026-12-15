@@ -33,7 +33,7 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | **Maybe, later** | | |  |
-| 8.6b HTTP file server `httpd` (browse, upload, manage, drag & drop; `modules/kernel/networking.md`): b1 shared `[remote]` settings + `programs/lib/remote/`, telnetd moved (done); b2 server core, GET/HEAD and listings (`httpd-core.md`); b3 PUT/DELETE/MKCOL/MOVE + `ace-upload.sh` (`httpd-write.md`); b4 the page's script (`httpd-page.md`). Order: b1 → b2 → b3 → b4. | ✅ | b1: S, b2: M, b3: M, b4: S | b1: Sonnet, b2: Opus, b3: Opus, b4: Sonnet |
+| 8.6b HTTP file server `httpd` (browse, upload, manage, drag & drop; `modules/kernel/networking.md`): b1 shared `[remote]` settings + `programs/lib/remote/`, telnetd moved (done); b2 server core, GET/HEAD and listings (done); b3 PUT/DELETE/MKCOL/MOVE + `ace-upload.sh` (`httpd-write.md`); b4 the page's script (`httpd-page.md`). Order: b1 → b2 → b3 → b4. | ✅ | b1: S, b2: M, b3: M, b4: S | b1: Sonnet, b2: Opus, b3: Opus, b4: Sonnet |
 
 ### 9. GUI → needs 9.0
 

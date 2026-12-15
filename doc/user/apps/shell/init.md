@@ -26,13 +26,14 @@ line, at most 8:
 ```
 [services]
 telnetd = /sys/sh/telnetd
-web = /sd/bin/httpd -p 8080
+httpd = /sys/sh/httpd
+web = /sd/bin/myserver -p 8080
 ```
 
 The name is 1-15 letters, digits, `_` and `-`; the command is a program's path and
 its arguments, split on spaces (no quotes). A bad line is skipped, with one line on
-the serial terminal at boot. `telnetd` is defined in the built-in file; add your own
-in `/sd/etc/system.conf` (`config set services.web '/sd/bin/httpd -p 8080'`).
+the serial terminal at boot. `telnetd` and [httpd](httpd.md) are defined in the built-in file; add your own
+in `/sd/etc/system.conf` (`config set services.web '/sd/bin/myserver -p 8080'`).
 
 The services named in `init.services` (separated by spaces) are started at boot,
 after `sh` and the window manager:

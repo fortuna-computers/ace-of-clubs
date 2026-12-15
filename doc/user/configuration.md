@@ -41,9 +41,10 @@ Settings are read when the program that uses them needs them; some, such as
 |---|---|---|
 | `init.session` | `wm` | what `init` starts: `wm` (window manager and shell) or `sh` (shell only) |
 | `init.services` | empty | the services `init` starts at boot, separated by spaces ([init](apps/shell/init.md#services)) |
-| `services.NAME` | `telnetd` | a service: the command `init` runs for `NAME`, at most 8 ([init](apps/shell/init.md#services)) |
-| `remote.password` | not set | the password of the remote-access servers (`telnetd`); 1 to 64 bytes, required by them |
+| `services.NAME` | `telnetd`, `httpd` | a service: the command `init` runs for `NAME`, at most 8 ([init](apps/shell/init.md#services)) |
+| `remote.password` | not set | the password of the remote-access servers (`telnetd`, `httpd`); 1 to 64 bytes, required by them |
 | `remote.allow` | `lan` | who may connect to them: `lan` (127/8, 10/8, 172.16/12, 192.168/16, 169.254/16) or `any` |
+| `httpd.port` | `80` | the port of the file server ([httpd](apps/shell/httpd.md)) |
 | `wifi.enabled` | `yes` | `no` keeps the radio off across boots |
 | `wifi.hostname` | `ace-of-clubs` | the name given to the router (DHCP) |
 | `clock.utc_offset` | not set | minutes east of UTC as `+HH:MM` / `-HH:MM`; NTP does nothing until it is set |

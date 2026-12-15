@@ -46,7 +46,7 @@ opens on the UART and the screen, not over Telnet.
 ## Settings
 
 The password and the address filter are in the `[remote]` section, shared by every
-remote-access server (the HTTP file server will use the same two settings).
+remote-access server ([httpd](httpd.md) uses the same two settings).
 
 | Key | Meaning |
 |---|---|

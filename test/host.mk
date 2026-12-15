@@ -293,6 +293,20 @@ TESTS += test_telnetd_proto
 test_telnetd_proto_SRC   = ../programs/sh/telnetd/test/test_telnetd_proto.c ../programs/sh/telnetd/telnetd_proto.c
 test_telnetd_proto_FLAGS = -I ../programs/sh/telnetd
 
+TESTS += test_httpd_path
+test_httpd_path_SRC   = ../programs/sh/httpd/test/test_httpd_path.c ../programs/sh/httpd/httpd_path.c
+test_httpd_path_FLAGS = -I ../programs/sh/httpd
+
+TESTS += test_httpd_req
+test_httpd_req_SRC   = ../programs/sh/httpd/test/test_httpd_req.c ../programs/sh/httpd/httpd_req.c \
+                       ../programs/sh/httpd/httpd_path.c ../programs/lib/remote/remote.c
+test_httpd_req_FLAGS = -I ../programs/sh/httpd -I ../programs/lib/remote
+
+TESTS += test_httpd_list
+test_httpd_list_SRC   = ../programs/sh/httpd/test/test_httpd_list.c ../programs/sh/httpd/httpd_list.c \
+                        ../programs/sh/httpd/httpd_path.c
+test_httpd_list_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/httpd
+
 TESTS += test_gopher
 test_gopher_SRC   = ../programs/sh/gopher/test/test_gopher.c ../programs/sh/gopher/gopher_url.c \
                     ../programs/sh/gopher/gopher_menu.c ../programs/sh/gopher/gopher_hist.c

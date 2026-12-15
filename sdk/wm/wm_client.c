@@ -770,6 +770,14 @@ int wm_shot(uint8_t what, wm_shot_sink sink, void *ctx)
     return status > 0 ? fail(status) : 0;
 }
 
+int wm_fullscreen(int win, bool on)
+{
+    if (check_id(win) < 0)
+        return -1;
+    wm_msg m = { .type = WM_FULLSCREEN, .id = (uint16_t)win, .on = on };
+    return request(&m) < 0 ? -1 : 0;
+}
+
 int wm_sync(void)
 {
     wm_msg m = { .type = WM_SYNC };

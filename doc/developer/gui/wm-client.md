@@ -22,6 +22,7 @@ means the window manager is gone or dropped this program (call
 - Menus: `wm_menu_set`, `wm_menu_popup`
 - Theme: `wm_theme_reload`, `wm_theme_get`
 - Clipboard: `wm_clip_set`, `wm_clip_get`
+- Full screen: `wm_fullscreen`
 - Others: `wm_shot`, `wm_list`
 
 ## Connection
@@ -295,6 +296,50 @@ clip` ([the desktop](../../user/apps/gui/wm.md)). The widget library has
 
 `wm_clip_set`: 0, or -1 with `EFBIG` (over 64 KB), `EINVAL` (another type) or
 `EILSEQ` (not UTF-8). `wm_clip_get`: `NULL` and `errno` on error.
+
+## Full screen
+
+### Synopsis
+
+```c fragment
+int wm_fullscreen(int win, bool on);
+```
+
+### Description
+
+`wm_fullscreen` lends the graphics card to the program for a while: a
+full-screen [game](../../game/README.md) takes the whole screen this way.
+Only the program whose window `win` has the focus may ask. On:
+
+1. `wm_fullscreen(win, true)`: the window manager closes its menus, the
+   Alt+Tab box and its dialogs, stops drawing and gives up the card's events
+   (it keeps the card open, so the card never drops to terminal mode).
+2. The program opens the card itself with `ace_gpu_open(ACE_GPU_EVENTS)`
+   ([ace/gpu.h](../ace/ace-gpu.md)) and may switch its mode, say to 320x240
+   double-buffered.
+
+Off, in this order:
+
+1. The program closes every gpu descriptor it opened.
+2. `wm_fullscreen(win, false)`: the window manager opens the card's events
+   again (retrying while it is still busy), switches it back to GUI mode and
+   recreates every window. Every program, this one too, gets `WM_EV_LOST`:
+   upload images and fonts again.
+
+A program that exits, crashes or disconnects while it holds the card gives it
+back the same way. The connection stays open meanwhile, and the program keeps
+its window. Other programs go on: their requests are answered, their drawing
+and uploads are accepted and dropped (they redraw on the Exposes after
+`WM_EV_LOST`), and `wm_shot` fails with `EBUSY`. No keys reach the window
+manager while the card is lent, so its shortcuts (Ctrl+Alt+Backspace,
+Alt+Tab) are the program's to handle.
+
+### Return value
+
+0, or -1 with `EPERM` (`win` is not the program's or doesn't have the focus),
+`EBUSY` (the card is lent already, to this program too, or a screenshot is
+running), `EINVAL` (off while the program doesn't hold the card) or `EIO` (the
+window manager couldn't keep the card open; nothing changed).
 
 ## Others
 

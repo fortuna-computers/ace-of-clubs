@@ -11,7 +11,10 @@
 // wmtest wait: waits for events; exits 0 when the WM goes (ECONNRESET).
 // wmtest old: a raw client of protocol version 1; exits 0 if the WM answers
 //   with its own version (the library then fails with EPROTO).
+// wmtest full: takes the card full screen (task 9.17d), opens its events
+//   and waits to be killed.
 #include <ace/config.h>
+#include <ace/gpu.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <fortuna_client.h>
@@ -367,6 +370,26 @@ static int child_wait(void)
     while (wm_event_next(&ev, -1) == 1) {
     }
     return errno == ECONNRESET ? 0 : 2;
+}
+
+// A window, focused, then the card full screen with its events fd open;
+// waits to be killed. Codes: where it stopped.
+static int child_full(void)
+{
+    if (wm_connect() < 0)
+        return 1;
+    int win = window("full", WM_PLACE_AUTO, WM_PLACE_AUTO, 120, 60, false);
+    if (win < 0)
+        return 2;
+    wm_event ev;
+    if (!event_for(WM_EV_FOCUS, win, 2000, &ev))
+        return 3;
+    if (wm_fullscreen(win, true) < 0)
+        return 4;
+    if (ace_gpu_open(ACE_GPU_EVENTS) < 0)
+        return 5;
+    for (;;)
+        sleep_ms(1000);
 }
 
 // ---- Checks ---------------------------------------------------------------
@@ -1051,6 +1074,124 @@ static void test_hang(void)
     CHECK(file_has(LOG, line));
 }
 
+// The card's info, asked on its events fd fd: false when no answer in 1 s.
+static bool card_info(int fd, FcInfo *info)
+{
+    uint8_t b[16];
+    int n = fc_info(b, sizeof b);
+    if (n <= 0 || write(fd, b, (size_t)n) != n)
+        return false;
+    FcParser parser;
+    fc_parser_init(&parser);
+    for (long end = now_ms() + 1000; now_ms() < end;) {
+        struct pollfd p = { .fd = fd, .events = POLLIN };
+        if (poll(&p, 1, 50) != 1)
+            continue;
+        uint8_t buf[256];
+        ssize_t got = read(fd, buf, sizeof buf);
+        for (ssize_t i = 0; i < got; i++) {
+            FcEvent ev;
+            if (fc_parser_feed(&parser, buf[i], &ev) && ev.type == FC_EV_INFO) {
+                *info = ev.info;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static void shot_sink(void *ctx, const uint8_t *bytes, size_t len)
+{
+    (void)ctx, (void)bytes, (void)len;
+}
+
+static bool lost_soon(int ms)
+{
+    wm_event ev;
+    return event_for(WM_EV_LOST, 0, ms, &ev);
+}
+
+// Full screen (task 9.17d): the WM lends the card to the focused window's
+// program and takes it back.
+static void test_fullscreen(void)
+{
+    // Another program's window: EPERM.
+    int pid = spawn_self("hold", "0");
+    CHECK(pid > 0 && wait_client(pid, 2));
+    wm_window_info *theirs = window_of(pid);
+    CHECK(theirs != NULL);
+    if (theirs != NULL) {
+        errno = 0;
+        CHECK(wm_fullscreen(theirs->id, true) == -1 && errno == EPERM);
+    }
+    kill(pid, SIGTERM);
+    wait_code(pid);
+    CHECK(wait_client_gone(pid));
+
+    int other = window("other", WM_PLACE_AUTO, WM_PLACE_AUTO, 100, 50, false);
+    int win = window("full", WM_PLACE_AUTO, WM_PLACE_AUTO, 120, 60, false);
+    CHECK(other > 0 && win > 0 && focused_soon(win));
+    errno = 0;
+    CHECK(wm_fullscreen(other, true) == -1 && errno == EPERM);   // not focused
+    errno = 0;
+    CHECK(wm_fullscreen(win, false) == -1 && errno == EINVAL);   // not holding it
+
+    CHECK(wm_fullscreen(win, true) == 0);
+    errno = 0;
+    CHECK(wm_fullscreen(win, true) == -1 && errno == EBUSY);     // on twice
+    errno = 0;
+    CHECK(wm_shot(WM_SHOT_SCREEN, shot_sink, NULL) == -1 && errno == EBUSY);
+    char line[64];
+    snprintf(line, sizeof line, "card lent to client %d (window %d)", (int)getpid(), win);
+    CHECK(file_has(LOG, line));
+
+    // The card is this program's: its events, a mode switch.
+    int fd = ace_gpu_open(ACE_GPU_EVENTS);
+    CHECK(fd >= 0);
+    if (fd >= 0) {
+        FcInfo info;
+        CHECK(card_info(fd, &info));
+        uint8_t b[16];
+        int n = fc_mode_switch(b, sizeof b, FC_MODE_DOUBLE, FC_RESOLUTION_320X240);
+        CHECK(n > 0 && write(fd, b, (size_t)n) == n);
+        CHECK(card_info(fd, &info) && info.mode == FC_MODE_DOUBLE
+              && info.resolution == FC_RESOLUTION_320X240);
+        close(fd);
+    }
+
+    // Meanwhile other programs' drawing is accepted (and dropped), their
+    // requests answered.
+    uint8_t b[64];
+    CHECK(wm_draw(other, b, drawing(b, sizeof b, 1)) == 0 && wm_sync() == 0);
+    pid = spawn_self("child", NULL);
+    CHECK(pid > 0 && wait_code(pid) == 0);
+    CHECK(!event_for(WM_EV_ERROR, 0, 300, &(wm_event){ 0 }));
+
+    CHECK(wm_fullscreen(win, false) == 0);
+    CHECK(lost_soon(2000));
+    CHECK(list() && listed(win) != NULL && listed(other) != NULL);
+    snprintf(line, sizeof line, "card back from client %d", (int)getpid());
+    CHECK(file_has(LOG, line));
+    CHECK(file_has(LOG, "the card is back from full screen"));
+
+    // A holder killed while it has the card: the WM takes it back.
+    pid = spawn_self("full", NULL);
+    CHECK(pid > 0);
+    snprintf(line, sizeof line, "card lent to client %d", pid);
+    bool lent = false;
+    for (long end = now_ms() + 3000; !lent && now_ms() < end; sleep_ms(50))
+        lent = file_has(LOG, line);
+    CHECK(lent);
+    CHECK(kill(pid, SIGKILL) == 0);
+    wait_code(pid);
+    CHECK(lost_soon(2000));
+    CHECK(wait_client_gone(pid));
+    snprintf(line, sizeof line, "card back from client %d (it is gone)", pid);
+    CHECK(file_has(LOG, line));
+    CHECK(wm_draw(win, b, drawing(b, sizeof b, 2)) == 0 && wm_sync() == 0);
+    CHECK(wm_window_destroy(other) == 0 && wm_window_destroy(win) == 0 && wm_sync() == 0);
+}
+
 static void test_wm_killed(void)
 {
     CHECK(!file_has(LOG, "out of sync"));   // no card errors all along
@@ -1084,7 +1225,9 @@ int main(int argc, char **argv)
             return child_wait();
         if (strcmp(argv[1], "old") == 0)
             return child_old();
-        fprintf(stderr, "usage: wmtest [child | hold FONTS | half | hang | wait | old]\n");
+        if (strcmp(argv[1], "full") == 0)
+            return child_full();
+        fprintf(stderr, "usage: wmtest [child | hold FONTS | half | hang | wait | old | full]\n");
         return 2;
     }
     if (exists("/mq/wm")) {
@@ -1110,6 +1253,7 @@ int main(int argc, char **argv)
     test_old_version();
     test_window_budget();
     test_hang();
+    test_fullscreen();
     test_wm_killed();
     if (failed > 0 && wm_pid > 0)
         kill(wm_pid, SIGTERM);

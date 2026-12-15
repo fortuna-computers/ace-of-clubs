@@ -112,5 +112,9 @@ running. The look comes from the `wm.*` settings: see
 ## Oddities
 
 - When you leave [kshell](../../kshell.md), the windows are redrawn by their programs.
+- A full-screen game has the whole screen and the keyboard: the window
+  manager's keys (Ctrl+Alt+Backspace, Alt+Tab) don't work until it goes back to
+  a window or ends. If it hangs, stop it from the shell on the UART (`kill`);
+  the desktop comes back.
 - Occasionally the card stops sending window events after a window is moved to
   exactly the right edge of the screen (a known problem on the card's side).

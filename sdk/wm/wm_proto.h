@@ -1,4 +1,4 @@
-// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9, 9.2.12, 9.2.13, 12.3b): the messages GUI programs
+// The window manager's protocol (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 9.2.9, 9.2.12, 9.2.13, 12.3b, 9.17d): the messages GUI programs
 // (clients) and the window manager (programs/wm/wm) exchange over POSIX
 // message queues. Shared by the client library (wm_client.h) and the WM.
 // doc/wm.md has the tables; this file is their code.
@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 8
+#define WM_PROTO_VERSION 9
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -148,6 +148,7 @@ typedef enum {
     WM_CLIP_SET = 0x34,
     WM_CLIP_GET = 0x35,
     WM_SHOT = 0x36,
+    WM_FULLSCREEN = 0x37,
 
     WM_WELCOME = 0x80,
     WM_REPLY = 0x81,
@@ -189,7 +190,7 @@ typedef struct {
         } create;
         wm_rect configure;   // client part
         char title[WM_TITLE_MAX + 1];      // WINDOW_TITLE
-        bool on;                           // WINDOW_MOTION_SET; FOCUS: gained
+        bool on;                           // WINDOW_MOTION_SET; FOCUS: gained; FULLSCREEN (req): on/off
         struct {          // DRAW (id = window), UPLOAD (id = slot), CLIP_SET (id = type)
             uint8_t flags;    // WM_CHUNK_*
             uint32_t total;   // first message only: the batch's length

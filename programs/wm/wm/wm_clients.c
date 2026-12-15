@@ -210,8 +210,18 @@ static void shot_pump(void)
         shot_ask();
 }
 
+bool cli_shot_running(void)
+{
+    return shot.active;
+}
+
 static void shot_request(client_t *c, const wm_msg *m)
 {
+    if (wm_card_lent()) {
+        wm_debug("client %d: SHOT refused: the card is lent", c->pid);
+        reply(c, m->req, EBUSY, 0);
+        return;
+    }
     win_t *f = win_focused();
     wm_rect r;
     int err = wm_shot_begin(&shot, m->shot_what, wm_card_protocol(), f != NULL ? &f->outer : NULL,
@@ -426,6 +436,7 @@ void cli_disconnect(client_t *c, const char *why)
     if (!c->used)
         return;
     wm_log("client %d gone: %s", c->pid, why);
+    wm_lend_client_gone(c);   // its windows' cleanup then goes nowhere: recover() redraws
     c->used = false;   // first: nothing more is sent to it meanwhile
     for (int i = 0; i < WM_WINDOWS_MAX; i++) {
         if (wm_windows[i].used && wm_windows[i].owner == c)
@@ -529,7 +540,9 @@ static void upload_done(client_t *c)
         wm_cmd cmd = { 0 };
         WM_CMD(cmd, font ? fc_delete_font : fc_delete_image, slot);   // the slot's old file
         wm_cmd_flush(&cmd);
-        long largest = wm_card_largest_free();   // handles events meanwhile
+        // Lent (full screen): accepted, its write dropped; LOST makes the
+        // client upload it again.
+        long largest = wm_card_lent() ? (long)b->total : wm_card_largest_free();   // handles events meanwhile
         if (cli_by_serial(serial) != c)
             return;   // gone meanwhile (cleanup freed the batch)
         if (largest < 0) {
@@ -753,6 +766,9 @@ static void handle(client_t *c, const wm_msg *m)
         break;
     case WM_SHOT:
         shot_request(c, m);
+        break;
+    case WM_FULLSCREEN:
+        reply(c, m->req, wm_fullscreen_request(c, m->id, m->on), 0);
         break;
     case WM_IMAGE_ALLOC:
     case WM_FONT_ALLOC:

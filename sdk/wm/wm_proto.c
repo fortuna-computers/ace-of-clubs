@@ -209,6 +209,11 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         put16(&w, m->req);
         put8(&w, m->shot_what);
         break;
+    case WM_FULLSCREEN:
+        put16(&w, m->req);
+        put16(&w, m->id);
+        put8(&w, m->on);
+        break;
     case WM_SHOT_DATA:
         put16(&w, m->req);
         put_bytes(&w, m->shot_data.data, m->shot_data.len);
@@ -364,6 +369,11 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         m->req = get16(&r);
         m->shot_what = get8(&r);
         break;
+    case WM_FULLSCREEN:
+        m->req = get16(&r);
+        m->id = get16(&r);
+        m->on = get8(&r) != 0;
+        break;
     case WM_SHOT_DATA:
         m->req = get16(&r);
         get_rest(&r, &m->shot_data.data, &m->shot_data.len);
@@ -499,6 +509,7 @@ const char *wm_msg_name(uint8_t type)
         { WM_CLIP_DATA, "CLIP_DATA" },
         { WM_SHOT, "SHOT" },
         { WM_SHOT_DATA, "SHOT_DATA" },
+        { WM_FULLSCREEN, "FULLSCREEN" },
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         if (names[i].type == type)

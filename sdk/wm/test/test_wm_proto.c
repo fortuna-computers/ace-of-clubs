@@ -406,6 +406,17 @@ static void test_shot(void)
     assert(strcmp(wm_msg_name(WM_SHOT_DATA), "SHOT_DATA") == 0);
 }
 
+// Full screen (task 9.17d): FULLSCREEN on and off.
+static void test_fullscreen(void)
+{
+    wm_msg m = { .type = WM_FULLSCREEN, .req = 0x1234, .id = 0x0506, .on = true }, o;
+    assert(round_trip(&m, &o) == 6 && o.req == 0x1234 && o.id == 0x0506 && o.on);
+    m.on = false;
+    assert(round_trip(&m, &o) == 6 && !o.on);
+    assert(wm_unpack(buf, 5, &o) == -1);   // on missing
+    assert(strcmp(wm_msg_name(WM_FULLSCREEN), "FULLSCREEN") == 0);
+}
+
 int main(void)
 {
     test_requests_round_trip();
@@ -416,6 +427,7 @@ int main(void)
     test_menus();
     test_states();
     test_shot();
+    test_fullscreen();
     test_theme();
     test_popup_menu();
     test_modal();

@@ -14,6 +14,7 @@
 // what each card event means for the clients.
 #include "wm.h"
 #include "wm_desks.h"
+#include "wm_lend.h"
 
 #include <ace/config.h>
 #include <ace/gpu.h>
@@ -38,7 +39,9 @@ bool wm_session;
 wm_screen_info wm_screen_now;
 wm_theme wm_theme_now;
 
-static int gpu = -1;
+static int gpu = -1;              // the events fd; -1 while the card is lent
+static int gpu_plain = -1;        // while lent: a plain fd, so the card stays out of terminal mode
+static wm_lend_state lend;        // full screen (task 9.17d)
 static mqd_t hello_q = -1;
 static FcParser parser;
 static bool quit;
@@ -110,9 +113,16 @@ void wm_cmd_add(wm_cmd *c, int k)
     c->n += (size_t)k;
 }
 
+bool wm_card_lent(void)
+{
+    return lend.kind != WM_LEND_NONE;
+}
+
+// The one gate while the card is lent: everything written is dropped (the
+// clock, the bar, clients' drawing and uploads); recover() redraws it all.
 int wm_card_write(const void *buf, size_t n)
 {
-    if (n == 0)
+    if (n == 0 || wm_card_lent())
         return 0;
     if (write(gpu, buf, n) != (ssize_t)n) {
         wm_log("card write of %zu bytes failed: %s", n, strerror(errno));
@@ -143,6 +153,8 @@ static void read_events(void)
 // that come meanwhile. false: no answer.
 static bool query_info(int ms)
 {
+    if (wm_card_lent())
+        return false;   // no events to answer it
     unsigned before = infos;
     wm_cmd c = { 0 };
     WM_CMD(c, fc_info);
@@ -171,6 +183,11 @@ uint8_t wm_card_protocol(void)
 
 void wm_sync_request(client_t *c, uint16_t req)
 {
+    if (wm_card_lent()) {   // its drawing is dropped: nothing to wait for
+        wm_msg m = { .type = WM_REPLY, .req = req };
+        cli_send(c, &m);
+        return;
+    }
     if (sync_count == SYNCS_MAX) {
         wm_msg m = { .type = WM_REPLY, .req = req, .reply = { .status = EBUSY } };
         cli_send(c, &m);
@@ -196,6 +213,18 @@ static void echoed(uint8_t tag)
     sync_head = (sync_head + 1) % SYNCS_MAX;
     sync_count--;
     cli_send(c, &m);
+}
+
+// The card is lent: the echoes the SYNCs wait for won't come; answer them.
+static void syncs_answer_all(void)
+{
+    while (sync_count > 0) {
+        client_t *c = cli_by_serial(syncs[sync_head].serial);
+        wm_msg m = { .type = WM_REPLY, .req = syncs[sync_head].req };
+        sync_head = (sync_head + 1) % SYNCS_MAX;
+        sync_count--;
+        cli_send(c, &m);
+    }
 }
 
 static void screen_from_info(void)
@@ -257,10 +286,11 @@ void wm_window_gone(uint16_t id)
     }
 }
 
-// kshell put the card in terminal mode, which emptied its windows and slots.
-static void recover(void)
+// kshell put the card in terminal mode, or a client had it full screen:
+// its windows and slots may be gone. why: for the log.
+static void recover(const char *why)
 {
-    wm_log("the card left GUI mode (kshell?): recreating %d windows", win_count(NULL));
+    wm_log("%s: recreating %d windows", why, win_count(NULL));
     grab = (wm_grab){ 0 };
     grab_motion = false;
     swallowed = 0;
@@ -271,6 +301,82 @@ static void recover(void)
     desktop_setup();
     bar_setup();
     clis_lost();
+}
+
+// ---- Full screen (task 9.17d) --------------------------------------------
+
+int wm_fullscreen_request(client_t *c, uint16_t window, bool on)
+{
+    if (!on) {
+        int err = wm_lend_give_back(&lend, c->serial, wm_now_ms());
+        if (err == 0)
+            wm_log("card back from client %d", c->pid);
+        return err;   // the retake follows in the loop
+    }
+    win_t *w = window != 0 ? win_find(window) : NULL;
+    wm_lend_state next = lend;
+    int err = wm_lend_ask(&next, c->serial, w != NULL && w->owner == c,
+                          w != NULL && w == win_focused(), cli_shot_running());
+    if (err != 0)
+        return err;
+    // The plain fd first: with no gpu fd open the card would drop to
+    // terminal mode (kernel/gfx/gfx.c).
+    int plain = ace_gpu_open(0);
+    if (plain < 0) {
+        wm_log("can't lend the card to client %d: no plain gpu fd: %s", c->pid, strerror(errno));
+        return EIO;
+    }
+    // Close what the WM shows over the windows and forget the input state,
+    // while the card still takes writes.
+    dialog_close();
+    switcher_close();
+    bar_close();
+    pmenu_close();
+    if (grab_motion)
+        wins_motion_all(false);
+    grab = (wm_grab){ 0 };
+    grab_motion = false;
+    swallowed = 0;
+    keys = (wm_keys){ 0 };
+    wm_repeat_stop(&repeat);
+    syncs_answer_all();
+    lend = next;
+    close(gpu);
+    gpu = -1;
+    gpu_plain = plain;
+    wm_log("card lent to client %d (window %u)", c->pid, window);
+    return 0;
+}
+
+void wm_lend_client_gone(client_t *c)
+{
+    if (wm_lend_give_back(&lend, c->serial, wm_now_ms()) == 0)
+        wm_log("card back from client %d (it is gone)", c->pid);
+}
+
+// A retake try when one is due: the events fd again, then GUI mode and
+// every window back (recover). EBUSY: the holder (or another program)
+// still has the card's events; tried again as wm_lend.c says.
+static void retake(void)
+{
+    long now = wm_now_ms();
+    if (!wm_lend_retake_due(&lend, now))
+        return;
+    bool first = lend.next == lend.since;
+    int fd = ace_gpu_open(ACE_GPU_EVENTS);
+    int err = errno;
+    if (wm_lend_retake_result(&lend, fd >= 0, now))
+        wm_log("can't take the card back for 1 s (%s): trying every second", strerror(err));
+    else if (fd < 0 && first)
+        wm_log("can't take the card back yet (%s): trying again", strerror(err));
+    if (fd < 0)
+        return;
+    gpu = fd;
+    fcntl(gpu, F_SETFL, O_NONBLOCK);
+    fc_parser_init(&parser);
+    close(gpu_plain);
+    gpu_plain = -1;
+    recover("the card is back from full screen");
 }
 
 static client_t *owner_of(uint16_t window)
@@ -523,7 +629,7 @@ static void handle_event(const FcEvent *ev)
         card_info = ev->info;
         infos++;
         if (ev->info.mode != FC_MODE_GUI && gpu >= 0 && wm_screen_now.max_windows != 0)
-            recover();
+            recover("the card left GUI mode (kshell?)");
         break;
     case FC_EV_ERROR:
         card_errors++;
@@ -626,11 +732,14 @@ static void loop(void)
         int rep = wm_repeat_timeout(&repeat, wm_now_ms());
         if (timeout < 0 || (rep >= 0 && rep < timeout))
             timeout = rep;
+        int back = wm_lend_timeout(&lend, wm_now_ms());
+        if (timeout < 0 || (back >= 0 && back < timeout))
+            timeout = back;
         if (poll(fds, n, timeout) < 0 && errno != EINTR) {
             wm_log("poll: %s", strerror(errno));
             return;
         }
-        if (fds[0].revents & POLLIN)
+        if (gpu >= 0 && (fds[0].revents & POLLIN))   // -1 while lent: poll skips it
             read_events();
         if (fds[1].revents & POLLIN)
             take_hellos();
@@ -650,6 +759,7 @@ static void loop(void)
             again.window = wm_focus;   // the focus may have moved since the press
             keyboard(&again);
         }
+        retake();
         clis_service();
         bar_tick();
         monitor_tick();
@@ -673,7 +783,10 @@ static int run(void)
     clis_disconnect_all("the window manager quit");
     mq_close(hello_q);
     mq_unlink(WM_QUEUE);
-    close(gpu);   // the last gpu fd: the card goes back to terminal mode
+    if (gpu >= 0)
+        close(gpu);   // the last gpu fd: the card goes back to terminal mode
+    if (gpu_plain >= 0)
+        close(gpu_plain);
     return 0;
 }
 

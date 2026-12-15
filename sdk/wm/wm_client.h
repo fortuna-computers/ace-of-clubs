@@ -1,4 +1,4 @@
-// The window manager's client library (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 12.3b): what a GUI program
+// The window manager's client library (tasks 9.0.3, 9.1.1, 9.1.3, 9.2.1, 12.3b, 9.17d): what a GUI program
 // uses to get windows, draw in them and receive their input, all through
 // the window manager (programs/wm/wm, which must be running). doc/wm.md is the
 // full description. Compiled into each program (ACE_WM_CLIENT in the SDK's
@@ -214,6 +214,22 @@ void *wm_clip_get(uint8_t *type, size_t *n);
 // part of a file.
 typedef void (*wm_shot_sink)(void *ctx, const uint8_t *bytes, size_t len);
 int wm_shot(uint8_t what, wm_shot_sink sink, void *ctx);
+
+// Full screen (task 9.17d; doc/developer/gui/wm-client.md "Full screen"):
+// borrow the graphics card from the WM for win, the program's focused
+// window (on), or give it back (off). After on, the program owns the card:
+// it opens it itself with ace_gpu_open(ACE_GPU_EVENTS) (the WM has closed
+// its events fd) and may switch its mode; the WM draws nothing and other
+// programs' drawing is dropped. Before off, the program closes every gpu
+// fd it opened; then the WM takes the card back to GUI mode and every
+// program gets WM_EV_LOST. Exiting or disconnecting while holding the card
+// counts as off. The connection stays: other WM events may still come
+// (none from the card). 0, or -1 and errno: EPERM (win isn't the
+// program's or doesn't have the focus), EBUSY (the card is lent already,
+// to this program too, or a screenshot runs), EINVAL (off while not
+// holding the card), EIO (the WM couldn't keep the card meanwhile;
+// nothing changed).
+int wm_fullscreen(int win, bool on);
 
 // Wait until everything sent so far has reached the card.
 int wm_sync(void);

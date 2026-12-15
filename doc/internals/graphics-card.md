@@ -54,7 +54,13 @@ Exactly one owner at a time, by mode:
   ([ace/gpu.h](../developer/ace/ace-gpu.md)). The kernel only moves bytes: there
   are no drawing calls in the system interface.
 - The **window manager** opens it in GUI mode, owns it, and gives each GUI program
-  its windows' events ([GUI development](../developer/gui/README.md)).
+  its windows' events ([GUI development](../developer/gui/README.md)). It can
+  lend the card to the program of the focused window (full screen,
+  [`wm_fullscreen`](../developer/gui/wm-client.md#full-screen)): it then keeps
+  only a plain gpu descriptor, so the card stays out of terminal mode, while
+  the program opens the card's events itself; when the program gives it back
+  (or exits), the window manager reopens the events, switches back to GUI mode
+  and recreates the windows.
 - When the last gpu descriptor closes (also at exit, a crash or a kill), the card
   goes back to terminal mode.
 

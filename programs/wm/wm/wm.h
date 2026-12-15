@@ -13,7 +13,7 @@
 // Start menu's items (launching programs, Quit GUI, Restart, Turn off).
 // wm_dialog.c: the WM's own dialogs (confirmations, About). wm_switcher.c:
 // the Alt+Tab box. wm_clip.c: the clipboard's store. The plain-C rules (wm_alloc, wm_batch, wm_route,
-// wm_menu, wm_theme, wm_startmenu, wm_status, wm_states, wm_shot) are host-tested.
+// wm_menu, wm_theme, wm_startmenu, wm_status, wm_states, wm_shot, wm_lend) are host-tested.
 #pragma once
 
 #include <mqueue.h>
@@ -156,6 +156,14 @@ long wm_card_largest_free(void);
 // The card's protocol version, from its last info event.
 uint8_t wm_card_protocol(void);
 
+// Full screen (task 9.17d, wm_lend.h): FULLSCREEN from c for window, on or
+// off. 0 or an errno (the REPLY's status). While the card is lent, writes
+// are dropped and no card events come.
+int wm_fullscreen_request(client_t *c, uint16_t window, bool on);
+bool wm_card_lent(void);
+// c is going: if it holds the card, the card is given back.
+void wm_lend_client_gone(client_t *c);
+
 // A window is gone: a pointer grab on it ends.
 void wm_window_gone(uint16_t id);
 
@@ -190,6 +198,8 @@ void clis_lost(void);
 // A screenshot chunk from the card (task 12.3b): forwarded to the SHOT's
 // client as SHOT_DATA, then its REPLY after the last one.
 void cli_shot_chunk(const FcScreenshotChunk *chunk);
+// Whether a screenshot is running (the card can't be lent meanwhile).
+bool cli_shot_running(void);
 // After a theme reload (the WM has redrawn its parts): THEME_CHANGED to everyone.
 void clis_theme_changed(void);
 

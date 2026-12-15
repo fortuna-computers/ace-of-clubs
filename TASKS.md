@@ -42,7 +42,6 @@ Listed in working order (reorganized 2026-12-06, DECISIONS); numbers stay as fir
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4e Games on the game library, with sound, all after 9.17a, 9.17h1 and h2 (`modules/apps/games.md`): e1 folder, shared code and Snake ([`games-snake.md`](.claude/plans/games-snake.md)), e2 Drop, falling blocks ([`games-drop.md`](.claude/plans/games-drop.md)), e3 Lander ([`games-lander.md`](.claude/plans/games-lander.md)), e4 Swarm, alien shooter ([`games-swarm.md`](.claude/plans/games-swarm.md)), e5a Klondike engine ([`games-solitaire-rules.md`](.claude/plans/games-solitaire-rules.md)), e5b Solitaire ([`games-solitaire-ui.md`](.claude/plans/games-solitaire-ui.md), after e5a); e2-e5 after e1. | ✅ | e1: M, e2: M, e3: M, e4: M, e5a: M, e5b: M | Sonnet |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
-| 9.13 Services page in Settings: list the services, start/stop each, "start at boot" check box → needs 3.14 and 9.4g2 ([`settings-services.md`](.claude/plans/settings-services.md)). | ✅ | S | Sonnet |
 | 9.15 Andre: redraw the UI. |  |  |  |
 
 ### 9.17 Game library `sdk/game/` → needs 9.0
@@ -244,6 +243,7 @@ What the shell (3) needs from the kernel.
   - [x] 9.0.1 Graphics card protocol module over `gpu`.
   - [x] 9.0.2 Keyboard and mouse events (covered by 9.0.1).
   - [x] 9.0.3 Client to window-manager IPC.
+- [x] 9.13 Services page in Settings (`page_services.c`).
 - [x] 9.1 Window manager.
   - [x] 9.1.1 Menu bar with the focused window's menus; theme in `[wm]` keys.
   - [x] 9.1.2 Start menu, clock and Wi-Fi icon on the bar.

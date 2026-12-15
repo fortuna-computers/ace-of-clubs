@@ -46,3 +46,5 @@ log: /sd/var/log/telnetd.log
 $ service start nosuch
 service: start nosuch: no such service
 ```
+
+The Settings app's Services page does the same from the window manager (`doc/user/apps/gui/settings.md`).

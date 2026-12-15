@@ -1,3 +1,4 @@
+#include <errno.h>
 #include "settings_text.h"
 
 #include <ctype.h>
@@ -260,4 +261,82 @@ void stx_kill_question(const ace_proc_info_t *p, int self, char *out, size_t siz
         n += snprintf(out + n, size - n, " Every window closes, this one too.");
     if (p->pid == self && n >= 0 && (size_t)n < size)
         snprintf(out + n, size - n, " This closes Settings.");
+}
+
+// ---- Services page ----------------------------------------------------------------
+
+#define SERVICE_ROW_FORMAT "%-15s %-8s %5s %s"
+
+void stx_service_header(char *out, size_t size)
+{
+    snprintf(out, size, SERVICE_ROW_FORMAT, "NAME", "STATE", "PID", "BOOT");
+}
+
+void stx_service_row(const service_info *s, bool boot, char *out, size_t size)
+{
+    char pid[16] = "";
+    if (s->pid != 0)
+        snprintf(pid, sizeof pid, "%d", s->pid);
+    snprintf(out, size, SERVICE_ROW_FORMAT, s->name, service_state_name(s->state), pid,
+             boot ? "yes" : "");
+}
+
+// Calls fn(start, length) for each space-separated word of list.
+static bool word_at(const char **p, const char **start, size_t *len)
+{
+    while (**p == ' ')
+        (*p)++;
+    if (**p == '\0')
+        return false;
+    *start = *p;
+    while (**p != '\0' && **p != ' ')
+        (*p)++;
+    *len = (size_t)(*p - *start);
+    return true;
+}
+
+bool stx_word_has(const char *list, const char *name)
+{
+    const char *p = list, *w;
+    size_t len;
+    while (word_at(&p, &w, &len))
+        if (len == strlen(name) && strncmp(w, name, len) == 0)
+            return true;
+    return false;
+}
+
+void stx_word_set(const char *list, const char *name, bool on, char *out, size_t size)
+{
+    if (size == 0)
+        return;
+    size_t used = 0;
+    bool seen = false;
+    const char *p = list, *w;
+    size_t len;
+    out[0] = '\0';
+    while (word_at(&p, &w, &len)) {
+        bool same = len == strlen(name) && strncmp(w, name, len) == 0;
+        if (same && (!on || seen))
+            continue;   // removed, or a duplicate
+        seen = seen || same;
+        int n = snprintf(out + used, size - used, "%s%.*s", used ? " " : "", (int)len, w);
+        if (n < 0 || (size_t)n >= size - used)
+            return;
+        used += (size_t)n;
+    }
+    if (on && !seen)
+        snprintf(out + used, size - used, "%s%s", used ? " " : "", name);
+}
+
+void stx_service_error(const char *verb, const char *name, int err, char *out, size_t size)
+{
+    const char *why;
+    switch (err) {
+    case ECONNREFUSED: why = "init is not answering"; break;
+    case ETIMEDOUT:    why = "init did not reply in time"; break;
+    case ENOENT:       why = "no such service"; break;
+    case EALREADY:     why = "it is already running"; break;
+    default:           why = strerror(err); break;
+    }
+    snprintf(out, size, "Can't %s %s: %s.", verb, name, why);
 }

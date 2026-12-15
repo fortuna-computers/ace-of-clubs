@@ -24,6 +24,7 @@ The pages:
   and the format of the clock in the menu bar.
 - **System**: the hostname and the SD card.
 - **Processes**: the memory and the running programs, and a way to end one.
+- **Services**: the services init keeps running, with Start, Stop and Restart, and whether each starts at boot.
 
 ## How to use it
 
@@ -93,6 +94,20 @@ are disabled while it is shown. It refreshes itself every 2 seconds.
   closes, Settings too) and for Settings itself. It is disabled when nothing is
   selected, for `init` (process 1, which can't be ended) and for ended
   processes.
+
+### Services
+
+The list shows each service init knows (**NAME**, **STATE**: `stopped`, `running`,
+`waiting` or `failed`, **PID**, and **BOOT**: `yes` when it starts at boot). It
+refreshes every 2 seconds. If init does not answer, the page says so under the list.
+
+- **Start**, **Stop** and **Restart** act at once on the selected service, like the
+  `service` command (`doc/user/apps/shell/service.md`). Start is enabled when the
+  service is not running, Stop when it is running or waiting to restart, Restart when
+  it is running. A failure is shown in a message box.
+- **Start at boot** edits the `init.services` list for the selected service. Like
+  other pages it is saved with **Apply** (and **Revert** drops it); it takes effect at
+  the next boot. **Restore defaults** clears the list.
 
 ### Themes
 

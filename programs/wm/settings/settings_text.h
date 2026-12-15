@@ -10,6 +10,7 @@
 #include <ace/mem.h>
 #include <ace/ntp.h>
 #include <ace/proc.h>
+#include <service.h>
 
 // ---- UTC offset: "+HH:MM", minutes east, -12:00..+14:00 ------------------------
 bool stx_offset_parse(const char *text, int *minutes);
@@ -58,3 +59,15 @@ bool stx_proc_killable(const ace_proc_info_t *p);
 // "End process 12 (term)? Its unsaved work is lost.", plus a sentence for the
 // window manager and one for self (this program).
 void stx_kill_question(const ace_proc_info_t *p, int self, char *out, size_t size);
+
+// ---- Services page (task 9.13) ----------------------------------------------------
+// One list row, fixed-width columns: name, state name, pid (blank when 0), boot
+// ("yes" or blank). Uses the pending boot flag, not the running one. Fits 42 cells.
+void stx_service_row(const service_info *s, bool boot, char *out, size_t size);
+void stx_service_header(char *out, size_t size);
+// The boot list (space-separated names) as edited: is name in it; set or clear it.
+// The result keeps the other names in order, one space between names, none at the ends.
+bool stx_word_has(const char *list, const char *name);
+void stx_word_set(const char *list, const char *name, bool on, char *out, size_t size);
+// Error text for a failed call: "Can't start telnetd: init is not answering."
+void stx_service_error(const char *verb, const char *name, int err, char *out, size_t size);

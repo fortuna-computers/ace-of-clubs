@@ -415,8 +415,8 @@ test_calc_prog_FLAGS = -std=c2x -I ../programs/wm/calc
 
 TESTS += test_settings
 test_settings_SRC   = ../programs/wm/settings/test/test_settings.c ../programs/wm/settings/settings_model.c \
-                      ../programs/wm/settings/settings_theme.c ../programs/wm/settings/settings_text.c
-test_settings_FLAGS = -std=c2x -D_POSIX_C_SOURCE=200809L -I ../programs/wm/settings -I ../sdk/include
+                      ../programs/wm/settings/settings_theme.c ../programs/wm/settings/settings_text.c ../sdk/service/service_proto.c
+test_settings_FLAGS = -std=c2x -D_POSIX_C_SOURCE=200809L -I ../programs/wm/settings -I ../sdk/include -I ../sdk/service
 test_settings_DEPS  = ../programs/etc/system.conf $(wildcard ../programs/etc/themes/*.conf)
 
 TESTS += test_wm_states

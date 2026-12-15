@@ -482,6 +482,60 @@ static void test_empty_model(void)
     assert(failed == -1);
 }
 
+static void test_services_text(void)
+{
+    char s[128];
+    service_info a = { .name = "telnetd", .state = SERVICE_RUNNING, .pid = 12 };
+    service_info b = { .name = "abcdefghijklmno", .state = SERVICE_WAITING, .pid = 0 };
+    stx_service_header(s, sizeof s);
+    size_t width = strlen(s);
+    assert(width <= STX_PROC_ROW_WIDTH);
+    stx_service_row(&a, true, s, sizeof s);
+    assert(!strcmp(s, "telnetd         running     12 yes"));
+    stx_service_row(&b, false, s, sizeof s);
+    assert(!strcmp(s, "abcdefghijklmno waiting        "));
+    for (int st = SERVICE_STOPPED; st <= SERVICE_FAILED; st++) {
+        b.state = st;
+        b.pid = 99999;
+        stx_service_row(&b, true, s, sizeof s);
+        assert(strlen(s) <= STX_PROC_ROW_WIDTH);
+    }
+
+    assert(stx_word_has("a bb ccc", "a") && stx_word_has("a bb ccc", "bb") && stx_word_has("a bb ccc", "ccc"));
+    assert(!stx_word_has("a bb ccc", "b") && !stx_word_has("telnetd", "tel") && !stx_word_has("tel", "telnetd"));
+    assert(!stx_word_has("", "a") && stx_word_has("  a   bb ", "bb"));
+
+    stx_word_set("", "a", true, s, sizeof s);
+    assert(!strcmp(s, "a"));
+    stx_word_set("a", "b", true, s, sizeof s);
+    assert(!strcmp(s, "a b"));
+    stx_word_set("a b", "b", true, s, sizeof s);
+    assert(!strcmp(s, "a b"));
+    stx_word_set("a b c", "a", false, s, sizeof s);
+    assert(!strcmp(s, "b c"));
+    stx_word_set("a b c", "b", false, s, sizeof s);
+    assert(!strcmp(s, "a c"));
+    stx_word_set("a b c", "c", false, s, sizeof s);
+    assert(!strcmp(s, "a b"));
+    stx_word_set("a b", "z", false, s, sizeof s);
+    assert(!strcmp(s, "a b"));
+    stx_word_set("  a   b ", "c", true, s, sizeof s);
+    assert(!strcmp(s, "a b c"));
+    stx_word_set("a", "a", false, s, sizeof s);
+    assert(!strcmp(s, ""));
+
+    stx_service_error("start", "telnetd", ECONNREFUSED, s, sizeof s);
+    assert(!strcmp(s, "Can't start telnetd: init is not answering."));
+    stx_service_error("stop", "x", ETIMEDOUT, s, sizeof s);
+    assert(strstr(s, "did not reply") != NULL);
+    stx_service_error("stop", "x", ENOENT, s, sizeof s);
+    assert(strstr(s, "no such service") != NULL);
+    stx_service_error("start", "x", EALREADY, s, sizeof s);
+    assert(strstr(s, "already running") != NULL);
+    stx_service_error("start", "x", EACCES, s, sizeof s);
+    assert(strstr(s, strerror(EACCES)) != NULL);
+}
+
 int main(void)
 {
     test_model();
@@ -497,6 +551,7 @@ int main(void)
     test_ntp_text();
     test_processes_text();
     test_empty_model();
+    test_services_text();
     puts("test_settings: ok");
     return 0;
 }

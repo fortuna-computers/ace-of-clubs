@@ -131,6 +131,7 @@ static int pad_under(const lander_t *l, const float xy[4])
 
 static void touch(lander_t *l)
 {
+    l->thrusting = false;           // the engine is off once down: no flame, no drone
     float f[4];
     lander_feet(l, f);
     int pad = pad_under(l, f);
@@ -154,8 +155,10 @@ static void touch(lander_t *l)
 
 void lander_tick(lander_t *l, bool thrust)
 {
-    if (l->state != LANDER_FLYING)
+    if (l->state != LANDER_FLYING) {
+        l->thrusting = false;
         return;
+    }
     int before = l->fuel;
     l->thrusting = thrust && l->fuel > 0;
     l->vy += GRAVITY;

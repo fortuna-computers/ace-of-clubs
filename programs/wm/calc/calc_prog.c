@@ -428,11 +428,15 @@ static void key_equals(calc_prog *c)
 {
     // The last operand: the typed value, or the shown one when an operator or
     // "(" came last ("2 + =" is 2 + 2). After ")" there is nothing to add.
-    if (c->cur_state != 0 || (c->ntoks > 0 && !last_is(c, TOK_RP)))
+    if ((c->cur_state != 0 || (c->ntoks > 0 && !last_is(c, TOK_RP))) && c->ntoks < CALC_PROG_TOKENS)
         push(c, TOK_NUM, 0, c->cur);
     uint64_t v = c->cur;
     if (c->ntoks > 0 && !evaluate(c, &v)) {
+        // Drop the failed expression: CE then starts clean instead of
+        // growing the same token list.
         c->error = true;
+        c->ntoks = 0;
+        c->depth = 0;
         return;
     }
     c->cur = v;

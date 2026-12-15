@@ -116,10 +116,14 @@ static char *slurp(const char *path, size_t *len)
     if (fd < 0)
         return NULL;
     struct stat st;
-    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
-        int e = S_ISREG(st.st_mode) ? errno : EISDIR;
+    int err = 0;
+    if (fstat(fd, &st) < 0)
+        err = errno;
+    else if (!S_ISREG(st.st_mode))
+        err = EISDIR;
+    if (err != 0) {
         close(fd);
-        errno = e;
+        errno = err;
         return NULL;
     }
     char *buf = malloc((size_t)st.st_size + 1);
@@ -164,8 +168,9 @@ static bool load(const char *arg)
         say(UI_MB_ERROR, "Can't open %s: %s", arg, strerror(errno));
         return false;
     }
+    errno = 0;
     int r = ui_md_set_text(app.md, text, len);
-    int e = errno;
+    int e = errno != 0 ? errno : ENOMEM;     // its only documented error
     free(text);
     if (r < 0) {
         say(UI_MB_ERROR, "Can't show %s: %s", arg, strerror(e));

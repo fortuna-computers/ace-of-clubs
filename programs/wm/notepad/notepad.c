@@ -217,11 +217,17 @@ static bool confirm_discard(void)
     }
 }
 
-// Put text (NUL-ended, "\n" line ends) in the area as a fresh document.
+// Put text (NUL-ended, "\n" line ends) in the area as a fresh document. If the
+// area refuses the text (out of memory), report it and leave an empty Untitled
+// document: keeping the path would let Save truncate the file.
 static void install(const char *text, const char *path, bool crlf)
 {
-    if (ui_widget_set_text(app.area, text) != 0)
+    if (ui_widget_set_text(app.area, text) != 0) {
         ui_widget_set_text(app.area, "");
+        say("Not enough memory to show the file", UI_MB_ERROR);
+        path = "";
+        crlf = false;
+    }
     snprintf(app.path, sizeof app.path, "%s", path);
     app.crlf = crlf;
     app.modified = false;

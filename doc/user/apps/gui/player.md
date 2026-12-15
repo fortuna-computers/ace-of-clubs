@@ -12,7 +12,7 @@ opens a `.wav`, `.mp3` or `.mod` file in it too. Its window is dark whatever the
   digits: the time played. A click on the digits switches to the time left
   (a lit `-` shows it).
 - The file name, which scrolls when it is longer than the box, and the
-  format: rate, bits and mono or stereo (for an MP3, rate, bitrate and mono or stereo, as `44kHz 128kbps stereo`; for a MOD, `44kHz MOD 4ch`). When something is wrong the red
+  format: rate, bits and mono or stereo (for an MP3, rate, bitrate and mono or stereo, as `44.1kHz 128kbps stereo`; for a MOD, `44.1kHz MOD 4ch`). When something is wrong the red
   message `NOT AUDIO`, `UNSUPPORTED`, `AUDIO BUSY` or `NO AUDIO` takes the
   format's place until the next file plays.
 - The **spectrum**: 16 bars, low pitches on the left, that move with the

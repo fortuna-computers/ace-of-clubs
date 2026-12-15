@@ -118,6 +118,19 @@ static void test_wrap(void)
     assert(l.state == LANDER_FLYING);
 }
 
+static void test_engine_off_after_touch(void)
+{
+    lander_t l;
+    lander_init(&l, 9);
+    over_pad(&l, 1);
+    l.y += 0.45f;                           // the next tick touches, thrusting
+    lander_tick(&l, true);
+    assert(l.state != LANDER_FLYING);
+    assert(!l.thrusting);                   // no flame or drone once down
+    lander_tick(&l, true);
+    assert(!l.thrusting);
+}
+
 static void test_landing(void)
 {
     lander_t l;
@@ -213,6 +226,7 @@ int main(void)
     test_trig();
     test_rotation();
     test_wrap();
+    test_engine_off_after_touch();
     test_landing();
     test_crashes();
     test_game_over();

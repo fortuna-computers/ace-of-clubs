@@ -346,6 +346,21 @@ static void test_limits(void)
     check("unknown", calc_prog_display(&c), "5");
 }
 
+static void test_error_recovery(void)
+{
+    // An error drops the expression; CE and "=" repeated never overrun the tokens.
+    fresh(64, true, 10);
+    press("1/0=");
+    assert(c.error && c.ntoks == 0);
+    press("e");
+    assert(!c.error);
+    for (int i = 0; i < 200; i++)
+        press("=");
+    assert(c.ntoks <= CALC_PROG_TOKENS);
+    press("2+3=");
+    check("after error", calc_prog_display(&c), "5");
+}
+
 int main(void)
 {
     test_precedence();
@@ -359,6 +374,7 @@ int main(void)
     test_settings_change();
     test_text();
     test_limits();
+    test_error_recovery();
     puts("test_calc_prog: ok");
     return 0;
 }

@@ -60,8 +60,12 @@ static char *slurp(const char *path, size_t *len)
     if (fd < 0)
         return NULL;
     struct stat st;
-    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
-        int e = fstat(fd, &st) < 0 ? errno : EISDIR;
+    int e = 0;
+    if (fstat(fd, &st) < 0)
+        e = errno;
+    else if (!S_ISREG(st.st_mode))
+        e = EISDIR;
+    if (e != 0) {
         close(fd);
         errno = e;
         return NULL;

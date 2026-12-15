@@ -226,11 +226,16 @@ static bool confirm_discard(void)
     }
 }
 
-// Put data in the view as a fresh document.
+// Put data in the view as a fresh document. If the view refuses the data
+// (out of memory), report it and leave an empty Untitled document: keeping the
+// path would let Save truncate the file.
 static void install(const uint8_t *data, size_t n, const char *path)
 {
-    if (ui_hex_set_data(app.view, data, n) != 0)
+    if (ui_hex_set_data(app.view, data, n) != 0) {
         ui_hex_set_data(app.view, NULL, 0);
+        say("Not enough memory to show the file", UI_MB_ERROR);
+        path = "";
+    }
     snprintf(app.path, sizeof app.path, "%s", path);
     app.modified = false;
     app.paste_refused = false;
@@ -314,7 +319,7 @@ static void find_again(void)
     size_t n, s, e;
     const uint8_t *d = ui_hex_data(app.view, &n);
     sel_range(&s, &e);
-    long at = hx_find(d, n, app.pat, app.pat_len, s + 1);
+    long at = hx_find(d, n, app.pat, app.pat_len, e > s ? e : s);
     if (at < 0) {
         char t[sizeof app.last_find + 32];
         snprintf(t, sizeof t, "Cannot find %s", app.last_find);

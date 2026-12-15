@@ -135,17 +135,38 @@ static pid_t spawn_command(int slave, const char *path, char *const argv[])
     return pid;
 }
 
-static void child_ended(void)
+// Poll for the command's end for up to ms. True once it is reaped.
+static bool wait_child(int ms)
 {
-    if (!app.reaped && app.child > 0) {
-        if (waitpid(app.child, &app.status, 0) == app.child)
+    for (int waited = 0; !app.reaped; waited += 50) {
+        if (waitpid(app.child, &app.status, WNOHANG) == app.child)
             app.reaped = true;
+        else if (waited >= ms)
+            break;
         else
-            fprintf(stderr, "term: waitpid %d: %s\n", (int)app.child, strerror(errno));
+            nanosleep(&(struct timespec){ .tv_nsec = 50 * 1000000L }, NULL);
     }
+    return app.reaped;
 }
 
-// The window closed: hang the pty up, give the command a moment, then SIGHUP.
+// The pty is gone: reap the command. One that ignores that and keeps running
+// is killed, so a blocking wait can never hang the window invisibly.
+static void child_ended(void)
+{
+    if (app.reaped || app.child <= 0)
+        return;
+    if (wait_child(HANGUP_WAIT_MS))
+        return;
+    fprintf(stderr, "term: pid %d still running after the pty closed: SIGKILL\n", (int)app.child);
+    kill(app.child, SIGKILL);
+    if (waitpid(app.child, &app.status, 0) == app.child)
+        app.reaped = true;
+    else
+        fprintf(stderr, "term: waitpid %d: %s\n", (int)app.child, strerror(errno));
+}
+
+// The window closed: hang the pty up, give the command a moment, then SIGHUP
+// and, failing that, SIGKILL.
 static void hang_up(void)
 {
     if (app.master >= 0)
@@ -153,13 +174,7 @@ static void hang_up(void)
     app.master = -1;
     if (app.reaped || app.child <= 0)
         return;
-    for (int waited = 0; waited < HANGUP_WAIT_MS && !app.reaped; waited += 50) {
-        if (waitpid(app.child, &app.status, WNOHANG) == app.child)
-            app.reaped = true;
-        else
-            nanosleep(&(struct timespec){ .tv_nsec = 50 * 1000000L }, NULL);
-    }
-    if (!app.reaped) {
+    if (!wait_child(HANGUP_WAIT_MS)) {
         fprintf(stderr, "term: pid %d did not end after the hang-up: SIGHUP\n", (int)app.child);
         kill(app.child, SIGHUP);
     }

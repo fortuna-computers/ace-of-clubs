@@ -92,7 +92,6 @@ set(program_sources_calc ${ACE_UI})
 # player reuses play's time and seek helpers (programs/sh/play/play_core.c).
 set(PLAY_DIR "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/play")
 set(program_cflags_player -I "${PLAY_DIR}")
-set(program_stack_size_player 16384)  # the file dialog runs on the caller's stack
 set(program_sources_player ${ACE_UI} ${ACE_AUDIOFILE} "${PLAY_DIR}/play_core.c")
 set(program_sources_synth ${ACE_UI})
 set(program_sources_notepad ${ACE_UI})

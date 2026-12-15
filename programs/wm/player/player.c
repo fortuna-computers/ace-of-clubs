@@ -481,9 +481,9 @@ static void draw_text_area(ui_widget *w)
         char bits[8], line[48];
         const char *chan = app.info.src_channels == 1 ? "mono" : "stereo";
         if (app.info.type == AF_MOD)
-            snprintf(line, sizeof line, "%uHz MOD %dch", (unsigned)app.info.rate / 1000, app.info.mod_channels);
+            snprintf(line, sizeof line, "%u.%ukHz MOD %dch", (unsigned)app.info.rate / 1000, (unsigned)app.info.rate % 1000 / 100, app.info.mod_channels);
         else if (app.info.type == AF_MP3)
-            snprintf(line, sizeof line, "%uHz %dkbps %s", (unsigned)app.info.rate / 1000, app.info.kbps, chan);
+            snprintf(line, sizeof line, "%u.%ukHz %dkbps %s", (unsigned)app.info.rate / 1000, (unsigned)app.info.rate % 1000 / 100, app.info.kbps, chan);
         else {
             snprintf(bits, sizeof bits, "%dbit", app.info.src_bits);
             snprintf(line, sizeof line, "%uHz %s %s", (unsigned)app.info.rate,

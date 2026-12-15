@@ -447,7 +447,17 @@ static void test_happy(bool strict, const char *pre)
     CHECK(get_u32(&r) == 5 && r_str_is(&r, "window-change") && !get_bool(&r) && get_u32(&r) == 100 &&
           get_u32(&r) == 40);
 
+    // A request name longer than the old 63-byte buffer still gets its FAILURE.
     wire_writer_t w = msg(98);
+    put_u32(&w, sv->peer);
+    put_cstring(&w, "an-unknown-request-name-that-is-far-longer-than-sixty-three-bytes-for-sure-yes-it-is");
+    put_bool(&w, true);
+    send_w(&w);
+    CHECK(pump(c) == 0);
+    r = expect(100);
+    CHECK(get_u32(&r) == 5);
+
+    w = msg(98);
     put_u32(&w, sv->peer);
     put_cstring(&w, "exit-status");
     put_bool(&w, false);

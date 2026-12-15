@@ -24,7 +24,7 @@ compared with the clock.
 | `-I` | only the headers (a HEAD request) |
 | `-s` | silent: no progress meter |
 | `-v` | verbose: show the request and response |
-| `-L` | follow redirects |
+| `-L` | follow redirects (up to 10). A redirect to another host, port or scheme drops the `-H` headers `Authorization`, `Cookie`, `Host` and `Proxy-Authorization`, and a redirect from `https` to `http` is refused |
 | `-k` | do not check the server's certificate |
 | `-o FILE` | write the body to FILE |
 | `-O` | name the file after the URL |

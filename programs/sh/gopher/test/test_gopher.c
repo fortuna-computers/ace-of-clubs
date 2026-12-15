@@ -181,6 +181,8 @@ static void test_types(void)
         STREQ(l, want[i].label);
         CHECK(gopher_type_action(want[i].t) == want[i].a);
     }
+    gopher_type_label('\x1b', l);   // a control byte from the server never reaches the terminal
+    STREQ(l, "[ ? ]");
 }
 
 static void test_text(void)

@@ -414,8 +414,10 @@ static void handle_events(session_t *x)
             x->key_seen = 1;
             if (check_host_key(&ev, x->args, x->addr) != 0)
                 x->result = EXIT_SSH_ERROR;
-            else if (ssh_hostkey_ok(x->s) != 0)
+            else if (ssh_hostkey_ok(x->s) != 0) {
+                fprintf(stderr, "ssh: %s\n", ssh_error(x->s));
                 x->result = EXIT_SSH_ERROR;
+            }
             break;
         case SSH_EV_BANNER:
             fputs(ev.text, stderr);
@@ -595,6 +597,7 @@ static int session(session_t *x)
             read_stdin(x);
         push_stdin(x);
     }
+    flush_out(x);   // a DISCONNECT the engine queued before the failure, best effort
     set_raw(0);
     return x->result;
 }

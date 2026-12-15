@@ -259,10 +259,13 @@ static int got_data(ssh_t *s, int stream, const uint8_t *p, size_t n)
 
 static int got_channel_request(ssh_t *s, wire_reader_t *r)
 {
-    char type[64];
-    get_cstring(r, type, sizeof type);
+    // The name is compared in place: a long unknown name must still get its
+    // FAILURE reply, so it may not set the reader's error flag.
+    const uint8_t *type;
+    size_t type_n;
+    get_string(r, &type, &type_n);
     bool want_reply = get_bool(r);
-    if (!r->error && strcmp(type, "exit-status") == 0) {
+    if (!r->error && type_n == 11 && memcmp(type, "exit-status", 11) == 0) {
         uint32_t status = get_u32(r);
         ev_item_t *it = ev_new(s, SSH_EV_EXIT, 0);
         if (!it)
@@ -270,7 +273,7 @@ static int got_channel_request(ssh_t *s, wire_reader_t *r)
         ev_of(it)->status = (int)status;
         return 0;
     }
-    if (!r->error && strcmp(type, "exit-signal") == 0) {
+    if (!r->error && type_n == 11 && memcmp(type, "exit-signal", 11) == 0) {
         const uint8_t *name;
         size_t n;
         get_string(r, &name, &n);
@@ -353,8 +356,11 @@ static int channel_packet(ssh_t *s, uint8_t msg, wire_reader_t *r)
 int conn_packet(ssh_t *s, uint8_t msg, wire_reader_t *r)
 {
     if (msg == MSG_GLOBAL_REQUEST) {
-        char name[64];
-        get_cstring(r, name, sizeof name);
+        const uint8_t *name;
+        size_t name_n;
+        get_string(r, &name, &name_n);   // the name is not used: every global request is refused
+        (void)name;
+        (void)name_n;
         if (!get_bool(r))
             return 0;
         wire_writer_t w = pay_begin(s, MSG_REQUEST_FAILURE);

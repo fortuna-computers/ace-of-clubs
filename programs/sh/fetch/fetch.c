@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
@@ -33,6 +34,9 @@ typedef struct {
 
 typedef struct {
     const fetch_args_t *a;
+    // -H headers still sent: a redirect to another origin drops some of them
+    const char *send_headers[FETCH_MAX_HEADERS];
+    int nheaders;
     int show_headers;               // -i or -I
     // output
     FILE *out;
@@ -393,6 +397,28 @@ static void trace_request(const ctx_t *c, const char *req)
     trace(c, "> ", "", 0);      // the blank line that ended the head
 }
 
+// Headers that carry credentials or name the old origin; they must not follow
+// a redirect to another host, port or scheme (as curl does).
+static int origin_bound(const char *h)
+{
+    static const char *const names[] = { "Authorization", "Cookie", "Host", "Proxy-Authorization" };
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+        size_t n = strlen(names[i]);
+        if (strncasecmp(h, names[i], n) == 0 && h[n] == ':')
+            return 1;
+    }
+    return 0;
+}
+
+static void drop_origin_headers(ctx_t *c)
+{
+    int k = 0;
+    for (int i = 0; i < c->nheaders; i++)
+        if (!origin_bound(c->send_headers[i]))
+            c->send_headers[k++] = c->send_headers[i];
+    c->nheaders = k;
+}
+
 static int hop(ctx_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
 {
     char *head = malloc(8192);
@@ -401,7 +427,7 @@ static int hop(ctx_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
         return HOP_FAIL;
     }
     int hl = http_request_build(head, 8192, rq->method, u, rq->data != NULL ? (long long)rq->data_len : -1,
-                                rq->content_type, c->a->headers, c->a->nheaders);
+                                rq->content_type, c->send_headers, c->nheaders);
     if (hl < 0) {
         err("request too long");
         free(head);
@@ -439,7 +465,7 @@ static int hop(ctx_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
             break;
         if (st == HTTP_ERROR) {
             if (r->error == HTTP_E_BAD)
-                err("bad response from %s", u->host);
+                err("bad response from %s: %s", u->host, r->error_msg);
             else if (r->error == HTTP_E_TRUNCATED)
                 err("%s", r->error_msg);
             goto out;           // HTTP_E_ABORTED: the callback said why
@@ -514,6 +540,8 @@ int main(int argc, char **argv)
 
     static ctx_t ctx;
     ctx.a = &a;
+    ctx.nheaders = a.nheaders;
+    memcpy(ctx.send_headers, a.headers, sizeof(const char *) * (size_t)a.nheaders);
     ctx.show_headers = a.include || a.head;
     ctx.total = -1;
 
@@ -567,6 +595,13 @@ int main(int argc, char **argv)
                 url_problem(rc, ctx.location, &next);
                 break;
             }
+            if (strcmp(url.scheme, "https") == 0 && strcmp(next.scheme, "http") == 0) {
+                err("refusing a redirect from https to http (%s)", ctx.location);
+                break;
+            }
+            if (strcmp(url.scheme, next.scheme) != 0 || strcmp(url.host, next.host) != 0 ||
+                url.port != next.port)
+                drop_origin_headers(&ctx);
             if (ctx.status != 307 && ctx.status != 308 && strcmp(rq.method, "HEAD") != 0) {
                 rq.method = "GET";
                 rq.data = NULL;

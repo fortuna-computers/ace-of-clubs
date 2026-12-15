@@ -21,6 +21,8 @@ static void layout(int *height, int *cols)
 // Move p one row down; 0 if it is the last row.
 static int row_next(const gopher_page_t *pg, gopher_pos_t *p, int cols)
 {
+    if (pg->n == 0)   // an empty text page has no rows (and no lines array)
+        return 0;
     const char *line = gopher_text(pg, p->line);
     size_t next = gopher_wrap_next(line, p->off, cols);
     if (next < strlen(line)) {
@@ -36,6 +38,8 @@ static int row_next(const gopher_page_t *pg, gopher_pos_t *p, int cols)
 
 static int row_prev(const gopher_page_t *pg, gopher_pos_t *p, int cols)
 {
+    if (pg->n == 0)
+        return 0;
     if (p->off > 0) {
         const char *line = gopher_text(pg, p->line);
         size_t o = 0, next;

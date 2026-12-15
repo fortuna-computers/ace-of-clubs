@@ -49,7 +49,8 @@ void gopher_type_label(char type, char *out)
     if (i >= 0)
         strcpy(out, types[i].label);
     else
-        snprintf(out, 8, "[ %c ]", type);
+        // The byte comes from the server: a control byte must not reach the terminal.
+        snprintf(out, 8, "[ %c ]", (type >= 0x20 && type < 0x7f) ? type : '?');
 }
 
 // --- a growing buffer for the parsed strings

@@ -1,8 +1,8 @@
 # Player
 
-A small music player for WAV files. Open it from the Start menu:
-**Accessories**, **Music Player**, or run `player [file.wav]`. The File Manager
-opens a `.wav` file in it too. Its window is dark whatever the theme.
+A small music player for WAV and MP3 files. Open it from the Start menu:
+**Accessories**, **Music Player**, or run `player [file]`. The File Manager
+opens a `.wav` or `.mp3` file in it too. Its window is dark whatever the theme.
 
 ![The Player window](img/player.png)
 
@@ -12,8 +12,8 @@ opens a `.wav` file in it too. Its window is dark whatever the theme.
   digits: the time played. A click on the digits switches to the time left
   (a lit `-` shows it).
 - The file name, which scrolls when it is longer than the box, and the
-  format: rate, bits and mono or stereo. When something is wrong the red
-  message `NOT A WAV`, `UNSUPPORTED`, `AUDIO BUSY` or `NO AUDIO` takes the
+  format: rate, bits and mono or stereo (for an MP3, rate, bitrate and mono or stereo, as `44kHz 128kbps stereo`). When something is wrong the red
+  message `NOT AUDIO`, `UNSUPPORTED`, `AUDIO BUSY` or `NO AUDIO` takes the
   format's place until the next file plays.
 - The **spectrum**: 16 bars, low pitches on the left, that move with the
   music you are hearing. Each bar is up to six cells tall (10 dB per cell); a
@@ -39,7 +39,7 @@ The buttons are, left to right: previous, play, pause, stop, next and open.
 
 **Previous** restarts the song when more than 3 seconds have played, else it
 goes to the previous file. When a song ends the next file of the same folder
-plays (the folder's `.wav` files in alphabetical order, ignoring case); after
+plays (the folder's `.wav` and `.mp3` files in alphabetical order, ignoring case); after
 the last one the player stops. A file that cannot be played is skipped when
 the player moves on by itself, but not when you ask for it, so you can see why.
 
@@ -50,4 +50,4 @@ the player moves on by itself, but not when you ask for it, so you can see why.
 - Only two sounds can play at once (all programs): when both are taken the
   message is `AUDIO BUSY`.
 - Files: see [play](../shell/play.md) (WAV with 8, 16, 24 or 32-bit
-  integer or float samples, one or two channels, 8000 to 48000 Hz).
+  integer or float samples, or MP3, one or two channels, 8000 to 48000 Hz).

@@ -5,7 +5,7 @@
 // stream has room; a second timer draws a 16-bar spectrum of what is
 // audible now. See .claude/modules/apps/player.md.
 //
-//   player [file.wav]
+//   player [file]
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -24,7 +24,7 @@
 #include "player_core.h"
 #include "player_fft.h"
 #include "ui.h"
-#include "wav.h"
+#include "audiofile.h"
 
 // Palette indices (fortuna.pal): see the plan's palette.
 enum { C_BLACK = 0, C_DIM = 2, C_MID = 4, C_BRIGHT = 6, C_RED = 8, C_YELLOW = 14 };
@@ -51,9 +51,9 @@ static struct {
     ui_widget *face;
 
     char path[256];            // the loaded file, "" when none
-    char title[128];           // its name without ".wav", ASCII only
-    wav_t *wav;
-    wav_info_t info;
+    char title[128];           // its name without ".wav"/".mp3", ASCII only
+    af_t *wav;
+    af_info_t info;
     const char *msg;           // replaces the format line until the next file plays
     int state;
     bool remaining;            // the time shows what is left
@@ -96,7 +96,7 @@ static uint32_t fed(void)
     if (!app.wav)
         return 0;
     uint32_t held = (uint32_t)((app.have * frame_bytes() - app.off) / frame_bytes());
-    uint32_t t = wav_tell(app.wav);
+    uint32_t t = af_tell(app.wav);
     return t > held ? t - held : 0;
 }
 
@@ -123,7 +123,7 @@ static void rewind_file(void)
 {
     app.have = app.off = 0;
     if (app.wav)
-        wav_seek(app.wav, 0);
+        af_seek(app.wav, 0);
     app.lag = 0;
     memset(app.mono, 0, sizeof app.mono);
 }
@@ -140,7 +140,7 @@ static void unload(void)
 {
     stop();
     if (app.wav)
-        wav_close(app.wav);
+        af_close(app.wav);
     app.wav = NULL;
     memset(&app.info, 0, sizeof app.info);
 }
@@ -151,7 +151,7 @@ static bool next_track(bool auto_advance);
 static void push_mono(size_t from, size_t to)
 {
     int ch = app.info.channels;
-    uint32_t base = wav_tell(app.wav) - (uint32_t)app.have;
+    uint32_t base = af_tell(app.wav) - (uint32_t)app.have;
     for (size_t i = from; i < to; i++) {
         int l = app.buf[i * ch], r = ch > 1 ? app.buf[i * ch + 1] : l;
         app.mono[(base + i) % MONO_RING] = (int16_t)((l + r) / 2);
@@ -172,7 +172,7 @@ static void feed_cb(int fd, short revents, void *user)
     size_t fb = frame_bytes();
     for (;;) {
         if (app.off >= app.have * fb) {
-            long n = wav_read(app.wav, app.buf, CHUNK_FRAMES);
+            long n = af_read(app.wav, app.buf, CHUNK_FRAMES);
             if (n < 0) {
                 app.msg = "READ ERROR";
                 stop();
@@ -246,7 +246,7 @@ static void seek_to(uint32_t frame)
         return;
     if (frame > app.info.frames)
         frame = app.info.frames;
-    wav_seek(app.wav, frame);
+    af_seek(app.wav, frame);
     app.have = app.off = 0;
     memset(app.mono, 0, sizeof app.mono);
     if (app.state != ST_PLAYING)
@@ -267,7 +267,7 @@ static void set_title(const char *path)
     const char *base = strrchr(path, '/');
     base = base ? base + 1 : path;
     size_t n = strlen(base);
-    if (n > 4 && strcasecmp(base + n - 4, ".wav") == 0)
+    if (n > 4 && (strcasecmp(base + n - 4, ".wav") == 0 || strcasecmp(base + n - 4, ".mp3") == 0))
         n -= 4;
     if (n >= sizeof app.title)
         n = sizeof app.title - 1;
@@ -287,7 +287,7 @@ static void free_names(void)
     app.cur = -1;
 }
 
-// The .wav files of path's folder, sorted, and where path is among them.
+// The .wav and .mp3 files of path's folder, sorted, and where path is among them.
 static void read_folder(const char *path)
 {
     free_names();
@@ -326,9 +326,9 @@ static bool load(const char *path)
     app.msg = NULL;
     snprintf(app.path, sizeof app.path, "%s", path);
     set_title(path);
-    app.wav = wav_open(path, &app.info);
+    app.wav = af_open(path, &app.info);
     if (!app.wav) {
-        app.msg = errno == EINVAL ? "NOT A WAV" : errno == ENOTSUP ? "UNSUPPORTED" : "CAN'T READ";
+        app.msg = errno == EINVAL ? "NOT AUDIO" : errno == ENOTSUP ? "UNSUPPORTED" : "CAN'T READ";
         memset(&app.info, 0, sizeof app.info);
     }
     read_folder(path);
@@ -384,7 +384,7 @@ static void open_dialog(void)
 {
     char path[256];
     snprintf(path, sizeof path, "%s", app.path[0] ? app.path : "/sd");
-    if (ui_file_dialog_run(app.win, UI_FILE_OPEN, "Open", "WAV audio|*.wav;*.WAV|All files|*", path,
+    if (ui_file_dialog_run(app.win, UI_FILE_OPEN, "Open", "Audio files|*.wav;*.WAV;*.mp3;*.MP3|All files|*", path,
                            sizeof path) != UI_ID_OK)
         return;
     if (load(path))
@@ -478,9 +478,14 @@ static void draw_text_area(ui_widget *w)
         ui_draw_text(w, FMT_X, FMT_Y, app.msg, C_RED, -1);
     } else if (app.wav) {
         char bits[8], line[48];
-        snprintf(bits, sizeof bits, "%dbit", app.info.src_bits);
-        snprintf(line, sizeof line, "%uHz %s %s", (unsigned)app.info.rate,
-                 app.info.src_float ? "float" : bits, app.info.src_channels == 1 ? "mono" : "stereo");
+        const char *chan = app.info.src_channels == 1 ? "mono" : "stereo";
+        if (app.info.type == AF_MP3)
+            snprintf(line, sizeof line, "%uHz %dkbps %s", (unsigned)app.info.rate / 1000, app.info.kbps, chan);
+        else {
+            snprintf(bits, sizeof bits, "%dbit", app.info.src_bits);
+            snprintf(line, sizeof line, "%uHz %s %s", (unsigned)app.info.rate,
+                     app.info.src_float ? "float" : bits, chan);
+        }
         ui_draw_text(w, FMT_X, FMT_Y, line, C_MID, -1);
     }
 }
@@ -786,7 +791,7 @@ static void focus_cb(ui_widget *w, int event, void *arg, void *user)
 int main(int argc, char **argv)
 {
     if (argc > 2) {
-        fprintf(stderr, "usage: player [file.wav]\n");
+        fprintf(stderr, "usage: player [file]\n");
         return 2;
     }
     if (ui_init() != 0) {

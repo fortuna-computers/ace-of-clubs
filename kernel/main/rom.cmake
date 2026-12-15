@@ -30,6 +30,8 @@ set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
 set(program_stack_size_vi 32768)
 set(program_stack_size_fetch 16384)   # URL buffers, the resolver, printf and getaddrinfo overflow 8 KB
 set(program_stack_size_tlstest 16384) # a TLS handshake runs on the caller's stack
+set(program_stack_size_play 32768)   # minimp3 decoder scratch (11.11c)
+set(program_stack_size_player 32768) # the decode runs in a ui_watch_fd callback on the main thread
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 # Extra compiler flags per program. neatvi (programs/sh/vi/, upstream with a few
 # marked patches) warns under -Wextra, as sbase does: warnings off.
@@ -64,7 +66,7 @@ set(program_cflags_telnetd -I "${REMOTE_LIB}")
 set(program_sources_telnetd "${REMOTE_LIB}/remote.c" "${REMOTE_LIB}/remote_conf.c")
 set(program_cflags_httpd -I "${REMOTE_LIB}")
 set(program_sources_httpd "${REMOTE_LIB}/remote.c" "${REMOTE_LIB}/remote_conf.c")
-set(program_sources_play ${ACE_WAV})
+set(program_sources_play ${ACE_AUDIOFILE})
 set(program_sources_wm ${ACE_WM_CLIENT})
 set(program_sources_wmtest ${ACE_WM_CLIENT})
 set(program_sources_wmdemo ${ACE_WM_CLIENT})
@@ -85,7 +87,7 @@ set(program_sources_calc ${ACE_UI})
 set(PLAY_DIR "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/play")
 set(program_cflags_player -I "${PLAY_DIR}")
 set(program_stack_size_player 16384)  # the file dialog runs on the caller's stack
-set(program_sources_player ${ACE_UI} ${ACE_WAV} "${PLAY_DIR}/play_core.c")
+set(program_sources_player ${ACE_UI} ${ACE_AUDIOFILE} "${PLAY_DIR}/play_core.c")
 set(program_sources_synth ${ACE_UI})
 set(program_sources_notepad ${ACE_UI})
 set(program_sources_hexedit ${ACE_UI})

@@ -510,7 +510,7 @@ test_vterm_LIBS  = $(B)/libvterm.a
 
 TESTS += test_play
 test_play_SRC   = ../programs/sh/play/test/test_play.c ../programs/sh/play/play_core.c
-test_play_FLAGS = -I ../programs/sh/play -I ../sdk/wav
+test_play_FLAGS = -I ../programs/sh/play -I ../sdk/audiofile
 
 TESTS += test_player
 test_player_SRC   = ../programs/wm/player/test/test_player.c ../programs/wm/player/player_core.c
@@ -528,6 +528,10 @@ test_wav_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/wav
 TESTS += test_mp3
 test_mp3_SRC   = ../sdk/mp3/test/test_mp3.c ../sdk/mp3/mp3.c
 test_mp3_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mp3 -DFIX_DIR=\"../sdk/mp3/test\"
+
+TESTS += test_audiofile
+test_audiofile_SRC   = ../sdk/audiofile/test/test_audiofile.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c
+test_audiofile_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -DFIX_DIR=\"../sdk/mp3/test\"
 
 TESTS += test_zlib
 test_zlib_SRC   = ../sdk/zlib/test/test_zlib.c

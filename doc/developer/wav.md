@@ -6,6 +6,8 @@ device (`ace_pcm_open`, see [ace/audio.h](ace/ace-audio.md)), pausing and showin
 position are the caller's. Its users are to be the `play` command
 and the GUI player; games can use `wav_open_mem` for sound effects.
 
+To read either WAV or MP3 with one interface, use [`<audiofile.h>`](audiofile.md), the usual entry.
+
 ## Using it
 
 Add `ACE_WAV` (the library's one source) to the program's sources: `SOURCES` in

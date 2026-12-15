@@ -7,6 +7,7 @@ How to write programs for Ace of Clubs. Games have their own part:
 - [zlib](zlib.md)
 - [WAV reader](wav.md)
 - [MP3 reader](mp3.md)
+- [Audio file reader (WAV or MP3)](audiofile.md)
 - [service.h: the service manager](service.md)
 - [POSIX and standard C headers](posix/README.md)
 - [Ace of Clubs headers](ace/README.md)

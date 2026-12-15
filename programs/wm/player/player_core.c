@@ -31,10 +31,10 @@ void pl_title_window(const char *title, int box_chars, unsigned step, char *out,
     out[box] = 0;
 }
 
-static bool is_wav(const char *name)
+static bool is_audio(const char *name)
 {
     const char *dot = strrchr(name, '.');
-    return dot && dot != name && strcasecmp(dot + 1, "wav") == 0;
+    return dot && dot != name && (strcasecmp(dot + 1, "wav") == 0 || strcasecmp(dot + 1, "mp3") == 0);
 }
 
 int pl_playlist(const char **names, int n, const char *cur, const char **out, int max,
@@ -42,7 +42,7 @@ int pl_playlist(const char **names, int n, const char *cur, const char **out, in
 {
     int count = 0;
     for (int i = 0; i < n && max > 0; i++) {
-        if (!is_wav(names[i]))
+        if (!is_audio(names[i]))
             continue;
         // Insertion into the sorted prefix; once full, an entry that sorts
         // after the last one is dropped and otherwise pushes the last out.

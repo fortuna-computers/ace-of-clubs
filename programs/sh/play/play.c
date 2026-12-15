@@ -1,6 +1,6 @@
-// play: play WAV files (task 11.10b; sdk/wav and ace_pcm_open).
+// play: play WAV and MP3 files (task 11.10b; sdk/audiofile and ace_pcm_open).
 //
-//   play [-q] file.wav...
+//   play [-q] file...
 //
 // Keys on a terminal: space pause, left/right seek 5 s, n next file, q quit.
 #include <errno.h>
@@ -56,14 +56,14 @@ static void raw_tty(void)
 static const char *open_error(int err)
 {
     switch (err) {
-    case EINVAL: return "not a WAV file";
+    case EINVAL: return "not an audio file";
     case ENOTSUP: return "unsupported format";
     default: return strerror(err);
     }
 }
 
 // The line "1:02 / 3:25 [paused]", redrawn in place.
-static void draw(uint32_t pos, const wav_info_t *info, bool paused)
+static void draw(uint32_t pos, const af_info_t *info, bool paused)
 {
     char a[16], b[16];
     play_fmt_time(a, sizeof a, pos, info->rate);
@@ -76,8 +76,8 @@ enum { FILE_DONE, FILE_NEXT, FILE_QUIT, FILE_ERROR, FILE_NOAUDIO };
 
 static int play_file(const char *path)
 {
-    wav_info_t info;
-    wav_t *w = wav_open(path, &info);
+    af_info_t info;
+    af_t *w = af_open(path, &info);
     if (!w) {
         fprintf(stderr, "play: %s: %s\n", path, open_error(errno));
         return FILE_ERROR;
@@ -93,7 +93,7 @@ static int play_file(const char *path)
         int err = errno;
         fprintf(stderr, "play: %s: %s\n", path,
                 err == EBUSY ? "audio busy" : err == ENODEV ? "no audio" : strerror(err));
-        wav_close(w);
+        af_close(w);
         return err == ENODEV ? FILE_NOAUDIO : FILE_ERROR;
     }
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
@@ -152,7 +152,7 @@ static int play_file(const char *path)
                     uint32_t cur = fed > ring ? fed - ring : 0;
                     int delta = k == PLAY_KEY_LEFT ? -SEEK_SECONDS : SEEK_SECONDS;
                     uint32_t to = play_seek_target(cur, delta, info.rate, info.frames);
-                    if (wav_seek(w, to) == 0) {
+                    if (af_seek(w, to) == 0) {
                         // The ring still plays its old ~0.19 s (accepted).
                         have = off = 0;
                         fed = to + ring;
@@ -165,7 +165,7 @@ static int play_file(const char *path)
 
         if (!paused && (p[0].revents & POLLOUT)) {
             if (off == have && !eof) {
-                long got = wav_read(w, buf, CHUNK_FRAMES);
+                long got = af_read(w, buf, CHUNK_FRAMES);
                 if (got < 0) {
                     fprintf(stderr, "play: %s: %s\n", path, strerror(errno));
                     result = FILE_ERROR;
@@ -191,7 +191,7 @@ static int play_file(const char *path)
     }
 
     close(fd);      // the tail drains on its own
-    wav_close(w);
+    af_close(w);
     if (show)
         printf("\n");
     return result;

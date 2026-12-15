@@ -74,11 +74,14 @@ usage: volume [N|+N|-N|speaker [on|off]]
 $ play -q /sys/tests/tone.wav
 $ echo $?
 0
+$ play -q /sys/tests/tone.mp3
+$ echo $?
+0
 $ play -q /nope.wav
 play: /nope.wav: No such file or directory
 ? 1
 $ play -q /sys/tests/hello.txt
-play: /sys/tests/hello.txt: not a WAV file
+play: /sys/tests/hello.txt: not an audio file
 ? 1
 $ play
 usage: play [-q] file...

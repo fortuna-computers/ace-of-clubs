@@ -10,6 +10,8 @@ The decoder is [minimp3](https://github.com/lieff/minimp3) (lieff, CC0, public
 domain; `sdk/mp3/minimp3.h`, unchanged), built for Layer III only, 16-bit output,
 no SIMD.
 
+To read either format with one interface, use [`<audiofile.h>`](audiofile.md), the usual entry.
+
 ## Using it
 
 Add `ACE_MP3` (the library's one source) to the program's sources: `SOURCES` in

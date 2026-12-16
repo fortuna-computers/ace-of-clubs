@@ -119,6 +119,7 @@ void calview_draw(uint16_t id)
     bar_draw_frame(&c, lay.w, lay.h);
     if (!set) {
         text_centered(&c, 0, lay.w, lay.title_y, t->menu_disabled, "The clock is not set");
+        bar_present(&c, id);
         wm_cmd_flush(&c);
         return;
     }
@@ -159,6 +160,7 @@ void calview_draw(uint16_t id)
     text_at(&c, lay.pad, lay.date_y, t->menu_text, date);
     draw_time(&c, &tm);
     button(&c, &lay.today, "Today", !this_month);
+    bar_present(&c, id);
     wm_cmd_flush(&c);
 }
 
@@ -214,12 +216,22 @@ void calview_tick(uint16_t id)
     struct tm tm;
     bool set;
     now_tm(&tm, &set);
+    // A buffered popup shows only whole frames: the time line alone would
+    // swap in a stale back buffer.
     if (set != clock_set || (set && key_of(&tm) != today_key)) {
         calview_draw(id);   // the clock was set or lost, or midnight passed
         return;
     }
     if (!set)
         return;
+    static int drawn_sec = -1;
+    if (bar_buffered(id)) {
+        if (tm.tm_sec != drawn_sec) {
+            drawn_sec = tm.tm_sec;
+            calview_draw(id);
+        }
+        return;
+    }
     static wm_cmd c;
     WM_CMD(c, fc_set_target, id, FC_PART_CLIENT);
     draw_time(&c, &tm);

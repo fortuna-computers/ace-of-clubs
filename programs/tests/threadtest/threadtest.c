@@ -670,6 +670,34 @@ static int run_mode(int argc, char **argv)
     return 2;
 }
 
+// A blocking read() holds its own reference to the file: a close() of the fd
+// from another thread must not free it under the reader. The write end stays
+// open, so the read blocks until the closer has run; then the write end
+// closes and the read sees end of file.
+static int race_fds[2];
+static volatile int race_read_result = -99;
+
+static void *read_blocked(void *arg)
+{
+    (void)arg;
+    char c;
+    race_read_result = (int)read(race_fds[0], &c, 1);
+    return NULL;
+}
+
+static void test_close_during_read(void)
+{
+    pthread_t t;
+    CHECK(pipe(race_fds) == 0);
+    CHECK(pthread_create(&t, NULL, read_blocked, NULL) == 0);
+    sleep_ms(100);   // let the reader block
+    CHECK(close(race_fds[0]) == 0);
+    sleep_ms(50);
+    CHECK(close(race_fds[1]) == 0);   // last writer: the reader gets EOF
+    CHECK(pthread_join(t, NULL) == 0);
+    CHECK(race_read_result == 0);
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1)
@@ -677,6 +705,7 @@ int main(int argc, char **argv)
     test_create_join();
     test_detach();
     test_limit();
+    test_close_during_read();
     test_mutex_counter();
     test_mutex_kinds();
     test_cond();

@@ -56,6 +56,7 @@ typedef struct {
     char cwd[PATH_SIZE];   // current directory, absolute
     char **env;            // its environment (proc_env.h), copied from its parent's
     char ***environ_var;   // its program's `environ` variable, kept pointing at env; NULL for a built-in
+    struct proc_use *in_use;   // references its threads' calls hold (proc_own.h)
     file_t *fds[PROC_FILES_MAX];   // its fd table (proc_fd.h), NULL when free
     proc_stream_t *streams[PROC_FILES_MAX];   // its stdio streams, NULL when free
     void *netdb;   // gethostbyname's and inet_ntoa's buffer (proc_netdb.c), its own memory

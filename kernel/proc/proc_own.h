@@ -63,6 +63,13 @@ bool proc_stdio_open(proc_rec_t *rec, file_t *files[3]);
 // stdout and stderr. Called by the process's own task as it starts.
 void proc_stdio_use(proc_rec_t *rec);
 
+// References held by calls of killed threads (see proc_use_detach).
+#define PROC_USE_MAX 16
+typedef struct {
+    file_t *files[PROC_USE_MAX];
+    size_t count;
+} proc_use_drop_t;
+
 // What the kernel took back from an ended process.
 typedef struct {
     int pid;          // the ended process (0: none), for its synthesizer notes
@@ -72,6 +79,7 @@ typedef struct {
     size_t stream_count;
     file_t *files[PROC_FILES_MAX];   // its fds' files, to let go of after the streams
     size_t file_count;
+    proc_use_drop_t uses;            // references its killed threads' calls held
 } proc_leftovers_t;
 
 // Free rec's memory and take its streams and fds out of the record; they
@@ -247,11 +255,37 @@ int proc_stat_full(const char *full, struct stat *st);
 // fails on a file without the execute bit (-EACCES). 0 or -errno.
 int proc_access_full(const char *full, int mode);
 
-// proc_files.c, for proc_stream.c: the file at fd in the calling process's
-// table, or NULL with *err set (-EBADF; -ESRCH for a kernel task, logged
-// with call). No extra holder is taken: only the process's own task uses or
-// closes its fds, so the file stays open while it uses it.
-file_t *proc_file_at(int fd, const char *call, int *err);
+// A file a syscall is using (16.9). Closing an fd while another thread is
+// blocked in a call on it must not free the file under that call: the call
+// holds its own reference, kept in a node on its stack and linked into the
+// process's in_use list, so that whoever deletes the task from outside
+// (stop_other_threads, force_stop) can let go of it. Declare the node with
+// PROC_USE (it releases itself when the scope ends) and pass it to
+// proc_file_at.
+typedef struct proc_use {
+    file_t *file;          // the reference held, NULL when none
+    void *task;            // the FreeRTOS task whose call holds it
+    proc_rec_t *rec;
+    struct proc_use *next;
+} proc_use_t;
+void proc_use_release(proc_use_t *use);
+#define PROC_USE proc_use_t __attribute__((cleanup(proc_use_release)))
+
+// proc_files.c: the file at fd in the calling process's table, with a
+// reference held in *use until it is released; NULL with *err set (-EBADF;
+// -ESRCH for a kernel task, logged with call).
+file_t *proc_file_at(int fd, const char *call, int *err, proc_use_t *use);
+
+// The same without a reference, for what outlives the fd anyway (a TTY) or is
+// tied to it (a stdio stream on the fd).
+file_t *proc_file_peek(int fd, const char *call, int *err);
+
+// References of tasks that are about to be deleted from outside: taken out of
+// rec's in_use list (task NULL: every task's) into drop, to be closed with
+// proc_use_drop_close after the lock is given back. Called with the lock held,
+// the tasks suspended, before they are deleted (the nodes live on their stacks).
+void proc_use_detach(proc_rec_t *rec, void *task, proc_use_drop_t *drop);
+void proc_use_drop_close(const proc_use_drop_t *drop);
 
 // proc_stream.c, for dup2: rec's streams on fd whose file is old (the one
 // fd held) go on to now, as streams on Unix write through their fd. Their

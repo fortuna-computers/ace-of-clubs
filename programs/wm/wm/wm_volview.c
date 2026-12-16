@@ -60,6 +60,7 @@ void volview_draw(uint16_t id)
     bar_draw_frame(&c, lay.w, lay.h);
     if (no_audio) {
         text_at(&c, lay.pad, lay.line_y, t->menu_disabled, "No audio");
+        bar_present(&c, id);
         wm_cmd_flush(&c);
         return;
     }
@@ -81,6 +82,7 @@ void volview_draw(uint16_t id)
         text_at(&c, lay.pad, lay.speaker_y + 1, t->menu_text, CHECK_MARK);
     text_at(&c, lay.pad + 2 * mx.font_w, lay.speaker_y + 1, t->menu_text, "Speaker");
     text_at(&c, lay.pad, lay.note_y, t->menu_disabled, "Headphones always on");
+    bar_present(&c, id);
     wm_cmd_flush(&c);
 }
 

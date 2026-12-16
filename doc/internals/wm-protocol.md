@@ -130,3 +130,14 @@ roles are only ever added at the end.
   [fortuna_client.h](../developer/ace/ace-gpu.md).
 - **A change to the protocol bumps `WM_PROTO_VERSION`.** `HELLO` fails with
   `EPROTO` between versions; both sides are built from the same SDK.
+
+## The WM's own popups
+
+The menu bar, the drop-downs, the right-click menus, the calendar and the volume
+view are windows the WM makes itself. The card draws to the screen as commands
+arrive, so a redraw that starts by clearing the window can show it blank for a
+frame. Each of these windows therefore asks the card for a back buffer (`0x9B`)
+when the card's info answer says it fits (programs' windows come first), draws
+whole into it and swaps (`0x9C`). The WM logs one line per window ("menu 12: back
+buffer on (180x240)"). A window left without one draws on the screen and repaints
+only the rows whose highlight changed.

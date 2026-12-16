@@ -24,9 +24,9 @@ static int fail(int err)
 }
 
 // The queue file at fd. -EBADF when fd is not open or not a queue.
-static file_t *queue_at(mqd_t fd, const char *call, int *err)
+static file_t *queue_at(mqd_t fd, const char *call, int *err, proc_use_t *use)
 {
-    file_t *f = proc_file_at(fd, call, err);
+    file_t *f = proc_file_at(fd, call, err, use);
     if (f != NULL && file_mq(f) == NULL) {
         *err = -EBADF;
         return NULL;
@@ -91,7 +91,8 @@ static int check_prio(unsigned prio)
 static int send(mqd_t fd, const char *msg, size_t len, unsigned prio, unsigned ticks)
 {
     int err;
-    file_t *f = queue_at(fd, "mq_send", &err);
+    PROC_USE use = { 0 };
+    file_t *f = queue_at(fd, "mq_send", &err, &use);
     if (f == NULL)
         return fail(err);
     err = check_prio(prio);
@@ -103,7 +104,8 @@ static int send(mqd_t fd, const char *msg, size_t len, unsigned prio, unsigned t
 static ssize_t receive(mqd_t fd, char *buf, size_t len, unsigned *prio, unsigned ticks)
 {
     int err;
-    file_t *f = queue_at(fd, "mq_receive", &err);
+    PROC_USE use = { 0 };
+    file_t *f = queue_at(fd, "mq_receive", &err, &use);
     if (f == NULL)
         return fail(err);
     ssize_t n = file_mq_receive(f, buf, len, ticks);
@@ -155,7 +157,8 @@ int proc_mq_getattr(mqd_t fd, struct mq_attr *attr)
     if (attr == NULL)
         return fail(-EFAULT);
     int err;
-    file_t *f = queue_at(fd, "mq_getattr", &err);
+    PROC_USE use = { 0 };
+    file_t *f = queue_at(fd, "mq_getattr", &err, &use);
     if (f == NULL)
         return fail(err);
     attr_of(f, attr);
@@ -170,7 +173,8 @@ int proc_mq_setattr(mqd_t fd, const struct mq_attr *attr, struct mq_attr *old)
     if (attr->mq_flags & ~(long)O_NONBLOCK)
         return fail(-EINVAL);
     int err;
-    file_t *f = queue_at(fd, "mq_setattr", &err);
+    PROC_USE use = { 0 };
+    file_t *f = queue_at(fd, "mq_setattr", &err, &use);
     if (f == NULL)
         return fail(err);
     if (old != NULL)

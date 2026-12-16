@@ -559,7 +559,7 @@ static void ask_double(win_t *w, wm_cmd *c)
     WM_CMD(*c, fc_info);
 }
 
-void wins_card_info(const FcInfo *info)
+uint32_t wins_card_info(const FcInfo *info)
 {
     uint32_t avail = info->available_memory;
     for (int i = 0; i < WM_WINDOWS_MAX; i++) {
@@ -587,6 +587,7 @@ void wins_card_info(const FcInfo *info)
         w->double_on = true;
         wm_log("window %u: back buffer on (%ux%u)", w->id, cw, ch);
     }
+    return avail;
 }
 
 void win_frame_shown(const FcEvent *ev)

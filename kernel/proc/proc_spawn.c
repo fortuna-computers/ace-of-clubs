@@ -265,7 +265,7 @@ pid_t proc_getpid(void)
 tty_t *proc_tty_at(int fd, const char *call)
 {
     int err;
-    file_t *f = proc_file_at(fd, call, &err);
+    file_t *f = proc_file_peek(fd, call, &err);   // a TTY outlives any fd
     if (f == NULL) {
         errno = -err;
         return NULL;

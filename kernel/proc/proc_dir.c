@@ -86,7 +86,8 @@ DIR *proc_opendir(const char *path)
 DIR *proc_fdopendir(int fd)
 {
     int err;
-    file_t *f = proc_file_at(fd, "fdopendir", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "fdopendir", &err, &use);
     const char *dir = f != NULL ? file_dir_path(f) : NULL;
     if (dir == NULL) {
         errno = f == NULL ? -err : ENOTDIR;

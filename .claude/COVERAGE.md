@@ -486,6 +486,8 @@ On purpose, or not possible from the UART:
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
+- Hover over the Start menu, an app menu, a right-click menu, the volume view and the calendar, and drag the volume: no flicker (16.28b). Not host-tested: `wm_menubar.c` has no host test; `wm.t` only starts the WM.
+
 - Git (14.24d): `git push` to GitHub with a token in `$HOME/.git-credentials`; the user/password prompt (not echoed); a wrong token ("authentication failed for <url>").
 - Git in the IDE (14.24e; `ide.t` can't drive the menus): Commit + Push on a project cloned from a local bare repo, once from GitHub with `.git-credentials` and once typing the token in the pane; nothing to commit; an empty message; Pull fast-forward reloading an open tab; Pull with a conflict opening the file; a Git item while Play runs; a folder without `.git` (items grey, buttons hidden); the ⇡/⇣ glyphs and button widths.
 - HTTP file server page (8.6b4): `httpd` on the board, open it in Firefox and Chrome: browse, upload (button and drag & drop of files; a dropped folder is named in the status line and skipped), new folder, rename, delete, `/` and `/sys` read-only; a big download keeps its checksum. Done (8.6b3): `kernel/tools/ace-upload.sh` with one file, three files, a name with space and accent, a wrong password (exit 1), a 2 MB file with matching md5 in ~6 s.

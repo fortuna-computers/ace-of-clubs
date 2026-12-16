@@ -175,7 +175,11 @@ static void __attribute__((noreturn)) vanish(proc_rec_t *rec, thread_t *th)
     th->task = NULL;
     // It may stop inside a stdio call: the ender could not close that stream.
     proc_release_stream_locks(rec);
+    // ... or inside a syscall holding files: its nodes die with its stack (16.9).
+    proc_use_drop_t uses = { 0 };
+    proc_use_detach(rec, xTaskGetCurrentTaskHandle(), &uses);
     give();
+    proc_use_drop_close(&uses);
     vTaskDeleteWithCaps(NULL);
     abort();   // not reached
 }
@@ -270,6 +274,7 @@ static void stop_other_threads(proc_rec_t *rec)
         vTaskDelay(KILL_POLL);
     }
     take();
+    proc_use_drop_t uses = { 0 };
     TaskHandle_t self = xTaskGetCurrentTaskHandle();
     for (int k = 0; k < PROC_THREADS_MAX; k++) {
         TaskHandle_t task = rec->tasks[k];
@@ -279,11 +284,13 @@ static void stop_other_threads(proc_rec_t *rec)
                  "(a lock it held stays taken)", rec->info.pid, rec->info.name,
                  os_of(rec)->threads[k]->id);
         vTaskSuspend(task);
+        proc_use_detach(rec, task, &uses);   // before the delete: its nodes are on its stack
         vTaskDeleteWithCaps(task);
         rec->tasks[k] = NULL;
         os_of(rec)->threads[k]->task = NULL;
     }
     give();
+    proc_use_drop_close(&uses);
 }
 
 // The calling process ends: stop its other threads, free what it left,
@@ -304,7 +311,12 @@ static void __attribute__((noreturn)) end_self(proc_state_t state, int code)
     rec->exiting = true;
     rec->exit_task = th->task;
     log_stack(rec, th);
+    // Ending from inside a syscall (a kill seen by proc_io_check): let go of
+    // what that call held.
+    proc_use_drop_t uses = { 0 };
+    proc_use_detach(rec, xTaskGetCurrentTaskHandle(), &uses);
     give();
+    proc_use_drop_close(&uses);
 
     // Until they are gone, rec stays: only this task ends it, and a kill
     // leaves an exiting process alone (stop_all).
@@ -711,6 +723,7 @@ static void force_stop(proc_rec_t *rec, proc_leftovers_t *left)
         if (rec->tasks[k] != NULL)
             vTaskSuspend(rec->tasks[k]);
     proc_take_leftovers(rec, left, true);
+    proc_use_detach(rec, NULL, &left->uses);   // before the deletes: the nodes are on the stacks
     for (int k = 0; k < PROC_THREADS_MAX; k++)
         if (rec->tasks[k] != NULL)
             vTaskDeleteWithCaps(rec->tasks[k]);

@@ -88,6 +88,62 @@ static void rebuild(void)
 
 // ---- Windows ---------------------------------------------------------------
 
+// What the WM knows of each popup it made (16.28b): the back buffer (card
+// 0x9B), asked for when the card's info answer says it fits, and the lit rows
+// last drawn, so an unbuffered list repaints only the rows that changed.
+#define BUFS_MAX 8
+typedef struct {
+    uint16_t id;      // 0: free
+    uint16_t w, h;    // its size
+    bool pending;     // the info answer has not come yet
+    bool on;          // it has a back buffer: every draw is whole and ends with a swap
+    bool valid;       // item and mark are on the screen
+    int item, mark;   // the lit rows drawn last
+} popup_buf;
+static popup_buf bufs[BUFS_MAX];
+
+static popup_buf *buf_of(uint16_t id)
+{
+    for (int i = 0; i < BUFS_MAX && id != 0; i++)
+        if (bufs[i].id == id)
+            return &bufs[i];
+    return NULL;
+}
+
+bool bar_buffered(uint16_t id)
+{
+    popup_buf *b = buf_of(id);
+    return b != NULL && b->on;
+}
+
+void bar_present(wm_cmd *c, uint16_t id)
+{
+    if (bar_buffered(id))
+        WM_CMD(*c, fc_swap_window, id);
+}
+
+uint32_t bar_card_info(uint32_t avail, uint32_t largest)
+{
+    for (int i = 0; i < BUFS_MAX; i++) {
+        popup_buf *b = &bufs[i];
+        if (b->id == 0 || !b->pending)
+            continue;
+        b->pending = false;
+        if (!wm_double_fits(avail, largest, b->w, b->h)) {
+            wm_log("menu %u: no room for a back buffer (%ux%u, card has %u): drawing on screen",
+                   b->id, b->w, b->h, (unsigned)avail);
+            continue;
+        }
+        avail -= 2u * (uint32_t)(((b->w + 1u) / 2u) * b->h);
+        wm_cmd c = { 0 };
+        WM_CMD(c, fc_double_buffer, b->id, true);
+        wm_cmd_flush(&c);
+        b->on = true;
+        wm_log("menu %u: back buffer on (%ux%u)", b->id, b->w, b->h);
+    }
+    return avail;
+}
+
 uint16_t bar_create_popup(wm_rect r, uint8_t background)
 {
     uint16_t id = win_new_id();
@@ -99,6 +155,16 @@ uint16_t bar_create_popup(wm_rect r, uint8_t background)
                     .flags = FC_WINDOW_POPUP | FC_WINDOW_MOTION };
     wm_cmd c = { 0 };
     WM_CMD(c, fc_create_window, &fw);
+    popup_buf *b = NULL;
+    for (int i = 0; i < BUFS_MAX && b == NULL; i++)
+        if (bufs[i].id == 0)
+            b = &bufs[i];
+    if (b != NULL) {
+        *b = (popup_buf){ .id = id, .w = r.w, .h = r.h, .pending = true };
+        WM_CMD(c, fc_info);   // the answer decides the back buffer (bar_card_info)
+    } else {
+        wm_log("menu %u: no table slot for a back buffer", id);
+    }
     wm_cmd_flush(&c);
     return id;
 }
@@ -107,6 +173,9 @@ void bar_destroy_popup(uint16_t *id)
 {
     if (*id == 0)
         return;
+    popup_buf *b = buf_of(*id);
+    if (b != NULL)
+        *b = (popup_buf){ 0 };
     wm_cmd c = { 0 };
     WM_CMD(c, fc_destroy_window, *id);
     wm_cmd_flush(&c);
@@ -159,6 +228,7 @@ static void draw_bar(void)
         if (c.n > sizeof c.b - 128)
             wm_cmd_flush(&c);
     }
+    bar_present(&c, bar_id);
     wm_cmd_flush(&c);
 }
 
@@ -180,42 +250,64 @@ void bar_draw_frame(wm_cmd *c, int w, int h)
     }
 }
 
+// One row of a list: the lit rectangle, then the texts. erase: the row was
+// drawn before, so paint its background first (an unlit row's too).
+static void draw_row(wm_cmd *c, const wm_menu *m, const wm_menu_list *l, int i, bool lit,
+                     bool erase)
+{
+    const wm_theme *t = &wm_theme_now;
+    const wm_menu_entry *e = &m->items[l->item[i]];
+    int y = l->y[i], w = l->w;
+    if (e->flags & WM_MENU_SEPARATOR) {
+        WM_CMD(*c, fc_line, 4, (int16_t)(y + l->h[i] / 2), (int16_t)(w - 5),
+               (int16_t)(y + l->h[i] / 2), t->menu_disabled);
+        return;
+    }
+    if (lit || erase)
+        WM_CMD(*c, fc_rect, 2, (int16_t)y, (uint16_t)(w - 4), (uint16_t)l->h[i],
+               lit ? t->highlight : t->menu, true);
+    uint8_t color = e->disabled ? t->menu_disabled : lit ? t->highlight_text : t->menu_text;
+    if (e->flags & WM_MENU_CHECKED)
+        text(c, 4, y + 1, color, CHECK_MARK);
+    text(c, l->label_x, y + 1, color, e->label);
+    if (e->key != 0) {
+        char keys[32];
+        wm_menu_shortcut_text(e->mods, e->key, keys, sizeof keys);
+        text(c, l->shortcut_x, y + 1, color, keys);
+    }
+    if (e->has_children)
+        text(c, l->arrow_x, y + 1, color, ARROW);
+}
+
+// Whole (frame and every row) in a buffered popup, on an Expose or the first
+// time; otherwise only the rows whose lit state changed: the card draws
+// straight to the screen, and a whole redraw starts with a blank frame.
 void bar_draw_list(uint16_t id, const wm_menu *m, const wm_menu_list *l, int item, int mark)
 {
     if (id == 0 || m == NULL)
         return;
     wm_menu_metrics mx = bar_metrics();
-    const wm_theme *t = &wm_theme_now;
-    int w = l->w;
+    popup_buf *b = buf_of(id);
+    bool part = b != NULL && !b->on && b->valid;
+    int old_item = part ? b->item : -1, old_mark = part ? b->mark : -1;
+    if (b != NULL) {
+        b->valid = true;
+        b->item = item;
+        b->mark = mark;
+    }
     static wm_cmd c;   // off the stack (8 KB, shared with the kernel's calls)
     WM_CMD(c, fc_set_target, id, FC_PART_CLIENT);
-    bar_draw_frame(&c, w, l->r.h - mx.shadow);
+    if (!part)
+        bar_draw_frame(&c, l->w, l->r.h - mx.shadow);
     for (int i = 0; i < l->n; i++) {
-        const wm_menu_entry *e = &m->items[l->item[i]];
-        int y = l->y[i];
-        if (e->flags & WM_MENU_SEPARATOR) {
-            WM_CMD(c, fc_line, 4, (int16_t)(y + l->h[i] / 2), (int16_t)(w - 5),
-                   (int16_t)(y + l->h[i] / 2), t->menu_disabled);
-            continue;
-        }
         bool lit = l->item[i] == item || l->item[i] == mark;
-        if (lit)
-            WM_CMD(c, fc_rect, 2, (int16_t)y, (uint16_t)(w - 4), (uint16_t)l->h[i], t->highlight,
-                   true);
-        uint8_t color = e->disabled ? t->menu_disabled : lit ? t->highlight_text : t->menu_text;
-        if (e->flags & WM_MENU_CHECKED)
-            text(&c, 4, y + 1, color, CHECK_MARK);
-        text(&c, l->label_x, y + 1, color, e->label);
-        if (e->key != 0) {
-            char keys[32];
-            wm_menu_shortcut_text(e->mods, e->key, keys, sizeof keys);
-            text(&c, l->shortcut_x, y + 1, color, keys);
-        }
-        if (e->has_children)
-            text(&c, l->arrow_x, y + 1, color, ARROW);
+        bool was = l->item[i] == old_item || l->item[i] == old_mark;
+        if (!part || lit != was)
+            draw_row(&c, m, l, i, lit, part);
         if (c.n > sizeof c.b - 160)
             wm_cmd_flush(&c);
     }
+    bar_present(&c, id);
     wm_cmd_flush(&c);
 }
 
@@ -249,6 +341,9 @@ static void draw_sub(void)
 
 void bar_exposed(uint16_t id)
 {
+    popup_buf *b = buf_of(id);
+    if (b != NULL)
+        b->valid = false;   // what is on the screen is unknown: draw it whole
     if (id == bar_id)
         draw_bar();
     else if (id == drop_id)
@@ -497,6 +592,7 @@ void bar_setup(void)
     st = WM_MENU_CLOSED;
     view = VIEW_NONE;
     bar_id = drop_id = sub_id = 0;   // the card has none (start, or kshell emptied it)
+    memset(bufs, 0, sizeof bufs);
     parts_setup();
     rebuild();
     wm_menu_metrics mx = bar_metrics();

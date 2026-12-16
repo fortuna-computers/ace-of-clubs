@@ -85,7 +85,8 @@ int proc_tcsetattr(int fd, int action, const struct termios *t)
 static int file_ioctl(int fd, unsigned long request, int *arg)
 {
     int err;
-    file_t *f = proc_file_at(fd, "ioctl", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "ioctl", &err, &use);
     if (f == NULL) {
         errno = -err;
         return -1;
@@ -109,7 +110,7 @@ static int file_ioctl(int fd, unsigned long request, int *arg)
 static tty_t *size_tty_at(int fd)
 {
     int err;
-    file_t *f = proc_file_at(fd, "ioctl", &err);
+    file_t *f = proc_file_peek(fd, "ioctl", &err);   // the TTY outlives any fd
     if (f == NULL) {
         errno = -err;
         return NULL;

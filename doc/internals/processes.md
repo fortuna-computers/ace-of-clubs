@@ -32,6 +32,12 @@ sharing the process's memory and descriptors. When a process ends, its threads a
 stopped; `exit` waits up to 2 seconds for threads that do not reach a check.
 Cancellation, signals to threads and scheduling attributes are not supported.
 
+Closing a descriptor while another thread is blocked in a call on it (a `read` on a
+pipe, an `accept` on a socket) is safe, as on Linux: `close` frees the descriptor at
+once, and the call that is already running keeps the file alive until it returns. It
+does not wake the blocked call. Each such call holds its own reference to the file,
+and the kernel lets go of those held by a thread it stops by force.
+
 ### Signals
 
 There are none: `kill` ends its target with exit code 128 + the signal number,

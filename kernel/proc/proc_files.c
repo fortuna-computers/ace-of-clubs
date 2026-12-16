@@ -15,6 +15,9 @@
 
 #include "audio.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
 #include "file.h"
 #include "fs.h"
 #include "path.h"
@@ -114,7 +117,7 @@ int proc_open_full(const char *full, int flags, mode_t mode, file_t **file)
     return fd;
 }
 
-file_t *proc_file_at(int fd, const char *call, int *err)
+file_t *proc_file_peek(int fd, const char *call, int *err)
 {
     proc_rec_t *rec = lock_process(call);
     if (rec == NULL) {
@@ -125,6 +128,65 @@ file_t *proc_file_at(int fd, const char *call, int *err)
     proc_unlock();
     *err = f != NULL ? 0 : -EBADF;
     return f;
+}
+
+file_t *proc_file_at(int fd, const char *call, int *err, proc_use_t *use)
+{
+    use->file = NULL;
+    proc_rec_t *rec = lock_process(call);
+    if (rec == NULL) {
+        *err = -ESRCH;
+        return NULL;
+    }
+    file_t *f = proc_fd_get(rec->fds, fd);
+    if (f != NULL) {
+        *use = (proc_use_t){ file_ref(f), xTaskGetCurrentTaskHandle(), rec, rec->in_use };
+        rec->in_use = use;
+    }
+    proc_unlock();
+    *err = f != NULL ? 0 : -EBADF;
+    return f;
+}
+
+void proc_use_release(proc_use_t *use)
+{
+    if (use->file == NULL)
+        return;
+    proc_lock_self();
+    for (proc_use_t **p = &use->rec->in_use; *p != NULL; p = &(*p)->next) {
+        if (*p == use) {
+            *p = use->next;
+            break;
+        }
+    }
+    proc_unlock();
+    file_close(use->file);
+    use->file = NULL;
+}
+
+void proc_use_detach(proc_rec_t *rec, void *task, proc_use_drop_t *drop)
+{
+    proc_use_t **p = &rec->in_use;
+    while (*p != NULL) {
+        proc_use_t *u = *p;
+        if (task != NULL && u->task != task) {
+            p = &u->next;
+            continue;
+        }
+        *p = u->next;
+        if (drop->count < PROC_USE_MAX)
+            drop->files[drop->count++] = u->file;
+        else
+            ESP_LOGW(TAG, "%d %s: too many references held by killed calls; one stays open",
+                     rec->info.pid, rec->info.name);
+        u->file = NULL;
+    }
+}
+
+void proc_use_drop_close(const proc_use_drop_t *drop)
+{
+    for (size_t i = 0; i < drop->count; i++)
+        file_close(drop->files[i]);
 }
 
 int proc_open(const char *path, int flags, ...)
@@ -157,7 +219,8 @@ int proc_close(int fd)
 ssize_t proc_read(int fd, void *buf, size_t len)
 {
     int err;
-    file_t *f = proc_file_at(fd, "read", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "read", &err, &use);
     if (f == NULL)
         return fail(err);
     ssize_t n = file_read(f, buf, len);
@@ -167,7 +230,8 @@ ssize_t proc_read(int fd, void *buf, size_t len)
 ssize_t proc_write(int fd, const void *buf, size_t len)
 {
     int err;
-    file_t *f = proc_file_at(fd, "write", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "write", &err, &use);
     if (f == NULL)
         return fail(err);
     ssize_t n = file_write(f, buf, len);
@@ -179,7 +243,8 @@ ssize_t proc_write(int fd, const void *buf, size_t len)
 off_t proc_lseek(int fd, off_t offset, int whence)
 {
     int err;
-    file_t *f = proc_file_at(fd, "lseek", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "lseek", &err, &use);
     if (f == NULL)
         return fail(err);
     off_t pos = file_lseek(f, offset, whence);
@@ -198,7 +263,8 @@ static void set_blocks(struct stat *st)
 int proc_fstat(int fd, struct stat *st)
 {
     int err;
-    file_t *f = proc_file_at(fd, "fstat", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "fstat", &err, &use);
     if (f == NULL)
         return fail(err);
     err = file_stat(f, st);
@@ -211,7 +277,8 @@ int proc_fstat(int fd, struct stat *st)
 int proc_ftruncate(int fd, off_t length)
 {
     int err;
-    file_t *f = proc_file_at(fd, "ftruncate", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "ftruncate", &err, &use);
     if (f == NULL)
         return fail(err);
     err = file_truncate(f, length);
@@ -221,7 +288,8 @@ int proc_ftruncate(int fd, off_t length)
 int proc_fsync(int fd)
 {
     int err;
-    file_t *f = proc_file_at(fd, "fsync", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "fsync", &err, &use);
     if (f == NULL)
         return fail(err);
     err = file_sync(f);
@@ -231,7 +299,8 @@ int proc_fsync(int fd)
 int proc_isatty(int fd)
 {
     int err;
-    file_t *f = proc_file_at(fd, "isatty", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "isatty", &err, &use);
     if (f == NULL) {
         errno = -err;
         return 0;
@@ -337,7 +406,8 @@ int proc_fcntl(int fd, int cmd, ...)
         return got >= 0 ? got : fail(got);
     }
     int err;
-    file_t *f = proc_file_at(fd, "fcntl", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "fcntl", &err, &use);
     if (f == NULL)
         return fail(err);
     switch (cmd) {
@@ -611,6 +681,7 @@ void proc_close_leftovers(const proc_leftovers_t *left)
         synth_release_owner(left->pid);   // its notes fade out on their own
     // Streams first: closing one writes what its buffer holds to its file.
     proc_close_streams(left);
+    proc_use_drop_close(&left->uses);
     for (size_t i = 0; i < left->file_count; i++) {
         int err = file_close(left->files[i]);
         if (err != 0)

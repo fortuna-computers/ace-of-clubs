@@ -59,7 +59,8 @@ static int look(struct pollfd *fds, nfds_t nfds, bool *socket)
         if (fds[i].fd < 0)
             continue;
         int err;
-        file_t *f = proc_file_at(fds[i].fd, "poll", &err);
+        PROC_USE use = { 0 };
+        file_t *f = proc_file_at(fds[i].fd, "poll", &err, &use);
         if (err == -ESRCH)
             return err;
         fds[i].revents = f == NULL ? POLLNVAL : file_poll(f, fds[i].events);

@@ -17,6 +17,7 @@ File descriptors, the current directory, processes and the terminal. `fcntl.h` h
 ## Different from POSIX
 
 - There is no `fork` and no `exec`: start programs with `posix_spawn` ([spawn.h](spawn.md)).
+- `close` on a descriptor another thread is blocked on (a `read`, an `accept`) is safe and does not wake that thread: the blocked call keeps the file open until it returns.
 - At most 16 file descriptors per process (`sysconf(_SC_OPEN_MAX)`). Descriptors 0, 1 and 2 are the process's terminal, or what the parent gave it.
 - `getcwd(NULL, size)` fails with `EINVAL` (it does not allocate).
 - `access` and `faccessat`: `R_OK` passes for whatever exists. `W_OK` fails with `EROFS` on `/` and `/sys` and with `EACCES` on a read-only file. `X_OK` fails with `EACCES` on a file without the execute bit ([sys/stat.h](sys-stat.md)); folders pass. There is one user, so `AT_EACCESS` changes nothing.

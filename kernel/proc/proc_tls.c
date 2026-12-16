@@ -81,7 +81,8 @@ int proc_ace_tls_start(int fd, const ace_tls_opts_t *opts, char *err, size_t err
     if (err != NULL && errlen > 0)
         err[0] = '\0';
     int r;
-    file_t *f = proc_file_at(fd, "ace_tls_start", &r);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "ace_tls_start", &r, &use);
     if (f == NULL)
         return fail(r);
     if (file_sock(f) < 0)
@@ -118,7 +119,8 @@ int proc_ace_tls_start(int fd, const ace_tls_opts_t *opts, char *err, size_t err
 int proc_ace_tls_info(int fd, ace_tls_info_t *info)
 {
     int r;
-    file_t *f = proc_file_at(fd, "ace_tls_info", &r);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(fd, "ace_tls_info", &r, &use);
     if (f == NULL)
         return fail(r);
     if (info == NULL || file_sock(f) < 0)

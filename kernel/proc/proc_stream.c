@@ -181,7 +181,7 @@ FILE *proc_fdopen(int fd, const char *mode)
         errno = EINVAL;
         return NULL;
     }
-    file_t *file = proc_file_at(fd, "fdopen", &err);
+    file_t *file = proc_file_peek(fd, "fdopen", &err);   // the stream is tied to the fd
     if (file == NULL) {
         errno = -err;
         return NULL;

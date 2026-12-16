@@ -643,7 +643,7 @@ static void handle_event(const FcEvent *ev)
         if (ev->info.mode != FC_MODE_GUI && gpu >= 0 && wm_screen_now.max_windows != 0)
             recover("the card left GUI mode (kshell?)");
         else
-            wins_card_info(&ev->info);
+            bar_card_info(wins_card_info(&ev->info), ev->info.largest_free_block);
         break;
     case FC_EV_ERROR:
         card_errors++;

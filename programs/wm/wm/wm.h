@@ -273,7 +273,8 @@ void win_configured(uint16_t id, wm_rect outer);
 
 // The card's info arrived: windows waiting for a back buffer (WM_WINDOW_DOUBLE)
 // get it when the figures allow, else their program an ENOMEM error (task 9.17f1).
-void wins_card_info(const FcInfo *info);
+// Returns the card memory left, for the WM popups (bar_card_info).
+uint32_t wins_card_info(const FcInfo *info);
 
 // A "frame shown" event: to the window's program when it asked (WM_WINDOW_FRAMES).
 void win_frame_shown(const FcEvent *ev);
@@ -362,6 +363,12 @@ void bar_tick(void);
 wm_menu_metrics bar_metrics(void);
 uint16_t bar_create_popup(wm_rect r, uint8_t background);
 void bar_destroy_popup(uint16_t *id);
+// Back buffers of the WM's popups (16.28b): the info answer's memory goes to
+// the popups still waiting (returns what is left); a buffered popup's draw
+// ends with bar_present (a swap) and is always whole.
+uint32_t bar_card_info(uint32_t avail, uint32_t largest);
+bool bar_buffered(uint16_t id);
+void bar_present(wm_cmd *c, uint16_t id);
 void bar_draw_list(uint16_t id, const wm_menu *m, const wm_menu_list *l, int item, int mark);
 // A popup's cleared background, border, bevel and shadow, w x h without the
 // shadow (in the target window already set in c).

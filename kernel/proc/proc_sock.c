@@ -27,9 +27,9 @@ static int fail(int err)
 }
 
 // The socket file at fd. NULL with *err -EBADF (not open) or -ENOTSOCK.
-static file_t *sock_at(int fd, const char *call, int *err)
+static file_t *sock_at(int fd, const char *call, int *err, proc_use_t *use)
 {
-    file_t *f = proc_file_at(fd, call, err);
+    file_t *f = proc_file_at(fd, call, err, use);
     if (f != NULL && file_sock(f) < 0) {
         *err = -ENOTSOCK;
         return NULL;
@@ -88,7 +88,8 @@ static int addr_len(const struct sockaddr *addr, socklen_t len, socklen_t *out)
 int proc_bind(int fd, const struct sockaddr *addr, socklen_t len)
 {
     int err;
-    file_t *f = sock_at(fd, "bind", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "bind", &err, &use);
     if (f != NULL)
         err = addr_len(addr, len, &len);
     if (err == 0)
@@ -99,7 +100,8 @@ int proc_bind(int fd, const struct sockaddr *addr, socklen_t len)
 int proc_listen(int fd, int backlog)
 {
     int err;
-    file_t *f = sock_at(fd, "listen", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "listen", &err, &use);
     if (f != NULL)
         err = net_sock_listen(file_sock(f), backlog);
     return err == 0 ? 0 : fail(err);
@@ -109,7 +111,8 @@ int proc_listen(int fd, int backlog)
 int proc_accept(int fd, struct sockaddr *addr, socklen_t *len)
 {
     int err;
-    file_t *f = sock_at(fd, "accept", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "accept", &err, &use);
     if (f == NULL)
         return fail(err);
     int s = file_sock_accept(f, addr, len);
@@ -122,7 +125,8 @@ int proc_accept(int fd, struct sockaddr *addr, socklen_t *len)
 int proc_connect(int fd, const struct sockaddr *addr, socklen_t len)
 {
     int err;
-    file_t *f = sock_at(fd, "connect", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "connect", &err, &use);
     if (f != NULL)
         err = addr_len(addr, len, &len);
     if (err == 0)
@@ -133,7 +137,8 @@ int proc_connect(int fd, const struct sockaddr *addr, socklen_t len)
 int proc_shutdown(int fd, int how)
 {
     int err;
-    file_t *f = sock_at(fd, "shutdown", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "shutdown", &err, &use);
     if (f != NULL)
         err = file_sock_shutdown(f, how);
     return err == 0 ? 0 : fail(err);
@@ -143,7 +148,8 @@ ssize_t proc_sendto(int fd, const void *buf, size_t len, int flags,
                     const struct sockaddr *to, socklen_t tolen)
 {
     int err;
-    file_t *f = sock_at(fd, "send", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "send", &err, &use);
     if (f != NULL && to != NULL)
         err = addr_len(to, tolen, &tolen);
     if (err != 0)
@@ -161,7 +167,8 @@ ssize_t proc_recvfrom(int fd, void *buf, size_t len, int flags,
                       struct sockaddr *from, socklen_t *fromlen)
 {
     int err;
-    file_t *f = sock_at(fd, "recv", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "recv", &err, &use);
     if (f == NULL)
         return fail(err);
     if (from == NULL)
@@ -178,7 +185,8 @@ ssize_t proc_recv(int fd, void *buf, size_t len, int flags)
 ssize_t proc_sendmsg(int fd, const struct msghdr *msg, int flags)
 {
     int err;
-    file_t *f = sock_at(fd, "sendmsg", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "sendmsg", &err, &use);
     if (f == NULL)
         return fail(err);
     if (msg == NULL)
@@ -193,7 +201,8 @@ ssize_t proc_sendmsg(int fd, const struct msghdr *msg, int flags)
 ssize_t proc_recvmsg(int fd, struct msghdr *msg, int flags)
 {
     int err;
-    file_t *f = sock_at(fd, "recvmsg", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "recvmsg", &err, &use);
     if (f == NULL)
         return fail(err);
     if (msg == NULL)
@@ -212,7 +221,8 @@ static bool is_timeout(int level, int name)
 int proc_getsockopt(int fd, int level, int name, void *value, socklen_t *len)
 {
     int err;
-    file_t *f = sock_at(fd, "getsockopt", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "getsockopt", &err, &use);
     if (f == NULL)
         return fail(err);
     if (value == NULL || len == NULL)
@@ -233,7 +243,8 @@ int proc_getsockopt(int fd, int level, int name, void *value, socklen_t *len)
 int proc_setsockopt(int fd, int level, int name, const void *value, socklen_t len)
 {
     int err;
-    file_t *f = sock_at(fd, "setsockopt", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, "setsockopt", &err, &use);
     if (f == NULL)
         return fail(err);
     if (value == NULL)
@@ -256,7 +267,8 @@ int proc_setsockopt(int fd, int level, int name, const void *value, socklen_t le
 static int name_of(int fd, bool peer, struct sockaddr *addr, socklen_t *len)
 {
     int err;
-    file_t *f = sock_at(fd, peer ? "getpeername" : "getsockname", &err);
+    PROC_USE use = { 0 };
+    file_t *f = sock_at(fd, peer ? "getpeername" : "getsockname", &err, &use);
     if (f == NULL)
         return fail(err);
     if (addr == NULL || len == NULL)

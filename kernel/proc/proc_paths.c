@@ -46,7 +46,8 @@ static int resolve_at(int dirfd, const char *path, char *out)
     if (path[0] == '\0')
         return -ENOENT;
     int err;
-    file_t *f = proc_file_at(dirfd, "*at", &err);
+    PROC_USE use = { 0 };
+    file_t *f = proc_file_at(dirfd, "*at", &err, &use);
     if (f == NULL)
         return err;
     const char *dir = file_dir_path(f);

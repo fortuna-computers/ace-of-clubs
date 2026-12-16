@@ -29,7 +29,7 @@
 #define HID_RIGHT 0x4F
 #define HID_HOME 0x4A
 
-enum { M_BACK = 1, M_FORWARD, M_CONTENTS, M_CLOSE, M_COPY, M_SELALL };
+enum { M_BACK = 1, M_FORWARD, M_CONTENTS, M_CLOSE, M_COPY, M_SELALL, M_TREE };
 
 typedef struct {
     char page[ACE_PATH_SIZE];   // relative to HELP_ROOT, no #anchor
@@ -44,6 +44,8 @@ static struct {
     char cur[ACE_PATH_SIZE];         // the page shown; "" before the first one
     hist_entry back[HIST_MAX], fwd[HIST_MAX];
     int nback, nfwd;
+    int win_w, win_h;                // the last size, for layout()
+    bool tree_shown;                 // View > Show Tree
 } app;
 
 static void say(unsigned icon, const char *fmt, const char *a, const char *b)
@@ -98,6 +100,8 @@ static void send_menu(void)
         { 0, 0, 0, 0, 0, "Edit" },
         { 1, 0, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
         { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
+        { 0, 0, 0, 0, 0, "View" },
+        { 1, app.tree_shown ? WM_MENU_CHECKED : 0, M_TREE, WM_MOD_CTRL, 'b', "Show Tree" },
         { 0, 0, 0, 0, 0, "Go" },
         { 1, app.nback > 0 ? 0 : WM_MENU_DISABLED, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
         { 1, app.nfwd > 0 ? 0 : WM_MENU_DISABLED, M_FORWARD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
@@ -264,6 +268,16 @@ static void on_tree(ui_widget *w, int event, void *arg, void *user)
     }
 }
 
+static void layout(int w, int h)
+{
+    app.win_w = w;
+    app.win_h = h;
+    int tw = app.tree_shown ? w / 3 : 0;   // the page takes the whole window with the tree hidden
+    int x = app.tree_shown ? tw + 4 : 0;
+    ui_widget_move(app.tree, 0, 0, tw, h);
+    ui_widget_move(app.md, x, 0, w - x, h);
+}
+
 static void on_menu(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w;
@@ -280,6 +294,14 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         if (strcmp(app.cur, HELP_INDEX) != 0)
             show(HELP_INDEX, NULL, 0, NAV_NEW);
         break;
+    case M_TREE:
+        app.tree_shown = !app.tree_shown;
+        ui_widget_show(app.tree, app.tree_shown);
+        if (!app.tree_shown)
+            ui_widget_focus(app.md);   // the hidden tree must not keep the keys
+        layout(app.win_w, app.win_h);
+        send_menu();
+        break;
     case M_CLOSE:
         ui_quit();
         break;
@@ -290,13 +312,6 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         ui_widget_edit(app.md, UI_EDIT_SELECT_ALL);
         break;
     }
-}
-
-static void layout(int w, int h)
-{
-    int tw = w / 3;
-    ui_widget_move(app.tree, 0, 0, tw, h);
-    ui_widget_move(app.md, tw + 4, 0, w - tw - 4, h);
 }
 
 static void on_resized(ui_widget *w, int event, void *arg, void *user)
@@ -318,6 +333,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "help: can't reach the window manager: %s\n", strerror(errno));
         return 1;
     }
+    app.tree_shown = true;
     app.win = ui_window_new("Help", WIN_W, WIN_H, UI_RESIZABLE);
     app.tree = app.win != NULL ? ui_tree_new(app.win, 0, 0, WIN_W / 3, WIN_H) : NULL;
     app.md = app.tree != NULL ? ui_md_new(app.win, WIN_W / 3 + 4, 0, WIN_W - WIN_W / 3 - 4, WIN_H, 0) : NULL;
@@ -354,6 +370,7 @@ int main(int argc, char **argv)
     ui_on(app.tree, UI_ACTIVATE, on_tree, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
+    layout(WIN_W, WIN_H);
     send_menu();
 
     bool ok = false;

@@ -15,4 +15,10 @@ void ide_errscan_feed(ide_errscan *s, const void *bytes, size_t n);
 // "lua: " has one: that one wins and stays.
 int ide_errscan_result(const ide_errscan *s, const char **path, int *line, int *col);
 
+// The location under or nearest left of byte offset col in one line of text (a line may
+// hold two: a traceback's "file:L:" after the message's): 1 with path (at most path_max
+// bytes, NUL included), line and colno (-1: none), 0 when there is none. No ANSI codes.
+int ide_errscan_line(const char *line, size_t len, int col, char *path, size_t path_max,
+                     int *lineno, int *colno);
+
 #endif

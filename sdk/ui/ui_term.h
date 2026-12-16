@@ -28,6 +28,17 @@ typedef struct {
     size_t len;
 } ui_term_data;
 
+// UI_TERM_CLICK: a Ctrl+left-click on a cell (Ctrl+Shift while the program has the
+// mouse). line is the clicked row's text as UTF-8, trailing blanks dropped (a row of
+// the scrollback when scrolled back); col is the clicked cell's byte offset in it
+// (len when the click is past the text). Valid only during the callback. The click
+// starts no selection.
+typedef struct {
+    const char *line;
+    size_t len;
+    int col;
+} ui_term_click;
+
 // A terminal of rows x cols cells in the widget's font (0: 25 x 80), at x, y
 // in parent. NULL and errno on failure (logged).
 ui_widget *ui_term_new(ui_widget *parent, int x, int y, int rows, int cols);

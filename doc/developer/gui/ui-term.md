@@ -69,6 +69,7 @@ int ui_term_set_cursor(ui_widget *t, int color, int shape, bool blink);
 | `UI_TERM_INPUT` | bytes for the program (`ui_term_data *`) |
 | `UI_TERM_RESIZED` | rows or columns changed (read `ui_term_size`) |
 | `UI_TERM_TITLE` | the program set a title (`const char *`, UTF-8) |
+| `UI_TERM_CLICK` | Ctrl+left-click on a cell (Ctrl+Shift while the program has the mouse): `const ui_term_click *` with `line` (the clicked row as UTF-8, trailing blanks dropped; a scrollback row when scrolled back), `len` and `col` (the cell's byte offset in `line`, `len` past the text). Valid during the callback; no selection starts |
 | `UI_TERM_BELL` | a BEL arrived (the widget flashes the screen; the sound is the program's: [`term`](../../user/apps/gui/term.md) calls `ace_beep`) |
 
 ## Example

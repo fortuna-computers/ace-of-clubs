@@ -798,9 +798,57 @@ static void report_move(ui_widget *w, term *t, const ui_mouse *m)
     vterm_mouse_move(t->vt, row, col, ui_term__vmods(m->mods));
 }
 
+// The clicked row's text for UI_TERM_CLICK. Returns false when it can't be made.
+static bool emit_click(ui_widget *w, term *t, int row, int col)
+{
+    VTermScreenCell *cells = t->rowbuf;
+    line_cells(t, view_line(t, row), cells);
+    int last = t->cols - 1;
+    while (last >= 0 && (cells[last].chars[0] == 0 || cells[last].chars[0] == ' '))
+        last--;
+    char *text = malloc((size_t)(last + 1) * 4 * VTERM_MAX_CHARS_PER_CELL + 1);
+    if (text == NULL) {
+        ui__fail("ui_term", ENOMEM, "click: out of memory");
+        return false;
+    }
+    size_t len = 0;
+    int at = -1, prev = 0;
+    for (int c = 0; c <= last; c++) {
+        if (cells[c].chars[0] == (uint32_t)-1) {   // right half of a wide character
+            if (c == col)
+                at = prev;
+            continue;
+        }
+        prev = (int)len;
+        if (c == col)
+            at = (int)len;
+        if (cells[c].chars[0] == 0) {
+            text[len++] = ' ';
+            continue;
+        }
+        for (int i = 0; i < VTERM_MAX_CHARS_PER_CELL && cells[c].chars[i] != 0; i++)
+            len += (size_t)ui_term__utf8(text + len, cells[c].chars[i]);
+    }
+    text[len] = '\0';
+    ui_term_click ck = { text, len, at < 0 ? (int)len : at };
+    ui_emit(w, UI_TERM_CLICK, &ck);
+    free(text);
+    return true;
+}
+
 static void mouse_down(ui_widget *w, term *t, const ui_mouse *m)
 {
     t->menu_ok = false;
+    // Ctrl+click is a link click, not a selection (Ctrl+Shift when the program has the mouse).
+    bool ctrl_click = m->button == UI_BUTTON_LEFT && !m->double_click && (m->mods & UI_MOD_CTRL)
+                      && (t->mouse == VTERM_PROP_MOUSE_NONE ? !(m->mods & UI_MOD_SHIFT)
+                                                            : (m->mods & UI_MOD_SHIFT) != 0);
+    if (ctrl_click) {
+        int row, col;
+        cell_at(w, m->x, m->y, &row, &col, NULL);
+        emit_click(w, t, row, col);
+        return;
+    }
     if (reporting(t, m->mods)) {
         report_move(w, t, m);
         t->drag = DRAG_REPORT;

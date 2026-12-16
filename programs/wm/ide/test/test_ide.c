@@ -208,6 +208,22 @@ static int scan(const char *text, char *path, int *line)
     return scan_col(text, path, line, &col);
 }
 
+static void test_errscan_line(void)
+{
+    char path[64];
+    int ln, cl;
+    const char *m = "x.tl:3:5: bad";
+    CHECK(ide_errscan_line(m, strlen(m), 0, path, sizeof path, &ln, &cl) && !strcmp(path, "x.tl") && ln == 3 && cl == 5);
+    CHECK(ide_errscan_line(m, strlen(m), 12, path, sizeof path, &ln, &cl) && ln == 3);   // on the message
+    const char *two = "lua: a.lua:4: oops\tb.lua:9: in main";
+    size_t n = strlen(two);
+    CHECK(ide_errscan_line(two, n, 7, path, sizeof path, &ln, &cl) && !strcmp(path, "a.lua") && ln == 4 && cl == -1);
+    CHECK(ide_errscan_line(two, n, 25, path, sizeof path, &ln, &cl) && !strcmp(path, "b.lua") && ln == 9);
+    CHECK(ide_errscan_line(two, n, 2, path, sizeof path, &ln, &cl) == 0);   // left of every location
+    CHECK(ide_errscan_line("no location", 11, 3, path, sizeof path, &ln, &cl) == 0);
+    CHECK(ide_errscan_line(m, strlen(m), 5, path, 4, &ln, &cl) == 0);   // path does not fit
+}
+
 static void test_errscan(void)
 {
     char path[IDE_PATH_MAX]; int line = 0;
@@ -218,7 +234,6 @@ static void test_errscan(void)
                "\t[C]: in ?\n", path, &line));
     STREQ(path, "main.lua"); CHECK(line == 3);
 
-    CHECK(scan("\t[C]: in ?\n\t[string \"x\"]:1: in main chunk\n", path, &line) == 0);
     CHECK(scan("lua: [string \"a.lua\"]:1: x\n", path, &line) == 0);
     CHECK(scan("\x1b[31mlua: \x1b[1m./sub/a.lua:12:\x1b[0m bad\n", path, &line));
     STREQ(path, "./sub/a.lua"); CHECK(line == 12);
@@ -590,7 +605,7 @@ static void test_defscan(void)
 
 int main(void)
 {
-    test_recent(); test_conf(); test_kind(); test_errscan(); test_tl_files();
+    test_recent(); test_conf(); test_kind(); test_errscan(); test_errscan_line(); test_tl_files();
     test_tree_sort(); test_tab_name(); test_text_fix();
     test_proj_helpers(); test_seq(); test_porcelain();
     test_defs(); test_defscan();

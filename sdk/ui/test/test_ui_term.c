@@ -852,6 +852,63 @@ static void test_mouse_reports(void)
     teardown();
 }
 
+static char click_line[128];
+static int click_col, clicks;
+
+static void on_click(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)user;
+    assert(event == UI_TERM_CLICK);
+    const ui_term_click *c = arg;
+    assert(c->len == strlen(c->line));
+    snprintf(click_line, sizeof click_line, "%s", c->line);
+    click_col = c->col;
+    clicks++;
+}
+
+static void ctrl_click(int col, int row, unsigned mods)
+{
+    fake_press_mods(1, 0, PX(col), PY(row), true, mods);
+    flush();
+    fake_press_mods(1, 0, PX(col), PY(row), false, mods);
+    flush();
+}
+
+static void test_click(void)
+{
+    setup();
+    ui_on(term, UI_TERM_CLICK, on_click, NULL);
+    put("a.tl:3:5: bad  \r\nna\xC3\xAFve x.lua:2:");
+    fake_clip_put(WM_CLIP_TEXT, "kept");
+    ctrl_click(9, 0, UI_MOD_CTRL);
+    assert(clicks == 1 && strcmp(click_line, "a.tl:3:5: bad") == 0 && click_col == 9);
+    ctrl_click(30, 0, UI_MOD_CTRL);   // past the text
+    assert(clicks == 2 && click_col == 13);
+    ctrl_click(8, 1, UI_MOD_CTRL);    // after a 2-byte character: byte offset
+    assert(clicks == 3 && strcmp(click_line, "na\xC3\xAFve x.lua:2:") == 0 && click_col == 9);
+    clip_is("kept");   // no selection, nothing copied
+    repaint();
+    assert(fake_count("bg15") == 0);
+    // Plain click and drag: no event.
+    ctrl_click(1, 0, 0);
+    drag(0, 0, 3, 0);
+    assert(clicks == 3);
+    // In the scrollback.
+    lines(30);
+    fake_press(1, 3, PX(0), PY(0), true);   // wheel up
+    flush();
+    ctrl_click(1, 0, UI_MOD_CTRL);
+    assert(clicks == 4 && click_line[0] != '\0');
+    // The program has the mouse: Ctrl alone goes to it, Ctrl+Shift is the link click.
+    put("\033[?1000h");
+    input_len = 0;
+    ctrl_click(1, 1, UI_MOD_CTRL);
+    assert(clicks == 4 && input_len > 0);
+    ctrl_click(1, 1, UI_MOD_CTRL | UI_MOD_SHIFT);
+    assert(clicks == 5);
+    teardown();
+}
+
 static void test_menu(void)
 {
     setup();
@@ -952,6 +1009,7 @@ int main(void)
     test_select_scrolled();
     test_paste();
     test_mouse_reports();
+    test_click();
     test_menu();
     printf("test_ui_term: all passed\n");
     return 0;

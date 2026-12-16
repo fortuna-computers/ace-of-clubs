@@ -143,6 +143,12 @@ at the column when there is one (a path outside the project opens too). The
 first location in the output is the one kept, except that a line starting with
 `lua: ` (the error that stopped the program) wins over the lines before it.
 
+You can also **Ctrl+click** a location in the output pane: the file opens at that
+line (and column) as with F4, whichever location is under the click, or the nearest one
+to its left on that line (a line may hold two). It works on any line of the output,
+also after the status bar's error is gone, and clicking text with no location does
+nothing.
+
 ### Teal: Check and Build to Lua
 
 **Check** (Ctrl+F7) runs `tl check` on every `.tl` file of the project, `.d.tl`

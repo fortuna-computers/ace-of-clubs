@@ -8,7 +8,7 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 
 - `programs/wm/ide/ide_recent.[ch]`: the last-8 projects list, load/save through get/set callbacks (9.5e1).
 - `programs/wm/ide/ide_kind.[ch]`: file kind by extension and the first 4 KB (NUL, UTF-8) (9.5e1).
-- `programs/wm/ide/ide_errscan.[ch]`: finds `file.lua:N:` in run output fed in chunks, strips ANSI (9.5e1); also `file.tl:N:` and `file.tl:N:C:` (5.4e).
+- `programs/wm/ide/ide_errscan.[ch]`: `ide_errscan_line` (5.4i, the location under a Ctrl+click) and finds `file.lua:N:` in run output fed in chunks, strips ANSI (9.5e1); also `file.tl:N:` and `file.tl:N:C:` (5.4e).
 - `programs/wm/ide/ide.h`: the shared `ide_app` state, `ide_file` (one tab), what the three files below call each other (9.5e2).
 - `programs/wm/ide/ide.c`: main, window, menus, toolbar, status bar, layout, find/replace and go to line (9.5e2).
 - `programs/wm/ide/ide_tree.c`: the tree: lazy fill, refresh keeping the open folders and selection, right-click New/Rename/Delete (9.5e2).

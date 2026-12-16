@@ -64,6 +64,7 @@ const char *ide_run_error(void)
 
 static void on_input(ui_widget *w, int event, void *arg, void *user);
 static void on_resized(ui_widget *w, int event, void *arg, void *user);
+static void on_click(ui_widget *w, int event, void *arg, void *user);
 
 // ---- The pane ----------------------------------------------------------------------------
 
@@ -78,6 +79,7 @@ void ide_run_init(void)
     }
     ui_on(app.out, UI_TERM_INPUT, on_input, NULL);
     ui_on(app.out, UI_TERM_RESIZED, on_resized, NULL);
+    ui_on(app.out, UI_TERM_CLICK, on_click, NULL);
     ui_split_show(app.rsplit, 1, false);
 }
 
@@ -169,7 +171,7 @@ static void finish(int status, bool reaped)
         snprintf(run.err_path, sizeof run.err_path, "%s", path);
         run.err_line = ln;
         run.err_col = col;
-        snprintf(run.err, sizeof run.err, "Error: %s:%d", path, ln);
+        snprintf(run.err, sizeof run.err, "Error: %s:%d (F4 or Ctrl+click)", path, ln);
     }
     void (*again)(void) = run.then;
     void (*end)(int) = run.on_end;
@@ -616,12 +618,12 @@ void ide_run_build(void)
 
 // ---- Go to Error ---------------------------------------------------------------------------
 
-void ide_run_goto_error(void)
+// Open path (relative ones against the project root) with the cursor at line, col (1-based;
+// tl's column counts bytes, Lua's errors have none: col <= 0).
+static void open_location(const char *loc, int line, int col)
 {
-    if (run.err_line <= 0)
-        return;
     char path[IDE_PATH_MAX * 2];
-    const char *p = run.err_path;
+    const char *p = loc;
     while (p[0] == '.' && p[1] == '/')
         p += 2;
     if (p[0] == '/')
@@ -632,8 +634,24 @@ void ide_run_goto_error(void)
     ide_file *f = ide_tab_editor();
     if (f == NULL || strcmp(f->path, path) != 0)
         return;   // the open failed (a box said why) or it is not text
-    // tl's column counts from 1 (in bytes); Lua's errors have none
-    ui_code_set_cursor(f->page, (ui_code_pos){ run.err_line - 1, run.err_col > 0 ? run.err_col - 1 : 0 });
+    ui_code_set_cursor(f->page, (ui_code_pos){ line - 1, col > 0 ? col - 1 : 0 });
     ui_widget_focus(f->page);
     ide_refresh();
+}
+
+void ide_run_goto_error(void)
+{
+    if (run.err_line > 0)
+        open_location(run.err_path, run.err_line, run.err_col);
+}
+
+// Ctrl+click in the output: the location under the click, if any.
+static void on_click(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    const ui_term_click *ck = arg;
+    char path[IDE_PATH_MAX];
+    int line, col;
+    if (ide_errscan_line(ck->line, ck->len, ck->col, path, sizeof path, &line, &col))
+        open_location(path, line, col);
 }

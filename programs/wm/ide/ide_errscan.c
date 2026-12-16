@@ -52,10 +52,12 @@ static int number_colon(const char *ln, int len, int *d)
 
 // Look for "<path>.lua:<digits>:" or "<path>.tl:<digits>:" in the line, with an optional
 // "<digits>:" column after (tl's "file.tl:3:5: msg"); the first match.
-static int find_in_line(const char *ln, int len, char *path, int *lineno, int *col)
+// The search starts at offset from; *start gets where the path begins.
+static int find_from(const char *ln, int len, int from, char *path, int *lineno, int *col,
+                     int *start)
 {
     static const char *const ext[] = { ".lua:", ".tl:" };
-    for (int p = 0; p < len; p++) {
+    for (int p = from; p < len; p++) {
         for (int e = 0; e < 2; e++) {
             int el = (int)strlen(ext[e]);
             if (p + el > len || memcmp(ln + p, ext[e], (size_t)el)) continue;
@@ -70,10 +72,38 @@ static int find_in_line(const char *ln, int len, char *path, int *lineno, int *c
             path[end - st] = 0;
             *lineno = num;
             *col = number_colon(ln, len, &d);  // -1 when absent
+            *start = st;
             return 1;
         }
     }
     return 0;
+}
+
+static int find_in_line(const char *ln, int len, char *path, int *lineno, int *col)
+{
+    int start;
+    return find_from(ln, len, 0, path, lineno, col, &start);
+}
+
+int ide_errscan_line(const char *line, size_t len, int col, char *path, size_t path_max,
+                     int *lineno, int *colno)
+{
+    if (len > LINE_MAX_BYTES) len = LINE_MAX_BYTES;
+    int best = 0, from = 0;
+    char p[IDE_PATH_MAX], bp[IDE_PATH_MAX];
+    int l, c, st;
+    while (from < (int)len && find_from(line, (int)len, from, p, &l, &c, &st)) {
+        if (st > col) break;                  // this one and the rest are right of the click
+        strcpy(bp, p);
+        *lineno = l;
+        *colno = c;
+        best = 1;
+        from = st + 1;                        // the scan can't match the same path twice
+        while (from < (int)len && !blank(line[from])) from++;   // past this path token
+    }
+    if (!best || strlen(bp) >= path_max) return 0;
+    strcpy(path, bp);
+    return 1;
 }
 
 static void end_line(ide_errscan *s)

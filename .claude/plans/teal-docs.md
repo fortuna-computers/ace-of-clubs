@@ -75,3 +75,9 @@ does.
 
 ## Open
 - None.
+
+## Decided by Andre (2026-12-16)
+Upstream's tutorial is **not** copied for now (v0.24.8's `docs/tutorial.md` is a 6-line stub; the real
+one is ~25 files in `docs/src/`). Keep only the cheatsheet (`doc/developer/lua/teal.md`): 5.4c reduces to
+links from every Lua page and `doc/README.md`'s tree, with the cheatsheet as target and a plain-text
+pointer to upstream's site for the tutorial. Drop every "copy the tutorial" step above.

@@ -114,3 +114,10 @@ ide.md "IDE: Teal (5.4e-i)". What the code also needs:
 
 ## Open
 - None beyond ide.md's entry.
+
+## Decided by Andre (2026-12-16), after 3102079 dropped `.project`
+These override steps 2, 6 and any `.project`/`pick_main`/`<args>` text above:
+- **Play** runs `main.lua` if it exists, else `main.tl` (as `IDE_TL run main.tl`), else the box
+  "has no main.lua or main.tl". Nothing else is guessed (no current-tab fallback). No run arguments.
+- **Teal New Project** writes `main.tl`, no `.project`.
+- 5.4i has no further questions: it builds on 5.4e's `.tl:L:C:` matcher (step 5), so run 5.4e first.

@@ -27,7 +27,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
 | 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
-| &nbsp;&nbsp;&nbsp;5.4c Teal in the docs: upstream tutorial, links from every Lua page. `teal-docs.md` | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4c Teal in the docs: links from every Lua page to the cheatsheet (the upstream tutorial is not copied; Andre 2026-12-16). `teal-docs.md` | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4e IDE: run Teal (Play `tl run`), Run > Check and Build to Lua, Teal New Project. `teal-ide.md` | ✅ | M | Opus |
 | &nbsp;&nbsp;&nbsp;5.4g3 Go to definition in the IDE: cache, Ctrl+click/F12, text-scan fallback. `teal-goto-def.md` | ✅ | M | Opus |
 | &nbsp;&nbsp;&nbsp;5.4i IDE: Ctrl+click an error location in the output opens it (`UI_TERM_CLICK`). `teal-ide.md` | ✅ | S | Sonnet |

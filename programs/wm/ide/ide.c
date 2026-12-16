@@ -350,8 +350,9 @@ static void do_find(ui_window *owner, const ui_find_req *r)
 
 static void on_find(ui_widget *w, int event, void *arg, void *user)
 {
-    (void)event; (void)user;
-    do_find((ui_window *)w, arg);
+    (void)user;
+    if (event == UI_FIND)   // not UI_DIALOG_DONE: its arg is the result code
+        do_find((ui_window *)w, arg);
 }
 
 void ide_find_open(bool replace)

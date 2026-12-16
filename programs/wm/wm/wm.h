@@ -333,7 +333,8 @@ bool win_origin(void *ctx, uint16_t window, FcPart part, int *x, int *y);
 void bar_setup(void);
 // One of the bar's windows (the bar, an open menu).
 bool bar_owns(uint16_t id);
-void bar_close(void);
+void bar_close_why(const char *why);
+#define bar_close() bar_close_why(__func__)   // the caller is logged under -v (16.29)
 void bar_mouse(const FcEvent *ev);
 // A mouse event outside the bar and menus: true for a press that closed
 // them (it then goes nowhere).

@@ -318,7 +318,12 @@ static void replace_all(ui_window *owner, const ui_find_req *r)
 
 static void on_find(ui_widget *w, int event, void *arg, void *user)
 {
-    (void)event; (void)user;
+    (void)user;
+    // ui_find_dialog_run passes UI_DIALOG_DONE on too: its arg is the result
+    // code, not a request (16.34: it was read as one, and the garbage
+    // became the last search).
+    if (event != UI_FIND)
+        return;
     const ui_find_req *r = arg;
     ui_window *dlg = (ui_window *)w;
     app.last = *r;

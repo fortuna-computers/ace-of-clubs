@@ -321,10 +321,12 @@ static void set_state(wm_menu_state now)
     apply(&old);
 }
 
-void bar_close(void)
+void bar_close_why(const char *why)
 {
-    if (st.title >= 0)
+    if (st.title >= 0) {
+        wm_debug("bar: closed by %s (title %d)", why, st.title);
         set_state(WM_MENU_CLOSED);
+    }
 }
 
 static void send_menu(uint16_t window, uint16_t id)
@@ -416,6 +418,8 @@ void bar_mouse(const FcEvent *ev)
     wm_menu_metrics mx = bar_metrics();
     wm_menu_state old = st;
     wm_menu_out o = wm_menu_pointer(&st, menu, &mx, kind, x, y);
+    wm_debug("bar: win %u kind %d at %d,%d: title %d -> %d, item %d -> %d, held %d, fresh %d", ev->window,
+             (int)kind, x, y, old.title, st.title, old.item, st.item, st.held, st.fresh);
     result(&old, o);
 }
 
@@ -427,6 +431,8 @@ bool bar_press_outside(const FcEvent *ev)
                  && ev->mouse_button.button <= FC_BUTTON_MIDDLE;   // not the wheel
     if (!press)
         return false;
+    wm_debug("bar: press outside? win %u, menus %s, pending %u", ev->window,
+             st.title >= 0 ? "open" : "closed", pending);
     if (st.title < 0)
         return pending != 0 && pending == ev->window;
     bar_close();

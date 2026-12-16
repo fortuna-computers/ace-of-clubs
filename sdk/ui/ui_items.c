@@ -22,7 +22,7 @@ int ui__items_insert(ui_items *it, int index, const char *text, intptr_t data)
     if (copy == NULL)
         return ENOMEM;
     memmove(&it->v[index + 1], &it->v[index], (size_t)(it->n - index) * sizeof *it->v);
-    it->v[index] = (ui_item){ .text = copy, .data = data };
+    it->v[index] = (ui_item){ .text = copy, .data = data, .icon = -1 };
     it->n++;
     return 0;
 }

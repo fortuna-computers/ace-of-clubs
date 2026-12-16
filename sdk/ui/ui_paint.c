@@ -71,7 +71,7 @@ void ui__scroll_area(ui_widget *w, ui_rect r, int dx, int dy, int fill)
     if (dx != 0)
         ui__dirty_add(w, (ui_rect){ dx > 0 ? full.x + full.w - dx : full.x, full.y, abs(dx),
                                     full.h });
-    win->scroll.pending = true;
+    win->scroll.pending = sdx != 0 || sdy != 0;   // opposite scrolls cancel: nothing to move
     win->scroll.r = full;
     win->scroll.dx = sdx;
     win->scroll.dy = sdy;

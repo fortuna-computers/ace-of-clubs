@@ -126,6 +126,15 @@ static void click(int row, unsigned mods)
     assert(ui_dispatch() == 0);
 }
 
+static void click_at(ui_widget *l, int y)
+{
+    (void)l;
+    fake_press(1, UI_BUTTON_LEFT, LIST_X, y, true);
+    assert(ui_dispatch() == 0);
+    fake_press(1, UI_BUTTON_LEFT, LIST_X, y, false);
+    assert(ui_dispatch() == 0);
+}
+
 static void wheel(int dir)
 {
     fake_press(1, dir > 0 ? FC_BUTTON_WHEEL_UP : FC_BUTTON_WHEEL_DOWN, LIST_X, ROW_Y(1), true);
@@ -288,8 +297,10 @@ static void test_single_mouse_keys(void)
     assert(ui_list_selected(l) == 1);
     // The wheel scrolls 3 rows and keeps the selection.
     n = changes;
+    fake_clear();
     wheel(-1);
     assert(top_of(l) == 3 && ui_list_selected(l) == 1 && changes == n);
+    assert(fake_count("scroll 0,") == 1);   // 16.28e: the pixels move, the rows scrolled in are painted
     wheel(1);
     wheel(1);
     assert(top_of(l) == 0);
@@ -553,6 +564,123 @@ static void test_repaint_rows(void)
     ui_exit();
 }
 
+// ---- Icons and columns (16.38a) ------------------------------------------------------
+
+static void repaint_all(ui_widget *l)
+{
+    fake_clear();
+    ui_widget_invalidate(l);
+    assert(ui_dispatch() == 0);
+}
+
+static void test_icons(void)
+{
+    ui_widget *l = setup(0, 5, 3);
+    // Errors change nothing.
+    quiet(true);
+    assert(ui_list_set_icon_size(l, 0, 5) == -1 && errno == EINVAL);
+    assert(ui_list_set_icon_size(l, 65, 1) == -1 && errno == EINVAL);
+    assert(ui_list_set_icon_size(l, -1, -1) == -1 && errno == EINVAL);
+    assert(ui_list_set_icon(l, 3, 0) == -1 && errno == EINVAL);
+    assert(ui_list_set_icon(l, 0, -2) == -1 && errno == EINVAL);
+    assert(ui_list_set_icon(l, 0, 1024) == -1 && errno == EINVAL);
+    quiet(false);
+    assert(ui_list_set_icon_size(l, 16, 16) == 0);
+    assert(ui_list_set_icon(l, 0, 7) == 0 && ui_list_set_icon(l, 1, 8) == 0);
+    // Row height 18; the icon is centered in its row, the text follows it.
+    repaint_all(l);
+    assert(fake_count("image 14,13 s7") == 1);   // x = border + pad
+    assert(fake_count("image 14,31 s8") == 1);
+    assert(fake_count("image") == 2);            // row 2 has no icon
+    assert(fake_count("text 33,14") == 1);       // 12 + 2 + 16 + 3, y centered in the row
+    // The icon moves with its row.
+    assert(ui_list_insert(l, 0, "new", 0) == 0);
+    repaint_all(l);
+    assert(fake_count("image 14,31 s7") == 1 && fake_count("image 14,49 s8") == 1);
+    assert(ui_list_remove(l, 0) == 0);
+    repaint_all(l);
+    assert(fake_count("image 14,13 s7") == 1);
+    // Click on row 1 (y 30..47).
+    click_at(l, 39);
+    assert(ui_list_selected(l) == 1);
+    assert(ui_list_set_icon_size(l, 0, 0) == 0);
+    repaint_all(l);
+    assert(fake_count("image") == 0);
+    ui_exit();
+}
+
+static void test_columns(void)
+{
+    ui_widget *l = setup(0, 5, 3);
+    ui_list_column cols[] = { { "Name", 0, UI_ALIGN_LEFT }, { "Size", 70, UI_ALIGN_RIGHT },
+                              { "Modified", 110, UI_ALIGN_LEFT } };
+    quiet(true);
+    ui_list_column two0[] = { { "a", 0, 0 }, { "b", 0, 0 } };
+    ui_list_column badalign[] = { { "a", 10, 3 } };
+    ui_list_column nulltitle[] = { { NULL, 10, 0 } };
+    ui_list_column many[UI_LIST_MAX_COLUMNS + 1];
+    for (int i = 0; i < UI_LIST_MAX_COLUMNS + 1; i++)
+        many[i] = (ui_list_column){ "x", 5, 0 };
+    assert(ui_list_set_columns(l, two0, 2) == -1 && errno == EINVAL);
+    assert(ui_list_set_columns(l, badalign, 1) == -1 && errno == EINVAL);
+    assert(ui_list_set_columns(l, nulltitle, 1) == -1 && errno == EINVAL);
+    assert(ui_list_set_columns(l, many, UI_LIST_MAX_COLUMNS + 1) == -1 && errno == EINVAL);
+    assert(ui_list_set_columns(l, NULL, 1) == -1 && errno == EINVAL);
+    quiet(false);
+    assert(ui_list_set_columns(l, cols, 3) == 0);
+    assert(ui_list_add(l, "a\t12 B\t2026-12-15 10:04", 0) == 3);
+    assert(ui_list_add(l, "only", 0) == 4);
+    assert(ui_list_add(l, "a\tb\tc\td", 0) == 5);
+    assert(ui_list_text(l, 3) != NULL && strcmp(ui_list_text(l, 3), "a\t12 B\t2026-12-15 10:04") == 0);
+    // 280 px wide: the scroll bar takes 16, the flexible column 260 - 70 - 110 = 80.
+    ui_widget_move(l, 10, 10, 280, 4 + 16 * 5);
+    repaint_all(l);
+    assert(fake_count("text 14,13 f0 c0 bg- \"Name\"") == 1);
+    assert(fake_count("text 132,13 f0 c0 bg- \"Size\"") == 1);   // right-aligned
+    assert(fake_count("text 164,13 f0 c0 bg- \"Modified\"") == 1);
+    assert(fake_count("text 14,77 f0 c0 bg- \"a\"") == 1);
+    assert(fake_count("text 132,77 f0 c0 bg- \"12 B\"") == 1);
+    assert(fake_count("text 164,77 f0 c0 bg- \"2026-12-15 10:0\"") == 1);   // cut in its column
+    // Show the last row: a row with extra cells draws three, "only" one.
+    assert(ui_list_show(l, 5) == 0);
+    repaint_all(l);
+    assert(fake_count("text 14,61 f0 c0 bg- \"only\"") == 1 && fake_count(",61 f0") == 1);
+    assert(fake_count("\"b\"") == 1 && fake_count("\"c\"") == 1 && fake_count("\"d\"") == 0);
+    // The header is not a row; the first row below it is the top row.
+    assert(ui_list_row_at(l, 40, 10) == -1 && ui_list_row_at(l, 40, 20) == 2);
+    int n = changes;
+    click_at(l, 20);
+    assert(changes == n && ui_list_selected(l) == -1);
+    // The scroll bar starts below the header.
+    int bx, by, bw, bh;
+    ui_widget_rect(l->first, &bx, &by, &bw, &bh);
+    assert(by == 2 + 16 && bh == 4 + 16 * 5 - 4 - 16);
+    // No columns: the header goes and the rows are back at the top.
+    assert(ui_list_set_columns(l, NULL, 0) == 0);
+    assert(ui_list_row_at(l, 40, 14) == 1);   // 6 rows, 5 visible: the top was clamped to 1
+    repaint_all(l);
+    assert(fake_count("\"Name\"") == 0);
+    ui_exit();
+    // A list that sizes itself: one more row for the header.
+    fake_reset();
+    assert(ui_init() == 0);
+    ui_window *win = ui_window_new("L", 300, 250, 0);
+    ui_widget *f = ui_list_new(win, 0, 0, 0, 0, 0);
+    int fx, fy, fw, fh;
+    ui_widget_rect(f, &fx, &fy, &fw, &fh);
+    assert(fh == 4 + 8 * 16);
+    assert(ui_list_set_columns(f, cols, 3) == 0);
+    ui_widget_rect(f, &fx, &fy, &fw, &fh);
+    assert(fh == 4 + 9 * 16);
+    // A drop-down is not a list box.
+    ui_widget *d = ui_dropdown_new(win, 0, 0, 100, 0);
+    quiet(true);
+    assert(ui_list_set_columns(d, cols, 3) == -1 && errno == EINVAL);
+    assert(ui_list_set_icon_size(d, 16, 16) == -1 && errno == EINVAL);
+    quiet(false);
+    ui_exit();
+}
+
 static void test_disabled(void)
 {
     ui_widget *l = setup(0, 5, 5);
@@ -603,6 +731,8 @@ int main(void)
     test_drag();
     test_scrollbar_child();
     test_repaint_rows();
+    test_icons();
+    test_columns();
     test_disabled();
     printf("test_ui_list: all passed\n");
     return 0;

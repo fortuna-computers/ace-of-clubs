@@ -360,8 +360,10 @@ static void test_wheel(void)
 {
     ui_window *win;
     ui_widget *h = setup(&win, 400);
+    fake_clear();
     wheel(px(20), py(2), -1);
     assert(ui_scroll_value(h->first) == 3);
+    assert(fake_count("scroll 0,") == 1);   // 16.28e
     wheel(px(20), py(2), 1);
     assert(ui_scroll_value(h->first) == 0);
     ui_exit();

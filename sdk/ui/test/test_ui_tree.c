@@ -264,9 +264,12 @@ static void test_mouse(void)
     // Below the last row (scrolled to the end): nothing.
     assert(ui_tree_show(t, C) == 0 && top_of(t) == 2);
     // The wheel scrolls without selecting.
+    assert(ui_dispatch() == 0);
+    fake_clear();
     fake_press(1, FC_BUTTON_WHEEL_UP, TEXT_X(0), ROW_Y(1), true);
     assert(ui_dispatch() == 0);
     assert(top_of(t) == 0 && ui_tree_selected(t) == B1);
+    assert(fake_count("scroll 0,-") == 1);   // 16.28e: scrolled up by two rows
     // Closing B (its box) with B1 selected inside: B is selected, one UI_CHANGED,
     // then UI_COLLAPSE.
     press(UI_BUTTON_LEFT, BOX_X(0), 1);

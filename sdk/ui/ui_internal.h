@@ -521,14 +521,16 @@ int ui__vscroll_reveal(int top, int vis, int i);
 bool ui__vscroll_set_top(int *top, ui_widget *bar, int t, int max);
 // Show or hide the scrollbar (n rows, vis visible, border pixels around the rows) and set its
 // range and value; clamps *top first. true when *top was clamped (the caller repaints).
-bool ui__vscroll_layout(ui_widget *w, ui_widget *bar, bool *bar_shown, int border, int n, int vis,
-                     int *top);
+// head: pixels between the border and the rows that the bar leaves free (a list's header).
+bool ui__vscroll_layout(ui_widget *w, ui_widget *bar, bool *bar_shown, int border, int head, int n,
+                        int vis, int *top);
 
 // ---- ui_items.c (the rows of a list box; the drop-down uses it too) ----
 typedef struct {
     char *text;        // malloc'd UTF-8
     intptr_t data;
     bool selected;
+    int icon;          // a list box's image slot for the row, -1: none (ui_list_set_icon)
 } ui_item;
 
 typedef struct {

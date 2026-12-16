@@ -714,6 +714,25 @@ typedef struct {
 } ui_drag;
 // The row at x, y (widget coordinates), -1 over no row, the scrollbar or a bad widget.
 int ui_list_row_at(ui_widget *w, int x, int y);
+// Icons and columns (16.38). Icons: one size for every row (both 0 for none, else 1-64),
+// a row's image slot set by ui_list_set_icon (-1: none, else 0-1023; the program owns and
+// uploads the slots, as for ui_draw_image). The icon is drawn before the text, vertically
+// centered; rows grow to the icon's height when taller than the font. The icon stays with
+// its row through insert and remove. Columns: with at least one the list shows a header row
+// (fixed above the scrolling rows, not clickable) and each row's text is split on '\t' into
+// the columns' cells (missing cells empty, extra ignored, long ones cut). width is in pixels,
+// 0: takes what the fixed columns leave (at most one); align is UI_ALIGN_*. n = 0 removes the
+// columns. The titles are copied. Each call returns 0, or -1 with errno EINVAL (not a list
+// box, a drop-down's list included; a value out of range) or ENOMEM (nothing changed).
+#define UI_LIST_MAX_COLUMNS 16
+typedef struct {
+    const char *title;
+    int width;
+    int align;
+} ui_list_column;
+int ui_list_set_icon_size(ui_widget *w, int icon_w, int icon_h);
+int ui_list_set_icon(ui_widget *w, int index, int slot);
+int ui_list_set_columns(ui_widget *w, const ui_list_column *cols, int n);
 // Outline a row as the drop target (a 1 px rectangle in the selection color,
 // apart from the selection); -1 clears it. EINVAL for a row out of range or a
 // widget that isn't a list box. Cleared by ui_list_clear and when the row is removed.

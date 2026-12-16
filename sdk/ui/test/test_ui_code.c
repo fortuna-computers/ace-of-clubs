@@ -344,9 +344,11 @@ static void test_paging(void)
     key(HID_END, CTRL);
     assert(v->top == 90);
     // The wheel scrolls 3 lines.
+    fake_clear();
     fake_press(1, FC_BUTTON_WHEEL_UP, px(1), py(1), true);
     assert(ui_dispatch() == 0);
     assert(v->top == 87);
+    assert(fake_count("scroll 0,-") == 1);   // 16.28e: three lines up, the gutter with them
     // The gutter grows at line 1000.
     assert(code__gutter_w(c, v) == 4 * 7);
     char *big = malloc(1000 * 2 + 1);

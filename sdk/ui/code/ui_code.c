@@ -263,6 +263,18 @@ void code__relayout(ui_widget *w, code_view *v)
     set_bar(v->hbar, v->hbar_set, content_cells(w, v), code__vis_cells(w, v), v->left);
 }
 
+// The view moved from old_top to v->top (the left edge unchanged): the card moves the pixels,
+// the gutter with the text, and only the rows scrolled in are painted (16.28e).
+static void scrolled_rows(ui_widget *w, code_view *v, int old_top)
+{
+    int fh = ui_font_height(w);
+    ui__scroll_area(w, (ui_rect){ CODE_BORDER, CODE_PAD, code__text_right(w, v) - CODE_BORDER,
+                                  code__vis_rows(w, v) * fh },
+                    0, (v->top - old_top) * fh,
+                    ui_color(ui_widget_enabled(w) && !v->readonly ? UI_COLOR_FIELD
+                                                                  : UI_COLOR_FACE));
+}
+
 // Scroll only as much as needed to show the cursor (SIDE_MARGIN cells from
 // the side edges when the view is wide enough).
 void code__show_cursor(ui_widget *w, code_view *v)
@@ -285,10 +297,14 @@ void code__show_cursor(ui_widget *w, code_view *v)
     left = left > left_max(w, v) ? left_max(w, v) : left;
     top = top < 0 ? 0 : top;
     left = left < 0 ? 0 : left;
-    if (top != v->top || left != v->left)
-        ui_widget_invalidate(w);
+    int old_top = v->top;
+    bool sideways = left != v->left;
     v->top = top;
     v->left = left;
+    if (sideways)
+        ui_widget_invalidate(w);
+    else if (top != old_top)
+        scrolled_rows(w, v, old_top);
     ui_scroll_set_value(v->vbar, top);
     ui_scroll_set_value(v->hbar, left);
 }
@@ -299,9 +315,10 @@ void code__set_top(ui_widget *w, code_view *v, int t)
     t = t < 0 ? 0 : t > max ? max : t;
     if (t == v->top)
         return;
+    int old_top = v->top;
     v->top = t;
     ui_scroll_set_value(v->vbar, t);
-    ui_widget_invalidate(w);
+    scrolled_rows(w, v, old_top);
 }
 
 static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
@@ -310,11 +327,14 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     code_view *v = ui_widget_data(w);
     (void)event;
     (void)arg;
-    if (bar == v->vbar)
+    if (bar == v->vbar) {
+        int old_top = v->top;
         v->top = ui_scroll_value(bar);
-    else
+        scrolled_rows(w, v, old_top);
+    } else {
         v->left = ui_scroll_value(bar);
-    ui_widget_invalidate(w);
+        ui_widget_invalidate(w);
+    }
 }
 
 // ---- State changes -------------------------------------------------------------------

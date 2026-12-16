@@ -133,15 +133,26 @@ static void layout(ui_widget *w, tree *t)
 {
     if (t->bar == NULL)
         return;
-    if (ui__vscroll_layout(w, t->bar, &t->bar_shown, BORDER, nrows(t), visible_rows(w), &t->top))
+    if (ui__vscroll_layout(w, t->bar, &t->bar_shown, BORDER, 0, nrows(t), visible_rows(w), &t->top))
         inv_text(w, t);
 }
 
 // Scroll to row r (clamped).
+// The rows moved from old_top: the card moves their pixels, only the rows scrolled in are
+// painted (16.28e).
+static void scrolled(ui_widget *w, const tree *t, int old_top)
+{
+    int rh = row_h(w);
+    ui__scroll_area(w, (ui_rect){ BORDER, BORDER, text_w(w, t), visible_rows(w) * rh }, 0,
+                    (t->top - old_top) * rh,
+                    ui_color(ui_widget_enabled(w) ? UI_COLOR_FIELD : UI_COLOR_FACE));
+}
+
 static void set_top(ui_widget *w, tree *t, int r)
 {
+    int old = t->top;
     if (ui__vscroll_set_top(&t->top, t->bar, r, top_max(w, t)))
-        inv_text(w, t);
+        scrolled(w, t, old);
 }
 
 static void ensure_visible(ui_widget *w, tree *t, int i)
@@ -487,8 +498,9 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     tree *t = ui_widget_data(w);
     (void)event;
     (void)arg;
+    int old = t->top;
     t->top = ui_scroll_value(bar);
-    inv_text(w, t);
+    scrolled(w, t, old);
 }
 
 static void hover_fired(int id, void *user)

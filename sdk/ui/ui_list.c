@@ -28,6 +28,9 @@ typedef struct {
     int drop;             // the drop row (ui_list_set_drop_row), -1: none
     bool bar_shown;
     ui_widget *bar;
+    int icon_w, icon_h;   // one size for every row's icon; 0: no icons
+    int ncols;            // 0: no columns, no header
+    struct { char *title; int width; int align; } col[UI_LIST_MAX_COLUMNS];
 } list;
 
 static int list_proc(ui_widget *w, int msg, void *arg);
@@ -36,12 +39,26 @@ static int list_proc(ui_widget *w, int msg, void *arg);
 
 static int row_h(ui_widget *w)
 {
-    return ui_font_height(w) + 2;
+    const list *l = ui_widget_data(w);
+    int fh = ui_font_height(w);
+    return (l->icon_h > fh ? l->icon_h : fh) + 2;
+}
+
+// The header is one row high; the rows start below it.
+static int head_h(ui_widget *w)
+{
+    const list *l = ui_widget_data(w);
+    return l->ncols > 0 ? row_h(w) : 0;
+}
+
+static int rows_y(ui_widget *w)
+{
+    return BORDER + head_h(w);
 }
 
 static int visible_rows(ui_widget *w)
 {
-    int n = (w->h - 2 * BORDER) / row_h(w);
+    int n = (w->h - 2 * BORDER - head_h(w)) / row_h(w);
     return n < 1 ? 1 : n;
 }
 
@@ -60,7 +77,7 @@ static int top_max(ui_widget *w, const list *l)
 
 static void inv_text(ui_widget *w, const list *l)
 {
-    ui_widget_invalidate_rect(w, BORDER, BORDER, text_w(w, l), w->h - 2 * BORDER);
+    ui_widget_invalidate_rect(w, BORDER, rows_y(w), text_w(w, l), w->h - rows_y(w) - BORDER);
 }
 
 static void inv_row(ui_widget *w, const list *l, int i)
@@ -68,7 +85,7 @@ static void inv_row(ui_widget *w, const list *l, int i)
     if (i < l->top || i >= l->top + visible_rows(w))
         return;
     int rh = row_h(w);
-    ui_widget_invalidate_rect(w, BORDER, BORDER + (i - l->top) * rh, text_w(w, l), rh);
+    ui_widget_invalidate_rect(w, BORDER, rows_y(w) + (i - l->top) * rh, text_w(w, l), rh);
 }
 
 // Show or hide the scrollbar and keep its range and the top row in line
@@ -77,16 +94,27 @@ static void layout(ui_widget *w, list *l)
 {
     if (l->bar == NULL)
         return;
-    if (ui__vscroll_layout(w, l->bar, &l->bar_shown, BORDER, l->it->n, visible_rows(w), &l->top))
+    if (ui__vscroll_layout(w, l->bar, &l->bar_shown, BORDER, head_h(w), l->it->n, visible_rows(w), &l->top))
         inv_text(w, l);
 }
 
 // Scroll to row t (clamped): true when the view moved.
+// The rows moved from old_top: the card moves their pixels, only the rows scrolled in are
+// painted (16.28e).
+static void scrolled(ui_widget *w, const list *l, int old_top)
+{
+    int rh = row_h(w);
+    ui__scroll_area(w, (ui_rect){ BORDER, rows_y(w), text_w(w, l), visible_rows(w) * rh }, 0,
+                    (l->top - old_top) * rh,
+                    ui_color(ui_widget_enabled(w) ? UI_COLOR_FIELD : UI_COLOR_FACE));
+}
+
 static bool set_top(ui_widget *w, list *l, int t)
 {
+    int old = l->top;
     if (!ui__vscroll_set_top(&l->top, l->bar, t, top_max(w, l)))
         return false;
-    inv_text(w, l);
+    scrolled(w, l, old);
     return true;
 }
 
@@ -188,6 +216,96 @@ void ui__draw_cut(ui_widget *w, const char *text, int x, int y, int room, int co
     free(cut);
 }
 
+// The columns' x and width inside the text area: the width-0 column takes what the others leave.
+static void col_layout(ui_widget *w, const list *l, int *x, int *cw)
+{
+    int fixed = 0, pos = 0;
+    for (int i = 0; i < l->ncols; i++)
+        fixed += l->col[i].width;
+    int flex = text_w(w, l) - fixed;
+    flex = flex < 0 ? 0 : flex;
+    for (int i = 0; i < l->ncols; i++) {
+        cw[i] = l->col[i].width != 0 ? l->col[i].width : flex;
+        x[i] = pos;
+        pos += cw[i];
+    }
+}
+
+// Cell k of a row's text (cells are split on '\t'): its start, and its length in *len
+// (NULL and 0 when the row has fewer cells).
+static const char *cell_of(const char *t, int k, size_t *len)
+{
+    for (; k > 0; k--) {
+        t = strchr(t, '\t');
+        if (t == NULL) {
+            *len = 0;
+            return NULL;
+        }
+        t++;
+    }
+    const char *e = strchr(t, '\t');
+    *len = e != NULL ? (size_t)(e - t) : strlen(t);
+    return t;
+}
+
+// Draw len bytes of s in a cell room pixels wide at x, aligned (a cut one starts at the left).
+static void draw_cell(ui_widget *w, const char *s, size_t len, int x, int y, int room, int align,
+                      int color)
+{
+    if (s == NULL || len == 0 || room <= 0)
+        return;
+    char *c = malloc(len + 1);
+    if (c == NULL)
+        return;
+    memcpy(c, s, len);
+    c[len] = '\0';
+    int tw = ui_text_width(w, c), dx = 0;
+    if (tw <= room && align != UI_ALIGN_LEFT)
+        dx = align == UI_ALIGN_RIGHT ? room - tw : (room - tw) / 2;
+    ui__draw_cut(w, c, x + dx, y, room - dx, color);
+    free(c);
+}
+
+static void paint_header(ui_widget *w, const list *l, bool en)
+{
+    int x[UI_LIST_MAX_COLUMNS], cw[UI_LIST_MAX_COLUMNS], hh = head_h(w);
+    ui_draw_rect(w, BORDER, BORDER, w->w - 2 * BORDER, hh, ui_color(UI_COLOR_FACE), true);
+    col_layout(w, l, x, cw);
+    int fg = ui_color(en ? UI_COLOR_TEXT : UI_COLOR_TEXT_DISABLED), ty = BORDER + (hh - ui_font_height(w)) / 2;
+    for (int i = 0; i < l->ncols; i++) {
+        ui_draw_bevel(w, BORDER + x[i], BORDER, cw[i], hh, false);
+        draw_cell(w, l->col[i].title, strlen(l->col[i].title), BORDER + x[i] + PAD, ty,
+                  cw[i] - 2 * PAD, l->col[i].align, fg);
+    }
+}
+
+static void paint_row(ui_widget *w, const list *l, const ui_item *item, int ry, int rh, int tw,
+                      int color)
+{
+    int ty = ry + (rh - ui_font_height(w)) / 2, iy = ry + (rh - l->icon_h) / 2;
+    int room = l->icon_w > 0 ? l->icon_w + 3 : 0;
+    if (l->ncols == 0) {
+        if (room > 0 && item->icon >= 0)
+            ui_draw_image(w, BORDER + PAD, iy, item->icon);
+        ui__draw_cut(w, item->text, BORDER + PAD + room, ty, tw - 2 * PAD - room, color);
+        return;
+    }
+    int x[UI_LIST_MAX_COLUMNS], cw[UI_LIST_MAX_COLUMNS];
+    col_layout(w, l, x, cw);
+    for (int i = 0; i < l->ncols; i++) {
+        int cx = BORDER + x[i] + PAD, croom = cw[i] - 2 * PAD;
+        if (i == 0 && room > 0) {
+            if (item->icon >= 0)
+                ui_draw_image(w, cx, iy, item->icon);
+            cx += room;
+            croom -= room;
+        }
+        size_t len;
+        const char *c = cell_of(item->text, i, &len);
+        draw_cell(w, c, len, cx, ty, croom, l->col[i].align, color);
+    }
+}
+
 static void paint(ui_widget *w, const list *l, const ui_paint *p)
 {
     bool en = ui_widget_enabled(w);
@@ -195,28 +313,30 @@ static void paint(ui_widget *w, const list *l, const ui_paint *p)
     int fg = ui_color(en ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
     int sel_bg = ui_color(en ? UI_COLOR_HIGHLIGHT : UI_COLOR_TEXT_DISABLED);
     int sel_fg = ui_color(en ? UI_COLOR_HIGHLIGHT_TEXT : UI_COLOR_FACE);
-    int tw = text_w(w, l), rh = row_h(w), vis = visible_rows(w);
-    int x0 = p->x > BORDER ? p->x : BORDER, y0 = p->y > BORDER ? p->y : BORDER;
+    int tw = text_w(w, l), rh = row_h(w), vis = visible_rows(w), ry0 = rows_y(w);
+    int x0 = p->x > BORDER ? p->x : BORDER, y0 = p->y > ry0 ? p->y : ry0;
     int x1 = p->x + p->w < BORDER + tw ? p->x + p->w : BORDER + tw;
     int y1 = p->y + p->h < w->h - BORDER ? p->y + p->h : w->h - BORDER;
     if (x1 > x0 && y1 > y0)
         ui_draw_rect(w, x0, y0, x1 - x0, y1 - y0, bg, true);
+    if (l->ncols > 0 && p->y < ry0)
+        paint_header(w, l, en);
     for (int i = l->top; i < l->it->n && i < l->top + vis; i++) {
-        int ry = BORDER + (i - l->top) * rh;
+        int ry = ry0 + (i - l->top) * rh;
         if (ry + rh <= p->y || ry >= p->y + p->h)
             continue;
         const ui_item *item = &l->it->v[i];
         bool on = l->popup ? i == l->cur : item->selected;
         if (on)
             ui_draw_rect(w, BORDER, ry, tw, rh, sel_bg, true);
-        ui__draw_cut(w, item->text, BORDER + PAD, ry + 1, tw - 2 * PAD, on ? sel_fg : fg);
+        paint_row(w, l, item, ry, rh, tw, on ? sel_fg : fg);
     }
     if (l->drop >= l->top && l->drop < l->it->n && l->drop < l->top + vis)
-        ui_draw_rect(w, BORDER, BORDER + (l->drop - l->top) * rh, tw, rh, sel_bg, false);
+        ui_draw_rect(w, BORDER, ry0 + (l->drop - l->top) * rh, tw, rh, sel_bg, false);
     if (en && !l->popup && ui_widget_has_focus(w)) {
         int row = l->cur >= 0 ? l->cur : 0;
         if (row >= l->top && row < l->top + vis)
-            ui_draw_focus(w, BORDER, BORDER + (row - l->top) * rh, tw, rh);
+            ui_draw_focus(w, BORDER, ry0 + (row - l->top) * rh, tw, rh);
     }
     if (l->popup)
         ui_draw_rect(w, 0, 0, w->w, w->h, ui_color(UI_COLOR_EDGE), false);
@@ -224,14 +344,12 @@ static void paint(ui_widget *w, const list *l, const ui_paint *p)
         ui_draw_bevel(w, 0, 0, w->w, w->h, true);
 }
 
-// ---- Mouse ----------------------------------------------------------------------------
-
 // The row under y (widget coordinates), -1 when none.
 static int row_at(ui_widget *w, const list *l, int y)
 {
-    if (y < BORDER)
+    if (y < rows_y(w))
         return -1;
-    int r = l->top + (y - BORDER) / row_h(w);
+    int r = l->top + (y - rows_y(w)) / row_h(w);
     return r < l->it->n && r < l->top + visible_rows(w) ? r : -1;
 }
 
@@ -281,7 +399,7 @@ static void context_at_row(ui_widget *w, const list *l, ui_context *c)
     if (row < 0 || row >= visible_rows(w))
         return;   // scrolled away: the widget's bottom-left
     c->x = BORDER;
-    c->y = BORDER + (row + 1) * row_h(w);
+    c->y = rows_y(w) + (row + 1) * row_h(w);
 }
 
 // During a drag over this list: the edge bands scroll (ui_drag.c).
@@ -295,7 +413,7 @@ static int drag_scroll(ui_widget *w, list *l, ui_drag_scroll *s)
     }
     int rh = row_h(w);
     s->dir = 0;
-    if (s->y < rh && l->top > 0)
+    if (s->y < rows_y(w) + rh && l->top > 0)
         s->dir = -1;
     else if (s->y >= w->h - rh && l->top < top_max(w, l))
         s->dir = 1;
@@ -337,14 +455,14 @@ static int mouse_move(ui_widget *w, list *l, const ui_mouse *m)
         return 1;
     int vis = visible_rows(w), r;
     bool scrolled = false;
-    if (m->y < BORDER) {
+    if (m->y < rows_y(w)) {
         scrolled = set_top(w, l, l->top - 1);
         r = l->top;
-    } else if (m->y >= BORDER + vis * row_h(w)) {
+    } else if (m->y >= rows_y(w) + vis * row_h(w)) {
         scrolled = set_top(w, l, l->top + 1);
         r = l->top + vis - 1;
     } else {
-        r = l->top + (m->y - BORDER) / row_h(w);
+        r = l->top + (m->y - rows_y(w)) / row_h(w);
     }
     r = r >= l->it->n ? l->it->n - 1 : r;
     if (r == l->cur && !scrolled)
@@ -409,8 +527,9 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     list *l = ui_widget_data(w);
     (void)event;
     (void)arg;
+    int old = l->top;
     l->top = ui_scroll_value(bar);
-    inv_text(w, l);
+    scrolled(w, l, old);
 }
 
 static int list_proc(ui_widget *w, int msg, void *arg)
@@ -423,7 +542,7 @@ static int list_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_FIT: {
         ui_size *s = arg;
         s->w = FIT_CELLS * ui_text_width(w, "0") + 2 * BORDER + UI_SCROLL_SIZE;
-        s->h = FIT_ROWS * row_h(w) + 2 * BORDER;
+        s->h = FIT_ROWS * row_h(w) + head_h(w) + 2 * BORDER;
         return 1;
     }
     case UI_MSG_RESIZE:
@@ -475,6 +594,8 @@ static int list_proc(ui_widget *w, int msg, void *arg)
         return 1;
     case UI_MSG_DESTROY:
         ui__items_clear(&l->own);
+        for (int i = 0; i < l->ncols; i++)
+            free(l->col[i].title);
         return 1;
     }
     return ui_default_proc(w, msg, arg);
@@ -806,5 +927,84 @@ int ui_list_set_drop_row(ui_widget *w, int index)
         l->drop = index;
         inv_row(w, l, index);
     }
+    return 0;
+}
+
+// ---- Icons and columns (16.38) ---------------------------------------------------------
+
+static list *list_of(ui_widget *w, const char *fn)
+{
+    if (!ui__alive(w, fn))
+        return NULL;
+    if (w->proc != list_proc) {
+        ui__fail(fn, EINVAL, "not a list box");
+        return NULL;
+    }
+    return ui_widget_data(w);
+}
+
+int ui_list_set_icon_size(ui_widget *w, int icon_w, int icon_h)
+{
+    list *l = list_of(w, "ui_list_set_icon_size");
+    if (l == NULL)
+        return -1;
+    if (icon_w < 0 || icon_h < 0 || icon_w > 64 || icon_h > 64 || (icon_w == 0) != (icon_h == 0))
+        return ui__fail("ui_list_set_icon_size", EINVAL, "%dx%d: both 0, or both 1-64", icon_w,
+                        icon_h);
+    l->icon_w = icon_w;
+    l->icon_h = icon_h;
+    ui__refit(w);
+    layout(w, l);
+    ui_widget_invalidate(w);
+    return 0;
+}
+
+int ui_list_set_icon(ui_widget *w, int index, int slot)
+{
+    list *l = list_of(w, "ui_list_set_icon");
+    if (l == NULL || !index_ok(l->it, index, "ui_list_set_icon"))
+        return -1;
+    if (slot < -1 || slot > 1023)
+        return ui__fail("ui_list_set_icon", EINVAL, "slot %d: not -1 or 0-1023", slot);
+    l->it->v[index].icon = slot;
+    inv_row(w, l, index);
+    return 0;
+}
+
+int ui_list_set_columns(ui_widget *w, const ui_list_column *cols, int n)
+{
+    list *l = list_of(w, "ui_list_set_columns");
+    if (l == NULL)
+        return -1;
+    if (n < 0 || n > UI_LIST_MAX_COLUMNS || (n > 0 && cols == NULL))
+        return ui__fail("ui_list_set_columns", EINVAL, "%d columns (0-%d)", n, UI_LIST_MAX_COLUMNS);
+    int flex = 0;
+    for (int i = 0; i < n; i++) {
+        if (cols[i].title == NULL || !ui__utf8_valid(cols[i].title))
+            return ui__fail("ui_list_set_columns", EINVAL, "column %d: title NULL or invalid UTF-8", i);
+        if (cols[i].width < 0 || cols[i].align < UI_ALIGN_LEFT || cols[i].align > UI_ALIGN_RIGHT)
+            return ui__fail("ui_list_set_columns", EINVAL, "column %d: width %d, align %d", i,
+                            cols[i].width, cols[i].align);
+        flex += cols[i].width == 0;
+    }
+    if (flex > 1)
+        return ui__fail("ui_list_set_columns", EINVAL, "%d columns with width 0 (at most 1)", flex);
+    char *titles[UI_LIST_MAX_COLUMNS];
+    for (int i = 0; i < n; i++) {
+        titles[i] = strdup(cols[i].title);
+        if (titles[i] == NULL) {
+            while (i-- > 0)
+                free(titles[i]);
+            return ui__fail("ui_list_set_columns", ENOMEM, "out of memory");
+        }
+    }
+    for (int i = 0; i < l->ncols; i++)
+        free(l->col[i].title);
+    l->ncols = n;
+    for (int i = 0; i < n; i++)
+        l->col[i].title = titles[i], l->col[i].width = cols[i].width, l->col[i].align = cols[i].align;
+    ui__refit(w);
+    layout(w, l);
+    ui_widget_invalidate(w);
     return 0;
 }

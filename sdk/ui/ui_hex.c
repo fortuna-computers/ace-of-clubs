@@ -154,15 +154,27 @@ static void moved(hexv *h)
     ui__undo_seal(&h->undo);
 }
 
+// The rows moved from old_top: the card moves their pixels, only the rows scrolled in are
+// painted (16.28e).
+static void scrolled(ui_widget *w, int old_top, int top)
+{
+    int fh = ui_font_height(w);
+    ui__scroll_area(w, (ui_rect){ BORDER, PAD, w->w - 2 * BORDER - UI_SCROLL_SIZE,
+                                  vis_rows(w) * fh },
+                    0, (top - old_top) * fh,
+                    ui_color(ui_widget_enabled(w) ? UI_COLOR_FIELD : UI_COLOR_FACE));
+}
+
 static void set_top(ui_widget *w, hexv *h, int t)
 {
     int max = top_max(w, h);
     t = t < 0 ? 0 : t > max ? max : t;
     if (t == h->top)
         return;
+    int old = h->top;
     h->top = t;
     ui_scroll_set_value(h->vbar, t);
-    ui_widget_invalidate(w);
+    scrolled(w, old, t);
 }
 
 static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
@@ -170,8 +182,9 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     (void)event;
     (void)arg;
     ui_widget *w = user;
+    int old = data_of(w)->top;
     data_of(w)->top = ui_scroll_value(bar);
-    ui_widget_invalidate(w);
+    scrolled(w, old, data_of(w)->top);
 }
 
 static void range(const hexv *h, size_t *lo, size_t *hi)

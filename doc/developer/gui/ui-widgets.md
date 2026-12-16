@@ -240,6 +240,12 @@ int ui_list_current(ui_widget *w);
 int ui_list_show(ui_widget *w, int index);
 int ui_list_row_at(ui_widget *w, int x, int y);        // the row at x, y (widget coordinates), -1: none
 int ui_list_set_drop_row(ui_widget *w, int index);     // outline a row as drop target, -1: none
+
+#define UI_LIST_MAX_COLUMNS 16
+typedef struct { const char *title; int width; int align; } ui_list_column;
+int ui_list_set_icon_size(ui_widget *w, int icon_w, int icon_h);   // both 0 (none) or both 1-64
+int ui_list_set_icon(ui_widget *w, int index, int slot);           // -1: none, else 0-1023
+int ui_list_set_columns(ui_widget *w, const ui_list_column *cols, int n);   // n = 0: none
 ```
 
 A list of one-line rows, each with its UTF-8 text (copied) and an `intptr_t`
@@ -272,6 +278,31 @@ isn't a list box). Both are for drag and drop: see
 [Drag and drop](ui.md#drag-and-drop). With a `UI_DRAG_BEGIN` callback, a plain
 press on a selected row no longer selects it at once: it waits for the release
 (then the row alone is selected) or for the drag.
+
+**Icons.** `ui_list_set_icon_size` sets one size for every row (both 0 for no
+icons); `ui_list_set_icon` gives a row an image slot (-1: none), drawn before
+the text and centered in the row. The program owns the slots and uploads them
+again on `UI_LOST`, as for `ui_draw_image`; the list never owns one. A row
+without an icon keeps the space, so the text lines up. Rows grow to the icon's
+height plus 2 when it is taller than the font. The icon stays with its row
+through `ui_list_insert` and `ui_list_remove`.
+
+**Columns.** With `ui_list_set_columns` the list shows a header row (raised,
+one row high) above the rows: it stays while the rows scroll, is not clickable
+(`ui_list_row_at` gives -1 on it, a click selects nothing) and the scroll bar
+starts below it. A row's text is split on `\t` into the columns' cells: a
+missing cell is empty, an extra one is ignored, one that doesn't fit is cut.
+`width` is in pixels; a column with width 0 takes what the others leave (at
+most one such column); `align` is `UI_ALIGN_LEFT`, `UI_ALIGN_CENTER` or
+`UI_ALIGN_RIGHT` (a cut cell is drawn from the left). The icon goes in the
+first column. The titles are copied; `n` = 0 removes the columns. `ui_list_text`
+returns the whole text with its tabs. A height of 0 fits 8 rows plus the header.
+
+Each of the three calls returns 0, or -1 with `EINVAL` for a widget that isn't
+a list box (a drop-down included) or a value out of range (a size of 0x5 or
+65x1, a slot or row out of range, more than 16 columns, a NULL or invalid
+title, a negative width, a bad `align`, two columns of width 0), or `ENOMEM`;
+nothing changes on an error.
 
 ## Drop-down
 

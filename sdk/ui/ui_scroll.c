@@ -456,23 +456,24 @@ bool ui__vscroll_set_top(int *top, ui_widget *bar, int t, int max)
     return true;
 }
 
-bool ui__vscroll_layout(ui_widget *w, ui_widget *bar, bool *bar_shown, int border, int n, int vis,
-                     int *top)
+bool ui__vscroll_layout(ui_widget *w, ui_widget *bar, bool *bar_shown, int border, int head, int n,
+                        int vis, int *top)
 {
     int max = n - vis > 0 ? n - vis : 0;
     bool clamped = *top > max;
     if (clamped)
         *top = max;
     bool show = n > vis && w->h > 2 * border && w->w > 2 * border + UI_SCROLL_SIZE;
-    int bx = w->w - border - UI_SCROLL_SIZE, bh = w->h - 2 * border;
+    int bx = w->w - border - UI_SCROLL_SIZE, bh = w->h - 2 * border - head;
     int cx, cy, cw, ch;
     ui_widget_rect(bar, &cx, &cy, &cw, &ch);
-    if (show && (cx != bx || cy != border || cw != UI_SCROLL_SIZE || ch != bh))
-        ui_widget_move(bar, bx, border, UI_SCROLL_SIZE, bh);
+    if (show && (cx != bx || cy != border + head || cw != UI_SCROLL_SIZE || ch != bh))
+        ui_widget_move(bar, bx, border + head, UI_SCROLL_SIZE, bh);
     if (show != *bar_shown) {
         *bar_shown = show;
         ui_widget_show(bar, show);
-        ui_widget_invalidate_rect(w, border, border, w->w - 2 * border, w->h - 2 * border);
+        ui_widget_invalidate_rect(w, border, border + head, w->w - 2 * border,
+                                  w->h - 2 * border - head);
     }
     ui_scroll_set(bar, 0, n, vis, *top);
     return clamped;

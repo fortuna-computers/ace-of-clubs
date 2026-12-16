@@ -30,6 +30,7 @@ Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9
   - **Menus:** File (Open Enter, New Folder Ctrl+Shift+N, Rename F2, Delete Del, Close), Edit (Cut, Copy, Paste, Select All Ctrl+A), View (Up Backspace, Refresh F5); the same items as a context menu on list rows and tree nodes, greyed where they don't apply.
   - **Left out:** list columns, properties, Yes to all, cross-window drag, a Lua binding of drag-and-drop.
   - Why: Andre's picks; Explorer is the theme; the pure core (9.9b) keeps the file logic testable on the host.
+- **2026-12-15, List icons and columns (16.38).** (Andre.) Replaces "no icons, no columns" above. Icons have color 0 transparent (the FVB header's transparent byte was 255, so the background drew black; fixes the tree's drive and folder too). Three row icons, 16x16 drawn in code: folder (the tree's), executable (a small window with a title bar; the execute bit, 16.7) and other file (a page with a folded corner). Columns Name (fill, left), Size (70 px, right), Modified (110 px, `YYYY-MM-DD HH:MM` local time). Size `512 B`, `1.2 KB`, `3.4 MB`; empty for folders. Date empty when `st_mtime` is 0 (ROM). Folder names lose the trailing `/` (the icon says it); folders stay first. Library side: ui.md "List icons and columns (16.38)".
 
 ## Open questions
 

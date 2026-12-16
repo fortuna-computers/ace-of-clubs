@@ -37,6 +37,8 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
   - **Games (5.4j).** The `game` runner accepts a `.tl` script, or a folder with `main.tl`, and loads Teal through `tl.lua`'s loader, so `.tl` modules can be `require`d too. Each run pays `tl.lua`'s load time. Why: Andre's choice A; `game.d.tl` makes this useful. Plan `.claude/plans/teal-game.md`.
   - Why: Andre's choice A of three (Ace and PC; PC only; Ace only). Running on the Ace is what lets the IDE use Teal, and the PC check stops the `.d.tl` files from drifting. Plans `teal-decls.md`, `teal-docs.md`.
 
+- **2026-12-16, Teal stdlib snapshot (5.4l).** (Andre.) The type check of the prelude and stdlib inside `tl.new_env` takes 3.4 s of CPU on the board on every `tl` run (of ~5.7 s for `catchtl`), and its result never changes. So it is built once on the PC: `stdlib_globals`, `last_typeid` and `fresh_typevar_ctr` are serialized as a table graph (create the nodes, then link them) and compiled with `luac` into `/sys/lualib/tl_stdlib.luac`. A small `tl_lua.sed` patch makes the `if not stdlib_globals` branch load it first. A missing snapshot, or one with a different `tl.VERSION`, falls back to the normal check (the second case says so on stderr). `lua55.d.tl` stays per env (tl.lua:7721), outside the snapshot. GC tuning was measured and rejected (about 15% at best). A half-day spike (5.4l1) comes first and reports to Andre. Not planned yet: an output cache by content hash, and IDE check on save. Plan `.claude/plans/teal-stdlib-snapshot.md`.
+
 ## Open questions
 
 - [ ] Ctrl-C interrupting the running chunk instead of ending `lua` (needs signals: the TTY's handler would call a program's SIGINT handler).

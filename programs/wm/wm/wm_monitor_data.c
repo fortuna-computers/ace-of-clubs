@@ -10,7 +10,7 @@
 #define LINE_H 9                   // tiny5 (slot 4) cell height
 #define CHART_W MON_HIST
 #define CHART_H 24
-#define GAP 3
+#define GAP 6                      // between sections
 #define BAR_H 6
 
 void mon_hist_push(mon_hist *h, int percent)
@@ -124,10 +124,11 @@ void mon_layout_make(int screen_w, int bar_h, mon_layout *o)
     }
     o->temp = (mon_rect){ ix, cy, iw, LINE_H };
     o->up = (mon_rect){ ix, cy + LINE_H, iw, LINE_H };
-    o->host = (mon_rect){ ix, cy + 2 * LINE_H, iw, LINE_H };
-    o->ip = (mon_rect){ ix, cy + 3 * LINE_H, iw, LINE_H };
-    o->pub = (mon_rect){ ix, cy + 4 * LINE_H, iw, LINE_H };
-    cy += 5 * LINE_H + GAP;
+    cy += 2 * LINE_H + GAP;
+    o->host = (mon_rect){ ix, cy, iw, LINE_H };
+    o->ip = (mon_rect){ ix, cy + LINE_H, iw, LINE_H };
+    o->pub = (mon_rect){ ix, cy + 2 * LINE_H, iw, LINE_H };
+    cy += 3 * LINE_H + GAP;
     o->sd_label = (mon_rect){ ix, cy, iw, LINE_H };
     o->sd_bar = (mon_rect){ ix, cy + LINE_H, iw, BAR_H };
     cy += LINE_H + BAR_H + MARGIN;

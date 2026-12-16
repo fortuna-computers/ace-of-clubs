@@ -194,6 +194,9 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Decoded samples are 2 bytes/sample in PSRAM:** a long MOD or MP3 loaded as a sound can hit ENOMEM (documented in `doc/game/audio.md`).
 - **MP3 music stutter next to a busy game** is a check by hand.
 
+## XM (16.39)
+- Provisional (plan `plans/xm.md`): libxm's float math calls mapped to exported double functions in `sdk/xm/compat/xm_math.h` instead of adding float functions to the ABI (`sdk/symbols.txt`); length and seek by a 1000 Hz scan, accuracy to check by ear; interpolation and ramping on until the smoke measures the cost.
+
 ## Review fixes (16.11-16.26)
 - **No board tests** for: `exit()` with a thread in stdio, empty-env spawn, `map_image` failure, forced eject with files open, concurrent `ace_ntp_sync`, zero-length TLS read, two threads writing one TLS socket, a CR LF terminal, a client hung mid-`WINDOW_CREATE`. Host or build checks only.
 - **`ui_slider_value`/progress and `ui_scroll_value`** (a legal value of -1 or 0 cannot be told from an error): left unchanged; needs errno or an interface change (Andre's call).

@@ -113,6 +113,24 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
   easy to get wrong); one reader interface for every front end and games.
   The rest a defaults sheet Andre accepted.
 
+- **2026-12-15, XM playback (16.39).** Andre's pick: vendor **libxm**
+  (Artefact2, WTFPL, XM only, ~3k lines, no allocation, float mixing) into
+  `sdk/xm/` **beside** micromod (over libxmp-lite replacing micromod, and
+  jar_xm). Reader `<xmfile.h>` (prefix `xmf_`; libxm's own header is
+  `xm.h`) with `<mod.h>`'s shape, int16 stereo at 44100 Hz, several open per
+  process (libxm has no globals), files over 8 MB `EFBIG`. libxm has no
+  length call and calls its seek broken: length and seek by a fast scan at
+  1000 Hz with the loop count at 1 (the song ends at its first loop). Built
+  with int16 samples, linear interpolation and ramping on (quality first;
+  ramping off first if the board smoke is too slow), verbose off. Behind
+  `<audiofile.h>` as `AF_XM`; `af_info_t.mod_channels` keeps its name and
+  holds an XM's channels too ("tracker channels"). Front ends: `.xm` in
+  play, player, Files; game music gets it through `af_open`. Toolchain gaps
+  (no `<stdbit.h>`, no float math in the ABI) are shims in `sdk/xm/compat/`.
+  First subtask is a build-and-speed smoke that stops on failure. Why: the
+  smallest change; MOD stays on its proven replayer. The rest a defaults
+  sheet Andre accepted. Plan `plans/xm.md`.
+
 ## Open
 
 - A Lua binding for `<wav.h>` (and the PCM fd), if a Lua game needs sound.

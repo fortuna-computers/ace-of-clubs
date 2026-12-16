@@ -6,12 +6,13 @@ Browses the user documentation (`doc/`, copied to `/sys/doc/` in the firmware) i
 
 Filled by 9.12b and 9.12c (file -> one-line purpose).
 
-- `programs/wm/help/help.c`: the program: window, tree, page view, history (two 32-entry arrays), links, menu (Go: Back/Forward/Contents).
+- `programs/wm/help/help.c`: the program: window, tree, page view, history (two 32-entry arrays), links, menu (View: Show Tree; Go: Back/Forward/Contents).
 - `programs/wm/help/help_tree.h`, `help_tree.c`: parses `doc/README.md`'s first list of links into a `help_node` tree (md4c; pure C).
 - `programs/wm/help/test/test_help_tree.c`: host test on small texts and on the real README (every page must exist under `doc/`).
 
 ## Decisions
 
+- **2026-12-16, Show Tree (Ctrl+B).** (Andre asked for a way to maximize the text.) A checked View menu item hides the tree and gives the page the whole window (the tree is hidden with `ui_widget_show`, not destroyed, so the selection and history survive); focus moves to the page when hiding. Shown at start; the choice isn't remembered between runs. Page: `doc/user/apps/gui/help.md`.
 - **2026-12-13, Help (9.12).** (Andre.)
   - **Its own program**, separate from the viewer (mdview.md, "Markdown viewer (9.11)"): fixed navigation, no editing, no search (search is a later task).
   - **The tree is `doc/README.md`'s list**, parsed at run time with md4c (vendored by 9.2.18a): each list item is a node named after its link's text, pointing to the link's page; nested lists are its children. An item with several links (the `sh, init, config, ...` rows) gives one leaf per link, at that item's level. A first node "Contents" shows the README itself. So the tree follows the docs with no second index to keep in sync.

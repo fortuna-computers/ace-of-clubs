@@ -14,4 +14,4 @@ window manager must be running.
 - [Tutorial: Catch](tutorial.md)
 - [game.h](game-h.md)
 - [Sound](audio.md): beep and synth effects
-- [Games in Lua](lua.md): `require "game"`, and the `game` runner
+- [Games in Lua](lua.md): `require "game"`, and the `game` runner; games can also be written in [Teal](../developer/lua/teal.md)

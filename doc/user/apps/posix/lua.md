@@ -41,6 +41,8 @@ The built-in modules include `posix`, `ace` (the system's own functions),
 `socket` and `ssl`: see the [Lua modules](../../../developer/lua/README.md).
 Writing a C module: [developer documentation](../../../developer/README.md).
 
+See also: [`tl`](tl.md), the Teal compiler (Lua with types; [cheatsheet](../../../developer/lua/teal.md)).
+
 ## Examples
 
 ```sh

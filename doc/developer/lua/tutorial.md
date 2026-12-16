@@ -158,6 +158,13 @@ A `.lua` file in `/sd/lib/lua/` is found by `require`, as is a C module (a
 a script running in the background across boots, make it a
 [service](../examples/ex-service.md).
 
+## Typed Lua: Teal
+
+The same programs can be written in [Teal](teal.md), Lua with type
+annotations: `tl check` finds typos and `nil` mistakes before the program runs.
+The [Teal cheatsheet](teal.md) shows the syntax and the Ace's declarations for
+the modules above.
+
 ## Where next
 
 - The [examples](../examples/README.md): small programs, each in C and Lua.

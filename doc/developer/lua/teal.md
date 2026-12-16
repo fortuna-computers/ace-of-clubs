@@ -342,8 +342,9 @@ a deliberately unused one `_`, or `tl check --wdisable unused`.
 
 ## More
 
-- Upstream's Teal tutorial covers everything here and more: its copy comes with
-  the system's documentation soon (`teal/tutorial.md`).
+- Upstream's Teal tutorial covers everything here and more, more slowly. It is
+  not shipped with the system: read it on the Teal project's site
+  (github.com/teal-language/tl, the `docs` folder).
 - The [IDE](../../user/apps/gui/ide.md) runs Teal projects (`main.tl` with
   `tl run`), checks them (Run > Check, Ctrl+F7), builds them to Lua and goes to
   definitions; New Project can make a Teal project.

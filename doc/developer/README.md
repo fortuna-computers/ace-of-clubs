@@ -15,6 +15,6 @@ How to write programs for Ace of Clubs. Games have their own part:
 - [service.h: the service manager](service.md)
 - [POSIX and standard C headers](posix/README.md)
 - [Ace of Clubs headers](ace/README.md)
-- [Lua modules](lua/README.md)
+- [Lua modules](lua/README.md), and the [Teal cheatsheet](lua/teal.md)
 - [GUI development](gui/README.md)
 - [Examples](examples/README.md)

@@ -72,5 +72,10 @@ interpreter.md "Teal (5.4)". What the code also needs:
 - a1: the measurements above (no committed test).
 - a2: `make teal-check` (in `make test`), `test/board/tl.t`.
 
-## Open
-- The CLI's dependencies (a1 step 6a) and bytecode (6b): Andre decides after a1.
+## Decided by Andre after 5.4a1 (2026-12-16)
+- CLI: vendor upstream's `tl` and `argparse` (pure Lua, one file, in `programs/teal/`); no own CLI.
+- Bytecode: yes, precompile `tl.lua` (startup was ~6.6 s). Andre OKs installing Lua 5.5 on the host
+  (the ROM build needs its `luac`; build from lua.org source into a user folder, check that the
+  bytecode loads on the board: header sizes, 32-bit target).
+- PC compat (Andre had no preference): with Lua 5.5 on the host, `make teal-check` runs `tl` on it and
+  needs neither `compat53` nor a shim. Fallback only if that fails: a `table.move` shim in the check script.

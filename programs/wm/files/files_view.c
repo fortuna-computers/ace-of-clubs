@@ -10,6 +10,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+#include "files_fmt.h"
 #include "files_icons.h"
 
 // ---- Reading a folder ---------------------------------------------------------------
@@ -30,14 +31,22 @@ static int compare(const void *a, const void *b)
     return c != 0 ? c : strcmp(x->name, y->name);
 }
 
-static bool entry_is_dir(const char *dir, const struct dirent *de)
+// Fill is_dir, and for the list (full) is_exec, size and mtime too, from d_type and stat.
+static void entry_fill(const char *dir, const struct dirent *de, bool full, fv_entry *e)
 {
-    if (de->d_type != DT_UNKNOWN)
-        return de->d_type == DT_DIR;
+    e->is_dir = de->d_type == DT_DIR;
+    if (de->d_type != DT_UNKNOWN && !full)
+        return;
     char path[FP_PATH_MAX];
     struct stat st;
-    return fp_join(path, sizeof path, dir, de->d_name) == 0 && stat(path, &st) == 0
-           && S_ISDIR(st.st_mode);
+    if (fp_join(path, sizeof path, dir, de->d_name) != 0 || stat(path, &st) != 0)
+        return;
+    e->is_dir = S_ISDIR(st.st_mode);
+    if (e->is_dir)
+        return;
+    e->is_exec = (st.st_mode & S_IXUSR) != 0;
+    e->size = st.st_size;
+    e->mtime = st.st_mtime;
 }
 
 // The entries of dir, sorted. -1 and errno on failure (nothing is kept).
@@ -52,8 +61,9 @@ static int scan(const char *dir, bool dirs_only, fv_entry **out, int *n_out)
     while ((de = readdir(d)) != NULL) {
         if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0)
             continue;
-        bool is_dir = entry_is_dir(dir, de);
-        if (dirs_only && !is_dir)
+        fv_entry ent = { 0 };
+        entry_fill(dir, de, !dirs_only, &ent);
+        if (dirs_only && !ent.is_dir)
             continue;
         if (n == cap) {
             fv_entry *g = realloc(e, (size_t)(cap ? cap * 2 : 32) * sizeof *e);
@@ -69,7 +79,8 @@ static int scan(const char *dir, bool dirs_only, fv_entry **out, int *n_out)
             err = ENOMEM;
             break;
         }
-        e[n].is_dir = is_dir;
+        ent.name = e[n].name;
+        e[n] = ent;
         n++;
     }
     closedir(d);
@@ -196,23 +207,37 @@ void fv_refresh_tree(fview *v, const char *path)
 
 // ---- The list ----------------------------------------------------------------------------
 
-// A folder's name ends in '/'.
+// "name<TAB>size<TAB>date": the list's columns (a folder has no size).
 static void row_text(const fv_entry *e, char *out, size_t size)
 {
-    snprintf(out, size, "%s%s", e->name, e->is_dir ? "/" : "");
+    char sz[24] = "", date[24];
+    if (!e->is_dir)
+        ff_size(e->size, sz, sizeof sz);
+    ff_date(e->mtime, date, sizeof date);
+    snprintf(out, size, "%s\t%s\t%s", e->name, sz, date);
 }
 
 static void add_row(fview *v, int i)
 {
-    char text[FP_NAME_MAX + 2];
-    row_text(&v->e[i], text, sizeof text);
-    if (ui_list_add(v->list, text, i) >= 0)
-        return;
-    // Not valid UTF-8: show '?' for the bytes that are not ASCII.
-    for (char *c = text; *c; c++)
-        if ((unsigned char)*c >= 0x80)
-            *c = '?';
-    ui_list_add(v->list, text, i);
+    char text[FP_NAME_MAX + 48];
+    const fv_entry *e = &v->e[i];
+    row_text(e, text, sizeof text);
+    int row = ui_list_add(v->list, text, i);
+    if (row < 0) {
+        // Not valid UTF-8: show '?' for the bytes that are not ASCII in the name.
+        char fixed[FP_NAME_MAX + 1];
+        snprintf(fixed, sizeof fixed, "%s", e->name);
+        for (char *c = fixed; *c; c++)
+            if ((unsigned char)*c >= 0x80)
+                *c = '?';
+        fv_entry shown = *e;
+        shown.name = fixed;
+        row_text(&shown, text, sizeof text);
+        row = ui_list_add(v->list, text, i);
+    }
+    if (row >= 0)
+        ui_list_set_icon(v->list, row, e->is_dir ? files_icon_folder()
+                                       : e->is_exec ? files_icon_exec() : files_icon_file());
 }
 
 int fv_show(fview *v, const char *path)
@@ -334,13 +359,9 @@ void fv_status(fview *v, char *out, size_t size)
     if (selected == 1 && fv_row_path(v, first, path, sizeof path, &is_dir) == 0 && !is_dir
         && stat(path, &st) == 0) {
         const char *name = strrchr(path, '/') + 1;
-        double kb = (double)st.st_size / 1024;
-        if (st.st_size < 1024)
-            snprintf(out, size, "%s  %lld B", name, (long long)st.st_size);
-        else if (kb < 1024)
-            snprintf(out, size, "%s  %.1f KB", name, kb);
-        else
-            snprintf(out, size, "%s  %.1f MB", name, kb / 1024);
+        char sz[24];
+        ff_size(st.st_size, sz, sizeof sz);
+        snprintf(out, size, "%s  %s", name, sz);
         return;
     }
     snprintf(out, size, "%d selected", selected);

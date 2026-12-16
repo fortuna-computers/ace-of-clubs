@@ -482,6 +482,7 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- Files (16.38): the list shows an icon per row (folder, program, other file) on a transparent background, and the Name, Size and Modified columns lined up under their header, also after scrolling and resizing the window; the tree's icons keep a transparent background.
 - `ls` in a terminal shows programs green; double-click in Files on an executable (opens in term), a non-executable ELF (hexedit) and a `#!` script (term) (16.7c).
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.

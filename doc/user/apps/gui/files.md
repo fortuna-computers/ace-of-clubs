@@ -16,9 +16,11 @@ does not exist is an error (exit 1); more than one argument is a usage error
 
 On the left a tree of folders, one root per volume (`sys`, `sd`); a folder opens
 with its `[+]` box and is read only then. On the right the contents of the
-selected folder: folders first (their names end in `/`), then files, each group
-in alphabetical order without regard to case. Files starting with a dot are
-shown. The title is the folder's path. The bar at the bottom says how many items
+selected folder, in three columns: **Name** (with an icon: a folder, a program
+with the execute bit, or any other file), **Size** and **Modified** (date and
+time; a folder has no size, a file in `/sys` no date). Folders come first, then
+files, each group in alphabetical order without regard to case. Files starting
+with a dot are shown. The title is the folder's path. The bar at the bottom says how many items
 the folder holds, how many are selected, or the name and size of the one file
 selected (B, KB or MB).
 

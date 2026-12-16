@@ -1,4 +1,4 @@
-// files_icons.h: the file manager's two tree icons (a drive and a folder),
+// files_icons.h: the file manager's icons (a drive, a folder, a file and a program),
 // 16x16 images kept in card slots owned by the program.
 #ifndef FILES_ICONS_H
 #define FILES_ICONS_H
@@ -9,5 +9,7 @@ int files_icons_upload(void);
 // The slots; -1 until files_icons_upload worked.
 int files_icon_drive(void);
 int files_icon_folder(void);
+int files_icon_file(void);   // a plain file
+int files_icon_exec(void);   // a program
 
 #endif

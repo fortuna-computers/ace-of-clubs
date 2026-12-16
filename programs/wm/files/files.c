@@ -725,6 +725,10 @@ static bool build(void)
     if (app.v.tree == NULL || app.v.list == NULL || app.status == NULL)
         return false;
     ui_tree_set_icon_size(app.v.tree, 16, 16);
+    ui_list_set_icon_size(app.v.list, 16, 16);
+    ui_list_column cols[] = { { "Name", 0, UI_ALIGN_LEFT }, { "Size", 70, UI_ALIGN_RIGHT },
+                              { "Modified", 110, UI_ALIGN_LEFT } };
+    ui_list_set_columns(app.v.list, cols, 3);
     ui_on(app.v.tree, UI_EXPAND, on_expand, NULL);
     ui_on(app.v.tree, UI_CHANGED, on_tree_changed, NULL);
     ui_on(app.v.tree, UI_CONTEXT, on_context, NULL);

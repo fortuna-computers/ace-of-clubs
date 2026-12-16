@@ -2,6 +2,7 @@
 // as FVB images (4 bits per pixel, color 0 transparent).
 #include "files_icons.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <wm_client.h>
@@ -10,7 +11,7 @@
 #define HEADER 9
 #define IMAGE_BYTES (HEADER + SIZE / 2 * SIZE)
 
-static int drive_slot = -1, folder_slot = -1;
+static int drive_slot = -1, folder_slot = -1, file_slot = -1, exec_slot = -1;
 
 static void put(uint8_t *img, int x, int y, int color)
 {
@@ -39,18 +40,40 @@ static void draw_drive(uint8_t *img)
     put(img, 12, 10, 10);             // the light
 }
 
+static void draw_file(uint8_t *img)
+{
+    for (int y = 1; y <= 14; y++) {
+        for (int x = 3; x <= 12; x++) {
+            if (x - 9 > y)
+                continue;   // the folded corner is cut off
+            bool edge = x == 3 || x == 12 || y == 1 || y == 14 || x - 9 == y;
+            put(img, x, y, edge ? 8 : 15);
+        }
+    }
+}
+
+static void draw_exec(uint8_t *img)
+{
+    rect(img, 1, 2, 14, 13, 8, 15);   // the window
+    for (int y = 3; y <= 4; y++)      // its title bar
+        for (int x = 2; x <= 13; x++)
+            put(img, x, y, 1);
+}
+
+// Draw one icon into a transparent image and upload it, taking the slot on the first call.
+static int upload_one(int *slot, void (*draw)(uint8_t *))
+{
+    uint8_t img[IMAGE_BYTES] = { 'F', 'B', 1, SIZE, 0, SIZE, 0, 0, 0 };   // color 0 is transparent
+    draw(img);
+    if (*slot < 0)
+        *slot = wm_image_alloc();
+    return *slot < 0 ? -1 : wm_upload(*slot, img, sizeof img);
+}
+
 int files_icons_upload(void)
 {
-    uint8_t drive[IMAGE_BYTES] = { 'F', 'B', 1, SIZE, 0, SIZE, 0, 255, 0 };
-    uint8_t folder[IMAGE_BYTES] = { 'F', 'B', 1, SIZE, 0, SIZE, 0, 255, 0 };
-    draw_drive(drive);
-    draw_folder(folder);
-    if (drive_slot < 0)
-        drive_slot = wm_image_alloc();
-    if (folder_slot < 0)
-        folder_slot = wm_image_alloc();
-    if (drive_slot < 0 || folder_slot < 0 || wm_upload(drive_slot, drive, sizeof drive) < 0
-        || wm_upload(folder_slot, folder, sizeof folder) < 0) {
+    if (upload_one(&drive_slot, draw_drive) < 0 || upload_one(&folder_slot, draw_folder) < 0
+        || upload_one(&file_slot, draw_file) < 0 || upload_one(&exec_slot, draw_exec) < 0) {
         perror("files: icons upload");
         return -1;
     }
@@ -59,3 +82,5 @@ int files_icons_upload(void)
 
 int files_icon_drive(void) { return drive_slot; }
 int files_icon_folder(void) { return folder_slot; }
+int files_icon_file(void) { return file_slot; }
+int files_icon_exec(void) { return exec_slot; }

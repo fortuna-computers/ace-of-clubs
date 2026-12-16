@@ -7,6 +7,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <sys/types.h>
+#include <time.h>
 
 #include "files_path.h"
 #include "ui.h"
@@ -14,6 +16,9 @@
 typedef struct {
     char *name;
     bool is_dir;
+    bool is_exec;    // a file with the owner's execute bit
+    off_t size;      // files only
+    time_t mtime;    // 0: unknown (a ROM file)
 } fv_entry;
 
 typedef struct {

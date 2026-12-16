@@ -13,7 +13,8 @@ Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9
 - `programs/wm/files/files_job.[ch]`: runs one `fj_job` in the UI: a one-shot 0 ms `ui_timer` steps it, the progress dialog opens after 500 ms (label, bar, Cancel), the clash box (Yes/No/Cancel), one `done` callback at the end.
 - `programs/wm/files/files.c`: the program (9.9c, 9.9d): window and layout, menus (greyed by selection and folder, resent only when they change), context menus, Open, New Folder, Rename, Delete, Cut/Copy/Paste and the drag handlers (`drop_effect`: Win95 rule) on top of `files_job`, a 1 s timer reaping the programs it started. A root widget catches Backspace (Up).
 - `programs/wm/files/files_view.[ch]`: the two panes over the file system: tree roots and lazy folders, a node's path built from the names up to the root (no node data), the list of the current folder (row data = entry index), selected paths, the status text.
-- `programs/wm/files/files_icons.[ch]`: the drive and folder images, drawn in code and uploaded to program-owned slots (again on `UI_LOST`).
+- `programs/wm/files/files_icons.[ch]`: the drive, folder, file and program images, drawn in code on a transparent background and uploaded to program-owned slots (again on `UI_LOST`).
+- `programs/wm/files/files_fmt.[ch]`: the list's size ("1.5 KB") and date ("2026-12-15 10:04") text (pure, host-tested).
 - `programs/wm/files/test/test_files.c`: host tests of the three (in `make test`).
 
 ## Decisions

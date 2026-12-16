@@ -81,7 +81,6 @@ Nothing open.
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 | 16.7 Tell an executable file from a non-executable one: FAT's System attribute is the execute bit, `#!` scripts (filesystem.md DECISIONS "Executable bit (16.7)"). 16.7a kernel: modes, `chmod`/`fchmodat`, `access`, create mode, `EACCES` on spawn, `/sys` bits, the `chmod` tool (done 2026-12-15). 16.7b `#!` in spawn (done 2026-12-15). 16.7c sh lookup and message, `ls` color, Files, httpd uploads (done 2026-12-15). | ✅ | a: M, b: S, c: M | a: Opus, b: Sonnet, c: Sonnet |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
-| 16.38 Files list: icons with a transparent background, an icon per row (folder, executable, other file), date and size columns (ui.md and files.md DECISIONS "List icons and columns (16.38)"). a: `ui_list` icons, columns and header (done 2026-12-15); b: Files uses them, transparency fix, size and date (`.claude/plans/files-list-columns.md`, after a). | ✅ | b: S | b: Sonnet |
 | 16.39 Audio: the quality is very bad; the headphones play nothing; the player has no XM support (WAV, MP3 and MOD only). Andre checks the headphones first (`play` in sh, the speaker switched off, the DAC's wiring). Needs a PLAN session (`/planning`): find the cause of the bad sound (rate, mixer, I2S, DAC), pick an outside library (Andre agreed to one in principle, 2026-12-15; which one is still his call) and XM. |  |  |  |
 
 
@@ -386,3 +385,4 @@ What the shell (3) needs from the kernel.
 - [x] 16.40 Markdown widget (`ui_md`) (inline code spans stay on one line when they fit).
 - [x] 16.9 fd use-after-free in threaded processes (a syscall holds its own reference to the file; plan fd-refs.md).
 - [x] 16.28 GUI flicker (a-e: WM back buffers, sdk/ui repaints less, scrolling moves pixels; plans flicker-*.md).
+- [x] 16.38 Files list (a: ui_list icons, columns, header; b: Files shows icons per row, Size and Modified columns, transparent icons; plans list-columns.md, files-list-columns.md).

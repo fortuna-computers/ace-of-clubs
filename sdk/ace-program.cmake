@@ -51,7 +51,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
                -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm" -I "${ACE_SDK}/service"
-               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util"
+               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util"
                -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1)   # what zlib's ./configure would set (<zconf.h>)
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
 # fc_parser_feed()): a program that draws adds it to its SOURCES;
@@ -108,6 +108,8 @@ set(ACE_WAV "${ACE_SDK}/wav/wav.c")
 set(ACE_MP3 "${ACE_SDK}/mp3/mp3.c")
 # The MOD reader (<mod.h>, 11.12a): micromod is #included by mod.c, so this is one source.
 set(ACE_MOD "${ACE_SDK}/mod/mod.c")
+# The XM reader (<xmfile.h>, 16.39c): libxm in four sources (README.ace there).
+set(ACE_XM "${ACE_SDK}/xm/xmfile.c" "${ACE_SDK}/xm/libxm_xm.c" "${ACE_SDK}/xm/libxm_load.c" "${ACE_SDK}/xm/libxm_play.c")
 # One reader over both (<audiofile.h>, 11.11c).
 set(ACE_AUDIOFILE "${ACE_SDK}/audiofile/audiofile.c" ${ACE_WAV} ${ACE_MP3} ${ACE_MOD})
 # The game library loads sounds through it (9.17h3).

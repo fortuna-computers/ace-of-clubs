@@ -41,6 +41,7 @@ page:
   - [WAV reader](developer/wav.md)
   - [MP3 reader](developer/mp3.md)
   - [MOD reader](developer/mod.md)
+  - [XM reader](developer/xm.md)
   - [Audio file reader (WAV or MP3)](developer/audiofile.md)
   - [service.h: the service manager](developer/service.md)
   - [POSIX and standard C headers](developer/posix/README.md)

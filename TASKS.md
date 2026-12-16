@@ -83,7 +83,7 @@ Nothing open.
 | 16.39 Audio: bad sound and XM. Likely cause (2026-12-15): an I2S framing fault (headphones clean only at volume 4-10 %; speaker never); XM through libxm. Decisions: `modules/kernel/audio.md` "Audio quality (16.39)", `modules/apps/player.md` "XM playback (16.39)". |  |  |  |
 | 16.39a kshell `audio sweep` (I2S format sweep, diagnostic driver calls); Andre fills the listening table; stop and report. Done 2026-12-15 (05e30f7); table in OPEN_QUESTIONS "Audio wiring unknowns" | S |  |
 | 16.39b The I2S format follows the speaker setting (speaker on = 16/16 Philips, off = 32/16 for the headphones), default volume rechecked by ear. Done 2026-12-15; Andre listens at volume 50 on both outputs (COVERAGE "Checks by hand") | S |  |
-| 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests | `xm.md` | M |  |
+| 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests. Done 2026-12-15; board smoke: 8 channels all playing = 29 % of real time, 32 = 109 % (plan `xm.md` kept for 16.39d) | `xm.md` | M |  |
 | 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t` | `xm.md` | S |  |
 | 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. | `term-inset.md` | S | Sonnet |
 

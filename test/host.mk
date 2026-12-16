@@ -619,6 +619,11 @@ TESTS += test_mod
 test_mod_SRC   = ../sdk/mod/test/test_mod.c ../sdk/mod/mod.c
 test_mod_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mod -DFIX_DIR=\"../sdk/mod/test\"
 
+TESTS += test_xmfile
+test_xmfile_SRC   = ../sdk/xm/test/test_xmfile.c ../sdk/xm/xmfile.c ../sdk/xm/libxm_xm.c ../sdk/xm/libxm_load.c ../sdk/xm/libxm_play.c
+test_xmfile_FLAGS = -std=gnu23 -Wno-error -D_DEFAULT_SOURCE -I ../sdk/xm -I ../sdk/xm/compat -DFIX_DIR=\"../sdk/xm/test\"
+test_xmfile_LDLIBS  = -lm
+
 TESTS += test_audiofile
 test_audiofile_SRC   = ../sdk/audiofile/test/test_audiofile.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c
 test_audiofile_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod -DFIX_DIR=\"../sdk/mp3/test\" -DMOD_DIR=\"../sdk/mod/test\"

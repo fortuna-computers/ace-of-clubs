@@ -37,7 +37,7 @@ ACE_BUILD ?= build
 ace_cross_prefix = $(patsubst %gcc,%,$(ACE_CC))
 
 ACE_CFLAGS  = -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections \
-              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/service -I $(ACE_SDK)/ui -I $(ACE_SDK)/game -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include -I $(ACE_SDK)/md4c -I $(ACE_SDK)/wav -I $(ACE_SDK)/mp3 -I $(ACE_SDK)/mod -I $(ACE_SDK)/audiofile -I $(ACE_SDK)/util \
+              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/service -I $(ACE_SDK)/ui -I $(ACE_SDK)/game -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include -I $(ACE_SDK)/md4c -I $(ACE_SDK)/wav -I $(ACE_SDK)/mp3 -I $(ACE_SDK)/mod -I $(ACE_SDK)/xm -I $(ACE_SDK)/xm/compat -I $(ACE_SDK)/audiofile -I $(ACE_SDK)/util \
               -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1   # what zlib's ./configure would set (<zconf.h>)
 ACE_LDFLAGS = -shared -nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Bsymbolic \
               -Wl,-u,program_rodata_align
@@ -96,6 +96,8 @@ ACE_WAV := $(ACE_SDK)/wav/wav.c
 ACE_MP3 := $(ACE_SDK)/mp3/mp3.c
 # The MOD reader (<mod.h>, 11.12a): micromod is #included by mod.c, so this is one source.
 ACE_MOD := $(ACE_SDK)/mod/mod.c
+# The XM reader (<xmfile.h>, 16.39c): libxm in four sources (README.ace there).
+ACE_XM := $(ACE_SDK)/xm/xmfile.c $(ACE_SDK)/xm/libxm_xm.c $(ACE_SDK)/xm/libxm_load.c $(ACE_SDK)/xm/libxm_play.c
 # One reader over both (<audiofile.h>, 11.11c): the usual entry for playing audio files.
 ACE_AUDIOFILE := $(ACE_SDK)/audiofile/audiofile.c $(ACE_WAV) $(ACE_MP3) $(ACE_MOD)
 # The game library loads sounds through it (9.17h3).
@@ -114,7 +116,7 @@ ACE_UI_MD := $(wildcard $(ACE_SDK)/ui/md/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
               $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/md/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
-              $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/util/*.h $(ACE_SDK)/wav/wav.h $(ACE_SDK)/mp3/minimp3.h $(ACE_SDK)/mp3/mp3.h $(ACE_SDK)/mod/mod.h $(ACE_SDK)/mod/micromod.h $(ACE_SDK)/mod/micromod.c $(ACE_SDK)/audiofile/audiofile.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
+              $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/util/*.h $(ACE_SDK)/wav/wav.h $(ACE_SDK)/mp3/minimp3.h $(ACE_SDK)/mp3/mp3.h $(ACE_SDK)/mod/mod.h $(ACE_SDK)/mod/micromod.h $(ACE_SDK)/mod/micromod.c $(ACE_SDK)/xm/xmfile.h $(ACE_SDK)/xm/xm.h $(ACE_SDK)/xm/xm_config.h $(ACE_SDK)/xm/compat/stdbit.h $(ACE_SDK)/xm/src/xm_internal.h $(ACE_SDK)/xm/src/xm.c $(ACE_SDK)/xm/src/load.c $(ACE_SDK)/xm/src/play.c $(ACE_SDK)/audiofile/audiofile.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
               $(wildcard $(ACE_SDK)/libgit2/ace/*.h $(ACE_SDK)/libgit2/include/*.h $(ACE_SDK)/libgit2/include/git2/*.h) \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 

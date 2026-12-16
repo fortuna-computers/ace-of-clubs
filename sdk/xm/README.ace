@@ -1,0 +1,14 @@
+libxm (Artefact2, WTFPL v2; see LICENSE)
+https://github.com/Artefact2/libxm
+Commit f39f47cbd5738e996483a1dcb2283ac6f7038b7c (master, 2026-11-19),
+vendored 2026-12-15 (task 16.39c).
+
+Upstream files unchanged: src/xm.c, load.c, play.c and xm_internal.h (analyze.c
+is left out: nothing needs it). xm.h is src/xm.h.in with the one CMake
+substitution done by hand (@XM_SAMPLE_TYPE@ -> int16_t). CMake would also pass
+the XM_* options as compile definitions: here the three wrappers
+libxm_xm.c, libxm_load.c and libxm_play.c (one per source: xm_internal.h has no
+include guard) set them through xm_config.h before #including the upstream
+file. xm_config.h also maps the float math libxm calls (exp2f, log2f, sqrtf) to
+the double functions the ABI exports, and compat/stdbit.h gives the one
+<stdbit.h> function libxm uses (newlib has no <stdbit.h>). ABI exports. To update, re-copy the four files and xm.h.in, then run test_xmfile.

@@ -18,6 +18,8 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 
 - `sdk/mp3/mp3.h`, `mp3.c`: the MP3 reader over minimp3 (11.11b; `ACE_MP3` in `sdk/ace.mk` and `ace-program.cmake`); `sdk/mp3/test/test_mp3.c` (host) with fixtures `*.mp3` made by `make_fixtures.sh` (needs the PC's ffmpeg).
 
+- `sdk/xm/`: the XM reader (16.39c): `xmfile.h`, `xmfile.c` over libxm (`src/` unchanged, `xm.h` by hand, `libxm_{xm,load,play}.c` wrappers, `xm_config.h` build options and math shims, `compat/stdbit.h`; `README.ace`); `ACE_XM`; host test `test/test_xmfile.c` with `make_xm.py` fixtures; board smoke `programs/tests/xmsmoke/`.
+
 - `sdk/audiofile/audiofile.[ch]`: one reader over WAV, MP3 and MOD (`mod_sniff`) by sniffing the first bytes (11.11c; `ACE_AUDIOFILE`); `test/test_audiofile.c` (host). `play` and `player` link it.
 
 - `programs/sh/play/`: `play.c` (the program), `play_core.[ch]` (time and info text, seek, key parser), `test/test_play.c` (host), `make_tone_wav.py` (made `programs/tests/tone.wav`) (11.10b); board test `test/board/audio.t`.

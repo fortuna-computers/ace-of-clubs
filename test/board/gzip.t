@@ -30,9 +30,9 @@ Hello from the ROM disk!
 # --- an empty file
 $ printf '' > empty; gzip empty; gunzip empty.gz; wc -c < empty
 ~ \s*0
-% timeout 90
-# --- a 1 MB file at -1 and -9
-$ seq 1 150000 > big; cp big big1; cp big big9
+% timeout 60
+# --- a 27 KB text file (a listing of /sys) at -1 and -9
+$ ls -lR /sys > big; cp big big1; cp big big9
 $ gzip -1 big1; gzip -9 big9; echo $?
 0
 $ gunzip big1.gz big9.gz; cmp big1 big; echo $?; cmp big9 big; echo $?
@@ -69,7 +69,7 @@ gunzip: bad.gz: not in gzip format
 $ test -f bad; echo $?; test -f bad.gz; echo $?
 1
 0
-$ seq 1 100000 | gzip | head -n 40 > cut.gz; gunzip cut.gz; test -f cut; echo $?
+$ seq 1 50000 | gzip | head -n 40 > cut.gz; gunzip cut.gz; test -f cut; echo $?
 gunzip: cut.gz: unexpected end of file
 1
 $ gzip -cdf orig

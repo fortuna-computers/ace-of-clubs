@@ -302,7 +302,7 @@ static void test_errscan(void)
 static void test_tree_sort(void)
 {
     CHECK(!ide_tree_shown("") && !ide_tree_shown(".") && !ide_tree_shown("..")
-          && !ide_tree_shown(".hidden") && ide_tree_shown("main.lua") && ide_tree_shown("a.b"));
+          && !ide_tree_shown(".hidden") && ide_tree_shown(".project") && ide_tree_shown("main.lua") && ide_tree_shown("a.b"));
     ide_entry e[] = { { "zeta.lua", false }, { "Sub", true }, { "alpha.lua", false },
                       { "lib", true }, { "Beta.c", false }, { "beta.c", false } };
     ide_tree_sort(e, 6);

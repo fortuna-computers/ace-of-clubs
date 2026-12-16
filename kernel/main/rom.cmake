@@ -266,7 +266,7 @@ endfunction()
 set(rom_subdirs sh wm games tests tests/catch tests/gamequit tests/gameerr lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl lib games/common)   # lib: sources shared by programs (8.6b1)
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl teal lib games/common)   # lib: sources shared by programs (8.6b1)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).
@@ -400,6 +400,8 @@ while(luasocket_files)
     list(POP_FRONT luasocket_files luasocket_name luasocket_path)
     rom_add("${luasocket_name}" "${luasocket_path}")
 endwhile()
+# Teal compiler (programs/teal/, task 5.4): upstream's tl.lua unchanged.
+rom_add("lualib/tl.lua" "${CMAKE_CURRENT_LIST_DIR}/../../programs/teal/tl.lua")
 # /sys/sh/sh/[ is test under its other name, sharing its bytes (test.c checks
 # argv[0] for "[" and then wants a closing "]").
 if(DEFINED sbase_test_path)

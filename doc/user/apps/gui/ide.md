@@ -60,7 +60,8 @@ folder without `.project` opens as it is, and gets one when it closes.
 ## The tree
 
 The project folder is the top node, open. Folders come first, then files,
-each sorted by name; names starting with `.` are hidden. A folder's contents
+each sorted by name; names starting with `.` are hidden, except
+`.project`. A folder's contents
 are read when it opens. A single click or the arrow keys select a file;
 **Enter** or a double-click opens it in a tab. View > Refresh Tree reads the
 open folders again (files changed by other programs show up then).

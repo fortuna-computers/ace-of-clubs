@@ -9,9 +9,11 @@
 #include <ace/path.h>
 #include <path_util.h>
 
+#include "ide_project.h"
+
 bool ide_tree_shown(const char *name)
 {
-    return name[0] != '\0' && name[0] != '.';
+    return name[0] != '\0' && (name[0] != '.' || strcmp(name, IDE_PROJECT_FILE) == 0);
 }
 
 static int entry_cmp(const void *a, const void *b)

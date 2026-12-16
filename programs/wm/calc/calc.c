@@ -34,6 +34,7 @@
 #define PROG_CH 26
 #define MAX_BUTTONS 40
 #define BASE_LINES 5          // HEX, DEC, OCT and BIN on two lines
+#define GROUPS_H (88 + 54 + 88 + 2 * GAP)   // Width, Sign and Base groups and the gaps
 #define BIN_HALF 39           // 8 groups of 4 and 7 spaces: 32 bits
 
 // One button: label, key code, and its place in the grid (cell units).
@@ -358,7 +359,7 @@ static void open_window(void)
 {
     int w = app.programmer ? 6 * PROG_CW + 5 * GAP + 92 + 3 * MARGIN
                            : 4 * STD_CW + 3 * GAP + 2 * MARGIN;
-    int h = app.programmer ? 124 + 6 * PROG_CH + 5 * GAP + MARGIN
+    int h = app.programmer ? 124 + GROUPS_H + MARGIN   // the three radio groups are taller than the keys
                            : 44 + 6 * STD_CH + 5 * GAP + MARGIN;
     ui_window *win = ui_window_new("Calculator", w, h, 0);
     if (win == NULL) {

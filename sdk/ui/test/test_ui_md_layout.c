@@ -139,7 +139,10 @@ static void test_code(void)
     // Inline code: a background 1 px wider each side.
     expect("a `bc` d", 200, "4 4 \"a \"; 4 18 \"bc\" c; 4 32 \" d\"");
     box = deco(UI_MD_D_BOX, 0);
-    CHECK(count_decos(UI_MD_D_BOX) == 1 && box->x == 17 && box->w == 16 && box->y == 4 && box->h == 14);
+    CHECK(count_decos(UI_MD_D_BOX) == 1 && box->x == 17 && box->w == 16 && box->y == 4 && box->h == 14);    // A span with spaces stays on one line (16.40): it moves whole to the next.
+    expect("aaaaaa `bb cc`", 78, "4 4 \"aaaaaa\"; 18 4 \"bb cc\" c");
+    // ... unless it is wider than the line: then it breaks like a long word.
+    expect("`aa bb cc dd`", 78, "4 4 \"aa bb cc d\" c; 18 4 \"d\" c");
 }
 
 static void test_lists(void)

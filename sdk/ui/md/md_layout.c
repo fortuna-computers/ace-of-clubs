@@ -245,6 +245,14 @@ static int finish_line(st *s, int f0, int left, int right, int cells, int align,
     return 0;
 }
 
+// A cell that holds a word together: a character, or a space inside inline
+// code (a code span stays on one line unless it is wider than the line).
+static bool in_word(const st *s, int i)
+{
+    const cell *c = &s->cl[i];
+    return c->kind == C_CHAR || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_MD_CODE));
+}
+
 // Lays out s->cl between left and right from y: wraps at spaces (dropped at a
 // wrap), breaks a word longer than a line at the character, and starts a new
 // line at a hard break. Always at least one line; *y_end is below the last.
@@ -262,15 +270,15 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
     } while (0)
     while (i < n) {
         if (s->cl[i].kind == C_BRK) { END_LINE(); i++; continue; }
-        if (s->cl[i].kind == C_SPACE) {
+        if (s->cl[i].kind == C_SPACE && !in_word(s, i)) {
             int k = i;
-            while (k < n && s->cl[k].kind == C_SPACE) k++;
+            while (k < n && s->cl[k].kind == C_SPACE && !in_word(s, k)) k++;
             if (col > 0) { sp0 = i; nsp = k - i; }
             i = k;
             continue;
         }
         int j = i;
-        while (j < n && s->cl[j].kind == C_CHAR) j++;
+        while (j < n && in_word(s, j)) j++;
         int wl = j - i;
         if (col > 0 && col + nsp + wl > cols) END_LINE();
         if (nsp > 0) {

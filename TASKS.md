@@ -26,15 +26,20 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
-| 5.4 Teal support (a typed Lua dialect; the compiler `tl`). Subtasks 5.4a-i, in order. |  |  |  |
-| &nbsp;&nbsp;&nbsp;5.4a Install the Teal compiler on the PC (for the Teal `.d.tl` files and checks). Needs Andre's OK first: a new tool (CLAUDE.md, "ask before adding any new tool"). | | S |  |
-| &nbsp;&nbsp;&nbsp;5.4b Teal declarations (`.d.tl`) for every Lua library on the Ace (the `ace`, `posix`, `ui`, `game`, `socket`, `ssl` modules and the Lua standard library), checked with the compiler. | | M | |
-| &nbsp;&nbsp;&nbsp;5.4c References to Teal in all documentation (user, developer, Help). | | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;5.4d Teal cheatsheet in the documentation (offline: no internet on the Ace). | | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;5.4e IDE: run Teal projects (compile, then run the result). | | M | |
-| &nbsp;&nbsp;&nbsp;5.4f IDE: syntax highlighting for Teal (`.tl`). | | S | |
-| &nbsp;&nbsp;&nbsp;5.4g IDE: Ctrl+click on a function opens its definition (file and line). | | M | |
-| &nbsp;&nbsp;&nbsp;5.4i IDE: an error in Lua or Teal shows its location (file and line) as a link; clicking it opens the file at that line. | | S | |
+| 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
+| &nbsp;&nbsp;&nbsp;5.4a1 Vendor `tl.lua`, smoke test on the board (time, memory, 5.5 issues, the CLI's dependencies), stop and report. `teal-compiler.md` | ✅ | S | Opus |
+| &nbsp;&nbsp;&nbsp;5.4a2 `/sys/sh/tl` as Andre picks after a1, `make teal-check` on the PC, `tl.t`, `tl.md`. `teal-compiler.md` | ✅ | S | Opus |
+| &nbsp;&nbsp;&nbsp;5.4b1 Teal declarations for `ace`, `posix`, `game`. `teal-decls.md` | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4b2 Teal declarations for `ui`, `socket`, `ssl`, Lua 5.5's additions. `teal-decls.md` | ✅ | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4c Teal in the docs: upstream tutorial, links from every Lua page. `teal-docs.md` | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4d Teal cheatsheet (offline), `teal` examples checked by `make examples-test`. `teal-docs.md` | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4e IDE: run Teal (Play `tl run`), Run > Check and Build to Lua, Teal New Project. `teal-ide.md` | ✅ | M | Opus |
+| &nbsp;&nbsp;&nbsp;5.4f IDE: Teal highlighting and folding (`code_lang_teal.c`, `UI_CODE_TYPE`). `teal-ide.md` | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4g1 Go to definition: the `tl_refs.lua` helper. `teal-goto-def.md` | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4g2 Go to definition: `UI_CODE_CTRL_CLICK` in the code editor. `teal-goto-def.md` | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4g3 Go to definition in the IDE: cache, Ctrl+click/F12, text-scan fallback. `teal-goto-def.md` | ✅ | M | Opus |
+| &nbsp;&nbsp;&nbsp;5.4i IDE: Ctrl+click an error location in the output opens it (`UI_TERM_CLICK`). `teal-ide.md` | ✅ | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4j `game` runs Teal games (`main.tl`). `teal-game.md` | ✅ | S | Sonnet |
 
 ### 9. GUI → needs 9.0
 

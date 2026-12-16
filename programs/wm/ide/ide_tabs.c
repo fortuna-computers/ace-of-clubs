@@ -129,6 +129,7 @@ static void on_editor(ui_widget *w, int event, void *arg, void *user)
     case UI_CHANGED: ide_tab_sync(user); break;
     case UI_CODE_CURSOR:
     case UI_CODE_VI_STATUS: ide_refresh(); break;
+    case UI_CODE_CTRL_CLICK: ide_def_goto(user, *(const ui_code_pos *)arg); break;
     case UI_CODE_FIND: ide_find_open(false); break;
     case UI_CODE_REPLACE: ide_find_open(true); break;
     }
@@ -248,6 +249,7 @@ static ui_widget *make_page(ide_file *f, const char *text, const char *raw, size
         ui_on(page, UI_CODE_VI_STATUS, on_editor, f);
         style_editor(page, false);
         ui_on(page, UI_CODE_FIND, on_editor, f);
+        ui_on(page, UI_CODE_CTRL_CLICK, on_editor, f);
         ui_on(page, UI_CODE_REPLACE, on_editor, f);
         break;
     case IDE_VIEW_MD:
@@ -381,6 +383,7 @@ bool ide_tab_save(ide_file *f)
     }
     stamp(f);
     ui_code_set_modified(f->page, false);
+    ide_def_invalidate();
     ide_tab_sync(f);
     return true;
 }
@@ -450,6 +453,7 @@ void ide_tab_step(int delta)
 
 void ide_tab_renamed(const char *from, const char *to)
 {
+    ide_def_invalidate();   // definitions may have moved
     size_t fl = strlen(from);
     int n = ui_tabs_count(app.tabs);
     for (int i = 0; i < n; i++) {
@@ -474,6 +478,7 @@ void ide_tab_renamed(const char *from, const char *to)
 
 void ide_tab_deleted(const char *path)
 {
+    ide_def_invalidate();   // definitions may have moved
     for (int i = ui_tabs_count(app.tabs) - 1; i >= 0; i--)   // an editor and a viewer may share it
         if (strcmp(file_at(i)->path, path) == 0)
             remove_tab(i);
@@ -549,6 +554,7 @@ static int reload(ide_file *f)
 
 void ide_tabs_reload_changed(void)
 {
+    ide_def_invalidate();   // definitions may have moved
     int n = ui_tabs_count(app.tabs);
     for (int i = 0; i < n; i++) {
         ide_file *f = file_at(i);

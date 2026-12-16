@@ -31,7 +31,7 @@ enum {
     M_FIND, M_FIND_NEXT, M_REPLACE, M_GOTO, M_COMMENT,
     M_SETTINGS, M_REFRESH, M_PREV_TAB, M_NEXT_TAB,
     M_NEW_PROJECT, M_OPEN_PROJECT, M_CLOSE_PROJECT, M_OPEN_EDITOR,
-    M_PLAY, M_STOP, M_GOTO_ERROR, M_OUTPUT,
+    M_PLAY, M_STOP, M_GOTO_ERROR, M_OUTPUT, M_GOTO_DEF,
     M_GIT_COMMIT, M_GIT_PULL, M_GIT_STATUS,
     M_ABOUT,
     M_RECENT0 = 100,   // M_RECENT0 + i: the i-th recent project
@@ -93,9 +93,9 @@ static void update_menu(void)
 {
     ide_file *cur = ide_tab_current();
     bool any = cur != NULL, editor = any && cur->view == IDE_VIEW_EDITOR, md = any && cur->view == IDE_VIEW_MD;
-    bool running = ide_run_running(), has_error = ide_run_error() != NULL;
+    bool running = ide_run_running(), has_error = ide_run_error() != NULL, can_def = ide_def_can_goto();
     long state = (any ? 1 : 0) | (editor ? 2 : 0) | (md ? 4 : 0) | (app.open ? 8 : 0)
-                 | (running ? 16 : 0) | (has_error ? 32 : 0) | (app.git ? 64 : 0) | ((long)app.menu_gen << 7);
+                 | (running ? 16 : 0) | (has_error ? 32 : 0) | (app.git ? 64 : 0) | (can_def ? 128 : 0) | ((long)app.menu_gen << 8);
     if (state == menu_state)
         return;
     menu_state = state;
@@ -103,7 +103,7 @@ static void update_menu(void)
     const uint8_t OFF = WM_MENU_DISABLED, SEP = WM_MENU_SEPARATOR;
     const uint8_t T = editor ? 0 : OFF, TA = any ? 0 : OFF, TP = app.open ? 0 : OFF;
     const uint8_t G = app.open && app.git ? 0 : OFF;
-    wm_menu_item items[64];
+    wm_menu_item items[72];
     size_t n = 0;
     char recent[IDE_RECENT_MAX][WM_MENU_LABEL_MAX + 1];
 #define ITEM(depth, flags, id, mods, key, label) \
@@ -130,6 +130,7 @@ static void update_menu(void)
     ITEM(1, T, M_FIND_NEXT, 0, WM_KEY_HID(0x3C), "Find Next");
     ITEM(1, T, M_REPLACE, C, 'h', "Replace...");
     ITEM(1, T, M_GOTO, C, 'g', "Go to Line...");
+    ITEM(1, can_def ? 0 : OFF, M_GOTO_DEF, 0, WM_KEY_HID(0x45), "Go to Definition");
     ITEM(1, T, M_COMMENT, C, '/', "Toggle Comment");
     ITEM(1, SEP, 0, 0, 0, "");
     ITEM(1, 0, M_SETTINGS, 0, 0, "Settings...");
@@ -215,6 +216,11 @@ static void update_status(void)
     if (err != NULL) {
         size_t len = strlen(t);
         snprintf(t + len, sizeof t - len, "%s%s", len > 0 ? " | " : "", err);
+    }
+    const char *def = ide_def_status();
+    if (def != NULL) {
+        size_t len = strlen(t);
+        snprintf(t + len, sizeof t - len, "%s%s", len > 0 ? " | " : "", def);
     }
     if (strcmp(t, ui_widget_text(app.status)) != 0)
         ui_widget_set_text(app.status, t);
@@ -469,6 +475,7 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_FIND_NEXT: find_next(); break;
     case M_REPLACE: ide_find_open(true); break;
     case M_GOTO: go_to_line(); break;
+    case M_GOTO_DEF: ide_def_goto_cursor(); break;
     case M_COMMENT: {
         ide_file *e = ide_tab_editor();
         if (e != NULL) {

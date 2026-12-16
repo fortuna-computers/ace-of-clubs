@@ -19,6 +19,9 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 - `programs/wm/ide/ide_settings.c`: Edit > Settings... dialog: five pages on `ui_tabs`, OK commits and applies (9.5e5).
 - `programs/wm/ide/ide_seq.[ch]`: a run's command queue (Play: one, Git: up to three), next on exit 0, the result line (14.24e).
 - `programs/wm/ide/ide_git.c`: the Git menu and buttons: `.git` check, Commit + Push, Pull (refresh, reload changed tabs, open conflicts), Status; porcelain on a pipe (14.24e).
+- `programs/wm/ide/ide_def.c`: Go to Definition: the `tl_refs.lua` helper on a watched pipe, per-file cache, request handling, the scan fallback's project walk (5.4g3).
+- `programs/wm/ide/ide_defs.[ch]`: parse of the helper's `L:C:LEN PATH:DL:DC` lines, lookup at a position (5.4g3).
+- `programs/wm/ide/ide_defscan.[ch]`: the text-scan fallback: word at a position, definition patterns (5.4g3).
 - `programs/wm/ide/ide_util.[ch]`: pure helpers: tree filter and sort, tab names, UTF-8 repair on load (9.5e2).
 - `programs/wm/ide/test/test_ide.c`: host tests of the core and `ide_util`, in `make test`.
 - `test/board/ide.t`: usage and errors, the window's title in `wm list`, nothing on stderr (9.5e2).

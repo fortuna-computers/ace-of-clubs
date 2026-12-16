@@ -4,6 +4,8 @@
 #include "../ide_kind.h"
 #include "../ide_recent.h"
 #include "../ide_seq.h"
+#include "../ide_defs.h"
+#include "../ide_defscan.h"
 #include "../ide_util.h"
 
 #include <errno.h>
@@ -380,11 +382,106 @@ static void test_porcelain(void)
     CHECK(ide_porcelain_conflict("UUx main") == NULL);
 }
 
+
+static void test_defs(void)
+{
+    ide_defs d;
+    ide_defs_init(&d);
+    CHECK(ide_defs_add_line(&d, "3:9:3 rmod.tl:4:12") == 0 && d.n == 1);
+    CHECK(d.v[0].line == 2 && d.v[0].col == 8 && d.v[0].len == 3 && d.v[0].dline == 3 && d.v[0].dcol == 11);
+    STREQ(d.v[0].path, "rmod.tl");
+    CHECK(ide_defs_add_line(&d, "10:1:1 /sd/my dir/a:b.lua:7:2") == 0);   // blanks and ':' in the path
+    STREQ(d.v[1].path, "/sd/my dir/a:b.lua");
+    CHECK(d.v[1].dline == 6 && d.v[1].dcol == 1);
+    const char *bad[] = { "", "3:9 x.tl:1:1", "3:9:3", "3:9:3 x.tl", "3:9:3 x.tl:1", "3:9:3 :1:1", "0:9:3 x.tl:1:1",
+                          "a:9:3 x.tl:1:1", "3:9:3 x.tl:1:z", "3:9:3 x.tl:1:1 extra", "3:9:3x x.tl:1:1" };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
+        errno = 0;
+        CHECK(ide_defs_add_line(&d, bad[i]) == -1 && errno == EINVAL);
+    }
+    CHECK(d.n == 2);
+    // find: the first and last byte of a name, not the bytes around it
+    CHECK(ide_defs_find(&d, 2, 8) == &d.v[0] && ide_defs_find(&d, 2, 10) == &d.v[0]);
+    CHECK(ide_defs_find(&d, 2, 7) == NULL && ide_defs_find(&d, 2, 11) == NULL && ide_defs_find(&d, 3, 8) == NULL);
+    ide_defs_free(&d);
+    // parse: a malformed line is skipped, CRLF and a missing last newline are fine
+    const char *out = "1:1:2 a.tl:1:1\nbroken\r\n\n2:5:1 b.tl:3:4\r\n3:1:1 c.tl:1:1";
+    CHECK(ide_defs_parse(&d, out, strlen(out)) == 3 && d.n == 3);
+    STREQ(d.v[1].path, "b.tl");
+    ide_defs_free(&d);
+}
+
+static bool dscan(const char *text, const char *w, int before, int *l, int *c)
+{
+    return ide_defscan_find(text, strlen(text), w, before, l, c);
+}
+
+static void test_defscan(void)
+{
+    char w[32];
+    int l, c;
+    // the word under a position
+    CHECK(ide_defscan_word("  foo_1.bar(x)", 14, 2, w, sizeof w) == 5 && !strcmp(w, "foo_1"));
+    CHECK(ide_defscan_word("  foo_1.bar(x)", 14, 8, w, sizeof w) == 3 && !strcmp(w, "bar"));
+    CHECK(ide_defscan_word("  foo_1.bar(x)", 14, 5, w, sizeof w) == 5);                        // inside
+    CHECK(ide_defscan_word("  foo_1.bar(x)", 14, 6, w, sizeof w) == 5);                        // just past the end
+    CHECK(ide_defscan_word("a  b", 4, 1, w, sizeof w) == 1 && !strcmp(w, "a"));
+    CHECK(ide_defscan_word("a + 12", 6, 5, w, sizeof w) == 0);                                  // a number
+    CHECK(ide_defscan_word("a + b", 5, 3, w, sizeof w) == 0 && ide_defscan_word("", 0, 0, w, sizeof w) == 0);
+    CHECK(ide_defscan_word("abcdef", 6, 1, w, 4) == 0);                                         // doesn't fit
+    // each pattern
+    CHECK(dscan("local function f() end", "f", -1, &l, &c) && l == 0 && c == 15);
+    CHECK(dscan("  function f()\nend", "f", -1, &l, &c) && l == 0 && c == 11);
+    CHECK(dscan("function M.f()\nend", "f", -1, &l, &c) && c == 11);
+    CHECK(dscan("function a.b:f()\nend", "f", -1, &l, &c) && c == 13);
+    CHECK(!dscan("function M.f()\nend", "M", -1, &l, &c));   // only the last component is defined
+    CHECK(dscan("local x = 1", "x", -1, &l, &c) && c == 6);
+    CHECK(dscan("local a, b <const>, x = 1", "x", -1, &l, &c) && c == 20);
+    CHECK(dscan("local a, b = 1", "b", -1, &l, &c) && c == 9);
+    CHECK(dscan("x = 1", "x", -1, &l, &c) && c == 0);
+    CHECK(dscan("a, x = f()", "x", -1, &l, &c) && c == 3);
+    CHECK(!dscan("x == 1", "x", -1, &l, &c) && !dscan("print(x)", "x", -1, &l, &c) && !dscan("x.y = 1", "y", -1, &l, &c));
+    CHECK(dscan("local record R\nend", "R", -1, &l, &c) && c == 13);
+    CHECK(dscan("local enum E\n  \"a\"\nend", "E", -1, &l, &c) && c == 11);
+    CHECK(dscan("local type T = integer", "T", -1, &l, &c) && c == 11);
+    CHECK(dscan("global G: integer", "G", -1, &l, &c) && c == 7);
+    CHECK(dscan("global function g()\nend", "g", -1, &l, &c) && c == 16);
+    CHECK(dscan("global record GR\nend", "GR", -1, &l, &c) && c == 14);
+    CHECK(dscan("record R\n  record Inner\n  end\nend", "Inner", -1, &l, &c) && l == 1 && c == 9);
+    CHECK(dscan("local interface I\nend", "I", -1, &l, &c) && c == 16);
+    CHECK(!dscan("localx = 1", "x", -1, &l, &c));
+    // record fields: only inside a record body
+    const char *rec = "local record R\n  name: string\n  size = 3\n  inner: record\n    deep: integer\n  end\nend\nname: foo()\n";
+    CHECK(dscan(rec, "name", -1, &l, &c) && l == 1 && c == 2);
+    CHECK(dscan(rec, "size", -1, &l, &c) && l == 2);
+    CHECK(dscan(rec, "deep", -1, &l, &c) && l == 4);
+    CHECK(!dscan("name: foo()\n", "name", -1, &l, &c));
+    CHECK(!dscan("local record R\n  a: integer\nend\nb: x\n", "b", -1, &l, &c));    // after the end
+    CHECK(!dscan("record R end\nb: x\n", "b", -1, &l, &c));                          // one-line record opens nothing
+    CHECK(!dscan("a::b\n", "a", -1, &l, &c));
+    // comments and long strings are skipped
+    CHECK(!dscan("-- local x = 1\n", "x", -1, &l, &c));
+    CHECK(!dscan("--[[\nlocal x = 1\n]]\n", "x", -1, &l, &c));
+    CHECK(dscan("--[[\nlocal x = 1\n]] local y = 1\nlocal x = 2\n", "x", -1, &l, &c) && l == 3);
+    CHECK(!dscan("local s = [==[\nlocal x = 1\n]]\nlocal x = 1\n]==]\n", "x", -1, &l, &c));
+    CHECK(dscan("local s = \"[[\"\nlocal x = 1\n", "x", -1, &l, &c) && l == 1);   // [[ in a string is no bracket
+    CHECK(dscan("--[==[ a ]==] local k\nlocal x\n", "x", -1, &l, &c) && l == 1);
+    // nearest above the line, else the first
+    const char *two = "local x = 1\nprint(x)\nlocal x = 2\nprint(x)\nlocal x = 3\n";
+    CHECK(dscan(two, "x", 4, &l, &c) && l == 2);
+    CHECK(dscan(two, "x", 2, &l, &c) && l == 0);
+    CHECK(!dscan(two, "x", 0, &l, &c));
+    CHECK(dscan(two, "x", -1, &l, &c) && l == 0);
+    CHECK(dscan("print(f())\nfunction f() end", "f", -1, &l, &c) && l == 1);
+    CHECK(!dscan("local x", "", -1, &l, &c) && !dscan("", "x", -1, &l, &c));
+}
+
 int main(void)
 {
     test_recent(); test_conf(); test_kind(); test_errscan();
     test_tree_sort(); test_tab_name(); test_text_fix();
     test_proj_helpers(); test_seq(); test_porcelain();
+    test_defs(); test_defscan();
     printf("test_ide: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

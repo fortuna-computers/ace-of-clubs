@@ -88,6 +88,28 @@ Cancel stops the close.
 
 The status bar shows `Ln 12, Col 5 | Lua | Modified` (a Markdown viewer: `Markdown (viewer)`).
 
+## Go to Definition
+
+**Ctrl+click** on a name in a Lua or Teal file, or **F12** (Edit > Go to Definition) with the
+cursor on it, opens the file where it is defined, at that line and column. Other file kinds do
+nothing (the menu item is grey).
+
+The answer comes from Teal's type checker, run in the background on the file by
+`/sys/lualib/tl_refs.lua` (scopes, `require`d modules, record fields and methods; a definition in
+a `.d.tl` file opens the declaration). The first click in a file shows **Indexing...** in the
+status bar while it runs (a few seconds on the board); the jump follows when it ends, unless you
+click somewhere else meanwhile. Its answers are kept per file, and dropped when any file is saved,
+reloaded, renamed or deleted, or the project closes.
+
+When the checker fails, or knows nothing at the position, a **text scan** answers instead: the
+nearest definition above the position in this file, then the first one in the project's other
+`.lua`, `.tl` and `.d.tl` files (sorted by path), then one below the position in this file. It
+finds `local function f`, `function f`, `function M.f` / `M:f`, `local f` (also in a list),
+`f = ...`, `local`/`global` `record`, `enum`, `type` and `interface`, `global f`, and `f:` or
+`f =` fields inside a `record` body; comments and long strings are skipped. A tab with unsaved
+changes always uses the scan (the checker reads the file from disk). Nothing found: the status bar
+says "No definition found for f".
+
 ## Running
 
 **Run** (F5, or the toolbar button) runs the project with Lua (`/sys/sh/lua`,
@@ -151,7 +173,7 @@ path of `git` is fixed.
 | Menu | Items |
 |---|---|
 | File | New File (Ctrl+N), Save (Ctrl+S), Save All (Ctrl+Shift+S), Close Tab (Ctrl+W), Exit |
-| Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Toggle Comment (Ctrl+/), Settings |
+| Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Go to Definition (F12), Toggle Comment (Ctrl+/), Settings |
 | View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
 | Project | New Project, Open Project, Recent, Close Project |
 | Run | Run (F5), Stop (Shift+F5), Go to Error (F4) |

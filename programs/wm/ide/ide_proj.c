@@ -92,6 +92,7 @@ bool ide_proj_close(void)
     if (!ide_tab_close_all())
         return false;
     ide_tab_drop_all();
+    ide_def_reset();
     ide_tree_close_root();
     app.open = false;
     app.root[0] = app.name[0] = '\0';

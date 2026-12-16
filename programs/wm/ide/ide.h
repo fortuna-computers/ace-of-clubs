@@ -118,6 +118,14 @@ void ide_tab_renamed(const char *from, const char *to);   // a file or folder mo
 void ide_tab_deleted(const char *path);  // a file was deleted: close its tab, no question
 void ide_tabs_reload_changed(void);     // reload the tabs whose file's mtime or size changed
 
+// ide_def.c (Go to Definition, 5.4g3)
+bool ide_def_can_goto(void);            // the current tab is a Lua or Teal editor
+void ide_def_goto(ide_file *f, ui_code_pos pos);   // open the definition of the name at pos in f's editor
+void ide_def_goto_cursor(void);         // the same at the current editor's cursor (F12, the menu)
+void ide_def_invalidate(void);          // a file changed (save, reload, rename, delete): drop the cached answers
+void ide_def_reset(void);               // the project closes: stop the helper, drop everything
+const char *ide_def_status(void);       // "Indexing..." or "No definition found for x", else NULL
+
 // ide_proj.c
 int ide_proj_resolve(const char *arg, char *out, size_t size);   // arg as an absolute folder; -1 errno
 void ide_proj_init(void);               // the start pane's widgets and callbacks

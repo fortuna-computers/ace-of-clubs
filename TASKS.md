@@ -85,7 +85,7 @@ Nothing open.
 | 16.39b The I2S format follows the speaker setting (speaker on = 16/16 Philips, off = 32/16 for the headphones), default volume rechecked by ear | `audio-output-format.md` | S |  |
 | 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests | `xm.md` | M |  |
 | 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t` | `xm.md` | S |  |
-| 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. |  |  | Sonnet |
+| 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. | `term-inset.md` | S | Sonnet |
 
 
 

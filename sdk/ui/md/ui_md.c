@@ -471,14 +471,52 @@ static void autoscroll_stop(md *m)
     m->scroll_timer = -1;
 }
 
+// Repaints the visible lines that hold some of [a, b): one rectangle from the
+// first to the last such line, the full width of the view.
+static void invalidate_span(ui_widget *w, const md *m, uint32_t a, uint32_t b)
+{
+    if (a >= b)
+        return;
+    const ui_md_layout *l = &m->lay;
+    int top = -1, bottom = 0, limit = m->scroll + view_h(w);
+    for (int i = ui__md_first_frag_at(l, m->scroll); i < l->nfrags && l->frags[i].y < limit; i++) {
+        uint32_t from, to;
+        if (!ui__md_frag_sel(l, i, a, b, &from, &to))
+            continue;
+        if (top < 0)
+            top = l->frags[i].y;
+        bottom = l->frags[i].y + l->ch;
+    }
+    if (top >= 0)
+        ui_widget_invalidate_rect(w, BORDER, BORDER + top - m->scroll, view_w(w, m->bar_shown),
+                                  bottom - top);
+}
+
+// Sets the selection and repaints only what changed (16.41): a drag that moves
+// the end by a few characters must not repaint the whole page.
+static void set_sel(ui_widget *w, md *m, uint32_t anchor, uint32_t end)
+{
+    uint32_t lo0, hi0, lo1, hi1;
+    sel_range(m, &lo0, &hi0);
+    m->anchor = anchor;
+    m->end = end;
+    sel_range(m, &lo1, &hi1);
+    if (lo0 == hi0 || lo1 == hi1) {   // nothing before or after: the other one changed
+        invalidate_span(w, m, lo0, hi0);
+        invalidate_span(w, m, lo1, hi1);
+        return;
+    }
+    // Both ends moved apart at most: what changed lies between the two starts
+    // and between the two ends (a superset when the ranges are disjoint).
+    invalidate_span(w, m, lo0 < lo1 ? lo0 : lo1, lo0 < lo1 ? lo1 : lo0);
+    invalidate_span(w, m, hi0 < hi1 ? hi0 : hi1, hi0 < hi1 ? hi1 : hi0);
+}
+
 static void sel_clear(ui_widget *w, md *m)
 {
-    bool had = m->anchor != m->end;
-    m->anchor = m->end = 0;
+    set_sel(w, m, 0, 0);
     m->dragging = m->by_word = false;
     autoscroll_stop(m);
-    if (had)
-        ui_widget_invalidate(w);
 }
 
 // The offset under the widget point (x, y). While a drag is past an edge the
@@ -498,22 +536,19 @@ static uint32_t pos_of(ui_widget *w, md *m, int x, int y, bool drag)
 // Moves the selection's end to pos; a drag by words keeps the first word whole.
 static void sel_end(ui_widget *w, md *m, uint32_t pos)
 {
-    uint32_t from = m->anchor, to = m->end;
+    uint32_t anchor = m->anchor, end = pos;
     if (m->by_word) {
         uint32_t nf, nt;
         ui__md_word_at(&m->doc, pos, &nf, &nt);
         if (nf < m->word_from) {
-            m->anchor = m->word_to;
-            m->end = nf;
+            anchor = m->word_to;
+            end = nf;
         } else {
-            m->anchor = m->word_from;
-            m->end = nt > m->word_to ? nt : m->word_to;
+            anchor = m->word_from;
+            end = nt > m->word_to ? nt : m->word_to;
         }
-    } else {
-        m->end = pos;
     }
-    if (from != m->anchor || to != m->end)
-        ui_widget_invalidate(w);
+    set_sel(w, m, anchor, end);
 }
 
 static void autoscroll_tick(int id, void *user)
@@ -556,10 +591,8 @@ static int edit_cmd(ui_widget *w, md *m, ui_edit_cmd cmd)
     case UI_EDIT_SELECT_ALL:
         if (!m->has_text)
             return 0;
-        m->anchor = 0;
-        m->end = (uint32_t)m->doc.text_len;
         m->by_word = false;
-        ui_widget_invalidate(w);
+        set_sel(w, m, 0, (uint32_t)m->doc.text_len);
         return 1;
     default:
         return 0;
@@ -598,14 +631,12 @@ static void mouse_down(ui_widget *w, md *m, const ui_mouse *mouse)
     }
     if (mouse->double_click) {
         ui__md_word_at(&m->doc, pos, &m->word_from, &m->word_to);
-        m->anchor = m->word_from;
-        m->end = m->word_to;
         m->by_word = true;
+        set_sel(w, m, m->word_from, m->word_to);
     } else {
         m->press_link = link_at(w, m, mouse);
-        m->anchor = m->end = pos;
+        set_sel(w, m, pos, pos);
     }
-    ui_widget_invalidate(w);
 }
 
 static void mouse_move(ui_widget *w, md *m, const ui_mouse *mouse)

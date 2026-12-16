@@ -85,7 +85,6 @@ Nothing open.
 | 16.39b Driver fix from 16.39a's table (format, stereo if the left slot plays, default volume). Plan after 16.39a | | S |  |
 | 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests | `xm.md` | M |  |
 | 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t` | `xm.md` | S |  |
-| 16.41 Bug: selecting text in the Markdown widget (`ui_md`, as in mdview and Help) makes the screen flicker. Likely the same cause as 16.28 (whole-view redraws while the selection changes): redraw only the rows whose selection changed. Add a test if it can be host-tested. |  |  | Sonnet |
 | 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. |  |  | Sonnet |
 
 
@@ -392,3 +391,4 @@ What the shell (3) needs from the kernel.
 - [x] 16.28 GUI flicker (a-e: WM back buffers, sdk/ui repaints less, scrolling moves pixels; plans flicker-*.md).
 - [x] 16.38 Files list (a: ui_list icons, columns, header; b: Files shows icons per row, Size and Modified columns, transparent icons; plans list-columns.md, files-list-columns.md).
 - [x] 16.7 Tell an executable file from a non-executable one (a kernel modes and chmod, b #! in spawn, c sh lookup, ls color, Files, httpd; plans exec-bit*.md, shebang.md).
+- [x] 16.41 Bug: selecting text in the Markdown widget flickered: a selection change repaints only the lines that changed (done 2026-12-15).

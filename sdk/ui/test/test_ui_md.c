@@ -580,6 +580,31 @@ static void test_select_paint(void)
     ui_exit();
 }
 
+// 16.41: changing the selection repaints only the lines that changed.
+static void test_select_repaints_less(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, "alpha beta\n\ngamma delta\n\nomega\n");   // lines at y 6, 27, 48 (14 px high)
+    repaint(m);
+    // A drag inside the first line: only that line's rectangle is painted.
+    fake_clear();
+    press_at(13, 10, 0);
+    move_to(41, 10);
+    assert(fake_count("clip 2,6 196x14") > 0 && fake_count("clip 2,27 ") == 0 && fake_count("clip 2,2 ") == 0);
+    // Extending it into the second line adds that line, never the third.
+    fake_clear();
+    move_to(41, 31);
+    assert(fake_count("clip 2,48 ") == 0 && fake_count("clip 2,2 ") == 0);
+    release_at(41, 31);
+    // Clearing it (a plain click) repaints the lines it covered, not the third.
+    fake_clear();
+    press_at(100, 52, 0);
+    assert(fake_count("clip 2,6 196x35") > 0 && fake_count("clip 2,2 ") == 0);
+    release_at(100, 52);
+    ui_exit();
+}
+
 static void test_select_menu(void)
 {
     ui_window *win;
@@ -677,6 +702,7 @@ int main(void)
     test_select_links();
     test_select_words();
     test_select_paint();
+    test_select_repaints_less();
     test_select_menu();
     test_select_autoscroll();
     test_select_too_big();

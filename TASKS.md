@@ -26,7 +26,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
-| 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
+| 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j, k, l1, l2 (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
 | &nbsp;&nbsp;&nbsp;5.4k IDE: Play compiles only the changed `.tl` files to `.compiled/` (helper `tl_build.lua`) and runs the Lua; Build to Lua uses it too. Plan `teal-play-build.md`; ide.md "IDE: Play builds Teal (5.4k)". | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4l Teal stdlib snapshot: the prelude+stdlib check built once on the PC into `/sys/lualib/tl_stdlib.luac` (about −3 s per `tl` run). l1 spike (reports to Andre), l2 build+patch+tests. Plan `teal-stdlib-snapshot.md`; interpreter.md "Teal stdlib snapshot (5.4l)". | ✅ | l1: S, l2: M | Opus |
 

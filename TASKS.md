@@ -81,7 +81,7 @@ Nothing open.
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 | 16.39 Audio: bad sound and XM. Likely cause (2026-12-15): an I2S framing fault (headphones clean only at volume 4-10 %; speaker never); XM through libxm. Decisions: `modules/kernel/audio.md` "Audio quality (16.39)", `modules/apps/player.md` "XM playback (16.39)". |  |  |  |
-| 16.39a kshell `audio sweep` (I2S format sweep, diagnostic driver calls); Andre fills the listening table; stop and report | `audio-format-sweep.md` | S |  |
+| 16.39a kshell `audio sweep` (I2S format sweep, diagnostic driver calls); Andre fills the listening table; stop and report. Done 2026-12-15 (05e30f7); table in OPEN_QUESTIONS "Audio wiring unknowns" | S |  |
 | 16.39b Driver fix from 16.39a's table (format, stereo if the left slot plays, default volume). Plan after 16.39a | | S |  |
 | 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests | `xm.md` | M |  |
 | 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t` | `xm.md` | S |  |

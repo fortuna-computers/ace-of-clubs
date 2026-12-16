@@ -182,24 +182,30 @@ static void test_kind(void)
 }
 
 // Feed the text whole and split at each byte; both must find the same.
-static int scan(const char *text, char *path, int *line)
+static int scan_col(const char *text, char *path, int *line, int *col)
 {
     ide_errscan *s = ide_errscan_new();
-    const char *pp; int ln, found, found2;
+    const char *pp; int ln, cl, found, found2;
     size_t n = strlen(text);
     ide_errscan_feed(s, text, n);
-    found = ide_errscan_result(s, &pp, &ln);
-    if (found) { strcpy(path, pp); *line = ln; }
+    found = ide_errscan_result(s, &pp, &ln, &cl);
+    if (found) { strcpy(path, pp); *line = ln; *col = cl; }
     for (size_t cut = 0; cut <= n; cut++) {
         ide_errscan_reset(s);
         ide_errscan_feed(s, text, cut);
         ide_errscan_feed(s, text + cut, n - cut);
-        found2 = ide_errscan_result(s, &pp, &ln);
+        found2 = ide_errscan_result(s, &pp, &ln, &cl);
         CHECK(found2 == found);
-        if (found2 && found) { CHECK(!strcmp(pp, path) && ln == *line); }
+        if (found2 && found) { CHECK(!strcmp(pp, path) && ln == *line && cl == *col); }
     }
     ide_errscan_free(s);
     return found;
+}
+
+static int scan(const char *text, char *path, int *line)
+{
+    int col;
+    return scan_col(text, path, line, &col);
 }
 
 static void test_errscan(void)
@@ -230,14 +236,38 @@ static void test_errscan(void)
     CHECK(scan(big, path, &line) == 0);
 
     ide_errscan *s = ide_errscan_new();
-    const char *pp; int ln;
+    const char *pp; int ln, cl;
     ide_errscan_feed(s, "lua: a.lua:2: x\n", 16);
-    CHECK(ide_errscan_result(s, &pp, &ln) && ln == 2);
+    CHECK(ide_errscan_result(s, &pp, &ln, &cl) && ln == 2 && cl == -1);
     ide_errscan_reset(s);
-    CHECK(ide_errscan_result(s, &pp, &ln) == 0);
+    CHECK(ide_errscan_result(s, &pp, &ln, &cl) == 0);
     ide_errscan_feed(s, "lua: b.lua:5: x\n", 16);
-    CHECK(ide_errscan_result(s, &pp, &ln) && ln == 5 && !strcmp(pp, "b.lua"));
+    CHECK(ide_errscan_result(s, &pp, &ln, &cl) && ln == 5 && !strcmp(pp, "b.lua"));
     ide_errscan_free(s);
+
+    // Teal: tl writes FILE:LINE:COLUMN: between lines of '=' and '-'; the first one stays
+    int col = 0;
+    CHECK(scan_col("========================================\n"
+                   "2 errors:\n"
+                   "main.tl:3:5: in local declaration: x: got string, expected number\n"
+                   "sub/util.tl:10:12: unknown variable: y\n"
+                   "----------------------------------------\n", path, &line, &col));
+    STREQ(path, "main.tl"); CHECK(line == 3 && col == 5);
+    CHECK(scan_col("x.tl:7: no column\n", path, &line, &col));
+    STREQ(path, "x.tl"); CHECK(line == 7 && col == -1);
+    CHECK(scan_col("lib/types.d.tl:2:1: syntax error\n", path, &line, &col));
+    STREQ(path, "lib/types.d.tl"); CHECK(line == 2 && col == 1);
+    CHECK(scan_col("main.tl:4:x: not a column\n", path, &line, &col));
+    CHECK(line == 4 && col == -1);
+    // tl run: a warning first, then a runtime error with a traceback; the "lua: " line wins
+    CHECK(scan_col("main.tl:1:7: warning: unused variable z\nhi\n"
+                   "lua: util.tl:9: attempt to index a nil value\nstack traceback:\n"
+                   "\tutil.tl:9: in function 'f'\n\tmain.tl:2: in main chunk\n", path, &line, &col));
+    STREQ(path, "util.tl"); CHECK(line == 9 && col == -1);
+    CHECK(scan_col("\x1b[31mmain.tl:2:3:\x1b[0m bad\n", path, &line, &col));
+    STREQ(path, "main.tl"); CHECK(line == 2 && col == 3);
+    CHECK(scan("a.tl: no digits\n.tl:3: no name\n", path, &line));   // ".tl" alone is a name
+    STREQ(path, ".tl"); CHECK(line == 3);
 }
 
 static void test_tree_sort(void)
@@ -356,6 +386,31 @@ static void test_seq(void)
     CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[exited 0]");
     ide_seq_free(&s);
 
+    // Check and Build: one command each, their own result lines
+    char *check[] = { "/sys/sh/tl", "check", "a.tl", "b.d.tl", NULL };
+    ide_seq_init(&s, IDE_SEQ_CHECK);
+    ide_seq_push(&s, "check", check);
+    CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[check passed]");
+    ide_seq_free(&s);
+    ide_seq_init(&s, IDE_SEQ_CHECK);
+    ide_seq_push(&s, "check", check);
+    CHECK(!ide_seq_exited(&s, 1, line, sizeof line)); STREQ(line, "[check failed]");
+    ide_seq_free(&s);
+    char *gen[] = { "/sys/sh/tl", "gen", "a.tl", "b.tl", "c/d.tl", NULL };
+    ide_seq_init(&s, IDE_SEQ_BUILD);
+    ide_seq_push(&s, "gen", gen);
+    CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[built 3 files]");
+    ide_seq_free(&s);
+    char *gen1[] = { "/sys/sh/tl", "gen", "a.tl", NULL };
+    ide_seq_init(&s, IDE_SEQ_BUILD);
+    ide_seq_push(&s, "gen", gen1);
+    CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[built 1 file]");
+    ide_seq_free(&s);
+    ide_seq_init(&s, IDE_SEQ_BUILD);
+    ide_seq_push(&s, "gen", gen);
+    CHECK(!ide_seq_exited(&s, 1, line, sizeof line)); STREQ(line, "[build failed]");
+    ide_seq_free(&s);
+
     // bad input
     char *empty[] = { NULL };
     errno = 0;
@@ -369,6 +424,63 @@ static void test_seq(void)
     many[IDE_SEQ_ARGS] = NULL;
     CHECK(ide_seq_push(&s, "many", many) == 0 && s.n == 1);
     ide_seq_free(&s);
+}
+
+// A fake project for ide_tl_files: each folder's entries, "name/" for a folder.
+static const struct { const char *dir; const char *names[8]; } fake_fs[] = {
+    { "", { "main.tl", "util.tl", "types.d.tl", "main.lua", ".hidden.tl", ".git/", "lib/", "README.md" } },
+    { "lib", { "z.tl", "a.tl", "deep/", "x.TL" } },
+    { "lib/deep", { "m.d.tl", "n.tl" } },
+    { ".git", { "bad.tl" } },
+};
+static int fake_fails;   // > 0: every read fails with EACCES
+
+static int fake_read(const char *rel, ide_entry **out, size_t *n, void *user)
+{
+    int *reads = user;
+    (*reads)++;
+    if (fake_fails > 0) { errno = EACCES; return -1; }
+    for (size_t d = 0; d < sizeof fake_fs / sizeof fake_fs[0]; d++) {
+        if (strcmp(fake_fs[d].dir, rel)) continue;
+        ide_entry *e = calloc(8, sizeof *e);
+        size_t k = 0;
+        for (; k < 8 && fake_fs[d].names[k] != NULL; k++) {
+            size_t len = strlen(fake_fs[d].names[k]);
+            e[k].dir = fake_fs[d].names[k][len - 1] == '/';
+            if (e[k].dir) len--;
+            e[k].name = malloc(len + 1);
+            memcpy(e[k].name, fake_fs[d].names[k], len);
+            e[k].name[len] = 0;
+        }
+        *out = e; *n = k;
+        return 0;
+    }
+    errno = ENOENT;
+    return -1;
+}
+
+static void test_tl_files(void)
+{
+    int reads = 0;
+    char **v = NULL;
+    int n = ide_tl_files(fake_read, &reads, true, &v);
+    CHECK(n == 7 && reads == 3);   // .git never read; x.TL isn't Teal for tl
+    if (n == 7) {
+        STREQ(v[0], "lib/a.tl"); STREQ(v[1], "lib/deep/m.d.tl"); STREQ(v[2], "lib/deep/n.tl");
+        STREQ(v[3], "lib/z.tl"); STREQ(v[4], "main.tl"); STREQ(v[5], "types.d.tl"); STREQ(v[6], "util.tl");
+    }
+    ide_tl_files_free(v, n);
+    n = ide_tl_files(fake_read, &reads, false, &v);   // Build: no .d.tl
+    CHECK(n == 5);
+    if (n == 5) { STREQ(v[0], "lib/a.tl"); STREQ(v[1], "lib/deep/n.tl"); STREQ(v[3], "main.tl"); STREQ(v[4], "util.tl"); }
+    ide_tl_files_free(v, n);
+    fake_fails = 1;
+    errno = 0;
+    v = NULL;
+    CHECK(ide_tl_files(fake_read, &reads, true, &v) == -1 && errno == EACCES && v == NULL);
+    fake_fails = 0;
+    // the limit: tl and the verb leave 38 files for one command
+    CHECK(IDE_SEQ_ARGS - 2 == 38);
 }
 
 static void test_porcelain(void)
@@ -478,7 +590,7 @@ static void test_defscan(void)
 
 int main(void)
 {
-    test_recent(); test_conf(); test_kind(); test_errscan();
+    test_recent(); test_conf(); test_kind(); test_errscan(); test_tl_files();
     test_tree_sort(); test_tab_name(); test_text_fix();
     test_proj_helpers(); test_seq(); test_porcelain();
     test_defs(); test_defscan();

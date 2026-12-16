@@ -8,13 +8,13 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 
 - `programs/wm/ide/ide_recent.[ch]`: the last-8 projects list, load/save through get/set callbacks (9.5e1).
 - `programs/wm/ide/ide_kind.[ch]`: file kind by extension and the first 4 KB (NUL, UTF-8) (9.5e1).
-- `programs/wm/ide/ide_errscan.[ch]`: finds `file.lua:N:` in run output fed in chunks, strips ANSI (9.5e1).
+- `programs/wm/ide/ide_errscan.[ch]`: finds `file.lua:N:` in run output fed in chunks, strips ANSI (9.5e1); also `file.tl:N:` and `file.tl:N:C:` (5.4e).
 - `programs/wm/ide/ide.h`: the shared `ide_app` state, `ide_file` (one tab), what the three files below call each other (9.5e2).
 - `programs/wm/ide/ide.c`: main, window, menus, toolbar, status bar, layout, find/replace and go to line (9.5e2).
 - `programs/wm/ide/ide_tree.c`: the tree: lazy fill, refresh keeping the open folders and selection, right-click New/Rename/Delete (9.5e2).
 - `programs/wm/ide/ide_tabs.c`: open files: tab strip, one `ui_code` page each, load/save/close, rename/delete follow-up (9.5e2).
 - `programs/wm/ide/ide_proj.c`: projects: open/close/new, recent list through `[ide] recent1..8`, the start pane (9.5e3).
-- `programs/wm/ide/ide_run.c`: Play, Stop, the output pane (pty, `ui_term`, error location for F4) (9.5e4); runs an `ide_seq`, `ide_spawn` in the project folder (14.24e).
+- `programs/wm/ide/ide_run.c`: Play, Stop, the output pane (pty, `ui_term`, error location for F4) (9.5e4); runs an `ide_seq`, `ide_spawn` in the project folder (14.24e); Play of `main.tl` with `tl run`, Run > Check and Build to Lua (5.4e).
 - `programs/wm/ide/ide_conf.[ch]`: the `[ide]` settings: struct, defaults, load with validation, save of the changed keys, through get/set callbacks (9.5e5).
 - `programs/wm/ide/ide_settings.c`: Edit > Settings... dialog: five pages on `ui_tabs`, OK commits and applies (9.5e5).
 - `programs/wm/ide/ide_seq.[ch]`: a run's command queue (Play: one, Git: up to three), next on exit 0, the result line (14.24e).
@@ -22,7 +22,7 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 - `programs/wm/ide/ide_def.c`: Go to Definition: the `tl_refs.lua` helper on a watched pipe, per-file cache, request handling, the scan fallback's project walk (5.4g3).
 - `programs/wm/ide/ide_defs.[ch]`: parse of the helper's `L:C:LEN PATH:DL:DC` lines, lookup at a position (5.4g3).
 - `programs/wm/ide/ide_defscan.[ch]`: the text-scan fallback: word at a position, definition patterns (5.4g3).
-- `programs/wm/ide/ide_util.[ch]`: pure helpers: tree filter and sort, tab names, UTF-8 repair on load (9.5e2).
+- `programs/wm/ide/ide_util.[ch]`: pure helpers: tree filter and sort, tab names, UTF-8 repair on load (9.5e2); the project's `.tl` files through a folder-reader callback (5.4e).
 - `programs/wm/ide/test/test_ide.c`: host tests of the core and `ide_util`, in `make test`.
 - `test/board/ide.t`: usage and errors, the window's title in `wm list`, nothing on stderr (9.5e2).
 

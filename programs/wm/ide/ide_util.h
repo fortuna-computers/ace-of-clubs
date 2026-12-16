@@ -6,7 +6,8 @@
 #include <stddef.h>
 
 #define IDE_PATH_MAX 256          // bytes, NUL included, as the file dialog
-#define IDE_MAIN "main.lua"       // what Run runs: the project folder's file of this name
+#define IDE_MAIN "main.lua"       // what Run runs: the project folder's file of this name,
+#define IDE_MAIN_TL "main.tl"     // else this one (with tl run)
 
 // One folder entry as the tree shows it.
 typedef struct {
@@ -40,5 +41,16 @@ int ide_md_link_path(const char *from, const char *link, char *out, size_t size)
 // conflict (UU, AA, DU, UD), else NULL. The path is the rest of the line after
 // "XY "; it points into line.
 const char *ide_porcelain_conflict(const char *line);
+
+// One folder's entries, for ide_tl_files: rel is "" (the project folder) or "a/b" (no
+// trailing '/'). Sets *e to n entries, the array and each name malloc'd (ide_tl_files frees
+// them). 0, or -1 and errno.
+typedef int (*ide_dir_reader)(const char *rel, ide_entry **e, size_t *n, void *user);
+// The project's Teal files, as paths relative to its folder, sorted by bytes: every "*.tl"
+// in the folders the tree shows (ide_tree_shown: dot-files and dot-folders skipped), "*.d.tl"
+// only when decls. Folders 16 deep and paths that don't fit IDE_PATH_MAX are left out.
+// *out: n malloc'd paths (ide_tl_files_free). n, or -1 and errno (a read failed, ENOMEM).
+int ide_tl_files(ide_dir_reader read, void *user, bool decls, char ***out);
+void ide_tl_files_free(char **v, int n);
 
 #endif

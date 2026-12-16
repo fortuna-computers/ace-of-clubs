@@ -2,6 +2,7 @@
 #include "ide_util.h"
 #include "ide_kind.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -142,4 +143,94 @@ const char *ide_porcelain_conflict(const char *line)
         if (line[0] == codes[i][0] && line[1] == codes[i][1])
             return line + 3;
     return NULL;
+}
+
+// ---- Teal files ---------------------------------------------------------------------------
+
+#define TL_DEPTH_MAX 16
+
+typedef struct {
+    ide_dir_reader read;
+    void *user;
+    bool decls;
+    char **v;
+    int n, cap;
+} tl_walk;
+
+static bool ends_with(const char *s, const char *tail)
+{
+    size_t a = strlen(s), b = strlen(tail);
+    return a > b && strcmp(s + a - b, tail) == 0;
+}
+
+static int tl_add(tl_walk *w, const char *path)
+{
+    if (w->n == w->cap) {
+        int cap = w->cap > 0 ? w->cap * 2 : 16;
+        char **v = realloc(w->v, (size_t)cap * sizeof *v);
+        if (v == NULL)
+            return -1;
+        w->v = v;
+        w->cap = cap;
+    }
+    size_t len = strlen(path) + 1;
+    if ((w->v[w->n] = malloc(len)) == NULL)
+        return -1;
+    memcpy(w->v[w->n], path, len);
+    w->n++;
+    return 0;
+}
+
+static int tl_walk_dir(tl_walk *w, const char *rel, int depth)
+{
+    ide_entry *e = NULL;
+    size_t n = 0;
+    if (w->read(rel, &e, &n, w->user) != 0)
+        return -1;
+    int rc = 0;
+    for (size_t i = 0; i < n && rc == 0; i++) {
+        char path[IDE_PATH_MAX];
+        if (!ide_tree_shown(e[i].name)
+            || (size_t)snprintf(path, sizeof path, "%s%s%s", rel, rel[0] != '\0' ? "/" : "", e[i].name) >= sizeof path)
+            continue;
+        if (e[i].dir) {
+            if (depth + 1 < TL_DEPTH_MAX)
+                rc = tl_walk_dir(w, path, depth + 1);
+        } else if (ends_with(e[i].name, ".tl") && (w->decls || !ends_with(e[i].name, ".d.tl"))) {
+            rc = tl_add(w, path);
+        }
+    }
+    int err = errno;
+    for (size_t i = 0; i < n; i++)
+        free(e[i].name);
+    free(e);
+    errno = err;
+    return rc;
+}
+
+static int str_cmp(const void *a, const void *b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+int ide_tl_files(ide_dir_reader read, void *user, bool decls, char ***out)
+{
+    tl_walk w = { .read = read, .user = user, .decls = decls };
+    if (tl_walk_dir(&w, "", 0) != 0) {
+        int err = errno != 0 ? errno : EIO;
+        ide_tl_files_free(w.v, w.n);
+        errno = err;
+        return -1;
+    }
+    if (w.n > 1)
+        qsort(w.v, (size_t)w.n, sizeof *w.v, str_cmp);
+    *out = w.v;
+    return w.n;
+}
+
+void ide_tl_files_free(char **v, int n)
+{
+    for (int i = 0; i < n; i++)
+        free(v[i]);
+    free(v);
 }

@@ -167,6 +167,84 @@ static bool write_new(const char *path, const char *text)
     return ok;
 }
 
+// The New Project dialog: a name field and a language drop-down (Lua, Teal). The answers are
+// read in on_np_ok, before the dialog's widgets go.
+static struct {
+    ui_window *dlg;
+    ui_widget *name, *lang;
+    char text[80];
+    bool teal;
+} np;
+
+static void on_np_button(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg;
+    bool ok = user != NULL;
+    if (ok) {
+        snprintf(np.text, sizeof np.text, "%s", ui_widget_text(np.name));
+        np.teal = ui_list_selected(np.lang) == 1;
+    }
+    ui_dialog_end(np.dlg, ok ? UI_ID_OK : UI_ID_CANCEL);
+}
+
+// Ask the name and language, starting from name and *teal. true on OK (name and *teal set).
+static bool ask_project(char *name, size_t size, bool *teal)
+{
+    np.dlg = ui_dialog_new(app.win, "New Project", 320, 128, 0);
+    if (np.dlg == NULL) {
+        ide_error("open", "the New Project dialog", errno);
+        return false;
+    }
+    ui_label_new(np.dlg, 8, 12, 100, 16, "Project name:");
+    np.name = ui_field_new(np.dlg, 112, 8, 200, 0);
+    ui_label_new(np.dlg, 8, 48, 100, 16, "Language:");
+    np.lang = ui_dropdown_new(np.dlg, 112, 44, 120, 0);
+    ui_widget *ok = ui_button_new(np.dlg, 142, 92, 80, 26, "OK");
+    ui_widget *cancel = ui_button_new(np.dlg, 232, 92, 80, 26, "Cancel");
+    if (np.name == NULL || np.lang == NULL || ok == NULL || cancel == NULL
+        || ui_list_add(np.lang, "Lua", 0) < 0 || ui_list_add(np.lang, "Teal", 1) < 0) {
+        int err = errno;
+        ui_widget_destroy(np.dlg);
+        ide_error("open", "the New Project dialog", err);
+        return false;
+    }
+    ui_field_set_max_length(np.name, size - 1 < sizeof np.text - 1 ? size - 1 : sizeof np.text - 1);
+    ui_widget_set_text(np.name, name);
+    ui_list_select(np.lang, *teal ? 1 : 0, true);
+    ui_on(ok, UI_CLICKED, on_np_button, ok);
+    ui_on(cancel, UI_CLICKED, on_np_button, NULL);
+    ui_window_set_default(np.dlg, ok);
+    ui_window_set_cancel(np.dlg, cancel);
+    ui_widget_focus(np.name);
+    if (ui_dialog_run(np.dlg) != UI_ID_OK)
+        return false;
+    snprintf(name, size, "%s", np.text);
+    *teal = np.teal;
+    return true;
+}
+
+// The new project's main file: a hello world naming the project, in Lua or Teal (with one typed
+// function, to show the annotations).
+static void hello_text(const char *name, bool teal, char *out, size_t size)
+{
+    char quoted[160], *w = quoted;
+    for (const char *c = name; *c != '\0' && w < quoted + sizeof quoted - 3; c++) {
+        if (*c == '"' || *c == '\\')
+            *w++ = '\\';
+        *w++ = *c;
+    }
+    *w = '\0';
+    if (teal)
+        snprintf(out, size,
+                 "local function greet(who: string): string\n"
+                 "   return \"Hello from \" .. who .. \"!\"\n"
+                 "end\n"
+                 "\n"
+                 "print(greet(\"%s\"))\n", quoted);
+    else
+        snprintf(out, size, "print(\"Hello from %s!\")\n", quoted);
+}
+
 void ide_proj_new(void)
 {
     if (!ide_proj_close())   // before anything is made: Cancel leaves no folder behind
@@ -175,12 +253,11 @@ void ide_proj_new(void)
     if (ui_file_dialog_run(app.win, UI_FILE_FOLDER, "Where to create the project", NULL, parent,
                            sizeof parent) != UI_ID_OK)
         return;
-    char name[80], dir[IDE_PATH_MAX], init[80] = "";
+    char name[80] = "", dir[IDE_PATH_MAX];
+    bool teal = false;
     for (;;) {
-        if (ui_input_box_run(app.win, "New Project", "Project name:", init, 0, name, sizeof name)
-            != UI_ID_OK)
+        if (!ask_project(name, sizeof name, &teal))
             return;
-        snprintf(init, sizeof init, "%s", name);
         struct stat st;
         if (!ide_name_ok(name)) {
             ui_message_box_run(app.win, "IDE", "A name can't be empty, \".\", \"..\", hold a \"/\" or be longer than 63 bytes.",
@@ -194,29 +271,23 @@ void ide_proj_new(void)
             break;
         }
     }
-    char main_lua[IDE_PATH_MAX + 16];
-    snprintf(main_lua, sizeof main_lua, "%s/main.lua", dir);
-    char hello[200], *w = hello;
-    w += snprintf(w, sizeof hello, "print(\"Hello from ");
-    for (const char *c = name; *c != '\0' && w < hello + sizeof hello - 16; c++) {
-        if (*c == '"' || *c == '\\')
-            *w++ = '\\';
-        *w++ = *c;
-    }
-    snprintf(w, (size_t)(hello + sizeof hello - w), "!\")\n");
+    char main_file[IDE_PATH_MAX + 16];
+    snprintf(main_file, sizeof main_file, "%s/%s", dir, teal ? IDE_MAIN_TL : IDE_MAIN);
+    char hello[320];
+    hello_text(name, teal, hello, sizeof hello);
     int err = 0;
     if (mkdir(dir, 0777) != 0)
         err = errno;
-    else if (!write_new(main_lua, hello))
+    else if (!write_new(main_file, hello))
         err = errno != 0 ? errno : EIO;
     if (err != 0) {   // nothing half-made stays
-        unlink(main_lua);
+        unlink(main_file);
         rmdir(dir);
         ide_error("create", dir, err);
         return;
     }
     if (ide_proj_open(dir))
-        ide_tab_open_quiet(main_lua);
+        ide_tab_open_quiet(main_file);
 }
 
 // ---- The start pane -------------------------------------------------------------------

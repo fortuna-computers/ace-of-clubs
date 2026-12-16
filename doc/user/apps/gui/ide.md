@@ -1,6 +1,6 @@
 # IDE
 
-A programming environment for Lua: a project folder's files in a tree on the
+A programming environment for Lua and [Teal](../../../developer/lua/teal.md): a project folder's files in a tree on the
 left, the open files in tabs of a code editor on the right. From a terminal:
 
 ```
@@ -26,10 +26,11 @@ projects (Enter or a double-click opens one) and the buttons **New
 Project...** and **Open Project...**.
 
 The **Project** menu:
-- **New Project...**: pick the parent folder, type the name (not empty, no
-  `/`, not an existing folder); the IDE makes the folder with a
-  `main.lua` that prints `Hello from <name>!`, opens it and opens
-  `main.lua`. If it can't (under `/sys`, a full card) it says why and leaves
+- **New Project...**: pick the parent folder, then a dialog asks the name (not
+  empty, no `/`, not an existing folder) and the **Language**, Lua (the default)
+  or Teal. The IDE makes the folder with a `main.lua` that prints
+  `Hello from <name>!` (Teal: a `main.tl` that does it through a typed function),
+  opens the project and opens that file. If it can't (under `/sys`, a full card) it says why and leaves
   nothing behind.
 - **Open Project...**: pick a folder. Opening one while another is open closes
   the first (it may ask to save).
@@ -41,8 +42,8 @@ A project is only its folder: the IDE keeps no file in it. Closing a project
 (also by opening another one, Exit or the window's close box) asks to save the
 changed files. Which files were open and which folders were expanded is not
 remembered; a project reopens with an empty tab strip. The one thing a
-project must have is a `main.lua` in its folder: **Run** always runs it (see
-Running).
+project must have is a `main.lua` or a `main.tl` in its folder: **Run** runs
+it (see Running).
 
 ## The tree
 
@@ -112,11 +113,12 @@ says "No definition found for f".
 
 ## Running
 
-**Run** (F5, or the toolbar button) runs the project with Lua (`/sys/sh/lua`,
-or the program named by `[ide] lua`) in the project folder: `main.lua` of the project
-folder, with no arguments. When the folder has no `main.lua`, nothing runs and
-a box says "Can't run: <name> has no main.lua"; the current tab's file is not
-run instead.
+**Run** (F5, or the toolbar button) runs the project in the project folder, with
+no arguments: its `main.lua` with Lua (`/sys/sh/lua`, or the program named by
+`[ide] lua`), else its `main.tl` with `tl run main.tl` ([tl](../posix/tl.md):
+type-checked first; type errors stop the run, and nothing is written to the
+project). When the folder has neither, nothing runs and a box says "Can't run:
+<name> has no main.lua or main.tl"; the current tab's file is not run instead.
 
 The program's output appears in the **output pane** under the tabs, which
 shows on the first Run (View > Output, Ctrl+J, shows or hides it). It is a
@@ -127,17 +129,34 @@ keeps it.
 
 Before each run, Run saves every modified tab (`[ide] save_before_run`,
 default 1) and clears the pane (`[ide] clear_output`, default 1; else a blank
-line is left). The pane starts with `▶ main.lua` and ends with `[exited N]` (N
+line is left). The pane starts with `▶ main.lua` (or `▶ main.tl`) and ends with `[exited N]` (N
 is the exit status), or `[stopped]` after Stop.
 
 **Stop** (Shift+F5) hangs the terminal up; a program still alive 2 seconds
 later gets SIGHUP, and 2 seconds after that SIGKILL. Run while a program runs asks "Restart it?". Closing the
 project or the IDE stops the program without asking.
 
-When a run ends with a nonzero status and its output holds a Lua error
-location (`main.lua:3:`), the status bar adds `Error: main.lua:3` and **Go to
-Error** (F4) opens that file at that line (a path outside the project opens
-too).
+When a Run, Check or Build ends with a nonzero status and its output holds an
+error location (`main.lua:3:`, or Teal's `main.tl:3:5:`), the status bar adds
+`Error: main.lua:3` and **Go to Error** (F4) opens that file at that line, and
+at the column when there is one (a path outside the project opens too). The
+first location in the output is the one kept, except that a line starting with
+`lua: ` (the error that stopped the program) wins over the lines before it.
+
+### Teal: Check and Build to Lua
+
+**Check** (Ctrl+F7) runs `tl check` on every `.tl` file of the project, `.d.tl`
+included (all folders, except the ones whose name starts with `.`), sorted by
+path, in the output pane. It ends with `[check passed]` or `[check failed]`.
+**Build to Lua** runs `tl gen` on the same files without the `.d.tl` ones: each
+`x.tl` gets its `x.lua` beside it. It ends with `[built N files]` or `[build
+failed]`, and the tree is refreshed. `tl gen` stops on syntax errors only, so
+Check first.
+
+Both save the modified tabs first (as Run, by `[ide] save_before_run`), and
+both are greyed while a program runs. A project with no `.tl` file gets "No
+Teal files in this project."; one command takes at most 38 files, so a bigger
+project gets "Too many .tl files (N, at most 38)." and nothing runs.
 
 ## Git
 
@@ -176,7 +195,7 @@ path of `git` is fixed.
 | Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Go to Definition (F12), Toggle Comment (Ctrl+/), Settings |
 | View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
 | Project | New Project, Open Project, Recent, Close Project |
-| Run | Run (F5), Stop (Shift+F5), Go to Error (F4) |
+| Run | Run (F5), Stop (Shift+F5), Go to Error (F4), Check (Ctrl+F7), Build to Lua |
 | Git | Commit + Push (Ctrl+Shift+K), Pull (Ctrl+Shift+L), Status |
 | Help | About |
 

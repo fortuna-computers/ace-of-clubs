@@ -1,5 +1,5 @@
-// ide_seq.h -- a run's commands (task 14.24e): Play is one command, a Git item up to three
-// (add, commit, push). The next one starts only when the one before exited 0; the result
+// ide_seq.h -- a run's commands (task 14.24e): Play, Check and Build to Lua are one command,
+// a Git item up to three (add, commit, push). The next one starts only when the one before exited 0; the result
 // line says how the run ended. Pure: no spawning here (ide_run.c does that).
 #ifndef IDE_SEQ_H
 #define IDE_SEQ_H
@@ -13,6 +13,8 @@
 typedef enum {
     IDE_SEQ_PLAY,            // the result line is "[exited N]"
     IDE_SEQ_GIT,             // "[git failed: STEP, exit N]" at the first failure, else "[exited 0]"
+    IDE_SEQ_CHECK,           // tl check: "[check passed]" on 0, else "[check failed]"
+    IDE_SEQ_BUILD,           // tl gen FILE...: "[built N files]" (N: the files) on 0, else "[build failed]"
 } ide_seq_kind;
 
 typedef struct {

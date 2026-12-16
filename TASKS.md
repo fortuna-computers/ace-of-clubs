@@ -28,7 +28,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
 | 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
 | &nbsp;&nbsp;&nbsp;5.4c Teal in the docs: links from every Lua page to the cheatsheet (the upstream tutorial is not copied; Andre 2026-12-16). `teal-docs.md` | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;5.4e IDE: run Teal (Play `tl run`), Run > Check and Build to Lua, Teal New Project. `teal-ide.md` | ✅ | M | Opus |
 | &nbsp;&nbsp;&nbsp;5.4i IDE: Ctrl+click an error location in the output opens it (`UI_TERM_CLICK`). `teal-ide.md` | ✅ | S | Sonnet |
 
 ### 9. GUI → needs 9.0
@@ -188,6 +187,7 @@ What the shell (3) needs from the kernel.
 - [x] 5.4b2 Teal declarations `ui.d.tl`, `socket.d.tl` (+ `socket/http`, `socket/url`, `ltn12`, `mime`), `ssl.d.tl`, `ssl/https.d.tl`, `lua55.d.tl` (only `warn`: `table.create` and `collectgarbage("param")` cannot be declared, see OPEN_QUESTIONS "Teal declarations") (done 2026-12-16).
 - [x] 5.4d Teal cheatsheet `doc/developer/lua/teal.md` (links to upstream's tutorial wait for 5.4c; IDE and `game` .tl notes say "coming" until 5.4e/j), `teal` blocks under Example headings type-checked by `make examples-test` (done 2026-12-16; plan `teal-docs.md` stays for 5.4c).
 - [x] 5.4f IDE: Teal highlighting and folding: `code_lang_teal.c` over the shared Lua scanner, `UI_CODE_TYPE`, `.tl` file kind, Types color (done 2026-12-16; plan `teal-ide.md` stays for 5.4e, 5.4i).
+- [x] 5.4e IDE: Teal projects: Run of `main.tl` (after `main.lua`) with `tl run`, Run > Check (Ctrl+F7) and Build to Lua over the project's `.tl` files, `.tl:L:C:` error locations for F4, New Project's Language (Lua / Teal) (`doc/user/apps/gui/ide.md`; done 2026-12-16; plan `teal-ide.md` stays for 5.4i).
 
 - [x] 5.4g1 Go to definition: the `tl_refs.lua` helper (`programs/teal-port/`, `/sys/lualib/tl_refs.lua`), host test `test/teal/refs.sh` in `make teal-check` (done 2026-12-16; plan `teal-goto-def.md` stays for 5.4g2, 5.4g3).
 - [x] 5.4g2 Go to definition: `UI_CODE_CTRL_CLICK` in the code editor (`sdk/ui/code/code_view.c`, test in `test_ui_code.c`, `doc/developer/gui/ui-code.md`; done 2026-12-16).

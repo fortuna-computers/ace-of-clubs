@@ -1,8 +1,10 @@
-// ide_run.c -- Run > Play, Stop and the output pane (task 9.5e4). Play runs the project's main
-// file with Lua on a pty; the output goes to a terminal widget under the tabs and through the
-// error scanner, so F4 can open the file and line of a Lua error. One run at a time. A run is
-// an ide_seq: Play is one command, a Git item (ide_git.c, 14.24e) up to three, each on a pty
-// of its own, the next started when the one before exited 0.
+// ide_run.c -- Run > Play, Check, Build to Lua, Stop and the output pane (task 9.5e4, 5.4e).
+// Play runs the project's main.lua with Lua, or its main.tl with `tl run`, on a pty; the output
+// goes to a terminal widget under the tabs and through the error scanner, so F4 can open the
+// file and line of a Lua or Teal error. Check and Build run `tl check` / `tl gen` on the
+// project's .tl files the same way. One run at a time. A run is an ide_seq: Play, Check and
+// Build are one command, a Git item (ide_git.c, 14.24e) up to three, each on a pty of its
+// own, the next started when the one before exited 0.
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -15,6 +17,7 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <dirent.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -46,7 +49,7 @@ static struct {
     ide_errscan *scan;
     char err[IDE_PATH_MAX + 24];   // "Error: file:line", "" none
     char err_path[IDE_PATH_MAX];
-    int err_line;
+    int err_line, err_col;    // err_col -1: the location has none
 } run = { .master = -1, .watch = -1, .timer = -1 };
 
 bool ide_run_running(void)
@@ -160,11 +163,12 @@ static void finish(int status, bool reaped)
     }
     out_text(line);
     const char *path;
-    int ln;
-    if (!run.stopping && run.seq.kind == IDE_SEQ_PLAY && code != 0
-        && ide_errscan_result(run.scan, &path, &ln) == 1) {
+    int ln, col;
+    if (!run.stopping && run.seq.kind != IDE_SEQ_GIT && code != 0
+        && ide_errscan_result(run.scan, &path, &ln, &col) == 1) {
         snprintf(run.err_path, sizeof run.err_path, "%s", path);
         run.err_line = ln;
+        run.err_col = col;
         snprintf(run.err, sizeof run.err, "Error: %s:%d", path, ln);
     }
     void (*again)(void) = run.then;
@@ -266,7 +270,7 @@ static void on_master(int fd, short revents, void *user)
     ssize_t n = read(fd, buf, sizeof buf);
     if (n > 0) {
         ui_term_write(app.out, buf, (size_t)n);
-        if (run.seq.kind == IDE_SEQ_PLAY)
+        if (run.seq.kind != IDE_SEQ_GIT)
             ide_errscan_feed(run.scan, buf, (size_t)n);
         return;
     }
@@ -310,18 +314,22 @@ static void on_input(ui_widget *w, int event, void *arg, void *user)
 
 // ---- Play ----------------------------------------------------------------------------------
 
-// A project always runs its main.lua. false: it isn't there (a box says so; nothing is guessed).
-static bool check_main(void)
+// The project's main file: main.lua, else main.tl. NULL: neither is there (a box says so;
+// nothing else is guessed).
+static const char *find_main(void)
 {
-    char full[IDE_PATH_MAX * 2];
-    struct stat st;
-    snprintf(full, sizeof full, "%s/%s", app.root, IDE_MAIN);
-    if (stat(full, &st) == 0 && S_ISREG(st.st_mode))
-        return true;
+    static const char *const names[] = { IDE_MAIN, IDE_MAIN_TL };
+    for (int i = 0; i < 2; i++) {
+        char full[IDE_PATH_MAX * 2];
+        struct stat st;
+        snprintf(full, sizeof full, "%s/%s", app.root, names[i]);
+        if (stat(full, &st) == 0 && S_ISREG(st.st_mode))
+            return names[i];
+    }
     char t[IDE_PATH_MAX + 80];
-    snprintf(t, sizeof t, "Can't run: %s has no %s", app.name, IDE_MAIN);
+    snprintf(t, sizeof t, "Can't run: %s has no %s or %s", app.name, IDE_MAIN, IDE_MAIN_TL);
     ui_message_box_run(app.win, "IDE", t, UI_MB_OK | UI_MB_ERROR);
-    return false;
+    return NULL;
 }
 
 pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group)
@@ -363,12 +371,16 @@ static pid_t spawn_on_pty(int slave, char *const argv[])
     return pid;
 }
 
-// The run's header line for its current command: Play's main file, or "git add -A".
+// The run's header line for its current command: Play's main file (its last argument), or
+// "git add -A", "tl check a.tl b.tl" (cut when long).
 static void out_header(char *const *argv)
 {
     char head[IDE_PATH_MAX + 24] = "";
     if (run.seq.kind == IDE_SEQ_PLAY) {
-        snprintf(head, sizeof head, "%s", argv[1]);
+        int last = 1;
+        while (argv[last + 1] != NULL)
+            last++;
+        snprintf(head, sizeof head, "%s", argv[last]);
     } else {
         const char *name = strrchr(argv[0], '/');
         snprintf(head, sizeof head, "%s", name != NULL ? name + 1 : argv[0]);
@@ -445,6 +457,7 @@ bool ide_run_start(ide_seq *seq, void (*on_end)(int code))
     ide_errscan_reset(run.scan);
     run.err[0] = run.err_path[0] = '\0';
     run.err_line = 0;
+    run.err_col = -1;
     run.stopping = false;
     run.seq = *seq;   // the strings move to the run
     ide_seq_init(seq, seq->kind);
@@ -466,23 +479,139 @@ void ide_run_play(void)
         return;
     if (!ide_run_free("The program is still running. Restart it?", ide_run_play))
         return;
-    if (!check_main())
+    const char *main_name = find_main();
+    if (main_name == NULL)
         return;
     if (app.conf.save_before_run && !ide_tab_save_all())
         return;
 
-    char lua[ACE_CONFIG_VALUE_MAX + 1];
+    char lua[ACE_CONFIG_VALUE_MAX + 1], tl[] = IDE_TL, verb[] = "run", main_file[IDE_PATH_MAX];
     snprintf(lua, sizeof lua, "%s", app.conf.lua);
-    char main_file[] = IDE_MAIN;
-    char *argv[] = { lua, main_file, NULL };
+    snprintf(main_file, sizeof main_file, "%s", main_name);
+    bool teal = strcmp(main_name, IDE_MAIN_TL) == 0;
+    char *lua_argv[] = { lua, main_file, NULL };
+    char *tl_argv[] = { tl, verb, main_file, NULL };
 
     ide_seq seq;
     ide_seq_init(&seq, IDE_SEQ_PLAY);
-    if (ide_seq_push(&seq, "play", argv) != 0) {
-        ide_error("run", lua, errno);
+    if (ide_seq_push(&seq, "play", teal ? tl_argv : lua_argv) != 0) {
+        ide_error("run", teal ? tl : lua, errno);
         return;
     }
     ide_run_start(&seq, NULL);
+}
+
+// ---- Check and Build to Lua ----------------------------------------------------------------
+
+// ide_tl_files' reader: one folder of the project, from the disk.
+static int read_dir(const char *rel, ide_entry **out, size_t *count, void *user)
+{
+    (void)user;
+    char dir[IDE_PATH_MAX * 2];
+    snprintf(dir, sizeof dir, "%s%s%s", app.root, rel[0] != '\0' ? "/" : "", rel);
+    DIR *d = opendir(dir);
+    if (d == NULL) {
+        fprintf(stderr, "ide: can't read %s: %s\n", dir, strerror(errno));
+        return -1;
+    }
+    ide_entry *e = NULL;
+    size_t n = 0, cap = 0;
+    struct dirent *de;
+    int err = 0;
+    while (err == 0 && (de = readdir(d)) != NULL) {
+        if (!ide_tree_shown(de->d_name))
+            continue;
+        char path[IDE_PATH_MAX * 3];
+        struct stat st;
+        if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, de->d_name) >= sizeof path
+            || stat(path, &st) != 0)
+            continue;   // too long for a project path, or gone meanwhile
+        if (n == cap) {
+            size_t c = cap > 0 ? cap * 2 : 16;
+            ide_entry *ne = realloc(e, c * sizeof *ne);
+            if (ne == NULL) {
+                err = ENOMEM;
+                break;
+            }
+            e = ne;
+            cap = c;
+        }
+        if ((e[n].name = strdup(de->d_name)) == NULL) {
+            err = ENOMEM;
+            break;
+        }
+        e[n++].dir = S_ISDIR(st.st_mode);
+    }
+    closedir(d);
+    if (err != 0) {
+        for (size_t i = 0; i < n; i++)
+            free(e[i].name);
+        free(e);
+        errno = err;
+        return -1;
+    }
+    *out = e;
+    *count = n;
+    return 0;
+}
+
+static void on_build_end(int code)
+{
+    (void)code;   // a failed build may still have written some files
+    ide_tree_refresh();
+}
+
+// Check or Build: tl VERB on the project's .tl files (.d.tl too when decls), in the output pane.
+static void run_tl(ide_seq_kind kind, const char *verb, bool decls, void (*again)(void))
+{
+    if (!app.open || app.out == NULL || !ide_run_free("Stop the program?", again))
+        return;
+    if (app.conf.save_before_run && !ide_tab_save_all())
+        return;
+    char **files = NULL;
+    int n = ide_tl_files(read_dir, NULL, decls, &files);
+    if (n < 0) {
+        ide_error("read the Teal files of", app.root, errno);
+        return;
+    }
+    if (n == 0 || n > IDE_TL_FILES_MAX) {
+        char t[80];
+        if (n == 0)
+            snprintf(t, sizeof t, "No Teal files in this project.");
+        else
+            snprintf(t, sizeof t, "Too many .tl files (%d, at most %d).", n, IDE_TL_FILES_MAX);
+        ui_message_box_run(app.win, "IDE", t, UI_MB_OK | (n == 0 ? UI_MB_INFO : UI_MB_ERROR));
+        ide_tl_files_free(files, n);
+        return;
+    }
+    char *argv[IDE_SEQ_ARGS + 1];
+    char tl[] = IDE_TL, v[16];
+    snprintf(v, sizeof v, "%s", verb);
+    argv[0] = tl;
+    argv[1] = v;
+    for (int i = 0; i < n; i++)
+        argv[2 + i] = files[i];
+    argv[2 + n] = NULL;
+    ide_seq seq;
+    ide_seq_init(&seq, kind);
+    int rc = ide_seq_push(&seq, verb, argv);
+    int err = errno;
+    ide_tl_files_free(files, n);
+    if (rc != 0) {
+        ide_error("run", IDE_TL, err);
+        return;
+    }
+    ide_run_start(&seq, kind == IDE_SEQ_BUILD ? on_build_end : NULL);
+}
+
+void ide_run_check(void)
+{
+    run_tl(IDE_SEQ_CHECK, "check", true, ide_run_check);
+}
+
+void ide_run_build(void)
+{
+    run_tl(IDE_SEQ_BUILD, "gen", false, ide_run_build);
 }
 
 // ---- Go to Error ---------------------------------------------------------------------------
@@ -503,7 +632,8 @@ void ide_run_goto_error(void)
     ide_file *f = ide_tab_editor();
     if (f == NULL || strcmp(f->path, path) != 0)
         return;   // the open failed (a box said why) or it is not text
-    ui_code_set_cursor(f->page, (ui_code_pos){ run.err_line - 1, 0 });
+    // tl's column counts from 1 (in bytes); Lua's errors have none
+    ui_code_set_cursor(f->page, (ui_code_pos){ run.err_line - 1, run.err_col > 0 ? run.err_col - 1 : 0 });
     ui_widget_focus(f->page);
     ide_refresh();
 }

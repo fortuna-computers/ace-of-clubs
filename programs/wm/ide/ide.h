@@ -16,6 +16,9 @@
 #include "ide_recent.h"
 #include "ide_seq.h"
 
+#define IDE_TL "/sys/sh/tl"                     // the Teal compiler (Play of main.tl, Check, Build)
+#define IDE_TL_FILES_MAX (IDE_SEQ_ARGS - 2)     // .tl files in one Check or Build: argv has tl and the verb
+
 // What a tab shows: the page widget's type. A path may have two tabs, an editor and a viewer.
 typedef enum { IDE_VIEW_EDITOR, IDE_VIEW_MD, IDE_VIEW_HEX } ide_view;
 
@@ -63,12 +66,14 @@ void ide_settings_run(void);            // Edit > Settings... (ide_settings.c)
 // ide_run.c (Play, Stop, the output pane)
 void ide_run_init(void);                // the output terminal in the right split's pane 1; hidden
 void ide_run_layout(int w, int h);      // the output pane's size
-void ide_run_play(void);                // Run > Play (asks to restart when running)
+void ide_run_play(void);                // Run > Play: main.lua, else main.tl (asks to restart when running)
+void ide_run_check(void);               // Run > Check: tl check on the project's .tl files (with .d.tl)
+void ide_run_build(void);               // Run > Build to Lua: tl gen on them (no .d.tl), then the tree refreshed
 void ide_run_stop(void);                // Run > Stop (the end is reported later, by the loop)
 void ide_run_stop_now(void);            // stop and wait (closing the project or the IDE)
 bool ide_run_running(void);
-const char *ide_run_error(void);        // "Error: main.lua:3" after a failed run, else NULL
-void ide_run_goto_error(void);          // open the file at the error's line
+const char *ide_run_error(void);        // "Error: main.lua:3" after a failed Play, Check or Build, else NULL
+void ide_run_goto_error(void);          // open the file at the error's line (and column, when given)
 void ide_run_toggle_output(void);       // View > Output
 void ide_run_output_changed(void);      // the user dragged the bar: save the height
 // true: nothing runs. Else false, after asking question (Yes / No) unless a stop is already

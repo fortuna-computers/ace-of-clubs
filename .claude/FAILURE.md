@@ -1,13 +1,16 @@
-# FAILURE (TEST, 2026-12-16, commit ea1eb54)
+# FAILURE (TEST, 2026-12-16, commit a9d58ca; board rebooted before the run)
 
-Run ABORTED: I killed `make board-test` after ~20 min (expected ~4). Last file reached: `notepad.t`;
-no log output for 3+ min while the screen was still moving. Files after notepad.t (alphabetical) were NOT run.
+Host `make test` green (ran earlier at ea1eb54, no code change since), `make examples-test` 30 Lua OK (C skipped, no toolchain in that shell).
+Full `make board-test`: 1177 passed, 13 failed, 2 skipped in 1484 s (expected ~240 s; "235 typed lines came back garbled and were typed again").
+Andre's guess for the slowness: telnetd starting on every reset (not verified).
+Rerun of the 11 failing files once (554 s): 241 passed, 17 failed.
 
-- Host `make test`: 0 ran, 151 up to date (green).
-- `make examples-test`: 30 Lua checked, 0 failed; C blocks skipped (no toolchain in that shell).
-- `make board-test` (partial, ~31 FAIL lines, not rerun, so flake vs. real is unknown):
-  - failing files: audio.t (2), calc.t (2), config.t (1), fetch.t (3), files.t (3), games.t (3), game.t (1), gpu.t (1), help.t (4), httpd.t (3), ide.t (2), notepad.t (1)
-  - `acetest: 78 passed, 2 failed`; `gametest nowm: 5 passed, 3 failed`
-  - ide.t:58: `wc -c < ide2.log` -> expected `0`, got `sh: ide2.log: No such file or directory`
-  - notepad.t:33: "sh's echo of the typed line was wrong 5 times" (lua -e spawning /sys/wm/notepad; typed line echoed back garbled)
-  - Pattern: the window-program tests (ide, notepad) hit the sh echo check repeatedly, then the run hangs/slows. Looks like a real problem in the wm/card path, or a stuck board; needs a rerun after a board reset.
+## Real (fail on both runs)
+- gpu.t:6 `/sys/tests/acetest gpu` and programs.t:12 `/sys/tests/acetest`: `line 161: ace_fs_open_files() == 0 (errno 16 Device or resource busy)`, `line 164: ace_fs_open_files() == 1 (errno 0)`. 78/77 passed, 2 failed.
+  (the first, aborted run at ea1eb54 showed the same two)
+
+## Flaky / garbled-echo (failed once, different or no failure on rerun)
+- Passed on rerun: git.t (setup), ntp.t:78, pixed.t:25/31, test_git_net.py (setup: "the board rebooted"), test_vi.py test_page_keys_act_as_ctrl_f_and_b.
+- Failed in both runs but at different lines (echo garbling, "typed line was wrong 5 times"): httpd.t (118 first run; 98,100,146,148,156,157,165 on rerun), settings.t:27, wm.t (77,81 first; 65,79 rerun).
+- Failed only on rerun: telnetd.t:37,44,54,65,66 (54 timed out waiting for `_BTE_` with "sh: echo: Not enough space" on the first run too).
+- Common pattern: lines typed to sh come back garbled and are retyped; window-program tests (settings, wm, pixed) and httpd/telnetd are the affected ones. Suspect UART/terminal link load or the slow boot (telnetd), not the individual tests. Needs investigation.

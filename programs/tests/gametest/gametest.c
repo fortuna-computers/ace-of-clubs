@@ -151,7 +151,7 @@ static void test_open(void)
     if (w) {
         CHECK(w->r.w == GAME_W && w->r.h == GAME_H);
         CHECK(w->fixed && w->motion && !w->popup);
-        CHECK(strcmp(w->title, "gametest") == 0);
+        CHECK(strcmp(w->title, "gametest (Ctrl+Enter for full screen)") == 0);
     }
 }
 

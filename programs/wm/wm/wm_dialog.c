@@ -75,15 +75,14 @@ static void client_size(int *w, int *h)
     }
 }
 
-// Button i's rectangle in the client part (0 cancel, 1 ok: right-aligned;
-// both only when there's a cancel button).
+// Button i's rectangle in the client part (0 cancel, 1 ok: right-aligned,
+// ok left of cancel when there are both).
 static wm_rect button(int i)
 {
     wm_rect c = win_client(&(win_t){ .outer = d.outer, .insets = wm_frame_insets() });
     int bw = button_w(), bh = button_h();
-    int x = c.w - PAD - bw - (i == 0 ? bw + PAD : 0);
-    if (d.ok == NULL)   // cancel alone: in ok's place
-        x = c.w - PAD - bw;
+    // OK first, Cancel last, as the programs' dialogs (ui_msgbox.c).
+    int x = c.w - PAD - bw - (i == 1 && d.cancel != NULL ? bw + PAD : 0);
     return (wm_rect){ (int16_t)x, (int16_t)(c.h - PAD - bh), (uint16_t)bw, (uint16_t)bh };
 }
 
@@ -181,8 +180,9 @@ static void finish(bool confirmed)
 
 void dialog_exposed(const FcEvent *ev)
 {
-    if (ev->expose.count != 0)
-        return;
+    // Not "count == 0 only": the card sends the parts' exposes in one run
+    // (client count 4, frame 3..0), so the last one (count 0) is a frame's
+    // and the client part would never be drawn (16.31).
     if (ev->part == FC_PART_CLIENT)
         draw();
     else

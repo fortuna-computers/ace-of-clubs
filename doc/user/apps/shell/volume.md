@@ -14,7 +14,7 @@ volume [N|+N|-N|speaker [on|off]]
 - `volume N`: sets it to N (0 is silent, 100 is full).
 - `volume +N`, `volume -N`: raises or lowers it by N, stopping at 0 and 100.
 - `volume speaker`: prints `on` or `off`.
-- `volume speaker on`, `volume speaker off`: switches the speaker; the headphones always play. Saved in `/sd/var/speaker` about a second later and read again at boot (a missing file means on).
+- `volume speaker on`, `volume speaker off`: switches the speaker; the headphones play only with the speaker off (and click when it toggles). Saved in `/sd/var/speaker` about a second later and read again at boot (a missing file means on).
 
 The new volume applies at once to everything that plays (beep, synthesizer,
 PCM streams). It is saved in `/sd/var/volume` about a second after the last

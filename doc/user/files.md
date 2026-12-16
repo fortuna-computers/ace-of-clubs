@@ -23,7 +23,7 @@ unreadable slot.
   set, dates count from 1980-01-01 from boot.
 - **Home.** `/sd/home` is `$HOME`. The shell runs `/sd/home/.shrc` when it
   starts (see [Configuration](configuration.md)).
-- **Speaker.** `/sd/var/speaker` holds `on` or `off`, the speaker switch (the headphones always play), written about a second after each change.
+- **Speaker.** `/sd/var/speaker` holds `on` or `off`, the speaker switch (the headphones play only with the speaker off), written about a second after each change.
 - **Volume.** `/sd/var/volume` holds the saved master volume, one number from 0 to 100, written about a second after each change.
 - **Settings.** `/sd/etc/` holds your settings and menu entries.
 - **Programs.** A program you build is copied to the card and run by path

@@ -11,7 +11,10 @@
 #define PIN_DOUT   GPIO_NUM_42
 #define PIN_AMP    GPIO_NUM_2    // the amplifier's CTRL: high = speaker on
 
-#define SLOT_BITS  24            // the width both the DAC and the amp lock to (11.2a)
+// Slot width per output (16.39b): the NS4168 amp is clean at 16-bit slots and silent
+// at 32; the PCM5102 DAC is clean only at 32. The data is 16-bit Philips in both.
+#define SLOT_BITS_SPEAKER    16
+#define SLOT_BITS_HEADPHONES 32
 #define DMA_DESCS  6
 #define DMA_FRAMES 256           // 6 * 256 frames: about 35 ms buffered
 #define WRITE_TIMEOUT_MS 1000
@@ -23,7 +26,7 @@ static i2s_chan_handle_t tx;
 static SemaphoreHandle_t lock;
 static bool ready;
 static bool speaker;
-static i2s_out_stats_t stats = { .slot_bits = SLOT_BITS, .rate = I2S_OUT_RATE,
+static i2s_out_stats_t stats = { .slot_bits = SLOT_BITS_SPEAKER, .rate = I2S_OUT_RATE,
                                  .data_bits = 16, .fmt = I2S_OUT_PHILIPS };
 
 esp_err_t i2s_out_init(void)
@@ -61,8 +64,8 @@ esp_err_t i2s_out_init(void)
             .dout = PIN_DOUT, .din = I2S_GPIO_UNUSED,
         },
     };
-    cfg.slot_cfg.slot_bit_width = I2S_SLOT_BIT_WIDTH_24BIT;
-    cfg.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_384;   // 24-bit slots need a multiple of 3
+    cfg.slot_cfg.slot_bit_width = (i2s_slot_bit_width_t)SLOT_BITS_SPEAKER;
+    cfg.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_384;   // works for 16- and 32-bit slots
     err = i2s_channel_init_std_mode(tx, &cfg);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "i2s_channel_init_std_mode: %s", esp_err_to_name(err));
@@ -75,9 +78,10 @@ esp_err_t i2s_out_init(void)
     }
 
     ready = true;
-    i2s_out_speaker(true);
+    gpio_set_level(PIN_AMP, 1);   // the speaker format is already set; the mixer applies the saved setting
+    speaker = true;
     ESP_LOGI(TAG, "%d Hz, 16-bit data in %d-bit slots, mono; BCK %d, LRCK %d, DIN %d, amp CTRL %d",
-             I2S_OUT_RATE, SLOT_BITS, PIN_BCK, PIN_WS, PIN_DOUT, PIN_AMP);
+             I2S_OUT_RATE, SLOT_BITS_SPEAKER, PIN_BCK, PIN_WS, PIN_DOUT, PIN_AMP);
     return ESP_OK;
 
 fail:
@@ -86,10 +90,15 @@ fail:
     return err;
 }
 
-// Whether the format is the one the mixer's 16-bit frames need.
-static bool is_default(void)
+// Whether the data is the 16-bit Philips the mixer's frames need (the slot width is not the writer's business).
+static bool is_mixer_format(void)
 {
-    return stats.slot_bits == SLOT_BITS && stats.data_bits == 16 && stats.fmt == I2S_OUT_PHILIPS;
+    return stats.data_bits == 16 && stats.fmt == I2S_OUT_PHILIPS;
+}
+
+static int slot_bits_for(bool speaker_on)
+{
+    return speaker_on ? SLOT_BITS_SPEAKER : SLOT_BITS_HEADPHONES;
 }
 
 esp_err_t i2s_out_write(const int16_t *frames, size_t nframes)
@@ -100,7 +109,7 @@ esp_err_t i2s_out_write(const int16_t *frames, size_t nframes)
         return ESP_OK;
     if (!frames)
         return ESP_ERR_INVALID_ARG;
-    if (!is_default())
+    if (!is_mixer_format())
         return ESP_ERR_INVALID_STATE;
 
     static int16_t mono[CHUNK * 2];   // under the lock
@@ -130,10 +139,27 @@ esp_err_t i2s_out_write(const int16_t *frames, size_t nframes)
 
 void i2s_out_speaker(bool on)
 {
-    if (!ready)
+    if (!ready || on == speaker)
         return;
-    gpio_set_level(PIN_AMP, on);
+    // The amp never sees the wrong format: CTRL low before the format leaves 16-bit
+    // slots, CTRL high after it is back.
+    if (on) {
+        if (i2s_out_set_format(slot_bits_for(true), 16, I2S_OUT_PHILIPS) != ESP_OK)
+            return;   // logged; the old setting stays
+        gpio_set_level(PIN_AMP, 1);
+    } else {
+        gpio_set_level(PIN_AMP, 0);
+        if (i2s_out_set_format(slot_bits_for(false), 16, I2S_OUT_PHILIPS) != ESP_OK) {
+            gpio_set_level(PIN_AMP, 1);
+            return;
+        }
+    }
     speaker = on;
+}
+
+esp_err_t i2s_out_restore_format(void)
+{
+    return i2s_out_set_format(slot_bits_for(speaker), 16, I2S_OUT_PHILIPS);
 }
 
 bool i2s_out_speaker_on(void)

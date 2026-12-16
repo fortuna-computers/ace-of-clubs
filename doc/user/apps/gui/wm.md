@@ -72,7 +72,7 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   speaker is off; it follows `volume` commands within 2 seconds). Click it
   to open a slider and a **Speaker** line. Click or drag on the slider to set
   the volume (a beep plays on release, none at 0); click Speaker to switch
-  the speaker on or off (the headphones always play). Keys, after F10 or a
+  the speaker on or off (the headphones play only with the speaker off). Keys, after F10 or a
   click: Left/Down and Right/Up change the volume by 5, Home sets 0, End 100,
   Space or Enter switch the speaker, Esc closes it. Without audio it only
   says "No audio". See [volume](../shell/volume.md).

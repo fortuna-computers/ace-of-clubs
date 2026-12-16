@@ -127,7 +127,7 @@ static void sweep(int slot_bits, int data_bits, i2s_out_fmt_t fmt, sweep_side_t 
     }
     if (err != ESP_OK)
         kshell_print("sweep: write failed: %s\n", esp_err_to_name(err));
-    err = i2s_out_set_format(24, 16, I2S_OUT_PHILIPS);
+    err = i2s_out_restore_format();
     if (err != ESP_OK)
         kshell_print("sweep: could not restore the default format: %s\n", esp_err_to_name(err));
 }

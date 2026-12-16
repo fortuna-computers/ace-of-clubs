@@ -3,7 +3,10 @@
 I2S audio output: the PCM5102 DAC (headphones) and the NS4168 amplifier
 (speaker), which share one I2S output.
 
-Fixed 44.1 kHz, 16-bit data. The clocks run from i2s_out_init() on and the
+Fixed 44.1 kHz, 16-bit Philips data. The slot width follows the speaker
+setting (16.39b): speaker on = 16-bit slots (the NS4168 is clean there and
+silent at 32), speaker off = 32-bit slots (the only width the PCM5102 plays
+clean). So the headphones play only with the speaker off. The clocks run from i2s_out_init() on and the
 DMA sends silence when nobody writes, so the DAC never sees the clocks stop
 (that is what pops). Mechanism only: mixing and volume belong to the audio
 module above this one.
@@ -13,7 +16,7 @@ The output is mono. The callers write stereo frames, and the driver sends
 the hardware. If it gets fixed, real stereo is a change inside the driver.
 Pins: BCK GPIO 40, LRCK GPIO 41, DIN GPIO 42, speaker CTRL GPIO 2.
 
-On the wire the data is Philips I2S in 24-bit slots (BCK 48 times the rate): the only width at which both the DAC and the amplifier lock.
+On the wire the data is Philips I2S in 16-bit slots (speaker on, BCK 32 times the rate) or 32-bit slots (speaker off, BCK 64 times the rate): no single width suits both outputs.
 
 Kernel-internal interface (not available to programs; programs use the calls in [Ace of Clubs headers](../../developer/ace/README.md) and the [POSIX headers](../../developer/posix/README.md)). Functions return `esp_err_t` (`ESP_OK` or an error), as each description says.
 
@@ -85,8 +88,11 @@ void i2s_out_speaker(bool on);
 
 ### Description
 
-Turn the speaker amplifier on or off (its CTRL pin). The headphone jack
-is not affected: it has no switch.
+Switch between the speaker (on, the default) and the headphones (off): the
+amplifier's CTRL pin and the slot width (see the top). Setting the state it
+already has does nothing. The clocks restart for a few ms, so the headphones
+click when this toggles. If the format change fails it is logged and the old
+setting stays.
 
 ## i2s_out_speaker_on
 

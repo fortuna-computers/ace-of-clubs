@@ -76,7 +76,7 @@ int ace_audio_speaker(void);
 
 ### Description
 
-Returns 1 when the speaker plays and 0 when it is off. The headphones always play.
+Returns 1 when the speaker plays and 0 when it is off. The headphones play only when it is 0.
 
 ### Return value
 
@@ -94,7 +94,7 @@ int ace_audio_set_speaker(int on);
 
 ### Description
 
-Switches the speaker: `on` is 1 (plays) or 0 (off). It applies at once and is saved on the SD card (`/sd/var/speaker`) about a second after the last change; a reboot within that second loses the change. The headphones are not affected.
+Switches the speaker: `on` is 1 (plays) or 0 (off). It applies at once and is saved on the SD card (`/sd/var/speaker`) about a second after the last change; a reboot within that second loses the change. The headphones play only with the speaker off.
 
 ### Return value
 

@@ -1,7 +1,10 @@
 // I2S audio output: the PCM5102 DAC (headphones) and the NS4168 amplifier
 // (speaker), which share one I2S output.
 //
-// Fixed 44.1 kHz, 16-bit data. The clocks run from i2s_out_init() on and the
+// Fixed 44.1 kHz, 16-bit Philips data. The slot width follows the speaker
+// setting (16.39b): speaker on = 16-bit slots (the NS4168 is clean there and
+// silent at 32), speaker off = 32-bit slots (the only width the PCM5102 plays
+// clean). So the headphones play only with the speaker off. The clocks run from i2s_out_init() on and the
 // DMA sends silence when nobody writes, so the DAC never sees the clocks stop
 // (that is what pops). Mechanism only: mixing and volume belong to the audio
 // module above this one.
@@ -47,8 +50,11 @@ esp_err_t i2s_out_init(void);
 // the design; two writers' blocks stay whole.
 esp_err_t i2s_out_write(const int16_t *frames, size_t nframes);
 
-// Turn the speaker amplifier on or off (its CTRL pin). The headphone jack
-// is not affected: it has no switch.
+// Switch between the speaker (on, the default) and the headphones (off): the
+// amplifier's CTRL pin and the slot width (see the top). Setting the state it
+// already has does nothing. The clocks restart for a few ms, so the headphones
+// click when this toggles. If the format change fails it is logged and the old
+// setting stays.
 void i2s_out_speaker(bool on);
 
 // Whether the speaker amplifier is on. False before i2s_out_init().
@@ -60,11 +66,14 @@ void i2s_out_stats(i2s_out_stats_t *out);
 // Diagnostic, kshell only (`audio sweep`, 16.39a): change the frame format.
 // slot_bits 16, 24 or 32 (the BCK width of one channel), data_bits 16, 24 or
 // 32 with data_bits <= slot_bits, else ESP_ERR_INVALID_ARG. The channel is
-// stopped and restarted. i2s_out_set_format(24, 16, I2S_OUT_PHILIPS) is the
-// default. While the format is not the default, i2s_out_write() refuses with
-// ESP_ERR_INVALID_STATE, so the mixer never sends 16-bit frames into another
-// format. ESP_ERR_INVALID_STATE before i2s_out_init().
+// stopped and restarted. While the data is not 16-bit Philips, i2s_out_write()
+// refuses with ESP_ERR_INVALID_STATE, so the mixer never sends 16-bit frames
+// into another format. ESP_ERR_INVALID_STATE before i2s_out_init().
 esp_err_t i2s_out_set_format(int slot_bits, int data_bits, i2s_out_fmt_t fmt);
+
+// Diagnostic, kshell only: put back the format of the current speaker setting
+// (16-bit data in 16-bit slots with the speaker on, 32-bit slots off).
+esp_err_t i2s_out_restore_format(void);
 
 // Diagnostic, kshell only: queue nframes of interleaved stereo frames exactly
 // as they are, in the current data width (int16 for 16 bits, 3 packed bytes for 24,

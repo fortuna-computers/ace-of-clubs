@@ -178,7 +178,7 @@ esp_err_t audio_set_speaker(bool on);
 
 ### Description
 
-Switches the speaker (the amp); the headphones always play. Saved to
+Switches between the speaker (on) and the headphones (off): the amp and the I2S slot width. The headphones play only with the speaker off, and click when it toggles. Saved to
 `AUDIO_SPEAKER_FILE` about 1 s after the last change, by the same `audio_save`
 task as the volume. `ESP_ERR_INVALID_STATE`: `audio_init` did not succeed.
 

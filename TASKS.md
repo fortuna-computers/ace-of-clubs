@@ -25,7 +25,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, so a PLAN session first picks the source and how it is converted to Help pages. Other Lua items in 5.x come later. | | M | Sonnet |
+| 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
 | 5.4 Teal support (a typed Lua dialect; the compiler `tl`). Subtasks 5.4a-i, in order. |  |  |  |
 | &nbsp;&nbsp;&nbsp;5.4a Install the Teal compiler on the PC (for the Teal `.d.tl` files and checks). Needs Andre's OK first: a new tool (CLAUDE.md, "ask before adding any new tool"). | | S |  |
 | &nbsp;&nbsp;&nbsp;5.4b Teal declarations (`.d.tl`) for every Lua library on the Ace (the `ace`, `posix`, `ui`, `game`, `socket`, `ssl` modules and the Lua standard library), checked with the compiler. | | M | |

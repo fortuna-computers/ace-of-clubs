@@ -20,7 +20,7 @@ sed -f "$root/programs/teal-port/tl.sed" "$root/programs/teal/tl" > "$work/tl"
 # lua55.d.tl is the global environment, as on the board (tl.sed).
 # tl finds a module's declarations (?.d.tl) through package.path, as on the board.
 export LUA_PATH="$root/programs/teal/?.lua;$root/programs/lualib-decl/?.lua;;"
-files="$here/ok.tl $(find "$root"/programs/lualib-decl -name '*.d.tl' | sort) $(ls "$here"/use_*.tl 2>/dev/null)"
+files="$here/ok.tl $(find "$root"/programs/lualib-decl -name '*.d.tl' | sort) $(ls "$here"/use_*.tl 2>/dev/null) $root/programs/tests/catchtl/main.tl $root/programs/tests/gamequittl/main.tl"
 n=0
 for f in $files; do
     out=$("$lua" "$work/tl" check --global-env-def lua55 "$f" 2>&1) || { echo "$out"; echo "teal-check: FAILED on $f"; exit 1; }

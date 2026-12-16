@@ -36,7 +36,10 @@ $ game /nonexistent
 ~ game: cannot open: /nonexistent: .*
 ? 2
 $ game /sys/tests
-~ game: no main.lua in: /sys/tests
+~ game: no main.lua or main.tl in: /sys/tests
+? 2
+$ game /sys/lualib/game.d.tl
+~ game: a declaration file can't run: .*
 ? 2
 
 # --- under the WM: a game that quits from update exits 0; an error in update
@@ -46,6 +49,14 @@ true
 $ game /sys/tests/gamequit
 $ echo $?
 0
+$ game /sys/tests/gamequittl
+$ echo $?
+0
+$ game /sys/tests/gameerrtl
+...
+~ .*main.tl:5:.*
+...
+? 1
 $ game /sys/tests/gameerr
 ...
 ~ .*gameerr: boom

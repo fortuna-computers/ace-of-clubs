@@ -262,8 +262,9 @@ endfunction()
 # programs that open a window. Both are on the PATH (DECISIONS "ROM disk layout (1.7)").
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
 # etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
-# tests/catch, gamequit, gameerr: Lua game folders (not programs) for the runner.
-set(rom_subdirs sh wm games tests tests/catch tests/gamequit tests/gameerr lualib etc etc/themes etc/httpd)
+# tests/catch, gamequit, gameerr: Lua game folders (not programs) for the runner;
+# catchtl, gamequittl, gameerrtl: the same in Teal (5.4j).
+set(rom_subdirs sh wm games tests tests/catch tests/gamequit tests/gameerr tests/catchtl tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)
@@ -448,6 +449,8 @@ add_custom_command(OUTPUT "${teal_cli}"
 rom_add("sh/tl" "${teal_cli}")
 # tl_refs.lua: the IDE's "Go to definition" helper (5.4g1), run as /sys/sh/lua /sys/lualib/tl_refs.lua FILE.
 rom_add("lualib/tl_refs.lua" "${teal_port_dir}/tl_refs.lua")
+# tl_run.lua: the `game` runner's type-check-and-run of a .tl script (5.4j).
+rom_add("lualib/tl_run.lua" "${teal_port_dir}/tl_run.lua")
 # /sys/sh/sh/[ is test under its other name, sharing its bytes (test.c checks
 # argv[0] for "[" and then wants a closing "]").
 if(DEFINED sbase_test_path)

@@ -1,7 +1,8 @@
 // game: runs a Lua game the LÖVE way (task 9.17g2): the script defines the callbacks
 // in `game` and never calls game.run(); this program does.
 //
-//   game PATH      PATH is a folder (its main.lua runs) or a script
+//   game PATH      PATH is a folder (its main.lua, else main.tl, runs) or a
+//                  script (.lua, or .tl: type-checked first, 5.4j)
 //
 // It changes to the script's folder (so relative image paths work) and starts
 // /sys/sh/lua with a -e line that loads the module, runs the script and calls
@@ -12,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -47,6 +49,13 @@ static void quote(char *out, size_t size, const char *s)
     out[n] = '\0';
 }
 
+// True when s ends with suffix, ignoring case (".TL" runs as Teal too).
+static int ends_with(const char *s, const char *suffix)
+{
+    size_t n = strlen(s), m = strlen(suffix);
+    return n >= m && strcasecmp(s + n - m, suffix) == 0;
+}
+
 static int fail(const char *what, const char *path, int err)
 {
     if (err)
@@ -78,12 +87,18 @@ int main(int argc, char **argv)
     const char *slash = strrchr(path, '/');
     if (S_ISDIR(st.st_mode)) {
         snprintf(dir, sizeof dir, "%s", path);
-        snprintf(script, sizeof script, "main.lua");
         title = slash ? slash + 1 : path;
+        // main.lua first, so a folder with both runs as it always did
         char main_path[300];
         snprintf(main_path, sizeof main_path, "%s/main.lua", path);
-        if (stat(main_path, &st) < 0)
-            return fail("no main.lua in", path, 0);
+        if (stat(main_path, &st) == 0) {
+            snprintf(script, sizeof script, "main.lua");
+        } else {
+            snprintf(main_path, sizeof main_path, "%s/main.tl", path);
+            if (stat(main_path, &st) < 0)
+                return fail("no main.lua or main.tl in", path, 0);
+            snprintf(script, sizeof script, "main.tl");
+        }
     } else {
         if (slash == NULL) {
             snprintf(dir, sizeof dir, ".");
@@ -95,12 +110,17 @@ int main(int argc, char **argv)
         snprintf(script, sizeof script, "%s", slash ? slash + 1 : path);
         title = script;
     }
+    int teal = ends_with(script, ".tl");
+    if (teal && ends_with(script, ".d.tl"))
+        return fail("a declaration file can't run", path, 0);
     if (chdir(dir) < 0)
         return fail("cannot enter", dir, errno);
 
+    // A Teal script goes through /sys/lualib/tl_run.lua: it type-checks first
+    // and exits 1 with the errors before the window opens.
     char code[512] = "game = require 'game'; arg = {[0]=";
     quote(code, sizeof code, title);
-    strncat(code, "}; dofile(", sizeof code - strlen(code) - 1);
+    strncat(code, teal ? "}; require 'tl_run'(" : "}; dofile(", sizeof code - strlen(code) - 1);
     quote(code, sizeof code, script);
     strncat(code, "); game.run()", sizeof code - strlen(code) - 1);
 

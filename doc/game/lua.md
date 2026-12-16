@@ -36,12 +36,20 @@ script's callback table (see [`tl`](../user/apps/posix/tl.md)).
 
 `game PATH` runs a game the LÖVE way: the script only defines callbacks, and
 the program calls `game.run()` for it. `game` is already a global there. `PATH`
-is a script or a folder (its `main.lua` runs). The program changes to the
+is a script or a folder (its `main.lua` runs; with none, its `main.tl`). The program changes to the
 script's folder first, so relative image paths work, and the window's title is
 the folder's or the script's name. It exits with the status `lua` would: 0
 when the game ends, 1 after an error (printed with its traceback), 2 for a bad
 path. See [game](../user/apps/gui/game.md). The script above, ending in
 `game.run()`, still works with `lua script.lua`.
+
+A Teal game (`main.tl`, or a `.tl` script) runs the same way, but it is
+type-checked first, as `tl run` does: with a syntax or type error the game
+prints `file:line:column: message` on stderr and exits with status 1 before
+its window opens. Start such a script with `local game = require("game")` to
+get the types of `/sys/lualib/game.d.tl`; other `.tl` files in the game's
+folder can be `require`d. Loading the compiler adds a few seconds to the
+start of a Teal game.
 
 ## game.run()
 

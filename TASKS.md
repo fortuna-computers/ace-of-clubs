@@ -30,7 +30,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;5.4c Teal in the docs: links from every Lua page to the cheatsheet (the upstream tutorial is not copied; Andre 2026-12-16). `teal-docs.md` | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4e IDE: run Teal (Play `tl run`), Run > Check and Build to Lua, Teal New Project. `teal-ide.md` | ✅ | M | Opus |
 | &nbsp;&nbsp;&nbsp;5.4i IDE: Ctrl+click an error location in the output opens it (`UI_TERM_CLICK`). `teal-ide.md` | ✅ | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;5.4j `game` runs Teal games (`main.tl`). `teal-game.md` | ✅ | S | Sonnet |
 
 ### 9. GUI → needs 9.0
 
@@ -193,6 +192,7 @@ What the shell (3) needs from the kernel.
 - [x] 5.4g1 Go to definition: the `tl_refs.lua` helper (`programs/teal-port/`, `/sys/lualib/tl_refs.lua`), host test `test/teal/refs.sh` in `make teal-check` (done 2026-12-16; plan `teal-goto-def.md` stays for 5.4g2, 5.4g3).
 - [x] 5.4g2 Go to definition: `UI_CODE_CTRL_CLICK` in the code editor (`sdk/ui/code/code_view.c`, test in `test_ui_code.c`, `doc/developer/gui/ui-code.md`; done 2026-12-16).
 - [x] 5.4g3 Go to definition in the IDE: `ide_def.c` (helper on a watched pipe, per-file cache), `ide_defs.[ch]`, `ide_defscan.[ch]` (text-scan fallback), Ctrl+click, F12, Edit menu item (`doc/user/apps/gui/ide.md`; done 2026-12-16).
+- [x] 5.4j `game` runs Teal games: `main.tl` (after `main.lua`) or a `.tl` script, type-checked first by `tl_run.lua` (`programs/teal-port/`, `/sys/lualib/tl_run.lua`); samples `catchtl`, `gamequittl`, `gameerrtl` (`doc/game/lua.md`, `doc/user/apps/gui/game.md`; done 2026-12-16).
 ### 6. Processes, part 2 → needs 2
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
 - [x] 6.3 IPC: POSIX message queues as fds, named in `/mq`, the `mq` command and Lua `posix.mq_*` (DECISIONS 2026-12-06 "IPC message queues"; `ipc.md`; `test/board/ipc.t`).

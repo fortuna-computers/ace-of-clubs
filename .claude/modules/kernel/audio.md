@@ -52,7 +52,8 @@ Both modules are I2S receivers on one bus, so they play at the same time. No Blu
 - `kernel/audio/pcm.c`, `pcm.h`: PCM stream slots, `audio_pcm_*`, the "pcm" mixer source; `pcm_conv.c/h` (format conversion) and `pcm_ring.c/h` (SPSC ring), pure C, host-tested by `audio/test/test_pcm.c`.
 - `kernel/file/file_pcm.c`: the PCM stream file kind (`file_open_pcm`, semaphore + space hook); `programs/tests/pcmtest/` (`test/board/audio.t`).
 - `kernel/proc/proc_ace_audio.c`: `ace_beep`, `ace_audio_volume`, `ace_audio_set_volume`, `ace_pcm_open` and `ace_synth_*` for programs (owner = caller's pid; `proc_close_leftovers` calls `synth_release_owner`); `programs/tests/synthtest/` (`test/board/synth.t`, `test_kshell.py` `test_synth_exit_cleanup`); `sdk/include/ace/audio.h`; `programs/sh/beep/`, `programs/sh/volume/`; `programs/wm/term/term.c` calls it on the bell.
-- `kernel/kshell/kshell_audio.c`: `audio`, `audio mixtest`, `audio synthtest`, `audio pcmtest`, `audio beep`, `audio volume`.
+- `kernel/audio/sweep_gen.c`, `sweep_gen.h`: the sine generator behind kshell `audio sweep` (16.39a), pure C, host-tested by `audio/test/test_sweep.c`; the driver side is `i2s_out_set_format` and `i2s_out_write_raw` in `kernel/drivers/i2s_out/`.
+- `kernel/kshell/kshell_audio.c`: `audio`, `audio sweep`, `audio mixtest`, `audio synthtest`, `audio pcmtest`, `audio beep`, `audio volume`.
 
 ## Open questions
 

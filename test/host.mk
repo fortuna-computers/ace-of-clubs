@@ -132,6 +132,11 @@ TESTS += test_mix
 test_mix_SRC   = audio/test/test_mix.c audio/mix.c
 test_mix_FLAGS = -I . -I audio
 
+TESTS += test_sweep
+test_sweep_SRC   = audio/test/test_sweep.c audio/sweep_gen.c
+test_sweep_FLAGS = -I . -I audio
+test_sweep_LDLIBS = -lm
+
 TESTS += test_beep
 test_beep_SRC   = audio/test/test_beep.c audio/beep_gen.c
 test_beep_FLAGS = -I . -I audio

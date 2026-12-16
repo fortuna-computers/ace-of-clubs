@@ -23,7 +23,8 @@ static i2s_chan_handle_t tx;
 static SemaphoreHandle_t lock;
 static bool ready;
 static bool speaker;
-static i2s_out_stats_t stats = { .slot_bits = SLOT_BITS, .rate = I2S_OUT_RATE };
+static i2s_out_stats_t stats = { .slot_bits = SLOT_BITS, .rate = I2S_OUT_RATE,
+                                 .data_bits = 16, .fmt = I2S_OUT_PHILIPS };
 
 esp_err_t i2s_out_init(void)
 {
@@ -85,6 +86,12 @@ fail:
     return err;
 }
 
+// Whether the format is the one the mixer's 16-bit frames need.
+static bool is_default(void)
+{
+    return stats.slot_bits == SLOT_BITS && stats.data_bits == 16 && stats.fmt == I2S_OUT_PHILIPS;
+}
+
 esp_err_t i2s_out_write(const int16_t *frames, size_t nframes)
 {
     if (!ready)
@@ -93,6 +100,8 @@ esp_err_t i2s_out_write(const int16_t *frames, size_t nframes)
         return ESP_OK;
     if (!frames)
         return ESP_ERR_INVALID_ARG;
+    if (!is_default())
+        return ESP_ERR_INVALID_STATE;
 
     static int16_t mono[CHUNK * 2];   // under the lock
     xSemaphoreTake(lock, portMAX_DELAY);
@@ -143,4 +152,64 @@ void i2s_out_stats(i2s_out_stats_t *out)
     xSemaphoreTake(lock, portMAX_DELAY);
     *out = stats;
     xSemaphoreGive(lock);
+}
+
+esp_err_t i2s_out_set_format(int slot_bits, int data_bits, i2s_out_fmt_t fmt)
+{
+    if (!ready)
+        return ESP_ERR_INVALID_STATE;
+    if ((slot_bits != 16 && slot_bits != 24 && slot_bits != 32)
+        || (data_bits != 16 && data_bits != 24 && data_bits != 32) || data_bits > slot_bits
+        || (fmt != I2S_OUT_PHILIPS && fmt != I2S_OUT_MSB && fmt != I2S_OUT_PCM))
+        return ESP_ERR_INVALID_ARG;
+
+    i2s_data_bit_width_t dw = (i2s_data_bit_width_t)data_bits;
+    i2s_std_slot_config_t slot =
+        fmt == I2S_OUT_MSB ? (i2s_std_slot_config_t)I2S_STD_MSB_SLOT_DEFAULT_CONFIG(dw, I2S_SLOT_MODE_STEREO)
+      : fmt == I2S_OUT_PCM ? (i2s_std_slot_config_t)I2S_STD_PCM_SLOT_DEFAULT_CONFIG(dw, I2S_SLOT_MODE_STEREO)
+      : (i2s_std_slot_config_t)I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(dw, I2S_SLOT_MODE_STEREO);
+    slot.slot_bit_width = (i2s_slot_bit_width_t)slot_bits;
+    i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(I2S_OUT_RATE);
+    clk.mclk_multiple = I2S_MCLK_MULTIPLE_384;   // fits every width: a multiple of 3 (24-bit) and of 2 x slot_bits
+
+    xSemaphoreTake(lock, portMAX_DELAY);
+    esp_err_t err = i2s_channel_disable(tx);
+    if (err == ESP_OK)
+        err = i2s_channel_reconfig_std_clock(tx, &clk);
+    if (err == ESP_OK)
+        err = i2s_channel_reconfig_std_slot(tx, &slot);
+    esp_err_t en = i2s_channel_enable(tx);   // always try to get the clocks back
+    if (err == ESP_OK)
+        err = en;
+    if (err == ESP_OK) {
+        stats.slot_bits = slot_bits;
+        stats.data_bits = data_bits;
+        stats.fmt = fmt;
+    } else {
+        ESP_LOGE(TAG, "set_format %d/%d/%d: %s", slot_bits, data_bits, (int)fmt, esp_err_to_name(err));
+    }
+    xSemaphoreGive(lock);
+    return err;
+}
+
+esp_err_t i2s_out_write_raw(const void *buf, size_t nframes)
+{
+    if (!ready)
+        return ESP_ERR_INVALID_STATE;
+    if (nframes == 0)
+        return ESP_OK;
+    if (!buf)
+        return ESP_ERR_INVALID_ARG;
+
+    xSemaphoreTake(lock, portMAX_DELAY);
+    size_t frame_bytes = 2 * (stats.data_bits / 8);   // the S3 DMA packs 24-bit samples in 3 bytes
+    size_t written = 0;
+    esp_err_t err = i2s_channel_write(tx, buf, nframes * frame_bytes, &written, WRITE_TIMEOUT_MS);
+    stats.frames += written / frame_bytes;
+    if (err == ESP_ERR_TIMEOUT)
+        stats.timeouts++;
+    if (err != ESP_OK)
+        ESP_LOGE(TAG, "i2s_channel_write_raw: %s", esp_err_to_name(err));
+    xSemaphoreGive(lock);
+    return err;
 }

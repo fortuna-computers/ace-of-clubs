@@ -26,6 +26,15 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, so a PLAN session first picks the source and how it is converted to Help pages. Other Lua items in 5.x come later. | | M | Sonnet |
+| 5.4 Teal support (a typed Lua dialect; the compiler `tl`). Subtasks 5.4a-h, in order. |  |  |  |
+| &nbsp;&nbsp;&nbsp;5.4a Install the Teal compiler on the PC (for the Teal `.d.tl` files and checks). Needs Andre's OK first: a new tool (CLAUDE.md, "ask before adding any new tool"). | | S |  |
+| &nbsp;&nbsp;&nbsp;5.4b Teal declarations (`.d.tl`) for every Lua library on the Ace (the `ace`, `posix`, `ui`, `game`, `socket`, `ssl` modules and the Lua standard library), checked with the compiler. | | M | |
+| &nbsp;&nbsp;&nbsp;5.4c References to Teal in all documentation (user, developer, Help). | | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4d Teal cheatsheet in the documentation (offline: no internet on the Ace). | | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;5.4e IDE: run Teal projects (compile, then run the result). | | M | |
+| &nbsp;&nbsp;&nbsp;5.4f IDE: syntax highlighting for Teal (`.tl`). | | S | |
+| &nbsp;&nbsp;&nbsp;5.4g IDE: Ctrl+click on a function opens its definition (file and line). | | M | |
+| &nbsp;&nbsp;&nbsp;5.4h IDE: when compiling or running, an error puts the cursor on the line that caused it. | | S | |
 
 ### 9. GUI → needs 9.0
 

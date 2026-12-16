@@ -28,6 +28,7 @@ page:
       - [gzip and gunzip](user/apps/posix/gzip.md)
       - [vi](user/apps/posix/vi.md)
       - [lua](user/apps/posix/lua.md)
+      - [tl](user/apps/posix/tl.md)
   - [kshell](user/kshell.md)
   - [Oddities](user/oddities.md)
   - [Troubleshooting](user/troubleshooting.md)

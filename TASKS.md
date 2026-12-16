@@ -27,8 +27,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
 | 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
-| &nbsp;&nbsp;&nbsp;5.4a1 Vendor `tl.lua`, smoke test on the board (time, memory, 5.5 issues, the CLI's dependencies), stop and report. `teal-compiler.md` | ✅ | S | Opus |
-| &nbsp;&nbsp;&nbsp;5.4a2 `/sys/sh/tl` as Andre picks after a1, `make teal-check` on the PC, `tl.t`, `tl.md`. `teal-compiler.md` | ✅ | S | Opus |
 | &nbsp;&nbsp;&nbsp;5.4b1 Teal declarations for `ace`, `posix`, `game`. `teal-decls.md` | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4b2 Teal declarations for `ui`, `socket`, `ssl`, Lua 5.5's additions. `teal-decls.md` | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4c Teal in the docs: upstream tutorial, links from every Lua page. `teal-docs.md` | ✅ | S | Sonnet |
@@ -192,6 +190,8 @@ What the shell (3) needs from the kernel.
 - [x] 5.1 A C module must link against symbols in the Lua process (`lua_pushnumber`...), not only the kernel: the shared-libraries question in `loader.md`, plus the Xtensa literal-pool problem. Major decision. Cheap alternative: the module receives a function table from Lua instead of linking by name. **Done 2026-12-06: kernel `dlopen`/`dlsym`/`dlclose`/`dlerror` (`<dlfcn.h>`), modules resolved against the program's functions then the kernel's, one copy per process; Lua `require` of `.so` modules; SDK `ace_lua_module()`; `/sys/lualib`.**
 - [x] 5.2a `ace` audio and I2C: `ace.beep`, `audio_*`, `synth_*`, `pcm_open`, `i2c_transfer`, `i2c_scan` (done 2026-12-15).
 - [x] 5.2b `posix` gaps: `nonblock`, `dup`/`dup2`, `openpty`, `getentropy`, `fsync`, `close` (done 2026-12-15; pipes ignore O_NONBLOCK in the kernel).
+- [x] 5.4a1 Vendor Teal `tl.lua` v0.24.8 and smoke-test it on the board (done 2026-12-16).
+- [x] 5.4a2 `/sys/sh/tl` (upstream CLI + `argparse`, precompiled to bytecode with a host Lua 5.5 `luac`), `make teal-check` in `make test`, `tl.t`, `doc/user/apps/posix/tl.md` (done 2026-12-16).
 
 ### 6. Processes, part 2 → needs 2
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.

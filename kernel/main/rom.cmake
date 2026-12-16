@@ -266,7 +266,7 @@ endfunction()
 set(rom_subdirs sh wm games tests tests/catch tests/gamequit tests/gameerr lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl teal lib games/common)   # lib: sources shared by programs (8.6b1)
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl teal teal-port lib games/common)   # lib: sources shared by programs (8.6b1)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).
@@ -400,8 +400,43 @@ while(luasocket_files)
     list(POP_FRONT luasocket_files luasocket_name luasocket_path)
     rom_add("${luasocket_name}" "${luasocket_path}")
 endwhile()
-# Teal compiler (programs/teal/, task 5.4): upstream's tl.lua unchanged.
-rom_add("lualib/tl.lua" "${CMAKE_CURRENT_LIST_DIR}/../../programs/teal/tl.lua")
+# Teal compiler (programs/teal/, task 5.4a2): upstream's tl.lua and argparse.lua
+# go to /sys/lualib as Lua 5.5 bytecode when the host has a 5.5 luac (loading
+# the source of tl.lua takes ~6 s on the board), as source otherwise. /sys/sh/tl
+# is upstream's CLI script run through programs/teal-port/tl.sed (see there).
+set(teal_dir "${CMAKE_CURRENT_LIST_DIR}/../../programs/teal")
+set(teal_port_dir "${CMAKE_CURRENT_LIST_DIR}/../../programs/teal-port")
+find_program(luac55 NAMES luac5.5 luac55 luac HINTS "$ENV{HOME}/.local/lua55/bin")
+set(luac55_ok FALSE)
+if(luac55)
+    execute_process(COMMAND "${luac55}" -v OUTPUT_VARIABLE luac55_version ERROR_QUIET)
+    if(luac55_version MATCHES "^Lua 5\\.5")
+        set(luac55_ok TRUE)
+    endif()
+endif()
+foreach(teal_lib IN ITEMS tl argparse)
+    if(luac55_ok)
+        set(teal_lib_out "${CMAKE_CURRENT_BINARY_DIR}/teal/${teal_lib}.luac")
+        add_custom_command(OUTPUT "${teal_lib_out}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/teal"
+            COMMAND "${luac55}" -s -o "${teal_lib_out}" "${teal_dir}/${teal_lib}.lua"
+            DEPENDS "${teal_dir}/${teal_lib}.lua"
+            COMMENT "luac ${teal_lib}.lua" VERBATIM)
+        rom_add("lualib/${teal_lib}.lua" "${teal_lib_out}")
+    else()
+        rom_add("lualib/${teal_lib}.lua" "${teal_dir}/${teal_lib}.lua")
+    endif()
+endforeach()
+if(NOT luac55_ok)
+    message(WARNING "no Lua 5.5 luac found (~/.local/lua55/bin/luac): tl.lua goes into the ROM as source (slow to load)")
+endif()
+set(teal_cli "${CMAKE_CURRENT_BINARY_DIR}/teal/tl")
+add_custom_command(OUTPUT "${teal_cli}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/teal"
+    COMMAND sed -f "${teal_port_dir}/tl.sed" "${teal_dir}/tl" > "${teal_cli}"
+    DEPENDS "${teal_dir}/tl" "${teal_port_dir}/tl.sed"
+    COMMENT "tl CLI" VERBATIM)
+rom_add("sh/tl" "${teal_cli}")
 # /sys/sh/sh/[ is test under its other name, sharing its bytes (test.c checks
 # argv[0] for "[" and then wants a closing "]").
 if(DEFINED sbase_test_path)

@@ -52,6 +52,11 @@ changed:
   (images are left out);
 - the sbase tools are built one ELF each from `programs/sbase/` and the port code in
   `programs/sbase-port/`, from the names in `sbase_tools`;
+- the Teal compiler (`programs/teal/`) is installed as `/sys/sh/tl` and `/sys/lualib/tl.lua`;
+  `tl.lua` and `argparse.lua` are precompiled with a Lua 5.5 `luac` from the PC (found
+  in `PATH` or `~/.local/lua55/bin`, built from lua.org's source with `make linux`
+  and `make install INSTALL_TOP=~/.local/lua55`), or installed as source, which loads
+  about ten times slower, when there is none;
 - per-program stack sizes and compiler flags are set in the same file.
 
 Programs are compiled with the SDK's own recipe and the same cross-compiler, with

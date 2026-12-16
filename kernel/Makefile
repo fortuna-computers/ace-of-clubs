@@ -91,7 +91,7 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial run monitor menuconfig size test test-all test-sdk examples-test board-test bear netlist reset erase clean distclean
+.PHONY: idf-env all check flash serial run monitor menuconfig size test test-all teal-check test-sdk examples-test board-test bear netlist reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -133,6 +133,11 @@ test:
 	@touch $(HOST_BUILD)/.start
 	@$(MAKE) --no-print-directory -s -j$(J) -f ../test/host.mk HOST_BUILD=$(HOST_BUILD) test
 	@echo "host tests: $$(find $(HOST_BUILD) -maxdepth 1 -name '*.ok' -newer $(HOST_BUILD)/.start | wc -l) ran, $$(find $(HOST_BUILD) -maxdepth 1 -name '*.ok' ! -newer $(HOST_BUILD)/.start | wc -l) up to date"
+	@$(MAKE) --no-print-directory teal-check
+
+# The Teal declarations and a fixture type-check with the vendored compiler (5.4a2).
+teal-check:
+	@../test/teal/check.sh
 
 test-all:
 	rm -f $(HOST_BUILD)/*.ok

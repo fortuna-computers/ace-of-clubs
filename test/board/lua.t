@@ -77,6 +77,7 @@ $ lua -e 'local ace = require("ace") print(type(ace.reboot) .. " " .. type(ace.h
 function function
 $ ls /sys/lualib | sort
 ace.so
+argparse.lua
 game.so
 ltn12.lua
 mbox.lua
@@ -87,6 +88,7 @@ socket
 socket.lua
 ssl
 ssl.lua
+tl.lua
 ui.so
 $ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'
 42

@@ -1,0 +1,55 @@
+# tl
+
+The Teal compiler: type-checks Teal (a typed dialect of Lua), turns it into Lua, and runs it.
+
+## Synopsis
+
+```
+tl check FILE...
+tl gen FILE...
+tl run FILE [args]
+tl --version
+```
+
+## Description
+
+`tl` is upstream's Teal compiler (version 0.24.8), written in Lua: `/sys/sh/tl`
+is a script run by [lua](lua.md), and the compiler itself is the module `tl`
+(`/sys/lualib/tl.lua`, installed as bytecode). Teal is Lua with type
+annotations; `tl gen` removes them and leaves plain Lua 5.5.
+
+| Command | Meaning |
+|---|---|
+| `tl check FILE...` | type-check the files (and the modules they `require`); prints `Type checked FILE` when there are no errors |
+| `tl gen FILE...` | write the Lua for each `FILE.tl` as `FILE.lua` beside it; stops on syntax errors only, so use `tl check` first |
+| `tl run FILE [args]` | check and run a file; `args` go to its `arg` table; modules in `.tl` files are found like `.lua` ones |
+| `tl --version` | print the compiler's version |
+
+Run `tl --help` (or `tl COMMAND --help`) for the other options, such as
+`--global-env-def`, `--include-dir` and `--wdisable`.
+
+## Errors
+
+Syntax errors, type errors and warnings go to the error output, one per line
+as `FILE:LINE:COLUMN: message`, between lines of `=` and `-`. The exit status is
+0 when the check passed (warnings do not count), 1 when it found errors. `tl run`
+exits with the program's status, or 1 when the program has type errors.
+
+## Time and memory
+
+The compiler is large. Measured on the board: `tl --version` takes about 0.6 s
+(loading `tl.lua`; its source took 6.6 s, which is why the system keeps it as
+bytecode). The first `tl check` of a small file takes about 3 s more, because
+it builds the types of Lua's standard library; the Lua heap peaks around 2.8 MB.
+Check many files with one command: the setup is paid once.
+
+## Examples
+
+```sh
+tl check main.tl util.tl
+tl gen main.tl && lua main.lua
+tl run main.tl one two
+```
+
+On the PC, `make teal-check` (in `kernel/`) type-checks the system's Teal
+declarations with the same compiler on Lua 5.5.

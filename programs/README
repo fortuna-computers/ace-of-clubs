@@ -5,7 +5,7 @@ to change them is to rebuild and flash the firmware. The directories are fixed
 in the build (rom_subdirs in kernel/main/rom.cmake).
 
 /sys/sh holds the text programs: sh (the shell init runs), lua (the Lua 5.5
-interpreter), vi, mq (message queues), i2c (the I2C bus), beep, play (WAV files), volume, wifi, ping, nc, host,
+interpreter), tl (the Teal compiler), vi, mq (message queues), i2c (the I2C bus), beep, play (WAV files), volume, wifi, ping, nc, host,
 telnet, fetch, gopher (network tools), reboot and halt (shut the system down
 cleanly), gzip, gunzip, screenshot, and the Unix tools (ls, cat, grep, sed,
 find... from sbase).

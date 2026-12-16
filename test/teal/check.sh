@@ -1,0 +1,27 @@
+#!/bin/sh
+# make teal-check: type-check the Teal declarations (programs/lualib-decl/*.d.tl)
+# and the fixture test/teal/ok.tl with the vendored compiler on the PC's Lua 5.5.
+# Needs no ESP-IDF. Skipped (exit 0, says so) when the PC has no Lua 5.5.
+here=$(cd "$(dirname "$0")" && pwd)
+root=$here/../..
+lua=
+for c in "$LUA55" "$HOME/.local/lua55/bin/lua" lua5.5 lua; do
+    [ -n "$c" ] && command -v "$c" >/dev/null 2>&1 || continue
+    case $("$c" -v 2>&1) in "Lua 5.5"*) lua=$c; break;; esac
+done
+if [ -z "$lua" ]; then
+    echo "teal-check: skipped (no Lua 5.5 on the PC; set LUA55 or build it into ~/.local/lua55)"
+    exit 0
+fi
+work=${TEAL_CHECK_DIR:-$root/kernel/build/teal-check}   # build/ is not committed
+mkdir -p "$work" || exit 1
+# The CLI as installed on the board (shebang and Lua 5.5 fixes from tl.sed).
+sed -f "$root/programs/teal-port/tl.sed" "$root/programs/teal/tl" > "$work/tl"
+export LUA_PATH="$root/programs/teal/?.lua;;"
+files="$here/ok.tl $(ls "$root"/programs/lualib-decl/*.d.tl 2>/dev/null)"
+n=0
+for f in $files; do
+    out=$("$lua" "$work/tl" check "$f" 2>&1) || { echo "$out"; echo "teal-check: FAILED on $f"; exit 1; }
+    n=$((n + 1))
+done
+echo "teal-check: $n file(s) type-check with tl $("$lua" "$work/tl" --version) on $("$lua" -v | cut -d' ' -f1-2)"

@@ -23,7 +23,9 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 ### 5. Lua C modules → needs 4
 
-Nothing open.
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, so a PLAN session first picks the source and how it is converted to Help pages. Other Lua items in 5.x come later. | | M | Sonnet |
 
 ### 9. GUI → needs 9.0
 

@@ -82,6 +82,7 @@ Nothing open.
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 | 16.39 Audio: the quality is very bad; the headphones play nothing; the player has no XM support (WAV, MP3 and MOD only). Andre checks the headphones first (`play` in sh, the speaker switched off, the DAC's wiring). Needs a PLAN session (`/planning`): find the cause of the bad sound (rate, mixer, I2S, DAC), pick an outside library (Andre agreed to one in principle, 2026-12-15; which one is still his call) and XM. |  |  |  |
 | 16.41 Bug: selecting text in the Markdown widget (`ui_md`, as in mdview and Help) makes the screen flicker. Likely the same cause as 16.28 (whole-view redraws while the selection changes): redraw only the rows whose selection changed. Add a test if it can be host-tested. |  |  | Sonnet |
+| 16.42 Bug: the GUI terminal (`term`, widget `ui_term`) has an inset (margin) around the text, and it pushes the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only around the text. |  |  | Sonnet |
 
 
 

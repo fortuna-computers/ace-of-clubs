@@ -19,6 +19,8 @@ Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9
 
 ## Decisions
 
+- **2026-12-15, Files list as built (16.38b).** The list stats every entry of the folder shown (is_exec from the owner's execute bit, size, mtime) but not the tree's folder scan. Rows are `name\tsize\tdate`; the status bar reuses `ff_size`. Icons are drawn on a transparent background (color 0).
+
 - **2026-12-13, File manager (9.9).** (Andre.)
   - **Layout: two panes, Explorer-style.** Left a tree (9.2.17) of folders only, one root per volume listed in `/` (not `mq`), lazy (`UI_EXPAND` lists the folder; no subfolders: a leaf), drive and folder icons (9.2.17c, small images built into the program). Right a plain list box (`UI_LIST_MULTI`): folders first as `name/`, then files, case-insensitive; dotfiles shown; no icons, no columns (columns may come later). Tree fixed at 1/3 of the width (no splitter); a status bar: "N items", "N selected", or one file's size. Window ~520x320, resizable; title "path - File Manager".
   - **Navigation.** Tree selection shows that folder in the list; Enter or double-click on a folder row enters it and the tree follows (`ui_tree_show`); Backspace = Up; F5 = Refresh; Tab switches panes. No file watching: the view refreshes after the program's own operations and on F5. `files [folder]` starts there.

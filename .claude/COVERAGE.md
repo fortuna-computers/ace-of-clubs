@@ -482,12 +482,10 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
-- Files (16.38): the list shows an icon per row (folder, program, other file) on a transparent background, and the Name, Size and Modified columns lined up under their header, also after scrolling and resizing the window; the tree's icons keep a transparent background.
 - `ls` in a terminal shows programs green; double-click in Files on an executable (opens in term), a non-executable ELF (hexedit) and a `#!` script (term) (16.7c).
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.
 
-- Hover over the Start menu, an app menu, a right-click menu, the volume view and the calendar, and drag the volume: no flicker (16.28b). Not host-tested: `wm_menubar.c` has no host test; `wm.t` only starts the WM.
 
 - Git (14.24d): `git push` to GitHub with a token in `$HOME/.git-credentials`; the user/password prompt (not echoed); a wrong token ("authentication failed for <url>").
 - Git in the IDE (14.24e; `ide.t` can't drive the menus): Commit + Push on a project cloned from a local bare repo, once from GitHub with `.git-credentials` and once typing the token in the pane; nothing to commit; an empty message; Pull fast-forward reloading an open tab; Pull with a conflict opening the file; a Git item while Play runs; a folder without `.git` (items grey, buttons hidden); the ⇡/⇣ glyphs and button widths.

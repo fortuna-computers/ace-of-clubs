@@ -405,6 +405,8 @@ static bool blocked(uint16_t window)
 static void keyboard(const FcEvent *ev)
 {
     wm_repeat_event(&repeat, ev, wm_now_ms());
+    if (repeat.active)
+        repeat.ev.window = wm_focus;   // where the repeat belongs
     switch (wm_keys_filter(&keys, ev)) {
     case WM_KEY_QUIT:
         wm_repeat_stop(&repeat);
@@ -768,8 +770,13 @@ static void loop(void)
         }
         FcEvent again;
         if (wm_repeat_due(&repeat, wm_now_ms(), &again)) {
-            again.window = wm_focus;   // the focus may have moved since the press
-            keyboard(&again);
+            // A key held while the focus moves (a dialog ends on Enter) must not
+            // go on to the next window: Enter repeated into Files' list opened
+            // a hex editor per repeat (16.37).
+            if (again.window == wm_focus)
+                keyboard(&again);
+            else
+                wm_repeat_stop(&repeat);
         }
         retake();
         clis_service();

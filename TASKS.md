@@ -82,7 +82,7 @@ Nothing open.
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 | 16.39 Audio: bad sound and XM. Likely cause (2026-12-15): an I2S framing fault (headphones clean only at volume 4-10 %; speaker never); XM through libxm. Decisions: `modules/kernel/audio.md` "Audio quality (16.39)", `modules/apps/player.md` "XM playback (16.39)". |  |  |  |
 | 16.39a kshell `audio sweep` (I2S format sweep, diagnostic driver calls); Andre fills the listening table; stop and report. Done 2026-12-15 (05e30f7); table in OPEN_QUESTIONS "Audio wiring unknowns" | S |  |
-| 16.39b Driver fix from 16.39a's table (format, stereo if the left slot plays, default volume). Plan after 16.39a | | S |  |
+| 16.39b The I2S format follows the speaker setting (speaker on = 16/16 Philips, off = 32/16 for the headphones), default volume rechecked by ear | `audio-output-format.md` | S |  |
 | 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests | `xm.md` | M |  |
 | 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t` | `xm.md` | S |  |
 | 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. |  |  | Sonnet |

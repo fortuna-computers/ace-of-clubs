@@ -201,3 +201,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`git remote -v`** still prints URLs with their token, as real git. `url_without_userinfo` has no host test.
 - **telnetd** has no head deadline (only its 60 s login deadline); `httpd` has 10 s.
 - **Flakes with no known cause** (seen once, dev of 184f05f): `gputest` `card_mode() == FC_MODE_TERMINAL` right after killing a card owner (the test now waits up to 1 s: `programs/tests/gputest/gputest.c`, after the SIGKILL); `test_git_net.py` setup "the board rebooted".
+
+## GUI flicker (16.28)
+- **Back buffers for app windows:** not done (Notepad's 560x360 window alone takes ~200 KB of the card's memory, and every open app would want one). Revisit if flicker remains after 16.28c-e. ui.md "GUI flicker (16.28)".
+- **Expose after a scroll (16.28d):** the card reports covered source pixels as Exposes after an 0x2E; if the program scrolls again before the Expose arrives, the repaint lands at the old place. Provisional: accepted (needs a window partly covered or off the screen while scrolling fast); the next full repaint fixes it. Code: `sdk/ui/ui_paint.c`'s scroll helper.

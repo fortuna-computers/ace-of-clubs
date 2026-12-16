@@ -86,6 +86,7 @@ Nothing open.
 | 16.29 (Andre could not reproduce it 2026-12-15; `wm -v` now logs the bar's mouse events and what closed it) After a while the Start menu opens and closes on a single click, and dialogs do the same: a stuck press/popup state in the WM or `sdk/ui`. Find the state, fix it, add a test. |  |  | Opus |
 | 16.38 Files list: icons with a transparent background, an icon per row (folder, executable, other file), date and size columns (ui.md and files.md DECISIONS "List icons and columns (16.38)"). a: `ui_list` icons, columns and header (`.claude/plans/list-columns.md`, after 16.28e); b: Files uses them, transparency fix, size and date (`.claude/plans/files-list-columns.md`, after a). | ✅ | a: M, b: S | a: Sonnet, b: Sonnet |
 | 16.39 Audio: the quality is very bad; the headphones play nothing; the player has no XM support (WAV, MP3 and MOD only). Andre checks the headphones first (`play` in sh, the speaker switched off, the DAC's wiring). Needs a PLAN session (`/planning`): find the cause of the bad sound (rate, mixer, I2S, DAC), pick an outside library (Andre agreed to one in principle, 2026-12-15; which one is still his call) and XM. |  |  |  |
+| 16.40 Markdown widget (`ui_md`): do not wrap text between backticks (inline code) across lines; keep a span on one line, and break it only when it is wider than the whole line. |  | S | Sonnet |
 
 
 

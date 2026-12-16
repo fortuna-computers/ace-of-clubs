@@ -85,7 +85,7 @@ Nothing open.
 | 16.39b The I2S format follows the speaker setting (speaker on = 16/16 Philips, off = 32/16 for the headphones), default volume rechecked by ear. Done 2026-12-15; Andre listens at volume 50 on both outputs (COVERAGE "Checks by hand") | S |  |
 | 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests. Done 2026-12-15; board smoke: 8 channels all playing = 29 % of real time, 32 = 109 % | | M |  |
 | 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t`. Done 2026-12-15; Andre plays a real XM by hand (COVERAGE "Checks by hand") | | S |  |
-| 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. | `term-inset.md` | S | Sonnet |
+| 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. Done 2026-12-15: the side inset is on the left only; a right gap needs a margin in `ui_term` (open) | `term-inset.md` | S | Sonnet |
 
 
 

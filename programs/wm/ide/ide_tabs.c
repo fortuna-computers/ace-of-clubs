@@ -29,6 +29,7 @@ static const char *language(ide_kind k)
 {
     switch (k) {
     case IDE_KIND_LUA: return "lua";
+    case IDE_KIND_TEAL: return "teal";
     case IDE_KIND_C: return "c";
     case IDE_KIND_MARKDOWN: return "markdown";   // the editor until 9.5e3's viewer choice
     default: return NULL;

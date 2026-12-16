@@ -10,7 +10,7 @@
 // Letters for the classes in a result string (by ui_code_class; numbers are 1).
 static char letter(int cls)
 {
-    static const char l[] = { 'n', 'k', 'b', 's', '1', 'c', 'o', 'h', 'e', 'x', 'l' };
+    static const char l[] = { 'n', 'k', 'b', 's', '1', 'c', 'o', 'h', 'e', 'x', 'l', 't' };
     return l[cls];
 }
 
@@ -96,6 +96,33 @@ static void test_lua(void)
 
 #define CB 1
 #define CD 2
+
+static void test_teal(void)
+{
+    const code_lang *T = &code_lang_teal;
+    // annotations: types are class t, but `string.` is the library
+    expect(T, "local x: number = 1", 0, "k[local] o[:] t[number] o[=] 1[1]", 0);
+    expect(T, "local function f(a: string, b: {integer}): boolean", 0,
+           "k[local] k[function] o[(] o[:] t[string] o[,] o[:] o[{] t[integer] o[}):] t[boolean]", 0);
+    expect(T, "x = string.format(\"a\")", 0, "o[=] b[string] o[.] o[(] s[\"a\"] o[)]", 0);
+    expect(T, "local s: string", 0, "k[local] o[:] t[string]", 0);
+    // records, enums, generics, `as`, `is`
+    expect(T, "local record Point", 0, "k[local] k[record]", 0);
+    expect(T, "global enum Color", 0, "k[global] k[enum]", 0);
+    expect(T, "local type Pair = record<T>", 0, "k[local] k[type] o[=] k[record] o[<] o[>]", 0);
+    expect(T, "x = y as number", 0, "o[=] k[as] t[number]", 0);
+    expect(T, "if v is string then", 0, "k[if] k[is] t[string] k[then]", 0);
+    // contextual words as names
+    expect(T, "t.record = 1", 0, "o[.] o[=] 1[1]", 0);
+    expect(T, "r:type()", 0, "o[:] o[()]", 0);
+    expect(T, "x = { enum = 1, where = 2 }", 0, "o[=] o[{] o[=] 1[1] o[,] o[=] 1[2] o[}]", 0);
+    expect(T, "if type(x) == \"a\" then", 0, "k[if] b[type] o[(] o[)] o[==] s[\"a\"] k[then]", 0);
+    expect(T, "a.number = 1", 0, "o[.] o[=] 1[1]", 0);
+    // a long string and a comment go on as in Lua
+    expect(T, "x = [[a", 0, "o[=] s[[[a]", LS(0));
+    expect(T, "-- record", 0, "c[-- record]", 0);
+    expect(T, "local y = \"enum\"", 0, "k[local] o[=] s[\"enum\"]", 0);
+}
 
 static void test_c(void)
 {
@@ -216,6 +243,7 @@ static void test_cache(void)
 int main(void)
 {
     test_lua();
+    test_teal();
     test_c();
     test_md();
     test_cache();

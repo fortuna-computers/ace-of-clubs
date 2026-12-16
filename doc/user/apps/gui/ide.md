@@ -65,7 +65,8 @@ The divider between the tree and the tabs can be dragged.
 
 Each open file has a tab; opening it again switches to its tab. Two open
 files with the same name show "name - folder/". `.lua` files are highlighted
-as Lua, `.c` and `.h` as C; other text files are plain. Bytes that aren't
+as Lua, `.tl` files (and `.d.tl`) as Teal (types in their own color, `record`,
+`enum` and `interface` blocks fold), `.c` and `.h` as C; other text files are plain. Bytes that aren't
 UTF-8 further in become `�`, with a warning.
 
 **Markdown** (`.md`, `.markdown`): `[ide] md_open` = `ask` (default), `editor`
@@ -186,7 +187,7 @@ no SD card the write fails and nothing changes). **Cancel** drops everything.
 | | Line numbers | `line_numbers` (yes) |
 | | Highlight matching brackets | `brackets` (yes) |
 | | Code folding | `folding` (yes) |
-| Colors | A color for each syntax class (none: the default) | `color_normal`, `color_keyword`, `color_builtin`, `color_string`, `color_number`, `color_comment`, `color_operator`, `color_heading`, `color_emphasis`, `color_code`, `color_link` (0-15; unset) |
+| Colors | A color for each syntax class (none: the default) | `color_normal`, `color_keyword`, `color_builtin`, `color_string`, `color_number`, `color_comment`, `color_operator`, `color_heading`, `color_emphasis`, `color_code`, `color_link`, `color_type` (0-15; unset) |
 | Layout | Tree on the left or right (from the next start) | `tree_side` (left) |
 | | Toolbar, Status bar | `toolbar`, `statusbar` (yes) |
 | | Output height in pixels | `output_height` (120, 48-1024) |

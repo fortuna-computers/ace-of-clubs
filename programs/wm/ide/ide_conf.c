@@ -9,12 +9,12 @@
 
 const char *const ide_conf_class_name[IDE_CONF_CLASSES] = {
     "normal", "keyword", "builtin", "string", "number", "comment", "operator", "heading",
-    "emphasis", "code", "link",
+    "emphasis", "code", "link", "type",
 };
 
 // The editor's built-in colors (sdk/ui/code/code_syntax.c); normal and operator use the
 // field's text color, black.
-static const int default_color[IDE_CONF_CLASSES] = { 0, 3, 11, 8, 9, 2, 0, 3, 10, 8, 3 };
+static const int default_color[IDE_CONF_CLASSES] = { 0, 3, 11, 8, 9, 2, 0, 3, 10, 8, 3, 10 };
 
 int ide_conf_default_color(int cls)
 {

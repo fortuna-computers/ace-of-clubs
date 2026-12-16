@@ -42,6 +42,7 @@ const code_class_style code_default_style[UI_CODE_CLASS_COUNT] = {
     [UI_CODE_EMPHASIS] = { DARK_ORANGE, false },
     [UI_CODE_CODE] = { RED, false },
     [UI_CODE_LINK] = { BLUE, false },
+    [UI_CODE_TYPE] = { DARK_ORANGE, false },
 };
 
 // ---- Helpers for the scanners ----
@@ -88,7 +89,7 @@ bool code_word_in(const char *const *table, size_t count, const char *s, size_t 
 
 const code_lang *code_lang_find(const char *name)
 {
-    const code_lang *all[] = { &code_lang_lua, &code_lang_c, &code_lang_md };
+    const code_lang *all[] = { &code_lang_lua, &code_lang_teal, &code_lang_c, &code_lang_md };
     for (size_t i = 0; name != NULL && i < sizeof all / sizeof all[0]; i++)
         if (strcmp(all[i]->name, name) == 0)
             return all[i];

@@ -15,7 +15,7 @@ static const char *const page_name[P_COUNT] = { "Editor", "Colors", "Layout", "R
 static const char *const font_name[5] = { "Fortuna 7x14", "Toshiba 8x15", "VGA 8x16", "IBM 8x16", "Tiny5 6x9" };
 static const char *const class_label[IDE_CONF_CLASSES] = {
     "Normal text", "Keywords", "Built-in names", "Strings", "Numbers", "Comments", "Operators",
-    "Headings", "Emphasis", "Code spans", "Links",
+    "Headings", "Emphasis", "Code spans", "Links", "Types",
 };
 static const char *const check_label[6] = {
     "Insert spaces for Tab", "Vi mode", "Auto-indent", "Line numbers", "Highlight matching brackets",
@@ -181,7 +181,7 @@ static bool build(void)
 {
     d.tabs = ui_tabs_new(d.dlg, 8, 4, 404);
     for (int i = 0; i < P_COUNT; i++) {
-        d.page[i] = ui_group_new(d.dlg, 8, 4 + ui_tabs_height(0), 404, 262, NULL);
+        d.page[i] = ui_group_new(d.dlg, 8, 4 + ui_tabs_height(0), 404, 284, NULL);
         if (d.page[i] == NULL || d.tabs == NULL || ui_tabs_add(d.tabs, page_name[i], i) < 0)
             return false;
     }
@@ -219,7 +219,7 @@ static bool build(void)
     d.md[1] = ui_radio_new(p, 24, 60, 0, 20, "The editor");
     d.md[2] = ui_radio_new(p, 24, 84, 0, 20, "The viewer");
     d.reopen = ui_check_new(p, 8, 122, 0, 20, "Reopen the last project at start");
-    int by = 4 + ui_tabs_height(0) + 262 + 8;
+    int by = 4 + ui_tabs_height(0) + 284 + 8;
     ui_widget *defaults = ui_button_new(d.dlg, 8, by, 120, 26, "Restore Defaults");
     ui_widget *ok = ui_button_new(d.dlg, 242, by, 80, 26, "OK");
     ui_widget *cancel = ui_button_new(d.dlg, 332, by, 80, 26, "Cancel");
@@ -255,7 +255,7 @@ static bool build(void)
 void ide_settings_run(void)
 {
     memset(&d, 0, sizeof d);
-    d.dlg = ui_dialog_new(app.win, "IDE Settings", 420, 4 + ui_tabs_height(0) + 262 + 8 + 26 + 8, 0);
+    d.dlg = ui_dialog_new(app.win, "IDE Settings", 420, 4 + ui_tabs_height(0) + 284 + 8 + 26 + 8, 0);
     if (d.dlg == NULL || !build()) {
         fprintf(stderr, "ide: settings dialog: can't make the widgets: %s\n", strerror(errno));
         if (d.dlg != NULL)

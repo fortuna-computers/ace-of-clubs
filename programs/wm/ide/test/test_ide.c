@@ -149,6 +149,9 @@ static void test_kind(void)
 {
     CHECK(ide_file_kind("a.lua", "x", 1) == IDE_KIND_LUA);
     CHECK(ide_file_kind("dir.d/A.LUA", "x", 1) == IDE_KIND_LUA);
+    CHECK(ide_file_kind("a.tl", "x", 1) == IDE_KIND_TEAL);
+    CHECK(ide_file_kind("dir.d/A.TL", "x", 1) == IDE_KIND_TEAL);
+    CHECK(ide_file_kind("lualib/ace.d.tl", "x", 1) == IDE_KIND_TEAL);
     CHECK(ide_file_kind("a.c", "x", 1) == IDE_KIND_C);
     CHECK(ide_file_kind("a.H", "x", 1) == IDE_KIND_C);
     CHECK(ide_file_kind("a.md", "x", 1) == IDE_KIND_MARKDOWN);

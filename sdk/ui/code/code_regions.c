@@ -86,7 +86,18 @@ static int lua_long_open(const char *s, size_t len, size_t at, size_t *body)
     return level;
 }
 
-static void scan_lua(code_syn *syn, const code_buf *b, out_t *o)
+// The previous non-blank byte of the line says `function` starts a type (after ':', '<'
+// or '|'), not a function with a body. Types split over lines are not seen.
+static bool type_position(const char *s, size_t at)
+{
+    while (at > 0 && blank(s[at - 1]))
+        at--;
+    return at > 0 && (s[at - 1] == ':' || s[at - 1] == '<' || s[at - 1] == '|');
+}
+
+// Teal reuses it: `record`, `enum` and `interface` (when the highlighter made them
+// keywords) open a region closed by their `end`.
+static void scan_lua(code_syn *syn, const code_buf *b, out_t *o, bool teal)
 {
     struct { int line; bool func; } stack[LUA_DEPTH];
     int depth = 0, over = 0, skip_until = -1;
@@ -121,6 +132,10 @@ static void scan_lua(code_syn *syn, const code_buf *b, out_t *o)
                 int wl = sp[i].len;
                 bool push = false, func = false;
                 if (word_is(w, wl, "function")) {
+                    // Teal: `x: function(): T` is a type, with no body or `end`.
+                    push = func = !(teal && type_position(s, (size_t)sp[i].col));
+                } else if ((teal && (word_is(w, wl, "record") || word_is(w, wl, "enum")
+                                 || word_is(w, wl, "interface")))) {
                     push = func = true;
                 } else if (word_is(w, wl, "do") || word_is(w, wl, "repeat")) {
                     push = true;
@@ -247,7 +262,9 @@ int code_fold_scan(code_syn *syn, const code_buf *b, code_range **out)
     if (lang == NULL)
         return 0;
     if (strcmp(lang->name, "lua") == 0)
-        scan_lua(syn, b, &o);
+        scan_lua(syn, b, &o, false);
+    else if (strcmp(lang->name, "teal") == 0)
+        scan_lua(syn, b, &o, true);
     else if (strcmp(lang->name, "c") == 0)
         scan_c(syn, b, &o);
     else if (strcmp(lang->name, "markdown") == 0)

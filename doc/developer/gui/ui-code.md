@@ -1,7 +1,7 @@
 # ui_code.h
 
 The code editor: a widget for source code, with a line-number gutter, no word
-wrap, tabs that line up, undo and redo, bracket matching, syntax highlighting (Lua, C, Markdown), toggling line comments, folding
+wrap, tabs that line up, undo and redo, bracket matching, syntax highlighting (Lua, Teal, C, Markdown), toggling line comments, folding
 of functions and comments, and find and replace.
 It is the base of the IDE and the text editor.
 
@@ -46,14 +46,14 @@ The cursor, selection and boxes show only while the widget has the focus.
 Ctrl+Tab and Ctrl+Shift+Tab are left to the window (focus). Read-only, the editing
 keys do nothing and Tab and Enter go on to the window.
 
-**Highlighting.** `ui_code_set_language` picks `"lua"`, `"c"` or `"markdown"`
+**Highlighting.** `ui_code_set_language` picks `"lua"`, `"teal"`, `"c"` or `"markdown"`
 (no language by default: the text is plain). Each line is colored by a small
 scanner of our own; the state a line ends in (inside a block comment, a long
 string, a fenced block...) is kept per line, and after an edit only the lines
 until the state is the same as before are read again. Colors are by class
 (`ui_code_class`): `KEYWORD` blue and bold, `BUILTIN` violet, `STRING` and
 `CODE` red, `NUMBER` magenta, `COMMENT` dark green, `HEADING` blue and bold,
-`EMPHASIS` dark orange, `LINK` blue; `NORMAL` and `OPERATOR` are the field's
+`EMPHASIS` dark orange, `LINK` blue, `TYPE` dark orange (Teal's type names); `NORMAL` and `OPERATOR` are the field's
 text color. The selection is drawn in one color, as before. Bold is drawn by
 printing the text again one pixel to the right. A line shows at most 128 colored
 runs (the rest of a longer line stays plain). Markdown code inside a fenced block
@@ -70,6 +70,7 @@ and the vertical bar counts visible rows. Regions of at least 2 lines, and they 
 | Language | Regions |
 |---|---|
 | Lua | `function ... end` (global, `local function`, methods, anonymous functions on several lines) and long comments `--[[ ]]`. Other blocks (`if`, `for`...) don't fold |
+| Teal | as Lua, plus `record`, `enum` and `interface` blocks (to their `end`). A `function` after `:`, `<` or `|` on the same line is a type and opens nothing |
 | C | a `{` at brace depth 0 to its `}` (a function body; also a struct or an initializer, which can't be told apart; a `{` alone on its line folds from the line above) and multi-line `/* */` comments. Lines starting with `#` are ignored |
 | Markdown | a `#` heading's section, up to the next heading of the same or a higher level (or the end); a heading inside a fenced block is no heading |
 
@@ -126,7 +127,7 @@ bool ui_code_can_redo(ui_widget *w);
 typedef enum {
     UI_CODE_NORMAL, UI_CODE_KEYWORD, UI_CODE_BUILTIN, UI_CODE_STRING, UI_CODE_NUMBER,
     UI_CODE_COMMENT, UI_CODE_OPERATOR, UI_CODE_HEADING, UI_CODE_EMPHASIS, UI_CODE_CODE,
-    UI_CODE_LINK, UI_CODE_CLASS_COUNT
+    UI_CODE_LINK, UI_CODE_TYPE, UI_CODE_CLASS_COUNT
 } ui_code_class;
 int ui_code_set_language(ui_widget *w, const char *name);
 const char *ui_code_language(ui_widget *w);

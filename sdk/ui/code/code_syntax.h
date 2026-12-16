@@ -40,7 +40,19 @@ extern const code_class_style code_default_style[UI_CODE_CLASS_COUNT];
 
 const code_lang *code_lang_find(const char *name);   // NULL: unknown
 
-extern const code_lang code_lang_lua, code_lang_c, code_lang_md;
+extern const code_lang code_lang_lua, code_lang_teal, code_lang_c, code_lang_md;
+
+// The Lua scanner over word tables (sorted, for code_word_in): Lua and Teal are two sets
+// of tables over one scanner. `context` words are keywords only where they can't be a
+// field or variable name; `types` are UI_CODE_TYPE unless used as a library (`string.x`).
+typedef struct {
+    const char *const *keywords; size_t nkeywords;
+    const char *const *builtins; size_t nbuiltins;
+    const char *const *types; size_t ntypes;
+    const char *const *context; size_t ncontext;
+} code_lua_words;
+uint16_t code_lua_scan(const code_lua_words *w, const char *s, size_t len, uint16_t in,
+                       code_span *sp, int *n, int max);
 
 // Shared by the scanners: add a span, merged with the one before when they
 // touch and have the same class; dropped when full.

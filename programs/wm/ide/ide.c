@@ -177,6 +177,7 @@ static const char *kind_name(ide_kind k)
 {
     switch (k) {
     case IDE_KIND_LUA: return "Lua";
+    case IDE_KIND_TEAL: return "Teal";
     case IDE_KIND_C: return "C";
     case IDE_KIND_MARKDOWN: return "Markdown";
     default: return "Text";

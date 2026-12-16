@@ -11,17 +11,21 @@
 enum { K_NONE, K_LONG_COMMENT, K_LONG_STRING, K_SQ, K_DQ };
 #define MAKE(kind, level) ((uint16_t)((kind) << 4 | (level)))
 
-static const char *const KEYWORDS[] = {
+static const char *const LUA_KEYWORDS[] = {
     "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "global", "goto",
     "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
 };
-static const char *const BUILTINS[] = {
+static const char *const LUA_BUILTINS[] = {
     "_G", "_VERSION", "assert", "collectgarbage", "coroutine", "debug", "dofile", "error",
     "getmetatable", "io", "ipairs", "load", "loadfile", "math", "next", "os", "package", "pairs",
     "pcall", "print", "rawequal", "rawget", "rawlen", "rawset", "require", "select",
     "setmetatable", "string", "table", "tonumber", "tostring", "type", "utf8", "xpcall",
 };
 #define COUNT(t) (sizeof t / sizeof t[0])
+
+static const code_lua_words LUA_WORDS = {
+    LUA_KEYWORDS, COUNT(LUA_KEYWORDS), LUA_BUILTINS, COUNT(LUA_BUILTINS), NULL, 0, NULL, 0,
+};
 
 // At s[i] == '[': the level of a long bracket opening ("[==["), or -1.
 static int long_open(const char *s, size_t len, size_t i, size_t *after)
@@ -94,7 +98,28 @@ static bool ident_start(char c)
     return isalpha((unsigned char)c) || c == '_';
 }
 
-static uint16_t scan(const char *s, size_t len, uint16_t in, code_span *sp, int *n, int max)
+// Teal's contextual keywords can be field or variable names. They are keywords unless
+// they follow a '.' or ':' (a field, a method) or precede '=' or ':' (a table key, a
+// typed name); `type(` is the built-in function.
+static int ctx_class(const char *s, size_t len, size_t i, size_t e)
+{
+    size_t b = i;
+    while (b > 0 && (s[b - 1] == ' ' || s[b - 1] == '\t'))
+        b--;
+    if (b > 0 && (s[b - 1] == '.' || s[b - 1] == ':'))
+        return UI_CODE_NORMAL;
+    size_t a = e;
+    while (a < len && (s[a] == ' ' || s[a] == '\t'))
+        a++;
+    if (a < len && (s[a] == '=' || s[a] == ':') && !(s[a] == '=' && a + 1 < len && s[a + 1] == '='))
+        return UI_CODE_NORMAL;
+    if (a < len && s[a] == '(' && e - i == 4 && memcmp(s + i, "type", 4) == 0)
+        return UI_CODE_BUILTIN;
+    return UI_CODE_KEYWORD;
+}
+
+uint16_t code_lua_scan(const code_lua_words *w, const char *s, size_t len, uint16_t in,
+                       code_span *sp, int *n, int max)
 {
     *n = 0;
     size_t i = 0;
@@ -161,9 +186,15 @@ static uint16_t scan(const char *s, size_t len, uint16_t in, code_span *sp, int 
             while (e < len && (ident_start(s[e]) || isdigit((unsigned char)s[e])))
                 e++;
             int cls = UI_CODE_NORMAL;
-            if (code_word_in(KEYWORDS, COUNT(KEYWORDS), s + i, e - i))
+            bool field = i > 0 && s[i - 1] == '.' && (i < 2 || s[i - 2] != '.');
+            if (code_word_in(w->keywords, w->nkeywords, s + i, e - i))
                 cls = UI_CODE_KEYWORD;
-            else if (code_word_in(BUILTINS, COUNT(BUILTINS), s + i, e - i))
+            else if (code_word_in(w->context, w->ncontext, s + i, e - i))
+                cls = ctx_class(s, len, i, e);
+            else if (code_word_in(w->types, w->ntypes, s + i, e - i)
+                     && !(e < len && (s[e] == '.' || s[e] == ':')) && !field)
+                cls = UI_CODE_TYPE;
+            else if (code_word_in(w->builtins, w->nbuiltins, s + i, e - i))
                 cls = UI_CODE_BUILTIN;
             if (cls != UI_CODE_NORMAL)
                 code_span_add(sp, n, max, (int)i, (int)(e - i), cls);
@@ -180,6 +211,11 @@ static uint16_t scan(const char *s, size_t len, uint16_t in, code_span *sp, int 
         }
     }
     return 0;
+}
+
+static uint16_t scan(const char *s, size_t len, uint16_t in, code_span *sp, int *n, int max)
+{
+    return code_lua_scan(&LUA_WORDS, s, len, in, sp, n, max);
 }
 
 const code_lang code_lang_lua = { "lua", "-- ", scan };

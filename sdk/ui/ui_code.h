@@ -56,10 +56,10 @@ bool ui_code_can_redo(ui_widget *w);
 typedef enum {
     UI_CODE_NORMAL, UI_CODE_KEYWORD, UI_CODE_BUILTIN, UI_CODE_STRING, UI_CODE_NUMBER,
     UI_CODE_COMMENT, UI_CODE_OPERATOR, UI_CODE_HEADING, UI_CODE_EMPHASIS, UI_CODE_CODE,
-    UI_CODE_LINK, UI_CODE_CLASS_COUNT
+    UI_CODE_LINK, UI_CODE_TYPE, UI_CODE_CLASS_COUNT
 } ui_code_class;
 
-// "lua", "c", "markdown", or NULL for none; EINVAL for another name. Brackets
+// "lua", "teal", "c", "markdown", or NULL for none; EINVAL for another name. Brackets
 // in strings and comments stop counting for the bracket match.
 int ui_code_set_language(ui_widget *w, const char *name);
 const char *ui_code_language(ui_widget *w);   // NULL: none

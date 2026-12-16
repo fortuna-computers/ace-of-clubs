@@ -9,7 +9,7 @@
 #include "ide_util.h"      // IDE_PATH_MAX
 #include "ide_recent.h"    // ide_recent_ops: get / set (value NULL: unset)
 
-#define IDE_CONF_CLASSES 11   // ui_code_class values NORMAL..LINK (UI_CODE_CLASS_COUNT)
+#define IDE_CONF_CLASSES 12   // ui_code_class values NORMAL..TYPE (UI_CODE_CLASS_COUNT)
 
 typedef enum { IDE_MD_ASK, IDE_MD_EDITOR, IDE_MD_VIEWER } ide_md_open;
 

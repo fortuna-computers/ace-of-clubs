@@ -529,7 +529,7 @@ test_wm_lend_FLAGS = -std=c2x $(WM_INC)
 
 # The code editor's parts (sdk/ui/code/), without a backend.
 CODE_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/code $(UI_INC)
-CODE_SYN   = ../sdk/ui/code/code_syntax.c ../sdk/ui/code/code_lang_lua.c ../sdk/ui/code/code_lang_c.c \
+CODE_SYN   = ../sdk/ui/code/code_syntax.c ../sdk/ui/code/code_lang_lua.c ../sdk/ui/code/code_lang_teal.c ../sdk/ui/code/code_lang_c.c \
              ../sdk/ui/code/code_lang_md.c ../sdk/ui/code/code_buf.c ../sdk/ui/ui_utf8.c
 
 TESTS += test_code_buf

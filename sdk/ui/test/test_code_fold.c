@@ -35,6 +35,29 @@ static void regions(const char *lang, const char *text, const char *want)
     code_buf_free(b);
 }
 
+static void test_teal(void)
+{
+    regions("teal", "local record Point\n  x: number\n  y: number\nend\n", "0-3");
+    regions("teal", "local enum Color\n  \"red\"\n  \"green\"\nend\n", "0-3");
+    regions("teal", "local interface Shape\n  area: function(): number\nend\n", "0-2");
+    // nested in a function; the function and the record both fold
+    regions("teal",
+            "local function f()\n"          // 0
+            "  local type R = record\n"     // 1
+            "    a: number\n"
+            "  end\n"                       // 3
+            "  if x then\n"
+            "    g()\n"
+            "  end\n"
+            "end\n",                        // 7
+            "0-7 1-3");
+    // a field named record opens nothing; neither does a one-line record
+    regions("teal", "local t = { record = 1 }\nfunction f()\n  t.enum = 2\nend\n", "1-3");
+    regions("teal", "local type A = record x: number end\n", "");
+    // the same text in Lua has no record regions
+    regions("lua", "local record Point\n  x: number\nend\n", "");
+}
+
 static void test_lua(void)
 {
     regions("lua", "local function f()\n  return 1\nend\n", "0-2");
@@ -184,6 +207,7 @@ static void test_changes(void)
 int main(void)
 {
     test_lua();
+    test_teal();
     test_c();
     test_md();
     test_mapping();

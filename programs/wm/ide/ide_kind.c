@@ -36,6 +36,7 @@ ide_kind ide_file_kind(const char *name, const void *head, size_t n)
     ide_kind k = IDE_KIND_TEXT;
     if (ext) {
         if (!strcasecmp(ext, ".lua")) k = IDE_KIND_LUA;
+        else if (!strcasecmp(ext, ".tl")) k = IDE_KIND_TEAL;
         else if (!strcasecmp(ext, ".c") || !strcasecmp(ext, ".h")) k = IDE_KIND_C;
         else if (!strcasecmp(ext, ".md") || !strcasecmp(ext, ".markdown")) k = IDE_KIND_MARKDOWN;
     }

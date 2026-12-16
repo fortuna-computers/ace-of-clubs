@@ -8,6 +8,8 @@ modules (`socket.http`, `socket.url`, `socket.ftp`, `socket.smtp`, `ltn12`,
 `mime`...). Its documentation applies; this page lists what differs. (Its
 version string still says "LuaSocket 3.0.0".)
 
+Teal: `/sys/lualib/socket.d.tl` and `socket/http.d.tl`, `socket/url.d.tl`, `ltn12.d.tl`, `mime.d.tl` declare this module (see [`tl`](../../user/apps/posix/tl.md)).
+
 ```lua fragment
 local socket = require "socket"
 local http = require "socket.http"

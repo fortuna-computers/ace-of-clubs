@@ -6,6 +6,7 @@
 
 $ ls /sys/lualib/ssl
 core.so
+https.d.tl
 https.lua
 $ lua /sys/tests/luasec.lua
 ~ \d+ passed, 0 failed

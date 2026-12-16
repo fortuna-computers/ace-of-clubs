@@ -27,7 +27,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
 | 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
-| &nbsp;&nbsp;&nbsp;5.4b2 Teal declarations for `ui`, `socket`, `ssl`, Lua 5.5's additions. `teal-decls.md` | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4c Teal in the docs: upstream tutorial, links from every Lua page. `teal-docs.md` | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4d Teal cheatsheet (offline), `teal` examples checked by `make examples-test`. `teal-docs.md` | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4e IDE: run Teal (Play `tl run`), Run > Check and Build to Lua, Teal New Project. `teal-ide.md` | ✅ | M | Opus |
@@ -192,6 +191,7 @@ What the shell (3) needs from the kernel.
 - [x] 5.4a1 Vendor Teal `tl.lua` v0.24.8 and smoke-test it on the board (done 2026-12-16).
 - [x] 5.4a2 `/sys/sh/tl` (upstream CLI + `argparse`, precompiled to bytecode with a host Lua 5.5 `luac`), `make teal-check` in `make test`, `tl.t`, `doc/user/apps/posix/tl.md` (done 2026-12-16).
 - [x] 5.4b1 Teal declarations `posix.d.tl`, `ace.d.tl`, `game.d.tl` (`programs/lualib-decl/`, installed in `/sys/lualib`), fixtures `test/teal/use_*.tl` and `bad_*.tl` in `make teal-check`, `tl.t` check on the board (done 2026-12-16).
+- [x] 5.4b2 Teal declarations `ui.d.tl`, `socket.d.tl` (+ `socket/http`, `socket/url`, `ltn12`, `mime`), `ssl.d.tl`, `ssl/https.d.tl`, `lua55.d.tl` (only `warn`: `table.create` and `collectgarbage("param")` cannot be declared, see OPEN_QUESTIONS "Teal declarations") (done 2026-12-16).
 
 ### 6. Processes, part 2 → needs 2
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.

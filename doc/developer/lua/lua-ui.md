@@ -4,6 +4,8 @@
 built-in widgets, events, timers, fd watches, menus, dialogs and the clipboard.
 It needs the window manager (`/sys/wm/wm`) to be running.
 
+Teal: `/sys/lualib/ui.d.tl` declares this module (see [`tl`](../../user/apps/posix/tl.md)).
+
 ```lua fragment
 local ui = require "ui"
 

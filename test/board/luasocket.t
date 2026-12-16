@@ -4,25 +4,38 @@
 % timeout 90
 
 $ ls /sys/lualib
+ace.d.tl
 ace.so
+argparse.lua
+game.d.tl
 game.so
+ltn12.d.tl
 ltn12.lua
+lua55.d.tl
 mbox.lua
 mime
+mime.d.tl
 mime.lua
+posix.d.tl
 posix.so
 socket
+socket.d.tl
 socket.lua
 ssl
+ssl.d.tl
 ssl.lua
+tl.lua
+ui.d.tl
 ui.so
 $ ls /sys/lualib/socket
 core.so
 ftp.lua
 headers.lua
+http.d.tl
 http.lua
 smtp.lua
 tp.lua
+url.d.tl
 url.lua
 $ ls /sys/lualib/mime
 core.so

@@ -76,19 +76,28 @@ $ lua /sys/tests/syscalls.lua
 $ lua -e 'local ace = require("ace") print(type(ace.reboot) .. " " .. type(ace.halt))'
 function function
 $ ls /sys/lualib | sort
+ace.d.tl
 ace.so
 argparse.lua
+game.d.tl
 game.so
+ltn12.d.tl
 ltn12.lua
+lua55.d.tl
 mbox.lua
 mime
+mime.d.tl
 mime.lua
+posix.d.tl
 posix.so
 socket
+socket.d.tl
 socket.lua
 ssl
+ssl.d.tl
 ssl.lua
 tl.lua
+ui.d.tl
 ui.so
 $ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'
 42

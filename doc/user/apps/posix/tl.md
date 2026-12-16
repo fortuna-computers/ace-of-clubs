@@ -51,11 +51,17 @@ tl gen main.tl && lua main.lua
 tl run main.tl one two
 ```
 
-Declarations for the Lua libraries are in `/sys/lualib/`: `posix.d.tl`, `ace.d.tl`
-and `game.d.tl` (`require` of one of them is type-checked; `tl` finds them through
-`package.path`). Functions that fail with `nil, message, errno` declare those
+Declarations for the Lua libraries are in `/sys/lualib/`: `posix.d.tl`, `ace.d.tl`,
+`game.d.tl`, `ui.d.tl`, `socket.d.tl` (with `socket/http.d.tl`, `socket/url.d.tl`,
+`ltn12.d.tl` and `mime.d.tl`) and `ssl.d.tl` (with `ssl/https.d.tl`); `require` of
+one of them is type-checked, and `tl` finds them through `package.path`. Functions that fail with `nil, message, errno` declare those
 results, except the ones that return a list, whose only result is the list (so
 `ipairs(ace.ps())` type-checks).
+
+`tl` also loads `/sys/lualib/lua55.d.tl` as the global environment. It declares what
+Lua 5.5 and 5.4 have and Teal 0.24.8's standard library lacks: the function `warn`.
+Not yet declared: `table.create` and `collectgarbage("param", ...)`, because Teal cannot
+extend its built-in `table` and `collectgarbage` from a declaration file.
 
 On the PC, `make teal-check` (in `kernel/`) type-checks the system's Teal
 declarations with the same compiler on Lua 5.5.

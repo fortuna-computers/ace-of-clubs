@@ -432,11 +432,12 @@ if(NOT luac55_ok)
 endif()
 # Declarations of the Lua libraries (programs/lualib-decl/, task 5.4b): <module>.d.tl
 # beside the module's .lua/.so, where tl finds them through package.path.
-file(GLOB teal_decls "${CMAKE_CURRENT_LIST_DIR}/../../programs/lualib-decl/*.d.tl")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${teal_decls})
+# A dotted module sits in folders like its .lua does (socket/http.d.tl).
+set(teal_decl_dir "${CMAKE_CURRENT_LIST_DIR}/../../programs/lualib-decl")
+file(GLOB_RECURSE teal_decls RELATIVE "${teal_decl_dir}" "${teal_decl_dir}/*.d.tl")
 foreach(teal_decl IN LISTS teal_decls)
-    get_filename_component(teal_decl_name "${teal_decl}" NAME)
-    rom_add("lualib/${teal_decl_name}" "${teal_decl}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${teal_decl_dir}/${teal_decl}")
+    rom_add("lualib/${teal_decl}" "${teal_decl_dir}/${teal_decl}")
 endforeach()
 set(teal_cli "${CMAKE_CURRENT_BINARY_DIR}/teal/tl")
 add_custom_command(OUTPUT "${teal_cli}"

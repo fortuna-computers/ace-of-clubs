@@ -7,6 +7,8 @@ and `ssl/https.lua`. A connection wraps a [LuaSocket](lua-socket.md) TCP object:
 the kernel upgrades the socket's descriptor in place, so the socket's own I/O
 methods serve TLS.
 
+Teal: `/sys/lualib/ssl.d.tl` and `ssl/https.d.tl` declare this module (see [`tl`](../../user/apps/posix/tl.md)).
+
 ```lua fragment
 local ssl = require "ssl"
 local https = require "ssl.https"

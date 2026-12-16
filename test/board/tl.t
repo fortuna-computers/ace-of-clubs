@@ -61,3 +61,21 @@ $ printf 'local ace = require("ace")\nace.audio_set_volume("loud")\n' > decbad.t
 ~ decbad\.tl:2:.*
 ...
 1
+
+# --- declarations of ui, socket, ssl and Lua 5.5's warn (5.4b2)
+$ ls /sys/lualib/ui.d.tl /sys/lualib/socket.d.tl /sys/lualib/socket/http.d.tl /sys/lualib/ssl/https.d.tl /sys/lualib/lua55.d.tl
+/sys/lualib/lua55.d.tl
+/sys/lualib/socket.d.tl
+/sys/lualib/socket/http.d.tl
+/sys/lualib/ssl/https.d.tl
+/sys/lualib/ui.d.tl
+$ printf 'local ui = require("ui")\nlocal socket = require("socket")\nlocal win = ui.window{ title = "t", w = 50, h = 50 }\nwin:button{ x = 1, y = 1, w = 10, h = 10, text = "b", onclick = function(b: ui.Button) print(b.text) end }\nlocal tcp = assert(socket.tcp())\ntcp:settimeout(1)\nwarn("@off")\nprint(tcp:receive("*l"))\n' > uisock.tl; tl check uisock.tl
+...
+~ Type checked uisock\.tl
+...
+$ printf 'local ui = require("ui")\nlocal win = ui.window{ title = "t", w = 50, h = 50 }\nlocal n: integer = win.title\n' > uibad.tl; tl check uibad.tl > /dev/null; echo $?
+...
+1
+$ printf 'warn(1)\n' > warnbad.tl; tl check warnbad.tl > /dev/null; echo $?
+...
+1

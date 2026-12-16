@@ -448,6 +448,7 @@ typedef struct {
     ui_widget *w;    // set by ui__caret_sync
     bool on;         // the caret is in its visible half
     int timer;       // the blink timer's id; 0: none
+    ui_rect r;       // where the caret was last drawn (w 0: unknown): a blink repaints only it
 } ui__caret;
 void ui__caret_sync(ui_widget *w, ui__caret *c, bool restart);
 void ui__caret_stop(ui__caret *c);

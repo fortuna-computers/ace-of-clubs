@@ -427,7 +427,11 @@ void *ui_widget_user(ui_widget *w);
   copied; it recomputes auto-sized dimensions and never calls the program's
   callbacks. `ui_widget_text` is never `NULL` and is valid until the text changes.
 - `ui_widget_invalidate` repaints the widget (and what lies on it) at the end of
-  this dispatch.
+  this dispatch. `ui_widget_invalidate_rect` repaints only a rectangle of it: the
+  widget's paint still runs whole, but the card clips it, so only that area
+  changes on the screen. The text field, text area and code editor use it for the
+  blinking caret, and the text area and scroll bar for what a key or a drag
+  changed, so they do not flicker.
 - `ui_widget_capture` sends the mouse to the widget until every button is up (a
   press does this itself).
 

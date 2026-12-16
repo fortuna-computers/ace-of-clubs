@@ -177,14 +177,38 @@ static void test_fit_and_paint(void)
     with_keyboard();
     ui_widget_focus(a);
     repaint(a);
-    assert(fake_count("rect 10,10 301x90 c15 fill") == 1);   // FIELD
-    assert(fake_count("text 13,13 f0 c0 bg- \"abc\"") == 1);
-    assert(fake_count("text 13,27 f0 c0 bg- \"        x\"") == 1);   // a tab: 8 spaces
+    assert(fake_count("rect 10,10 301x90 c15 fill") == 0);   // no whole fill: rows carry their background (16.28c)
+    assert(fake_count("text 13,13 f0 c0 bg15 \"abc\"") == 1);
+    assert(fake_count("text 13,27 f0 c0 bg15 \"        x\"") == 1);   // a tab: 8 spaces
     assert(fake_count("line 13,13 13,26 c0") == 1);                 // the cursor at 0
     // Read-only repaints the same text (FACE and FIELD are both 15 by default).
     ui_area_set_readonly(a, true);
     repaint(a);
-    assert(fake_count("text 13,13 f0 c0 bg- \"abc\"") == 1);
+    assert(fake_count("text 13,13 f0 c0 bg15 \"abc\"") == 1);
+    ui_exit();
+}
+
+// 16.28c: a blink and a key repaint only what changed.
+static void test_less_repaint(void)
+{
+    ui_window *win;
+    ui_widget *a = setup(&win, 0);
+    ui_widget_set_text(a, "abc\ndef\nghi");
+    repaint(a);
+    // A blink tick: only the caret's cell, no row text, no whole fill.
+    fake_clear();
+    fake_advance(500);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("clip 13,13 1x14") == 1);
+    assert(fake_count("clip ") == 1);
+    // A letter typed in the first row: the first row's clip, not the others.
+    fake_clear();
+    typed("x");
+    assert(fake_count("clip ") == 1 && fake_count("clip 12,13 71x14") == 1);   // row 1 only
+    // Moving the cursor down repaints the two caret cells only: no row text.
+    fake_clear();
+    key(HID_DOWN, 0);
+    assert(fake_count("clip ") <= 2);   // the old and the new caret cell
     ui_exit();
 }
 
@@ -578,6 +602,7 @@ static void test_resize_and_misuse(void)
 int main(void)
 {
     test_fit_and_paint();
+    test_less_repaint();
     test_typing_keys();
     test_focus_and_activate();
     test_readonly();

@@ -45,7 +45,10 @@ static void blink_tick(int id, void *user)
         return;
     }
     c->on = !c->on;
-    ui_widget_invalidate(w);
+    if (ui__empty(c->r))
+        ui_widget_invalidate(w);
+    else
+        ui_widget_invalidate_rect(w, c->r.x, c->r.y, c->r.w, c->r.h);
 }
 
 void ui__caret_sync(ui_widget *w, ui__caret *c, bool restart)

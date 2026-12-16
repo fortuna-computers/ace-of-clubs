@@ -148,10 +148,10 @@ static void paint(ui_widget *w, field *f)
     draw_cells(w, s, sa, sb, first, ui_color(UI_COLOR_HIGHLIGHT_TEXT));
     draw_cells(w, s, sb, last, first, fg);
     free(stars);
-    if (focused && f->caret.on) {
-        int x = PAD + (int)(cell_of(real, f->ed.cur) - first) * cw;
-        ui_draw_line(w, x, ty, x, ty + fh - 1, ui_color(UI_COLOR_FIELD_TEXT));
-    }
+    int cx = PAD + (int)(cell_of(real, f->ed.cur) - first) * cw;
+    f->caret.r = focused ? (ui_rect){ cx, ty, 1, fh } : (ui_rect){ 0, 0, 0, 0 };
+    if (focused && f->caret.on)
+        ui_draw_line(w, cx, ty, cx, ty + fh - 1, ui_color(UI_COLOR_FIELD_TEXT));
 }
 
 // ---- Editing -------------------------------------------------------------------------

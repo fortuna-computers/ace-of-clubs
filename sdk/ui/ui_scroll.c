@@ -90,8 +90,7 @@ static void user_set(ui_widget *w, int v)
     v = clamped(s, v);
     if (v == s->value)
         return;
-    s->value = v;
-    ui_widget_invalidate(w);
+    set_value_repaint(w, s, v);
     ui_emit(w, UI_CHANGED, NULL);
 }
 
@@ -187,6 +186,22 @@ static void put_rect(const scroll *s, int a, int alen, int c, int clen, int *x, 
     *h = s->vertical ? alen : clen;
 }
 
+// The value becomes v: repaint only the strip the thumb moves over (old and new
+// place), not the whole bar (16.28c).
+static void set_value_repaint(ui_widget *w, scroll *s, int v)
+{
+    geom g0 = geometry(w, s);
+    s->value = v;
+    geom g1 = geometry(w, s);
+    if (g0.pos == g1.pos && g0.thumb == g1.thumb)
+        return;
+    int a0 = g0.pos < g1.pos ? g0.pos : g1.pos;
+    int a1 = g0.pos + g0.thumb > g1.pos + g1.thumb ? g0.pos + g0.thumb : g1.pos + g1.thumb;
+    int x, y, bw, bh;
+    put_rect(s, a0, a1 - a0, 0, g1.thick, &x, &y, &bw, &bh);
+    ui_widget_invalidate_rect(w, x, y, bw, bh);
+}
+
 // The triangle in an arrow button: dir 0 up, 1 down, 2 left, 3 right.
 static void triangle(ui_widget *w, int x, int y, int bw, int bh, int dir, int color)
 {
@@ -225,9 +240,19 @@ static void paint(ui_widget *w, const scroll *s)
 {
     geom g = geometry(w, s);
     int x, y, bw, bh;
+    // The track on both sides of the thumb, then the thumb: it is never covered by a
+    // fill and redrawn, so a dragged thumb does not flicker (16.28c).
     if (g.trough > 0) {
-        put_rect(s, g.arrow, g.trough, 0, g.thick, &x, &y, &bw, &bh);
-        ui_draw_rect(w, x, y, bw, bh, ui_color(UI_COLOR_BEVEL_LIGHT), true);
+        int t0 = g.arrow, t1 = g.arrow + g.trough;
+        int p0 = g.thumb > 0 ? g.pos : t1, p1 = g.thumb > 0 ? g.pos + g.thumb : t1;
+        if (p0 > t0) {
+            put_rect(s, t0, p0 - t0, 0, g.thick, &x, &y, &bw, &bh);
+            ui_draw_rect(w, x, y, bw, bh, ui_color(UI_COLOR_BEVEL_LIGHT), true);
+        }
+        if (t1 > p1) {
+            put_rect(s, p1, t1 - p1, 0, g.thick, &x, &y, &bw, &bh);
+            ui_draw_rect(w, x, y, bw, bh, ui_color(UI_COLOR_BEVEL_LIGHT), true);
+        }
     }
     if (g.thumb > 0) {
         put_rect(s, g.pos, g.thumb, 0, g.thick, &x, &y, &bw, &bh);
@@ -385,10 +410,8 @@ int ui_scroll_set_value(ui_widget *w, int value)
     if (s == NULL)
         return -1;
     int v = clamped(s, value);
-    if (v != s->value) {
-        s->value = v;
-        ui_widget_invalidate(w);
-    }
+    if (v != s->value)
+        set_value_repaint(w, s, v);
     return 0;
 }
 

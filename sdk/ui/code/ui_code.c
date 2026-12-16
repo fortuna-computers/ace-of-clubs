@@ -414,7 +414,13 @@ static void blink_tick(int id, void *user)
         return;
     }
     v->blink_on = !v->blink_on;
-    inval_cursor(w, v);
+    // Only the caret's cell (16.28c): repainting the whole line each blink made it flicker.
+    int fh = ui_font_height(w), cw = code__cell_w(w);
+    int row = code__row_of(v, v->cur.line) - v->top;
+    int col = code__cell_of(v, v->cur.line, v->cur.col) - v->left;
+    if (row < 0 || row >= code__vis_rows(w, v) || col < 0 || col > code__vis_cells(w, v))
+        return;
+    ui_widget_invalidate_rect(w, code__text_x(w, v) + col * cw, CODE_PAD + row * fh, cw, fh);
 }
 
 // The timer runs only while the widget has the focus; restart shows the

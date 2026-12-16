@@ -220,6 +220,21 @@ static void test_arrow_repeat(void)
     ui_exit();
 }
 
+// 16.28c: a value change repaints only the strip the thumb moves over, and the
+// thumb is not painted over by the track.
+static void test_thumb_repaint(void)
+{
+    ui_window *win;
+    ui_widget *s = setup(&win, true);
+    assert(ui_scroll_set(s, 0, 100, 10, 0) == 0 && ui_dispatch() == 0);
+    fake_clear();
+    assert(ui_scroll_set_value(s, 50) == 0 && ui_dispatch() == 0);
+    assert(fake_count("clip ") == 1);                 // one area: old thumb to new thumb
+    assert(fake_count("clip 10,26 16x") == 1);        // from the old thumb (y 16) to below the new one
+    assert(fake_count("clip 10,10 16x100") == 0);     // not the whole bar
+    ui_exit();
+}
+
 static void test_trough(void)
 {
     ui_window *win;
@@ -417,6 +432,7 @@ int main(void)
     test_arrows();
     test_arrow_repeat();
     test_trough();
+    test_thumb_repaint();
     test_drag();
     test_nothing_to_scroll();
     test_thumb_size();

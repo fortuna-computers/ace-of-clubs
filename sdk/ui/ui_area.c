@@ -39,6 +39,11 @@ typedef struct {
     ui_widget *vbar, *hbar;
     bool own_menu;            // the built-in Cut/Copy/Paste menu is open
     size_t rep_cur, rep_anchor;   // the selection when the message came: UI_AREA_CURSOR if it differs
+    // What the last paint showed (16.28c): a signature per visible row and the view it was
+    // for, so an edit repaints only the rows that changed.
+    uint32_t *sig;
+    int sig_n, sig_top, sig_left, sig_w, sig_h;
+    bool sig_shown;           // sig is valid
 } area;
 
 static int area_proc(ui_widget *w, int msg, void *arg);
@@ -186,11 +191,40 @@ static void set_top(ui_widget *w, area *a, int t)
     ui_widget_invalidate(w);
 }
 
+static uint32_t row_sig(const ui_widget *w, const area *a, int k, bool focused);
+static ui_rect caret_rect(ui_widget *w, const area *a);
+static bool rows_shown(ui_widget *w, const area *a, int *vr);
+
+// After a change: repaint only what differs from the last paint (rows whose
+// text or selection changed, the old and the new caret), or everything when
+// the view moved or was resized.
+static void invalidate_changes(ui_widget *w, area *a)
+{
+    int vr;
+    bool focused = ui_widget_enabled(w) && ui_widget_has_focus(w);
+    if (!rows_shown(w, a, &vr) || !a->sig_shown || a->sig_n != vr || a->sig_top != a->top
+        || a->sig_left != a->left || a->sig_w != w->w || a->sig_h != w->h) {
+        ui_widget_invalidate(w);
+        return;
+    }
+    int fh = ui_font_height(w), right = text_right(w, a);
+    for (int i = 0; i < vr; i++) {
+        int k = a->top + i;
+        if (row_sig(w, a, k, focused) != a->sig[i])
+            ui_widget_invalidate_rect(w, BORDER, PAD + i * fh, right - BORDER, fh);
+    }
+    ui_rect old = a->caret.r, now = caret_rect(w, a);
+    if (!ui__empty(old))
+        ui_widget_invalidate_rect(w, old.x, old.y, old.w, old.h);
+    if (!ui__empty(now))
+        ui_widget_invalidate_rect(w, now.x, now.y, now.w, now.h);
+}
+
 static void relayout_and_show(ui_widget *w, area *a)
 {
     relayout(w, a);
     show_cursor(w, a);
-    ui_widget_invalidate(w);
+    invalidate_changes(w, a);
 }
 
 static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
@@ -212,9 +246,11 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
 
 // Draw the code points of s[from, to) that start at cell col_from of their
 // row, only the cells inside the view [left, left + vis); a tab is drawn
-// as spaces. y is the row's top.
+// as spaces. y is the row's top. The text carries its background (bg), so a
+// repainted row is never blank in between. Returns the cell after the last
+// one drawn, or col_from when nothing was.
 static void draw_run(ui_widget *w, const area *a, const char *s, size_t from, size_t to,
-                     int col_from, int y, int fg)
+                     int col_from, int y, int fg, int bg)
 {
     if (to <= from)
         return;
@@ -243,7 +279,7 @@ static void draw_run(ui_widget *w, const area *a, const char *s, size_t from, si
     }
     buf[n] = '\0';
     if (n > 0)
-        ui_draw_text(w, PAD + (first - left) * cw, y, buf, fg, -1);
+        ui_draw_text(w, PAD + (first - left) * cw, y, buf, fg, bg);
     free(buf);
 }
 
@@ -252,54 +288,121 @@ static size_t clamp_to(size_t v, size_t lo, size_t hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-static void paint_row(ui_widget *w, const area *a, int k, int y, bool focused, int fg)
+// Row k's text range [rs, re) and the part of it that is selected [sa, sb).
+static void row_parts(const area *a, int k, bool focused, size_t *rs, size_t *re, size_t *sa,
+                      size_t *sb)
 {
     const char *s = ui__edit_str(&a->ed);
-    size_t rs = a->rows.start[k], re = ui__rows_end(&a->rows, s, k), sa = rs, sb = rs;
+    *rs = a->rows.start[k];
+    *re = ui__rows_end(&a->rows, s, k);
+    *sa = *sb = *rs;
     if (focused) {
         size_t lo, hi;
         ui__edit_range(&a->ed, &lo, &hi);
-        sa = clamp_to(lo, rs, re);
-        sb = clamp_to(hi, rs, re);
+        *sa = clamp_to(lo, *rs, *re);
+        *sb = clamp_to(hi, *rs, *re);
     }
+}
+
+// What row k looks like, as a number: its text and which part is selected.
+static uint32_t row_sig(const ui_widget *w, const area *a, int k, bool focused)
+{
+    (void)w;
+    if (k >= a->rows.n)
+        return 0;
+    size_t rs, re, sa, sb;
+    row_parts(a, k, focused, &rs, &re, &sa, &sb);
+    const unsigned char *s = (const unsigned char *)ui__edit_str(&a->ed);
+    uint32_t h = 2166136261u;
+    for (size_t i = rs; i < re; i++)
+        h = (h ^ s[i]) * 16777619u;
+    h = (h ^ (uint32_t)(sa - rs)) * 16777619u;
+    h = (h ^ (uint32_t)(sb - rs)) * 16777619u;
+    return h | 1u;   // never 0: a missing row
+}
+
+// The rows the view shows: *vr of them (the rows past the text are blank).
+static bool rows_shown(ui_widget *w, const area *a, int *vr)
+{
+    *vr = vis_rows(w, a);
+    return a->vbar != NULL;
+}
+
+static void paint_row(ui_widget *w, const area *a, int k, int y, bool focused, int fg, int bg)
+{
+    const char *s = ui__edit_str(&a->ed);
+    size_t rs, re, sa, sb;
+    row_parts(a, k, focused, &rs, &re, &sa, &sb);
     int cw = ui__cell_w(w), left = a->left, vis = vis_cells(w, a);
-    if (sb > sa) {
-        int c0 = ui__rows_col(&a->rows, s, k, sa), c1 = ui__rows_col(&a->rows, s, k, sb);
-        c0 = c0 < left ? left : c0;
-        c1 = c1 > left + vis ? left + vis : c1;
-        if (c1 > c0)
-            ui_draw_rect(w, PAD + (c0 - left) * cw, y, (c1 - c0) * cw, ui_font_height(w),
-                         ui_color(UI_COLOR_HIGHLIGHT), true);
-    }
     int ca = ui__rows_col(&a->rows, s, k, sa), cb = ui__rows_col(&a->rows, s, k, sb);
-    draw_run(w, a, s, rs, sa, 0, y, fg);
-    draw_run(w, a, s, sa, sb, ca, y, ui_color(UI_COLOR_HIGHLIGHT_TEXT));
-    draw_run(w, a, s, sb, re, cb, y, fg);
+    int hl = ui_color(UI_COLOR_HIGHLIGHT);
+    draw_run(w, a, s, rs, sa, 0, y, fg, bg);
+    draw_run(w, a, s, sa, sb, ca, y, ui_color(UI_COLOR_HIGHLIGHT_TEXT), hl);
+    draw_run(w, a, s, sb, re, cb, y, fg, bg);
+    // The rest of the row, past its text.
+    int end = ui__rows_col(&a->rows, s, k, re);
+    end = end < left ? left : end > left + vis ? left + vis : end;
+    int x = PAD + (end - left) * cw, right = text_right(w, a);
+    if (right > x)
+        ui_draw_rect(w, x, y, right - x, ui_font_height(w), bg, true);
+}
+
+// The caret's cell in widget coordinates (w 0: it is not in view).
+static ui_rect caret_rect(ui_widget *w, const area *a)
+{
+    ui_rect none = { 0, 0, 0, 0 };
+    if (!ui_widget_enabled(w) || !ui_widget_has_focus(w) || a->vbar == NULL)
+        return none;
+    int cw = ui__cell_w(w), fh = ui_font_height(w), vr = vis_rows(w, a);
+    int row = cursor_row(a);
+    int col = ui__rows_col(&a->rows, ui__edit_str(&a->ed), row, a->ed.cur) - a->left;
+    if (row < a->top || row >= a->top + vr || col < 0 || col > vis_cells(w, a))
+        return none;
+    return (ui_rect){ PAD + col * cw, PAD + (row - a->top) * fh, 1, fh };
 }
 
 static void paint(ui_widget *w, area *a)
 {
     bool enabled = ui_widget_enabled(w);
     ui__caret_sync(w, &a->caret, false);
-    int cw = ui__cell_w(w), fh = ui_font_height(w);
-    ui_draw_rect(w, 0, 0, w->w, w->h,
-                 ui_color(enabled && !a->readonly ? UI_COLOR_FIELD : UI_COLOR_FACE), true);
+    int fh = ui_font_height(w);
+    int bg = ui_color(enabled && !a->readonly ? UI_COLOR_FIELD : UI_COLOR_FACE);
+    bool focused = enabled && ui_widget_has_focus(w);
+    int fg = ui_color(enabled ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
+    int vr = vis_rows(w, a), shown = 0;
+    // Rows first, each with its own background; then only what no row covers
+    // (the padding, the space below the last row), so a repainted row is
+    // never blank in between.
+    for (int i = 0; i < vr && a->top + i < a->rows.n; i++, shown++)
+        paint_row(w, a, a->top + i, PAD + i * fh, focused, fg, bg);
+    int inner_w = w->w - 2 * BORDER, rows_end = PAD + shown * fh;
+    ui_draw_rect(w, BORDER, BORDER, inner_w, PAD - BORDER, bg, true);
+    ui_draw_rect(w, BORDER, PAD, PAD - BORDER, rows_end - PAD, bg, true);
+    if (!a->vshown)
+        ui_draw_rect(w, w->w - PAD, PAD, PAD - BORDER, rows_end - PAD, bg, true);
+    ui_draw_rect(w, BORDER, rows_end, inner_w, w->h - BORDER - rows_end, bg, true);
     ui_draw_bevel(w, 0, 0, w->w, w->h, true);
     if (a->vshown && a->hshown)
         ui_draw_rect(w, w->w - BORDER - UI_SCROLL_SIZE, w->h - BORDER - UI_SCROLL_SIZE,
                      UI_SCROLL_SIZE, UI_SCROLL_SIZE, ui_color(UI_COLOR_FACE), true);
-    bool focused = enabled && ui_widget_has_focus(w);
-    int fg = ui_color(enabled ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
-    int vr = vis_rows(w, a);
-    for (int i = 0; i < vr && a->top + i < a->rows.n; i++)
-        paint_row(w, a, a->top + i, PAD + i * fh, focused, fg);
-    if (focused && a->caret.on) {
-        int row = cursor_row(a);
-        int col = ui__rows_col(&a->rows, ui__edit_str(&a->ed), row, a->ed.cur) - a->left;
-        if (row >= a->top && row < a->top + vr && col >= 0 && col <= vis_cells(w, a)) {
-            int x = PAD + col * cw, y = PAD + (row - a->top) * fh;
-            ui_draw_line(w, x, y, x, y + fh - 1, ui_color(UI_COLOR_FIELD_TEXT));
-        }
+    ui_rect cr = caret_rect(w, a);
+    a->caret.r = cr;
+    if (!ui__empty(cr) && a->caret.on)
+        ui_draw_line(w, cr.x, cr.y, cr.x, cr.y + cr.h - 1, ui_color(UI_COLOR_FIELD_TEXT));
+    // Remember what is shown, for invalidate_changes.
+    uint32_t *sig = realloc(a->sig, (size_t)vr * sizeof *sig);
+    if (sig != NULL) {
+        a->sig = sig;
+        for (int i = 0; i < vr; i++)
+            sig[i] = row_sig(w, a, a->top + i, focused);
+        a->sig_n = vr;
+        a->sig_top = a->top;
+        a->sig_left = a->left;
+        a->sig_w = w->w;
+        a->sig_h = w->h;
+        a->sig_shown = true;
+    } else {
+        a->sig_shown = false;
     }
 }
 
@@ -678,6 +781,7 @@ static int area_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_DESTROY:
         ui__caret_stop(&a->caret);
         ui__rows_free(&a->rows);
+        free(a->sig);
         ui__edit_free(&a->ed);
         return 1;
     case UI_MSG_FIT: {

@@ -18,7 +18,8 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   it shows three charts of the last two minutes, one sample a second: the CPU
   load (both cores together), the internal RAM and the PSRAM in use, each with
   its percent and, for the memories, the free amount; then the chip's
-  temperature (the die sensor: about 2 degrees off the room's), the hostname,
+  temperature (the die sensor: about 2 degrees off the room's), the uptime
+  (`Up 42 s`, `Up 3 min`, `Up 2 h 05 min`, `Up 3 d 4 h`), the hostname,
   the IP address and the public address (`Public -` until it is known; see below) or
   `Disconnected`, and the SD card's use as a bar with `used / size` (looked at
   every 30 seconds; `No SD card` without one). Turn it off with

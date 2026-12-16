@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include <ace/config.h>
 #include <ace/fs.h>
@@ -23,7 +24,7 @@
 #define SAMPLE_MS 1000
 #define SD_EVERY 30            // samples between two looks at the SD card
 
-enum { L_CPU, L_RAM, L_PSRAM, L_TEMP, L_HOST, L_IP, L_PUBLIC, L_SD, LINES };
+enum { L_CPU, L_RAM, L_PSRAM, L_TEMP, L_UP, L_HOST, L_IP, L_PUBLIC, L_SD, LINES };
 
 static bool shown;
 static mon_layout lay;
@@ -41,6 +42,7 @@ static mon_rect line_rect(int i)
     switch (i) {
     case L_CPU: case L_RAM: case L_PSRAM: return lay.label[i];
     case L_TEMP: return lay.temp;
+    case L_UP: return lay.up;
     case L_HOST: return lay.host;
     case L_IP: return lay.ip;
     case L_PUBLIC: return lay.pub;
@@ -242,6 +244,11 @@ static void sample(bool changed[LINES], bool *bar_changed, bool pushed[MON_CHART
     int tenths = 0;
     mon_temp_label(ace_temperature(&tenths) == 0, tenths, label, sizeof label);
     set_text(L_TEMP, label, changed);
+
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    wm_uptime_text((long)now.tv_sec, label, sizeof label);
+    set_text(L_UP, label, changed);
 
     sample_net(changed);
     if (--sd_countdown <= 0) {

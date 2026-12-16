@@ -123,10 +123,11 @@ void mon_layout_make(int screen_w, int bar_h, mon_layout *o)
         cy += LINE_H + CHART_H + GAP;
     }
     o->temp = (mon_rect){ ix, cy, iw, LINE_H };
-    o->host = (mon_rect){ ix, cy + LINE_H, iw, LINE_H };
-    o->ip = (mon_rect){ ix, cy + 2 * LINE_H, iw, LINE_H };
-    o->pub = (mon_rect){ ix, cy + 3 * LINE_H, iw, LINE_H };
-    cy += 4 * LINE_H + GAP;
+    o->up = (mon_rect){ ix, cy + LINE_H, iw, LINE_H };
+    o->host = (mon_rect){ ix, cy + 2 * LINE_H, iw, LINE_H };
+    o->ip = (mon_rect){ ix, cy + 3 * LINE_H, iw, LINE_H };
+    o->pub = (mon_rect){ ix, cy + 4 * LINE_H, iw, LINE_H };
+    cy += 5 * LINE_H + GAP;
     o->sd_label = (mon_rect){ ix, cy, iw, LINE_H };
     o->sd_bar = (mon_rect){ ix, cy + LINE_H, iw, BAR_H };
     cy += LINE_H + BAR_H + MARGIN;

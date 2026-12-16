@@ -53,7 +53,7 @@ enum { MON_CPU, MON_RAM, MON_PSRAM, MON_CHARTS };
 typedef struct {
     mon_rect panel;
     mon_rect label[MON_CHARTS], chart[MON_CHARTS];
-    mon_rect temp, host, ip, pub;       // text lines
+    mon_rect temp, up, host, ip, pub;   // text lines
     mon_rect sd_label, sd_bar;
 } mon_layout;
 

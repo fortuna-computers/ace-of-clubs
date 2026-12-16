@@ -547,6 +547,11 @@ UI_TESTS = test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list tes
            test_ui_filedlg test_ui_color test_ui_clip test_ui_tree_store test_ui_tree test_ui_drag test_ui_tabs \
            test_ui_split test_ui_undo test_ui_finddlg test_ui_slider test_ui_doc
 TESTS += $(UI_TESTS)
+TESTS += test_term_settings_ui
+test_term_settings_ui_SRC     = ../programs/wm/term/test/test_term_settings_ui.c ../programs/wm/term/term_settings_ui.c ../programs/wm/term/term_settings.c
+test_term_settings_ui_FLAGS   = -std=c2x -D_DEFAULT_SOURCE $(UI_INC) -I ../programs/wm/term
+test_term_settings_ui_LIBS    = $(UI_LIBS)
+test_term_settings_ui_LDFLAGS = $(UI_LDFLAGS)
 $(foreach t,$(UI_TESTS),$(eval $(t)_SRC = ../sdk/ui/test/$(t).c))
 $(foreach t,$(UI_TESTS),$(eval $(t)_FLAGS = -std=c2x -D_DEFAULT_SOURCE $(UI_INC)))
 $(foreach t,$(UI_TESTS),$(eval $(t)_LIBS = $(UI_LIBS)))

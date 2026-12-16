@@ -64,6 +64,10 @@ static void unlink_popup(ui_widget *p)
     }
     p->win->owner = NULL;
     ui__destroy_tree(p);
+    // Off the card at once, as a dialog's window is: inside a callback (a
+    // dialog run by a menu pick) the reap that would destroy it waits for
+    // the outermost dispatch, and the dead popup stayed over the dialog (16.30).
+    ui__window_close_now(p, true);
 }
 
 void ui__popup_close(ui_widget *p)

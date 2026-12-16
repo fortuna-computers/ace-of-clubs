@@ -431,7 +431,10 @@ void *ui_widget_user(ui_widget *w);
   widget's paint still runs whole, but the card clips it, so only that area
   changes on the screen. The text field, text area and code editor use it for the
   blinking caret, and the text area and scroll bar for what a key or a drag
-  changed, so they do not flicker.
+  changed, so they do not flicker. A scrolled view (the text area, the Markdown
+  view and so on) moves the pixels already shown with the card's scroll command
+  and paints only the strip scrolled in; a jump of a whole view or more repaints
+  it.
 - `ui_widget_capture` sends the mouse to the widget until every button is up (a
   press does this itself).
 

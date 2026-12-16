@@ -110,15 +110,24 @@ static void place_bar(ui_widget *w, md *m)
     ui_scroll_set(m->bar, 0, m->lay.height, view_h(w), m->scroll);
 }
 
+// The view scrolled from old to m->scroll: the card moves the pixels, only the strip scrolled
+// in is painted (16.28d).
+static void scrolled(ui_widget *w, md *m, int old)
+{
+    ui__scroll_area(w, (ui_rect){ BORDER, BORDER, view_w(w, m->bar_shown), view_h(w) }, 0,
+                    m->scroll - old, ui_color(UI_COLOR_FIELD));
+}
+
 static void set_scroll(ui_widget *w, md *m, int y)
 {
     int max = max_scroll(w, m);
     y = y < 0 ? 0 : y > max ? max : y;
     if (y == m->scroll)
         return;
+    int old = m->scroll;
     m->scroll = y;
     ui_scroll_set_value(m->bar, y);
-    ui_widget_invalidate(w);
+    scrolled(w, m, old);
 }
 
 // The block at the view's top, to keep it there after a new layout.
@@ -162,8 +171,9 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     md *m = ui_widget_data(w);
     (void)event;
     (void)arg;
+    int old = m->scroll;
     m->scroll = ui_scroll_value(bar);
-    ui_widget_invalidate(w);
+    scrolled(w, m, old);
 }
 
 // ---- Painting ------------------------------------------------------------------------

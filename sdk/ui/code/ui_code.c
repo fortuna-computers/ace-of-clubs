@@ -397,11 +397,6 @@ bool code__finish(ui_widget *w, code_view *v, const code_snap *s)
 
 // ---- Blink ---------------------------------------------------------------------------
 
-static void inval_cursor(ui_widget *w, code_view *v)
-{
-    inval_lines(w, v, v->cur.line, v->cur.line);
-}
-
 static void blink_tick(int id, void *user)
 {
     (void)id;

@@ -322,6 +322,10 @@ int uib_draw(int win, const uint8_t *b, size_t n)
             at += 11 + (size_t)len;
             break;
         }
+        case 0x2E:
+            logf_("scroll %d,%d c%u", i16(c + 1), i16(c + 3), c[5]);
+            at += 6;
+            break;
         case 0x29:
             logf_("image %d,%d s%d", i16(c + 1), i16(c + 3), u16(c + 5));
             at += 7;

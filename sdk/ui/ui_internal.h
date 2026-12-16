@@ -74,6 +74,11 @@ typedef struct {
     bool dialog;               // made by ui_dialog_new
     bool ended;                // a dialog: ended (ui_dialog_end, or aborted)
     ui_widget *dlg_owner;      // a dialog: the window it blocks; NULL: none
+    struct {                   // a scroll the card does at the next flush (ui__scroll_area)
+        bool pending;
+        ui_rect r;             // window coordinates
+        int dx, dy, fill;
+    } scroll;
 } ui_win;
 
 struct ui_widget {
@@ -284,6 +289,13 @@ bool ui__tab_before(const ui_widget *a, const ui_widget *b);
 void ui__dirty_add(ui_widget *w, ui_rect r);
 // Repaint whatever lies in r (window coordinates) in root's window.
 void ui__invalidate_area(ui_widget *root, ui_rect r);
+// Scroll the contents of r (w's coordinates) by dx, dy pixels (positive: the contents move
+// left / up) with the card's scroll command at the next flush, and repaint only the strip
+// scrolled in: the pixels already shown are not drawn again (16.28d). fill is the strip's color
+// until it is painted. Falls back to repainting r when the scroll is a whole view or more,
+// when r is not fully visible, or when another rectangle of the window has one pending.
+// w's own dirty area inside r moves with the contents.
+void ui__scroll_area(ui_widget *w, ui_rect r, int dx, int dy, int fill);
 void ui__invalidate_all(ui_widget *root);
 // Repaint w's area, parents included: for a change in a transparent widget,
 // whose old pixels sit on its parent's paint. Nothing when w is hidden.

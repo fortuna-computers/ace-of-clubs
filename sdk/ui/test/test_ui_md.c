@@ -254,8 +254,14 @@ static void test_scroll(void)
     assert(ui_md_set_scroll(m, 100) == 0 && ui_md_scroll(m) == 100);
     assert(ui_md_set_scroll(m, 10000) == 0 && ui_md_scroll(m) == 535);
     assert(ui_md_set_scroll(m, -5) == 0 && ui_md_scroll(m) == 0);
+    // 16.28d: a wheel step moves the pixels on the card and paints the strip scrolled in.
+    assert(ui_dispatch() == 0);
+    fake_clear();
     wheel(-1);
     assert(ui_md_scroll(m) == 42);
+    assert(fake_count("scroll 0,42 c15") == 1);
+    assert(fake_count("clip 2,56 180x42") >= 1);   // the strip: the last 42 rows of the view
+    assert(fake_count("clip 2,2 180x96") == 1);    // only the scroll's own clip
     wheel(1);
     assert(ui_md_scroll(m) == 0);
     wheel(1);

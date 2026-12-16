@@ -42,7 +42,7 @@ typedef struct {
     // What the last paint showed (16.28c): a signature per visible row and the view it was
     // for, so an edit repaints only the rows that changed.
     uint32_t *sig;
-    int sig_n, sig_top, sig_left, sig_w, sig_h;
+    int sig_n, sig_top, sig_left, sig_w, sig_h, sig_cells;
     bool sig_shown;           // sig is valid
 } area;
 
@@ -100,20 +100,29 @@ static int left_max(ui_widget *w, const area *a)
 
 // ---- Layout and scrollbars -----------------------------------------------------------
 
+// Move a bar only when its place changes: a move repaints what lies behind it.
+static void move_bar(ui_widget *bar, int x, int y, int w, int h)
+{
+    if (bar->x != x || bar->y != y || bar->w != w || bar->h != h)
+        ui_widget_move(bar, x, y, w, h);
+}
+
 static void place_bars(ui_widget *w, area *a)
 {
     int inner_w = w->w - 2 * BORDER, inner_h = w->h - 2 * BORDER;
     if (a->vshown)
-        ui_widget_move(a->vbar, w->w - BORDER - UI_SCROLL_SIZE, BORDER, UI_SCROLL_SIZE,
-                       inner_h - (a->hshown ? UI_SCROLL_SIZE : 0) > 0
-                           ? inner_h - (a->hshown ? UI_SCROLL_SIZE : 0) : 1);
+        move_bar(a->vbar, w->w - BORDER - UI_SCROLL_SIZE, BORDER, UI_SCROLL_SIZE,
+                 inner_h - (a->hshown ? UI_SCROLL_SIZE : 0) > 0
+                     ? inner_h - (a->hshown ? UI_SCROLL_SIZE : 0) : 1);
     if (a->hshown)
-        ui_widget_move(a->hbar, BORDER, w->h - BORDER - UI_SCROLL_SIZE,
-                       inner_w - (a->vshown ? UI_SCROLL_SIZE : 0) > 0
-                           ? inner_w - (a->vshown ? UI_SCROLL_SIZE : 0) : 1,
-                       UI_SCROLL_SIZE);
-    ui_widget_show(a->vbar, a->vshown);
-    ui_widget_show(a->hbar, a->hshown);
+        move_bar(a->hbar, BORDER, w->h - BORDER - UI_SCROLL_SIZE,
+                 inner_w - (a->vshown ? UI_SCROLL_SIZE : 0) > 0
+                     ? inner_w - (a->vshown ? UI_SCROLL_SIZE : 0) : 1,
+                 UI_SCROLL_SIZE);
+    if (a->vbar->hidden == a->vshown)
+        ui_widget_show(a->vbar, a->vshown);
+    if (a->hbar->hidden == a->hshown)
+        ui_widget_show(a->hbar, a->hshown);
 }
 
 // Lay the text out again for the current size: the bars show only when
@@ -180,6 +189,8 @@ static void show_cursor(ui_widget *w, area *a)
 }
 
 // Scroll to row t (clamped).
+static void invalidate_changes(ui_widget *w, area *a);
+
 static void set_top(ui_widget *w, area *a, int t)
 {
     int max = top_max(w, a);
@@ -188,7 +199,7 @@ static void set_top(ui_widget *w, area *a, int t)
         return;
     a->top = t;
     ui_scroll_set_value(a->vbar, t);
-    ui_widget_invalidate(w);
+    invalidate_changes(w, a);
 }
 
 static uint32_t row_sig(const ui_widget *w, const area *a, int k, bool focused);
@@ -202,20 +213,38 @@ static void invalidate_changes(ui_widget *w, area *a)
 {
     int vr;
     bool focused = ui_widget_enabled(w) && ui_widget_has_focus(w);
-    if (!rows_shown(w, a, &vr) || !a->sig_shown || a->sig_n != vr || a->sig_top != a->top
-        || a->sig_left != a->left || a->sig_w != w->w || a->sig_h != w->h) {
+    if (!rows_shown(w, a, &vr) || !a->sig_shown || a->sig_n != vr || a->sig_w != w->w
+        || a->sig_h != w->h || a->sig_cells != vis_cells(w, a)) {
         ui_widget_invalidate(w);
         return;
     }
-    int fh = ui_font_height(w), right = text_right(w, a);
+    int fh = ui_font_height(w), cw = ui__cell_w(w), right = text_right(w, a);
+    ui_rect old = a->caret.r;
+    if (!ui__empty(old))
+        ui_widget_invalidate_rect(w, old.x, old.y, old.w, old.h);   // moves with the contents
+    int dtop = a->top - a->sig_top, dleft = a->left - a->sig_left;
+    if (dtop != 0 || dleft != 0) {
+        // The card moves the pixels; only the strip scrolled in is painted (16.28d).
+        ui__scroll_area(w, (ui_rect){ PAD, PAD, vis_cells(w, a) * cw, vr * fh }, dleft * cw,
+                        dtop * fh, ui_color(ui_widget_enabled(w) && !a->readonly
+                                                ? UI_COLOR_FIELD : UI_COLOR_FACE));
+        if (dtop > 0 && dtop < vr)
+            memmove(a->sig, a->sig + dtop, (size_t)(vr - dtop) * sizeof *a->sig);
+        if (dtop < 0 && -dtop < vr)
+            memmove(a->sig - dtop, a->sig, (size_t)(vr + dtop) * sizeof *a->sig);
+        int gap = dtop > 0 ? dtop : -dtop;
+        gap = gap > vr ? vr : gap;
+        for (int i = 0; i < gap; i++)   // rows scrolled in: not known yet
+            a->sig[dtop > 0 ? vr - 1 - i : i] = 0;
+        a->sig_top = a->top;
+        a->sig_left = a->left;
+    }
     for (int i = 0; i < vr; i++) {
         int k = a->top + i;
         if (row_sig(w, a, k, focused) != a->sig[i])
             ui_widget_invalidate_rect(w, BORDER, PAD + i * fh, right - BORDER, fh);
     }
-    ui_rect old = a->caret.r, now = caret_rect(w, a);
-    if (!ui__empty(old))
-        ui_widget_invalidate_rect(w, old.x, old.y, old.w, old.h);
+    ui_rect now = caret_rect(w, a);
     if (!ui__empty(now))
         ui_widget_invalidate_rect(w, now.x, now.y, now.w, now.h);
 }
@@ -237,7 +266,7 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
         a->top = ui_scroll_value(bar);
     else
         a->left = ui_scroll_value(bar);
-    ui_widget_invalidate(w);
+    invalidate_changes(w, a);
 }
 
 // ---- Blink ---------------------------------------------------------------------------
@@ -316,8 +345,10 @@ static uint32_t row_sig(const ui_widget *w, const area *a, int k, bool focused)
     uint32_t h = 2166136261u;
     for (size_t i = rs; i < re; i++)
         h = (h ^ s[i]) * 16777619u;
-    h = (h ^ (uint32_t)(sa - rs)) * 16777619u;
-    h = (h ^ (uint32_t)(sb - rs)) * 16777619u;
+    if (sb > sa) {   // an empty selection (the cursor alone) draws nothing
+        h = (h ^ (uint32_t)(sa - rs)) * 16777619u;
+        h = (h ^ (uint32_t)(sb - rs)) * 16777619u;
+    }
     return h | 1u;   // never 0: a missing row
 }
 
@@ -400,6 +431,7 @@ static void paint(ui_widget *w, area *a)
         a->sig_left = a->left;
         a->sig_w = w->w;
         a->sig_h = w->h;
+        a->sig_cells = vis_cells(w, a);
         a->sig_shown = true;
     } else {
         a->sig_shown = false;

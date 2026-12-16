@@ -37,6 +37,47 @@ void ui__invalidate_area(ui_widget *root, ui_rect r)
     ui__visit(root, touch, &c);
 }
 
+void ui__scroll_area(ui_widget *w, ui_rect r, int dx, int dy, int fill)
+{
+    if (dx == 0 && dy == 0)
+        return;
+    ui_widget *root = ui__root(w);
+    ui_win *win = root->win;
+    ui_rect a = ui__abs_rect(w);
+    ui_rect full = { a.x + r.x, a.y + r.y, r.w, r.h };
+    ui_rect R = ui__intersect(full, ui__clip_rect(w));
+    bool same = win->scroll.pending && memcmp(&win->scroll.r, &full, sizeof full) == 0;
+    if (win->scroll.pending && !same) {   // one rectangle per window: the older one just repaints
+        ui__invalidate_area(root, win->scroll.r);
+        win->scroll.pending = false;
+    }
+    int sdx = (same ? win->scroll.dx : 0) + dx, sdy = (same ? win->scroll.dy : 0) + dy;
+    if (memcmp(&R, &full, sizeof R) != 0 || !ui_widget_visible(w) || abs(sdx) >= full.w
+        || abs(sdy) >= full.h) {
+        win->scroll.pending = false;
+        ui__invalidate_area(root, full);
+        return;
+    }
+    // The dirty part inside moves with the contents; the strip scrolled in is new.
+    ui_rect d = w->dirty, in = ui__intersect(d, full);
+    if (!ui__empty(in)) {
+        ui_rect moved = ui__intersect((ui_rect){ in.x - dx, in.y - dy, in.w, in.h }, full);
+        bool inside = memcmp(&in, &d, sizeof in) == 0;
+        w->dirty = inside ? moved : ui__bounds(d, moved);
+    }
+    if (dy != 0)
+        ui__dirty_add(w, (ui_rect){ full.x, dy > 0 ? full.y + full.h - dy : full.y, full.w,
+                                    abs(dy) });
+    if (dx != 0)
+        ui__dirty_add(w, (ui_rect){ dx > 0 ? full.x + full.w - dx : full.x, full.y, abs(dx),
+                                    full.h });
+    win->scroll.pending = true;
+    win->scroll.r = full;
+    win->scroll.dx = sdx;
+    win->scroll.dy = sdy;
+    win->scroll.fill = fill;
+}
+
 void ui__invalidate_behind(ui_widget *w)
 {
     if (ui_widget_visible(w))
@@ -211,6 +252,14 @@ void ui__flush(void)
         batch.win = r->win->id;
         batch.n = 0;
         batch.failed = false;
+        if (r->win->scroll.pending) {
+            r->win->scroll.pending = false;
+            batch.clip = r->win->scroll.r;
+            if (put_clip() && reserve(6))
+                added(fc_scroll(batch.b + batch.n, batch.cap - batch.n,
+                                (int16_t)r->win->scroll.dx, (int16_t)r->win->scroll.dy,
+                                (uint8_t)r->win->scroll.fill));
+        }
         painted_list painted = { 0 };
         paint_tree(r, ui__abs_rect(r), &painted);
         free(painted.r);

@@ -83,6 +83,8 @@ static int clamped(const scroll *s, int v)
     return v < s->min ? s->min : v > top ? top : v;
 }
 
+static void set_value_repaint(ui_widget *w, scroll *s, int v);
+
 // The user moved the value: repaint and tell the program.
 static void user_set(ui_widget *w, int v)
 {

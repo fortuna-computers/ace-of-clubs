@@ -212,6 +212,28 @@ static void test_less_repaint(void)
     ui_exit();
 }
 
+// 16.28d: scrolling by a row moves the pixels on the card and paints one row.
+static void test_scroll_by_pixels(void)
+{
+    ui_window *win;
+    ui_widget *a = setup(&win, 0);
+    ui_widget_set_text(a, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\nn\no\np");
+    repaint(a);
+    key(HID_DOWN, 0);
+    key(HID_DOWN, 0);
+    key(HID_DOWN, 0);
+    fake_clear();
+    key(HID_DOWN, 0);                                      // row 4: the view scrolls one row
+    assert(fake_count("scroll 0,14 c15") == 1);
+    assert(fake_count("text 13,55 f0 c0 bg15 \"e\"") == 1);   // the strip scrolled in: row 4, the last visible
+    assert(fake_count("clip 12,12 72x58") == 0);   // not the whole view: the strip and the old caret
+    // A jump further than the view repaints it whole, without a scroll command.
+    fake_clear();
+    key(HID_END, UI_MOD_CTRL);
+    assert(fake_count("scroll ") == 0);
+    ui_exit();
+}
+
 static void test_typing_keys(void)
 {
     ui_window *win;
@@ -603,6 +625,7 @@ int main(void)
 {
     test_fit_and_paint();
     test_less_repaint();
+    test_scroll_by_pixels();
     test_typing_keys();
     test_focus_and_activate();
     test_readonly();

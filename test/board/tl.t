@@ -79,3 +79,14 @@ $ printf 'local ui = require("ui")\nlocal win = ui.window{ title = "t", w = 50, 
 $ printf 'warn(1)\n' > warnbad.tl; tl check warnbad.tl > /dev/null; echo $?
 ...
 1
+
+# --- the IDE's go-to-definition helper (5.4g1): a two-file project, one reference checked
+$ printf 'local record R\n   n: number\nend\nfunction R:get(): number\n   return self.n\nend\nreturn R\n' > rmod.tl
+$ printf 'local R = require("rmod")\nlocal r: R = { n = 1 }\nprint(r:get())\n' > rmain.tl
+$ lua /sys/lualib/tl_refs.lua rmain.tl > refs.out; echo $?; grep '^3:9:3 ' refs.out
+...
+0
+3:9:3 rmod.tl:4:12
+$ lua /sys/lualib/tl_refs.lua nosuch.tl > /dev/null; echo $?
+...
+1

@@ -1,0 +1,15 @@
+6:7:1 main.tl:4:7
+6:9:4 util.tl:6:15
+6:14:1 main.tl:5:7
+7:7:1 main.tl:4:7
+7:9:5 util.tl:3:4
+7:16:4 main.tl:1:7
+7:21:5 util.tl:14:15
+7:27:1 main.tl:5:7
+10:4:5 main.tl:9:10
+10:12:5 main.tl:9:10
+13:11:1 main.tl:12:20
+13:15:1 main.tl:5:7
+15:7:3 main.tl:12:16
+15:15:1 main.tl:2:7
+15:17:5 greet.d.tl:2:4

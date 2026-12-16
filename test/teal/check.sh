@@ -35,3 +35,4 @@ for f in "$here"/bad_*.tl; do
     n=$((n + 1))
 done
 echo "teal-check: $n file(s) type-check with tl $("$lua" "$work/tl" --version) on $("$lua" -v | cut -d' ' -f1-2)"
+"$here/refs.sh" || exit 1

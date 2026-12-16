@@ -446,6 +446,8 @@ add_custom_command(OUTPUT "${teal_cli}"
     DEPENDS "${teal_dir}/tl" "${teal_port_dir}/tl.sed"
     COMMENT "tl CLI" VERBATIM)
 rom_add("sh/tl" "${teal_cli}")
+# tl_refs.lua: the IDE's "Go to definition" helper (5.4g1), run as /sys/sh/lua /sys/lualib/tl_refs.lua FILE.
+rom_add("lualib/tl_refs.lua" "${teal_port_dir}/tl_refs.lua")
 # /sys/sh/sh/[ is test under its other name, sharing its bytes (test.c checks
 # argv[0] for "[" and then wants a closing "]").
 if(DEFINED sbase_test_path)

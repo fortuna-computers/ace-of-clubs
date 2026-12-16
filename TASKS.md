@@ -29,7 +29,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
 | &nbsp;&nbsp;&nbsp;5.4c Teal in the docs: upstream tutorial, links from every Lua page. `teal-docs.md` | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4e IDE: run Teal (Play `tl run`), Run > Check and Build to Lua, Teal New Project. `teal-ide.md` | ✅ | M | Opus |
-| &nbsp;&nbsp;&nbsp;5.4g1 Go to definition: the `tl_refs.lua` helper. `teal-goto-def.md` | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4g2 Go to definition: `UI_CODE_CTRL_CLICK` in the code editor. `teal-goto-def.md` | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4g3 Go to definition in the IDE: cache, Ctrl+click/F12, text-scan fallback. `teal-goto-def.md` | ✅ | M | Opus |
 | &nbsp;&nbsp;&nbsp;5.4i IDE: Ctrl+click an error location in the output opens it (`UI_TERM_CLICK`). `teal-ide.md` | ✅ | S | Sonnet |
@@ -193,6 +192,7 @@ What the shell (3) needs from the kernel.
 - [x] 5.4d Teal cheatsheet `doc/developer/lua/teal.md` (links to upstream's tutorial wait for 5.4c; IDE and `game` .tl notes say "coming" until 5.4e/j), `teal` blocks under Example headings type-checked by `make examples-test` (done 2026-12-16; plan `teal-docs.md` stays for 5.4c).
 - [x] 5.4f IDE: Teal highlighting and folding: `code_lang_teal.c` over the shared Lua scanner, `UI_CODE_TYPE`, `.tl` file kind, Types color (done 2026-12-16; plan `teal-ide.md` stays for 5.4e, 5.4i).
 
+- [x] 5.4g1 Go to definition: the `tl_refs.lua` helper (`programs/teal-port/`, `/sys/lualib/tl_refs.lua`), host test `test/teal/refs.sh` in `make teal-check` (done 2026-12-16; plan `teal-goto-def.md` stays for 5.4g2, 5.4g3).
 ### 6. Processes, part 2 → needs 2
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
 - [x] 6.3 IPC: POSIX message queues as fds, named in `/mq`, the `mq` command and Lua `posix.mq_*` (DECISIONS 2026-12-06 "IPC message queues"; `ipc.md`; `test/board/ipc.t`).

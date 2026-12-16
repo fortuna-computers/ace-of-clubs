@@ -1,6 +1,6 @@
 // ide_errscan.c -- locate a Lua error in program output. See ide_errscan.h.
 #include "ide_errscan.h"
-#include "ide_project.h"          // IDE_PATH_MAX
+#include "ide_util.h"             // IDE_PATH_MAX
 
 #include <stdlib.h>
 #include <string.h>

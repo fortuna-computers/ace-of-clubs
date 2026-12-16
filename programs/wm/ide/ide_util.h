@@ -5,6 +5,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#define IDE_PATH_MAX 256          // bytes, NUL included, as the file dialog
+#define IDE_MAIN "main.lua"       // what Run runs: the project folder's file of this name
+
 // One folder entry as the tree shows it.
 typedef struct {
     char *name;
@@ -28,18 +31,10 @@ char *ide_text_fix(const char *s, size_t len, size_t *bad);
 // A new project's name: 1-63 bytes, not "." or "..", no '/' or control character.
 bool ide_name_ok(const char *name);
 
-// path relative to root (both absolute, root without a trailing '/'), in out: the empty
-// string for root itself. 0, or -1 when path is not root or below it, or out is too small.
-int ide_rel_path(const char *root, const char *path, char *out, size_t size);
-
 // A Markdown link as the absolute path it names, relative to the file `from` (absolute):
 // "#anchor" and "?query" dropped, "." and ".." folded. 0, or -1 when it is not a local
 // .md / .markdown file (empty, a "scheme:" link, another extension) or doesn't fit.
 int ide_md_link_path(const char *from, const char *link, char *out, size_t size);
-
-// Split s in place on blanks (spaces and tabs) into words: out[i] points into s for the first
-// max words. Returns the number of words (more than max: the extra ones were not stored).
-size_t ide_split_args(char *s, char **out, size_t max);
 
 // One line of `git status --porcelain` (no newline): the path when its two-letter code is a
 // conflict (UU, AA, DU, UD), else NULL. The path is the rest of the line after

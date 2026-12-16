@@ -2,7 +2,7 @@
 #ifndef IDE_RECENT_H
 #define IDE_RECENT_H
 #include <stddef.h>
-#include "ide_project.h"          // IDE_PATH_MAX
+#include "ide_util.h"             // IDE_PATH_MAX
 
 #define IDE_RECENT_MAX 8
 typedef struct { char path[IDE_RECENT_MAX][IDE_PATH_MAX]; int n; } ide_recent;

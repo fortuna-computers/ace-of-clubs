@@ -12,7 +12,7 @@
 #include "ui_code.h"
 #include "ide_conf.h"
 #include "ide_kind.h"
-#include "ide_project.h"   // IDE_PATH_MAX
+#include "ide_util.h"      // IDE_PATH_MAX
 #include "ide_recent.h"
 #include "ide_seq.h"
 
@@ -39,7 +39,6 @@ typedef struct {
     bool open;                 // a project is open (else the start pane shows)
     char root[IDE_PATH_MAX];   // the project folder, absolute, no trailing '/'
     char name[64];             // its last component (the tree's root node, the title)
-    ide_project proj;          // its .project (main, args, extra lines kept for the write)
     ide_conf conf;             // the [ide] settings (ide_conf_commit changes them)
     ide_recent recent;         // the last projects, newest first
     unsigned menu_gen;         // bumped when the menu's content changes (the recent list)
@@ -93,8 +92,6 @@ void ide_git_status(void);              // git status in the output pane
 int ide_tree_init(void);                // the tree's callbacks; -1 on failure (logged)
 int ide_tree_open_root(void);           // the root node for app.root, open; -1 on failure
 void ide_tree_close_root(void);         // drop every node
-void ide_tree_collect_expanded(ide_project *p);          // open folders into p->expanded
-void ide_tree_restore_expanded(const ide_project *p);    // open them again; missing ones skipped
 void ide_tree_refresh(void);            // re-read the open folders, keep expansion and selection
 void ide_tree_new_file(void);           // New File in the selected folder (asks the name)
 
@@ -127,11 +124,9 @@ void ide_proj_init(void);               // the start pane's widgets and callback
 void ide_proj_layout(int w, int h);     // the start pane in pane 1's size
 void ide_proj_start(const char *folder);   // at start: the folder, else the reopen setting, else the start pane
 bool ide_proj_open(const char *folder); // closes the current project first; false: not opened (a box said why)
-bool ide_proj_close(void);              // saves .project; false: the user cancelled
+bool ide_proj_close(void);              // false: the user cancelled
 void ide_proj_new(void);                // New Project...: folder, name, files
 void ide_proj_pick(void);               // Open Project...: the folder dialog
 void ide_proj_open_recent(int i);       // the recent list's i-th entry
-void ide_proj_properties(void);
-         // Project > Properties...: Main file, Arguments
 
 #endif

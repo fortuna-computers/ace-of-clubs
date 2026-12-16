@@ -27,8 +27,8 @@ Project...** and **Open Project...**.
 
 The **Project** menu:
 - **New Project...**: pick the parent folder, type the name (not empty, no
-  `/`, not an existing folder); the IDE makes the folder with a `.project`
-  file and a `main.lua` that prints `Hello from <name>!`, opens it and opens
+  `/`, not an existing folder); the IDE makes the folder with a
+  `main.lua` that prints `Hello from <name>!`, opens it and opens
   `main.lua`. If it can't (under `/sys`, a full card) it says why and leaves
   nothing behind.
 - **Open Project...**: pick a folder. Opening one while another is open closes
@@ -36,32 +36,18 @@ The **Project** menu:
 - **Recent**: the last 8 projects, in `[ide] recent1` ... `recent8`. A folder
   that is gone gives "Folder not found" and is dropped from the list.
 - **Close Project**: back to the start pane.
-- **Properties...**: the main file and the arguments, saved in `.project` at once.
 
-Closing a project (also by opening another one, Exit or the window's close
-box) asks to save the changed files, then writes `.project` in the folder.
-If the folder can't be written (`/sys`) the project still works, and the
-failure goes to the program's stderr.
-
-`.project` is a text file of `key = value` lines; the tree hides it:
-
-| Key | Meaning |
-|---|---|
-| `main` | the file Run runs, relative to the folder (default `main.lua`) |
-| `args` | its arguments, split on blanks |
-| `tab` | an open file, relative; repeated, in tab order |
-| `active` | the number (from 0) of the selected `tab` |
-| `expanded` | an open folder in the tree, relative; repeated |
-
-Unknown keys and comments are kept. Opening a project opens the `tab` files
-that still exist and the `expanded` folders; missing ones are skipped. A
-folder without `.project` opens as it is, and gets one when it closes.
+A project is only its folder: the IDE keeps no file in it. Closing a project
+(also by opening another one, Exit or the window's close box) asks to save the
+changed files. Which files were open and which folders were expanded is not
+remembered; a project reopens with an empty tab strip. The one thing a
+project must have is a `main.lua` in its folder: **Run** always runs it (see
+Running).
 
 ## The tree
 
 The project folder is the top node, open. Folders come first, then files,
-each sorted by name; names starting with `.` are hidden, except
-`.project`. A folder's contents
+each sorted by name; names starting with `.` are hidden. A folder's contents
 are read when it opens. A single click or the arrow keys select a file;
 **Enter** or a double-click opens it in a tab. View > Refresh Tree reads the
 open folders again (files changed by other programs show up then).
@@ -104,10 +90,10 @@ The status bar shows `Ln 12, Col 5 | Lua | Modified` (a Markdown viewer: `Markdo
 ## Running
 
 **Run** (F5, or the toolbar button) runs the project with Lua (`/sys/sh/lua`,
-or the program named by `[ide] lua`) in the project folder: the `main` file of
-`.project` (default `main.lua`) followed by the project's arguments, split on
-blanks. When `main` doesn't exist, the file of the current tab runs if it is a
-Lua file; otherwise a box says "Nothing to run".
+or the program named by `[ide] lua`) in the project folder: `main.lua` of the project
+folder, with no arguments. When the folder has no `main.lua`, nothing runs and
+a box says "Can't run: <name> has no main.lua"; the current tab's file is not
+run instead.
 
 The program's output appears in the **output pane** under the tabs, which
 shows on the first Run (View > Output, Ctrl+J, shows or hides it). It is a
@@ -166,7 +152,7 @@ path of `git` is fixed.
 | File | New File (Ctrl+N), Save (Ctrl+S), Save All (Ctrl+Shift+S), Close Tab (Ctrl+W), Exit |
 | Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Toggle Comment (Ctrl+/), Settings |
 | View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
-| Project | New Project, Open Project, Recent, Close Project, Properties |
+| Project | New Project, Open Project, Recent, Close Project |
 | Run | Run (F5), Stop (Shift+F5), Go to Error (F4) |
 | Git | Commit + Push (Ctrl+Shift+K), Pull (Ctrl+Shift+L), Status |
 | Help | About |

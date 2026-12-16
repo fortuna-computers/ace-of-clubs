@@ -29,7 +29,6 @@
 #define STOP_POLL_MS 100
 #define STOP_GRACE_MS 2000   // after the hang-up, then SIGHUP; the same again, then SIGKILL
 #define READ_MAX 512
-#define ARGS_MAX 32
 
 extern char **environ;
 
@@ -311,29 +310,17 @@ static void on_input(ui_widget *w, int event, void *arg, void *user)
 
 // ---- Play ----------------------------------------------------------------------------------
 
-// What to run, relative to the project folder (or absolute): the project's main file when it
-// exists, else the current tab's file when it is Lua. false: nothing (a box said so).
-static bool pick_main(char *out, size_t size)
+// A project always runs its main.lua. false: it isn't there (a box says so; nothing is guessed).
+static bool check_main(void)
 {
     char full[IDE_PATH_MAX * 2];
     struct stat st;
-    snprintf(full, sizeof full, "%s/%s", app.root, app.proj.main);
-    if (stat(full, &st) == 0 && S_ISREG(st.st_mode)) {
-        snprintf(out, size, "%s", app.proj.main);
+    snprintf(full, sizeof full, "%s/%s", app.root, IDE_MAIN);
+    if (stat(full, &st) == 0 && S_ISREG(st.st_mode))
         return true;
-    }
-    ide_file *f = ide_tab_current();
-    if (f != NULL && f->view == IDE_VIEW_EDITOR && f->kind == IDE_KIND_LUA) {
-        char rel[IDE_PATH_MAX];
-        if (ide_rel_path(app.root, f->path, rel, sizeof rel) == 0 && rel[0] != '\0')
-            snprintf(out, size, "%s", rel);
-        else
-            snprintf(out, size, "%s", f->path);
-        return true;
-    }
-    char t[IDE_PATH_MAX + 40];
-    snprintf(t, sizeof t, "Nothing to run: %s not found", app.proj.main);
-    ui_message_box_run(app.win, "IDE", t, UI_MB_OK | UI_MB_INFO);
+    char t[IDE_PATH_MAX + 80];
+    snprintf(t, sizeof t, "Can't run: %s has no %s", app.name, IDE_MAIN);
+    ui_message_box_run(app.win, "IDE", t, UI_MB_OK | UI_MB_ERROR);
     return false;
 }
 
@@ -479,23 +466,15 @@ void ide_run_play(void)
         return;
     if (!ide_run_free("The program is still running. Restart it?", ide_run_play))
         return;
-    char main_file[IDE_PATH_MAX];
-    if (!pick_main(main_file, sizeof main_file))
+    if (!check_main())
         return;
     if (app.conf.save_before_run && !ide_tab_save_all())
         return;
 
     char lua[ACE_CONFIG_VALUE_MAX + 1];
     snprintf(lua, sizeof lua, "%s", app.conf.lua);
-    char args[IDE_PATH_MAX];
-    snprintf(args, sizeof args, "%s", app.proj.args);
-    char *argv[ARGS_MAX + 3];
-    int argc = 0;
-    argv[argc++] = lua;
-    argv[argc++] = main_file;
-    size_t n = ide_split_args(args, argv + argc, ARGS_MAX);
-    argc += (int)(n < ARGS_MAX ? n : ARGS_MAX);
-    argv[argc] = NULL;
+    char main_file[] = IDE_MAIN;
+    char *argv[] = { lua, main_file, NULL };
 
     ide_seq seq;
     ide_seq_init(&seq, IDE_SEQ_PLAY);

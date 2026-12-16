@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "ide_project.h"   // IDE_PATH_MAX
+#include "ide_util.h"      // IDE_PATH_MAX
 #include "ide_recent.h"    // ide_recent_ops: get / set (value NULL: unset)
 
 #define IDE_CONF_CLASSES 11   // ui_code_class values NORMAL..LINK (UI_CODE_CLASS_COUNT)

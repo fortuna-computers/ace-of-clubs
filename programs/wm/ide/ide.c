@@ -30,7 +30,7 @@ enum {
     M_UNDO, M_REDO, M_CUT, M_COPY, M_PASTE, M_SELECT_ALL,
     M_FIND, M_FIND_NEXT, M_REPLACE, M_GOTO, M_COMMENT,
     M_SETTINGS, M_REFRESH, M_PREV_TAB, M_NEXT_TAB,
-    M_NEW_PROJECT, M_OPEN_PROJECT, M_CLOSE_PROJECT, M_PROPERTIES, M_OPEN_EDITOR,
+    M_NEW_PROJECT, M_OPEN_PROJECT, M_CLOSE_PROJECT, M_OPEN_EDITOR,
     M_PLAY, M_STOP, M_GOTO_ERROR, M_OUTPUT,
     M_GIT_COMMIT, M_GIT_PULL, M_GIT_STATUS,
     M_ABOUT,
@@ -158,7 +158,6 @@ static void update_menu(void)
     }
     ITEM(1, SEP, 0, 0, 0, "");
     ITEM(1, TP, M_CLOSE_PROJECT, 0, 0, "Close Project");
-    ITEM(1, TP, M_PROPERTIES, 0, 0, "Properties...");
     ITEM(0, 0, 0, 0, 0, "Run");
     ITEM(1, TP, M_PLAY, 0, WM_KEY_HID(0x3E), "Run");
     ITEM(1, running ? 0 : OFF, M_STOP, S, WM_KEY_HID(0x3E), "Stop");
@@ -484,7 +483,6 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_NEW_PROJECT: ide_proj_new(); break;
     case M_OPEN_PROJECT: ide_proj_pick(); break;
     case M_CLOSE_PROJECT: ide_proj_close(); break;
-    case M_PROPERTIES: ide_proj_properties(); break;
     case M_SETTINGS: ide_settings_run(); break;
     case M_REFRESH: ide_tree_refresh(); break;
     case M_PREV_TAB: ide_tab_step(-1); break;

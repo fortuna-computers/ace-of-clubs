@@ -9,11 +9,9 @@
 #include <ace/path.h>
 #include <path_util.h>
 
-#include "ide_project.h"
-
 bool ide_tree_shown(const char *name)
 {
-    return name[0] != '\0' && (name[0] != '.' || strcmp(name, IDE_PROJECT_FILE) == 0);
+    return name[0] != '\0' && name[0] != '.';
 }
 
 static int entry_cmp(const void *a, const void *b)
@@ -108,18 +106,6 @@ bool ide_name_ok(const char *name)
     return true;
 }
 
-int ide_rel_path(const char *root, const char *path, char *out, size_t size)
-{
-    size_t rl = strlen(root);
-    if (strncmp(path, root, rl) != 0 || (path[rl] != '\0' && path[rl] != '/'))
-        return -1;
-    const char *rel = path + rl + (path[rl] == '/');
-    if (strlen(rel) >= size)
-        return -1;
-    strcpy(out, rel);
-    return 0;
-}
-
 int ide_md_link_path(const char *from, const char *link, char *out, size_t size)
 {
     size_t ll = strcspn(link, "#?");
@@ -145,25 +131,6 @@ int ide_md_link_path(const char *from, const char *link, char *out, size_t size)
     if (len == 0 || ide_file_kind(name != NULL ? name + 1 : out, "", 0) != IDE_KIND_MARKDOWN)
         return -1;
     return 0;
-}
-
-size_t ide_split_args(char *s, char **out, size_t max)
-{
-    size_t n = 0;
-    while (*s != '\0') {
-        while (*s == ' ' || *s == '\t')
-            s++;
-        if (*s == '\0')
-            break;
-        if (n < max)
-            out[n] = s;
-        n++;
-        while (*s != '\0' && *s != ' ' && *s != '\t')
-            s++;
-        if (*s != '\0')
-            *s++ = '\0';
-    }
-    return n;
 }
 
 const char *ide_porcelain_conflict(const char *line)

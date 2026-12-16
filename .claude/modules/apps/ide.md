@@ -6,7 +6,6 @@ A programming IDE for Lua: a project is a folder, a tree of its files on the lef
 
 Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library parts (9.5a-d) go in [ui.md](ui.md)'s Code map and [code-editor.md](code-editor.md)'s.
 
-- `programs/wm/ide/ide_project.[ch]`: the `.project` file: parse, format (unknown keys kept), path check (9.5e1).
 - `programs/wm/ide/ide_recent.[ch]`: the last-8 projects list, load/save through get/set callbacks (9.5e1).
 - `programs/wm/ide/ide_kind.[ch]`: file kind by extension and the first 4 KB (NUL, UTF-8) (9.5e1).
 - `programs/wm/ide/ide_errscan.[ch]`: finds `file.lua:N:` in run output fed in chunks, strips ANSI (9.5e1).
@@ -14,7 +13,7 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 - `programs/wm/ide/ide.c`: main, window, menus, toolbar, status bar, layout, find/replace and go to line (9.5e2).
 - `programs/wm/ide/ide_tree.c`: the tree: lazy fill, refresh keeping the open folders and selection, right-click New/Rename/Delete (9.5e2).
 - `programs/wm/ide/ide_tabs.c`: open files: tab strip, one `ui_code` page each, load/save/close, rename/delete follow-up (9.5e2).
-- `programs/wm/ide/ide_proj.c`: projects: open/close/new, `.project` load and save, recent list through `[ide] recent1..8`, Properties, the start pane (9.5e3).
+- `programs/wm/ide/ide_proj.c`: projects: open/close/new, recent list through `[ide] recent1..8`, the start pane (9.5e3).
 - `programs/wm/ide/ide_run.c`: Play, Stop, the output pane (pty, `ui_term`, error location for F4) (9.5e4); runs an `ide_seq`, `ide_spawn` in the project folder (14.24e).
 - `programs/wm/ide/ide_conf.[ch]`: the `[ide]` settings: struct, defaults, load with validation, save of the changed keys, through get/set callbacks (9.5e5).
 - `programs/wm/ide/ide_settings.c`: Edit > Settings... dialog: five pages on `ui_tabs`, OK commits and applies (9.5e5).

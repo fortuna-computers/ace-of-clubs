@@ -1,6 +1,5 @@
-// ide_proj.c -- projects: open, close, New Project, the recent list, the
-// .project file's load and save, and the start pane shown when no project is
-// open. A project is a folder (app.root); the tree, the tabs and the menu
+// ide_proj.c -- projects: open, close, New Project, the recent list and the
+// start pane shown when no project is open. A project is a folder (app.root); the tree, the tabs and the menu
 // follow app.open.
 #include <errno.h>
 #include <stdio.h>
@@ -14,8 +13,6 @@
 
 #include "ide.h"
 #include "ide_util.h"
-
-#define PROJECT_MAX 65536   // bytes of .project read; more is refused
 
 // ---- Recent list, through [ide] recent1..8 -------------------------------------------
 
@@ -64,89 +61,6 @@ int ide_proj_resolve(const char *arg, char *out, size_t size)
     return 0;
 }
 
-static void project_file(char *out, size_t size)
-{
-    snprintf(out, size, "%s/%s", app.root, IDE_PROJECT_FILE);
-}
-
-// ---- .project: load and save -----------------------------------------------------------
-
-static void load_project(void)
-{
-    ide_project_free(&app.proj);
-    char path[IDE_PATH_MAX + 16];
-    project_file(path, sizeof path);
-    FILE *fp = fopen(path, "rb");
-    if (fp == NULL) {
-        if (errno != ENOENT)
-            fprintf(stderr, "ide: can't read %s: %s\n", path, strerror(errno));
-        return;
-    }
-    char *buf = malloc(PROJECT_MAX + 1);
-    size_t n = buf != NULL ? fread(buf, 1, PROJECT_MAX + 1, fp) : 0;
-    fclose(fp);
-    if (buf == NULL || n > PROJECT_MAX)
-        fprintf(stderr, "ide: %s: %s\n", path, buf == NULL ? "out of memory" : "too big, ignored");
-    else if (ide_project_parse(&app.proj, buf, n, path) != 0)
-        fprintf(stderr, "ide: %s: out of memory while reading\n", path);
-    free(buf);
-}
-
-static void clear_list(char ***v, int *n)
-{
-    for (int i = 0; i < *n; i++)
-        free((*v)[i]);
-    free(*v);
-    *v = NULL;
-    *n = 0;
-}
-
-// app.proj's tabs, active and expanded from the live state.
-static void snapshot(void)
-{
-    ide_project *p = &app.proj;
-    clear_list(&p->tabs, &p->ntabs);
-    clear_list(&p->expanded, &p->nexpanded);
-    p->active = -1;
-    int sel = ide_tab_selected();
-    for (int i = 0; i < ide_tab_count(); i++) {
-        char rel[IDE_PATH_MAX];
-        const char *path = ide_tab_at(i)->path;
-        if (ide_rel_path(app.root, path, rel, sizeof rel) != 0 || rel[0] == '\0')
-            continue;   // a file outside the project can't be kept
-        int at = -1;    // an editor and a viewer of one file are one entry
-        for (int k = 0; k < p->ntabs && at < 0; k++)
-            if (strcmp(p->tabs[k], rel) == 0)
-                at = k;
-        if (at < 0 && ide_project_add_tab(p, rel) == 0)
-            at = p->ntabs - 1;
-        if (i == sel)
-            p->active = at;
-    }
-    ide_tree_collect_expanded(p);
-}
-
-// Write .project in place (a rename is no safer: it removes the target first). A failure (the project is in
-// /sys, a full card) is logged, not shown: the project itself still works.
-static void write_project(void)
-{
-    char path[IDE_PATH_MAX + 16];
-    project_file(path, sizeof path);
-    char *text = ide_project_format(&app.proj);
-    if (text == NULL) {
-        fprintf(stderr, "ide: can't write %s: out of memory\n", path);
-        return;
-    }
-    FILE *fp = fopen(path, "wb");
-    if (fp == NULL) {
-        fprintf(stderr, "ide: can't write %s: %s\n", path, strerror(errno));
-    } else {
-        if (fputs(text, fp) < 0 || fclose(fp) != 0)
-            fprintf(stderr, "ide: can't write %s: %s\n", path, strerror(errno));
-    }
-    free(text);
-}
-
 // ---- Open and close -------------------------------------------------------------------
 
 // The window as a project (true) or the start pane (false).
@@ -177,11 +91,8 @@ bool ide_proj_close(void)
     ide_run_stop_now();
     if (!ide_tab_close_all())
         return false;
-    snapshot();
-    write_project();
     ide_tab_drop_all();
     ide_tree_close_root();
-    ide_project_free(&app.proj);
     app.open = false;
     app.root[0] = app.name[0] = '\0';
     show_state(false);
@@ -200,10 +111,8 @@ bool ide_proj_open(const char *folder)
     strcpy(app.root, path);
     const char *s = strrchr(path, '/');
     snprintf(app.name, sizeof app.name, "%s", s != NULL && s[1] != '\0' ? s + 1 : "/");
-    load_project();
     if (ide_tree_open_root() != 0) {
         ide_error("read", app.root, errno != 0 ? errno : EIO);
-        ide_project_free(&app.proj);
         app.root[0] = app.name[0] = '\0';
         return false;
     }
@@ -211,25 +120,6 @@ bool ide_proj_open(const char *folder)
     ide_recent_push(&app.recent, app.root);
     recent_changed();
     show_state(true);
-    ide_tree_restore_expanded(&app.proj);
-    for (int i = 0; i < app.proj.ntabs; i++) {
-        char p[IDE_PATH_MAX];
-        struct stat st;
-        if ((size_t)snprintf(p, sizeof p, "%s/%s", app.root, app.proj.tabs[i]) < sizeof p
-            && stat(p, &st) == 0 && S_ISREG(st.st_mode))
-            ide_tab_open_quiet(p);
-    }
-    int a = app.proj.active;
-    if (a >= 0 && a < app.proj.ntabs) {   // opening an open file selects it
-        char p[IDE_PATH_MAX];
-        if ((size_t)snprintf(p, sizeof p, "%s/%s", app.root, app.proj.tabs[a]) < sizeof p) {
-            for (int i = 0; i < ide_tab_count(); i++)
-                if (strcmp(ide_tab_at(i)->path, p) == 0) {
-                    ide_tab_open_quiet(p);
-                    break;
-                }
-        }
-    }
     ui_widget_focus(app.tree);
     return true;
 }
@@ -303,8 +193,7 @@ void ide_proj_new(void)
             break;
         }
     }
-    char proj[IDE_PATH_MAX + 16], main_lua[IDE_PATH_MAX + 16];
-    snprintf(proj, sizeof proj, "%s/%s", dir, IDE_PROJECT_FILE);
+    char main_lua[IDE_PATH_MAX + 16];
     snprintf(main_lua, sizeof main_lua, "%s/main.lua", dir);
     char hello[200], *w = hello;
     w += snprintf(w, sizeof hello, "print(\"Hello from ");
@@ -314,20 +203,12 @@ void ide_proj_new(void)
         *w++ = *c;
     }
     snprintf(w, (size_t)(hello + sizeof hello - w), "!\")\n");
-    ide_project p;
-    ide_project_init(&p);
-    char *text = ide_project_format(&p);
-    ide_project_free(&p);
     int err = 0;
-    if (text == NULL)
-        err = ENOMEM;
-    else if (mkdir(dir, 0777) != 0)
+    if (mkdir(dir, 0777) != 0)
         err = errno;
-    else if (!write_new(proj, text) || !write_new(main_lua, hello))
+    else if (!write_new(main_lua, hello))
         err = errno != 0 ? errno : EIO;
-    free(text);
     if (err != 0) {   // nothing half-made stays
-        unlink(proj);
         unlink(main_lua);
         rmdir(dir);
         ide_error("create", dir, err);
@@ -335,31 +216,6 @@ void ide_proj_new(void)
     }
     if (ide_proj_open(dir))
         ide_tab_open_quiet(main_lua);
-}
-
-// ---- Properties -----------------------------------------------------------------------
-
-void ide_proj_properties(void)
-{
-    if (!app.open)
-        return;
-    char main_file[IDE_PATH_MAX], args[IDE_PATH_MAX];
-    for (;;) {
-        if (ui_input_box_run(app.win, "Project Properties", "Main file (in the project folder):",
-                             app.proj.main, 0, main_file, sizeof main_file) != UI_ID_OK)
-            return;
-        if (ide_project_path_ok(main_file))
-            break;
-        ui_message_box_run(app.win, "IDE", "The main file must be a relative path inside the project, without \"..\".",
-                           UI_MB_OK | UI_MB_ERROR);
-    }
-    if (ui_input_box_run(app.win, "Project Properties", "Arguments (split on blanks):", app.proj.args, 0,
-                         args, sizeof args) != UI_ID_OK)
-        return;
-    strcpy(app.proj.main, main_file);
-    strcpy(app.proj.args, args);
-    snapshot();
-    write_project();
 }
 
 // ---- The start pane -------------------------------------------------------------------
@@ -393,7 +249,6 @@ static void on_start_button(ui_widget *w, int event, void *arg, void *user)
 
 void ide_proj_init(void)
 {
-    ide_project_init(&app.proj);
     ide_recent_load(&app.recent, &ide_cfg_ops);
     ui_widget *pane = app.content;
     app.start_label = ui_label_new(pane, 8, 8, 200, 16, "");

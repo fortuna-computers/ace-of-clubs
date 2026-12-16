@@ -380,30 +380,3 @@ void ide_tree_close_root(void)
     if (root != NULL)
         ui_tree_remove(app.tree, root);
 }
-
-// The open folders as paths relative to the project, parents first.
-void ide_tree_collect_expanded(ide_project *p)
-{
-    path_list open = { 0 };
-    collect_expanded(root_node(), &open);
-    for (int i = 0; i < open.n; i++) {
-        char rel[IDE_PATH_MAX];
-        if (ide_rel_path(app.root, open.path[i], rel, sizeof rel) == 0 && rel[0] != '\0'
-            && ide_project_add_expanded(p, rel) != 0)
-            fprintf(stderr, "ide: can't keep %s as open in .project: %s\n", rel, strerror(errno));
-        free(open.path[i]);
-    }
-    free(open.path);
-}
-
-void ide_tree_restore_expanded(const ide_project *p)
-{
-    for (int i = 0; i < p->nexpanded; i++) {
-        char path[IDE_PATH_MAX];
-        if ((size_t)snprintf(path, sizeof path, "%s/%s", app.root, p->expanded[i]) >= sizeof path)
-            continue;
-        ui_tree_node *n = find_node(path);
-        if (n != NULL && is_folder(n))
-            ui_tree_expand(app.tree, n, true);   // UI_EXPAND fills it
-    }
-}

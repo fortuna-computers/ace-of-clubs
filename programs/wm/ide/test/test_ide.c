@@ -1,8 +1,7 @@
-// Host tests of the IDE core: .project, recent list, file kinds, error scanner, run queue.
+// Host tests of the IDE core: recent list, file kinds, error scanner, run queue.
 #include "../ide_conf.h"
 #include "../ide_errscan.h"
 #include "../ide_kind.h"
-#include "../ide_project.h"
 #include "../ide_recent.h"
 #include "../ide_seq.h"
 #include "../ide_util.h"
@@ -15,69 +14,6 @@
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 #define STREQ(a, b) CHECK(!strcmp((a), (b)))
-
-static void parse(ide_project *p, const char *t)
-{
-    ide_project_init(p);
-    CHECK(ide_project_parse(p, t, strlen(t), "t") == 0);
-}
-
-static void test_project(void)
-{
-    ide_project p;
-    ide_project_init(&p);
-    STREQ(p.main, "main.lua"); STREQ(p.args, ""); CHECK(p.active == -1 && p.ntabs == 0);
-    ide_project_free(&p);
-
-    parse(&p, "");
-    STREQ(p.main, "main.lua"); CHECK(p.nextra == 0);
-    char *s = ide_project_format(&p);
-    STREQ(s, "main = main.lua\nargs = \n");
-    free(s); ide_project_free(&p);
-
-    const char *full = "main = app/run.lua\nargs = -v x\ntab = a.lua\ntab = sub/b.c\nactive = 1\n"
-                       "expanded = sub\nexpanded = sub/deep\n# a comment\n\ncolor = red\n";
-    parse(&p, full);
-    STREQ(p.main, "app/run.lua"); STREQ(p.args, "-v x");
-    CHECK(p.ntabs == 2 && p.active == 1 && p.nexpanded == 2 && p.nextra == 3);
-    STREQ(p.tabs[1], "sub/b.c"); STREQ(p.expanded[1], "sub/deep");
-    s = ide_project_format(&p);
-    STREQ(s, full);
-    free(s); ide_project_free(&p);
-
-    // blanks and CRLF; repeated main
-    parse(&p, "  main   =   one.lua  \r\nmain=two.lua\r\n\ttab =  x.lua \r\nactive=0");
-    STREQ(p.main, "two.lua"); CHECK(p.ntabs == 1 && p.active == 0);
-    STREQ(p.tabs[0], "x.lua");
-    ide_project_free(&p);
-
-    // bad paths dropped
-    char longp[400];
-    memset(longp, 'a', sizeof longp - 1); longp[sizeof longp - 1] = 0;
-    char text[1024];
-    snprintf(text, sizeof text, "tab = /abs\ntab = ../x\ntab = a/../../b\ntab = %s\nmain = ../m.lua\ntab = ok/..x\n", longp);
-    fprintf(stderr, "(expected warnings follow)\n");
-    parse(&p, text);
-    CHECK(p.ntabs == 1); STREQ(p.tabs[0], "ok/..x"); STREQ(p.main, "main.lua"); CHECK(p.nextra == 0);
-    ide_project_free(&p);
-
-    // active out of range / not a number / before the tabs
-    parse(&p, "tab = a\nactive = 5\n");
-    CHECK(p.active == -1); ide_project_free(&p);
-    parse(&p, "active = 1\ntab = a\ntab = b\n");
-    CHECK(p.active == 1); ide_project_free(&p);
-    parse(&p, "tab = a\nactive = x\n");
-    CHECK(p.active == -1); ide_project_free(&p);
-
-    // a line without '=' is kept
-    parse(&p, "garbage\n");
-    CHECK(p.nextra == 1); STREQ(p.extra[0], "garbage"); ide_project_free(&p);
-
-    ide_project_init(&p);
-    CHECK(ide_project_add_tab(&p, "x.lua") == 0 && ide_project_add_tab(&p, "/x") == -1);
-    CHECK(ide_project_add_expanded(&p, "d") == 0 && p.ntabs == 1 && p.nexpanded == 1);
-    ide_project_free(&p);
-}
 
 struct cfg { char key[16][16], val[16][IDE_PATH_MAX]; int n; };
 static int cfg_get(const char *k, char *buf, size_t n, void *u)
@@ -302,7 +238,7 @@ static void test_errscan(void)
 static void test_tree_sort(void)
 {
     CHECK(!ide_tree_shown("") && !ide_tree_shown(".") && !ide_tree_shown("..")
-          && !ide_tree_shown(".hidden") && ide_tree_shown(".project") && ide_tree_shown("main.lua") && ide_tree_shown("a.b"));
+          && !ide_tree_shown(".hidden") && ide_tree_shown("main.lua") && ide_tree_shown("a.b"));
     ide_entry e[] = { { "zeta.lua", false }, { "Sub", true }, { "alpha.lua", false },
                       { "lib", true }, { "Beta.c", false }, { "beta.c", false } };
     ide_tree_sort(e, 6);
@@ -351,14 +287,6 @@ static void test_proj_helpers(void)
     big[63] = 0;
     CHECK(ide_name_ok(big));
 
-    char out[32];
-    CHECK(ide_rel_path("/sd/p", "/sd/p/a/b.lua", out, sizeof out) == 0); STREQ(out, "a/b.lua");
-    CHECK(ide_rel_path("/sd/p", "/sd/p", out, sizeof out) == 0); STREQ(out, "");
-    CHECK(ide_rel_path("/sd/p", "/sd/pq/a", out, sizeof out) == -1);
-    CHECK(ide_rel_path("/sd/p", "/sd/other", out, sizeof out) == -1);
-    CHECK(ide_rel_path("/sd/p", "/sd/p/0123456789012345678901234567890123", out, sizeof out) == -1);
-    CHECK(ide_rel_path("", "/a", out, sizeof out) == 0); STREQ(out, "a");
-
     char p[64];
     CHECK(ide_md_link_path("/sd/p/doc/a.md", "b.md", p, sizeof p) == 0); STREQ(p, "/sd/p/doc/b.md");
     CHECK(ide_md_link_path("/sd/p/doc/a.md", "../c.md#top", p, sizeof p) == 0); STREQ(p, "/sd/p/c.md");
@@ -372,17 +300,6 @@ static void test_proj_helpers(void)
     CHECK(ide_md_link_path("/a.md", "#only", p, sizeof p) == -1);
     CHECK(ide_md_link_path("/a.md", "", p, sizeof p) == -1);
     CHECK(ide_md_link_path("/sd/p/a.md", "deep/deeper/deepest/file.md", p, 20) == -1);
-}
-
-static void test_split_args(void)
-{
-    char a[] = "  one two\t three  ", b[] = "", c[] = "x y z";
-    char *w[8];
-    CHECK(ide_split_args(a, w, 2) == 3);
-    STREQ(w[0], "one"); STREQ(w[1], "two");
-    CHECK(ide_split_args(b, w, 2) == 0);
-    CHECK(ide_split_args(c, w, 8) == 3);
-    STREQ(w[2], "z");
 }
 
 static void test_seq(void)
@@ -462,9 +379,9 @@ static void test_porcelain(void)
 
 int main(void)
 {
-    test_project(); test_recent(); test_conf(); test_kind(); test_errscan();
+    test_recent(); test_conf(); test_kind(); test_errscan();
     test_tree_sort(); test_tab_name(); test_text_fix();
-    test_proj_helpers(); test_split_args(); test_seq(); test_porcelain();
+    test_proj_helpers(); test_seq(); test_porcelain();
     printf("test_ide: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

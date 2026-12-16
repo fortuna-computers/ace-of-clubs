@@ -86,12 +86,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 | 16.39 Audio: bad sound and XM. Likely cause (2026-12-15): an I2S framing fault (headphones clean only at volume 4-10 %; speaker never); XM through libxm. Decisions: `modules/kernel/audio.md` "Audio quality (16.39)", `modules/apps/player.md` "XM playback (16.39)". |  |  |  |
-| 16.39a kshell `audio sweep` (I2S format sweep, diagnostic driver calls); Andre fills the listening table; stop and report. Done 2026-12-15 (05e30f7); table in OPEN_QUESTIONS "Audio wiring unknowns" | S |  |
-| 16.39b The I2S format follows the speaker setting (speaker on = 16/16 Philips, off = 32/16 for the headphones), default volume rechecked by ear. Done 2026-12-15; Andre listens at volume 50 on both outputs (COVERAGE "Checks by hand") | S |  |
-| 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests. Done 2026-12-15; board smoke: 8 channels all playing = 29 % of real time, 32 = 109 % | | M |  |
-| 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t`. Done 2026-12-15; Andre plays a real XM by hand (COVERAGE "Checks by hand") | | S |  |
 | 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. Done 2026-12-15: the side inset is on the left only; a right gap needs a margin in `ui_term` (open) | `term-inset.md` | S | Sonnet |
-| 16.43 Board test mode: the battery ignores the SD card's settings and leaves the card untouched outside `/sd/tmp/bt` (kernel RAM config layer, flag in RTC memory, runner turns it on). **Done 2026-12-16** (RTC flag did not survive the EN reset: NVS key; kshell `testmode`; runner turns it on/off) | | M |  |
 
 
 
@@ -411,3 +406,8 @@ What the shell (3) needs from the kernel.
 - [x] 16.38 Files list (a: ui_list icons, columns, header; b: Files shows icons per row, Size and Modified columns, transparent icons; plans list-columns.md, files-list-columns.md).
 - [x] 16.7 Tell an executable file from a non-executable one (a kernel modes and chmod, b #! in spawn, c sh lookup, ls color, Files, httpd; plans exec-bit*.md, shebang.md).
 - [x] 16.41 Bug: selecting text in the Markdown widget flickered: a selection change repaints only the lines that changed (done 2026-12-15).
+- [x] 16.39a kshell `audio sweep` (I2S format sweep, diagnostic driver calls); Andre fills the listening table; stop and report. Done 2026-12-15 (05e30f7); table in OPEN_QUESTIONS "Audio wiring unknowns".
+- [x] 16.39b The I2S format follows the speaker setting (speaker on = 16/16 Philips, off = 32/16 for the headphones), default volume rechecked by ear. Done 2026-12-15; Andre listens at volume 50 on both outputs (COVERAGE "Checks by hand").
+- [x] 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests. Done 2026-12-15; board smoke: 8 channels all playing = 29 % of real time, 32 = 109 %.
+- [x] 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t`. Done 2026-12-15; Andre plays a real XM by hand (COVERAGE "Checks by hand").
+- [x] 16.43 Board test mode: the battery ignores the SD card's settings and leaves the card untouched outside `/sd/tmp/bt` (kernel RAM config layer, flag in RTC memory, runner turns it on). Done 2026-12-16 (RTC flag did not survive the EN reset: NVS key; kshell `testmode`; runner turns it on/off).

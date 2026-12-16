@@ -2,7 +2,7 @@
 
 The game library plays sound through the system's synthesizer: a beep and
 synthesized effects (sfx) and music written in MML, declared in
-[game.h](game-h.md). Samples (WAV, MP3, MOD files) are played through the kernel's PCM
+[game.h](game-h.md). Samples (WAV, MP3, XM, MOD files) are played through the kernel's PCM
 stream, and music can be a file streamed from disk. Lua comes in a later release of the library. Compile with `$(ACE_GAME)`
 as usual; nothing else is needed.
 
@@ -114,7 +114,7 @@ for a note, that note is skipped (the library logs it once per tune).
 ## Samples
 
 `game_sound_load(path)` (or `game_sound_load_mem(buf, n)`, which does not keep
-`buf`) decodes a whole WAV, MP3 or MOD file into memory (PSRAM) as 16-bit
+`buf`) decodes a whole WAV, MP3, XM or MOD file into memory (PSRAM) as 16-bit
 samples at the file's own rate, mono or stereo, and returns a handle.
 `game_sound_play(snd, level)` starts it at level 0-100; the audio thread mixes up to 8 playing
 sounds into one 44.1 kHz stereo stream (linear resampling, sum and clamp), and
@@ -127,7 +127,7 @@ freezes the playing sounds.
 
 The stream is opened at the first load and closed by `game_close`. The
 system has one at a time: with another program playing, a load fails with
-`EBUSY`. Loading fails with `ENOENT` (no file), `EINVAL` (not WAV, MP3 or MOD,
+`EBUSY`. Loading fails with `ENOENT` (no file), `EINVAL` (not WAV, MP3, XM or MOD,
 or empty), `ENOMEM`, `ENOSPC` (32 loaded). `game_sound_play` fails with
 `EBADF` (unknown handle) or `EINVAL` (level out of range).
 
@@ -136,7 +136,7 @@ while a MOD plays as music fails with `EBUSY`.
 
 ## Music files
 
-`game_music_file(path, loop)` plays a WAV, MP3 or MOD file as the music.
+`game_music_file(path, loop)` plays a WAV, MP3, XM or MOD file as the music.
 Unlike a sample it is not loaded: the audio thread decodes it a block at a
 time (256 frames) and mixes it into the stream with the samples, so a long
 track costs a few KB of memory. It replaces any music, a tune or another
@@ -144,14 +144,15 @@ file, and `game_music_stop`, `game_music_level`, `game_music_playing` and
 `game_audio_pause` work the same on both. With `loop` the track restarts
 at its end without a gap; without, `game_music_playing` turns false at the
 end. The file is opened in the call, so a missing or unsupported file fails
-at once: `ENOENT`, `EINVAL` (not WAV, MP3 or MOD, or a rate above 175 kHz),
+at once: `ENOENT`, `EINVAL` (not WAV, MP3, XM or MOD, or a rate above 175 kHz),
 `EBUSY` (another program holds the PCM stream), `ENODEV`. A read error later
 is logged (`game: music: <path>: <reason>`) and the music stops.
 
 Decoding runs on the audio thread with the game's lock released, so game
 calls never wait on it. An MP3 costs about 3 ms of CPU per 26 ms frame, so
 a track plus effects leaves room for the game, but a MOD or MP3 can still be
-heavy next to a busy drawing loop: measure on the board. The thread has a 32
+heavy next to a busy drawing loop, and an XM costs about 0.8 microseconds a frame for each
+channel it plays (29 % of real time with 8 channels all sounding): measure on the board. The thread has a 32
 KB stack for the MP3 decoder. Starting a MOD while one plays (a track change)
 closes the old one first.
 

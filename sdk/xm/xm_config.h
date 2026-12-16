@@ -31,3 +31,8 @@
 #define exp2f(x) ((float)exp((double)(x) * 0.69314718055994531))
 #define log2f(x) ((float)(log((double)(x)) * 1.4426950408889634))
 #define sqrtf(x) ((float)sqrt((double)(x)))
+
+// newlib's <assert.h> comes in with <math.h> and <string.h> and defines assert;
+// drop it so upstream's own definition (xm_internal.h) is not a redefinition.
+#include <string.h>
+#undef assert

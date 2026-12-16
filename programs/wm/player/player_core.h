@@ -19,7 +19,7 @@ uint8_t pl_segments(char c);
 // passes ASCII.
 void pl_title_window(const char *title, int box_chars, unsigned step, char *out, size_t n);
 
-// Folder playlist: the .wav, .mp3 and .mod names (extension and order compared without
+// Folder playlist: the .wav, .mp3, .mod and .xm names (extension and order compared without
 // case) of names[0..n), sorted, in out (at most max; the first max in
 // order). Returns how many; *cur_index (may be NULL) is where cur is in
 // out, or -1.

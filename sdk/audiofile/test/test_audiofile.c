@@ -118,6 +118,35 @@ static void test_sniff_mod(const char *name, int channels)
     af_close(a);
 }
 
+static void test_xm(void)
+{
+    char path[256];
+    snprintf(path, sizeof path, "%s/tone.xm", XM_DIR);
+    af_info_t ai;
+    af_t *a = af_open(path, &ai);
+    CHECK(a != NULL);
+    if (!a) return;
+    CHECK(ai.type == AF_XM && ai.rate == 44100 && ai.channels == 2 && !ai.exact);
+    CHECK(ai.mod_channels == 2 && ai.frames > 80000 && ai.frames < 90000);
+    CHECK(ai.src_bits == 0 && !ai.src_float && ai.kbps == 0);
+    int16_t buf[2 * 256];
+    CHECK(af_tell(a) == 0 && af_read(a, buf, 256) == 256 && af_tell(a) == 256);
+    CHECK(af_seek(a, 20000) == 0 && af_tell(a) == 20000);
+    CHECK(af_read(a, buf, 100) == 100 && af_tell(a) == 20100);
+    // Several XMs can be open: no EBUSY, unlike a MOD.
+    af_t *b = af_open(path, NULL);
+    CHECK(b != NULL);
+    af_close(b);
+    af_close(a);
+    FILE *f = fopen(path, "rb");
+    uint8_t mem[2048];
+    size_t n = f ? fread(mem, 1, sizeof mem, f) : 0;
+    if (f) fclose(f);
+    a = af_open_mem(mem, n, &ai);
+    CHECK(a && ai.type == AF_XM);
+    af_close(a);
+}
+
 static void test_mod_misc(void)
 {
     // A MOD named .wav opens as MOD: the extension is ignored.
@@ -209,6 +238,7 @@ int main(void)
     test_sniff_mod("tone.mod", 4);
     test_sniff_mod("six.mod", 6);
     test_mod_misc();
+    test_xm();
     test_errors();
     test_readwrite();
     if (failed) printf("%d failed\n", failed);

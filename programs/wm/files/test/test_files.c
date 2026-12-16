@@ -160,6 +160,7 @@ static void test_open(void)
     CHECK(fo_open_with("a.wav", bin, 4, false) == FO_PLAYER && fo_open_with("B.WAV", txt, 5, false) == FO_PLAYER);
     CHECK(fo_open_with("a.mp3", bin, 4, false) == FO_PLAYER && fo_open_with("B.MP3", txt, 5, false) == FO_PLAYER);
     CHECK(fo_open_with("song.mod", bin, 4, false) == FO_PLAYER && fo_open_with("S.MOD", txt, 5, false) == FO_PLAYER);
+    CHECK(fo_open_with("song.xm", bin, 4, false) == FO_PLAYER && fo_open_with("S.XM", txt, 5, false) == FO_PLAYER);
     CHECK(!strcmp(fo_opener_path(FO_PLAYER), "/sys/wm/player"));
     CHECK(fo_open_with("x.lua", bin, 4, false) == FO_NOTEPAD);   // extension beats content
     CHECK(fo_open_with("main.c", txt, 5, false) == FO_NOTEPAD && fo_open_with("a.h", txt, 5, false) == FO_NOTEPAD);

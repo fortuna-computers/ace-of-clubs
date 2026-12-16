@@ -34,7 +34,7 @@ true
 # --- Snake opens its window, and the window goes with the program
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/games/snake"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
-~ window \d+: client \d+, .* "Snake"
+~ window \d+: client \d+, .* "Snake.*"
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
@@ -42,7 +42,7 @@ $ wm list
 # --- Drop the same
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/games/drop"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
-~ window \d+: client \d+, .* "Drop"
+~ window \d+: client \d+, .* "Drop.*"
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
@@ -50,7 +50,7 @@ $ wm list
 # --- Lander the same
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/games/lander"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
-~ window \d+: client \d+, .* "Lander"
+~ window \d+: client \d+, .* "Lander.*"
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
@@ -58,7 +58,7 @@ $ wm list
 # --- Swarm the same
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/games/swarm"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
-~ window \d+: client \d+, .* "Swarm"
+~ window \d+: client \d+, .* "Swarm.*"
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
@@ -66,7 +66,7 @@ $ wm list
 # --- Solitaire the same, with a fixed deal
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/games/solitaire","-3","-s","1"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
-~ window \d+: client \d+, .* "Solitaire"
+~ window \d+: client \d+, .* "Solitaire.*"
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*

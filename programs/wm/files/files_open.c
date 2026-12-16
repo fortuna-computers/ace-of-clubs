@@ -42,7 +42,7 @@ fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n, bo
         return FO_PIXED;
     if (has_ext(name, "md"))
         return FO_MDVIEW;
-    if (has_ext(name, "wav") || has_ext(name, "mp3") || has_ext(name, "mod"))
+    if (has_ext(name, "wav") || has_ext(name, "mp3") || has_ext(name, "mod") || has_ext(name, "xm"))
         return FO_PLAYER;
     if (has_text_ext(name))
         return FO_NOTEPAD;

@@ -35,7 +35,6 @@ set(program_stack_size_player 32768) # the decode runs in a ui_watch_fd callback
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_xmsmoke 16384)  # libxm smoke test (16.39c); to start: measure the peak
 set(program_sources_xmsmoke ${ACE_XM})
-set(program_cflags_xmsmoke -w)   # libxm is upstream, unchanged
 # Extra compiler flags per program. neatvi (programs/sh/vi/, upstream with a few
 # marked patches) warns under -Wextra, as sbase does: warnings off.
 set(program_cflags_vi -w)

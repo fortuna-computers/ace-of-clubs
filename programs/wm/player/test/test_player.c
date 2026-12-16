@@ -44,25 +44,25 @@ static void test_title(void)
 
 static void test_playlist(void)
 {
-    const char *names[] = { "b.wav", "Song.WAV", "notes.txt", "A.Wav", "c.MP3", "d.wav", ".wav", "dir", "e.MOD" };
-    const char *out[9];
+    const char *names[] = { "b.wav", "Song.WAV", "notes.txt", "A.Wav", "c.MP3", "d.wav", ".wav", "dir", "e.MOD", "f.xm" };
+    const char *out[10];
     int cur;
-    int n = pl_playlist(names, 9, "d.wav", out, 9, &cur);
-    CHECK(n == 6);
+    int n = pl_playlist(names, 10, "d.wav", out, 10, &cur);
+    CHECK(n == 7);
     CHECK(!strcmp(out[0], "A.Wav") && !strcmp(out[1], "b.wav") && !strcmp(out[2], "c.MP3") &&
-          !strcmp(out[3], "d.wav") && !strcmp(out[4], "e.MOD") && !strcmp(out[5], "Song.WAV"));
+          !strcmp(out[3], "d.wav") && !strcmp(out[4], "e.MOD") && !strcmp(out[5], "f.xm") && !strcmp(out[6], "Song.WAV"));
     CHECK(cur == 3);
-    n = pl_playlist(names, 9, "Song.WAV", out, 9, &cur);
-    CHECK(n == 6 && cur == 5);
-    n = pl_playlist(names, 9, "nothere.wav", out, 9, &cur);
-    CHECK(n == 6 && cur == -1);
-    n = pl_playlist(names, 9, NULL, out, 9, NULL);
-    CHECK(n == 6);
-    n = pl_playlist(names, 9, "Song.WAV", out, 2, &cur);    // the first two in order
+    n = pl_playlist(names, 10, "Song.WAV", out, 10, &cur);
+    CHECK(n == 7 && cur == 6);
+    n = pl_playlist(names, 10, "nothere.wav", out, 10, &cur);
+    CHECK(n == 7 && cur == -1);
+    n = pl_playlist(names, 10, NULL, out, 10, NULL);
+    CHECK(n == 7);
+    n = pl_playlist(names, 10, "Song.WAV", out, 2, &cur);    // the first two in order
     CHECK(n == 2 && !strcmp(out[0], "A.Wav") && !strcmp(out[1], "b.wav") && cur == -1);
-    n = pl_playlist(names, 9, "A.Wav", out, 0, &cur);
+    n = pl_playlist(names, 10, "A.Wav", out, 0, &cur);
     CHECK(n == 0 && cur == -1);
-    n = pl_playlist(names, 0, "A.Wav", out, 9, &cur);
+    n = pl_playlist(names, 0, "A.Wav", out, 10, &cur);
     CHECK(n == 0 && cur == -1);
 }
 

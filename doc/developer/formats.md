@@ -74,7 +74,7 @@ pixel row starts on a new byte.
   [Games in Lua](../game/lua.md). Games in C are programs.
 - An **IDE project** is a folder; the IDE keeps no project file. Its Git menu
   works when the folder holds a `.git` folder ([git](../user/apps/shell/git.md)).
-- A **MOD** (`.mod`), **WAV** and **MP3** are read by the [audio file
+- An **XM** (`.xm`), **MOD** (`.mod`), **WAV** and **MP3** are read by the [audio file
   reader](audiofile.md).
 - A **theme** is a `.conf` file of the same shape as `system.conf` (see
   [Configuration](../user/configuration.md#themes)).

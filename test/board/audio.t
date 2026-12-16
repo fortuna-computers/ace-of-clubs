@@ -80,6 +80,10 @@ $ echo $?
 $ play -q /sys/tests/tone.mod
 $ echo $?
 0
+$ play /sys/tests/tone.xm | cat
+/sys/tests/tone.xm: XM, 2 channels, 0:01
+$ echo $?
+0
 $ play -q /nope.wav
 play: /nope.wav: No such file or directory
 ? 1

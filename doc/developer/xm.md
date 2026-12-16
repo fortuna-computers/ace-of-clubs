@@ -17,8 +17,7 @@ volume ramping.
 Add `ACE_XM` (the library's four sources) to the program's sources: `SOURCES` in
 CMake, a prerequisite in make, as for [zlib](zlib.md). The header paths are
 already in the SDK's flags. The library is a static part of your program, not
-the kernel's ABI. libxm's sources warn under `-Wall -Wextra`: build the program
-with `-w`, as for zlib.
+the kernel's ABI. The sources build warning-free under `-Wall -Wextra`.
 
 - **Several at once**: libxm keeps no global state, so a process can have any
   number of XMs open (the memory allows).

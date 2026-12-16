@@ -22,6 +22,10 @@
 B            = $(HOST_BUILD)
 $(shell mkdir -p $(HOST_BUILD))
 HOST_CFLAGS  = -std=c11 -Wall -Wextra -Werror -g
+# The XM reader over libxm (16.39c), for the tests that link <audiofile.h>.
+XM_SRC   = ../sdk/xm/xmfile.c ../sdk/xm/libxm_xm.c ../sdk/xm/libxm_load.c ../sdk/xm/libxm_play.c
+XM_FLAGS = -I ../sdk/xm -I ../sdk/xm/compat -Wno-error
+
 VTERM_HOST_CFLAGS = -std=c99 -g -w -I ../sdk/vterm/include
 
 # --- Generic rules ----------------------------------------------------------
@@ -417,8 +421,8 @@ test_ide_FLAGS = -I ../programs/wm/ide -I ../sdk/util -I ../kernel -idirafter ..
 
 TESTS += test_game
 test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
-                  $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/game/test/fake_audio.c ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c
-test_game_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod
+                  $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/game/test/fake_audio.c ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c $(XM_SRC)
+test_game_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod $(XM_FLAGS)
 test_game_LDLIBS = -lm -lpthread
 
 TESTS += test_gmix
@@ -432,14 +436,14 @@ test_mml_LDLIBS = -lm
 
 TESTS += test_game_audio
 test_game_audio_SRC   = ../sdk/game/test/test_game_audio.c ../sdk/game/test/fake_backend.c ../sdk/game/test/fake_audio.c \
-                        $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c
-test_game_audio_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod
+                        $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c $(XM_SRC)
+test_game_audio_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod $(XM_FLAGS)
 test_game_audio_LDLIBS = -lm -lpthread
 
 TESTS += test_lgame
 test_lgame_SRC   = ../programs/lualib/game.so/test/test_lgame.c $(wildcard ../programs/lualib/game.so/lgame*.c) ../sdk/game/test/fake_backend.c \
-                   $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/game/test/fake_audio.c ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c
-test_lgame_FLAGS = -std=gnu2x -D_GNU_SOURCE -I ../programs/lualib/game.so -I ../sdk/lua -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod
+                   $(filter-out %/game_backend_wm.c %/game_time.c %/game_audio_ace.c,$(wildcard ../sdk/game/game_*.c)) ../sdk/game/test/fake_audio.c ../sdk/fortuna_client/fortuna_client.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c $(XM_SRC)
+test_lgame_FLAGS = -std=gnu2x -D_GNU_SOURCE -I ../programs/lualib/game.so -I ../sdk/lua -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod $(XM_FLAGS)
 test_lgame_LIBS  = $(B)/liblua.a
 test_lgame_LDLIBS = -lm -ldl -lpthread
 test_lgame_ARGS  = $(wildcard ../programs/lualib/game.so/test/*.lua)
@@ -625,8 +629,9 @@ test_xmfile_FLAGS = -std=gnu23 -Wno-error -D_DEFAULT_SOURCE -I ../sdk/xm -I ../s
 test_xmfile_LDLIBS  = -lm
 
 TESTS += test_audiofile
-test_audiofile_SRC   = ../sdk/audiofile/test/test_audiofile.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c
-test_audiofile_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod -DFIX_DIR=\"../sdk/mp3/test\" -DMOD_DIR=\"../sdk/mod/test\"
+test_audiofile_SRC   = ../sdk/audiofile/test/test_audiofile.c ../sdk/audiofile/audiofile.c ../sdk/wav/wav.c ../sdk/mp3/mp3.c ../sdk/mod/mod.c ../sdk/xm/xmfile.c ../sdk/xm/libxm_xm.c ../sdk/xm/libxm_load.c ../sdk/xm/libxm_play.c
+test_audiofile_FLAGS = -std=gnu23 -Wno-error -D_DEFAULT_SOURCE -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod -I ../sdk/xm -I ../sdk/xm/compat -DFIX_DIR=\"../sdk/mp3/test\" -DMOD_DIR=\"../sdk/mod/test\" -DXM_DIR=\"../sdk/xm/test\"
+test_audiofile_LDLIBS  = -lm
 
 TESTS += test_zlib
 test_zlib_SRC   = ../sdk/zlib/test/test_zlib.c

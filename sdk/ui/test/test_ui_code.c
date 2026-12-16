@@ -65,6 +65,18 @@ static void on_event(ui_widget *w, int event, void *arg, void *user)
         replaces++;
 }
 
+static int ctrl_clicks;
+static ui_code_pos ctrl_at;
+
+static void on_ctrl_click(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)user;
+    assert(event == UI_CODE_CTRL_CLICK);
+    ctrl_at = *(const ui_code_pos *)arg;
+    ctrl_clicks++;
+}
+
 static int activates;
 
 static void on_activate(ui_widget *w, int event, void *arg, void *user)
@@ -426,6 +438,29 @@ static void test_mouse(void)
     cur_is(c, 1, 0);
     click(px(1), py(8), 0);        // below the last line: its end
     cur_is(c, 2, 4);
+    // Ctrl+click without a callback is a plain click (a drag still selects).
+    click(px(4), py(0), CTRL);
+    cur_is(c, 0, 4);
+    // With one: the cursor moves, no selection, one event with the position.
+    assert(ui_on(c, UI_CODE_CTRL_CLICK, on_ctrl_click, NULL) == 0);
+    click(px(2), py(0), SHIFT);
+    sel_is(c, 0, 2, 0, 4);
+    click(px(7), py(0), CTRL);
+    cur_is(c, 0, 7);
+    assert(ctrl_clicks == 1 && ctrl_at.line == 0 && ctrl_at.col == 7);
+    fake_move(1, px(9), py(0), 0);   // no drag after it
+    assert(ui_dispatch() == 0);
+    cur_is(c, 0, 7);
+    click(px(3), py(0), CTRL | SHIFT);   // Shift+Ctrl extends: not a Ctrl+click
+    assert(ctrl_clicks == 1);
+    // Ctrl+gutter click still selects the line and emits nothing.
+    fake_press_mods(1, UI_BUTTON_LEFT, CX + 6, py(1), true, CTRL);
+    assert(ui_dispatch() == 0);
+    sel_is(c, 1, 0, 2, 0);
+    fake_press(1, UI_BUTTON_LEFT, CX + 6, py(1), false);
+    assert(ui_dispatch() == 0);
+    assert(ctrl_clicks == 1);
+    assert(ui_on(c, UI_CODE_CTRL_CLICK, NULL, NULL) == 0);
     // Double-click selects a word; a drag extends by words.
     fake_press_double(1, UI_BUTTON_LEFT, px(7), py(0));
     assert(ui_dispatch() == 0);

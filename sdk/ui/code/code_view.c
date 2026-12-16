@@ -714,6 +714,13 @@ void code__mouse_down(ui_widget *w, code_view *v, const ui_mouse *m)
     code_buf_break_run(v->buf);
     user_done(w, v, &snap, false, false);
     code__vi_status_sync(w, v);
+    // Ctrl+click: the cursor is already on the click; tell the program (no
+    // callback: it stays a plain click, so a drag still selects).
+    if ((m->mods & UI_MOD_CTRL) && !(m->mods & UI_MOD_SHIFT) && !gutter && !m->double_click) {
+        ui_code_pos at = v->cur;
+        if (ui_emit(w, UI_CODE_CTRL_CLICK, &at) > 0)
+            v->dragging = false;
+    }
 }
 
 void code__mouse_move(ui_widget *w, code_view *v, const ui_mouse *m)

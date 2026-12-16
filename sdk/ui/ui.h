@@ -247,6 +247,7 @@ enum {
     UI_SPLIT_LAYOUT,  // split: the panes' sizes changed (arg NULL); lay out the panes' children
     UI_AREA_CURSOR,   // text area: the user moved the cursor or the selection (arg NULL)
     UI_FIND,          // find dialog: a button asked for a search (arg: ui_find_req *)
+    UI_CODE_CTRL_CLICK,  // code editor: Ctrl+click (arg: const ui_code_pos *, the clicked position)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);

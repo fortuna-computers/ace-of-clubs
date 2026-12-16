@@ -291,6 +291,7 @@ The program's own calls never emit, except `ui_code_set_vi`.
 | `UI_CODE_CURSOR` | the user moved the cursor or the selection, or an edit moved it (NULL) |
 | `UI_CODE_FIND` | Ctrl+F: show a find dialog, then call `ui_code_find` (NULL) |
 | `UI_CODE_REPLACE` | Ctrl+H: show a replace dialog, then call `ui_code_replace`... (NULL) |
+| `UI_CODE_CTRL_CLICK` | Ctrl+click in the text (not the gutter, no Shift, not a double-click): the cursor has moved there, nothing is selected, and a drag does not follow (`const ui_code_pos *`, the position; valid during the call). Without a callback it is a plain click. Also in vi mode |
 | `UI_ACTIVATE` | Ctrl+Enter (NULL) |
 | `UI_CODE_VI_STATUS` | vi mode: the mode, command line or message changed, also by `ui_code_set_vi` (`const ui_code_vi_info *`) |
 | `UI_CODE_COMMAND` | vi mode: a `:` command for the program (`const char *`, without the colon) |

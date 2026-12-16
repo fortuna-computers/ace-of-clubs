@@ -1,5 +1,5 @@
-// ide_seq.h -- a run's commands (task 14.24e): Play, Check and Build to Lua are one command,
-// a Git item up to three (add, commit, push). The next one starts only when the one before exited 0; the result
+// ide_seq.h -- a run's commands (task 14.24e): Play of Lua, Check and Build to Lua are one command,
+// Play of Teal two (build, play), a Git item up to three (add, commit, push). The next one starts only when the one before exited 0; the result
 // line says how the run ended. Pure: no spawning here (ide_run.c does that).
 #ifndef IDE_SEQ_H
 #define IDE_SEQ_H
@@ -11,14 +11,15 @@
 #define IDE_SEQ_STEP 16      // a step's name ("commit"), with its NUL
 
 typedef enum {
-    IDE_SEQ_PLAY,            // the result line is "[exited N]"
+    IDE_SEQ_PLAY,            // "[exited N]"; "[build failed]" when the step named "build" fails (5.4k)
     IDE_SEQ_GIT,             // "[git failed: STEP, exit N]" at the first failure, else "[exited 0]"
     IDE_SEQ_CHECK,           // tl check: "[check passed]" on 0, else "[check failed]"
-    IDE_SEQ_BUILD,           // tl gen FILE...: "[built N files]" (N: the files) on 0, else "[build failed]"
+    IDE_SEQ_BUILD,           // tl_build.lua --all: "[build done]" on 0, else "[build failed]"
 } ide_seq_kind;
 
 typedef struct {
     ide_seq_kind kind;
+    bool teal;               // Play of a Teal project: its commands run with LUA_PATH on .compiled/
     int n, cur;              // commands queued; the one running (or next to run)
     char step[IDE_SEQ_MAX][IDE_SEQ_STEP];
     char *argv[IDE_SEQ_MAX][IDE_SEQ_ARGS + 1];   // each NULL-ended, the strings owned

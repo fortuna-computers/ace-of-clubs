@@ -234,3 +234,26 @@ void ide_tl_files_free(char **v, int n)
         free(v[i]);
     free(v);
 }
+
+const char *ide_main_pick(bool has_tl, bool has_lua)
+{
+    return has_tl ? IDE_MAIN_TL : has_lua ? IDE_MAIN : NULL;
+}
+
+int ide_compiled_source(const char *path, char *out, size_t size)
+{
+    while (path[0] == '.' && path[1] == '/')
+        path += 2;
+    size_t dir = strlen(IDE_COMPILED);
+    size_t len = strlen(path);
+    if (strncmp(path, IDE_COMPILED "/", dir + 1) != 0 || len <= dir + 1 + 4
+        || strcmp(path + len - 4, ".lua") != 0)
+        return 0;
+    const char *rel = path + dir + 1;
+    size_t n = len - (dir + 1) - 4;           // without ".lua"
+    if (n + 3 >= size)
+        return 0;
+    memcpy(out, rel, n);
+    strcpy(out + n, ".tl");
+    return 1;
+}

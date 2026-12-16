@@ -90,3 +90,26 @@ $ lua /sys/lualib/tl_refs.lua rmain.tl > refs.out; echo $?; grep '^3:9:3 ' refs.
 $ lua /sys/lualib/tl_refs.lua nosuch.tl > /dev/null; echo $?
 ...
 1
+
+# --- the IDE's Play build (5.4k): changed .tl files to .compiled/, nothing when unchanged
+$ mkdir bproj; cd bproj; mkdir lib
+$ printf 'local u = require("lib.util")\nprint("twice", u.twice(21))\n' > main.tl
+$ printf 'return { twice = function(n: integer): integer return n * 2 end }\n' > lib/util.tl
+$ lua /sys/lualib/tl_build.lua > b1.out; echo $?; sort b1.out
+0
+Wrote: .compiled/lib/util.lua
+Wrote: .compiled/main.lua
+$ cat .compiled/.gitignore
+*
+$ lua /sys/lualib/tl_build.lua; echo $?
+0
+$ lua -e "package.path = './.compiled/?.lua;' .. package.path" .compiled/main.lua
+twice	42
+$ printf 'local n: integer = "x"\n' > lib/bad.tl; lua /sys/lualib/tl_build.lua > /dev/null; echo $?
+...
+~ lib/bad\.tl:1:.*
+...
+1
+$ ls .compiled/lib
+util.lua
+$ cd ..

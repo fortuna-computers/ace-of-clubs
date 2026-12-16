@@ -451,6 +451,8 @@ rom_add("sh/tl" "${teal_cli}")
 rom_add("lualib/tl_refs.lua" "${teal_port_dir}/tl_refs.lua")
 # tl_run.lua: the `game` runner's type-check-and-run of a .tl script (5.4j).
 rom_add("lualib/tl_run.lua" "${teal_port_dir}/tl_run.lua")
+# tl_build.lua: the IDE's Play and Build to Lua of a Teal project: changed .tl files to .compiled/ (5.4k).
+rom_add("lualib/tl_build.lua" "${teal_port_dir}/tl_build.lua")
 # /sys/sh/sh/[ is test under its other name, sharing its bytes (test.c checks
 # argv[0] for "[" and then wants a closing "]").
 if(DEFINED sbase_test_path)

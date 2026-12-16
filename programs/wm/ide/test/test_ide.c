@@ -411,19 +411,27 @@ static void test_seq(void)
     ide_seq_push(&s, "check", check);
     CHECK(!ide_seq_exited(&s, 1, line, sizeof line)); STREQ(line, "[check failed]");
     ide_seq_free(&s);
-    char *gen[] = { "/sys/sh/tl", "gen", "a.tl", "b.tl", "c/d.tl", NULL };
+    char *bld[] = { "/sys/sh/lua", "/sys/lualib/tl_build.lua", "--all", NULL };
     ide_seq_init(&s, IDE_SEQ_BUILD);
-    ide_seq_push(&s, "gen", gen);
-    CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[built 3 files]");
-    ide_seq_free(&s);
-    char *gen1[] = { "/sys/sh/tl", "gen", "a.tl", NULL };
-    ide_seq_init(&s, IDE_SEQ_BUILD);
-    ide_seq_push(&s, "gen", gen1);
-    CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[built 1 file]");
+    ide_seq_push(&s, "build", bld);
+    CHECK(!ide_seq_exited(&s, 0, line, sizeof line)); STREQ(line, "[build done]");
     ide_seq_free(&s);
     ide_seq_init(&s, IDE_SEQ_BUILD);
-    ide_seq_push(&s, "gen", gen);
+    ide_seq_push(&s, "build", bld);
     CHECK(!ide_seq_exited(&s, 1, line, sizeof line)); STREQ(line, "[build failed]");
+    ide_seq_free(&s);
+
+    // Play of Teal: build, then play; a failing build step reads "[build failed]"
+    char *run[] = { "/sys/sh/lua", ".compiled/main.lua", NULL };
+    ide_seq_init(&s, IDE_SEQ_PLAY);
+    ide_seq_push(&s, "build", bld); ide_seq_push(&s, "play", run);
+    CHECK(ide_seq_exited(&s, 0, line, sizeof line) && line[0] == '\0');
+    CHECK(!ide_seq_exited(&s, 3, line, sizeof line)); STREQ(line, "[exited 3]");
+    ide_seq_free(&s);
+    ide_seq_init(&s, IDE_SEQ_PLAY);
+    ide_seq_push(&s, "build", bld); ide_seq_push(&s, "play", run);
+    CHECK(!ide_seq_exited(&s, 1, line, sizeof line)); STREQ(line, "[build failed]");
+    CHECK(ide_seq_current(&s, NULL) == NULL);
     ide_seq_free(&s);
 
     // bad input
@@ -496,6 +504,28 @@ static void test_tl_files(void)
     fake_fails = 0;
     // the limit: tl and the verb leave 38 files for one command
     CHECK(IDE_SEQ_ARGS - 2 == 38);
+}
+
+static void test_main_and_compiled(void)
+{
+    STREQ(ide_main_pick(true, true), "main.tl");
+    STREQ(ide_main_pick(false, true), "main.lua");
+    STREQ(ide_main_pick(true, false), "main.tl");
+    CHECK(ide_main_pick(false, false) == NULL);
+    char out[32];
+    CHECK(ide_compiled_source(".compiled/main.lua", out, sizeof out)); STREQ(out, "main.tl");
+    CHECK(ide_compiled_source("./.compiled/lib/x.lua", out, sizeof out)); STREQ(out, "lib/x.tl");
+    CHECK(!ide_compiled_source("main.lua", out, sizeof out));
+    CHECK(!ide_compiled_source("/abs/.compiled/x.lua", out, sizeof out));
+    CHECK(!ide_compiled_source(".compiled/x.txt", out, sizeof out));
+    CHECK(!ide_compiled_source(".compiled/.lua", out, sizeof out));
+    CHECK(!ide_compiled_source(".compiled/abcdefghijklmnop/qrstuvwxyz.lua", out, 20));   // too small
+    CHECK(ide_compiled_source(".compiled/abcdefghijklm.lua", out, 17));   // exactly fits
+    CHECK(!ide_compiled_source(".compiled/abcdefghijklm.lua", out, 16));
+    // The scanner finds the .compiled location of a runtime error
+    char path[64]; int line, col;
+    CHECK(scan_col("lua: ./.compiled/lib/x.lua:7: boom\n", path, &line, &col));
+    STREQ(path, "./.compiled/lib/x.lua"); CHECK(line == 7);
 }
 
 static void test_porcelain(void)
@@ -607,7 +637,7 @@ int main(void)
 {
     test_recent(); test_conf(); test_kind(); test_errscan(); test_errscan_line(); test_tl_files();
     test_tree_sort(); test_tab_name(); test_text_fix();
-    test_proj_helpers(); test_seq(); test_porcelain();
+    test_proj_helpers(); test_seq(); test_main_and_compiled(); test_porcelain();
     test_defs(); test_defscan();
     printf("test_ide: %d checks, %d failed\n", checks, fails);
     return fails != 0;

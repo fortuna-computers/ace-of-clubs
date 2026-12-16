@@ -7,7 +7,9 @@
 
 #define IDE_PATH_MAX 256          // bytes, NUL included, as the file dialog
 #define IDE_MAIN "main.lua"       // what Run runs: the project folder's file of this name,
-#define IDE_MAIN_TL "main.tl"     // else this one (with tl run)
+#define IDE_MAIN_TL "main.tl"     // tried first: Play builds the project's .tl files and runs the Lua
+#define IDE_TL_BUILD "/sys/lualib/tl_build.lua"   // run by lua with the project as current folder (5.4k)
+#define IDE_COMPILED ".compiled"  // where it writes X.lua for X.tl
 
 // One folder entry as the tree shows it.
 typedef struct {
@@ -28,6 +30,14 @@ void ide_tab_name(const char *const *paths, int n, int i, char *out, size_t size
 // A copy of len bytes as valid UTF-8, NUL-ended: each NUL or byte that doesn't start a
 // valid sequence becomes U+FFFD, counted in *bad. NULL when out of memory.
 char *ide_text_fix(const char *s, size_t len, size_t *bad);
+
+// The file Play runs: main.tl when the project has it, else main.lua, else NULL.
+const char *ide_main_pick(bool has_tl, bool has_lua);
+
+// path, as an error message names it, when it is a .lua under IDE_COMPILED (relative to the
+// project, "./" allowed): its Teal source in out ("lib/x.tl" for ".compiled/lib/x.lua"), 1.
+// 0 when it is not (absolute, elsewhere, not .lua) or out is too small.
+int ide_compiled_source(const char *path, char *out, size_t size);
 
 // A new project's name: 1-63 bytes, not "." or "..", no '/' or control character.
 bool ide_name_ok(const char *name);

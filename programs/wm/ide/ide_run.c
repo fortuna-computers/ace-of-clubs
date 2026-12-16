@@ -1,8 +1,9 @@
 // ide_run.c -- Run > Play, Check, Build to Lua, Stop and the output pane (task 9.5e4, 5.4e).
-// Play runs the project's main.lua with Lua, or its main.tl with `tl run`, on a pty; the output
+// Play runs the project's main.lua with Lua; for main.tl it first builds the changed .tl files
+// to .compiled/ (tl_build.lua, 5.4k) and runs .compiled/main.lua, on a pty; the output
 // goes to a terminal widget under the tabs and through the error scanner, so F4 can open the
-// file and line of a Lua or Teal error. Check and Build run `tl check` / `tl gen` on the
-// project's .tl files the same way. One run at a time. A run is an ide_seq: Play, Check and
+// file and line of a Lua or Teal error (a .compiled/X.lua location opens X.tl). Check runs
+// `tl check` on the project's .tl files, Build to Lua tl_build.lua --all, the same way. One run at a time. A run is an ide_seq: Play, Check and
 // Build are one command, a Git item (ide_git.c, 14.24e) up to three, each on a pty of its
 // own, the next started when the one before exited 0.
 #include <errno.h>
@@ -316,25 +317,54 @@ static void on_input(ui_widget *w, int event, void *arg, void *user)
 
 // ---- Play ----------------------------------------------------------------------------------
 
-// The project's main file: main.lua, else main.tl. NULL: neither is there (a box says so;
+// The project's main file: main.tl, else main.lua. NULL: neither is there (a box says so;
 // nothing else is guessed).
+static bool has_file(const char *name)
+{
+    char full[IDE_PATH_MAX * 2];
+    struct stat st;
+    snprintf(full, sizeof full, "%s/%s", app.root, name);
+    return stat(full, &st) == 0 && S_ISREG(st.st_mode);
+}
+
 static const char *find_main(void)
 {
-    static const char *const names[] = { IDE_MAIN, IDE_MAIN_TL };
-    for (int i = 0; i < 2; i++) {
-        char full[IDE_PATH_MAX * 2];
-        struct stat st;
-        snprintf(full, sizeof full, "%s/%s", app.root, names[i]);
-        if (stat(full, &st) == 0 && S_ISREG(st.st_mode))
-            return names[i];
-    }
+    const char *name = ide_main_pick(has_file(IDE_MAIN_TL), has_file(IDE_MAIN));
+    if (name != NULL)
+        return name;
     char t[IDE_PATH_MAX + 80];
     snprintf(t, sizeof t, "Can't run: %s has no %s or %s", app.name, IDE_MAIN, IDE_MAIN_TL);
     ui_message_box_run(app.win, "IDE", t, UI_MB_OK | UI_MB_ERROR);
     return NULL;
 }
 
+// environ with LUA_PATH set to the project's .compiled/ first (and the default path after, ";;"),
+// as a malloc'd array of the old strings and the new one; NULL when out of memory.
+static char **teal_env(void)
+{
+    static char lua_path[] = "LUA_PATH=./" IDE_COMPILED "/?.lua;./" IDE_COMPILED "/?/init.lua;;";
+    size_t n = 0;
+    while (environ[n] != NULL)
+        n++;
+    char **env = malloc((n + 2) * sizeof *env);
+    if (env == NULL)
+        return NULL;
+    size_t k = 0;
+    for (size_t i = 0; i < n; i++)
+        if (strncmp(environ[i], "LUA_PATH=", 9) != 0)
+            env[k++] = environ[i];
+    env[k++] = lua_path;
+    env[k] = NULL;
+    return env;
+}
+
 pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group)
+{
+    return ide_spawn_env(argv, fa, own_group, environ);
+}
+
+pid_t ide_spawn_env(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group,
+                    char *const envp[])
 {
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
@@ -349,7 +379,7 @@ pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool o
         fprintf(stderr, "ide: can't change to %s: %s (running from the current folder)\n",
                 app.root, strerror(errno));
     pid_t pid;
-    int err = posix_spawn(&pid, argv[0], fa, &at, argv, environ);
+    int err = posix_spawn(&pid, argv[0], fa, &at, argv, envp);
     if (moved && chdir(old) != 0)
         fprintf(stderr, "ide: can't change back to %s: %s\n", old, strerror(errno));
     posix_spawnattr_destroy(&at);
@@ -360,14 +390,18 @@ pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool o
     return pid;
 }
 
-static pid_t spawn_on_pty(int slave, char *const argv[])
+static pid_t spawn_on_pty(int slave, char *const argv[], bool teal)
 {
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
     for (int fd = 0; fd < 3; fd++)
         posix_spawn_file_actions_adddup2(&fa, slave, fd);
-    pid_t pid = ide_spawn(argv, &fa, true);
+    char **env = teal ? teal_env() : NULL;
+    pid_t pid = teal && env == NULL ? -1 : ide_spawn_env(argv, &fa, true, teal ? env : environ);
+    if (teal && env == NULL)
+        errno = ENOMEM;
     int err = errno;
+    free(env);
     posix_spawn_file_actions_destroy(&fa);
     errno = err;
     return pid;
@@ -378,7 +412,13 @@ static pid_t spawn_on_pty(int slave, char *const argv[])
 static void out_header(char *const *argv)
 {
     char head[IDE_PATH_MAX + 24] = "";
-    if (run.seq.kind == IDE_SEQ_PLAY) {
+    const char *step = "";
+    ide_seq_current(&run.seq, &step);
+    if (run.seq.teal && strcmp(step, "play") == 0)
+        return;   // the build step's header (main.tl) already says what runs
+    if (run.seq.teal) {
+        snprintf(head, sizeof head, "%s", IDE_MAIN_TL);
+    } else if (run.seq.kind == IDE_SEQ_PLAY) {
         int last = 1;
         while (argv[last + 1] != NULL)
             last++;
@@ -411,7 +451,7 @@ static bool start_current(void)
         return false;
     }
     setenv("TERM", "xterm-16color", 1);
-    pid_t pid = spawn_on_pty(slave, argv);
+    pid_t pid = spawn_on_pty(slave, argv, run.seq.teal);
     int err = errno;
     if (pid > 0 && tcsetpgrp(slave, pid) < 0)
         fprintf(stderr, "ide: tcsetpgrp %d: %s\n", (int)pid, strerror(errno));
@@ -475,6 +515,8 @@ bool ide_run_start(ide_seq *seq, void (*on_end)(int code))
     return true;
 }
 
+static void on_build_end(int code);
+
 void ide_run_play(void)
 {
     if (!app.open || app.out == NULL)
@@ -487,20 +529,25 @@ void ide_run_play(void)
     if (app.conf.save_before_run && !ide_tab_save_all())
         return;
 
-    char lua[ACE_CONFIG_VALUE_MAX + 1], tl[] = IDE_TL, verb[] = "run", main_file[IDE_PATH_MAX];
+    char lua[ACE_CONFIG_VALUE_MAX + 1], main_file[IDE_PATH_MAX], build[] = IDE_TL_BUILD;
+    char compiled[] = IDE_COMPILED "/main.lua";
     snprintf(lua, sizeof lua, "%s", app.conf.lua);
     snprintf(main_file, sizeof main_file, "%s", main_name);
     bool teal = strcmp(main_name, IDE_MAIN_TL) == 0;
     char *lua_argv[] = { lua, main_file, NULL };
-    char *tl_argv[] = { tl, verb, main_file, NULL };
+    char *build_argv[] = { lua, build, NULL };
+    char *teal_argv[] = { lua, compiled, NULL };
 
     ide_seq seq;
     ide_seq_init(&seq, IDE_SEQ_PLAY);
-    if (ide_seq_push(&seq, "play", teal ? tl_argv : lua_argv) != 0) {
-        ide_error("run", teal ? tl : lua, errno);
+    seq.teal = teal;
+    if ((teal && ide_seq_push(&seq, "build", build_argv) != 0)
+        || ide_seq_push(&seq, "play", teal ? teal_argv : lua_argv) != 0) {
+        ide_error("run", lua, errno);
+        ide_seq_free(&seq);
         return;
     }
-    ide_run_start(&seq, NULL);
+    ide_run_start(&seq, teal ? on_build_end : NULL);
 }
 
 // ---- Check and Build to Lua ----------------------------------------------------------------
@@ -563,7 +610,7 @@ static void on_build_end(int code)
     ide_tree_refresh();
 }
 
-// Check or Build: tl VERB on the project's .tl files (.d.tl too when decls), in the output pane.
+// Check: tl check on the project's .tl files (.d.tl too), in the output pane.
 static void run_tl(ide_seq_kind kind, const char *verb, bool decls, void (*again)(void))
 {
     if (!app.open || app.out == NULL || !ide_run_free("Stop the program?", again))
@@ -603,7 +650,7 @@ static void run_tl(ide_seq_kind kind, const char *verb, bool decls, void (*again
         ide_error("run", IDE_TL, err);
         return;
     }
-    ide_run_start(&seq, kind == IDE_SEQ_BUILD ? on_build_end : NULL);
+    ide_run_start(&seq, NULL);
 }
 
 void ide_run_check(void)
@@ -611,9 +658,23 @@ void ide_run_check(void)
     run_tl(IDE_SEQ_CHECK, "check", true, ide_run_check);
 }
 
+// Build to Lua: tl_build.lua --all, every .tl file to .compiled/.
 void ide_run_build(void)
 {
-    run_tl(IDE_SEQ_BUILD, "gen", false, ide_run_build);
+    if (!app.open || app.out == NULL || !ide_run_free("Stop the program?", ide_run_build))
+        return;
+    if (app.conf.save_before_run && !ide_tab_save_all())
+        return;
+    char lua[ACE_CONFIG_VALUE_MAX + 1], build[] = IDE_TL_BUILD, all[] = "--all";
+    snprintf(lua, sizeof lua, "%s", app.conf.lua);
+    char *argv[] = { lua, build, all, NULL };
+    ide_seq seq;
+    ide_seq_init(&seq, IDE_SEQ_BUILD);
+    if (ide_seq_push(&seq, "build", argv) != 0) {
+        ide_error("run", lua, errno);
+        return;
+    }
+    ide_run_start(&seq, on_build_end);
 }
 
 // ---- Go to Error ---------------------------------------------------------------------------
@@ -630,6 +691,15 @@ static void open_location(const char *loc, int line, int col)
         snprintf(path, sizeof path, "%s", p);
     else
         snprintf(path, sizeof path, "%s/%s", app.root, p);
+    char src[IDE_PATH_MAX * 2];
+    if (p[0] != '/' && ide_compiled_source(p, src, sizeof src)) {
+        char tl_path[IDE_PATH_MAX * 2];
+        snprintf(tl_path, sizeof tl_path, "%s/%s", app.root, src);
+        if (access(tl_path, F_OK) == 0) {   // the Teal source of a built file, same line
+            snprintf(path, sizeof path, "%s", tl_path);
+            col = -1;
+        }
+    }
     ide_tab_open_quiet(path);
     ide_file *f = ide_tab_editor();
     if (f == NULL || strcmp(f->path, path) != 0)

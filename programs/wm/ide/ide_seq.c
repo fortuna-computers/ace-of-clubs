@@ -73,17 +73,13 @@ bool ide_seq_exited(ide_seq *s, int code, char *line, size_t size)
     int done = s->cur++;
     if (code == 0 && s->cur < s->n)
         return true;
-    int files = 0;   // Build: the arguments after "tl gen"
-    while (s->argv[done][files] != NULL)
-        files++;
-    files = files > 2 ? files - 2 : 0;
     if (s->kind == IDE_SEQ_GIT && code != 0)
         snprintf(line, size, "[git failed: %s, exit %d]", s->step[done], code);
     else if (s->kind == IDE_SEQ_CHECK)
         snprintf(line, size, code == 0 ? "[check passed]" : "[check failed]");
-    else if (s->kind == IDE_SEQ_BUILD && code == 0)
-        snprintf(line, size, "[built %d file%s]", files, files == 1 ? "" : "s");
     else if (s->kind == IDE_SEQ_BUILD)
+        snprintf(line, size, code == 0 ? "[build done]" : "[build failed]");
+    else if (s->kind == IDE_SEQ_PLAY && code != 0 && strcmp(s->step[done], "build") == 0)
         snprintf(line, size, "[build failed]");
     else
         snprintf(line, size, "[exited %d]", code);

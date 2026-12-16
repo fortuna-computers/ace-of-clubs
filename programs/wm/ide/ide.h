@@ -16,8 +16,8 @@
 #include "ide_recent.h"
 #include "ide_seq.h"
 
-#define IDE_TL "/sys/sh/tl"                     // the Teal compiler (Play of main.tl, Check, Build)
-#define IDE_TL_FILES_MAX (IDE_SEQ_ARGS - 2)     // .tl files in one Check or Build: argv has tl and the verb
+#define IDE_TL "/sys/sh/tl"                     // the Teal compiler (Check)
+#define IDE_TL_FILES_MAX (IDE_SEQ_ARGS - 2)     // .tl files in one Check: argv has tl and the verb
 
 // What a tab shows: the page widget's type. A path may have two tabs, an editor and a viewer.
 typedef enum { IDE_VIEW_EDITOR, IDE_VIEW_MD, IDE_VIEW_HEX } ide_view;
@@ -86,6 +86,9 @@ bool ide_run_start(ide_seq *seq, void (*on_end)(int code));
 // posix_spawn of argv[0] in the project folder, with fa; own_group: in a new process group.
 // The pid, or -1 and errno.
 pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group);
+// As ide_spawn, with the child's environment envp.
+pid_t ide_spawn_env(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group,
+                    char *const envp[]);
 
 // ide_git.c (Git menu, 14.24e)
 void ide_git_check(void);               // app.git from the folder; the Git buttons shown or hidden

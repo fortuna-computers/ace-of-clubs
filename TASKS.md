@@ -27,7 +27,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
 | 5.4 Teal support (a typed Lua dialect; the compiler `tl`, on the Ace and the PC). Subtasks in this order: a1, a2, b1, b2, d, c, f, e, i, g1-g3, j, k, l1, l2 (5.4h dropped). Decisions: interpreter.md "Teal (5.4)", ide.md "IDE: Teal (5.4e-i)". | ✅ | — | — |
-| &nbsp;&nbsp;&nbsp;5.4k IDE: Play compiles only the changed `.tl` files to `.compiled/` (helper `tl_build.lua`) and runs the Lua; Build to Lua uses it too. Plan `teal-play-build.md`; ide.md "IDE: Play builds Teal (5.4k)". | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;5.4l Teal stdlib snapshot: the prelude+stdlib check built once on the PC into `/sys/lualib/tl_stdlib.luac` (about −3 s per `tl` run). l1 spike (reports to Andre), l2 build+patch+tests. Plan `teal-stdlib-snapshot.md`; interpreter.md "Teal stdlib snapshot (5.4l)". | ✅ | l1: S, l2: M | Opus |
 
 ### 9. GUI → needs 9.0
@@ -190,6 +189,7 @@ What the shell (3) needs from the kernel.
 - [x] 5.4g2 Go to definition: `UI_CODE_CTRL_CLICK` in the code editor (`sdk/ui/code/code_view.c`, test in `test_ui_code.c`, `doc/developer/gui/ui-code.md`; done 2026-12-16).
 - [x] 5.4g3 Go to definition in the IDE: `ide_def.c` (helper on a watched pipe, per-file cache), `ide_defs.[ch]`, `ide_defscan.[ch]` (text-scan fallback), Ctrl+click, F12, Edit menu item (`doc/user/apps/gui/ide.md`; done 2026-12-16).
 - [x] 5.4j `game` runs Teal games: `main.tl` (after `main.lua`) or a `.tl` script, type-checked first by `tl_run.lua` (`programs/teal-port/`, `/sys/lualib/tl_run.lua`); samples `catchtl`, `gamequittl`, `gameerrtl` (`doc/game/lua.md`, `doc/user/apps/gui/game.md`; done 2026-12-16).
+- [x] 5.4k IDE: Play of a Teal project builds only the changed `.tl` files to `.compiled/` (`tl_build.lua`, `programs/teal-port/`, `/sys/lualib/tl_build.lua`) and runs the Lua; Build to Lua uses it too; `.compiled/X.lua` error locations open `X.tl` (`doc/user/apps/gui/ide.md`; done 2026-12-16).
 ### 6. Processes, part 2 → needs 2
 - [x] 6.1 Crash isolation: a program that faults (bad pointer, illegal instruction) is killed, not the whole chip.
 - [x] 6.3 IPC: POSIX message queues as fds, named in `/mq`, the `mq` command and Lua `posix.mq_*` (DECISIONS 2026-12-06 "IPC message queues"; `ipc.md`; `test/board/ipc.t`).

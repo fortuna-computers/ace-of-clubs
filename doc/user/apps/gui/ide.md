@@ -114,10 +114,17 @@ says "No definition found for f".
 ## Running
 
 **Run** (F5, or the toolbar button) runs the project in the project folder, with
-no arguments: its `main.lua` with Lua (`/sys/sh/lua`, or the program named by
-`[ide] lua`), else its `main.tl` with `tl run main.tl` ([tl](../posix/tl.md):
-type-checked first; type errors stop the run, and nothing is written to the
-project). When the folder has neither, nothing runs and a box says "Can't run:
+no arguments. A folder with a `main.tl` is a Teal project: Run first builds the `.tl`
+files that changed since the last build to `.compiled/` (a `.lua` per `.tl`, in the
+same sub-folders, and a `.compiled/.gitignore`), type-checking them as
+[tl](../posix/tl.md) does, then runs `.compiled/main.lua`; `require` finds the other
+built files there, and plain `.lua` files of the project still load. A file is rebuilt when
+its `.lua` is missing or older. When nothing changed the compiler is not loaded, so
+the second Run starts at once. A type or syntax error stops the run
+with `[build failed]` (the files that are fine are still built). Editing a file does not
+re-check a `main.tl` that requires it: use Check. Otherwise
+the folder's `main.lua` runs with Lua (`/sys/sh/lua`, or the program named by
+`[ide] lua`); `main.tl` wins when both exist. When the folder has neither, nothing runs and a box says "Can't run:
 <name> has no main.lua or main.tl"; the current tab's file is not run instead.
 
 The program's output appears in the **output pane** under the tabs, which
@@ -130,7 +137,7 @@ keeps it.
 Before each run, Run saves every modified tab (`[ide] save_before_run`,
 default 1) and clears the pane (`[ide] clear_output`, default 1; else a blank
 line is left). The pane starts with `▶ main.lua` (or `▶ main.tl`) and ends with `[exited N]` (N
-is the exit status), or `[stopped]` after Stop.
+is the exit status), `[build failed]` (Teal) or `[stopped]` after Stop.
 
 **Stop** (Shift+F5) hangs the terminal up; a program still alive 2 seconds
 later gets SIGHUP, and 2 seconds after that SIGKILL. Run while a program runs asks "Restart it?". Closing the
@@ -139,7 +146,9 @@ project or the IDE stops the program without asking.
 When a Run, Check or Build ends with a nonzero status and its output holds an
 error location (`main.lua:3:`, or Teal's `main.tl:3:5:`), the status bar adds
 `Error: main.lua:3` and **Go to Error** (F4) opens that file at that line, and
-at the column when there is one (a path outside the project opens too). The
+at the column when there is one (a path outside the project opens too). A
+location in `.compiled/x.lua` (a runtime error of a Teal project) opens `x.tl`
+at the same line. The
 first location in the output is the one kept, except that a line starting with
 `lua: ` (the error that stopped the program) wins over the lines before it.
 
@@ -154,14 +163,14 @@ nothing.
 **Check** (Ctrl+F7) runs `tl check` on every `.tl` file of the project, `.d.tl`
 included (all folders, except the ones whose name starts with `.`), sorted by
 path, in the output pane. It ends with `[check passed]` or `[check failed]`.
-**Build to Lua** runs `tl gen` on the same files without the `.d.tl` ones: each
-`x.tl` gets its `x.lua` beside it. It ends with `[built N files]` or `[build
-failed]`, and the tree is refreshed. `tl gen` stops on syntax errors only, so
-Check first.
+**Build to Lua** builds every `.tl` file (not the `.d.tl` ones) to `.compiled/`, as Run
+does but without looking at times, and ends with `[build done]` or `[build failed]`;
+the tree is refreshed. Errors are reported for each file and the others are still
+built. A project with no `.tl` file gets "No Teal files." in the pane.
 
 Both save the modified tabs first (as Run, by `[ide] save_before_run`), and
-both are greyed while a program runs. A project with no `.tl` file gets "No
-Teal files in this project."; one command takes at most 38 files, so a bigger
+both are greyed while a program runs. Check on a project with no `.tl` file gets "No
+Teal files in this project."; one `tl check` takes at most 38 files, so a bigger
 project gets "Too many .tl files (N, at most 38)." and nothing runs.
 
 ## Git

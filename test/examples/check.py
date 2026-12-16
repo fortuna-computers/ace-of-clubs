@@ -3,10 +3,13 @@
 
 Under a heading called "Example" or "Examples" (any level, until the next
 heading of the same or a higher level), every fenced block whose info string
-is exactly `c` or `lua` must be a complete program: C blocks are built with
-the SDK's make recipe (sdk/ace.mk), Lua blocks are parsed (not run) with a
-host build of our Lua. Blocks marked `c fragment` / `lua fragment`, `sh` and
-the like are skipped.
+is exactly `c`, `lua` or `teal` must be a complete program: C blocks are built
+with the SDK's make recipe (sdk/ace.mk), Lua blocks are parsed (not run) with a
+host build of our Lua, Teal blocks are type-checked (not run) with the vendored
+`tl` on the PC's Lua 5.5, with the Ace's `.d.tl` files on its path (as `make
+teal-check` does; skipped when the PC has no Lua 5.5). Blocks marked
+`c fragment` / `lua fragment` / `teal fragment`, `sh` and the like are skipped.
+doc/developer/lua/teal/ (upstream's tutorial) is not scanned.
 
     check.py [--build DIR] [--doc DIR] [--self-test]
 """
@@ -31,7 +34,7 @@ def extract(path):
             while i < len(lines) and not lines[i].startswith("```"):
                 body.append(lines[i])
                 i += 1
-            if level is not None and info in ("c", "lua"):
+            if level is not None and info in ("c", "lua", "teal"):
                 yield start + 1, info, "\n".join(body) + "\n"
         else:
             h = HEAD.match(lines[i])
@@ -46,6 +49,8 @@ def extract(path):
 
 def pages(doc):
     for d, _, files in sorted(os.walk(doc)):
+        if os.path.join("developer", "lua", "teal") in d:   # upstream's tutorial
+            continue
         for f in sorted(files):
             if f.endswith(".md"):
                 yield os.path.join(d, f)
@@ -127,16 +132,57 @@ def check_lua(code, build, n, luacheck):
     return None if r.returncode == 0 else r.stderr.strip().splitlines()[0]
 
 
+def find_lua55():
+    """The PC's Lua 5.5 (as test/teal/check.sh finds it), or None."""
+    for c in (os.environ.get("LUA55"), os.path.expanduser("~/.local/lua55/bin/lua"),
+              "lua5.5", "lua"):
+        exe = c and shutil.which(c)
+        if exe:
+            out = subprocess.run([exe, "-v"], capture_output=True, text=True)
+            if (out.stdout + out.stderr).startswith("Lua 5.5"):
+                return exe
+    return None
+
+
+def check_teal(code, build, n, lua55):
+    """Type-checks one Teal block with tl; returns None or an error text."""
+    tl = os.path.join(build, "tl")
+    if not os.path.exists(tl):      # the CLI as installed on the board
+        sed = subprocess.run(["sed", "-f", os.path.join(ROOT, "programs", "teal-port", "tl.sed"),
+                              os.path.join(ROOT, "programs", "teal", "tl")],
+                             capture_output=True, text=True)
+        open(tl, "w").write(sed.stdout)
+    f = os.path.join(build, "t%d.tl" % n)
+    open(f, "w").write(code)
+    env = dict(os.environ, LUA_PATH="%s/programs/teal/?.lua;%s/programs/lualib-decl/?.lua;;"
+               % (ROOT, ROOT))
+    r = subprocess.run([lua55, tl, "check", "--global-env-def", "lua55", f],
+                       capture_output=True, text=True, env=env)
+    if r.returncode == 0:
+        return None
+    for l in (r.stdout + r.stderr).splitlines():     # the first error line
+        m = re.match(r"^\S*/t\d+\.tl:(\d+:\d+: .*)$", l)
+        if m and "warning" not in l and not re.search(r": (unused|variable .* never)", l):
+            return m.group(1)
+    return first_error(r.stdout + r.stderr)
+
+
 def run(doc, build, have_c, quiet=False):
     luacheck = build_lua_checker(build)
-    nc = nl = 0
+    lua55 = find_lua55()
+    nc = nl = nt = 0
     fails = []
     n = 0
     for page in pages(doc):
         for line, kind, code in extract(page):
             n += 1
             rel = os.path.relpath(page, ROOT) if page.startswith(ROOT) else page
-            if kind == "c":
+            if kind == "teal":
+                if not lua55:
+                    continue
+                nt += 1
+                err = check_teal(code, build, n, lua55)
+            elif kind == "c":
                 if not have_c:
                     continue
                 nc += 1
@@ -150,8 +196,11 @@ def run(doc, build, have_c, quiet=False):
         if not quiet:
             print(f)
     if not quiet:
-        print("examples-test: %d C, %d Lua checked, %d failed" % (nc, nl, len(fails)))
-    return nc, nl, fails
+        print("examples-test: %d C, %d Lua, %d Teal checked, %d failed"
+              % (nc, nl, nt, len(fails)))
+        if not lua55:
+            print("examples-test: no Lua 5.5 on the PC: Teal blocks skipped (set LUA55)")
+    return nc, nl, nt, fails
 
 
 def main():
@@ -164,20 +213,22 @@ def main():
     if not have_c:
         print("examples-test: no ESP-IDF toolchain (source load-esp32.sh): C blocks skipped")
     if a.self_test:
-        # fixtures: 1 good C, 1 good Lua, 1 bad C, 1 bad Lua; fragments skipped
+        # fixtures: a good and a bad block each of C, Lua and Teal; fragments skipped
         fx = os.path.join(ROOT, "test", "examples", "fixtures")
         with tempfile.TemporaryDirectory() as tmp:
-            nc, nl, fails = run(fx, tmp, have_c, quiet=True)
+            nc, nl, nt, fails = run(fx, tmp, have_c, quiet=True)
+        have_t = find_lua55() is not None
         want_c = 2 if have_c else 0
-        want_fail = 2 if have_c else 1
-        ok = (nc, nl, len(fails)) == (want_c, 2, want_fail)
+        want_t = 2 if have_t else 0
+        want_fail = 1 + (1 if have_c else 0) + (1 if have_t else 0)
+        ok = (nc, nl, nt, len(fails)) == (want_c, 2, want_t, want_fail)
         if ok:
             print("examples-test self-test: ok")
             return 0
-        print("examples-test self-test: FAILED (got %d C, %d Lua, %d failed; "
-              "want %d, 2, %d)" % (nc, nl, len(fails), want_c, want_fail))
+        print("examples-test self-test: FAILED (got %d C, %d Lua, %d Teal, %d failed; "
+              "want %d, 2, %d, %d)" % (nc, nl, nt, len(fails), want_c, want_t, want_fail))
         return 1
-    _, _, fails = run(a.doc, a.build, have_c)
+    _, _, _, fails = run(a.doc, a.build, have_c)
     return 1 if fails else 0
 
 

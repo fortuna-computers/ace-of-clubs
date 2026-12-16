@@ -50,7 +50,7 @@ page:
   - [Ace of Clubs headers](developer/ace/README.md)
     - [ace.h](developer/ace/ace.md), [ace/audio.h](developer/ace/ace-audio.md), [ace/config.h](developer/ace/ace-config.md), [ace/fs.h](developer/ace/ace-fs.md), [ace/gpu.h](developer/ace/ace-gpu.md), [ace/i2c.h](developer/ace/ace-i2c.md), [ace/mem.h](developer/ace/ace-mem.md), [ace/ntp.h](developer/ace/ace-ntp.md), [ace/path.h](developer/ace/ace-path.md), [ace/proc.h](developer/ace/ace-proc.md), [ace/sd.h](developer/ace/ace-sd.md), [ace/sys.h](developer/ace/ace-sys.md), [ace/tls.h](developer/ace/ace-tls.md), [ace/tty.h](developer/ace/ace-tty.md), [ace/utf8.h](developer/ace/ace-utf8.md), [ace/wifi.h](developer/ace/ace-wifi.md)
   - [Lua modules](developer/lua/README.md)
-    - [A tour of Lua](developer/lua/tutorial.md), [`posix`](developer/lua/lua-posix.md), [`ace`](developer/lua/lua-ace.md), [`socket`](developer/lua/lua-socket.md), [`ssl`](developer/lua/lua-ssl.md), [`ui`](developer/lua/lua-ui.md)
+    - [A tour of Lua](developer/lua/tutorial.md), [`posix`](developer/lua/lua-posix.md), [`ace`](developer/lua/lua-ace.md), [`socket`](developer/lua/lua-socket.md), [`ssl`](developer/lua/lua-ssl.md), [`ui`](developer/lua/lua-ui.md), [Teal cheatsheet](developer/lua/teal.md)
   - [GUI development](developer/gui/README.md)
     - [Overview](developer/gui/gui-overview.md), [wm_client.h](developer/gui/wm-client.md), [ui.h](developer/gui/ui.md), [Widgets](developer/gui/widgets.md), [Widget reference](developer/gui/ui-widgets.md), [ui_term.h](developer/gui/ui-term.md), [ui_md.h](developer/gui/ui-md.md), [ui_code.h](developer/gui/ui-code.md)
   - [Examples](developer/examples/README.md)

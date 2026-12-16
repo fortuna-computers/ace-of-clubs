@@ -128,8 +128,10 @@ There can be many of them.
 Examples are **inline**: code blocks in the pages. Every ` ```c ` or ` ```lua ` block
 under an "Example" or "Examples" heading must be a **complete program**: `make
 examples-test` extracts those blocks, compiles the C ones with the SDK and parses the Lua
-ones, so they can't go stale. A block that is only a fragment says so in its info string
-(` ```c fragment `, ` ```lua fragment `) and is skipped. Shell blocks (` ```sh `) are not
+ones, and type-checks the Teal ones (` ```teal `, with `tl` on the PC's Lua 5.5, skipped
+when there is none), so they can't go stale. A block that is only a fragment says so in
+its info string (` ```c fragment `, ` ```lua fragment `, ` ```teal fragment `) and is
+skipped. Shell blocks (` ```sh `) are not
 checked. The example pages are in `doc/developer/examples/` (`ex-<topic>.md`).
 
 ## Topics

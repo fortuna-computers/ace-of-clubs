@@ -1,8 +1,8 @@
 # Sample page for the examples checker
 
-Not documentation: `check.py --self-test` expects two C blocks (one good, one
-broken) and two Lua blocks (one good, one broken); the fragment, the `sh` block
-and the block outside an "Example" heading are skipped.
+Not documentation: `check.py --self-test` expects two C blocks, two Lua blocks
+and two Teal blocks (each pair: one good, one broken); the fragments, the `sh`
+block and the block outside an "Example" heading are skipped.
 
 ```c
 not checked: outside an Example heading
@@ -28,6 +28,15 @@ print("hello")
 puts("a fragment is skipped");
 ```
 
+```teal
+local n: integer = 3
+print(n + 1)
+```
+
+```teal fragment
+local n: integer = "a fragment is skipped"
+```
+
 ```sh
 echo skipped
 ```
@@ -40,6 +49,11 @@ int main(void) { return no_such_function(); }
 
 ```lua
 print("unterminated
+```
+
+```teal
+local n: integer = "text"
+print(n)
 ```
 
 ## Another section

@@ -63,6 +63,15 @@ Reading the result:
 The tests work in `/sd/tmp/bt`, which is emptied at the start of each file
 and left there afterwards (for inspection).
 
+**Test mode.** The runner turns the kernel's test mode on before the run
+(kshell `testmode on`, over the debug USB port) and off at the end. While it
+is on, settings live in RAM (`init.session = sh`, no services) and the card's
+`/sd/etc/system.conf` is neither read nor written, so a run does not depend on
+the card's settings and does not change them. The board stays in test mode
+until the next reset. Still written on the card outside `/sd/tmp/bt`: the
+saved volume and speaker (`/sd/var/volume`, `speaker`, `audio.t`), service
+logs (`/sd/var/log/bt-*`, removed after), `pixed.t`'s `/sd/px.fvb`.
+
 ## How it works
 
 - **Ports.** Opening the CH340 resets the board, so that's the first boot.
@@ -142,7 +151,7 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `pty.t` | `ptytest`: `openpty`, master and slave sides, echo, Ctrl-C/Ctrl-D, window size, hang-up, flow control, limits, sh on a pty; the UART terminal afterwards |
 | `crash.t` | CPU faults end only the faulting program, with the right exit code and sh's message; what it owned is freed |
 | `threads.t` | `threadtest` (pthreads, C11 threads); a process with threads ending by exit, `thrd_exit`, a fault, a force-stop and `kill` |
-| `config.t` | settings: the `config` command, a hand-edited `/sd/etc/system.conf`, Lua `ace.config_*` |
+| `config.t` | settings: test mode's start values, the `config` command, Lua `ace.config_*` |
 | `sock.t` | `socktest`: sockets on loopback (TCP, UDP, IPv6, raw ICMP, non-blocking, poll, kills, limits, resolver), `fcntl`, `dup`, `dup2` |
 | `tls.t` | `tlstest`: `<ace/tls.h>` errno cases and failed handshakes on loopback; `fetch https://` errors, `--cacert`, usage |
 | `test_tls.py` | TLS against a Python `ssl` server on this PC over Wi-Fi (skipped without it): verified, unknown CA, `-k`, another host, expired, TLS 1.2, `fetch -v`, a 256 KB body, the 8-session limit, and the Lua `ssl` module (`luasec.lua`); test CA in `tls/` |

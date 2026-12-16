@@ -18,16 +18,11 @@ def radio_off(b):
     typed into kshell arrives garbled over the UART (2026-12-07: 30 of 30
     lines; 0 of 30 with it off): the freeze spins both cores, and the
     link's bit flips grow with Wi-Fi and CPU load (README "Typing"). `wifi
-    off` also saves the setting, so the card's settings file is put back
-    at once. Once per boot (the runner boots before each file)."""
+    off` also saves the setting (in RAM: the runner's test mode). Once per boot (the runner boots before each file)."""
     if getattr(b, "radio_off_boot", None) == b.boot_at:
         return
-    conf, saved = "/sd/etc/system.conf", "/sd/tmp/kshell.conf"   # not in WORKDIR: a test lists it
-    out, _ = b.run(f"cp {conf} {saved}; echo $?")
-    had_file = out[-1:] == ["0"]
     _, status = b.run("wifi off")
     assert status == 0, "wifi off failed"
-    b.run(f"cp {saved} {conf}" if had_file else f"rm {conf}")
     b.radio_off_boot = b.boot_at
 
 

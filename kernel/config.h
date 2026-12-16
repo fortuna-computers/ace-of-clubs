@@ -53,6 +53,15 @@ esp_err_t config_get(const char *section, const char *key, const char *dflt,
 // Writing nothing new (the same value) leaves the file untouched.
 esp_err_t config_set(const char *section, const char *key, const char *value);
 
+// Test mode (task 16.43, for the board test battery): while it is on, the SD
+// layer is a RAM text that starts as "[init]\nsession = sh\n" and config_set/
+// unset edit it, so /sd/etc/system.conf is neither read nor written and the
+// battery sees the same settings whatever the card holds. The flag is a NVS
+// key read at the first config call after boot; setting it applies from the
+// next boot. Kernel-internal (kshell's `testmode`), not in the program ABI.
+bool config_test_mode(void);
+esp_err_t config_test_mode_set(bool on);
+
 // Remove section.key from the SD layer, so the ROM default (if any) counts
 // again. ESP_OK when it wasn't there; errors as config_set.
 esp_err_t config_unset(const char *section, const char *key);

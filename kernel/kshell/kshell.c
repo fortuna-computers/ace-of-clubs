@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "clock.h"
+#include "config.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
 #include "esp_flash.h"
@@ -233,6 +234,26 @@ static void show_date(void)
     kshell_print("%s\n", text);
 }
 
+// testmode: show or set the board test battery's flag (config.h, task 16.43).
+static void cmd_testmode(int argc, char **argv)
+{
+    bool on = argc == 2 && strcmp(argv[1], "on") == 0;
+    if (argc > 2 || (argc == 2 && !on && strcmp(argv[1], "off") != 0)) {
+        kshell_print("usage: testmode [on|off]\n");
+        return;
+    }
+    if (argc == 2) {
+        esp_err_t err = config_test_mode_set(on);
+        if (err != ESP_OK) {
+            kshell_print("testmode: %s\n", esp_err_to_name(err));
+            return;
+        }
+        kshell_print("test mode will be %s after the next reset\n", on ? "on" : "off");
+        return;
+    }
+    kshell_print("test mode is %s\n", config_test_mode() ? "on" : "off");
+}
+
 // date: show the date and time; date YYYY-MM-DD HH:MM[:SS]: set them.
 static void cmd_date(int argc, char **argv)
 {
@@ -355,6 +376,9 @@ static const command_t commands[] = {
     { "date", "system", cmd_date,
       "  date               show the date and time\n"
       "  date YYYY-MM-DD HH:MM[:SS]  set them\n" },
+    { "testmode", "system", cmd_testmode,
+      "  testmode [on|off]  show or set test mode (settings in RAM, /sd/etc/system.conf\n"
+      "                     ignored) for the board tests; applies after the next reset\n" },
     { "exit", "system", cmd_exit,
       "  exit               leave kshell; the computer goes on where it stopped\n" },
     { "help", "system", cmd_help,

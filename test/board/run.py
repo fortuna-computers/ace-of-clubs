@@ -23,6 +23,7 @@ import glob
 import importlib.util
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -623,18 +624,21 @@ def find_files(names):
     return chosen
 
 
-def session_sh(board):
-    """The tests need the card in terminal mode, so init must not start the
-    window manager (system.conf [init] session defaults to wm). Set it to sh
-    on the card and reboot; returns True if it was changed (main puts it back)."""
-    out, _ = board.run("config get init.session")
-    if out == ["sh"]:
-        return False
-    out, status = board.run("config set init.session sh")
-    if status != 0:
-        raise TestFailure(f"can't set init.session to sh (is the SD card in?): {out}")
-    board.reset()
-    return True
+def set_test_mode(on):
+    """Set the kernel's test mode flag (kshell `testmode`, task 16.43) through
+    the debug USB port; it applies from the next reset. In test mode the card's
+    /sd/etc/system.conf is ignored and never written (settings live in RAM,
+    starting as session = sh, no services), so every run sees the same settings
+    and leaves the card as it was. Done with the debug port closed: run before
+    Board() and after board.close()."""
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "kernel", "tools", "kshell-drive.sh")
+    word = "on" if on else "off"
+    for _ in range(3):
+        done = subprocess.run([tool, "kshell@1", f"testmode {word}@1", "testmode@1", "exit@1"],
+                              capture_output=True, text=True, timeout=60)
+        if f"test mode will be {word} after the next reset" in done.stdout:
+            return
+    raise TestFailure(f"can't turn test mode {word} (kshell over the debug USB port): {done.stdout[-300:]}")
 
 
 def main():
@@ -648,34 +652,35 @@ def main():
     args = parser.parse_args()
 
     files = [] if args.cmd else find_files(args.files)
-    board = Board(args.uart, OUT)
+    set_test_mode(True)
+    board = Board(args.uart, OUT)   # opening the UART resets the board: it boots in test mode
+    try:
+        return run_battery(board, args, files)
+    finally:
+        board.close()
+        set_test_mode(False)
+
+
+def run_battery(board, args, files):
     # Opening the UART has just reset the board: wait for that boot.
     board.after_boot(0)
-    changed = False if args.cmd else session_sh(board)
     if args.cmd:
         out, status = board.run(args.cmd, timeout=60)
         print("\n".join(out))
         print(f"[exit {status}]")
         return 0
 
-    try:
-        results = Results(args.verbose)
-        started = time.monotonic()
-        first = True
-        for path in files:
-            if first:
-                args_no_reset, args.no_reset = args.no_reset, True   # it just booted
-                run_file(board, path, args, results)
-                args.no_reset = args_no_reset
-                first = False
-            else:
-                run_file(board, path, args, results)
-    finally:
-        # Also when a run is aborted or crashes: a left-over `sh` makes the next
-        # run think it was always set and never put it back (16.27).
-        if changed:
-            board.run("config unset init.session")   # back to the default
-        board.close()
+    results = Results(args.verbose)
+    started = time.monotonic()
+    first = True
+    for path in files:
+        if first:
+            args_no_reset, args.no_reset = args.no_reset, True   # it just booted
+            run_file(board, path, args, results)
+            args.no_reset = args_no_reset
+            first = False
+        else:
+            run_file(board, path, args, results)
 
     if board.retyped:
         board.warnings.append(f"{board.retyped} typed lines came back garbled and were typed again")

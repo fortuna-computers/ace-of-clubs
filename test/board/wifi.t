@@ -1,12 +1,8 @@
 # Wi-Fi (task 8.1): wifitest (status, bad arguments, scan, off/on with the
 # wifi.enabled setting), the built-in settings, and Lua's ace.wifi_*. Needs
 # no password: connecting to a real network is tried by hand
-# (`wifitest connect SSID PASS`). The card's /sd/etc/system.conf is saved
-# first and put back at the end, as off/on write wifi.enabled there.
+# (`wifitest connect SSID PASS`).
 % timeout 30
-
-$ lua -e 'local f = io.open("/sd/etc/system.conf") if f then io.open("/sd/tmp/bt/saved.conf", "w"):write(f:read("a")):close() f:close() print("saved") else print("none") end'
-~ saved|none
 
 # --- built-in settings
 $ config get wifi.hostname
@@ -63,7 +59,3 @@ $ lua -e 'print(require("ace").wifi_connect("net", "short"))'
 ~ nil\s+wifi_connect: Invalid argument\s+22
 $ lua -e 'local a = require("ace") print(a.wifi_off(), a.wifi_status().state, a.wifi_on())'
 ~ true\s+off\s+true
-
-# --- put the card's own file back
-$ lua -e 'local f = io.open("/sd/tmp/bt/saved.conf") if f then io.open("/sd/etc/system.conf", "w"):write(f:read("a")):close() f:close() else os.remove("/sd/etc/system.conf") end print("restored")'
-restored

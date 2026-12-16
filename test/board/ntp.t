@@ -2,12 +2,8 @@
 # without a network: `ntp sync` rereads the settings and stops at once when
 # NTP is off or has no offset; with the offset set it either syncs (Wi-Fi
 # up: the clock then moves to the bench's -03:00) or says Wi-Fi is not
-# connected. The real server is tried by hand. The card's
-# /sd/etc/system.conf is saved first and put back at the end.
+# connected. The real server is tried by hand.
 % timeout 60
-
-$ lua -e 'local f = io.open("/sd/etc/system.conf") if f then io.open("/sd/tmp/bt/saved.conf", "w"):write(f:read("a")):close() f:close() print("saved") else print("none") end'
-~ saved|none
 
 # --- built-in settings
 $ config get ntp.enabled
@@ -75,5 +71,3 @@ true
 
 # --- put the settings back
 $ config unset ntp.interval; config unset clock.utc_offset; config unset ntp.enabled
-$ lua -e 'local f = io.open("/sd/tmp/bt/saved.conf") if f then io.open("/sd/etc/system.conf", "w"):write(f:read("a")):close() f:close() else os.remove("/sd/etc/system.conf") end print("restored")'
-restored

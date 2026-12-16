@@ -630,11 +630,13 @@ def set_test_mode(on):
     /sd/etc/system.conf is ignored and never written (settings live in RAM,
     starting as session = sh, no services), so every run sees the same settings
     and leaves the card as it was. Done with the debug port closed: run before
-    Board() and after board.close()."""
+    Board() and after board.close(). Turning it off also reboots the board."""
     tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "kernel", "tools", "kshell-drive.sh")
     word = "on" if on else "off"
+    # Off also reboots (sh's `reboot`), so the board does not stay in test mode.
+    after = [] if on else ["reboot@3"]
     for _ in range(3):
-        done = subprocess.run([tool, "kshell@1", f"testmode {word}@1", "testmode@1", "exit@1"],
+        done = subprocess.run([tool, "kshell@1", f"testmode {word}@1", "testmode@1", "exit@1"] + after,
                               capture_output=True, text=True, timeout=60)
         if f"test mode will be {word} after the next reset" in done.stdout:
             return

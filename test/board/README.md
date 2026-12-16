@@ -67,8 +67,8 @@ and left there afterwards (for inspection).
 (kshell `testmode on`, over the debug USB port) and off at the end. While it
 is on, settings live in RAM (`init.session = sh`, no services) and the card's
 `/sd/etc/system.conf` is neither read nor written, so a run does not depend on
-the card's settings and does not change them. The board stays in test mode
-until the next reset. Still written on the card outside `/sd/tmp/bt`: the
+the card's settings and does not change them. The board reboots after the last
+test, so it does not stay in test mode. Still written on the card outside `/sd/tmp/bt`: the
 saved volume and speaker (`/sd/var/volume`, `speaker`, `audio.t`), service
 logs (`/sd/var/log/bt-*`, removed after), `pixed.t`'s `/sd/px.fvb`.
 

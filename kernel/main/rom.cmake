@@ -266,7 +266,7 @@ endfunction()
 set(rom_subdirs sh wm games tests tests/catch tests/gamequit tests/gameerr lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl teal teal-port lib games/common)   # lib: sources shared by programs (8.6b1)
+set(rom_skip sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).
@@ -430,6 +430,14 @@ endforeach()
 if(NOT luac55_ok)
     message(WARNING "no Lua 5.5 luac found (~/.local/lua55/bin/luac): tl.lua goes into the ROM as source (slow to load)")
 endif()
+# Declarations of the Lua libraries (programs/lualib-decl/, task 5.4b): <module>.d.tl
+# beside the module's .lua/.so, where tl finds them through package.path.
+file(GLOB teal_decls "${CMAKE_CURRENT_LIST_DIR}/../../programs/lualib-decl/*.d.tl")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${teal_decls})
+foreach(teal_decl IN LISTS teal_decls)
+    get_filename_component(teal_decl_name "${teal_decl}" NAME)
+    rom_add("lualib/${teal_decl_name}" "${teal_decl}")
+endforeach()
 set(teal_cli "${CMAKE_CURRENT_BINARY_DIR}/teal/tl")
 add_custom_command(OUTPUT "${teal_cli}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/teal"

@@ -51,5 +51,11 @@ tl gen main.tl && lua main.lua
 tl run main.tl one two
 ```
 
+Declarations for the Lua libraries are in `/sys/lualib/`: `posix.d.tl`, `ace.d.tl`
+and `game.d.tl` (`require` of one of them is type-checked; `tl` finds them through
+`package.path`). Functions that fail with `nil, message, errno` declare those
+results, except the ones that return a list, whose only result is the list (so
+`ipairs(ace.ps())` type-checks).
+
 On the PC, `make teal-check` (in `kernel/`) type-checks the system's Teal
 declarations with the same compiler on Lua 5.5.

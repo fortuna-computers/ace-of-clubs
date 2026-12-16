@@ -29,6 +29,9 @@ game.run()
 The script ends with `game.run()`. It opens the window, runs the loop and
 returns when the game ends.
 
+Teal: `/sys/lualib/game.d.tl` declares this module, with `game.Callbacks` for a
+script's callback table (see [`tl`](../user/apps/posix/tl.md)).
+
 ## Running a game
 
 `game PATH` runs a game the LÖVE way: the script only defines callbacks, and

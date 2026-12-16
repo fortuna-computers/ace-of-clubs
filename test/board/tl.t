@@ -46,3 +46,18 @@ n	42
 $ tl check nosuch.tl > /dev/null; echo $?
 ...
 1
+
+# --- the declarations of the Lua libraries are found through package.path (5.4b1)
+$ ls /sys/lualib/posix.d.tl /sys/lualib/ace.d.tl /sys/lualib/game.d.tl
+/sys/lualib/ace.d.tl
+/sys/lualib/game.d.tl
+/sys/lualib/posix.d.tl
+$ printf 'local posix = require("posix")\nlocal ace = require("ace")\nprint(posix.getpid(), #ace.ps())\nlocal r, w = posix.pipe()\nprint(r:fileno(), w:fileno())\n' > dec.tl; tl check dec.tl
+...
+~ Type checked dec\.tl
+...
+$ printf 'local ace = require("ace")\nace.audio_set_volume("loud")\n' > decbad.tl; tl check decbad.tl > /dev/null; echo $?
+...
+~ decbad\.tl:2:.*
+...
+1

@@ -8,6 +8,8 @@ card, kshell, the clean shutdown, the settings, Wi-Fi, NTP, audio and the I2C bu
 local ace = require "ace"
 ```
 
+Teal: `/sys/lualib/ace.d.tl` declares this module (see [`tl`](../../user/apps/posix/tl.md)).
+
 The standard calls are in the [`posix` module](lua-posix.md). Left out: raw sector
 access (`ace_sd_read`, `ace_sd_write`), TLS (use the [`ssl`](lua-ssl.md) module),
 the UTF-8 helpers (`ace_utf8_*`; Lua has `utf8`), `ace_malloc_fast` and

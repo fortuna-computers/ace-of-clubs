@@ -17,11 +17,20 @@ work=${TEAL_CHECK_DIR:-$root/kernel/build/teal-check}   # build/ is not committe
 mkdir -p "$work" || exit 1
 # The CLI as installed on the board (shebang and Lua 5.5 fixes from tl.sed).
 sed -f "$root/programs/teal-port/tl.sed" "$root/programs/teal/tl" > "$work/tl"
-export LUA_PATH="$root/programs/teal/?.lua;;"
-files="$here/ok.tl $(ls "$root"/programs/lualib-decl/*.d.tl 2>/dev/null)"
+# tl finds a module's declarations (?.d.tl) through package.path, as on the board.
+export LUA_PATH="$root/programs/teal/?.lua;$root/programs/lualib-decl/?.lua;;"
+files="$here/ok.tl $(ls "$root"/programs/lualib-decl/*.d.tl "$here"/use_*.tl 2>/dev/null)"
 n=0
 for f in $files; do
     out=$("$lua" "$work/tl" check "$f" 2>&1) || { echo "$out"; echo "teal-check: FAILED on $f"; exit 1; }
+    n=$((n + 1))
+done
+# Each bad_*.tl holds a deliberate type error and must fail (else the declarations are "any").
+for f in "$here"/bad_*.tl; do
+    [ -f "$f" ] || continue
+    if "$lua" "$work/tl" check "$f" >/dev/null 2>&1; then
+        echo "teal-check: $f should FAIL to type-check but passed"; exit 1
+    fi
     n=$((n + 1))
 done
 echo "teal-check: $n file(s) type-check with tl $("$lua" "$work/tl" --version) on $("$lua" -v | cut -d' ' -f1-2)"

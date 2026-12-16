@@ -9,6 +9,8 @@ in the [`ace` module](lua-ace.md).
 local posix = require "posix"
 ```
 
+Teal: `/sys/lualib/posix.d.tl` declares this module (see [`tl`](../../user/apps/posix/tl.md)).
+
 What Lua already does is not repeated: use `io.open`/`io.lines` for files as
 streams, `os.remove`, `os.rename`, `os.getenv`, `os.time`, `os.date`,
 `os.clock`, `os.execute` and `os.exit`. Calls that do nothing on this system

@@ -80,9 +80,13 @@ Nothing open.
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
-| 16.39 Audio: the quality is very bad; the headphones play nothing; the player has no XM support (WAV, MP3 and MOD only). Andre checks the headphones first (`play` in sh, the speaker switched off, the DAC's wiring). Needs a PLAN session (`/planning`): find the cause of the bad sound (rate, mixer, I2S, DAC), pick an outside library (Andre agreed to one in principle, 2026-12-15; which one is still his call) and XM. |  |  |  |
+| 16.39 Audio: bad sound and XM. Cause found 2026-12-15: an I2S framing fault (headphones clean only at volume 4-10 %; speaker never); XM through libxm. Decisions: `modules/kernel/audio.md` "Audio quality (16.39)", `modules/apps/player.md` "XM playback (16.39)". |  |  |  |
+| 16.39a kshell `audio sweep` (I2S format sweep, diagnostic driver calls); Andre fills the listening table; stop and report | `audio-format-sweep.md` | S |  |
+| 16.39b Driver fix from 16.39a's table (format, stereo if the left slot plays, default volume). Plan after 16.39a | | S |  |
+| 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests | `xm.md` | M |  |
+| 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t` | `xm.md` | S |  |
 | 16.41 Bug: selecting text in the Markdown widget (`ui_md`, as in mdview and Help) makes the screen flicker. Likely the same cause as 16.28 (whole-view redraws while the selection changes): redraw only the rows whose selection changed. Add a test if it can be host-tested. |  |  | Sonnet |
-| 16.42 Bug: the GUI terminal (`term`, widget `ui_term`) has an inset (margin) around the text, and it pushes the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only around the text. |  |  | Sonnet |
+| 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. |  |  | Sonnet |
 
 
 

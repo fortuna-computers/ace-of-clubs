@@ -70,6 +70,8 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
 - **2026-12-15, Forced unmount detaches file nodes (16.13).** A new file-module call closes and unlinks every `file_vfs` node under a mount prefix; the unmount path calls it instead of closing raw VFS fds. Holders then get `EIO` instead of I/O landing on another process's file after fd reuse. Andre's pick (code review 16.10, `.claude/reviews/16.10-full-code-review.md`).
 - **2026-12-15, `rename` refuses moving a folder into itself (16.23).** `EINVAL`, compared case-insensitively on FAT (a case change slipped through and orphaned the tree). `httpd` keeps its own check for a friendlier message. Andre's pick.
 
+- **2026-12-17, RAM drive `/tmp` (14.25).** One RAM drive, at `/tmp` (14.21 merged in): a kernel-owned PSRAM block of 64 KB-4 MB, formatted as FAT (FatFs on a memcpy diskio, `fs_ram.c`) and mounted like a card partition, so folders, mode bits, locks, `df` and forced unmount come for free. Created and deleted with `ace_fs_ram_create(bytes)` / `ace_fs_ram_delete(force)` in `<ace/fs.h>` (EEXIST, ENOMEM, EINVAL, EBUSY), the `ramdisk` program, and at boot by `init` from `fs.tmp_size` (default `1M`; empty or 0: none). `ace_mount_t` unchanged (slot -1, FAT type; found by its path). Files shows it with its own icon; Refresh rereads the drives; no create/delete menu. Why: the `/tmp` name makes Unix tools and Lua's `tmpname` work; FAT reuses the card's code (~300 lines against 1,000+ for a RAM fs of our own) at the cost of reserving the full size; the 4 MB cap leaves programs at least half of the PSRAM. Andre's picks.
+
 ## Open questions
 
 - [ ] Whether internal flash also holds user files.

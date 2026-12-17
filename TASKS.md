@@ -81,12 +81,12 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 14.18 ESP-NOW support: peer-to-peer link (chat, file transfer) between the Ace and later cards, no router. |  |  |  |
 | 14.19 BASIC and Forth interpreters, with support in the IDE (9.5). |  |  |  |
 | 14.20 Music tracker: compose chiptunes on the audio channels → needs 11. |  |  |  |
-| 14.21 RAM disk (`/tmp`) in PSRAM. |  |  |  |
+| 14.21 RAM disk (`/tmp`) in PSRAM: merged into 14.25. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.25 Create a RAM drive (overlaps 14.21, RAM disk in PSRAM; merge or keep both: Andre's call). |  |  |  |
-| &nbsp;&nbsp;&nbsp;14.25a Command-line program to create and delete the RAM drive. |  |  |  |
-| &nbsp;&nbsp;&nbsp;14.25b File Manager support for the RAM drive (shows it in the drives list). |  |  |  |
+| 14.25 RAM drive `/tmp` (14.21 merged in; filesystem.md "RAM drive `/tmp` (14.25)"). | ✅ | a: M, b: S |
+| &nbsp;&nbsp;&nbsp;14.25a Kernel, `ace_fs_ram_*`, `ramdisk` program, 1 MB at boot. | `.claude/plans/ramdisk.md` | M |
+| &nbsp;&nbsp;&nbsp;14.25b File Manager: RAM icon, Refresh rereads the drives → after 14.25a, 9.21. | `.claude/plans/files-ramdisk.md` | S |
 | &nbsp;&nbsp;&nbsp;14.25c Teal compilation (`tl`, 5.4) writes its temporary Lua files to the RAM drive when one is available, else to the usual place. |  |  |  |
 
 ### 16. Bugs and improvements

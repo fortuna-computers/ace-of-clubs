@@ -71,10 +71,9 @@ What the code needs:
   a CMake warning like today's.
 
 ## 5.4l1: spike (S, Opus; stop and report to Andre)
-**Status (queue run 2026-12-16):** steps 1-3 and 5 done on the PC and stashed as
-`queue: 5.4l1 skipped` (`tl_lua.sed`, `tl_snapshot.lua`; report in `.claude/QUEUE_REPORT.md`).
-It stopped at step 2 on the metatables, now decided (see Format). Resume: `git stash pop` that
-stash, add the metatable re-apply, rerun step 5, then do steps 4 and 6 (board) and 7.
+**Done (2026-12-16):** `tl_lua.sed` and `tl_snapshot.lua` are committed in
+`programs/teal-port/` (not yet used by the build: that is 5.4l2); results in interpreter.md's
+entry. Waiting for Andre's go for 5.4l2.
 
 A throwaway script on the PC and one board run. Nothing is committed but the notes, unless it
 all works, in which case the generator is the start of 5.4l2.

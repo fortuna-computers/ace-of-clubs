@@ -15,23 +15,11 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 ## Track A: software
 
-### 3. Shell → needs 2
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| 3.10 Shell message of the day and a `help` command. |  |  |  |
-
 ### 5. Lua C modules → needs 4
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
-
-### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| 8.19 FTP client: a program to list, get and put files on an FTP server. |  |  |  |
 
 ### 9. GUI → needs 9.0
 
@@ -40,51 +28,12 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
-| 9.25 Bug: sometimes, when a window moves, the background is not fully redrawn: it keeps the plain background colour without the pattern until another window moves over it. 9.25a kernel event ring keeps Exposes (the likely cause); 9.25b WM logging, only if the hand check still shows it. | a: developed, hand check pending | a: S |  |
-
-### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| 11.6 Maybe: DAC XSMT on a GPIO, so the OS mutes the headphones and avoids pops. First check whether pops remain: with headphones on, reboot a few times (`reboot`, reset button, a flash) and listen for a thump; plan it only if there is one. |  |  |  |
 
 ### 12. Project webpage
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 12.1 Project webpage: a placeholder now, the real page after 9.3. |  |  |  |
-
-### 14. Far future
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-| 14.1 GUI polish: proportional fonts. |  |  |  |
-| 14.2 C compiler (+ the rest of binutils). |  |  |  |
-| 14.4 Emulator on the PC. |  |  |  |
-| 14.5 Parallel or QSPI link to the graphics card. |  |  |  |
-| 14.6 Port DOOM. |  |  |  |
-| 14.7 Firmware update from SD or network. |  |  |  |
-| 14.8 Games and demos showing graphics + audio. |  |  |  |
-| 14.9 Shared libraries for programs. |  |  |  |
-| 14.10 Possible: Espressif QEMU to run the firmware without the board. (was 1.5) |  |  |  |
-| 14.11 Small binutils: `readelf`, `nm`, `size`, `strings`. (was 3.5) |  |  |  |
-| 14.12 SSH server. (was 8.7) |  |  |  |
-| 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |  |
-| 14.14 `traceroute`, on raw sockets. (was 8.16) |  |  |  |
-| 14.15 Syscall tracer `strace prog`: print each syscall a program makes, with its arguments and result. |  |  |  |
-| 14.16 Shared folder over Wi-Fi: mount a folder of the PC on the Ace (e.g. a 9P client), to build there and run here. |  |  |  |
-| 14.17 Package management: `pkg install` fetches programs into `/sd` from an HTTP index. |  |  |  |
-| 14.18 ESP-NOW support: peer-to-peer link (chat, file transfer) between the Ace and later cards, no router. |  |  |  |
-| 14.19 BASIC and Forth interpreters, with support in the IDE (9.5). |  |  |  |
-| 14.20 Music tracker: compose chiptunes on the audio channels → needs 11. |  |  |  |
-| 14.21 RAM disk (`/tmp`) in PSRAM: merged into 14.25. |  |  |  |
-| 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
-| 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.25 RAM drive `/tmp` (14.21 merged in; filesystem.md "RAM drive `/tmp` (14.25)"). | ✅ | a: M, b: S, c: S |
-| &nbsp;&nbsp;&nbsp;14.25a Kernel, `ace_fs_ram_*`, `ramdisk` program, 1 MB at boot. | `.claude/plans/ramdisk.md` | M |
-| &nbsp;&nbsp;&nbsp;14.25b File Manager: RAM icon, Refresh rereads the drives → after 14.25a, 9.21. | `.claude/plans/files-ramdisk.md` | S |
-| &nbsp;&nbsp;&nbsp;14.25c IDE: Play builds Teal on the RAM drive (`/tmp/ide/<project>`) when there is one, else `.compiled/`; Build to Lua unchanged → after 14.25a. | `.claude/plans/ide-ram-build.md` | S |
-| &nbsp;&nbsp;&nbsp;14.25d WM background widget: remove the RAM graph (keep only the text), and add a line describing the RAM drive when one is present. No plan needed (Andre). → after 14.25a. |  |  |  |
 
 ### 16. Bugs and improvements
 
@@ -122,6 +71,36 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;17.4c E-mail GUI application. |  |  |  |
 | 17.5 Web browser (the old one was removed in 48b938a); needs 17.3. |  |  |  |
 | 17.6 Images in documents: decoding (formats to pick) and showing images in the Markdown view, Gopher image items (17.1g) and the HTML widget (17.3). Comes before 17.1g. |  |  |  |
+
+# Far future
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 14.1 GUI polish: proportional fonts. |  |  |  |
+| 14.2 C compiler (+ the rest of binutils). |  |  |  |
+| 14.4 Emulator on the PC. |  |  |  |
+| 14.5 Parallel or QSPI link to the graphics card. |  |  |  |
+| 14.6 Port DOOM. |  |  |  |
+| 14.7 Firmware update from SD or network. |  |  |  |
+| 14.8 Games and demos showing graphics + audio. |  |  |  |
+| 14.9 Shared libraries for programs. |  |  |  |
+| 14.10 Possible: Espressif QEMU to run the firmware without the board. (was 1.5) |  |  |  |
+| 14.11 Small binutils: `readelf`, `nm`, `size`, `strings`. (was 3.5) |  |  |  |
+| 14.12 SSH server. (was 8.7) |  |  |  |
+| 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |  |
+| 14.14 `traceroute`, on raw sockets. (was 8.16) |  |  |  |
+| 14.15 Syscall tracer `strace prog`: print each syscall a program makes, with its arguments and result. |  |  |  |
+| 14.16 Shared folder over Wi-Fi: mount a folder of the PC on the Ace (e.g. a 9P client), to build there and run here. |  |  |  |
+| 14.17 Package management: `pkg install` fetches programs into `/sd` from an HTTP index. |  |  |  |
+| 14.18 ESP-NOW support: peer-to-peer link (chat, file transfer) between the Ace and later cards, no router. |  |  |  |
+| 14.19 BASIC and Forth interpreters, with support in the IDE (9.5). |  |  |  |
+| 14.20 Music tracker: compose chiptunes on the audio channels → needs 11. |  |  |  |
+| 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
+| 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
+| 14.25 RAM drive `/tmp` (14.21 merged in; filesystem.md "RAM drive `/tmp` (14.25)"); a is done. | ✅ | b: S, c: S |
+| &nbsp;&nbsp;&nbsp;14.25b File Manager: RAM icon, Refresh rereads the drives → after 14.25a, 9.21. | `.claude/plans/files-ramdisk.md` | S |
+| &nbsp;&nbsp;&nbsp;14.25c IDE: Play builds Teal on the RAM drive (`/tmp/ide/<project>`) when there is one, else `.compiled/`; Build to Lua unchanged → after 14.25a. | `.claude/plans/ide-ram-build.md` | S |
+| &nbsp;&nbsp;&nbsp;14.25d WM background widget: remove the RAM graph (keep only the text), and add a line describing the RAM drive when one is present. No plan needed (Andre). → after 14.25a. |  |  |  |
 
 # Part 2: Done
 
@@ -410,6 +389,8 @@ What the shell (3) needs from the kernel.
 ### 14. Far future
 
 - [x] 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`): a ABI additions (`fsync`, `realpath`, `qsort_r`), b vendor libgit2 and offline `git`, c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs (`doc/user/apps/shell/git.md`), e IDE Git menu and buttons (Commit + Push, Pull, Status; `doc/user/apps/gui/ide.md` "Git") (done 2026-12-15).
+
+- [x] 14.25a RAM drive `/tmp`: kernel (`fs_ram.c`), `ace_fs_ram_create/delete`, `ramdisk` program, `size_parse` (`sdk/util/size_util.c`), 1 MB created by `init` from `fs.tmp_size`; 14.21 merged into 14.25 (done 2026-12-17).
 
 ### 16. Bugs and improvements
 

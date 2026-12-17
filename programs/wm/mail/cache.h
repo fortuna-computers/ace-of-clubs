@@ -52,6 +52,9 @@ int cache_set_flags(cache_t *c, uint32_t uid, uint32_t flags);
 // Returns how many were dropped.
 size_t cache_drop_missing(cache_t *c, const uint32_t *uids, size_t n);
 
+// Removes one message. 0, or -1 with errno ENOENT.
+int cache_remove(cache_t *c, uint32_t uid);
+
 // Empties the cache and records the folder's new UIDVALIDITY.
 void cache_reset(cache_t *c, uint32_t uidvalidity);
 

@@ -29,13 +29,15 @@
 #define LIST_H 150
 #define ST_H 16
 #define HID_F5 0x3E
+#define HID_DELETE 0x4C
+#define ATT_H 52
 #define CACHE_ROOT "/sd/var/mail"
 #define IMAP_DEFAULT "imap.gmail.com:993"
 #define SMTP_DEFAULT "smtp.gmail.com:465"
 #define FIRST_LOAD 50
 #define MAX_FOLDERS 128
 
-enum { M_ACCOUNT = 1, M_REFRESH, M_QUIT };
+enum { M_ACCOUNT = 1, M_REFRESH, M_QUIT, M_UNREAD, M_FLAG, M_DELETE, M_MORE, M_SAVE, M_STOP };
 
 typedef struct {
     char name[96], user[128], imap[128], smtp[128], pass[128];
@@ -44,7 +46,7 @@ typedef struct {
 
 static struct {
     ui_window *win;
-    ui_widget *tree, *list, *md, *status;
+    ui_widget *tree, *list, *att, *md, *status;
     account_t acct;
     imap_folder_t *folders;         // the server's list, as LIST gave it
     size_t nfolders;
@@ -54,6 +56,13 @@ static struct {
     uint32_t shown;                 // UID of the message in the reading pane (0: none)
     int busy;                       // jobs submitted and not yet answered
     int timer;
+    int w, h;                       // the window's size
+    net_att_t *atts;                // the attachments of the message shown
+    size_t natts;
+    bool more_left;                 // older messages may exist (until a MORE says no)
+    int save_timer;                 // progress of a running save, 0: none
+    char save_name[256];
+    char save_dir[256];
 } app;
 
 static void say(const char *text)
@@ -231,10 +240,86 @@ static void layout(int w, int h)
 {
     int rw = w - TREE_W, ph = h - ST_H;
     int lh = ph < LIST_H + 60 ? ph / 2 : LIST_H;
+    int ah = app.natts > 0 ? ATT_H : 0;
     ui_widget_move(app.tree, 0, 0, TREE_W, ph);
     ui_widget_move(app.list, TREE_W, 0, rw, lh);
-    ui_widget_move(app.md, TREE_W, lh, rw, ph - lh);
+    if (ah > 0)
+        ui_widget_move(app.att, TREE_W, lh, rw, ah);
+    ui_widget_move(app.md, TREE_W, lh + ah, rw, ph - lh - ah);
     ui_widget_move(app.status, 2, h - ST_H, w - 4, ST_H);
+}
+
+static void relayout(void)
+{
+    layout(app.w, app.h);
+}
+
+static void clear_atts(void)
+{
+    free(app.atts);
+    app.atts = NULL;
+    app.natts = 0;
+    ui_list_clear(app.att);
+    ui_widget_show(app.att, false);
+    relayout();
+}
+
+static void format_size(char *out, size_t n, uint32_t encoded, const char *encoding)
+{
+    unsigned long b = strcmp(encoding, "base64") == 0 ? (unsigned long)encoded / 4 * 3 : encoded;
+    if (b >= 1024ul * 1024)
+        snprintf(out, n, "%lu.%lu MB", b >> 20, (b % (1024ul * 1024)) * 10 / (1024ul * 1024));
+    else if (b >= 1024)
+        snprintf(out, n, "%lu KB", b >> 10);
+    else
+        snprintf(out, n, "%lu B", b);
+}
+
+static void show_atts(net_att_t *atts, size_t n)
+{
+    clear_atts();
+    app.atts = atts;
+    app.natts = n;
+    for (size_t i = 0; i < n; i++) {
+        char size[24], row[320];
+        format_size(size, sizeof size, atts[i].size, atts[i].encoding);
+        snprintf(row, sizeof row, "%s (%s)", atts[i].name, size);
+        ui_list_add(app.att, row, (intptr_t)i);
+    }
+    if (n > 0)
+        ui_widget_show(app.att, true);
+    relayout();
+}
+
+// Row of the open folder's list for a UID, -1: not there.
+static int row_of(uint32_t uid)
+{
+    for (int i = 0; i < ui_list_count(app.list); i++)
+        if ((uint32_t)ui_list_data(app.list, i) == uid)
+            return i;
+    return -1;
+}
+
+static uint32_t selected_uid(void)
+{
+    int sel = ui_list_selected(app.list);
+    return sel >= 0 ? (uint32_t)ui_list_data(app.list, sel) : 0;
+}
+
+static void save_cache(void)
+{
+    if (app.cache_file[0] != '\0' && cache_save(app.cache_file, &app.cache) < 0)
+        fprintf(stderr, "mail: can't save %s: %s\n", app.cache_file, strerror(errno));
+}
+
+// Refills the list from the cache and keeps the selected message selected.
+static void refill_keep_selection(void)
+{
+    uint32_t keep = selected_uid();
+    fill_list();
+    int row = keep != 0 ? row_of(keep) : -1;
+    if (row >= 0)
+        ui_list_select(app.list, row, true);
 }
 
 // ---- Jobs ---------------------------------------------------------------------------------
@@ -266,6 +351,8 @@ static void open_folder(int idx)
         return;
     app.cur = idx;
     app.shown = 0;
+    app.more_left = true;
+    clear_atts();
     cache_free(&app.cache);
     if (cache_path(app.cache_file, sizeof app.cache_file, CACHE_ROOT, app.acct.user, app.folders[idx].raw) == 0)
         cache_load(app.cache_file, &app.cache);
@@ -379,17 +466,206 @@ static void apply_sync(const net_result_t *r)
     for (size_t i = 0; i < r->nflags; i++)
         cache_set_flags(c, r->flags[i].uid, r->flags[i].flags);
     cache_drop_missing(c, r->uids, r->nuids);
-    if (app.cache_file[0] != '\0' && cache_save(app.cache_file, c) < 0)
-        fprintf(stderr, "mail: can't save %s: %s\n", app.cache_file, strerror(errno));
-    // Keep the selection across the refill.
-    int sel = ui_list_selected(app.list);
-    intptr_t keep = sel >= 0 ? ui_list_data(app.list, sel) : 0;
-    fill_list();
-    for (int i = 0; keep != 0 && i < ui_list_count(app.list); i++)
-        if (ui_list_data(app.list, i) == keep) {
-            ui_list_select(app.list, i, true);
+    save_cache();
+    refill_keep_selection();
+}
+
+// ---- Actions on messages ---------------------------------------------------------------
+
+static void submit_flags(uint32_t uid, unsigned bits, bool add)
+{
+    net_job_t j = { .kind = NJ_FLAGS, .uid = uid, .flag_bits = bits, .add = add };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    submit(&j, "Working...");
+}
+
+// Changes the flags in the cache and the list at once; the server follows.
+static void set_flags_local(uint32_t uid, unsigned bits, bool add)
+{
+    for (size_t i = 0; i < app.cache.n; i++)
+        if (app.cache.msg[i].uid == uid) {
+            uint32_t f = app.cache.msg[i].flags;
+            cache_set_flags(&app.cache, uid, add ? (f | bits) : (f & ~bits));
             break;
         }
+    save_cache();
+    refill_keep_selection();
+}
+
+static uint32_t flags_of(uint32_t uid)
+{
+    for (size_t i = 0; i < app.cache.n; i++)
+        if (app.cache.msg[i].uid == uid)
+            return app.cache.msg[i].flags;
+    return 0;
+}
+
+// Opening a message reads it: set \Seen (after the body is shown).
+static void mark_seen_if_new(uint32_t uid)
+{
+    if (app.cur < 0 || (flags_of(uid) & IMAP_F_SEEN))
+        return;
+    set_flags_local(uid, IMAP_F_SEEN, true);
+    submit_flags(uid, IMAP_F_SEEN, true);
+}
+
+static void do_unread(void)
+{
+    uint32_t uid = selected_uid();
+    if (uid == 0 || app.cur < 0)
+        return;
+    set_flags_local(uid, IMAP_F_SEEN, false);
+    submit_flags(uid, IMAP_F_SEEN, false);
+}
+
+static void do_flag(void)
+{
+    uint32_t uid = selected_uid();
+    if (uid == 0 || app.cur < 0)
+        return;
+    bool add = !(flags_of(uid) & IMAP_F_FLAGGED);
+    set_flags_local(uid, IMAP_F_FLAGGED, add);
+    submit_flags(uid, IMAP_F_FLAGGED, add);
+}
+
+// The Trash folder's raw name: the one LIST marks \Trash, else a usual name. NULL: none.
+static const char *trash_folder(void)
+{
+    for (size_t i = 0; i < app.nfolders; i++)
+        if (app.folders[i].attrs & IMAP_L_TRASH)
+            return app.folders[i].raw;
+    static const char *const usual[] = { "[Gmail]/Trash", "Trash", "INBOX.Trash" };
+    for (size_t i = 0; i < app.nfolders; i++)
+        for (size_t k = 0; k < sizeof usual / sizeof usual[0]; k++)
+            if (strcmp(app.folders[i].name, usual[k]) == 0)
+                return app.folders[i].raw;
+    return NULL;
+}
+
+static void do_delete(void)
+{
+    uint32_t uid = selected_uid();
+    if (uid == 0 || app.cur < 0)
+        return;
+    const char *trash = trash_folder();
+    bool in_trash = (app.folders[app.cur].attrs & IMAP_L_TRASH) != 0
+                    || (trash != NULL && strcmp(trash, app.folders[app.cur].raw) == 0);
+    net_job_t j = { .kind = NJ_DELETE, .uid = uid };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    if (in_trash || trash == NULL) {
+        const char *why = in_trash ? "Delete this message for good?"
+                                   : "There is no Trash folder. Delete this message for good?";
+        if (ui_message_box_run(app.win, "Mail", why, UI_MB_YES_NO | UI_MB_QUESTION | UI_MB_DEFAULT2) != UI_ID_YES)
+            return;
+    } else {
+        snprintf(j.dest, sizeof j.dest, "%s", trash);
+    }
+    submit(&j, "Deleting...");
+}
+
+// The server deleted the message: drop it from the cache and the list.
+static void removed_message(uint32_t uid)
+{
+    cache_remove(&app.cache, uid);
+    save_cache();
+    bool was_shown = app.shown == uid;
+    refill_keep_selection();
+    if (was_shown) {
+        app.shown = 0;
+        clear_atts();
+        show_text("");
+        ui_list_select_none(app.list);
+    }
+}
+
+static void do_more(void)
+{
+    if (app.cur < 0 || app.cache.n == 0)
+        return;
+    if (!app.more_left) {
+        say("No older messages.");
+        return;
+    }
+    net_job_t j = { .kind = NJ_MORE, .low_uid = app.cache.msg[0].uid };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    submit(&j, "Loading older messages...");
+}
+
+// ---- Attachments ----------------------------------------------------------------------
+
+static void save_progress(int id, void *user)
+{
+    (void)id; (void)user;
+    char text[320];
+    snprintf(text, sizeof text, "Saving %.120s: %zu KB (Mail > Stop to cancel)", app.save_name,
+             net_progress() / 1024);
+    say(text);
+}
+
+static void end_save(void)
+{
+    if (app.save_timer != 0) {
+        ui_timer_cancel(app.save_timer);
+        app.save_timer = 0;
+    }
+}
+
+// A file name that is safe on the card's file system: no slash or control character.
+static void safe_name(char *out, size_t n, const char *name)
+{
+    size_t k = 0;
+    for (; *name != '\0' && k + 1 < n; name++)
+        out[k++] = ((unsigned char)*name < 0x20 || strchr("/\\:*?\"<>|", *name) != NULL) ? '_' : *name;
+    out[k] = '\0';
+    if (k == 0)
+        snprintf(out, n, "attachment");
+}
+
+static void do_save(void)
+{
+    if (app.natts == 0 || app.cur < 0 || app.shown == 0) {
+        say("This message has no attachments.");
+        return;
+    }
+    int sel = ui_list_selected(app.att);
+    if (sel < 0 && app.natts == 1)
+        sel = 0;
+    if (sel < 0) {
+        say("Select an attachment first.");
+        return;
+    }
+    if (app.save_timer != 0) {
+        say("An attachment is already being saved.");
+        return;
+    }
+    const net_att_t *a = &app.atts[(size_t)ui_list_data(app.att, sel)];
+    if (app.save_dir[0] == '\0') {
+        const char *home = getenv("HOME");
+        snprintf(app.save_dir, sizeof app.save_dir, "%s", home != NULL && home[0] != '\0' ? home : "/sd");
+    }
+    char name[256], path[256];
+    safe_name(name, sizeof name, a->name);
+    snprintf(path, sizeof path, "%.150s/%.100s", app.save_dir, name);
+    if (ui_file_dialog_run(app.win, UI_FILE_SAVE, "Save attachment", NULL, path, sizeof path) != UI_ID_OK)
+        return;
+    snprintf(app.save_dir, sizeof app.save_dir, "%s", path);
+    char *slash = strrchr(app.save_dir, '/');
+    if (slash != NULL && slash != app.save_dir)
+        *slash = '\0';
+    net_job_t j = { .kind = NJ_SAVE, .uid = app.shown };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    snprintf(j.section, sizeof j.section, "%s", a->section);
+    snprintf(j.encoding, sizeof j.encoding, "%s", a->encoding);
+    snprintf(j.path, sizeof j.path, "%s", path);
+    snprintf(app.save_name, sizeof app.save_name, "%s", a->name);
+    submit(&j, "Saving...");
+    app.save_timer = ui_timer(500, true, save_progress, NULL);
+}
+
+static void on_att(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    do_save();
 }
 
 static void on_result(int fd, short revents, void *user)
@@ -436,7 +712,52 @@ static void on_result(int fd, short revents, void *user)
                 show_text("*This message could not be loaded.*");
             } else {
                 ui_md_set_text(app.md, r->text, strlen(r->text));
+                show_atts(r->atts, r->natts);
+                r->atts = NULL;
+                r->natts = 0;
                 say(app.busy > 0 ? "Working..." : "");
+                mark_seen_if_new(r->uid);
+            }
+            break;
+        case NJ_FLAGS:
+            if (r->err != 0)
+                error_status(r);
+            else if (app.busy == 0)
+                say("");
+            break;
+        case NJ_DELETE:
+            if (r->err != 0) {
+                error_status(r);
+                break;
+            }
+            if (current)
+                removed_message(r->uid);
+            if (app.busy == 0)
+                say("Message deleted.");
+            break;
+        case NJ_MORE:
+            if (!current)
+                break;
+            if (r->err != 0) {
+                error_status(r);
+                break;
+            }
+            cache_merge_headers(&app.cache, r->msgs, r->nmsgs);
+            save_cache();
+            refill_keep_selection();
+            if (r->exhausted)
+                app.more_left = false;
+            say(r->nmsgs == 0 ? "No older messages." : "");
+            break;
+        case NJ_SAVE:
+            end_save();
+            if (r->err != 0) {
+                error_status(r);
+            } else {
+                char text[320], size[24];
+                snprintf(size, sizeof size, "%zu", r->saved);
+                snprintf(text, sizeof text, "Saved %s (%s bytes).", app.save_name, size);
+                say(text);
             }
             break;
         }
@@ -494,6 +815,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     switch (*(int *)arg) {
     case M_ACCOUNT: do_account(); break;
     case M_REFRESH: do_refresh(); break;
+    case M_UNREAD: do_unread(); break;
+    case M_FLAG: do_flag(); break;
+    case M_DELETE: do_delete(); break;
+    case M_MORE: do_more(); break;
+    case M_SAVE: do_save(); break;
+    case M_STOP: net_stop_job(); break;
     case M_QUIT: ui_quit(); break;
     }
 }
@@ -502,6 +829,8 @@ static void on_resized(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)event; (void)user;
     const ui_size *s = arg;
+    app.w = s->w;
+    app.h = s->h;
     layout(s->w, s->h);
 }
 
@@ -519,14 +848,17 @@ int main(void)
         return 1;
     }
     app.cur = -1;
+    app.w = WIN_W;
+    app.h = WIN_H;
     app.win = ui_window_new("Mail", WIN_W, WIN_H, UI_RESIZABLE);
     if (app.win != NULL) {
         app.tree = ui_tree_new(app.win, 0, 0, TREE_W, WIN_H - ST_H);
         app.list = ui_list_new(app.win, TREE_W, 0, WIN_W - TREE_W, LIST_H, 0);
+        app.att = ui_list_new(app.win, TREE_W, LIST_H, WIN_W - TREE_W, ATT_H, 0);
         app.md = ui_md_new(app.win, TREE_W, LIST_H, WIN_W - TREE_W, WIN_H - ST_H - LIST_H, 0);
         app.status = ui_label_new(app.win, 2, WIN_H - ST_H, WIN_W - 4, ST_H, "");
     }
-    if (app.win == NULL || app.tree == NULL || app.list == NULL || app.md == NULL || app.status == NULL) {
+    if (app.win == NULL || app.tree == NULL || app.list == NULL || app.att == NULL || app.md == NULL || app.status == NULL) {
         fprintf(stderr, "mail: can't make the window: %s\n", strerror(errno));
         ui_exit();
         return 1;
@@ -542,12 +874,22 @@ int main(void)
         { 1, 0, M_REFRESH, 0, WM_KEY_HID(HID_F5), "Refresh" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_QUIT, WM_MOD_CTRL, 'q', "Quit" },
+        { 0, 0, 0, 0, 0, "Message" },
+        { 1, 0, M_UNREAD, WM_MOD_CTRL, 'u', "Mark unread" },
+        { 1, 0, M_FLAG, WM_MOD_CTRL, 'l', "Flag / Unflag" },
+        { 1, 0, M_DELETE, 0, WM_KEY_HID(HID_DELETE), "Delete" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+        { 1, 0, M_MORE, 0, 0, "Load older messages" },
+        { 1, 0, M_SAVE, 0, 0, "Save attachment..." },
+        { 1, 0, M_STOP, WM_MOD_CTRL, '.', "Stop saving" },
     };
     ui_window_set_menu(app.win, items, sizeof items / sizeof items[0]);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     ui_on(app.tree, UI_CHANGED, on_tree, NULL);
     ui_on(app.list, UI_CHANGED, on_list, NULL);
+    ui_on(app.att, UI_ACTIVATE, on_att, NULL);
+    ui_widget_show(app.att, false);
     layout(WIN_W, WIN_H);
 
     int fd = net_start();
@@ -573,6 +915,7 @@ int main(void)
     ui_widget_focus(app.list);
     ui_run();
     net_stop();
+    free(app.atts);
     cache_free(&app.cache);
     free(app.folders);
     memset(&app.acct, 0, sizeof app.acct);

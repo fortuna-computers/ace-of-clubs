@@ -94,7 +94,9 @@ static void test_merge_flags_drop(void)
     uint32_t keep[] = { 6, 3, 100 };       // any order; 100 is not cached
     CHECK(cache_drop_missing(&c, keep, 3) == 1);
     CHECK(c.n == 2 && c.msg[0].uid == 3 && c.msg[1].uid == 6);
-    CHECK(cache_drop_missing(&c, keep, 0) == 2 && c.n == 0);
+    CHECK(cache_remove(&c, 3) == 0 && c.n == 1 && c.msg[0].uid == 6);
+    CHECK(cache_remove(&c, 3) == -1 && errno == ENOENT);
+    CHECK(cache_drop_missing(&c, keep, 0) == 1 && c.n == 0);
     CHECK(cache_top_uid(&c) == 0);
     cache_free(&c);
 }

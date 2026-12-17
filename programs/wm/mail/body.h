@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "imap_parse.h"
+#include "mime.h"
 
 #define BODY_TEXT_MAX (256u * 1024)     // longer text is cut, with a note
 
@@ -30,5 +31,19 @@ char *body_render(const char *hdrs, size_t hlen, const char *text);
 // "17-Jul-1996 02:44:25 -0700" (IMAP INTERNALDATE) as seconds since the epoch; 0 if it
 // doesn't parse.
 int64_t body_parse_internaldate(const char *s);
+
+// Saving an attachment: the part arrives in chunks of any size and is decoded as it goes.
+typedef struct {
+    int kind;                   // 0 as is, 1 base64, 2 quoted-printable
+    mime_b64_t b64;
+    char carry[4];              // quoted-printable: a cut `=XX` waiting for its end
+    size_t ncarry;
+} body_stream_t;
+
+void body_stream_init(body_stream_t *st, const char *encoding);
+
+// Decodes in[0..len) into out, which needs len + 4 bytes. Returns the bytes written, or -1
+// with errno EILSEQ (a bad base64 character) or ENOMEM.
+long body_stream_feed(body_stream_t *st, const char *in, size_t len, uint8_t *out);
 
 #endif

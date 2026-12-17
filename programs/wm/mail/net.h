@@ -16,6 +16,10 @@ typedef enum {
     NJ_FOLDERS,     // LIST
     NJ_SYNC,        // SELECT, new headers, flags of the cached window, the folder's current UIDs
     NJ_BODY,        // the structure, the header and the text of one message
+    NJ_FLAGS,       // add or remove \Seen / \Flagged on one message
+    NJ_DELETE,      // move one message to dest, or (no dest) remove it for good
+    NJ_MORE,        // headers of the (up to) 50 messages below low_uid
+    NJ_SAVE,        // one attachment, decoded, into a file
 } net_kind_t;
 
 typedef struct {
@@ -26,7 +30,21 @@ typedef struct {
     uint32_t top_uid;       // SYNC: highest and lowest cached UID (0: none)
     uint32_t low_uid;
     unsigned first_n;       // SYNC: how many messages to list when nothing is cached
+    unsigned flag_bits;     // FLAGS: IMAP_F_SEEN and/or IMAP_F_FLAGGED
+    bool add;               // FLAGS: add (else remove) them
+    char dest[256];         // DELETE: raw name of the Trash folder ("": expunge in place)
+    char section[24];       // SAVE: the part, its transfer encoding and the file
+    char encoding[24];
+    char path[256];
 } net_job_t;
+
+typedef struct {
+    char name[256];         // the file name, or "type/subtype" when it has none
+    char type[64];          // "image/png"
+    char section[24];
+    char encoding[24];
+    uint32_t size;          // bytes as sent (encoded)
+} net_att_t;
 
 typedef struct {
     net_kind_t kind;
@@ -45,6 +63,10 @@ typedef struct {
     uint32_t *uids;         // SYNC: the UIDs the server has from low_uid up (or the newest first_n)
     size_t nuids;
     char *text;             // BODY: Markdown for the view
+    net_att_t *atts;        // BODY: the parts that are not the text shown
+    size_t natts;
+    bool exhausted;         // MORE: nothing older is left
+    size_t saved;           // SAVE: bytes written
 } net_result_t;
 
 // Starts the thread. Returns the descriptor that becomes readable when a result is waiting,
@@ -61,6 +83,11 @@ int net_submit(const net_job_t *j);
 // Next finished job, or NULL (and the pipe byte is consumed when the queue is empty).
 net_result_t *net_take(void);
 void net_result_free(net_result_t *r);
+
+// Bytes written so far by the SAVE job that runs (0 when none), and a request to stop it:
+// the job fails with ECANCELED and removes its file. Callable from the UI thread any time.
+size_t net_progress(void);
+void net_stop_job(void);
 
 // Cancels what runs, joins the thread, frees everything.
 void net_stop(void);

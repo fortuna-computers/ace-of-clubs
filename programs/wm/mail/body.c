@@ -245,3 +245,45 @@ int64_t body_parse_internaldate(const char *s)
     }
     return days_from_civil(y, m, d) * 86400 + hh * 3600 + mm * 60 + ss - off;
 }
+
+void body_stream_init(body_stream_t *st, const char *encoding)
+{
+    memset(st, 0, sizeof *st);
+    if (strcmp(encoding, "base64") == 0) {
+        st->kind = 1;
+        mime_b64_init(&st->b64);
+    } else if (strcmp(encoding, "quoted-printable") == 0) {
+        st->kind = 2;
+    }
+}
+
+long body_stream_feed(body_stream_t *st, const char *in, size_t len, uint8_t *out)
+{
+    if (st->kind == 0) {
+        memcpy(out, in, len);
+        return (long)len;
+    }
+    if (st->kind == 1) {
+        long n = mime_b64_feed(&st->b64, in, len, out, len + 4);
+        if (n < 0)
+            errno = EILSEQ;
+        return n;
+    }
+    size_t total = st->ncarry + len;
+    char *buf = malloc(total + 1);
+    if (buf == NULL) {
+        errno = ENOMEM;
+        return -1;
+    }
+    memcpy(buf, st->carry, st->ncarry);
+    memcpy(buf + st->ncarry, in, len);
+    size_t used;
+    // out has len + 4 bytes and the carry is at most 3 bytes: the output fits.
+    size_t n = mime_qp_decode(buf, total, out, len + 4, &used);
+    st->ncarry = total - used;
+    if (st->ncarry > sizeof st->carry)
+        st->ncarry = sizeof st->carry;     // cannot happen: only a cut `=XX` or `=CRLF` is left
+    memcpy(st->carry, buf + used, st->ncarry);
+    free(buf);
+    return (long)n;
+}

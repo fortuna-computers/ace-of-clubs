@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,7 @@
 #define PART_MAX (1024u * 1024)         // bytes of a body fetched
 #define HEADER_MAX (32u * 1024)
 #define TIMEOUT_MS 30000
+#define ATT_MAX 32
 
 static struct {
     mtx_t lock;
@@ -36,6 +38,8 @@ static struct {
     imap_t *imap;
     char selected[256];
     imap_sel_t sel;
+    atomic_size_t progress;
+    atomic_bool stop_job;
 } g;
 
 // ---- Jobs, on the thread ----------------------------------------------------------------
@@ -259,6 +263,31 @@ static int sink_write(void *user, const char *buf, size_t n)
     return 0;
 }
 
+// The parts that are not the text shown (p): files, images, anything with a name.
+static void collect_atts(const mime_part_t *x, const mime_part_t *shown, net_result_t *r)
+{
+    if (x->nkids > 0) {
+        for (size_t i = 0; i < x->nkids; i++)
+            collect_atts(&x->kids[i], shown, r);
+        return;
+    }
+    if (x == shown || r->natts >= ATT_MAX)
+        return;
+    if (x->filename[0] == '\0' && strcmp(x->disposition, "attachment") != 0 && strcmp(x->type, "text") == 0)
+        return;
+    if (r->atts == NULL) {
+        r->atts = calloc(ATT_MAX, sizeof *r->atts);
+        if (r->atts == NULL)
+            return;
+    }
+    net_att_t *a = &r->atts[r->natts++];
+    snprintf(a->type, sizeof a->type, "%s/%s", x->type, x->subtype);
+    snprintf(a->name, sizeof a->name, "%s", x->filename[0] != '\0' ? x->filename : a->type);
+    snprintf(a->section, sizeof a->section, "%s", x->section);
+    snprintf(a->encoding, sizeof a->encoding, "%s", x->encoding);
+    a->size = x->size;
+}
+
 static void do_body(const net_job_t *j, net_result_t *r)
 {
     if (!select_ok(j->folder, r))
@@ -272,6 +301,7 @@ static void do_body(const net_job_t *j, net_result_t *r)
     }
     bool html;
     const mime_part_t *p = body_pick(root, &html);
+    collect_atts(root, p, r);
     sink_t hdr = { 0 }, part = { 0 };
     char *text = NULL;
     errno = 0;
@@ -314,6 +344,151 @@ done:
     imap_part_free(root);
 }
 
+#define MORE_N 50
+
+static void do_more(const net_job_t *j, net_result_t *r)
+{
+    if (!select_ok(j->folder, r))
+        return;
+    if (j->low_uid <= 1) {
+        r->exhausted = true;
+        return;
+    }
+    char crit[48];
+    snprintf(crit, sizeof crit, "UID 1:%u", (unsigned)(j->low_uid - 1));
+    errno = 0;
+    if (imap_search_uids(g.imap, crit, &r->uids, &r->nuids) < 0) {
+        fail(r, "can't list the messages", g.imap);
+        after_fail(r);
+        return;
+    }
+    r->exhausted = r->nuids <= MORE_N;
+    if (r->nuids == 0)
+        return;
+    size_t first = r->nuids > MORE_N ? r->nuids - MORE_N : 0;
+    char set[48];
+    snprintf(set, sizeof set, "%u:%u", (unsigned)r->uids[first], (unsigned)r->uids[r->nuids - 1]);
+    collect_t heads = { .above = 0 };
+    errno = 0;
+    if (imap_fetch_headers(g.imap, set, on_headers, &heads) < 0 || heads.oom) {
+        if (heads.oom)
+            errno = ENOMEM;
+        fail(r, "can't read the headers", g.imap);
+        after_fail(r);
+        free(heads.v);
+        return;
+    }
+    r->msgs = heads.v;
+    r->nmsgs = heads.n;
+    free(r->uids);      // the cache is not told these: they are only older messages
+    r->uids = NULL;
+    r->nuids = 0;
+}
+
+static void do_flags(const net_job_t *j, net_result_t *r)
+{
+    char names[40] = "";
+    if (j->flag_bits & IMAP_F_SEEN)
+        strcat(names, "\\Seen");
+    if (j->flag_bits & IMAP_F_FLAGGED)
+        strcat(names, names[0] != '\0' ? " \\Flagged" : "\\Flagged");
+    if (!select_ok(j->folder, r))
+        return;
+    char set[16];
+    snprintf(set, sizeof set, "%u", (unsigned)j->uid);
+    errno = 0;
+    if (imap_store_flags(g.imap, set, names, j->add) < 0) {
+        fail(r, "can't change the flags", g.imap);
+        after_fail(r);
+    }
+}
+
+static void do_delete(const net_job_t *j, net_result_t *r)
+{
+    if (!select_ok(j->folder, r))
+        return;
+    char set[16];
+    snprintf(set, sizeof set, "%u", (unsigned)j->uid);
+    errno = 0;
+    int rc = j->dest[0] != '\0' ? imap_move(g.imap, set, j->dest) : imap_delete(g.imap, set);
+    if (rc < 0) {
+        fail(r, "can't delete the message", g.imap);
+        after_fail(r);
+    }
+}
+
+typedef struct {
+    FILE *f;
+    body_stream_t dec;
+    uint8_t *buf;
+    size_t cap, written;
+    int werr;           // errno of a failed write or decode
+} save_t;
+
+static int save_write(void *user, const char *data, size_t n)
+{
+    save_t *s = user;
+    if (atomic_load(&g.stop_job))
+        return 1;
+    if (n + 4 > s->cap) {
+        uint8_t *b = realloc(s->buf, n + 4);
+        if (b == NULL) {
+            s->werr = ENOMEM;
+            return 1;
+        }
+        s->buf = b;
+        s->cap = n + 4;
+    }
+    long k = body_stream_feed(&s->dec, data, n, s->buf);
+    if (k < 0) {
+        s->werr = errno;
+        return 1;
+    }
+    if (k > 0 && fwrite(s->buf, 1, (size_t)k, s->f) != (size_t)k) {
+        s->werr = errno != 0 ? errno : EIO;
+        return 1;
+    }
+    s->written += (size_t)k;
+    atomic_store(&g.progress, s->written);
+    return 0;
+}
+
+static void do_save(const net_job_t *j, net_result_t *r)
+{
+    if (!select_ok(j->folder, r))
+        return;
+    save_t s = { 0 };
+    s.f = fopen(j->path, "wb");
+    if (s.f == NULL) {
+        r->err = errno != 0 ? errno : EIO;
+        snprintf(r->msg, sizeof r->msg, "can't write %.120s: %s", j->path, strerror(r->err));
+        return;
+    }
+    body_stream_init(&s.dec, j->encoding);
+    atomic_store(&g.progress, 0);
+    errno = 0;
+    int rc = imap_fetch_part(g.imap, j->uid, j->section, 0x7fffffff, save_write, &s);
+    bool close_bad = fclose(s.f) != 0;
+    if (rc < 0 || s.werr != 0 || close_bad) {
+        if (s.werr != 0) {
+            r->err = s.werr;
+            snprintf(r->msg, sizeof r->msg, "can't save %.120s: %s", j->path, strerror(s.werr));
+            drop_connection();      // the part was left half read
+        } else if (close_bad && rc >= 0) {
+            r->err = errno != 0 ? errno : EIO;
+            snprintf(r->msg, sizeof r->msg, "can't write %.120s: %s", j->path, strerror(r->err));
+        } else {
+            fail(r, atomic_load(&g.stop_job) ? "stopped" : "can't read the attachment", g.imap);
+            after_fail(r);
+        }
+        remove(j->path);
+    } else {
+        r->saved = s.written;
+    }
+    free(s.buf);
+    atomic_store(&g.progress, 0);
+}
+
 static void run_job(const net_job_t *j, net_result_t *r)
 {
     r->kind = j->kind;
@@ -325,6 +500,10 @@ static void run_job(const net_job_t *j, net_result_t *r)
     case NJ_FOLDERS: do_folders(r); break;
     case NJ_SYNC: do_sync(j, r); break;
     case NJ_BODY: do_body(j, r); break;
+    case NJ_FLAGS: do_flags(j, r); break;
+    case NJ_DELETE: do_delete(j, r); break;
+    case NJ_MORE: do_more(j, r); break;
+    case NJ_SAVE: do_save(j, r); break;
     }
 }
 
@@ -347,6 +526,7 @@ static int worker(void *arg)
         net_result_t *r = calloc(1, sizeof *r);
         if (r == NULL)
             continue;
+        atomic_store(&g.stop_job, false);
         run_job(&job, r);
         mtx_lock(&g.lock);
         if (g.nresults < sizeof g.results / sizeof g.results[0]) {
@@ -445,7 +625,18 @@ void net_result_free(net_result_t *r)
     free(r->flags);
     free(r->uids);
     free(r->text);
+    free(r->atts);
     free(r);
+}
+
+size_t net_progress(void)
+{
+    return atomic_load(&g.progress);
+}
+
+void net_stop_job(void)
+{
+    atomic_store(&g.stop_job, true);
 }
 
 void net_stop(void)

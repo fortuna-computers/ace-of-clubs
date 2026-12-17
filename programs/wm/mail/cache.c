@@ -295,6 +295,18 @@ int cache_set_flags(cache_t *c, uint32_t uid, uint32_t flags)
     return 0;
 }
 
+int cache_remove(cache_t *c, uint32_t uid)
+{
+    for (size_t i = 0; i < c->n; i++)
+        if (c->msg[i].uid == uid) {
+            memmove(&c->msg[i], &c->msg[i + 1], (c->n - i - 1) * sizeof c->msg[0]);
+            c->n--;
+            return 0;
+        }
+    errno = ENOENT;
+    return -1;
+}
+
 size_t cache_drop_missing(cache_t *c, const uint32_t *uids, size_t n)
 {
     uint32_t *sorted = malloc((n != 0 ? n : 1) * sizeof *sorted);

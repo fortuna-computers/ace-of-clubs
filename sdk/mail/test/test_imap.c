@@ -276,6 +276,8 @@ static void test_session(void)
     CHECK(imap_move(m, "100", "[Gmail]/Trash") == 0);
     CHECK(strstr(seen, "UID MOVE 100 \"[Gmail]/Trash\"") != NULL);
     CHECK(strstr(seen, "UID COPY") == NULL);
+    CHECK(imap_delete(m, "100") == 0);
+    CHECK(strstr(seen, "UID STORE 100 +FLAGS.SILENT (\\Deleted)") != NULL);
     imap_close(m);
     CHECK(strstr(seen, "LOGOUT") != NULL);
     pthread_join(t, NULL);

@@ -2,7 +2,8 @@
 
 Reads e-mail over IMAP in a window, Gmail first. It shows the folders, the messages of a folder
 and the text of the one you pick. The headers of each folder are kept on the SD card, so a folder
-opens at once, even with Wi-Fi off. Sending, flagging, deleting and attachments are not built yet.
+opens at once, even with Wi-Fi off. You can mark, flag and delete messages and save attachments;
+sending is not built yet.
 Start it from the Start menu (**Accessories**, **Mail**).
 
 ## Setting up Gmail
@@ -43,6 +44,19 @@ messages deleted elsewhere. The cache holds 500 messages per folder, in
 `/sd/var/mail/<address>/<folder>.idx`, and is emptied when the server renumbers the folder
 (UIDVALIDITY). Message bodies are never cached: each is fetched when you pick it.
 
+Opening a message marks it read (`\Seen`, on the server and in the cache). A message with
+attachments (any part that is not the text shown) gets a small list between the message list and
+the text: a line per attachment with its name and size. Double-click or press Enter on one, or use
+**Message > Save attachment...**, to pick a file name and save it (decoded) to the SD card; the
+status line shows the bytes saved, and **Message > Stop saving** cancels (the partial file is
+removed). The folder you save to is remembered while the window is open. Saving is one job on the
+network thread, so other actions wait for it.
+
+**Load older messages** fetches the next 50 messages below the oldest one listed (the cache keeps
+500 per folder). **Delete** moves the message to the Trash folder the server marks (Gmail:
+`[Gmail]/Trash`) without asking; in the Trash itself, or when the account has no Trash folder, it
+asks and then removes the message for good.
+
 The status line at the bottom shows what is happening (`Connecting...`, `Loading the message...`)
 and what failed. When the server can't be reached it says `Offline: showing cached headers`. A
 wrong App Password says so and points to **Mail > Account...**.
@@ -54,6 +68,12 @@ wrong App Password says so and points to **Mail > Account...**.
 | Mail > Account... | | the account dialog |
 | Mail > Refresh | F5 | syncs the open folder (first connects, if it never did) |
 | Mail > Quit | Ctrl+Q | |
+| Message > Mark unread | Ctrl+U | clears `\Seen` on the picked message |
+| Message > Flag / Unflag | Ctrl+L | toggles `\Flagged` (`!` in the list) |
+| Message > Delete | Del | to Trash, or for good in the Trash |
+| Message > Load older messages | | the 50 messages below the oldest listed |
+| Message > Save attachment... | | saves the picked attachment (the only one, if just one) |
+| Message > Stop saving | Ctrl+. | cancels a save |
 
 The open folder is also refreshed every `check` minutes.
 

@@ -65,6 +65,10 @@ int imap_store_flags(imap_t *m, const char *uid_set, const char *flags, bool add
 // without UIDPLUS).
 int imap_move(imap_t *m, const char *uid_set, const char *raw_folder);
 
+// Removes messages of the selected folder for good: +FLAGS \Deleted, then UID EXPUNGE
+// (EXPUNGE without UIDPLUS, which also removes other messages already marked \Deleted).
+int imap_delete(imap_t *m, const char *uid_set);
+
 int imap_noop(imap_t *m);
 
 // The server's capability atoms (space separated), as of the last CAPABILITY.

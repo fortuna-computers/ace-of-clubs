@@ -663,8 +663,14 @@ int imap_move(imap_t *m, const char *uid_set, const char *raw_folder)
     snprintf(cmd, sizeof cmd, "UID COPY %s %s", uid_set, q);
     if (run(m, "COPY", cmd, NULL, NULL) != 0)
         return -1;
+    return imap_delete(m, uid_set);
+}
+
+int imap_delete(imap_t *m, const char *uid_set)
+{
     if (imap_store_flags(m, uid_set, "\\Deleted", true) != 0)
         return -1;
+    char cmd[100];
     if (imap_has_cap(m->caps, "UIDPLUS")) {
         snprintf(cmd, sizeof cmd, "UID EXPUNGE %s", uid_set);
         return run(m, "EXPUNGE", cmd, NULL, NULL);

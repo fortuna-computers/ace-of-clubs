@@ -211,6 +211,7 @@ int imap_fetch_part(imap_t *m, uint32_t uid, const char *section, size_t max,
                     int (*sink)(void *user, const char *buf, size_t n), void *user);
 int imap_store_flags(imap_t *m, const char *uid_set, const char *flags, bool add);
 int imap_move(imap_t *m, const char *uid_set, const char *raw_folder);
+int imap_delete(imap_t *m, const char *uid_set);
 int imap_noop(imap_t *m);
 ```
 
@@ -224,6 +225,7 @@ int imap_noop(imap_t *m);
 | `imap_fetch_structure` | `UID FETCH uid (BODYSTRUCTURE)`; `*root` to `imap_part_free` |
 | `imap_fetch_part` | `UID FETCH uid (BODY.PEEK[section]<0.max+1>)` |
 | `imap_store_flags` | `UID STORE set +FLAGS.SILENT (flags)` or `-FLAGS.SILENT` |
+| `imap_delete` | `+FLAGS.SILENT (\Deleted)`, then `UID EXPUNGE` (`EXPUNGE` without `UIDPLUS`): removes the messages for good |
 | `imap_move` | `UID MOVE` if the server has `MOVE`; else `UID COPY`, `+FLAGS.SILENT (\Deleted)` and `UID EXPUNGE` (`EXPUNGE` without `UIDPLUS`) |
 | `imap_noop` | `NOOP` |
 

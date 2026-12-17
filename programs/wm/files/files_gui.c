@@ -31,7 +31,7 @@ static uint16_t le16(const unsigned char *p)
 
 static bool read_at(int fd, void *buf, size_t n, uint32_t off)
 {
-    return pread(fd, buf, n, (off_t)off) == (ssize_t)n;
+    return lseek(fd, (off_t)off, SEEK_SET) >= 0 && read(fd, buf, n) == (ssize_t)n;
 }
 
 static bool is_elf(const unsigned char *head, size_t n)

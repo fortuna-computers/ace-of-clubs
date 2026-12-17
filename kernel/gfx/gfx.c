@@ -21,6 +21,7 @@
 
 #include "drivers/gpu.h"
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "fortuna_client.h"
 #include "freertos/FreeRTOS.h"
@@ -43,6 +44,7 @@ static const char *TAG = "gfx";
 #define IRQ_WAIT_MS       1000
 #define DRAIN_CHUNKS_MAX  64     // 4 KB: more than the card queues
 
+_Static_assert(GFX_EVENT_EXPOSE == FC_EV_EXPOSE, "the ring knows the Expose type");
 _Static_assert(FC_EVENT_MAX_SIZE <= GFX_EVENT_MAX, "an event fits in the ring");
 
 static SemaphoreHandle_t open_lock;
@@ -62,10 +64,10 @@ static WORD_ALIGNED_ATTR uint8_t tx_buf[WRITE_CHUNK];   // internal RAM: DMA rea
 static WORD_ALIGNED_ATTR uint8_t rx_buf[WRITE_CHUNK];
 static uint32_t stream_errors;           // bytes that started no known event
 static uint32_t unread_drops;            // events dropped with no events fd
-static uint32_t logged_errors, logged_unread, logged_full;
+static uint32_t logged_errors, logged_unread, logged_full, logged_full_exposes;
 
 // Under ring_lock.
-static gfx_events_t ring;
+static gfx_events_t *ring;   // in PSRAM (8 KB), allocated by gfx_init
 
 // Written by the reader task before it gives info_arrived.
 static atomic_bool have_info;            // the card answered an info query once
@@ -78,7 +80,7 @@ static void store(const uint8_t *event, size_t n)
         return;
     }
     xSemaphoreTake(ring_lock, portMAX_DELAY);
-    gfx_events_put(&ring, event, n);
+    gfx_events_put(ring, event, n);
     xSemaphoreGive(ring_lock);
     xSemaphoreGive(arrived);
     if (change_hook != NULL)
@@ -112,19 +114,24 @@ static void feed(const uint8_t *bytes, size_t n)
 static void report_losses(void)
 {
     xSemaphoreTake(ring_lock, portMAX_DELAY);
-    uint32_t full = ring.dropped;
+    uint32_t full = ring->dropped;
+    uint32_t full_exposes = ring->dropped_exposes;
     xSemaphoreGive(ring_lock);
     if (stream_errors != logged_errors)
         ESP_LOGW(TAG, "event stream out of step: %lu bytes started no known event (%lu in all)",
                  (unsigned long)(stream_errors - logged_errors), (unsigned long)stream_errors);
     if (full != logged_full)
-        ESP_LOGW(TAG, "event ring full: dropped the %lu oldest events (%lu in all)",
+        ESP_LOGW(TAG, "event ring full: dropped %lu events (%lu in all)",
                  (unsigned long)(full - logged_full), (unsigned long)full);
+    if (full_exposes != logged_full_exposes)
+        ESP_LOGW(TAG, "event ring full: dropped %lu Exposes (%lu in all): the screen may miss a repaint",
+                 (unsigned long)(full_exposes - logged_full_exposes), (unsigned long)full_exposes);
     if (unread_drops != logged_unread)
         ESP_LOGI(TAG, "no events reader: dropped %lu events (%lu in all)",
                  (unsigned long)(unread_drops - logged_unread), (unsigned long)unread_drops);
     logged_errors = stream_errors;
     logged_full = full;
+    logged_full_exposes = full_exposes;
     logged_unread = unread_drops;
 }
 
@@ -319,8 +326,13 @@ void gfx_init(void)
         ESP_LOGE(TAG, "no memory for the locks; graphics card unusable");
         abort();
     }
+    ring = heap_caps_malloc(sizeof *ring, MALLOC_CAP_SPIRAM);
+    if (!ring) {
+        ESP_LOGE(TAG, "no memory for the event ring; graphics card unusable");
+        abort();
+    }
     fc_parser_init(&parser);
-    gfx_events_init(&ring);
+    gfx_events_init(ring);
     if (gpu_clock() == 0) {
         ESP_LOGW(TAG, "graphics card link not set up: no graphics");
         return;
@@ -356,7 +368,7 @@ int gfx_open(bool events)
         opens++;
         if (events) {
             xSemaphoreTake(ring_lock, portMAX_DELAY);
-            gfx_events_clear(&ring);
+            gfx_events_clear(ring);
             xSemaphoreGive(ring_lock);
             xSemaphoreTake(arrived, 0);
             events_open = true;
@@ -372,7 +384,7 @@ void gfx_close(bool events)
     if (events) {
         events_open = false;
         xSemaphoreTake(ring_lock, portMAX_DELAY);
-        gfx_events_clear(&ring);
+        gfx_events_clear(ring);
         xSemaphoreGive(ring_lock);
     }
     if (--opens == 0 && gfx_terminal_mode() != 0)
@@ -386,7 +398,7 @@ ssize_t gfx_read(void *buf, size_t len, unsigned ticks)
         return 0;
     for (;;) {
         xSemaphoreTake(ring_lock, portMAX_DELAY);
-        int n = gfx_events_take(&ring, buf, len);
+        int n = gfx_events_take(ring, buf, len);
         xSemaphoreGive(ring_lock);
         if (n < 0)
             return -EINVAL;
@@ -400,7 +412,7 @@ ssize_t gfx_read(void *buf, size_t len, unsigned ticks)
 bool gfx_readable(void)
 {
     xSemaphoreTake(ring_lock, portMAX_DELAY);
-    bool ready = ring.count > 0;
+    bool ready = ring->count > 0;
     xSemaphoreGive(ring_lock);
     return ready;
 }

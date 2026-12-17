@@ -8,7 +8,9 @@
 //
 // One lock keeps each write whole (never interleaved with another's), and
 // a reader task takes the card's events (on IRQ) into a ring that the one
-// events fd reads. While no events fd is open, events are dropped.
+// events fd reads. When the ring is full it drops other events before Exposes
+// (a lost Expose leaves part of the screen unpainted). While no events fd is
+// open, events are dropped.
 //
 // Errors are returned as negative errno values.
 #pragma once

@@ -8,7 +8,12 @@
 #include <stdint.h>
 
 // Bytes the ring holds, one length byte per event included.
-#define GFX_EVENTS_SIZE 4096
+#define GFX_EVENTS_SIZE 8192
+
+// An event's type, its first byte, for the card's Expose (checked against
+// fortuna_client.h in gfx.c). The ring keeps Exposes over other events: a lost
+// one leaves part of the screen unpainted.
+#define GFX_EVENT_EXPOSE 5
 
 // The largest event this ring takes (an event's length is kept in a byte).
 #define GFX_EVENT_MAX 255
@@ -18,15 +23,19 @@ typedef struct {
     size_t head;          // where the oldest event's length byte is
     size_t used;          // bytes in use (length bytes included)
     size_t count;         // events waiting
-    uint32_t dropped;     // events dropped to make room, ever
+    uint32_t dropped;     // events dropped to make room, ever (Exposes too)
+    uint32_t dropped_exposes;   // of those, the Exposes
 } gfx_events_t;
 
 // An empty ring; dropped back to 0.
 void gfx_events_init(gfx_events_t *r);
 
-// Store one whole event of n bytes (1..GFX_EVENT_MAX), dropping the oldest
-// whole events until it fits (each counted in dropped). Returns how many it
-// dropped, or -1 for a bad n (nothing changes).
+// Store one whole event of n bytes (1..GFX_EVENT_MAX). When it doesn't fit,
+// room is made by dropping whole events (each counted in dropped): the
+// oldest that is not an Expose, again and again; when only Exposes are
+// left, the new event itself if it is not an Expose, else the oldest Expose
+// (also counted in dropped_exposes). Returns how many events it dropped
+// (the new one included), or -1 for a bad n (nothing changes).
 int gfx_events_put(gfx_events_t *r, const uint8_t *event, size_t n);
 
 // Take as many whole events as fit in len bytes, oldest first, packed one

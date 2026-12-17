@@ -40,7 +40,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
-| 9.25 Bug: sometimes, when a window moves, the background is not fully redrawn: it keeps the plain background colour without the pattern until another window moves over it. 9.25a kernel event ring keeps Exposes (the likely cause); 9.25b WM logging, only if the hand check still shows it. | a: `.claude/plans/gfx-expose-ring.md` | a: S |  |
+| 9.25 Bug: sometimes, when a window moves, the background is not fully redrawn: it keeps the plain background colour without the pattern until another window moves over it. 9.25a kernel event ring keeps Exposes (the likely cause); 9.25b WM logging, only if the hand check still shows it. | a: developed, hand check pending | a: S |  |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 

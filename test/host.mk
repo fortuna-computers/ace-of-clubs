@@ -282,16 +282,16 @@ test_telnet_proto_FLAGS = -I ../programs/sh/telnet
 TESTS += test_ssh_crypto
 test_ssh_crypto_SRC   = ../programs/sh/ssh/test/test_ssh_crypto.c ../programs/sh/ssh/sha256.c \
                         ../programs/sh/ssh/wire.c ../programs/sh/ssh/cipher.c ../programs/sh/ssh/kex.c \
-                        ../programs/sh/ssh/b64.c
-test_ssh_crypto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/monocypher
+                        ../sdk/util/b64.c ../programs/sh/ssh/fingerprint.c
+test_ssh_crypto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/util -I ../sdk/monocypher
 test_ssh_crypto_LIBS  = $(B)/libmonocypher.a
 
 TESTS += test_ssh_proto
 test_ssh_proto_SRC   = ../programs/sh/ssh/test/test_ssh_proto.c ../programs/sh/ssh/ssh_proto.c \
                        ../programs/sh/ssh/ssh_conn.c ../programs/sh/ssh/known_hosts.c ../programs/sh/ssh/sha256.c \
                        ../programs/sh/ssh/wire.c ../programs/sh/ssh/cipher.c ../programs/sh/ssh/kex.c \
-                       ../programs/sh/ssh/b64.c
-test_ssh_proto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/monocypher
+                       ../sdk/util/b64.c ../programs/sh/ssh/fingerprint.c
+test_ssh_proto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/util -I ../sdk/monocypher
 test_ssh_proto_LIBS  = $(B)/libmonocypher.a
 
 TESTS += test_ssh_args
@@ -337,6 +337,10 @@ test_gopher_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/gopher
 TESTS += test_url
 test_url_SRC   = ../sdk/http/test/test_url.c ../sdk/http/url.c
 test_url_FLAGS = -I ../sdk/http
+
+TESTS += test_mime
+test_mime_SRC   = ../sdk/mail/test/test_mime.c ../sdk/mail/mime.c ../sdk/util/b64.c
+test_mime_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util
 
 TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c

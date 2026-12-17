@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "b64.h"
+#include "fingerprint.h"
 #include "monocypher.h"
 #include "ssh_int.h"
 

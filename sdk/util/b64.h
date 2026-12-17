@@ -1,4 +1,4 @@
-// Base64 (RFC 4648, with padding) and SSH host-key fingerprints (task 8.12a).
+// Base64 (RFC 4648, with padding), shared by ssh and the mail library (8.18a).
 // Pure C, host-tested.
 #pragma once
 #include <stddef.h>
@@ -15,7 +15,3 @@ size_t b64_encode(const uint8_t *p, size_t n, char *out);
 // any other character, a bad length or a full out fail. The decoded length,
 // or -1.
 long b64_decode(const char *s, size_t n, uint8_t *out, size_t cap);
-
-// "SHA256:" and the unpadded base64 of SHA-256(blob), as ssh-keygen -l prints.
-#define FINGERPRINT_LEN (7 + 43 + 1)
-void fingerprint(const uint8_t *blob, size_t n, char out[FINGERPRINT_LEN]);

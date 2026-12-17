@@ -338,8 +338,12 @@ TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
 test_http_FLAGS = -I ../sdk/http
 
+TESTS += test_http_cookie
+test_http_cookie_SRC   = ../sdk/http/test/test_http_cookie.c ../sdk/http/http_cookie.c ../sdk/http/url.c
+test_http_cookie_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/http
+
 TESTS += test_http_client
-test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c \
+test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_cookie.c \
                          ../sdk/http/url.c ../sdk/util/net_util.c
 test_http_client_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread
 

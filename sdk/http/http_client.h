@@ -8,8 +8,7 @@
 #include <stddef.h>
 
 #include "http.h"
-
-typedef struct http_jar http_jar;   // the cookie jar (task 14.3c); not used yet
+#include "http_cookie.h"
 
 typedef struct {
     const char *method;                         // "GET", "POST", "HEAD"...
@@ -23,7 +22,9 @@ typedef struct {
     bool insecure;                              // https without the certificate check (fetch -k)
     const char *cacert;                         // PEM file replacing the built-in CAs; NULL: built-in
     int cancel_fd;                              // readable: give up (ECANCELED); -1: none
-    http_jar *jar;                              // NULL: no cookies
+    http_jar *jar;                              // NULL: no cookies. Each hop sends its Cookie header
+                                                // (unless "headers" has one) and every hop's Set-Cookie
+                                                // is stored, also on redirects
 
     // Callbacks; each may be NULL. user is passed to all of them.
     // A status or header line of any response, without its line end (r->status is set).

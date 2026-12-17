@@ -60,7 +60,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 14.1 GUI polish: proportional fonts. |  |  |  |
 | 14.2 C compiler (+ the rest of binutils). |  |  |  |
-| 14.3 Web browser `web`: HTML with basic forms rendered on the Ace in `ui_md`, cookies, reader view through r.jina.ai. Decisions: web.md "Web browser (14.3)". Subtasks in order: a move fetch's URL/HTTP code to `sdk/http/` (S, Sonnet); b blocking client, fetch onto it (M, Opus); c cookie jar (S-M, Sonnet) — `web-http.md`; d HTML tokenizer (S-M, Sonnet); e HTML into the md model, `ui_md_set_html` (M, Opus); f form fields in model and layout (M, Opus); g form fields in the widget, `UI_FORM` (M, Opus) — `web-html.md`; h window, loading, links, history (M-L, Opus); i forms, cookies, downloads, search (M, Sonnet); j reader view, Start menu (S, Sonnet) — `web-browser.md`. | `web-http.md`, `web-html.md`, `web-browser.md` | 10 subtasks, S to M-L | per subtask |
+| 14.3 Web browser `web`: HTML with basic forms rendered on the Ace in `ui_md`, cookies, reader view through r.jina.ai. Decisions: web.md "Web browser (14.3)". Subtasks in order (a-c done, see Part 2): d HTML tokenizer (S-M, Sonnet); e HTML into the md model, `ui_md_set_html` (M, Opus); f form fields in model and layout (M, Opus); g form fields in the widget, `UI_FORM` (M, Opus) — `web-html.md`; h window, loading, links, history (M-L, Opus); i forms, cookies, downloads, search (M, Sonnet); j reader view, Start menu (S, Sonnet) — `web-browser.md`. | `web-html.md`, `web-browser.md` | 7 subtasks left, S to M-L | per subtask |
 | 14.4 Emulator on the PC. |  |  |  |
 | 14.5 Parallel or QSPI link to the graphics card. |  |  |  |
 | 14.6 Port DOOM. |  |  |  |
@@ -374,6 +374,7 @@ What the shell (3) needs from the kernel.
 
 ### 14. Far future
 
+- [x] 14.3a-c SDK HTTP library `sdk/http/` for the web browser: a fetch's URL and HTTP code moved there, b blocking client `http_run` (fetch runs on it), c cookie jar `http_cookie.[ch]` used by `http_run` (`modules/apps/http.md`, `doc/developer/http.md`).
 - [x] 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`): a ABI additions (`fsync`, `realpath`, `qsort_r`), b vendor libgit2 and offline `git`, c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs (`doc/user/apps/shell/git.md`), e IDE Git menu and buttons (Commit + Push, Pull, Status; `doc/user/apps/gui/ide.md` "Git") (done 2026-12-15).
 
 ### 16. Bugs and improvements

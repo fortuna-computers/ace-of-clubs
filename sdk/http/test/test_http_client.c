@@ -64,6 +64,9 @@ static void serve(int s)
         reply = "HTTP/1.1 307 Temporary\r\nLocation: /echo\r\nContent-Length: 0\r\n\r\n";
     else if (strncmp(req, "POST /echo ", 11) == 0)
         reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+    else if (strncmp(req, "GET /setc ", 10) == 0)
+        reply = "HTTP/1.1 302 Found\r\nSet-Cookie: sid=abc; Path=/\r\nSet-Cookie: t=1; Path=/other\r\n"
+                "Location: /ok\r\nContent-Length: 0\r\n\r\n";
     else if (strncmp(req, "GET /loop ", 10) == 0)
         reply = "HTTP/1.1 302 Found\r\nLocation: /loop\r\nContent-Length: 0\r\n\r\n";
     else if (strncmp(req, "GET /cut ", 9) == 0)
@@ -242,6 +245,24 @@ int main(void)
     rq = make(&g, "GET", "/cut", 0);
     CHECK(http_run(&rq, err, sizeof err) == -1 && errno == ECONNRESET);
     CHECK(err[0] != '\0');
+
+    // a 302 that sets cookies: the next hop sends the one whose path matches, and so does a later request
+    http_jar *jar = http_jar_new();
+    rq = make(&g, "GET", "/setc", 5);
+    rq.jar = jar;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, "hello world") == 0);
+    CHECK(strstr(last_request, "Cookie: sid=abc\r\n") != NULL && strstr(last_request, "t=1") == NULL);
+    CHECK(http_jar_count(jar) == 2);
+    rq = make(&g, "GET", "/nf", 0);
+    rq.jar = jar;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strstr(last_request, "Cookie: sid=abc\r\n") != NULL);
+    // a Cookie header from the caller wins over the jar
+    const char *own[] = { "Cookie: mine=1" };
+    rq.headers = own;
+    rq.nheaders = 1;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strstr(last_request, "Cookie: mine=1\r\n") != NULL &&
+          strstr(last_request, "sid=") == NULL);
+    http_jar_free(jar);
 
     // a callback that aborts
     rq = make(&g, "GET", "/ok", 0);

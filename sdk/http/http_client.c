@@ -36,6 +36,8 @@ typedef struct {
     int status;
     char location[HTTP_LOCATION_MAX];
     int aborted;                    // a callback said -1
+    char setcookie[4200];           // a Set-Cookie value being handed to the jar
+    char cookie_hdr[4200];          // "Cookie: ..." of the current hop
 } run_t;
 
 // Records the failure (the message goes to the caller's err) and returns -1.
@@ -205,6 +207,13 @@ static void on_line(void *ctx, const http_resp_t *r, const char *line, size_t le
 {
     run_t *c = ctx;
     trace(c, "< ", line, len);
+    static const char sc[] = "Set-Cookie:";
+    if (c->rq->jar != NULL && len > sizeof sc - 1 && strncasecmp(line, sc, sizeof sc - 1) == 0 &&
+        len - (sizeof sc - 1) < sizeof c->setcookie) {      // a longer one is refused anyway
+        memcpy(c->setcookie, line + sizeof sc - 1, len - (sizeof sc - 1));
+        c->setcookie[len - (sizeof sc - 1)] = '\0';
+        http_jar_set(c->rq->jar, c->final_url, c->setcookie, time(NULL));
+    }
     if (c->rq->on_line != NULL)
         c->rq->on_line(c->rq->user, r, line, len);
 }
@@ -289,8 +298,24 @@ static int hop(run_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
         fail(c, ENOMEM, "out of memory");
         return HOP_FAIL;
     }
+    // The jar's cookies for this URL, unless the caller sent a Cookie header of their own.
+    const char *hdrs[MAX_HEADERS + 1];
+    int nh = c->nheaders;
+    memcpy(hdrs, c->send_headers, sizeof(const char *) * (size_t)nh);
+    if (c->rq->jar != NULL) {
+        int has_cookie = 0;
+        for (int i = 0; i < nh; i++)
+            if (strncasecmp(hdrs[i], "Cookie:", 7) == 0)
+                has_cookie = 1;
+        int n = has_cookie ? 0 : http_jar_header(c->rq->jar, c->final_url, time(NULL),
+                                                 c->cookie_hdr + 8, sizeof c->cookie_hdr - 8);
+        if (n > 0) {
+            memcpy(c->cookie_hdr, "Cookie: ", 8);
+            hdrs[nh++] = c->cookie_hdr;
+        }
+    }
     int hl = http_request_build(head, HEAD_MAX, rq->method, u, rq->data != NULL ? (long long)rq->data_len : -1,
-                                rq->content_type, c->send_headers, c->nheaders);
+                                rq->content_type, hdrs, nh);
     if (hl < 0) {
         fail(c, EMSGSIZE, "request too long");
         free(head);

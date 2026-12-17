@@ -36,7 +36,7 @@ static void test_terrain(void)
         lander_init(&a, seed);
         for (int i = 0; i < LANDER_POINTS; i++)
             assert(a.terrain[i] >= LANDER_YMIN && a.terrain[i] <= LANDER_YMAX);
-        assert(a.pad_len[0] == 3 && a.pad_len[1] == 2);
+        assert(a.pad_len[0] == 4 && a.pad_len[1] == 3);
         for (int p = 0; p < 2; p++) {       // flat, inside the field
             int s = a.pad_start[p];
             assert(s >= 1 && s + a.pad_len[p] <= LANDER_POINTS - 1);
@@ -53,29 +53,29 @@ static void test_start_and_fall(void)
     lander_t l;
     lander_init(&l, 5);
     assert(l.ships == 3 && l.score == 0 && l.fuel == 1000 && l.angle == 0);
-    assert(near(l.x, 40) && near(l.y, 30) && near(l.vx, 0.5f) && near(l.vy, 0));
+    assert(near(l.x, 40) && near(l.y, 30) && near(l.vx, 0.4f) && near(l.vy, 0));
     for (int i = 0; i < 50; i++)
         lander_tick(&l, false);
-    assert(near(l.vy, 0.02f * 50) && near(l.vx, 0.5f) && l.fuel == 1000);
+    assert(near(l.vy, 0.015f * 50) && near(l.vx, 0.4f) && l.fuel == 1000);
 }
 
 static void test_thrust(void)
 {
     lander_t l;
     lander_init(&l, 5);
-    lander_tick(&l, true);                  // 0.02 down, 0.05 up
-    assert(near(l.vy, -0.03f) && l.fuel == 999 && l.thrusting);
+    lander_tick(&l, true);                  // 0.015 down, 0.05 up
+    assert(near(l.vy, -0.035f) && l.fuel == 999 && l.thrusting);
     lander_tick(&l, false);
     assert(!l.thrusting && l.fuel == 999);
     lander_init(&l, 5);
     l.fuel = 0;
     lander_tick(&l, true);
-    assert(near(l.vy, 0.02f) && l.fuel == 0 && !l.thrusting);   // no fuel, no thrust
+    assert(near(l.vy, 0.015f) && l.fuel == 0 && !l.thrusting);   // no fuel, no thrust
     lander_init(&l, 5);                     // tilted thrust pushes sideways
     lander_rotate(&l, 1);
     lander_rotate(&l, 1);                   // 30 degrees
     lander_tick(&l, true);
-    assert(near(l.vx, 0.5f + 0.05f * 0.5f));
+    assert(near(l.vx, 0.4f + 0.05f * 0.5f));
 }
 
 static void test_trig(void)
@@ -155,6 +155,15 @@ static void test_landing(void)
     for (int i = 0; i < 100 && l.state == LANDER_FLYING; i++)
         lander_tick(&l, false);
     assert(l.mult == 2 && l.gain == (50 + 100) * 2);
+
+    lander_next(&l);                        // a slight tilt, just under the limits, still lands
+    over_pad(&l, 0);
+    l.angle = LANDER_MAX_TILT;
+    l.vx = LANDER_MAX_VX - 0.05f;
+    l.vy = LANDER_MAX_VY - 0.1f;
+    for (int i = 0; i < 100 && l.state == LANDER_FLYING; i++)
+        lander_tick(&l, false);
+    assert(l.state == LANDER_LANDED);
 }
 
 static void crash_case(void (*setup)(lander_t *))
@@ -170,9 +179,9 @@ static void crash_case(void (*setup)(lander_t *))
     assert(lander_events(&l) == LANDER_EV_CRASHED);
 }
 
-static void too_fast(lander_t *l) { l->vy = 1.0f; }
-static void too_sideways(lander_t *l) { l->vx = 0.4f; }
-static void tilted(lander_t *l) { l->angle = 15; }
+static void too_fast(lander_t *l) { l->vy = LANDER_MAX_VY + 0.2f; }
+static void too_sideways(lander_t *l) { l->vx = LANDER_MAX_VX + 0.1f; }
+static void tilted(lander_t *l) { l->angle = LANDER_MAX_TILT + 15; }
 static void half_on_pad(lander_t *l) { l->x = 10.0f * l->pad_start[1] - 2; }
 static void off_pad(lander_t *l)
 {

@@ -7,6 +7,7 @@
 // F2 starts a new game, Esc quits. Needs the window manager.
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <game.h>
@@ -227,13 +228,13 @@ static void draw(void *user)
     snprintf(line, sizeof line, "Score %ld  Fuel %d  Ships %d  Best %ld", l->score, l->fuel, l->ships,
              g->best > l->score ? g->best : l->score);
     game_text(4, 2, 0, 15, GAME_TRANSPARENT, line);
-    bool vx_ok = absf(l->vx) < 0.3f, vy_ok = absf(l->vy) < 0.6f;
+    bool vx_ok = absf(l->vx) < LANDER_MAX_VX, vy_ok = absf(l->vy) < LANDER_MAX_VY;
     snprintf(line, sizeof line, "vx %5.2f", l->vx);
     game_text(4, 16, 0, vx_ok ? C_GOOD : C_BAD, GAME_TRANSPARENT, line);
     snprintf(line, sizeof line, "vy %5.2f", l->vy);
     game_text(84, 16, 0, vy_ok ? C_GOOD : C_BAD, GAME_TRANSPARENT, line);
     snprintf(line, sizeof line, "angle %d", l->angle);
-    game_text(164, 16, 0, l->angle == 0 ? C_GOOD : C_BAD, GAME_TRANSPARENT, line);
+    game_text(164, 16, 0, abs(l->angle) <= LANDER_MAX_TILT ? C_GOOD : C_BAD, GAME_TRANSPARENT, line);
     game_text(250, 16, 0, 14, GAME_TRANSPARENT, g->paused ? "Paused" : snd_muted() ? "Muted" : "");
 
     if (l->state == LANDER_LANDED) {

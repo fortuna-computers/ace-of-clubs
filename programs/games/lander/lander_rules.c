@@ -3,13 +3,11 @@
 #include <stdlib.h>
 
 
-#define GRAVITY 0.02f
+#define GRAVITY 0.015f
 #define THRUST 0.05f
 #define START_X 40.0f
 #define START_Y 30.0f
-#define START_VX 0.5f
-#define MAX_VY 0.6f                 // landing limits
-#define MAX_VX 0.3f
+#define START_VX 0.4f
 #define FOOT_X 5.0f                 // bottom corners, relative to the center
 #define FOOT_Y 6.0f
 
@@ -39,13 +37,13 @@ static void make_terrain(lander_t *l)
         if (y > LANDER_YMAX) y = LANDER_YMAX;
         l->terrain[i] = y;
     }
-    // x2: 3 segments, x5: 2 segments. One in the left half and one in the right
-    // (points 1-12 and 16-29), in random order, so they never overlap.
-    int len[2] = { 3, 2 };
+    // x2: 4 segments, x5: 3 segments. One starts in the left half and one in the right
+    // (points 1-11 and 16-28), in random order, so they never overlap and end by point 32.
+    int len[2] = { 4, 3 };
     bool swap = rnd(l) & 1;
     int start[2];
-    start[swap ? 1 : 0] = 1 + (int)(rnd(l) % 12);
-    start[swap ? 0 : 1] = 16 + (int)(rnd(l) % 14);
+    start[swap ? 1 : 0] = 1 + (int)(rnd(l) % 11);
+    start[swap ? 0 : 1] = 16 + (int)(rnd(l) % 13);
     for (int p = 0; p < 2; p++) {
         l->pad_start[p] = start[p];
         l->pad_len[p] = len[p];
@@ -135,7 +133,8 @@ static void touch(lander_t *l)
     float f[4];
     lander_feet(l, f);
     int pad = pad_under(l, f);
-    bool soft = l->angle == 0 && absf(l->vy) < MAX_VY && absf(l->vx) < MAX_VX;
+    bool soft = abs(l->angle) <= LANDER_MAX_TILT && absf(l->vy) < LANDER_MAX_VY
+                && absf(l->vx) < LANDER_MAX_VX;
     if (pad >= 0 && soft) {
         l->mult = pad == 0 ? 2 : 5;
         l->gain = (50 + l->fuel / 10) * l->mult;

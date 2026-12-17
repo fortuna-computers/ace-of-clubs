@@ -13,6 +13,9 @@
 #define LANDER_SHIPS 3
 #define LANDER_FUEL 1000
 #define LANDER_LOW_FUEL 200         // the low-fuel event fires when fuel falls below this
+#define LANDER_MAX_VY 1.0f          // landing limits: |vy| and |vx| under these (pixels per step),
+#define LANDER_MAX_VX 0.5f          // |angle| at most LANDER_MAX_TILT degrees
+#define LANDER_MAX_TILT 15
 
 // What happened since the last lander_events call (a bitmask).
 #define LANDER_EV_LANDED   1        // lander_t.gain and .mult say what it scored

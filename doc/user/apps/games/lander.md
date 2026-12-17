@@ -22,15 +22,16 @@ green when it is inside the landing limit and red when it is not.
 
 ## Landing
 
-A landing needs both feet on the same pad, the ship upright (angle 0),
-`|vy|` under 0.6 and `|vx|` under 0.3 (pixels per step of 1/60 s). Anything
-else is a crash: too fast, tilted, off a pad, or half on one.
+A landing needs both feet on the same pad, the ship upright or one step
+from it (angle -15, 0 or 15), `|vy|` under 1.0 and `|vx|` under 0.5 (pixels
+per step of 1/60 s). Anything else is a crash: too fast, too tilted, off a
+pad, or half on one.
 
 - A landing scores (50 + fuel left / 10) × the pad's multiplier, and costs no ship.
 - A crash costs a ship. You start with 3; at 0 the game is over.
 - Press Space for the next round, with new ground and a full tank (1000).
 
-The ship thrusts 0.05 pixels/step² while Up is held, against gravity of 0.02,
+The ship thrusts 0.05 pixels/step² while Up is held, against gravity of 0.015,
 and turns in steps of 15°, up to 90° either way. With no fuel there is no thrust.
 
 ## Keys

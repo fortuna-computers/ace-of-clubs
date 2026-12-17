@@ -104,8 +104,8 @@ set(ACE_UTIL_B64 "${ACE_SDK}/util/b64.c")
 # The HTTP library (<url.h>, <http.h>, 14.3a): URLs and the HTTP/1.1 request builder and
 # response parser, the blocking client (<http_client.h>, 14.3b) and the network helpers it uses.
 set(ACE_HTTP "${ACE_SDK}/http/url.c" "${ACE_SDK}/http/http.c" "${ACE_SDK}/http/http_client.c" "${ACE_SDK}/http/http_cookie.c" ${ACE_UTIL_NET})
-# The mail library (<mime.h>, <imap_parse.h>, 8.18a-b; the clients are added by 8.18c-d).
-set(ACE_MAIL "${ACE_SDK}/mail/mime.c" "${ACE_SDK}/mail/imap_parse.c" ${ACE_UTIL_B64})
+# The mail library (<mime.h>, <imap_parse.h>, <imap.h>, 8.18a-c; the SMTP client is added by 8.18d).
+set(ACE_MAIL "${ACE_SDK}/mail/mime.c" "${ACE_SDK}/mail/imap_parse.c" "${ACE_SDK}/mail/mail_conn.c" "${ACE_SDK}/mail/imap.c" ${ACE_UTIL_B64} ${ACE_UTIL_NET})
 # <path_util.h> and <file_util.h> (16.26b).
 set(ACE_UTIL_PATH "${ACE_SDK}/util/path_util.c")
 set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")

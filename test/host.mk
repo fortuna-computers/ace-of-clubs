@@ -346,6 +346,11 @@ TESTS += test_imap_parse
 test_imap_parse_SRC   = ../sdk/mail/test/test_imap_parse.c ../sdk/mail/imap_parse.c ../sdk/mail/mime.c ../sdk/util/b64.c
 test_imap_parse_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util
 
+TESTS += test_imap
+test_imap_SRC   = ../sdk/mail/test/test_imap.c ../sdk/mail/imap.c ../sdk/mail/mail_conn.c ../sdk/mail/imap_parse.c \
+                  ../sdk/mail/mime.c ../sdk/util/b64.c ../sdk/util/net_util.c
+test_imap_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include -pthread
+
 TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
 test_http_FLAGS = -I ../sdk/http

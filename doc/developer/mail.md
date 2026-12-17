@@ -2,7 +2,7 @@
 
 The pieces of an e-mail client as an SDK library, for the `mail`
 window app (task 8.18): MIME parsing and decoding (`mime.h`) and the IMAP response parser
-(`imap_parse.h`); the IMAP client, the SMTP client and the message composer come with the next subtasks. The parts
+(`imap_parse.h`), and the IMAP client (`imap.h`); the SMTP client and the message composer come with the next subtasks. The parts
 that do no I/O are pure C and host-tested. Its sources are compiled into each program
 that uses them (a static part of your program, not the kernel's ABI, no stability promise
 beyond the SDK's).
@@ -10,8 +10,8 @@ beyond the SDK's).
 ## Using it
 
 Add `ACE_MAIL` to the program's sources: `SOURCES ${ACE_MAIL}` in CMake, `$(ACE_MAIL)` as
-a prerequisite in make, as for [WAV](wav.md). It holds `mime.c`, `imap_parse.c` and the [base64](util.md)
-code they use. The header path (`-I sdk/mail`) is already in the SDK's flags.
+a prerequisite in make, as for [WAV](wav.md). It holds `mime.c`, `imap_parse.c`, the IMAP client and its connection layer, and the
+[base64](util.md) and network helpers (`net_util.c`) they use. The header path (`-I sdk/mail`) is already in the SDK's flags.
 
 ```c
 #include <mime.h>
@@ -163,3 +163,93 @@ long imap_quote(const char *in, char *out, size_t size, bool *literal);
   literal when the text has CR, LF or bytes above 0x7F. A literal comes out as `{n}` CRLF plus
   the data, and `*literal` is true: the client sends up to and including the first CRLF, waits
   for the server's `+` line, then sends the rest. Returns the length, or -1 if `out` is too small.
+
+## `<imap.h>`
+
+```c
+#include <imap.h>
+```
+
+A blocking IMAP4rev1 client on `imap_parse.h`: one connection per `imap_t`, used from one
+thread at a time. It needs a TLS-capable system (it calls [`ace_tls_start`](ace/ace-tls.md)).
+
+```c
+typedef struct {
+    const char *host;
+    int port;
+    const char *user, *pass;
+    int timeout_ms;     // longest wait for the server (connect, or between bytes); <= 0: none
+    int cancel_fd;      // becomes readable to abort a wait; -1: none
+} mail_server_t;
+
+imap_t *imap_open(const mail_server_t *s, char *err, size_t errlen);
+void    imap_close(imap_t *m);
+const char *imap_error(imap_t *m);
+const char *imap_caps(imap_t *m);
+```
+
+`imap_open` connects, reads the greeting, logs in with `LOGIN` and reads the capabilities
+again (they can grow after login: Gmail adds `MOVE`). Port 993 starts with TLS; any other
+port starts in plain text and must offer `STARTTLS` (else the open fails with `EPROTO` before
+the password is sent). The certificate is checked against the built-in CA bundle and the host
+name. On failure it returns NULL, sets `errno` and writes a sentence in `err`.
+`imap_close` sends `LOGOUT` and frees everything; NULL is fine.
+
+### Commands
+
+```c
+typedef struct { uint32_t uidvalidity, uidnext, exists; } imap_sel_t;
+typedef void (*imap_msg_cb)(void *user, const imap_fetch_t *m);
+
+int imap_list(imap_t *m, imap_folder_t **out, size_t *n);
+int imap_select(imap_t *m, const char *raw_name, imap_sel_t *st);
+int imap_search_uids(imap_t *m, const char *criteria, uint32_t **uids, size_t *n);
+int imap_fetch_headers(imap_t *m, const char *uid_set, imap_msg_cb cb, void *user);
+int imap_fetch_flags(imap_t *m, const char *uid_set, imap_msg_cb cb, void *user);
+int imap_fetch_structure(imap_t *m, uint32_t uid, mime_part_t **root);
+int imap_fetch_part(imap_t *m, uint32_t uid, const char *section, size_t max,
+                    int (*sink)(void *user, const char *buf, size_t n), void *user);
+int imap_store_flags(imap_t *m, const char *uid_set, const char *flags, bool add);
+int imap_move(imap_t *m, const char *uid_set, const char *raw_folder);
+int imap_noop(imap_t *m);
+```
+
+| Call | Sends |
+|---|---|
+| `imap_list` | `LIST "" "*"`; `*out` is an array to `free()` |
+| `imap_select` | `SELECT "name"` (the raw modified UTF-7 name from `imap_folder_t.raw`) |
+| `imap_search_uids` | `UID SEARCH criteria` (`"ALL"`, `"UID 10:*"`); `*uids` to `free()` |
+| `imap_fetch_headers` | `UID FETCH set (UID FLAGS INTERNALDATE RFC822.SIZE ENVELOPE)`; `cb` is called for each message |
+| `imap_fetch_flags` | `UID FETCH set (UID FLAGS)` |
+| `imap_fetch_structure` | `UID FETCH uid (BODYSTRUCTURE)`; `*root` to `imap_part_free` |
+| `imap_fetch_part` | `UID FETCH uid (BODY.PEEK[section]<0.max+1>)` |
+| `imap_store_flags` | `UID STORE set +FLAGS.SILENT (flags)` or `-FLAGS.SILENT` |
+| `imap_move` | `UID MOVE` if the server has `MOVE`; else `UID COPY`, `+FLAGS.SILENT (\Deleted)` and `UID EXPUNGE` (`EXPUNGE` without `UIDPLUS`) |
+| `imap_noop` | `NOOP` |
+
+`uid_set` and `criteria` go into the command as they are (`"5"`, `"10:20"`, `"3,7,9"`); quotes,
+backslashes and control characters in them are refused with `EINVAL`. `imap_fetch_part` hands the
+bytes to `sink` as they arrive, so a large attachment needs no buffer: `section` is `"1.2"`,
+`"HEADER"`, or `""` for the whole message. At most `max` bytes go to the sink; it returns 0 and
+the call returns 0 when the whole part fitted, 1 when it was cut at `max`, -1 on an error. A sink
+that returns nonzero stops the delivery: the call fails with `ECANCELED` (the connection stays usable).
+
+### Errors
+
+Every call returns -1 (or NULL) and sets `errno`; `imap_error` has a sentence naming the
+command and the server's text (`SELECT: NO [NONEXISTENT] Unknown Mailbox`).
+
+| `errno` | Meaning |
+|---|---|
+| `ECONNREFUSED`, `EHOSTUNREACH` | nothing listens; the name does not resolve |
+| `ETIMEDOUT` | no answer within `timeout_ms` |
+| `ECANCELED` | `cancel_fd` became readable (the byte stays unread) |
+| `EACCES` | `LOGIN` refused: check the user name and the App Password |
+| `ENOENT` | the server answered `NO` to another command (no such folder, no such part) |
+| `EPROTO` | `BAD`, an answer that does not parse, TLS failure, or no `STARTTLS` on a plain port |
+| `EIO` | the connection is lost |
+| `EINVAL`, `ENOMEM` | an argument that cannot be sent; out of memory |
+
+After a timeout, a cancel, or a lost connection the stream is out of step: the client marks
+the connection broken, every later call fails with `EIO`, and the caller closes it and opens a new one.
+A `NO` leaves the connection usable. One response is limited to 512 KB (literals included).

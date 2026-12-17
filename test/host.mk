@@ -414,6 +414,10 @@ test_wm_menu_SRC   = ../programs/wm/wm/test/test_wm_menu.c ../programs/wm/wm/wm_
                      ../programs/wm/wm/wm_theme.c ../sdk/wm/wm_proto.c
 test_wm_menu_FLAGS = -std=c2x $(WM_INC)
 
+TESTS += test_wm_dialog
+test_wm_dialog_SRC   = ../programs/wm/wm/test/test_wm_dialog.c ../programs/wm/wm/wm_dialog_size.c
+test_wm_dialog_FLAGS = -std=c2x -I ../programs/wm/wm
+
 TESTS += test_wm_start
 test_wm_start_SRC   = ../programs/wm/wm/test/test_wm_start.c ../programs/wm/wm/wm_startmenu.c ../programs/wm/wm/wm_status.c \
                       ../programs/wm/wm/wm_menu.c ../programs/wm/wm/wm_desks.c ../sdk/wm/wm_proto.c

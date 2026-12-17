@@ -7,10 +7,9 @@
 // as its stdout and stderr, and a process group of its own (Ctrl-C at the
 // terminal isn't for it). The WM ends the ones still running when it quits.
 #include "wm.h"
+#include "art/about_card.h"
 
 #include <ace.h>
-#include <ace/proc.h>
-#include <ace/wifi.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -91,7 +90,7 @@ static void couldnt_start(const char *what, const char *why)
     char line[96];
     snprintf(line, sizeof line, "Couldn't start %s: %s", what, why);
     const char *lines[] = { line };
-    dialog_open("Start menu", lines, 1, NULL, "OK", NULL);
+    dialog_open("Start menu", lines, 1, NULL, "OK", NULL, 0, 0, -1);
 }
 
 // Starts command; its pid, or -1 (logged, and the dialog shown).
@@ -175,28 +174,34 @@ void start_end_all(void)
 
 // ---- The fixed items -------------------------------------------------------------
 
+// The card's picture is uploaded on every open: kshell or a full-screen game
+// may have emptied the card's memory, and recover() doesn't know this slot.
+// The FVB header has the size (little-endian, bytes 3-6).
+static int upload_about_card(void)
+{
+    static int slot = -1;
+    if (slot < 0)
+        slot = wm_slot_alloc(&wm_images, WM_SELF);
+    if (slot < 0) {
+        wm_log("no image slot for the About card");
+        return -1;
+    }
+    uint8_t cmd[16 + sizeof about_card_fvb];
+    int k = fc_delete_image(cmd, sizeof cmd, (uint16_t)slot);
+    k += fc_upload_image(cmd + k, sizeof cmd - (size_t)k, (uint16_t)slot, about_card_fvb,
+                         (uint32_t)about_card_fvb_len);
+    wm_card_write(cmd, (size_t)k);
+    return slot;
+}
+
 static void about(void)
 {
-    char version[32], up[32], ip[32], procs[32];
-    snprintf(version, sizeof version, "ABI version %d", ACE_API_VERSION);
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    wm_uptime_text((long)now.tv_sec, up, sizeof up);
-    ace_wifi_status_t st;
-    if (ace_wifi_status(&st) == 0 && st.state == ACE_WIFI_CONNECTED) {
-        char a[16];
-        wm_ip_text(st.ip, a, sizeof a);
-        snprintf(ip, sizeof ip, "IP %s", a);
-    } else {
-        snprintf(ip, sizeof ip, "Not connected");
-    }
-    static ace_proc_info_t list[16];
-    int n = ace_proc_list(list, 16), running = 0;
-    for (int i = 0; i < n; i++)
-        running += list[i].state == ACE_PROC_RUNNING;
-    snprintf(procs, sizeof procs, "%d processes", running);
-    const char *lines[] = { "Ace of Clubs", version, up, ip, procs };
-    dialog_open("About Ace of Clubs", lines, 5, NULL, NULL, NULL);
+    static const char *const lines[] = { "Ace of Clubs", "by Andre Wagner",
+                                         "https://github.com/fortuna-computers/ace-of-clubs",
+                                         "Card art: David Bellot (LGPL)" };
+    uint16_t w = (uint16_t)(about_card_fvb[3] | about_card_fvb[4] << 8);
+    uint16_t h = (uint16_t)(about_card_fvb[5] | about_card_fvb[6] << 8);
+    dialog_open("About Ace of Clubs", lines, 4, NULL, NULL, NULL, w, h, upload_about_card());
 }
 
 static void quit_now(void)
@@ -221,7 +226,7 @@ static void turn_off_now(void)
 static void confirm(const char *title, const char *question, const char *ok, void (*on_ok)(void))
 {
     const char *lines[] = { question };
-    dialog_open(title, lines, 1, "Cancel", ok, on_ok);
+    dialog_open(title, lines, 1, "Cancel", ok, on_ok, 0, 0, -1);
 }
 
 void start_open_app(const char *path)

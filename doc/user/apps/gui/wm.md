@@ -35,7 +35,11 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   the lookup off; only `http://host[:port]/path` is accepted (no HTTPS).
 
   ![screenshot: the desktop with the system monitor panel at the top right](img/wm-monitor.png)
-- **The Start menu** lists About Ace of Clubs, the programs of
+- **The Start menu** lists About Ace of Clubs (the name, the owner, the
+  project's GitHub address, and a picture of the Ace of Clubs card; the card
+  art is "01 of clubs A" by David Bellot, LGPL 2.1 or later,
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:01_of_clubs_A.svg)),
+  the programs of
   `start.menu` ([Configuration](../../configuration.md): Accessories, Programming,
   Games, Settings, Help), **Quit GUI** (when `wm` was not started by `init`),
   **Restart...** and **Turn off...**. (`kshell` is not in it: run it from a shell.)

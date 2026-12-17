@@ -482,6 +482,8 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- About Ace of Clubs (9.19): the card is drawn with transparent corners left of the text, the text is centered against it, and the URL line fits. At 640 wide it does (431 px); at 424 and 320 wide the URL line makes the dialog wider than the screen (not clipped by code).
+
 - `ls` in a terminal shows programs green; double-click in Files on an executable (opens in term), a non-executable ELF (hexedit) and a `#!` script (term) (16.7c).
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.

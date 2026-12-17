@@ -4,6 +4,7 @@
 // events come here from wm.c. It is centered below the bar, the user may
 // move it by its title bar (zone set WM_FRAME_DIALOG), not resize it.
 #include "wm.h"
+#include "wm_dialog_size.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +21,10 @@ static struct {
     const char *cancel, *ok;           // NULL ok: no buttons
     void (*on_ok)(void);
     int pressed;                       // the button held down: 0 cancel, 1 ok, -1 none
-} d = { .pressed = -1 };
+    int image_slot;                    // the picture left of the text (< 0: none) and its size
+    uint16_t image_w, image_h;
+    int text_x, text_y;                // where the text starts in the client part
+} d = { .pressed = -1, .image_slot = -1 };
 
 static int font_w(void)
 {
@@ -54,7 +58,7 @@ static int row_h(void)
     return font_h() + 4;
 }
 
-// The client part's size.
+// The client part's size, and where the text starts.
 static void client_size(int *w, int *h)
 {
     int chars = 0;
@@ -62,17 +66,21 @@ static void client_size(int *w, int *h)
         int c = wm_menu_chars(d.text[i]);
         chars = c > chars ? c : chars;
     }
-    int title = wm_menu_chars(d.title) * font_w() + wm_bar_h() + 2 * PAD;
-    *w = chars * font_w() + 2 * PAD;
-    if (*w < title)
-        *w = title;
-    *h = PAD + d.n * row_h() + PAD;
+    wm_dialog_in in = {
+        .font_w = font_w(), .row_h = row_h(), .chars = chars, .lines = d.n, .pad = PAD,
+        .title_w = wm_menu_chars(d.title) * font_w() + wm_bar_h() + 2 * PAD,
+        .image_w = d.image_w, .image_h = d.image_h,
+    };
     if (buttons() > 0) {
-        int room = buttons() * (button_w() + PAD) + PAD;
-        if (*w < room)
-            *w = room;
-        *h += button_h() + PAD;
+        in.buttons_w = buttons() * (button_w() + PAD) + PAD;
+        in.buttons_h = button_h() + PAD;
     }
+    wm_dialog_out out;
+    wm_dialog_size(&in, &out);
+    *w = out.w;
+    *h = out.h;
+    d.text_x = out.text_x;
+    d.text_y = out.text_y;
 }
 
 // Button i's rectangle in the client part (0 cancel, 1 ok: right-aligned,
@@ -92,8 +100,10 @@ static void draw(void)
     wm_cmd c = { 0 };
     WM_CMD(c, fc_set_target, d.id, FC_PART_CLIENT);
     WM_CMD(c, fc_clear, t->menu);
+    if (d.image_slot >= 0)
+        WM_CMD(c, fc_image, PAD, PAD, (uint16_t)d.image_slot);
     for (int i = 0; i < d.n; i++)
-        WM_CMD(c, fc_text, PAD, (int16_t)(PAD + i * row_h()), t->font, t->menu_text,
+        WM_CMD(c, fc_text, (int16_t)d.text_x, (int16_t)(d.text_y + i * row_h()), t->font, t->menu_text,
                FC_TRANSPARENT, d.text[i], (uint16_t)strlen(d.text[i]));
     for (int i = 0; i < 2; i++) {
         const char *label = i == 0 ? d.cancel : d.ok;
@@ -120,7 +130,8 @@ static void draw_frame(void)
 }
 
 bool dialog_open(const char *title, const char *const lines[], int n, const char *cancel,
-                 const char *ok, void (*on_ok)(void))
+                 const char *ok, void (*on_ok)(void), uint16_t image_w, uint16_t image_h,
+                 int image_slot)
 {
     if (d.id != 0) {
         wm_debug("dialog \"%s\" ignored: \"%s\" is open", title, d.title);
@@ -139,6 +150,9 @@ bool dialog_open(const char *title, const char *const lines[], int n, const char
     d.ok = ok;
     d.on_ok = on_ok;
     d.pressed = -1;
+    d.image_slot = image_slot;
+    d.image_w = image_slot >= 0 ? image_w : 0;
+    d.image_h = image_slot >= 0 ? image_h : 0;
     int cw, ch;
     client_size(&cw, &ch);
     FcInsets in = wm_frame_insets();

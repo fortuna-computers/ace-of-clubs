@@ -508,8 +508,11 @@ void switcher_lost(void);
 // message lines and the buttons [cancel] [ok] (either may be NULL: none).
 // Enter and ok confirm (on_ok is called, when not NULL), Esc, cancel and
 // the close box close it. A request while one is open is ignored (false).
+// image_slot >= 0: the card image in that slot (image_w x image_h) is drawn
+// left of the text; the caller uploads it first.
 bool dialog_open(const char *title, const char *const lines[], int n, const char *cancel,
-                 const char *ok, void (*on_ok)(void));
+                 const char *ok, void (*on_ok)(void), uint16_t image_w, uint16_t image_h,
+                 int image_slot);
 bool dialog_owns(uint16_t id);
 void dialog_exposed(const FcEvent *ev);
 void dialog_mouse(const FcEvent *ev);

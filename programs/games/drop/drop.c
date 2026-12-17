@@ -31,15 +31,20 @@
 static const uint8_t fill_color[7] = { 7, 14, 9, 4, 8, 1, 12 };
 static const uint8_t edge_color[7] = { 15, 15, 11, 6, 10, 3, 14 };
 
-// An original three-voice tune in A minor, 4 bars of 4/4, looping: square
-// melody, triangle bass, noise drums. The tempo is put in front by tune_for.
+// Korobeiniki (a Russian folk song of 1861, public domain), in our own simple
+// arrangement in A minor, looping: the A part twice, then the B part. Square
+// melody, triangle bass jumping octaves, noise drums. The tempo is put in front
+// by start_tune.
 static const char tune_body[] =
     "v55 o5 l8 "
-    "e e g a b4 a g  e g a >c <b4 g e  d f a >d4 c <b a  g e d e2 r;"
-    "w2 v90 o3 l4 "
-    "a e a e  c g c g  d a d a  e b e b;"
+    "[e4 <b >c d4 c <b a4 a >c e4 d c <b4. >c d4 e4 c4 <a4 a4 r4 "
+    ">d4. f a4 g f e4. c e4 d c <b4 b >c d4 e4 c4 <a4 a4 r4 >]2 "
+    "e2 c2 d2 <b2 >c2 <a2 g+2 b4 r4 >e2 c2 d2 <b2 >c4 e4 a2 g+2 r2;"
+    "w2 v80 o2 l8 "
+    "[[e >e <]4 [a >a <]4 [e >e <]4 [a >a <]4 [d >d <]4 [c >c <]4 [e >e <]4 [a >a <]4]2 "
+    "[[a >a <]4 [e >e <]4]4;"
     "w3 v35 o3 l8 "
-    "[c r >>c r <<c r >>c r <<]4";
+    "[c r >>c r <<c r >>c r <<]24";
 
 static const game_sfx sfx_move = { .wave = ACE_SYNTH_SQUARE, .level = 15, .hz = 330, .ms = 18 };
 static const game_sfx sfx_rotate = { .wave = ACE_SYNTH_SQUARE, .level = 20, .hz = 520, .ms = 25 };
@@ -63,9 +68,9 @@ typedef struct {
 static void start_tune(game_state *g)
 {
     char text[sizeof tune_body + 16];
-    int bpm = 110 + 12 * (g->d.level - 1);
-    if (bpm > 200)
-        bpm = 200;
+    int bpm = 140 + 10 * (g->d.level - 1);
+    if (bpm > 220)
+        bpm = 220;
     snprintf(text, sizeof text, "t%d %s", bpm, tune_body);
     g->tune_level = g->d.level;
     snd_tune(text);

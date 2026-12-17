@@ -49,5 +49,6 @@ Losing the focus pauses the game.
 
 Short ticks for moving and rotating, a thud when a piece lands, a rising
 arpeggio for 1 to 3 rows, a chord for 4, a jingle at each new level and a
-falling slide at the end. A looping tune plays during the game and gets faster
-with the level.
+falling slide at the end. During the game, the Russian folk song
+"Korobeiniki" (1861) loops in a simple three-voice arrangement, and gets faster
+with the level (140 beats per minute at level 1, 10 more per level, up to 220).

@@ -12,6 +12,11 @@ index is the pin pattern of the card's resistor DAC: bit 3 is red, bits 2 and 1
 are green, bit 0 is blue. Index 0 is black and 15 is white. There is no gray:
 shades of it come from patterns of dots (a dithered fill).
 
+To draw with these colors on the PC, load `sdk/ace.pal` into your paint program
+(GrafX2, Aseprite, GIMP and Paint Shop Pro read it). It holds the 16 colors in
+index order, in the JASC-PAL text format, with the RGB values the card shows
+(the card's `fb_palette`; yellow and white are tuned to the monitor).
+
 ## FVB images
 
 An FVB ("Fortuna VGA Bitmap") file is a picture in the 16-color palette, 4 bits

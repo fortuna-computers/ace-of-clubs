@@ -102,10 +102,17 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 17.1 Gopher client. |  |  |  |
-| 17.2 FTP client (see 8.19, the FTP program in networking). |  |  |  |
-| 17.3 E-mail client (the old one was removed in 48b938a). |  |  |  |
-| 17.4 Web browser (the old one was removed in 48b938a). |  |  |  |
+| 17.1 Gopher: a GUI application (can use the `.md` widget, `ui_md`). |  |  |  |
+| 17.2 FTP (see 8.19 for the CLI in networking). |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.2a FTP library. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.2b FTP command-line program. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.2c FTP GUI application. |  |  |  |
+| 17.3 E-mail (the old client was removed in 48b938a). |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.3a IMAP library. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.3b SMTP library. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.3c E-mail GUI application. |  |  |  |
+| 17.4 Web browser (the old one was removed in 48b938a); needs 17.5. |  |  |  |
+| 17.5 HTML widget (intermediate step between FTP and E-mail; used by 17.4). |  |  |  |
 
 # Part 2: Done
 

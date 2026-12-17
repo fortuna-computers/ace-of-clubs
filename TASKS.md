@@ -45,7 +45,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 9.21 File Manager (`programs/wm/files/`): show "home" at the top of the drives list. | `.claude/plans/files-home.md` | S |  |
 | 9.22 WM applications should not show a terminal window when opened (seen when opening them from the File Manager); plan `gui-launch.md`. | ✅ | S |  |
 | 9.23 Settings > Processes > Memory: the free-memory text runs past the window's edge (`modules/apps/settings.md`). |  |  |  |
-| 9.24 Too little RAM is reported as free: there is always little available (Andre's report; check the memory figures against the board). |  |  |  |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 
@@ -308,6 +307,7 @@ What the shell (3) needs from the kernel.
 - [x] 9.12 Help, the docs browser (`modules/apps/help.md`): a `/sys/doc`, b tree parser, c program.
 - [x] 9.14 Virtual desktops in the WM: a switching and keys, b bar numbers, Windows menu groups, Move.
 - [x] 9.16 Hex editor `hexedit` (`modules/apps/hexedit.md`): a1 widget `ui_hex`, a2 its editing, b the program.
+- [x] 9.24 Little internal RAM free (~64 KB with the WM): expected, no bug; measured 2026-12-17 (`modules/kernel/memory.md` "Internal RAM budget").
 - 9.17 Game library (open parts in Part 1).
   - [x] 9.17a Windowed core: `sdk/game/`, `gamedemo`, `gametest` (5cbd515).
   - [x] 9.17b Tutorial `doc/game/tutorial.md` (developed 2026-12-13).

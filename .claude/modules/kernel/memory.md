@@ -15,6 +15,7 @@ Interface: `kernel/mem.h`. Code: `kernel/mem/`.
 - `mem_heap_info(kind, out)` reads ESP-IDF's heap numbers (total, free, largest block, minimum free) for programs' `ace_mem_info`; it does not subtract the reserve.
 - `mem.c` is plain C with host tests (`test/test_mem.c`, a fake raw allocator); `mem_raw_esp.c` is the ESP-IDF heap under it (`heap_caps_malloc`).
 - The kernel itself still uses plain `malloc`. Memory newlib takes for a program on its own (a `FILE`'s buffer) is the kernel heap, freed by `fclose`.
+- **Internal RAM budget** (measured 2026-12-17 for 9.24, WM idle, kshell `heap`/`tasks`): heap total 290 KB, ~240 free at boot, 191 after Wi-Fi, 66 with the WM session (min free 28). The bulk is program stacks: every stack up to 16 KB (`STACK_INTERNAL_MAX`, `kernel/proc/proc.c:34`) is internal RAM: `wm` 16, its public-IP thread 16 (`wm_pubip.c`, uses ~2.4), `sh` 12, `notepad` 8, `telnetd` (a `services.` entry) 8, `init` ~4; the rest are kernel tasks (audio, `gfx_events`) and per-process records. Programs' own internal blocks: 104 bytes; PSRAM 7.4 of 8 MB free. Expected, not a leak. Headroom levers if it gets tight (not tasks): an 8 KB stack for the public-IP thread (-8 KB), or a lower `STACK_INTERNAL_MAX` (stacks to PSRAM, ~-60 KB).
 
 ## Decisions
 

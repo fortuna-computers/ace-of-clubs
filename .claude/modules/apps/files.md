@@ -19,6 +19,8 @@ Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9
 
 ## Decisions
 
+- **2026-12-17, Home root (9.21).** (Andre.) The tree gets a `home` root first, above the volumes, standing for `$HOME` (`getenv`; left out when unset or not a folder); it is a duplicate, `sd > home` stays. A folder under `$HOME` is always selected in the `home` copy (one rule, no remembered branch). House icon drawn in code. `files` with no argument starts in `$HOME` (then `/sd`, then `/`). `$HOME` itself can't be renamed, deleted or cut from either copy. After a change under `$HOME` both copies refresh, the `sd` one only if already expanded. Titles, drops and volume rules use real paths; `home` is only a display name. Why: one quick place for the user's files, kept as simple as a path rule.
+
 - **2026-12-15, Files list as built (16.38b).** The list stats every entry of the folder shown (is_exec from the owner's execute bit, size, mtime) but not the tree's folder scan. Rows are `name\tsize\tdate`; the status bar reuses `ff_size`. Icons are drawn on a transparent background (color 0).
 
 - **2026-12-13, File manager (9.9).** (Andre.)

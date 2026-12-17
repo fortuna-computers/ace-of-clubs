@@ -42,7 +42,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 9.15 Andre: redraw the UI. |  |  |  |
 | 9.19 About Ace of Clubs: fixed text (name, owner, GitHub URL) and an Ace of Clubs card picture; plan `about-dialog.md`. | ✅ | S | Sonnet |
 | 9.20 Maximized windows take over the whole screen: no frame, the menu bar acts as the title bar (no title) with minimize, restore and close right of the clock. | `.claude/plans/maximize-frameless.md` | M |  |
-| 9.21 File Manager (`programs/wm/files/`): show "home" at the top of the drives list. |  |  |  |
+| 9.21 File Manager (`programs/wm/files/`): show "home" at the top of the drives list. | `.claude/plans/files-home.md` | S |  |
 | 9.22 WM applications should not show a terminal window when opened (seen when opening them from the File Manager). |  |  |  |
 | 9.23 Settings > Processes > Memory: the free-memory text runs past the window's edge (`modules/apps/settings.md`). |  |  |  |
 | 9.24 Too little RAM is reported as free: there is always little available (Andre's report; check the memory figures against the board). |  |  |  |

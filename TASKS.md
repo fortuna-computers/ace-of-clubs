@@ -98,6 +98,15 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 
 
+### 17. Internet
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 17.1 Gopher client. |  |  |  |
+| 17.2 FTP client (see 8.19, the FTP program in networking). |  |  |  |
+| 17.3 E-mail client (the old one was removed in 48b938a). |  |  |  |
+| 17.4 Web browser (the old one was removed in 48b938a). |  |  |  |
+
 # Part 2: Done
 
 Finished roadmap tasks, under their section headings. Numbers stay as they were. Moved here from the former `DONE.md`.

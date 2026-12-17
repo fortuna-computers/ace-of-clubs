@@ -107,6 +107,12 @@ static ui_tree_node *add_folder(fview *v, ui_tree_node *parent, const char *name
     return n;
 }
 
+// The RAM drive has a chip, the other volumes a drive.
+static int root_icon(const char *name)
+{
+    return strcmp(name, "tmp") == 0 ? files_icon_ram() : files_icon_drive();
+}
+
 int fv_roots(fview *v)
 {
     fv_entry *e;
@@ -125,7 +131,57 @@ int fv_roots(fview *v)
     }
     for (int i = 0; i < n; i++)
         if (strcmp(e[i].name, "mq") != 0)
-            add_folder(v, NULL, e[i].name, files_icon_drive());
+            add_folder(v, NULL, e[i].name, root_icon(e[i].name));
+    free_entries(e, n);
+    return 0;
+}
+
+int fv_refresh_roots(fview *v)
+{
+    fv_entry *e;
+    int n;
+    if (scan("/", false, &e, &n) < 0)
+        return -1;
+    int top = ui_tree_child_count(v->tree, NULL);
+    const char **cur = malloc((size_t)(n + 1) * sizeof *cur);
+    bool *add = malloc((size_t)(n + 1) * sizeof *add);
+    const char **old = malloc((size_t)(top + 1) * sizeof *old);
+    bool *drop = malloc((size_t)(top + 1) * sizeof *drop);
+    ui_tree_node **nodes = malloc((size_t)(top + 1) * sizeof *nodes);
+    if (cur == NULL || add == NULL || old == NULL || drop == NULL || nodes == NULL) {
+        free(cur); free(add); free(old); free(drop); free(nodes);
+        free_entries(e, n);
+        errno = ENOMEM;
+        return -1;
+    }
+    int n_cur = 0, n_old = 0;
+    for (int i = 0; i < n; i++)
+        if (strcmp(e[i].name, "mq") != 0)
+            cur[n_cur++] = e[i].name;
+    for (int i = 0; i < top; i++) {
+        ui_tree_node *c = ui_tree_child(v->tree, NULL, i);
+        if (c == v->home && v->home != NULL)
+            continue;
+        nodes[n_old] = c;
+        old[n_old++] = ui_tree_text(v->tree, c);
+    }
+    fp_roots_diff(old, n_old, cur, n_cur, drop, add);
+    for (int i = 0; i < n_old; i++)
+        if (drop[i])
+            ui_tree_remove(v->tree, nodes[i]);
+    // The kept roots are in "/"'s order, so inserting the new ones in order puts
+    // each at its place (all the names before it are there by then).
+    int first = v->home != NULL ? 1 : 0;
+    for (int j = 0; j < n_cur; j++) {
+        if (!add[j])
+            continue;
+        ui_tree_node *node = ui_tree_insert(v->tree, NULL, first + j, cur[j], 0);
+        if (node != NULL) {
+            ui_tree_set_icon(v->tree, node, root_icon(cur[j]));
+            ui_tree_set_expandable(v->tree, node, true);
+        }
+    }
+    free(cur); free(add); free(old); free(drop); free(nodes);
     free_entries(e, n);
     return 0;
 }

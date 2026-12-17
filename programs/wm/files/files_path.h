@@ -28,6 +28,11 @@ bool fp_valid_name(const char *name);
 int fp_join(char *out, size_t n, const char *dir, const char *name);
 // The folder of path; "/" stays "/". -1 and ENAMETOOLONG.
 int fp_parent(char *out, size_t n, const char *path);
+// Two lists of volume names (the roots now in the tree, the entries of "/" now):
+// drop[i] is true when old[i] is no longer listed, add[j] when cur[j] is not
+// in old. Both arrays are written in full.
+void fp_roots_diff(const char *const *old, int n_old, const char *const *cur, int n_cur,
+                   bool *drop, bool *add);
 // "name" if exists(dir/name) is false, else "Copy of name", then
 // "Copy (2) of name" ... "Copy (99) of name"; -1 and EEXIST past that,
 // ENAMETOOLONG if a candidate does not fit.

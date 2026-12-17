@@ -12,5 +12,6 @@ int files_icon_folder(void);
 int files_icon_file(void);   // a plain file
 int files_icon_exec(void);   // a program
 int files_icon_home(void);   // a house
+int files_icon_ram(void);    // a memory chip (the RAM drive, /tmp)
 
 #endif

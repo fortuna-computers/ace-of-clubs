@@ -217,6 +217,7 @@ static void refresh(void)
             break;
         snprintf(dir, sizeof dir, "%s", up);
     }
+    fv_refresh_roots(&app.v);   // a drive may have come or gone
     fv_refresh_tree(&app.v, dir);
     if (strcmp(dir, app.v.cwd) != 0)
         go_to(dir);

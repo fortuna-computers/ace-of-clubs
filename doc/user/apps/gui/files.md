@@ -14,7 +14,7 @@ does not exist is an error (exit 1); more than one argument is a usage error
 
 ## The window
 
-On the left a tree of folders, a `home` root first (your `$HOME`, shown only when it is a folder), then one root per volume (`sys`, `sd`). A folder under `$HOME` is always selected in the `home` branch, though `sd > home` shows it too; a folder opens
+On the left a tree of folders, a `home` root first (your `$HOME`, shown only when it is a folder), then one root per volume (`sys`, `sd`, and `tmp` when there is a RAM drive). A folder under `$HOME` is always selected in the `home` branch, though `sd > home` shows it too; a folder opens
 with its `[+]` box and is read only then. On the right the contents of the
 selected folder, in three columns: **Name** (with an icon: a folder, a program
 with the execute bit, or any other file), **Size** and **Modified** (date and
@@ -25,7 +25,9 @@ the folder holds, how many are selected, or the name and size of the one file
 selected (B, KB or MB).
 
 The window does not watch the file system: it reads a folder again after its own
-changes and when you choose **View**, **Refresh** (`F5`).
+changes and when you choose **View**, **Refresh** (`F5`). Refresh also reads the
+list of drives again: the RAM drive (`/tmp`, shown with a memory-chip icon) or a
+card that appeared or went away is added to or removed from the tree.
 
 ## Opening
 

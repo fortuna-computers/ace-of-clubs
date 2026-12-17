@@ -611,6 +611,18 @@ static void test_gui(void)
     CHECK(!gui_text("#!", 2));
 }
 
+static void test_roots_diff(void)
+{
+    const char *old[] = { "sd", "sys" }, *cur[] = { "sd", "sys", "tmp" }, *cur2[] = { "sys" };
+    bool drop[3], add[3];
+    fp_roots_diff(old, 2, cur, 3, drop, add);
+    CHECK(!drop[0] && !drop[1] && !add[0] && !add[1] && add[2]);
+    fp_roots_diff(cur, 3, cur2, 1, drop, add);
+    CHECK(drop[0] && !drop[1] && drop[2] && !add[0]);
+    fp_roots_diff(old, 2, old, 2, drop, add);
+    CHECK(!drop[0] && !drop[1] && !add[0] && !add[1]);
+}
+
 int main(void)
 {
     snprintf(root, sizeof root, "/tmp/test_files_XXXXXX");
@@ -618,6 +630,7 @@ int main(void)
     test_fmt();
     test_clip();
     test_path();
+    test_roots_diff();
     test_copy_name();
     test_open();
     test_gui();

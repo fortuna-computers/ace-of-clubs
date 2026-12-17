@@ -11,7 +11,7 @@
 #define HEADER 9
 #define IMAGE_BYTES (HEADER + SIZE / 2 * SIZE)
 
-static int drive_slot = -1, folder_slot = -1, file_slot = -1, exec_slot = -1, home_slot = -1;
+static int drive_slot = -1, folder_slot = -1, file_slot = -1, exec_slot = -1, home_slot = -1, ram_slot = -1;
 
 static void put(uint8_t *img, int x, int y, int color)
 {
@@ -71,6 +71,18 @@ static void draw_home(uint8_t *img)
     rect(img, 7, 10, 9, 14, 8, 6);        // the door
 }
 
+static void draw_ram(uint8_t *img)
+{
+    rect(img, 3, 3, 12, 12, 8, 7);        // the chip
+    for (int y = 4; y <= 11; y += 2) {    // pins on both long sides
+        put(img, 1, y, 8);
+        put(img, 2, y, 8);
+        put(img, 13, y, 8);
+        put(img, 14, y, 8);
+    }
+    put(img, 5, 5, 10);                   // the notch
+}
+
 // Draw one icon into a transparent image and upload it, taking the slot on the first call.
 static int upload_one(int *slot, void (*draw)(uint8_t *))
 {
@@ -85,7 +97,8 @@ int files_icons_upload(void)
 {
     if (upload_one(&drive_slot, draw_drive) < 0 || upload_one(&folder_slot, draw_folder) < 0
         || upload_one(&file_slot, draw_file) < 0 || upload_one(&exec_slot, draw_exec) < 0
-        || upload_one(&home_slot, draw_home) < 0) {
+        || upload_one(&home_slot, draw_home) < 0
+        || upload_one(&ram_slot, draw_ram) < 0) {
         perror("files: icons upload");
         return -1;
     }
@@ -97,3 +110,4 @@ int files_icon_folder(void) { return folder_slot; }
 int files_icon_file(void) { return file_slot; }
 int files_icon_exec(void) { return exec_slot; }
 int files_icon_home(void) { return home_slot; }
+int files_icon_ram(void) { return ram_slot; }

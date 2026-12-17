@@ -127,3 +127,20 @@ int fp_copy_name(char *out, size_t n, const char *dir, const char *name,
     errno = EEXIST;
     return -1;
 }
+
+static bool name_in(const char *const *list, int n, const char *name)
+{
+    for (int i = 0; i < n; i++)
+        if (strcmp(list[i], name) == 0)
+            return true;
+    return false;
+}
+
+void fp_roots_diff(const char *const *old, int n_old, const char *const *cur, int n_cur,
+                   bool *drop, bool *add)
+{
+    for (int i = 0; i < n_old; i++)
+        drop[i] = !name_in(cur, n_cur, old[i]);
+    for (int j = 0; j < n_cur; j++)
+        add[j] = !name_in(old, n_old, cur[j]);
+}

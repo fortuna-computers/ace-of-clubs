@@ -36,6 +36,10 @@ int fv_roots(fview *v);
 // UI_EXPAND: add the subfolders of n, sorted. Returns how many were added
 // (0 makes the node a leaf).
 int fv_fill_node(fview *v, ui_tree_node *n);
+// Read "/" again: add the volume roots that appeared (a RAM drive, a card) in
+// its order and remove those that went away; the others keep their state. 0, or
+// -1 and errno.
+int fv_refresh_roots(fview *v);
 // The absolute path of a node. -1 and ENAMETOOLONG.
 int fv_node_path(fview *v, ui_tree_node *n, char *out, size_t size);
 // The node of a folder, opening its ancestors on the way; NULL for "/", a

@@ -28,8 +28,17 @@ What the code needs:
   then sets each node's fields (scalars inline, table references as `n[k]`), then
   `return { version = "<tl.VERSION>", last_typeid = ..., fresh_typevar_ctr = ..., globals = n[root] }`.
   Shared and cyclic references survive because every table is one node. Keys may be tables too:
-  handle them the same way. Any function, userdata, thread or metatable in the graph is an
-  error: the generator stops with the path to it (the spike checks there are none). `luac -s`
+  handle them the same way. Any function, userdata or thread in the graph is an error: the
+  generator stops with the path to it (the spike found none). **Metatables** (Andre, 2026-12-16,
+  option 1 of: re-apply on load; drop them; drop the snapshot): the spike found two, both only
+  `__tostring`: `type_mt` on 1916 type tables and the parser's `node_mt` on 7 AST nodes (under
+  `globals.FILE.t.def.meta_fields.__is.macroexp`). The generator records which nodes carry which
+  of the two (any other metatable is still an error) and the snapshot returns them as
+  `types = {...}` and `nodes = {...}`; the loader runs `setmetatable(n, type_mt)` /
+  `setmetatable(n, node_mt)` on them. `node_mt` is a local inside the parser's `do` block
+  (tl.lua:2556): the sed lifts it to module scope so the loader can reach it. Why: `tostring` of a
+  stdlib type stays identical to upstream (error messages that print a type), for ~1900 cheap
+  calls. `luac -s`
   compiles the source to `tl_stdlib.luac`. If the source is too big for one chunk (Lua's limit of
   constants or registers per function), the generator splits the linking into several local
   functions of a few thousand statements each.
@@ -62,11 +71,17 @@ What the code needs:
   a CMake warning like today's.
 
 ## 5.4l1: spike (S, Opus; stop and report to Andre)
+**Status (queue run 2026-12-16):** steps 1-3 and 5 done on the PC and stashed as
+`queue: 5.4l1 skipped` (`tl_lua.sed`, `tl_snapshot.lua`; report in `.claude/QUEUE_REPORT.md`).
+It stopped at step 2 on the metatables, now decided (see Format). Resume: `git stash pop` that
+stash, add the metatable re-apply, rerun step 5, then do steps 4 and 6 (board) and 7.
+
 A throwaway script on the PC and one board run. Nothing is committed but the notes, unless it
 all works, in which case the generator is the start of 5.4l2.
 1. Write `tl_snapshot.lua` (above) and the `tl_lua.sed` patch.
-2. Walk the graph and report: node count, any function/userdata/thread/metatable (expected
-   none; if there are some, list where and stop), and the `.lua` and `.luac` sizes.
+2. Walk the graph and report: node count, any function/userdata/thread (expected none; if
+   there are some, list where and stop), any metatable other than `type_mt`/`node_mt` (same),
+   and the `.lua` and `.luac` sizes.
 3. Check there is no other module-level state that `new_env` fills on the first call besides
    `stdlib_globals`: read tl.lua around 7600-7720 and grep the locals assigned there (env.modules,
    env.loaded from the prelude/stdlib check, `TL_DEBUG`, any cache). List what you found.

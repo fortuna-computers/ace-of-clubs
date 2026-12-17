@@ -16,7 +16,6 @@ path (`-I sdk/util`) is already in the SDK's flags.
 | `<net_util.h>` | `ACE_UTIL_NET` | sockets: connect with a timeout, listen, accept |
 | `<path_util.h>` | `ACE_UTIL_PATH` | the last component of a path |
 | `<file_util.h>` | `ACE_UTIL_FILE` | read a whole file |
-| `<b64.h>` | `ACE_UTIL_B64` | base64 encode and decode |
 
 ## `<net_util.h>`
 
@@ -69,20 +68,3 @@ last byte; free it with `free`. `*len` gets the byte count (`len` may be `NULL`)
 the largest size accepted (0: no limit). Returns `NULL` with `errno` set: the `open` or
 `read` error, `EISDIR` (not a regular file), `EFBIG` (larger than `max`), `EIO` (the file
 ended before its size), `ENOMEM`.
-
-## `<b64.h>`
-
-Base64 (RFC 4648, standard alphabet, with padding). Used by `ssh` (known hosts, key
-fingerprints) and the [mail library](mail.md).
-
-```c
-#define B64_LEN(n)  (((n) + 2) / 3 * 4)
-size_t b64_encode(const uint8_t *p, size_t n, char *out);
-long   b64_decode(const char *s, size_t n, uint8_t *out, size_t cap);
-```
-
-- `b64_encode` writes `B64_LEN(n)` characters and a NUL, so `out` needs `B64_LEN(n) + 1`
-  bytes; it returns the length without the NUL.
-- `b64_decode` decodes the `n` characters of `s`. Padding is optional. Any character
-  outside the alphabet (white space too), a bad length or an `out` that is too small makes
-  it return -1; otherwise it returns the number of bytes decoded.

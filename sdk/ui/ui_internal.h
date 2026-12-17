@@ -91,9 +91,7 @@ struct ui_widget {
     unsigned flags;            // UI_FOCUSABLE...
     bool disabled, hidden;     // itself (ui_widget_enabled/visible add the parents)
     bool dying;                // destroyed, freed after the dispatch
-    bool see_through;          // the mouse passes to what lies under it where no child is hit (ui_md's field panes)
     int tab_index;
-    const ui_widget *tab_as;   // NULL, or the widget whose place in the Tab order this one takes (ui_md's form fields)
     unsigned serial;           // creation order
     int font;
     char *text;                // NULL: ""

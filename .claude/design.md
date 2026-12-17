@@ -57,7 +57,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Calculator](modules/apps/calc.md) | `programs/calc/`: Standard and Programmer calculators; pure C engines plus the window (9.4c). |
 | [Synthesizer](modules/apps/synth.md) | `programs/wm/synth/`: plays the kernel synthesizer from the keyboard, with an on-screen piano (11.9). |
 | [SDK util library](modules/apps/util.md) | `sdk/util/`: helpers shared by programs (`<net_util.h>`; more in 16.26b), compiled into each program that uses them. |
-| [SDK HTTP library](modules/apps/http.md) | `sdk/http/`: URLs and HTTP/1.1 (request builder, response parser), the base of `fetch` and the web browser (14.3). |
+| [SDK HTTP library](modules/apps/http.md) | `sdk/http/`: URLs and HTTP/1.1 (request builder, response parser), and a blocking client, the base of `fetch`. |
 | [WAV playback](modules/apps/player.md) | `sdk/wav/` WAV reader, `play` (shell) and `player` (WM music player with spectrum) over the PCM streams (11.10). |
 | [I2C GUI app](modules/apps/i2cgui.md) | `programs/i2cgui/`: window version of `i2c`: scan, read and write registers (10.2). |
 | [Service manager](modules/apps/services.md) | init's supervised services, `sdk/service/` client library, the `service` command (3.14) and the Settings Services page (9.13). |
@@ -69,8 +69,6 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [IDE](modules/apps/ide.md) | `programs/ide/`: Lua IDE: projects (folders), file tree, tabs (code editor, Markdown, hex), Play in an output pane, settings (9.5). |
 | [Help](modules/apps/help.md) | `programs/help/`: the documentation (`/sys/doc/`) with a tree from its README beside the page (9.12). |
 | [Markdown view](modules/apps/markdown.md) | `sdk/md4c/`, `sdk/ui/md/`: md4c and the document model of the Markdown widget (9.2.18). |
-| [Web browser](modules/apps/web.md) | `programs/wm/web/` (+ `sdk/http/`, HTML in `sdk/ui/md/`): the `web` browser, HTML with forms on the Ace, reader view through r.jina.ai (14.3). |
-| [E-mail client](modules/apps/mail.md) | `programs/wm/mail/` (+ `sdk/mail/`: MIME, IMAP, SMTP, compose): the `mail` window app, Gmail with an App Password, header cache on /sd (8.18). |
 | [Git client](modules/apps/git.md) | `sdk/libgit2/` (libgit2, vendored) and `git` (`programs/sh/git/`, libgit2's `lg2` front-end) (14.24). |
 | [libvterm](modules/apps/vterm.md) | `sdk/vterm/`: VT220/xterm parser and screen model, vendored unchanged. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |

@@ -1062,17 +1062,6 @@ static void md_link(ui_widget *md, int event, void *arg, void *user)
         ui_widget_set_text(user, target);
 }
 
-// 14.3g: a submitted form shows what it sends.
-static void md_form(ui_widget *md, int event, void *arg, void *user)
-{
-    (void)md;
-    (void)event;
-    const ui_md_submit *sub = arg;
-    char text[300];
-    snprintf(text, sizeof text, "%s %s ? %s", sub->method, sub->action, sub->data);
-    ui_widget_set_text(user, text);
-}
-
 static ui_widget *md_view, *md_label;
 
 static void md_resized(ui_widget *win, int event, void *arg, void *user)
@@ -1095,49 +1084,6 @@ static void markdown_window(void)
     if (md == NULL || label == NULL)
         return;
     ui_md_set_text(md, md_sample, sizeof md_sample - 1);
-    ui_on(md, UI_LINK, md_link, label);
-    ui_on(md, UI_FORM, md_form, label);
-    md_view = md;
-    md_label = label;
-    ui_on(win, UI_RESIZED, md_resized, NULL);
-}
-
-// 14.3e: the same view on an HTML page (the same label shows an external link).
-static const char html_sample[] =
-    "<html><head><title>HTML page</title></head><body>"
-    "<h1>HTML in the view</h1>"
-    "<p>Text with <b>bold</b>, <i>italic</i>, <code>code</code>, <s>strike</s> and a\n"
-    "<a href=\"https://example.com/page\">link</a>. Caf&eacute; &amp; cr&egrave;me &mdash; &#8364;5.</p>"
-    "<h2 id=\"lists\">Lists</h2>"
-    "<ul><li>one<li>two<ul><li>nested</ul><li>three</ul>"
-    "<ol start=\"4\"><li>four<li>five</ol>"
-    "<dl><dt>Term</dt><dd>Its description.</dd></dl>"
-    "<blockquote>A quote</blockquote><hr>"
-    "<pre>int main(void)\n{\n\treturn 0;\n}</pre>"
-    "<table><tr><th>Name</th><th>Qty</th></tr><tr><td>apple</td><td>3</td></tr>"
-    "<tr><td>fig</td><td>12</td></tr></table>"
-    "<p><img src=\"pic.png\" alt=\"a picture\"> <a href=\"#lists\">Back to Lists</a></p>"
-    "<h2>A form</h2>"
-    "<form action=\"/search\" method=\"get\">"
-    "<p>Name: <input name=\"q\" value=\"ace\" size=\"12\"> Secret: <input type=\"password\" name=\"pw\" size=\"8\"></p>"
-    "<p><input type=\"checkbox\" name=\"c\" checked> Check "
-    "<input type=\"radio\" name=\"r\" value=\"1\" checked> One <input type=\"radio\" name=\"r\" value=\"2\"> Two "
-    "<select name=\"s\"><option value=\"a\">Alpha<option value=\"b\" selected>Beta</select></p>"
-    "<p><textarea name=\"t\" rows=\"3\" cols=\"30\">Some\ntext</textarea></p>"
-    "<p><input type=\"hidden\" name=\"h\" value=\"1\"><input type=\"reset\"> <input type=\"submit\" name=\"go\" value=\"Send\"></p>"
-    "</form>"
-    "</body></html>";
-
-static void html_window(void)
-{
-    ui_window *win = ui_window_new("HTML", 420, 330, UI_RESIZABLE);
-    if (win == NULL)
-        return;
-    ui_widget *label = ui_label_new(win, 10, 304, 400, 0, "(external links show here)");
-    ui_widget *md = ui_md_new(win, 10, 10, 400, 288, 0);
-    if (md == NULL || label == NULL)
-        return;
-    ui_md_set_html(md, html_sample, sizeof html_sample - 1, NULL);
     ui_on(md, UI_LINK, md_link, label);
     md_view = md;
     md_label = label;
@@ -1511,7 +1457,6 @@ static const struct {
     {"dialogs", dialogs_window},
     {"tree", tree_window},
     {"markdown", markdown_window},
-    {"html", html_window},
     {"hex", hex_window},
     {"code", code_window},
     {"split", split_window},

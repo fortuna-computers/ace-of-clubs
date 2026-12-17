@@ -233,10 +233,6 @@ TESTS += test_ping
 test_ping_SRC   = ../programs/sh/ping/test/test_ping.c ../programs/sh/ping/ping_icmp.c
 test_ping_FLAGS = -I ../programs/sh/ping
 
-TESTS += test_web
-test_web_SRC   = ../programs/wm/web/test/test_web.c ../programs/wm/web/web_util.c ../sdk/http/url.c
-test_web_FLAGS = -I ../programs/wm/web -I ../sdk/http
-
 TESTS += test_mdview
 test_mdview_SRC   = ../programs/wm/mdview/test/test_mdview.c ../programs/wm/mdview/mdview_link.c
 test_mdview_FLAGS = -I ../programs/wm/mdview
@@ -282,16 +278,16 @@ test_telnet_proto_FLAGS = -I ../programs/sh/telnet
 TESTS += test_ssh_crypto
 test_ssh_crypto_SRC   = ../programs/sh/ssh/test/test_ssh_crypto.c ../programs/sh/ssh/sha256.c \
                         ../programs/sh/ssh/wire.c ../programs/sh/ssh/cipher.c ../programs/sh/ssh/kex.c \
-                        ../sdk/util/b64.c ../programs/sh/ssh/fingerprint.c
-test_ssh_crypto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/util -I ../sdk/monocypher
+                        ../programs/sh/ssh/b64.c
+test_ssh_crypto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/monocypher
 test_ssh_crypto_LIBS  = $(B)/libmonocypher.a
 
 TESTS += test_ssh_proto
 test_ssh_proto_SRC   = ../programs/sh/ssh/test/test_ssh_proto.c ../programs/sh/ssh/ssh_proto.c \
                        ../programs/sh/ssh/ssh_conn.c ../programs/sh/ssh/known_hosts.c ../programs/sh/ssh/sha256.c \
                        ../programs/sh/ssh/wire.c ../programs/sh/ssh/cipher.c ../programs/sh/ssh/kex.c \
-                       ../sdk/util/b64.c ../programs/sh/ssh/fingerprint.c
-test_ssh_proto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/util -I ../sdk/monocypher
+                       ../programs/sh/ssh/b64.c
+test_ssh_proto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../sdk/monocypher
 test_ssh_proto_LIBS  = $(B)/libmonocypher.a
 
 TESTS += test_ssh_args
@@ -338,46 +334,12 @@ TESTS += test_url
 test_url_SRC   = ../sdk/http/test/test_url.c ../sdk/http/url.c
 test_url_FLAGS = -I ../sdk/http
 
-TESTS += test_mime
-test_mime_SRC   = ../sdk/mail/test/test_mime.c ../sdk/mail/mime.c ../sdk/util/b64.c
-test_mime_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util
-
-TESTS += test_cache
-test_cache_SRC   = ../programs/wm/mail/test/test_cache.c ../programs/wm/mail/cache.c
-test_cache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail
-
-TESTS += test_body
-test_body_SRC   = ../programs/wm/mail/test/test_body.c ../programs/wm/mail/body.c ../sdk/mail/mime.c ../sdk/util/b64.c
-test_body_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/mail -I ../sdk/util
-
-TESTS += test_imap_parse
-test_imap_parse_SRC   = ../sdk/mail/test/test_imap_parse.c ../sdk/mail/imap_parse.c ../sdk/mail/mime.c ../sdk/util/b64.c
-test_imap_parse_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util
-
-TESTS += test_imap
-test_imap_SRC   = ../sdk/mail/test/test_imap.c ../sdk/mail/imap.c ../sdk/mail/mail_conn.c ../sdk/mail/imap_parse.c \
-                  ../sdk/mail/mime.c ../sdk/util/b64.c ../sdk/util/net_util.c
-test_imap_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include -pthread
-
-TESTS += test_smtp
-test_smtp_SRC   = ../sdk/mail/test/test_smtp.c ../sdk/mail/smtp.c ../sdk/mail/mail_conn.c ../sdk/util/b64.c ../sdk/util/net_util.c
-test_smtp_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include -pthread
-
-TESTS += test_compose
-test_compose_SRC   = ../sdk/mail/test/test_compose.c ../sdk/mail/compose.c ../sdk/mail/mail_conn.c ../sdk/mail/mime.c \
-                     ../sdk/util/b64.c ../sdk/util/net_util.c
-test_compose_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include
-
 TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
 test_http_FLAGS = -I ../sdk/http
 
-TESTS += test_http_cookie
-test_http_cookie_SRC   = ../sdk/http/test/test_http_cookie.c ../sdk/http/http_cookie.c ../sdk/http/url.c
-test_http_cookie_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/http
-
 TESTS += test_http_client
-test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_cookie.c \
+test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c \
                          ../sdk/http/url.c ../sdk/util/net_util.c
 test_http_client_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread
 
@@ -700,18 +662,8 @@ test_ui_md_doc_SRC     = ../sdk/ui/test/test_ui_md_doc.c ../sdk/ui/md/md_doc.c .
 test_ui_md_doc_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
 test_ui_md_doc_LDFLAGS = -fsanitize=undefined
 
-TESTS += test_ui_html_doc
-test_ui_html_doc_SRC     = ../sdk/ui/test/test_ui_html_doc.c ../sdk/ui/md/html_doc.c ../sdk/ui/md/html_tok.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
-test_ui_html_doc_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
-test_ui_html_doc_LDFLAGS = -fsanitize=undefined
-
-TESTS += test_ui_html_tok
-test_ui_html_tok_SRC     = ../sdk/ui/test/test_ui_html_tok.c ../sdk/ui/md/html_tok.c
-test_ui_html_tok_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md
-test_ui_html_tok_LDFLAGS = -fsanitize=undefined
-
 TESTS += test_ui_md_layout
-test_ui_md_layout_SRC     = ../sdk/ui/test/test_ui_md_layout.c ../sdk/ui/md/md_layout.c ../sdk/ui/md/md_doc.c ../sdk/ui/md/html_doc.c ../sdk/ui/md/html_tok.c ../sdk/md4c/md4c.c
+test_ui_md_layout_SRC     = ../sdk/ui/test/test_ui_md_layout.c ../sdk/ui/md/md_layout.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
 test_ui_md_layout_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
 test_ui_md_layout_LDFLAGS = -fsanitize=undefined
 

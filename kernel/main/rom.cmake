@@ -48,7 +48,7 @@ set(program_cflags_term -w)
 # Its own files are compiled with -Wall -Wextra -Werror by make test's host build.
 set(program_cflags_ssh -w -I "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher")
 set(program_sources_ssh "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher.c"
-                        "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher-ed25519.c" ${ACE_UTIL_NET} ${ACE_UTIL_B64})
+                        "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher-ed25519.c" ${ACE_UTIL_NET})
 set(program_stack_size_ssh 16384)   # to start; measure the peak and record it here
 # git is libgit2's lg2 front-end (programs/sh/git/) over libgit2 (sdk/libgit2/,
 # upstream unchanged, with zlib), which warns under -Wall -Wextra (14.24b).
@@ -105,16 +105,6 @@ set(program_sources_hexedit ${ACE_UI})
 set(program_sources_i2cgui ${ACE_UI})
 set(program_sources_files ${ACE_UI} ${ACE_UTIL_PATH})
 set(program_sources_mdview ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
-# web: the HTML view and the HTTP client; its requests run on a thread with main's stack,
-# and http_run + TLS need 16 KB like fetch (to start: measure the peak).
-set(program_sources_web ${ACE_UI_MD} ${ACE_HTTP})
-list(REMOVE_DUPLICATES program_sources_web)
-set(program_stack_size_web 32768)
-# mail: the widgets, the Markdown view, the mail library; IMAP and its TLS handshake run on the
-# network thread, which has main's stack size (to start: measure the peak).
-set(program_sources_mail ${ACE_UI_MD} ${ACE_MAIL})
-list(REMOVE_DUPLICATES program_sources_mail)
-set(program_stack_size_mail 32768)
 set(program_sources_help ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.

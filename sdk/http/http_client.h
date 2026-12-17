@@ -1,14 +1,13 @@
-// Blocking HTTP client, SDK HTTP library (task 14.3b, from fetch 8.5/8.11): lookup, connect,
+// Blocking HTTP client, SDK HTTP library (moved out of fetch, 8.5/8.11): lookup, connect,
 // TLS for https, one request and its redirects, with no printing. Everything the caller wants
 // to see comes through the callbacks; failures come back as an errno plus a message.
-// Runs on the calling thread (a browser runs it on a worker thread and cancels it through
+// Runs on the calling thread (a program can run it on a worker thread and cancel it through
 // cancel_fd). The request/response format itself is in http.h, URLs in url.h.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
 
 #include "http.h"
-#include "http_cookie.h"
 
 typedef struct {
     const char *method;                         // "GET", "POST", "HEAD"...
@@ -22,9 +21,6 @@ typedef struct {
     bool insecure;                              // https without the certificate check (fetch -k)
     const char *cacert;                         // PEM file replacing the built-in CAs; NULL: built-in
     int cancel_fd;                              // readable: give up (ECANCELED); -1: none
-    http_jar *jar;                              // NULL: no cookies. Each hop sends its Cookie header
-                                                // (unless "headers" has one) and every hop's Set-Cookie
-                                                // is stored, also on redirects
 
     // Callbacks; each may be NULL. user is passed to all of them.
     // A status or header line of any response, without its line end (r->status is set).

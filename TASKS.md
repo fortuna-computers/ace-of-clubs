@@ -31,7 +31,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 8.18 E-mail client `mail` (Gmail first): IMAP4rev1 and SMTP over TLS with an App Password, window app, header cache on /sd. Decisions: mail.md "E-mail client (8.18)". Subtasks in order: a b64 to `sdk/util/`, MIME (M, Sonnet; done); b IMAP parser (M, Opus; done); c IMAP client (M, Opus; done); d SMTP and compose (M, Sonnet; done); e header cache (S, Sonnet; done); f window, account, folders, list, reading (M-L, Opus; done); g actions, attachments (M, Sonnet; done); h compose window (M, Opus); i HTML bodies, after 14.3e (S, Sonnet) — `mail-app.md`. | `mail-app.md` | 9 subtasks, S to M-L | per subtask |
 | 8.19 FTP client: a program to list, get and put files on an FTP server. |  |  |  |
 
 ### 9. GUI → needs 9.0
@@ -224,7 +223,6 @@ What the shell (3) needs from the kernel.
 - [x] 8.11 TLS for programs (mbedTLS) and HTTPS in `fetch`.
 - [x] 8.17 Lua `ssl` module over TLS.
 - [x] 8.12 SSH client: a crypto, b protocol, c program (`ssh`). Key login and `ssh-keygen` are 8.12d, not planned.
-- [x] 8.18a-g E-mail client, done parts: a b64 to `sdk/util/` and MIME (`sdk/mail/mime`), b IMAP parser, c IMAP client and `mail_conn`, d SMTP and `compose`, e header cache, f the `mail` window (account, folders, list, reading), g actions (flags, delete, load older, attachments). 8.18h (compose window) and 8.18i (HTML bodies) are open (`doc/developer/mail.md`, `doc/user/apps/gui/mail.md`).
 
 ### 9. GUI → needs 9.0
 
@@ -375,14 +373,6 @@ What the shell (3) needs from the kernel.
 
 ### 14. Far future
 
-- [x] 14.3j Reader view (Ctrl+R, the Reader button, `[web] reader` = `https://r.jina.ai/`), Start menu entry Accessories > Web, doc page and settings (`programs/wm/web/web.c`, `doc/user/apps/gui/web.md`). 14.3 done.
-- [x] 14.3i Forms sent (`UI_FORM`: GET query, POST), cookie jar saved to `/sd/etc/web/cookies.txt`, downloads through the file dialog, search from the address field `[web] search` (`web_input`, `web_form_request` in `web_util.c`, `doc/user/apps/gui/web.md`).
-- [x] 14.3h The `web` program: window, loading on a thread, links, history, Back/Forward, `[web] home` (`programs/wm/web/`, `doc/user/apps/gui/web.md`).
-- [x] 14.3g Form fields in the widget (`sdk/ui/md/md_form.c`: one widget per field, Tab order with links, `UI_FORM` and `ui_md_submit`; `doc/developer/gui/ui-md.md`).
-- [x] 14.3f Form fields in the model and layout (`ui_md_field`/`ui_md_form`, `html_doc.c`, `ui_md_fbox` and `tabs` in `md_layout.c`).
-- [x] 14.3e HTML into the document model `sdk/ui/md/html_doc.c`: `ui_md_set_html`, `ui_md_title`, `ui_md_charset_known` (`doc/developer/gui/ui-md.md`).
-- [x] 14.3d HTML tokenizer `sdk/ui/md/html_tok.[ch]` (streaming, entities, UTF-8/Latin-1/Windows-1252; private to `ui_md`).
-- [x] 14.3a-c SDK HTTP library `sdk/http/` for the web browser: a fetch's URL and HTTP code moved there, b blocking client `http_run` (fetch runs on it), c cookie jar `http_cookie.[ch]` used by `http_run` (`modules/apps/http.md`, `doc/developer/http.md`).
 - [x] 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`): a ABI additions (`fsync`, `realpath`, `qsort_r`), b vendor libgit2 and offline `git`, c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs (`doc/user/apps/shell/git.md`), e IDE Git menu and buttons (Commit + Push, Pull, Status; `doc/user/apps/gui/ide.md` "Git") (done 2026-12-15).
 
 ### 16. Bugs and improvements

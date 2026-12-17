@@ -33,7 +33,7 @@ typedef struct {
 
 // ---- growing arrays and text ----
 
-int ui__md_grow(void **p, int *cap, int need, size_t esz)
+static int grow(void **p, int *cap, int need, size_t esz)
 {
     if (need <= *cap) return 0;
     int n = *cap ? *cap : 16;
@@ -45,7 +45,7 @@ int ui__md_grow(void **p, int *cap, int need, size_t esz)
     return 0;
 }
 
-int ui__md_text_reserve(ui_md_doc *d, size_t extra)
+static int text_reserve(ui_md_doc *d, size_t extra)
 {
     size_t need = d->text_len + extra + 1;
     if (need > UINT32_MAX) return ENOMEM;
@@ -128,13 +128,13 @@ static int add_run(ctx_t *c, const char *s, size_t n, unsigned style)
     if (n == 0 && !c->pend_break) return 0;
     if (c->pend_break) style |= UI_MD_BREAK;
     int link = (style & UI_MD_LINK) ? c->link : -1;
-    int e = ui__md_text_reserve(d, n);
+    int e = text_reserve(d, n);
     if (e) return e;
     bool merge = c->can_merge && !(style & UI_MD_BREAK) && d->nruns > 0
               && d->runs[d->nruns - 1].style == style && d->runs[d->nruns - 1].link == link;
     if (!merge) {
-        if ((e = ui__md_grow((void **)&d->runs, &d->runs_cap, d->nruns + 1, sizeof *d->runs))) return e;
-        d->runs[d->nruns++] = (ui_md_run){ (uint32_t)d->text_len, 0, (uint16_t)style, (int16_t)link };
+        if ((e = grow((void **)&d->runs, &d->runs_cap, d->nruns + 1, sizeof *d->runs))) return e;
+        d->runs[d->nruns++] = (ui_md_run){ (uint32_t)d->text_len, 0, (uint8_t)style, (int16_t)link };
     }
     memcpy(d->text + d->text_len, s, n);
     d->text_len += n;
@@ -155,7 +155,7 @@ static int begin_block(ctx_t *c, int kind, int level)
     // A tight list item's text block ends where the item's next block starts
     // (a code block, heading, rule or table), or its runs would be lost.
     close_implicit(c);
-    int e = ui__md_grow((void **)&d->blocks, &d->blocks_cap, d->nblocks + 1, sizeof *d->blocks);
+    int e = grow((void **)&d->blocks, &d->blocks_cap, d->nblocks + 1, sizeof *d->blocks);
     if (e) return e;
     ui_md_block *b = &d->blocks[d->nblocks];
     *b = (ui_md_block){ .kind = (uint8_t)kind, .level = (uint8_t)level,
@@ -201,7 +201,7 @@ static int flush_marker(ctx_t *c)
 
 // GitHub's slug: lowercase ASCII letters, digits, '-', '_' and every non-ASCII
 // byte stay; a space becomes '-'; the rest goes. Then a repeated slug gets -1, -2...
-char *ui__md_make_anchor(const ui_md_doc *d, const char *text)
+static char *make_anchor(const ui_md_doc *d, const char *text)
 {
     size_t n = strlen(text);
     char *base = ui__md_realloc(NULL, n + 16);
@@ -238,8 +238,8 @@ static int add_heading(ctx_t *c)
         k += d->runs[i].len;
     }
     text[k] = 0;
-    char *anchor = ui__md_make_anchor(d, text);
-    int e = anchor ? ui__md_grow((void **)&d->headings, &d->headings_cap, d->nheadings + 1, sizeof *d->headings) : ENOMEM;
+    char *anchor = make_anchor(d, text);
+    int e = anchor ? grow((void **)&d->headings, &d->headings_cap, d->nheadings + 1, sizeof *d->headings) : ENOMEM;
     if (e) { free(text); free(anchor); return e; }
     d->headings[d->nheadings++] = (ui_md_head){ c->cur, b->level, text, anchor };
     return 0;
@@ -252,7 +252,7 @@ static int table_begin(ctx_t *c, const MD_BLOCK_TABLE_DETAIL *t)
     ui_md_doc *d = c->d;
     int e = begin_block(c, UI_MD_TABLE, 0);
     if (e) return e;
-    if ((e = ui__md_grow((void **)&d->tables, &d->tables_cap, d->ntables + 1, sizeof *d->tables))) return e;
+    if ((e = grow((void **)&d->tables, &d->tables_cap, d->ntables + 1, sizeof *d->tables))) return e;
     int rows = (int)(t->head_row_count + t->body_row_count), cols = (int)t->col_count;
     size_t cells = (size_t)rows * (size_t)cols;
     ui_md_table *tb = &d->tables[d->ntables];
@@ -456,7 +456,7 @@ static int enter_span(MD_SPANTYPE type, void *detail, void *ud)
     if (c->err) return -1;
     if (type == MD_SPAN_A) {
         char *href = attr_text(&((const MD_SPAN_A_DETAIL *)detail)->href);
-        int e = href ? ui__md_grow((void **)&d->links, &d->links_cap, d->nlinks + 1, sizeof *d->links) : ENOMEM;
+        int e = href ? grow((void **)&d->links, &d->links_cap, d->nlinks + 1, sizeof *d->links) : ENOMEM;
         if (e) { free(href); c->err = e; return -1; }
         d->links[d->nlinks] = href;
         c->link = d->nlinks++;
@@ -537,21 +537,6 @@ void ui__md_free(ui_md_doc *d)
         free(d->headings[i].anchor);
     }
     free(d->headings);
-    free(d->title);
-    for (int i = 0; i < d->nfields; i++) {
-        ui_md_field *f = &d->fields[i];
-        free(f->name);
-        free(f->value);
-        free(f->label);
-        for (int k = 0; k < f->noptions; k++) {
-            free(f->options[k].label);
-            free(f->options[k].value);
-        }
-        free(f->options);
-    }
-    free(d->fields);
-    for (int i = 0; i < d->nforms; i++) free(d->forms[i].action);
-    free(d->forms);
     memset(d, 0, sizeof *d);
 }
 

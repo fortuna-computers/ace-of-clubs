@@ -37,7 +37,7 @@ ACE_BUILD ?= build
 ace_cross_prefix = $(patsubst %gcc,%,$(ACE_CC))
 
 ACE_CFLAGS  = -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections \
-              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/service -I $(ACE_SDK)/ui -I $(ACE_SDK)/game -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include -I $(ACE_SDK)/md4c -I $(ACE_SDK)/wav -I $(ACE_SDK)/mp3 -I $(ACE_SDK)/mod -I $(ACE_SDK)/xm -I $(ACE_SDK)/xm/compat -I $(ACE_SDK)/audiofile -I $(ACE_SDK)/util -I $(ACE_SDK)/http -I $(ACE_SDK)/mail \
+              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/service -I $(ACE_SDK)/ui -I $(ACE_SDK)/game -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include -I $(ACE_SDK)/md4c -I $(ACE_SDK)/wav -I $(ACE_SDK)/mp3 -I $(ACE_SDK)/mod -I $(ACE_SDK)/xm -I $(ACE_SDK)/xm/compat -I $(ACE_SDK)/audiofile -I $(ACE_SDK)/util -I $(ACE_SDK)/http \
               -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1   # what zlib's ./configure would set (<zconf.h>)
 ACE_LDFLAGS = -shared -nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Bsymbolic \
               -Wl,-u,program_rodata_align
@@ -86,13 +86,9 @@ ACE_LIBGIT2_CFLAGS := -D_GNU_SOURCE -include $(ace_git)/ace/compat.h -Wno-incomp
                       -I $(ace_git)/deps/llhttp -I $(ace_git)/deps/pcre2 -I $(ace_git)/deps/xdiff
 # The network helpers (<net_util.h>, 16.26a): connect with timeout, listen, accept.
 ACE_UTIL_NET := $(ACE_SDK)/util/net_util.c
-# Base64 (<b64.h>, 8.18a): ssh and the mail library.
-ACE_UTIL_B64 := $(ACE_SDK)/util/b64.c
-# The HTTP library (<url.h>, <http.h>, 14.3a): URLs and the HTTP/1.1 request builder and
-# response parser, the blocking client (<http_client.h>, 14.3b) and the network helpers it uses.
-ACE_HTTP := $(ACE_SDK)/http/url.c $(ACE_SDK)/http/http.c $(ACE_SDK)/http/http_client.c $(ACE_SDK)/http/http_cookie.c $(ACE_UTIL_NET)
-# The mail library (<mime.h>, <imap_parse.h>, <imap.h>, <smtp.h>, <compose.h>, 8.18a-d).
-ACE_MAIL := $(ACE_SDK)/mail/mime.c $(ACE_SDK)/mail/imap_parse.c $(ACE_SDK)/mail/mail_conn.c $(ACE_SDK)/mail/imap.c $(ACE_SDK)/mail/smtp.c $(ACE_SDK)/mail/compose.c $(ACE_UTIL_B64) $(ACE_UTIL_NET)
+# The HTTP library (<url.h>, <http.h>): URLs and the HTTP/1.1 request builder and
+# response parser, the blocking client (<http_client.h>) and the network helpers it uses.
+ACE_HTTP := $(ACE_SDK)/http/url.c $(ACE_SDK)/http/http.c $(ACE_SDK)/http/http_client.c $(ACE_UTIL_NET)
 # <path_util.h> and <file_util.h> (16.26b).
 ACE_UTIL_PATH := $(ACE_SDK)/util/path_util.c
 ACE_UTIL_FILE := $(ACE_SDK)/util/file_util.c

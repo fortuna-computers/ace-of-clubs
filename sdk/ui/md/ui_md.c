@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "md_form.h"
 #include "md_internal.h"
 #include "ui_internal.h"
 #include "ui_utf8.h"
@@ -27,9 +26,7 @@ typedef struct md md;
 struct md {
     ui_md_doc doc;
     ui_md_layout lay;
-    ui_md_forms forms;
     bool has_text;
-    bool charset_known;     // the last ui_md_set_html page's charset was one we decode
     bool bar_shown;
     int scroll;               // px
     int focus_link;           // doc link index with the focus box; -1: none
@@ -111,7 +108,6 @@ static void place_bar(ui_widget *w, md *m)
     ui_widget_move(m->bar, w->w - BORDER - UI_SCROLL_SIZE, BORDER, UI_SCROLL_SIZE, view_h(w));
     ui_widget_show(m->bar, m->bar_shown);
     ui_scroll_set(m->bar, 0, m->lay.height, view_h(w), m->scroll);
-    ui__forms_view(&m->forms, BORDER, BORDER, view_w(w, m->bar_shown), view_h(w));
 }
 
 // The view scrolled from old to m->scroll: the card moves the pixels, only the strip scrolled
@@ -120,8 +116,6 @@ static void scrolled(ui_widget *w, md *m, int old)
 {
     ui__scroll_area(w, (ui_rect){ BORDER, BORDER, view_w(w, m->bar_shown), view_h(w) }, 0,
                     m->scroll - old, ui_color(UI_COLOR_FIELD));
-    // After the card's scroll is queued: the moves repaint the fields' old and new places.
-    ui__forms_place(&m->forms);
 }
 
 static void set_scroll(ui_widget *w, md *m, int y)
@@ -150,8 +144,6 @@ static int top_block(const md *m)
 // visible block at the top.
 static void relayout(ui_widget *w, md *m)
 {
-    if (m->font != w->font)
-        ui__forms_set_font(&m->forms, w->font);
     m->font = w->font;
     if (!m->has_text)
         return;
@@ -367,13 +359,16 @@ static void emit_link(ui_widget *w, md *m, int link)
         ui_emit(w, UI_LINK, m->doc.links[link]);
 }
 
-// Scroll just enough to show the box [y, y + h) of the page.
-static void show_span(ui_widget *w, md *m, int y, int h)
+// The link after (dir > 0) or before cur in document order; -1: none.
+static int step_link(const md *m, int cur, int dir)
 {
-    if (y < m->scroll)
-        set_scroll(w, m, y);
-    else if (y + h > m->scroll + view_h(w))
-        set_scroll(w, m, y + h - view_h(w));
+    int best = -1;
+    for (int i = 0; i < m->lay.nhits; i++) {
+        int k = m->lay.hits[i].link;
+        if (dir > 0 ? k > cur && (best < 0 || k < best) : k < cur && k > best)
+            best = k;
+    }
+    return best;
 }
 
 // Scroll just enough to show the link's first piece.
@@ -381,71 +376,14 @@ static void show_link(ui_widget *w, md *m, int link)
 {
     for (int i = 0; i < m->lay.nhits; i++) {
         const ui_md_hit *h = &m->lay.hits[i];
-        if (h->link == link) {
-            show_span(w, m, h->y, h->h);
-            return;
-        }
+        if (h->link != link)
+            continue;
+        if (h->y < m->scroll)
+            set_scroll(w, m, h->y);
+        else if (h->y + h->h > m->scroll + view_h(w))
+            set_scroll(w, m, h->y + h->h - view_h(w));
+        return;
     }
-}
-
-static void show_field(ui_widget *w, md *m, int field)
-{
-    for (int i = 0; i < m->lay.nfboxes; i++) {
-        const ui_md_fbox *b = &m->lay.fboxes[i];
-        if (b->field == field) {
-            show_span(w, m, b->y, b->h);
-            return;
-        }
-    }
-}
-
-// The Tab stop (index in lay.tabs) that has the focus: a focused field, else the
-// focused link; -1: none (before the first).
-static int tab_pos(const md *m)
-{
-    int fld = ui__forms_focused(&m->forms);
-    for (int i = 0; i < m->lay.ntabs; i++) {
-        const ui_md_tab *t = &m->lay.tabs[i];
-        if (fld >= 0 ? t->field && t->idx == fld : !t->field && t->idx == m->focus_link)
-            return i;
-    }
-    return -1;
-}
-
-// Moves the focus to Tab stop i: a link (the widget's own focus box) or a field's
-// widget. false: it can't (a disabled field, one with no widget).
-static bool focus_tab(ui_widget *w, md *m, int i)
-{
-    const ui_md_tab *t = &m->lay.tabs[i];
-    if (!t->field) {
-        if (!ui_widget_has_focus(w))
-            ui_widget_focus(w);
-        m->focus_link = t->idx;
-        show_link(w, m, t->idx);
-        ui_widget_invalidate(w);
-        return true;
-    }
-    if (m->doc.fields[t->idx].disabled)
-        return false;
-    show_field(w, m, t->idx);
-    if (!ui__forms_focus(&m->forms, t->idx))
-        return false;
-    m->focus_link = -1;
-    ui_widget_invalidate(w);
-    return true;
-}
-
-// Tab (dir 1) or Shift+Tab (-1) over links and fields in document order. false:
-// past the last one (or before the first): the focus leaves the widget.
-static bool step_tab(ui_widget *w, md *m, int dir)
-{
-    int pos = tab_pos(m);
-    if (pos < 0 && dir < 0)
-        return false;
-    for (int i = pos + dir; i >= 0 && i < m->lay.ntabs; i += dir)
-        if (focus_tab(w, m, i))
-            return true;
-    return false;
 }
 
 static bool key_down(ui_widget *w, md *m, const ui_key *k)
@@ -453,7 +391,7 @@ static bool key_down(ui_widget *w, md *m, const ui_key *k)
     int line = m->lay.ch > 0 ? m->lay.ch : 1;
     int page = view_h(w) - line > line ? view_h(w) - line : line;
     unsigned others = k->mods & ~(unsigned)UI_MOD_SHIFT;
-    if (ui_widget_has_focus(w) && !(k->mods & ~(unsigned)(UI_MOD_SHIFT | UI_MOD_CTRL))) {
+    if (!(k->mods & ~(unsigned)(UI_MOD_SHIFT | UI_MOD_CTRL))) {
         if (ui__clip_key(k) == UI_EDIT_COPY) {
             edit_cmd(w, m, UI_EDIT_COPY);
             return true;
@@ -463,10 +401,16 @@ static bool key_down(ui_widget *w, md *m, const ui_key *k)
             return true;
         }
     }
-    if (k->hid == HID_TAB && others == 0)
-        return step_tab(w, m, (k->mods & UI_MOD_SHIFT) ? -1 : 1);
-    if (!ui_widget_has_focus(w))      // a key a field passed on: only Tab is ours
-        return false;
+    if (k->hid == HID_TAB && others == 0) {
+        bool back = k->mods & UI_MOD_SHIFT;
+        int next = step_link(m, m->focus_link, back ? -1 : 1);
+        if (next < 0)
+            return false;
+        m->focus_link = next;
+        show_link(w, m, next);
+        ui_widget_invalidate(w);
+        return true;
+    }
     if (k->mods != 0)
         return false;
     switch (k->hid) {
@@ -722,7 +666,6 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     switch (msg) {
     case UI_MSG_DESTROY:
         autoscroll_stop(m);
-        ui__forms_free(&m->forms);   // the widgets die with this one
         ui__md_layout_free(&m->lay);
         ui__md_free(&m->doc);
         return 1;
@@ -831,10 +774,6 @@ ui_widget *ui_md_new(ui_widget *parent, int x, int y, int w, int h, unsigned fla
     ui_scroll_set_step(m->bar, 14);
     ui_widget_show(m->bar, false);
     m->font = n->font;
-    if (ui__forms_init(&m->forms, n, &m->doc, &m->lay, &m->scroll) != 0) {
-        ui_widget_destroy(n);
-        return NULL;
-    }
     return n;
 }
 
@@ -849,32 +788,6 @@ static md *md_of(ui_widget *w, const char *fn)
     return ui_widget_data(w);
 }
 
-// Installs the parsed document d (taken over on success; the caller frees it on -1).
-static int install(ui_widget *w, md *m, ui_md_doc *d, const char *fn)
-{
-    ui_md_layout l = { 0 };
-    bool bar;
-    int err = lay_out(w, d, &l, &bar);
-    if (err != 0)
-        return ui__fail(fn, err, "laying the text out: %s", strerror(err));
-    ui__forms_clear(&m->forms);   // its widgets name fields of the old document
-    ui__md_layout_free(&m->lay);
-    ui__md_free(&m->doc);
-    m->doc = *d;
-    m->lay = l;
-    m->has_text = true;
-    m->bar_shown = bar;
-    m->scroll = 0;
-    m->font = w->font;
-    m->focus_link = m->press_link = -1;
-    sel_clear(w, m);
-    ui_scroll_set_step(m->bar, m->lay.ch);
-    ui__forms_build(&m->forms);   // failures are logged; the fields that were made work
-    place_bar(w, m);
-    ui_widget_invalidate(w);
-    return 0;
-}
-
 int ui_md_set_text(ui_widget *w, const char *text, size_t len)
 {
     md *m = md_of(w, "ui_md_set_text");
@@ -886,44 +799,27 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     int err = ui__md_parse(&d, text != NULL ? text : "", len);
     if (err != 0)
         return ui__fail("ui_md_set_text", err, "parsing the text: %s", strerror(err));
-    if (install(w, m, &d, "ui_md_set_text") != 0) {
+    ui_md_layout l = { 0 };
+    bool bar;
+    err = lay_out(w, &d, &l, &bar);
+    if (err != 0) {
         ui__md_free(&d);
-        return -1;
+        return ui__fail("ui_md_set_text", err, "laying the text out: %s", strerror(err));
     }
-    m->charset_known = true;
+    ui__md_layout_free(&m->lay);
+    ui__md_free(&m->doc);
+    m->doc = d;
+    m->lay = l;
+    m->has_text = true;
+    m->bar_shown = bar;
+    m->scroll = 0;
+    m->font = w->font;
+    m->focus_link = m->press_link = -1;
+    sel_clear(w, m);
+    ui_scroll_set_step(m->bar, m->lay.ch);
+    place_bar(w, m);
+    ui_widget_invalidate(w);
     return 0;
-}
-
-int ui_md_set_html(ui_widget *w, const char *html, size_t len, const char *charset)
-{
-    md *m = md_of(w, "ui_md_set_html");
-    if (m == NULL)
-        return -1;
-    if (html == NULL && len > 0)
-        return ui__fail("ui_md_set_html", EINVAL, "no text (NULL)");
-    ui_md_doc d;
-    bool known;
-    int err = ui__html_parse(&d, html != NULL ? html : "", len, charset, &known);
-    if (err != 0)
-        return ui__fail("ui_md_set_html", err, "parsing the page: %s", strerror(err));
-    if (install(w, m, &d, "ui_md_set_html") != 0) {
-        ui__md_free(&d);
-        return -1;
-    }
-    m->charset_known = known;
-    return 0;
-}
-
-const char *ui_md_title(ui_widget *w)
-{
-    md *m = md_of(w, "ui_md_title");
-    return m == NULL || m->doc.title == NULL ? "" : m->doc.title;
-}
-
-bool ui_md_charset_known(ui_widget *w)
-{
-    md *m = md_of(w, "ui_md_charset_known");
-    return m == NULL || m->charset_known;
 }
 
 int ui_md_heading_count(ui_widget *w)

@@ -24,19 +24,11 @@
 #define MIN_COL_CELLS 4     // a shrunk table column keeps at least this
 #define TAB_CELLS 4         // tab stops in code blocks
 #define MAX_DEPTH 255       // quote and list depths are capped here by md_doc.c
-#define FPAD 2              // form fields: the border and padding above and below a one-row box
-#define FIELD_COLS 20       // a text field without size, in cells
-#define AREA_COLS 40        // a textarea without cols
-#define AREA_ROWS 4         // and without rows
-#define AREA_MAX_ROWS 100
 
 // The text of a paragraph, heading or table cell as pieces (runs plus the
 // generated brackets around alt text) and then as one entry per code point.
-// fld: the piece is a form field (off is its index in doc.fields).
-typedef struct { uint32_t off, len; uint8_t style; bool gen, brk; int16_t link; bool fld; } piece;
-// A form field is one C_FIELD cell (off: the field) followed by C_PAD cells, one per
-// extra cell of its box, so the wrapping sees a word of the box's width.
-enum { C_CHAR, C_SPACE, C_BRK, C_FIELD, C_PAD };
+typedef struct { uint32_t off, len; uint8_t style; bool gen, brk; int16_t link; } piece;
+enum { C_CHAR, C_SPACE, C_BRK };
 typedef struct { uint32_t off; int piece; uint8_t nb, kind; } cell;
 
 typedef struct {
@@ -47,9 +39,7 @@ typedef struct {
     void *ctx;
     piece *pc; int npc, pc_cap;
     cell *cl; int ncl, cl_cap;
-    int frags_cap, decos_cap, hits_cap, fboxes_cap;
-    uint32_t ord, cur_ord;              // document order: one step per cell placed
-    int lh, fb0;                        // the current line: tallest field box, first field box
+    int frags_cap, decos_cap, hits_cap;
     int clipx;                          // tables: nothing goes right of this
     int merge, merge_x;                 // the frag that may grow, and where it ends
     int rel[MAX_DEPTH + 1];             // list text x per depth, from the quote's left
@@ -127,13 +117,13 @@ static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style,
     }
     int e = grow((void **)&l->frags, &s->frags_cap, l->nfrags + 1, sizeof *l->frags);
     if (e) return e;
-    l->frags[l->nfrags] = (ui_md_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, s->cur_ord };
+    l->frags[l->nfrags] = (ui_md_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link };
     s->merge = l->nfrags++;
     s->merge_x = x + ncells * s->cw;
     return 0;
 }
 
-static int add_hit(st *s, int x, int y, int w, int link, uint32_t ord)
+static int add_hit(st *s, int x, int y, int w, int link)
 {
     ui_md_layout *l = s->l;
     if (l->nhits > 0) {
@@ -142,54 +132,7 @@ static int add_hit(st *s, int x, int y, int w, int link, uint32_t ord)
     }
     int e = grow((void **)&l->hits, &s->hits_cap, l->nhits + 1, sizeof *l->hits);
     if (e) return e;
-    l->hits[l->nhits++] = (ui_md_hit){ x, y, w, s->ch, link, ord };
-    return 0;
-}
-
-// ---- form fields ----
-
-// The box's width in cells; 0: none (hidden).
-static int field_cells(const ui_md_field *f)
-{
-    int n;
-    switch (f->kind) {
-    case UI_MD_F_TEXT: case UI_MD_F_PASSWORD: return f->size > 0 ? f->size : FIELD_COLS;
-    case UI_MD_F_CHECK: case UI_MD_F_RADIO: return 1;
-    case UI_MD_F_TEXTAREA: return f->cols > 0 ? f->cols : AREA_COLS;
-    case UI_MD_F_SELECT:
-        n = 1;
-        for (int i = 0; i < f->noptions; i++) {
-            int w = (int)ui__utf8_count_n(f->options[i].label, strlen(f->options[i].label));
-            if (w > n) n = w;
-        }
-        return n + 2;                       // the arrow and a cell of padding
-    case UI_MD_F_SUBMIT: case UI_MD_F_RESET: case UI_MD_F_BUTTON:
-        return (int)ui__utf8_count_n(f->label, strlen(f->label)) + 2;
-    case UI_MD_F_UNSUPPORTED: return 17;    // "(not supported)" and padding
-    default: return 0;
-    }
-}
-
-static int field_height(const ui_md_field *f, int ch)
-{
-    if (f->kind == UI_MD_F_CHECK || f->kind == UI_MD_F_RADIO) return ch;
-    int rows = 1;
-    if (f->kind == UI_MD_F_TEXTAREA) {
-        rows = f->rows > 0 ? f->rows : AREA_ROWS;
-        if (rows > AREA_MAX_ROWS) rows = AREA_MAX_ROWS;
-    }
-    return rows * ch + 2 * FPAD;
-}
-
-static int add_fbox(st *s, int field, int x, int y, int ncells)
-{
-    ui_md_layout *l = s->l;
-    int e = grow((void **)&l->fboxes, &s->fboxes_cap, l->nfboxes + 1, sizeof *l->fboxes);
-    if (e) return e;
-    int h = field_height(&s->d->fields[field], s->ch);
-    l->fboxes[l->nfboxes++] = (ui_md_fbox){ x, y, ncells * s->cw, h, field, s->cur_ord };
-    if (h > s->lh) s->lh = h;
-    s->merge = -1;
+    l->hits[l->nhits++] = (ui_md_hit){ x, y, w, s->ch, link };
     return 0;
 }
 
@@ -222,31 +165,21 @@ static int build_text(st *s, int first, int count, unsigned extra)
         const ui_md_run *r = &d->runs[i];
         unsigned st_ = r->style | extra;
         bool brk = r->style & UI_MD_BREAK;
-        if (r->style & UI_MD_FIELD) {
-            if ((e = add_piece(s, (piece){ (uint32_t)r->link, 0, 0, false, brk, -1, true }))) return e;
-            continue;
-        }
         if (r->style & UI_MD_ALT) {
             st_ |= UI_MD_DIM;
             if (i == first || !(d->runs[i - 1].style & UI_MD_ALT)) {
-                if ((e = add_piece(s, (piece){ open, 1, (uint8_t)st_, true, brk, r->link, false }))) return e;
+                if ((e = add_piece(s, (piece){ open, 1, (uint8_t)st_, true, brk, r->link }))) return e;
                 brk = false;
             }
         }
-        if ((e = add_piece(s, (piece){ r->off, r->len, (uint8_t)st_, false, brk, r->link, false }))) return e;
+        if ((e = add_piece(s, (piece){ r->off, r->len, (uint8_t)st_, false, brk, r->link }))) return e;
         if ((r->style & UI_MD_ALT) && (i == first + count - 1 || !(d->runs[i + 1].style & UI_MD_ALT)))
-            if ((e = add_piece(s, (piece){ close, 1, (uint8_t)st_, true, false, r->link, false }))) return e;
+            if ((e = add_piece(s, (piece){ close, 1, (uint8_t)st_, true, false, r->link }))) return e;
     }
     for (int p = 0; p < s->npc; p++) {
         const piece *pp = &s->pc[p];
         const char *t = (pp->gen ? s->l->gen : d->text) + pp->off;
         if (pp->brk && (e = add_cell(s, (cell){ 0, p, 0, C_BRK }))) return e;
-        if (pp->fld) {
-            int n = field_cells(&d->fields[pp->off]);
-            for (int k = 0; k < n; k++)
-                if ((e = add_cell(s, (cell){ pp->off, p, 0, k ? C_PAD : C_FIELD }))) return e;
-            continue;
-        }
         for (uint32_t k = 0; k < pp->len;) {
             int n = (int)ui__utf8_step(t + k, pp->len - k);
             if ((e = add_cell(s, (cell){ pp->off + k, p, (uint8_t)n, t[k] == ' ' ? C_SPACE : C_CHAR }))) return e;
@@ -272,15 +205,6 @@ static int place(st *s, int from, int n, int x, int y)
     for (int i = from; i < from + n; i++, x += s->cw) {
         const cell *c = &s->cl[i];
         const piece *p = &s->pc[c->piece];
-        s->cur_ord = ++s->ord;
-        if (c->kind == C_PAD) continue;
-        if (c->kind == C_FIELD) {
-            int span = 1;       // flow() never ends a chunk inside a field
-            while (i + span < s->ncl && s->cl[i + span].kind == C_PAD) span++;
-            int e = add_fbox(s, (int)c->off, x, y, span);
-            if (e) return e;
-            continue;
-        }
         int e = add_frag(s, p->gen, c->off, c->nb, p->style, p->link, x, y, 1);
         if (e) return e;
     }
@@ -295,18 +219,9 @@ static int finish_line(st *s, int f0, int left, int right, int cells, int align,
     int cw = s->cw, e;
     int room = right - left - cells * cw;
     int dx = room <= 0 ? 0 : align == 1 ? room / 2 : align == 2 ? room : 0;
-    // Text on a line with a one-row field sits in the middle of the box's height.
-    int dy = s->lh > s->ch && s->lh <= s->ch + 2 * FPAD ? (s->lh - s->ch) / 2 : 0;
-    for (int k = s->fb0; k < l->nfboxes; k++) {
-        ui_md_fbox *b = &l->fboxes[k];
-        b->x += dx;
-        if (b->x >= s->clipx) b->w = b->h = 0;
-        else if (b->x + b->w > s->clipx) b->w = s->clipx - b->x;
-    }
     for (int k = f0; k < l->nfrags; k++) {
         ui_md_frag *f = &l->frags[k];
         f->x += dx;
-        f->y += dy;
         if (f->x >= s->clipx) { l->nfrags = k; break; }
         int n = (int)ui__utf8_count_n(frag_text(s, f), f->len);
         if (f->x + n * cw > s->clipx) {
@@ -324,7 +239,7 @@ static int finish_line(st *s, int f0, int left, int right, int cells, int align,
         ui_md_frag f = l->frags[k];
         int w = (int)ui__utf8_count_n(frag_text(s, &f), f.len) * cw;
         if (code_bg && (f.style & UI_MD_CODE) && (e = add_deco(s, UI_MD_D_BOX, f.x - 1, f.y, w + 2, s->ch))) return e;
-        if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, f.link, f.ord))) return e;
+        if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, f.link))) return e;
     }
     s->merge = -1;
     return 0;
@@ -335,20 +250,7 @@ static int finish_line(st *s, int f0, int left, int right, int cells, int align,
 static bool in_word(const st *s, int i)
 {
     const cell *c = &s->cl[i];
-    return c->kind == C_CHAR || c->kind == C_FIELD || c->kind == C_PAD || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_MD_CODE));
-}
-
-// Shortens the boxes of the fields in s->cl that are wider than cols cells.
-static void cap_fields(st *s, int cols)
-{
-    int j = 0, pads = 0;
-    for (int i = 0; i < s->ncl; i++) {
-        const cell c = s->cl[i];
-        if (c.kind == C_PAD) { if (++pads > cols - 1) continue; }
-        else pads = 0;
-        s->cl[j++] = c;
-    }
-    s->ncl = j;
+    return c->kind == C_CHAR || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_MD_CODE));
 }
 
 // Lays out s->cl between left and right from y: wraps at spaces (dropped at a
@@ -358,17 +260,13 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
 {
     int cw = s->cw, cols = (right - left) / cw, e;
     if (cols < 1) cols = 1;
-    cap_fields(s, cols);
     int col = 0, lines = 0, f0 = s->l->nfrags;
     int sp0 = -1, nsp = 0;              // spaces waiting for the next word
     int i = 0, n = s->ncl;
     s->merge = -1;
-    s->lh = 0;
-    s->fb0 = s->l->nfboxes;
 #define END_LINE() do { \
         if ((e = finish_line(s, f0, left, right, col, align, code_bg))) return e; \
-        y += s->lh > s->ch ? s->lh : s->ch; lines++; col = 0; f0 = s->l->nfrags; sp0 = -1; nsp = 0; \
-        s->lh = 0; s->fb0 = s->l->nfboxes; \
+        y += s->ch; lines++; col = 0; f0 = s->l->nfrags; sp0 = -1; nsp = 0; \
     } while (0)
     while (i < n) {
         if (s->cl[i].kind == C_BRK) { END_LINE(); i++; continue; }
@@ -390,12 +288,6 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
         }
         while (wl > 0) {
             int k = wl < cols - col ? wl : cols - col;
-            if (k < wl) {               // a cut: never inside a field's box
-                int kk = k;
-                while (kk > 0 && s->cl[i + kk].kind == C_PAD) kk--;
-                if (kk == 0 && col > 0) { END_LINE(); continue; }
-                if (kk > 0) k = kk;
-            }
             if ((e = place(s, i, k, left + col * cw, y))) return e;
             col += k; i += k; wl -= k;
             if (wl > 0) END_LINE();
@@ -658,35 +550,10 @@ void ui__md_layout_free(ui_md_layout *l)
     free(l->frags);
     free(l->decos);
     free(l->hits);
-    free(l->fboxes);
-    free(l->tabs);
     free(l->heading_y);
     free(l->block_y);
     free(l->gen);
     memset(l, 0, sizeof *l);
-}
-
-// The Tab order: each link (at its first box) and each field, by document order.
-static int make_tabs(ui_md_layout *l)
-{
-    l->tabs = ui__md_realloc(NULL, ((size_t)l->nhits + (size_t)l->nfboxes + 1) * sizeof *l->tabs);
-    if (!l->tabs) return ENOMEM;
-    int i = 0, j = 0, last = -1;
-    while (i < l->nhits || j < l->nfboxes) {
-        bool field = j < l->nfboxes && (i >= l->nhits || l->fboxes[j].ord < l->hits[i].ord);
-        if (field) {
-            if (l->fboxes[j].w > 0 && l->fboxes[j].h > 0)
-                l->tabs[l->ntabs++] = (ui_md_tab){ true, l->fboxes[j].field };
-            j++;
-        } else {
-            if (l->hits[i].link > last) {
-                last = l->hits[i].link;
-                l->tabs[l->ntabs++] = (ui_md_tab){ false, last };
-            }
-            i++;
-        }
-    }
-    return 0;
 }
 
 static int frag_cmp(const void *a, const void *b)
@@ -718,7 +585,6 @@ int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, int width, int cw, int ch
     int y = PAD;
     for (int i = 0; i < d->nblocks && !e; i++) e = block(s, i, &y);
     if (!e) e = close_bars(s, 0);
-    if (!e) e = make_tabs(l);
     free(s->pc);
     free(s->cl);
     free(s);

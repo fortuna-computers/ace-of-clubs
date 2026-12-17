@@ -209,13 +209,5 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Back buffers for app windows:** not done (Notepad's 560x360 window alone takes ~200 KB of the card's memory, and every open app would want one). Revisit if flicker remains after 16.28c-e. ui.md "GUI flicker (16.28)".
 - **Expose after a scroll (16.28d):** the card reports covered source pixels as Exposes after an 0x2E; if the program scrolls again before the Expose arrives, the repaint lands at the old place. Provisional: accepted (needs a window partly covered or off the screen while scrolling fast); the next full repaint fixes it. Code: `sdk/ui/ui_paint.c`'s scroll helper.
 
-## E-mail client (8.18)
-- Provisional (plans `mail-lib.md`, `mail-app.md`): header cache capped at 500 per folder; message parts over 1 MB cut with a note; HTML-only mail shown tag-stripped until 14.3e's `ui_md_set_html`; unread and flagged shown as a marker column (`ui_list` has no bold rows); the charset decoder duplicated in `sdk/mail/` if 14.3d's is not there to share. mail.md "E-mail client (8.18)".
-- 8.18 as built (2026-12-17): TLS (implicit 993/465, `ace_tls_start`) is stubbed on the host and was only cross-compiled until `mail` ran (real Gmail still a hand check); `COMPOSE_MAX_ATTACH` 6 MB is a guess to check on the board; the stack of `mail` (32 KB) is unmeasured; Save blocks the network thread (other jobs wait until it ends or is stopped); the menu shortcuts Ctrl+U, Ctrl+L and Del are Claude's picks, check they don't clash in the WM; `ACE_MAIL` includes `net_util.c`, so a program that also uses `ACE_HTTP` must not list it twice.
-
-## Web browser (14.3)
-- The load thread's stack (`web`, 32 KB, the size of `main`'s) is unmeasured (`programs/wm/web/web_load.c`).
-- Two radio groups interleaved on one line overlap their panes, and the earlier group's radios may not take the mouse (`sdk/ui/md/md_form.c`). Moving the children on each scroll step repaints them: look and speed on the board are unchecked (COVERAGE "HTML form fields").
-
 ## Palette file
 - `sdk/ace.pal` has 256 entries (slots 16-255 black), since GrafX2 always has 256 slots. To be confirmed by Andre that GrafX2 now shows the 16 colors (COVERAGE "Checks by hand").

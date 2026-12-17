@@ -342,6 +342,10 @@ TESTS += test_mime
 test_mime_SRC   = ../sdk/mail/test/test_mime.c ../sdk/mail/mime.c ../sdk/util/b64.c
 test_mime_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util
 
+TESTS += test_cache
+test_cache_SRC   = ../programs/wm/mail/test/test_cache.c ../programs/wm/mail/cache.c
+test_cache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail
+
 TESTS += test_imap_parse
 test_imap_parse_SRC   = ../sdk/mail/test/test_imap_parse.c ../sdk/mail/imap_parse.c ../sdk/mail/mime.c ../sdk/util/b64.c
 test_imap_parse_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util

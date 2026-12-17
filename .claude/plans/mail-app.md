@@ -1,4 +1,4 @@
-# 8.18e-i: the e-mail client `mail` (window app)
+# 8.18f-i: the e-mail client `mail` (window app)
 
 ## Goal
 A window program to read and send mail, Gmail first, on `sdk/mail/` (8.18a-d, `doc/developer/mail.md`).
@@ -21,16 +21,6 @@ Each subtask is one tested commit and adds its files to mail.md's Code map.
   program a stack in `rom.cmake` (TLS handshakes run on the caller's stack: 16 KB like fetch,
   measure and record the peak; the network thread's stack is set by `thrd_create`'s attributes
   or the SDK default: check `doc/developer/posix/` for threads).
-
-## 8.18e: header cache (S, Sonnet)
-1. `programs/wm/mail/cache.[ch]`, pure file I/O: `cache_load(path, &c)`, `cache_save`,
-   `cache_merge_headers` (new UIDs), `cache_set_flags`, `cache_drop_missing(uids)`,
-   `cache_reset(uidvalidity)`, the 500 cap (oldest UIDs dropped). Path from user and the
-   folder's raw name with `/` and unsafe bytes escaped (`%2F`). Tab-separated lines; tabs and
-   line breaks in subjects replaced by spaces. Written to a temp file, then renamed.
-2. Host test `programs/wm/mail/test/test_cache.c`: round trip, UIDVALIDITY change wipes,
-   cap, flag update, a missing or corrupt file reads as empty (with a log line), escaping.
-3. Create `programs/wm/mail/` with only `cache.[ch]` built into the test (the program comes in f).
 
 ## 8.18f: window, account, folders, list, reading (M-L, Opus)
 1. `mail.c` (window, layout) and `net.c` (the thread: one `imap_t`, a queue of requests:

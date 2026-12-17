@@ -13,6 +13,8 @@ Library `sdk/mail/` (each subtask adds its files; build variable `ACE_MAIL` in `
 - `sdk/mail/imap.[ch]` (8.18c): blocking IMAP client on `mail_conn` and `imap_parse` (`imap_open`, list, select, search, fetch headers/flags/structure, streamed `imap_fetch_part`, store flags, move, noop). Test: `sdk/mail/test/test_imap.c` (fake server thread on the loopback, TLS stubbed).
 - `sdk/mail/smtp.[ch]` (8.18d): blocking SMTP client on `mail_conn` (`smtp_send`: EHLO, STARTTLS or implicit TLS, AUTH PLAIN/LOGIN, MAIL, RCPT, DATA with dot-stuffing). Test: `sdk/mail/test/test_smtp.c` (fake server thread, TLS stubbed).
 - `sdk/mail/compose.[ch]` (8.18d): message builder (`compose_build`: headers, RFC 2047, 7bit/QP body, multipart with base64 attachments), `compose_parse_addrs`, `compose_reply_quote`, `compose_forward`, `compose_mime_type`. Test: `sdk/mail/test/test_compose.c`.
+Program `programs/wm/mail/` (the window comes with 8.18f):
+- `programs/wm/mail/cache.[ch]` (8.18e): header cache, one `.idx` file per folder (`cache_path`, `cache_load`/`cache_save` through a temp file and rename, `cache_merge_headers`, `cache_set_flags`, `cache_drop_missing`, `cache_reset`, 500 cap). `mail.c` is a placeholder `main` until 8.18f (so the folder links). Test: `programs/wm/mail/test/test_cache.c`.
 - `sdk/util/b64.[ch]`: base64, moved from `programs/sh/ssh/` (the SSH fingerprint stayed there as `fingerprint.[ch]`). `ACE_UTIL_B64`.
 - Charset tables are a copy of `sdk/ui/md/html_tok.c`'s cp1252 (private to the HTML tokenizer): see OPEN_QUESTIONS "E-mail client (8.18)".
 

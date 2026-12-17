@@ -31,7 +31,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 8.18 E-mail client `mail` (Gmail first): IMAP4rev1 and SMTP over TLS with an App Password, window app, header cache on /sd. Decisions: mail.md "E-mail client (8.18)". Subtasks in order: a b64 to `sdk/util/`, MIME (M, Sonnet; done); b IMAP parser (M, Opus; done); c IMAP client (M, Opus; done); d SMTP and compose (M, Sonnet; done); e header cache (S, Sonnet); f window, account, folders, list, reading (M-L, Opus); g actions, attachments (M, Sonnet); h compose window (M, Opus); i HTML bodies, after 14.3e (S, Sonnet) — `mail-app.md`. | `mail-app.md` | 9 subtasks, S to M-L | per subtask |
+| 8.18 E-mail client `mail` (Gmail first): IMAP4rev1 and SMTP over TLS with an App Password, window app, header cache on /sd. Decisions: mail.md "E-mail client (8.18)". Subtasks in order: a b64 to `sdk/util/`, MIME (M, Sonnet; done); b IMAP parser (M, Opus; done); c IMAP client (M, Opus; done); d SMTP and compose (M, Sonnet; done); e header cache (S, Sonnet; done); f window, account, folders, list, reading (M-L, Opus); g actions, attachments (M, Sonnet); h compose window (M, Opus); i HTML bodies, after 14.3e (S, Sonnet) — `mail-app.md`. | `mail-app.md` | 9 subtasks, S to M-L | per subtask |
 | 8.19 FTP client: a program to list, get and put files on an FTP server. |  |  |  |
 
 ### 9. GUI → needs 9.0

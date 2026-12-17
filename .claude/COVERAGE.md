@@ -482,6 +482,8 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- Maximized windows (9.20): the three buttons appear right of the clock only while a maximized window has the focus (click the desktop, Alt+Tab to a normal window: they go); each button works; the pressed look; a double-click on an empty part of the bar restores; a maximized `term`/`ide` fills the screen edge to edge with no gap; a dialog opened over a maximized window (close activates the dialog); `wm reload` with another font while maximized (the restore rectangle keeps its client size); F10 skips the buttons.
+
 - About Ace of Clubs (9.19): the card is drawn with transparent corners left of the text, the text is centered against it, and the URL line fits. At 640 wide it does (431 px); at 424 and 320 wide the URL line makes the dialog wider than the screen (not clipped by code).
 
 - `ls` in a terminal shows programs green; double-click in Files on an executable (opens in term), a non-executable ELF (hexedit) and a `#!` script (term) (16.7c).

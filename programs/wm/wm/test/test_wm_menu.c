@@ -452,6 +452,28 @@ static void test_joined_bar(void)
     wm_menu_bar_layout(m, &cells, &t);
     assert(t.n == 7 && t.x[5] == 640 - 72);   // the right titles stay put
 
+    // A maximized window's buttons (task 9.20): the right titles end at
+    // screen_w - buttons_w, the desktop cells' room moves with them, and no
+    // program title overlaps the buttons. 0 is today's layout.
+    wm_menu_titles t0;
+    wm_menu_bar_layout(m, &bar, &t0);
+    wm_menu_metrics btn = bar;
+    btn.buttons_w = 3 * 18;
+    wm_menu_bar_layout(m, &btn, &t);
+    assert(t.n == t0.n && t.item[6] == first[3] && t.x[6] + t.w[6] == 640 - 54);
+    assert(t.x[5] == t0.x[5] - 54 && t.x[1] == t0.x[1]);
+    btn.screen_w = WM_BAR_LEFT + 42 + 72 + 10 + 54;   // `narrow` plus the buttons
+    wm_menu_bar_layout(m, &btn, &t);
+    assert(t.n == 4 && t.x[3] + t.w[3] == btn.screen_w - 54);
+    for (int i = 0; i + 1 < t.n; i++)
+        assert(t.x[i] + t.w[i] <= t.x[i + 1]);
+    btn = bar;
+    btn.buttons_w = 54;
+    btn.screen_w = 150;   // too narrow for the program's titles and the buttons
+    wm_menu_bar_layout(m, &btn, &t);
+    for (int i = 0; i < t.n; i++)
+        assert(t.x[i] + t.w[i] <= 150 - 54 || t.item[i] >= first[2]);   // only right titles reach the buttons' side
+
     // Keys: F10 on the program's first title; Right runs to Wi-Fi, the clock,
     // then wraps to the Start title.
     wm_menu_state s = WM_MENU_CLOSED;

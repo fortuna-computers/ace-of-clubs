@@ -311,7 +311,7 @@ void wm_menu_bar_layout(const wm_menu *m, const wm_menu_metrics *mx, wm_menu_tit
     }
     int left = mx->left_w > 0 && n > 0 ? 1 : 0;
     int right = mx->right_n < n - left ? mx->right_n : n - left;
-    int limit = mx->screen_w;   // where the right titles start
+    int limit = mx->screen_w - mx->buttons_w;   // where the right titles start
     for (int k = 0; k < right; k++)
         limit -= mx->right_w[k];
     int prog_limit = limit - mx->desks_w;   // the program's titles stop before the desktop cells

@@ -103,8 +103,9 @@ set `x` and `y` to `WM_PLACE_AUTO` to let the window manager place the window.
 
 **Window states.** A normal window is normal, minimized or maximized. The user
 changes it with the title bar's boxes, the Windows menu and Alt+Tab. A
-maximized window fills the screen below the bar and cannot be moved or resized
-by the mouse. A minimized window leaves the screen, gets no mouse events and
+maximized window has no frame: its client part is the whole screen below the
+bar (a `WM_EV_GEOMETRY` tells the new size), and it cannot be moved or resized
+by the mouse; the menu bar has its minimize, restore and close buttons. A minimized window leaves the screen, gets no mouse events and
 loses the focus; no `WM_EV_GEOMETRY` is sent, and drawing to it is accepted and
 dropped. Restoring puts it back where it was, raised and focused, and the
 program redraws on the Expose events.

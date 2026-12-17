@@ -10,6 +10,7 @@
 #include "art/about_card.h"
 
 #include <ace.h>
+#include <ace/proc.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>

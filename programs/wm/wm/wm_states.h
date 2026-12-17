@@ -77,6 +77,10 @@ void wm_switch_cancel(wm_switch *s);
 // The screen below the bar: a maximized window's outer rectangle.
 wm_rect wm_work_area(int screen_w, int screen_h, int bar_h);
 
+// A maximized window has no frame (task 9.20; the menu bar is its title bar),
+// nor does a minimized one that a restore gives back as maximized.
+bool wm_state_frameless(uint8_t state, uint8_t unminimize);
+
 // The outer rectangle with the same client part inside new insets, its top
 // kept at or below the bar (a font change: the frame grows or shrinks
 // around the client part).

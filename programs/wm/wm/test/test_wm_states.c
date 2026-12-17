@@ -139,6 +139,16 @@ static void test_rects(void)
     // Back: same client part.
     r = wm_reframe((wm_rect){ 100, 46, 204, 127 }, big, small, 18);
     assert(r.x == 100 && r.y == 50 && r.w == 204 && r.h == 123);
+
+    // A maximized window has no frame, and neither has one minimized from
+    // that state (task 9.20); the restore rectangle stays framed, and a font
+    // change reframes it to the same client part.
+    assert(wm_state_frameless(WM_STATE_MAXIMIZED, WM_STATE_NORMAL));
+    assert(wm_state_frameless(WM_STATE_MINIMIZED, WM_STATE_MAXIMIZED));
+    assert(!wm_state_frameless(WM_STATE_MINIMIZED, WM_STATE_NORMAL));
+    assert(!wm_state_frameless(WM_STATE_NORMAL, WM_STATE_MAXIMIZED));   // unminimize is only read while minimized
+    wm_rect normal = wm_reframe((wm_rect){ 100, 50, 204, 123 }, small, big, 22);
+    assert(normal.w - big.left - big.right == 200 && normal.h - big.top - big.bottom == 100);
 }
 
 // Modal dialogs (task 9.2.12a): placement and the chain's top.

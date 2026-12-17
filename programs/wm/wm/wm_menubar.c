@@ -16,7 +16,13 @@
 #define CHECK_MARK "\xE2\x9C\x93"      // U+2713
 #define ARROW "\xE2\x96\xBA"           // U+25BA, CP437's 0x10
 
+// The buttons right of the clock while a maximized window has the focus
+// (task 9.20), left to right, each bar_h wide: the window's title bar.
+enum { BUTTON_MINIMIZE, BUTTON_RESTORE, BUTTON_CLOSE, BUTTONS };
+
 static uint16_t bar_id, drop_id, sub_id;
+static int button_down = -1;           // the button held down (BUTTON_*), -1: none
+static bool buttons_shown;             // the bar's last layout had them
 static wm_menu_state st = WM_MENU_CLOSED;
 static wm_menu *menu;                  // the bar's: the parts joined (NULL: no memory)
 static int first[PARTS + 1];           // where each part starts in it
@@ -44,16 +50,60 @@ wm_menu_metrics bar_metrics(void)
             mx.right_w[mx.right_n++] = parts_title_w(part);
     }
     mx.desks_w = parts_desks_w();
+    if (win_focused_maximized() != NULL)
+        mx.buttons_w = BUTTONS * mx.bar_h;
     return mx;
 }
 
 // Where the desktop cells start: left of the right titles.
 static int desks_x(const wm_menu_metrics *mx)
 {
-    int x = mx->screen_w - mx->desks_w;
+    int x = mx->screen_w - mx->buttons_w - mx->desks_w;
     for (int k = 0; k < mx->right_n; k++)
         x -= mx->right_w[k];
     return x;
+}
+
+// Which button (BUTTON_*) holds bar point (x, y); -1: none.
+static int button_at(const wm_menu_metrics *mx, int x, int y)
+{
+    int dx = x - (mx->screen_w - mx->buttons_w);
+    if (mx->buttons_w == 0 || dx < 0 || y < 0 || y >= mx->bar_h || x >= mx->screen_w)
+        return -1;
+    return dx / mx->bar_h;
+}
+
+static void draw_buttons(wm_cmd *c, const wm_menu_metrics *mx)
+{
+    const wm_theme *t = &wm_theme_now;
+    static const int glyph[BUTTONS] = { WM_GLYPH_MINIMIZE, WM_GLYPH_RESTORE, WM_GLYPH_CLOSE };
+    int h = mx->bar_h;
+    for (int i = 0; i < BUTTONS; i++) {
+        int x = mx->screen_w - mx->buttons_w + i * h;
+        bool down = i == button_down;
+        if (down)
+            WM_CMD(*c, fc_rect, (int16_t)x, 1, (uint16_t)h, (uint16_t)(h - 2), t->highlight, true);
+        wm_box_glyph(c, glyph[i], x + 4, 4, h - 8, down ? t->highlight_text : t->bar_text);
+    }
+}
+
+// What a button does to the maximized window with the focus.
+static void button_act(int button)
+{
+    win_t *w = win_focused_maximized();
+    if (w == NULL)
+        return;
+    switch (button) {
+    case BUTTON_MINIMIZE:
+        win_set_state(w, WM_STATE_MINIMIZED);
+        break;
+    case BUTTON_RESTORE:
+        win_set_state(w, WM_STATE_NORMAL);
+        break;
+    case BUTTON_CLOSE:
+        win_close_asked(w);
+        break;
+    }
 }
 
 // Which part item is in.
@@ -204,6 +254,9 @@ static void draw_bar(void)
     const wm_menu *m = menu;
     wm_menu_bar_layout(m, &mx, &titles);
     int w = mx.screen_w, h = mx.bar_h;
+    buttons_shown = mx.buttons_w > 0;
+    if (!buttons_shown)
+        button_down = -1;
     static wm_cmd c;   // off the stack (8 KB, shared with the kernel's calls)
     WM_CMD(c, fc_set_target, bar_id, FC_PART_CLIENT);
     WM_CMD(c, fc_clear, t->bar);
@@ -228,6 +281,8 @@ static void draw_bar(void)
         if (c.n > sizeof c.b - 128)
             wm_cmd_flush(&c);
     }
+    if (buttons_shown)
+        draw_buttons(&c, &mx);
     bar_present(&c, bar_id);
     wm_cmd_flush(&c);
 }
@@ -483,6 +538,42 @@ void bar_mouse(const FcEvent *ev)
         x += ev->mouse_button.x;
         y += ev->mouse_button.y;
     }
+    if (ev->window == bar_id && buttons_shown) {   // a maximized window's buttons: not menu titles
+        wm_menu_metrics bm = bar_metrics();
+        int b = button_at(&bm, x, y);
+        if (kind == WM_MENU_PRESS && b >= 0) {
+            bar_close();
+            button_down = b;
+            draw_bar();
+            return;
+        }
+        if (button_down >= 0 && kind != WM_MENU_MOTION) {   // the release acts inside the button
+            int down = button_down;
+            button_down = -1;
+            if (kind == WM_MENU_RELEASE && b == down)
+                button_act(down);
+            else
+                draw_bar();
+            return;
+        }
+        if (button_down >= 0)
+            return;
+    }
+    if (ev->window == bar_id && kind == WM_MENU_PRESS && ev->mouse_button.double_click
+        && st.title < 0 && win_focused_maximized() != NULL) {   // a double click on the empty bar restores
+        wm_menu_metrics em = bar_metrics();
+        wm_menu_titles t;
+        wm_menu_bar_layout(menu, &em, &t);
+        bool empty = y >= 0 && y < em.bar_h && x >= 0 && x < em.screen_w
+                     && !(x >= desks_x(&em) && x < desks_x(&em) + em.desks_w)
+                     && button_at(&em, x, y) < 0;
+        for (int i = 0; empty && i < t.n; i++)
+            empty = !(x >= t.x[i] && x < t.x[i] + t.w[i]);
+        if (empty) {
+            button_act(BUTTON_RESTORE);
+            return;
+        }
+    }
     if (ev->window == bar_id && kind == WM_MENU_PRESS) {   // the desktop cells: not menu titles
         wm_menu_metrics dm = bar_metrics();
         int d = x >= desks_x(&dm) && y < dm.bar_h ? parts_desk_at(x - desks_x(&dm)) : -1;
@@ -606,6 +697,14 @@ void bar_focus_changed(void)
         focused_by_press = wm_focus;
     bar_close();
     rebuild();
+    draw_bar();
+}
+
+void bar_state_changed(void)
+{
+    if ((win_focused_maximized() != NULL) == buttons_shown)
+        return;
+    bar_close();
     draw_bar();
 }
 

@@ -74,7 +74,7 @@ static const struct {
 } kinds[WM_FRAME_KINDS] = {
     [WM_FRAME_NORMAL] = { { BOX_CLOSE, BOX_MAXIMIZE, BOX_MINIMIZE }, true, true },
     [WM_FRAME_FIXED] = { { BOX_CLOSE, BOX_MINIMIZE, BOX_NONE }, true, false },
-    [WM_FRAME_MAXIMIZED] = { { BOX_CLOSE, BOX_MAXIMIZE, BOX_MINIMIZE }, false, false },
+    [WM_FRAME_MAXIMIZED] = { { BOX_NONE, BOX_NONE, BOX_NONE }, false, false },   // no frame at all (9.20)
     [WM_FRAME_DIALOG] = { { BOX_CLOSE, BOX_NONE, BOX_NONE }, true, false },
 };
 
@@ -93,6 +93,8 @@ static void define_zones(wm_cmd *c)
 {
     int16_t s = (int16_t)shadow_w(), t = (int16_t)wm_bar_h();
     for (int kind = 0; kind < WM_FRAME_KINDS; kind++) {
+        if (kind == WM_FRAME_MAXIMIZED)
+            continue;   // no frame, no zones: its windows have no zone set (zone_set_of)
         FcZone z[FC_ZONE_MAX];
         int n = 0, boxes = box_count(kind);
         for (int i = 0; i < boxes; i++)
@@ -121,8 +123,13 @@ static void define_zones(wm_cmd *c)
     }
 }
 
+// The frame insets of the theme before the current one: a maximized window
+// has none, but its restore rectangle (normal) is framed with these.
+static FcInsets frame_before;
+
 void wins_setup(wm_cmd *c)
 {
+    frame_before = wm_frame_insets();
     WM_CMD(*c, fc_mode_switch, FC_MODE_GUI, FC_RESOLUTION_640X480);
     WM_CMD(*c, fc_set_background, 0, wm_theme_now.desktop);
     WM_CMD(*c, fc_set_target, 0, FC_PART_CLIENT);
@@ -264,6 +271,12 @@ win_t *win_focused(void)
     return w != NULL && !w->popup ? w : NULL;
 }
 
+win_t *win_focused_maximized(void)
+{
+    win_t *w = win_focused();
+    return w != NULL && w->state == WM_STATE_MAXIMIZED ? w : NULL;
+}
+
 int win_count(const client_t *owner)
 {
     int n = 0;
@@ -302,37 +315,47 @@ static void send_geometry(win_t *w)
     cli_send(w->owner, &m);
 }
 
-// Box i of the title bar (0: the rightmost) at x, its glyph in color.
-static void draw_box(wm_cmd *c, int box, int kind, int x, uint8_t color)
+// A box's glyph in a k x k outline at (x0, y0), in color (shared by the
+// frame's boxes and the bar's buttons over a maximized window).
+void wm_box_glyph(wm_cmd *c, int glyph, int x0, int y0, int k, uint8_t color)
 {
-    int th = wm_bar_h(), k = th - 8;   // the box's outline: k x k
-    int x0 = x + 4, y0 = EDGE + 4, x1 = x0 + k - 1, y1 = y0 + k - 1;
+    int x1 = x0 + k - 1, y1 = y0 + k - 1;
     WM_CMD(*c, fc_rect, (int16_t)x0, (int16_t)y0, (uint16_t)k, (uint16_t)k, color, false);
-    switch (box) {
-    case BOX_CLOSE:   // a cross
+    switch (glyph) {
+    case WM_GLYPH_CLOSE:   // a cross
         WM_CMD(*c, fc_line, (int16_t)(x0 + 2), (int16_t)(y0 + 2), (int16_t)(x1 - 2),
                (int16_t)(y1 - 2), color);
         WM_CMD(*c, fc_line, (int16_t)(x1 - 2), (int16_t)(y0 + 2), (int16_t)(x0 + 2),
                (int16_t)(y1 - 2), color);
         break;
-    case BOX_MINIMIZE:   // a line at the bottom
+    case WM_GLYPH_MINIMIZE:   // a line at the bottom
         WM_CMD(*c, fc_rect, (int16_t)(x0 + 2), (int16_t)(y1 - 3), (uint16_t)(k - 4), 2, color, true);
         break;
-    case BOX_MAXIMIZE:
-        if (kind == WM_FRAME_MAXIMIZED) {   // restore: two small windows
-            int h = k / 2;
-            WM_CMD(*c, fc_rect, (int16_t)(x0 + 4), (int16_t)(y0 + 2), (uint16_t)(h), (uint16_t)(h),
-                   color, false);
-            WM_CMD(*c, fc_rect, (int16_t)(x0 + 2), (int16_t)(y0 + 4), (uint16_t)(h), (uint16_t)(h),
-                   color, true);
-        } else {   // maximize: a window with a thick top
-            WM_CMD(*c, fc_rect, (int16_t)(x0 + 2), (int16_t)(y0 + 2), (uint16_t)(k - 4),
-                   (uint16_t)(k - 4), color, false);
-            WM_CMD(*c, fc_line, (int16_t)(x0 + 2), (int16_t)(y0 + 3), (int16_t)(x1 - 2),
-                   (int16_t)(y0 + 3), color);
-        }
+    case WM_GLYPH_RESTORE: {   // two small windows
+        int h = k / 2;
+        WM_CMD(*c, fc_rect, (int16_t)(x0 + 4), (int16_t)(y0 + 2), (uint16_t)(h), (uint16_t)(h),
+               color, false);
+        WM_CMD(*c, fc_rect, (int16_t)(x0 + 2), (int16_t)(y0 + 4), (uint16_t)(h), (uint16_t)(h),
+               color, true);
         break;
     }
+    case WM_GLYPH_MAXIMIZE:   // a window with a thick top
+        WM_CMD(*c, fc_rect, (int16_t)(x0 + 2), (int16_t)(y0 + 2), (uint16_t)(k - 4),
+               (uint16_t)(k - 4), color, false);
+        WM_CMD(*c, fc_line, (int16_t)(x0 + 2), (int16_t)(y0 + 3), (int16_t)(x1 - 2),
+               (int16_t)(y0 + 3), color);
+        break;
+    }
+}
+
+// Box i of the title bar (0: the rightmost) at x, its glyph in color.
+static void draw_box(wm_cmd *c, int box, int x, uint8_t color)
+{
+    int k = wm_bar_h() - 8;   // the box's outline: k x k
+    int glyph = box == BOX_CLOSE ? WM_GLYPH_CLOSE
+              : box == BOX_MINIMIZE ? WM_GLYPH_MINIMIZE
+              : WM_GLYPH_MAXIMIZE;
+    wm_box_glyph(c, glyph, x + 4, EDGE + 4, k, color);
 }
 
 void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused, int kind)
@@ -374,7 +397,7 @@ void wm_frame_draw(uint16_t id, wm_rect outer, const char *title, bool focused, 
         WM_CMD(c, fc_text, EDGE + 4, EDGE + 2, t->font, fg, FC_TRANSPARENT, title,
                (uint16_t)len);
     for (int i = 0; i < boxes; i++)
-        draw_box(&c, kinds[kind].box[i], kind, fw - EDGE - (i + 1) * th, fg);
+        draw_box(&c, kinds[kind].box[i], fw - EDGE - (i + 1) * th, fg);
     wm_cmd_flush(&c);
 }
 
@@ -386,9 +409,25 @@ static int frame_kind(const win_t *w)
          : WM_FRAME_NORMAL;
 }
 
+// The window's zone set: none (255) when it has no frame.
+static uint8_t zone_set_of(const win_t *w)
+{
+    return frame_kind(w) == WM_FRAME_MAXIMIZED ? 255 : (uint8_t)frame_kind(w);
+}
+
+// The insets w has in its state: none for a popup and for a frameless
+// (maximized) window, else the theme's frame.
+static FcInsets insets_for(const win_t *w)
+{
+    if (w->popup || wm_state_frameless(w->state, w->unminimize))
+        return (FcInsets){ 0 };
+    return wm_frame_insets();
+}
+
 static void draw_frame(win_t *w)
 {
-    if (!w->popup && w->outer.w != 0 && w->state != WM_STATE_MINIMIZED)
+    if (!w->popup && w->outer.w != 0 && w->state != WM_STATE_MINIMIZED
+        && w->state != WM_STATE_MAXIMIZED)   // maximized: no frame (the bar has the buttons)
         wm_frame_draw(w->id, w->outer, w->title, w->id == wm_focus, frame_kind(w));
 }
 
@@ -685,7 +724,7 @@ int win_create(client_t *owner, const wm_msg *m)
     wm_cmd c = { 0 };
     WM_CMD(c, fc_create_window, &fw);
     if (!popup && frame_kind(w) != WM_FRAME_NORMAL)   // fixed, an owned dialog
-        WM_CMD(c, fc_window_zone_set, id, (uint8_t)frame_kind(w));
+        WM_CMD(c, fc_window_zone_set, id, zone_set_of(w));
     if (!popup && !win_hidden(w)) {
         WM_CMD(c, fc_set_focus, id);
         wm_mru_front(&mru, win_root(w)->id);
@@ -760,28 +799,35 @@ static void send_state(win_t *w)
 
 void win_configure(win_t *w, wm_rect client)
 {
+    wm_cmd c = { 0 };
+    // Maximized: restored first (provisional). Minimized: the rectangle a
+    // restore gives back, the window staying off screen. Either way the
+    // frame comes back, and the client part is the requested one inside it.
+    bool restored = w->state == WM_STATE_MAXIMIZED;
+    if (restored)
+        w->state = WM_STATE_NORMAL;
+    if (w->state == WM_STATE_MINIMIZED)
+        w->unminimize = WM_STATE_NORMAL;
+    FcInsets want = insets_for(w);
+    if (memcmp(&want, &w->insets, sizeof want) != 0) {
+        w->insets = want;
+        WM_CMD(c, fc_set_insets, w->id, want);
+    }
+    if (restored)
+        WM_CMD(c, fc_window_zone_set, w->id, zone_set_of(w));
     const FcInsets *in = &w->insets;
     wm_rect outer = { (int16_t)(client.x - in->left), below_bar(client.y - in->top),
                       (uint16_t)(client.w + in->left + in->right),
                       (uint16_t)(client.h + in->top + in->bottom) };
     if (w->state == WM_STATE_NORMAL)
         outer = even_x(w, outer);
-    wm_cmd c = { 0 };
-    // Maximized: restored first (provisional). Minimized: the rectangle a
-    // restore gives back, the window staying off screen.
-    bool restored = w->state == WM_STATE_MAXIMIZED;
-    if (restored) {
-        w->state = WM_STATE_NORMAL;
-        WM_CMD(c, fc_window_zone_set, w->id, (uint8_t)frame_kind(w));
-    }
-    if (w->state == WM_STATE_MINIMIZED)
-        w->unminimize = WM_STATE_NORMAL;
     card_configure(&c, w, outer);
     wm_cmd_flush(&c);
     set_outer(w, outer);
     if (restored) {
         draw_frame(w);
         send_state(w);
+        bar_state_changed();
     }
 }
 
@@ -850,21 +896,27 @@ void win_resize_requested(uint16_t id, wm_rect outer)
     set_outer(w, outer);
 }
 
+// The close box, or the bar's close button: the program is asked to close
+// the window; a blocked window activates its dialog instead.
+void win_close_asked(win_t *w)
+{
+    if (win_blocked(w)) {   // ignored: its dialog asks first
+        win_activate(w);
+        return;
+    }
+    wm_msg m = { .type = WM_CLOSE_REQUESTED, .id = w->id };
+    cli_send(w->owner, &m);
+}
+
 void win_frame_button(const FcEvent *ev)
 {
     win_t *w = win_find(ev->window);
     if (w == NULL || ev->pressed || !ev->frame_button.inside)
         return;
     switch (ev->frame_button.button) {
-    case BOX_CLOSE: {
-        if (win_blocked(w)) {   // ignored: its dialog asks first
-            win_activate(w);
-            break;
-        }
-        wm_msg m = { .type = WM_CLOSE_REQUESTED, .id = w->id };
-        cli_send(w->owner, &m);
+    case BOX_CLOSE:
+        win_close_asked(w);
         break;
-    }
     case BOX_MAXIMIZE:
         if (!w->fixed)
             win_set_state(w, w->state == WM_STATE_MAXIMIZED ? WM_STATE_NORMAL
@@ -882,12 +934,14 @@ bool win_title_double_click(uint16_t id, int x, int y)
     if (w == NULL || w->popup)
         return false;
     int kind = frame_kind(w);
+    if (kind == WM_FRAME_MAXIMIZED)   // no title bar: the menu bar restores it
+        return false;
     if (!wm_on_title(w->outer.w, x, y, EDGE, wm_bar_h(), shadow_w(), box_count(kind)))
         return false;
     if (win_blocked(w))   // its dialog comes first
         win_activate(w);
-    else if (kind == WM_FRAME_NORMAL || kind == WM_FRAME_MAXIMIZED)   // has the maximize box
-        win_set_state(w, w->state == WM_STATE_MAXIMIZED ? WM_STATE_NORMAL : WM_STATE_MAXIMIZED);
+    else if (kind == WM_FRAME_NORMAL)   // has the maximize box
+        win_set_state(w, WM_STATE_MAXIMIZED);
     return true;
 }
 
@@ -977,7 +1031,12 @@ void win_set_state(win_t *w, uint8_t state)
     }
     w->state = state;
     wm_cmd c = { 0 };
-    WM_CMD(c, fc_window_zone_set, w->id, (uint8_t)frame_kind(w));
+    FcInsets want = insets_for(w);   // before the configure: it sizes the client part
+    if (memcmp(&want, &w->insets, sizeof want) != 0) {
+        w->insets = want;
+        WM_CMD(c, fc_set_insets, w->id, want);
+    }
+    WM_CMD(c, fc_window_zone_set, w->id, zone_set_of(w));
     card_configure(&c, w, w->outer);
     if (state == WM_STATE_MINIMIZED) {
         if (w->owner_id == 0)
@@ -997,7 +1056,8 @@ void win_set_state(win_t *w, uint8_t state)
     wm_rect after = win_client(w);
     if (memcmp(&before, &after, sizeof before) != 0)
         send_geometry(w);
-    draw_frame(w);   // the maximize box became restore, or back
+    draw_frame(w);   // a frame again, or none
+    bar_state_changed();   // the bar's buttons come and go
     send_state(w);
     // Its chain follows a minimize and the restore from it (not maximize
     // and restore between normal and maximized: dialogs stay where they are).
@@ -1049,6 +1109,8 @@ void wins_theme_changed(void)
     wm_cmd_flush(&c);
     desktop_setup();
     FcInsets in = wm_frame_insets();
+    FcInsets was = frame_before.top != 0 ? frame_before : in;
+    frame_before = in;
     for (int i = 0; i < WM_WINDOWS_MAX; i++) {
         win_t *w = &wm_windows[i];
         if (!w->used)
@@ -1061,12 +1123,9 @@ void wins_theme_changed(void)
         FcInsets old = w->insets;
         wm_rect client = win_client(w), outer = w->outer;
         if (!w->popup)
-            w->insets = in;
-        bool maximized = w->state == WM_STATE_MAXIMIZED
-                         || (w->state == WM_STATE_MINIMIZED
-                             && w->unminimize == WM_STATE_MAXIMIZED);
-        if (maximized) {
-            w->normal = wm_reframe(w->normal, old, w->insets, wm_bar_h());
+            w->insets = insets_for(w);
+        if (!w->popup && wm_state_frameless(w->state, w->unminimize)) {
+            w->normal = wm_reframe(w->normal, was, in, wm_bar_h());   // the restore rectangle is framed
             w->outer = work_area();
         } else {
             w->outer = wm_reframe(w->outer, old, w->insets, wm_bar_h());
@@ -1077,7 +1136,7 @@ void wins_theme_changed(void)
             continue;
         }
         if (reinset)
-            WM_CMD(c, fc_set_insets, w->id, in);
+            WM_CMD(c, fc_set_insets, w->id, w->insets);
         card_configure(&c, w, w->outer);
         wm_cmd_flush(&c);
         wm_rect after = win_client(w);
@@ -1144,7 +1203,7 @@ void wins_recreate(void)
                         .insets = w->insets };
         WM_CMD(c, fc_create_window, &fw);
         if (!w->popup && frame_kind(w) != WM_FRAME_NORMAL)   // fixed, maximized
-            WM_CMD(c, fc_window_zone_set, w->id, (uint8_t)frame_kind(w));
+            WM_CMD(c, fc_window_zone_set, w->id, zone_set_of(w));
         if (w->frames)
             WM_CMD(c, fc_frame_events, w->id, true);
         if (w->double_wanted) {

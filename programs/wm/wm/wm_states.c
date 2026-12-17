@@ -116,6 +116,12 @@ wm_rect wm_work_area(int screen_w, int screen_h, int bar_h)
     return (wm_rect){ 0, (int16_t)bar_h, (uint16_t)screen_w, (uint16_t)(h > 0 ? h : 0) };
 }
 
+bool wm_state_frameless(uint8_t state, uint8_t unminimize)
+{
+    return state == WM_STATE_MAXIMIZED
+           || (state == WM_STATE_MINIMIZED && unminimize == WM_STATE_MAXIMIZED);
+}
+
 wm_rect wm_reframe(wm_rect outer, FcInsets old, FcInsets now, int bar_h)
 {
     int cx = outer.x + old.left, cy = outer.y + old.top;

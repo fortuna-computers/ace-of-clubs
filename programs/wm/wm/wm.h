@@ -245,7 +245,7 @@ int wm_bar_h(void);
 enum {
     WM_FRAME_NORMAL,             // move, resize; minimize, maximize and close boxes
     WM_FRAME_FIXED,              // move; minimize and close
-    WM_FRAME_MAXIMIZED,          // minimize, restore and close; no move or resize
+    WM_FRAME_MAXIMIZED,          // no frame at all (9.20): the menu bar has the buttons
     WM_FRAME_DIALOG,             // the WM's dialogs: move; close
     WM_FRAME_KINDS,
 };
@@ -256,6 +256,15 @@ uint16_t win_new_id(void);
 win_t *win_find(uint16_t id);
 // The focused normal window, NULL for none.
 win_t *win_focused(void);
+// The focused window when it is maximized (not minimized): the menu bar then
+// shows its minimize, restore and close buttons (task 9.20); else NULL.
+win_t *win_focused_maximized(void);
+// The glyphs of the title boxes and of those buttons, in a k x k outline at
+// (x0, y0).
+enum { WM_GLYPH_CLOSE, WM_GLYPH_MINIMIZE, WM_GLYPH_MAXIMIZE, WM_GLYPH_RESTORE };
+void wm_box_glyph(wm_cmd *c, int glyph, int x0, int y0, int k, uint8_t color);
+// The window w's frame-box actions (the frame's boxes and the bar's buttons).
+void win_close_asked(win_t *w);
 // WINDOW_CREATE: the new window's id, or a negative errno.
 int win_create(client_t *owner, const wm_msg *m);
 // After the create's REPLY: GEOMETRY, when the geometry is known already
@@ -346,6 +355,9 @@ void bar_exposed(uint16_t id);
 bool bar_key(const FcEvent *ev);
 // The focus moved, or w's menus are about to change or go: the bar follows.
 void bar_focus_changed(void);
+// A window's state changed: the bar shows or hides the maximized window's
+// buttons when that is what changed.
+void bar_state_changed(void);
 void bar_menus_changing(const win_t *w);
 void bar_menus_changed(const win_t *w);
 // A client popup appeared: the open menus go back on top.

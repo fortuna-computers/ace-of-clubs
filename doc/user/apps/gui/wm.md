@@ -44,17 +44,23 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   Games, Settings, Help), **Quit GUI** (when `wm` was not started by `init`),
   **Restart...** and **Turn off...**. (`kshell` is not in it: run it from a shell.)
 - **Windows** have a frame with a title bar and three boxes: minimize,
-  maximize (restore, when maximized) and close. Drag the title bar to move a
-  window, and the edges and corners to resize it. A click focuses and raises
-  a window; keys go to the focused window.
+  maximize and close. Drag the title bar to move a window, and the edges and
+  corners to resize it. A click focuses and raises a window; keys go to the
+  focused window. A maximized window has no frame: it fills the screen below
+  the bar, and while it has the focus the bar's right side, right of the
+  clock, shows its three buttons (minimize, restore, close).
 
 ## How to use it
 
 - **Minimize** hides the window; the Windows menu brings it back (minimized
   windows are shown in brackets).
-- **Maximize** makes the window fill the screen below the bar; it cannot be
-  moved or resized meanwhile. A double-click on the title bar does the same,
-  and restores a maximized window (not for fixed-size windows and dialogs).
+- **Maximize** makes the window fill the screen below the bar, with no frame
+  and no title bar; it cannot be moved or resized meanwhile. A double-click on
+  the title bar does the same (not for fixed-size windows and dialogs). The
+  menu bar then acts as the title bar: its right end has the minimize,
+  restore and close buttons of the focused maximized window (they go when
+  another window or the desktop has the focus), and a double-click on an empty
+  part of the bar restores the window.
 - **Desktops**: there are four virtual desktops. **Alt+1** to **Alt+4**
   switch to one; **Alt+Shift+1** to **Alt+Shift+4** move the focused window
   (with its dialogs) to another desktop. A window stays on the desktop it

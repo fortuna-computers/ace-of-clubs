@@ -839,14 +839,20 @@ static void test_states(void)
     int a = window("states", 50, 100, 200, 100, false);
     CHECK(a > 0 && event_for(WM_EV_GEOMETRY, a, 1000, &ev));
 
-    // Maximized: the work area minus the frame, then STATE.
+    // Maximized (task 9.20): the whole work area, no frame, then STATE.
     CHECK(wm_window_state((uint16_t)a, WM_STATE_MAXIMIZED) == 0);
     CHECK(geometry_or_state(a, 1000, &ev) && ev.type == WM_EV_GEOMETRY);
-    CHECK(ev.geometry.x == FRAME_LEFT && ev.geometry.y == BAR_H + FRAME_TOP);
-    CHECK(s != NULL && ev.geometry.w == s->width - FRAME_LEFT - FRAME_RIGHT
-          && ev.geometry.h == s->height - BAR_H - FRAME_TOP - FRAME_BOTTOM);
+    CHECK(ev.geometry.x == 0 && ev.geometry.y == BAR_H);
+    CHECK(s != NULL && ev.geometry.w == s->width && ev.geometry.h == s->height - BAR_H);
     CHECK(state_event(a, WM_STATE_MAXIMIZED, 1000));
     CHECK(listed_with(a, ", maximized"));
+    // Minimized and maximized again: still frameless, the same place.
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_MINIMIZED) == 0);
+    CHECK(state_event(a, WM_STATE_MINIMIZED, 1000));
+    CHECK(wm_window_state((uint16_t)a, WM_STATE_MAXIMIZED) == 0);
+    CHECK(state_event(a, WM_STATE_MAXIMIZED, 1000));
+    CHECK(wm_sync() == 0 && list() && listed(a) != NULL && listed(a)->r.x == 0
+          && listed(a)->r.y == BAR_H);
     // Restored: the old rectangle back.
     CHECK(wm_window_state((uint16_t)a, WM_STATE_NORMAL) == 0);
     CHECK(geometry_or_state(a, 1000, &ev) && ev.type == WM_EV_GEOMETRY);

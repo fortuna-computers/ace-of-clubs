@@ -43,6 +43,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 9.19 About Ace of Clubs (the Start menu's About, `programs/wm/wm/wm_dialog.c`) shows the owner's name as well as the OS name. Where the name is set is open: a PLAN decision. | | S | Sonnet |
 | 9.20 Maximized windows take over the whole screen (the WM's maximize leaves a gap; the window should cover the full screen). |  |  |  |
 | 9.21 File Manager (`programs/wm/files/`): show "home" at the top of the drives list. |  |  |  |
+| 9.22 WM applications should not show a terminal window when opened. |  |  |  |
 
 ### 11. Audio (kit wired; design in `.claude/modules/kernel/audio.md`)
 

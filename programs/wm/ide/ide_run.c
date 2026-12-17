@@ -190,12 +190,19 @@ static void finish(int status, bool reaped)
 
 static void reap_poll(int id, void *user)
 {
-    (void)id; (void)user;
+    (void)user;
+    if (run.child == 0) {
+        // An orphan timer (no run): it must not finish or kill anything (16.44).
+        ui_timer_cancel(id);
+        if (run.timer == id)
+            run.timer = -1;
+        fprintf(stderr, "ide: reap timer with no run: stopped\n");
+        return;
+    }
     int status;
     pid_t r = waitpid(run.child, &status, WNOHANG);
     if (r == run.child) {
-        run.timer = -1;   // a repeating timer being cancelled from inside is fine
-        finish(status, true);
+        finish(status, true);   // cancels this repeating timer: safe from inside its callback
         return;
     }
     if (r < 0 && errno != EINTR) {

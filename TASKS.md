@@ -84,7 +84,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 | 16.39 Audio: bad sound and XM. Likely cause (2026-12-15): an I2S framing fault (headphones clean only at volume 4-10 %; speaker never); XM through libxm. Decisions: `modules/kernel/audio.md` "Audio quality (16.39)", `modules/apps/player.md` "XM playback (16.39)". |  |  |  |
 | 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. Done 2026-12-15: the side inset is on the left only; a right gap needs a margin in `ui_term` (open) | `term-inset.md` | S | Sonnet |
-| 16.44 Bug: the IDE leaks its 100 ms reap timer after a run ends through the hang-up path (Stop, or EOF before exit): the output pane fills with blank lines (`ide: waitpid 0: Invalid argument` on the debug console) and the next run is killed after 2-4 s; only restarting the IDE clears it. Decision: ide.md "IDE: reap timer leak (16.44)". | `ide-reap-timer.md` | S | Sonnet |
 
 
 
@@ -413,3 +412,4 @@ What the shell (3) needs from the kernel.
 - [x] 16.39c Vendor libxm (`sdk/xm/`, smoke first), `<xmfile.h>` reader, host tests. Done 2026-12-15; board smoke: 8 channels all playing = 29 % of real time, 32 = 109 %.
 - [x] 16.39d `AF_XM` in `<audiofile.h>`; `play`, `player`, Files, `audio.t`. Done 2026-12-15; Andre plays a real XM by hand (COVERAGE "Checks by hand").
 - [x] 16.43 Board test mode: the battery ignores the SD card's settings and leaves the card untouched outside `/sd/tmp/bt` (kernel RAM config layer, flag in RTC memory, runner turns it on). Done 2026-12-16 (RTC flag did not survive the EN reset: NVS key; kshell `testmode`; runner turns it on/off).
+- [x] 16.44 Bug: the IDE leaked its 100 ms reap timer after a hang-up (Stop, or EOF before exit): blank lines in the output pane and the next run killed; `finish()` now cancels it and `reap_poll` stops itself with no run (done 2026-12-16).

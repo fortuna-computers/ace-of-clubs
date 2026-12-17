@@ -15,7 +15,10 @@ shades of it come from patterns of dots (a dithered fill).
 To draw with these colors on the PC, load `sdk/ace.pal` into your paint program
 (GrafX2, Aseprite, GIMP and Paint Shop Pro read it). It holds the 16 colors in
 index order, in the JASC-PAL text format, with the RGB values the card shows
-(the card's `fb_palette`; yellow and white are tuned to the monitor).
+(the card's `fb_palette`; yellow and white are tuned to the monitor). Paint
+programs like GrafX2 always have 256 palette slots, so the file fills slots 16
+to 255 with black: use only the first 16 (indices 0-15). A pixel drawn with a
+higher slot keeps that index when saved and is not a color of the card.
 
 ## FVB images
 

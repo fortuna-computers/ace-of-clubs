@@ -63,6 +63,8 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
   - **`LUA_PATH` is set in the IDE's own environ around the spawn** (`spawn_on_pty`, restored or unset after), not passed as a custom `envp`: the kernel's `posix_spawn` accepts only NULL or `environ` (DECISIONS "Program-facing spawn"), and 5.4k's first version failed with ENOTSUP ("Can't run /sys/sh/lua: Not supported"). Why: the same pattern as the `chdir` around each spawn, and the kernel's limit stays. The battery can't press Play, so it first showed on the board; confirmed by hand only after the fix (COVERAGE "Checks by hand").
   - Plan `.claude/plans/teal-play-build.md`.
 
+- **2026-12-16, IDE: reap timer leak (16.44).** (Andre.) `reap_poll` forgot its repeating timer's id instead of cancelling it, so after a hang-up the timer ran on: blank lines every 100 ms, and the next run's child was SIGHUPed/SIGKILLed after 2/4 s. Fix: let `finish()` cancel it, and `reap_poll` stops itself when no run is active (a defense against any orphan timer). Tested by hand, because `ide_run.c` has no host test and `ide.t` can't press Play or Stop. Plan `.claude/plans/ide-reap-timer.md`.
+
 ## Open questions
 
 See OPEN_QUESTIONS "IDE (9.5)".

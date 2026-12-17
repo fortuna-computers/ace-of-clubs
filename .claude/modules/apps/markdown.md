@@ -20,3 +20,4 @@ Task 9.2.18: a Markdown widget for the UI library. 9.2.18a (done) is the documen
 - `sdk/ui/md/md_select.c` (9.2.18d1): the selection model, pure: `ui__md_pos_at` (point to offset), `ui__md_word_at`, `ui__md_frag_sel` (selected bytes of a fragment), `ui__md_sel_text` (plain-text copy). A new list kind (bullet vs number) at a depth gets a blank line before it.
 - `sdk/ui/test/test_ui_md_select.c`: host test (`make test`).
 - `sdk/ui/test/test_ui_md.c`: host test with the fake backend (`make test`).
+- `sdk/ui/md/html_tok.[ch]` (14.3d): the HTML tokenizer, pure and private (`ui__html_*`): charset decoder (UTF-8, Latin-1, 1252) -> byte state machine; text kept raw and its entities decoded at flush, so tokens do not depend on how the input is split; tags parsed in place in one buffer. `sdk/ui/test/test_ui_html_tok.c`: host test.

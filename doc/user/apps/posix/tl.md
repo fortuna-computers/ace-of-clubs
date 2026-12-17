@@ -39,8 +39,13 @@ exits with the program's status, or 1 when the program has type errors.
 
 The compiler is large. Measured on the board: `tl --version` takes about 0.6 s
 (loading `tl.lua`; its source took 6.6 s, which is why the system keeps it as
-bytecode). The first `tl check` of a small file takes about 3 s more, because
-it builds the types of Lua's standard library; the Lua heap peaks around 2.8 MB.
+bytecode). Checking a file needs the types of Lua's standard library. Building them
+takes about 3 s on the board, so the system builds them once, when the firmware is
+built, and keeps them in `/sys/lualib/tl_stdlib.luac`; `tl` loads that file in about
+0.6 s instead. A check of a 60-line game takes about 3 s in all (5.7 s without the
+file). If the file is missing, `tl` builds the types itself, silently; if it was made
+by another version of `tl`, it also prints `tl: stdlib snapshot not used: made by tl
+X, this is tl Y` first. The Lua heap peaks around 2.8 MB.
 Check many files with one command: the setup is paid once.
 
 ## Examples

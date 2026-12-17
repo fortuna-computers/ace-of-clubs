@@ -14,9 +14,11 @@ s|^   local node_mt = {$|   node_mt = {|
 #    the loader, and _snapshot_state for the generator to read those locals.
 #    A snapshot holds plain tables; the loader puts back the two __tostring
 #    metatables on the nodes it lists (types: type_mt, nodes: node_mt).
+#    Lua 5.1 (the PC's refs test) has no package.searchpath: no snapshot there.
 /^local fresh_typevar_ctr = 1$/a\
 \
 local function load_stdlib_snapshot()\
+   if not package.searchpath then return nil end\
    local tl_path = package.searchpath("tl", package.path)\
    if not tl_path then return nil end\
    local file = tl_path:gsub("[^/]*$", "") .. "tl_stdlib.luac"\

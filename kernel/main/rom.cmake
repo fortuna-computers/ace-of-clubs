@@ -415,21 +415,55 @@ if(luac55)
         set(luac55_ok TRUE)
     endif()
 endif()
+# tl.lua goes in patched by teal-port/tl_lua.sed (5.4l): it loads the type-checked
+# standard library from tl_stdlib.luac instead of checking it in every run.
+set(teal_lib_dir "${CMAKE_CURRENT_BINARY_DIR}/teal/lib")
+add_custom_command(OUTPUT "${teal_lib_dir}/tl.lua"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${teal_lib_dir}"
+    COMMAND sed -f "${teal_port_dir}/tl_lua.sed" "${teal_dir}/tl.lua" > "${teal_lib_dir}/tl.lua"
+    DEPENDS "${teal_dir}/tl.lua" "${teal_port_dir}/tl_lua.sed"
+    COMMENT "tl.lua patched" VERBATIM)
+set(teal_src_tl "${teal_lib_dir}/tl.lua")
+set(teal_src_argparse "${teal_dir}/argparse.lua")
 foreach(teal_lib IN ITEMS tl argparse)
     if(luac55_ok)
         set(teal_lib_out "${CMAKE_CURRENT_BINARY_DIR}/teal/${teal_lib}.luac")
         add_custom_command(OUTPUT "${teal_lib_out}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/teal"
-            COMMAND "${luac55}" -s -o "${teal_lib_out}" "${teal_dir}/${teal_lib}.lua"
-            DEPENDS "${teal_dir}/${teal_lib}.lua"
+            COMMAND "${luac55}" -s -o "${teal_lib_out}" "${teal_src_${teal_lib}}"
+            DEPENDS "${teal_src_${teal_lib}}"
             COMMENT "luac ${teal_lib}.lua" VERBATIM)
         rom_add("lualib/${teal_lib}.lua" "${teal_lib_out}")
     else()
-        rom_add("lualib/${teal_lib}.lua" "${teal_dir}/${teal_lib}.lua")
+        rom_add("lualib/${teal_lib}.lua" "${teal_src_${teal_lib}}")
     endif()
 endforeach()
 if(NOT luac55_ok)
     message(WARNING "no Lua 5.5 luac found (~/.local/lua55/bin/luac): tl.lua goes into the ROM as source (slow to load)")
+endif()
+# The snapshot itself (5.4l): built by teal-port/tl_snapshot.lua with the PC's Lua 5.5
+# on the patched tl.lua, then compiled. Without a Lua 5.5 there is none, and tl
+# checks the standard library in every run as upstream does.
+find_program(lua55 NAMES lua5.5 lua55 lua HINTS "$ENV{HOME}/.local/lua55/bin")
+set(lua55_ok FALSE)
+if(lua55)
+    execute_process(COMMAND "${lua55}" -v OUTPUT_VARIABLE lua55_version ERROR_VARIABLE lua55_version)
+    if(lua55_version MATCHES "^Lua 5\\.5")
+        set(lua55_ok TRUE)
+    endif()
+endif()
+if(luac55_ok AND lua55_ok)
+    set(teal_snap_src "${CMAKE_CURRENT_BINARY_DIR}/teal/tl_stdlib.lua")
+    set(teal_snap_out "${CMAKE_CURRENT_BINARY_DIR}/teal/tl_stdlib.luac")
+    add_custom_command(OUTPUT "${teal_snap_out}"
+        COMMAND ${CMAKE_COMMAND} -E env "LUA_PATH=${teal_lib_dir}/?.lua;;"
+            "${lua55}" "${teal_port_dir}/tl_snapshot.lua" > "${teal_snap_src}"
+        COMMAND "${luac55}" -s -o "${teal_snap_out}" "${teal_snap_src}"
+        DEPENDS "${teal_lib_dir}/tl.lua" "${teal_port_dir}/tl_snapshot.lua"
+        COMMENT "tl stdlib snapshot" VERBATIM)
+    rom_add("lualib/tl_stdlib.luac" "${teal_snap_out}")
+else()
+    message(WARNING "no Lua 5.5 lua/luac found (~/.local/lua55/bin): no tl stdlib snapshot (each tl run checks the standard library, ~3 s)")
 endif()
 # Declarations of the Lua libraries (programs/lualib-decl/, task 5.4b): <module>.d.tl
 # beside the module's .lua/.so, where tl finds them through package.path.

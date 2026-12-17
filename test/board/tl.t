@@ -5,6 +5,12 @@
 $ tl --version
 0.24.8
 
+# --- the standard library snapshot (5.4l): in the ROM, made by this tl
+$ ls /sys/lualib/tl_stdlib.luac
+/sys/lualib/tl_stdlib.luac
+$ lua -e 'print(dofile("/sys/lualib/tl_stdlib.luac").version, require("tl").version())'
+0.24.8	0.24.8
+
 # --- check: a good file, a bad one (errors go to stderr as file:L:C: msg)
 $ printf 'local function twice(n: number): number\n   return n * 2\nend\nprint(twice(21))\n' > good.tl; tl check good.tl; echo $?
 ...

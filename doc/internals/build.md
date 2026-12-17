@@ -57,6 +57,11 @@ changed:
   in `PATH` or `~/.local/lua55/bin`, built from lua.org's source with `make linux`
   and `make install INSTALL_TOP=~/.local/lua55`), or installed as source, which loads
   about ten times slower, when there is none;
+- `tl.lua` is patched first by `programs/teal-port/tl_lua.sed`, so that it loads the
+  type-checked standard library from `/sys/lualib/tl_stdlib.luac`; that file is built by
+  `programs/teal-port/tl_snapshot.lua`, run with the PC's Lua 5.5 (`lua` and `luac`
+  from the same places); without one there is no such file (with a CMake warning), and
+  `tl` checks the standard library itself in every run;
 - per-program stack sizes and compiler flags are set in the same file.
 
 Programs are compiled with the SDK's own recipe and the same cross-compiler, with

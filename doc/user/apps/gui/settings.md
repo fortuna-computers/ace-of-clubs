@@ -83,7 +83,7 @@ are disabled while it is shown. It refreshes itself every 2 seconds.
 - **Memory** has one bar for each of the computer's two memories, **Internal
   RAM** (fast, small, shared with the system) and **PSRAM** (where programs
   and their data live). The bar is how much is in use; the text under it says
-  how much is free of the total, and the **largest** free block, the biggest
+  how much is free, and the **largest** free block, the biggest
   single piece a program could still get.
 - The list has one row for each process: its number (**PID**), **NAME**, the
   memory it holds in PSRAM and in internal RAM (`K`, `M`: kilobytes,

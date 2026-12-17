@@ -204,11 +204,12 @@ void stx_ntp_text(const ace_ntp_status_t *st, char *out, size_t size)
 
 void stx_heap_text(const ace_heap_info_t *h, char *out, size_t size)
 {
-    char room[16], total[16], big[16];
+    // Short on purpose: the label beside the bar is 240 px wide (the total is what the bar's
+    // full length means).
+    char room[16], big[16];
     stx_size(h->free, room, sizeof room);
-    stx_size(h->total, total, sizeof total);
     stx_size(h->largest, big, sizeof big);
-    snprintf(out, size, "%s free of %s, largest %s", room, total, big);
+    snprintf(out, size, "%s free, largest %s", room, big);
 }
 
 // stx_size squeezed into 5 cells: "7.9M", "64K", "1023K", "0B".

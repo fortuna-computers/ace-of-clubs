@@ -408,13 +408,13 @@ static void test_processes_text(void)
     char s[128];
     ace_heap_info_t h = { .total = 320 * 1024, .free = 120 * 1024, .largest = 96 * 1024 };
     stx_heap_text(&h, s, sizeof s);
-    assert(!strcmp(s, "120 KB free of 320 KB, largest 96 KB"));
+    assert(!strcmp(s, "120 KB free, largest 96 KB"));
     h = (ace_heap_info_t){ .total = 8 * 1024 * 1024, .free = 0, .largest = 0 };
     stx_heap_text(&h, s, sizeof s);
-    assert(!strcmp(s, "0 B free of 8 MB, largest 0 B"));
+    assert(!strcmp(s, "0 B free, largest 0 B"));
     h.free = h.largest = h.total;
     stx_heap_text(&h, s, sizeof s);
-    assert(!strcmp(s, "8 MB free of 8 MB, largest 8 MB"));
+    assert(!strcmp(s, "8 MB free, largest 8 MB"));
 
     // Rows: all the same width, and the same as the header.
     stx_proc_header(s, sizeof s);

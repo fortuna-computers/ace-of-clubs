@@ -86,6 +86,8 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
 | 14.25 Create a RAM drive (overlaps 14.21, RAM disk in PSRAM; merge or keep both: Andre's call). |  |  |  |
+| &nbsp;&nbsp;&nbsp;14.25a Command-line program to create and delete the RAM drive. |  |  |  |
+| &nbsp;&nbsp;&nbsp;14.25b File Manager support for the RAM drive (shows it in the drives list). |  |  |  |
 
 ### 16. Bugs and improvements
 

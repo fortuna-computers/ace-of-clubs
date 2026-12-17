@@ -26,9 +26,12 @@ typedef struct {
     char cwd[FP_PATH_MAX];    // the folder the list shows
     fv_entry *e;              // its entries; a list row's data is the index
     int n;
+    ui_tree_node *home;       // the "home" root (NULL when $HOME is not a folder)
+    char home_path[FP_PATH_MAX];
 } fview;
 
-// The roots of the tree: every entry of "/" but "mq". 0, or -1 and errno.
+// The roots of the tree: "home" first when $HOME is a folder, then every entry
+// of "/" but "mq". 0, or -1 and errno.
 int fv_roots(fview *v);
 // UI_EXPAND: add the subfolders of n, sorted. Returns how many were added
 // (0 makes the node a leaf).

@@ -11,7 +11,7 @@
 #define HEADER 9
 #define IMAGE_BYTES (HEADER + SIZE / 2 * SIZE)
 
-static int drive_slot = -1, folder_slot = -1, file_slot = -1, exec_slot = -1;
+static int drive_slot = -1, folder_slot = -1, file_slot = -1, exec_slot = -1, home_slot = -1;
 
 static void put(uint8_t *img, int x, int y, int color)
 {
@@ -60,6 +60,17 @@ static void draw_exec(uint8_t *img)
             put(img, x, y, 1);
 }
 
+static void draw_home(uint8_t *img)
+{
+    for (int i = 0; i < 6; i++) {         // the roof: a triangle, edge then fill
+        for (int x = 7 - i; x <= 8 + i; x++)
+            put(img, x, 1 + i, x == 7 - i || x == 8 + i || i == 0 ? 8 : 1);
+    }
+    rect(img, 2, 7, 13, 7, 8, 8);         // the eaves
+    rect(img, 3, 8, 12, 14, 8, 14);       // the walls
+    rect(img, 7, 10, 9, 14, 8, 6);        // the door
+}
+
 // Draw one icon into a transparent image and upload it, taking the slot on the first call.
 static int upload_one(int *slot, void (*draw)(uint8_t *))
 {
@@ -73,7 +84,8 @@ static int upload_one(int *slot, void (*draw)(uint8_t *))
 int files_icons_upload(void)
 {
     if (upload_one(&drive_slot, draw_drive) < 0 || upload_one(&folder_slot, draw_folder) < 0
-        || upload_one(&file_slot, draw_file) < 0 || upload_one(&exec_slot, draw_exec) < 0) {
+        || upload_one(&file_slot, draw_file) < 0 || upload_one(&exec_slot, draw_exec) < 0
+        || upload_one(&home_slot, draw_home) < 0) {
         perror("files: icons upload");
         return -1;
     }
@@ -84,3 +96,4 @@ int files_icon_drive(void) { return drive_slot; }
 int files_icon_folder(void) { return folder_slot; }
 int files_icon_file(void) { return file_slot; }
 int files_icon_exec(void) { return exec_slot; }
+int files_icon_home(void) { return home_slot; }

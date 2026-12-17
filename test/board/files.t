@@ -23,6 +23,12 @@ $ files /nonexistent; echo $?
 files: /nonexistent: not a folder you can open
 1
 
+# --- no argument: the window starts in $HOME
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/files"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "/sd/home - File Manager"
+...
+
 # --- the window opens, titled by its folder, and goes with the program
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/files", "/sys"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...

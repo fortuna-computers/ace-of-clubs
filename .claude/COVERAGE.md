@@ -322,7 +322,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Left out: typing, colors, `vi` inside, resize, selection, scrollback, the wheel and mouse reports (the widget is host-tested in `sdk/ui/test/test_ui_term.c`; the rest by hand).
 
 ### `files.t`: file manager (task 9.9c; skipped without the card)
-- `files`: usage error (exit 2), no WM (exit 1), a folder that doesn't exist (exit 1), a window titled "/sys - File Manager" in `wm list`, gone when the program is killed, the WM refused nothing (its log), then the card is back in terminal mode.
+- `files`: usage error (exit 2), no WM (exit 1), a folder that doesn't exist (exit 1), a window titled "/sys - File Manager" in `wm list`, the no-argument start in `$HOME` ("/sd/home - File Manager"), gone when the program is killed, the WM refused nothing (its log), then the card is back in terminal mode.
 - Left out (by hand): the tree (sys and sd as roots, lazy expansion, an empty folder losing its [+]); a click, Enter or double-click on a folder entering it, Backspace and F5; Open on a `.txt` (Notepad once it exists), an ELF (term) and a binary (error box about hexedit until 9.16); New Folder, Rename and Delete in `/sd` (Delete with a confirmation, a folder with files, the status bar note), all greyed in `/sys` and `/`; the context menus on rows, empty list area and tree nodes; and (9.9d) the whole plan's by-hand list: Copy/Paste (twice, into the same folder gives "Copy of"), Cut/Paste (instant on one volume), a cross-volume copy of ~200 KB showing the progress dialog and Cancel leaving no partial file, Yes/No/Cancel on a name clash, drags onto a tree folder, a folder row, with Ctrl and Shift, refused over `/sys`, onto itself and into its own subfolder, Esc during a drag. The path rules, open table, clipboard and copy/move/delete engine are host-tested (`programs/files/test/test_files.c`).
 
 ### `pixed.t`: pixel editor (task 9.10b; skipped without the card)
@@ -481,6 +481,8 @@ On purpose, or not possible from the UART:
   and a resize while editing.
 
 ## Checks by hand
+
+- Home root (9.21): the house icon is drawn well; `home` is first in the tree; entering a folder from `sd > home` moves the selection to `home > ...`; a New Folder in home refreshes an expanded `sd > home` too; Rename, Delete and Cut are greyed on `$HOME` itself from both copies.
 
 - Maximized windows (9.20): the three buttons appear right of the clock only while a maximized window has the focus (click the desktop, Alt+Tab to a normal window: they go); each button works; the pressed look; a double-click on an empty part of the bar restores; a maximized `term`/`ide` fills the screen edge to edge with no gap; a dialog opened over a maximized window (close activates the dialog); `wm reload` with another font while maximized (the restore rectangle keeps its client size); F10 skips the buttons.
 

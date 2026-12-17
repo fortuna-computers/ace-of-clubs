@@ -113,6 +113,16 @@ int fv_roots(fview *v)
     int n;
     if (scan("/", false, &e, &n) < 0)
         return -1;
+    // "home" stands for $HOME; it is recognized by its pointer, never by its text.
+    const char *home = getenv("HOME");
+    struct stat st;
+    v->home = NULL;
+    v->home_path[0] = '\0';
+    if (home != NULL && home[0] == '/' && strlen(home) < FP_PATH_MAX
+        && fp_under_home(home, home) && stat(home, &st) == 0 && S_ISDIR(st.st_mode)) {
+        snprintf(v->home_path, sizeof v->home_path, "%s", home);
+        v->home = add_folder(v, NULL, "home", files_icon_home());
+    }
     for (int i = 0; i < n; i++)
         if (strcmp(e[i].name, "mq") != 0)
             add_folder(v, NULL, e[i].name, files_icon_drive());
@@ -150,8 +160,11 @@ int fv_node_path(fview *v, ui_tree_node *node, char *out, size_t size)
     out[0] = '\0';
     size_t len = 0;
     while (depth > 0) {
-        const char *name = ui_tree_text(v->tree, chain[--depth]);
-        int w = snprintf(out + len, size - len, "/%s", name != NULL ? name : "");
+        ui_tree_node *n = chain[--depth];
+        const char *name = ui_tree_text(v->tree, n);
+        int w = n == v->home && v->home != NULL
+                    ? snprintf(out + len, size - len, "%s", v->home_path)
+                    : snprintf(out + len, size - len, "/%s", name != NULL ? name : "");
         if (w < 0 || (size_t)w >= size - len) {
             errno = ENAMETOOLONG;
             return -1;
@@ -166,6 +179,8 @@ static ui_tree_node *child_named(fview *v, ui_tree_node *parent, const char *nam
     int count = ui_tree_child_count(v->tree, parent);
     for (int i = 0; i < count; i++) {
         ui_tree_node *c = ui_tree_child(v->tree, parent, i);
+        if (c == v->home && v->home != NULL)
+            continue;   // a volume named "home" is not the home root
         const char *t = ui_tree_text(v->tree, c);
         if (t != NULL && strlen(t) == len && strncmp(t, name, len) == 0)
             return c;
@@ -173,17 +188,23 @@ static ui_tree_node *child_named(fview *v, ui_tree_node *parent, const char *nam
     return NULL;
 }
 
-ui_tree_node *fv_find_node(fview *v, const char *path)
+// The node of path; with expand false nothing is opened and a missing node is
+// NULL. A path under $HOME is walked from the home root when from_home is true.
+static ui_tree_node *find_node(fview *v, const char *path, bool expand, bool from_home)
 {
     ui_tree_node *node = NULL;
     const char *p = path;
+    if (from_home && fp_under_home(v->home != NULL ? v->home_path : NULL, path)) {
+        node = v->home;
+        p = fp_home_rest(v->home_path, path);
+    }
     while (*p == '/')
         p++;
     if (*p == '\0')
-        return NULL;
+        return node;
     while (*p != '\0') {
         size_t len = strcspn(p, "/");
-        if (node != NULL && ui_tree_child_count(v->tree, node) == 0)
+        if (expand && node != NULL && ui_tree_child_count(v->tree, node) == 0)
             ui_tree_expand(v->tree, node, true);   // UI_EXPAND fills it
         node = child_named(v, node, p, len);
         if (node == NULL)
@@ -195,14 +216,31 @@ ui_tree_node *fv_find_node(fview *v, const char *path)
     return node;
 }
 
+ui_tree_node *fv_find_node(fview *v, const char *path)
+{
+    return find_node(v, path, true, true);
+}
+
+static void refill(fview *v, ui_tree_node *node)
+{
+    ui_tree_remove_children(v->tree, node);
+    int added = fv_fill_node(v, node);
+    ui_tree_set_expandable(v->tree, node, added > 0);
+}
+
 void fv_refresh_tree(fview *v, const char *path)
 {
     ui_tree_node *node = fv_find_node(v, path);
     if (node == NULL)
         return;
-    ui_tree_remove_children(v->tree, node);
-    int added = fv_fill_node(v, node);
-    ui_tree_set_expandable(v->tree, node, added > 0);
+    refill(v, node);
+    // Under $HOME the volume's copy ("sd > home > ...") shows the same folder:
+    // refresh it too, but only when it is already open; never open branches.
+    if (fp_under_home(v->home != NULL ? v->home_path : NULL, path)) {
+        ui_tree_node *copy = find_node(v, path, false, false);
+        if (copy != NULL && copy != node && ui_tree_is_expanded(v->tree, copy))
+            refill(v, copy);
+    }
 }
 
 // ---- The list ----------------------------------------------------------------------------

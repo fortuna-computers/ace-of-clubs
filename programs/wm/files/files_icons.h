@@ -11,5 +11,6 @@ int files_icon_drive(void);
 int files_icon_folder(void);
 int files_icon_file(void);   // a plain file
 int files_icon_exec(void);   // a program
+int files_icon_home(void);   // a house
 
 #endif

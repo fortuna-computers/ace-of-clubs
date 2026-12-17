@@ -122,6 +122,11 @@ static void test_path(void)
     CHECK(!fp_read_only("/sysx") && !fp_read_only("/sd"));
     CHECK(fp_inside("/sd/a", "/sd/a/b") && !fp_inside("/sd/a", "/sd/ab") && fp_inside("/sd/a", "/sd/a"));
     CHECK(fp_inside("/", "/sd") && !fp_inside("/sd/a/b", "/sd/a"));
+    CHECK(fp_under_home("/sd/home", "/sd/home") && fp_under_home("/sd/home", "/sd/home/a/b"));
+    CHECK(!fp_under_home("/sd/home", "/sd/homework") && !fp_under_home("/sd/home", "/sd"));
+    CHECK(!fp_under_home(NULL, "/sd") && !fp_under_home("", "/sd") && !fp_under_home("/", "/sd"));
+    CHECK(fp_under_home("/sd/home/", "/sd/home/a") && !strcmp(fp_home_rest("/sd/home/", "/sd/home/a"), "/a"));
+    CHECK(!strcmp(fp_home_rest("/sd/home", "/sd/home"), "") && !strcmp(fp_home_rest("/sd/home", "/sd/home/a/b"), "/a/b"));
     char n255[256], n256[257];
     memset(n255, 'x', 255); n255[255] = 0;
     memset(n256, 'x', 256); n256[256] = 0;

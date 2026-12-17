@@ -8,13 +8,13 @@ Open it from the Start menu (**File Manager**), or from a shell:
 files [folder]
 ```
 
-With no folder it starts in `/sd` (in `/` when there is no SD card). A folder that
+With no folder it starts in `$HOME` (then `/sd`, then `/` when there is no SD card). A folder that
 does not exist is an error (exit 1); more than one argument is a usage error
 (exit 2).
 
 ## The window
 
-On the left a tree of folders, one root per volume (`sys`, `sd`); a folder opens
+On the left a tree of folders, a `home` root first (your `$HOME`, shown only when it is a folder), then one root per volume (`sys`, `sd`). A folder under `$HOME` is always selected in the `home` branch, though `sd > home` shows it too; a folder opens
 with its `[+]` box and is read only then. On the right the contents of the
 selected folder, in three columns: **Name** (with an icon: a folder, a program
 with the execute bit, or any other file), **Size** and **Modified** (date and
@@ -114,4 +114,4 @@ stays done. While a job runs the status bar says "Copying...", "Moving..." or
 ## Read-only places
 
 `/` and everything under `/sys` is never changed: New Folder, Rename and Delete
-are greyed there. A volume's own folder (`/sd`) can't be renamed or deleted.
+are greyed there. A volume's own folder (`/sd`) and `$HOME` itself can't be renamed or deleted.

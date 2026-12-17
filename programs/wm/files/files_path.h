@@ -17,6 +17,11 @@ bool fp_same_volume(const char *a, const char *b);
 bool fp_read_only(const char *path);
 // path is dir or below it (whole components: "/sd/ab" is not inside "/sd/a").
 bool fp_inside(const char *dir, const char *path);
+// home is set (not "" or "/") and path is home or below it (whole components).
+bool fp_under_home(const char *home, const char *path);
+// What follows home in path: "" for home itself, "/a/b" below it. Only for a
+// path fp_under_home accepts; a trailing "/" in home is ignored.
+const char *fp_home_rest(const char *home, const char *path);
 // Not "", ".", "..", no '/', at most FP_NAME_MAX bytes.
 bool fp_valid_name(const char *name);
 // dir + "/" + name ("/" + name when dir is "/"). -1 and ENAMETOOLONG.

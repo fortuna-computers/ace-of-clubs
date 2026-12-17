@@ -82,6 +82,9 @@ static bool tree_focused(void)
 static bool changeable(const char *path)
 {
     char parent[FP_PATH_MAX];
+    const char *home = getenv("HOME");
+    if (home != NULL && fp_under_home(home, path) && *fp_home_rest(home, path) == '\0')
+        return false;   // $HOME itself stays, from either of its two tree copies
     return fp_parent(parent, sizeof parent, path) == 0 && !fp_read_only(parent)
            && !fp_read_only(path);
 }
@@ -771,8 +774,14 @@ int main(int argc, char **argv)
             fprintf(stderr, "files: %s: not a folder you can open\n", argv[1]);
             return 1;
         }
-    } else if (stat(start, &st) < 0) {
-        snprintf(start, sizeof start, "/");
+    } else {
+        // $HOME, else /sd, else /
+        const char *home = getenv("HOME");
+        if (home != NULL && home[0] == '/' && strlen(home) < sizeof start && stat(home, &st) == 0
+            && S_ISDIR(st.st_mode))
+            snprintf(start, sizeof start, "%s", home);
+        else if (stat(start, &st) < 0)
+            snprintf(start, sizeof start, "/");
     }
     if (strlen(start) >= FP_PATH_MAX) {
         fprintf(stderr, "files: %s: path too long\n", start);

@@ -39,6 +39,24 @@ bool fp_inside(const char *dir, const char *path)
     return path[n] == '\0' || path[n] == '/';
 }
 
+static size_t trimmed_len(const char *dir)
+{
+    size_t n = strlen(dir);
+    while (n > 1 && dir[n - 1] == '/')
+        n--;
+    return n;
+}
+
+bool fp_under_home(const char *home, const char *path)
+{
+    return home != NULL && trimmed_len(home) > 1 && fp_inside(home, path);
+}
+
+const char *fp_home_rest(const char *home, const char *path)
+{
+    return path + trimmed_len(home);
+}
+
 bool fp_read_only(const char *path)
 {
     return strcmp(path, "/") == 0 || fp_inside("/sys", path);

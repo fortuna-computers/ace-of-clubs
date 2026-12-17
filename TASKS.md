@@ -107,12 +107,12 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;17.2a FTP library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.2b FTP command-line program. |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.2c FTP GUI application. |  |  |  |
-| 17.3 E-mail (the old client was removed in 48b938a). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.3a IMAP library. |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.3b SMTP library. |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.3c E-mail GUI application. |  |  |  |
-| 17.4 Web browser (the old one was removed in 48b938a); needs 17.5. |  |  |  |
-| 17.5 HTML widget (intermediate step between FTP and E-mail; used by 17.4). |  |  |  |
+| 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). |  |  |  |
+| 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.4b SMTP library. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.4c E-mail GUI application. |  |  |  |
+| 17.5 Web browser (the old one was removed in 48b938a); needs 17.3. |  |  |  |
 
 # Part 2: Done
 

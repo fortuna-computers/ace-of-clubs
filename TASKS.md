@@ -84,10 +84,10 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 14.21 RAM disk (`/tmp`) in PSRAM: merged into 14.25. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.25 RAM drive `/tmp` (14.21 merged in; filesystem.md "RAM drive `/tmp` (14.25)"). | ✅ | a: M, b: S |
+| 14.25 RAM drive `/tmp` (14.21 merged in; filesystem.md "RAM drive `/tmp` (14.25)"). | ✅ | a: M, b: S, c: S |
 | &nbsp;&nbsp;&nbsp;14.25a Kernel, `ace_fs_ram_*`, `ramdisk` program, 1 MB at boot. | `.claude/plans/ramdisk.md` | M |
 | &nbsp;&nbsp;&nbsp;14.25b File Manager: RAM icon, Refresh rereads the drives → after 14.25a, 9.21. | `.claude/plans/files-ramdisk.md` | S |
-| &nbsp;&nbsp;&nbsp;14.25c Teal compilation (`tl`, 5.4) writes its temporary Lua files to the RAM drive when one is available, else to the usual place. |  |  |  |
+| &nbsp;&nbsp;&nbsp;14.25c IDE: Play builds Teal on the RAM drive (`/tmp/ide/<project>`) when there is one, else `.compiled/`; Build to Lua unchanged → after 14.25a. | `.claude/plans/ide-ram-build.md` | S |
 
 ### 16. Bugs and improvements
 

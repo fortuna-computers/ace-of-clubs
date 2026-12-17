@@ -17,6 +17,11 @@ By hand: `test/board/README.md` "Running it by hand".
 The numbers are the checks in each file (a `$` line or a Python test
 function); the `/sys/tests` programs run ~200 more checks inside themselves.
 
+### `ramdisk.t`: the RAM drive `/tmp` (14.25a)
+- The boot drive (1M, `/` lists `tmp`), `create` over it (EEXIST), files, folders, `mv`, `rm`, an executable run from `/tmp`.
+- `delete` with a file open (EBUSY, exit 1), `delete -f`, `no RAM drive`, a second `delete` (exit 0), `create` with bad sizes (EINVAL for 32K and 5M, usage for 1G and abc), 256K, then back to 1M.
+- Left out: ENOMEM (needs 8 MB of PSRAM in use), `fs.tmp_size` read at boot (default only), the mode bits beyond `chmod +x`.
+
 ### `boot.t`: state after boot (10)
 - init started sh; `PATH=/sys`, `HOME=/sd/home`.
 - The root holds the `/sys` and `/sd` mounts; `/sys/tests` holds some tens of

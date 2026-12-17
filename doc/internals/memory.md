@@ -5,7 +5,7 @@
 | Memory | Size | Holds |
 |---|---|---|
 | Internal RAM | about 512 KB | the kernel, drivers, FreeRTOS, task stacks up to 16 KB, `ace_malloc_fast` blocks |
-| PSRAM | 8 MB (octal) | programs (code and data), their `malloc` blocks, pipe buffers, larger stacks |
+| PSRAM | 8 MB (octal) | programs (code and data), their `malloc` blocks, pipe buffers, larger stacks, the RAM drive `/tmp` (1 MB by default, up to 4 MB, owned by the kernel) |
 | Flash | 16 MB | the firmware, the `/sys` ROM disk (its own partition), settings |
 
 The flash layout (`kernel/partitions.csv`):

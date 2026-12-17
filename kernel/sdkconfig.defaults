@@ -14,15 +14,16 @@ CONFIG_SPIRAM_USE_MALLOC=y
 # The boot ROM still prints a few lines on UART0 at reset.
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 
-# FatFs drives: one per SD card FAT partition (an MBR has 4 slots).
-CONFIG_FATFS_VOLUME_COUNT=4
+# FatFs drives: one per SD card FAT partition (an MBR has 4 slots), plus the
+# RAM drive /tmp.
+CONFIG_FATFS_VOLUME_COUNT=5
 
 # FatFs file locks: a second open of a file that is open for writing (or a
 # rename/remove of an open file) fails instead of corrupting the volume.
-# One lock per open file or directory, over all volumes: 4 SD partitions x 16
-# open files, plus room for open directories. (The kernel shares one open
+# One lock per open file or directory, over all volumes: 4 SD partitions and the RAM
+# drive x 16 open files, plus room for open directories. (The kernel shares one open
 # between a file's writer and its readers: file_vfs.c.)
-CONFIG_FATFS_FS_LOCK=80
+CONFIG_FATFS_FS_LOCK=96
 
 # File names are UTF-8 in paths and readdir(), like PCs and the terminal
 # (FatFs's default is code page 437).
@@ -84,3 +85,8 @@ CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
 CONFIG_MBEDTLS_HAVE_TIME_DATE=y
 CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+
+# VFS entries: "" (root), /sys, up to four /sdN, /tmp, the virtual folders
+# (/mq), plus ESP-IDF's own (console, UART, sockets, eventfd). The default (8)
+# is too few once /tmp exists.
+CONFIG_VFS_MAX_COUNT=16

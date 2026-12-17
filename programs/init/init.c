@@ -6,11 +6,13 @@
 // init.services after sh and wm, and answers the service manager's requests
 // on the queue /init (init_ctl.c). It never ends.
 #include <ace/config.h>
+#include <ace/fs.h>
 #include <errno.h>
 #include <spawn.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <size_util.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -121,12 +123,35 @@ static void job_tick(struct job *j, pid_t ended, int max_quick)
     }
 }
 
+// Create the RAM drive /tmp from fs.tmp_size, before anything else starts so
+// every program sees it. A bad value or a failure is reported; boot goes on.
+static void make_tmp(void)
+{
+    char value[16];
+    int cfg = ace_config_get("fs", "tmp_size", "1M", value, sizeof value);
+    if (cfg != 0) {
+        fprintf(stderr, "init: fs.tmp_size: %s\n", strerror(cfg));
+        return;
+    }
+    if (value[0] == '\0' || strcmp(value, "0") == 0)
+        return;
+    uint32_t bytes;
+    if (size_parse(value, &bytes) != 0) {
+        fprintf(stderr, "init: fs.tmp_size: '%s' is not a size like 1M or 512K\n", value);
+        return;
+    }
+    if (ace_fs_ram_create(bytes) != 0)
+        fprintf(stderr, "init: fs.tmp_size: %s: %s\n", value, strerror(errno));
+}
+
 int main(void)
 {
     if (setenv("PATH", PATH, 1) != 0)
         fprintf(stderr, "init: PATH not set: %s\n", strerror(errno));
     if (setenv("HOME", HOME, 1) != 0)
         fprintf(stderr, "init: HOME not set: %s\n", strerror(errno));
+
+    make_tmp();
 
     char session[16];
     int cfg = ace_config_get("init", "session", "wm", session, sizeof session);

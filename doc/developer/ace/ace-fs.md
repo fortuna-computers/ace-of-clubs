@@ -10,6 +10,8 @@ Volumes and the SD card. These calls act on the whole machine: ejecting or forma
 - [`ace_fs_open_files`](#ace_fs_open_files)
 - [`ace_fs_format`](#ace_fs_format)
 - [`ace_fs_partitions`](#ace_fs_partitions)
+- [`ace_fs_ram_create`](#ace_fs_ram_create)
+- [`ace_fs_ram_delete`](#ace_fs_ram_delete)
 
 ## ace_fs_mounts
 
@@ -17,8 +19,8 @@ Volumes and the SD card. These calls act on the whole machine: ejecting or forma
 
 ```c fragment
 typedef struct {
-    char path[8];     // "/sys", "/sd", "/sd2"...
-    int slot;         // MBR slot 1-4; 0: card with no MBR; -1: not on the card (/sys)
+    char path[8];     // "/sys", "/sd", "/sd2"..., "/tmp"
+    int slot;         // MBR slot 1-4; 0: card with no MBR; -1: not on the card (/sys, /tmp)
     char type[8];     // "FAT12", "FAT16", "FAT32", "ROM"
     uint64_t size;    // bytes
     uint64_t free;    // bytes free (0 for /sys)
@@ -32,7 +34,7 @@ Lua: `ace.mounts()`
 
 ### Description
 
-Fills `out` with up to `max` mounted volumes (`/sys` included, `/` not) in path order.
+Fills `out` with up to `max` mounted volumes (`/sys` and the RAM drive `/tmp` included, `/` not): `/sys`, the card's volumes, then `/tmp`.
 
 ### Parameters
 
@@ -152,3 +154,47 @@ How many entries: 4 for an MBR (empty slots included), 1 for a card with no MBR;
 ### Notes
 
 A card with a GPT partition table shows as one non-FAT slot.
+
+## ace_fs_ram_create
+
+### Synopsis
+
+```c fragment
+int ace_fs_ram_create(uint32_t bytes);
+```
+
+### Description
+
+Creates the RAM drive: takes `bytes` of PSRAM (rounded up to 4 KB), formats it as FAT and mounts it at `/tmp`. Its files are lost when it is deleted or the computer resets. `init` creates one at boot ([`fs.tmp_size`](../../user/configuration.md#the-settings)).
+
+### Parameters
+
+- `bytes`: the size, from 64 KB (65536) to 4 MB (4194304)
+
+### Return value
+
+0, or -1 with `EEXIST` (already there), `ENOMEM` (not enough PSRAM) or `EINVAL` (size out of range).
+
+### Notes
+
+The whole size is reserved at once, whether files fill it or not. There is no Lua binding.
+
+## ace_fs_ram_delete
+
+### Synopsis
+
+```c fragment
+int ace_fs_ram_delete(bool force);
+```
+
+### Description
+
+Unmounts `/tmp` and frees its memory; every file on it is lost.
+
+### Parameters
+
+- `force`: close files still open on `/tmp` first; their holders get errors from then on, as with a forced [`ace_fs_eject`](#ace_fs_eject)
+
+### Return value
+
+0, or -1 with `EBUSY` (files are open and `force` is false). With no RAM drive it succeeds.

@@ -10,10 +10,20 @@ virtual: it only lists the volumes mounted below it.
 | `/sys` | the **ROM disk**: the programs and files built into the firmware, including the documentation in `/sys/doc`. Read-only: the only way to change it is to rebuild and flash the firmware |
 | `/sd` | the first FAT partition of the SD card |
 | `/sd2`, `/sd3`... | further FAT partitions of the same card |
+| `/tmp` | the **RAM drive**: a FAT disk in memory, 1 MB by default. Fast, and empty after every reset |
 
 The SD card is mounted at boot if one is inserted. Only FAT partitions with a
 classic (MBR) partition table are read; a card with a GPT table shows as one
 unreadable slot.
+
+## The RAM drive
+
+`/tmp` is for temporary files: build output, downloads you will unpack, anything
+you can lose. It behaves like the SD card (folders, `chmod +x`, `df`), but it
+lives in the computer's memory, so nothing on it survives a reset or power off.
+`init` creates it at boot with the size in `fs.tmp_size` (1M by default; empty
+or `0` for none), and [`ramdisk`](apps/shell/ramdisk.md) creates it again with
+another size, or deletes it.
 
 ## The SD card
 

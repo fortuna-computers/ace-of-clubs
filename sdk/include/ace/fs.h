@@ -52,3 +52,13 @@ int ace_fs_format(void);
 // how many: 4 for an MBR (empty slots included), 1 for a card with no MBR.
 // ENODEV: no card. EINVAL: sector 0 is neither an MBR nor a FAT boot sector.
 int ace_fs_partitions(ace_partition_t *out, int max);
+
+// Create the RAM drive: take `bytes` of PSRAM (rounded up to 4 KB), format
+// it as FAT and mount it at /tmp. Its files are lost on delete or reset.
+// EEXIST: already there. ENOMEM: not enough PSRAM. EINVAL: size under
+// 64 KB or over 4 MB.
+int ace_fs_ram_create(uint32_t bytes);
+
+// Unmount /tmp and free its memory. EBUSY: files are open on it, unless
+// force (as ace_fs_eject). Not there: success.
+int ace_fs_ram_delete(bool force);

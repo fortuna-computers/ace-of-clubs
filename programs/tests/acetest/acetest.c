@@ -183,7 +183,8 @@ static void test_eject(void)
     CHECK(ace_fs_eject(false) == 0);
     ace_mount_t m[8];
     int n = ace_fs_mounts(m, 8);
-    CHECK(n == 1 && strcmp(m[0].path, "/sys") == 0);
+    CHECK(n >= 1 && strcmp(m[0].path, "/sys") == 0);   // and /tmp, the RAM drive
+    CHECK(n == 1 || (n == 2 && strcmp(m[1].path, "/tmp") == 0 && m[1].slot == -1));
     CHECK(ace_sd_write(last, before, 1) == 0);
     CHECK(ace_sd_read(last, after, 1) == 0 && memcmp(before, after, sizeof before) == 0);
     CHECK(ace_fs_eject(false) == 0);   // nothing mounted: fine

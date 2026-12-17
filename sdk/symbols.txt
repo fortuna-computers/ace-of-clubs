@@ -255,6 +255,8 @@ ace_fs_eject          proc_ace_fs_eject
 ace_fs_open_files     proc_ace_fs_open_files
 ace_fs_format         proc_ace_fs_format
 ace_fs_partitions     proc_ace_fs_partitions
+ace_fs_ram_create     proc_ace_fs_ram_create
+ace_fs_ram_delete     proc_ace_fs_ram_delete
 # <ace/sd.h>: raw sectors; writes refused while the card is mounted
 ace_sd_present        proc_ace_sd_present
 ace_sd_info           proc_ace_sd_info

@@ -22,5 +22,6 @@ Ace of Clubs' own text programs, run from the shell.
 - [beep](beep.md)
 - [play](play.md): play WAV, MP3 and MOD files
 - [volume](volume.md)
+- [ramdisk](ramdisk.md)
 - [i2c](i2c.md)
 - [mq](mq.md)

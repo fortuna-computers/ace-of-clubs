@@ -17,6 +17,7 @@ $ ls / | sort
 mq
 sd
 sys
+tmp
 
 $ ls /sys/tests | grep -c .
 ~ [1-9][0-9]

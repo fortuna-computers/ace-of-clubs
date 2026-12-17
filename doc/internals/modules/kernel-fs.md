@@ -25,6 +25,8 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`fs_unmount_sd`](#fs_unmount_sd)
 - [`fs_format_sd`](#fs_format_sd)
 - [`fs_mounts`](#fs_mounts)
+- [`fs_ram_create`](#fs_ram_create)
+- [`fs_ram_delete`](#fs_ram_delete)
 - [`fs_file_mode`](#fs_file_mode)
 - [`fs_chmod`](#fs_chmod)
 
@@ -32,7 +34,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 
 ```c fragment
 #define FS_PARTITION_MAX 4                    // partitions on one card (MBR slots)
-#define FS_MOUNT_MAX (FS_PARTITION_MAX + 1)   // the card's partitions and /sys
+#define FS_MOUNT_MAX (FS_PARTITION_MAX + 2)   // the card's partitions, /sys and /tmp
 #define FS_SLOT_NONE 0xFF                     // fs_mount_t.slot of a mount not on the card
 ```
 
@@ -200,6 +202,39 @@ What is mounted now, /sys included (/ is not): fills out[] (up to max
 entries) in path order and returns the count. The first call after
 mounting a FAT volume may scan its FAT to count free space (FAT12/16, or
 FAT32 with no valid FSInfo); FatFs then keeps the count.
+
+## fs_ram_create
+
+### Synopsis
+
+```c fragment
+#define FS_RAM_MIN   (64 * 1024)
+#define FS_RAM_MAX   (4 * 1024 * 1024)
+#define FS_RAM_ALIGN 4096
+esp_err_t fs_ram_create(uint32_t bytes);
+```
+
+### Description
+
+The RAM drive at /tmp: bytes of PSRAM (rounded up to FS_RAM_ALIGN) formatted
+as FAT and mounted; its files are lost on delete or reset. It shows in
+fs_mounts() after the card's mounts, with slot FS_SLOT_NONE.
+ESP_ERR_INVALID_ARG: bytes outside FS_RAM_MIN..FS_RAM_MAX.
+ESP_ERR_INVALID_STATE: already there. ESP_ERR_NO_MEM: not enough PSRAM.
+
+## fs_ram_delete
+
+### Synopsis
+
+```c fragment
+esp_err_t fs_ram_delete(bool force);
+```
+
+### Description
+
+Unmount /tmp and free its memory. With files open it does nothing and
+returns ESP_ERR_INVALID_STATE, unless force: then it closes them first (see
+fs_unmount_sd). No RAM drive: ESP_OK.
 
 ## fs_file_mode
 

@@ -57,6 +57,8 @@ static int fail(esp_err_t err, const char *call)
     case ESP_ERR_INVALID_STATE: errno = EBUSY;  break;   // mounted, files open
     case ESP_ERR_NOT_SUPPORTED: errno = EINVAL; break;   // no FAT, no MBR
     case ESP_ERR_INVALID_SIZE:  errno = EINVAL; break;   // past the end
+    case ESP_ERR_INVALID_ARG:   errno = EINVAL; break;   // RAM drive size out of range
+    case ESP_ERR_NO_MEM:        errno = ENOMEM; break;   // RAM drive: no PSRAM
     default:                    errno = EIO;    break;
     }
     ESP_LOGW(TAG, "%s: %s", call, esp_err_to_name(err));
@@ -256,6 +258,22 @@ int proc_ace_fs_partitions(ace_partition_t *out, int max)
         copy_string(o->skip, sizeof o->skip, list[i].skip);
     }
     return n;
+}
+
+int proc_ace_fs_ram_create(uint32_t bytes)
+{
+    esp_err_t err = fs_ram_create(bytes);
+    if (err == ESP_ERR_INVALID_STATE) {   // the card's calls say EBUSY; here it exists
+        errno = EEXIST;
+        return -1;
+    }
+    return err == ESP_OK ? 0 : fail(err, "ace_fs_ram_create");
+}
+
+int proc_ace_fs_ram_delete(bool force)
+{
+    esp_err_t err = fs_ram_delete(force);
+    return err == ESP_OK ? 0 : fail(err, "ace_fs_ram_delete");
 }
 
 // <ace/sd.h>

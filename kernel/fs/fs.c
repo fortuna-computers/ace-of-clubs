@@ -19,13 +19,12 @@
 #include "fs_fat.h"
 #include "fs_fds.h"
 #include "fs_mbr.h"
+#include "fs_ram.h"
 #include "fs_rom.h"
 #include "drivers/sd.h"
 
 static const char *TAG = "fs";
 
-#define MAX_OPEN_FILES 16     // per partition; each costs a FatFs FIL (~550 bytes)
-#define FORMAT_WORK    16384  // f_mkfs work buffer: bigger writes the FAT faster
 #define FD_DUMP_SIZE   4096   // esp_vfs_dump_fds() text: about 22 bytes per open fd
 #define FD_MAX         (FS_PARTITION_MAX * MAX_OPEN_FILES)
 
@@ -39,14 +38,14 @@ static mount_t mounts[FS_PARTITION_MAX];
 
 _Static_assert(FS_MBR_SLOTS <= FS_PARTITION_MAX, "fs_partitions() needs room for every MBR slot");
 
-static void drive_name(char out[3], uint8_t pdrv)
+void fs_fat_drive_name(char out[3], uint8_t pdrv)
 {
     out[0] = (char)('0' + pdrv);
     out[1] = ':';
     out[2] = '\0';
 }
 
-static const char *fat_type_name(BYTE fs_type)
+const char *fs_fat_type_name(int fs_type)
 {
     switch (fs_type) {
     case FS_FAT12: return "FAT12";
@@ -68,7 +67,7 @@ static esp_err_t mount_volume(mount_t *m, const fs_mbr_volume_t *v, const char *
     fs_disk_attach(pdrv, v->start, v->count, true);
 
     char drv[3];
-    drive_name(drv, pdrv);
+    fs_fat_drive_name(drv, pdrv);
     esp_vfs_fat_conf_t conf = { .base_path = path, .fat_drive = drv,
                                 .max_files = MAX_OPEN_FILES };
     FATFS *fatfs = NULL;
@@ -93,7 +92,7 @@ static esp_err_t mount_volume(mount_t *m, const fs_mbr_volume_t *v, const char *
     m->pdrv = pdrv;
     m->info = (fs_mount_t){
         .slot = v->slot,
-        .type = fat_type_name(fatfs->fs_type),
+        .type = fs_fat_type_name(fatfs->fs_type),
         .size = (uint64_t)v->count * SD_SECTOR_SIZE,
         .read_only = false,
     };
@@ -106,7 +105,7 @@ static esp_err_t mount_volume(mount_t *m, const fs_mbr_volume_t *v, const char *
 static void unmount_volume(mount_t *m)
 {
     char drv[3];
-    drive_name(drv, m->pdrv);
+    fs_fat_drive_name(drv, m->pdrv);
     f_mount(NULL, drv, 0);
     esp_vfs_fat_unregister_path(m->info.path);
     fs_disk_detach(m->pdrv);
@@ -123,10 +122,10 @@ bool fs_fat_drive_path(const char *full, char *out, size_t size)
         if (strncmp(full, mounts[i].info.path, len) != 0 || (full[len] != '/' && full[len] != '\0'))
             continue;
         char drv[3];
-        drive_name(drv, mounts[i].pdrv);
+        fs_fat_drive_name(drv, mounts[i].pdrv);
         return (size_t)snprintf(out, size, "%s%s", drv, full + len) < size;
     }
-    return false;
+    return fs_ram_drive_path(full, out, size);
 }
 
 bool fs_sd_mounted(void)
@@ -227,7 +226,7 @@ esp_err_t fs_mount_sd(void)
 // The fds open on the mount at path, from a dump of the VFS's fd table:
 // fills fds[] (up to max) and returns how many there are, or -1 if the
 // table could not be dumped.
-static int open_fds(const char *path, int *fds, size_t max)
+int fs_fat_open_fds(const char *path, int *fds, size_t max)
 {
     char *dump = calloc(1, FD_DUMP_SIZE);
     if (dump == NULL) {
@@ -259,7 +258,7 @@ int fs_sd_open_files(void)
     for (int i = 0; i < FS_PARTITION_MAX; i++) {
         if (!mounts[i].used)
             continue;
-        int count = open_fds(mounts[i].info.path, NULL, 0);
+        int count = fs_fat_open_fds(mounts[i].info.path, NULL, 0);
         if (count < 0)
             return -1;
         total += count;
@@ -268,22 +267,22 @@ int fs_sd_open_files(void)
 }
 
 // Close every file still open on the mount, so FatFs writes what it holds.
-static void close_open_files(const mount_t *m)
+void fs_fat_close_files(const char *path)
 {
     // Files opened through the file module first: their nodes keep the fd
     // numbers, which must not outlive the mount (a reused number would send
     // a holder's I/O to another file).
-    int detached = file_vfs_detach(m->info.path);
+    int detached = file_vfs_detach(path);
     if (detached > 0)
-        ESP_LOGW(TAG, "%s: detached %d open files", m->info.path, detached);
+        ESP_LOGW(TAG, "%s: detached %d open files", path, detached);
     int fds[FD_MAX];
-    int count = open_fds(m->info.path, fds, FD_MAX);
+    int count = fs_fat_open_fds(path, fds, FD_MAX);
     if (count > FD_MAX)
         count = FD_MAX;
     for (int i = 0; i < count; i++) {
-        ESP_LOGW(TAG, "%s: closing fd %d, still open", m->info.path, fds[i]);
+        ESP_LOGW(TAG, "%s: closing fd %d, still open", path, fds[i]);
         if (close(fds[i]) != 0)
-            ESP_LOGE(TAG, "%s: closing fd %d failed", m->info.path, fds[i]);
+            ESP_LOGE(TAG, "%s: closing fd %d failed", path, fds[i]);
     }
 }
 
@@ -299,7 +298,7 @@ esp_err_t fs_unmount_sd(bool force)
     }
     for (int i = 0; i < FS_PARTITION_MAX; i++) {
         if (mounts[i].used) {
-            close_open_files(&mounts[i]);
+            fs_fat_close_files(mounts[i].info.path);
             unmount_volume(&mounts[i]);
         }
     }
@@ -343,7 +342,7 @@ esp_err_t fs_format_sd(void)
     // partition table of its own. Data area aligned like the partition.
     MKFS_PARM options = { .fmt = FM_FAT32 | FM_SFD, .n_fat = 2, .align = FS_MBR_ALIGN };
     char drv[3];
-    drive_name(drv, pdrv);
+    fs_fat_drive_name(drv, pdrv);
     FRESULT fr = f_mkfs(drv, &options, work, FORMAT_WORK);
 
     fs_disk_detach(pdrv);
@@ -378,5 +377,7 @@ size_t fs_mounts(fs_mount_t *out, size_t max)
         }
         n++;
     }
+    if (n < max && fs_ram_info(&out[n]))
+        n++;
     return n;
 }

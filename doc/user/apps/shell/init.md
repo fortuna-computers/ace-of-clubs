@@ -8,6 +8,10 @@ The first program (process 1).
 
 ## Description
 
+Before anything else it creates the RAM drive `/tmp` with the size in `fs.tmp_size` (`1M` by
+default; empty or `0`: none). A bad value or a failed create is reported on the serial terminal
+and boot goes on. See [ramdisk](ramdisk.md).
+
 `init` sets the environment (`PATH=/sys/sh:/sys/wm`, `HOME=/sd/home`), starts `sh` on the
 serial terminal in `$HOME` (`/sd/home`; if that can't be entered, in `/`, with one line
 on the serial terminal saying so), and starts it again each time it ends (after a 5-second pause

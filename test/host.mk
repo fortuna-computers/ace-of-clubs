@@ -616,6 +616,10 @@ TESTS += test_path_util
 test_path_util_SRC   = ../sdk/util/test/test_path_util.c ../sdk/util/path_util.c
 test_path_util_FLAGS = -I ../sdk/util
 
+TESTS += test_size_util
+test_size_util_SRC   = ../sdk/util/test/test_size_util.c ../sdk/util/size_util.c
+test_size_util_FLAGS = -I ../sdk/util
+
 TESTS += test_file_util
 test_file_util_SRC   = ../sdk/util/test/test_file_util.c ../sdk/util/file_util.c
 test_file_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util

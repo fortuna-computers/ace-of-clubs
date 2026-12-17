@@ -10,6 +10,7 @@ and `/` is a read-only listing of them:
 +-- sys     the ROM disk (read-only, built into the firmware)
 +-- sd      the SD card's first FAT partition
 +-- sd2     the second FAT partition, and so on
++-- tmp     the RAM drive (FAT in PSRAM, optional)
 +-- mq      the message queues (a virtual directory)
 ```
 
@@ -83,6 +84,22 @@ GPT disks are not read.
   open it refuses unless forced. A forced eject closes the open files: their
   holders get `EIO` from then on (a later `close` still works), and a remounted
   card never shares a descriptor number with them.
+
+## The RAM drive
+
+`/tmp` is FAT on a block of PSRAM, mounted the same way as a card partition (FatFs
+drive, VFS entry with 16 open files), so folders, mode bits, file locks, `df` and a
+forced unmount work as on the card. Its disk driver (`kernel/fs/fs_ram.c`) is a
+`memcpy` into the block; sectors are 512 bytes and the file system is made by
+`f_mkfs` (FAT12 at 1 MB, one FAT, 1 KB clusters, no partition table).
+
+- One drive, 64 KB to 4 MB (rounded up to 4 KB), taken from PSRAM when created and
+  owned by the kernel, not by any process. The whole size is reserved, used or not;
+  the 4 MB cap leaves programs at least half of the PSRAM.
+- Created by `init` at boot from `fs.tmp_size`, or by [`ace_fs_ram_create`](../developer/ace/ace-fs.md#ace_fs_ram_create) and the
+  [`ramdisk`](../user/apps/shell/ramdisk.md) program; deleted by `ace_fs_ram_delete` (with files open it
+  refuses unless forced, as `eject` does). Its files are lost at delete and at reset.
+- In `ace_fs_mounts` it is the last entry, with slot -1 and the FAT type.
 
 ## Descriptors and open files
 

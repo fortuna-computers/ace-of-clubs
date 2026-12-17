@@ -86,9 +86,6 @@ bool ide_run_start(ide_seq *seq, void (*on_end)(int code));
 // posix_spawn of argv[0] in the project folder, with fa; own_group: in a new process group.
 // The pid, or -1 and errno.
 pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group);
-// As ide_spawn, with the child's environment envp.
-pid_t ide_spawn_env(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group,
-                    char *const envp[]);
 
 // ide_git.c (Git menu, 14.24e)
 void ide_git_check(void);               // app.git from the folder; the Git buttons shown or hidden

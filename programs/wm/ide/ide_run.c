@@ -338,33 +338,7 @@ static const char *find_main(void)
     return NULL;
 }
 
-// environ with LUA_PATH set to the project's .compiled/ first (and the default path after, ";;"),
-// as a malloc'd array of the old strings and the new one; NULL when out of memory.
-static char **teal_env(void)
-{
-    static char lua_path[] = "LUA_PATH=./" IDE_COMPILED "/?.lua;./" IDE_COMPILED "/?/init.lua;;";
-    size_t n = 0;
-    while (environ[n] != NULL)
-        n++;
-    char **env = malloc((n + 2) * sizeof *env);
-    if (env == NULL)
-        return NULL;
-    size_t k = 0;
-    for (size_t i = 0; i < n; i++)
-        if (strncmp(environ[i], "LUA_PATH=", 9) != 0)
-            env[k++] = environ[i];
-    env[k++] = lua_path;
-    env[k] = NULL;
-    return env;
-}
-
 pid_t ide_spawn(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group)
-{
-    return ide_spawn_env(argv, fa, own_group, environ);
-}
-
-pid_t ide_spawn_env(char *const argv[], const posix_spawn_file_actions_t *fa, bool own_group,
-                    char *const envp[])
 {
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
@@ -379,7 +353,7 @@ pid_t ide_spawn_env(char *const argv[], const posix_spawn_file_actions_t *fa, bo
         fprintf(stderr, "ide: can't change to %s: %s (running from the current folder)\n",
                 app.root, strerror(errno));
     pid_t pid;
-    int err = posix_spawn(&pid, argv[0], fa, &at, argv, envp);
+    int err = posix_spawn(&pid, argv[0], fa, &at, argv, environ);
     if (moved && chdir(old) != 0)
         fprintf(stderr, "ide: can't change back to %s: %s\n", old, strerror(errno));
     posix_spawnattr_destroy(&at);
@@ -396,12 +370,33 @@ static pid_t spawn_on_pty(int slave, char *const argv[], bool teal)
     posix_spawn_file_actions_init(&fa);
     for (int fd = 0; fd < 3; fd++)
         posix_spawn_file_actions_adddup2(&fa, slave, fd);
-    char **env = teal ? teal_env() : NULL;
-    pid_t pid = teal && env == NULL ? -1 : ide_spawn_env(argv, &fa, true, teal ? env : environ);
-    if (teal && env == NULL)
-        errno = ENOMEM;
+    // A Teal run finds the project's modules in .compiled/ first (the default path after, ";;").
+    // posix_spawn here only passes the caller's environ (DECISIONS "Program-facing spawn"), so
+    // set LUA_PATH in ours around the spawn and put the old value back.
+    char *old_path = NULL;
+    bool had_path = false;
+    if (teal) {
+        const char *cur = getenv("LUA_PATH");
+        had_path = cur != NULL;
+        old_path = had_path ? strdup(cur) : NULL;
+        int err = had_path && old_path == NULL ? ENOMEM : 0;
+        if (err == 0
+            && setenv("LUA_PATH", "./" IDE_COMPILED "/?.lua;./" IDE_COMPILED "/?/init.lua;;", 1) != 0)
+            err = errno;
+        if (err != 0) {
+            free(old_path);
+            posix_spawn_file_actions_destroy(&fa);
+            errno = err;
+            return -1;
+        }
+    }
+    pid_t pid = ide_spawn(argv, &fa, true);
     int err = errno;
-    free(env);
+    if (teal) {
+        if (had_path ? setenv("LUA_PATH", old_path, 1) != 0 : unsetenv("LUA_PATH") != 0)
+            fprintf(stderr, "ide: can't restore LUA_PATH: %s\n", strerror(errno));
+        free(old_path);
+    }
     posix_spawn_file_actions_destroy(&fa);
     errno = err;
     return pid;

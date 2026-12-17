@@ -14,7 +14,7 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 - `programs/wm/ide/ide_tree.c`: the tree: lazy fill, refresh keeping the open folders and selection, right-click New/Rename/Delete (9.5e2).
 - `programs/wm/ide/ide_tabs.c`: open files: tab strip, one `ui_code` page each, load/save/close, rename/delete follow-up (9.5e2).
 - `programs/wm/ide/ide_proj.c`: projects: open/close/new, recent list through `[ide] recent1..8`, the start pane (9.5e3).
-- `programs/wm/ide/ide_run.c`: Play, Stop, the output pane (pty, `ui_term`, error location for F4) (9.5e4); runs an `ide_seq`, `ide_spawn` in the project folder (14.24e); Play of `main.tl`: `tl_build.lua` then `.compiled/main.lua` with `LUA_PATH` (`ide_spawn_env`, `teal_env`), Run > Check (`tl check`) and Build to Lua (`tl_build.lua --all`), `.compiled/X.lua` locations open `X.tl` in `open_location` (5.4e, 5.4k).
+- `programs/wm/ide/ide_run.c`: Play, Stop, the output pane (pty, `ui_term`, error location for F4) (9.5e4); runs an `ide_seq`, `ide_spawn` in the project folder (14.24e); Play of `main.tl`: `tl_build.lua` then `.compiled/main.lua` with `LUA_PATH` (set in the IDE's environ around the spawn, `spawn_on_pty`), Run > Check (`tl check`) and Build to Lua (`tl_build.lua --all`), `.compiled/X.lua` locations open `X.tl` in `open_location` (5.4e, 5.4k).
 - `programs/teal-port/tl_build.lua` (5.4k, `/sys/lualib/tl_build.lua`): the build helper; host test `test/teal/build.sh` (`make teal-check`), board `tl.t`.
 - `programs/wm/ide/ide_conf.[ch]`: the `[ide]` settings: struct, defaults, load with validation, save of the changed keys, through get/set callbacks (9.5e5).
 - `programs/wm/ide/ide_settings.c`: Edit > Settings... dialog: five pages on `ui_tabs`, OK commits and applies (9.5e5).

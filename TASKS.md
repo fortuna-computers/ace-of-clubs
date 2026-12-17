@@ -51,6 +51,8 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 ### 17. Internet
 
+Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "Start menu `[Internet]`").
+
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.1 Gopher: a GUI application `gopherwin` on the Markdown view (`modules/apps/gopher.md`, "Gopher GUI (17.1)"). | | | — |

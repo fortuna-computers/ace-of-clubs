@@ -105,6 +105,11 @@ set(program_sources_hexedit ${ACE_UI})
 set(program_sources_i2cgui ${ACE_UI})
 set(program_sources_files ${ACE_UI} ${ACE_UTIL_PATH})
 set(program_sources_mdview ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+# web: the HTML view and the HTTP client; its requests run on a thread with main's stack,
+# and http_run + TLS need 16 KB like fetch (to start: measure the peak).
+set(program_sources_web ${ACE_UI_MD} ${ACE_HTTP})
+list(REMOVE_DUPLICATES program_sources_web)
+set(program_stack_size_web 32768)
 set(program_sources_help ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.

@@ -7,7 +7,11 @@ library (`sdk/http/`, `modules/apps/http.md`) and an HTML front end for `ui_md` 
 `web-browser.md` (14.3h-j). Behavior goes in `doc/user/apps/gui/web.md` (written by 14.3h).
 
 ## Code map
-(Filled in by 14.3h-j.)
+`programs/wm/web/` (`/sys/wm/web`; sources in `kernel/main/rom.cmake`: `ACE_UI_MD` + `ACE_HTTP`):
+- `web.c`: the window (toolbar, `ui_md` view, status line), menus, navigation and the history use; link/address handling.
+- `web_load.[ch]`: one request on a C11 thread (`http_run`), done pipe watched by the UI, cancel pipe, 4 MB cap.
+- `web_util.[ch]`: pure parts, host-tested in `test/test_web.c`: history, `web_address`, `web_resolve`, Content-Type, the notice/error/plain HTML pages.
+- Board test `test/board/web.t`; user page `doc/user/apps/gui/web.md`. 14.3i-j add forms, cookies, downloads, search, reader view.
 
 ## Decisions
 

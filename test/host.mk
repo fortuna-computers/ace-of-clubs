@@ -233,6 +233,10 @@ TESTS += test_ping
 test_ping_SRC   = ../programs/sh/ping/test/test_ping.c ../programs/sh/ping/ping_icmp.c
 test_ping_FLAGS = -I ../programs/sh/ping
 
+TESTS += test_web
+test_web_SRC   = ../programs/wm/web/test/test_web.c ../programs/wm/web/web_util.c ../sdk/http/url.c
+test_web_FLAGS = -I ../programs/wm/web -I ../sdk/http
+
 TESTS += test_mdview
 test_mdview_SRC   = ../programs/wm/mdview/test/test_mdview.c ../programs/wm/mdview/mdview_link.c
 test_mdview_FLAGS = -I ../programs/wm/mdview

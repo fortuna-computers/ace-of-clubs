@@ -128,8 +128,65 @@ static void test_pages(void)
     free(p);
 }
 
+#define SEARCH "https://ddg.example/html/?q=%s"
+
+static void test_input(void)
+{
+    char o[WEB_URL_MAX];
+    CHECK(web_input("example.org/a", SEARCH, o, sizeof o) == 0 && strcmp(o, "https://example.org/a") == 0);
+    CHECK(web_input("http://x.org", SEARCH, o, sizeof o) == 0 && strcmp(o, "http://x.org") == 0);
+    CHECK(web_input("localhost:8080/x", SEARCH, o, sizeof o) == 0 && strcmp(o, "https://localhost:8080/x") == 0);
+    CHECK(web_input("about:blank", SEARCH, o, sizeof o) == 0 && strcmp(o, "about:blank") == 0);
+    CHECK(web_input("  cats and dogs ", SEARCH, o, sizeof o) == 0
+          && strcmp(o, "https://ddg.example/html/?q=cats+and+dogs") == 0);
+    CHECK(web_input("kittens", SEARCH, o, sizeof o) == 0 && strcmp(o, "https://ddg.example/html/?q=kittens") == 0);
+    CHECK(web_input("a&b=c d", SEARCH, o, sizeof o) == 0 && strcmp(o, "https://ddg.example/html/?q=a%26b%3Dc+d") == 0);
+    CHECK(web_input("caf\xc3\xa9 x", "http://s/?q=%s&k=1", o, sizeof o) == 0
+          && strcmp(o, "http://s/?q=caf%C3%A9+x&k=1") == 0);
+    CHECK(web_input("words", "http://s/?q=", o, sizeof o) == 0 && strcmp(o, "http://s/?q=words") == 0);
+    CHECK(web_input("a.b c", SEARCH, o, sizeof o) == 0 && strstr(o, "q=a.b+c") != NULL);   // a space wins
+    CHECK(web_input("", SEARCH, o, sizeof o) < 0 && errno == EINVAL);
+    CHECK(web_input("two words", "", o, sizeof o) < 0 && errno == EINVAL);
+    CHECK(web_input("mailto:a@b.org", SEARCH, o, sizeof o) < 0 && errno == EPROTONOSUPPORT);
+    CHECK(web_input("ftp://x.org", SEARCH, o, sizeof o) < 0 && errno == EPROTONOSUPPORT);
+    char small[24];
+    CHECK(web_input("many many words", SEARCH, small, sizeof small) < 0 && errno == ENAMETOOLONG);
+}
+
+static void test_form(void)
+{
+    web_form_req r;
+    const char *d = "q=a+b&x=1";
+    CHECK(web_form_request("http://h.org/dir/page?old=1", "/s?old=2", "GET", d, strlen(d), &r) == 0
+          && !r.post && strcmp(r.url, "http://h.org/s?q=a+b&x=1") == 0 && r.body == NULL);
+    CHECK(web_form_request("http://h.org/dir/page?old=1", "", "get", d, strlen(d), &r) == 0
+          && strcmp(r.url, "http://h.org/dir/page?q=a+b&x=1") == 0);
+    CHECK(web_form_request("http://h.org/dir/page", "go.cgi", "GET", "", 0, &r) == 0
+          && strcmp(r.url, "http://h.org/dir/go.cgi") == 0);
+    CHECK(web_form_request("http://h.org/dir/page", "https://o.org/login", "POST", d, strlen(d), &r) == 0
+          && r.post && strcmp(r.url, "https://o.org/login") == 0 && r.body == d && r.body_len == strlen(d));
+    CHECK(web_form_request("http://h.org/p?keep=1", "", "POST", d, 3, &r) == 0
+          && strcmp(r.url, "http://h.org/p?keep=1") == 0 && r.body_len == 3);
+    CHECK(web_form_request("http://h.org/p", "mailto:a@b.org", "GET", d, 3, &r) < 0 && errno == EPROTONOSUPPORT);
+    CHECK(web_form_request("about:blank", "", "GET", d, 3, &r) < 0);
+}
+
+static void test_download_name(void)
+{
+    char n[32];
+    web_download_name("http://h.org/files/a.tar.gz?x=1", n, sizeof n);
+    CHECK(strcmp(n, "a.tar.gz") == 0);
+    web_download_name("http://h.org/", n, sizeof n);
+    CHECK(strcmp(n, "download") == 0);
+    web_download_name("http://h.org/a-very-long-file-name-that-does-not-fit.bin", n, sizeof n);
+    CHECK(strcmp(n, "download") == 0);
+}
+
 int main(void)
 {
+    test_input();
+    test_form();
+    test_download_name();
     test_history();
     test_address();
     test_resolve();

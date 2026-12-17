@@ -1,4 +1,4 @@
-# 14.3h-j: the `web` program
+# 14.3j: the `web` program (14.3h-i done)
 
 ## Goal
 A GUI browser, `programs/wm/web/` (`/sys/wm/web`, `web [URL]`), on `sdk/http/` (14.3a-c) and
@@ -43,23 +43,6 @@ The module file `.claude/modules/apps/web.md` exists; each subtask fills its Cod
    serving a folder with `page.html` (`<title>Ace test</title>`), `web http://127.0.0.1:PORT/page.html`,
    and `wm list` shows the title; nothing on stderr.
 8. Docs: `doc/user/apps/gui/web.md` (new page; `doc/README.md` and the GUI apps index). Code map.
-
-## 14.3i: forms, cookies, downloads, search (M, Sonnet)
-1. `UI_FORM`: resolve the action against the page URL; GET replaces the query with the data;
-   POST sends it with `application/x-www-form-urlencoded`. The result is a normal load (history).
-2. Cookies: one `http_jar` for the session, loaded from `/sd/etc/web/cookies.txt` at start
-   (missing: empty; the folder made on save), saved after each load that changed it and at exit.
-3. Downloads: a response whose type is not HTML, plain text or Markdown asks for a file with
-   the file dialog (name from the URL, `url_filename`), then the thread streams the body to it
-   (no 4 MB cap); progress in the status line; Stop removes the partial file.
-4. Address field: text without a scheme and with a space, or without a dot, goes to
-   `[web] search` (default `https://html.duckduckgo.com/html/?q=%s`, the words urlencoded);
-   else `https://` is added when there is no scheme.
-5. Tests: host tests of the form-to-request step (GET query replaced, POST body), the
-   address-field rule, the download file name. Board `web.t`: a page with a GET form served by
-   `httpd` can't be submitted from the battery (no clicks): COVERAGE "Checks by hand" gets
-   submit by Enter and by button, a POST login form, a cookie kept across a restart, a download.
-6. Docs: `doc/user/apps/gui/web.md`.
 
 ## 14.3j: reader view, Start menu, finish (S, Sonnet)
 1. Reader view: Ctrl+R and a toolbar button toggle it for the current page: fetch

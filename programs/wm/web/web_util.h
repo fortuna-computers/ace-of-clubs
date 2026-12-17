@@ -38,11 +38,32 @@ const web_hist_entry *web_hist_forward(web_hist *h);
 // EPROTONOSUPPORT (another scheme).
 int web_address(const char *text, char *out, size_t size);
 
+// What the user typed in the address field -> a URL, for a browser: as web_address, except
+// that text with a space, or with no dot (and not "host:port"), is a search: search is a
+// template where "%s" becomes the words, urlencoded ("a b" -> "a+b"). With no "%s" the words
+// are appended. Same errors; EINVAL also for an empty search template.
+int web_input(const char *text, const char *search, char *out, size_t size);
+
 // A link target against the page's URL (base "" or "about:blank": no page, the target must
 // be absolute). out is the URL without its fragment, frag the fragment ("" when none).
 // 0, or -1 and errno: EINVAL (a bad URL), ENAMETOOLONG, EPROTONOSUPPORT (mailto:, ftp:...).
 int web_resolve(const char *base, const char *target, char *out, size_t size,
                 char *frag, size_t frag_size);
+
+// The request a submitted form makes. page: the page's URL; action, method ("GET" or "POST",
+// any case), data: from ui_md_submit. GET: the action's query is replaced by data. POST: url
+// is the action and body the data. Same errors as web_resolve.
+typedef struct {
+    char url[WEB_URL_MAX];
+    bool post;
+    const char *body;           // POST: data (not copied); GET: NULL
+    size_t body_len;
+} web_form_req;
+int web_form_request(const char *page, const char *action, const char *method,
+                     const char *data, size_t data_len, web_form_req *out);
+
+// The file name to offer for a download of url: its last path segment, "download" if none.
+void web_download_name(const char *url, char *out, size_t size);
 
 // Splits "text/html; charset=UTF-8" into a lower-case type and charset ("" when absent).
 void web_content_type(const char *ct, char *type, size_t type_size, char *charset, size_t cs_size);

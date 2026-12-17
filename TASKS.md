@@ -60,7 +60,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 14.1 GUI polish: proportional fonts. |  |  |  |
 | 14.2 C compiler (+ the rest of binutils). |  |  |  |
-| 14.3 Web browser `web`: HTML with basic forms rendered on the Ace in `ui_md`, cookies, reader view through r.jina.ai. Decisions: web.md "Web browser (14.3)". Subtasks in order (a-h done, see Part 2): i forms, cookies, downloads, search (M, Sonnet); j reader view, Start menu (S, Sonnet) — `web-browser.md`. | `web-browser.md` | 2 subtasks left, S to M | per subtask |
+| 14.3 Web browser `web`: HTML with basic forms rendered on the Ace in `ui_md`, cookies, reader view through r.jina.ai. Decisions: web.md "Web browser (14.3)". Subtasks in order (a-i done, see Part 2): j reader view, Start menu (S, Sonnet) — `web-browser.md`. | `web-browser.md` | 1 subtask left, S | per subtask |
 | 14.4 Emulator on the PC. |  |  |  |
 | 14.5 Parallel or QSPI link to the graphics card. |  |  |  |
 | 14.6 Port DOOM. |  |  |  |
@@ -374,6 +374,7 @@ What the shell (3) needs from the kernel.
 
 ### 14. Far future
 
+- [x] 14.3i Forms sent (`UI_FORM`: GET query, POST), cookie jar saved to `/sd/etc/web/cookies.txt`, downloads through the file dialog, search from the address field `[web] search` (`web_input`, `web_form_request` in `web_util.c`, `doc/user/apps/gui/web.md`).
 - [x] 14.3h The `web` program: window, loading on a thread, links, history, Back/Forward, `[web] home` (`programs/wm/web/`, `doc/user/apps/gui/web.md`).
 - [x] 14.3g Form fields in the widget (`sdk/ui/md/md_form.c`: one widget per field, Tab order with links, `UI_FORM` and `ui_md_submit`; `doc/developer/gui/ui-md.md`).
 - [x] 14.3f Form fields in the model and layout (`ui_md_field`/`ui_md_form`, `html_doc.c`, `ui_md_fbox` and `tabs` in `md_layout.c`).

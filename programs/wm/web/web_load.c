@@ -2,7 +2,9 @@
 #include "web_load.h"
 
 #include <errno.h>
+#include <stdbool.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +19,11 @@ struct web_job {
     int cancel[2];              // the UI writes to [1]; http_run polls [0]
     int done[2];                // the thread writes to [1]; the UI watches [0]
     char url[WEB_URL_MAX];      // as requested
+    char *post;                 // the POST body (copy), NULL for a GET
+    size_t post_len;
+    http_jar *jar;
+    char path[256];             // save_path ("" none)
+    int save_fd;                // -1 when not saving
     volatile size_t bytes;
     int too_big;
     web_result res;
@@ -40,9 +47,17 @@ static void on_line(void *user, const http_resp_t *r, const char *line, size_t l
 static int on_headers(void *user, const http_resp_t *r, const char *final_url, bool redirecting)
 {
     web_job *j = user;
-    if (!redirecting) {
-        j->res.status = r->status;
-        snprintf(j->res.url, sizeof j->res.url, "%s", final_url);
+    if (redirecting)
+        return 0;
+    j->res.status = r->status;
+    snprintf(j->res.url, sizeof j->res.url, "%s", final_url);
+    if (j->save_fd < 0 && r->status < 400) {     // an error page is shown, whatever its type
+        char type[64], cs[8];
+        web_content_type(j->res.content_type, type, sizeof type, cs, sizeof cs);
+        if (web_kind_of(type, "", 0) == WEB_OTHER) {
+            j->res.download = true;
+            return 1;                   // the UI asks where to save it, then loads again
+        }
     }
     return 0;
 }
@@ -50,6 +65,20 @@ static int on_headers(void *user, const http_resp_t *r, const char *final_url, b
 static int on_body(void *user, const char *buf, size_t n)
 {
     web_job *j = user;
+    if (j->save_fd >= 0) {
+        while (n > 0) {
+            ssize_t w = write(j->save_fd, buf, n);
+            if (w < 0 && errno == EINTR)
+                continue;
+            if (w <= 0)
+                return -1;              // errno stays for http_run's report
+            buf += w;
+            n -= (size_t)w;
+            j->res.body_len += (size_t)w;
+            j->bytes = j->res.body_len;
+        }
+        return 0;
+    }
     if (j->res.body_len + n > WEB_BODY_MAX) {
         j->too_big = 1;
         return -1;
@@ -74,8 +103,10 @@ static int on_body(void *user, const char *buf, size_t n)
 static int run(void *arg)
 {
     web_job *j = arg;
-    http_req rq = { .method = "GET", .url = j->url, .max_redirects = 10,
-                    .cancel_fd = j->cancel[0], .on_line = on_line, .on_headers = on_headers,
+    http_req rq = { .method = j->post != NULL ? "POST" : "GET", .url = j->url, .max_redirects = 10,
+                    .body = j->post, .body_len = j->post_len,
+                    .content_type = j->post != NULL ? "application/x-www-form-urlencoded" : NULL,
+                    .jar = j->jar, .cancel_fd = j->cancel[0], .on_line = on_line, .on_headers = on_headers,
                     .on_body = on_body, .user = j };
     char why[sizeof j->res.msg];
     why[0] = '\0';
@@ -89,6 +120,19 @@ static int run(void *arg)
         } else {
             snprintf(j->res.msg, sizeof j->res.msg, "%s", strerror(j->res.err));
         }
+    }
+    if (j->save_fd >= 0) {
+        int e = j->res.err;
+        if (close(j->save_fd) < 0 && e == 0) {      // a full card shows up here
+            e = errno;
+            j->res.err = e;
+            snprintf(j->res.msg, sizeof j->res.msg, "writing the file: %s", strerror(e));
+        }
+        j->save_fd = -1;
+        if (e != 0)
+            unlink(j->path);
+        else
+            j->res.saved = true;
     }
     char one = 1;
     ssize_t w = write(j->done[1], &one, 1);   // nobody to tell if the pipe is gone
@@ -104,13 +148,29 @@ static void close_fds(web_job *j)
     close(j->done[1]);
 }
 
-web_job *web_job_start(const char *url)
+web_job *web_job_start(const web_req *rq)
 {
     web_job *j = calloc(1, sizeof *j);
     if (j == NULL)
         return NULL;
-    snprintf(j->url, sizeof j->url, "%s", url);
-    snprintf(j->res.url, sizeof j->res.url, "%s", url);
+    j->save_fd = -1;
+    j->jar = rq->jar;
+    snprintf(j->url, sizeof j->url, "%s", rq->url);
+    snprintf(j->res.url, sizeof j->res.url, "%s", rq->url);
+    if (rq->body != NULL) {
+        j->post = malloc(rq->body_len + 1);
+        if (j->post == NULL)
+            goto fail_alloc;
+        memcpy(j->post, rq->body, rq->body_len);
+        j->post[rq->body_len] = '\0';
+        j->post_len = rq->body_len;
+    }
+    if (rq->save_path != NULL) {
+        snprintf(j->path, sizeof j->path, "%s", rq->save_path);
+        j->save_fd = open(j->path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (j->save_fd < 0)
+            goto fail_alloc;
+    }
     if (pipe(j->cancel) < 0)
         goto fail_alloc;
     if (pipe(j->done) < 0) {
@@ -126,6 +186,11 @@ web_job *web_job_start(const char *url)
     return j;
 fail_alloc: {
     int e = errno;
+    if (j->save_fd >= 0) {
+        close(j->save_fd);
+        unlink(j->path);
+    }
+    free(j->post);
     free(j);
     errno = e;
     return NULL;
@@ -147,6 +212,7 @@ void web_job_finish(web_job *j, web_result *res)
     thrd_join(j->thread, NULL);
     *res = j->res;
     close_fds(j);
+    free(j->post);
     free(j);
 }
 
@@ -158,6 +224,7 @@ void web_job_cancel(web_job *j)
     thrd_join(j->thread, NULL);
     free(j->res.body);
     close_fds(j);
+    free(j->post);
     free(j);
 }
 

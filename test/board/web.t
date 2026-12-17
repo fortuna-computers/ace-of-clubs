@@ -44,6 +44,23 @@ $ lua -e 'P=require("posix") f=P.open("web2.log","w") w=P.spawn({"/sys/wm/web"},
 $ wc -c < web2.log
 ~ \s*0
 
+# --- cookies (14.3i): a persistent Set-Cookie is saved to /sd/etc/web/cookies.txt after the load
+$ rm -f /sd/etc/web/cookies.txt
+$ lua -e 'P=require("posix") f=P.open("srv2.log","w") P.spawn({"/sys/sh/lua","-e",[[S=require("socket") s=S.bind("127.0.0.1",8098) s:settimeout(30) c=s:accept() print((c:receive())) io.stdout:flush() repeat h=c:receive() until h=="" or h==nil c:send("HTTP/1.0 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: acetest=yes; Max-Age=3600\r\n\r\n<title>Cookie</title><p>text") c:close()]]},{stdout=f}) P.sleep(1)'
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/web","http://127.0.0.1:8098/"}) P.sleep(5) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ grep -c acetest /sd/etc/web/cookies.txt
+1
+$ rm -f /sd/etc/web/cookies.txt
+
+# --- a download (14.3i): a type web can't show asks where to save it (the file dialog opens)
+$ lua -e 'P=require("posix") f=P.open("srv3.log","w") P.spawn({"/sys/sh/lua","-e",[[S=require("socket") s=S.bind("127.0.0.1",8097) s:settimeout(30) c=s:accept() print((c:receive())) io.stdout:flush() repeat h=c:receive() until h=="" or h==nil c:send("HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\n\r\nbytes") c:close()]]},{stdout=f}) P.sleep(1)'
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/web","http://127.0.0.1:8097/file.bin"}) P.sleep(5) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "Save As".*
+...
+$ cat srv3.log
+GET /file.bin HTTP/1.1
+
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
 true

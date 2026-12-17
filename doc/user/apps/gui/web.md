@@ -2,8 +2,9 @@
 
 Shows web pages in a window: HTML (headings, paragraphs, lists, tables, links, form fields),
 plain text and Markdown, over `http` and `https`. There is no JavaScript and no CSS, and
-images show as their alt text, so pages that need them look bare. Form submission, cookies,
-downloads and the reader view are not there yet.
+images show as their alt text, so pages that need them look bare. Forms are sent, cookies are
+kept, files are downloaded and words in the address field search the web. The reader view is not
+there yet.
 
 ## Usage
 
@@ -24,7 +25,9 @@ A toolbar with **<** (Back), **>** (Forward), **Reload** (which becomes **Stop**
 loading), **Home** and the address field; the page; a status line. The window's title is the
 page's `<title>` followed by ` - Web`, or the address when it has none.
 
-Type an address and press Enter to load it. The field shows the final address after redirects.
+Type an address and press Enter to load it. Text with a space in it, or with no dot (and that is
+not `host:port`), is not an address: it is searched for with the page in the `search` setting.
+`example.org` and `localhost:8080` get `https://` added. The field shows the final address after redirects.
 While a page loads the window stays alive: you can scroll the old page, type, or press Stop. The
 status line shows `Loading ADDRESS... N KB`, then `Done`, or `HTTP 404` for an error status
 (the server's error page is shown), or what failed (the address can't be found, the connection was
@@ -35,6 +38,30 @@ note saying so.
 Click a link or Tab to it and press Enter. Links with `#name` scroll to that heading on the same
 page. Links to other schemes (`mailto:`, `ftp:`) say so in the status line and do nothing. Back and
 Forward keep the last 50 pages and the scroll position of each.
+
+## Forms
+
+Fields in a page work as they look: type in them, tick boxes, pick from lists. Enter in a text
+field or a click on a submit button sends the form: a GET form puts the fields in the address
+(replacing any query it had), a POST form sends them in the request body. The answer is a normal
+page, with its own history entry. Back and Reload of a page that was the answer to a POST load it
+again with GET, so nothing is sent twice. Forms that upload files (multipart) send nothing.
+
+## Cookies
+
+The browser keeps the cookies sites set, and sends them back, for the session. Those with an
+expiry are saved in `/sd/etc/web/cookies.txt` (Netscape/curl format) after each page and when the
+window closes, and read again at the next start. Cookies with no expiry end with the window. With
+no SD card nothing is saved.
+
+## Downloads
+
+When a page's type is not HTML, plain text or Markdown (a zip, an image, a PDF) and the status is
+not an error, a Save As dialog asks for the file, starting in `/sd` with the name from the address.
+The file is then fetched again (so a form's POST is sent again) and written as it arrives, with no
+size limit. The status line shows `Downloading ADDRESS... N KB` and then `Saved N KB to PATH`. The
+page you were on stays. Stop (or loading another page) cancels the download and removes the partial
+file. Cancel in the dialog downloads nothing.
 
 ## Menus and keys
 
@@ -58,6 +85,7 @@ In the `[web]` section of the configuration (`config set web.home https://exampl
 | Key | Default | Meaning |
 |---|---|---|
 | `home` | `about:blank` | The page opened with no argument and by the Home button. |
+| `search` | `https://html.duckduckgo.com/html/?q=%s` | Where words typed in the address field go: `%s` is replaced by the words, with spaces as `+` and other characters as `%XX`. Without `%s` the words are added at the end. |
 
 The page is drawn by the [Markdown view](../../../developer/gui/ui-md.md), which lists the HTML
 elements it understands.

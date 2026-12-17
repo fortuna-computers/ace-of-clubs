@@ -3,7 +3,10 @@
 // writes a byte to a pipe the UI watches (ui_watch_fd), and the UI collects the result on its
 // own thread. Only the UI thread calls these functions.
 #pragma once
+#include <stdbool.h>
 #include <stddef.h>
+
+#include <http_cookie.h>
 
 #include "web_util.h"
 
@@ -17,15 +20,27 @@ typedef struct {
     char content_type[128];     // the response's Content-Type header, "" when absent
     char *body;                 // malloc'd, NUL-terminated (body_len bytes); NULL when empty
     size_t body_len;
+    bool download;              // the type is not one web shows: no body was read (see web_req.save_path)
+    bool saved;                 // the body went to save_path (body_len is its size)
 } web_result;
+
+typedef struct {
+    const char *url;
+    const char *body;           // NULL: a GET; else a POST of body_len bytes, urlencoded form data
+    size_t body_len;
+    http_jar *jar;              // NULL: no cookies. Only the job's thread touches it while it runs
+    const char *save_path;      // NULL: load to memory, and stop at a type web can't show
+                                // (result.download). Else the body is written to this file, with
+                                // no size cap; a stop or a failure removes it
+} web_req;
 
 typedef struct web_job web_job;
 
-// Starts loading url. NULL and errno on failure (EMFILE, ENOMEM, EAGAIN).
-web_job *web_job_start(const char *url);
+// Starts the request. NULL and errno on failure (EMFILE, ENOMEM, EAGAIN, or open's for save_path).
+web_job *web_job_start(const web_req *rq);
 // Readable when the job has ended.
 int web_job_fd(const web_job *j);
-// Body bytes received so far (for the status line).
+// Body bytes received so far (also while saving) (for the status line).
 size_t web_job_bytes(const web_job *j);
 // After web_job_fd is readable: joins the thread, hands over the result (free its body with
 // web_result_free) and frees the job.

@@ -129,6 +129,120 @@ int web_address(const char *text, char *out, size_t size)
     return 0;
 }
 
+static bool unreserved(unsigned char c)
+{
+    return isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~';
+}
+
+// Appends the words urlencoded to out at *n (space -> '+'); false when it doesn't fit.
+static bool put_encoded(char *out, size_t size, size_t *n, const char *s)
+{
+    for (; *s != '\0'; s++) {
+        unsigned char c = (unsigned char)*s;
+        size_t need = unreserved(c) || c == ' ' ? 1 : 3;
+        if (*n + need >= size)
+            return false;
+        if (c == ' ')
+            out[(*n)++] = '+';
+        else if (unreserved(c))
+            out[(*n)++] = (char)c;
+        else
+            *n += (size_t)snprintf(out + *n, size - *n, "%%%02X", c);
+    }
+    return true;
+}
+
+int web_input(const char *text, const char *search, char *out, size_t size)
+{
+    while (isspace((unsigned char)*text))
+        text++;
+    size_t len = strlen(text);
+    while (len > 0 && isspace((unsigned char)text[len - 1]))
+        len--;
+    if (len == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    char words[WEB_URL_MAX];
+    if (len >= sizeof words) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    snprintf(words, sizeof words, "%.*s", (int)len, text);
+    size_t sc = scheme_colon(words);
+    bool has_scheme = sc > 0 && ((words[sc + 1] == '/' && words[sc + 2] == '/')
+                                 || !(words[sc + 1] >= '0' && words[sc + 1] <= '9'));
+    bool has_port = sc > 0 && words[sc + 1] >= '0' && words[sc + 1] <= '9';
+    bool space = strchr(words, ' ') != NULL;
+    bool dot = strchr(words, '.') != NULL;
+    if (strcmp(words, "about:blank") == 0 || (!space && (has_scheme || has_port || dot)))
+        return web_address(words, out, size);
+    if (search == NULL || search[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    const char *pct = strstr(search, "%s");
+    size_t n = pct != NULL ? (size_t)(pct - search) : strlen(search);
+    if (n >= size) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memcpy(out, search, n);
+    if (!put_encoded(out, size, &n, words)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (pct != NULL) {
+        size_t rest = strlen(pct + 2);
+        if (n + rest >= size) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        memcpy(out + n, pct + 2, rest);
+        n += rest;
+    }
+    out[n] = '\0';
+    return 0;
+}
+
+int web_form_request(const char *page, const char *action, const char *method,
+                     const char *data, size_t data_len, web_form_req *out)
+{
+    char frag[8];
+    memset(out, 0, sizeof *out);
+    if (web_resolve(page, action[0] != '\0' ? action : page, out->url, sizeof out->url, frag,
+                    sizeof frag) < 0)
+        return -1;
+    out->post = strcasecmp(method, "POST") == 0;
+    if (out->post) {
+        out->body = data;
+        out->body_len = data_len;
+        return 0;
+    }
+    char *q = strchr(out->url, '?');
+    if (q != NULL)
+        *q = '\0';
+    size_t n = strlen(out->url);
+    if (n + 1 + data_len >= sizeof out->url) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (data_len > 0) {
+        out->url[n++] = '?';
+        memcpy(out->url + n, data, data_len);
+        n += data_len;
+    }
+    out->url[n] = '\0';
+    return 0;
+}
+
+void web_download_name(const char *url, char *out, size_t size)
+{
+    url_t u;
+    if (url_parse(url, &u) != URL_OK || url_filename(&u, out, size) != 0)
+        snprintf(out, size, "download");
+}
+
 int web_resolve(const char *base, const char *target, char *out, size_t size,
                 char *frag, size_t frag_size)
 {

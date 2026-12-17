@@ -3,13 +3,20 @@
 // on its own thread (web_load.c) and the UI collects it through a pipe it watches.
 //
 //   web [URL]
+//
+// Forms (UI_FORM), a cookie jar kept in /sd/etc/web/cookies.txt, downloads of what the view
+// can't show, and words in the address field going to a search page (task 14.3i).
 #include <ace/config.h>
 #include <errno.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 #include <wm_client.h>
+
+#include <http_cookie.h>
 
 #include "ui.h"
 #include "ui_md.h"
@@ -26,6 +33,9 @@
 #define HID_RIGHT 0x4F
 #define HID_LEFT 0x50
 #define BLANK "about:blank"
+#define COOKIE_DIR "/sd/etc/web"
+#define COOKIE_FILE COOKIE_DIR "/cookies.txt"
+#define SEARCH_DEFAULT "https://html.duckduckgo.com/html/?q=%s"
 
 enum { M_LOC = 1, M_RELOAD, M_STOP, M_QUIT, M_BACK, M_FWD, M_HOME, M_COPY, M_SELALL };
 
@@ -35,6 +45,12 @@ static struct {
     web_hist hist;
     char url[WEB_URL_MAX];          // the page shown ("" before the first one)
     char home_url[WEB_URL_MAX];
+    char search[WEB_URL_MAX];       // [web] search: the template for words in the address field
+    http_jar *jar;                  // the session's cookies, NULL when it couldn't be made
+    char *req_body;                 // the request in flight (a copy), kept to repeat it for a download
+    size_t req_len;
+    bool saving;                    // the job in flight writes a download to a file
+    char save_path[256];
     web_job *job;                   // the request in flight, or NULL
     int watch_id, tick_id;
     char loading[WEB_URL_MAX];      // what the job is loading
@@ -189,7 +205,7 @@ static void show_result(web_result *res)
         break;
     default: {
         char line[160];
-        snprintf(line, sizeof line, "web can't show %s yet (downloads come later).", type);
+        snprintf(line, sizeof line, "web can't show %s.", type);
         show_notice("Can't show this", line);
     }
     }
@@ -204,8 +220,57 @@ static void stop_job(void)
         return;
     ui_unwatch_fd(app.watch_id);
     ui_timer_cancel(app.tick_id);
-    web_job_cancel(app.job);
+    web_job_cancel(app.job);            // a download's partial file goes with it
     app.job = NULL;
+    app.saving = false;
+}
+
+static void save_cookies(void)
+{
+    struct stat st;
+    if (app.jar == NULL || stat("/sd", &st) != 0)       // no card: the cookies last the session
+        return;
+    mkdir("/sd/etc", 0755);                             // EEXIST is fine
+    mkdir(COOKIE_DIR, 0755);
+    if (http_jar_save(app.jar, COOKIE_FILE, time(NULL)) < 0)
+        say("Cookies not saved: %s%s", strerror(errno), "");
+}
+
+static void start_job(const web_req *rq);
+
+// A response web can't show: ask where to put it, then run the same request again into the file.
+static void ask_download(const web_result *res)
+{
+    char name[96], path[256];
+    struct stat st;
+    web_download_name(res->url, name, sizeof name);
+    snprintf(path, sizeof path, "%s%s", stat("/sd", &st) == 0 ? "/sd/" : "", name);
+    ui_widget_set_text(app.addr, app.url);
+    sync_ui();
+    if (ui_file_dialog_run(app.win, UI_FILE_SAVE, "Save As", NULL, path, sizeof path) != UI_ID_OK) {
+        say("Download cancelled%s%s", "", "");
+        return;
+    }
+    snprintf(app.save_path, sizeof app.save_path, "%s", path);
+    snprintf(app.loading, sizeof app.loading, "%s", res->url);
+    web_req rq = { .url = res->url, .body = app.req_body, .body_len = app.req_len, .jar = app.jar,
+                   .save_path = app.save_path };
+    app.saving = true;
+    start_job(&rq);
+}
+
+static void finish_download(const web_result *res)
+{
+    ui_widget_set_text(app.addr, app.url);
+    if (res->err != 0)
+        say("Download failed: %s%s", res->msg, "");
+    else {
+        char text[WEB_URL_MAX];
+        snprintf(text, sizeof text, "Saved %u KB to %s", (unsigned)((res->body_len + 1023) / 1024),
+                 app.save_path);
+        ui_widget_set_text(app.status, text);
+    }
+    sync_ui();
 }
 
 static void on_done(int fd, short revents, void *user)
@@ -214,11 +279,20 @@ static void on_done(int fd, short revents, void *user)
     (void)revents;
     (void)user;
     web_result res;
+    bool saving = app.saving;
     ui_unwatch_fd(app.watch_id);
     ui_timer_cancel(app.tick_id);
     web_job_finish(app.job, &res);
     app.job = NULL;
-    show_result(&res);
+    app.saving = false;
+    if (saving)
+        finish_download(&res);
+    else if (res.err == 0 && res.download)
+        ask_download(&res);
+    else {
+        show_result(&res);
+        save_cookies();
+    }
     web_result_free(&res);
 }
 
@@ -229,15 +303,44 @@ static void on_tick(int id, void *user)
     if (app.job == NULL)
         return;
     char text[WEB_URL_MAX + 40];
-    snprintf(text, sizeof text, "Loading %s... %u KB", app.loading,
+    snprintf(text, sizeof text, "%s %s... %u KB", app.saving ? "Downloading" : "Loading", app.loading,
              (unsigned)(web_job_bytes(app.job) / 1024));
     ui_widget_set_text(app.status, text);
 }
 
-// Shows url. push: a new history entry; scroll/anchor: where the page lands.
-static void navigate(const char *url, bool push, int scroll, const char *anchor)
+// Starts the job for rq (the status line and the watch), after the caller has stopped the last.
+static void start_job(const web_req *rq)
+{
+    app.job = web_job_start(rq);
+    if (app.job == NULL) {
+        int e = errno;
+        bool saving = app.saving;
+        app.saving = false;
+        if (!saving) {
+            show_error(rq->url, strerror(e));
+            shown(rq->url, false, 0);
+        }
+        say(saving ? "Can't save the download: %s%s" : "Can't start the request: %s%s", strerror(e), "");
+        sync_ui();
+        return;
+    }
+    app.watch_id = ui_watch_fd(web_job_fd(app.job), POLLIN, on_done, NULL);
+    app.tick_id = ui_timer(250, true, on_tick, NULL);
+    if (!app.saving)
+        ui_widget_set_text(app.addr, rq->url);
+    on_tick(0, NULL);
+    sync_ui();
+}
+
+// Shows what rq asks for (body NULL: a GET). push: a new history entry; scroll/anchor: where
+// the page lands.
+static void navigate_req(const char *url, const char *body, size_t body_len, bool push, int scroll,
+                         const char *anchor)
 {
     stop_job();
+    free(app.req_body);
+    app.req_body = NULL;
+    app.req_len = 0;
     app.push = push;
     app.scroll = scroll;
     snprintf(app.anchor, sizeof app.anchor, "%s", anchor);
@@ -248,19 +351,23 @@ static void navigate(const char *url, bool push, int scroll, const char *anchor)
         say("%s%s", "", "");
         return;
     }
-    app.job = web_job_start(url);
-    if (app.job == NULL) {
-        int e = errno;
-        show_error(url, strerror(e));
-        shown(url, false, 0);
-        say("Can't start the request: %s%s", strerror(e), "");
-        return;
+    if (body != NULL) {
+        app.req_body = malloc(body_len + 1);
+        if (app.req_body == NULL) {
+            say("Can't send the form: %s%s", strerror(ENOMEM), "");
+            return;
+        }
+        memcpy(app.req_body, body, body_len);
+        app.req_body[body_len] = '\0';
+        app.req_len = body_len;
     }
-    app.watch_id = ui_watch_fd(web_job_fd(app.job), POLLIN, on_done, NULL);
-    app.tick_id = ui_timer(250, true, on_tick, NULL);
-    ui_widget_set_text(app.addr, url);
-    on_tick(0, NULL);
-    sync_ui();
+    web_req rq = { .url = url, .body = app.req_body, .body_len = app.req_len, .jar = app.jar };
+    start_job(&rq);
+}
+
+static void navigate(const char *url, bool push, int scroll, const char *anchor)
+{
+    navigate_req(url, NULL, 0, push, scroll, anchor);
 }
 
 static void remember_scroll(void)
@@ -271,7 +378,7 @@ static void remember_scroll(void)
 static void go_typed(const char *text)
 {
     char url[WEB_URL_MAX];
-    if (web_address(text, url, sizeof url) < 0) {
+    if (web_input(text, app.search, url, sizeof url) < 0) {
         say("Can't open %s: %s", text, strerror(errno));
         return;
     }
@@ -314,9 +421,10 @@ static void do_stop(void)
 {
     if (app.job == NULL)
         return;
+    bool saving = app.saving;
     stop_job();
     ui_widget_set_text(app.addr, app.url);
-    say("Stopped%s%s", "", "");
+    say(saving ? "Download stopped%s%s" : "Stopped%s%s", "", "");
     sync_ui();
 }
 
@@ -345,6 +453,23 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     }
     remember_scroll();
     navigate(url, true, 0, frag);
+}
+
+// A form was submitted: a GET or a POST, then a normal page load (a history entry).
+static void on_form(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    const ui_md_submit *s = arg;
+    web_form_req fr;
+    if (web_form_request(app.url, s->action, s->method, s->data != NULL ? s->data : "", s->data_len,
+                         &fr) < 0) {
+        say("Can't send the form: %s%s", strerror(errno), "");
+        return;
+    }
+    remember_scroll();
+    navigate_req(fr.url, fr.post ? (fr.body != NULL ? fr.body : "") : NULL, fr.body_len, true, 0, "");
 }
 
 static void on_addr(ui_widget *w, int event, void *arg, void *user)
@@ -446,7 +571,13 @@ int main(int argc, char **argv)
     if (web_address(home, app.home_url, sizeof app.home_url) < 0)
         snprintf(app.home_url, sizeof app.home_url, BLANK);
 
+    ace_config_get("web", "search", SEARCH_DEFAULT, app.search, sizeof app.search);
+    app.jar = http_jar_new();
+    if (app.jar != NULL)
+        http_jar_load(app.jar, COOKIE_FILE);          // missing file: an empty jar
+
     ui_on(app.md, UI_LINK, on_link, NULL);
+    ui_on(app.md, UI_FORM, on_form, NULL);
     ui_on(app.addr, UI_ACTIVATE, on_addr, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
@@ -460,6 +591,9 @@ int main(int argc, char **argv)
         ui_widget_focus(app.md);
     ui_run();
     stop_job();
+    save_cookies();
+    http_jar_free(app.jar);
+    free(app.req_body);
     web_hist_free(&app.hist);
     ui_exit();
     return 0;

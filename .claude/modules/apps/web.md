@@ -8,10 +8,10 @@ library (`sdk/http/`, `modules/apps/http.md`) and an HTML front end for `ui_md` 
 
 ## Code map
 `programs/wm/web/` (`/sys/wm/web`; sources in `kernel/main/rom.cmake`: `ACE_UI_MD` + `ACE_HTTP`):
-- `web.c`: the window (toolbar, `ui_md` view, status line), menus, navigation and the history use; link/address handling.
-- `web_load.[ch]`: one request on a C11 thread (`http_run`), done pipe watched by the UI, cancel pipe, 4 MB cap.
-- `web_util.[ch]`: pure parts, host-tested in `test/test_web.c`: history, `web_address`, `web_resolve`, Content-Type, the notice/error/plain HTML pages.
-- Board test `test/board/web.t`; user page `doc/user/apps/gui/web.md`. 14.3i-j add forms, cookies, downloads, search, reader view.
+- `web.c`: the window (toolbar, `ui_md` view, status line), menus, navigation and the history use; link, address and form (`UI_FORM`) handling, the cookie jar (load/save), the download flow (file dialog, second request into the file).
+- `web_load.[ch]`: one request (`web_req`: GET or POST, jar, save path) on a C11 thread (`http_run`), done pipe watched by the UI, cancel pipe, 4 MB cap; a non-showable type stops at the headers (`download`), a save job streams to a file.
+- `web_util.[ch]`: pure parts, host-tested in `test/test_web.c`: history, `web_address`, `web_input` (address field and search), `web_form_request`, `web_download_name`, `web_resolve`, Content-Type, the notice/error/plain HTML pages.
+- Board test `test/board/web.t`; user page `doc/user/apps/gui/web.md`. 14.3j adds the reader view.
 
 ## Decisions
 
@@ -57,6 +57,8 @@ library (`sdk/http/`, `modules/apps/http.md`) and an HTML front end for `ui_md` 
     anything other than HTML or plain text asks where to save it (file dialog). Tab cycles
     links and fields; Enter in a text field submits its form. Later tasks, not 14.3: images,
     bookmarks, a cookie manager.
+
+- **2026-12-17, 14.3i.** A download is a second request: the first stops at the headers when the type is not HTML, text or Markdown (and the status is under 400), then the file dialog asks where, and the same request (POST body too) runs again into the file. Cheaper than a thread that waits for the UI. Back and Reload of a page that came from a POST load it with GET. Cookies are saved after every page load (session cookies are not saved, so the file is small), not only when changed: the jar has no change counter. Address field: a space, or no dot and no `host:port`, means a search.
 
 ## Open questions
 - None yet.

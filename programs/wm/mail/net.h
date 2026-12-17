@@ -80,7 +80,7 @@ void net_set_account(const char *host, int port, const char *user, const char *p
 // Queues a job: 0, or -1 with errno (EBUSY: the queue is full).
 int net_submit(const net_job_t *j);
 
-// Next finished job, or NULL (and the pipe byte is consumed when the queue is empty).
+// Next finished job (its doorbell byte is read), or NULL.
 net_result_t *net_take(void);
 void net_result_free(net_result_t *r);
 

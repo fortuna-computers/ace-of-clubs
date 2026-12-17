@@ -2,7 +2,6 @@
 #include "net.h"
 
 #include <errno.h>
-#include <fcntl.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -555,7 +554,6 @@ int net_start(void)
         close(g.done[1]);
         return -1;
     }
-    fcntl(g.done[0], F_SETFL, fcntl(g.done[0], F_GETFL) | O_NONBLOCK);
     mtx_init(&g.lock, mtx_plain);
     cnd_init(&g.wake);
     if (thrd_create(&g.thread, worker, NULL) != thrd_success) {
@@ -604,13 +602,12 @@ net_result_t *net_take(void)
         memmove(g.results, g.results + 1, (g.nresults - 1) * sizeof g.results[0]);
         g.nresults--;
     }
-    if (g.nresults == 0) {
-        char buf[16];
-        // The pipe is only a doorbell: empty it with the queue.
-        ssize_t n;
-        do {
-            n = read(g.done[0], buf, sizeof buf);
-        } while (n == (ssize_t)sizeof buf);
+    if (r != NULL) {
+        // One doorbell byte per queued result, so this read never blocks: the
+        // kernel's pipes ignore O_NONBLOCK, and draining an empty pipe hung the UI.
+        char one;
+        ssize_t n = read(g.done[0], &one, 1);
+        (void)n;
     }
     mtx_unlock(&g.lock);
     return r;

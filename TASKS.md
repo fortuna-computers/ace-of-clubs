@@ -61,10 +61,13 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;17.1e `gopherwin`: search, downloads, telnet, `h` items, Save Page As, Find → after 17.1c, 17.1d. | `.claude/plans/gopher-items.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items → after 17.6 (plan it once 17.6 is planned). |  |  |  |
-| 17.2 FTP (see 8.19 for the CLI in networking). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.2a FTP library. |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.2b FTP command-line program. |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.2c FTP GUI application. |  |  |  |
+| 17.2 FTP: library `sdk/ftp/`, CLI `ftp`, two-pane GUI `ftpwin` (`modules/apps/ftp.md`, "FTP (17.2)"). | | | — |
+| &nbsp;&nbsp;&nbsp;17.2a1 FTP library: URLs, replies, listings (pure, host-tested). | `.claude/plans/ftp-parse.md` | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.2a2 FTP library: the session (`ftp.h`), fake-server host test → after 17.2a1. | `.claude/plans/ftp-session.md` | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.2b `ftp` command-line client, test server `ftpserv.lua`, `ftp.t` → after 17.2a2. | `.claude/plans/ftp-cli.md` | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.2c1 `ftpwin`: icons into `sdk/ui`, two panes, Connect, browsing, worker → after 17.2b. | `.claude/plans/ftp-gui.md` | M | Opus |
+| &nbsp;&nbsp;&nbsp;17.2c2 `ftpwin`: Download/Upload, queue, progress, Stop, overwrite → after 17.2c1. | `.claude/plans/ftp-gui-transfers.md` | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.2c3 `ftpwin`: remote New Folder/Rename/Delete, drag and drop, folders → after 17.2c2. | `.claude/plans/ftp-gui-ops.md` | M | Sonnet |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |

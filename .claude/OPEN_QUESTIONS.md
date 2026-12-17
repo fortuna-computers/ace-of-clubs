@@ -221,3 +221,10 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Limits:** sources over 1 megapixel refused (`EFBIG`); 192 KB of image data per Markdown view; `max_h` 480 (plans `image-lib.md`, `md-images.md`). Revisit with 17.6a's figures.
 - **Nearest color:** weighted RGB distance (2, 4, 3) (plan `image-lib.md`).
 - **Tables:** images inside table cells keep `[alt]` (plan `md-images.md`).
+
+## FTP (17.2)
+- **LIST times** are taken as UTC (servers mostly list in UTC; a server in local time shows shifted dates) (plan `ftp-parse.md`).
+- **Data idle timeout** 30 s (plan `ftp-session.md`).
+- **`ftpwin` sizes:** 760 x 440 window, 16 KB worker stack (plan `ftp-gui.md`); check on the board.
+- **`files_fmt` moves to `sdk/util/fmt_util`** with the icons (Andre approved only the icons' move; same reason) (plan `ftp-gui.md`).
+- **Remote browsing during a transfer** is refused (one worker, one session) (plan `ftp-gui-transfers.md`).

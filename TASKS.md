@@ -85,6 +85,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 14.21 RAM disk (`/tmp`) in PSRAM. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
+| 14.25 Create a RAM drive (overlaps 14.21, RAM disk in PSRAM; merge or keep both: Andre's call). |  |  |  |
 
 ### 16. Bugs and improvements
 

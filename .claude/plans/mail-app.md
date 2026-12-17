@@ -1,7 +1,7 @@
 # 8.18e-i: the e-mail client `mail` (window app)
 
 ## Goal
-A window program to read and send mail, Gmail first, on `sdk/mail/` (8.18a-d, `mail-lib.md`).
+A window program to read and send mail, Gmail first, on `sdk/mail/` (8.18a-d, `doc/developer/mail.md`).
 Decisions: mail.md "E-mail client (8.18)" (`.claude/modules/apps/mail.md`); they fix the
 settings, cache format, window parts, actions and limits, so they are not repeated here.
 Each subtask is one tested commit and adds its files to mail.md's Code map.

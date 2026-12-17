@@ -1,0 +1,20 @@
+# Gopher (`sdk/gopher/`, `/sys/wm/gopherwin`, task 17.1)
+
+The Gopher library shared by the terminal client `gopher` (8.10, `programs/sh/gopher/`) and the GUI browser `gopherwin` (17.1, `programs/wm/gopherwin/`). Behavior: `doc/developer/gopher.md` (the library), `doc/user/apps/shell/gopher.md` and `doc/user/apps/gui/gopher.md` (the programs). The terminal client's own decisions stay in `modules/kernel/networking.md` (8.10).
+
+## Code map
+
+(Written by 17.1a and extended by each 17.1 subtask.)
+
+## Decisions
+
+- **2026-12-17, Gopher GUI (17.1).** Andre's choices:
+  - **Shared library.** URLs, menu parsing, item types, history and the fetch move from `programs/sh/gopher/` to `sdk/gopher/` (recipe `ACE_GOPHER`, like `ACE_HTTP`); both programs link it. The terminal-only display helpers (columns, clip, wrap, find) stay in the terminal client. Why: one tested copy, no program reaching into another's folder.
+  - **Pages through `ui_md`.** Each page is converted to Markdown and shown in the Markdown view: a menu item is a type label and a link, info lines are text, a text file is a code block. Runs of spaces become non-breaking spaces (U+00A0) so ASCII art keeps its columns (checked on the board first; fallback: info lines as inline code). Bytes that are not valid UTF-8 are read as Latin-1. Why: links, Tab between links, selection, Copy and scrolling come free; no new widget.
+  - **Find in page** through a new `ui_md_find` (the find decision in `markdown.md`) and the standard Find dialog.
+  - **Navigation:** Back and Forward (two `gopher_hist` stacks); the home page (config `gopher.home`, shared with the terminal client) or the URL argument opens at start.
+  - **Fetch off the UI thread:** a worker thread runs `gopher_fetch`; it tells the UI through a pipe watched by `ui_watch_fd`; Stop writes to the pipe given as `gopher_fetch`'s `cancel_fd`. The widget library stays on one thread. Why: the window keeps repainting and Stop works during a slow fetch.
+  - **Items:** search (7) asks in an input box; binaries are saved through the Save dialog with progress on the status line; `h` URLs are shown and copyable (opened by the web browser once 17.5 exists); telnet (8, T) opens `term telnet HOST PORT`.
+  - **Bookmarks** in a menu, kept in a file under `$HOME` (17.1f).
+  - **Images** are shown once the image support (17.6) exists (17.1g); before that they are saved like binaries. Why: images in Markdown and HTML need the same decoder and view, so 17.6 comes first as its own task.
+  - **Name** `gopherwin` (`gopher` is the terminal client, first on the PATH); Start menu group `[Internet]`.

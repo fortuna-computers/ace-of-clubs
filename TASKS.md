@@ -103,7 +103,14 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 17.1 Gopher: a GUI application (can use the `.md` widget, `ui_md`). |  |  |  |
+| 17.1 Gopher: a GUI application `gopherwin` on the Markdown view (`modules/apps/gopher.md`, "Gopher GUI (17.1)"). | | | — |
+| &nbsp;&nbsp;&nbsp;17.1a The Gopher library in the SDK (`sdk/gopher/`, moved from the terminal client). | `.claude/plans/gopher-sdk.md` | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.1b Gopher pages as Markdown (board smoke check first, then the converter) → after 17.1a. | `.claude/plans/gopher-md.md` | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.1c Find in the Markdown view (`ui_md_find`). | `.claude/plans/ui-md-find.md` | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.1d `gopherwin`: window, fetch worker, navigation, Start menu, board test → after 17.1b. | `.claude/plans/gopher-gui.md` | M | Opus |
+| &nbsp;&nbsp;&nbsp;17.1e `gopherwin`: search, downloads, telnet, `h` items, Save Page As, Find → after 17.1c, 17.1d. | `.claude/plans/gopher-items.md` | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items → after 17.6 (plan it once 17.6 is planned). |  |  |  |
 | 17.2 FTP (see 8.19 for the CLI in networking). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.2a FTP library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.2b FTP command-line program. |  |  |  |
@@ -114,6 +121,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;17.4b SMTP library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4c E-mail GUI application. |  |  |  |
 | 17.5 Web browser (the old one was removed in 48b938a); needs 17.3. |  |  |  |
+| 17.6 Images in documents: decoding (formats to pick) and showing images in the Markdown view, Gopher image items (17.1g) and the HTML widget (17.3). Comes before 17.1g. |  |  |  |
 
 # Part 2: Done
 

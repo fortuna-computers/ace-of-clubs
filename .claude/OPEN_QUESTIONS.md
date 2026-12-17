@@ -211,3 +211,8 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## Palette file
 - `sdk/ace.pal` has 256 entries (slots 16-255 black), since GrafX2 always has 256 slots. To be confirmed by Andre that GrafX2 now shows the 16 colors (COVERAGE "Checks by hand").
+
+## Gopher GUI (17.1)
+- **Window and worker sizes:** `gopherwin` opens at 640 x 400, its fetch thread has a 16 KB stack (plan `gopher-gui.md`); check on the board.
+- **Bookmarks file:** `$HOME/.gopher-bookmarks`, `URL TAB title` per line, 100 at most (plan `gopher-bookmarks.md`); whether the terminal `gopher` reads it too is open.
+- **`h` items** are copied to the clipboard until the web browser (17.5) can open them.

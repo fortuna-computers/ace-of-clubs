@@ -9,6 +9,7 @@ library, written by 8.18a-d) and `doc/user/apps/gui/mail.md` (the program, writt
 ## Code map
 Library `sdk/mail/` (each subtask adds its files; build variable `ACE_MAIL` in `sdk/ace.mk` and `ace-program.cmake`; host tests in `test/host.mk`):
 - `sdk/mail/mime.[ch]` (8.18a): pure MIME helpers (headers, RFC 2047, parameters, QP, base64 stream, charsets to UTF-8, `mime_strip_html`). Test: `sdk/mail/test/test_mime.c`.
+- `sdk/mail/imap_parse.[ch]` (8.18b): pure IMAP response parser (tokenizer, status/LIST/SEARCH/FETCH, ENVELOPE, BODYSTRUCTURE into `mime_part_t`, modified UTF-7, `imap_quote`, `imap_literal_len`). Test: `sdk/mail/test/test_imap_parse.c`.
 - `sdk/util/b64.[ch]`: base64, moved from `programs/sh/ssh/` (the SSH fingerprint stayed there as `fingerprint.[ch]`). `ACE_UTIL_B64`.
 - Charset tables are a copy of `sdk/ui/md/html_tok.c`'s cp1252 (private to the HTML tokenizer): see OPEN_QUESTIONS "E-mail client (8.18)".
 

@@ -342,6 +342,10 @@ TESTS += test_mime
 test_mime_SRC   = ../sdk/mail/test/test_mime.c ../sdk/mail/mime.c ../sdk/util/b64.c
 test_mime_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util
 
+TESTS += test_imap_parse
+test_imap_parse_SRC   = ../sdk/mail/test/test_imap_parse.c ../sdk/mail/imap_parse.c ../sdk/mail/mime.c ../sdk/util/b64.c
+test_imap_parse_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util
+
 TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
 test_http_FLAGS = -I ../sdk/http

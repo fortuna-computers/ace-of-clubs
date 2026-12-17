@@ -38,6 +38,7 @@ page:
   - [libgit2](developer/libgit2.md)
   - [Other libraries (libvterm, md4c, regex, Monocypher)](developer/libs.md)
   - [Util library (network helpers)](developer/util.md)
+  - [HTTP library (URLs, HTTP/1.1)](developer/http.md)
   - [File formats (palette, FVB, FVF)](developer/formats.md)
   - [WAV reader](developer/wav.md)
   - [MP3 reader](developer/mp3.md)

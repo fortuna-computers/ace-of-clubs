@@ -1,4 +1,4 @@
-// URLs for fetch (task 8.5): parsing and redirect resolution, no I/O.
+// URLs, SDK HTTP library (task 14.3a, from fetch 8.5): parsing and redirect resolution, no I/O.
 // Host-tested.
 #pragma once
 #include <stddef.h>

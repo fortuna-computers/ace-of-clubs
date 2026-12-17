@@ -1,4 +1,4 @@
-// HTTP/1.1 for fetch (task 8.5): building a request and parsing a response,
+// HTTP/1.1, SDK HTTP library (task 14.3a, from fetch 8.5): building a request and parsing a response,
 // with no sockets and no files. The parser is fed bytes as they arrive (any
 // split) and reports through callbacks. Host-tested.
 #pragma once

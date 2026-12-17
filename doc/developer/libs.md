@@ -1,7 +1,7 @@
 # Other libraries in the SDK
 
 Besides the [zlib](zlib.md), [libgit2](libgit2.md) and audio readers
-([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)) and the [util library](util.md), the SDK carries four third-party
+([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)) the [util library](util.md) and the [HTTP library](http.md), the SDK carries four third-party
 libraries. Each is upstream's code, unchanged, and a static part of your program:
 nothing here is in the kernel's ABI. Add the library's sources to the program
 (`SOURCES` in CMake, a prerequisite in make, as for [zlib](zlib.md)) and, where

@@ -57,6 +57,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Calculator](modules/apps/calc.md) | `programs/calc/`: Standard and Programmer calculators; pure C engines plus the window (9.4c). |
 | [Synthesizer](modules/apps/synth.md) | `programs/wm/synth/`: plays the kernel synthesizer from the keyboard, with an on-screen piano (11.9). |
 | [SDK util library](modules/apps/util.md) | `sdk/util/`: helpers shared by programs (`<net_util.h>`; more in 16.26b), compiled into each program that uses them. |
+| [SDK HTTP library](modules/apps/http.md) | `sdk/http/`: URLs and HTTP/1.1 (request builder, response parser), the base of `fetch` and the web browser (14.3). |
 | [WAV playback](modules/apps/player.md) | `sdk/wav/` WAV reader, `play` (shell) and `player` (WM music player with spectrum) over the PCM streams (11.10). |
 | [I2C GUI app](modules/apps/i2cgui.md) | `programs/i2cgui/`: window version of `i2c`: scan, read and write registers (10.2). |
 | [Service manager](modules/apps/services.md) | init's supervised services, `sdk/service/` client library, the `service` command (3.14) and the Settings Services page (9.13). |

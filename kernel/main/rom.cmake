@@ -77,7 +77,7 @@ set(program_sources_httpd "${REMOTE_LIB}/remote.c" "${REMOTE_LIB}/remote_conf.c"
 set(program_sources_gopher ${ACE_UTIL_NET})
 set(program_sources_telnet ${ACE_UTIL_NET})
 set(program_sources_nc ${ACE_UTIL_NET})
-set(program_sources_fetch ${ACE_UTIL_NET})
+set(program_sources_fetch ${ACE_HTTP})
 set(program_sources_play ${ACE_AUDIOFILE})
 set(program_sources_wm ${ACE_WM_CLIENT})
 set(program_sources_wmtest ${ACE_WM_CLIENT})

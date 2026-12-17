@@ -331,12 +331,12 @@ test_gopher_SRC   = ../programs/sh/gopher/test/test_gopher.c ../programs/sh/goph
 test_gopher_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/gopher
 
 TESTS += test_url
-test_url_SRC   = ../programs/sh/fetch/test/test_url.c ../programs/sh/fetch/url.c
-test_url_FLAGS = -I ../programs/sh/fetch
+test_url_SRC   = ../sdk/http/test/test_url.c ../sdk/http/url.c
+test_url_FLAGS = -I ../sdk/http
 
 TESTS += test_http
-test_http_SRC   = ../programs/sh/fetch/test/test_http.c ../programs/sh/fetch/http.c ../programs/sh/fetch/url.c
-test_http_FLAGS = -I ../programs/sh/fetch
+test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
+test_http_FLAGS = -I ../sdk/http
 
 TESTS += test_fetch_args
 test_fetch_args_SRC   = ../programs/sh/fetch/test/test_fetch_args.c ../programs/sh/fetch/fetch_args.c

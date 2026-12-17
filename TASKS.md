@@ -84,6 +84,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;14.25a Kernel, `ace_fs_ram_*`, `ramdisk` program, 1 MB at boot. | `.claude/plans/ramdisk.md` | M |
 | &nbsp;&nbsp;&nbsp;14.25b File Manager: RAM icon, Refresh rereads the drives → after 14.25a, 9.21. | `.claude/plans/files-ramdisk.md` | S |
 | &nbsp;&nbsp;&nbsp;14.25c IDE: Play builds Teal on the RAM drive (`/tmp/ide/<project>`) when there is one, else `.compiled/`; Build to Lua unchanged → after 14.25a. | `.claude/plans/ide-ram-build.md` | S |
+| &nbsp;&nbsp;&nbsp;14.25d WM background widget: remove the RAM graph (keep only the text), and add a line describing the RAM drive when one is present. No plan needed (Andre). → after 14.25a. |  |  |  |
 
 ### 16. Bugs and improvements
 

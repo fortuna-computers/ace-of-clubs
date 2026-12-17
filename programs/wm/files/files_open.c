@@ -34,10 +34,10 @@ static bool has_text_ext(const char *name)
     return false;
 }
 
-fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n, bool exec)
+fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n, bool exec, bool gui)
 {
     if (exec)
-        return FO_TERM;   // an executable ELF or #! script runs in a terminal
+        return gui ? FO_SELF : FO_TERM;   // an executable ELF or #! script: a window program alone, else in a terminal
     if (has_ext(name, "fvb") || has_fvb_gz_ext(name))
         return FO_PIXED;
     if (has_ext(name, "md"))
@@ -54,6 +54,8 @@ fo_opener fo_open_with(const char *name, const unsigned char *head, size_t n, bo
 const char *fo_opener_path(fo_opener o)
 {
     switch (o) {
+    case FO_SELF:
+        return NULL;
     case FO_TERM:
         return "/sys/wm/term";
     case FO_HEXEDIT:

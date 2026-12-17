@@ -18,6 +18,8 @@
 #include <unistd.h>
 #include <wm_client.h>
 
+WM_GUI_PROGRAM();
+
 #define WINDOWS 3
 #define MENU_ITEMS 3
 #define MENU_W 90

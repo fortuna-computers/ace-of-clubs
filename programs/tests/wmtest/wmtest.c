@@ -31,6 +31,8 @@
 #include <unistd.h>
 #include <wm_client.h>
 
+WM_GUI_PROGRAM();
+
 extern char **environ;
 
 static int failed, passed;

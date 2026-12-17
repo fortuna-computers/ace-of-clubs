@@ -22,6 +22,14 @@
 #include "fortuna_client.h"
 #include "wm_proto.h"
 
+// Marks the program as a window program: File Manager then runs it without a
+// terminal. sdk/ui and sdk/game write it for their programs; a program on the
+// raw client writes it once at file scope. It is a weak global (not static)
+// because the xtensa GCC ignores `retain`: programs are shared objects, and
+// --gc-sections keeps what they export (several uses in one program merge).
+#define WM_GUI_PROGRAM() \
+    __attribute__((used, weak, section(".ace.gui"))) const unsigned char ace_gui_mark = 1
+
 // The screen, from the WM's WELCOME.
 typedef struct {
     uint16_t width, height;

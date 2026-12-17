@@ -14,7 +14,7 @@ sends are described in [the window manager's protocol](../../internals/wm-protoc
 
 ## Functions
 
-- Connection: `wm_connect`, `wm_disconnect`, `wm_fd`, `wm_screen`, `wm_sync`
+- Connection: `wm_connect`, `wm_disconnect`, `wm_fd`, `wm_screen`, `wm_sync`, the macro `WM_GUI_PROGRAM`
 - Windows: `wm_window_create`, `wm_window_destroy`, `wm_window_configure`,
   `wm_window_title`, `wm_window_motion`, `wm_window_state`
 - Drawing: `wm_draw`, `wm_image_alloc`, `wm_image_free`, `wm_font_alloc`,
@@ -51,6 +51,11 @@ card slots. `wm_fd` is the descriptor events arrive on, for `poll()` (`POLLIN`;
 `POLLHUP` when the window manager is gone), -1 when not connected. `wm_screen`
 gives the screen's size. `wm_sync` waits until everything sent so far has
 reached the card.
+
+`WM_GUI_PROGRAM();` (at file scope, once) marks the program as a window program: it adds a
+one-byte section named `.ace.gui` to the ELF file, and [File Manager](../../user/apps/gui/files.md)
+then runs the program without a terminal. Programs that use [`<ui.h>`](ui.md) or the game library
+are marked already; write it only in a program that uses this raw client.
 
 ### Return value
 

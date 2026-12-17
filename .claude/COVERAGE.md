@@ -488,6 +488,7 @@ On purpose, or not possible from the UART:
 
 - About Ace of Clubs (9.19): the card is drawn with transparent corners left of the text, the text is centered against it, and the URL line fits. At 640 wide it does (431 px); at 424 and 320 wide the URL line makes the dialog wider than the screen (not clipped by code).
 
+- Window programs without a terminal (9.22): host `test_files` (`fg_is_gui`: ELF section, `#!` to an ELF, marker lines, malformed ELFs; `fo_open_with` with `gui`). By hand, in File Manager: double-click Notepad, a game (`/sys/games/snake`) and a Lua `ui` script with `-- ace: gui` and the execute bit: no terminal; `/sys/sh/ls` still opens in `term`.
 - `ls` in a terminal shows programs green; double-click in Files on an executable (opens in term), a non-executable ELF (hexedit) and a `#!` script (term) (16.7c).
 
 What only Andre can check (real keyboard, mouse and screen; outside networks). Moved from STATUS.md 2026-12-13; remove items once checked.

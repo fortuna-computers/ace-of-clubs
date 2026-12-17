@@ -33,9 +33,12 @@ Enter or a double-click opens the selected entry:
 
 - a folder: the list shows it and the tree follows;
 - a file: a program opens it, chosen by a built-in table:
-  - a file with an execute bit (a program, or a script whose first line is `#!`) runs in a
-    terminal window (`/sys/wm/term`), whatever its name; an ELF file without it is data and
-    opens in the hex editor (set the bit with `chmod +x` in a shell);
+  - a file with an execute bit (a program, or a script whose first line is `#!`) runs, whatever
+    its name; an ELF file without it is data and opens in the hex editor (set the bit with
+    `chmod +x` in a shell). A window program runs by itself; any other runs in a terminal window
+    (`/sys/wm/term`). A window program is: a program that uses the widget library or the game
+    library (they mark it), a script whose `#!` interpreter is such a program, or a script with a
+    line `-- ace: gui` (Lua) or `# ace: gui` in its first 512 bytes;
   - a file with the extension `.txt`, `.c`, `.h`, `.lua`, `.conf`, `.ini`,
     `.menu`, `.sh` or `.shrc` opens in `/sys/wm/notepad`;
   - a file with the extension `.md` opens in the Markdown viewer (`/sys/wm/mdview`);

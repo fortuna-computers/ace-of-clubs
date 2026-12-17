@@ -20,6 +20,7 @@
 #include "files_clip.h"
 #include "files_icons.h"
 #include "files_job.h"
+#include "files_gui.h"
 #include "files_open.h"
 #include "files_ops.h"
 #include "files_path.h"
@@ -248,8 +249,11 @@ static void open_file(const char *path)
         n = (size_t)r;
     struct stat st;
     bool exec = stat(path, &st) == 0 && S_ISREG(st.st_mode) && access(path, X_OK) == 0;
-    const char *prog = fo_opener_path(fo_open_with(path_base(path), head, n, exec));
+    fo_opener o = fo_open_with(path_base(path), head, n, exec, exec && fg_is_gui(path, head, n));
+    const char *prog = o == FO_SELF ? path : fo_opener_path(o);
     char *argv[] = { (char *)prog, (char *)path, NULL };
+    if (o == FO_SELF)
+        argv[1] = NULL;
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
     posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);

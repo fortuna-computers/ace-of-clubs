@@ -6,6 +6,8 @@
 #include <fortuna_client.h>
 #include <stdio.h>
 
+WM_GUI_PROGRAM();   // File Manager runs a game without a terminal (9.22)
+
 static int win = -1;
 
 // The WM is gone (or dropped us): the game sees EPIPE.

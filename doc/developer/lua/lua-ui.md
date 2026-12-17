@@ -15,6 +15,9 @@ win:button{x = 10, y = 10, w = 80, h = 24, text = "Quit",
 ui.run()   -- returns when the last window is gone
 ```
 
+To have File Manager run a script without opening a terminal next to it, give the script a line
+`-- ace: gui` among its first 512 bytes (and the execute bit).
+
 ## Objects
 
 Widgets are objects. State is read and written as fields (`lbl.text = "x"`),

@@ -40,7 +40,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
-| 9.22 WM applications should not show a terminal window when opened (seen when opening them from the File Manager); plan `gui-launch.md`. | ✅ | S |  |
 | 9.23 Settings > Processes > Memory: the free-memory text runs past the window's edge (`modules/apps/settings.md`). | no plan: `/dev "9.23 ..."` | S |  |
 | 9.25 Bug: sometimes, when a window moves, the background is not fully redrawn: it keeps the plain background colour without the pattern until another window moves over it. 9.25a kernel event ring keeps Exposes (the likely cause); 9.25b WM logging, only if the hand check still shows it. | a: `.claude/plans/gfx-expose-ring.md` | a: S |  |
 
@@ -308,6 +307,7 @@ What the shell (3) needs from the kernel.
 - [x] 9.19 About Ace of Clubs: fixed text (name, owner, GitHub URL, card art credit) and the Ace of Clubs card picture (`programs/wm/wm/art/`, `wm_dialog_size.c`).
 - [x] 9.20 Maximized windows take over the whole screen: no frame, the menu bar acts as the title bar with minimize, restore and close buttons right of the clock (double click on the empty bar restores).
 - [x] 9.21 File Manager (`programs/wm/files/`): "home" root at the top of the tree (`$HOME`), and the start folder.
+- [x] 9.22 WM applications no longer open with a terminal window from File Manager (`WM_GUI_PROGRAM()`, `files_gui.c`).
 - [x] 9.24 Little internal RAM free (~64 KB with the WM): expected, no bug; measured 2026-12-17 (`modules/kernel/memory.md` "Internal RAM budget").
 - 9.17 Game library (open parts in Part 1).
   - [x] 9.17a Windowed core: `sdk/game/`, `gamedemo`, `gametest` (5cbd515).

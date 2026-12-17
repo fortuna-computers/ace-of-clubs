@@ -8,6 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "wm_client.h"
+
+WM_GUI_PROGRAM();   // File Manager runs programs with sdk/ui without a terminal (9.22)
+
 #define EVENTS_PER_DISPATCH 64   // the rest waits for the next round (the fd stays ready)
 
 typedef struct {

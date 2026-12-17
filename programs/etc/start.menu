@@ -21,6 +21,7 @@ Calculator = /sys/wm/calc
 Notepad = /sys/wm/notepad
 File Manager = /sys/wm/files
 Music Player = /sys/wm/player
+Web = /sys/wm/web
 
 [Programming]
 Terminal = /sys/wm/term

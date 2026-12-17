@@ -3,8 +3,8 @@
 Shows web pages in a window: HTML (headings, paragraphs, lists, tables, links, form fields),
 plain text and Markdown, over `http` and `https`. There is no JavaScript and no CSS, and
 images show as their alt text, so pages that need them look bare. Forms are sent, cookies are
-kept, files are downloaded and words in the address field search the web. The reader view is not
-there yet.
+kept, files are downloaded and words in the address field search the web. A reader view shows
+a page as plain text, without its layout. Start it from the Start menu (**Accessories**, **Web**).
 
 ## Usage
 
@@ -63,6 +63,20 @@ size limit. The status line shows `Downloading ADDRESS... N KB` and then `Saved 
 page you were on stays. Stop (or loading another page) cancels the download and removes the partial
 file. Cancel in the dialog downloads nothing.
 
+## Reader view
+
+Some pages are too heavy for the Ace: tables of layout, menus, advertisements. The **Reader**
+button (or Page > Reader View, Ctrl+R) asks a reader service for the page as Markdown, and shows
+that instead. The status line says `Reader view (r.jina.ai)`, the button reads **Original** and
+the address field keeps the page's own address. Press it again to load the original page. Links
+in the reader view are resolved against the original page; following one leaves the reader view,
+and so does Back, Forward and Home. Reload keeps it.
+
+The service is a third party: it sees the address of the page, and the page is fetched by it, not
+by the Ace (so pages that need your login or cookies are not read, and no cookies are sent). When
+the service refuses (a rate limit, a blocked site), its own answer is shown. The reader view of
+`about:blank` or of a page that is not `http`/`https` says `No page to read`.
+
 ## Menus and keys
 
 | Item | Key | What it does |
@@ -70,6 +84,7 @@ file. Cancel in the dialog downloads nothing.
 | Page > Open Location... | Ctrl+L | Puts the cursor in the address field, with the address selected. |
 | Page > Reload | F5 | Loads the page again and keeps the scroll position (not a history entry). |
 | Page > Stop | Esc | Cancels the load in progress. |
+| Page > Reader View | Ctrl+R | Switches the page to its reader view and back (see below). |
 | Page > Quit | Ctrl+Q | Closes the window. |
 | Go > Back | Alt+Left | The previous page. |
 | Go > Forward | Alt+Right | The next page. |
@@ -85,6 +100,7 @@ In the `[web]` section of the configuration (`config set web.home https://exampl
 | Key | Default | Meaning |
 |---|---|---|
 | `home` | `about:blank` | The page opened with no argument and by the Home button. |
+| `reader` | `https://r.jina.ai/` | The reader service: the page's address is added at the end of this text, and the answer is read as Markdown. |
 | `search` | `https://html.duckduckgo.com/html/?q=%s` | Where words typed in the address field go: `%s` is replaced by the words, with spaces as `+` and other characters as `%XX`. Without `%s` the words are added at the end. |
 
 The page is drawn by the [Markdown view](../../../developer/gui/ui-md.md), which lists the HTML

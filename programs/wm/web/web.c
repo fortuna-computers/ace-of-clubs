@@ -36,16 +36,20 @@
 #define COOKIE_DIR "/sd/etc/web"
 #define COOKIE_FILE COOKIE_DIR "/cookies.txt"
 #define SEARCH_DEFAULT "https://html.duckduckgo.com/html/?q=%s"
+#define READER_DEFAULT "https://r.jina.ai/"
 
-enum { M_LOC = 1, M_RELOAD, M_STOP, M_QUIT, M_BACK, M_FWD, M_HOME, M_COPY, M_SELALL };
+enum { M_LOC = 1, M_RELOAD, M_STOP, M_READER, M_QUIT, M_BACK, M_FWD, M_HOME, M_COPY, M_SELALL };
 
 static struct {
     ui_window *win;
-    ui_widget *back, *fwd, *reload, *home, *addr, *md, *status;
+    ui_widget *back, *fwd, *reload, *home, *reader_btn, *addr, *md, *status;
     web_hist hist;
     char url[WEB_URL_MAX];          // the page shown ("" before the first one)
     char home_url[WEB_URL_MAX];
     char search[WEB_URL_MAX];       // [web] search: the template for words in the address field
+    char reader[WEB_URL_MAX];       // [web] reader: the prefix of the reader view service
+    bool reading;                   // the job in flight fetches the reader view of `url`
+    bool reader_on;                 // the box shows the reader view of `url`
     http_jar *jar;                  // the session's cookies, NULL when it couldn't be made
     char *req_body;                 // the request in flight (a copy), kept to repeat it for a download
     size_t req_len;
@@ -78,6 +82,7 @@ static void send_menu(void)
         { 1, 0, M_LOC, WM_MOD_CTRL, 'l', "Open Location..." },
         { 1, 0, M_RELOAD, 0, WM_KEY_HID(HID_F5), "Reload" },
         { 1, stop, M_STOP, 0, WM_KEY_HID(HID_ESC), "Stop" },
+        { 1, 0, M_READER, WM_MOD_CTRL, 'r', "Reader View" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_QUIT, WM_MOD_CTRL, 'q', "Quit" },
         { 0, 0, 0, 0, 0, "Go" },
@@ -96,6 +101,7 @@ static void sync_ui(void)
     ui_widget_enable(app.back, web_hist_can_back(&app.hist));
     ui_widget_enable(app.fwd, web_hist_can_forward(&app.hist));
     ui_widget_set_text(app.reload, app.job != NULL ? "Stop" : "Reload");
+    ui_widget_set_text(app.reader_btn, app.reader_on || app.reading ? "Original" : "Reader");
     send_menu();
 }
 
@@ -105,7 +111,8 @@ static void layout(int w, int h)
     ui_widget_move(app.fwd, 28, 3, 24, 22);
     ui_widget_move(app.reload, 54, 3, 56, 22);
     ui_widget_move(app.home, 112, 3, 44, 22);
-    ui_widget_move(app.addr, 160, 3, w - 162 > 40 ? w - 162 : 40, 22);
+    ui_widget_move(app.reader_btn, 158, 3, 60, 22);
+    ui_widget_move(app.addr, 222, 3, w - 224 > 40 ? w - 224 : 40, 22);
     ui_widget_move(app.md, 0, TB_H, w, h - TB_H - ST_H);
     ui_widget_move(app.status, 2, h - ST_H, w - 4, ST_H);
 }
@@ -223,6 +230,7 @@ static void stop_job(void)
     web_job_cancel(app.job);            // a download's partial file goes with it
     app.job = NULL;
     app.saving = false;
+    app.reading = false;
 }
 
 static void save_cookies(void)
@@ -273,20 +281,60 @@ static void finish_download(const web_result *res)
     sync_ui();
 }
 
+// The reader view's answer (the original page stays the current one: url, history, title of
+// the address field). The service's own error pages (a rate limit, a block) show as text too.
+static void show_reader(const web_result *res)
+{
+    ui_widget_set_text(app.addr, app.url);
+    if (res->err != 0) {
+        say("Reader view failed: %s%s", res->msg, "");
+        sync_ui();
+        return;
+    }
+    if (res->download) {
+        say("Reader view: the service answered with a type web can't show%s%s", "", "");
+        sync_ui();
+        return;
+    }
+    if (ui_md_set_text(app.md, res->body != NULL ? res->body : "", res->body_len) < 0) {
+        say("Can't show the page: %s%s", strerror(errno), "");
+        sync_ui();
+        return;
+    }
+    app.reader_on = true;
+    ui_md_set_scroll(app.md, 0);
+    set_title(ui_md_title(app.md));
+    const char *host = strstr(app.reader, "://");
+    host = host != NULL ? host + 3 : app.reader;
+    char who[96];
+    snprintf(who, sizeof who, "%.*s", (int)strcspn(host, "/"), host);
+    if (res->status >= 400) {
+        char text[WEB_URL_MAX];
+        snprintf(text, sizeof text, "Reader view (%s): HTTP %d", who, res->status);
+        ui_widget_set_text(app.status, text);
+    } else {
+        say("Reader view (%s)%s", who, "");
+    }
+    sync_ui();
+}
+
 static void on_done(int fd, short revents, void *user)
 {
     (void)fd;
     (void)revents;
     (void)user;
     web_result res;
-    bool saving = app.saving;
+    bool saving = app.saving, reading = app.reading;
     ui_unwatch_fd(app.watch_id);
     ui_timer_cancel(app.tick_id);
     web_job_finish(app.job, &res);
     app.job = NULL;
     app.saving = false;
+    app.reading = false;
     if (saving)
         finish_download(&res);
+    else if (reading)
+        show_reader(&res);
     else if (res.err == 0 && res.download)
         ask_download(&res);
     else {
@@ -314,19 +362,21 @@ static void start_job(const web_req *rq)
     app.job = web_job_start(rq);
     if (app.job == NULL) {
         int e = errno;
-        bool saving = app.saving;
+        bool saving = app.saving, reading = app.reading;
         app.saving = false;
-        if (!saving) {
+        app.reading = false;
+        if (!saving && !reading) {
             show_error(rq->url, strerror(e));
             shown(rq->url, false, 0);
         }
         say(saving ? "Can't save the download: %s%s" : "Can't start the request: %s%s", strerror(e), "");
+        ui_widget_set_text(app.addr, app.url);
         sync_ui();
         return;
     }
     app.watch_id = ui_watch_fd(web_job_fd(app.job), POLLIN, on_done, NULL);
     app.tick_id = ui_timer(250, true, on_tick, NULL);
-    if (!app.saving)
+    if (!app.saving && !app.reading)
         ui_widget_set_text(app.addr, rq->url);
     on_tick(0, NULL);
     sync_ui();
@@ -338,6 +388,7 @@ static void navigate_req(const char *url, const char *body, size_t body_len, boo
                          const char *anchor)
 {
     stop_job();
+    app.reader_on = false;
     free(app.req_body);
     app.req_body = NULL;
     app.req_len = 0;
@@ -411,9 +462,42 @@ static void do_home(void)
     navigate(app.home_url, true, 0, "");
 }
 
+// Fetches the reader view of the current page (a service that turns a URL into Markdown); the
+// answer is shown by show_reader, and the page itself stays the current one.
+static void navigate_reader(void)
+{
+    stop_job();
+    app.reader_on = false;
+    if (strncmp(app.url, "http://", 7) != 0 && strncmp(app.url, "https://", 8) != 0) {
+        say("No page to read%s%s", "", "");
+        sync_ui();
+        return;
+    }
+    if (snprintf(app.loading, sizeof app.loading, "%s%s", app.reader, app.url) >= (int)sizeof app.loading) {
+        say("Reader view: %s%s", strerror(ENAMETOOLONG), "");
+        return;
+    }
+    app.reading = true;
+    web_req rq = { .url = app.loading, .jar = NULL };      // no cookies to a third party
+    start_job(&rq);
+}
+
+static void do_reader(void)
+{
+    if (app.reader_on || app.reading) {
+        navigate(app.url, false, 0, "");
+        return;
+    }
+    navigate_reader();
+}
+
 static void do_reload(void)
 {
-    if (app.url[0] != '\0')
+    if (app.url[0] == '\0')
+        return;
+    if (app.reader_on)
+        navigate_reader();
+    else
         navigate(app.url, false, ui_md_scroll(app.md), "");
 }
 
@@ -492,6 +576,8 @@ static void on_click(ui_widget *w, int event, void *arg, void *user)
         do_forward();
     else if (w == app.home)
         do_home();
+    else if (w == app.reader_btn)
+        do_reader();
     else if (app.job != NULL)
         do_stop();
     else
@@ -507,6 +593,7 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_LOC: open_location(); break;
     case M_RELOAD: do_reload(); break;
     case M_STOP: do_stop(); break;
+    case M_READER: do_reader(); break;
     case M_QUIT: ui_quit(); break;
     case M_BACK: do_back(); break;
     case M_FWD: do_forward(); break;
@@ -555,12 +642,13 @@ int main(int argc, char **argv)
         app.fwd = tool(">");
         app.reload = tool("Reload");
         app.home = tool("Home");
+        app.reader_btn = tool("Reader");
         app.addr = ui_field_new(app.win, 0, 0, 10, 10);
         app.md = ui_md_new(app.win, 0, 0, 10, 10, 0);
         app.status = ui_label_new(app.win, 0, 0, 10, ST_H, "");
     }
     if (app.win == NULL || app.back == NULL || app.fwd == NULL || app.reload == NULL || app.home == NULL
-        || app.addr == NULL || app.md == NULL || app.status == NULL) {
+        || app.reader_btn == NULL || app.addr == NULL || app.md == NULL || app.status == NULL) {
         fprintf(stderr, "web: can't make the window: %s\n", strerror(errno));
         ui_exit();
         return 1;
@@ -571,6 +659,7 @@ int main(int argc, char **argv)
     if (web_address(home, app.home_url, sizeof app.home_url) < 0)
         snprintf(app.home_url, sizeof app.home_url, BLANK);
 
+    ace_config_get("web", "reader", READER_DEFAULT, app.reader, sizeof app.reader);
     ace_config_get("web", "search", SEARCH_DEFAULT, app.search, sizeof app.search);
     app.jar = http_jar_new();
     if (app.jar != NULL)

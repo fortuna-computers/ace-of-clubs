@@ -11,7 +11,7 @@ library (`sdk/http/`, `modules/apps/http.md`) and an HTML front end for `ui_md` 
 - `web.c`: the window (toolbar, `ui_md` view, status line), menus, navigation and the history use; link, address and form (`UI_FORM`) handling, the cookie jar (load/save), the download flow (file dialog, second request into the file).
 - `web_load.[ch]`: one request (`web_req`: GET or POST, jar, save path) on a C11 thread (`http_run`), done pipe watched by the UI, cancel pipe, 4 MB cap; a non-showable type stops at the headers (`download`), a save job streams to a file.
 - `web_util.[ch]`: pure parts, host-tested in `test/test_web.c`: history, `web_address`, `web_input` (address field and search), `web_form_request`, `web_download_name`, `web_resolve`, Content-Type, the notice/error/plain HTML pages.
-- Board test `test/board/web.t`; user page `doc/user/apps/gui/web.md`. 14.3j adds the reader view.
+- Board test `test/board/web.t`; user page `doc/user/apps/gui/web.md`. Reader view (14.3j): `web.c` (`navigate_reader`, `show_reader`; `app.reader_on`/`app.reading`); the original page stays the current one, no cookies sent.
 
 ## Decisions
 

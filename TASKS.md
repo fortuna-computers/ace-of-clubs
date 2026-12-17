@@ -27,6 +27,13 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 5.3 Better support for Lua: the whole Lua manual in the Help app (`doc/user/apps/gui/`, a Help section). Needs the Lua 5.5.1 manual as a source file: none is in the repo or on the board, and the local `lua-manual` is 5.1's, Source and conversion: DECISIONS "Lua manual in the docs (5.3)". Other Lua items in 5.x come later. | `lua-manual.md` | M | Sonnet |
 
+### 8. Networking → needs 2.3 (fds), 6.4 (`poll`), 7 (config)
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 8.18 E-mail client: a program to read and send mail (IMAP and SMTP over TLS). |  |  |  |
+| 8.19 FTP client: a program to list, get and put files on an FTP server. |  |  |  |
+
 ### 9. GUI → needs 9.0
 
 | Task | Planned | Effort | Model |

@@ -18,6 +18,10 @@ static bool focusable(ui_widget *w)
 // a before b in Tab order.
 bool ui__tab_before(const ui_widget *a, const ui_widget *b)
 {
+    if (a->tab_as != NULL)
+        a = a->tab_as;
+    if (b->tab_as != NULL)
+        b = b->tab_as;
     return a->tab_index != b->tab_index ? a->tab_index < b->tab_index : a->serial < b->serial;
 }
 
@@ -152,7 +156,7 @@ static ui_widget *hit(ui_widget *w, int x, int y, int ox, int oy)
         if (h != NULL)
             return h;
     }
-    return w;
+    return w->see_through ? NULL : w;
 }
 
 ui_widget *ui__hit(ui_widget *root, int x, int y)

@@ -20,8 +20,9 @@ the top half of each glyph one pixel to the right.
 page, Home and End go to the ends. The mouse wheel scrolls three lines, and the
 scroll bar, shown only when the page is taller than the view, works as usual.
 Tab moves a focus box to the next link (scrolling it into view), Shift+Tab to the
-previous one; past the last link (or before the first) the focus leaves the
-widget. Enter on a focused link follows it.
+previous one; in an HTML page with [form fields](#forms) Tab and Shift+Tab walk the
+links and the enabled fields in document order, a field taking the real keyboard focus;
+past the last stop (or before the first) the focus leaves the widget. Enter on a focused link follows it.
 
 **Selection.** Dragging with the left button selects text across styles, wrapped
 lines, blocks and table cells (in document order, so a table goes row by row). A
@@ -123,21 +124,70 @@ validation: a missing end tag, a stray end tag and a wrong nesting never fail.
 | `noscript`, `head` and any other element | their text is shown, the tag ignored |
 
 Details: whitespace collapses outside `pre`, and a no-break space is a plain space;
-CSS, scripts and frames' contents are not rendered. Form fields are read and
-laid out (a box in the line, the line grows to it; `select` options and a
-`textarea`'s and `button`'s content are not page text) but not shown yet: the
-widget gets them in 14.3g. Inside a table cell a block element only
+CSS, scripts and frames' contents are not rendered. Form fields are laid out as a
+box in the line (the line grows to it; `select` options and a `textarea`'s and
+`button`'s content are not page text) and shown as widgets, see [Forms](#forms).
+Inside a table cell a block element only
 breaks the line (list items there start with `•` or `N.`); a table inside a cell
 is flattened to its text; text in a table outside any cell is dropped; a table
 with no cells shows nothing. A `<li>` outside a list is a paragraph. Character
 references (`&amp;`, `&#8364;`, `&eacute;`, ...) are decoded. At most 32 767 links
 are kept; the rest of the text is shown plain.
 
+## Forms
+
+Each field of an HTML page that has a box in the text is a real widget inside the
+view, at its place in the page; it scrolls with the page and is clipped to the view.
+A field in `pre`, or in a table outside a cell, has no box and no widget (it still
+counts as written when the form is submitted). The widgets are made again by every
+`ui_md_set_html` or `ui_md_set_text`; the old ones are destroyed.
+
+| HTML | Widget |
+|---|---|
+| `input` text (and any unknown `type`), `size`, `maxlength`, `value` | text field (`maxlength` is in characters, counted as 4 bytes each at most) |
+| `input type=password` | text field showing `*` |
+| `textarea` (`rows`, `cols`) | text area; Tab types a tab, Ctrl+Tab moves the focus |
+| `input type=checkbox` | check box (`checked`); `value` is sent, default `on` |
+| `input type=radio` | radio; the radios of one `name` in one `form` (or outside any form) are one group, a radio with no name is alone; the last `checked` one wins |
+| `select` with `option` (`selected`, `value`; `optgroup` flattened) | drop-down; the last `selected` option, else the first, is chosen |
+| `input type=submit`, `button` | push button; with `name` and `value` they are sent when pressed |
+| `input type=reset` | push button; restores the form's fields to the HTML's values |
+| `input type=button` | push button that does nothing |
+| `input type=file` | a disabled button "(not supported)" |
+| `input type=hidden` | no widget; sent with its `value` |
+| `disabled` | the widget is disabled and the field is not sent |
+
+**Submit.** A submit button, or Enter in a text or password field, sends `UI_FORM`
+with a `const ui_md_submit *`. Enter counts the form's first enabled submit button as
+pressed (a form with none submits anyway). A field outside a form, and a form with
+`enctype="multipart/form-data"`, send nothing: the multipart form's submit buttons
+show "(not supported)" disabled, and Enter logs an error.
+
+```c fragment
+typedef struct {
+    const char *action;   // as written; "" when the form has none: the page's own URL
+    const char *method;   // "GET" or "POST"
+    const char *data;     // application/x-www-form-urlencoded
+    size_t data_len;
+} ui_md_submit;
+```
+
+`data` holds `name=value` pairs joined by `&`, for the controls that are
+successful, in document order: text, password, hidden and text area values (a line
+break as `%0D%0A`), checked boxes and radios, the selected option's value, and the
+pressed submit button. Names and values keep letters, digits and `*-._`, a space
+becomes `+` and every other byte `%XX`. The strings are valid during the callback only.
+The widget does not send anything: the program resolves `action` against the page's
+URL (`url_resolve` in `http/url.h`), appends `data` to it for GET, or sends it as the
+body for POST. A callback may load the next page into the same view
+(`ui_md_set_html`).
+
 ## Events
 
 | Event | When (`arg`) |
 |---|---|
 | `UI_LINK` | a link was followed (`const char *`, the target as written) |
+| `UI_FORM` | a form was submitted (`const ui_md_submit *`, see [Forms](#forms)) |
 
 ## Example
 

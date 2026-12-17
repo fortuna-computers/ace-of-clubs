@@ -60,7 +60,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 14.1 GUI polish: proportional fonts. |  |  |  |
 | 14.2 C compiler (+ the rest of binutils). |  |  |  |
-| 14.3 Web browser `web`: HTML with basic forms rendered on the Ace in `ui_md`, cookies, reader view through r.jina.ai. Decisions: web.md "Web browser (14.3)". Subtasks in order (a-f done, see Part 2): g form fields in the widget, `UI_FORM` (M, Opus) — `web-html.md`; h window, loading, links, history (M-L, Opus); i forms, cookies, downloads, search (M, Sonnet); j reader view, Start menu (S, Sonnet) — `web-browser.md`. | `web-html.md`, `web-browser.md` | 4 subtasks left, S to M-L | per subtask |
+| 14.3 Web browser `web`: HTML with basic forms rendered on the Ace in `ui_md`, cookies, reader view through r.jina.ai. Decisions: web.md "Web browser (14.3)". Subtasks in order (a-g done, see Part 2): h window, loading, links, history (M-L, Opus); i forms, cookies, downloads, search (M, Sonnet); j reader view, Start menu (S, Sonnet) — `web-browser.md`. | `web-browser.md` | 3 subtasks left, S to M-L | per subtask |
 | 14.4 Emulator on the PC. |  |  |  |
 | 14.5 Parallel or QSPI link to the graphics card. |  |  |  |
 | 14.6 Port DOOM. |  |  |  |
@@ -374,9 +374,10 @@ What the shell (3) needs from the kernel.
 
 ### 14. Far future
 
-- [x] 14.3f Form fields in the model and layout (`ui_md_field`/`ui_md_form`, `html_doc.c`, `ui_md_fbox` and `tabs` in `md_layout.c`; plan `.claude/plans/web-html.md`, kept until 14.3g).
-- [x] 14.3e HTML into the document model `sdk/ui/md/html_doc.c`: `ui_md_set_html`, `ui_md_title`, `ui_md_charset_known` (`doc/developer/gui/ui-md.md`, plan `.claude/plans/web-html.md`, kept until 14.3g).
-- [x] 14.3d HTML tokenizer `sdk/ui/md/html_tok.[ch]` (streaming, entities, UTF-8/Latin-1/Windows-1252; private to `ui_md`, plan `.claude/plans/web-html.md`).
+- [x] 14.3g Form fields in the widget (`sdk/ui/md/md_form.c`: one widget per field, Tab order with links, `UI_FORM` and `ui_md_submit`; `doc/developer/gui/ui-md.md`).
+- [x] 14.3f Form fields in the model and layout (`ui_md_field`/`ui_md_form`, `html_doc.c`, `ui_md_fbox` and `tabs` in `md_layout.c`).
+- [x] 14.3e HTML into the document model `sdk/ui/md/html_doc.c`: `ui_md_set_html`, `ui_md_title`, `ui_md_charset_known` (`doc/developer/gui/ui-md.md`).
+- [x] 14.3d HTML tokenizer `sdk/ui/md/html_tok.[ch]` (streaming, entities, UTF-8/Latin-1/Windows-1252; private to `ui_md`).
 - [x] 14.3a-c SDK HTTP library `sdk/http/` for the web browser: a fetch's URL and HTTP code moved there, b blocking client `http_run` (fetch runs on it), c cookie jar `http_cookie.[ch]` used by `http_run` (`modules/apps/http.md`, `doc/developer/http.md`).
 - [x] 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`): a ABI additions (`fsync`, `realpath`, `qsort_r`), b vendor libgit2 and offline `git`, c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs (`doc/user/apps/shell/git.md`), e IDE Git menu and buttons (Commit + Push, Pull, Status; `doc/user/apps/gui/ide.md` "Git") (done 2026-12-15).
 

@@ -1062,6 +1062,17 @@ static void md_link(ui_widget *md, int event, void *arg, void *user)
         ui_widget_set_text(user, target);
 }
 
+// 14.3g: a submitted form shows what it sends.
+static void md_form(ui_widget *md, int event, void *arg, void *user)
+{
+    (void)md;
+    (void)event;
+    const ui_md_submit *sub = arg;
+    char text[300];
+    snprintf(text, sizeof text, "%s %s ? %s", sub->method, sub->action, sub->data);
+    ui_widget_set_text(user, text);
+}
+
 static ui_widget *md_view, *md_label;
 
 static void md_resized(ui_widget *win, int event, void *arg, void *user)
@@ -1085,6 +1096,7 @@ static void markdown_window(void)
         return;
     ui_md_set_text(md, md_sample, sizeof md_sample - 1);
     ui_on(md, UI_LINK, md_link, label);
+    ui_on(md, UI_FORM, md_form, label);
     md_view = md;
     md_label = label;
     ui_on(win, UI_RESIZED, md_resized, NULL);
@@ -1105,6 +1117,15 @@ static const char html_sample[] =
     "<table><tr><th>Name</th><th>Qty</th></tr><tr><td>apple</td><td>3</td></tr>"
     "<tr><td>fig</td><td>12</td></tr></table>"
     "<p><img src=\"pic.png\" alt=\"a picture\"> <a href=\"#lists\">Back to Lists</a></p>"
+    "<h2>A form</h2>"
+    "<form action=\"/search\" method=\"get\">"
+    "<p>Name: <input name=\"q\" value=\"ace\" size=\"12\"> Secret: <input type=\"password\" name=\"pw\" size=\"8\"></p>"
+    "<p><input type=\"checkbox\" name=\"c\" checked> Check "
+    "<input type=\"radio\" name=\"r\" value=\"1\" checked> One <input type=\"radio\" name=\"r\" value=\"2\"> Two "
+    "<select name=\"s\"><option value=\"a\">Alpha<option value=\"b\" selected>Beta</select></p>"
+    "<p><textarea name=\"t\" rows=\"3\" cols=\"30\">Some\ntext</textarea></p>"
+    "<p><input type=\"hidden\" name=\"h\" value=\"1\"><input type=\"reset\"> <input type=\"submit\" name=\"go\" value=\"Send\"></p>"
+    "</form>"
     "</body></html>";
 
 static void html_window(void)

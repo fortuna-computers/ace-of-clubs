@@ -951,6 +951,13 @@ static void test_md(void)
     CHECK(ui_md_set_html(md, html, sizeof html - 1, NULL) == 0);
     CHECK(strcmp(ui_md_title(md), "Page") == 0 && ui_md_charset_known(md));
     CHECK(ui_md_heading(md, 0, NULL, NULL, &anchor) == 0 && strcmp(anchor, "top") == 0);
+    // A form (14.3g): its fields are widgets of the view; a new page takes them away.
+    static const char form[] = "<form action=\"/s\"><input name=\"q\" value=\"x\"> <input type=\"checkbox\" name=\"c\">"
+                               "<select name=\"s\"><option>A<option>B</select><input type=\"submit\"></form>";
+    CHECK(ui_md_set_html(md, form, sizeof form - 1, NULL) == 0);
+    pump(50);
+    CHECK(ui_md_set_html(md, form, sizeof form - 1, NULL) == 0);
+    pump(50);
     CHECK(ui_md_set_text(md, page, sizeof page - 1) == 0);
     // Select all and copy: the plain text as shown (9.2.18d).
     CHECK(ui_widget_edit(md, UI_EDIT_SELECT_ALL) == 1 && ui_widget_edit(md, UI_EDIT_COPY) == 1);

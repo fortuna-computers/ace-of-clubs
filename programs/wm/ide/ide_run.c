@@ -69,10 +69,25 @@ static void on_click(ui_widget *w, int event, void *arg, void *user);
 
 // ---- The pane ----------------------------------------------------------------------------
 
+// The pane's header row: "Output" and a close button at its right (Ctrl+J and View > Output
+// also hide it; the button is the one a mouse finds).
+#define HEAD_H 18
+static ui_widget *head_label, *head_close;
+
+static void on_close(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    ide_run_toggle_output();
+}
+
 void ide_run_init(void)
 {
     ui_widget *pane = ui_split_pane(app.rsplit, 1);
-    app.out = ui_term_new(pane, 0, 0, 24, 80);
+    head_label = ui_label_new(pane, 4, 1, 80, HEAD_H - 2, "Output");
+    head_close = ui_button_new(pane, 0, 1, HEAD_H - 2, HEAD_H - 2, "x");
+    if (head_close != NULL)
+        ui_on(head_close, UI_CLICKED, on_close, NULL);
+    app.out = ui_term_new(pane, 0, HEAD_H, 24, 80);
     run.scan = ide_errscan_new();
     if (app.out == NULL || run.scan == NULL) {
         fprintf(stderr, "ide: can't make the output pane: %s\n", strerror(errno));
@@ -86,8 +101,14 @@ void ide_run_init(void)
 
 void ide_run_layout(int w, int h)
 {
-    if (app.out != NULL && run.shown)
-        ui_widget_move(app.out, 0, 0, w, h);   // rows and columns follow; on_resized tells the pty
+    if (app.out == NULL || !run.shown)
+        return;
+    if (head_label != NULL)
+        ui_widget_move(head_label, 4, 1, w - HEAD_H - 8 > 1 ? w - HEAD_H - 8 : 1, HEAD_H - 2);
+    if (head_close != NULL)
+        ui_widget_move(head_close, w - HEAD_H, 1, HEAD_H - 2, HEAD_H - 2);
+    // rows and columns follow; on_resized tells the pty
+    ui_widget_move(app.out, 0, HEAD_H, w, h - HEAD_H > 1 ? h - HEAD_H : 1);
 }
 
 // The widget's rows or columns changed: tell the program (as term.c).

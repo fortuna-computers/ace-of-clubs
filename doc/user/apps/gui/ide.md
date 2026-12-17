@@ -128,7 +128,8 @@ the folder's `main.lua` runs with Lua (`/sys/sh/lua`, or the program named by
 <name> has no main.lua or main.tl"; the current tab's file is not run instead.
 
 The program's output appears in the **output pane** under the tabs, which
-shows on the first Run (View > Output, Ctrl+J, shows or hides it). It is a
+shows on the first Run (View > Output, Ctrl+J, shows or hides it). Its header
+row says "Output", and the **x** button at its right hides it. It is a
 terminal: colors work, `io.read` reads what you type in the pane, Ctrl-C
 interrupts. Standard output and standard error are merged. Drag the bar above
 the pane to change its height; `[ide] output_height` (default 120, at least 48)

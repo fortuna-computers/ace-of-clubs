@@ -88,6 +88,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 14.25 Create a RAM drive (overlaps 14.21, RAM disk in PSRAM; merge or keep both: Andre's call). |  |  |  |
 | &nbsp;&nbsp;&nbsp;14.25a Command-line program to create and delete the RAM drive. |  |  |  |
 | &nbsp;&nbsp;&nbsp;14.25b File Manager support for the RAM drive (shows it in the drives list). |  |  |  |
+| &nbsp;&nbsp;&nbsp;14.25c Teal compilation (`tl`, 5.4) writes its temporary Lua files to the RAM drive when one is available, else to the usual place. |  |  |  |
 
 ### 16. Bugs and improvements
 

@@ -28,6 +28,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
+| 9.26 Image viewer: a window program that opens PNG, JPEG, GIF, BMP and FVB files (from Files too) → after 17.6b. |  |  |  |
 
 ### 12. Project webpage
 
@@ -70,7 +71,11 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;17.4b SMTP library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4c E-mail GUI application. |  |  |  |
 | 17.5 Web browser (the old one was removed in 48b938a); needs 17.3. |  |  |  |
-| 17.6 Images in documents: decoding (formats to pick) and showing images in the Markdown view, Gopher image items (17.1g) and the HTML widget (17.3). Comes before 17.1g. |  |  |  |
+| 17.6 Images in documents (`modules/apps/image.md`, "Images in documents (17.6)"): the Markdown view, Gopher image items (17.1g), the HTML widget (17.3). Comes before 17.1g. | | | — |
+| &nbsp;&nbsp;&nbsp;17.6a `stb_image` vendored in `sdk/stb/`, `imgsmoke` on the board (stops for Andre). | `.claude/plans/image-smoke.md` | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.6b The image library `sdk/image/` (decode, fit, 16-color dithering, FVB) → after 17.6a. | `.claude/plans/image-lib.md` | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.6c Images in the Markdown view (`UI_IMAGE`, `ui_md_set_image`). | `.claude/plans/md-images.md` | M | Opus |
+| &nbsp;&nbsp;&nbsp;17.6d `ui_md_images_from_files`; mdview and Help show images → after 17.6b, 17.6c. | `.claude/plans/md-images-files.md` | S | Sonnet |
 
 # Far future
 

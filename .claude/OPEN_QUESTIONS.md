@@ -216,3 +216,8 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Window and worker sizes:** `gopherwin` opens at 640 x 400, its fetch thread has a 16 KB stack (plan `gopher-gui.md`); check on the board.
 - **Bookmarks file:** `$HOME/.gopher-bookmarks`, `URL TAB title` per line, 100 at most (plan `gopher-bookmarks.md`); whether the terminal `gopher` reads it too is open.
 - **`h` items** are copied to the clipboard until the web browser (17.5) can open them.
+
+## Images (17.6)
+- **Limits:** sources over 1 megapixel refused (`EFBIG`); 192 KB of image data per Markdown view; `max_h` 480 (plans `image-lib.md`, `md-images.md`). Revisit with 17.6a's figures.
+- **Nearest color:** weighted RGB distance (2, 4, 3) (plan `image-lib.md`).
+- **Tables:** images inside table cells keep `[alt]` (plan `md-images.md`).

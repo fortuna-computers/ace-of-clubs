@@ -134,7 +134,7 @@ static int add_run(ctx_t *c, const char *s, size_t n, unsigned style)
               && d->runs[d->nruns - 1].style == style && d->runs[d->nruns - 1].link == link;
     if (!merge) {
         if ((e = ui__md_grow((void **)&d->runs, &d->runs_cap, d->nruns + 1, sizeof *d->runs))) return e;
-        d->runs[d->nruns++] = (ui_md_run){ (uint32_t)d->text_len, 0, (uint8_t)style, (int16_t)link };
+        d->runs[d->nruns++] = (ui_md_run){ (uint32_t)d->text_len, 0, (uint16_t)style, (int16_t)link };
     }
     memcpy(d->text + d->text_len, s, n);
     d->text_len += n;
@@ -538,6 +538,20 @@ void ui__md_free(ui_md_doc *d)
     }
     free(d->headings);
     free(d->title);
+    for (int i = 0; i < d->nfields; i++) {
+        ui_md_field *f = &d->fields[i];
+        free(f->name);
+        free(f->value);
+        free(f->label);
+        for (int k = 0; k < f->noptions; k++) {
+            free(f->options[k].label);
+            free(f->options[k].value);
+        }
+        free(f->options);
+    }
+    free(d->fields);
+    for (int i = 0; i < d->nforms; i++) free(d->forms[i].action);
+    free(d->forms);
     memset(d, 0, sizeof *d);
 }
 

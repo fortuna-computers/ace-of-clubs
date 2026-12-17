@@ -119,11 +119,14 @@ validation: a missing end tag, a stray end tag and a wrong nesting never fail.
 | `iframe src` | the link `[frame]` |
 | `title` | not in the page: `ui_md_title` |
 | `script`, `style` | dropped |
-| `noscript`, `head`, `select` options and any other element | their text is shown, the tag ignored |
+| `form`, `input`, `select`, `textarea`, `button` | form fields (see below) |
+| `noscript`, `head` and any other element | their text is shown, the tag ignored |
 
 Details: whitespace collapses outside `pre`, and a no-break space is a plain space;
-CSS, scripts, frames' contents and forms' controls are not rendered (the fields
-come with the web browser, 14.3f-g). Inside a table cell a block element only
+CSS, scripts and frames' contents are not rendered. Form fields are read and
+laid out (a box in the line, the line grows to it; `select` options and a
+`textarea`'s and `button`'s content are not page text) but not shown yet: the
+widget gets them in 14.3g. Inside a table cell a block element only
 breaks the line (list items there start with `•` or `N.`); a table inside a cell
 is flattened to its text; text in a table outside any cell is dropped; a table
 with no cells shows nothing. A `<li>` outside a list is a paragraph. Character

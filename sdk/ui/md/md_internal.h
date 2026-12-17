@@ -21,10 +21,11 @@ enum {
     UI_MD_ALT = 32,     // image alt text (drawn "[alt]", dim)
     UI_MD_BREAK = 64,   // a hard line break before this run's text
     UI_MD_DIM = 128,    // layout only (fragments): drawn dim (H4-H6, alt text)
+    UI_MD_FIELD = 256,  // HTML form field (len 0): run.link is its index in doc.fields
 };
 
 // text[off .. off+len) of the document; link is -1 without UI_MD_LINK.
-typedef struct { uint32_t off, len; uint8_t style; int16_t link; } ui_md_run;
+typedef struct { uint32_t off, len; uint16_t style; int16_t link; } ui_md_run;
 
 enum { UI_MD_PARA, UI_MD_HEADING, UI_MD_CODEBLOCK, UI_MD_RULE, UI_MD_TABLE };
 enum { UI_MD_BULLET = 1, UI_MD_NUMBER, UI_MD_TASK, UI_MD_TASK_DONE };
@@ -49,6 +50,34 @@ typedef struct {
     int *cell_first, *cell_count;
 } ui_md_table;
 
+// ---- HTML forms (html_doc.c, 14.3f) ----
+// A form field sits in the text flow as a run with UI_MD_FIELD (len 0); the
+// field is doc.fields[run.link]. All strings are owned, never NULL.
+enum {
+    UI_MD_F_TEXT, UI_MD_F_PASSWORD, UI_MD_F_HIDDEN, UI_MD_F_CHECK, UI_MD_F_RADIO,
+    UI_MD_F_SELECT, UI_MD_F_TEXTAREA, UI_MD_F_SUBMIT, UI_MD_F_RESET, UI_MD_F_BUTTON,
+    UI_MD_F_UNSUPPORTED,    // file inputs
+};
+enum { UI_MD_GET, UI_MD_POST };
+
+typedef struct { char *label, *value; bool selected; } ui_md_option;
+
+typedef struct {
+    uint8_t kind;
+    bool checked, disabled;
+    int form;           // index in doc.forms, or -1 (outside a form: does nothing on submit)
+    char *name;
+    char *value;        // text/password/hidden/textarea: the initial text; check/radio: the
+                        // submitted value ("on" by default); buttons: the submitted value
+    char *label;        // submit/reset/button: the text shown
+    int size, maxlength, rows, cols;    // as written (0: not given)
+    ui_md_option *options; int noptions;    // SELECT; optgroups flattened
+} ui_md_field;
+
+// action as written ("" when absent: the page's own URL). multipart: enctype is
+// multipart/form-data, which the widget does not send.
+typedef struct { char *action; uint8_t method; bool multipart; } ui_md_form;
+
 // text: the heading's plain text; anchor: GitHub's slug ("hello-world", "intro-1").
 typedef struct { int block; int level; char *text; char *anchor; } ui_md_head;
 
@@ -61,6 +90,8 @@ typedef struct {
     char **links;               int nlinks, links_cap;   // targets as written, owned
     ui_md_head *headings;    int nheadings, headings_cap;
     char *title;                // HTML's <title> (html_doc.c), else NULL
+    ui_md_field *fields;        int nfields, fields_cap;
+    ui_md_form *forms;          int nforms, forms_cap;
 } ui_md_doc;
 
 // Parses src[0..len) (GitHub dialect, raw HTML shown as text) into d, which
@@ -96,7 +127,7 @@ extern void *(*ui__md_realloc)(void *p, size_t n);
 // the brackets around alt text), which lives in the layout's gen buffer.
 // style: the run's bits (never UI_MD_BREAK) plus UI_MD_BOLD for headings and
 // table headers, UI_MD_DIM for H4-H6 and alt text.
-typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; } ui_md_frag;
+typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; uint32_t ord; } ui_md_frag;
 
 // Decorations, drawn before the fragments. BOX: a code block's or inline
 // code's background; CHECK/CHECKED: a task item's box (drawn, not a glyph).
@@ -104,7 +135,14 @@ enum { UI_MD_D_RULE, UI_MD_D_BAR, UI_MD_D_BOX, UI_MD_D_GRID, UI_MD_D_CHECK, UI_M
 typedef struct { uint8_t kind; int x, y, w, h; } ui_md_deco;
 
 // A link's box on one line (a link wrapped over two lines has two).
-typedef struct { int x, y, w, h; int link; } ui_md_hit;
+typedef struct { int x, y, w, h; int link; uint32_t ord; } ui_md_hit;
+
+// A form field's box (14.3f): x, y, w, h in page pixels, field: index in doc.fields.
+// A field cut off at a table's edge has w = h = 0. Fields come in document order.
+typedef struct { int x, y, w, h; int field; uint32_t ord; } ui_md_fbox;
+
+// One Tab stop: a link (idx: link index, its first box) or a field (idx: field index).
+typedef struct { bool field; int idx; } ui_md_tab;
 
 typedef struct {
     int width, height;                  // laid out for width; total height in px
@@ -112,6 +150,8 @@ typedef struct {
     ui_md_frag *frags; int nfrags;      // in y order, then x
     ui_md_deco *decos; int ndecos;
     ui_md_hit *hits; int nhits;         // in document order: the Tab order of links
+    ui_md_fbox *fboxes; int nfboxes;    // form fields, in document order
+    ui_md_tab *tabs; int ntabs;         // links and fields merged in document order
     int *heading_y;                     // per doc heading: top y of its block
     int *block_y;                       // per doc block: its top y
     char *gen; size_t gen_len, gen_cap; // generated texts

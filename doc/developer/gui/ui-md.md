@@ -2,8 +2,9 @@
 
 The Markdown view: a read-only, scrollable page made from Markdown text (the
 GitHub dialect: headings, lists, task lists, quotes, code blocks, tables, links,
-bold, italic and strikethrough). Images show as their alt text in brackets, raw
-HTML as plain text. The viewer and the Help app use it.
+bold, italic and strikethrough), or from an HTML page (`ui_md_set_html`, see
+[HTML](#html)). Images show as their alt text in brackets; in Markdown, raw HTML
+is plain text. The viewer, the Help app and the web browser use it.
 
 It is compiled apart from the other widgets: build with `$(ACE_UI_MD)` (make) or
 `${ACE_UI_MD}` (CMake), which bring md4c (the parser, unchanged) and the widget
@@ -53,6 +54,9 @@ any Back history with `ui_md_scroll` and `ui_md_set_scroll`.
 ```c fragment
 ui_widget *ui_md_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
 int ui_md_set_text(ui_widget *w, const char *md, size_t len);
+int ui_md_set_html(ui_widget *w, const char *html, size_t len, const char *charset);
+const char *ui_md_title(ui_widget *w);
+bool ui_md_charset_known(ui_widget *w);
 int ui_md_heading_count(ui_widget *w);
 int ui_md_heading(ui_widget *w, int i, int *level, const char **text, const char **anchor);
 int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor);
@@ -66,6 +70,16 @@ int ui_md_set_scroll(ui_widget *w, int y);
 - `ui_md_set_text` copies `md` (`len` bytes; it need not end in NUL), parses and
   lays it out, and scrolls to the top. 0, or -1 with `errno` (`ENOMEM`); the
   old page stays when it fails.
+- `ui_md_set_html` does the same for an HTML page (see [HTML](#html)). `charset` is
+  `"utf-8"`, `"iso-8859-1"` or `"windows-1252"` (any case; `"latin1"` and `"cp1252"`
+  too); `NULL` reads a `<meta charset>` or `<meta http-equiv content="...charset=...">`
+  in the first 1024 bytes, else UTF-8. A charset it cannot decode is read as
+  UTF-8. 0, or -1 with `errno` (`EINVAL` for `NULL` with a length, `ENOMEM`); the
+  old page stays when it fails.
+- `ui_md_title` is the `<title>` of the last `ui_md_set_html` page, whitespace
+  collapsed ("" without one, and for a Markdown page). It stays valid until the next
+  `ui_md_set_text` or `ui_md_set_html`. `ui_md_charset_known` is false when the
+  last HTML page's charset could not be decoded (true for Markdown).
 - `ui_md_heading_count` is the number of headings, the table of contents.
 - `ui_md_heading` gives heading `i` (0 to count - 1; else -1 with `EINVAL`): its
   `level` (1 to 6), its plain `text` and its `anchor`, GitHub's slug
@@ -81,6 +95,40 @@ int ui_md_set_scroll(ui_widget *w, int y);
 Every function takes a widget made by `ui_md_new`; any other widget gives -1
 with `EINVAL`. When the widget is resized or its font changes, the page is laid
 out again and the block that was at the top stays there.
+
+## HTML
+
+`ui_md_set_html` fills the same page model Markdown does, so layout, scrolling, link
+focus, selection and `UI_LINK` work the same. The parser is forgiving, with no
+validation: a missing end tag, a stray end tag and a wrong nesting never fail.
+
+| Element | Shown as |
+|---|---|
+| `h1`-`h6` | headings; the anchor is the `id` as given, else GitHub's slug |
+| `p`, `div`, `section`, `article`, `header`, `footer`, `nav`, `aside`, `main`, `figure`, `address`, `center`, `details`, `form`, ... | a block break |
+| `br` | a line break (in `pre`: a newline) |
+| `hr` | a rule |
+| `pre` | a code block; a newline right after `<pre>` is dropped |
+| `blockquote` | a quote, nested quotes deeper |
+| `ul`, `ol` (`start`), `li` | lists with bullets or numbers; a `<li>` closes the open one |
+| `dl`, `dt`, `dd` | the term in bold, the description indented one list level |
+| `table`, `tr`, `td`, `th` | a table; the first row is the header; `align` of the first row's cells sets the column |
+| `a href` | a link (the target as written, spaces trimmed); `<a>` without `href` is plain text |
+| `b`, `strong` / `i`, `em`, `cite`, `var` / `code`, `tt`, `kbd`, `samp` / `s`, `del`, `strike` | bold / italic / code / strikethrough |
+| `img` | its `alt` as dim `[alt]`, a link to its `src` (no `alt`: the file's name; a `data:` source has no link; an image 0 or 1 px wide or high with no `alt` is dropped) |
+| `iframe src` | the link `[frame]` |
+| `title` | not in the page: `ui_md_title` |
+| `script`, `style` | dropped |
+| `noscript`, `head`, `select` options and any other element | their text is shown, the tag ignored |
+
+Details: whitespace collapses outside `pre`, and a no-break space is a plain space;
+CSS, scripts, frames' contents and forms' controls are not rendered (the fields
+come with the web browser, 14.3f-g). Inside a table cell a block element only
+breaks the line (list items there start with `•` or `N.`); a table inside a cell
+is flattened to its text; text in a table outside any cell is dropped; a table
+with no cells shows nothing. A `<li>` outside a list is a paragraph. Character
+references (`&amp;`, `&#8364;`, `&eacute;`, ...) are decoded. At most 32 767 links
+are kept; the rest of the text is shown plain.
 
 ## Events
 

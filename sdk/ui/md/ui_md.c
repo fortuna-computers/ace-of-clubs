@@ -27,6 +27,7 @@ struct md {
     ui_md_doc doc;
     ui_md_layout lay;
     bool has_text;
+    bool charset_known;     // the last ui_md_set_html page's charset was one we decode
     bool bar_shown;
     int scroll;               // px
     int focus_link;           // doc link index with the focus box; -1: none
@@ -788,27 +789,17 @@ static md *md_of(ui_widget *w, const char *fn)
     return ui_widget_data(w);
 }
 
-int ui_md_set_text(ui_widget *w, const char *text, size_t len)
+// Installs the parsed document d (taken over on success; the caller frees it on -1).
+static int install(ui_widget *w, md *m, ui_md_doc *d, const char *fn)
 {
-    md *m = md_of(w, "ui_md_set_text");
-    if (m == NULL)
-        return -1;
-    if (text == NULL && len > 0)
-        return ui__fail("ui_md_set_text", EINVAL, "no text (NULL)");
-    ui_md_doc d;
-    int err = ui__md_parse(&d, text != NULL ? text : "", len);
-    if (err != 0)
-        return ui__fail("ui_md_set_text", err, "parsing the text: %s", strerror(err));
     ui_md_layout l = { 0 };
     bool bar;
-    err = lay_out(w, &d, &l, &bar);
-    if (err != 0) {
-        ui__md_free(&d);
-        return ui__fail("ui_md_set_text", err, "laying the text out: %s", strerror(err));
-    }
+    int err = lay_out(w, d, &l, &bar);
+    if (err != 0)
+        return ui__fail(fn, err, "laying the text out: %s", strerror(err));
     ui__md_layout_free(&m->lay);
     ui__md_free(&m->doc);
-    m->doc = d;
+    m->doc = *d;
     m->lay = l;
     m->has_text = true;
     m->bar_shown = bar;
@@ -820,6 +811,57 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     place_bar(w, m);
     ui_widget_invalidate(w);
     return 0;
+}
+
+int ui_md_set_text(ui_widget *w, const char *text, size_t len)
+{
+    md *m = md_of(w, "ui_md_set_text");
+    if (m == NULL)
+        return -1;
+    if (text == NULL && len > 0)
+        return ui__fail("ui_md_set_text", EINVAL, "no text (NULL)");
+    ui_md_doc d;
+    int err = ui__md_parse(&d, text != NULL ? text : "", len);
+    if (err != 0)
+        return ui__fail("ui_md_set_text", err, "parsing the text: %s", strerror(err));
+    if (install(w, m, &d, "ui_md_set_text") != 0) {
+        ui__md_free(&d);
+        return -1;
+    }
+    m->charset_known = true;
+    return 0;
+}
+
+int ui_md_set_html(ui_widget *w, const char *html, size_t len, const char *charset)
+{
+    md *m = md_of(w, "ui_md_set_html");
+    if (m == NULL)
+        return -1;
+    if (html == NULL && len > 0)
+        return ui__fail("ui_md_set_html", EINVAL, "no text (NULL)");
+    ui_md_doc d;
+    bool known;
+    int err = ui__html_parse(&d, html != NULL ? html : "", len, charset, &known);
+    if (err != 0)
+        return ui__fail("ui_md_set_html", err, "parsing the page: %s", strerror(err));
+    if (install(w, m, &d, "ui_md_set_html") != 0) {
+        ui__md_free(&d);
+        return -1;
+    }
+    m->charset_known = known;
+    return 0;
+}
+
+const char *ui_md_title(ui_widget *w)
+{
+    md *m = md_of(w, "ui_md_title");
+    return m == NULL || m->doc.title == NULL ? "" : m->doc.title;
+}
+
+bool ui_md_charset_known(ui_widget *w)
+{
+    md *m = md_of(w, "ui_md_charset_known");
+    return m == NULL || m->charset_known;
 }
 
 int ui_md_heading_count(ui_widget *w)

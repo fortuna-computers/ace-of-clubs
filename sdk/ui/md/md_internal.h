@@ -2,6 +2,7 @@
 // Each file in sdk/ui/md/ has one job:
 // - md_doc.c: the document model: md4c's callbacks turned into blocks, styled
 //   text runs, link targets and headings with their anchors (pure, no drawing).
+// - html_doc.c: the same model filled from HTML (the tokenizer in html_tok.c).
 // - md_layout.c: the layout: a document and a width turned into positioned
 //   text fragments, decorations and link boxes (pure, no drawing).
 // - md_select.c: the selection model: a point to a document offset, words,
@@ -59,6 +60,7 @@ typedef struct {
     ui_md_table *tables;        int ntables, tables_cap;
     char **links;               int nlinks, links_cap;   // targets as written, owned
     ui_md_head *headings;    int nheadings, headings_cap;
+    char *title;                // HTML's <title> (html_doc.c), else NULL
 } ui_md_doc;
 
 // Parses src[0..len) (GitHub dialect, raw HTML shown as text) into d, which
@@ -68,6 +70,22 @@ int ui__md_parse(ui_md_doc *d, const char *src, size_t len);
 
 // Frees everything and zeroes d; safe to call twice.
 void ui__md_free(ui_md_doc *d);
+
+// Builders shared with html_doc.c (md_doc.c). grow: makes the array *p (cap
+// entries of esz bytes) hold need entries; text_reserve: room for extra more
+// bytes (and the NUL) in d->text; make_anchor: GitHub's slug of text, made
+// unique among d's headings (malloc'd, NULL on no memory). 0 or ENOMEM.
+int ui__md_grow(void **p, int *cap, int need, size_t esz);
+int ui__md_text_reserve(ui_md_doc *d, size_t extra);
+char *ui__md_make_anchor(const ui_md_doc *d, const char *text);
+
+// ---- HTML (html_doc.c, 14.3e) ----
+// Parses html[0..len) into d (overwritten) as ui__md_parse does for Markdown.
+// charset: "utf-8", "iso-8859-1", "windows-1252", or NULL to read it from a
+// <meta> in the first 1024 bytes (else UTF-8). *known is false when the
+// charset named could not be decoded (the page is then read as UTF-8).
+// d->title is the <title>, or NULL. Returns 0, ENOMEM or EINVAL (d is empty).
+int ui__html_parse(ui_md_doc *d, const char *html, size_t len, const char *charset, bool *known);
 
 // The allocator md_doc.c uses; tests replace it to make allocations fail.
 extern void *(*ui__md_realloc)(void *p, size_t n);

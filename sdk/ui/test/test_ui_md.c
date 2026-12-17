@@ -683,8 +683,39 @@ static void test_select_too_big(void)
     ui_exit();
 }
 
+// HTML pages (14.3e): same widget, title and charset, links, a failed set keeps the page.
+static void test_html(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 300, 200);
+    const char *page = "<title>Doc</title><h1>Head</h1><p>See <a href=\"/x\">x</a> and \xE9.</p>"
+                       "<table><tr><td>a</td><td>b</td></tr></table><ul><li>one<li>two</ul>"
+                       "<pre>code</pre><img src=\"i.png\" alt=\"pic\">";
+    assert(ui_md_set_html(m, page, strlen(page), "iso-8859-1") == 0);
+    assert(strcmp(ui_md_title(m), "Doc") == 0 && ui_md_charset_known(m));
+    assert(ui_md_heading_count(m) == 1);
+    repaint(m);
+    set(m, "# md\n");
+    assert(strcmp(ui_md_title(m), "") == 0 && ui_md_charset_known(m));
+    assert(ui_md_set_html(m, "x", 1, "shift_jis") == 0 && !ui_md_charset_known(m));
+    assert(ui_md_heading_count(m) == 0);
+    assert(ui_md_set_html(m, NULL, 3, NULL) == -1 && errno == EINVAL);
+    assert(ui_md_set_html(m, NULL, 0, NULL) == 0);
+    assert(ui_md_set_html(m, "<h1>Keep</h1>", 13, NULL) == 0);
+    void *(*saved)(void *, size_t) = ui__md_realloc;
+    ui__md_realloc = failing_realloc;
+    quiet(true);
+    assert(ui_md_set_html(m, "<h1>New</h1>", 12, NULL) == -1 && errno == ENOMEM);
+    quiet(false);
+    ui__md_realloc = saved;
+    const char *text;
+    assert(ui_md_heading(m, 0, NULL, &text, NULL) == 0 && strcmp(text, "Keep") == 0);
+    ui_exit();
+}
+
 int main(void)
 {
+    test_html();
     test_creation_and_misuse();
     test_fit();
     test_headings();

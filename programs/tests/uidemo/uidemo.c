@@ -1090,6 +1090,39 @@ static void markdown_window(void)
     ui_on(win, UI_RESIZED, md_resized, NULL);
 }
 
+// 14.3e: the same view on an HTML page (the same label shows an external link).
+static const char html_sample[] =
+    "<html><head><title>HTML page</title></head><body>"
+    "<h1>HTML in the view</h1>"
+    "<p>Text with <b>bold</b>, <i>italic</i>, <code>code</code>, <s>strike</s> and a\n"
+    "<a href=\"https://example.com/page\">link</a>. Caf&eacute; &amp; cr&egrave;me &mdash; &#8364;5.</p>"
+    "<h2 id=\"lists\">Lists</h2>"
+    "<ul><li>one<li>two<ul><li>nested</ul><li>three</ul>"
+    "<ol start=\"4\"><li>four<li>five</ol>"
+    "<dl><dt>Term</dt><dd>Its description.</dd></dl>"
+    "<blockquote>A quote</blockquote><hr>"
+    "<pre>int main(void)\n{\n\treturn 0;\n}</pre>"
+    "<table><tr><th>Name</th><th>Qty</th></tr><tr><td>apple</td><td>3</td></tr>"
+    "<tr><td>fig</td><td>12</td></tr></table>"
+    "<p><img src=\"pic.png\" alt=\"a picture\"> <a href=\"#lists\">Back to Lists</a></p>"
+    "</body></html>";
+
+static void html_window(void)
+{
+    ui_window *win = ui_window_new("HTML", 420, 330, UI_RESIZABLE);
+    if (win == NULL)
+        return;
+    ui_widget *label = ui_label_new(win, 10, 304, 400, 0, "(external links show here)");
+    ui_widget *md = ui_md_new(win, 10, 10, 400, 288, 0);
+    if (md == NULL || label == NULL)
+        return;
+    ui_md_set_html(md, html_sample, sizeof html_sample - 1, NULL);
+    ui_on(md, UI_LINK, md_link, label);
+    md_view = md;
+    md_label = label;
+    ui_on(win, UI_RESIZED, md_resized, NULL);
+}
+
 // 9.2.19a2: the code editor on a few hundred lines of Lua. The label under it
 // shows the cursor and "modified"; Ctrl+F asks for a word and finds it (F3
 // and Shift+F3 find it again).
@@ -1457,6 +1490,7 @@ static const struct {
     {"dialogs", dialogs_window},
     {"tree", tree_window},
     {"markdown", markdown_window},
+    {"html", html_window},
     {"hex", hex_window},
     {"code", code_window},
     {"split", split_window},

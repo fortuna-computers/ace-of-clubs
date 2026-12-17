@@ -43,6 +43,21 @@ ui_widget *ui_md_new(ui_widget *parent, int x, int y, int w, int h, unsigned fla
 // scrolls to the top. 0, or -1 and errno (ENOMEM; the old page stays).
 int ui_md_set_text(ui_widget *w, const char *md, size_t len);
 
+// Like ui_md_set_text, for an HTML page (headings, paragraphs, lists, tables,
+// links, images as their alt text, ...; the elements are in
+// doc/developer/gui/ui-md.md). charset is "utf-8", "iso-8859-1" or
+// "windows-1252"; NULL reads a <meta> in the first 1024 bytes, else UTF-8. An
+// unknown charset is read as UTF-8 (ui_md_charset_known says so). Headings'
+// anchors are their `id`, else GitHub's slug. 0, or -1 and errno (EINVAL,
+// ENOMEM; the old page stays).
+int ui_md_set_html(ui_widget *w, const char *html, size_t len, const char *charset);
+
+// The <title> of the last ui_md_set_html page ("" without one, or for a
+// Markdown page), valid until the next set. ui_md_charset_known: false when
+// the last HTML page's charset could not be decoded (true for Markdown).
+const char *ui_md_title(ui_widget *w);
+bool ui_md_charset_known(ui_widget *w);
+
 // The table of contents: the headings in document order. i from 0 to
 // ui_md_heading_count - 1 (else -1, EINVAL). level is 1-6, anchor is GitHub's
 // slug ("hello-world", "intro-1"). Any out pointer may be NULL. The strings

@@ -61,5 +61,13 @@ Program `programs/wm/mail/`:
   - Later, not 8.18: OAuth2, IDLE, a full offline cache, APPEND to Sent, an address book,
     several accounts, archive.
 
+- **2026-12-17, 8.18a-g as built.**
+  - **Library.** The charset tables are copied from `html_tok.c`; `iso-8859-15` added. QP decode returns the bytes consumed, so chunked callers keep a split escape. The base64 stream is strict (a bad character is an error). Parameter results are capped at 511 bytes. The parser takes one whole response and returns an `imap_resp_t` the client frees; `message/rfc822` parts are leaves; unknown untagged data is `IMAP_D_OTHER`, not an error.
+  - **IMAP client.** `mail_conn` is the layer shared with SMTP. The SELECT result is `imap_sel_t`. `imap_fetch_part` returns 0 whole, 1 cut at max, -1 error. NO is `ENOENT` except LOGIN's `EACCES`. After an I/O error the connection is broken and later calls fail `EIO`. Credentials needing a literal, and uid sets or criteria with quotes or control characters, are refused (`EINVAL`). `imap_delete` is STORE `\Deleted` + UID EXPUNGE, and `imap_move` uses it.
+  - **SMTP and compose.** The password never goes in the clear (STARTTLS refused if not offered). Only the wire copy changes (LF to CRLF, dot-stuffing). One refused recipient fails the send and names it; 535/534 is `EACCES`. No Bcc header (hidden recipients go in RCPT only). CR/LF in header text become spaces. Attachments capped at 6 MB (built in memory), To and Cc at 32 addresses each.
+  - **Cache.** First line `MAILIDX1<TAB>uidvalidity`, then `uid flags date from subject` lines in ascending UID; any bad line empties the whole cache. From and subject cut to 96/160 bytes at a UTF-8 boundary; the date is epoch seconds.
+  - **Window.** Plain text goes to `ui_md` with every ASCII punctuation escaped and backslash line breaks. Unread is `*` and flagged `!` in a narrow first column (the font has no bullet). No splitters: fixed layout (tree 140 px, list 150 px), recomputed on resize. Text cut at 256 KB after decoding, 1 MB of a part fetched.
+  - **Actions (g).** Flag changes show at once (cache and list) and are sent after; a failure shows in the status line and the next sync restores the server's state. Attachments are any leaf part that is not the shown text and has a name, is an attachment, or is not `text/*`. Stop is a flag the save sink checks and drops the IMAP connection (the next job reopens it). Load older searches UID `1:low-1` each time and fetches the last 50. Trash is the folder LIST's `\Trash`, else `[Gmail]/Trash`, `Trash`, `INBOX.Trash`; none: confirm and expunge.
+
 ## Open questions
 - Provisional picks: OPEN_QUESTIONS "E-mail client (8.18)".

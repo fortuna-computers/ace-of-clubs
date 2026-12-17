@@ -223,6 +223,7 @@ What the shell (3) needs from the kernel.
 - [x] 8.11 TLS for programs (mbedTLS) and HTTPS in `fetch`.
 - [x] 8.17 Lua `ssl` module over TLS.
 - [x] 8.12 SSH client: a crypto, b protocol, c program (`ssh`). Key login and `ssh-keygen` are 8.12d, not planned.
+- [x] 8.18a-g E-mail client, done parts: a b64 to `sdk/util/` and MIME (`sdk/mail/mime`), b IMAP parser, c IMAP client and `mail_conn`, d SMTP and `compose`, e header cache, f the `mail` window (account, folders, list, reading), g actions (flags, delete, load older, attachments). 8.18h (compose window) and 8.18i (HTML bodies) are open (`doc/developer/mail.md`, `doc/user/apps/gui/mail.md`).
 
 ### 9. GUI → needs 9.0
 

@@ -13,4 +13,6 @@ URLs and HTTP/1.1 moved out of `fetch` so the web browser (14.3h) shares them. B
 
 ## Decisions
 
-See web.md "Web browser (14.3)".
+See web.md "Web browser (14.3)", and:
+- **2026-12-17, 14.3a-c as built.** `ACE_HTTP` includes `ACE_UTIL_NET` (the client needs it). `on_headers` is called for every response with a `redirecting` flag, because `fetch -i` prints each hop's headers. A callback abort is `ECANCELED` with an empty message; `cancel_fd` is `ECANCELED` with "cancelled". The client traces (`> `, `< `, `* `) only through `on_trace`. The host test finds `<ace/tls.h>` through `sdk/http/test/include`, since `sdk/include` would shadow the host's `sys/socket.h`.
+- **Cookie jar (RFC 6265, simplified).** `http_jar_save` takes `now` to skip expired cookies. A Domain with no dot inside is rejected (no public-suffix list). A caller's own `Cookie` header wins over the jar. A `Set-Cookie` over 4 KB is ignored. A Domain cookie with the same domain and path replaces the host-only one. 300-cookie cap.

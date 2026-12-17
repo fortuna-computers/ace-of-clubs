@@ -60,5 +60,8 @@ library (`sdk/http/`, `modules/apps/http.md`) and an HTML front end for `ui_md` 
 
 - **2026-12-17, 14.3i.** A download is a second request: the first stops at the headers when the type is not HTML, text or Markdown (and the status is under 400), then the file dialog asks where, and the same request (POST body too) runs again into the file. Cheaper than a thread that waits for the UI. Back and Reload of a page that came from a POST load it with GET. Cookies are saved after every page load (session cookies are not saved, so the file is small), not only when changed: the jar has no change counter. Address field: a space, or no dot and no `host:port`, means a search.
 
+- **2026-12-17, 14.3h.** An address without a scheme gets `https://` (words go to the search rule, 14.3i); other schemes are refused with a message. The fragment is kept apart and scrolled to after the load. Reload is not a history entry. A network error becomes an HTML error page and a history entry. The load thread uses `main`'s stack size (32 KB, peak not measured).
+- **2026-12-17, 14.3j.** The reader service gets no cookies. Back, Forward, Home and links leave reader view; Reload keeps it. A service error (4xx) shows its body; a network error shows only in the status line. The `[web]` keys are in `configuration.md`, not in `system.conf`.
+
 ## Open questions
-- None yet.
+- The load thread's stack is unmeasured (OPEN_QUESTIONS "Web browser (14.3)").

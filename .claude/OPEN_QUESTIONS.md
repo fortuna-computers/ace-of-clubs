@@ -208,3 +208,6 @@ Provisional choices made in code or tests, waiting for a decision.
 ## GUI flicker (16.28)
 - **Back buffers for app windows:** not done (Notepad's 560x360 window alone takes ~200 KB of the card's memory, and every open app would want one). Revisit if flicker remains after 16.28c-e. ui.md "GUI flicker (16.28)".
 - **Expose after a scroll (16.28d):** the card reports covered source pixels as Exposes after an 0x2E; if the program scrolls again before the Expose arrives, the repaint lands at the old place. Provisional: accepted (needs a window partly covered or off the screen while scrolling fast); the next full repaint fixes it. Code: `sdk/ui/ui_paint.c`'s scroll helper.
+
+## E-mail client (8.18)
+- Provisional (plans `mail-lib.md`, `mail-app.md`): header cache capped at 500 per folder; message parts over 1 MB cut with a note; HTML-only mail shown tag-stripped until 14.3e's `ui_md_set_html`; unread and flagged shown as a marker column (`ui_list` has no bold rows); the charset decoder duplicated in `sdk/mail/` if 14.3d's is not there to share. mail.md "E-mail client (8.18)".

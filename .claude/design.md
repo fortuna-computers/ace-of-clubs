@@ -70,6 +70,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Help](modules/apps/help.md) | `programs/help/`: the documentation (`/sys/doc/`) with a tree from its README beside the page (9.12). |
 | [Markdown view](modules/apps/markdown.md) | `sdk/md4c/`, `sdk/ui/md/`: md4c and the document model of the Markdown widget (9.2.18). |
 | [Web browser](modules/apps/web.md) | `programs/wm/web/` (+ `sdk/http/`, HTML in `sdk/ui/md/`): the `web` browser, HTML with forms on the Ace, reader view through r.jina.ai (14.3). |
+| [E-mail client](modules/apps/mail.md) | `programs/wm/mail/` (+ `sdk/mail/`: MIME, IMAP, SMTP, compose): the `mail` window app, Gmail with an App Password, header cache on /sd (8.18). |
 | [Git client](modules/apps/git.md) | `sdk/libgit2/` (libgit2, vendored) and `git` (`programs/sh/git/`, libgit2's `lg2` front-end) (14.24). |
 | [libvterm](modules/apps/vterm.md) | `sdk/vterm/`: VT220/xterm parser and screen model, vendored unchanged. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |

@@ -1,0 +1,52 @@
+# E-mail client `mail` (task 8.18)
+
+A GUI e-mail client that reads mail over IMAP4rev1 and sends it over SMTP, both over TLS, with
+Gmail as the main target. It is built on a new SDK mail library (`sdk/mail/`: MIME, an IMAP
+client, an SMTP client and a message composer). Plans: `mail-lib.md` (8.18a-d, the library)
+and `mail-app.md` (8.18e-i, the program). Behavior goes in `doc/developer/mail.md` (the
+library, written by 8.18a-d) and `doc/user/apps/gui/mail.md` (the program, written by 8.18f-h).
+
+## Code map
+(Filled in by 8.18a onward.)
+
+## Decisions
+
+- **2026-12-16, E-mail client (8.18).** (Andre, planning interview.)
+  - **Gmail first; IMAP4rev1 and SMTP**, since Gmail has no POP-only or "IMAP3" path worth
+    having: `imap.gmail.com:993` and `smtp.gmail.com:465` (or 587 with STARTTLS).
+  - **App Password login** (IMAP LOGIN, SMTP AUTH PLAIN then LOGIN, all inside TLS), not
+    OAuth2: Google refuses plain account passwords, and OAuth2 would need a Google Cloud
+    client, a PC browser for the first token (the device flow refuses the full-mail scope) and
+    token refresh. An App Password needs 2-Step Verification on the Google account. OAuth2
+    (XOAUTH2) is a possible later task.
+  - **A window app** `mail` (`programs/wm/mail/`, `/sys/wm/mail`, Start menu "Mail"), not a
+    text program: it reuses `ui_tree`, `ui_list` (columns) and `ui_md` (HTML once 14.3e lands).
+  - **A new SDK library `sdk/mail/`** (not code inside the program), like `sdk/http/` for 14.3:
+    pure host-tested parsers plus blocking clients on `net_util` and `ace_tls_start`, so a Lua
+    binding or a `sendmail` tool can reuse it later.
+  - **Header cache on /sd** (not online only, not a full offline cache): Gmail folders are big
+    and a folder should reopen at once; bodies are always fetched on demand.
+  - Defaults (Andre "ok"): one account. Settings `[mail] imap`, `smtp` (`host:port`), `user`,
+    `name`, `check` (minutes, default 5); the App Password in `$HOME/.mail-password` (one line),
+    not in `system.conf`, which `config` lists. First run opens an Account dialog with Gmail
+    pre-filled. IMAP subset: CAPABILITY, LOGIN, LIST (modified UTF-7 names decoded), SELECT,
+    UID FETCH/STORE/SEARCH, UID MOVE (else COPY + `\Deleted` + EXPUNGE), NOOP, LOGOUT; no IDLE
+    (Refresh plus the timed check). Window: folder tree, message list (From, Subject, Date;
+    unread and flagged marks), reading pane; newest 50 first, "Load more" for 50 older. Cache
+    `/sd/var/mail/<user>/<folder>.idx`: a UIDVALIDITY line and one line per message, wiped on a
+    UIDVALIDITY change, synced by UIDs above the highest cached one plus a flags refresh, 500
+    per folder. Bodies: BODYSTRUCTURE first, then only the shown part; text/plain in `ui_md`;
+    HTML tag-stripped until `ui_md_set_html` (14.3e), then HTML; UTF-8, ISO-8859-1,
+    Windows-1252; over 1 MB cut with a note. Attachments listed, Save... through the file
+    dialog. Opening marks read; Delete (to `[Gmail]/Trash`, else the server's Trash), Mark
+    unread, Flag; no archive. Compose: New, Reply, Reply all, Forward (quoted inline),
+    plain-text UTF-8 (quoted-printable when needed), attachments as base64 multipart/mixed, no
+    address book, no APPEND to Sent (Gmail keeps the copy). Networking on a C11 thread with a
+    pipe to the UI loop, as `web`; one IMAP connection kept open and reopened on error.
+    `programs/sh/ssh/b64.[ch]` moves to `sdk/util/` to be shared. Tests: host tests and fake
+    servers; real Gmail is a check by hand.
+  - Later, not 8.18: OAuth2, IDLE, a full offline cache, APPEND to Sent, an address book,
+    several accounts, archive.
+
+## Open questions
+- Provisional picks: OPEN_QUESTIONS "E-mail client (8.18)".

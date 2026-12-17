@@ -338,6 +338,11 @@ TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
 test_http_FLAGS = -I ../sdk/http
 
+TESTS += test_http_client
+test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c \
+                         ../sdk/http/url.c ../sdk/util/net_util.c
+test_http_client_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread
+
 TESTS += test_fetch_args
 test_fetch_args_SRC   = ../programs/sh/fetch/test/test_fetch_args.c ../programs/sh/fetch/fetch_args.c
 test_fetch_args_FLAGS = -I ../programs/sh/fetch

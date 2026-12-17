@@ -100,8 +100,8 @@ set(ACE_LIBGIT2_CFLAGS -D_GNU_SOURCE -include "${ace_git}/ace/compat.h" -Wno-inc
 # The network helpers (<net_util.h>, 16.26a): connect with timeout, listen, accept.
 set(ACE_UTIL_NET "${ACE_SDK}/util/net_util.c")
 # The HTTP library (<url.h>, <http.h>, 14.3a): URLs and the HTTP/1.1 request builder and
-# response parser, with the network helpers it will do I/O through.
-set(ACE_HTTP "${ACE_SDK}/http/url.c" "${ACE_SDK}/http/http.c" ${ACE_UTIL_NET})
+# response parser, the blocking client (<http_client.h>, 14.3b) and the network helpers it uses.
+set(ACE_HTTP "${ACE_SDK}/http/url.c" "${ACE_SDK}/http/http.c" "${ACE_SDK}/http/http_client.c" ${ACE_UTIL_NET})
 # <path_util.h> and <file_util.h> (16.26b).
 set(ACE_UTIL_PATH "${ACE_SDK}/util/path_util.c")
 set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")

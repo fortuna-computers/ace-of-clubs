@@ -1,0 +1,58 @@
+# Web browser `web` (task 14.3)
+
+A GUI web browser that renders a subset of HTML, including basic forms, in the `ui_md` view, and has
+an optional reader view through a third-party Markdown service. It is built on a new SDK HTTP
+library (`sdk/http/`, `modules/apps/http.md`) and an HTML front end for `ui_md` (`sdk/ui/md/`,
+`modules/apps/markdown.md`). Plans: `web-http.md` (14.3a-c), `web-html.md` (14.3d-g),
+`web-browser.md` (14.3h-j). Behavior goes in `doc/user/apps/gui/web.md` (written by 14.3h).
+
+## Code map
+(Filled in by 14.3h-j.)
+
+## Decisions
+
+- **2026-12-16, Web browser (14.3).** (Andre, planning interview.)
+  - **HTML is rendered on the Ace**, not by a proxy, because forms are needed: a proxy that
+    returns Markdown (Jina Reader) drops every form field, and sites block or rate-limit it
+    (tried 2026-12-16: DuckDuckGo showed a bot challenge, Wikipedia gave 429, httpbin.org is
+    blocked for anonymous use). Text browsers like Lynx show that most pages work without a
+    proxy; pages built by JavaScript don't.
+  - **Reader view through a third-party service**: Ctrl+R fetches `https://r.jina.ai/<url>`
+    (Markdown, ~56 KB for a 358 KB Wikipedia page) and shows it with `ui_md`'s Markdown path.
+    No forms there. The service prefix is a setting (`[web] reader`), so it can be swapped.
+    FrogFind was considered and gave only "Internet connection error" on 2026-12-16.
+  - **Form fields inline in `ui_md`** (not a separate dialog, not a new `ui_html` widget):
+    `ui_md`'s model and layout are extended; the HTML parser fills the same model as md4c does,
+    so pages reuse the layout, scrolling, link focus and selection. Implementation pick (Claude):
+    the layout reserves a box per field and the widget places real child widgets in it
+    (`ui_field`, `ui_area`, `ui_check`, `ui_radio`, `ui_dropdown`, `ui_button`), moved when the
+    page scrolls, so no editing code is duplicated.
+  - **Our own HTML tokenizer** (not lexbor or gumbo): streaming and forgiving, skips the contents
+    of `script` and `style`, has the common named entities and the numeric ones, and simple
+    implied-close rules. No dependency and low memory; misnested pages may render a bit off.
+  - **A new SDK HTTP library `sdk/http/`** (not a child `fetch` process, not a copy): fetch's
+    `url.c`/`http.c` move there, with a blocking client (connect with timeout and cancel through
+    `net_util`, TLS, redirects) and a cookie jar. `fetch` uses it, and its behavior and page stay
+    the same.
+  - **Blocking API, and the browser runs each request on a C11 thread**, handing the result to
+    the UI loop through a pipe it watches: `ace_tls_start` blocks through the handshake even
+    with `O_NONBLOCK` (`sdk/include/ace/tls.h:36`), and so does `getaddrinfo`, so a
+    non-blocking state machine would still freeze the window. Stop cancels through the cancel fd.
+  - Defaults (Andre "ok"): the program is `web` (`programs/wm/web/`, `/sys/wm/web`, Start menu
+    "Web"). HTML v1: headings, p, br, hr, b/strong, i/em, code/pre, blockquote, ul/ol/li, dl,
+    a, simple tables, `<title>` as the window title; images as alt text linked to the image
+    URL; CSS ignored, `script`/`style` contents skipped, `noscript` shown, `iframe` as a link.
+    Form controls: text, password (masked), search/email/url/number as text, hidden, checkbox,
+    radio, select, textarea, submit/button; GET and urlencoded POST; multipart and file inputs
+    shown disabled. Charsets: UTF-8, ISO-8859-1 and Windows-1252 converted, any other shown as
+    is with a status note. Cookies saved in Netscape/curl format to `/sd/etc/web/cookies.txt`.
+    The address bar takes a URL or words; words go to `[web] search` (default
+    `https://html.duckduckgo.com/html/?q=%s`), fetched directly. Back, Forward, Reload, Stop,
+    Home, Ctrl+L; 50 history entries in memory; no bookmarks. Limits: 4 MB per page, 10
+    redirects, fetch's timeouts. User-Agent `Mozilla/5.0 (compatible; AceWeb/1.0)`. A link to
+    anything other than HTML or plain text asks where to save it (file dialog). Tab cycles
+    links and fields; Enter in a text field submits its form. Later tasks, not 14.3: images,
+    bookmarks, a cookie manager.
+
+## Open questions
+- None yet.

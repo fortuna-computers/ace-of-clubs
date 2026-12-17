@@ -10,6 +10,17 @@
 
 #include "mime.h"
 
+// strndup is not in the program ABI.
+static char *dup_n(const char *s, size_t n)
+{
+    char *p = malloc(n + 1);
+    if (p != NULL) {
+        memcpy(p, s, n);
+        p[n] = '\0';
+    }
+    return p;
+}
+
 #define MAX_DEPTH 16        // nesting of lists / multiparts
 #define MAX_ADDRS 100
 #define RAW_WORD  1024      // longest header text sent to mime_decode_words
@@ -744,7 +755,7 @@ static void parse_status_text(const char *p, const char *end, imap_resp_t *o)
                 arg++;
             if (strcmp(o->code, "CAPABILITY") == 0) {
                 free(o->caps);
-                o->caps = strndup(arg, (size_t)(close - arg));
+                o->caps = dup_n(arg, (size_t)(close - arg));
             } else if (arg < close && isdigit((unsigned char)*arg)) {
                 uint64_t n = 0;
                 const char *d = arg;
@@ -826,7 +837,7 @@ static int parse_untagged(rd_t *r, imap_resp_t *o)
         size_t n = 0;
         while (s + n < r->end && s[n] != '\r' && s[n] != '\n')
             n++;
-        o->caps = strndup(s, n);
+        o->caps = dup_n(s, n);
         if (o->caps == NULL) {
             fail(r, "out of memory");
             return -1;

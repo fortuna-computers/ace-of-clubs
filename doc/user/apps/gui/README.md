@@ -18,5 +18,6 @@ Programs that open windows on the graphics card's screen.
 - [File Manager](files.md): browse, open, rename and delete files
 - [Markdown viewer](mdview.md): read a `.md` file
 - [Web browser](web.md): read web pages (HTML, text, Markdown)
+- [Mail](mail.md): read e-mail over IMAP (Gmail first)
 - [Help](help.md): browse this documentation
 - [screenshot](screenshot.md): a picture of the screen

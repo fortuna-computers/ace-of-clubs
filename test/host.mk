@@ -346,6 +346,10 @@ TESTS += test_cache
 test_cache_SRC   = ../programs/wm/mail/test/test_cache.c ../programs/wm/mail/cache.c
 test_cache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail
 
+TESTS += test_body
+test_body_SRC   = ../programs/wm/mail/test/test_body.c ../programs/wm/mail/body.c ../sdk/mail/mime.c ../sdk/util/b64.c
+test_body_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/mail -I ../sdk/util
+
 TESTS += test_imap_parse
 test_imap_parse_SRC   = ../sdk/mail/test/test_imap_parse.c ../sdk/mail/imap_parse.c ../sdk/mail/mime.c ../sdk/util/b64.c
 test_imap_parse_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util

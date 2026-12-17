@@ -53,6 +53,7 @@ Settings are read when the program that uses them needs them; some, such as
 | `ntp.interval` | `3600` | seconds between syncs (15 or more) |
 | `ssh.user` | not set | the user name `ssh` logs in as when the command line gives none ([ssh](apps/shell/ssh.md)) |
 | `gopher.home` | `gopher://gopher.floodgap.com/` | the page `gopher` opens with no URL |
+| `mail.*` | see the mail page | the `mail` client: `imap`, `smtp`, `user`, `name`, `check` ([mail](apps/gui/mail.md#settings)) |
 | `web.*` | see the web page | the `web` browser: `home`, `search`, `reader` ([web](apps/gui/web.md#settings)) |
 | `wm.*` | see below | the window manager's theme |
 | `ui.*` | see below | colors of widgets in GUI programs |

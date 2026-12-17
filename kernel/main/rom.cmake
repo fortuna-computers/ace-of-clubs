@@ -110,6 +110,11 @@ set(program_sources_mdview ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 set(program_sources_web ${ACE_UI_MD} ${ACE_HTTP})
 list(REMOVE_DUPLICATES program_sources_web)
 set(program_stack_size_web 32768)
+# mail: the widgets, the Markdown view, the mail library; IMAP and its TLS handshake run on the
+# network thread, which has main's stack size (to start: measure the peak).
+set(program_sources_mail ${ACE_UI_MD} ${ACE_MAIL})
+list(REMOVE_DUPLICATES program_sources_mail)
+set(program_stack_size_mail 32768)
 set(program_sources_help ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.

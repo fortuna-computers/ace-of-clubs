@@ -22,6 +22,7 @@ Notepad = /sys/wm/notepad
 File Manager = /sys/wm/files
 Music Player = /sys/wm/player
 Web = /sys/wm/web
+Mail = /sys/wm/mail
 
 [Programming]
 Terminal = /sys/wm/term

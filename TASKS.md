@@ -56,7 +56,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.1d `gopherwin`: window, fetch worker, navigation, Start menu, board test → after 17.1b. | `.claude/plans/gopher-gui.md` | M | Opus |
 | &nbsp;&nbsp;&nbsp;17.1e `gopherwin`: search, downloads, telnet, `h` items, Save Page As, Find → after 17.1c, 17.1d. | `.claude/plans/gopher-items.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d, 17.2e1. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
-| &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items → after 17.6 (plan it once 17.6 is planned). |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items in place → after 17.1e, 17.6b, 17.6c. | `.claude/plans/gopher-images.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.2e `ftpwin`: bookmarks for sites (save a host, user and folder; pick one to connect). | | | — |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2e1 Shared bookmarks: list `sdk/util/bookmarks` and the Organize dialog `ui_bookmarks_run`. | `.claude/plans/bookmarks-lib.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2e2 `ftpwin`: Bookmarks menu, Add, open, Organize → after 17.2e1. | `.claude/plans/ftpwin-bookmarks.md` | S | Sonnet |

@@ -21,3 +21,8 @@ The Gopher library shared by the terminal client `gopher` (8.10, `programs/sh/go
   - **Bookmarks** in a menu, kept in a file under `$HOME` (17.1f), with the shared list and Organize dialog (ui.md "Bookmarks list and Organize dialog (17.2e)").
   - **Images** are shown once the image support (17.6) exists (17.1g); before that they are saved like binaries. Why: images in Markdown and HTML need the same decoder and view, so 17.6 comes first as its own task.
   - **Name** `gopherwin` (`gopher` is the terminal client, first on the PATH); Start menu group `[Internet]`.
+- **2026-12-17, Gopher images (17.1g).** Andre's choices:
+  - **In place:** an image item (types `g`, `I`, and `p`, which some servers use for PNG) opens as a page of its own, a one-image Markdown page, in the history like any page; Back returns. Why: no new process or temp files; the Markdown view's images (17.6c) already do the work. Rejected: handing it to `imgview` (9.26), thumbnails inline in menus (many fetches, the view's 192 KB budget).
+  - **The type test stays in `gopherwin`**; `sdk/gopher` and the terminal client are unchanged (they keep saving images as binaries).
+  - **Fetched like a page** (1 MB cap, `GOPHER_ITEM_MAX`); converted with `img_convert` on the UI thread when the view asks (`UI_IMAGE`), from the bytes already fetched. History entries of image pages keep no content (`page = NULL`): Back fetches again.
+  - **A resize clips** (as 17.6c); Reload refits. **Save Page As** saves the original file; a click no longer opens the Save dialog for images.

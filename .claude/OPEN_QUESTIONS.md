@@ -216,6 +216,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Window and worker sizes:** `gopherwin` opens at 640 x 400, its fetch thread has a 16 KB stack (plan `gopher-gui.md`); check on the board.
 - **Bookmarks file:** `$HOME/.gopher-bookmarks`, `URL TAB title` per line, 100 at most (plan `gopher-bookmarks.md`); whether the terminal `gopher` reads it too is open.
 - **`h` items** are copied to the clipboard until the web browser (17.5) can open them.
+- **Image conversion on the UI thread** (17.1g, plan `gopher-images.md`): `img_convert` runs inside the `UI_IMAGE` callback; if a near-1-MP JPEG freezes the window too long on the board, move it to the worker.
 
 ## Images (17.6)
 - **Limits:** sources over 1 megapixel refused (`EFBIG`); 192 KB of image data per Markdown view; `max_h` 480 (plans `image-lib.md`, `md-images.md`). Revisit with 17.6a's figures.

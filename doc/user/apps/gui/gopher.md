@@ -40,8 +40,26 @@ config set gopher home gopher://sdf.org/
 - **Toolbar**: Back and Forward (greyed when there is nowhere to go), Home,
   and Reload, which reads **Stop** while a page is loading.
 - **Address**: the URL of the page. Type another and press Enter to open it.
-- **Page**: a menu shows each item as its type label (`[DIR]`, `[TXT]`...)
-  and a link; info lines are plain text. A text file shows as a code block,
+- **Page**: a menu shows each item as a small icon for its type and a link
+  (the drawing above shows the icons as `[DIR]` and `[TXT]`); info lines are
+  plain text. If an icon cannot be drawn, the type's label (`[DIR]`) shows in
+  its place. The icons:
+
+  | Icon | Item types |
+  |---|---|
+  | folder | `1` menu |
+  | page with lines | `0` text |
+  | magnifier | `7` search |
+  | globe | `h` web link |
+  | red disc with an X | `3` error |
+  | page with `01` | `9`, `5`, `d` binary files |
+  | framed picture | `g`, `I`, `p` pictures |
+  | note | `s` sound |
+  | monitor | `8`, `T` telnet |
+  | person card | `2` CSO |
+  | page with `?` | any other type |
+
+  A text file shows as a code block,
   in a fixed-width font. Spaces are kept, so ASCII art lines up.
 - **Status line**: `Loading HOST... N KB` while a page comes, then
   `N items` (a menu) or `N lines` (a text), or `Stopped`, or the error
@@ -60,12 +78,12 @@ What happens depends on the item type:
 
 | Item | What it does |
 |---|---|
-| `[DIR]` menu, `[TXT]` text | Opens in the window. |
-| `[ ? ]` search (7) | A box asks for the search terms (its prompt is the item's text); OK opens the answer, a menu, as a page. A search URL that already has terms (from the address field, or Back) opens without asking. |
-| Pictures (`[IMG]`, types `g`, `I`, `p`) | Open in the window as a page of their own, like a menu: Back returns. PNG, JPEG, GIF and BMP are shown in the card's 16 colors, dithered, fitted to the width of the view when opened (Reload fits it again after a resize). Limits: 1 MB file, 1 megapixel; over 1 MB the status says `Image over 1 MB: use Save Page As`, and a file this viewer cannot read says `Can't show NAME: REASON`. To keep the file, use File > Save Page As. |
-| Files (`[BIN]`, `[SND]`) | The Save dialog asks where, starting in the folder of the last save and with the file's name. The file comes in the background (`Saving NAME... N KB`, then `Saved NAME (N KB)`); the page stays as it was. Stop cancels and removes the partial file. |
-| `[WWW]` (`h`) | The web address (`URL:` selectors) is copied to the clipboard; the status says `Web link copied: URL`. |
-| `[TEL]` telnet (8, T) | A box asks `Telnet to HOST:PORT?` (with `(login: NAME)` when the item names one). Yes opens a [Terminal](term.md) running `telnet HOST PORT`. |
+| Menu (`1`), text (`0`) | Opens in the window. |
+| Search (`7`) | A box asks for the search terms (its prompt is the item's text); OK opens the answer, a menu, as a page. A search URL that already has terms (from the address field, or Back) opens without asking. |
+| Pictures (types `g`, `I`, `p`) | Open in the window as a page of their own, like a menu: Back returns. PNG, JPEG, GIF and BMP are shown in the card's 16 colors, dithered, fitted to the width of the view when opened (Reload fits it again after a resize). Limits: 1 MB file, 1 megapixel; over 1 MB the status says `Image over 1 MB: use Save Page As`, and a file this viewer cannot read says `Can't show NAME: REASON`. To keep the file, use File > Save Page As. |
+| Files (binary, sound) | The Save dialog asks where, starting in the folder of the last save and with the file's name. The file comes in the background (`Saving NAME... N KB`, then `Saved NAME (N KB)`); the page stays as it was. Stop cancels and removes the partial file. |
+| Web link (`h`) | The web address (`URL:` selectors) is copied to the clipboard; the status says `Web link copied: URL`. |
+| Telnet (`8`, `T`) | A box asks `Telnet to HOST:PORT?` (with `(login: NAME)` when the item names one). Yes opens a [Terminal](term.md) running `telnet HOST PORT`. |
 | Anything else (CSO, unknown types) | The status line says `Can't open [TYPE] items`. |
 
 Only one fetch runs at a time: opening a page, or another download, while a

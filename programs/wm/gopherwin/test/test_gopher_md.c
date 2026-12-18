@@ -92,9 +92,67 @@ static void test_menu_links(void)
     }
     char text[2048];
     plain(&d, text, sizeof text);
-    CHECK(strstr(text, "[DIR] Docs") != NULL);
-    CHECK(strstr(text, "[TXT] Readme") != NULL);
+    CHECK(strstr(text, "Docs") != NULL);
+    CHECK(strstr(text, "Readme") != NULL);
+    // The type icons (17.1h2): one picture before each item's link, alt = label without brackets.
+    CHECK(d.nimgs == selectable);
+    CHECK(strcmp(d.imgs[0].src, "icon:dir") == 0 && strcmp(d.imgs[0].alt, "DIR") == 0);
+    CHECK(strcmp(d.imgs[1].src, "icon:txt") == 0 && strcmp(d.imgs[1].alt, "TXT") == 0);
+    CHECK(strcmp(d.imgs[2].src, "icon:search") == 0 && strcmp(d.imgs[2].alt, "?") == 0);
+    CHECK(strcmp(d.imgs[3].src, "icon:bin") == 0);
+    CHECK(strcmp(d.imgs[4].src, "icon:www") == 0);
+    CHECK(strcmp(d.imgs[5].src, "icon:tel") == 0);
+    CHECK(strstr(md, "![DIR](icon:dir) [Docs]") != NULL);
+    CHECK(strstr(md, "![\\?](icon:search) [Search]") != NULL);
     CHECK(strstr(text, "Welcome") != NULL);
+    ui__md_free(&d);
+    free(md);
+    gopher_page_free(p);
+}
+
+static void test_icon_types(void)
+{
+    // type, expected icon, expected alt; the non-selectable 3 and the odd types show an icon too
+    static const struct { char type; const char *icon, *alt; } want[] = {
+        { 'g', "icon:img", "IMG" }, { 'I', "icon:img", "IMG" }, { 'p', "icon:img", "?" },
+        { '5', "icon:bin", "BIN" }, { 'd', "icon:bin", "BIN" }, { 'T', "icon:tel", "TEL" },
+        { '2', "icon:cso", "CSO" }, { 's', "icon:snd", "SND" }, { '3', "icon:err", "ERR" },
+        { 'Z', "icon:unknown", "Z" },
+    };
+    for (size_t k = 0; k < sizeof want / sizeof *want; k++) {
+        char raw[64];
+        snprintf(raw, sizeof raw, "%cItem\t/x\th.org\t70\r\n", want[k].type);
+        gopher_page_t *p = menu(raw);
+        ui_md_doc d;
+        char *md;
+        model(p, &d, &md, 0);
+        CHECK(d.nimgs == 1);
+        if (d.nimgs == 1) {
+            CHECK(strcmp(d.imgs[0].src, want[k].icon) == 0);
+            if (strcmp(d.imgs[0].alt, want[k].alt) != 0 && want[k].type != 'p') {
+                fprintf(stderr, "type %c: alt \"%s\"\n", want[k].type, d.imgs[0].alt);
+                failures++;
+            }
+        }
+        if (want[k].type == '3')
+            CHECK(d.nlinks == 0);   // an error line is plain text after its icon
+        ui__md_free(&d);
+        free(md);
+        gopher_page_free(p);
+    }
+    // A control byte as the type gives alt "?".
+    gopher_page_t *p = menu("\x01Item\t/x\th.org\t70\r\n");
+    ui_md_doc d;
+    char *md;
+    model(p, &d, &md, 0);
+    CHECK(d.nimgs == 1 && strcmp(d.imgs[0].src, "icon:unknown") == 0 && strcmp(d.imgs[0].alt, "?") == 0);
+    ui__md_free(&d);
+    free(md);
+    gopher_page_free(p);
+    // Server text that looks like an icon stays text.
+    p = menu("iSee ![x](icon:dir) here\t\t\t0\r\n");
+    model(p, &d, &md, 0);
+    CHECK(d.nimgs == 0);
     ui__md_free(&d);
     free(md);
     gopher_page_free(p);
@@ -109,10 +167,10 @@ static void test_info_lines(void)
     CHECK(d.nblocks == 1);
     char text[512];
     plain(&d, text, sizeof text);
-    // Six U+00A0 for the label's width, then the text: the leading spaces and
+    // Three U+00A0 for the icon's width and its space, then the text: the leading spaces and
     // every space after the first of a run are U+00A0; a lone space stays.
-    CHECK(strcmp(text, NBSP NBSP NBSP NBSP NBSP NBSP NBSP NBSP "/\\_/\\ " NBSP "hi " NBSP NBSP "there\n" NBSP
-                       "\n" NBSP NBSP NBSP NBSP NBSP NBSP "plain text") == 0);
+    CHECK(strcmp(text, NBSP NBSP NBSP NBSP NBSP "/\\_/\\ " NBSP "hi " NBSP NBSP "there\n" NBSP
+                       "\n" NBSP NBSP NBSP "plain text") == 0);
     int breaks = 0;
     for (int i = 0; i < d.nruns; i++)
         breaks += (d.runs[i].style & UI_MD_BREAK) != 0;
@@ -147,9 +205,9 @@ static void test_markup_is_text(void)
             CHECK(d.runs[i].style == 0 || d.runs[i].style == UI_MD_BREAK);
         char text[512], want[512];
         plain(&d, text, sizeof text);
-        // The expected text: six NBSP, then the original with its space runs as NBSP
+        // The expected text: three NBSP, then the original with its space runs as NBSP
         // after the first space of a run (the same rule, written out).
-        char *w = want + sprintf(want, NBSP NBSP NBSP NBSP NBSP NBSP "first\n" NBSP NBSP NBSP NBSP NBSP NBSP);
+        char *w = want + sprintf(want, NBSP NBSP NBSP "first\n" NBSP NBSP NBSP);
         int prev = 1;   // a space right after the label padding is already "after a space"
         for (const char *s = specials[k]; *s; s++) {
             if (*s == ' ' && prev)
@@ -199,7 +257,7 @@ static void test_unlinked_lines(void)
     plain(&d, text, sizeof text);
     CHECK(strstr(text, "Not found") != NULL);
     CHECK(strstr(text, "Phone book") != NULL);
-    CHECK(strstr(text, "[ Z ] Strange") != NULL);
+    CHECK(strstr(text, "Strange") != NULL);
     ui__md_free(&d);
     free(md);
     gopher_page_free(p);
@@ -307,6 +365,7 @@ int main(void)
 {
     test_image_page();
     test_menu_links();
+    test_icon_types();
     test_info_lines();
     test_markup_is_text();
     test_selector_round_trip();

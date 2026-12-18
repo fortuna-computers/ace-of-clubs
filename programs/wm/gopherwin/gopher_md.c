@@ -1,6 +1,8 @@
 // gopherwin: Gopher pages as Markdown (see gopher_md.h).
 #include "gopher_md.h"
 
+#include "gopher_icons.h"
+
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -138,6 +140,23 @@ static void put_text(out_t *o, const char *s, int at_start)
     }
 }
 
+// The picture of a type's icon; its alt text is the label without brackets and
+// spaces, which a failed icon shows as before.
+static void put_icon(out_t *o, char type, const char *label)
+{
+    char alt[8];
+    size_t n = 0;
+    for (const char *s = label; *s != '\0' && n < sizeof alt - 1; s++)
+        if (*s != '[' && *s != ']' && *s != ' ')
+            alt[n++] = *s;
+    alt[n] = '\0';
+    out_str(o, "![");
+    put_text(o, alt, 0);
+    out_str(o, "](icon:");
+    out_str(o, gicon_name(type));
+    out_str(o, ")");
+}
+
 // --- pages
 
 char *gmd_menu(const gopher_page_t *p, size_t *len)
@@ -154,13 +173,13 @@ char *gmd_menu(const gopher_page_t *p, size_t *len)
                 out_str(&o, NBSP);   // an empty line still needs something to hold it
                 continue;
             }
-            // The label's width and its space, so the text lines up with the others.
-            for (int k = 0; k < 6; k++)
+            // The icon's width (2 cells) and its space, so the text lines up with the others.
+            for (int k = 0; k < 3; k++)
                 out_str(&o, NBSP);
             put_text(&o, gopher_text(p, i), 1);
             continue;
         }
-        put_text(&o, label, 1);
+        put_icon(&o, type, label);
         out_put(&o, " ", 1);
         if (!gopher_selectable(p, i)) {
             put_text(&o, gopher_text(p, i), 0);

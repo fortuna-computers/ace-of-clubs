@@ -340,9 +340,13 @@ test_gopher_lib_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/gopher
 
 TESTS += test_gopher_md
 test_gopher_md_SRC   = ../programs/wm/gopherwin/test/test_gopher_md.c ../programs/wm/gopherwin/gopher_md.c \
-                       ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \
+                       ../programs/wm/gopherwin/gopher_icons.c ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \
                        ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
 test_gopher_md_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/gopherwin -I ../sdk/gopher -I ../sdk/ui/md -I ../sdk/md4c
+
+TESTS += test_gopher_icons
+test_gopher_icons_SRC   = ../programs/wm/gopherwin/test/test_gopher_icons.c ../programs/wm/gopherwin/gopher_icons.c
+test_gopher_icons_FLAGS = -I ../programs/wm/gopherwin
 
 TESTS += test_gopher_job
 test_gopher_job_SRC   = ../programs/wm/gopherwin/test/test_gopher_job.c ../programs/wm/gopherwin/gopher_job.c \

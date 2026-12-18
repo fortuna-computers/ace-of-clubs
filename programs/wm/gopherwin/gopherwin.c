@@ -18,6 +18,7 @@
 #include <wm_client.h>
 
 #include "gopher_hist.h"
+#include "gopher_icons.h"
 #include "gopher_job.h"
 #include "gopher_md.h"
 #include "gopher_marks.h"
@@ -733,6 +734,13 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
     (void)event;
     (void)user;
     const ui_md_image_req *r = arg;
+    if (strncmp(r->src, "icon:", 5) == 0) {   // a menu item's type icon (17.1h2)
+        size_t n = 0;
+        const void *fvb = gicon_fvb(r->src + 5, &n);
+        if (fvb == NULL || ui_md_set_image(w, r->index, fvb, n) < 0)
+            ui_md_image_failed(w, r->index);
+        return;
+    }
     if (!app.img_page) {   // 17.1b escapes "![": a page of text has no images
         ui_md_image_failed(w, r->index);
         return;

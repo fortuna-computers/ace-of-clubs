@@ -35,6 +35,14 @@ Processes page of [Settings](apps/gui/settings.md) and press **Kill** on it
 terminal or pipe input or output, is stopped by force after up to 2 seconds.
 If it is a window program, close its window, or kill it from Settings' Processes page.
 
+**`sh: fetch: Not enough space` (any program fails to start).** Internal RAM ran
+out, or is too fragmented for a task stack (up to 16 KB in one block). Run
+`memwatch` (or look at Settings' Processes page): `internal largest` under 16 KB
+confirms it. Reboot to get it back. To find what eats the RAM, run
+`memwatch -l /sd/memwatch.csv &` for a few days and read the log
+([memwatch](apps/shell/memwatch.md)). The kernel's debug console names the stack
+size and the free blocks at the moment of the failure.
+
 **`rm -r` or `du` stops on a deep folder.** A process has 16 open files and a
 tree walk holds one per level, so about 13 levels is the limit.
 

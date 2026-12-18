@@ -539,8 +539,11 @@ static int spawn(const char *name, proc_main_t entry, loader_image_t *image,
         proc_table_free(rec);
         give();
         proc_close_leftovers(&left);
-        ESP_LOGW(TAG, "spawn %s: %s for its task", name,
-                 err == -EAGAIN ? "too many threads" : "no memory");
+        ESP_LOGW(TAG, "spawn %s: %s for its task (stack %zu bytes, internal RAM free %zu, "
+                 "largest block %zu)", name,
+                 err == -EAGAIN ? "too many threads" : "no memory", stack_size,
+                 heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+                 heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
         return err;
     }
     int pid = rec->info.pid;

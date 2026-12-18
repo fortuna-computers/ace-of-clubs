@@ -7,6 +7,7 @@ Ace of Clubs' own text programs, run from the shell.
 - [service](service.md): start, stop and list services
 - [config](config.md): the settings
 - [halt and reboot](power.md)
+- [memwatch](memwatch.md)
 - [wifi](wifi.md)
 - [ntp](ntp.md)
 - [host](host.md)

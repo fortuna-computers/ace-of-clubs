@@ -714,8 +714,10 @@ test_ui_term_LDFLAGS = $(UI_LDFLAGS)
 # objects with it instead of linking libui.a.
 TESTS += test_ui_md
 test_ui_md_SRC     = ../sdk/ui/test/test_ui_md.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
-                     $(wildcard ../sdk/ui/md/*.c) ../sdk/md4c/md4c.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
-test_ui_md_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui -I ../sdk/ui/md $(UI_INC) -I ../sdk/md4c
+                     $(wildcard ../sdk/ui/md/*.c) ../sdk/md4c/md4c.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c \
+                     ../sdk/image/image.c ../sdk/image/image_scale.c ../sdk/image/image_quant.c ../sdk/image/image_fvb.c ../sdk/stb/stb_image.c ../kernel/lib/path.c
+test_ui_md_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui -I ../sdk/ui/md $(UI_INC) -I ../sdk/md4c \
+                     -I ../sdk/image -I ../sdk/stb -idirafter ../sdk/include -Dace_path_resolve=path_resolve -I ../kernel -DFIX_DIR=\"../programs/tests\"
 test_ui_md_LDFLAGS = -fsanitize=undefined $(UI_LDFLAGS)
 
 TESTS += test_ui_md_doc

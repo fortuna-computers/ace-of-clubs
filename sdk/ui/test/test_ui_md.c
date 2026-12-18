@@ -9,6 +9,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -936,8 +937,43 @@ static void test_image_link_lost_narrow(void)
     ui_exit();
 }
 
+// ui_md_images_from_files (17.6d): real files from programs/tests (17.6a's fixtures).
+static void test_images_from_files(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 300, 200);
+    char dir[PATH_MAX];
+    assert(realpath(FIX_DIR, dir) != NULL);     // path_resolve wants an absolute base
+    assert(ui_md_images_from_files(m, dir) == 0);
+    fake_clear();
+    set(m, "![a](img.png)\n");
+    assert(fake_count("image alloc") == 1 && fake_count("upload 0 ") == 1);
+    // Missing file, a URL and an absolute path.
+    fflush(stderr);
+    fake_clear();
+    set(m, "![gone](nope.png)\n\n![web](http://x/y.png)\n");
+    assert(fake_count("image alloc") == 0);
+    repaint(m);
+    assert(fake_count("\"[\"") >= 2);
+    fake_clear();
+    char abs[PATH_MAX], md[PATH_MAX + 32];
+    assert(realpath(FIX_DIR "/img.png", abs) != NULL);
+    snprintf(md, sizeof md, "![abs](%s)\n", abs);
+    assert(ui_md_images_from_files(m, "/nonexistent") == 0);
+    set(m, md);
+    assert(fake_count("image alloc") == 1);
+    // Off: a new page's images stay [alt] and are not asked for.
+    assert(ui_md_images_from_files(m, NULL) == 0);
+    fake_clear();
+    set(m, "![a](img.png)\n");
+    assert(fake_count("image alloc") == 0);
+    assert(ui_md_images_from_files(NULL, "x") == -1);
+    ui_exit();
+}
+
 int main(void)
 {
+    test_images_from_files();
     test_image_requests();
     test_image_answers();
     test_image_failed_and_stale();

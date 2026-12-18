@@ -82,6 +82,7 @@ int ui_md_set_scroll(ui_widget *w, int y);
 int ui_md_find(ui_widget *w, const char *what, unsigned flags);
 int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n);
 int ui_md_image_failed(ui_widget *w, int index);
+int ui_md_images_from_files(ui_widget *w, const char *base_dir);
 
 typedef struct {
     int index;          // the request's id: echo it in the answer
@@ -132,6 +133,16 @@ typedef struct {
 - `ui_md_image_failed` says there is no picture for `index`: `[alt]` stays. 0
   (also for an earlier page's index), or -1 with `EINVAL` (not this page's, or
   already answered).
+- `ui_md_images_from_files(w, base_dir)` answers every `UI_IMAGE` from files, for
+  programs whose images are files (mdview, Help): `src` is relative to `base_dir`
+  (an absolute `src` as is; one with a scheme, `http://...`, fails), the file is
+  read whole (at most 4 MB) and converted with `img_convert` (Floyd-Steinberg, the
+  view's background color, fitted to the request's box). A file that can't be
+  read or converted fails the image, with one line on stderr naming file and
+  reason. `base_dir` is copied; call it again when the page's folder changes,
+  before `ui_md_set_text` (the requests go out during it). `NULL` turns it off.
+  It takes the widget's `UI_IMAGE` and `UI_DESTROYED` callbacks. Add `ACE_UI_MD`
+  as usual: it now carries the image decoders (about 40 KB of code more; `imgsmoke`, which is little else, is 41 KB).
 
 ```c
 ui_find_req req = { .flags = UI_FIND_WRAP };

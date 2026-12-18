@@ -20,8 +20,16 @@ follows its size. Up, Down, PgUp, PgDn, Space, Home and End scroll; so do the
 mouse wheel and the scrollbar. Tab moves the focus from link to link and Enter
 follows the focused link. The page is drawn as described in
 [the Markdown view](../../../developer/gui/ui-md.md) (headings, lists, task lists,
-quotes, code, tables, links, bold, italic, strikethrough; images show as
-`[alt]`).
+quotes, code, tables, links, bold, italic, strikethrough, images).
+
+## Images
+
+Pictures in the page (`![alt](file.png)`) are read from files, the path relative
+to the page's folder (or absolute): PNG, JPEG, GIF, BMP and FVB. A picture shows in
+the card's 16 colors, shrunk to fit the window's width (up to 480 px high). A file that
+is missing, is over 1 megapixel or 4 MB, or a link such as `http://...` leaves `[alt]`
+in its place (and mdview prints a line on its error output). Images inside table
+cells always show `[alt]`.
 
 ## Menus and keys
 

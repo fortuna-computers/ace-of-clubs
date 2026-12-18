@@ -133,7 +133,7 @@ ACE_UI_CODE := $(wildcard $(ACE_SDK)/ui/code/*.c) $(ACE_SDK)/regex/ace_regex.c $
 # The Markdown view (9.2.18): the document model over md4c (unchanged, compiles
 # warning-free), in a widget, with both libraries it needs. A program that shows
 # Markdown adds it to its prerequisites.
-ACE_UI_MD := $(wildcard $(ACE_SDK)/ui/md/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_UI)
+ACE_UI_MD := $(wildcard $(ACE_SDK)/ui/md/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_IMAGE) $(ACE_UI)
 # The Organize Bookmarks dialog (<ui_bookmarks.h>, 17.2e1): with the list and the widget library.
 ACE_UI_BM := $(wildcard $(ACE_SDK)/ui/bm/*.c) $(ACE_UTIL_BM) $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \

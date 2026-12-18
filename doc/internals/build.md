@@ -50,7 +50,7 @@ changed:
   the ELF file `<name>`; a subfolder named `<name>.so` is a Lua C module;
 - folders listed in `rom_subdirs` (such as `tests`) are directories of the disk;
 - every `doc/**/*.md` page is a file of `/sys/doc/` at the same relative path
-  (images are left out);
+  (the `.png` pictures too, not the `.fvb`);
 - the sbase tools are built one ELF each from `programs/sbase/` and the port code in
   `programs/sbase-port/`, from the names in `sbase_tools`;
 - the Teal compiler (`programs/teal/`) is installed as `/sys/sh/tl` and `/sys/lualib/tl.lua`;

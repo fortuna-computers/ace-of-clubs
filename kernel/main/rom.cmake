@@ -34,6 +34,8 @@ set(program_stack_size_ftp 16384)     # library buffers, the resolver, printf an
 set(program_stack_size_tlstest 16384) # a TLS handshake runs on the caller's stack
 set(program_stack_size_play 32768)   # minimp3 decoder scratch (11.11c)
 set(program_stack_size_player 32768) # the decode runs in a ui_watch_fd callback on the main thread
+set(program_stack_size_mdview 32768)  # the image decode runs in a UI_IMAGE callback (17.6d); doc/developer/image.md says 16 KB for the decode, to start: measure
+set(program_stack_size_help 32768)    # as mdview
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
 set(program_sources_imgsmoke ${ACE_IMAGE})
@@ -323,10 +325,10 @@ endforeach()
 
 # The user documentation (doc/, DECISIONS "Documentation on the device (9.12a)"):
 # every .md page as /sys/doc/<same path>, so the links between pages keep working
-# and Help reads /sys/doc/README.md. Images are left out (the Markdown view shows
-# them as [alt]). The folders are not in rom_subdirs: that list is fixed.
+# and Help reads /sys/doc/README.md. The .png pictures go too (Help shows them,
+# 17.6d); .fvb files do not. The folders are not in rom_subdirs: that list is fixed.
 get_filename_component(doc_dir "${CMAKE_CURRENT_LIST_DIR}/../../doc" ABSOLUTE)
-file(GLOB_RECURSE doc_paths CONFIGURE_DEPENDS "${doc_dir}/*.md")
+file(GLOB_RECURSE doc_paths CONFIGURE_DEPENDS "${doc_dir}/*.md" "${doc_dir}/*.png")
 list(SORT doc_paths)
 foreach(path IN LISTS doc_paths)
     file(RELATIVE_PATH relative "${doc_dir}" "${path}")

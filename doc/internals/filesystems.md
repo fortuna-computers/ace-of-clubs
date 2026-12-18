@@ -24,7 +24,7 @@ functions; a path goes to the longest prefix that matches whole components.
 partition through the flash MMU at mount, so a read is a copy from mapped flash. It is read-only (`EROFS`) and has one level of
 subdirectories (`tests`, `lualib`, `etc`). Programs on it load from flash into
 PSRAM like any other. `/sys/doc` holds the user documentation: every `doc/**/*.md`
-page at the same relative path (no images), so Help and the pages' links work
+page at the same relative path (and its `.png` pictures), so Help and the pages' links work
 offline.
 
 The mount is refused, with the reason on the terminal and in the log (then `/sys/init`

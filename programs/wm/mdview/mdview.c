@@ -105,6 +105,22 @@ static void start_or_say(char *const argv[])
 
 // ---- Loading ------------------------------------------------------------------------------------
 
+// Images are answered from files next to the page (a path with no page yet: the current folder).
+static void images_dir(const char *page)
+{
+    char dir[ACE_PATH_SIZE];
+    snprintf(dir, sizeof dir, "%s", page);
+    char *slash = strrchr(dir, '/');
+    if (slash == NULL)
+        strcpy(dir, ".");
+    else if (slash == dir)
+        slash[1] = '\0';
+    else
+        *slash = '\0';
+    if (ui_md_images_from_files(app.md, dir) < 0)
+        fprintf(stderr, "mdview: images: %s\n", strerror(errno));
+}
+
 // Show path (absolute or relative to cwd). On failure an error box and the old page stays.
 static bool load(const char *arg)
 {
@@ -121,11 +137,14 @@ static bool load(const char *arg)
         say(UI_MB_ERROR, "Can't open %s: %s", arg, strerror(errno));
         return false;
     }
+    // The images are asked for during set_text, so the folder comes first.
+    images_dir(path);
     errno = 0;
     int r = ui_md_set_text(app.md, text, len);
     int e = errno != 0 ? errno : ENOMEM;     // its only documented error
     free(text);
     if (r < 0) {
+        images_dir(app.path);
         say(UI_MB_ERROR, "Can't show %s: %s", arg, strerror(e));
         return false;
     }

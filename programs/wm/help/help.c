@@ -125,6 +125,17 @@ static void push(hist_entry *list, int *n, const char *page, int scroll)
 
 enum { NAV_NEW, NAV_BACK, NAV_FORWARD };   // how the page is reached; decides the history
 
+// Pictures are answered from files next to the page.
+static void images_dir(const char *page)
+{
+    char dir[ACE_PATH_SIZE + 16];
+    snprintf(dir, sizeof dir, "%s/%s", HELP_ROOT, page);
+    char *slash = strrchr(dir, '/');
+    *slash = '\0';
+    if (ui_md_images_from_files(app.md, dir) < 0)
+        fprintf(stderr, "help: images: %s\n", strerror(errno));
+}
+
 // Show page (relative to HELP_ROOT; anchor NULL: use scroll). On failure an error box and
 // the old page stays. false then.
 static bool show(const char *page, const char *anchor, int scroll, int how)
@@ -138,10 +149,13 @@ static bool show(const char *page, const char *anchor, int scroll, int how)
         return false;
     }
     int before = ui_md_scroll(app.md);
+    // The images are asked for during set_text, so the page's folder comes first.
+    images_dir(page);
     int r = ui_md_set_text(app.md, text, len);
     int e = errno;
     free(text);
     if (r < 0) {
+        images_dir(app.cur);
         say(UI_MB_ERROR, "Can't open page: %s%s", strerror(e), "");
         return false;
     }

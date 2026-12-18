@@ -13,19 +13,26 @@ $ mdview page.md
 ~ mdview: can't reach the window manager: .*
 ? 1
 
-$ lua -e 'io.open("page.md", "w"):write("# Hello\n\nSome *text* and a [link](#hello).\n"):close()'
+$ lua -e 'io.open("page.md", "w"):write("# Hello\n\nSome *text* and a [link](#hello).\n\n![pic](/sys/tests/img.png)\n\n![gone](nope.png)\n"):close()'
 
 # --- the window manager, its log in a file
 $ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
 true
 
 # --- the window opens with the file's name, and goes with the program
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/mdview", "page.md"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("mdview.err","w") w=P.spawn({"/sys/wm/mdview", "page.md"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "page.md - Viewer"
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
+
+# --- the picture was found (no error line for it), the missing one was named
+$ grep -c 'pic\|img.png' mdview.err
+0
+? 1
+$ grep -c 'nope.png' mdview.err
+1
 
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'

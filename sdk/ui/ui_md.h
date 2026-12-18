@@ -92,6 +92,17 @@ int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n);
 // -1 and EINVAL (bad index, already answered).
 int ui_md_image_failed(ui_widget *w, int index);
 
+// Answer every UI_IMAGE of w from files: src relative to base_dir (an
+// absolute src as is; a src with a scheme, "x://...", fails), read whole
+// (at most 4 MB), converted with img_convert (Floyd-Steinberg, the view's
+// background as bg, fitted to the request's box) and set at once; a file
+// that can't be read or converted fails the image (one stderr line naming
+// the file and the reason). base_dir is copied; call again when the page's
+// folder changes. NULL turns it off. 0, or -1 and errno. It uses w's UI_IMAGE
+// and UI_DESTROYED callbacks (a program using this sets no UI_IMAGE of its
+// own). The program adds ACE_UI_MD (it carries the image decoders).
+int ui_md_images_from_files(ui_widget *w, const char *base_dir);
+
 // Look for what in the text as shown (the same text Copy gives), starting
 // after the selection (before it with UI_FIND_UP), or at the top of the view
 // with no selection. flags: UI_FIND_CASE, UI_FIND_WORD, UI_FIND_UP,

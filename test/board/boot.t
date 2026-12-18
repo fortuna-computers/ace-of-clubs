@@ -60,6 +60,10 @@ README.md
 calc.md
 files.md
 
+# the documentation's pictures are in the ROM too (17.6d)
+$ ls /sys/doc/developer/gui/img/ui-areas.png
+/sys/doc/developer/gui/img/ui-areas.png
+
 $ which ls sh lua vi
 /sys/sh/ls
 /sys/sh/sh

@@ -29,6 +29,9 @@ the arrow keys and press Enter, to show its page. The page follows the
 Home, End, the wheel and the scrollbar scroll; Tab moves the focus from link to
 link and Enter follows it.
 
+The pages show their pictures (the documentation's `.png` files, shrunk to the
+window's width); a picture that can't be shown leaves its `[alt]` text.
+
 ## Links
 
 - `#anchor` scrolls the page to that heading.

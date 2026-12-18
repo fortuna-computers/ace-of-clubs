@@ -15,6 +15,9 @@
 
 #define FILTER "All files|*"
 #define STATUS_H (12 + 4)
+// First guess for the window size; main() widens it to the view's natural width.
+#define WIN_W 520
+#define WIN_H 360
 #define FIND_MAX 64
 
 enum {
@@ -29,6 +32,7 @@ enum { MS_UNDO = 1, MS_REDO = 2, MS_CUT = 4, MS_COPY = 8, MS_DELETE = 16, MS_INS
 static struct {
     ui_window *win;
     ui_widget *view, *status;
+    int want_w;   // the view's natural width, read before layout() fits it to the window
     ui_doc doc;                // path, modified flag and title
     bool show_status;
     char last_find[128];       // what the user typed, for F3 and as the initial text
@@ -367,6 +371,16 @@ static void on_resized(ui_widget *w, int event, void *arg, void *user)
     layout(s->w, s->h);
 }
 
+// The view made itself as wide as one full row: grow the window to match. The
+// size counts when UI_RESIZED comes, which calls layout().
+static void grow_window(int id, void *user)
+{
+    (void)id; (void)user;
+    if (app.want_w != WIN_W && ui_window_resize(app.win, app.want_w, WIN_H) != 0)
+        fprintf(stderr, "hexedit: can't resize the window to %dx%d: %s\n", app.want_w, WIN_H,
+                strerror(errno));
+}
+
 // ---- Start ----------------------------------------------------------------------
 
 int main(int argc, char **argv)
@@ -379,7 +393,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "hexedit: can't reach the window manager: %s\n", strerror(errno));
         return 1;
     }
-    app.win = ui_window_new("Untitled - Hex Editor", 520, 360, UI_RESIZABLE);
+    app.win = ui_window_new("Untitled - Hex Editor", WIN_W, WIN_H, UI_RESIZABLE);
     if (app.win != NULL) {
         app.view = ui_hex_new(app.win, 0, 0, 0, 100);
         app.status = ui_label_new(app.win, 4, 0, 100, 12, "");
@@ -397,6 +411,12 @@ int main(int argc, char **argv)
     ui_on(app.win, UI_CLOSE, on_close, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     ui_doc_init(&app.doc, app.win, "Hex Editor", FILTER, doc_load, doc_save, NULL);
+    // The window's position is only known once the WM has placed it (the first
+    // GEOMETRY); a resize asked before that is overwritten by the placement.
+    // So grow it from a short timer, to the view's natural width (w = 0 above).
+    int vx, vy, vh;
+    ui_widget_rect(app.view, &vx, &vy, &app.want_w, &vh);
+    ui_timer(50, false, grow_window, NULL);
     relayout();
     update_menu(true);
     if (argc == 2)

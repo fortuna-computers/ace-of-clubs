@@ -35,7 +35,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 | 16.5a Link clock smoke test: a `gpu.clock_khz` setting overrides the card's advertised 1.2 MHz, `gputest speed`, and a sweep at 2-16 MHz; stops and reports to Andre (plan `.claude/plans/link-clock.md`; audit 16.5). | plan: link-clock | S |  |
 | 16.5b `sdk/ui` draws dotted lines, focus rectangles and bevels with new card commands, falling back to today's point lists on an older card. Waits for the card (prompt B in `.claude/reviews/16.5-card-offload-audit.md`); plan when it is done. |  | S |  |
-| 16.48 The hex editor (`hexedit`) opens too small by default: open as wide as a full row (plan `.claude/plans/hexedit-width.md`). | plan: hexedit-width | S |  |
 | 16.50 Images over 1 megapixel are refused (a 1280x853 web photo fails): decode JPEG and PNG straight to the size shown (modules/apps/image.md "2026-12-18, Scaled decode (16.50)"). |  |  |  |
 | &nbsp;&nbsp;&nbsp;16.50b `img_decode_fit` with the JPEG path; `img_convert` on it. Needs 16.50a. | plan: image-scaled | M |  |
 | &nbsp;&nbsp;&nbsp;16.50c PNG read row by row, shrunk while reading. | plan: image-scaled | S |  |
@@ -440,6 +439,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.53 sh: a line wider than the screen stays editable: the editor reads the terminal width and tracks its row (`sh_edit.c`, `test_edit`, `doc/user/apps/shell/sh.md`); done 2026-12-18 (hand check in COVERAGE "sh long lines").
 - [x] 16.54 sh: plain echo again after 16.53: the editor tracks row, column and the deferred wrap, sends no needless cursor move or line break; board `sh ntp sbase` 200 passed; done 2026-12-18.
 - [x] 16.55 The board runner switches test mode on the UART boot line's proof (`test/board/run.py`, `test/board/README.md`); done 2026-12-18.
+- [x] 16.48 The hex editor (`hexedit`) opens as wide as a full row (574 px at font 0): grows from a 50 ms timer once the WM has placed the window.
 - [x] 17.2a1 FTP library, pure parts (`sdk/ftp/`: `ftp_url`, `ftp_reply`, `ftp_list`; host-tested; done 2026-12-17).
 - [x] 17.2b `ftp` command-line client (`programs/sh/ftp/`, `doc/user/apps/shell/ftp.md`), test server `programs/tests/ftpserv.lua`, `test/board/ftp.t`; done 2026-12-17.
 - [x] 17.2c1 `ftpwin`: two panes, Connect, browsing, worker (`programs/wm/ftpwin/`, icons to `sdk/ui/ui_fileicons`, `fmt_util`, `doc/user/apps/gui/ftp.md`, `test/board/ftpwin.t`); done 2026-12-17.

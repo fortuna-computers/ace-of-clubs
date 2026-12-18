@@ -17,6 +17,9 @@ changes.
 
 ## The view
 
+The window opens wide enough to show a full row (offset, 16 bytes, ASCII
+column) and the scrollbar.
+
 Each row is 16 bytes: an 8-digit hex offset, the bytes in two groups of eight,
 and the ASCII column (printable characters, `.` for the others). The cursor is
 in the hex pane or the ASCII pane; **Tab** switches. The hex pane takes two hex

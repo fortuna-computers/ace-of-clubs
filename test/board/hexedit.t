@@ -26,7 +26,7 @@ true
 # --- Untitled
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/hexedit"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
-~ window \d+: client \d+, .* "Untitled - Hex Editor"
+~ window \d+: client \d+, \d+,\d+ 574x360.* "Untitled - Hex Editor"
 ...
 
 # --- a file that doesn't exist yet

@@ -228,3 +228,6 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`ftpwin` sizes:** 760 x 440 window, 16 KB worker stack (plan `ftp-gui.md`); check on the board.
 - **`files_fmt` moves to `sdk/util/fmt_util`** with the icons (Andre approved only the icons' move; same reason) (plan `ftp-gui.md`).
 - **Remote browsing during a transfer** is refused (one worker, one session) (17.2c2).
+- **Trace and login:** `ftp_set_trace` can only be set after `ftp_open`, so `ftp -v` cannot show the login (an open variant taking a trace FILE would fix it: an interface choice for Andre); `PASS ****` masking is untested (`sdk/ftp/ftp.h`).
+- **Stack peaks:** `ftp` 16 KB not measured (`rom.cmake`); `ftpwin` 32 KB, main thread 5.4 KB while browsing, Connect dialog not measured.
+- **`ftpwin` overwrite:** "Yes to all" needs custom message box buttons; upload into an existing server folder replaces files silently; the local pane's selection and scroll are not kept across the reload after a transfer (17.2c2/c3).

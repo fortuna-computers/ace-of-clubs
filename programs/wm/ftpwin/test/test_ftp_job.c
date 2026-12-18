@@ -20,7 +20,7 @@ static int failed, passed;
 #define CHECK(c) do { if (c) passed++; else { failed++; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 
 static int lis;
-static volatile int stall_list;   // MLSD: reply 150 and then send nothing for 3 s
+static volatile int stall_list, stall_stor;   // MLSD: reply 150 and then send nothing for 3 s
 static volatile int sessions;
 static char stored[4096];
 static size_t stored_len;
@@ -73,7 +73,17 @@ static void *session(void *arg)
             if (dl < 0 || poll(&p, 1, 3000) <= 0) { say(s, "425 no data\r\n"); continue; }
             int d = accept(dl, NULL, NULL);
             say(s, "150 go\r\n");
-            if (line[0] == 'S') {
+            if (line[0] == 'S' && stall_stor) {
+                for (int k = 0; k < 300; k++) {   // never read: the client's sends back up
+                    struct pollfd q = { .fd = d, .events = POLLIN };
+                    if (poll(&q, 1, 10) > 0 && recv(d, reply, 0, MSG_PEEK | MSG_DONTWAIT) < 0) break;
+                    usleep(10000);
+                }
+                close(d);
+                close(dl);
+                dl = -1;
+                break;
+            } else if (line[0] == 'S') {
                 stored_len = 0;
                 ssize_t r;
                 while ((r = recv(d, stored + stored_len, sizeof stored - stored_len, 0)) > 0) stored_len += (size_t)r;
@@ -222,6 +232,30 @@ int main(void)
     CHECK(n == 2);
     ftp_entries_free(e, n);
     CHECK(sessions == before + 1);
+
+    // a PUT that backs up (the server reads nothing), cancelled: CANCELLED in under 1 s
+    {
+        char big[] = "/tmp/test_ftp_job_big_XXXXXX";
+        int bf = mkstemp(big);
+        unlink(big);
+        static char blk[65536];
+        for (int i = 0; i < 64; i++) CHECK(write(bf, blk, sizeof blk) == (ssize_t)sizeof blk);   // 4 MB
+        lseek(bf, 0, SEEK_SET);
+        stall_stor = 1;
+        r = (fj_req){ .op = FJ_PUT, .a = "/pub/big", .fd = bf };
+        CHECK(ftp_job_submit(j, &r) == 0);
+        usleep(500000);
+        t0 = now_ms();
+        ftp_job_cancel(j);
+        CHECK(finish(mfd, 3000) == FJ_CANCELLED);
+        CHECK(now_ms() - t0 < 1000);
+        stall_stor = 0;
+        close(bf);
+        r = (fj_req){ .op = FJ_LIST, .a = "/pub", .fd = -1 };   // and the worker is usable again
+        CHECK(ftp_job_submit(j, &r) == 0);
+        CHECK(finish(mfd, 3000) == FJ_DONE);
+        ftp_job_result(j, NULL, NULL, text, sizeof text);
+    }
 
     // cancelling an idle worker changes nothing
     ftp_job_cancel(j);

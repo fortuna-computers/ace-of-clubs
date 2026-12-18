@@ -30,8 +30,8 @@ A login that fails shows the server's message in a box, and the window stays not
 
 Both panes list folders first, then files, by name without regard to case, with the Name,
 Size and Modified columns. The label above each pane shows its folder (`Local: /sd/home`,
-`host: /pub`). A `..` row goes up; a double click or Enter on a folder opens it. Files do
-nothing yet in this version.
+`host: /pub`). A `..` row goes up; a double click or Enter on a folder opens it. Select
+several rows with Ctrl+click or Shift+click.
 
 The local pane starts in `$HOME`. The remote pane lists with `MLSD` when the server has it
 and with `LIST` otherwise. While a listing runs the status line says `Listing PATH...` and
@@ -44,7 +44,30 @@ the next request logs in again if the cancel cost the connection.
 | Disconnect | | Close the connection. |
 | Up | Alt+Up | Go to the parent folder of the pane that has the focus. |
 | Refresh / Stop | F5 / Esc | Read both folders again; while a request runs, cancel it. |
+| > Upload, < Download | Ctrl+U, Ctrl+D | Copy the selected files across (see below). |
+
+## Copying files
+
+Select files in one pane and press the button between the panes that points the way:
+**>** uploads the selected local files to the folder shown on the right, **<** downloads the
+selected remote files into the folder shown on the left (also Transfer > Upload, Ctrl+U, and
+Download, Ctrl+D). A button is dim until its pane has a selected file and the window is
+connected and idle. Folders are not copied yet: they give `folders: not yet`.
+
+The files go **one at a time**, in the order of the list. If a target file already exists you
+are asked `NAME exists. Replace it?`: **Yes** replaces it, **No** skips that file, **Cancel**
+queues nothing more (what was already queued still goes). While a file moves the status line
+reads `Downloading NAME (2 of 5)  123 KB / 456 KB  27%  45 KB/s`; afterwards it shows
+`5 files, 1.2 MB in 9 s`, or `3 files done, 1 failed: NAME: the reason`. A file that fails
+does not stop the others. After a download the left pane is read again; after an upload, the
+right one.
+
+**Stop** (the Refresh button while something runs, or Esc) cancels the file being copied and
+drops the rest of the queue. A download that was stopped or failed leaves no partial file.
+The window uses one connection for everything, so while a transfer runs the right pane
+cannot be browsed (`busy: transfer running`); the left one can. Closing the window during a
+transfer asks `A transfer is running. Stop it and quit?`.
 
 The Help menu opens this page. Each request writes one line to the program's standard error
-(`ftpwin: LIST /pub: 12 entries`), which is the window manager's log when started from the
+(`ftpwin: LIST /pub: 12 entries`, `ftpwin: GET /pub/a: 1234 bytes`, `ftpwin: PUT /x: error text`), which is the window manager's log when started from the
 Start menu.

@@ -227,4 +227,4 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Data idle timeout** 30 s (plan `ftp-session.md`).
 - **`ftpwin` sizes:** 760 x 440 window, 16 KB worker stack (plan `ftp-gui.md`); check on the board.
 - **`files_fmt` moves to `sdk/util/fmt_util`** with the icons (Andre approved only the icons' move; same reason) (plan `ftp-gui.md`).
-- **Remote browsing during a transfer** is refused (one worker, one session) (plan `ftp-gui-transfers.md`).
+- **Remote browsing during a transfer** is refused (one worker, one session) (17.2c2).

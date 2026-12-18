@@ -58,9 +58,9 @@ $ sleep 3; wm list
 ...
 ~ window \d+: client \d+, .* "FTP"
 ...
+$ lua h.lua x b
 $ grep -c 'CONNECT 127.0.0.1: ' b.log
 1
-$ lua h.lua x b
 
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'

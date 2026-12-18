@@ -357,6 +357,10 @@ test_ftp_pane_SRC   = ../programs/wm/ftpwin/test/test_ftp_pane.c ../programs/wm/
                       ../sdk/util/fmt_util.c
 test_ftp_pane_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/ftpwin -I ../sdk/ftp -I ../sdk/util
 
+TESTS += test_ftp_queue
+test_ftp_queue_SRC   = ../programs/wm/ftpwin/test/test_ftp_queue.c ../programs/wm/ftpwin/ftp_queue.c
+test_ftp_queue_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/ftpwin
+
 TESTS += test_ftp_cli
 test_ftp_cli_SRC   = ../programs/sh/ftp/test/test_ftp_cli.c ../programs/sh/ftp/ftp_fmt.c
 test_ftp_cli_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ftp -I ../sdk/ftp

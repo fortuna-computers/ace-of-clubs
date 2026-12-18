@@ -46,14 +46,19 @@ ui_widget *ui_term_new(ui_widget *parent, int x, int y, int rows, int cols);
 // Feed bytes from the program (escape sequences and text). 0, or -1 and errno.
 int ui_term_write(ui_widget *t, const void *bytes, size_t len);
 
-// Rows and columns now: they follow the widget's size less the scrollbar
-// (whole cells; the strip left over is painted in the background color), and
+// Rows and columns now: they follow the widget's size less the scrollbar and
+// the inset (whole cells; the strip left over is painted in the background color), and
 // UI_TERM_RESIZED says when they change.
 void ui_term_size(ui_widget *t, int *rows, int *cols);
 
-// Pixel size of rows x cols cells in t's font, and the scrollbar (to size a
-// window or the widget).
+// Pixel size of rows x cols cells in t's font, the inset and the scrollbar (to
+// size a window or the widget).
 ui_size ui_term_pixels(ui_widget *t, int rows, int cols);
+
+// Empty space between the text and the widget's edges: h pixels at the left and
+// at the right (inside the scroll bar), v at the top and the bottom (0-255 each,
+// 0 until set). Rows and columns follow, as after a resize. 0, or -1 with EINVAL.
+int ui_term_set_inset(ui_widget *t, int h, int v);
 
 // Scrollback: the rows that scrolled off the top of the main screen (not the
 // alternate screen's), up to lines of them (default 1000, 0 keeps none, at

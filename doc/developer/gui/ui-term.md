@@ -36,6 +36,7 @@ ui_widget *ui_term_new(ui_widget *parent, int x, int y, int rows, int cols);
 int ui_term_write(ui_widget *t, const void *bytes, size_t len);
 void ui_term_size(ui_widget *t, int *rows, int *cols);
 ui_size ui_term_pixels(ui_widget *t, int rows, int cols);
+int ui_term_set_inset(ui_widget *t, int h, int v);
 int ui_term_set_scrollback(ui_widget *t, int lines);
 void ui_term_clear_scrollback(ui_widget *t);
 int ui_term_set_colors(ui_widget *t, int fg, int bg);
@@ -46,10 +47,15 @@ int ui_term_set_cursor(ui_widget *t, int color, int shape, bool blink);
   (0: 25 x 80). `NULL` and `errno` on failure (logged).
 - `ui_term_write` feeds bytes from the program. 0, or -1 with `errno`.
 - `ui_term_size` gives the rows and columns now. They follow the widget's size
-  less the scroll bar (whole cells; the strip left over is painted in the
+  less the scroll bar and the inset (whole cells; the strip left over is painted in the
   background color), and `UI_TERM_RESIZED` says when they change.
 - `ui_term_pixels` gives the pixel size of `rows` x `cols` cells in the widget's
-  font plus the scroll bar, to size a window or the widget.
+  font plus the inset and the scroll bar, to size a window or the widget.
+- `ui_term_set_inset` sets empty space around the text: `h` pixels at the left and at
+  the right (inside the scroll bar, which stays on the widget's right edge at full
+  height) and `v` at the top and the bottom, 0 to 255 each (0 until set), painted in
+  the background color. Rows and columns follow. A click in the inset counts as the
+  nearest cell. 0, or -1 with `EINVAL` (the old inset stays).
 - `ui_term_set_scrollback` sets how many lines that scrolled off the top of the main
   screen are kept (default 1000; 0 keeps none; at most 100000). The widget's right
   edge is a scroll bar; Shift+PgUp, Shift+PgDn, Shift+Up, Shift+Down and the wheel

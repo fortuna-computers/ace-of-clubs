@@ -1,6 +1,7 @@
 // Host tests for the terminal widget (sdk/ui/term/, task 9.3a) against the
 // fake window manager and the real libvterm. Run with `make test` in kernel/.
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -797,6 +798,70 @@ static void test_paste(void)
     teardown();
 }
 
+// ---- Inset ---------------------------------------------------------------------------
+
+static void test_inset(void)
+{
+    setup();   // 7x14 font; the widget is 40x10 cells and the bar
+    ui_size px = ui_term_pixels(term, 25, 80);
+    assert(px.w == 560 + UI_SCROLL_SIZE && px.h == 350);   // no inset yet
+    assert(ui_term_set_inset(term, 5, 3) == 0);
+    px = ui_term_pixels(term, 25, 80);
+    assert(px.w == 80 * 7 + 10 + UI_SCROLL_SIZE && px.h == 25 * 14 + 6);
+    // The widget keeps its size: fewer cells (280 + bar - 10 - bar = 270 -> 38; 140 - 6 -> 9).
+    int rows, cols;
+    ui_term_size(term, &rows, &cols);
+    assert(rows == 9 && cols == 38 && resized == 1);
+    assert(ui_term_set_inset(term, 5, 3) == 0 && resized == 1);   // same inset: nothing
+    // The text starts inside the inset; the strips are painted around it.
+    put("hello");
+    repaint();
+    log_has("text 5,3 f0 c15 bg0 \"hello\"");
+    log_has("rect 0,0 5x140 c0 fill");                       // left
+    log_has("rect 5,0 266x3 c0 fill");                       // top
+    log_has("rect 271,0 9x140 c0 fill");                     // right of the cells, up to the bar
+    log_has("rect 5,129 266x11 c0 fill");                    // below them
+    // A press in the left inset is the nearest cell: it selects from cell 0,0.
+    fake_press(1, 0, 1, 1, true);
+    flush();
+    fake_move(1, 5 + 5 * 7 + 1, 3 + 1, 1);
+    flush();
+    fake_press(1, 0, 5 + 5 * 7 + 1, 3 + 1, false);
+    flush();
+    clip_is("hello");
+    // Presses in the right inset count as the last column.
+    put("\033[?1000h");
+    fake_press(1, 0, 5 + 38 * 7 + 3, 3 + 14 + 1, true);   // in the right inset
+    flush();
+    fake_press(1, 0, 5 + 38 * 7 + 3, 3 + 14 + 1, false);
+    flush();
+    input_is("\033[M F\"\033[M#F\"");   // last column 37 -> 33 + 37, row 1 -> 34
+    // In the left inset: column 1 (the nearest cell).
+    fake_press(1, 0, 1, 1, true);
+    flush();
+    fake_press(1, 0, 1, 1, false);
+    flush();
+    input_is("\033[M !!\033[M#!!");
+    // The bar stays at the widget's right edge: a press there is not the program's.
+    int x, y, w, h;
+    ui_widget_rect(term, &x, &y, &w, &h);
+    fake_press(1, 0, w - UI_SCROLL_SIZE / 2, h / 2, true);
+    flush();
+    fake_press(1, 0, w - UI_SCROLL_SIZE / 2, h / 2, false);
+    flush();
+    input_is("");
+    // Errors keep the old inset.
+    assert(ui_term_set_inset(term, -1, 0) == -1 && errno == EINVAL);
+    assert(ui_term_set_inset(term, 0, 256) == -1 && errno == EINVAL);
+    assert(ui_term_set_inset(win, 1, 1) == -1 && errno == EINVAL);
+    ui_term_size(term, &rows, &cols);
+    assert(rows == 9 && cols == 38);
+    assert(ui_term_set_inset(term, 0, 0) == 0);
+    ui_term_size(term, &rows, &cols);
+    assert(rows == 10 && cols == 40);
+    teardown();
+}
+
 // ---- Mouse reports --------------------------------------------------------------------
 
 static void test_mouse_reports(void)
@@ -986,6 +1051,7 @@ int main(void)
     test_default_colors();
     test_damage_only();
     test_strips();
+    test_inset();
     test_attrs();
     test_scroll();
     test_cursor();

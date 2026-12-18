@@ -56,7 +56,6 @@ static const int font_cell[5][2] = { { 7, 14 }, { 8, 15 }, { 8, 16 }, { 8, 16 },
 static struct {
     ui_window *win;
     ui_widget *term;
-    ui_widget *back;      // under the terminal: the inset shows its background color
     int win_w, win_h;     // the window's client size
     int master;
     pid_t child;
@@ -265,28 +264,13 @@ static void inset_px(const ts_config *cfg, int *x, int *y)
     *y = cfg->inset_v * font_cell[cfg->font][1];
 }
 
-// The widgets for a client size of w x h: the backdrop fills it, the terminal
-// sits inside the inset. The side inset is on the left only: the terminal
-// widget runs to the window's right edge, so its scroll bar stays attached there.
+// The terminal fills the window: it draws the inset itself, so its scroll bar
+// stays on the window's right edge.
 static void layout(int w, int h)
 {
-    int ix, iy;
-    inset_px(&app.cfg, &ix, &iy);
     app.win_w = w;
     app.win_h = h;
-    ui_widget_move(app.back, 0, 0, w, h);
-    ui_widget_move(app.term, ix, iy, w - ix > 0 ? w - ix : 1, h - 2 * iy > 0 ? h - 2 * iy : 1);
-}
-
-static int back_proc(ui_widget *w, int msg, void *arg)
-{
-    if (msg == UI_MSG_PAINT) {
-        int x, y, width, height;
-        ui_widget_rect(w, &x, &y, &width, &height);
-        ui_draw_rect(w, 0, 0, width, height, app.cfg.bg, true);
-        return 1;
-    }
-    return ui_default_proc(w, msg, arg);
+    ui_widget_move(app.term, 0, 0, w, h);
 }
 
 static void on_window_resized(ui_widget *w, int event, void *arg, void *user)
@@ -351,12 +335,12 @@ static void apply_settings(const ts_config *cfg)
     ui_term_set_colors(app.term, cfg->fg, cfg->bg);
     ui_term_set_cursor(app.term, cfg->cursor_color, cfg->cursor_shape, cfg->cursor_blink);
     ui_term_set_scrollback(app.term, cfg->scrollback);
-    ui_widget_invalidate(app.back);
+    int ix, iy;
+    inset_px(cfg, &ix, &iy);
+    ui_term_set_inset(app.term, ix, iy);
     if (size_changed && !is_maximized()) {
-        int ix, iy;
-        inset_px(cfg, &ix, &iy);
         ui_size px = ui_term_pixels(app.term, rows, cols);
-        ui_window_resize(app.win, px.w + ix, px.h + 2 * iy);   // the widgets follow in on_window_resized
+        ui_window_resize(app.win, px.w, px.h);   // the widgets follow in on_window_resized
     } else {
         layout(app.win_w, app.win_h);   // a maximized window keeps its size: rows x cols change
     }
@@ -472,10 +456,9 @@ int main(int argc, char **argv)
     }
     int ix, iy;
     inset_px(&app.cfg, &ix, &iy);
-    app.win = ui_window_new("Terminal", cols * font_cell[font][0] + UI_SCROLL_SIZE + ix,
+    app.win = ui_window_new("Terminal", cols * font_cell[font][0] + UI_SCROLL_SIZE + 2 * ix,
                             rows * font_cell[font][1] + 2 * iy, UI_RESIZABLE);
-    app.back = app.win != NULL ? ui_widget_new(app.win, back_proc, 0, 0, 1, 1, 0) : NULL;
-    app.term = app.back != NULL ? ui_term_new(app.win, 0, 0, rows, cols) : NULL;
+    app.term = app.win != NULL ? ui_term_new(app.win, 0, 0, rows, cols) : NULL;
     if (app.term == NULL) {
         fprintf(stderr, "term: can't make the window: %s\n", strerror(errno));
         ui_exit();
@@ -485,8 +468,9 @@ int main(int argc, char **argv)
     ui_term_set_colors(app.term, app.cfg.fg, app.cfg.bg);
     ui_term_set_cursor(app.term, app.cfg.cursor_color, app.cfg.cursor_shape, app.cfg.cursor_blink);
     ui_term_set_scrollback(app.term, app.cfg.scrollback);
+    ui_term_set_inset(app.term, ix, iy);
     ui_size px = ui_term_pixels(app.term, rows, cols);
-    layout(px.w + ix, px.h + 2 * iy);
+    layout(px.w, px.h);
 
     static const wm_menu_item menu[] = {
         { 0, 0, 0, 0, 0, "File" },

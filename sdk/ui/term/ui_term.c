@@ -65,6 +65,7 @@ typedef struct {
     char *collect;               // output gathered into one event (a paste)
     size_t collect_len, collect_cap;
     bool collecting;
+    int inset_h, inset_v;        // empty pixels left and right, above and below the cells
 } term;
 
 static int term_proc(ui_widget *w, int msg, void *arg);
@@ -95,7 +96,8 @@ static void invalidate_cells(ui_widget *w, int row0, int row1, int col0, int col
     if (t->offset > 0)
         invalidate_text(w);
     else
-        ui_widget_invalidate_rect(w, col0 * cw, row0 * ch, (col1 - col0) * cw, (row1 - row0) * ch);
+        ui_widget_invalidate_rect(w, t->inset_h + col0 * cw, t->inset_v + row0 * ch, (col1 - col0) * cw,
+                                  (row1 - row0) * ch);
 }
 
 // ---- Rows: the scrollback and the screen ---------------------------------------
@@ -528,7 +530,7 @@ static void paint_run(ui_widget *w, int row, int col, int n, const pen *p, size_
     cell_size(w, &cw, &ch);
     term *t = ui_widget_data(w);
     t->run[bytes] = '\0';
-    int x = col * cw, y = row * ch;
+    int x = t->inset_h + col * cw, y = t->inset_v + row * ch;
     ui_draw_text(w, x, y, t->run, p->fg, p->bg);
     if (p->underline)
         ui_draw_rect(w, x, y + ch - 2, n * cw, 1, p->fg, true);
@@ -575,7 +577,7 @@ static void paint_row(ui_widget *w, term *t, int row, int col0, int col1)
     if (show && row == t->cursor.row && t->cursor.col >= col0 && t->cursor.col < col1) {
         int cw, ch;
         cell_size(w, &cw, &ch);
-        int x = t->cursor.col * cw, y = row * ch;
+        int x = t->inset_h + t->cursor.col * cw, y = t->inset_v + row * ch;
         if (t->cursor_shape == VTERM_PROP_CURSORSHAPE_UNDERLINE)
             ui_draw_rect(w, x, y + ch - 2, cw, 2, t->cursor_color, true);
         else if (t->cursor_shape == VTERM_PROP_CURSORSHAPE_BAR_LEFT)
@@ -593,13 +595,23 @@ static void paint(ui_widget *w, term *t, const ui_paint *p)
     t->blink_text_seen = false;
     // The strips beside and below the whole cells.
     int bg = t->flash ? t->fg : t->bg;
-    int right = t->cols * cw, bottom = t->rows * ch, edge = text_width(w);
+    int left = t->inset_h, top = t->inset_v;
+    int right = left + t->cols * cw, bottom = top + t->rows * ch, edge = text_width(w);
+    if (left > 0)
+        ui_draw_rect(w, 0, 0, left < edge ? left : edge, w->h, bg, true);
+    if (top > 0)
+        ui_draw_rect(w, left, 0, right - left, top, bg, true);
     if (edge > right)
         ui_draw_rect(w, right, 0, edge - right, w->h, bg, true);
     if (w->h > bottom)
-        ui_draw_rect(w, 0, bottom, right, w->h - bottom, bg, true);
-    int row0 = p->y / ch, row1 = (p->y + p->h - 1) / ch;
-    int col0 = p->x / cw, col1 = (p->x + p->w - 1) / cw;
+        ui_draw_rect(w, left, bottom, right - left, w->h - bottom, bg, true);
+    // The damage rect is in widget pixels: to cells, from the grid's origin.
+    int px0 = p->x - left < 0 ? 0 : p->x - left, py0 = p->y - top < 0 ? 0 : p->y - top;
+    int px1 = p->x + p->w - 1 - left, py1 = p->y + p->h - 1 - top;
+    if (px1 < 0 || py1 < 0)
+        return;
+    int row0 = py0 / ch, row1 = py1 / ch;
+    int col0 = px0 / cw, col1 = px1 / cw;
     row1 = row1 < t->rows - 1 ? row1 : t->rows - 1;
     col1 = col1 < t->cols - 1 ? col1 : t->cols - 1;
     for (int row = row0; row <= row1; row++)
@@ -615,6 +627,8 @@ static void cell_at(ui_widget *w, int x, int y, int *row, int *col, int *dir)
     term *t = ui_widget_data(w);
     int cw, ch;
     cell_size(w, &cw, &ch);
+    y -= t->inset_v;
+    x -= t->inset_h;
     int r = y < 0 ? -1 : y / ch, c = x < 0 ? 0 : x / cw;
     if (dir != NULL)
         *dir = r < 0 ? -1 : r >= t->rows ? 1 : 0;
@@ -635,7 +649,7 @@ static void invalidate_lines(ui_widget *w, term *t, long l0, long l1)
     int r0 = l0 < top ? 0 : (int)(l0 - top), r1 = l1 > top + t->rows - 1 ? t->rows - 1 : (int)(l1 - top);
     int cw, ch;
     cell_size(w, &cw, &ch);
-    ui_widget_invalidate_rect(w, 0, r0 * ch, t->cols * cw, (r1 - r0 + 1) * ch);
+    ui_widget_invalidate_rect(w, t->inset_h, t->inset_v + r0 * ch, t->cols * cw, (r1 - r0 + 1) * ch);
 }
 
 // 1 when a selection went to the clipboard, 0 when there is none, -1 on error.
@@ -1061,6 +1075,26 @@ static void destroy(term *t)
     t->blink_timer = t->flash_timer = t->autoscroll_timer = -1;
 }
 
+// Rows and columns for a widget of w x h pixels (whole cells inside the inset and
+// the bar; at least one): resize the screen and say so when they change.
+static void fit_cells(ui_widget *w, term *t, int width, int height)
+{
+    int cw, ch;
+    cell_size(w, &cw, &ch);
+    int cols = (width - UI_SCROLL_SIZE - 2 * t->inset_h) / cw;
+    int rows = (height - 2 * t->inset_v) / ch;
+    cols = cols < 1 ? 1 : cols > MAX_CELLS ? MAX_CELLS : cols;
+    rows = rows < 1 ? 1 : rows > MAX_CELLS ? MAX_CELLS : rows;
+    if (t->vt == NULL || (rows == t->rows && cols == t->cols)) {
+        ui_widget_invalidate(w);   // the strips' size changed
+        return;
+    }
+    if (set_rows_cols(w, t, rows, cols) != 0)
+        ui__fail("ui_term", ENOMEM, "resize to %dx%d: out of memory", rows, cols);
+    else
+        ui_emit(w, UI_TERM_RESIZED, NULL);
+}
+
 static int term_proc(ui_widget *w, int msg, void *arg)
 {
     term *t = ui_widget_data(w);
@@ -1083,18 +1117,7 @@ static int term_proc(ui_widget *w, int msg, void *arg)
         if (t->bar != NULL)
             ui_widget_move(t->bar, s->w > UI_SCROLL_SIZE ? s->w - UI_SCROLL_SIZE : 0, 0, UI_SCROLL_SIZE,
                            s->h);
-        int cols = (s->w - UI_SCROLL_SIZE) / cw < 1 ? 1 : (s->w - UI_SCROLL_SIZE) / cw;
-        int rows = s->h / ch < 1 ? 1 : s->h / ch;
-        cols = cols > MAX_CELLS ? MAX_CELLS : cols;
-        rows = rows > MAX_CELLS ? MAX_CELLS : rows;
-        if (t->vt == NULL || (rows == t->rows && cols == t->cols)) {
-            ui_widget_invalidate(w);   // the strip's size changed
-            return 1;
-        }
-        if (set_rows_cols(w, t, rows, cols) != 0)
-            ui__fail("ui_term", ENOMEM, "resize to %dx%d: out of memory", rows, cols);
-        else
-            ui_emit(w, UI_TERM_RESIZED, NULL);
+        fit_cells(w, t, s->w, s->h);
         return 1;
     }
     case UI_MSG_FOCUS_IN:
@@ -1222,10 +1245,26 @@ void ui_term_size(ui_widget *w, int *rows, int *cols)
 ui_size ui_term_pixels(ui_widget *w, int rows, int cols)
 {
     int cw, ch;
-    if (!ui__alive(w, "ui_term_pixels"))
+    term *t = get(w, "ui_term_pixels");
+    if (t == NULL)
         return (ui_size){ 0, 0 };
     cell_size(w, &cw, &ch);
-    return (ui_size){ cols * cw + UI_SCROLL_SIZE, rows * ch };
+    return (ui_size){ cols * cw + 2 * t->inset_h + UI_SCROLL_SIZE, rows * ch + 2 * t->inset_v };
+}
+
+int ui_term_set_inset(ui_widget *w, int h, int v)
+{
+    term *t = get(w, "ui_term_set_inset");
+    if (t == NULL)
+        return -1;
+    if (h < 0 || h > 255 || v < 0 || v > 255)
+        return ui__fail("ui_term_set_inset", EINVAL, "inset %d,%d out of range 0-255", h, v);
+    if (h == t->inset_h && v == t->inset_v)
+        return 0;
+    t->inset_h = h;
+    t->inset_v = v;
+    fit_cells(w, t, w->w, w->h);
+    return 0;
 }
 
 int ui_term_set_colors(ui_widget *w, int fg, int bg)

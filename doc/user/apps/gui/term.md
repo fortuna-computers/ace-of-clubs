@@ -29,7 +29,7 @@ black, Black on white, Green phosphor, Amber, or Custom when the colors match no
 **font** (Change... opens the font dialog), the **foreground**, **background** and
 **cursor** colors, the cursor shape (block, underline, bar), whether it blinks, the
 scrollback size (0 to 100000 lines) and the insets (empty space around the text: the
-side inset in characters at the left (the scroll bar stays at the window's right edge), the top inset
+side inset in characters at the left and the right of the text (the scroll bar stays at the window's right edge), the top inset
 in lines above and below, each 0 to 20, shown in the background color). OK applies it to this window at once (a new font
 or inset keeps the rows and columns by resizing the window, unless it is maximized) and saves it in
 `[term]` for terminals opened afterwards; other open terminals keep theirs. Cancel changes

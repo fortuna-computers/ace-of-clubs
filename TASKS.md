@@ -44,7 +44,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 | 16.39 Audio: bad sound and XM. Likely cause (2026-12-15): an I2S framing fault (headphones clean only at volume 4-10 %; speaker never); XM through libxm. Decisions: `modules/kernel/audio.md` "Audio quality (16.39)", `modules/apps/player.md` "XM playback (16.39)". |  |  |  |
-| 16.42 Bug: the GUI terminal's horizontal inset (`term` Configure dialog, setting `inset_h`, `ui_term`) moves the scroll bar to the left; the scroll bar should stay attached to the window's right edge, with the inset only as empty space between the text and the edges. Done 2026-12-15: the side inset is on the left only; a right gap needs a margin in `ui_term` (open) | `term-inset.md` | S | Sonnet |
 | 16.45 Test mode safeguard: the board stayed in test mode after a killed or failed board run (2026-12-17). Runner survives SIGTERM/SIGHUP, `make board-test-off`, a boot line when test mode is on, skill rule. | `test-mode-safeguard.md` | S | Sonnet |
 
 
@@ -426,6 +425,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.30 A drop-down in a modal dialog hangs it (a closed popup is destroyed on the WM at once, not at the reap a dialog run inside a callback never reaches).
 - [x] 16.37 Files (a held Enter no longer repeats into the window the focus moved to; it opened a hex editor per repeat after a rename dialog).
 - [x] 16.40 Markdown widget (`ui_md`) (inline code spans stay on one line when they fit).
+- [x] 16.42 Bug: the GUI terminal's inset moved the scroll bar (done 2026-12-17: `ui_term_set_inset`; the widget paints the inset, the bar stays on the window's right edge).
 - [x] 16.9 fd use-after-free in threaded processes (a syscall holds its own reference to the file; plan fd-refs.md).
 - [x] 16.28 GUI flicker (a-e: WM back buffers, sdk/ui repaints less, scrolling moves pixels; plans flicker-*.md).
 - [x] 16.38 Files list (a: ui_list icons, columns, header; b: Files shows icons per row, Size and Modified columns, transparent icons; plans list-columns.md, files-list-columns.md).

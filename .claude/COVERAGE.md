@@ -494,6 +494,7 @@ On purpose, or not possible from the UART:
   and a resize while editing.
 
 ## Checks by hand
+- **Terminal inset (16.42)**: `term` with Side inset 2 and Top inset 1 (Edit > Settings): the scroll bar stays at the window's right edge, full height; empty space on all four sides of the text; selecting by dragging from the empty space works.
 - **Fast window drag (9.25a)**: drag the Calculator around very fast for a while with the UART console open. Expected: no plain block left on the desktop and no `event ring full: dropped N Exposes` warning. A block without the warning means the loss is elsewhere (TASKS 9.25b). Non-Expose drops only are harmless.
 
 - Home root (9.21): the house icon is drawn well; `home` is first in the tree; entering a folder from `sd > home` moves the selection to `home > ...`; a New Folder in home refreshes an expanded `sd > home` too; Rename, Delete and Cut are greyed on `$HOME` itself from both copies.

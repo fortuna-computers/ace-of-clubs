@@ -1,15 +1,12 @@
 # Failures
 
-2026-12-18, commit 8c42e96 (no DEV.lock). Host `make test` and `make examples-test` green.
+Date: 2026-12-18. Commit tested: 50f30b2. Host `make test` and `make examples-test` green.
+Board battery: 1401 passed, 3 failed, 1 skipped (1565 s). Board was fully reset by Andre before the run.
 
-First `make board-test` (after a `make reset`): 1397 passed, 7 failed, 1 skipped in 1593 s. 17 typed lines came back garbled and were retyped. Reruns of the failing files could NOT be done: `set_test_mode(True)` fails on the debug USB port (garbled kshell echo), so no failure below is confirmed as flake or real.
+Reruns were NOT possible: test mode stayed on and `make board-test-off` fails ("TEST MODE IS STILL ON", debug USB port not answering). Flake vs real is unknown.
 
-- ftpwin.t:70 `export HOME=$PWD`: `sh: export: command not found` (exit 127). Likely real (the shell has no `export`), or a garbled-typing effect.
-- game.t:22 gametest: 6 failed. `game_open(GAME_FULLSCREEN)` got ENODEV (19) at line 302, then lines 303, 305, 313, 317 and 318 follow from it.
-- gamelua.t:9: "the WM refused nothing" (1 of 18 failed). Same fullscreen cause probable.
-- gfx.t:8 gputest line 375: `card_mode() == FC_MODE_TERMINAL` false. Probably an effect of the fullscreen failures above.
-- help.t:36: `grep -ci 'refused\|error' wm.log` gave 1, expected 0. Probably the same WM refusal.
-- ntp.t:46: `ntp | grep '^state'` gave `synced`, expected `off`. The test assumes Wi-Fi/NTP is off; the board had it synced. Looks like environment, not a bug.
-- wm.t:23 wmtest line 725: `error_event(EINVAL, WM_MENU_POPUP, win, 1000)` got errno 122 (EMSGSIZE). Possibly a real regression from WM protocol 11 (16.46b/c).
+- ftpwin.t:70 `$ export HOME=$PWD` and :72 `$ sleep 5; wm list`: `export` does not exist in sh (same as the 8c42e96 run, so real; the test needs fixing, not the board).
+- gamelua.t:9 `lua /sys/tests/gamelua.lua`: "FAIL: the WM refused nothing" (17 passed, 1 failed). Earlier run failed here too with game_open(GAME_FULLSCREEN) ENODEV; now fewer symptoms. Probably real (WM fullscreen handover / protocol 11).
 
-Tool problem: test mode turns on only some of the time (the first run after a hard reset worked; the others aborted at `test/board/run.py:683`, garbled kshell echo). After the last attempt the board is probably still in test mode and `make board-test-off` fails: needs a hand reset/USB replug. Needs a DEVELOP look at `set_test_mode`.
+Fixed since 8c42e96 run: game.t:22, gfx.t:8, help.t:36, ntp.t:46, wm.t:23 now pass.
+Also: "13 typed lines came back garbled and were typed again" (debug link noisy).

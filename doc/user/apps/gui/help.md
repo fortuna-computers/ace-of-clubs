@@ -26,7 +26,8 @@ The tree is the list in the documentation's `README.md`: **Contents** first,
 then one node per link, the top level opened. Click a node, or move to it with
 the arrow keys and press Enter, to show its page. The page follows the
 [Markdown view](../../../developer/gui/ui-md.md): Up, Down, PgUp, PgDn, Space,
-Home, End, the wheel and the scrollbar scroll; Tab moves the focus from link to
+Home, End, the wheel and the scrollbar scroll (a code block wider than the page
+has its own bar, also moved by Shift+wheel); Tab moves the focus from link to
 link and Enter follows it.
 
 The pages show their pictures (the documentation's `.png` files, shrunk to the

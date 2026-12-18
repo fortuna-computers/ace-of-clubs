@@ -169,18 +169,63 @@ static void test_headings(void)
 
 static void test_code(void)
 {
-    // Width 300: (300 - 8 - 8) / 7 = 40 cells per line.
+    // Width 300: (300 - 8 - 8) / 7 = 40 cells fit; a longer line scrolls (16.49), it never wraps.
     char src[200] = "```\n";
     for (int i = 0; i < 100; i++) strcat(src, "x");
     strcat(src, "\n```");
     lay_out(src, 300, false);
-    CHECK(lay.nfrags == 3);
-    CHECK(lay.frags[0].len == 40 && lay.frags[1].len == 40 && lay.frags[2].len == 20);
-    CHECK(lay.frags[0].x == 8 && lay.frags[0].y == 8 && lay.frags[2].y == 8 + 28);
-    CHECK(lay.frags[0].style & UI_MD_CODE);
+    CHECK(lay.nfrags == 1 && lay.frags[0].len == 100);
+    CHECK(lay.frags[0].x == 8 && lay.frags[0].y == 8 && (lay.frags[0].style & UI_MD_CODE));
+    CHECK(lay.nwides == 1 && lay.frags[0].wide == 0);
+    const ui_md_wide *wd = &lay.wides[0];
+    CHECK(wd->block == 0 && wd->x == 8 && wd->y == 8 && wd->w == 284 && wd->h == CH);
+    CHECK(wd->content_w == 100 * CW && wd->bar_y == 8 + CH + 4);
     const ui_md_deco *box = deco(UI_MD_D_BOX, 0);
-    CHECK(count_decos(UI_MD_D_BOX) == 1 && box->x == 4 && box->y == 4 && box->w == 292 && box->h == 3 * 14 + 8);
-    CHECK(lay.height == 4 + 3 * 14 + 8 + 4);
+    CHECK(count_decos(UI_MD_D_BOX) == 1 && box->x == 4 && box->y == 4 && box->w == 292
+          && box->h == CH + 8 + UI_MD_HBAR_H);
+    CHECK(lay.height == 4 + CH + 8 + UI_MD_HBAR_H + 4);
+    // A line that fits (even exactly): no bar, as before.
+    lay_out("```\nabc\n```", 300, false);
+    CHECK(lay.nwides == 0 && lay.frags[0].wide == -1);
+    box = deco(UI_MD_D_BOX, 0);
+    CHECK(box->h == CH + 8 && lay.height == 4 + CH + 8 + 4);
+    memset(src, 0, sizeof src);
+    strcpy(src, "```\n");
+    for (int i = 0; i < 40; i++) strcat(src, "x");
+    strcat(src, "\n```");
+    lay_out(src, 300, false);
+    CHECK(lay.nwides == 0);
+    src[4 + 40] = 'x'; strcpy(src + 4 + 41, "\n```");
+    lay_out(src, 300, false);
+    CHECK(lay.nwides == 1 && lay.wides[0].content_w == 41 * CW);
+    // Several lines, one long: the widest sets content_w; the box has all the lines.
+    lay_out("```\nab\nabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz\nc\n```", 300, false);
+    CHECK(lay.nwides == 1 && lay.wides[0].content_w == 52 * CW && lay.wides[0].h == 3 * CH);
+    CHECK(lay.nfrags == 3);
+    // A tab past the edge goes on to the next stop (no clamp): col 38 -> 40 -> 44.
+    {
+        char t[200] = "```\n";
+        for (int i = 0; i < 38; i++) strcat(t, "a");
+        strcat(t, "\tb\t\tc\n```");
+        lay_out(t, 300, false);
+        CHECK(lay.nfrags == 3 && lay.frags[1].x == 8 + 40 * CW && lay.frags[2].x == 8 + 48 * CW);
+        CHECK(lay.nwides == 1 && lay.wides[0].content_w == 49 * CW);
+    }
+    // In a list and in a quote: the text area follows the indent.
+    lay_out("- a\n\n  ```\n  0123456789012345678901234567890123456789012345678901234567890123456789\n  ```", 300, false);
+    CHECK(lay.nwides == 1 && lay.wides[0].x > 8 && lay.wides[0].x == lay.frags[lay.nfrags - 1].x);
+    CHECK(lay.wides[0].x + lay.wides[0].w <= 300 - 4);
+    lay_out("> ```\n> 0123456789012345678901234567890123456789012345678901234567890123456789\n> ```", 300, false);
+    CHECK(lay.nwides == 1 && lay.wides[0].x > 8);
+    // Two wide blocks, in order, each with its own block and frags; paragraphs around have none.
+    lay_out("p\n\n```\n0123456789012345678901234567890123456789012345678901234567890123456789\n```\n\nq\n\n"
+            "```\n9876543210987654321098765432109876543210987654321098765432109876543210\n```\n\nr", 300, false);
+    CHECK(lay.nwides == 2 && lay.wides[0].block == 1 && lay.wides[1].block == 3);
+    CHECK(lay.wides[0].y < lay.wides[1].y);
+    int nw = 0, nn = 0;
+    for (int i = 0; i < lay.nfrags; i++) { if (lay.frags[i].wide >= 0) nw++; else nn++; }
+    CHECK(nw == 2 && nn == 3);
+    CHECK(ui__md_frag_of(&lay, 0) == 0 && ui__md_frag_of(&lay, 1000000) == -1);
     // A tab at column 1 skips to column 4 (3 spaces); an empty line takes a line.
     expect("```\na\tb\n\nc\n```", 300, "8 8 \"a\" c; 8 36 \"b\" c; 36 8 \"c\" c");
     // Inline code: a background 1 px wider each side.

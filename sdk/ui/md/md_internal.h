@@ -85,7 +85,8 @@ extern void *(*ui__md_realloc)(void *p, size_t n);
 // the brackets around alt text), which lives in the layout's gen buffer.
 // style: the run's bits (never UI_MD_BREAK) plus UI_MD_BOLD for headings and
 // table headers, UI_MD_DIM for H4-H6 and alt text.
-typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; } ui_md_frag;
+// wide: the index into layout.wides of the scrolling code block the fragment is in, or -1.
+typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; int16_t wide; } ui_md_frag;
 
 // Decorations, drawn before the fragments. BOX: a code block's or inline
 // code's background; CHECK/CHECKED: a task item's box (drawn, not a glyph).
@@ -94,6 +95,15 @@ typedef struct { uint8_t kind; int x, y, w, h; } ui_md_deco;
 
 // A link's box on one line (a link wrapped over two lines has two), or a linked picture's box.
 typedef struct { int x, y, w, h; int link; } ui_md_hit;
+
+// A code block whose longest line is wider than its box (16.49): it never wraps
+// and has its own horizontal bar in a strip of HBAR_H px at the bottom of the
+// box. x, y, w, h: the text area inside the box; content_w: the longest line's
+// width in px; bar_y: the top of the bar strip (x to x + w, HBAR_H high). The box
+// reaches CODE_PAD above y and ends under the strip. The block's fragments keep
+// their unscrolled x (they run past the box); the widget adds the offset.
+typedef struct { int block; int x, y, w, h; int content_w; int bar_y; } ui_md_wide;
+enum { UI_MD_HBAR_H = 8, UI_MD_CODE_PAD = 4 };
 
 // A picture's size, per doc image (17.6c): w or h 0 for none ("[alt]" shows).
 typedef struct { int w, h; } ui_md_isize;
@@ -111,6 +121,7 @@ typedef struct {
     int *block_y;                       // per doc block: its top y
     int *img_y;                         // per doc image: the top y of its box or "[alt]"; -1: none
     ui_md_pic *pics; int npics;         // in document order
+    ui_md_wide *wides; int nwides;      // in document order
     char *gen; size_t gen_len, gen_cap; // generated texts
 } ui_md_layout;
 
@@ -173,3 +184,6 @@ int ui__md_find(const ui_md_doc *d, uint32_t from, const char *what, unsigned fl
 
 // The y of the line holding document offset off, or -1 (md_layout.c).
 int ui__md_y_of(const ui_md_layout *l, uint32_t off);
+
+// The fragment holding document offset off, or -1 (md_layout.c).
+int ui__md_frag_of(const ui_md_layout *l, uint32_t off);

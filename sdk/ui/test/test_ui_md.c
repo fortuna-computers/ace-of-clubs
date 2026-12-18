@@ -971,8 +971,186 @@ static void test_images_from_files(void)
     ui_exit();
 }
 
+// ---- Code blocks scroll sideways (16.49) ----
+//
+// View 200x100 at (0, 0): the layout's width is 200 - 4 = 196, so the box spans page
+// x 4..192 and its text area is 180 px (8..188) wide; a line of 60 cells is 420 px
+// (content 240 px wider). The page origin is (2, 2): text area at widget x 10, y 10
+// (page y 8); the bar strip at widget y 28..36; the thumb is 180*180/420 = 77 px long.
+
+#define LONG60 "012345678901234567890123456789012345678901234567890123456789"
+#define WIDE_MD "```\n" LONG60 "\n```\n"
+
+static const char *text_x_line(int x, int y)
+{
+    static char out[40];
+    snprintf(out, sizeof out, "text %d,%d f0", x, y);
+    return out;
+}
+
+static void shift_wheel(int dir, int x, int y)
+{
+    fake_press_mods(1, dir > 0 ? FC_BUTTON_WHEEL_UP : FC_BUTTON_WHEEL_DOWN, x, y, true, UI_MOD_SHIFT);
+    assert(ui_dispatch() == 0);
+}
+
+static void test_wide_code(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, WIDE_MD);
+    repaint(m);
+    assert(fake_count(text_x_line(10, 10)) == 1);
+    // The bar: the track, then the thumb at the left end (x 10..87).
+    char want[80];
+    snprintf(want, sizeof want, "rect 10,28 180x8 c%d fill", ui_color(UI_COLOR_BEVEL_LIGHT));
+    assert(fake_count(want) == 1);
+    snprintf(want, sizeof want, "rect 10,28 77x8 c%d fill", ui_color(UI_COLOR_FACE));
+    assert(fake_count(want) == 1);
+    // Shift+wheel down scrolls 8 cells (56 px) right; up goes back; both clamp.
+    shift_wheel(-1, 50, 20);
+    repaint(m);
+    assert(fake_count(text_x_line(10 - 56, 10)) == 1 && ui_md_scroll(m) == 0);
+    shift_wheel(1, 50, 20);
+    shift_wheel(1, 50, 20);
+    repaint(m);
+    assert(fake_count(text_x_line(10, 10)) == 1);
+    for (int i = 0; i < 10; i++)
+        shift_wheel(-1, 50, 20);
+    repaint(m);
+    assert(fake_count(text_x_line(10 - 240, 10)) == 1);
+    snprintf(want, sizeof want, "rect 113,28 77x8 c%d fill", ui_color(UI_COLOR_FACE));   // thumb at the right end
+    assert(fake_count(want) == 1);
+    // Nothing is drawn outside the text area: every text draw is under a clip inside it.
+    // (The clip log line before the text names the rectangle.)
+    assert(strstr(fake_log(), "clip 10,10 180x14") != NULL);
+    // The plain wheel scrolls the page (nothing to scroll here: stays 0) and keeps the offset.
+    wheel(-1);
+    repaint(m);
+    assert(fake_count(text_x_line(10 - 240, 10)) == 1);
+    // Click on the track left of the thumb pages back by the text area's width minus a cell.
+    click(30, 32);
+    repaint(m);
+    assert(fake_count(text_x_line(10 - (240 - 173), 10)) == 1);    // x 30 is left of the thumb: back 173
+    ui_exit();
+}
+
+static void test_wide_code_bar_mouse(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, "intro\n\n" "```\n" LONG60 "\n```\n");
+    repaint(m);
+    // The block's text is at page y 8 + 14 + 7 = 29 (widget y 31 after the intro paragraph);
+    // find it from the log instead of computing.
+    const char *t = strstr(fake_log(), "text 10,");
+    assert(t != NULL);
+    int ty = atoi(t + 8);
+    // A press on the track right of the thumb pages forward: 180 - 7 = 173 px.
+    int by = ty + 14 + 4 + 2;
+    click(150, by);
+    repaint(m);
+    char want[40];
+    snprintf(want, sizeof want, "text %d,%d f0", 10 - 173, ty);
+    assert(fake_count(want) == 1);
+    // The selection is not touched by bar clicks.
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 0);
+    // Drag the thumb to the far left, then the far right.
+    press_at(100, by, 0);                                      // the thumb is at x 84..161
+    move_to(-50, by);
+    release_at(-50, by);
+    repaint(m);
+    snprintf(want, sizeof want, "text %d,%d f0", 10, ty);
+    assert(fake_count(want) == 1);
+    press_at(40, by, 0);                                       // the thumb is at the left: x 10..87
+    move_to(400, by);
+    release_at(400, by);
+    repaint(m);
+    snprintf(want, sizeof want, "text %d,%d f0", 10 - 240, ty);
+    assert(fake_count(want) == 1);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 0);
+    // Shift+wheel over the paragraph scrolls the page, not the block.
+    shift_wheel(-1, 50, 10);
+    repaint(m);
+    snprintf(want, sizeof want, "text %d,%d f0", 10 - 240, ty);
+    assert(fake_count(want) == 1);
+    ui_exit();
+}
+
+static void test_wide_code_select_and_find(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, WIDE_MD);
+    // Scrolled right by 56 px (8 cells), the cell n is at widget x 10 + 7n - 56: x 31 is
+    // the start of char 11 and x 80 the start of char 18.
+    shift_wheel(-1, 50, 20);
+    press_at(31, 15, 0);
+    move_to(80, 15);
+    release_at(80, 15);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("1234567");
+    // Copy takes whole lines, hidden part included.
+    key(HID_A, UI_MOD_CTRL);
+    key(HID_C, UI_MOD_CTRL);
+    clip_is(LONG60);
+    // set_text resets the offset.
+    set(m, WIDE_MD);
+    repaint(m);
+    assert(fake_count(text_x_line(10, 10)) == 1);
+    // Find a word in the hidden part: the block scrolls so the match starts a third in.
+    assert(ui_md_find(m, "5555", 0) == 0);
+    assert(ui_md_find(m, "5678", 0) == 1);                     // chars 5..8: visible, no scroll
+    repaint(m);
+    assert(fake_count(text_x_line(10, 10)) >= 1);              // twice: the match is redrawn selected
+    for (int i = 0; i < 4; i++)                                // matches at 15, 25, 35, 45: hidden
+        assert(ui_md_find(m, "5678", 0) == 1);
+    repaint(m);
+    // Match at char 45: x rel 315, a third in = 60 px: hx = 255, clamped to 240.
+    assert(fake_count(text_x_line(10 - 240, 10)) >= 1);
+    // A match already in view does not move the block: char 35 is at 245 - 240 = 5 px.
+    assert(ui_md_find(m, "5678", UI_FIND_UP) == 1);
+    repaint(m);
+    assert(fake_count(text_x_line(10 - 240, 10)) >= 1);
+    ui_exit();
+}
+
+static void test_wide_code_resize(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, WIDE_MD);
+    shift_wheel(-1, 50, 20);
+    shift_wheel(-1, 50, 20);                                   // 112 px
+    repaint(m);
+    assert(fake_count(text_x_line(10 - 112, 10)) == 1);
+    // Wider (text area 380 px): the block still needs 40 px; the offset is clamped to it.
+    ui_widget_move(m, 0, 0, 400, 100);
+    assert(ui_dispatch() == 0);
+    repaint(m);
+    assert(fake_count(text_x_line(10 - 40, 10)) == 1);
+    // Wide enough for all of it (60 cells + padding): no bar, offset 0.
+    ui_widget_move(m, 0, 0, 450, 100);
+    assert(ui_dispatch() == 0);
+    repaint(m);
+    assert(fake_count(text_x_line(10, 10)) == 1);
+    char want[80];
+    snprintf(want, sizeof want, "c%d fill", ui_color(UI_COLOR_BEVEL_LIGHT));
+    assert(fake_count(want) == 0);
+    // Narrower again: the bar is back, at the start.
+    ui_widget_move(m, 0, 0, 200, 100);
+    assert(ui_dispatch() == 0);
+    repaint(m);
+    assert(fake_count(text_x_line(10, 10)) == 1 && fake_count(want) == 1);
+    ui_exit();
+}
+
 int main(void)
 {
+    test_wide_code();
+    test_wide_code_bar_mouse();
+    test_wide_code_select_and_find();
+    test_wide_code_resize();
     test_images_from_files();
     test_image_requests();
     test_image_answers();

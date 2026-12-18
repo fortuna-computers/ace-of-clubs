@@ -22,6 +22,20 @@ Tab moves a focus box to the next link (scrolling it into view), Shift+Tab to th
 previous one; past the last link (or before the first) the focus leaves the
 widget. Enter on a focused link follows it.
 
+**Code blocks.** A fenced code block never wraps: each line of the source is one
+line on the page, tabs go to the next stop (every 4 cells) and long lines run
+past the box. A block whose longest line is wider than its box gets a small
+horizontal bar (8 px high, track and thumb, no arrows) at the bottom of the box;
+blocks that fit have no bar and look as before. Drag the thumb, click the track
+to page by the box's width (less one cell), or hold Shift and turn the wheel over
+the block (8 cells a notch). The plain wheel, and Shift+wheel anywhere else,
+scroll the page. Each block keeps its own offset through resizes (clamped when
+the box grows) and font changes; `ui_md_set_text` resets them all. Selecting
+inside a scrolled block picks the character under the pointer, and Copy takes
+whole lines, hidden parts included. `ui_md_find` scrolls the block sideways to
+show a match in its hidden part. A selection drag past the block's side does not
+scroll it, and there are no keys for sideways scrolling.
+
 **Selection.** Dragging with the left button selects text across styles, wrapped
 lines, blocks and table cells (in document order, so a table goes row by row). A
 press on a link that moves 4 px or more selects instead of following the link; a

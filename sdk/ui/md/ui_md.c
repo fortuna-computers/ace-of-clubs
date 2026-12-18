@@ -16,6 +16,8 @@
 #define BORDER 2              // the sunken bevel
 #define MARGIN 4              // the layout's own margin around the page (md_layout.c)
 #define WHEEL_LINES 3
+#define HWHEEL_CELLS 8        // cells per Shift+wheel notch over a wide code block (16.49)
+#define THUMB_MIN (2 * UI_MD_HBAR_H)
 #define FIT_CELLS 60
 #define FIT_ROWS 20
 #define DRAG_PX 4             // a press on a link moves this far before it selects instead
@@ -60,6 +62,10 @@ struct md {
     int next_base;
     size_t img_used;          // card bytes of the shown pictures (IMG_BUDGET)
     bool requesting;          // request_images is running (a callback may answer at once)
+    int *hx;                  // per doc block: its code block's sideways scroll, px; then (from nhx) its max
+    int nhx;
+    int hdrag;                // the block whose bar thumb is dragged; -1: none
+    int hgrab;                // px from the thumb's left edge to the pointer
 };
 
 
@@ -86,6 +92,76 @@ static int max_scroll(ui_widget *w, const md *m)
 {
     int n = m->lay.height - view_h(w);
     return n > 0 ? n : 0;
+}
+
+// ---- Wide code blocks (16.49) ----------------------------------------------------------
+
+static int hx_max(const ui_md_wide *wd)
+{
+    return wd->content_w > wd->w ? wd->content_w - wd->w : 0;
+}
+
+static int block_hx(const md *m, const ui_md_wide *wd)
+{
+    return m->hx != NULL ? m->hx[wd->block] : 0;
+}
+
+// After a layout: a block's offset stays within its (new) bar's range; a block without one is 0.
+static void clamp_hx(md *m)
+{
+    if (m->hx == NULL)
+        return;
+    int *max = m->hx + m->nhx;
+    for (int i = 0; i < m->nhx; i++)
+        max[i] = 0;
+    for (int i = 0; i < m->lay.nwides; i++)
+        max[m->lay.wides[i].block] = hx_max(&m->lay.wides[i]);
+    for (int i = 0; i < m->nhx; i++)
+        if (m->hx[i] > max[i])
+            m->hx[i] = max[i];
+}
+
+// The wide block whose box holds page row py, or -1. The box spans the page's width.
+static int wide_at(const md *m, int py)
+{
+    for (int i = 0; i < m->lay.nwides; i++) {
+        const ui_md_wide *wd = &m->lay.wides[i];
+        if (py >= wd->y - UI_MD_CODE_PAD && py < wd->bar_y + UI_MD_HBAR_H)
+            return i;
+    }
+    return -1;
+}
+
+// The thumb: its left edge (page x) and width.
+static void thumb_of(const md *m, const ui_md_wide *wd, int *x, int *len)
+{
+    int t = (int)((long long)wd->w * wd->w / wd->content_w);
+    t = t < THUMB_MIN ? THUMB_MIN : t > wd->w ? wd->w : t;
+    int max = hx_max(wd), hx = block_hx(m, wd);
+    *len = t;
+    *x = wd->x + (max > 0 ? (int)((long long)hx * (wd->w - t) / max) : 0);
+}
+
+// Sets wide wi's offset to x (clamped) and repaints: the card moves the text's pixels.
+static void set_hx(ui_widget *w, md *m, int wi, int x)
+{
+    const ui_md_wide *wd = &m->lay.wides[wi];
+    int max = hx_max(wd);
+    x = x < 0 ? 0 : x > max ? max : x;
+    int old = m->hx[wd->block];
+    if (x == old)
+        return;
+    m->hx[wd->block] = x;
+    int vx = BORDER, vy = BORDER, vw = view_w(w, m->bar_shown), vh = view_h(w);
+    ui_rect text = { BORDER + wd->x, BORDER - m->scroll + wd->y, wd->w, wd->h };
+    ui__scroll_area(w, text, x - old, 0, ui_color(UI_COLOR_FACE));
+    // The strip (a thumb moved): only what is in the view.
+    int bx = BORDER + wd->x, by = BORDER - m->scroll + wd->bar_y;
+    int x1 = bx > vx ? bx : vx, y1 = by > vy ? by : vy;
+    int x2 = bx + wd->w < vx + vw ? bx + wd->w : vx + vw;
+    int y2 = by + UI_MD_HBAR_H < vy + vh ? by + UI_MD_HBAR_H : vy + vh;
+    if (x2 > x1 && y2 > y1)
+        ui_widget_invalidate_rect(w, x1, y1, x2 - x1, y2 - y1);
 }
 
 // ---- Layout --------------------------------------------------------------------------
@@ -183,6 +259,7 @@ static void relayout_at(ui_widget *w, md *m, bool keep_offset)
     ui__md_layout_free(&m->lay);
     m->lay = l;
     m->bar_shown = bar;
+    clamp_hx(m);
     m->scroll = block >= 0 ? m->lay.block_y[block] + offset : 0;
     if (m->scroll < 0)
         m->scroll = 0;
@@ -218,6 +295,9 @@ typedef struct {
     ui_paint clip;            // paint rectangle within the view, widget coordinates
     bool limited;             // clip_to also stays inside lim (a selected span's cells)
     ui_paint lim;
+    bool boxed;               // clip_to also stays inside box (a wide code block's text area)
+    ui_paint box;
+    int dx;                   // added to the page x of the fragments (a scrolled code block)
     char *buf;
     size_t cap;
 } pen;
@@ -227,6 +307,12 @@ static void clip_to(pen *p, int x, int y, int w, int h)
     int x1 = x < p->clip.x ? p->clip.x : x, y1 = y < p->clip.y ? p->clip.y : y;
     int x2 = x + w > p->clip.x + p->clip.w ? p->clip.x + p->clip.w : x + w;
     int y2 = y + h > p->clip.y + p->clip.h ? p->clip.y + p->clip.h : y + h;
+    if (p->boxed) {
+        if (p->box.x > x1) x1 = p->box.x;
+        if (p->box.y > y1) y1 = p->box.y;
+        if (p->box.x + p->box.w < x2) x2 = p->box.x + p->box.w;
+        if (p->box.y + p->box.h < y2) y2 = p->box.y + p->box.h;
+    }
     if (p->limited) {
         if (p->lim.x > x1) x1 = p->lim.x;
         if (p->lim.y > y1) y1 = p->lim.y;
@@ -332,7 +418,7 @@ static void draw_lines(pen *p, const ui_md_frag *f, int x, int y, int tw, int fg
 // (code_syntax.c). The palette has no theme role for it.
 #define CODE_COLOR 8
 
-static void paint_frag(pen *p, int idx)
+static void paint_frag_at(pen *p, int idx)
 {
     const ui_md_frag *f = &p->m->lay.frags[idx];
     ui_widget *w = p->w;
@@ -340,11 +426,13 @@ static void paint_frag(pen *p, int idx)
     if (s == NULL)
         return;
     int ch = p->m->lay.ch, cw = p->m->lay.cw;
-    int x = p->ox + f->x, y = p->oy + f->y, tw = ui_text_width(w, s);
+    int x = p->ox + p->dx + f->x, y = p->oy + f->y, tw = ui_text_width(w, s);
     int fg = ui_color(f->style & UI_MD_LINK ? UI_COLOR_HIGHLIGHT
                       : f->style & UI_MD_DIM ? UI_COLOR_TEXT_DISABLED : UI_COLOR_FIELD_TEXT);
     if (!(f->style & (UI_MD_LINK | UI_MD_DIM)) && (f->style & UI_MD_CODE))
         fg = CODE_COLOR;
+    if (p->boxed && (x + tw <= p->box.x || x >= p->box.x + p->box.w))
+        return;
     p->limited = false;
     draw_glyphs(p, f, s, x, y, tw, fg);
     draw_lines(p, f, x, y, tw, fg);
@@ -371,6 +459,44 @@ static void paint_frag(pen *p, int idx)
     clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
 }
 
+// A fragment of a wide code block is drawn scrolled and clipped to the block's text area.
+static void paint_frag(pen *p, int idx)
+{
+    const ui_md_frag *f = &p->m->lay.frags[idx];
+    if (f->wide >= 0) {
+        const ui_md_wide *wd = &p->m->lay.wides[f->wide];
+        p->boxed = true;
+        p->box = (ui_paint){ p->ox + wd->x, p->oy + wd->y, wd->w, wd->h };
+        p->dx = -block_hx(p->m, wd);
+    }
+    paint_frag_at(p, idx);
+    if (p->boxed) {
+        p->boxed = false;
+        p->dx = 0;
+        clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
+    }
+}
+
+// The bar of each wide block: the track and a raised thumb, as ui_scroll without arrows.
+static void paint_hbars(pen *p)
+{
+    const ui_md_layout *l = &p->m->lay;
+    for (int i = 0; i < l->nwides; i++) {
+        const ui_md_wide *wd = &l->wides[i];
+        int y = p->oy + wd->bar_y, x = p->ox + wd->x;
+        if (y + UI_MD_HBAR_H <= p->clip.y || y >= p->clip.y + p->clip.h)
+            continue;
+        clip_to(p, x, y, wd->w, UI_MD_HBAR_H);
+        int tx, tl;
+        thumb_of(p->m, wd, &tx, &tl);
+        tx += p->ox;   // page x to widget x
+        ui_draw_rect(p->w, x, y, wd->w, UI_MD_HBAR_H, ui_color(UI_COLOR_BEVEL_LIGHT), true);
+        ui_draw_rect(p->w, tx, y, tl, UI_MD_HBAR_H, ui_color(UI_COLOR_FACE), true);
+        ui_draw_bevel(p->w, tx, y, tl, UI_MD_HBAR_H, false);
+    }
+    clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
+}
+
 static void paint(ui_widget *w, md *m, const ui_paint *pr)
 {
     if (m->font != w->font)
@@ -393,6 +519,7 @@ static void paint(ui_widget *w, md *m, const ui_paint *pr)
     int top = y1 - p.oy, bottom = y2 - p.oy;   // page coordinates
     for (int i = ui__md_first_frag_at(l, top); i < l->nfrags && l->frags[i].y < bottom; i++)
         paint_frag(&p, i);
+    paint_hbars(&p);
     if (m->focus_link >= 0 && ui_widget_has_focus(w) && ui_widget_enabled(w))
         for (int i = 0; i < l->nhits; i++)
             if (l->hits[i].link == m->focus_link)
@@ -580,7 +707,11 @@ static uint32_t pos_of(ui_widget *w, md *m, int x, int y, bool drag)
         else if (y >= BORDER + view_h(w) && m->scroll < max_scroll(w, m))
             y = BORDER + view_h(w) - 1;
     }
-    return ui__md_pos_at(&m->lay, &m->doc, x - BORDER, y - BORDER + m->scroll);
+    int py = y - BORDER + m->scroll, px = x - BORDER;
+    int wi = wide_at(m, py);
+    if (wi >= 0)
+        px += block_hx(m, &m->lay.wides[wi]);
+    return ui__md_pos_at(&m->lay, &m->doc, px, py);
 }
 
 // Moves the selection's end to pos; a drag by words keeps the first word whole.
@@ -665,10 +796,51 @@ static int context(ui_widget *w, md *m, const ui_context *c)
     return 1;
 }
 
+// A press on a wide block's bar: the thumb starts a drag, the track pages toward the click.
+// True when the press was on a bar (the selection is left alone).
+static bool hbar_down(ui_widget *w, md *m, const ui_mouse *mouse)
+{
+    int px = mouse->x - BORDER, py = mouse->y - BORDER + m->scroll;
+    int wi = wide_at(m, py);
+    if (wi < 0)
+        return false;
+    const ui_md_wide *wd = &m->lay.wides[wi];
+    if (py < wd->bar_y || px < wd->x || px >= wd->x + wd->w)
+        return false;
+    int tx, tl;
+    thumb_of(m, wd, &tx, &tl);
+    if (px >= tx && px < tx + tl) {
+        m->hdrag = wd->block;
+        m->hgrab = px - tx;
+    } else {
+        int page = wd->w - m->lay.cw;
+        set_hx(w, m, wi, block_hx(m, wd) + (px < tx ? -page : page));
+    }
+    return true;
+}
+
+static void hbar_drag(ui_widget *w, md *m, const ui_mouse *mouse)
+{
+    for (int i = 0; i < m->lay.nwides; i++) {
+        const ui_md_wide *wd = &m->lay.wides[i];
+        if (wd->block != m->hdrag)
+            continue;
+        int tx, tl;
+        thumb_of(m, wd, &tx, &tl);
+        int room = wd->w - tl;
+        int pos = mouse->x - BORDER - m->hgrab - wd->x;
+        pos = pos < 0 ? 0 : pos > room ? room : pos;
+        set_hx(w, m, i, room > 0 ? (int)((long long)pos * hx_max(wd) / room) : 0);
+        return;
+    }
+}
+
 static void mouse_down(ui_widget *w, md *m, const ui_mouse *mouse)
 {
     m->press_link = -1;
     if (!m->has_text)
+        return;
+    if (hbar_down(w, m, mouse))
         return;
     uint32_t pos = pos_of(w, m, mouse->x, mouse->y, false);
     m->dragging = true;
@@ -691,6 +863,13 @@ static void mouse_down(ui_widget *w, md *m, const ui_mouse *mouse)
 
 static void mouse_move(ui_widget *w, md *m, const ui_mouse *mouse)
 {
+    if (m->hdrag >= 0) {
+        if (mouse->buttons & (1u << UI_BUTTON_LEFT))
+            hbar_drag(w, m, mouse);
+        else
+            m->hdrag = -1;
+        return;
+    }
     if (!m->dragging || !(mouse->buttons & (1u << UI_BUTTON_LEFT)))
         return;
     if (m->press_link >= 0) {    // the link may still be clicked
@@ -865,6 +1044,7 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_DESTROY:
         autoscroll_stop(m);
         free_pics(m);
+        free(m->hx);
         ui__md_layout_free(&m->lay);
         ui__md_free(&m->doc);
         return 1;
@@ -898,6 +1078,7 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     case UI_MSG_ENABLE:
         m->press_link = -1;
         m->dragging = false;
+        m->hdrag = -1;
         autoscroll_stop(m);
         if (msg == UI_MSG_FOCUS_OUT)
             m->focus_link = -1;
@@ -924,14 +1105,23 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         int pressed = m->press_link;
         m->press_link = -1;
         m->dragging = false;
+        m->hdrag = -1;
         autoscroll_stop(m);
         if (pressed >= 0 && link == pressed)
             emit_link(w, m, link);
         return 1;
     }
-    case UI_MSG_WHEEL:
+    case UI_MSG_WHEEL: {
+        const ui_mouse *mouse = arg;
+        int wi = (mouse->mods & UI_MOD_SHIFT) && m->has_text
+                     ? wide_at(m, mouse->y - BORDER + m->scroll) : -1;
+        if (wi >= 0) {
+            set_hx(w, m, wi, block_hx(m, &m->lay.wides[wi]) - mouse->wheel * HWHEEL_CELLS * m->lay.cw);
+            return 1;
+        }
         set_scroll(w, m, m->scroll - ((ui_mouse *)arg)->wheel * WHEEL_LINES * m->lay.ch);
         return 1;
+    }
     case UI_MSG_KEY_DOWN:
         return key_down(w, m, arg);
     case UI_MSG_EDIT:
@@ -968,6 +1158,7 @@ ui_widget *ui_md_new(ui_widget *parent, int x, int y, int w, int h, unsigned fla
     md *m = ui_widget_data(n);
     m->focus_link = m->press_link = -1;
     m->scroll_timer = -1;
+    m->hdrag = -1;
     m->bar = ui_scroll_new(n, 0, 0, UI_SCROLL_SIZE, UI_SCROLL_SIZE, true);
     if (m->bar == NULL) {
         ui_widget_destroy(n);
@@ -1007,9 +1198,11 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     err = lay_out(w, &d, NULL, &l, &bar);
     md_pic *pics = calloc((size_t)d.nimgs + 1, sizeof *pics);
     ui_md_isize *isz = calloc((size_t)d.nimgs + 1, sizeof *isz);
-    if (err == 0 && (pics == NULL || isz == NULL))
+    int *hx = calloc(2 * ((size_t)d.nblocks + 1), sizeof *hx);
+    if (err == 0 && (pics == NULL || isz == NULL || hx == NULL))
         err = ENOMEM;
     if (err != 0) {
+        free(hx);
         free(pics);
         free(isz);
         ui__md_layout_free(&l);
@@ -1019,6 +1212,10 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     free_pics(m);
     ui__md_layout_free(&m->lay);
     ui__md_free(&m->doc);
+    free(m->hx);
+    m->hx = hx;
+    m->nhx = d.nblocks + 1;
+    m->hdrag = -1;
     m->pics = pics;
     m->isz = isz;
     m->base = m->next_base;
@@ -1027,6 +1224,7 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     m->lay = l;
     m->has_text = true;
     m->bar_shown = bar;
+    clamp_hx(m);
     m->scroll = 0;
     m->font = w->font;
     m->focus_link = m->press_link = -1;
@@ -1083,6 +1281,21 @@ int ui_md_scroll(ui_widget *w)
     return m == NULL ? -1 : m->scroll;
 }
 
+// A match in a wide code block's hidden part: scroll the block so it starts a third in.
+static void reveal_sideways(ui_widget *w, md *m, uint32_t off)
+{
+    int fi = ui__md_frag_of(&m->lay, off);
+    if (fi < 0 || m->lay.frags[fi].wide < 0)
+        return;
+    const ui_md_frag *f = &m->lay.frags[fi];
+    int wi = f->wide;
+    const ui_md_wide *wd = &m->lay.wides[wi];
+    int rel = f->x - wd->x + (int)ui__utf8_count_n(m->doc.text + f->off, off - f->off) * m->lay.cw;
+    int hx = block_hx(m, wd);
+    if (rel < hx || rel + m->lay.cw > hx + wd->w)
+        set_hx(w, m, wi, rel - wd->w / 3);
+}
+
 int ui_md_find(ui_widget *w, const char *what, unsigned flags)
 {
     md *m = md_of(w, "ui_md_find");
@@ -1122,6 +1335,7 @@ int ui_md_find(ui_widget *w, const char *what, unsigned flags)
     int y = ui__md_y_of(&m->lay, s);
     if (y >= 0 && (y < m->scroll || y + m->lay.ch > m->scroll + view_h(w)))
         set_scroll(w, m, y - view_h(w) / 3);
+    reveal_sideways(w, m, s);
     return 1;
 }
 

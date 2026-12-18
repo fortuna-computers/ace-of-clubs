@@ -17,7 +17,7 @@
 #define RULE_SPACE 2
 #define LIST_INDENT_CELLS 2 // per list depth, before the marker column
 #define QUOTE_BAR 3         // a quote's bar width; the text starts one cell after it
-#define CODE_PAD 4          // inside a code block's box
+#define CODE_PAD UI_MD_CODE_PAD   // inside a code block's box
 #define CELL_PADX 4         // inside a table cell
 #define CELL_PADY 2
 #define GRID 1              // table grid lines
@@ -42,7 +42,7 @@ typedef struct {
     void *ctx;
     piece *pc; int npc, pc_cap;
     cell *cl; int ncl, cl_cap;
-    int frags_cap, decos_cap, hits_cap, pics_cap;
+    int frags_cap, decos_cap, hits_cap, pics_cap, wides_cap;
     int clipx;                          // tables: nothing goes right of this
     int merge, merge_x;                 // the frag that may grow, and where it ends
     int rel[MAX_DEPTH + 1];             // list text x per depth, from the quote's left
@@ -120,7 +120,7 @@ static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style,
     }
     int e = grow((void **)&l->frags, &s->frags_cap, l->nfrags + 1, sizeof *l->frags);
     if (e) return e;
-    l->frags[l->nfrags] = (ui_md_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link };
+    l->frags[l->nfrags] = (ui_md_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, -1 };
     s->merge = l->nfrags++;
     s->merge_x = x + ncells * s->cw;
     return 0;
@@ -356,12 +356,15 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
 
 // ---- blocks ----
 
+// Code never wraps. A block wider than its text area gets a ui_md_wide and a
+// bar strip under the box; the widget scrolls it (16.49).
 static int code_block(st *s, const ui_md_block *b, int left, int right, int top, int *bottom)
 {
     const ui_md_doc *d = s->d;
-    int cw = s->cw, cols = (right - left - 2 * CODE_PAD) / cw, e;
-    if (cols < 1) cols = 1;
-    int x0 = left + CODE_PAD, y = top + CODE_PAD, col = 0, lines = 1;
+    ui_md_layout *l = s->l;
+    int cw = s->cw, e;
+    int x0 = left + CODE_PAD, y = top + CODE_PAD, col = 0, lines = 1, maxcol = 0;
+    int first = l->nfrags;
     s->merge = -1;
     for (int r = b->first; r < b->first + b->count; r++) {
         const ui_md_run *run = &d->runs[r];
@@ -370,19 +373,30 @@ static int code_block(st *s, const ui_md_block *b, int left, int right, int top,
             if (t[i] == '\n') { y += s->ch; lines++; col = 0; i++; continue; }
             if (t[i] == '\t') {
                 col = (col / TAB_CELLS + 1) * TAB_CELLS;
-                if (col > cols) col = cols;
+                if (col > maxcol) maxcol = col;
                 i++;
                 continue;
             }
-            if (col >= cols) { y += s->ch; lines++; col = 0; }
             int n = (int)ui__utf8_step(t + i, run->len - i);
             if ((e = add_frag(s, false, run->off + i, (uint32_t)n, run->style | UI_MD_CODE, -1, x0 + col * cw, y, 1)))
                 return e;
             col++;
+            if (col > maxcol) maxcol = col;
             i += (uint32_t)n;
         }
     }
-    *bottom = top + lines * s->ch + 2 * CODE_PAD;
+    s->merge = -1;
+    int tw = right - left - 2 * CODE_PAD;
+    int hbar = 0;
+    if (maxcol * cw > tw) {
+        if ((e = grow((void **)&l->wides, &s->wides_cap, l->nwides + 1, sizeof *l->wides))) return e;
+        int wi = l->nwides++;
+        l->wides[wi] = (ui_md_wide){ (int)(b - d->blocks), x0, top + CODE_PAD, tw, lines * s->ch, maxcol * cw,
+                                     top + CODE_PAD + lines * s->ch + CODE_PAD };
+        for (int k = first; k < l->nfrags; k++) l->frags[k].wide = (int16_t)wi;
+        hbar = UI_MD_HBAR_H;
+    }
+    *bottom = top + lines * s->ch + 2 * CODE_PAD + hbar;
     return add_deco(s, UI_MD_D_BOX, left, top, right - left, *bottom - top);
 }
 
@@ -609,6 +623,7 @@ void ui__md_layout_free(ui_md_layout *l)
     free(l->block_y);
     free(l->img_y);
     free(l->pics);
+    free(l->wides);
     free(l->gen);
     memset(l, 0, sizeof *l);
 }
@@ -674,9 +689,15 @@ int ui__md_first_frag_at(const ui_md_layout *l, int y)
 
 int ui__md_y_of(const ui_md_layout *l, uint32_t off)
 {
+    int i = ui__md_frag_of(l, off);
+    return i < 0 ? -1 : l->frags[i].y;
+}
+
+int ui__md_frag_of(const ui_md_layout *l, uint32_t off)
+{
     for (int i = 0; i < l->nfrags; i++) {
         const ui_md_frag *f = &l->frags[i];
-        if (!f->gen && f->off <= off && off < f->off + f->len) return f->y;
+        if (!f->gen && f->off <= off && off < f->off + f->len) return i;
     }
     return -1;
 }

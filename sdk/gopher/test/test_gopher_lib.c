@@ -84,6 +84,11 @@ static void test_url(void)
     gopher_url_t again;
     CHECK(parse(fmt(&u), &again) == 0 && strcmp(again.selector, u.selector) == 0);
 
+    // < and > are encoded: the GUI browser puts the URL between them in Markdown.
+    CHECK(parse("gopher://h/0/a%3Cb%3Ec", &u) == 0);
+    STREQ(u.selector, "/a<b>c");
+    STREQ(fmt(&u), "gopher://h/0/a%3Cb%3Ec");
+
     char small[10];
     CHECK(gopher_url_format(&u, small, sizeof small) == 9 && strlen(small) == 9);
 

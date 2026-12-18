@@ -119,7 +119,7 @@ static void put_encoded(char *buf, size_t size, size_t *len, const char *text)
         unsigned char c = (unsigned char)*text;
         char piece[4];
         int n;
-        if (c <= ' ' || c == 0x7f || c == '%')
+        if (c <= ' ' || c == 0x7f || c == '%' || c == '<' || c == '>')
             n = snprintf(piece, sizeof piece, "%%%02X", c);
         else
             n = snprintf(piece, sizeof piece, "%c", c);

@@ -334,6 +334,12 @@ test_gopher_lib_SRC   = ../sdk/gopher/test/test_gopher_lib.c ../sdk/gopher/gophe
                         ../sdk/gopher/gopher_menu.c ../sdk/gopher/gopher_hist.c
 test_gopher_lib_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/gopher
 
+TESTS += test_gopher_md
+test_gopher_md_SRC   = ../programs/wm/gopherwin/test/test_gopher_md.c ../programs/wm/gopherwin/gopher_md.c \
+                       ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \
+                       ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
+test_gopher_md_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/gopherwin -I ../sdk/gopher -I ../sdk/ui/md -I ../sdk/md4c
+
 TESTS += test_url
 test_url_SRC   = ../sdk/http/test/test_url.c ../sdk/http/url.c
 test_url_FLAGS = -I ../sdk/http

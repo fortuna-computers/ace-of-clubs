@@ -31,7 +31,7 @@ size_t gopher_url_format(const gopher_url_t *u, char *buf, size_t size);
 
 - Limits: `GOPHER_HOST_MAX` 255, `GOPHER_SEL_MAX` 1023, `GOPHER_QUERY_MAX` 255 characters; `GOPHER_URL_MAX` is the size that holds any formatted URL.
 - `gopher_url_parse` accepts `gopher://host[:port]/[T[selector]]`, also without the scheme. It returns 0, or -1 with `*err` set to a short reason: `"not a gopher URL"`, `"bad port"`, `"no host"` or `"too long"`.
-- `gopher_url_format` writes the full `gopher://` form with special characters percent-encoded and returns the length, truncated to `size - 1` like `snprintf`.
+- `gopher_url_format` writes the full `gopher://` form with special characters (controls, space, `%`, `<`, `>`) percent-encoded and returns the length, truncated to `size - 1` like `snprintf`.
 
 ## `<gopher_menu.h>`
 

@@ -8,6 +8,7 @@ The Gopher library shared by the terminal client `gopher` (8.10, `programs/sh/go
 
 - `sdk/gopher/` (the library, recipe `ACE_GOPHER` in `sdk/ace.mk` and `sdk/ace-program.cmake`; API in `doc/developer/gopher.md`): `gopher_url.[ch]` URLs, `gopher_menu.[ch]` parsing and item types, `gopher_hist.[ch]` history, `gopher_net.[ch]` the fetch and the memory sink. Host test `sdk/gopher/test/test_gopher_lib.c` (128 checks).
 - `programs/sh/gopher/` (the terminal client): `gopher.c` (arguments, `-p`), `gopher_ui.[ch]` (the browser loop), `gopher_view.[ch]` (menu and text views), `gopher_term.[ch]` (terminal I/O), `gopher_text.[ch]` (display helpers: chars, clip, tail, wrap, find; pure). Host test `programs/sh/gopher/test/test_gopher.c` (22 checks, `gopher_text.c`). Board test `test/board/gopher.t`.
+- `programs/wm/gopherwin/` (the GUI browser, 17.1b so far): `gopher_md.[ch]` turns a parsed page into Markdown for `ui_md` (pure; `gmd_utf8` Latin-1, `gmd_menu`, `gmd_text`). Host test `test/test_gopher_md.c` (runs the output through `sdk/ui/md/md_doc.c`).
 
 ## Decisions
 

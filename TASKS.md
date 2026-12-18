@@ -33,7 +33,8 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
-| 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
+| 16.5a Link clock smoke test: a `gpu.clock_khz` setting overrides the card's advertised 1.2 MHz, `gputest speed`, and a sweep at 2-16 MHz; stops and reports to Andre (plan `.claude/plans/link-clock.md`; audit 16.5). | plan: link-clock | S |  |
+| 16.5b `sdk/ui` draws dotted lines, focus rectangles and bevels with new card commands, falling back to today's point lists on an older card. Waits for the card (prompt B in `.claude/reviews/16.5-card-offload-audit.md`); plan when it is done. |  | S |  |
 | 16.48 The hex editor (`hexedit`) opens too small by default: open as wide as a full row (plan `.claude/plans/hexedit-width.md`). | plan: hexedit-width | S |  |
 | 16.49 The Markdown view (`ui_md`, `mdview`, Help) wraps fenced code blocks: they must never wrap; a wide block gets its own horizontal bar, shown only when needed (plan `.claude/plans/md-code-scroll.md`). | plan: md-code-scroll | M |  |
 | 16.50 Images over 1 megapixel are refused (a 1280x853 web photo fails): measure the peak PSRAM of the decoders, then raise `IMG_MAX_PIXELS` (plan `.claude/plans/image-limit.md`). | plan: image-limit | S |  |
@@ -386,6 +387,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests`, a code map for the WM.
 - [x] 16.2 Bug: a label does not erase its old text when the text changes.
 - [x] 16.3 Flaky `test_ui_term`: the fake clock of the UI test backend is fully fake (the event-loop `poll` is wrapped to advance it).
+- [x] 16.5 Audit of what the graphics card could take from the ESP32 (report `.claude/reviews/16.5-card-offload-audit.md`): the link clock first (16.5a), then dotted and bevel commands (16.5b).
 - [x] 16.6 The ROM disk moved out of the app image into its own flash partition (4 MB app, ~12 MB `rom`): a: image format, `mkrom.py` and the C reader; b: partition, build, mapped mount.
 - [x] 16.10 Full code review of the whole code base (report `.claude/reviews/16.10-full-code-review.md`); its fixes are 16.11-16.26.
 - [x] 16.11 Kernel process fixes (review §1) (done 2026-12-15).

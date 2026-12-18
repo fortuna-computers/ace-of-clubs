@@ -240,20 +240,37 @@ const char *ide_main_pick(bool has_tl, bool has_lua)
     return has_tl ? IDE_MAIN_TL : has_lua ? IDE_MAIN : NULL;
 }
 
-int ide_compiled_source(const char *path, char *out, size_t size)
+int ide_play_dir(const char *root, bool has_ram, char *out, size_t size)
 {
-    while (path[0] == '.' && path[1] == '/')
-        path += 2;
-    size_t dir = strlen(IDE_COMPILED);
+    int n = has_ram ? snprintf(out, size, "%s%s", IDE_RAM_BUILD, root) : -1;
+    if (n >= 0 && (size_t)n < size)
+        return 1;
+    snprintf(out, size, "%s", IDE_COMPILED);
+    return 0;
+}
+
+// path under dir ("dir/" prefix) as a .lua: the Teal source name in out. 0 when not.
+static int lua_to_tl(const char *path, const char *dir, size_t dir_len, char *out, size_t size)
+{
     size_t len = strlen(path);
-    if (strncmp(path, IDE_COMPILED "/", dir + 1) != 0 || len <= dir + 1 + 4
+    if (strncmp(path, dir, dir_len) != 0 || path[dir_len] != '/' || len <= dir_len + 1 + 4
         || strcmp(path + len - 4, ".lua") != 0)
         return 0;
-    const char *rel = path + dir + 1;
-    size_t n = len - (dir + 1) - 4;           // without ".lua"
+    const char *rel = path + dir_len + 1;
+    size_t n = len - (dir_len + 1) - 4;       // without ".lua"
     if (n + 3 >= size)
         return 0;
     memcpy(out, rel, n);
     strcpy(out + n, ".tl");
     return 1;
+}
+
+int ide_compiled_source(const char *path, const char *build_dir, char *out, size_t size)
+{
+    if (build_dir != NULL && build_dir[0] == '/'
+        && lua_to_tl(path, build_dir, strlen(build_dir), out, size))
+        return 1;
+    while (path[0] == '.' && path[1] == '/')
+        path += 2;
+    return lua_to_tl(path, IDE_COMPILED, strlen(IDE_COMPILED), out, size);
 }

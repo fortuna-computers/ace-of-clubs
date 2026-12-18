@@ -2,7 +2,7 @@
 // Play runs the project's main.lua with Lua; for main.tl it first builds the changed .tl files
 // to .compiled/ (tl_build.lua, 5.4k) and runs .compiled/main.lua, on a pty; the output
 // goes to a terminal widget under the tabs and through the error scanner, so F4 can open the
-// file and line of a Lua or Teal error (a .compiled/X.lua location opens X.tl). Check runs
+// file and line of a Lua or Teal error (a .compiled/X.lua or RAM build location opens X.tl). Check runs
 // `tl check` on the project's .tl files, Build to Lua tl_build.lua --all, the same way. One run at a time. A run is an ide_seq: Play, Check and
 // Build are one command, a Git item (ide_git.c, 14.24e) up to three, each on a pty of its
 // own, the next started when the one before exited 0.
@@ -398,7 +398,7 @@ static pid_t spawn_on_pty(int slave, char *const argv[], bool teal)
     posix_spawn_file_actions_init(&fa);
     for (int fd = 0; fd < 3; fd++)
         posix_spawn_file_actions_adddup2(&fa, slave, fd);
-    // A Teal run finds the project's modules in .compiled/ first (the default path after, ";;").
+    // A Teal run finds the project's modules in the play folder (.compiled/ or the RAM build) first (the default path after, ";;").
     // posix_spawn here only passes the caller's environ (DECISIONS "Program-facing spawn"), so
     // set LUA_PATH in ours around the spawn and put the old value back.
     char *old_path = NULL;
@@ -408,8 +408,11 @@ static pid_t spawn_on_pty(int slave, char *const argv[], bool teal)
         had_path = cur != NULL;
         old_path = had_path ? strdup(cur) : NULL;
         int err = had_path && old_path == NULL ? ENOMEM : 0;
-        if (err == 0
-            && setenv("LUA_PATH", "./" IDE_COMPILED "/?.lua;./" IDE_COMPILED "/?/init.lua;;", 1) != 0)
+        char lp[IDE_PATH_MAX * 2 + 32];
+        const char *d = app.play_dir[0] != '\0' ? app.play_dir : IDE_COMPILED;
+        const char *dot = d[0] == '/' ? "" : "./";   // IDE_COMPILED is relative to the project
+        snprintf(lp, sizeof lp, "%s%s/?.lua;%s%s/?/init.lua;;", dot, d, dot, d);
+        if (err == 0 && setenv("LUA_PATH", lp, 1) != 0)
             err = errno;
         if (err != 0) {
             free(old_path);
@@ -553,17 +556,23 @@ void ide_run_play(void)
         return;
 
     char lua[ACE_CONFIG_VALUE_MAX + 1], main_file[IDE_PATH_MAX], build[] = IDE_TL_BUILD;
-    char compiled[] = IDE_COMPILED "/main.lua";
+    char play_dir[IDE_PATH_MAX], compiled[IDE_PATH_MAX + 16], out_opt[] = "--out";
+    struct stat tmp_st;
+    bool has_ram = stat("/tmp", &tmp_st) == 0 && S_ISDIR(tmp_st.st_mode);
+    ide_play_dir(app.root, has_ram, play_dir, sizeof play_dir);
+    snprintf(compiled, sizeof compiled, "%s/main.lua", play_dir);
     snprintf(lua, sizeof lua, "%s", app.conf.lua);
     snprintf(main_file, sizeof main_file, "%s", main_name);
     bool teal = strcmp(main_name, IDE_MAIN_TL) == 0;
     char *lua_argv[] = { lua, main_file, NULL };
-    char *build_argv[] = { lua, build, NULL };
+    char *build_argv[] = { lua, build, out_opt, play_dir, NULL };
     char *teal_argv[] = { lua, compiled, NULL };
 
     ide_seq seq;
     ide_seq_init(&seq, IDE_SEQ_PLAY);
     seq.teal = teal;
+    if (teal)
+        snprintf(app.play_dir, sizeof app.play_dir, "%s", play_dir);
     if ((teal && ide_seq_push(&seq, "build", build_argv) != 0)
         || ide_seq_push(&seq, "play", teal ? teal_argv : lua_argv) != 0) {
         ide_error("run", lua, errno);
@@ -715,7 +724,7 @@ static void open_location(const char *loc, int line, int col)
     else
         snprintf(path, sizeof path, "%s/%s", app.root, p);
     char src[IDE_PATH_MAX * 2];
-    if (p[0] != '/' && ide_compiled_source(p, src, sizeof src)) {
+    if (ide_compiled_source(p, app.play_dir[0] != '\0' ? app.play_dir : NULL, src, sizeof src)) {
         char tl_path[IDE_PATH_MAX * 2];
         snprintf(tl_path, sizeof tl_path, "%s/%s", app.root, src);
         if (access(tl_path, F_OK) == 0) {   // the Teal source of a built file, same line

@@ -1,7 +1,8 @@
--- tl_build.lua [--all] (task 5.4k): compile a Teal project's changed .tl files to
--- .compiled/ (for the IDE's Play and Build to Lua, programs/wm/ide/ide_run.c). Installed as
+-- tl_build.lua [--all] [--out DIR] (tasks 5.4k, 14.25c): compile a Teal project's changed .tl
+-- files to DIR (default .compiled/; the IDE's Play passes a folder on the RAM drive when
+-- there is one; DIR may be absolute and its parents are created) (for the IDE's Play and Build to Lua, programs/wm/ide/ide_run.c). Installed as
 -- /sys/lualib/tl_build.lua and run as
---   /sys/sh/lua /sys/lualib/tl_build.lua [--all]
+--   /sys/sh/lua /sys/lualib/tl_build.lua [--all] [--out DIR]
 -- with the project root as the current directory.
 --
 -- Every "*.tl" under the root is a source, except "*.d.tl" and what is in a folder or
@@ -15,6 +16,22 @@
 -- Runs on the Ace (posix.so) and, for the host test (test/teal/build.sh), on the PC.
 
 local OUT = ".compiled"
+local all = false
+do
+   local i = 1
+   while arg and arg[i] do
+      if arg[i] == "--all" then
+         all = true
+      elseif arg[i] == "--out" and arg[i + 1] and arg[i + 1] ~= "" then
+         i = i + 1
+         OUT = arg[i]:gsub("(.)/+$", "%1")
+      else
+         io.stderr:write("usage: tl_build.lua [--all] [--out DIR]\n")
+         os.exit(2)
+      end
+      i = i + 1
+   end
+end
 
 -- The file system: dir(path) -> names, mtime(path) -> seconds or nil, isdir(path), mkdir(path).
 local fs
@@ -54,7 +71,7 @@ local function list(dir, prefix, out)
 end
 
 local function mkdirs(path)   -- the folders of "a/b/c.lua", one level at a time
-   local made = ""
+   local made = path:sub(1, 1) == "/" and "/" or ""
    for part in path:gmatch("([^/]+)/") do
       made = made .. part
       if not fs.isdir(made) then
@@ -66,7 +83,6 @@ local function mkdirs(path)   -- the folders of "a/b/c.lua", one level at a time
    return true
 end
 
-local all = arg and arg[1] == "--all"
 local files = {}
 list("", "", files)
 table.sort(files)
@@ -97,7 +113,7 @@ end
 local tl = require("tl")
 
 if not fs.isdir(OUT) then
-   local ok, err = fs.mkdir(OUT)
+   local ok, err = mkdirs(OUT .. "/x")
    if not ok then
       io.stderr:write("tl_build: cannot create ", OUT, ": ", tostring(err), "\n")
       os.exit(1)

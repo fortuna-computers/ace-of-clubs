@@ -14,7 +14,7 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 - `programs/wm/ide/ide_tree.c`: the tree: lazy fill, refresh keeping the open folders and selection, right-click New/Rename/Delete (9.5e2).
 - `programs/wm/ide/ide_tabs.c`: open files: tab strip, one `ui_code` page each, load/save/close, rename/delete follow-up (9.5e2).
 - `programs/wm/ide/ide_proj.c`: projects: open/close/new, recent list through `[ide] recent1..8`, the start pane (9.5e3).
-- `programs/wm/ide/ide_run.c`: Play, Stop, the output pane (its header row with the close button, pty, `ui_term`, error location for F4) (9.5e4); runs an `ide_seq`, `ide_spawn` in the project folder (14.24e); Play of `main.tl`: `tl_build.lua` then `.compiled/main.lua` with `LUA_PATH` (set in the IDE's environ around the spawn, `spawn_on_pty`), Run > Check (`tl check`) and Build to Lua (`tl_build.lua --all`), `.compiled/X.lua` locations open `X.tl` in `open_location` (5.4e, 5.4k).
+- `programs/wm/ide/ide_run.c`: Play, Stop, the output pane (its header row with the close button, pty, `ui_term`, error location for F4) (9.5e4); runs an `ide_seq`, `ide_spawn` in the project folder (14.24e); Play of `main.tl`: `tl_build.lua --out DIR` then `DIR/main.lua` with `LUA_PATH`, DIR = `ide_play_dir` (`/tmp/ide<root>` with a RAM drive, else `.compiled`; kept in `app.play_dir`, 14.25c) (set in the IDE's environ around the spawn, `spawn_on_pty`), Run > Check (`tl check`) and Build to Lua (`tl_build.lua --all`), `.compiled/X.lua` locations open `X.tl` in `open_location` (5.4e, 5.4k).
 - `programs/teal-port/tl_build.lua` (5.4k, `/sys/lualib/tl_build.lua`): the build helper; host test `test/teal/build.sh` (`make teal-check`), board `tl.t`.
 - `programs/wm/ide/ide_conf.[ch]`: the `[ide]` settings: struct, defaults, load with validation, save of the changed keys, through get/set callbacks (9.5e5).
 - `programs/wm/ide/ide_settings.c`: Edit > Settings... dialog: five pages on `ui_tabs`, OK commits and applies (9.5e5).
@@ -23,7 +23,7 @@ Filled by 9.5e1 and each later 9.5e task (file -> one-line purpose). The library
 - `programs/wm/ide/ide_def.c`: Go to Definition: the `tl_refs.lua` helper on a watched pipe, per-file cache, request handling, the scan fallback's project walk (5.4g3).
 - `programs/wm/ide/ide_defs.[ch]`: parse of the helper's `L:C:LEN PATH:DL:DC` lines, lookup at a position (5.4g3).
 - `programs/wm/ide/ide_defscan.[ch]`: the text-scan fallback: word at a position, definition patterns (5.4g3).
-- `programs/wm/ide/ide_util.[ch]`: pure helpers: tree filter and sort, tab names, UTF-8 repair on load (9.5e2); the project's `.tl` files through a folder-reader callback (5.4e); `ide_main_pick`, `ide_compiled_source` (5.4k).
+- `programs/wm/ide/ide_util.[ch]`: pure helpers: tree filter and sort, tab names, UTF-8 repair on load (9.5e2); the project's `.tl` files through a folder-reader callback (5.4e); `ide_main_pick`, `ide_compiled_source`, `ide_play_dir` (5.4k, 14.25c).
 - `programs/wm/ide/test/test_ide.c`: host tests of the core and `ide_util`, in `make test`.
 - `test/board/ide.t`: usage and errors, the window's title in `wm list`, nothing on stderr (9.5e2).
 

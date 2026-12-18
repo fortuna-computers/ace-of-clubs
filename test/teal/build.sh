@@ -55,6 +55,22 @@ grep -q '^lib/bad.tl:1:[0-9]*: ' err.txt || fail "no lib/bad.tl:L:C line: $(cat 
 [ ! -e .compiled/lib/bad.lua ] || fail "bad.lua written"
 [ "$out" = "Wrote: .compiled/ok2.lua" ] || fail "other file not built: $out"
 
+# --out: an absolute folder whose parents are missing; nothing goes to .compiled/.
+rm -f lib/bad.tl ok2.tl; rm -rf .compiled
+o=$work/abs/out/dir
+run --out "$o"
+[ $code = 0 ] || fail "--out exit $code: $(cat err.txt)"
+[ "$(echo "$out" | sort)" = "Wrote: $o/lib/util.lua
+Wrote: $o/main.lua" ] || fail "--out output: $out"
+[ "$(cat "$o/.gitignore")" = "*" ] || fail "no .gitignore in the --out folder"
+[ ! -e .compiled ] || fail "--out created .compiled/"
+[ "$(LUA_PATH="$o/?.lua;;" $lua "$o/main.lua")" = 42 ] || fail "--out main.lua does not run"
+run --out "$o"
+[ $code = 0 ] && [ -z "$out" ] || fail "--out second run should print nothing: $out"
+run --all --out "$o"; [ "$(echo "$out" | wc -l)" = 2 ] || fail "--all --out: $out"
+run --out "$o" --all; [ "$(echo "$out" | wc -l)" = 2 ] || fail "--out --all: $out"
+run --bogus; [ $code = 2 ] || fail "bad option: exit $code"
+
 # No .tl files.
 mkdir empty && cd empty || exit 1
 run

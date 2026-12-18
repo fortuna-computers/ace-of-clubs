@@ -513,15 +513,27 @@ static void test_main_and_compiled(void)
     STREQ(ide_main_pick(true, false), "main.tl");
     CHECK(ide_main_pick(false, false) == NULL);
     char out[32];
-    CHECK(ide_compiled_source(".compiled/main.lua", out, sizeof out)); STREQ(out, "main.tl");
-    CHECK(ide_compiled_source("./.compiled/lib/x.lua", out, sizeof out)); STREQ(out, "lib/x.tl");
-    CHECK(!ide_compiled_source("main.lua", out, sizeof out));
-    CHECK(!ide_compiled_source("/abs/.compiled/x.lua", out, sizeof out));
-    CHECK(!ide_compiled_source(".compiled/x.txt", out, sizeof out));
-    CHECK(!ide_compiled_source(".compiled/.lua", out, sizeof out));
-    CHECK(!ide_compiled_source(".compiled/abcdefghijklmnop/qrstuvwxyz.lua", out, 20));   // too small
-    CHECK(ide_compiled_source(".compiled/abcdefghijklm.lua", out, 17));   // exactly fits
-    CHECK(!ide_compiled_source(".compiled/abcdefghijklm.lua", out, 16));
+    CHECK(ide_compiled_source(".compiled/main.lua", NULL, out, sizeof out)); STREQ(out, "main.tl");
+    CHECK(ide_compiled_source("./.compiled/lib/x.lua", NULL, out, sizeof out)); STREQ(out, "lib/x.tl");
+    CHECK(!ide_compiled_source("main.lua", NULL, out, sizeof out));
+    CHECK(!ide_compiled_source("/abs/.compiled/x.lua", NULL, out, sizeof out));
+    CHECK(!ide_compiled_source(".compiled/x.txt", NULL, out, sizeof out));
+    CHECK(!ide_compiled_source(".compiled/.lua", NULL, out, sizeof out));
+    CHECK(!ide_compiled_source(".compiled/abcdefghijklmnop/qrstuvwxyz.lua", NULL, out, 20));   // too small
+    CHECK(ide_compiled_source(".compiled/abcdefghijklm.lua", NULL, out, 17));   // exactly fits
+    CHECK(!ide_compiled_source(".compiled/abcdefghijklm.lua", NULL, out, 16));
+    // 14.25c: the RAM build folder
+    CHECK(ide_compiled_source("/tmp/ide/sd/p/lib/x.lua", "/tmp/ide/sd/p", out, sizeof out)); STREQ(out, "lib/x.tl");
+    CHECK(ide_compiled_source(".compiled/main.lua", "/tmp/ide/sd/p", out, sizeof out)); STREQ(out, "main.tl");
+    CHECK(!ide_compiled_source("/tmp/ide/sd/pq/x.lua", "/tmp/ide/sd/p", out, sizeof out));
+    CHECK(!ide_compiled_source("/tmp/ide/sd/p/x.txt", "/tmp/ide/sd/p", out, sizeof out));
+    CHECK(!ide_compiled_source("/tmp/ide/sd/p/lib/x.lua", NULL, out, sizeof out));
+    CHECK(!ide_compiled_source("/tmp/ide/sd/p/lib/x.lua", ".compiled", out, sizeof out));
+    char pd[32];
+    CHECK(ide_play_dir("/sd/p", true, pd, sizeof pd) == 1); STREQ(pd, "/tmp/ide/sd/p");
+    CHECK(ide_play_dir("/sd/p", false, pd, sizeof pd) == 0); STREQ(pd, ".compiled");
+    CHECK(ide_play_dir("/sd/p", true, pd, 14) == 1);        // "/tmp/ide/sd/p" + NUL = 14
+    CHECK(ide_play_dir("/sd/p", true, pd, 13) == 0); STREQ(pd, ".compiled");
     // The scanner finds the .compiled location of a runtime error
     char path[64]; int line, col;
     CHECK(scan_col("lua: ./.compiled/lib/x.lua:7: boom\n", path, &line, &col));

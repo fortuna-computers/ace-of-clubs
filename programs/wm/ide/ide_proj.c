@@ -95,7 +95,7 @@ bool ide_proj_close(void)
     ide_def_reset();
     ide_tree_close_root();
     app.open = false;
-    app.root[0] = app.name[0] = '\0';
+    app.root[0] = app.name[0] = app.play_dir[0] = '\0';
     show_state(false);
     return true;
 }
@@ -110,6 +110,7 @@ bool ide_proj_open(const char *folder)
     if (!ide_proj_close())
         return false;
     strcpy(app.root, path);
+    app.play_dir[0] = '\0';
     const char *s = strrchr(path, '/');
     snprintf(app.name, sizeof app.name, "%s", s != NULL && s[1] != '\0' ? s + 1 : "/");
     if (ide_tree_open_root() != 0) {

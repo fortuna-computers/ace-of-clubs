@@ -118,7 +118,11 @@ no arguments. A folder with a `main.tl` is a Teal project: Run first builds the 
 files that changed since the last build to `.compiled/` (a `.lua` per `.tl`, in the
 same sub-folders, and a `.compiled/.gitignore`), type-checking them as
 [tl](../posix/tl.md) does, then runs `.compiled/main.lua`; `require` finds the other
-built files there, and plain `.lua` files of the project still load. A file is rebuilt when
+built files there. When a [RAM drive](../shell/ramdisk.md) is mounted at `/tmp`, the
+build goes to `/tmp/ide/<project path>/` instead (project `/sd/games/foo` builds
+into `/tmp/ide/sd/games/foo/`), which saves SD card writes; it is empty after a reboot,
+so the first Run then rebuilds everything. Without a RAM drive Run uses `.compiled/`.
+Plain `.lua` files of the project still load, and plain `.lua` files of the project still load. A file is rebuilt when
 its `.lua` is missing or older. When nothing changed the compiler is not loaded, so
 the second Run starts at once. A type or syntax error stops the run
 with `[build failed]` (the files that are fine are still built). Editing a file does not
@@ -148,7 +152,7 @@ When a Run, Check or Build ends with a nonzero status and its output holds an
 error location (`main.lua:3:`, or Teal's `main.tl:3:5:`), the status bar adds
 `Error: main.lua:3` and **Go to Error** (F4) opens that file at that line, and
 at the column when there is one (a path outside the project opens too). A
-location in `.compiled/x.lua` (a runtime error of a Teal project) opens `x.tl`
+location in `.compiled/x.lua` or in the RAM build folder (a runtime error of a Teal project) opens `x.tl`
 at the same line. The
 first location in the output is the one kept, except that a line starting with
 `lua: ` (the error that stopped the program) wins over the lines before it.
@@ -164,7 +168,7 @@ nothing.
 **Check** (Ctrl+F7) runs `tl check` on every `.tl` file of the project, `.d.tl`
 included (all folders, except the ones whose name starts with `.`), sorted by
 path, in the output pane. It ends with `[check passed]` or `[check failed]`.
-**Build to Lua** builds every `.tl` file (not the `.d.tl` ones) to `.compiled/`, as Run
+**Build to Lua** builds every `.tl` file (not the `.d.tl` ones) to `.compiled/` (always, RAM drive or not), as Run
 does but without looking at times, and ends with `[build done]` or `[build failed]`;
 the tree is refreshed. Errors are reported for each file and the others are still
 built. A project with no `.tl` file gets "No Teal files." in the pane.

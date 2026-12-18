@@ -41,6 +41,7 @@ typedef struct {
     bool git;                  // the project folder has a .git folder (ide_git_check)
     bool open;                 // a project is open (else the start pane shows)
     char root[IDE_PATH_MAX];   // the project folder, absolute, no trailing '/'
+    char play_dir[IDE_PATH_MAX];   // where the last Teal Play built: IDE_COMPILED or a RAM folder; "" until a Play (14.25c)
     char name[64];             // its last component (the tree's root node, the title)
     ide_conf conf;             // the [ide] settings (ide_conf_commit changes them)
     ide_recent recent;         // the last projects, newest first

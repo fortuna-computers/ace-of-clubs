@@ -118,4 +118,11 @@ $ printf 'local n: integer = "x"\n' > lib/bad.tl; lua /sys/lualib/tl_build.lua >
 1
 $ ls .compiled/lib
 util.lua
+$ rm lib/bad.tl
+$ lua /sys/lualib/tl_build.lua --out /tmp/tlb --all | sort
+Wrote: /tmp/tlb/lib/util.lua
+Wrote: /tmp/tlb/main.lua
+$ lua -e "package.path = '/tmp/tlb/?.lua;' .. package.path" /tmp/tlb/main.lua
+twice	42
+$ rm -r /tmp/tlb
 $ cd ..

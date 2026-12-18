@@ -340,6 +340,11 @@ test_gopher_md_SRC   = ../programs/wm/gopherwin/test/test_gopher_md.c ../program
                        ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
 test_gopher_md_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/gopherwin -I ../sdk/gopher -I ../sdk/ui/md -I ../sdk/md4c
 
+TESTS += test_gopher_job
+test_gopher_job_SRC   = ../programs/wm/gopherwin/test/test_gopher_job.c ../programs/wm/gopherwin/gopher_job.c \
+                        ../sdk/gopher/gopher_net.c ../sdk/util/net_util.c
+test_gopher_job_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/gopherwin -I ../sdk/gopher -I ../sdk/util -pthread
+
 TESTS += test_url
 test_url_SRC   = ../sdk/http/test/test_url.c ../sdk/http/url.c
 test_url_FLAGS = -I ../sdk/http

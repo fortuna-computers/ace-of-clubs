@@ -57,6 +57,7 @@ gets an address. See [ntp](apps/shell/ntp.md).
 | [`ftp`](apps/shell/ftp.md) | an FTP client: URLs and an `ftp>` prompt |
 | [FTP window](apps/gui/ftp.md) | the same in a two-pane window |
 | [`gopher`](apps/shell/gopher.md) | a Gopher browser |
+| [Gopher window](apps/gui/gopher.md) | the same in a window |
 
 HTTPS checks the server's certificate against the certificates built into the
 firmware, and compares dates with the clock: if the clock is wrong, HTTPS

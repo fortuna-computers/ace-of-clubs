@@ -18,5 +18,6 @@ Programs that open windows on the graphics card's screen.
 - [File Manager](files.md): browse, open, rename and delete files
 - [Markdown viewer](mdview.md): read a `.md` file
 - [FTP window](ftp.md): copy files to and from an FTP server
+- [Gopher window](gopher.md): browse Gopher menus and text pages
 - [Help](help.md): browse this documentation
 - [screenshot](screenshot.md): a picture of the screen

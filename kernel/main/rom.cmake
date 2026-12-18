@@ -36,6 +36,7 @@ set(program_stack_size_play 32768)   # minimp3 decoder scratch (11.11c)
 set(program_stack_size_player 32768) # the decode runs in a ui_watch_fd callback on the main thread
 set(program_stack_size_mdview 32768)  # the image decode runs in a UI_IMAGE callback (17.6d); doc/developer/image.md says 16 KB for the decode, to start: measure
 set(program_stack_size_help 32768)    # as mdview
+set(program_stack_size_gopherwin 32768)  # 4 KB URL buffers in a few frames, the Markdown layout (17.1d): measure
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
 set(program_sources_imgsmoke ${ACE_IMAGE})
@@ -115,6 +116,8 @@ set(program_sources_i2cgui ${ACE_UI})
 set(program_sources_files ${ACE_UI} ${ACE_UTIL_PATH} ${ACE_UTIL_FMT} ${ACE_UTIL_OPEN})
 set(program_sources_mdview ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 set(program_sources_help ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+set(program_sources_gopherwin ${ACE_UI_MD} ${ACE_GOPHER})
+list(REMOVE_DUPLICATES program_sources_gopherwin)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.
 set(program_sources_ide ${ACE_UI_CODE} ${ACE_UI_MD} ${ACE_UI_TERM} ${ACE_UTIL_PATH})

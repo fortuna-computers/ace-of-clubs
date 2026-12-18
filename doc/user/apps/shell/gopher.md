@@ -13,7 +13,8 @@ gopher -p URL
 
 Without options it is a full-screen browser; it starts at URL, or at the
 setting `gopher.home` when given none. With `-p` it prints one item to standard
-output (useful in scripts).
+output (useful in scripts). For a browser in a window, see
+[Gopher window](../gui/gopher.md).
 
 ## Keys
 

@@ -170,6 +170,26 @@ static void test_file(void)
     bm_free(l), bm_free(m);
 }
 
+static void test_display(void)
+{
+    char o[64];
+    CHECK(!strcmp(bm_url_display("ftp://bob:secret@h:2121/pub", o, sizeof o), "ftp://bob@h:2121/pub"));
+    CHECK(!strcmp(bm_url_display("ftp://bob@h/pub", o, sizeof o), "ftp://bob@h/pub"));
+    CHECK(!strcmp(bm_url_display("ftp://h/pub", o, sizeof o), "ftp://h/pub"));
+    CHECK(!strcmp(bm_url_display("ftp://h/a:b@c", o, sizeof o), "ftp://h/a:b@c"));
+    CHECK(!strcmp(bm_url_display("ftp://bob:p%40ss@h/", o, sizeof o), "ftp://bob@h/"));
+    CHECK(!strcmp(bm_url_display("ftp://:pw@h/", o, sizeof o), "ftp://@h/"));
+    CHECK(!strcmp(bm_url_display("gopher://h:70/1/x", o, sizeof o), "gopher://h:70/1/x"));
+    CHECK(!strcmp(bm_url_display("junk", o, sizeof o), "junk"));
+    char s8[8];
+    CHECK(!strcmp(bm_url_display("ftp://bob:secret@h/pub", s8, sizeof s8), "ftp://b"));
+    char u5[5];
+    CHECK(!strcmp(bm_url_display("abc\xC3\xA9z", u5, sizeof u5), "abc"));
+    char z[2] = { 'x', 'y' };
+    bm_url_display("abc", z, 0);
+    CHECK(z[0] == 'x' && z[1] == 'y');
+}
+
 int main(void)
 {
     snprintf(root, sizeof root, "/tmp/test_bookmarks_XXXXXX");
@@ -181,6 +201,7 @@ int main(void)
     test_add();
     test_edit();
     test_file();
+    test_display();
     char cmd[200];
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);
     if (system(cmd) != 0)

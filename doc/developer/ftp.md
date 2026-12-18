@@ -172,8 +172,8 @@ int ftp_url_format(const ftp_url_t *u, char *out, size_t size);
   returns 0, or -1 with `EINVAL` (another scheme, empty host, a port outside 1-65535, a
   bad `%XX`, a decoded NUL, CR or LF, or a `;type=` suffix) or `ENAMETOOLONG` (a field
   does not fit).
-- `ftp_url_format` writes the URL back, without the password and without the port when it
-  is 21, re-encoding the path. It returns 0, or -1 (`ENAMETOOLONG`).
+- `ftp_url_format` writes the URL back, with the password when there is a user and a password (a password without a user is
+  not written), without the port when it is 21, re-encoding the path. It returns 0, or -1 (`ENAMETOOLONG`).
 
 ## `<ftp_reply.h>`
 

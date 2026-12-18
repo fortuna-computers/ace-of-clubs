@@ -20,10 +20,11 @@ typedef struct {
     int picked;
 } state;
 
-static const char *shown(const state *s, int i)
+// What a row shows: the title, or the URL without its password. buf holds the URL form.
+static const char *shown(const state *s, int i, char *buf, size_t size)
 {
     const char *t = bm_title(s->list, i);
-    return t != NULL && *t != '\0' ? t : bm_url(s->list, i);
+    return t != NULL && *t != '\0' ? t : bm_url_display(bm_url(s->list, i), buf, size);
 }
 
 // Dim what the selection can't use (no row: all but Close; the first row: no Move Up).
@@ -43,8 +44,10 @@ static void refill(state *s, int row)
 {
     int n = bm_count(s->list);
     ui_list_clear(s->rows);
-    for (int i = 0; i < n; i++)
-        ui_list_add(s->rows, shown(s, i), i);
+    for (int i = 0; i < n; i++) {
+        char buf[1024];
+        ui_list_add(s->rows, shown(s, i, buf, sizeof buf), i);
+    }
     if (row >= n)
         row = n - 1;
     if (row >= 0) {
@@ -89,8 +92,9 @@ static void do_rename(ui_widget *w, int event, void *arg, void *user)
         return;
     char buf[BM_TITLE_MAX + 1];
     snprintf(buf, sizeof buf, "%s", bm_title(s->list, row));
-    if (ui_input_box_run(s->dlg, "Rename Bookmark", bm_url(s->list, row), buf, 0, buf, sizeof buf) !=
-        UI_ID_OK)
+    char url[1024];
+    if (ui_input_box_run(s->dlg, "Rename Bookmark", bm_url_display(bm_url(s->list, row), url, sizeof url),
+                         buf, 0, buf, sizeof buf) != UI_ID_OK)
         return;
     if (bm_rename(s->list, row, buf) != 0)
         return;
@@ -126,8 +130,8 @@ static void do_delete(ui_widget *w, int event, void *arg, void *user)
     int row = ui_list_selected(s->rows);
     if (row < 0)
         return;
-    char msg[BM_TITLE_MAX + 40];
-    snprintf(msg, sizeof msg, "Delete \"%s\"?", shown(s, row));
+    char msg[BM_TITLE_MAX + 40], buf[1024];
+    snprintf(msg, sizeof msg, "Delete \"%s\"?", shown(s, row, buf, sizeof buf));
     if (ui_message_box_run(s->dlg, "Delete Bookmark", msg, UI_MB_YES_NO | UI_MB_QUESTION) !=
         UI_ID_YES)
         return;

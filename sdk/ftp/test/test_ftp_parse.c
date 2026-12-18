@@ -58,7 +58,20 @@ static void test_url(void)
 
     char out[600];
     CHECK(ftp_url_parse("ftp://bob:secret@h:21/a b/c%25", &u) == 0);
+    CHECK(ftp_url_format(&u, out, sizeof out) == 0 && !strcmp(out, "ftp://bob:secret@h/a%20b/c%25"));
+    strcpy(u.pass, "p@ss:w/d%");
+    CHECK(ftp_url_format(&u, out, sizeof out) == 0 && !strcmp(out, "ftp://bob:p%40ss%3Aw%2Fd%25@h/a%20b/c%25"));
+    ftp_url_t back;
+    CHECK(ftp_url_parse(out, &back) == 0 && !strcmp(back.user, "bob") && !strcmp(back.pass, "p@ss:w/d%"));
+    u.user[0] = 0;
+    CHECK(ftp_url_format(&u, out, sizeof out) == 0 && !strcmp(out, "ftp://h/a%20b/c%25"));
+    strcpy(u.user, "bob");
+    u.pass[0] = 0;
     CHECK(ftp_url_format(&u, out, sizeof out) == 0 && !strcmp(out, "ftp://bob@h/a%20b/c%25"));
+    strcpy(u.pass, "secret");
+    char tight[20];
+    errno = 0;
+    CHECK(ftp_url_format(&u, tight, sizeof tight) == -1 && errno == ENAMETOOLONG);
     CHECK(ftp_url_parse("ftp://[::1]:2121/pub/", &u) == 0);
     CHECK(ftp_url_format(&u, out, sizeof out) == 0 && !strcmp(out, "ftp://[::1]:2121/pub/"));
     char small[8];

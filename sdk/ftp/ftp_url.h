@@ -19,6 +19,6 @@ typedef struct {
 // NUL, CR or LF) or ENAMETOOLONG (a field does not fit).
 int ftp_url_parse(const char *text, ftp_url_t *u);
 
-// Back to text, the password left out, the port only when not 21, the path re-encoded
+// Back to text, the password written when there is a user and a password, the port only when not 21, the path re-encoded
 // (space, %, control bytes and non-ASCII as %XX). 0, or -1 (ENAMETOOLONG).
 int ftp_url_format(const ftp_url_t *u, char *out, size_t size);

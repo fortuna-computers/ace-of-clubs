@@ -119,13 +119,20 @@ int ftp_url_format(const ftp_url_t *u, char *out, size_t size)
     out[0] = 0;
     if (put(out, size, &o, "ftp://") < 0) return -1;
     if (u->user[0]) {
-        // The user name is encoded like the path, plus ':' and '@'.
-        for (const char *s = u->user; *s; s++) {
-            unsigned char c = (unsigned char)*s;
-            if (c <= 32 || c >= 127 || c == '%' || c == ':' || c == '@' || c == '/')
-                snprintf(buf, sizeof buf, "%%%02X", c);
-            else { buf[0] = (char)c; buf[1] = 0; }
-            if (put(out, size, &o, buf) < 0) return -1;
+        // The user name and the password are encoded like the path, plus ':' and '@'.
+        for (int field = 0; field < 2; field++) {
+            const char *text = field == 0 ? u->user : u->pass;
+            if (field == 1) {
+                if (!text[0]) break;
+                if (put(out, size, &o, ":") < 0) return -1;
+            }
+            for (const char *s = text; *s; s++) {
+                unsigned char c = (unsigned char)*s;
+                if (c <= 32 || c >= 127 || c == '%' || c == ':' || c == '@' || c == '/')
+                    snprintf(buf, sizeof buf, "%%%02X", c);
+                else { buf[0] = (char)c; buf[1] = 0; }
+                if (put(out, size, &o, buf) < 0) return -1;
+            }
         }
         if (put(out, size, &o, "@") < 0) return -1;
     }

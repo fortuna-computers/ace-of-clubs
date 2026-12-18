@@ -36,6 +36,13 @@ int bm_count(const bm_list *l);
 const char *bm_url(const bm_list *l, int i);     // NULL and EINVAL out of range
 const char *bm_title(const bm_list *l, int i);   // "" when the title is empty
 
+// url with the password of its user info left out ("s://u:p@h/x" -> "s://u@h/x"), for showing
+// a bookmark on screen. Scheme-neutral: the authority is what follows "://" up to the next
+// '/', '?' or '#' (or the end); in it, from the first ':' before the last '@' up to that '@'
+// is removed. A URL without "://" or without user info is copied as it is. Cut to size - 1
+// bytes at a UTF-8 boundary (size 0 writes nothing). Returns out.
+char *bm_url_display(const char *url, char *out, size_t size);
+
 // A tab or newline in title becomes a space; then the title is cut at BM_TITLE_MAX bytes.
 // bm_add appends (ENOSPC at BM_MAX, the list unchanged).
 int bm_add(bm_list *l, const char *url, const char *title);

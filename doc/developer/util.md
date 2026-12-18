@@ -129,6 +129,7 @@ int bm_save(const bm_list *l, const char *path);
 int bm_count(const bm_list *l);
 const char *bm_url(const bm_list *l, int i);
 const char *bm_title(const bm_list *l, int i);
+char *bm_url_display(const char *url, char *out, size_t size);
 int bm_add(bm_list *l, const char *url, const char *title);
 int bm_rename(bm_list *l, int i, const char *title);
 int bm_move(bm_list *l, int i, int delta);
@@ -158,6 +159,11 @@ the good lines.
 - `bm_count`, `bm_url` and `bm_title` read the list; `bm_title` is `""` for an empty title (the
   program shows the URL instead). `bm_url` and `bm_title` return `NULL` and `EINVAL` out of
   range.
+- `bm_url_display` copies a URL with the password of its user info left out
+  (`s://u:p@h/x` becomes `s://u@h/x`), for showing a bookmark on screen. Whatever the scheme,
+  the authority is what follows `://` up to the next `/`, `?` or `#`. A URL without `://` or
+  without user info is copied as it is. The copy is cut to `size - 1` bytes at a UTF-8
+  boundary (`size` 0 writes nothing); it returns `out`.
 - `bm_add` appends a bookmark (`ENOSPC` at `BM_MAX`, the list unchanged); `bm_rename` changes a
   title. In every title a tab or newline becomes a space, and the text is cut at
   `BM_TITLE_MAX` bytes, never inside a UTF-8 character.

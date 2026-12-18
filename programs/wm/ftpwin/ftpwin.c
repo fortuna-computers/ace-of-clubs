@@ -30,6 +30,7 @@
 #include "ftp_url.h"
 #include "fmt_util.h"
 #include "open_util.h"
+#include "bookmarks.h"
 #include "ui.h"
 #include "ui_fileicons.h"
 
@@ -1000,7 +1001,8 @@ static void open_bookmark(int i)
         return;
     if (ftp_url_parse(text, &u) != 0) {
         char msg[1100];
-        snprintf(msg, sizeof msg, "Bad bookmark: %s", text);
+        char shown[1024];
+        snprintf(msg, sizeof msg, "Bad bookmark: %s", bm_url_display(text, shown, sizeof shown));
         ui_message_box_run(app.win, "Bookmarks", msg, UI_MB_OK | UI_MB_ERROR);
         return;
     }
@@ -1030,7 +1032,9 @@ static void add_bookmark(void)
         return;
     ftp_url_t u = { .port = app.conn.port, .dir = true };
     snprintf(u.host, sizeof u.host, "%s", app.conn.host);
-    snprintf(u.user, sizeof u.user, "%s", app.conn.user);   // never the password
+    snprintf(u.user, sizeof u.user, "%s", app.conn.user);
+    if (u.user[0] != '\0')
+        snprintf(u.pass, sizeof u.pass, "%s", app.conn.pass);   // the bookmark keeps it (17.2i)
     const char *dir = app.path[REMOTE][0] != '\0' ? app.path[REMOTE] : "/";
     if (strlen(dir) >= sizeof u.path) {
         ui_message_box_run(app.win, "Bookmarks", "Can't bookmark: the folder's path is too long",

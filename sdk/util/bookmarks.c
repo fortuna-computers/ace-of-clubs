@@ -358,3 +358,40 @@ int bm_delete(bm_list *l, int i)
     l->good--;
     return 0;
 }
+
+char *bm_url_display(const char *url, char *out, size_t size)
+{
+    if (size == 0)
+        return out;
+    const char *auth = strstr(url, "://");
+    const char *drop = NULL, *drop_end = NULL;
+    if (auth != NULL) {
+        auth += 3;
+        size_t alen = strcspn(auth, "/?#");
+        const char *at = NULL;
+        for (const char *p = auth; p < auth + alen; p++)
+            if (*p == '@')
+                at = p;
+        const char *colon = at != NULL ? memchr(auth, ':', (size_t)(at - auth)) : NULL;
+        if (colon != NULL)
+            drop = colon, drop_end = at;
+    }
+    size_t o = 0, max = size - 1;
+    const char *p = url;
+    for (; *p != '\0' && o < max; p++) {
+        if (p == drop) {
+            p = drop_end - 1;
+            continue;
+        }
+        out[o++] = *p;
+    }
+    // A cut inside a multi-byte sequence backs up to its start.
+    if (*p != '\0' && ((unsigned char)*p & 0xC0) == 0x80) {
+        while (o > 0 && ((unsigned char)out[o - 1] & 0xC0) == 0x80)
+            o--;
+        if (o > 0)
+            o--;
+    }
+    out[o] = '\0';
+    return out;
+}

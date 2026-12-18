@@ -44,7 +44,8 @@ static void make_label(int i, char *out)
 {
     const char *t = bm_title(m.list, i);
     if (t[0] == '\0') {
-        t = bm_url(m.list, i);
+        static char shown[1024];
+        t = bm_url_display(bm_url(m.list, i), shown, sizeof shown);
         if (strncasecmp(t, "ftp://", 6) == 0)
             t += 6;
     }
@@ -91,7 +92,6 @@ void marks_add(ui_window *owner, const ftp_url_t *u)
     if (!m.usable)
         return;
     ftp_url_t clean = *u;
-    clean.pass[0] = '\0';   // never written
     clean.dir = false;
     char url[1024];
     if (ftp_url_format(&clean, url, sizeof url) != 0) {

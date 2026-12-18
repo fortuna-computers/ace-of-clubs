@@ -24,8 +24,13 @@ The window's title is `host - FTP` when connected and `FTP` otherwise.
 The **Bookmarks** menu saves a server and folder and connects to it again in one pick.
 
 - **Add Bookmark** (Ctrl+B, dim until connected) asks for a name (first suggestion: the host
-  and the folder, `ftp.x.org/pub`) and saves the bookmark's URL: `ftp://[user@]host[:port]/folder`.
-  An anonymous login has no user, port 21 is left out, and **the password is never written**.
+  and the folder, `ftp.x.org/pub`) and saves the bookmark's URL: `ftp://[user[:password]@]host[:port]/folder`.
+  An anonymous login has no user and port 21 is left out. A login with a user saves its
+  password too, **in plain text**: opening the bookmark then logs in without the Connect dialog.
+  `.ftp-bookmarks` is readable by anyone with the SD card (FAT has no permissions); delete a
+  bookmark to forget its password. A bookmark whose password stopped working fails with the
+  login error: delete it and add it again. Bookmarks saved before this have no password and
+  still ask. On screen (menu, Organize, prompts) the password is never shown.
 - **Organize Bookmarks...** renames, reorders and deletes them, and **Open** connects to the
   selected one.
 - Below a separator the menu lists the first 30 bookmarks by name (the URL without `ftp://` when

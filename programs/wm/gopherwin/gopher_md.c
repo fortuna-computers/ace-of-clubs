@@ -217,3 +217,14 @@ char *gmd_text(const gopher_page_t *p, size_t *len)
     out_put(&o, "\n", 1);
     return out_finish(&o, len);
 }
+
+char *gmd_image(const char *name, const char *url, size_t *len)
+{
+    out_t o = { 0 };
+    out_str(&o, "![");
+    put_text(&o, name, 1);
+    out_str(&o, "](<");
+    out_str(&o, url);
+    out_str(&o, ">)\n");
+    return out_finish(&o, len);
+}

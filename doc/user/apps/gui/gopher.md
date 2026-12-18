@@ -62,7 +62,8 @@ What happens depends on the item type:
 |---|---|
 | `[DIR]` menu, `[TXT]` text | Opens in the window. |
 | `[ ? ]` search (7) | A box asks for the search terms (its prompt is the item's text); OK opens the answer, a menu, as a page. A search URL that already has terms (from the address field, or Back) opens without asking. |
-| Files (`[BIN]`, `[IMG]`, `[SND]`) | The Save dialog asks where, starting in the folder of the last save and with the file's name. The file comes in the background (`Saving NAME... N KB`, then `Saved NAME (N KB)`); the page stays as it was. Stop cancels and removes the partial file. |
+| Pictures (`[IMG]`, types `g`, `I`, `p`) | Open in the window as a page of their own, like a menu: Back returns. PNG, JPEG, GIF and BMP are shown in the card's 16 colors, dithered, fitted to the width of the view when opened (Reload fits it again after a resize). Limits: 1 MB file, 1 megapixel; over 1 MB the status says `Image over 1 MB: use Save Page As`, and a file this viewer cannot read says `Can't show NAME: REASON`. To keep the file, use File > Save Page As. |
+| Files (`[BIN]`, `[SND]`) | The Save dialog asks where, starting in the folder of the last save and with the file's name. The file comes in the background (`Saving NAME... N KB`, then `Saved NAME (N KB)`); the page stays as it was. Stop cancels and removes the partial file. |
 | `[WWW]` (`h`) | The web address (`URL:` selectors) is copied to the clipboard; the status says `Web link copied: URL`. |
 | `[TEL]` telnet (8, T) | A box asks `Telnet to HOST:PORT?` (with `(login: NAME)` when the item names one). Yes opens a [Terminal](term.md) running `telnet HOST PORT`. |
 | Anything else (CSO, unknown types) | The status line says `Can't open [TYPE] items`. |
@@ -75,7 +76,7 @@ download is going stops the download and removes its file.
 | Item | Key | What it does |
 |---|---|---|
 | File > Open URL... | Ctrl+L | Puts the cursor in the address field, its text selected. |
-| File > Save Page As... | Ctrl+S | Saves the page to a file chosen in the Save dialog (greyed on the empty start page). A menu or text is written as the server sent it, in UTF-8; a page you came back to with Back or Forward is fetched again to be saved. Named after the selector's last part, with `.gph` (menu) or `.txt` when it has no extension. |
+| File > Save Page As... | Ctrl+S | Saves the page to a file chosen in the Save dialog (greyed on the empty start page). A menu or text is written as the server sent it, in UTF-8; a picture is written unchanged; a page you came back to with Back or Forward is fetched again to be saved. Named after the selector's last part, with `.gph` (menu) or `.txt` when it has no extension (a picture: its own name, or `image`). |
 | File > Quit | Ctrl+Q | Closes the window. |
 | Edit > Copy | Ctrl+C | Copies the selected text (of the page, or of the address field). |
 | Edit > Select All | Ctrl+A | Selects the whole page (or the address). |

@@ -14,3 +14,7 @@ char *gmd_utf8(const char *raw, size_t len, size_t *out_len);
 // malloc'd, NUL-terminated, *len set. NULL and ENOMEM.
 char *gmd_menu(const gopher_page_t *p, size_t *len);
 char *gmd_text(const gopher_page_t *p, size_t *len);
+
+// A page that is one picture: "![NAME](<URL>)", NAME escaped like page text.
+// malloc'd, NUL-terminated, *len set. NULL and ENOMEM.
+char *gmd_image(const char *name, const char *url, size_t *len);

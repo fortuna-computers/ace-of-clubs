@@ -285,8 +285,27 @@ static void test_utf8(void)
     CHECK(gmd_utf8("\xF0\x9F\x98\x80", 4, &n) == NULL && errno == 0);   // an emoji
 }
 
+static void test_image_page(void)
+{
+    static const char *const names[] = { "img.png", "a]b*c(d)", "x y", "image" };
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        size_t n;
+        char *md = gmd_image(names[i], "gopher://h:70/I/a%20b.png", &n);
+        ui_md_doc d;
+        CHECK(md != NULL && strlen(md) == n);
+        CHECK(ui__md_parse(&d, md, n) == 0);
+        CHECK(d.nimgs == 1);
+        if (d.nimgs == 1) {
+            CHECK(strcmp(d.imgs[0].src, "gopher://h:70/I/a%20b.png") == 0);
+            CHECK(d.imgs[0].alt != NULL && strlen(d.imgs[0].alt) >= strlen(names[i]));
+        }
+        free(md);
+    }
+}
+
 int main(void)
 {
+    test_image_page();
     test_menu_links();
     test_info_lines();
     test_markup_is_text();

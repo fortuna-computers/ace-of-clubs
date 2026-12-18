@@ -24,6 +24,7 @@
 #include "gopher_menu.h"
 #include "gopher_net.h"
 #include "gopher_url.h"
+#include "image.h"
 #include "ui.h"
 #include "ui_md.h"
 
@@ -86,6 +87,11 @@ static struct {
     bool has_raw;
     char *raw;
     size_t raw_len;
+    // The current page is an image page (17.1g): raw holds the file as it came (not UTF-8), the
+    // Markdown view asks for the picture (UI_IMAGE) and it is converted then. img_cut: the answer
+    // was cut at 1 MB, so there is no picture (and has_raw is false: Save fetches it again).
+    bool img_page, img_cut;
+    char img_name[64];
     // The display text of the link that opened the current page (the default bookmark title);
     // empty for the address, Home, Back and Forward. want_title is the one of the fetch running.
     char cur_title[BM_TITLE_MAX + 1], want_title[BM_TITLE_MAX + 1];
@@ -111,6 +117,20 @@ static bool is_menu(const gopher_url_t *u)
 {
     gopher_action_t a = gopher_type_action(u->type);
     return a == GOPHER_ACT_MENU || a == GOPHER_ACT_SEARCH;
+}
+
+// Types shown in the window as a picture: GIF, image, and `p` (PNG on some servers).
+static bool is_image_type(char t)
+{
+    return t == 'g' || t == 'I' || t == 'p';
+}
+
+// The picture's name: the last part of the selector, or "image".
+static void image_name(const gopher_url_t *u, char *name, size_t size)
+{
+    const char *slash = strrchr(u->selector, '/');
+    const char *last = slash != NULL ? slash + 1 : u->selector;
+    snprintf(name, size, "%.*s", (int)size - 1, last[0] != '\0' ? last : "image");
 }
 
 // Children are not waited for: a timer reaps them (as mdview does).
@@ -233,20 +253,10 @@ static void restore_entry(nav_t nav, gopher_entry_t *e)
     e->page = NULL;
 }
 
-// Show page (ours from now on) for u and file the old one by nav. false: out of memory (the
-// page is freed, the old one stays).
-static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scroll)
+// The page u (shown already by set_text) becomes the current one: the old one is filed by nav.
+// page is ours from now on (NULL for an image page).
+static void commit(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scroll, int old_scroll)
 {
-    int old_scroll = ui_md_scroll(app.md);   // set_text scrolls to the top
-    size_t len = 0;
-    char *md = is_menu(u) ? gmd_menu(page, &len) : gmd_text(page, &len);
-    if (md == NULL || ui_md_set_text(app.md, md, len) < 0) {
-        free(md);
-        gopher_page_free(page);
-        status("Out of memory");
-        return false;
-    }
-    free(md);
     if (app.has_cur) {
         gopher_pos_t pos = { old_scroll, 0 };
         if (nav == NAV_RELOAD) {
@@ -257,10 +267,6 @@ static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scro
     }
     if (nav == NAV_NEW)
         gopher_hist_clear(&app.fwd);
-    free(app.raw);   // the new page's raw answer comes from on_msg, if it was fetched
-    app.raw = NULL;
-    app.raw_len = 0;
-    app.has_raw = false;
     if (nav == NAV_NEW)
         memcpy(app.cur_title, app.want_title, sizeof app.cur_title);
     else if (nav != NAV_RELOAD)
@@ -271,6 +277,31 @@ static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scro
     ui_md_set_scroll(app.md, scroll);
     set_title();
     set_address(u);
+}
+
+// Show page (ours from now on) for u and file the old one by nav. false: out of memory (the
+// page is freed, the old one stays).
+static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scroll)
+{
+    int old_scroll = ui_md_scroll(app.md);   // set_text scrolls to the top
+    size_t len = 0;
+    char *md = is_menu(u) ? gmd_menu(page, &len) : gmd_text(page, &len);
+    bool old_img = app.img_page;
+    app.img_page = false;   // the old page's images are answered before set_text returns, if at all
+    if (md == NULL || ui_md_set_text(app.md, md, len) < 0) {
+        app.img_page = old_img;
+        free(md);
+        gopher_page_free(page);
+        status("Out of memory");
+        return false;
+    }
+    free(md);
+    free(app.raw);   // the new page's raw answer comes from on_msg, if it was fetched
+    app.raw = NULL;
+    app.raw_len = 0;
+    app.has_raw = false;
+    app.img_cut = false;
+    commit(nav, u, page, scroll, old_scroll);
     int items = 0;
     for (int i = 0; i < page->n; i++)
         items += !is_menu(u) || gopher_selectable(page, i);
@@ -278,6 +309,46 @@ static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scro
         status("%d item%s%s", items, items == 1 ? "" : "s", page->truncated ? ", cut at 1 MB" : "");
     else
         status("%d line%s%s", page->n, page->n == 1 ? "" : "s", page->truncated ? ", cut at 1 MB" : "");
+    update_ui();
+    return true;
+}
+
+// Show the picture data (the file as it came; ours on success) for u: a one-image Markdown page
+// whose UI_IMAGE request (on_image) converts it. false: out of memory (the old page stays).
+static bool show_image(nav_t nav, const gopher_url_t *u, char *data, size_t len, int truncated, int scroll)
+{
+    int old_scroll = ui_md_scroll(app.md);
+    char name[64], url[GOPHER_URL_MAX];
+    image_name(u, name, sizeof name);
+    gopher_url_format(u, url, sizeof url);
+    size_t md_len = 0;
+    char *md = gmd_image(name, url, &md_len);
+    // The view may ask for the picture inside set_text: the new state is in place before it.
+    char *old_raw = app.raw;
+    size_t old_raw_len = app.raw_len;
+    bool old_has = app.has_raw, old_page = app.img_page, old_cut = app.img_cut;
+    char old_name[sizeof app.img_name];
+    memcpy(old_name, app.img_name, sizeof old_name);
+    app.raw = data;
+    app.raw_len = len;
+    app.has_raw = !truncated;
+    app.img_page = true;
+    app.img_cut = truncated != 0;
+    snprintf(app.img_name, sizeof app.img_name, "%s", name);
+    if (md == NULL || ui_md_set_text(app.md, md, md_len) < 0) {
+        free(md);
+        app.raw = old_raw;
+        app.raw_len = old_raw_len;
+        app.has_raw = old_has;
+        app.img_page = old_page;
+        app.img_cut = old_cut;
+        memcpy(app.img_name, old_name, sizeof old_name);
+        status("Out of memory");
+        return false;
+    }
+    free(md);
+    free(old_raw);
+    commit(nav, u, NULL, scroll, old_scroll);
     update_ui();
     return true;
 }
@@ -390,10 +461,16 @@ static void on_msg(int fd, short revents, void *user)
         fprintf(stderr, "gopherwin: %s: %zu bytes\n", url, len);
         char *raw;
         size_t raw_len;
-        gopher_page_t *p = parse(&app.want, data, len, truncated, &raw, &raw_len);
+        bool image = is_image_type(app.want.type);
+        gopher_page_t *p = image ? NULL : parse(&app.want, data, len, truncated, &raw, &raw_len);
         gopher_page_free(app.from.page);   // a Back/Forward entry fetched again had no page
         app.from.page = NULL;
-        if (p == NULL) {
+        if (image) {
+            if (!show_image(app.nav, &app.want, data, len, truncated, app.scroll)) {
+                free(data);
+                restore_entry(app.nav, &app.from);
+            }
+        } else if (p == NULL) {
             status("Out of memory");
             restore_entry(app.nav, &app.from);
         } else if (!show(app.nav, &app.want, p, app.scroll)) {
@@ -459,7 +536,8 @@ static void save_name(const gopher_url_t *u, const char *ext, char *name, size_t
 {
     const char *slash = strrchr(u->selector, '/');
     const char *last = slash != NULL ? slash + 1 : u->selector;
-    snprintf(name, size, "%.*s", (int)size - 1, last[0] != '\0' ? last : u->host);
+    snprintf(name, size, "%.*s", (int)size - 1,
+             last[0] != '\0' ? last : is_image_type(u->type) ? "image" : u->host);
     for (char *p = name; *p != '\0'; p++)
         if ((unsigned char)*p < 0x20 || strchr("/\\:*?\"<>|", *p) != NULL)
             *p = '_';
@@ -536,7 +614,8 @@ static void save_page(void)
     if (!app.has_cur)
         return;
     char name[64], path[256];
-    save_name(&app.cur, is_menu(&app.cur) ? ".gph" : ".txt", name, sizeof name);
+    save_name(&app.cur, is_image_type(app.cur.type) ? NULL : is_menu(&app.cur) ? ".gph" : ".txt", name,
+              sizeof name);
     if (!ask_save_path(name, path, sizeof path))
         return;
     if (!app.has_raw) {
@@ -597,7 +676,7 @@ static void telnet_item(const gopher_url_t *u)
 static void open_url(const gopher_url_t *given)
 {
     gopher_url_t u = *given;   // the dialogs below run the event loop: the caller's copy may go
-    switch (gopher_type_action(u.type)) {
+    switch (is_image_type(u.type) ? GOPHER_ACT_TEXT : gopher_type_action(u.type)) {   // pictures fetch like a page
     case GOPHER_ACT_MENU:
     case GOPHER_ACT_TEXT:
         break;
@@ -626,6 +705,63 @@ static void open_url(const gopher_url_t *given)
     const char *shown = display_of(&u);   // the link's text: the bookmark's default title
     snprintf(app.want_title, sizeof app.want_title, "%s", shown != NULL ? shown : "");
     fetch(&u, NAV_NEW, 0);
+}
+
+// ---- Pictures -----------------------------------------------------------------------------------
+
+static const char *image_reason(int e)
+{
+    switch (e) {
+    case EINVAL: return "not an image this viewer reads";
+    case EFBIG: return "larger than 1 megapixel";
+    case ENOMEM: return "out of memory";
+    case ENOSPC: return "not enough graphics memory";
+    default: return strerror(e);
+    }
+}
+
+static void image_failed(ui_widget *w, int index, int e)
+{
+    fprintf(stderr, "gopherwin: image: %s\n", image_reason(e));
+    status("Can't show %s: %s", app.img_name, image_reason(e));
+    ui_md_image_failed(w, index);
+}
+
+// The view asks for the picture of an image page: convert the raw answer to fit the box.
+static void on_image(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    const ui_md_image_req *r = arg;
+    if (!app.img_page) {   // 17.1b escapes "![": a page of text has no images
+        ui_md_image_failed(w, r->index);
+        return;
+    }
+    if (app.img_cut) {
+        fprintf(stderr, "gopherwin: image: over 1 MB\n");
+        status("Image over 1 MB: use Save Page As");
+        ui_md_image_failed(w, r->index);
+        return;
+    }
+    const char *data = app.raw != NULL ? app.raw : "";
+    int sw = 0, sh = 0, pw = 0, ph = 0;
+    void *fvb = NULL;
+    size_t fvb_n = 0;
+    if (img_info(data, app.raw_len, &sw, &sh) < 0
+        || img_convert(data, app.raw_len, r->max_w, r->max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS,
+                       &fvb, &fvb_n, &pw, &ph) < 0) {
+        image_failed(w, r->index, errno);
+        return;
+    }
+    if (ui_md_set_image(w, r->index, fvb, fvb_n) < 0) {
+        int e = errno;
+        free(fvb);
+        image_failed(w, r->index, e);
+        return;
+    }
+    free(fvb);
+    fprintf(stderr, "gopherwin: image %dx%d -> %dx%d\n", sw, sh, pw, ph);
+    status("%s  %dx%d -> %dx%d, %zu KB", app.img_name, sw, sh, pw, ph, (app.raw_len + 1023) / 1024);
 }
 
 // ---- Find and Copy Page URL ---------------------------------------------------------------------
@@ -927,6 +1063,7 @@ static bool build(void)
     ui_on(app.b_reload, UI_CLICKED, on_button, NULL);
     ui_on(app.addr, UI_ACTIVATE, on_address, NULL);
     ui_on(app.md, UI_LINK, on_link, NULL);
+    ui_on(app.md, UI_IMAGE, on_image, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     ui_timer(1000, true, reap, NULL);

@@ -61,6 +61,23 @@ no tab here
 http://bad	bad
 $ HOME=/sd/home
 
+# --- an image item (17.1g): shown in the window, converted from the bytes fetched
+$ nc -l 5300 < /sys/tests/img.png > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw4.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/I/img.png"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+$ cat gw4.err
+~ gopherwin: gopher://127\.0\.0\.1:5300/I/img\.png: \d+ bytes
+gopherwin: image 64x48 -> 64x48
+$ od -An -tx1 REQ | tr -d '\n' | tr -s ' '
+~ \s*2f 69 6d 67 2e 70 6e 67 0*d 0*a\s*
+# --- a text file served as an image: a message, the window stays
+$ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw5.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/I/not.png"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "127\.0\.0\.1:5300/I/not\.png - Gopher"
+...
+$ cat gw5.err
+~ gopherwin: gopher://127\.0\.0\.1:5300/I/not\.png: \d+ bytes
+gopherwin: image: not an image this viewer reads
+
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
 true

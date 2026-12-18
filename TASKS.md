@@ -102,7 +102,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | 14.20 Music tracker: compose chiptunes on the audio channels → needs 11. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.25 RAM drive `/tmp` (14.21 merged in; filesystem.md "RAM drive `/tmp` (14.25)"); a, b and c are done. | ✅ | d: S |
 
 # Part 2: Done
 

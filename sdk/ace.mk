@@ -100,6 +100,8 @@ ACE_UTIL_PATH := $(ACE_SDK)/util/path_util.c
 ACE_UTIL_FILE := $(ACE_SDK)/util/file_util.c
 # <fmt_util.h>: size and date text (17.2c1).
 ACE_UTIL_FMT := $(ACE_SDK)/util/fmt_util.c
+# <bookmarks.h>: the bookmark list and its file (17.2e1).
+ACE_UTIL_BM := $(ACE_SDK)/util/bookmarks.c
 # <size_util.h> (14.25a).
 ACE_UTIL_SIZE := $(ACE_SDK)/util/size_util.c
 # <open_util.h>: which program opens a file, and open_file (17.2h1).
@@ -130,6 +132,8 @@ ACE_UI_CODE := $(wildcard $(ACE_SDK)/ui/code/*.c) $(ACE_SDK)/regex/ace_regex.c $
 # warning-free), in a widget, with both libraries it needs. A program that shows
 # Markdown adds it to its prerequisites.
 ACE_UI_MD := $(wildcard $(ACE_SDK)/ui/md/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_UI)
+# The Organize Bookmarks dialog (<ui_bookmarks.h>, 17.2e1): with the list and the widget library.
+ACE_UI_BM := $(wildcard $(ACE_SDK)/ui/bm/*.c) $(ACE_UTIL_BM) $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
               $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/md/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \

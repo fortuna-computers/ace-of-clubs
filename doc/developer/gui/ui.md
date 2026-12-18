@@ -317,6 +317,33 @@ by the picked path (left alone otherwise). It returns the result, or -1 with
 `EINVAL` (`path` `NULL` or not terminated within `size`, `size` 0, bad mode or
 filter) or `ENAMETOOLONG` (the picked path doesn't fit in `size`).
 
+### Organize Bookmarks dialog
+
+```c fragment
+#include <ui_bookmarks.h>
+int ui_bookmarks_run(ui_window *owner, const char *title, bm_list *list, const char *path);
+```
+
+A modal dialog over `owner` that edits a bookmark list ([`<bookmarks.h>`](../util.md)). It is
+compiled apart from the other widgets: build with `$(ACE_UI_BM)` (make) or `${ACE_UI_BM}`
+(CMake), which bring the list and the widget library, so a program without bookmarks does not
+link it. `title` is the window's title (`NULL`: "Organize Bookmarks").
+
+The dialog shows the bookmarks' titles in a list (the URL for a bookmark with an empty
+title) and the buttons Open, Rename..., Move Up, Move Down, Delete and Close. The buttons
+are dim without a selection, Move Up on the first row and Move Down on the last. Rename
+asks for the new title in an input box (80 bytes at most); Delete asks `Delete "TITLE"?`.
+After a move the moved row stays selected.
+
+The dialog changes `list` in place and saves it to `path` after each change. If a save
+fails, an error box names `path` and the error, and the change stays in memory. The call
+does not report whether anything changed, so the owner rebuilds its menu after it, whatever
+the result.
+
+It returns the index picked with Open (or a double click or Enter on a row), -1 on Close or
+Esc, and -1 with `errno` when the dialog could not be built (`ECANCELED` if the loop ended
+while it was open).
+
 ### File documents
 
 `<ui_doc.h>` is what a one-window editor needs to keep a file: the path, the modified

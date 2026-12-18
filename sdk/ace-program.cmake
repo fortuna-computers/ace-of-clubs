@@ -113,6 +113,8 @@ list(APPEND ACE_FTP ${ACE_UTIL_NET})
 set(ACE_UTIL_PATH "${ACE_SDK}/util/path_util.c")
 set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")
 set(ACE_UTIL_FMT "${ACE_SDK}/util/fmt_util.c")
+# <bookmarks.h>: the bookmark list and its file (17.2e1).
+set(ACE_UTIL_BM "${ACE_SDK}/util/bookmarks.c")
 # <size_util.h> (14.25a).
 set(ACE_UTIL_SIZE "${ACE_SDK}/util/size_util.c")
 # <open_util.h>: which program opens a file, and open_file (17.2h1).
@@ -143,6 +145,9 @@ list(APPEND ACE_UI_CODE "${ACE_SDK}/regex/ace_regex.c" ${ACE_UI})
 # warning-free), in a widget, with both libraries it needs.
 file(GLOB ACE_UI_MD "${ACE_SDK}/ui/md/*.c")
 list(APPEND ACE_UI_MD "${ACE_SDK}/md4c/md4c.c" ${ACE_UI})
+# The Organize Bookmarks dialog (<ui_bookmarks.h>, 17.2e1): with the list and the widget library.
+file(GLOB ACE_UI_BM "${ACE_SDK}/ui/bm/*.c")
+list(APPEND ACE_UI_BM ${ACE_UTIL_BM} ${ACE_UI})
 # -Bsymbolic: a program's calls to its own global functions are bound when
 # it is linked, not looked up by name on the board (where the kernel's
 # symbols would come first). -u: keep rodata_align.c's constant even when a

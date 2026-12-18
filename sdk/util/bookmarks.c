@@ -1,0 +1,349 @@
+// bookmarks (17.2e1): see bookmarks.h.
+#include "bookmarks.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#define FILE_MAX (64 * 1024)
+
+// One line of the file, in file order. A good line has url != NULL; any other kept line has
+// only raw (the text without its newline).
+typedef struct {
+    char *url;
+    char *title;
+    char *raw;
+} entry;
+
+struct bm_list {
+    entry *e;
+    int n, cap;
+    int good;
+};
+
+static void entry_clear(entry *x)
+{
+    free(x->url);
+    free(x->title);
+    free(x->raw);
+    memset(x, 0, sizeof *x);
+}
+
+static void clear(bm_list *l)
+{
+    for (int i = 0; i < l->n; i++)
+        entry_clear(&l->e[i]);
+    l->n = l->good = 0;
+}
+
+bm_list *bm_new(void)
+{
+    bm_list *l = calloc(1, sizeof *l);
+    if (l == NULL)
+        errno = ENOMEM;
+    return l;
+}
+
+void bm_free(bm_list *l)
+{
+    if (l == NULL)
+        return;
+    clear(l);
+    free(l->e);
+    free(l);
+}
+
+// A new slot at the end, zeroed; NULL and ENOMEM when out of memory.
+static entry *slot_new(bm_list *l)
+{
+    if (l->n == l->cap) {
+        int cap = l->cap != 0 ? 2 * l->cap : 16;
+        entry *e = realloc(l->e, (size_t)cap * sizeof *e);
+        if (e == NULL) {
+            errno = ENOMEM;
+            return NULL;
+        }
+        l->e = e;
+        l->cap = cap;
+    }
+    entry *x = &l->e[l->n++];
+    memset(x, 0, sizeof *x);
+    return x;
+}
+
+// The title for storage: tabs and newlines as spaces, cut at BM_TITLE_MAX on a boundary.
+// len is the text's length. Returns malloc'd text, NULL and ENOMEM.
+static char *clean_title(const char *t, size_t len)
+{
+    if (len > BM_TITLE_MAX) {
+        len = BM_TITLE_MAX;
+        while (len > 0 && ((unsigned char)t[len] & 0xC0) == 0x80)
+            len--;   // t[len] is a continuation byte: back up to the sequence's start
+    }
+    char *s = malloc(len + 1);
+    if (s == NULL) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    for (size_t i = 0; i < len; i++)
+        s[i] = (t[i] == '\t' || t[i] == '\n' || t[i] == '\r') ? ' ' : t[i];
+    s[len] = '\0';
+    return s;
+}
+
+static bool url_ok(const char *url)
+{
+    return url != NULL && *url != '\0' && strpbrk(url, "\t\n") == NULL;
+}
+
+// Appends one line of text (no newline) to the list.
+static int add_line(bm_list *l, const char *line, size_t len)
+{
+    if (len > 0 && line[len - 1] == '\r')
+        len--;
+    if (len == 0)
+        return 0;   // blank: dropped
+    const char *tab = memchr(line, '\t', len);
+    entry *x = slot_new(l);
+    if (x == NULL)
+        return -1;
+    if (tab != NULL && tab > line && l->good < BM_MAX) {
+        x->url = strndup(line, (size_t)(tab - line));
+        x->title = clean_title(tab + 1, len - (size_t)(tab + 1 - line));
+        if (x->url == NULL || x->title == NULL) {
+            entry_clear(x);
+            l->n--;
+            errno = ENOMEM;
+            return -1;
+        }
+        l->good++;
+        return 0;
+    }
+    x->raw = strndup(line, len);
+    if (x->raw == NULL) {
+        l->n--;
+        errno = ENOMEM;
+        return -1;
+    }
+    return 0;
+}
+
+int bm_parse(bm_list *l, const char *text, size_t len)
+{
+    if (l == NULL || (text == NULL && len > 0)) {
+        errno = EINVAL;
+        return -1;
+    }
+    clear(l);
+    size_t pos = 0;
+    while (pos < len) {
+        const char *nl = memchr(text + pos, '\n', len - pos);
+        size_t end = nl != NULL ? (size_t)(nl - text) : len;
+        if (add_line(l, text + pos, end - pos) != 0) {
+            int err = errno;
+            clear(l);
+            errno = err;
+            return -1;
+        }
+        pos = end + 1;
+    }
+    return 0;
+}
+
+char *bm_format(const bm_list *l, size_t *len)
+{
+    size_t total = 1;
+    for (int i = 0; i < l->n; i++) {
+        const entry *x = &l->e[i];
+        total += x->url != NULL ? strlen(x->url) + strlen(x->title) + 2 : strlen(x->raw) + 1;
+    }
+    char *out = malloc(total);
+    if (out == NULL) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    char *p = out;
+    for (int i = 0; i < l->n; i++) {
+        const entry *x = &l->e[i];
+        if (x->url != NULL)
+            p += sprintf(p, "%s\t%s\n", x->url, x->title);
+        else
+            p += sprintf(p, "%s\n", x->raw);
+    }
+    *p = '\0';
+    if (len != NULL)
+        *len = (size_t)(p - out);
+    return out;
+}
+
+int bm_load(bm_list *l, const char *path)
+{
+    clear(l);
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        if (errno == ENOENT)
+            return 0;
+        return -1;
+    }
+    char *buf = malloc(FILE_MAX + 1);
+    if (buf == NULL) {
+        fclose(f);
+        errno = ENOMEM;
+        return -1;
+    }
+    size_t n = fread(buf, 1, FILE_MAX + 1, f);
+    bool bad = ferror(f);
+    int err = errno;
+    fclose(f);
+    int rc = 0;
+    if (bad) {
+        errno = err != 0 ? err : EIO;
+        rc = -1;
+    } else if (n > FILE_MAX) {
+        errno = EFBIG;
+        rc = -1;
+    } else {
+        rc = bm_parse(l, buf, n);
+    }
+    err = errno;
+    free(buf);
+    errno = err;
+    return rc;
+}
+
+int bm_save(const bm_list *l, const char *path)
+{
+    size_t len = 0;
+    char *text = bm_format(l, &len);
+    if (text == NULL)
+        return -1;
+    char tmp[512];
+    if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) {
+        free(text);
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    FILE *f = fopen(tmp, "w");
+    if (f == NULL) {
+        int err = errno;
+        free(text);
+        errno = err;
+        return -1;
+    }
+    bool ok = fwrite(text, 1, len, f) == len;
+    ok = fflush(f) == 0 && ok;
+    ok = fclose(f) == 0 && ok;
+    free(text);
+    if (ok && rename(tmp, path) == 0)
+        return 0;
+    int err = errno != 0 ? errno : EIO;
+    remove(tmp);
+    errno = err;
+    return -1;
+}
+
+// The slot of the i-th good line, or -1 and EINVAL.
+static int slot_of(const bm_list *l, int i)
+{
+    if (i < 0 || i >= l->good) {
+        errno = EINVAL;
+        return -1;
+    }
+    int g = 0;
+    for (int s = 0; s < l->n; s++) {
+        if (l->e[s].url != NULL && g++ == i)
+            return s;
+    }
+    errno = EINVAL;
+    return -1;
+}
+
+int bm_count(const bm_list *l)
+{
+    return l->good;
+}
+
+const char *bm_url(const bm_list *l, int i)
+{
+    int s = slot_of(l, i);
+    return s < 0 ? NULL : l->e[s].url;
+}
+
+const char *bm_title(const bm_list *l, int i)
+{
+    int s = slot_of(l, i);
+    return s < 0 ? NULL : l->e[s].title;
+}
+
+int bm_add(bm_list *l, const char *url, const char *title)
+{
+    if (!url_ok(url)) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (l->good >= BM_MAX) {
+        errno = ENOSPC;
+        return -1;
+    }
+    char *t = clean_title(title != NULL ? title : "", title != NULL ? strlen(title) : 0);
+    char *u = strdup(url);
+    entry *x = (t != NULL && u != NULL) ? slot_new(l) : NULL;
+    if (x == NULL) {
+        free(t);
+        free(u);
+        errno = ENOMEM;
+        return -1;
+    }
+    x->url = u;
+    x->title = t;
+    l->good++;
+    return 0;
+}
+
+int bm_rename(bm_list *l, int i, const char *title)
+{
+    int s = slot_of(l, i);
+    if (s < 0)
+        return -1;
+    char *t = clean_title(title != NULL ? title : "", title != NULL ? strlen(title) : 0);
+    if (t == NULL)
+        return -1;
+    free(l->e[s].title);
+    l->e[s].title = t;
+    return 0;
+}
+
+int bm_move(bm_list *l, int i, int delta)
+{
+    if (delta != -1 && delta != 1) {
+        errno = EINVAL;
+        return -1;
+    }
+    int a = slot_of(l, i);
+    if (a < 0)
+        return -1;
+    if (i + delta < 0 || i + delta >= l->good)
+        return 0;
+    int b = slot_of(l, i + delta);
+    entry *x = &l->e[a], *y = &l->e[b];
+    char *u = x->url, *t = x->title;   // swap the contents; raw lines stay where they are
+    x->url = y->url;
+    x->title = y->title;
+    y->url = u;
+    y->title = t;
+    return 0;
+}
+
+int bm_delete(bm_list *l, int i)
+{
+    int s = slot_of(l, i);
+    if (s < 0)
+        return -1;
+    entry_clear(&l->e[s]);
+    memmove(&l->e[s], &l->e[s + 1], (size_t)(l->n - s - 1) * sizeof(entry));
+    l->n--;
+    l->good--;
+    return 0;
+}

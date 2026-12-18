@@ -18,6 +18,7 @@ path (`-I sdk/util`) is already in the SDK's flags.
 | `<file_util.h>` | `ACE_UTIL_FILE` | read a whole file |
 | `<fmt_util.h>` | `ACE_UTIL_FMT` | text for a file's size and date |
 | `<open_util.h>` | `ACE_UTIL_OPEN` | which program opens a file, and start it |
+| `<bookmarks.h>` | `ACE_UTIL_BM` | a list of bookmarks (URL and title) and its file |
 
 ## `<net_util.h>`
 
@@ -112,3 +113,54 @@ from a regular file with `X_OK`, asks `gui` only when `exec`, and starts the pro
 returns 0, or an errno: that of `open(path)`, or `posix_spawn`'s. `*prog` (if `prog` is not
 `NULL`) is the program it tried (`path` for `OPEN_SELF`), `NULL` when `path` could not be
 read. The caller reaps its children and shows the error.
+
+## `<bookmarks.h>`
+
+```c
+#define BM_MAX       100
+#define BM_TITLE_MAX 80
+typedef struct bm_list bm_list;
+bm_list *bm_new(void);
+void bm_free(bm_list *l);
+int bm_parse(bm_list *l, const char *text, size_t len);
+char *bm_format(const bm_list *l, size_t *len);
+int bm_load(bm_list *l, const char *path);
+int bm_save(const bm_list *l, const char *path);
+int bm_count(const bm_list *l);
+const char *bm_url(const bm_list *l, int i);
+const char *bm_title(const bm_list *l, int i);
+int bm_add(bm_list *l, const char *url, const char *title);
+int bm_rename(bm_list *l, int i, const char *title);
+int bm_move(bm_list *l, int i, int delta);
+int bm_delete(bm_list *l, int i);
+```
+
+The bookmarks of a program such as `ftpwin`: an ordered list of URL and title pairs, kept in
+a text file with one bookmark per line, `URL`, a tab, the title. The list does not check
+URLs (it does not know the scheme); the program reports a bad one when it opens it. The
+dialog that edits the list is `ui_bookmarks_run` ([ui.md](gui/ui.md), `ACE_UI_BM`).
+
+Functions return 0 (or the value named) and -1 with `errno` set. `EINVAL` is a bad index, an
+empty URL, or a URL with a tab or a newline; `ENOMEM` is out of memory. Indexes count only
+the good lines.
+
+- `bm_new` makes an empty list (`NULL` and `ENOMEM` on failure); `bm_free` frees it (`NULL`
+  is fine).
+- `bm_parse` replaces the contents with the lines of `text`. Blank lines are dropped, and a
+  `\r` before a newline is ignored, so a missing final newline and CRLF files are fine. A line
+  without a tab, or with an empty URL, is kept in its place and written back as it was, but
+  never counted or shown; so are good lines past `BM_MAX`. `bm_format` is the opposite: the
+  file text, every line ending with `\n`, in `malloc`'d memory the caller frees (`*len` is its
+  length).
+- `bm_load` reads the file; a missing file is an empty list (0). A file over 64 KB is `EFBIG`
+  and leaves the list empty. `bm_save` writes `PATH.tmp` and renames it over `PATH`, so a
+  failure (a missing folder: `ENOENT`, a full card) leaves the old file in place.
+- `bm_count`, `bm_url` and `bm_title` read the list; `bm_title` is `""` for an empty title (the
+  program shows the URL instead). `bm_url` and `bm_title` return `NULL` and `EINVAL` out of
+  range.
+- `bm_add` appends a bookmark (`ENOSPC` at `BM_MAX`, the list unchanged); `bm_rename` changes a
+  title. In every title a tab or newline becomes a space, and the text is cut at
+  `BM_TITLE_MAX` bytes, never inside a UTF-8 character.
+- `bm_move(l, i, delta)` swaps bookmark `i` with its neighbor, `delta` -1 (up) or +1 (down);
+  at an end it changes nothing and returns 0. Lines that were kept raw stay where they are.
+  `bm_delete` removes bookmark `i`.

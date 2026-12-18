@@ -610,6 +610,12 @@ $(foreach t,$(UI_TESTS),$(eval $(t)_FLAGS = -std=c2x -D_DEFAULT_SOURCE $(UI_INC)
 $(foreach t,$(UI_TESTS),$(eval $(t)_LIBS = $(UI_LIBS)))
 $(foreach t,$(UI_TESTS),$(eval $(t)_LDFLAGS = $(UI_LDFLAGS)))
 
+TESTS += test_ui_bookmarks
+test_ui_bookmarks_SRC     = ../sdk/ui/test/test_ui_bookmarks.c ../sdk/ui/bm/ui_bookmarks.c ../sdk/util/bookmarks.c
+test_ui_bookmarks_FLAGS   = -std=c2x -D_DEFAULT_SOURCE $(UI_INC) -I ../sdk/ui/bm -I ../sdk/util -Wno-missing-field-initializers
+test_ui_bookmarks_LIBS    = $(UI_LIBS)
+test_ui_bookmarks_LDFLAGS = $(UI_LDFLAGS)
+
 TESTS += test_ui_code
 test_ui_code_SRC     = ../sdk/ui/test/test_ui_code.c $(wildcard ../sdk/ui/code/*.c) ../sdk/regex/ace_regex.c
 test_ui_code_FLAGS   = $(CODE_FLAGS)
@@ -654,6 +660,10 @@ test_path_util_FLAGS = -I ../sdk/util
 TESTS += test_open_util
 test_open_util_SRC   = ../sdk/util/test/test_open_util.c ../sdk/util/open_util.c
 test_open_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util
+
+TESTS += test_bookmarks
+test_bookmarks_SRC   = ../sdk/util/test/test_bookmarks.c ../sdk/util/bookmarks.c
+test_bookmarks_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util
 
 TESTS += test_size_util
 test_size_util_SRC   = ../sdk/util/test/test_size_util.c ../sdk/util/size_util.c

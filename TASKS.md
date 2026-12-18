@@ -63,7 +63,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d, 17.2e1. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items in place → after 17.1e, 17.6b, 17.6c. | `.claude/plans/gopher-images.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.2e `ftpwin`: bookmarks for sites (save a host, user and folder; pick one to connect). | | | — |
-| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2e1 Shared bookmarks: list `sdk/util/bookmarks` and the Organize dialog `ui_bookmarks_run`. | `.claude/plans/bookmarks-lib.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2e2 `ftpwin`: Bookmarks menu, Add, open, Organize → after 17.2e1. | `.claude/plans/ftpwin-bookmarks.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.2g `ftpwin`: remove the "Modified" column from both panes (too narrow now). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.2h `ftpwin`: double-click a file opens it, as File Manager does (not copies it); a remote file is downloaded to a temporary place first, with a warning when it is too big. | | | — |
@@ -451,6 +450,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.2c3 `ftpwin`: remote New Folder/Rename/Delete, drag and drop, folder transfers (`ftp_walk`, `doc/user/apps/gui/ftp.md`); done 2026-12-17 (hand checks in COVERAGE `ftpwin.t`).
 - [x] 17.2h1 Shared opener: Files' open table in `sdk/util/open_util` (`open_with`, `open_is_gui`, `open_file`; host-tested; done 2026-12-17).
 - [x] 17.2h2 `ftpwin`: double click opens local files, and remote ones through a temp download (`FQ_OPEN`, `fp_open_check`, `doc/user/apps/gui/ftp.md`; done 2026-12-17; hand checks in COVERAGE `ftpwin.t`).
+- [x] 17.2e1 Shared bookmarks: the list `sdk/util/bookmarks` (`ACE_UTIL_BM`) and the Organize dialog `ui_bookmarks_run` (`sdk/ui/bm/`, `ACE_UI_BM`; host-tested, `doc/developer/util.md`, `gui/ui.md`; done 2026-12-17).
 - [x] 17.2a2 FTP library: the session (`sdk/ftp/ftp.[ch]`, `ACE_FTP`, fake-server host test, `doc/developer/ftp.md`; done 2026-12-17).
 - [x] 17.2f Connect dialog showed the test server's port, not 21: no code change; hand drives on the board now run in test mode (DECISIONS "Hand drives in test mode (17.2f)", `/dev` skill); the board's `ftp.*` settings cleared by Andre; done 2026-12-17.
 - [x] 17.6a `stb_image` v2.34 vendored in `sdk/stb/` (`ACE_STB`) and `imgsmoke` run on the board: all six fixtures decode, `big.jpg` (800x600) in 408 ms, 9.4 KB of stack, program 36 KB; waits for Andre's OK before 17.6b (`modules/apps/image.md`); done 2026-12-17.

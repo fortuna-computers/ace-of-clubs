@@ -17,5 +17,6 @@ Programs that open windows on the graphics card's screen.
 - [I2C Bus](i2cgui.md): scan the I2C bus, read and write registers
 - [File Manager](files.md): browse, open, rename and delete files
 - [Markdown viewer](mdview.md): read a `.md` file
+- [FTP window](ftp.md): copy files to and from an FTP server
 - [Help](help.md): browse this documentation
 - [screenshot](screenshot.md): a picture of the screen

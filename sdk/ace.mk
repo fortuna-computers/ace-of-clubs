@@ -95,6 +95,8 @@ ACE_FTP := $(wildcard $(ACE_SDK)/ftp/ftp*.c) $(ACE_UTIL_NET)
 # <path_util.h> and <file_util.h> (16.26b).
 ACE_UTIL_PATH := $(ACE_SDK)/util/path_util.c
 ACE_UTIL_FILE := $(ACE_SDK)/util/file_util.c
+# <fmt_util.h>: size and date text (17.2c1).
+ACE_UTIL_FMT := $(ACE_SDK)/util/fmt_util.c
 # <size_util.h> (14.25a).
 ACE_UTIL_SIZE := $(ACE_SDK)/util/size_util.c
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its

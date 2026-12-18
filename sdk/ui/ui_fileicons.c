@@ -1,6 +1,6 @@
-// files_icons.c: draws the drive and folder icons in code and uploads them
+// ui_fileicons.c: draws the drive and folder icons in code and uploads them
 // as FVB images (4 bits per pixel, color 0 transparent).
-#include "files_icons.h"
+#include "ui_fileicons.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -93,7 +93,7 @@ static int upload_one(int *slot, void (*draw)(uint8_t *))
     return *slot < 0 ? -1 : wm_upload(*slot, img, sizeof img);
 }
 
-int files_icons_upload(void)
+int ui_fileicons_upload(void)
 {
     if (upload_one(&drive_slot, draw_drive) < 0 || upload_one(&folder_slot, draw_folder) < 0
         || upload_one(&file_slot, draw_file) < 0 || upload_one(&exec_slot, draw_exec) < 0
@@ -105,9 +105,9 @@ int files_icons_upload(void)
     return 0;
 }
 
-int files_icon_drive(void) { return drive_slot; }
-int files_icon_folder(void) { return folder_slot; }
-int files_icon_file(void) { return file_slot; }
-int files_icon_exec(void) { return exec_slot; }
-int files_icon_home(void) { return home_slot; }
-int files_icon_ram(void) { return ram_slot; }
+int ui_fileicon_drive(void) { return drive_slot; }
+int ui_fileicon_folder(void) { return folder_slot; }
+int ui_fileicon_file(void) { return file_slot; }
+int ui_fileicon_exec(void) { return exec_slot; }
+int ui_fileicon_home(void) { return home_slot; }
+int ui_fileicon_ram(void) { return ram_slot; }

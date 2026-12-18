@@ -18,7 +18,7 @@
 #include <wm_client.h>
 
 #include "files_clip.h"
-#include "files_icons.h"
+#include "ui_fileicons.h"
 #include "files_job.h"
 #include "files_gui.h"
 #include "files_open.h"
@@ -713,14 +713,14 @@ static void on_lost(ui_widget *w, int event, void *arg, void *user)
     (void)event;
     (void)arg;
     (void)user;
-    files_icons_upload();
+    ui_fileicons_upload();
 }
 
 // ---- Start ----------------------------------------------------------------------------------------------------
 
 static bool build(void)
 {
-    files_icons_upload();
+    ui_fileicons_upload();
     app.win = ui_window_new("File Manager", WIN_W, WIN_H, UI_RESIZABLE);
     if (app.win == NULL)
         return false;

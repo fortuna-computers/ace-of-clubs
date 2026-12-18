@@ -1,9 +1,9 @@
-// files_fmt.c: see files_fmt.h.
-#include "files_fmt.h"
+// fmt_util.c: see fmt_util.h.
+#include "fmt_util.h"
 
 #include <stdio.h>
 
-void ff_size(off_t size, char *out, size_t n)
+void fmt_size(off_t size, char *out, size_t n)
 {
     double kb = (double)size / 1024;
     if (size < 1024)
@@ -14,7 +14,7 @@ void ff_size(off_t size, char *out, size_t n)
         snprintf(out, n, "%.1f MB", kb / 1024);
 }
 
-void ff_date(time_t t, char *out, size_t n)
+void fmt_date(time_t t, char *out, size_t n)
 {
     struct tm tm;
     if (t == 0 || localtime_r(&t, &tm) == NULL) {

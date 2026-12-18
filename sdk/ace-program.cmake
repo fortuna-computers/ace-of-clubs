@@ -109,6 +109,7 @@ list(APPEND ACE_FTP ${ACE_UTIL_NET})
 # <path_util.h> and <file_util.h> (16.26b).
 set(ACE_UTIL_PATH "${ACE_SDK}/util/path_util.c")
 set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")
+set(ACE_UTIL_FMT "${ACE_SDK}/util/fmt_util.c")
 # <size_util.h> (14.25a).
 set(ACE_UTIL_SIZE "${ACE_SDK}/util/size_util.c")
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its SOURCES.

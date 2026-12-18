@@ -16,6 +16,7 @@ path (`-I sdk/util`) is already in the SDK's flags.
 | `<net_util.h>` | `ACE_UTIL_NET` | sockets: connect with a timeout, listen, accept |
 | `<path_util.h>` | `ACE_UTIL_PATH` | the last component of a path |
 | `<file_util.h>` | `ACE_UTIL_FILE` | read a whole file |
+| `<fmt_util.h>` | `ACE_UTIL_FMT` | text for a file's size and date |
 
 ## `<net_util.h>`
 
@@ -68,3 +69,14 @@ last byte; free it with `free`. `*len` gets the byte count (`len` may be `NULL`)
 the largest size accepted (0: no limit). Returns `NULL` with `errno` set: the `open` or
 `read` error, `EISDIR` (not a regular file), `EFBIG` (larger than `max`), `EIO` (the file
 ended before its size), `ENOMEM`.
+
+## `<fmt_util.h>`
+
+```c
+void fmt_size(off_t size, char *out, size_t n);
+void fmt_date(time_t t, char *out, size_t n);
+```
+
+`fmt_size` writes `12 B`, `1.5 KB`, `3.0 MB` (units of 1024; one decimal from KB up).
+`fmt_date` writes local time as `2026-12-15 10:04`, and an empty string when `t` is 0 (a
+ROM file has no date). Both truncate to `n` bytes with a `'\0'`.

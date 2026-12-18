@@ -287,6 +287,12 @@ without an icon keeps the space, so the text lines up. Rows grow to the icon's
 height plus 2 when it is taller than the font. The icon stays with its row
 through `ui_list_insert` and `ui_list_remove`.
 
+**File icons.** `<ui_fileicons.h>` (part of `ACE_UI`) draws the file manager's 16x16
+icons in code and uploads them to card image slots the library owns:
+`ui_fileicons_upload()` (call it first, and again on `UI_LOST`; 0, or -1 and `errno`), then
+`ui_fileicon_drive()`, `_folder()`, `_file()`, `_exec()`, `_home()` and `_ram()` give the
+slots to pass to `ui_list_set_icon` or `ui_tree_set_icon` (-1 until the upload worked).
+
 **Columns.** With `ui_list_set_columns` the list shows a header row (raised,
 one row high) above the rows: it stays while the rows scroll, is not clickable
 (`ui_list_row_at` gives -1 on it, a click selects nothing) and the scroll bar

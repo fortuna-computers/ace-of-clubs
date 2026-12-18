@@ -55,6 +55,7 @@ gets an address. See [ntp](apps/shell/ntp.md).
 | [`ssh`](apps/shell/ssh.md) | an SSH client: a remote shell or command |
 | [`fetch`](apps/shell/fetch.md) | HTTP and HTTPS downloads, like `curl` |
 | [`ftp`](apps/shell/ftp.md) | an FTP client: URLs and an `ftp>` prompt |
+| [FTP window](apps/gui/ftp.md) | the same in a two-pane window |
 | [`gopher`](apps/shell/gopher.md) | a Gopher browser |
 
 HTTPS checks the server's certificate against the certificates built into the

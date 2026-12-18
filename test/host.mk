@@ -63,7 +63,7 @@ endef
 # --- Shared libraries -------------------------------------------------------
 
 # The widget library's sources for the ui host tests (sdk/ui/test/).
-UI_HOST_SRC = $(filter-out %/ui_backend_wm.c,$(wildcard ../sdk/ui/ui_*.c))
+UI_HOST_SRC = $(filter-out %/ui_backend_wm.c %/ui_fileicons.c,$(wildcard ../sdk/ui/ui_*.c))
 UI_INC      = -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client
 
 libui_SRC   = $(UI_HOST_SRC) ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
@@ -244,7 +244,7 @@ test_help_tree_DEPS  = $(shell find ../doc -name '*.md')
 
 TESTS += test_files
 test_files_SRC   = ../programs/wm/files/test/test_files.c ../programs/wm/files/files_path.c \
-                   ../programs/wm/files/files_open.c ../programs/wm/files/files_gui.c ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c ../programs/wm/files/files_fmt.c \
+                   ../programs/wm/files/files_open.c ../programs/wm/files/files_gui.c ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c ../sdk/util/fmt_util.c \
                    ../sdk/util/path_util.c
 test_files_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/files -I ../sdk/util
 
@@ -346,6 +346,16 @@ TESTS += test_ftp_session
 test_ftp_session_SRC   = ../sdk/ftp/test/test_ftp_session.c ../sdk/ftp/ftp.c ../sdk/ftp/ftp_url.c \
                          ../sdk/ftp/ftp_reply.c ../sdk/ftp/ftp_list.c ../sdk/util/net_util.c
 test_ftp_session_FLAGS = -Wno-missing-field-initializers -D_DEFAULT_SOURCE -I ../sdk/ftp -I ../sdk/util -pthread
+
+TESTS += test_ftp_job
+test_ftp_job_SRC   = ../programs/wm/ftpwin/test/test_ftp_job.c ../programs/wm/ftpwin/ftp_job.c ../sdk/ftp/ftp.c \
+                     ../sdk/ftp/ftp_url.c ../sdk/ftp/ftp_reply.c ../sdk/ftp/ftp_list.c ../sdk/util/net_util.c
+test_ftp_job_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/ftpwin -I ../sdk/ftp -I ../sdk/util -pthread
+
+TESTS += test_ftp_pane
+test_ftp_pane_SRC   = ../programs/wm/ftpwin/test/test_ftp_pane.c ../programs/wm/ftpwin/ftp_pane.c ../sdk/ftp/ftp_list.c \
+                      ../sdk/util/fmt_util.c
+test_ftp_pane_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/ftpwin -I ../sdk/ftp -I ../sdk/util
 
 TESTS += test_ftp_cli
 test_ftp_cli_SRC   = ../programs/sh/ftp/test/test_ftp_cli.c ../programs/sh/ftp/ftp_fmt.c

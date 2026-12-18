@@ -9,7 +9,7 @@
 #include <unistd.h>
 
 #include "files_clip.h"
-#include "files_fmt.h"
+#include "fmt_util.h"
 #include "files_gui.h"
 #include "files_open.h"
 #include "files_ops.h"
@@ -482,25 +482,25 @@ static void test_clip(void)
 static void test_fmt(void)
 {
     char b[32];
-    ff_size(0, b, sizeof b);
+    fmt_size(0, b, sizeof b);
     CHECK(strcmp(b, "0 B") == 0);
-    ff_size(1023, b, sizeof b);
+    fmt_size(1023, b, sizeof b);
     CHECK(strcmp(b, "1023 B") == 0);
-    ff_size(1024, b, sizeof b);
+    fmt_size(1024, b, sizeof b);
     CHECK(strcmp(b, "1.0 KB") == 0);
-    ff_size(1536, b, sizeof b);
+    fmt_size(1536, b, sizeof b);
     CHECK(strcmp(b, "1.5 KB") == 0);
-    ff_size(1048575, b, sizeof b);
+    fmt_size(1048575, b, sizeof b);
     CHECK(strcmp(b, "1024.0 KB") == 0);   // what the rule gives; accepted
-    ff_size(1048576, b, sizeof b);
+    fmt_size(1048576, b, sizeof b);
     CHECK(strcmp(b, "1.0 MB") == 0);
-    ff_size((off_t)5 << 30, b, sizeof b);
+    fmt_size((off_t)5 << 30, b, sizeof b);
     CHECK(strcmp(b, "5120.0 MB") == 0);
     setenv("TZ", "UTC", 1);
     tzset();
-    ff_date(1797329040, b, sizeof b);     // 2026-12-15 10:04:00 UTC
+    fmt_date(1797329040, b, sizeof b);     // 2026-12-15 10:04:00 UTC
     CHECK(strcmp(b, "2026-12-15 10:04") == 0);
-    ff_date(0, b, sizeof b);
+    fmt_date(0, b, sizeof b);
     CHECK(b[0] == '\0');
 }
 

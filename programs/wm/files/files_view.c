@@ -10,8 +10,8 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-#include "files_fmt.h"
-#include "files_icons.h"
+#include "fmt_util.h"
+#include "ui_fileicons.h"
 
 // ---- Reading a folder ---------------------------------------------------------------
 
@@ -110,7 +110,7 @@ static ui_tree_node *add_folder(fview *v, ui_tree_node *parent, const char *name
 // The RAM drive has a chip, the other volumes a drive.
 static int root_icon(const char *name)
 {
-    return strcmp(name, "tmp") == 0 ? files_icon_ram() : files_icon_drive();
+    return strcmp(name, "tmp") == 0 ? ui_fileicon_ram() : ui_fileicon_drive();
 }
 
 int fv_roots(fview *v)
@@ -127,7 +127,7 @@ int fv_roots(fview *v)
     if (home != NULL && home[0] == '/' && strlen(home) < FP_PATH_MAX
         && fp_under_home(home, home) && stat(home, &st) == 0 && S_ISDIR(st.st_mode)) {
         snprintf(v->home_path, sizeof v->home_path, "%s", home);
-        v->home = add_folder(v, NULL, "home", files_icon_home());
+        v->home = add_folder(v, NULL, "home", ui_fileicon_home());
     }
     for (int i = 0; i < n; i++)
         if (strcmp(e[i].name, "mq") != 0)
@@ -195,7 +195,7 @@ int fv_fill_node(fview *v, ui_tree_node *node)
         return 0;
     int added = 0;
     for (int i = 0; i < n; i++)
-        if (add_folder(v, node, e[i].name, files_icon_folder()) != NULL)
+        if (add_folder(v, node, e[i].name, ui_fileicon_folder()) != NULL)
             added++;
     free_entries(e, n);
     return added;
@@ -306,8 +306,8 @@ static void row_text(const fv_entry *e, char *out, size_t size)
 {
     char sz[24] = "", date[24];
     if (!e->is_dir)
-        ff_size(e->size, sz, sizeof sz);
-    ff_date(e->mtime, date, sizeof date);
+        fmt_size(e->size, sz, sizeof sz);
+    fmt_date(e->mtime, date, sizeof date);
     snprintf(out, size, "%s\t%s\t%s", e->name, sz, date);
 }
 
@@ -330,8 +330,8 @@ static void add_row(fview *v, int i)
         row = ui_list_add(v->list, text, i);
     }
     if (row >= 0)
-        ui_list_set_icon(v->list, row, e->is_dir ? files_icon_folder()
-                                       : e->is_exec ? files_icon_exec() : files_icon_file());
+        ui_list_set_icon(v->list, row, e->is_dir ? ui_fileicon_folder()
+                                       : e->is_exec ? ui_fileicon_exec() : ui_fileicon_file());
 }
 
 int fv_show(fview *v, const char *path)
@@ -454,7 +454,7 @@ void fv_status(fview *v, char *out, size_t size)
         && stat(path, &st) == 0) {
         const char *name = strrchr(path, '/') + 1;
         char sz[24];
-        ff_size(st.st_size, sz, sizeof sz);
+        fmt_size(st.st_size, sz, sizeof sz);
         snprintf(out, size, "%s  %s", name, sz);
         return;
     }

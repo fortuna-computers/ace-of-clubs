@@ -22,6 +22,9 @@ Notepad = /sys/wm/notepad
 File Manager = /sys/wm/files
 Music Player = /sys/wm/player
 
+[Internet]
+FTP = /sys/wm/ftpwin
+
 [Programming]
 Terminal = /sys/wm/term
 IDE = /sys/wm/ide

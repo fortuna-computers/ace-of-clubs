@@ -14,8 +14,8 @@ Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9
 - `programs/wm/files/files_job.[ch]`: runs one `fj_job` in the UI: a one-shot 0 ms `ui_timer` steps it, the progress dialog opens after 500 ms (label, bar, Cancel), the clash box (Yes/No/Cancel), one `done` callback at the end.
 - `programs/wm/files/files.c`: the program (9.9c, 9.9d): window and layout, menus (greyed by selection and folder, resent only when they change), context menus, Open, New Folder, Rename, Delete, Cut/Copy/Paste and the drag handlers (`drop_effect`: Win95 rule) on top of `files_job`, a 1 s timer reaping the programs it started. A root widget catches Backspace (Up).
 - `programs/wm/files/files_view.[ch]`: the two panes over the file system: tree roots (the `home` root first, kept by pointer in `fview.home`, its path in `home_path`) and lazy folders (`find_node` walks a path under `$HOME` from the home root; `fv_refresh_tree` also refills an already expanded `sd > home` copy), a node's path built from the names up to the root (no node data), `fv_refresh_roots` (F5: adds and removes volume roots with `fp_roots_diff`, the pure diff in `files_path.c`), the list of the current folder (row data = entry index), selected paths, the status text.
-- `programs/wm/files/files_icons.[ch]`: the drive, folder, file, program, house and RAM-chip images, drawn in code on a transparent background and uploaded to program-owned slots (again on `UI_LOST`).
-- `programs/wm/files/files_fmt.[ch]`: the list's size ("1.5 KB") and date ("2026-12-15 10:04") text (pure, host-tested).
+- `sdk/ui/ui_fileicons.[ch]` (moved there by 17.2c1; `ui_fileicon_*`): the drive, folder, file, program, house and RAM-chip images, drawn in code on a transparent background and uploaded to program-owned slots (again on `UI_LOST`).
+- `sdk/util/fmt_util.[ch]` (17.2c1; was `files_fmt`, `fmt_size`/`fmt_date`): the list's size ("1.5 KB") and date ("2026-12-15 10:04") text (pure, host-tested).
 - `programs/wm/files/test/test_files.c`: host tests of the three (in `make test`).
 
 ## Decisions

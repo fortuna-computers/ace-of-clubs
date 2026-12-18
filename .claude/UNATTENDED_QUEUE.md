@@ -20,6 +20,9 @@ The rules each session follows: the Unattended section of `.claude/skills/dev/SK
 
 Write the items in `.claude/NEXT.txt` (gitignored), one per line, with `/dev`'s syntax: a task number,
 `+` for tasks that share one plan file, or an instruction (no quotes needed). Blank lines are ignored.
+When `.claude/FAILURE.md` lists failing tests, the first line is always
+`fix the failing tests in .claude/FAILURE.md` (failing tests come first; whoever writes the file,
+Claude included, adds it without asking).
 
 ```
 9.11

@@ -27,7 +27,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4h Settings: RAM drive page, change its size and whether it is created at startup (`fs.tmp_size`, 14.25a); plan `settings-ramdisk.md`. | ✅ | S |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
-| 9.26 Image viewer: a window program that opens PNG, JPEG, GIF, BMP and FVB files (from Files too) → after 17.6b. |  |  |  |
+| 9.26 Image viewer `imgview`: PNG, JPEG, GIF, BMP and FVB fitted to the window; Files opens images in it (`modules/apps/imgview.md`); plan `imgview.md` → after 17.6b. | ✅ | M | Sonnet |
 
 ### 12. Project webpage
 

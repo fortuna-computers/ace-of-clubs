@@ -94,7 +94,8 @@ int ftp_url_parse(const char *text, ftp_url_t *u)
     }
 
     const char *path = slash ? slash : "/";
-    if (strcasestr(path, ";type=")) { errno = EINVAL; return -1; }
+    for (const char *q = path; *q; q++)   // no strcasestr in the board's C library
+        if (*q == ';' && strncasecmp(q, ";type=", 6) == 0) { errno = EINVAL; return -1; }
     if (decode(path, strlen(path), u->path, sizeof u->path) < 0) return -1;
     size_t n = strlen(u->path);
     u->dir = !slash || n == 0 || u->path[n - 1] == '/';

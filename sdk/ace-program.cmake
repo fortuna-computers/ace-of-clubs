@@ -102,6 +102,10 @@ set(ACE_UTIL_NET "${ACE_SDK}/util/net_util.c")
 # The HTTP library (<url.h>, <http.h>): URLs and the HTTP/1.1 request builder and
 # response parser, the blocking client (<http_client.h>) and the network helpers it uses.
 set(ACE_HTTP "${ACE_SDK}/http/url.c" "${ACE_SDK}/http/http.c" "${ACE_SDK}/http/http_client.c" ${ACE_UTIL_NET})
+# The FTP library (<ftp.h>, <ftp_url.h>, <ftp_reply.h>, <ftp_list.h>, 17.2a): the session, the
+# parsers and the network helpers it uses.
+file(GLOB ACE_FTP "${ACE_SDK}/ftp/ftp*.c")
+list(APPEND ACE_FTP ${ACE_UTIL_NET})
 # <path_util.h> and <file_util.h> (16.26b).
 set(ACE_UTIL_PATH "${ACE_SDK}/util/path_util.c")
 set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")

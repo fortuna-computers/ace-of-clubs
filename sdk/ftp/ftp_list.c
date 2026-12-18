@@ -199,11 +199,7 @@ static int parse_unix(const char *line, time_t now, ftp_entry *e)
             if (arrow) nlen = (size_t)(arrow - name);
         }
         if (nlen == 0) return -1;
-        char *tmp = strndup(name, nlen);
-        if (!tmp) { errno = ENOMEM; return -1; }
-        bool skip = skip_name(tmp);
-        free(tmp);
-        if (skip) return 0;
+        if ((nlen == 1 && name[0] == '.') || (nlen == 2 && name[0] == '.' && name[1] == '.')) return 0;
         return set_name(e, name, nlen);
     }
     return -1;

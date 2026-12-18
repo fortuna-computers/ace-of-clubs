@@ -9,6 +9,8 @@ The FTP client library and the two programs on it: the command-line client `ftp`
 - `sdk/ftp/ftp_url.[ch]` (17.2a1): `ftp://` URL parse and format, percent-decoding, own parser (no I/O).
 - `sdk/ftp/ftp_reply.[ch]` (17.2a1): `ftp_reply_feed` assembles single and multi-line replies from bytes; `ftp_parse_epsv`, `ftp_parse_pasv`, `ftp_parse_feat`.
 - `sdk/ftp/ftp_list.[ch]` (17.2a1): MLSD, Unix LIST and DOS/IIS LIST lines into `ftp_entry`; own civil-date arithmetic (no `timegm`).
+- `sdk/ftp/ftp.[ch]` (17.2a2): the session (`ftp_open` ... `ftp_rename`); `fail()` kills the session on ECONNRESET/ETIMEDOUT/ECANCELED/EPROTO, `reply()`/`cmd()` the control channel, `data_open()` EPSV then PASV, `xfer_begin/xfer_end/xfer_abort` frame a transfer. Recipe `ACE_FTP` (`sdk/ace.mk`, `sdk/ace-program.cmake`).
+- `sdk/ftp/test/test_ftp_session.c` (17.2a2): host test, a scripted fake server thread on loopback (`step_t` table: expected command, reply, data action).
 - `sdk/ftp/test/test_ftp_parse.c` (17.2a1): host test of the three (`test/host.mk`).
 
 ## Decisions

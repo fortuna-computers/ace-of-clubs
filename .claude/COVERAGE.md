@@ -301,6 +301,10 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Loopback, `nc -l` as the server: plain GET, no scheme or path, chunked and read-to-close bodies, `-o`/`-O` and a 64 KB body, `-i -I -v`, `-d -X -H`, `-f`, `-L` (303 turns POST into GET; a loop stops), truncated bodies, errors and usage, a non-HTTP server, an unwritable output.
 - Left out: a timeout (there is none), real servers (https: `tls.t`, `test_tls.py`).
 
+### `ftp.t`: ftp and the FTP library (17.2b, 40)
+- Loopback against `/sys/tests/ftpserv.lua` (`-once`, one port per case): get byte-exact (70 KB) and to stdout, MLSD / LIST / DOS listings, `-l`, the PASV fallback, a folder URL without its slash, upload to a file and to a folder URL, errors (missing file, user refused with 530, refused port, `-drop` removing the partial file), usage, and the prompt scripted from a file (open, cd, pwd, ls, mkdir, put, rename, size, get, rm, rmdir, close, not connected, last status).
+- Left out: a real server over Wi-Fi, the password prompt hiding input, the progress meter (the battery's terminal is a tty, so cases use `-q`), `-v` output, stalls (`-slow`, the idle timeout: host-tested in the library).
+
 ### `gopher.t`: gopher -p (21)
 - Loopback, `nc -l` as the server: a menu (labels, URLs, the dot line), text with unescaped dots, search (selector TAB query), a binary unchanged, usage and errors.
 - Left out: the full-screen browser (by hand: menus, paging, search, download, telnet items, resize, cancelling a slow fetch, non-ASCII text).
@@ -551,6 +555,7 @@ Neither by the battery nor by hand yet.
 - `play` (11.10b): `audio.t` runs `play -q` on `tone.wav`, a missing file, a non-WAV file and no arguments (status and messages); `test_play` covers the time/info text, seek and keys. Hand check: a 44.1 kHz stereo song sounds clean; pause, left/right, `n` and `q` work; the progress line updates; how loud a WAV is next to a `beep` (OPEN_QUESTIONS "PCM level": tell Andre).
 - Speaker switch (11.8a): `volume speaker [on|off]` in `audio.t` (read, set, the file after 2 s, usage errors). Hand check: `volume speaker off` silences the speaker but not the headphones during `beep`; it stays off after a reboot (wait 2 s first).
 - Volume button on the bar (11.8b; `wm_volume` host tests cover the rules, the board battery cannot open bar drop-downs): the icon's waves follow `volume 0/20/50/90` within 2 s; `volume speaker off` shows the headphones; click and drag on the slider (live loudness while `pcmtest` plays, beep on release, none at 0); Speaker toggles the amp and the icon; F10 to it, then Left/Right/Home/End/Up/Down/Space/Esc; on a board without audio only "No audio". Check the bar's right side on the card's screen: with the extra title, the program's menus and the right titles may overlap.
+- `ftp` (17.2b), over Wi-Fi against a real server: `ftp ftp://ftp.gnu.org/gnu/` lists, a small `get` works, a big one shows the progress meter and cleans its line; `ftp ftp://user@host/` asks for the password with echo off and restores the terminal (also after Ctrl-D); `ftp -v` trace.
 - fetch connect timeout (16.26a): `fetch http://10.255.255.1/` fails after ~10 s with "Connection timed out" (not in the battery: it needs an unreachable address and costs 10 s).
 - Markdown selection flicker (16.41): in Help or mdview, drag-select text across lines and watch for flicker (the host test checks which lines are repainted, not how it looks).
 - I2S format follows the speaker (16.39b): speaker on, play a WAV and a MOD at volume 50: clean, no wrap-around distortion; `volume speaker off` with the headphones plugged in: clean, the speaker silent; toggle both ways while playing: one click, then clean. Say whether volume 50 is too loud (then lower `AUDIO_VOLUME_DEFAULT`).

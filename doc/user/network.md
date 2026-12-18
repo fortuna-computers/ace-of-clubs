@@ -54,6 +54,7 @@ gets an address. See [ntp](apps/shell/ntp.md).
 | [`telnetd`](apps/shell/telnetd.md) | a Telnet server: a shell over the network |
 | [`ssh`](apps/shell/ssh.md) | an SSH client: a remote shell or command |
 | [`fetch`](apps/shell/fetch.md) | HTTP and HTTPS downloads, like `curl` |
+| [`ftp`](apps/shell/ftp.md) | an FTP client: URLs and an `ftp>` prompt |
 | [`gopher`](apps/shell/gopher.md) | a Gopher browser |
 
 HTTPS checks the server's certificate against the certificates built into the

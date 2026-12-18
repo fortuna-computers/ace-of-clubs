@@ -29,6 +29,7 @@ set(program_stack_size_lua 65536)
 set(program_stack_size_sh 12288)    # measured 5.3 KB peak (8-command pipeline)
 set(program_stack_size_vi 32768)
 set(program_stack_size_fetch 16384)   # URL buffers, the resolver, printf and getaddrinfo overflow 8 KB
+set(program_stack_size_ftp 16384)     # library buffers, the resolver, printf and a listing line (peak: see ftp.md)
 set(program_stack_size_tlstest 16384) # a TLS handshake runs on the caller's stack
 set(program_stack_size_play 32768)   # minimp3 decoder scratch (11.11c)
 set(program_stack_size_player 32768) # the decode runs in a ui_watch_fd callback on the main thread
@@ -78,6 +79,7 @@ set(program_sources_gopher ${ACE_UTIL_NET})
 set(program_sources_telnet ${ACE_UTIL_NET})
 set(program_sources_nc ${ACE_UTIL_NET})
 set(program_sources_fetch ${ACE_HTTP})
+set(program_sources_ftp ${ACE_FTP})
 set(program_sources_play ${ACE_AUDIOFILE})
 set(program_sources_wm ${ACE_WM_CLIENT})
 set(program_sources_wmtest ${ACE_WM_CLIENT})

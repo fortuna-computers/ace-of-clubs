@@ -64,7 +64,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items → after 17.6 (plan it once 17.6 is planned). |  |  |  |
 | 17.2 FTP: library `sdk/ftp/`, CLI `ftp`, two-pane GUI `ftpwin` (`modules/apps/ftp.md`, "FTP (17.2)"). | | | — |
-| &nbsp;&nbsp;&nbsp;17.2b `ftp` command-line client, test server `ftpserv.lua`, `ftp.t` → after 17.2a2. | `.claude/plans/ftp-cli.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.2c1 `ftpwin`: icons into `sdk/ui`, two panes, Connect, browsing, worker → after 17.2b. | `.claude/plans/ftp-gui.md` | M | Opus |
 | &nbsp;&nbsp;&nbsp;17.2c2 `ftpwin`: Download/Upload, queue, progress, Stop, overwrite → after 17.2c1. | `.claude/plans/ftp-gui-transfers.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.2c3 `ftpwin`: remote New Folder/Rename/Delete, drag and drop, folders → after 17.2c2. | `.claude/plans/ftp-gui-ops.md` | M | Sonnet |
@@ -445,4 +444,5 @@ What the shell (3) needs from the kernel.
 - [x] 16.43 Board test mode: the battery ignores the SD card's settings and leaves the card untouched outside `/sd/tmp/bt` (kernel RAM config layer, flag in RTC memory, runner turns it on). Done 2026-12-16 (RTC flag did not survive the EN reset: NVS key; kshell `testmode`; runner turns it on/off).
 - [x] 16.44 Bug: the IDE leaked its 100 ms reap timer after a hang-up (Stop, or EOF before exit): blank lines in the output pane and the next run killed; `finish()` now cancels it and `reap_poll` stops itself with no run (done 2026-12-16).
 - [x] 17.2a1 FTP library, pure parts (`sdk/ftp/`: `ftp_url`, `ftp_reply`, `ftp_list`; host-tested; done 2026-12-17).
+- [x] 17.2b `ftp` command-line client (`programs/sh/ftp/`, `doc/user/apps/shell/ftp.md`), test server `programs/tests/ftpserv.lua`, `test/board/ftp.t`; done 2026-12-17.
 - [x] 17.2a2 FTP library: the session (`sdk/ftp/ftp.[ch]`, `ACE_FTP`, fake-server host test, `doc/developer/ftp.md`; done 2026-12-17).

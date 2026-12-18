@@ -18,6 +18,7 @@ Ace of Clubs' own text programs, run from the shell.
 - [ssh](ssh.md)
 - [git](git.md)
 - [fetch](fetch.md)
+- [ftp](ftp.md)
 - [gopher](gopher.md)
 - [beep](beep.md)
 - [play](play.md): play WAV, MP3 and MOD files

@@ -46,6 +46,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.47 Hex editor flickers while making a selection (Andre): the hex view repaints only changed rows, without fill-first; same-text `ui_widget_set_text` is a no-op. | done (plan deleted) | S |  |
 | 16.48 The hex editor (`hexedit`) opens too small by default. |  |  |  |
 | 16.49 The Markdown view (`ui_md`, `mdview`, Help) breaks lines at a backtick (inline code) instead of wrapping the text. |  |  |  |
+| 16.50 Images over 1 megapixel are refused (a 1280x853 web photo fails): measure the peak PSRAM of the decoders, then raise `IMG_MAX_PIXELS` (plan `.claude/plans/image-limit.md`). | plan: image-limit | S |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 
 

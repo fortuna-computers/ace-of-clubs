@@ -20,6 +20,12 @@ typedef struct gopher_job gopher_job;
 // NULL and errno.
 gopher_job *gopher_job_start(const gopher_url_t *u, int *msg_fd);
 
+// As gopher_job_start, but the answer goes to path (created, truncated; removed
+// again on GJ_FAILED or GJ_CANCELLED); no size cap. GJ_PROGRESS and GJ_DONE
+// carry the bytes written. gopher_job_finish then gives no data. NULL and errno
+// (ENAMETOOLONG: path over 255 bytes; or open's error).
+gopher_job *gopher_job_start_file(const gopher_url_t *u, const char *path, int *msg_fd);
+
 // Ask the fetch to stop (writes one byte to the cancel pipe); its last
 // message follows, GJ_CANCELLED or, if it was already over, the real end.
 void gopher_job_cancel(gopher_job *j);

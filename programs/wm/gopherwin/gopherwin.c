@@ -27,6 +27,7 @@
 #include "ui_md.h"
 
 #define HELP_PROG "/sys/wm/help"
+#define TERM_PROG "/sys/wm/term"
 #define HELP_PAGE "user/apps/gui/gopher.md"
 #define HOME_DEFAULT "gopher://gopher.floodgap.com/"
 #define WIN_W 640
@@ -39,7 +40,12 @@
 #define HID_LEFT 0x50
 #define HID_RIGHT 0x4F
 
-enum { M_OPEN = 1, M_QUIT, M_COPY, M_SELALL, M_BACK, M_FORWARD, M_HOME, M_RELOAD, M_STOP, M_HELP };
+#define HID_F3 0x3C
+
+enum {
+    M_OPEN = 1, M_SAVEAS, M_QUIT, M_COPY, M_SELALL, M_COPYURL, M_FIND, M_FINDNEXT,
+    M_BACK, M_FORWARD, M_HOME, M_RELOAD, M_STOP, M_HELP
+};
 
 // How a page that arrives joins the history.
 typedef enum {
@@ -68,6 +74,17 @@ static struct {
     nav_t nav;
     int scroll;            // where to put the page that arrives (Back/Forward/Reload)
     gopher_entry_t from;   // Back/Forward: the entry popped, put back if the fetch fails
+    // The job is a download (job in file mode): not a page, nothing joins the history.
+    bool saving;
+    char save_name[64];
+    char save_dir[256];    // the folder of the last save: where the next dialog starts
+    // What the current page's answer was (after gmd_utf8), for Save Page As. Only a page that
+    // was fetched has it: one shown again from the history is fetched again to be saved.
+    bool has_raw;
+    char *raw;
+    size_t raw_len;
+    ui_find_req find;      // the last Find, for F3
+    bool has_find;
 } app;
 
 // ---- Small helpers ------------------------------------------------------------------------------
@@ -83,15 +100,11 @@ static void status(const char *fmt, ...)
     ui_widget_set_text(app.status, text);
 }
 
+// A search answers with a menu.
 static bool is_menu(const gopher_url_t *u)
 {
-    return gopher_type_action(u->type) == GOPHER_ACT_MENU;
-}
-
-static bool can_show(const gopher_url_t *u)
-{
     gopher_action_t a = gopher_type_action(u->type);
-    return a == GOPHER_ACT_MENU || a == GOPHER_ACT_TEXT;
+    return a == GOPHER_ACT_MENU || a == GOPHER_ACT_SEARCH;
 }
 
 // Children are not waited for: a timer reaps them (as mdview does).
@@ -103,9 +116,9 @@ static void reap(int id, void *user)
         ;
 }
 
-static void start_help(void)
+// Start argv[0] in a process group of its own. 0, or the error.
+static int spawn(char *const argv[])
 {
-    char *argv[] = { HELP_PROG, HELP_PAGE, NULL };
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
     posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
@@ -113,6 +126,13 @@ static void start_help(void)
     pid_t pid;
     int err = posix_spawn(&pid, argv[0], NULL, &at, argv, environ);
     posix_spawnattr_destroy(&at);
+    return err;
+}
+
+static void start_help(void)
+{
+    char *argv[] = { HELP_PROG, HELP_PAGE, NULL };
+    int err = spawn(argv);
     if (err != 0)
         status("Can't start %s: %s", argv[0], strerror(err));
 }
@@ -124,14 +144,21 @@ static void send_menu(void)
     unsigned back = app.back.n > 0 ? 0 : WM_MENU_DISABLED;
     unsigned fwd = app.fwd.n > 0 ? 0 : WM_MENU_DISABLED;
     unsigned stop = app.job != NULL ? 0 : WM_MENU_DISABLED;
+    unsigned page = app.has_cur ? 0 : WM_MENU_DISABLED;   // the empty start page has nothing to save
     const wm_menu_item items[] = {
         { 0, 0, 0, 0, 0, "File" },
         { 1, 0, M_OPEN, WM_MOD_CTRL, 'l', "Open URL..." },
+        { 1, page, M_SAVEAS, WM_MOD_CTRL, 's', "Save Page As..." },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_QUIT, WM_MOD_CTRL, 'q', "Quit" },
         { 0, 0, 0, 0, 0, "Edit" },
         { 1, 0, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
         { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+        { 1, page, M_COPYURL, 0, 0, "Copy Page URL" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+        { 1, 0, M_FIND, WM_MOD_CTRL, 'f', "Find..." },
+        { 1, 0, M_FINDNEXT, 0, WM_KEY_HID(HID_F3), "Find Next" },
         { 0, 0, 0, 0, 0, "Go" },
         { 1, back, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
         { 1, fwd, M_FORWARD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
@@ -206,6 +233,10 @@ static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scro
     }
     if (nav == NAV_NEW)
         gopher_hist_clear(&app.fwd);
+    free(app.raw);   // the new page's raw answer comes from on_msg, if it was fetched
+    app.raw = NULL;
+    app.raw_len = 0;
+    app.has_raw = false;
     app.cur = *u;
     app.page = page;
     app.has_cur = true;
@@ -224,6 +255,7 @@ static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scro
 }
 
 static void on_msg(int fd, short revents, void *user);
+static void finish_save(const gj_msg *m);
 
 // Wait for the job's last message and finish it. With data: its answer (see gopher_job_finish).
 static gj_kind end_job(char **data, size_t *len, int *truncated, char *err, size_t err_size, gj_kind last)
@@ -236,6 +268,7 @@ static gj_kind end_job(char **data, size_t *len, int *truncated, char *err, size
     gopher_job_finish(app.job, data, len, truncated, err, err_size);
     app.job = NULL;
     app.watch_id = -1;
+    app.saving = false;
     return m.kind;
 }
 
@@ -269,18 +302,35 @@ static void fetch(const gopher_url_t *u, nav_t nav, int scroll)
     update_ui();
 }
 
-// The page for a finished answer, or NULL (out of memory).
-static gopher_page_t *parse(const gopher_url_t *u, char *data, size_t len, int truncated)
+// The page for a finished answer, or NULL (out of memory). Takes data; *raw gets the answer
+// as shown (UTF-8), the caller's to free.
+static gopher_page_t *parse(const gopher_url_t *u, char *data, size_t len, int truncated, char **raw,
+                            size_t *raw_len)
 {
     size_t ulen = 0;
     errno = 0;
     char *utf8 = gmd_utf8(data != NULL ? data : "", len, &ulen);
-    if (utf8 == NULL && errno != 0)
+    *raw = NULL;
+    *raw_len = 0;
+    if (utf8 == NULL && errno != 0) {
+        free(data);
         return NULL;
+    }
+    if (utf8 != NULL) {   // converted: the original is not needed
+        free(data);
+        *raw = utf8;
+        *raw_len = ulen;
+    } else {
+        *raw = data;
+        *raw_len = len;
+    }
     gopher_page_t *p = gopher_page_parse(is_menu(u) ? GOPHER_PARSE_MENU : GOPHER_PARSE_TEXT,
-                                         utf8 != NULL ? utf8 : (data != NULL ? data : ""),
-                                         utf8 != NULL ? ulen : len, truncated);
-    free(utf8);
+                                         *raw != NULL ? *raw : "", *raw_len, truncated);
+    if (p == NULL) {
+        free(*raw);
+        *raw = NULL;
+        *raw_len = 0;
+    }
     return p;
 }
 
@@ -292,7 +342,14 @@ static void on_msg(int fd, short revents, void *user)
     if (read(fd, &m, sizeof m) != (ssize_t)sizeof m)
         return;
     if (m.kind == GJ_PROGRESS) {
-        status("Loading %s... %zu KB", app.want.host, m.total / 1024);
+        if (app.saving)
+            status("Saving %s... %zu KB", app.save_name, m.total / 1024);
+        else
+            status("Loading %s... %zu KB", app.want.host, m.total / 1024);
+        return;
+    }
+    if (app.saving) {
+        finish_save(&m);
         return;
     }
     char *data = NULL, err[256] = "";
@@ -303,15 +360,21 @@ static void on_msg(int fd, short revents, void *user)
     gopher_url_format(&app.want, url, sizeof url);
     if (m.kind == GJ_DONE) {
         fprintf(stderr, "gopherwin: %s: %zu bytes\n", url, len);
-        gopher_page_t *p = parse(&app.want, data, len, truncated);
-        free(data);
+        char *raw;
+        size_t raw_len;
+        gopher_page_t *p = parse(&app.want, data, len, truncated, &raw, &raw_len);
         gopher_page_free(app.from.page);   // a Back/Forward entry fetched again had no page
         app.from.page = NULL;
         if (p == NULL) {
             status("Out of memory");
             restore_entry(app.nav, &app.from);
         } else if (!show(app.nav, &app.want, p, app.scroll)) {
+            free(raw);
             restore_entry(app.nav, &app.from);
+        } else {
+            app.raw = raw;
+            app.raw_len = raw_len;
+            app.has_raw = true;
         }
     } else {
         free(data);
@@ -329,18 +392,258 @@ static void on_msg(int fd, short revents, void *user)
     update_ui();
 }
 
-// Open u as a new page; items other than menus and text come in 17.1e.
-static void open_url(const gopher_url_t *u)
+// ---- Items: search, downloads, web links, telnet -------------------------------------------------
+
+// The display text of the menu line u points to (the prompt of a search), or NULL.
+static const char *display_of(const gopher_url_t *u)
 {
-    if (!can_show(u)) {
-        char label[8];
-        gopher_type_label(u->type, label);
-        status("Not yet: %s", label);
+    if (app.page == NULL || !is_menu(&app.cur))
+        return NULL;
+    for (int i = 0; i < app.page->n; i++) {
+        gopher_url_t l;
+        if (!gopher_selectable(app.page, i))
+            continue;
+        gopher_line_url(app.page, i, &l);
+        if (l.type == u->type && l.port == u->port && strcmp(l.host, u->host) == 0
+            && strcmp(l.selector, u->selector) == 0)
+            return gopher_text(app.page, i);
+    }
+    return NULL;
+}
+
+// Ask for the search terms. false: cancelled or empty.
+static bool ask_query(gopher_url_t *u)
+{
+    const char *prompt = display_of(u);
+    char query[GOPHER_QUERY_MAX + 1];
+    if (ui_input_box_run(app.win, "Search", prompt != NULL && prompt[0] != '\0' ? prompt : "Search for:", "", 0,
+                         query, sizeof query) != UI_ID_OK
+        || query[0] == '\0')
+        return false;
+    u->has_query = 1;
+    snprintf(u->query, sizeof u->query, "%s", query);
+    return true;
+}
+
+// A file name for what u points to: the last part of the selector (else the host), with the
+// characters FAT does not take replaced.
+static void save_name(const gopher_url_t *u, const char *ext, char *name, size_t size)
+{
+    const char *slash = strrchr(u->selector, '/');
+    const char *last = slash != NULL ? slash + 1 : u->selector;
+    snprintf(name, size, "%.*s", (int)size - 1, last[0] != '\0' ? last : u->host);
+    for (char *p = name; *p != '\0'; p++)
+        if ((unsigned char)*p < 0x20 || strchr("/\\:*?\"<>|", *p) != NULL)
+            *p = '_';
+    if (ext != NULL && strchr(name, '.') == NULL && strlen(name) + strlen(ext) < size)
+        strcat(name, ext);
+}
+
+// The Save dialog, starting in the folder of the last save. false: cancelled.
+static bool ask_save_path(const char *name, char *path, size_t size)
+{
+    if (app.save_dir[0] != '\0')
+        snprintf(path, size, "%.150s/%.63s", strcmp(app.save_dir, "/") == 0 ? "" : app.save_dir, name);
+    else
+        snprintf(path, size, "%.63s", name);
+    if (ui_file_dialog_run(app.win, UI_FILE_SAVE, "Save", NULL, path, size) != UI_ID_OK)
+        return false;
+    snprintf(app.save_dir, sizeof app.save_dir, "%s", path);
+    char *slash = strrchr(app.save_dir, '/');
+    if (slash == app.save_dir)
+        slash[1] = '\0';
+    else if (slash != NULL)
+        *slash = '\0';
+    return true;
+}
+
+// Fetch u into path, with the progress on the status line; the page stays as it is.
+static void start_save(const gopher_url_t *u, const char *path, const char *name)
+{
+    drop_job();
+    memset(&app.from, 0, sizeof app.from);   // nothing for drop_job to put back
+    app.nav = NAV_NEW;
+    snprintf(app.save_name, sizeof app.save_name, "%s", name);
+    app.job = gopher_job_start_file(u, path, &app.msg_fd);
+    if (app.job == NULL) {
+        status("Can't save %s: %s", name, strerror(errno));
+        update_ui();
         return;
+    }
+    app.saving = true;
+    app.watch_id = ui_watch_fd(app.msg_fd, POLLIN, on_msg, NULL);
+    status("Saving %s...", name);
+    update_ui();
+}
+
+static void finish_save(const gj_msg *m)
+{
+    char err[256] = "", name[sizeof app.save_name];
+    snprintf(name, sizeof name, "%s", app.save_name);
+    end_job(NULL, NULL, NULL, err, sizeof err, m->kind);
+    if (m->kind == GJ_DONE) {
+        status("Saved %s (%zu KB)", name, (m->total + 1023) / 1024);
+        fprintf(stderr, "gopherwin: saved %s: %zu bytes\n", name, m->total);
+    } else if (m->kind == GJ_CANCELLED) {
+        status("Stopped: %s not saved", name);
+    } else {
+        fprintf(stderr, "gopherwin: saving %s: %s\n", name, err);
+        status("%s", err);
+    }
+    update_ui();
+}
+
+static void save_item(const gopher_url_t *u)
+{
+    char name[64], path[256];
+    save_name(u, NULL, name, sizeof name);
+    if (ask_save_path(name, path, sizeof path))
+        start_save(u, path, name);
+}
+
+// File > Save Page As: the answer as it came, or (a page shown again from the history) fetched
+// again into the file.
+static void save_page(void)
+{
+    if (!app.has_cur)
+        return;
+    char name[64], path[256];
+    save_name(&app.cur, is_menu(&app.cur) ? ".gph" : ".txt", name, sizeof name);
+    if (!ask_save_path(name, path, sizeof path))
+        return;
+    if (!app.has_raw) {
+        start_save(&app.cur, path, name);
+        return;
+    }
+    FILE *f = fopen(path, "wb");
+    bool ok = f != NULL && (app.raw_len == 0 || fwrite(app.raw, 1, app.raw_len, f) == app.raw_len);
+    if (f != NULL && fclose(f) != 0)
+        ok = false;
+    if (ok) {
+        status("Saved %s (%zu KB)", name, (app.raw_len + 1023) / 1024);
+    } else {
+        int e = errno;
+        status("Can't save %s: %s", name, strerror(e));
+        if (f != NULL)
+            unlink(path);
+    }
+}
+
+// An `h` item: the web address goes to the clipboard (there is no browser yet).
+static void copy_web_link(const gopher_url_t *u)
+{
+    char url[GOPHER_URL_MAX];
+    if (strncmp(u->selector, "URL:", 4) == 0)
+        snprintf(url, sizeof url, "%s", u->selector + 4);
+    else
+        gopher_url_format(u, url, sizeof url);
+    if (ui_clip_set_text(url, strlen(url)) < 0)
+        status("Can't copy %s: %s", url, strerror(errno));
+    else
+        status("Web link copied: %s", url);
+}
+
+static void telnet_item(const gopher_url_t *u)
+{
+    char ask[GOPHER_HOST_MAX + GOPHER_SEL_MAX + 64];
+    if (u->selector[0] != '\0')
+        snprintf(ask, sizeof ask, "Telnet to %s:%d (login: %s)?", u->host, u->port, u->selector);
+    else
+        snprintf(ask, sizeof ask, "Telnet to %s:%d?", u->host, u->port);
+    if (u->host[0] == '-') {   // would be read as an option by telnet
+        status("Can't telnet to %s", u->host);
+        return;
+    }
+    if (ui_message_box_run(app.win, "Telnet", ask, UI_MB_YES_NO | UI_MB_QUESTION) != UI_ID_YES)
+        return;
+    char port[8], host[GOPHER_HOST_MAX + 1];
+    snprintf(port, sizeof port, "%d", u->port);
+    snprintf(host, sizeof host, "%s", u->host);
+    char *argv[] = { TERM_PROG, "telnet", host, port, NULL };
+    int err = spawn(argv);
+    if (err != 0)
+        status("Can't start %s: %s", TERM_PROG, strerror(err));
+}
+
+// Open u: a menu, text or search answer in the window, anything else by its type.
+static void open_url(const gopher_url_t *given)
+{
+    gopher_url_t u = *given;   // the dialogs below run the event loop: the caller's copy may go
+    switch (gopher_type_action(u.type)) {
+    case GOPHER_ACT_MENU:
+    case GOPHER_ACT_TEXT:
+        break;
+    case GOPHER_ACT_SEARCH:
+        if (!u.has_query && !ask_query(&u))
+            return;
+        break;
+    case GOPHER_ACT_BINARY:
+        save_item(&u);
+        return;
+    case GOPHER_ACT_WWW:
+        copy_web_link(&u);
+        return;
+    case GOPHER_ACT_TELNET:
+        telnet_item(&u);
+        return;
+    default: {
+        char label[8];
+        gopher_type_label(u.type, label);
+        status("Can't open %s items", label);
+        return;
+    }
     }
     drop_job();   // before app.from changes: a Back/Forward fetch running puts its entry back
     memset(&app.from, 0, sizeof app.from);
-    fetch(u, NAV_NEW, 0);
+    fetch(&u, NAV_NEW, 0);
+}
+
+// ---- Find and Copy Page URL ---------------------------------------------------------------------
+
+static void find_run(const ui_find_req *r)
+{
+    if (ui_md_find(app.md, r->what, r->flags) != 1)
+        status("Not found: %s", r->what);
+}
+
+static void on_find(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)user;
+    if (event != UI_FIND)   // UI_DIALOG_DONE comes here too, with the result as its arg
+        return;
+    app.find = *(const ui_find_req *)arg;
+    app.has_find = true;
+    find_run(&app.find);
+}
+
+static void open_find(void)
+{
+    ui_find_req req;
+    if (app.has_find)
+        req = app.find;
+    else
+        memset(&req, 0, sizeof req);
+    req.action = UI_FIND_NEXT;
+    ui_find_dialog_run(app.win, false, &req, on_find, NULL);
+}
+
+static void find_again(void)
+{
+    if (app.has_find)
+        find_run(&app.find);
+    else
+        open_find();
+}
+
+static void copy_page_url(void)
+{
+    char url[GOPHER_URL_MAX];
+    gopher_url_format(&app.cur, url, sizeof url);
+    if (ui_clip_set_text(url, strlen(url)) < 0)
+        status("Can't copy the URL: %s", strerror(errno));
+    else
+        status("URL copied");
 }
 
 static void go(nav_t nav)
@@ -439,9 +742,13 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     (void)user;
     switch (*(int *)arg) {
     case M_OPEN: focus_address(); break;
+    case M_SAVEAS: save_page(); break;
     case M_QUIT: ui_quit(); break;
     case M_COPY: edit(UI_EDIT_COPY); break;
     case M_SELALL: edit(UI_EDIT_SELECT_ALL); break;
+    case M_COPYURL: copy_page_url(); break;
+    case M_FIND: open_find(); break;
+    case M_FINDNEXT: find_again(); break;
     case M_BACK: go(NAV_BACK); break;
     case M_FORWARD: go(NAV_FORWARD); break;
     case M_HOME: go_home(); break;
@@ -588,6 +895,7 @@ int main(int argc, char **argv)
     gopher_hist_clear(&app.back);
     gopher_hist_clear(&app.fwd);
     gopher_page_free(app.page);
+    free(app.raw);
     ui_exit();
     return 0;
 }

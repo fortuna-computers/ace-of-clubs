@@ -17,9 +17,11 @@
 static int failed, passed;
 #define CHECK(c) do { if (c) passed++; else { failed++; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 
+#define BIN_LEN 50000
 #define BIG 40000   // over two progress steps of 16 KB
 
 static int lis, port;
+static volatile int binary;    // the server sends BIN_LEN odd bytes (\0, ".\r\n" lines)
 static volatile int stall;     // the server reads the request and then sends nothing
 static char request[256];
 
@@ -39,6 +41,13 @@ static void *serve(void *arg)
     if (stall) {
         struct pollfd p = { .fd = s, .events = POLLIN };
         poll(&p, 1, 3000);   // until the client closes, at most 3 s
+    } else if (binary) {
+        char *body = malloc(BIN_LEN);
+        for (int i = 0; i < BIN_LEN; i++)
+            body[i] = (char)(i * 7 % 256);
+        memcpy(body + 100, ".\r\n\0.\r\n", 7);
+        send(s, body, BIN_LEN, MSG_NOSIGNAL);
+        free(body);
     } else {
         char *body = malloc(BIG);
         for (int i = 0; i < BIG; i++)
@@ -150,6 +159,90 @@ static void test_cancel(void)
     close(lis);
 }
 
+static void test_file(void)
+{
+    lis = listen_any();
+    stall = 0;
+    binary = 1;
+    pthread_t t;
+    pthread_create(&t, NULL, serve, NULL);
+    gopher_url_t u;
+    url(&u, "/bin");
+    char path[] = "/tmp/test_gopher_job_XXXXXX";
+    int tmp = mkstemp(path);
+    close(tmp);
+    int fd = -1;
+    gopher_job *j = gopher_job_start_file(&u, path, &fd);
+    CHECK(j != NULL && fd >= 0);
+    gj_msg m;
+    while ((m = next(fd, 3000)).kind == GJ_PROGRESS)
+        ;
+    CHECK(m.kind == GJ_DONE);
+    CHECK(m.total == BIN_LEN);
+    char *data = (char *)1;
+    gopher_job_finish(j, &data, NULL, NULL, NULL, 0);
+    CHECK(data == NULL);
+    pthread_join(t, NULL);
+    close(lis);
+    FILE *f = fopen(path, "rb");
+    unsigned char *got = malloc(BIN_LEN + 1);
+    size_t n = f != NULL ? fread(got, 1, BIN_LEN + 1, f) : 0;
+    if (f != NULL)
+        fclose(f);
+    CHECK(n == BIN_LEN);
+    int same = n == BIN_LEN;
+    for (int i = 0; same && i < BIN_LEN; i++) {
+        unsigned char want = (unsigned char)(i * 7 % 256);
+        if (i >= 100 && i < 107)
+            want = (unsigned char)".\r\n\0.\r\n"[i - 100];
+        same = got[i] == want;
+    }
+    CHECK(same);
+    free(got);
+    unlink(path);
+    binary = 0;
+}
+
+static void test_file_cancel_and_failure(void)
+{
+    // Cancelled: the file is removed again.
+    lis = listen_any();
+    stall = 1;
+    pthread_t t;
+    pthread_create(&t, NULL, serve, NULL);
+    gopher_url_t u;
+    url(&u, "/slow");
+    char path[] = "/tmp/test_gopher_job_XXXXXX";
+    close(mkstemp(path));
+    int fd = -1;
+    gopher_job *j = gopher_job_start_file(&u, path, &fd);
+    CHECK(j != NULL);
+    CHECK(access(path, F_OK) == 0);   // created at the start
+    gopher_job_cancel(j);
+    gj_msg m = next(fd, 1000);
+    CHECK(m.kind == GJ_CANCELLED);
+    gopher_job_finish(j, NULL, NULL, NULL, NULL, 0);
+    CHECK(access(path, F_OK) != 0);
+    pthread_join(t, NULL);
+    close(lis);
+    stall = 0;
+    // Failed (refused): removed too.
+    close(listen_any());
+    url(&u, "/");
+    strcpy(path, "/tmp/test_gopher_job_XXXXXX");
+    close(mkstemp(path));
+    fd = -1;
+    j = gopher_job_start_file(&u, path, &fd);
+    CHECK(j != NULL);
+    m = next(fd, 3000);
+    CHECK(m.kind == GJ_FAILED);
+    gopher_job_finish(j, NULL, NULL, NULL, NULL, 0);
+    CHECK(access(path, F_OK) != 0);
+    // A path that can't be created.
+    j = gopher_job_start_file(&u, "/no/such/dir/x", &fd);
+    CHECK(j == NULL && errno == ENOENT);
+}
+
 static void test_refused(void)
 {
     close(listen_any());   // a port nobody listens on
@@ -173,6 +266,8 @@ int main(void)
     test_menu();
     test_cancel();
     test_refused();
+    test_file();
+    test_file_cancel_and_failure();
     printf("test_gopher_job: %d passed, %d failed\n", passed, failed);
     return failed != 0;
 }

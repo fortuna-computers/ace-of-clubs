@@ -56,18 +56,32 @@ press Stop.
 ## Links
 
 Click a link, or move to it with Tab (Shift+Tab goes back) and press Enter.
-Menus (`[DIR]`) and text files (`[TXT]`) open in the window. Other item
-types (search, binary files, telnet, `h` links) are not supported yet: the
-status line says `Not yet: [TYPE]`.
+What happens depends on the item type:
+
+| Item | What it does |
+|---|---|
+| `[DIR]` menu, `[TXT]` text | Opens in the window. |
+| `[ ? ]` search (7) | A box asks for the search terms (its prompt is the item's text); OK opens the answer, a menu, as a page. A search URL that already has terms (from the address field, or Back) opens without asking. |
+| Files (`[BIN]`, `[IMG]`, `[SND]`) | The Save dialog asks where, starting in the folder of the last save and with the file's name. The file comes in the background (`Saving NAME... N KB`, then `Saved NAME (N KB)`); the page stays as it was. Stop cancels and removes the partial file. |
+| `[WWW]` (`h`) | The web address (`URL:` selectors) is copied to the clipboard; the status says `Web link copied: URL`. |
+| `[TEL]` telnet (8, T) | A box asks `Telnet to HOST:PORT?` (with `(login: NAME)` when the item names one). Yes opens a [Terminal](term.md) running `telnet HOST PORT`. |
+| Anything else (CSO, unknown types) | The status line says `Can't open [TYPE] items`. |
+
+Only one fetch runs at a time: opening a page, or another download, while a
+download is going stops the download and removes its file.
 
 ## Menus and keys
 
 | Item | Key | What it does |
 |---|---|---|
 | File > Open URL... | Ctrl+L | Puts the cursor in the address field, its text selected. |
+| File > Save Page As... | Ctrl+S | Saves the page to a file chosen in the Save dialog (greyed on the empty start page). A menu or text is written as the server sent it, in UTF-8; a page you came back to with Back or Forward is fetched again to be saved. Named after the selector's last part, with `.gph` (menu) or `.txt` when it has no extension. |
 | File > Quit | Ctrl+Q | Closes the window. |
 | Edit > Copy | Ctrl+C | Copies the selected text (of the page, or of the address field). |
 | Edit > Select All | Ctrl+A | Selects the whole page (or the address). |
+| Edit > Copy Page URL | | Copies the page's `gopher://` URL to the clipboard. |
+| Edit > Find... | Ctrl+F | Searches the page text: Match case, Whole word, Up or Down, Wrap around. The match is selected and scrolled into view; a miss says `Not found: TEXT` on the status line. |
+| Edit > Find Next | F3 | Repeats the last Find (opens the dialog when there was none). |
 | Go > Back | Alt+Left | The page before; it comes back where you had scrolled. |
 | Go > Forward | Alt+Right | The page you went Back from. |
 | Go > Home | Alt+Home | Opens the home page. |

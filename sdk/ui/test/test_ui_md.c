@@ -729,8 +729,220 @@ static void test_find(void)
     ui_exit();
 }
 
+// ---- Images (17.6c) ----
+
+static int nreq;
+static ui_md_image_req reqs[16];
+static char req_src[16][32];
+static int answer_w, answer_h;   // > 0: on_image answers at once with an FVB this size
+static int answer_rc;
+
+// An FVB file of w x h (blank pixels), malloc'd.
+static uint8_t *fvb(int w, int h, size_t *n)
+{
+    *n = 9 + ((size_t)w * h + 1) / 2;
+    uint8_t *b = calloc(1, *n);
+    b[0] = 'F'; b[1] = 'B'; b[2] = 1;
+    b[3] = (uint8_t)w; b[4] = (uint8_t)(w >> 8);
+    b[5] = (uint8_t)h; b[6] = (uint8_t)(h >> 8);
+    b[7] = 255;
+    return b;
+}
+
+static int answer(ui_widget *m, int index, int w, int h)
+{
+    size_t n;
+    uint8_t *b = fvb(w, h, &n);
+    int rc = ui_md_set_image(m, index, b, n);
+    free(b);
+    return rc;
+}
+
+static void on_image(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)user;
+    assert(event == UI_IMAGE);
+    const ui_md_image_req *r = arg;
+    assert(nreq < 16);
+    reqs[nreq] = *r;
+    snprintf(req_src[nreq], sizeof req_src[nreq], "%s", r->src);
+    reqs[nreq].src = req_src[nreq];
+    reqs[nreq].alt = NULL;
+    nreq++;
+    if (answer_w > 0)
+        answer_rc = answer(w, r->index, answer_w, answer_h);
+}
+
+static ui_widget *setup_images(ui_window **win, int w, int h)
+{
+    ui_widget *m = setup(win, w, h);
+    ui_on(m, UI_IMAGE, on_image, NULL);
+    nreq = 0;
+    answer_w = answer_h = 0;
+    return m;
+}
+
+static void test_image_requests(void)
+{
+    ui_window *win;
+    ui_widget *m = setup_images(&win, 200, 100);      // view 96 high
+    char *fill = paragraphs(20, "text");               // 20 blocks of 21 px
+    char *src = malloc(4096);
+    snprintf(src, 4096, "![first](a.png)\n\n%s![b](b.png)\n\n%s![](c.png)\n", fill, fill);
+    set(m, src);
+    // Only the first is within reach: y 4, the view and one view height below.
+    assert(nreq == 1);
+    assert(reqs[0].index >= 0 && strcmp(reqs[0].src, "a.png") == 0);
+    assert(reqs[0].max_w == 200 - 4 - 16 - 8 && reqs[0].max_h == 480);   // the bar shows
+    // b is at y 4 + 21 * 21 = 445: asked once it is within 2 views of the top.
+    ui_md_set_scroll(m, 200);
+    assert(nreq == 1);
+    ui_md_set_scroll(m, 300);
+    assert(nreq == 2 && strcmp(reqs[1].src, "b.png") == 0 && reqs[1].index == reqs[0].index + 1);
+    ui_md_set_scroll(m, 310);
+    assert(nreq == 2);
+    key(HID_END, 0);
+    assert(nreq == 3 && strcmp(reqs[2].src, "c.png") == 0);
+    key(HID_HOME, 0);
+    assert(nreq == 3);                                 // each once
+    // A new page: new indexes.
+    set(m, "![x](x.png)\n");
+    assert(nreq == 4 && reqs[3].index > reqs[2].index);
+    free(fill);
+    free(src);
+    ui_exit();
+}
+
+static void test_image_answers(void)
+{
+    ui_window *win;
+    ui_widget *m = setup_images(&win, 200, 100);
+    // Answered in the callback: uploaded once, drawn at the page's start.
+    answer_w = 40;
+    answer_h = 20;
+    fake_clear();
+    set(m, "![a](a.png)\n\nafter\n");
+    assert(nreq == 1 && answer_rc == 0);
+    assert(fake_count("image alloc 0") == 1 && fake_count("upload 0 40x20") == 1);
+    repaint(m);
+    assert(fake_count("image 6,6 s0") == 1);
+    assert(fake_count("\"[\"") == 0);
+    assert(fake_count("text 6,33 f0") == 1);           // "after": 4 + 20 + 7, plus the bevel
+    // Answered later, above the view's top block: that block stays at the top.
+    answer_w = 0;
+    char *fill = paragraphs(10, "text");
+    char *src = malloc(1024);
+    snprintf(src, 1024, "a\n\nb\n\n![p](p.png)\n\n%s", fill);
+    set(m, src);
+    assert(nreq == 2);
+    ui_md_set_scroll(m, 4 + 5 * 21);                   // block 5 at the top
+    assert(answer(m, reqs[1].index, 40, 30) == 0);
+    assert(ui_md_scroll(m) == 4 + 5 * 21 + 16);        // the 14 px "[p]" line became 30
+    // A second answer, or a failure after it: EINVAL.
+    quiet(true);
+    assert(answer(m, reqs[1].index, 40, 30) == -1 && errno == EINVAL);
+    assert(ui_md_image_failed(m, reqs[1].index) == -1 && errno == EINVAL);
+    assert(ui_md_image_failed(m, reqs[1].index + 1) == -1 && errno == EINVAL);
+    assert(ui_md_image_failed(m, -1) == -1 && errno == EINVAL);
+    quiet(false);
+    free(fill);
+    free(src);
+    ui_exit();
+}
+
+static void test_image_failed_and_stale(void)
+{
+    ui_window *win;
+    ui_widget *m = setup_images(&win, 200, 100);
+    set(m, "![a](a.png)\n");
+    assert(ui_md_image_failed(m, reqs[0].index) == 0);
+    repaint(m);
+    assert(fake_count("\"a\"") == 1 && fake_count("image ") == 0);   // "[a]" stays
+    quiet(true);
+    assert(answer(m, reqs[0].index, 10, 10) == -1 && errno == EINVAL);
+    quiet(false);
+    // A stale answer, after the page changed: ignored.
+    set(m, "![b](b.png)\n");
+    int old = reqs[1].index;
+    set(m, "![c](c.png)\n");
+    fake_clear();
+    assert(answer(m, old, 10, 10) == 0 && ui_md_image_failed(m, old) == 0);
+    assert(fake_count("upload") == 0);
+    // Not an FVB: EINVAL, and the image may still be answered.
+    quiet(true);
+    assert(ui_md_set_image(m, reqs[2].index, "PNG......", 9) == -1 && errno == EINVAL);
+    assert(ui_md_set_image(m, reqs[2].index, "FB", 2) == -1 && errno == EINVAL);
+    quiet(false);
+    assert(answer(m, reqs[2].index, 10, 10) == 0);
+    ui_exit();
+}
+
+static void test_image_budget(void)
+{
+    ui_window *win;
+    ui_widget *m = setup_images(&win, 200, 100);
+    set(m, "![a](a)\n\n![b](b)\n\n![c](c)\n\n![d](d)\n");
+    assert(nreq == 4);
+    fake_clear();
+    assert(answer(m, reqs[0].index, 400, 400) == 0);   // 80000 bytes each
+    assert(answer(m, reqs[1].index, 400, 400) == 0);
+    quiet(true);
+    assert(answer(m, reqs[2].index, 400, 400) == -1 && errno == ENOSPC);   // 240000 > 192 KB
+    quiet(false);
+    assert(fake_count("upload") == 2);
+    // The card refuses an upload: ENOSPC, the slot is given back.
+    fake_upload_fail(ENOMEM);
+    quiet(true);
+    assert(answer(m, reqs[2].index, 1, 1) == -1);      // failed for good
+    assert(answer(m, reqs[3].index, 10, 10) == -1 && errno == ENOSPC);
+    quiet(false);
+    assert(fake_count("image free 2") == 1);
+    ui_exit();
+}
+
+static void test_image_link_lost_narrow(void)
+{
+    ui_window *win;
+    ui_widget *m = setup_images(&win, 200, 100);
+    answer_w = 300;
+    answer_h = 20;
+    set(m, "[![p](p.png)](http://u)\n");
+    assert(answer_rc == 0);
+    click(10, 10);
+    assert(links == 1 && strcmp(last_link, "http://u") == 0);
+    click(250, 10);                                    // right of the widget: nothing
+    assert(links == 1);
+    // Clipped at the text area's right edge: 2 + 196 - 4.
+    repaint(m);
+    assert(fake_count("clip 6,6 188x20") == 1 && fake_count("image 6,6 s0") == 1);
+    // The card forgot its images: uploaded again, same slot, same size.
+    fake_clear();
+    fake_wm(WM_EV_LOST, 0);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("upload 0 300x20") == 1 && fake_count("image alloc") == 0);
+    // Narrower: nothing asked again, still clipped to the view.
+    ui_widget_move(m, 0, 0, 100, 100);
+    repaint(m);
+    assert(nreq == 1);
+    assert(fake_count("clip 6,6 88x20") == 1);
+    // A new page and the destruction free the slots.
+    fake_clear();
+    set(m, "![q](q.png)\n");
+    assert(fake_count("image free 0") == 1);
+    fake_clear();
+    ui_widget_destroy(m);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("image free 1") == 1);
+    ui_exit();
+}
+
 int main(void)
 {
+    test_image_requests();
+    test_image_answers();
+    test_image_failed_and_stale();
+    test_image_budget();
+    test_image_link_lost_narrow();
     test_find();
     test_creation_and_misuse();
     test_fit();

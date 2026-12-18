@@ -28,6 +28,11 @@ void fake_fail_next_event(int err);    // uib_event_next fails once with err
 void fake_clip_put(uint8_t type, const char *text);
 const char *fake_clip(void);
 void fake_clip_fail(int err);
+// Card image slots (uib_image_*, uib_upload): slots count up from 0 after
+// fake_reset; logged as "image alloc 0", "image free 0", "upload 0 40x20 409"
+// (slot, the FVB's size, bytes). The next alloc or upload fails with err.
+void fake_image_fail(int err);
+void fake_upload_fail(int err);
 
 // Card events for window win (client part).
 void fake_press(int win, int button, int x, int y, bool pressed);

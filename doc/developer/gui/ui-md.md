@@ -2,8 +2,8 @@
 
 The Markdown view: a read-only, scrollable page made from Markdown text (the
 GitHub dialect: headings, lists, task lists, quotes, code blocks, tables, links,
-bold, italic and strikethrough). Images show as their alt text in brackets, raw
-HTML as plain text. The viewer and the Help app use it.
+bold, italic and strikethrough) with images, which the program supplies (see
+Images below); raw HTML shows as plain text. The viewer and the Help app use it.
 
 It is compiled apart from the other widgets: build with `$(ACE_UI_MD)` (make) or
 `${ACE_UI_MD}` (CMake), which bring md4c (the parser, unchanged) and the widget
@@ -48,6 +48,27 @@ written in the text. `#anchor` links are sent too: the program decides whether t
 jump in the page (`ui_md_scroll_to_anchor`), open a file or do nothing, and keeps
 any Back history with `ui_md_scroll` and `ui_md_set_scroll`.
 
+**Images.** The widget does no I/O for images either. An image shows as its alt
+text in dim brackets, `[alt]` (`[]` with no alt text), until the program gives
+its picture. When an image first comes within one view height of the visible
+part (after `ui_md_set_text`, a scroll or a resize), the widget sends
+`UI_IMAGE` with a `ui_md_image_req`: the request's `index`, the `src` and `alt`
+as written, and the box the picture may take, `max_w` x `max_h` (the view's text
+width, and 480). It asks once per image and page. The program answers, in the
+callback or later (after a download, say), with `ui_md_set_image` (an FVB file;
+`img_convert` of [`<image.h>`](../image.md) makes one from a PNG, JPEG, GIF or
+BMP) or `ui_md_image_failed`. A picture takes lines of its own at the left of its
+block's text, at its own size; the page is laid out again and the view's top
+stays where it was. A picture inside a link is clickable and takes the Tab
+focus box like any link. A view narrowed later clips pictures at its right edge;
+nothing is asked again. The pictures of one view take at most 192 KB of the
+card's memory (`w * h / 2` bytes each); one past that, or one the card has no
+room for, stays `[alt]` and its answer fails with `ENOSPC` (logged on stderr).
+Images in table cells always show `[alt]` and are never asked for. The widget
+keeps a copy of each FVB, uploads it again when the card forgets its images
+(`UI_LOST`), and frees it, with its card slot, on `ui_md_set_text` and when the
+widget is destroyed.
+
 ## Functions
 
 ```c fragment
@@ -59,6 +80,15 @@ int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor);
 int ui_md_scroll(ui_widget *w);
 int ui_md_set_scroll(ui_widget *w, int y);
 int ui_md_find(ui_widget *w, const char *what, unsigned flags);
+int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n);
+int ui_md_image_failed(ui_widget *w, int index);
+
+typedef struct {
+    int index;          // the request's id: echo it in the answer
+    const char *src;    // as written ("pic.png", "gopher://...", "../img/a.gif")
+    const char *alt;    // "" when none
+    int max_w, max_h;   // the box it may take, in px
+} ui_md_image_req;      // UI_IMAGE's arg, valid during the callback only
 ```
 
 - `ui_md_new` makes a view at `x`, `y` in `parent`, `w` x `h` pixels (0: a default
@@ -92,6 +122,16 @@ int ui_md_find(ui_widget *w, const char *what, unsigned flags);
   found, or no text yet: 0 and nothing changes. -1 with `EINVAL` for `what`
   `NULL` or empty, or unknown `flags`. The widget has no Find UI: pass the
   `ui_find_req` of `ui_find_dialog` straight through.
+- `ui_md_set_image` answers the `UI_IMAGE` with this `index`, during the callback
+  or later: `fvb` is an FVB file of `n` bytes ([formats](../formats.md)), copied.
+  0, or -1 with `errno`: `EINVAL` (not an index of this page, not an FVB file,
+  or an index already answered), `ENOSPC` (over the view's 192 KB, or the card
+  has no room: the image stays `[alt]` for good), `ENOMEM`. An answer for an
+  earlier page (`ui_md_set_text` was called since the request) is ignored and
+  gives 0: indexes are opaque and never repeat across pages, so just echo them.
+- `ui_md_image_failed` says there is no picture for `index`: `[alt]` stays. 0
+  (also for an earlier page's index), or -1 with `EINVAL` (not this page's, or
+  already answered).
 
 ```c
 ui_find_req req = { .flags = UI_FIND_WRAP };
@@ -109,6 +149,7 @@ out again and the block that was at the top stays there.
 | Event | When (`arg`) |
 |---|---|
 | `UI_LINK` | a link was followed (`const char *`, the target as written) |
+| `UI_IMAGE` | an image is wanted (`const ui_md_image_req *`): answer with `ui_md_set_image` or `ui_md_image_failed` |
 
 ## Example
 
@@ -145,4 +186,30 @@ int main(void)
     ui_exit();
     return r < 0;
 }
+```
+
+Images from files, answered in the callback (a program that fetches them
+answers later, with the same `index`):
+
+```c fragment
+static void on_image(ui_widget *w, int event, void *arg, void *user)
+{
+    const ui_md_image_req *r = arg;
+    void *data, *fvb;
+    size_t n, fvb_n;
+    if (read_file(r->src, &data, &n) < 0) {        // the program's own helper
+        ui_md_image_failed(w, r->index);
+        return;
+    }
+    if (img_convert(data, n, r->max_w, r->max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS,
+                    &fvb, &fvb_n, NULL, NULL) == 0) {
+        ui_md_set_image(w, r->index, fvb, fvb_n);
+        free(fvb);
+    } else {
+        ui_md_image_failed(w, r->index);
+    }
+    free(data);
+}
+
+ui_on(md, UI_IMAGE, on_image, NULL);
 ```

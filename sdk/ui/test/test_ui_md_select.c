@@ -26,7 +26,7 @@ static void load(const char *src, int width)
     ui__md_layout_free(&lay);
     ui__md_free(&doc);
     assert(ui__md_parse(&doc, src, strlen(src)) == 0);
-    assert(ui__md_layout(&lay, &doc, width, CW, CH, NULL, NULL) == 0);
+    assert(ui__md_layout(&lay, &doc, NULL, width, CW, CH, NULL, NULL) == 0);
 }
 
 static uint32_t at(const char *needle)

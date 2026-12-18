@@ -51,6 +51,12 @@ typedef struct {
 // text: the heading's plain text; anchor: GitHub's slug ("hello-world", "intro-1").
 typedef struct { int block; int level; char *text; char *anchor; } ui_md_head;
 
+// An image (17.6c): its alt text is runs [run_first, run_first+run_count) of
+// block (none when the alt is empty: run_first is where it would start);
+// link is the link around it, or -1. src as written, alt as plain text, owned.
+// Images in table cells are not listed (they show "[alt]" only).
+typedef struct { int block; uint32_t run_first, run_count; int link; char *src; char *alt; } ui_md_img;
+
 typedef struct {
     char *text;                 // decoded text every run points into, NUL-terminated
     size_t text_len, text_cap;
@@ -59,6 +65,7 @@ typedef struct {
     ui_md_table *tables;        int ntables, tables_cap;
     char **links;               int nlinks, links_cap;   // targets as written, owned
     ui_md_head *headings;    int nheadings, headings_cap;
+    ui_md_img *imgs;         int nimgs, imgs_cap;     // in document order
 } ui_md_doc;
 
 // Parses src[0..len) (GitHub dialect, raw HTML shown as text) into d, which
@@ -85,8 +92,14 @@ typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t l
 enum { UI_MD_D_RULE, UI_MD_D_BAR, UI_MD_D_BOX, UI_MD_D_GRID, UI_MD_D_CHECK, UI_MD_D_CHECKED };
 typedef struct { uint8_t kind; int x, y, w, h; } ui_md_deco;
 
-// A link's box on one line (a link wrapped over two lines has two).
+// A link's box on one line (a link wrapped over two lines has two), or a linked picture's box.
 typedef struct { int x, y, w, h; int link; } ui_md_hit;
+
+// A picture's size, per doc image (17.6c): w or h 0 for none ("[alt]" shows).
+typedef struct { int w, h; } ui_md_isize;
+
+// A picture's box on the page: doc image img.
+typedef struct { int x, y, w, h; int img; } ui_md_pic;
 
 typedef struct {
     int width, height;                  // laid out for width; total height in px
@@ -96,15 +109,19 @@ typedef struct {
     ui_md_hit *hits; int nhits;         // in document order: the Tab order of links
     int *heading_y;                     // per doc heading: top y of its block
     int *block_y;                       // per doc block: its top y
+    int *img_y;                         // per doc image: the top y of its box or "[alt]"; -1: none
+    ui_md_pic *pics; int npics;         // in document order
     char *gen; size_t gen_len, gen_cap; // generated texts
 } ui_md_layout;
 
 // Lays d out for width px with a cw x ch font cell into l (overwritten).
+// isz (may be NULL: none) has d->nimgs picture sizes: an image with one is a
+// w x h box on lines of its own at the left of its block's text, else "[alt]".
 // has_glyph (may be NULL: no) says whether the font has a code point; list
 // bullets fall back to ASCII without it. Returns 0, EINVAL (width or the cell
 // not positive) or ENOMEM; on an error l is empty.
-int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, int width, int cw, int ch,
-                  bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx);
+int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, const ui_md_isize *isz, int width,
+                  int cw, int ch, bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx);
 
 // Frees everything and zeroes l; safe to call twice.
 void ui__md_layout_free(ui_md_layout *l);

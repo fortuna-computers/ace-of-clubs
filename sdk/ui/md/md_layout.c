@@ -26,20 +26,23 @@
 #define MAX_DEPTH 255       // quote and list depths are capped here by md_doc.c
 
 // The text of a paragraph, heading or table cell as pieces (runs plus the
-// generated brackets around alt text) and then as one entry per code point.
-typedef struct { uint32_t off, len; uint8_t style; bool gen, brk; int16_t link; } piece;
-enum { C_CHAR, C_SPACE, C_BRK };
+// generated brackets around alt text, and pictures) and then as one entry per
+// code point (a picture is one C_PIC cell). img: the doc image the piece shows
+// (its picture, or its "[alt]"), else -1.
+typedef struct { uint32_t off, len; uint8_t style; bool gen, brk, pic; int16_t link; int img; } piece;
+enum { C_CHAR, C_SPACE, C_BRK, C_PIC };
 typedef struct { uint32_t off; int piece; uint8_t nb, kind; } cell;
 
 typedef struct {
     ui_md_layout *l;
     const ui_md_doc *d;
+    const ui_md_isize *isz;             // picture sizes per doc image, or NULL
     int cw, ch;
     bool (*has_glyph)(uint32_t, void *);
     void *ctx;
     piece *pc; int npc, pc_cap;
     cell *cl; int ncl, cl_cap;
-    int frags_cap, decos_cap, hits_cap;
+    int frags_cap, decos_cap, hits_cap, pics_cap;
     int clipx;                          // tables: nothing goes right of this
     int merge, merge_x;                 // the frag that may grow, and where it ends
     int rel[MAX_DEPTH + 1];             // list text x per depth, from the quote's left
@@ -123,16 +126,16 @@ static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style,
     return 0;
 }
 
-static int add_hit(st *s, int x, int y, int w, int link)
+static int add_hit(st *s, int x, int y, int w, int h, int link)
 {
     ui_md_layout *l = s->l;
     if (l->nhits > 0) {
-        ui_md_hit *h = &l->hits[l->nhits - 1];
-        if (h->link == link && h->y == y && h->x + h->w == x) { h->w += w; return 0; }
+        ui_md_hit *p = &l->hits[l->nhits - 1];
+        if (p->link == link && p->y == y && p->h == h && p->x + p->w == x) { p->w += w; return 0; }
     }
     int e = grow((void **)&l->hits, &s->hits_cap, l->nhits + 1, sizeof *l->hits);
     if (e) return e;
-    l->hits[l->nhits++] = (ui_md_hit){ x, y, w, s->ch, link };
+    l->hits[l->nhits++] = (ui_md_hit){ x, y, w, h, link };
     return 0;
 }
 
@@ -154,31 +157,61 @@ static int add_cell(st *s, cell c)
     return 0;
 }
 
-// Runs [first, first+count) into s->pc and s->cl; extra is or'ed into every style.
-static int build_text(st *s, int first, int count, unsigned extra)
+static bool has_pic(const st *s, int k)
+{
+    return s->isz && s->isz[k].w > 0 && s->isz[k].h > 0;
+}
+
+// Runs [first, first+count) of block blk (-1: a table cell) into s->pc and
+// s->cl; extra is or'ed into every style. The block's images with a picture
+// become one picture piece each; the others show "[alt]" ("[]" with no alt).
+static int build_text(st *s, int blk, int first, int count, unsigned extra)
 {
     const ui_md_doc *d = s->d;
     int e;
     const uint32_t open = 0, close = 1;     // "[]" is the start of the gen buffer
     s->npc = s->ncl = 0;
-    for (int i = first; i < first + count; i++) {
+    int k = 0;                              // the next doc image to look at
+    while (blk >= 0 && k < d->nimgs && d->imgs[k].block < blk) k++;
+    int img = -1, img_lo = -1, img_hi = -1; // the image whose alt runs [img_lo, img_hi) are being added
+    for (int i = first;; i++) {
+        for (; blk >= 0 && k < d->nimgs && d->imgs[k].block == blk && d->imgs[k].run_first == (uint32_t)i; k++) {
+            const ui_md_img *g = &d->imgs[k];
+            if (has_pic(s, k)) {
+                bool brk = g->run_count > 0 && (d->runs[i].style & UI_MD_BREAK);
+                if ((e = add_piece(s, (piece){ 0, 0, 0, false, brk, true, (int16_t)g->link, k }))) return e;
+                i += (int)g->run_count;
+            } else if (g->run_count == 0) {
+                if ((e = add_piece(s, (piece){ open, 2, (uint8_t)(UI_MD_ALT | UI_MD_DIM | extra), true, false,
+                                               false, (int16_t)g->link, k }))) return e;
+            } else {
+                img = k; img_lo = i; img_hi = i + (int)g->run_count;
+            }
+        }
+        if (i >= first + count) break;
+        if (i >= img_hi) img = -1;
         const ui_md_run *r = &d->runs[i];
         unsigned st_ = r->style | extra;
         bool brk = r->style & UI_MD_BREAK;
         if (r->style & UI_MD_ALT) {
             st_ |= UI_MD_DIM;
-            if (i == first || !(d->runs[i - 1].style & UI_MD_ALT)) {
-                if ((e = add_piece(s, (piece){ open, 1, (uint8_t)st_, true, brk, r->link }))) return e;
+            if (i == first || !(d->runs[i - 1].style & UI_MD_ALT) || i == img_lo) {
+                if ((e = add_piece(s, (piece){ open, 1, (uint8_t)st_, true, brk, false, r->link, img }))) return e;
                 brk = false;
             }
         }
-        if ((e = add_piece(s, (piece){ r->off, r->len, (uint8_t)st_, false, brk, r->link }))) return e;
-        if ((r->style & UI_MD_ALT) && (i == first + count - 1 || !(d->runs[i + 1].style & UI_MD_ALT)))
-            if ((e = add_piece(s, (piece){ close, 1, (uint8_t)st_, true, false, r->link }))) return e;
+        if ((e = add_piece(s, (piece){ r->off, r->len, (uint8_t)st_, false, brk, false, r->link, img }))) return e;
+        if ((r->style & UI_MD_ALT) && (i == first + count - 1 || !(d->runs[i + 1].style & UI_MD_ALT)
+                                       || i + 1 == img_hi))
+            if ((e = add_piece(s, (piece){ close, 1, (uint8_t)st_, true, false, false, r->link, img }))) return e;
     }
     for (int p = 0; p < s->npc; p++) {
         const piece *pp = &s->pc[p];
         const char *t = (pp->gen ? s->l->gen : d->text) + pp->off;
+        if (pp->pic) {
+            if ((e = add_cell(s, (cell){ 0, p, 0, C_PIC }))) return e;
+            continue;
+        }
         if (pp->brk && (e = add_cell(s, (cell){ 0, p, 0, C_BRK }))) return e;
         for (uint32_t k = 0; k < pp->len;) {
             int n = (int)ui__utf8_step(t + k, pp->len - k);
@@ -205,6 +238,7 @@ static int place(st *s, int from, int n, int x, int y)
     for (int i = from; i < from + n; i++, x += s->cw) {
         const cell *c = &s->cl[i];
         const piece *p = &s->pc[c->piece];
+        if (p->img >= 0 && s->l->img_y[p->img] < 0) s->l->img_y[p->img] = y;
         int e = add_frag(s, p->gen, c->off, c->nb, p->style, p->link, x, y, 1);
         if (e) return e;
     }
@@ -239,10 +273,21 @@ static int finish_line(st *s, int f0, int left, int right, int cells, int align,
         ui_md_frag f = l->frags[k];
         int w = (int)ui__utf8_count_n(frag_text(s, &f), f.len) * cw;
         if (code_bg && (f.style & UI_MD_CODE) && (e = add_deco(s, UI_MD_D_BOX, f.x - 1, f.y, w + 2, s->ch))) return e;
-        if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, f.link))) return e;
+        if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, s->ch, f.link))) return e;
     }
     s->merge = -1;
     return 0;
+}
+
+static int add_pic(st *s, const piece *p, int x, int y)
+{
+    ui_md_layout *l = s->l;
+    int w = s->isz[p->img].w, h = s->isz[p->img].h, e;
+    if ((e = grow((void **)&l->pics, &s->pics_cap, l->npics + 1, sizeof *l->pics))) return e;
+    l->pics[l->npics++] = (ui_md_pic){ x, y, w, h, p->img };
+    l->img_y[p->img] = y;
+    s->merge = -1;
+    return p->link >= 0 ? add_hit(s, x, y, w, h, p->link) : 0;
 }
 
 // A cell that holds a word together: a character, or a space inside inline
@@ -270,6 +315,16 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
     } while (0)
     while (i < n) {
         if (s->cl[i].kind == C_BRK) { END_LINE(); i++; continue; }
+        if (s->cl[i].kind == C_PIC) {   // a box on lines of its own
+            if (col > 0) END_LINE();
+            const piece *p = &s->pc[s->cl[i].piece];
+            if ((e = add_pic(s, p, left, y))) return e;
+            y += s->isz[p->img].h;
+            lines++;
+            sp0 = -1; nsp = 0;
+            i++;
+            continue;
+        }
         if (s->cl[i].kind == C_SPACE && !in_word(s, i)) {
             int k = i;
             while (k < n && s->cl[k].kind == C_SPACE && !in_word(s, k)) k++;
@@ -374,7 +429,7 @@ static int table(st *s, const ui_md_table *t, int left, int right, int top, int 
     for (int r = 0; r < rows && !e; r++)
         for (int c = 0; c < cols && !e; c++) {
             int k = r * cols + c;
-            if ((e = build_text(s, t->cell_first[k], t->cell_count[k], 0))) break;
+            if ((e = build_text(s, -1, t->cell_first[k], t->cell_count[k], 0))) break;
             int n = natural_cells(s);
             if (n > nat[c]) nat[c] = n;
         }
@@ -393,7 +448,7 @@ static int table(st *s, const ui_md_table *t, int left, int right, int top, int 
         for (int c = 0; c < cols && !e; c++) {
             int k = r * cols + c, end;
             int cx = x + CELL_PADX;
-            if ((e = build_text(s, t->cell_first[k], t->cell_count[k], r == 0 ? UI_MD_BOLD : 0))) break;
+            if ((e = build_text(s, -1, t->cell_first[k], t->cell_count[k], r == 0 ? UI_MD_BOLD : 0))) break;
             if ((e = flow(s, cx, cx + w[c] * cw, y + GRID + CELL_PADY, t->align[c], true, &end))) break;
             if (end + CELL_PADY > row_bottom) row_bottom = end + CELL_PADY;
             x += w[c] * cw + 2 * CELL_PADX + GRID;
@@ -510,7 +565,7 @@ static int block(st *s, int i, int *y)
     case UI_MD_HEADING: {
         unsigned extra = 0;
         if (b->kind == UI_MD_HEADING) extra = UI_MD_BOLD | (b->level >= 4 ? UI_MD_DIM : 0);
-        if ((e = build_text(s, b->first, b->count, extra))) return e;
+        if ((e = build_text(s, i, b->first, b->count, extra))) return e;
         if ((e = flow(s, left, right, top, 0, true, &bottom))) return e;
         if (b->kind == UI_MD_HEADING && b->level <= 2) {
             int h = b->level == 1 ? H1_RULE : 1;
@@ -552,6 +607,8 @@ void ui__md_layout_free(ui_md_layout *l)
     free(l->hits);
     free(l->heading_y);
     free(l->block_y);
+    free(l->img_y);
+    free(l->pics);
     free(l->gen);
     memset(l, 0, sizeof *l);
 }
@@ -563,8 +620,8 @@ static int frag_cmp(const void *a, const void *b)
     return (p->x > q->x) - (p->x < q->x);
 }
 
-int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, int width, int cw, int ch,
-                  bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx)
+int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, const ui_md_isize *isz, int width,
+                  int cw, int ch, bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx)
 {
     memset(l, 0, sizeof *l);
     if (width <= 0 || cw <= 0 || ch <= 0) return EINVAL;
@@ -574,14 +631,16 @@ int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, int width, int cw, int ch
     st *s = ui__md_realloc(NULL, sizeof *s);
     if (!s) return ENOMEM;
     memset(s, 0, sizeof *s);            // big (per-depth arrays): no compound literal on the stack
-    s->l = l; s->d = d; s->cw = cw; s->ch = ch;
+    s->l = l; s->d = d; s->isz = isz; s->cw = cw; s->ch = ch;
     s->has_glyph = has_glyph; s->ctx = ctx;
     s->clipx = INT_MAX; s->merge = -1;
     uint32_t brackets;
     int e = gen_add(s, "[]", &brackets);
     l->block_y = ui__md_realloc(NULL, ((size_t)d->nblocks + 1) * sizeof(int));
     l->heading_y = ui__md_realloc(NULL, ((size_t)d->nheadings + 1) * sizeof(int));
-    if (!e && (!l->block_y || !l->heading_y)) e = ENOMEM;
+    l->img_y = ui__md_realloc(NULL, ((size_t)d->nimgs + 1) * sizeof(int));
+    if (!e && (!l->block_y || !l->heading_y || !l->img_y)) e = ENOMEM;
+    for (int k = 0; !e && k < d->nimgs; k++) l->img_y[k] = -1;
     int y = PAD;
     for (int i = 0; i < d->nblocks && !e; i++) e = block(s, i, &y);
     if (!e) e = close_bars(s, 0);

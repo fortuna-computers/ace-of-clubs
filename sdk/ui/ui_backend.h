@@ -40,5 +40,10 @@ int uib_event_next(wm_event *ev);
 // The WM's clipboard (task 9.2.13), as wm_clip_set / wm_clip_get.
 int uib_clip_set(uint8_t type, const void *data, size_t n);
 void *uib_clip_get(uint8_t *type, size_t *n);
+// Card image slots and FVB uploads (17.6c, the Markdown view's pictures), as
+// wm_image_alloc, wm_image_free and wm_upload.
+int uib_image_alloc(void);
+int uib_image_free(int slot);
+int uib_upload(int slot, const void *file, size_t n);
 // A monotonic clock, in ms (timers).
 long uib_now_ms(void);

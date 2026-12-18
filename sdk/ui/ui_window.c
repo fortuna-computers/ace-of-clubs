@@ -256,12 +256,20 @@ static void keyboard(ui_widget *root, bool on)
     ui_emit(root, UI_FOCUS, &on);
 }
 
+static void send_lost(ui_widget *w, void *ctx)
+{
+    (void)ctx;
+    if (!w->dying)
+        ui__send(w, UI_MSG_LOST, NULL);
+}
+
 static void lost(void)
 {
     for (ui_widget *r = ui_g.windows; r != NULL; r = r->win->next) {
         if (r->dying)
             continue;
         ui__popup_dismiss(r);
+        ui__visit(r, send_lost, NULL);   // widgets that upload their own images (ui_md)
         ui_emit(r, UI_LOST, NULL);
         ui__invalidate_all(r);
     }

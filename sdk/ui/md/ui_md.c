@@ -21,6 +21,19 @@
 #define DRAG_PX 4             // a press on a link moves this far before it selects instead
 #define CLIP_MAX 65536        // the most ui_clip_set_text takes
 #define AUTOSCROLL_MS 50      // while a selection is dragged past the top or bottom edge
+#define IMG_BUDGET (192 * 1024)   // card memory for one view's pictures: the sum of w*h/2
+#define IMG_MAX_H 480         // UI_IMAGE's max_h
+#define FVB_HEADER 9          // "FB", version, width, height, transparent color, format
+
+// A doc image's picture (17.6c). NONE: not asked yet; ASKED: UI_IMAGE sent;
+// SHOWN: uploaded to slot (fvb kept for UI_LOST); FAILED: "[alt]" for good.
+enum { PIC_NONE, PIC_ASKED, PIC_SHOWN, PIC_FAILED };
+typedef struct {
+    uint8_t state;
+    int slot;
+    void *fvb;
+    size_t n;
+} md_pic;
 
 typedef struct md md;
 struct md {
@@ -41,11 +54,19 @@ struct md {
     int last_x, last_y;       // the pointer's last point while dragging
     int scroll_timer;         // autoscroll; -1: none
     bool own_menu;            // the built-in Copy / Select All menu is open
+    md_pic *pics;             // per doc image
+    ui_md_isize *isz;         // per doc image: the shown picture's size, else 0x0
+    int base;                 // this page's first UI_IMAGE index (pages never share one)
+    int next_base;
+    size_t img_used;          // card bytes of the shown pictures (IMG_BUDGET)
+    bool requesting;          // request_images is running (a callback may answer at once)
 };
 
 
 static int md_proc(ui_widget *w, int msg, void *arg);
 static int edit_cmd(ui_widget *w, md *m, ui_edit_cmd cmd);
+static void request_images(ui_widget *w, md *m);
+static md *md_of(ui_widget *w, const char *fn);
 
 // ---- Geometry ------------------------------------------------------------------------
 
@@ -79,7 +100,8 @@ static bool has_glyph(uint32_t cp, void *ctx)
     return (cp == 0x25E6 || cp == 0x25AA) && (slot == 0 || slot == 4);
 }
 
-static int lay_out(ui_widget *w, const ui_md_doc *d, ui_md_layout *l, bool *bar)
+static int lay_out(ui_widget *w, const ui_md_doc *d, const ui_md_isize *isz, ui_md_layout *l,
+                   bool *bar)
 {
     int cw, ch;
     if (!ui__font_cell(w->font, &cw, &ch))
@@ -88,7 +110,7 @@ static int lay_out(ui_widget *w, const ui_md_doc *d, ui_md_layout *l, bool *bar)
     // Without the bar first; if the page is taller than the view, again with it
     // (narrower text is never shorter, so the bar stays).
     for (int pass = 0; pass < 2; pass++) {
-        int err = ui__md_layout(l, d, view_w(w, pass == 1), cw, ch, has_glyph, ctx);
+        int err = ui__md_layout(l, d, isz, view_w(w, pass == 1), cw, ch, has_glyph, ctx);
         if (err != 0)
             return err;
         *bar = pass == 1;
@@ -128,6 +150,7 @@ static void set_scroll(ui_widget *w, md *m, int y)
     m->scroll = y;
     ui_scroll_set_value(m->bar, y);
     scrolled(w, m, old);
+    request_images(w, m);
 }
 
 // The block at the view's top, to keep it there after a new layout.
@@ -141,16 +164,18 @@ static int top_block(const md *m)
 }
 
 // Lay the page out again for the current size and font, keeping the first
-// visible block at the top.
-static void relayout(ui_widget *w, md *m)
+// visible block at the top (keep_offset: also how far into it the view was,
+// for a picture that arrived: the text doesn't wrap anew).
+static void relayout_at(ui_widget *w, md *m, bool keep_offset)
 {
     m->font = w->font;
     if (!m->has_text)
         return;
     int block = top_block(m);
+    int offset = block >= 0 && keep_offset ? m->scroll - m->lay.block_y[block] : 0;
     ui_md_layout l = { 0 };
     bool bar;
-    int err = lay_out(w, &m->doc, &l, &bar);
+    int err = lay_out(w, &m->doc, m->isz, &l, &bar);
     if (err != 0) {
         ui__fail("ui_md", err, "laying the page out: %s", strerror(err));
         return;
@@ -158,11 +183,18 @@ static void relayout(ui_widget *w, md *m)
     ui__md_layout_free(&m->lay);
     m->lay = l;
     m->bar_shown = bar;
-    m->scroll = block >= 0 ? m->lay.block_y[block] : 0;
+    m->scroll = block >= 0 ? m->lay.block_y[block] + offset : 0;
+    if (m->scroll < 0)
+        m->scroll = 0;
     if (m->scroll > max_scroll(w, m))
         m->scroll = max_scroll(w, m);
     place_bar(w, m);
     ui_widget_invalidate(w);
+}
+
+static void relayout(ui_widget *w, md *m)
+{
+    relayout_at(w, m, false);
 }
 
 static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
@@ -174,6 +206,7 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     int old = m->scroll;
     m->scroll = ui_scroll_value(bar);
     scrolled(w, m, old);
+    request_images(w, m);
 }
 
 // ---- Painting ------------------------------------------------------------------------
@@ -229,6 +262,22 @@ static void paint_decos(pen *p)
             ui_draw_rect(w, x, y, d->w, d->h, edge, true);
         }
     }
+}
+
+// The pictures, clipped at the text area's right edge (a view narrowed since keeps them whole).
+static void paint_pics(pen *p)
+{
+    const ui_md_layout *l = &p->m->lay;
+    int right = p->ox + l->width - MARGIN;
+    for (int i = 0; i < l->npics; i++) {
+        const ui_md_pic *pc = &l->pics[i];
+        int x = p->ox + pc->x, y = p->oy + pc->y;
+        if (y + pc->h <= p->clip.y || y >= p->clip.y + p->clip.h || x >= right)
+            continue;
+        clip_to(p, x, y, x + pc->w > right ? right - x : pc->w, pc->h);
+        ui_draw_image(p->w, x, y, p->m->pics[pc->img].slot);
+    }
+    clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
 }
 
 // The fragment's text as a NUL-ended string in p->buf.
@@ -339,6 +388,7 @@ static void paint(ui_widget *w, md *m, const ui_paint *pr)
     p.clip = (ui_paint){ x1, y1, x2 - x1, y2 - y1 };
     clip_to(&p, x1, y1, x2 - x1, y2 - y1);
     paint_decos(&p);
+    paint_pics(&p);
     const ui_md_layout *l = &m->lay;
     int top = y1 - p.oy, bottom = y2 - p.oy;   // page coordinates
     for (int i = ui__md_first_frag_at(l, top); i < l->nfrags && l->frags[i].y < bottom; i++)
@@ -658,6 +708,154 @@ static void mouse_move(ui_widget *w, md *m, const ui_mouse *mouse)
         m->scroll_timer = ui_timer(AUTOSCROLL_MS, true, autoscroll_tick, w);
 }
 
+// ---- Images (17.6c) ------------------------------------------------------------------
+
+static void free_pics(md *m)
+{
+    for (int i = 0; i < m->doc.nimgs && m->pics != NULL; i++)
+        if (m->pics[i].state == PIC_SHOWN) {
+            uib_image_free(m->pics[i].slot);
+            free(m->pics[i].fvb);
+        }
+    free(m->pics);
+    free(m->isz);
+    m->pics = NULL;
+    m->isz = NULL;
+    m->img_used = 0;
+}
+
+static size_t pic_cost(int w, int h)
+{
+    return ((size_t)w * (size_t)h + 1) / 2;
+}
+
+// Asks for each image not asked yet that lies within one view height of the
+// visible part. The program may answer (or change the page) in the callback.
+static void request_images(ui_widget *w, md *m)
+{
+    if (m->requesting || !m->has_text)
+        return;
+    m->requesting = true;
+    for (bool again = true; again;) {
+        int base = m->base, vh = view_h(w);
+        for (int i = 0; i < m->doc.nimgs && m->base == base; i++) {
+            int y = m->lay.img_y[i];
+            if (m->pics[i].state != PIC_NONE || y < 0 || y + m->lay.ch <= m->scroll - vh
+                || y >= m->scroll + 2 * vh)
+                continue;
+            m->pics[i].state = PIC_ASKED;
+            const ui_md_img *g = &m->doc.imgs[i];
+            ui_md_image_req r = { base + i, g->src, g->alt != NULL ? g->alt : "",
+                                  m->lay.width - 2 * MARGIN, IMG_MAX_H };
+            ui_emit(w, UI_IMAGE, &r);
+        }
+        again = m->base != base;      // a new page set in the callback: ask for its images
+    }
+    m->requesting = false;
+}
+
+// The doc image of a UI_IMAGE index: 1 and *i, 0 for an earlier page's, or -1 (logged).
+static int pic_of(md *m, const char *fn, int index, int *i)
+{
+    if (index >= 0 && index < m->base)
+        return 0;
+    if (index < m->base || index - m->base >= m->doc.nimgs)
+        return ui__fail(fn, EINVAL, "image index %d: not one of this page's", index);
+    *i = index - m->base;
+    if (m->pics[*i].state == PIC_SHOWN || m->pics[*i].state == PIC_FAILED)
+        return ui__fail(fn, EINVAL, "image %d (%s): already answered", index, m->doc.imgs[*i].src);
+    return 1;
+}
+
+static void pic_failed(md *m, int i)
+{
+    md_pic *p = &m->pics[i];
+    if (p->state == PIC_SHOWN) {
+        free(p->fvb);
+        m->img_used -= pic_cost(m->isz[i].w, m->isz[i].h);
+    }
+    *p = (md_pic){ PIC_FAILED, -1, NULL, 0 };
+    m->isz[i] = (ui_md_isize){ 0, 0 };
+}
+
+int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n)
+{
+    static const char fn[] = "ui_md_set_image";
+    md *m = md_of(w, fn);
+    if (m == NULL)
+        return -1;
+    int i, r = pic_of(m, fn, index, &i);
+    if (r <= 0)
+        return r;
+    const uint8_t *b = fvb;
+    const char *src = m->doc.imgs[i].src;
+    if (b == NULL || n < FVB_HEADER || b[0] != 'F' || b[1] != 'B')
+        return ui__fail(fn, EINVAL, "image %d (%s): not an FVB file", index, src);
+    int iw = b[3] | b[4] << 8, ih = b[5] | b[6] << 8;
+    if (iw == 0 || ih == 0)
+        return ui__fail(fn, EINVAL, "image %d (%s): an FVB of %dx%d", index, src, iw, ih);
+    if (m->img_used + pic_cost(iw, ih) > IMG_BUDGET) {
+        pic_failed(m, i);
+        return ui__fail(fn, ENOSPC, "image %d (%s): %dx%d is over the view's %d KB of pictures",
+                        index, src, iw, ih, IMG_BUDGET / 1024);
+    }
+    void *copy = malloc(n);
+    if (copy == NULL)
+        return ui__fail(fn, ENOMEM, "image %d (%s): no memory for %zu bytes", index, src, n);
+    memcpy(copy, fvb, n);
+    int slot = uib_image_alloc();
+    if (slot < 0) {
+        int e = errno;
+        free(copy);
+        pic_failed(m, i);
+        return ui__fail(fn, ENOSPC, "image %d (%s): no card image slot: %s", index, src, strerror(e));
+    }
+    if (uib_upload(slot, copy, n) < 0) {
+        int e = errno;
+        uib_image_free(slot);
+        free(copy);
+        pic_failed(m, i);
+        return ui__fail(fn, ENOSPC, "image %d (%s): the card took no %dx%d: %s", index, src, iw, ih,
+                        strerror(e));
+    }
+    m->pics[i] = (md_pic){ PIC_SHOWN, slot, copy, n };
+    m->isz[i] = (ui_md_isize){ iw, ih };
+    m->img_used += pic_cost(iw, ih);
+    relayout_at(w, m, true);
+    request_images(w, m);       // what moved into reach
+    return 0;
+}
+
+int ui_md_image_failed(ui_widget *w, int index)
+{
+    static const char fn[] = "ui_md_image_failed";
+    md *m = md_of(w, fn);
+    if (m == NULL)
+        return -1;
+    int i, r = pic_of(m, fn, index, &i);
+    if (r <= 0)
+        return r;
+    pic_failed(m, i);
+    return 0;
+}
+
+// The card forgot its images: upload the kept files again into the same slots.
+static void lost(ui_widget *w, md *m)
+{
+    bool changed = false;
+    for (int i = 0; i < m->doc.nimgs && m->pics != NULL; i++) {
+        md_pic *p = &m->pics[i];
+        if (p->state != PIC_SHOWN || uib_upload(p->slot, p->fvb, p->n) == 0)
+            continue;
+        ui__fail("ui_md", ENOSPC, "uploading image %s again: %s", m->doc.imgs[i].src, strerror(errno));
+        uib_image_free(p->slot);
+        pic_failed(m, i);
+        changed = true;
+    }
+    if (changed)
+        relayout_at(w, m, true);
+}
+
 // ---- The proc ------------------------------------------------------------------------
 
 static int md_proc(ui_widget *w, int msg, void *arg)
@@ -666,6 +864,7 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     switch (msg) {
     case UI_MSG_DESTROY:
         autoscroll_stop(m);
+        free_pics(m);
         ui__md_layout_free(&m->lay);
         ui__md_free(&m->doc);
         return 1;
@@ -687,6 +886,10 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         return 1;
     case UI_MSG_RESIZE:
         relayout(w, m);
+        request_images(w, m);
+        return 1;
+    case UI_MSG_LOST:
+        lost(w, m);
         return 1;
     case UI_MSG_THEME:
         ui_widget_invalidate(w);
@@ -801,13 +1004,25 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
         return ui__fail("ui_md_set_text", err, "parsing the text: %s", strerror(err));
     ui_md_layout l = { 0 };
     bool bar;
-    err = lay_out(w, &d, &l, &bar);
+    err = lay_out(w, &d, NULL, &l, &bar);
+    md_pic *pics = calloc((size_t)d.nimgs + 1, sizeof *pics);
+    ui_md_isize *isz = calloc((size_t)d.nimgs + 1, sizeof *isz);
+    if (err == 0 && (pics == NULL || isz == NULL))
+        err = ENOMEM;
     if (err != 0) {
+        free(pics);
+        free(isz);
+        ui__md_layout_free(&l);
         ui__md_free(&d);
         return ui__fail("ui_md_set_text", err, "laying the text out: %s", strerror(err));
     }
+    free_pics(m);
     ui__md_layout_free(&m->lay);
     ui__md_free(&m->doc);
+    m->pics = pics;
+    m->isz = isz;
+    m->base = m->next_base;
+    m->next_base += d.nimgs;
     m->doc = d;
     m->lay = l;
     m->has_text = true;
@@ -819,6 +1034,7 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     ui_scroll_set_step(m->bar, m->lay.ch);
     place_bar(w, m);
     ui_widget_invalidate(w);
+    request_images(w, m);
     return 0;
 }
 

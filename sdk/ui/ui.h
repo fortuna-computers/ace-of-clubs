@@ -231,6 +231,7 @@ enum {
     UI_TERM_TITLE,    // terminal: the program set a title (arg: const char *, UTF-8)
     UI_TERM_BELL,     // terminal: BEL (arg NULL)
     UI_LINK,          // Markdown view (ui_md.h): a link was followed (arg: const char *, the target as written)
+    UI_IMAGE,         // Markdown view: an image is wanted (arg: const ui_md_image_req *)
     UI_EXPAND,        // tree: a node with no children is opening: add them now (arg: ui_tree_node *)
     UI_COLLAPSE,      // tree: the user closed a node; its children may be removed (arg: ui_tree_node *)
     UI_DRAG_BEGIN,    // source: the user started dragging selected rows (arg: ui_drag *); see "Drag and drop"

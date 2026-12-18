@@ -48,6 +48,7 @@
 #define UI_MSG_DRAG_SCROLL 1003    // arg ui_drag_scroll *: see below
 #define UI_MSG_DRAG_HOVER 1004     // arg ui_drag_hover *: see below
 #define UI_MSG_MENU_CLOSED 1001    // arg NULL: a popup menu the widget opened closed (after UI_MSG_MENU)
+#define UI_MSG_LOST 1005           // arg NULL: the card forgot images and fonts (WM_EV_LOST): upload again
 
 typedef struct {
     int x, y, w, h;

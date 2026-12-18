@@ -95,6 +95,21 @@ void *uib_clip_get(uint8_t *type, size_t *n)
     return wm_clip_get(type, n);
 }
 
+int uib_image_alloc(void)
+{
+    return wm_image_alloc();
+}
+
+int uib_image_free(int slot)
+{
+    return wm_image_free(slot);
+}
+
+int uib_upload(int slot, const void *file, size_t n)
+{
+    return wm_upload(slot, file, n);
+}
+
 long uib_now_ms(void)
 {
     struct timespec t;

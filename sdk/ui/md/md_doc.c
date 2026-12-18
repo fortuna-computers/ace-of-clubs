@@ -16,6 +16,8 @@ void *(*ui__md_realloc)(void *p, size_t n) = realloc;
 
 typedef struct { bool tight, ordered; int next; } list_state;
 
+static char *attr_text(const MD_ATTRIBUTE *a);
+
 typedef struct {
     ui_md_doc *d;
     int err;                    // 0, or the errno that stops the parse
@@ -29,6 +31,7 @@ typedef struct {
     bool implicit;              // cur was opened by text with no paragraph (tight items)
     bool pend_break, can_merge; // a hard break waits; the last run may take more text
     int tbl, row, col, cell;    // the open table, its row and column; cell -2: a dropped one
+    int img;                    // the open (outermost) image's index in doc.imgs, or -1
 } ctx_t;
 
 // ---- growing arrays and text ----
@@ -295,6 +298,51 @@ static void cell_end(ctx_t *c)
     c->cell = -1;
 }
 
+// A tight list item's text (or image) has no P block: open one.
+static int ensure_block(ctx_t *c)
+{
+    if (c->cur >= 0) return 0;
+    int e = begin_block(c, UI_MD_PARA, 0);
+    if (!e) c->implicit = true;
+    return e;
+}
+
+// ---- images ----
+
+static int img_begin(ctx_t *c, const MD_SPAN_IMG_DETAIL *det)
+{
+    ui_md_doc *d = c->d;
+    int e = ensure_block(c);
+    if (e) return e;
+    char *src = attr_text(&det->src);
+    e = src ? grow((void **)&d->imgs, &d->imgs_cap, d->nimgs + 1, sizeof *d->imgs) : ENOMEM;
+    if (e) { free(src); return e; }
+    d->imgs[d->nimgs] = (ui_md_img){ c->cur, (uint32_t)d->nruns, 0, c->link, src, NULL };
+    c->img = d->nimgs++;
+    c->can_merge = false;               // the alt's runs are the image's alone
+    return 0;
+}
+
+static int img_end(ctx_t *c)
+{
+    ui_md_doc *d = c->d;
+    ui_md_img *g = &d->imgs[c->img];
+    c->img = -1;
+    c->can_merge = false;
+    g->run_count = (uint32_t)d->nruns - g->run_first;
+    size_t n = 0;
+    for (uint32_t i = g->run_first; i < g->run_first + g->run_count; i++) n += d->runs[i].len;
+    g->alt = ui__md_realloc(NULL, n + 1);
+    if (!g->alt) return ENOMEM;
+    size_t k = 0;
+    for (uint32_t i = g->run_first; i < g->run_first + g->run_count; i++) {
+        memcpy(g->alt + k, d->text + d->runs[i].off, d->runs[i].len);
+        k += d->runs[i].len;
+    }
+    g->alt[k] = 0;
+    return 0;
+}
+
 // ---- md4c callbacks ----
 
 static int enter_block(MD_BLOCKTYPE type, void *detail, void *ud)
@@ -465,6 +513,11 @@ static int enter_span(MD_SPANTYPE type, void *detail, void *ud)
         return 0;
     }
     int b = span_bit(type);
+    // Images in table cells (and nested in an alt) stay "[alt]" only.
+    if (type == MD_SPAN_IMG && c->cnt[b] == 0 && c->tbl < 0) {
+        int e = img_begin(c, detail);
+        if (e) { c->err = e; return -1; }
+    }
     if (b >= 0) c->cnt[b]++;
     return 0;
 }
@@ -474,8 +527,13 @@ static int leave_span(MD_SPANTYPE type, void *detail, void *ud)
     ctx_t *c = ud;
     (void)detail;
     if (type == MD_SPAN_A) { c->link = -1; return 0; }
+    if (c->err) return -1;
     int b = span_bit(type);
     if (b >= 0) c->cnt[b]--;
+    if (type == MD_SPAN_IMG && c->cnt[b] == 0 && c->img >= 0) {
+        int e = img_end(c);
+        if (e) { c->err = e; return -1; }
+    }
     return 0;
 }
 
@@ -486,10 +544,7 @@ static int text_cb(MD_TEXTTYPE type, const MD_CHAR *s, MD_SIZE n, void *ud)
     char buf[4];
     if (c->err) return -1;
     if (c->cell == -2) return 0;                // a table cell past the header's width
-    if (c->cur < 0) {                           // a tight list item's text has no P block
-        if ((e = begin_block(c, UI_MD_PARA, 0))) { c->err = e; return -1; }
-        c->implicit = true;
-    }
+    if ((e = ensure_block(c))) { c->err = e; return -1; }
     unsigned st = cur_style(c);
     switch (type) {
     case MD_TEXT_BR:
@@ -537,6 +592,11 @@ void ui__md_free(ui_md_doc *d)
         free(d->headings[i].anchor);
     }
     free(d->headings);
+    for (int i = 0; i < d->nimgs; i++) {
+        free(d->imgs[i].src);
+        free(d->imgs[i].alt);
+    }
+    free(d->imgs);
     memset(d, 0, sizeof *d);
 }
 
@@ -544,7 +604,7 @@ int ui__md_parse(ui_md_doc *d, const char *src, size_t len)
 {
     memset(d, 0, sizeof *d);
     if (len > UINT32_MAX / 2) return EINVAL;
-    ctx_t c = { .d = d, .link = -1, .cur = -1, .tbl = -1, .cell = -1 };
+    ctx_t c = { .d = d, .link = -1, .cur = -1, .tbl = -1, .cell = -1, .img = -1 };
     MD_PARSER p = {
         .abi_version = 0,
         .flags = MD_DIALECT_GITHUB | MD_FLAG_NOHTML,

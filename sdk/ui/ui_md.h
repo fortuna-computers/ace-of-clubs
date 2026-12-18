@@ -1,7 +1,7 @@
 // The Markdown view (task 9.2.18c): a read-only, scrollable page made from
 // Markdown text (GitHub dialect: headings, lists, task lists, quotes, code,
-// tables, links, bold, italic, strikethrough; images show as "[alt]", raw
-// HTML as text). For the viewer and the Help app.
+// tables, links, bold, italic, strikethrough, images; raw HTML as text). For
+// the viewer and the Help app.
 //
 // Compiled apart from the ui_*.c files (ACE_UI_MD in the SDK's recipes:
 // these sources, md4c and the widget library), so programs without a
@@ -29,6 +29,21 @@
 // The widget does no navigation: every link is sent, "#anchor" ones too. The
 // program decides (ui_md_scroll_to_anchor, open a file, nothing) and keeps
 // any Back history, with ui_md_scroll and ui_md_set_scroll.
+//
+// Images (17.6c): the widget does no I/O for them either. An image shows as
+// "[alt]" (dim; "[]" with no alt) until the program gives its picture. When
+// an image first comes within one view height of the visible part, the
+// widget sends UI_IMAGE once (per image and page); the program answers, in
+// the callback or later (after a fetch), with ui_md_set_image (an FVB file,
+// e.g. from <image.h>'s img_convert with the request's max_w x max_h) or
+// ui_md_image_failed. A picture is a box of its own lines at the left of its
+// block's text, at its own size; inside a link it is clickable and takes the
+// Tab focus. A narrower view clips it (nothing is asked again). The pictures
+// of one view take at most 192 KB of card memory (w*h/2 bytes each); past
+// that, or when the card has no room, the image stays "[alt]". Images in
+// table cells always show "[alt]" and are never asked for. The widget keeps
+// a copy of each FVB and uploads it again when the card forgets its images
+// (UI_LOST); ui_md_set_text and the widget's destruction free them.
 #pragma once
 
 #include "ui.h"
@@ -57,6 +72,25 @@ int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor);
 // The scroll position in pixels (0: the top); set clamps it to the page.
 int ui_md_scroll(ui_widget *w);
 int ui_md_set_scroll(ui_widget *w, int y);
+
+// UI_IMAGE's argument, valid during the callback only.
+typedef struct {
+    int index;          // the request's id: echo it in the answer (opaque, unique across pages)
+    const char *src;    // as written ("pic.png", "gopher://...", "../img/a.gif")
+    const char *alt;    // "" when none
+    int max_w, max_h;   // the box it may take, in px: the view's text width, 480
+} ui_md_image_req;
+
+// The answer to a UI_IMAGE, during the callback or later. fvb: an FVB file
+// (n bytes, copied). 0, or -1 and errno: EINVAL (bad index, not an FVB,
+// index already answered), ENOSPC (over the view's budget, or the card has
+// no room: the image stays "[alt]"). Ignored (0) when the page changed
+// since the request: index answers are per ui_md_set_text.
+int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n);
+
+// No image for index: "[alt]" stays. 0 (also for a page changed since), or
+// -1 and EINVAL (bad index, already answered).
+int ui_md_image_failed(ui_widget *w, int index);
 
 // Look for what in the text as shown (the same text Copy gives), starting
 // after the selection (before it with UI_FIND_UP), or at the top of the view

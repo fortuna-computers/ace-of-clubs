@@ -151,6 +151,45 @@ static void test_inline(void)
     ui__md_free(&d);
 }
 
+static void test_images(void)
+{
+    ui_md_doc d;
+    const char *s = "a ![alt *x*](p&amp;q.png) b";
+    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(d.nimgs == 1);
+    const ui_md_img *g = &d.imgs[0];
+    assert(g->block == 0 && g->link == -1);
+    assert(strcmp(g->src, "p&q.png") == 0 && strcmp(g->alt, "alt x") == 0);
+    assert(g->run_first == 1 && g->run_count == 2);   // "a ", then "alt " and "x"
+    assert(d.runs[g->run_first].style & UI_MD_ALT);
+    ui__md_free(&d);
+
+    // A linked image, and two in one paragraph: their alt runs stay apart.
+    check("[![alt](x.png)](u)", "P{aL0:alt}");
+    check("![a](x)![b](y)", "P{a:a}{a:b}");
+    s = "[![i](x.png)](u) ![a](p)![](q) t";
+    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(d.nimgs == 3);
+    assert(d.imgs[0].link == 0 && strcmp(d.imgs[0].src, "x.png") == 0);
+    assert(d.imgs[1].link == -1 && d.imgs[1].run_count == 1 && strcmp(d.imgs[1].alt, "a") == 0);
+    assert(strcmp(d.imgs[2].alt, "") == 0 && d.imgs[2].run_count == 0 && strcmp(d.imgs[2].src, "q") == 0);
+    assert(d.imgs[2].run_first == d.imgs[1].run_first + 1);
+    ui__md_free(&d);
+
+    // Images in other blocks know theirs; one starting a tight list item opens its block.
+    s = "# H ![h](h.png)\n\n- ![li](l.png)\n- x\n";
+    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(d.nimgs == 2 && d.imgs[0].block == 0 && d.imgs[1].block == 1);
+    assert(d.blocks[1].marker == UI_MD_BULLET);
+    ui__md_free(&d);
+
+    // An image in a table cell keeps alt only: it is not listed.
+    s = "| a |\n|-|\n| ![i](p) |\n";
+    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(d.nimgs == 0 && d.ntables == 1);
+    ui__md_free(&d);
+}
+
 static void test_entities(void)
 {
     check("&amp; &lt; &gt; &quot;", "P{:& < > \"}");
@@ -251,7 +290,7 @@ static void *failing_realloc(void *p, size_t n)
 
 static void test_enomem(void)
 {
-    const char *src = "# Title\n\ntext **b** [l](u) &amp;\n\n- a\n- b\n\n|a|b|\n|-|-|\n|1|2|\n\n```\ncode\n```\n";
+    const char *src = "# Title\n\ntext **b** [l](u) &amp; ![i *e*](p.png)\n\n- a\n- b\n\n|a|b|\n|-|-|\n|1|2|\n\n```\ncode\n```\n";
     ui_md_doc d;
     assert(ui__md_parse(&d, src, strlen(src)) == 0);   // warm up: libc and md4c allocate once
     ui__md_free(&d);
@@ -287,6 +326,7 @@ int main(void)
 {
     test_blocks();
     test_inline();
+    test_images();
     test_entities();
     test_html();
     test_lists();

@@ -27,12 +27,14 @@ static bool fancy_font(uint32_t cp, void *ctx) { (void)cp; (void)ctx; return tru
 static ui_md_doc doc;
 static ui_md_layout lay;
 
+static const ui_md_isize *pic_sizes;    // for lay_out; NULL: no pictures
+
 static void lay_out(const char *src, int width, bool fancy)
 {
     ui__md_layout_free(&lay);
     ui__md_free(&doc);
     assert(ui__md_parse(&doc, src, strlen(src)) == 0);
-    assert(ui__md_layout(&lay, &doc, width, CW, CH, fancy ? fancy_font : NULL, NULL) == 0);
+    assert(ui__md_layout(&lay, &doc, pic_sizes, width, CW, CH, fancy ? fancy_font : NULL, NULL) == 0);
     for (int k = 1; k < lay.nfrags; k++)      // y order, then x
         assert(lay.frags[k - 1].y < lay.frags[k].y
                || (lay.frags[k - 1].y == lay.frags[k].y && lay.frags[k - 1].x < lay.frags[k].x));
@@ -101,6 +103,51 @@ static void test_paragraphs(void)
     expect("a\nb", 200, "4 4 \"a b\"");
     expect("![pic](p.png) x", 200, "4 4 \"[\" adg; 4 11 \"pic\" ad; 4 32 \"]\" adg; 4 39 \" x\"");
     expect("one\n\ntwo", 200, "4 4 \"one\"; 25 4 \"two\"");   // gap ch/2
+}
+
+static void expect_pics(const char *src, const ui_md_isize *isz, const char *want)
+{
+    pic_sizes = isz;
+    expect(src, 200, want);
+    pic_sizes = NULL;
+}
+
+static void test_pictures(void)
+{
+    const ui_md_isize one[] = { { 20, 30 } }, none[] = { { 0, 0 } };
+    // A picture is lines of its own: the text breaks before and after it.
+    expect_pics("a ![p](x) b", one, "4 4 \"a\"; 48 4 \"b\"");
+    CHECK(lay.npics == 1 && lay.pics[0].x == 4 && lay.pics[0].y == 18 && lay.pics[0].w == 20
+          && lay.pics[0].h == 30 && lay.pics[0].img == 0);
+    CHECK(lay.img_y[0] == 18);
+    CHECK(lay.height == 48 + CH + PAD);
+    // Alone, its height is the page's.
+    expect_pics("![p](x)", one, "");
+    CHECK(lay.npics == 1 && lay.pics[0].y == 4 && lay.height == 4 + 30 + PAD);
+    expect_pics("![p](x)\n\nnext", one, "41 4 \"next\"");   // gap ch/2 after the box
+    // No size: "[alt]" as before; "[]" without alt.
+    expect_pics("![pic](p.png) x", none, "4 4 \"[\" adg; 4 11 \"pic\" ad; 4 32 \"]\" adg; 4 39 \" x\"");
+    CHECK(lay.npics == 0 && lay.img_y[0] == 4);
+    expect("![](q)", 200, "4 4 \"[]\" adg");
+    CHECK(lay.img_y[0] == 4);
+    expect("![a](x)![b](y)", 200,
+           "4 4 \"[\" adg; 4 11 \"a\" ad; 4 18 \"]\" adg; 4 25 \"[\" adg; 4 32 \"b\" ad; 4 39 \"]\" adg");
+    // The first set, the second not.
+    const ui_md_isize two[] = { { 10, 10 }, { 0, 0 } };
+    expect_pics("![a](x)![b](y)", two, "14 4 \"[\" adg; 14 11 \"b\" ad; 14 18 \"]\" adg");
+    CHECK(lay.img_y[0] == 4 && lay.img_y[1] == 14);
+    // A linked picture is a link box; Tab order is document order.
+    expect_pics("[t](v) [![p](x)](u)", one, "4 4 \"t\" L0");
+    CHECK(lay.nhits == 2 && lay.hits[1].link == 1 && lay.hits[1].x == 4 && lay.hits[1].y == 18
+          && lay.hits[1].w == 20 && lay.hits[1].h == 30);
+    CHECK(ui__md_hit_at(&lay, 10, 40) == 1 && ui__md_hit_at(&lay, 30, 40) == -1);
+    // Wider than the text: kept whole (the widget clips it).
+    const ui_md_isize wide[] = { { 500, 10 } };
+    expect_pics("![p](x)", wide, "");
+    CHECK(lay.npics == 1 && lay.pics[0].w == 500);
+    // In a list item: at the item's text left.
+    expect_pics("- ![p](x)", one, "4 18 \"*\" g");
+    CHECK(lay.npics == 1 && lay.pics[0].x == 4 + 4 * CW && lay.pics[0].y == 4);
 }
 
 static void test_headings(void)
@@ -256,8 +303,8 @@ static void test_edges(void)
     lay_out("- > ```\n  > abc\n  > ```\n\n| a | b |\n|-|-|\n| c | d |", 3, true);
     CHECK(lay.height > 0);
     ui_md_layout l;
-    CHECK(ui__md_layout(&l, &doc, 0, CW, CH, NULL, NULL) == EINVAL);
-    CHECK(ui__md_layout(&l, &doc, 100, 0, CH, NULL, NULL) == EINVAL);
+    CHECK(ui__md_layout(&l, &doc, NULL, 0, CW, CH, NULL, NULL) == EINVAL);
+    CHECK(ui__md_layout(&l, &doc, NULL, 100, 0, CH, NULL, NULL) == EINVAL);
     lay_out("", 200, false);
     CHECK(lay.height == 2 * PAD && lay.nfrags == 0 && lay.ndecos == 0);
     expect("---", 200, "");
@@ -293,7 +340,7 @@ static void test_enomem(void)
     for (int n = 0; n < 1000 && ok_at < 0; n++) {
         ui_md_layout l;
         fail_after = n;
-        int e = ui__md_layout(&l, &d, 300, CW, CH, NULL, NULL);
+        int e = ui__md_layout(&l, &d, NULL, 300, CW, CH, NULL, NULL);
         if (e == 0) ok_at = n;
         else CHECK(e == ENOMEM && l.frags == NULL && l.nfrags == 0 && l.gen == NULL);
         ui__md_layout_free(&l);
@@ -320,6 +367,7 @@ int main(void)
 {
     test_utf8_n();
     test_paragraphs();
+    test_pictures();
     test_headings();
     test_code();
     test_lists();

@@ -22,6 +22,8 @@ static char *clip_text;
 static size_t clip_len;
 static uint8_t clip_type;
 static int clip_err;
+static int next_slot;
+static int image_err, upload_err;   // the next uib_image_alloc / uib_upload fails with it
 
 static void logf_(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void logf_(const char *fmt, ...)
@@ -48,6 +50,8 @@ void fake_reset(void)
     screen_h = 480;
     fake_clip_put(0, "");
     clip_err = 0;
+    next_slot = 0;
+    image_err = upload_err = 0;
     const uint8_t dflt[WM_COLOR_COUNT] = { 15, 0, 5, 0, 5, 0, 15, 0, 3, 15, 0 };
     fake_set_theme(dflt, WM_COLOR_COUNT);
 }
@@ -411,6 +415,48 @@ int __wrap_poll(struct pollfd *fds, nfds_t n, int timeout)
     if (r == 0)
         clock_offset += timeout;
     return r;
+}
+
+void fake_image_fail(int err)
+{
+    image_err = err;
+}
+
+void fake_upload_fail(int err)
+{
+    upload_err = err;
+}
+
+int uib_image_alloc(void)
+{
+    if (image_err != 0) {
+        errno = image_err;
+        image_err = 0;
+        return -1;
+    }
+    logf_("image alloc %d", next_slot);
+    return next_slot++;
+}
+
+int uib_image_free(int slot)
+{
+    logf_("image free %d", slot);
+    return 0;
+}
+
+int uib_upload(int slot, const void *file, size_t n)
+{
+    if (upload_err != 0) {
+        errno = upload_err;
+        upload_err = 0;
+        return -1;
+    }
+    const uint8_t *b = file;
+    if (n >= 7)
+        logf_("upload %d %dx%d %zu", slot, u16(b + 3), u16(b + 5), n);
+    else
+        logf_("upload %d %zu", slot, n);
+    return 0;
 }
 
 long uib_now_ms(void)

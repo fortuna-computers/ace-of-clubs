@@ -40,7 +40,7 @@ set(program_stack_size_imgview 32768) # the decode runs on the main thread (9.26
 set(program_stack_size_gopherwin 32768)  # 4 KB URL buffers in a few frames, the Markdown layout (17.1d): measure
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
-set(program_sources_imgsmoke ${ACE_IMAGE})
+set(program_sources_imgsmoke ${ACE_IMAGE} ${ACE_JPEGDEC} ${ACE_SPNG})
 set(program_stack_size_xmsmoke 16384)  # libxm smoke test (16.39c); to start: measure the peak
 set(program_sources_xmsmoke ${ACE_XM})
 # Extra compiler flags per program. neatvi (programs/sh/vi/, upstream with a few

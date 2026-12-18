@@ -1,0 +1,12 @@
+libspng 0.7.4 (Randy, BSD-2-Clause AND libpng-2.0, see LICENSE)
+https://github.com/randy408/libspng
+Vendored 2026-12-18 (task 16.50a) from master, commit 8dc9b96 (2026-11-16);
+spng.h says 0.7.4 (no release tag newer was published then).
+
+Upstream files unchanged: spng.c, spng.h, LICENSE. Our own: spng_ace.c, the one
+compiled unit (it includes spng.c with SPNG_DISABLE_OPT: the SIMD paths are for
+x86 and arm64). It is built against our sdk/zlib, not miniz, so a program that
+uses it adds ACE_ZLIB too (ACE_SPNG does).
+To update, re-copy the three files and rerun programs/tests/imgsmoke (-p) and
+test/board/images.t.
+powf is not in the ABI (symbols.txt); spng_ace.c maps it to pow (libspng calls it only for gamma tables).

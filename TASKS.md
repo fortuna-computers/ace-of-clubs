@@ -37,7 +37,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.5b `sdk/ui` draws dotted lines, focus rectangles and bevels with new card commands, falling back to today's point lists on an older card. Waits for the card (prompt B in `.claude/reviews/16.5-card-offload-audit.md`); plan when it is done. |  | S |  |
 | 16.48 The hex editor (`hexedit`) opens too small by default: open as wide as a full row (plan `.claude/plans/hexedit-width.md`). | plan: hexedit-width | S |  |
 | 16.50 Images over 1 megapixel are refused (a 1280x853 web photo fails): decode JPEG and PNG straight to the size shown (modules/apps/image.md "2026-12-18, Scaled decode (16.50)"). |  |  |  |
-| &nbsp;&nbsp;&nbsp;16.50a Vendor JPEGDEC and libspng, measure them on the board, then stop and report (watched item, not for the queue). | plan: image-decoders-smoke | S |  |
+| &nbsp;&nbsp;&nbsp;16.50a Vendor JPEGDEC and libspng, measure them on the board, then stop and report (watched item, not for the queue). | done 2026-12-18 (measured: modules/apps/image.md "As measured (16.50a)") | S |  |
 | &nbsp;&nbsp;&nbsp;16.50b `img_decode_fit` with the JPEG path; `img_convert` on it. Needs 16.50a. | plan: image-scaled | M |  |
 | &nbsp;&nbsp;&nbsp;16.50c PNG read row by row, shrunk while reading. | plan: image-scaled | S |  |
 | &nbsp;&nbsp;&nbsp;16.50d Image Viewer on `img_decode_fit`, refusal messages, board fixtures and `images.t`. | plan: image-scaled | S |  |

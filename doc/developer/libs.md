@@ -13,6 +13,8 @@ the table says so, a `-I` for its header. Their sources warn under `-Wall
 | libvterm | terminal emulator | `ACE_VTERM` | already in the SDK's flags |
 | md4c 0.5.3 | Markdown parser | `sdk/md4c/md4c.c` | already in the SDK's flags |
 | stb_image 2.34 | PNG, JPEG, GIF and BMP decoder (from memory; no stdio, no thread-local error text) | `ACE_STB` (`sdk/stb/stb_image.c`; `ACE_IMAGE` adds [`<image.h>`](image.md)) | already in the SDK's flags |
+| JPEGDEC (ff585f2) | JPEG decoder with scaled output (1/2, 1/4, 1/8); progressive files only as a DC-only 1/8 picture. Upstream's C API, `JPEG_openRAM`, `JPEG_decode` | `ACE_JPEGDEC` (`sdk/jpegdec/jpegdec.c`) | already in the SDK's flags; include `<jpegdec.h>` |
+| libspng 0.7.4 | PNG decoder that reads row by row (`spng_decode_row`) | `ACE_SPNG` (`sdk/spng/spng_ace.c` and zlib) | already in the SDK's flags |
 | neatvi's regex | regular expressions | `sdk/regex/ace_regex.c` | `-I sdk/regex` |
 | Monocypher 4.0.2 | cryptography | `sdk/monocypher/monocypher.c` (and `monocypher-ed25519.c`) | `-I sdk/monocypher` |
 

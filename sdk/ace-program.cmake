@@ -51,7 +51,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
                -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm" -I "${ACE_SDK}/service"
-               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util" -I "${ACE_SDK}/http" -I "${ACE_SDK}/ftp" -I "${ACE_SDK}/gopher" -I "${ACE_SDK}/stb" -I "${ACE_SDK}/image"
+               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util" -I "${ACE_SDK}/http" -I "${ACE_SDK}/ftp" -I "${ACE_SDK}/gopher" -I "${ACE_SDK}/stb" -I "${ACE_SDK}/jpegdec" -I "${ACE_SDK}/spng" -I "${ACE_SDK}/image"
                -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1)   # what zlib's ./configure would set (<zconf.h>)
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
 # fc_parser_feed()): a program that draws adds it to its SOURCES;
@@ -125,6 +125,10 @@ set(ACE_WAV "${ACE_SDK}/wav/wav.c")
 set(ACE_MP3 "${ACE_SDK}/mp3/mp3.c")
 # The image decoder (17.6a): stb_image (PNG, JPEG, GIF, BMP from memory; README.ace there).
 set(ACE_STB "${ACE_SDK}/stb/stb_image.c")
+# The scaled JPEG decoder (16.50a): JPEGDEC (<jpegdec.h>; README.ace there).
+set(ACE_JPEGDEC "${ACE_SDK}/jpegdec/jpegdec.c")
+# The PNG decoder that reads row by row (16.50a): libspng on our zlib (README.ace there).
+set(ACE_SPNG "${ACE_SDK}/spng/spng_ace.c" ${ACE_ZLIB})
 # The image library (<image.h>, 17.6b): any image file to an FVB picture in the card's 16 colors, with stb_image.
 set(ACE_IMAGE "${ACE_SDK}/image/image.c" "${ACE_SDK}/image/image_scale.c" "${ACE_SDK}/image/image_quant.c" "${ACE_SDK}/image/image_fvb.c" ${ACE_STB})
 # The MOD reader (<mod.h>, 11.12a): micromod is #included by mod.c, so this is one source.

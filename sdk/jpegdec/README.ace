@@ -1,0 +1,14 @@
+JPEGDEC (Larry Bank / bitbank2, Apache-2.0, see LICENSE)
+https://github.com/bitbank2/JPEGDEC
+Vendored 2026-12-18 (task 16.50a) from master, commit ff585f2 (2026-11-14).
+
+Upstream files unchanged: JPEGDEC.h, jpeg.inl, LICENSE. Left out: JPEGDEC.cpp
+(the Arduino C++ wrapper), the SIMD assembly, examples, test images. Our own:
+jpegdec.c, the one compiled unit (defines __LINUX__, which selects upstream's C
+API of memory and stdio readers, and NO_SIMD), and jpegdec.h, which a program
+includes instead of JPEGDEC.h for the same reason.
+Scaled decode (1/2, 1/4, 1/8) and progressive JPEG (DC only, at 1/8) are
+upstream's; see modules/apps/image.md "Scaled decode (16.50)".
+To update, re-copy the three files and rerun programs/tests/imgsmoke (-j) and
+test/board/images.t.
+Warnings silenced in jpegdec.c (pragmas): pointer-to-int-cast, shift-negative-value, unused-function.

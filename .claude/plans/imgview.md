@@ -29,7 +29,7 @@ Needs 17.6b (`sdk/image/`, `<image.h>`, recipe `ACE_IMAGE`): read `doc/developer
 - Resize: on `UI_RESIZED`, cancel the pending timer and start `ui_timer(300, false, ...)`. Re-convert when it fires. A dithering change re-converts at once. `UI_LOST`: upload the current FVB again (keep the last FVB bytes).
 - Previous/Next: `opendir` the picture's folder, collect names, `iv_neighbor`, open the result. Nothing happens when there is no picture or no other image.
 - Edit: spawn `/sys/wm/pixed PATH` with `posix_spawn` in its own process group, copying `start()`/`start_or_say()` and the SIGCHLD reaper from `programs/wm/mdview/mdview.c:80-104`. The viewer stays open.
-- Files: in `programs/wm/files/files_open.[ch]`, rename `FO_PIXED` to `FO_IMGVIEW` (path `/sys/wm/imgview`), chosen for every `iv_is_image` extension. Files keeps its own copy of the extension check (`has_ext`, `has_fvb_gz_ext` already exist), because programs don't share sources. Update the header comment and `test_files.c:185-187`. Add png/jpg/jpeg/gif/bmp checks there.
+- Files: in `programs/wm/files/files_open.[ch]`, rename `FO_PIXED` to `FO_IMGVIEW` (path `/sys/wm/imgview`), chosen for every `iv_is_image` extension. Files keeps its own copy of the extension check (`has_ext`, `has_fvb_gz_ext` already exist), because programs don't share sources. Update the header comment and `test_files.c:185-187`. Add png/jpg/jpeg/gif/bmp checks there. If 17.2h1 is done, the table is in `sdk/util/open_util.c` instead (`OPEN_PIXED` → `OPEN_IMGVIEW`, tests in `sdk/util/test/test_open_util.c`).
 - Start menu: `programs/etc/start.menu`, line `Image Viewer = /sys/wm/imgview` next to `Pixel Editor` (line 32).
 
 ## Steps

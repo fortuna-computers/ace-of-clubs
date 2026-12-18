@@ -62,7 +62,9 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2e1 Shared bookmarks: list `sdk/util/bookmarks` and the Organize dialog `ui_bookmarks_run`. | `.claude/plans/bookmarks-lib.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2e2 `ftpwin`: Bookmarks menu, Add, open, Organize → after 17.2e1. | `.claude/plans/ftpwin-bookmarks.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.2g `ftpwin`: remove the "Modified" column from both panes (too narrow now). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.2h `ftpwin`: double-click a file opens it, as File Manager does (not copies it); a remote file is downloaded to a temporary place first, with a warning when it is too big. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.2h `ftpwin`: double-click a file opens it, as File Manager does (not copies it); a remote file is downloaded to a temporary place first, with a warning when it is too big. | | | — |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2h1 Shared opener: Files' open table to `sdk/util/open_util` (`open_file`). | `.claude/plans/open-util.md` | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2h2 `ftpwin`: double click opens local files, and remote ones through a temp download → after 17.2h1. | `.claude/plans/ftpwin-open.md` | S | Sonnet |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |

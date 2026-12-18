@@ -2,8 +2,8 @@
 # manager and card, with `nc -l` on loopback as the server (no Wi-Fi needed):
 # usage (exit 2), no WM (exit 1), a menu fetched and its URL in the window's
 # title, the request as received, the log line; a refused port leaves the
-# window up with an error line; nothing refused by the WM. Links, Back/Forward,
-# Stop, the toolbar and the look are by hand (COVERAGE).
+# window up with an error line; nothing refused by the WM. A `.gopher-bookmarks` with bad lines loads and is left unchanged. Links, Back/Forward,
+# Stop, the toolbar, the Bookmarks menu and the look are by hand (COVERAGE).
 % needs card
 % timeout 90
 
@@ -44,6 +44,22 @@ $ cat gw2.err
 ~ gopherwin: gopher://127\.0\.0\.1:5399/1/x: 127\.0\.0\.1: .*
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
+
+# --- bookmarks (17.1f): HOME holds a good line, a line without a tab and a bad URL; the window
+# starts, shows its page and leaves the file as it was (the menu and its picks are by hand)
+$ printf 'gopher://127.0.0.1:5300/1/dir\tgood\nno tab here\nhttp://bad\tbad\n' > .gopher-bookmarks
+$ HOME=/sd/tmp/bt
+$ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw3.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/1/dir"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "127\.0\.0\.1:5300/1/dir - Gopher"
+...
+$ cat gw3.err
+~ gopherwin: gopher://127\.0\.0\.1:5300/1/dir: \d+ bytes
+$ cat .gopher-bookmarks
+gopher://127.0.0.1:5300/1/dir	good
+no tab here
+http://bad	bad
+$ HOME=/sd/home
 
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'

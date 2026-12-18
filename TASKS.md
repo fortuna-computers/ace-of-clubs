@@ -56,7 +56,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.1 Gopher: a GUI application `gopherwin` on the Markdown view (`modules/apps/gopher.md`, "Gopher GUI (17.1)"). | | | — |
-| &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d, 17.2e1. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items in place → after 17.1e, 17.6b, 17.6c. | `.claude/plans/gopher-images.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.2e `ftpwin`: bookmarks for sites (save a host, user and folder; pick one to connect). | | | — |
 | &nbsp;&nbsp;&nbsp;17.2g `ftpwin`: remove the "Modified" column from both panes (too narrow now). |  |  |  |
@@ -454,5 +453,6 @@ What the shell (3) needs from the kernel.
 - [x] 17.1c Find in the Markdown view (`ui_md_find`, `doc/developer/gui/ui-md.md`); done 2026-12-17.
 - [x] 17.1a Gopher library in the SDK (`sdk/gopher/`, `ACE_GOPHER`, `gopher_text` stays in the terminal client, `doc/developer/gopher.md`, `test_gopher_lib`); done 2026-12-17.
 - [x] 17.1e `gopherwin` item actions: search, downloads (`gopher_job_start_file`), `h` links copied, telnet in `term`, Find, Save Page As, Copy Page URL (`doc/user/apps/gui/gopher.md`); done 2026-12-18.
+- [x] 17.1f `gopherwin` bookmarks: Bookmarks menu (Add Ctrl+D, Organize, first 30), file `$HOME/.gopher-bookmarks` (`doc/user/apps/gui/gopher.md`); done 2026-12-18.
 - [x] 17.1d `gopherwin`, the Gopher window: toolbar, address, Back/Forward, fetch worker (`gopher_job`), Start menu, `gopherwin.t` (`doc/user/apps/gui/gopher.md`); done 2026-12-18.
 - [x] 17.1b Gopher pages as Markdown (`programs/wm/gopherwin/gopher_md.[ch]`, `test_gopher_md`); done 2026-12-18.

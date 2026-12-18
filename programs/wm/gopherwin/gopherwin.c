@@ -20,6 +20,7 @@
 #include "gopher_hist.h"
 #include "gopher_job.h"
 #include "gopher_md.h"
+#include "gopher_marks.h"
 #include "gopher_menu.h"
 #include "gopher_net.h"
 #include "gopher_url.h"
@@ -44,7 +45,9 @@
 
 enum {
     M_OPEN = 1, M_SAVEAS, M_QUIT, M_COPY, M_SELALL, M_COPYURL, M_FIND, M_FINDNEXT,
-    M_BACK, M_FORWARD, M_HOME, M_RELOAD, M_STOP, M_HELP
+    M_BACK, M_FORWARD, M_HOME, M_RELOAD, M_STOP, M_HELP,
+    M_BM_ADD, M_BM_ORG, M_BM_MORE,
+    M_BM_FIRST = 100   // M_BM_FIRST + i: the i-th bookmark in the menu
 };
 
 // How a page that arrives joins the history.
@@ -83,6 +86,9 @@ static struct {
     bool has_raw;
     char *raw;
     size_t raw_len;
+    // The display text of the link that opened the current page (the default bookmark title);
+    // empty for the address, Home, Back and Forward. want_title is the one of the fetch running.
+    char cur_title[BM_TITLE_MAX + 1], want_title[BM_TITLE_MAX + 1];
     ui_find_req find;      // the last Find, for F3
     bool has_find;
 } app;
@@ -166,10 +172,28 @@ static void send_menu(void)
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_RELOAD, WM_MOD_CTRL, 'r', "Reload" },
         { 1, stop, M_STOP, 0, WM_KEY_HID(HID_ESC), "Stop" },
+    };
+    const wm_menu_item bm_fixed[] = {
+        { 0, 0, 0, 0, 0, "Bookmarks" },
+        { 1, marks_usable() && app.has_cur ? 0 : WM_MENU_DISABLED, M_BM_ADD, WM_MOD_CTRL, 'd', "Add Bookmark" },
+        { 1, marks_usable() ? 0 : WM_MENU_DISABLED, M_BM_ORG, 0, 0, "Organize Bookmarks..." },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+    };
+    const wm_menu_item help[] = {
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, M_HELP, 0, 0, "Gopher Help" },
     };
-    ui_window_set_menu(app.win, items, sizeof items / sizeof items[0]);
+    enum { NF = sizeof items / sizeof items[0], NB = sizeof bm_fixed / sizeof bm_fixed[0],
+           NH = sizeof help / sizeof help[0] };
+    wm_menu_item all[NF + NB + MARKS_MENU_MAX + 1 + NH];
+    int n = NF;
+    memcpy(all, items, sizeof items);
+    memcpy(all + n, bm_fixed, sizeof bm_fixed);
+    n += NB;
+    n += marks_menu_items(all + n, M_BM_FIRST, M_BM_MORE);
+    memcpy(all + n, help, sizeof help);
+    n += NH;
+    ui_window_set_menu(app.win, all, n);
 }
 
 static void update_ui(void)
@@ -237,6 +261,10 @@ static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scro
     app.raw = NULL;
     app.raw_len = 0;
     app.has_raw = false;
+    if (nav == NAV_NEW)
+        memcpy(app.cur_title, app.want_title, sizeof app.cur_title);
+    else if (nav != NAV_RELOAD)
+        app.cur_title[0] = '\0';
     app.cur = *u;
     app.page = page;
     app.has_cur = true;
@@ -595,6 +623,8 @@ static void open_url(const gopher_url_t *given)
     }
     drop_job();   // before app.from changes: a Back/Forward fetch running puts its entry back
     memset(&app.from, 0, sizeof app.from);
+    const char *shown = display_of(&u);   // the link's text: the bookmark's default title
+    snprintf(app.want_title, sizeof app.want_title, "%s", shown != NULL ? shown : "");
     fetch(&u, NAV_NEW, 0);
 }
 
@@ -690,6 +720,44 @@ static void go_home(void)
     open_url(&u);
 }
 
+// ---- Bookmarks ----------------------------------------------------------------------------------
+
+// A bookmark picked in the menu or in Organize.
+static void open_bookmark(int i)
+{
+    const char *text = marks_url(i);
+    gopher_url_t u;
+    const char *why;
+    if (text == NULL)
+        return;
+    if (gopher_url_parse(text, &u, &why) != 0) {
+        char msg[GOPHER_URL_MAX + 32];
+        snprintf(msg, sizeof msg, "Bad bookmark: %s", text);
+        ui_message_box_run(app.win, "Bookmarks", msg, UI_MB_OK | UI_MB_ERROR);
+        return;
+    }
+    open_url(&u);
+}
+
+static void add_bookmark(void)
+{
+    if (!app.has_cur || !marks_usable())
+        return;
+    char url[GOPHER_URL_MAX], initial[BM_TITLE_MAX + 1];
+    gopher_url_format(&app.cur, url, sizeof url);
+    marks_default_title(url, app.cur_title, initial, sizeof initial);
+    marks_add(app.win, url, initial);
+    send_menu();
+}
+
+static void organize_bookmarks(void)
+{
+    int pick = marks_organize(app.win);
+    send_menu();
+    if (pick >= 0)
+        open_bookmark(pick);
+}
+
 // ---- Events -------------------------------------------------------------------------------------
 
 static void on_link(ui_widget *w, int event, void *arg, void *user)
@@ -758,6 +826,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
             gopher_job_cancel(app.job);   // GJ_CANCELLED follows
         break;
     case M_HELP: start_help(); break;
+    case M_BM_ADD: add_bookmark(); break;
+    case M_BM_ORG: case M_BM_MORE: organize_bookmarks(); break;
+    default:
+        if (*(int *)arg >= M_BM_FIRST)
+            open_bookmark(*(int *)arg - M_BM_FIRST);
+        break;
     }
 }
 
@@ -877,6 +951,7 @@ int main(int argc, char **argv)
         return 1;
     }
     app.watch_id = -1;
+    marks_load();
     gopher_hist_init(&app.back, GOPHER_HIST_MEM);
     gopher_hist_init(&app.fwd, GOPHER_HIST_MEM);
     if (!build()) {

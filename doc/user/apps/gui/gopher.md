@@ -87,11 +87,26 @@ download is going stops the download and removes its file.
 | Go > Home | Alt+Home | Opens the home page. |
 | Go > Reload | Ctrl+R | Fetches the page again, keeping the scroll position. |
 | Go > Stop | Esc | Stops the page loading; the old page stays. |
+| Bookmarks > Add Bookmark | Ctrl+D | Saves the page's URL under a name you edit in a box (greyed on the empty start page). The name starts as the text of the link that opened the page, else the URL without `gopher://`. |
+| Bookmarks > Organize Bookmarks... | | The Organize dialog: Open, Rename..., Move Up, Move Down, Delete, Close. |
+| Bookmarks > (a name) | | Opens that bookmark. |
 | Help > Gopher Help | | Starts `/sys/wm/help` on this page. |
 
 Backspace on the page also goes Back. Up, Down, PgUp, PgDn, Space, Home and
 End scroll; so do the mouse wheel and the scrollbar. Select text by dragging
 with the mouse; right click offers Copy and Select All.
+
+## Bookmarks
+
+Below a separator the Bookmarks menu lists the first 30 bookmarks by name (the URL when a name
+is empty; a long name is cut with `...`); with more, a last item **More...** opens Organize. At
+most 100 bookmarks fit; adding one more says `100 bookmarks: delete some first`. A bookmark
+whose URL does not parse shows `Bad bookmark: URL`. The menu is rebuilt after every change.
+
+They live in `$HOME/.gopher-bookmarks` (`/sd/home/.gopher-bookmarks`), a text file, one line per
+bookmark: the URL, a tab, the name. Lines that do not parse are kept in the file but never
+shown. Without a usable `$HOME` the bookmark items are dim and `gopherwin` logs
+`gopherwin: no HOME: bookmarks off`.
 
 ## Limits
 

@@ -116,7 +116,7 @@ set(program_sources_i2cgui ${ACE_UI})
 set(program_sources_files ${ACE_UI} ${ACE_UTIL_PATH} ${ACE_UTIL_FMT} ${ACE_UTIL_OPEN})
 set(program_sources_mdview ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 set(program_sources_help ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
-set(program_sources_gopherwin ${ACE_UI_MD} ${ACE_GOPHER})
+set(program_sources_gopherwin ${ACE_UI_MD} ${ACE_UI_BM} ${ACE_GOPHER})
 list(REMOVE_DUPLICATES program_sources_gopherwin)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.

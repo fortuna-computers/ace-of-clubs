@@ -27,6 +27,7 @@ The widget's files go in [ui.md](ui.md)'s Code map (9.16a1, a2). The program (`p
   - **Status bar**: `Offset 0x1F0 (496) | 0x7F 127 | Sel 12 | OVR | 4096 bytes` (the byte part blank at the end of the data, `Sel` only with a selection).
   - **Left out**: Lua binding (a later task if wanted), data inspector, bytes-per-row option, change coloring, replace, several windows, remembered settings, Start menu entry.
   - Why: Andre's picks (2026-12-13), on the model of Notepad for the program shell.
+- **2026-12-18, Window width (16.48).** (Andre.) The window opens as wide as the hex view's natural width (one full row plus the scrollbar: 574 px at font 0), measured from the widget at startup and set with `ui_window_resize`, not hard-coded. Height stays 360. No clamp to the screen (574 fits 640 and 848). Why: a fixed 520 cut every row; measuring follows the font.
 
 ## Open questions
 

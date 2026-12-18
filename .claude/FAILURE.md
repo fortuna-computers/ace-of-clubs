@@ -1,17 +1,22 @@
-# FAILURE (TEST, 2026-12-16, commit c45a4d8 + docs; Wi-Fi off during the run, restored to yes)
+# FAILURE (baseline run by the unattended queue, 2026-12-17, commit ae815af; Wi-Fi off during the run, restored to yes)
 
-Full `make board-test -v`, Wi-Fi off: 1217 passed, 3 failed, 1 skipped in 1411 s; 28 retyped lines.
-Rerun of the 3 failing files: 43 passed, 1 failed.
+Host `make test` and `make examples-test` (33 C, 30 Lua, 3 Teal): all green.
+Full `make board-test -v`, Wi-Fi off (`config set wifi.enabled no`): 1337 passed, 10 failed, 1 skipped in 1532 s; 50 retyped lines.
+Rerun of the 7 failing files (test mode on, so Wi-Fi on and the link garbled): 114 passed, 6 failed, 12 skipped.
 
-## Real (intermittent)
-- threads.t:6 `/sys/tests/threadtest`: `line 189: counter == (long)ADDERS * ADDS` (185 passed, 1 failed). Failed in 3 of the last 4 runs (passed once on a rerun): a lost update on a counter, looks like a real race in the code or the test.
+## Real (failed again on rerun)
+- gfx.t:8 `/sys/tests/gputest`: `line 206: info.protocol_version == FC_PROTOCOL_VERSION`; the card answers protocol 7 (56 passed, 1 failed). The card's firmware and the kernel's constant disagree: flash the card or fix the constant.
+- lua.t:78 `ls /sys/lualib | sort` and luasocket.t:6 `ls /sys/lualib`: the expected list lacks `tl_build.lua`, `tl_refs.lua`, `tl_run.lua`, `tl_stdlib.luac` (stale lists since the Teal work, 5.4).
 
 ## Flakes (passed on rerun)
-- synth_app.t:24: sh's echo of the typed line was wrong 5 times.
-- wm.t:23 `/sys/tests/wmtest`: 343 passed, 2 failed: line 438 `event_for(WM_EV_GEOMETRY...)` (errno 127 Socket is ...) and 440 `card_expose_for`. Passed on rerun.
+- game.t:22 `/sys/tests/gametest`: `line 241: fps >= 50` (game_fps 45; 86 passed, 1 failed). Timing under load.
+- games.t:35 (`game: image (memory): upload failed: I/O error` while snake ran) and games.t:77 (`grep -ci 'refused\|error' wm.log` gave 1, expected 0): same cause, an upload error to the card.
+- tls.t:22 `fetch --cacert /sd/no/such.pem`: output had `nc: recv: Connection reset by peer` appended; passed on rerun.
 
-## Why the battery takes ~1400 s (per-file times from `-v`, sum 1409 s over 62 files)
-No single cause: the time is the board doing real work, spread over many files.
-git.t 158 s, gzip.t 115, test_kshell.py 60, httpd.t 55, tar.t 52, fetch.t 51, telnetd.t 45, test_tls.py 43, test_terminal.py 43, wm.t 38, fs.t 38, games.t 35, service.t 34, ide.t 34; the other ~48 files take 1-30 s each.
-Wi-Fi on/off makes no difference to the time (only to garbling). The README's "~3 minutes" is out of date: it was ~1400 s in all 5 full runs today.
-Ideas (DEVELOP/PLAN): git.t and gzip.t alone are 20% (SD I/O and compression on the ESP32); a `% timeout`-sized trim of their data, or splitting a "quick" battery from a "full" one, would cut most of the time.
+## Unclear (ftpwin.t, test_tls.py)
+- ftpwin.t:45, :46, :50 in the full run: sh's echo of the typed line was wrong 5 times (45, 50), so `wm list` at :46 saw the window of the previous step still open. In the rerun, ftpwin.t:39 failed the same way (echo wrong 5 times), then recovery failed and 12 lines were skipped. A garbled-link failure, not seen as a logic failure; the file passed no run in this session, so recheck it with Wi-Fi off.
+- test_tls.py `test_no_verify`: timeout (60 s) waiting for the end marker; passed in the full run, failed only in the rerun.
+
+## Run notes
+- Ending a board run: `run.py` could not turn test mode off ("timed out", debug console garbled) and printed TEST MODE IS STILL ON. `make board-test-off` failed too until the board was reset by toggling RTS on the UART port and `testmode off` was typed right after the boot (the debug log is readable only a few seconds after a fresh boot; later it drops bytes). Test mode is now off and `wifi.enabled` is back to `yes` (checked in `/sd/etc/system.conf`).
+- Turning Wi-Fi off for a run: kshell has no `config`; `config set` through the UART in normal mode (not in test mode, where it is not saved).

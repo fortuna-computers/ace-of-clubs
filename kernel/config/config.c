@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "clock.h"
 #include "config_parse.h"
 #include "esp_log.h"
 #include "nvs.h"
@@ -364,16 +365,25 @@ done:
     return err;
 }
 
+// The time zone is derived from clock.utc_offset: apply it when that changes.
+static esp_err_t edit_and_apply(const char *section, const char *key, const char *value)
+{
+    esp_err_t err = edit_sd(section, key, value);
+    if (err == ESP_OK && strcmp(section, "clock") == 0 && strcmp(key, "utc_offset") == 0)
+        clock_apply_zone();
+    return err;
+}
+
 esp_err_t config_set(const char *section, const char *key, const char *value)
 {
     if (!names_ok(section, key) || value == NULL || !config_value_ok(value))
         return ESP_ERR_INVALID_ARG;
-    return edit_sd(section, key, value);
+    return edit_and_apply(section, key, value);
 }
 
 esp_err_t config_unset(const char *section, const char *key)
 {
     if (!names_ok(section, key))
         return ESP_ERR_INVALID_ARG;
-    return edit_sd(section, key, NULL);
+    return edit_and_apply(section, key, NULL);
 }

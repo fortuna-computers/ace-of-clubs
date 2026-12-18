@@ -15,9 +15,10 @@ ntp sync
 rereads the settings, asks the server now and waits up to 10 seconds for the
 answer.
 
-NTP gives UTC; the computer's clock holds local time, so set `clock.utc_offset`
-first (`config set clock.utc_offset -03:00`). With no offset set, NTP does
-nothing. The clock chip is corrected too. Settings: `ntp.enabled`,
+NTP gives UTC, and the computer's clock holds UTC; `clock.utc_offset` (for
+example `config set clock.utc_offset -03:00`) only sets the zone that local
+times show. With no offset set, the zone is UTC and NTP works. The clock chip
+is corrected too. Settings: `ntp.enabled`,
 `ntp.server`, `ntp.interval` (see [Configuration](../../configuration.md)).
 
 ## Examples

@@ -52,12 +52,13 @@ The gateway and DNS must not be 0. `ping` an address first, then a name, to
 tell a routing problem from a name problem.
 
 **`fetch`, `git` or Lua's `ssl` fail with a certificate error.** The
-certificate's dates are compared with the clock. If the date is wrong, set it
-with `date` or from the network (`config set clock.utc_offset -03:00`, then
-`ntp sync`); see [Wi-Fi and network](network.md). `fetch -k` skips the check
+certificate's dates are compared with the clock (UTC). If the date is wrong, set it
+with `date` or from the network (`ntp sync`); see [Wi-Fi and network](network.md). `fetch -k` skips the check
 (see [fetch](apps/shell/fetch.md)).
 
-**NTP does nothing.** `clock.utc_offset` is not set: NTP never assumes UTC.
+**The time is right but in the wrong zone.** The clock holds UTC; set
+`clock.utc_offset` (`config set clock.utc_offset -03:00`). After the 16.51
+change, a chip set before it reads as UTC: run `ntp sync` or `date` once.
 
 **`telnetd` or `httpd` refuse every connection.** They need `remote.password`
 (`config set remote.password SECRET`) and only accept the local network unless

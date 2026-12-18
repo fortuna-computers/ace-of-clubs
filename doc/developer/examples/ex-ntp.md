@@ -1,8 +1,7 @@
 # Example: network time
 
-Ask for an NTP sync and wait for the answer. The clock holds local time, so
-`clock.utc_offset` must be set first (`config set clock.utc_offset -03:00`);
-without it NTP does nothing and the state says so. See
+Ask for an NTP sync and wait for the answer. The clock holds UTC, so NTP
+needs no offset (`clock.utc_offset` only sets the zone `localtime` shows). See
 [ace/ntp.h](../ace/ace-ntp.md).
 
 ## Example
@@ -33,9 +32,6 @@ int main(void)
         break;
     case ACE_NTP_OFF:
         printf("NTP is off\n");
-        break;
-    case ACE_NTP_NO_OFFSET:
-        printf("set clock.utc_offset first (%s)\n", st.last_error);
         break;
     default:
         printf("no answer yet: %s\n", st.last_error);

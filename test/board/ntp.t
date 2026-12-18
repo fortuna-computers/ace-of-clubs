@@ -1,8 +1,7 @@
 # NTP (task 8.3): the ntp command, the settings and Lua's ace.ntp_*. Works
 # without a network: `ntp sync` rereads the settings and stops at once when
-# NTP is off or has no offset; with the offset set it either syncs (Wi-Fi
-# up: the clock then moves to the bench's -03:00) or says Wi-Fi is not
-# connected. The real server is tried by hand.
+# NTP is off. The clock holds UTC (16.51): the offset only sets the zone
+# that localtime shows. The real server is tried by hand.
 % timeout 60
 
 # --- built-in settings
@@ -13,30 +12,34 @@ pool.ntp.org
 $ config get ntp.interval
 3600
 
-# --- no offset
+# --- no offset: UTC, and NTP does not wait for it
 $ config unset clock.utc_offset
-$ ntp sync
-ntp: clock.utc_offset is not set
-? 1
+$ lua -e 'require("ace").ntp_sync()'; ntp | grep '^utc offset'
+utc offset: +00:00
 $ ntp | grep '^state'
-state:      no offset
-$ ntp | grep -c 'config set clock.utc_offset'
-1
+~ state:\s+(waiting|synced)
+$ lua -e 'local t = os.time() print(os.date("*t", t).hour == os.date("!*t", t).hour)'
+true
 
-# --- a bad offset
+# --- a bad offset is UTC too, and says so
 $ config set clock.utc_offset bogus
-$ ntp sync
-ntp: bad clock.utc_offset "bogus"
-? 1
-$ ntp | grep '^last error'
+$ lua -e 'require("ace").ntp_sync()'; ntp | grep '^last error'
 last error: bad clock.utc_offset "bogus"
+$ ntp | grep '^utc offset'
+utc offset: +00:00
 
-# --- a good offset
+# --- a good offset: the zone (TZ) follows it at once; time() stays UTC
 $ config set clock.utc_offset -03:00
 $ lua -e 'require("ace").ntp_sync()'; ntp | grep '^utc offset'
 utc offset: -03:00
 $ ntp | grep '^state'
 ~ state:\s+(waiting|synced)
+$ lua -e 'local t = os.time() print((os.date("!*t", t).hour - os.date("*t", t).hour) % 24)'
+3
+$ config set clock.utc_offset +05:30
+$ lua -e 'local t = os.time() print((os.date("*t", t).min - os.date("!*t", t).min) % 60)'
+30
+$ config set clock.utc_offset -03:00
 
 # --- off
 $ config set ntp.enabled no

@@ -53,8 +53,33 @@ outcomes=$(awk '
 cell() { printf '%s' "$1" | tr '\t' ' ' | sed 's/|/\\|/g' | cut -c1-"$2"; }
 elapsed() { echo "$(( ( $(date +%s) - $(date -d "$1" +%s) ) / 60 )) min"; }
 
-echo "| # | Item | Status | Detail |"
-echo "|---|---|---|---|"
+# Short description of a task, from its TASKS.md row: the text after the number, up to
+# the first " (", ";" or sentence end (a dot followed by a space or the line's end).
+# Rows are "| 16.51 ...", "- [x] 16.48 ..." or "&nbsp;16.50b ...".
+one_desc() {
+    local num=$1 line
+    line=$(grep -m1 -E "(\| |\] |;)${num} " TASKS.md)
+    [ -n "$line" ] || { echo "not in TASKS.md"; return; }
+    sed -E "s/.*(\| |\] |;)${num} //" <<< "$line" |
+        sed -E 's/ *\(.*//; s/;.*//; s/\. .*//; s/\.$//; s/`//g; s/ +$//'
+}
+
+# Description of a queue item: task numbers (one, or several joined by "+") get their
+# tasks' descriptions; an instruction gives its first sentence.
+item_desc() {
+    if [[ $1 =~ ^[0-9]+\.[0-9a-z]+(\+[0-9]+\.[0-9a-z]+)*$ ]]; then
+        local part out=""
+        while IFS= read -r part; do
+            out+="${out:+; }$(one_desc "$part")"
+        done < <(tr '+' '\n' <<< "$1")
+        echo "$out"
+    else
+        sed -E 's/\. .*//' <<< "$1"
+    fi
+}
+
+echo "| # | Item | Description | Status | Detail |"
+echo "|---|---|---|---|---|"
 n=0
 running=""
 while IFS=$'\t' read -r t item model; do
@@ -74,7 +99,7 @@ while IFS=$'\t' read -r t item model; do
             fi ;;
         *)        status="?";          detail="$out" ;;
     esac
-    echo "| $n | $(cell "$item" 60) | $status | $(cell "$detail" 100) |"
+    echo "| $n | $(cell "$item" 60) | $(cell "$(item_desc "$item")" 90) | $status | $(cell "$detail" 100) |"
 done <<< "$starts"
 
 # Items not started yet: NEXT.txt, minus the running item's line (the driver deletes
@@ -87,6 +112,6 @@ if [ -f "$NEXT" ]; then
             skipped_running=1; continue
         fi
         n=$((n + 1))
-        echo "| $n | $(cell "$line" 60) | ⏳ pending | |"
+        echo "| $n | $(cell "$line" 60) | $(cell "$(item_desc "$line")" 90) | ⏳ pending | |"
     done < "$NEXT"
 fi

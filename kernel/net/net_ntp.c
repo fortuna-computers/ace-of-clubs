@@ -1,6 +1,6 @@
 // NTP (net.h): ESP-IDF's SNTP client sets the clock through our own
-// sntp_sync_time(), which adds the configured UTC offset and goes through
-// clock_set() (system clock, then the DS1307).
+// sntp_sync_time(), which goes through clock_set() (system clock, then
+// the DS1307; both hold UTC). The offset is only read for display.
 //
 // state_lock guards `s`. api_lock serializes the control calls (start, sync,
 // link up), so two callers never restart the lwIP client at once (lwIP
@@ -77,18 +77,14 @@ static bool read_settings(void)
         s.state = NET_NTP_OFF;
         return false;
     }
-    if (config_get("clock", "utc_offset", "", value, sizeof value) != ESP_OK || value[0] == '\0') {
-        s.state = NET_NTP_NO_OFFSET;
-        strlcpy(s.last_error, "clock.utc_offset is not set", sizeof s.last_error);
-        ESP_LOGI(TAG, "NTP: set clock.utc_offset to use it");
-        return false;
-    }
-    const char *why = clock_parse_utc_offset(value, &s.utc_offset_min);
-    if (why != NULL) {
-        s.state = NET_NTP_NO_OFFSET;
-        snprintf(s.last_error, sizeof s.last_error, "bad clock.utc_offset \"%.60s\"", value);
-        ESP_LOGW(TAG, "NTP: clock.utc_offset \"%.60s\": %s", value, why);
-        return false;
+    // Unset means UTC; a bad value is reported but NTP still runs (UTC).
+    if (config_get("clock", "utc_offset", "", value, sizeof value) == ESP_OK && value[0] != '\0') {
+        const char *why = clock_parse_utc_offset(value, &s.utc_offset_min);
+        if (why != NULL) {
+            s.utc_offset_min = 0;
+            snprintf(s.last_error, sizeof s.last_error, "bad clock.utc_offset \"%.60s\"", value);
+            ESP_LOGW(TAG, "NTP: clock.utc_offset \"%.60s\": %s; using UTC", value, why);
+        }
     }
     s.state = NET_NTP_WAITING;
     return true;
@@ -120,22 +116,21 @@ static void restart_client(bool run)
 void sntp_sync_time(struct timeval *tv)
 {
     lock();
-    int offset_min = s.utc_offset_min;
     unlock();
-    time_t local = tv->tv_sec + (time_t)offset_min * 60;
+    time_t utc = tv->tv_sec;   // UTC, as the clock holds it
 
     struct timeval now;
     gettimeofday(&now, NULL);
-    int64_t step_ms = ((int64_t)local * 1000 + tv->tv_usec / 1000)
+    int64_t step_ms = ((int64_t)utc * 1000 + tv->tv_usec / 1000)
                       - ((int64_t)now.tv_sec * 1000 + now.tv_usec / 1000);
 
-    esp_err_t err = clock_set(local);
+    esp_err_t err = clock_set(utc);
     char error[NET_NTP_ERROR_MAX + 1] = "";
     if (err == ESP_ERR_INVALID_ARG) {
         strlcpy(error, "time out of range", sizeof error);
         ESP_LOGE(TAG, "NTP: the time is outside the clock's years; clock unchanged");
     } else {
-        struct timeval set = { .tv_sec = local, .tv_usec = tv->tv_usec };
+        struct timeval set = { .tv_sec = utc, .tv_usec = tv->tv_usec };
         settimeofday(&set, NULL);   // clock_set took whole seconds: keep the rest
         if (err != ESP_OK) {
             strlcpy(error, "clock chip not written", sizeof error);
@@ -147,7 +142,7 @@ void sntp_sync_time(struct timeval *tv)
     strlcpy(s.last_error, error, sizeof s.last_error);
     if (err != ESP_ERR_INVALID_ARG) {
         s.state = NET_NTP_SYNCED;
-        s.last_sync = local;
+        s.last_sync = utc;
         s.last_step_ms = step_ms;
     }
     unlock();

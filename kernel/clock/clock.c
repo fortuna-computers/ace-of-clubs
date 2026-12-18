@@ -1,14 +1,16 @@
 // Clock: the system clock and the real-time clock chip. The parsing of
-// typed dates is in clock_parse.c.
+// typed dates, the zone string and the UTC conversion are in clock_parse.c.
 #include "clock.h"
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 #include <time.h>
 
 #include "clock_parse.h"
+#include "config.h"
 #include "drivers/ds1307.h"
 #include "esp_log.h"
 
@@ -21,24 +23,39 @@ static void print(tty_t *tty, const char *text)
     tty_write(tty, text, strlen(text));
 }
 
-// The chip has no time zone and neither do we (TZ unset), so mktime() reads
-// t as UTC = local time.
-static esp_err_t set_system_clock(struct tm *t)
+// Zone: TZ is the fixed offset of clock.utc_offset as a POSIX string, set in
+// the kernel's own environment. Programs' localtime_r/mktime are newlib's,
+// which read it from there (they do not use the program's environment).
+void clock_apply_zone(void)
 {
-    t->tm_isdst = 0;
-    time_t seconds = mktime(t);
-    if (seconds == (time_t)-1) {
-        ESP_LOGE(TAG, "mktime rejected %04d-%02d-%02d", t->tm_year + 1900, t->tm_mon + 1,
-                 t->tm_mday);
-        return ESP_ERR_INVALID_ARG;
+    char value[CONFIG_VALUE_MAX + 1];
+    int minutes = 0;
+    if (config_get("clock", "utc_offset", "", value, sizeof value) == ESP_OK && value[0] != '\0') {
+        const char *why = clock_parse_utc_offset(value, &minutes);
+        if (why != NULL) {
+            ESP_LOGW(TAG, "clock.utc_offset \"%.60s\": %s; using UTC", value, why);
+            minutes = 0;
+        }
     }
+    char tz[CLOCK_TZ_MAX];
+    clock_tz_string(minutes, tz);
+    setenv("TZ", tz, 1);
+    tzset();
+    ESP_LOGI(TAG, "time zone %s", tz);
+}
+
+// seconds is UTC. The chip holds UTC fields too.
+static esp_err_t set_system_clock(time_t seconds)
+{
     struct timeval now = { .tv_sec = seconds, .tv_usec = 0 };
     if (settimeofday(&now, NULL) != 0) {
         ESP_LOGE(TAG, "settimeofday failed");
         return ESP_FAIL;
     }
-    ESP_LOGI(TAG, "system clock set to %04d-%02d-%02d %02d:%02d:%02d", t->tm_year + 1900,
-             t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+    struct tm t;
+    gmtime_r(&seconds, &t);
+    ESP_LOGI(TAG, "system clock set to %04d-%02d-%02d %02d:%02d:%02d UTC", t.tm_year + 1900,
+             t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
     return ESP_OK;
 }
 
@@ -48,7 +65,7 @@ esp_err_t clock_load(void)
     esp_err_t err = ds1307_get(&t);
     if (err != ESP_OK)
         return err;
-    return set_system_clock(&t);
+    return set_system_clock(clock_timegm(&t));
 }
 
 // The chip first: it refuses a year it cannot store before anything has
@@ -61,7 +78,7 @@ esp_err_t clock_set(time_t seconds)
     esp_err_t rtc_err = ds1307_set(&t);
     if (rtc_err == ESP_ERR_INVALID_ARG)
         return rtc_err;
-    esp_err_t err = set_system_clock(&t);
+    esp_err_t err = set_system_clock(seconds);
     if (err != ESP_OK)
         return err;
     if (rtc_err != ESP_OK)
@@ -120,13 +137,16 @@ static esp_err_t ask_and_set(tty_t *tty)
         return ESP_ERR_NOT_FINISHED;
     }
 
-    esp_err_t err = set_system_clock(&t);
-    if (err != ESP_OK) {
-        print(tty, "Clock not changed: the system clock refused the date (see the debug console).\n");
+    // What was typed is local time (the zone applies once the SD card is
+    // mounted; before that, at the first boot, it is taken as UTC).
+    t.tm_isdst = 0;
+    time_t seconds = mktime(&t);
+    esp_err_t err = seconds == (time_t)-1 ? ESP_ERR_INVALID_ARG : clock_set(seconds);
+    if (err == ESP_ERR_INVALID_ARG) {
+        print(tty, "Clock not changed: the clock can't hold that date.\n");
         return err;
     }
     char message[120];
-    err = ds1307_set(&t);
     if (err != ESP_OK) {
         snprintf(message, sizeof message,
                  "System clock set, but the real-time clock was not (%s): "

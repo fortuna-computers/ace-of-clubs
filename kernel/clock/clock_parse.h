@@ -22,3 +22,13 @@ const char *clock_parse_time(const char *text, struct tm *t);
 // spaces) from -12:00 to +14:00 into minutes east of UTC. Returns NULL on
 // success, or a message saying what is wrong (*minutes is then untouched).
 const char *clock_parse_utc_offset(const char *text, int *minutes);
+
+// The POSIX TZ string for a fixed offset of `minutes` east of UTC, written
+// into buf (at least CLOCK_TZ_MAX bytes): "UTC0", "UTC+3" for -03:00 (POSIX
+// counts west, so the sign is inverted), "UTC-5:30" for +05:30.
+#define CLOCK_TZ_MAX 16
+void clock_tz_string(int minutes, char *buf);
+
+// Seconds since 1970 for t's fields read as UTC (the inverse of gmtime_r,
+// for the years 1970..2099; tm_wday, tm_yday and tm_isdst are ignored).
+time_t clock_timegm(const struct tm *t);

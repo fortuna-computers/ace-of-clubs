@@ -111,11 +111,11 @@ bool net_inet_aton(const char *cp, uint32_t *addr);   // inet_aton's forms ("10.
 ```
 
 NTP (task 8.3): the clock is set from an NTP server with ESP-IDF's SNTP
-client. The chip and the system clock hold local time (clock.h), so the
-UTC answer gets the offset of clock.utc_offset added before clock_set().
+client. The chip and the system clock hold UTC (clock.h), so the
+answer goes to clock_set() as it is; clock.utc_offset only sets the zone.
 Settings (config.h), read at boot and again by net_ntp_sync:
   clock.utc_offset  "+HH:MM" or "-HH:MM", -12:00..+14:00; unset or invalid:
-                    NTP does nothing (never assumes +00:00)
+                    UTC (NTP works either way; an invalid one is in last_error)
   ntp.enabled       "no" turns it off (default yes)
   ntp.server        one server name (default pool.ntp.org)
   ntp.interval      seconds between syncs, at least 15 (default 3600)
@@ -130,7 +130,7 @@ clock is always stepped, never slewed, so it may move backwards.
 ```c fragment
 typedef enum {
     NET_NTP_OFF,         // ntp.enabled = no
-    NET_NTP_NO_OFFSET,   // clock.utc_offset unset or invalid (last_error says which)
+    NET_NTP_NO_OFFSET,   // no longer used (unset means UTC); kept so the numbers do not move
     NET_NTP_WAITING,     // no answer since boot or since the last net_ntp_sync
     NET_NTP_SYNCED,      // an answer was applied since then
 } net_ntp_state_t;
@@ -142,7 +142,7 @@ typedef struct {
     char server[NET_NTP_SERVER_MAX + 1];
     int utc_offset_min;                       // minutes east of UTC; 0 when none
     uint32_t interval_s;
-    time_t last_sync;                         // local time; 0 = never
+    time_t last_sync;                         // UTC; 0 = never
     int64_t last_step_ms;                     // NTP time minus the clock, before the step
     char last_error[NET_NTP_ERROR_MAX + 1];   // "" or what went wrong
 } net_ntp_status_t;
@@ -498,8 +498,7 @@ esp_err_t net_ntp_sync(void);
 ### Description
 
 Read the settings again and ask the server now (returns at once; the
-answer shows in net_ntp_status). Sets the state to WAITING, OFF or
-NO_OFFSET. ESP_ERR_INVALID_STATE when net_init failed or wasn't called.
+answer shows in net_ntp_status). Sets the state to WAITING or OFF. ESP_ERR_INVALID_STATE when net_init failed or wasn't called.
 
 ## net_ntp_status
 

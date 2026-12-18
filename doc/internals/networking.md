@@ -50,8 +50,8 @@ the clock has to be right. See [ace/tls.h](../developer/ace/ace-tls.md).
 
 While Wi-Fi is connected the kernel asks an NTP server when the link gets an
 address, and then every `ntp.interval` seconds, and sets the system clock and the
-clock chip, through `clock_set`. The clock holds local time, so `clock.utc_offset`
-is added to the server's UTC time; with no offset set, NTP does nothing. The clock
+clock chip, through `clock_set`. The clock holds UTC, so the server's time is stored as it is;
+`clock.utc_offset` only sets the zone (unset: UTC, and NTP works). The clock
 is stepped, never slewed. See [ace/ntp.h](../developer/ace/ace-ntp.md).
 
 ## Policy and mechanism

@@ -294,8 +294,6 @@ static void test_offsets(void)
                           "+0300" };
     for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++)
         assert(!stx_offset_parse(bad[i], &m_));
-    assert(stx_offset_shift(-180, 60) == 14400);
-    assert(stx_offset_shift(345, -570) == -54900);
     char buf[8];
     stx_offset_format(-570, buf, sizeof buf);
     assert(!strcmp(buf, "-09:30"));
@@ -380,6 +378,7 @@ static void test_ntp_text(void)
 {
     ace_ntp_status_t st = { .state = ACE_NTP_OFF };
     char s[64];
+    setenv("TZ", "UTC0", 1);   // last_sync is UTC, shown in the zone
     stx_ntp_text(&st, s, sizeof s);
     assert(!strcmp(s, "NTP is off"));
     st.state = ACE_NTP_NO_OFFSET;

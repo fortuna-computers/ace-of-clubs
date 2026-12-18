@@ -28,15 +28,15 @@ Two settings matter: `wifi.hostname` (the name given to the router) and
 
 ## The clock (NTP)
 
-The computer can set its clock from the network. Because the clock holds local
-time, first tell it your time zone as an offset:
+The computer can set its clock from the network. The clock holds UTC; tell it
+your time zone as an offset and it shows local time:
 
 ```sh
 config set clock.utc_offset -03:00
 ntp sync
 ```
 
-Until `clock.utc_offset` is set, NTP does nothing (it never assumes UTC). There
+Without `clock.utc_offset` the zone is UTC, and NTP works all the same. There
 is no daylight saving: change the offset when the clock changes. After that
 the clock syncs by itself every `ntp.interval` seconds and each time Wi-Fi
 gets an address. See [ntp](apps/shell/ntp.md).

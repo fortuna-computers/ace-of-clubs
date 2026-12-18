@@ -5,7 +5,8 @@ its link to the real-time clock chip (drivers/ds1307.h).
 
 The system clock starts at 1970 on every boot. At boot, clock_load()
 copies the chip's time into it; clock_ask() lets the user type the date
-and time, and sets both clocks. Local time, no time zone.
+and time, and sets both clocks. The clock holds UTC; the zone (TZ) is the fixed offset of clock.utc_offset, set by
+clock_apply_zone() once the card is mounted and whenever the setting changes.
 
 Kernel-internal interface (not available to programs; programs use the calls in [Ace of Clubs headers](../../developer/ace/README.md) and the [POSIX headers](../../developer/posix/README.md)). Functions return `esp_err_t` (`ESP_OK` or an error) or `-errno`, as each description says.
 
@@ -57,8 +58,7 @@ esp_err_t clock_set(time_t seconds);
 
 ### Description
 
-Set the system clock and the real-time clock to seconds since 1970 (local
-time, as everywhere here); for programs' clock_settime(). Returns ESP_OK;
+Set the system clock and the real-time clock to seconds since 1970 (UTC); for programs' clock_settime(). Returns ESP_OK;
 ESP_ERR_INVALID_ARG, with nothing changed, for a time outside the chip's
 years 2000..2099; or the RTC's error when only the system clock was set
 (logged on the debug console).

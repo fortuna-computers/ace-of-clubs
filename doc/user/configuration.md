@@ -48,7 +48,7 @@ Settings are read when the program that uses them needs them; some, such as
 | `httpd.port` | `80` | the port of the file server ([httpd](apps/shell/httpd.md)) |
 | `wifi.enabled` | `yes` | `no` keeps the radio off across boots |
 | `wifi.hostname` | `ace-of-clubs` | the name given to the router (DHCP) |
-| `clock.utc_offset` | not set | minutes east of UTC as `+HH:MM` / `-HH:MM`; NTP does nothing until it is set |
+| `clock.utc_offset` | not set | minutes east of UTC as `+HH:MM` / `-HH:MM`; the zone of the clock: not set means UTC |
 | `ntp.enabled` | `yes` | set the clock from the network |
 | `ntp.server` | `pool.ntp.org` | the NTP server |
 | `ntp.interval` | `3600` | seconds between syncs (15 or more) |

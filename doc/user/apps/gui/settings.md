@@ -51,11 +51,10 @@ The pages:
   show the current time when the page opens. The clock chip keeps the time
   across reboots. With NTP on, the next sync corrects what you set.
 - **UTC offset** is the distance of your local time from UTC, from -12:00 to
-  +14:00. **Not set** (the default) makes NTP do nothing. The clock holds local
-  time, so when you apply a new offset the clock moves by the difference: going
-  from -03:00 to +01:00 moves it 4 hours ahead. From or to **Not set** the
-  clock doesn't move. There is no daylight saving: change the offset twice a
-  year.
+  +14:00. **Not set** (the default) means UTC. The clock holds UTC, so applying a
+  new offset changes only the zone the clock shows, not the moment. The time
+  typed in the two fields above is local. There is no daylight saving: change
+  the offset twice a year.
 - **Use NTP** and **Server** choose whether and where the time comes from.
   **Sync now** asks the server at once. The line under it shows the state
   (updated every second), and the last error, if any. After an Apply that

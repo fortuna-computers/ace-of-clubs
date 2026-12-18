@@ -108,3 +108,29 @@ const char *clock_parse_utc_offset(const char *text, int *minutes)
     *minutes = total;
     return NULL;
 }
+
+void clock_tz_string(int minutes, char *buf)
+{
+    int m = minutes < 0 ? -minutes : minutes;
+    if (m == 0)
+        snprintf(buf, CLOCK_TZ_MAX, "UTC0");
+    else if (m % 60 == 0)
+        snprintf(buf, CLOCK_TZ_MAX, "UTC%c%d", minutes < 0 ? '+' : '-', m / 60);
+    else
+        snprintf(buf, CLOCK_TZ_MAX, "UTC%c%d:%02d", minutes < 0 ? '+' : '-', m / 60, m % 60);
+}
+
+// Days from 1970-01-01 to the given civil date (Howard Hinnant's algorithm).
+time_t clock_timegm(const struct tm *t)
+{
+    long y = t->tm_year + 1900L;
+    long mo = t->tm_mon + 1;
+    if (mo <= 2)
+        y--;
+    long era = y / 400;
+    long yoe = y - era * 400;
+    long doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + t->tm_mday - 1;
+    long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    long days = era * 146097 + doe - 719468;
+    return (time_t)days * 86400 + t->tm_hour * 3600 + t->tm_min * 60 + t->tm_sec;
+}

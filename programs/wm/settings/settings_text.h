@@ -19,8 +19,6 @@ void stx_offset_format(int minutes, char *out, size_t size);
 extern const int stx_offsets[];
 extern const int stx_offset_count;
 int stx_offset_index(int minutes);   // its place in the list, or -1
-// What to add to the clock when the offset goes from one to the other.
-long stx_offset_shift(int from_minutes, int to_minutes);
 
 // ---- The clock fields ---------------------------------------------------------
 // "YYYY-MM-DD" (2000-2099, a real day) and "HH:MM:SS"; spaces at the ends trimmed.

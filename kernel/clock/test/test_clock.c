@@ -110,8 +110,41 @@ static void test_utc_offset(void)
     }
 }
 
+static void test_tz_string(void)
+{
+    const struct { int minutes; const char *tz; } cases[] = {
+        { 0, "UTC0" }, { -180, "UTC+3" }, { 180, "UTC-3" }, { 330, "UTC-5:30" },
+        { 840, "UTC-14" }, { -720, "UTC+12" }, { -210, "UTC+3:30" },
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        char buf[CLOCK_TZ_MAX];
+        clock_tz_string(cases[i].minutes, buf);
+        if (strcmp(buf, cases[i].tz) != 0) {
+            fprintf(stderr, "tz for %d: \"%s\", wanted \"%s\"\n", cases[i].minutes, buf,
+                    cases[i].tz);
+            assert(0);
+        }
+    }
+}
+
+static void test_timegm(void)
+{
+    struct tm t = { .tm_year = 100, .tm_mon = 0, .tm_mday = 1 };   // 2000-01-01
+    assert(clock_timegm(&t) == 946684800);
+    t = (struct tm){ .tm_year = 70, .tm_mon = 0, .tm_mday = 1 };
+    assert(clock_timegm(&t) == 0);
+    t = (struct tm){ .tm_year = 124, .tm_mon = 1, .tm_mday = 29, .tm_hour = 12, .tm_min = 30,
+                     .tm_sec = 15 };   // 2024-02-29 12:30:15
+    assert(clock_timegm(&t) == 1709209815);
+    t = (struct tm){ .tm_year = 199, .tm_mon = 11, .tm_mday = 31, .tm_hour = 23, .tm_min = 59,
+                     .tm_sec = 59 };   // 2099-12-31 23:59:59
+    assert(clock_timegm(&t) == 4102444799LL);
+}
+
 int main(void)
 {
+    test_tz_string();
+    test_timegm();
     test_date();
     test_date_leap_days();
     test_date_rejects();

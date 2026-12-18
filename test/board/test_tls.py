@@ -44,12 +44,11 @@ def make_cert(tmp, name, san, past=False):
         f.write(f"subjectAltName={san}\nextendedKeyUsage=serverAuth\n")
     openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", key)
     openssl("req", "-new", "-key", key, "-subj", f"/CN={name}", "-out", csr)
-    # Valid from two days ago: the board's clock holds local time, which
-    # mbedTLS takes for UTC (OPEN_QUESTIONS), so a certificate made just now
-    # could look not yet valid.
-    when = lambda days: time.strftime("%Y%m%d%H%M%SZ", time.gmtime(time.time() + days * 86400))
+    # Valid from two minutes ago: the board's clock holds UTC (16.51), so a
+    # fresh certificate verifies whatever clock.utc_offset is.
+    when = lambda seconds: time.strftime("%Y%m%d%H%M%SZ", time.gmtime(time.time() + seconds))
     dates = (["-not_before", "20200101000000Z", "-not_after", "20210101000000Z"] if past
-             else ["-not_before", when(-2), "-not_after", when(30)])
+             else ["-not_before", when(-120), "-not_after", when(30 * 86400)])
     openssl("x509", "-req", "-in", csr, "-CA", CA_PEM, "-CAkey", CA_KEY, "-CAcreateserial",
             "-CAserial", os.path.join(tmp, "ca.srl"),
             "-extfile", ext, "-sha256", "-out", crt, *dates)
@@ -195,6 +194,17 @@ def test_tls12_only(b):
     out, status = fetch(b, "-v --cacert ca.pem", max_version=ssl.TLSVersion.TLSv1_2)
     assert status == 0 and out[-1] == BODY.decode().strip(), out
     assert any(re.fullmatch(r"\* TLS: TLSv1\.2, .+", line) for line in out), out
+
+
+def test_fresh_certificate_with_a_west_offset(b):
+    # 16.51: the clock holds UTC, so a certificate issued two minutes ago
+    # verifies even at -12:00, the zone farthest behind UTC.
+    b.run("config set clock.utc_offset -12:00")
+    try:
+        out, status = fetch(b, "--cacert ca.pem")
+    finally:
+        b.run("config unset clock.utc_offset")
+    assert status == 0 and out == [BODY.decode().strip()], out
 
 
 def test_verbose(b):

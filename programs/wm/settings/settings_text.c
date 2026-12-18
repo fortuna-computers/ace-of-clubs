@@ -47,11 +47,6 @@ int stx_offset_index(int minutes)
     return -1;
 }
 
-long stx_offset_shift(int from_minutes, int to_minutes)
-{
-    return (long)(to_minutes - from_minutes) * 60;
-}
-
 // ---- The clock fields -----------------------------------------------------------------
 
 static void trimmed(const char *text, char *out, size_t size)
@@ -191,10 +186,10 @@ void stx_ntp_text(const ace_ntp_status_t *st, char *out, size_t size)
         snprintf(out, size, "Waiting for %s", st->server);
         break;
     case ACE_NTP_SYNCED: {
-        time_t t = (time_t)st->last_sync;   // local time, so gmtime shows it as is
+        time_t t = (time_t)st->last_sync;   // UTC; the zone (TZ) makes it local
         struct tm tm;
         char when[24] = "";
-        if (gmtime_r(&t, &tm) != NULL)
+        if (localtime_r(&t, &tm) != NULL)
             strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &tm);
         snprintf(out, size, "Synced %s", when);
         break; }

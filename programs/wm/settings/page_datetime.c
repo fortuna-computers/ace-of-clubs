@@ -97,7 +97,7 @@ static void fill_clock(void)
     time_t now = time(NULL);
     struct tm tm;
     char d[16], t[16];
-    if (gmtime_r(&now, &tm) == NULL)
+    if (localtime_r(&now, &tm) == NULL)
         return;
     strftime(d, sizeof d, "%Y-%m-%d", &tm);
     strftime(t, sizeof t, "%H:%M:%S", &tm);
@@ -162,7 +162,7 @@ static void on_set_clock(ui_widget *b, int event, void *arg, void *user)
     }
     struct tm tm = { .tm_year = y - 1900, .tm_mon = mo - 1, .tm_mday = d, .tm_hour = h,
                      .tm_min = mi, .tm_sec = s };
-    struct timespec ts = { .tv_sec = mktime(&tm), .tv_nsec = 0 };   // no time zone: the clock is local time
+    struct timespec ts = { .tv_sec = mktime(&tm), .tv_nsec = 0 };   // local time; the clock holds UTC (clock_settime converts nothing)
     if (clock_settime(CLOCK_REALTIME, &ts) < 0) {
         char text[96];
         snprintf(text, sizeof text, "Can't set the clock: %s", strerror(errno));
@@ -224,30 +224,8 @@ static const char *check(void)
     return NULL;
 }
 
-// The system clock holds local time: a new offset moves it by the difference.
-static void shift_clock(void)
-{
-    const sm_key *k = &keys[K_OFFSET];
-    int from, to;
-    if (!k->written || !k->prev_set || !k->loaded_set || !stx_offset_parse(k->prev, &from)
-        || !stx_offset_parse(k->loaded, &to))
-        return;                                   // from or to "Not set": the local time is unknown
-    struct timespec ts;
-    if (clock_gettime(CLOCK_REALTIME, &ts) < 0) {
-        settings_say("Applied, but the clock could not be shifted.", UI_MB_WARNING);
-        return;
-    }
-    ts.tv_sec += stx_offset_shift(from, to);
-    if (clock_settime(CLOCK_REALTIME, &ts) < 0) {
-        char text[96];
-        snprintf(text, sizeof text, "Applied, but the clock could not be shifted: %s", strerror(errno));
-        settings_say(text, UI_MB_WARNING);
-    }
-}
-
 static void applied(void)
 {
-    shift_clock();
     if (ntp_on() && (keys[K_OFFSET].written || keys[K_NTP_ON].written || keys[K_SERVER].written)
         && ace_ntp_sync() < 0 && errno != ENODEV)
         fprintf(stderr, "settings: ace_ntp_sync: %s\n", strerror(errno));

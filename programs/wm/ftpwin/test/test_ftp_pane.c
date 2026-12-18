@@ -30,14 +30,14 @@ int main(void)
 
     char row[128];
     fp_row_text(&e[2], row, sizeof row);
-    CHECK(strcmp(row, "Apple.c\t5 B\t") == 0);
+    CHECK(strcmp(row, "Apple.c\t5 B") == 0);
     fp_row_text(&e[0], row, sizeof row);        // a folder: no size
-    CHECK(strcmp(row, "alpha\t\t") == 0);
+    CHECK(strcmp(row, "alpha\t") == 0);
     fp_row_text(&e[4], row, sizeof row);        // unknown size
-    CHECK(strcmp(row, "link\t\t") == 0);
+    CHECK(strcmp(row, "link\t") == 0);
     ftp_entry d = { "f", FTP_FILE, 2048, 1797329040 };
     fp_row_text(&d, row, sizeof row);
-    CHECK(strncmp(row, "f\t2.0 KB\t2026-12-1", 18) == 0);
+    CHECK(strcmp(row, "f\t2.0 KB") == 0);   // the mtime is ignored
 
     CHECK(fp_is_folder(&e[0]) && fp_is_folder(&e[4]) && !fp_is_folder(&e[2]));
 

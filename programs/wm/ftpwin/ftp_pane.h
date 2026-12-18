@@ -11,8 +11,7 @@
 
 // Folders first, then the rest, each group by name without regard to case (then bytewise).
 void fp_sort(ftp_entry *e, int n);
-// "NAME\tSIZE\tDATE" for the list's columns. A folder, or an unknown size or date, has an
-// empty cell.
+// "NAME\tSIZE" for the list's columns. A folder, or an unknown size, has an empty cell.
 void fp_row_text(const ftp_entry *e, char *out, size_t size);
 // The icon kind of an entry: folders and links are opened by a double click.
 bool fp_is_folder(const ftp_entry *e);

@@ -29,10 +29,9 @@ void fp_sort(ftp_entry *e, int n)
 
 void fp_row_text(const ftp_entry *e, char *out, size_t size)
 {
-    char sz[24] = "", date[24] = "";
+    char sz[24] = "";
     if (e->type != FTP_DIR && e->size >= 0) fmt_size((off_t)e->size, sz, sizeof sz);
-    if (e->mtime != 0) fmt_date(e->mtime, date, sizeof date);
-    snprintf(out, size, "%s\t%s\t%s", e->name, sz, date);
+    snprintf(out, size, "%s\t%s", e->name, sz);
 }
 
 void fp_parent(const char *path, char *out, size_t size)

@@ -1478,8 +1478,7 @@ static bool build(void)
     if (app.b_connect == NULL || app.b_disconnect == NULL || app.b_up == NULL || app.b_refresh == NULL
         || app.split == NULL || app.status == NULL)
         return false;
-    ui_list_column cols[] = { { "Name", 0, UI_ALIGN_LEFT }, { "Size", 70, UI_ALIGN_RIGHT },
-                              { "Modified", 120, UI_ALIGN_LEFT } };
+    ui_list_column cols[] = { { "Name", 0, UI_ALIGN_LEFT }, { "Size", 70, UI_ALIGN_RIGHT } };
     for (int s = 0; s < 2; s++) {
         app.pane[s] = ui_split_pane(app.split, s);
         app.label[s] = ui_label_new(app.pane[s], 2, 0, 100, LABEL_H, "");
@@ -1487,7 +1486,7 @@ static bool build(void)
         if (app.label[s] == NULL || app.list[s] == NULL)
             return false;
         ui_list_set_icon_size(app.list[s], 16, 16);
-        ui_list_set_columns(app.list[s], cols, 3);
+        ui_list_set_columns(app.list[s], cols, 2);
         ui_on(app.list[s], UI_ACTIVATE, on_activate, (void *)(intptr_t)s);
         ui_on(app.list[s], UI_CHANGED, on_changed, NULL);
         ui_on(app.list[s], UI_DRAG_BEGIN, on_drag_begin, (void *)(intptr_t)s);

@@ -68,8 +68,8 @@ replaces an older one without asking.
 
 ## The panes
 
-Both panes list folders first, then files, by name without regard to case, with the Name,
-Size and Modified columns. The label above each pane shows its folder (`Local: /sd/home`,
+Both panes list folders first, then files, by name without regard to case, with the Name
+and Size columns. The label above each pane shows its folder (`Local: /sd/home`,
 `host: /pub`). A `..` row goes up; a double click or Enter on a folder opens it, and on a file opens the file (see "Opening files"). Select
 several rows with Ctrl+click or Shift+click.
 

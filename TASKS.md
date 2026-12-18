@@ -44,7 +44,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.46b `WM_SCREEN` message, `WM_EV_SCREEN`, `wm_screen()` refreshed (WM protocol 11) → after 16.46a. | plan deleted | S | |
 | &nbsp;&nbsp;&nbsp;16.46c The WM picks 848x480 on a 16:9 monitor and switches at runtime, refitting windows → after 16.46b. | plan deleted | M | |
 | 16.47 Hex editor flickers while making a selection (Andre): the hex view repaints only changed rows, without fill-first; same-text `ui_widget_set_text` is a no-op. | done (plan deleted) | S |  |
-| 16.48 The hex editor (`hexedit`) opens too small by default. | | S | |
+| 16.48 The hex editor (`hexedit`) opens too small by default. |  |  |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 
 

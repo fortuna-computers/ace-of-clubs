@@ -54,7 +54,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.1 Gopher: a GUI application `gopherwin` on the Markdown view (`modules/apps/gopher.md`, "Gopher GUI (17.1)"). | | | — |
-| &nbsp;&nbsp;&nbsp;17.1b Gopher pages as Markdown (board smoke check first, then the converter) → after 17.1a. | `.claude/plans/gopher-md.md` | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.1b Gopher pages as Markdown (the converter; U+00A0 smoke check passed) → after 17.1a. | `.claude/plans/gopher-md.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1d `gopherwin`: window, fetch worker, navigation, Start menu, board test → after 17.1b. | `.claude/plans/gopher-gui.md` | M | Opus |
 | &nbsp;&nbsp;&nbsp;17.1e `gopherwin`: search, downloads, telnet, `h` items, Save Page As, Find → after 17.1c, 17.1d. | `.claude/plans/gopher-items.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |

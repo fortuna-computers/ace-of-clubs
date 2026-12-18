@@ -1,7 +1,7 @@
-# 17.1b: Gopher pages as Markdown (smoke check, then the converter)
+# 17.1b: Gopher pages as Markdown (the converter)
 
 ## Goal
-The pure part of the GUI browser: turn a Gopher answer (menu or text) into Markdown that the Markdown view (`sdk/ui/ui_md.h`) shows with the right columns and links. It starts with a smoke check on the board, because the whole display rests on non-breaking spaces keeping columns in `ui_md`.
+The pure part of the GUI browser: turn a Gopher answer (menu or text) into Markdown that the Markdown view (`sdk/ui/ui_md.h`) shows with the right columns and links. The display rests on non-breaking spaces keeping columns in `ui_md` (checked on the board, step 1).
 
 Needs 17.1a (`sdk/gopher/`).
 
@@ -31,7 +31,7 @@ Needs 17.1a (`sdk/gopher/`).
 - Latin-1 is decided per page: `gmd_utf8` runs on the raw answer before `gopher_page_parse`.
 
 ## Steps
-1. **Smoke check, then stop.** On the board with the WM: write a `.md` file with two lines of ASCII art (columns that only line up if runs of spaces survive), using U+00A0 for the runs, in a paragraph with backslash hard breaks; one line of escaped punctuation (`\#`, `\-`, `\*`, `\[`); one Latin-1-converted line (`café`). Open it with `mdview`, take `kernel/tools/screenshot.py smoke.png`, and look: do the columns line up, is U+00A0 drawn as a blank (not a missing-glyph box), do the escapes show as plain characters? Report to Andre with the screenshot and wait. If U+00A0 fails, the fallback in the decision is info lines as inline code spans (spaces kept, `sdk/ui/md/md_layout.c:253`); Andre picks.
+1. Smoke check: done in PLAN on 2026-12-17, U+00A0 works (see the decision entry). Nothing to do; start at step 2.
 2. `gopher_md.[ch]` as above.
 3. Host test `test_gopher_md.c`, entry in `test/host.mk` (`-I ../programs/wm/gopherwin -I ../sdk/gopher`, sources `gopher_md.c` + `sdk/gopher/gopher_menu.c gopher_url.c`). It also runs the output through md4c's model (`sdk/ui/md/md_doc.c`, `ui__md_parse`, as `sdk/ui/test/test_ui_md_doc.c` does) to check the result, not just the bytes.
 
@@ -50,4 +50,4 @@ Needs 17.1a (`sdk/gopher/`).
 None for users yet (the program comes in 17.1d). Add `gopher_md.[ch]` and its test to the Code map in `.claude/modules/apps/gopher.md`.
 
 ## Open
-- If the smoke check picks the fallback, record which in the decision entry ("Pages through `ui_md`").
+Nothing.

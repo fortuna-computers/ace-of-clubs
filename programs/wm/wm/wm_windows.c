@@ -28,6 +28,7 @@
 // minimized, restored or destroyed. Owned dialogs stay out of the MRU
 // order (so out of Alt+Tab), which lists their root window instead.
 #include "wm.h"
+#include "wm_aspect.h"
 #include "wm_desks.h"
 
 #include <errno.h>
@@ -130,7 +131,7 @@ static FcInsets frame_before;
 void wins_setup(wm_cmd *c)
 {
     frame_before = wm_frame_insets();
-    WM_CMD(*c, fc_mode_switch, FC_MODE_GUI, FC_RESOLUTION_640X480);
+    WM_CMD(*c, fc_mode_switch, FC_MODE_GUI, wm_res_asked);
     WM_CMD(*c, fc_set_background, 0, wm_theme_now.desktop);
     WM_CMD(*c, fc_set_target, 0, FC_PART_CLIENT);
     WM_CMD(*c, fc_clear, wm_theme_now.desktop);
@@ -1166,6 +1167,30 @@ static bool below(const win_t *a, const win_t *b)
     if (a->popup != b->popup)
         return !a->popup;
     return a->stamp < b->stamp;
+}
+
+// The screen changed size (wm_screen_now is the new one): maximized windows
+// fill the new work area, the others move in when they stick out (a bigger
+// screen leaves them where they are). Before wins_recreate, which creates
+// the windows from these rectangles; the programs hear of what changed.
+void wins_screen_changed(void)
+{
+    for (int i = 0; i < WM_WINDOWS_MAX; i++) {
+        win_t *w = &wm_windows[i];
+        if (!w->used || w->outer.w == 0)
+            continue;
+        wm_rect before = win_client(w);
+        int sw = wm_screen_now.width, sh = wm_screen_now.height;
+        if (!w->popup && wm_state_frameless(w->state, w->unminimize)) {
+            w->normal = wm_aspect_refit(w->normal, sw, sh);
+            w->outer = work_area();
+        } else {
+            w->outer = wm_aspect_refit(w->outer, sw, sh);
+        }
+        wm_rect after = win_client(w);
+        if (memcmp(&before, &after, sizeof before) != 0)
+            send_geometry(w);
+    }
 }
 
 void wins_recreate(void)

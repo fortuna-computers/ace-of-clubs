@@ -220,6 +220,7 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## Card protocol 7 (16.46a)
 - The Ctrl+F12 smoke (WM log line per aspect change, none for the layout, input after the menu closes) was not done: Andre checks it by hand (COVERAGE "Checks by hand"). The WM's `recover("the card changed resolution")` on an info answer other than 640x480 is untested on the card.
+- 16.46c: the WM asks for 848x480 when the info answer's `resolutions_single` bit 3 is set, and takes a refusal as two info answers (the second after the switch) showing another resolution; the card's free memory at 848x480 with many windows is unmeasured, and a later out-of-memory window is not covered. Untested on the card (the board's monitor is 4:3 here: `wm.t` ran at 640x480); Andre's hand check is in COVERAGE.
 
 ## Images (17.6)
 - **Limits:** sources over 1 megapixel refused (`EFBIG`); 192 KB of image data per Markdown view; `max_h` 480 (plans `image-lib.md`, `md-images.md`). Revisit with 17.6a's figures.

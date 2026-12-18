@@ -13,6 +13,7 @@
 // This file: the card (open, GUI mode, writes, events), the main loop, and
 // what each card event means for the clients.
 #include "wm.h"
+#include "wm_aspect.h"
 #include "wm_desks.h"
 #include "wm_lend.h"
 
@@ -37,6 +38,10 @@
 bool wm_verbose;
 bool wm_session;
 wm_screen_info wm_screen_now;
+uint8_t wm_res_asked = FC_RESOLUTION_640X480;
+static bool refused_848;       // the card answered a 848x480 request with another resolution
+static bool switch_recheck;    // the first answer after it did not show it: asked once more
+static bool switch_pending;    // 848x480 was just asked for: the next info answer says if the card agreed
 wm_theme wm_theme_now;
 
 static int gpu = -1;              // the events fd; -1 while the card is lent
@@ -236,13 +241,21 @@ static void syncs_answer_all(void)
         sync_answer_head();
 }
 
-static void screen_from_info(void)
+// wm_screen_now from the resolution the card shows (or, with the switch not
+// answered yet, the one asked for), and its window count.
+static void screen_from_resolution(unsigned r)
 {
     static const uint16_t sizes[][2] = {
         { 640, 480 }, { 640, 240 }, { 320, 240 }, { 848, 480 }, { 848, 240 }, { 424, 240 },
     };
-    unsigned r = card_info.resolution < 6 ? card_info.resolution : 0;
+    if (r >= 6)
+        r = 0;
     wm_screen_now = (wm_screen_info){ sizes[r][0], sizes[r][1], card_info.max_windows };
+}
+
+static void screen_from_info(void)
+{
+    screen_from_resolution(card_info.resolution);
 }
 
 // ---- The theme -----------------------------------------------------------------
@@ -300,6 +313,18 @@ void wm_window_gone(uint16_t id)
 static void recover(const char *why)
 {
     wm_log("%s: recreating %d windows", why, win_count(NULL));
+    // The resolution follows the monitor's aspect (16.46): ask for the one
+    // the info answer allows, and fit the windows when the size changes.
+    uint16_t old_w = wm_screen_now.width, old_h = wm_screen_now.height;
+    wm_res_asked = wm_want_resolution(&card_info, refused_848);
+    switch_pending = wm_res_asked == FC_RESOLUTION_848X480 && card_info.resolution != wm_res_asked;
+    switch_recheck = false;
+    screen_from_resolution(wm_res_asked);
+    bool resized = old_w != wm_screen_now.width || old_h != wm_screen_now.height;
+    if (resized) {
+        wm_log("screen %ux%u -> %ux%u", old_w, old_h, wm_screen_now.width, wm_screen_now.height);
+        wins_screen_changed();
+    }
     syncs_answer_all();   // their echoes went with the card's state
     grab = (wm_grab){ 0 };
     grab_motion = false;
@@ -311,6 +336,40 @@ static void recover(const char *why)
     desktop_setup();
     bar_setup();
     clis_lost();
+    if (resized)
+        clis_screen_changed();
+    // What the card shows now: the info case checks that it took the resolution.
+    wm_cmd c = { 0 };
+    WM_CMD(c, fc_info);
+    wm_cmd_flush(&c);
+}
+
+// An info answer in GUI mode: does the card show the resolution the WM asked
+// for, and is it the one the monitor's aspect calls for? False: recover()
+// asks again. A 848x480 request the card did not take is remembered
+// (refused_848), so the next recover() asks for 640x480: one switch per
+// answer, no loop.
+static bool resolution_settled(const FcInfo *info)
+{
+    if (switch_pending && info->resolution == wm_res_asked)
+        switch_pending = false;   // the card took it
+    if (switch_pending && wm_res_asked == FC_RESOLUTION_848X480) {
+        // An answer to a query sent before our switch looks the same as a
+        // refusal: ask once more; the second answer is surely after it.
+        if (!switch_recheck) {
+            switch_recheck = true;
+            wm_cmd c = { 0 };
+            WM_CMD(c, fc_info);
+            wm_cmd_flush(&c);
+            return true;
+        }
+        switch_pending = switch_recheck = false;
+        refused_848 = true;
+        wm_log("the card refused 848x480 GUI: staying at 640x480");
+        return false;
+    }
+    return info->resolution == wm_res_asked &&
+           wm_want_resolution(info, refused_848) == wm_res_asked;
 }
 
 // ---- Full screen (task 9.17d) --------------------------------------------
@@ -653,12 +712,13 @@ static void handle_event(const FcEvent *ev)
         if (ev->info.mode != FC_MODE_GUI && gpu >= 0 && wm_screen_now.max_windows != 0)
             recover("the card left GUI mode (kshell?)");
         else if (ev->info.mode == FC_MODE_GUI && wm_screen_now.max_windows != 0 &&
-                 ev->info.resolution != FC_RESOLUTION_640X480)
-            // The WM asks only for 640x480 until 16.46c; another one means
-            // the card switched it and cleared the windows.
+                 !resolution_settled(&ev->info))
             recover("the card changed resolution");
-        else
+        else {
+            if (ev->info.mode == FC_MODE_GUI && wm_screen_now.max_windows != 0)
+                screen_from_resolution(wm_res_asked);   // the window count may differ here
             bar_card_info(wins_card_info(&ev->info), ev->info.largest_free_block);
+        }
         break;
     case FC_EV_ERROR:
         card_errors++;
@@ -712,6 +772,24 @@ static int start(void)
         return -1;
     }
     screen_from_info();
+    // The monitor may be 16:9: the info answer says (16.46). Switch before the
+    // desktop and the bar are drawn; a refusal leaves 640x480.
+    uint8_t want = wm_want_resolution(&card_info, refused_848);
+    if (card_info.resolution != want) {
+        wm_res_asked = want;
+        wm_cmd s = { 0 };
+        wins_setup(&s);
+        wm_cmd_flush(&s);
+        if (!query_info(START_WAIT_MS) || card_info.resolution != want) {
+            wm_log("the card refused 848x480 GUI: staying at 640x480");
+            refused_848 = true;
+            wm_res_asked = FC_RESOLUTION_640X480;
+            wins_setup(&s);
+            wm_cmd_flush(&s);
+            query_info(START_WAIT_MS);
+        }
+        screen_from_info();
+    }
     desktop_setup();
     bar_setup();
     wm_log("running: %ux%u, up to %u windows", wm_screen_now.width, wm_screen_now.height,

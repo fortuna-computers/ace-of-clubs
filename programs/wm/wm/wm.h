@@ -134,6 +134,7 @@ void wm_pubip_get(char out[16]);               // the address, "" while unknown
 extern bool wm_verbose;
 extern bool wm_session;          // -s: started by init (task 9.6), so no Quit GUI
 extern wm_screen_info wm_screen_now;
+extern uint8_t wm_res_asked;   // the GUI resolution the WM asked the card for (FC_RESOLUTION_*)
 extern wm_theme wm_theme_now;
 
 void wm_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -333,6 +334,7 @@ void win_label(const win_t *w, char *buf, size_t size);
 void wins_motion_all(bool on);
 // kshell emptied the card: GUI mode again, every window as it was.
 void wins_recreate(void);
+void wins_screen_changed(void);   // the screen size changed: fit every window to it (16.46c)
 // wm_origin_fn for wm_grab_route.
 bool win_origin(void *ctx, uint16_t window, FcPart part, int *x, int *y);
 

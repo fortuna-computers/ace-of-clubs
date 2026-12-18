@@ -62,7 +62,7 @@ are marked already; write it only in a program that uses this raw client.
 `wm_connect` returns 0, or -1 with `ENOENT` (no window manager), `EPROTO`
 (another protocol version), `EISCONN`, `ETIMEDOUT` (no answer in 1 second),
 `ECONNREFUSED` (no room) or `EEXIST` (queues of a stale process with this pid).
-`wm_screen` returns `NULL` when not connected. The size can change while the program
+`wm_screen` returns `NULL` when not connected. The screen is 640x480, or 848x480 while the monitor is 16:9: don't assume 640. The size can change while the program
 runs, when the monitor's aspect changes: `WM_EV_SCREEN` says so, and `wm_screen` then
 returns the new size.
 

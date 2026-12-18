@@ -574,6 +574,10 @@ TESTS += test_wm_states
 test_wm_states_SRC   = ../programs/wm/wm/test/test_wm_states.c ../programs/wm/wm/wm_states.c
 test_wm_states_FLAGS = -std=c2x $(WM_INC)
 
+TESTS += test_wm_aspect
+test_wm_aspect_SRC   = ../programs/wm/wm/test/test_wm_aspect.c ../programs/wm/wm/wm_aspect.c
+test_wm_aspect_FLAGS = -std=c2x $(WM_INC)
+
 TESTS += test_wm_desks
 test_wm_desks_SRC   = ../programs/wm/wm/test/test_wm_desks.c ../programs/wm/wm/wm_desks.c
 test_wm_desks_FLAGS = -std=c2x $(WM_INC)

@@ -107,7 +107,7 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 | F10 | open the menus |
 | Ctrl+Alt+W | disconnect the program that owns the focused window |
 | Ctrl+Alt+Backspace | quit the window manager |
-| Ctrl+F12 | the graphics card's own setup menu (monitor aspect, keyboard layout); the desktop stays 640x480 for now |
+| Ctrl+F12 | the graphics card's own setup menu (monitor aspect, keyboard layout); the desktop follows the aspect: 848x480 on a 16:9 monitor, 640x480 on a 4:3 one; windows past the new right edge are moved in, maximized ones refit |
 
 ## The `wm` command
 

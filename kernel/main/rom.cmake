@@ -110,7 +110,7 @@ set(program_sources_synth ${ACE_UI})
 set(program_sources_notepad ${ACE_UI})
 set(program_sources_hexedit ${ACE_UI})
 set(program_sources_i2cgui ${ACE_UI})
-set(program_sources_files ${ACE_UI} ${ACE_UTIL_PATH} ${ACE_UTIL_FMT})
+set(program_sources_files ${ACE_UI} ${ACE_UTIL_PATH} ${ACE_UTIL_FMT} ${ACE_UTIL_OPEN})
 set(program_sources_mdview ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 set(program_sources_help ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the

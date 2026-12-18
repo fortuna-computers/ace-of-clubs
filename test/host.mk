@@ -244,7 +244,7 @@ test_help_tree_DEPS  = $(shell find ../doc -name '*.md')
 
 TESTS += test_files
 test_files_SRC   = ../programs/wm/files/test/test_files.c ../programs/wm/files/files_path.c \
-                   ../programs/wm/files/files_open.c ../programs/wm/files/files_gui.c ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c ../sdk/util/fmt_util.c \
+                   ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c ../sdk/util/fmt_util.c \
                    ../sdk/util/path_util.c
 test_files_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/files -I ../sdk/util
 
@@ -650,6 +650,10 @@ test_net_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util
 TESTS += test_path_util
 test_path_util_SRC   = ../sdk/util/test/test_path_util.c ../sdk/util/path_util.c
 test_path_util_FLAGS = -I ../sdk/util
+
+TESTS += test_open_util
+test_open_util_SRC   = ../sdk/util/test/test_open_util.c ../sdk/util/open_util.c
+test_open_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util
 
 TESTS += test_size_util
 test_size_util_SRC   = ../sdk/util/test/test_size_util.c ../sdk/util/size_util.c

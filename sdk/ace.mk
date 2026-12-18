@@ -102,6 +102,8 @@ ACE_UTIL_FILE := $(ACE_SDK)/util/file_util.c
 ACE_UTIL_FMT := $(ACE_SDK)/util/fmt_util.c
 # <size_util.h> (14.25a).
 ACE_UTIL_SIZE := $(ACE_SDK)/util/size_util.c
+# <open_util.h>: which program opens a file, and open_file (17.2h1).
+ACE_UTIL_OPEN := $(ACE_SDK)/util/open_util.c
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its
 # prerequisites.
 ACE_WAV := $(ACE_SDK)/wav/wav.c

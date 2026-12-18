@@ -17,6 +17,7 @@ path (`-I sdk/util`) is already in the SDK's flags.
 | `<path_util.h>` | `ACE_UTIL_PATH` | the last component of a path |
 | `<file_util.h>` | `ACE_UTIL_FILE` | read a whole file |
 | `<fmt_util.h>` | `ACE_UTIL_FMT` | text for a file's size and date |
+| `<open_util.h>` | `ACE_UTIL_OPEN` | which program opens a file, and start it |
 
 ## `<net_util.h>`
 
@@ -80,3 +81,34 @@ void fmt_date(time_t t, char *out, size_t n);
 `fmt_size` writes `12 B`, `1.5 KB`, `3.0 MB` (units of 1024; one decimal from KB up).
 `fmt_date` writes local time as `2026-12-15 10:04`, and an empty string when `t` is 0 (a
 ROM file has no date). Both truncate to `n` bytes with a `'\0'`.
+
+## `<open_util.h>`
+
+```c
+typedef enum { OPEN_NOTEPAD, OPEN_TERM, OPEN_HEXEDIT, OPEN_PIXED, OPEN_MDVIEW, OPEN_PLAYER, OPEN_SELF } open_opener;
+open_opener open_with(const char *name, const unsigned char *head, size_t n, bool exec, bool gui);
+const char *open_prog(open_opener o);
+bool open_is_gui(const char *path, const unsigned char *head, size_t n);
+int open_file(const char *path, const char **prog);
+```
+
+The table File Manager uses to open a file. `open_with` picks the program from the file's
+name, its first bytes (`head`, up to 512; `n` may be 0) and two flags. `exec` (the file has
+the execute bit, an ELF or a `#!` script, whatever its name) runs it in `OPEN_TERM`, or by
+itself (`OPEN_SELF`) when `gui` says it is a window program. Otherwise the extension
+decides, compared without regard to case: `.fvb` and `.fvb.gz` in `OPEN_PIXED`, `.md` in
+`OPEN_MDVIEW`, `.wav`, `.mp3`, `.mod` and `.xm` in `OPEN_PLAYER`, `.txt`, `.c`, `.h`,
+`.lua`, `.conf`, `.ini`, `.menu`, `.sh` and `.shrc` in `OPEN_NOTEPAD`; any other file with a
+NUL byte in `head` goes to `OPEN_HEXEDIT`, the rest to `OPEN_NOTEPAD`.
+
+`open_prog` gives the program's path (`/sys/wm/notepad`, `/sys/wm/term`, ...), `NULL` for
+`OPEN_SELF`. `open_is_gui` is true for a window program: an ELF with a section named
+`.ace.gui` (`WM_GUI_PROGRAM()` in `<wm_client.h>`), a `#!` script whose interpreter is such
+an ELF (one level), or a script with a line `-- ace: gui` or `# ace: gui` in `head`.
+
+`open_file(path, &prog)` does it all: it reads the first 512 bytes of `path`, takes `exec`
+from a regular file with `X_OK`, asks `gui` only when `exec`, and starts the program with
+`posix_spawn` (`{prog, path}`, or `{path}` for `OPEN_SELF`) in a new process group. It
+returns 0, or an errno: that of `open(path)`, or `posix_spawn`'s. `*prog` (if `prog` is not
+`NULL`) is the program it tried (`path` for `OPEN_SELF`), `NULL` when `path` could not be
+read. The caller reaps its children and shows the error.

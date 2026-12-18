@@ -115,6 +115,8 @@ set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")
 set(ACE_UTIL_FMT "${ACE_SDK}/util/fmt_util.c")
 # <size_util.h> (14.25a).
 set(ACE_UTIL_SIZE "${ACE_SDK}/util/size_util.c")
+# <open_util.h>: which program opens a file, and open_file (17.2h1).
+set(ACE_UTIL_OPEN "${ACE_SDK}/util/open_util.c")
 # The WAV reader (<wav.h>, 11.10a): a program that reads WAV files adds it to its SOURCES.
 set(ACE_WAV "${ACE_SDK}/wav/wav.c")
 # The MP3 reader (<mp3.h>, 11.11b): the same, with minimp3; the decoder needs ~18 KB of stack.

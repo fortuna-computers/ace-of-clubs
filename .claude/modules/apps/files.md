@@ -7,8 +7,7 @@ A two-pane file manager after Win95 Explorer: a folder tree on the left, the sel
 Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9a1, 9.9a2) go in [ui.md](ui.md)'s Code map.
 
 - `programs/wm/files/files_path.[ch]`: path rules, pure strings: volume, same volume, read-only (`/`, `/sys`), inside, valid name, join, parent, "Copy of" names, and the home helpers `fp_under_home`/`fp_home_rest` (`fp_*`).
-- `programs/wm/files/files_gui.[ch]`: `fg_is_gui`: is an executable a window program (ELF section `.ace.gui`, `#!` to such an ELF, or a `-- ace: gui` / `# ace: gui` line in the first 512 bytes)? Plain C, host-tested.
-- `programs/wm/files/files_open.[ch]`: the open table: the execute bit (runs in term, or `FO_SELF` for a window program), extension, or a NUL in the first 512 bytes pick notepad, term or hexedit (`fo_open_with`).
+- The open table (`open_with`, `open_is_gui`, `open_file`): `sdk/util/open_util` (see [util.md](util.md)); `files.c` only shows the error boxes.
 - `programs/wm/files/files_ops.[ch]`: the stepwise copy / move / delete job (`fj_*`): a scan builds a pre-order entry list (no `DIR` kept across steps), then the work copies in `FJ_STEP` chunks (two fds at most), asks on clashes, renames for `FJ_MOVE_RENAME` (merge and `EXDEV` fall back to copy then delete), deletes in reverse order.
 - `programs/wm/files/files_clip.[ch]`: the internal clipboard (paths + cut flag; pure, host-tested).
 - `programs/wm/files/files_job.[ch]`: runs one `fj_job` in the UI: a one-shot 0 ms `ui_timer` steps it, the progress dialog opens after 500 ms (label, bar, Cancel), the clash box (Yes/No/Cancel), one `done` callback at the end.

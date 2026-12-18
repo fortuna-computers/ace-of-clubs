@@ -1,10 +1,82 @@
-// files_gui.c: see files_gui.h.
-#include "files_gui.h"
+// open_util.c: see open_util.h.
+#include "open_util.h"
 
+#include <errno.h>
 #include <fcntl.h>
+#include <spawn.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+extern char **environ;
+
+static const char *const TEXT_EXT[] = {
+    "txt", "c", "h", "lua", "conf", "ini", "menu", "sh", "shrc",
+};
+
+static bool has_ext(const char *name, const char *ext)
+{
+    const char *dot = strrchr(name, '.');
+    return dot && strcasecmp(dot + 1, ext) == 0;
+}
+
+// ".fvb.gz": the image format, gzipped (pixed reads and writes it).
+static bool has_fvb_gz_ext(const char *name)
+{
+    size_t len = strlen(name);
+    return len >= 7 && strcasecmp(name + len - 7, ".fvb.gz") == 0;
+}
+
+static bool has_text_ext(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    if (!dot)
+        return false;
+    for (size_t i = 0; i < sizeof TEXT_EXT / sizeof *TEXT_EXT; i++)
+        if (strcasecmp(dot + 1, TEXT_EXT[i]) == 0)
+            return true;
+    return false;
+}
+
+open_opener open_with(const char *name, const unsigned char *head, size_t n, bool exec, bool gui)
+{
+    if (exec)
+        return gui ? OPEN_SELF : OPEN_TERM;   // an executable ELF or #! script: a window program alone, else in a terminal
+    if (has_ext(name, "fvb") || has_fvb_gz_ext(name))
+        return OPEN_PIXED;
+    if (has_ext(name, "md"))
+        return OPEN_MDVIEW;
+    if (has_ext(name, "wav") || has_ext(name, "mp3") || has_ext(name, "mod") || has_ext(name, "xm"))
+        return OPEN_PLAYER;
+    if (has_text_ext(name))
+        return OPEN_NOTEPAD;
+    if (n > 0 && memchr(head, '\0', n))
+        return OPEN_HEXEDIT;
+    return OPEN_NOTEPAD;
+}
+
+const char *open_prog(open_opener o)
+{
+    switch (o) {
+    case OPEN_SELF:
+        return NULL;
+    case OPEN_TERM:
+        return "/sys/wm/term";
+    case OPEN_HEXEDIT:
+        return "/sys/wm/hexedit";
+    case OPEN_PIXED:
+        return "/sys/wm/pixed";
+    case OPEN_MDVIEW:
+        return "/sys/wm/mdview";
+    case OPEN_PLAYER:
+        return "/sys/wm/player";
+    default:
+        return "/sys/wm/notepad";
+    }
+}
 
 // The little-endian ELF32 fields this file needs (read by offset, so there are no struct layouts to trust).
 #define EH_SHOFF 32
@@ -113,11 +185,44 @@ static bool has_marker_line(const unsigned char *head, size_t n)
     return false;
 }
 
-bool fg_is_gui(const char *path, const unsigned char *head, size_t n)
+bool open_is_gui(const char *path, const unsigned char *head, size_t n)
 {
     if (is_elf(head, n))
         return elf_has_mark(path);
     if (n >= 2 && head[0] == '#' && head[1] == '!' && interpreter_is_gui(head, n))
         return true;
     return has_marker_line(head, n);
+}
+
+int open_file(const char *path, const char **prog)
+{
+    if (prog)
+        *prog = NULL;
+    unsigned char head[512];
+    size_t n = 0;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return errno;
+    ssize_t r = read(fd, head, sizeof head);
+    close(fd);
+    if (r > 0)
+        n = (size_t)r;
+    struct stat st;
+    bool exec = stat(path, &st) == 0 && S_ISREG(st.st_mode) && access(path, X_OK) == 0;
+    const char *base = strrchr(path, '/');
+    open_opener o = open_with(base ? base + 1 : path, head, n, exec, exec && open_is_gui(path, head, n));
+    const char *p = o == OPEN_SELF ? path : open_prog(o);
+    if (prog)
+        *prog = p;
+    char *argv[] = { (char *)p, (char *)path, NULL };
+    if (o == OPEN_SELF)
+        argv[1] = NULL;
+    posix_spawnattr_t at;
+    posix_spawnattr_init(&at);
+    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
+    posix_spawnattr_setpgroup(&at, 0);
+    pid_t pid;
+    int err = posix_spawn(&pid, p, NULL, &at, argv, environ);
+    posix_spawnattr_destroy(&at);
+    return err;
 }

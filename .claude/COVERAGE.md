@@ -495,6 +495,8 @@ On purpose, or not possible from the UART:
   and a resize while editing.
 
 ## Checks by hand
+
+- Files after 17.2h1 (the open table moved to `sdk/util/open_util`, host `test_open_util`): on the card, open a `.txt` (notepad), a `.md` (mdview), a binary (hexedit) and an executable from Files; an unreadable file and a missing program show "Can't open ..." (no board run could click them unattended).
 - **Terminal inset (16.42)**: `term` with Side inset 2 and Top inset 1 (Edit > Settings): the scroll bar stays at the window's right edge, full height; empty space on all four sides of the text; selecting by dragging from the empty space works.
 - **Fast window drag (9.25a)**: drag the Calculator around very fast for a while with the UART console open. Expected: no plain block left on the desktop and no `event ring full: dropped N Exposes` warning. A block without the warning means the loss is elsewhere (TASKS 9.25b). Non-Expose drops only are harmless.
 

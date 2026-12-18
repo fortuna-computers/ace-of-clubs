@@ -15,6 +15,11 @@ The rules each session follows: the Unattended section of `.claude/skills/dev/SK
 - The items are in `.claude/NEXT.txt` (see Start). Dependencies are added and ordered for you at start
   (below), but check what it added. An item that builds on a skipped one is skipped too.
 - Leave the board connected and free (no TEST session running): items wait at most 30 minutes for `TEST.lock`.
+- Before each item the driver checks the board (`make board-test-off`, which needs kshell to answer over the
+  debug USB port, and leaves test mode off). If it doesn't answer, the driver resets it (`make reset`) and
+  checks again; if it still doesn't answer, the **queue stops** (report entry `## Queue stopped`, Slack and push
+  messages) and the remaining items stay in `NEXT.txt`. A `TEST.lock` left by the last item's session is removed
+  first; one held by another session skips the check. Start with `--no-board` for a queue run without the board.
 
 ## Start
 
@@ -101,7 +106,13 @@ lock by hand. Delete `.claude/TEST.lock` too if a session was using the board.
 - **Network or overload errors**, or a session window that closed by itself: retried 3 times, 5 minutes
   apart (resuming the same session), then the item is marked FAILED. An item still running after 4 hours
   is marked FAILED.
-- **An item that never writes its report entry** is taken as ended 10 minutes after its last turn.
+- **An item that never writes its report entry**: 10 minutes after its turn ended, the driver types a reminder
+  into the session (finish what still runs, then write the entry). If that turn also ends without one, the
+  item is taken as ended 10 minutes later and the driver writes an `ENDED` entry naming the session.
+- **Background work is refused.** A PreToolUse hook (`.claude/skills/dev/queue-guard.py`) refuses background
+  Bash commands and agents, `Monitor` and `ScheduleWakeup` in queue sessions, so a session never ends its turn
+  while its work runs (on 2026-12-18 the driver closed a session waiting on a background battery run and killed
+  the run). Foreground Bash calls may last up to an hour (`BASH_MAX_TIMEOUT_MS`).
 - **Never edit `queue.sh` while a queue runs**: bash reads a script as it goes, so the running driver
   would execute the edited text from the middle.
 - **Do a trial run first** after changing the script: one small instruction item in `NEXT.txt`, e.g.

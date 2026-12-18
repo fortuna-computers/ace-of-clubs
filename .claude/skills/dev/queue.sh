@@ -21,12 +21,19 @@
 #
 # Sessions are interactive (Remote Control needs that; `claude -p` ignores it), so they
 # never exit on their own. The driver ends an item when:
-#   - the Stop hook fired (end of turn) and the report gained an entry, or the transcript
-#     then stayed idle for IDLE_DONE seconds: done;
+#   - the Stop hook fired (end of turn) and the report gained an entry: done;
+#   - the Stop hook fired, no report entry, and the transcript stayed idle for IDLE_DONE seconds:
+#     the driver types a reminder into the session once; if that turn also ends without an
+#     entry and goes idle, the driver writes an ENDED entry itself: done;
 #   - the transcript's last entry is an API error, idle for ERROR_SETTLE seconds: a usage
 #     limit (sleep until the reset, then resume) or another error (retry);
 #   - the window closed by itself: an error (retry);
 #   - MAX_ITEM_SECONDS passed: failed.
+# A PreToolUse hook (queue-guard.py) refuses background commands, Monitor and ScheduleWakeup,
+# so a session never ends its turn while its work still runs.
+# Before each item the driver checks the board (board_check below): a board that doesn't answer
+# is reset; if it still doesn't answer, the queue stops and the remaining items stay in NEXT.txt.
+# --no-board skips the check, for a queue run without the board on the bench.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
@@ -38,18 +45,20 @@ die() {
     exit 1
 }
 
-MODEL_OVERRIDE= CHECK_DEPS=1
+MODEL_OVERRIDE= CHECK_DEPS=1 CHECK_BOARD=1
 while [ $# -gt 0 ]; do
     case $1 in
     --model) MODEL_OVERRIDE=${2:-}; shift 2 || break ;;
     --no-deps) CHECK_DEPS=0; shift ;;
+    --no-board) CHECK_BOARD=0; shift ;;
     *) break ;;
     esac
 done
-[ $# -eq 0 ] || die "usage: $0 [--model M] [--no-deps]  (items come from .claude/NEXT.txt)"
+[ $# -eq 0 ] || die "usage: $0 [--model M] [--no-deps] [--no-board]  (items come from .claude/NEXT.txt)"
 [ -n "${TMUX:-}" ] || die "run it inside tmux (see .claude/UNATTENDED_QUEUE.md)"
 
 LOCK=.claude/DEV.lock
+TEST_LOCK=.claude/TEST.lock
 NEXT=.claude/NEXT.txt
 REPORT=.claude/QUEUE_REPORT.md
 LOGS=.claude/queue-logs
@@ -57,7 +66,8 @@ TRANSCRIPTS="$HOME/.claude/projects/$(pwd | tr '/' '-')"
 LIMIT_FALLBACK_WAIT=1200   # seconds, when the reset time can't be parsed
 MAX_ERROR_RETRIES=3        # non-limit errors (network, overload, crash) per item
 MAX_ITEM_SECONDS=14400     # 4 hours of wall time per item, limit waits excluded
-IDLE_DONE=600              # Stop fired but no report entry: done after this much idle time
+IDLE_DONE=600              # Stop fired but no report entry: remind (then end) after this much idle time
+BASH_MAX_MS=3600000        # longest foreground Bash call a session may make (the guard forbids background)
 ERROR_SETTLE=60            # an API error must stay the last transcript entry this long
 POLL=15
 
@@ -190,8 +200,53 @@ printf '# Queue report %s\n\nItems at start (from %s): %s\n\n' "$(date '+%F %T')
     "$(awk 'NF' "$NEXT" | paste -sd ' ')" > "$REPORT"
 
 # The Stop hook copies its input to $QUEUE_MARKER; only queue sessions set that variable.
+# The PreToolUse hook (queue-guard.py) refuses background work; the env raises the foreground
+# Bash timeout so a long run (the full battery) fits in one call.
 HOOK_CMD='[ -n "$QUEUE_MARKER" ] && cat > "$QUEUE_MARKER.tmp" && mv "$QUEUE_MARKER.tmp" "$QUEUE_MARKER"; exit 0'
-SETTINGS=$(python3 -c 'import json,sys; print(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": sys.argv[1]}]}]}}))' "$HOOK_CMD")
+GUARD_CMD="[ -z \"\$QUEUE_MARKER\" ] || python3 '$PWD/.claude/skills/dev/queue-guard.py'"
+SETTINGS=$(python3 -c '
+import json, sys
+print(json.dumps({
+    "env": {"BASH_MAX_TIMEOUT_MS": sys.argv[3]},
+    "hooks": {
+        "Stop": [{"hooks": [{"type": "command", "command": sys.argv[1]}]}],
+        "PreToolUse": [{"matcher": "Bash|Agent|Monitor|ScheduleWakeup",
+                        "hooks": [{"type": "command", "command": sys.argv[2]}]}],
+    }}))' "$HOOK_CMD" "$GUARD_CMD" "$BASH_MAX_MS")
+
+# Checks that the board answers over the debug USB port and leaves it out of test mode:
+# `make board-test-off` (kshell `testmode off`) succeeds only when kshell answers. If it fails,
+# resets the board (esptool, needs the ESP-IDF environment) and tries once more.
+# Returns 0 when the board answers or the check is skipped; 1 when it stays dead.
+# $1: whether TEST.lock existed before the item that just ended (0/1).
+board_check() {
+    local lock_before=$1 out
+    [ "$CHECK_BOARD" = 1 ] || return 0
+    if [ -e "$TEST_LOCK" ]; then
+        if [ "$lock_before" = 1 ]; then
+            log "board check skipped: $TEST_LOCK is held by another session ($(head -c 120 "$TEST_LOCK"))"
+            return 0
+        fi
+        # It appeared during the last item and the session is gone: it was that session's.
+        log "removing $TEST_LOCK left by the last item: $(head -c 120 "$TEST_LOCK")"
+        rm -f "$TEST_LOCK"
+    fi
+    echo "Queue driver: board check. Started $(date -Iseconds)" > "$TEST_LOCK"
+    if out=$(make -s -C kernel board-test-off 2>&1); then
+        rm -f "$TEST_LOCK"; return 0
+    fi
+    log "board check: no answer ($(printf '%s' "$out" | tail -n 2 | tr '\n' ' ')); resetting the board"
+    bash -c 'cd kernel && source load-esp32.sh >/dev/null 2>&1 && make -s reset' >>"$LOGS/driver.log" 2>&1 ||
+        log "board check: make reset failed"
+    sleep 10
+    if out=$(make -s -C kernel board-test-off 2>&1); then
+        log "board check: the board answers after the reset"
+        rm -f "$TEST_LOCK"; return 0
+    fi
+    log "board check: still no answer after the reset ($(printf '%s' "$out" | tail -n 2 | tr '\n' ' '))"
+    rm -f "$TEST_LOCK"
+    return 1
+}
 
 # Reads a transcript's tail; prints "limit <wait_seconds>", "error 0" or "none 0".
 # An API error counts only while it is the last entry and the file has been idle ERROR_SETTLE seconds.
@@ -244,7 +299,7 @@ run_session() {
     fi
     wid=$(tmux new-window -P -F '#{window_id}' -n "q$n" -c "$PWD" -e "QUEUE_MARKER=$PWD/$marker" \
         bash -c 'claude "$@" 2>>"$0"' "$PWD/$LOGS/driver.log" "${args[@]}")
-    local start=$SECONDS stop_seen=0 kind
+    local start=$SECONDS stop_seen=0 reminded=0 kind
     OUTCOME=error WAIT=0
     while :; do
         sleep "$POLL"
@@ -257,7 +312,18 @@ run_session() {
         fi
         if [ "$stop_seen" = 1 ] && [ -e "$transcript" ] &&
            [ $(( $(date +%s) - $(stat -c %Y "$transcript") )) -ge "$IDLE_DONE" ]; then
-            log "item $n: ended without a report entry"; OUTCOME=done; break
+            if [ "$reminded" = 0 ]; then
+                # The turn ended without a report: maybe it stopped to wait, maybe it forgot. Ask once.
+                log "item $n: turn ended without a report entry; reminding the session"
+                rm -f "$marker"; stop_seen=0; reminded=1
+                tmux send-keys -t "$wid" -l "Queue driver: your turn ended, but $REPORT has no entry for this item. Finish any work still running, in the foreground, then write the report entry (DONE or SKIPPED) as the Unattended rules say, and end your turn."
+                sleep 1; tmux send-keys -t "$wid" Enter
+                continue
+            fi
+            log "item $n: ended without a report entry, even after the reminder"
+            printf '## %s\n\nENDED without a report entry, even after a reminder; see the transcript of session %s.\n\n' \
+                "$item" "$sid" >> "$REPORT"
+            OUTCOME=done; break
         fi
         if ! window_alive "$wid"; then log "item $n: the session's window closed by itself"; OUTCOME=error; break; fi
         if [ $(( SECONDS - start )) -ge "$MAX_ITEM_SECONDS" ]; then OUTCOME=timeout; break; fi
@@ -265,9 +331,17 @@ run_session() {
     window_alive "$wid" && tmux kill-window -t "$wid"
 }
 
-n=0
+n=0 STOPPED=
+test_lock_before=1   # a TEST.lock there before the queue starts is someone else's
 TASK_RE='^[0-9]+(\.[0-9]+)*[a-z]*[0-9]*(\+[0-9]+(\.[0-9]+)*[a-z]*[0-9]*)*'
 while line=$(next_item) && [ -n "$line" ]; do
+    if ! board_check "$test_lock_before"; then
+        STOPPED="the board does not answer over the debug USB port, even after a reset"
+        log "queue stopped: $STOPPED; the remaining items stay in $NEXT"
+        printf '## Queue stopped\n\nSTOPPED before "%s": %s (`make board-test-off` fails; details in driver.log). The remaining items stay in %s. Check the board (cables, `make reset`, `make board-test-off` in kernel/), then start the queue again.\n\n' \
+            "$line" "$STOPPED" "$NEXT" >> "$REPORT"
+        break
+    fi
     n=$((n + 1))
     # "<task> <note>": split off the note; any other line is the item as a whole.
     item=$line note=
@@ -281,6 +355,7 @@ while line=$(next_item) && [ -n "$line" ]; do
     MODEL_ARGS=(--model "$model")
     log "item $n: $item${note:+ (note: $note)} (model $model, session $sid)"
     head_before=$(git rev-parse HEAD)
+    if [ -e "$TEST_LOCK" ]; then test_lock_before=1; else test_lock_before=0; fi
     mode=new errors=0
     while :; do
         run_session "$n" "$mode" "$item" "$sid" "$note"
@@ -321,6 +396,12 @@ done
 rm -f "$LOCK"
 log "queue finished"
 summary=$(grep -cE '^(DONE)' "$REPORT"; true)
+message="Dev queue finished ($n items, $summary done). Report: .claude/QUEUE_REPORT.md"
+if [ -n "$STOPPED" ]; then
+    message="Dev queue STOPPED after $n items ($summary done): $STOPPED. Report: .claude/QUEUE_REPORT.md"
+    scripts/notify-slack.sh "*Queue stopped* $STOPPED. $summary of $n items done; the rest wait in NEXT.txt." ||
+        log "slack notification failed"
+fi
 claude -p --model haiku --permission-mode auto \
-    "Call the PushNotification tool (load it with ToolSearch select:PushNotification) with this message, then stop: 'Dev queue finished ($n items, $summary done). Report: .claude/QUEUE_REPORT.md'" \
+    "Call the PushNotification tool (load it with ToolSearch select:PushNotification) with this message, then stop: '$message'" \
     >/dev/null 2>&1 || log "push notification failed"

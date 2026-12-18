@@ -23,7 +23,7 @@ static bool has_ext(const char *name, const char *ext)
     return dot && strcasecmp(dot + 1, ext) == 0;
 }
 
-// ".fvb.gz": the image format, gzipped (pixed reads and writes it).
+// ".fvb.gz": the image format, gzipped (imgview and pixed read it).
 static bool has_fvb_gz_ext(const char *name)
 {
     size_t len = strlen(name);
@@ -45,8 +45,9 @@ open_opener open_with(const char *name, const unsigned char *head, size_t n, boo
 {
     if (exec)
         return gui ? OPEN_SELF : OPEN_TERM;   // an executable ELF or #! script: a window program alone, else in a terminal
-    if (has_ext(name, "fvb") || has_fvb_gz_ext(name))
-        return OPEN_PIXED;
+    if (has_ext(name, "fvb") || has_fvb_gz_ext(name) || has_ext(name, "png") || has_ext(name, "jpg") ||
+        has_ext(name, "jpeg") || has_ext(name, "gif") || has_ext(name, "bmp"))
+        return OPEN_IMGVIEW;   // editing an FVB is File > Edit in Pixel Editor, in the viewer
     if (has_ext(name, "md"))
         return OPEN_MDVIEW;
     if (has_ext(name, "wav") || has_ext(name, "mp3") || has_ext(name, "mod") || has_ext(name, "xm"))
@@ -67,8 +68,8 @@ const char *open_prog(open_opener o)
         return "/sys/wm/term";
     case OPEN_HEXEDIT:
         return "/sys/wm/hexedit";
-    case OPEN_PIXED:
-        return "/sys/wm/pixed";
+    case OPEN_IMGVIEW:
+        return "/sys/wm/imgview";
     case OPEN_MDVIEW:
         return "/sys/wm/mdview";
     case OPEN_PLAYER:

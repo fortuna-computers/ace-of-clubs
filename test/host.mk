@@ -237,6 +237,10 @@ TESTS += test_mdview
 test_mdview_SRC   = ../programs/wm/mdview/test/test_mdview.c ../programs/wm/mdview/mdview_link.c
 test_mdview_FLAGS = -I ../programs/wm/mdview
 
+TESTS += test_imgview
+test_imgview_SRC   = ../programs/wm/imgview/test/test_imgview.c ../programs/wm/imgview/iv_core.c
+test_imgview_FLAGS = -I ../programs/wm/imgview
+
 TESTS += test_help_tree
 test_help_tree_SRC   = ../programs/wm/help/test/test_help_tree.c ../programs/wm/help/help_tree.c ../sdk/md4c/md4c.c
 test_help_tree_FLAGS = -I ../programs/wm/help -I ../sdk/md4c -DDOC_DIR=\"../doc\"

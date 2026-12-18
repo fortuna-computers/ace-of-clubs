@@ -5,15 +5,15 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-typedef enum { OPEN_NOTEPAD, OPEN_TERM, OPEN_HEXEDIT, OPEN_PIXED, OPEN_MDVIEW, OPEN_PLAYER, OPEN_SELF } open_opener;
+typedef enum { OPEN_NOTEPAD, OPEN_TERM, OPEN_HEXEDIT, OPEN_IMGVIEW, OPEN_MDVIEW, OPEN_PLAYER, OPEN_SELF } open_opener;
 
 // head = the file's first bytes (up to 512; n may be 0 for an empty file).
 // exec: the file has an execute bit (ELF or `#!`), whatever its name: it runs in the terminal, or by itself
 // (OPEN_SELF) when gui says it is a window program (open_is_gui).
-// Otherwise `.fvb` in pixed, `.md` in mdview, `.wav` in player, a text extension in the notepad (compared
+// Otherwise a picture (`.png .jpg .jpeg .gif .bmp .fvb .fvb.gz`) in imgview, `.md` in mdview, `.wav` in player, a text extension in the notepad (compared
 // case-insensitively); otherwise a NUL in head means hexedit, else notepad.
 open_opener open_with(const char *name, const unsigned char *head, size_t n, bool exec, bool gui);
-// NULL for OPEN_SELF (the file is its own program); otherwise "/sys/wm/notepad", "/sys/wm/term", "/sys/wm/hexedit", "/sys/wm/pixed" "/sys/wm/mdview" or "/sys/wm/player".
+// NULL for OPEN_SELF (the file is its own program); otherwise "/sys/wm/notepad", "/sys/wm/term", "/sys/wm/hexedit", "/sys/wm/imgview", "/sys/wm/mdview" or "/sys/wm/player".
 const char *open_prog(open_opener o);
 
 // True if the executable at `path` is a window program: an ELF with a section named ".ace.gui"

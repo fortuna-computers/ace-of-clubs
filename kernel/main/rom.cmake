@@ -36,6 +36,7 @@ set(program_stack_size_play 32768)   # minimp3 decoder scratch (11.11c)
 set(program_stack_size_player 32768) # the decode runs in a ui_watch_fd callback on the main thread
 set(program_stack_size_mdview 32768)  # the image decode runs in a UI_IMAGE callback (17.6d); doc/developer/image.md says 16 KB for the decode, to start: measure
 set(program_stack_size_help 32768)    # as mdview
+set(program_stack_size_imgview 32768) # the decode runs on the main thread (9.26): measure the peak
 set(program_stack_size_gopherwin 32768)  # 4 KB URL buffers in a few frames, the Markdown layout (17.1d): measure
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
@@ -128,6 +129,9 @@ set(program_cflags_ide -w)
 # pixed reads and writes .fvb.gz: zlib (upstream unchanged, so -w like gzip).
 set(program_sources_pixed ${ACE_UI} ${ACE_ZLIB} ${ACE_UTIL_PATH})
 set(program_cflags_pixed -w)
+# imgview gunzips .fvb.gz with zlib (as pixed) and links the image library.
+set(program_sources_imgview ${ACE_UI} ${ACE_IMAGE} ${ACE_ZLIB} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+set(program_cflags_imgview -w)
 # The Lua binding of the widget library (programs/lualib/ui.so) links it too.
 set(program_sources_ui.so ${ACE_UI})
 # So does the Lua binding of the game library (programs/lualib/game.so).

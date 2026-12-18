@@ -30,6 +30,7 @@ Gopher = /sys/wm/gopherwin
 Terminal = /sys/wm/term
 IDE = /sys/wm/ide
 Synthesizer = /sys/wm/synth
+Image Viewer = /sys/wm/imgview
 Pixel Editor = /sys/wm/pixed
 Hex Editor = /sys/wm/hexedit
 I2C Bus = /sys/wm/i2cgui

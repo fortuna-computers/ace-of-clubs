@@ -44,7 +44,8 @@ Enter or a double-click opens the selected entry:
   - a file with the extension `.txt`, `.c`, `.h`, `.lua`, `.conf`, `.ini`,
     `.menu`, `.sh` or `.shrc` opens in `/sys/wm/notepad`;
   - a file with the extension `.md` opens in the Markdown viewer (`/sys/wm/mdview`);
-  - a file with the extension `.fvb` or `.fvb.gz` opens in the pixel editor (`/sys/wm/pixed`);
+  - a file with the extension `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.fvb` or `.fvb.gz` opens in the
+    [Image Viewer](imgview.md) (`/sys/wm/imgview`), which can hand an FVB file to the pixel editor;
   - any other file opens in the text editor unless its first 512 bytes hold a
     zero byte, then in the hex editor (`/sys/wm/hexedit`).
 

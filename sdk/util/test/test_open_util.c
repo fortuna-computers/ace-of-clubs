@@ -48,9 +48,12 @@ static void test_open(void)
     CHECK(open_with("x.lua", txt, 5, true, false) == OPEN_TERM);   // an executable "#!" script
     CHECK(open_with("x.lua", txt, 5, false, false) == OPEN_NOTEPAD);
     CHECK(open_with("data.bin", bin, 4, false, false) == OPEN_HEXEDIT);
-    CHECK(open_with("a.fvb", bin, 4, false, false) == OPEN_PIXED && open_with("A.FVB", txt, 5, false, false) == OPEN_PIXED);
-    CHECK(open_with("cat.fvb.gz", bin, 4, false, false) == OPEN_PIXED && open_with("x.gz", bin, 4, false, false) == OPEN_HEXEDIT);
-    CHECK(strcmp(open_prog(OPEN_PIXED), "/sys/wm/pixed") == 0);
+    CHECK(open_with("a.fvb", bin, 4, false, false) == OPEN_IMGVIEW && open_with("A.FVB", txt, 5, false, false) == OPEN_IMGVIEW);
+    CHECK(open_with("cat.fvb.gz", bin, 4, false, false) == OPEN_IMGVIEW && open_with("x.gz", bin, 4, false, false) == OPEN_HEXEDIT);
+    CHECK(open_with("a.png", bin, 4, false, false) == OPEN_IMGVIEW && open_with("a.JPG", bin, 4, false, false) == OPEN_IMGVIEW);
+    CHECK(open_with("a.jpeg", bin, 4, false, false) == OPEN_IMGVIEW && open_with("a.Gif", bin, 4, false, false) == OPEN_IMGVIEW);
+    CHECK(open_with("a.bmp", bin, 4, false, false) == OPEN_IMGVIEW && open_with("a.png.txt", txt, 5, false, false) == OPEN_NOTEPAD);
+    CHECK(strcmp(open_prog(OPEN_IMGVIEW), "/sys/wm/imgview") == 0);
     CHECK(open_with("empty", NULL, 0, false, false) == OPEN_NOTEPAD);
     CHECK(open_with("notes", txt, 5, false, false) == OPEN_NOTEPAD);
     CHECK(!strcmp(open_prog(OPEN_NOTEPAD), "/sys/wm/notepad"));

@@ -12,6 +12,7 @@ Programs that open windows on the graphics card's screen.
 - [Player](player.md): play WAV, MP3 and MOD files
 - [Notepad](notepad.md): edit plain text
 - [IDE](ide.md): edit and run a project's files, with Git
+- [Image Viewer](imgview.md): look at PNG, JPEG, GIF, BMP and FVB pictures
 - [Pixel Editor](pixed.md): draw 16-color FVB images
 - [Hex Editor](hexedit.md): view and edit the bytes of a file
 - [I2C Bus](i2cgui.md): scan the I2C bus, read and write registers

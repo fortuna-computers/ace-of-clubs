@@ -86,7 +86,7 @@ ROM file has no date). Both truncate to `n` bytes with a `'\0'`.
 ## `<open_util.h>`
 
 ```c
-typedef enum { OPEN_NOTEPAD, OPEN_TERM, OPEN_HEXEDIT, OPEN_PIXED, OPEN_MDVIEW, OPEN_PLAYER, OPEN_SELF } open_opener;
+typedef enum { OPEN_NOTEPAD, OPEN_TERM, OPEN_HEXEDIT, OPEN_IMGVIEW, OPEN_MDVIEW, OPEN_PLAYER, OPEN_SELF } open_opener;
 open_opener open_with(const char *name, const unsigned char *head, size_t n, bool exec, bool gui);
 const char *open_prog(open_opener o);
 bool open_is_gui(const char *path, const unsigned char *head, size_t n);
@@ -97,7 +97,7 @@ The table File Manager uses to open a file. `open_with` picks the program from t
 name, its first bytes (`head`, up to 512; `n` may be 0) and two flags. `exec` (the file has
 the execute bit, an ELF or a `#!` script, whatever its name) runs it in `OPEN_TERM`, or by
 itself (`OPEN_SELF`) when `gui` says it is a window program. Otherwise the extension
-decides, compared without regard to case: `.fvb` and `.fvb.gz` in `OPEN_PIXED`, `.md` in
+decides, compared without regard to case: `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.fvb` and `.fvb.gz` in `OPEN_IMGVIEW`, `.md` in
 `OPEN_MDVIEW`, `.wav`, `.mp3`, `.mod` and `.xm` in `OPEN_PLAYER`, `.txt`, `.c`, `.h`,
 `.lua`, `.conf`, `.ini`, `.menu`, `.sh` and `.shrc` in `OPEN_NOTEPAD`; any other file with a
 NUL byte in `head` goes to `OPEN_HEXEDIT`, the rest to `OPEN_NOTEPAD`.

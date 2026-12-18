@@ -26,7 +26,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 9.4 Useful apps. |  |  |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
-| 9.26 Image viewer `imgview`: PNG, JPEG, GIF, BMP and FVB fitted to the window; Files opens images in it (`modules/apps/imgview.md`); plan `imgview.md` → after 17.6b. | ✅ | M | Sonnet |
 
 ### 12. Project webpage
 
@@ -305,6 +304,7 @@ What the shell (3) needs from the kernel.
 - [x] 9.21 File Manager (`programs/wm/files/`): "home" root at the top of the tree (`$HOME`), and the start folder.
 - [x] 9.22 WM applications no longer open with a terminal window from File Manager (`WM_GUI_PROGRAM()`, `files_gui.c`).
 - [x] 9.23 Settings > Processes > Memory: the free-memory text fits its label ("120 KB free, largest 96 KB").
+- [x] 9.26 Image viewer `imgview` (`programs/wm/imgview/`, `modules/apps/imgview.md`, `doc/user/apps/gui/imgview.md`, `test/board/imgview.t`; Files opens images in it; developed 2026-12-18).
 - [x] 9.24 Little internal RAM free (~64 KB with the WM): expected, no bug; measured 2026-12-17 (`modules/kernel/memory.md` "Internal RAM budget").
 - 9.17 Game library (open parts in Part 1).
   - [x] 9.17a Windowed core: `sdk/game/`, `gamedemo`, `gametest` (5cbd515).

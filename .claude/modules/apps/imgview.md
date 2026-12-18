@@ -4,7 +4,10 @@ A window program that shows one picture (PNG, JPEG, GIF, BMP, FVB, `.fvb.gz`) fi
 
 ## Code map
 
-(Written by 9.26.)
+- `programs/wm/imgview/imgview.c`: the window (a backdrop widget `area_proc` that paints the face and the empty-state text and takes Left/Right; a `ui_image` child; a status label), menus, one card image slot reused for every upload, the 300 ms resize timer, `UI_LOST` re-upload, Previous/Next (`step`), Edit (spawns `/sys/wm/pixed`), gunzip of `.fvb.gz` with zlib.
+- `programs/wm/imgview/iv_core.[ch]`: pure helpers (`iv_is_image`, `iv_is_fvb`, `iv_neighbor`, `iv_center`), host test `test/test_imgview.c`.
+- Build: `kernel/main/rom.cmake` (`program_sources_imgview`, stack 32 KB, `-w` for zlib); Start menu line in `programs/etc/start.menu`; Files and ftpwin open images through `OPEN_IMGVIEW` in `sdk/util/open_util.c`.
+- Board test: `test/board/imgview.t` (a window per format and `big.jpg`).
 
 ## Decisions
 

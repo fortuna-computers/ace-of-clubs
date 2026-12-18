@@ -26,6 +26,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 9.4 Useful apps. |  |  |  |
 | &nbsp;&nbsp;&nbsp;9.4f Settings app (`modules/apps/settings.md`): c input page (keyboard layout only), waits for a card change: prompt `.claude/card-prompts/card-keyboard-layout.md`, to paste into a card session. |  |  |  |
+| &nbsp;&nbsp;&nbsp;9.4h Settings: RAM drive page, change its size and whether it is created at startup (`fs.tmp_size`, 14.25a). |  |  |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
 | 9.26 Image viewer: a window program that opens PNG, JPEG, GIF, BMP and FVB files (from Files too) → after 17.6b. |  |  |  |
 
@@ -58,6 +59,8 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.1e `gopherwin`: search, downloads, telnet, `h` items, Save Page As, Find → after 17.1c, 17.1d. | `.claude/plans/gopher-items.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items → after 17.6 (plan it once 17.6 is planned). |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.2e `ftpwin`: bookmarks for sites (save a host, user and folder; pick one to connect). |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.2f `ftpwin`: the Connect dialog fills in the default FTP port (21) by default. |  |  |  |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |

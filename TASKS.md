@@ -25,7 +25,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 9.4 Useful apps. |  |  |  |
-| &nbsp;&nbsp;&nbsp;9.4h Settings: RAM drive page, change its size and whether it is created at startup (`fs.tmp_size`, 14.25a); plan `settings-ramdisk.md`. | ✅ | S |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
 | 9.26 Image viewer `imgview`: PNG, JPEG, GIF, BMP and FVB fitted to the window; Files opens images in it (`modules/apps/imgview.md`); plan `imgview.md` → after 17.6b. | ✅ | M | Sonnet |
 
@@ -281,6 +280,7 @@ What the shell (3) needs from the kernel.
 - 9.4 Useful apps (open parts in Part 1).
   - [x] 9.4a Wi-Fi config app.
   - [x] 9.4b Calendar drop-down under the bar's clock.
+  - [x] 9.4h Settings RAM drive page (`page_ramdisk.c`: `fs.tmp_size`, Create now, Delete now).
   - [x] 9.4g Settings Processes page: g1 `ace_mem_info`, g2 the page.
   - [x] 9.4f Settings app: a Background and Appearance pages (6e18759), b Date & time and System pages (1946113); c Input page dropped (2026-12-17: the layout is set on the graphics card).
   - [x] 9.4c Calculator, Standard and Programmer: a engines (`programs/calc/calc_std`, `calc_prog`), b the window (`/sys/calc`, `modules/apps/calc.md`).

@@ -496,6 +496,7 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- Settings RAM drive page (9.4h; `settings.t` only checks that the app runs): toggle *Create at startup* and Apply, reboot and see `/tmp`; *Create now* with a size picked but not applied; *Delete now* with a file open (`vi /tmp/x`): the second question, and that vi then gets errors; a `fs.tmp_size = 1536K` in the file shows "Custom (1536K)".
 - Files after 17.2h1 (the open table moved to `sdk/util/open_util`, host `test_open_util`): on the card, open a `.txt` (notepad), a `.md` (mdview), a binary (hexedit) and an executable from Files; an unreadable file and a missing program show "Can't open ..." (no board run could click them unattended).
 - **Terminal inset (16.42)**: `term` with Side inset 2 and Top inset 1 (Edit > Settings): the scroll bar stays at the window's right edge, full height; empty space on all four sides of the text; selecting by dragging from the empty space works.
 - **Fast window drag (9.25a)**: drag the Calculator around very fast for a while with the UART console open. Expected: no plain block left on the desktop and no `event ring full: dropped N Exposes` warning. A block without the warning means the loss is elsewhere (TASKS 9.25b). Non-Expose drops only are harmless.

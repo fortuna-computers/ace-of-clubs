@@ -1,5 +1,6 @@
 #include <errno.h>
 #include "settings_text.h"
+#include <size_util.h>
 
 #include <ctype.h>
 #include <stdio.h>
@@ -340,4 +341,33 @@ void stx_service_error(const char *verb, const char *name, int err, char *out, s
     default:           why = strerror(err); break;
     }
     snprintf(out, size, "Can't %s %s: %s.", verb, name, why);
+}
+
+// ---- RAM drive page ---------------------------------------------------------------------------
+
+const char *const stx_tmp_sizes[STX_TMP_SIZES] = { "64K", "128K", "256K", "512K", "1M", "2M", "3M", "4M" };
+
+int stx_tmp_size_index(const char *value)
+{
+    for (int i = 0; i < STX_TMP_SIZES; i++)
+        if (strcmp(value, stx_tmp_sizes[i]) == 0)
+            return i;
+    return -1;
+}
+
+bool stx_tmp_size_ok(const char *value)
+{
+    uint32_t bytes;
+    return size_parse(value, &bytes) == 0 && bytes >= 64u * 1024 && bytes <= 4u * 1024 * 1024;
+}
+
+void stx_tmp_status(const ace_mount_t *m, int n, char *out, size_t size)
+{
+    for (int i = 0; i < n; i++)
+        if (strcmp(m[i].path, "/tmp") == 0) {
+            snprintf(out, size, "/tmp: %u KB, %u KB free", (unsigned)(m[i].size / 1024),
+                     (unsigned)(m[i].free / 1024));
+            return;
+        }
+    snprintf(out, size, "No RAM drive");
 }

@@ -40,7 +40,7 @@ Settings are read when the program that uses them needs them; some, such as
 | Setting | Default | Meaning |
 |---|---|---|
 | `init.session` | `wm` | what `init` starts: `wm` (window manager and shell) or `sh` (shell only) |
-| `fs.tmp_size` | `1M` | the size of the RAM drive `/tmp` that `init` creates at boot: 64K to 4M (`K` and `M` suffixes); empty or `0`: no drive ([ramdisk](apps/shell/ramdisk.md)) |
+| `fs.tmp_size` | `1M` | the size of the RAM drive `/tmp` that `init` creates at boot: 64K to 4M (`K` and `M` suffixes); empty or `0`: no drive ([ramdisk](apps/shell/ramdisk.md); Settings, [RAM drive page](apps/gui/settings.md#ram-drive)) |
 | `init.services` | empty | the services `init` starts at boot, separated by spaces ([init](apps/shell/init.md#services)) |
 | `services.NAME` | `telnetd`, `httpd` | a service: the command `init` runs for `NAME`, at most 8 ([init](apps/shell/init.md#services)) |
 | `remote.password` | not set | the password of the remote-access servers (`telnetd`, `httpd`); 1 to 64 bytes, required by them |

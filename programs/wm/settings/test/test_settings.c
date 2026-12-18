@@ -536,6 +536,38 @@ static void test_services_text(void)
     assert(strstr(s, strerror(EACCES)) != NULL);
 }
 
+static void test_ramdisk_text(void)
+{
+    for (int i = 0; i < STX_TMP_SIZES; i++)
+        assert(stx_tmp_size_index(stx_tmp_sizes[i]) == i);
+    assert(stx_tmp_size_index("1536K") == -1);
+    assert(stx_tmp_size_index("1m") == -1);
+    assert(stx_tmp_size_index("") == -1);
+    assert(stx_tmp_size_index("0") == -1);
+
+    const char *good[] = { "64K", "4M", "65536", "1536K" };
+    const char *bad[] = { "32K", "5M", "4097K", "abc", "", "1G" };
+    for (size_t i = 0; i < sizeof good / sizeof good[0]; i++)
+        assert(stx_tmp_size_ok(good[i]));
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        assert(!stx_tmp_size_ok(bad[i]));
+
+    ace_mount_t m[3];
+    memset(m, 0, sizeof m);
+    strcpy(m[0].path, "/sys");
+    strcpy(m[1].path, "/sd");
+    strcpy(m[2].path, "/tmp");
+    m[2].size = 1048576;
+    m[2].free = 1027072;
+    char s[64];
+    stx_tmp_status(m, 3, s, sizeof s);
+    assert(!strcmp(s, "/tmp: 1024 KB, 1003 KB free"));
+    stx_tmp_status(m, 2, s, sizeof s);
+    assert(!strcmp(s, "No RAM drive"));
+    stx_tmp_status(m, 0, s, sizeof s);
+    assert(!strcmp(s, "No RAM drive"));
+}
+
 int main(void)
 {
     test_model();
@@ -552,6 +584,7 @@ int main(void)
     test_processes_text();
     test_empty_model();
     test_services_text();
+    test_ramdisk_text();
     puts("test_settings: ok");
     return 0;
 }

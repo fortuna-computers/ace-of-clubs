@@ -100,7 +100,7 @@ set(program_sources_uitest ${ACE_UI_MD} ${ACE_UI_CODE})
 list(REMOVE_DUPLICATES program_sources_uitest)
 set(program_sources_uidemo ${program_sources_uitest})
 set(program_sources_wificonf ${ACE_UI})
-set(program_sources_settings ${ACE_UI} ${ACE_SERVICE})
+set(program_sources_settings ${ACE_UI} ${ACE_SERVICE} ${ACE_UTIL_SIZE})
 set(program_sources_calc ${ACE_UI})
 # player reuses play's time and seek helpers (programs/sh/play/play_core.c).
 set(PLAY_DIR "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/play")

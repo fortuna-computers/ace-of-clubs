@@ -60,6 +60,17 @@ bool stx_proc_killable(const ace_proc_info_t *p);
 // window manager and one for self (this program).
 void stx_kill_question(const ace_proc_info_t *p, int self, char *out, size_t size);
 
+// ---- RAM drive page (task 9.4h) -------------------------------------------------------------
+// The size drop-down's items, in order; the text is the value written to fs.tmp_size.
+extern const char *const stx_tmp_sizes[];
+enum { STX_TMP_SIZES = 8 };
+// Its place in the list (exact text), or -1.
+int stx_tmp_size_index(const char *value);
+// size_parse accepts it and it is 64K..4M (what ace_fs_ram_create takes).
+bool stx_tmp_size_ok(const char *value);
+// "/tmp: 1024 KB, 1003 KB free" from the mount list (the ramdisk program's wording), or "No RAM drive".
+void stx_tmp_status(const ace_mount_t *m, int n, char *out, size_t size);
+
 // ---- Services page (task 9.13) ----------------------------------------------------
 // One list row, fixed-width columns: name, state name, pid (blank when 0), boot
 // ("yes" or blank). Uses the pending boot flag, not the running one. Fits 42 cells.

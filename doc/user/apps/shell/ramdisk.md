@@ -16,7 +16,7 @@ ramdisk delete [-f]
 - `ramdisk create [SIZE]`: makes the drive, formatted and mounted at `/tmp`. `SIZE` is a number with an optional `K` or `M` (`512K`, `2M`, `65536`), from 64K to 4M; the default is 1M. The size is rounded up to 4 KB and taken from memory at once.
 - `ramdisk delete`: unmounts `/tmp` and frees its memory. With files open on it, it refuses; `-f` closes them first (the programs that held them get errors). With no drive it does nothing and succeeds.
 
-`init` creates a 1 MB drive at boot (setting `fs.tmp_size`, see [Configuration](../../configuration.md)). Everything on the drive is lost when it is deleted or the computer resets. To change the size, delete and create it again.
+`init` creates a 1 MB drive at boot (setting `fs.tmp_size`, see [Configuration](../../configuration.md)). Everything on the drive is lost when it is deleted or the computer resets. To change the size, delete and create it again, or use the RAM drive page of [Settings](../gui/settings.md#ram-drive).
 
 ## Errors
 

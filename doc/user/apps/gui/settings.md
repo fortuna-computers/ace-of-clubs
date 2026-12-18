@@ -23,6 +23,7 @@ The pages:
 - **Date & time**: set the clock by hand, the UTC offset, network time (NTP)
   and the format of the clock in the menu bar.
 - **System**: the hostname and the SD card.
+- **RAM drive**: whether `/tmp` is created at startup and its size, and buttons to create or delete it now.
 - **Processes**: the memory and the running programs, and a way to end one.
 - **Services**: the services init keeps running, with Start, Stop and Restart, and whether each starts at boot.
 
@@ -74,6 +75,20 @@ The pages:
   open on it, it says how many and does nothing. **Mount SD** mounts a card
   that was inserted or ejected. Both act at once. After an eject there is no
   `/sd/etc/system.conf`, so Apply on any page says it can't save.
+
+### RAM drive
+
+- **Create at startup** and **Size** (64K to 4M) set `fs.tmp_size`, the RAM drive `/tmp` that
+  `init` creates at boot. They are saved with **Apply** and take effect at the next boot. Unchecked
+  saves `0` (no drive); **Restore defaults** goes back to 1M at startup. A size in the file that is
+  not in the list shows as an extra item, **Custom (...)**, and Apply refuses a custom size outside
+  64K to 4M.
+- The status line shows the drive now, like `ramdisk` ("/tmp: 1024 KB, 1003 KB free", or "No RAM
+  drive"), and refreshes every 2 seconds.
+- **Create now** makes the drive with the size shown in the list, whether it is applied or not
+  (enabled only with no drive). **Delete now** asks first, since every file on `/tmp` is lost; if
+  programs have files open on it, a second question offers to delete anyway (they get errors).
+  Both act at once and are not part of Apply. To resize the drive, delete it and create it again.
 
 ### Processes
 

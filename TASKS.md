@@ -56,7 +56,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.1 Gopher: a GUI application `gopherwin` on the Markdown view (`modules/apps/gopher.md`, "Gopher GUI (17.1)"). | | | — |
-| &nbsp;&nbsp;&nbsp;17.1a The Gopher library in the SDK (`sdk/gopher/`, moved from the terminal client). | `.claude/plans/gopher-sdk.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1b Gopher pages as Markdown (board smoke check first, then the converter) → after 17.1a. | `.claude/plans/gopher-md.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1c Find in the Markdown view (`ui_md_find`). | `.claude/plans/ui-md-find.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1d `gopherwin`: window, fetch worker, navigation, Start menu, board test → after 17.1b. | `.claude/plans/gopher-gui.md` | M | Opus |
@@ -445,3 +444,4 @@ What the shell (3) needs from the kernel.
 - [x] 17.2c2 `ftpwin`: Download/Upload buttons, the queue, progress, Stop, overwrite question, quit question (`ftp_queue`, `doc/user/apps/gui/ftp.md`); done 2026-12-17 (not driven by the battery: COVERAGE `ftpwin.t`).
 - [x] 17.2c3 `ftpwin`: remote New Folder/Rename/Delete, drag and drop, folder transfers (`ftp_walk`, `doc/user/apps/gui/ftp.md`); done 2026-12-17 (hand checks in COVERAGE `ftpwin.t`).
 - [x] 17.2a2 FTP library: the session (`sdk/ftp/ftp.[ch]`, `ACE_FTP`, fake-server host test, `doc/developer/ftp.md`; done 2026-12-17).
+- [x] 17.1a Gopher library in the SDK (`sdk/gopher/`, `ACE_GOPHER`, `gopher_text` stays in the terminal client, `doc/developer/gopher.md`, `test_gopher_lib`); done 2026-12-17.

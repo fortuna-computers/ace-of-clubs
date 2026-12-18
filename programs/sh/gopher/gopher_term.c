@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "gopher_menu.h"
+#include "gopher_text.h"
 
 #define ESC_WAIT_MS 20   // a lone Esc is told from an arrow key by this wait
 

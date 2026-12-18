@@ -1,7 +1,7 @@
 # Other libraries in the SDK
 
 Besides the [zlib](zlib.md), [libgit2](libgit2.md) and audio readers
-([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)) the [util library](util.md), the [HTTP library](http.md) and the [FTP library](ftp.md), the SDK carries four third-party
+([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)) the [util library](util.md), the [HTTP library](http.md), the [FTP library](ftp.md) and the [Gopher library](gopher.md), the SDK carries four third-party
 libraries. Each is upstream's code, unchanged, and a static part of your program:
 nothing here is in the kernel's ABI. Add the library's sources to the program
 (`SOURCES` in CMake, a prerequisite in make, as for [zlib](zlib.md)) and, where

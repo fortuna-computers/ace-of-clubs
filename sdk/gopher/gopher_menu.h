@@ -1,5 +1,5 @@
 // gopher: what the server sent, as lines of a menu or of a text; the item
-// types; display helpers (clip, wrap, find). Pure.
+// types. Pure.
 #pragma once
 #include <stddef.h>
 
@@ -57,13 +57,3 @@ void gopher_line_url(const gopher_page_t *p, int i, gopher_url_t *u);
 // Line i of a menu as the batch mode prints it: LABEL DISPLAY, and for a
 // selectable item a tab and its URL. No line end.
 void gopher_menu_line(const gopher_page_t *p, int i, char *buf, size_t size);
-
-// Display helpers; a character is one UTF-8 sequence, one column.
-size_t gopher_chars(const char *s);                          // characters in s
-size_t gopher_clip(const char *s, int cols);                 // bytes of the longest prefix of at most cols characters
-const char *gopher_tail(const char *s, int cols);            // start of the longest suffix of at most cols characters
-// The row of a wrapped line that starts at byte off ends before the returned
-// offset; it is the last row when the result reaches strlen(line).
-size_t gopher_wrap_next(const char *line, size_t off, int cols);
-// Case-insensitive (ASCII) substring test.
-int gopher_find(const char *text, const char *needle);

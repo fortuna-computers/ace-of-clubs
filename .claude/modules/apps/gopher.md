@@ -6,6 +6,9 @@ The Gopher library shared by the terminal client `gopher` (8.10, `programs/sh/go
 
 (Written by 17.1a and extended by each 17.1 subtask.)
 
+- `sdk/gopher/` (the library, recipe `ACE_GOPHER` in `sdk/ace.mk` and `sdk/ace-program.cmake`; API in `doc/developer/gopher.md`): `gopher_url.[ch]` URLs, `gopher_menu.[ch]` parsing and item types, `gopher_hist.[ch]` history, `gopher_net.[ch]` the fetch and the memory sink. Host test `sdk/gopher/test/test_gopher_lib.c` (128 checks).
+- `programs/sh/gopher/` (the terminal client): `gopher.c` (arguments, `-p`), `gopher_ui.[ch]` (the browser loop), `gopher_view.[ch]` (menu and text views), `gopher_term.[ch]` (terminal I/O), `gopher_text.[ch]` (display helpers: chars, clip, tail, wrap, find; pure). Host test `programs/sh/gopher/test/test_gopher.c` (22 checks, `gopher_text.c`). Board test `test/board/gopher.t`.
+
 ## Decisions
 
 - **2026-12-17, Gopher GUI (17.1).** Andre's choices:

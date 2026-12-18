@@ -37,7 +37,7 @@ ACE_BUILD ?= build
 ace_cross_prefix = $(patsubst %gcc,%,$(ACE_CC))
 
 ACE_CFLAGS  = -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections \
-              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/service -I $(ACE_SDK)/ui -I $(ACE_SDK)/game -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include -I $(ACE_SDK)/md4c -I $(ACE_SDK)/wav -I $(ACE_SDK)/mp3 -I $(ACE_SDK)/mod -I $(ACE_SDK)/xm -I $(ACE_SDK)/xm/compat -I $(ACE_SDK)/audiofile -I $(ACE_SDK)/util -I $(ACE_SDK)/http -I $(ACE_SDK)/ftp \
+              -I $(ACE_SDK)/include -I $(ACE_SDK)/fortuna_client -I $(ACE_SDK)/wm -I $(ACE_SDK)/service -I $(ACE_SDK)/ui -I $(ACE_SDK)/game -I $(ACE_SDK)/vterm/include -I $(ACE_SDK)/zlib/include -I $(ACE_SDK)/md4c -I $(ACE_SDK)/wav -I $(ACE_SDK)/mp3 -I $(ACE_SDK)/mod -I $(ACE_SDK)/xm -I $(ACE_SDK)/xm/compat -I $(ACE_SDK)/audiofile -I $(ACE_SDK)/util -I $(ACE_SDK)/http -I $(ACE_SDK)/ftp -I $(ACE_SDK)/gopher \
               -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1   # what zlib's ./configure would set (<zconf.h>)
 ACE_LDFLAGS = -shared -nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Bsymbolic \
               -Wl,-u,program_rodata_align
@@ -88,6 +88,9 @@ ACE_LIBGIT2_CFLAGS := -D_GNU_SOURCE -include $(ace_git)/ace/compat.h -Wno-incomp
 ACE_UTIL_NET := $(ACE_SDK)/util/net_util.c
 # The HTTP library (<url.h>, <http.h>): URLs and the HTTP/1.1 request builder and
 # response parser, the blocking client (<http_client.h>) and the network helpers it uses.
+# The Gopher library (gopher_url.h, gopher_menu.h, gopher_hist.h, gopher_net.h): URLs,
+# menu and text parsing, history and the blocking fetch, and the network helpers it uses.
+ACE_GOPHER := $(ACE_SDK)/gopher/gopher_url.c $(ACE_SDK)/gopher/gopher_menu.c $(ACE_SDK)/gopher/gopher_hist.c $(ACE_SDK)/gopher/gopher_net.c $(ACE_UTIL_NET)
 ACE_HTTP := $(ACE_SDK)/http/url.c $(ACE_SDK)/http/http.c $(ACE_SDK)/http/http_client.c $(ACE_UTIL_NET)
 # The FTP library (<ftp.h>, <ftp_url.h>, <ftp_reply.h>, <ftp_list.h>, 17.2a): the session, the
 # parsers and the network helpers it uses.
@@ -126,7 +129,7 @@ ACE_UI_MD := $(wildcard $(ACE_SDK)/ui/md/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
               $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/md/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
-              $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/util/*.h $(ACE_SDK)/http/*.h $(ACE_SDK)/ftp/*.h $(ACE_SDK)/wav/wav.h $(ACE_SDK)/mp3/minimp3.h $(ACE_SDK)/mp3/mp3.h $(ACE_SDK)/mod/mod.h $(ACE_SDK)/mod/micromod.h $(ACE_SDK)/mod/micromod.c $(ACE_SDK)/xm/xmfile.h $(ACE_SDK)/xm/xm.h $(ACE_SDK)/xm/xm_config.h $(ACE_SDK)/xm/compat/stdbit.h $(ACE_SDK)/xm/src/xm_internal.h $(ACE_SDK)/xm/src/xm.c $(ACE_SDK)/xm/src/load.c $(ACE_SDK)/xm/src/play.c $(ACE_SDK)/audiofile/audiofile.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
+              $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/util/*.h $(ACE_SDK)/http/*.h $(ACE_SDK)/ftp/*.h $(ACE_SDK)/gopher/*.h $(ACE_SDK)/wav/wav.h $(ACE_SDK)/mp3/minimp3.h $(ACE_SDK)/mp3/mp3.h $(ACE_SDK)/mod/mod.h $(ACE_SDK)/mod/micromod.h $(ACE_SDK)/mod/micromod.c $(ACE_SDK)/xm/xmfile.h $(ACE_SDK)/xm/xm.h $(ACE_SDK)/xm/xm_config.h $(ACE_SDK)/xm/compat/stdbit.h $(ACE_SDK)/xm/src/xm_internal.h $(ACE_SDK)/xm/src/xm.c $(ACE_SDK)/xm/src/load.c $(ACE_SDK)/xm/src/play.c $(ACE_SDK)/audiofile/audiofile.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
               $(wildcard $(ACE_SDK)/libgit2/ace/*.h $(ACE_SDK)/libgit2/include/*.h $(ACE_SDK)/libgit2/include/git2/*.h) \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 

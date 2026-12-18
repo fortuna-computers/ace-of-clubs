@@ -40,6 +40,7 @@ page:
   - [Util library (network helpers)](developer/util.md)
   - [HTTP library (URLs, HTTP/1.1)](developer/http.md)
   - [FTP library (sessions, listings)](developer/ftp.md)
+  - [Gopher library (URLs, menus, fetch)](developer/gopher.md)
   - [File formats (palette, FVB, FVF)](developer/formats.md)
   - [WAV reader](developer/wav.md)
   - [MP3 reader](developer/mp3.md)

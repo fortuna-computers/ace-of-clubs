@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "gopher_term.h"
+#include "gopher_text.h"
 
 #define LABEL_COLOR "\033[36m"
 #define ERROR_COLOR "\033[31m"

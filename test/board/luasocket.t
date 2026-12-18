@@ -25,6 +25,10 @@ ssl
 ssl.d.tl
 ssl.lua
 tl.lua
+tl_build.lua
+tl_refs.lua
+tl_run.lua
+tl_stdlib.luac
 ui.d.tl
 ui.so
 $ ls /sys/lualib/socket

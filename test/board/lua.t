@@ -97,6 +97,10 @@ ssl
 ssl.d.tl
 ssl.lua
 tl.lua
+tl_build.lua
+tl_refs.lua
+tl_run.lua
+tl_stdlib.luac
 ui.d.tl
 ui.so
 $ printf 'return {v = 42}\n' > mymod.lua; lua -e 'package.path = "./?.lua" print(require("mymod").v)'

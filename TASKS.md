@@ -40,7 +40,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.50c PNG read row by row, shrunk while reading. | plan: image-scaled | S |  |
 | &nbsp;&nbsp;&nbsp;16.50d Image Viewer on `img_decode_fit`, refusal messages, board fixtures and `images.t`. | plan: image-scaled | S |  |
 | 16.52 Internal RAM runs out after about 30 minutes of use (Andre, 2026-12-18): the system monitor showed RAM 92% used, 21 KB free, with PSRAM 38% used (4.9 MB free); then every program failed to start (`sh: fetch: Not enough space`, even `fetch` alone) until a reboot. Find what eats internal RAM (a leak per window or program start, the WM, lwIP/TLS buffers, task stacks of `STACK_INTERNAL_MAX` and below), and make a failed start say which memory ran out. Needs a measurement session: free internal heap after boot, after N window opens and closes, after N fetches. Plan `.claude/plans/ram-hunt.md` (a `memwatch` logger to run in daily use, and a `soak` script that loops scenarios on the bench; design points approved 2026-12-18). | plan: ram-hunt | M |  |
-| 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
+| 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). Fix decided 2026-12-18: card TX to GPIO 1 (UART1 RX), TTY merges both inputs (DECISIONS "Graphics card serial on its own pin (16.8)"); needs a plan (TTY interface) before the rewire. |  |  |  |
 
 
 
@@ -51,7 +51,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.1h `gopherwin` shows a small icon in place of every text label of an item type; the terminal client keeps the text (modules/apps/gopher.md "Gopher type icons (17.1h)"). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.1h2 `gopherwin`: 12x12 type icons (`icon:NAME` pictures) in menus. Needs 17.1h1. | plan: gopher-icons | S |  |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). Discussion notes (no CSS, parser options, forms as inline objects, shared model): TASK_NOTES "17.3". |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |
@@ -453,6 +452,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.2g `ftpwin`: no Modified column, Name and Size only (done 2026-12-18).
 - [x] 17.2i `ftpwin` bookmarks keep the password: `ftp_url_format` writes `user:pass@`, `bm_url_display` hides it on screen (`doc/user/apps/gui/ftp.md`; done 2026-12-18).
 - [x] 17.1h1 `ui_md`: pictures no taller than a line sit in the text (`C_IPIC` cells, wrap like a word); one ask, slot and budget charge per distinct `src` on a page (`lead[]`); done 2026-12-18.
+- [x] 17.1h2 `gopherwin`: 12x12 type icons (`icon:NAME` pictures from `gopher_icons.c`) replace the `[DIR]` labels in menus; done 2026-12-18.
 - [x] 17.6a `stb_image` v2.34 vendored in `sdk/stb/` (`ACE_STB`) and `imgsmoke` run on the board: all six fixtures decode, `big.jpg` (800x600) in 408 ms, 9.4 KB of stack, program 36 KB; waits for Andre's OK before 17.6b (`modules/apps/image.md`); done 2026-12-17.
 - [x] 17.6b The image library `sdk/image/` (`<image.h>`: decode, fit, FS/ordered/no dithering to the card's 16 colors, FVB; `doc/developer/image.md`, `modules/apps/image.md`); `imgsmoke -c`, `images.t`; done 2026-12-18.
 - [x] 17.6d `ui_md_images_from_files` (`sdk/ui/md/ui_md_files.c`); mdview and Help show images; the ROM carries the docs' PNGs; done 2026-12-18.

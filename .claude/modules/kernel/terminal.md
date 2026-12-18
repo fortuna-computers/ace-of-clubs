@@ -57,7 +57,7 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
 
 - See `.claude/OPEN_QUESTIONS.md` for the provisional input-handling choices.
 - A kshell command to turn the mirror on and off at runtime.
-- The video card's TX and the USB bridge both drive U0RXD (GPIO44): typing from both at once can't work, and it is the likely cause of the bit-flipped input measured on 2026-12-07 (OPEN_QUESTIONS "UART garbling"). Wiring kept as is for now; options were a separate UART for the card (UART1) or typing from one side at a time.
+- The video card's TX and the USB bridge both drive U0RXD (GPIO44): typing from both at once can't work, and it is the likely cause of the bit-flipped input measured on 2026-12-07 (OPEN_QUESTIONS "UART garbling"). Wiring kept as is for now; the fix is decided (card TX to GPIO 1 as UART1 RX, the TTY merging both inputs): DECISIONS "Graphics card serial on its own pin (16.8)".
 - Pty: no session or controlling terminal (a child can `tcsetpgrp` any terminal fd); the echo is cut when the 4 KB output buffer is full (logged, rare); Lua `posix.openpty` not now (DECISIONS "Pseudo-terminals (15.3)").
 - Line history and arrow-key editing: a readline-style library for the shell, not the TTY.
 

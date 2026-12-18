@@ -26,11 +26,29 @@ and user of the last successful login are remembered in the settings `ftp.host`,
 and `ftp.user` and filled in next time; **the password is never kept**.
 A login that fails shows the server's message in a box, and the window stays not connected.
 
+## Opening files
+
+A double click or Enter on a file opens it in the program the [Files](files.md) app would
+pick (its "Opening" list). A local file opens at once. A remote file is first downloaded to
+a temporary folder, `/tmp/ftpwin` when the RAM drive exists, else `/sd/tmp/ftpwin`, and opens
+when the download ends; Stop cancels it and nothing opens. The copy keeps the remote name and
+replaces an older one without asking.
+
+- A file over 1 MB first asks `Download NAME (size) to open it?`. A file whose size the
+  server does not tell is not asked about.
+- A file bigger than the free space of that drive is refused, and the message points to the
+  **<** Download button to copy it somewhere else.
+- While a transfer or listing runs, a double click on a remote file only says "Busy: wait or
+  press Stop".
+- ftpwin empties its temporary folders when it starts, never while it runs, since an editor may
+  still have a copy open.
+- Edits to the copy are not uploaded: save it somewhere and upload it with **>**.
+
 ## The panes
 
 Both panes list folders first, then files, by name without regard to case, with the Name,
 Size and Modified columns. The label above each pane shows its folder (`Local: /sd/home`,
-`host: /pub`). A `..` row goes up; a double click or Enter on a folder opens it. Select
+`host: /pub`). A `..` row goes up; a double click or Enter on a folder opens it, and on a file opens the file (see "Opening files"). Select
 several rows with Ctrl+click or Shift+click.
 
 The local pane starts in `$HOME`. The remote pane lists with `MLSD` when the server has it

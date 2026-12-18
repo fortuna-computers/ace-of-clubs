@@ -74,6 +74,14 @@ int main(void)
     snprintf(p, sizeof p, "rm -rf %s", root);
     if (system(p) != 0) puts("cleanup failed");
 
+    CHECK(fp_open_check(FP_OPEN_ASK_BYTES, INT64_MAX) == FP_OPEN_GO);
+    CHECK(fp_open_check(FP_OPEN_ASK_BYTES + 1, INT64_MAX) == FP_OPEN_ASK);
+    CHECK(fp_open_check(FP_OPEN_ASK_BYTES + 1, 1000) == FP_OPEN_NO_ROOM);
+    CHECK(fp_open_check(2000, 1000) == FP_OPEN_NO_ROOM);
+    CHECK(fp_open_check(1000, 1000) == FP_OPEN_GO);
+    CHECK(fp_open_check(-1, 0) == FP_OPEN_GO);
+    CHECK(fp_open_check(0, 0) == FP_OPEN_GO);
+
     printf("test_ftp_pane: %d passed, %d failed\n", passed, failed);
     return failed != 0;
 }

@@ -48,6 +48,13 @@ int main(void)
     fq_free(q);
     fq_free(NULL);
 
+    // FQ_OPEN is queued and taken like the rest
+    q = fq_new();
+    CHECK(fq_add(q, FQ_OPEN, "/tmp/ftpwin/a.txt", "/r/a.txt", 7) == 0);
+    CHECK(fq_take(q, &it) && it.kind == FQ_OPEN && strcmp(it.local, "/tmp/ftpwin/a.txt") == 0 && it.size == 7);
+    fq_item_free(&it);
+    fq_free(q);
+
     printf("test_ftp_queue: %d passed, %d failed\n", passed, failed);
     return failed != 0;
 }

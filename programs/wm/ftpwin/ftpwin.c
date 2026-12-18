@@ -3,6 +3,9 @@
 //
 //   ftpwin [ftp://[user[:password]@]host[:port][/path]]
 #include <ace/config.h>
+#include <ace/fs.h>
+#include <dirent.h>
+#include <stdint.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -24,6 +27,7 @@
 #include "ftp_walk.h"
 #include "ftp_url.h"
 #include "fmt_util.h"
+#include "open_util.h"
 #include "ui.h"
 #include "ui_fileicons.h"
 
@@ -223,7 +227,7 @@ static void xfer_close_file(bool remove_partial)
         return;
     if (xf.fd >= 0)
         close(xf.fd);
-    if (remove_partial && xf.cur.kind == FQ_DOWN)
+    if (remove_partial && xf.cur.kind != FQ_UP)
         unlink(xf.cur.local);
     fq_item_free(&xf.cur);
     xf.has_cur = false;
@@ -421,11 +425,11 @@ static void size_text(int64_t n, char *out, size_t size)
     fmt_size((off_t)(n < 0 ? 0 : n), out, size);
 }
 
-static bool is_file_kind(fq_kind k) { return k == FQ_UP || k == FQ_DOWN; }
+static bool is_file_kind(fq_kind k) { return k == FQ_UP || k == FQ_DOWN || k == FQ_OPEN; }
 
 static const char *log_verb(fq_kind k)
 {
-    static const char *const v[] = { "PUT", "GET", "MKD", "DELE", "RMD", "RENAME" };
+    static const char *const v[] = { "PUT", "GET", "MKD", "DELE", "RMD", "RENAME", "GET" };
     return v[k];
 }
 
@@ -446,7 +450,7 @@ static void show_progress(void)
     } else {
         snprintf(total, sizeof total, "?");
     }
-    say("%s %s (%d of %d)  %s / %s%s  %s/s", xf.cur.kind == FQ_DOWN ? "Downloading" : "Uploading",
+    say("%s %s (%d of %d)  %s / %s%s  %s/s", xf.cur.kind != FQ_UP ? "Downloading" : "Uploading",
         base_name(xf.cur.remote), fq_taken(xf.q), fq_added(xf.q), done, total, pct, rate);
 }
 
@@ -513,13 +517,14 @@ static void pump(void)
         switch (it.kind) {
         case FQ_UP:
         case FQ_DOWN:
-            fd = it.kind == FQ_DOWN ? open(it.local, O_WRONLY | O_CREAT | O_TRUNC, 0644) : open(it.local, O_RDONLY);
+        case FQ_OPEN:
+            fd = it.kind != FQ_UP ? open(it.local, O_WRONLY | O_CREAT | O_TRUNC, 0644) : open(it.local, O_RDONLY);
             if (fd < 0) {
                 fail_item(&it, strerror(errno));
                 fq_item_free(&it);
                 continue;
             }
-            r.op = it.kind == FQ_DOWN ? FJ_GET : FJ_PUT;
+            r.op = it.kind != FQ_UP ? FJ_GET : FJ_PUT;
             r.fd = fd;
             break;
         case FQ_MKDIR: r.op = FJ_MKDIR; break;
@@ -548,6 +553,24 @@ static void pump(void)
     finish_batch();
 }
 
+// Open a local file in the program File Manager would pick; the error shows in a box.
+static void open_local(const char *path)
+{
+    const char *prog = NULL;
+    int err = open_file(path, &prog);
+    if (err == 0) {
+        fprintf(stderr, "ftpwin: open %s: %s\n", path, prog != NULL ? prog : path);
+        return;
+    }
+    char msg[PATH_MAX_LEN + 96];
+    if (prog != NULL && strcmp(prog, path) != 0)
+        snprintf(msg, sizeof msg, "Can't open %s: %s: %s", base_name(path), prog, strerror(err));
+    else
+        snprintf(msg, sizeof msg, "Can't open %s: %s", base_name(path), strerror(err));
+    fprintf(stderr, "ftpwin: %s\n", msg);
+    ui_message_box_run(app.win, "FTP", msg, UI_MB_OK | UI_MB_ERROR);
+}
+
 static void transfer_ended(const fj_msg *m, const char *text)
 {
     fq_item cur = xf.cur;
@@ -558,15 +581,20 @@ static void transfer_ended(const fj_msg *m, const char *text)
         if (file) {
             xf.ok++;
             xf.bytes_ok += bytes;
-            if (cur.kind == FQ_DOWN) xf.any_down = true; else xf.any_up = true;
+            if (cur.kind == FQ_DOWN) xf.any_down = true; else if (cur.kind == FQ_UP) xf.any_up = true;
             fprintf(stderr, "ftpwin: %s %s: %lld bytes\n", log_verb(cur.kind), cur.remote, (long long)bytes);
         } else {
             xf.ops_ok++;
             xf.any_up = true;
             fprintf(stderr, "ftpwin: %s %s: ok\n", log_verb(cur.kind), cur.remote);
         }
-        xfer_close_file(false);
+        char opened[PATH_MAX_LEN] = "";
+        if (cur.kind == FQ_OPEN)
+            snprintf(opened, sizeof opened, "%s", cur.local);
+        xfer_close_file(false);   // closes the file first: the program reads what was written
         pump();
+        if (opened[0] != '\0')
+            open_local(opened);
     } else if (m->kind == FJ_FAILED) {
         fail_item(&cur, text);
         xfer_close_file(true);
@@ -998,6 +1026,89 @@ static void help(void)
         say("Can't start the help: %s", strerror(errno));
 }
 
+// ---- Opening files (17.2h2)
+
+// Temp folder for remote files, chosen at each open since the RAM drive can come and go.
+static const char *temp_base(void)
+{
+    struct stat st;
+    return stat("/tmp", &st) == 0 && S_ISDIR(st.st_mode) ? "/tmp" : "/sd/tmp";
+}
+
+static void remove_temp_files(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL)
+        return;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL) {
+        char p[PATH_MAX_LEN];
+        struct stat st;
+        if (!fp_join(dir, de->d_name, p, sizeof p) || stat(p, &st) != 0 || !S_ISREG(st.st_mode))
+            continue;
+        if (unlink(p) != 0)
+            fprintf(stderr, "ftpwin: %s: %s\n", p, strerror(errno));
+    }
+    closedir(d);
+}
+
+// Bytes free on the drive that holds base ("/tmp" or "/sd"); INT64_MAX when unknown.
+static int64_t free_on(const char *base)
+{
+    ace_mount_t m[8];
+    int n = ace_fs_mounts(m, 8);
+    for (int i = 0; i < n; i++)
+        if (strcmp(m[i].path, base) == 0 || (strcmp(base, "/sd/tmp") == 0 && strcmp(m[i].path, "/sd") == 0))
+            return (int64_t)m[i].free;
+    return INT64_MAX;
+}
+
+static void open_remote(const ftp_entry *e)
+{
+    if (app.busy != IDLE) {
+        say("Busy: wait or press Stop");
+        return;
+    }
+    const char *base = temp_base();
+    char dir[PATH_MAX_LEN], local[PATH_MAX_LEN], remote[PATH_MAX_LEN], t[24], msg[PATH_MAX_LEN + 128];
+    if (!fp_join(app.path[REMOTE], e->name, remote, sizeof remote))
+        return;
+    snprintf(dir, sizeof dir, "%s/ftpwin", base);
+    if (!fp_join(dir, e->name, local, sizeof local)) {
+        say("Name too long: %s", e->name);
+        return;
+    }
+    size_text(e->size, t, sizeof t);
+    fp_open_rule rule = fp_open_check(e->size, free_on(base));
+    if (rule == FP_OPEN_NO_ROOM) {
+        char fr[24];
+        size_text(free_on(base), fr, sizeof fr);
+        snprintf(msg, sizeof msg, "%s (%s) doesn't fit in %s (%s free). Use < Download to copy it elsewhere.",
+                 e->name, t, strcmp(base, "/tmp") == 0 ? "/tmp" : "/sd", fr);
+        ui_message_box_run(app.win, "FTP", msg, UI_MB_OK | UI_MB_ERROR);
+        return;
+    }
+    if (rule == FP_OPEN_ASK) {
+        snprintf(msg, sizeof msg, "Download %s (%s) to open it?", e->name, t);
+        if (ui_message_box_run(app.win, "FTP", msg, UI_MB_YES_NO | UI_MB_QUESTION) != UI_ID_YES)
+            return;
+    }
+    if (strcmp(base, "/sd/tmp") == 0)
+        mkdir("/sd/tmp", 0755);
+    if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
+        say("%s: %s", dir, strerror(errno));
+        return;
+    }
+    batch_begin();
+    walk_reset();
+    wk.deleting = false;
+    if (fq_add(xf.q, FQ_OPEN, local, remote, e->size) != 0) {
+        say("Out of memory");
+        return;
+    }
+    start_work();
+}
+
 static void on_activate(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
@@ -1013,8 +1124,15 @@ static void on_activate(ui_widget *w, int event, void *arg, void *user)
     }
     const ftp_entry *e = &app.ent[side][idx];
     char path[PATH_MAX_LEN];
-    if (!fp_is_folder(e) || !fp_join(app.path[side], e->name, path, sizeof path))
-        return;   // files: no action in this pane yet
+    if (!fp_join(app.path[side], e->name, path, sizeof path))
+        return;
+    if (!fp_is_folder(e)) {
+        if (side == LOCAL)
+            open_local(path);
+        else
+            open_remote(e);
+        return;
+    }
     if (side == LOCAL)
         load_local(path);
     else
@@ -1307,6 +1425,8 @@ int main(int argc, char **argv)
         return 1;
     }
     app.watch_id = -1;
+    remove_temp_files("/tmp/ftpwin");
+    remove_temp_files("/sd/tmp/ftpwin");
     xf.q = fq_new();
     if (xf.q == NULL) {
         fprintf(stderr, "ftpwin: out of memory\n");

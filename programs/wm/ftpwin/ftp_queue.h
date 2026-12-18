@@ -8,7 +8,7 @@
 
 // What an item does: copy a file up or down, or one remote operation (the FQ_MKDIR, FQ_DELETE and
 // FQ_RMDIR items name the path in `remote`; FQ_RENAME takes `remote` to `local`, a remote path too).
-typedef enum { FQ_UP, FQ_DOWN, FQ_MKDIR, FQ_DELETE, FQ_RMDIR, FQ_RENAME } fq_kind;
+typedef enum { FQ_UP, FQ_DOWN, FQ_MKDIR, FQ_DELETE, FQ_RMDIR, FQ_RENAME, FQ_OPEN } fq_kind;   // FQ_OPEN: a download that is opened when it ends (17.2h2)
 
 typedef struct {
     fq_kind kind;

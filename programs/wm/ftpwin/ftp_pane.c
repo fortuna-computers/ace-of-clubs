@@ -94,3 +94,12 @@ nomem:
     errno = ENOMEM;
     return -1;
 }
+
+fp_open_rule fp_open_check(int64_t size, int64_t free)
+{
+    if (size >= 0 && size > free)
+        return FP_OPEN_NO_ROOM;
+    if (size > FP_OPEN_ASK_BYTES)
+        return FP_OPEN_ASK;
+    return FP_OPEN_GO;
+}

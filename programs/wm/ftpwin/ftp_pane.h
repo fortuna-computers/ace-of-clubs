@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "ftp_list.h"
 
@@ -24,5 +25,11 @@ bool fp_has_up(const char *path);
 // The entries of a local folder (no "." or ".."), unsorted: 0, or -1 and errno. Free with
 // ftp_entries_free.
 int fp_read_local(const char *path, ftp_entry **out, int *n);
+
+// What to do before downloading a remote file to open it: a folder of free bytes `free`.
+typedef enum { FP_OPEN_GO, FP_OPEN_ASK, FP_OPEN_NO_ROOM } fp_open_rule;
+#define FP_OPEN_ASK_BYTES (1024 * 1024)
+// NO_ROOM when the size is known and exceeds free; else ASK above 1 MB; else GO (unknown size: -1).
+fp_open_rule fp_open_check(int64_t size, int64_t free);
 
 #endif

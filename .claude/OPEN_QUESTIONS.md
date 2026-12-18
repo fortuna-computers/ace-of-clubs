@@ -244,3 +244,6 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## Code block scroll (16.49)
 - **Selection drag past a wide code block's left or right edge** does not scroll the block sideways (provisional; plan `md-code-scroll.md`, `sdk/ui/md/ui_md.c` `mouse_move`). No keys scroll a block sideways either.
+
+## Test mode switch (16.55)
+- **SIGTERM in the middle of the switch** is not verified beyond the board ending with test mode off (`test/board/run.py`, `Board.wait_boot`); the runner tries up to 3 times. Provisional.

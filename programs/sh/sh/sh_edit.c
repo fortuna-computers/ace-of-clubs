@@ -60,10 +60,13 @@ static size_t next_char(const sh_edit_t *ed, size_t pos)
 
 // --- Screen geometry --------------------------------------------------------
 // The prompt and the line fill rows of ed->columns characters (one column per
-// UTF-8 character). ed->cursor_row is the row, counted from the prompt's first
-// row, that the terminal's cursor is on. The cursor is never left in the
-// "pending wrap" state: text ending exactly at a row's end is followed by
-// "\r\n", so the cursor really is at column 0 of the next row.
+// UTF-8 character). The editor tracks where the terminal's cursor is (row,
+// column, counted from the prompt's first row) so it sends nothing that moves
+// it to where it already is: typing sends just the typed bytes, as the runner
+// of the board tests expects. Text ending exactly at a row's end leaves the
+// terminal in the "deferred wrap" state (ed->pending): the cursor stays on the
+// last column and the next printable character wraps by itself. A vertical
+// move or a "\r" ends that state.
 
 static size_t chars_in(const char *text)
 {
@@ -78,6 +81,22 @@ static size_t chars_in(const char *text)
 static size_t column_of(const sh_edit_t *ed, size_t pos)
 {
     return chars_in(ed->prompt) + chars_between(ed, 0, pos);
+}
+
+// The terminal's cursor is at the end of what has just been printed: the
+// prompt and the whole line, ending at screen column end.
+static void set_state_end(sh_edit_t *ed)
+{
+    size_t end = column_of(ed, ed->len);
+    if (end > 0 && end % ed->columns == 0) {
+        ed->pending = true;
+        ed->cursor_row = end / ed->columns - 1;
+        ed->cursor_col = ed->columns - 1;
+    } else {
+        ed->pending = false;
+        ed->cursor_row = end / ed->columns;
+        ed->cursor_col = end % ed->columns;
+    }
 }
 
 static void move_vertical(sh_edit_t *ed, size_t from_row, size_t to_row)
@@ -96,14 +115,31 @@ static void move_vertical(sh_edit_t *ed, size_t from_row, size_t to_row)
 static void move_to(sh_edit_t *ed, size_t col)
 {
     char seq[32];
-    size_t row = col / ed->columns;
+    size_t row = col / ed->columns, column = col % ed->columns;
+    if (col > 0 && column == 0 && col == column_of(ed, ed->len) && ed->len > 0) {
+        // The end of a line that fills its last row: there is no cell to move to
+        // (a move down may be past the screen's bottom). Be on the last character
+        // and print it again: that leaves the cursor in the deferred wrap state.
+        if (ed->pending && ed->cursor_row == row - 1)
+            return;
+        move_to(ed, col - 1);
+        size_t start = prev_char(ed, ed->len);
+        ed->out(ed->ctx, ed->line + start, ed->len - start);
+        ed->pending = true;
+        ed->cursor_col = ed->columns - 1;
+        return;
+    }
+    if (!ed->pending && row == ed->cursor_row && column == ed->cursor_col)
+        return;
     move_vertical(ed, ed->cursor_row, row);
-    ed->cursor_row = row;
     put(ed, "\r");
-    if (col % ed->columns > 0) {
-        snprintf(seq, sizeof seq, "\033[%zuC", col % ed->columns);
+    if (column > 0) {
+        snprintf(seq, sizeof seq, "\033[%zuC", column);
         put(ed, seq);
     }
+    ed->cursor_row = row;
+    ed->cursor_col = column;
+    ed->pending = false;
 }
 
 // Draw the prompt and the line, with the cursor where it belongs.
@@ -113,10 +149,7 @@ static void redraw(sh_edit_t *ed)
     put(ed, "\r\033[J");   // clear from the first row down: the old line may be longer
     put(ed, ed->prompt);
     ed->out(ed->ctx, ed->line, ed->len);
-    size_t end = column_of(ed, ed->len);
-    if (end > 0 && end % ed->columns == 0)
-        put(ed, "\r\n");
-    ed->cursor_row = end / ed->columns;
+    set_state_end(ed);
     move_to(ed, column_of(ed, ed->cursor));
 }
 
@@ -124,17 +157,6 @@ static void redraw(sh_edit_t *ed)
 static void move_to_end(sh_edit_t *ed)
 {
     move_to(ed, column_of(ed, ed->len));
-}
-
-// Whether the last character in the line has all its UTF-8 bytes.
-static bool last_char_complete(const sh_edit_t *ed)
-{
-    if (ed->len == 0)
-        return true;
-    size_t start = prev_char(ed, ed->len);
-    unsigned char lead = (unsigned char)ed->line[start];
-    size_t need = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
-    return ed->len - start >= need;
 }
 
 static bool insert(sh_edit_t *ed, const char *text, size_t n)
@@ -277,7 +299,8 @@ static void complete(sh_edit_t *ed)
         return;
     }
     list_matches(ed, &m);
-    ed->cursor_row = 0;   // the list ended with a new line: the prompt starts a fresh row
+    ed->cursor_row = ed->cursor_col = 0;   // the list ended with a new line: the prompt starts a fresh row
+    ed->pending = false;
     redraw(ed);
 }
 
@@ -348,7 +371,8 @@ void sh_edit_begin(sh_edit_t *ed, const char *prompt)
     ed->browse = 0;
     ed->escape = ESC_NONE;
     ed->tab_again = false;
-    ed->cursor_row = 0;
+    ed->cursor_row = ed->cursor_col = 0;
+    ed->pending = false;
     redraw(ed);
 }
 
@@ -418,7 +442,8 @@ sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c)
         return EDIT_MORE;
     case KEY_CTRL_L:
         put(ed, "\033[H\033[2J");   // home, clear screen; the prompt goes to the top
-        ed->cursor_row = 0;
+        ed->cursor_row = ed->cursor_col = 0;
+        ed->pending = false;
         redraw(ed);
         return EDIT_MORE;
     case KEY_BS:
@@ -445,13 +470,8 @@ sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c)
         return EDIT_MORE;
     }
     if (ed->cursor == ed->len) {
-        ed->out(ed->ctx, &ch, 1);   // typing at the end: echo (UTF-8 bytes as they come)
-        size_t end = column_of(ed, ed->len);
-        // A row filled exactly: wrap now (never between the bytes of a character).
-        if (end % ed->columns == 0 && last_char_complete(ed)) {
-            put(ed, "\r\n");
-            ed->cursor_row = end / ed->columns;
-        }
+        ed->out(ed->ctx, &ch, 1);   // typing at the end: echo only the byte (UTF-8 bytes as they come)
+        set_state_end(ed);
     } else
         redraw(ed);
     return EDIT_MORE;

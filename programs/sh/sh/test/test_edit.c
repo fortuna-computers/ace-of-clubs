@@ -400,6 +400,7 @@ static void fake_out(void *ctx, const char *text, size_t len)
         } else if (c == '\n') {
             if (fake.row + 1 < FAKE_ROWS)
                 fake.row++;
+            fake.col = 0;   // the tty's ONLCR turns \n into \r\n
             fake.pending = false;
         } else if (c >= 0x20 || c == 0x80) {
             fake_char(c);
@@ -426,6 +427,15 @@ static void check_at(size_t row, size_t col)
 {
     if (fake.row != row || fake.col != col || fake.pending) {
         printf("cursor: expected (%zu, %zu), got (%zu, %zu)%s\n", row, col, fake.row, fake.col,
+               fake.pending ? " pending" : "");
+        assert(0);
+    }
+}
+
+static void check_pending_at(size_t row, size_t col)
+{
+    if (fake.row != row || fake.col != col || !fake.pending) {
+        printf("cursor: expected (%zu, %zu) pending, got (%zu, %zu)%s\n", row, col, fake.row, fake.col,
                fake.pending ? " pending" : "");
         assert(0);
     }
@@ -470,13 +480,13 @@ static void test_wrap_exact_fill(void)
 {
     wfresh();
     type("abcdefgh");   // prompt + 8 = 10 columns
-    check_at(1, 0);
+    check_pending_at(0, 9);
     type("i");
     check_at(1, 1);
     check_row(1, "i");
     wfresh();
     type("abcdefghijklmnopqr");   // 18: two full rows
-    check_at(2, 0);
+    check_pending_at(1, 9);
     type("\177");
     check_at(1, 9);
     check_row(1, "ijklmnopq");
@@ -560,8 +570,73 @@ static void test_wrap_enter_from_first_row(void)
     type("abcdefghijklmnopqrstuvwxy");
     type("\001");
     assert(type("\r") == EDIT_LINE);
-    check_at(3, 7);   // the tty turns \n into \r\n; this fake does not
+    check_at(3, 0);
     check_row(2, "stuvwxy");
+}
+
+// The bytes sent for plain typing are the typed bytes (the board runner checks the echo).
+static void test_plain_echo(void)
+{
+    char line[101];
+    memset(line, 'a', 100);
+    line[100] = '\0';
+    fresh();
+    sh_edit_set_columns(&ed, 80);
+    clear_screen_log();
+    type(line);
+    assert(strcmp(screen, line) == 0);
+
+    fresh();
+    sh_edit_set_columns(&ed, 10);
+    clear_screen_log();
+    const char *utf8 = "\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251";
+    type(utf8);
+    assert(strcmp(screen, utf8) == 0);
+}
+
+static void test_prompt_has_no_tail(void)
+{
+    fresh();
+    size_t n = strlen(screen);
+    assert(n >= 2 && strcmp(screen + n - 2, "$ ") == 0);
+}
+
+static void test_enter_sends_only_newline(void)
+{
+    fresh();
+    type("ls");
+    clear_screen_log();
+    assert(type("\r") == EDIT_LINE);
+    assert(strcmp(screen, "\n") == 0);
+}
+
+static void test_wrap_pending_left_right(void)
+{
+    wfresh();
+    type("abcdefgh");
+    check_pending_at(0, 9);
+    type("\033[D");   // onto the last character
+    check_at(0, 9);
+    assert(ed.cursor == 7);
+    type("\033[C");   // back to the end: pending again, nothing else drawn
+    check_pending_at(0, 9);
+    type("i");
+    check_row(0, "$ abcdefgh");
+    check_row(1, "i");
+    check_at(1, 1);
+    wfresh();
+    type("abcdefgh\033[D");
+    type("X");
+    check_row(0, "$ abcdefgX");
+    check_row(1, "h");
+}
+
+static void test_wrap_enter_from_pending(void)
+{
+    wfresh();
+    type("abcdefgh");
+    assert(type("\r") == EDIT_LINE);
+    check_at(1, 0);   // no blank row
 }
 
 static void test_wrap_default_width(void)
@@ -604,6 +679,11 @@ int main(void)
     test_wrap_insert_in_middle();
     test_wrap_kill();
     test_wrap_enter_from_first_row();
+    test_plain_echo();
+    test_prompt_has_no_tail();
+    test_enter_sends_only_newline();
+    test_wrap_pending_left_right();
+    test_wrap_enter_from_pending();
     test_wrap_default_width();
     test_wrap_utf8();
     printf("sh editor: all tests passed\n");

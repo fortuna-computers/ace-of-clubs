@@ -34,6 +34,8 @@ typedef struct {
     size_t len, cursor;                // bytes
     size_t columns;                    // the terminal's width
     size_t cursor_row;                 // the terminal cursor's row, from the prompt's first row
+    size_t cursor_col;                 // and its column
+    bool pending;                      // the cursor sits at a row's last column with the wrap deferred
     sh_edit_escape_t escape;
     char csi[8];                       // the CSI parameters read so far
     size_t csi_len;

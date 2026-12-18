@@ -338,6 +338,10 @@ TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
 test_http_FLAGS = -I ../sdk/http
 
+TESTS += test_ftp_parse
+test_ftp_parse_SRC   = ../sdk/ftp/test/test_ftp_parse.c ../sdk/ftp/ftp_url.c ../sdk/ftp/ftp_reply.c ../sdk/ftp/ftp_list.c
+test_ftp_parse_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/ftp
+
 TESTS += test_http_client
 test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c \
                          ../sdk/http/url.c ../sdk/util/net_util.c

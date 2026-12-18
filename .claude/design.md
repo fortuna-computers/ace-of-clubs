@@ -58,6 +58,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Synthesizer](modules/apps/synth.md) | `programs/wm/synth/`: plays the kernel synthesizer from the keyboard, with an on-screen piano (11.9). |
 | [SDK util library](modules/apps/util.md) | `sdk/util/`: helpers shared by programs (`<net_util.h>`; more in 16.26b), compiled into each program that uses them. |
 | [SDK HTTP library](modules/apps/http.md) | `sdk/http/`: URLs and HTTP/1.1 (request builder, response parser), and a blocking client, the base of `fetch`. |
+| [FTP](modules/apps/ftp.md) | `sdk/ftp/` (the FTP client library), the programs `ftp` and `ftpwin`. |
 | [Gopher](modules/apps/gopher.md) | `sdk/gopher/` (URLs, menus, history, fetch), shared by the terminal `gopher` and the GUI browser `gopherwin` (17.1). |
 | [Images](modules/apps/image.md) | `sdk/stb/` (`stb_image`) and `sdk/image/`: image files to 16-color FVB for the card (17.6). |
 | [WAV playback](modules/apps/player.md) | `sdk/wav/` WAV reader, `play` (shell) and `player` (WM music player with spectrum) over the PCM streams (11.10). |

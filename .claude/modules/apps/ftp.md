@@ -4,7 +4,12 @@ The FTP client library and the two programs on it: the command-line client `ftp`
 
 ## Code map
 
-(Written by 17.2a1 and extended by each 17.2 subtask.)
+(Extended by each 17.2 subtask.)
+
+- `sdk/ftp/ftp_url.[ch]` (17.2a1): `ftp://` URL parse and format, percent-decoding, own parser (no I/O).
+- `sdk/ftp/ftp_reply.[ch]` (17.2a1): `ftp_reply_feed` assembles single and multi-line replies from bytes; `ftp_parse_epsv`, `ftp_parse_pasv`, `ftp_parse_feat`.
+- `sdk/ftp/ftp_list.[ch]` (17.2a1): MLSD, Unix LIST and DOS/IIS LIST lines into `ftp_entry`; own civil-date arithmetic (no `timegm`).
+- `sdk/ftp/test/test_ftp_parse.c` (17.2a1): host test of the three (`test/host.mk`).
 
 ## Decisions
 

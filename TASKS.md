@@ -50,6 +50,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
+| 17.1h `gopherwin` shows a small icon for each item type (folder, text, search, web, ...) in place of the text labels `[DIR]`, `[TXT]`, `[ ? ]`, `[WWW]`; the terminal client keeps the text. Plan to check whether `ui_md` can draw small inline images. |  |  |  |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). Discussion notes (no CSS, parser options, forms as inline objects, shared model): TASK_NOTES "17.3". |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |

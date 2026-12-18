@@ -148,8 +148,23 @@ class Port:
             return self.buf[start:].decode("latin-1")
 
     def write(self, data):
-        self.ser.write(data)
-        self.ser.flush()
+        if self.reopen and self.ser is None:
+            # The debug USB port is gone while the chip resets; the reader reopens it.
+            end = time.monotonic() + 15
+            while self.ser is None and time.monotonic() < end:
+                time.sleep(0.1)
+            if self.ser is None:
+                raise TestFailure("debug USB port not back")
+            time.sleep(1)
+        ser = self.ser
+        try:
+            ser.write_timeout = 2
+            ser.write(data)
+            ser.flush()
+        except (serial.SerialException, OSError) as e:
+            if not self.reopen:
+                raise
+            raise TestFailure(f"debug USB port write failed: {e}")
 
     def mark(self, note):
         self.log.write(b"\n#### " + note.encode() + b"\n")
@@ -238,7 +253,7 @@ class Board:
 
     # --- reset and sync ---------------------------------------------------
 
-    def reset(self):
+    def reset(self, sync=True):
         """Reset the chip with the CH340's RTS line (EN) and wait for sh's prompt."""
         self.uart.mark("reset")
         self.debug.mark("reset")
@@ -246,9 +261,13 @@ class Board:
         self.uart.ser.rts = True
         time.sleep(0.1)
         self.uart.ser.rts = False
-        self.after_boot(before)
+        self.after_boot(before, sync)
 
-    def after_boot(self, since):
+    def wait_boot(self):
+        """Wait for the boot the UART's opening started, without typing anything."""
+        self.after_boot(0, sync=False)
+
+    def after_boot(self, since, sync=True):
         m = self.wait_for(r"ESP-ROM:.*?boot:(0x[0-9a-f]+)", 10, start=since, flags=re.S)
         if m.group(1) == "0x23" or "DOWNLOAD" in self.uart.text(since)[:400]:
             sys.exit("run.py: the board booted into download mode (GPIO0 held low); press RESET and check the UART port")
@@ -261,7 +280,8 @@ class Board:
             self.send("\r")
             self.wait_for(r"\$ ", 30, start=self.boot_at + m.end())
         self.quiet(0.5)
-        self.sync()
+        if sync:
+            self.sync()
 
     def sync(self):
         """Make sure sh is at a prompt and answers.
@@ -421,6 +441,36 @@ class Board:
 
     def close(self):
         self.uart.closing = self.debug.closing = True
+
+    # --- test mode (kernel flag, kshell `testmode`, task 16.43) -----------
+
+    def test_mode_shown(self):
+        """True if the last boot printed the test mode line on the UART."""
+        return "Test mode is on:" in self.uart.text(self.boot_at)
+
+    def send_kshell(self, commands):
+        """Type kshell commands on the debug USB port (its input feeds tty0). Nothing
+        is read back: that log loses bytes; the proof is the next boot's UART line."""
+        for cmd in commands:
+            self.debug.write((cmd + "\r").encode())
+            time.sleep(1)
+
+    def set_test_mode(self, on):
+        """Set the flag through kshell and prove it on the UART boot line (16.55). In
+        test mode the card's /sd/etc/system.conf is ignored and never written (settings
+        live in RAM, session = sh, no services), so every run sees the same settings
+        and leaves the card as it was. Ends on a fresh boot at sh's prompt."""
+        if self.test_mode_shown() == on:
+            return
+        word = "on" if on else "off"
+        for attempt in range(1, 4):
+            self.send_kshell(["kshell", f"testmode {word}", "exit"])
+            self.reset(sync=False)
+            if self.test_mode_shown() == on:
+                print(f"run.py: test mode {word} (try {attempt})", flush=True)
+                return
+        boot = clean(self.uart.text(self.boot_at))[-300:]
+        raise TestFailure(f"can't turn test mode {word} (kshell over the debug USB port); the last boot showed:\n{boot}")
 
 
 # --- transcripts -------------------------------------------------------------
@@ -628,33 +678,6 @@ def find_files(names):
 STILL_ON = "TEST MODE IS STILL ON: run 'make board-test-off' (kernel/) when the debug USB port is back"
 
 
-def set_test_mode(on):
-    """Set the kernel's test mode flag (kshell `testmode`, task 16.43) through
-    the debug USB port; it applies from the next reset. In test mode the card's
-    /sd/etc/system.conf is ignored and never written (settings live in RAM,
-    starting as session = sh, no services), so every run sees the same settings
-    and leaves the card as it was. Done with the debug port closed: run before
-    Board() and after board.close(). Turning it off also reboots the board."""
-    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "kernel", "tools", "kshell-drive.sh")
-    word = "on" if on else "off"
-    # Off also reboots (sh's `reboot`), so the board does not stay in test mode.
-    after = [] if on else ["reboot@3"]
-    for _ in range(3):
-        try:
-            done = subprocess.run([tool, "kshell@1", f"testmode {word}@1", "testmode@1", "exit@1"] + after,
-                                  capture_output=True, text=True, errors="replace", timeout=60)
-        except subprocess.TimeoutExpired:
-            seen = "timed out"
-            continue
-        seen = done.stdout[-300:]
-        # The debug console is often garbled in normal mode; a reboot that started
-        # after `testmode off` is as good a sign as kshell's own answer.
-        if f"test mode will be {word} after the next reset" in done.stdout \
-                or (not on and "reboot started" in done.stdout):
-            return
-    raise TestFailure(f"can't turn test mode {word} (kshell over the debug USB port): {seen}")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("files", nargs="*")
@@ -667,10 +690,14 @@ def main():
     args = parser.parse_args()
 
     if args.test_mode_off:
+        board = Board(args.uart, OUT)   # opening the UART resets the board
         try:
-            set_test_mode(False)
+            board.wait_boot()
+            board.set_test_mode(False)   # nothing to do if the boot shows it off
         except TestFailure as e:
             sys.exit(f"run.py: {e}\n{STILL_ON}")
+        finally:
+            board.close()
         return 0
 
     files = [] if args.cmd else find_files(args.files)
@@ -680,27 +707,25 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, interrupt)
     signal.signal(signal.SIGHUP, interrupt)
-    set_test_mode(True)
-    board = None
+    board = Board(args.uart, OUT)   # opening the UART resets the board
     try:
-        board = Board(args.uart, OUT)   # opening the UART resets the board: it boots in test mode
+        board.wait_boot()
+        board.set_test_mode(True)       # ends on a fresh boot in test mode
         return run_battery(board, args, files)
     finally:
         # Ignore further signals: the cleanup must finish.
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         signal.signal(signal.SIGHUP, signal.SIG_IGN)
-        if board:
-            board.close()
         try:
-            set_test_mode(False)
+            board.set_test_mode(False)
         except TestFailure as e:
             print(f"run.py: {e}", file=sys.stderr)
             print(STILL_ON, file=sys.stderr)
+        board.close()
 
 
 def run_battery(board, args, files):
-    # Opening the UART has just reset the board: wait for that boot.
-    board.after_boot(0)
+    board.sync()
     if args.cmd:
         out, status = board.run(args.cmd, timeout=60)
         print("\n".join(out))

@@ -64,7 +64,7 @@ The tests work in `/sd/tmp/bt`, which is emptied at the start of each file
 and left there afterwards (for inspection).
 
 **Test mode.** The runner turns the kernel's test mode on before the run
-(kshell `testmode on`, over the debug USB port) and off at the end. While it
+(kshell `testmode on`, typed on the debug USB port by the runner itself, then a reset) and off at the end. The proof is the UART's boot line `Test mode is on: ...` (the debug log loses bytes, so it is never read); up to 3 tries, each printing `run.py: test mode on (try N)`. While it
 is on, settings live in RAM (`init.session = sh`, no services) and the card's
 `/sd/etc/system.conf` is neither read nor written, so a run does not depend on
 the card's settings and does not change them. The board reboots after the last

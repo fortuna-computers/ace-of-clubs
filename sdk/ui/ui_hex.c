@@ -42,6 +42,11 @@ typedef struct {
     ui_undo undo;
     int top;                  // first visible row
     ui_widget *vbar;
+    // What the last paint drew, per visible row (16.47): a move repaints only the rows
+    // whose signature changed. 0 = unknown.
+    uint32_t *sig;
+    int sig_n, sig_top, sig_w, sig_h;
+    bool sig_shown;
 } hexv;
 
 static int hex_proc(ui_widget *w, int msg, void *arg);
@@ -154,15 +159,29 @@ static void moved(hexv *h)
     ui__undo_seal(&h->undo);
 }
 
+static int sig_right(ui_widget *w, const hexv *h);
+
 // The rows moved from old_top: the card moves their pixels, only the rows scrolled in are
-// painted (16.28e).
-static void scrolled(ui_widget *w, int old_top, int top)
+// painted (16.28e); the signatures follow the pixels.
+static void scrolled(ui_widget *w, hexv *h, int old_top, int top)
 {
-    int fh = ui_font_height(w);
+    int fh = ui_font_height(w), vr = vis_rows(w);
     ui__scroll_area(w, (ui_rect){ BORDER, PAD, w->w - 2 * BORDER - UI_SCROLL_SIZE,
-                                  vis_rows(w) * fh },
+                                  vr * fh },
                     0, (top - old_top) * fh,
                     ui_color(ui_widget_enabled(w) ? UI_COLOR_FIELD : UI_COLOR_FACE));
+    if (!h->sig_shown || h->sig_n != vr)
+        return;
+    int d = top - old_top;
+    if (d > 0 && d < vr)
+        memmove(h->sig, h->sig + d, (size_t)(vr - d) * sizeof *h->sig);
+    if (d < 0 && -d < vr)
+        memmove(h->sig - d, h->sig, (size_t)(vr + d) * sizeof *h->sig);
+    int gap = d > 0 ? d : -d;
+    gap = gap > vr ? vr : gap;
+    for (int i = 0; i < gap; i++)   // rows scrolled in: not known yet
+        h->sig[d > 0 ? vr - 1 - i : i] = 0;
+    h->sig_top = top;
 }
 
 static void set_top(ui_widget *w, hexv *h, int t)
@@ -174,7 +193,7 @@ static void set_top(ui_widget *w, hexv *h, int t)
     int old = h->top;
     h->top = t;
     ui_scroll_set_value(h->vbar, t);
-    scrolled(w, old, t);
+    scrolled(w, h, old, t);
 }
 
 static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
@@ -182,9 +201,10 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     (void)event;
     (void)arg;
     ui_widget *w = user;
-    int old = data_of(w)->top;
-    data_of(w)->top = ui_scroll_value(bar);
-    scrolled(w, old, data_of(w)->top);
+    hexv *h = data_of(w);
+    int old = h->top;
+    h->top = ui_scroll_value(bar);
+    scrolled(w, h, old, h->top);
 }
 
 static void range(const hexv *h, size_t *lo, size_t *hi)
@@ -195,6 +215,25 @@ static void range(const hexv *h, size_t *lo, size_t *hi)
 
 // ---- Painting ------------------------------------------------------------------------
 
+// What paint_row draws for row r besides the data: the selected part of the row, the cursor's
+// column, the pane, the half-typed digit and the focus. Never 0.
+static uint32_t row_sig(const hexv *h, int r, bool focused)
+{
+    size_t off = (size_t)r * 16, lo, hi;
+    range(h, &lo, &hi);
+    uint32_t s = 0, e = 0, c = 0;
+    if (focused && lo < hi && lo < off + 16 && hi > off) {
+        s = lo > off ? (uint32_t)(lo - off) : 0;
+        e = hi < off + 16 ? (uint32_t)(hi - off) : 16;
+    }
+    if (focused && h->cur / 16 == (size_t)r)
+        c = (uint32_t)(h->cur % 16) + 1;
+    return 1u << 31 | s | e << 5 | c << 10 | (uint32_t)h->ascii << 15 | (uint32_t)h->low << 16
+           | (uint32_t)focused << 17;
+}
+
+// Every run of text carries its background, so a repainted row is never blank in between
+// (app windows have no back buffer, 16.47). The gaps and margins are plain rects.
 static void paint_row(ui_widget *w, const hexv *h, int r, int y, bool focused, int fg)
 {
     int cw = cell_w(w), fh = ui_font_height(w);
@@ -205,70 +244,129 @@ static void paint_row(ui_widget *w, const hexv *h, int r, int y, bool focused, i
     size_t lo, hi;
     range(h, &lo, &hi);
     bool sel = focused && lo < hi;
+    int base = ui_color(ui_widget_enabled(w) ? UI_COLOR_FIELD : UI_COLOR_FACE);
     int hl = ui_color(UI_COLOR_HIGHLIGHT), hlt = ui_color(UI_COLOR_HIGHLIGHT_TEXT);
+    int fx = ui_color(UI_COLOR_FIELD_TEXT);
 
-    for (size_t b = 0; sel && b < cnt; b++) {
-        size_t pos = off + b;
-        if (pos < lo || pos >= hi)
-            continue;
-        int span = (b < 15 && pos + 1 < hi && b + 1 < cnt) ? hex_col((int)b + 1) - hex_col((int)b)
-                                                            : 2;
-        ui_draw_rect(w, PAD + hex_col((int)b) * cw, y, span * cw, fh, hl, true);
-        ui_draw_rect(w, PAD + (COL_ASCII + (int)b) * cw, y, cw, fh, hl, true);
-    }
     char line[80];
     ui__hex_row_text(line, h->buf + off, cnt, h->base + off);
-    char head[10];
-    memcpy(head, line, 9);
-    head[9] = '\0';
-    ui_draw_text(w, PAD, y, head, ui_color(UI_COLOR_TEXT_DISABLED), -1);
-    ui_draw_text(w, PAD + 9 * cw, y, line + 9, fg, -1);
+    int cbg[ROW_CELLS], cfg[ROW_CELLS];
+    for (int c = 0; c < ROW_CELLS; c++) {
+        cbg[c] = base;
+        cfg[c] = c < 9 ? ui_color(UI_COLOR_TEXT_DISABLED) : fg;
+    }
     for (size_t b = 0; sel && b < cnt; b++) {
         size_t pos = off + b;
         if (pos < lo || pos >= hi)
             continue;
-        char two[3] = { line[hex_col((int)b)], line[hex_col((int)b) + 1], '\0' };
-        char one[2] = { line[COL_ASCII + b], '\0' };
-        ui_draw_text(w, PAD + hex_col((int)b) * cw, y, two, hlt, -1);
-        ui_draw_text(w, PAD + (COL_ASCII + (int)b) * cw, y, one, hlt, -1);
+        int c0 = hex_col((int)b);
+        int span = (b < 15 && pos + 1 < hi && b + 1 < cnt) ? hex_col((int)b + 1) - c0 : 2;
+        for (int c = c0; c < c0 + span; c++) {
+            cbg[c] = hl;
+            cfg[c] = hlt;
+        }
+        cbg[COL_ASCII + b] = hl;
+        cfg[COL_ASCII + b] = hlt;
     }
-    if (!focused || h->cur / 16 != (size_t)r)
-        return;
     // The cursor: the active pane's cell inverted, the other pane's outlined.
     int b = (int)(h->cur % 16);
-    bool has = h->cur < h->n;
-    int fx = ui_color(UI_COLOR_FIELD_TEXT), bg = ui_color(UI_COLOR_FIELD);
+    bool here = focused && h->cur / 16 == (size_t)r;
     int hx = PAD + hex_col(b) * cw, ax = PAD + (COL_ASCII + b) * cw;
-    if (h->ascii) {
-        ui_draw_rect(w, ax, y, cw, fh, fx, true);
-        if (has)
-            ui_draw_text(w, ax, y, (char[]){ line[COL_ASCII + b], '\0' }, bg, -1);
-        ui_draw_rect(w, hx - 1, y, 2 * cw + 2, fh, fx, false);
-    } else if (h->low && has) {   // the first digit is typed: the second cell is the cursor
-        ui_draw_rect(w, hx, y, cw, fh, fx, false);
-        ui_draw_rect(w, hx + cw, y, cw, fh, fx, true);
-        ui_draw_text(w, hx + cw, y, (char[]){ line[hex_col(b) + 1], '\0' }, bg, -1);
-        ui_draw_rect(w, ax - 1, y, cw + 2, fh, fx, false);
-    } else {
-        ui_draw_rect(w, hx, y, 2 * cw, fh, fx, true);
-        if (has)
-            ui_draw_text(w, hx, y, (char[]){ line[hex_col(b)], line[hex_col(b) + 1], '\0' }, bg,
-                         -1);
-        ui_draw_rect(w, ax - 1, y, cw + 2, fh, fx, false);
+    if (here) {
+        int first = h->ascii ? COL_ASCII + b : hex_col(b) + (h->low && h->cur < h->n);
+        int last = h->ascii ? first : hex_col(b) + 1;
+        for (int c = first; c <= last; c++) {
+            cbg[c] = fx;
+            cfg[c] = ui_color(UI_COLOR_FIELD);
+        }
     }
+    for (int c = 0; c < ROW_CELLS;) {
+        int e = c + 1;
+        while (e < ROW_CELLS && cbg[e] == cbg[c] && cfg[e] == cfg[c])
+            e++;
+        char run[ROW_CELLS + 1];
+        memcpy(run, line + c, (size_t)(e - c));
+        run[e - c] = '\0';
+        ui_draw_text(w, PAD + c * cw, y, run, cfg[c], cbg[c]);
+        c = e;
+    }
+    int right = sig_right(w, h);
+    ui_draw_rect(w, BORDER, y, PAD - BORDER, fh, base, true);
+    if (right > PAD + ROW_CELLS * cw)
+        ui_draw_rect(w, PAD + ROW_CELLS * cw, y, right - PAD - ROW_CELLS * cw, fh, base, true);
+    if (!here)
+        return;
+    if (h->ascii)
+        ui_draw_rect(w, hx - 1, y, 2 * cw + 2, fh, fx, false);
+    else if (h->low && h->cur < h->n) {   // the first digit is typed: its cell is outlined
+        ui_draw_rect(w, hx, y, cw, fh, fx, false);
+        ui_draw_rect(w, ax - 1, y, cw + 2, fh, fx, false);
+    } else
+        ui_draw_rect(w, ax - 1, y, cw + 2, fh, fx, false);
+}
+
+// The right edge of the text area (the scroll bar draws itself).
+static int sig_right(ui_widget *w, const hexv *h)
+{
+    return w->w - BORDER - (h->vshown ? UI_SCROLL_SIZE : 0);
 }
 
 static void paint(ui_widget *w, hexv *h)
 {
     bool enabled = ui_widget_enabled(w);
     int fh = ui_font_height(w);
-    ui_draw_rect(w, 0, 0, w->w, w->h, ui_color(enabled ? UI_COLOR_FIELD : UI_COLOR_FACE), true);
+    int base = ui_color(enabled ? UI_COLOR_FIELD : UI_COLOR_FACE);
     ui_draw_bevel(w, 0, 0, w->w, w->h, true);
     bool focused = enabled && ui_widget_has_focus(w);
     int fg = ui_color(enabled ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
-    int vr = vis_rows(w);
-    for (int i = 0; i < vr && h->top + i < total_rows(h); i++)
-        paint_row(w, h, h->top + i, PAD + i * fh, focused, fg);
+    int vr = vis_rows(w), right = sig_right(w, h);
+    if (h->sig_n != vr) {
+        uint32_t *n = realloc(h->sig, (size_t)vr * sizeof *n);
+        if (n == NULL) {
+            free(h->sig);
+            h->sig = NULL;
+            h->sig_n = 0;
+        } else {
+            h->sig = n;
+            h->sig_n = vr;
+        }
+    }
+    ui_draw_rect(w, BORDER, BORDER, right - BORDER, PAD - BORDER, base, true);
+    int shown = 0;
+    for (; shown < vr && h->top + shown < total_rows(h); shown++) {
+        int r = h->top + shown;
+        paint_row(w, h, r, PAD + shown * fh, focused, fg);
+        if (h->sig != NULL)
+            h->sig[shown] = row_sig(h, r, focused);
+    }
+    for (int i = shown; h->sig != NULL && i < vr; i++)
+        h->sig[i] = 0;
+    int y0 = PAD + shown * fh;
+    if (w->h - BORDER > y0)
+        ui_draw_rect(w, BORDER, y0, right - BORDER, w->h - BORDER - y0, base, true);
+    h->sig_shown = h->sig != NULL;
+    h->sig_top = h->top;
+    h->sig_w = w->w;
+    h->sig_h = w->h;
+}
+
+// After a move of the cursor or the selection: repaint only the rows that differ from the last
+// paint, or everything when the sizes changed (16.47).
+static void invalidate_changes(ui_widget *w, hexv *h)
+{
+    int vr = vis_rows(w), fh = ui_font_height(w);
+    if (!h->sig_shown || h->sig_n != vr || h->sig_w != w->w || h->sig_h != w->h) {
+        ui_widget_invalidate(w);
+        return;
+    }
+    if (h->top != h->sig_top)
+        scrolled(w, h, h->sig_top, h->top);
+    bool focused = ui_widget_enabled(w) && ui_widget_has_focus(w);
+    int right = sig_right(w, h);
+    for (int i = 0; i < vr && h->top + i < total_rows(h); i++) {
+        if (row_sig(h, h->top + i, focused) != h->sig[i])
+            ui_widget_invalidate_rect(w, BORDER, PAD + i * fh, right - BORDER, fh);
+    }
 }
 
 // ---- Cursor and selection ------------------------------------------------------------
@@ -283,7 +381,7 @@ static void move_to(ui_widget *w, hexv *h, size_t pos, bool extend)
         h->anchor = pos;
     moved(h);
     show_cursor(w, h);
-    ui_widget_invalidate(w);
+    invalidate_changes(w, h);
 }
 
 static int page_rows(ui_widget *w)
@@ -744,6 +842,7 @@ static void mouse_drag(ui_widget *w, hexv *h, const ui_mouse *m)
 {
     int pane;
     size_t b = hit(w, h, m, &pane), a = h->drag_from;
+    size_t old_cur = h->cur, old_anchor = h->anchor;
     if (b == a) {
         h->anchor = h->cur = a;
     } else if (b > a) {
@@ -753,9 +852,11 @@ static void mouse_drag(ui_widget *w, hexv *h, const ui_mouse *m)
         h->anchor = a + 1 > h->n ? h->n : a + 1;
         h->cur = b;
     }
+    if (h->cur == old_cur && h->anchor == old_anchor)
+        return;   // still on the same bytes: nothing to repaint or report
     moved(h);
     show_cursor(w, h);
-    ui_widget_invalidate(w);
+    invalidate_changes(w, h);
     ui_emit(w, UI_HEX_CURSOR, NULL);
 }
 
@@ -767,6 +868,7 @@ static int hex_proc(ui_widget *w, int msg, void *arg)
     switch (msg) {
     case UI_MSG_DESTROY:
         ui__undo_free(&h->undo);
+        free(h->sig);
         free(h->buf);
         h->buf = NULL;
         return 1;

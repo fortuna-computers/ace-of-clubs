@@ -219,6 +219,13 @@ static void test_label(void)
     assert(fake_count("text 100,34 f0 c0 bg- \"cdefg\"") == 1);
     assert(fake_count("text 100,48 f0 c0 bg- \"h\"") == 1);
     assert(fake_count("text 200,") == 0);
+    // 16.47: the same text is a no-op; another text still repaints.
+    fake_clear();
+    assert(ui_widget_set_text(one, "Hello") == 0 && ui_dispatch() == 0);
+    assert(fake_count("clip ") == 0 && fake_count("text ") == 0);
+    assert(ui_widget_set_text(one, "Hullo") == 0 && ui_dispatch() == 0);
+    assert(fake_count("text 10,20 f0 c0 bg- \"Hullo\"") == 1);
+    assert(ui_widget_set_text(one, "Hello") == 0 && ui_dispatch() == 0);
 
     // Alignment inside a wider label: widths 35 / 7 / 28 in 100 pixels.
     ui_widget *al = ui_label_new(win, 0, 100, 100, 42, "Hello\nh\nabcd");

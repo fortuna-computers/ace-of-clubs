@@ -417,7 +417,74 @@ static void test_paint(void)
     ui_widget_invalidate(h);
     assert(ui_dispatch() == 0);
     assert(fake_count("\"00000010:\"") == 1);
-    assert(fake_count("\"  00 01 02 03 04 05 06 07  08 09 0A 0B 0C 0D 0E 0F |") == 1);
+    assert(fake_count("\" 01 02 03 04 05 06 07  08 09 0A 0B 0C 0D 0E 0F |") == 1);   // after the cursor's cell
+    ui_exit();
+}
+
+// 16.47: a move of the selection repaints only the rows that changed, with no blank frame.
+static void test_less_repaint(void)
+{
+    ui_window *win;
+    ui_widget *h = setup(&win, 200);
+    ui_widget_invalidate(h);
+    assert(ui_dispatch() == 0);
+    press(px(11), py(0), 0);
+    move(px(14), py(0));
+    assert(cursors == 2);
+    fake_clear();
+    move(px(17), py(0));                      // another byte, same row
+    assert(fake_count("clip ") == 1);
+    assert(cursors == 3);
+    fake_clear();
+    move(px(18), py(0));                      // same byte (the ASCII cell is not the hex one)
+    move(px(19), py(0));
+    int c = cursors;
+    fake_clear();
+    move(px(19), py(0));                      // nothing changed
+    assert(fake_count("clip ") == 0 && cursors == c);
+    fake_clear();
+    move(px(19), py(2));                      // down to row 2: rows 0 (more selected), 1 and 2
+    assert(fake_count("clip ") == 1 && fake_count("clip 12,13 580x42") == 1);   // merged
+    fake_clear();
+    move(px(19), py(8));                      // below the view: scrolls by pixels
+    assert(fake_count("scroll 0,") == 1);
+    assert(fake_count("clip 2,2 ") == 0);
+    release(px(19), py(8));
+    ui_exit();
+}
+
+static void test_keys_repaint(void)
+{
+    ui_window *win;
+    ui_widget *h = setup(&win, 200);
+    ui_widget_invalidate(h);
+    assert(ui_dispatch() == 0);
+    fake_clear();
+    key(HID_RIGHT, SHIFT);                    // the cursor and the selection stay on row 0
+    assert(fake_count("clip ") == 1);
+    ui_hex_select(h, 10, 10);
+    assert(ui_dispatch() == 0);
+    fake_clear();
+    key(HID_RIGHT, 0);
+    key(HID_RIGHT, 0);
+    key(HID_RIGHT, 0);
+    key(HID_RIGHT, 0);
+    key(HID_RIGHT, 0);
+    key(HID_RIGHT, 0);                        // 10 -> 16: leaves row 0 for row 1
+    assert(fake_count("clip ") >= 2);
+    ui_exit();
+}
+
+// 16.47: no fill of the whole view before the text.
+static void test_no_blank_frame(void)
+{
+    ui_window *win;
+    ui_widget *h = setup(&win, 20);
+    fake_clear();
+    ui_widget_invalidate(h);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("rect 0,0 600x118") == 0);
+    assert(fake_count("rect 2,2 ") == 0 || fake_count("rect 2,2 596x118") == 0);
     ui_exit();
 }
 
@@ -789,6 +856,9 @@ int main(void)
     test_copy();
     test_select();
     test_paint();
+    test_less_repaint();
+    test_keys_repaint();
+    test_no_blank_frame();
     test_type_hex();
     test_type_insert();
     test_type_ascii();

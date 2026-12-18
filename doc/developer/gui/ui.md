@@ -452,7 +452,7 @@ void *ui_widget_user(ui_widget *w);
 - `ui_widget_set_font` selects a built-in font, 0 to 4 (default 0, 7x14).
 - `ui_widget_set_text` sets the widget's text (a caption or the contents), UTF-8,
   copied; it recomputes auto-sized dimensions and never calls the program's
-  callbacks. `ui_widget_text` is never `NULL` and is valid until the text changes.
+  callbacks. Setting a label's text to the text it already has does nothing (no repaint). `ui_widget_text` is never `NULL` and is valid until the text changes.
 - `ui_widget_invalidate` repaints the widget (and what lies on it) at the end of
   this dispatch. `ui_widget_invalidate_rect` repaints only a rectangle of it: the
   widget's paint still runs whole, but the card clips it, so only that area

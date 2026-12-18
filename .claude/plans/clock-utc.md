@@ -10,10 +10,10 @@ Why: the clock holds local time and mbedTLS reads `time()` as UTC, so a certific
 - **Setting by hand** (`clock_ask`, `date`, Settings "Set clock", `clock_settime`): the user types **local** time; the code converts with the offset before storing. `clock_set(time_t)` takes **UTC seconds** (true Unix time).
 - FAT file dates: FatFS stores local time; the VFS converts with the TZ, so they stay right once the kernel's `TZ` is set. Verify (step 1).
 
-## Open design points (ask Andre before step 1)
+## Design points (Andre approved both recommendations, 2026-12-18)
 
-1. Unset offset = UTC and NTP runs without it (recommended; removes the NO_OFFSET state: `NET_NTP_NO_OFFSET`, `ntp` message, Settings note).
-2. The chip's old contents are local time: after the change it reads as UTC and the clock is off by the offset until the next NTP sync or `date`. Accept that one-time shift, or add a one-time migration (a marker in the chip's RAM or `/sd/etc`)? Recommended: accept, and say so in the commit.
+1. Unset offset = UTC and NTP runs without it (decided; removes the NO_OFFSET state: `NET_NTP_NO_OFFSET`, `ntp` message, Settings note).
+2. The chip's old contents are local time: after the change it reads as UTC and the clock is off by the offset until the next NTP sync or `date`. Decided: accept that one-time shift, no migration; say so in the commit.
 
 ## Steps
 

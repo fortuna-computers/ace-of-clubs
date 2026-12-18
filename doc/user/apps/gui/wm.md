@@ -15,14 +15,16 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   **volume** icon and the clock.
 - **The system monitor** is a panel at the desktop's top right, under all
   the windows (a window covers it; it shows on every desktop). In a small font
-  it shows three charts of the last two minutes, one sample a second: the CPU
-  load (both cores together), the internal RAM and the PSRAM in use, each with
-  its percent and, for the memories, the free amount; then the chip's
+  it shows two charts of the last two minutes, one sample a second: the CPU
+  load (both cores together) and the PSRAM in use, each with its percent and,
+  for the PSRAM, the free amount; between them the internal RAM as text only
+  (percent and free amount); then the chip's
   temperature (the die sensor: about 2 degrees off the room's), the uptime
   (`Up 42 s`, `Up 3 min`, `Up 2 h 05 min`, `Up 3 d 4 h`), the hostname,
   the IP address and the public address (`Public -` until it is known; see below) or
   `Disconnected`, and the SD card's use as a bar with `used / size` (looked at
-  every 30 seconds; `No SD card` without one). Turn it off with
+  every 30 seconds; `No SD card` without one) and, when the RAM drive `/tmp`
+  exists, a line `Tmp used / size`. Turn it off with
   `wm.show_monitor = no` and its colors with `wm.monitor` and `wm.monitor_back`
   ([Configuration](../../configuration.md)), then `wm reload`.
 

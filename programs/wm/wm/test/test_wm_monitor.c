@@ -108,12 +108,13 @@ static void test_layout(void)
     for (int s = 0; s < 2; s++) {
         mon_layout l;
         mon_layout_make(widths[s], 16, &l);
-        mon_rect all[3 * MON_CHARTS + 7];
+        mon_rect all[2 * MON_CHARTS + 9];
         int n = 0;
         for (int i = 0; i < MON_CHARTS; i++) {
             all[n++] = l.label[i];
             all[n++] = l.chart[i];
         }
+        all[n++] = l.ram; all[n++] = l.tmp;
         all[n++] = l.temp; all[n++] = l.up; all[n++] = l.host; all[n++] = l.ip;
         all[n++] = l.pub; all[n++] = l.sd_label; all[n++] = l.sd_bar;
         assert(l.panel.x >= 0 && l.panel.x + l.panel.w <= widths[s]);

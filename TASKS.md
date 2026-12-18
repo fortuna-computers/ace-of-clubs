@@ -108,7 +108,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
 | 14.25 RAM drive `/tmp` (14.21 merged in; filesystem.md "RAM drive `/tmp` (14.25)"); a, b and c are done. | ✅ | d: S |
-| &nbsp;&nbsp;&nbsp;14.25d WM background widget: remove the RAM graph (keep only the text), and add a line describing the RAM drive when one is present. No plan needed (Andre). → after 14.25a. |  |  |  |
 
 # Part 2: Done
 
@@ -400,6 +399,7 @@ What the shell (3) needs from the kernel.
 
 - [x] 14.25a RAM drive `/tmp`: kernel (`fs_ram.c`), `ace_fs_ram_create/delete`, `ramdisk` program, `size_parse` (`sdk/util/size_util.c`), 1 MB created by `init` from `fs.tmp_size`; 14.21 merged into 14.25 (done 2026-12-17).
 - [x] 14.25c IDE: Play builds Teal on the RAM drive (`/tmp/ide<project>`) when there is one, else `.compiled/`; `tl_build.lua --out DIR` (done 2026-12-17).
+- [x] 14.25d WM monitor panel: no internal-RAM chart (text line only), a `Tmp used / size` line when the RAM drive exists (done 2026-12-17).
 - [x] 14.25b File Manager: `tmp` root with a RAM-chip icon, F5 rereads the drives (`fv_refresh_roots`, `fp_roots_diff`) (done 2026-12-17).
 
 ### 16. Bugs and improvements

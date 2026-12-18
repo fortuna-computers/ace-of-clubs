@@ -1,5 +1,5 @@
-// The system monitor panel on the desktop (task 9.18b): charts of CPU, RAM and
-// PSRAM, the temperature, hostname, IP addresses and the SD card's use, drawn
+// The system monitor panel on the desktop (task 9.18b): charts of CPU and PSRAM
+// (RAM and the RAM drive are text only), the temperature, hostname, IP addresses and the SD card's use, drawn
 // into the root window under every other window. The rules (history, percent
 // math, texts, layout) are wm_monitor_data.c's; this file samples the kernel
 // and talks to the card. DECISIONS "System monitor (9.18) planned" (gui.md).
@@ -24,7 +24,7 @@
 #define SAMPLE_MS 1000
 #define SD_EVERY 30            // samples between two looks at the SD card
 
-enum { L_CPU, L_RAM, L_PSRAM, L_TEMP, L_UP, L_HOST, L_IP, L_PUBLIC, L_SD, LINES };
+enum { L_CPU, L_RAM, L_PSRAM, L_TEMP, L_UP, L_HOST, L_IP, L_PUBLIC, L_SD, L_TMP, LINES };
 
 static bool shown;
 static mon_layout lay;
@@ -40,12 +40,15 @@ static bool have_cpu;
 static mon_rect line_rect(int i)
 {
     switch (i) {
-    case L_CPU: case L_RAM: case L_PSRAM: return lay.label[i];
+    case L_CPU: return lay.label[MON_CPU];
+    case L_PSRAM: return lay.label[MON_PSRAM];
+    case L_RAM: return lay.ram;
     case L_TEMP: return lay.temp;
     case L_UP: return lay.up;
     case L_HOST: return lay.host;
     case L_IP: return lay.ip;
     case L_PUBLIC: return lay.pub;
+    case L_TMP: return lay.tmp;
     default: return lay.sd_label;
     }
 }
@@ -179,7 +182,16 @@ static void sample_sd(bool changed[LINES], bool *bar_changed)
             free_bytes = m[i].free;
         }
     }
+    uint64_t tmp_size = 0, tmp_free = 0;
+    for (int i = 0; i < n; i++) {
+        if (strcmp(m[i].path, "/tmp") == 0) {
+            tmp_size = m[i].size;
+            tmp_free = m[i].free;
+        }
+    }
     char label[MON_LABEL_MAX];
+    mon_tmp_label(tmp_size, tmp_free, label, sizeof label);
+    set_text(L_TMP, label, changed);
     mon_sd_label(size, free_bytes, label, sizeof label);
     set_text(L_SD, label, changed);
     int pct = mon_percent(size > free_bytes ? size - free_bytes : 0, size);
@@ -232,14 +244,12 @@ static void sample(bool changed[LINES], bool *bar_changed, bool pushed[MON_CHART
     ace_mem_info(&mem);
     int ram = mon_heap_percent(mem.internal.total, mem.internal.free);
     int psram = mon_heap_percent(mem.psram.total, mem.psram.free);
-    mon_hist_push(&hist[MON_RAM], ram);
     mon_hist_push(&hist[MON_PSRAM], psram);
     mon_mem_label("RAM", ram, mem.internal.free, label, sizeof label);
     set_text(L_RAM, label, changed);
     mon_mem_label("PSRAM", psram, mem.psram.free, label, sizeof label);
     set_text(L_PSRAM, label, changed);
-    for (int i = 0; i < MON_CHARTS; i++)
-        pushed[i] = true;
+    pushed[MON_CPU] = pushed[MON_PSRAM] = true;
 
     int tenths = 0;
     mon_temp_label(ace_temperature(&tenths) == 0, tenths, label, sizeof label);

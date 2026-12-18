@@ -100,6 +100,18 @@ void mon_temp_label(bool ok, int tenths, char *buf, size_t size)
     snprintf(buf, size, "Temp %s%u.%u C", tenths < 0 ? "-" : "", a / 10, a % 10);
 }
 
+void mon_tmp_label(uint64_t size, uint64_t free_bytes, char *buf, size_t size_buf)
+{
+    if (size == 0) {
+        buf[0] = '\0';
+        return;
+    }
+    char u[16], s[16];
+    mon_size_text(free_bytes > size ? 0 : size - free_bytes, u, sizeof u);
+    mon_size_text(size, s, sizeof s);
+    snprintf(buf, size_buf, "Tmp %s / %s", u, s);
+}
+
 void mon_sd_label(uint64_t size, uint64_t free_bytes, char *buf, size_t size_buf)
 {
     if (size == 0) {
@@ -121,6 +133,10 @@ void mon_layout_make(int screen_w, int bar_h, mon_layout *o)
         o->label[i] = (mon_rect){ ix, cy, iw, LINE_H };
         o->chart[i] = (mon_rect){ ix, cy + LINE_H, CHART_W, CHART_H };
         cy += LINE_H + CHART_H + GAP;
+        if (i == MON_CPU) {
+            o->ram = (mon_rect){ ix, cy, iw, LINE_H };
+            cy += LINE_H + GAP;
+        }
     }
     o->temp = (mon_rect){ ix, cy, iw, LINE_H };
     o->up = (mon_rect){ ix, cy + LINE_H, iw, LINE_H };
@@ -131,6 +147,8 @@ void mon_layout_make(int screen_w, int bar_h, mon_layout *o)
     cy += 3 * LINE_H + GAP;
     o->sd_label = (mon_rect){ ix, cy, iw, LINE_H };
     o->sd_bar = (mon_rect){ ix, cy + LINE_H, iw, BAR_H };
-    cy += LINE_H + BAR_H + MARGIN;
+    cy += LINE_H + BAR_H;
+    o->tmp = (mon_rect){ ix, cy, iw, LINE_H };
+    cy += LINE_H + MARGIN;
     o->panel = (mon_rect){ x, y, PANEL_W, cy - y };
 }

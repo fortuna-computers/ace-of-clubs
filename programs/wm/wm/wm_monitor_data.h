@@ -41,6 +41,8 @@ void mon_mem_label(const char *name, int percent, uint64_t free_bytes, char *buf
 void mon_temp_label(bool ok, int tenths, char *buf, size_t size);             // "Temp 41.5 C"
 // "SD 1.2G / 15G" (used / size); "No SD card" when size is 0.
 void mon_sd_label(uint64_t size, uint64_t free_bytes, char *buf, size_t size_buf);
+// "RAM drive 12K / 2.0M" (used / size); "" when size is 0 (no RAM drive).
+void mon_tmp_label(uint64_t size, uint64_t free_bytes, char *buf, size_t size_buf);
 
 // ---- Layout ---------------------------------------------------------------
 
@@ -48,13 +50,16 @@ typedef struct {
     int x, y, w, h;
 } mon_rect;
 
-enum { MON_CPU, MON_RAM, MON_PSRAM, MON_CHARTS };
+// Charts: CPU and PSRAM. The internal RAM is a text line only (no history).
+enum { MON_CPU, MON_PSRAM, MON_CHARTS };
 
 typedef struct {
     mon_rect panel;
     mon_rect label[MON_CHARTS], chart[MON_CHARTS];
+    mon_rect ram;                       // RAM text line, between the two charts
     mon_rect temp, up, host, ip, pub;   // text lines
     mon_rect sd_label, sd_bar;
+    mon_rect tmp;                       // RAM drive line (empty text when none)
 } mon_layout;
 
 // The panel on a screen of screen_w, under a bar of bar_h: always the

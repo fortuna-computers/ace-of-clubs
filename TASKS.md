@@ -50,7 +50,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | &nbsp;&nbsp;&nbsp;17.2g `ftpwin`: remove the "Modified" column from both panes (too narrow now) (plan `.claude/plans/ftpwin-no-modified.md`). | plan: ftpwin-no-modified | S |  |
-| &nbsp;&nbsp;&nbsp;17.2i `ftpwin`: FTP bookmarks store the user and password too, not only the host and folder. | | | — |
+| &nbsp;&nbsp;&nbsp;17.2i `ftpwin`: FTP bookmarks store the user and password too, not only the host and folder (plan `.claude/plans/ftpwin-bookmark-password.md`). | plan: ftpwin-bookmark-password | S | — |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). Discussion notes (no CSS, parser options, forms as inline objects, shared model): TASK_NOTES "17.3". |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |

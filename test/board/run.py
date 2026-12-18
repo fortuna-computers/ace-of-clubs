@@ -23,6 +23,7 @@ import glob
 import importlib.util
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -624,6 +625,9 @@ def find_files(names):
     return chosen
 
 
+STILL_ON = "TEST MODE IS STILL ON: run 'make board-test-off' (kernel/) when the debug USB port is back"
+
+
 def set_test_mode(on):
     """Set the kernel's test mode flag (kshell `testmode`, task 16.43) through
     the debug USB port; it applies from the next reset. In test mode the card's
@@ -636,11 +640,19 @@ def set_test_mode(on):
     # Off also reboots (sh's `reboot`), so the board does not stay in test mode.
     after = [] if on else ["reboot@3"]
     for _ in range(3):
-        done = subprocess.run([tool, "kshell@1", f"testmode {word}@1", "testmode@1", "exit@1"] + after,
-                              capture_output=True, text=True, timeout=60)
-        if f"test mode will be {word} after the next reset" in done.stdout:
+        try:
+            done = subprocess.run([tool, "kshell@1", f"testmode {word}@1", "testmode@1", "exit@1"] + after,
+                                  capture_output=True, text=True, errors="replace", timeout=60)
+        except subprocess.TimeoutExpired:
+            seen = "timed out"
+            continue
+        seen = done.stdout[-300:]
+        # The debug console is often garbled in normal mode; a reboot that started
+        # after `testmode off` is as good a sign as kshell's own answer.
+        if f"test mode will be {word} after the next reset" in done.stdout \
+                or (not on and "reboot started" in done.stdout):
             return
-    raise TestFailure(f"can't turn test mode {word} (kshell over the debug USB port): {done.stdout[-300:]}")
+    raise TestFailure(f"can't turn test mode {word} (kshell over the debug USB port): {seen}")
 
 
 def main():
@@ -648,19 +660,42 @@ def main():
     parser.add_argument("files", nargs="*")
     parser.add_argument("--destructive", action="store_true")
     parser.add_argument("--cmd")
+    parser.add_argument("--test-mode-off", action="store_true")
     parser.add_argument("--no-reset", action="store_true")
     parser.add_argument("--uart", default="/dev/serial/by-id/usb-1a86_*")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
 
+    if args.test_mode_off:
+        try:
+            set_test_mode(False)
+        except TestFailure as e:
+            sys.exit(f"run.py: {e}\n{STILL_ON}")
+        return 0
+
     files = [] if args.cmd else find_files(args.files)
+    # A SIGTERM (a timeout, Ctrl-C of make, a closed terminal) must run the
+    # `finally` below, or the board stays in test mode (it is kept in NVS).
+    def interrupt(signum, frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, interrupt)
+    signal.signal(signal.SIGHUP, interrupt)
     set_test_mode(True)
-    board = Board(args.uart, OUT)   # opening the UART resets the board: it boots in test mode
+    board = None
     try:
+        board = Board(args.uart, OUT)   # opening the UART resets the board: it boots in test mode
         return run_battery(board, args, files)
     finally:
-        board.close()
-        set_test_mode(False)
+        # Ignore further signals: the cleanup must finish.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        if board:
+            board.close()
+        try:
+            set_test_mode(False)
+        except TestFailure as e:
+            print(f"run.py: {e}", file=sys.stderr)
+            print(STILL_ON, file=sys.stderr)
 
 
 def run_battery(board, args, files):

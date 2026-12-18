@@ -2,6 +2,7 @@
 
 #include "audio.h"
 #include "clock.h"
+#include "config.h"
 #include "drivers/ds1307.h"
 #include "drivers/i2c.h"
 #include "drivers/i2s_out.h"
@@ -90,6 +91,16 @@ void app_main(void)
     proc_init();
     if (kshell_init() != ESP_OK)
         say(tty, "kshell could not be set up (see the debug console)\n");
+
+    // Test mode survives power-off (NVS): say so, or a board left in it by a
+    // killed board run looks broken (session = sh, no WM, no services).
+    if (config_test_mode()) {
+        static const char msg[] =
+            "Test mode is on: /sd/etc/system.conf is ignored, session = sh (kshell: testmode off)";
+        ESP_LOGW(TAG, "%s", msg);
+        say(tty, msg);
+        say(tty, "\n");
+    }
 
     // init (/sys/init) is process 1: it starts the shell. Without it, the
     // computer is still usable from kshell.

@@ -68,7 +68,11 @@ and left there afterwards (for inspection).
 is on, settings live in RAM (`init.session = sh`, no services) and the card's
 `/sd/etc/system.conf` is neither read nor written, so a run does not depend on
 the card's settings and does not change them. The board reboots after the last
-test, so it does not stay in test mode. Still written on the card outside `/sd/tmp/bt`: the
+test, so it does not stay in test mode. The runner turns it off also on SIGTERM and
+SIGHUP (a timeout, Ctrl-C of `make`); a SIGKILL, or a debug USB port that is gone, leaves the
+board in test mode (the flag is kept in NVS): the runner then ends with `TEST MODE IS STILL ON`,
+and `make board-test-off` (in `kernel/`) turns it off and reboots. A board in test mode says so
+at every boot (`Test mode is on: ...`). Still written on the card outside `/sd/tmp/bt`: the
 saved volume and speaker (`/sd/var/volume`, `speaker`, `audio.t`), service
 logs (`/sd/var/log/bt-*`, removed after), `pixed.t`'s `/sd/px.fvb`.
 

@@ -22,6 +22,7 @@ source load-esp32.sh     # in kernel/
 | `make test-all` | every host unit test, whether or not it changed |
 | `make examples-test` | the inline examples of `doc/` |
 | `make board-test` | the board test battery over the UART |
+| `make board-test-off` | turn test mode off and reboot (for a board a killed run left in it) |
 | `make reset`, `make erase`, `make clean` | restart, erase the flash, clean |
 
 The wrapper only forwards to `idf.py`; ESP-IDF's CMake and Ninja do the build.

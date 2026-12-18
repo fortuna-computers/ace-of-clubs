@@ -32,6 +32,7 @@ Make this session a TEST session: running the full test battery and reporting fa
   rerun) or a real failure. Rerun a failing file once to tell them apart.
 - All green: replace the file's content with a one-line "all green at <commit>".
 - Commit and push `FAILURE.md` (documents are allowed at any point).
+- **Test mode left on.** After a board run that was killed, or that ended with `TEST MODE IS STILL ON`, run `make board-test-off` (in `kernel/`) before releasing `TEST.lock`. If that fails too, say so in the report.
 - **Delete `TEST.lock` last** (`rm .claude/TEST.lock`), then tell me the result. Do it in every
   outcome: all green, failures, a run that aborted or hit a timeout, a stuck board. A stale
   lock blocks DEVELOP from the board, so never end the session with it still

@@ -21,6 +21,7 @@
 #   make test        run the host unit tests that changed (no board, no ESP-IDF needed;
 #                    make test-all reruns every one),
 #                    and check the SDK's two build recipes agree (with ESP-IDF)
+#   make board-test-off  turn test mode off (after a killed board run)
 #   make board-test  run the board test battery over the UART (test/board/,
 #                    ~3 minutes; needs pyserial and the board on the bench);
 #                    BOARD_TEST_ARGS="--destructive sh" passes options through
@@ -91,7 +92,7 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial run monitor menuconfig size test test-all teal-check test-sdk examples-test board-test bear netlist reset erase clean distclean
+.PHONY: idf-env all check flash serial run monitor menuconfig size test test-all teal-check test-sdk examples-test board-test board-test-off bear netlist reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -150,6 +151,10 @@ SDK_TEST = $(abspath $(HOST_BUILD))/sdk
 # Board tests (test/board/README.md): drives sh over UART0 from this machine.
 board-test:
 	python3 ../test/board/run.py --uart '$(UART_PORT)' $(BOARD_TEST_ARGS)
+
+# Turn test mode off and reboot, for a board a killed or failed board run left in it.
+board-test-off:
+	python3 ../test/board/run.py --test-mode-off
 
 # The inline examples of doc/ (test/examples/check.py): C blocks built with the
 # SDK, Lua blocks parsed. Not part of `make test`, except the checker's own test.

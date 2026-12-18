@@ -68,7 +68,7 @@ Full original descriptions of the `TASKS.md` rows that were shortened (2026-12-1
 
 ## 9.4f
 
-9.4f Settings app `/sys/settings` (reworked 2026-12-08, Andre: DECISIONS "Settings app (9.4f)"): a category list of pages, Apply/Revert/Restore defaults. Terminal settings moved to `term` itself (9.3c). Needs 9.2.7, 9.2.5. Split in three: 9.4f-a window, page mechanism, Background and Appearance (theme files), plan `settings-appearance.md`; 9.4f-b Date & time and System pages, plan `settings-system.md` (after 9.4f-a); 9.4f-c Input page: keyboard layout only (2026-12-14, Andre dropped double-click time, pointer speed and key repeat), waits for the card change in `.claude/card-prompts/card-keyboard-layout.md` (to paste into a card session).
+9.4f Settings app `/sys/settings` (reworked 2026-12-08, Andre: DECISIONS "Settings app (9.4f)"): a category list of pages, Apply/Revert/Restore defaults. Terminal settings moved to `term` itself (9.3c). Needs 9.2.7, 9.2.5. Split in three: 9.4f-a window, page mechanism, Background and Appearance (theme files), plan `settings-appearance.md`; 9.4f-b Date & time and System pages, plan `settings-system.md` (after 9.4f-a); 9.4f-c Input page: keyboard layout only (2026-12-14, Andre dropped double-click time, pointer speed and key repeat), dropped 2026-12-17 (Andre: the layout is chosen on the graphics card itself).
 
 ## 9.4g
 

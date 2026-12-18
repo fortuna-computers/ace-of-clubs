@@ -193,6 +193,10 @@ static bool to_event(const wm_msg *m, wm_event *ev)
     case WM_THEME_CHANGED:
         ev->type = WM_EV_THEME_CHANGED;
         return true;
+    case WM_SCREEN:
+        conn.info = (wm_info){ m->welcome.width, m->welcome.height, m->welcome.max_windows };
+        ev->type = WM_EV_SCREEN;
+        return true;
     case WM_STATE:
         ev->type = WM_EV_STATE;
         ev->state.window = m->id;

@@ -312,6 +312,19 @@ static void test_theme(void)
     assert(strcmp(wm_msg_name(WM_THEME_CHANGED), "THEME_CHANGED") == 0);
 }
 
+// WM_SCREEN (task 16.46b): the screen's new size, as WELCOME's numbers.
+static void test_screen(void)
+{
+    uint8_t buf[16];
+    wm_msg m = { .type = WM_SCREEN, .welcome = { 0, 848, 480, 30 } }, o;
+    assert(round_trip(&m, &o) == 7);
+    assert(o.type == WM_SCREEN && o.welcome.width == 848 && o.welcome.height == 480);
+    assert(o.welcome.max_windows == 30);
+    assert(wm_pack(&m, buf, sizeof buf) == 7);
+    assert(wm_unpack(buf, 6, &o) == -1);   // a short message is refused
+    assert(strcmp(wm_msg_name(WM_SCREEN), "SCREEN") == 0);
+}
+
 // Popup menus (task 9.2.9): MENU_POPUP and MENU_POPUP_DONE.
 static void test_popup_menu(void)
 {
@@ -448,6 +461,7 @@ int main(void)
     test_shot();
     test_fullscreen();
     test_theme();
+    test_screen();
     test_popup_menu();
     test_modal();
     test_clip();

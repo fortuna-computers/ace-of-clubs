@@ -211,6 +211,7 @@ void cli_shot_chunk(const FcScreenshotChunk *chunk);
 bool cli_shot_running(void);
 // After a theme reload (the WM has redrawn its parts): THEME_CHANGED to everyone.
 void clis_theme_changed(void);
+void clis_screen_changed(void);   // WM_SCREEN to every client: the screen size changed
 
 // ---- wm_clip.c (task 9.2.13) ----------------------------------------------
 // The clipboard: up to WM_CLIP_MAX bytes of a type (only WM_CLIP_TEXT, valid

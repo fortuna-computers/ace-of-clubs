@@ -134,6 +134,17 @@ static void reply(client_t *c, uint16_t req, int status, int value)
     cli_send(c, &m);
 }
 
+// WELCOME's or SCREEN's message: the screen's size and the most windows a
+// program may open, as win_create counts them: the card's, less the root and
+// the bar, the two menus and the dialog the WM keeps room for.
+static wm_msg screen_msg(wm_msg_type type, uint8_t version)
+{
+    int max = wm_screen_now.max_windows - 1 - WM_OWN_WINDOWS;
+    return (wm_msg){ .type = type,
+                     .welcome = { version, wm_screen_now.width, wm_screen_now.height,
+                                  (uint8_t)(max > 0 ? max : 0) } };
+}
+
 static void error(client_t *c, int err, uint8_t type, uint16_t id)
 {
     c->dropped++;
@@ -420,12 +431,7 @@ void cli_hello(const wm_msg *m)
         return;
     }
 
-    // Max windows, as win_create counts them: the card's, less the root and
-    // the bar, the two menus and the dialog the WM keeps room for.
-    int max = wm_screen_now.max_windows - 1 - WM_OWN_WINDOWS;
-    wm_msg w = { .type = WM_WELCOME,
-                 .welcome = { WM_PROTO_VERSION, wm_screen_now.width, wm_screen_now.height,
-                              (uint8_t)(max > 0 ? max : 0) } };
+    wm_msg w = screen_msg(WM_WELCOME, WM_PROTO_VERSION);
     uint8_t buf[WM_IN_MSGSIZE];
     int n = wm_pack(&w, buf, sizeof buf);
     client_t *c = NULL;
@@ -495,6 +501,13 @@ void clis_disconnect_all(const char *why)
 void clis_lost(void)
 {
     wm_msg m = { .type = WM_LOST };
+    for (int i = 0; i < WM_CLIENTS_MAX; i++)
+        cli_send(&wm_clients[i], &m);
+}
+
+void clis_screen_changed(void)
+{
+    wm_msg m = screen_msg(WM_SCREEN, 0);
     for (int i = 0; i < WM_CLIENTS_MAX; i++)
         cli_send(&wm_clients[i], &m);
 }

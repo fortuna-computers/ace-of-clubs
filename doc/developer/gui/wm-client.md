@@ -62,7 +62,9 @@ are marked already; write it only in a program that uses this raw client.
 `wm_connect` returns 0, or -1 with `ENOENT` (no window manager), `EPROTO`
 (another protocol version), `EISCONN`, `ETIMEDOUT` (no answer in 1 second),
 `ECONNREFUSED` (no room) or `EEXIST` (queues of a stale process with this pid).
-`wm_screen` returns `NULL` when not connected.
+`wm_screen` returns `NULL` when not connected. The size can change while the program
+runs, when the monitor's aspect changes: `WM_EV_SCREEN` says so, and `wm_screen` then
+returns the new size.
 
 ## Windows
 
@@ -243,6 +245,7 @@ look only). The types:
 | `WM_EV_STATE` | the window was minimized, maximized or restored |
 | `WM_EV_THEME_CHANGED` | the theme was reloaded: call `wm_theme_get` again |
 | `WM_EV_MENU_POPUP_DONE` | a popup menu closed |
+| `WM_EV_SCREEN` | the screen's size changed (the monitor's aspect): `wm_screen` has the new size |
 | `WM_EV_FRAME` | a swap of a window made with `frames` is on screen: `ev.frame.window`, `ev.frame.vsync` |
 
 ### Return value

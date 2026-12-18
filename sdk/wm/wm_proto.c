@@ -254,6 +254,7 @@ int wm_pack(const wm_msg *m, uint8_t *buf, size_t max)
         put8(&w, m->state);
         break;
     case WM_WELCOME:
+    case WM_SCREEN:
         put8(&w, m->welcome.version);
         put16(&w, m->welcome.width);
         put16(&w, m->welcome.height);
@@ -417,6 +418,7 @@ int wm_unpack(const uint8_t *buf, size_t n, wm_msg *m)
         m->state = get8(&r);
         break;
     case WM_WELCOME:
+    case WM_SCREEN:
         m->welcome.version = get8(&r);
         m->welcome.width = get16(&r);
         m->welcome.height = get16(&r);
@@ -509,6 +511,7 @@ const char *wm_msg_name(uint8_t type)
         { WM_CLIP_DATA, "CLIP_DATA" },
         { WM_SHOT, "SHOT" },
         { WM_SHOT_DATA, "SHOT_DATA" },
+        { WM_SCREEN, "SCREEN" },
         { WM_FULLSCREEN, "FULLSCREEN" },
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {

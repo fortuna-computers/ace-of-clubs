@@ -7,7 +7,7 @@ modules sit on top of that. This page is for someone changing the WM or the
 library, or writing a client in another language. The definitions are
 `sdk/wm/wm_proto.h` (the types, the constants and the packing functions
 `wm_pack` and `wm_unpack`) and `sdk/wm/wm_proto.c`; the protocol's version,
-`WM_PROTO_VERSION`, is **10**.
+`WM_PROTO_VERSION`, is **11**.
 
 ## The connection
 
@@ -112,6 +112,7 @@ or a keyboard code for keys like F1 and the arrows) and a label.
 | `MENU_POPUP_DONE` | 0x9C | id, picked, item | a pop-up menu closed |
 | `CLIP_DATA` | 0x9D | req, bytes | a piece of the clipboard |
 | `SHOT_DATA` | 0x9E | req, bytes | a piece of the screenshot |
+| `SCREEN` | 0x9F | width, height, max windows | the screen's size changed; the numbers are `WELCOME`'s (version 0) |
 
 `THEME` carries a table of colors indexed by role (`WM_COLOR_FACE`,
 `_TEXT`, `_TEXT_DISABLED`, `_EDGE`, `_BEVEL_LIGHT`, `_BEVEL_DARK`, `_FIELD`,

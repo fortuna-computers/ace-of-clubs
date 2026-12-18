@@ -285,6 +285,8 @@ void ui__window_event(const wm_event *ev)
         ui__theme_changed();
         return;
     }
+    if (ev->type == WM_EV_SCREEN)
+        return;   // uib_screen reads wm_screen() on demand
     if (ev->type == WM_EV_MENU_POPUP_DONE) {
         ui__menu_done(ev);
         return;

@@ -66,6 +66,7 @@ typedef enum {
     WM_EV_THEME_CHANGED,     // the theme was reloaded: wm_theme_get again
     WM_EV_MENU_POPUP_DONE,   // popup_done: a popup menu (wm_menu_popup) closed
     WM_EV_FRAME,             // frame: a swap (fc_swap_window) of a WM_WINDOW_FRAMES window is on screen
+    WM_EV_SCREEN,            // the screen's size changed: wm_screen() has the new one
 } wm_event_type;
 
 typedef struct {

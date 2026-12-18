@@ -283,6 +283,8 @@ int main(int argc, char **argv)
             break;   // it opens no popup menus (uidemo does)
         case WM_EV_FRAME:
             break;   // it asks for no frame events
+        case WM_EV_SCREEN:
+            break;   // it keeps its window as is
         case WM_EV_ERROR:
             fprintf(stderr, "wmdemo: %s refused: %s\n", wm_msg_name(ev.error.msg_type),
                     strerror(ev.error.err));

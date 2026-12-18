@@ -15,7 +15,7 @@
 
 #include "fortuna_client.h"
 
-#define WM_PROTO_VERSION 10
+#define WM_PROTO_VERSION 11
 
 #define WM_QUEUE "/wm"                 // the WM's well-known queue (HELLO)
 #define WM_QUEUE_OUT "/wm.%d.out"      // client -> WM: requests and drawing
@@ -170,6 +170,7 @@ typedef enum {
     WM_MENU_POPUP_DONE = 0x9C,
     WM_CLIP_DATA = 0x9D,
     WM_SHOT_DATA = 0x9E,
+    WM_SCREEN = 0x9F,      // the screen size changed (payload: as WELCOME, version 0)
 } wm_msg_type;
 
 typedef struct {

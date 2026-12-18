@@ -42,7 +42,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
-| 16.39 Audio: bad sound and XM. Likely cause (2026-12-15): an I2S framing fault (headphones clean only at volume 4-10 %; speaker never); XM through libxm. Decisions: `modules/kernel/audio.md` "Audio quality (16.39)", `modules/apps/player.md` "XM playback (16.39)". |  |  |  |
 
 
 

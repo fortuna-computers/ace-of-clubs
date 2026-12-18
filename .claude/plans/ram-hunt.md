@@ -43,7 +43,7 @@ The GUI part needs the card; without it the `% needs card` tests skip, so make `
 6. Whatever step 3-4 find is its own fix (a new task each, numbered 16.52a, b...), not part of this plan.
 7. Docs, same commits: `doc/user/apps/shell/memwatch.md` (+ `README.md` list), `doc/user/troubleshooting.md` (a "programs will not start: Not enough space" entry that says to run `memwatch` and reboot), `.claude/COVERAGE.md` (memwatch.t, soak), `test/board/README.md` (the soak mode).
 
-## Open design points (Andre)
+## Design points (Andre approved all three, 2026-12-18)
 
 1. A new program `memwatch` in `/sys/sh` (recommended) against a new `ps`-style option; `ps` already exists? (check `doc/user/apps/shell/` and kshell before writing: if `ps -m` or `free` prints the numbers, add the CSV logger there instead of a new program).
 2. Run `memwatch -l` from `init` always (costs about 1 KB and one line a minute to the SD card; recommended while 16.52 is open) or only by hand.

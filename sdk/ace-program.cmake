@@ -51,7 +51,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
                -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm" -I "${ACE_SDK}/service"
-               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util" -I "${ACE_SDK}/http" -I "${ACE_SDK}/ftp" -I "${ACE_SDK}/gopher"
+               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util" -I "${ACE_SDK}/http" -I "${ACE_SDK}/ftp" -I "${ACE_SDK}/gopher" -I "${ACE_SDK}/stb"
                -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1)   # what zlib's ./configure would set (<zconf.h>)
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
 # fc_parser_feed()): a program that draws adds it to its SOURCES;
@@ -119,6 +119,8 @@ set(ACE_UTIL_SIZE "${ACE_SDK}/util/size_util.c")
 set(ACE_WAV "${ACE_SDK}/wav/wav.c")
 # The MP3 reader (<mp3.h>, 11.11b): the same, with minimp3; the decoder needs ~18 KB of stack.
 set(ACE_MP3 "${ACE_SDK}/mp3/mp3.c")
+# The image decoder (17.6a): stb_image (PNG, JPEG, GIF, BMP from memory; README.ace there).
+set(ACE_STB "${ACE_SDK}/stb/stb_image.c")
 # The MOD reader (<mod.h>, 11.12a): micromod is #included by mod.c, so this is one source.
 set(ACE_MOD "${ACE_SDK}/mod/mod.c")
 # The XM reader (<xmfile.h>, 16.39c): libxm in four sources (README.ace there).

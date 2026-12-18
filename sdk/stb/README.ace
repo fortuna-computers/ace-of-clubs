@@ -1,0 +1,14 @@
+stb_image v2.34 (Sean Barrett and contributors; public domain or MIT, see the
+end of stb_image.h)
+https://github.com/nothings/stb/blob/master/stb_image.h
+Vendored 2026-12-17 (task 17.6a) from master, commit 1da9ade (2026-11-19), the
+newest change to that file then.
+
+Upstream file unchanged: stb_image.h. Our own: stb_image.c, the one compiled
+unit (it defines STB_IMAGE_IMPLEMENTATION and turns off what we don't use:
+every format but PNG/JPEG/GIF/BMP, stdio, linear and HDR floats, SIMD, thread-local storage (the loader has no TLS), and
+the asserts). To update, re-copy stb_image.h and rerun programs/tests/imgsmoke.
+
+Warnings silenced: none yet (see below if that changes).
+It allocates with the program's malloc/realloc (PSRAM) and decodes the whole
+picture to RGB first, so the library (17.6b) refuses sources over 1 megapixel.

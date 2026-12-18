@@ -35,6 +35,8 @@ set(program_stack_size_tlstest 16384) # a TLS handshake runs on the caller's sta
 set(program_stack_size_play 32768)   # minimp3 decoder scratch (11.11c)
 set(program_stack_size_player 32768) # the decode runs in a ui_watch_fd callback on the main thread
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
+set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
+set(program_sources_imgsmoke ${ACE_STB})
 set(program_stack_size_xmsmoke 16384)  # libxm smoke test (16.39c); to start: measure the peak
 set(program_sources_xmsmoke ${ACE_XM})
 # Extra compiler flags per program. neatvi (programs/sh/vi/, upstream with a few

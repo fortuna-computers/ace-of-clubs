@@ -76,7 +76,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c E-mail GUI application. |  |  |  |
 | 17.5 Web browser (the old one was removed in 48b938a); needs 17.3. |  |  |  |
 | 17.6 Images in documents (`modules/apps/image.md`, "Images in documents (17.6)"): the Markdown view, Gopher image items (17.1g), the HTML widget (17.3). Comes before 17.1g. | | | — |
-| &nbsp;&nbsp;&nbsp;17.6a `stb_image` vendored in `sdk/stb/`, `imgsmoke` on the board (stops for Andre). | `.claude/plans/image-smoke.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.6b The image library `sdk/image/` (decode, fit, 16-color dithering, FVB) → after 17.6a. | `.claude/plans/image-lib.md` | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.6c Images in the Markdown view (`UI_IMAGE`, `ui_md_set_image`). | `.claude/plans/md-images.md` | M | Opus |
 | &nbsp;&nbsp;&nbsp;17.6d `ui_md_images_from_files`; mdview and Help show images → after 17.6b, 17.6c. | `.claude/plans/md-images-files.md` | S | Sonnet |
@@ -454,5 +453,6 @@ What the shell (3) needs from the kernel.
 - [x] 17.2c3 `ftpwin`: remote New Folder/Rename/Delete, drag and drop, folder transfers (`ftp_walk`, `doc/user/apps/gui/ftp.md`); done 2026-12-17 (hand checks in COVERAGE `ftpwin.t`).
 - [x] 17.2a2 FTP library: the session (`sdk/ftp/ftp.[ch]`, `ACE_FTP`, fake-server host test, `doc/developer/ftp.md`; done 2026-12-17).
 - [x] 17.2f Connect dialog showed the test server's port, not 21: no code change; hand drives on the board now run in test mode (DECISIONS "Hand drives in test mode (17.2f)", `/dev` skill); the board's `ftp.*` settings cleared by Andre; done 2026-12-17.
+- [x] 17.6a `stb_image` v2.34 vendored in `sdk/stb/` (`ACE_STB`) and `imgsmoke` run on the board: all six fixtures decode, `big.jpg` (800x600) in 408 ms, 9.4 KB of stack, program 36 KB; waits for Andre's OK before 17.6b (`modules/apps/image.md`); done 2026-12-17.
 - [x] 17.1c Find in the Markdown view (`ui_md_find`, `doc/developer/gui/ui-md.md`); done 2026-12-17.
 - [x] 17.1a Gopher library in the SDK (`sdk/gopher/`, `ACE_GOPHER`, `gopher_text` stays in the terminal client, `doc/developer/gopher.md`, `test_gopher_lib`); done 2026-12-17.

@@ -1,0 +1,7 @@
+imgsmoke: smoke test for stb_image (task 17.6a). By hand, not in the battery.
+
+  imgsmoke /sys/tests/img.png /sys/tests/img.jpg /sys/tests/imgp.jpg \
+           /sys/tests/img.gif /sys/tests/img.bmp /sys/tests/big.jpg
+
+The fixtures in programs/tests/ were made on the PC with Python's Pillow
+(`pip` package PIL): `python3 programs/tests/imgsmoke/make_fixtures.py`.

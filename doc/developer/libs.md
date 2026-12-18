@@ -12,6 +12,7 @@ the table says so, a `-I` for its header. Their sources warn under `-Wall
 |---|---|---|---|
 | libvterm | terminal emulator | `ACE_VTERM` | already in the SDK's flags |
 | md4c 0.5.3 | Markdown parser | `sdk/md4c/md4c.c` | already in the SDK's flags |
+| stb_image 2.34 | PNG, JPEG, GIF and BMP decoder (from memory; no stdio, no thread-local error text) | `ACE_STB` (`sdk/stb/stb_image.c`) | already in the SDK's flags |
 | neatvi's regex | regular expressions | `sdk/regex/ace_regex.c` | `-I sdk/regex` |
 | Monocypher 4.0.2 | cryptography | `sdk/monocypher/monocypher.c` (and `monocypher-ed25519.c`) | `-I sdk/monocypher` |
 

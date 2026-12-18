@@ -217,6 +217,8 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Bookmarks file:** `$HOME/.gopher-bookmarks`, `URL TAB title` per line, 100 at most (plan `gopher-bookmarks.md`); whether the terminal `gopher` reads it too is open.
 - **`h` items** are copied to the clipboard until the web browser (17.5) can open them.
 - **Image conversion on the UI thread** (17.1g, plan `gopher-images.md`): `img_convert` runs inside the `UI_IMAGE` callback; if a near-1-MP JPEG freezes the window too long on the board, move it to the worker.
+- **`gopherwin.c` is ~900 lines** (plan: split past ~600). The item actions share the app state, so a split needs an interface: Andre's call.
+- **Stack peaks** (main 32 KB, worker 16 KB) and the conversion time of a near-1-MP JPEG are not measured (COVERAGE "Gopher window"). `marks_default_title` is not host-tested (it lives with UI code).
 
 ## Card protocol 7 (16.46a)
 - The Ctrl+F12 smoke (WM log line per aspect change, none for the layout, input after the menu closes) was not done: Andre checks it by hand (COVERAGE "Checks by hand"). The WM's `recover("the card changed resolution")` on an info answer other than 640x480 is untested on the card.
@@ -226,6 +228,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Limits:** sources over 1 megapixel refused (`EFBIG`); 192 KB of image data per Markdown view; `max_h` 480 (plans `image-lib.md`, `md-images.md`). Revisit with 17.6a's figures.
 - **Nearest color:** weighted RGB distance (2, 4, 3) (plan `image-lib.md`).
 - **Tables:** images inside table cells keep `[alt]` (plan `md-images.md`).
+- **Decoder cost:** `big.jpg` to 320x240 takes 1.2 s on the board (0.4 s decode); `mdview`, Help and `imgview` have 32 KB stacks (16 KB crashed Help), peak not measured (plans `md-images.md`, `imgview.md`).
 
 ## FTP (17.2)
 - **LIST times** are taken as UTC (servers mostly list in UTC; a server in local time shows shifted dates) (plan `ftp-parse.md`).
@@ -236,3 +239,4 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Trace and login:** `ftp_set_trace` can only be set after `ftp_open`, so `ftp -v` cannot show the login (an open variant taking a trace FILE would fix it: an interface choice for Andre); `PASS ****` masking is untested (`sdk/ftp/ftp.h`).
 - **Stack peaks:** `ftp` 16 KB not measured (`rom.cmake`); `ftpwin` 32 KB, main thread 5.4 KB while browsing, Connect dialog not measured.
 - **`ftpwin` overwrite:** "Yes to all" needs custom message box buttons; upload into an existing server folder replaces files silently; the local pane's selection and scroll are not kept across the reload after a transfer (17.2c2/c3).
+- **`ftpwin.t:70`** uses `export HOME=$PWD`, but `sh` has no `export` and `$PWD` is empty there: likely why the bookmark block of `ftpwin.t` fails (found in 17.1f, confirmed by the 2026-12-18 battery).

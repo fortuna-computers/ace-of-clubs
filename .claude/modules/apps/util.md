@@ -14,3 +14,4 @@ Helpers that several programs shared as copies, now one library compiled into ea
 ## Decisions
 
 See DECISIONS "Shared helpers (16.26)".
+- **2026-12-17, built (17.2e1, 17.2h1).** Files' local wrapper is `open_path` (the shared call took the name `open_file`). Bookmarks: lines that do not parse are slots in the same array as good lines and are written back unseen, a move swaps the contents of two good slots (raw lines stay put), good lines past `BM_MAX` stay raw; the Organize dialog's Rename shows the URL as its prompt.

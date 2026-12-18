@@ -27,3 +27,10 @@ The Gopher library shared by the terminal client `gopher` (8.10, `programs/sh/go
   - **The type test stays in `gopherwin`**; `sdk/gopher` and the terminal client are unchanged (they keep saving images as binaries).
   - **Fetched like a page** (1 MB cap, `GOPHER_ITEM_MAX`); converted with `img_convert` on the UI thread when the view asks (`UI_IMAGE`), from the bytes already fetched. History entries of image pages keep no content (`page = NULL`): Back fetches again.
   - **A resize clips** (as 17.6c); Reload refits. **Save Page As** saves the original file; a click no longer opens the Save dialog for images.
+- **2026-12-18, built (17.1b-g).**
+  - **Converter:** `gopher_selectable` decides which lines are links, so CSO (2) and unknown types are links too (the plan listed them unlinked); an empty info line is one U+00A0; a link with an empty display shows its URL; `gopher_url_format` percent-encodes `<` and `>`.
+  - **History:** a page joins it only when it arrives; a failed or dropped Back/Forward fetch puts its entry back on its stack, without its page. Image pages keep no content (Back fetches again).
+  - **Jobs:** one at a time: a new fetch or download cancels the running one and waits for its last message (a DNS lookup cannot be cancelled, so this may wait for `getaddrinfo`). Status counts selectable items for a menu, all lines for a text; other item types say "Not yet: [LABEL]".
+  - **Actions:** Save Page As writes the raw answer kept for the fetched page; a page restored from the history has none and is fetched again into the file. The search prompt is the item's display text. Telnet hosts starting with `-` are refused (option injection).
+  - **Bookmarks:** the link's text is the default title only for pages opened by a link or Reload (Back, Forward, the address and Home use the URL); Add is greyed on the empty page.
+  - **Images:** raw bytes and image state are installed before `ui_md_set_text` (the view may send `UI_IMAGE` inside it); a cut (1 MB) image has no picture and Save fetches it whole.

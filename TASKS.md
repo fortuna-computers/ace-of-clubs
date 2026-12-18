@@ -15,11 +15,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 ## Track A: software
 
-### 5. Lua C modules → needs 4
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-
 ### 9. GUI → needs 9.0
 
 | Task | Planned | Effort | Model |
@@ -39,11 +34,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
-| 16.46 Respond to the graphics card's "aspect changed" event (protocol 7, event 12); the WM's desktop follows the monitor's aspect (848x480 on 16:9). Split: |  |  |  |
-| &nbsp;&nbsp;&nbsp;16.46a Vendor the protocol 7 client; the WM logs event 12 and asks for info; smoke by hand, then stop and report. Needs the card repo's protocol 7 commit first. Code done (see commit); only Andre's Ctrl+F12 smoke is left (COVERAGE "Checks by hand"). | plan deleted | S | |
-| &nbsp;&nbsp;&nbsp;16.46b `WM_SCREEN` message, `WM_EV_SCREEN`, `wm_screen()` refreshed (WM protocol 11) → after 16.46a. | plan deleted | S | |
-| &nbsp;&nbsp;&nbsp;16.46c The WM picks 848x480 on a 16:9 monitor and switches at runtime, refitting windows → after 16.46b. | plan deleted | M | |
-| 16.47 Hex editor flickers while making a selection (Andre): the hex view repaints only changed rows, without fill-first; same-text `ui_widget_set_text` is a no-op. | done (plan deleted) | S |  |
 | 16.48 The hex editor (`hexedit`) opens too small by default. |  |  |  |
 | 16.49 The Markdown view (`ui_md`, `mdview`, Help) breaks lines at a backtick (inline code) instead of wrapping the text. |  |  |  |
 | 16.50 Images over 1 megapixel are refused (a 1280x853 web photo fails): measure the peak PSRAM of the decoders, then raise `IMG_MAX_PIXELS` (plan `.claude/plans/image-limit.md`). | plan: image-limit | S |  |
@@ -57,10 +47,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 17.1 Gopher: a GUI application `gopherwin` on the Markdown view (`modules/apps/gopher.md`, "Gopher GUI (17.1)"). | | | — |
-| &nbsp;&nbsp;&nbsp;17.2e `ftpwin`: bookmarks for sites (save a host, user and folder; pick one to connect). | | | — |
 | &nbsp;&nbsp;&nbsp;17.2g `ftpwin`: remove the "Modified" column from both panes (too narrow now). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.2h `ftpwin`: double-click a file opens it, as File Manager does (not copies it); a remote file is downloaded to a temporary place first, with a warning when it is too big. | | | — |
 | &nbsp;&nbsp;&nbsp;17.2i `ftpwin`: FTP bookmarks store the user and password too, not only the host and folder. | | | — |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). Discussion notes (no CSS, parser options, forms as inline objects, shared model): TASK_NOTES "17.3". |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
@@ -68,7 +55,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4b SMTP library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4c E-mail GUI application. |  |  |  |
 | 17.5 Web browser (the old one was removed in 48b938a); needs 17.3. |  |  |  |
-| 17.6 Images in documents (`modules/apps/image.md`, "Images in documents (17.6)"): the Markdown view, Gopher image items (17.1g), the HTML widget (17.3). Comes before 17.1g. | | | — |
 
 # Far future
 
@@ -438,6 +424,10 @@ What the shell (3) needs from the kernel.
 - [x] 16.43 Board test mode: the battery ignores the SD card's settings and leaves the card untouched outside `/sd/tmp/bt` (kernel RAM config layer, flag in RTC memory, runner turns it on). Done 2026-12-16 (RTC flag did not survive the EN reset: NVS key; kshell `testmode`; runner turns it on/off).
 - [x] 16.45 Test mode safeguard (done 2026-12-17: the runner survives SIGTERM/SIGHUP, `make board-test-off`, a boot line when test mode is on, skill rule).
 - [x] 16.44 Bug: the IDE leaked its 100 ms reap timer after a hang-up (Stop, or EOF before exit): blank lines in the output pane and the next run killed; `finish()` now cancels it and `reap_poll` stops itself with no run (done 2026-12-16).
+- [x] 16.46a Card protocol 7 client vendored (`sdk/fortuna_client/`); the WM logs event 12 and asks for info (`test_fc_events`); done 2026-12-18 (Ctrl+F12 smoke is a hand check in COVERAGE).
+- [x] 16.46b `WM_SCREEN` message, `WM_EV_SCREEN`, `wm_screen()` refreshed (WM protocol 11; `test_screen`, `doc/developer/gui/wm-client.md`, `wm-protocol.md`); done 2026-12-18.
+- [x] 16.46c The WM picks 848x480 on a 16:9 monitor and switches at runtime, refitting windows (`programs/wm/wm/wm_aspect.c`, `test_wm_aspect`); done 2026-12-18 (untested on a 16:9 card: COVERAGE "Checks by hand").
+- [x] 16.47 Hex view repaints only changed rows, no blank frame; a label with unchanged text repaints nothing (`ui_hex`, `ui_label.c`); done 2026-12-18 (look: COVERAGE "Checks by hand").
 - [x] 17.2a1 FTP library, pure parts (`sdk/ftp/`: `ftp_url`, `ftp_reply`, `ftp_list`; host-tested; done 2026-12-17).
 - [x] 17.2b `ftp` command-line client (`programs/sh/ftp/`, `doc/user/apps/shell/ftp.md`), test server `programs/tests/ftpserv.lua`, `test/board/ftp.t`; done 2026-12-17.
 - [x] 17.2c1 `ftpwin`: two panes, Connect, browsing, worker (`programs/wm/ftpwin/`, icons to `sdk/ui/ui_fileicons`, `fmt_util`, `doc/user/apps/gui/ftp.md`, `test/board/ftpwin.t`); done 2026-12-17.

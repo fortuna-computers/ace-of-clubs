@@ -51,7 +51,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.1h `gopherwin` shows a small icon in place of every text label of an item type; the terminal client keeps the text (modules/apps/gopher.md "Gopher type icons (17.1h)"). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.1h1 `ui_md`: pictures no taller than a line sit inline; one ask, slot and budget charge per distinct `src` on a page. | plan: md-inline-images | M |  |
 | &nbsp;&nbsp;&nbsp;17.1h2 `gopherwin`: 12x12 type icons (`icon:NAME` pictures) in menus. Needs 17.1h1. | plan: gopher-icons | S |  |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). Discussion notes (no CSS, parser options, forms as inline objects, shared model): TASK_NOTES "17.3". |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
@@ -453,6 +452,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.2f Connect dialog showed the test server's port, not 21: no code change; hand drives on the board now run in test mode (DECISIONS "Hand drives in test mode (17.2f)", `/dev` skill); the board's `ftp.*` settings cleared by Andre; done 2026-12-17.
 - [x] 17.2g `ftpwin`: no Modified column, Name and Size only (done 2026-12-18).
 - [x] 17.2i `ftpwin` bookmarks keep the password: `ftp_url_format` writes `user:pass@`, `bm_url_display` hides it on screen (`doc/user/apps/gui/ftp.md`; done 2026-12-18).
+- [x] 17.1h1 `ui_md`: pictures no taller than a line sit in the text (`C_IPIC` cells, wrap like a word); one ask, slot and budget charge per distinct `src` on a page (`lead[]`); done 2026-12-18.
 - [x] 17.6a `stb_image` v2.34 vendored in `sdk/stb/` (`ACE_STB`) and `imgsmoke` run on the board: all six fixtures decode, `big.jpg` (800x600) in 408 ms, 9.4 KB of stack, program 36 KB; waits for Andre's OK before 17.6b (`modules/apps/image.md`); done 2026-12-17.
 - [x] 17.6b The image library `sdk/image/` (`<image.h>`: decode, fit, FS/ordered/no dithering to the card's 16 colors, FVB; `doc/developer/image.md`, `modules/apps/image.md`); `imgsmoke -c`, `images.t`; done 2026-12-18.
 - [x] 17.6d `ui_md_images_from_files` (`sdk/ui/md/ui_md_files.c`); mdview and Help show images; the ROM carries the docs' PNGs; done 2026-12-18.

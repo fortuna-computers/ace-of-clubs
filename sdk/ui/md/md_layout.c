@@ -27,10 +27,11 @@
 
 // The text of a paragraph, heading or table cell as pieces (runs plus the
 // generated brackets around alt text, and pictures) and then as one entry per
-// code point (a picture is one C_PIC cell). img: the doc image the piece shows
+// code point (a block picture is one C_PIC cell; an inline picture, 17.1h1, is a
+// C_IPIC cell followed by C_IPAD cells up to its width in cells). img: the doc image the piece shows
 // (its picture, or its "[alt]"), else -1.
 typedef struct { uint32_t off, len; uint8_t style; bool gen, brk, pic; int16_t link; int img; } piece;
-enum { C_CHAR, C_SPACE, C_BRK, C_PIC };
+enum { C_CHAR, C_SPACE, C_BRK, C_PIC, C_IPIC, C_IPAD };
 typedef struct { uint32_t off; int piece; uint8_t nb, kind; } cell;
 
 typedef struct {
@@ -209,7 +210,15 @@ static int build_text(st *s, int blk, int first, int count, unsigned extra)
         const piece *pp = &s->pc[p];
         const char *t = (pp->gen ? s->l->gen : d->text) + pp->off;
         if (pp->pic) {
-            if ((e = add_cell(s, (cell){ 0, p, 0, C_PIC }))) return e;
+            const ui_md_isize *z = &s->isz[pp->img];
+            if (z->h > s->ch) {                 // taller than a line: a box of its own
+                if ((e = add_cell(s, (cell){ 0, p, 0, C_PIC }))) return e;
+                continue;
+            }
+            if (pp->brk && (e = add_cell(s, (cell){ 0, p, 0, C_BRK }))) return e;
+            if ((e = add_cell(s, (cell){ 0, p, 0, C_IPIC }))) return e;
+            for (int c = 1; c < (z->w + s->cw - 1) / s->cw; c++)
+                if ((e = add_cell(s, (cell){ 0, p, 0, C_IPAD }))) return e;
             continue;
         }
         if (pp->brk && (e = add_cell(s, (cell){ 0, p, 0, C_BRK }))) return e;
@@ -233,11 +242,30 @@ static int natural_cells(const st *s)
     return best;
 }
 
+// An inline picture, 17.1h1: centered in its line (y is the line's top); its
+// link's hit box is added by finish_line, which also moves it for the alignment.
+static int add_ipic(st *s, const piece *p, int x, int y)
+{
+    ui_md_layout *l = s->l;
+    int w = s->isz[p->img].w, h = s->isz[p->img].h, e;
+    if ((e = grow((void **)&l->pics, &s->pics_cap, l->npics + 1, sizeof *l->pics))) return e;
+    l->pics[l->npics++] = (ui_md_pic){ x, y + (s->ch - h) / 2, w, h, p->img };
+    l->img_y[p->img] = y;
+    s->merge = -1;
+    return 0;
+}
+
 static int place(st *s, int from, int n, int x, int y)
 {
     for (int i = from; i < from + n; i++, x += s->cw) {
         const cell *c = &s->cl[i];
         const piece *p = &s->pc[c->piece];
+        if (c->kind == C_IPAD) continue;
+        if (c->kind == C_IPIC) {
+            int e = add_ipic(s, p, x, y);
+            if (e) return e;
+            continue;
+        }
         if (p->img >= 0 && s->l->img_y[p->img] < 0) s->l->img_y[p->img] = y;
         int e = add_frag(s, p->gen, c->off, c->nb, p->style, p->link, x, y, 1);
         if (e) return e;
@@ -247,12 +275,13 @@ static int place(st *s, int from, int n, int x, int y)
 
 // Ends a line whose frags start at f0 and which is cells wide: moves it for
 // the alignment, cuts it at clipx, adds inline-code backgrounds and link hits.
-static int finish_line(st *s, int f0, int left, int right, int cells, int align, bool code_bg)
+static int finish_line(st *s, int f0, int p0, int left, int right, int cells, int align, bool code_bg)
 {
     ui_md_layout *l = s->l;
     int cw = s->cw, e;
     int room = right - left - cells * cw;
     int dx = room <= 0 ? 0 : align == 1 ? room / 2 : align == 2 ? room : 0;
+    for (int k = p0; k < l->npics; k++) l->pics[k].x += dx;
     for (int k = f0; k < l->nfrags; k++) {
         ui_md_frag *f = &l->frags[k];
         f->x += dx;
@@ -269,7 +298,16 @@ static int finish_line(st *s, int f0, int left, int right, int cells, int align,
             break;
         }
     }
-    for (int k = f0; k < l->nfrags; k++) {
+    int pk = p0;                            // inline pictures and text, in x order
+    for (int k = f0; k <= l->nfrags; k++) {
+        int fx = k < l->nfrags ? l->frags[k].x : INT_MAX;
+        for (; pk < l->npics && l->pics[pk].x < fx; pk++) {
+            const ui_md_pic *pp = &l->pics[pk];
+            int link = s->d->imgs[pp->img].link;
+            if (link >= 0 && (e = add_hit(s, pp->x, l->img_y[pp->img], (pp->w + cw - 1) / cw * cw, s->ch, link)))
+                return e;
+        }
+        if (k == l->nfrags) break;
         ui_md_frag f = l->frags[k];
         int w = (int)ui__utf8_count_n(frag_text(s, &f), f.len) * cw;
         if (code_bg && (f.style & UI_MD_CODE) && (e = add_deco(s, UI_MD_D_BOX, f.x - 1, f.y, w + 2, s->ch))) return e;
@@ -295,7 +333,7 @@ static int add_pic(st *s, const piece *p, int x, int y)
 static bool in_word(const st *s, int i)
 {
     const cell *c = &s->cl[i];
-    return c->kind == C_CHAR || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_MD_CODE));
+    return c->kind == C_CHAR || c->kind == C_IPIC || c->kind == C_IPAD || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_MD_CODE));
 }
 
 // Lays out s->cl between left and right from y: wraps at spaces (dropped at a
@@ -305,13 +343,13 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
 {
     int cw = s->cw, cols = (right - left) / cw, e;
     if (cols < 1) cols = 1;
-    int col = 0, lines = 0, f0 = s->l->nfrags;
+    int col = 0, lines = 0, f0 = s->l->nfrags, p0 = s->l->npics;
     int sp0 = -1, nsp = 0;              // spaces waiting for the next word
     int i = 0, n = s->ncl;
     s->merge = -1;
 #define END_LINE() do { \
-        if ((e = finish_line(s, f0, left, right, col, align, code_bg))) return e; \
-        y += s->ch; lines++; col = 0; f0 = s->l->nfrags; sp0 = -1; nsp = 0; \
+        if ((e = finish_line(s, f0, p0, left, right, col, align, code_bg))) return e; \
+        y += s->ch; lines++; col = 0; f0 = s->l->nfrags; p0 = s->l->npics; sp0 = -1; nsp = 0; \
     } while (0)
     while (i < n) {
         if (s->cl[i].kind == C_BRK) { END_LINE(); i++; continue; }
@@ -321,6 +359,7 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
             if ((e = add_pic(s, p, left, y))) return e;
             y += s->isz[p->img].h;
             lines++;
+            p0 = s->l->npics;
             sp0 = -1; nsp = 0;
             i++;
             continue;
@@ -343,6 +382,13 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
         }
         while (wl > 0) {
             int k = wl < cols - col ? wl : cols - col;
+            // An inline picture is never cut: stop before it, or take it whole.
+            while (k > 0 && k < wl && s->cl[i + k].kind == C_IPAD) k--;
+            if (k == 0) {
+                if (col > 0) { END_LINE(); continue; }
+                k = 1;
+                while (k < wl && s->cl[i + k].kind == C_IPAD) k++;
+            }
             if ((e = place(s, i, k, left + col * cw, y))) return e;
             col += k; i += k; wl -= k;
             if (wl > 0) END_LINE();

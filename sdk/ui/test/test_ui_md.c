@@ -878,6 +878,49 @@ static void test_image_failed_and_stale(void)
     ui_exit();
 }
 
+// 17.1h1: images with the same src on a page are asked once and share a slot.
+static void test_image_shared(void)
+{
+    ui_window *win;
+    ui_widget *m = setup_images(&win, 200, 100);
+    set(m, "![a](x) ![b](y) ![c](x)\n");
+    assert(nreq == 2 && strcmp(reqs[0].src, "x") == 0 && strcmp(reqs[1].src, "y") == 0);
+    assert(reqs[1].index == reqs[0].index + 1);
+    // The third image is not the first with its src: not answerable on its own.
+    quiet(true);
+    assert(answer(m, reqs[0].index + 2, 12, 12) == -1 && errno == EINVAL);
+    assert(ui_md_image_failed(m, reqs[0].index + 2) == -1 && errno == EINVAL);
+    quiet(false);
+    fake_clear();
+    assert(answer(m, reqs[0].index, 12, 12) == 0 && answer(m, reqs[1].index, 12, 12) == 0);
+    assert(fake_count("image alloc") == 2 && fake_count("upload") == 2);
+    repaint(m);
+    assert(fake_count("image ") == 3 && fake_count(" s0") == 2 && fake_count(" s1") == 1);
+    // The card forgot its images: one upload per slot.
+    fake_clear();
+    fake_wm(WM_EV_LOST, 0);
+    assert(ui_dispatch() == 0);
+    assert(fake_count("upload") == 2);
+    // A new page frees each slot once.
+    fake_clear();
+    set(m, "plain\n");
+    assert(fake_count("image free") == 2);
+    // A failure shows every occurrence's own alt.
+    set(m, "![a](x) ![b](x)\n");
+    assert(nreq == 3 && ui_md_image_failed(m, reqs[2].index) == 0);
+    repaint(m);
+    assert(fake_count("\"a\"") == 1 && fake_count("\"b\"") == 1 && fake_count("image ") == 0);
+    // The budget is charged once per src.
+    set(m, "![a](x)\n\n![b](y)\n\n![c](x)\n\n![d](z)\n");
+    assert(nreq == 6);
+    assert(answer(m, reqs[3].index, 400, 400) == 0);   // 80000 bytes
+    assert(answer(m, reqs[4].index, 400, 400) == 0);
+    quiet(true);
+    assert(answer(m, reqs[5].index, 400, 400) == -1 && errno == ENOSPC);
+    quiet(false);
+    ui_exit();
+}
+
 static void test_image_budget(void)
 {
     ui_window *win;
@@ -1155,6 +1198,7 @@ int main(void)
     test_image_requests();
     test_image_answers();
     test_image_failed_and_stale();
+    test_image_shared();
     test_image_budget();
     test_image_link_lost_narrow();
     test_find();

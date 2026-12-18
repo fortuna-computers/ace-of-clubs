@@ -68,11 +68,17 @@ its picture. When an image first comes within one view height of the visible
 part (after `ui_md_set_text`, a scroll or a resize), the widget sends
 `UI_IMAGE` with a `ui_md_image_req`: the request's `index`, the `src` and `alt`
 as written, and the box the picture may take, `max_w` x `max_h` (the view's text
-width, and 480). It asks once per image and page. The program answers, in the
+width, and 480). It asks once per image and page; images with the same `src` on one page count as
+one (the request carries the first one's `index`; `ui_md_set_image` or
+`ui_md_image_failed` with another's fails with `EINVAL`), and the answer shows
+in all of them with one card slot and one budget charge. The program answers, in the
 callback or later (after a download, say), with `ui_md_set_image` (an FVB file;
 `img_convert` of [`<image.h>`](../image.md) makes one from a PNG, JPEG, GIF or
-BMP) or `ui_md_image_failed`. A picture takes lines of its own at the left of its
-block's text, at its own size; the page is laid out again and the view's top
+BMP) or `ui_md_image_failed`. A picture no taller than a line of text sits in the
+text like a character, centered on its line, and wraps like a word (it stays
+with the letters touching it, and a link around it is clickable over its
+cells); a taller one takes lines of its own at the left of its block's text.
+Either shows at its own size. The page is laid out again and the view's top
 stays where it was. A picture inside a link is clickable and takes the Tab
 focus box like any link. A view narrowed later clips pictures at its right edge;
 nothing is asked again. The pictures of one view take at most 192 KB of the

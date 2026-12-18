@@ -57,6 +57,7 @@ struct md {
     int scroll_timer;         // autoscroll; -1: none
     bool own_menu;            // the built-in Copy / Select All menu is open
     md_pic *pics;             // per doc image
+    int *lead;                // per doc image: the first image of the page with the same src (17.1h1)
     ui_md_isize *isz;         // per doc image: the shown picture's size, else 0x0
     int base;                 // this page's first UI_IMAGE index (pages never share one)
     int next_base;
@@ -361,7 +362,7 @@ static void paint_pics(pen *p)
         if (y + pc->h <= p->clip.y || y >= p->clip.y + p->clip.h || x >= right)
             continue;
         clip_to(p, x, y, x + pc->w > right ? right - x : pc->w, pc->h);
-        ui_draw_image(p->w, x, y, p->m->pics[pc->img].slot);
+        ui_draw_image(p->w, x, y, p->m->pics[p->m->lead[pc->img]].slot);
     }
     clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
 }
@@ -892,12 +893,14 @@ static void mouse_move(ui_widget *w, md *m, const ui_mouse *mouse)
 static void free_pics(md *m)
 {
     for (int i = 0; i < m->doc.nimgs && m->pics != NULL; i++)
-        if (m->pics[i].state == PIC_SHOWN) {
+        if (m->lead[i] == i && m->pics[i].state == PIC_SHOWN) {
             uib_image_free(m->pics[i].slot);
             free(m->pics[i].fvb);
         }
     free(m->pics);
     free(m->isz);
+    free(m->lead);
+    m->lead = NULL;
     m->pics = NULL;
     m->isz = NULL;
     m->img_used = 0;
@@ -918,13 +921,13 @@ static void request_images(ui_widget *w, md *m)
     for (bool again = true; again;) {
         int base = m->base, vh = view_h(w);
         for (int i = 0; i < m->doc.nimgs && m->base == base; i++) {
-            int y = m->lay.img_y[i];
-            if (m->pics[i].state != PIC_NONE || y < 0 || y + m->lay.ch <= m->scroll - vh
+            int y = m->lay.img_y[i], L = m->lead[i];
+            if (m->pics[L].state != PIC_NONE || y < 0 || y + m->lay.ch <= m->scroll - vh
                 || y >= m->scroll + 2 * vh)
                 continue;
-            m->pics[i].state = PIC_ASKED;
-            const ui_md_img *g = &m->doc.imgs[i];
-            ui_md_image_req r = { base + i, g->src, g->alt != NULL ? g->alt : "",
+            m->pics[L].state = PIC_ASKED;
+            const ui_md_img *g = &m->doc.imgs[L];
+            ui_md_image_req r = { base + L, g->src, g->alt != NULL ? g->alt : "",
                                   m->lay.width - 2 * MARGIN, IMG_MAX_H };
             ui_emit(w, UI_IMAGE, &r);
         }
@@ -941,9 +944,22 @@ static int pic_of(md *m, const char *fn, int index, int *i)
     if (index < m->base || index - m->base >= m->doc.nimgs)
         return ui__fail(fn, EINVAL, "image index %d: not one of this page's", index);
     *i = index - m->base;
+    if (m->lead[*i] != *i)
+        return ui__fail(fn, EINVAL, "image %d (%s): not the page's first with this src", index,
+                        m->doc.imgs[*i].src);
     if (m->pics[*i].state == PIC_SHOWN || m->pics[*i].state == PIC_FAILED)
         return ui__fail(fn, EINVAL, "image %d (%s): already answered", index, m->doc.imgs[*i].src);
     return 1;
+}
+
+// Copies a lead's size and state to the page's other images with its src.
+static void pic_share(md *m, int i)
+{
+    for (int k = i + 1; k < m->doc.nimgs; k++)
+        if (m->lead[k] == i) {
+            m->pics[k] = (md_pic){ m->pics[i].state, -1, NULL, 0 };
+            m->isz[k] = m->isz[i];
+        }
 }
 
 static void pic_failed(md *m, int i)
@@ -955,6 +971,7 @@ static void pic_failed(md *m, int i)
     }
     *p = (md_pic){ PIC_FAILED, -1, NULL, 0 };
     m->isz[i] = (ui_md_isize){ 0, 0 };
+    pic_share(m, i);
 }
 
 int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n)
@@ -1000,6 +1017,7 @@ int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n)
     m->pics[i] = (md_pic){ PIC_SHOWN, slot, copy, n };
     m->isz[i] = (ui_md_isize){ iw, ih };
     m->img_used += pic_cost(iw, ih);
+    pic_share(m, i);
     relayout_at(w, m, true);
     request_images(w, m);       // what moved into reach
     return 0;
@@ -1024,7 +1042,7 @@ static void lost(ui_widget *w, md *m)
     bool changed = false;
     for (int i = 0; i < m->doc.nimgs && m->pics != NULL; i++) {
         md_pic *p = &m->pics[i];
-        if (p->state != PIC_SHOWN || uib_upload(p->slot, p->fvb, p->n) == 0)
+        if (m->lead[i] != i || p->state != PIC_SHOWN || uib_upload(p->slot, p->fvb, p->n) == 0)
             continue;
         ui__fail("ui_md", ENOSPC, "uploading image %s again: %s", m->doc.imgs[i].src, strerror(errno));
         uib_image_free(p->slot);
@@ -1199,15 +1217,22 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     md_pic *pics = calloc((size_t)d.nimgs + 1, sizeof *pics);
     ui_md_isize *isz = calloc((size_t)d.nimgs + 1, sizeof *isz);
     int *hx = calloc(2 * ((size_t)d.nblocks + 1), sizeof *hx);
-    if (err == 0 && (pics == NULL || isz == NULL || hx == NULL))
+    int *lead = calloc((size_t)d.nimgs + 1, sizeof *lead);
+    if (err == 0 && (pics == NULL || isz == NULL || hx == NULL || lead == NULL))
         err = ENOMEM;
     if (err != 0) {
         free(hx);
         free(pics);
         free(isz);
+        free(lead);
         ui__md_layout_free(&l);
         ui__md_free(&d);
         return ui__fail("ui_md_set_text", err, "laying the text out: %s", strerror(err));
+    }
+    for (int i = 0; i < d.nimgs; i++) {      // one ask per distinct src
+        lead[i] = i;
+        for (int k = 0; k < i; k++)
+            if (lead[k] == k && strcmp(d.imgs[k].src, d.imgs[i].src) == 0) { lead[i] = k; break; }
     }
     free_pics(m);
     ui__md_layout_free(&m->lay);
@@ -1218,6 +1243,7 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     m->hdrag = -1;
     m->pics = pics;
     m->isz = isz;
+    m->lead = lead;
     m->base = m->next_base;
     m->next_base += d.nimgs;
     m->doc = d;

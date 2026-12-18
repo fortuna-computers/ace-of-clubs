@@ -36,8 +36,11 @@
 // widget sends UI_IMAGE once (per image and page); the program answers, in
 // the callback or later (after a fetch), with ui_md_set_image (an FVB file,
 // e.g. from <image.h>'s img_convert with the request's max_w x max_h) or
-// ui_md_image_failed. A picture is a box of its own lines at the left of its
-// block's text, at its own size; inside a link it is clickable and takes the
+// ui_md_image_failed. Images with the same src on a page are asked once (the
+// first one's index; answering another's is EINVAL) and share one card slot and
+// one budget charge. A picture no taller than a line of text sits in the text,
+// like a character (it wraps like a word); a taller one is a box of its own
+// lines at the left of its block's text; either at its own size. Inside a link it is clickable and takes the
 // Tab focus. A narrower view clips it (nothing is asked again). The pictures
 // of one view take at most 192 KB of card memory (w*h/2 bytes each); past
 // that, or when the card has no room, the image stays "[alt]". Images in

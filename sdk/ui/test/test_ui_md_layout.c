@@ -112,6 +112,47 @@ static void expect_pics(const char *src, const ui_md_isize *isz, const char *wan
     pic_sizes = NULL;
 }
 
+// 17.1h1: a picture no taller than a line sits in the text like a character.
+static void test_inline_pictures(void)
+{
+    const ui_md_isize ic[] = { { 12, 12 } }, eq[] = { { 14, 14 } }, tall[] = { { 14, 15 } };
+    // Between two words: on the line, 2 cells wide, centered; the text moves over.
+    expect_pics("a ![p](x) b", ic, "4 4 \"a \"; 4 32 \" b\"");
+    CHECK(lay.npics == 1 && lay.pics[0].x == 4 + 2 * CW && lay.pics[0].y == 4 + 1 && lay.pics[0].w == 12);
+    CHECK(lay.img_y[0] == 4 && lay.height == 4 + CH + PAD);
+    // h == ch is inline, h == ch + 1 a block.
+    expect_pics("a ![p](x) b", eq, "4 4 \"a \"; 4 32 \" b\"");
+    CHECK(lay.npics == 1 && lay.pics[0].y == 4);
+    expect_pics("a ![p](x) b", tall, "4 4 \"a\"; 33 4 \"b\"");
+    // Alone in a paragraph: one line of ch, not h.
+    expect_pics("![p](x)", ic, "");
+    CHECK(lay.npics == 1 && lay.height == 4 + CH + PAD);
+    // A picture stays with the letters touching it and wraps at spaces.
+    expect_pics("aaaa ![p](x)bb", ic, "4 4 \"aaaa \"; 4 53 \"bb\"");
+    // Linked: one hit box over its cells.
+    expect_pics("[![p](x)](u)", ic, "");
+    CHECK(lay.nhits == 1 && lay.hits[0].x == 4 && lay.hits[0].y == 4 && lay.hits[0].w == 2 * CW
+          && lay.hits[0].h == CH && lay.hits[0].link == 0);
+}
+
+static void test_inline_wrap(void)
+{
+    const ui_md_isize ic[] = { { 12, 12 } };
+    pic_sizes = ic;
+    // Width 60: the text area is 52 px, 7 cells.
+    expect("abcd ![p](x)z", 60, "4 4 \"abcd\"; 18 18 \"z\"");
+    CHECK(lay.npics == 1 && lay.pics[0].x == 4 && lay.pics[0].y == 19);
+    expect("abcdef ![p](x)", 60, "4 4 \"abcdef\"");
+    CHECK(lay.npics == 1 && lay.pics[0].y == 19 && lay.pics[0].x == 4);
+    pic_sizes = NULL;
+    // Wider than the line, not taller than ch: alone on its line, whole.
+    const ui_md_isize wide[] = { { 100, 10 } };
+    pic_sizes = wide;
+    expect("ab ![p](x) cd", 60, "4 4 \"ab\"; 32 4 \"cd\"");
+    CHECK(lay.npics == 1 && lay.pics[0].w == 100 && lay.pics[0].y == 4 + 14 + 2 && lay.img_y[0] == 18);
+    pic_sizes = NULL;
+}
+
 static void test_pictures(void)
 {
     const ui_md_isize one[] = { { 20, 30 } }, none[] = { { 0, 0 } };
@@ -133,16 +174,16 @@ static void test_pictures(void)
     expect("![a](x)![b](y)", 200,
            "4 4 \"[\" adg; 4 11 \"a\" ad; 4 18 \"]\" adg; 4 25 \"[\" adg; 4 32 \"b\" ad; 4 39 \"]\" adg");
     // The first set, the second not.
-    const ui_md_isize two[] = { { 10, 10 }, { 0, 0 } };
-    expect_pics("![a](x)![b](y)", two, "14 4 \"[\" adg; 14 11 \"b\" ad; 14 18 \"]\" adg");
-    CHECK(lay.img_y[0] == 4 && lay.img_y[1] == 14);
+    const ui_md_isize two[] = { { 10, 20 }, { 0, 0 } };
+    expect_pics("![a](x)![b](y)", two, "24 4 \"[\" adg; 24 11 \"b\" ad; 24 18 \"]\" adg");
+    CHECK(lay.img_y[0] == 4 && lay.img_y[1] == 24);
     // A linked picture is a link box; Tab order is document order.
     expect_pics("[t](v) [![p](x)](u)", one, "4 4 \"t\" L0");
     CHECK(lay.nhits == 2 && lay.hits[1].link == 1 && lay.hits[1].x == 4 && lay.hits[1].y == 18
           && lay.hits[1].w == 20 && lay.hits[1].h == 30);
     CHECK(ui__md_hit_at(&lay, 10, 40) == 1 && ui__md_hit_at(&lay, 30, 40) == -1);
     // Wider than the text: kept whole (the widget clips it).
-    const ui_md_isize wide[] = { { 500, 10 } };
+    const ui_md_isize wide[] = { { 500, 20 } };
     expect_pics("![p](x)", wide, "");
     CHECK(lay.npics == 1 && lay.pics[0].w == 500);
     // In a list item: at the item's text left.
@@ -413,6 +454,8 @@ int main(void)
     test_utf8_n();
     test_paragraphs();
     test_pictures();
+    test_inline_pictures();
+    test_inline_wrap();
     test_headings();
     test_code();
     test_lists();

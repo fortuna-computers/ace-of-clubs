@@ -50,10 +50,11 @@ bands, right for logos and drawings. See [the image library](../../../developer/
 
 ## Limits
 
-- A picture over 1 megapixel (1024 x 1024) is refused: `larger than 1 megapixel`.
+- A JPEG or PNG over 50 megapixels, or a GIF or BMP (or an interlaced PNG) over 1 megapixel, is refused: `too large (over 50 megapixels for JPEG and PNG, 1 for the other formats)`.
+- A JPEG or PNG is decoded straight to about the size of the screen (848 x 480 or 640 x 480), so a photo of several megapixels opens: the viewer never keeps the full-size picture. The status line shows the file's own size, then the size on the card. A progressive JPEG over 0.4 megapixels shows as a small preview (one eighth of its size) and the status line ends with `, preview`: save it as a baseline JPEG to see it whole.
 - A file that is not a picture, or is damaged: `not an image this viewer reads`.
-- The whole picture is decoded into memory (3 bytes a pixel) and kept until the next
-  one opens, so a large picture needs several megabytes of the computer's PSRAM.
+- The decoded picture (3 bytes a pixel, at most about the screen's size for JPEG and
+  PNG, the file's own size for the other formats) is kept until the next one opens.
 - If the card has no room for the converted picture, the viewer tries once at half the
   size in each direction. If that fails too, the window says `Not enough graphics
   memory`; closing other windows that hold pictures frees room, and a resize tries again.

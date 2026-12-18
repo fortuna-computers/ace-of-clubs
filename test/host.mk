@@ -705,8 +705,10 @@ test_wav_SRC   = ../sdk/wav/test/test_wav.c ../sdk/wav/wav.c
 test_wav_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/wav
 
 TESTS += test_image
-test_image_SRC   = ../sdk/image/test/test_image.c ../sdk/image/image.c ../sdk/image/image_scale.c ../sdk/image/image_quant.c ../sdk/image/image_fvb.c ../sdk/stb/stb_image.c
-test_image_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/image -I ../sdk/stb -DFIX_DIR=\"../programs/tests\"
+test_image_SRC   = ../sdk/image/test/test_image.c ../sdk/image/image.c ../sdk/image/image_scale.c ../sdk/image/image_quant.c ../sdk/image/image_fvb.c ../sdk/image/image_jpeg.c ../sdk/image/image_png.c ../sdk/jpegdec/jpegdec.c ../sdk/spng/spng_ace.c ../sdk/stb/stb_image.c
+test_image_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/image -I ../sdk/stb -I ../sdk/jpegdec -I ../sdk/spng -I ../sdk/zlib/include -DFIX_DIR=\"../programs/tests\"
+test_image_LIBS  = $(B)/libz.a
+test_image_LDLIBS = -lm
 
 TESTS += test_mp3
 test_mp3_SRC   = ../sdk/mp3/test/test_mp3.c ../sdk/mp3/mp3.c
@@ -742,10 +744,12 @@ test_ui_term_LDFLAGS = $(UI_LDFLAGS)
 TESTS += test_ui_md
 test_ui_md_SRC     = ../sdk/ui/test/test_ui_md.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
                      $(wildcard ../sdk/ui/md/*.c) ../sdk/md4c/md4c.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c \
-                     ../sdk/image/image.c ../sdk/image/image_scale.c ../sdk/image/image_quant.c ../sdk/image/image_fvb.c ../sdk/stb/stb_image.c ../kernel/lib/path.c
+                     ../sdk/image/image.c ../sdk/image/image_scale.c ../sdk/image/image_quant.c ../sdk/image/image_fvb.c ../sdk/image/image_jpeg.c ../sdk/image/image_png.c ../sdk/jpegdec/jpegdec.c ../sdk/spng/spng_ace.c ../sdk/stb/stb_image.c ../kernel/lib/path.c
 test_ui_md_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui -I ../sdk/ui/md $(UI_INC) -I ../sdk/md4c \
-                     -I ../sdk/image -I ../sdk/stb -idirafter ../sdk/include -Dace_path_resolve=path_resolve -I ../kernel -DFIX_DIR=\"../programs/tests\"
+                     -I ../sdk/image -I ../sdk/stb -I ../sdk/jpegdec -I ../sdk/spng -I ../sdk/zlib/include -idirafter ../sdk/include -Dace_path_resolve=path_resolve -I ../kernel -DFIX_DIR=\"../programs/tests\"
 test_ui_md_LDFLAGS = -fsanitize=undefined $(UI_LDFLAGS)
+test_ui_md_LIBS    = $(B)/libz.a
+test_ui_md_LDLIBS  = -lm
 
 TESTS += test_ui_md_doc
 test_ui_md_doc_SRC     = ../sdk/ui/test/test_ui_md_doc.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c

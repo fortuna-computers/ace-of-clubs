@@ -283,8 +283,178 @@ static void test_convert(void)
     free(d);
 }
 
+// A fixture from sdk/image/test/.
+static unsigned char *slurp_local(const char *name, size_t *n)
+{
+    char rel[128];
+    snprintf(rel, sizeof rel, "../../sdk/image/test/%s", name);
+    return slurp(rel, n);
+}
+
+static void test_decode_fit(void)
+{
+    size_t n;
+    unsigned char *big = slurp("big.jpg", &n); // 800x600 baseline
+    img_rgb im;
+    CHECK(img_decode_fit(big, n, 200, 150, 0, &im) == 0 && im.w == 200 && im.h == 150);
+    img_rgb_free(&im);
+    CHECK(img_decode_fit(big, n, 201, 150, 0, &im) == 0 && im.w == 400 && im.h == 300);
+    img_rgb_free(&im);
+    CHECK(img_decode_fit(big, n, 100, 75, 0, &im) == 0 && im.w == 100 && im.h == 75);
+    img_rgb_free(&im);
+    CHECK(img_decode_fit(big, n, 1, 1, 0, &im) == 0 && im.w == 100 && im.h == 75); // 1/8 is the smallest
+    img_rgb_free(&im);
+    CHECK(img_decode_fit(big, n, 800, 600, 0, &im) == 0 && im.w == 800 && im.h == 600);
+    img_rgb_free(&im);
+    CHECK(img_decode_fit(big, n, 900, 900, 0, &im) == 0 && im.w == 800 && im.h == 600); // never enlarged
+    img_rgb_free(&im);
+    // A 4:3 picture in a 3:4 box: covers the box in both directions.
+    CHECK(img_decode_fit(big, n, 300, 400, 0, &im) == 0 && im.w >= 300 && im.h >= 400);
+    img_rgb_free(&im);
+    // The colors of the scaled decode are those of the full decode, shrunk.
+    img_rgb full, half, ref;
+    CHECK(img_decode_fit(big, n, 800, 600, 0, &full) == 0 && img_decode_fit(big, n, 400, 300, 0, &half) == 0);
+    CHECK(img_fit(&full, 400, 300, &ref) == 0 && ref.w == 400 && ref.h == 300);
+    long long diff = 0;
+    for (int i = 0; i < 400 * 300 * 3; i++)
+        diff += abs(half.rgb[i] - ref.rgb[i]);
+    CHECK(diff / (400 * 300 * 3) < 12);
+    img_rgb_free(&full);
+    img_rgb_free(&half);
+    img_rgb_free(&ref);
+    // Bad arguments.
+    errno = 0;
+    CHECK(img_decode_fit(big, n, 0, 10, 0, &im) == -1 && errno == EINVAL);
+    errno = 0;
+    CHECK(img_decode_fit(big, n, 10, -1, 0, &im) == -1 && errno == EINVAL);
+    errno = 0;
+    CHECK(img_decode_fit(big, n, 10, 10, 16, &im) == -1 && errno == EINVAL);
+    errno = 0;
+    CHECK(img_decode_fit(big, n / 2, 10, 10, 0, &im) == -1 && errno == EINVAL);
+    free(big);
+
+    // Grayscale baseline.
+    unsigned char *gray = slurp_local("gray.jpg", &n);
+    CHECK(img_decode_fit(gray, n, 400, 300, 0, &im) == 0 && im.w == 400 && im.h == 300);
+    CHECK(abs(im.rgb[0] - im.rgb[1]) < 9 && abs(im.rgb[0] - im.rgb[2]) < 9);
+    img_rgb_free(&im);
+    free(gray);
+
+    // Progressive: over the threshold 1/8 whatever the minimum, under it full size.
+    unsigned char *prog = slurp_local("prog.jpg", &n);
+    CHECK(img_decode_fit(prog, n, 800, 600, 0, &im) == 0 && im.w == 100 && im.h == 75);
+    img_rgb_free(&im);
+    CHECK(img_decode_fit(prog, n, 10, 10, 0, &im) == 0 && im.w == 100 && im.h == 75);
+    img_rgb_free(&im);
+    free(prog);
+    unsigned char *ps = slurp_local("prog_small.jpg", &n);
+    CHECK(img_decode_fit(ps, n, 10, 10, 0, &im) == 0 && im.w == 300 && im.h == 200);
+    img_rgb_free(&im);
+    free(ps);
+
+    // Over the source limit: refused from the header (a crafted SOF0 of 8000 x 8000 = 64 MP).
+    unsigned char hdr[] = {0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0x1F, 0x40, 0x1F, 0x40, 1, 1, 0x11, 0, 0xFF, 0xD9};
+    int w, h;
+    CHECK(img_info(hdr, sizeof hdr, &w, &h) == 0 && w == 8000 && h == 8000);
+    errno = 0;
+    CHECK(img_decode_fit(hdr, sizeof hdr, 10, 10, 0, &im) == -1 && errno == EFBIG);
+
+    // GIF, BMP and the small fixtures are as img_decode.
+    unsigned char *g = slurp("img.gif", &n);
+    CHECK(img_decode_fit(g, n, 10, 10, 0, &im) == 0 && im.w == 64 && im.h == 48);
+    img_rgb_free(&im);
+    free(g);
+}
+
+// img_decode_fit of a PNG at min_w x min_h against stb at full size, averaged by the
+// same N x N blocks (short ones at the right and bottom edges): every channel within
+// `tol` (rounding), and the size is the expected one.
+static void png_vs_stb(const char *name, int min_w, int min_h, int exp_w, int exp_h, int tol)
+{
+    size_t n;
+    unsigned char *d = slurp_local(name, &n);
+    img_rgb fit, full;
+    CHECK(img_decode_fit(d, n, min_w, min_h, 0, &fit) == 0);
+    CHECK(fit.w == exp_w && fit.h == exp_h);
+    CHECK(img_decode(d, n, 0, &full) == 0);
+    int f = img__png_factor(full.w, full.h, min_w, min_h);
+    int worst = 0;
+    for (int oy = 0; oy < fit.h && fit.w == exp_w; oy++)
+        for (int ox = 0; ox < fit.w; ox++)
+            for (int k = 0; k < 3; k++) {
+                long sum = 0, cnt = 0;
+                for (int y = oy * f; y < full.h && y < (oy + 1) * f; y++)
+                    for (int x = ox * f; x < full.w && x < (ox + 1) * f; x++, cnt++)
+                        sum += full.rgb[((size_t)y * full.w + x) * 3 + k];
+                int e = abs(fit.rgb[((size_t)oy * fit.w + ox) * 3 + k] - (int)((sum + cnt / 2) / cnt));
+                if (e > worst)
+                    worst = e;
+            }
+    if (worst > tol)
+        printf("%s %dx%d: worst channel difference %d\n", name, min_w, min_h, worst);
+    CHECK(worst <= tol);
+    img_rgb_free(&fit);
+    img_rgb_free(&full);
+    free(d);
+}
+
+static void test_png_fit(void)
+{
+    CHECK(img__png_factor(640, 480, 640, 480) == 1);
+    CHECK(img__png_factor(640, 480, 320, 240) == 2);
+    CHECK(img__png_factor(640, 480, 321, 240) == 1);
+    CHECK(img__png_factor(640, 480, 213, 160) == 3); // ceil(640/3) = 214 >= 213
+    CHECK(img__png_factor(640, 480, 1, 1) == 480);
+    CHECK(img__png_factor(641, 481, 321, 241) == 2);
+    CHECK(img__png_factor(100, 100, 300, 300) == 1); // never enlarged
+    png_vs_stb("grad.png", 640, 480, 640, 480, 0);
+    png_vs_stb("grad.png", 320, 240, 320, 240, 1);
+    png_vs_stb("grad.png", 213, 160, 214, 160, 1); // N = 3: the last column block is short
+    png_vs_stb("grad.png", 100, 100, 160, 120, 1); // N = 4: the height (480/100) limits it
+    png_vs_stb("grad_odd.png", 321, 241, 321, 241, 1);
+    png_vs_stb("gray.png", 32, 24, 32, 24, 1);
+    png_vs_stb("pal.png", 32, 24, 32, 24, 1);
+    png_vs_stb("interlaced.png", 40, 30, 40, 30, 0);
+
+    size_t n;
+    img_rgb im;
+    unsigned char *d = slurp_local("interlaced.png", &n); // stb takes it, at full size whatever the minimum
+    CHECK(img_decode_fit(d, n, 10, 10, 0, &im) == 0 && im.w == 40 && im.h == 30);
+    img_rgb_free(&im);
+    free(d);
+    d = slurp_local("rgba.png", &n);
+    CHECK(img_decode_fit(d, n, 64, 48, 7, &im) == 0 && im.w == 64);
+    CHECK(memcmp(im.rgb + (10 * 64 + 40) * 3, img_palette[7], 3) == 0);
+    CHECK(memcmp(im.rgb + (10 * 64 + 40) * 3, im.rgb + (47 * 64 + 63) * 3, 3) == 0);
+    CHECK(memcmp(im.rgb + (10 * 64 + 5) * 3, img_palette[7], 3) != 0);
+    img_rgb_free(&im);
+    // Shrunk 2x: a block half in, half out of the alpha edge is not the background; a block out is.
+    CHECK(img_decode_fit(d, n, 32, 24, 7, &im) == 0 && im.w == 32 && im.h == 24);
+    CHECK(memcmp(im.rgb + (5 * 32 + 25) * 3, img_palette[7], 3) == 0);
+    img_rgb_free(&im);
+    free(d);
+
+    // A broken PNG: cut in the middle of the data, and a bad bg.
+    d = slurp_local("grad.png", &n);
+    errno = 0;
+    CHECK(img_decode_fit(d, n / 2, 320, 240, 0, &im) == -1 && errno == EINVAL);
+    CHECK(im.rgb == NULL);
+    free(d);
+
+    // Over the source limit: refused from the header (a crafted IHDR of 8000 x 8000).
+    unsigned char hdr[41] = {0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0, 0, 13, 'I', 'H', 'D', 'R',
+                             0, 0, 0x1F, 0x40, 0, 0, 0x1F, 0x40, 8, 2, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 'I', 'D', 'A', 'T'}; // stb reads on to the first IDAT
+    int w, h;
+    CHECK(img_info(hdr, sizeof hdr, &w, &h) == 0 && w == 8000 && h == 8000);
+    errno = 0;
+    CHECK(img_decode_fit(hdr, sizeof hdr, 10, 10, 0, &im) == -1 && errno == EFBIG);
+}
+
 int main(void)
 {
+    test_png_fit();
+    test_decode_fit();
     test_fixtures();
     test_errors();
     test_alpha();

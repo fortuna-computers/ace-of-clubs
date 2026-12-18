@@ -118,7 +118,7 @@ ACE_JPEGDEC := $(ACE_SDK)/jpegdec/jpegdec.c
 # The PNG decoder that reads row by row (16.50a): libspng on our zlib (README.ace there).
 ACE_SPNG := $(ACE_SDK)/spng/spng_ace.c $(ACE_ZLIB)
 # The image library (<image.h>, 17.6b): any image file to an FVB picture in the card's 16 colors, with stb_image.
-ACE_IMAGE := $(ACE_SDK)/image/image.c $(ACE_SDK)/image/image_scale.c $(ACE_SDK)/image/image_quant.c $(ACE_SDK)/image/image_fvb.c $(ACE_STB)
+ACE_IMAGE := $(ACE_SDK)/image/image.c $(ACE_SDK)/image/image_scale.c $(ACE_SDK)/image/image_quant.c $(ACE_SDK)/image/image_fvb.c $(ACE_SDK)/image/image_jpeg.c $(ACE_SDK)/image/image_png.c $(ACE_JPEGDEC) $(ACE_SPNG) $(ACE_STB)
 # The MOD reader (<mod.h>, 11.12a): micromod is #included by mod.c, so this is one source.
 ACE_MOD := $(ACE_SDK)/mod/mod.c
 # The XM reader (<xmfile.h>, 16.39c): libxm in four sources (README.ace there).

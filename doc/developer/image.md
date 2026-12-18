@@ -11,13 +11,15 @@ see [wm_client.h](gui/wm-client.md)).
 Add `ACE_IMAGE` (the library's sources, with the decoder) to the program's
 sources: `SOURCES` in CMake, a prerequisite in make, as for [zlib](zlib.md). The
 header path is already in the SDK's flags. The library is a static part of your
-program, not the kernel's ABI. With the decoder it makes a program of about 41 KB, and the
-decoder keeps the whole picture in memory (3 bytes a pixel, in PSRAM) while it
-works, so a 1-megapixel source needs about 3 MB. A 16 KB stack is enough
-(`imgsmoke` runs with it).
+program, not the kernel's ABI. With the decoders it makes a program of about 160 KB.
+`img_decode` keeps the whole picture in memory (3 bytes a pixel, in PSRAM) while it
+works, so a 1-megapixel source needs about 3 MB; `img_decode_fit` (and so
+`img_convert`) decodes a JPEG or PNG straight to the size needed. A 16 KB stack is
+enough (`imgsmoke` runs with it).
 
 ```c
-#define IMG_MAX_PIXELS (1024 * 1024)
+#define IMG_MAX_PIXELS (1024 * 1024)               // img_decode, GIF, BMP, progressive JPEG decoded by stb
+#define IMG_MAX_SOURCE_PIXELS (50 * 1024 * 1024)   // JPEG and PNG through img_decode_fit
 
 typedef enum { IMG_DITHER_FS, IMG_DITHER_ORDERED, IMG_DITHER_NONE } img_dither;
 
@@ -39,6 +41,21 @@ extern const unsigned char img_palette[16][3];   // the card's 16 colors
   128 or more is opaque, there is no blending). An FVB source goes through the
   palette and its transparent color also becomes `bg`. Free the result with
   `img_rgb_free`.
+- `int img_decode_fit(const void *data, size_t n, int min_w, int min_h, int bg,
+  img_rgb *out)`: decodes at the smallest scale that still covers `min_w` x `min_h`
+  (the result is never smaller than that in either direction, and never larger than
+  the source). A JPEG is decoded at 1/1, 1/2, 1/4 or 1/8 of its size straight into
+  the result, so a 3264 x 2448 photo needs 1.5 MB at 1/4 instead of 24 MB (about
+  0.6 microseconds per source pixel: 1.7 s for that photo). A **progressive** JPEG
+  over 400,000 pixels is a preview: only its first scan is read, giving 1/8 of the
+  size whatever the minimum is (compare `out->w` with `img_info`'s width to tell).
+  A PNG is read row by row and every N x N pixels are averaged into one while it
+  is read (N the largest whole number that keeps the minimum, so the picture
+  never exists at full size: 1920 x 1080 shrunk by 2 needs 0.8 MB, at about 1.6
+  microseconds per source pixel). An **interlaced** PNG, a GIF, a BMP, an FVB and
+  a progressive JPEG up to 400,000 pixels are decoded at full size as `img_decode`
+  does, with its limit (1 megapixel). `min_w` or `min_h` under 1 is `EINVAL`. Alpha
+  and `bg` as in `img_decode`.
 - `void img_rgb_free(img_rgb *im)`: frees the pixels; safe to call twice.
 - `int img_fit(const img_rgb *in, int max_w, int max_h, img_rgb *out)`: scales
   down by area averaging so the picture fits `max_w` x `max_h`, keeping the aspect
@@ -50,7 +67,7 @@ extern const unsigned char img_palette[16][3];   // the card's 16 colors
   file is RLE when that is smaller than raw.
 - `int img_convert(const void *data, size_t n, int max_w, int max_h, int bg,
   img_dither d, void **fvb, size_t *fvb_n, int *w, int *h)`: all of the above in
-  one call. `w` and `h` (either may be NULL) get the result's size. An FVB source
+  one call, decoding with `img_decode_fit`. `w` and `h` (either may be NULL) get the result's size. An FVB source
   that already fits comes back unchanged, without requantizing.
 
 ## Errors
@@ -60,14 +77,17 @@ Every function returns 0, or -1 with `errno`:
 | `errno` | Meaning |
 |---|---|
 | `EINVAL` | not an image the library reads, a broken or truncated file, `bg` outside 0 to 15, or a box under 1 x 1 |
-| `EFBIG` | the source has more than `IMG_MAX_PIXELS` (1 megapixel); refused from the header, before decoding |
+| `EFBIG` | the source has more than `IMG_MAX_PIXELS` (1 megapixel), or for a JPEG or PNG through `img_decode_fit`, more than `IMG_MAX_SOURCE_PIXELS` (50 megapixels); refused from the header, before decoding |
 | `ENOMEM` | out of memory |
 
 ## What it reads
 
 PNG, JPEG (baseline and progressive), GIF (the first frame only), BMP and FVB
-(through the palette). Decoding is [stb_image](https://github.com/nothings/stb)
-(`sdk/stb/`). Animated GIFs, 16-bit PNG detail and color profiles are not kept.
+(through the palette). Decoding is [JPEGDEC](https://github.com/bitbank2/JPEGDEC)
+(`sdk/jpegdec/`) for JPEG and [libspng](https://libspng.org) (`sdk/spng/`, on
+[zlib](zlib.md)) for non-interlaced PNG in `img_decode_fit`, and
+[stb_image](https://github.com/nothings/stb) (`sdk/stb/`) for the rest, and for
+everything in `img_decode`. Animated GIFs, 16-bit PNG detail and color profiles are not kept.
 
 ## Colors and dithering
 
@@ -108,5 +128,4 @@ int upload_picture(int slot, const void *file, size_t n)
 ```
 
 On the board, `imgsmoke -c W H FILE...` (in `/sys/tests`) runs `img_convert` and
-prints the size, the FVB's bytes and the time. On the board an 800 x 600 JPEG converted to 320 x 240 takes about 1.2 s (0.4 s of
-it decoding), a 64 x 48 picture under 10 ms: convert once, not per frame.
+prints the size, the FVB's bytes and the time. On the board an 800 x 600 JPEG converted to 320 x 240 takes well under a second, a 64 x 48 picture under 10 ms, a 3264 x 2448 photo to 640 x 480 about 2 s: convert once, not per frame.

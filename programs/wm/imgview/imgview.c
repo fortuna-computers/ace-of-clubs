@@ -44,7 +44,9 @@ static struct {
     int timer;           // the pending re-convert after a resize; 0 none
     img_dither dither;
     char path[ACE_PATH_SIZE];   // the picture shown; "" before the first one
-    img_rgb rgb;         // the decoded source (rgb.rgb NULL: none)
+    img_rgb rgb;         // the decoded source (rgb.rgb NULL: none), at the scale img_decode_fit chose
+    int src_w, src_h;    // the file's own size, for the status line
+    int min_w, min_h;    // the decode's minimum: the screen's size
     void *fvb;           // the last FVB uploaded, for UI_LOST
     size_t fvb_n;
     int shown_w, shown_h;   // its size on the card; 0 when the image widget is hidden
@@ -182,13 +184,15 @@ static void present(void)
         fprintf(stderr, "imgview: %s: %s\n", app.path, strerror(errno));
         app.no_memory = true;
         hide_image();
-        snprintf(status, sizeof status, "%s  %dx%d  (%s)", path_base(app.path), app.rgb.w, app.rgb.h, strerror(errno));
+        snprintf(status, sizeof status, "%s  %dx%d  (%s)", path_base(app.path), app.src_w, app.src_h, strerror(errno));
     } else {
         place_image();
         ui_image_set(app.image, app.slot, app.shown_w, app.shown_h);
         ui_widget_show(app.image, true);
-        snprintf(status, sizeof status, "%s  %dx%d -> %dx%d  (%s)", path_base(app.path), app.rgb.w, app.rgb.h,
-                 app.shown_w, app.shown_h, dither_name());
+        // A progressive JPEG too big to decode whole comes at 1/8: say so.
+        bool preview = app.rgb.w < app.min_w && app.rgb.h < app.min_h && app.rgb.w < app.src_w;
+        snprintf(status, sizeof status, "%s  %dx%d -> %dx%d  (%s%s)", path_base(app.path), app.src_w, app.src_h,
+                 app.shown_w, app.shown_h, dither_name(), preview ? ", preview" : "");
     }
     set_status(status);
     ui_widget_invalidate(app.area);
@@ -247,7 +251,7 @@ static const char *reason(int err)
     case EINVAL:
         return "not an image this viewer reads";
     case EFBIG:
-        return "larger than 1 megapixel";
+        return "too large (over 50 megapixels for JPEG and PNG, 1 for the other formats)";
     case ENOMEM:
         return "out of memory";
     default:
@@ -274,7 +278,12 @@ static bool load(const char *arg)
     else
         data = ends_in_gz(path) ? read_gz(path, &n) : file_read_all(path, FILE_MAX, &n);
     img_rgb rgb = { 0 };
-    if (data != NULL && img_decode(data, n, ui_color(UI_COLOR_FACE), &rgb) < 0) {
+    int src_w = 0, src_h = 0;
+    const wm_info *scr = wm_screen();
+    int min_w = scr != NULL && scr->width > 0 ? scr->width : 640;
+    int min_h = scr != NULL && scr->height > 0 ? scr->height : 480;
+    if (data != NULL && (img_info(data, n, &src_w, &src_h) < 0 ||
+                         img_decode_fit(data, n, min_w, min_h, ui_color(UI_COLOR_FACE), &rgb) < 0)) {
         int e = errno;
         free(data);
         data = NULL;
@@ -287,6 +296,10 @@ static bool load(const char *arg)
     free(data);
     img_rgb_free(&app.rgb);
     app.rgb = rgb;
+    app.src_w = src_w;
+    app.src_h = src_h;
+    app.min_w = min_w;
+    app.min_h = min_h;
     snprintf(app.path, sizeof app.path, "%s", path);
     char title[PATH_MAX + 20];
     snprintf(title, sizeof title, "%s - Image Viewer", path_base(path));

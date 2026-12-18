@@ -28,7 +28,7 @@ quotes, code, tables, links, bold, italic, strikethrough, images).
 Pictures in the page (`![alt](file.png)`) are read from files, the path relative
 to the page's folder (or absolute): PNG, JPEG, GIF, BMP and FVB. A picture shows in
 the card's 16 colors, shrunk to fit the window's width (up to 480 px high). A file that
-is missing, is over 1 megapixel or 4 MB, or a link such as `http://...` leaves `[alt]`
+is missing, is over 4 MB or over the size limit of its format (50 megapixels for JPEG and PNG, 1 for the other formats), or a link such as `http://...` leaves `[alt]`
 in its place (and mdview prints a line on its error output). Images inside table
 cells always show `[alt]`.
 

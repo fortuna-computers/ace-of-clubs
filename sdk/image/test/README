@@ -3,3 +3,16 @@ alpha.png: 2x1 RGBA, a red opaque pixel and a green one with alpha 0 (17.6b). Ma
   python3 -c "from PIL import Image; a = Image.new('RGBA', (2, 1)); a.putpixel((0, 0), (255, 0, 0, 255)); a.putpixel((1, 0), (0, 255, 0, 0)); a.save('sdk/image/test/alpha.png')"
 
 The other fixtures are programs/tests/img.* (programs/tests/imgsmoke/make_fixtures.py).
+
+prog.jpg (800x600 progressive, over IMG_PROGRESSIVE_FULL_MAX), prog_small.jpg (300x200 progressive) and gray.jpg (800x600 grayscale baseline) are smooth gradients (16.50b), made with Pillow:
+
+  python3 -c "
+  from PIL import Image; import math
+  im = Image.new('RGB', (800, 600)); px = im.load()
+  for y in range(600):
+      for x in range(800): px[x, y] = (x*255//800, y*255//600, 128+int(100*math.sin((x+y)/60)))
+  im.save('sdk/image/test/prog.jpg', quality=70, progressive=True)
+  im.convert('L').save('sdk/image/test/gray.jpg', quality=70)
+  im.crop((0, 0, 300, 200)).save('sdk/image/test/prog_small.jpg', quality=70, progressive=True)"
+
+grad.png (640x480), grad_odd.png (641x481), rgba.png (64x48, right half alpha 0), gray.png (64x48 grayscale), pal.png (64x48, 16-color palette, index 0 transparent through tRNS) are the same kind of gradient (16.50c), made with Pillow (`Image.save(..., optimize=True)`; `.convert("RGBA")` / `.convert("L")` / `.quantize(16)` with `transparency=0`). interlaced.png (40x30, Adam7) is made by make_interlaced.py here.

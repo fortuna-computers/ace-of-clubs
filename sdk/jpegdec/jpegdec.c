@@ -10,4 +10,6 @@
 #pragma GCC diagnostic ignored "-Wshift-negative-value"
 #pragma GCC diagnostic ignored "-Wunused-function"
 #include "JPEGDEC.h"
+// The header turns NEON on by itself on arm64 (a host build on a Pi), whatever NO_SIMD says.
+#undef HAS_NEON
 #include "jpeg.inl"

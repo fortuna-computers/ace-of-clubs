@@ -714,7 +714,7 @@ static const char *image_reason(int e)
 {
     switch (e) {
     case EINVAL: return "not an image this viewer reads";
-    case EFBIG: return "larger than 1 megapixel";
+    case EFBIG: return "too large (over 50 megapixels for JPEG and PNG, 1 for the other formats)";
     case ENOMEM: return "out of memory";
     case ENOSPC: return "not enough graphics memory";
     default: return strerror(e);

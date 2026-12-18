@@ -103,6 +103,57 @@ int img_decode(const void *data, size_t n, int bg, img_rgb *out)
     return 0;
 }
 
+static int is_png(const unsigned char *p, size_t n)
+{
+    return n >= 8 && memcmp(p, "\x89PNG\r\n\x1a\n", 8) == 0;
+}
+
+static int is_jpeg(const unsigned char *p, size_t n)
+{
+    return n >= 3 && p[0] == 0xFF && p[1] == 0xD8 && p[2] == 0xFF;
+}
+
+// The largest 1/s, s in {1, 2, 4, 8}, that still covers min_w x min_h.
+static int jpeg_scale(int w, int h, int min_w, int min_h)
+{
+    for (int s = 8; s > 1; s /= 2)
+        if ((w + s - 1) / s >= min_w && (h + s - 1) / s >= min_h)
+            return s;
+    return 1;
+}
+
+int img_decode_fit(const void *data, size_t n, int min_w, int min_h, int bg, img_rgb *out)
+{
+    out->w = out->h = 0;
+    out->rgb = NULL;
+    int w, h;
+    if (bg < 0 || bg > 15 || min_w < 1 || min_h < 1 || img_info(data, n, &w, &h) < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (is_jpeg(data, n)) {
+        if ((long long)w * h > IMG_MAX_SOURCE_PIXELS) {
+            errno = EFBIG;
+            return -1;
+        }
+        if (!img__jpeg_progressive(data, n))
+            return img__jpeg_decode(data, n, jpeg_scale(w, h, min_w, min_h), out);
+        if ((long long)w * h > IMG_PROGRESSIVE_FULL_MAX)
+            return img__jpeg_decode(data, n, 8, out); // only the DC scan is read: a preview
+    }
+    if (is_png(data, n)) {
+        if ((long long)w * h > IMG_MAX_SOURCE_PIXELS) {
+            errno = EFBIG;
+            return -1;
+        }
+        int r = img__png_decode_fit(data, n, min_w, min_h, bg, out);
+        if (r <= 0)
+            return r;
+        // r == 1: interlaced, stb at full size (img_decode checks IMG_MAX_PIXELS)
+    }
+    return img_decode(data, n, bg, out);
+}
+
 int img_to_fvb(const img_rgb *im, img_dither d, void **fvb, size_t *n)
 {
     unsigned char *idx = img__quantize(im, d);
@@ -122,7 +173,7 @@ int img_convert(const void *data, size_t n, int max_w, int max_h, int bg, img_di
         errno = EINVAL;
         return -1;
     }
-    if (img_decode(data, n, bg, &src) < 0)
+    if (img_decode_fit(data, n, max_w, max_h, bg, &src) < 0)
         return -1;
     sw = src.w;
     sh = src.h;

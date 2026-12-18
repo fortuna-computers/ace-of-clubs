@@ -2,7 +2,7 @@
 # server /sys/tests/ftpserv.lua on loopback: usage (exit 2), no WM (exit 1), the window
 # opening with "127.0.0.1 - FTP" in `wm list` once connected, the listing in the log and in
 # the server's LOG, the remembered host, a refused port (error in the log, window stays).
-# The look of the panes, resizing the split, the dialog, Stop and real servers are by hand.
+# Bookmarks: only that a file with bad lines loads. The look of the panes, resizing the split, the dialog, Stop and real servers are by hand.
 % needs card
 % timeout 90
 
@@ -20,7 +20,7 @@ $ ftpwin ftp://127.0.0.1:5499/
 
 # a helper: `lua h.lua a` starts ftpwin on the good server, `b` on a refused port, `x NAME` stops
 # it (short lines only: the card's traffic garbles long typed ones)
-$ echo 'P=require"posix" a=arg U={a="ftp://127.0.0.1:5401/sub/",b="ftp://127.0.0.1:5498/"}' > h.lua
+$ echo 'P=require"posix" a=arg U={a="ftp://127.0.0.1:5401/sub/",b="ftp://127.0.0.1:5498/",c="ftp://127.0.0.1:5402/sub/"}' > h.lua
 $ echo 'if U[a[1]] then w=P.spawn({"/sys/wm/ftpwin",U[a[1]]},{stderr=P.open(a[1]..".log","w")}) io.open(a[1]..".pid","w"):write(w) end' >> h.lua
 $ echo 'if a[1]=="x" then w=tonumber(io.open(a[2]..".pid"):read"a") P.kill(w,15) pcall(P.wait,w) P.sleep(1) end' >> h.lua
 
@@ -61,6 +61,25 @@ $ sleep 3; wm list
 $ lua h.lua x b
 $ grep -c 'CONNECT 127.0.0.1: ' b.log
 1
+
+# --- bookmarks: HOME holds a good line, a line without a tab and a bad URL; the window starts
+# and lists the folder (the menu and its picks are by hand)
+$ printf 'ftp://127.0.0.1:5402/sub/\tgood\nno tab here\nhttp://bad\tbad\n' > .ftp-bookmarks
+$ lua /sys/tests/ftpserv.lua 5402 ftproot -once > LOG2 & sleep 2
+~ \[\d+\]
+$ export HOME=$PWD
+$ lua h.lua c
+$ sleep 5; wm list
+...
+~ window \d+: client \d+, .* "127.0.0.1 - FTP"
+...
+$ lua h.lua x c
+$ cat c.log
+ftpwin: LIST /sub: 2 entries
+$ cat .ftp-bookmarks
+ftp://127.0.0.1:5402/sub/	good
+no tab here
+http://bad	bad
 
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'

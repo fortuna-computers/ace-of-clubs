@@ -19,6 +19,28 @@ window manager it prints `ftpwin: can't reach the window manager: ...` and exits
 
 The window's title is `host - FTP` when connected and `FTP` otherwise.
 
+## Bookmarks
+
+The **Bookmarks** menu saves a server and folder and connects to it again in one pick.
+
+- **Add Bookmark** (Ctrl+B, dim until connected) asks for a name (first suggestion: the host
+  and the folder, `ftp.x.org/pub`) and saves the bookmark's URL: `ftp://[user@]host[:port]/folder`.
+  An anonymous login has no user, port 21 is left out, and **the password is never written**.
+- **Organize Bookmarks...** renames, reorders and deletes them, and **Open** connects to the
+  selected one.
+- Below a separator the menu lists the first 30 bookmarks by name (the URL without `ftp://` when
+  a name is empty; a long name is cut with `...`); with more, a last item **More...** opens
+  Organize. At most 100 bookmarks fit; adding one more says `100 bookmarks: delete some first`.
+- Picking one on the server already open (same host, port and user) lists its folder; on another
+  it closes the session and logs in as the URL says, asking for the password when the URL has a
+  user but no password. A password written by hand in the URL is used. While a request or
+  transfer runs the pick only says `busy: ...` in the status line. A URL that does not parse
+  shows `Bad bookmark: URL`.
+
+They live in `$HOME/.ftp-bookmarks` (`/sd/home/.ftp-bookmarks`), a text file, one line per
+bookmark: the URL, a tab, the name. Without a usable `$HOME` the bookmark items are dim and
+`ftpwin` logs `ftpwin: no HOME: bookmarks off`.
+
 ## The Connect dialog
 
 Host, Port (21), User and Password. An empty user logs in as `anonymous`. The host, port

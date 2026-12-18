@@ -7,6 +7,17 @@
 #include <string.h>
 #include <sys/stat.h>
 
+// strndup is not in the kernel's symbol list (symbols.txt).
+static char *dup_n(const char *s, size_t n)
+{
+    char *p = malloc(n + 1);
+    if (p == NULL)
+        return NULL;
+    memcpy(p, s, n);
+    p[n] = '\0';
+    return p;
+}
+
 #define FILE_MAX (64 * 1024)
 
 // One line of the file, in file order. A good line has url != NULL; any other kept line has
@@ -110,7 +121,7 @@ static int add_line(bm_list *l, const char *line, size_t len)
     if (x == NULL)
         return -1;
     if (tab != NULL && tab > line && l->good < BM_MAX) {
-        x->url = strndup(line, (size_t)(tab - line));
+        x->url = dup_n(line, (size_t)(tab - line));
         x->title = clean_title(tab + 1, len - (size_t)(tab + 1 - line));
         if (x->url == NULL || x->title == NULL) {
             entry_clear(x);
@@ -121,7 +132,7 @@ static int add_line(bm_list *l, const char *line, size_t len)
         l->good++;
         return 0;
     }
-    x->raw = strndup(line, len);
+    x->raw = dup_n(line, len);
     if (x->raw == NULL) {
         l->n--;
         errno = ENOMEM;

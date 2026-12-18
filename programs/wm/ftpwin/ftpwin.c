@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -21,6 +22,7 @@
 #include <wm_client.h>
 
 #include "ftp_conn.h"
+#include "ftp_marks.h"
 #include "ftp_job.h"
 #include "ftp_pane.h"
 #include "ftp_queue.h"
@@ -42,7 +44,8 @@
 #define HELP_PROG "/sys/wm/help"
 #define HELP_PAGE "user/apps/gui/ftp.md"
 
-enum { M_CONNECT = 1, M_DISCONNECT, M_QUIT, M_REFRESH, M_STOP, M_UP, M_HELP, M_UPLOAD, M_DOWNLOAD, M_NEWDIR, M_RENAME, M_DELETE };
+enum { M_CONNECT = 1, M_DISCONNECT, M_QUIT, M_REFRESH, M_STOP, M_UP, M_HELP, M_UPLOAD, M_DOWNLOAD, M_NEWDIR, M_RENAME, M_DELETE, M_BM_ADD, M_BM_ORG, M_BM_MORE,
+       M_BM_FIRST = 100 };   // M_BM_FIRST + i: the i-th bookmark in the menu
 enum { LOCAL, REMOTE };
 enum { IDLE, CONNECTING, LISTING, TRANSFER, WALKING };
 #define BUTTON_COL 32   // the Upload and Download buttons, left of the remote pane
@@ -211,7 +214,8 @@ static void update_buttons(void)
     int rsel = selected_entries(REMOTE);
     unsigned mask = (idle ? 1u << M_NEWDIR : 0) | (idle && rsel == 1 ? 1u << M_RENAME : 0)
                     | (idle && rsel > 0 ? 1u << M_DELETE : 0) | (idle && selected_entries(LOCAL) > 0 ? 1u << M_UPLOAD : 0)
-                    | (idle && rsel > 0 ? 1u << M_DOWNLOAD : 0);
+                    | (idle && rsel > 0 ? 1u << M_DOWNLOAD : 0)
+                    | (app.connected && marks_usable() ? 1u << M_BM_ADD : 0);
     if (mask != app.menu_mask || app.menu_mask == ~0u) {
         app.menu_mask = mask;
         send_menu(mask);
@@ -966,6 +970,88 @@ static void rename_entry(void)
 
 // ---- Commands --------------------------------------------------------------------------------
 
+// Starts a session from a URL (the argument or a bookmark): the login, then its folder.
+static void open_url(const ftp_url_t *u)
+{
+    fc_params p = { .port = u->port };
+    snprintf(p.host, sizeof p.host, "%s", u->host);
+    snprintf(p.user, sizeof p.user, "%s", u->user);
+    snprintf(p.pass, sizeof p.pass, "%s", u->pass);
+    app.start_path[0] = '\0';
+    if (strcmp(u->path, "/") != 0) {   // "/sub/" lists "/sub"; none or "/" lists the PWD
+        snprintf(app.start_path, sizeof app.start_path, "%s", u->path);
+        size_t n = strlen(app.start_path);
+        while (n > 1 && app.start_path[n - 1] == '/')
+            app.start_path[--n] = '\0';
+    }
+    bool go = true;
+    if (p.user[0] != '\0' && p.pass[0] == '\0')
+        go = fc_dialog(app.win, &p, true);
+    if (go)
+        begin_connect(&p);
+}
+
+// A bookmark picked in the menu or in Organize.
+static void open_bookmark(int i)
+{
+    const char *text = marks_url(i);
+    ftp_url_t u;
+    if (text == NULL)
+        return;
+    if (ftp_url_parse(text, &u) != 0) {
+        char msg[1100];
+        snprintf(msg, sizeof msg, "Bad bookmark: %s", text);
+        ui_message_box_run(app.win, "Bookmarks", msg, UI_MB_OK | UI_MB_ERROR);
+        return;
+    }
+    if (app.busy != IDLE) {
+        say(app.busy == TRANSFER || app.busy == WALKING ? "busy: transfer running"
+                                                        : "busy: wait for the current request or press Stop");
+        return;
+    }
+    if (app.connected && strcasecmp(u.host, app.conn.host) == 0 && u.port == app.conn.port
+        && strcmp(u.user, app.conn.user) == 0) {
+        char path[sizeof u.path];
+        snprintf(path, sizeof path, "%s", u.path);
+        size_t n = strlen(path);
+        while (n > 1 && path[n - 1] == '/')
+            path[--n] = '\0';
+        list_remote(path);
+        return;
+    }
+    if (app.connected)
+        disconnect();
+    open_url(&u);
+}
+
+static void add_bookmark(void)
+{
+    if (!app.connected || !marks_usable())
+        return;
+    ftp_url_t u = { .port = app.conn.port, .dir = true };
+    snprintf(u.host, sizeof u.host, "%s", app.conn.host);
+    snprintf(u.user, sizeof u.user, "%s", app.conn.user);   // never the password
+    const char *dir = app.path[REMOTE][0] != '\0' ? app.path[REMOTE] : "/";
+    if (strlen(dir) >= sizeof u.path) {
+        ui_message_box_run(app.win, "Bookmarks", "Can't bookmark: the folder's path is too long",
+                           UI_MB_OK | UI_MB_ERROR);
+        return;
+    }
+    strcpy(u.path, dir);
+    marks_add(app.win, &u);
+    app.menu_mask = ~0u;   // the menu changed: send it again
+    update_buttons();
+}
+
+static void organize_bookmarks(void)
+{
+    int pick = marks_organize(app.win);
+    app.menu_mask = ~0u;
+    update_buttons();
+    if (pick >= 0)
+        open_bookmark(pick);
+}
+
 static void connect_dialog(void)
 {
     if (app.busy != IDLE)
@@ -1263,6 +1349,11 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_RENAME: rename_entry(); break;
     case M_DELETE: start_delete(); break;
     case M_HELP: help(); break;
+    case M_BM_ADD: add_bookmark(); break;
+    case M_BM_ORG: case M_BM_MORE: organize_bookmarks(); break;
+    default:
+        if (*(int *)arg >= M_BM_FIRST)
+            open_bookmark(*(int *)arg - M_BM_FIRST);
     }
 }
 
@@ -1348,10 +1439,28 @@ static void send_menu(unsigned mask)
         { 1, FLAG(M_UPLOAD), M_UPLOAD, WM_MOD_CTRL, 'u', "Upload" },
         { 1, FLAG(M_DOWNLOAD), M_DOWNLOAD, WM_MOD_CTRL, 'd', "Download" },
         { 1, 0, M_STOP, 0, WM_KEY_HID(HID_ESC), "Stop" },
+    };
+    const wm_menu_item bm_fixed[] = {
+        { 0, 0, 0, 0, 0, "Bookmarks" },
+        { 1, marks_usable() ? FLAG(M_BM_ADD) : WM_MENU_DISABLED, M_BM_ADD, WM_MOD_CTRL, 'b', "Add Bookmark" },
+        { 1, marks_usable() ? 0 : WM_MENU_DISABLED, M_BM_ORG, 0, 0, "Organize Bookmarks..." },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+    };
+    const wm_menu_item help[] = {
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, M_HELP, 0, 0, "FTP Help" },
     };
-    ui_window_set_menu(app.win, items, sizeof items / sizeof items[0]);
+    enum { NF = sizeof items / sizeof items[0], NB = sizeof bm_fixed / sizeof bm_fixed[0], NH = sizeof help / sizeof help[0] };
+    wm_menu_item all[NF + NB + MARKS_MENU_MAX + 1 + NH];
+    int n = 0;
+    memcpy(all, items, sizeof items);
+    n = NF;
+    memcpy(all + n, bm_fixed, sizeof bm_fixed);
+    n += NB;
+    n += marks_menu_items(all + n, M_BM_FIRST, M_BM_MORE);
+    memcpy(all + n, help, sizeof help);
+    n += NH;
+    ui_window_set_menu(app.win, all, n);
 }
 
 static bool build(void)
@@ -1439,27 +1548,13 @@ int main(int argc, char **argv)
         return 1;
     }
     const char *home = getenv("HOME");
+    marks_load();
     load_local(home != NULL && home[0] == '/' ? home : "/");
     fill(REMOTE);
     say("Not connected");
     update_buttons();
-    if (argc == 2) {
-        fc_params p = { .port = url.port };
-        snprintf(p.host, sizeof p.host, "%s", url.host);
-        snprintf(p.user, sizeof p.user, "%s", url.user);
-        snprintf(p.pass, sizeof p.pass, "%s", url.pass);
-        if (strcmp(url.path, "/") != 0) {   // "/sub/" lists "/sub"; none or "/" lists the PWD
-            snprintf(app.start_path, sizeof app.start_path, "%s", url.path);
-            size_t n = strlen(app.start_path);
-            while (n > 1 && app.start_path[n - 1] == '/')
-                app.start_path[--n] = '\0';
-        }
-        bool go = true;
-        if (p.user[0] != '\0' && p.pass[0] == '\0')
-            go = fc_dialog(app.win, &p, true);
-        if (go)
-            begin_connect(&p);
-    }
+    if (argc == 2)
+        open_url(&url);
     ui_run();
     drop_job();   // also removes a partial download
     fq_free(xf.q);

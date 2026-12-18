@@ -56,10 +56,11 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.1b Gopher pages as Markdown (the converter; U+00A0 smoke check passed) → after 17.1a. | `.claude/plans/gopher-md.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1d `gopherwin`: window, fetch worker, navigation, Start menu, board test → after 17.1b. | `.claude/plans/gopher-gui.md` | M | Opus |
 | &nbsp;&nbsp;&nbsp;17.1e `gopherwin`: search, downloads, telnet, `h` items, Save Page As, Find → after 17.1c, 17.1d. | `.claude/plans/gopher-items.md` | M | Sonnet |
-| &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
+| &nbsp;&nbsp;&nbsp;17.1f `gopherwin`: bookmarks → after 17.1d, 17.2e1. | `.claude/plans/gopher-bookmarks.md` | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;17.1g `gopherwin`: show image items → after 17.6 (plan it once 17.6 is planned). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.2e `ftpwin`: bookmarks for sites (save a host, user and folder; pick one to connect). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.2f `ftpwin`: the Connect dialog fills in the default FTP port (21) by default. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.2e `ftpwin`: bookmarks for sites (save a host, user and folder; pick one to connect). | | | — |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2e1 Shared bookmarks: list `sdk/util/bookmarks` and the Organize dialog `ui_bookmarks_run`. | `.claude/plans/bookmarks-lib.md` | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;17.2e2 `ftpwin`: Bookmarks menu, Add, open, Organize → after 17.2e1. | `.claude/plans/ftpwin-bookmarks.md` | S | Sonnet |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |
@@ -445,5 +446,6 @@ What the shell (3) needs from the kernel.
 - [x] 17.2c2 `ftpwin`: Download/Upload buttons, the queue, progress, Stop, overwrite question, quit question (`ftp_queue`, `doc/user/apps/gui/ftp.md`); done 2026-12-17 (not driven by the battery: COVERAGE `ftpwin.t`).
 - [x] 17.2c3 `ftpwin`: remote New Folder/Rename/Delete, drag and drop, folder transfers (`ftp_walk`, `doc/user/apps/gui/ftp.md`); done 2026-12-17 (hand checks in COVERAGE `ftpwin.t`).
 - [x] 17.2a2 FTP library: the session (`sdk/ftp/ftp.[ch]`, `ACE_FTP`, fake-server host test, `doc/developer/ftp.md`; done 2026-12-17).
+- [x] 17.2f Connect dialog showed the test server's port, not 21: no code change; hand drives on the board now run in test mode (DECISIONS "Hand drives in test mode (17.2f)", `/dev` skill); the board's `ftp.*` settings cleared by Andre; done 2026-12-17.
 - [x] 17.1c Find in the Markdown view (`ui_md_find`, `doc/developer/gui/ui-md.md`); done 2026-12-17.
 - [x] 17.1a Gopher library in the SDK (`sdk/gopher/`, `ACE_GOPHER`, `gopher_text` stays in the terminal client, `doc/developer/gopher.md`, `test_gopher_lib`); done 2026-12-17.

@@ -230,6 +230,14 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Tables:** images inside table cells keep `[alt]` (plan `md-images.md`).
 - **Decoder cost:** `big.jpg` to 320x240 takes 1.2 s on the board (0.4 s decode); `mdview`, Help and `imgview` have 32 KB stacks (16 KB crashed Help), peak not measured (plans `md-images.md`, `imgview.md`).
 
+- **Scaled decode (16.50):** CMYK and 16-bit variants are whatever the decoders do (not tried); a progressive JPEG between 0.4 and about 1.5 MP shows as a thumbnail-sized 1/8 preview (Andre chose preview over refusal; `sdk/image/image.c`). The old 1 MP limit above is replaced by `IMG_MAX_SOURCE_PIXELS` (50 MP) for JPEG and PNG; GIF, BMP and interlaced PNG keep 1 MP.
+
+## Memory watch (16.52)
+- **`memwatch` CSV** header starts with `#`, one-line form is `key=value` (provisional; `programs/sh/memwatch/memwatch.c`). `soak.py`, the sh text for ENOMEM (an ABI interface: Andre's call) and the hunt itself are open (plan `ram-hunt`).
+
+## sbase crash (seen once)
+- Exit 139 in one board run of `sbase fs boot` (2026-12-18), passed twice on rerun, not reproduced.
+
 ## FTP (17.2)
 - **LIST times** are taken as UTC (servers mostly list in UTC; a server in local time shows shifted dates) (plan `ftp-parse.md`).
 - **Data idle timeout** 30 s (plan `ftp-session.md`).

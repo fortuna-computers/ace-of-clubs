@@ -353,6 +353,8 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 ### `images.t`: image library (task 17.6b; no card needed)
 - `imgsmoke -c W H`: usage (exit 2); the five 64x48 fixtures convert to 32x24; a picture that fits stays 64x48; `big.jpg` (800x600) keeps 4:3 at 320x240 and 100x75; a text file gives `error: ...`, exit 1. Host: `sdk/image/test/test_image.c` (decode, EFBIG/EINVAL, alpha, palette, dithering, fit, FVB). The look of the dithering is not checked.
 
+- 16.50b-d: `images.t` also checks the scaled decode on the board fixtures `photo.jpg` (baseline), `photop.jpg` (progressive: a 1/8 preview) and `wide.png` (PNG shrunk while reading); the decoders' arithmetic is in host `test_image` (scales, progressive, gray, limits, PNG against a naive block average, alpha, interlaced, truncated).
+
 ### `mdview.t`: Markdown viewer (task 9.11; skipped without the card)
 - `mdview`: usage error (exit 2), no WM (exit 1), a window titled "page.md - Viewer", gone when the program is killed, the WM refused nothing (its log). Host: `programs/mdview/test/test_mdview.c` (link classification).
 - Left out (by hand): a page with `#anchor` links, a relative `../x.md#sec` link, an `https://` link and a `.png` link (scroll, new window, box, box); `mdview /sys/doc/README.md` (Edit greyed) and a file on `/sd` (Edit starts Notepad, or a box while Notepad is missing); `mdview /sd/missing.md` (error box, Open dialog, Cancel exits 1); `mdview` alone (Open dialog, Cancel exits 0); Ctrl+O, F5 keeping the scroll, resize, Help menu (box until 9.12c); the file manager opening `.md`.
@@ -558,6 +560,12 @@ What only Andre can check (real keyboard, mouse and screen; outside networks). M
 - Code editor, tabs, split and folder dialog (9.2.19, 9.5a-d): in `uidemo` (windows `code`, `tabs`, `split`, `hex`; "Select folder..."): syntax colors and bold, fold boxes and the " ... " marker, bracket boxes, the vi block cursor, visual highlight and status label, tab look (bevel, close box, arrows, modified dot), the split bar drag, the folder dialog; and a 3,000-line file for speed (OPEN_QUESTIONS "Code editor").
 - Settings > Processes (9.4g): bars and numbers look right and move; run `term` from the Start menu, it appears within 2 s; select it, Kill, Yes: it closes and its row goes; select `wm`, Kill: the question has the extra sentence (answer No); `init` has Kill disabled; Apply/Revert/Restore are disabled on this page and come back on another page.
 - Games, 2026-12-16 changes: Lander is landable now (easy enough, or still too hard or too easy? limits in `lander_rules.h`); Drop's Korobeiniki sounds right (tune, tempo 140 at level 1, faster per level, no stutter next to the sfx).
+- `hexedit` width (16.48): open a file with `hexedit`: the window grows to show a full 16-byte row (574 px at font 0) a moment after it appears (it may show at 520 px first), no horizontal scroll.
+- Clock UTC (16.51): a chip last set before 16.51 reads off by the offset until the first NTP sync or `date`; after that, `date` shows local time and Settings "Set clock" does not shift it when the zone changes.
+- Inline pictures (17.1h1): a Markdown file with a 12x12 FVB in the middle of a sentence, opened in `mdview`: the picture sits on the line, wraps like a word, a link around it is clickable; the same picture twice on a page is asked once.
+- Gopher icons (17.1h2): `gopherwin` on gopher.floodgap.com: each item type shows its 12x12 icon (a bad one falls back to its text label), info lines still line up.
+- Image Viewer (16.50d): `imgview /sys/tests/photo.jpg` shows the picture with its size in the status line; `photop.jpg` shows a small picture marked "preview"; `wide.png` fits the screen.
+- `memwatch` (16.52): `memwatch -l /sd/tmp/m.csv -i 60 &` during daily use; the CSV grows one row per interval (`memwatch.t` covers the one-line form and the logger's start).
 - Hex view and `hexedit` status bar (16.47): no flicker while dragging a selection or moving with the keys (4 KB file).
 - Games (9.4e): play each of `snake`, `drop`, `lander`, `swarm`, `solitaire` (`-3`): controls, sound and tunes, M mute, P pause, pause on focus loss, a new best score, Solitaire drag, double-click, undo, auto-complete and a won game; flicker (Solitaire has no back buffer).
 - Game library (9.17f2/g2/h1/h2): fps and flicker of `gamedemo` with 20 sprites in a window and full screen; `game /sys/tests/catch` plays and Ctrl+Enter switches; hear the tutorial's catch/miss sounds and tune; WM full-screen handover shows no terminal flash and the desktop comes back.
@@ -588,4 +596,3 @@ Neither by the battery nor by hand yet.
 - XM playback (16.39d): `player` plays a real XM (a song of 4 to 16 channels): sound clean, no crackle, seek bar jumps land on the right notes, the title and the `44.1kHz XM 8ch` line show; next to a busy game it keeps up (libxm costs ~0.8 us a frame per channel, TASKS 16.39c).
 - Terminal inset (16.42): set `inset_h` to 3 in Terminal Settings: the empty space is at the left, the scroll bar stays at the window's right edge (also after a resize and with a new font); the right side has no extra gap between text and bar.
 - Palette file (`sdk/ace.pal`): load it in GrafX2 (Palette > Load): the 16 colors of the card in slots 0-15, the rest black (a1cf5ca).
-

@@ -32,3 +32,5 @@ The widget's files go in [ui.md](ui.md)'s Code map (9.16a1, a2). The program (`p
 ## Open questions
 
 None yet.
+
+- **Width (16.48):** the window is resized from a 50 ms timer once the WM has placed it, because a resize asked before the WM's first GEOMETRY is overwritten by the placement; the width is measured from the view (`w = 0`), not hard-coded. It may show at 520 px for a moment before it grows.

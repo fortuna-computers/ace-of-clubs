@@ -57,3 +57,11 @@ int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor);
 // The scroll position in pixels (0: the top); set clamps it to the page.
 int ui_md_scroll(ui_widget *w);
 int ui_md_set_scroll(ui_widget *w, int y);
+
+// Look for what in the text as shown (the same text Copy gives), starting
+// after the selection (before it with UI_FIND_UP), or at the top of the view
+// with no selection. flags: UI_FIND_CASE, UI_FIND_WORD, UI_FIND_UP,
+// UI_FIND_WRAP. Found: the match is selected and scrolled into view, 1.
+// Not found: 0, nothing changes. -1 and errno (EINVAL: what empty or NULL,
+// or other flags).
+int ui_md_find(ui_widget *w, const char *what, unsigned flags);

@@ -613,6 +613,15 @@ int ui__md_first_frag_at(const ui_md_layout *l, int y)
     return lo;
 }
 
+int ui__md_y_of(const ui_md_layout *l, uint32_t off)
+{
+    for (int i = 0; i < l->nfrags; i++) {
+        const ui_md_frag *f = &l->frags[i];
+        if (!f->gen && f->off <= off && off < f->off + f->len) return f->y;
+    }
+    return -1;
+}
+
 int ui__md_hit_at(const ui_md_layout *l, int x, int y)
 {
     for (int i = 0; i < l->nhits; i++) {

@@ -291,3 +291,104 @@ char *ui__md_sel_text(const ui_md_doc *d, uint32_t a, uint32_t b, size_t *len)
     if (len) *len = o.len;
     return o.p;
 }
+
+// ---- find ----
+
+// A segment is text that a match may span: the runs of a block (or table
+// cell) between two hard breaks. Runs of one block abut in doc.text, and a soft
+// break is already a space there.
+typedef struct {
+    const ui_md_doc *d;
+    const char *what;
+    size_t n;
+    unsigned flags;
+    uint32_t from;
+    bool found, stop;
+    uint32_t s, e;
+} find_t;
+
+static bool fold_eq(unsigned char a, unsigned char b, bool match_case)
+{
+    if (!match_case) {
+        if (a >= 'A' && a <= 'Z') a |= 0x20;
+        if (b >= 'A' && b <= 'Z') b |= 0x20;
+    }
+    return a == b;
+}
+
+static bool match_at(const find_t *f, uint32_t i, uint32_t s, uint32_t e)
+{
+    if (i + f->n > e) return false;
+    const char *t = f->d->text;
+    for (size_t k = 0; k < f->n; k++)
+        if (!fold_eq((unsigned char)t[i + k], (unsigned char)f->what[k], f->flags & UI_MD_FIND_CASE)) return false;
+    if (f->flags & UI_MD_FIND_WORD) {
+        if (i > s && char_class((unsigned char)t[i - 1]) == W_WORD) return false;
+        if (i + f->n < e && char_class((unsigned char)t[i + f->n]) == W_WORD) return false;
+    }
+    return true;
+}
+
+// Looks in [s, e): forward takes the first match starting at or after from,
+// backward the last one ending at or before from (and keeps looking).
+static void find_in(find_t *f, uint32_t s, uint32_t e)
+{
+    bool up = f->flags & UI_MD_FIND_UP;
+    if (e <= s || e - s < f->n) return;
+    uint32_t last = e - (uint32_t)f->n;
+    if (!up) {
+        for (uint32_t i = s > f->from ? s : f->from; i <= last; i++) {
+            if (((unsigned char)f->d->text[i] & 0xC0) == 0x80) continue;
+            if (match_at(f, i, s, e)) { f->found = f->stop = true; f->s = i; f->e = i + (uint32_t)f->n; return; }
+        }
+    } else {
+        for (uint32_t i = last + 1; i-- > s;) {
+            if (((unsigned char)f->d->text[i] & 0xC0) == 0x80) continue;
+            if (i + f->n > f->from) continue;
+            if (match_at(f, i, s, e)) { f->found = true; f->s = i; f->e = i + (uint32_t)f->n; return; }
+        }
+    }
+}
+
+static void find_runs(find_t *f, int first, int count)
+{
+    int i = first, end = first + count;
+    while (i < end && !f->stop) {
+        int j = i + 1;
+        while (j < end && !(f->d->runs[j].style & UI_MD_BREAK)) j++;
+        uint32_t s, e;
+        if (runs_range(f->d, i, j - i, &s, &e)) find_in(f, s, e);
+        i = j;
+    }
+}
+
+static void find_pass(find_t *f)
+{
+    const ui_md_doc *d = f->d;
+    for (int i = 0; i < d->nblocks && !f->stop; i++) {
+        const ui_md_block *b = &d->blocks[i];
+        if (b->kind == UI_MD_RULE) continue;
+        if (b->kind == UI_MD_TABLE) {
+            if (b->table < 0) continue;
+            const ui_md_table *t = &d->tables[b->table];
+            for (int c = 0; c < t->rows * t->cols && !f->stop; c++) find_runs(f, t->cell_first[c], t->cell_count[c]);
+        } else {
+            find_runs(f, b->first, b->count);
+        }
+    }
+}
+
+int ui__md_find(const ui_md_doc *d, uint32_t from, const char *what, unsigned flags, uint32_t *s, uint32_t *e)
+{
+    find_t f = { .d = d, .what = what, .n = strlen(what), .flags = flags, .from = from };
+    if (f.n == 0) return 0;
+    find_pass(&f);
+    if (!f.found && (flags & UI_MD_FIND_WRAP)) {
+        f.from = (flags & UI_MD_FIND_UP) ? (uint32_t)d->text_len : 0;
+        find_pass(&f);
+    }
+    if (!f.found) return 0;
+    *s = f.s;
+    *e = f.e;
+    return 1;
+}

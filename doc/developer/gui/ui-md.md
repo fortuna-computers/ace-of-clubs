@@ -58,6 +58,7 @@ int ui_md_heading(ui_widget *w, int i, int *level, const char **text, const char
 int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor);
 int ui_md_scroll(ui_widget *w);
 int ui_md_set_scroll(ui_widget *w, int y);
+int ui_md_find(ui_widget *w, const char *what, unsigned flags);
 ```
 
 - `ui_md_new` makes a view at `x`, `y` in `parent`, `w` x `h` pixels (0: a default
@@ -77,6 +78,27 @@ int ui_md_set_scroll(ui_widget *w, int y);
   heading (nothing changes).
 - `ui_md_scroll` is the scroll position in pixels (0: the top);
   `ui_md_set_scroll` sets it, clamped to the page.
+- `ui_md_find` looks for `what` in the text as shown (the same text Copy gives)
+  and selects the match. It starts after the selection (before it with
+  `UI_FIND_UP`), or, with no selection, at the first character on the view's top
+  line (the last on its bottom line with `UI_FIND_UP`). `flags` are the Find
+  dialog's: `UI_FIND_CASE` (else ASCII letters fold; other letters never do),
+  `UI_FIND_WORD` (no word character just before or after), `UI_FIND_UP`,
+  `UI_FIND_WRAP` (go on once from the other end). A match may span styles and a
+  soft line break (which counts as one space); it never spans a hard break, a
+  block or a table cell. List markers, task boxes and the brackets around image
+  alt text are not searched. Found: the match is selected, scrolled in when its
+  line is not fully in view (about a third from the top), and 1 is returned. Not
+  found, or no text yet: 0 and nothing changes. -1 with `EINVAL` for `what`
+  `NULL` or empty, or unknown `flags`. The widget has no Find UI: pass the
+  `ui_find_req` of `ui_find_dialog` straight through.
+
+```c
+ui_find_req req = { .flags = UI_FIND_WRAP };
+if (ui_find_dialog_run(win, false, &req, NULL, NULL) == UI_ID_OK)
+    if (ui_md_find(view, req.what, req.flags) == 0)
+        ui_message_box_run(win, "Find", "Not found.", UI_MB_OK);
+```
 
 Every function takes a widget made by `ui_md_new`; any other widget gives -1
 with `EINVAL`. When the widget is resized or its font changes, the page is laid

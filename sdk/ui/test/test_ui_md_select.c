@@ -250,8 +250,81 @@ static void test_sel_text(void)
     ui__md_realloc = saved;
 }
 
+
+// ---- find ----
+
+// Finds what from `from`; the match text, or NULL when none.
+static const char *found(uint32_t from, const char *what, unsigned flags, uint32_t *s_out)
+{
+    static char buf[128];
+    uint32_t s, e;
+    if (!ui__md_find(&doc, from, what, flags, &s, &e)) return NULL;
+    memcpy(buf, doc.text + s, e - s);
+    buf[e - s] = 0;
+    if (s_out) *s_out = s;
+    return buf;
+}
+
+static void expect_find(const char *src, const char *what, unsigned flags, bool want)
+{
+    load(src, 300);
+    uint32_t s = 0;
+    const char *m = found(0, what, flags, &s);
+    if ((m != NULL) != want) {
+        fprintf(stderr, "find [%s] in [%s] flags %u: got %s\n", what, src, flags, m ? "found" : "none");
+        failures++;
+    }
+}
+
+static void test_find(void)
+{
+    expect_find("a paragraph here", "graph", 0, true);
+    expect_find("# A heading\n\ntext", "heading", 0, true);
+    expect_find("```\ncode block\n```", "code b", 0, true);
+    expect_find("| a | b |\n|---|---|\n| one | two |", "two", 0, true);
+    expect_find("- apple\n- pear", "pear", 0, true);
+    expect_find("1. apple\n2. pear", "1.", 0, false);
+    expect_find("**ab**cd", "bc", 0, true);
+    expect_find("one\ntwo", "one two", 0, true);
+    expect_find("one\n\ntwo", "one two", 0, false);
+    expect_find("one  \ntwo", "one two", 0, false);
+    expect_find("one  \ntwo", "onetwo", 0, false);
+    expect_find("| a | b |\n|---|---|\n| one | two |", "onetwo", 0, false);
+    expect_find("[alt](x)", "[", 0, false);
+    // Case.
+    expect_find("Hello", "hello", 0, true);
+    expect_find("Hello", "hello", UI_MD_FIND_CASE, false);
+    expect_find("Hello", "Hello", UI_MD_FIND_CASE, true);
+    expect_find("\xc3\x89t\xc3\xa9", "\xc3\xa9t\xc3\xa9", 0, false);
+    // Word.
+    expect_find("concatenate", "cat", 0, true);
+    expect_find("concatenate", "cat", UI_MD_FIND_WORD, false);
+    expect_find("a cat here", "cat", UI_MD_FIND_WORD, true);
+    expect_find("cat", "cat", UI_MD_FIND_WORD, true);
+    expect_find("the cat\n\ncat sat", "sat", UI_MD_FIND_WORD, true);
+    expect_find("cat_x", "cat", UI_MD_FIND_WORD, false);
+
+    // Direction and wrap: three matches.
+    load("ab one\n\nab two\n\nab three", 300);
+    uint32_t a1 = at("ab one"), a2 = at("ab two"), a3 = at("ab three"), s;
+    CHECK(found(0, "ab", 0, &s) && s == a1);
+    CHECK(found(a1 + 2, "ab", 0, &s) && s == a2);
+    CHECK(found(a2 + 2, "ab", 0, &s) && s == a3);
+    CHECK(!found(a3 + 2, "ab", 0, &s));
+    CHECK(found(a3 + 2, "ab", UI_MD_FIND_WRAP, &s) && s == a1);
+    CHECK(found(a3, "ab", UI_MD_FIND_UP, &s) && s == a2);
+    CHECK(found(a2, "ab", UI_MD_FIND_UP, &s) && s == a1);
+    CHECK(!found(a1, "ab", UI_MD_FIND_UP, &s));
+    CHECK(found(a1, "ab", UI_MD_FIND_UP | UI_MD_FIND_WRAP, &s) && s == a3);
+    // A single match with wrap finds itself.
+    load("only one", 300);
+    CHECK(found(at("only") + 8, "one", UI_MD_FIND_WRAP, &s) && s == at("one"));
+    CHECK(found(at("one"), "one", UI_MD_FIND_UP | UI_MD_FIND_WRAP, &s) && s == at("one"));
+}
+
 int main(void)
 {
+    test_find();
     test_pos_at();
     test_word_at();
     test_frag_sel();

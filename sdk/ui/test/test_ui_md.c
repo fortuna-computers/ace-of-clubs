@@ -683,8 +683,55 @@ static void test_select_too_big(void)
     ui_exit();
 }
 
+
+// 17.1c: ui_md_find selects the match, scrolls it in and steps through the matches.
+static void test_find(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    assert(ui_md_find(m, "x", 0) == 0);                    // no text yet
+    quiet(true);
+    assert(ui_md_find(NULL, "x", 0) == -1 && errno == EINVAL);
+    quiet(false);
+    char *s = paragraphs(30, "word");
+    s = realloc(s, strlen(s) + 32);
+    strcat(s, "needle one\n\nneedle two\n");
+    set(m, s);
+    free(s);
+    assert(ui_md_find(m, "", 0) == -1 && errno == EINVAL);
+    assert(ui_md_find(m, NULL, 0) == -1 && errno == EINVAL);
+    assert(ui_md_find(m, "word", 0x100) == -1 && errno == EINVAL);
+    assert(ui_md_find(m, "absent", UI_FIND_WRAP) == 0 && ui_md_scroll(m) == 0);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 0);          // nothing selected
+    // Already visible: no scroll.
+    assert(ui_md_find(m, "word", 0) == 1 && ui_md_scroll(m) == 0);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("word");
+    // Below the view: scrolls it in (a third from the top), then steps on.
+    assert(ui_md_find(m, "needle", 0) == 1);
+    assert(ui_md_scroll(m) > 0);
+    int at1 = ui_md_scroll(m);
+    assert(ui_md_find(m, "needle", 0) == 1);
+    assert(ui_md_scroll(m) >= at1);
+    assert(ui_md_find(m, "needle", 0) == 0);               // no more, no wrap
+    assert(ui_md_find(m, "needle", UI_FIND_WRAP) == 1);
+    assert(ui_md_scroll(m) == at1);
+    // Backward from the first needle: the last "word".
+    assert(ui_md_find(m, "needle", UI_FIND_UP) == 0);
+    assert(ui_md_find(m, "word", UI_FIND_UP) == 1);
+    // No selection: starts at the view's top (scrolled past the first paragraph).
+    assert(ui_md_set_scroll(m, 105) == 0);
+    click(10, 10);                                         // clears the selection
+    assert(ui_md_find(m, "word", 0) == 1);
+    assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
+    clip_is("word");
+    assert(ui_md_scroll(m) == 105);                        // paragraph 5 (y 109) is the top line: fully in view, no scroll
+    ui_exit();
+}
+
 int main(void)
 {
+    test_find();
     test_creation_and_misuse();
     test_fit();
     test_headings();

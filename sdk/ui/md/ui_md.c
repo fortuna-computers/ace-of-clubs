@@ -867,6 +867,48 @@ int ui_md_scroll(ui_widget *w)
     return m == NULL ? -1 : m->scroll;
 }
 
+int ui_md_find(ui_widget *w, const char *what, unsigned flags)
+{
+    md *m = md_of(w, "ui_md_find");
+    if (m == NULL)
+        return -1;
+    if (what == NULL || what[0] == 0 || (flags & ~(unsigned)(UI_FIND_CASE | UI_FIND_WORD | UI_FIND_UP | UI_FIND_WRAP))) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (!m->has_text)
+        return 0;
+    bool up = flags & UI_FIND_UP;
+    uint32_t from;
+    if (m->anchor != m->end) {
+        uint32_t lo, hi;
+        sel_range(m, &lo, &hi);
+        from = up ? lo : hi;
+    } else {
+        const ui_md_layout *l = &m->lay;
+        int vh = view_h(w);
+        from = up ? (uint32_t)m->doc.text_len : 0;
+        if (!up) {
+            for (int i = ui__md_first_frag_at(l, m->scroll); i < l->nfrags; i++)
+                if (!l->frags[i].gen) { from = l->frags[i].off; break; }
+        } else {
+            for (int i = l->nfrags - 1; i >= 0; i--)
+                if (!l->frags[i].gen && l->frags[i].y < m->scroll + vh) {
+                    from = l->frags[i].off + l->frags[i].len;
+                    break;
+                }
+        }
+    }
+    uint32_t s, e;
+    if (!ui__md_find(&m->doc, from, what, (unsigned)flags, &s, &e))
+        return 0;
+    set_sel(w, m, s, e);
+    int y = ui__md_y_of(&m->lay, s);
+    if (y >= 0 && (y < m->scroll || y + m->lay.ch > m->scroll + view_h(w)))
+        set_scroll(w, m, y - view_h(w) / 3);
+    return 1;
+}
+
 int ui_md_set_scroll(ui_widget *w, int y)
 {
     md *m = md_of(w, "ui_md_set_scroll");

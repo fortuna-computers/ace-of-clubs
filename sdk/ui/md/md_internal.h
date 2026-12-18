@@ -142,3 +142,17 @@ bool ui__md_frag_sel(const ui_md_layout *l, int i, uint32_t a, uint32_t b,
 // The selection [a, b) as plain text (docs: ui_md.h); malloc'd, NUL-terminated,
 // *len its length. NULL and errno ENOMEM on failure. a == b gives "".
 char *ui__md_sel_text(const ui_md_doc *d, uint32_t a, uint32_t b, size_t *len);
+
+// ---- find (md_select.c) ----
+// The Find dialog's flags (ui.h UI_FIND_*), repeated so the pure files need no ui.h.
+enum { UI_MD_FIND_CASE = 1, UI_MD_FIND_WORD = 2, UI_MD_FIND_UP = 4, UI_MD_FIND_WRAP = 8 };
+
+// Looks for what (non-empty) in the document's text, block by block: a match
+// may span runs and soft breaks, never a hard break, block or table cell.
+// Forward: the first match starting at or after from; UP: the last one ending
+// at or before from; WRAP goes on once from the other end. 1 and [*s, *e), or 0.
+int ui__md_find(const ui_md_doc *d, uint32_t from, const char *what, unsigned flags,
+                uint32_t *s, uint32_t *e);
+
+// The y of the line holding document offset off, or -1 (md_layout.c).
+int ui__md_y_of(const ui_md_layout *l, uint32_t off);

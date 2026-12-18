@@ -52,7 +52,9 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 17.1h `gopherwin` shows a small icon in place of every text label of an item type (all of `sdk/gopher/gopher_menu.c`'s table: DIR, TXT, ?, WWW, ERR, BIN, IMG, SND, TEL, CSO, plus one for an unknown type); the terminal client keeps the text. Plan to check whether `ui_md` can draw small inline images. |  |  |  |
+| 17.1h `gopherwin` shows a small icon in place of every text label of an item type; the terminal client keeps the text (modules/apps/gopher.md "Gopher type icons (17.1h)"). |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.1h1 `ui_md`: pictures no taller than a line sit inline; one ask, slot and budget charge per distinct `src` on a page. | plan: md-inline-images | M |  |
+| &nbsp;&nbsp;&nbsp;17.1h2 `gopherwin`: 12x12 type icons (`icon:NAME` pictures) in menus. Needs 17.1h1. | plan: gopher-icons | S |  |
 | 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). Discussion notes (no CSS, parser options, forms as inline objects, shared model): TASK_NOTES "17.3". |  |  |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |

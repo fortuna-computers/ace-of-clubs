@@ -218,6 +218,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`h` items** are copied to the clipboard until the web browser (17.5) can open them.
 - **Image conversion on the UI thread** (17.1g, plan `gopher-images.md`): `img_convert` runs inside the `UI_IMAGE` callback; if a near-1-MP JPEG freezes the window too long on the board, move it to the worker.
 - **`gopherwin.c` is ~900 lines** (plan: split past ~600). The item actions share the app state, so a split needs an interface: Andre's call.
+- **Icons and the tiny5 font** (17.1h): the 12x12 type icons are taller than tiny5's 9 px lines, so `ui_md` shows them on lines of their own (provisional; `ui_md` inline rule, `programs/wm/gopherwin/gopher_icons.c`). A smaller icon set or icons sized to the font would fix it.
 - **Stack peaks** (main 32 KB, worker 16 KB) and the conversion time of a near-1-MP JPEG are not measured (COVERAGE "Gopher window"). `marks_default_title` is not host-tested (it lives with UI code).
 
 ## Card protocol 7 (16.46a)

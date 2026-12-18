@@ -1,4 +1,4 @@
-// ftp_queue.h: the FTP window's transfer queue (17.2c2): files waiting to go up or down, taken one
+// ftp_queue.h: the FTP window's work queue (17.2c2/c3): files waiting to go up or down and remote operations, taken one
 // at a time by the UI. Pure (no UI, no I/O); host-tested.
 #ifndef FTP_QUEUE_H
 #define FTP_QUEUE_H
@@ -6,10 +6,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-typedef enum { FQ_UP, FQ_DOWN } fq_dir;
+// What an item does: copy a file up or down, or one remote operation (the FQ_MKDIR, FQ_DELETE and
+// FQ_RMDIR items name the path in `remote`; FQ_RENAME takes `remote` to `local`, a remote path too).
+typedef enum { FQ_UP, FQ_DOWN, FQ_MKDIR, FQ_DELETE, FQ_RMDIR, FQ_RENAME } fq_kind;
 
 typedef struct {
-    fq_dir dir;
+    fq_kind kind;
     char *local, *remote;   // malloc'd paths
     int64_t size;           // bytes, -1: unknown
 } fq_item;
@@ -19,7 +21,7 @@ typedef struct fq fq;
 fq *fq_new(void);
 void fq_free(fq *q);
 // Queue a file (paths copied). 0, or -1 and errno ENOMEM.
-int fq_add(fq *q, fq_dir dir, const char *local, const char *remote, int64_t size);
+int fq_add(fq *q, fq_kind kind, const char *local, const char *remote, int64_t size);
 // The next item, which the caller owns (fq_item_free). false when none is waiting.
 bool fq_take(fq *q, fq_item *out);
 void fq_item_free(fq_item *it);

@@ -17,10 +17,10 @@ int main(void)
     CHECK(fq_add(q, FQ_UP, "/l/b", "/r/b", -1) == 0);
     CHECK(fq_add(q, FQ_DOWN, "/l/c", "/r/c", 50) == 0);
     CHECK(fq_pending(q) == 3 && fq_added(q) == 3 && fq_taken(q) == 0 && fq_bytes(q) == 150);
-    CHECK(fq_take(q, &it) && it.dir == FQ_DOWN && strcmp(it.local, "/l/a") == 0 && strcmp(it.remote, "/r/a") == 0 && it.size == 100);
+    CHECK(fq_take(q, &it) && it.kind == FQ_DOWN && strcmp(it.local, "/l/a") == 0 && strcmp(it.remote, "/r/a") == 0 && it.size == 100);
     fq_item_free(&it);
     CHECK(fq_taken(q) == 1 && fq_pending(q) == 2);
-    CHECK(fq_take(q, &it) && it.dir == FQ_UP && it.size == -1);
+    CHECK(fq_take(q, &it) && it.kind == FQ_UP && it.size == -1);
     fq_item_free(&it);
 
     // cancel all: what waits goes, the counts of the batch stay for the summary

@@ -58,6 +58,10 @@ static void *session(void *arg)
         else if (!strncmp(line, "PWD", 3)) say(s, "257 \"/pub\" is here\r\n");
         else if (!strncmp(line, "SIZE", 4)) say(s, "213 5\r\n");
         else if (!strncmp(line, "MKD ", 4)) say(s, strstr(line, "bad") ? "550 Permission denied.\r\n" : "257 \"x\" created\r\n");
+        else if (!strncmp(line, "DELE ", 5)) say(s, strstr(line, "nofile") ? "550 No such file.\r\n" : "250 deleted\r\n");
+        else if (!strncmp(line, "RMD ", 4)) say(s, "250 removed\r\n");
+        else if (!strncmp(line, "RNFR ", 5)) say(s, "350 ready\r\n");
+        else if (!strncmp(line, "RNTO ", 5)) say(s, "250 renamed\r\n");
         else if (!strncmp(line, "EPSV", 4)) {
             if (dl >= 0) close(dl);
             dl = socket(AF_INET, SOCK_STREAM, 0);
@@ -214,6 +218,20 @@ int main(void)
     r.a = "/pub/ok";
     CHECK(ftp_job_submit(j, &r) == 0);
     CHECK(finish(mfd, 3000) == FJ_DONE);
+
+    // the other operations: delete, remove a folder, rename (and a delete the server refuses)
+    r = (fj_req){ .op = FJ_DELETE, .a = "/pub/old", .fd = -1 };
+    CHECK(ftp_job_submit(j, &r) == 0 && finish(mfd, 3000) == FJ_DONE);
+    r = (fj_req){ .op = FJ_DELETE, .a = "/pub/nofile", .fd = -1 };
+    CHECK(ftp_job_submit(j, &r) == 0 && finish(mfd, 3000) == FJ_FAILED);
+    ftp_job_result(j, NULL, NULL, text, sizeof text);
+    CHECK(strstr(text, "No such file") != NULL);
+    r = (fj_req){ .op = FJ_RMDIR, .a = "/pub/dir", .fd = -1 };
+    CHECK(ftp_job_submit(j, &r) == 0 && finish(mfd, 3000) == FJ_DONE);
+    r = (fj_req){ .op = FJ_RENAME, .a = "/pub/a", .b = "/pub/b", .fd = -1 };
+    CHECK(ftp_job_submit(j, &r) == 0 && finish(mfd, 3000) == FJ_DONE);
+    r = (fj_req){ .op = FJ_RENAME, .a = "/pub/a", .fd = -1 };   // no new name
+    CHECK(ftp_job_submit(j, &r) == -1 && errno == EINVAL);
 
     // a stalled listing, cancelled: CANCELLED in under 1 s; the next request reconnects
     stall_list = 1;

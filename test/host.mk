@@ -361,6 +361,10 @@ TESTS += test_ftp_queue
 test_ftp_queue_SRC   = ../programs/wm/ftpwin/test/test_ftp_queue.c ../programs/wm/ftpwin/ftp_queue.c
 test_ftp_queue_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/ftpwin
 
+TESTS += test_ftp_walk
+test_ftp_walk_SRC   = ../programs/wm/ftpwin/test/test_ftp_walk.c ../programs/wm/ftpwin/ftp_walk.c ../sdk/ftp/ftp_list.c
+test_ftp_walk_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/ftpwin -I ../sdk/ftp
+
 TESTS += test_ftp_cli
 test_ftp_cli_SRC   = ../programs/sh/ftp/test/test_ftp_cli.c ../programs/sh/ftp/ftp_fmt.c
 test_ftp_cli_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ftp -I ../sdk/ftp

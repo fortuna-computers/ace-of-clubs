@@ -52,7 +52,18 @@ Select files in one pane and press the button between the panes that points the 
 **>** uploads the selected local files to the folder shown on the right, **<** downloads the
 selected remote files into the folder shown on the left (also Transfer > Upload, Ctrl+U, and
 Download, Ctrl+D). A button is dim until its pane has a selected file and the window is
-connected and idle. Folders are not copied yet: they give `folders: not yet`.
+connected and idle. You can also **drag** the selected rows from one pane to the other (a
+copy, never a move); drop on a folder row to copy into that folder, elsewhere to copy into the
+folder the pane shows.
+
+**Folders** are copied with everything inside. Before a download starts the window lists the
+server's folders one by one (`Scanning NAME... 12 files`; Stop works here too) and makes the
+matching folders on this side; an upload makes the folders on the server first. A folder that
+already exists is merged, and each existing file inside asks the question below (when
+uploading, files inside a folder that already exists on the server are replaced without
+asking: the window has not listed them). Links on the server are not followed: they are skipped
+and counted (`2 links skipped` in the summary). Folders deeper than 16 levels are left out
+(`1 folder too deep`).
 
 The files go **one at a time**, in the order of the list. If a target file already exists you
 are asked `NAME exists. Replace it?`: **Yes** replaces it, **No** skips that file, **Cancel**
@@ -67,6 +78,16 @@ drops the rest of the queue. A download that was stopped or failed leaves no par
 The window uses one connection for everything, so while a transfer runs the right pane
 cannot be browsed (`busy: transfer running`); the left one can. Closing the window during a
 transfer asks `A transfer is running. Stop it and quit?`.
+
+## New Folder, Rename, Delete (the server's side)
+
+File > New Folder (Ctrl+Shift+N), Rename (F2) and Delete (Del), also in the right-click menu
+of the right pane, act on the server. They are dim when not connected, while something runs,
+or without a suitable selection (`..` never counts; Rename needs exactly one row). New Folder
+and Rename ask for a name (no `/`; Rename keeps the entry in its folder). Delete asks
+`Delete N items?`; folders are emptied and removed (the window lists them first, as for a
+download, and Stop works). Each one reads the right pane again. The local pane only
+navigates and receives files; use the [File Manager](files.md) for local changes.
 
 The Help menu opens this page. Each request writes one line to the program's standard error
 (`ftpwin: LIST /pub: 12 entries`, `ftpwin: GET /pub/a: 1234 bytes`, `ftpwin: PUT /x: error text`), which is the window manager's log when started from the

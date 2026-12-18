@@ -36,7 +36,7 @@ void fq_free(fq *q)
     free(q);
 }
 
-int fq_add(fq *q, fq_dir dir, const char *local, const char *remote, int64_t size)
+int fq_add(fq *q, fq_kind kind, const char *local, const char *remote, int64_t size)
 {
     if (q->head + q->n == q->cap) {
         if (q->head > 0) {
@@ -51,7 +51,7 @@ int fq_add(fq *q, fq_dir dir, const char *local, const char *remote, int64_t siz
         }
     }
     fq_item *it = &q->v[q->head + q->n];
-    it->dir = dir;
+    it->kind = kind;
     it->local = strdup(local);
     it->remote = strdup(remote);
     it->size = size;

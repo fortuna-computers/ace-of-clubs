@@ -41,7 +41,10 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
 | 16.5 Audit: what the ESP32 does today that the graphics card (Pico 2) could do cheaper or faster (drawing, fonts, images, parts of the WM); per item, the gain against the cost of the link. Needs a PLAN session (`/planning`); see 14.5. |  |  |  |
-| 16.46 Respond to the graphics card's "aspect changed" event (the card reports a new display aspect; the ESP32 does not handle it yet). |  |  |  |
+| 16.46 Respond to the graphics card's "aspect changed" event (protocol 7, event 12); the WM's desktop follows the monitor's aspect (848x480 on 16:9). Split: |  |  |  |
+| &nbsp;&nbsp;&nbsp;16.46a Vendor the protocol 7 client; the WM logs event 12 and asks for info; smoke by hand, then stop and report. Needs the card repo's protocol 7 commit first. | `.claude/plans/aspect-event.md` | S | |
+| &nbsp;&nbsp;&nbsp;16.46b `WM_SCREEN` message, `WM_EV_SCREEN`, `wm_screen()` refreshed (WM protocol 11) → after 16.46a. | `.claude/plans/aspect-screen-msg.md` | S | |
+| &nbsp;&nbsp;&nbsp;16.46c The WM picks 848x480 on a 16:9 monitor and switches at runtime, refitting windows → after 16.46b. | `.claude/plans/aspect-wm.md` | M | |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). |  |  |  |
 
 

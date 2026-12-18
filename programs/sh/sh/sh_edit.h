@@ -32,6 +32,8 @@ typedef struct {
     const char *prompt;                // shown by sh_edit_begin; redrawn with the line
     char line[SH_LINE_MAX - 1];            // room for '\n' and '\0' in sh's input buffer
     size_t len, cursor;                // bytes
+    size_t columns;                    // the terminal's width
+    size_t cursor_row;                 // the terminal cursor's row, from the prompt's first row
     sh_edit_escape_t escape;
     char csi[8];                       // the CSI parameters read so far
     size_t csi_len;
@@ -51,3 +53,6 @@ void sh_edit_begin(sh_edit_t *ed, const char *prompt);
 // One typed byte. On EDIT_LINE the finished line is in ed->line (it has
 // also gone into the history, unless blank or the same as the last one).
 sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c);
+
+// The terminal's width in columns (0: 80). Call before sh_edit_begin.
+void sh_edit_set_columns(sh_edit_t *ed, size_t columns);

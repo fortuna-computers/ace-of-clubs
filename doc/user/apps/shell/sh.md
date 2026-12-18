@@ -50,7 +50,11 @@ a `$`, `\\` a backslash. Default `\w$ `.
 **Keys.** Left and Right, Home and End (or Ctrl-A and Ctrl-E) move; Up and
 Down browse the history; Backspace and Delete erase; Ctrl-K erases to the end
 of the line and Ctrl-U the whole line; Tab completes names (the first word of a command: built-ins, folders' executable files only); Ctrl-L clears the
-screen. **Ctrl-C** stops the running program (and its whole pipeline); at the
+screen. A line wider than the terminal wraps onto more rows and stays fully
+editable (the keys above cross the rows; sh reads the terminal's width at each
+prompt). Wide characters (CJK, emoji) and escape sequences in `PS1` throw the
+cursor off, and resizing the window in the middle of a line garbles it until the
+next prompt. **Ctrl-C** stops the running program (and its whole pipeline); at the
 prompt it does nothing. **Ctrl-D** at an empty line ends the shell: `init`
 starts a new one.
 

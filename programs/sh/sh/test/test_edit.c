@@ -1,6 +1,7 @@
 // Host unit tests for sh's line editor and Tab completion. Run with
 // `make test` in kernel/.
 #include <assert.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -295,6 +296,294 @@ static void test_completion(void)
     assert(system("/bin/rm -rf /tmp/sh_edit_test_*") == 0);
 }
 
+// --- Wrapped lines, on a fake 10-column screen ---------------------------------
+
+#define FAKE_COLS 10
+#define FAKE_ROWS 40
+
+typedef struct {
+    char cell[FAKE_ROWS][FAKE_COLS * 4 + 1];   // each row's text, UTF-8
+    size_t used[FAKE_ROWS];                    // characters on the row
+    size_t row, col;
+    bool pending;                              // wrote the last column: the next char wraps first
+} fake_t;
+
+static fake_t fake;
+
+// Keep the first col characters of a row (test characters are ASCII or 2 bytes).
+static void fake_cut(size_t row, size_t col)
+{
+    size_t bytes = 0, chars = 0;
+    while (chars < col && chars < fake.used[row]) {
+        bytes += (unsigned char)fake.cell[row][bytes] >= 0xc0 ? 2 : 1;
+        chars++;
+    }
+    fake.cell[row][bytes] = '\0';
+    fake.used[row] = chars;
+}
+
+static void fake_append(unsigned char c)
+{
+    size_t n = strlen(fake.cell[fake.row]);
+    fake.cell[fake.row][n] = (char)c;
+    fake.cell[fake.row][n + 1] = '\0';
+}
+
+static void fake_csi(char final, size_t n)
+{
+    fake.pending = false;
+    switch (final) {
+    case 'A': fake.row = n > fake.row ? 0 : fake.row - n; break;
+    case 'B': fake.row = fake.row + n >= FAKE_ROWS ? FAKE_ROWS - 1 : fake.row + n; break;
+    case 'C': fake.col = fake.col + n >= FAKE_COLS ? FAKE_COLS - 1 : fake.col + n; break;
+    case 'D': fake.col = n > fake.col ? 0 : fake.col - n; break;
+    case 'K': fake_cut(fake.row, fake.col); break;
+    case 'J':
+        fake_cut(fake.row, fake.col);
+        for (size_t r = fake.row + 1; r < FAKE_ROWS; r++)
+            fake_cut(r, 0);
+        break;
+    case 'H': fake.row = fake.col = 0; break;
+    default: break;
+    }
+}
+
+static void fake_char(unsigned char c)
+{
+    if ((c & 0xc0) == 0x80) {   // a tail byte belongs to the character before it
+        fake_append(c);
+        return;
+    }
+    if (fake.pending) {
+        fake.col = 0;
+        if (fake.row + 1 < FAKE_ROWS)
+            fake.row++;
+        fake.pending = false;
+    }
+    fake_cut(fake.row, fake.col);
+    while (fake.used[fake.row] < fake.col) {
+        fake_append(' ');
+        fake.used[fake.row]++;
+    }
+    fake_append(c);
+    fake.used[fake.row]++;
+    if (fake.col + 1 == FAKE_COLS)
+        fake.pending = true;
+    else
+        fake.col++;
+}
+
+static void fake_out(void *ctx, const char *text, size_t len)
+{
+    (void)ctx;
+    static int esc;   // 0 none, 1 after ESC, 2 inside a CSI
+    static char params[16];
+    static size_t plen;
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)text[i];
+        if (esc == 1) {
+            esc = c == '[' ? 2 : 0;
+            plen = 0;
+        } else if (esc == 2) {
+            if (c >= 0x40) {
+                params[plen] = '\0';
+                fake_csi((char)c, plen > 0 ? (size_t)atoi(params) : 1);
+                esc = 0;
+            } else if (plen + 1 < sizeof params) {
+                params[plen++] = (char)c;
+            }
+        } else if (c == 0x1b) {
+            esc = 1;
+        } else if (c == '\r') {
+            fake.col = 0;
+            fake.pending = false;
+        } else if (c == '\n') {
+            if (fake.row + 1 < FAKE_ROWS)
+                fake.row++;
+            fake.pending = false;
+        } else if (c >= 0x20 || c == 0x80) {
+            fake_char(c);
+        }   // other control bytes (\a) do nothing
+    }
+}
+
+// A blank screen and a new line, keeping the editor's history.
+static void wnewline(void)
+{
+    memset(&fake, 0, sizeof fake);
+    sh_edit_begin(&ed, "$ ");
+}
+
+static void wfresh(void)
+{
+    memset(&fake, 0, sizeof fake);
+    sh_edit_init(&ed, fake_out, NULL);
+    sh_edit_set_columns(&ed, FAKE_COLS);
+    sh_edit_begin(&ed, "$ ");
+}
+
+static void check_at(size_t row, size_t col)
+{
+    if (fake.row != row || fake.col != col || fake.pending) {
+        printf("cursor: expected (%zu, %zu), got (%zu, %zu)%s\n", row, col, fake.row, fake.col,
+               fake.pending ? " pending" : "");
+        assert(0);
+    }
+}
+
+static void check_row(size_t row, const char *text)
+{
+    if (strcmp(fake.cell[row], text) != 0) {
+        printf("row %zu: expected \"%s\", got \"%s\"\n", row, text, fake.cell[row]);
+        assert(0);
+    }
+}
+
+static void test_wrap_typing(void)
+{
+    wfresh();
+    type("abcdefghijklmno");   // 15 characters
+    check_row(0, "$ abcdefgh");
+    check_row(1, "ijklmno");
+    check_at(1, 7);
+}
+
+static void test_wrap_left_right(void)
+{
+    wfresh();
+    type("abcdefghijklmno");
+    for (int i = 0; i < 8; i++)
+        type("\033[D");
+    check_at(0, 9);
+    assert(ed.cursor == 7);
+    for (int i = 0; i < 8; i++)
+        type("\033[C");
+    check_at(1, 7);
+    for (int i = 0; i < 7; i++)
+        type("\033[D");
+    check_at(1, 0);
+    type("\033[D");
+    check_at(0, 9);
+}
+
+static void test_wrap_exact_fill(void)
+{
+    wfresh();
+    type("abcdefgh");   // prompt + 8 = 10 columns
+    check_at(1, 0);
+    type("i");
+    check_at(1, 1);
+    check_row(1, "i");
+    wfresh();
+    type("abcdefghijklmnopqr");   // 18: two full rows
+    check_at(2, 0);
+    type("\177");
+    check_at(1, 9);
+    check_row(1, "ijklmnopq");
+}
+
+static void test_wrap_home_end(void)
+{
+    wfresh();
+    type("abcdefghijklmnopqrstuvwxy");   // 25: three rows
+    type("\001");
+    check_at(0, 2);
+    type("\005");
+    check_at(2, 7);
+    type("\033[H");
+    check_at(0, 2);
+    type("\033[F");
+    check_at(2, 7);
+}
+
+static void test_wrap_history(void)
+{
+    wfresh();
+    type("abcdefghijklmnopqrstuvwxy\r");
+    wnewline();
+    type("abc\r");
+    wnewline();
+    type("\033[A\033[A");   // the long line again
+    check_row(0, "$ abcdefgh");
+    check_row(1, "ijklmnopqr");
+    check_row(2, "stuvwxy");
+    check_at(2, 7);
+    type("\033[B");         // the short one: the other rows are cleared
+    check_row(0, "$ abc");
+    check_row(1, "");
+    check_row(2, "");
+    check_at(0, 5);
+}
+
+static void test_wrap_backspace_across_rows(void)
+{
+    wfresh();
+    type("abcdefghi");   // 9: row 1 holds "i"
+    type("\033[D");      // before 'i'... cursor at row 1, col 0
+    check_at(1, 0);
+    type("\177");        // erases 'h' at the end of row 0
+    check_row(0, "$ abcdefgi");
+    check_row(1, "");
+    check_at(0, 9);
+}
+
+static void test_wrap_insert_in_middle(void)
+{
+    wfresh();
+    type("abcdefghijklm");   // 13
+    type("\001\033[C\033[C");   // after "ab"
+    type("X");
+    check_row(0, "$ abXcdefg");
+    check_row(1, "hijklm");
+    check_at(0, 5);
+}
+
+static void test_wrap_kill(void)
+{
+    wfresh();
+    type("abcdefghijklmnopqrstuvwxy");
+    type("\025");   // Ctrl-U from the end
+    check_row(0, "$ ");
+    check_row(1, "");
+    check_row(2, "");
+    check_at(0, 2);
+    type("abcdefghijklmnopqrstuvwxy\001\033[C\033[C\033[C\013");   // Ctrl-K after "abc"
+    check_row(0, "$ abc");
+    check_row(1, "");
+    check_row(2, "");
+    check_at(0, 5);
+}
+
+static void test_wrap_enter_from_first_row(void)
+{
+    wfresh();
+    type("abcdefghijklmnopqrstuvwxy");
+    type("\001");
+    assert(type("\r") == EDIT_LINE);
+    check_at(3, 7);   // the tty turns \n into \r\n; this fake does not
+    check_row(2, "stuvwxy");
+}
+
+static void test_wrap_default_width(void)
+{
+    fresh();   // the plain log; sh_edit_init's width is 80
+    sh_edit_set_columns(&ed, 0);
+    type("abcdefghijklmnopqrstuvwxyzabcd");   // 30 characters: stays on one row
+    assert(strstr(screen, "\r\n") == NULL);
+    assert(ed.cursor_row == 0);
+}
+
+static void test_wrap_utf8(void)
+{
+    wfresh();
+    type("\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251");   // 9 x é
+    check_row(0, "$ \303\251\303\251\303\251\303\251\303\251\303\251\303\251\303\251");
+    check_row(1, "\303\251");
+    check_at(1, 1);
+    type("\033[D\033[D");
+    check_at(0, 9);
+}
+
 int main(void)
 {
     test_typing_and_enter();
@@ -306,6 +595,17 @@ int main(void)
     test_ctrl_l();
     test_line_full();
     test_completion();
+    test_wrap_typing();
+    test_wrap_left_right();
+    test_wrap_exact_fill();
+    test_wrap_home_end();
+    test_wrap_history();
+    test_wrap_backspace_across_rows();
+    test_wrap_insert_in_middle();
+    test_wrap_kill();
+    test_wrap_enter_from_first_row();
+    test_wrap_default_width();
+    test_wrap_utf8();
     printf("sh editor: all tests passed\n");
     return 0;
 }

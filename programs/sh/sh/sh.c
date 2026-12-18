@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <termios.h>
@@ -725,6 +726,8 @@ static bool read_line_edited(void)
     tcsetattr(0, TCSANOW, &raw);
 
     fflush(stdout);
+    struct winsize ws;
+    sh_edit_set_columns(&ed, ioctl(0, TIOCGWINSZ, &ws) == 0 ? ws.ws_col : 0);
     sh_edit_begin(&ed, prompt);
     sh_edit_result_t r = EDIT_MORE;
     while (r == EDIT_MORE) {

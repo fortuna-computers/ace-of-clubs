@@ -20,7 +20,7 @@
 #define KEY_ESC    0x1b
 #define KEY_DEL    0x7f
 
-#define SCREEN_COLUMNS 80   // for the list of matches; the TTY has no size yet
+#define DEFAULT_COLUMNS 80   // when sh cannot read the terminal's width
 
 static void put(sh_edit_t *ed, const char *text)
 {
@@ -58,25 +58,83 @@ static size_t next_char(const sh_edit_t *ed, size_t pos)
     return pos;
 }
 
-// Move the terminal's cursor left by n characters.
-static void cursor_left(sh_edit_t *ed, size_t n)
+// --- Screen geometry --------------------------------------------------------
+// The prompt and the line fill rows of ed->columns characters (one column per
+// UTF-8 character). ed->cursor_row is the row, counted from the prompt's first
+// row, that the terminal's cursor is on. The cursor is never left in the
+// "pending wrap" state: text ending exactly at a row's end is followed by
+// "\r\n", so the cursor really is at column 0 of the next row.
+
+static size_t chars_in(const char *text)
+{
+    size_t n = 0;
+    for (; *text != '\0'; text++)
+        if (!is_continuation(*text))
+            n++;
+    return n;
+}
+
+// The screen column (counted from the prompt's start, across rows) of byte pos.
+static size_t column_of(const sh_edit_t *ed, size_t pos)
+{
+    return chars_in(ed->prompt) + chars_between(ed, 0, pos);
+}
+
+static void move_vertical(sh_edit_t *ed, size_t from_row, size_t to_row)
 {
     char seq[32];
-    if (n > 0) {
-        snprintf(seq, sizeof seq, "\033[%zuD", n);
+    if (to_row > from_row)
+        snprintf(seq, sizeof seq, "\033[%zuB", to_row - from_row);
+    else if (to_row < from_row)
+        snprintf(seq, sizeof seq, "\033[%zuA", from_row - to_row);
+    else
+        return;
+    put(ed, seq);
+}
+
+// Put the terminal's cursor on the screen column col (see column_of).
+static void move_to(sh_edit_t *ed, size_t col)
+{
+    char seq[32];
+    size_t row = col / ed->columns;
+    move_vertical(ed, ed->cursor_row, row);
+    ed->cursor_row = row;
+    put(ed, "\r");
+    if (col % ed->columns > 0) {
+        snprintf(seq, sizeof seq, "\033[%zuC", col % ed->columns);
         put(ed, seq);
     }
 }
 
-// Draw the prompt and the line, with the cursor where it belongs. Lines
-// that wrap past the screen's edge are not handled (the TTY has no size).
+// Draw the prompt and the line, with the cursor where it belongs.
 static void redraw(sh_edit_t *ed)
 {
-    put(ed, "\r");
+    move_vertical(ed, ed->cursor_row, 0);
+    put(ed, "\r\033[J");   // clear from the first row down: the old line may be longer
     put(ed, ed->prompt);
     ed->out(ed->ctx, ed->line, ed->len);
-    put(ed, "\033[K");
-    cursor_left(ed, chars_between(ed, ed->cursor, ed->len));
+    size_t end = column_of(ed, ed->len);
+    if (end > 0 && end % ed->columns == 0)
+        put(ed, "\r\n");
+    ed->cursor_row = end / ed->columns;
+    move_to(ed, column_of(ed, ed->cursor));
+}
+
+// Leave the terminal's cursor after the whole line (before output starts).
+static void move_to_end(sh_edit_t *ed)
+{
+    move_to(ed, column_of(ed, ed->len));
+}
+
+// Whether the last character in the line has all its UTF-8 bytes.
+static bool last_char_complete(const sh_edit_t *ed)
+{
+    if (ed->len == 0)
+        return true;
+    size_t start = prev_char(ed, ed->len);
+    unsigned char lead = (unsigned char)ed->line[start];
+    size_t need = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
+    return ed->len - start >= need;
 }
 
 static bool insert(sh_edit_t *ed, const char *text, size_t n)
@@ -160,9 +218,10 @@ static void list_matches(sh_edit_t *ed, const sh_matches_t *m)
         if (strlen(shown_name(m->item[i])) > widest)
             widest = strlen(shown_name(m->item[i]));
     size_t cell = widest + 2;
-    size_t per_row = SCREEN_COLUMNS / cell;
+    size_t per_row = ed->columns / cell;
     if (per_row == 0)
         per_row = 1;
+    move_to_end(ed);
     put(ed, "\n");
     for (int i = 0; i < m->count; i++) {
         const char *name = shown_name(m->item[i]);
@@ -218,10 +277,17 @@ static void complete(sh_edit_t *ed)
         return;
     }
     list_matches(ed, &m);
+    ed->cursor_row = 0;   // the list ended with a new line: the prompt starts a fresh row
     redraw(ed);
 }
 
 // --- Keys -------------------------------------------------------------------
+
+// The cursor moved: bring the terminal's cursor along.
+static void step_to_cursor(sh_edit_t *ed)
+{
+    move_to(ed, column_of(ed, ed->cursor));
+}
 
 static void csi_key(sh_edit_t *ed, char final)
 {
@@ -231,15 +297,14 @@ static void csi_key(sh_edit_t *ed, char final)
     case 'B': browse(ed, -1); break;
     case 'C':
         if (ed->cursor < ed->len) {
-            size_t to = next_char(ed, ed->cursor);
-            ed->out(ed->ctx, "\033[C", 3);
-            ed->cursor = to;
+            ed->cursor = next_char(ed, ed->cursor);
+            step_to_cursor(ed);
         }
         break;
     case 'D':
         if (ed->cursor > 0) {
             ed->cursor = prev_char(ed, ed->cursor);
-            cursor_left(ed, 1);
+            step_to_cursor(ed);
         }
         break;
     case 'H': ed->cursor = 0; redraw(ed); break;
@@ -267,6 +332,12 @@ void sh_edit_init(sh_edit_t *ed, void (*out)(void *ctx, const char *text, size_t
     ed->out = out;
     ed->ctx = ctx;
     ed->prompt = "";
+    ed->columns = DEFAULT_COLUMNS;
+}
+
+void sh_edit_set_columns(sh_edit_t *ed, size_t columns)
+{
+    ed->columns = columns > 0 ? columns : DEFAULT_COLUMNS;
 }
 
 void sh_edit_begin(sh_edit_t *ed, const char *prompt)
@@ -277,6 +348,7 @@ void sh_edit_begin(sh_edit_t *ed, const char *prompt)
     ed->browse = 0;
     ed->escape = ESC_NONE;
     ed->tab_again = false;
+    ed->cursor_row = 0;
     redraw(ed);
 }
 
@@ -310,10 +382,12 @@ sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c)
     switch (c) {
     case KEY_ENTER:
     case '\n':
+        move_to_end(ed);   // output starts below the whole line
         put(ed, "\n");
         history_add(ed);
         return EDIT_LINE;
     case KEY_CTRL_C:
+        move_to_end(ed);
         put(ed, "^C\n");
         sh_edit_begin(ed, ed->prompt);
         return EDIT_MORE;
@@ -344,6 +418,7 @@ sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c)
         return EDIT_MORE;
     case KEY_CTRL_L:
         put(ed, "\033[H\033[2J");   // home, clear screen; the prompt goes to the top
+        ed->cursor_row = 0;
         redraw(ed);
         return EDIT_MORE;
     case KEY_BS:
@@ -369,9 +444,15 @@ sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c)
         put(ed, "\a");
         return EDIT_MORE;
     }
-    if (ed->cursor == ed->len)
+    if (ed->cursor == ed->len) {
         ed->out(ed->ctx, &ch, 1);   // typing at the end: echo (UTF-8 bytes as they come)
-    else
+        size_t end = column_of(ed, ed->len);
+        // A row filled exactly: wrap now (never between the bytes of a character).
+        if (end % ed->columns == 0 && last_char_complete(ed)) {
+            put(ed, "\r\n");
+            ed->cursor_row = end / ed->columns;
+        }
+    } else
         redraw(ed);
     return EDIT_MORE;
 }

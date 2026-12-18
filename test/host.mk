@@ -484,6 +484,10 @@ test_game_SRC   = ../sdk/game/test/test_game.c ../sdk/game/test/fake_backend.c \
 test_game_FLAGS = -std=c2x -D_GNU_SOURCE -I ../sdk/game -I ../sdk/game/test -I ../sdk/wm -I ../sdk/fortuna_client -idirafter ../sdk/include -I ../sdk/audiofile -I ../sdk/wav -I ../sdk/mp3 -I ../sdk/mod $(XM_FLAGS)
 test_game_LDLIBS = -lm -lpthread
 
+TESTS += test_fc_events
+test_fc_events_SRC   = ../sdk/fortuna_client/test/test_fc_events.c ../sdk/fortuna_client/fortuna_client.c
+test_fc_events_FLAGS = -std=c2x -I ../sdk/fortuna_client
+
 TESTS += test_gmix
 test_gmix_SRC   = ../sdk/game/test/test_gmix.c ../sdk/game/game_mix.c
 test_gmix_FLAGS = -std=c2x -I ../sdk/game

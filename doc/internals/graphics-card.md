@@ -68,5 +68,18 @@ Exactly one owner at a time, by mode:
 - When the last gpu descriptor closes (also at exit, a crash or a kill), the card
   goes back to terminal mode.
 
+## Protocol 7: the setup menu and event 12
+
+The card speaks protocol 7 (`FC_PROTOCOL_VERSION`, the vendored client in
+`sdk/fortuna_client/`). Ctrl+F12 opens the card's own setup menu in graphics and
+GUI modes (monitor aspect 4:3 or 16:9, keyboard layout); the keys never reach the
+computer while it is open. When it closes with a different aspect the card sends
+event 12, "aspect ratio changed" (`FC_EV_ASPECT_CHANGED`: the new aspect), after
+adapting itself: a 16:9 resolution switches to its 4:3 one and the windows are
+gone. The window manager logs it (`the monitor is now 16:9: asking the card`) and
+asks for the card's info; if the resolution is no longer 640x480 it redraws
+everything. For now the desktop stays 640x480 (tasks 16.46b-c will follow the
+aspect). The events and commands are in the card's `protocol.md`.
+
 The module that carries the bytes between programs and the driver is
 [kernel-gfx](modules/kernel-gfx.md).

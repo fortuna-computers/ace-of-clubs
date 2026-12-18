@@ -637,11 +637,26 @@ static void handle_event(const FcEvent *ev)
     case FC_EV_FRAME_SHOWN:
         win_frame_shown(ev);
         break;
+    case FC_EV_ASPECT_CHANGED: {
+        // Ctrl+F12 setup menu (protocol 7). The card has already adapted; ask
+        // what it shows now (the INFO case below recovers if it cleared us).
+        wm_log("the monitor is now %s: asking the card",
+               ev->aspect == FC_ASPECT_16_9 ? "16:9" : "4:3");
+        wm_cmd c = { 0 };
+        WM_CMD(c, fc_info);
+        wm_cmd_flush(&c);
+        break;
+    }
     case FC_EV_INFO:
         card_info = ev->info;
         infos++;
         if (ev->info.mode != FC_MODE_GUI && gpu >= 0 && wm_screen_now.max_windows != 0)
             recover("the card left GUI mode (kshell?)");
+        else if (ev->info.mode == FC_MODE_GUI && wm_screen_now.max_windows != 0 &&
+                 ev->info.resolution != FC_RESOLUTION_640X480)
+            // The WM asks only for 640x480 until 16.46c; another one means
+            // the card switched it and cleared the windows.
+            recover("the card changed resolution");
         else
             bar_card_info(wins_card_info(&ev->info), ev->info.largest_free_block);
         break;

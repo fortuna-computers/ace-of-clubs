@@ -17,6 +17,7 @@ enum {
     FRAME_BUTTON_SIZE = 6,
     FOCUS_CHANGED_SIZE = 6,
     FRAME_SHOWN_SIZE = 6,
+    ASPECT_CHANGED_SIZE = 3,
     SCREENSHOT_MIN_SIZE = 3,   // type, flags, length; then length bytes
 };
 static_assert(INFO_SIZE <= FC_EVENT_MAX_SIZE && ECHO_SIZE <= FC_EVENT_MAX_SIZE
@@ -490,6 +491,7 @@ static size_t event_size(const uint8_t *e, size_t len)
     case FC_EV_FRAME_BUTTON: return FRAME_BUTTON_SIZE;
     case FC_EV_FOCUS_CHANGED: return FOCUS_CHANGED_SIZE;
     case FC_EV_FRAME_SHOWN: return FRAME_SHOWN_SIZE;
+    case FC_EV_ASPECT_CHANGED: return ASPECT_CHANGED_SIZE;
     case FC_EV_SCREENSHOT:
         // A length over the maximum is a broken stream: stop at the maximum.
         return len < SCREENSHOT_MIN_SIZE ? SCREENSHOT_MIN_SIZE
@@ -603,6 +605,9 @@ static void decode(const uint8_t *e, FcEvent *out)
     case FC_EV_FRAME_SHOWN:
         out->window = get_u16(&e[2]);
         out->frame_shown = (FcFrameShown){ .vsync = get_u16(&e[4]) };
+        break;
+    case FC_EV_ASPECT_CHANGED:
+        out->aspect = e[2] == FC_ASPECT_16_9 ? FC_ASPECT_16_9 : FC_ASPECT_4_3;
         break;
     case FC_EV_SCREENSHOT:
         out->screenshot.last = (e[1] & 0x40) != 0;

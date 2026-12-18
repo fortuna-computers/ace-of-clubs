@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FC_PROTOCOL_VERSION 6
+#define FC_PROTOCOL_VERSION 7
 #define FC_EVENT_MAX_SIZE 243   // a screenshot chunk: 3 + FC_SCREENSHOT_CHUNK_MAX
 #define FC_SCREENSHOT_CHUNK_MAX 240
 
@@ -451,6 +451,9 @@ typedef enum {
     FC_EV_FOCUS_CHANGED = 9,   // GUI mode only
     FC_EV_SCREENSHOT = 10,     // one per fc_screenshot_next
     FC_EV_FRAME_SHOWN = 11,    // after a swap, with fc_frame_events on
+    FC_EV_ASPECT_CHANGED = 12, // the user changed the aspect ratio in the card's setup
+                               // menu (graphics and GUI mode): query the info, since a
+                               // 16:9 resolution was switched to its 4:3 one (cleared)
     // Not from the card: a first byte of a type this library can't parse
     // (yet). One byte was consumed; the stream is probably out of sync.
     FC_EV_ERROR = 0xFF,
@@ -599,6 +602,7 @@ typedef struct {
         FcFocusChanged focus_changed;   // FC_EV_FOCUS_CHANGED
         FcScreenshotChunk screenshot;   // FC_EV_SCREENSHOT
         FcFrameShown frame_shown;   // FC_EV_FRAME_SHOWN
+        FcAspect aspect;   // FC_EV_ASPECT_CHANGED: the monitor's new shape
         uint8_t error_byte;   // FC_EV_ERROR
     };
 } FcEvent;

@@ -107,6 +107,7 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 | F10 | open the menus |
 | Ctrl+Alt+W | disconnect the program that owns the focused window |
 | Ctrl+Alt+Backspace | quit the window manager |
+| Ctrl+F12 | the graphics card's own setup menu (monitor aspect, keyboard layout); the desktop stays 640x480 for now |
 
 ## The `wm` command
 

@@ -270,6 +270,10 @@ static int c_event_next(wm_event *ev, int timeout_ms)
                 return -1;
             *ev = (wm_event){ .type = WM_EV_LOST };
             return 1;
+        case FC_EV_ASPECT_CHANGED:
+            // 320x240 is 4:3: the card pillarboxes it on a 16:9 monitor, so
+            // the game has nothing to redraw.
+            break;
         case FC_EV_ERROR:
             fprintf(stderr, "game: the card's event stream is out of step\n");
             break;

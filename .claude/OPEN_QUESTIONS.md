@@ -218,6 +218,9 @@ Provisional choices made in code or tests, waiting for a decision.
 - **`h` items** are copied to the clipboard until the web browser (17.5) can open them.
 - **Image conversion on the UI thread** (17.1g, plan `gopher-images.md`): `img_convert` runs inside the `UI_IMAGE` callback; if a near-1-MP JPEG freezes the window too long on the board, move it to the worker.
 
+## Card protocol 7 (16.46a)
+- The Ctrl+F12 smoke (WM log line per aspect change, none for the layout, input after the menu closes) was not done: Andre checks it by hand (COVERAGE "Checks by hand"). The WM's `recover("the card changed resolution")` on an info answer other than 640x480 is untested on the card.
+
 ## Images (17.6)
 - **Limits:** sources over 1 megapixel refused (`EFBIG`); 192 KB of image data per Markdown view; `max_h` 480 (plans `image-lib.md`, `md-images.md`). Revisit with 17.6a's figures.
 - **Nearest color:** weighted RGB distance (2, 4, 3) (plan `image-lib.md`).

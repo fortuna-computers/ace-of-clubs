@@ -1,0 +1,5 @@
+alpha.png: 2x1 RGBA, a red opaque pixel and a green one with alpha 0 (17.6b). Made on the PC with Pillow:
+
+  python3 -c "from PIL import Image; a = Image.new('RGBA', (2, 1)); a.putpixel((0, 0), (255, 0, 0, 255)); a.putpixel((1, 0), (0, 255, 0, 0)); a.save('sdk/image/test/alpha.png')"
+
+The other fixtures are programs/tests/img.* (programs/tests/imgsmoke/make_fixtures.py).

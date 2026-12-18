@@ -1,8 +1,14 @@
 // imgsmoke FILE...: decode images with stb_image (sdk/stb/) and time it (task
 // 17.6a). Per file: size, channels, decode time, and the PSRAM the decoded
-// pixels keep. Not in the battery: run it by hand after compiler or clock
-// changes (see README).
+// pixels keep. imgsmoke -c W H FILE...: run img_convert (sdk/image/, 17.6b) to
+// fit W x H and print the result's size, FVB bytes and time. The smoke run is
+// not in the battery (run it by hand after compiler or clock changes, see
+// README); `-c` is checked by test/board/images.t.
+#include "image.h"
 #include "stb_image.h"
+
+#include <errno.h>
+#include <string.h>
 
 #include <ace/mem.h>
 #include <stdio.h>
@@ -76,14 +82,46 @@ static int smoke(const char *path)
     return 0;
 }
 
+// Returns 0 if the file converted.
+static int convert(const char *path, int max_w, int max_h)
+{
+    long size;
+    unsigned char *buf = read_file(path, &size);
+    if (!buf)
+        return 1;
+    void *fvb;
+    size_t fvb_n;
+    int w, h;
+    long long t0 = now_us();
+    int r = img_convert(buf, size, max_w, max_h, 0, IMG_DITHER_FS, &fvb, &fvb_n, &w, &h);
+    long long us = now_us() - t0;
+    free(buf);
+    if (r < 0) {
+        printf("%s: error: %s\n", path, strerror(errno));
+        return 1;
+    }
+    printf("%s: -> %d x %d, FVB %zu bytes (%s), %lld ms\n", path, w, h, fvb_n,
+           ((unsigned char *)fvb)[8] ? "rle" : "raw", us / 1000);
+    free(fvb);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc < 2) {
-        fprintf(stderr, "usage: imgsmoke file...\n");
+    int first = 1, max_w = 0, max_h = 0;
+    if (argc >= 2 && strcmp(argv[1], "-c") == 0) {
+        first = argc < 5 ? argc : 4; // too few arguments: the usage message below
+        if (argc >= 5 && ((max_w = atoi(argv[2])) < 1 || (max_h = atoi(argv[3])) < 1)) {
+            fprintf(stderr, "imgsmoke: -c needs a width and a height of at least 1\n");
+            return 2;
+        }
+    }
+    if (argc <= first) {
+        fprintf(stderr, "usage: imgsmoke file...\n       imgsmoke -c W H file...\n");
         return 2;
     }
     int failed = 0;
-    for (int i = 1; i < argc; i++)
-        failed += smoke(argv[i]);
+    for (int i = first; i < argc; i++)
+        failed += max_w ? convert(argv[i], max_w, max_h) : smoke(argv[i]);
     return failed ? 1 : 0;
 }

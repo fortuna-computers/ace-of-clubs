@@ -44,6 +44,7 @@ page:
   - [File formats (palette, FVB, FVF)](developer/formats.md)
   - [WAV reader](developer/wav.md)
   - [MP3 reader](developer/mp3.md)
+  - [Image library](developer/image.md)
   - [MOD reader](developer/mod.md)
   - [XM reader](developer/xm.md)
   - [Audio file reader (WAV or MP3)](developer/audiofile.md)

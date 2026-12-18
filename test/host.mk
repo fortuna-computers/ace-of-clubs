@@ -677,6 +677,10 @@ TESTS += test_wav
 test_wav_SRC   = ../sdk/wav/test/test_wav.c ../sdk/wav/wav.c
 test_wav_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/wav
 
+TESTS += test_image
+test_image_SRC   = ../sdk/image/test/test_image.c ../sdk/image/image.c ../sdk/image/image_scale.c ../sdk/image/image_quant.c ../sdk/image/image_fvb.c ../sdk/stb/stb_image.c
+test_image_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/image -I ../sdk/stb -DFIX_DIR=\"../programs/tests\"
+
 TESTS += test_mp3
 test_mp3_SRC   = ../sdk/mp3/test/test_mp3.c ../sdk/mp3/mp3.c
 test_mp3_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mp3 -I ../sdk/mod -DFIX_DIR=\"../sdk/mp3/test\" -DMOD_DIR=\"../sdk/mod/test\"

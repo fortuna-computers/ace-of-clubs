@@ -10,6 +10,7 @@ How to write programs for Ace of Clubs. Games have their own part:
 - [File formats (palette, FVB, FVF)](formats.md)
 - [WAV reader](wav.md)
 - [MP3 reader](mp3.md)
+- [Image library](image.md)
 - [MOD reader](mod.md)
 - [Audio file reader (WAV or MP3)](audiofile.md)
 - [service.h: the service manager](service.md)

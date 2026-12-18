@@ -1,7 +1,7 @@
 # Other libraries in the SDK
 
 Besides the [zlib](zlib.md), [libgit2](libgit2.md) and audio readers
-([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)) the [util library](util.md), the [HTTP library](http.md), the [FTP library](ftp.md) and the [Gopher library](gopher.md), the SDK carries four third-party
+([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)), the [image library](image.md), the [util library](util.md), the [HTTP library](http.md), the [FTP library](ftp.md) and the [Gopher library](gopher.md), the SDK carries four third-party
 libraries. Each is upstream's code, unchanged, and a static part of your program:
 nothing here is in the kernel's ABI. Add the library's sources to the program
 (`SOURCES` in CMake, a prerequisite in make, as for [zlib](zlib.md)) and, where
@@ -12,7 +12,7 @@ the table says so, a `-I` for its header. Their sources warn under `-Wall
 |---|---|---|---|
 | libvterm | terminal emulator | `ACE_VTERM` | already in the SDK's flags |
 | md4c 0.5.3 | Markdown parser | `sdk/md4c/md4c.c` | already in the SDK's flags |
-| stb_image 2.34 | PNG, JPEG, GIF and BMP decoder (from memory; no stdio, no thread-local error text) | `ACE_STB` (`sdk/stb/stb_image.c`) | already in the SDK's flags |
+| stb_image 2.34 | PNG, JPEG, GIF and BMP decoder (from memory; no stdio, no thread-local error text) | `ACE_STB` (`sdk/stb/stb_image.c`; `ACE_IMAGE` adds [`<image.h>`](image.md)) | already in the SDK's flags |
 | neatvi's regex | regular expressions | `sdk/regex/ace_regex.c` | `-I sdk/regex` |
 | Monocypher 4.0.2 | cryptography | `sdk/monocypher/monocypher.c` (and `monocypher-ed25519.c`) | `-I sdk/monocypher` |
 

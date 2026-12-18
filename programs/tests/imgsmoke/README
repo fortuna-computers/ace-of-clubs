@@ -5,3 +5,6 @@ imgsmoke: smoke test for stb_image (task 17.6a). By hand, not in the battery.
 
 The fixtures in programs/tests/ were made on the PC with Python's Pillow
 (`pip` package PIL): `python3 programs/tests/imgsmoke/make_fixtures.py`.
+
+  imgsmoke -c W H FILE...   convert each file to FVB fitting W x H (sdk/image/, 17.6b);
+                            test/board/images.t runs it.

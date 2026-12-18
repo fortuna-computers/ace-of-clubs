@@ -27,7 +27,8 @@ per pixel. The [Pixel Editor](../user/apps/gui/pixed.md) reads and writes it
 (also as `.fvb.gz`, gzip-compressed), the `ui` image widgets and
 `game.graphics.newImage` load it, and [`screenshot`](../user/apps/gui/screenshot.md)
 saves one. On a PC, `fvb-convert` (in the graphics card's repository) converts
-between FVB and PNG, JPG or BMP.
+between FVB and PNG, JPG or BMP. On the board, [`<image.h>`](image.md) makes an
+FVB from a PNG, JPEG, GIF or BMP in memory.
 
 All numbers are little endian. The header is 9 bytes:
 

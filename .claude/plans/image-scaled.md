@@ -100,5 +100,5 @@ int img_decode_fit(const void *data, size_t n, int min_w, int min_h, int bg, img
 
 ## Open
 
-- Wide characters of the format zoo (CMYK JPEG, 16-bit PNG): whatever the
+- Unusual variants (CMYK JPEG, 16-bit PNG): whatever the
   decoders do; record what 16.50a/b saw.

@@ -717,7 +717,7 @@ test_ui_md_select_LDFLAGS = -fsanitize=undefined
 
 # --- Checks that are not a compiled test ------------------------------------
 
-CHECKS = mkrom screenshot vtdump examples-selftest sdk
+CHECKS = mkrom screenshot luamanual vtdump examples-selftest sdk
 
 # mkrom.py refuses a duplicate name, a missing source and an image over --max-size.
 $(B)/mkrom.ok: tools/mkrom.py fs/test/rom_fixture/manifest.txt
@@ -736,6 +736,11 @@ $(B)/mkrom.ok: tools/mkrom.py fs/test/rom_fixture/manifest.txt
 $(B)/screenshot.ok: tools/test_screenshot.py tools/screenshot.py
 	@if python3 -B tools/test_screenshot.py > $(B)/screenshot.log 2>&1; then echo "PASS screenshot"; touch $@; \
 	else echo "FAIL screenshot"; cat $(B)/screenshot.log; rm -f $@; exit 1; fi
+
+# lua-manual.py: conversion rules, and the committed pages' links and slugs.
+$(B)/luamanual.ok: tools/test_lua_manual.py tools/lua-manual.py $(wildcard ../doc/developer/lua/manual/*.md)
+	@if python3 -B tools/test_lua_manual.py > $(B)/luamanual.log 2>&1; then echo "PASS luamanual"; touch $@; \
+	else echo "FAIL luamanual"; cat $(B)/luamanual.log; rm -f $@; exit 1; fi
 
 # vtdump is a program for the board; here it is only syntax-checked.
 $(B)/vtdump.ok: ../programs/tests/vtdump/vtdump.c $(wildcard ../sdk/vterm/include/*.h)

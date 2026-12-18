@@ -13,6 +13,7 @@ for modules. All modules are in `/sys/lualib/`.
 - [`ssl`](lua-ssl.md): TLS and HTTPS.
 - [`ui`](lua-ui.md): windows and widgets (the widget library).
 - [Teal cheatsheet](teal.md): Lua with types, and the `tl` compiler.
+- [Lua 5.5 Reference Manual](manual/README.md): the language and the C API, upstream's text.
 - [`game`](../../game/lua.md): games, in LÖVE's shapes (the game library).
 
 Your own C modules are built with `$(ACE_LINK_LUA_MODULE)` (make) or

@@ -19,22 +19,25 @@ now=$(date '+%F %T')
 run_log=$(awk -v s="[$start]" 'substr($0, 1, 21) >= s' "$LOG")
 last=$(printf '%s\n' "$run_log" | grep '^\[' | tail -n 1)
 
-if tmux has-session -t queue 2>/dev/null; then
-    case "$last" in
-        *"usage limit; sleeping"*) state="waiting for the usage limit, until ${last##*until }"
-                                   state=${state%)} ;;
-        *"retrying in 5 min"*)     state="retrying after a session error" ;;
-        *)                         state="running" ;;
-    esac
-    alive=1
-else
-    case "$last" in
-        *"queue finished"*) state="finished" ;;
-        *"queue stopped"*)  state="STOPPED: ${last#*queue stopped: }" ;;
-        *)                  state="not running (the tmux session is gone)" ;;
-    esac
-    alive=0
-fi
+# The driver's last line decides whether the queue ended. The tmux session alone
+# does not: it stays open as an idle shell after the queue finishes.
+alive=0
+case "$last" in
+    *"queue finished"*) state="finished" ;;
+    *"queue stopped"*)  state="STOPPED: ${last#*queue stopped: }" ;;
+    *)
+        if tmux has-session -t queue 2>/dev/null; then
+            alive=1
+            case "$last" in
+                *"usage limit; sleeping"*) state="waiting for the usage limit, until ${last##*until }"
+                                           state=${state%)} ;;
+                *"retrying in 5 min"*)     state="retrying after a session error" ;;
+                *)                         state="running" ;;
+            esac
+        else
+            state="not running (the tmux session is gone)"
+        fi ;;
+esac
 echo "**Queue** (started $start, checked ${now#* }): $state"
 echo
 

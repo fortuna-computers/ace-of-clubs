@@ -19,6 +19,10 @@ Andre's report (2026-12-18): a normal web photo, 1280x853 (1.09 MP), is refused 
 5. **Tests**: `sdk/image/test/test_image.c:96` (the EFBIG case builds a BMP just over the limit: follow the constant, don't hardcode); board `images.t` (`COVERAGE.md` "imgsmoke"): add a case just under and one just over the new limit if a fixture is cheap; the 1280x853 JPEG from the report is a good regression (generate it, don't vendor a download).
 6. **Docs**, same commit: `doc/developer/image.md` (lines 16, 20, 63), `doc/user/apps/gui/imgview.md:53`, `doc/user/apps/gui/mdview.md:30`, `doc/user/apps/gui/gopher.md` (picture limits); `.claude/modules/apps/image.md` (Limits decision: add a dated decision with the measured numbers; the 2026-12-17 one stays as history), `.claude/OPEN_QUESTIONS.md:226` (limits line), `.claude/COVERAGE.md`.
 
+## PNG (Andre, 2026-12-18: same refusal)
+
+The check is format-independent (`img_decode` refuses from the header), so PNGs fail at the same 1 MP. Their peak is likely worse than JPEG's: stb inflates the whole image (w*h*channels plus one filter byte per row), un-filters, then expands to RGBA, so measure PNG separately in step 1. Target: the limit must at least admit **1920x1080 (2.07 MP)**, since screenshots and wallpapers are the common PNGs; if PNG cannot reach that, say so and consider a per-format limit (PNG lower than JPEG) rather than one number.
+
 ## Out of scope
 
 Scaled JPEG decode (1/2, 1/4, 1/8), streaming decode, a lower-memory path for PNG, animated GIFs.

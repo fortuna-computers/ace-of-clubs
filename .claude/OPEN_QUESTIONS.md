@@ -240,3 +240,6 @@ Provisional choices made in code or tests, waiting for a decision.
 - **Stack peaks:** `ftp` 16 KB not measured (`rom.cmake`); `ftpwin` 32 KB, main thread 5.4 KB while browsing, Connect dialog not measured.
 - **`ftpwin` overwrite:** "Yes to all" needs custom message box buttons; upload into an existing server folder replaces files silently; the local pane's selection and scroll are not kept across the reload after a transfer (17.2c2/c3).
 - **`ftpwin.t:70`** uses `export HOME=$PWD`, but `sh` has no `export` and `$PWD` is empty there: likely why the bookmark block of `ftpwin.t` fails (found in 17.1f, confirmed by the 2026-12-18 battery).
+
+## Code block scroll (16.49)
+- **Selection drag past a wide code block's left or right edge** does not scroll the block sideways (provisional; plan `md-code-scroll.md`, `sdk/ui/md/ui_md.c` `mouse_move`). No keys scroll a block sideways either.

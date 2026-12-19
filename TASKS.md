@@ -63,7 +63,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c3 Actions: read/unread, flag, delete, archive, move to a folder. | plan: mail-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c4 Compose window: send, reply, reply all, forward, signature. | plan: mail-compose | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
-| 17.5 Web browser `web` (the old one was removed in 48b938a); faster loads, instant Back (DECISIONS: web.md "Web browser (17.5)", http.md "Keep-alive, gzip and cookies (17.5)"); needs 17.3f. | ✅ | a: M, b: M, c1: M, c2: M, d: M, e1: M, e2: M |  |
+| 17.5 Web browser `web` (the old one was removed in 48b938a); faster loads, instant Back (DECISIONS: web.md "Web browser (17.5)", http.md "Keep-alive, gzip and cookies (17.5)"); needs 17.3f. | ✅ | a: M, b: M, c1: M, c2: M, d: M, e1: M, e2: M, f: S |  |
 | &nbsp;&nbsp;&nbsp;17.5a `sdk/http`: keep-alive pool (`http_pool`). | plan: web-http | M |  |
 | &nbsp;&nbsp;&nbsp;17.5b `sdk/http`: gzip, the cookie jar back. | plan: web-http | M |  |
 | &nbsp;&nbsp;&nbsp;17.5c1 `web`: window, loading, progress, timing line; needs 17.5a-b, 17.3d1. | plan: web-browser | M |  |
@@ -71,7 +71,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.5d `web`: images and the image cache. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e1 `web`: instant Back/Forward (page cache), reader view. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e2 `web`: bookmarks, Find, View Source, Gopher links both ways. | plan: web-browser | M |  |
-| &nbsp;&nbsp;&nbsp;17.5f `web`: ship default bookmarks: popular sites with simple HTML that look good in the browser (no CSS or JavaScript needed); needs 17.5e2. |  |  |  |
+| &nbsp;&nbsp;&nbsp;17.5f `web`: default bookmarks (ROM file `/sys/etc/web/bookmarks`), simple-HTML sites incl. Brazilian news in Portuguese; needs 17.5e2. | plan: web-bookmarks | S |  |
 | 17.14 RSS program: read feeds (RSS and Atom) and list their items. Andre, 2026-12-18: a GUI program in `[Internet]`, and possibly a client library in `sdk/` (the library interface is Andre's call). |  |  |  |
 
 # Far future

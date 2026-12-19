@@ -40,8 +40,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). Fix decided 2026-12-18: card TX to GPIO 1 (UART1 RX) (DECISIONS "Graphics card serial on its own pin (16.8)"). Split below. |  |  |  |
 | &nbsp;&nbsp;&nbsp;16.8b Card input on UART1 (GPIO 1) in the TTY and kshell; Andre rewires during the session; the full battery with Wi-Fi on accepts it and tests the cause. | plan: card-uart | S |  |
 | &nbsp;&nbsp;&nbsp;16.8c Remove the garbling workarounds once two full battery runs after 16.8b are clean: `ftpwin.t`'s `h.lua` and the short-line rule, `test_kshell.py`'s Wi-Fi-off run, the garbling note in `doc/user/oddities.md`, OPEN_QUESTIONS "UART garbling and the shared GPIO44" (the runner's echo-check stays). Dropped if 16.8b leaves the garbling. |  | S |  |
-| 16.56 Downloads are very slow, every kind (Andre, 2026-12-18: any download, not one path). Measure the transfer rate of each path (ftp, ftpwin, fetch, gopher, git clone) before any fix. |  |  |  |
-| &nbsp;&nbsp;&nbsp;16.56a Measure the download rate layer by layer (Wi-Fi, TCP window, client, storage) and per client, with Andre at the board; stops and reports. Fixes (16.56b...) planned from its Results. | plan: download-speed | S |  |
 
 
 
@@ -447,6 +445,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.54 sh: plain echo again after 16.53: the editor tracks row, column and the deferred wrap, sends no needless cursor move or line break; board `sh ntp sbase` 200 passed; done 2026-12-18.
 - [x] 16.51 The system clock holds UTC: `time()` and the DS1307 hold UTC, the zone is `TZ` from `clock.utc_offset` (unset = UTC, NTP works without it); typed times are local; fixes TLS "certificate not yet valid". Board `ntp tls settings config sbase fs boot` passed; done 2026-12-18.
 - [x] 16.55 The board runner switches test mode on the UART boot line's proof (`test/board/run.py`, `test/board/README.md`); done 2026-12-18.
+- [x] 16.56 Downloads very slow: closed without a fix (Andre, 2026-12-18). 16.56a measured it at the board (plan file in git history, `git show ed4e417:.claude/plans/download-speed.md`, results in 31df541): 1 MB over Wi-Fi runs at 130-450 KB/s on every path (raw TCP 420, `fetch` 450 to /dev/null and 260 to SD, HTTPS 207, gopher 155, FTP and `ftpwin` ~205); the 33 KB/s was not reproduced. The likely network cap is the default 5.7 KB TCP window (~540 KB/s at 10.5 ms RTT); the larger-window test (step 6) was not done. Reopen if the slowdown comes back.
 - [x] 16.48 The hex editor (`hexedit`) opens as wide as a full row (574 px at font 0): grows from a 50 ms timer once the WM has placed the window.
 - [x] 17.2a1 FTP library, pure parts (`sdk/ftp/`: `ftp_url`, `ftp_reply`, `ftp_list`; host-tested; done 2026-12-17).
 - [x] 17.2b `ftp` command-line client (`programs/sh/ftp/`, `doc/user/apps/shell/ftp.md`), test server `programs/tests/ftpserv.lua`, `test/board/ftp.t`; done 2026-12-17.

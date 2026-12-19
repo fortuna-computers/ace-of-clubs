@@ -12,7 +12,7 @@ Before anything else it creates the RAM drive `/tmp` with the size in `fs.tmp_si
 default; empty or `0`: none). A bad value or a failed create is reported on the serial terminal
 and boot goes on. See [ramdisk](ramdisk.md).
 
-`init` sets the environment (`PATH=/sys/sh:/sys/wm`, `HOME=/sd/home`), starts `sh` on the
+`init` sets the environment (`PATH=/sys/sh:/sys/wm:/sd/bin`, `HOME=/sd/home`), starts `sh` on the
 serial terminal in `$HOME` (`/sd/home`; if that can't be entered, in `/`, with one line
 on the serial terminal saying so), and starts it again each time it ends (after a 5-second pause
 when it ended within 2 seconds, so a broken shell does not spin). When

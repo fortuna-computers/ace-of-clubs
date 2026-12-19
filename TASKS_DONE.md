@@ -364,6 +364,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.58b SDK: `ace_library`, `USES`/`ACE_USES` in CMake and make, versioned names, functions-only symbol check, `doc/developer/shared-libraries.md`. Done 2026-12-19.
 - [x] 16.58c `libwm` and `libui`: every `/sys` window program, game and the Lua `ui.so`/`game.so` switch; flash before/after; full battery. Done 2026-12-19.
 - [x] 16.58d `libz`, `libimage`, `libuiview`, `libuicode`, `libuiterm` and their programs; flash before/after. Done 2026-12-19.
+- [x] 16.62 `/sd/bin` in the default `PATH` (after `/sys/sh:/sys/wm`): `init`, `sh`, `posix_spawnp` fallback; test in `exec.t`.
 
 ### 17. Internet
 

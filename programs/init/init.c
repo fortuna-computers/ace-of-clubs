@@ -23,7 +23,7 @@
 
 #define SHELL       "/sys/sh/sh"
 #define WM          "/sys/wm/wm"
-#define PATH        "/sys/sh:/sys/wm"
+#define PATH        "/sys/sh:/sys/wm:/sd/bin"
 #define HOME        "/sd/home"   // sh runs $HOME/.shrc at start
 #define QUICK_EXIT  2   // seconds: a shell ending sooner is failing, not used
 #define RETRY_PAUSE 5   // seconds to wait before starting it again then

@@ -14,7 +14,7 @@ find... from sbase).
 files, settings, help, mdview, pixed, calc, wificonf.
 
 /sys/init (process 1, started at boot) stays at the top. From sh, type a
-program's name from any directory: PATH is /sys/sh:/sys/wm.
+program's name from any directory: PATH is /sys/sh:/sys/wm:/sd/bin.
 
 /sys/tests holds the demo and test programs: hello, count, upper, leak (memory
 and files the system must take back), fdtest, pipetest, and hello.txt.

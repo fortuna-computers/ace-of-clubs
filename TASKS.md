@@ -42,7 +42,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.58e `libaudio` (audiofile: wav, mp3, mod, xm) and `libgame` (needs audio, wm): `play`, `player`, the five games, `gamedemo`, `gametest`, `game.so` (and `chip8` if it exists) switch; smoke tests stay static. Saves ~0.85 MB of `/sys`. After 16.58c. | plan: shared-libs-game | S | Sonnet |
 | 16.59 Test programs out of the user ROM image: `/sys/tests` becomes one compressed `/sys/tests.tgz` that the board runner unpacks to `/sd/tests`; the samples users run move to `/sys/demos`. Saves ~0.5 MB now (~1 MB after 16.58c). After 16.58a. Decisions: DECISIONS "Test programs as an archive (16.59)". | plan: tests-archive | M |  |
 | 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks (`doc/**/*.md`, ~1.19 MB -> ~0.48 MB) on `open`; image format 2. | developed 2026-12-19 | S |  |
-| 16.62 `/sd/bin` in the default `PATH`, after the system folders: `/sys/sh:/sys/wm:/sd/bin` in `init` (`programs/init/init.c:26`) and in `posix_spawnp`'s fallback (`kernel/proc/proc_spawn.c:33`); a missing `/sd/bin` is skipped like any missing folder. Docs: `doc/user/apps/shell/init.md`, `sh.md` (default `PATH`), `doc/user/configuration.md` (drop `/sd/bin` from the `.shrc` example). Test: a board `.t` that puts a program in `/sd/bin` and runs it by name. | yes (in this row) | S |  |
 
 
 

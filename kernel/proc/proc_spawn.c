@@ -30,7 +30,7 @@
 
 static const char *TAG = "proc";
 
-#define DEFAULT_PATH "/sys/sh:/sys/wm"   // posix_spawnp's search path when PATH is unset
+#define DEFAULT_PATH "/sys/sh:/sys/wm:/sd/bin"   // posix_spawnp's search path when PATH is unset
 #define SYSTEM_SHELL "/sys/sh/sh"   // what system() runs a command with
 
 // The objects behind newlib's opaque posix_spawn types.

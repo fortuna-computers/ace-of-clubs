@@ -95,7 +95,7 @@ the first prompt: a good place for aliases and variables.
 
 ```sh
 alias ll='ls -l'
-PATH=/sys/sh:/sys/wm:/sd/bin
+PATH=$PATH:/sd/mytools
 ```
 
 A failing line is reported as `sh: FILE:LINE: ...` and the next one runs; the

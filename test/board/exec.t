@@ -103,5 +103,14 @@ e*
 $ cd ..
 $ cp /sys/sh/ls t/ls; chmod -x t/ls; PATH=/sd/tmp/bt/t:$PATH; ls t | head -1
 e
-$ PATH=/sys/sh:/sys/wm
+$ PATH=/sys/sh:/sys/wm:/sd/bin
 $ rm -r t
+
+# --- /sd/bin is in the default PATH (16.62), after the system folders
+$ mkdir -p /sd/bin; cp /sys/tests/hello /sd/bin/hello62; chmod +x /sd/bin/hello62
+$ hello62
+Hello, world!
+argv[0] = "hello62"
+$ sh -c 'hello62' | head -1
+Hello, world!
+$ rm /sd/bin/hello62

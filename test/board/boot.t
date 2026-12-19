@@ -4,7 +4,7 @@ $ echo hello
 hello
 
 $ echo $PATH $HOME
-/sys/sh:/sys/wm /sd/home
+/sys/sh:/sys/wm:/sd/bin /sd/home
 
 $ /sys/tests/hello
 Hello, world!

@@ -8,7 +8,9 @@ Behavior: `doc/user/apps/gui/frotz.md` and `doc/user/apps/shell/dfrotz.md` (writ
 
 ## Code map
 
-Created by 14.28b; 14.28a and c-f add their files.
+Created by 14.28b; c-f add their files.
+
+- `programs/zcode/` (14.28a): the story files shipped as `/sys/zcode/` and `SOURCES.md` (per story: license, source, serial). `test/board/zcode/czech.z5`: the Z-machine compliance test (Amir Karger, 2003, free license in its README), for `dfrotz.t`.
 
 ## Decisions
 

@@ -213,6 +213,8 @@ What the shell (3) needs from the kernel.
 - [x] 9.26 Image viewer `imgview` (`programs/wm/imgview/`, `modules/apps/imgview.md`, `doc/user/apps/gui/imgview.md`, `test/board/imgview.t`; Files opens images in it; developed 2026-12-18).
 - [x] 9.27 Maximized windows: the menu bar takes the focused title bar's colours (`wm_theme_bar_colors`, `programs/wm/wm/`, `doc/user/apps/gui/wm.md`; developed 2026-12-19).
 - [x] 9.24 Little internal RAM free (~64 KB with the WM): expected, no bug; measured 2026-12-17 (`modules/kernel/memory.md` "Internal RAM budget").
+- [x] 9.28 Settings Memory page: `ace_mem_parts` in `<ace/mem.h>` (a) and four stacked bars, SRAM, PSRAM by use and by process, Flash (b); done 2026-12-19 (settings.md "Memory page and ace_mem_parts (9.28)").
+- [x] 9.29 Screen saver: the `starfield` program (a), the WM's idle timer and launch (b), the Settings page (c); done 2026-12-19 (DECISIONS "Screen saver (9.29)").
 - 9.17 Game library (open parts in Part 1).
   - [x] 9.17a Windowed core: `sdk/game/`, `gamedemo`, `gametest` (5cbd515).
   - [x] 9.17b Tutorial `doc/game/tutorial.md` (developed 2026-12-13).
@@ -367,6 +369,9 @@ What the shell (3) needs from the kernel.
 - [x] 16.58e `libaudio` and `libgame`: `play`, `player`, the five games, `gamedemo`, `gametest` and `game.so` switch; smoke tests stay static; `/sys` 6.6 -> 5.9 MB in `rom.bin`. Done 2026-12-19.
 - [x] 16.59 Test programs out of the user ROM image: `/sys/tests.tgz` (built by `kernel/tools/mktests.py`, 0.7 MB) replaces `/sys/tests`, the board runner unpacks it to `/sd/tests` (`Board.sync_tests`), the samples users run are in `/sys/demos`; `/sys` 5.9 -> 5.5 MB in `rom.bin`. Done 2026-12-19.
 - [x] 16.62 `/sd/bin` in the default `PATH` (after `/sys/sh:/sys/wm`): `init`, `sh`, `posix_spawnp` fallback; test in `exec.t`.
+- [x] 16.58 Flash-only shared libraries (a-e above); done 2026-12-19.
+- [x] 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks on `open`, image format 2; `rom.bin` 7.64 -> 6.91 MB; done 2026-12-19.
+- [x] 16.63 Starfield stutter: `starbench` and `GAME_STATS` (a); program sleeps never busy-wait, starfield at 60 fps (b); done 2026-12-19. `scrsaver.t:53/60` fail on UART garbling with the 60 fps saver: retest after 16.8b.
 
 ### 17. Internet
 
@@ -408,3 +413,8 @@ What the shell (3) needs from the kernel.
 - [x] 17.5b `sdk/http` gzip and the cookie jar: `http_req.gzip` (inflates gzip/deflate bodies with zlib, `r->inflated`, EPROTO on bad data) and `http_req.jar` (`http_cookie.[ch]` restored from `48b938a^`); `doc/developer/http.md`; done 2026-12-19.
 - [x] 17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. Done 2026-12-19.
 - [x] 17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. Done 2026-12-19.
+- [x] 17.18 Bookmark descriptions and default Gopher/FTP bookmarks from ROM: a `sdk/util/bookmarks` description field and `bm_load_or_default`, Organize's Edit...; b `gopherwin` 12 defaults; c `ftpwin` 11 defaults; done 2026-12-19.
+
+### 18. Emulators
+
+- [x] 14.26a CP/M drive A:'s files collected into `programs/sh/cpm/disk/`: 1.29 MB plain, 0.69 MB deflated (Andre's OK 2026-12-19).

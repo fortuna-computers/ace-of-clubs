@@ -20,8 +20,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 9.15 Andre redraws the UI: every built-in image in one PNG sheet, imported at build time (DECISIONS "UI art sheet (9.15)"). Plan: ui-art. 9.15a sheet and `art.py`; 9.15b `sdk/util/art` and the widgets; 9.15c WM, gopherwin, player; 9.15d import Andre's sheet (waits for him). Needs 17.17e (its weather icons join the sheet). | ✅ | a: M, b: M, c: M, d: S | a-c Sonnet, d Haiku |
-| 9.29 Screen saver: the WM runs `/sys/scrsavers/<name>` after idle minutes; starfield the only one (DECISIONS "Screen saver (9.29)"). 9.29a the `starfield` program (done); 9.29b WM idle timer and launch (done); 9.29c Settings page (done). | ✅ | a: S, b: S, c: S | Sonnet |
-| 9.28 Settings: a Memory page with four stacked bars as the card's RAM map (SRAM, PSRAM by use, PSRAM by process, Flash; fragmentation shown), on a new `ace_mem_parts` (DECISIONS "Memory page and ace_mem_parts (9.28)"). 9.28a the call (done); 9.28b the page (done). | ✅ | a: M, b: M | a: Opus, b: Sonnet |
 
 ### 12. Project webpage
 
@@ -38,9 +36,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). Fix decided 2026-12-18: card TX to GPIO 1 (UART1 RX) (DECISIONS "Graphics card serial on its own pin (16.8)"). Split below. |  |  |  |
 | &nbsp;&nbsp;&nbsp;16.8b Card input on UART1 (GPIO 1) in the TTY and kshell; Andre rewires during the session; the full battery with Wi-Fi on accepts it and tests the cause. | plan: card-uart | S |  |
 | &nbsp;&nbsp;&nbsp;16.8c Remove the garbling workarounds once two full battery runs after 16.8b are clean: `ftpwin.t`'s `h.lua` and the short-line rule, `test_kshell.py`'s Wi-Fi-off run, the garbling note in `doc/user/oddities.md`, OPEN_QUESTIONS "UART garbling and the shared GPIO44" (the runner's echo-check stays). Dropped if 16.8b leaves the garbling. |  | S |  |
-| 16.58 Flash-only shared libraries: ui first, then zlib, image decoders, md4c and the wm protocol as `/sys/lib/*.so`, each process loading its own copy at spawn (no RAM sharing; that stays 14.9). Saves ~1.7 MB (ui) to ~3.5–4 MB of `/sys`. Decisions: loader.md "Shared libraries (16.58)". Split below. |  |  |  |
-| 16.63 Starfield stutters from Settings' Preview (Andre, 2026-12-19): measure, then fix by the numbers (game.md "Starfield stutter (16.63)"). 16.63a `starbench` and the board runs, then stop and report; 16.63b the fix the results pick. | done: a starbench, b sleeps never busy-wait (kernel); scrsaver.t:53/60 fail on UART garbling with the 60 fps saver, retest after 16.8b | a: S, b: S |  |
-| 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks (`doc/**/*.md`, ~1.19 MB -> ~0.48 MB) on `open`; image format 2. | developed 2026-12-19 | S |  |
 | 16.64 Settings Memory page (9.28b): when the page refreshes by itself, it overwrites the bar labels (Andre, 2026-12-19). Decisions: settings.md "Stacked bar erases its text (16.64)". | plan: settings-memory-labels | S |  |
 
 
@@ -89,10 +84,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.17c `weather`: settings window (places by geocoding, home, units). | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17d `weather`: 48-hour chart (feels-like, rain/snow, wind). | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17e `weather`: placeholder icons and big digits drawn in code (9.15 moves them into the sheet). | plan: weather | M |  |
-| 17.18 Bookmark descriptions and default Gopher/FTP bookmarks from ROM (`/sys/etc/gopher/bookmarks`, `/sys/etc/ftp/bookmarks`), sites tested 2026-12-19; decisions in modules/apps/ui.md "Bookmark descriptions and ROM defaults (17.18)". | ✅ | a: M, b: S, c: S |  |
-| &nbsp;&nbsp;&nbsp;17.18a `sdk/util/bookmarks`: description field, `bm_load_or_default`; Organize dialog shows URL and description, Rename... becomes Edit.... | developed 2026-12-19 (plan: default-bookmarks, for b and c) | M |  |
-| &nbsp;&nbsp;&nbsp;17.18b `gopherwin`: 12 default bookmarks from ROM; needs 17.18a. | developed 2026-12-19 (plan: default-bookmarks) | S |  |
-| &nbsp;&nbsp;&nbsp;17.18c `ftpwin`: 11 default bookmarks from ROM (music, texts, books, retro); needs 17.18a. | developed 2026-12-19 (plan: default-bookmarks) | S |  |
 | 17.19 Gemini browser `gemini` (GUI, `[Internet]`) on `sdk/gemini`, TOFU certificates, ten default bookmarks from ROM; decisions in modules/apps/gemini.md "Gemini browser (17.19)". | ✅ | a: S, b: M, c1: M, c2: M, d: S |  |
 | &nbsp;&nbsp;&nbsp;17.19a Kernel: SHA-256 certificate fingerprint in `ace_tls_info` (and Lua `ssl.info`). | plan: gemini-base | S |  |
 | &nbsp;&nbsp;&nbsp;17.19b `sdk/gemini`: URLs, header, gemtext, known hosts, fetch; `/sys/tests/gemfetch`, `test_gemini.py`; needs 17.19a. | plan: gemini-base | M |  |
@@ -114,7 +105,6 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 14.26 CP/M emulator `cpm` on RunCPM (vendored): A: read-only in `/sys/cpm/A` (CP/M tools + ten apps, compressed), B: on `/sd/cpm/B`. Decisions: cpm.md "CP/M emulator (14.26)". Split below. |  |  |  |
-| &nbsp;&nbsp;&nbsp;14.26a Collect drive A:'s files (checked under RunCPM on the PC, set up for VT100) into `programs/sh/cpm/disk/`, measure plain and deflated size; stop for Andre's OK. (done: 1.29 MB plain, 0.69 MB deflated; Andre's OK 2026-12-19) |  | S |  |
 | &nbsp;&nbsp;&nbsp;14.26b `cpm` program on RunCPM: console, drive table, B: on the SD, R/O A:, `cpm.t`, `doc/user/apps/shell/cpm.md` (first step is a smoke test). After 14.26a. | plan: cpm-emulator | M |  |
 | &nbsp;&nbsp;&nbsp;14.26c A: in the ROM disk (`COMPRESS`), Start menu `[Emulators]`, tests and docs. After 14.26b and 16.61. | plan: cpm-rom-drive | S |  |
 | 14.27 CHIP-8 emulator `chip8` (CHIP-8, SUPER-CHIP, XO-CHIP), on the game library, written by us; 10 games + the test suite in `/sys/chip8`. Decisions: chip8.md "CHIP-8 emulator (14.27)". Split below. | ✅ | a: S, b: M, c: M, d: S |  |

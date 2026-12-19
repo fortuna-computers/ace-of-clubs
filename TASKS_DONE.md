@@ -371,7 +371,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.62 `/sd/bin` in the default `PATH` (after `/sys/sh:/sys/wm`): `init`, `sh`, `posix_spawnp` fallback; test in `exec.t`.
 - [x] 16.58 Flash-only shared libraries (a-e above); done 2026-12-19.
 - [x] 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks on `open`, image format 2; `rom.bin` 7.64 -> 6.91 MB; done 2026-12-19.
-- [x] 16.63 Starfield stutter: `starbench` and `GAME_STATS` (a); program sleeps never busy-wait, starfield at 60 fps (b); done 2026-12-19. `scrsaver.t:53/60` fail on UART garbling with the 60 fps saver: retest after 16.8b.
+- [x] 16.63 Starfield stutter: `starbench` and `GAME_STATS` (a); program sleeps never busy-wait, starfield at 60 fps (b); done 2026-12-19. `scrsaver.t` passes with it; two failed runs in between were the UART garbling (16.8).
 
 ### 17. Internet
 

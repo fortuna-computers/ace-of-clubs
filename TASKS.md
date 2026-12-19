@@ -100,7 +100,12 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.18a `sdk/util/bookmarks`: description field, `bm_load_or_default`; Organize dialog shows URL and description, Rename... becomes Edit.... | plan: default-bookmarks | M |  |
 | &nbsp;&nbsp;&nbsp;17.18b `gopherwin`: 12 default bookmarks from ROM; needs 17.18a. | plan: default-bookmarks | S |  |
 | &nbsp;&nbsp;&nbsp;17.18c `ftpwin`: 11 default bookmarks from ROM (music, texts, books, retro); needs 17.18a. | plan: default-bookmarks | S |  |
-| 17.19 Gemini browser: a GUI window in `[Internet]` for `gemini://` pages. |  |  |  |
+| 17.19 Gemini browser `gemini` (GUI, `[Internet]`) on `sdk/gemini`, TOFU certificates, ten default bookmarks from ROM; decisions in modules/apps/gemini.md "Gemini browser (17.19)". | ✅ | a: S, b: M, c1: M, c2: M, d: S |  |
+| &nbsp;&nbsp;&nbsp;17.19a Kernel: SHA-256 certificate fingerprint in `ace_tls_info` (and Lua `ssl.info`). | plan: gemini-base | S |  |
+| &nbsp;&nbsp;&nbsp;17.19b `sdk/gemini`: URLs, header, gemtext, known hosts, fetch; `/sys/tests/gemfetch`, `test_gemini.py`; needs 17.19a. | plan: gemini-base | M |  |
+| &nbsp;&nbsp;&nbsp;17.19c1 `gemini` window: pages, navigation, status codes, Start menu; needs 17.19b. | plan: gemini-app | M |  |
+| &nbsp;&nbsp;&nbsp;17.19c2 `gemini`: changed-certificate dialog, Page Info, Find, Save, images. | plan: gemini-app | M |  |
+| &nbsp;&nbsp;&nbsp;17.19d `gemini`: bookmarks, 10 ROM defaults, `gemini://` links from gopherwin and web; needs 17.18a. | plan: gemini-app | S |  |
 | 14.12 SSH server `sshd` (was 8.7): our own on the client's code (shared `programs/lib/ssh/`), Ed25519 key and password login, shell/exec, SFTP for `scp`/`sftp`; decisions in modules/kernel/networking.md "SSH server (14.12) planned". | ✅ | a: S, b1: M, b2: M, c: M, d: M, e: S |  |
 | &nbsp;&nbsp;&nbsp;14.12a Shared SSH library `programs/lib/ssh/` (crypto, wire, packet layer out of `ssh_proto.c`); `ssh` unchanged. | plan: sshd-engine | S |  |
 | &nbsp;&nbsp;&nbsp;14.12b1 Server engine: transport, server-side key exchange, host-key signing, OpenSSH key file format; host tests against the client engine. | plan: sshd-engine | M |  |

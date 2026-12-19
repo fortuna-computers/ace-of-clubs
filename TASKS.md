@@ -77,7 +77,10 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.15f `wiki`: section-by-section mode. | plan: wiki-more | M |  |
 | &nbsp;&nbsp;&nbsp;17.15g1 `sdk/ui`: `UI_LINK` carries modifiers and button (`ui_view_link`); callers updated. | plan: wiki-more | S |  |
 | &nbsp;&nbsp;&nbsp;17.15g2 `wiki`: tabs; needs 17.15d, 17.15g1. | plan: wiki-more | M |  |
-| 17.16 Guardian news program `news` (GUI, `[Internet]`): headlines by section and search through the Guardian Open Platform API (`content.guardianapis.com`, JSON), the article body as simple HTML in `ui_view`. Needs a free API key (a config setting; where it comes from is for its plan) and the JSON parser cJSON (vendored by 17.15a, wiki.md) and `sdk/http/http_fetch` (17.15b). Andre, 2026-12-19. |  |  |  |
+| 17.16 Guardian news program `news` (GUI, `[Internet]`) on the Guardian Open Platform API (JSON via cJSON); decisions in modules/apps/news.md "Guardian news (17.16)". Needs 17.15's cJSON subtask. | ✅ | a: M, b: M, c: S |  |
+| &nbsp;&nbsp;&nbsp;17.16a `news_api` (URLs, JSON to structs) and `news_job` (worker), host tests; needs 17.15's cJSON subtask. | plan: news | M |  |
+| &nbsp;&nbsp;&nbsp;17.16b `news` window: sections, headlines, search, article, API key setting and dialog, Start menu. | plan: news | M |  |
+| &nbsp;&nbsp;&nbsp;17.16c `news`: images, Guardian links open in place. | plan: news | S |  |
 | 17.17 Weather program `weather` (GUI, `[Internet]`): current conditions and a few days' forecast through Open-Meteo (`api.open-meteo.com`, JSON, no key); the place by name through Open-Meteo's geocoding API, kept in a config setting. Needs cJSON (17.15a) and `http_fetch` (17.15b), as 17.16. Andre, 2026-12-19. |  |  |  |
 
 # Far future

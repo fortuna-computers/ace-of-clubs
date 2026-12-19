@@ -285,3 +285,8 @@ Provisional choices made in code or tests, waiting for a decision.
 ## RSS reader (17.14)
 - An undefined entity (`&nbsp;` in raw XML) ends the parse; the items before it are kept and `error` names the line. Provisional; the fix if real feeds do it is a pre-pass mapping HTML entity names to numeric ones. Where: plan `rss-lib` 17.14a, `sdk/rss/rss.c`.
 - Namespaced fields are matched by their conventional prefixes (yxml does not resolve namespaces). Where: `sdk/rss/rss.c`.
+
+## Guardian news (17.16)
+- 17.16 assumes 17.15 vendors cJSON as `sdk/cjson/` with recipe `ACE_CJSON`; if 17.15's plan names it otherwise, follow 17.15. Where: plan `news`.
+- The test hook `NEWS_API_URL` (env var) replaces the API base URL for the board test. Where: plan `news` 17.16b, `programs/wm/news/news.c`.
+- Answers capped at 1 MB, 20 articles cached, 30 headlines a page: unmeasured. Where: plan `news`.

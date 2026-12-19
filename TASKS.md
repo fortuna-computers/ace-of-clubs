@@ -90,6 +90,8 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 
 ### 18. Emulators
 
+Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start menu `[Emulators]`").
+
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 14.26 CP/M emulator: a Z80 running CP/M in the terminal, disks as files on `/sd` (candidate: RunCPM, MIT; needs OK; moved from Far future). |  |  |  |

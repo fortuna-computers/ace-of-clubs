@@ -22,3 +22,4 @@ Programs that open windows on the graphics card's screen.
 - [Gopher window](gopher.md): browse Gopher menus and text pages
 - [Help](help.md): browse this documentation
 - [screenshot](screenshot.md): a picture of the screen
+- [Screen savers](screensaver.md): the `starfield` saver and how to write one

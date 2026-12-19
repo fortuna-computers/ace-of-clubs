@@ -20,7 +20,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 9.15 Andre redraws the UI: every built-in image in one PNG sheet, imported at build time (DECISIONS "UI art sheet (9.15)"). Plan: ui-art. 9.15a sheet and `art.py`; 9.15b `sdk/util/art` and the widgets; 9.15c WM, gopherwin, player; 9.15d import Andre's sheet (waits for him). Needs 17.17e (its weather icons join the sheet). | ✅ | a: M, b: M, c: M, d: S | a-c Sonnet, d Haiku |
-| 9.29 Screen saver: the WM runs `/sys/scrsavers/<name>` after idle minutes; starfield the only one (DECISIONS "Screen saver (9.29)"). Plan: screensaver. 9.29a the `starfield` program; 9.29b WM idle timer and launch; 9.29c Settings page (each needs the one before). | ✅ | a: S, b: S, c: S | Sonnet |
+| 9.29 Screen saver: the WM runs `/sys/scrsavers/<name>` after idle minutes; starfield the only one (DECISIONS "Screen saver (9.29)"). Plan: screensaver. 9.29a the `starfield` program (done); 9.29b WM idle timer and launch; 9.29c Settings page (each needs the one before). | ✅ | a: S, b: S, c: S | Sonnet |
 | 9.28 Settings: a Memory page with four stacked bars as the card's RAM map (SRAM, PSRAM by use, PSRAM by process, Flash; fragmentation shown), on a new `ace_mem_parts` (DECISIONS "Memory page and ace_mem_parts (9.28)"). 9.28a the call (done); 9.28b the page (done). | ✅ | a: M, b: M | a: Opus, b: Sonnet |
 
 ### 12. Project webpage

@@ -12,7 +12,8 @@ Created by 9.4e1; each later game adds its files.
 - `programs/games/lander/`: `lander_rules.[ch]` (pure rules in floats; `lander_tick`, events as a bitmask, `lander_next` for a new round), `lander.c` (terrain and rotated ship polygons, held thrust sound with a throttle ramp, jingles, debris), `test/test_lander.c`.
 - `programs/games/swarm/`: `swarm_rules.[ch]` (pure rules in integer pixels; `swarm_tick`, events as a bitmask, one diver at a time in `dv`), `swarm.c` (sprites, drawing, held diver whine, formation beat), `test/test_swarm.c`.
 - `programs/games/solitaire/`: `klondike.[ch]` (pure Klondike engine, opaque `klondike`, 9.4e5a), `sol_layout.[ch]` (pile and card rects, hit test, drop target; pure, on an `sl_state` of pile sizes), `solitaire.c` (drag state machine, double click timed with `game_ticks`, clock that runs from the first move while focused, auto-complete one card per 6 updates, card art as text pixmaps, covered cards drawn as strips only), `test/test_klondike.c` (includes the `.c` to build positions), `test/test_layout.c`.
-- Build: `kernel/main/rom.cmake` (`games` in `rom_subdirs`, `games/common` in `rom_skip`, `program_sources_snake`); Start menu `programs/etc/start.menu` `[Games]`; host tests in `test/host.mk`; board `test/board/games.t`.
+- `programs/scrsavers/starfield/` (screen saver, 9.29a; `/sys/scrsavers/starfield`): `starfield_sky.[ch]` (pure star model), `starfield.c` (full-screen `game.h` program, quits on input after 500 ms), `test/test_starfield.c`; board `test/board/scrsaver.t`.
+- Build: `kernel/main/rom.cmake` (`games` in `rom_subdirs`, `games/common` in `rom_skip`, `program_sources_snake`; `scrsavers` in `rom_subdirs`); Start menu `programs/etc/start.menu` `[Games]`; host tests in `test/host.mk`; board `test/board/games.t`.
 
 ## Decisions
 

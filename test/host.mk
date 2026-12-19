@@ -582,6 +582,10 @@ TESTS += test_snake
 test_snake_SRC   = ../programs/games/snake/test/test_snake.c ../programs/games/snake/snake_rules.c
 test_snake_FLAGS = -std=c2x
 
+TESTS += test_starfield
+test_starfield_SRC   = ../programs/scrsavers/starfield/test/test_starfield.c ../programs/scrsavers/starfield/starfield_sky.c
+test_starfield_FLAGS = -std=c2x
+
 TESTS += test_drop
 test_drop_SRC   = ../programs/games/drop/test/test_drop.c ../programs/games/drop/drop_rules.c
 test_drop_FLAGS = -std=c2x

@@ -184,6 +184,7 @@ set(program_depends_swarm ${games_common_headers})
 set(program_sources_solitaire ${GAMES_COMMON})
 set(program_uses_solitaire game)
 set(program_depends_solitaire ${games_common_headers})
+set(program_uses_starfield game)
 set(program_uses_gamedemo game)
 set(program_uses_gametest game)
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
@@ -356,7 +357,7 @@ endforeach()
 set(program_uses_dltest dltest dltest2)
 set(program_uses_dlmissing dlmissing)
 
-set(rom_subdirs sh wm games demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd etc/gopher etc/ftp)
+set(rom_subdirs sh wm games scrsavers demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd etc/gopher etc/ftp)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)

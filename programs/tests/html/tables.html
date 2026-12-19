@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head><title>Tables</title></head>
+<body>
+<p><a href="index.html">Index</a></p>
+<h1>Tables</h1>
+
+<h2>A price table: a grid with a header, a caption and a 2-column cell</h2>
+<table border="1">
+<caption>Prices, in euros</caption>
+<tr><th>Item</th><th align="right">Price</th><th>Notes</th></tr>
+<tr><td>Apple</td><td align="right">0.50</td><td>per piece</td></tr>
+<tr><td>Fig</td><td align="right">1.20</td><td>seasonal</td></tr>
+<tr><td colspan="2">Basket of both, delivered</td><td>on request</td></tr>
+</table>
+
+<h2>Line breaks in cells</h2>
+<table>
+<tr><td>Ada<br>Lovelace</td><td>1815<br>London</td></tr>
+<tr><td>Alan<br>Turing</td><td>1912<br>London</td></tr>
+</table>
+
+<h2>A sidebar layout table (shown as plain blocks)</h2>
+<table width="100%">
+<tr>
+<td width="25%"><b>Menu</b><br><a href="index.html">Home</a><br><a href="text.html">Text</a></td>
+<td><h3>Main column</h3><p>This table has a block element inside a cell, so it is a layout
+table: each cell's content follows the other as ordinary blocks, in source order.</p></td>
+</tr>
+</table>
+
+<h2>Layout tables three deep</h2>
+<table><tr><td>
+  <table><tr><td>
+    <table><tr><td>The innermost cell.</td></tr></table>
+  </td><td>Beside the innermost.</td></tr></table>
+</td><td>Beside the middle one.</td></tr></table>
+
+<h2>One row, one column</h2>
+<table><tr><td>one</td><td>row</td><td>of</td><td>links:</td><td><a href="index.html">index</a></td></tr></table>
+<table><tr><td>one</td></tr><tr><td>column</td></tr></table>
+
+<h2>Empty cells and rows</h2>
+<table><tr><td></td><td> </td></tr><tr></tr></table>
+<p>(Nothing above this line but the heading.)</p>
+
+<h2>Images and lists in a grid</h2>
+<table>
+<tr><th>Picture</th><th>Text</th></tr>
+<tr><td><img src="../img.png" alt="PNG in a cell"></td><td>An image in a grid cell shows its alt text.</td></tr>
+<tr><td>x</td><td>y</td></tr>
+</table>
+</body>
+</html>

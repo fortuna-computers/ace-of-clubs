@@ -90,7 +90,16 @@ typedef struct {
     bool in_row;
     cell_t *cells; int ncells, cells_cap;
     int tblock;                 // the table's block
+    // A table is buffered whole (tokens as records) until its </table>, then decided
+    // (grid or linear) and replayed. grid_replay: tokens of a grid being replayed.
+    bool buffering, grid_replay;
+    uint8_t *tbuf; size_t tlen, tcap;
+    size_t *toff; int ntok, toff_cap;
+    int tb_depth;               // open <table>s inside the buffer
+    int nest;                   // tables being replayed (a recursion guard)
 } ctx_t;
+
+#define MAX_NEST 16
 
 // ---- anchors ----
 
@@ -961,11 +970,210 @@ static bool hidden_token(ctx_t *c, const ui__html_token *t)
     return true;
 }
 
+// ---- tables: buffer, decide, replay (17.3d2) ----
+
+// A token as a record in c->tbuf: kind, self-closing, attribute count; a tag then has
+// its name and attributes (name, has-value flag, value), text has its length and bytes.
+static int tb_bytes(ctx_t *c, const void *p, size_t n)
+{
+    if (c->tlen + n > c->tcap) {
+        size_t cap = c->tcap ? c->tcap : 4096;
+        while (cap < c->tlen + n) cap *= 2;
+        uint8_t *np = ui__view_realloc(c->tbuf, cap);
+        if (!np) return ENOMEM;
+        c->tbuf = np;
+        c->tcap = cap;
+    }
+    memcpy(c->tbuf + c->tlen, p, n);
+    c->tlen += n;
+    return 0;
+}
+
+static int tb_str(ctx_t *c, const char *s) { return tb_bytes(c, s, strlen(s) + 1); }
+
+static int tb_add(ctx_t *c, const ui__html_token *t)
+{
+    int e = ui__view_grow((void **)&c->toff, &c->toff_cap, c->ntok + 1, sizeof *c->toff);
+    if (e) return e;
+    c->toff[c->ntok++] = c->tlen;
+    uint8_t head[3] = { (uint8_t)t->kind, t->self_closing, (uint8_t)t->nattrs };
+    if ((e = tb_bytes(c, head, sizeof head))) return e;
+    if (t->kind == UI__HTML_TEXT) {
+        uint32_t n = (uint32_t)t->len;
+        if ((e = tb_bytes(c, &n, sizeof n)) || (e = tb_bytes(c, t->text, t->len))) return e;
+        return tb_bytes(c, "", 1);
+    }
+    if ((e = tb_str(c, t->name))) return e;
+    for (int i = 0; i < t->nattrs; i++) {
+        uint8_t has = t->attrs[i].value != NULL;
+        if ((e = tb_str(c, t->attrs[i].name)) || (e = tb_bytes(c, &has, 1)) ||
+            (e = tb_str(c, has ? t->attrs[i].value : "")))
+            return e;
+    }
+    return 0;
+}
+
+// Token i of buf as a token (pointers into buf; attrs is the caller's array).
+static void tb_get(const uint8_t *buf, const size_t *off, int i, ui__html_token *t, ui__html_attr *attrs)
+{
+    const uint8_t *p = buf + off[i];
+    *t = (ui__html_token){ .kind = p[0], .self_closing = p[1], .nattrs = p[2] };
+    p += 3;
+    if (t->kind == UI__HTML_TEXT) {
+        uint32_t n;
+        memcpy(&n, p, sizeof n);
+        t->len = n;
+        t->text = (const char *)p + sizeof n;
+        return;
+    }
+    t->name = (const char *)p;
+    p += strlen(t->name) + 1;
+    for (int k = 0; k < t->nattrs; k++) {
+        attrs[k].name = (const char *)p;
+        p += strlen(attrs[k].name) + 1;
+        bool has = *p++;
+        attrs[k].value = has ? (const char *)p : NULL;
+        p += strlen((const char *)p) + 1;
+    }
+    t->attrs = attrs;
+}
+
+static bool name_in(const char *n, const char *const *list, size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+        if (strcmp(n, list[i]) == 0) return true;
+    return false;
+}
+
+// A table that looks like layout is shown as plain blocks: any block element (or a
+// table) inside it, or one row or one column. Else it is a grid.
+static bool table_is_grid(const uint8_t *buf, const size_t *off, int n)
+{
+    static const char *const blocks[] = { "table", "p", "div", "ul", "ol", "dl", "h1", "h2", "h3", "h4",
+                                          "h5", "h6", "blockquote", "pre", "form" };
+    int rows = 0, cols = 0, maxcols = 0, cells = 0;
+    ui__html_attr attrs[UI__HTML_MAX_ATTRS];
+    for (int i = 0; i < n; i++) {
+        ui__html_token t;
+        tb_get(buf, off, i, &t, attrs);
+        if (t.kind != UI__HTML_START) continue;
+        if (i > 0 && name_in(t.name, blocks, sizeof blocks / sizeof *blocks)) return false;
+        if (strcmp(t.name, "tr") == 0) { rows++; cols = 0; }
+        else if (strcmp(t.name, "td") == 0 || strcmp(t.name, "th") == 0) {
+            const char *cs = attr(&t, "colspan");
+            int sp = cs ? atoi(cs) : 1;
+            if (sp < 1) sp = 1;
+            if (rows == 0) rows = 1;
+            cols += sp;
+            cells++;
+            if (cols > maxcols) maxcols = cols;
+        }
+    }
+    return cells == 0 || (rows > 1 && maxcols > 1);
+}
+
+static int on_token(void *ctx, const ui__html_token *t);
+
+static bool is_cell_tag(const char *n)
+{
+    static const char *const names[] = { "tr", "td", "th", "thead", "tbody", "tfoot", "caption", "colgroup", "col" };
+    return name_in(n, names, sizeof names / sizeof *names);
+}
+
+// A layout table's own tags make no structure: each row and cell is a block break.
+static void ignore_table_tag(ctx_t *c, const ui__html_token *t)
+{
+    if (t->kind == UI__HTML_START && (c->err = pend_anchor(c, attr(t, "id")))) return;
+    block_break(c);
+}
+
+// Replays tokens [from, to) of buf, except [skip_from, skip_to), as a grid or as blocks.
+static void replay(ctx_t *c, const uint8_t *buf, const size_t *off, int from, int to, int skip_from, int skip_to,
+                   bool grid, bool closed, int last)
+{
+    ui__html_attr attrs[UI__HTML_MAX_ATTRS];
+    for (int i = from; i < to && !c->err; i++) {
+        if (i >= skip_from && i < skip_to) continue;
+        ui__html_token t;
+        tb_get(buf, off, i, &t, attrs);
+        if (!grid && !c->buffering && t.kind != UI__HTML_TEXT) {
+            bool outer = i == 0 || (closed && i == last);
+            if (outer && strcmp(t.name, "table") == 0) { ignore_table_tag(c, &t); continue; }
+            if (is_cell_tag(t.name)) { ignore_table_tag(c, &t); continue; }
+        }
+        on_token(c, &t);
+    }
+}
+
+// The buffered table is complete (or the page ended): decide and replay it.
+static void finish_table(ctx_t *c, bool closed)
+{
+    uint8_t *buf = c->tbuf;
+    size_t *off = c->toff;
+    int n = c->ntok;
+    c->tbuf = NULL; c->toff = NULL;
+    c->tlen = c->tcap = 0; c->ntok = c->toff_cap = 0;
+    c->buffering = false;
+    c->nest++;
+    int last = n - 1;
+    if (table_is_grid(buf, off, n)) {
+        // <caption> becomes a centered paragraph above the grid: tokens [cs, cend) leave the table.
+        int cs = -1, cend = -1;
+        ui__html_attr attrs[UI__HTML_MAX_ATTRS];
+        for (int i = 1; i < n && cend < 0; i++) {
+            ui__html_token t;
+            tb_get(buf, off, i, &t, attrs);
+            if (t.kind == UI__HTML_TEXT) continue;
+            if (cs < 0) {
+                if (t.kind == UI__HTML_START && strcmp(t.name, "caption") == 0) cs = i;
+            } else if (t.kind == UI__HTML_END && strcmp(t.name, "caption") == 0) {
+                cend = i + 1;
+            } else if (strcmp(t.name, "tr") == 0 || strcmp(t.name, "td") == 0 || strcmp(t.name, "th") == 0) {
+                cend = i;
+            }
+        }
+        if (cs >= 0 && cend < 0) cend = n;
+        c->grid_replay = true;
+        if (cs >= 0) {
+            static const ui__html_attr center[1] = { { "align", "center" } };
+            ui__html_token p = { .kind = UI__HTML_START, .name = "p", .attrs = center, .nattrs = 1 };
+            on_token(c, &p);
+            replay(c, buf, off, cs + 1, cend, 0, 0, true, closed, last);
+            ui__html_token q = { .kind = UI__HTML_END, .name = "p" };
+            on_token(c, &q);
+        }
+        replay(c, buf, off, 0, n, cs >= 0 ? cs : 0, cs >= 0 ? cend : 0, true, closed, last);
+        if (!closed && !c->err) end_tag(c, T_TABLE, 0);
+        c->grid_replay = false;
+    } else {
+        close_p(c);
+        block_break(c);
+        replay(c, buf, off, 0, n, 0, 0, false, closed, last);
+    }
+    c->nest--;
+    free(buf);
+    free(off);
+}
+
 static int on_token(void *ctx, const ui__html_token *t)
 {
     ctx_t *c = ctx;
     if (c->err) return c->err;
     if (hidden_token(c, t)) return 0;
+    if (c->buffering) {
+        if ((c->err = tb_add(c, t))) return c->err;
+        if (t->kind == UI__HTML_START && !t->self_closing && strcmp(t->name, "table") == 0) c->tb_depth++;
+        if (t->kind == UI__HTML_END && strcmp(t->name, "table") == 0 && --c->tb_depth == 0)
+            finish_table(c, true);
+        return c->err;
+    }
+    if (!c->grid_replay && t->kind == UI__HTML_START && !t->self_closing && strcmp(t->name, "table") == 0
+        && c->nest < MAX_NEST && c->tdepth == 0 && !in_cell(c) && !blocked(c)) {
+        c->buffering = true;
+        c->tb_depth = 1;
+        c->err = tb_add(c, t);
+        return c->err;
+    }
     switch (t->kind) {
     case UI__HTML_START: start(c, t); break;
     case UI__HTML_END: end(c, t); break;
@@ -1046,6 +1254,7 @@ int ui__view_parse_html(ui_view_model *d, const char *html, size_t len, const ch
     if (rc == 0) rc = ui__html_tok_end(&tok);
     ui__html_tok_free(&tok);
     if (!c->err && rc == 0) {
+        if (c->buffering) finish_table(c, false);
         while (c->depth > 0 && !c->err) pop_entry(c);
         if (!c->err) end_block(c);
         // Anchors with no text after them point at the end of the last block.
@@ -1059,6 +1268,8 @@ int ui__view_parse_html(ui_view_model *d, const char *html, size_t len, const ch
     }
     for (int i = 0; i < c->npend; i++) free(c->pend[i]);
     free(c->pend);
+    free(c->tbuf);
+    free(c->toff);
     free(c->title.p);
     free(c->head_id);
     free(c->cells);

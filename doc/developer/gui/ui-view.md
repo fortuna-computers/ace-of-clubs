@@ -118,8 +118,15 @@ page closes everything.
 - **Dropped**: an element with `hidden` or `style="display:none"` (spaces and case
   ignored) and everything inside it, `<template>`, `<script>`, `<style>` and
   comments. `<noscript>` content shows.
-- **Tables**: a grid with `colspan` (`rowspan` counts as 1); the first row is a
-  header (bold) when all its cells are `<th>`.
+- **Tables**: the whole table is read first, then shown one of two ways. A table
+  that looks like layout is shown as plain blocks: each cell's content, in source order
+  (row by row), as ordinary full-width blocks, with no grid; empty cells and rows make
+  nothing. That is a table with one row or one column, or with a `table p div ul ol dl
+  h1`-`h6 blockquote pre form` anywhere inside (a nested table always makes the outer one
+  layout; each inner table is then judged on its own). Any other table is a grid: `colspan`
+  makes a cell span columns (`rowspan` counts as 1), the first row is a header (bold)
+  when all its cells are `<th>`, a `<br>` in a cell breaks its line, an image in a cell
+  shows `[alt]`, and a `<caption>` becomes a centered paragraph above.
 
 ## Functions
 

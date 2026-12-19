@@ -2,7 +2,7 @@
 
 Shows one Markdown or HTML file in a window. It reads the file and never changes it.
 The file manager opens `.md` files in it; a file ending in `.html` or `.htm` is shown as an
-HTML page (see [HTML](../../../developer/gui/ui-view.md#html); no CSS, no script, no forms yet)
+HTML page (see [HTML](../../../developer/gui/ui-view.md#html); no CSS, no script, no forms yet; sample pages are in `/sys/tests/html/`)
 and its `<title>` is the window's title; a link to another `.md`, `.html` or `.htm` file opens
 it in a new window; you can also start it by hand.
 

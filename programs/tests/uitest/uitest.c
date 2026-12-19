@@ -947,6 +947,30 @@ static void test_html(void)
     CHECK(ui_view_set_html(v, NULL, 1, NULL) == -1 && errno == EINVAL);
     CHECK(ui_view_set_html(v, "x", 1, "koi8-r") == 0 && !ui_view_charset_known(v));
     CHECK(strcmp(ui_view_title(v), "") == 0);
+
+    // 17.3d2: the parse + layout time of a generated 1 MB page (paragraphs, links, tables, a
+    // 300 KB script), logged for the record (document.md "HTML widget").
+    enum { PAGE = 1 << 20, SCRIPT = 300 << 10 };
+    char *big = malloc(PAGE + 512);
+    CHECK(big != NULL);
+    if (big != NULL) {
+        size_t n = (size_t)sprintf(big, "<html><head><title>big</title><script>");
+        memset(big + n, 'x', SCRIPT);
+        n += SCRIPT;
+        n += (size_t)sprintf(big + n, "</script></head><body>");
+        for (int i = 0; n < PAGE - 400; i++)
+            n += (size_t)sprintf(big + n, "<p>Paragraph %d with <b>bold</b> and <a href=\"/p/%d\">a link</a> in it, long enough "
+                                          "to wrap on a narrow view.</p>%s", i, i,
+                                 i % 40 == 0 ? "<table><tr><th>a<th>b<tr><td>1<td>2<tr><td>3<td>4</table>" : "");
+        n += (size_t)sprintf(big + n, "</body></html>");
+        struct timespec t0, t1;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        CHECK(ui_view_set_html(v, big, n, NULL) == 0);
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        printf("uitest: html page of %zu bytes: %ld ms\n", n,
+               (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000));
+        free(big);
+    }
     CHECK(ui_widget_destroy(win) == 0);
 }
 

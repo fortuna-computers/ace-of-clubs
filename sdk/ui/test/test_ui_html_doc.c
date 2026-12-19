@@ -192,16 +192,17 @@ static void test_tables(void)
     check("<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>",
           "T2x2hll[{:A}][{:B}][{:1}][{:2}]");
     check("<table><tr><td>a<td>b<tr><td>c</table>x", "T2x2ll[{:a}][{:b}][{:c}][] | P{:x}");
-    check("<table><tr><td align=right>n</td></tr></table>", "T1x1r[{:n}]");
-    check("<table><tr><td>a<p>b</p><b>c</b></td></tr></table>", "T1x1l[{:a}{^:b}{b^:c}]");
+    check("<table><tr><td align=right>n<td>m<tr><td>1<td>2</table>", "T2x2rl[{:n}][{:m}][{:1}][{:2}]");
+    check("<table><tr><td>a<p>b</p><b>c</b></td></tr></table>", "P{:a} | P{:b} | P{b:c}");
     check("<table><tr><td><ul><li>x</li><li>y</li></ul></td></tr></table>",
-          "T1x1l[{:\xE2\x80\xA2 x}{^:\xE2\x80\xA2 }{:y}]");
+          "l1t*P{:x} | l1t*P{:y}");
     check("<table><tr><td><table><tr><td>in</td></tr></table></td><td>z</td></tr></table>",
-          "T1x2ll[{:in}][{:z}]");
+          "P{:in} | P{:z}");
     check("<table>  stray </table>x", "P{:x}");
-    check("<table><tr><td><h2>H</h2></td></tr></table>", "T1x1l[{b:H}]");
-    check("<table><tr><td> </td></tr></table>", "T1x1l[]");
-    check("<ul><li><table><tr><td>t</td></tr></table></li></ul>", "l1t*T1x1l[{:t}]");
+    check("<table><tr><td><h2>H</h2></td></tr></table>", "H2#{:H}");
+    check("<table><tr><td> </td><td> </td></tr><tr><td></td><td> </td></tr></table>", "T2x2ll[][][][]");
+    check("<table><tr><td> </td></tr></table>", "");
+    check("<ul><li><table><tr><td>t</td></tr></table></li></ul>", "l1t*P{:t}");
 }
 
 static void test_title_charset(void)
@@ -310,20 +311,37 @@ static void test_new(void)
     // Images are listed (src as written) except in cells and for data: URIs.
     ui_view_model d;
     const char *h = "<p>x <img src=\"a/b.png\" alt=\"A b\"> y <a href=l><img src=c.gif></a></p>"
-                    "<table><tr><td><img src=t.png alt=T></td></tr></table><img src=data:x alt=D>";
+                    "<table><tr><td><img src=t.png alt=T><td>x<tr><td>y<td>z</table><img src=data:x alt=D>";
     assert(ui__view_parse_html(&d, h, strlen(h), "utf-8", NULL) == 0);
     assert(d.nimgs == 2);
     assert(strcmp(d.imgs[0].src, "a/b.png") == 0 && strcmp(d.imgs[0].alt, "A b") == 0 && d.imgs[0].link == -1);
     assert(d.imgs[0].block == 0 && d.imgs[0].run_count == 1 && (d.runs[d.imgs[0].run_first].style & UI_VIEW_ALT));
     assert(strcmp(d.imgs[1].src, "c.gif") == 0 && strcmp(d.imgs[1].alt, "c.gif") == 0 && d.imgs[1].link == 0);
     ui__view_free(&d);
+    // Table heuristics (17.3d2): layout tables are plain blocks, data tables grids.
+    check("<table><tr><td>a<td>b</table>", "P{:a} | P{:b}");                       // one row
+    check("<table><tr><td>a<tr><td>b</table>", "P{:a} | P{:b}");                   // one column
+    check("<table><tr><td><p>x</p><td>y<tr><td>z<td>w</table>", "P{:x} | P{:y} | P{:z} | P{:w}");
+    check("<table><tr><td>a<td><div>b</div><tr><td>c<td>d</table>x", "P{:a} | P{:b} | P{:c} | P{:d} | P{:x}");
+    check("<table><tr><td>a<td>b<tr><td>c<td>d</table>x", "T2x2ll[{:a}][{:b}][{:c}][{:d}] | P{:x}");
+    check("<table><tr><td>a<br>b<td>c<tr><td>d<td>e</table>", "T2x2ll[{:a}{^:b}][{:c}][{:d}][{:e}]");
+    // Nested layout tables, three deep: the heuristic runs again on each inner one.
+    check("<table><tr><td><table><tr><td><table><tr><td>deep</td></tr></table></td></tr></table></td><td>side</td></tr></table>",
+          "P{:deep} | P{:side}");
+    check("<table><tr><td>L<td><table><tr><td>a<td>b<tr><td>c<td>d</table><tr><td>m<td>n</table>",
+          "P{:L} | T2x2ll[{:a}][{:b}][{:c}][{:d}] | P{:m} | P{:n}");
+    check("<table><tr></tr><tr></tr></table>x", "P{:x}");                          // empty rows make nothing
+    check("<table><caption>Prices</caption><tr><th>a<th>b<tr><td>1<td>2</table>",
+          "~c:P{:Prices} | T2x2hll[{:a}][{:b}][{:1}][{:2}]");
+    check("<table><tr><td>a<td>b<tr><td>c<td>d", "T2x2ll[{:a}][{:b}][{:c}][{:d}]");   // unclosed at the end
+    check("<h1>t<table><tr><td>a</td></tr></table></h1>", "H1#{:t}{:a}");           // inside a heading: just text
     // Colspan and the header flag.
     h = "<table><tr><th>a<th>b<th>c<tr><td colspan=2>x<td>y</table>";
     assert(ui__view_parse_html(&d, h, strlen(h), "utf-8", NULL) == 0);
     assert(d.tables[0].head && d.tables[0].cols == 3);
     assert(d.tables[0].span[3] == 2 && d.tables[0].span[4] == 0 && d.tables[0].span[5] == 1);
     ui__view_free(&d);
-    h = "<table><tr><td colspan=9>x<td>y</table>";
+    h = "<table><tr><td colspan=9>x<td>y<tr><td>1<td>2</table>";
     assert(ui__view_parse_html(&d, h, strlen(h), "utf-8", NULL) == 0);
     assert(!d.tables[0].head && d.tables[0].cols == 10 && d.tables[0].span[0] == 9);
     ui__view_free(&d);
@@ -341,7 +359,7 @@ static void test_no_memory(void)
     const char *h = "<title>t</title><h1 id=a>x</h1><table><tr><td>a</td></tr></table>"
                     "<ul><li>q <a href=u>l</a></li></ul><pre>c</pre><img src=i alt=z>"
                     "<div id=d align=center><a name=n>q</a><dl><dt>t<dd>u</dl></div>"
-                    "<table><tr><td colspan=2>x</td></tr></table><p hidden>no</p>";
+                    "<table><caption>c</caption><tr><td colspan=2>x</td></tr><tr><td>y<td>z</td></tr></table><table><tr><td><p>q</p></td></tr></table><p hidden>no</p>";
     void *(*saved)(void *, size_t) = ui__view_realloc;
     ui__view_realloc = failing_realloc;
     for (fail_after = 0;; fail_after++) {

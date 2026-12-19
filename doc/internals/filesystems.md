@@ -21,7 +21,7 @@ functions; a path goes to the longest prefix that matches whole components.
 
 `/sys` is an image in the `rom` flash partition (`kernel/main/rom.cmake` packs the
 `programs/` folder into `rom.bin`; `make flash` writes it). The kernel maps the
-partition through the flash MMU at mount, so a read is a copy from mapped flash. It is read-only (`EROFS`) and has one level of
+partition through the flash MMU at mount, so a read of a plain file is a copy from mapped flash. A file the build marks compressed (today the `.md` pages of `/sys/doc`) is stored deflated and inflated whole into a PSRAM buffer when it is opened, then read from there until `close`; programs see a plain file (`stat` and `ls -l` give the plain size and never inflate). `open` fails with `ENOMEM` when there is no RAM for the buffer, or `EIO` if the stored data is damaged, with the reason logged. It is read-only (`EROFS`) and has one level of
 subdirectories (`tests`, `lualib`, `etc`). Programs on it load from flash into
 PSRAM like any other. `/sys/doc` holds the user documentation: every `doc/**/*.md`
 page at the same relative path (and its `.png` pictures), so Help and the pages' links work
@@ -40,24 +40,29 @@ All integers are little-endian 32-bit; offsets count from the image's start.
 | Offset | Field | Meaning |
 |---|---|---|
 | 0 | magic | the bytes `AROM` |
-| 4 | format | 1 |
+| 4 | format | 2 |
 | 8 | api | `ACE_API_VERSION` the programs were built against |
 | 12 | count | number of files (0 is allowed) |
 | 16 | image_size | bytes of the whole image |
 | 20 | built | 24 bytes, `"YYYY-MM-DD HH:MM"`, NUL-padded; display only |
 | 44 | reserved | 0 |
-| 48 | table | `count` entries of `name_off, data_off, size` (12 bytes each), sorted by name (`strcmp`), names unique |
+| 48 | table | `count` entries of `name_off, data_off, size, stored, flags` (20 bytes each), sorted by name (`strcmp`), names unique |
 | then | names | each NUL-terminated, with its folder (`"tests/hello"`) |
-| then | data | each file's bytes, starting 4-byte aligned |
+| then | data | each file's stored bytes, starting 4-byte aligned |
+
+`size` is the file's length as programs see it; `stored` is the bytes kept in the
+image (the same unless the file is compressed, then a zlib stream). `flags`: bit 0
+compressed, bit 1 executable; other bits are refused.
 
 The reader refuses a wrong magic (a blank partition is reported as such), format or
 API version, and names the first bad table entry (data past the end, unterminated
-name, names out of order). One path component is at most 31 bytes; whole names have
+name, names out of order, a plain file whose `stored` differs from `size`, unknown flags). One path component is at most 31 bytes; whole names have
 no limit.
 
-A file on `/sys` is executable (`0555`) when its bytes start with `\x7fELF` or
-`#!`, else `0444`. The flag is worked out from the mapped bytes when the table is
-built at mount (`fs_rom_file_t.exec`), so the image format has no field for it.
+A file on `/sys` is executable (`0555`) when its flags say so, else `0444`;
+`mkrom.py` sets the flag when the file's bytes start with `\x7fELF` or `#!`.
+`mkrom.py` compresses (zlib, level 9) only the files the manifest marks (`rom_add(...
+COMPRESS)` in `rom.cmake`), and keeps one plain unless that saves at least 10%.
 
 ## FAT on the SD card
 

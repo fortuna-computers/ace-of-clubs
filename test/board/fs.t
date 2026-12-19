@@ -36,6 +36,23 @@ $ cat /sys/tests
 ~ cat: .*
 ? 1
 
+# --- compressed files on /sys (16.61): inflated at open, read as plain files
+$ wc -c /sys/tests/zipped.txt
+36000 /sys/tests/zipped.txt
+$ ls -l /sys/tests/zipped.txt | grep -c 36000
+1
+$ sed -n 500p /sys/tests/zipped.txt; tail -n 1 /sys/tests/zipped.txt; head -n 1 /sys/tests/zipped.txt
+line 0500 of the compressed fixture
+line 1000 of the compressed fixture
+line 0001 of the compressed fixture
+$ cat /sys/tests/zipped.txt /sys/tests/zipped.txt | wc -l
+2000
+$ grep -c "Ace of Clubs documentation" /sys/doc/README.md
+1
+$ cp /sys/tests/zipped.txt .; cmp /sys/tests/zipped.txt zipped.txt; echo $?
+0
+$ rm zipped.txt
+
 # --- paths
 $ mkdir sub; cd sub; pwd; cd ../sub/./..; pwd
 /sd/tmp/bt/sub

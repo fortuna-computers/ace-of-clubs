@@ -3,7 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define TABLE_ENTRY 12   // name_off, data_off, size
+#define TABLE_ENTRY 20   // name_off, data_off, size, stored, flags
+#define FLAG_COMPRESSED 1
+#define FLAG_EXEC       2
 
 static uint32_t get32(const uint8_t *p)
 {
@@ -50,13 +52,6 @@ bool fs_rom_image_header(const void *img, size_t len, uint32_t kernel_api,
     return true;
 }
 
-// Whether the file's bytes make it a program: an ELF file or a #! script.
-static bool is_executable(const uint8_t *data, uint32_t size)
-{
-    return (size >= 4 && memcmp(data, "\x7f" "ELF", 4) == 0) ||
-           (size >= 2 && memcmp(data, "#!", 2) == 0);
-}
-
 bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
                         fs_rom_file_t *files, char *err, size_t errlen)
 {
@@ -69,6 +64,7 @@ bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
     for (uint32_t i = 0; i < h->count; i++) {
         const uint8_t *e = p + FS_ROM_HEADER_SIZE + (size_t)i * TABLE_ENTRY;
         uint32_t name_off = get32(e), data_off = get32(e + 4), size = get32(e + 8);
+        uint32_t stored = get32(e + 12), flags = get32(e + 16);
         if (name_off < strings || name_off >= h->image_size) {
             snprintf(err, errlen, "entry %u: name outside the image", (unsigned)i);
             return false;
@@ -82,8 +78,16 @@ bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
             snprintf(err, errlen, "entry %u: empty name", (unsigned)i);
             return false;
         }
-        if ((uint64_t)data_off + size > h->image_size) {
+        if ((uint64_t)data_off + stored > h->image_size) {
             snprintf(err, errlen, "entry %u: data past the end", (unsigned)i);
+            return false;
+        }
+        if (flags & ~(uint32_t)(FLAG_COMPRESSED | FLAG_EXEC)) {
+            snprintf(err, errlen, "entry %u: unknown flags 0x%x", (unsigned)i, (unsigned)flags);
+            return false;
+        }
+        if (!(flags & FLAG_COMPRESSED) && stored != size) {
+            snprintf(err, errlen, "entry %u: stored size differs", (unsigned)i);
             return false;
         }
         if (i > 0 && strcmp(files[i - 1].name, name) >= 0) {
@@ -93,7 +97,9 @@ bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
         files[i].name = name;
         files[i].data = p + data_off;
         files[i].size = size;
-        files[i].exec = is_executable(files[i].data, size);
+        files[i].stored = stored;
+        files[i].compressed = flags & FLAG_COMPRESSED;
+        files[i].exec = flags & FLAG_EXEC;
     }
     return true;
 }

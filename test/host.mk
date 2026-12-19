@@ -821,7 +821,7 @@ test_ui_view_select_LDFLAGS = -fsanitize=undefined
 CHECKS = mkrom screenshot luamanual vtdump examples-selftest sdk
 
 # mkrom.py refuses a duplicate name, a missing source and an image over --max-size.
-$(B)/mkrom.ok: tools/mkrom.py fs/test/rom_fixture/manifest.txt
+$(B)/mkrom.ok: tools/mkrom.py tools/test_mkrom.py fs/test/rom_fixture/manifest.txt $(wildcard fs/test/rom_fixture/*)
 	@set -e; m=$(B)/mkrom_dup.txt; \
 	{ cat fs/test/rom_fixture/manifest.txt; echo "empty	fs/test/rom_fixture/empty"; } > $$m; \
 	if python3 -B tools/mkrom.py --api 5 --built x $$m $(B)/mkrom_x.img 2> $(B)/mkrom.log; then \
@@ -831,7 +831,12 @@ $(B)/mkrom.ok: tools/mkrom.py fs/test/rom_fixture/manifest.txt
 	printf 'a\tnope\n' > $$m; \
 	if python3 -B tools/mkrom.py --api 5 --built x $$m $(B)/mkrom_x.img 2>> $(B)/mkrom.log; then \
 	    echo "FAIL mkrom: missing source accepted"; exit 1; fi; \
-	grep -q duplicate $(B)/mkrom.log && grep -q "over the limit" $(B)/mkrom.log; \
+	printf 'a\tfs/test/rom_fixture/hello.txt\tx\n' > $$m; \
+	if python3 -B tools/mkrom.py --api 5 --built x $$m $(B)/mkrom_x.img 2>> $(B)/mkrom.log; then \
+	    echo "FAIL mkrom: third column x accepted"; exit 1; fi; \
+	python3 -B tools/mkrom.py --api 5 --built x fs/test/rom_fixture/manifest.txt $(B)/mkrom_x.img; \
+	python3 -B tools/test_mkrom.py $(B)/mkrom_x.img > /dev/null; \
+	grep -q duplicate $(B)/mkrom.log && grep -q "over the limit" $(B)/mkrom.log && grep -q "third column" $(B)/mkrom.log; \
 	echo "PASS mkrom"; touch $@
 
 $(B)/screenshot.ok: tools/test_screenshot.py tools/screenshot.py

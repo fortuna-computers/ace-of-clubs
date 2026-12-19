@@ -78,6 +78,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   mount point.
 - `/sys` is read-only: create, remove, `touch` and `mkdir` refused, reads
   and `cd` work; `cat` of a directory fails.
+- Compressed files on `/sys` (16.61, `tests/zipped.txt`, 36 KB): `wc -c`, `ls -l` size, `sed`/`tail`/`head` (reads near the end), two `cat`s in a row (buffers freed), the doc page `README.md`, `cp` + `cmp`. Inflate errors (`EIO`, `ENOMEM`) cannot be provoked: review only. Hand check: open a few Help pages, follow links, they look as before.
 - Paths: `..`, `.`, repeated slashes, relative paths from `/`, `..` past the
   root.
 - Files: a 108 KB file and a 276 KB binary copied and compared; append,

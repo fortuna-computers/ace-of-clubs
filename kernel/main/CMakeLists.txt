@@ -52,7 +52,7 @@ idf_component_register(SRC_DIRS "."
                        INCLUDE_DIRS ".."
                        PRIV_INCLUDE_DIRS "../../sdk/include"   # termios.h, shared with programs
                                          "../../sdk/fortuna_client"
-                       PRIV_REQUIRES freertos esp_psram esp_common
+                       PRIV_REQUIRES freertos esp_psram esp_common esp_rom
                                      vfs fatfs sdmmc esp_driver_sdspi
                                      esp_driver_spi esp_driver_i2s
                                      esp_driver_i2c esp_driver_gpio esp_driver_tsens

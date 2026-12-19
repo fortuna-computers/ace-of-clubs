@@ -11,11 +11,11 @@ static const uint8_t hello[] = "Hello!";   // 7 bytes, NUL included
 static const uint8_t empty[1];
 
 static const fs_rom_file_t files[] = {
-    { "README", hello, 3, false },
-    { "empty", empty, 0, false },
-    { "hello.txt", hello, sizeof hello, false },
-    { "test/a", hello, 3, false },
-    { "test/b", empty, 0, false },
+    { "README", hello, 3, 3, false, false },
+    { "empty", empty, 0, 0, false, false },
+    { "hello.txt", hello, sizeof hello, sizeof hello, false, false },
+    { "test/a", hello, 3, 3, false, false },
+    { "test/b", empty, 0, 0, false, false },
 };
 #define COUNT (sizeof files / sizeof files[0])
 
@@ -111,12 +111,12 @@ static void test_listing(void)
 
 // Two levels, as /sys/lualib/socket/ (LuaSocket's layout, task 8.13).
 static const fs_rom_file_t deep[] = {
-    { "lualib/ace.so", hello, 3, false },
-    { "lualib/socket.lua", hello, 3, false },
-    { "lualib/socket/core.so", hello, 3, false },
-    { "lualib/socket/http.lua", hello, 3, false },
-    { "lualib/mime/core.so", hello, 3, false },
-    { "lualib/mime.lua", hello, 3, false },
+    { "lualib/ace.so", hello, 3, 3, false, false },
+    { "lualib/socket.lua", hello, 3, 3, false, false },
+    { "lualib/socket/core.so", hello, 3, 3, false, false },
+    { "lualib/socket/http.lua", hello, 3, 3, false, false },
+    { "lualib/mime/core.so", hello, 3, 3, false, false },
+    { "lualib/mime.lua", hello, 3, 3, false, false },
 };
 #define DEEP_COUNT (sizeof deep / sizeof deep[0])
 
@@ -160,21 +160,22 @@ static size_t make_image(uint8_t *img, const char *const *names, const uint32_t 
 {
     memset(img, 0, IMG_MAX);
     memcpy(img, "AROM", 4);
-    put32(img, 4, 1);
+    put32(img, 4, 2);
     put32(img, 8, API);
     put32(img, 12, n);
     strcpy((char *)img + 20, "2026-12-14 15:42");
-    size_t pos = 48 + n * 12, str = pos;
+    size_t pos = 48 + n * 20, str = pos;
     for (uint32_t i = 0; i < n; i++) {
-        put32(img, 48 + i * 12, (uint32_t)pos);
+        put32(img, 48 + i * 20, (uint32_t)pos);
         strcpy((char *)img + pos, names[i]);
         pos += strlen(names[i]) + 1;
     }
     (void)str;
     for (uint32_t i = 0; i < n; i++) {
         pos = (pos + 3) & ~(size_t)3;
-        put32(img, 48 + i * 12 + 4, (uint32_t)pos);
-        put32(img, 48 + i * 12 + 8, sizes[i]);
+        put32(img, 48 + i * 20 + 4, (uint32_t)pos);
+        put32(img, 48 + i * 20 + 8, sizes[i]);
+        put32(img, 48 + i * 20 + 12, sizes[i]);   // stored; flags stay 0
         memset(img + pos, 'a' + (int)i, sizes[i]);
         pos += sizes[i];
     }
@@ -238,8 +239,8 @@ static void test_image_header_refusals(void)
     bad[0] = 'X';
     assert(!parse(bad, len, err) && strcmp(err, "not a ROM image") == 0);
     memcpy(bad, img, sizeof bad);
-    put32(bad, 4, 2);
-    assert(!parse(bad, len, err) && strcmp(err, "image format 2, kernel reads 1") == 0);
+    put32(bad, 4, 1);
+    assert(!parse(bad, len, err) && strcmp(err, "image format 1, kernel reads 2") == 0);
     memcpy(bad, img, sizeof bad);
     put32(bad, 8, API + 1);
     assert(!parse(bad, len, err) && strcmp(err, "image built for API 8, kernel has API 7") == 0);
@@ -256,30 +257,31 @@ static void test_image_table_refusals(void)
     size_t len = make_image(img, N3, S3, 3);
 
     memcpy(bad, img, sizeof bad);
-    put32(bad, 48 + 12, 4000);                          // entry 1 name_off out of range
+    put32(bad, 48 + 20, 4000);                          // entry 1 name_off out of range
     assert(!parse(bad, len, err) && strcmp(err, "entry 1: name outside the image") == 0);
 
     memcpy(bad, img, sizeof bad);
-    put32(bad, 48 + 12, 10);                            // inside the table
+    put32(bad, 48 + 20, 10);                            // inside the table
     assert(!parse(bad, len, err) && strstr(err, "entry 1: name") == err);
 
     memcpy(bad, img, sizeof bad);
-    put32(bad, 48 + 24 + 4, (uint32_t)len - 3);         // entry 2: data past the end
+    put32(bad, 48 + 40 + 4, (uint32_t)len - 3);         // entry 2: data past the end
     assert(!parse(bad, len, err) && strcmp(err, "entry 2: data past the end") == 0);
 
     memcpy(bad, img, sizeof bad);
-    put32(bad, 48 + 24 + 4, 0xFFFFFFFCu);               // data_off + size overflows 32 bits
+    put32(bad, 48 + 40 + 4, 0xFFFFFFFCu);               // data_off + size overflows 32 bits
     assert(!parse(bad, len, err) && strcmp(err, "entry 2: data past the end") == 0);
 
     // Name without NUL: the last name runs to the image's end.
     memcpy(bad, img, sizeof bad);
-    size_t last = 48 + 36;                              // strings start; "tests/x" is the last
+    size_t last = 48 + 60;                              // strings start; "tests/x" is the last
     size_t nul = last + strlen("empty") + 1 + strlen("hello") + 1 + strlen("tests/x");
     bad[nul] = 'z';
     put32(bad, 16, (uint32_t)nul + 1);
     for (int i = 0; i < 3; i++) {                       // every file empty, at the end
-        put32(bad, 48 + i * 12 + 4, (uint32_t)nul + 1);
-        put32(bad, 48 + i * 12 + 8, 0);
+        put32(bad, 48 + i * 20 + 4, (uint32_t)nul + 1);
+        put32(bad, 48 + i * 20 + 8, 0);
+        put32(bad, 48 + i * 20 + 12, 0);
     }
     assert(!parse(bad, nul + 1, err) && strcmp(err, "entry 2: name not terminated") == 0);
 
@@ -287,6 +289,20 @@ static void test_image_table_refusals(void)
     memcpy(bad, img, sizeof bad);
     put32(bad, 48, (uint32_t)(last + strlen("empty")));
     assert(!parse(bad, len, err) && strcmp(err, "entry 0: empty name") == 0);
+
+    // Format 2 fields: flags and stored size.
+    len = make_image(img, N3, S3, 3);
+    memcpy(bad, img, sizeof bad);
+    put32(bad, 48 + 20 + 16, 4);                        // entry 1: bit 2 is not a flag
+    assert(!parse(bad, len, err) && strcmp(err, "entry 1: unknown flags 0x4") == 0);
+    memcpy(bad, img, sizeof bad);
+    put32(bad, 48 + 20 + 12, 4);                        // plain, stored 4 != size 5
+    assert(!parse(bad, len, err) && strcmp(err, "entry 1: stored size differs") == 0);
+    memcpy(bad, img, sizeof bad);
+    put32(bad, 48 + 20 + 16, 1);                        // compressed: stored may differ...
+    assert(parse(bad, len, err));
+    put32(bad, 48 + 20 + 12, (uint32_t)len);            // ...but not run past the end
+    assert(!parse(bad, len, err) && strcmp(err, "entry 1: data past the end") == 0);
 
     const char *const unordered[] = { "b", "a" };
     const uint32_t sz[] = { 1, 1 };
@@ -309,8 +325,11 @@ static void test_image_exec_flag(void)
     char err[100];
     size_t len = make_image(img, names, sizes, 6);
     for (int i = 0; i < 6; i++) {
+        // mkrom.py sets the flag; the reader only passes it on.
+        if (data[i][0] == '\x7f' && strlen(data[i]) >= 4) put32(img, 48 + i * 20 + 16, 2);
+        if (data[i][0] == '#' && strlen(data[i]) >= 2) put32(img, 48 + i * 20 + 16, 2);
         uint32_t off;
-        memcpy(&off, img + 48 + i * 12 + 4, 4);
+        memcpy(&off, img + 48 + i * 20 + 4, 4);
         memcpy(img + off, data[i], sizes[i]);
     }
     fs_rom_header_t h;
@@ -331,15 +350,20 @@ static void test_image_from_mkrom(const char *path)
     fclose(f);
     char err[100];
     fs_rom_header_t h;
-    fs_rom_file_t files[3];
+    fs_rom_file_t files[4];
     assert(fs_rom_image_header(img, len, 5, &h, err, sizeof err));
-    assert(h.count == 3 && h.image_size == len && strcmp(h.built, "2026-01-02 03:04") == 0);
+    assert(h.count == 4 && h.image_size == len && strcmp(h.built, "2026-01-02 03:04") == 0);
     assert(fs_rom_image_files(img, len, &h, files, err, sizeof err));
     assert(strcmp(files[0].name, "empty") == 0 && files[0].size == 0);
     assert(strcmp(files[1].name, "hello.txt") == 0 && files[1].size == 6);
+    assert(!files[1].compressed && files[1].stored == 6);   // marked z, too small to pay
     assert(memcmp(files[1].data, "hello\n", 6) == 0);
     assert(strcmp(files[2].name, "tests/sub") == 0 && files[2].size == 12);
     assert(memcmp(files[2].data, "in a folder\n", 12) == 0);
+    assert(strcmp(files[3].name, "zipped.txt") == 0 && files[3].size == 3600);
+    assert(files[3].compressed && files[3].stored < files[3].size / 2);
+    assert(files[3].data[0] == 0x78);                       // a zlib header
+    assert(!files[0].compressed && !files[2].compressed && !files[3].exec);
     assert(((uintptr_t)files[1].data & 3) == 0 && (files[2].data - img) % 4 == 0);
     assert(!fs_rom_image_header(img, len, 6, &h, err, sizeof err));
 }

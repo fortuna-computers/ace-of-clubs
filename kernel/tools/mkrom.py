@@ -3,16 +3,22 @@
 
 usage: mkrom.py --api N --built "YYYY-MM-DD HH:MM" [--max-size BYTES] MANIFEST OUT
 
-MANIFEST has one file per line: name<TAB>source path. OUT is rewritten only if
+MANIFEST has one file per line: name<TAB>source path[<TAB>z]. A "z" file is
+stored deflated (zlib) when that saves at least 10%; the ROM disk driver
+inflates it on open. OUT is rewritten only if
 its bytes change, so the build sees no change on a no-op rebuild.
 """
 import argparse
 import os
 import struct
 import sys
+import zlib
 
 HEADER = 48
-ENTRY = 12
+ENTRY = 20              # name_off, data_off, size, stored, flags
+FLAG_COMPRESSED = 1
+FLAG_EXEC = 2
+FORMAT = 2
 
 
 def die(msg):
@@ -27,14 +33,17 @@ def read_manifest(path):
             line = line.rstrip("\n")
             if not line:
                 continue
-            name, sep, src = line.partition("\t")
+            name, sep, rest = line.partition("\t")
             if not sep or not name:
                 die(f"{path}:{n}: expected name<TAB>source, with a non-empty name")
+            src, sep, mark = rest.partition("\t")
+            if sep and mark != "z":
+                die(f"{path}:{n}: third column {mark!r}, expected z")
             if name in files:
                 die(f"{path}:{n}: duplicate name {name!r}")
             try:
                 with open(src, "rb") as g:
-                    files[name] = g.read()
+                    files[name] = (g.read(), bool(sep))
             except OSError as e:
                 die(f"{path}:{n}: {src}: {e.strerror}")
     return files
@@ -52,13 +61,21 @@ def build(files, api, built):
     table = b""
     data = b""
     for name in names:
+        plain, want_z = files[name]
+        stored, flags = plain, 0
+        if plain[:4] == b"\x7fELF" or plain[:2] == b"#!":
+            flags |= FLAG_EXEC
+        if want_z:
+            z = zlib.compress(plain, 9)
+            if len(z) <= len(plain) * 0.9:   # not worth inflating otherwise
+                stored, flags = z, flags | FLAG_COMPRESSED
         pad = -pos % 4
         data += b"\0" * pad
         pos += pad
-        table += struct.pack("<III", name_off[name], pos, len(files[name]))
-        data += files[name]
-        pos += len(files[name])
-    head = struct.pack("<4sIIII24s4x", b"AROM", 1, api, len(names), pos,
+        table += struct.pack("<IIIII", name_off[name], pos, len(plain), len(stored), flags)
+        data += stored
+        pos += len(stored)
+    head = struct.pack("<4sIIII24s4x", b"AROM", FORMAT, api, len(names), pos,
                        built.encode("ascii"))
     assert len(head) == HEADER, len(head)
     return head + table + strings + data

@@ -16,12 +16,14 @@
 
 typedef struct {
     const char *name;        // "README", "test/hello.txt"
-    const uint8_t *data;
-    uint32_t size;           // bytes
-    bool exec;               // a program: starts with "\x7fELF" or "#!"
+    const uint8_t *data;     // the stored bytes: plain, or zlib data if compressed
+    uint32_t size;           // bytes of the file itself (after inflating)
+    uint32_t stored;         // bytes in the image (== size unless compressed)
+    bool compressed;         // data must be inflated before use (fs_rom_read cannot)
+    bool exec;               // a program: starts with "\x7fELF" or "#!" (flag set by mkrom.py)
 } fs_rom_file_t;
 
-#define FS_ROM_IMAGE_FORMAT 1
+#define FS_ROM_IMAGE_FORMAT 2
 #define FS_ROM_HEADER_SIZE  48
 
 typedef struct {
@@ -42,7 +44,8 @@ bool fs_rom_image_header(const void *img, size_t len, uint32_t kernel_api,
 // Check the table of a header-checked image (len >= h->image_size) and fill
 // files[h->count] with pointers into img. On false, err names the entry
 // ("entry 17: data past the end", "entry 3: name not terminated",
-// "entry 5: names out of order").
+// "entry 5: names out of order", "entry 2: stored size differs",
+// "entry 4: unknown flags 0x4").
 bool fs_rom_image_files(const void *img, size_t len, const fs_rom_header_t *h,
                         fs_rom_file_t *files, char *err, size_t errlen);
 
@@ -63,8 +66,8 @@ bool fs_rom_is_dir(const fs_rom_file_t *files, size_t count, const char *path);
 bool fs_rom_dir_next(const fs_rom_file_t *files, size_t count, const char *dir, size_t *cursor,
                      char name[FS_ROM_NAME_MAX + 1], const fs_rom_file_t **file);
 
-// Copy up to len bytes of file f, starting at offset, into dst. Returns the
-// bytes copied: 0 at or past the end.
+// Copy up to len bytes of the plain file f (not f->compressed), starting at
+// offset, into dst. Returns the bytes copied: 0 at or past the end.
 size_t fs_rom_read(const fs_rom_file_t *f, uint64_t offset, void *dst, size_t len);
 
 // Sum of the file sizes: the disk's size.

@@ -1,7 +1,9 @@
 // The ROM disk: a read-only VFS driver at /sys over the image in the `rom`
 // flash partition (kernel/tools/mkrom.py writes it; the format is read by
 // fs_rom_dir.c). The partition is mapped through the flash MMU at mount, so a
-// read is a memcpy from the mapped flash.
+// read is a memcpy from the mapped flash. A file stored compressed (mkrom.py,
+// DECISIONS "Compressed files on the ROM disk (16.61)") is inflated whole into
+// a PSRAM buffer at open and read from there until close.
 #include "fs_rom.h"
 
 #include <dirent.h>
@@ -14,7 +16,9 @@
 #include <unistd.h>
 
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "esp_partition.h"
+#include "miniz.h"   // the chip ROM's tinfl
 #include "esp_vfs.h"
 #include "esp_vfs_ops.h"
 #include "freertos/FreeRTOS.h"
@@ -27,6 +31,7 @@ static const char *TAG = "fs";
 
 typedef struct {
     const fs_rom_file_t *file;   // NULL: slot free
+    uint8_t *buf;                // the inflated bytes of a compressed file; else NULL
     uint64_t pos;
 } open_file_t;
 
@@ -68,6 +73,36 @@ static open_file_t *get_open(int fd)
     return &open_files[fd];
 }
 
+// Inflate compressed file f into a new PSRAM buffer; NULL with errno set (and
+// the reason logged) on failure. The decompressor (~11 KB) is on the heap, not
+// the stack: the caller is a program's task.
+static uint8_t *inflate_file(const fs_rom_file_t *f)
+{
+    uint8_t *buf = heap_caps_malloc(f->size, MALLOC_CAP_SPIRAM);
+    tinfl_decompressor *d = malloc(sizeof *d);
+    if (buf == NULL || d == NULL) {
+        ESP_LOGE(TAG, ROM_PATH "/%s: no memory to inflate %u bytes", f->name, (unsigned)f->size);
+        free(buf);
+        free(d);
+        errno = ENOMEM;
+        return NULL;
+    }
+    tinfl_init(d);
+    size_t in_len = f->stored, out_len = f->size;
+    tinfl_status st = tinfl_decompress(d, f->data, &in_len, buf, buf, &out_len,
+                                       TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_COMPUTE_ADLER32 |
+                                           TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+    free(d);
+    if (st != TINFL_STATUS_DONE || out_len != f->size) {
+        ESP_LOGE(TAG, ROM_PATH "/%s: inflate failed (status %d, %u of %u bytes)", f->name, (int)st,
+                 (unsigned)out_len, (unsigned)f->size);
+        free(buf);
+        errno = EIO;
+        return NULL;
+    }
+    return buf;
+}
+
 static int rom_open(void *ctx, const char *path, int flags, int mode)
 {
     (void)ctx;
@@ -85,21 +120,40 @@ static int rom_open(void *ctx, const char *path, int flags, int mode)
         errno = ENOENT;
         return -1;
     }
+    uint8_t *buf = NULL;   // inflate before taking a slot: not inside the critical section
+    if (f->compressed && (buf = inflate_file(f)) == NULL)
+        return -1;
     int fd = -1;
     taskENTER_CRITICAL(&open_files_lock);
     for (int i = 0; i < MAX_OPEN_FILES; i++) {
         if (open_files[i].file == NULL) {
-            open_files[i] = (open_file_t){ .file = f, .pos = 0 };
+            open_files[i] = (open_file_t){ .file = f, .buf = buf, .pos = 0 };
             fd = i;
             break;
         }
     }
     taskEXIT_CRITICAL(&open_files_lock);
     if (fd < 0) {
+        free(buf);
         ESP_LOGW(TAG, ROM_PATH "%s: all %d open files in use", path, MAX_OPEN_FILES);
         errno = ENFILE;
     }
     return fd;
+}
+
+// Copy up to len bytes of the open file at offset: from the inflated buffer
+// when there is one, else straight from the mapped flash.
+static size_t read_at(const open_file_t *o, uint64_t offset, void *dst, size_t len)
+{
+    if (o->buf == NULL)
+        return fs_rom_read(o->file, offset, dst, len);
+    if (offset >= o->file->size)
+        return 0;
+    size_t left = (size_t)(o->file->size - offset);
+    if (len > left)
+        len = left;
+    memcpy(dst, o->buf + offset, len);
+    return len;
 }
 
 static ssize_t rom_read(void *ctx, int fd, void *dst, size_t size)
@@ -108,7 +162,7 @@ static ssize_t rom_read(void *ctx, int fd, void *dst, size_t size)
     open_file_t *o = get_open(fd);
     if (o == NULL)
         return -1;
-    size_t n = fs_rom_read(o->file, o->pos, dst, size);
+    size_t n = read_at(o, o->pos, dst, size);
     o->pos += n;
     return (ssize_t)n;
 }
@@ -123,7 +177,7 @@ static ssize_t rom_pread(void *ctx, int fd, void *dst, size_t size, off_t offset
         errno = EINVAL;
         return -1;
     }
-    return (ssize_t)fs_rom_read(o->file, (uint64_t)offset, dst, size);
+    return (ssize_t)read_at(o, (uint64_t)offset, dst, size);
 }
 
 static off_t rom_lseek(void *ctx, int fd, off_t offset, int whence)
@@ -154,6 +208,8 @@ static int rom_close(void *ctx, int fd)
     open_file_t *o = get_open(fd);
     if (o == NULL)
         return -1;
+    free(o->buf);
+    o->buf = NULL;
     o->file = NULL;
     return 0;
 }

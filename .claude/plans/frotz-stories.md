@@ -3,8 +3,8 @@
 ## Goal
 
 Put the story files that `/sys/zcode/` will ship in the repo (`programs/zcode/`), each
-with its source and license, and have the ROM disk pack them. **Then stop and report**
-to Andre (sizes and licenses); 14.28b starts after his OK.
+with its source and license, and have the ROM disk pack them. **Then report** (sizes
+and licenses) and go on: Andre approved in advance (frotz.md "Frotz (14.28)").
 
 ## Decisions
 
@@ -39,7 +39,8 @@ modules/apps/frotz.md "Frotz (14.28)" (about five games in the ROM). Exact choic
 3. `kernel/main/rom.cmake:353`: add `zcode` to `rom_subdirs`. Build; check the ROM
    manifest (or `ls /sys/zcode` on the board) lists every file.
 4. Commit (`git add -A`).
-5. Report to Andre and stop: the table of step 2, the total bytes, plain and deflated
+5. Report in `.claude/QUEUE_REPORT.md` (or to Andre when interactive) and finish the
+   task, don't wait: the table of step 2, the total bytes, plain and deflated
    (`gzip -9 -c | wc -c` per file on the PC), and any candidate dropped and why.
 
 ## Tests

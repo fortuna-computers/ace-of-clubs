@@ -114,17 +114,17 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 14.26 CP/M emulator `cpm` on RunCPM (vendored): A: read-only in `/sys/cpm/A` (CP/M tools + ten apps, compressed), B: on `/sd/cpm/B`. Decisions: cpm.md "CP/M emulator (14.26)". Split below. |  |  |  |
-| &nbsp;&nbsp;&nbsp;14.26a Collect drive A:'s files (checked under RunCPM on the PC, set up for VT100) into `programs/sh/cpm/disk/`, measure plain and deflated size; stop for Andre's OK. (done: 1.29 MB plain, 0.69 MB deflated; waits for Andre's OK before 14.26b) |  | S |  |
+| &nbsp;&nbsp;&nbsp;14.26a Collect drive A:'s files (checked under RunCPM on the PC, set up for VT100) into `programs/sh/cpm/disk/`, measure plain and deflated size; stop for Andre's OK. (done: 1.29 MB plain, 0.69 MB deflated; Andre's OK 2026-12-19) |  | S |  |
 | &nbsp;&nbsp;&nbsp;14.26b `cpm` program on RunCPM: console, drive table, B: on the SD, R/O A:, `cpm.t`, `doc/user/apps/shell/cpm.md` (first step is a smoke test). After 14.26a. | plan: cpm-emulator | M |  |
 | &nbsp;&nbsp;&nbsp;14.26c A: in the ROM disk (`COMPRESS`), Start menu `[Emulators]`, tests and docs. After 14.26b and 16.61. | plan: cpm-rom-drive | S |  |
 | 14.27 CHIP-8 emulator `chip8` (CHIP-8, SUPER-CHIP, XO-CHIP), on the game library, written by us; 10 games + the test suite in `/sys/chip8`. Decisions: chip8.md "CHIP-8 emulator (14.27)". Split below. | ✅ | a: S, b: M, c: M, d: S |  |
-| &nbsp;&nbsp;&nbsp;14.27a Collect the ROMs (5 classics, 5 licensed homebrew, Timendus's test suite) into `programs/chip8/` with `SOURCES.md`; stop for Andre's OK. | plan: chip8-roms | S |  |
+| &nbsp;&nbsp;&nbsp;14.27a Collect the ROMs (5 classics, 5 licensed homebrew, Timendus's test suite) into `programs/chip8/` with `SOURCES.md` (Andre's OK given in advance). | plan: chip8-roms | S |  |
 | &nbsp;&nbsp;&nbsp;14.27b Core interpreter (pure C, three variants, quirks), host-tested on the test-suite ROMs. After 14.27a. | plan: chip8-core | M |  |
 | &nbsp;&nbsp;&nbsp;14.27c Front end on the game library: screen diff as rectangles, keypad, buzzer, options, `-t`, `chip8.t`, `doc/user/apps/gui/chip8.md`. After 14.27b. | plan: chip8-front | M |  |
 | &nbsp;&nbsp;&nbsp;14.27d Picker, folder index `chip8.txt`, Start menu `[Emulators]`, Files opens `.ch8 .sc8 .xo8`. After 14.27c. | plan: chip8-picker | S |  |
 | 14.28 Frotz (vendored core): window program `frotz` with our own Z-machine screen widget, text `dfrotz`, ~5 free stories in `/sys/zcode`, `[Emulators]` entry. Decisions: frotz.md "Frotz (14.28)". Split below. | ✅ | a: S, b: S, c: M, d: M, e: S, f: S |  |
-| &nbsp;&nbsp;&nbsp;14.28a Collect the story files (Zork I if its MIT release has the story, IF Archive freeware) into `programs/zcode/` with `SOURCES.md`; stop for Andre's OK. | plan: frotz-stories | S |  |
-| &nbsp;&nbsp;&nbsp;14.28b Vendor Frotz's core into `programs/lib/frotz/`, upstream's dumb front end as `dfrotz` (first step is a smoke test with sizes: stop), `dfrotz.t` with `czech.z5`, `doc/user/apps/shell/dfrotz.md`. After 14.28a. | plan: frotz-core | S |  |
+| &nbsp;&nbsp;&nbsp;14.28a Collect the story files (Zork I if its MIT release has the story, IF Archive freeware) into `programs/zcode/` with `SOURCES.md` (Andre's OK given in advance). | plan: frotz-stories | S |  |
+| &nbsp;&nbsp;&nbsp;14.28b Vendor Frotz's core into `programs/lib/frotz/`, upstream's dumb front end as `dfrotz` (first step is a smoke test with sizes, reported, then go on), `dfrotz.t` with `czech.z5`, `doc/user/apps/shell/dfrotz.md`. After 14.28a. | plan: frotz-core | S |  |
 | &nbsp;&nbsp;&nbsp;14.28c Z-machine screen widget `zscreen` (rewrapping history, upper grid, styles, scrollbar), host-tested, with a demo window. After 14.28b. | plan: frotz-screen | M |  |
 | &nbsp;&nbsp;&nbsp;14.28d OS layer: `frotz STORY` plays in the window (input line, timed/single-key input, save/restore dialogs, menus, beeps), `doc/user/apps/gui/frotz.md`. After 14.28c. | plan: frotz-window | M |  |
 | &nbsp;&nbsp;&nbsp;14.28e Picker, `zcode.txt` index, Start menu `[Emulators]`, Files opens `.z*`. After 14.28d. | plan: frotz-picker | S |  |

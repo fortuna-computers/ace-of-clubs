@@ -4,7 +4,8 @@
 
 Put the ROMs that `/sys/chip8/` will ship in the repo (`programs/chip8/`), each with
 its source, license, platform and the settings it wants, and the ROM disk packing them.
-**Then stop and report** the list to Andre; 14.27b starts after his OK.
+**Then report** the list and go on: Andre approved in advance (2026-12-19), shipping
+only ROMs whose terms allow redistribution.
 
 ## Decisions
 
@@ -44,7 +45,8 @@ Exact choices here:
    folder would be taken for a program). Build, and check with `ls /sys/chip8` on
    the board (or in the ROM manifest) that every file is there.
 4. Commit (`git add -A`, as DEVELOP does).
-5. Report to Andre and stop: the table of step 2, the total bytes, and every ROM
+5. Report in `.claude/QUEUE_REPORT.md` (or to Andre when interactive) and finish the
+   task, don't wait: the table of step 2, the total bytes, and every ROM
    whose wanted settings differ from its mode's defaults (instructions per frame:
    chip8 15, schip 30, xochip 1000; quirk sets of the decision entry). 14.27d handles
    those through the folder index.

@@ -35,8 +35,13 @@ modules/apps/cpm.md "CP/M emulator (14.26)". What the code needs beyond it:
 ## Steps
 
 1. Smoke test first: vendor RunCPM, write the minimal layer (console and files on
-   `/sd/cpm`), build, run on the board with an `A/0/` copied by hand to the SD holding
-   `MBASIC.COM` from 14.26a. If the CCP prompt doesn't appear or the core misbehaves,
+   `/sd/cpm`), build, run on the board with `MBASIC.COM` (from 14.26a's
+   `programs/sh/cpm/disk/`) in `/sd/cpm/A/0/`, put there without Andre: over the serial
+   line read the board's IP, note `remote.password`, `config set remote.password` to a
+   temporary one and start `httpd` (as `test/board/httpd.t:13-16`), then from the PC
+   `ACE_HOST=<ip> ACE_PASSWORD=<pw> kernel/tools/ace-upload.sh <files> /sd/cpm/A/0/`
+   (`doc/user/apps/shell/httpd.md`), then stop `httpd` and restore the password (unset
+   it if it was unset). No Wi-Fi or a failed upload: stop and report. If the CCP prompt doesn't appear or the core misbehaves,
    stop and report to Andre.
 2. Drive table, B: creation on first run (`mkdir -p /sd/cpm/B/0`), no-SD path, raw
    mode restore, read-only A:.

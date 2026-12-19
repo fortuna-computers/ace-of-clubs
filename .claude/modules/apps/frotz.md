@@ -50,6 +50,12 @@ Created by 14.28b; 14.28a and c-f add their files.
     the window asks "Quit? Unsaved progress is lost."; v6 stories refused with an error
     box; undo is Frotz's own (the game's `undo` command), no menu item; selection and
     copy come last (14.28f).
+  - **Approved in advance (2026-12-19).** Andre's OK on 14.28a's stories and 14.28b's smoke
+    is given ahead: sessions report in `QUEUE_REPORT.md` (or the conversation) and go on.
+    Ship only stories whose terms allow redistribution. The core is a private shared
+    library if its share is over ~80 KB, else a copy in each program. Missing libc pieces
+    (sscanf, strtok, atof, getopt) may be added to the SDK (`sdk/symbols.txt`), listed in
+    the report.
 
 ## Open
 

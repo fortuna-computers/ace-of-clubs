@@ -30,7 +30,8 @@ Created by 14.26b; 14.26a and 14.26c add their files.
     already set up for VT100/ANSI (works in `term` and on the UART).
   - **Measure first.** 14.26a collects the files and reports plain and deflated sizes per
     app, then stops for Andre's OK before anything goes into `/sys`. Estimate when
-    planned: ~1.2 MB plain, ~0.8 MB deflated, against ~2.1 MB free in `/sys` (more after 16.58).
+    planned: ~1.2 MB plain, ~0.8 MB deflated, against ~2.1 MB free in `/sys` (more after 16.58). Measured: 1.29 MB plain, 0.69 MB deflated; Andre OK'd it
+    (2026-12-19).
   - **Compressed.** Every file on A: is marked `COMPRESS` (16.61's mechanism), so 14.26c
     comes after 16.61; if 16.61 is not done then, A: goes in plain.
   - **Leaving:** RunCPM's `EXIT.COM` on A:. Start menu: `[Emulators]` (gui.md, "Start menu

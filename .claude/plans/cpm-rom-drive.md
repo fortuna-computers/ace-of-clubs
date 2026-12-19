@@ -7,7 +7,8 @@ The files of `programs/sh/cpm/disk/A/` (14.26a) go into `/sys/cpm/A/`, compresse
 
 ## Before starting
 
-Needs 14.26a (with Andre's OK on its measurement), 14.26b and 16.61 (compressed files
+Needs 14.26a (Andre OK'd its 0.69 MB deflated, 2026-12-19; if the ROM disk has no room,
+stop and report, don't drop files), 14.26b and 16.61 (compressed files
 on the ROM disk). If 16.61 is not done, add the files plain and say so in the commit.
 
 ## Decisions

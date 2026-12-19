@@ -24,19 +24,22 @@ modules/apps/frotz.md "Frotz (14.28)". Exact choices:
   `program_cflags_dfrotz` if they do not build clean (say which in the commit).
 - Missing libc pieces (STATUS: the ABI lacks sscanf/strtok/atof/getopt): if the link
   fails on one, prefer a small `ACE PATCH` or a local helper in `programs/lib/frotz/`
-  over adding to the ABI; adding a symbol to `sdk/symbols.txt` is an interface change:
-  stop and ask Andre.
+  over adding to the ABI; if a real libc function is the clean fix, add it to the SDK
+  (`sdk/symbols.txt`; approved in advance, frotz.md "Frotz (14.28)") and list it in
+  the report.
 
 ## Steps
 
-1. **Smoke (stop and report):** vendor, write the generated headers, build `dfrotz`,
+1. **Smoke (report, then go on):** vendor, write the generated headers, build `dfrotz`,
    flash, run `dfrotz /sys/zcode/<a .z5>` on the UART with `kshell-drive.sh`
-   (`look`, `inventory`, `quit`, `y`). Report to Andre: it works or what failed, and
+   (`look`, `inventory`, `quit`, `y`). Report (`.claude/QUEUE_REPORT.md`, or to Andre when
+   interactive): it works or what failed, and
    the sizes: `dfrotz` stripped, the core's share (`size` on the objects), the stack and
    heap it needed (`memwatch` or `ps`). From the core's share, recommend: a private
    shared library (`ace_library`, `doc/developer/shared-libraries.md`; only if the core
-   is >~80 KB) or a copy in each of the two programs. Andre decides; that choice goes in
-   frotz.md's decision entry. Stop here.
+   is >~80 KB) or a copy in each of the two programs. The rule is approved in advance:
+   apply it and record the choice in frotz.md's decision entry. Stop only if the smoke
+   fails (it does not run, or it cannot fit).
 2. If the program stack is too small (crashes in the interpreter loop), set
    `program_stack_size_dfrotz` (pattern `rom.cmake:36`) to the measured need + margin.
 3. Board test `test/board/dfrotz.t` (format: `test/board/README.md`): copy

@@ -12,6 +12,7 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include <zlib.h>
 
 #include "http_pool.h"
 #include "net_util.h"
@@ -38,6 +39,54 @@ static volatile int accepts;        // connections the server took
 static volatile int posts;          // POST /kpost requests seen
 static char big_reply[300];
 
+// Compressed bodies for the gzip tests, made in main: gzip (windowBits 16+15) and zlib.
+static const char gz_text[] = "hello gzip world";
+static unsigned char gz_buf[256], zl_buf[256], big_buf[16384];
+static size_t gz_len, zl_len, big_len;
+static unsigned char *big_plain;    // what /gzbig inflates to
+#define BIG_PLAIN 200000
+
+static size_t deflate_to(unsigned char *out, size_t cap, const void *in, size_t n, int wbits)
+{
+    z_stream z;
+    memset(&z, 0, sizeof z);
+    if (deflateInit2(&z, 6, Z_DEFLATED, wbits, 8, Z_DEFAULT_STRATEGY) != Z_OK)
+        return 0;
+    z.next_in = (Bytef *)in;
+    z.avail_in = (uInt)n;
+    z.next_out = out;
+    z.avail_out = (uInt)cap;
+    deflate(&z, Z_FINISH);
+    size_t got = cap - z.avail_out;
+    deflateEnd(&z);
+    return got;
+}
+
+// Sends a response with Content-Encoding enc and the given payload (Content-Length, or chunked
+// in two pieces).
+static void send_encoded(int s, const char *enc, const unsigned char *p, size_t n, bool chunked)
+{
+    char head[200];
+    if (chunked)
+        snprintf(head, sizeof head, "HTTP/1.1 200 OK\r\nContent-Encoding: %s\r\nTransfer-Encoding: chunked\r\n\r\n", enc);
+    else
+        snprintf(head, sizeof head, "HTTP/1.1 200 OK\r\nContent-Encoding: %s\r\nContent-Length: %zu\r\n\r\n", enc, n);
+    send(s, head, strlen(head), 0);
+    if (!chunked) {
+        send(s, p, n, 0);
+        return;
+    }
+    size_t a = n / 2;
+    char sz[32];
+    snprintf(sz, sizeof sz, "%zx\r\n", a);
+    send(s, sz, strlen(sz), 0);
+    send(s, p, a, 0);
+    snprintf(sz, sizeof sz, "\r\n%zx\r\n", n - a);
+    send(s, sz, strlen(sz), 0);
+    send(s, p + a, n - a, 0);
+    send(s, "\r\n0\r\n\r\n", 7, 0);
+}
+
 // One request per call; returns 1 to read another request on this connection.
 static int serve_one(int s)
 {
@@ -60,7 +109,36 @@ static int serve_one(int s)
     }
     memcpy(last_request, req, n + 1);
     const char *reply = NULL;
-    if (strncmp(req, "GET /k1 ", 8) == 0 || strncmp(req, "GET /kshut ", 11) == 0) {
+    if (strncmp(req, "GET /gz ", 8) == 0) {
+        send_encoded(s, "gzip", gz_buf, gz_len, false);
+        reply = "";
+        ko = 1;
+    } else if (strncmp(req, "GET /gzc ", 9) == 0) {
+        send_encoded(s, "gzip", gz_buf, gz_len, true);
+        reply = "";
+        ko = 1;
+    } else if (strncmp(req, "GET /zl ", 8) == 0) {
+        send_encoded(s, "deflate", zl_buf, zl_len, false);
+        reply = "";
+        ko = 1;
+    } else if (strncmp(req, "GET /gzcut ", 11) == 0) {
+        send_encoded(s, "gzip", gz_buf, gz_len - 8, false);   // the stream stops inside its data
+        reply = "";
+    } else if (strncmp(req, "GET /gzbad ", 11) == 0) {
+        static const unsigned char junk[] = { 0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+        send_encoded(s, "gzip", junk, sizeof junk, false);
+        reply = "";
+    } else if (strncmp(req, "GET /gzbig ", 11) == 0) {
+        send_encoded(s, "gzip", big_buf, big_len, false);
+        reply = "";
+        ko = 1;
+    } else if (strncmp(req, "GET /br ", 8) == 0) {
+        reply = "HTTP/1.1 200 OK\r\nContent-Encoding: br\r\nContent-Length: 6\r\n\r\nbrbody";
+        ko = 1;
+    } else if (strncmp(req, "GET /setc ", 10) == 0)
+        reply = "HTTP/1.1 302 Found\r\nSet-Cookie: sid=abc; Path=/\r\nSet-Cookie: t=1; Path=/other\r\n"
+                "Location: /ok\r\nContent-Length: 0\r\n\r\n";
+    else if (strncmp(req, "GET /k1 ", 8) == 0 || strncmp(req, "GET /kshut ", 11) == 0) {
         reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nk1";
         ko = 1;
     } else if (strncmp(req, "GET /kc ", 8) == 0) {
@@ -156,6 +234,9 @@ typedef struct {
     char body[256];
     size_t n;
     int lines, heads, redirecting_heads, status;
+    bool inflated;
+    size_t bign;                // big_body: bytes seen
+    int bigbad;
     char final_url[256];
     char trace[1024];
 } got_t;
@@ -167,6 +248,7 @@ static int c_headers(void *u, const http_resp_t *r, const char *url, bool redire
 {
     got_t *g = u;
     g->heads++;
+    g->inflated = r->inflated;
     if (redirecting)
         g->redirecting_heads++;
     else {
@@ -192,6 +274,16 @@ static void c_trace(void *u, const char *p, const char *t, size_t n)
     got_t *g = u;
     size_t l = strlen(g->trace);
     snprintf(g->trace + l, sizeof g->trace - l, "%s%.*s\n", p, (int)n, t);
+}
+
+// Checks the 200 KB body against big_plain as it arrives.
+static int big_body(void *u, const char *b, size_t n)
+{
+    got_t *s = u;
+    if (s->bign + n > BIG_PLAIN || memcmp(b, big_plain + s->bign, n) != 0)
+        s->bigbad = 1;
+    s->bign += n;
+    return 0;
 }
 
 static int abort_body(void *u, const char *b, size_t n) { (void)u; (void)b; (void)n; return -1; }
@@ -302,6 +394,24 @@ int main(void)
     CHECK(http_run(&rq, err, sizeof err) == -1 && errno == ECONNRESET);
     CHECK(err[0] != '\0');
 
+    // a 302 that sets cookies: the next hop sends the one whose path matches, and so does a later request
+    http_jar *jar = http_jar_new();
+    rq = make(&g, "GET", "/setc", 5);
+    rq.jar = jar;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, "hello world") == 0);
+    CHECK(strstr(last_request, "Cookie: sid=abc\r\n") != NULL && strstr(last_request, "t=1") == NULL);
+    CHECK(http_jar_count(jar) == 2);
+    rq = make(&g, "GET", "/nf", 0);
+    rq.jar = jar;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strstr(last_request, "Cookie: sid=abc\r\n") != NULL);
+    // a Cookie header from the caller wins over the jar
+    const char *own[] = { "Cookie: mine=1" };
+    rq.headers = own;
+    rq.nheaders = 1;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strstr(last_request, "Cookie: mine=1\r\n") != NULL &&
+          strstr(last_request, "sid=") == NULL);
+    http_jar_free(jar);
+
     // a callback that aborts
     rq = make(&g, "GET", "/ok", 0);
     rq.on_body = abort_body;
@@ -339,6 +449,71 @@ int main(void)
     pthread_join(ct, NULL);
     stall_hold = 0;
 
+
+    // --- gzip (17.5b)
+    gz_len = deflate_to(gz_buf, sizeof gz_buf, gz_text, strlen(gz_text), 16 + 15);
+    zl_len = deflate_to(zl_buf, sizeof zl_buf, gz_text, strlen(gz_text), 15);
+    big_plain = malloc(BIG_PLAIN);
+    for (size_t i = 0; i < BIG_PLAIN; i++)
+        big_plain[i] = (unsigned char)('a' + i % 10 + (i / 1000) % 7);
+    big_len = deflate_to(big_buf, sizeof big_buf, big_plain, BIG_PLAIN, 16 + 15);
+    CHECK(gz_len > 0 && zl_len > 0 && big_len > 0);
+    static const char *const gz_paths[] = { "/gz", "/gzc", "/zl" };
+    for (size_t i = 0; i < sizeof gz_paths / sizeof *gz_paths; i++) {
+        rq = make(&g, "GET", gz_paths[i], 0);
+        rq.gzip = true;
+        CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, gz_text) == 0 && g.inflated);
+        CHECK(strstr(last_request, "Accept-Encoding: gzip, deflate\r\n") != NULL);
+    }
+    // the caller's own Accept-Encoding is not doubled
+    {
+        const char *ae[] = { "Accept-Encoding: gzip" };
+        rq = make(&g, "GET", "/gz", 0);
+        rq.gzip = true;
+        rq.headers = ae;
+        rq.nheaders = 1;
+        CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, gz_text) == 0);
+        CHECK(strstr(last_request, "Accept-Encoding: gzip, deflate") == NULL && strstr(last_request, "Accept-Encoding: gzip\r\n") != NULL);
+    }
+    // a truncated stream, and corrupt bytes
+    rq = make(&g, "GET", "/gzcut", 0);
+    rq.gzip = true;
+    CHECK(http_run(&rq, err, sizeof err) == -1 && errno == EPROTO && strstr(err, "127.0.0.1") != NULL);
+    rq = make(&g, "GET", "/gzbad", 0);
+    rq.gzip = true;
+    CHECK(http_run(&rq, err, sizeof err) == -1 && errno == EPROTO);
+    // gzip off: the bytes pass as they came; br is never inflated
+    rq = make(&g, "GET", "/gz", 0);
+    CHECK(http_run(&rq, err, sizeof err) == 0 && g.n == gz_len && memcmp(g.body, gz_buf, gz_len) == 0 && !g.inflated);
+    CHECK(strstr(last_request, "Accept-Encoding") == NULL);
+    rq = make(&g, "GET", "/br", 0);
+    rq.gzip = true;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, "brbody") == 0 && !g.inflated);
+    // a body that inflates to 200 KB arrives whole and in order
+    {
+        rq = make(&g, "GET", "/gzbig", 0);
+        rq.gzip = true;
+        rq.on_body = big_body;
+        CHECK(http_run(&rq, err, sizeof err) == 0 && g.bign == BIG_PLAIN && !g.bigbad);
+    }
+    // with a pool: a gzip body that ends where Content-Length ends keeps the connection
+    {
+        http_pool *gp = http_pool_new(2, 30);
+        int ga = accepts;
+        for (int i = 0; i < 2; i++) {
+            rq = make(&g, "GET", "/gz", 0);
+            rq.gzip = true;
+            rq.pool = gp;
+            CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, gz_text) == 0);
+        }
+        CHECK(http_pool_idle(gp) == 1 && accepts == ga + 1);
+        rq = make(&g, "GET", "/gzcut", 0);      // a bad stream is not kept
+        rq.gzip = true;
+        rq.pool = gp;
+        CHECK(http_run(&rq, err, sizeof err) == -1 && errno == EPROTO);
+        http_pool_free(gp);
+    }
+    free(big_plain);
 
     // --- keep-alive (17.5a)
     http_pool *pool = http_pool_new(2, 30);

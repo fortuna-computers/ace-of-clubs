@@ -9,7 +9,7 @@ program, not the kernel's ABI, no stability promise beyond the SDK's).
 ## Using it
 
 Add `ACE_HTTP` to the program's sources: `SOURCES ${ACE_HTTP}` in CMake, `$(ACE_HTTP)` as
-a prerequisite in make, as for [WAV](wav.md). It holds `url.c`, `http.c`, `http_client.c`, `http_pool.c` and the
+a prerequisite in make, as for [WAV](wav.md). It holds `url.c`, `http.c`, `http_client.c`, `http_pool.c`, `http_cookie.c`, zlib (for `gzip`) and the
 [network helpers](util.md) the client needs to connect. The header path (`-I sdk/http`)
 is already in the SDK's flags.
 
@@ -99,6 +99,8 @@ typedef struct {
     const char *cacert;                // PEM file replacing the built-in CAs; NULL: built-in
     int cancel_fd;                     // readable: give up; -1: none
     http_pool *pool;                   // NULL: a new connection per request; else keep-alive
+    bool gzip;                         // ask for gzip/deflate and inflate the body
+    http_jar *jar;                     // the cookie jar (`<http_cookie.h>`); NULL: no cookies
     void (*on_line)(void *user, const http_resp_t *r, const char *line, size_t len);
     int  (*on_headers)(void *user, const http_resp_t *r, const char *final_url, bool redirecting);
     int  (*on_body)(void *user, const char *buf, size_t n);
@@ -135,6 +137,22 @@ int http_run(const http_req *rq, char *err, size_t err_size);
   "Following redirect to"). Text has no line end.
 - The client allocates its state (about 9 KB) on the heap, so a 16 KB stack is enough.
 
+### Compression and cookies
+
+- **`gzip`**: the request carries `Accept-Encoding: gzip, deflate` (unless `headers` has an
+  `Accept-Encoding` of its own). If the final response says `Content-Encoding: gzip`, `x-gzip` or
+  `deflate`, the client inflates the body (zlib's `inflateInit2` with header auto-detection, so
+  gzip and zlib-wrapped deflate both work) and `on_body` gets the original bytes, in pieces of at
+  most 4 KB. `r->inflated` (in `on_headers` and after) says so; `content_length` stays the
+  bytes on the wire. A stream that is corrupt, or that the body's end cuts short, fails with
+  `EPROTO` ("bad compressed data from HOST"); the connection is then not kept. Other encodings
+  (`br`) and every response when `gzip` is off pass through untouched, with `inflated` false.
+  A redirect's body is never inflated. Cost: zlib's state, about 40 KB of heap while a body inflates, and ~25 KB
+  of code in the program (`fetch` included). Raw deflate without the zlib header (an old IIS bug) is
+  not handled.
+- **`jar`**: each hop sends a `Cookie` header (unless `headers` has its own) and every hop's
+  `Set-Cookie` is stored, also on redirects. A `Set-Cookie` over 4 KB is ignored.
+
 ### Keep-alive: `<http_pool.h>`
 
 With `pool` set, the client reuses connections instead of opening one per request (a page with
@@ -166,3 +184,36 @@ int        http_pool_idle(http_pool *p);                // idle connections now
   (`on_trace` shows "retrying"). Other methods fail with the `send`/`recv` error: a POST is
   never sent twice.
 - `on_trace` notes: `* reusing connection to HOST`, `* connection kept`.
+
+## `<http_cookie.h>`
+
+A cookie jar (RFC 6265, simplified), with no I/O: the caller passes the time.
+
+```c
+http_jar *http_jar_new(void);
+void http_jar_free(http_jar *jar);
+int http_jar_count(const http_jar *jar);
+int http_jar_set(http_jar *jar, const char *url, const char *set_cookie, time_t now);
+int http_jar_header(http_jar *jar, const char *url, time_t now, char *out, size_t size);
+int http_jar_save(const http_jar *jar, const char *path, time_t now);
+int http_jar_load(http_jar *jar, const char *path);
+```
+
+- `http_jar_set` stores the value of a `Set-Cookie` header received for `url`. `Domain`, `Path`,
+  `Max-Age`, `Expires` (HTTP date, also the old `15-Jan-27` form), `Secure` and `HttpOnly` are
+  kept; `Max-Age` wins over `Expires`; with no `Domain` the cookie is host-only; with no
+  `Path` it gets the directory of the URL's path. A cookie that is already expired
+  (`Max-Age` <= 0, `Expires` in the past or unreadable) deletes the stored one of the same
+  name, domain and path. A cookie with the same name, domain and path replaces the old one.
+  Returns 0, or -1 with `errno` `EINVAL` (no `name=value`, a bad URL, a `Domain` that does
+  not match the host, or that has no dot inside: there is no public-suffix list) or `ENOMEM`.
+- `http_jar_header` writes the `Cookie` header's value (`a=1; b=2`): the cookies whose domain
+  and path match (a path matches at a `/` boundary), `Secure` ones only for `https`, longer
+  paths first, then older first. Returns its length, 0 for none (`out` is `""`), or -1 when
+  it does not fit.
+- The jar holds at most `HTTP_JAR_MAX` (300) cookies; a new one drops the oldest.
+- `http_jar_save`/`http_jar_load` use curl's `cookies.txt` (Netscape) format, one tab-separated
+  line per cookie, `#HttpOnly_` before the domain for `HttpOnly`. Session cookies and expired
+  ones are not saved. Both return the number of cookies, or -1 with `errno`. A save writes
+  `path.tmp` and renames it.
+- Not done: `SameSite`, per-domain limits.

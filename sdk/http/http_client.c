@@ -15,6 +15,7 @@
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
+#include <zlib.h>
 
 #include "http_pool.h"
 #include "net_util.h"
@@ -23,6 +24,7 @@
 #define CONNECT_MS 10000   // a dead host fails after this long
 #define MAX_HEADERS 64
 #define HEAD_MAX   8192
+#define INFLATE_CHUNK 4096
 
 typedef struct {
     const http_req *rq;
@@ -42,6 +44,15 @@ typedef struct {
     bool http11;                    // the last response was HTTP/1.1
     bool server_close;              // ... and said Connection: close
     bool body_skipped;              // a callback stopped the parser before the body's end
+    char setcookie[4200];           // a Set-Cookie value being handed to the jar
+    char cookie_hdr[4200];          // "Cookie: ..." of the current hop
+    // gzip (only with rq->gzip)
+    http_resp_t *resp;              // the response of the current hop
+    bool encoded;                   // Content-Encoding: gzip or deflate on the current response
+    z_stream *z;                    // inflate state while a body is inflating
+    unsigned char *zout;            // INFLATE_CHUNK bytes
+    bool zend;                      // Z_STREAM_END seen
+    bool zbad;                      // the compressed data is corrupt
 } run_t;
 
 // Records the failure (the message goes to the caller's err) and returns -1.
@@ -211,9 +222,27 @@ static void on_line(void *ctx, const http_resp_t *r, const char *line, size_t le
 {
     run_t *c = ctx;
     trace(c, "< ", line, len);
-    if (strncmp(line, "HTTP/", 5) == 0)
+    static const char sc[] = "Set-Cookie:";
+    if (c->rq->jar != NULL && len > sizeof sc - 1 && strncasecmp(line, sc, sizeof sc - 1) == 0 &&
+        len - (sizeof sc - 1) < sizeof c->setcookie) {      // a longer one is refused anyway
+        memcpy(c->setcookie, line + sizeof sc - 1, len - (sizeof sc - 1));
+        c->setcookie[len - (sizeof sc - 1)] = '\0';
+        http_jar_set(c->rq->jar, c->final_url, c->setcookie, time(NULL));
+    }
+    if (strncmp(line, "HTTP/", 5) == 0) {
         c->http11 = len >= 8 && strncmp(line, "HTTP/1.1", 8) == 0;
-    else if (len > 11 && strncasecmp(line, "Connection:", 11) == 0) {
+        c->encoded = false;
+    } else if (c->rq->gzip && len > 17 && strncasecmp(line, "Content-Encoding:", 17) == 0) {
+        const char *v = line + 17;
+        size_t n = len - 17;
+        while (n > 0 && (*v == ' ' || *v == '\t')) {
+            v++;
+            n--;
+        }
+        c->encoded = (n == 4 && strncasecmp(v, "gzip", 4) == 0) ||
+                     (n == 6 && strncasecmp(v, "x-gzip", 6) == 0) ||
+                     (n == 7 && strncasecmp(v, "deflate", 7) == 0);
+    } else if (len > 11 && strncasecmp(line, "Connection:", 11) == 0) {
         for (size_t i = 11; i + 5 <= len; i++)
             if (strncasecmp(line + i, "close", 5) == 0)
                 c->server_close = true;
@@ -230,6 +259,22 @@ static int on_headers(void *ctx, const http_resp_t *r)
     c->redirect = c->rq->max_redirects > 0 && is_redirect(r->status) && r->location[0] != '\0';
     if (c->redirect)
         snprintf(c->location, sizeof c->location, "%s", r->location);
+    // Inflate the final response's body (a redirect's is dropped as it is).
+    c->resp->inflated = false;
+    if (c->encoded && !c->redirect && !c->resp->is_head && r->status != 204 && r->status != 304) {
+        c->z = calloc(1, sizeof *c->z);
+        c->zout = malloc(INFLATE_CHUNK);
+        if (c->z == NULL || c->zout == NULL || inflateInit2(c->z, 32 + MAX_WBITS) != Z_OK) {
+            free(c->z);
+            free(c->zout);
+            c->z = NULL;
+            c->zout = NULL;
+            fail(c, ENOMEM, "out of memory");
+            c->aborted = 1;
+            return -1;
+        }
+        c->resp->inflated = true;
+    }
     int rc = 0;
     if (c->rq->on_headers != NULL)
         rc = c->rq->on_headers(c->rq->user, r, c->final_url, c->redirect != 0);
@@ -247,11 +292,45 @@ static int on_headers(void *ctx, const http_resp_t *r)
     return rc;
 }
 
+// Inflates one chunk of the body and hands the result on in pieces. A corrupt stream sets
+// zbad; whatever follows the end of the stream is ignored.
+static int inflate_body(run_t *c, const char *buf, size_t n)
+{
+    if (c->zend)
+        return 0;
+    c->z->next_in = (Bytef *)buf;
+    c->z->avail_in = (uInt)n;
+    while (c->z->avail_in > 0) {
+        c->z->next_out = c->zout;
+        c->z->avail_out = INFLATE_CHUNK;
+        int zr = inflate(c->z, Z_NO_FLUSH);
+        size_t got = INFLATE_CHUNK - c->z->avail_out;
+        if (zr != Z_OK && zr != Z_STREAM_END && zr != Z_BUF_ERROR) {
+            c->zbad = true;
+            c->aborted = 1;
+            return -1;
+        }
+        if (got > 0 && c->rq->on_body != NULL && c->rq->on_body(c->rq->user, (const char *)c->zout, got) != 0) {
+            c->aborted = 1;
+            return -1;
+        }
+        if (zr == Z_STREAM_END) {
+            c->zend = true;
+            break;
+        }
+        if (zr == Z_BUF_ERROR && got == 0)
+            break;
+    }
+    return 0;
+}
+
 static int on_body(void *ctx, const char *buf, size_t n)
 {
     run_t *c = ctx;
     if (c->redirect)
         return 0;
+    if (c->z != NULL)
+        return inflate_body(c, buf, n);
     if (c->rq->on_body != NULL && c->rq->on_body(c->rq->user, buf, n) != 0) {
         c->aborted = 1;
         return -1;
@@ -315,8 +394,24 @@ static int hop_once(run_t *c, const url_t *u, const request_t *rq, http_resp_t *
         fail(c, ENOMEM, "out of memory");
         return HOP_FAIL;
     }
+    // The jar's cookies for this URL, unless the caller sent a Cookie header of their own.
+    const char *hdrs[MAX_HEADERS + 1];
+    int nh = c->nheaders;
+    memcpy(hdrs, c->send_headers, sizeof(const char *) * (size_t)nh);
+    if (c->rq->jar != NULL) {
+        bool has_cookie = false;
+        for (int i = 0; i < nh; i++)
+            if (strncasecmp(hdrs[i], "Cookie:", 7) == 0)
+                has_cookie = true;
+        int n = has_cookie ? 0 : http_jar_header(c->rq->jar, c->final_url, time(NULL),
+                                                 c->cookie_hdr + 8, sizeof c->cookie_hdr - 8);
+        if (n > 0) {
+            memcpy(c->cookie_hdr, "Cookie: ", 8);
+            hdrs[nh++] = c->cookie_hdr;
+        }
+    }
     int hl = http_request_build(head, HEAD_MAX, rq->method, u, rq->data != NULL ? (long long)rq->data_len : -1,
-                                rq->content_type, c->send_headers, c->nheaders);
+                                rq->content_type, hdrs, nh);
     if (hl < 0) {
         fail(c, EMSGSIZE, "request too long");
         free(head);
@@ -324,6 +419,7 @@ static int hop_once(run_t *c, const url_t *u, const request_t *rq, http_resp_t *
     }
     c->redirect = 0;
     c->http11 = c->server_close = c->body_skipped = false;
+    c->encoded = c->zend = c->zbad = false;
     http_pool *pool = c->pooling ? c->rq->pool : NULL;
     bool insecure = c->rq->insecure;
     int fd = pool != NULL && reuse ? http_pool_take(pool, u->scheme, u->host, u->port, insecure) : -1;
@@ -351,6 +447,7 @@ static int hop_once(run_t *c, const url_t *u, const request_t *rq, http_resp_t *
     }
     http_cb_t cb = { on_line, on_headers, on_body };
     http_resp_init(r, &cb, c, strcmp(rq->method, "HEAD") == 0);
+    c->resp = r;
     char buf[2048];
     bool got_any = false;
     for (;;) {
@@ -372,13 +469,19 @@ static int hop_once(run_t *c, const url_t *u, const request_t *rq, http_resp_t *
         got_any = true;
         int st = n == 0 ? http_resp_eof(r) : http_resp_feed(r, buf, (size_t)n);
         if (st == HTTP_DONE) {
+            if (c->z != NULL && !c->zend && r->body_bytes > 0) {
+                fail(c, EPROTO, "bad compressed data from %s: the body ended inside the stream", u->host);
+                goto out;
+            }
             // Kept only when the end was known (it came from the parser, not from EOF), the
             // server speaks 1.1 without "close", the body was read and nothing came after it.
             keep = pool != NULL && n > 0 && c->http11 && !c->server_close && !c->body_skipped && r->extra == 0;
             break;
         }
         if (st == HTTP_ERROR) {
-            if (r->error == HTTP_E_BAD)
+            if (c->zbad)
+                fail(c, EPROTO, "bad compressed data from %s", u->host);
+            else if (r->error == HTTP_E_BAD)
                 fail(c, EPROTO, "bad response from %s: %s", u->host, r->error_msg);
             else if (r->error == HTTP_E_TRUNCATED)
                 fail(c, ECONNRESET, "%s", r->error_msg);
@@ -389,6 +492,13 @@ static int hop_once(run_t *c, const url_t *u, const request_t *rq, http_resp_t *
     }
     rc = c->redirect ? HOP_REDIRECT : HOP_OK;
 out:
+    if (c->z != NULL) {
+        inflateEnd(c->z);
+        free(c->z);
+        free(c->zout);
+        c->z = NULL;
+        c->zout = NULL;
+    }
     if (keep) {
         tracef(c, "* ", "connection kept");
         http_pool_give(pool, u->scheme, u->host, u->port, insecure, fd);
@@ -452,6 +562,13 @@ int http_run(const http_req *rq, char *err, size_t err_size)
             c->pooling = false;
     if (c->pooling)
         c->send_headers[c->nheaders++] = keep_alive;
+    static const char accept_enc[] = "Accept-Encoding: gzip, deflate";
+    bool has_enc = false;
+    for (int i = 0; i < c->nheaders; i++)
+        if (strncasecmp(c->send_headers[i], "Accept-Encoding:", 16) == 0)
+            has_enc = true;
+    if (rq->gzip && !has_enc && c->nheaders < MAX_HEADERS)
+        c->send_headers[c->nheaders++] = accept_enc;
 
     url_t url;
     int rc = url_parse(rq->url, &url);

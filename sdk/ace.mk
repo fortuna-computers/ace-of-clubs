@@ -93,7 +93,7 @@ ACE_UTIL_B64 := $(ACE_SDK)/util/b64.c
 # The Gopher library (gopher_url.h, gopher_menu.h, gopher_hist.h, gopher_net.h): URLs,
 # menu and text parsing, history and the blocking fetch, and the network helpers it uses.
 ACE_GOPHER := $(ACE_SDK)/gopher/gopher_url.c $(ACE_SDK)/gopher/gopher_menu.c $(ACE_SDK)/gopher/gopher_hist.c $(ACE_SDK)/gopher/gopher_net.c $(ACE_UTIL_NET)
-ACE_HTTP := $(ACE_SDK)/http/url.c $(ACE_SDK)/http/http.c $(ACE_SDK)/http/http_client.c $(ACE_SDK)/http/http_pool.c $(ACE_UTIL_NET)
+ACE_HTTP := $(ACE_SDK)/http/url.c $(ACE_SDK)/http/http.c $(ACE_SDK)/http/http_client.c $(ACE_SDK)/http/http_pool.c $(ACE_SDK)/http/http_cookie.c $(ACE_UTIL_NET) $(ACE_ZLIB)
 # The FTP library (<ftp.h>, <ftp_url.h>, <ftp_reply.h>, <ftp_list.h>, 17.2a): the session, the
 # parsers and the network helpers it uses.
 ACE_FTP := $(wildcard $(ACE_SDK)/ftp/ftp*.c) $(ACE_UTIL_NET)

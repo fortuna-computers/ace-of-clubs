@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include "http.h"
+#include "http_cookie.h"
 #include "http_pool.h"
 
 typedef struct {
@@ -24,6 +25,13 @@ typedef struct {
     int cancel_fd;                              // readable: give up (ECANCELED); -1: none
     http_pool *pool;                            // NULL: a new connection per request, Connection: close.
                                                 // Else idle connections are reused and kept (http_pool.h)
+    bool gzip;                                  // send Accept-Encoding: gzip, deflate (unless "headers" has
+                                                // one); a gzip or deflate body is inflated before on_body
+                                                // (r->inflated). Costs ~40 KB of heap while inflating.
+                                                // Off: bodies pass as the server sent them.
+    http_jar *jar;                              // NULL: no cookies. Each hop sends its Cookie header
+                                                // (unless "headers" has one) and every hop's Set-Cookie
+                                                // is stored, also on redirects
 
     // Callbacks; each may be NULL. user is passed to all of them.
     // A status or header line of any response, without its line end (r->status is set).
@@ -48,7 +56,7 @@ typedef struct {
 // response arrived (whatever its status), else -1 with errno and err filled with a
 // message that names what failed and the host (it has no "fetch: " prefix, no newline):
 //   EHOSTUNREACH the lookup failed; ECONNREFUSED, ETIMEDOUT, ... the connect's errno
-//   EPROTO       TLS failed, or the response was bad
+//   EPROTO       TLS failed, or the response was bad (also a gzip body that is corrupt or cut short)
 //   ECONNRESET   the connection closed before the body was complete
 //   ELOOP        more redirects than max_redirects
 //   EPERM        a redirect from https to http, refused

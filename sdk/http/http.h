@@ -2,6 +2,7 @@
 // with no sockets and no files. The parser is fed bytes as they arrive (any
 // split) and reports through callbacks. Host-tested.
 #pragma once
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "url.h"
@@ -53,7 +54,8 @@ struct http_resp {
     long long content_length;   // -1 when unknown (chunked or until close)
     int chunked;
     char location[HTTP_LOCATION_MAX];   // "" when absent
-    long long body_bytes;       // body bytes delivered so far
+    long long body_bytes;       // body bytes delivered so far (on the wire)
+    bool inflated;              // http_client: the body on_body sees was inflated (gzip, deflate)
     size_t extra;               // bytes of the last feed after the response's end (ignored)
     int error;                  // HTTP_E_*
     char error_msg[96];         // what went wrong, for HTTP_E_BAD and HTTP_E_TRUNCATED

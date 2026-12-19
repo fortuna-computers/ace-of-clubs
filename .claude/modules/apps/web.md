@@ -4,7 +4,7 @@ A GUI web browser in the Start menu's `[Internet]` group: pages through the docu
 (`ui_view_set_html`, 17.3), forms through `UI_FORM`, images, cookies, bookmarks, and Back/Forward
 from memory. It replaces 14.3's `web` (removed in 48b938a). Network side: `sdk/http/`
 (`modules/apps/http.md`). Behavior goes in `doc/user/apps/gui/web.md` (written by 17.5c1).
-Plans: `web-http.md` (17.5a-b), `web-browser.md` (17.5c1-e2).
+Plans: `web-browser.md` (17.5c1-e2).
 
 ## Code map
 

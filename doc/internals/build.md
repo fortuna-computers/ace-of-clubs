@@ -88,7 +88,11 @@ byte for byte. See [Getting started with the SDK](../developer/getting-started-s
   changed (so a run after a small change takes seconds). `make test-all` reruns
   everything; `J=<n>` sets the number of parallel jobs (default: every core). A
   test's output is in `build/host/<test>.log`; a failure prints `FAIL <test>` and
-  that log. The rules are in `test/host.mk`: to add a host test, add one block there
+  that log. Each test runs under a cap of 384 MB of address space and 120 s
+  (`TEST_VMEM_KB=<kb>` and `TEST_TIMEOUT=<s>` override them), so a runaway test
+  fails with ENOMEM or a timeout instead of freezing the machine (on the Pi, running
+  out of memory trips the hardware watchdog and reboots it); the largest test needs
+  under 128 MB. The rules are in `test/host.mk`: to add a host test, add one block there
   (its sources, flags and libraries) and its name in `TESTS`.
 - **`make examples-test`** builds and parses the inline examples of `doc/`.
 - **`make board-test`** (`test/board/`, about 4 minutes) drives `sh` over the UART

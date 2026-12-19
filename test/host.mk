@@ -50,14 +50,19 @@ $(B)/$(1).a: $(call OBJS,$(1))
 	ar rcs $$@ $$^
 endef
 
-# A test <1>: link, then run into a stamp.
+# A test <1>: link, then run into a stamp. Each test runs under a cap on its
+# address space and on its time, so a runaway test fails by itself instead of
+# freezing the machine (the Pi's hardware watchdog reboots it when memory runs
+# out: 16.57). Override with `make test TEST_VMEM_KB=...`.
+TEST_VMEM_KB  ?= 393216
+TEST_TIMEOUT  ?= 120
 define TEST_RULE
 $(foreach s,$($(1)_SRC),$(eval $(call OBJ_RULE,$(1),$(s))))
 $(B)/$(1): $(call OBJS,$(1)) $($(1)_LIBS)
 	cc $(HOST_CFLAGS) $($(1)_FLAGS) $($(1)_LDFLAGS) -o $$@ $(call OBJS,$(1)) $($(1)_LIBS) $($(1)_LDLIBS)
 $(B)/$(1).ok: $(B)/$(1) $($(1)_DEPS)
-	@if $(B)/$(1) $($(1)_ARGS) > $(B)/$(1).log 2>&1; then echo "PASS $(1)"; touch $$@; \
-	else echo "FAIL $(1)"; cat $(B)/$(1).log; rm -f $$@; exit 1; fi
+	@if ( ulimit -v $(TEST_VMEM_KB); timeout $(TEST_TIMEOUT) $(B)/$(1) $($(1)_ARGS) ) > $(B)/$(1).log 2>&1; then echo "PASS $(1)"; touch $$@; \
+	else echo "FAIL $(1) (exit $$?; cap $(TEST_VMEM_KB) KB of memory, $(TEST_TIMEOUT) s)"; cat $(B)/$(1).log; rm -f $$@; exit 1; fi
 endef
 
 # --- Shared libraries -------------------------------------------------------

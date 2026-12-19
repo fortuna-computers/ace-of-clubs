@@ -42,6 +42,9 @@ Lander = /sys/games/lander
 Swarm = /sys/games/swarm
 Solitaire = /sys/games/solitaire
 
+[Emulators]
+CP/M = /sys/wm/term /sys/sh/cpm
+
 []
 Settings = /sys/wm/settings
 Help = /sys/wm/help

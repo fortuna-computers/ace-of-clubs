@@ -1,12 +1,12 @@
 """cpm (14.26b): RunCPM in the terminal: CCP prompt, DIR, MBASIC, drive B: on the SD,
-the read-only drive A:, EXIT and the terminal afterwards. Drive A: is /sd/tests/cpmA
-(CPM_A) until 14.26c puts the real one in the ROM disk."""
+the read-only drive A: (the ROM disk's /sys/cpm/A), EXIT and the terminal afterwards."""
 
 import re
 import time
 
 from run import TestFailure
 
+MBASIC_SIZE = 24320
 PROMPT = r"\$ (\x1b\[K)?$"
 
 
@@ -28,7 +28,7 @@ def start_cpm(b):
     """Run cpm at sh's prompt; return the UART offset where it began."""
     b.run("rm -rf /sd/cpm/B")
     start = b.uart.size()
-    b.send("CPM_A=/sd/tests/cpmA; cpm\r")
+    b.send("cpm\r")
     b.wait_for(r"A0>", 20, start=start)
     return start
 
@@ -83,8 +83,28 @@ def test_drive_a_is_read_only(b):
     out = cpm(b, "DIR\r", r"MBASIC\s+COM", start)
     assert "W" not in re.findall(r"\bW\s+BAS", out), out
     leave(b, start)
-    out, status = b.run("ls /sd/tests/cpmA/0")
+    out, status = b.run("ls /sys/cpm/A/0")
     assert "W.BAS" not in out, out
+
+
+@guarded
+def test_rom_drive_is_the_same_files(b):
+    start = start_cpm(b)
+    cpm(b, "DIR\r", r"ZORK1\s+COM", start)
+    leave(b, start)
+    out, status = b.run("ls /sys/cpm/A/0")
+    assert "ZORK1.COM" in out and "WS.COM" in out, out
+    out, status = b.run("wc -c < /sys/cpm/A/0/MBASIC.COM")
+    assert out == [str(MBASIC_SIZE)], out
+
+
+@guarded
+def test_zork_starts_and_quits(b):
+    start = start_cpm(b)
+    cpm(b, "ZORK1\r", r"West of House", start, timeout=40)
+    cpm(b, "QUIT\r", r"affirmative", start)
+    cpm(b, "Y\r", r"A0>", start, timeout=20)
+    leave(b, start)
 
 
 @guarded

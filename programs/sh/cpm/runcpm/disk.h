@@ -1046,7 +1046,7 @@ static uint8 _LoadOverlay(uint16 fcbaddr) {
 static uint8 _CheckSUB(void) {
     uint8 result;
     uint8 oCode = userCode;                          // Saves the current user code (original BDOS does not do this)
-    _HostnameToFCB(tmpFCB, (uint8 *)"$???????.???"); // The original BDOS in fact only looks for a file which start with $
+    _HostnameToFCB(tmpFCB, (uint8 *)"$$$.SUB"); // ACE: exactly $$$.SUB (upstream matched any $*, which finds HI-TECH C's $EXEC.COM)
 #ifdef BATCHA
     _RamWrite(tmpFCB, 1); // Forces it to be checked on drive A:
 #endif

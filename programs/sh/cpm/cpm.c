@@ -12,8 +12,7 @@
 #include "runcpm/main.c"
 #undef main
 
-// Drive A: is the ROM disk (14.26c); CPM_A names another folder, for the tests that
-// run before it exists (14.26b step 3).
+// Drive A: is the ROM disk, read-only; B: is on the SD card.
 #define ROM_DRIVE_A "/sys/cpm/A"
 #define SD_DRIVE_B "/sd/cpm/B"
 
@@ -43,8 +42,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: cpm\n");
         return 2;
     }
-    const char *a = getenv("CPM_A");
-    cpm_drive_root[0] = a != NULL ? a : ROM_DRIVE_A;
+    cpm_drive_root[0] = ROM_DRIVE_A;
     cpm_ro_drives = 1 << 0;   // A: is read-only: a write gives CP/M's "Bdos Err on A: R/O"
     if (!is_dir(cpm_drive_root[0])) {
         fprintf(stderr, "cpm: drive A: %s not found\n", cpm_drive_root[0]);

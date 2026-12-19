@@ -33,8 +33,27 @@ Writing to A: (saving, creating, deleting, renaming) gives CP/M's own error,
 `Bdos Err on A: R/O`; press a key and CP/M restarts at `A0>`. Nothing is lost. Without an
 SD card `cpm` starts with A: only and says `cpm: no SD card, drive B: unavailable`.
 
-The environment variable `CPM_A` names another folder for drive A:. The board's test
-uses it; it is still read-only.
+Drive A: is read-only, so save your work to B: (`SAVE "B:T.BAS"`, `B:` then the
+program's own save command, or `PIP B:=A:NAME.EXT`).
+
+### Programs on A:
+
+| Start with | What it is |
+|---|---|
+| `ZORK1`, `ZORK2`, `ZORK3`, `HITCH` | Infocom's Zork I-III and The Hitchhiker's Guide to the Galaxy |
+| `ADVENTUR` | Colossal Cave Adventure |
+| `WS` | WordStar 4 (word processor) |
+| `MBASIC` | Microsoft BASIC-80 5.21 (`SYSTEM` leaves it) |
+| `TURBO` | Turbo Pascal 3.01A |
+| `C` | Hi-Tech C 3.09 (compiler; `CPP`, `P1`, `ZAS`, `LINQ` are its stages) |
+| `M80`, `L80` | Microsoft macro assembler and linker |
+| `DBASE` | dBase II 2.41 |
+| `SC2` | SuperCalc 2 (spreadsheet) |
+| `PIP`, `STAT`, `ED`, `ASM`, `LOAD`, `DDT`, `DUMP`, `SUBMIT`, `XSUB` | CP/M 2.2's own tools |
+
+`DIR` shows the rest. From the shell, `ls /sys/cpm/A/0` lists the same files. The
+terminal window is the best place to run it: `Start` > `Emulators` > `CP/M` opens
+`cpm` in one.
 
 ### Leaving
 

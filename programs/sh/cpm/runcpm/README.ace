@@ -6,7 +6,7 @@ includes (globals.h, ram.h, console.h, cpu1.h, cpu_mhz.h, debug.h, disk.h, host.
 cpm.h, ccp.h). The CPU is cpu1.h (Z80, default), the CCP is the internal one
 (-DCCP_INTERNAL), CP/M 2.2 (no CPM3).
 
-Changes to upstream files (three, each one hook):
+Changes to upstream files (four, each one hook):
 - main.c: an `#elif defined(ACE_OS)` branch includes ../abstraction_ace.h, our host layer
   (modeled on abstraction_posix.h), instead of abstraction_posix.h.
 - main.c: `Z80estimateClock()` is not called under ACE_OS: it runs a 290-million T-state
@@ -14,6 +14,9 @@ Changes to upstream files (three, each one hook):
 - disk.h: `#define RW` is wrapped in `#ifndef RW` so the host layer can define it: the
   layer tests the FCB's drive, not the current drive, and a fixed set of read-only
   drives (A:) that BDOS 13 (reset disk system) cannot clear.
+- disk.h: `_CheckSUB` looks for exactly `$$$.SUB`, not `$???????.???`: upstream's pattern finds
+  HI-TECH C's `$EXEC.COM` on A:, so the CCP believed a SUBMIT was running (prompt `$`) and
+  read garbage.
 
 Our files: ../abstraction_ace.h (drive table, files, directory search with opendir,
 raw console, Ctrl-] to leave) and ../cpm.c (the program: includes main.c with

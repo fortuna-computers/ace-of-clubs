@@ -419,3 +419,4 @@ What the shell (3) needs from the kernel.
 
 - [x] 14.26a CP/M drive A:'s files collected into `programs/sh/cpm/disk/`: 1.29 MB plain, 0.69 MB deflated (Andre's OK 2026-12-19).
 - [x] 14.26b `cpm` (`programs/sh/cpm/`, RunCPM 6.9 vendored in `runcpm/`): drives A: (read-only) and B: (`/sd/cpm/B`), raw console, Ctrl-] leaves, `test/board/test_cpm.py`, `doc/user/apps/shell/cpm.md`; done 2026-12-19.
+- [x] 14.26c drive A: in the ROM disk as `/sys/cpm/A` (79 files, `COMPRESS`; `rom.cmake`), `cpm` uses it with no override (`CPM_A` removed), Start menu `[Emulators]` > CP/M, `test_cpm.py` (ROM drive, Zork), docs; also `_CheckSUB` in vendored RunCPM looks for exactly `$$$.SUB` (HI-TECH C's `$EXEC.COM` made the CCP think a SUBMIT was running); done 2026-12-19.

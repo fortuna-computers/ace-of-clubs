@@ -48,6 +48,8 @@ set(program_sources_xmsmoke ${ACE_XM})
 # Extra compiler flags per program. neatvi (programs/sh/vi/, upstream with a few
 # marked patches) warns under -Wextra, as sbase does: warnings off.
 set(program_cflags_vi -w)
+set(program_cflags_cpm -w -O2 -DCCP_INTERNAL)   # RunCPM (14.26b) warns under -Wall -Wextra, like vi
+set(program_stack_size_cpm 16384)           # RunCPM keeps its 64 KB of RAM in bss; to start: measure the peak
 # vtdump links libvterm (sdk/vterm/, upstream unchanged), which warns under
 # -Wall -Wextra and the ROM's -Werror; the ACE recipes have no per-source
 # flags, so warnings are off for the whole program (vtdump.c is also compiled
@@ -366,7 +368,7 @@ set(program_uses_dlmissing dlmissing)
 set(rom_subdirs sh wm games scrsavers demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd etc/gopher etc/ftp)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common sh/cpm)   # lib: sources shared by programs (8.6b1); sh/cpm: the CP/M disk only, until 14.26b adds the program
+set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).
@@ -442,6 +444,10 @@ endforeach()
 foreach(name IN LISTS rom_libs)
     rom_add("lib/${name}" "${lib_dir}/${name}")
     list(APPEND programs "${lib_dir}/${name}")
+endforeach()
+# cpm.t's drive A: (14.26b, CPM_A=/sd/tests/cpmA); 14.26c's real A: replaces it.
+foreach(name IN ITEMS MBASIC.COM EXIT.COM)
+    rom_add_entry("tests/cpmA/0/${name}" "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/cpm/disk/A/0/${name}")
 endforeach()
 foreach(name IN ITEMS dlmod.so dlmodmissing.so)
     rom_add_entry("tests/${name}" "${program_dir}/tests/${name}")

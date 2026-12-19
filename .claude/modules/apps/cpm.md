@@ -6,7 +6,15 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
 
 ## Code map
 
-Created by 14.26b; 14.26a and 14.26c add their files.
+- `programs/sh/cpm/cpm.c`: the program. Includes `runcpm/main.c` with `main` renamed
+  `runcpm_main`, fills the drive table (`cpm_drive_root`, `cpm_ro_drives`), creates B:, runs.
+- `programs/sh/cpm/abstraction_ace.h`: RunCPM's host layer, from `abstraction_posix.h`:
+  `_hostpath` (drive letter -> folder), files, directory search (`_findlist`: opendir, sorted),
+  raw console, Ctrl-] to leave, `_kbhit` rate limit (10 ms), `RW` for the FCB's drive.
+- `programs/sh/cpm/runcpm/`: vendored RunCPM 6.9 (see its `README.ace`: two one-line hooks).
+- `programs/sh/cpm/disk/`: drive A:'s files (14.26a). `test/board/test_cpm.py`; its drive A: is
+  `/sd/tests/cpmA` (`CPM_A`, rom.cmake adds MBASIC.COM and EXIT.COM to `tests.tgz`).
+- Build: `program_cflags_cpm` (`-w -O2 -DCCP_INTERNAL`) and `program_stack_size_cpm` in `kernel/main/rom.cmake`.
 
 ## Decisions
 
@@ -37,6 +45,16 @@ Created by 14.26b; 14.26a and 14.26c add their files.
   - **Leaving:** RunCPM's `EXIT.COM` on A:. Start menu: `[Emulators]` (gui.md, "Start menu
     `[Emulators]`"), CP/M opened in `term`.
 
+- **2026-12-19, as built (14.26b).** Keys: raw mode with ISIG off, so ^C is CP/M's (MBASIC
+  and the CCP use it); Ctrl-] (0x1d) leaves at once, seen when the program looks at the
+  keyboard. Why: a hung CP/M program must be stoppable, and the SDK has no signal handlers
+  to restore the terminal on a kill. `_kbhit` polls at most every 10 ms: one `poll()` per
+  MBASIC statement made `FOR` loops twice as slow (30000 iterations: 6.6 s, now 3 s, about a 4 MHz Z80).
+  Read-only A: is a bitmask in our layer (`cpm_ro_drives`), not `roVector`: BDOS 13 clears
+  `roVector`, and upstream tests the current drive, so `SAVE "B:X"` from A: would give R/O.
+
 ## Open
 
-None yet.
+- A `cpm` killed from outside (`kill`) leaves the terminal raw (no handlers to restore it);
+  sh's next line reads the raw state as "cooked". Ctrl-] is the way out; `EXIT` too.
+- No SD card start is a hand check.

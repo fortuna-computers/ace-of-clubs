@@ -1,0 +1,660 @@
+#ifndef ABSTRACT_H
+#define ABSTRACT_H
+
+#include <ctype.h>
+#include <errno.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <fnmatch.h>
+#include <poll.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+#define millis() clock() / 1000
+
+#define HostOS 0x02
+
+/* This is RunCPM's abstraction_posix.h adapted to Ace of Clubs (task 14.26b):
+   - every host path goes through _hostpath(), which maps the drive letter to a folder
+     (cpm_drive_root, set up by cpm.c) instead of the current directory;
+   - directory search uses opendir/readdir (the SDK has no glob);
+   - drives marked read-only in cpm_ro_drives give CP/M's R/O error (see RW below);
+   - the console is the program's own terminal (cpm.c puts it in raw mode). */
+#define HOSTPATH_MAX 192
+#define CPM_DRIVES 16
+
+/* Host folder of each drive, NULL where the drive does not exist. Bit n of
+   cpm_ro_drives set: drive n is read-only, whatever BDOS 13 does to roVector. */
+extern const char *cpm_drive_root[CPM_DRIVES];
+extern uint16 cpm_ro_drives;
+/* Upstream tests the current drive; the file calls must test the FCB's drive (SAVE "B:X"
+   from A>). Every use of RW in disk.h has the FCB in F. */
+#define RW (((roVector) | cpm_ro_drives) & (1 << (F->dr ? F->dr - 1 : cDrive)))
+
+/* Externals for abstracted functions need to go here */
+static FILE *_sys_fopen_r(uint8 *fname);
+int _sys_fseek(FILE *file, long delta, int origin);
+long _sys_ftell(FILE *file);
+long _sys_fread(void *buffer, long size, long count, FILE *file);
+int _sys_fflush(FILE *file);
+int _sys_fclose(FILE *file);
+
+/* Memory abstraction functions */
+/*===============================================================================*/
+static uint16 _RamLoad(uint8 *fname, uint16 address, uint16 maxsize) {
+    long l;
+    FILE *file = _sys_fopen_r(fname);
+    _sys_fseek(file, 0, SEEK_END);
+    l = _sys_ftell(file);
+    if (maxsize && l > maxsize)
+        l = maxsize;
+    _sys_fseek(file, 0, SEEK_SET);
+    _sys_fread(_RamSysAddr(address), 1, l, file); // (todo) This can overwrite past RAM space
+
+    _sys_fclose(file);
+    return (uint16)l;
+}
+
+/* Filesystem (disk) abstraction functions */
+/*===============================================================================*/
+#define FOLDERCHAR '/'
+#define FILEBASE "./"   /* only the length matters: findNextDirName keeps upstream's "./A/0/NAME" form */
+
+/* Host path of a CP/M name ("A", "A/0", "A/0/NAME.EXT": drive letter first, then the
+   part below the drive's folder). A drive with no folder gives a path that fails with
+   ENOTDIR, so CP/M reports it as not selectable. */
+static void _hostpath(char *out, const uint8 *fname) {
+    int d = toupper(fname[0]) - 'A';
+    const char *root = (d >= 0 && d < CPM_DRIVES) ? cpm_drive_root[d] : NULL;
+    if (root == NULL)
+        root = "/dev/null/nodrive";
+    snprintf(out, HOSTPATH_MAX, "%s%s", root, (const char *)fname + 1);
+}
+
+/* truncate() by path is missing from the SDK */
+static int _truncate_path(const char *path, long length) {
+    int fd = open(path, O_WRONLY);
+    if (fd < 0)
+        return -1;
+    int r = ftruncate(fd, length);
+    close(fd);
+    return r;
+}
+
+typedef struct {
+    uint8 dr;
+    uint8 fn[8];
+    uint8 tp[3];
+    uint8 ex, s1, s2, rc;
+    uint8 al[16];
+    uint8 cr, r0, r1, r2;
+} CPM_FCB;
+
+typedef struct {
+    uint8 dr;
+    uint8 fn[8];
+    uint8 tp[3];
+    uint8 ex, s1, s2, rc;
+    uint8 al[16];
+} CPM_DIRENTRY;
+
+static uint8 _sys_exists(uint8 *fname) {
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, fname);
+    return (!access((const char *)fullpath, F_OK));
+}
+
+static FILE *_sys_fopen_r(uint8 *fname) {
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, fname);
+    return (fopen((const char *)fullpath, "rb"));
+}
+
+static FILE *_sys_fopen_w(uint8 *fname) {
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, fname);
+    return (fopen((const char *)fullpath, "wb"));
+}
+
+static FILE *_sys_fopen_rw(uint8 *fname) {
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, fname);
+    return (fopen((const char *)fullpath, "r+b"));
+}
+
+static FILE *_sys_fopen_a(uint8 *fname) {
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, fname);
+    return (fopen((const char *)fullpath, "a"));
+}
+
+int _sys_fseek(FILE *file, long delta, int origin) {
+    return (fseek(file, delta, origin));
+}
+
+long _sys_ftell(FILE *file) {
+    return (ftell(file));
+}
+
+long _sys_fread(void *buffer, long size, long count, FILE *file) {
+    return (fread(buffer, size, count, file));
+}
+
+static long _sys_fwrite(const void *buffer, long size, long count, FILE *file) {
+    return (fwrite(buffer, size, count, file));
+}
+
+static int _sys_fputc(int ch, FILE *file) {
+    return (fputc(ch, file));
+}
+
+__attribute__((unused)) static int _sys_feof(FILE *file) {
+    return (feof(file));
+}
+
+int _sys_fflush(FILE *file) {
+    return (fflush(file));
+}
+
+int _sys_fclose(FILE *file) {
+    return (fclose(file));
+}
+
+static int _sys_remove(uint8 *fname) {
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, fname);
+    return (remove((const char *)fullpath));
+}
+
+static int _sys_rename(uint8 *name1, uint8 *name2) {
+    char fullpath1[HOSTPATH_MAX];
+    _hostpath(fullpath1, name1);
+    char fullpath2[HOSTPATH_MAX];
+    _hostpath(fullpath2, name2);
+    return (rename((const char *)fullpath1, (const char *)fullpath2));
+}
+
+static int _sys_select(uint8 *disk) {
+    struct stat st;
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, disk);
+    return ((stat((char *)fullpath, &st) == 0) && S_ISDIR(st.st_mode));
+}
+
+static long _sys_filesize(uint8 *fname) {
+    long l = -1;
+    FILE *file = _sys_fopen_r(fname);
+    if (file != NULL) {
+        _sys_fseek(file, 0, SEEK_END);
+        l = _sys_ftell(file);
+        _sys_fclose(file);
+    }
+    return (l);
+}
+
+static int _sys_openfile(uint8 *fname) {
+    FILE *file = _sys_fopen_r(fname);
+    if (file != NULL)
+        _sys_fclose(file);
+    return (file != NULL);
+}
+
+#ifdef CPM3
+// Returns the host file modification time (seconds since the Unix epoch), or 0 if not found
+unsigned long _sys_filemtime(uint8 *filename) {
+    struct stat st;
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, filename);
+    if (stat((char *)fullpath, &st) == 0)
+        return ((unsigned long)st.st_mtime);
+    return (0);
+}
+
+// Returns 1 if the host file is read-only (no write permission), 0 otherwise
+uint8 _sys_isreadonly(uint8 *filename) {
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, filename);
+    return (access((char *)fullpath, W_OK) != 0 ? 1 : 0);
+}
+
+// Truncates the host file to 'length' bytes. Returns 0 on success.
+int _sys_truncate(uint8 *filename, long length) {
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, filename);
+    return (_truncate_path(fullpath, length));
+}
+#endif
+
+static int _sys_makefile(uint8 *fname) {
+    FILE *file = _sys_fopen_a(fname);
+    if (file != NULL)
+        _sys_fclose(file);
+    return (file != NULL);
+}
+
+static int _sys_deletefile(uint8 *fname) {
+    return (!_sys_remove(fname));
+}
+
+static int _sys_renamefile(uint8 *fname, uint8 *nname) {
+    return (!_sys_rename(&fname[0], &nname[0]));
+}
+
+#ifdef DEBUGLOG
+void _sys_logbuffer(uint8 *buffer) {
+    FILE *file;
+    #ifdef CONSOLELOG
+    puts((char *)buffer);
+    #else
+    uint8 s = 0;
+    while (*(buffer + s)) // Computes buffer size
+        ++s;
+    file = _sys_fopen_a((uint8 *)LogName);
+    _sys_fwrite(buffer, 1, s, file);
+    _sys_fclose(file);
+    #endif
+}
+#endif
+
+static uint8 _sys_readseq(uint8 *fname, long fpos) {
+    uint8 result = 0xff;
+    uint8 bytesread;
+    uint8 dmabuf[128];
+    uint8 i;
+
+    FILE *file = _sys_fopen_r(&fname[0]);
+    if (file != NULL) {
+        if (!_sys_fseek(file, fpos, 0)) {
+            for (i = 0; i < 128; ++i)
+                dmabuf[i] = 0x1a;
+            bytesread = (uint8)_sys_fread(&dmabuf[0], 1, 128, file);
+            if (bytesread) {
+                for (i = 0; i < 128; ++i)
+                    _RamWrite(dmaAddr + i, dmabuf[i]);
+            }
+            result = bytesread ? 0x00 : 0x01;
+        } else {
+            result = 0x01;
+        }
+        _sys_fclose(file);
+    } else {
+        result = 0x10;
+    }
+
+    return (result);
+}
+
+static uint8 _sys_writeseq(uint8 *fname, long fpos) {
+    uint8 result = 0xff;
+
+    FILE *file = _sys_fopen_rw(&fname[0]);
+    if (file != NULL) {
+        if (!_sys_fseek(file, fpos, 0)) {
+            if (_sys_fwrite(_RamSysAddr(dmaAddr), 1, 128, file))
+                result = 0x00;
+        } else {
+            result = 0x01;
+        }
+        _sys_fclose(file);
+    } else {
+        result = 0x10;
+    }
+
+    return (result);
+}
+
+static uint8 _sys_readrand(uint8 *fname, long fpos) {
+    uint8 result = 0xff;
+    uint8 bytesread;
+    uint8 dmabuf[128];
+    uint8 i;
+    long extSize;
+
+    FILE *file = _sys_fopen_r(&fname[0]);
+    if (file != NULL) {
+        if (!_sys_fseek(file, fpos, 0)) {
+            for (i = 0; i < 128; ++i)
+                dmabuf[i] = 0x1a;
+            bytesread = (uint8)_sys_fread(&dmabuf[0], 1, 128, file);
+            if (bytesread) {
+                for (i = 0; i < 128; ++i)
+                    _RamWrite(dmaAddr + i, dmabuf[i]);
+            }
+            result = bytesread ? 0x00 : 0x01;
+        } else {
+            if (fpos >= 65536L * 128) {
+                result = 0x06; // seek past 8MB (largest file size in CP/M)
+            } else {
+                _sys_fseek(file, 0, SEEK_END);
+                extSize = _sys_ftell(file);
+                // round file size up to next full logical extent
+                extSize = 16384 * ((extSize / 16384) + ((extSize % 16384) ? 1 : 0));
+                if (fpos < extSize)
+                    result = 0x01; // reading unwritten data
+                else
+                    result = 0x04; // seek to unwritten extent
+            }
+        }
+        _sys_fclose(file);
+    } else {
+        result = 0x10;
+    }
+
+    return (result);
+}
+
+static uint8 _sys_writerand(uint8 *fname, long fpos) {
+    uint8 result = 0xff;
+
+    FILE *file = _sys_fopen_rw(&fname[0]);
+    if (file != NULL) {
+        if (!_sys_fseek(file, fpos, 0)) {
+            if (_sys_fwrite(_RamSysAddr(dmaAddr), 1, 128, file))
+                result = 0x00;
+        } else {
+            result = 0x06;
+        }
+        _sys_fclose(file);
+    } else {
+        result = 0x10;
+    }
+
+    return (result);
+}
+
+static uint8 _Truncate(char *fn, uint8 rc) {
+    uint8 result = 0x00;
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, fn);
+    if (_truncate_path(fullpath, rc * 128))
+        result = 0xff;
+    return (result);
+}
+
+static void _MakeUserDir(void) {
+    uint8 dFolder = cDrive + 'A';
+    uint8 uFolder = toupper(tohex(userCode));
+
+    uint8 path[4] = {dFolder, FOLDERCHAR, uFolder, 0};
+    char fullpath[HOSTPATH_MAX];
+    _hostpath(fullpath, path);
+
+    mkdir((char *)fullpath, S_IRUSR | S_IWUSR | S_IXUSR);
+}
+
+static uint8 _sys_makedisk(uint8 drive) {
+    uint8 result = 0;
+    if (drive < 1 || drive > 16) {
+        result = 0xff;
+    } else {
+        uint8 dFolder = drive + '@';
+        uint8 disk[2] = {dFolder, 0};
+        char fullpath1[HOSTPATH_MAX];
+        _hostpath(fullpath1, disk);
+        if (mkdir((char *)fullpath1, S_IRUSR | S_IWUSR | S_IXUSR)) {
+            result = 0xfe;
+        } else {
+            uint8 path[4] = {dFolder, FOLDERCHAR, '0', 0};
+            char fullpath2[HOSTPATH_MAX];
+            _hostpath(fullpath2, path);
+            mkdir((char *)fullpath2, S_IRUSR | S_IWUSR | S_IXUSR);
+        }
+    }
+
+    return (result);
+}
+
+int dirPos;
+
+/* Directory listing for the search: the names "A/U/NAME.EXT" of drive A (user U, or every
+   user), sorted like glob() did. Only names that fit a CP/M name (8.3) are kept. */
+#define FIND_MAX 512
+static char findList[FIND_MAX][HOSTPATH_MAX < 24 ? HOSTPATH_MAX : 24];
+
+static int _findcmp(const void *a, const void *b) {
+    return strcmp((const char *)a, (const char *)b);
+}
+
+static int _findlist(char drive, char user) {
+    static const char users[] = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
+    int n = 0;
+    for (const char *u = users; *u; ++u) {
+        if (user != '?' && *u != user)
+            continue;
+        char dirrel[4] = {drive, FOLDERCHAR, *u, 0}, host[HOSTPATH_MAX];
+        _hostpath(host, (uint8 *)dirrel);
+        DIR *d = opendir(host);
+        if (d == NULL)
+            continue;
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL && n < FIND_MAX) {
+            if (e->d_name[0] == '.' || strlen(e->d_name) > 12)
+                continue;
+            snprintf(findList[n++], sizeof(findList[0]), "%c%c%c%c%s", drive, FOLDERCHAR, *u, FOLDERCHAR, e->d_name);
+        }
+        closedir(d);
+    }
+    qsort(findList, n, sizeof(findList[0]), _findcmp);
+    return n;
+}
+
+static char findNextDirName[128];
+static uint16 fileRecords = 0;
+static uint16 fileExtents = 0;
+static uint16 fileExtentsUsed = 0;
+static uint16 firstFreeAllocBlock;
+
+static uint8 _findnext(uint8 isdir) {
+    uint8 result = 0xff;
+    char dir[6] = {'?', FOLDERCHAR, 0, FOLDERCHAR, '*', 0};
+    int i;
+    struct stat st;
+    uint32 bytes;
+
+    if (allExtents && fileRecords) {
+        // _SearchFirst was called with '?' in the FCB's EX field, so
+        // we need to return all file extents.
+        // The last found file was large enough that in CP/M it would
+        // have another directory entry, so mock up the next entry
+        // for the file.
+        _mockupDirEntry(1);
+        result = 0;
+    } else {
+        // Either we're only interested in the first directory entry
+        // for each file, or the previously found file has had the
+        // required number of dierctory entries returned already.
+        dir[0] = filename[0];
+        if (allUsers)
+            dir[2] = '?';
+        else
+            dir[2] = filename[2];
+        {
+            int count = _findlist(dir[0], dir[2]);
+            for (i = dirPos; i < count; ++i) {
+                ++dirPos;
+                snprintf(findNextDirName, sizeof(findNextDirName), "%s%s", FILEBASE, findList[i]);
+                char *shortName = &findNextDirName[strlen(FILEBASE)];
+                char statpath[HOSTPATH_MAX];
+                _hostpath(statpath, (uint8 *)shortName);
+                _HostnameToFCBname((uint8 *)shortName, fcbname);
+                if (match(fcbname, pattern) &&
+                    (stat(statpath, &st) == 0) &&
+                    S_ISREG(st.st_mode) &&
+                    isxdigit((uint8)shortName[2]) &&
+                    (isupper((uint8)shortName[2]) || isdigit((uint8)shortName[2]))) {
+                    if (allUsers)
+                        currFindUser = isdigit((uint8)shortName[2]) ? shortName[2] - '0' : shortName[2] - 'A' + 10;
+                    if (isdir) {
+                        // account for host files that aren't multiples of the block size
+                        // by rounding their bytes up to the next multiple of blocks
+                        bytes = st.st_size;
+                        if (bytes & (BlkSZ - 1))
+                            bytes = (bytes & ~(BlkSZ - 1)) + BlkSZ;
+                        // calculate the number of 128 byte records and 16K
+                        // extents for this file. _mockupDirEntry will use
+                        // these values to populate the returned directory
+                        // entry, and decrement the # of records and extents
+                        // left to process in the file.
+                        fileRecords = bytes / BlkSZ;
+                        fileExtents = fileRecords / BlkEX + ((fileRecords & (BlkEX - 1)) ? 1 : 0);
+                        fileExtentsUsed = 0;
+                        firstFreeAllocBlock = firstBlockAfterDir;
+                        _mockupDirEntry(1);
+                    } else {
+                        fileRecords = 0;
+                        fileExtents = 0;
+                        fileExtentsUsed = 0;
+                        firstFreeAllocBlock = firstBlockAfterDir;
+                    }
+                    _RamWrite(tmpFCB, filename[0] - '@');
+                    _HostnameToFCB(tmpFCB, (uint8 *)shortName);
+                    result = 0x00;
+                    break;
+                }
+            }
+        }
+    }
+    return (result);
+}
+
+static uint8 _findfirst(uint8 isdir) {
+    dirPos = 0; // Set directory search to start from the first position
+    _HostnameToFCBname(filename, pattern);
+    fileRecords = 0;
+    fileExtents = 0;
+    fileExtentsUsed = 0;
+    return (_findnext(isdir));
+}
+
+static uint8 _findnextallusers(uint8 isdir) {
+    return _findnext(isdir);
+}
+
+static uint8 _findfirstallusers(uint8 isdir) {
+    dirPos = 0;
+    strcpy((char *)pattern, "???????????");
+    fileRecords = 0;
+    fileExtents = 0;
+    fileExtentsUsed = 0;
+    return (_findnextallusers(isdir));
+}
+
+/* Hardware abstraction functions */
+/*===============================================================================*/
+static void _HardwareInit(void) {
+}
+
+static void _HardwareOut(const uint32 Port, const uint32 Value) {
+    (void)Port;
+    (void)Value;
+}
+
+static uint32 _HardwareIn(const uint32 Port) {
+    (void)Port;
+    return 0;
+}
+
+/* Console abstraction functions */
+/*===============================================================================*/
+
+static struct termios _old_term;
+static int _term_saved = 0;
+
+/* Raw mode: keys reach CP/M at once and unchanged (^C, ^S, ^Q included: WordStar and
+   Turbo Pascal use them), Enter is CR. cpm.c restores the terminal on its own exits
+   and on SIGINT/SIGTERM through _console_reset. */
+static void _console_init(void) {
+    struct termios t;
+    if (tcgetattr(STDIN_FILENO, &_old_term) != 0)
+        return; /* not a terminal: leave the input as it is */
+    _term_saved = 1;
+    t = _old_term;
+    t.c_lflag &= ~(ICANON | ECHO | ISIG);
+    t.c_iflag &= ~ICRNL;
+    t.c_cc[VMIN] = 1;
+    t.c_cc[VTIME] = 0;
+    tcsetattr(STDIN_FILENO, TCSANOW, &t);
+    setvbuf(stdin, (char *)NULL, _IONBF, 0);
+    setvbuf(stdout, (char *)NULL, _IOFBF, 1024);
+}
+
+static void _console_reset(void) {
+    fflush(stdout);
+    if (_term_saved) {
+        tcsetattr(STDIN_FILENO, TCSANOW, &_old_term);
+        _term_saved = 0;
+    }
+}
+
+/* Ctrl-] leaves at once, whatever CP/M is doing (^C is CP/M's: it breaks programs and
+   reboots the CCP, so it cannot be the way out). It is seen whenever the program looks
+   at the keyboard, which is every program that waits for a key or tests for one. */
+#define KEY_LEAVE 0x1d
+static long _last_poll_ms = 0;
+static int _pending = -1; /* a key read ahead by _kbhit, not yet given to CP/M */
+
+static void _leave_now(void) {
+    _console_reset();
+    exit(0);
+}
+
+static int _kbhit(void) {
+    struct pollfd pfds[1];
+
+    if (_pending >= 0)
+        return 1;
+    /* MBASIC and friends ask once per statement; a poll() system call each time slows the
+       emulation to a crawl, so look at the keyboard at most every 10 ms. */
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    long ms = now.tv_sec * 1000L + now.tv_nsec / 1000000L;
+    if (ms - _last_poll_ms < 10)
+        return 0;
+    _last_poll_ms = ms;
+    fflush(stdout); /* the program is about to look at the keyboard: show what it printed */
+    pfds[0].fd = STDIN_FILENO;
+    pfds[0].events = POLLIN;
+    if (poll(pfds, 1, 0) != 1 || !(pfds[0].revents & POLLIN))
+        return 0;
+    _pending = getchar();
+    if (_pending == EOF || _pending == KEY_LEAVE)
+        _leave_now();
+    return 1;
+}
+
+static uint8 _getch(void) {
+    int c = _pending;
+    _pending = -1;
+    if (c < 0) {
+        fflush(stdout);
+        c = getchar();
+    }
+    if (c == EOF || c == KEY_LEAVE) /* EOF: the terminal went away */
+        _leave_now();
+    return (uint8)c;
+}
+
+static void _putch(uint8 ch) {
+    putchar(ch);
+    if (ch == '\n')
+        fflush(stdout);
+}
+
+static uint8 _getche(void) {
+    uint8 ch = _getch();
+
+    _putch(ch);
+
+    return ch;
+}
+
+static void _clrscr(void) {
+    fputs("\033[H\033[2J", stdout);
+}
+
+#endif

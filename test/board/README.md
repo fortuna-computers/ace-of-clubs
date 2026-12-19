@@ -177,5 +177,6 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `gamelua.t` | `gamelua.lua`: `require "game"` on the board, a Lua game in a window (conf/load/update/draw, image, quad), full screen and back (needs the card) |
 | `test_terminal.py` | sh's line editor keys, history, Tab completion, Ctrl-C/D/L, canonical mode, `ISIG` off, `.shrc`, job notices, `ls` colors, `tail -f`, size reports in the input |
 | `test_vi.py` | vi: insert, save, quit, `:q` refusing, delete, yank/put, `:s`, search, undo, `.`, Ctrl-C as Esc, `:!` refused, UTF-8 |
+| `test_cpm.py` | `cpm`: the `A0>` prompt, `DIR`, `EXIT`, MBASIC, saving to B: on the SD, A: read-only (`Bdos Err on A: R/O`), Ctrl-C is CP/M's and Ctrl-] leaves (drive A: is `/sd/tests/cpmA`) |
 | `test_kshell.py` | entering and leaving kshell, its commands, programs from kshell, `ps` and `kill`, the hidden TTY waiting, the alternate screen |
 | `test_destructive.py` | `acetest eject`, setting the clock (put back from the PC), `mv` to `/sd2` (only if `/sd2/BOARD-TEST-SCRATCH` exists) |

@@ -418,3 +418,4 @@ What the shell (3) needs from the kernel.
 ### 18. Emulators
 
 - [x] 14.26a CP/M drive A:'s files collected into `programs/sh/cpm/disk/`: 1.29 MB plain, 0.69 MB deflated (Andre's OK 2026-12-19).
+- [x] 14.26b `cpm` (`programs/sh/cpm/`, RunCPM 6.9 vendored in `runcpm/`): drives A: (read-only) and B: (`/sd/cpm/B`), raw console, Ctrl-] leaves, `test/board/test_cpm.py`, `doc/user/apps/shell/cpm.md`; done 2026-12-19.

@@ -87,3 +87,11 @@ SHA-512 variant of Ed25519 (what SSH uses) and SHA-512.
 It makes no system calls, so it knows no source of random numbers: get the
 secret keys from `getentropy` (see [unistd.h](posix/unistd.md)). The `ssh`
 client is the example of its use.
+
+## RunCPM
+
+The `cpm` program embeds RunCPM 6.9 (commit 3c11bdb, MIT license, by Marcelo Dantas), a
+Z80 and CP/M 2.2 emulator, in `programs/sh/cpm/runcpm/`. It is not an SDK library: only
+`cpm` uses it, its two host-layer hooks are listed in `programs/sh/cpm/runcpm/README.ace`,
+and the Ace host layer (drives, console, directory search) is
+`programs/sh/cpm/abstraction_ace.h`. See [cpm](../user/apps/shell/cpm.md).

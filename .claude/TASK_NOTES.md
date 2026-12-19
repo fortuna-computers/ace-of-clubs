@@ -381,3 +381,15 @@ Notes from a discussion with Andre, 2026-12-17. Planned 2026-12-18: the choices 
 ## 14.27
 
 14.27 CHIP-8 emulator. Added 2026-12-19 (Andre). CHIP-8 / SUPER-CHIP / XO-CHIP: 64x32 to 128x64 at 1 bpp, so frames are tiny over the card link; simple enough to write ourselves (no dependency); a window or full screen through the game library (9.17), sound with `game_beep`/sfx. Free homebrew ROMs. Considered next, not added: ZX Spectrum (dirty 8x8 cells), Game Boy; NES waits for 14.5 (link speed, 8 bpp palette).
+
+## 16.58
+
+16.58 Flash-only shared libraries. Added 2026-12-19 (Andre), from a flash audit: `/sys` was 12.45 MB of the 12.52 MB `rom` partition (67 KB free), and 17.5c1 (`web`, 433 KB) was skipped for not fitting. Measured on the built programs (`nm` on the `.debug` ELFs, code and data only, no `.bss`): window programs carry 2.2 MB of duplicated code (all programs: 4.4 MB). By library, within `wm/`: ui ~630 KB (a 91 KB core in 15+ of 20 programs; `list_proc`, `area_proc`, `tree_proc`, `field_proc`, `hex_proc` in ~20 each), image decoders (stb_image, spng, JPEG) ~190 KB, wm protocol (`wm_pack`/`wm_unpack`, 33 programs) ~96 KB, md4c ~80 KB, zlib ~75 KB; elsewhere mp3 (86 KB, 11 programs) and xm. A 150 KB trivial window program is ~125 KB of code plus ELF overhead. Estimated saving after the whole-library and import costs: ui only ~1.7 MB, the five window libraries ~2 MB, every library for every program ~3.5–4 MB. Design: each process loads its own copy (the per-process `dlopen` of 5.1 already works); what's missing is a program naming the libraries it needs so they load at spawn, and the SDK building the `.so`s. No PSRAM saving (each running window program still holds ~120 KB of library code); load-once sharing is 14.9 and hard on Xtensa (loader.md "No code sharing for now": literal pools hold absolute addresses of globals).
+
+## 16.59
+
+16.59 Test programs out of the user ROM image. Added 2026-12-19 (Andre), same audit as 16.58: `/sys/tests` is 74 files, 2.45 MB (20% of `/sys`): `uitest` 526 KB, `uidemo` 491 KB, `wide.png` 233 KB, `imgsmoke` 160 KB. Options for planning: a test build of the ROM image, or the battery copying them to `/sd`. Check how the board battery and test mode find them first.
+
+## 16.60
+
+16.60 Compressed executables in the ROM disk. Added 2026-12-19 (Andre), same audit as 16.58. zlib -9 on every `/sys` file: 12.45 MB -> 6.52 MB (programs to ~55%, `doc/` and `lualib/` to ~40%). Andre wants it opt-in per program, maybe as a new executable type, not all of `/sys`. Earlier sketch: DECISIONS "Documentation on the device (9.12a)" (the ROM disk inflating flagged files on `open`, chip ROM `tinfl_decompress`). Costs: inflate time at each load, and a compressed file can't be read zero-copy from the mapped partition. Do it after 16.58 and 16.59, if still needed.

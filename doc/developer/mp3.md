@@ -18,6 +18,8 @@ Add `ACE_MP3` (the library's one source) to the program's sources: `SOURCES` in
 CMake, a prerequisite in make, as for [zlib](zlib.md). The header path is already
 in the SDK's flags. The library is a static part of your program, not the kernel's
 ABI.
+For `/sys` programs it is inside `libaudio.so.1` (`USES audio`, see
+[audiofile.md](audiofile.md)); this single-format recipe stays static.
 
 - **Stack**: decoding a frame needs about 18 KB of stack (measured on the board:
   17.5 KB). Give the thread that calls `mp3_read` and `mp3_seek` 32 KB.

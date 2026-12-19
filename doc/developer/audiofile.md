@@ -7,8 +7,10 @@ wraps the [WAV reader](wav.md) the [MP3 reader](mp3.md) and the [MOD reader](mod
 
 ## Using it
 
-Add `ACE_AUDIOFILE` (it brings both readers) to the program's sources: `SOURCES` in
-CMake, a prerequisite in make. The header path is already in the SDK's flags. As the
+Use the shared library `libaudio.so.1` (all four readers): `USES audio` in CMake,
+`ACE_USES = audio` in make. To link a private copy instead, add `ACE_AUDIOFILE` to the
+program's sources: `SOURCES` in CMake, a prerequisite in make. The header path is
+already in the SDK's flags. As the
 MP3 decoder is linked in, give the calling thread 32 KB of stack (see [mp3.md](mp3.md)).
 
 ```c

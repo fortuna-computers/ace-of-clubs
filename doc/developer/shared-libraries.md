@@ -45,11 +45,13 @@ Lua C modules take `USES` (`ACE_USES`) the same way. The SDK's libraries
 | `uiview` | `libuiview.so.1` | `ui`, `image` | [document view](gui/ui-view.md), md4c |
 | `uicode` | `libuicode.so.1` | `ui` | [code editor](gui/ui-code.md), regex |
 | `uiterm` | `libuiterm.so.1` | `ui` | [terminal widget](gui/ui-term.md), libvterm |
+| `audio` | `libaudio.so.1` | | the [audio file reader](audiofile.md) with WAV, MP3, MOD and XM |
+| `game` | `libgame.so.1` | `audio`, `wm` | the [game library](../game/README.md) |
 
 Name only what the program calls: `USES uiview` brings `ui`, `wm`, `image` and
-`z` too. The bookmarks dialog, the game library and the network libraries
+`z` too. The bookmarks dialog and the network libraries
 (HTTP, FTP, Gopher, mail) are static: add their sources (`_ONLY` forms leave out
-what a used library already has: `ACE_GAME_ONLY`, `ACE_UI_BM_ONLY`,
+what a used library already has: `ACE_UI_BM_ONLY`,
 `ACE_HTTP_ONLY`, `ACE_LIBGIT2_ONLY`).
 
 **Static instead:** a program can still link its own copy, as before, by

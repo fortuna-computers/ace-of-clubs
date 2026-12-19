@@ -76,7 +76,9 @@ set(ACE_UI ${ACE_UI_ONLY} ${ACE_WM_CLIENT})
 # The game library (<game.h>: game_open(), game_run(), game_rect()...; task
 # 9.17), for games; it includes the WM's client library.
 # ACE_GAME_ONLY leaves the WM's client out, for a game that USES wm.
-file(GLOB ACE_GAME_ONLY "${ACE_SDK}/game/game_*.c")
+# ACE_GAME_LIB is the game sources alone (libgame.so.1's, 16.58e).
+file(GLOB ACE_GAME_LIB "${ACE_SDK}/game/game_*.c")
+set(ACE_GAME_ONLY ${ACE_GAME_LIB})
 set(ACE_GAME ${ACE_GAME_ONLY} ${ACE_WM_CLIENT})
 # The terminal emulator library (<vterm.h>: vterm_new(), vterm_input_write()...),
 # libvterm unchanged: a program that parses escape sequences adds it to its SOURCES.
@@ -307,7 +309,9 @@ set(ACE_SDK_LIBRARIES
     "image 1 ACE_IMAGE_ONLY z"          # the image library with its decoders (16.58d)
     "uiview 1 ACE_UI_VIEW_LIB ui image" # the document view and md4c (16.58d)
     "uicode 1 ACE_UI_CODE_ONLY ui"      # the code editor and its regex (16.58d)
-    "uiterm 1 ACE_UI_TERM_ONLY ui")     # the terminal widget and libvterm (16.58d)
+    "uiterm 1 ACE_UI_TERM_ONLY ui"      # the terminal widget and libvterm (16.58d)
+    "audio 1 ACE_AUDIOFILE"             # the audio file readers: wav, mp3, mod, xm (16.58e)
+    "game 1 ACE_GAME_LIB audio wm")     # the game library (16.58e)
 
 # ace_library(<name> VERSION <n> SOURCES <file>... [NEEDS <library>...]
 #             [CFLAGS, LDFLAGS, LIBS, DEPENDS, OUTPUT_DIR, NO_TARGET as for ace_program])

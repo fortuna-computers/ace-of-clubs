@@ -71,7 +71,9 @@ ACE_UI := $(ACE_UI_ONLY) $(ACE_WM_CLIENT)
 # The game library (<game.h>: game_open(), game_run(), game_rect()...; task
 # 9.17), for games; it includes the WM's client library.
 # ACE_GAME_ONLY leaves the WM's client out, for a game that uses wm (ACE_USES).
-ACE_GAME_ONLY := $(wildcard $(ACE_SDK)/game/game_*.c)
+# ACE_GAME_LIB is the game sources alone (libgame.so.1's, 16.58e).
+ACE_GAME_LIB := $(wildcard $(ACE_SDK)/game/game_*.c)
+ACE_GAME_ONLY := $(ACE_GAME_LIB)
 ACE_GAME := $(ACE_GAME_ONLY) $(ACE_WM_CLIENT)
 # The terminal emulator library (<vterm.h>: vterm_new(), vterm_input_write()...),
 # libvterm unchanged: a program that parses escape sequences adds it to its
@@ -184,7 +186,7 @@ ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(w
 # The SDK's shared libraries (16.58; ace-program.cmake's ACE_SDK_LIBRARIES,
 # the same entries): for each name, ACE_LIB_<name>_VERSION, _SOURCES and
 # _NEEDS.
-ACE_SDK_LIBRARIES := wm ui z image uiview uicode uiterm
+ACE_SDK_LIBRARIES := wm ui z image uiview uicode uiterm audio game
 # The WM's client, its protocol and the card's client (16.58c).
 ACE_LIB_wm_VERSION := 1
 ACE_LIB_wm_SOURCES := $(ACE_WM_CLIENT)
@@ -213,6 +215,14 @@ ACE_LIB_uicode_NEEDS := ui
 ACE_LIB_uiterm_VERSION := 1
 ACE_LIB_uiterm_SOURCES := $(ACE_UI_TERM_ONLY)
 ACE_LIB_uiterm_NEEDS := ui
+# The audio file readers: wav, mp3, mod, xm (16.58e).
+ACE_LIB_audio_VERSION := 1
+ACE_LIB_audio_SOURCES := $(ACE_AUDIOFILE)
+ACE_LIB_audio_NEEDS :=
+# The game library (16.58e).
+ACE_LIB_game_VERSION := 1
+ACE_LIB_game_SOURCES := $(ACE_GAME_LIB)
+ACE_LIB_game_NEEDS := audio wm
 
 ace_lib_file = $(ACE_BUILD)/ace-sdk/lib/lib$(1).so.$(ACE_LIB_$(1)_VERSION)
 # The names and every library they need, each once, breadth-first.

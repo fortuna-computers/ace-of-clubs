@@ -15,6 +15,8 @@ CMake, a prerequisite in make, as for [zlib](zlib.md). The header path is alread
 in the SDK's flags. The library is a static part of your program, not the kernel's
 ABI. It allocates about 4.2 KB per open file and reads in 4 KB pieces, never the
 whole file.
+For `/sys` programs it is inside `libaudio.so.1` (`USES audio`, see
+[audiofile.md](audiofile.md)); this single-format recipe stays static.
 
 ```c
 typedef struct wav wav_t;

@@ -17,6 +17,8 @@ Add `ACE_MOD` (the library's one source; it includes micromod) to the program's
 sources: `SOURCES` in CMake, a prerequisite in make, as for [zlib](zlib.md). The
 header path is already in the SDK's flags. The library is a static part of your
 program, not the kernel's ABI.
+For `/sys` programs it is inside `libaudio.so.1` (`USES audio`, see
+[audiofile.md](audiofile.md)); this single-format recipe stays static.
 
 - **One at a time**: micromod keeps its state in global variables, so a process
   can have one MOD open. A second `mod_open` fails with `EBUSY` until

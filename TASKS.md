@@ -21,6 +21,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 |---|:-:|---|---|
 | 9.15 Andre: redraw the UI. |  |  |  |
 | 9.27 Maximized windows: the menu bar takes the title bar's colour (Andre, 2026-12-18; small, no plan). |  |  |  |
+| 9.28 Settings: a Memory page with the details of SRAM (internal), PSRAM and Flash: total, used, free and largest block for each, from the kernel's memory stats (`ace_mem_info`; Andre, 2026-12-19). |  |  |  |
 
 ### 12. Project webpage
 

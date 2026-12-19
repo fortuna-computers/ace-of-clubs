@@ -98,6 +98,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.18a `sdk/util/bookmarks`: description field, `bm_load_or_default`; Organize dialog shows URL and description, Rename... becomes Edit.... | plan: default-bookmarks | M |  |
 | &nbsp;&nbsp;&nbsp;17.18b `gopherwin`: 12 default bookmarks from ROM; needs 17.18a. | plan: default-bookmarks | S |  |
 | &nbsp;&nbsp;&nbsp;17.18c `ftpwin`: 11 default bookmarks from ROM (music, texts, books, retro); needs 17.18a. | plan: default-bookmarks | S |  |
+| 17.19 Gemini browser: a GUI window in `[Internet]` for `gemini://` pages. |  |  |  |
 | 14.12 SSH server `sshd` (was 8.7): our own on the client's code (shared `programs/lib/ssh/`), Ed25519 key and password login, shell/exec, SFTP for `scp`/`sftp`; decisions in modules/kernel/networking.md "SSH server (14.12) planned". | ✅ | a: S, b1: M, b2: M, c: M, d: M, e: S |  |
 | &nbsp;&nbsp;&nbsp;14.12a Shared SSH library `programs/lib/ssh/` (crypto, wire, packet layer out of `ssh_proto.c`); `ssh` unchanged. | plan: sshd-engine | S |  |
 | &nbsp;&nbsp;&nbsp;14.12b1 Server engine: transport, server-side key exchange, host-key signing, OpenSSH key file format; host tests against the client engine. | plan: sshd-engine | M |  |

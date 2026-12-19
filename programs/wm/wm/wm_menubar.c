@@ -73,17 +73,16 @@ static int button_at(const wm_menu_metrics *mx, int x, int y)
     return dx / mx->bar_h;
 }
 
-static void draw_buttons(wm_cmd *c, const wm_menu_metrics *mx)
+static void draw_buttons(wm_cmd *c, const wm_menu_metrics *mx, const wm_bar_colors *bc)
 {
-    const wm_theme *t = &wm_theme_now;
     static const int glyph[BUTTONS] = { WM_GLYPH_MINIMIZE, WM_GLYPH_RESTORE, WM_GLYPH_CLOSE };
     int h = mx->bar_h;
     for (int i = 0; i < BUTTONS; i++) {
         int x = mx->screen_w - mx->buttons_w + i * h;
         bool down = i == button_down;
         if (down)
-            WM_CMD(*c, fc_rect, (int16_t)x, 1, (uint16_t)h, (uint16_t)(h - 2), t->highlight, true);
-        wm_box_glyph(c, glyph[i], x + 4, 4, h - 8, down ? t->highlight_text : t->bar_text);
+            WM_CMD(*c, fc_rect, (int16_t)x, 1, (uint16_t)h, (uint16_t)(h - 2), bc->lit, true);
+        wm_box_glyph(c, glyph[i], x + 4, 4, h - 8, down ? bc->lit_text : bc->text);
     }
 }
 
@@ -257,32 +256,33 @@ static void draw_bar(void)
     buttons_shown = mx.buttons_w > 0;
     if (!buttons_shown)
         button_down = -1;
+    wm_bar_colors bc = wm_theme_bar_colors(t, buttons_shown);
     static wm_cmd c;   // off the stack (8 KB, shared with the kernel's calls)
     WM_CMD(c, fc_set_target, bar_id, FC_PART_CLIENT);
-    WM_CMD(c, fc_clear, t->bar);
+    WM_CMD(c, fc_clear, bc.fill);
     if (t->bevel != WM_THEME_NONE) {
         WM_CMD(c, fc_line, 0, 0, (int16_t)(w - 1), 0, t->bevel);
         WM_CMD(c, fc_line, 0, 0, 0, (int16_t)(h - 2), t->bevel);
     }
     WM_CMD(c, fc_line, 0, (int16_t)(h - 1), (int16_t)(w - 1), (int16_t)(h - 1), t->edge);
-    parts_draw_desks(&c, desks_x(&mx), h);
+    parts_draw_desks(&c, desks_x(&mx), h, &bc);
     for (int i = 0; i < titles.n; i++) {
         bool open = titles.item[i] == st.title;
         int part = part_of(titles.item[i]);
         if (part != PART_PROGRAM) {
-            parts_draw_title(&c, part, titles.x[i], titles.w[i], h, open);
+            parts_draw_title(&c, part, titles.x[i], titles.w[i], h, open, &bc);
             continue;
         }
         if (open)
             WM_CMD(c, fc_rect, titles.x[i], 1, (uint16_t)titles.w[i], (uint16_t)(h - 2),
-                   t->highlight, true);
-        text(&c, titles.x[i] + mx.font_w, 2, open ? t->highlight_text : t->bar_text,
+                   bc.lit, true);
+        text(&c, titles.x[i] + mx.font_w, 2, open ? bc.lit_text : bc.text,
              m->items[titles.item[i]].label);
         if (c.n > sizeof c.b - 128)
             wm_cmd_flush(&c);
     }
     if (buttons_shown)
-        draw_buttons(&c, &mx);
+        draw_buttons(&c, &mx, &bc);
     bar_present(&c, bar_id);
     wm_cmd_flush(&c);
 }

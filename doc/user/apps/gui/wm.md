@@ -62,7 +62,8 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   menu bar then acts as the title bar: its right end has the minimize,
   restore and close buttons of the focused maximized window (they go when
   another window or the desktop has the focus), and a double-click on an empty
-  part of the bar restores the window.
+  part of the bar restores the window. The bar takes the focused title bar's
+  colours while it stands in for the title bar.
 - **Desktops**: there are four virtual desktops. **Alt+1** to **Alt+4**
   switch to one; **Alt+Shift+1** to **Alt+Shift+4** move the focused window
   (with its dialogs) to another desktop. A window stays on the desktop it

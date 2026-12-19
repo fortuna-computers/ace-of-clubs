@@ -73,6 +73,29 @@ static void test_theme_values(void)
     assert(t.desktop_pattern == WM_PATTERN_NONE && t.bevel == 7);
 }
 
+// The menu bar's colours (task 9.27): maximized uses the focused title bar's.
+static void test_theme_bar_colors(void)
+{
+    pair none[] = { { NULL, NULL } };
+    wm_theme t;
+    char errors[256];
+    assert(wm_theme_load(table_get, none, &t, errors, sizeof errors) == 0);
+    wm_bar_colors n = wm_theme_bar_colors(&t, false), m = wm_theme_bar_colors(&t, true);
+    assert(n.fill == 15 && n.text == 0 && n.lit == 3 && n.lit_text == 15);
+    assert(m.fill == 3 && m.text == 15 && m.lit == 15 && m.lit_text == 0);
+
+    pair custom[] = {
+        { "wm.bar", "1" }, { "wm.bar_text", "2" }, { "wm.highlight", "3" }, { "wm.highlight_text", "4" },
+        { "wm.menu", "5" }, { "wm.menu_text", "6" }, { "wm.title", "7" }, { "wm.title_text", "8" },
+        { "wm.title_focused", "9" }, { "wm.title_focused_text", "10" }, { NULL, NULL },
+    };
+    assert(wm_theme_load(table_get, custom, &t, errors, sizeof errors) == 0);
+    n = wm_theme_bar_colors(&t, false);
+    m = wm_theme_bar_colors(&t, true);
+    assert(n.fill == 1 && n.text == 2 && n.lit == 3 && n.lit_text == 4);
+    assert(m.fill == 9 && m.text == 10 && m.lit == 5 && m.lit_text == 6);
+}
+
 static void test_theme_bad_values(void)
 {
     pair bad[] = {
@@ -939,6 +962,7 @@ int main(void)
 {
     test_theme_defaults();
     test_theme_values();
+    test_theme_bar_colors();
     test_theme_bad_values();
     test_theme_ui_keys();
     test_theme_monitor_keys();

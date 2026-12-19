@@ -402,7 +402,7 @@ int parts_desk_at(int dx)
 }
 
 // The current desktop is drawn as an open title is, the others as closed ones.
-void parts_draw_desks(wm_cmd *c, int x, int h)
+void parts_draw_desks(wm_cmd *c, int x, int h, const wm_bar_colors *bc)
 {
     const wm_theme *t = &wm_theme_now;
     int w = desk_cell_w();
@@ -410,9 +410,9 @@ void parts_draw_desks(wm_cmd *c, int x, int h)
         bool cur = d == desk_now();
         int cx = x + d * w;
         if (cur)
-            WM_CMD(*c, fc_rect, (int16_t)cx, 1, (uint16_t)w, (uint16_t)(h - 2), t->highlight, true);
+            WM_CMD(*c, fc_rect, (int16_t)cx, 1, (uint16_t)w, (uint16_t)(h - 2), bc->lit, true);
         char digit[2] = { (char)('1' + d), 0 };
-        WM_CMD(*c, fc_text, (int16_t)(cx + PAD), 2, t->font, cur ? t->highlight_text : t->bar_text,
+        WM_CMD(*c, fc_text, (int16_t)(cx + PAD), 2, t->font, cur ? bc->lit_text : bc->text,
                FC_TRANSPARENT, digit, 1);
     }
 }
@@ -458,12 +458,12 @@ static void draw_volume(wm_cmd *c, int x0, int y0, uint8_t color)
         draw_bitmap(c, wave_icon[k], VOL_W, VOL_H, x0, y0, color);
 }
 
-void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open)
+void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open, const wm_bar_colors *bc)
 {
     const wm_theme *t = &wm_theme_now;
     if (open)
-        WM_CMD(*c, fc_rect, (int16_t)x, 1, (uint16_t)w, (uint16_t)(h - 2), t->highlight, true);
-    uint8_t color = open ? t->highlight_text : t->bar_text;
+        WM_CMD(*c, fc_rect, (int16_t)x, 1, (uint16_t)w, (uint16_t)(h - 2), bc->lit, true);
+    uint8_t color = open ? bc->lit_text : bc->text;
     switch (part) {
     case PART_START:
         if (icon_slot >= 0)

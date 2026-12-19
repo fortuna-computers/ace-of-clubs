@@ -464,7 +464,7 @@ void parts_setup(void);
 // puts them left of its right titles. Width of all four; drawing at x; the
 // cell a bar x (relative to the cells' start) falls in, or -1.
 int parts_desks_w(void);
-void parts_draw_desks(wm_cmd *c, int x, int h);
+void parts_draw_desks(wm_cmd *c, int x, int h, const wm_bar_colors *bc);
 int parts_desk_at(int dx);
 // A part's menu (NULL for PART_PROGRAM, or when it couldn't be built).
 const wm_menu *parts_menu(int part);
@@ -476,7 +476,8 @@ void parts_refresh(int part);
 int parts_title_w(int part);
 // The Windows icon shows a window count that is not the current one.
 bool parts_windows_stale(void);
-void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open);
+void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open,
+                      const wm_bar_colors *bc);
 // An item of a WM part picked.
 void parts_pick(int part, uint16_t id);
 // A WM menu from items (checked by wm_menu_parse; NULL when refused, with

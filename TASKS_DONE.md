@@ -211,6 +211,7 @@ What the shell (3) needs from the kernel.
 - [x] 9.22 WM applications no longer open with a terminal window from File Manager (`WM_GUI_PROGRAM()`, `files_gui.c`).
 - [x] 9.23 Settings > Processes > Memory: the free-memory text fits its label ("120 KB free, largest 96 KB").
 - [x] 9.26 Image viewer `imgview` (`programs/wm/imgview/`, `modules/apps/imgview.md`, `doc/user/apps/gui/imgview.md`, `test/board/imgview.t`; Files opens images in it; developed 2026-12-18).
+- [x] 9.27 Maximized windows: the menu bar takes the focused title bar's colours (`wm_theme_bar_colors`, `programs/wm/wm/`, `doc/user/apps/gui/wm.md`; developed 2026-12-19).
 - [x] 9.24 Little internal RAM free (~64 KB with the WM): expected, no bug; measured 2026-12-17 (`modules/kernel/memory.md` "Internal RAM budget").
 - 9.17 Game library (open parts in Part 1).
   - [x] 9.17a Windowed core: `sdk/game/`, `gamedemo`, `gametest` (5cbd515).

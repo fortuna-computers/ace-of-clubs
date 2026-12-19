@@ -67,5 +67,17 @@ int wm_font_h(uint8_t font);
 int wm_theme_bar_h(const wm_theme *t);
 int wm_theme_row_h(const wm_theme *t);
 
+// The menu bar's colours: the bar's background, its texts and icons, and what
+// is lit (an open title, the current desktop cell, a pressed button).
+typedef struct {
+    uint8_t fill, text;
+    uint8_t lit, lit_text;
+} wm_bar_colors;
+
+// maximized (the focused window is maximized and the bar is its title bar)
+// gives title_focused/title_focused_text, lit as menu/menu_text; otherwise
+// bar/bar_text, lit as highlight/highlight_text (task 9.27).
+wm_bar_colors wm_theme_bar_colors(const wm_theme *t, bool maximized);
+
 // The shadow's width (0 when it's off).
 int wm_theme_shadow_w(const wm_theme *t);

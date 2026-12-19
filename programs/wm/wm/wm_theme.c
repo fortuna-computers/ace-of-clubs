@@ -191,3 +191,10 @@ int wm_theme_shadow_w(const wm_theme *t)
 {
     return t->shadow == WM_THEME_NONE ? 0 : 2;
 }
+
+wm_bar_colors wm_theme_bar_colors(const wm_theme *t, bool maximized)
+{
+    if (maximized)
+        return (wm_bar_colors){ t->title_focused, t->title_focused_text, t->menu, t->menu_text };
+    return (wm_bar_colors){ t->bar, t->bar_text, t->highlight, t->highlight_text };
+}

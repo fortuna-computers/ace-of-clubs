@@ -2,7 +2,8 @@
 
 Goal: a first-time user of `web` finds a Bookmarks menu full of sites that load fast and look
 good in our browser. Decision: web.md "Default bookmarks (17.5f)". Needs 17.5e2 (`web_marks`,
-the Bookmarks menu; plan `web-browser.md`).
+the Bookmarks menu; plan `web-browser.md`) and 17.18a (descriptions, `bm_load_or_default`; ui.md
+"Bookmark descriptions and ROM defaults (17.18)", plan `default-bookmarks.md`).
 
 ## Steps
 
@@ -34,23 +35,19 @@ the Bookmarks menu; plan `web-browser.md`).
    If the 68k.news Brasil edition fails, use Agência Brasil (`https://agenciabrasil.ebc.com.br/`);
    if LWN fails, Linux Today (`https://www.linuxtoday.com/`). Titles are UTF-8.
 2. `programs/etc/web/bookmarks`: the list in `sdk/util/bookmarks.h`'s format (URL, a tab, the
-   title, one per line), in the order above. Add `etc/web` to `rom_subdirs`
-   (`kernel/main/rom.cmake:283`, as `etc/httpd`).
-3. `web_marks` (17.5e2): when `$HOME/.web-bookmarks` does not exist, `bm_load` the ROM file
-   instead; a missing or unreadable ROM file leaves the list empty and writes one stderr line
-   naming the file and the error. Saving (Add, Rename, Move, Delete) always writes the `$HOME`
-   file, so it exists from then on. Keep the ROM path a parameter of the load function so the
-   host test can point it at a temp file.
+   title, a tab, a one-line description saying what the site is), one per line, in the order
+   above; titles explain themselves within 40 bytes ("68k.news: world news"). Add `etc/web` to
+   `rom_subdirs` (`kernel/main/rom.cmake:283`, as `etc/httpd`).
+3. `web_marks` (17.5e2): load with `bm_load_or_default(list, "$HOME/.web-bookmarks",
+   "/sys/etc/web/bookmarks", &rom)` and log one stderr line when the defaults were loaded, as
+   `gopher_marks` does after 17.18b. Saving already goes to the `$HOME` file.
 4. Docs: `doc/user/apps/gui/web.md`, Bookmarks section: the defaults, where they come from,
    that deleting them is kept. Module file `web.md`: Code map line for the ROM file.
 
 ## Tests
-- Host (`programs/wm/web/test/`, the `web_marks` test 17.5e2 added, or a new one): no home file
-  -> the ROM file's entries; no home file and no ROM file -> empty, no error return; home file
-  present (even empty) -> it wins, the ROM file is not read; a change after loading the
-  defaults writes the home file with every default in it.
-- Board `test/board/web.t`: `/sys/etc/web/bookmarks` exists and every line has a tab with text
-  on both sides (`grep -c` of the good lines equals `wc -l`).
+- Host: none new (`bm_load_or_default` is tested in `sdk/util/test/test_bookmarks.c`, 17.18a).
+- Board `test/board/web.t`: `/sys/etc/web/bookmarks` exists and every line has two tabs with text
+  between them (`grep -c` of the good lines equals `wc -l`).
 - Hand (COVERAGE "Checks by hand", `web.t`): open each default from the menu on the board;
   note any that look bad, and Portuguese accents shown right.
 

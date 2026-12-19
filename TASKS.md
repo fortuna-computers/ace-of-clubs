@@ -60,7 +60,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.5d `web`: images and the image cache. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e1 `web`: instant Back/Forward (page cache), reader view. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e2 `web`: bookmarks, Find, View Source, Gopher links both ways. | plan: web-browser | M |  |
-| &nbsp;&nbsp;&nbsp;17.5f `web`: default bookmarks (ROM file `/sys/etc/web/bookmarks`), simple-HTML sites, incl. one Brazilian and one Linux news site; needs 17.5e2. | plan: web-bookmarks | S |  |
+| &nbsp;&nbsp;&nbsp;17.5f `web`: default bookmarks (ROM file `/sys/etc/web/bookmarks`), simple-HTML sites, incl. one Brazilian and one Linux news site; needs 17.5e2, 17.18a. | plan: web-bookmarks | S |  |
 | 17.14 RSS reader `rss` (GUI, `[Internet]`) on a feed library `sdk/rss` (yxml); decisions in modules/apps/rss.md "RSS reader (17.14)". | ✅ | a: M, b: M, c: S, d: S, e: M |  |
 | &nbsp;&nbsp;&nbsp;17.14a `sdk/rss` on vendored yxml: RSS, RDF, Atom; host tests. | plan: rss-lib | M |  |
 | &nbsp;&nbsp;&nbsp;17.14b `rss`: window, feed list, worker, items, view; needs 17.14a. | plan: rss-app | M |  |
@@ -86,6 +86,10 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.17c `weather`: settings window (places by geocoding, home, units). | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17d `weather`: 48-hour chart (feels-like, rain/snow, wind). | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17e `weather`: placeholder icons and big digits drawn in code (9.15 moves them into the sheet). | plan: weather | M |  |
+| 17.18 Bookmark descriptions and default Gopher/FTP bookmarks from ROM (`/sys/etc/gopher/bookmarks`, `/sys/etc/ftp/bookmarks`), sites tested 2026-12-19; decisions in modules/apps/ui.md "Bookmark descriptions and ROM defaults (17.18)". | ✅ | a: M, b: S, c: S |  |
+| &nbsp;&nbsp;&nbsp;17.18a `sdk/util/bookmarks`: description field, `bm_load_or_default`; Organize dialog shows URL and description, Rename... becomes Edit.... | plan: default-bookmarks | M |  |
+| &nbsp;&nbsp;&nbsp;17.18b `gopherwin`: 12 default bookmarks from ROM; needs 17.18a. | plan: default-bookmarks | S |  |
+| &nbsp;&nbsp;&nbsp;17.18c `ftpwin`: 11 default bookmarks from ROM (music, texts, books, retro); needs 17.18a. | plan: default-bookmarks | S |  |
 | 14.12 SSH server. (was 8.7; moved from Far future) |  |  |  |
 
 ### 18. Emulators

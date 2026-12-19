@@ -60,7 +60,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4b SMTP library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4c E-mail GUI application. |  |  |  |
 | 17.5 Web browser (the old one was removed in 48b938a); needs 17.3. |  |  |  |
-| 17.14 RSS program: read feeds (RSS and Atom) and list their items. Andre, 2026-12-18: GUI or text tool still open (a GUI goes in `[Internet]`). |  |  |  |
+| 17.14 RSS program: read feeds (RSS and Atom) and list their items. Andre, 2026-12-18: a GUI program in `[Internet]`, and possibly a client library in `sdk/` (the library interface is Andre's call). |  |  |  |
 
 # Far future
 

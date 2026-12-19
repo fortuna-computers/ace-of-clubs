@@ -25,3 +25,12 @@ void sw_color_string(int color, char *buf, size_t size);
 ui_widget *sw_preview_new(ui_widget *parent, int x, int y, int w, int h);
 void sw_preview_set(ui_widget *preview, const char *color, const char *pattern,
                     const char *pattern_color);
+
+// A stacked bar of memory parts with a title above and a legend below (the Memory page, task
+// 9.28b): the parts fill the bar in order, scaled to `scale` bytes; colors are the card's palette
+// indices, STX_MEM_FRAGMENTED (dots) or STX_MEM_FREE (black). The legend lists up to 6 parts in
+// two columns. The widget copies what it is given and repaints once.
+#include <ace/mem.h>
+ui_widget *sw_stackbar_new(ui_widget *parent, int x, int y, int w, int h);
+void sw_stackbar_set(ui_widget *bar, const char *title, const ace_mem_part_t *parts,
+                     const int *colors, int n, size_t scale);

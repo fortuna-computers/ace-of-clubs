@@ -21,7 +21,7 @@
 #define PAGE_H (WIN_H - 2 * MARGIN - BUTTON_H - 8)
 
 static settings_page *const pages[] = { &page_background, &page_appearance, &page_datetime,
-                                        &page_system, &page_ramdisk, &page_processes,
+                                        &page_system, &page_ramdisk, &page_processes, &page_memory,
                                         &page_services };
 #define NPAGES ((int)(sizeof pages / sizeof pages[0]))
 

@@ -21,7 +21,7 @@ typedef struct {
     void (*hidden)(void);              // the page was hidden (NULL: nothing)
 } settings_page;
 
-extern settings_page page_background, page_appearance, page_datetime, page_system, page_processes,
+extern settings_page page_background, page_appearance, page_datetime, page_system, page_processes, page_memory,
     page_services, page_ramdisk;
 
 // Called by a page after it changed the model by a user's edit.

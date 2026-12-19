@@ -4,6 +4,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -365,4 +366,104 @@ void stx_tmp_status(const ace_mount_t *m, int n, char *out, size_t size)
             return;
         }
     snprintf(out, size, "No RAM drive");
+}
+
+// ---- Memory page (task 9.28b) -----------------------------------------------------------------
+
+void stx_mem_kb(size_t bytes, char *out, size_t size)
+{
+    size_t kb = (bytes + 512) / 1024;
+    if (kb <= 9999) {
+        snprintf(out, size, "%zu KB", kb);
+        return;
+    }
+    size_t tenths = (kb * 10 + 512) / 1024;
+    snprintf(out, size, "%zu.%zu MB", tenths / 10, tenths % 10);
+}
+
+void stx_mem_title(const char *name, size_t total, const ace_heap_info_t *h, char *out, size_t size)
+{
+    char t[16], f[16], l[16];
+    stx_mem_kb(total, t, sizeof t);
+    stx_mem_kb(h->free, f, sizeof f);
+    stx_mem_kb(h->largest, l, sizeof l);
+    snprintf(out, size, "%s %s: %s free, largest %s", name, t, f, l);
+}
+
+static int by_psram_then_pid(const void *a, const void *b)
+{
+    const ace_proc_info_t *x = *(const ace_proc_info_t *const *)a, *y = *(const ace_proc_info_t *const *)b;
+    if (x->mem_psram != y->mem_psram)
+        return x->mem_psram > y->mem_psram ? -1 : 1;
+    return x->pid - y->pid;
+}
+
+static void put_part(ace_mem_part_t *p, const char *name, size_t bytes, int kind)
+{
+    snprintf(p->name, sizeof p->name, "%.*s", ACE_MEM_NAME_MAX - 1, name);
+    p->bytes = bytes;
+    p->kind = kind;
+}
+
+int stx_mem_by_process(const ace_proc_info_t *rows, int n, const ace_mem_part_t *psram, int np,
+                       ace_mem_part_t *out, int max)
+{
+    enum { LIMIT = 16 };
+    const ace_proc_info_t *run[LIMIT];
+    int count = 0;
+    size_t total = 0, free_bytes = 0, held = 0;
+    for (int i = 0; i < np; i++) {
+        total += psram[i].bytes;
+        if (psram[i].kind == ACE_MEM_FREE)
+            free_bytes += psram[i].bytes;
+    }
+    for (int i = 0; i < n && count < LIMIT; i++)
+        if (rows[i].state == ACE_PROC_RUNNING)
+            run[count++] = &rows[i];
+    qsort(run, count, sizeof run[0], by_psram_then_pid);
+
+    int shown = count <= 4 ? count : 3;
+    int k = 0;
+    for (int i = 0; i < shown && k < max; i++) {
+        bool clash = false;
+        for (int j = 0; j < shown; j++)
+            if (j != i && strcmp(run[i]->name, run[j]->name) == 0)
+                clash = true;
+        char name[32];
+        if (clash)
+            snprintf(name, sizeof name, "%.*s (%d)", ACE_MEM_NAME_MAX - 1 - 3 - 3, run[i]->name, run[i]->pid);
+        else
+            snprintf(name, sizeof name, "%s", run[i]->name);
+        put_part(&out[k++], name, run[i]->mem_psram, ACE_MEM_USED);
+        held += run[i]->mem_psram;
+    }
+    if (count > shown && k < max) {
+        size_t others = 0;
+        for (int i = shown; i < count; i++)
+            others += run[i]->mem_psram;
+        put_part(&out[k++], "Others", others, ACE_MEM_USED);
+        held += others;
+    }
+    size_t rest = total > free_bytes + held ? total - free_bytes - held : 0;
+    if (k < max)
+        put_part(&out[k++], "Not programs", rest, ACE_MEM_USED);
+    if (k < max)
+        put_part(&out[k++], "Free", free_bytes, ACE_MEM_FREE);
+    return k;
+}
+
+void stx_mem_colors(const ace_mem_part_t *parts, int n, int *colors)
+{
+    static const int used[] = { 8, 9, 3, 6, 12, 14 };
+    int next = 0;
+    for (int i = 0; i < n; i++) {
+        if (parts[i].kind == ACE_MEM_FRAGMENTED) {
+            colors[i] = STX_MEM_FRAGMENTED;
+        } else if (parts[i].kind == ACE_MEM_FREE) {
+            colors[i] = STX_MEM_FREE;
+        } else {
+            colors[i] = used[next < 5 ? next : 5];
+            next++;
+        }
+    }
 }

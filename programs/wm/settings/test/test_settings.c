@@ -567,6 +567,85 @@ static void test_ramdisk_text(void)
     assert(!strcmp(s, "No RAM drive"));
 }
 
+
+// ---- Memory page (9.28b) ---------------------------------------------------------------------
+
+
+
+static void test_memory_text(void)
+{
+    char s[64];
+    stx_mem_kb(0, s, sizeof s);
+    assert(!strcmp(s, "0 KB"));
+    stx_mem_kb(511, s, sizeof s);
+    assert(!strcmp(s, "0 KB"));   // (511 + 512) / 1024 = 0
+    stx_mem_kb(1023, s, sizeof s);
+    assert(!strcmp(s, "1 KB"));
+    stx_mem_kb(512, s, sizeof s);
+    assert(!strcmp(s, "1 KB"));
+    stx_mem_kb(9999 * 1024, s, sizeof s);
+    assert(!strcmp(s, "9999 KB"));
+    stx_mem_kb(10000 * 1024, s, sizeof s);
+    assert(!strcmp(s, "9.8 MB"));
+    stx_mem_kb(12595 * 1024, s, sizeof s);
+    assert(!strcmp(s, "12.3 MB"));
+
+    ace_heap_info_t h = { .total = 512 * 1024, .free = 120 * 1024, .largest = 96 * 1024 };
+    char t[96];
+    stx_mem_title("SRAM", 512 * 1024, &h, t, sizeof t);
+    assert(!strcmp(t, "SRAM 512 KB: 120 KB free, largest 96 KB"));
+
+    // Colors: used parts take 8, 9, 3 ... in order, whatever lies between.
+    ace_mem_part_t parts[4] = { { "A", 1, ACE_MEM_USED }, { "F", 1, ACE_MEM_FREE },
+                                { "B", 1, ACE_MEM_USED }, { "G", 1, ACE_MEM_FRAGMENTED } };
+    int col[4];
+    stx_mem_colors(parts, 4, col);
+    assert(col[0] == 8 && col[1] == STX_MEM_FREE && col[2] == 9 && col[3] == STX_MEM_FRAGMENTED);
+    ace_mem_part_t seven[7];
+    int c7[7];
+    for (int i = 0; i < 7; i++)
+        seven[i] = (ace_mem_part_t){ "x", 1, ACE_MEM_USED };
+    stx_mem_colors(seven, 7, c7);
+    assert(c7[0] == 8 && c7[1] == 9 && c7[2] == 3 && c7[3] == 6 && c7[4] == 12 && c7[5] == 14 && c7[6] == 14);
+}
+
+static void test_by_process(void)
+{
+    ace_mem_part_t ps[3] = { { "Programs", 3000, ACE_MEM_USED }, { "Kernel", 1000, ACE_MEM_USED },
+                             { "Free", 6000, ACE_MEM_FREE } };
+    ace_mem_part_t out[ACE_MEM_PARTS_MAX];
+    // No process: Not programs + Free.
+    int n = stx_mem_by_process(NULL, 0, ps, 3, out, ACE_MEM_PARTS_MAX);
+    assert(n == 2 && !strcmp(out[0].name, "Not programs") && out[0].bytes == 4000);
+    assert(!strcmp(out[1].name, "Free") && out[1].bytes == 6000 && out[1].kind == ACE_MEM_FREE);
+
+    // Four: all by name, sorted by size, ties by pid; an ended row is skipped.
+    ace_proc_info_t r[6] = { proc(5, "d", 0, 100, 0, 0), proc(2, "b", 0, 500, 0, 0), proc(3, "c", 0, 500, 0, 0),
+                             proc(1, "a", 0, 900, 0, 0), proc(9, "gone", ACE_PROC_EXITED, 5000, 0, 0) };
+    n = stx_mem_by_process(r, 5, ps, 3, out, ACE_MEM_PARTS_MAX);
+    assert(n == 6);
+    assert(!strcmp(out[0].name, "a") && !strcmp(out[1].name, "b") && !strcmp(out[2].name, "c")
+           && !strcmp(out[3].name, "d"));
+    assert(!strcmp(out[4].name, "Not programs") && out[4].bytes == 4000 - 2000);
+
+    // Five: the 3 biggest and Others (the two smallest).
+    r[4] = proc(6, "e", 0, 50, 0, 0);
+    n = stx_mem_by_process(r, 5, ps, 3, out, ACE_MEM_PARTS_MAX);
+    assert(n == 6 && !strcmp(out[3].name, "Others") && out[3].bytes == 150);
+
+    // A clash among the shown ones names both; one with an Others row does not.
+    ace_proc_info_t c[5] = { proc(1, "term", 0, 900, 0, 0), proc(2, "term", 0, 800, 0, 0), proc(3, "x", 0, 700, 0, 0),
+                             proc(4, "y", 0, 10, 0, 0), proc(5, "x", 0, 5, 0, 0) };
+    n = stx_mem_by_process(c, 5, ps, 3, out, ACE_MEM_PARTS_MAX);
+    assert(!strcmp(out[0].name, "term (1)") && !strcmp(out[1].name, "term (2)"));
+    assert(!strcmp(out[2].name, "x") && !strcmp(out[3].name, "Others"));
+
+    // Past total - free: Not programs is 0.
+    ace_proc_info_t big[1] = { proc(1, "huge", 0, 9000, 0, 0) };
+    n = stx_mem_by_process(big, 1, ps, 3, out, ACE_MEM_PARTS_MAX);
+    assert(n == 3 && out[1].bytes == 0);
+}
+
 int main(void)
 {
     test_model();
@@ -584,6 +663,8 @@ int main(void)
     test_empty_model();
     test_services_text();
     test_ramdisk_text();
+    test_memory_text();
+    test_by_process();
     puts("test_settings: ok");
     return 0;
 }

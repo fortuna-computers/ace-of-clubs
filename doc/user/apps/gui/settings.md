@@ -25,6 +25,7 @@ The pages:
 - **System**: the hostname and the SD card.
 - **RAM drive**: whether `/tmp` is created at startup and its size, and buttons to create or delete it now.
 - **Processes**: the memory and the running programs, and a way to end one.
+- **Memory**: where the computer's RAM and flash go, as four bars.
 - **Services**: the services init keeps running, with Start, Stop and Restart, and whether each starts at boot.
 
 ## How to use it
@@ -108,6 +109,30 @@ are disabled while it is shown. It refreshes itself every 2 seconds.
   closes, Settings too) and for Settings itself. It is disabled when nothing is
   selected, for `init` (process 1, which can't be ended) and for ended
   processes.
+
+### Memory
+
+Like Processes, this page has nothing to apply, and it refreshes every 2
+seconds. It shows four bars, in the style of the graphics card's RAM map
+(Ctrl+Shift+F12). Each bar is piled by use, not by address, and has a title (its
+size, and for the two heaps how much is free and the **largest** free block), a
+**legend** with the size of each part, and a color for each used part. Free
+memory is black. The parts come from `ace_mem_parts`
+([ace-mem](../../../developer/ace/ace-mem.md)).
+
+- **SRAM** (the chip's 512 KB): System (code, static data and caches), Kernel,
+  Programs, Stacks, Fragmentation and Free.
+- **PSRAM** (8 MB, by use): Programs, Stacks, RAM drive, Kernel,
+  Fragmentation and Free.
+- **PSRAM by process**: the same memory by who holds it: the biggest running
+  programs by name (a name two programs share shows as `name (pid)`), **Others**
+  when more than four run, **Not programs** (the kernel, stacks, the RAM drive
+  and fragmentation) and Free.
+- **Flash** (16 MB), in address order: Boot, Settings, Firmware, the room left
+  for the firmware, the ROM disk and the room left in it.
+
+**Fragmentation** (drawn as white dots) is free memory in holes under 4 KB: it
+counts as free, but no program can get a larger block from it.
 
 ### Services
 

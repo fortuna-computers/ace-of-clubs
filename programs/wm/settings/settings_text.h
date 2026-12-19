@@ -80,3 +80,20 @@ bool stx_word_has(const char *list, const char *name);
 void stx_word_set(const char *list, const char *name, bool on, char *out, size_t size);
 // Error text for a failed call: "Can't start telnetd: init is not answering."
 void stx_service_error(const char *verb, const char *name, int err, char *out, size_t size);
+
+// ---- Memory page (task 9.28b) -----------------------------------------------------------------
+// "1234 KB" (rounded: (bytes + 512) / 1024), "12.3 MB" above 9999 KB.
+void stx_mem_kb(size_t bytes, char *out, size_t size);
+// "SRAM 512 KB: 120 KB free, largest 96 KB".
+void stx_mem_title(const char *name, size_t total, const ace_heap_info_t *h, char *out, size_t size);
+// The PSRAM by process bar: the running processes by PSRAM use, largest first (ties by pid);
+// up to 4 by name, else the 3 biggest and "Others"; a name two shown processes share becomes
+// "name (pid)"; then "Not programs" (what PSRAM holds beyond Free and the processes) and the
+// PSRAM part of kind free ("Free"). Returns how many parts it wrote into out (at most max).
+int stx_mem_by_process(const ace_proc_info_t *rows, int n, const ace_mem_part_t *psram, int np,
+                       ace_mem_part_t *out, int max);
+// The card's palette indices of the bar's colors, and the marks for the other kinds.
+#define STX_MEM_FRAGMENTED (-2)   // drawn as dots
+#define STX_MEM_FREE       (-1)   // drawn as the black of the bar's inside
+// One color per part: used parts take 8, 9, 3, 6, 12, 14 in order (then 14 again).
+void stx_mem_colors(const ace_mem_part_t *parts, int n, int *colors);

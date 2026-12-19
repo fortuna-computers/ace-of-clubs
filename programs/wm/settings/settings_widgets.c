@@ -1,4 +1,5 @@
 #include "settings_widgets.h"
+#include "settings_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,4 +112,110 @@ void sw_preview_set(ui_widget *w, const char *color, const char *pattern, const 
     if (p->fg < 0 && p->pattern > 0)
         p->pattern = 0;
     ui_widget_invalidate(w);
+}
+
+// ---- Stacked bar ------------------------------------------------------------------------------
+
+#define LEGEND_MAX 6
+#define BAR_H 12
+
+typedef struct {
+    char title[80];
+    ace_mem_part_t parts[ACE_MEM_PARTS_MAX];
+    int colors[ACE_MEM_PARTS_MAX];
+    int n;
+    size_t scale;
+} stackbar;
+
+static void paint_bar(ui_widget *w, const stackbar *s, int x, int y, int width)
+{
+    int edge = ui_color(UI_COLOR_EDGE);
+    ui_draw_rect(w, x, y, width, BAR_H, edge, false);
+    int ix = x + 1, iw = width - 2, iy = y + 1, ih = BAR_H - 2;
+    ui_draw_rect(w, ix, iy, iw, ih, 0, true);   // black: free space, and the bar's ground
+    size_t run = 0;
+    for (int i = 0; i < s->n && s->scale > 0; i++) {
+        // By running total, so the rounding never leaves a gap or an overshoot.
+        int x0 = ix + (int)((unsigned long long)run * iw / s->scale);
+        run += s->parts[i].bytes;
+        if (run > s->scale)
+            run = s->scale;
+        int x1 = ix + (int)((unsigned long long)run * iw / s->scale);
+        if (x1 <= x0 || s->colors[i] == STX_MEM_FREE)
+            continue;
+        if (s->colors[i] == STX_MEM_FRAGMENTED) {
+            for (int py = 0; py < ih; py += 2)
+                for (int px = x0; px < x1; px += 2)
+                    ui_draw_rect(w, px, iy + py, 1, 1, 15, true);   // white dots on black
+        } else {
+            ui_draw_rect(w, x0, iy, x1 - x0, ih, s->colors[i], true);
+        }
+    }
+}
+
+static void paint_legend(ui_widget *w, const stackbar *s, int x, int y, int width, int pitch)
+{
+    int text = ui_color(UI_COLOR_TEXT), edge = ui_color(UI_COLOR_EDGE);
+    int col_w = width / 2;
+    for (int i = 0; i < s->n && i < LEGEND_MAX; i++) {
+        int cx = x + (i / 3) * col_w, cy = y + (i % 3) * pitch;
+        int sy = cy + (pitch - 7) / 2;
+        ui_draw_rect(w, cx, sy, 7, 7, edge, false);
+        if (s->colors[i] >= 0) {
+            ui_draw_rect(w, cx + 1, sy + 1, 5, 5, s->colors[i], true);
+        } else if (s->colors[i] == STX_MEM_FRAGMENTED) {
+            ui_draw_rect(w, cx + 1, sy + 1, 5, 5, 0, true);
+            for (int d = 0; d < 5; d += 2)
+                for (int e = 0; e < 5; e += 2)
+                    ui_draw_rect(w, cx + 1 + d, sy + 1 + e, 1, 1, 15, true);
+        } else {
+            ui_draw_rect(w, cx + 1, sy + 1, 5, 5, 0, true);
+        }
+        char size[16];
+        stx_mem_kb(s->parts[i].bytes, size, sizeof size);
+        int right = cx + col_w - 8;
+        ui_draw_text(w, cx + 11, cy, s->parts[i].name, text, -1);
+        ui_draw_text(w, right - ui_text_width(w, size), cy, size, text, -1);
+    }
+}
+
+static int stackbar_proc(ui_widget *w, int msg, void *arg)
+{
+    stackbar *s = ui_widget_data(w);
+    if (msg == UI_MSG_CREATE)
+        return 1;
+    if (msg == UI_MSG_PAINT) {
+        int x, y, cw, ch;
+        ui_widget_rect(w, &x, &y, &cw, &ch);
+        int fh = ui_font_height(w);
+        ui_draw_text(w, 0, 0, s->title, ui_color(UI_COLOR_TEXT), -1);
+        int bar_y = fh + 2;
+        paint_bar(w, s, 0, bar_y, cw);
+        int legend_y = bar_y + BAR_H + 2;
+        int pitch = (ch - legend_y) / 3;
+        if (pitch < 10)
+            pitch = 10;
+        paint_legend(w, s, 0, legend_y, cw, pitch);
+        return 1;
+    }
+    return ui_default_proc(w, msg, arg);
+}
+
+ui_widget *sw_stackbar_new(ui_widget *parent, int x, int y, int w, int h)
+{
+    return ui_widget_new(parent, stackbar_proc, x, y, w, h, sizeof(stackbar));
+}
+
+void sw_stackbar_set(ui_widget *bar, const char *title, const ace_mem_part_t *parts,
+                     const int *colors, int n, size_t scale)
+{
+    stackbar *s = ui_widget_data(bar);
+    if (n > ACE_MEM_PARTS_MAX)
+        n = ACE_MEM_PARTS_MAX;
+    snprintf(s->title, sizeof s->title, "%s", title);
+    memcpy(s->parts, parts, n * sizeof parts[0]);
+    memcpy(s->colors, colors, n * sizeof colors[0]);
+    s->n = n;
+    s->scale = scale;
+    ui_widget_invalidate(bar);
 }

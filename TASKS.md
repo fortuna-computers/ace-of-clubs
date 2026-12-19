@@ -97,7 +97,13 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.18a `sdk/util/bookmarks`: description field, `bm_load_or_default`; Organize dialog shows URL and description, Rename... becomes Edit.... | plan: default-bookmarks | M |  |
 | &nbsp;&nbsp;&nbsp;17.18b `gopherwin`: 12 default bookmarks from ROM; needs 17.18a. | plan: default-bookmarks | S |  |
 | &nbsp;&nbsp;&nbsp;17.18c `ftpwin`: 11 default bookmarks from ROM (music, texts, books, retro); needs 17.18a. | plan: default-bookmarks | S |  |
-| 14.12 SSH server. (was 8.7; moved from Far future) |  |  |  |
+| 14.12 SSH server `sshd` (was 8.7): our own on the client's code (shared `programs/lib/ssh/`), Ed25519 key and password login, shell/exec, SFTP for `scp`/`sftp`; decisions in modules/kernel/networking.md "SSH server (14.12) planned". | ✅ | a: S, b1: M, b2: M, c: M, d: M, e: S |  |
+| &nbsp;&nbsp;&nbsp;14.12a Shared SSH library `programs/lib/ssh/` (crypto, wire, packet layer out of `ssh_proto.c`); `ssh` unchanged. | plan: sshd-engine | S |  |
+| &nbsp;&nbsp;&nbsp;14.12b1 Server engine: transport, server-side key exchange, host-key signing, OpenSSH key file format; host tests against the client engine. | plan: sshd-engine | M |  |
+| &nbsp;&nbsp;&nbsp;14.12b2 Server engine: publickey and password login, session channel (pty, shell, exec, subsystem, exit status). | plan: sshd-engine | M |  |
+| &nbsp;&nbsp;&nbsp;14.12c `sshd` program: poll loop, pty and pipe sessions, host key and `authorized_keys`, service entry, board tests from the Pi; `doc/user/apps/shell/sshd.md`. | plan: sshd | M |  |
+| &nbsp;&nbsp;&nbsp;14.12d SFTP v3 engine, host-tested. | plan: sftp | M |  |
+| &nbsp;&nbsp;&nbsp;14.12e SFTP in `sshd`; `scp`/`sftp` board tests. | plan: sftp | S |  |
 
 ### 18. Emulators
 

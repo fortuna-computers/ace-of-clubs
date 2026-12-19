@@ -1,0 +1,6 @@
+# Titles of the stories in this folder, for the frotz picker: FILE TITLE...
+zork1.z3 Zork I: The Great Underground Empire
+905.z5 9:05
+shade.z5 Shade
+photopia.z5 Photopia
+lostpig.z8 Lost Pig

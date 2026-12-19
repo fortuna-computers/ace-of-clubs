@@ -11,6 +11,7 @@
 
 #include "ui.h"
 #include "zmap.h"
+#include "zpick.h"
 #include "zscreen.h"
 
 #define WIN_W 640
@@ -28,6 +29,8 @@ static struct {
     int font;
     int keys[KEYQ], nkeys;
     int line_pending, ended;
+    ui_widget *pick_list;       // the story list while the picker runs (NULL otherwise)
+    int picking, pick_row;      // pick_row: the chosen row, -1 while none, -2 for Esc
     void (*resize_cb)(void);
 } z;
 
@@ -129,7 +132,7 @@ static void quit_now(void)
 
 static void ask_quit(void)
 {
-    if (z.ended)
+    if (z.ended || z.picking)
         quit_now();
     if (ui_message_box_run(z.win, "Frotz", "Quit? Unsaved progress is lost.",
                            UI_MB_YES_NO | UI_MB_QUESTION | UI_MB_DEFAULT2) == UI_ID_YES)
@@ -183,6 +186,8 @@ static void on_resized(ui_widget *w, int event, void *arg, void *user)
     (void)w; (void)event; (void)user;
     const ui_size *s = arg;
     ui_widget_move(z.screen, 0, 0, s->w, s->h);
+    if (z.pick_list)
+        ui_widget_move(z.pick_list, 0, 0, s->w, s->h);
 }
 
 static void on_screen_changed(ui_widget *w, int event, void *arg, void *user)
@@ -314,4 +319,76 @@ int zui_file_dialog(int save, const char *title, const char *filter, char *path,
 int zui_pick_story(char *path, size_t size)
 {
     return zui_file_dialog(0, "Open Story", STORY_FILTER, path, size);
+}
+
+// ---- The story picker ---------------------------------------------------------------------------
+
+static void on_pick_activate(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event; (void)arg; (void)user;
+    int row = ui_list_selected(w);
+    if (row >= 0)
+        z.pick_row = row;
+}
+
+static void on_pick_cancel(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    z.pick_row = -2;
+}
+
+int zui_pick_list(const char *dir, char *path, size_t size)
+{
+    zi_entry *stories = malloc(ZPICK_MAX * sizeof *stories);
+    if (stories == NULL) {
+        zui_message("Out of memory.", 1);
+        return 0;
+    }
+    int n = zpick_scan(dir, stories, ZPICK_MAX);
+    if (n <= 0) {
+        char msg[300];
+        if (n < 0)
+            snprintf(msg, sizeof msg, "Can't read %s: %s", dir, strerror(errno));
+        else
+            snprintf(msg, sizeof msg, "No stories in %s.", dir);
+        fprintf(stderr, "frotz: %s\n", msg);
+        zui_message(msg, n < 0);
+        free(stories);
+        return 0;
+    }
+    int w, h;
+    ui_widget_rect(z.screen, NULL, NULL, &w, &h);
+    // Esc: a 1x1 button under the list, the window's cancel widget.
+    ui_widget *esc = ui_button_new(z.win, 0, 0, 1, 1, "");
+    ui_widget *list = ui_list_new(z.win, 0, 0, w, h, 0);
+    if (esc == NULL || list == NULL) {
+        fprintf(stderr, "frotz: can't build the story list: %s\n", strerror(errno));
+        free(stories);
+        return 0;
+    }
+    for (int i = 0; i < n; i++)
+        ui_list_add(list, stories[i].title, i);
+    ui_list_select(list, 0, true);
+    ui_on(list, UI_ACTIVATE, on_pick_activate, NULL);
+    ui_on(esc, UI_CLICKED, on_pick_cancel, NULL);
+    ui_window_set_cancel(z.win, esc);
+    ui_widget_show(z.screen, false);
+    ui_widget_focus(list);
+    z.pick_list = list;
+    z.picking = 1;
+    z.pick_row = -1;
+    while (z.pick_row == -1)
+        zui_wait(-1);
+    z.picking = 0;
+    z.pick_list = NULL;
+    int row = z.pick_row;
+    if (row >= 0)
+        snprintf(path, size, "%s%s%s", dir, dir[0] && dir[strlen(dir) - 1] == '/' ? "" : "/", stories[row].file);
+    ui_window_set_cancel(z.win, NULL);
+    ui_widget_destroy(list);
+    ui_widget_destroy(esc);
+    ui_widget_show(z.screen, true);
+    ui_widget_focus(z.screen);
+    free(stories);
+    return row >= 0;
 }

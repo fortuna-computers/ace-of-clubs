@@ -6,13 +6,31 @@ status line or upper window at the top, the story's text below with a scrollbar,
 command typed at the end of the text.
 
 ```
-frotz [STORY]
+frotz [STORY|DIR]
 ```
 
 `STORY` is a Z-code file (`.z1`-`.z5`, `.z7`, `.z8`, or a `.zblorb` file). The stories that
 ship with the system are in `/sys/zcode/`: `frotz /sys/zcode/zork1.z3`. With no argument the
-Open Story dialog asks for one (Cancel quits). The window is titled "Frotz - name", the file's
-name without its extension.
+window shows a list of the stories in `/sys/zcode/` (the Start menu's Emulators > Frotz does
+the same); `frotz DIR` lists the stories of that folder instead. The window is titled "Frotz"
+while you choose and "Frotz - name" in a game, the file's name without its extension.
+
+## The story list
+
+Pick a story with the arrow keys and Enter, or double-click it; Esc or the close box quits.
+The list shows each story's title, sorted by title. Titles come from a file `zcode.txt` in the
+same folder, one story per line:
+
+```
+# FILE TITLE...
+zork1.z3 Zork I: The Great Underground Empire
+905.z5 9:05
+```
+
+Blank lines and lines starting with `#` are skipped. A line without a title, with a name over
+63 characters or a title over 95, is skipped and reported on standard error
+(`frotz: zcode.txt:LINE: ...`). A story with no line shows its file name. The list takes the
+files with the extensions `.z1`-`.z8`, `.zblorb` and `.zlb`, up to 64 of them.
 
 A missing or unreadable file, or a file that is not a story, is reported on standard error
 and in a box, and `frotz` exits with status 1. Version 6 stories (pictures, mouse, several
@@ -46,7 +64,7 @@ keep it at the top, over the first rows.
 
 | Menu | Items |
 |---|---|
-| File | Open Story... (starts another `frotz` window), Restart, Save..., Restore..., Quit |
+| File | Open Story... (a file dialog; starts another `frotz` window), Restart, Save..., Restore..., Quit |
 | View | Font... |
 
 Restart, Save... and Restore... type the story's own command (`restart`, `save`, `restore`)

@@ -46,6 +46,7 @@ Enter or a double-click opens the selected entry:
   - a file with the extension `.md` opens in the Markdown viewer (`/sys/wm/mdview`);
   - a file with the extension `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.fvb` or `.fvb.gz` opens in the
     [Image Viewer](imgview.md) (`/sys/wm/imgview`), which can hand an FVB file to the pixel editor;
+  - a Z-code story (`.z1`-`.z8`, `.zblorb` or `.zlb`) opens in [Frotz](frotz.md) (`/sys/wm/frotz`);
   - any other file opens in the text editor unless its first 512 bytes hold a
     zero byte, then in the hex editor (`/sys/wm/hexedit`).
 

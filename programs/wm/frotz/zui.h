@@ -53,5 +53,9 @@ void zui_message(const char *text, int error);
 int zui_file_dialog(int save, const char *title, const char *filter, char *path, size_t size);
 // The story to play when the program was started without one: the open dialog; 1 or 0.
 int zui_pick_story(char *path, size_t size);
+// The picker: the stories of dir (zcode.txt titles) as a list in the window; Enter or a
+// double-click chooses one (path = dir/FILE, returns 1), Esc or an empty or unreadable folder
+// returns 0 (the reason is shown and logged).
+int zui_pick_list(const char *dir, char *path, size_t size);
 
 #endif

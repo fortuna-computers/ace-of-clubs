@@ -1,15 +1,16 @@
 // frotz: the Z-machine player (task 14.28). A window with its own screen widget (zscreen) on
 // the vendored Frotz core (programs/lib/frotz/); the core's os_* functions are zos_*.c.
 //
-//   frotz [STORY]
+//   frotz [STORY|DIR]
 //
-// STORY is a Z-code file (versions 1-5, 7, 8; .zblorb too). With none, the Open Story dialog
-// asks for one. The core's own main is renamed (-Dmain=frotz_core_main in rom.cmake) because
+// STORY is a Z-code file (versions 1-5, 7, 8; .zblorb too). With none, a list of the stories in
+// /sys/zcode asks for one; a DIR lists that folder's stories instead. The core's own main is renamed (-Dmain=frotz_core_main in rom.cmake) because
 // it parses the command line, sets up the screen and runs the whole game.
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "zui.h"
 
@@ -61,11 +62,16 @@ static void title_of(const char *path, char *out, size_t size)
 int main(int argc, char **argv)
 {
     if (argc > 2) {
-        fprintf(stderr, "usage: frotz [STORY]\n");
+        fprintf(stderr, "usage: frotz [STORY|DIR]\n");
         return 2;
     }
     char why[320];
-    if (argc == 2) {
+    struct stat st;
+    // No argument, or a folder: the picker lists its stories.
+    const char *pick_dir = argc == 1 ? "/sys/zcode" : NULL;
+    if (argc == 2 && stat(argv[1], &st) == 0 && S_ISDIR(st.st_mode))
+        pick_dir = argv[1];
+    if (argc == 2 && pick_dir == NULL) {
         snprintf(zos_story_path, sizeof zos_story_path, "%s", argv[1]);
         if (check_story(zos_story_path, why, sizeof why) != 0) {
             fprintf(stderr, "frotz: %s\n", why);
@@ -77,13 +83,12 @@ int main(int argc, char **argv)
         }
     }
     char title[256] = "Frotz";
-    if (argc == 2)
+    if (argc == 2 && pick_dir == NULL)
         title_of(zos_story_path, title, sizeof title);
     if (zui_open(title) != 0)
         return 1;
-    if (argc == 1) {
-        snprintf(zos_story_path, sizeof zos_story_path, "/sys/zcode/");
-        if (!zui_pick_story(zos_story_path, sizeof zos_story_path)) {
+    if (pick_dir != NULL) {
+        if (!zui_pick_list(pick_dir, zos_story_path, sizeof zos_story_path)) {
             zui_close();
             return 0;
         }

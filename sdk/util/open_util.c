@@ -30,6 +30,17 @@ static bool has_fvb_gz_ext(const char *name)
     return len >= 7 && strcasecmp(name + len - 7, ".fvb.gz") == 0;
 }
 
+// Z-code stories: .z1-.z8, .zblorb, .zlb (frotz's own list is zi_is_story, programs/wm/frotz).
+static bool has_story_ext(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    if (!dot || dot == name || (dot[1] != 'z' && dot[1] != 'Z'))
+        return false;
+    if (dot[2] >= '1' && dot[2] <= '8' && dot[3] == '\0')
+        return true;
+    return strcasecmp(dot + 1, "zblorb") == 0 || strcasecmp(dot + 1, "zlb") == 0;
+}
+
 static bool has_text_ext(const char *name)
 {
     const char *dot = strrchr(name, '.');
@@ -52,6 +63,8 @@ open_opener open_with(const char *name, const unsigned char *head, size_t n, boo
         return OPEN_MDVIEW;
     if (has_ext(name, "wav") || has_ext(name, "mp3") || has_ext(name, "mod") || has_ext(name, "xm"))
         return OPEN_PLAYER;
+    if (has_story_ext(name))
+        return OPEN_FROTZ;
     if (has_text_ext(name))
         return OPEN_NOTEPAD;
     if (n > 0 && memchr(head, '\0', n))
@@ -74,6 +87,8 @@ const char *open_prog(open_opener o)
         return "/sys/wm/mdview";
     case OPEN_PLAYER:
         return "/sys/wm/player";
+    case OPEN_FROTZ:
+        return "/sys/wm/frotz";
     default:
         return "/sys/wm/notepad";
     }

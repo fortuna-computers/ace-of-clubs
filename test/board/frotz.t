@@ -2,13 +2,13 @@
 # card: usage (exit 2), a missing story and a version 6 story (exit 1, the message on stderr),
 # no WM (exit 1), the window "Frotz - zork1" opens with nothing on stderr and nothing refused by
 # the WM, then the card is back in terminal mode. Playing is by hand (the battery cannot type
-# into a window): COVERAGE "Checks by hand". The model and the key, color and input-line logic
+# into a window; 14.28e: the picker's folder and index log): COVERAGE "Checks by hand". The model and the key, color and input-line logic
 # are host-tested (test_zscreen_text, test_zmap).
 % needs card
 % timeout 90
 
 $ frotz a b
-usage: frotz [STORY]
+usage: frotz [STORY|DIR]
 ? 2
 $ frotz /nope.z5
 ...
@@ -40,6 +40,17 @@ $ grep -c . fz.err
 ? 1
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
+
+# --- the picker: a folder with a bad index line lists its stories and logs the line
+$ mkdir pk
+$ cp /sys/zcode/905.z5 pk/a.z5
+$ printf '# titles\na.z5 Alpha\nbroken\n' > pk/zcode.txt
+$ lua -e 'P=require("posix") e=P.open("pk.err","w") w=P.spawn({"/sys/wm/frotz", "pk"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "Frotz"
+...
+$ cat pk.err
+frotz: zcode.txt:3: no title after the file name
 
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'

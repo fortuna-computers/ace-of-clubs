@@ -40,6 +40,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.8c Remove the garbling workarounds once two full battery runs after 16.8b are clean: `ftpwin.t`'s `h.lua` and the short-line rule, `test_kshell.py`'s Wi-Fi-off run, the garbling note in `doc/user/oddities.md`, OPEN_QUESTIONS "UART garbling and the shared GPIO44" (the runner's echo-check stays). Dropped if 16.8b leaves the garbling. |  | S |  |
 | 16.58 Flash-only shared libraries: ui first, then zlib, image decoders, md4c and the wm protocol as `/sys/lib/*.so`, each process loading its own copy at spawn (no RAM sharing; that stays 14.9). Saves ~1.7 MB (ui) to ~3.5–4 MB of `/sys`. Decisions: loader.md "Shared libraries (16.58)". Split below. |  |  |  |
 | 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks (`doc/**/*.md`, ~1.19 MB -> ~0.48 MB) on `open`; image format 2. | developed 2026-12-19 | S |  |
+| 16.63 Settings Memory page (9.28b): when the page refreshes by itself, it overwrites the bar labels (Andre, 2026-12-19). |  |  |  |
 
 
 

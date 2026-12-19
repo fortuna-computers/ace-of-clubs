@@ -302,9 +302,12 @@ static int deliver(http_resp_t *r, const char *buf, size_t n)
 int http_resp_feed(http_resp_t *r, const char *buf, size_t n)
 {
     size_t i = 0;
+    r->extra = 0;
     while (i < n) {
-        if (r->state == ST_DONE)
+        if (r->state == ST_DONE) {
+            r->extra = n - i;
             return HTTP_DONE;
+        }
         if (r->state == ST_ERROR)
             return HTTP_ERROR;
         int rc = HTTP_MORE;
@@ -345,8 +348,10 @@ int http_resp_feed(http_resp_t *r, const char *buf, size_t n)
         }
         if (rc == HTTP_ERROR)
             return HTTP_ERROR;
-        if (rc == HTTP_DONE)
+        if (rc == HTTP_DONE) {
+            r->extra = n - i;
             return HTTP_DONE;
+        }
     }
     return r->state == ST_DONE ? HTTP_DONE : HTTP_MORE;
 }

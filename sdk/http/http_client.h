@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include "http.h"
+#include "http_pool.h"
 
 typedef struct {
     const char *method;                         // "GET", "POST", "HEAD"...
@@ -21,6 +22,8 @@ typedef struct {
     bool insecure;                              // https without the certificate check (fetch -k)
     const char *cacert;                         // PEM file replacing the built-in CAs; NULL: built-in
     int cancel_fd;                              // readable: give up (ECANCELED); -1: none
+    http_pool *pool;                            // NULL: a new connection per request, Connection: close.
+                                                // Else idle connections are reused and kept (http_pool.h)
 
     // Callbacks; each may be NULL. user is passed to all of them.
     // A status or header line of any response, without its line end (r->status is set).

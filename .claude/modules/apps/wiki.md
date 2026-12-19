@@ -1,0 +1,64 @@
+# Wikipedia (`/sys/wm/wiki`, `sdk/cjson/`, `sdk/http/http_fetch`, task 17.15)
+
+The GUI program `wiki` (`programs/wm/wiki/`): Wikipedia through the MediaWiki API, the article
+as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSON parser cJSON
+(`sdk/cjson/`, shared later by `news` 17.16 and `weather` 17.17) and the fetcher
+`sdk/http/http_fetch.[ch]` (GETs into memory on threads, results through a pipe). Behavior:
+`doc/user/apps/gui/wiki.md` (the program), `doc/developer/http.md` (`<http_fetch.h>`),
+`doc/developer/json.md` (cJSON as the SDK ships it). Plans: `wiki-base.md` (17.15a-b),
+`wiki-app.md` (17.15c-d), `wiki-more.md` (17.15e-g).
+
+## Code map
+
+(Written by 17.15a and extended by each 17.15 subtask.)
+
+## Decisions
+
+- **2026-12-19, Wikipedia program (17.15).** Andre's choices in the planning interview:
+  - **JSON, not XML**, from the MediaWiki API (`format=json&formatversion=2`), even though
+    the API offers XML and yxml comes with 17.14: 17.16 and 17.17 need JSON anyway, so the
+    dependency comes in once, here.
+  - **cJSON** (one C file, MIT), vendored in `sdk/cjson/` (recipe `ACE_CJSON`), over jsmn:
+    it unescapes strings (with `\u` surrogates) and builds a tree, so the three programs
+    don't each walk tokens and decode escapes. Cost accepted: a 1 MB article is briefly in
+    memory twice (raw and decoded), in a PSRAM heap.
+  - **A shared fetcher in `sdk/http`** (`http_fetch.h`), not a copy of gopherwin's job:
+    `wiki`, `news` and `weather` all GET JSON then images with Stop. Up to N GETs at a time
+    into memory, results through one pipe the UI watches (`ui_watch_fd`); no progress
+    messages, no files (those stay `web`'s own needs). `web` and `rss` keep their own
+    job code; moving them onto it is a later task, with Andre's OK.
+  - **Two load modes**, chosen in Wiki > Options (`[wiki] load`): `whole` (default): one
+    `action=parse` call, the HTML cleaned before `ui_view` sees it (edit links, references,
+    navboxes, maintenance boxes, the References/External links sections), a timing line on
+    stderr to measure big articles; `sections`: the lead and an outline first, each level-2
+    section fetched on demand (`section=N`), the whole HTML set again each time with the
+    scroll restored, so `ui_view` needs no "append" call.
+  - **Languages:** English and Portuguese. View > English / Portuguese (and a toolbar button)
+    swaps the current tab's article for the same article in the other language (its
+    langlinks; greyed out without one); new tabs take the language chosen last; `[wiki] lang`
+    (default `en`) is only the language at start. Other languages, bookmarks and an offline
+    cache are not in v1.
+  - **Tabs** (Andre added them to v1): Ctrl+T, Ctrl+W, Ctrl+Tab, at most 8, titled by the
+    article. One `ui_view` for all tabs (each view may take 192 KB of card memory for
+    images, so 8 live views would not fit): switching sets the tab's HTML again and
+    restores its scroll. Each tab has its own history, language and scroll; the article
+    cache and the image cache are shared. A hidden tab's HTML may be freed whenever memory
+    is needed; it is fetched again when the tab is shown.
+  - **Ctrl+click and middle-click open a link in a new tab**, so `UI_LINK`'s argument becomes
+    a struct with the target, the modifiers and the button (an `sdk/ui` interface change,
+    every caller updated in the same subtask; `web` can use it for tabs later). Rejected: no
+    change (new tabs only from Ctrl+T), and a `ui_view_link_mods` getter (less clear).
+  - **Search:** suggestions as you type (`opensearch`, 300 ms after the last key) in the left
+    pane in place of the contents, not a popup (a WM popup would take the keyboard); Enter
+    opens the exact title (redirects followed), else a results page (`list=search`).
+  - **User-Agent** `AceWiki/1.0 (https://github.com/fortuna-computers/ace-of-clubs)`:
+    Wikimedia's policy asks API clients for one with a contact, and blocks generic ones.
+  - **Images:** no URL rewriting to other widths (Wikimedia limits thumbnail sizes); the
+    widest `srcset` candidate that fits the view, else `src`, scaled down, never up. 40 an
+    article, 1 MB a file, a 512 KB converted cache by URL (the web browser's limits).
+  - **Back/Forward:** 50 history entries (language, title, scroll); the last 5 articles'
+    cleaned HTML kept in memory (1 MB in all) for an instant Back.
+  - **Links:** article links open in `wiki`; red links and `File:` links are not followed
+    (status line); other links go to `/sys/wm/web URL` when installed (the RSS rule).
+
+## Open questions

@@ -55,7 +55,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c4 Compose window: send, reply, reply all, forward, signature. | plan: mail-compose | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
 | 17.5 Web browser `web` (the old one was removed in 48b938a); faster loads, instant Back (DECISIONS: web.md "Web browser (17.5)", http.md "Keep-alive, gzip and cookies (17.5)"); needs 17.3f. | ✅ | a: M, b: M, c1: M, c2: M, d: M, e1: M, e2: M, f: S |  |
-| &nbsp;&nbsp;&nbsp;17.5a `sdk/http`: keep-alive pool (`http_pool`). | plan: web-http | M |  |
 | &nbsp;&nbsp;&nbsp;17.5b `sdk/http`: gzip, the cookie jar back. | plan: web-http | M |  |
 | &nbsp;&nbsp;&nbsp;17.5c1 `web`: window, loading, progress, timing line; needs 17.5a-b, 17.3d1. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5c2 `web`: forms, cookies, downloads; needs 17.3f. | plan: web-browser | M |  |

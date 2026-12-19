@@ -5,6 +5,7 @@
 #include <ace/tls.h>
 #include <errno.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include "http_pool.h"
 #include "net_util.h"
 
 int ace_tls_start(int fd, const ace_tls_opts_t *o, char *err, size_t n)
@@ -32,14 +34,20 @@ static int lis, port;
 static char last_request[4096];     // the head and body of the last request
 static volatile int stall_hold;     // /stall: wait until the test lets go
 
-static void serve(int s)
+static volatile int accepts;        // connections the server took
+static volatile int posts;          // POST /kpost requests seen
+static char big_reply[300];
+
+// One request per call; returns 1 to read another request on this connection.
+static int serve_one(int s)
 {
     char req[4096];
     size_t n = 0;
+    int ko = 0;                     // keep the connection open after the reply
     while (n < sizeof req - 1) {
         ssize_t r = recv(s, req + n, sizeof req - 1 - n, 0);
         if (r <= 0)
-            break;
+            return 0;
         n += (size_t)r;
         req[n] = '\0';
         char *e = strstr(req, "\r\n\r\n");
@@ -52,7 +60,40 @@ static void serve(int s)
     }
     memcpy(last_request, req, n + 1);
     const char *reply = NULL;
-    if (strncmp(req, "GET /ok ", 8) == 0)
+    if (strncmp(req, "GET /k1 ", 8) == 0 || strncmp(req, "GET /kshut ", 11) == 0) {
+        reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nk1";
+        ko = 1;
+    } else if (strncmp(req, "GET /kc ", 8) == 0) {
+        reply = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nkc\r\n0\r\n\r\n";
+        ko = 1;
+    } else if (strncmp(req, "GET /kclose ", 12) == 0) {
+        reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nkx";
+        ko = 1;
+    } else if (strncmp(req, "GET /k10 ", 9) == 0) {
+        reply = "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nk0";
+        ko = 1;
+    } else if (strncmp(req, "GET /kuntil ", 12) == 0) {
+        reply = "HTTP/1.1 200 OK\r\n\r\nuntil close";
+    } else if (strncmp(req, "GET /kextra ", 12) == 0) {
+        reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nk1HTTP/1.1 200 OK\r\n\r\n";
+        ko = 1;
+    } else if (strncmp(req, "GET /kr ", 8) == 0) {
+        reply = "HTTP/1.1 302 Found\r\nLocation: /k1\r\nContent-Length: 0\r\n\r\n";
+        ko = 1;
+    } else if (strncmp(req, "GET /kbody ", 11) == 0) {
+        memset(big_reply, 'b', sizeof big_reply - 1);
+        char head[128];
+        snprintf(head, sizeof head, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n", 200);
+        send(s, head, strlen(head), 0);
+        send(s, big_reply, 100, 0);                 // half the body, then wait for the cancel
+        while (stall_hold)
+            usleep(10000);
+        return 0;
+    } else if (strncmp(req, "POST /kpost ", 12) == 0) {
+        posts++;
+        reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+        ko = 1;
+    } else if (strncmp(req, "GET /ok ", 8) == 0)
         reply = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
     else if (strncmp(req, "GET /r1 ", 8) == 0)
         reply = "HTTP/1.1 302 Found\r\nLocation: /r2\r\nContent-Length: 0\r\n\r\n";
@@ -78,9 +119,23 @@ static void serve(int s)
         reply = "HTTP/1.1 500 Oops\r\nContent-Length: 0\r\n\r\n";
     if (reply[0] != '\0')
         send(s, reply, strlen(reply), 0);
-    close(s);
+    if (ko && strncmp(req, "GET /kshut ", 11) == 0) {     // goes away while idle
+        usleep(100000);
+        return 0;
+    }
+    return ko;
 }
 
+static void *serve_conn(void *arg)
+{
+    int s = (int)(long)arg;
+    while (serve_one(s))
+        ;
+    close(s);
+    return NULL;
+}
+
+// One thread per connection, so a kept-open one does not block the next accept.
 static void *server(void *arg)
 {
     (void)arg;
@@ -88,7 +143,10 @@ static void *server(void *arg)
         int s = accept(lis, NULL, NULL);
         if (s < 0)
             return NULL;
-        serve(s);
+        accepts++;
+        pthread_t t;
+        pthread_create(&t, NULL, serve_conn, (void *)(long)s);
+        pthread_detach(t);
     }
 }
 
@@ -174,6 +232,7 @@ static void *cancel_thread(void *arg)
 
 int main(void)
 {
+    signal(SIGPIPE, SIG_IGN);       // a send on a connection the server closed: EPIPE, not a signal
     for (port = 47200; port < 47240; port++) {
         lis = net_listen_tcp(port, 4);
         if (lis >= 0)
@@ -279,6 +338,134 @@ int main(void)
     CHECK(strcmp(err, "cancelled") == 0);
     pthread_join(ct, NULL);
     stall_hold = 0;
+
+
+    // --- keep-alive (17.5a)
+    http_pool *pool = http_pool_new(2, 30);
+    CHECK(pool != NULL);
+    int a0 = accepts;
+    rq = make(&g, "GET", "/k1", 0);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, "k1") == 0);
+    CHECK(http_pool_idle(pool) == 1 && accepts == a0 + 1);
+    CHECK(strstr(last_request, "Connection: keep-alive") != NULL);
+    rq = make(&g, "GET", "/k1", 0);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, "k1") == 0);
+    CHECK(http_pool_idle(pool) == 1 && accepts == a0 + 1);
+    CHECK(strstr(g.trace, "* reusing connection to 127.0.0.1") != NULL && strstr(g.trace, "* connection kept") != NULL);
+
+    // chunked bodies are kept too
+    rq = make(&g, "GET", "/kc", 0);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, "kc") == 0);
+    CHECK(http_pool_idle(pool) == 1 && accepts == a0 + 1);
+
+    // without a pool: a new connection each time, Connection: close
+    rq = make(&g, "GET", "/k1", 0);
+    CHECK(http_run(&rq, err, sizeof err) == 0 && accepts == a0 + 2);
+    CHECK(strstr(last_request, "Connection: close") != NULL);
+    CHECK(http_pool_idle(pool) == 1);
+
+    // not kept: Connection: close, HTTP/1.0, a body until close, bytes after the response
+    static const char *const no_keep[] = { "/kclose", "/k10", "/kuntil", "/kextra" };
+    http_pool_free(pool);
+    pool = http_pool_new(2, 30);
+    for (size_t i = 0; i < sizeof no_keep / sizeof *no_keep; i++) {
+        a0 = accepts;
+        rq = make(&g, "GET", no_keep[i], 0);
+        rq.pool = pool;
+        CHECK(http_run(&rq, err, sizeof err) == 0 && g.status == 200);
+        CHECK(http_pool_idle(pool) == 0);
+        rq = make(&g, "GET", no_keep[i], 0);
+        rq.pool = pool;
+        CHECK(http_run(&rq, err, sizeof err) == 0 && accepts == a0 + 2);
+    }
+
+    // on_headers returns 1 (stop without the body): not kept
+    rq = make(&g, "GET", "/k1", 0);
+    rq.pool = pool;
+    rq.on_headers = skip_body;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && g.n == 0 && http_pool_idle(pool) == 0);
+
+    // cancelled in the middle of the body: not kept, and the server sees the close
+    stall_hold = 1;
+    CHECK(pipe(pfd) == 0);
+    rq = make(&g, "GET", "/kbody", 0);
+    rq.pool = pool;
+    rq.cancel_fd = pfd[0];
+    pthread_create(&ct, NULL, cancel_thread, &pfd[1]);
+    CHECK(http_run(&rq, err, sizeof err) == -1 && errno == ECANCELED);
+    pthread_join(ct, NULL);
+    stall_hold = 0;
+    CHECK(http_pool_idle(pool) == 0);
+    close(pfd[0]);
+    close(pfd[1]);
+
+    // a redirect to the same server: one connection for both hops
+    a0 = accepts;
+    rq = make(&g, "GET", "/kr", 3);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && g.status == 200 && strcmp(g.body, "k1") == 0);
+    CHECK(g.heads == 2 && accepts == a0 + 1 && http_pool_idle(pool) == 1);
+
+    // the server closes the idle connection: a GET is retried once on a new one
+    http_pool_free(pool);
+    pool = http_pool_new(2, 30);
+    a0 = accepts;
+    rq = make(&g, "GET", "/kshut", 0);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && http_pool_idle(pool) == 1);
+    usleep(300000);
+    rq = make(&g, "GET", "/k1", 0);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && strcmp(g.body, "k1") == 0);
+    CHECK(accepts == a0 + 2 && strstr(g.trace, "retrying") != NULL);
+
+    // ... but a POST is not: it fails, and the server saw no second copy
+    http_pool_free(pool);
+    pool = http_pool_new(2, 30);
+    rq = make(&g, "GET", "/kshut", 0);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && http_pool_idle(pool) == 1);
+    usleep(300000);
+    rq = make(&g, "POST", "/kpost", 0);
+    rq.pool = pool;
+    rq.body = "a=1";
+    rq.body_len = 3;
+    CHECK(http_run(&rq, err, sizeof err) == -1 && err[0] != '\0');
+    CHECK(posts == 0);
+
+    // max_idle 1 with two hosts (same server, two names): the older one is closed
+    http_pool_free(pool);
+    pool = http_pool_new(1, 30);
+    rq = make(&g, "GET", "/k1", 0);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && http_pool_idle(pool) == 1);
+    char url2[128];
+    snprintf(url2, sizeof url2, "http://localhost:%d/k1", port);
+    rq.url = url2;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && http_pool_idle(pool) == 1);
+    a0 = accepts;
+    rq = make(&g, "GET", "/k1", 0);       // the first name's connection was closed to make room
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && accepts == a0 + 1);
+
+    // idle_secs: an older connection is not reused
+    http_pool_free(pool);
+    pool = http_pool_new(2, 1);
+    rq = make(&g, "GET", "/k1", 0);
+    rq.pool = pool;
+    CHECK(http_run(&rq, err, sizeof err) == 0 && http_pool_idle(pool) == 1);
+    sleep(2);
+    a0 = accepts;
+    CHECK(http_pool_idle(pool) == 0);
+    CHECK(http_run(&rq, err, sizeof err) == 0 && accepts == a0 + 1);
+    http_pool_free(pool);
+
+    CHECK(http_pool_new(0, 30) == NULL && errno == EINVAL);
+    CHECK(http_pool_new(1, 0) == NULL && errno == EINVAL);
+    http_pool_free(NULL);
 
     // connection refused names the host (the listener is closed first)
     close(lis);

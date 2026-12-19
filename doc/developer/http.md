@@ -9,7 +9,7 @@ program, not the kernel's ABI, no stability promise beyond the SDK's).
 ## Using it
 
 Add `ACE_HTTP` to the program's sources: `SOURCES ${ACE_HTTP}` in CMake, `$(ACE_HTTP)` as
-a prerequisite in make, as for [WAV](wav.md). It holds `url.c`, `http.c`, `http_client.c` and the
+a prerequisite in make, as for [WAV](wav.md). It holds `url.c`, `http.c`, `http_client.c`, `http_pool.c` and the
 [network helpers](util.md) the client needs to connect. The header path (`-I sdk/http`)
 is already in the SDK's flags.
 
@@ -98,6 +98,7 @@ typedef struct {
     bool insecure;                     // https without the certificate check
     const char *cacert;                // PEM file replacing the built-in CAs; NULL: built-in
     int cancel_fd;                     // readable: give up; -1: none
+    http_pool *pool;                   // NULL: a new connection per request; else keep-alive
     void (*on_line)(void *user, const http_resp_t *r, const char *line, size_t len);
     int  (*on_headers)(void *user, const http_resp_t *r, const char *final_url, bool redirecting);
     int  (*on_body)(void *user, const char *buf, size_t n);
@@ -133,3 +134,35 @@ int http_run(const http_req *rq, char *err, size_t err_size);
   line), `"< "` response lines, `"* "` notes (connected, TLS version and certificate,
   "Following redirect to"). Text has no line end.
 - The client allocates its state (about 9 KB) on the heap, so a 16 KB stack is enough.
+
+### Keep-alive: `<http_pool.h>`
+
+With `pool` set, the client reuses connections instead of opening one per request (a page with
+ten images from one host pays one TLS handshake, not eleven). Unset, every request opens its own
+connection and sends `Connection: close`, as before.
+
+```c
+http_pool *http_pool_new(int max_idle, int idle_secs);  // NULL: ENOMEM, or EINVAL for a value < 1
+void       http_pool_free(http_pool *p);                // closes the idle connections; NULL is fine
+int        http_pool_idle(http_pool *p);                // idle connections now
+```
+
+- The pool keeps up to `max_idle` idle connections, by scheme, host and port (the oldest is
+  closed to make room) and closes those idle for `idle_secs` when it is next used. One mutex
+  makes it safe to share between threads; a connection belongs to one request at a time.
+  Free the pool only when no request is using it. The system has 8 TLS sessions, so keep
+  `max_idle` small (the browser uses 2).
+- A request through a pool sends `Connection: keep-alive`. A header of your own named
+  `Connection` turns keep-alive off for that request.
+- A connection goes back to the pool only when the response was `HTTP/1.1` without
+  `Connection: close`, its end was known (`Content-Length` or chunked, not "until close"),
+  the body was read to the end (not stopped by `on_headers` returning 1, not aborted or
+  cancelled) and the server sent nothing after it. Anything else closes it. A redirect's
+  body is read and dropped so the next hop (often the same host) reuses the connection.
+- A connection made with `insecure` is never handed to a request that wants the certificate
+  check, and the reverse.
+- If a reused connection turns out closed by the server before any byte of the response (send
+  fails, or the read ends or resets), a `GET` or `HEAD` is sent again once on a new connection
+  (`on_trace` shows "retrying"). Other methods fail with the `send`/`recv` error: a POST is
+  never sent twice.
+- `on_trace` notes: `* reusing connection to HOST`, `* connection kept`.

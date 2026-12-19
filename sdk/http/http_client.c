@@ -16,6 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "http_pool.h"
 #include "net_util.h"
 #include "url.h"
 
@@ -36,6 +37,11 @@ typedef struct {
     int status;
     char location[HTTP_LOCATION_MAX];
     int aborted;                    // a callback said -1
+    // keep-alive (only with rq->pool)
+    bool pooling;                   // we asked for keep-alive: Connection is ours
+    bool http11;                    // the last response was HTTP/1.1
+    bool server_close;              // ... and said Connection: close
+    bool body_skipped;              // a callback stopped the parser before the body's end
 } run_t;
 
 // Records the failure (the message goes to the caller's err) and returns -1.
@@ -205,6 +211,13 @@ static void on_line(void *ctx, const http_resp_t *r, const char *line, size_t le
 {
     run_t *c = ctx;
     trace(c, "< ", line, len);
+    if (strncmp(line, "HTTP/", 5) == 0)
+        c->http11 = len >= 8 && strncmp(line, "HTTP/1.1", 8) == 0;
+    else if (len > 11 && strncasecmp(line, "Connection:", 11) == 0) {
+        for (size_t i = 11; i + 5 <= len; i++)
+            if (strncasecmp(line + i, "close", 5) == 0)
+                c->server_close = true;
+    }
     if (c->rq->on_line != NULL)
         c->rq->on_line(c->rq->user, r, line, len);
 }
@@ -224,12 +237,21 @@ static int on_headers(void *ctx, const http_resp_t *r)
         c->aborted = 1;
         return -1;
     }
-    return c->redirect ? 1 : rc;
+    if (rc == 1)
+        c->body_skipped = true;
+    if (c->redirect) {
+        // With a pool the redirect's body is read and dropped, so the connection can be kept.
+        c->body_skipped = !c->rq->pool;
+        return c->body_skipped ? 1 : 0;
+    }
+    return rc;
 }
 
 static int on_body(void *ctx, const char *buf, size_t n)
 {
     run_t *c = ctx;
+    if (c->redirect)
+        return 0;
     if (c->rq->on_body != NULL && c->rq->on_body(c->rq->user, buf, n) != 0) {
         c->aborted = 1;
         return -1;
@@ -282,8 +304,12 @@ static void drop_origin_headers(run_t *c)
     c->nheaders = k;
 }
 
-static int hop(run_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
+// One attempt at a request. reuse: may take an idle connection from the pool. *stale is set
+// when a pooled connection was already closed by the server before any response byte (the
+// caller may retry on a fresh one).
+static int hop_once(run_t *c, const url_t *u, const request_t *rq, http_resp_t *r, bool reuse, bool *stale)
 {
+    *stale = false;
     char *head = malloc(HEAD_MAX);
     if (head == NULL) {
         fail(c, ENOMEM, "out of memory");
@@ -297,7 +323,15 @@ static int hop(run_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
         return HOP_FAIL;
     }
     c->redirect = 0;
-    int fd = conn_open(c, u);
+    c->http11 = c->server_close = c->body_skipped = false;
+    http_pool *pool = c->pooling ? c->rq->pool : NULL;
+    bool insecure = c->rq->insecure;
+    int fd = pool != NULL && reuse ? http_pool_take(pool, u->scheme, u->host, u->port, insecure) : -1;
+    bool pooled = fd >= 0;
+    if (pooled)
+        tracef(c, "* ", "reusing connection to %s", u->host);
+    else
+        fd = conn_open(c, u);
     if (fd < 0) {
         free(head);
         return HOP_FAIL;
@@ -308,26 +342,41 @@ static int hop(run_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
         head[hl - 2] = '\r';
     }
     int rc = HOP_FAIL;
+    bool keep = false;
     if (conn_send(fd, head, (size_t)hl) != 0 ||
         (rq->data != NULL && conn_send(fd, rq->data, rq->data_len) != 0)) {
+        *stale = pooled;
         fail(c, errno, "send: %s", strerror(errno));
         goto out;
     }
     http_cb_t cb = { on_line, on_headers, on_body };
     http_resp_init(r, &cb, c, strcmp(rq->method, "HEAD") == 0);
     char buf[2048];
+    bool got_any = false;
     for (;;) {
         ssize_t n = conn_recv(fd, c->rq->cancel_fd, buf, sizeof buf);
         if (n < 0) {
             if (errno == ECANCELED)
                 fail(c, ECANCELED, "cancelled");
-            else
+            else {
+                *stale = pooled && !got_any && errno == ECONNRESET;
                 fail(c, errno, "recv: %s", strerror(errno));
+            }
             goto out;
         }
+        if (n == 0 && pooled && !got_any) {
+            *stale = true;
+            fail(c, ECONNRESET, "%s: connection closed before the response", u->host);
+            goto out;
+        }
+        got_any = true;
         int st = n == 0 ? http_resp_eof(r) : http_resp_feed(r, buf, (size_t)n);
-        if (st == HTTP_DONE)
+        if (st == HTTP_DONE) {
+            // Kept only when the end was known (it came from the parser, not from EOF), the
+            // server speaks 1.1 without "close", the body was read and nothing came after it.
+            keep = pool != NULL && n > 0 && c->http11 && !c->server_close && !c->body_skipped && r->extra == 0;
             break;
+        }
         if (st == HTTP_ERROR) {
             if (r->error == HTTP_E_BAD)
                 fail(c, EPROTO, "bad response from %s: %s", u->host, r->error_msg);
@@ -340,9 +389,29 @@ static int hop(run_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
     }
     rc = c->redirect ? HOP_REDIRECT : HOP_OK;
 out:
-    close(fd);
+    if (keep) {
+        tracef(c, "* ", "connection kept");
+        http_pool_give(pool, u->scheme, u->host, u->port, insecure, fd);
+    } else
+        close(fd);
     free(head);
     return rc;
+}
+
+// A request on a pooled connection the server had already closed is sent again on a new one,
+// but only for GET and HEAD: a POST is never sent twice.
+static int hop(run_t *c, const url_t *u, const request_t *rq, http_resp_t *r)
+{
+    bool stale;
+    int h = hop_once(c, u, rq, r, true, &stale);
+    if (h == HOP_FAIL && stale && (strcmp(rq->method, "GET") == 0 || strcmp(rq->method, "HEAD") == 0)) {
+        tracef(c, "* ", "pooled connection to %s was closed, retrying", u->host);
+        if (c->err != NULL && c->err_size > 0)
+            c->err[0] = '\0';
+        c->fail_errno = 0;
+        h = hop_once(c, u, rq, r, false, &stale);
+    }
+    return h;
 }
 
 static int url_problem(run_t *c, int code, const char *text, const url_t *u)
@@ -375,6 +444,14 @@ int http_run(const http_req *rq, char *err, size_t err_size)
     c->nheaders = rq->nheaders < MAX_HEADERS ? rq->nheaders : MAX_HEADERS;
     if (c->nheaders > 0)
         memcpy(c->send_headers, rq->headers, sizeof(const char *) * (size_t)c->nheaders);
+    // With a pool, ask for keep-alive unless the caller set its own Connection header.
+    static const char keep_alive[] = "Connection: keep-alive";
+    c->pooling = rq->pool != NULL && c->nheaders < MAX_HEADERS;
+    for (int i = 0; i < c->nheaders && c->pooling; i++)
+        if (strncasecmp(c->send_headers[i], "Connection:", 11) == 0)
+            c->pooling = false;
+    if (c->pooling)
+        c->send_headers[c->nheaders++] = keep_alive;
 
     url_t url;
     int rc = url_parse(rq->url, &url);

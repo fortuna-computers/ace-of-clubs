@@ -54,6 +54,7 @@ struct http_resp {
     int chunked;
     char location[HTTP_LOCATION_MAX];   // "" when absent
     long long body_bytes;       // body bytes delivered so far
+    size_t extra;               // bytes of the last feed after the response's end (ignored)
     int error;                  // HTTP_E_*
     char error_msg[96];         // what went wrong, for HTTP_E_BAD and HTTP_E_TRUNCATED
 
@@ -73,7 +74,7 @@ struct http_resp {
 void http_resp_init(http_resp_t *r, const http_cb_t *cb, void *ctx, int is_head);
 
 // Feeds n bytes. Returns HTTP_MORE, HTTP_DONE (extra bytes after the end are
-// ignored) or HTTP_ERROR.
+// ignored, counted in r->extra) or HTTP_ERROR.
 int http_resp_feed(http_resp_t *r, const char *buf, size_t n);
 
 // The connection closed. HTTP_DONE for a close-delimited body, else HTTP_ERROR

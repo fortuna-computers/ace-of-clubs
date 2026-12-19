@@ -424,7 +424,7 @@ test_ftp_cli_SRC   = ../programs/sh/ftp/test/test_ftp_cli.c ../programs/sh/ftp/f
 test_ftp_cli_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ftp -I ../sdk/ftp
 
 TESTS += test_http_client
-test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c \
+test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_pool.c \
                          ../sdk/http/url.c ../sdk/util/net_util.c
 test_http_client_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread
 

@@ -181,6 +181,27 @@ something, e.g. what the WM left on it); the no-WM runs (stalls of 1.6-1.8 s)
 point at the card's side too. R1, R2 and R4 would not fix it; **16.63b as planned
 is on hold** until Andre decides where to look next.
 
+### Cause found (2026-12-19, temporary timing in gfx.c/gpu.c, not committed)
+
+- In slow runs a single `spi_device_transmit` of <= 1 KB (6.8 ms of bytes at 1.2 MHz)
+  took 60, 70 or 80 ms: whole 10 ms ticks (`CONFIG_FREERTOS_HZ` 100). The bus lock
+  and the card's BUSY waited microseconds. The writer was always on core 1. So the
+  transfer ends on time and the program's task gets the CPU back ticks later.
+- The hog: the game library's audio thread (`sdk/game/game_audio.c`, `gaudio_cycle`)
+  sleeps 5 ms per turn when no sound plays. ESP-IDF's `usleep` (under the kernel's
+  `killable_sleep`, `kernel/proc/proc_libc.c`) **busy-waits** any sleep under one
+  tick, so every game has a thread spinning at program priority. When the scheduler
+  puts it on the main thread's core the run is slow; on the other core, fast.
+- Check: with that sleep at 10 ms (one tick, a real `vTaskDelay`) `starbench -n 200`
+  ran 59.4, 58.8, 59.0, 59.4, 59.6, 59.4 fps (6 of 6; updates 300 each).
+
+16.63b's rules R1-R4 do not apply. The fix is Andre's choice:
+A. Game library only: the audio thread's idle wait at least one tick (or blocked until
+   a sound starts).
+B. Kernel: `killable_sleep` sleeps at least one tick instead of busy-waiting under a
+   tick (every program; a 1 ms sleep becomes 10 ms).
+C. `CONFIG_FREERTOS_HZ` 1000 (build/infrastructure; wider effects).
+
 Original pick (superseded by the follow-up): Rule picked: **R1** (shorter give-up), with **R2.1** (2 frames in flight full screen)
 after it; not R2.2. Open for Andre before 16.63b: why the events are lost with Wi-Fi
 off as well (the card not sending them, or the library dropping them), which a

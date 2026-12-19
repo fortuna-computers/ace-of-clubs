@@ -32,7 +32,7 @@ $ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw.err
 ...
 $ od -An -tx1 REQ | tr -d '\n' | tr -s ' '
 ~ \s*2f 64 69 72 0*d 0*a\s*
-$ cat gw.err
+$ grep -v "bookmarks: defaults" gw.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/1/dir: \d+ bytes
 
 # --- a refused port: an error line, the window stays
@@ -40,7 +40,7 @@ $ lua -e 'P=require("posix") e=P.open("gw2.err","w") w=P.spawn({"/sys/wm/gopherw
 ...
 ~ window \d+: client \d+, .* "Gopher"
 ...
-$ cat gw2.err
+$ grep -v "bookmarks: defaults" gw2.err
 ~ gopherwin: gopher://127\.0\.0\.1:5399/1/x: 127\.0\.0\.1: .*
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
@@ -53,7 +53,7 @@ $ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw3.er
 ...
 ~ window \d+: client \d+, .* "127\.0\.0\.1:5300/1/dir - Gopher"
 ...
-$ cat gw3.err
+$ grep -v "bookmarks: defaults" gw3.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/1/dir: \d+ bytes
 $ cat .gopher-bookmarks
 gopher://127.0.0.1:5300/1/dir	good
@@ -80,7 +80,7 @@ $ HOME=/sd/home
 # --- an image item (17.1g): shown in the window, converted from the bytes fetched
 $ nc -l 5300 < /sd/tests/img.png > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw4.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/I/img.png"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
-$ cat gw4.err
+$ grep -v "bookmarks: defaults" gw4.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/I/img\.png: \d+ bytes
 gopherwin: image 64x48 -> 64x48
 $ od -An -tx1 REQ | tr -d '\n' | tr -s ' '
@@ -90,7 +90,7 @@ $ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw5.er
 ...
 ~ window \d+: client \d+, .* "127\.0\.0\.1:5300/I/not\.png - Gopher"
 ...
-$ cat gw5.err
+$ grep -v "bookmarks: defaults" gw5.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/I/not\.png: \d+ bytes
 gopherwin: image: not an image this viewer reads
 

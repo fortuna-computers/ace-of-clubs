@@ -360,7 +360,7 @@ set(program_uses_dlmissing dlmissing)
 set(rom_subdirs sh wm games scrsavers demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd etc/gopher etc/ftp)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)
+set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common sh/cpm)   # lib: sources shared by programs (8.6b1); sh/cpm: the CP/M disk only, until 14.26b adds the program
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).

@@ -148,6 +148,7 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | 14.20 Music tracker: compose chiptunes on the audio channels → needs 11. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
+| 14.29 Bluetooth mouse and keyboard: pair and use them with the Ace (the card's window manager gets their input). |  |  |  |
 
 # Part 2: Done
 

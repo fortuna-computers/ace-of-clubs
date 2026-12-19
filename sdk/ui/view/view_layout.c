@@ -51,7 +51,6 @@ typedef struct {
     piece *pc; int npc, pc_cap;
     cell *cl; int ncl, cl_cap;
     int frags_cap, decos_cap, hits_cap, pics_cap, wides_cap, fboxes_cap;
-    uint32_t ord, cur_ord;              // document order: one step per cell placed
     int lh, fb0;                        // the current line: tallest field box, first field box
     int clipx;                          // tables: nothing goes right of this
     int merge, merge_x;                 // the frag that may grow, and where it ends
@@ -130,13 +129,13 @@ static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style,
     }
     int e = grow((void **)&l->frags, &s->frags_cap, l->nfrags + 1, sizeof *l->frags);
     if (e) return e;
-    l->frags[l->nfrags] = (ui_view_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, -1, s->cur_ord };
+    l->frags[l->nfrags] = (ui_view_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, -1 };
     s->merge = l->nfrags++;
     s->merge_x = x + ncells * s->cw;
     return 0;
 }
 
-static int add_hit(st *s, int x, int y, int w, int h, int link, uint32_t ord)
+static int add_hit(st *s, int x, int y, int w, int h, int link)
 {
     ui_view_layout *l = s->l;
     if (l->nhits > 0) {
@@ -145,7 +144,7 @@ static int add_hit(st *s, int x, int y, int w, int h, int link, uint32_t ord)
     }
     int e = grow((void **)&l->hits, &s->hits_cap, l->nhits + 1, sizeof *l->hits);
     if (e) return e;
-    l->hits[l->nhits++] = (ui_view_hit){ x, y, w, h, link, ord };
+    l->hits[l->nhits++] = (ui_view_hit){ x, y, w, h, link };
     return 0;
 }
 
@@ -190,7 +189,7 @@ static int add_fbox(st *s, int field, int x, int y, int ncells)
     int e = grow((void **)&l->fboxes, &s->fboxes_cap, l->nfboxes + 1, sizeof *l->fboxes);
     if (e) return e;
     int h = field_height(&s->d->fields[field], s->ch);
-    l->fboxes[l->nfboxes++] = (ui_view_fbox){ x, y, ncells * s->cw, h, field, s->cur_ord };
+    l->fboxes[l->nfboxes++] = (ui_view_fbox){ x, y, ncells * s->cw, h, field, l->nhits };
     if (h > s->lh) s->lh = h;
     s->merge = -1;
     return 0;
@@ -329,7 +328,7 @@ static int add_ipic(st *s, const piece *p, int x, int y)
     ui_view_layout *l = s->l;
     int w = s->isz[p->img].w, h = s->isz[p->img].h, e;
     if ((e = grow((void **)&l->pics, &s->pics_cap, l->npics + 1, sizeof *l->pics))) return e;
-    l->pics[l->npics++] = (ui_view_pic){ x, y + (s->ch - h) / 2, w, h, p->img, s->cur_ord };
+    l->pics[l->npics++] = (ui_view_pic){ x, y + (s->ch - h) / 2, w, h, p->img };
     l->img_y[p->img] = y;
     s->merge = -1;
     return 0;
@@ -340,7 +339,6 @@ static int place(st *s, int from, int n, int x, int y)
     for (int i = from; i < from + n; i++, x += s->cw) {
         const cell *c = &s->cl[i];
         const piece *p = &s->pc[c->piece];
-        s->cur_ord = ++s->ord;
         if (c->kind == C_IPAD || c->kind == C_FPAD) continue;
         if (c->kind == C_FIELD) {
             int span = 1;       // flow() never ends a chunk inside a field
@@ -405,14 +403,14 @@ static int finish_line(st *s, int f0, int p0, int left, int right, int cells, in
         for (; pk < l->npics && l->pics[pk].x < fx; pk++) {
             const ui_view_pic *pp = &l->pics[pk];
             int link = s->d->imgs[pp->img].link;
-            if (link >= 0 && (e = add_hit(s, pp->x, l->img_y[pp->img], (pp->w + cw - 1) / cw * cw, s->ch, link, pp->ord)))
+            if (link >= 0 && (e = add_hit(s, pp->x, l->img_y[pp->img], (pp->w + cw - 1) / cw * cw, s->ch, link)))
                 return e;
         }
         if (k == l->nfrags) break;
         ui_view_frag f = l->frags[k];
         int w = (int)ui__utf8_count_n(frag_text(s, &f), f.len) * cw;
         if (code_bg && (f.style & UI_VIEW_CODE) && (e = add_deco(s, UI_VIEW_D_BOX, f.x - 1, f.y, w + 2, s->ch))) return e;
-        if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, s->ch, f.link, f.ord))) return e;
+        if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, s->ch, f.link))) return e;
     }
     s->merge = -1;
     return 0;
@@ -423,10 +421,10 @@ static int add_pic(st *s, const piece *p, int x, int y)
     ui_view_layout *l = s->l;
     int w = s->isz[p->img].w, h = s->isz[p->img].h, e;
     if ((e = grow((void **)&l->pics, &s->pics_cap, l->npics + 1, sizeof *l->pics))) return e;
-    l->pics[l->npics++] = (ui_view_pic){ x, y, w, h, p->img, s->cur_ord };
+    l->pics[l->npics++] = (ui_view_pic){ x, y, w, h, p->img };
     l->img_y[p->img] = y;
     s->merge = -1;
-    return p->link >= 0 ? add_hit(s, x, y, w, h, p->link, s->cur_ord) : 0;
+    return p->link >= 0 ? add_hit(s, x, y, w, h, p->link) : 0;
 }
 
 // A cell that holds a word together: a character, or a space inside inline
@@ -461,7 +459,6 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
         if (s->cl[i].kind == C_PIC) {   // a box on lines of its own
             if (col > 0) END_LINE();
             const piece *p = &s->pc[s->cl[i].piece];
-            s->cur_ord = ++s->ord;
             if ((e = add_pic(s, p, left, y))) return e;
             y += s->isz[p->img].h;
             lines++;
@@ -824,6 +821,18 @@ void ui__view_layout_free(ui_view_layout *l)
     memset(l, 0, sizeof *l);
 }
 
+// Does field box j come before hit i? Hits made before its line began (index below
+// fbox.hits) come first; of the later ones, those on its line and left of it too.
+static bool fbox_first(const ui_view_layout *l, int j, int i)
+{
+    const ui_view_fbox *b = &l->fboxes[j];
+    const ui_view_hit *h = &l->hits[i];
+    if (i < b->hits)
+        return false;
+    bool same_line = h->y >= b->y && h->y < b->y + b->h;
+    return !(same_line && h->x < b->x);
+}
+
 // The Tab order: each link (at its first box) and each field, by document order.
 static int make_tabs(ui_view_layout *l)
 {
@@ -831,7 +840,7 @@ static int make_tabs(ui_view_layout *l)
     if (!l->tabs) return ENOMEM;
     int i = 0, j = 0, last = -1;
     while (i < l->nhits || j < l->nfboxes) {
-        bool field = j < l->nfboxes && (i >= l->nhits || l->fboxes[j].ord < l->hits[i].ord);
+        bool field = j < l->nfboxes && (i >= l->nhits || fbox_first(l, j, i));
         if (field) {
             if (l->fboxes[j].w > 0 && l->fboxes[j].h > 0)
                 l->tabs[l->ntabs++] = (ui_view_tab){ true, l->fboxes[j].field };

@@ -250,6 +250,7 @@ enum {
     UI_FIND,          // find dialog: a button asked for a search (arg: ui_find_req *)
     UI_CODE_CTRL_CLICK,  // code editor: Ctrl+click (arg: const ui_code_pos *, the clicked position)
     UI_TERM_CLICK,    // terminal: Ctrl+click (arg: const ui_term_click *, the clicked row's text)
+    UI_FORM,          // document view (ui_view.h): an HTML form was submitted (arg: const ui_view_submit *)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);

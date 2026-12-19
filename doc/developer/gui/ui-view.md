@@ -222,6 +222,45 @@ if (ui_find_dialog_run(win, false, &req, NULL, NULL) == UI_ID_OK)
         ui_message_box_run(win, "Find", "Not found.", UI_MB_OK);
 ```
 
+### Forms
+
+`input`, `select` (with `option` and `optgroup`, flattened), `textarea` and `button`
+become real controls in the page: text and password fields (`size`, `maxlength`,
+`value`), text areas (`rows`, `cols`), check boxes, radio buttons (one group per
+`name` in a form), drop-downs, and buttons. A file input is a disabled
+"(not supported)" button; `input type=image` is a submit button showing its `alt`; any
+other `type` (email, number, date, ...) is a text field. `disabled` fields cannot be
+used or reached with Tab; `hidden` inputs show nothing but are sent. A control sits in
+the line like a word (never split by the wrapping; wider than the line, it is cut to it),
+the line grows to the tallest control and the text on it is centered on it. A form
+inside a table cell of a grid has its controls in the cell; a one-row table is plain
+blocks (see Tables), so its controls are ordinary. A field in `<pre>` is not shown, but
+is still sent.
+
+Tab and Shift+Tab move over links and controls in document order; past the last (or
+before the first) the focus leaves the widget. Enter in a text or password field, or a
+click or Enter on a submit button, sends `UI_FORM` with a `ui_view_submit`; Enter in a
+form with no submit button submits too. A reset button restores the form's values from
+the HTML. Fields outside a `<form>` do nothing on submit. The widget does no I/O: like
+`UI_LINK`, the program sends the form (and may replace the page from the callback).
+
+```c
+typedef struct {
+    const char *action;     // as written; "" when the form has none (the page's own URL)
+    const char *method;     // "GET" or "POST"
+    const char *data;       // successful controls, application/x-www-form-urlencoded
+    size_t data_len;
+} ui_view_submit;           // valid during the callback only
+```
+
+`data` has `name=value` pairs joined by `&`, in document order: letters, digits and
+`*-._` as they are, a space as `+`, a line break as `%0D%0A`, every other byte as `%XX`.
+Left out: unchecked boxes and radios, disabled fields, fields with no `name`, buttons
+other than the one pressed (its `name=value` is included), and the unselected options. A
+form with `enctype="multipart/form-data"` sends nothing: its submit button is disabled
+"(not supported)", and Enter logs an error. `maxlength` counts characters (the field
+holds at most four bytes for each).
+
 Every function takes a widget made by `ui_view_new`; any other widget gives -1
 with `EINVAL`. When the widget is resized or its font changes, the page is laid
 out again and the block that was at the top stays there.
@@ -232,6 +271,7 @@ out again and the block that was at the top stays there.
 |---|---|
 | `UI_LINK` | a link was followed (`const char *`, the target as written) |
 | `UI_IMAGE` | an image is wanted (`const ui_view_image_req *`): answer with `ui_view_set_image` or `ui_view_image_failed` |
+| `UI_FORM` | an HTML form was submitted (`const ui_view_submit *`, valid during the callback): the program sends it |
 
 ## Example
 

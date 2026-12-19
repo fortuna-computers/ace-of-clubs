@@ -505,6 +505,8 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- **HTML forms (17.3f)**: host `test_ui_view` (controls made, placed, moved with the scroll, Tab order, Enter and the encoding, reset, multipart) and `test_ui_view_layout`/`test_ui_html_doc` check the logic; by hand, `mdview /sys/tests/html/forms.html` and the `uidemo html` window: the look of every control (text, password, check box, radio, drop-down, text area, buttons, the "(not supported)" file button), Tab/Shift+Tab order across links and fields, typing, Enter in a field and clicking Go/Log in/Send show the right `METHOD action: data` under the page (spaces as `+`, `&` and `=` escaped, hidden `next` field, unchecked box missing, pressed button's name=value), Reset restores the values, and scrolling with a focused field (no flicker, a field leaving the view disappears). The multipart form's Upload button is greyed.
+
 - **Card drawing commands (16.5b)**: the host tests check the bytes; by hand, `uidemo` windows: a focused button, a tree view with dotted lines, sunken fields and the list header bevels look as before (`kernel/tools/screenshot.py` before/after if convenient); the tree's dots may shift by one pixel when its origin is odd.
 
 - **sh long lines (16.53)**: host `test_edit` checks the editor against a fake 10-column screen; on the real terminal, in the `term` window and over the UART, type a line over two rows, run it, press Up, then Left all the way to the prompt, Home/End, insert in the middle, Backspace across a row boundary; recall a long line after a short one and the reverse (no leftover rows); Tab's list on a long line; Ctrl-L.

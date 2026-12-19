@@ -1188,6 +1188,296 @@ static void test_wide_code_resize(void)
     ui_exit();
 }
 
+// ---- Form fields (17.3f) ----
+
+static int forms;
+static char form_action[64], form_method[8], form_data[512];
+
+static void on_form(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)user;
+    assert(event == UI_FORM);
+    const ui_view_submit *s = arg;
+    forms++;
+    snprintf(form_action, sizeof form_action, "%s", s->action);
+    snprintf(form_method, sizeof form_method, "%s", s->method);
+    assert(s->data_len == strlen(s->data));
+    snprintf(form_data, sizeof form_data, "%s", s->data);
+}
+
+// The widget of doc field i (the form code marks them with user i + 1), or NULL.
+static ui_widget *field_of(ui_widget *w, int i)
+{
+    for (ui_widget *c = w->first; c != NULL; c = c->next) {
+        if ((c->flags & UI_FOCUSABLE) && ui_widget_user(c) == (void *)(intptr_t)(i + 1))
+            return c;
+        ui_widget *r = field_of(c, i);
+        if (r != NULL)
+            return r;
+    }
+    return NULL;
+}
+
+static int count_fields(ui_widget *w)
+{
+    int n = 0;
+    for (ui_widget *c = w->first; c != NULL; c = c->next)
+        n += (ui_widget_user(c) != NULL && (c->flags & UI_FOCUSABLE) ? 1 : 0) + count_fields(c);
+    return n;
+}
+
+static ui_widget *html_form(ui_window **win, const char *page)
+{
+    ui_widget *m = setup(win, 380, 250);
+    ui_on(m, UI_FORM, on_form, NULL);
+    assert(ui_view_set_html(m, page, strlen(page), NULL) == 0);
+    forms = 0;
+    form_data[0] = '\0';
+    return m;
+}
+
+static void click_widget(ui_widget *c)
+{
+    ui_rect r = ui__abs_rect(c);
+    click(r.x + r.w / 2, r.y + r.h / 2);
+}
+
+static const char *FORM_PAGE =
+    "<form action=\"/post\" method=\"post\">"
+    "<input name=a value=1> <input name=b size=5 value=\"x y\"> <input type=hidden name=h value=\"1&amp;2\">"
+    "<input type=checkbox name=c checked> <input type=checkbox name=off>"
+    "<input type=radio name=r value=1> <input type=radio name=r value=2 checked>"
+    "<select name=s><option value=a>A<option value=b selected>B</select>"
+    "<textarea name=t rows=2>l1\nl2</textarea>"
+    "<input type=reset> <input type=submit name=go value=Go></form>";
+enum { F_A, F_B, F_H, F_C, F_OFF, F_R1, F_R2, F_S, F_T, F_RESET, F_GO };
+
+static void test_form_widgets_and_submit(void)
+{
+    ui_window *win;
+    ui_widget *m = html_form(&win, FORM_PAGE);
+    // Every field with a box has a widget (the hidden one has none); the boxes are in the view.
+    assert(count_fields(m) == 10 && field_of(m, F_H) == NULL);
+    for (int i = 0; i <= F_GO; i++) {
+        ui_widget *c = field_of(m, i);
+        if (i == F_H)
+            continue;
+        assert(c != NULL);
+        if (!c->hidden)
+            assert(ui__abs_rect(c).x >= 0 && ui__abs_rect(c).w > 0);
+    }
+    assert(strcmp(ui_widget_text(field_of(m, F_B)), "x y") == 0);
+    assert(ui_check_get(field_of(m, F_C)) && !ui_check_get(field_of(m, F_OFF)));
+    assert(!ui_radio_get(field_of(m, F_R1)) && ui_radio_get(field_of(m, F_R2)));
+    assert(ui_list_selected(field_of(m, F_S)) == 1);
+    repaint(m);
+    click_widget(field_of(m, F_GO));
+    assert(forms == 1 && strcmp(form_action, "/post") == 0 && strcmp(form_method, "POST") == 0);
+    assert(strcmp(form_data, "a=1&b=x+y&h=1%262&c=on&r=2&s=b&t=l1%0D%0Al2&go=Go") == 0);
+    // Edits show in the data: text, a toggled box, another radio, another option.
+    ui_widget_set_text(field_of(m, F_A), "\xC3\xA9&=");
+    ui_check_set(field_of(m, F_OFF), true);
+    ui_check_set(field_of(m, F_C), false);
+    ui_radio_set(field_of(m, F_R1));
+    assert(!ui_radio_get(field_of(m, F_R2)));
+    ui_list_select(field_of(m, F_S), 0, true);
+    click_widget(field_of(m, F_GO));
+    assert(forms == 2);
+    assert(strcmp(form_data, "a=%C3%A9%26%3D&b=x+y&h=1%262&off=on&r=1&s=a&t=l1%0D%0Al2&go=Go") == 0);
+    ui_exit();
+}
+
+static void test_form_enter_and_typing(void)
+{
+    ui_window *win;
+    ui_widget *m = html_form(&win, FORM_PAGE);
+    ui_widget *a = field_of(m, F_A);
+    click_widget(a);
+    assert(ui_widget_has_focus(a));
+    fake_key(1, 0x14, 'q', 0, true);        // HID_Q
+    assert(ui_dispatch() == 0);
+    assert(strcmp(ui_widget_text(a), "1q") == 0);
+    key(HID_ENTER, 0);                      // Enter in a text field: the first submit button counts
+    assert(forms == 1 && strcmp(form_data, "a=1q&b=x+y&h=1%262&c=on&r=2&s=b&t=l1%0D%0Al2&go=Go") == 0);
+    ui_exit();
+
+    // No submit button: Enter submits anyway; a field outside any form does nothing.
+    m = html_form(&win, "<form action=\"/g\"><input name=q value=z></form><input name=out>");
+    click_widget(field_of(m, 0));
+    key(HID_ENTER, 0);
+    assert(forms == 1 && strcmp(form_data, "q=z") == 0 && strcmp(form_method, "GET") == 0);
+    click_widget(field_of(m, 1));
+    key(HID_ENTER, 0);
+    assert(forms == 1);
+    ui_exit();
+
+    // A form with no action: empty, the program knows the page's URL.
+    m = html_form(&win, "<form><input name=q value=z><input type=submit></form>");
+    click_widget(field_of(m, 1));
+    assert(forms == 1 && strcmp(form_action, "") == 0 && strcmp(form_data, "q=z") == 0);
+    ui_exit();
+}
+
+static void test_form_multipart_and_disabled(void)
+{
+    ui_window *win;
+    ui_widget *m = html_form(&win,
+        "<form action=\"/up\" method=post enctype=\"multipart/form-data\"><input name=q value=z>"
+        "<input type=file name=f><input type=submit></form>");
+    ui_widget *go = field_of(m, 2);
+    assert(strcmp(ui_widget_text(go), "(not supported)") == 0 && !ui_widget_enabled(go));
+    assert(strcmp(ui_widget_text(field_of(m, 1)), "(not supported)") == 0 && !ui_widget_enabled(field_of(m, 1)));
+    click_widget(field_of(m, 0));
+    quiet(true);
+    key(HID_ENTER, 0);
+    quiet(false);
+    assert(forms == 0);
+    ui_exit();
+
+    m = html_form(&win, "<form><input name=a value=1 disabled><input name=b value=2><input type=submit></form>");
+    assert(!ui_widget_enabled(field_of(m, 0)));
+    click_widget(field_of(m, 2));
+    assert(forms == 1 && strcmp(form_data, "b=2") == 0);
+    ui_exit();
+}
+
+static void test_form_radio_groups_and_reset(void)
+{
+    ui_window *win;
+    ui_widget *m = html_form(&win,
+        "<form action=\"/x\"><input type=radio name=r value=1 checked><input type=radio name=r value=2>"
+        "<input type=radio name=q value=1><input type=radio name=q value=2 checked>"
+        "<input name=t value=start><input type=checkbox name=c><input type=reset value=Clear>"
+        "<input type=submit name=go></form><form><input type=radio name=r value=9 checked></form>");
+    enum { R1, R2, Q1, Q2, T, C, CLEAR, GO, OTHER };
+    // One group per name and form: the other group and the other form don't notice.
+    ui_radio_set(field_of(m, R2));
+    assert(ui_radio_get(field_of(m, R2)) && !ui_radio_get(field_of(m, R1)));
+    assert(ui_radio_get(field_of(m, Q2)) && !ui_radio_get(field_of(m, Q1)));
+    assert(ui_radio_get(field_of(m, OTHER)));
+    ui_radio_set(field_of(m, Q1));
+    assert(ui_radio_get(field_of(m, R2)) && ui_radio_get(field_of(m, Q1)));
+    ui_widget_set_text(field_of(m, T), "changed");
+    ui_check_set(field_of(m, C), true);
+    click_widget(field_of(m, GO));
+    assert(strcmp(form_data, "r=2&q=1&t=changed&c=on&go=") == 0);
+    // Reset: the first form goes back to the HTML, the second form keeps its state.
+    ui_radio_set(field_of(m, OTHER));
+    click_widget(field_of(m, CLEAR));
+    assert(ui_radio_get(field_of(m, R1)) && !ui_radio_get(field_of(m, R2)));
+    assert(ui_radio_get(field_of(m, Q2)) && !ui_radio_get(field_of(m, Q1)));
+    assert(strcmp(ui_widget_text(field_of(m, T)), "start") == 0 && !ui_check_get(field_of(m, C)));
+    assert(ui_radio_get(field_of(m, OTHER)));
+    assert(count_fields(m) == 9);
+    repaint(m);
+    click_widget(field_of(m, GO));
+    assert(strcmp(form_data, "r=1&q=2&t=start&go=") == 0);
+    ui_exit();
+}
+
+static void test_form_tab_order(void)
+{
+    ui_window *win;
+    fake_reset();
+    assert(ui_init() == 0);
+    win = ui_window_new("M", 400, 300, 0);
+    ui_widget *before = ui_button_new(win, 0, 250, 60, 20, "Before");
+    ui_widget *m = ui_view_new(win, 0, 0, 380, 200, 0);
+    ui_widget *after = ui_button_new(win, 100, 250, 60, 20, "After");
+    ui_on(m, UI_LINK, on_link, NULL);
+    fake_push(&(wm_event){ .type = WM_EV_FOCUS, .window = 1, .focus_in = true });
+    assert(ui_dispatch() == 0);
+    const char *page = "<p><a href=\"one\">l1</a> <input name=a> <input type=checkbox name=c>"
+                       " <a href=\"two\">l2</a> <input name=d disabled> <input name=e></p>";
+    assert(ui_view_set_html(m, page, strlen(page), NULL) == 0);
+    links = 0;
+    ui_widget_focus(before);
+    key(HID_TAB, 0);
+    assert(ui_widget_has_focus(m));                              // the view itself
+    key(HID_TAB, 0);                                             // link one
+    key(HID_ENTER, 0);
+    assert(links == 1 && strcmp(last_link, "one") == 0);
+    key(HID_TAB, 0);
+    assert(ui_widget_has_focus(field_of(m, 0)));
+    key(HID_TAB, 0);
+    assert(ui_widget_has_focus(field_of(m, 1)));
+    key(HID_TAB, 0);                                             // link two
+    assert(ui_widget_has_focus(m));
+    key(HID_ENTER, 0);
+    assert(links == 2 && strcmp(last_link, "two") == 0);
+    key(HID_TAB, 0);                                             // the disabled field is skipped
+    assert(ui_widget_has_focus(field_of(m, 3)));
+    key(HID_TAB, 0);                                             // past the last stop: the next widget
+    assert(ui_widget_has_focus(after));
+    key(HID_TAB, 0);                                             // and round to the first
+    assert(ui_widget_has_focus(before));
+    ui_widget_focus(after);
+    key(HID_TAB, UI_MOD_SHIFT);                                  // back into the view
+    assert(ui_widget_has_focus(m));
+    key(HID_TAB, UI_MOD_SHIFT);
+    assert(ui_widget_has_focus(before));
+    // Shift+Tab inside: from a field back to the link before it, then out.
+    ui_widget_focus(field_of(m, 0));
+    key(HID_TAB, UI_MOD_SHIFT);
+    assert(ui_widget_has_focus(m));
+    key(HID_TAB, UI_MOD_SHIFT);
+    assert(ui_widget_has_focus(before));
+    ui_exit();
+}
+
+// The browser's way: a submit loads the next page into the same view, from the callback.
+static void replace_page(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    (void)user;
+    assert(ui_view_set_html(w, "<p>done</p>", 11, NULL) == 0);
+}
+
+static void test_form_scroll_and_replace(void)
+{
+    ui_window *win;
+    char *tall = malloc(8192);
+    strcpy(tall, "<form>");
+    for (int i = 0; i < 40; i++)
+        strcat(tall, "<p>line</p>");
+    strcat(tall, "<p><input name=last value=end></p><input type=submit></form>");
+    ui_widget *m = html_form(&win, tall);
+    free(tall);
+    ui_widget *last = field_of(m, 0);
+    assert(last != NULL && last->hidden);                        // below the view
+    ui_view_set_scroll(m, 100000);
+    assert(!last->hidden);
+    int sc = ui_view_scroll(m);
+    ui_rect r = ui__abs_rect(last);
+    assert(r.y >= 2 && r.y + r.h <= 2 + 246 && r.x == 2 + 4);   // inside the view, at the page's margin
+    ui_view_set_scroll(m, sc - 7);
+    assert(ui__abs_rect(last).y == r.y + 7);                     // moved with the page
+    ui_view_set_scroll(m, 0);
+    assert(last->hidden);
+    // Tab shows a field that is out of view.
+    ui_widget_focus(m);
+    key(HID_TAB, 0);
+    assert(ui_widget_has_focus(last) && ui_view_scroll(m) > 0 && !last->hidden);
+    // A new page destroys the widgets of the old one.
+    assert(count_fields(m) == 2);
+    assert(ui_view_set_html(m, "<input name=n>", 14, NULL) == 0);
+    ui_dispatch();
+    assert(count_fields(m) == 1 && ui_view_scroll(m) == 0);
+    assert(ui_view_set_markdown(m, "plain", 5) == 0);
+    ui_dispatch();
+    assert(count_fields(m) == 0);
+    // Submitting from the callback may replace the page (the browser does).
+    const char *f = "<form><input name=a><input type=submit></form>";
+    assert(ui_view_set_html(m, f, strlen(f), NULL) == 0);
+    ui_on(m, UI_FORM, replace_page, NULL);
+    click_widget(field_of(m, 1));
+    ui_dispatch();
+    assert(count_fields(m) == 0 && ui_view_set_markdown(m, "x", 1) == 0);
+    ui_exit();
+}
+
 int main(void)
 {
     test_wide_code();
@@ -1223,6 +1513,12 @@ int main(void)
     test_select_menu();
     test_select_autoscroll();
     test_select_too_big();
+    test_form_widgets_and_submit();
+    test_form_enter_and_typing();
+    test_form_multipart_and_disabled();
+    test_form_radio_groups_and_reset();
+    test_form_tab_order();
+    test_form_scroll_and_replace();
     printf("test_ui_view: all passed\n");
     return 0;
 }

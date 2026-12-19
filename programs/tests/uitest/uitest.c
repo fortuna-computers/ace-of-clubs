@@ -922,6 +922,14 @@ static void test_tabs(void)
 
 // The Markdown view (task 9.2.18c): text, table of contents, scrolling and
 // every style drawn against the real WM and card, nothing refused.
+static void form_cb(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)arg;
+    (void)user;
+}
+
 // 17.3d1: an HTML page in the view: title, anchors (any id), hidden, alignment.
 static void test_html(void)
 {
@@ -947,6 +955,22 @@ static void test_html(void)
     CHECK(ui_view_set_html(v, NULL, 1, NULL) == -1 && errno == EINVAL);
     CHECK(ui_view_set_html(v, "x", 1, "koi8-r") == 0 && !ui_view_charset_known(v));
     CHECK(strcmp(ui_view_title(v), "") == 0);
+    // 17.3f: a page of every field kind shows (the fields are child widgets), is replaced
+    // by another page and by Markdown (their widgets go), and a UI_FORM callback may be set.
+    {
+        static const char form[] =
+            "<form action=/s method=post><input name=q value='a b'><input type=password name=p>"
+            "<input type=checkbox name=c checked><input type=radio name=r value=1><input type=radio name=r value=2>"
+            "<select name=s><option>x<option selected>y</select><textarea name=t>t</textarea>"
+            "<input type=file name=f><input type=reset><input type=submit name=go></form>";
+        ui_on(v, UI_FORM, form_cb, NULL);
+        CHECK(ui_view_set_html(v, form, sizeof form - 1, NULL) == 0);
+        ui_dispatch();
+        CHECK(ui_view_set_html(v, form, sizeof form - 1, NULL) == 0);
+        ui_dispatch();
+        CHECK(ui_view_set_markdown(v, "plain", 5) == 0);
+        ui_dispatch();
+    }
 
     // 17.3d2: the parse + layout time of a generated 1 MB page (paragraphs, links, tables, a
     // 300 KB script), logged for the record (document.md "HTML widget").

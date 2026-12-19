@@ -264,3 +264,9 @@ Provisional choices made in code or tests, waiting for a decision.
 ## Web browser (17.5)
 - Load stages (connect, TLS, first byte) come from `http_req.on_trace`'s `* ` notes, so lookup and connect are one number. Provisional; if it proves fragile, an `on_stage` callback in `http_req` is an interface change for Andre. Where: plan `web-browser` 17.5c1, `programs/wm/web/web_load.c`.
 - Image requests share the cookie jar (under a mutex). Provisional (some sites need cookies for images; trackers aside). Where: plan `web-browser` 17.5c2/d.
+
+## HTML forms (17.3f)
+- Two radio groups interleaved on one line overlap their panes (one pane per (form, name), at the bounding box of its radios), so the earlier group's radios may not take the mouse.
+- Moving the children on every scroll step repaints them; the look and the speed on the board are unchecked (COVERAGE "HTML forms (17.3f)").
+- Host-test objects in `kernel/build/host/obj` were never rebuilt after a header change (make's `-include` pattern skipped the dot-leading `..__sdk` names): fixed in `test/host.mk`, which probably explains the test_gopher_md that ate memory (a struct of the old size).
+

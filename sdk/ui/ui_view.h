@@ -26,6 +26,14 @@
 // a blank line between blocks, tabs between table cells, list markers kept.
 // ui_view_set_markdown clears the selection.
 //
+// Form fields (HTML pages, 17.3f): each laid-out field is a real widget in the page (text
+// and password fields, text areas, check boxes, radios, drop-downs, buttons; a file
+// input is a disabled "(not supported)" button). Tab and Shift+Tab walk links and
+// fields in document order; Enter in a text field or a submit button sends UI_FORM
+// (ui_view_submit). Reset restores the values from the HTML. Fields outside a form do
+// nothing on submit, and a multipart form sends nothing (it logs an error). Like links
+// and images, the widget does no I/O: the program sends the form.
+//
 // The widget does no navigation: every link is sent, "#anchor" ones too. The
 // program decides (ui_view_scroll_to_anchor, open a file, nothing) and keeps
 // any Back history, with ui_view_scroll and ui_view_set_scroll.
@@ -50,6 +58,18 @@
 #pragma once
 
 #include "ui.h"
+
+// The arg of UI_FORM: what a submitted form sends. action is the form's action as
+// written ("" when it has none: the page's own URL, which the program knows), method
+// "GET" or "POST", data the successful controls in document order as
+// application/x-www-form-urlencoded (a pressed submit button's name=value included,
+// unchecked boxes left out). Valid during the callback only.
+typedef struct {
+    const char *action;
+    const char *method;
+    const char *data;
+    size_t data_len;
+} ui_view_submit;
 
 // A view at x, y in parent, w x h px (0: a default size). flags: none yet (0).
 // NULL and errno on failure (logged). The font is the widget's

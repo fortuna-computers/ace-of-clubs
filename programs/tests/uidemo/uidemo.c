@@ -1062,6 +1062,17 @@ static void md_link(ui_widget *md, int event, void *arg, void *user)
         ui_widget_set_text(user, target);
 }
 
+// UI_FORM of the HTML window: the label shows what would be sent.
+static void html_form(ui_widget *v, int event, void *arg, void *user)
+{
+    (void)v;
+    (void)event;
+    const ui_view_submit *f = arg;
+    char text[300];
+    snprintf(text, sizeof text, "%s %s: %s", f->method, f->action, f->data);
+    ui_widget_set_text(user, text);
+}
+
 static ui_widget *md_view, *md_label;
 
 static void md_resized(ui_widget *win, int event, void *arg, void *user)
@@ -1102,6 +1113,8 @@ static const char html_sample[] =
     "<pre>int x = 1;\nint y = 2;</pre>"
     "<table><tr><th>Name<th>Qty<tr><td>apple<td>3<tr><td>fig<td>12</table>"
     "<p hidden>this must not show</p><hr>"
+    "<form action=\"/search\"><p>Search: <input name=q size=12> <input type=checkbox name=exact checked> exact "
+    "<select name=in><option value=a>All<option value=t>Titles</select> <input type=submit value=Go></p></form>"
     "<h2 id=end>The end</h2><p><a href=\"#top\">Back to the top</a></p></body></html>";
 
 static void html_window(void)
@@ -1116,6 +1129,7 @@ static void html_window(void)
     ui_view_set_html(v, html_sample, sizeof html_sample - 1, NULL);
     ui_window_set_title(win, ui_view_title(v));
     ui_on(v, UI_LINK, md_link, label);
+    ui_on(v, UI_FORM, html_form, label);
     md_view = v;
     md_label = label;
     ui_on(win, UI_RESIZED, md_resized, NULL);

@@ -38,6 +38,8 @@ extern char **environ;
 static struct {
     ui_window *win;
     ui_widget *md;
+    ui_widget *status;
+    int status_h;               // its height; it is under the page after a form was submitted (17.3f); hidden before
     char path[ACE_PATH_SIZE];   // the page shown; "" before the first one
 } app;
 
@@ -255,13 +257,38 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     }
 }
 
+// The page fills the window; the status line takes its bottom strip while it shows.
+static void place(int w, int h)
+{
+    int sh = app.status != NULL && ui_widget_visible(app.status) ? app.status_h : 0;
+    ui_widget_move(app.md, 0, 0, w, h - sh);
+    if (sh > 0)
+        ui_widget_move(app.status, 4, h - sh, w - 8, sh);
+}
+
 static void on_resized(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w;
     (void)event;
     (void)user;
     const ui_size *s = arg;
-    ui_widget_move(app.md, 0, 0, s->w, s->h);
+    place(s->w, s->h);
+}
+
+// 17.3f: the viewer sends nothing; it shows what the form would send ("POST action: data").
+static void on_form(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    const ui_view_submit *f = arg;
+    char text[400];
+    snprintf(text, sizeof text, "%s %s: %s", f->method, f->action[0] != '\0' ? f->action : "(this page)", f->data);
+    ui_widget_set_text(app.status, text);
+    ui_widget_show(app.status, true);
+    int x, y, ww, wh;
+    ui_widget_rect(app.win, &x, &y, &ww, &wh);
+    place(ww, wh);
 }
 
 int main(int argc, char **argv)
@@ -281,7 +308,15 @@ int main(int argc, char **argv)
         ui_exit();
         return 1;
     }
+    app.status = ui_label_new(app.win, 4, WIN_H, WIN_W - 8, 0, "form");
+    if (app.status != NULL) {
+        int x, y, w, h;
+        ui_widget_rect(app.status, &x, &y, &w, &h);
+        app.status_h = h;
+        ui_widget_show(app.status, false);
+    }
     ui_on(app.md, UI_LINK, on_link, NULL);
+    ui_on(app.md, UI_FORM, on_form, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     ui_timer(1000, true, reap, NULL);

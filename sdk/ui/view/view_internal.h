@@ -146,7 +146,7 @@ extern void *(*ui__view_realloc)(void *p, size_t n);
 // style: the run's bits (never UI_VIEW_BREAK) plus UI_VIEW_BOLD for headings and
 // table headers, UI_VIEW_DIM for H4-H6 and alt text.
 // wide: the index into layout.wides of the scrolling code block the fragment is in, or -1.
-typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; int16_t wide; uint32_t ord; } ui_view_frag;
+typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; int16_t wide; } ui_view_frag;
 
 // Decorations, drawn before the fragments. BOX: a code block's or inline
 // code's background; CHECK/CHECKED: a task item's box (drawn, not a glyph).
@@ -154,11 +154,14 @@ enum { UI_VIEW_D_RULE, UI_VIEW_D_BAR, UI_VIEW_D_BOX, UI_VIEW_D_GRID, UI_VIEW_D_C
 typedef struct { uint8_t kind; int x, y, w, h; } ui_view_deco;
 
 // A link's box on one line (a link wrapped over two lines has two), or a linked picture's box.
-typedef struct { int x, y, w, h; int link; uint32_t ord; } ui_view_hit;
+typedef struct { int x, y, w, h; int link; } ui_view_hit;
 
 // A form field's box (17.3e): x, y, w, h in page pixels, field: index in doc.fields.
-// A field cut off at a table's edge has w = h = 0. Fields come in document order.
-typedef struct { int x, y, w, h; int field; uint32_t ord; } ui_view_fbox;
+// A field cut off at a table's edge has w = h = 0. Fields come in document order. hits:
+// how many hit boxes existed when its line began (the Tab order merge: the hits from this
+// index on that are on its line and left of it come before it). Not a counter in every
+// fragment: a 1 MB page has tens of thousands of them and the card's heap is tight.
+typedef struct { int x, y, w, h; int field; int hits; } ui_view_fbox;
 
 // One Tab stop: a link (idx: link index, at its first box) or a field (idx: field index).
 typedef struct { bool field; int idx; } ui_view_tab;
@@ -176,7 +179,7 @@ enum { UI_VIEW_HBAR_H = 8, UI_VIEW_CODE_PAD = 4 };
 typedef struct { int w, h; } ui_view_isize;
 
 // A picture's box on the page: doc image img.
-typedef struct { int x, y, w, h; int img; uint32_t ord; } ui_view_pic;
+typedef struct { int x, y, w, h; int img; } ui_view_pic;
 
 typedef struct {
     int width, height;                  // laid out for width; total height in px

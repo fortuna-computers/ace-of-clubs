@@ -837,7 +837,9 @@ $(B)/sdk.ok: $(SDK_DEPS)
 $(foreach l,$(LIBS),$(eval $(call LIB_RULE,$(l))))
 $(foreach t,$(TESTS),$(eval $(call TEST_RULE,$(t))))
 
--include $(wildcard $(B)/obj/*/*.d)
+# Object names of ../ sources start with a dot, which `*` does not match: list both, or a
+# header change would leave stale objects (a test then ran on a struct of the old size).
+-include $(wildcard $(B)/obj/*/*.d) $(wildcard $(B)/obj/*/.*.d)
 
 .PHONY: test
 test: $(addprefix $(B)/,$(addsuffix .ok,$(TESTS) $(CHECKS)))

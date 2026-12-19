@@ -373,3 +373,11 @@ Notes from a discussion with Andre, 2026-12-17. Planned 2026-12-18: the choices 
 - **Who does what:** the model and layout know only inline objects, not forms. The HTML widget keeps the controls' values and on submit raises an event with the fields (name=value pairs, action URL, GET/POST), as `UI_LINK` does for clicks. The program (browser 17.5, e-mail 17.4) encodes and sends the request; the widget does no I/O (same rule as 17.6c images). An e-mail client can ignore forms.
 - **Other HTML-only needs (no CSS):** definition lists; table `colspan`/`rowspan` (the hard one: today's table is a plain grid); in-page anchors (`#id`); `<br>`, `<hr>`; text alignment (`align=center`, common in e-mail).
 - **Open, Andre's call (module structure, interface):** generalize `ui_md_doc` into a format-neutral rich-document model that both Markdown and HTML feed, with an inline-object kind added (suggested: one layout, so selection, copy and images work everywhere; costs a rename and an interface change), or give HTML its own model and copy parts of the layout.
+
+## 14.26
+
+14.26 CP/M emulator. Added 2026-12-19 (Andre). Picked as the best-fitting emulator for the hardware: text only, so it runs over the TTY/pty (UART, `term`) and the ~150 KB/s card link does not matter; guest RAM and disk images fit easily in PSRAM/`/sd`. Runs Zork, WordStar, MBASIC, Turbo Pascal. Candidate core RunCPM (MIT, already runs on ESP32): a new dependency, needs Andre's OK.
+
+## 14.27
+
+14.27 CHIP-8 emulator. Added 2026-12-19 (Andre). CHIP-8 / SUPER-CHIP / XO-CHIP: 64x32 to 128x64 at 1 bpp, so frames are tiny over the card link; simple enough to write ourselves (no dependency); a window or full screen through the game library (9.17), sound with `game_beep`/sfx. Free homebrew ROMs. Considered next, not added: ZX Spectrum (dirty 8x8 cells), Game Boy; NES waits for 14.5 (link speed, 8 bpp palette).

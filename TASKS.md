@@ -112,6 +112,8 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | 14.20 Music tracker: compose chiptunes on the audio channels → needs 11. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
+| 14.26 CP/M emulator: a Z80 running CP/M in the terminal, disks as files on `/sd` (candidate: RunCPM, MIT; needs OK). |  |  |  |
+| 14.27 CHIP-8 emulator (CHIP-8, SUPER-CHIP, XO-CHIP), on the game library, written by us. |  |  |  |
 
 # Part 2: Done
 

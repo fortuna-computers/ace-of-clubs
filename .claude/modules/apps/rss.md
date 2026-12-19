@@ -1,0 +1,52 @@
+# RSS reader (`sdk/rss/`, `sdk/yxml/`, `/sys/wm/rss`, task 17.14)
+
+The feed library `sdk/rss/` (RSS, Atom and OPML on the vendored XML parser yxml) and the GUI
+reader `rss` (`programs/wm/rss/`). Behavior: `doc/developer/rss.md` (the library) and
+`doc/user/apps/gui/rss.md` (the program). Plans: `rss-lib.md` (17.14a), `rss-app.md`
+(17.14b-c), `rss-more.md` (17.14d-e).
+
+## Code map
+
+(Written by 17.14a and extended by each 17.14 subtask.)
+
+## Decisions
+
+- **2026-12-19, RSS reader (17.14).** Andre's choices:
+  - **XML parser: yxml**, vendored in `sdk/yxml/` (one C file, MIT license): it streams byte by
+    byte and does no allocation, so a feed is parsed straight from `http_run`'s body chunks in
+    a few KB. Not our own tokenizer (one more parser to keep up) and not expat (about 10 times
+    the size). yxml does not resolve namespaces: names come as written, so the library matches
+    the conventional prefixes (`content:`, `dc:`, `atom:`, `media:`, Atom's default namespace).
+    A feed that binds them to other prefixes loses those fields (rare in real feeds).
+  - **Library `sdk/rss/` (recipe `ACE_RSS`), parsing only:** `rss_new`, `rss_feed(p, buf, n)` per
+    chunk, `rss_end` returns an `rss_doc` (feed fields and an `rss_item` array, strings in
+    UTF-8, dates as `time_t`), `rss_free`. Fetching stays in `sdk/http`. Why: host-testable
+    with files, and reusable by a later CLI or Lua binding. OPML import and export are in it
+    too (17.14d, same parser).
+  - **Formats:** RSS 0.91/0.92/2.0, RSS 1.0 (RDF), Atom 1.0. The body: `content:encoded` or Atom
+    `content` over `description`/`summary`; RSS descriptions are HTML; Atom `type="text"` is
+    escaped into HTML, `xhtml` written back out as markup. Caps: 200 items a feed, 64 KB of
+    text an item (cut at a UTF-8 boundary, flagged). Dates: RFC 822 and RFC 3339, raw text
+    kept when they don't parse; items keep the feed's order. Charset: UTF-8; ISO-8859-1 and
+    Windows-1252 from the XML prolog converted; others passed through and flagged.
+  - **Program `rss`** in `[Internet]` ("RSS Reader"): three panes (feeds with unread counts,
+    items with Date and Title, unread marked by a dot icon (`ui_list` has no per-row bold), the item in a `ui_view`). Feed list
+    `$HOME/.rss-feeds` in the bookmarks format (`bm_list`, Organize through
+    `ui_bookmarks_run`), seeded from the ROM file `/sys/etc/rss/feeds` when missing. A worker
+    thread (as gopherwin's) fetches one feed at a time with Stop; a feed is fetched when first
+    selected, F5 refreshes, Refresh All goes one by one. Parsed feeds stay in memory for the
+    session; no disk cache, no offline reading.
+  - **Read state** in `$HOME/.rss-read`: one line per read item (feed hash, item hash; the item
+    key is guid, else link, else title), at most 500 per feed, oldest dropped. Mark Read on
+    selection, Mark Unread, Mark All Read.
+  - **Links** open in `/sys/wm/web URL` when that file exists, else the status line says no
+    browser is installed; Copy Link always works.
+  - **Images inline (17.14e):** the item's own pictures load into the view where they are
+    (`UI_IMAGE`), fetched by the program's worker one at a time, with the web browser's
+    limits (40 an item, 1 MB a file, a 512 KB converted cache by URL). A feed's
+    `media:thumbnail`/`media:content`/image `enclosure` shows above the body when the HTML
+    has no picture. Not needing 17.5: the RSS reader has its own small fetch queue.
+  - **OPML (17.14d):** Feeds > Import OPML (adds the feeds not already in the list, by URL;
+    folders flattened) and Export OPML (OPML 2.0).
+  - **Not in 17.14:** feed autodiscovery from an HTML page, automatic refresh, a CLI, a Lua
+    binding.

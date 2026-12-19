@@ -281,3 +281,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - The `mail` program's stack (32 KB, as 8.18) is unmeasured.
 - Draft replacement without UIDPLUS finds the old copy by `UID SEARCH HEADER Message-ID`.
 - `imap_append` sends the message in one `mconn_send` (no chunking): a very large attachment draft is held whole in memory (the composer's 6 MB cap bounds it).
+
+## RSS reader (17.14)
+- An undefined entity (`&nbsp;` in raw XML) ends the parse; the items before it are kept and `error` names the line. Provisional; the fix if real feeds do it is a pre-pass mapping HTML entity names to numeric ones. Where: plan `rss-lib` 17.14a, `sdk/rss/rss.c`.
+- Namespaced fields are matched by their conventional prefixes (yxml does not resolve namespaces). Where: `sdk/rss/rss.c`.

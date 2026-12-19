@@ -71,7 +71,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.5d `web`: images and the image cache. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e1 `web`: instant Back/Forward (page cache), reader view. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e2 `web`: bookmarks, Find, View Source, Gopher links both ways. | plan: web-browser | M |  |
-| &nbsp;&nbsp;&nbsp;17.5f `web`: default bookmarks (ROM file `/sys/etc/web/bookmarks`), simple-HTML sites incl. Brazilian news in Portuguese; needs 17.5e2. | plan: web-bookmarks | S |  |
+| &nbsp;&nbsp;&nbsp;17.5f `web`: default bookmarks (ROM file `/sys/etc/web/bookmarks`), simple-HTML sites, incl. one Brazilian and one Linux news site; needs 17.5e2. | plan: web-bookmarks | S |  |
 | 17.14 RSS program: read feeds (RSS and Atom) and list their items. Andre, 2026-12-18: a GUI program in `[Internet]`, and possibly a client library in `sdk/` (the library interface is Andre's call). |  |  |  |
 
 # Far future

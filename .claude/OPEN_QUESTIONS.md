@@ -257,3 +257,6 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## HTML tables (17.3d2)
 - **`rowspan` counts as 1**: the cell takes one row and the rows below get an empty cell where it would reach (provisional; plan `html-model.md`, `sdk/ui/doc/doc_html.c`).
+
+## Link clock (16.5a)
+- **Card `rx_overruns` not read** during the sweep; prompt A (card DMA receive) would likely raise the usable clock. Provisional: stay at 1200 kHz (`kernel/gfx/gfx_clock.c`).

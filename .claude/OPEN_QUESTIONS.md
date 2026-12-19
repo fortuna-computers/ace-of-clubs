@@ -300,3 +300,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - The lower window's history is capped at 2000 wrapped lines (counted at the current width), oldest paragraphs dropped first. Where: plan `frotz-screen` 14.28c, `programs/wm/frotz/zscreen_text.c`.
 - Story titles come from a folder index `zcode.txt` (`FILE TITLE...`), our own format, not read from the story (Z-code has no title field; Blorb's iFiction metadata is not parsed). Where: plan `frotz-picker` 14.28e, `programs/wm/frotz/zcode_index.c`.
 - Save/Restore/Restart menu items type the game's own command into a pending input line rather than calling the core directly. Where: plan `frotz-window` 14.28d, `programs/wm/frotz/frotz.c`.
+
+## Shared libraries (16.58)
+
+- A library named without a path is looked up only in `/sys/lib` (the ROM), so a library of your own cannot be installed on the SD card yet: it would need its path as soname (an option on `ace_library`?). Andre's call. Where: `kernel/loader/` (name lookup), `sdk/ace-program.cmake` `ace_library`.

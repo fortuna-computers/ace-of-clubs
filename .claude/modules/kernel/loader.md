@@ -59,6 +59,8 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
   - Each library is loaded once per process and shared by the program and the modules it `dlopen`s; freed with the process, after its modules and program. Name lookup: a program looks in its libraries (load order), then the kernel; a library in its own dependencies, then the kernel, never the program; a module in the program's exports, then the process's libraries, then the kernel.
   - Functions only: elf_loader keeps only exported functions, so the SDK's check fails a program that imports a library's variable. A library exports all its global functions (internal `ui__*` too), and hides its copy of libgcc (`--exclude-libs`).
   - Errors: a missing library fails the spawn with `-ENOENT` (the debug console names the library and who needed it; `dlerror`: `libui.so.1: not found (needed by ...)`); a missing function `-ENOSYS` as before; a dependency cycle `-ENOEXEC`. `ps` counts the program's libraries in its image size; backtraces name the library and the offset.
+  - As built (16.58a-d): `load_lock` is a recursive mutex held for a whole load, libraries included (simpler than loading them before taking it; it also guards a program's library list against two threads' `dlopen`). Limits: 8 names per file, 16 libraries per process.
+  - As built (16.58b): `make` links a library of your own by prerequisite (make's way) and the SDK's by `ACE_USES`; SDK libraries build with `-w`, as for vendored code. No public variable had to become a function in 16.58c/d; libui needed none of the add-ons.
 
 ## Open questions
 

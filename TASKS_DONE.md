@@ -360,6 +360,11 @@ What the shell (3) needs from the kernel.
 - [x] 16.56 Downloads very slow: closed without a fix (Andre, 2026-12-18). 16.56a measured it at the board (plan file in git history, `git show ed4e417:.claude/plans/download-speed.md`, results in 31df541): 1 MB over Wi-Fi runs at 130-450 KB/s on every path (raw TCP 420, `fetch` 450 to /dev/null and 260 to SD, HTTPS 207, gopher 155, FTP and `ftpwin` ~205); the 33 KB/s was not reproduced. The likely network cap is the default 5.7 KB TCP window (~540 KB/s at 10.5 ms RTT); the larger-window test (step 6) was not done. Reopen if the slowdown comes back.
 - [x] 16.57 Host tests under a memory and time cap: each test runs under `ulimit -v` 384 MB and `timeout` 120 s (`test/host.mk`, `TEST_VMEM_KB`, `TEST_TIMEOUT`; largest test under 128 MB; `doc/internals/build.md`); done 2026-12-19.
 - [x] 16.48 The hex editor (`hexedit`) opens as wide as a full row (574 px at font 0): grows from a 50 ms timer once the WM has placed the window.
+- [x] 16.58a Loader: `DT_NEEDED`, one copy per process shared with its modules, name scopes, errors, `ps` and backtraces; `libdltest` and `dltest` (first step is a smoke test: stop if elf_loader balks). Done 2026-12-19.
+- [x] 16.58b SDK: `ace_library`, `USES`/`ACE_USES` in CMake and make, versioned names, functions-only symbol check, `doc/developer/shared-libraries.md`. Done 2026-12-19.
+- [x] 16.58c `libwm` and `libui`: every `/sys` window program, game and the Lua `ui.so`/`game.so` switch; flash before/after; full battery. Done 2026-12-19.
+- [x] 16.58d `libz`, `libimage`, `libuiview`, `libuicode`, `libuiterm` and their programs; flash before/after. Done 2026-12-19.
+
 ### 17. Internet
 
 - [x] 17.2a1 FTP library, pure parts (`sdk/ftp/`: `ftp_url`, `ftp_reply`, `ftp_list`; host-tested; done 2026-12-17).
@@ -398,3 +403,5 @@ What the shell (3) needs from the kernel.
   - [x] 17.3f Form controls in the widget: `view_form.{c,h}`, `UI_FORM` with a `ui_view_submit` (GET/POST urlencoded); hand checks in COVERAGE "HTML forms (17.3f)".
 - [x] 17.5a `sdk/http` keep-alive pool: `http_pool` (`http_pool.[ch]`, `http_req.pool`, one retry of a GET on a stale pooled connection; `doc/developer/http.md`; done 2026-12-19; plan `web-http` deleted with 17.5b).
 - [x] 17.5b `sdk/http` gzip and the cookie jar: `http_req.gzip` (inflates gzip/deflate bodies with zlib, `r->inflated`, EPROTO on bad data) and `http_req.jar` (`http_cookie.[ch]` restored from `48b938a^`); `doc/developer/http.md`; done 2026-12-19.
+- [x] 17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. Done 2026-12-19.
+- [x] 17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. Done 2026-12-19.

@@ -39,10 +39,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.8b Card input on UART1 (GPIO 1) in the TTY and kshell; Andre rewires during the session; the full battery with Wi-Fi on accepts it and tests the cause. | plan: card-uart | S |  |
 | &nbsp;&nbsp;&nbsp;16.8c Remove the garbling workarounds once two full battery runs after 16.8b are clean: `ftpwin.t`'s `h.lua` and the short-line rule, `test_kshell.py`'s Wi-Fi-off run, the garbling note in `doc/user/oddities.md`, OPEN_QUESTIONS "UART garbling and the shared GPIO44" (the runner's echo-check stays). Dropped if 16.8b leaves the garbling. |  | S |  |
 | 16.58 Flash-only shared libraries: ui first, then zlib, image decoders, md4c and the wm protocol as `/sys/lib/*.so`, each process loading its own copy at spawn (no RAM sharing; that stays 14.9). Saves ~1.7 MB (ui) to ~3.5–4 MB of `/sys`. Decisions: loader.md "Shared libraries (16.58)". Split below. |  |  |  |
-| &nbsp;&nbsp;&nbsp;16.58a Loader: `DT_NEEDED`, one copy per process shared with its modules, name scopes, errors, `ps` and backtraces; `libdltest` and `dltest` (first step is a smoke test: stop if elf_loader balks). | developed 2026-12-19 (plan deleted) | M |  |
-| &nbsp;&nbsp;&nbsp;16.58b SDK: `ace_library`, `USES`/`ACE_USES` in CMake and make, versioned names, functions-only symbol check, `doc/developer/shared-libraries.md`. After 16.58a. | developed 2026-12-19 (plan deleted) | M |  |
-| &nbsp;&nbsp;&nbsp;16.58c `libwm` and `libui`: every `/sys` window program, game and the Lua `ui.so`/`game.so` switch; flash before/after; full battery. After 16.58b. | developed 2026-12-19 (plan deleted) | M |  |
-| &nbsp;&nbsp;&nbsp;16.58d `libz`, `libimage`, `libuiview`, `libuicode`, `libuiterm` and their programs; flash before/after. After 16.58c. | developed 2026-12-19 (plan deleted) | M |  |
 | &nbsp;&nbsp;&nbsp;16.58e `libaudio` (audiofile: wav, mp3, mod, xm) and `libgame` (needs audio, wm): `play`, `player`, the five games, `gamedemo`, `gametest`, `game.so` (and `chip8` if it exists) switch; smoke tests stay static. Saves ~0.85 MB of `/sys`. After 16.58c. | plan: shared-libs-game | S | Sonnet |
 | 16.59 Test programs out of the user ROM image: `/sys/tests` becomes one compressed `/sys/tests.tgz` that the board runner unpacks to `/sd/tests`; the samples users run move to `/sys/demos`. Saves ~0.5 MB now (~1 MB after 16.58c). After 16.58a. Decisions: DECISIONS "Test programs as an archive (16.59)". | plan: tests-archive | M |  |
 | 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks (`doc/**/*.md`, ~1.19 MB -> ~0.48 MB) on `open`; image format 2. | plan: rom-compress | S |  |
@@ -57,8 +53,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.4 E-mail: `sdk/mail/` back from 8.18 (removed in 48b938a) and a new GUI client `mail` (DECISIONS: mail.md "E-mail (17.4)"); needs 17.3d1. | ✅ | a: M, b: S, c1: M, c2: M, c3: M, c4: M, c5: S |  |
-| &nbsp;&nbsp;&nbsp;17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. | developed 2026-12-19 (`sdk/mail/`; plan deleted) | M |  |
-| &nbsp;&nbsp;&nbsp;17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. | developed 2026-12-19 (plan deleted) | S |  |
 | &nbsp;&nbsp;&nbsp;17.4c1 Window, Options dialog, folders, header cache, message list, timed check. | plan: mail-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c2 Reading: HTML or text, `cid:` and remote images, attachments. | plan: mail-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c3 Actions: read/unread, flag, delete, archive, move to a folder. | plan: mail-app | M |  |

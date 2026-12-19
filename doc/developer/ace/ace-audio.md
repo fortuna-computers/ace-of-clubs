@@ -177,7 +177,7 @@ int main(void)
         return 1;
     for (int hz = 1200; hz > 300; hz -= 30) {
         ace_synth_set(h, (uint32_t)hz, 30);
-        usleep(8000);
+        usleep(10000);   // one tick: the shortest sleep
     }
     ace_synth_release(h);
     usleep(100000);   // let the release be heard before the program ends

@@ -15,6 +15,7 @@ Time and dates. The clock holds **UTC**: `time()` is Unix time. The zone is a fi
 - `clock()` gives the process's own CPU time; `CLOCKS_PER_SEC` is 1000. Threads that have ended are not counted.
 - With the clock never set, `time()` counts from 1980-01-01 since boot.
 - `nanosleep` stops early on Ctrl-C or `kill`; the remaining time is always 0.
+- Sleeps (`nanosleep`, `sleep`, `usleep`, `thrd_sleep`) count in ticks of 10 ms: a sleep under 10 ms lasts 10 to 20 ms, a longer one up to 10 ms more than asked. The thread really sleeps, so other threads get the processor; for a shorter wait, loop on `clock_gettime(CLOCK_MONOTONIC)`, which keeps the processor busy.
 
 ## Example
 

@@ -137,12 +137,21 @@ long proc_sysconf(int name)
 // between them (proc_io_check ends the process there).
 #define SLEEP_STEP_US 100000
 
+// ESP-IDF's usleep busy-waits a time under one tick (10 ms): the thread spins
+// its core at program priority, starving the other threads there (16.63: the
+// game's audio thread idling in 5 ms sleeps halved a game's frame rate). So
+// every step is at least a tick, a real task delay: a sleep may last longer
+// than asked (POSIX allows it), never spin.
+#define SLEEP_TICK_US ((uint32_t)portTICK_PERIOD_MS * 1000)
+
 static void killable_sleep(uint64_t us)
 {
     while (us > 0) {
         uint32_t step = us < SLEEP_STEP_US ? (uint32_t)us : SLEEP_STEP_US;
-        usleep(step);   // ESP-IDF's: a task delay, or a busy wait under a tick
-        us -= step;
+        if (step < SLEEP_TICK_US)
+            step = SLEEP_TICK_US;
+        usleep(step);
+        us -= step < us ? step : us;
         proc_io_check();
     }
 }

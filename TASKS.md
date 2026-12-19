@@ -68,9 +68,17 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.14c `rss`: read state, default feeds, Refresh All, unread counts. | plan: rss-app | S |  |
 | &nbsp;&nbsp;&nbsp;17.14d OPML import and export (`sdk/rss` and `rss`). | plan: rss-more | S |  |
 | &nbsp;&nbsp;&nbsp;17.14e `rss`: inline images (own fetch queue, cache). | plan: rss-more | M |  |
-| 17.15 Wikipedia program `wiki` (GUI, `[Internet]`): articles through the MediaWiki API instead of the web page (smaller, faster): search with suggestions (`opensearch`), the article as simple HTML in `ui_view`, a table of contents pane from its headings, English/Portuguese and the same article in the other language, images at the view's width (thumbnail URLs), random article, Back/Forward. Andre, 2026-12-19. Needs 17.5 (pool, gzip, images); sharing `web`'s job code (through `sdk/`) or copying it is for its plan. |  |  |  |
-| 17.16 Guardian news program `news` (GUI, `[Internet]`): headlines by section and search through the Guardian Open Platform API (`content.guardianapis.com`, JSON), the article body as simple HTML in `ui_view`. Needs a free API key (a config setting; where it comes from is for its plan) and a JSON parser in `sdk/` (new dependency, Andre's call: jsmn or cJSON). Andre, 2026-12-19. |  |  |  |
-| 17.17 Weather program `weather` (GUI, `[Internet]`): current conditions and a few days' forecast through Open-Meteo (`api.open-meteo.com`, JSON, no key); the place by name through Open-Meteo's geocoding API, kept in a config setting. Needs the same JSON parser as 17.16. Andre, 2026-12-19. |  |  |  |
+| 17.15 Wikipedia program `wiki` (GUI, `[Internet]`) on the MediaWiki API (JSON via cJSON), with a shared fetcher `sdk/http/http_fetch`; decisions in modules/apps/wiki.md "Wikipedia program (17.15)". | ✅ | a: S, b: M, c: M, d: M, e: M, f: M, g1: S, g2: M |  |
+| &nbsp;&nbsp;&nbsp;17.15a Vendor cJSON in `sdk/cjson/` (recipe `ACE_CJSON`); host test. | plan: wiki-base | S |  |
+| &nbsp;&nbsp;&nbsp;17.15b `sdk/http/http_fetch`: GETs into memory on threads, results through a pipe; needs 17.5a-b. | plan: wiki-base | M |  |
+| &nbsp;&nbsp;&nbsp;17.15c `wiki`: window, search with suggestions, article, contents, links, Back/Forward; needs 17.15a-b. | plan: wiki-app | M |  |
+| &nbsp;&nbsp;&nbsp;17.15d `wiki`: cleanup, other language, Random, results page, Options, article cache. | plan: wiki-app | M |  |
+| &nbsp;&nbsp;&nbsp;17.15e `wiki`: images. | plan: wiki-more | M |  |
+| &nbsp;&nbsp;&nbsp;17.15f `wiki`: section-by-section mode. | plan: wiki-more | M |  |
+| &nbsp;&nbsp;&nbsp;17.15g1 `sdk/ui`: `UI_LINK` carries modifiers and button (`ui_view_link`); callers updated. | plan: wiki-more | S |  |
+| &nbsp;&nbsp;&nbsp;17.15g2 `wiki`: tabs; needs 17.15d, 17.15g1. | plan: wiki-more | M |  |
+| 17.16 Guardian news program `news` (GUI, `[Internet]`): headlines by section and search through the Guardian Open Platform API (`content.guardianapis.com`, JSON), the article body as simple HTML in `ui_view`. Needs a free API key (a config setting; where it comes from is for its plan) and the JSON parser cJSON (vendored by 17.15a, wiki.md) and `sdk/http/http_fetch` (17.15b). Andre, 2026-12-19. |  |  |  |
+| 17.17 Weather program `weather` (GUI, `[Internet]`): current conditions and a few days' forecast through Open-Meteo (`api.open-meteo.com`, JSON, no key); the place by name through Open-Meteo's geocoding API, kept in a config setting. Needs cJSON (17.15a) and `http_fetch` (17.15b), as 17.16. Andre, 2026-12-19. |  |  |  |
 
 # Far future
 

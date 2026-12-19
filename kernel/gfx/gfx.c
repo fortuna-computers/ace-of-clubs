@@ -27,6 +27,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "config.h"
+#include "gfx_clock.h"
 #include "gfx_events.h"
 
 static const char *TAG = "gfx";
@@ -350,6 +352,27 @@ void gfx_init(void)
     // Trusted only from a card that speaks our protocol.
     if (info.protocol_version == FC_PROTOCOL_VERSION && info.max_spi_clock_khz != 0)
         gpu_set_clock(info.max_spi_clock_khz);
+}
+
+void gfx_apply_clock_setting(void)
+{
+    char v[32];
+    esp_err_t err = config_get("gpu", "clock_khz", "", v, sizeof v);
+    if (err == ESP_OK && v[0] == '\0')
+        return;   // not set
+    if (gpu_clock() == 0) {
+        ESP_LOGD(TAG, "gpu.clock_khz ignored: no graphics card link");
+        return;
+    }
+    uint32_t khz;
+    if (err != ESP_OK || !gfx_parse_clock_khz(v, &khz)) {
+        ESP_LOGW(TAG, "gpu.clock_khz = \"%s\": not a clock in kHz (100..80000); keeping %lu kHz",
+                 v, (unsigned long)gpu_clock());
+        return;
+    }
+    if (gpu_set_clock(khz) == ESP_OK)
+        ESP_LOGI(TAG, "SPI clock %lu kHz (gpu.clock_khz; the card advertises %lu kHz)",
+                 (unsigned long)gpu_clock(), (unsigned long)info.max_spi_clock_khz);
 }
 
 int gfx_open(bool events)

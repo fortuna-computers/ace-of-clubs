@@ -29,6 +29,10 @@ $ config unset bt.name
 $ config unset bt.other; config | grep 'bt\.'
 ? 1
 
+# --- gpu.clock_khz is not validated by config (the kernel checks it at boot)
+$ config set gpu.clock_khz abc; config get gpu.clock_khz; config unset gpu.clock_khz
+abc
+
 # --- bad names and values
 $ config set bt.x ' lead'
 config: set bt.x: Invalid argument

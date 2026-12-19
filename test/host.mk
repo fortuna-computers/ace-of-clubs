@@ -189,6 +189,10 @@ TESTS += test_gfx_events
 test_gfx_events_SRC   = gfx/test/test_gfx_events.c gfx/gfx_events.c
 test_gfx_events_FLAGS = -I . -I gfx
 
+TESTS += test_gfx_clock
+test_gfx_clock_SRC   = gfx/test/test_gfx_clock.c gfx/gfx_clock.c
+test_gfx_clock_FLAGS = -I . -I gfx
+
 TESTS += test_clock
 test_clock_SRC   = clock/test/test_clock.c clock/clock_parse.c
 test_clock_FLAGS = -I . -I clock

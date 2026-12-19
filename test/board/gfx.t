@@ -3,11 +3,15 @@
 # terminal mode after the last close, a crash and a kill), then sh's screen
 # still answering.
 % needs card
-% timeout 60
+% timeout 90
 
 $ /sys/tests/gputest
 ...
 ~ gputest: \d+ passed, 0 failed
+
+# --- the link's speed and integrity: four screens, then an echo
+$ /sys/tests/gputest speed
+~ gputest speed: \d+ bytes in [\d.]+ s, \d+ KB/s \(card advertises \d+ kHz\); echo ok
 
 # --- the card is in terminal mode again: it answers the size request
 $ /sys/tests/winsize

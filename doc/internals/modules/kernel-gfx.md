@@ -21,6 +21,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 ## Functions
 
 - [`gfx_init`](#gfx_init)
+- [`gfx_apply_clock_setting`](#gfx_apply_clock_setting)
 - [`gfx_terminal_mode`](#gfx_terminal_mode)
 - [`gfx_terminal_mode_if_free`](#gfx_terminal_mode_if_free)
 - [`gfx_open`](#gfx_open)
@@ -44,6 +45,19 @@ void gfx_init(void);
 At boot, after gpu_init(): starts the event reader, puts the card in
 terminal mode and asks for its info (protocol version, memory, maximum
 SPI clock, which it then sets). With no card it logs so and goes on.
+
+## gfx_apply_clock_setting
+
+### Synopsis
+
+```c fragment
+void gfx_apply_clock_setting(void);
+```
+
+### Description
+
+After the SD card is mounted: `gpu.clock_khz`, if set, overrides the card's
+advertised clock. A bad value is logged and ignored.
 
 ## gfx_terminal_mode
 

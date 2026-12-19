@@ -79,6 +79,7 @@ void app_main(void)
     else if (sd_present() && fs_mount_sd() != ESP_OK)
         say(tty, "SD card not mounted (see the debug console; kshell: mount)\n");
     clock_apply_zone();   // clock.utc_offset may live on the card
+    gfx_apply_clock_setting();   // gpu.clock_khz may live on the card
 
     // After the card: the saved volume is read from it.
     if (audio_init() != ESP_OK)

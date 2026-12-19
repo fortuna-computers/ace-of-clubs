@@ -46,6 +46,7 @@ Settings are read when the program that uses them needs them; some, such as
 | `remote.password` | not set | the password of the remote-access servers (`telnetd`, `httpd`); 1 to 64 bytes, required by them |
 | `remote.allow` | `lan` | who may connect to them: `lan` (127/8, 10/8, 172.16/12, 192.168/16, 169.254/16) or `any` |
 | `httpd.port` | `80` | the port of the file server ([httpd](apps/shell/httpd.md)) |
+| `gpu.clock_khz` | not set | the SPI clock of the graphics card link in kHz (100 to 80000); not set: the clock the card advertises. Too high a clock garbles the screen: remove the setting to go back |
 | `wifi.enabled` | `yes` | `no` keeps the radio off across boots |
 | `wifi.hostname` | `ace-of-clubs` | the name given to the router (DHCP) |
 | `clock.utc_offset` | not set | minutes east of UTC as `+HH:MM` / `-HH:MM`; the zone of the clock: not set means UTC |

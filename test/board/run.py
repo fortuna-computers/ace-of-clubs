@@ -10,6 +10,7 @@ them run, in name order. Each file starts from a fresh boot.
 Options:
     --destructive   also run files marked `% destructive` (format, eject, clock, ...)
     --cmd COMMAND   reset, run one sh command, print its output and status, exit
+    --gpu-clock KHZ set the graphics card link's SPI clock after every boot (kshell `gpu clock`)
     --no-reset      don't reset before each file (faster when iterating on tests)
     --uart PORT     UART port (default: the CH340, /dev/serial/by-id/usb-1a86_*)
     -v              print every test, not only failures
@@ -182,6 +183,7 @@ class Board:
         self.boot_at = 0          # UART buffer offset of the last boot
         self.card = None          # graphics card answered (window size known)
         self.winsize = None
+        self.gpu_clock = None     # --gpu-clock KHZ
         self.crashed = False      # set when a test saw a reboot: the next file resets
         self.warnings = []        # odd things seen outside the tests, for the summary
         self.retyped = 0          # lines typed again after a garbled echo
@@ -262,6 +264,15 @@ class Board:
         time.sleep(0.1)
         self.uart.ser.rts = False
         self.after_boot(before, sync)
+        if sync:
+            self.apply_gpu_clock()
+
+    def apply_gpu_clock(self):
+        """--gpu-clock: set the card link's SPI clock through kshell after a boot (test
+        mode ignores the card's system.conf, so gpu.clock_khz cannot do it)."""
+        if self.gpu_clock:
+            self.send_kshell(["kshell", f"gpu clock {self.gpu_clock}", "exit"])
+            self.sync()
 
     def wait_boot(self):
         """Wait for the boot the UART's opening started, without typing anything."""
@@ -684,6 +695,7 @@ def main():
     parser.add_argument("--destructive", action="store_true")
     parser.add_argument("--cmd")
     parser.add_argument("--test-mode-off", action="store_true")
+    parser.add_argument("--gpu-clock", type=int)
     parser.add_argument("--no-reset", action="store_true")
     parser.add_argument("--uart", default="/dev/serial/by-id/usb-1a86_*")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -726,6 +738,8 @@ def main():
 
 def run_battery(board, args, files):
     board.sync()
+    board.gpu_clock = args.gpu_clock
+    board.apply_gpu_clock()
     if args.cmd:
         out, status = board.run(args.cmd, timeout=60)
         print("\n".join(out))

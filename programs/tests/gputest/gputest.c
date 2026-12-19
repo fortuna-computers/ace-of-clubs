@@ -5,6 +5,8 @@
 // Needs the card. Prints one line per failed check and a summary.
 // gputest child ID: writes 200 buffers of drawing + fc_echo(ID).
 // gputest crash: faults holding the events fd, in graphics mode.
+// gputest speed: writes 4 full 640x480 screens of raw pixels, then an echo, and
+// times it (the SPI link's speed and integrity; exit 0 only with "echo ok").
 // gputest hold: in graphics mode, says "ready" and waits in read() forever.
 #include <ace/gpu.h>
 #include <errno.h>
@@ -285,6 +287,56 @@ static void test_frame_sync(int fd)
     CHECK(gap >= 15.0 && gap <= 18.0);
 }
 
+// Four screens of stripes (a color per 16 pixels, shifted each screen), then an echo
+// with a counter: lost bytes desync the card's parser, so the echo does not come.
+static int speed_test(void)
+{
+    enum { W = 640, H = 480, SCREENS = 4 };
+    int fd = ace_gpu_open(ACE_GPU_EVENTS);
+    if (fd < 0) {
+        printf("gputest speed: no graphics card (%s)\n", strerror(errno));
+        return 1;
+    }
+    size_t row = (W + 1) / 2, size = 9 + row * H;
+    uint8_t *pixels = malloc(row * H), *buf = malloc(size);
+    if (pixels == NULL || buf == NULL) {
+        printf("gputest speed: out of memory\n");
+        return 1;
+    }
+    FcInfo info = { 0 };
+    drain(fd);
+    bool have_info = query_info(fd, &info);
+    cmd_t c = { 0 };
+    ADD(c, fc_mode_switch, FC_MODE_SINGLE, FC_RESOLUTION_640X480);
+    bool ok = send(fd, &c) && echo(fd, 0x70, 1000);
+    size_t total = 0;
+    long start = now_ms();
+    for (int s = 0; ok && s < SCREENS; s++) {
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < (int)row; x++)
+                pixels[y * row + x] = (uint8_t)((((x / 8) + s) % 16) * 0x11);
+        ok = fc_raw_pixels(buf, size, 0, 0, W, H, pixels) == (int)size
+             && write(fd, buf, size) == (ssize_t)size;
+        total += size;
+    }
+    bool echoed = false;
+    if (ok) {
+        static uint8_t counter = 0x80;
+        counter++;
+        echoed = echo(fd, counter, 2000);
+    }
+    long ms = now_ms() - start;
+    if (ms < 1)
+        ms = 1;
+    printf("gputest speed: %zu bytes in %.1f s, %ld KB/s (card advertises %u kHz); echo %s\n", total,
+           ms / 1000.0, (long)(total * 1000 / 1024 / (size_t)ms), have_info ? info.max_spi_clock_khz : 0u,
+           echoed ? "ok" : ok ? "missing" : "bad");
+    close(fd);   // back to terminal mode
+    free(pixels);
+    free(buf);
+    return echoed ? 0 : 1;
+}
+
 static int spawn(char *const argv[], const posix_spawn_file_actions_t *actions)
 {
     pid_t pid;
@@ -443,6 +495,8 @@ int main(int argc, char **argv)
         return child_crash();
     if (argc == 2 && strcmp(argv[1], "hold") == 0)
         return child_hold();
+    if (argc == 2 && strcmp(argv[1], "speed") == 0)
+        return speed_test();
 
     int fd = ace_gpu_open(ACE_GPU_EVENTS);
     CHECK(fd >= 3);

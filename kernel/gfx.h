@@ -24,6 +24,9 @@
 // SPI clock, which it then sets). With no card it logs so and goes on.
 void gfx_init(void);
 
+// After the SD card is mounted: gpu.clock_khz, if set, overrides the card's advertised clock.
+void gfx_apply_clock_setting(void);
+
 // Put the card in terminal mode, where it shows the UART terminal: resync
 // (dropping any half command), send the mode switch, then give the card
 // 100 ms to start its terminal. Waits for a write in progress to end.

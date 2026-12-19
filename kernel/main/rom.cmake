@@ -356,7 +356,7 @@ endforeach()
 set(program_uses_dltest dltest dltest2)
 set(program_uses_dlmissing dlmissing)
 
-set(rom_subdirs sh wm games tests tests/html tests/catch tests/gamequit tests/gameerr tests/catchtl tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd)
+set(rom_subdirs sh wm games tests tests/html tests/catch tests/gamequit tests/gameerr tests/catchtl tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd etc/gopher)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)

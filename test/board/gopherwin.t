@@ -61,6 +61,22 @@ no tab here
 http://bad	bad
 $ HOME=/sd/home
 
+# --- default bookmarks (17.18b): the ROM file is well formed; with an empty HOME the window loads it,
+# logs that, and writes nothing
+$ lua -e 'n=0 for l in io.lines("/sys/etc/gopher/bookmarks") do if l:match("^gopher://[^\t]+\t[^\t]+\t[^\t]+$") then n=n+1 end end print(n)'
+12
+$ wc -l < /sys/etc/gopher/bookmarks
+12
+$ mkdir -p /sd/tmp/bt2
+$ HOME=/sd/tmp/bt2
+$ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw6.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/1/dir"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+$ grep -c 'bookmarks: defaults from /sys/etc/gopher/bookmarks' gw6.err
+1
+$ ls -a /sd/tmp/bt2 | grep gopher-bookmarks; echo $?
+1
+$ HOME=/sd/home
+
 # --- an image item (17.1g): shown in the window, converted from the bytes fetched
 $ nc -l 5300 < /sys/tests/img.png > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw4.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/I/img.png"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...

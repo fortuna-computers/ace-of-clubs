@@ -127,6 +127,13 @@ bookmark: the URL, a tab, the name and, optionally, another tab and a descriptio
 shown. Without a usable `$HOME` the bookmark items are dim and `gopherwin` logs
 `gopherwin: no HOME: bookmarks off`.
 
+The first time (no `$HOME/.gopher-bookmarks` yet) the list is the twelve defaults from
+`/sys/etc/gopher/bookmarks`, in the ROM: Floodgap, Veronica-2 search, news, weather, Hacker News,
+phlogs, SDF and more, each with a description. `gopherwin` logs
+`gopherwin: bookmarks: defaults from /sys/etc/gopher/bookmarks`. Loading writes nothing: the first
+change (add, edit, delete, move) saves the whole list to `$HOME`, so a default you delete stays
+deleted. To get the defaults back, delete `$HOME/.gopher-bookmarks`.
+
 ## Limits
 
 - A page holds at most 1 MB; a longer one is cut there (the status line and

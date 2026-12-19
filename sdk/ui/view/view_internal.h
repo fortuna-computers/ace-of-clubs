@@ -38,18 +38,29 @@ typedef struct {
     int number;         // UI_VIEW_NUMBER: the item's number (start + index)
     int first, count;   // runs [first, first+count); not used by a table (cells are)
     int table;          // UI_VIEW_TABLE: index into doc.tables
+    uint8_t align;      // text alignment (17.3b): 0 left, 1 center, 2 right (HTML's align, <center>)
 } ui_view_block;
 
 // Cell (r, c) is at index r*cols + c; its runs are [cell_first, cell_first+cell_count).
-// Row 0 is the header. Short rows have empty cells, extra cells are dropped.
+// Row 0 is the header when head is set (bold). Short rows have empty cells, extra
+// cells are dropped. span (17.3b) is the colspan: 1 normally; a cell covered by a
+// span on its left has span 0 and no runs.
 typedef struct {
     int rows, cols;
+    bool head;
     uint8_t *align;     // cols entries: 0 left (and default), 1 center, 2 right
+    uint8_t *span;      // rows * cols entries
     int *cell_first, *cell_count;
 } ui_view_table;
 
 // text: the heading's plain text; anchor: GitHub's slug ("hello-world", "intro-1").
 typedef struct { int block; int level; char *text; char *anchor; } ui_view_head;
+
+// A place a link's "#name" can scroll to (17.3b): the Markdown headings' slugs and,
+// for HTML, any element's id and <a name>. In document order; the first match wins.
+// off is a byte offset into text: the line holding it is the target (the block's
+// top when no fragment holds it, for an empty block).
+typedef struct { char *name; int block; uint32_t off; } ui_view_anchor;
 
 // An image (17.6c): its alt text is runs [run_first, run_first+run_count) of
 // block (none when the alt is empty: run_first is where it would start);
@@ -65,6 +76,7 @@ typedef struct {
     ui_view_table *tables;        int ntables, tables_cap;
     char **links;               int nlinks, links_cap;   // targets as written, owned
     ui_view_head *headings;    int nheadings, headings_cap;
+    ui_view_anchor *anchors;   int nanchors, anchors_cap;
     ui_view_img *imgs;         int nimgs, imgs_cap;     // in document order
 } ui_view_model;
 
@@ -72,6 +84,9 @@ typedef struct {
 // is overwritten. Returns 0, ENOMEM (and d is empty) or EINVAL (the same).
 // A code block is one run with its lines joined by '\n' (no trailing one).
 int ui__view_parse_markdown(ui_view_model *d, const char *src, size_t len);
+
+// Adds an anchor (a copy of name) at the end of the list. 0 or ENOMEM.
+int ui__view_add_anchor(ui_view_model *d, const char *name, int block, uint32_t off);
 
 // Frees everything and zeroes d; safe to call twice.
 void ui__view_free(ui_view_model *d);

@@ -322,8 +322,20 @@ static void test_find(void)
     CHECK(found(at("one"), "one", UI_VIEW_FIND_UP | UI_VIEW_FIND_WRAP, &s) && s == at("one"));
 }
 
+// 17.3b: a cell covered by a colspan makes no extra tab.
+static void test_span_copy(void)
+{
+    load("| a | b | c |\n|-|-|-|\n| x | yy | z |", 300);
+    ui_view_table *t = &doc.tables[0];
+    t->span[4] = 2; t->span[5] = 0; t->cell_count[5] = 0;
+    char *s = sel(0, (uint32_t)doc.text_len);
+    CHECK(strcmp(s, "a\tb\tc\nx\tyy") == 0);
+    free(s);
+}
+
 int main(void)
 {
+    test_span_copy();
     test_find();
     test_pos_at();
     test_word_at();

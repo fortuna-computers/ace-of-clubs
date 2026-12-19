@@ -245,6 +245,18 @@ static int add_heading(ctx_t *c)
     int e = anchor ? grow((void **)&d->headings, &d->headings_cap, d->nheadings + 1, sizeof *d->headings) : ENOMEM;
     if (e) { free(text); free(anchor); return e; }
     d->headings[d->nheadings++] = (ui_view_head){ c->cur, b->level, text, anchor };
+    return ui__view_add_anchor(d, anchor, c->cur, b->first < d->nruns ? d->runs[b->first].off : (uint32_t)d->text_len);
+}
+
+int ui__view_add_anchor(ui_view_model *d, const char *name, int block, uint32_t off)
+{
+    size_t n = strlen(name);
+    char *copy = ui__view_realloc(NULL, n + 1);
+    if (!copy) return ENOMEM;
+    memcpy(copy, name, n + 1);
+    int e = grow((void **)&d->anchors, &d->anchors_cap, d->nanchors + 1, sizeof *d->anchors);
+    if (e) { free(copy); return e; }
+    d->anchors[d->nanchors++] = (ui_view_anchor){ copy, block, off };
     return 0;
 }
 
@@ -259,13 +271,15 @@ static int table_begin(ctx_t *c, const MD_BLOCK_TABLE_DETAIL *t)
     int rows = (int)(t->head_row_count + t->body_row_count), cols = (int)t->col_count;
     size_t cells = (size_t)rows * (size_t)cols;
     ui_view_table *tb = &d->tables[d->ntables];
-    *tb = (ui_view_table){ .rows = rows, .cols = cols };
+    *tb = (ui_view_table){ .rows = rows, .cols = cols, .head = true };
     tb->align = ui__view_realloc(NULL, (size_t)cols + 1);
+    tb->span = ui__view_realloc(NULL, cells + 1);
     tb->cell_first = ui__view_realloc(NULL, (cells + 1) * sizeof(int));
     tb->cell_count = ui__view_realloc(NULL, (cells + 1) * sizeof(int));
     d->ntables++;                       // counted now so ui__view_free releases it
-    if (!tb->align || !tb->cell_first || !tb->cell_count) return ENOMEM;
+    if (!tb->align || !tb->span || !tb->cell_first || !tb->cell_count) return ENOMEM;
     memset(tb->align, 0, (size_t)cols + 1);
+    memset(tb->span, 1, cells + 1);
     memset(tb->cell_first, 0, (cells + 1) * sizeof(int));
     memset(tb->cell_count, 0, (cells + 1) * sizeof(int));
     d->blocks[c->cur].table = d->ntables - 1;
@@ -581,6 +595,7 @@ void ui__view_free(ui_view_model *d)
     free(d->blocks);
     for (int i = 0; i < d->ntables; i++) {
         free(d->tables[i].align);
+        free(d->tables[i].span);
         free(d->tables[i].cell_first);
         free(d->tables[i].cell_count);
     }
@@ -592,6 +607,8 @@ void ui__view_free(ui_view_model *d)
         free(d->headings[i].anchor);
     }
     free(d->headings);
+    for (int i = 0; i < d->nanchors; i++) free(d->anchors[i].name);
+    free(d->anchors);
     for (int i = 0; i < d->nimgs; i++) {
         free(d->imgs[i].src);
         free(d->imgs[i].alt);

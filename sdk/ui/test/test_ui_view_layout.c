@@ -348,6 +348,66 @@ static void test_tables(void)
     CHECK(strstr(frags(), "\"aaaa\" b") != NULL);
 }
 
+static void relayout(int width)
+{
+    ui__view_layout_free(&lay);
+    assert(ui__view_layout(&lay, &doc, NULL, width, CW, CH, NULL, NULL) == 0);
+}
+
+// 17.3b: block alignment, anchors, table head flag and colspan (HTML's needs; Markdown never sets them).
+static void test_model_additions(void)
+{
+    lay_out("ab", 200, false);
+    doc.blocks[0].align = 1;
+    relayout(200);
+    CHECK(strcmp(frags(), "4 93 \"ab\"") == 0);
+    doc.blocks[0].align = 2;
+    relayout(200);
+    CHECK(strcmp(frags(), "4 182 \"ab\"") == 0);
+    lay_out("aaaa bbbb", 50, false);          // 6 cells a line
+    doc.blocks[0].align = 1;
+    relayout(50);
+    CHECK(strcmp(frags(), "4 11 \"aaaa\"; 18 11 \"bbbb\"") == 0);
+    doc.blocks[0].align = 2;
+    relayout(50);
+    CHECK(strcmp(frags(), "4 18 \"aaaa\"; 18 18 \"bbbb\"") == 0);
+
+    // Anchors: the heading's slug is the first; one added mid-block scrolls to its line.
+    lay_out("# Hi there\n\naaaa bbbb cccc", 50, false);
+    CHECK(doc.nanchors == 1 && strcmp(doc.anchors[0].name, "hi-there") == 0 && doc.anchors[0].block == 0);
+    CHECK(ui__view_y_of(&lay, doc.anchors[0].off) == lay.block_y[0]);
+    uint32_t off = (uint32_t)(strstr(doc.text, "cccc") - doc.text);
+    CHECK(ui__view_add_anchor(&doc, "mid", 1, off) == 0 && doc.nanchors == 2);
+    CHECK(ui__view_y_of(&lay, doc.anchors[1].off) == lay.block_y[1] + 2 * CH);
+
+    // Header flag: without it row 0 is not bold. Colspan: a cell over two columns.
+    lay_out("| a | b |\n|-|-|\n| x | y |", 400, false);
+    CHECK(strstr(frags(), "\"a\" b") != NULL);
+    doc.tables[0].head = false;
+    relayout(400);
+    CHECK(strstr(frags(), " b") == NULL);
+
+    lay_out("| a | b | c |\n|-|-|-|\n| xxxxxx | yyyyyyyyyyyyyyy | z |", 400, false);
+    ui_view_table *t = &doc.tables[0];
+    t->span[4] = 2; t->span[5] = 0; t->cell_count[5] = 0;
+    relayout(400);
+    // Column 2 widens to 13 cells (the cell needs 105 px, columns 1+2 gave 23).
+    CHECK(strstr(frags(), "26 60 \"yyyyyyyyyyyyyyy\"") != NULL);
+    CHECK(strstr(frags(), "\"z\"") == NULL);
+    CHECK(count_decos(UI_VIEW_D_GRID) == 3 + 4);
+    CHECK(deco(UI_VIEW_D_GRID, 0)->w == 168);
+    // The line between columns 1 and 2 stops at the spanning row.
+    int short_lines = 0;
+    for (int i = 0; i < lay.ndecos; i++)
+        if (lay.decos[i].kind == UI_VIEW_D_GRID && lay.decos[i].w == 1 && lay.decos[i].h < lay.height - 2 * PAD - 1)
+            short_lines++;
+    CHECK(short_lines == 1);
+    // A span past the last column is clamped.
+    t->span[4] = 9;
+    relayout(400);
+    CHECK(lay.nfrags > 0);
+}
+
 static void test_hits(void)
 {
     lay_out("see [the link](u) now", 300, false);
@@ -461,6 +521,7 @@ int main(void)
     test_lists();
     test_quotes();
     test_tables();
+    test_model_additions();
     test_hits();
     test_first_frag();
     test_edges();

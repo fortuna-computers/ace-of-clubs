@@ -1292,11 +1292,14 @@ int ui_view_scroll_to_anchor(ui_widget *w, const char *anchor)
         return -1;
     if (anchor == NULL)
         return ui__fail("ui_view_scroll_to_anchor", EINVAL, "no anchor (NULL)");
-    for (int i = 0; i < m->doc.nheadings; i++)
-        if (strcmp(m->doc.headings[i].anchor, anchor) == 0) {
-            set_scroll(w, m, m->lay.heading_y[i]);
-            return 0;
-        }
+    for (int i = 0; i < m->doc.nanchors; i++) {
+        const ui_view_anchor *a = &m->doc.anchors[i];
+        if (strcmp(a->name, anchor) != 0)
+            continue;
+        int y = ui__view_y_of(&m->lay, a->off);
+        set_scroll(w, m, y >= 0 ? y : m->lay.block_y[a->block]);
+        return 0;
+    }
     errno = ENOENT;
     return -1;
 }

@@ -477,22 +477,43 @@ static void table_widths(const int *nat, int *w, int *fixed, int cols, int room)
     }
 }
 
+// The colspan of the cell at (r, c), clamped to the columns left; 0: covered by a cell on its left.
+static int span_at(const ui_view_table *t, int r, int c)
+{
+    int sp = t->span[r * t->cols + c];
+    return sp > t->cols - c ? t->cols - c : sp;
+}
+
+// The width in px of cols c .. c+sp-1 and the gaps (padding and grid line) between them.
+static int span_px(const int *w, int cw, int c, int sp)
+{
+    int px = (sp - 1) * (2 * CELL_PADX + GRID);
+    for (int k = c; k < c + sp; k++) px += w[k] * cw;
+    return px;
+}
+
 static int table(st *s, const ui_view_table *t, int left, int right, int top, int *bottom)
 {
     int cw = s->cw, cols = t->cols, rows = t->rows, e = 0;
     *bottom = top;
     if (cols <= 0 || rows <= 0) return 0;
-    int *nat = ui__view_realloc(NULL, 3 * (size_t)cols * sizeof(int));
+    int *nat = ui__view_realloc(NULL, (3 * (size_t)cols + (size_t)rows + 1) * sizeof(int));
     if (!nat) return ENOMEM;
-    int *w = nat + cols, *fixed = w + cols;
+    int *w = nat + cols, *fixed = w + cols, *row_y = fixed + cols;
     for (int c = 0; c < cols; c++) nat[c] = 1;
-    for (int r = 0; r < rows && !e; r++)
-        for (int c = 0; c < cols && !e; c++) {
-            int k = r * cols + c;
-            if ((e = build_text(s, -1, t->cell_first[k], t->cell_count[k], 0))) break;
-            int n = natural_cells(s);
-            if (n > nat[c]) nat[c] = n;
-        }
+    // Columns come from the cells with span 1; then a spanning cell wider than
+    // its columns widens the last of them.
+    for (int pass = 0; pass < 2; pass++)
+        for (int r = 0; r < rows && !e; r++)
+            for (int c = 0; c < cols && !e; c++) {
+                int k = r * cols + c, sp = span_at(t, r, c);
+                if (sp == 0 || (pass == 0) != (sp == 1)) continue;
+                if ((e = build_text(s, -1, t->cell_first[k], t->cell_count[k], 0))) break;
+                int n = natural_cells(s);
+                if (sp == 1) { if (n > nat[c]) nat[c] = n; continue; }
+                int have = span_px(nat, cw, c, sp), want = n * cw;
+                if (want > have) nat[c + sp - 1] += (want - have + cw - 1) / cw;
+            }
     if (e) { free(nat); return e; }
     int room = (right - left - (cols + 1) * GRID - cols * 2 * CELL_PADX) / cw;
     table_widths(nat, w, fixed, cols, room < 0 ? 0 : room);
@@ -502,23 +523,42 @@ static int table(st *s, const ui_view_table *t, int left, int right, int top, in
     s->clipx = right;
     int y = top;
     for (int r = 0; r < rows && !e; r++) {
+        row_y[r] = y;
         if ((e = add_deco(s, UI_VIEW_D_GRID, left, y, total_w, GRID))) break;
         int row_bottom = y + GRID + s->ch + 2 * CELL_PADY;
         int x = left + GRID;
         for (int c = 0; c < cols && !e; c++) {
-            int k = r * cols + c, end;
-            int cx = x + CELL_PADX;
-            if ((e = build_text(s, -1, t->cell_first[k], t->cell_count[k], r == 0 ? UI_VIEW_BOLD : 0))) break;
-            if ((e = flow(s, cx, cx + w[c] * cw, y + GRID + CELL_PADY, t->align[c], true, &end))) break;
-            if (end + CELL_PADY > row_bottom) row_bottom = end + CELL_PADY;
-            x += w[c] * cw + 2 * CELL_PADX + GRID;
+            int k = r * cols + c, sp = span_at(t, r, c), end;
+            if (sp == 0) sp = 1;                // a stray covered cell: skipped
+            else {
+                int cx = x + CELL_PADX;
+                int cwid = span_px(w, cw, c, sp);
+                if ((e = build_text(s, -1, t->cell_first[k], t->cell_count[k], r == 0 && t->head ? UI_VIEW_BOLD : 0))) break;
+                if ((e = flow(s, cx, cx + cwid, y + GRID + CELL_PADY, t->align[c], true, &end))) break;
+                if (end + CELL_PADY > row_bottom) row_bottom = end + CELL_PADY;
+            }
+            x += span_px(w, cw, c, sp) + 2 * CELL_PADX + GRID;
+            c += sp - 1;
         }
         y = row_bottom;
     }
+    row_y[rows] = y;
     if (!e) e = add_deco(s, UI_VIEW_D_GRID, left, y, total_w, GRID);
     y += GRID;
+    // Vertical lines, in pieces where a spanning cell covers one.
     for (int c = 0, x = left; c <= cols && !e; c++) {
-        e = add_deco(s, UI_VIEW_D_GRID, x, top, GRID, y - top);
+        int from = -1;
+        for (int r = 0; r <= rows && !e; r++) {
+            bool covered = false;
+            if (r < rows && c > 0 && c < cols)
+                for (int c0 = 0; c0 < c && !covered; c0++) {
+                    int sp = span_at(t, r, c0);
+                    covered = sp > 1 && c0 + sp > c;
+                }
+            if (r < rows && !covered) { if (from < 0) from = row_y[r]; continue; }
+            if (from >= 0) e = add_deco(s, UI_VIEW_D_GRID, x, from, GRID, (r < rows ? row_y[r] : y) - from);
+            from = -1;
+        }
         if (c < cols) x += GRID + w[c] * cw + 2 * CELL_PADX;
     }
     s->clipx = INT_MAX;
@@ -626,7 +666,7 @@ static int block(st *s, int i, int *y)
         unsigned extra = 0;
         if (b->kind == UI_VIEW_HEADING) extra = UI_VIEW_BOLD | (b->level >= 4 ? UI_VIEW_DIM : 0);
         if ((e = build_text(s, i, b->first, b->count, extra))) return e;
-        if ((e = flow(s, left, right, top, 0, true, &bottom))) return e;
+        if ((e = flow(s, left, right, top, b->align, true, &bottom))) return e;
         if (b->kind == UI_VIEW_HEADING && b->level <= 2) {
             int h = b->level == 1 ? H1_RULE : 1;
             bottom += RULE_SPACE;

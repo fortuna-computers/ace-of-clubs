@@ -8,8 +8,10 @@ nothing about pseudo-terminals: the `term` program
 ([term](../../user/apps/gui/term.md)) glues it to a pty; an IDE console or an SSH
 window can use it the same way.
 
-It is compiled apart from the other widgets: build with `$(ACE_UI_TERM)` (make) or
-`${ACE_UI_TERM}` (CMake), which bring libvterm and the widget library, so
+It is apart from the other widgets: use the [shared library](../shared-libraries.md)
+`uiterm` (`/sys/lib/libuiterm.so.1`, with libvterm; `USES uiterm`), or build it
+in with `$(ACE_UI_TERM)` (make) or `${ACE_UI_TERM}` (CMake), which bring
+libvterm and the widget library, so
 programs without a terminal do not carry libvterm. Build such a program with `-w`
 (libvterm's code warns under `-Wall -Wextra`). libvterm allocates with the
 program's `malloc`, about 75 bytes a cell (both screens): a 25 x 80 terminal costs

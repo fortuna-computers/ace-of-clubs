@@ -38,7 +38,7 @@ once, right after `git_libgit2_init()`: it registers the TLS stream (below).
 | SHA-256 repositories | off |
 | Regular expressions | bundled PCRE2 |
 | HTTP parser | bundled llhttp |
-| zlib | the SDK's (`ACE_ZLIB`) |
+| zlib | the SDK's (`ACE_ZLIB`, or `ACE_LIBGIT2_ONLY` with `USES z`) |
 | HTTPS | the kernel's TLS (`ace_tls_start`), certificate always checked; no proxies |
 | SSH, NTLM, Negotiate | off |
 | `mmap` | off: pack windows are read into the heap |

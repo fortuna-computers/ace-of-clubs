@@ -96,6 +96,8 @@ file(GLOB ACE_LIBGIT2 "${ace_git}/src/libgit2/*.c" "${ace_git}/src/libgit2/strea
                       "${ace_git}/src/util/hash/*.c" "${ace_git}/src/util/hash/sha1dc/*.c"
                       "${ace_git}/src/util/hash/rfc6234/*.c" "${ace_git}/deps/llhttp/*.c"
                       "${ace_git}/deps/pcre2/*.c" "${ace_git}/deps/xdiff/*.c" "${ace_git}/ace/*.c")
+# ACE_LIBGIT2_ONLY leaves zlib out, for a program that USES z (16.58d).
+set(ACE_LIBGIT2_ONLY ${ACE_LIBGIT2})
 list(APPEND ACE_LIBGIT2 ${ACE_ZLIB})
 # _GNU_SOURCE: newlib's qsort_r is the GNU one only with it. compat.h declares
 # the shims (ace/compat.c) in every file, so upstream's stay unchanged.
@@ -113,7 +115,9 @@ set(ACE_UTIL_B64 "${ACE_SDK}/util/b64.c")
 # The Gopher library (gopher_url.h, gopher_menu.h, gopher_hist.h, gopher_net.h): URLs,
 # menu and text parsing, history and the blocking fetch, and the network helpers it uses.
 set(ACE_GOPHER "${ACE_SDK}/gopher/gopher_url.c" "${ACE_SDK}/gopher/gopher_menu.c" "${ACE_SDK}/gopher/gopher_hist.c" "${ACE_SDK}/gopher/gopher_net.c" ${ACE_UTIL_NET})
-set(ACE_HTTP "${ACE_SDK}/http/url.c" "${ACE_SDK}/http/http.c" "${ACE_SDK}/http/http_client.c" "${ACE_SDK}/http/http_pool.c" "${ACE_SDK}/http/http_cookie.c" ${ACE_UTIL_NET} ${ACE_ZLIB})
+# ACE_HTTP_ONLY leaves zlib out, for a program that USES z (16.58d).
+set(ACE_HTTP_ONLY "${ACE_SDK}/http/url.c" "${ACE_SDK}/http/http.c" "${ACE_SDK}/http/http_client.c" "${ACE_SDK}/http/http_pool.c" "${ACE_SDK}/http/http_cookie.c" ${ACE_UTIL_NET})
+set(ACE_HTTP ${ACE_HTTP_ONLY} ${ACE_ZLIB})
 # The FTP library (<ftp.h>, <ftp_url.h>, <ftp_reply.h>, <ftp_list.h>, 17.2a): the session, the
 # parsers and the network helpers it uses.
 file(GLOB ACE_FTP "${ACE_SDK}/ftp/ftp*.c")
@@ -141,7 +145,9 @@ set(ACE_JPEGDEC "${ACE_SDK}/jpegdec/jpegdec.c")
 # The PNG decoder that reads row by row (16.50a): libspng on our zlib (README.ace there).
 set(ACE_SPNG "${ACE_SDK}/spng/spng_ace.c" ${ACE_ZLIB})
 # The image library (<image.h>, 17.6b): any image file to an FVB picture in the card's 16 colors, with stb_image.
-set(ACE_IMAGE "${ACE_SDK}/image/image.c" "${ACE_SDK}/image/image_scale.c" "${ACE_SDK}/image/image_quant.c" "${ACE_SDK}/image/image_fvb.c" "${ACE_SDK}/image/image_jpeg.c" "${ACE_SDK}/image/image_png.c" ${ACE_JPEGDEC} ${ACE_SPNG} ${ACE_STB})
+# ACE_IMAGE_ONLY leaves zlib out (libimage.so.1's sources, 16.58d).
+set(ACE_IMAGE_ONLY "${ACE_SDK}/image/image.c" "${ACE_SDK}/image/image_scale.c" "${ACE_SDK}/image/image_quant.c" "${ACE_SDK}/image/image_fvb.c" "${ACE_SDK}/image/image_jpeg.c" "${ACE_SDK}/image/image_png.c" ${ACE_JPEGDEC} "${ACE_SDK}/spng/spng_ace.c" ${ACE_STB})
+set(ACE_IMAGE ${ACE_IMAGE_ONLY} ${ACE_ZLIB})
 # The MOD reader (<mod.h>, 11.12a): micromod is #included by mod.c, so this is one source.
 set(ACE_MOD "${ACE_SDK}/mod/mod.c")
 # The XM reader (<xmfile.h>, 16.39c): libxm in four sources (README.ace there).
@@ -165,8 +171,10 @@ list(APPEND ACE_UI_CODE_ONLY "${ACE_SDK}/regex/ace_regex.c")
 set(ACE_UI_CODE ${ACE_UI_CODE_ONLY} ${ACE_UI})
 # The Markdown view (9.2.18): the document model over md4c (unchanged, compiles
 # warning-free), in a widget, with both libraries it needs.
-file(GLOB ACE_UI_VIEW_ONLY "${ACE_SDK}/ui/view/*.c")
-list(APPEND ACE_UI_VIEW_ONLY "${ACE_SDK}/md4c/md4c.c" ${ACE_IMAGE})
+# ACE_UI_VIEW_LIB is the view and md4c alone (libuiview.so.1's sources).
+file(GLOB ACE_UI_VIEW_LIB "${ACE_SDK}/ui/view/*.c")
+list(APPEND ACE_UI_VIEW_LIB "${ACE_SDK}/md4c/md4c.c")
+set(ACE_UI_VIEW_ONLY ${ACE_UI_VIEW_LIB} ${ACE_IMAGE})
 set(ACE_UI_VIEW ${ACE_UI_VIEW_ONLY} ${ACE_UI})
 # The Organize Bookmarks dialog (<ui_bookmarks.h>, 17.2e1): with the list and the widget library.
 file(GLOB ACE_UI_BM_ONLY "${ACE_SDK}/ui/bm/*.c")
@@ -293,8 +301,13 @@ endfunction()
 # asks for it; the firmware builds the same ones into /sys/lib
 # (ace_sdk_library). Keep ace.mk's list the same.
 set(ACE_SDK_LIBRARIES
-    "wm 1 ACE_WM_CLIENT"         # the WM's client, its protocol and the card's client (16.58c)
-    "ui 1 ACE_UI_ONLY wm")       # the widget library (16.58c)
+    "wm 1 ACE_WM_CLIENT"                # the WM's client, its protocol and the card's client (16.58c)
+    "ui 1 ACE_UI_ONLY wm"               # the widget library (16.58c)
+    "z 1 ACE_ZLIB"                      # zlib (16.58d)
+    "image 1 ACE_IMAGE_ONLY z"          # the image library with its decoders (16.58d)
+    "uiview 1 ACE_UI_VIEW_LIB ui image" # the document view and md4c (16.58d)
+    "uicode 1 ACE_UI_CODE_ONLY ui"      # the code editor and its regex (16.58d)
+    "uiterm 1 ACE_UI_TERM_ONLY ui")     # the terminal widget and libvterm (16.58d)
 
 # ace_library(<name> VERSION <n> SOURCES <file>... [NEEDS <library>...]
 #             [CFLAGS, LDFLAGS, LIBS, DEPENDS, OUTPUT_DIR, NO_TARGET as for ace_program])

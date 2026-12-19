@@ -6,13 +6,17 @@ This page says only what is particular to the system.
 
 ## Using it
 
-Add `ACE_ZLIB` (the library's sources) to the program's sources: `SOURCES` in
-CMake, a prerequisite in make, as for libvterm. The SDK's compiler flags already
+Use it as a [shared library](shared-libraries.md), `z` (`/sys/lib/libz.so.1`):
+`USES z` in CMake, `ACE_USES = z` in make. Or, static, add `ACE_ZLIB` (the
+library's sources) to the program's sources: `SOURCES` in CMake, a prerequisite
+in make, as for libvterm; then build the program with `-w` (see below). The SDK's compiler flags already
 include the header path and define `HAVE_UNISTD_H` and `HAVE_STDARG_H` (what
 zlib's `./configure` sets). zlib's sources warn under `-Wall -Wextra`, so build
 the program with `-w`. `--gc-sections` drops what the program does not call.
 
     # CMake
+    ace_program(mygz SOURCES mygz.c USES z)
+    # or static
     ace_program(mygz SOURCES mygz.c ${ACE_ZLIB} CFLAGS -w)
 
 ## Notes

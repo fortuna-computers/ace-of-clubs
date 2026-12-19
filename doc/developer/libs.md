@@ -2,7 +2,9 @@
 
 Besides the [zlib](zlib.md), [libgit2](libgit2.md) and audio readers
 ([WAV](wav.md), [MP3](mp3.md), [MOD](mod.md), [XM](xm.md)), the [image library](image.md), the [util library](util.md), the [HTTP library](http.md), the [FTP library](ftp.md) and the [Gopher library](gopher.md), the SDK carries four third-party
-libraries. Each is upstream's code, unchanged, and a static part of your program:
+libraries. Each is upstream's code, unchanged, and a static part of your program
+(libvterm, md4c and the regex also come inside the [shared libraries](shared-libraries.md)
+`uiterm`, `uiview` and `uicode`, which `/sys`'s programs use):
 nothing here is in the kernel's ABI. Add the library's sources to the program
 (`SOURCES` in CMake, a prerequisite in make, as for [zlib](zlib.md)) and, where
 the table says so, a `-I` for its header. Their sources warn under `-Wall

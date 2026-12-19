@@ -40,7 +40,7 @@ set(program_stack_size_imgview 32768) # the decode runs on the main thread (9.26
 set(program_stack_size_gopherwin 32768)  # 4 KB URL buffers in a few frames, the Markdown layout (17.1d): measure
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
-set(program_sources_imgsmoke ${ACE_IMAGE})
+set(program_uses_imgsmoke image)
 set(program_stack_size_xmsmoke 16384)  # libxm smoke test (16.39c); to start: measure the peak
 set(program_sources_xmsmoke ${ACE_XM})
 # Extra compiler flags per program. neatvi (programs/sh/vi/, upstream with a few
@@ -61,7 +61,8 @@ set(program_stack_size_ssh 16384)   # to start; measure the peak and record it h
 # git is libgit2's lg2 front-end (programs/sh/git/) over libgit2 (sdk/libgit2/,
 # upstream unchanged, with zlib), which warns under -Wall -Wextra (14.24b).
 set(program_cflags_git -w ${ACE_LIBGIT2_CFLAGS})
-set(program_sources_git ${ACE_LIBGIT2})
+set(program_sources_git ${ACE_LIBGIT2_ONLY})
+set(program_uses_git z)
 set(program_stack_size_git 32768)   # peaks: 9.9 KB offline (commit), 25.8 KB clone over HTTPS (14.24c).
 # 48 KB broke `git add` (a new object's hex id came out garbled, 14.24d): keep 32 KB until that is understood.
 # gzip and gunzip link zlib (sdk/zlib/, upstream unchanged), which warns under -Wall -Wextra.
@@ -85,7 +86,8 @@ set(program_sources_httpd "${REMOTE_LIB}/remote.c" "${REMOTE_LIB}/remote_conf.c"
 set(program_sources_gopher ${ACE_GOPHER})
 set(program_sources_telnet ${ACE_UTIL_NET})
 set(program_sources_nc ${ACE_UTIL_NET})
-set(program_sources_fetch ${ACE_HTTP})
+set(program_sources_fetch ${ACE_HTTP_ONLY})
+set(program_uses_fetch z)
 set(program_sources_ftp ${ACE_FTP})
 set(program_sources_ftpwin ${ACE_UI_BM_ONLY} ${ACE_FTP} ${ACE_UTIL_FMT} ${ACE_UTIL_OPEN})
 set(program_uses_ftpwin ui)
@@ -105,11 +107,11 @@ set(program_sources_service ${ACE_SERVICE})
 # Programs with widgets link the widget library (which brings the WM's).
 # uitest and uidemo show the Markdown view and the code editor: both bring
 # the widget library, so drop the second copy.
-set(program_sources_uitest ${ACE_UI_VIEW_ONLY} ${ACE_UI_CODE_ONLY})
-set(program_uses_uitest ui)
+set(program_sources_uitest)
+set(program_uses_uitest uiview uicode)
 list(REMOVE_DUPLICATES program_sources_uitest)
 set(program_sources_uidemo ${program_sources_uitest})
-set(program_uses_uidemo ui)
+set(program_uses_uidemo uiview uicode)
 set(program_sources_wificonf)
 set(program_uses_wificonf ui)
 set(program_sources_settings ${ACE_SERVICE} ${ACE_UTIL_SIZE})
@@ -131,28 +133,28 @@ set(program_sources_i2cgui)
 set(program_uses_i2cgui ui)
 set(program_sources_files ${ACE_UTIL_PATH} ${ACE_UTIL_FMT} ${ACE_UTIL_OPEN})
 set(program_uses_files ui)
-set(program_sources_mdview ${ACE_UI_VIEW_ONLY} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
-set(program_uses_mdview ui)
-set(program_sources_help ${ACE_UI_VIEW_ONLY} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
-set(program_uses_help ui)
-set(program_sources_gopherwin ${ACE_UI_VIEW_ONLY} ${ACE_UI_BM_ONLY} ${ACE_GOPHER})
-set(program_uses_gopherwin ui)
+set(program_sources_mdview ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+set(program_uses_mdview uiview)
+set(program_sources_help ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+set(program_uses_help uiview)
+set(program_sources_gopherwin ${ACE_UI_BM_ONLY} ${ACE_GOPHER})
+set(program_uses_gopherwin uiview)
 list(REMOVE_DUPLICATES program_sources_gopherwin)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.
-set(program_sources_ide ${ACE_UI_CODE_ONLY} ${ACE_UI_VIEW_ONLY} ${ACE_UI_TERM_ONLY} ${ACE_UTIL_PATH})
-set(program_uses_ide ui)
+set(program_sources_ide ${ACE_UTIL_PATH})
+set(program_uses_ide uicode uiview uiterm)
 list(REMOVE_DUPLICATES program_sources_ide)
 # libvterm (upstream unchanged) warns under -Wall -Wextra, so -w like term. The IDE's own
 # sources are checked with -Wall -Wextra by hand (see the 9.5e4 commit).
 set(program_cflags_ide -w)
 # pixed reads and writes .fvb.gz: zlib (upstream unchanged, so -w like gzip).
-set(program_sources_pixed ${ACE_ZLIB} ${ACE_UTIL_PATH})
-set(program_uses_pixed ui)
+set(program_sources_pixed ${ACE_UTIL_PATH})
+set(program_uses_pixed ui z)
 set(program_cflags_pixed -w)
 # imgview gunzips .fvb.gz with zlib (as pixed) and links the image library.
-set(program_sources_imgview ${ACE_IMAGE} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
-set(program_uses_imgview ui)
+set(program_sources_imgview ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+set(program_uses_imgview ui image)
 set(program_cflags_imgview -w)
 # The Lua binding of the widget library (programs/lualib/ui.so) links it too.
 set(program_sources_ui.so)
@@ -188,13 +190,13 @@ set(program_uses_gametest wm)
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
 set(program_sources_vtdump ${ACE_VTERM})
 # gzip and gunzip link zlib.
-set(program_sources_gzip ${ACE_ZLIB})
-set(program_sources_gunzip ${ACE_ZLIB})
+set(program_uses_gzip z)
+set(program_uses_gunzip z)
 # gunzip.c includes gzip's source: rebuild it when that changes.
 set(program_depends_gunzip "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/gzip/gzip.c")
 # The terminal links the terminal widget (libvterm, and the widget library).
-set(program_sources_term ${ACE_UI_TERM_ONLY})
-set(program_uses_term ui)
+set(program_sources_term)
+set(program_uses_term uiterm)
 # Extra linker flags per program. Lua exports its C API for C modules.
 set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/lua/lua_exports.map)
 set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/lua/lua_exports.map")
@@ -326,9 +328,13 @@ function(rom_library name version folder)
         set(rom_libs ${rom_libs} lib${name}.so.${version} PARENT_SCOPE)
     endif()
 endfunction()
-# The SDK's libraries (ACE_SDK_LIBRARIES): wm and ui (16.58c).
-foreach(lib IN ITEMS wm ui)
-    ace_sdk_library(${lib} NO_TARGET OUTPUT_DIR "${lib_dir}" CFLAGS ${program_cflags})
+# The SDK's libraries (ACE_SDK_LIBRARIES): wm and ui (16.58c), the rest
+# (16.58d). zlib, libvterm and the image decoders warn: -w.
+set(lib_cflags_z -w)
+set(lib_cflags_image -w)
+set(lib_cflags_uiterm -w)
+foreach(lib IN ITEMS wm ui z image uiview uicode uiterm)
+    ace_sdk_library(${lib} NO_TARGET OUTPUT_DIR "${lib_dir}" CFLAGS ${program_cflags} ${lib_cflags_${lib}})
     get_property(lib_file GLOBAL PROPERTY ACE_LIB_FILE_${lib})
     get_filename_component(lib_file "${lib_file}" NAME)
     list(APPEND rom_libs ${lib_file})

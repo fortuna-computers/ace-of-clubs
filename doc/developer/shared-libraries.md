@@ -40,11 +40,17 @@ Lua C modules take `USES` (`ACE_USES`) the same way. The SDK's libraries
 |---|---|---|---|
 | `wm` | `libwm.so.1` | | [window manager client](gui/wm-client.md), card client |
 | `ui` | `libui.so.1` | `wm` | the [widget library](gui/ui.md) |
+| `z` | `libz.so.1` | | [zlib](zlib.md) |
+| `image` | `libimage.so.1` | `z` | the [image library](image.md) |
+| `uiview` | `libuiview.so.1` | `ui`, `image` | [document view](gui/ui-view.md), md4c |
+| `uicode` | `libuicode.so.1` | `ui` | [code editor](gui/ui-code.md), regex |
+| `uiterm` | `libuiterm.so.1` | `ui` | [terminal widget](gui/ui-term.md), libvterm |
 
-The widget add-ons (code editor, terminal, document view, bookmarks) and the
-game library are still static: add their `_ONLY` sources to a program that
-uses `ui` or `wm` ([GUI development](gui/gui-overview.md#building-a-gui-program)).
-More libraries come with task 16.58d.
+Name only what the program calls: `USES uiview` brings `ui`, `wm`, `image` and
+`z` too. The bookmarks dialog, the game library and the network libraries
+(HTTP, FTP, Gopher, mail) are static: add their sources (`_ONLY` forms leave out
+what a used library already has: `ACE_GAME_ONLY`, `ACE_UI_BM_ONLY`,
+`ACE_HTTP_ONLY`, `ACE_LIBGIT2_ONLY`).
 
 **Static instead:** a program can still link its own copy, as before, by
 adding the library's sources (`SOURCES ${ACE_UI}`, or `$(ACE_UI)` in the

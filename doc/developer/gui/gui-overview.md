@@ -77,11 +77,11 @@ build/app: app.c $(ACE_DEPS)
 With CMake: `ace_program(app SOURCES app.c USES ui)`. A program that talks to
 the window manager without widgets uses `wm` instead.
 
-The widget add-ons are not in `libui`: add their sources, in the `_ONLY` form
-that leaves the widget library out. `$(ACE_UI_TERM_ONLY)` is the terminal
-widget (with libvterm), `$(ACE_UI_CODE_ONLY)` the code editor,
-`$(ACE_UI_VIEW_ONLY)` the document view and `$(ACE_UI_BM_ONLY)` the bookmarks
-dialog (CMake: `SOURCES app.c ${ACE_UI_VIEW_ONLY} USES ui`).
+The widget add-ons are libraries of their own: `uiterm` (the terminal widget,
+with libvterm), `uicode` (the code editor) and `uiview` (the document view);
+each needs `ui`, so `ACE_USES = uiview` is enough. The bookmarks dialog stays
+static: add `$(ACE_UI_BM_ONLY)`, its sources without the widget library
+(CMake: `SOURCES app.c ${ACE_UI_BM_ONLY} USES ui`).
 
 **Static instead:** `$(ACE_UI)` (or `${ACE_UI}`) compiles the widget library
 into the program, with the window manager's and the card's clients;

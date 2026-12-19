@@ -6,10 +6,11 @@ bold, italic and strikethrough) or from an HTML page (see HTML below), with imag
 which the program supplies (see Images below); raw HTML in Markdown shows as plain
 text. The viewer and the Help app use it.
 
-It is compiled apart from the other widgets: add `$(ACE_UI_VIEW_ONLY)` (make) or
-`${ACE_UI_VIEW_ONLY}` (CMake) to a program that uses `ui` (or `ACE_UI_VIEW`, which
-brings the widget library too, for a static build); both bring md4c (the parser,
-unchanged), so programs without a Markdown view do not carry md4c.
+It is apart from the other widgets: use the [shared library](../shared-libraries.md)
+`uiview` (`/sys/lib/libuiview.so.1`, with md4c; it needs `ui` and `image`;
+`USES uiview`), or build it in with `$(ACE_UI_VIEW)` (make) or `${ACE_UI_VIEW}`
+(CMake), which bring md4c (the parser, unchanged), the image library and the
+widget library, so programs without a Markdown view do not carry md4c.
 
 The look comes from the theme: the page is on the `FIELD` color with a sunken
 bevel, links are `HIGHLIGHT` and underlined, code has a `FACE` background, H4 to
@@ -213,7 +214,7 @@ typedef struct {
   read or converted fails the image, with one line on stderr naming file and
   reason. `base_dir` is copied; call it again when the page's folder changes,
   before `ui_view_set_markdown` (the requests go out during it). `NULL` turns it off.
-  It takes the widget's `UI_IMAGE` and `UI_DESTROYED` callbacks. Add `ACE_UI_VIEW_ONLY`
+  It takes the widget's `UI_IMAGE` and `UI_DESTROYED` callbacks. Use `uiview`
   (or `ACE_UI_VIEW`) as usual: it now carries the image decoders (about 40 KB of code more; `imgsmoke`, which is little else, is 41 KB).
 
 ```c

@@ -8,10 +8,12 @@ see [wm_client.h](gui/wm-client.md)).
 
 ## Using it
 
-Add `ACE_IMAGE` (the library's sources, with the decoder) to the program's
-sources: `SOURCES` in CMake, a prerequisite in make, as for [zlib](zlib.md). The
-header path is already in the SDK's flags. The library is a static part of your
-program, not the kernel's ABI. With the decoders it makes a program of about 160 KB.
+Use it as a [shared library](shared-libraries.md), `image`
+(`/sys/lib/libimage.so.1`, which needs `z`): `USES image` in CMake,
+`ACE_USES = image` in make. Or, static, add `ACE_IMAGE` (the library's sources,
+with the decoders and zlib) to the program's sources: `SOURCES` in CMake, a
+prerequisite in make, as for [zlib](zlib.md). The header path is already in the
+SDK's flags. Either way it is not the kernel's ABI. With the decoders it makes a program of about 160 KB.
 `img_decode` keeps the whole picture in memory (3 bytes a pixel, in PSRAM) while it
 works, so a 1-megapixel source needs about 3 MB; `img_decode_fit` (and so
 `img_convert`) decodes a JPEG or PNG straight to the size needed. A 16 KB stack is

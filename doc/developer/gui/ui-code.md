@@ -5,8 +5,10 @@ wrap, tabs that line up, undo and redo, bracket matching, syntax highlighting (L
 of functions and comments, and find and replace.
 It is the base of the IDE and the text editor.
 
-It is compiled apart from the other widgets: build with `$(ACE_UI_CODE)` (make)
-or `${ACE_UI_CODE}` (CMake), which bring the widget library too.
+It is apart from the other widgets: use the [shared library](../shared-libraries.md)
+`uicode` (`/sys/lib/libuicode.so.1`, which needs `ui`; `USES uicode`), or build
+it in with `$(ACE_UI_CODE)` (make) or `${ACE_UI_CODE}` (CMake), which bring the
+widget library too.
 
 **Look.** The text is on the `FIELD` color (`FACE` when read-only) with a sunken
 bevel. The gutter on the left is on `FACE`, with the line numbers right-aligned

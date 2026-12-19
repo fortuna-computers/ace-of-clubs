@@ -4,6 +4,7 @@
 //   text runs, link targets and headings with their anchors (pure, no drawing).
 // - view_layout.c: the layout: a document and a width turned into positioned
 //   text fragments, decorations and link boxes (pure, no drawing).
+// - html_tok.{c,h}: the HTML tokenizer (17.3c), streaming, private to view_html.c.
 // - view_select.c: the selection model: a point to a document offset, words,
 //   the selected part of a fragment, the plain text of a selection (pure).
 // ui_view.c is the widget (9.2.18c).

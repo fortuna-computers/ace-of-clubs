@@ -13,8 +13,8 @@ modules/apps/chip8.md "CHIP-8 emulator (14.27)". What the code needs beyond it:
 
 - Files: `chip8.c` (options, `main`, the `game_run` callbacks; replaces 14.27b's
   stub), `chip8_screen.c/.h` (pure: the diff, no `game.h`), `chip8_keys.c/.h` (pure:
-  HID → keypad bit table). Build: `program_sources_chip8 ${ACE_GAME}` in
-  `kernel/main/rom.cmake` (like `program_sources_snake`).
+  HID → keypad bit table). Build: like `snake` in `kernel/main/rom.cmake`: `program_uses_chip8 game` once 16.58e is
+  done, else `program_sources_chip8 ${ACE_GAME}`.
 - `chip8_screen`: `void ch8s_diff(const uint8_t *cur, uint8_t *last, int w, int h, int
   scale, int ox, int oy, void (*rect)(int x, int y, int w, int h, uint8_t color, void *u),
   void *u)`: per row, each run of changed pixels that now have one color becomes one

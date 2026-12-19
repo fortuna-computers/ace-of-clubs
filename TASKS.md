@@ -41,6 +41,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.8b Card input on UART1 (GPIO 1) in the TTY and kshell; Andre rewires during the session; the full battery with Wi-Fi on accepts it and tests the cause. | plan: card-uart | S |  |
 | &nbsp;&nbsp;&nbsp;16.8c Remove the garbling workarounds once two full battery runs after 16.8b are clean: `ftpwin.t`'s `h.lua` and the short-line rule, `test_kshell.py`'s Wi-Fi-off run, the garbling note in `doc/user/oddities.md`, OPEN_QUESTIONS "UART garbling and the shared GPIO44" (the runner's echo-check stays). Dropped if 16.8b leaves the garbling. |  | S |  |
 | 16.56 Downloads are very slow, every kind (Andre, 2026-12-18: any download, not one path). Measure the transfer rate of each path (ftp, ftpwin, fetch, gopher, git clone) before any fix. |  |  |  |
+| &nbsp;&nbsp;&nbsp;16.56a Measure the download rate layer by layer (Wi-Fi, TCP window, client, storage) and per client, with Andre at the board; stops and reports. Fixes (16.56b...) planned from its Results. | plan: download-speed | S |  |
 
 
 

@@ -121,7 +121,13 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | &nbsp;&nbsp;&nbsp;14.27b Core interpreter (pure C, three variants, quirks), host-tested on the test-suite ROMs. After 14.27a. | plan: chip8-core | M |  |
 | &nbsp;&nbsp;&nbsp;14.27c Front end on the game library: screen diff as rectangles, keypad, buzzer, options, `-t`, `chip8.t`, `doc/user/apps/gui/chip8.md`. After 14.27b. | plan: chip8-front | M |  |
 | &nbsp;&nbsp;&nbsp;14.27d Picker, folder index `chip8.txt`, Start menu `[Emulators]`, Files opens `.ch8 .sc8 .xo8`. After 14.27c. | plan: chip8-picker | S |  |
-| 14.28 Port Frotz, the text adventure engine (Z-code story files), as an interpreter in the `[Emulators]` menu. |  |  |  |
+| 14.28 Frotz (vendored core): window program `frotz` with our own Z-machine screen widget, text `dfrotz`, ~5 free stories in `/sys/zcode`, `[Emulators]` entry. Decisions: frotz.md "Frotz (14.28)". Split below. | ✅ | a: S, b: S, c: M, d: M, e: S, f: S |  |
+| &nbsp;&nbsp;&nbsp;14.28a Collect the story files (Zork I if its MIT release has the story, IF Archive freeware) into `programs/zcode/` with `SOURCES.md`; stop for Andre's OK. | plan: frotz-stories | S |  |
+| &nbsp;&nbsp;&nbsp;14.28b Vendor Frotz's core into `programs/lib/frotz/`, upstream's dumb front end as `dfrotz` (first step is a smoke test with sizes: stop), `dfrotz.t` with `czech.z5`, `doc/user/apps/shell/dfrotz.md`. After 14.28a. | plan: frotz-core | S |  |
+| &nbsp;&nbsp;&nbsp;14.28c Z-machine screen widget `zscreen` (rewrapping history, upper grid, styles, scrollbar), host-tested, with a demo window. After 14.28b. | plan: frotz-screen | M |  |
+| &nbsp;&nbsp;&nbsp;14.28d OS layer: `frotz STORY` plays in the window (input line, timed/single-key input, save/restore dialogs, menus, beeps), `doc/user/apps/gui/frotz.md`. After 14.28c. | plan: frotz-window | M |  |
+| &nbsp;&nbsp;&nbsp;14.28e Picker, `zcode.txt` index, Start menu `[Emulators]`, Files opens `.z*`. After 14.28d. | plan: frotz-picker | S |  |
+| &nbsp;&nbsp;&nbsp;14.28f Selection and copy/paste in the Frotz window. After 14.28d. | plan: frotz-copy | S |  |
 
 
 # Far future
@@ -149,6 +155,7 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
 | 14.29 Bluetooth mouse and keyboard: pair and use them with the Ace (the card's window manager gets their input). |  |  |  |
+| 14.30 A chess game: a GUI program in `[Games]`, against the computer and against a person on the same screen. |  |  |  |
 
 # Part 2: Done
 

@@ -82,6 +82,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [Markdown view](modules/apps/document.md) | `sdk/md4c/`, `sdk/ui/view/`: md4c and the document model of the Markdown widget (9.2.18). |
 | [CP/M emulator](modules/apps/cpm.md) | `programs/sh/cpm/`: `cpm`, CP/M 2.2 on the vendored RunCPM; A: read-only in `/sys/cpm`, B: on the SD (14.26). |
 | [CHIP-8 emulator](modules/apps/chip8.md) | `programs/wm/chip8/`: `chip8`, CHIP-8/SUPER-CHIP/XO-CHIP on the game library, ROMs in `/sys/chip8` (14.27). |
+| [Frotz](modules/apps/frotz.md) | `programs/wm/frotz/` (window, own Z-machine screen widget), `programs/sh/dfrotz/`, core vendored in `programs/lib/frotz/`; stories in `/sys/zcode` (14.28). |
 | [Git client](modules/apps/git.md) | `sdk/libgit2/` (libgit2, vendored) and `git` (`programs/sh/git/`, libgit2's `lg2` front-end) (14.24). |
 | [libvterm](modules/apps/vterm.md) | `sdk/vterm/`: VT220/xterm parser and screen model, vendored unchanged. |
 | [C compiler](modules/apps/compiler.md) | On-device compiler producing ELF; plan and research. |

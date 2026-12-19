@@ -1,0 +1,56 @@
+# Z-machine interpreter (`frotz`, `dfrotz`)
+
+Task 14.28. Text adventures (Z-code story files, versions 1-5, 7, 8) on the vendored Frotz
+core: the window program `/sys/wm/frotz` with our own Z-machine screen widget, and
+upstream's text front end `/sys/sh/dfrotz`. Story files ship in `/sys/zcode/`.
+Behavior: `doc/user/apps/gui/frotz.md` and `doc/user/apps/shell/dfrotz.md` (written by
+14.28b-e).
+
+## Code map
+
+Created by 14.28b; 14.28a and c-f add their files.
+
+## Decisions
+
+- **2026-12-19, Frotz (14.28).** Andre's choices:
+  - **Window program, own screen widget.** `frotz` is a `/sys/wm` program whose screen is
+    a widget written for it (`programs/wm/frotz/zscreen.c`), not `ui_term` fed with ANSI.
+    Why: libvterm keeps scrollback only when the scroll region starts at row 0
+    (`sdk/vterm/src/screen.c:221-222`), and nearly every game keeps a status line or
+    upper window at the top, so story text would be lost; the widget also maps Frotz's
+    windows, styles and colors directly, keeps only the lower window's text as history,
+    and rewraps it on resize. The widget stays in the program (one user); it moves to
+    `sdk/ui` only when a second one appears. Rejected: a text program in `term` (cheaper,
+    same scrollback problem).
+  - **Core: Frotz** (GPL-2.0-or-later, compatible with the project's AGPLv3), latest
+    release, `src/common/` and `src/blorb/` vendored unchanged into `programs/lib/frotz/`
+    (`ACE PATCH` marks any change), compiled into each program through
+    `program_sources_*`. Rejected: Bocfel (needs a Glk layer first), our own interpreter.
+  - **`dfrotz` too.** Upstream's dumb front end (`src/dumb/`) built as `/sys/sh/dfrotz`:
+    plays on the UART and over ssh, and is what the board tests drive (they cannot drive
+    a window). Whether the two programs share the core as a 16.58 shared library is
+    decided by 14.28b's size measurement.
+  - **Stories in the ROM.** About five freely distributable games in `/sys/zcode/`
+    (`programs/zcode/`), with an index `zcode.txt` for titles; collected first (14.28a),
+    then Andre's OK on sizes and licenses. `COMPRESS` (16.61) if done by then.
+  - **Defaults Andre accepted:** title "Frotz - <story>"; no story → a picker of
+    `/sys/zcode/`; File > Open Story... (file dialog, `*.z1`-`*.z8`, `*.zblorb`), Files and
+    Start menu `[Emulators]` > Frotz open it; saves in Quetzal (`.qzl`) through the file
+    dialog, default `$HOME/zsaves/<story>.qzl` (folder created on first use), transcripts
+    there as `.txt`; font 0 by default, View > Font..., saved as `[frotz] font`; default
+    colors from the theme, a game's colors mapped to the nearest card palette entry;
+    bold by overstrike and italic by a shifted top half (as `ui_view`), reverse swaps,
+    fixed-pitch looks the same (all fonts are monospace); lower-window history of the last
+    2000 wrapped lines, rewrapped on resize or font change, scrollbar/wheel/PgUp/PgDn,
+    snaps to the bottom on input, no `[MORE]`; upper window a non-scrolling grid, the v3
+    status line a bar; input line with Left/Right/Home/End/Backspace/Delete and 20
+    commands of Up/Down history; timed input and single-key reads; sound effects 1 and 2
+    → `ace_beep`, Blorb samples ignored; the core runs on the main thread and its
+    `os_read_*` pump the widget library (`ui_fd`, `ui_next_timeout`, `ui_dispatch`); closing
+    the window asks "Quit? Unsaved progress is lost."; v6 stories refused with an error
+    box; undo is Frotz's own (the game's `undo` command), no menu item; selection and
+    copy come last (14.28f).
+
+## Open
+
+OPEN_QUESTIONS "Frotz (14.28)".

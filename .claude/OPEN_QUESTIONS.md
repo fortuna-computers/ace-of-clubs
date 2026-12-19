@@ -295,3 +295,8 @@ Provisional choices made in code or tests, waiting for a decision.
 - XO-CHIP's 128-bit audio pattern is approximated by one held square wave at (4000 * 2^((pitch-64)/48)) * (bit transitions in the pattern / 2) / 128 Hz, because the game library's samples don't loop. Real playback would need a looping sample or a raw PCM call in `game.h` (an interface change). Where: plan `chip8-front` 14.27c, `programs/wm/chip8/chip8.c`.
 - Per-ROM settings live in a folder index `chip8.txt` (`FILE MODE IPF QUIRKS TITLE`), our own small format instead of the community ROM database. Where: plan `chip8-picker` 14.27d, `programs/wm/chip8/chip8_index.c`.
 - SUPER-CHIP flags (FX75/FX85) are kept for the session only, not saved to a file. Where: plan `chip8-core` 14.27b.
+
+## Frotz (14.28)
+- The lower window's history is capped at 2000 wrapped lines (counted at the current width), oldest paragraphs dropped first. Where: plan `frotz-screen` 14.28c, `programs/wm/frotz/zscreen_text.c`.
+- Story titles come from a folder index `zcode.txt` (`FILE TITLE...`), our own format, not read from the story (Z-code has no title field; Blorb's iFiction metadata is not parsed). Where: plan `frotz-picker` 14.28e, `programs/wm/frotz/zcode_index.c`.
+- Save/Restore/Restart menu items type the game's own command into a pending input line rather than calling the core directly. Where: plan `frotz-window` 14.28d, `programs/wm/frotz/frotz.c`.

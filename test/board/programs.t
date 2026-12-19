@@ -17,6 +17,10 @@ $ /sys/tests/dltest
 ~ dltest: \d+ passed, 0 failed
 $ cd /sys/tests; dltest | tail -n 1; cd /sd/tmp/bt
 ~ dltest: \d+ passed, 0 failed
+# A program that needs a library missing from /sys/lib does not start (16.58a).
+$ /sys/tests/dlmissing; echo $?
+sh: /sys/tests/dlmissing: no such file
+127
 
 # --- exit codes the kernel gives
 $ /sys/tests/pipetest broken; echo $?

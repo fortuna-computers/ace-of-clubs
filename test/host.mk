@@ -445,6 +445,10 @@ TESTS += test_loader_stack
 test_loader_stack_SRC   = loader/test/test_loader_stack.c loader/loader_stack.c
 test_loader_stack_FLAGS = -I loader
 
+TESTS += test_loader_needed
+test_loader_needed_SRC   = loader/test/test_loader_needed.c loader/loader_needed.c
+test_loader_needed_FLAGS = -I loader
+
 TESTS += test_config_parse
 test_config_parse_SRC   = config/test/test_config_parse.c config/config_parse.c
 test_config_parse_FLAGS = -I . -I config

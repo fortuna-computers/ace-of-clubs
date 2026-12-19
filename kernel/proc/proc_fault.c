@@ -85,7 +85,8 @@ static uintptr_t code_address(uint32_t return_address)
 static bool in_program(const proc_rec_t *rec, uintptr_t addr)
 {
     return loader_code_address(rec->image, addr, NULL)
-        || proc_dl_code_address(rec->modules, addr, NULL, NULL);
+        || proc_dl_code_address(rec->modules, addr, NULL, NULL)
+        || loader_library_code_address(rec->image, addr, NULL, NULL);
 }
 
 static bool in_rom(uintptr_t addr)
@@ -161,14 +162,16 @@ static void fault_handler(XtExcFrame *frame)
 }
 
 // "lua:0x1a2c" (an address in the program's ELF file, for addr2line on its
-// unstripped copy), "luamod.so:0x40" for a module, else the raw address.
+// unstripped copy), "luamod.so:0x40" for a module or "libui.so.1:0x40" for
+// a library, else the raw address.
 static void describe(const proc_rec_t *rec, uintptr_t addr, char *buf, size_t size)
 {
     uintptr_t elf_addr;
     const char *path;
     if (loader_code_address(rec->image, addr, &elf_addr)) {
         snprintf(buf, size, "%s:0x%x", rec->info.name, (unsigned)elf_addr);
-    } else if (proc_dl_code_address(rec->modules, addr, &path, &elf_addr)) {
+    } else if (proc_dl_code_address(rec->modules, addr, &path, &elf_addr)
+               || loader_library_code_address(rec->image, addr, &path, &elf_addr)) {
         const char *slash = strrchr(path, '/');
         snprintf(buf, size, "%s:0x%x", slash != NULL ? slash + 1 : path, (unsigned)elf_addr);
     } else {

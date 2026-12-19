@@ -180,12 +180,15 @@ add_custom_command(OUTPUT "${ACE_LIBGCC}"
     COMMENT "Copying libgcc for programs, without .eh_frame"
     VERBATIM)
 
-# The rule shared by ace_program and ace_lua_module: compile, link, strip,
-# check the names it uses (check_program.cmake; LUA_MODULE also allows Lua's
-# API), and only then give the file its name.
+# The rule shared by ace_program, ace_lua_module and ace_library: compile,
+# link, strip, check the names it uses (check_program.cmake; LUA_MODULE also
+# allows Lua's API, and the shared libraries in LIBS their functions), and
+# only then give the file its name.
 function(ace_link name out ldflags lua_module)
     cmake_parse_arguments(PARSE_ARGV 4 arg "NO_TARGET" "OUTPUT_DIR"
                           "SOURCES;CFLAGS;LDFLAGS;LIBS;DEPENDS")
+    set(shared_libs ${arg_LIBS})
+    list(FILTER shared_libs INCLUDE REGEX "\\.so(\\.[0-9]+)?$")
     add_custom_command(OUTPUT "${out}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${arg_OUTPUT_DIR}"
         COMMAND "${ACE_CC}" ${ACE_CFLAGS} ${arg_CFLAGS} ${ldflags} ${arg_LDFLAGS}
@@ -195,7 +198,8 @@ function(ace_link name out ldflags lua_module)
         COMMAND "${ace_cross_prefix}strip" --strip-unneeded -R .xt.prop -R .xt.lit
                 -o "${out}.tmp" "${out}.debug"
         COMMAND ${CMAKE_COMMAND} -D "NM=${ace_cross_prefix}nm" -D "ELF=${out}.tmp" -D "NAME=${name}"
-                -D "LUA_MODULE=${lua_module}" -P "${ACE_SDK}/check_program.cmake"
+                -D "LUA_MODULE=${lua_module}" -D "LIBRARIES=${shared_libs}"
+                -P "${ACE_SDK}/check_program.cmake"
         COMMAND ${CMAKE_COMMAND} -E rename "${out}.tmp" "${out}"   # only a checked file
         DEPENDS ${arg_SOURCES} ${arg_LIBS} ${arg_DEPENDS} "${ACE_SDK}/rodata_align.c" "${ACE_LIBGCC}"
                 "${ACE_SDK}/symbols.txt" "${ACE_SDK}/symbols.cmake" "${ACE_SDK}/check_program.cmake"
@@ -252,4 +256,22 @@ function(ace_lua_module name)
              OUTPUT_DIR "${arg_OUTPUT_DIR}" SOURCES ${arg_SOURCES}
              CFLAGS -I "${ACE_SDK}/lua" ${arg_CFLAGS} LDFLAGS ${arg_LDFLAGS} LIBS ${arg_LIBS}
              DEPENDS ${arg_DEPENDS} ${lua_headers} "${ACE_SDK}/lua/lua-module.map")
+endfunction()
+
+# ace_library(<name> SOURCES <file>... [the same options but STACK_SIZE])
+# builds the shared library <OUTPUT_DIR>/<name> (name with its version, e.g.
+# libdltest.so.1; target ace_<name>): every global function is exported, its
+# copy of libgcc is not. A program or another library that uses it lists the
+# file in its LIBS: GNU ld then writes a DT_NEEDED entry with <name>, and the
+# loader loads /sys/lib/<name> into the process at spawn
+# (.claude/modules/kernel/loader.md "Shared libraries (16.58)").
+function(ace_library name)
+    ace_parse_args(ace_library ${name})
+    if(arg_STACK_SIZE)
+        message(FATAL_ERROR "ace_library(${name}): a library runs on its program's stack (no STACK_SIZE)")
+    endif()
+    set(ldflags ${ACE_LDFLAGS} -Wl,--exclude-libs,ALL -Wl,-soname,${name})
+    ace_link(${name} "${arg_OUTPUT_DIR}/${name}" "${ldflags}" OFF ${arg_no_target}
+             OUTPUT_DIR "${arg_OUTPUT_DIR}" SOURCES ${arg_SOURCES} CFLAGS ${arg_CFLAGS}
+             LDFLAGS ${arg_LDFLAGS} LIBS ${arg_LIBS} DEPENDS ${arg_DEPENDS})
 endfunction()

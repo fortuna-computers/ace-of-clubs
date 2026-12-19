@@ -198,7 +198,7 @@ function(rom_program name out_var)
     ace_program(${base} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES ${sources} ${program_sources_${base}}
                 STACK_SIZE ${program_stack_size_${base}}
                 CFLAGS ${program_cflags} ${program_cflags_${base}}
-                LDFLAGS ${program_ldflags_${base}}
+                LDFLAGS ${program_ldflags_${base}} LIBS ${program_libs_${base}}
                 DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}}
                         "${ACE_SDK}/fortuna_client/fortuna_client.h"
                         "${ACE_SDK}/wm/wm_proto.h" "${ACE_SDK}/wm/wm_client.h"
@@ -280,10 +280,36 @@ endfunction()
 # etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
 # tests/catch, gamequit, gameerr: Lua game folders (not programs) for the runner;
 # catchtl, gamequittl, gameerrtl: the same in Teal (5.4j).
+# Shared libraries (16.58): /sys/lib/<name>, each built by ace_library; a
+# program that uses one names the file in program_libs_<program>.
+set(lib_dir "${program_dir}/lib")
+set(rom_libs "")   # the libraries that go into /sys/lib
+function(rom_library name folder)
+    cmake_parse_arguments(PARSE_ARGV 2 arg "NOT_IN_ROM" "" "LIBS")
+    file(GLOB sources CONFIGURE_DEPENDS "${rom_dir}/${folder}/*.c")
+    ace_library(${name} NO_TARGET OUTPUT_DIR "${lib_dir}" SOURCES ${sources}
+                CFLAGS ${program_cflags} LIBS ${arg_LIBS})
+    if(NOT arg_NOT_IN_ROM)
+        set(rom_libs ${rom_libs} ${name} PARENT_SCOPE)
+    endif()
+endfunction()
+# The loader's tests (16.58a, dltest): a library, one that needs it, one left
+# out of the ROM, and modules needing each.
+rom_library(libdltest.so.1 tests/libdltest)
+rom_library(libdltest2.so.1 tests/libdltest2 LIBS "${lib_dir}/libdltest.so.1")
+rom_library(libdlmissing.so.1 tests/libdlmissing NOT_IN_ROM)
+ace_library(dlmod.so NO_TARGET OUTPUT_DIR "${program_dir}/tests" SOURCES "${rom_dir}/tests/dlmod/dlmod.c"
+            CFLAGS ${program_cflags} LIBS "${lib_dir}/libdltest.so.1")
+ace_library(dlmodmissing.so NO_TARGET OUTPUT_DIR "${program_dir}/tests"
+            SOURCES "${rom_dir}/tests/dlmodmissing/dlmodmissing.c"
+            CFLAGS ${program_cflags} LIBS "${lib_dir}/libdlmissing.so.1")
+set(program_libs_dltest "${lib_dir}/libdltest.so.1" "${lib_dir}/libdltest2.so.1")
+set(program_libs_dlmissing "${lib_dir}/libdlmissing.so.1")
+
 set(rom_subdirs sh wm games tests tests/html tests/catch tests/gamequit tests/gameerr tests/catchtl tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
-set(rom_skip sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)
+set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)
 
 # sh and wm share one PATH, so a name in both would be ambiguous (and the two
 # programs would overwrite each other's output in program_dir).
@@ -328,6 +354,15 @@ foreach(dir IN ITEMS "" ${rom_subdirs})
         endif()
         rom_add("${dir_prefix}${name}" "${path}")
     endforeach()
+endforeach()
+
+foreach(name IN LISTS rom_libs)
+    rom_add("lib/${name}" "${lib_dir}/${name}")
+    list(APPEND programs "${lib_dir}/${name}")
+endforeach()
+foreach(name IN ITEMS dlmod.so dlmodmissing.so)
+    rom_add("tests/${name}" "${program_dir}/tests/${name}")
+    list(APPEND programs "${program_dir}/tests/${name}")
 endforeach()
 
 # The user documentation (doc/, DECISIONS "Documentation on the device (9.12a)"):

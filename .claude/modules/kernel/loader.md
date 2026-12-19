@@ -15,7 +15,8 @@ Related: [processes](processes.md) (`proc_spawn_file` runs a loaded program and 
 - **`environ`** is the one name resolved per program: to a variable inside its image (`loader_environ(image)`), which proc keeps pointing at the process's environment; one kernel variable could not serve every process. Loads take turns (a mutex), since elf\_loader's resolver gets no context and `find_symbol` needs to know which image is loading.
 - Errors: `-ENOENT` (or another errno from `fopen`), `-ENOEXEC` (not an ELF, a directory, no entry point, or constructors/destructors), `-ENOSYS` (an unexported symbol; elf\_loader and our resolver name it on the debug console), `-ENOMEM`, `-EIO`.
 - **Declared stack.** Before handing the file to elf\_loader, `loader_stack.c` reads the program headers and keeps the `p_memsz` of `PT_GNU_STACK`, which GNU ld writes for `-z stack-size=N` (musl reads the same field for its thread stacks). proc applies the default and the limits ([processes](processes.md)).
-- `loader_symbols.c` (the lookup) and `loader_stack.c` are plain C with host tests.
+- `loader_symbols.c` (the lookup), `loader_stack.c` and `loader_needed.c` (the `DT_NEEDED` names, 16.58a) are plain C with host tests.
+- **Shared libraries** (16.58a, decision below): `loader.c` keeps a process's libraries in its program's image (`libs[]`, load order) and each image's own `needed[]`; `load()` takes the recursive `load_lock`, loads the `DT_NEEDED` libraries first (`load_needed`), then relocates the file with `find_symbol` set to its role's scope (program and library: `library_scope`, breadth-first; module: program, then every library). `loader_library_code_address` serves `proc_fault.c`. Test libraries: `programs/tests/libdltest*`, `dlmod`, `dlmodmissing`, `dlmissing`, built by `rom_library` in `kernel/main/rom.cmake`; `ace_library` in `sdk/ace-program.cmake` (firmware build only until 16.58b).
 
 ## Programs
 

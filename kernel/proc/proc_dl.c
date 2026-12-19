@@ -116,7 +116,7 @@ void *proc_dlopen(const char *path, int mode)
         proc_unlock();
         return module;
     }
-    const loader_image_t *program = rec->image;
+    loader_image_t *program = rec->image;
     proc_unlock();
 
     // Loading reads the file: not under the lock.
@@ -136,6 +136,8 @@ void *proc_dlopen(const char *path, int mode)
     if (err != 0) {
         if (err == -ENOSYS)
             set_error(rec, "%s: undefined symbol: %s", full, missing);
+        else if (err == -ENOENT && missing[0] != '\0')   // a library it needs
+            set_error(rec, "%s (needed by %s)", missing, full);
         else if (err == -ENOEXEC)
             set_error(rec, "%s: not a module this kernel can load", full);
         else

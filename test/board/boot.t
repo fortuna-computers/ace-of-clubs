@@ -27,7 +27,7 @@ $ ls /sys/tests/hello /sys/tests/hello.txt
 /sys/tests/hello.txt
 
 $ ls /sys | grep -c .
-9
+10
 
 $ ls /sys | grep -x -e README -e doc -e etc -e games -e init -e lualib -e sh -e tests -e wm | grep -c .
 9

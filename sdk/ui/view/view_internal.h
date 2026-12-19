@@ -22,10 +22,11 @@ enum {
     UI_VIEW_ALT = 32,     // image alt text (drawn "[alt]", dim)
     UI_VIEW_BREAK = 64,   // a hard line break before this run's text
     UI_VIEW_DIM = 128,    // layout only (fragments): drawn dim (H4-H6, alt text)
+    UI_VIEW_FIELD = 256,  // HTML form field (len 0): run.link is its index in doc.fields (17.3e)
 };
 
 // text[off .. off+len) of the document; link is -1 without UI_VIEW_LINK.
-typedef struct { uint32_t off, len; uint8_t style; int16_t link; } ui_view_run;
+typedef struct { uint32_t off, len; uint16_t style; int16_t link; } ui_view_run;
 
 enum { UI_VIEW_PARA, UI_VIEW_HEADING, UI_VIEW_CODEBLOCK, UI_VIEW_RULE, UI_VIEW_TABLE };
 // UI_VIEW_INDENT (HTML's <dd>): the first block of a list level with no marker drawn.
@@ -56,6 +57,34 @@ typedef struct {
     int *cell_first, *cell_count;
 } ui_view_table;
 
+// ---- HTML forms (view_html.c, 17.3e) ----
+// A form field sits in the text flow as a run with UI_VIEW_FIELD (len 0); the field is
+// doc.fields[run.link]. All strings are owned, never NULL.
+enum {
+    UI_VIEW_F_TEXT, UI_VIEW_F_PASSWORD, UI_VIEW_F_HIDDEN, UI_VIEW_F_CHECK, UI_VIEW_F_RADIO,
+    UI_VIEW_F_SELECT, UI_VIEW_F_TEXTAREA, UI_VIEW_F_SUBMIT, UI_VIEW_F_RESET, UI_VIEW_F_BUTTON,
+    UI_VIEW_F_UNSUPPORTED,  // file inputs
+};
+enum { UI_VIEW_GET, UI_VIEW_POST };
+
+typedef struct { char *label, *value; bool selected; } ui_view_option;
+
+typedef struct {
+    uint8_t kind;
+    bool checked, disabled;
+    int form;           // index in doc.forms, or -1 (outside a form: does nothing on submit)
+    char *name;
+    char *value;        // text/password/hidden/textarea: the initial text; check/radio: the
+                        // submitted value ("on" by default); buttons: the submitted value
+    char *label;        // submit/reset/button: the text shown
+    int size, maxlength, rows, cols;    // as written (0: not given)
+    ui_view_option *options; int noptions;  // SELECT; optgroups flattened
+} ui_view_field;
+
+// action as written ("" when absent: the page's own URL). multipart: enctype is
+// multipart/form-data, which the widget does not send.
+typedef struct { char *action; uint8_t method; bool multipart; } ui_view_form;
+
 // text: the heading's plain text; anchor: GitHub's slug ("hello-world", "intro-1").
 typedef struct { int block; int level; char *text; char *anchor; } ui_view_head;
 
@@ -82,6 +111,8 @@ typedef struct {
     ui_view_anchor *anchors;   int nanchors, anchors_cap;
     ui_view_img *imgs;         int nimgs, imgs_cap;     // in document order
     char *title;               // HTML's <title> (owned), or NULL
+    ui_view_field *fields;     int nfields, fields_cap;
+    ui_view_form *forms;       int nforms, forms_cap;
 } ui_view_model;
 
 // Parses src[0..len) (GitHub dialect, raw HTML shown as text) into d, which
@@ -115,7 +146,7 @@ extern void *(*ui__view_realloc)(void *p, size_t n);
 // style: the run's bits (never UI_VIEW_BREAK) plus UI_VIEW_BOLD for headings and
 // table headers, UI_VIEW_DIM for H4-H6 and alt text.
 // wide: the index into layout.wides of the scrolling code block the fragment is in, or -1.
-typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; int16_t wide; } ui_view_frag;
+typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; int16_t wide; uint32_t ord; } ui_view_frag;
 
 // Decorations, drawn before the fragments. BOX: a code block's or inline
 // code's background; CHECK/CHECKED: a task item's box (drawn, not a glyph).
@@ -123,7 +154,14 @@ enum { UI_VIEW_D_RULE, UI_VIEW_D_BAR, UI_VIEW_D_BOX, UI_VIEW_D_GRID, UI_VIEW_D_C
 typedef struct { uint8_t kind; int x, y, w, h; } ui_view_deco;
 
 // A link's box on one line (a link wrapped over two lines has two), or a linked picture's box.
-typedef struct { int x, y, w, h; int link; } ui_view_hit;
+typedef struct { int x, y, w, h; int link; uint32_t ord; } ui_view_hit;
+
+// A form field's box (17.3e): x, y, w, h in page pixels, field: index in doc.fields.
+// A field cut off at a table's edge has w = h = 0. Fields come in document order.
+typedef struct { int x, y, w, h; int field; uint32_t ord; } ui_view_fbox;
+
+// One Tab stop: a link (idx: link index, at its first box) or a field (idx: field index).
+typedef struct { bool field; int idx; } ui_view_tab;
 
 // A code block whose longest line is wider than its box (16.49): it never wraps
 // and has its own horizontal bar in a strip of HBAR_H px at the bottom of the
@@ -138,7 +176,7 @@ enum { UI_VIEW_HBAR_H = 8, UI_VIEW_CODE_PAD = 4 };
 typedef struct { int w, h; } ui_view_isize;
 
 // A picture's box on the page: doc image img.
-typedef struct { int x, y, w, h; int img; } ui_view_pic;
+typedef struct { int x, y, w, h; int img; uint32_t ord; } ui_view_pic;
 
 typedef struct {
     int width, height;                  // laid out for width; total height in px
@@ -146,6 +184,8 @@ typedef struct {
     ui_view_frag *frags; int nfrags;      // in y order, then x
     ui_view_deco *decos; int ndecos;
     ui_view_hit *hits; int nhits;         // in document order: the Tab order of links
+    ui_view_fbox *fboxes; int nfboxes;    // form fields, in document order
+    ui_view_tab *tabs; int ntabs;         // links and fields merged in document order
     int *heading_y;                     // per doc heading: top y of its block
     int *block_y;                       // per doc block: its top y
     int *img_y;                         // per doc image: the top y of its box or "[alt]"; -1: none

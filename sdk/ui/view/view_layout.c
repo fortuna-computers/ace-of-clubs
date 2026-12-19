@@ -24,14 +24,21 @@
 #define MIN_COL_CELLS 4     // a shrunk table column keeps at least this
 #define TAB_CELLS 4         // tab stops in code blocks
 #define MAX_DEPTH 255       // quote and list depths are capped here by view_markdown.c
+#define FPAD 2              // form fields: the border and padding above and below a one-row box
+#define FIELD_COLS 20       // a text field without size, in cells
+#define AREA_COLS 40        // a textarea without cols
+#define AREA_ROWS 4         // and without rows
+#define AREA_MAX_ROWS 100
 
 // The text of a paragraph, heading or table cell as pieces (runs plus the
 // generated brackets around alt text, and pictures) and then as one entry per
 // code point (a block picture is one C_PIC cell; an inline picture, 17.1h1, is a
 // C_IPIC cell followed by C_IPAD cells up to its width in cells). img: the doc image the piece shows
-// (its picture, or its "[alt]"), else -1.
-typedef struct { uint32_t off, len; uint8_t style; bool gen, brk, pic; int16_t link; int img; } piece;
-enum { C_CHAR, C_SPACE, C_BRK, C_PIC, C_IPIC, C_IPAD };
+// (its picture, or its "[alt]"), else -1. fld (17.3e): a form field (off is its index in
+// doc.fields), one C_FIELD cell followed by C_FPAD cells up to its box's width in cells:
+// like an inline picture it is never split by the wrapping.
+typedef struct { uint32_t off, len; uint8_t style; bool gen, brk, pic; int16_t link; int img; bool fld; } piece;
+enum { C_CHAR, C_SPACE, C_BRK, C_PIC, C_IPIC, C_IPAD, C_FIELD, C_FPAD };
 typedef struct { uint32_t off; int piece; uint8_t nb, kind; } cell;
 
 typedef struct {
@@ -43,7 +50,9 @@ typedef struct {
     void *ctx;
     piece *pc; int npc, pc_cap;
     cell *cl; int ncl, cl_cap;
-    int frags_cap, decos_cap, hits_cap, pics_cap, wides_cap;
+    int frags_cap, decos_cap, hits_cap, pics_cap, wides_cap, fboxes_cap;
+    uint32_t ord, cur_ord;              // document order: one step per cell placed
+    int lh, fb0;                        // the current line: tallest field box, first field box
     int clipx;                          // tables: nothing goes right of this
     int merge, merge_x;                 // the frag that may grow, and where it ends
     int rel[MAX_DEPTH + 1];             // list text x per depth, from the quote's left
@@ -121,13 +130,13 @@ static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style,
     }
     int e = grow((void **)&l->frags, &s->frags_cap, l->nfrags + 1, sizeof *l->frags);
     if (e) return e;
-    l->frags[l->nfrags] = (ui_view_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, -1 };
+    l->frags[l->nfrags] = (ui_view_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, -1, s->cur_ord };
     s->merge = l->nfrags++;
     s->merge_x = x + ncells * s->cw;
     return 0;
 }
 
-static int add_hit(st *s, int x, int y, int w, int h, int link)
+static int add_hit(st *s, int x, int y, int w, int h, int link, uint32_t ord)
 {
     ui_view_layout *l = s->l;
     if (l->nhits > 0) {
@@ -136,8 +145,68 @@ static int add_hit(st *s, int x, int y, int w, int h, int link)
     }
     int e = grow((void **)&l->hits, &s->hits_cap, l->nhits + 1, sizeof *l->hits);
     if (e) return e;
-    l->hits[l->nhits++] = (ui_view_hit){ x, y, w, h, link };
+    l->hits[l->nhits++] = (ui_view_hit){ x, y, w, h, link, ord };
     return 0;
+}
+
+// ---- form fields (17.3e) ----
+
+// The box's width in cells; 0: none (hidden).
+static int field_cells(const ui_view_field *f)
+{
+    int n;
+    switch (f->kind) {
+    case UI_VIEW_F_TEXT: case UI_VIEW_F_PASSWORD: return f->size > 0 ? f->size : FIELD_COLS;
+    case UI_VIEW_F_CHECK: case UI_VIEW_F_RADIO: return 1;
+    case UI_VIEW_F_TEXTAREA: return f->cols > 0 ? f->cols : AREA_COLS;
+    case UI_VIEW_F_SELECT:
+        n = 1;
+        for (int i = 0; i < f->noptions; i++) {
+            int w = (int)ui__utf8_count_n(f->options[i].label, strlen(f->options[i].label));
+            if (w > n) n = w;
+        }
+        return n + 2;                       // the arrow and a cell of padding
+    case UI_VIEW_F_SUBMIT: case UI_VIEW_F_RESET: case UI_VIEW_F_BUTTON:
+        return (int)ui__utf8_count_n(f->label, strlen(f->label)) + 2;
+    case UI_VIEW_F_UNSUPPORTED: return 17;  // "(not supported)" and padding
+    default: return 0;
+    }
+}
+
+static int field_height(const ui_view_field *f, int ch)
+{
+    if (f->kind == UI_VIEW_F_CHECK || f->kind == UI_VIEW_F_RADIO) return ch;
+    int rows = 1;
+    if (f->kind == UI_VIEW_F_TEXTAREA) {
+        rows = f->rows > 0 ? f->rows : AREA_ROWS;
+        if (rows > AREA_MAX_ROWS) rows = AREA_MAX_ROWS;
+    }
+    return rows * ch + 2 * FPAD;
+}
+
+static int add_fbox(st *s, int field, int x, int y, int ncells)
+{
+    ui_view_layout *l = s->l;
+    int e = grow((void **)&l->fboxes, &s->fboxes_cap, l->nfboxes + 1, sizeof *l->fboxes);
+    if (e) return e;
+    int h = field_height(&s->d->fields[field], s->ch);
+    l->fboxes[l->nfboxes++] = (ui_view_fbox){ x, y, ncells * s->cw, h, field, s->cur_ord };
+    if (h > s->lh) s->lh = h;
+    s->merge = -1;
+    return 0;
+}
+
+// Shortens the boxes of the fields in s->cl that are wider than cols cells.
+static void cap_fields(st *s, int cols)
+{
+    int j = 0, pads = 0;
+    for (int i = 0; i < s->ncl; i++) {
+        const cell c = s->cl[i];
+        if (c.kind == C_FPAD) { if (++pads > cols - 1) continue; }
+        else pads = 0;
+        s->cl[j++] = c;
+    }
+    s->ncl = j;
 }
 
 // ---- inline text: pieces, cells, wrapping ----
@@ -180,11 +249,11 @@ static int build_text(st *s, int blk, int first, int count, unsigned extra)
             const ui_view_img *g = &d->imgs[k];
             if (has_pic(s, k)) {
                 bool brk = g->run_count > 0 && (d->runs[i].style & UI_VIEW_BREAK);
-                if ((e = add_piece(s, (piece){ 0, 0, 0, false, brk, true, (int16_t)g->link, k }))) return e;
+                if ((e = add_piece(s, (piece){ 0, 0, 0, false, brk, true, (int16_t)g->link, k, false }))) return e;
                 i += (int)g->run_count;
             } else if (g->run_count == 0) {
                 if ((e = add_piece(s, (piece){ open, 2, (uint8_t)(UI_VIEW_ALT | UI_VIEW_DIM | extra), true, false,
-                                               false, (int16_t)g->link, k }))) return e;
+                                               false, (int16_t)g->link, k, false }))) return e;
             } else {
                 img = k; img_lo = i; img_hi = i + (int)g->run_count;
             }
@@ -194,21 +263,32 @@ static int build_text(st *s, int blk, int first, int count, unsigned extra)
         const ui_view_run *r = &d->runs[i];
         unsigned st_ = r->style | extra;
         bool brk = r->style & UI_VIEW_BREAK;
+        if (r->style & UI_VIEW_FIELD) {
+            if ((e = add_piece(s, (piece){ (uint32_t)r->link, 0, 0, false, brk, false, -1, -1, true }))) return e;
+            continue;
+        }
         if (r->style & UI_VIEW_ALT) {
             st_ |= UI_VIEW_DIM;
             if (i == first || !(d->runs[i - 1].style & UI_VIEW_ALT) || i == img_lo) {
-                if ((e = add_piece(s, (piece){ open, 1, (uint8_t)st_, true, brk, false, r->link, img }))) return e;
+                if ((e = add_piece(s, (piece){ open, 1, (uint8_t)st_, true, brk, false, r->link, img, false }))) return e;
                 brk = false;
             }
         }
-        if ((e = add_piece(s, (piece){ r->off, r->len, (uint8_t)st_, false, brk, false, r->link, img }))) return e;
+        if ((e = add_piece(s, (piece){ r->off, r->len, (uint8_t)st_, false, brk, false, r->link, img, false }))) return e;
         if ((r->style & UI_VIEW_ALT) && (i == first + count - 1 || !(d->runs[i + 1].style & UI_VIEW_ALT)
                                        || i + 1 == img_hi))
-            if ((e = add_piece(s, (piece){ close, 1, (uint8_t)st_, true, false, false, r->link, img }))) return e;
+            if ((e = add_piece(s, (piece){ close, 1, (uint8_t)st_, true, false, false, r->link, img, false }))) return e;
     }
     for (int p = 0; p < s->npc; p++) {
         const piece *pp = &s->pc[p];
         const char *t = (pp->gen ? s->l->gen : d->text) + pp->off;
+        if (pp->fld) {
+            int n = field_cells(&d->fields[pp->off]);
+            if (pp->brk && (e = add_cell(s, (cell){ 0, p, 0, C_BRK }))) return e;
+            for (int k = 0; k < n; k++)
+                if ((e = add_cell(s, (cell){ pp->off, p, 0, k ? C_FPAD : C_FIELD }))) return e;
+            continue;
+        }
         if (pp->pic) {
             const ui_view_isize *z = &s->isz[pp->img];
             if (z->h > s->ch) {                 // taller than a line: a box of its own
@@ -249,7 +329,7 @@ static int add_ipic(st *s, const piece *p, int x, int y)
     ui_view_layout *l = s->l;
     int w = s->isz[p->img].w, h = s->isz[p->img].h, e;
     if ((e = grow((void **)&l->pics, &s->pics_cap, l->npics + 1, sizeof *l->pics))) return e;
-    l->pics[l->npics++] = (ui_view_pic){ x, y + (s->ch - h) / 2, w, h, p->img };
+    l->pics[l->npics++] = (ui_view_pic){ x, y + (s->ch - h) / 2, w, h, p->img, s->cur_ord };
     l->img_y[p->img] = y;
     s->merge = -1;
     return 0;
@@ -260,7 +340,15 @@ static int place(st *s, int from, int n, int x, int y)
     for (int i = from; i < from + n; i++, x += s->cw) {
         const cell *c = &s->cl[i];
         const piece *p = &s->pc[c->piece];
-        if (c->kind == C_IPAD) continue;
+        s->cur_ord = ++s->ord;
+        if (c->kind == C_IPAD || c->kind == C_FPAD) continue;
+        if (c->kind == C_FIELD) {
+            int span = 1;       // flow() never ends a chunk inside a field
+            while (i + span < s->ncl && s->cl[i + span].kind == C_FPAD) span++;
+            int e = add_fbox(s, (int)c->off, x, y, span);
+            if (e) return e;
+            continue;
+        }
         if (c->kind == C_IPIC) {
             int e = add_ipic(s, p, x, y);
             if (e) return e;
@@ -281,10 +369,23 @@ static int finish_line(st *s, int f0, int p0, int left, int right, int cells, in
     int cw = s->cw, e;
     int room = right - left - cells * cw;
     int dx = room <= 0 ? 0 : align == 1 ? room / 2 : align == 2 ? room : 0;
-    for (int k = p0; k < l->npics; k++) l->pics[k].x += dx;
+    // Text on a line with a one-row field sits in the middle of the box's height.
+    int dy = s->lh > s->ch && s->lh <= s->ch + 2 * FPAD ? (s->lh - s->ch) / 2 : 0;
+    for (int k = s->fb0; k < l->nfboxes; k++) {
+        ui_view_fbox *b = &l->fboxes[k];
+        b->x += dx;
+        if (b->x >= s->clipx) b->w = b->h = 0;
+        else if (b->x + b->w > s->clipx) b->w = s->clipx - b->x;
+    }
+    for (int k = p0; k < l->npics; k++) {
+        l->pics[k].x += dx;
+        l->pics[k].y += dy;
+        l->img_y[l->pics[k].img] += dy;
+    }
     for (int k = f0; k < l->nfrags; k++) {
         ui_view_frag *f = &l->frags[k];
         f->x += dx;
+        f->y += dy;
         if (f->x >= s->clipx) { l->nfrags = k; break; }
         int n = (int)ui__utf8_count_n(frag_text(s, f), f->len);
         if (f->x + n * cw > s->clipx) {
@@ -304,14 +405,14 @@ static int finish_line(st *s, int f0, int p0, int left, int right, int cells, in
         for (; pk < l->npics && l->pics[pk].x < fx; pk++) {
             const ui_view_pic *pp = &l->pics[pk];
             int link = s->d->imgs[pp->img].link;
-            if (link >= 0 && (e = add_hit(s, pp->x, l->img_y[pp->img], (pp->w + cw - 1) / cw * cw, s->ch, link)))
+            if (link >= 0 && (e = add_hit(s, pp->x, l->img_y[pp->img], (pp->w + cw - 1) / cw * cw, s->ch, link, pp->ord)))
                 return e;
         }
         if (k == l->nfrags) break;
         ui_view_frag f = l->frags[k];
         int w = (int)ui__utf8_count_n(frag_text(s, &f), f.len) * cw;
         if (code_bg && (f.style & UI_VIEW_CODE) && (e = add_deco(s, UI_VIEW_D_BOX, f.x - 1, f.y, w + 2, s->ch))) return e;
-        if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, s->ch, f.link))) return e;
+        if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, s->ch, f.link, f.ord))) return e;
     }
     s->merge = -1;
     return 0;
@@ -322,10 +423,10 @@ static int add_pic(st *s, const piece *p, int x, int y)
     ui_view_layout *l = s->l;
     int w = s->isz[p->img].w, h = s->isz[p->img].h, e;
     if ((e = grow((void **)&l->pics, &s->pics_cap, l->npics + 1, sizeof *l->pics))) return e;
-    l->pics[l->npics++] = (ui_view_pic){ x, y, w, h, p->img };
+    l->pics[l->npics++] = (ui_view_pic){ x, y, w, h, p->img, s->cur_ord };
     l->img_y[p->img] = y;
     s->merge = -1;
-    return p->link >= 0 ? add_hit(s, x, y, w, h, p->link) : 0;
+    return p->link >= 0 ? add_hit(s, x, y, w, h, p->link, s->cur_ord) : 0;
 }
 
 // A cell that holds a word together: a character, or a space inside inline
@@ -333,7 +434,7 @@ static int add_pic(st *s, const piece *p, int x, int y)
 static bool in_word(const st *s, int i)
 {
     const cell *c = &s->cl[i];
-    return c->kind == C_CHAR || c->kind == C_IPIC || c->kind == C_IPAD || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_VIEW_CODE));
+    return c->kind == C_CHAR || c->kind == C_IPIC || c->kind == C_IPAD || c->kind == C_FIELD || c->kind == C_FPAD || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_VIEW_CODE));
 }
 
 // Lays out s->cl between left and right from y: wraps at spaces (dropped at a
@@ -343,19 +444,24 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
 {
     int cw = s->cw, cols = (right - left) / cw, e;
     if (cols < 1) cols = 1;
+    cap_fields(s, cols);
     int col = 0, lines = 0, f0 = s->l->nfrags, p0 = s->l->npics;
     int sp0 = -1, nsp = 0;              // spaces waiting for the next word
     int i = 0, n = s->ncl;
     s->merge = -1;
+    s->lh = 0;
+    s->fb0 = s->l->nfboxes;
 #define END_LINE() do { \
         if ((e = finish_line(s, f0, p0, left, right, col, align, code_bg))) return e; \
-        y += s->ch; lines++; col = 0; f0 = s->l->nfrags; p0 = s->l->npics; sp0 = -1; nsp = 0; \
+        y += s->lh > s->ch ? s->lh : s->ch; lines++; col = 0; f0 = s->l->nfrags; p0 = s->l->npics; sp0 = -1; nsp = 0; \
+        s->lh = 0; s->fb0 = s->l->nfboxes; \
     } while (0)
     while (i < n) {
         if (s->cl[i].kind == C_BRK) { END_LINE(); i++; continue; }
         if (s->cl[i].kind == C_PIC) {   // a box on lines of its own
             if (col > 0) END_LINE();
             const piece *p = &s->pc[s->cl[i].piece];
+            s->cur_ord = ++s->ord;
             if ((e = add_pic(s, p, left, y))) return e;
             y += s->isz[p->img].h;
             lines++;
@@ -383,11 +489,11 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
         while (wl > 0) {
             int k = wl < cols - col ? wl : cols - col;
             // An inline picture is never cut: stop before it, or take it whole.
-            while (k > 0 && k < wl && s->cl[i + k].kind == C_IPAD) k--;
+            while (k > 0 && k < wl && (s->cl[i + k].kind == C_IPAD || s->cl[i + k].kind == C_FPAD)) k--;
             if (k == 0) {
                 if (col > 0) { END_LINE(); continue; }
                 k = 1;
-                while (k < wl && s->cl[i + k].kind == C_IPAD) k++;
+                while (k < wl && (s->cl[i + k].kind == C_IPAD || s->cl[i + k].kind == C_FPAD)) k++;
             }
             if ((e = place(s, i, k, left + col * cw, y))) return e;
             col += k; i += k; wl -= k;
@@ -707,6 +813,8 @@ void ui__view_layout_free(ui_view_layout *l)
     free(l->frags);
     free(l->decos);
     free(l->hits);
+    free(l->fboxes);
+    free(l->tabs);
     free(l->heading_y);
     free(l->block_y);
     free(l->img_y);
@@ -714,6 +822,29 @@ void ui__view_layout_free(ui_view_layout *l)
     free(l->wides);
     free(l->gen);
     memset(l, 0, sizeof *l);
+}
+
+// The Tab order: each link (at its first box) and each field, by document order.
+static int make_tabs(ui_view_layout *l)
+{
+    l->tabs = ui__view_realloc(NULL, ((size_t)l->nhits + (size_t)l->nfboxes + 1) * sizeof *l->tabs);
+    if (!l->tabs) return ENOMEM;
+    int i = 0, j = 0, last = -1;
+    while (i < l->nhits || j < l->nfboxes) {
+        bool field = j < l->nfboxes && (i >= l->nhits || l->fboxes[j].ord < l->hits[i].ord);
+        if (field) {
+            if (l->fboxes[j].w > 0 && l->fboxes[j].h > 0)
+                l->tabs[l->ntabs++] = (ui_view_tab){ true, l->fboxes[j].field };
+            j++;
+        } else {
+            if (l->hits[i].link > last) {
+                last = l->hits[i].link;
+                l->tabs[l->ntabs++] = (ui_view_tab){ false, last };
+            }
+            i++;
+        }
+    }
+    return 0;
 }
 
 static int frag_cmp(const void *a, const void *b)
@@ -747,6 +878,7 @@ int ui__view_layout(ui_view_layout *l, const ui_view_model *d, const ui_view_isi
     int y = PAD;
     for (int i = 0; i < d->nblocks && !e; i++) e = block(s, i, &y);
     if (!e) e = close_bars(s, 0);
+    if (!e) e = make_tabs(l);
     free(s->pc);
     free(s->cl);
     free(s);

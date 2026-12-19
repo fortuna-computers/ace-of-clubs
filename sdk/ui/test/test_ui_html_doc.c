@@ -359,6 +359,7 @@ static void test_no_memory(void)
     const char *h = "<title>t</title><h1 id=a>x</h1><table><tr><td>a</td></tr></table>"
                     "<ul><li>q <a href=u>l</a></li></ul><pre>c</pre><img src=i alt=z>"
                     "<div id=d align=center><a name=n>q</a><dl><dt>t<dd>u</dl></div>"
+                    "<form action=a><input name=n><select><option>x<option>y</select><textarea>t</textarea><button>b</button></form>"
                     "<table><caption>c</caption><tr><td colspan=2>x</td></tr><tr><td>y<td>z</td></tr></table><table><tr><td><p>q</p></td></tr></table><p hidden>no</p>";
     void *(*saved)(void *, size_t) = ui__view_realloc;
     ui__view_realloc = failing_realloc;
@@ -373,6 +374,120 @@ static void test_no_memory(void)
     assert(fail_after > 5);
 }
 
+// ---- forms (14.3f) ----
+
+#ifndef CHECK
+#define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
+#endif
+
+static ui_view_model fd;
+
+static void parse(const char *html)
+{
+    ui__view_free(&fd);
+    int e_ = ui__view_parse_html(&fd, html, strlen(html), "utf-8", NULL);
+    if (e_) fprintf(stderr, "parse error %d: %s\n", e_, html);
+    assert(e_ == 0);
+}
+
+// The runs of block b: text, with "<f3>" for a field run.
+static const char *flow(int b)
+{
+    static char out[512];
+    out[0] = 0;
+    const ui_view_block *bl = &fd.blocks[b];
+    for (int i = bl->first; i < bl->first + bl->count; i++) {
+        const ui_view_run *r = &fd.runs[i];
+        if (r->style & UI_VIEW_FIELD) sprintf(out + strlen(out), "<f%d>", r->link);
+        else strncat(out, fd.text + r->off, r->len);
+    }
+    return out;
+}
+
+static void test_forms(void)
+{
+    parse("<form action=/go method=POST><p>Name <input name=n value='a b' size=8 maxlength=5>"
+          " <input type=password name=pw> <input type=hidden name=h value=7>"
+          "<input type=checkbox name=c checked> <input type=radio name=r value=x disabled>"
+          " <input type=submit value=Go name=s> <input type=reset> <input type=file name=f>"
+          "<input type=image alt=Pic><input type=button value=B></form>");
+    CHECK(fd.nforms == 1 && strcmp(fd.forms[0].action, "/go") == 0 && fd.forms[0].method == UI_VIEW_POST);
+    CHECK(!fd.forms[0].multipart);
+    CHECK(fd.nfields == 10);
+    ui_view_field *f = fd.fields;
+    CHECK(f[0].kind == UI_VIEW_F_TEXT && f[0].form == 0 && strcmp(f[0].name, "n") == 0);
+    CHECK(strcmp(f[0].value, "a b") == 0 && f[0].size == 8 && f[0].maxlength == 5);
+    CHECK(f[1].kind == UI_VIEW_F_PASSWORD && strcmp(f[1].value, "") == 0);
+    CHECK(f[2].kind == UI_VIEW_F_HIDDEN && strcmp(f[2].value, "7") == 0);
+    CHECK(f[3].kind == UI_VIEW_F_CHECK && f[3].checked && strcmp(f[3].value, "on") == 0);
+    CHECK(f[4].kind == UI_VIEW_F_RADIO && f[4].disabled && !f[4].checked && strcmp(f[4].value, "x") == 0);
+    CHECK(f[5].kind == UI_VIEW_F_SUBMIT && strcmp(f[5].label, "Go") == 0 && strcmp(f[5].name, "s") == 0);
+    CHECK(f[6].kind == UI_VIEW_F_RESET && strcmp(f[6].label, "Reset") == 0);
+    CHECK(f[7].kind == UI_VIEW_F_UNSUPPORTED);
+    CHECK(f[8].kind == UI_VIEW_F_SUBMIT && strcmp(f[8].label, "Pic") == 0);
+    CHECK(f[9].kind == UI_VIEW_F_BUTTON && strcmp(f[9].label, "B") == 0);
+    // The hidden field has a record and no run; the others sit in the flow in order.
+    CHECK(fd.nblocks == 1);
+    CHECK(strcmp(flow(0), "Name <f0> <f1> <f3> <f4> <f5> <f6> <f7><f8><f9>") == 0);
+
+    parse("<form enctype='Multipart/Form-Data'><input name=a></form><form><input name=b></form>"
+          "<input name=out>");
+    CHECK(fd.nforms == 2 && fd.forms[0].multipart && fd.forms[0].method == UI_VIEW_GET);
+    CHECK(strcmp(fd.forms[0].action, "") == 0 && !fd.forms[1].multipart);
+    CHECK(fd.fields[0].form == 0 && fd.fields[1].form == 1 && fd.fields[2].form == -1);
+    CHECK(fd.nblocks == 3);                 // a form is a block: each input its own paragraph
+
+    parse("<input type=text><input type=email><input type=number><input type=date>");
+    CHECK(fd.nfields == 4);
+    for (int i = 0; i < 4; i++) CHECK(fd.fields[i].kind == UI_VIEW_F_TEXT);
+}
+
+static void test_select_area_button(void)
+{
+    parse("<form><select name=s><optgroup label=g><option value=1>One<option selected>Two  words"
+          "<option value=3>Three</option></optgroup></select>"
+          "<select name=t><option>x<option>y</select></form>");
+    CHECK(fd.nfields == 2 && fd.fields[0].kind == UI_VIEW_F_SELECT);
+    ui_view_field *s = &fd.fields[0];
+    CHECK(s->noptions == 3);
+    CHECK(strcmp(s->options[0].label, "One") == 0 && strcmp(s->options[0].value, "1") == 0);
+    CHECK(strcmp(s->options[1].label, "Two words") == 0 && strcmp(s->options[1].value, "Two words") == 0);
+    CHECK(!s->options[0].selected && s->options[1].selected && !s->options[2].selected);
+    ui_view_field *t = &fd.fields[1];     // no default: the first
+    CHECK(t->noptions == 2 && t->options[0].selected && !t->options[1].selected);
+    CHECK(strcmp(flow(0), "<f0>") == 0 || strcmp(flow(0), "<f0><f1>") == 0);   // options are not page text
+    CHECK(fd.text == NULL || strstr(fd.text, "One") == NULL);
+
+    parse("<select><option selected>a<option selected>b</select>");
+    CHECK(!fd.fields[0].options[0].selected && fd.fields[0].options[1].selected);
+
+    parse("<textarea name=t rows=3 cols=30>\nline1\r\n  <b>x</b> &amp; y</textarea>after");
+    CHECK(fd.nfields == 1 && fd.fields[0].kind == UI_VIEW_F_TEXTAREA);
+    CHECK(fd.fields[0].rows == 3 && fd.fields[0].cols == 30);
+    CHECK(strcmp(fd.fields[0].value, "line1\n  <b>x</b> & y") == 0);
+    CHECK(strcmp(flow(0), "<f0>after") == 0);
+
+    parse("<form><button name=b value=v>  Send   it <b>now</b></button> text"
+          "<button type=reset></button><button type=button>Plain</button></form>");
+    CHECK(fd.nfields == 3);
+    CHECK(fd.fields[0].kind == UI_VIEW_F_SUBMIT && strcmp(fd.fields[0].label, "Send it now") == 0);
+    CHECK(strcmp(fd.fields[0].value, "v") == 0 && strcmp(fd.fields[0].name, "b") == 0);
+    CHECK(fd.fields[1].kind == UI_VIEW_F_RESET && strcmp(fd.fields[1].label, "Reset") == 0);
+    CHECK(fd.fields[2].kind == UI_VIEW_F_BUTTON && strcmp(fd.fields[2].label, "Plain") == 0);
+    CHECK(strcmp(flow(0), "<f0> text<f1><f2>") == 0);
+
+    // Unclosed elements end with the page; a field in <pre> keeps its record only.
+    parse("<select><option>a<option>b");
+    CHECK(fd.nfields == 1 && fd.fields[0].noptions == 2 && fd.fields[0].options[0].selected);
+    parse("<button>go");
+    CHECK(strcmp(fd.fields[0].label, "go") == 0);
+    parse("<pre>x <input name=p> y</pre>");
+    CHECK(fd.nfields == 1 && strcmp(fd.blocks[0].kind == UI_VIEW_CODEBLOCK ? flow(0) : "", "x  y") == 0);
+    parse("<table><tr><td>a <input name=i></td></tr></table><input name=j>");
+    CHECK(fd.nfields == 2 && fd.nblocks == 2);
+    ui__view_free(&fd);
+}
+
 int main(void)
 {
     test_text();
@@ -383,6 +498,8 @@ int main(void)
     test_title_charset();
     test_new();
     test_big();
+    test_forms();
+    test_select_area_button();
     test_no_memory();
     if (failures) {
         fprintf(stderr, "%d failures\n", failures);

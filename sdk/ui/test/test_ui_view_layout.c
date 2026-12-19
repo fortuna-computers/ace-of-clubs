@@ -509,6 +509,119 @@ static void test_utf8_n(void)
     CHECK(ui__utf8_step("a", 1) == 1 && ui__utf8_step("\xFF", 1) == 1);
 }
 
+// ---- form fields (14.3f) ----
+
+static void lay_html(const char *html, int width)
+{
+    ui__view_layout_free(&lay);
+    ui__view_free(&doc);
+    assert(ui__view_parse_html(&doc, html, strlen(html), "utf-8", NULL) == 0);
+    assert(ui__view_layout(&lay, &doc, NULL, width, CW, CH, NULL, NULL) == 0);
+}
+
+static void test_fields(void)
+{
+    // A text field: size cells wide, one row plus the border tall.
+    lay_html("<input size=8>", 300);
+    CHECK(lay.nfboxes == 1 && lay.fboxes[0].field == 0);
+    CHECK(lay.fboxes[0].x == PAD && lay.fboxes[0].y == PAD);
+    CHECK(lay.fboxes[0].w == 8 * CW && lay.fboxes[0].h == CH + 4);
+    CHECK(lay.height == PAD + CH + 4 + PAD);                    // the line grew to the box
+    lay_html("<input><input type=password size=3>", 400);       // default 20, side by side
+    CHECK(lay.nfboxes == 2 && lay.fboxes[0].w == 20 * CW && lay.fboxes[1].w == 3 * CW);
+    CHECK(lay.fboxes[1].x == PAD + 20 * CW && lay.fboxes[1].y == PAD);
+    // Text on the line sits in the middle of the box's height.
+    lay_html("ab <input size=5> cd", 300);
+    CHECK(lay.fboxes[0].x == PAD + 3 * CW && lay.fboxes[0].y == PAD);
+    CHECK(lay.nfrags == 2 && lay.frags[0].y == PAD + 2 && lay.frags[1].y == PAD + 2);
+    CHECK(lay.frags[1].x == PAD + 8 * CW);                   // the space after the box, then "cd"
+    CHECK(lay.height == PAD + CH + 4 + PAD);
+    // Each kind's box.
+    lay_html("<input type=checkbox><input type=radio>", 300);
+    CHECK(lay.nfboxes == 2 && lay.fboxes[0].w == CW && lay.fboxes[0].h == CH);
+    CHECK(lay.fboxes[1].x == PAD + CW && lay.height == PAD + CH + PAD);
+    lay_html("<textarea></textarea>", 300);
+    CHECK(lay.fboxes[0].w == 40 * CW && lay.fboxes[0].h == 4 * CH + 4);
+    lay_html("<textarea rows=2 cols=10>x</textarea> after", 300);
+    CHECK(lay.fboxes[0].w == 10 * CW && lay.fboxes[0].h == 2 * CH + 4);
+    CHECK(lay.frags[0].y == PAD);                               // a tall box: text stays on top
+    lay_html("<select><option>ab<option>abcdef</select>", 300);
+    CHECK(lay.fboxes[0].w == (6 + 2) * CW);
+    lay_html("<button>Go</button><input type=submit><input type=file>", 400);
+    CHECK(lay.fboxes[0].w == 4 * CW && lay.fboxes[1].w == (6 + 2) * CW && lay.fboxes[2].w == 17 * CW);
+    lay_html("a<input type=hidden name=h>b", 300);
+    CHECK(lay.nfboxes == 0 && lay.nfrags == 1 && doc.nfields == 1);
+    // A box wider than the line is cut to it.
+    lay_html("<input size=50>", 100);
+    CHECK(lay.fboxes[0].w == ((100 - 2 * PAD) / CW) * CW);
+    // A field moves to the next line whole, never split.
+    lay_html("aaaa <input size=10> end", PAD * 2 + 12 * CW);
+    CHECK(lay.nfboxes == 1 && lay.fboxes[0].x == PAD && lay.fboxes[0].w == 10 * CW);
+    CHECK(lay.fboxes[0].y == PAD + CH);
+    // Stuck to a long word it still stays whole.
+    lay_html("aaaaaaaa<input size=10>", PAD * 2 + 12 * CW);
+    CHECK(lay.fboxes[0].w == 10 * CW && lay.fboxes[0].y == PAD + CH && lay.fboxes[0].x == PAD);
+    // After a taller line the next one starts below it.
+    lay_html("<input> a <br>second", 400);
+    CHECK(lay.frags[1].y == PAD + CH + 4);
+    // In a table cell.
+    lay_html("<table><tr><td>x</td><td>y</td></tr><tr><td>z</td><td><input size=5></td></tr></table>", 300);
+    CHECK(lay.nfboxes == 1 && lay.fboxes[0].w == 5 * CW && lay.fboxes[0].h == CH + 4);
+    CHECK(lay.fboxes[0].x > PAD + 2 * CW);
+    // Narrow table: a field is cut at the table's edge or hidden.
+    lay_html("<table><tr><td><input size=30></td><td><input size=30></td></tr>"
+             "<tr><td>a</td><td>b</td></tr></table>", 120);
+    CHECK(lay.nfboxes == 2);
+    for (int i = 0; i < 2; i++) CHECK(lay.fboxes[i].w == 0 || lay.fboxes[i].x + lay.fboxes[i].w <= 120);
+    // A one-row table is laid out as plain blocks: the field is in an ordinary block.
+    lay_html("<table><tr><td>x</td><td><input size=5></td></tr></table>", 300);
+    CHECK(lay.nfboxes == 1 && lay.fboxes[0].x == PAD && lay.fboxes[0].w == 5 * CW);
+}
+
+static void test_tab_order(void)
+{
+    lay_html("<a href=1>one</a> <input name=a> <a href=2>two</a> <input type=checkbox>", 400);
+    CHECK(lay.ntabs == 4);
+    CHECK(!lay.tabs[0].field && lay.tabs[0].idx == 0);
+    CHECK(lay.tabs[1].field && lay.tabs[1].idx == 0);
+    CHECK(!lay.tabs[2].field && lay.tabs[2].idx == 1);
+    CHECK(lay.tabs[3].field && lay.tabs[3].idx == 1);
+    // A link over two lines is one stop; a field between lines keeps its place.
+    lay_html("<a href=1>aaaa bbbb cccc</a><input name=x><a href=2>z</a>", PAD * 2 + 10 * CW);
+    CHECK(lay.nhits >= 2);
+    CHECK(lay.ntabs == 3 && !lay.tabs[0].field && lay.tabs[0].idx == 0);
+    CHECK(lay.tabs[1].field && !lay.tabs[2].field && lay.tabs[2].idx == 1);
+    // In a table: row by row, cell by cell.
+    lay_html("<table><tr><td>line<br>two <a href=1>a</a></td><td><input name=i></td></tr>"
+             "<tr><td><input name=j></td><td><a href=2>b</a></td></tr></table>", 400);
+    CHECK(lay.ntabs == 4 && !lay.tabs[0].field && lay.tabs[1].field && lay.tabs[1].idx == 0);
+    CHECK(lay.tabs[2].field && lay.tabs[2].idx == 1 && !lay.tabs[3].field);
+    // Markdown has no fields: only links.
+    lay_out("[a](1) [b](2)", 300, false);
+    CHECK(lay.nfboxes == 0 && lay.ntabs == 2 && !lay.tabs[0].field && lay.tabs[1].idx == 1);
+}
+
+static void test_fields_enomem(void)
+{
+    const char *src = "<form><a href=u>l</a> <input size=4> <select><option>a</select><textarea></textarea></form>";
+    ui_view_model d;
+    assert(ui__view_parse_html(&d, src, strlen(src), NULL, NULL) == 0);
+    ui__view_realloc = counting_realloc;
+    int ok_at = -1;
+    for (int n = 0; n < 1000 && ok_at < 0; n++) {
+        ui_view_layout l;
+        fail_after = n;
+        int e = ui__view_layout(&l, &d, NULL, 300, CW, CH, NULL, NULL);
+        if (e == 0) ok_at = n;
+        else CHECK(e == ENOMEM && l.fboxes == NULL && l.tabs == NULL && l.nfboxes == 0);
+        ui__view_layout_free(&l);
+    }
+    fail_after = -1;
+    ui__view_realloc = realloc;
+    CHECK(ok_at > 5);
+    ui__view_free(&d);
+}
+
 int main(void)
 {
     test_utf8_n();
@@ -526,6 +639,9 @@ int main(void)
     test_first_frag();
     test_edges();
     test_enomem();
+    test_fields();
+    test_tab_order();
+    test_fields_enomem();
     ui__view_layout_free(&lay);
     ui__view_layout_free(&lay);
     ui__view_free(&doc);

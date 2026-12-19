@@ -776,7 +776,7 @@ test_ui_html_tok_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ..
 test_ui_html_tok_LDFLAGS = -fsanitize=undefined
 
 TESTS += test_ui_view_layout
-test_ui_view_layout_SRC     = ../sdk/ui/test/test_ui_view_layout.c ../sdk/ui/view/view_layout.c ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_ui_view_layout_SRC     = ../sdk/ui/test/test_ui_view_layout.c ../sdk/ui/view/view_layout.c ../sdk/ui/view/view_html.c ../sdk/ui/view/html_tok.c ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
 test_ui_view_layout_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/view -I ../sdk/md4c
 test_ui_view_layout_LDFLAGS = -fsanitize=undefined
 

@@ -25,6 +25,7 @@
 enum {
     T_NONE, T_BLOCK, T_P, T_UL, T_OL, T_LI, T_DL, T_DT, T_DD, T_BQ, T_TABLE, T_TR, T_TD,
     T_PRE, T_H, T_A, T_INL, T_BR, T_HR, T_IMG, T_FRAME, T_TITLE, T_CAPTION,
+    T_FORM, T_INPUT, T_SELECT, T_OPTION, T_OPTGROUP, T_TEXTAREA, T_BUTTON,
 };
 
 // Style bits are the bit positions of view_markdown.c's counters (UI_VIEW_BOLD..STRIKE).
@@ -36,6 +37,8 @@ static const struct { const char *name; uint8_t tag, arg; } tags[] = {
     {"a", T_A, 0}, {"br", T_BR, 0}, {"hr", T_HR, 0}, {"img", T_IMG, 0},
     {"iframe", T_FRAME, 0}, {"embed", T_FRAME, 1}, {"object", T_FRAME, 2},
     {"title", T_TITLE, 0},
+    {"form", T_FORM, 0}, {"input", T_INPUT, 0}, {"select", T_SELECT, 0}, {"option", T_OPTION, 0},
+    {"optgroup", T_OPTGROUP, 0}, {"textarea", T_TEXTAREA, 0}, {"button", T_BUTTON, 0},
     {"b", T_INL, 0}, {"strong", T_INL, 0}, {"i", T_INL, 1}, {"em", T_INL, 1}, {"cite", T_INL, 1},
     {"var", T_INL, 1}, {"code", T_INL, 2}, {"tt", T_INL, 2}, {"kbd", T_INL, 2}, {"samp", T_INL, 2},
     {"s", T_INL, 3}, {"del", T_INL, 3}, {"strike", T_INL, 3}, {"u", T_INL, 1},
@@ -45,7 +48,7 @@ static const struct { const char *name; uint8_t tag, arg; } tags[] = {
     {"fieldset", T_BLOCK, 0}, {"center", T_BLOCK, 1}, {"details", T_BLOCK, 0},
     {"summary", T_BLOCK, 0}, {"body", T_BLOCK, 0}, {"html", T_BLOCK, 0},
     {"head", T_BLOCK, 0}, {"menu", T_BLOCK, 0}, {"dir", T_BLOCK, 0}, {"legend", T_BLOCK, 0},
-    {"noscript", T_BLOCK, 0}, {"form", T_BLOCK, 0},
+    {"noscript", T_BLOCK, 0},
     {"caption", T_CAPTION, 0},
 };
 
@@ -61,8 +64,11 @@ typedef struct { uint8_t tag, arg; bool skip; uint8_t prev_align; } el;
 
 typedef struct { int row, col, span, first, count; uint8_t align; bool th; } cell_t;
 
-// A growing string (the title).
+// A growing string (the title, a button's label, an option's label, a textarea).
 typedef struct { char *p; size_t len, cap; } sbuf;
+
+// What an element that swallows its content is collecting (field_token()).
+enum { M_NONE, M_BUTTON, M_SELECT, M_TEXTAREA };
 
 typedef struct { bool tight, ordered; int next; } list_state;
 
@@ -81,6 +87,11 @@ typedef struct {
     bool pre, pre_first;
     bool in_title, title_done;
     sbuf title;
+    int form;                   // the open form's index, or -1
+    int mode, fld;              // M_*: the field being filled, doc.fields[fld]
+    bool in_opt, opt_has_value; // inside an <option> of the open select
+    sbuf txt;                   // the label or textarea text being collected
+    bool ta_first;              // textarea: the next text starts the value
     uint8_t align;              // the current text alignment (0 left, 1 center, 2 right)
     char *head_id;              // the open heading's id attribute, or NULL
     char hide_name[32]; int hide_nest;   // inside a hidden element: its name, open same-name count
@@ -152,7 +163,7 @@ static int add_run(ctx_t *c, const char *s, size_t n, unsigned style)
               && d->runs[d->nruns - 1].style == style && d->runs[d->nruns - 1].link == link;
     if (!merge) {
         if ((e = ui__view_grow((void **)&d->runs, &d->runs_cap, d->nruns + 1, sizeof *d->runs))) return e;
-        d->runs[d->nruns++] = (ui_view_run){ (uint32_t)d->text_len, 0, (uint8_t)style, (int16_t)link };
+        d->runs[d->nruns++] = (ui_view_run){ (uint32_t)d->text_len, 0, (uint16_t)style, (int16_t)link };
     }
     memcpy(d->text + d->text_len, s, n);
     d->text_len += n;
@@ -169,7 +180,7 @@ static void trim_space(ctx_t *c, int first)
     ui_view_model *d = c->d;
     if (c->pre || d->nruns <= first || d->text_len == 0 || d->text[d->text_len - 1] != ' ') return;
     ui_view_run *r = &d->runs[d->nruns - 1];
-    if (r->off + r->len != d->text_len) return;
+    if ((r->style & UI_VIEW_FIELD) || r->off + r->len != d->text_len) return;
     d->text[--d->text_len] = 0;
     if (--r->len == 0) d->nruns--;
 }
@@ -519,6 +530,256 @@ static int add_heading(ctx_t *c, const char *id)
     return 0;
 }
 
+// ---- forms ----
+
+static bool ci_eq(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++) {
+        char x = *a, y = *b;
+        if (x >= 'A' && x <= 'Z') x = (char)(x + 32);
+        if (y >= 'A' && y <= 'Z') y = (char)(y + 32);
+        if (x != y) return false;
+    }
+    return *a == *b;
+}
+
+static bool ci_has(const char *s, const char *lit)
+{
+    for (; *s; s++) {
+        size_t i = 0;
+        while (lit[i] && s[i] && (s[i] | 0x20) == lit[i]) i++;
+        if (!lit[i]) return true;
+    }
+    return false;
+}
+
+static char *dup_n(ctx_t *c, const char *s, size_t n)
+{
+    char *p = ui__view_realloc(NULL, n + 1);
+    if (!p) { c->err = ENOMEM; return NULL; }
+    memcpy(p, s, n);
+    p[n] = 0;
+    return p;
+}
+
+static char *fdup_str(ctx_t *c, const char *s) { return dup_n(c, s, strlen(s)); }
+
+static int attr_int(const ui__html_token *t, const char *name)
+{
+    const char *v = attr(t, name);
+    long n = v ? strtol(v, NULL, 10) : 0;
+    return n < 0 ? 0 : n > 10000 ? 10000 : (int)n;
+}
+
+static void new_form(ctx_t *c, const ui__html_token *t)
+{
+    ui_view_model *d = c->d;
+    c->form = -1;
+    if (d->nforms >= INT16_MAX) return;
+    if ((c->err = ui__view_grow((void **)&d->forms, &d->forms_cap, d->nforms + 1, sizeof *d->forms))) return;
+    ui_view_form *f = &d->forms[d->nforms];
+    const char *act = attr(t, "action"), *enc = attr(t, "enctype");
+    *f = (ui_view_form){ .method = (attr(t, "method") && ci_eq(attr(t, "method"), "post")) ? UI_VIEW_POST : UI_VIEW_GET,
+                       .multipart = enc && ci_has(enc, "multipart/form-data") };
+    f->action = fdup_str(c, act ? act : "");
+    d->nforms++;                                // counted now so ui__view_free releases it
+    if (!c->err) c->form = d->nforms - 1;
+}
+
+// A new field of the open form (or none) with the attributes every kind shares;
+// its index, or -1 with c->err (or at the limit of fields).
+static int new_field(ctx_t *c, int kind, const ui__html_token *t)
+{
+    ui_view_model *d = c->d;
+    if (d->nfields >= INT16_MAX - 1) return -1;
+    if ((c->err = ui__view_grow((void **)&d->fields, &d->fields_cap, d->nfields + 1, sizeof *d->fields))) return -1;
+    ui_view_field *f = &d->fields[d->nfields];
+    const char *name = attr(t, "name"), *value = attr(t, "value");
+    *f = (ui_view_field){ .kind = (uint8_t)kind, .form = c->form,
+        .checked = attr(t, "checked") != NULL, .disabled = attr(t, "disabled") != NULL,
+        .size = attr_int(t, "size"), .maxlength = attr_int(t, "maxlength"),
+        .rows = attr_int(t, "rows"), .cols = attr_int(t, "cols") };
+    d->nfields++;                               // counted now so ui__view_free releases it
+    f->name = fdup_str(c, name ? name : "");
+    if (!value) value = kind == UI_VIEW_F_CHECK || kind == UI_VIEW_F_RADIO ? "on" : "";
+    f->value = fdup_str(c, value);
+    f->label = fdup_str(c, "");
+    return c->err ? -1 : d->nfields - 1;
+}
+
+// The field as a run of its own in the flow (not in <pre>: it keeps its record only).
+static int add_field_run(ctx_t *c, int idx)
+{
+    ui_view_model *d = c->d;
+    int e = 0;
+    if (c->pre || !place_for_text(c, &e)) return e;
+    if ((e = ui__view_grow((void **)&d->runs, &d->runs_cap, d->nruns + 1, sizeof *d->runs))) return e;
+    unsigned style = UI_VIEW_FIELD | (c->pend_break ? UI_VIEW_BREAK : 0);
+    d->runs[d->nruns++] = (ui_view_run){ (uint32_t)d->text_len, 0, (uint16_t)style, (int16_t)idx };
+    c->pend_break = false;
+    c->can_merge = false;
+    c->last_space = false;
+    return 0;
+}
+
+static void set_label(ctx_t *c, ui_view_field *f, const char *text)
+{
+    char *l = fdup_str(c, text);
+    if (!l) return;
+    free(f->label);
+    f->label = l;
+}
+
+static void do_input(ctx_t *c, const ui__html_token *t)
+{
+    const char *ty = attr(t, "type");
+    int kind = UI_VIEW_F_TEXT;
+    if (ty) {
+        if (ci_eq(ty, "password")) kind = UI_VIEW_F_PASSWORD;
+        else if (ci_eq(ty, "hidden")) kind = UI_VIEW_F_HIDDEN;
+        else if (ci_eq(ty, "checkbox")) kind = UI_VIEW_F_CHECK;
+        else if (ci_eq(ty, "radio")) kind = UI_VIEW_F_RADIO;
+        else if (ci_eq(ty, "submit") || ci_eq(ty, "image")) kind = UI_VIEW_F_SUBMIT;
+        else if (ci_eq(ty, "reset")) kind = UI_VIEW_F_RESET;
+        else if (ci_eq(ty, "button")) kind = UI_VIEW_F_BUTTON;
+        else if (ci_eq(ty, "file")) kind = UI_VIEW_F_UNSUPPORTED;
+    }
+    int idx = new_field(c, kind, t);
+    if (idx < 0 || kind == UI_VIEW_F_HIDDEN) return;
+    ui_view_field *f = &c->d->fields[idx];
+    if (kind == UI_VIEW_F_SUBMIT || kind == UI_VIEW_F_RESET || kind == UI_VIEW_F_BUTTON) {
+        const char *alt = attr(t, "alt");
+        set_label(c, f, attr(t, "value") ? f->value : kind == UI_VIEW_F_RESET ? "Reset"
+                        : kind == UI_VIEW_F_SUBMIT ? (alt && *alt ? alt : "Submit") : "");
+        if (c->err) return;
+    }
+    c->err = add_field_run(c, idx);
+}
+
+// ---- fields that swallow their content: <button>, <select>, <textarea> ----
+
+static void finish_option(ctx_t *c)
+{
+    if (!c->in_opt) return;
+    c->in_opt = false;
+    ui_view_field *f = &c->d->fields[c->fld];
+    ui_view_option *o = &f->options[f->noptions - 1];
+    sb_trim(&c->txt);
+    free(o->label);
+    o->label = fdup_str(c, c->txt.p ? c->txt.p : "");
+    if (!c->opt_has_value && !c->err) {
+        free(o->value);
+        o->value = fdup_str(c, o->label);
+    }
+}
+
+static void new_option(ctx_t *c, const ui__html_token *t)
+{
+    finish_option(c);
+    if (c->err) return;
+    ui_view_field *f = &c->d->fields[c->fld];
+    ui_view_option *arr = ui__view_realloc(f->options, ((size_t)f->noptions + 1) * sizeof *arr);
+    if (!arr) { c->err = ENOMEM; return; }      // one at a time: a select has few options
+    f->options = arr;
+    ui_view_option *o = &f->options[f->noptions];
+    const char *v = attr(t, "value");
+    bool sel = attr(t, "selected") != NULL;
+    *o = (ui_view_option){ .selected = sel };
+    f->noptions++;
+    o->label = fdup_str(c, "");
+    if (v) o->value = fdup_str(c, v);
+    c->opt_has_value = v != NULL;
+    c->in_opt = true;
+    c->txt.len = 0;
+    if (c->txt.p) c->txt.p[0] = 0;
+    if (sel)                                    // one choice: the last "selected" wins
+        for (int i = 0; i < f->noptions - 1; i++) f->options[i].selected = false;
+}
+
+// Ends the open button, select or textarea (also at the end of the page).
+static void finish_mode(ctx_t *c)
+{
+    if (c->mode == M_NONE) return;
+    ui_view_field *f = &c->d->fields[c->fld];
+    switch (c->mode) {
+    case M_BUTTON:
+        sb_trim(&c->txt);
+        if (c->txt.len) set_label(c, f, c->txt.p);
+        else if (!*f->label) set_label(c, f, f->kind == UI_VIEW_F_RESET ? "Reset"
+                                              : f->kind == UI_VIEW_F_SUBMIT ? "Submit" : "Button");
+        break;
+    case M_SELECT: {
+        finish_option(c);
+        bool any = false;
+        for (int i = 0; i < f->noptions; i++) any |= f->options[i].selected;
+        if (!any && f->noptions > 0) f->options[0].selected = true;
+        break;
+    }
+    case M_TEXTAREA:
+        free(f->value);
+        f->value = fdup_str(c, c->txt.p ? c->txt.p : "");
+        break;
+    }
+    c->mode = M_NONE;
+    c->txt.len = 0;
+    if (c->txt.p) c->txt.p[0] = 0;
+}
+
+static void begin_mode(ctx_t *c, int mode, int kind, const ui__html_token *t)
+{
+    finish_mode(c);
+    if (c->err) return;
+    int idx = new_field(c, kind, t);
+    if (idx < 0) return;
+    if (!c->err) c->err = add_field_run(c, idx);
+    if (c->err) return;
+    c->mode = mode;
+    c->fld = idx;
+    c->txt.len = 0;
+    if (c->txt.p) c->txt.p[0] = 0;
+    c->ta_first = true;
+}
+
+// While a button, select or textarea is open its content is not page text.
+// True when the token was consumed; false: finish_mode() ran and the token goes on.
+static bool field_token(ctx_t *c, const ui__html_token *t)
+{
+    const char *nm = t->kind == UI__HTML_TEXT ? "" : t->name;
+    switch (c->mode) {
+    case M_TEXTAREA:
+        if (t->kind == UI__HTML_END && strcmp(nm, "textarea") == 0) { finish_mode(c); return true; }
+        for (size_t i = 0; t->kind == UI__HTML_TEXT && i < t->len && !c->err; i++) {
+            if (t->text[i] == '\r') continue;
+            if (c->ta_first && t->text[i] == '\n') { c->ta_first = false; continue; }
+            c->ta_first = false;
+            c->err = sb_put(&c->txt, t->text[i]);
+        }
+        return true;
+    case M_BUTTON:
+        if (t->kind == UI__HTML_TEXT) { c->err = sb_collapse(&c->txt, t->text, t->len); return true; }
+        if (strcmp(nm, "button") == 0 && t->kind == UI__HTML_END) { finish_mode(c); return true; }
+        if (t->kind == UI__HTML_START ? strcmp(nm, "button") != 0 : strcmp(nm, "form") != 0) return true;
+        finish_mode(c);
+        return false;
+    case M_SELECT:
+        if (t->kind == UI__HTML_TEXT) {
+            if (c->in_opt) c->err = sb_collapse(&c->txt, t->text, t->len);
+            return true;
+        }
+        if (t->kind == UI__HTML_START) {
+            if (strcmp(nm, "option") == 0) { new_option(c, t); return true; }
+            if (strcmp(nm, "optgroup") == 0) { finish_option(c); return true; }
+        } else {
+            if (strcmp(nm, "select") == 0) { finish_mode(c); return true; }
+            if (strcmp(nm, "option") == 0 || strcmp(nm, "optgroup") == 0) { finish_option(c); return true; }
+            if (strcmp(nm, "form") != 0) return true;
+        }
+        finish_mode(c);                         // another element ends the select
+        return false;
+    }
+    return false;
+}
+
 // ---- tables ----
 
 static int cell_begin(ctx_t *c, const ui__html_token *t, bool th)
@@ -616,6 +877,10 @@ static void pop_entry(ctx_t *c)
     if (c->err) return;
     c->align = e.prev_align;
     switch (e.tag) {
+    case T_FORM:
+        c->form = -1;
+        block_break(c);
+        break;
     case T_BLOCK: case T_P: case T_CAPTION:
         block_break(c);
         break;
@@ -795,6 +1060,30 @@ static void start(ctx_t *c, const ui__html_token *t)
     case T_TITLE:
         if (!c->title_done) c->in_title = true;
         break;
+    case T_FORM:
+        end_tag(c, T_FORM, 0);
+        block_break(c);
+        new_form(c, t);
+        push(c, T_FORM, 0, false);
+        break;
+    case T_INPUT:
+        do_input(c, t);
+        break;
+    case T_SELECT:
+        begin_mode(c, M_SELECT, UI_VIEW_F_SELECT, t);
+        break;
+    case T_TEXTAREA:
+        begin_mode(c, M_TEXTAREA, UI_VIEW_F_TEXTAREA, t);
+        break;
+    case T_BUTTON: {
+        const char *ty = attr(t, "type");
+        begin_mode(c, M_BUTTON, ty && ci_eq(ty, "reset") ? UI_VIEW_F_RESET
+                              : ty && ci_eq(ty, "button") ? UI_VIEW_F_BUTTON : UI_VIEW_F_SUBMIT, t);
+        break;
+    }
+    case T_OPTION: case T_OPTGROUP:             // outside a select: plain blocks
+        block_break(c);
+        break;
     case T_BR:
         if (c->pre) { c->err = add_text(c, "\n", 1); break; }
         if (has_runs(c)) c->pend_break = true;
@@ -933,7 +1222,10 @@ static void end(ctx_t *c, const ui__html_token *t)
         c->in_title = false;
         if (c->title.len) c->title_done = true;
         break;
-    case T_BLOCK: case T_P: case T_CAPTION:
+    case T_OPTION: case T_OPTGROUP:
+        block_break(c);
+        break;
+    case T_BLOCK: case T_P: case T_CAPTION: case T_FORM:
     case T_UL: case T_OL: case T_LI: case T_DT: case T_DD: case T_BQ: case T_TABLE:
     case T_TR: case T_TD: case T_PRE: case T_H: case T_A: case T_INL:
         end_tag(c, tag, arg);
@@ -1160,6 +1452,8 @@ static int on_token(void *ctx, const ui__html_token *t)
     ctx_t *c = ctx;
     if (c->err) return c->err;
     if (hidden_token(c, t)) return 0;
+    if (c->mode != M_NONE && field_token(c, t)) return c->err;
+    if (c->err) return c->err;
     if (c->buffering) {
         if ((c->err = tb_add(c, t))) return c->err;
         if (t->kind == UI__HTML_START && !t->self_closing && strcmp(t->name, "table") == 0) c->tb_depth++;
@@ -1248,6 +1542,7 @@ int ui__view_parse_html(ui_view_model *d, const char *html, size_t len, const ch
     c->cell = -1;
     c->row = -1;
     c->last_space = true;
+    c->form = -1;
     ui__html_tok tok;
     ui__html_tok_init(&tok, cs, on_token, c);
     int rc = ui__html_tok_feed(&tok, html, len);
@@ -1255,6 +1550,7 @@ int ui__view_parse_html(ui_view_model *d, const char *html, size_t len, const ch
     ui__html_tok_free(&tok);
     if (!c->err && rc == 0) {
         if (c->buffering) finish_table(c, false);
+        finish_mode(c);
         while (c->depth > 0 && !c->err) pop_entry(c);
         if (!c->err) end_block(c);
         // Anchors with no text after them point at the end of the last block.
@@ -1271,6 +1567,7 @@ int ui__view_parse_html(ui_view_model *d, const char *html, size_t len, const ch
     free(c->tbuf);
     free(c->toff);
     free(c->title.p);
+    free(c->txt.p);
     free(c->head_id);
     free(c->cells);
     free(c);

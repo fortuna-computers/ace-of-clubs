@@ -128,7 +128,11 @@ static void test_send_receive(void)
     CHECK(mq_getattr(q, &now) == 0 && now.mq_flags == 0 && now.mq_maxmsg == 2);
 
     // A blocking receive with a deadline gives up with ETIMEDOUT.
-    struct timespec t0, t1, until;
+    // The deadline is on CLOCK_REALTIME (POSIX), but the elapsed time is read
+    // on CLOCK_MONOTONIC: NTP or a clock set can step the realtime clock
+    // during the wait and would put the measure outside the window.
+    struct timespec t0, m0, m1, until;
+    clock_gettime(CLOCK_MONOTONIC, &m0);
     clock_gettime(CLOCK_REALTIME, &t0);
     until = t0;
     until.tv_nsec += 300 * 1000000L;
@@ -138,8 +142,8 @@ static void test_send_receive(void)
     }
     errno = 0;
     CHECK(mq_timedreceive(q, buf, sizeof buf, NULL, &until) == -1 && errno == ETIMEDOUT);
-    clock_gettime(CLOCK_REALTIME, &t1);
-    long ms = (t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+    clock_gettime(CLOCK_MONOTONIC, &m1);
+    long ms = (m1.tv_sec - m0.tv_sec) * 1000 + (m1.tv_nsec - m0.tv_nsec) / 1000000;
     CHECK(ms >= 250 && ms < 1000);
     // A deadline in the past still succeeds when it need not wait.
     CHECK(mq_timedsend(q, "late", 4, 0, &t0) == 0);

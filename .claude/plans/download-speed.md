@@ -105,16 +105,18 @@ plan's `/tmp/r1m.bin` truncated at 1029120 bytes). 1 MB = 1048576 bytes; KB/s = 
 | 8 | `ftp -q` loopback (`ftpserv.lua`, root on /sd) | /dev/null | 3.7 s | 275 | |
 | 8 | same | /sd | 5.0 s | 205 | 5.03 and 5.03 s |
 | 10 | `nc` upload board to PC | - | 4.4 s | 233 | from /sd |
-| 9 | `ftpwin` by hand | /sd | not done | | needs Andre and the WM (test mode forces `sh`) |
+| 9 | `ftpwin` by hand (WM running, loopback `ftpserv.lua`, root on /sd) | /sd | ~5 s (Andre, stopwatch, one run) | ~205 | same as the CLI `ftp` on loopback: the GUI adds no visible cost |
 
 RSSI / channel: -35 to -40 dBm, channel 11 (strong). Ping RTT to the PC: 10.5 ms
 (min 10.3, max 10.8); the first ping after boot took 77 ms and one of two was lost.
 Internal RAM free before / with the larger window: not measured (step 6 not done).
 
 ### Reading
-- **The 33 KB/s (1 MB in ~30 s) did not reproduce in any CLI path**: every path ran at
-  130-450 KB/s. The slow case Andre saw is probably the GUI (`ftpwin`, WM running,
-  card traffic) or a different server/network; step 9 should be run by hand.
+- **The 33 KB/s (1 MB in ~30 s) did not reproduce**: every CLI path ran at 130-450 KB/s
+  and `ftpwin` (step 9) took ~5 s for 1 MB, as the CLI does. The slow case Andre saw
+  needs another cause: a different server or network path (internet, a slow PC),
+  a larger or fragmented file, or a longer transfer (the 4 MB `nc` run dropped to
+  275 KB/s). Ask Andre which download it was.
 - **Network ceiling ~420 KB/s** (`nc`/`fetch` to /dev/null). With the default TCP
   window (~5.7 KB) and RTT 10.5 ms the window-limited rate is ~540 KB/s, so the
   window is the likely cap, not the radio. Step 6 (bigger window) would confirm it.

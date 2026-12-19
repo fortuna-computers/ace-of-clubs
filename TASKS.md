@@ -42,7 +42,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.58b SDK: `ace_library`, `USES`/`ACE_USES` in CMake and make, versioned names, functions-only symbol check, `doc/developer/shared-libraries.md`. After 16.58a. | plan: shared-libs-sdk | M |  |
 | &nbsp;&nbsp;&nbsp;16.58c `libwm` and `libui`: every `/sys` window program, game and the Lua `ui.so`/`game.so` switch; flash before/after; full battery. After 16.58b. | plan: shared-libs-ui | M |  |
 | &nbsp;&nbsp;&nbsp;16.58d `libz`, `libimage`, `libuiview`, `libuicode`, `libuiterm` and their programs; flash before/after. After 16.58c. | plan: shared-libs-rest | M |  |
-| 16.59 Test programs out of the user ROM image: `/sys/tests` (2.45 MB) only in test builds or on the SD card; the board battery keeps working. |  |  |  |
+| 16.59 Test programs out of the user ROM image: `/sys/tests` becomes one compressed `/sys/tests.tgz` that the board runner unpacks to `/sd/tests`; the samples users run move to `/sys/demos`. Saves ~0.5 MB now (~1 MB after 16.58c). After 16.58a. Decisions: DECISIONS "Test programs as an archive (16.59)". | plan: tests-archive | M |  |
 | 16.60 Compressed executables in the ROM disk, opt-in per program (a build flag, maybe a new executable type): `/sys` inflates them on load (chip ROM `tinfl`). ~45% smaller per file; costs load time. Reuses 16.61's mechanism: left is flagging programs in `rom.cmake` and measuring load time. After 16.58, 16.59 and 16.61, if still needed. |  |  |  |
 | 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks (`doc/**/*.md`, ~1.19 MB -> ~0.48 MB) on `open`; image format 2. 16.60 then reuses it. | plan: rom-compress | S |  |
 

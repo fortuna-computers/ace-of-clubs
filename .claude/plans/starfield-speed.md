@@ -1,0 +1,123 @@
+# Plan: starfield stutter (16.63a measure, 16.63b fix)
+
+## Goal
+
+Andre (2026-12-19): the starfield screen saver, started from Settings' Preview,
+stutters visibly, which makes it unusable. Find out why with numbers (16.63a), then
+fix it by the rule below (16.63b). The two subtasks share this file: 16.63a leaves it
+in place and adds its results under "Results"; 16.63b deletes it.
+
+## Decisions
+
+modules/apps/game.md "Starfield stutter (16.63)" (measure first; no change to `game.h`;
+pixel merging inside the library if the link is the limit). Nothing to add here.
+
+## What the code does today (checked 2026-12-19)
+
+- `programs/scrsavers/starfield/starfield.c:30-41`: each frame is `game_clear` plus one
+  command per visible star: `game_pixel` (0x21, 6 bytes) or a 2x2 `game_rect` (0x27,
+  11 bytes); 200 stars (`starfield_sky.h:6`), so ~1.2-1.4 KB a frame.
+- `sdk/game/game_main.c:300-370` (`game_run`): fixed 60 Hz update step, at most
+  `GCLOCK_MAX_STEPS` 4 per iteration (`game_internal.h:9`). It draws only when no
+  frame is waiting to be shown (`GPACE_MAX_IN_FLIGHT` 1, `game_internal.h:36`);
+  a "frame shown" event that does not come within `GPACE_TIMEOUT_US` (100 ms,
+  `game_internal.h:37`) is given up and the loop goes on by the timer.
+- Full screen uses `sdk/game/game_backend_card.c`: frames go out over SPI (1.2 MHz,
+  ~150 KB/s: 1.3 KB is ~9 ms), and the card's events, "frame shown" included, come
+  back on its serial TX, which still shares GPIO 44 with the USB bridge: the UART
+  garbling of 16.8 (OPEN_QUESTIONS "UART garbling and the shared GPIO44", fix planned
+  as 16.8b, `plans/card-uart.md`). A garbled or lost "frame shown" costs a 100 ms stall.
+- Earlier figures (game.md "Open"): `gamesmoke` reached 60.0 fps with 2 frames in
+  flight and measured 15-34 ms (avg 33) from the swap's write to its event; the
+  library's `gametest` full screen asserts `game_fps() >= 55` with a tiny frame
+  (`programs/tests/gametest/gametest.c:337`).
+
+Suspects, in the order the numbers can tell them apart:
+1. Lost/garbled "frame shown" events (gaps of 100+ ms, worse with Wi-Fi on).
+2. The link: 1.3 KB plus one frame in flight misses VSyncs (gaps of 33 ms that
+   grow with the star count).
+3. Judder of the fixed step: a frame rate that is steady but below 60 alternates 1
+   and 2 updates per frame.
+
+## 16.63a: measure (S), then stop and report
+
+1. New by-hand test program `programs/tests/starbench/starbench.c` (like
+   `gamesmoke`: built by `kernel/main/rom.cmake`, uses `game`, with
+   `programs/scrsavers/starfield/starfield_sky.c` among its sources, goes in
+   `/sys/tests.tgz` like the other test programs, 16.59).
+   - `starbench [-n STARS] [-s SECONDS]`: STARS 0-200 (default 200: draws the first
+     STARS stars of the sky; 0 = clear only), SECONDS 1-60 (default 5). Same update,
+     draw and speed as `starfield.c`, `GAME_FULLSCREEN`, quits on a key after the
+     time is up or on any key before. Bad arguments: usage on stderr, exit 2.
+   - It measures from its own callbacks (no library change): the time between
+     consecutive `draw` calls and the number of `update` calls between them, and the
+     bytes it asked for per frame (6 per pixel, 11 per rect, 2 for the clear).
+   - At the end it prints one block to stdout:
+     ```
+     starbench: 200 stars, 5000 ms, ~1250 bytes/frame
+     frames 237 (47.4 fps), updates 300, game_fps 48
+     gaps ms: <=20 180, <=36 40, <=60 10, <=110 5, >110 2, max 143
+     updates/frame: 0 3, 1 150, 2 80, 3 2, 4 2
+     ```
+2. Host test: the argument parsing and the histogram helpers if they live in a pure
+   file (`starbench_stats.c`), with `make test`. No board test file: it is a by-hand
+   program (add it to COVERAGE's list of by-hand programs is TEST's job; say so in
+   the commit message).
+3. Board runs. Ask Andre to run them at the board with the WM up (the same path as
+   the Preview: the WM lends the card) and paste the output, or run them over the
+   UART yourself if the runner can start the WM:
+   - Wi-Fi on: `starbench -n 200`, `-n 100`, `-n 0`.
+   - Wi-Fi off (`wifi off`): the same three.
+   - Also start the saver from Settings' Preview and have Andre say if it looks the
+     same as `starbench -n 200` (if it is worse only there, that is R3 below).
+   - Note any `game: the card's event stream is out of step` lines on stderr.
+4. Put the numbers under "Results" below, pick the rule that matches, commit
+   (`16.63a: starbench, starfield measured`) and **stop**: tell Andre the numbers
+   and the rule chosen before 16.63b is developed.
+
+## 16.63b: fix (S), by the rule the numbers match
+
+- **R1, lost events** (gaps >110 ms, fewer or none with Wi-Fi off): the real fix is
+  16.8b (rewire). Until then, in `game_internal.h` lower `GPACE_TIMEOUT_US` to the
+  smallest value (try 50 ms, then 34 ms) that removes the >110 ms gaps without lowering
+  `-n 0`'s fps or causing "out of step". `sdk/game/test/` has pacing tests on
+  `gpace_*` (pure): update the give-up case to the new constant.
+- **R2, the link** (gaps of 21-36 ms that grow with STARS, few above 60):
+  1. Full screen only: allow 2 frames in flight (`gamesmoke` did 60 fps so). Make
+     `GPACE_MAX_IN_FLIGHT` a field the backend gives (card backend 2, WM window 1)
+     rather than a second constant; host tests of `gpace` for 2 in flight. Measure.
+  2. If not yet steady: pixel merging in `sdk/game/game_draw.c`. `game_pixel`
+     appends to the last command when that command is a 0x22 (pixels, same color)
+     of the same color with count < 65535, opened by the previous `game_pixel` in the
+     same buffer (remember its offset; any other command, a flush or a reset ends the
+     run); otherwise it starts a new 0x22 of count 1 (4 + 4 bytes; `fc_pixels` in
+     `sdk/fortuna_client/fortuna_client.h:117` for the layout). Then `starfield.c`
+     draws in three passes, one per color, its 1-pixel stars first and the 2x2 rects
+     after. Host test in `sdk/game/test/`: consecutive same-color pixels make one
+     0x22 with the right count and points; a color change, a rect between, and a
+     flush each start a new one; the bytes match `fc_pixels`'. `doc/game/game-h.md`:
+     one line under `game_pixel` that runs of same-color pixels are sent as one
+     command (cheaper per pixel).
+- **R3, only the Preview stutters**: report to Andre what differs (Settings or the WM
+  drawing while the card is lent) and stop; no fix in this task.
+- **R4, steady below 60** (gaps mostly in one bucket, updates/frame alternating 1 and
+  2): `starfield.c` calls `game_set_fps(30)` when 60 is out of reach. Choose it from
+  the numbers; do not measure at run time.
+
+Whichever applies: rerun `starbench -n 200` (Wi-Fi on) and the Preview, put before and
+after in the commit message, add the figures to game.md "Open" (replacing nothing),
+and delete this file. If the board battery's `scrsaver.t`, `game.t`, `gamelua.t`
+run, they must not get worse than `FAILURE.md` (game.t:22 and gamelua.t:9 fail
+already).
+
+## Docs
+
+- 16.63a: none (`starbench` is a test program, no `doc/` page, like `gamesmoke`).
+- 16.63b: `doc/game/game-h.md` only for R2.2. `doc/user/apps/gui/screensaver.md` does
+  not change.
+
+## Results (16.63a fills this in)
+
+## Open
+
+- Whether `starbench` joins the battery (like `gamesmoke`, game.md "Open").

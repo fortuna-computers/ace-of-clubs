@@ -18,7 +18,8 @@ key, mouse button, mouse move or wheel turn. It makes no sound.
 
 The window manager starts the saver once the keyboard and mouse have been idle
 for `wm.screensaver_minutes` minutes (default 10; 0 turns it off). `wm.screensaver`
-names the program (a file name, no folder; `none` or unset turns it off). Both
+names the program (a file name, no folder; unset means `starfield`, `none` turns it off). The
+[Settings](settings.md) app's Screen saver page edits both keys and previews a saver. Both
 keys are read at start and by `wm reload`, which restarts the idle count. The
 saver does not start while another program has the card full screen. A saver
 that cannot start (a missing file, say) is logged (`screensaver: couldn't start`)

@@ -3,6 +3,7 @@
 #include <size_util.h>
 
 #include <ctype.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -466,4 +467,74 @@ void stx_mem_colors(const ace_mem_part_t *parts, int n, int *colors)
             next++;
         }
     }
+}
+
+// ---- Screen saver page (task 9.29c) -------------------------------------------------------------
+
+bool stx_saver_name_ok(const char *name)
+{
+    size_t n = strlen(name);
+    if (n == 0 || n >= STX_SAVER_NAME_MAX || strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
+        return false;
+    for (size_t i = 0; i < n; i++)
+        if (!isalnum((unsigned char)name[i]) && name[i] != '.' && name[i] != '_' && name[i] != '-')
+            return false;
+    return true;
+}
+
+static int saver_add(const char *dir, char names[][STX_SAVER_NAME_MAX], int n, int max)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL)
+        return n;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL && n < max) {
+        if (!stx_saver_name_ok(e->d_name))
+            continue;
+        int at = 0;   // sorted insert; skip a repeat
+        while (at < n && strcmp(names[at], e->d_name) < 0)
+            at++;
+        if (at < n && strcmp(names[at], e->d_name) == 0)
+            continue;
+        memmove(names[at + 1], names[at], (size_t)(n - at) * STX_SAVER_NAME_MAX);
+        memcpy(names[at], e->d_name, strlen(e->d_name) + 1);   // fits: the name check bounds it
+        n++;
+    }
+    closedir(d);
+    return n;
+}
+
+int stx_saver_list(const char *dir_a, const char *dir_b, char names[][STX_SAVER_NAME_MAX], int max)
+{
+    int n = saver_add(dir_a, names, 0, max);
+    return saver_add(dir_b, names, n, max);
+}
+
+void stx_saver_label(const char *name, char *out, size_t size)
+{
+    snprintf(out, size, "%s", name);
+    if (size > 0)
+        out[0] = (char)toupper((unsigned char)out[0]);
+}
+
+const int stx_saver_minutes[STX_SAVER_MINUTES] = { 1, 2, 3, 5, 10, 15, 20, 30, 60 };
+
+int stx_saver_minutes_index(const char *value)
+{
+    char *end;
+    long v = strtol(value, &end, 10);
+    if (end == value || *end != '\0')
+        return -1;
+    for (int i = 0; i < STX_SAVER_MINUTES; i++)
+        if (stx_saver_minutes[i] == v)
+            return i;
+    return -1;
+}
+
+void stx_saver_custom_text(const char *value, char *out, size_t size)
+{
+    if (strcmp(value, "0") == 0)
+        snprintf(out, size, "Custom (0 = off)");
+    else
+        snprintf(out, size, "Custom (%s minutes)", value);
 }

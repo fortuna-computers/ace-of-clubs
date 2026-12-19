@@ -20,6 +20,7 @@ The pages:
 - **Appearance**: a **theme** and every color of the menu bar, menus, title
   bars and windows, plus the font of the menu bar and title bars, and the colors of the system
   monitor panel on the desktop.
+- **Screen saver**: which [screen saver](screensaver.md) starts when the computer is idle, and after how long.
 - **Date & time**: set the clock by hand, the UTC offset, network time (NTP)
   and the format of the clock in the menu bar.
 - **System**: the hostname and the SD card.
@@ -89,6 +90,19 @@ The pages:
   (enabled only with no drive). **Delete now** asks first, since every file on `/tmp` is lost; if
   programs have files open on it, a second question offers to delete anyway (they get errors).
   Both act at once and are not part of Apply. To resize the drive, delete it and create it again.
+
+### Screen saver
+
+- **Screen saver** lists **None** and the programs in `/sys/scrsavers` and `/sd/scrsavers`, merged
+  and sorted, with the first letter capitalized (`starfield` shows as Starfield). It sets
+  `wm.screensaver` (the file name; None writes `none`). A file name that is in neither folder shows
+  as **Missing (name)** and the window manager logs it when it tries to start it.
+- **Start after** (1, 2, 3, 5, 10, 15, 20, 30 or 60 minutes) sets `wm.screensaver_minutes`. A value in
+  the file that is not in the list shows as **Custom (N minutes)**. It is disabled with None.
+- **Preview** runs the chosen saver now, applied or not (disabled with None). Any key or mouse
+  action after its first half second ends it.
+- Both keys are saved with **Apply**, and the window manager reads them at once. **Restore defaults**
+  unsets both (Starfield after 10 minutes).
 
 ### Processes
 

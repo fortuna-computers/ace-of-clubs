@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "settings_model.h"
 #include "settings_text.h"
@@ -646,6 +647,67 @@ static void test_by_process(void)
     assert(n == 3 && out[1].bytes == 0);
 }
 
+static void test_saver_text(void)
+{
+    assert(stx_saver_name_ok("starfield") && stx_saver_name_ok("a.b_c-1"));
+    assert(!stx_saver_name_ok("") && !stx_saver_name_ok(".") && !stx_saver_name_ok(".."));
+    assert(!stx_saver_name_ok("a/b") && !stx_saver_name_ok("a b"));
+    char big[40];
+    memset(big, 'a', 32);
+    big[32] = '\0';
+    assert(!stx_saver_name_ok(big));
+
+    char label[16];
+    stx_saver_label("starfield", label, sizeof label);
+    assert(!strcmp(label, "Starfield"));
+    stx_saver_label("Maze", label, sizeof label);
+    assert(!strcmp(label, "Maze"));
+    stx_saver_label("x", label, 1);   // truncated to nothing, not a crash
+    assert(label[0] == '\0');
+
+    // Two folders merged, sorted, no repeats, unfit names left out, a missing folder empty.
+    char da[] = "/tmp/stx_saver_a_XXXXXX", db[] = "/tmp/stx_saver_b_XXXXXX";
+    assert(mkdtemp(da) != NULL && mkdtemp(db) != NULL);
+    const char *in_a[] = { "starfield", "maze", "bad name" }, *in_b[] = { "maze", "aurora" };
+    char path[96];
+    for (int i = 0; i < 3; i++) {
+        snprintf(path, sizeof path, "%s/%s", da, in_a[i]);
+        fclose(fopen(path, "w"));
+    }
+    for (int i = 0; i < 2; i++) {
+        snprintf(path, sizeof path, "%s/%s", db, in_b[i]);
+        fclose(fopen(path, "w"));
+    }
+    char names[STX_SAVERS_MAX][STX_SAVER_NAME_MAX];
+    int n = stx_saver_list(da, db, names, STX_SAVERS_MAX);
+    assert(n == 3 && !strcmp(names[0], "aurora") && !strcmp(names[1], "maze") &&
+           !strcmp(names[2], "starfield"));
+    n = stx_saver_list("/tmp/stx_saver_missing", db, names, STX_SAVERS_MAX);
+    assert(n == 2 && !strcmp(names[0], "aurora") && !strcmp(names[1], "maze"));
+    assert(stx_saver_list(da, db, names, 2) == 2);   // the cap
+    assert(stx_saver_list("/tmp/stx_saver_missing", "/tmp/stx_saver_missing2", names, 4) == 0);
+    for (int i = 0; i < 3; i++) {
+        snprintf(path, sizeof path, "%s/%s", da, in_a[i]);
+        remove(path);
+    }
+    for (int i = 0; i < 2; i++) {
+        snprintf(path, sizeof path, "%s/%s", db, in_b[i]);
+        remove(path);
+    }
+    rmdir(da);
+    rmdir(db);
+
+    assert(stx_saver_minutes_index("1") == 0 && stx_saver_minutes_index("10") == 4);
+    assert(stx_saver_minutes_index("60") == STX_SAVER_MINUTES - 1);
+    assert(stx_saver_minutes_index("7") == -1 && stx_saver_minutes_index("0") == -1);
+    assert(stx_saver_minutes_index("") == -1 && stx_saver_minutes_index("10x") == -1);
+    char t[32];
+    stx_saver_custom_text("7", t, sizeof t);
+    assert(!strcmp(t, "Custom (7 minutes)"));
+    stx_saver_custom_text("0", t, sizeof t);
+    assert(!strcmp(t, "Custom (0 = off)"));
+}
+
 int main(void)
 {
     test_model();
@@ -665,6 +727,7 @@ int main(void)
     test_ramdisk_text();
     test_memory_text();
     test_by_process();
+    test_saver_text();
     puts("test_settings: ok");
     return 0;
 }

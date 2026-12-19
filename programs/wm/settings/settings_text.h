@@ -97,3 +97,20 @@ int stx_mem_by_process(const ace_proc_info_t *rows, int n, const ace_mem_part_t 
 #define STX_MEM_FREE       (-1)   // drawn as the black of the bar's inside
 // One color per part: used parts take 8, 9, 3, 6, 12, 14 in order (then 14 again).
 void stx_mem_colors(const ace_mem_part_t *parts, int n, int *colors);
+
+// ---- Screen saver page (task 9.29c) -------------------------------------------------------------
+#define STX_SAVER_NAME_MAX 32
+#define STX_SAVERS_MAX 16
+// A plain file name the WM accepts: letters, digits, '.', '_', '-'; not "." or "..", under 32 chars.
+bool stx_saver_name_ok(const char *name);
+// The names of the files in two folders (a missing folder counts as empty), merged, sorted, with
+// no repeats and no unfit names. Returns how many it wrote (at most max).
+int stx_saver_list(const char *dir_a, const char *dir_b, char names[][STX_SAVER_NAME_MAX], int max);
+// "starfield" -> "Starfield".
+void stx_saver_label(const char *name, char *out, size_t size);
+// The "Start after" items, in minutes, and the place of a file value in them (-1: not there).
+extern const int stx_saver_minutes[];
+enum { STX_SAVER_MINUTES = 9 };
+int stx_saver_minutes_index(const char *value);
+// The item for a value the list lacks: "Custom (7 minutes)"; "Custom (0 = off)" for 0.
+void stx_saver_custom_text(const char *value, char *out, size_t size);

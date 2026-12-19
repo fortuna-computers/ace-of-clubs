@@ -88,6 +88,14 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.17e `weather`: placeholder icons and big digits drawn in code (9.15 moves them into the sheet). | plan: weather | M |  |
 | 14.12 SSH server. (was 8.7; moved from Far future) |  |  |  |
 
+### 18. Emulators
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 14.26 CP/M emulator: a Z80 running CP/M in the terminal, disks as files on `/sd` (candidate: RunCPM, MIT; needs OK; moved from Far future). |  |  |  |
+| 14.27 CHIP-8 emulator (CHIP-8, SUPER-CHIP, XO-CHIP), on the game library, written by us. (moved from Far future) |  |  |  |
+
+
 # Far future
 
 | Task | Planned | Effort | Model |
@@ -112,8 +120,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | 14.20 Music tracker: compose chiptunes on the audio channels → needs 11. |  |  |  |
 | 14.22 Rotary encoder for volume (click = mute), on a future board version → needs free GPIOs. (was 11.5) |  |  |  |
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
-| 14.26 CP/M emulator: a Z80 running CP/M in the terminal, disks as files on `/sd` (candidate: RunCPM, MIT; needs OK). |  |  |  |
-| 14.27 CHIP-8 emulator (CHIP-8, SUPER-CHIP, XO-CHIP), on the game library, written by us. |  |  |  |
 
 # Part 2: Done
 

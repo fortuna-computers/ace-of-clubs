@@ -18,23 +18,21 @@ the Bookmarks menu; plan `web-browser.md`).
    | DuckDuckGo HTML | `https://html.duckduckgo.com/html/` |
    | Wiby (search for simple pages) | `https://wiby.me/` |
    | 68k.news | `http://68k.news/` |
-   | 68k.news Brasil | `http://68k.news/index.php?loc=BR` (check the edition parameter on the site; the language follows the edition) |
+   | 68k.news Brasil (Brazilian news in Portuguese) | `http://68k.news/index.php?loc=BR` (check the edition parameter on the site; the language follows the edition) |
    | CNN Lite | `https://lite.cnn.com/` |
    | NPR Text | `https://text.npr.org/` |
    | Legible News | `https://legiblenews.com/` |
-   | BBC News Brasil | `https://www.bbc.com/portuguese` |
-   | Agência Brasil | `https://agenciabrasil.ebc.com.br/` |
+   | LWN.net (Linux news) | `https://lwn.net/` |
    | Hacker News | `https://news.ycombinator.com/` |
    | Lobsters | `https://lobste.rs/` |
    | Wikipedia | `https://en.m.wikipedia.org/` |
-   | Wikipédia em português | `https://pt.m.wikipedia.org/` |
    | Project Gutenberg | `https://www.gutenberg.org/` |
    | textfiles.com | `http://textfiles.com/` |
    | The first website (CERN) | `http://info.cern.ch/` |
 
-   Brazilian news (Andre asked for it): if both BBC News Brasil and Agência Brasil fail, try
-   Poder360 (`https://www.poder360.com.br/`) and Folha (`https://www.folha.uol.com.br/`); keep
-   at least the 68k.news Brasil edition. Titles are UTF-8 (`Wikipédia`, `Agência`).
+   Andre asked for exactly one Brazilian news site (in Portuguese) and one Linux news site.
+   If the 68k.news Brasil edition fails, use Agência Brasil (`https://agenciabrasil.ebc.com.br/`);
+   if LWN fails, Linux Today (`https://www.linuxtoday.com/`). Titles are UTF-8.
 2. `programs/etc/web/bookmarks`: the list in `sdk/util/bookmarks.h`'s format (URL, a tab, the
    title, one per line), in the order above. Add `etc/web` to `rom_subdirs`
    (`kernel/main/rom.cmake:283`, as `etc/httpd`).

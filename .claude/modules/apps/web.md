@@ -41,6 +41,6 @@ Plans: `web-http.md` (17.5a-b), `web-browser.md` (17.5c1-e2).
     `web URL` (until now they were copied to the clipboard).
   - **Later, own tasks:** tabs, history kept across sessions, a cookie manager.
   - **Name** `web` (`programs/wm/web/`, `/sys/wm/web`), Start menu `[Internet]` > Web.
-- **2026-12-19, Default bookmarks (17.5f).** (Andre.) A ROM data file `/sys/etc/web/bookmarks` (`bookmarks.h` format) is loaded when `$HOME/.web-bookmarks` does not exist; the first change saves to `$HOME`, so deleted defaults stay deleted. Why: the list is data, not code, and changes without rebuilding `web` (rejected: compiled into `web.c`; a fixed "Suggested" submenu). The list: simple-HTML sites that look good without CSS or JavaScript, English and Brazilian Portuguese news (plan `web-bookmarks.md`).
+- **2026-12-19, Default bookmarks (17.5f).** (Andre.) A ROM data file `/sys/etc/web/bookmarks` (`bookmarks.h` format) is loaded when `$HOME/.web-bookmarks` does not exist; the first change saves to `$HOME`, so deleted defaults stay deleted. Why: the list is data, not code, and changes without rebuilding `web` (rejected: compiled into `web.c`; a fixed "Suggested" submenu). The list: simple-HTML sites that look good without CSS or JavaScript, English news, one Brazilian news site in Portuguese and one Linux news site (plan `web-bookmarks.md`).
 
 ## Open questions

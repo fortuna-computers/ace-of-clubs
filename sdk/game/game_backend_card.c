@@ -22,6 +22,7 @@ static FcParser parser;
 static uint8_t slot_used[SLOTS / 8];
 static uint8_t rbuf[256];       // bytes read, not parsed yet
 static size_t rpos, rlen;
+static bool pointer_hidden;     // game_pointer(false): hidden while the card is ours
 
 // Frame statistics for GAME_STATS (16.63): printed at close, to tell lost
 // "frame shown" events (the card or the link) from late ones (the pacing).
@@ -148,6 +149,18 @@ static int query_info(FcInfo *info)
     }
 }
 
+static int send_pointer(bool show)
+{
+    uint8_t b[4];
+    return send_cmd(b, fc_pointer(b, sizeof b, show));
+}
+
+int gb_card_pointer(bool show)
+{
+    pointer_hidden = !show;
+    return fd >= 0 ? send_pointer(show) : 0;
+}
+
 static void stats_swap(void)
 {
     st.swaps++;
@@ -201,6 +214,11 @@ static void c_close(void)
     if (fd < 0)
         return;
     stats_print();
+    // The card keeps a hidden pointer hidden across mode switches: show it
+    // before the card goes back (the WM and the kernel also show it when
+    // they take the card, for a game that ends without closing).
+    if (pointer_hidden)
+        (void)send_pointer(true);
     uint8_t b[8];
     // Frame events off first: nothing is left to read once the fd is closed.
     if (fc_frame_events(b, sizeof b, 0, false) > 0)
@@ -247,6 +265,8 @@ static int c_open(const char *title, int w, int h)
         fprintf(stderr, "game: the card refused 320x240 double-buffered (mode %d, resolution %d)\n",
                 info.mode, info.resolution);
         err = ENOMEM;
+    } else if (pointer_hidden && send_pointer(false) < 0) {
+        err = errno;
     }
     if (err) {
         c_close();

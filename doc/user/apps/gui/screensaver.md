@@ -12,7 +12,8 @@ You can run it by hand, from the shell:
 It takes no arguments (`starfield x` prints `usage: starfield` and exits 2). It
 takes the card full screen (through the window manager when one runs, or
 directly when not), ignores input for its first half second, then ends on any
-key, mouse button, mouse move or wheel turn. It makes no sound.
+key, mouse button, mouse move or wheel turn. It hides the mouse pointer while it
+runs and makes no sound.
 
 ## When it starts
 

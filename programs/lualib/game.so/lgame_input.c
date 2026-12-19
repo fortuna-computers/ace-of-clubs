@@ -118,9 +118,18 @@ static int mouse_is_down(lua_State *L)
     return 1;
 }
 
+// setVisible(show): game_pointer (full screen; a window ignores it).
+static int mouse_set_visible(lua_State *L)
+{
+    luaL_checktype(L, 1, LUA_TBOOLEAN);
+    game_pointer(lua_toboolean(L, 1));
+    return 0;
+}
+
 int lgame_open_mouse(lua_State *L)
 {
     static const luaL_Reg fns[] = {
+        { "setVisible", mouse_set_visible },
         { "getPosition", mouse_get_position },
         { "isDown", mouse_is_down },
         { NULL, NULL },

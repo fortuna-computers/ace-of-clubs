@@ -371,7 +371,10 @@ static void recover(const char *why)
     if (resized)
         clis_screen_changed();
     // What the card shows now: the info case checks that it took the resolution.
+    // The pointer is shown: a full-screen program may have hidden it and
+    // ended without showing it again (killed).
     wm_cmd c = { 0 };
+    WM_CMD(c, fc_pointer, true);
     WM_CMD(c, fc_info);
     wm_cmd_flush(&c);
 }

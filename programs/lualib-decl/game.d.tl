@@ -74,6 +74,7 @@ local record game is GameCallbacks
    record Mouse
       getPosition: function(): integer, integer
       isDown: function(button: integer): boolean
+      setVisible: function(show: boolean)
    end
 
    record Timer

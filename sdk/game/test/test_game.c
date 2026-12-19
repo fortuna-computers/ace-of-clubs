@@ -528,6 +528,37 @@ static void test_card_open(void)
     CHECK(game_open("t", 2) == -1 && errno == EINVAL);  // unknown flag
 }
 
+// game_pointer (16.63): hidden at open, sent while open, shown at close.
+static void test_card_pointer(void)
+{
+    const uint8_t hide[] = { 0xF2, 0 }, show[] = { 0xF2, 1 };
+    game_pointer(false);                                // before the open: remembered
+    CHECK(open_ready() == 0);
+    card_drain();
+    CHECK(wire_has(hide, 2) && !wire_has(show, 2));
+    wire_n = 0;
+    game_pointer(true);
+    card_drain();
+    CHECK(wire_n == 2 && memcmp(wire, show, 2) == 0);
+    wire_n = 0;
+    game_pointer(false);
+    card_drain();
+    CHECK(wire_n == 2 && memcmp(wire, hide, 2) == 0);
+    wire_n = 0;
+    game_close();
+    card_drain();
+    CHECK(wire_has(show, 2));                           // shown again before the card goes back
+    close_peer();
+
+    CHECK(open_ready() == 0);                           // game_close forgot it
+    card_drain();
+    CHECK(!wire_has(hide, 2) && !wire_has(show, 2));
+    game_close();
+    card_drain();
+    CHECK(!wire_has(show, 2));                          // nothing to undo
+    close_peer();
+}
+
 static void test_card_slots(void)
 {
     CHECK(open_ready() == 0);
@@ -880,6 +911,7 @@ int main(void)
     test_loop();
     test_pace();
     test_card_open();
+    test_card_pointer();
     test_card_slots();
     test_card_loop();
     test_escape();

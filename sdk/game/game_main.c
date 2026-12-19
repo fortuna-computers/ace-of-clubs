@@ -128,6 +128,15 @@ void game_close(void)
     have_wm = false;
     fullscreen = false;
     opened = false;
+    gb_card_pointer(true);         // the card is closed: this only forgets a hidden pointer
+}
+
+void game_pointer(bool show)
+{
+    // The card backend keeps it for every switch to full screen; a window
+    // leaves the pointer to the WM.
+    if (gb_card_pointer(show) < 0)
+        fprintf(stderr, "game: the card's pointer: %s\n", strerror(errno));
 }
 
 void game_set_toggle(bool on)

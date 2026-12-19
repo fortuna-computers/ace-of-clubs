@@ -99,6 +99,7 @@ void game_set_fps(int fps);     // 1-60, default 60; a value outside is ignored 
 int game_fps(void);             // frames drawn in the last whole second
 uint32_t game_ticks(void);      // ms since game_open (CLOCK_MONOTONIC)
 bool game_key_down(uint8_t key); // held now
+void game_pointer(bool show);    // full screen: the mouse pointer shown (default) or hidden; a window ignores it
 
 // Drawing: queued into the frame, sent after draw() (or by game_flush).
 // Colors 0-15. Nothing is clipped here: the card clips to the game's area.

@@ -5,7 +5,8 @@
 //
 // Meant to be run by the window manager after the idle time (no arguments),
 // and by Settings' Preview. Full screen, silent. Ignores input for the first
-// 500 ms, so the click or key that started it does not end it.
+// 500 ms, so the click or key that started it does not end it. Hides the
+// mouse pointer (the library shows it again at the end).
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -71,6 +72,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "starfield: can't open the screen: %s\n", strerror(errno));
         return 1;
     }
+    game_pointer(false);
     sky_init(&the_sky, game_ticks() * 2654435761u + 1);
     game_callbacks cb = { update, draw, event };
     int r = game_run(&cb, NULL);

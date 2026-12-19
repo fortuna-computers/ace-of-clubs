@@ -230,8 +230,11 @@ ssize_t gfx_write(const void *buf, size_t n)
 
 int gfx_terminal_mode(void)
 {
-    uint8_t cmd[4];
-    int n = fc_mode_switch(cmd, sizeof cmd, FC_MODE_TERMINAL, FC_RESOLUTION_640X480);
+    // The pointer is shown first (the card keeps it across mode switches): a
+    // full-screen program may have hidden it and ended without showing it again.
+    uint8_t cmd[8];
+    int n = fc_pointer(cmd, sizeof cmd, true);
+    n += fc_mode_switch(cmd + n, sizeof cmd - (size_t)n, FC_MODE_TERMINAL, FC_RESOLUTION_640X480);
     xSemaphoreTake(lock, portMAX_DELAY);
     int err = 0;
     esp_err_t resync = gpu_resync();

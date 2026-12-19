@@ -213,6 +213,7 @@ typedef struct {
 } game_event;
 
 bool game_key_down(uint8_t key);
+void game_pointer(bool show);
 ```
 
 ### Description
@@ -237,6 +238,15 @@ game's 320x240 area.
 
 `game_key_down` tells whether a key is held now. When the window loses the
 keyboard, every held key gets a `KEY_UP` event first, then `FOCUS`.
+
+`game_pointer(false)` hides the mouse pointer while the game is full screen
+(a screen saver, a game played with the keyboard); `game_pointer(true)` shows
+it again. Mouse events still come while it is hidden. The choice is kept
+across switches between a window and full screen and may be made before
+`game_open`; in a window the pointer is the window manager's and stays shown.
+`game_close` shows it again and forgets the choice, and so do the window
+manager and the system when they take the card back from a game that ended
+without closing.
 
 After the card lost its images (kshell, for example) the library uploads
 them again and sends one `EXPOSE` of the whole area.

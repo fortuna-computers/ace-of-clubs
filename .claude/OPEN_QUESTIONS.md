@@ -290,3 +290,8 @@ Provisional choices made in code or tests, waiting for a decision.
 - 17.16 assumes 17.15 vendors cJSON as `sdk/cjson/` with recipe `ACE_CJSON`; if 17.15's plan names it otherwise, follow 17.15. Where: plan `news`.
 - The test hook `NEWS_API_URL` (env var) replaces the API base URL for the board test. Where: plan `news` 17.16b, `programs/wm/news/news.c`.
 - Answers capped at 1 MB, 20 articles cached, 30 headlines a page: unmeasured. Where: plan `news`.
+
+## CHIP-8 (14.27)
+- XO-CHIP's 128-bit audio pattern is approximated by one held square wave at (4000 * 2^((pitch-64)/48)) * (bit transitions in the pattern / 2) / 128 Hz, because the game library's samples don't loop. Real playback would need a looping sample or a raw PCM call in `game.h` (an interface change). Where: plan `chip8-front` 14.27c, `programs/wm/chip8/chip8.c`.
+- Per-ROM settings live in a folder index `chip8.txt` (`FILE MODE IPF QUIRKS TITLE`), our own small format instead of the community ROM database. Where: plan `chip8-picker` 14.27d, `programs/wm/chip8/chip8_index.c`.
+- SUPER-CHIP flags (FX75/FX85) are kept for the session only, not saved to a file. Where: plan `chip8-core` 14.27b.

@@ -116,7 +116,11 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | &nbsp;&nbsp;&nbsp;14.26a Collect drive A:'s files (checked under RunCPM on the PC, set up for VT100) into `programs/sh/cpm/disk/`, measure plain and deflated size; stop for Andre's OK. | plan: cpm-measure | S |  |
 | &nbsp;&nbsp;&nbsp;14.26b `cpm` program on RunCPM: console, drive table, B: on the SD, R/O A:, `cpm.t`, `doc/user/apps/shell/cpm.md` (first step is a smoke test). After 14.26a. | plan: cpm-emulator | M |  |
 | &nbsp;&nbsp;&nbsp;14.26c A: in the ROM disk (`COMPRESS`), Start menu `[Emulators]`, tests and docs. After 14.26b and 16.61. | plan: cpm-rom-drive | S |  |
-| 14.27 CHIP-8 emulator (CHIP-8, SUPER-CHIP, XO-CHIP), on the game library, written by us. (moved from Far future) |  |  |  |
+| 14.27 CHIP-8 emulator `chip8` (CHIP-8, SUPER-CHIP, XO-CHIP), on the game library, written by us; 10 games + the test suite in `/sys/chip8`. Decisions: chip8.md "CHIP-8 emulator (14.27)". Split below. | ✅ | a: S, b: M, c: M, d: S |  |
+| &nbsp;&nbsp;&nbsp;14.27a Collect the ROMs (5 classics, 5 licensed homebrew, Timendus's test suite) into `programs/chip8/` with `SOURCES.md`; stop for Andre's OK. | plan: chip8-roms | S |  |
+| &nbsp;&nbsp;&nbsp;14.27b Core interpreter (pure C, three variants, quirks), host-tested on the test-suite ROMs. After 14.27a. | plan: chip8-core | M |  |
+| &nbsp;&nbsp;&nbsp;14.27c Front end on the game library: screen diff as rectangles, keypad, buzzer, options, `-t`, `chip8.t`, `doc/user/apps/gui/chip8.md`. After 14.27b. | plan: chip8-front | M |  |
+| &nbsp;&nbsp;&nbsp;14.27d Picker, folder index `chip8.txt`, Start menu `[Emulators]`, Files opens `.ch8 .sc8 .xo8`. After 14.27c. | plan: chip8-picker | S |  |
 
 
 # Far future

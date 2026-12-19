@@ -41,7 +41,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.58 Flash-only shared libraries: ui first, then zlib, image decoders, md4c and the wm protocol as `/sys/lib/*.so`, each process loading its own copy at spawn (no RAM sharing; that stays 14.9). Saves ~1.7 MB (ui) to ~3.5–4 MB of `/sys`. Decisions: loader.md "Shared libraries (16.58)". Split below. |  |  |  |
 | 16.63 Starfield stutters from Settings' Preview (Andre, 2026-12-19): measure, then fix by the numbers (game.md "Starfield stutter (16.63)"). 16.63a `starbench` and the board runs, then stop and report; 16.63b the fix the results pick. | plan: starfield-speed | a: S, b: S |  |
 | 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks (`doc/**/*.md`, ~1.19 MB -> ~0.48 MB) on `open`; image format 2. | developed 2026-12-19 | S |  |
-| 16.63 Settings Memory page (9.28b): when the page refreshes by itself, it overwrites the bar labels (Andre, 2026-12-19). |  |  |  |
+| 16.64 Settings Memory page (9.28b): when the page refreshes by itself, it overwrites the bar labels (Andre, 2026-12-19). |  |  |  |
 
 
 

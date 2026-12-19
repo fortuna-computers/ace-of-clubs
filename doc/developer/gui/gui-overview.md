@@ -62,19 +62,31 @@ other windows leave visible. Programs with widgets do not draw: the widgets do.
 
 ## Building a GUI program
 
-Add the library to the rule's prerequisites. With make:
+Use the widget library as a [shared library](../shared-libraries.md), `ui`
+(`/sys/lib/libui.so.1`, which needs `wm`, the window manager's client). With
+make:
 
 ```make
 include path/to/sdk/ace.mk
 
-build/app: app.c $(ACE_UI) $(ACE_DEPS)
+build/app: ACE_USES = ui
+build/app: app.c $(ACE_DEPS)
 	$(ACE_LINK)
 ```
 
-`$(ACE_WM_CLIENT)` is the window manager's library alone (it brings the card's
-library too), `$(ACE_UI)` the widget library (it brings the other two) and
-`$(ACE_UI_TERM)` the terminal widget (with libvterm). With CMake use
-`SOURCES app.c ${ACE_UI}`. A program that uses libvterm builds with `-w`
+With CMake: `ace_program(app SOURCES app.c USES ui)`. A program that talks to
+the window manager without widgets uses `wm` instead.
+
+The widget add-ons are not in `libui`: add their sources, in the `_ONLY` form
+that leaves the widget library out. `$(ACE_UI_TERM_ONLY)` is the terminal
+widget (with libvterm), `$(ACE_UI_CODE_ONLY)` the code editor,
+`$(ACE_UI_VIEW_ONLY)` the document view and `$(ACE_UI_BM_ONLY)` the bookmarks
+dialog (CMake: `SOURCES app.c ${ACE_UI_VIEW_ONLY} USES ui`).
+
+**Static instead:** `$(ACE_UI)` (or `${ACE_UI}`) compiles the widget library
+into the program, with the window manager's and the card's clients;
+`$(ACE_WM_CLIENT)` the window manager's alone, and the add-ons without `_ONLY`
+bring the widget library too. A program that uses libvterm builds with `-w`
 (make: `CFLAGS += -w`; CMake: `CFLAGS -w`) because upstream's code warns under
 `-Wall -Wextra`.
 

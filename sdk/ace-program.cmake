@@ -70,12 +70,14 @@ set(ACE_WM_CLIENT "${ACE_SDK}/wm/wm_client.c" "${ACE_SDK}/wm/wm_proto.c" "${ACE_
 set(ACE_SERVICE "${ACE_SDK}/service/service_client.c" "${ACE_SDK}/service/service_proto.c")
 # The widget library (<ui.h>: ui_init(), ui_window_new(), ui_run()...), for
 # GUI programs with widgets; it includes the WM's client library.
-file(GLOB ACE_UI "${ACE_SDK}/ui/ui_*.c")
-list(APPEND ACE_UI ${ACE_WM_CLIENT})
+# ACE_UI_ONLY is the widgets without the WM's client (libui.so.1's sources).
+file(GLOB ACE_UI_ONLY "${ACE_SDK}/ui/ui_*.c")
+set(ACE_UI ${ACE_UI_ONLY} ${ACE_WM_CLIENT})
 # The game library (<game.h>: game_open(), game_run(), game_rect()...; task
 # 9.17), for games; it includes the WM's client library.
-file(GLOB ACE_GAME "${ACE_SDK}/game/game_*.c")
-list(APPEND ACE_GAME ${ACE_WM_CLIENT})
+# ACE_GAME_ONLY leaves the WM's client out, for a game that USES wm.
+file(GLOB ACE_GAME_ONLY "${ACE_SDK}/game/game_*.c")
+set(ACE_GAME ${ACE_GAME_ONLY} ${ACE_WM_CLIENT})
 # The terminal emulator library (<vterm.h>: vterm_new(), vterm_input_write()...),
 # libvterm unchanged: a program that parses escape sequences adds it to its SOURCES.
 file(GLOB ACE_VTERM "${ACE_SDK}/vterm/src/*.c")
@@ -147,22 +149,29 @@ set(ACE_XM "${ACE_SDK}/xm/xmfile.c" "${ACE_SDK}/xm/libxm_xm.c" "${ACE_SDK}/xm/li
 # One reader over both (<audiofile.h>, 11.11c).
 set(ACE_AUDIOFILE "${ACE_SDK}/audiofile/audiofile.c" ${ACE_WAV} ${ACE_MP3} ${ACE_MOD} ${ACE_XM})
 # The game library loads sounds through it (9.17h3).
+list(APPEND ACE_GAME_ONLY ${ACE_AUDIOFILE})
 list(APPEND ACE_GAME ${ACE_AUDIOFILE})
 # The terminal widget (<ui_term.h>: ui_term_new(), ui_term_write()...): libvterm
 # in a widget, with both libraries it needs.
-file(GLOB ACE_UI_TERM "${ACE_SDK}/ui/term/*.c")
-list(APPEND ACE_UI_TERM ${ACE_VTERM} ${ACE_UI})
+# The _ONLY variants of the widget add-ons below leave the widget library
+# out, for a program that USES ui (16.58c).
+file(GLOB ACE_UI_TERM_ONLY "${ACE_SDK}/ui/term/*.c")
+list(APPEND ACE_UI_TERM_ONLY ${ACE_VTERM})
+set(ACE_UI_TERM ${ACE_UI_TERM_ONLY} ${ACE_UI})
 # The code editor (<ui_code.h>, 9.2.19): its text model and widget, with the
 # widget library. Opt-in like the terminal.
-file(GLOB ACE_UI_CODE "${ACE_SDK}/ui/code/*.c")
-list(APPEND ACE_UI_CODE "${ACE_SDK}/regex/ace_regex.c" ${ACE_UI})
+file(GLOB ACE_UI_CODE_ONLY "${ACE_SDK}/ui/code/*.c")
+list(APPEND ACE_UI_CODE_ONLY "${ACE_SDK}/regex/ace_regex.c")
+set(ACE_UI_CODE ${ACE_UI_CODE_ONLY} ${ACE_UI})
 # The Markdown view (9.2.18): the document model over md4c (unchanged, compiles
 # warning-free), in a widget, with both libraries it needs.
-file(GLOB ACE_UI_VIEW "${ACE_SDK}/ui/view/*.c")
-list(APPEND ACE_UI_VIEW "${ACE_SDK}/md4c/md4c.c" ${ACE_IMAGE} ${ACE_UI})
+file(GLOB ACE_UI_VIEW_ONLY "${ACE_SDK}/ui/view/*.c")
+list(APPEND ACE_UI_VIEW_ONLY "${ACE_SDK}/md4c/md4c.c" ${ACE_IMAGE})
+set(ACE_UI_VIEW ${ACE_UI_VIEW_ONLY} ${ACE_UI})
 # The Organize Bookmarks dialog (<ui_bookmarks.h>, 17.2e1): with the list and the widget library.
-file(GLOB ACE_UI_BM "${ACE_SDK}/ui/bm/*.c")
-list(APPEND ACE_UI_BM ${ACE_UTIL_BM} ${ACE_UI})
+file(GLOB ACE_UI_BM_ONLY "${ACE_SDK}/ui/bm/*.c")
+list(APPEND ACE_UI_BM_ONLY ${ACE_UTIL_BM})
+set(ACE_UI_BM ${ACE_UI_BM_ONLY} ${ACE_UI})
 # -Bsymbolic: a program's calls to its own global functions are bound when
 # it is linked, not looked up by name on the board (where the kernel's
 # symbols would come first). -u: keep rodata_align.c's constant even when a
@@ -281,9 +290,11 @@ endfunction()
 # libraries (16.58)"): one entry per library, "<name> <version> <sources
 # variable> [<needed library>...]". USES <name> builds the library from these
 # sources into the build directory (ace-sdk/lib/) the first time a program
-# asks for it; the firmware builds the same ones into /sys/lib. 16.58c and
-# 16.58d add the entries.
-set(ACE_SDK_LIBRARIES "")
+# asks for it; the firmware builds the same ones into /sys/lib
+# (ace_sdk_library). Keep ace.mk's list the same.
+set(ACE_SDK_LIBRARIES
+    "wm 1 ACE_WM_CLIENT"         # the WM's client, its protocol and the card's client (16.58c)
+    "ui 1 ACE_UI_ONLY wm")       # the widget library (16.58c)
 
 # ace_library(<name> VERSION <n> SOURCES <file>... [NEEDS <library>...]
 #             [CFLAGS, LDFLAGS, LIBS, DEPENDS, OUTPUT_DIR, NO_TARGET as for ace_program])
@@ -318,6 +329,37 @@ function(ace_library name)
     set_property(GLOBAL PROPERTY ACE_LIB_NEEDS_${name} "${arg_NEEDS}")
 endfunction()
 
+# ace_sdk_library(<name> [OUTPUT_DIR <dir>] [NO_TARGET] [CFLAGS <flag>...])
+# builds the SDK library <name> from its ACE_SDK_LIBRARIES entry (the
+# libraries it needs first, if not built yet).
+function(ace_sdk_library name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "NO_TARGET" "OUTPUT_DIR" "CFLAGS")
+    set(entry "")
+    foreach(candidate IN LISTS ACE_SDK_LIBRARIES)
+        separate_arguments(fields UNIX_COMMAND "${candidate}")
+        list(GET fields 0 candidate_name)
+        if(candidate_name STREQUAL name)
+            set(entry ${fields})
+        endif()
+    endforeach()
+    if(NOT entry)
+        message(FATAL_ERROR "USES ${name}: no such library (ace_library or the SDK's ACE_SDK_LIBRARIES)")
+    endif()
+    list(GET entry 1 version)
+    list(GET entry 2 sources_var)
+    set(needs "")
+    list(LENGTH entry entry_length)
+    if(entry_length GREATER 3)
+        list(SUBLIST entry 3 -1 needs)
+    endif()
+    set(no_target "")
+    if(arg_NO_TARGET)
+        set(no_target NO_TARGET)
+    endif()
+    ace_library(${name} VERSION ${version} ${no_target} OUTPUT_DIR "${arg_OUTPUT_DIR}"
+                SOURCES ${${sources_var}} CFLAGS ${arg_CFLAGS} NEEDS ${needs})
+endfunction()
+
 # The files of the named libraries and of every library they need, each
 # once, breadth-first, into out_var. A name not built yet by ace_library is
 # looked up in ACE_SDK_LIBRARIES and built into ace-sdk/lib/.
@@ -333,22 +375,7 @@ function(ace_library_files out_var)
         list(APPEND seen ${name})
         get_property(file GLOBAL PROPERTY ACE_LIB_FILE_${name})
         if(NOT file)
-            set(entry "")
-            foreach(candidate IN LISTS ACE_SDK_LIBRARIES)
-                separate_arguments(fields UNIX_COMMAND "${candidate}")
-                list(GET fields 0 candidate_name)
-                if(candidate_name STREQUAL name)
-                    set(entry ${fields})
-                endif()
-            endforeach()
-            if(NOT entry)
-                message(FATAL_ERROR "USES ${name}: no such library (ace_library or the SDK's ACE_SDK_LIBRARIES)")
-            endif()
-            list(GET entry 1 version)
-            list(GET entry 2 sources_var)
-            list(SUBLIST entry 3 -1 needs)
-            ace_library(${name} VERSION ${version} OUTPUT_DIR "${CMAKE_BINARY_DIR}/ace-sdk/lib"
-                        SOURCES ${${sources_var}} CFLAGS -w NEEDS ${needs})
+            ace_sdk_library(${name} OUTPUT_DIR "${CMAKE_BINARY_DIR}/ace-sdk/lib" CFLAGS -w)
             get_property(file GLOBAL PROPERTY ACE_LIB_FILE_${name})
         endif()
         list(APPEND files "${file}")

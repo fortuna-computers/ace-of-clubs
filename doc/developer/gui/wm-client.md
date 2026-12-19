@@ -1,9 +1,9 @@
 # wm_client.h
 
 The window manager's client library: windows, drawing, events, menus and the
-clipboard, all through the window manager (which must be running). Compiled
-into each program with `$(ACE_WM_CLIENT)`; see [GUI development
-overview](gui-overview.md).
+clipboard, all through the window manager (which must be running). A shared
+library, `wm` (`/sys/lib/libwm.so.1`; `ACE_USES = wm`), or compiled into a
+program with `$(ACE_WM_CLIENT)`; see [GUI development overview](gui-overview.md).
 
 Drawing is the card's own command bytes, built with `<fortuna_client.h>` and
 sent with `wm_draw`. There is **one connection per process** and the library is

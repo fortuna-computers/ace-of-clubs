@@ -3,7 +3,8 @@
 The game library: a 320x240 game in a window, drawing calls that map one to
 one to the graphics card's commands, images in card slots, keyboard and
 mouse input, and a fixed-step loop. Compiled into each game with
-`$(ACE_GAME)`; the window manager must be running. See the
+`$(ACE_GAME_ONLY)` and `ACE_USES = wm` (or `$(ACE_GAME)`, all static; see the
+[overview](README.md)); the window manager must be running. See the
 [overview](overview.md) for how it works.
 
 There is **one game per process** and the library is not thread-safe (except the sound calls: see [Sound](audio.md)).

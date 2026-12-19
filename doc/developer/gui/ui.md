@@ -3,7 +3,8 @@
 The widget library: windows made of widgets, on top of the window manager's
 client library ([`wm_client.h`](wm-client.md)). It is **retained mode**: the
 program builds its widgets once; the library keeps the tree, repaints what
-changed and calls the program's callbacks. Compiled into each program with
+changed and calls the program's callbacks. A shared library, `ui`
+(`/sys/lib/libui.so.1`; `ACE_USES = ui`), or compiled into a program with
 `$(ACE_UI)`; see the [overview](gui-overview.md). The widgets themselves are in
 [Widgets](widgets.md) (index) and [Widget reference](ui-widgets.md).
 

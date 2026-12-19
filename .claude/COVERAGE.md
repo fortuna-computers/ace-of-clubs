@@ -510,6 +510,7 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- **PSRAM with shared libraries (16.58c)**: open five window programs at once and compare `ps` PSRAM with before 16.58c (each process now holds all of `libui`, ~130 KB, instead of the part it used).
 - **Shared libraries in `ps` and backtraces (16.58a)**: not in the battery. By hand: while a program that uses a library runs (`dltest` is too quick; after 16.58c any window program), `ps` (or Settings, Processes) shows a size that includes its libraries; a crash inside a library's code logs `<library>:0x<offset>` in the backtrace.
 
 - **HTML forms (17.3f)**: host `test_ui_view` (controls made, placed, moved with the scroll, Tab order, Enter and the encoding, reset, multipart) and `test_ui_view_layout`/`test_ui_html_doc` check the logic; by hand, `mdview /sys/tests/html/forms.html` and the `uidemo html` window: the look of every control (text, password, check box, radio, drop-down, text area, buttons, the "(not supported)" file button), Tab/Shift+Tab order across links and fields, typing, Enter in a field and clicking Go/Log in/Send show the right `METHOD action: data` under the page (spaces as `+`, `&` and `=` escaped, hidden `next` field, unchecked box missing, pressed button's name=value), Reset restores the values, and scrolling with a focused field (no flicker, a field leaving the view disappears). The multipart form's Upload button is greyed.

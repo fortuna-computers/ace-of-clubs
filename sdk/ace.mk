@@ -65,10 +65,14 @@ ACE_WM_CLIENT := $(ACE_SDK)/wm/wm_client.c $(ACE_SDK)/wm/wm_proto.c $(ACE_FORTUN
 ACE_SERVICE := $(ACE_SDK)/service/service_client.c $(ACE_SDK)/service/service_proto.c
 # The widget library (<ui.h>: ui_init(), ui_window_new(), ui_run()...), for
 # GUI programs with widgets; it includes the WM's client library.
-ACE_UI := $(wildcard $(ACE_SDK)/ui/ui_*.c) $(ACE_WM_CLIENT)
+# ACE_UI_ONLY is the widgets without the WM's client (libui.so.1's sources).
+ACE_UI_ONLY := $(wildcard $(ACE_SDK)/ui/ui_*.c)
+ACE_UI := $(ACE_UI_ONLY) $(ACE_WM_CLIENT)
 # The game library (<game.h>: game_open(), game_run(), game_rect()...; task
 # 9.17), for games; it includes the WM's client library.
-ACE_GAME := $(wildcard $(ACE_SDK)/game/game_*.c) $(ACE_WM_CLIENT)
+# ACE_GAME_ONLY leaves the WM's client out, for a game that uses wm (ACE_USES).
+ACE_GAME_ONLY := $(wildcard $(ACE_SDK)/game/game_*.c)
+ACE_GAME := $(ACE_GAME_ONLY) $(ACE_WM_CLIENT)
 # The terminal emulator library (<vterm.h>: vterm_new(), vterm_input_write()...),
 # libvterm unchanged: a program that parses escape sequences adds it to its
 # prerequisites.
@@ -141,20 +145,27 @@ ACE_XM := $(ACE_SDK)/xm/xmfile.c $(ACE_SDK)/xm/libxm_xm.c $(ACE_SDK)/xm/libxm_lo
 # One reader over both (<audiofile.h>, 11.11c): the usual entry for playing audio files.
 ACE_AUDIOFILE := $(ACE_SDK)/audiofile/audiofile.c $(ACE_WAV) $(ACE_MP3) $(ACE_MOD) $(ACE_XM)
 # The game library loads sounds through it (9.17h3).
+ACE_GAME_ONLY += $(ACE_AUDIOFILE)
 ACE_GAME += $(ACE_AUDIOFILE)
 # The terminal widget (<ui_term.h>: ui_term_new(), ui_term_write()...): libvterm
 # in a widget, with both libraries it needs.
-ACE_UI_TERM := $(wildcard $(ACE_SDK)/ui/term/*.c) $(ACE_VTERM) $(ACE_UI)
+# The _ONLY variants of the widget add-ons leave the widget library out, for
+# a program that uses ui (ACE_USES, 16.58c).
+ACE_UI_TERM_ONLY := $(wildcard $(ACE_SDK)/ui/term/*.c) $(ACE_VTERM)
+ACE_UI_TERM := $(ACE_UI_TERM_ONLY) $(ACE_UI)
 # The code editor (<ui_code.h>, 9.2.19): its text model and widget, with the
 # widget library. Opt-in like the terminal; a program that edits code adds it
 # to its prerequisites.
-ACE_UI_CODE := $(wildcard $(ACE_SDK)/ui/code/*.c) $(ACE_SDK)/regex/ace_regex.c $(ACE_UI)
+ACE_UI_CODE_ONLY := $(wildcard $(ACE_SDK)/ui/code/*.c) $(ACE_SDK)/regex/ace_regex.c
+ACE_UI_CODE := $(ACE_UI_CODE_ONLY) $(ACE_UI)
 # The Markdown view (9.2.18): the document model over md4c (unchanged, compiles
 # warning-free), in a widget, with both libraries it needs. A program that shows
 # Markdown adds it to its prerequisites.
-ACE_UI_VIEW := $(wildcard $(ACE_SDK)/ui/view/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_IMAGE) $(ACE_UI)
+ACE_UI_VIEW_ONLY := $(wildcard $(ACE_SDK)/ui/view/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_IMAGE)
+ACE_UI_VIEW := $(ACE_UI_VIEW_ONLY) $(ACE_UI)
 # The Organize Bookmarks dialog (<ui_bookmarks.h>, 17.2e1): with the list and the widget library.
-ACE_UI_BM := $(wildcard $(ACE_SDK)/ui/bm/*.c) $(ACE_UTIL_BM) $(ACE_UI)
+ACE_UI_BM_ONLY := $(wildcard $(ACE_SDK)/ui/bm/*.c) $(ACE_UTIL_BM)
+ACE_UI_BM := $(ACE_UI_BM_ONLY) $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
               $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/view/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
@@ -164,8 +175,16 @@ ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(w
 
 # The SDK's shared libraries (16.58; ace-program.cmake's ACE_SDK_LIBRARIES,
 # the same entries): for each name, ACE_LIB_<name>_VERSION, _SOURCES and
-# _NEEDS. 16.58c and 16.58d add them.
-ACE_SDK_LIBRARIES :=
+# _NEEDS.
+ACE_SDK_LIBRARIES := wm ui
+# The WM's client, its protocol and the card's client (16.58c).
+ACE_LIB_wm_VERSION := 1
+ACE_LIB_wm_SOURCES := $(ACE_WM_CLIENT)
+ACE_LIB_wm_NEEDS :=
+# The widget library (16.58c).
+ACE_LIB_ui_VERSION := 1
+ACE_LIB_ui_SOURCES := $(ACE_UI_ONLY)
+ACE_LIB_ui_NEEDS := wm
 
 ace_lib_file = $(ACE_BUILD)/ace-sdk/lib/lib$(1).so.$(ACE_LIB_$(1)_VERSION)
 # The names and every library they need, each once, breadth-first.

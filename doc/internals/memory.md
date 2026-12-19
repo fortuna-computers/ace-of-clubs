@@ -15,7 +15,7 @@ The flash layout (`kernel/partitions.csv`):
 | `nvs` | 0x9000 | 24 KB | ESP-IDF's settings store (the saved Wi-Fi network) |
 | `phy_init` | 0xF000 | 4 KB | the radio's calibration |
 | `factory` | 0x10000 | 2 MB | the firmware (the kernel; about 1.4 MB today) |
-| `rom` | 0x210000 | about 14 MB | the `/sys` ROM disk (image written by the build; about 12.4 MB today) |
+| `rom` | 0x210000 | about 14 MB | the `/sys` ROM disk (image written by the build; about 9.6 MB today, with the shared libraries of `/sys/lib`) |
 
 PSRAM is slower than internal RAM; the chip's cache hides much of it. Three busy
 processes can each take longer than they would alone, because of contention for it.

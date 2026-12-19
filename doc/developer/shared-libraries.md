@@ -33,10 +33,18 @@ $(ACE_BUILD)/hello: hello.c $(ACE_DEPS)
 	$(ACE_LINK)
 ```
 
-Lua C modules take `USES` (`ACE_USES`) the same way. The SDK's libraries are
-listed in `ACE_SDK_LIBRARIES` (`sdk/ace-program.cmake`, `sdk/ace.mk`); the
-widget library and the others become shared libraries in tasks 16.58c and
-16.58d, and this page will list them then.
+Lua C modules take `USES` (`ACE_USES`) the same way. The SDK's libraries
+(`ACE_SDK_LIBRARIES` in `sdk/ace-program.cmake` and `sdk/ace.mk`):
+
+| Name | File | Needs | What |
+|---|---|---|---|
+| `wm` | `libwm.so.1` | | [window manager client](gui/wm-client.md), card client |
+| `ui` | `libui.so.1` | `wm` | the [widget library](gui/ui.md) |
+
+The widget add-ons (code editor, terminal, document view, bookmarks) and the
+game library are still static: add their `_ONLY` sources to a program that
+uses `ui` or `wm` ([GUI development](gui/gui-overview.md#building-a-gui-program)).
+More libraries come with task 16.58d.
 
 **Static instead:** a program can still link its own copy, as before, by
 adding the library's sources (`SOURCES ${ACE_UI}`, or `$(ACE_UI)` in the

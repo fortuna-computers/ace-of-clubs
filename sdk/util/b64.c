@@ -1,9 +1,7 @@
-// Base64 (RFC 4648 section 4) and SHA256 fingerprints.
+// Base64 (RFC 4648 section 4).
 #include "b64.h"
 
 #include <string.h>
-
-#include "sha256.h"
 
 static const char ALPHABET[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -57,17 +55,4 @@ long b64_decode(const char *s, size_t n, uint8_t *out, size_t cap)
         }
     }
     return (long)o;
-}
-
-void fingerprint(const uint8_t *blob, size_t n, char out[FINGERPRINT_LEN])
-{
-    uint8_t hash[SHA256_LEN];
-    char b64[B64_LEN(SHA256_LEN) + 1];
-    sha256(blob, n, hash);
-    size_t len = b64_encode(hash, sizeof hash, b64);
-    while (len > 0 && b64[len - 1] == '=')
-        len--;
-    memcpy(out, "SHA256:", 7);
-    memcpy(out + 7, b64, len);
-    out[7 + len] = '\0';
 }

@@ -129,5 +129,5 @@ int upload_picture(int slot, const void *file, size_t n)
 }
 ```
 
-On the board, `imgsmoke -c W H FILE...` (in `/sys/tests`) runs `img_convert` and
+On the board, `imgsmoke -c W H FILE...` (in `/sd/tests`) runs `img_convert` and
 prints the size, the FVB's bytes and the time. On the board an 800 x 600 JPEG converted to 320 x 240 takes well under a second, a 64 x 48 picture under 10 ms, a 3264 x 2448 photo to 640 x 480 about 2 s: convert once, not per frame.

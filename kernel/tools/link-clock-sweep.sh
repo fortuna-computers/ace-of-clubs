@@ -20,7 +20,7 @@ printf '%-7s | %-44s | %-26s | %s\n' kHz "gputest speed (x3)" "battery" "link er
 for k in "${clocks[@]}"; do
     speeds=""
     for i in 1 2 3; do
-        r=$(cd "$here" && python3 ../test/board/run.py --gpu-clock "$k" --cmd "/sys/tests/gputest speed" 2>&1 \
+        r=$(cd "$here" && python3 ../test/board/run.py --gpu-clock "$k" --cmd "/sd/tests/gputest speed" 2>&1 \
             | grep -E "gputest speed|\[exit" | tr '\n' ' ')
         speeds+="$(echo "$r" | sed -E 's/gputest speed: [0-9]+ bytes in ([0-9.]+) s, ([0-9]+) KB\/s.*echo ([a-z]+).*/\2KB\/s \3/;s/\[exit [0-9]+\]//') | "
     done

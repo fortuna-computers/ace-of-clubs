@@ -15,13 +15,13 @@ hi
 $ mkdir -p /tmp/x/y; mv /tmp/a /tmp/x/y/b; cat /tmp/x/y/b
 hi
 $ rm /tmp/x/y/b; rmdir /tmp/x/y /tmp/x; ls /tmp
-$ cp /sys/tests/hello /tmp/h; chmod +x /tmp/h; /tmp/h
+$ cp /sd/tests/hello /tmp/h; chmod +x /tmp/h; /tmp/h
 Hello, world!
 argv[0] = "/tmp/h"
 $ rm /tmp/h
 
 # --- delete with a file open
-$ /sys/tests/count 8 > /tmp/held &
+$ /sd/tests/count 8 > /tmp/held &
 ~ \[[0-9]+\]
 $ ramdisk delete; echo $?
 ramdisk: files are open on /tmp; use -f

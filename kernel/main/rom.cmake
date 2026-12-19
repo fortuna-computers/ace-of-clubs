@@ -3,8 +3,10 @@
 # Every plain file in the programs/ folder is packed into the ROM image, and every subfolder programs/<name>/ is a program: its .c files are
 # compiled into the ELF file <name>. A subfolder named <name>.so is a Lua C
 # module instead (sdk's ace_lua_module), the file <name>.so. Both kinds end up in the
-# manifest that mkrom.py packs into rom.bin (see the end of this file). Folders listed in rom_subdirs (tests) are directories of the disk, one level deep;
-# their entries are named "tests/hello" in the table.
+# manifest that mkrom.py packs into rom.bin (see the end of this file). Folders listed in rom_subdirs (demos) are directories of the disk, one level deep;
+# their entries are named "demos/catch" in the table. The test programs
+# (programs/tests/, 16.59) are built the same way but packed into tests.tgz, not
+# listed on the disk (DECISIONS "Test programs as an archive (16.59)").
 # CONFIGURE_DEPENDS re-runs this on added or removed files.
 #
 # Programs are built with the SDK's recipe (sdk/ace-program.cmake, see
@@ -309,7 +311,7 @@ endfunction()
 # programs that open a window. Both are on the PATH (DECISIONS "ROM disk layout (1.7)").
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
 # etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
-# tests/catch, gamequit, gameerr: Lua game folders (not programs) for the runner;
+# demos/catch; tests/gamequit, gameerr: Lua game folders (not programs) for the runner;
 # catchtl, gamequittl, gameerrtl: the same in Teal (5.4j).
 # Shared libraries (16.58): /sys/lib/lib<name>.so.<n>, each built by
 # ace_library; a program that uses one names it in program_uses_<program>
@@ -354,7 +356,7 @@ endforeach()
 set(program_uses_dltest dltest dltest2)
 set(program_uses_dlmissing dlmissing)
 
-set(rom_subdirs sh wm games tests tests/html tests/catch tests/gamequit tests/gameerr tests/catchtl tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd etc/gopher etc/ftp)
+set(rom_subdirs sh wm games demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd etc/gopher etc/ftp)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)
@@ -371,6 +373,10 @@ endforeach()
 # One line of the manifest per file: name<TAB>source path (kernel/tools/mkrom.py).
 set(rom_manifest_text "")
 set(rom_inputs "")
+# The test programs' entries (names "tests/...") go to their own manifest, packed by
+# mktests.py into tests.tgz; tests/zipped.txt is a fixture of the ROM driver and stays.
+set(tests_manifest_text "")
+set(tests_inputs "")
 # rom_add(name path [COMPRESS]): COMPRESS stores the file deflated (mkrom.py
 # keeps it plain if that saves under 10%); the driver inflates it on open.
 macro(rom_add rom_name rom_path)
@@ -382,6 +388,15 @@ macro(rom_add rom_name rom_path)
         message(FATAL_ERROR "rom_add(${rom_name}): unknown argument ${ARGN}")
     endif()
     list(APPEND rom_inputs "${rom_path}")
+endmacro()
+# rom_add_entry: rom_add, or the tests archive's list for a test program's entry.
+macro(rom_add_entry entry_name entry_path)
+    if("${entry_name}" MATCHES "^tests/" AND NOT "${entry_name}" STREQUAL "tests/zipped.txt")
+        string(APPEND tests_manifest_text "${entry_name}\t${entry_path}\n")
+        list(APPEND tests_inputs "${entry_path}")
+    else()
+        rom_add("${entry_name}" "${entry_path}" ${ARGN})
+    endif()
 endmacro()
 set(programs "")
 foreach(dir IN ITEMS "" ${rom_subdirs})
@@ -412,7 +427,7 @@ foreach(dir IN ITEMS "" ${rom_subdirs})
         if("${dir_prefix}${name}" STREQUAL "tests/zipped.txt")
             rom_add("${dir_prefix}${name}" "${path}" COMPRESS)
         else()
-            rom_add("${dir_prefix}${name}" "${path}")
+            rom_add_entry("${dir_prefix}${name}" "${path}")
         endif()
     endforeach()
 endforeach()
@@ -422,7 +437,7 @@ foreach(name IN LISTS rom_libs)
     list(APPEND programs "${lib_dir}/${name}")
 endforeach()
 foreach(name IN ITEMS dlmod.so dlmodmissing.so)
-    rom_add("tests/${name}" "${program_dir}/tests/${name}")
+    rom_add_entry("tests/${name}" "${program_dir}/tests/${name}")
     list(APPEND programs "${program_dir}/tests/${name}")
 endforeach()
 
@@ -614,7 +629,17 @@ endif()
 # manifest only when the list of files changes; mkrom.py rewrites rom.bin only
 # when its bytes change, so a build with no change leaves it alone.
 set(rom_manifest "${CMAKE_CURRENT_BINARY_DIR}/rom.manifest")
+set(tests_tgz "${CMAKE_CURRENT_BINARY_DIR}/tests.tgz")
+rom_add("tests.tgz" "${tests_tgz}")
 file(CONFIGURE OUTPUT "${rom_manifest}" @ONLY CONTENT "@rom_manifest_text@")
+# tests.tgz (16.59): the test programs, unpacked by the board runner to /sd/tests.
+set(tests_manifest "${CMAKE_CURRENT_BINARY_DIR}/tests.manifest")
+file(CONFIGURE OUTPUT "${tests_manifest}" @ONLY CONTENT "@tests_manifest_text@")
+add_custom_command(OUTPUT "${tests_tgz}"
+    COMMAND ${python} "${CMAKE_CURRENT_LIST_DIR}/../tools/mktests.py" "${tests_manifest}" "${tests_tgz}"
+    DEPENDS "${tests_manifest}" ${tests_inputs} ${programs} "${CMAKE_CURRENT_LIST_DIR}/../tools/mktests.py"
+    COMMENT "Packing the test programs"
+    VERBATIM)
 set(rom_bin "${CMAKE_BINARY_DIR}/rom.bin")
 # One API number for the kernel and the image: ACE_API_VERSION in ace.h.
 file(STRINGS "${ACE_SDK}/include/ace.h" ace_api_line REGEX "^#define ACE_API_VERSION [0-9]+")
@@ -630,7 +655,7 @@ add_custom_command(OUTPUT "${rom_bin}"
     COMMAND ${python} "${CMAKE_CURRENT_LIST_DIR}/../tools/mkrom.py"
             --api ${ACE_API_VERSION} --built "${rom_built}" --max-size ${rom_size}
             "${rom_manifest}" "${rom_bin}"
-    DEPENDS "${rom_manifest}" ${rom_inputs} ${programs} "${CMAKE_CURRENT_LIST_DIR}/../tools/mkrom.py"
+    DEPENDS "${rom_manifest}" ${rom_inputs} ${programs} "${tests_tgz}" "${CMAKE_CURRENT_LIST_DIR}/../tools/mkrom.py"
     COMMENT "Writing the ROM image"
     VERBATIM)
 add_custom_target(rom ALL DEPENDS "${rom_bin}")

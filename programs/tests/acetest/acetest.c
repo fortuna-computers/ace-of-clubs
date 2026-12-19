@@ -203,7 +203,7 @@ static void test_utf8_path(void)
 
     char out[ACE_PATH_SIZE];
     CHECK(ace_path_resolve("/sd/a", "../b/./c/", out, sizeof out) && strcmp(out, "/sd/b/c") == 0);
-    CHECK(ace_path_resolve("/sd", "/sys//tests", out, sizeof out) && strcmp(out, "/sys/tests") == 0);
+    CHECK(ace_path_resolve("/sd", "/sys//tests", out, sizeof out) && strcmp(out, "/sd/tests") == 0);
     CHECK(!ace_path_resolve("/", "abcdef", out, 4));
 }
 

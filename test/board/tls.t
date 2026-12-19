@@ -5,7 +5,7 @@
 # on the Pi, over Wi-Fi).
 % timeout 30
 
-$ /sys/tests/tlstest
+$ /sd/tests/tlstest
 ...
 ~ tlstest: \d+ passed, 0 failed
 
@@ -25,9 +25,9 @@ fetch: 127.0.0.1: TLS: CA file: /sd/no/such.pem: No such file or directory
 ...
 ? 1
 $ sleep 1
-$ nc -l 8445 < R > Q & sleep 1; fetch --cacert=/sys/tests/hello.txt https://127.0.0.1:8445/
+$ nc -l 8445 < R > Q & sleep 1; fetch --cacert=/sd/tests/hello.txt https://127.0.0.1:8445/
 ~ \[\d+\]
-fetch: 127.0.0.1: TLS: CA file: /sys/tests/hello.txt: no usable certificate in it
+fetch: 127.0.0.1: TLS: CA file: /sd/tests/hello.txt: no usable certificate in it
 ...
 ? 1
 $ sleep 1

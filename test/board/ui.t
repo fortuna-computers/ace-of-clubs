@@ -13,12 +13,12 @@
 % needs card
 % timeout 60
 
-$ /sys/tests/uitest
+$ /sd/tests/uitest
 ...
 ~ uitest: \d+ passed, 0 failed
 
 # --- the card is in terminal mode again: it answers the size request
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns
 $ ls /mq
 init

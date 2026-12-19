@@ -54,7 +54,7 @@ $ ls /mq
 init
 
 # --- the card is in terminal mode again
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns
 
 # --- the [notepad] defaults (9.4d4); the commands are by hand

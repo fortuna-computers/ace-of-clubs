@@ -2,7 +2,7 @@
 
 Shows one Markdown or HTML file in a window. It reads the file and never changes it.
 The file manager opens `.md` files in it; a file ending in `.html` or `.htm` is shown as an
-HTML page (see [HTML](../../../developer/gui/ui-view.md#html); no CSS, no script; sample pages are in `/sys/tests/html/`)
+HTML page (see [HTML](../../../developer/gui/ui-view.md#html); no CSS, no script; sample pages are in `/sys/demos/html/`)
 and its `<title>` is the window's title; a link to another `.md`, `.html` or `.htm` file opens
 it in a new window; you can also start it by hand.
 
@@ -32,7 +32,7 @@ Form fields in an HTML page are real controls: type in them, tick them, pick fro
 drop-downs. Tab and Shift+Tab walk links and fields. The viewer sends nothing: Enter in a
 text field, or a submit button, shows what would be sent in a line under the page
 (`POST /login: user=ana&pw=...`; `(this page)` when the form has no action).
-`/sys/tests/html/forms.html` has examples.
+`/sys/demos/html/forms.html` has examples.
 
 ## Images
 

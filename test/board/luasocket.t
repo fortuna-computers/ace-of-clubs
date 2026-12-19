@@ -1,4 +1,4 @@
-# LuaSocket (task 8.13): /sys/tests/luasocket.lua on loopback (TCP, UDP, IPv6,
+# LuaSocket (task 8.13): /sd/tests/luasocket.lua on loopback (TCP, UDP, IPv6,
 # timeouts, select, DNS without a network, socket.http against a second lua),
 # and Ctrl-C-free checks of the module layout. No Wi-Fi needed.
 % timeout 90
@@ -43,7 +43,7 @@ url.d.tl
 url.lua
 $ ls /sys/lualib/mime
 core.so
-$ lua /sys/tests/luasocket.lua
+$ lua /sd/tests/luasocket.lua
 ~ \d+ passed, 0 failed
 $ lua -e 'print(require("socket")._VERSION)'
 LuaSocket 3.0.0

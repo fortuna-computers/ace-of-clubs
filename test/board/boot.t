@@ -6,11 +6,11 @@ hello
 $ echo $PATH $HOME
 /sys/sh:/sys/wm:/sd/bin /sd/home
 
-$ /sys/tests/hello
+$ /sd/tests/hello
 Hello, world!
-argv[0] = "/sys/tests/hello"
+argv[0] = "/sd/tests/hello"
 
-$ cat /sys/tests/hello.txt
+$ cat /sd/tests/hello.txt
 Hello from the ROM disk!
 
 $ ls / | sort
@@ -19,18 +19,32 @@ sd
 sys
 tmp
 
-$ ls /sys/tests | grep -c .
+# The test programs are the archive /sys/tests.tgz, unpacked to /sd/tests by the
+# runner (16.59); the samples users run are in /sys/demos.
+$ ls /sd/tests | grep -c .
 ~ [1-9][0-9]
 
-$ ls /sys/tests/hello /sys/tests/hello.txt
-/sys/tests/hello
-/sys/tests/hello.txt
+$ ls /sd/tests/hello /sd/tests/hello.txt
+/sd/tests/hello
+/sd/tests/hello.txt
+
+% timeout 30
+$ cmp /sys/tests.tgz /sd/tests.tgz; echo $?
+0
+% timeout 10
+
+$ tar -tzf /sys/tests.tgz | grep -x tests/hello
+tests/hello
+
+$ ls /sys/demos/uidemo /sys/demos/catch/main.lua
+/sys/demos/catch/main.lua
+/sys/demos/uidemo
 
 $ ls /sys | grep -c .
-10
+12
 
-$ ls /sys | grep -x -e README -e doc -e etc -e games -e init -e lualib -e sh -e tests -e wm | grep -c .
-9
+$ ls /sys | grep -x -e README -e demos -e doc -e etc -e games -e init -e lualib -e sh -e tests -e tests.tgz -e wm | grep -c .
+11
 
 $ which wm
 /sys/wm/wm

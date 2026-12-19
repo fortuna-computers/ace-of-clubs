@@ -1,5 +1,5 @@
 # FTP window (task 17.2c1): `ftpwin` against the real window manager and card and the test
-# server /sys/tests/ftpserv.lua on loopback: usage (exit 2), no WM (exit 1), the window
+# server /sd/tests/ftpserv.lua on loopback: usage (exit 2), no WM (exit 1), the window
 # opening with "127.0.0.1 - FTP" in `wm list` once connected, the listing in the log and in
 # the server's LOG, the remembered host, a refused port (error in the log, window stays).
 # Bookmarks: only that a file with bad lines loads. The look of the panes, resizing the split, the dialog, Stop and real servers are by hand.
@@ -33,7 +33,7 @@ $ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/w
 true
 
 # --- connect and list a folder named in the URL
-$ lua /sys/tests/ftpserv.lua 5401 ftproot -once > LOG & sleep 2
+$ lua /sd/tests/ftpserv.lua 5401 ftproot -once > LOG & sleep 2
 ~ \[\d+\]
 $ lua h.lua a
 $ sleep 5; wm list
@@ -65,7 +65,7 @@ $ grep -c 'CONNECT 127.0.0.1: ' b.log
 # --- bookmarks: HOME holds a good line, a line without a tab and a bad URL; the window starts
 # and lists the folder (the menu and its picks are by hand)
 $ printf 'ftp://127.0.0.1:5402/sub/\tgood\nno tab here\nhttp://bad\tbad\n' > .ftp-bookmarks
-$ lua /sys/tests/ftpserv.lua 5402 ftproot -once > LOG2 & sleep 2
+$ lua /sd/tests/ftpserv.lua 5402 ftproot -once > LOG2 & sleep 2
 ~ \[\d+\]
 $ export HOME=$PWD
 $ lua h.lua c
@@ -107,5 +107,5 @@ $ grep -ci 'refused\|error' wm.log
 ? 1
 
 # --- the card is in terminal mode again
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns

@@ -8,7 +8,7 @@
 $ imgview a b; echo $?
 usage: imgview [file]
 2
-$ imgview /sys/tests/img.png
+$ imgview /sd/tests/img.png
 ...
 ~ imgview: can't reach the window manager: .*
 ? 1
@@ -18,23 +18,23 @@ $ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/w
 true
 
 # --- each format opens: the title names the file, nothing on stderr
-$ lua -e 'P=require("posix") e=P.open("iv.err","w") w=P.spawn({"/sys/wm/imgview", "/sys/tests/img.png"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("iv.err","w") w=P.spawn({"/sys/wm/imgview", "/sd/tests/img.png"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "img.png - Image Viewer"
 ...
-$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sys/tests/img.jpg"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sd/tests/img.jpg"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "img.jpg - Image Viewer"
 ...
-$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sys/tests/img.gif"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sd/tests/img.gif"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "img.gif - Image Viewer"
 ...
-$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sys/tests/img.bmp"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sd/tests/img.bmp"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "img.bmp - Image Viewer"
 ...
-$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sys/tests/big.jpg"}, {stderr=e}) P.sleep(5) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sd/tests/big.jpg"}, {stderr=e}) P.sleep(5) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "big.jpg - Image Viewer"
 ...
@@ -54,5 +54,5 @@ $ ls /mq
 init
 
 # --- the card is in terminal mode again
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns

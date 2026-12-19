@@ -1,5 +1,5 @@
 -- ftpserv.lua: a small FTP server for the board tests (17.2b), on loopback only.
---   lua /sys/tests/ftpserv.lua PORT ROOT [FLAG...]
+--   lua /sd/tests/ftpserv.lua PORT ROOT [FLAG...]
 -- One client at a time, until killed (or after the first client has gone with -once). Paths
 -- are confined to ROOT. It prints one line per command on stdout ("> CMD ARG", the
 -- password as "****") for the test to check. Flags:

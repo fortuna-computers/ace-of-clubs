@@ -11,20 +11,20 @@
 
 # Full screen with no WM (task 9.17e1): the card opened directly, 1 s of
 # frames, then the card is back in terminal mode (sh answers below).
-$ /sys/tests/gametest nowm
+$ /sd/tests/gametest nowm
 ~ gametest nowm: \d+ passed, 0 failed
 
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns
 
 # Under the WM: also full screen, game_fps >= 55 (the figure is printed) and
 # the WM answering after the card is given back.
-$ /sys/tests/gametest
+$ /sd/tests/gametest
 ...
 ~ gametest: \d+ passed, 0 failed
 
 # --- the card is in terminal mode again: it answers the size request
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns
 
 # --- The runner /sys/wm/game (task 9.17g2): `game PATH` runs a Lua game with no
@@ -35,8 +35,8 @@ usage: game PATH
 $ game /nonexistent
 ~ game: cannot open: /nonexistent: .*
 ? 2
-$ game /sys/tests
-~ game: no main.lua or main.tl in: /sys/tests
+$ game /sd/tests
+~ game: no main.lua or main.tl in: /sd/tests
 ? 2
 $ game /sys/lualib/game.d.tl
 ~ game: a declaration file can't run: .*
@@ -46,18 +46,18 @@ $ game /sys/lualib/game.d.tl
 # prints the message and a traceback and exits 1
 $ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
 true
-$ game /sys/tests/gamequit
+$ game /sd/tests/gamequit
 $ echo $?
 0
-$ game /sys/tests/gamequittl
+$ game /sd/tests/gamequittl
 $ echo $?
 0
-$ game /sys/tests/gameerrtl
+$ game /sd/tests/gameerrtl
 ...
 ~ .*main.tl:5:.*
 ...
 ? 1
-$ game /sys/tests/gameerr
+$ game /sd/tests/gameerr
 ...
 ~ .*gameerr: boom
 ...
@@ -66,5 +66,5 @@ $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15)
 true
 
 # --- the card is in terminal mode again
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns

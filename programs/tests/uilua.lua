@@ -1,6 +1,6 @@
 -- uilua.lua: the Lua binding of the widget library (tasks 9.2.14a, 9.2.16) against the real
 -- window manager: it starts /sys/wm/wm itself. Needs the graphics card.
--- Run: lua /sys/tests/uilua.lua      Prints failures and a summary.
+-- Run: lua /sd/tests/uilua.lua      Prints failures and a summary.
 local passed, failed = 0, 0
 local function check(ok, what)
   if ok then passed = passed + 1

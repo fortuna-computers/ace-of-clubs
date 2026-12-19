@@ -67,7 +67,7 @@ and the terminal widget.
 `mdview` and the Help application.
 
 **minimp3** (lieff) decodes MP3. Only `minimp3.h` is vendored, unchanged;
-so far only the test program `/sys/tests/mp3smoke` uses it.
+so far only the test program `/sd/tests/mp3smoke` uses it.
 
 **zlib** (Jean-loup Gailly and Mark Adler) is used by `gzip` and `gunzip`.
 

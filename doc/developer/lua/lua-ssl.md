@@ -47,4 +47,4 @@ local body, code = https.request("https://example.com/")
 print(code, body and #body)
 ```
 
-The tests `/sys/tests/luasec.lua` (loopback) show the whole API in use.
+The tests `/sd/tests/luasec.lua` (loopback) show the whole API in use.

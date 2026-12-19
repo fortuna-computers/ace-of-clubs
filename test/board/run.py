@@ -274,6 +274,21 @@ class Board:
             self.send_kshell(["kshell", f"gpu clock {self.gpu_clock}", "exit"])
             self.sync()
 
+    def sync_tests(self):
+        """Unpack /sys/tests.tgz to /sd/tests when the card's copy of the archive is
+        missing or differs from the firmware's (16.59). The archive is copied last,
+        so a failed unpack is redone next time."""
+        _, status = self.run("cmp /sys/tests.tgz /sd/tests.tgz > /dev/null", timeout=120)
+        if status == 0:
+            return
+        print("unpacking /sys/tests.tgz to /sd/tests", flush=True)
+        self.run("rm -r /sd/tests /sd/tests.tgz", timeout=60)
+        out, status = self.run("tar -xzf /sys/tests.tgz -C /sd", timeout=180)
+        if status == 0:
+            out, status = self.run("cp /sys/tests.tgz /sd/tests.tgz", timeout=30)
+        if status != 0:
+            raise TestFailure(f"can't unpack /sys/tests.tgz to /sd (is the SD card in?): {out}")
+
     def wait_boot(self):
         """Wait for the boot the UART's opening started, without typing anything."""
         self.after_boot(0, sync=False)
@@ -444,7 +459,7 @@ class Board:
         if status != 0 or out[-1:] != [WORKDIR]:
             raise TestFailure(f"can't make {WORKDIR} (is the SD card in?): {out}")
         if self.card is None:
-            out, _ = self.run("/sys/tests/winsize")
+            out, _ = self.run("/sd/tests/winsize")
             m = re.match(r"(\d+) rows, (\d+) columns", out[0] if out else "")
             self.winsize = (int(m.group(1)), int(m.group(2))) if m else None
             # Without a card nobody answers the boot's size request: 24x80 stays.
@@ -740,6 +755,11 @@ def run_battery(board, args, files):
     board.sync()
     board.gpu_clock = args.gpu_clock
     board.apply_gpu_clock()
+    try:
+        board.sync_tests()
+    except TestFailure as e:
+        print(f"run.py: {e}", file=sys.stderr)
+        return 1
     if args.cmd:
         out, status = board.run(args.cmd, timeout=60)
         print("\n".join(out))

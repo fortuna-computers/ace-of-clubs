@@ -37,7 +37,7 @@ static int failed, passed;
         }                                                                   \
     } while (0)
 
-#define SELF "/sys/tests/ptytest"
+#define SELF "/sd/tests/ptytest"
 
 static char pattern_byte(size_t i)
 {
@@ -225,7 +225,7 @@ static void test_hello(void)
     int m, s;
     CHECK(openpty(&m, &s, NULL, NULL, NULL) == 0);
     char *argv[] = { "hello", NULL };
-    int pid = spawn_on(s, "/sys/tests/hello", argv, false);
+    int pid = spawn_on(s, "/sd/tests/hello", argv, false);
     CHECK(pid > 0);
     close(s);
     struct pollfd p = { .fd = m, .events = POLLIN };
@@ -297,7 +297,7 @@ static void test_ctrl_c(void)
     int m, s;
     CHECK(openpty(&m, &s, NULL, NULL, NULL) == 0);
     char *argv[] = { "count", "100", NULL };
-    int pid = spawn_on(s, "/sys/tests/count", argv, true);
+    int pid = spawn_on(s, "/sd/tests/count", argv, true);
     CHECK(pid > 0);
     CHECK(tcsetpgrp(s, pid) == 0 && tcgetpgrp(s) == pid);
     int err;
@@ -318,7 +318,7 @@ static void test_window_size(void)
     struct winsize ws = { .ws_row = 30, .ws_col = 100 };
     CHECK(ioctl(m, TIOCSWINSZ, &ws) == 0);
     char *argv[] = { "winsize", NULL };
-    int pid = spawn_on(s, "/sys/tests/winsize", argv, false);
+    int pid = spawn_on(s, "/sd/tests/winsize", argv, false);
     CHECK(pid > 0);
     ws = (struct winsize){ .ws_row = 1, .ws_col = 999 };   // the slave side may set it too
     CHECK(wait_code(pid) == 0);
@@ -350,7 +350,7 @@ static void test_hang_up(void)
     int m, s;
     CHECK(openpty(&m, &s, NULL, NULL, NULL) == 0);
     char *count[] = { "count", "100", NULL };
-    int pid = spawn_on(s, "/sys/tests/count", count, true);
+    int pid = spawn_on(s, "/sd/tests/count", count, true);
     CHECK(pid > 0);
     CHECK(tcsetpgrp(s, pid) == 0);
     close(s);

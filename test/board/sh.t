@@ -50,8 +50,8 @@ $ true; echo $?
 $ nosuchprogram; echo $?
 sh: nosuchprogram: command not found
 127
-$ /sys/tests/hello.txt; echo $?
-sh: /sys/tests/hello.txt: permission denied (chmod +x /sys/tests/hello.txt?)
+$ /sd/tests/hello.txt; echo $?
+sh: /sd/tests/hello.txt: permission denied (chmod +x /sd/tests/hello.txt?)
 126
 $ /sys/nothing; echo $?
 sh: /sys/nothing: no such file
@@ -138,7 +138,7 @@ $ exit nope
 exit: nope: not a number
 ? *
 $ jobs
-$ cd /sys/tests; hello | head -n 1; cd /sd/tmp/bt
+$ cd /sd/tests; hello | head -n 1; cd /sd/tmp/bt
 Hello, world!
 $ pwd | cat
 ~ sh: built-ins .*
@@ -148,7 +148,7 @@ $ cd /sys | cat
 ? *
 
 # --- current directory is searched first, then PATH
-$ cp /sys/tests/hello myprog; myprog | head -n 1
+$ cp /sd/tests/hello myprog; myprog | head -n 1
 Hello, world!
 $ ./myprog | head -n 1
 Hello, world!
@@ -197,7 +197,7 @@ $ alias 'bad name=x'
 ? 1
 
 # --- background jobs
-$ /sys/tests/count 1 > bg.out &
+$ /sd/tests/count 1 > bg.out &
 ~ \[[0-9]+\]
 $ sleep 2; cat bg.out
 1

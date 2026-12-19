@@ -365,6 +365,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.58c `libwm` and `libui`: every `/sys` window program, game and the Lua `ui.so`/`game.so` switch; flash before/after; full battery. Done 2026-12-19.
 - [x] 16.58d `libz`, `libimage`, `libuiview`, `libuicode`, `libuiterm` and their programs; flash before/after. Done 2026-12-19.
 - [x] 16.58e `libaudio` and `libgame`: `play`, `player`, the five games, `gamedemo`, `gametest` and `game.so` switch; smoke tests stay static; `/sys` 6.6 -> 5.9 MB in `rom.bin`. Done 2026-12-19.
+- [x] 16.59 Test programs out of the user ROM image: `/sys/tests.tgz` (built by `kernel/tools/mktests.py`, 0.7 MB) replaces `/sys/tests`, the board runner unpacks it to `/sd/tests` (`Board.sync_tests`), the samples users run are in `/sys/demos`; `/sys` 5.9 -> 5.5 MB in `rom.bin`. Done 2026-12-19.
 - [x] 16.62 `/sd/bin` in the default `PATH` (after `/sys/sh:/sys/wm`): `init`, `sh`, `posix_spawnp` fallback; test in `exec.t`.
 
 ### 17. Internet

@@ -49,7 +49,7 @@ today). The setting `gpu.clock_khz` ([configuration](../user/configuration.md))
 overrides it at boot, after the SD card is mounted; kshell's `gpu clock KHZ`
 changes it for the current boot. `BUSY` guards the card's command queue, not its
 SPI receive FIFO: a clock the card's receiver cannot keep up with loses bytes and
-the card's parser falls out of step. `gputest speed` (`/sys/tests/gputest speed`)
+the card's parser falls out of step. `gputest speed` (`/sd/tests/gputest speed`)
 sends four full screens and an echo, prints the speed, and exits 0 only when the
 echo comes back.
 

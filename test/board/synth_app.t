@@ -38,5 +38,5 @@ $ ls /mq
 init
 
 # --- the card is in terminal mode again
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns

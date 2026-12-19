@@ -168,5 +168,6 @@ the modules above.
 ## Where next
 
 - The [examples](../examples/README.md): small programs, each in C and Lua.
-- `/sys/tests/uidemo.lua`, `luasocket.lua` and `gamelua.lua` (in the firmware's
-  `programs/tests/`) use whole modules.
+- `/sys/demos/uidemo.lua`, and `luasocket.lua` and `gamelua.lua` in `/sd/tests`
+  (unpack them first, see [the ROM disk](../../internals/filesystems.md#the-rom-disk); they are in the
+  firmware's `programs/tests/`) use whole modules.

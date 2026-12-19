@@ -1,8 +1,8 @@
 # gzip and gunzip (zlib in sdk/zlib/): files in the scratch directory.
 
-$ cp /sys/tests/hello.txt f; cp /sys/tests/hello.txt orig
+$ cp /sd/tests/hello.txt f; cp /sd/tests/hello.txt orig
 # --- a file made by GNU gzip
-$ gunzip -c /sys/tests/hello.txt.gz
+$ gunzip -c /sd/tests/hello.txt.gz
 Hello from the ROM disk!
 # --- round trip
 $ gzip f; echo $?; test -f f; echo $?; test -f f.gz; echo $?

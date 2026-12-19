@@ -23,4 +23,4 @@ window ends a game that handles them (see `game.event.quit`).
 | 2 | no `PATH` (`usage: game PATH`), it does not exist, a folder has neither `main.lua` nor `main.tl`, or `PATH` is a `.d.tl` file |
 | 128 + n | the game was killed by signal n |
 
-Extra arguments are an error for now. Sample games are `/sys/tests/catch` and, in Teal, `/sys/tests/catchtl`.
+Extra arguments are an error for now. Sample games are `/sys/demos/catch` and, in Teal, `/sys/demos/catchtl`.

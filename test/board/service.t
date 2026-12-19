@@ -13,12 +13,12 @@ $ service stop bt-done; config unset services.bt-done
 $ service stop bt-slow; config unset services.bt-slow
 ...
 $ rm -f /sd/var/log/bt-run.log /sd/var/log/bt-crash.log /sd/var/log/bt-done.log /sd/var/log/bt-slow.log /sd/var/log/bt-run.log.1
-$ config set services.bt-run "/sys/tests/svctest run"; config set services.bt-crash "/sys/tests/svctest crash"; config set services.bt-done "/sys/tests/svctest done"; config set services.bt-slow "/sys/tests/svctest slow"
+$ config set services.bt-run "/sd/tests/svctest run"; config set services.bt-crash "/sd/tests/svctest crash"; config set services.bt-done "/sd/tests/svctest done"; config set services.bt-slow "/sd/tests/svctest slow"
 
 # --- a service that runs for ever
 $ service start bt-run; service status bt-run | grep -E '^(state|command)'
 ...
-command: /sys/tests/svctest run
+command: /sd/tests/svctest run
 state: running
 ...
 $ service status bt-run | grep -E '^pid: [1-9]'
@@ -50,7 +50,7 @@ $ service stop bt-run
 # --- the list
 $ service | grep bt-run
 ...
-~ bt-run +stopped +0 no +/sys/tests/svctest run
+~ bt-run +stopped +0 no +/sd/tests/svctest run
 ...
 $ service | head -n 1
 ...

@@ -93,7 +93,7 @@ static int spawn(const char *path, char *const argv[], int out)
 static int spawn_self(const char *mode, const char *arg)
 {
     char *argv[] = { "wmtest", (char *)mode, (char *)arg, NULL };
-    return spawn("/sys/tests/wmtest", argv, -1);
+    return spawn("/sd/tests/wmtest", argv, -1);
 }
 
 static int wait_code(int pid)

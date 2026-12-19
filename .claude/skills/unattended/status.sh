@@ -61,9 +61,16 @@ elapsed() { echo "$(( ( $(date +%s) - $(date -d "$1" +%s) ) / 60 )) min"; }
 # Rows are "| 16.51 ...", "- [x] 16.48 ..." or "&nbsp;16.50b ...".
 one_desc() {
     local num=$1 line
-    line=$(grep -m1 -E "(\| |\] |;)${num} " TASKS.md)
-    [ -n "$line" ] || { echo "not in TASKS.md"; return; }
-    sed -E "s/.*(\| |\] |;)${num} //" <<< "$line" |
+    # Rows start "| N", "] N" or "&nbsp;N" in TASKS.md (finished ones in TASKS_DONE.md).
+    # Sub-tasks written inline in a row ("; 9.28b the page, plan: ...") are found too.
+    line=$(grep -m1 -E "(\| |\] |&nbsp;)${num} " TASKS.md TASKS_DONE.md | head -n 1 | cut -d: -f2-)
+    if [ -z "$line" ]; then
+        line=$(grep -m1 -E "[ ;]${num} " TASKS.md | sed -E "s/.*[ ;]${num} //")
+        [ -n "$line" ] || { echo "not in TASKS.md"; return; }
+        sed -E 's/, plan:.*//; s/;.*//; s/\. .*//; s/`//g; s/ +$//' <<< "$line"
+        return
+    fi
+    sed -E "s/.*(\| |\] |&nbsp;)${num} //" <<< "$line" |
         sed -E 's/ *\(.*//; s/;.*//; s/\. .*//; s/\.$//; s/`//g; s/ +$//'
 }
 

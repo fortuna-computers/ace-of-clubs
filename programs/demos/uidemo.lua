@@ -1,7 +1,7 @@
 -- uidemo.lua: a small tour of the widget library for Lua (task 9.2.14b): a menu
 -- bar, standard widgets with handlers, a canvas drawn by Lua (click to put dots,
 -- arrow keys move a cursor), an image and a message box.
--- Run it from the Start menu (Demos), or: /sys/sh/lua /sys/tests/uidemo.lua
+-- Run it from the Start menu (Demos), or: /sys/sh/lua /sys/demos/uidemo.lua
 local ui = require "ui"
 
 local win = ui.window{ title = "Lua widgets", w = 340, h = 240 }

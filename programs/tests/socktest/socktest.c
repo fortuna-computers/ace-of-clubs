@@ -451,7 +451,7 @@ static void test_poll(void)
 static int spawn_self(char *const argv[], const posix_spawn_file_actions_t *fa)
 {
     pid_t pid;
-    return posix_spawn(&pid, "/sys/tests/socktest", fa, NULL, argv, environ) == 0 ? pid : -1;
+    return posix_spawn(&pid, "/sd/tests/socktest", fa, NULL, argv, environ) == 0 ? pid : -1;
 }
 
 // The child prints "waiting" when blocked: read it from a pipe on its
@@ -526,7 +526,7 @@ static void test_kills(void)
     close(l);
 }
 
-// /sys/tests/upper with a socket as its stdin and stdout.
+// /sd/tests/upper with a socket as its stdin and stdout.
 static void test_spawn_stdio(void)
 {
     int a, b;
@@ -537,7 +537,7 @@ static void test_spawn_stdio(void)
     posix_spawn_file_actions_adddup2(&fa, a, 1);
     char *argv[] = { "upper", NULL };
     pid_t pid;
-    CHECK(posix_spawn(&pid, "/sys/tests/upper", &fa, NULL, argv, environ) == 0);
+    CHECK(posix_spawn(&pid, "/sd/tests/upper", &fa, NULL, argv, environ) == 0);
     posix_spawn_file_actions_destroy(&fa);
     close(a);   // the child holds it now
     CHECK(send(b, "over a socket\n", 14, 0) == 14);

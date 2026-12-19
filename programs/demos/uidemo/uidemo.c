@@ -45,7 +45,7 @@
 // changes its text at each click. In 9.2.1: "counter" boxes (the custom widget of ui.h's example): click one, or
 // focus it with Tab / Shift+Tab and press Space; one is disabled, one sits
 // half outside a smaller panel to show clipping. Start it under the WM
-// (`wm &`, then `/sys/tests/uidemo &`); the close box ends it.
+// (`wm &`, then `/sys/demos/uidemo &`); the close box ends it.
 // `uidemo NAME...` opens only the named windows (the table above main).
 #include <errno.h>
 #include <stdint.h>
@@ -618,14 +618,14 @@ static void hex_window(void)
     ui_window *win = ui_window_new("Hex view", 600, 180, 0);
     if (win == NULL)
         return;
-    ui_label_new(win, 10, 8, 0, 0, "The first 4 KB of /sys/tests/uidemo (Tab: hex/ASCII pane):");
+    ui_label_new(win, 10, 8, 0, 0, "The first 4 KB of /sys/demos/uidemo (Tab: hex/ASCII pane):");
     ui_widget *hex = ui_hex_new(win, 10, 26, 0, 0);
     ui_widget *info = ui_label_new(win, 10, 150, 570, 0, "");
     if (hex == NULL || info == NULL)
         return;
     uint8_t buf[4096];
     size_t n = 0;
-    FILE *f = fopen("/sys/tests/uidemo", "rb");
+    FILE *f = fopen("/sys/demos/uidemo", "rb");
     if (f != NULL) {
         n = fread(buf, 1, sizeof buf, f);
         fclose(f);

@@ -193,7 +193,7 @@ sounds are gone at the end of `game.run`.
 
 Catch (the [tutorial](tutorial.md)'s game) for `game`: move the paddle with
 the arrow keys and catch the stars. It is on the device as
-`/sys/tests/catch/main.lua`; run it with `game /sys/tests/catch`.
+`/sys/demos/catch/main.lua`; run it with `game /sys/demos/catch`.
 
 ```lua
 local W, H = 320, 240

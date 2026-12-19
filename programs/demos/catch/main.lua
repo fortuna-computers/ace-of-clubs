@@ -1,5 +1,5 @@
 -- Catch in Lua: move the paddle with the arrow keys and catch the falling
--- stars. Run it with: game /sys/tests/catch   (no game.run(): the runner calls it)
+-- stars. Run it with: game /sys/demos/catch   (no game.run(): the runner calls it)
 local W, H = 320, 240
 local paddle, stars, score, lives, since
 

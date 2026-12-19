@@ -233,7 +233,7 @@ def test_session_limit(b):
     try:
         # One short line, so nothing is typed while the holds print (and
         # long lines are where the UART link garbles).
-        b.run(f"T=/sys/tests/tlstest; A={st['pi']}; P={port}")
+        b.run(f"T=/sd/tests/tlstest; A={st['pi']}; P={port}")
         out, _ = b.run("$T hold $A $P 4 & $T hold $A $P 4 & sleep 4; $T enfile $A $P", timeout=30)
         pids = re.findall(r"^\[(\d+)\]$", "\n".join(out), re.M)
         assert len(pids) == 2 and out.count("holding 4") == 2, out
@@ -247,13 +247,13 @@ def test_session_limit(b):
     assert out[-1:] == ["enfile: no (handshake timed out)"], out
 
 
-# --- the Lua ssl module (task 8.17), through /sys/tests/luasec.lua
+# --- the Lua ssl module (task 8.17), through /sd/tests/luasec.lua
 
 def luasec(b, mode, args="", cert_name="good", **server):
     st = setup(b)
     port = serve_tls(st[cert_name], **server)
     target = f"https://{st['pi']}:{port}/" if mode == "get" else f"{st['pi']} {port}"
-    return b.run(f"lua /sys/tests/luasec.lua {mode} {target} {args}", timeout=60)
+    return b.run(f"lua /sd/tests/luasec.lua {mode} {target} {args}", timeout=60)
 
 
 def test_lua_verified(b):

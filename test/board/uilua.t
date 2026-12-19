@@ -1,4 +1,4 @@
-# The Lua binding of the widget library (task 9.2.14a): /sys/tests/uilua.lua starts
+# The Lua binding of the widget library (task 9.2.14a): /sd/tests/uilua.lua starts
 # /sys/wm/wm itself and checks `require 'ui'` on the board (the module, the library
 # and the symbol check), one widget of each kind, a menu bar, a popup menu,
 # timers, the clipboard, a dialog ended by a timer, fd watches (9.2.16: a
@@ -7,10 +7,10 @@
 % needs card
 % timeout 60
 
-$ lua /sys/tests/uilua.lua
+$ lua /sd/tests/uilua.lua
 ...
 ~ uilua: \d+ passed, 0 failed
 
 # --- the card is in terminal mode again
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns

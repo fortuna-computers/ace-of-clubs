@@ -13,7 +13,7 @@ $ mdview page.md
 ~ mdview: can't reach the window manager: .*
 ? 1
 
-$ lua -e 'io.open("page.md", "w"):write("# Hello\n\nSome *text* and a [link](#hello).\n\n![pic](/sys/tests/img.png)\n\n![gone](nope.png)\n"):close()'
+$ lua -e 'io.open("page.md", "w"):write("# Hello\n\nSome *text* and a [link](#hello).\n\n![pic](/sd/tests/img.png)\n\n![gone](nope.png)\n"):close()'
 
 # --- the window manager, its log in a file
 $ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
@@ -35,7 +35,7 @@ $ grep -c 'nope.png' mdview.err
 1
 
 # --- an HTML page (17.3d1): the window carries the page's <title>; its pictures are found
-$ lua -e 'P=require("posix") e=P.open("mdview2.err","w") w=P.spawn({"/sys/wm/mdview", "/sys/tests/html/images.html"}, {stderr=e}) P.sleep(10) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("mdview2.err","w") w=P.spawn({"/sys/wm/mdview", "/sys/demos/html/images.html"}, {stderr=e}) P.sleep(10) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "Images - Viewer"
 ...
@@ -48,7 +48,7 @@ $ grep -c 'nothing.png' mdview2.err
 1
 
 # --- an HTML page with form controls (17.3f): the window opens and the controls make no error
-$ lua -e 'P=require("posix") e=P.open("mdview3.err","w") w=P.spawn({"/sys/wm/mdview", "/sys/tests/html/forms.html"}, {stderr=e}) P.sleep(8) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("mdview3.err","w") w=P.spawn({"/sys/wm/mdview", "/sys/demos/html/forms.html"}, {stderr=e}) P.sleep(8) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "HTML forms - Viewer"
 ...
@@ -68,5 +68,5 @@ $ ls /mq
 init
 
 # --- the card is in terminal mode again
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns

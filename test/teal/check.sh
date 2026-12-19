@@ -39,7 +39,7 @@ sed 's/^return { version = "[^"]*"/return { version = "0"/' "$work/tl_stdlib.lua
 "$luac" -s -o "$work/old/tl_stdlib.luac" "$work/old.lua" || exit 1
 # lua55.d.tl is the global environment, as on the board (tl.sed).
 # tl finds a module's declarations (?.d.tl) through package.path, as on the board.
-files="$here/ok.tl $(find "$root"/programs/lualib-decl -name '*.d.tl' | sort) $(ls "$here"/use_*.tl 2>/dev/null) $root/programs/tests/catchtl/main.tl $root/programs/tests/gamequittl/main.tl"
+files="$here/ok.tl $(find "$root"/programs/lualib-decl -name '*.d.tl' | sort) $(ls "$here"/use_*.tl 2>/dev/null) $root/programs/demos/catchtl/main.tl $root/programs/tests/gamequittl/main.tl"
 # check DIR: checks every file with tl.lua from $work/DIR; the output goes to $work/DIR.out.
 check() {
     export LUA_PATH="$work/$1/?.lua;$root/programs/lualib-decl/?.lua;;"

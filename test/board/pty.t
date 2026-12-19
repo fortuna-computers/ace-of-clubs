@@ -4,7 +4,7 @@
 # still works. No card needed.
 % timeout 60
 
-$ /sys/tests/ptytest
+$ /sd/tests/ptytest
 ...
 ~ ptytest: \d+ passed, 0 failed
 

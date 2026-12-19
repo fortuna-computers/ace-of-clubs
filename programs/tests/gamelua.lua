@@ -1,6 +1,6 @@
 -- gamelua.lua: the Lua binding of the game library (task 9.17g1) against the real
 -- window manager: it starts /sys/wm/wm itself. Needs the graphics card.
--- Run: lua /sys/tests/gamelua.lua      Prints failures and a summary.
+-- Run: lua /sd/tests/gamelua.lua      Prints failures and a summary.
 -- The behavior is host-tested (programs/lualib/game.so/test/); this checks the
 -- module loads on the board and a game runs in a window, draws an image and
 -- switches to full screen and back.

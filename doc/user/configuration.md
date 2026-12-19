@@ -113,7 +113,7 @@ named as a built-in one adds to it.
 Terminal = /sys/wm/term
 
 [Demos]
-Widgets demo = /sys/tests/uidemo
+Widgets demo = /sys/demos/uidemo
 -
 ```
 

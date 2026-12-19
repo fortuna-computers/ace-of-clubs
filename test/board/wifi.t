@@ -9,7 +9,7 @@ $ config get wifi.hostname
 ace-of-clubs
 
 # --- the C calls
-$ /sys/tests/wifitest
+$ /sd/tests/wifitest
 ...
 ~ wifitest: \d+ passed, 0 failed
 
@@ -46,7 +46,7 @@ wifi: no network chosen
 $ wifi bogus
 usage: wifi [status | scan | connect [SSID [PASS]] | on | off | forget]
 ? 2
-$ /sys/tests/wifitest status
+$ /sd/tests/wifitest status
 usage: wifitest
 ? 2
 

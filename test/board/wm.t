@@ -20,12 +20,12 @@ wm: can't reach the window manager: No such file or directory
 $ wm reload
 wm: can't reach the window manager: No such file or directory
 ? 1
-$ /sys/tests/wmtest
+$ /sd/tests/wmtest
 ...
 ~ wmtest: \d+ passed, 0 failed
 
 # --- the card is in terminal mode again: it answers the size request
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns
 $ ls /mq
 init
@@ -67,7 +67,7 @@ wm clip: set: Illegal byte sequence
 ? 1
 $ wm clip | wc -c
 ~ \s*65536
-$ /sys/tests/uitest clip
+$ /sd/tests/uitest clip
 ok
 $ wm clip | wc -c
 ~ \s*0

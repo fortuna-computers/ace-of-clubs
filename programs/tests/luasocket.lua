@@ -1,11 +1,11 @@
 -- luasocket.lua: checks LuaSocket (/sys/lualib/socket, mime, ltn12; task 8.13)
 -- on loopback, no network needed. Prints failures and "N passed, M failed";
 -- exits 1 on any failure.
---   lua /sys/tests/luasocket.lua                run the checks
---   lua /sys/tests/luasocket.lua server PORT    (used by the checks) a tiny
+--   lua /sd/tests/luasocket.lua                run the checks
+--   lua /sd/tests/luasocket.lua server PORT    (used by the checks) a tiny
 --                                               HTTP server for two requests
---   lua /sys/tests/luasocket.lua get URL        by hand: fetch a page (needs Wi-Fi)
---   lua /sys/tests/luasocket.lua dns NAME       by hand: look a name up
+--   lua /sd/tests/luasocket.lua get URL        by hand: fetch a page (needs Wi-Fi)
+--   lua /sd/tests/luasocket.lua dns NAME       by hand: look a name up
 local socket = require "socket"
 
 if arg[1] == "server" then
@@ -219,7 +219,7 @@ check(qp:find("=E9", 1, true) and mime.unqp(qp) == "caf\233 =", "quoted-printabl
 -- socket.http against a second lua ---------------------------------------------
 local posix = require "posix"
 local sport = 5090
-local pid = assert(posix.spawn({ "/sys/sh/lua", "/sys/tests/luasocket.lua", "server", tostring(sport) }))
+local pid = assert(posix.spawn({ "/sys/sh/lua", "/sd/tests/luasocket.lua", "server", tostring(sport) }))
 local http = require "socket.http"
 socket.sleep(1)
 local body, code, headers = http.request("http://127.0.0.1:" .. sport .. "/")

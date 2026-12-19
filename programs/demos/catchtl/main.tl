@@ -1,5 +1,5 @@
 -- Catch in Teal: move the paddle with the arrow keys and catch the falling
--- stars. Run it with: game /sys/tests/catchtl   (no game.run(): the runner calls it)
+-- stars. Run it with: game /sys/demos/catchtl   (no game.run(): the runner calls it)
 local game = require("game")
 
 local record Star

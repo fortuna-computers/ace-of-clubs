@@ -4,12 +4,12 @@
 # (`synthtest play`). The exit cleanup is test_kshell.py's test_synth_exit_cleanup.
 % timeout 30
 
-$ /sys/tests/synthtest
+$ /sd/tests/synthtest
 ...
 ~ synthtest: \d+ passed, 0 failed
-$ /sys/tests/synthtest child 3
+$ /sd/tests/synthtest child 3
 FAIL child: expected EPERM, errno 22
 ? 1
-$ /sys/tests/synthtest x
+$ /sd/tests/synthtest x
 usage: synthtest [child H | hold | play]
 ? 2

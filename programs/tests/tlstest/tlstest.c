@@ -162,9 +162,9 @@ static void test_bad_opts(void)
     opts = (ace_tls_opts_t){ .hostname = "x", .ca_file = "/sd/no/such.pem" };
     CHECK(ace_tls_start(fd, &opts, err, sizeof err) == -1 && errno == ENOENT);
     CHECK(strstr(err, "/sd/no/such.pem") != NULL);
-    opts.ca_file = "/sys/tests/hello.txt";
+    opts.ca_file = "/sd/tests/hello.txt";
     CHECK(ace_tls_start(fd, &opts, err, sizeof err) == -1 && errno == EIO);
-    CHECK(strstr(err, "CA file: /sys/tests/hello.txt") == err);
+    CHECK(strstr(err, "CA file: /sd/tests/hello.txt") == err);
     stop_server(&sv, fd);
 }
 

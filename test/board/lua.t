@@ -67,10 +67,10 @@ $ echo 'print(1+1)' | lua -
 2
 
 # --- C modules and require
-$ lua /sys/tests/dltest.lua
+$ lua /sd/tests/dltest.lua
 ...
 ~ dltest\.lua: \d+ passed, 0 failed
-$ lua /sys/tests/syscalls.lua
+$ lua /sd/tests/syscalls.lua
 ...
 ~ syscalls\.lua: \d+ passed, 0 failed
 $ lua -e 'local ace = require("ace") print(type(ace.reboot) .. " " .. type(ace.halt))'

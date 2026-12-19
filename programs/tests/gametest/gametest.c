@@ -451,7 +451,7 @@ static void test_sound(void)
         CHECK(!game_music_playing());
         // A MOD as the music (one MOD per process): a second MOD replaces it, and a
         // sample load of a MOD meanwhile is EBUSY.
-        const char *mod = "/sys/tests/tone.mod";
+        const char *mod = "/sd/tests/tone.mod";
         if (game_music_file(mod, true) == 0) {
             CHECK(game_music_playing());
             errno = 0;

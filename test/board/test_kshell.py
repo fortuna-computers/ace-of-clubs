@@ -138,7 +138,7 @@ def test_file_commands(b):
 
 
 def test_ps_and_kill_a_job_from_sh(b):
-    b.run("/sys/tests/count 60 > /dev/null &")
+    b.run("/sd/tests/count 60 > /dev/null &")
     enter(b)
     try:
         ps = k(b, "ps")
@@ -161,7 +161,7 @@ def test_freeze_stops_programs_and_they_go_on(b):
     # count prints one number a second. While kshell is up it prints none,
     # and after exit it goes on from the next number, with no catching up.
     start = b.uart.size()
-    b.send("/sys/tests/count 9 &\r")
+    b.send("/sd/tests/count 9 &\r")
     b.wait_for(NUMBER.replace(r"(\d)", "2"), 5, start=start)
     enter(b)
     frozen_at = b.uart.size()
@@ -410,7 +410,7 @@ def test_audio_synth(b):
 def test_synth_exit_cleanup(b):
     """A program that ends with notes playing leaves no channel busy.
     (`.t` files can't drive kshell, so the check is here.)"""
-    out = b.run("/sys/tests/synthtest hold")
+    out = b.run("/sd/tests/synthtest hold")
     assert str(out).count("handle") == 4, out
     time.sleep(1)
     enter(b)

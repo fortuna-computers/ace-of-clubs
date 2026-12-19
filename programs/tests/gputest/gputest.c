@@ -340,7 +340,7 @@ static int speed_test(void)
 static int spawn(char *const argv[], const posix_spawn_file_actions_t *actions)
 {
     pid_t pid;
-    int err = posix_spawn(&pid, "/sys/tests/gputest", actions, NULL, argv, environ);
+    int err = posix_spawn(&pid, "/sd/tests/gputest", actions, NULL, argv, environ);
     return err == 0 ? pid : -1;
 }
 

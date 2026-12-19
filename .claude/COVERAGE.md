@@ -15,7 +15,7 @@ By hand: `test/board/README.md` "Running it by hand".
 ## What is covered
 
 The numbers are the checks in each file (a `$` line or a Python test
-function); the `/sys/tests` programs run ~200 more checks inside themselves.
+function); the `/sd/tests` programs (the archive `/sys/tests.tgz`, unpacked by the runner, 16.59) run ~200 more checks inside themselves.
 
 ### `ramdisk.t`: the RAM drive `/tmp` (14.25a)
 - The boot drive (1M, `/` lists `tmp`), `create` over it (EEXIST), files, folders, `mv`, `rm`, an executable run from `/tmp`.
@@ -24,9 +24,9 @@ function); the `/sys/tests` programs run ~200 more checks inside themselves.
 
 ### `boot.t`: state after boot (10)
 - init started sh; `PATH=/sys`, `HOME=/sd/home`.
-- The root holds the `/sys` and `/sd` mounts; `/sys/tests` holds some tens of
+- The root holds the `/sys` and `/sd` mounts; `/sd/tests` holds some tens of
   files (counted, not listed, so adding a test program needs no edit here)
-  and `hello` and `hello.txt` are there; `/sys` holds the tools, `init`, `sh`, `lua` and `vi`; `which`
+  and `hello` and `hello.txt` are there; `/sd/tests.tgz` is byte-identical to `/sys/tests.tgz` (the runner's unpack step ran), the archive lists `tests/hello`, `/sys/demos` holds `uidemo` and `catch`, and `/sys` has its 11 known names (12 entries with `lib`); `/sys` holds the tools, `init`, `sh`, `lua` and `vi`; `which`
   finds them.
 - A ROM program runs and gets its `argv[0]`; a ROM text file reads back.
 
@@ -91,13 +91,13 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 
 ### `programs.t`: kernel test programs and processes (~25)
 - `reboot -h` and `halt -h` print their usage (exit 2); the real runs are in `test_destructive.py`.
-- `/sys/tests/fdtest`, `pipetest`, `acetest`, `dltest` (also run from
+- `/sd/tests/fdtest`, `pipetest`, `acetest`, `dltest` (also run from
   their own directory) end with "0 failed". Between them they check fds,
   streams, the fd limit, cwd, pipes, `kill()`, `ace_*` calls and `dlopen`.
   `dltest` also checks shared libraries (16.58a): calls into `libdltest.so.1`, its
   own copy per process (`dltest child`), a library needing a library, a module
   sharing the program's copy, a module needing a missing library (`dlerror`).
-- `/sys/tests/dlmissing` (needs a library not in `/sys/lib`) does not start:
+- `/sd/tests/dlmissing` (needs a library not in `/sys/lib`) does not start:
   `no such file`, 127.
 - Exit codes the kernel sets: 141 (write to a pipe nobody reads), 134 (bad
   `free`); a program that leaks memory and an open file ends cleanly; a
@@ -107,7 +107,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   `jobs` listing a running job.
 
 ### `crash.t`: crash isolation (~15)
-- `/sys/tests/crash MODE` for each fault: NULL load and store, call to NULL,
+- `/sd/tests/crash MODE` for each fault: NULL load and store, call to NULL,
   jump into data, illegal instruction, divide by zero, a byte load from ROM
   code (LoadStoreError), `strlen(NULL)` (a fault inside a ROM C function),
   a fault four calls deep. Each gives its exit code (139/132/136/135) and
@@ -120,7 +120,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   (checked by hand); faults in a `dlopen`ed module.
 
 ### `threads.t`: threads (7)
-- `/sys/tests/threadtest` ends with "0 failed" (180 checks): create/join and
+- `/sd/tests/threadtest` ends with "0 failed" (180 checks): create/join and
   exit values, `pthread_self`/`equal`, join errors (self, unknown, twice),
   detach before and after the end, the 8-per-process limit (pthreads and
   C11), a mutex counter with 6 threads on both cores, recursive and
@@ -143,7 +143,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   at load (checked by hand).
 
 ### `ipc.t`: message queues (16)
-- `/sys/tests/mqtest` ends with "0 failed" (~75 checks): `mq_open`'s rules
+- `/sd/tests/mqtest` ends with "0 failed" (~75 checks): `mq_open`'s rules
   (ENOENT, O_EXCL, bad and long names, sizes over the caps), default and
   asked sizes, FIFO order, an empty message, full/empty with O_NONBLOCK,
   EMSGSIZE both ways, priority 1 refused, `mq_notify` ENOSYS, read/write
@@ -161,7 +161,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   session.
 
 ### `poll.t`: poll and select (6)
-- `/sys/tests/polltest` ends with "0 failed" (~75 checks): pipes (empty
+- `/sd/tests/polltest` ends with "0 failed" (~75 checks): pipes (empty
   with timeouts 0 and 50 ms, data, `POLLRDNORM`, room under and at 512
   bytes, `POLLHUP` with and without data, `POLLERR`), queues per access
   mode (empty, a message, full), a regular file always ready, `POLLPRI`
@@ -178,7 +178,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   fallback; vi's `poll` (only through `test_vi.py` running vi at all).
 
 ### `sock.t`: sockets (3)
-- `/sys/tests/socktest` ends with "0 failed" (217 checks, loopback only):
+- `/sd/tests/socktest` ends with "0 failed" (217 checks, loopback only):
   TCP on 127.0.0.1 (a port of the system's choice, `getsockname`/
   `getpeername`, an address length of `sockaddr_storage`'s, `TCP_NODELAY`,
   `SO_TYPE`, `send`/`recv` and `read`/`write`, `MSG_PEEK`, `MSG_WAITALL`
@@ -244,7 +244,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   two programs on the bus at once.
 
 ### `wifi.t`: Wi-Fi (13)
-- `/sys/tests/wifitest` (58 checks): status fields filled and terminated,
+- `/sd/tests/wifitest` (58 checks): status fields filled and terminated,
   NULL status EINVAL; connect refuses a NULL, empty or 33-byte SSID and a
   7- or 64-byte password (EINVAL); scan (retried while EBUSY) returns
   networks strongest first, channels 1..14; off → OFF, scan ENETDOWN,
@@ -269,7 +269,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Left out: `-w` timing against a silent host, the dual-stack listener, real hosts.
 
 ### `luasocket.t`: LuaSocket (~8)
-- `/sys/lualib` layout, and `/sys/tests/luasocket.lua` (58 checks): load every module;
+- `/sys/lualib` layout, and `/sd/tests/luasocket.lua` (58 checks): load every module;
   TCP, 64 KB both ways, shutdown, refused; timeouts and partial results; select; UDP;
   IPv6; DNS without a network; url/mime/ltn12; `socket.http` against a second `lua`
   (Content-Length and chunked); collector closing sockets.
@@ -284,9 +284,9 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
   results, `io.tmpfile`, `os.remove`, `os.rename`.
 - `os.execute` (exit code), scripts with arguments and `os.exit`, a syntax
   error in a script, reading stdin, `lua -`.
-- `/sys/tests/dltest.lua` (C modules through `require`), `require` of a Lua
+- `/sd/tests/dltest.lua` (C modules through `require`), `require` of a Lua
   file, a missing module.
-- `/sys/tests/syscalls.lua` (100 checks of the `posix` and `ace` modules: fds, nonblock, dup, openpty, getentropy, fsync, audio (skipped without it) and I2C,
+- `/sd/tests/syscalls.lua` (100 checks of the `posix` and `ace` modules: fds, nonblock, dup, openpty, getentropy, fsync, audio (skipped without it) and I2C,
   dirs, pipes, spawn/wait/kill, termios, clock, ps, mounts, SD info), the
   modules in `/sys/lualib`. Not checked: `ace.eject`/`mount`/`format`/`kshell`,
   `posix.clock_settime`, `tcsetpgrp`.
@@ -308,7 +308,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Left out: a timeout (there is none), real servers (https: `tls.t`, `test_tls.py`).
 
 ### `ftp.t`: ftp and the FTP library (17.2b, 40)
-- Loopback against `/sys/tests/ftpserv.lua` (`-once`, one port per case): get byte-exact (70 KB) and to stdout, MLSD / LIST / DOS listings, `-l`, the PASV fallback, a folder URL without its slash, upload to a file and to a folder URL, errors (missing file, user refused with 530, refused port, `-drop` removing the partial file), usage, and the prompt scripted from a file (open, cd, pwd, ls, mkdir, put, rename, size, get, rm, rmdir, close, not connected, last status).
+- Loopback against `/sd/tests/ftpserv.lua` (`-once`, one port per case): get byte-exact (70 KB) and to stdout, MLSD / LIST / DOS listings, `-l`, the PASV fallback, a folder URL without its slash, upload to a file and to a folder URL, errors (missing file, user refused with 530, refused port, `-drop` removing the partial file), usage, and the prompt scripted from a file (open, cd, pwd, ls, mkdir, put, rename, size, get, rm, rmdir, close, not connected, last status).
 - Left out: a real server over Wi-Fi, the password prompt hiding input, the progress meter (the battery's terminal is a tty, so cases use `-q`), `-v` output, stalls (`-slow`, the idle timeout: host-tested in the library).
 
 ### `gopher.t`: gopher -p (21)
@@ -316,20 +316,20 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Left out: the full-screen browser (by hand: menus, paging, search, download, telnet items, resize, cancelling a slow fetch, non-ASCII text).
 
 ### `tls.t` and `test_tls.py`: TLS (task 8.11)
-- `tls.t`, no network: `/sys/tests/tlstest` on loopback (errno cases, handshakes failing against plain-text servers, the handshake timeout) and fetch's https errors against `nc`: not TLS, the CA file, usage, `-k`/`--cacert` meaning nothing to http.
+- `tls.t`, no network: `/sd/tests/tlstest` on loopback (errno cases, handshakes failing against plain-text servers, the handshake timeout) and fetch's https errors against `nc`: not TLS, the CA file, usage, `-k`/`--cacert` meaning nothing to http.
 - `test_tls.py`, a Python TLS server on the Pi over Wi-Fi (skipped without Wi-Fi or a route to the Pi): verified fetch with `--cacert`, unknown CA, `-k`, another host, expired, TLS 1.2 only, `fetch -v` lines, a 256 KB body, the 8-session limit (ENFILE, against a silent TCP server: on loopback it would need 17 lwIP sockets). Its `test_lua_*` cases cover Lua `ssl`.
 - Left out: a handshake on a program's default 8 KB stack.
 
 ### `luasec.t`: Lua `ssl` (~5)
-- `/sys/lualib` layout and `/sys/tests/luasec.lua` on loopback: argument checks, refused and failed handshakes, the handshake timeout, `socket.http` routed to `ssl.https`. Real handshakes: `test_tls.py`. `lua.t` and `luasocket.t` list `ssl` and `ssl.lua` too.
+- `/sys/lualib` layout and `/sd/tests/luasec.lua` on loopback: argument checks, refused and failed handshakes, the handshake timeout, `socket.http` routed to `ssl.https`. Real handshakes: `test_tls.py`. `lua.t` and `luasocket.t` list `ssl` and `ssl.lua` too.
 - Left out: a scheme-changing redirect keeping `cafile`/`verify`.
 
 ### `vterm.t`: libvterm (13)
-- `/sys/tests/vtdump` on the board: text and line breaks, cursor position, clear and move, wrap and scroll, a wide UTF-8 character, `-a` pen runs (palette and RGB colors, bold, underline), a 50x160 screen, `-m` printing a memory figure, usage errors (exit 2). Escape-sequence behavior is host-tested (`sdk/vterm/test/`).
+- `/sd/tests/vtdump` on the board: text and line breaks, cursor position, clear and move, wrap and scroll, a wide UTF-8 character, `-a` pen runs (palette and RGB colors, bold, underline), a 50x160 screen, `-m` printing a memory figure, usage errors (exit 2). Escape-sequence behavior is host-tested (`sdk/vterm/test/`).
 - Left out: replies (DA, DSR; vtdump discards them), alternate screen and resize on the board.
 
 ### `pty.t`: pseudo-terminals (task 15.3)
-- `/sys/tests/ptytest` (~100 checks) on the board: `openpty` on both sides, echo and line editing, Ctrl-C and Ctrl-D, window size, hang-up both ways, flow control, the 8-pty limit, `sh` on a pty, no child left behind (`ace_proc_list`). Then the UART terminal still answers `echo`. Ring buffer on the host (`test_pty_ring`).
+- `/sd/tests/ptytest` (~100 checks) on the board: `openpty` on both sides, echo and line editing, Ctrl-C and Ctrl-D, window size, hang-up both ways, flow control, the 8-pty limit, `sh` on a pty, no child left behind (`ace_proc_list`). Then the UART terminal still answers `echo`. Ring buffer on the host (`test_pty_ring`).
 - Left out: `TIOCSWINSZ` on the UART, a flood on the mirror, controlling-terminal behavior (none exists).
 
 ### `term.t`: GUI terminal (task 9.3a; skipped without the card)
@@ -409,7 +409,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Host tests (`make test`): `sdk/ui/test/` (core, widgets, field, scroll, list, drop-down, context menus, group/image/progress, slider, rows, text area, dialogs, message/input box, clipboard) over a fake backend; the WM's popup-menu set, layout and navigation in `programs/wm/test/test_wm_menu.c`.
 
 ### `uilua.t`: Lua ui binding (task 9.2.14a; skipped without the card)
-- `/sys/tests/uilua.lua` against the real WM and card: `require 'ui'`, one widget of each kind, a menu bar, a popup menu, timers, the clipboard, a dialog ended by a timer, `ui.run` ending with the last window. Left out: behavior of each kind (host-tested in `programs/lualib/ui.so/test/*.lua` over the fake WM, `make test`); custom widgets and images (9.2.14b).
+- `/sd/tests/uilua.lua` against the real WM and card: `require 'ui'`, one widget of each kind, a menu bar, a popup menu, timers, the clipboard, a dialog ended by a timer, `ui.run` ending with the last window. Left out: behavior of each kind (host-tested in `programs/lualib/ui.so/test/*.lua` over the fake WM, `make test`); custom widgets and images (9.2.14b).
 
 ### `game.t`: game library (task 9.17a; skipped without the card)
 - `gametest` starts `/sys/wm/wm` itself and checks, against the real WM and card: `game_open` (ENOENT with no WM; a fixed 320x240 window with motion, titled as asked, in `wm list`; EISCONN when open), one frame of every draw call accepted (no error event), image upload/size/free (the client's slot count), a bad FVB header (EINVAL) and a missing file (ENOENT), `game_scroll` (0, no error event), `game_run` at 60 fps for 2 s (120 +- 10 updates, `game_fps` >= 50 in the double-buffered window; the line `gametest: N updates, M frames...` records what the window reached), nothing left after `game_close`; 1 s minimized (50-70 updates on the 100 ms fallback, no error). Host: `game_scroll` queues `fc_scroll`'s bytes. The window backend (swap, `WM_EV_FRAME` pacing, ENOMEM log) is board-only (the host tests fake it).
@@ -421,7 +421,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - Left out: the loop math, event translation, key state, command bytes and re-upload on LOST (host-tested in `sdk/game/test/test_game.c`, `make test`); smoothness and flicker (`gamedemo`, by hand).
 
 ### `gamelua.t`: Lua game binding (task 9.17g1; skipped without the card)
-- `/sys/tests/gamelua.lua` against the real WM and card: `require 'game'`, `conf` defaults, `load`, ~90 updates and draws in 1.5 s with shapes, text, an image and a quad, `setFullscreen(true)` then `(false)` (both `true`), the WM refused nothing; `game.audio` (9.17h5): a tune plays and stops, a bad tune and a missing sample raise, beep. Left out: each function's behavior, callbacks, key names, argument errors and errors in callbacks (host-tested in `programs/lualib/game.so/test/*.lua`, `make test`). By hand: a LÖVE-style script (the tutorial's Catch translated) plays; flicker and fps in a window.
+- `/sd/tests/gamelua.lua` against the real WM and card: `require 'game'`, `conf` defaults, `load`, ~90 updates and draws in 1.5 s with shapes, text, an image and a quad, `setFullscreen(true)` then `(false)` (both `true`), the WM refused nothing; `game.audio` (9.17h5): a tune plays and stops, a bad tune and a missing sample raise, beep. Left out: each function's behavior, callbacks, key names, argument errors and errors in callbacks (host-tested in `programs/lualib/game.so/test/*.lua`, `make test`). By hand: a LÖVE-style script (the tutorial's Catch translated) plays; flicker and fps in a window.
 
 ### `test_terminal.py`: typing at the terminal (29)
 - **sh's line editor:** Ctrl-A, Ctrl-E, Ctrl-K, Ctrl-U, Backspace, Delete,
@@ -463,7 +463,7 @@ Runs with Wi-Fi off (settings file restored at once, so only until the next boot
   after `exit` (sh reports it); `kill` of a pid that isn't running.
 - `audio`: `audio tone 440 200` grows the frame count by at least 8820; `audio speaker off`/`on` show in `audio` (11.2b; the sound itself is a check by hand).
 - `audio mixtest` (`test_audio_mixer`, 11.2c): the mixer is idle, the block count grows by 165-190 after the tone, `audio volume 30` shows and is restored. Host `test_mix`: sum, volume ramp, limiter and its release, clamp, idle detection, `mix_parse_volume`.
-- Image decoder (17.6a, `sdk/stb/`): no battery test; `imgsmoke /sys/tests/img.png ... big.jpg` is run by hand (like `mp3smoke`) until 17.6b's `images.t`; expected: six lines, no `error`, exit 0, `big.jpg` well under a second.
+- Image decoder (17.6a, `sdk/stb/`): no battery test; `imgsmoke /sd/tests/img.png ... big.jpg` is run by hand (like `mp3smoke`) until 17.6b's `images.t`; expected: six lines, no `error`, exit 0, `big.jpg` well under a second.
 - MP3 reader (11.11b, `sdk/mp3/`): host `test_mp3` only (Info/Xing/no-header lengths, MPEG-1 and 2, ID3v2/v1 skipped, odd read sizes, memory source, seek by TOC and proportional, errors, truncated file); no board test, the board decode is `mp3smoke`.
 - WAV reader (11.10a, `sdk/wav/`): host `test_wav` only (PCM 8/16/24/32, float, extensible, >2 channels, chunk skipping, odd data sizes, errors, seek, a temp-file read across refills, a truncated file); no board test.
 - `audio synthtest` (`test_audio_synth`, 11.3b1): `audio` shows `synth 0 of 16`, 1-2 channels busy within 1 s of the scale starting, 0 after 3 s. Host `test_synth`: handles, allocation and stealing order, owners, error codes, sustain 0, envelope times, `release_owner`, sine pitch, noise, generation wrap, the steal fade.
@@ -514,7 +514,7 @@ On purpose, or not possible from the UART:
 - **PSRAM with shared libraries (16.58c)**: open five window programs at once and compare `ps` PSRAM with before 16.58c (each process now holds all of `libui`, ~130 KB, instead of the part it used).
 - **Shared libraries in `ps` and backtraces (16.58a)**: not in the battery. By hand: while a program that uses a library runs (`dltest` is too quick; after 16.58c any window program), `ps` (or Settings, Processes) shows a size that includes its libraries; a crash inside a library's code logs `<library>:0x<offset>` in the backtrace.
 
-- **HTML forms (17.3f)**: host `test_ui_view` (controls made, placed, moved with the scroll, Tab order, Enter and the encoding, reset, multipart) and `test_ui_view_layout`/`test_ui_html_doc` check the logic; by hand, `mdview /sys/tests/html/forms.html` and the `uidemo html` window: the look of every control (text, password, check box, radio, drop-down, text area, buttons, the "(not supported)" file button), Tab/Shift+Tab order across links and fields, typing, Enter in a field and clicking Go/Log in/Send show the right `METHOD action: data` under the page (spaces as `+`, `&` and `=` escaped, hidden `next` field, unchecked box missing, pressed button's name=value), Reset restores the values, and scrolling with a focused field (no flicker, a field leaving the view disappears). The multipart form's Upload button is greyed.
+- **HTML forms (17.3f)**: host `test_ui_view` (controls made, placed, moved with the scroll, Tab order, Enter and the encoding, reset, multipart) and `test_ui_view_layout`/`test_ui_html_doc` check the logic; by hand, `mdview /sys/demos/html/forms.html` and the `uidemo html` window: the look of every control (text, password, check box, radio, drop-down, text area, buttons, the "(not supported)" file button), Tab/Shift+Tab order across links and fields, typing, Enter in a field and clicking Go/Log in/Send show the right `METHOD action: data` under the page (spaces as `+`, `&` and `=` escaped, hidden `next` field, unchecked box missing, pressed button's name=value), Reset restores the values, and scrolling with a focused field (no flicker, a field leaving the view disappears). The multipart form's Upload button is greyed.
 
 - **Card drawing commands (16.5b)**: the host tests check the bytes; by hand, `uidemo` windows: a focused button, a tree view with dotted lines, sunken fields and the list header bevels look as before (`kernel/tools/screenshot.py` before/after if convenient); the tree's dots may shift by one pixel when its origin is odd.
 
@@ -550,7 +550,7 @@ What only Andre can check (real keyboard, mouse and screen; outside networks). M
 - IDE output pane header (after Run): it shows "Output" and an `x`; `x` hides the pane and Ctrl+J brings it back; the terminal's rows fit under the header (no cut line); dragging the bar above still resizes; does Ctrl+J still reach the IDE while the pane has focus (a terminal may take it as line feed)?
 - IDE Stop and hang-up (16.44): Play a program that loops forever (`while true do end`), Stop it, wait 5 s: no blank lines in the output pane and no `waitpid 0` on the debug console; Play again: it keeps running past 5 s; then a short program twice in a row.
 - Teal Play build in the IDE (5.4k; `ide.t` can't drive the menus): Play a Teal project twice (the second starts without a build delay); edit one file and Play (one `Wrote:` line); a runtime error's `.compiled/X.lua:N` location links (F4, Ctrl+click) to the `X.tl` line; a type error shows `[build failed]` and nothing runs. The Play step runs `lua` with `LUA_PATH` set around the spawn (fix b34f668 after an ENOTSUP): check that it starts at all, and that a `require` of a project module finds it in `.compiled/`.
-- Teal stdlib snapshot speed (5.4l; `tl.t` checks only that it is there and matches `tl`): `tl check /sys/tests/catchtl/main.tl` takes about 3 s (5.7 s with `lua -e 'TL_NO_SNAPSHOT=true' /sys/sh/tl check ...`), and Play of a Teal project in the IDE starts that much sooner; no `tl: stdlib snapshot not used` line.
+- Teal stdlib snapshot speed (5.4l; `tl.t` checks only that it is there and matches `tl`): `tl check /sys/demos/catchtl/main.tl` takes about 3 s (5.7 s with `lua -e 'TL_NO_SNAPSHOT=true' /sys/sh/tl check ...`), and Play of a Teal project in the IDE starts that much sooner; no `tl: stdlib snapshot not used` line.
 - Play on the RAM drive (14.25c; `ide.t` can't press Play): Play a Teal project with `/tmp` mounted: the build goes to `/tmp/ide/<project path>/` and the program runs; F4 on a runtime error opens the `.tl`; `ramdisk -d` (or no RAM drive) and Play again: `.compiled/` is used; Build to Lua always writes `.compiled/`. `tl.t` covers `tl_build.lua --out`.
 - Teal in the IDE (5.4e; `ide.t` can't drive the menus): New Project with Language Teal (`main.tl` written and opened); Run of it (`▶ main.tl`, output, `[exited 0]`); a type error stops the run and F4 opens the line and column; a project with both `main.lua` and `main.tl` runs `main.lua`; neither: the box; Run > Check (Ctrl+F7) passing and failing (`[check passed]`/`[check failed]`, F4); Build to Lua writing the `.lua` files and the tree refreshed; "No Teal files in this project."; Check and Build greyed while a program runs.
 - HTTP file server page (8.6b4): `httpd` on the board, open it in Firefox and Chrome: browse, upload (button and drag & drop of files; a dropped folder is named in the status line and skipped), new folder, rename, delete, `/` and `/sys` read-only; a big download keeps its checksum. Done (8.6b3): `kernel/tools/ace-upload.sh` with one file, three files, a name with space and accent, a wrong password (exit 1), a 2 MB file with matching md5 in ~6 s.
@@ -577,11 +577,11 @@ What only Andre can check (real keyboard, mouse and screen; outside networks). M
 - Clock UTC (16.51): a chip last set before 16.51 reads off by the offset until the first NTP sync or `date`; after that, `date` shows local time and Settings "Set clock" does not shift it when the zone changes.
 - Inline pictures (17.1h1): a Markdown file with a 12x12 FVB in the middle of a sentence, opened in `mdview`: the picture sits on the line, wraps like a word, a link around it is clickable; the same picture twice on a page is asked once.
 - Gopher icons (17.1h2): `gopherwin` on gopher.floodgap.com: each item type shows its 12x12 icon (a bad one falls back to its text label), info lines still line up.
-- Image Viewer (16.50d): `imgview /sys/tests/photo.jpg` shows the picture with its size in the status line; `photop.jpg` shows a small picture marked "preview"; `wide.png` fits the screen.
+- Image Viewer (16.50d): `imgview /sd/tests/photo.jpg` shows the picture with its size in the status line; `photop.jpg` shows a small picture marked "preview"; `wide.png` fits the screen.
 - `memwatch` (16.52): `memwatch -l /sd/tmp/m.csv -i 60 &` during daily use; the CSV grows one row per interval (`memwatch.t` covers the one-line form and the logger's start).
 - Hex view and `hexedit` status bar (16.47): no flicker while dragging a selection or moving with the keys (4 KB file).
 - Games (9.4e): play each of `snake`, `drop`, `lander`, `swarm`, `solitaire` (`-3`): controls, sound and tunes, M mute, P pause, pause on focus loss, a new best score, Solitaire drag, double-click, undo, auto-complete and a won game; flicker (Solitaire has no back buffer).
-- Game library (9.17f2/g2/h1/h2): fps and flicker of `gamedemo` with 20 sprites in a window and full screen; `game /sys/tests/catch` plays and Ctrl+Enter switches; hear the tutorial's catch/miss sounds and tune; WM full-screen handover shows no terminal flash and the desktop comes back.
+- Game library (9.17f2/g2/h1/h2): fps and flicker of `gamedemo` with 20 sprites in a window and full screen; `game /sys/demos/catch` plays and Ctrl+Enter switches; hear the tutorial's catch/miss sounds and tune; WM full-screen handover shows no terminal flash and the desktop comes back.
 - Game library switch (9.17e2): Ctrl+Enter in `gamedemo` back and forth 10 times: sprites keep moving, no stale images, the desktop comes back each time.
 - Game library (9.17a): `gamedemo` (and `gamedemo -n 100`) in the WM: sprites bounce smoothly, the fps shows in the corner, the arrows move the boxed sprite, Esc and the close box quit; no flicker (9.17f2: double-buffered window), dragging windows over and around it leaves no holes, fps near 60 with 20 sprites (record it in `modules/apps/game.md` Open).
 - Try by hand: `uidemo` (Dialogs window, message/input boxes, modal behavior, Edit menu cut/copy/paste in the field and text area; see OPEN_QUESTIONS "Dialog look"); the window manager with `wmdemo` on the real card, mouse and keyboard (menus: press-drag-release, click-click, F10, shortcuts; Start menu, About, kshell, Quit GUI, Restart/Turn off; clock, Wi-Fi icon going red with `wifi off`; minimize/maximize boxes, Windows menu, Alt+Tab; `config set wm.font 2` + `wm reload`); `files` (9.9c: see its Left out list; Start menu entry), `pixed` (9.10b: the list under `pixed.t`), `calc` (9.4c: both modes with mouse and keyboard, the View menu, Accessories submenu); the games (9.4e: play, pause with P and by focus loss, M mute, hear the sounds and the tune, a new best in `$HOME/.scores`); `wificonf` from the Wi-Fi drop-down (Configure... twice, a real connect with the right and a wrong password, Forget, the check box); the new network programs on the real keyboard and screen over Wi-Fi (`telnet` raw mode against telehack.com; the `gopher` browser on floodgap; `fetch` https; a real NTP sync (check `date` and the bar clock follow `clock.utc_offset`, and that a chip set before 16.51 is off by the offset until the first sync); joining a real network, a wrong password, router off/on); `vi` (Esc and arrows over the UART, resize, long lines); `term` from the Start menu (typing, colors, `vi` inside it, resize, closing with a job running; mouse selection, wheel, Shift+PgUp, paste, `vi` with the mouse; File > New Terminal; `[term]` settings; Edit > Settings... (9.3c3): scheme pick fills the colors, a color change moves the scheme to Custom, Change... font keeps rows x cols and resizes the window (not when maximized), a bad scrollback gives a message and keeps the dialog, OK saves to `[term]` and a new terminal uses it); the BOOT button (during `sh`, and while a program draws); kshell's `edit` on the real screen.

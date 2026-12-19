@@ -3,26 +3,26 @@
 # ends, as the shell sees it. Ctrl-C on busy threads: test_terminal.py.
 % timeout 60
 
-$ /sys/tests/threadtest
+$ /sd/tests/threadtest
 ~ threadtest: \d+ passed, 0 failed
 
 # A worker's exit() ends the whole process, main included (it waits in join).
-$ /sys/tests/threadtest exit
+$ /sd/tests/threadtest exit
 ? 7
 # main's thrd_exit: the process lives until its last thread ends, with 0.
-$ /sys/tests/threadtest mainexit
+$ /sd/tests/threadtest mainexit
 worker done
 # A fault in a worker ends the process.
-$ /sys/tests/threadtest fault
+$ /sd/tests/threadtest fault
 Segmentation fault
 ? 139
 # main returns while a worker spins: the worker is stopped by force (2 s).
-$ /sys/tests/threadtest spin
+$ /sd/tests/threadtest spin
 ? 3
 
 # kill on a process whose threads spin: every thread goes, ps counts them
 # before.
-$ lua -e 'P = require("posix") A = require("ace") pid = P.spawn({"/sys/tests/threadtest", "busy", "3"}) P.sleep(0.5) for _, p in ipairs(A.ps()) do if p.pid == pid then print("threads", p.threads) end end P.kill(pid, 9) print(P.wait(pid))'
+$ lua -e 'P = require("posix") A = require("ace") pid = P.spawn({"/sd/tests/threadtest", "busy", "3"}) P.sleep(0.5) for _, p in ipairs(A.ps()) do if p.pid == pid then print("threads", p.threads) end end P.kill(pid, 9) print(P.wait(pid))'
 threads	4
 ~ \d+\s+137
 $ lua -e 'for _, p in ipairs(require("ace").ps()) do if p.name == "threadtest" then print("left", p.pid) end end'

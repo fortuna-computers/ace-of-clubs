@@ -13,10 +13,10 @@ usage: beep
 
 % timeout 30
 
-$ /sys/tests/pcmtest
+$ /sd/tests/pcmtest
 ...
 ~ pcmtest: \d+ passed, 0 failed
-$ /sys/tests/pcmtest x
+$ /sd/tests/pcmtest x
 usage: pcmtest [tone]
 ? 2
 
@@ -71,24 +71,24 @@ usage: volume [N|+N|-N|speaker [on|off]]
 
 # play (task 11.10b): that it sounds is a check by hand.
 
-$ play -q /sys/tests/tone.wav
+$ play -q /sys/demos/tone.wav
 $ echo $?
 0
-$ play -q /sys/tests/tone.mp3
+$ play -q /sd/tests/tone.mp3
 $ echo $?
 0
-$ play -q /sys/tests/tone.mod
+$ play -q /sd/tests/tone.mod
 $ echo $?
 0
-$ play /sys/tests/tone.xm | cat
-/sys/tests/tone.xm: XM, 2 channels, 0:01
+$ play /sd/tests/tone.xm | cat
+/sd/tests/tone.xm: XM, 2 channels, 0:01
 $ echo $?
 0
 $ play -q /nope.wav
 play: /nope.wav: No such file or directory
 ? 1
-$ play -q /sys/tests/hello.txt
-play: /sys/tests/hello.txt: not an audio file
+$ play -q /sd/tests/hello.txt
+play: /sd/tests/hello.txt: not an audio file
 ? 1
 $ play
 usage: play [-q] file...

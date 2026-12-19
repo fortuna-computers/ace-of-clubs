@@ -108,7 +108,7 @@ static void test_other_process(void)
     int h = ace_synth_play(ACE_SYNTH_LOW, ACE_SYNTH_SQUARE, &quiet, 440, 0);
     CHECK(h >= 16);
     char cmd[64];
-    snprintf(cmd, sizeof cmd, "/sys/tests/synthtest child %d", h);
+    snprintf(cmd, sizeof cmd, "/sd/tests/synthtest child %d", h);
     CHECK(system(cmd) == 0);
     CHECK(ace_synth_release(h) == 0);   // still ours
     sleep_ms(100);

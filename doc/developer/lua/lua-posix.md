@@ -310,4 +310,4 @@ print("ls exited with " .. code .. ":\n" .. table.concat(out))
 ```
 
 The module's tests, which show every call in use, are in
-`programs/tests/syscalls.lua` (`lua /sys/tests/syscalls.lua`, run from `/sd`).
+`programs/tests/syscalls.lua` (`lua /sd/tests/syscalls.lua`, run from `/sd`).

@@ -1,7 +1,7 @@
 -- syscalls.lua: checks the posix and ace Lua modules (/sys/lualib). Works
 -- in the current directory (must be writable: run it from /sd). Nothing
 -- machine-wide is changed (no eject, format, mount, kshell, clock_settime).
--- Run: lua /sys/tests/syscalls.lua      Prints failures and a summary.
+-- Run: lua /sd/tests/syscalls.lua      Prints failures and a summary.
 local passed, failed = 0, 0
 local function check(ok, what)
   if ok then passed = passed + 1

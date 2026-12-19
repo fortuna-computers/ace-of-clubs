@@ -45,4 +45,4 @@ tcp:close()
 ```
 
 A test of the module that shows every part in use is
-`/sys/tests/luasocket.lua`.
+`/sd/tests/luasocket.lua`.

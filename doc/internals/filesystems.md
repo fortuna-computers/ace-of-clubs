@@ -22,10 +22,19 @@ functions; a path goes to the longest prefix that matches whole components.
 `/sys` is an image in the `rom` flash partition (`kernel/main/rom.cmake` packs the
 `programs/` folder into `rom.bin`; `make flash` writes it). The kernel maps the
 partition through the flash MMU at mount, so a read of a plain file is a copy from mapped flash. A file the build marks compressed (today the `.md` pages of `/sys/doc`) is stored deflated and inflated whole into a PSRAM buffer when it is opened, then read from there until `close`; programs see a plain file (`stat` and `ls -l` give the plain size and never inflate). `open` fails with `ENOMEM` when there is no RAM for the buffer, or `EIO` if the stored data is damaged, with the reason logged. It is read-only (`EROFS`) and has one level of
-subdirectories (`tests`, `lualib`, `etc`). Programs on it load from flash into
+subdirectories (`demos`, `lualib`, `etc`, ...). Programs on it load from flash into
 PSRAM like any other. `/sys/doc` holds the user documentation: every `doc/**/*.md`
 page at the same relative path (and its `.png` pictures), so Help and the pages' links work
-offline.
+offline. `/sys/demos` holds the samples the documentation sends you to (`uidemo`, `catch`,
+`html/`, `tone.wav`).
+
+**Test programs.** The programs the board test battery runs (`programs/tests/`: `hello`,
+`gputest`, the Lua test scripts, image and sound fixtures) are not on the disk as files:
+the build packs them into one compressed archive, `/sys/tests.tgz`. To use one, unpack
+it onto the SD card: `tar -xzf /sys/tests.tgz -C /sd` gives `/sd/tests/`. The battery
+runner does it by itself when the archive on the card differs from the firmware's.
+`/sys/tests/zipped.txt` is the one test file left on the disk (the fixture for compressed
+files) and the loader's test libraries stay in `/sys/lib`.
 
 The mount is refused, with the reason on the terminal and in the log (then `/sys/init`
 is missing and kshell starts), when the partition is blank, the magic or format is

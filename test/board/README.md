@@ -3,7 +3,7 @@
 A test battery that runs on the PC and drives the board through its real
 terminal: `sh` on UART0, through the DevKit's CH340 "UART" port. It checks
 what has been built so far end to end: sh, the sbase tools, the file
-systems, the kernel test programs in `/sys/tests`, Lua, vi, kshell and the
+systems, the kernel test programs (unpacked to `/sd/tests`, see below), Lua, vi, kshell and the
 terminal itself. It takes about 3 minutes; run it after kernel or userland
 changes, not on every build.
 
@@ -18,6 +18,17 @@ Needs Python 3 with pyserial, the board on the bench, an SD card in it
 (the tests work in `/sd/tmp/bt`, emptied first) and nothing else holding the
 UART port. The graphics card is optional: without it the `% needs card`
 tests are skipped. Files marked `destructive` run only with `--destructive`.
+
+## The test programs
+
+They are not on the ROM disk as plain files: `programs/tests/` is built into one
+archive, `/sys/tests.tgz`. After the first boot the runner compares it with
+`/sd/tests.tgz`; when they differ (a new firmware) it deletes `/sd/tests`,
+unpacks the archive to `/sd/tests` and copies the archive over, printing
+`unpacking /sys/tests.tgz to /sd/tests`. If that fails (no SD card) the run
+stops. So `/sd/tests` belongs to the runner and is replaced whenever the
+firmware changes. The samples users run (`uidemo`, `catch`, `html/`,
+`tone.wav`) are plain files in `/sys/demos`.
 
 ## Running it by hand
 
@@ -159,7 +170,7 @@ raising `run.Skip`. A module-level `DIRECTIVES = ["destructive"]` works like
 | `sock.t` | `socktest`: sockets on loopback (TCP, UDP, IPv6, raw ICMP, non-blocking, poll, kills, limits, resolver), `fcntl`, `dup`, `dup2` |
 | `tls.t` | `tlstest`: `<ace/tls.h>` errno cases and failed handshakes on loopback; `fetch https://` errors, `--cacert`, usage |
 | `test_tls.py` | TLS against a Python `ssl` server on this PC over Wi-Fi (skipped without it): verified, unknown CA, `-k`, another host, expired, TLS 1.2, `fetch -v`, a 256 KB body, the 8-session limit, and the Lua `ssl` module (`luasec.lua`); test CA in `tls/` |
-| `luasec.t` | Lua `ssl`: the module layout and `/sys/tests/luasec.lua` on loopback (no Wi-Fi); real handshakes are in `test_tls.py` |
+| `luasec.t` | Lua `ssl`: the module layout and `/sd/tests/luasec.lua` on loopback (no Wi-Fi); real handshakes are in `test_tls.py` |
 | `lua.t` | the language, standard libraries, files, `os.execute`, scripts, `require` and C modules |
 | `gpu.t` | window size from the card, `acetest gpu` (needs the card) |
 | `game.t` | `gametest`: the game library against the real WM: window, draw calls, images, the 60 fps loop (needs the card) |

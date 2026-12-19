@@ -21,7 +21,7 @@ $ echo x > /sys/new
 $ rm /sys/README < /dev/null; echo $?
 rm: cannot remove '/sys/README': Read-only file system
 1
-$ touch /sys/tests/hello.txt; echo $?
+$ touch /sys/tests/zipped.txt; echo $?
 ~ touch: .*
 1
 $ cp /sys/README .; cmp /sys/README README; echo $?
@@ -29,9 +29,9 @@ $ cp /sys/README .; cmp /sys/README README; echo $?
 $ ls /sys/tests/nothing; echo $?
 ls: lstat /sys/tests/nothing: No such file or directory
 1
-$ cd /sys/tests; pwd; ls hello.txt; cd /sd/tmp/bt
+$ cd /sys/tests; pwd; ls zipped.txt; cd /sd/tmp/bt
 /sys/tests
-hello.txt
+zipped.txt
 $ cat /sys/tests
 ~ cat: .*
 ? 1

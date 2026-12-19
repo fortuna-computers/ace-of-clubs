@@ -1373,7 +1373,7 @@ static void test_run_ends(void)
 static void test_killed(void)
 {
     char *argv[] = { "uitest", "hold", NULL };
-    int pid = spawn("/sys/tests/uitest", argv, -1);
+    int pid = spawn("/sd/tests/uitest", argv, -1);
     CHECK(pid > 0);
     bool up = false;
     for (long end = now_ms() + 3000; !up && now_ms() < end; sleep_ms(50))

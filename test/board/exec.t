@@ -63,8 +63,8 @@ $ chmod +x /sys/nosuch
 ? 1
 
 # --- #! scripts (16.7b)
-$ /sys/tests/shebang.lua a b
-~ script\s/sys/tests/shebang.lua
+$ /sd/tests/shebang.lua a b
+~ script\s/sd/tests/shebang.lua
 ~ arg\s1\sa
 ~ arg\s2\sb
 $ printf '#!/sys/sh/lua\nprint(...)\n' > t/s.lua; chmod +x t/s.lua; t/s.lua x y
@@ -107,7 +107,7 @@ $ PATH=/sys/sh:/sys/wm:/sd/bin
 $ rm -r t
 
 # --- /sd/bin is in the default PATH (16.62), after the system folders
-$ mkdir -p /sd/bin; cp /sys/tests/hello /sd/bin/hello62; chmod +x /sd/bin/hello62
+$ mkdir -p /sd/bin; cp /sd/tests/hello /sd/bin/hello62; chmod +x /sd/bin/hello62
 $ hello62
 Hello, world!
 argv[0] = "hello62"

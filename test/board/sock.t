@@ -5,12 +5,12 @@
 # fcntl/dup/dup2. Ctrl-C while blocked is in test_terminal.py.
 % timeout 60
 
-$ /sys/tests/socktest
+$ /sd/tests/socktest
 ...
 ~ socktest: \d+ passed, 0 failed
 
 # --- names: localhost and numbers need no network
-$ /sys/tests/socktest resolve localhost
+$ /sd/tests/socktest resolve localhost
 127.0.0.1
-$ /sys/tests/socktest resolve ::1
+$ /sd/tests/socktest resolve ::1
 ::1

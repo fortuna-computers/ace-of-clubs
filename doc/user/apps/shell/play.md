@@ -50,7 +50,7 @@ system's message; with no audio at all `play` stops at once), 2 for a usage erro
 ## Examples
 
 ```sh
-play /sys/tests/tone.wav
+play /sys/demos/tone.wav
 play -q /sd/music/*.wav
 ```
 

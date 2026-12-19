@@ -1,15 +1,15 @@
 # tar (sbase's, programs/sbase/tar.c): files in the scratch directory. -z runs
-# /sys/sh/gzip on a pipe and waits for it. /sys/tests/hello.tgz was made on the PC
+# /sys/sh/gzip on a pipe and waits for it. /sd/tests/hello.tgz was made on the PC
 # with GNU tar: tar --format=ustar -czf hello.tgz hello (hello/a.txt "alpha",
 # hello/sub/b.txt "beta").
 
 # --- list and extract a file made by GNU tar
-$ tar -tzf /sys/tests/hello.tgz
+$ tar -tzf /sd/tests/hello.tgz
 hello/
 hello/a.txt
 hello/sub/
 hello/sub/b.txt
-$ tar -xzf /sys/tests/hello.tgz; echo $?
+$ tar -xzf /sd/tests/hello.tgz; echo $?
 0
 $ cat hello/a.txt hello/sub/b.txt
 alpha
@@ -59,7 +59,7 @@ $ echo junk > bad.tgz; tar -xzf bad.tgz
 $ tar -xf nosuch.tar
 ~ .*nosuch\.tar.*
 ? 1
-$ tar -cjf x.tbz /sys/tests/hello.tgz
+$ tar -cjf x.tbz /sd/tests/hello.tgz
 ~ .*spawn bzip2.*
 ? 1
 $ rm -f bad.tgz x.tbz

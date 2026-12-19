@@ -78,7 +78,7 @@ $ ls -a /sd/tmp/bt2 | grep gopher-bookmarks; echo $?
 $ HOME=/sd/home
 
 # --- an image item (17.1g): shown in the window, converted from the bytes fetched
-$ nc -l 5300 < /sys/tests/img.png > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw4.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/I/img.png"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ nc -l 5300 < /sd/tests/img.png > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw4.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/I/img.png"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 $ cat gw4.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/I/img\.png: \d+ bytes
@@ -104,5 +104,5 @@ $ ls /mq
 init
 
 # --- the card is in terminal mode again
-$ /sys/tests/winsize
+$ /sd/tests/winsize
 ~ \d+ rows, \d+ columns

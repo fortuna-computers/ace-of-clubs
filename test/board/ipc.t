@@ -2,7 +2,7 @@
 # blocked receiver killed, and Lua's posix.mq_*.
 % timeout 30
 
-$ /sys/tests/mqtest
+$ /sd/tests/mqtest
 ...
 ~ mqtest: \d+ passed, 0 failed
 

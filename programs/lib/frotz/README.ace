@@ -1,0 +1,14 @@
+Frotz core, vendored for Ace of Clubs (14.28b)
+
+Upstream:  https://gitlab.com/DavidGriffith/frotz, tag 2.55 (acf205585a9472d27c07c0fe62da4b8bc89d1ec7)
+Fetched:   2026-12-19
+License:   GPL-2.0-or-later (COPYING)
+
+Layout
+  common/   upstream src/common/ (unchanged), plus two files written by hand:
+            defs.h and hash.h, which upstream's Makefile generates
+  blorb/    upstream src/blorb/ (unchanged)
+  dumb-params.txt   upstream src/dumb/dparams.txt (the dumb front end's options)
+The dumb front end (upstream src/dumb/) is in programs/sh/dfrotz/, unchanged.
+
+Every change to an upstream file is marked ACE PATCH. Current list: none.

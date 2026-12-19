@@ -5,7 +5,7 @@ process exit.
 
 ## Functions
 
-**Supported:** `exit`, `malloc`, `calloc`, `realloc`, `free`, `atoi`, `atol`, `strtol`, `strtoll`, `strtoul`, `strtod`, `abs`, `labs`, `qsort`, `qsort_r`, `realpath`, `bsearch`, `rand`, `srand`, `abort`, `getenv`, `setenv`, `unsetenv`, `putenv`, `system`, `environ`
+**Supported:** `exit`, `malloc`, `calloc`, `realloc`, `free`, `atoi`, `atol`, `atof`, `strtol`, `strtoll`, `strtoul`, `strtod`, `abs`, `labs`, `qsort`, `qsort_r`, `realpath`, `bsearch`, `rand`, `srand`, `abort`, `getenv`, `setenv`, `unsetenv`, `putenv`, `system`, `environ`
 
 **Not supported:** `atexit`, `atof`, `strtof`, `strtold`, `strtoull`, `atoll`, `div`, `ldiv`, `llabs`, `rand_r`, `random`, `drand48`, `mkstemp`, `_exit`, `quick_exit`, `getenv_s`
 

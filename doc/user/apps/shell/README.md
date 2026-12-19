@@ -13,6 +13,7 @@ Ace of Clubs' own text programs, run from the shell.
 - [host](host.md)
 - [ping](ping.md)
 - [nc](nc.md)
+- [dfrotz](dfrotz.md)
 - [telnet](telnet.md)
 - [telnetd](telnetd.md)
 - [httpd](httpd.md): the file server

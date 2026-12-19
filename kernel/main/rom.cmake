@@ -127,6 +127,15 @@ set(PLAY_DIR "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/play")
 set(program_cflags_player -I "${PLAY_DIR}")
 set(program_sources_player "${PLAY_DIR}/play_core.c")
 set(program_uses_player ui audio)
+# dfrotz (14.28b): upstream's dumb front end (programs/sh/dfrotz/) on the vendored Frotz core
+# (programs/lib/frotz/). The dumb files include "../common/frotz.h": the -I on blorb/ resolves it.
+# Upstream's code is not ours: no warnings (-w), as for ide.
+set(FROTZ_DIR "${CMAKE_CURRENT_LIST_DIR}/../../programs/lib/frotz")
+file(GLOB FROTZ_CORE CONFIGURE_DEPENDS "${FROTZ_DIR}/common/*.c" "${FROTZ_DIR}/blorb/*.c")
+file(GLOB FROTZ_HEADERS CONFIGURE_DEPENDS "${FROTZ_DIR}/common/*.h" "${FROTZ_DIR}/blorb/*.h")
+set(program_sources_dfrotz ${FROTZ_CORE})
+set(program_depends_dfrotz ${FROTZ_HEADERS})
+set(program_cflags_dfrotz -I "${FROTZ_DIR}/blorb" -I "${FROTZ_DIR}/common" -w -std=gnu11 -include string.h -include stdlib.h)  # bool is a typedef there (not C23); missing.c needs string.h
 set(program_sources_synth)
 set(program_uses_synth ui)
 set(program_sources_notepad)

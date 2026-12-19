@@ -10,7 +10,11 @@ Behavior: `doc/user/apps/gui/frotz.md` and `doc/user/apps/shell/dfrotz.md` (writ
 
 Created by 14.28b; c-f add their files.
 
-- `programs/zcode/` (14.28a): the story files shipped as `/sys/zcode/` and `SOURCES.md` (per story: license, source, serial). `test/board/zcode/czech.z5`: the Z-machine compliance test (Amir Karger, 2003, free license in its README), for `dfrotz.t`.
+- `programs/lib/frotz/` (14.28b): the Frotz 2.55 core, vendored (`README.ace`: version, URL, every `ACE PATCH`; none yet). `common/` and `blorb/` are upstream's `src/common` and `src/blorb`; `common/defs.h` and `common/hash.h` are ours (upstream's Makefile generates them); `dumb-params.txt`, `COPYING`.
+- `programs/sh/dfrotz/` (14.28b): upstream's `src/dumb/` unchanged (`/sys/sh/dfrotz`). `rom.cmake`: `program_sources_dfrotz` lists the core's `.c` files, `program_cflags_dfrotz` has `-I` on `blorb/` (so the dumb files' `"../common/frotz.h"` resolves), `-w`, `-std=gnu11` (frotz.h typedefs `bool`), `-include string.h -include stdlib.h` (missing.c lacks them).
+- `test/board/dfrotz.t` (14.28b); `programs/tests/czech.z5` is its fixture (czech.z5 moved there from `test/board/zcode/`).
+
+- `programs/zcode/` (14.28a): the story files shipped as `/sys/zcode/` and `SOURCES.md` (per story: license, source, serial). `czech.z5` (now `programs/tests/`): the Z-machine compliance test (Amir Karger, 2003, free license in its README), for `dfrotz.t`.
 
 ## Decisions
 
@@ -52,6 +56,11 @@ Created by 14.28b; c-f add their files.
     the window asks "Quit? Unsaved progress is lost."; v6 stories refused with an error
     box; undo is Frotz's own (the game's `undo` command), no menu item; selection and
     copy come last (14.28f).
+  - **Core as a copy in each program (14.28b).** `dfrotz` stripped is 82 KB in all, so the
+    core is under 80 KB: no shared library. `frotz` compiles the same `program_sources`.
+    The dumb front end needs only `atof`, added to `sdk/symbols.txt`; `basename` and
+    `strndup` come from the core's own `missing.c` (`NO_BASENAME`, `NO_STRNDUP` in
+    `defs.h`). `dfrotz` runs on the default 8 KB stack (4.2 KB used).
   - **Approved in advance (2026-12-19).** Andre's OK on 14.28a's stories and 14.28b's smoke
     is given ahead: sessions report in `QUEUE_REPORT.md` (or the conversation) and go on.
     Ship only stories whose terms allow redistribution. The core is a private shared

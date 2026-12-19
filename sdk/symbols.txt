@@ -67,6 +67,7 @@ realloc            proc_realloc
 free               proc_free
 atoi
 atol
+atof
 strtol
 strtoul
 strtod

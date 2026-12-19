@@ -50,7 +50,14 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5). Discussion notes (no CSS, parser options, forms as inline objects, shared model): TASK_NOTES "17.3". |  |  |  |
+| 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5): HTML in the renamed document view `ui_doc` (DECISIONS: document.md "HTML widget (17.3)"; discussion: TASK_NOTES "17.3"). | ✅ | a: S, b: M, c: S, d1: M, d2: M, e: M, f: M |  |
+| &nbsp;&nbsp;&nbsp;17.3a Rename the Markdown view `ui_md` -> `ui_doc` (no behavior change). | plan: html-rename | S |  |
+| &nbsp;&nbsp;&nbsp;17.3b Model and layout: block alignment, anchors anywhere, table colspan and header flag. | plan: html-model | M |  |
+| &nbsp;&nbsp;&nbsp;17.3c HTML tokenizer (revived from 14.3d). | plan: html-model | S |  |
+| &nbsp;&nbsp;&nbsp;17.3d1 HTML into the model, `ui_doc_set_html`, mdview opens `.html`, sample pages with images. | plan: html-model | M |  |
+| &nbsp;&nbsp;&nbsp;17.3d2 HTML tables: grid or linearize; 1 MB parse time measured. | plan: html-model | M |  |
+| &nbsp;&nbsp;&nbsp;17.3e Form fields in the model and layout. | plan: html-forms | M |  |
+| &nbsp;&nbsp;&nbsp;17.3f Form controls in the widget, `UI_FORM`. | plan: html-forms | M |  |
 | 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |
 | &nbsp;&nbsp;&nbsp;17.4b SMTP library. |  |  |  |

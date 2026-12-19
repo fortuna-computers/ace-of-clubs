@@ -364,7 +364,7 @@ IDE item, Andre's words: "Buttons Play/Stop should now show up when choosing a p
 
 ## 17.3
 
-Notes from a discussion with Andre, 2026-12-17 (not yet planned; bring to a `/planning` session).
+Notes from a discussion with Andre, 2026-12-17. Planned 2026-12-18: the choices are in document.md (was markdown.md) "HTML widget (17.3)" and plans `html-rename`, `html-model`, `html-forms`; these notes are background only.
 
 - **No CSS** (Andre agreed): with 16 colors and a few bitmap fonts most of it can't be shown. Do what text browsers do (Lynx, w3m, Links): honor only what changes meaning (`display:none`, maybe bold/italic from inline `style`). E-mail HTML nests tables for layout: linearize them heuristically, as w3m does.
 - **Libraries looked at:** litehtml (the only HTML+CSS layout engine packaged as a library, but C++/STL, and our SDK builds C only); NetSurf's hubbub/libcss/libdom (C, MIT; cascade but no layout, about 5 libraries to port); gumbo (Google's HTML5 parser, C99, no dependencies, pluggable allocator; archived upstream, a community fork continues it: check how active it is); lexbor (C, HTML5 + CSS parser, larger, no layout). Suggested: gumbo, or a lenient hand-written tokenizer (real-world HTML is messy, so a spec parser pays off). A new library: Andre's call.

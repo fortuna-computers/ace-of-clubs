@@ -254,3 +254,6 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## Test mode switch (16.55)
 - **SIGTERM in the middle of the switch** is not verified beyond the board ending with test mode off (`test/board/run.py`, `Board.wait_boot`); the runner tries up to 3 times. Provisional.
+
+## HTML tables (17.3d2)
+- **`rowspan` counts as 1**: the cell takes one row and the rows below get an empty cell where it would reach (provisional; plan `html-model.md`, `sdk/ui/doc/doc_html.c`).

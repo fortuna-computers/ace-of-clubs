@@ -30,6 +30,21 @@ DECISIONS "Card drawing commands in sdk/ui (16.5b)" in `.claude/modules/apps/ui.
   no WM change.
 
 ## Steps
+0. **Preflight, before any code change** (board, `TEST.lock`; unattended: the same). The
+   card must already run protocol 8, or the whole task is wasted:
+   - Boot the stock firmware and read the debug log for `graphics card: protocol N`
+     (`kernel/gfx/gfx.c:291`; `kernel/tools/kshell-drive.sh` shows it, or `reboot` and
+     read the boot log). With the stock build (client library for protocol 7) a card on
+     protocol 8 also logs the warning `the card speaks protocol 8; the kernel's client
+     library is for 7`: that warning is the expected proof here.
+   - N = 8: go on. Anything else (7 or no line): **stop, change nothing**. Unattended:
+     skip the item with the reason "card is not on protocol 8"; interactive: tell
+     Andre to flash the card (card repo commit 8f301f4 or later).
+   - Run `BOARD_TEST_ARGS="gfx wm" make board-test` once on the unchanged tree to have
+     a baseline (a protocol-8 card must still pass them with the protocol-7 client;
+     note any failure that is there before the change, so step 5 does not blame this
+     task for it). Known today: gfx.t:8 and wm.t:23 failed in the 2026-12-18 battery
+     (STATUS); a failure there is not a reason to stop.
 1. Vendor: copy `client/fortuna_client.c` and `client/fortuna_client.h` from the card
    repo (commit 8f301f4 or later, unchanged) over `sdk/fortuna_client/`.
    `FC_PROTOCOL_VERSION` becomes 8; the kernel compiles the same copy
@@ -70,7 +85,7 @@ DECISIONS "Card drawing commands in sdk/ui (16.5b)" in `.claude/modules/apps/ui.
    - `.claude/modules/apps/ui.md` Code map: no new files; nothing unless a line names
      the point lists.
    - `TASKS.md`: move 16.5b to Part 2 (done); delete this plan.
-5. Board (card flashed with protocol 8 first, Andre): the boot log shows
+5. Board (the card is on protocol 8: checked in step 0): the boot log shows
    `graphics card: protocol 8` and no version warning; then
    `make board-test BOARD_TEST_ARGS="ui uilua gfx wm"`.
 6. Hand check, add to COVERAGE "Checks by hand": `uidemo` windows with a focused
@@ -79,7 +94,7 @@ DECISIONS "Card drawing commands in sdk/ui (16.5b)" in `.claude/modules/apps/ui.
 
 ## Tests
 - Host: steps 3 (bytes and counts); `make test` all green.
-- Board: step 5; step 6 by hand.
+- Board: step 0 (preflight and baseline), step 5; step 6 by hand.
 
 ## Open
 - None. A public dotted-line call (for separators) waits for a program that needs one.

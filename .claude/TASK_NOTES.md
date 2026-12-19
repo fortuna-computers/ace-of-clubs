@@ -389,7 +389,3 @@ Notes from a discussion with Andre, 2026-12-17. Planned 2026-12-18: the choices 
 ## 16.59
 
 16.59 Test programs out of the user ROM image. Added 2026-12-19 (Andre), same audit as 16.58: `/sys/tests` is 74 files, 2.45 MB (20% of `/sys`): `uitest` 526 KB, `uidemo` 491 KB, `wide.png` 233 KB, `imgsmoke` 160 KB. Options for planning: a test build of the ROM image, or the battery copying them to `/sd`. Check how the board battery and test mode find them first.
-
-## 16.60
-
-16.60 Compressed executables in the ROM disk. Added 2026-12-19 (Andre), same audit as 16.58. zlib -9 on every `/sys` file: 12.45 MB -> 6.52 MB (programs to ~55%, `doc/` and `lualib/` to ~40%). Andre wants it opt-in per program, maybe as a new executable type, not all of `/sys`. Earlier sketch: DECISIONS "Documentation on the device (9.12a)" (the ROM disk inflating flagged files on `open`, chip ROM `tinfl_decompress`). Costs: inflate time at each load, and a compressed file can't be read zero-copy from the mapped partition. Do it after 16.58 and 16.59, if still needed. Changed 2026-12-19: 16.61 builds the mechanism (compressed files on the ROM disk, filesystem.md "Compressed files on the ROM disk (16.61)"); 16.60 is left with flagging programs (`rom_add(... COMPRESS)`) and measuring load time.

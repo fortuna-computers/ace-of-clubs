@@ -136,7 +136,12 @@ file(GLOB FROTZ_HEADERS CONFIGURE_DEPENDS "${FROTZ_DIR}/common/*.h" "${FROTZ_DIR
 set(program_sources_dfrotz ${FROTZ_CORE})
 set(program_depends_dfrotz ${FROTZ_HEADERS})
 set(program_cflags_dfrotz -I "${FROTZ_DIR}/blorb" -I "${FROTZ_DIR}/common" -w -std=gnu11 -include string.h -include stdlib.h)  # bool is a typedef there (not C23); missing.c needs string.h
-# frotz (14.28c): the screen widget's demo; 14.28d adds the core (FROTZ_CORE) and the OS layer.
+# frotz (14.28d): the window program on the same core plus our OS layer (zos_*.c, zui.c,
+# zscreen*.c in programs/wm/frotz/). The core's main is renamed (frotz.c has its own); the
+# dumb front end's Blorb reader (dblorb.c) is shared. -w as for dfrotz: the core is upstream's.
+set(program_sources_frotz ${FROTZ_CORE} "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/dfrotz/dblorb.c")
+set(program_depends_frotz ${FROTZ_HEADERS})
+set(program_cflags_frotz -I "${FROTZ_DIR}/blorb" -I "${FROTZ_DIR}/common" -w -std=gnu11 -include string.h -include stdlib.h -Dmain=frotz_core_main)
 set(program_uses_frotz ui)
 set(program_sources_synth)
 set(program_uses_synth ui)

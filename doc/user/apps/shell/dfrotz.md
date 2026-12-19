@@ -1,6 +1,7 @@
 # dfrotz
 
-Plays text adventures (Z-machine story files) in the terminal: Frotz's "dumb" front end.
+Plays text adventures (Z-machine story files) in the terminal: Frotz's "dumb" front end. In a
+window, use [Frotz](../gui/frotz.md).
 
 ## Synopsis
 

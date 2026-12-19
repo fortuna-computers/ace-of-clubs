@@ -1,0 +1,74 @@
+# Frotz
+
+Plays text adventures (Z-machine story files) in a window. It is the window version of
+[dfrotz](../shell/dfrotz.md), on the same Frotz interpreter, with a screen made for it: a
+status line or upper window at the top, the story's text below with a scrollbar, and your
+command typed at the end of the text.
+
+```
+frotz [STORY]
+```
+
+`STORY` is a Z-code file (`.z1`-`.z5`, `.z7`, `.z8`, or a `.zblorb` file). The stories that
+ship with the system are in `/sys/zcode/`: `frotz /sys/zcode/zork1.z3`. With no argument the
+Open Story dialog asks for one (Cancel quits). The window is titled "Frotz - name", the file's
+name without its extension.
+
+A missing or unreadable file, or a file that is not a story, is reported on standard error
+and in a box, and `frotz` exits with status 1. Version 6 stories (pictures, mouse, several
+windows of graphics) are refused the same way. Usage errors exit with status 2.
+
+## Playing
+
+Type your command and press Enter. The line editor takes:
+
+| Key | Does |
+|---|---|
+| Left, Right, Home, End | move the caret |
+| Backspace, Delete | delete before and after the caret |
+| Up, Down | the last 20 commands (Down past the newest gives an empty line) |
+| Page Up, Page Down, the wheel | scroll back through the story's text |
+
+The text you typed stays in the story's text above. The last 2000 wrapped lines are kept; the
+view returns to the bottom when you type. There is no `[MORE]` prompt: the text just scrolls.
+
+A story that asks for a single key (a menu, "press any key") gets the next key you press,
+including the arrows and F1-F12. A story with a timed input (a clock that ticks while you
+think) works: the command you are typing stays where it is while the story prints.
+
+When the story ends the window stays open with its last text until you close it.
+
+The window can be resized and its font changed (View > Font...): the text rewraps and the
+story is told the new size. Games that draw a status bar or a title box in the upper window
+keep it at the top, over the first rows.
+
+## Menus
+
+| Menu | Items |
+|---|---|
+| File | Open Story... (starts another `frotz` window), Restart, Save..., Restore..., Quit |
+| View | Font... |
+
+Restart, Save... and Restore... type the story's own command (`restart`, `save`, `restore`)
+for you, and only while the story is waiting for a command. Quit, like the window's close box,
+asks "Quit? Unsaved progress is lost.".
+
+## Saved games and transcripts
+
+When the story saves or restores, a file dialog opens at `~/zsaves/STORY.qzl` (the folder is
+created on first use; `/sd/zsaves` when there is no home folder). Saves are in the Quetzal
+format, so they also load in other interpreters. Cancel tells the story that the save failed,
+and it says so. The story's own `script` command writes a transcript the same way
+(`STORY.txt`), and `recording`/`replay` use `.rec` files.
+
+## What is not supported
+
+- Version 6 stories.
+- Pictures (Blorb graphics) and sampled sound; sound effects 1 and 2 are the system's beep.
+- The mouse and menus a story may ask for.
+- The game's preferences file (the story is told there is none).
+
+## Settings
+
+`frotz.font` in the [configuration](../../configuration.md): the font number 0-4, saved when
+changed from View > Font....

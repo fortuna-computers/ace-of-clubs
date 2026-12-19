@@ -1,0 +1,317 @@
+#include "zui.h"
+
+#include <ace/audio.h>
+#include <ace/config.h>
+#include <errno.h>
+#include <poll.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ui.h"
+#include "zmap.h"
+#include "zscreen.h"
+
+#define WIN_W 640
+#define WIN_H 400
+#define KEYQ 64
+#define STORY_FILTER "Z-code stories|*.z1;*.z2;*.z3;*.z4;*.z5;*.z7;*.z8;*.zblorb;*.zblb|All files|*"
+
+enum { M_OPEN = 1, M_RESTART, M_SAVE, M_RESTORE, M_QUIT, M_FONT };
+
+extern char **environ;
+
+static struct {
+    ui_window *win;
+    ui_widget *screen;
+    int font;
+    int keys[KEYQ], nkeys;
+    int line_pending, ended;
+    void (*resize_cb)(void);
+} z;
+
+// ---- Config --------------------------------------------------------------------------------------
+
+static int config_font(void)
+{
+    char buf[ACE_CONFIG_VALUE_MAX + 1];
+    char *end;
+    if (ace_config_get("frotz", "font", "", buf, sizeof buf) != 0 || buf[0] == '\0')
+        return 0;
+    long v = strtol(buf, &end, 10);
+    if (*end != '\0' || v < 0 || v > 4) {
+        fprintf(stderr, "frotz: [frotz] font = %s: want 0..4, using 0\n", buf);
+        return 0;
+    }
+    return (int)v;
+}
+
+static void remember_font(int f)
+{
+    char v[8];
+    snprintf(v, sizeof v, "%d", f);
+    if (ace_config_set("frotz", "font", v) != 0)
+        fprintf(stderr, "frotz: can't save [frotz] font: %s\n", strerror(errno));
+}
+
+// ---- Keys and menus --------------------------------------------------------------------------------
+
+static void push_key(int k)
+{
+    if (z.nkeys < KEYQ)
+        z.keys[z.nkeys++] = k;
+}
+
+int zui_pop_key(void)
+{
+    if (z.nkeys == 0)
+        return 0;
+    int k = z.keys[0];
+    memmove(z.keys, z.keys + 1, (size_t)(--z.nkeys) * sizeof z.keys[0]);
+    return k;
+}
+
+static int on_key(const ui_key *k, void *user)
+{
+    (void)user;
+    int key = zm_key(k->hid, k->mods, k->ch);
+    if (key == 0)
+        return 0;
+    push_key(key);
+    return 1;
+}
+
+void zui_set_line_pending(int on)
+{
+    z.line_pending = on;
+}
+
+void zui_set_ended(void)
+{
+    z.ended = 1;
+}
+
+// The game's own command, typed for the player (only while a line is being read).
+static void type_command(const char *cmd)
+{
+    if (!z.line_pending) {
+        ace_beep();
+        return;
+    }
+    for (; *cmd; cmd++)
+        push_key((unsigned char)*cmd);
+    push_key(ZM_RETURN);
+}
+
+static void send_menu(void)
+{
+    static const wm_menu_item items[] = {
+        { 0, 0, 0, 0, 0, "File" },
+        { 1, 0, M_OPEN, 0, 0, "Open Story..." },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, 0, M_RESTART, 0, 0, "Restart" },
+        { 1, 0, M_SAVE, 0, 0, "Save..." },
+        { 1, 0, M_RESTORE, 0, 0, "Restore..." },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
+        { 1, 0, M_QUIT, 0, 0, "Quit" },
+        { 0, 0, 0, 0, 0, "View" },
+        { 1, 0, M_FONT, 0, 0, "Font..." },
+    };
+    ui_window_set_menu(z.win, items, sizeof items / sizeof items[0]);
+}
+
+static void quit_now(void)
+{
+    ui_exit();
+    exit(0);
+}
+
+static void ask_quit(void)
+{
+    if (z.ended)
+        quit_now();
+    if (ui_message_box_run(z.win, "Frotz", "Quit? Unsaved progress is lost.",
+                           UI_MB_YES_NO | UI_MB_QUESTION | UI_MB_DEFAULT2) == UI_ID_YES)
+        quit_now();
+}
+
+static void open_story(void)
+{
+    char path[256] = "/sys/zcode/";
+    if (!zui_pick_story(path, sizeof path))
+        return;
+    char *argv[] = { "frotz", path, NULL };
+    pid_t pid;
+    int err = posix_spawn(&pid, "/sys/wm/frotz", NULL, NULL, argv, environ);
+    if (err != 0) {
+        char msg[300];
+        snprintf(msg, sizeof msg, "Can't start frotz for %s: %s", path, strerror(err));
+        zui_message(msg, 1);
+    }
+}
+
+static void on_menu(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    switch (*(int *)arg) {
+    case M_OPEN: open_story(); break;
+    case M_RESTART: type_command("restart"); break;
+    case M_SAVE: type_command("save"); break;
+    case M_RESTORE: type_command("restore"); break;
+    case M_QUIT: ask_quit(); break;
+    case M_FONT: {
+        int f = z.font;
+        if (ui_font_dialog_run(z.win, NULL, &f) == UI_ID_OK && f != z.font) {
+            z.font = f;
+            zs_set_font(z.screen, f);
+            remember_font(f);
+        }
+        break;
+    }
+    }
+}
+
+static void on_close(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    ask_quit();
+}
+
+static void on_resized(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    const ui_size *s = arg;
+    ui_widget_move(z.screen, 0, 0, s->w, s->h);
+}
+
+static void on_screen_changed(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    if (z.resize_cb)
+        z.resize_cb();
+}
+
+void zui_on_resize(void (*cb)(void))
+{
+    z.resize_cb = cb;
+}
+
+// ---- Window and loop ---------------------------------------------------------------------------
+
+int zui_open(const char *title)
+{
+    if (ui_init() < 0) {
+        fprintf(stderr, "frotz: can't reach the window manager: %s\n", strerror(errno));
+        return -1;
+    }
+    z.font = config_font();
+    z.win = ui_window_new(title, WIN_W, WIN_H, UI_RESIZABLE);
+    z.screen = z.win ? zs_new(z.win, 0, 0, WIN_W, WIN_H, z.font) : NULL;
+    if (z.screen == NULL) {
+        fprintf(stderr, "frotz: can't build the window: %s\n", strerror(errno));
+        ui_exit();
+        return -1;
+    }
+    ui_on(z.win, UI_RESIZED, on_resized, NULL);
+    ui_on(z.win, UI_MENU, on_menu, NULL);
+    ui_on(z.win, UI_CLOSE, on_close, NULL);
+    ui_on(z.screen, UI_CHANGED, on_screen_changed, NULL);
+    zs_on_key(z.screen, on_key, NULL);
+    send_menu();
+    ui_widget_focus(z.screen);
+    return 0;
+}
+
+void zui_close(void)
+{
+    ui_exit();
+}
+
+void zui_set_title(const char *title)
+{
+    ui_window_set_title(z.win, title);
+}
+
+void zui_size(int *rows, int *cols)
+{
+    zs_size(z.screen, rows, cols);
+}
+
+static void lost(void)
+{
+    fprintf(stderr, "frotz: lost the window manager: %s\n", strerror(errno));
+    ui_exit();
+    exit(1);
+}
+
+void zui_dispatch(void)
+{
+    if (ui_dispatch() < 0)
+        lost();
+}
+
+void zui_wait(int ms)
+{
+    int t = ui_next_timeout();
+    if (t >= 0 && (ms < 0 || t < ms))
+        ms = t;
+    struct pollfd p = { .fd = ui_fd(), .events = POLLIN };
+    if (poll(&p, 1, ms) < 0 && errno != EINTR)
+        lost();
+    zui_dispatch();
+}
+
+// ---- Drawing -------------------------------------------------------------------------------------
+
+void zui_lower_print(const char *utf8, size_t n, zs_pen pen)
+{
+    zs_lower_print(z.screen, utf8, n, pen);
+}
+
+void zui_lower_clear(zs_pen pen)
+{
+    zs_lower_clear(z.screen, pen);
+}
+
+void zui_upper_rows(int rows)
+{
+    zs_set_upper(z.screen, rows);
+}
+
+void zui_upper_put(int row, int col, const char *utf8, zs_pen pen)
+{
+    zs_upper_put(z.screen, row, col, utf8, pen);
+}
+
+void zui_upper_clear(zs_pen pen)
+{
+    zs_upper_clear(z.screen, pen);
+}
+
+void zui_input(const char *utf8, int caret)
+{
+    zs_set_input(z.screen, utf8, caret);
+}
+
+void zui_beep(void)
+{
+    ace_beep();
+}
+
+// ---- Dialogs -------------------------------------------------------------------------------------
+
+void zui_message(const char *text, int error)
+{
+    ui_message_box_run(z.win, "Frotz", text, UI_MB_OK | (error ? UI_MB_ERROR : UI_MB_INFO));
+}
+
+int zui_file_dialog(int save, const char *title, const char *filter, char *path, size_t size)
+{
+    return ui_file_dialog_run(z.win, save ? UI_FILE_SAVE : UI_FILE_OPEN, title, filter, path, size) == UI_ID_OK;
+}
+
+int zui_pick_story(char *path, size_t size)
+{
+    return zui_file_dialog(0, "Open Story", STORY_FILTER, path, size);
+}

@@ -16,6 +16,11 @@
 // font), so the OS layer can update the Z header.
 ui_widget *zs_new(ui_widget *parent, int x, int y, int w, int h, int font);
 
+// Every key press the widget does not use itself (Page Up and Down scroll) goes to cb first;
+// it returns nonzero when it took the key. cb NULL removes it.
+typedef int (*zs_key_cb)(const ui_key *k, void *user);
+void zs_on_key(ui_widget *z, zs_key_cb cb, void *user);
+
 // The whole screen in cells (the lower window's scrollbar column excluded).
 void zs_size(ui_widget *z, int *rows, int *cols);
 // 0, or -1 and errno (EINVAL: not a font 0-4). Rewraps.

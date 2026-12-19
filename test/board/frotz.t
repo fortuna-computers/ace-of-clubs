@@ -1,15 +1,27 @@
-# frotz (task 14.28c): the Z-machine screen widget's demo window against the real window
-# manager and card: usage (exit 2), no WM (exit 1), the window "Frotz" opens with nothing on
-# stderr and nothing refused by the WM, then the card is back in terminal mode. The look
-# (styles, colors, rewrapping, scrollbar) is by hand: COVERAGE "Checks by hand". The model is
-# host-tested (test_zscreen_text).
+# frotz (tasks 14.28c, 14.28d): the Z-machine player's window against the real window manager and
+# card: usage (exit 2), a missing story and a version 6 story (exit 1, the message on stderr),
+# no WM (exit 1), the window "Frotz - zork1" opens with nothing on stderr and nothing refused by
+# the WM, then the card is back in terminal mode. Playing is by hand (the battery cannot type
+# into a window): COVERAGE "Checks by hand". The model and the key, color and input-line logic
+# are host-tested (test_zscreen_text, test_zmap).
 % needs card
 % timeout 90
 
-$ frotz a
-usage: frotz
+$ frotz a b
+usage: frotz [STORY]
 ? 2
-$ frotz
+$ frotz /nope.z5
+...
+~ frotz: can't open /nope.z5: .*
+...
+? 1
+$ lua -e 'f = io.open("v6.z5", "wb") f:write("\6", string.rep("\0", 63)) f:close()'
+$ frotz v6.z5
+...
+~ frotz: v6.z5: version 6 stories are not supported
+...
+? 1
+$ frotz /sys/zcode/zork1.z3
 ...
 ~ frotz: can't reach the window manager: .*
 ? 1
@@ -19,9 +31,9 @@ $ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/w
 true
 
 # --- the window opens
-$ lua -e 'P=require("posix") e=P.open("fz.err","w") w=P.spawn({"/sys/wm/frotz"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua -e 'P=require("posix") e=P.open("fz.err","w") w=P.spawn({"/sys/wm/frotz", "/sys/zcode/zork1.z3"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
-~ window \d+: client \d+, .* "Frotz"
+~ window \d+: client \d+, .* "Frotz - zork1"
 ...
 $ grep -c . fz.err
 0

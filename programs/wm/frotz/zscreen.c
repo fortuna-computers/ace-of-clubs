@@ -18,6 +18,8 @@ typedef struct {
     zs_pen last_pen;        // the pen of the last text: the input line's
     zs_pen lower_pen;       // from the last clear: its background fills the lower window
     int w, h;               // the widget's size in pixels
+    zs_key_cb key_cb;
+    void *key_user;
 } zs_data;
 
 #define WHEEL_LINES 3
@@ -288,9 +290,20 @@ static int key_down(ui_widget *z, zs_data *d, const ui_key *k)
         scroll_to(z, d, d->top - page);
     else if (k->hid == HID_PAGEDOWN)
         scroll_to(z, d, d->top + page);
+    else if (d->key_cb != NULL)
+        return d->key_cb(k, d->key_user);
     else
         return 0;
     return 1;
+}
+
+void zs_on_key(ui_widget *z, zs_key_cb cb, void *user)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return;
+    d->key_cb = cb;
+    d->key_user = user;
 }
 
 static int zs_proc(ui_widget *z, int msg, void *arg)

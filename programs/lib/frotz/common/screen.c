@@ -334,6 +334,14 @@ void screen_new_line(void)
 } /* screen_new_line */
 
 
+/* ACE PATCH (14.28d): hooks for a front end that wraps the lower window's text itself
+ * (the frotz window rewraps on resize). Weak and empty here, so dfrotz is unchanged:
+ * ace_soft_wrap is called just before the newline of a word wrap (a line the interpreter
+ * broke because the next word did not fit, not one the game printed); ace_split_window
+ * after split_window, with the height of the upper window (v3: plus its status line). */
+__attribute__((weak)) void ace_soft_wrap(void) {}
+__attribute__((weak)) void ace_split_window(int rows) { (void)rows; }
+
 /*
  * screen_char
  *
@@ -355,6 +363,7 @@ void screen_char(zchar c)
 			cwp->x_cursor = cwp->x_size - cwp->right;
 			return;
 		}
+		ace_soft_wrap();
 		screen_new_line();
 	}
 	os_display_char(c);
@@ -408,8 +417,10 @@ void screen_word(const zchar * s)
 		if (cwin == 0)
 			Justifiable();
 #endif
-		if (!last_char_space)
+		if (!last_char_space) {
+			ace_soft_wrap();
 			screen_new_line();
+		}
 	}
 	os_display_string(s);
 	cwp->x_cursor += width;
@@ -710,6 +721,8 @@ void split_window(zword height)
 	/* Erase the upper window in V3 only */
 	if (z_header.version == V3 && height != 0)
 		erase_window(1);
+
+	ace_split_window((z_header.version <= V3 ? stat_height : 0) + height);
 
 } /* split_window */
 

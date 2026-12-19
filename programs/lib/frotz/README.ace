@@ -11,4 +11,7 @@ Layout
   dumb-params.txt   upstream src/dumb/dparams.txt (the dumb front end's options)
 The dumb front end (upstream src/dumb/) is in programs/sh/dfrotz/, unchanged.
 
-Every change to an upstream file is marked ACE PATCH. Current list: none.
+Every change to an upstream file is marked ACE PATCH. Current list:
+  common/screen.c (14.28d): two weak, empty hooks, ace_soft_wrap (called before the newline of a
+  word wrap) and ace_split_window (called at the end of split_window), so the frotz window can
+  rewrap the lower window's text and size its upper window. dfrotz does not define them.

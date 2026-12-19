@@ -19,7 +19,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 9.4 Useful apps. |  |  |  |
 | 9.15 Andre: redraw the UI. |  |  |  |
 | 9.27 Maximized windows: the menu bar takes the title bar's colour (Andre, 2026-12-18; small, no plan). |  |  |  |
 

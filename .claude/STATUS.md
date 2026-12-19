@@ -41,7 +41,7 @@ session needs.
 - Settings app: 9.4f and 9.4g (Processes page, `ace_mem_info`) done (`modules/apps/settings.md`). Its look on screen is unchecked (COVERAGE "Checks by hand").
 - Docs to finish: screenshots of the Start menu and Wi-Fi drop-down (need a click/F10 on the card); re-verify on the board the "Hung programs" and "Pointer grab" texts; check `doc/internals/hardware.md`'s pinout against the schematic; the ABI lacks sscanf/strtok/atof/getopt (worth a task); no Lua binding for `ace_tls_*`, `ace_utf8_*`; no telnetd page (not built).
 - HTML widget (17.3a-f, done 2026-12-18): HTML in the document view `ui_view` (`ui_view_set_html`, tables, forms with `UI_FORM`; `modules/apps/document.md`); mdview opens `.html`. The form look and scroll speed are hand checks (COVERAGE "HTML forms (17.3f)"). Next on the Internet list: 17.4 (e-mail, in progress), 17.5 (web browser), 17.14-17.17 (RSS, wiki, news, weather).
-- Roadmap: `TASKS.md`, Part 1 (the open tasks). Open now: 16.4, 16.8 (bugs); 3.10, 3.13-3.15b (shell); the rest of 9.2, 9.4-9.5, 9.13, 9.16-9.18 (GUI); 10.2; 11 (audio); bug 16.4. Milestone 4 done (ABI v1 in `modules/kernel/syscalls.md`, still a draft: OPEN_QUESTIONS "ABI v1 freeze").
+- Roadmap: `TASKS.md`, Part 1 (the open tasks). Open now: 16.4, 16.8 (bugs); 3.10, 3.13-3.15b (shell); the rest of 9.2, 9.5, 9.13, 9.16-9.18 (GUI); 10.2; 11 (audio); bug 16.4. Milestone 4 done (ABI v1 in `modules/kernel/syscalls.md`, still a draft: OPEN_QUESTIONS "ABI v1 freeze").
 - Andre's call on hardware: the UART garbling below (TASKS 16.8, deferred).
 - Checks for Andre to do by hand, and what the battery leaves out: `.claude/COVERAGE.md`, "Checks by hand".
 

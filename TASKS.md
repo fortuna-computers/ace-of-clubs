@@ -19,7 +19,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 9.15 Andre: redraw the UI. |  |  |  |
+| 9.15 Andre redraws the UI: every built-in image in one PNG sheet, imported at build time (DECISIONS "UI art sheet (9.15)"). Plan: ui-art. 9.15a sheet and `art.py`; 9.15b `sdk/util/art` and the widgets; 9.15c WM, gopherwin, player; 9.15d import Andre's sheet (waits for him). | ✅ | a: M, b: M, c: M, d: S | a-c Sonnet, d Haiku |
 | 9.28 Settings: a Memory page with the details of SRAM (internal), PSRAM and Flash: total, used, free and largest block for each, from the kernel's memory stats (`ace_mem_info`; Andre, 2026-12-19). |  |  |  |
 
 ### 12. Project webpage

@@ -14,6 +14,7 @@ Created by 14.28b; c-f add their files.
 - `programs/sh/dfrotz/` (14.28b): upstream's `src/dumb/` unchanged (`/sys/sh/dfrotz`). `rom.cmake`: `program_sources_dfrotz` lists the core's `.c` files, `program_cflags_dfrotz` has `-I` on `blorb/` (so the dumb files' `"../common/frotz.h"` resolves), `-w`, `-std=gnu11` (frotz.h typedefs `bool`), `-include string.h -include stdlib.h` (missing.c lacks them).
 - `test/board/dfrotz.t` (14.28b); `programs/tests/czech.z5` is its fixture (czech.z5 moved there from `test/board/zcode/`).
 
+- `programs/wm/frotz/` (14.28c): `zscreen_text.[ch]` the model with no ui calls (`zt_*`: paragraphs with a pen per run, wrap at spaces, history cap in wrapped lines, clear mark, input tail and caret; `zg_*`: the upper window's grid), `zscreen.[ch]` the widget (`zs_*`), `frotz.c` the demo window (14.28d replaces its `main`), `test/test_zscreen_text.c` (host, `test/host.mk`), `test/board/frotz.t`. `rom.cmake`: `program_uses_frotz ui`.
 - `programs/zcode/` (14.28a): the story files shipped as `/sys/zcode/` and `SOURCES.md` (per story: license, source, serial). `czech.z5` (now `programs/tests/`): the Z-machine compliance test (Amir Karger, 2003, free license in its README), for `dfrotz.t`.
 
 ## Decisions

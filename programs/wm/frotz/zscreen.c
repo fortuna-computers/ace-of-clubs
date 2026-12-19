@@ -1,0 +1,455 @@
+#include "zscreen.h"
+
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ui_hid.h"
+
+typedef struct {
+    zt *t;
+    zg *g;
+    ui_widget *bar;
+    int cw, ch;             // the font's cell
+    int rows, cols;         // the whole screen, and the lower window's width in cells
+    int upper;              // rows asked for the upper window
+    int top;                // the first wrapped line shown in the lower window
+    bool follow;            // the view sticks to the bottom
+    zs_pen last_pen;        // the pen of the last text: the input line's
+    zs_pen lower_pen;       // from the last clear: its background fills the lower window
+    int w, h;               // the widget's size in pixels
+} zs_data;
+
+#define WHEEL_LINES 3
+
+static zs_data *data(ui_widget *z)
+{
+    if (z == NULL) {
+        errno = EINVAL;
+        return NULL;
+    }
+    return ui_widget_data(z);
+}
+
+// The rows the upper window really covers.
+static int upper_rows(const zs_data *d)
+{
+    return d->upper < d->rows ? d->upper : d->rows;
+}
+
+static int lower_rows(const zs_data *d)
+{
+    return d->rows - upper_rows(d);
+}
+
+// The largest top: the last line at the bottom, but never above the start of the screen
+// (after a clear, text begins at the top of the lower window and history lies above).
+static int max_top(const zs_data *d)
+{
+    int m = zt_lines(d->t) - lower_rows(d);
+    int mark = zt_mark(d->t);
+    if (m < mark)
+        m = mark;
+    return m < 0 ? 0 : m;
+}
+
+static void invalidate_lower(ui_widget *z, const zs_data *d)
+{
+    int y = upper_rows(d) * d->ch;
+    ui_widget_invalidate_rect(z, 0, y, d->w, d->h - y);
+}
+
+// Keeps top valid, follows the bottom when asked, and tells the scrollbar.
+static void sync(ui_widget *z, zs_data *d)
+{
+    d->top -= zt_take_dropped(d->t);
+    int m = max_top(d);
+    if (d->follow || d->top > m)
+        d->top = m;
+    if (d->top < 0)
+        d->top = 0;
+    int lrows = lower_rows(d);
+    ui_scroll_set(d->bar, 0, m + lrows, lrows > 0 ? lrows : 1, d->top);
+    ui_widget_show(d->bar, lrows > 0);
+    invalidate_lower(z, d);
+}
+
+static void place_bar(ui_widget *z, zs_data *d)
+{
+    (void)z;
+    int y = upper_rows(d) * d->ch;
+    int h = d->h - y;
+    ui_widget_move(d->bar, d->w - UI_SCROLL_SIZE, y, UI_SCROLL_SIZE, h > 0 ? h : 1);
+}
+
+// Cell size, rows and columns from the widget's size; true when rows or columns changed.
+static bool geometry(ui_widget *z, zs_data *d, int w, int h)
+{
+    int oldr = d->rows, oldc = d->cols;
+    d->w = w;
+    d->h = h;
+    d->cw = ui_text_width(z, "M");
+    d->ch = ui_font_height(z);
+    d->rows = d->ch > 0 ? h / d->ch : 1;
+    d->cols = d->cw > 0 ? (w - UI_SCROLL_SIZE) / d->cw : 1;
+    if (d->rows < 1)
+        d->rows = 1;
+    if (d->cols < 1)
+        d->cols = 1;
+    zt_set_cols(d->t, d->cols);
+    zg_resize(d->g, d->upper, d->cols);
+    place_bar(z, d);
+    sync(z, d);
+    ui_widget_invalidate(z);
+    return d->rows != oldr || d->cols != oldc;
+}
+
+// ---- Painting ---------------------------------------------------------------------------------
+
+typedef struct {
+    ui_widget *z;
+    const zs_data *d;
+    ui_paint clip;          // the rectangle being painted
+    int base_bg;            // what ZS_DEFAULT's background means here
+} paint;
+
+static int palette(int c, int dflt)
+{
+    return c == ZS_DEFAULT ? dflt : c & 15;
+}
+
+static void clip_to(const paint *p, int x, int y, int w, int h)
+{
+    ui_draw_clip(p->z, x, y, w, h);
+}
+
+// One run of text in one pen at (x, y): nchars cells.
+static void draw_run(const paint *p, int x, int y, const char *s, int nchars, zs_pen pen)
+{
+    ui_widget *z = p->z;
+    int fg = palette(pen.fg, ui_color(UI_COLOR_FIELD_TEXT));
+    int bg = palette(pen.bg, p->base_bg);
+    if (pen.style & ZS_REVERSE) {
+        int t = fg;
+        fg = bg;
+        bg = t;
+    }
+    int cw = p->d->cw, ch = p->d->ch, tw = nchars * cw;
+    if (bg != p->base_bg)
+        ui_draw_rect(z, x, y, tw, ch, bg, true);
+    bool bold = pen.style & ZS_BOLD, italic = pen.style & ZS_ITALIC;
+    if (italic) {
+        // Slanted: the top half a pixel to the right, as ui_view does.
+        for (int b = 0; b <= bold; b++) {
+            clip_to(p, x, y, tw + 2, ch / 2);
+            ui_draw_text(z, x + 1 + b, y, s, fg, -1);
+            clip_to(p, x, y + ch / 2, tw + 2, ch - ch / 2);
+            ui_draw_text(z, x + b, y, s, fg, -1);
+        }
+        clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
+    } else {
+        ui_draw_text(z, x, y, s, fg, -1);
+        if (bold)
+            ui_draw_text(z, x + 1, y, s, fg, -1);
+    }
+}
+
+// Text for the card: control characters as spaces, and a bound for the buffer.
+#define RUN_MAX 1023
+
+static int printable(char *out, const char *s, size_t len)
+{
+    size_t n = len < RUN_MAX ? len : RUN_MAX;
+    int chars = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i];
+        out[i] = c < 0x20 || c == 0x7F ? ' ' : (char)c;
+        chars += (c & 0xC0) != 0x80;
+    }
+    out[n] = '\0';
+    return chars;
+}
+
+static void paint_lower_line(const paint *p, int line, int y, zt_span **spans, int *cap)
+{
+    const zs_data *d = p->d;
+    int n = zt_line(d->t, line, *spans, *cap);
+    if (n > *cap) {
+        zt_span *bigger = realloc(*spans, (size_t)n * sizeof **spans);
+        if (bigger == NULL)
+            return;
+        *spans = bigger;
+        *cap = n;
+        n = zt_line(d->t, line, *spans, *cap);
+    }
+    char buf[RUN_MAX + 1];
+    for (int i = 0; i < n; i++) {
+        int chars = printable(buf, (*spans)[i].text, (*spans)[i].len);
+        draw_run(p, (*spans)[i].col * d->cw, y, buf, chars, (*spans)[i].pen);
+    }
+}
+
+static void paint_upper_row(const paint *p, int row, int y)
+{
+    const zs_data *d = p->d;
+    int cols = zg_cols(d->g), c = 0;
+    while (c < cols) {
+        const zg_cell *first = zg_cell_at(d->g, row, c);
+        char buf[RUN_MAX + 1];
+        size_t len = 0;
+        int e = c;
+        while (e < cols) {
+            const zg_cell *cell = zg_cell_at(d->g, row, e);
+            if (cell->pen.style != first->pen.style || cell->pen.fg != first->pen.fg ||
+                cell->pen.bg != first->pen.bg || len + 4 > RUN_MAX)
+                break;
+            uint32_t ch = cell->ch < 0x20 || cell->ch == 0x7F ? ' ' : cell->ch;
+            len += (size_t)zt_utf8_encode(ch, buf + len);
+            e++;
+        }
+        draw_run(p, c * d->cw, y, buf, e - c, first->pen);
+        c = e;
+    }
+}
+
+static void paint_caret(const paint *p)
+{
+    const zs_data *d = p->d;
+    int line, col;
+    if (!zt_caret(d->t, &line, &col) || line < d->top || line >= d->top + lower_rows(d))
+        return;
+    int x = col * d->cw, y = (upper_rows(d) + line - d->top) * d->ch;
+    ui_draw_line(p->z, x, y, x, y + d->ch - 1, ui_color(UI_COLOR_FIELD_TEXT));
+}
+
+static void paint_all(ui_widget *z, zs_data *d, const ui_paint *r)
+{
+    int field = ui_color(UI_COLOR_FIELD);
+    int lower_bg = palette(d->lower_pen.bg, field);
+    paint p = { z, d, *r, lower_bg };
+    int urows = upper_rows(d), ubottom = urows * d->ch;
+
+    // Backgrounds: the lower window's, then the upper window's rows over it.
+    ui_draw_rect(z, r->x, r->y, r->w, r->h, lower_bg, true);
+    if (ubottom > 0)
+        ui_draw_rect(z, 0, 0, d->w, ubottom, field, true);
+
+    zt_span *spans = NULL;
+    int cap = 0;
+    int lrows = lower_rows(d);
+    for (int i = 0; i < lrows; i++) {
+        int y = (urows + i) * d->ch;
+        if (y + d->ch <= r->y || y >= r->y + r->h)
+            continue;
+        paint_lower_line(&p, d->top + i, y, &spans, &cap);
+    }
+    free(spans);
+    paint_caret(&p);
+
+    p.base_bg = field;
+    for (int row = 0; row < urows && row < zg_rows(d->g); row++) {
+        int y = row * d->ch;
+        if (y + d->ch <= r->y || y >= r->y + r->h)
+            continue;
+        paint_upper_row(&p, row, y);
+    }
+}
+
+// ---- Input ------------------------------------------------------------------------------------
+
+static void scroll_to(ui_widget *z, zs_data *d, int top)
+{
+    int m = max_top(d);
+    top = top < 0 ? 0 : top > m ? m : top;
+    d->top = top;
+    d->follow = top >= m;
+    ui_scroll_set_value(d->bar, top);
+    invalidate_lower(z, d);
+}
+
+static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)arg;
+    ui_widget *z = user;
+    zs_data *d = ui_widget_data(z);
+    int top = ui_scroll_value(bar), m = max_top(d);
+    d->top = top > m ? m : top;
+    d->follow = d->top >= m;
+    invalidate_lower(z, d);
+}
+
+static int key_down(ui_widget *z, zs_data *d, const ui_key *k)
+{
+    if (k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER))
+        return 0;
+    int page = lower_rows(d) > 1 ? lower_rows(d) - 1 : 1;
+    if (k->hid == HID_PAGEUP)
+        scroll_to(z, d, d->top - page);
+    else if (k->hid == HID_PAGEDOWN)
+        scroll_to(z, d, d->top + page);
+    else
+        return 0;
+    return 1;
+}
+
+static int zs_proc(ui_widget *z, int msg, void *arg)
+{
+    zs_data *d = ui_widget_data(z);
+    switch (msg) {
+    case UI_MSG_PAINT:
+        paint_all(z, d, arg);
+        return 1;
+    case UI_MSG_KEY_DOWN:
+        if (key_down(z, d, arg))
+            return 1;
+        break;
+    case UI_MSG_WHEEL:
+        scroll_to(z, d, d->top - ((ui_mouse *)arg)->wheel * WHEEL_LINES);
+        return 1;
+    case UI_MSG_MOUSE_DOWN:
+        ui_widget_focus(z);
+        return 1;
+    case UI_MSG_RESIZE: {
+        const ui_size *s = arg;
+        if (geometry(z, d, s->w, s->h))
+            ui_emit(z, UI_CHANGED, NULL);
+        return 1;
+    }
+    case UI_MSG_THEME:
+        ui_widget_invalidate(z);
+        return 1;
+    case UI_MSG_FOCUS_IN:
+    case UI_MSG_FOCUS_OUT:
+        return 1;
+    case UI_MSG_DESTROY:
+        zt_free(d->t);
+        zg_free(d->g);
+        return 1;
+    }
+    return ui_default_proc(z, msg, arg);
+}
+
+// ---- API --------------------------------------------------------------------------------------
+
+ui_widget *zs_new(ui_widget *parent, int x, int y, int w, int h, int font)
+{
+    ui_widget *z = ui_widget_new(parent, zs_proc, x, y, w, h, sizeof(zs_data));
+    if (z == NULL)
+        return NULL;
+    zs_data *d = ui_widget_data(z);
+    if (ui_widget_set_font(z, font) < 0) {
+        ui_widget_destroy(z);
+        return NULL;
+    }
+    ui_widget_set_flags(z, UI_FOCUSABLE);
+    d->last_pen = d->lower_pen = (zs_pen){ 0, ZS_DEFAULT, ZS_DEFAULT };
+    d->follow = true;
+    d->cw = ui_text_width(z, "M");
+    d->ch = ui_font_height(z);
+    d->cols = d->cw > 0 ? (w - UI_SCROLL_SIZE) / d->cw : 1;
+    d->cols = d->cols < 1 ? 1 : d->cols;
+    d->t = zt_new(d->cols, ZT_HISTORY);
+    d->g = zg_new(0, d->cols);
+    d->bar = ui_scroll_new(z, w - UI_SCROLL_SIZE, 0, UI_SCROLL_SIZE, h > 0 ? h : 1, true);
+    if (d->bar == NULL) {
+        ui_widget_destroy(z);
+        return NULL;
+    }
+    ui_on(d->bar, UI_CHANGED, bar_changed, z);
+    geometry(z, d, w, h);
+    return z;
+}
+
+void zs_size(ui_widget *z, int *rows, int *cols)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return;
+    if (rows)
+        *rows = d->rows;
+    if (cols)
+        *cols = d->cols;
+}
+
+int zs_set_font(ui_widget *z, int font)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return -1;
+    if (ui_widget_set_font(z, font) < 0)
+        return -1;
+    if (geometry(z, d, d->w, d->h))
+        ui_emit(z, UI_CHANGED, NULL);
+    return 0;
+}
+
+void zs_set_upper(ui_widget *z, int rows)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return;
+    d->upper = rows < 0 ? 0 : rows;
+    zg_resize(d->g, d->upper, d->cols);
+    place_bar(z, d);
+    sync(z, d);
+    ui_widget_invalidate(z);
+}
+
+void zs_upper_put(ui_widget *z, int row, int col, const char *utf8, zs_pen pen)
+{
+    zs_data *d = data(z);
+    if (d == NULL || !zg_put(d->g, row, col, utf8, pen))
+        return;
+    ui_widget_invalidate_rect(z, 0, row * d->ch, d->w, d->ch);
+}
+
+void zs_upper_clear(ui_widget *z, zs_pen pen)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return;
+    zg_clear(d->g, pen);
+    ui_widget_invalidate_rect(z, 0, 0, d->w, upper_rows(d) * d->ch);
+}
+
+void zs_lower_print(ui_widget *z, const char *utf8, size_t len, zs_pen pen)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return;
+    zt_print(d->t, utf8, len, pen);
+    d->last_pen = pen;
+    sync(z, d);
+}
+
+void zs_lower_clear(ui_widget *z, zs_pen pen)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return;
+    zt_clear(d->t);
+    d->lower_pen = pen;
+    d->follow = true;
+    sync(z, d);
+}
+
+void zs_set_input(ui_widget *z, const char *utf8, int caret)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return;
+    zt_set_tail(d->t, utf8, caret, d->last_pen);
+    if (utf8 != NULL && utf8[0] != '\0')
+        d->follow = true;
+    sync(z, d);
+}
+
+void zs_to_bottom(ui_widget *z)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return;
+    d->follow = true;
+    sync(z, d);
+}

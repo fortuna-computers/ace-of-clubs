@@ -732,6 +732,10 @@ test_player_fft_SRC   = ../programs/wm/player/test/test_player_fft.c ../programs
 test_player_fft_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/player
 test_player_fft_LDLIBS = -lm
 
+TESTS += test_zscreen_text
+test_zscreen_text_SRC   = ../programs/wm/frotz/test/test_zscreen_text.c ../programs/wm/frotz/zscreen_text.c
+test_zscreen_text_FLAGS = -std=c2x -I ../programs/wm/frotz
+
 TESTS += test_net_util
 test_net_util_SRC   = ../sdk/util/test/test_net_util.c ../sdk/util/net_util.c
 test_net_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util

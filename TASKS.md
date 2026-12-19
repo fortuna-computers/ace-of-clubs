@@ -110,7 +110,6 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | &nbsp;&nbsp;&nbsp;14.27c Front end on the game library: screen diff as rectangles, keypad, buzzer, options, `-t`, `chip8.t`, `doc/user/apps/gui/chip8.md`. After 14.27b. | plan: chip8-front | M |  |
 | &nbsp;&nbsp;&nbsp;14.27d Picker, folder index `chip8.txt`, Start menu `[Emulators]`, Files opens `.ch8 .sc8 .xo8`. After 14.27c. | plan: chip8-picker | S |  |
 | 14.28 Frotz (vendored core): window program `frotz` with our own Z-machine screen widget, text `dfrotz`, ~5 free stories in `/sys/zcode`, `[Emulators]` entry. Decisions: frotz.md "Frotz (14.28)". Split below. | ✅ | a: S, b: S, c: M, d: M, e: S, f: S |  |
-| &nbsp;&nbsp;&nbsp;14.28c Z-machine screen widget `zscreen` (rewrapping history, upper grid, styles, scrollbar), host-tested, with a demo window. After 14.28b. | plan: frotz-screen | M |  |
 | &nbsp;&nbsp;&nbsp;14.28d OS layer: `frotz STORY` plays in the window (input line, timed/single-key input, save/restore dialogs, menus, beeps), `doc/user/apps/gui/frotz.md`. After 14.28c. | plan: frotz-window | M |  |
 | &nbsp;&nbsp;&nbsp;14.28e Picker, `zcode.txt` index, Start menu `[Emulators]`, Files opens `.z*`. After 14.28d. | plan: frotz-picker | S |  |
 | &nbsp;&nbsp;&nbsp;14.28f Selection and copy/paste in the Frotz window. After 14.28d. | plan: frotz-copy | S |  |

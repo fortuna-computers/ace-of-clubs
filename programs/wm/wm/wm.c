@@ -16,6 +16,7 @@
 #include "wm_aspect.h"
 #include "wm_desks.h"
 #include "wm_lend.h"
+#include "wm_saver.h"
 
 #include <ace/config.h>
 #include <ace/gpu.h>
@@ -47,6 +48,7 @@ wm_theme wm_theme_now;
 static int gpu = -1;              // the events fd; -1 while the card is lent
 static int gpu_plain = -1;        // while lent: a plain fd, so the card stays out of terminal mode
 static wm_lend_state lend;        // full screen (task 9.17d)
+static wm_saver_state saver = { .pid = -1 };   // the screen saver (task 9.29b)
 static mqd_t hello_q = -1;
 static FcParser parser;
 static bool quit;
@@ -280,9 +282,39 @@ static void theme_load(void)
     }
 }
 
+// The screen saver's keys (read with the theme).
+static void saver_load(void)
+{
+    char name[WM_SAVER_NAME_MAX + 8] = "", minutes[16] = "";
+    if (!config_get(NULL, "wm", "screensaver", name, sizeof name))
+        snprintf(name, sizeof name, "starfield");   // the default (gui.md, 9.29)
+    config_get(NULL, "wm", "screensaver_minutes", minutes, sizeof minutes);
+    bool bad;
+    wm_saver_configure(&saver, name, minutes, wm_now_ms(), &bad);
+    if (bad)
+        wm_log("screensaver: wm.screensaver_minutes \"%s\" isn't a number of minutes; using %d",
+               minutes, WM_SAVER_MINUTES_DEFAULT);
+}
+
+void wm_saver_gone(int pid)
+{
+    if (wm_saver_ended(&saver, pid, wm_now_ms()))
+        wm_log("screensaver: pid %d ended", pid);
+}
+
+// The idle time is up: start the saver (once per idle stretch).
+static void saver_tick(void)
+{
+    long now = wm_now_ms();
+    if (!wm_saver_due(&saver, now, lend.kind != WM_LEND_NONE))
+        return;
+    wm_saver_started(&saver, start_screensaver(saver.name));
+}
+
 void wm_theme_reload_now(void)
 {
     wm_log("theme reloaded");
+    saver_load();
     dialog_close();
     switcher_close();
     bar_close();
@@ -445,6 +477,7 @@ static void retake(void)
     fc_parser_init(&parser);
     close(gpu_plain);
     gpu_plain = -1;
+    wm_saver_input(&saver, wm_now_ms());   // the key that ended a saver isn't idle time
     recover("the card is back from full screen");
 }
 
@@ -639,6 +672,9 @@ static wm_rect rect_of(int16_t x, int16_t y, uint16_t w, uint16_t h)
 
 static void handle_event(const FcEvent *ev)
 {
+    if (ev->type == FC_EV_KEYBOARD || ev->type == FC_EV_MOUSE_BUTTON
+        || ev->type == FC_EV_MOUSE_MOTION)
+        wm_saver_input(&saver, wm_now_ms());
     switch (ev->type) {
     case FC_EV_KEYBOARD:
         keyboard(ev);
@@ -752,6 +788,7 @@ static int start(void)
     fcntl(gpu, F_SETFL, O_NONBLOCK);
     fc_parser_init(&parser);
     theme_load();
+    saver_load();
     wm_cmd c = { 0 };
     wins_setup(&c);
     wm_cmd_flush(&c);
@@ -842,6 +879,9 @@ static void loop(void)
         int back = wm_lend_timeout(&lend, wm_now_ms());
         if (timeout < 0 || (back >= 0 && back < timeout))
             timeout = back;
+        int idle = lend.kind == WM_LEND_NONE ? wm_saver_timeout(&saver, wm_now_ms()) : -1;
+        if (timeout < 0 || (idle >= 0 && idle < timeout))
+            timeout = idle;
         if (poll(fds, n, timeout) < 0 && errno != EINTR) {
             wm_log("poll: %s", strerror(errno));
             return;
@@ -872,6 +912,7 @@ static void loop(void)
                 wm_repeat_stop(&repeat);
         }
         retake();
+        saver_tick();
         clis_service();
         bar_tick();
         monitor_tick();

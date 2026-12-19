@@ -46,7 +46,8 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_shot.c`, `wm_shot.h`: a screenshot's state (task 12.3b): one shot at a time, the rectangle asked of the card, the chunks forwarded or dropped, the final REPLY (plain C, host-tested); `WM_SHOT` and the card's chunks are handled in `wm_clients.c`.
 - `wm_lend.c`, `wm_lend.h`: lending the card full screen (task 9.17d): the state (none, lent to a client, retaking) and the rules (who may ask, give-back, retake retries every 50 ms then every 1 s; plain C, host-tested). The I/O is in `wm.c` (`wm_fullscreen_request`, `retake`, the gate in `wm_card_write`); `WM_FULLSCREEN` is handled in `wm_clients.c`.
 - `wm_aspect.c`, `wm_aspect.h`: the desktop's resolution from the card's info answer (`wm_want_resolution`: 848x480 on a 16:9 monitor unless refused) and `wm_aspect_refit` (a window moved in when the screen shrinks) (task 16.46c, plain C, host-tested). The switch itself is in `wm.c` (`recover`, `resolution_settled`, `start`) and `wins_screen_changed` in `wm_windows.c`.
-- `test/`: host tests `test_wm_aspect.c`, `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_desks.c`, `test_wm_clip.c`, `test_wm_shot.c`, `test_wm_lend.c`, `test_wm_calendar.c`.
+- `wm_saver.c`, `wm_saver.h`: the screen saver's rules (task 9.29b): idle count, due, timeout, key parsing, name check (plain C, host-tested). The I/O is in `wm.c` (`saver_load`, `saver_tick`, `wm_saver_gone`) and `wm_start.c` (`start_screensaver`, a quiet `launch`).
+- `test/`: host tests `test_wm_saver.c`, `test_wm_aspect.c`, `test_wm_menu.c`, `test_wm_parts.c`, `test_wm_start.c`, `test_wm_states.c`, `test_wm_desks.c`, `test_wm_clip.c`, `test_wm_shot.c`, `test_wm_lend.c`, `test_wm_calendar.c`.
 
 `sdk/wm/`:
 - `wm_client.c`, `wm_client.h`: the client library (queues, HELLO, windows, drawing, events).

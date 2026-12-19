@@ -14,6 +14,18 @@ takes the card full screen (through the window manager when one runs, or
 directly when not), ignores input for its first half second, then ends on any
 key, mouse button, mouse move or wheel turn. It makes no sound.
 
+## When it starts
+
+The window manager starts the saver once the keyboard and mouse have been idle
+for `wm.screensaver_minutes` minutes (default 10; 0 turns it off). `wm.screensaver`
+names the program (a file name, no folder; `none` or unset turns it off). Both
+keys are read at start and by `wm reload`, which restarts the idle count. The
+saver does not start while another program has the card full screen. A saver
+that cannot start (a missing file, say) is logged (`screensaver: couldn't start`)
+with no dialog, and not tried again until the next key or mouse event. The input
+that ends the saver is taken by it: it does not reach the window that has the
+focus.
+
 ## Where savers live
 
 A saver is an ordinary program in `/sys/scrsavers/<name>`, or in

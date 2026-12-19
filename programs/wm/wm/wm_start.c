@@ -7,6 +7,7 @@
 // as its stdout and stderr, and a process group of its own (Ctrl-C at the
 // terminal isn't for it). The WM ends the ones still running when it quits.
 #include "wm.h"
+#include "wm_saver.h"
 #include "art/about_card.h"
 
 #include <ace.h>
@@ -18,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -31,6 +33,7 @@ static const char *const menu_files[] = { "/sys/etc/start.menu", "/sd/etc/start.
 static wm_start_menu sm;               // the last one read: its command lines
 static int launched[LAUNCHED_MAX];
 static int nlaunched;
+static bool quiet_start;               // launch() only logs (the screen saver)
 static int app_pid = -1;               // the last start_open_app launch
 
 // ---- The menu ----------------------------------------------------------------
@@ -88,6 +91,8 @@ wm_menu *start_menu_read(void)
 
 static void couldnt_start(const char *what, const char *why)
 {
+    if (quiet_start)
+        return;   // the screen saver: logged, no dialog
     char line[96];
     snprintf(line, sizeof line, "Couldn't start %s: %s", what, why);
     const char *lines[] = { line };
@@ -150,6 +155,7 @@ static void forget(int pid, int status)
         }
     }
     wm_log("pid %d exited (%d)", pid, WEXITSTATUS(status));
+    wm_saver_gone(pid);
 }
 
 void start_reap(void)
@@ -171,6 +177,29 @@ void start_end_all(void)
             status = 0;
         forget(pid, status);
     }
+}
+
+// The screen saver (task 9.29b): /sd/scrsavers/<name> when it exists, else
+// /sys/scrsavers/<name>. Its pid, or -1 (logged; no dialog).
+int start_screensaver(const char *name)
+{
+    if (!wm_saver_name_ok(name)) {
+        wm_log("screensaver: bad name \"%s\"", name);
+        return -1;
+    }
+    char path[WM_START_COMMAND_MAX];
+    struct stat st;
+    snprintf(path, sizeof path, "/sd/scrsavers/%s", name);
+    if (stat(path, &st) != 0)
+        snprintf(path, sizeof path, "/sys/scrsavers/%s", name);
+    quiet_start = true;
+    int pid = launch(path);
+    quiet_start = false;
+    if (pid >= 0)
+        wm_log("screensaver: started pid %d: %s", pid, path);
+    else
+        wm_log("screensaver: couldn't start %s", path);
+    return pid;
 }
 
 // ---- The fixed items -------------------------------------------------------------

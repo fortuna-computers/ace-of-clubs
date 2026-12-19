@@ -98,6 +98,12 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 - **Clipboard**: text widgets support copy, cut and paste; the clipboard is
   shared by all programs.
 
+## Idle and the screen saver
+
+After `wm.screensaver_minutes` of no key or mouse input the window manager runs
+the program named by `wm.screensaver` (see [Screen savers](screensaver.md)); the
+first input ends it and brings the desktop back.
+
 ## Keys
 
 | Key | Action |

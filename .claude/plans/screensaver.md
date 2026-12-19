@@ -52,57 +52,6 @@ Each is Effort S and suits Sonnet.
   savers" line, or to `modules/apps/games.md` if that is where game programs are mapped.
   Check which one holds the games, and use the same file.
 
-## 9.29b: the WM runs the saver
-
-- New `programs/wm/wm/wm_saver.[ch]`, plain C, host-tested (`programs/wm/wm/test/`, as
-  `test_wm_lend.c` does). It holds the state and the rules, not the I/O:
-  ```c
-  typedef struct {
-      char name[32];        // wm.screensaver; "" or "none" = off
-      long idle_ms;         // wm.screensaver_minutes * 60000; 0 = off
-      long last_input;      // ms
-      int pid;              // the running saver, -1 when none
-      bool tried;           // a start failed during this idle stretch
-  } wm_saver_state;
-  void wm_saver_input(wm_saver_state *s, long now);       // any key/mouse event; also the retake's end
-  bool wm_saver_due(const wm_saver_state *s, long now, bool card_lent);
-  int  wm_saver_timeout(const wm_saver_state *s, long now); // ms until due, -1 none
-  void wm_saver_started(wm_saver_state *s, int pid);       // pid < 0: tried = true
-  void wm_saver_ended(wm_saver_state *s, int pid, long now);
-  ```
-  `wm_saver_input` also clears `tried`.
-- `wm.c`:
-  - Call `wm_saver_input` in `keyboard()` and `mouse()`, or once in `handle_event` for the
-    input event types (`wm.c:464, 570, 640`; pick the one that catches wheel too), and when
-    a retake completes.
-  - Fold `wm_saver_timeout` into the poll timeout like `wm_lend_timeout` (`wm.c:842`).
-  - When `wm_saver_due(&saver, now, lend.kind != WM_LEND_NONE)`, start the saver.
-- Reading the keys: where the theme is reloaded (`wm_theme_reload_now`, `wm.c:283`, and at
-  start). Parse `wm.screensaver_minutes` with a bad value logged and treated as the default
-  10; 0 means off. Changing the keys resets `last_input` to now.
-- Start: the path is `/sd/scrsavers/<name>` when `stat` finds it, else
-  `/sys/scrsavers/<name>`. `wm_start.c`'s `launch()` (`wm_start.c:98`) shows a "couldn't
-  start" dialog, so add a quiet variant (a `bool quiet` parameter or a small
-  `start_launch_quiet`) that only logs. Keep the pid in `launched[]` so Quit GUI ends a
-  running saver like any other program. Log `screensaver: started pid N: PATH` and, on
-  failure, `screensaver: couldn't start PATH: why`. Reject a name containing `/` or `..`
-  with a log line.
-- End: where `wm_start.c` reaps children (`forget()`), tell `wm_saver_ended` when the pid
-  is the saver's. The lend retake brings the desktop back on its own.
-- Tests:
-  - Host tests (`test_wm_saver.c`): not due before the time; due at it; never due while
-    lent or while running; input restarts the count; a failed start isn't retried until
-    the next input; minutes 0 and name `none` are never due; the timeout math.
-  - Board test: add to `scrsaver.t`. `config set wm.screensaver_minutes 1`, start the WM
-    with its log in a file (as `games.t`), wait 70 s with no input, then check that
-    `wm.log` has `screensaver: started` and that `wm list` shows "Starfield". Kill the WM
-    and run `config unset wm.screensaver_minutes`. Raise `% timeout` accordingly. Also check
-    that a `wm.screensaver` naming a missing file logs `couldn't start` with no window.
-- Docs: `doc/user/configuration.md` (the two keys, in the `[wm]` list),
-  `doc/user/apps/gui/wm.md` (idle and the saver, one short section),
-  `doc/user/apps/gui/screensaver.md` (the keys). Code map: add `wm_saver.[ch]` to
-  `modules/apps/gui.md`.
-
 ## 9.29c: the Settings page
 
 - New `programs/wm/settings/page_screensaver.c`. Add it to `pages[]` after

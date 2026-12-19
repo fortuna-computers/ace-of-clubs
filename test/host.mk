@@ -646,6 +646,10 @@ TESTS += test_wm_lend
 test_wm_lend_SRC   = ../programs/wm/wm/test/test_wm_lend.c ../programs/wm/wm/wm_lend.c
 test_wm_lend_FLAGS = -std=c2x $(WM_INC)
 
+TESTS += test_wm_saver
+test_wm_saver_SRC   = ../programs/wm/wm/test/test_wm_saver.c ../programs/wm/wm/wm_saver.c
+test_wm_saver_FLAGS = -std=c2x $(WM_INC)
+
 # The code editor's parts (sdk/ui/code/), without a backend.
 CODE_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/code $(UI_INC)
 CODE_SYN   = ../sdk/ui/code/code_syntax.c ../sdk/ui/code/code_lang_lua.c ../sdk/ui/code/code_lang_teal.c ../sdk/ui/code/code_lang_c.c \

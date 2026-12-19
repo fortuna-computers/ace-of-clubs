@@ -505,6 +505,11 @@ void start_open_app(const char *path);
 void start_reap(void);
 // End the programs it launched that still run (the GUI quits).
 void start_end_all(void);
+// Start the screen saver program called name (wm_saver.h): its pid, or -1
+// (logged, no dialog).
+int start_screensaver(const char *name);
+// A launched program ended (wm.c: the saver's rules take it from here).
+void wm_saver_gone(int pid);
 
 // ---- wm_switcher.c -----------------------------------------------------
 // Alt+Tab (wm_states.h's rules): a box of the WM's in the middle of the

@@ -72,7 +72,7 @@ and the Wi-Fi configuration window save them in the board's flash memory.
 `checker`; `wm.font`: 0-4; `wm.clock_format`: a `strftime` format such as
 `%H:%M`; `wm.show_monitor`: `yes` or `no`, the system monitor panel on the
 desktop, with its colors `wm.monitor` (graphs, bar and text) and
-`wm.monitor_back` (a color, or `none` for the desktop's plain color); `wm.public_ip_url`: the `http://` address the panel asks for the public IP, empty for no lookup). The comments of `/sys/etc/system.conf` list every key. Apply a change
+`wm.monitor_back` (a color, or `none` for the desktop's plain color); `wm.public_ip_url`: the `http://` address the panel asks for the public IP, empty for no lookup; `wm.screensaver`: the [screen saver](apps/gui/screensaver.md)'s file name in `scrsavers/`, or `none`, and `wm.screensaver_minutes`: minutes idle before it starts, default 10, 0 for off). The comments of `/sys/etc/system.conf` list every key. Apply a change
 with `wm reload`, or change them in the [Settings](apps/gui/settings.md)
 window, which also offers ready-made themes.
 

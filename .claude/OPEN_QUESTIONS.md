@@ -261,6 +261,12 @@ Provisional choices made in code or tests, waiting for a decision.
 ## Link clock (16.5a)
 - **Card `rx_overruns` not read** during the sweep; prompt A (card DMA receive) would likely raise the usable clock. Provisional: stay at 1200 kHz (`kernel/gfx/gfx_clock.c`).
 
+## Card drawing commands (16.5b)
+- `test_ui_drag` failed on the untouched HEAD too (`test_tree_auto_expand` / `sel_is`, at a different line from build to build); not touched by 16.5b. Look at it: `sdk/ui/test/test_ui_drag.c`.
+
+## Timed receive test (ipc.t:5)
+- `mqtest` now times the receive on CLOCK_MONOTONIC (1bcb6f8); a clock step (NTP) during the 300 ms wait is the inferred cause, not seen. Watch the next full battery; if `ipc.t:5` still fails, the cause is elsewhere (`programs/tests/mqtest/mqtest.c`).
+
 ## Web browser (17.5)
 - Load stages (connect, TLS, first byte) come from `http_req.on_trace`'s `* ` notes, so lookup and connect are one number. Provisional; if it proves fragile, an `on_stage` callback in `http_req` is an interface change for Andre. Where: plan `web-browser` 17.5c1, `programs/wm/web/web_load.c`.
 - Image requests share the cookie jar (under a mutex). Provisional (some sites need cookies for images; trackers aside). Where: plan `web-browser` 17.5c2/d.
@@ -270,3 +276,8 @@ Provisional choices made in code or tests, waiting for a decision.
 - Moving the children on every scroll step repaints them; the look and the speed on the board are unchecked (COVERAGE "HTML forms (17.3f)").
 - Host-test objects in `kernel/build/host/obj` were never rebuilt after a header change (make's `-include` pattern skipped the dot-leading `..__sdk` names): fixed in `test/host.mk`, which probably explains the test_gopher_md that ate memory (a struct of the old size).
 
+## E-mail (17.4)
+- The 8.18 sizes (500 headers per folder, 1 MB per part, 6 MB attachments) are unmeasured guesses.
+- The `mail` program's stack (32 KB, as 8.18) is unmeasured.
+- Draft replacement without UIDPLUS finds the old copy by `UID SEARCH HEADER Message-ID`.
+- `imap_append` sends the message in one `mconn_send` (no chunking): a very large attachment draft is held whole in memory (the composer's 6 MB cap bounds it).

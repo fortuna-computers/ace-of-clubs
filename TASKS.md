@@ -47,14 +47,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 17.3 HTML widget (intermediate step between FTP and E-mail; used by 17.5): HTML in the renamed document view `ui_view` (DECISIONS: document.md "HTML widget (17.3)"; discussion: TASK_NOTES "17.3"). | ✅ | a: S, b: M, c: S, d1: M, d2: M, e: M, f: M |  |
-| &nbsp;&nbsp;&nbsp;17.3a Rename the Markdown view `ui_md` -> `ui_view` (no behavior change). | ✅ done (plan deleted) | S |  |
-| &nbsp;&nbsp;&nbsp;17.3b Model and layout: block alignment, anchors anywhere, table colspan and header flag. | ✅ done | M |  |
-| &nbsp;&nbsp;&nbsp;17.3c HTML tokenizer (revived from 14.3d). | ✅ done | S |  |
-| &nbsp;&nbsp;&nbsp;17.3d1 HTML into the model, `ui_view_set_html`, mdview opens `.html`, sample pages with images. | ✅ done | M |  |
-| &nbsp;&nbsp;&nbsp;17.3d2 HTML tables: grid or linearize; 1 MB parse time measured. | ✅ done (plan deleted) | M |  |
-| &nbsp;&nbsp;&nbsp;17.3e Form fields in the model and layout. | ✅ done | M |  |
-| &nbsp;&nbsp;&nbsp;17.3f Form controls in the widget, `UI_FORM`. | ✅ done (plan deleted) | M |  |
 | 17.4 E-mail: `sdk/mail/` back from 8.18 (removed in 48b938a) and a new GUI client `mail` (DECISIONS: mail.md "E-mail (17.4)"); needs 17.3d1. | ✅ | a: M, b: S, c1: M, c2: M, c3: M, c4: M, c5: S |  |
 | &nbsp;&nbsp;&nbsp;17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. | plan: mail-lib | M |  |
 | &nbsp;&nbsp;&nbsp;17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. | plan: mail-lib | S |  |

@@ -359,6 +359,8 @@ What the shell (3) needs from the kernel.
 - [x] 16.56 Downloads very slow: closed without a fix (Andre, 2026-12-18). 16.56a measured it at the board (plan file in git history, `git show ed4e417:.claude/plans/download-speed.md`, results in 31df541): 1 MB over Wi-Fi runs at 130-450 KB/s on every path (raw TCP 420, `fetch` 450 to /dev/null and 260 to SD, HTTPS 207, gopher 155, FTP and `ftpwin` ~205); the 33 KB/s was not reproduced. The likely network cap is the default 5.7 KB TCP window (~540 KB/s at 10.5 ms RTT); the larger-window test (step 6) was not done. Reopen if the slowdown comes back.
 - [x] 16.57 Host tests under a memory and time cap: each test runs under `ulimit -v` 384 MB and `timeout` 120 s (`test/host.mk`, `TEST_VMEM_KB`, `TEST_TIMEOUT`; largest test under 128 MB; `doc/internals/build.md`); done 2026-12-19.
 - [x] 16.48 The hex editor (`hexedit`) opens as wide as a full row (574 px at font 0): grows from a 50 ms timer once the WM has placed the window.
+### 17. Internet
+
 - [x] 17.2a1 FTP library, pure parts (`sdk/ftp/`: `ftp_url`, `ftp_reply`, `ftp_list`; host-tested; done 2026-12-17).
 - [x] 17.2b `ftp` command-line client (`programs/sh/ftp/`, `doc/user/apps/shell/ftp.md`), test server `programs/tests/ftpserv.lua`, `test/board/ftp.t`; done 2026-12-17.
 - [x] 17.2c1 `ftpwin`: two panes, Connect, browsing, worker (`programs/wm/ftpwin/`, icons to `sdk/ui/ui_fileicons`, `fmt_util`, `doc/user/apps/gui/ftp.md`, `test/board/ftpwin.t`); done 2026-12-17.
@@ -385,3 +387,11 @@ What the shell (3) needs from the kernel.
 - [x] 17.1g `gopherwin` shows image items in place (a page of its own, converted on the UI thread from the fetched bytes; `doc/user/apps/gui/gopher.md`); done 2026-12-18.
 - [x] 17.1d `gopherwin`, the Gopher window: toolbar, address, Back/Forward, fetch worker (`gopher_job`), Start menu, `gopherwin.t` (`doc/user/apps/gui/gopher.md`); done 2026-12-18.
 - [x] 17.1b Gopher pages as Markdown (`programs/wm/gopherwin/gopher_md.[ch]`, `test_gopher_md`); done 2026-12-18.
+- [x] 17.3 HTML widget: HTML in the document view `ui_view` (done 2026-12-18; decisions in `.claude/modules/apps/document.md` "HTML widget (17.3)", pages `doc/developer/gui/ui-view.md`, `doc/user/apps/gui/mdview.md`).
+  - [x] 17.3a Rename `ui_md` -> `ui_view` (`sdk/ui/view/`, `ACE_UI_VIEW`, no behavior change; `ui_md_set_text` is `ui_view_set_markdown`).
+  - [x] 17.3b Model and layout: block alignment, anchors anywhere (`ui_view_scroll_to_anchor`), table colspan and header flag.
+  - [x] 17.3c The HTML tokenizer `html_tok` (revived from 14.3d), host-tested at every split.
+  - [x] 17.3d1 HTML into the model: `ui_view_set_html`, `ui_view_title`; mdview opens `.html`/`.htm`; sample pages in `/sys/tests/html`.
+  - [x] 17.3d2 HTML tables: a grid, or plain blocks when the table is used for layout; a 1 MB page parses and lays out in 3.5 s on the board.
+  - [x] 17.3e Form fields in the HTML model and layout (`ui_view_form`, `ui_view_field`, boxes, Tab order with links).
+  - [x] 17.3f Form controls in the widget: `view_form.{c,h}`, `UI_FORM` with a `ui_view_submit` (GET/POST urlencoded); hand checks in COVERAGE "HTML forms (17.3f)".

@@ -121,6 +121,7 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | &nbsp;&nbsp;&nbsp;14.27b Core interpreter (pure C, three variants, quirks), host-tested on the test-suite ROMs. After 14.27a. | plan: chip8-core | M |  |
 | &nbsp;&nbsp;&nbsp;14.27c Front end on the game library: screen diff as rectangles, keypad, buzzer, options, `-t`, `chip8.t`, `doc/user/apps/gui/chip8.md`. After 14.27b. | plan: chip8-front | M |  |
 | &nbsp;&nbsp;&nbsp;14.27d Picker, folder index `chip8.txt`, Start menu `[Emulators]`, Files opens `.ch8 .sc8 .xo8`. After 14.27c. | plan: chip8-picker | S |  |
+| 14.28 Port Frotz, the text adventure engine (Z-code story files), as an interpreter in the `[Emulators]` menu. |  |  |  |
 
 
 # Far future

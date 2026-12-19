@@ -23,6 +23,20 @@ static uint8_t slot_used[SLOTS / 8];
 static uint8_t rbuf[256];       // bytes read, not parsed yet
 static size_t rpos, rlen;
 
+// Frame statistics for GAME_STATS (16.63): printed at close, to tell lost
+// "frame shown" events (the card or the link) from late ones (the pacing).
+#define SWAP_RING 16
+static struct {
+    unsigned swaps, events, orphans;        // orphans: an event with no swap waiting
+    unsigned vsync_step[4];                 // VSyncs between events: 1, 2, 3, 4+ (0 counts as 1)
+    bool have_vsync;
+    uint16_t last_vsync;
+    int64_t sent[SWAP_RING];                // send times of swaps with no event yet
+    unsigned head, count, dropped;          // dropped: swaps pushed out of a full ring
+    int64_t lat_sum_us, lat_max_us;
+    unsigned lat_n;
+} st;
+
 static int64_t now_us(void)
 {
     return gb_now_us();
@@ -134,10 +148,59 @@ static int query_info(FcInfo *info)
     }
 }
 
+static void stats_swap(void)
+{
+    st.swaps++;
+    if (st.count == SWAP_RING) {
+        st.head = (st.head + 1) % SWAP_RING;
+        st.count--;
+        st.dropped++;
+    }
+    st.sent[(st.head + st.count) % SWAP_RING] = now_us();
+    st.count++;
+}
+
+static void stats_shown(const FcFrameShown *f)
+{
+    st.events++;
+    if (st.have_vsync) {
+        unsigned step = (uint16_t)(f->vsync - st.last_vsync);
+        st.vsync_step[step <= 1 ? 0 : step >= 4 ? 3 : step - 1]++;
+    }
+    st.have_vsync = true;
+    st.last_vsync = f->vsync;
+    if (st.count == 0) {
+        st.orphans++;
+        return;
+    }
+    int64_t lat = now_us() - st.sent[st.head];
+    st.head = (st.head + 1) % SWAP_RING;
+    st.count--;
+    st.lat_sum_us += lat;
+    st.lat_n++;
+    if (lat > st.lat_max_us)
+        st.lat_max_us = lat;
+}
+
+static void stats_print(void)
+{
+    if (getenv("GAME_STATS") == NULL)
+        return;
+    fprintf(stderr, "game: card swaps %u, frame events %u, no event %u (ring dropped %u), "
+            "event with no swap %u\n", st.swaps, st.events, st.count + st.dropped, st.dropped,
+            st.orphans);
+    fprintf(stderr, "game: vsyncs between events: 1 %u, 2 %u, 3 %u, 4+ %u; "
+            "swap to event ms avg %u max %u\n", st.vsync_step[0], st.vsync_step[1],
+            st.vsync_step[2], st.vsync_step[3],
+            st.lat_n ? (unsigned)(st.lat_sum_us / st.lat_n / 1000) : 0u,
+            (unsigned)(st.lat_max_us / 1000));
+}
+
 static void c_close(void)
 {
     if (fd < 0)
         return;
+    stats_print();
     uint8_t b[8];
     // Frame events off first: nothing is left to read once the fd is closed.
     if (fc_frame_events(b, sizeof b, 0, false) > 0)
@@ -165,6 +228,7 @@ static int c_open(const char *title, int w, int h)
     fc_parser_init(&parser);
     rpos = rlen = 0;
     memset(slot_used, 0, sizeof slot_used);
+    memset(&st, 0, sizeof st);
 
     FcInfo info;
     int err = 0;
@@ -200,6 +264,7 @@ static int c_draw(const uint8_t *bytes, size_t n)
 static int c_frame_end(void)
 {
     uint8_t b[2];
+    stats_swap();
     return send_cmd(b, fc_swap(b, sizeof b));
 }
 
@@ -257,8 +322,11 @@ static int c_event_next(wm_event *ev, int timeout_ms)
         case FC_EV_KEYBOARD:
         case FC_EV_MOUSE_BUTTON:
         case FC_EV_MOUSE_MOTION:
-        case FC_EV_EXPOSE:
         case FC_EV_FRAME_SHOWN:
+            stats_shown(&c.frame_shown);
+            *ev = (wm_event){ .type = WM_EV_CARD, .card = c };
+            return 1;
+        case FC_EV_EXPOSE:
             *ev = (wm_event){ .type = WM_EV_CARD, .card = c };
             return 1;
         case FC_EV_INFO:

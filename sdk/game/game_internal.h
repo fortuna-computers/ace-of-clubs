@@ -40,6 +40,7 @@ typedef struct {
     int in_flight;
     int64_t sent_us;            // when the last frame was sent
     unsigned misses;            // frames given up on, in all
+    unsigned late;              // "frame shown" events with nothing in flight (after a give-up)
 } gpace;
 
 void gpace_init(gpace *p);

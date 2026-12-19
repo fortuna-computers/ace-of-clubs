@@ -89,6 +89,8 @@ void gpace_shown(gpace *p)
 {
     if (p->in_flight > 0)
         p->in_flight--;
+    else
+        p->late++;
 }
 
 void gpace_reset(gpace *p)

@@ -149,7 +149,39 @@ Reading:
 - Without the WM (the card opened directly) it is worse, with stalls of 1.6-1.8 s.
 - Not done: the Preview comparison by eye (Andre).
 
-Rule picked: **R1** (shorter give-up), with **R2.1** (2 frames in flight full screen)
+### Follow-up (2026-12-19, after Andre: "sometimes fine, sometimes very slow")
+
+The library now counts frames when `GAME_STATS` is set (`game_backend_card.c`,
+`gpace.late`). 13 runs, WM up, Wi-Fi on (`-n 200` unless said):
+
+| fps | swaps / events | given up | VSyncs between events 1 / 2 / 3 / 4+ | swap->event avg / max ms |
+|---|---|---|---|---|
+| 20.4 | 102 / 102 | 0 | 53 / 6 / 13 / 29 | cut off |
+| 32.5 | 162 / 162 | 0 | 121 / 7 / 15 / 18 | cut off |
+| 18.4 | 93 / 93 | 0 | 42 / 7 / 13 / 30 | cut off |
+| 38.8 | 193 / 193 | 0 | 128 / 22 / 41 / 1 | cut off |
+| 44.8 | 225 / 225 | 0 | 180 / 12 / 32 / 0 | cut off |
+| 33.3 | 165 / 165 | 0 | 130 / 5 / 10 / 19 | cut off |
+| 24.4 | 123 / 123 | 0 | 75 / 5 / 18 / 24 | cut off |
+| 27.6 | 138 / 138 | 0 | 94 / 8 / 13 / 22 | cut off |
+| 43.4 | 217 / 217 | 0 | 169 / 11 / 36 / 0 | cut off |
+| 51.8 | 260 / 260 | 0 | 236 / 6 / 16 / 1 | cut off |
+| 56.8 | 284 / 284 | 0 | 272 / 6 / 5 / 0 | 7 / 16 |
+| 57.2 | 286 / 286 | 0 | 276 / 4 / 5 / 0 | 7 / 16 |
+| 27.0 (`-n 0`) | 134 / 134 | 0 | 87 / 19 / 1 / 26 | 33 / 110 |
+
+This overturns the reading above: **no event is lost and no frame is given up**.
+Every swap gets its "frame shown"; in the slow runs the card itself shows the
+frame 4 or more VSyncs (up to ~110 ms) after the swap was sent, by its own VSync
+count. Good runs: 57 fps, 7 ms from swap to event. The rate varies from run to
+run (18-57 fps) at the same star count, so neither the bytes, the pacing timeout
+(R1) nor Wi-Fi is the cause. Left: whether the swap reaches the card late (the
+kernel's gpu driver / SPI queue) or the card is slow to act on it (busy with
+something, e.g. what the WM left on it); the no-WM runs (stalls of 1.6-1.8 s)
+point at the card's side too. R1, R2 and R4 would not fix it; **16.63b as planned
+is on hold** until Andre decides where to look next.
+
+Original pick (superseded by the follow-up): Rule picked: **R1** (shorter give-up), with **R2.1** (2 frames in flight full screen)
 after it; not R2.2. Open for Andre before 16.63b: why the events are lost with Wi-Fi
 off as well (the card not sending them, or the library dropping them), which a
 counter of events received against frames sent in `game_backend_card.c` would tell.

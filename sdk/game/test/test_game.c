@@ -351,8 +351,10 @@ static void test_pace(void)
     CHECK(!gpace_ready(&p, 1000 + GPACE_TIMEOUT_US - 1));
     gpace_shown(&p);
     CHECK(gpace_ready(&p, 2000));                      // "frame shown" releases it
+    CHECK(p.late == 0);
     gpace_shown(&p);                                   // a stray one changes nothing
     CHECK(gpace_ready(&p, 2000));
+    CHECK(p.late == 1);                                // but is counted
     gpace_sent(&p, 5000);
     CHECK(gpace_ready(&p, 5000 + GPACE_TIMEOUT_US));   // 100 ms without one releases it
     CHECK(p.misses == 1);

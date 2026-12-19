@@ -132,6 +132,13 @@ ignored and logged. `game_fps` is the frames drawn in the last whole
 second. `game_ticks` is the milliseconds since `game_open`, from the
 monotonic clock.
 
+Full screen, with the environment variable `GAME_STATS` set (any value, e.g.
+`GAME_STATS=1` in sh), the library prints its frame statistics on stderr: when
+`game_run` returns, the frames it gave up waiting for (100 ms with no "frame
+shown" from the card) and the late events; at `game_close`, the swaps sent,
+the "frame shown" events received, the swaps that got none, the card's
+VSyncs between events (1 is 60 fps) and the time from a swap to its event.
+
 ### Return value
 
 `game_run`: 0 after `game_quit`, or -1 and `errno`: `EPIPE` (the window

@@ -304,7 +304,7 @@ int game_run(const game_callbacks *cb, void *user)
         return -1;
     }
     run_ctx r = { cb, user };
-    bool paced;
+    bool paced = false;
     bool want = false;          // a step ran and its frame isn't sent yet
     running = true;
     gpace_init(&pace);
@@ -367,5 +367,7 @@ int game_run(const game_callbacks *cb, void *user)
             return -1;
         }
     }
+    if (paced && getenv("GAME_STATS") != NULL)
+        fprintf(stderr, "game: frames given up %u, late events %u\n", pace.misses, pace.late);
     return 0;
 }

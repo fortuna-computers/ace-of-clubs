@@ -118,6 +118,42 @@ already).
 
 ## Results (16.63a fills this in)
 
+Measured 2026-12-19 on firmware with `starbench` (5 s each, sky seed fixed), WM up
+(started from sh, as `scrsaver.t` does), card at 1.2 MHz. No "out of step" line on
+stderr in any run; `wm.log` had no error.
+
+| Run | fps | updates | <=20 | <=36 | <=60 | <=110 | >110 | max ms | upd/frame 1 / 2 / 4+ |
+|---|---|---|---|---|---|---|---|---|---|
+| WM, Wi-Fi on, `-n 200` (~1203 B) | 20.1 | 226 | 25 | 32 | 15 | 8 | 20 | 120 | 38 / 28 / 28 |
+| WM, Wi-Fi on, `-n 100` (~603 B) | 20.4 | 230 | 25 | 39 | 13 | 5 | 20 | 130 | 36 / 31 / 25 |
+| WM, Wi-Fi on, `-n 0` (2 B) | 20.3 | 221 | 31 | 34 | 7 | 9 | 19 | 120 | 44 / 22 / 29 |
+| WM, Wi-Fi off, `-n 200` | 23.1 | 213 | 76 | 7 | 2 | 4 | 26 | 120 | 80 / 4 / 30 |
+| WM, Wi-Fi off, `-n 100` | 12.8 | 187 | 13 | 12 | 1 | 2 | 35 | 126 | 16 / 9 / 37 |
+| WM, Wi-Fi off, `-n 0` | 11.7 | 182 | 6 | 13 | 1 | 3 | 34 | 120 | 10 / 9 / 38 |
+| no WM, Wi-Fi on, `-n 200` | 6.9 | 94 | 2 | 11 | 14 | 0 | 7 | 1609 | 4 / 9 / 7 |
+| no WM, Wi-Fi on, `-n 0` | 10.0 | 98 | 21 | 8 | 13 | 0 | 8 | 1839 | 21 / 20 / 8 |
+
+Reading:
+- The star count changes nothing: 0 stars (a clear alone, 2 bytes) is as slow as 200
+  (~1.2 KB). The link's bytes are not the limit: R2.2 (pixel merging) would not help.
+- Most of the lost time is in gaps of 110-130 ms: the 100 ms give-up of
+  `GPACE_TIMEOUT_US` plus a frame. A "frame shown" event does not come for about one
+  frame in three to one in two, at any star count. This is R1's shape.
+- But Wi-Fi off is not better (26-35 such gaps against ~20 with it on), so the
+  GPIO 44 noise of 16.8 does not explain it alone, as the plan assumed.
+- The frames that are acknowledged come 20-36 ms apart: one frame in flight waiting for
+  an event ~33 ms after the swap (game.md "Open": gamesmoke's 15-34 ms) caps the rate at
+  ~30 fps even with no event lost: R2.1 (2 frames in flight) is indicated too.
+- Updates fall behind (182-230 in 5 s, not 300): `GCLOCK_MAX_STEPS` 4 drops time on
+  every 120 ms gap, so the stars also slow down; R4 does not apply (no steady rate).
+- Without the WM (the card opened directly) it is worse, with stalls of 1.6-1.8 s.
+- Not done: the Preview comparison by eye (Andre).
+
+Rule picked: **R1** (shorter give-up), with **R2.1** (2 frames in flight full screen)
+after it; not R2.2. Open for Andre before 16.63b: why the events are lost with Wi-Fi
+off as well (the card not sending them, or the library dropping them), which a
+counter of events received against frames sent in `game_backend_card.c` would tell.
+
 ## Open
 
 - Whether `starbench` joins the battery (like `gamesmoke`, game.md "Open").

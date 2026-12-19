@@ -586,6 +586,10 @@ TESTS += test_starfield
 test_starfield_SRC   = ../programs/scrsavers/starfield/test/test_starfield.c ../programs/scrsavers/starfield/starfield_sky.c
 test_starfield_FLAGS = -std=c2x
 
+TESTS += test_starbench
+test_starbench_SRC   = ../programs/tests/starbench/test/test_starbench.c ../programs/tests/starbench/starbench_stats.c
+test_starbench_FLAGS = -std=gnu2x
+
 TESTS += test_drop
 test_drop_SRC   = ../programs/games/drop/test/test_drop.c ../programs/games/drop/drop_rules.c
 test_drop_FLAGS = -std=c2x

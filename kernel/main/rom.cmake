@@ -187,6 +187,12 @@ set(program_depends_solitaire ${games_common_headers})
 set(program_uses_starfield game)
 set(program_uses_gamedemo game)
 set(program_uses_gametest game)
+# starbench (16.63a) draws the starfield's sky: the saver's model file, not a copy.
+set(STARFIELD_DIR "${CMAKE_CURRENT_LIST_DIR}/../../programs/scrsavers/starfield")
+set(program_cflags_starbench -I "${STARFIELD_DIR}")
+set(program_sources_starbench "${STARFIELD_DIR}/starfield_sky.c")
+set(program_uses_starbench game)
+set(program_depends_starbench "${STARFIELD_DIR}/starfield_sky.h")
 # The terminal emulator test links libvterm (sdk/vterm/, upstream unchanged).
 set(program_sources_vtdump ${ACE_VTERM})
 # gzip and gunzip link zlib.

@@ -25,7 +25,8 @@ program). Plans: `mail-lib.md` (17.4a-b), `mail-app.md` (17.4c1-c3), `mail-compo
     connection kept open on a network thread that talks to the UI through a pipe.
   - **The app's own Options dialog** (Mail > Options..., opened on the first run with Gmail
     pre-filled), not a Settings app page: the signature and a Test connection button belong next to
-    the app, and Settings' pages are system-wide. Keys `[mail]`: `imap`, `smtp` (`host:port`), `user`,
+    the app, and Settings' pages are system-wide. Test connection checks the IMAP login only
+    (the SMTP client has no login-only mode; the first send shows SMTP errors). Keys `[mail]`: `imap`, `smtp` (`host:port`), `user`,
     `name`, `check` (minutes, 0 = off, default 5), `page` (messages per load, default 50), `html`
     (prefer HTML, default yes), `remote_images` (default no), `mark_read` (on open, default yes),
     `sent_copy` (APPEND to Sent after sending, default no: Gmail keeps its own), `confirm_delete`

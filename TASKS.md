@@ -55,10 +55,14 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.3d2 HTML tables: grid or linearize; 1 MB parse time measured. | plan: html-model | M |  |
 | &nbsp;&nbsp;&nbsp;17.3e Form fields in the model and layout. | plan: html-forms | M |  |
 | &nbsp;&nbsp;&nbsp;17.3f Form controls in the widget, `UI_FORM`. | plan: html-forms | M |  |
-| 17.4 E-mail (the old client was removed in 48b938a). |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.4a IMAP library. |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.4b SMTP library. |  |  |  |
-| &nbsp;&nbsp;&nbsp;17.4c E-mail GUI application. |  |  |  |
+| 17.4 E-mail: `sdk/mail/` back from 8.18 (removed in 48b938a) and a new GUI client `mail` (DECISIONS: mail.md "E-mail (17.4)"); needs 17.3d1. | ✅ | a: M, b: S, c1: M, c2: M, c3: M, c4: M, c5: S |  |
+| &nbsp;&nbsp;&nbsp;17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. | plan: mail-lib | M |  |
+| &nbsp;&nbsp;&nbsp;17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. | plan: mail-lib | S |  |
+| &nbsp;&nbsp;&nbsp;17.4c1 Window, Options dialog, folders, header cache, message list, timed check. | plan: mail-app | M |  |
+| &nbsp;&nbsp;&nbsp;17.4c2 Reading: HTML or text, `cid:` and remote images, attachments. | plan: mail-app | M |  |
+| &nbsp;&nbsp;&nbsp;17.4c3 Actions: read/unread, flag, delete, archive, move to a folder. | plan: mail-app | M |  |
+| &nbsp;&nbsp;&nbsp;17.4c4 Compose window: send, reply, reply all, forward, signature. | plan: mail-compose | M |  |
+| &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
 | 17.5 Web browser (the old one was removed in 48b938a); needs 17.3. |  |  |  |
 | 17.14 RSS program: read feeds (RSS and Atom) and list their items. Andre, 2026-12-18: a GUI program in `[Internet]`, and possibly a client library in `sdk/` (the library interface is Andre's call). |  |  |  |
 

@@ -8,6 +8,14 @@
 
 #include "mail_conn.h"      // mbuf_t
 
+// An attachment already in memory (a forwarded original's, or a reopened draft's).
+typedef struct {
+    const char *name;           // file name shown, UTF-8
+    const char *type;           // "image/png"; NULL: compose_mime_type(name)
+    const void *data;
+    size_t len;
+} compose_part_t;
+
 typedef struct {
     const char *from_name;      // display name, UTF-8 (may be NULL or "")
     const char *from_addr;      // "me@example.com"
@@ -19,6 +27,10 @@ typedef struct {
     const char *body;           // UTF-8, any line ends
     const char *const *attach;  // file paths
     size_t nattach;
+    const compose_part_t *parts;    // sent after the files; both count toward COMPOSE_MAX_ATTACH
+    size_t nparts;
+    bool draft;                 // a draft: To and Cc may be empty (a bad address is still EINVAL)
+    const char *message_id;     // "<id@host>" used as is; NULL: a new one (a draft saved again keeps its own)
     time_t now;                 // the Date; 0: the current time (a field for tests)
 } compose_t;
 
@@ -43,7 +55,8 @@ int compose_parse_addrs(const char *list, compose_addr_t *out, size_t max);
 // the subject are RFC 2047 encoded when not ASCII; the body is 7bit or
 // quoted-printable; attachments make a multipart/mixed with base64 parts.
 // Returns 0, or -1 with errno (EINVAL: no sender, no recipient or a bad address;
-// ENOENT/EACCES/...: an attachment that cannot be read; EFBIG: attachments over
+// a draft may have no recipient;
+// ENOENT/EACCES/...: an attachment file that cannot be read; EFBIG: attachments over
 // COMPOSE_MAX_ATTACH; ENOMEM) and a sentence in err naming the input.
 int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen);
 

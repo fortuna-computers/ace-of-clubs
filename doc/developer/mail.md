@@ -2,7 +2,7 @@
 
 The pieces of an e-mail client as an SDK library, for the `mail`
 window app (task 17.4): MIME parsing and decoding (`mime.h`), the IMAP response parser
-(`imap_parse.h`) and the IMAP client (`imap.h`). The parts
+(`imap_parse.h`), the IMAP client (`imap.h`), the SMTP client (`smtp.h`) and the message composer (`compose.h`). The parts
 that do no I/O are pure C and host-tested. Its sources are compiled into each program
 that uses them (a static part of your program, not the kernel's ABI, no stability promise
 beyond the SDK's).
@@ -268,3 +268,122 @@ command and the server's text (`SELECT: NO [NONEXISTENT] Unknown Mailbox`).
 After a timeout, a cancel, or a lost connection the stream is out of step: the client marks
 the connection broken, every later call fails with `EIO`, and the caller closes it and opens a new one.
 A `NO` leaves the connection usable. One response is limited to 512 KB (literals included).
+
+## `<smtp.h>`
+
+```c
+#include <smtp.h>
+```
+
+A blocking SMTP client on the same connection layer as IMAP (`mail_server_t`, TLS through
+[`ace_tls_start`](ace/ace-tls.md)). One call sends one message over one connection.
+
+```c
+int smtp_send(const mail_server_t *s, const char *from, const char *const *rcpt, size_t nrcpt,
+              const char *msg, size_t len, char *err, size_t errlen);
+```
+
+`from` and each `rcpt[i]` are bare addresses (`me@example.com`, no name, no angle brackets);
+`msg` is the whole message with its headers (see `compose_build`). Port 465 starts with TLS;
+any other port starts in plain text and must offer `STARTTLS` (else the send fails with
+`EPROTO` before the password is sent), then `EHLO` is repeated. Login is `AUTH PLAIN`, or
+`AUTH LOGIN` when `PLAIN` is not offered; with no `user` there is no login. The commands are
+`MAIL FROM`, one `RCPT TO` per recipient, `DATA`, `QUIT`. A refused recipient fails the whole
+send (nothing is delivered) and `err` names it: `RCPT TO <x@y>: 550 5.1.1 no such user`.
+
+`smtp_send` changes the message on the wire: bare LF becomes CRLF, a line starting with `.` is
+dot-stuffed (`..`), and a final CRLF is added when missing. The caller's buffer is not touched.
+
+| `errno` | Meaning |
+|---|---|
+| `ECONNREFUSED`, `EHOSTUNREACH`, `ETIMEDOUT`, `ECANCELED` | as for IMAP |
+| `EACCES` | `AUTH` answered 535 or 534: check the user name and the App Password |
+| `EPROTO` | any other refusal (`4xx`/`5xx` for a step), a reply that is not SMTP, TLS failure, or no `STARTTLS` on a plain port |
+| `EIO` | the server closed the connection |
+| `EINVAL` | no recipient, or an address with a control character, a space or `<` `>` (nothing is sent) |
+| `ENOMEM` | out of memory |
+
+## `<compose.h>`
+
+```c
+#include <compose.h>
+```
+
+Builds the text of a message, and does no network I/O (it reads the attachment files).
+
+```c
+typedef struct {
+    const char *from_name, *from_addr;
+    const char *to, *cc;                 // address lists as typed
+    const char *subject, *body;          // UTF-8
+    const char *in_reply_to, *references;
+    const char *const *attach; size_t nattach;   // files
+    const compose_part_t *parts; size_t nparts;  // attachments in memory
+    bool draft;                          // To and Cc may be empty
+    const char *message_id;              // "<id@host>"; NULL = a new one
+    time_t now;                          // the Date; 0 = now
+} compose_t;
+
+typedef struct {
+    const char *name;                    // file name shown, UTF-8
+    const char *type;                    // "image/png"; NULL = compose_mime_type(name)
+    const void *data;
+    size_t len;
+} compose_part_t;
+
+int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen);
+```
+
+`compose_build` fills `*out` (free it with `mbuf_free`, from `mail_conn.h`) with CRLF line
+ends. It writes `Date` (local time with its offset), `Message-ID` (`<random@ace>`, from
+`getentropy`), `From`, `To`, `Cc`, `Subject`, `In-Reply-To` and `References` (for a reply:
+`references`, or `in_reply_to` alone when it is NULL), `MIME-Version` and the content headers.
+The subject and display names that are not ASCII become RFC 2047 words (`=?UTF-8?B?...?=`,
+folded). The body is `text/plain; charset=utf-8`, sent as `7bit` when it is ASCII with lines of
+at most 78 bytes, else as `quoted-printable`. With attachments the message is `multipart/mixed`:
+the body first, then one base64 part (76-column lines) per file, with `Content-Type` from the
+extension (`compose_mime_type`) and the file name as `name`/`filename`, in RFC 2231 form
+(`filename*=UTF-8''relat%C3%B3rio.png`) when not ASCII. CR and LF in the subject, the names and
+the ids are replaced by spaces, so text from the user cannot add headers. There is no `Bcc`
+header: put hidden recipients in the `smtp_send` list only.
+
+Attachments can also be in memory (`parts`: a forwarded original's attachments, or a reopened
+draft's, with no file written). They are sent after the files, as the same base64 parts, with
+`type` as given or guessed from `name` (a NULL or empty `name` is shown as `attachment`). Files and
+parts count together toward `COMPOSE_MAX_ATTACH`.
+
+`message_id`, when set, is written as the `Message-ID` as it is (`<id@host>`, control characters
+replaced by spaces); NULL makes a new `<random@ace>`. A draft saved again keeps its Message-ID: it is
+how a server without `UIDPLUS` lets the app find the old copy to delete. With `draft` set, a
+message with no recipient is built (no `To` or `Cc` header); a bad address is still `EINVAL`.
+
+The recipients for `smtp_send` come from `compose_parse_addrs`, which parses a list as the user
+types it:
+
+```c
+typedef struct { char name[128]; char addr[256]; } compose_addr_t;
+int compose_parse_addrs(const char *list, compose_addr_t *out, size_t max);
+```
+
+Entries are separated by commas or semicolons; `ann@b.com`, `<ann@b.com>`, `Ann <ann@b.com>` and
+`"Doe, John" <john@d.org>` are understood and `(comments)` are dropped. It returns the count (0 for an
+empty list) or -1 with `EINVAL` (an entry without a usable address, or one too long) or `E2BIG` (more than `max`).
+`compose_build` takes at most 32 addresses in each of To and Cc.
+
+Errors of `compose_build`: `EINVAL` (no sender, no recipient unless `draft`, a bad address; `err` names which list),
+`ENOENT`, `EACCES` or another `fopen` error for an attachment (`err` names the file), `EFBIG` when
+the attachments (files and parts) together pass `COMPOSE_MAX_ATTACH` (6 MB, before encoding: the message is built in memory), `ENOMEM`.
+
+```c
+char *compose_reply_quote(const char *date, const char *who, const char *body);
+char *compose_forward(const char *from, const char *date, const char *subject, const char *to,
+                      const char *body);
+const char *compose_mime_type(const char *filename);
+```
+
+`compose_reply_quote` returns (malloc'd; `free` it) `On <date>, <who> wrote:` and the body with
+`> ` before each line (`>` alone for an empty line; an already quoted line gets one more `>`).
+`compose_forward` returns a `---------- Forwarded message ----------` block with the original
+`From`, `Date`, `Subject` and `To`, a blank line and the text. Both use LF line ends (they fill
+an editor; `compose_build` converts). `compose_mime_type` knows about two dozen extensions
+(text, images, `pdf`, `zip`, audio) and gives `application/octet-stream` for the rest.

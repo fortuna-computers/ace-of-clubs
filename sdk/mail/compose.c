@@ -482,6 +482,38 @@ static long add_file_b64(mbuf_t *b, const char *path, size_t budget, char *err, 
     return (long)total;
 }
 
+// base64 of a memory block, 76 columns, CRLF. Returns the size, or -1 with errno
+// (EFBIG over the budget, ENOMEM).
+static long add_mem_b64(mbuf_t *b, const char *name, const uint8_t *data, size_t len, size_t budget,
+                        char *err, size_t errlen)
+{
+    if (len > budget) {
+        if (err != NULL && errlen > 0)
+            snprintf(err, errlen, "attachment %.200s: too big (the limit is %u KB in all)", name, COMPOSE_MAX_ATTACH / 1024);
+        errno = EFBIG;
+        return -1;
+    }
+    for (size_t o = 0; o < len; o += 57) {
+        size_t n = len - o < 57 ? len - o : 57;
+        char line[80];
+        b64_encode(data + o, n, line);
+        if (add(b, line) != 0 || add(b, CRLF) != 0) {
+            errno = ENOMEM;
+            return -1;
+        }
+    }
+    return (long)len;
+}
+
+// The part's boundary line and headers, up to the blank line before the data.
+static int add_attach_headers(mbuf_t *b, const char *bnd, const char *type, const char *name)
+{
+    return addf(b, "--=_ace_%s" CRLF, bnd, "") != 0 || addf(b, "Content-Type: %s; ", type, "") != 0
+           || add_filename_param(b, "name", name) != 0
+           || add(b, CRLF "Content-Transfer-Encoding: base64" CRLF "Content-Disposition: attachment; ") != 0
+           || add_filename_param(b, "filename", name) != 0 || add(b, CRLF CRLF) != 0;
+}
+
 // ---- the message ----
 
 static int add_body_part_headers(mbuf_t *b, bool qp)
@@ -496,7 +528,7 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
     memset(out, 0, sizeof *out);
     compose_addr_t to[32], cc[32];
     int nto = 0, ncc = 0;
-    char *subject = NULL, *irt = NULL, *refs = NULL, *fname = NULL;
+    char *subject = NULL, *irt = NULL, *refs = NULL, *fname = NULL, *mid = NULL;
     int e = 0;
     if (c->from_addr == NULL || !addr_valid(c->from_addr)) {
         set_err(err, errlen, "bad sender address \"%.100s\"", c->from_addr != NULL ? c->from_addr : "");
@@ -513,7 +545,7 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
         set_err(err, errlen, "bad address in Cc: \"%.100s\"", c->cc != NULL ? c->cc : "");
         return -1;
     }
-    if (nto + ncc == 0) {
+    if (nto + ncc == 0 && !c->draft) {
         set_err(err, errlen, "no recipient%s", "");
         errno = EINVAL;
         return -1;
@@ -522,7 +554,8 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
     irt = header_safe(c->in_reply_to);
     refs = header_safe(c->references != NULL && c->references[0] != '\0' ? c->references : c->in_reply_to);
     fname = header_safe(c->from_name);
-    if (subject == NULL || irt == NULL || refs == NULL || fname == NULL) {
+    mid = header_safe(c->message_id);
+    if (subject == NULL || irt == NULL || refs == NULL || fname == NULL || mid == NULL) {
         e = ENOMEM;
         goto done;
     }
@@ -535,7 +568,8 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
     const char *body = c->body != NULL ? c->body : "";
     bool qp = needs_qp(body);
 
-    if (addf(out, "Date: %s" CRLF, date, "") != 0 || addf(out, "Message-ID: <%s@ace>" CRLF, id, "") != 0
+    if (addf(out, "Date: %s" CRLF, date, "") != 0
+        || (mid[0] != '\0' ? addf(out, "Message-ID: %s" CRLF, mid, "") : addf(out, "Message-ID: <%s@ace>" CRLF, id, "")) != 0
         || add(out, "From: ") != 0 || add_mailbox(out, fname, c->from_addr) != 0 || add(out, CRLF) != 0)
         goto nomem;
     if (nto > 0 && add_addr_header(out, "To", to, (size_t)nto) != 0)
@@ -549,7 +583,7 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
     if (add(out, "MIME-Version: 1.0" CRLF) != 0)
         goto nomem;
 
-    if (c->nattach == 0) {
+    if (c->nattach + c->nparts == 0) {
         if (add_body_part_headers(out, qp) != 0 || add(out, CRLF) != 0)
             goto nomem;
         if ((qp ? add_qp(out, body) : add_7bit(out, body)) != 0)
@@ -573,12 +607,21 @@ int compose_build(const compose_t *c, mbuf_t *out, char *err, size_t errlen)
             const char *path = c->attach[i];
             const char *base = strrchr(path, '/');
             base = base != NULL ? base + 1 : path;
-            if (addf(out, "--=_ace_%s" CRLF, bnd, "") != 0 || addf(out, "Content-Type: %s; ", compose_mime_type(base), "") != 0
-                || add_filename_param(out, "name", base) != 0
-                || add(out, CRLF "Content-Transfer-Encoding: base64" CRLF "Content-Disposition: attachment; ") != 0
-                || add_filename_param(out, "filename", base) != 0 || add(out, CRLF CRLF) != 0)
+            if (add_attach_headers(out, bnd, compose_mime_type(base), base) != 0)
                 goto nomem;
             long n = add_file_b64(out, path, budget, err, errlen);
+            if (n < 0) {
+                e = errno;
+                goto done;
+            }
+            budget -= (size_t)n;
+        }
+        for (size_t i = 0; i < c->nparts; i++) {
+            const compose_part_t *pt = &c->parts[i];
+            const char *name = pt->name != NULL && pt->name[0] != '\0' ? pt->name : "attachment";
+            if (add_attach_headers(out, bnd, pt->type != NULL ? pt->type : compose_mime_type(name), name) != 0)
+                goto nomem;
+            long n = add_mem_b64(out, name, pt->data, pt->len, budget, err, errlen);
             if (n < 0) {
                 e = errno;
                 goto done;
@@ -597,6 +640,7 @@ done:
     free(irt);
     free(refs);
     free(fname);
+    free(mid);
     if (e != 0) {
         mbuf_free(out);
         errno = e;

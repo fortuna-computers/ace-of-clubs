@@ -47,8 +47,8 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 17.4 E-mail: `sdk/mail/` back from 8.18 (removed in 48b938a) and a new GUI client `mail` (DECISIONS: mail.md "E-mail (17.4)"); needs 17.3d1. | ✅ | a: M, b: S, c1: M, c2: M, c3: M, c4: M, c5: S |  |
-| &nbsp;&nbsp;&nbsp;17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. | plan: mail-lib (17.4a developed; the file stays for 17.4b) | M |  |
-| &nbsp;&nbsp;&nbsp;17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. | plan: mail-lib | S |  |
+| &nbsp;&nbsp;&nbsp;17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. | developed 2026-12-19 (`sdk/mail/`; plan deleted) | M |  |
+| &nbsp;&nbsp;&nbsp;17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. | developed 2026-12-19 (plan deleted) | S |  |
 | &nbsp;&nbsp;&nbsp;17.4c1 Window, Options dialog, folders, header cache, message list, timed check. | plan: mail-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c2 Reading: HTML or text, `cid:` and remote images, attachments. | plan: mail-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c3 Actions: read/unread, flag, delete, archive, move to a folder. | plan: mail-app | M |  |

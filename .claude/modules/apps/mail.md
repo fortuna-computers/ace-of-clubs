@@ -11,8 +11,10 @@ program). Plans: `mail-lib.md` (17.4a-b), `mail-app.md` (17.4c1-c3), `mail-compo
 - `sdk/mail/imap_parse.[ch]`: IMAP response parser (pure); `imap_resp_t` keeps a status code's two numbers (`code_num`, `code_num2`: `[APPENDUID validity uid]`).
 - `sdk/mail/mail_conn.[ch]`: TCP/TLS/STARTTLS connection with timeout and cancel fd, line and literal reads.
 - `sdk/mail/imap.[ch]`: the IMAP client (`imap_open` ... `imap_append`, `imap_noop`).
-- `sdk/mail/test/test_mime.c`, `test_imap_parse.c`, `test_imap.c` (fake server thread; `sdk/http/test/include` for the TLS stub): host tests (`test/host.mk`).
-- `ACE_MAIL` in `sdk/ace.mk` and `sdk/ace-program.cmake` (mime.c, imap_parse.c, mail_conn.c, imap.c, `ACE_UTIL_B64`, `ACE_UTIL_NET`); 17.4b adds smtp.c and compose.c. No program uses it yet.
+- `sdk/mail/smtp.[ch]`: the SMTP client (`smtp_send`, one message per connection).
+- `sdk/mail/compose.[ch]`: the message builder (`compose_build`: files and in-memory `parts`, `draft`, given `message_id`), address lists, reply and forward text.
+- `sdk/mail/test/test_mime.c`, `test_imap_parse.c`, `test_imap.c`, `test_smtp.c`, `test_compose.c` (fake server thread; `sdk/http/test/include` for the TLS stub): host tests (`test/host.mk`).
+- `ACE_MAIL` in `sdk/ace.mk` and `sdk/ace-program.cmake` (mime.c, imap_parse.c, mail_conn.c, imap.c, smtp.c, compose.c, `ACE_UTIL_B64`, `ACE_UTIL_NET`). No program uses it yet.
 - `sdk/util/b64.[ch]`, `ACE_UTIL_B64`: base64, shared with ssh (`programs/sh/ssh/fingerprint.[ch]` holds the fingerprint).
 
 ## Decisions

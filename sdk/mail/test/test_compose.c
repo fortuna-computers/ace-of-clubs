@@ -242,6 +242,57 @@ static void test_quote(void)
     CHECK(strcmp(compose_mime_type("x.unknown"), "application/octet-stream") == 0);
 }
 
+static void test_parts_and_draft(void)
+{
+    mbuf_t m;
+    char err[200] = "";
+    const unsigned char png[] = { 0x89, 'P', 'N', 'G' };
+    compose_part_t parts[2] = { { .name = "pic.png", .type = NULL, .data = png, .len = sizeof png },
+                                { .name = "x.bin", .type = "application/x-thing", .data = "abc", .len = 3 } };
+    compose_t c = { .from_addr = "me@example.com", .to = "a@b.c", .subject = "s", .body = "x", .parts = parts, .nparts = 2 };
+    CHECK(compose_build(&c, &m, err, sizeof err) == 0);
+    CHECK(strstr(m.p, "multipart/mixed") != NULL);
+    CHECK(strstr(m.p, "Content-Type: image/png; name=\"pic.png\"") != NULL);   // guessed from the name
+    CHECK(strstr(m.p, "iVBORw==\r\n") != NULL);                                // base64 of the 4 bytes
+    CHECK(strstr(m.p, "Content-Type: application/x-thing; name=\"x.bin\"") != NULL);   // given
+    CHECK(strstr(m.p, "filename=\"x.bin\"") != NULL && strstr(m.p, "YWJj\r\n") != NULL);
+    mbuf_free(&m);
+
+    // files and memory together count toward the cap
+    size_t big = 4u * 1024 * 1024;
+    char *blk = calloc(1, big);
+    compose_part_t two[2] = { { .name = "a", .data = blk, .len = big }, { .name = "b", .data = blk, .len = big } };
+    c.parts = two;
+    CHECK(compose_build(&c, &m, err, sizeof err) == -1 && errno == EFBIG && strstr(err, "attachment b") != NULL);
+    free(blk);
+    c.parts = NULL;
+    c.nparts = 0;
+
+    // a draft may have no recipient; a message may not
+    c.to = "";
+    CHECK(compose_build(&c, &m, err, sizeof err) == -1 && errno == EINVAL);
+    c.draft = true;
+    CHECK(compose_build(&c, &m, err, sizeof err) == 0);
+    CHECK(strstr(m.p, "\r\nTo:") == NULL && strstr(m.p, "\r\nMessage-ID: <") != NULL);
+    mbuf_free(&m);
+    c.to = "bad address";
+    CHECK(compose_build(&c, &m, err, sizeof err) == -1 && errno == EINVAL);   // still checked in a draft
+
+    // a given Message-ID is kept, none makes a new one each time
+    c.to = "a@b.c";
+    c.message_id = "<keep-me@host>";
+    CHECK(compose_build(&c, &m, err, sizeof err) == 0);
+    CHECK(strstr(m.p, "\r\nMessage-ID: <keep-me@host>\r\n") != NULL);
+    mbuf_free(&m);
+    c.message_id = NULL;
+    mbuf_t m2;
+    CHECK(compose_build(&c, &m, err, sizeof err) == 0 && compose_build(&c, &m2, err, sizeof err) == 0);
+    const char *i1 = strstr(m.p, "Message-ID: "), *i2 = strstr(m2.p, "Message-ID: ");
+    CHECK(i1 != NULL && i2 != NULL && strstr(m.p, "@ace>") != NULL && strncmp(i1, i2, 30) != 0);
+    mbuf_free(&m);
+    mbuf_free(&m2);
+}
+
 int main(void)
 {
     test_addrs();
@@ -250,6 +301,7 @@ int main(void)
     test_qp();
     test_attach();
     test_errors();
+    test_parts_and_draft();
     test_quote();
     printf("test_compose: %d passed, %d failed\n", passed, failed);
     return failed != 0;

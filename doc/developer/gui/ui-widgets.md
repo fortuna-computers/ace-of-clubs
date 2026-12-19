@@ -539,7 +539,7 @@ The terminal widget is described in [ui_term.h](ui-term.md).
 
 ## Markdown view
 
-The Markdown view is described in [ui_md.h](ui-md.md).
+The Markdown view is described in [ui_view.h](ui-view.md).
 
 ## Code editor
 

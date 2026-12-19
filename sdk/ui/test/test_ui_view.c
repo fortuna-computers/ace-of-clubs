@@ -1,6 +1,6 @@
-// Host tests for the Markdown view widget (sdk/ui/md/ui_md.c, task 9.2.18c)
+// Host tests for the Markdown view widget (sdk/ui/view/ui_view.c, task 9.2.18c)
 // against the fake window manager. The model and the layout have their own
-// tests (test_ui_md_doc.c, test_ui_md_layout.c). Run with `make test` in kernel/.
+// tests (test_ui_view_doc.c, test_ui_view_layout.c). Run with `make test` in kernel/.
 //
 // Geometry: font 0 is 7x14 px. The widget sits at (0, 0) of its window, so
 // widget and window coordinates agree; the page starts at (6, 6) (bevel 2 +
@@ -16,10 +16,10 @@
 #include <unistd.h>
 
 #include "fake_backend.h"
-#include "md_internal.h"
+#include "view_internal.h"
 #include "ui.h"
 #include "ui_internal.h"
-#include "ui_md.h"
+#include "ui_view.h"
 
 #define HID_ENTER 0x28
 #define HID_TAB 0x2B
@@ -90,7 +90,7 @@ static void repaint(ui_widget *w)
 
 static void set(ui_widget *w, const char *md)
 {
-    assert(ui_md_set_text(w, md, strlen(md)) == 0);
+    assert(ui_view_set_markdown(w, md, strlen(md)) == 0);
 }
 
 // A window with the keyboard and a view of w x h at (0, 0), focused.
@@ -99,7 +99,7 @@ static ui_widget *setup(ui_window **win, int w, int h)
     fake_reset();
     assert(ui_init() == 0);
     *win = ui_window_new("M", 400, 300, 0);
-    ui_widget *m = ui_md_new(*win, 0, 0, w, h, 0);
+    ui_widget *m = ui_view_new(*win, 0, 0, w, h, 0);
     assert(m != NULL);
     ui_on(m, UI_LINK, on_link, NULL);
     fake_push(&(wm_event){ .type = WM_EV_FOCUS, .window = 1, .focus_in = true });
@@ -127,18 +127,18 @@ static void test_creation_and_misuse(void)
     ui_window *win;
     ui_widget *m = setup(&win, 200, 100);
     quiet(true);
-    assert(ui_md_new(win, 0, 0, 10, 10, 1) == NULL && errno == EINVAL);
+    assert(ui_view_new(win, 0, 0, 10, 10, 1) == NULL && errno == EINVAL);
     ui_widget *b = ui_button_new(win, 0, 0, 40, 20, "x");
-    assert(ui_md_set_text(b, "a", 1) == -1 && errno == EINVAL);
-    assert(ui_md_heading_count(b) == -1 && errno == EINVAL);
-    assert(ui_md_heading(b, 0, NULL, NULL, NULL) == -1 && errno == EINVAL);
-    assert(ui_md_scroll_to_anchor(b, "a") == -1 && errno == EINVAL);
-    assert(ui_md_scroll(b) == -1 && errno == EINVAL);
-    assert(ui_md_set_scroll(b, 0) == -1 && errno == EINVAL);
-    assert(ui_md_set_text(m, NULL, 3) == -1 && errno == EINVAL);
+    assert(ui_view_set_markdown(b, "a", 1) == -1 && errno == EINVAL);
+    assert(ui_view_heading_count(b) == -1 && errno == EINVAL);
+    assert(ui_view_heading(b, 0, NULL, NULL, NULL) == -1 && errno == EINVAL);
+    assert(ui_view_scroll_to_anchor(b, "a") == -1 && errno == EINVAL);
+    assert(ui_view_scroll(b) == -1 && errno == EINVAL);
+    assert(ui_view_set_scroll(b, 0) == -1 && errno == EINVAL);
+    assert(ui_view_set_markdown(m, NULL, 3) == -1 && errno == EINVAL);
     quiet(false);
-    assert(ui_md_set_text(m, NULL, 0) == 0);
-    assert(ui_md_heading_count(m) == 0);
+    assert(ui_view_set_markdown(m, NULL, 0) == 0);
+    assert(ui_view_heading_count(m) == 0);
     ui_exit();
 }
 
@@ -147,7 +147,7 @@ static void test_fit(void)
     fake_reset();
     assert(ui_init() == 0);
     ui_window *win = ui_window_new("M", 600, 400, 0);
-    ui_widget *m = ui_md_new(win, 0, 0, 0, 0, 0);
+    ui_widget *m = ui_view_new(win, 0, 0, 0, 0, 0);
     int w, h;
     ui_widget_rect(m, NULL, NULL, &w, &h);
     assert(w == 60 * 7 + 12 + 16 && h == 20 * 14 + 12);
@@ -159,20 +159,20 @@ static void test_headings(void)
     ui_window *win;
     ui_widget *m = setup(&win, 200, 100);
     set(m, "# Hello World\n\ntext\n\n## Intro\n\n### Intro\n");
-    assert(ui_md_heading_count(m) == 3);
+    assert(ui_view_heading_count(m) == 3);
     int level;
     const char *text, *anchor;
-    assert(ui_md_heading(m, 0, &level, &text, &anchor) == 0);
+    assert(ui_view_heading(m, 0, &level, &text, &anchor) == 0);
     assert(level == 1 && strcmp(text, "Hello World") == 0 && strcmp(anchor, "hello-world") == 0);
-    assert(ui_md_heading(m, 2, &level, NULL, &anchor) == 0);
+    assert(ui_view_heading(m, 2, &level, NULL, &anchor) == 0);
     assert(level == 3 && strcmp(anchor, "intro-1") == 0);
     quiet(true);
-    assert(ui_md_heading(m, 3, NULL, NULL, NULL) == -1 && errno == EINVAL);
-    assert(ui_md_heading(m, -1, NULL, NULL, NULL) == -1 && errno == EINVAL);
+    assert(ui_view_heading(m, 3, NULL, NULL, NULL) == -1 && errno == EINVAL);
+    assert(ui_view_heading(m, -1, NULL, NULL, NULL) == -1 && errno == EINVAL);
     quiet(false);
     set(m, "# Other\n");
-    assert(ui_md_heading_count(m) == 1);
-    ui_md_heading(m, 0, NULL, &text, NULL);
+    assert(ui_view_heading_count(m) == 1);
+    ui_view_heading(m, 0, NULL, &text, NULL);
     assert(strcmp(text, "Other") == 0);
     ui_exit();
 }
@@ -189,15 +189,15 @@ static void test_failure_keeps_page(void)
     ui_window *win;
     ui_widget *m = setup(&win, 200, 100);
     set(m, "# Keep\n");
-    void *(*saved)(void *, size_t) = ui__md_realloc;
-    ui__md_realloc = failing_realloc;
+    void *(*saved)(void *, size_t) = ui__view_realloc;
+    ui__view_realloc = failing_realloc;
     quiet(true);
-    assert(ui_md_set_text(m, "# New\n", 6) == -1 && errno == ENOMEM);
+    assert(ui_view_set_markdown(m, "# New\n", 6) == -1 && errno == ENOMEM);
     quiet(false);
-    ui__md_realloc = saved;
-    assert(ui_md_heading_count(m) == 1);
+    ui__view_realloc = saved;
+    assert(ui_view_heading_count(m) == 1);
     const char *text;
-    ui_md_heading(m, 0, NULL, &text, NULL);
+    ui_view_heading(m, 0, NULL, &text, NULL);
     assert(strcmp(text, "Keep") == 0);
     ui_exit();
 }
@@ -233,7 +233,7 @@ static void test_paint_skips_far_fragments(void)
     repaint(m);
     // 96 px of view show paragraphs 0-4 (y 0, 21, ..., 84 + 14 > 96 is cut), never the far ones.
     assert(fake_count("\"line\"") >= 5 && fake_count("\"line\"") <= 6);
-    ui_md_set_scroll(m, 300);
+    ui_view_set_scroll(m, 300);
     repaint(m);
     assert(fake_count("\"line\"") >= 4 && fake_count("\"line\"") <= 6);
     ui_exit();
@@ -246,49 +246,49 @@ static void test_scroll(void)
     // Short: no bar, set_scroll clamps to 0.
     set(m, "x\n");
     assert(!ui_widget_visible(m->first));
-    assert(ui_md_set_scroll(m, 100) == 0 && ui_md_scroll(m) == 0);
+    assert(ui_view_set_scroll(m, 100) == 0 && ui_view_scroll(m) == 0);
     // Tall: 30 paragraphs are 631 px with the margins; the view is 96, so the top reaches 535.
     char *s = paragraphs(30, "p");
     set(m, s);
     free(s);
     assert(ui_widget_visible(m->first));
-    assert(ui_md_set_scroll(m, 100) == 0 && ui_md_scroll(m) == 100);
-    assert(ui_md_set_scroll(m, 10000) == 0 && ui_md_scroll(m) == 535);
-    assert(ui_md_set_scroll(m, -5) == 0 && ui_md_scroll(m) == 0);
+    assert(ui_view_set_scroll(m, 100) == 0 && ui_view_scroll(m) == 100);
+    assert(ui_view_set_scroll(m, 10000) == 0 && ui_view_scroll(m) == 535);
+    assert(ui_view_set_scroll(m, -5) == 0 && ui_view_scroll(m) == 0);
     // 16.28d: a wheel step moves the pixels on the card and paints the strip scrolled in.
     assert(ui_dispatch() == 0);
     fake_clear();
     wheel(-1);
-    assert(ui_md_scroll(m) == 42);
+    assert(ui_view_scroll(m) == 42);
     assert(fake_count("scroll 0,42 c15") == 1);
     assert(fake_count("clip 2,56 180x42") >= 1);   // the strip: the last 42 rows of the view
     assert(fake_count("clip 2,2 180x96") == 1);    // only the scroll's own clip
     wheel(1);
-    assert(ui_md_scroll(m) == 0);
+    assert(ui_view_scroll(m) == 0);
     wheel(1);
-    assert(ui_md_scroll(m) == 0);
+    assert(ui_view_scroll(m) == 0);
     key(HID_DOWN, 0);
-    assert(ui_md_scroll(m) == 14);
+    assert(ui_view_scroll(m) == 14);
     key(HID_UP, 0);
-    assert(ui_md_scroll(m) == 0);
+    assert(ui_view_scroll(m) == 0);
     key(HID_PAGEDOWN, 0);
-    assert(ui_md_scroll(m) == 82);
+    assert(ui_view_scroll(m) == 82);
     key(HID_SPACE, 0);
-    assert(ui_md_scroll(m) == 164);
+    assert(ui_view_scroll(m) == 164);
     key(HID_PAGEUP, 0);
-    assert(ui_md_scroll(m) == 82);
+    assert(ui_view_scroll(m) == 82);
     key(HID_END, 0);
-    assert(ui_md_scroll(m) == 535);
+    assert(ui_view_scroll(m) == 535);
     key(HID_DOWN, 0);
-    assert(ui_md_scroll(m) == 535);
+    assert(ui_view_scroll(m) == 535);
     key(HID_HOME, 0);
-    assert(ui_md_scroll(m) == 0);
+    assert(ui_view_scroll(m) == 0);
     // The scrollbar's down arrow scrolls one line.
     click(190, 92);
-    assert(ui_md_scroll(m) == 14);
+    assert(ui_view_scroll(m) == 14);
     // A new text goes back to the top.
     set(m, "# x\n");
-    assert(ui_md_scroll(m) == 0);
+    assert(ui_view_scroll(m) == 0);
     ui_exit();
 }
 
@@ -303,16 +303,16 @@ static void test_anchor(void)
     set(m, s);
     free(s);
     key(HID_END, 0);
-    int end = ui_md_scroll(m);
+    int end = ui_view_scroll(m);
     key(HID_HOME, 0);
-    assert(ui_md_scroll_to_anchor(m, "second") == 0);
-    int second = ui_md_scroll(m);
+    assert(ui_view_scroll_to_anchor(m, "second") == 0);
+    int second = ui_view_scroll(m);
     assert(second > 400 && second < end);
-    assert(ui_md_scroll_to_anchor(m, "first") == 0 && ui_md_scroll(m) == 4);   // the layout margin
-    assert(ui_md_scroll_to_anchor(m, "last") == 0 && ui_md_scroll(m) == end);   // clamped
-    ui_md_set_scroll(m, 50);
-    assert(ui_md_scroll_to_anchor(m, "nothing") == -1 && errno == ENOENT);
-    assert(ui_md_scroll(m) == 50);
+    assert(ui_view_scroll_to_anchor(m, "first") == 0 && ui_view_scroll(m) == 4);   // the layout margin
+    assert(ui_view_scroll_to_anchor(m, "last") == 0 && ui_view_scroll(m) == end);   // clamped
+    ui_view_set_scroll(m, 50);
+    assert(ui_view_scroll_to_anchor(m, "nothing") == -1 && errno == ENOENT);
+    assert(ui_view_scroll(m) == 50);
     ui_exit();
 }
 
@@ -344,7 +344,7 @@ static void test_mouse_links(void)
     set(m, s);
     free(p);
     free(s);
-    ui_md_set_scroll(m, 10000);
+    ui_view_set_scroll(m, 10000);
     click(8, 86);
     assert(links == 3 && strcmp(last_link, "#far") == 0);
     ui_exit();
@@ -387,7 +387,7 @@ static void test_keyboard_links(void)
     free(p);
     free(s);
     key(HID_TAB, 0);
-    assert(ui_md_scroll(m) > 300);
+    assert(ui_view_scroll(m) > 300);
     key(HID_ENTER, 0);
     assert(strcmp(last_link, "#far") == 0);
     ui_exit();
@@ -413,12 +413,12 @@ static void test_resize(void)
     ui_widget *m = setup(&win, 200, 100);
     char *s = paragraphs(30, "aaaa bbbb cccc dddd");   // one line at 200 wide (with the bar)
     set(m, s);
-    ui_md_set_scroll(m, 214);                          // block 10 at the top (4 + 10 * 21)
-    assert(ui_md_scroll(m) == 214);
+    ui_view_set_scroll(m, 214);                          // block 10 at the top (4 + 10 * 21)
+    assert(ui_view_scroll(m) == 214);
     ui_widget_move(m, 0, 0, 100, 100);                 // two lines per paragraph: 35 px a block
-    assert(ui_md_scroll(m) == 354);
+    assert(ui_view_scroll(m) == 354);
     ui_widget_move(m, 0, 0, 200, 100);
-    assert(ui_md_scroll(m) == 214);
+    assert(ui_view_scroll(m) == 214);
     // The bar appears when the page no longer fits.
     set(m, "a\n\nb\n\nc\n\nd\n");
     assert(!ui_widget_visible(m->first));
@@ -644,19 +644,19 @@ static void test_select_autoscroll(void)
     free(p);
     press_at(10, 10, 0);
     move_to(10, 130);                                      // below the view
-    assert(ui_md_scroll(m) == 0);
+    assert(ui_view_scroll(m) == 0);
     fake_advance(50);
     assert(ui_dispatch() == 0);
-    int s1 = ui_md_scroll(m);
+    int s1 = ui_view_scroll(m);
     assert(s1 > 0);
     fake_advance(50);
     assert(ui_dispatch() == 0);
-    assert(ui_md_scroll(m) > s1);
+    assert(ui_view_scroll(m) > s1);
     release_at(10, 130);
-    int s2 = ui_md_scroll(m);
+    int s2 = ui_view_scroll(m);
     fake_advance(100);
     assert(ui_dispatch() == 0);
-    assert(ui_md_scroll(m) == s2);                         // the timer is gone
+    assert(ui_view_scroll(m) == s2);                         // the timer is gone
     assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
     assert(strlen(fake_clip()) > 20);
     ui_exit();
@@ -671,7 +671,7 @@ static void test_select_too_big(void)
     memset(big, 'a', n);
     big[n] = '\n';
     big[n + 1] = '\0';
-    assert(ui_md_set_text(m, big, n + 1) == 0);
+    assert(ui_view_set_markdown(m, big, n + 1) == 0);
     free(big);
     assert(ui_widget_edit(m, UI_EDIT_SELECT_ALL) == 1);
     fake_clip_put(0, "keep");
@@ -685,55 +685,55 @@ static void test_select_too_big(void)
 }
 
 
-// 17.1c: ui_md_find selects the match, scrolls it in and steps through the matches.
+// 17.1c: ui_view_find selects the match, scrolls it in and steps through the matches.
 static void test_find(void)
 {
     ui_window *win;
     ui_widget *m = setup(&win, 200, 100);
-    assert(ui_md_find(m, "x", 0) == 0);                    // no text yet
+    assert(ui_view_find(m, "x", 0) == 0);                    // no text yet
     quiet(true);
-    assert(ui_md_find(NULL, "x", 0) == -1 && errno == EINVAL);
+    assert(ui_view_find(NULL, "x", 0) == -1 && errno == EINVAL);
     quiet(false);
     char *s = paragraphs(30, "word");
     s = realloc(s, strlen(s) + 32);
     strcat(s, "needle one\n\nneedle two\n");
     set(m, s);
     free(s);
-    assert(ui_md_find(m, "", 0) == -1 && errno == EINVAL);
-    assert(ui_md_find(m, NULL, 0) == -1 && errno == EINVAL);
-    assert(ui_md_find(m, "word", 0x100) == -1 && errno == EINVAL);
-    assert(ui_md_find(m, "absent", UI_FIND_WRAP) == 0 && ui_md_scroll(m) == 0);
+    assert(ui_view_find(m, "", 0) == -1 && errno == EINVAL);
+    assert(ui_view_find(m, NULL, 0) == -1 && errno == EINVAL);
+    assert(ui_view_find(m, "word", 0x100) == -1 && errno == EINVAL);
+    assert(ui_view_find(m, "absent", UI_FIND_WRAP) == 0 && ui_view_scroll(m) == 0);
     assert(ui_widget_edit(m, UI_EDIT_COPY) == 0);          // nothing selected
     // Already visible: no scroll.
-    assert(ui_md_find(m, "word", 0) == 1 && ui_md_scroll(m) == 0);
+    assert(ui_view_find(m, "word", 0) == 1 && ui_view_scroll(m) == 0);
     assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
     clip_is("word");
     // Below the view: scrolls it in (a third from the top), then steps on.
-    assert(ui_md_find(m, "needle", 0) == 1);
-    assert(ui_md_scroll(m) > 0);
-    int at1 = ui_md_scroll(m);
-    assert(ui_md_find(m, "needle", 0) == 1);
-    assert(ui_md_scroll(m) >= at1);
-    assert(ui_md_find(m, "needle", 0) == 0);               // no more, no wrap
-    assert(ui_md_find(m, "needle", UI_FIND_WRAP) == 1);
-    assert(ui_md_scroll(m) == at1);
+    assert(ui_view_find(m, "needle", 0) == 1);
+    assert(ui_view_scroll(m) > 0);
+    int at1 = ui_view_scroll(m);
+    assert(ui_view_find(m, "needle", 0) == 1);
+    assert(ui_view_scroll(m) >= at1);
+    assert(ui_view_find(m, "needle", 0) == 0);               // no more, no wrap
+    assert(ui_view_find(m, "needle", UI_FIND_WRAP) == 1);
+    assert(ui_view_scroll(m) == at1);
     // Backward from the first needle: the last "word".
-    assert(ui_md_find(m, "needle", UI_FIND_UP) == 0);
-    assert(ui_md_find(m, "word", UI_FIND_UP) == 1);
+    assert(ui_view_find(m, "needle", UI_FIND_UP) == 0);
+    assert(ui_view_find(m, "word", UI_FIND_UP) == 1);
     // No selection: starts at the view's top (scrolled past the first paragraph).
-    assert(ui_md_set_scroll(m, 105) == 0);
+    assert(ui_view_set_scroll(m, 105) == 0);
     click(10, 10);                                         // clears the selection
-    assert(ui_md_find(m, "word", 0) == 1);
+    assert(ui_view_find(m, "word", 0) == 1);
     assert(ui_widget_edit(m, UI_EDIT_COPY) == 1);
     clip_is("word");
-    assert(ui_md_scroll(m) == 105);                        // paragraph 5 (y 109) is the top line: fully in view, no scroll
+    assert(ui_view_scroll(m) == 105);                        // paragraph 5 (y 109) is the top line: fully in view, no scroll
     ui_exit();
 }
 
 // ---- Images (17.6c) ----
 
 static int nreq;
-static ui_md_image_req reqs[16];
+static ui_view_image_req reqs[16];
 static char req_src[16][32];
 static int answer_w, answer_h;   // > 0: on_image answers at once with an FVB this size
 static int answer_rc;
@@ -754,7 +754,7 @@ static int answer(ui_widget *m, int index, int w, int h)
 {
     size_t n;
     uint8_t *b = fvb(w, h, &n);
-    int rc = ui_md_set_image(m, index, b, n);
+    int rc = ui_view_set_image(m, index, b, n);
     free(b);
     return rc;
 }
@@ -763,7 +763,7 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
     (void)user;
     assert(event == UI_IMAGE);
-    const ui_md_image_req *r = arg;
+    const ui_view_image_req *r = arg;
     assert(nreq < 16);
     reqs[nreq] = *r;
     snprintf(req_src[nreq], sizeof req_src[nreq], "%s", r->src);
@@ -796,11 +796,11 @@ static void test_image_requests(void)
     assert(reqs[0].index >= 0 && strcmp(reqs[0].src, "a.png") == 0);
     assert(reqs[0].max_w == 200 - 4 - 16 - 8 && reqs[0].max_h == 480);   // the bar shows
     // b is at y 4 + 21 * 21 = 445: asked once it is within 2 views of the top.
-    ui_md_set_scroll(m, 200);
+    ui_view_set_scroll(m, 200);
     assert(nreq == 1);
-    ui_md_set_scroll(m, 300);
+    ui_view_set_scroll(m, 300);
     assert(nreq == 2 && strcmp(reqs[1].src, "b.png") == 0 && reqs[1].index == reqs[0].index + 1);
-    ui_md_set_scroll(m, 310);
+    ui_view_set_scroll(m, 310);
     assert(nreq == 2);
     key(HID_END, 0);
     assert(nreq == 3 && strcmp(reqs[2].src, "c.png") == 0);
@@ -836,15 +836,15 @@ static void test_image_answers(void)
     snprintf(src, 1024, "a\n\nb\n\n![p](p.png)\n\n%s", fill);
     set(m, src);
     assert(nreq == 2);
-    ui_md_set_scroll(m, 4 + 5 * 21);                   // block 5 at the top
+    ui_view_set_scroll(m, 4 + 5 * 21);                   // block 5 at the top
     assert(answer(m, reqs[1].index, 40, 30) == 0);
-    assert(ui_md_scroll(m) == 4 + 5 * 21 + 16);        // the 14 px "[p]" line became 30
+    assert(ui_view_scroll(m) == 4 + 5 * 21 + 16);        // the 14 px "[p]" line became 30
     // A second answer, or a failure after it: EINVAL.
     quiet(true);
     assert(answer(m, reqs[1].index, 40, 30) == -1 && errno == EINVAL);
-    assert(ui_md_image_failed(m, reqs[1].index) == -1 && errno == EINVAL);
-    assert(ui_md_image_failed(m, reqs[1].index + 1) == -1 && errno == EINVAL);
-    assert(ui_md_image_failed(m, -1) == -1 && errno == EINVAL);
+    assert(ui_view_image_failed(m, reqs[1].index) == -1 && errno == EINVAL);
+    assert(ui_view_image_failed(m, reqs[1].index + 1) == -1 && errno == EINVAL);
+    assert(ui_view_image_failed(m, -1) == -1 && errno == EINVAL);
     quiet(false);
     free(fill);
     free(src);
@@ -856,7 +856,7 @@ static void test_image_failed_and_stale(void)
     ui_window *win;
     ui_widget *m = setup_images(&win, 200, 100);
     set(m, "![a](a.png)\n");
-    assert(ui_md_image_failed(m, reqs[0].index) == 0);
+    assert(ui_view_image_failed(m, reqs[0].index) == 0);
     repaint(m);
     assert(fake_count("\"a\"") == 1 && fake_count("image ") == 0);   // "[a]" stays
     quiet(true);
@@ -867,12 +867,12 @@ static void test_image_failed_and_stale(void)
     int old = reqs[1].index;
     set(m, "![c](c.png)\n");
     fake_clear();
-    assert(answer(m, old, 10, 10) == 0 && ui_md_image_failed(m, old) == 0);
+    assert(answer(m, old, 10, 10) == 0 && ui_view_image_failed(m, old) == 0);
     assert(fake_count("upload") == 0);
     // Not an FVB: EINVAL, and the image may still be answered.
     quiet(true);
-    assert(ui_md_set_image(m, reqs[2].index, "PNG......", 9) == -1 && errno == EINVAL);
-    assert(ui_md_set_image(m, reqs[2].index, "FB", 2) == -1 && errno == EINVAL);
+    assert(ui_view_set_image(m, reqs[2].index, "PNG......", 9) == -1 && errno == EINVAL);
+    assert(ui_view_set_image(m, reqs[2].index, "FB", 2) == -1 && errno == EINVAL);
     quiet(false);
     assert(answer(m, reqs[2].index, 10, 10) == 0);
     ui_exit();
@@ -889,7 +889,7 @@ static void test_image_shared(void)
     // The third image is not the first with its src: not answerable on its own.
     quiet(true);
     assert(answer(m, reqs[0].index + 2, 12, 12) == -1 && errno == EINVAL);
-    assert(ui_md_image_failed(m, reqs[0].index + 2) == -1 && errno == EINVAL);
+    assert(ui_view_image_failed(m, reqs[0].index + 2) == -1 && errno == EINVAL);
     quiet(false);
     fake_clear();
     assert(answer(m, reqs[0].index, 12, 12) == 0 && answer(m, reqs[1].index, 12, 12) == 0);
@@ -907,7 +907,7 @@ static void test_image_shared(void)
     assert(fake_count("image free") == 2);
     // A failure shows every occurrence's own alt.
     set(m, "![a](x) ![b](x)\n");
-    assert(nreq == 3 && ui_md_image_failed(m, reqs[2].index) == 0);
+    assert(nreq == 3 && ui_view_image_failed(m, reqs[2].index) == 0);
     repaint(m);
     assert(fake_count("\"a\"") == 1 && fake_count("\"b\"") == 1 && fake_count("image ") == 0);
     // The budget is charged once per src.
@@ -980,14 +980,14 @@ static void test_image_link_lost_narrow(void)
     ui_exit();
 }
 
-// ui_md_images_from_files (17.6d): real files from programs/tests (17.6a's fixtures).
+// ui_view_images_from_files (17.6d): real files from programs/tests (17.6a's fixtures).
 static void test_images_from_files(void)
 {
     ui_window *win;
     ui_widget *m = setup(&win, 300, 200);
     char dir[PATH_MAX];
     assert(realpath(FIX_DIR, dir) != NULL);     // path_resolve wants an absolute base
-    assert(ui_md_images_from_files(m, dir) == 0);
+    assert(ui_view_images_from_files(m, dir) == 0);
     fake_clear();
     set(m, "![a](img.png)\n");
     assert(fake_count("image alloc") == 1 && fake_count("upload 0 ") == 1);
@@ -1002,15 +1002,15 @@ static void test_images_from_files(void)
     char abs[PATH_MAX], md[PATH_MAX + 32];
     assert(realpath(FIX_DIR "/img.png", abs) != NULL);
     snprintf(md, sizeof md, "![abs](%s)\n", abs);
-    assert(ui_md_images_from_files(m, "/nonexistent") == 0);
+    assert(ui_view_images_from_files(m, "/nonexistent") == 0);
     set(m, md);
     assert(fake_count("image alloc") == 1);
     // Off: a new page's images stay [alt] and are not asked for.
-    assert(ui_md_images_from_files(m, NULL) == 0);
+    assert(ui_view_images_from_files(m, NULL) == 0);
     fake_clear();
     set(m, "![a](img.png)\n");
     assert(fake_count("image alloc") == 0);
-    assert(ui_md_images_from_files(NULL, "x") == -1);
+    assert(ui_view_images_from_files(NULL, "x") == -1);
     ui_exit();
 }
 
@@ -1053,7 +1053,7 @@ static void test_wide_code(void)
     // Shift+wheel down scrolls 8 cells (56 px) right; up goes back; both clamp.
     shift_wheel(-1, 50, 20);
     repaint(m);
-    assert(fake_count(text_x_line(10 - 56, 10)) == 1 && ui_md_scroll(m) == 0);
+    assert(fake_count(text_x_line(10 - 56, 10)) == 1 && ui_view_scroll(m) == 0);
     shift_wheel(1, 50, 20);
     shift_wheel(1, 50, 20);
     repaint(m);
@@ -1142,17 +1142,17 @@ static void test_wide_code_select_and_find(void)
     repaint(m);
     assert(fake_count(text_x_line(10, 10)) == 1);
     // Find a word in the hidden part: the block scrolls so the match starts a third in.
-    assert(ui_md_find(m, "5555", 0) == 0);
-    assert(ui_md_find(m, "5678", 0) == 1);                     // chars 5..8: visible, no scroll
+    assert(ui_view_find(m, "5555", 0) == 0);
+    assert(ui_view_find(m, "5678", 0) == 1);                     // chars 5..8: visible, no scroll
     repaint(m);
     assert(fake_count(text_x_line(10, 10)) >= 1);              // twice: the match is redrawn selected
     for (int i = 0; i < 4; i++)                                // matches at 15, 25, 35, 45: hidden
-        assert(ui_md_find(m, "5678", 0) == 1);
+        assert(ui_view_find(m, "5678", 0) == 1);
     repaint(m);
     // Match at char 45: x rel 315, a third in = 60 px: hx = 255, clamped to 240.
     assert(fake_count(text_x_line(10 - 240, 10)) >= 1);
     // A match already in view does not move the block: char 35 is at 245 - 240 = 5 px.
-    assert(ui_md_find(m, "5678", UI_FIND_UP) == 1);
+    assert(ui_view_find(m, "5678", UI_FIND_UP) == 1);
     repaint(m);
     assert(fake_count(text_x_line(10 - 240, 10)) >= 1);
     ui_exit();
@@ -1223,6 +1223,6 @@ int main(void)
     test_select_menu();
     test_select_autoscroll();
     test_select_too_big();
-    printf("test_ui_md: all passed\n");
+    printf("test_ui_view: all passed\n");
     return 0;
 }

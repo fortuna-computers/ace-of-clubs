@@ -1,6 +1,6 @@
 # Images (`sdk/stb/`, `sdk/image/`, task 17.6)
 
-Turns image files (PNG, JPEG, GIF, BMP, FVB) into FVB pictures for the graphics card: decode, scale down, reduce to the 16 colors, encode. Pure C, no UI and no card calls; the Markdown view (`sdk/ui/md/`, `markdown.md`) shows the results, and Gopher (17.1g), the HTML widget (17.3) and an image viewer (9.26) will use it. Behavior: `doc/developer/image.md` (written by 17.6b).
+Turns image files (PNG, JPEG, GIF, BMP, FVB) into FVB pictures for the graphics card: decode, scale down, reduce to the 16 colors, encode. Pure C, no UI and no card calls; the Markdown view (`sdk/ui/view/`, `document.md`) shows the results, and Gopher (17.1g), the HTML widget (17.3) and an image viewer (9.26) will use it. Behavior: `doc/developer/image.md` (written by 17.6b).
 
 ## Code map
 
@@ -19,7 +19,7 @@ Turns image files (PNG, JPEG, GIF, BMP, FVB) into FVB pictures for the graphics 
   - **Its own library, `sdk/image/`** (`<image.h>`, recipe `ACE_IMAGE`), not part of `sdk/ui`: programs without a window (a future `img2fvb`, the game library) can convert too. The UI only takes FVB.
   - **Limits:** a source over 1 megapixel is refused (`EFBIG`): `stb_image` decodes the whole picture to RGB first (1 MP is 3 MB). GIF: the first frame only.
   - **Conversion:** scale down only, keeping the aspect ratio, by area averaging; the 16 colors of `sdk/ace.pal` (the card's `fb_palette`); Floyd–Steinberg dithering by default, ordered (Bayer 4x4) or none by a flag; alpha under 128 blends onto a background index the caller gives (FVB's transparent index is not used: all 16 colors may be needed); the FVB is RLE when that is smaller.
-  - **Images in the Markdown view** (the widget's side): `markdown.md`, "Images in the Markdown view (17.6c)".
+  - **Images in the Markdown view** (the widget's side): `document.md`, "Images in the Markdown view (17.6c)".
   - **As measured (17.6a, 2026-12-17, on the board):** the program links against the ABI unchanged (no symbol added). The 64x48 fixtures decode in 0-5 ms (PNG 0, BMP 1, GIF 2, JPEG 3, progressive JPEG 5); `big.jpg` (800x600, 87 KB) in 408 ms. The pixels kept are w*h*3 (the decoder's own buffers are freed); the peak while decoding was not measured. `imgsmoke` used 9.4 KB of its 16 KB stack (with `big.jpg`) and is 36 KB (`mp3smoke`: 24 KB). **Gotcha:** stb_image v2.34 keeps its error text in a `_Thread_local`, which makes a TLS segment the loader refuses (`Exec format error`, no log line): `STBI_NO_THREAD_LOCALS` is set, so `stbi_failure_reason()` is a plain global (fine while one thread decodes at a time). GIF reports 4 channels in `info` (it carries alpha); we ask for 3. No warning had to be silenced.
   - **Out of scope:** a Lua binding, animated GIFs, the image viewer (9.26), an `img2fvb` tool.
 - **2026-12-18, Scaled decode (16.50).** (Andre.) Raising the 1 MP limit was measured (16.50, queue 2026-12-18) and can't work: a 1280x853 baseline JPEG peaks at ~6 MB of the 6.7 MB free PSRAM, progressive JPEG and PNG fail at that size. So JPEG and PNG are decoded straight to about the size shown:

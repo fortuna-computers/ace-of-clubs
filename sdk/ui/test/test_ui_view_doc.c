@@ -1,4 +1,4 @@
-// Host tests for the Markdown view's document model (sdk/ui/md/md_doc.c,
+// Host tests for the Markdown view's document model (sdk/ui/view/view_markdown.c,
 // task 9.2.18a). Run with `make test` in kernel/.
 //
 // dump() renders a document in one line: blocks joined by " | ", each
@@ -13,20 +13,20 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "md_internal.h"
+#include "view_internal.h"
 
-static void put_runs(char *out, const ui_md_doc *d, int first, int count)
+static void put_runs(char *out, const ui_view_model *d, int first, int count)
 {
     for (int i = first; i < first + count; i++) {
-        const ui_md_run *r = &d->runs[i];
+        const ui_view_run *r = &d->runs[i];
         char fl[32] = "";
-        if (r->style & UI_MD_BOLD) strcat(fl, "b");
-        if (r->style & UI_MD_ITALIC) strcat(fl, "i");
-        if (r->style & UI_MD_CODE) strcat(fl, "c");
-        if (r->style & UI_MD_STRIKE) strcat(fl, "s");
-        if (r->style & UI_MD_ALT) strcat(fl, "a");
-        if (r->style & UI_MD_BREAK) strcat(fl, "^");
-        if (r->style & UI_MD_LINK) sprintf(fl + strlen(fl), "L%d", r->link);
+        if (r->style & UI_VIEW_BOLD) strcat(fl, "b");
+        if (r->style & UI_VIEW_ITALIC) strcat(fl, "i");
+        if (r->style & UI_VIEW_CODE) strcat(fl, "c");
+        if (r->style & UI_VIEW_STRIKE) strcat(fl, "s");
+        if (r->style & UI_VIEW_ALT) strcat(fl, "a");
+        if (r->style & UI_VIEW_BREAK) strcat(fl, "^");
+        if (r->style & UI_VIEW_LINK) sprintf(fl + strlen(fl), "L%d", r->link);
         else assert(r->link == -1);
         strcat(out, "{");
         strcat(out, fl);
@@ -41,27 +41,27 @@ static void put_runs(char *out, const ui_md_doc *d, int first, int count)
     }
 }
 
-static const char *dump(const ui_md_doc *d)
+static const char *dump(const ui_view_model *d)
 {
     static char out[4096];
     out[0] = 0;
     for (int i = 0; i < d->nblocks; i++) {
-        const ui_md_block *b = &d->blocks[i];
+        const ui_view_block *b = &d->blocks[i];
         char one[64];
         if (i) strcat(out, " | ");
         for (int q = 0; q < b->quote; q++) strcat(out, ">");
         if (b->list) sprintf(out + strlen(out), "l%d%s", b->list, b->tight ? "t" : "");
-        if (b->marker == UI_MD_BULLET) strcat(out, "*");
-        if (b->marker == UI_MD_NUMBER) sprintf(out + strlen(out), "%d.", b->number);
-        if (b->marker == UI_MD_TASK) strcat(out, "[ ]");
-        if (b->marker == UI_MD_TASK_DONE) strcat(out, "[x]");
+        if (b->marker == UI_VIEW_BULLET) strcat(out, "*");
+        if (b->marker == UI_VIEW_NUMBER) sprintf(out + strlen(out), "%d.", b->number);
+        if (b->marker == UI_VIEW_TASK) strcat(out, "[ ]");
+        if (b->marker == UI_VIEW_TASK_DONE) strcat(out, "[x]");
         switch (b->kind) {
-        case UI_MD_PARA: strcat(out, "P"); break;
-        case UI_MD_HEADING: assert(b->level >= 1 && b->level <= 6); strcat(out, "H"); break;
-        case UI_MD_CODEBLOCK: strcat(out, "C"); break;
-        case UI_MD_RULE: strcat(out, "R"); break;
-        case UI_MD_TABLE: {
-            const ui_md_table *t = &d->tables[b->table];
+        case UI_VIEW_PARA: strcat(out, "P"); break;
+        case UI_VIEW_HEADING: assert(b->level >= 1 && b->level <= 6); strcat(out, "H"); break;
+        case UI_VIEW_CODEBLOCK: strcat(out, "C"); break;
+        case UI_VIEW_RULE: strcat(out, "R"); break;
+        case UI_VIEW_TABLE: {
+            const ui_view_table *t = &d->tables[b->table];
             sprintf(one, "T%dx%d", t->rows, t->cols);
             strcat(out, one);
             for (int c = 0; c < t->cols; c++) strcat(out, t->align[c] == 1 ? "c" : t->align[c] == 2 ? "r" : "l");
@@ -74,14 +74,14 @@ static const char *dump(const ui_md_doc *d)
             break;
         }
         }
-        if (b->kind == UI_MD_HEADING)
+        if (b->kind == UI_VIEW_HEADING)
             for (int h = 0; h < d->nheadings; h++)
                 if (d->headings[h].block == i) {
                     assert(d->headings[h].level == b->level);
                     sprintf(one, "%d#%s", b->level, d->headings[h].anchor);
                     strcat(out, one);
                 }
-        if (b->kind != UI_MD_TABLE) put_runs(out, d, b->first, b->count);
+        if (b->kind != UI_VIEW_TABLE) put_runs(out, d, b->first, b->count);
     }
     return out;
 }
@@ -90,22 +90,22 @@ static int failures;
 
 static void check(const char *src, const char *want)
 {
-    ui_md_doc d;
-    assert(ui__md_parse(&d, src, strlen(src)) == 0);
+    ui_view_model d;
+    assert(ui__view_parse_markdown(&d, src, strlen(src)) == 0);
     const char *got = dump(&d);
     if (strcmp(got, want) != 0) {
         fprintf(stderr, "src:  %s\ngot:  %s\nwant: %s\n\n", src, got, want);
         failures++;
     }
-    ui__md_free(&d);
+    ui__view_free(&d);
 }
 
 static void test_blocks(void)
 {
-    ui_md_doc d;
-    assert(ui__md_parse(&d, "", 0) == 0);
+    ui_view_model d;
+    assert(ui__view_parse_markdown(&d, "", 0) == 0);
     assert(d.nblocks == 0 && d.nheadings == 0 && d.nruns == 0);
-    ui__md_free(&d);
+    ui__view_free(&d);
     check("hello world", "P{:hello world}");
     check("one\ntwo\n\nthree", "P{:one two} | P{:three}");
     check("# a\n## b\n### c\n#### d\n##### e\n###### f",
@@ -136,58 +136,58 @@ static void test_inline(void)
     check("a\\\nb", "P{:a}{^:b}");
     check("[a](u) and [b](v)", "P{L0:a}{: and }{L1:b}");
 
-    ui_md_doc d;
+    ui_view_model d;
     const char *s = "[t](u&amp;v) ![x](y) https://x.org";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0);
     assert(d.nlinks == 2);
     assert(strcmp(d.links[0], "u&v") == 0);
     assert(strcmp(d.links[1], "https://x.org") == 0);
-    ui__md_free(&d);
+    ui__view_free(&d);
     s = "[t](u)";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0 && d.nlinks == 1 && strcmp(d.links[0], "u") == 0);
-    ui__md_free(&d);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0 && d.nlinks == 1 && strcmp(d.links[0], "u") == 0);
+    ui__view_free(&d);
     s = "![alt](x.png)";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0 && d.nlinks == 0);
-    ui__md_free(&d);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0 && d.nlinks == 0);
+    ui__view_free(&d);
 }
 
 static void test_images(void)
 {
-    ui_md_doc d;
+    ui_view_model d;
     const char *s = "a ![alt *x*](p&amp;q.png) b";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0);
     assert(d.nimgs == 1);
-    const ui_md_img *g = &d.imgs[0];
+    const ui_view_img *g = &d.imgs[0];
     assert(g->block == 0 && g->link == -1);
     assert(strcmp(g->src, "p&q.png") == 0 && strcmp(g->alt, "alt x") == 0);
     assert(g->run_first == 1 && g->run_count == 2);   // "a ", then "alt " and "x"
-    assert(d.runs[g->run_first].style & UI_MD_ALT);
-    ui__md_free(&d);
+    assert(d.runs[g->run_first].style & UI_VIEW_ALT);
+    ui__view_free(&d);
 
     // A linked image, and two in one paragraph: their alt runs stay apart.
     check("[![alt](x.png)](u)", "P{aL0:alt}");
     check("![a](x)![b](y)", "P{a:a}{a:b}");
     s = "[![i](x.png)](u) ![a](p)![](q) t";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0);
     assert(d.nimgs == 3);
     assert(d.imgs[0].link == 0 && strcmp(d.imgs[0].src, "x.png") == 0);
     assert(d.imgs[1].link == -1 && d.imgs[1].run_count == 1 && strcmp(d.imgs[1].alt, "a") == 0);
     assert(strcmp(d.imgs[2].alt, "") == 0 && d.imgs[2].run_count == 0 && strcmp(d.imgs[2].src, "q") == 0);
     assert(d.imgs[2].run_first == d.imgs[1].run_first + 1);
-    ui__md_free(&d);
+    ui__view_free(&d);
 
     // Images in other blocks know theirs; one starting a tight list item opens its block.
     s = "# H ![h](h.png)\n\n- ![li](l.png)\n- x\n";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0);
     assert(d.nimgs == 2 && d.imgs[0].block == 0 && d.imgs[1].block == 1);
-    assert(d.blocks[1].marker == UI_MD_BULLET);
-    ui__md_free(&d);
+    assert(d.blocks[1].marker == UI_VIEW_BULLET);
+    ui__view_free(&d);
 
     // An image in a table cell keeps alt only: it is not listed.
     s = "| a |\n|-|\n| ![i](p) |\n";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0);
     assert(d.nimgs == 0 && d.ntables == 1);
-    ui__md_free(&d);
+    ui__view_free(&d);
 }
 
 static void test_entities(void)
@@ -246,36 +246,36 @@ static void test_headings(void)
     check("# Snake_case-1", "H1#snake_case-1{:Snake_case-1}");
     check("# !!!\n# !!!", "H1#{:!!!} | H1#-1{:!!!}");
 
-    ui_md_doc d;
+    ui_view_model d;
     const char *s = "# **Bold** title\n\ntext\n\n## `x`";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0);
     assert(d.nheadings == 2);
     assert(d.headings[0].block == 0 && d.headings[0].level == 1);
     assert(strcmp(d.headings[0].text, "Bold title") == 0);
     assert(d.headings[1].block == 2 && strcmp(d.headings[1].text, "x") == 0);
-    ui__md_free(&d);
+    ui__view_free(&d);
 }
 
 static void test_merging(void)
 {
-    ui_md_doc d;
+    ui_view_model d;
     const char *s = "a\nb";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0);
     assert(d.nruns == 1 && strcmp(d.text, "a b") == 0);
-    ui__md_free(&d);
+    ui__view_free(&d);
     s = "a *b* c";
-    assert(ui__md_parse(&d, s, strlen(s)) == 0 && d.nruns == 3);
-    ui__md_free(&d);
+    assert(ui__view_parse_markdown(&d, s, strlen(s)) == 0 && d.nruns == 3);
+    ui__view_free(&d);
 }
 
 static void test_utf8_passthrough(void)
 {
     // Invalid UTF-8 is kept as is: the card draws its replacement character.
-    ui_md_doc d;
+    ui_view_model d;
     const char s[] = "bad \xFF\xFE ok";
-    assert(ui__md_parse(&d, s, sizeof s - 1) == 0);
+    assert(ui__view_parse_markdown(&d, s, sizeof s - 1) == 0);
     assert(d.nruns == 1 && d.runs[0].len == sizeof s - 1);
-    ui__md_free(&d);
+    ui__view_free(&d);
 }
 
 // ---- allocation failures ----
@@ -291,16 +291,16 @@ static void *failing_realloc(void *p, size_t n)
 static void test_enomem(void)
 {
     const char *src = "# Title\n\ntext **b** [l](u) &amp; ![i *e*](p.png)\n\n- a\n- b\n\n|a|b|\n|-|-|\n|1|2|\n\n```\ncode\n```\n";
-    ui_md_doc d;
-    assert(ui__md_parse(&d, src, strlen(src)) == 0);   // warm up: libc and md4c allocate once
-    ui__md_free(&d);
+    ui_view_model d;
+    assert(ui__view_parse_markdown(&d, src, strlen(src)) == 0);   // warm up: libc and md4c allocate once
+    ui__view_free(&d);
     size_t before = mallinfo2().uordblks;     // no ASan on every host: count the heap instead
-    ui__md_realloc = failing_realloc;
+    ui__view_realloc = failing_realloc;
     int failed = 0;
     for (fail_at = 0;; fail_at++) {
         allocs = 0;
-        int rc = ui__md_parse(&d, src, strlen(src));
-        if (rc == 0) { ui__md_free(&d); break; }
+        int rc = ui__view_parse_markdown(&d, src, strlen(src));
+        if (rc == 0) { ui__view_free(&d); break; }
         failed++;
         assert(rc == ENOMEM);
         assert(d.text == NULL && d.runs == NULL && d.blocks == NULL && d.tables == NULL
@@ -310,15 +310,15 @@ static void test_enomem(void)
     assert(failed > 10);
     assert(mallinfo2().uordblks == before);    // nothing leaked by any failed parse
     fail_at = -1;
-    ui__md_realloc = realloc;
+    ui__view_realloc = realloc;
 }
 
 static void test_free_twice(void)
 {
-    ui_md_doc d;
-    assert(ui__md_parse(&d, "# x", 3) == 0);
-    ui__md_free(&d);
-    ui__md_free(&d);
+    ui_view_model d;
+    assert(ui__view_parse_markdown(&d, "# x", 3) == 0);
+    ui__view_free(&d);
+    ui__view_free(&d);
     assert(d.nblocks == 0 && d.text == NULL);
 }
 
@@ -337,9 +337,9 @@ int main(void)
     test_enomem();
     test_free_twice();
     if (failures) {
-        fprintf(stderr, "test_ui_md_doc: %d failed\n", failures);
+        fprintf(stderr, "test_ui_view_doc: %d failed\n", failures);
         return 1;
     }
-    puts("test_ui_md_doc: all passed");
+    puts("test_ui_view_doc: all passed");
     return 0;
 }

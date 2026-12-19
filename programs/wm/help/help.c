@@ -16,7 +16,7 @@
 
 #include "help_tree.h"
 #include "ui.h"
-#include "ui_md.h"
+#include "ui_view.h"
 #include <file_util.h>
 #include <path_util.h>
 
@@ -132,7 +132,7 @@ static void images_dir(const char *page)
     snprintf(dir, sizeof dir, "%s/%s", HELP_ROOT, page);
     char *slash = strrchr(dir, '/');
     *slash = '\0';
-    if (ui_md_images_from_files(app.md, dir) < 0)
+    if (ui_view_images_from_files(app.md, dir) < 0)
         fprintf(stderr, "help: images: %s\n", strerror(errno));
 }
 
@@ -148,10 +148,10 @@ static bool show(const char *page, const char *anchor, int scroll, int how)
         say(UI_MB_ERROR, "Can't open page: %s%s", strerror(errno), "");
         return false;
     }
-    int before = ui_md_scroll(app.md);
+    int before = ui_view_scroll(app.md);
     // The images are asked for during set_text, so the page's folder comes first.
     images_dir(page);
-    int r = ui_md_set_text(app.md, text, len);
+    int r = ui_view_set_markdown(app.md, text, len);
     int e = errno;
     free(text);
     if (r < 0) {
@@ -171,17 +171,17 @@ static bool show(const char *page, const char *anchor, int scroll, int how)
     }
     snprintf(app.cur, sizeof app.cur, "%s", page);
     if (anchor != NULL && anchor[0] != '\0')
-        ui_md_scroll_to_anchor(app.md, anchor);
+        ui_view_scroll_to_anchor(app.md, anchor);
     else
-        ui_md_set_scroll(app.md, scroll);
+        ui_view_set_scroll(app.md, scroll);
 
     ui_tree_node *node = strcmp(page, HELP_INDEX) == 0 ? ui_tree_child(app.tree, NULL, 0) : find_in(NULL, page);
     const char *name = NULL;
     if (node != NULL) {
         name = ui_tree_text(app.tree, node);
         ui_tree_show(app.tree, node);
-    } else if (ui_md_heading_count(app.md) > 0) {
-        ui_md_heading(app.md, 0, NULL, &name, NULL);
+    } else if (ui_view_heading_count(app.md) > 0) {
+        ui_view_heading(app.md, 0, NULL, &name, NULL);
     }
     ui_tree_select(app.tree, node);
     char title[PATH_MAX + 16];
@@ -223,8 +223,8 @@ static bool has_scheme(const char *s)
 static void follow(const char *target)
 {
     if (target[0] == '#') {
-        int before = ui_md_scroll(app.md);
-        if (ui_md_scroll_to_anchor(app.md, target + 1) == 0) {
+        int before = ui_view_scroll(app.md);
+        if (ui_view_scroll_to_anchor(app.md, target + 1) == 0) {
             push(app.back, &app.nback, app.cur, before);
             app.nfwd = 0;
             send_menu();
@@ -350,7 +350,7 @@ int main(int argc, char **argv)
     app.tree_shown = true;
     app.win = ui_window_new("Help", WIN_W, WIN_H, UI_RESIZABLE);
     app.tree = app.win != NULL ? ui_tree_new(app.win, 0, 0, WIN_W / 3, WIN_H) : NULL;
-    app.md = app.tree != NULL ? ui_md_new(app.win, WIN_W / 3 + 4, 0, WIN_W - WIN_W / 3 - 4, WIN_H, 0) : NULL;
+    app.md = app.tree != NULL ? ui_view_new(app.win, WIN_W / 3 + 4, 0, WIN_W - WIN_W / 3 - 4, WIN_H, 0) : NULL;
     if (app.md == NULL) {
         fprintf(stderr, "help: can't make the window: %s\n", strerror(errno));
         ui_exit();

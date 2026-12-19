@@ -100,7 +100,7 @@ set(program_sources_service ${ACE_SERVICE})
 # Programs with widgets link the widget library (which brings the WM's).
 # uitest and uidemo show the Markdown view and the code editor: both bring
 # the widget library, so drop the second copy.
-set(program_sources_uitest ${ACE_UI_MD} ${ACE_UI_CODE})
+set(program_sources_uitest ${ACE_UI_VIEW} ${ACE_UI_CODE})
 list(REMOVE_DUPLICATES program_sources_uitest)
 set(program_sources_uidemo ${program_sources_uitest})
 set(program_sources_wificonf ${ACE_UI})
@@ -115,13 +115,13 @@ set(program_sources_notepad ${ACE_UI})
 set(program_sources_hexedit ${ACE_UI})
 set(program_sources_i2cgui ${ACE_UI})
 set(program_sources_files ${ACE_UI} ${ACE_UTIL_PATH} ${ACE_UTIL_FMT} ${ACE_UTIL_OPEN})
-set(program_sources_mdview ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
-set(program_sources_help ${ACE_UI_MD} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
-set(program_sources_gopherwin ${ACE_UI_MD} ${ACE_UI_BM} ${ACE_GOPHER})
+set(program_sources_mdview ${ACE_UI_VIEW} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+set(program_sources_help ${ACE_UI_VIEW} ${ACE_UTIL_PATH} ${ACE_UTIL_FILE})
+set(program_sources_gopherwin ${ACE_UI_VIEW} ${ACE_UI_BM} ${ACE_GOPHER})
 list(REMOVE_DUPLICATES program_sources_gopherwin)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.
-set(program_sources_ide ${ACE_UI_CODE} ${ACE_UI_MD} ${ACE_UI_TERM} ${ACE_UTIL_PATH})
+set(program_sources_ide ${ACE_UI_CODE} ${ACE_UI_VIEW} ${ACE_UI_TERM} ${ACE_UTIL_PATH})
 list(REMOVE_DUPLICATES program_sources_ide)
 # libvterm (upstream unchanged) warns under -Wall -Wextra, so -w like term. The IDE's own
 # sources are checked with -Wall -Wextra by hand (see the 9.5e4 commit).

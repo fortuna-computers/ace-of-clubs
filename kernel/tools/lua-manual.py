@@ -75,7 +75,7 @@ KNOWN = {"p", "a", "b", "em", "i", "code", "pre", "ul", "li", "span", "h1", "h2"
 # ---------------------------------------------------------------- Markdown ---
 
 def slug(text):
-    """The slug sdk/ui/md/md_doc.c's make_anchor() makes (before its -1, -2).
+    """The slug sdk/ui/view/view_markdown.c's make_anchor() makes (before its -1, -2).
 
     It is GitHub's rule except that non-ASCII characters stay."""
     out = []
@@ -90,7 +90,7 @@ def slug(text):
 
 
 def unique_slugs(texts):
-    """The slugs of a page's headings, in order, as ui_md numbers them."""
+    """The slugs of a page's headings, in order, as ui_view numbers them."""
     used, out = set(), []
     for t in texts:
         base, s, n = slug(t), None, 0

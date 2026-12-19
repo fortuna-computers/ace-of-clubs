@@ -1,23 +1,23 @@
-// The Markdown view widget (task 9.2.18c). The document (md_doc.c) and the
-// layout (md_layout.c) are pure; this file keeps them, the scroll position
+// The Markdown view widget (task 9.2.18c). The document (view_markdown.c) and the
+// layout (view_layout.c) are pure; this file keeps them, the scroll position
 // and the focused link, maps keys and the mouse, and draws the fragments.
-#include "ui_md.h"
+#include "ui_view.h"
 
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "md_internal.h"
+#include "view_internal.h"
 #include "ui_internal.h"
 #include "ui_utf8.h"
 #include "ui_hid.h"
 
 
 #define BORDER 2              // the sunken bevel
-#define MARGIN 4              // the layout's own margin around the page (md_layout.c)
+#define MARGIN 4              // the layout's own margin around the page (view_layout.c)
 #define WHEEL_LINES 3
 #define HWHEEL_CELLS 8        // cells per Shift+wheel notch over a wide code block (16.49)
-#define THUMB_MIN (2 * UI_MD_HBAR_H)
+#define THUMB_MIN (2 * UI_VIEW_HBAR_H)
 #define FIT_CELLS 60
 #define FIT_ROWS 20
 #define DRAG_PX 4             // a press on a link moves this far before it selects instead
@@ -39,8 +39,8 @@ typedef struct {
 
 typedef struct md md;
 struct md {
-    ui_md_doc doc;
-    ui_md_layout lay;
+    ui_view_model doc;
+    ui_view_layout lay;
     bool has_text;
     bool bar_shown;
     int scroll;               // px
@@ -58,7 +58,7 @@ struct md {
     bool own_menu;            // the built-in Copy / Select All menu is open
     md_pic *pics;             // per doc image
     int *lead;                // per doc image: the first image of the page with the same src (17.1h1)
-    ui_md_isize *isz;         // per doc image: the shown picture's size, else 0x0
+    ui_view_isize *isz;         // per doc image: the shown picture's size, else 0x0
     int base;                 // this page's first UI_IMAGE index (pages never share one)
     int next_base;
     size_t img_used;          // card bytes of the shown pictures (IMG_BUDGET)
@@ -97,12 +97,12 @@ static int max_scroll(ui_widget *w, const md *m)
 
 // ---- Wide code blocks (16.49) ----------------------------------------------------------
 
-static int hx_max(const ui_md_wide *wd)
+static int hx_max(const ui_view_wide *wd)
 {
     return wd->content_w > wd->w ? wd->content_w - wd->w : 0;
 }
 
-static int block_hx(const md *m, const ui_md_wide *wd)
+static int block_hx(const md *m, const ui_view_wide *wd)
 {
     return m->hx != NULL ? m->hx[wd->block] : 0;
 }
@@ -126,15 +126,15 @@ static void clamp_hx(md *m)
 static int wide_at(const md *m, int py)
 {
     for (int i = 0; i < m->lay.nwides; i++) {
-        const ui_md_wide *wd = &m->lay.wides[i];
-        if (py >= wd->y - UI_MD_CODE_PAD && py < wd->bar_y + UI_MD_HBAR_H)
+        const ui_view_wide *wd = &m->lay.wides[i];
+        if (py >= wd->y - UI_VIEW_CODE_PAD && py < wd->bar_y + UI_VIEW_HBAR_H)
             return i;
     }
     return -1;
 }
 
 // The thumb: its left edge (page x) and width.
-static void thumb_of(const md *m, const ui_md_wide *wd, int *x, int *len)
+static void thumb_of(const md *m, const ui_view_wide *wd, int *x, int *len)
 {
     int t = (int)((long long)wd->w * wd->w / wd->content_w);
     t = t < THUMB_MIN ? THUMB_MIN : t > wd->w ? wd->w : t;
@@ -146,7 +146,7 @@ static void thumb_of(const md *m, const ui_md_wide *wd, int *x, int *len)
 // Sets wide wi's offset to x (clamped) and repaints: the card moves the text's pixels.
 static void set_hx(ui_widget *w, md *m, int wi, int x)
 {
-    const ui_md_wide *wd = &m->lay.wides[wi];
+    const ui_view_wide *wd = &m->lay.wides[wi];
     int max = hx_max(wd);
     x = x < 0 ? 0 : x > max ? max : x;
     int old = m->hx[wd->block];
@@ -160,7 +160,7 @@ static void set_hx(ui_widget *w, md *m, int wi, int x)
     int bx = BORDER + wd->x, by = BORDER - m->scroll + wd->bar_y;
     int x1 = bx > vx ? bx : vx, y1 = by > vy ? by : vy;
     int x2 = bx + wd->w < vx + vw ? bx + wd->w : vx + vw;
-    int y2 = by + UI_MD_HBAR_H < vy + vh ? by + UI_MD_HBAR_H : vy + vh;
+    int y2 = by + UI_VIEW_HBAR_H < vy + vh ? by + UI_VIEW_HBAR_H : vy + vh;
     if (x2 > x1 && y2 > y1)
         ui_widget_invalidate_rect(w, x1, y1, x2 - x1, y2 - y1);
 }
@@ -177,7 +177,7 @@ static bool has_glyph(uint32_t cp, void *ctx)
     return (cp == 0x25E6 || cp == 0x25AA) && (slot == 0 || slot == 4);
 }
 
-static int lay_out(ui_widget *w, const ui_md_doc *d, const ui_md_isize *isz, ui_md_layout *l,
+static int lay_out(ui_widget *w, const ui_view_model *d, const ui_view_isize *isz, ui_view_layout *l,
                    bool *bar)
 {
     int cw, ch;
@@ -187,14 +187,14 @@ static int lay_out(ui_widget *w, const ui_md_doc *d, const ui_md_isize *isz, ui_
     // Without the bar first; if the page is taller than the view, again with it
     // (narrower text is never shorter, so the bar stays).
     for (int pass = 0; pass < 2; pass++) {
-        int err = ui__md_layout(l, d, isz, view_w(w, pass == 1), cw, ch, has_glyph, ctx);
+        int err = ui__view_layout(l, d, isz, view_w(w, pass == 1), cw, ch, has_glyph, ctx);
         if (err != 0)
             return err;
         *bar = pass == 1;
         if (l->height <= view_h(w))
             return 0;
         if (pass == 0) {
-            ui__md_layout_free(l);
+            ui__view_layout_free(l);
         }
     }
     return 0;
@@ -250,14 +250,14 @@ static void relayout_at(ui_widget *w, md *m, bool keep_offset)
         return;
     int block = top_block(m);
     int offset = block >= 0 && keep_offset ? m->scroll - m->lay.block_y[block] : 0;
-    ui_md_layout l = { 0 };
+    ui_view_layout l = { 0 };
     bool bar;
     int err = lay_out(w, &m->doc, m->isz, &l, &bar);
     if (err != 0) {
-        ui__fail("ui_md", err, "laying the page out: %s", strerror(err));
+        ui__fail("ui_view", err, "laying the page out: %s", strerror(err));
         return;
     }
-    ui__md_layout_free(&m->lay);
+    ui__view_layout_free(&m->lay);
     m->lay = l;
     m->bar_shown = bar;
     clamp_hx(m);
@@ -325,22 +325,22 @@ static void clip_to(pen *p, int x, int y, int w, int h)
 
 static void paint_decos(pen *p)
 {
-    const ui_md_layout *l = &p->m->lay;
+    const ui_view_layout *l = &p->m->lay;
     ui_widget *w = p->w;
     int edge = ui_color(UI_COLOR_EDGE);
     for (int i = 0; i < l->ndecos; i++) {
-        const ui_md_deco *d = &l->decos[i];
+        const ui_view_deco *d = &l->decos[i];
         int x = p->ox + d->x, y = p->oy + d->y;
         if (y + d->h <= p->clip.y || y >= p->clip.y + p->clip.h)
             continue;
         switch (d->kind) {
-        case UI_MD_D_BOX:
+        case UI_VIEW_D_BOX:
             ui_draw_rect(w, x, y, d->w, d->h, ui_color(UI_COLOR_FACE), true);
             break;
-        case UI_MD_D_CHECK:
-        case UI_MD_D_CHECKED:
+        case UI_VIEW_D_CHECK:
+        case UI_VIEW_D_CHECKED:
             ui_draw_rect(w, x, y, d->w, d->h, edge, false);
-            if (d->kind == UI_MD_D_CHECKED && d->w > 4 && d->h > 4) {
+            if (d->kind == UI_VIEW_D_CHECKED && d->w > 4 && d->h > 4) {
                 ui_draw_line(w, x + 2, y + 2, x + d->w - 3, y + d->h - 3, edge);
                 ui_draw_line(w, x + 2, y + d->h - 3, x + d->w - 3, y + 2, edge);
             }
@@ -354,10 +354,10 @@ static void paint_decos(pen *p)
 // The pictures, clipped at the text area's right edge (a view narrowed since keeps them whole).
 static void paint_pics(pen *p)
 {
-    const ui_md_layout *l = &p->m->lay;
+    const ui_view_layout *l = &p->m->lay;
     int right = p->ox + l->width - MARGIN;
     for (int i = 0; i < l->npics; i++) {
-        const ui_md_pic *pc = &l->pics[i];
+        const ui_view_pic *pc = &l->pics[i];
         int x = p->ox + pc->x, y = p->oy + pc->y;
         if (y + pc->h <= p->clip.y || y >= p->clip.y + p->clip.h || x >= right)
             continue;
@@ -368,7 +368,7 @@ static void paint_pics(pen *p)
 }
 
 // The fragment's text as a NUL-ended string in p->buf.
-static const char *frag_text(pen *p, const ui_md_frag *f)
+static const char *frag_text(pen *p, const ui_view_frag *f)
 {
     const char *src = f->gen ? p->m->lay.gen : p->m->doc.text;
     if (p->cap < f->len + 1) {
@@ -384,11 +384,11 @@ static const char *frag_text(pen *p, const ui_md_frag *f)
 }
 
 // The glyphs of s at (x, y) in color fg: bold by overstrike, italic by two clipped draws.
-static void draw_glyphs(pen *p, const ui_md_frag *f, const char *s, int x, int y, int tw, int fg)
+static void draw_glyphs(pen *p, const ui_view_frag *f, const char *s, int x, int y, int tw, int fg)
 {
     ui_widget *w = p->w;
     int ch = p->m->lay.ch;
-    bool bold = f->style & UI_MD_BOLD, italic = f->style & UI_MD_ITALIC;
+    bool bold = f->style & UI_VIEW_BOLD, italic = f->style & UI_VIEW_ITALIC;
     if (italic) {
         // Slanted: the top half one pixel to the right.
         for (int b = 0; b <= bold; b++) {
@@ -406,12 +406,12 @@ static void draw_glyphs(pen *p, const ui_md_frag *f, const char *s, int x, int y
     }
 }
 
-static void draw_lines(pen *p, const ui_md_frag *f, int x, int y, int tw, int fg)
+static void draw_lines(pen *p, const ui_view_frag *f, int x, int y, int tw, int fg)
 {
     int ch = p->m->lay.ch;
-    if (f->style & UI_MD_STRIKE)
+    if (f->style & UI_VIEW_STRIKE)
         ui_draw_line(p->w, x, y + ch / 2, x + tw - 1, y + ch / 2, fg);
-    if (f->style & UI_MD_LINK)
+    if (f->style & UI_VIEW_LINK)
         ui_draw_line(p->w, x, y + ch - 1, x + tw - 1, y + ch - 1, fg);
 }
 
@@ -421,16 +421,16 @@ static void draw_lines(pen *p, const ui_md_frag *f, int x, int y, int tw, int fg
 
 static void paint_frag_at(pen *p, int idx)
 {
-    const ui_md_frag *f = &p->m->lay.frags[idx];
+    const ui_view_frag *f = &p->m->lay.frags[idx];
     ui_widget *w = p->w;
     const char *s = frag_text(p, f);
     if (s == NULL)
         return;
     int ch = p->m->lay.ch, cw = p->m->lay.cw;
     int x = p->ox + p->dx + f->x, y = p->oy + f->y, tw = ui_text_width(w, s);
-    int fg = ui_color(f->style & UI_MD_LINK ? UI_COLOR_HIGHLIGHT
-                      : f->style & UI_MD_DIM ? UI_COLOR_TEXT_DISABLED : UI_COLOR_FIELD_TEXT);
-    if (!(f->style & (UI_MD_LINK | UI_MD_DIM)) && (f->style & UI_MD_CODE))
+    int fg = ui_color(f->style & UI_VIEW_LINK ? UI_COLOR_HIGHLIGHT
+                      : f->style & UI_VIEW_DIM ? UI_COLOR_TEXT_DISABLED : UI_COLOR_FIELD_TEXT);
+    if (!(f->style & (UI_VIEW_LINK | UI_VIEW_DIM)) && (f->style & UI_VIEW_CODE))
         fg = CODE_COLOR;
     if (p->boxed && (x + tw <= p->box.x || x >= p->box.x + p->box.w))
         return;
@@ -442,7 +442,7 @@ static void paint_frag_at(pen *p, int idx)
         return;
     uint32_t a = p->m->anchor < p->m->end ? p->m->anchor : p->m->end;
     uint32_t b = p->m->anchor < p->m->end ? p->m->end : p->m->anchor;
-    if (!ui__md_frag_sel(&p->m->lay, idx, a, b, &from, &to))
+    if (!ui__view_frag_sel(&p->m->lay, idx, a, b, &from, &to))
         return;
     // The selected cells: their background, then the glyphs again on it. The
     // lines (underline, strike) go over it in the selection's text color.
@@ -463,9 +463,9 @@ static void paint_frag_at(pen *p, int idx)
 // A fragment of a wide code block is drawn scrolled and clipped to the block's text area.
 static void paint_frag(pen *p, int idx)
 {
-    const ui_md_frag *f = &p->m->lay.frags[idx];
+    const ui_view_frag *f = &p->m->lay.frags[idx];
     if (f->wide >= 0) {
-        const ui_md_wide *wd = &p->m->lay.wides[f->wide];
+        const ui_view_wide *wd = &p->m->lay.wides[f->wide];
         p->boxed = true;
         p->box = (ui_paint){ p->ox + wd->x, p->oy + wd->y, wd->w, wd->h };
         p->dx = -block_hx(p->m, wd);
@@ -481,19 +481,19 @@ static void paint_frag(pen *p, int idx)
 // The bar of each wide block: the track and a raised thumb, as ui_scroll without arrows.
 static void paint_hbars(pen *p)
 {
-    const ui_md_layout *l = &p->m->lay;
+    const ui_view_layout *l = &p->m->lay;
     for (int i = 0; i < l->nwides; i++) {
-        const ui_md_wide *wd = &l->wides[i];
+        const ui_view_wide *wd = &l->wides[i];
         int y = p->oy + wd->bar_y, x = p->ox + wd->x;
-        if (y + UI_MD_HBAR_H <= p->clip.y || y >= p->clip.y + p->clip.h)
+        if (y + UI_VIEW_HBAR_H <= p->clip.y || y >= p->clip.y + p->clip.h)
             continue;
-        clip_to(p, x, y, wd->w, UI_MD_HBAR_H);
+        clip_to(p, x, y, wd->w, UI_VIEW_HBAR_H);
         int tx, tl;
         thumb_of(p->m, wd, &tx, &tl);
         tx += p->ox;   // page x to widget x
-        ui_draw_rect(p->w, x, y, wd->w, UI_MD_HBAR_H, ui_color(UI_COLOR_BEVEL_LIGHT), true);
-        ui_draw_rect(p->w, tx, y, tl, UI_MD_HBAR_H, ui_color(UI_COLOR_FACE), true);
-        ui_draw_bevel(p->w, tx, y, tl, UI_MD_HBAR_H, false);
+        ui_draw_rect(p->w, x, y, wd->w, UI_VIEW_HBAR_H, ui_color(UI_COLOR_BEVEL_LIGHT), true);
+        ui_draw_rect(p->w, tx, y, tl, UI_VIEW_HBAR_H, ui_color(UI_COLOR_FACE), true);
+        ui_draw_bevel(p->w, tx, y, tl, UI_VIEW_HBAR_H, false);
     }
     clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
 }
@@ -516,9 +516,9 @@ static void paint(ui_widget *w, md *m, const ui_paint *pr)
     clip_to(&p, x1, y1, x2 - x1, y2 - y1);
     paint_decos(&p);
     paint_pics(&p);
-    const ui_md_layout *l = &m->lay;
+    const ui_view_layout *l = &m->lay;
     int top = y1 - p.oy, bottom = y2 - p.oy;   // page coordinates
-    for (int i = ui__md_first_frag_at(l, top); i < l->nfrags && l->frags[i].y < bottom; i++)
+    for (int i = ui__view_first_frag_at(l, top); i < l->nfrags && l->frags[i].y < bottom; i++)
         paint_frag(&p, i);
     paint_hbars(&p);
     if (m->focus_link >= 0 && ui_widget_has_focus(w) && ui_widget_enabled(w))
@@ -553,7 +553,7 @@ static int step_link(const md *m, int cur, int dir)
 static void show_link(ui_widget *w, md *m, int link)
 {
     for (int i = 0; i < m->lay.nhits; i++) {
-        const ui_md_hit *h = &m->lay.hits[i];
+        const ui_view_hit *h = &m->lay.hits[i];
         if (h->link != link)
             continue;
         if (h->y < m->scroll)
@@ -626,7 +626,7 @@ static int link_at(ui_widget *w, const md *m, const ui_mouse *mouse)
     (void)w;
     if (!m->has_text)
         return -1;
-    return ui__md_hit_at(&m->lay, mouse->x - BORDER, mouse->y - BORDER + m->scroll);
+    return ui__view_hit_at(&m->lay, mouse->x - BORDER, mouse->y - BORDER + m->scroll);
 }
 
 // ---- Selection -----------------------------------------------------------------------
@@ -655,11 +655,11 @@ static void invalidate_span(ui_widget *w, const md *m, uint32_t a, uint32_t b)
 {
     if (a >= b)
         return;
-    const ui_md_layout *l = &m->lay;
+    const ui_view_layout *l = &m->lay;
     int top = -1, bottom = 0, limit = m->scroll + view_h(w);
-    for (int i = ui__md_first_frag_at(l, m->scroll); i < l->nfrags && l->frags[i].y < limit; i++) {
+    for (int i = ui__view_first_frag_at(l, m->scroll); i < l->nfrags && l->frags[i].y < limit; i++) {
         uint32_t from, to;
-        if (!ui__md_frag_sel(l, i, a, b, &from, &to))
+        if (!ui__view_frag_sel(l, i, a, b, &from, &to))
             continue;
         if (top < 0)
             top = l->frags[i].y;
@@ -712,7 +712,7 @@ static uint32_t pos_of(ui_widget *w, md *m, int x, int y, bool drag)
     int wi = wide_at(m, py);
     if (wi >= 0)
         px += block_hx(m, &m->lay.wides[wi]);
-    return ui__md_pos_at(&m->lay, &m->doc, px, py);
+    return ui__view_pos_at(&m->lay, &m->doc, px, py);
 }
 
 // Moves the selection's end to pos; a drag by words keeps the first word whole.
@@ -721,7 +721,7 @@ static void sel_end(ui_widget *w, md *m, uint32_t pos)
     uint32_t anchor = m->anchor, end = pos;
     if (m->by_word) {
         uint32_t nf, nt;
-        ui__md_word_at(&m->doc, pos, &nf, &nt);
+        ui__view_word_at(&m->doc, pos, &nf, &nt);
         if (nf < m->word_from) {
             anchor = m->word_to;
             end = nf;
@@ -752,12 +752,12 @@ static int copy_selection(md *m)
     uint32_t a, b;
     sel_range(m, &a, &b);
     size_t len;
-    char *text = ui__md_sel_text(&m->doc, a, b, &len);
+    char *text = ui__view_sel_text(&m->doc, a, b, &len);
     if (text == NULL)
-        return ui__fail("ui_md", errno, "copying the selection: %s", strerror(errno));
+        return ui__fail("ui_view", errno, "copying the selection: %s", strerror(errno));
     if (len > CLIP_MAX) {      // the clipboard's limit (ui_clip_set_text): refuse, never truncate
         free(text);
-        return ui__fail("ui_md", EFBIG, "the selection is %zu bytes, over the clipboard's %d", len, CLIP_MAX);
+        return ui__fail("ui_view", EFBIG, "the selection is %zu bytes, over the clipboard's %d", len, CLIP_MAX);
     }
     int r = ui_clip_set_text(text, len);
     free(text);
@@ -805,7 +805,7 @@ static bool hbar_down(ui_widget *w, md *m, const ui_mouse *mouse)
     int wi = wide_at(m, py);
     if (wi < 0)
         return false;
-    const ui_md_wide *wd = &m->lay.wides[wi];
+    const ui_view_wide *wd = &m->lay.wides[wi];
     if (py < wd->bar_y || px < wd->x || px >= wd->x + wd->w)
         return false;
     int tx, tl;
@@ -823,7 +823,7 @@ static bool hbar_down(ui_widget *w, md *m, const ui_mouse *mouse)
 static void hbar_drag(ui_widget *w, md *m, const ui_mouse *mouse)
 {
     for (int i = 0; i < m->lay.nwides; i++) {
-        const ui_md_wide *wd = &m->lay.wides[i];
+        const ui_view_wide *wd = &m->lay.wides[i];
         if (wd->block != m->hdrag)
             continue;
         int tx, tl;
@@ -853,7 +853,7 @@ static void mouse_down(ui_widget *w, md *m, const ui_mouse *mouse)
         return;
     }
     if (mouse->double_click) {
-        ui__md_word_at(&m->doc, pos, &m->word_from, &m->word_to);
+        ui__view_word_at(&m->doc, pos, &m->word_from, &m->word_to);
         m->by_word = true;
         set_sel(w, m, m->word_from, m->word_to);
     } else {
@@ -926,8 +926,8 @@ static void request_images(ui_widget *w, md *m)
                 || y >= m->scroll + 2 * vh)
                 continue;
             m->pics[L].state = PIC_ASKED;
-            const ui_md_img *g = &m->doc.imgs[L];
-            ui_md_image_req r = { base + L, g->src, g->alt != NULL ? g->alt : "",
+            const ui_view_img *g = &m->doc.imgs[L];
+            ui_view_image_req r = { base + L, g->src, g->alt != NULL ? g->alt : "",
                                   m->lay.width - 2 * MARGIN, IMG_MAX_H };
             ui_emit(w, UI_IMAGE, &r);
         }
@@ -970,13 +970,13 @@ static void pic_failed(md *m, int i)
         m->img_used -= pic_cost(m->isz[i].w, m->isz[i].h);
     }
     *p = (md_pic){ PIC_FAILED, -1, NULL, 0 };
-    m->isz[i] = (ui_md_isize){ 0, 0 };
+    m->isz[i] = (ui_view_isize){ 0, 0 };
     pic_share(m, i);
 }
 
-int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n)
+int ui_view_set_image(ui_widget *w, int index, const void *fvb, size_t n)
 {
-    static const char fn[] = "ui_md_set_image";
+    static const char fn[] = "ui_view_set_image";
     md *m = md_of(w, fn);
     if (m == NULL)
         return -1;
@@ -1015,7 +1015,7 @@ int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n)
                         strerror(e));
     }
     m->pics[i] = (md_pic){ PIC_SHOWN, slot, copy, n };
-    m->isz[i] = (ui_md_isize){ iw, ih };
+    m->isz[i] = (ui_view_isize){ iw, ih };
     m->img_used += pic_cost(iw, ih);
     pic_share(m, i);
     relayout_at(w, m, true);
@@ -1023,9 +1023,9 @@ int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n)
     return 0;
 }
 
-int ui_md_image_failed(ui_widget *w, int index)
+int ui_view_image_failed(ui_widget *w, int index)
 {
-    static const char fn[] = "ui_md_image_failed";
+    static const char fn[] = "ui_view_image_failed";
     md *m = md_of(w, fn);
     if (m == NULL)
         return -1;
@@ -1044,7 +1044,7 @@ static void lost(ui_widget *w, md *m)
         md_pic *p = &m->pics[i];
         if (m->lead[i] != i || p->state != PIC_SHOWN || uib_upload(p->slot, p->fvb, p->n) == 0)
             continue;
-        ui__fail("ui_md", ENOSPC, "uploading image %s again: %s", m->doc.imgs[i].src, strerror(errno));
+        ui__fail("ui_view", ENOSPC, "uploading image %s again: %s", m->doc.imgs[i].src, strerror(errno));
         uib_image_free(p->slot);
         pic_failed(m, i);
         changed = true;
@@ -1063,8 +1063,8 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         autoscroll_stop(m);
         free_pics(m);
         free(m->hx);
-        ui__md_layout_free(&m->lay);
-        ui__md_free(&m->doc);
+        ui__view_layout_free(&m->lay);
+        ui__view_free(&m->doc);
         return 1;
     case UI_MSG_FIT: {
         ui_size *s = arg;
@@ -1163,13 +1163,13 @@ static int md_proc(ui_widget *w, int msg, void *arg)
     return ui_default_proc(w, msg, arg);
 }
 
-ui_widget *ui_md_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags)
+ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags)
 {
     if (flags != 0) {
-        ui__fail("ui_md_new", EINVAL, "unknown flags 0x%x", flags);
+        ui__fail("ui_view_new", EINVAL, "unknown flags 0x%x", flags);
         return NULL;
     }
-    ui_widget *n = ui__text_widget_new("ui_md_new", parent, md_proc, x, y, w, h, "", sizeof(md),
+    ui_widget *n = ui__text_widget_new("ui_view_new", parent, md_proc, x, y, w, h, "", sizeof(md),
                                        UI_FOCUSABLE);
     if (n == NULL)
         return NULL;
@@ -1200,22 +1200,22 @@ static md *md_of(ui_widget *w, const char *fn)
     return ui_widget_data(w);
 }
 
-int ui_md_set_text(ui_widget *w, const char *text, size_t len)
+int ui_view_set_markdown(ui_widget *w, const char *text, size_t len)
 {
-    md *m = md_of(w, "ui_md_set_text");
+    md *m = md_of(w, "ui_view_set_markdown");
     if (m == NULL)
         return -1;
     if (text == NULL && len > 0)
-        return ui__fail("ui_md_set_text", EINVAL, "no text (NULL)");
-    ui_md_doc d;
-    int err = ui__md_parse(&d, text != NULL ? text : "", len);
+        return ui__fail("ui_view_set_markdown", EINVAL, "no text (NULL)");
+    ui_view_model d;
+    int err = ui__view_parse_markdown(&d, text != NULL ? text : "", len);
     if (err != 0)
-        return ui__fail("ui_md_set_text", err, "parsing the text: %s", strerror(err));
-    ui_md_layout l = { 0 };
+        return ui__fail("ui_view_set_markdown", err, "parsing the text: %s", strerror(err));
+    ui_view_layout l = { 0 };
     bool bar;
     err = lay_out(w, &d, NULL, &l, &bar);
     md_pic *pics = calloc((size_t)d.nimgs + 1, sizeof *pics);
-    ui_md_isize *isz = calloc((size_t)d.nimgs + 1, sizeof *isz);
+    ui_view_isize *isz = calloc((size_t)d.nimgs + 1, sizeof *isz);
     int *hx = calloc(2 * ((size_t)d.nblocks + 1), sizeof *hx);
     int *lead = calloc((size_t)d.nimgs + 1, sizeof *lead);
     if (err == 0 && (pics == NULL || isz == NULL || hx == NULL || lead == NULL))
@@ -1225,9 +1225,9 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
         free(pics);
         free(isz);
         free(lead);
-        ui__md_layout_free(&l);
-        ui__md_free(&d);
-        return ui__fail("ui_md_set_text", err, "laying the text out: %s", strerror(err));
+        ui__view_layout_free(&l);
+        ui__view_free(&d);
+        return ui__fail("ui_view_set_markdown", err, "laying the text out: %s", strerror(err));
     }
     for (int i = 0; i < d.nimgs; i++) {      // one ask per distinct src
         lead[i] = i;
@@ -1235,8 +1235,8 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
             if (lead[k] == k && strcmp(d.imgs[k].src, d.imgs[i].src) == 0) { lead[i] = k; break; }
     }
     free_pics(m);
-    ui__md_layout_free(&m->lay);
-    ui__md_free(&m->doc);
+    ui__view_layout_free(&m->lay);
+    ui__view_free(&m->doc);
     free(m->hx);
     m->hx = hx;
     m->nhx = d.nblocks + 1;
@@ -1262,20 +1262,20 @@ int ui_md_set_text(ui_widget *w, const char *text, size_t len)
     return 0;
 }
 
-int ui_md_heading_count(ui_widget *w)
+int ui_view_heading_count(ui_widget *w)
 {
-    md *m = md_of(w, "ui_md_heading_count");
+    md *m = md_of(w, "ui_view_heading_count");
     return m == NULL ? -1 : m->doc.nheadings;
 }
 
-int ui_md_heading(ui_widget *w, int i, int *level, const char **text, const char **anchor)
+int ui_view_heading(ui_widget *w, int i, int *level, const char **text, const char **anchor)
 {
-    md *m = md_of(w, "ui_md_heading");
+    md *m = md_of(w, "ui_view_heading");
     if (m == NULL)
         return -1;
     if (i < 0 || i >= m->doc.nheadings)
-        return ui__fail("ui_md_heading", EINVAL, "heading %d of %d", i, m->doc.nheadings);
-    const ui_md_head *h = &m->doc.headings[i];
+        return ui__fail("ui_view_heading", EINVAL, "heading %d of %d", i, m->doc.nheadings);
+    const ui_view_head *h = &m->doc.headings[i];
     if (level != NULL)
         *level = h->level;
     if (text != NULL)
@@ -1285,13 +1285,13 @@ int ui_md_heading(ui_widget *w, int i, int *level, const char **text, const char
     return 0;
 }
 
-int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor)
+int ui_view_scroll_to_anchor(ui_widget *w, const char *anchor)
 {
-    md *m = md_of(w, "ui_md_scroll_to_anchor");
+    md *m = md_of(w, "ui_view_scroll_to_anchor");
     if (m == NULL)
         return -1;
     if (anchor == NULL)
-        return ui__fail("ui_md_scroll_to_anchor", EINVAL, "no anchor (NULL)");
+        return ui__fail("ui_view_scroll_to_anchor", EINVAL, "no anchor (NULL)");
     for (int i = 0; i < m->doc.nheadings; i++)
         if (strcmp(m->doc.headings[i].anchor, anchor) == 0) {
             set_scroll(w, m, m->lay.heading_y[i]);
@@ -1301,30 +1301,30 @@ int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor)
     return -1;
 }
 
-int ui_md_scroll(ui_widget *w)
+int ui_view_scroll(ui_widget *w)
 {
-    md *m = md_of(w, "ui_md_scroll");
+    md *m = md_of(w, "ui_view_scroll");
     return m == NULL ? -1 : m->scroll;
 }
 
 // A match in a wide code block's hidden part: scroll the block so it starts a third in.
 static void reveal_sideways(ui_widget *w, md *m, uint32_t off)
 {
-    int fi = ui__md_frag_of(&m->lay, off);
+    int fi = ui__view_frag_of(&m->lay, off);
     if (fi < 0 || m->lay.frags[fi].wide < 0)
         return;
-    const ui_md_frag *f = &m->lay.frags[fi];
+    const ui_view_frag *f = &m->lay.frags[fi];
     int wi = f->wide;
-    const ui_md_wide *wd = &m->lay.wides[wi];
+    const ui_view_wide *wd = &m->lay.wides[wi];
     int rel = f->x - wd->x + (int)ui__utf8_count_n(m->doc.text + f->off, off - f->off) * m->lay.cw;
     int hx = block_hx(m, wd);
     if (rel < hx || rel + m->lay.cw > hx + wd->w)
         set_hx(w, m, wi, rel - wd->w / 3);
 }
 
-int ui_md_find(ui_widget *w, const char *what, unsigned flags)
+int ui_view_find(ui_widget *w, const char *what, unsigned flags)
 {
-    md *m = md_of(w, "ui_md_find");
+    md *m = md_of(w, "ui_view_find");
     if (m == NULL)
         return -1;
     if (what == NULL || what[0] == 0 || (flags & ~(unsigned)(UI_FIND_CASE | UI_FIND_WORD | UI_FIND_UP | UI_FIND_WRAP))) {
@@ -1340,11 +1340,11 @@ int ui_md_find(ui_widget *w, const char *what, unsigned flags)
         sel_range(m, &lo, &hi);
         from = up ? lo : hi;
     } else {
-        const ui_md_layout *l = &m->lay;
+        const ui_view_layout *l = &m->lay;
         int vh = view_h(w);
         from = up ? (uint32_t)m->doc.text_len : 0;
         if (!up) {
-            for (int i = ui__md_first_frag_at(l, m->scroll); i < l->nfrags; i++)
+            for (int i = ui__view_first_frag_at(l, m->scroll); i < l->nfrags; i++)
                 if (!l->frags[i].gen) { from = l->frags[i].off; break; }
         } else {
             for (int i = l->nfrags - 1; i >= 0; i--)
@@ -1355,19 +1355,19 @@ int ui_md_find(ui_widget *w, const char *what, unsigned flags)
         }
     }
     uint32_t s, e;
-    if (!ui__md_find(&m->doc, from, what, (unsigned)flags, &s, &e))
+    if (!ui__view_find(&m->doc, from, what, (unsigned)flags, &s, &e))
         return 0;
     set_sel(w, m, s, e);
-    int y = ui__md_y_of(&m->lay, s);
+    int y = ui__view_y_of(&m->lay, s);
     if (y >= 0 && (y < m->scroll || y + m->lay.ch > m->scroll + view_h(w)))
         set_scroll(w, m, y - view_h(w) / 3);
     reveal_sideways(w, m, s);
     return 1;
 }
 
-int ui_md_set_scroll(ui_widget *w, int y)
+int ui_view_set_scroll(ui_widget *w, int y)
 {
-    md *m = md_of(w, "ui_md_set_scroll");
+    md *m = md_of(w, "ui_view_set_scroll");
     if (m == NULL)
         return -1;
     set_scroll(w, m, y);

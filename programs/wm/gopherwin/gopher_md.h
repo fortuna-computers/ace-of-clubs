@@ -1,4 +1,4 @@
-// gopherwin: a Gopher page as Markdown for the Markdown view (sdk/ui/ui_md.h).
+// gopherwin: a Gopher page as Markdown for the Markdown view (sdk/ui/ui_view.h).
 // Pure. Columns survive because runs of spaces become U+00A0.
 #pragma once
 #include <stddef.h>

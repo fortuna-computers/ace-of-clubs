@@ -1,12 +1,12 @@
-// The Markdown view's private declarations (ui_md.h, 9.2.18c, is the interface).
-// Each file in sdk/ui/md/ has one job:
-// - md_doc.c: the document model: md4c's callbacks turned into blocks, styled
+// The Markdown view's private declarations (ui_view.h, 9.2.18c, is the interface).
+// Each file in sdk/ui/view/ has one job:
+// - view_markdown.c: the document model: md4c's callbacks turned into blocks, styled
 //   text runs, link targets and headings with their anchors (pure, no drawing).
-// - md_layout.c: the layout: a document and a width turned into positioned
+// - view_layout.c: the layout: a document and a width turned into positioned
 //   text fragments, decorations and link boxes (pure, no drawing).
-// - md_select.c: the selection model: a point to a document offset, words,
+// - view_select.c: the selection model: a point to a document offset, words,
 //   the selected part of a fragment, the plain text of a selection (pure).
-// ui_md.c is the widget (9.2.18c).
+// ui_view.c is the widget (9.2.18c).
 #pragma once
 
 #include <stdbool.h>
@@ -15,30 +15,30 @@
 
 // Run style bits.
 enum {
-    UI_MD_BOLD = 1, UI_MD_ITALIC = 2, UI_MD_CODE = 4, UI_MD_STRIKE = 8,
-    UI_MD_LINK = 16,    // run.link is the target's index in doc.links
-    UI_MD_ALT = 32,     // image alt text (drawn "[alt]", dim)
-    UI_MD_BREAK = 64,   // a hard line break before this run's text
-    UI_MD_DIM = 128,    // layout only (fragments): drawn dim (H4-H6, alt text)
+    UI_VIEW_BOLD = 1, UI_VIEW_ITALIC = 2, UI_VIEW_CODE = 4, UI_VIEW_STRIKE = 8,
+    UI_VIEW_LINK = 16,    // run.link is the target's index in doc.links
+    UI_VIEW_ALT = 32,     // image alt text (drawn "[alt]", dim)
+    UI_VIEW_BREAK = 64,   // a hard line break before this run's text
+    UI_VIEW_DIM = 128,    // layout only (fragments): drawn dim (H4-H6, alt text)
 };
 
-// text[off .. off+len) of the document; link is -1 without UI_MD_LINK.
-typedef struct { uint32_t off, len; uint8_t style; int16_t link; } ui_md_run;
+// text[off .. off+len) of the document; link is -1 without UI_VIEW_LINK.
+typedef struct { uint32_t off, len; uint8_t style; int16_t link; } ui_view_run;
 
-enum { UI_MD_PARA, UI_MD_HEADING, UI_MD_CODEBLOCK, UI_MD_RULE, UI_MD_TABLE };
-enum { UI_MD_BULLET = 1, UI_MD_NUMBER, UI_MD_TASK, UI_MD_TASK_DONE };
+enum { UI_VIEW_PARA, UI_VIEW_HEADING, UI_VIEW_CODEBLOCK, UI_VIEW_RULE, UI_VIEW_TABLE };
+enum { UI_VIEW_BULLET = 1, UI_VIEW_NUMBER, UI_VIEW_TASK, UI_VIEW_TASK_DONE };
 
 typedef struct {
     uint8_t kind;
     uint8_t level;      // heading 1-6
     uint8_t quote;      // block-quote depth (0: none; capped at 255)
     uint8_t list;       // list depth (0: not in a list; capped at 255)
-    uint8_t marker;     // first block of a list item: UI_MD_BULLET.. ; else 0
+    uint8_t marker;     // first block of a list item: UI_VIEW_BULLET.. ; else 0
     bool tight;         // innermost list is tight (no gap before the block)
-    int number;         // UI_MD_NUMBER: the item's number (start + index)
+    int number;         // UI_VIEW_NUMBER: the item's number (start + index)
     int first, count;   // runs [first, first+count); not used by a table (cells are)
-    int table;          // UI_MD_TABLE: index into doc.tables
-} ui_md_block;
+    int table;          // UI_VIEW_TABLE: index into doc.tables
+} ui_view_block;
 
 // Cell (r, c) is at index r*cols + c; its runs are [cell_first, cell_first+cell_count).
 // Row 0 is the header. Short rows have empty cells, extra cells are dropped.
@@ -46,55 +46,55 @@ typedef struct {
     int rows, cols;
     uint8_t *align;     // cols entries: 0 left (and default), 1 center, 2 right
     int *cell_first, *cell_count;
-} ui_md_table;
+} ui_view_table;
 
 // text: the heading's plain text; anchor: GitHub's slug ("hello-world", "intro-1").
-typedef struct { int block; int level; char *text; char *anchor; } ui_md_head;
+typedef struct { int block; int level; char *text; char *anchor; } ui_view_head;
 
 // An image (17.6c): its alt text is runs [run_first, run_first+run_count) of
 // block (none when the alt is empty: run_first is where it would start);
 // link is the link around it, or -1. src as written, alt as plain text, owned.
 // Images in table cells are not listed (they show "[alt]" only).
-typedef struct { int block; uint32_t run_first, run_count; int link; char *src; char *alt; } ui_md_img;
+typedef struct { int block; uint32_t run_first, run_count; int link; char *src; char *alt; } ui_view_img;
 
 typedef struct {
     char *text;                 // decoded text every run points into, NUL-terminated
     size_t text_len, text_cap;
-    ui_md_run *runs;            int nruns, runs_cap;
-    ui_md_block *blocks;        int nblocks, blocks_cap;
-    ui_md_table *tables;        int ntables, tables_cap;
+    ui_view_run *runs;            int nruns, runs_cap;
+    ui_view_block *blocks;        int nblocks, blocks_cap;
+    ui_view_table *tables;        int ntables, tables_cap;
     char **links;               int nlinks, links_cap;   // targets as written, owned
-    ui_md_head *headings;    int nheadings, headings_cap;
-    ui_md_img *imgs;         int nimgs, imgs_cap;     // in document order
-} ui_md_doc;
+    ui_view_head *headings;    int nheadings, headings_cap;
+    ui_view_img *imgs;         int nimgs, imgs_cap;     // in document order
+} ui_view_model;
 
 // Parses src[0..len) (GitHub dialect, raw HTML shown as text) into d, which
 // is overwritten. Returns 0, ENOMEM (and d is empty) or EINVAL (the same).
 // A code block is one run with its lines joined by '\n' (no trailing one).
-int ui__md_parse(ui_md_doc *d, const char *src, size_t len);
+int ui__view_parse_markdown(ui_view_model *d, const char *src, size_t len);
 
 // Frees everything and zeroes d; safe to call twice.
-void ui__md_free(ui_md_doc *d);
+void ui__view_free(ui_view_model *d);
 
-// The allocator md_doc.c uses; tests replace it to make allocations fail.
-extern void *(*ui__md_realloc)(void *p, size_t n);
+// The allocator view_markdown.c uses; tests replace it to make allocations fail.
+extern void *(*ui__view_realloc)(void *p, size_t n);
 
-// ---- the layout (md_layout.c) ----
+// ---- the layout (view_layout.c) ----
 
 // One line's piece of one run, or of a generated text (gen: bullets, numbers,
 // the brackets around alt text), which lives in the layout's gen buffer.
-// style: the run's bits (never UI_MD_BREAK) plus UI_MD_BOLD for headings and
-// table headers, UI_MD_DIM for H4-H6 and alt text.
+// style: the run's bits (never UI_VIEW_BREAK) plus UI_VIEW_BOLD for headings and
+// table headers, UI_VIEW_DIM for H4-H6 and alt text.
 // wide: the index into layout.wides of the scrolling code block the fragment is in, or -1.
-typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; int16_t wide; } ui_md_frag;
+typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; int16_t wide; } ui_view_frag;
 
 // Decorations, drawn before the fragments. BOX: a code block's or inline
 // code's background; CHECK/CHECKED: a task item's box (drawn, not a glyph).
-enum { UI_MD_D_RULE, UI_MD_D_BAR, UI_MD_D_BOX, UI_MD_D_GRID, UI_MD_D_CHECK, UI_MD_D_CHECKED };
-typedef struct { uint8_t kind; int x, y, w, h; } ui_md_deco;
+enum { UI_VIEW_D_RULE, UI_VIEW_D_BAR, UI_VIEW_D_BOX, UI_VIEW_D_GRID, UI_VIEW_D_CHECK, UI_VIEW_D_CHECKED };
+typedef struct { uint8_t kind; int x, y, w, h; } ui_view_deco;
 
 // A link's box on one line (a link wrapped over two lines has two), or a linked picture's box.
-typedef struct { int x, y, w, h; int link; } ui_md_hit;
+typedef struct { int x, y, w, h; int link; } ui_view_hit;
 
 // A code block whose longest line is wider than its box (16.49): it never wraps
 // and has its own horizontal bar in a strip of HBAR_H px at the bottom of the
@@ -102,28 +102,28 @@ typedef struct { int x, y, w, h; int link; } ui_md_hit;
 // width in px; bar_y: the top of the bar strip (x to x + w, HBAR_H high). The box
 // reaches CODE_PAD above y and ends under the strip. The block's fragments keep
 // their unscrolled x (they run past the box); the widget adds the offset.
-typedef struct { int block; int x, y, w, h; int content_w; int bar_y; } ui_md_wide;
-enum { UI_MD_HBAR_H = 8, UI_MD_CODE_PAD = 4 };
+typedef struct { int block; int x, y, w, h; int content_w; int bar_y; } ui_view_wide;
+enum { UI_VIEW_HBAR_H = 8, UI_VIEW_CODE_PAD = 4 };
 
 // A picture's size, per doc image (17.6c): w or h 0 for none ("[alt]" shows).
-typedef struct { int w, h; } ui_md_isize;
+typedef struct { int w, h; } ui_view_isize;
 
 // A picture's box on the page: doc image img.
-typedef struct { int x, y, w, h; int img; } ui_md_pic;
+typedef struct { int x, y, w, h; int img; } ui_view_pic;
 
 typedef struct {
     int width, height;                  // laid out for width; total height in px
     int cw, ch;                         // the font cell
-    ui_md_frag *frags; int nfrags;      // in y order, then x
-    ui_md_deco *decos; int ndecos;
-    ui_md_hit *hits; int nhits;         // in document order: the Tab order of links
+    ui_view_frag *frags; int nfrags;      // in y order, then x
+    ui_view_deco *decos; int ndecos;
+    ui_view_hit *hits; int nhits;         // in document order: the Tab order of links
     int *heading_y;                     // per doc heading: top y of its block
     int *block_y;                       // per doc block: its top y
     int *img_y;                         // per doc image: the top y of its box or "[alt]"; -1: none
-    ui_md_pic *pics; int npics;         // in document order
-    ui_md_wide *wides; int nwides;      // in document order
+    ui_view_pic *pics; int npics;         // in document order
+    ui_view_wide *wides; int nwides;      // in document order
     char *gen; size_t gen_len, gen_cap; // generated texts
-} ui_md_layout;
+} ui_view_layout;
 
 // Lays d out for width px with a cw x ch font cell into l (overwritten).
 // isz (may be NULL: none) has d->nimgs picture sizes: an image with one is a
@@ -131,19 +131,19 @@ typedef struct {
 // has_glyph (may be NULL: no) says whether the font has a code point; list
 // bullets fall back to ASCII without it. Returns 0, EINVAL (width or the cell
 // not positive) or ENOMEM; on an error l is empty.
-int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, const ui_md_isize *isz, int width,
+int ui__view_layout(ui_view_layout *l, const ui_view_model *d, const ui_view_isize *isz, int width,
                   int cw, int ch, bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx);
 
 // Frees everything and zeroes l; safe to call twice.
-void ui__md_layout_free(ui_md_layout *l);
+void ui__view_layout_free(ui_view_layout *l);
 
 // The first fragment whose line reaches below y (nfrags if none): where painting starts.
-int ui__md_first_frag_at(const ui_md_layout *l, int y);
+int ui__view_first_frag_at(const ui_view_layout *l, int y);
 
 // The link index under (x, y), or -1.
-int ui__md_hit_at(const ui_md_layout *l, int x, int y);
+int ui__view_hit_at(const ui_view_layout *l, int x, int y);
 
-// ---- the selection (md_select.c) ----
+// ---- the selection (view_select.c) ----
 // A position is a byte offset into doc.text (0..text_len) on a code point
 // boundary; a selection is [a, b) with a <= b.
 
@@ -153,37 +153,37 @@ int ui__md_hit_at(const ui_md_layout *l, int x, int y);
 // start or end; between two fragments of a line (table columns): the nearer
 // one's edge. A y in a gap between lines: the start of the next line.
 // Generated fragments (bullets, numbers, "[", "]") snap to the text beside them.
-uint32_t ui__md_pos_at(const ui_md_layout *l, const ui_md_doc *d, int x, int y);
+uint32_t ui__view_pos_at(const ui_view_layout *l, const ui_view_model *d, int x, int y);
 
 // The word around pos, inside pos's block (or table cell): the run of one
 // class (word: letters, digits, '_', non-ASCII; blank; other) holding the code
 // point at pos, else the one before it; an empty block gives [pos, pos).
-void ui__md_word_at(const ui_md_doc *d, uint32_t pos, uint32_t *from, uint32_t *to);
+void ui__view_word_at(const ui_view_model *d, uint32_t pos, uint32_t *from, uint32_t *to);
 
 // Fragment i's selected bytes for [a, b): true and *from/*to (0..frag.len,
 // from < to) when some of it is selected. A generated fragment is wholly
 // selected when the text character beside it is (the following one for
 // prefixes and "[", the preceding one for "]").
-bool ui__md_frag_sel(const ui_md_layout *l, int i, uint32_t a, uint32_t b,
+bool ui__view_frag_sel(const ui_view_layout *l, int i, uint32_t a, uint32_t b,
                      uint32_t *from, uint32_t *to);
 
-// The selection [a, b) as plain text (docs: ui_md.h); malloc'd, NUL-terminated,
+// The selection [a, b) as plain text (docs: ui_view.h); malloc'd, NUL-terminated,
 // *len its length. NULL and errno ENOMEM on failure. a == b gives "".
-char *ui__md_sel_text(const ui_md_doc *d, uint32_t a, uint32_t b, size_t *len);
+char *ui__view_sel_text(const ui_view_model *d, uint32_t a, uint32_t b, size_t *len);
 
-// ---- find (md_select.c) ----
+// ---- find (view_select.c) ----
 // The Find dialog's flags (ui.h UI_FIND_*), repeated so the pure files need no ui.h.
-enum { UI_MD_FIND_CASE = 1, UI_MD_FIND_WORD = 2, UI_MD_FIND_UP = 4, UI_MD_FIND_WRAP = 8 };
+enum { UI_VIEW_FIND_CASE = 1, UI_VIEW_FIND_WORD = 2, UI_VIEW_FIND_UP = 4, UI_VIEW_FIND_WRAP = 8 };
 
 // Looks for what (non-empty) in the document's text, block by block: a match
 // may span runs and soft breaks, never a hard break, block or table cell.
 // Forward: the first match starting at or after from; UP: the last one ending
 // at or before from; WRAP goes on once from the other end. 1 and [*s, *e), or 0.
-int ui__md_find(const ui_md_doc *d, uint32_t from, const char *what, unsigned flags,
+int ui__view_find(const ui_view_model *d, uint32_t from, const char *what, unsigned flags,
                 uint32_t *s, uint32_t *e);
 
-// The y of the line holding document offset off, or -1 (md_layout.c).
-int ui__md_y_of(const ui_md_layout *l, uint32_t off);
+// The y of the line holding document offset off, or -1 (view_layout.c).
+int ui__view_y_of(const ui_view_layout *l, uint32_t off);
 
-// The fragment holding document offset off, or -1 (md_layout.c).
-int ui__md_frag_of(const ui_md_layout *l, uint32_t off);
+// The fragment holding document offset off, or -1 (view_layout.c).
+int ui__view_frag_of(const ui_view_layout *l, uint32_t off);

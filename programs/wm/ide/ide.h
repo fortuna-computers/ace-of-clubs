@@ -27,7 +27,7 @@ typedef struct {
     char path[IDE_PATH_MAX];   // absolute
     ide_kind kind;
     ide_view view;
-    ui_widget *page;           // ui_code, ui_md or ui_hex by view
+    ui_widget *page;           // ui_code, ui_view or ui_hex by view
     bool searched;             // a ui_code_find ran on this page (find_again works)
     time_t mtime;              // the file's, at load or save (a Git pull reloads changed tabs)
     off_t size;

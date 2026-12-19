@@ -27,7 +27,7 @@
 #include "gopher_url.h"
 #include "image.h"
 #include "ui.h"
-#include "ui_md.h"
+#include "ui_view.h"
 
 #define HELP_PROG "/sys/wm/help"
 #define TERM_PROG "/sys/wm/term"
@@ -275,7 +275,7 @@ static void commit(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int sc
     app.cur = *u;
     app.page = page;
     app.has_cur = true;
-    ui_md_set_scroll(app.md, scroll);
+    ui_view_set_scroll(app.md, scroll);
     set_title();
     set_address(u);
 }
@@ -284,12 +284,12 @@ static void commit(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int sc
 // page is freed, the old one stays).
 static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scroll)
 {
-    int old_scroll = ui_md_scroll(app.md);   // set_text scrolls to the top
+    int old_scroll = ui_view_scroll(app.md);   // set_text scrolls to the top
     size_t len = 0;
     char *md = is_menu(u) ? gmd_menu(page, &len) : gmd_text(page, &len);
     bool old_img = app.img_page;
     app.img_page = false;   // the old page's images are answered before set_text returns, if at all
-    if (md == NULL || ui_md_set_text(app.md, md, len) < 0) {
+    if (md == NULL || ui_view_set_markdown(app.md, md, len) < 0) {
         app.img_page = old_img;
         free(md);
         gopher_page_free(page);
@@ -318,7 +318,7 @@ static bool show(nav_t nav, const gopher_url_t *u, gopher_page_t *page, int scro
 // whose UI_IMAGE request (on_image) converts it. false: out of memory (the old page stays).
 static bool show_image(nav_t nav, const gopher_url_t *u, char *data, size_t len, int truncated, int scroll)
 {
-    int old_scroll = ui_md_scroll(app.md);
+    int old_scroll = ui_view_scroll(app.md);
     char name[64], url[GOPHER_URL_MAX];
     image_name(u, name, sizeof name);
     gopher_url_format(u, url, sizeof url);
@@ -336,7 +336,7 @@ static bool show_image(nav_t nav, const gopher_url_t *u, char *data, size_t len,
     app.img_page = true;
     app.img_cut = truncated != 0;
     snprintf(app.img_name, sizeof app.img_name, "%s", name);
-    if (md == NULL || ui_md_set_text(app.md, md, md_len) < 0) {
+    if (md == NULL || ui_view_set_markdown(app.md, md, md_len) < 0) {
         free(md);
         app.raw = old_raw;
         app.raw_len = old_raw_len;
@@ -725,7 +725,7 @@ static void image_failed(ui_widget *w, int index, int e)
 {
     fprintf(stderr, "gopherwin: image: %s\n", image_reason(e));
     status("Can't show %s: %s", app.img_name, image_reason(e));
-    ui_md_image_failed(w, index);
+    ui_view_image_failed(w, index);
 }
 
 // The view asks for the picture of an image page: convert the raw answer to fit the box.
@@ -733,22 +733,22 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
     (void)user;
-    const ui_md_image_req *r = arg;
+    const ui_view_image_req *r = arg;
     if (strncmp(r->src, "icon:", 5) == 0) {   // a menu item's type icon (17.1h2)
         size_t n = 0;
         const void *fvb = gicon_fvb(r->src + 5, &n);
-        if (fvb == NULL || ui_md_set_image(w, r->index, fvb, n) < 0)
-            ui_md_image_failed(w, r->index);
+        if (fvb == NULL || ui_view_set_image(w, r->index, fvb, n) < 0)
+            ui_view_image_failed(w, r->index);
         return;
     }
     if (!app.img_page) {   // 17.1b escapes "![": a page of text has no images
-        ui_md_image_failed(w, r->index);
+        ui_view_image_failed(w, r->index);
         return;
     }
     if (app.img_cut) {
         fprintf(stderr, "gopherwin: image: over 1 MB\n");
         status("Image over 1 MB: use Save Page As");
-        ui_md_image_failed(w, r->index);
+        ui_view_image_failed(w, r->index);
         return;
     }
     const char *data = app.raw != NULL ? app.raw : "";
@@ -761,7 +761,7 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
         image_failed(w, r->index, errno);
         return;
     }
-    if (ui_md_set_image(w, r->index, fvb, fvb_n) < 0) {
+    if (ui_view_set_image(w, r->index, fvb, fvb_n) < 0) {
         int e = errno;
         free(fvb);
         image_failed(w, r->index, e);
@@ -776,7 +776,7 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
 
 static void find_run(const ui_find_req *r)
 {
-    if (ui_md_find(app.md, r->what, r->flags) != 1)
+    if (ui_view_find(app.md, r->what, r->flags) != 1)
         status("Not found: %s", r->what);
 }
 
@@ -845,7 +845,7 @@ static void reload(void)
     drop_job();
     if (app.has_cur) {
         memset(&app.from, 0, sizeof app.from);
-        fetch(&app.cur, NAV_RELOAD, ui_md_scroll(app.md));
+        fetch(&app.cur, NAV_RELOAD, ui_view_scroll(app.md));
     } else if (app.has_want) {
         open_url(&app.want);
     }
@@ -1058,7 +1058,7 @@ static bool build(void)
     app.b_home = ui_button_new(app.root, 0, 0, 1, 1, "Home");
     app.b_reload = ui_button_new(app.root, 0, 0, 1, 1, "Reload");
     app.addr = ui_field_new(app.root, 0, 0, 1, 0);
-    app.md = ui_md_new(app.root, 0, TB_H, w, 100, 0);
+    app.md = ui_view_new(app.root, 0, TB_H, w, 100, 0);
     app.status = ui_label_new(app.root, 0, 0, 1, 1, "");
     if (app.b_back == NULL || app.b_fwd == NULL || app.b_home == NULL || app.b_reload == NULL || app.addr == NULL
         || app.md == NULL || app.status == NULL)

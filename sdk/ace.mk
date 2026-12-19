@@ -137,11 +137,11 @@ ACE_UI_CODE := $(wildcard $(ACE_SDK)/ui/code/*.c) $(ACE_SDK)/regex/ace_regex.c $
 # The Markdown view (9.2.18): the document model over md4c (unchanged, compiles
 # warning-free), in a widget, with both libraries it needs. A program that shows
 # Markdown adds it to its prerequisites.
-ACE_UI_MD := $(wildcard $(ACE_SDK)/ui/md/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_IMAGE) $(ACE_UI)
+ACE_UI_VIEW := $(wildcard $(ACE_SDK)/ui/view/*.c) $(ACE_SDK)/md4c/md4c.c $(ACE_IMAGE) $(ACE_UI)
 # The Organize Bookmarks dialog (<ui_bookmarks.h>, 17.2e1): with the list and the widget library.
 ACE_UI_BM := $(wildcard $(ACE_SDK)/ui/bm/*.c) $(ACE_UTIL_BM) $(ACE_UI)
 ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(wildcard $(ACE_SDK)/include/*.h $(ACE_SDK)/include/*/*.h) \
-              $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/md/*.h) \
+              $(ACE_SDK)/fortuna_client/fortuna_client.h $(wildcard $(ACE_SDK)/wm/*.h) $(wildcard $(ACE_SDK)/game/*.h $(ACE_SDK)/ui/*.h $(ACE_SDK)/ui/term/*.h $(ACE_SDK)/ui/code/*.h $(ACE_SDK)/ui/view/*.h) \
               $(wildcard $(ACE_SDK)/vterm/include/*.h $(ACE_SDK)/vterm/src/*.h $(ACE_SDK)/vterm/src/*.inc $(ACE_SDK)/vterm/src/encoding/*.inc) \
               $(wildcard $(ACE_SDK)/regex/*.h $(ACE_SDK)/regex/regex.c $(ACE_SDK)/md4c/*.h $(ACE_SDK)/util/*.h $(ACE_SDK)/http/*.h $(ACE_SDK)/ftp/*.h $(ACE_SDK)/gopher/*.h $(ACE_SDK)/stb/stb_image.h $(ACE_SDK)/jpegdec/JPEGDEC.h $(ACE_SDK)/jpegdec/jpegdec.h $(ACE_SDK)/jpegdec/jpeg.inl $(ACE_SDK)/spng/spng.h $(ACE_SDK)/wav/wav.h $(ACE_SDK)/mp3/minimp3.h $(ACE_SDK)/mp3/mp3.h $(ACE_SDK)/mod/mod.h $(ACE_SDK)/mod/micromod.h $(ACE_SDK)/mod/micromod.c $(ACE_SDK)/xm/xmfile.h $(ACE_SDK)/xm/xm.h $(ACE_SDK)/xm/xm_config.h $(ACE_SDK)/xm/compat/stdbit.h $(ACE_SDK)/xm/src/xm_internal.h $(ACE_SDK)/xm/src/xm.c $(ACE_SDK)/xm/src/load.c $(ACE_SDK)/xm/src/play.c $(ACE_SDK)/audiofile/audiofile.h $(ACE_SDK)/zlib/include/*.h $(ACE_SDK)/zlib/src/*.h) \
               $(wildcard $(ACE_SDK)/libgit2/ace/*.h $(ACE_SDK)/libgit2/include/*.h $(ACE_SDK)/libgit2/include/git2/*.h) \

@@ -1,12 +1,12 @@
-# ui_md.h
+# ui_view.h
 
 The Markdown view: a read-only, scrollable page made from Markdown text (the
 GitHub dialect: headings, lists, task lists, quotes, code blocks, tables, links,
 bold, italic and strikethrough) with images, which the program supplies (see
 Images below); raw HTML shows as plain text. The viewer and the Help app use it.
 
-It is compiled apart from the other widgets: build with `$(ACE_UI_MD)` (make) or
-`${ACE_UI_MD}` (CMake), which bring md4c (the parser, unchanged) and the widget
+It is compiled apart from the other widgets: build with `$(ACE_UI_VIEW)` (make) or
+`${ACE_UI_VIEW}` (CMake), which bring md4c (the parser, unchanged) and the widget
 library, so programs without a Markdown view do not carry md4c.
 
 The look comes from the theme: the page is on the `FIELD` color with a sunken
@@ -30,9 +30,9 @@ blocks that fit have no bar and look as before. Drag the thumb, click the track
 to page by the box's width (less one cell), or hold Shift and turn the wheel over
 the block (8 cells a notch). The plain wheel, and Shift+wheel anywhere else,
 scroll the page. Each block keeps its own offset through resizes (clamped when
-the box grows) and font changes; `ui_md_set_text` resets them all. Selecting
+the box grows) and font changes; `ui_view_set_markdown` resets them all. Selecting
 inside a scrolled block picks the character under the pointer, and Copy takes
-whole lines, hidden parts included. `ui_md_find` scrolls the block sideways to
+whole lines, hidden parts included. `ui_view_find` scrolls the block sideways to
 show a match in its hidden part. A selection drag past the block's side does not
 scroll it, and there are no keys for sideways scrolling.
 
@@ -54,27 +54,27 @@ without `#`, no `> ` for quotes, rules skipped, list markers `- `, `N. `,
 `[ ] `/`[x] ` (only when the selection includes the item's start) indented two
 spaces per extra level, hard breaks as newlines, table cells joined by tabs,
 image text as `[alt]`. The selection survives scrolling, resizing and a font
-change; `ui_md_set_text` clears it.
+change; `ui_view_set_markdown` clears it.
 
 **Links.** The widget does no navigation. A click on a link (press and release on
 the same link) or Enter on the focused one sends `UI_LINK`, with the target as
 written in the text. `#anchor` links are sent too: the program decides whether to
-jump in the page (`ui_md_scroll_to_anchor`), open a file or do nothing, and keeps
-any Back history with `ui_md_scroll` and `ui_md_set_scroll`.
+jump in the page (`ui_view_scroll_to_anchor`), open a file or do nothing, and keeps
+any Back history with `ui_view_scroll` and `ui_view_set_scroll`.
 
 **Images.** The widget does no I/O for images either. An image shows as its alt
 text in dim brackets, `[alt]` (`[]` with no alt text), until the program gives
 its picture. When an image first comes within one view height of the visible
-part (after `ui_md_set_text`, a scroll or a resize), the widget sends
-`UI_IMAGE` with a `ui_md_image_req`: the request's `index`, the `src` and `alt`
+part (after `ui_view_set_markdown`, a scroll or a resize), the widget sends
+`UI_IMAGE` with a `ui_view_image_req`: the request's `index`, the `src` and `alt`
 as written, and the box the picture may take, `max_w` x `max_h` (the view's text
 width, and 480). It asks once per image and page; images with the same `src` on one page count as
-one (the request carries the first one's `index`; `ui_md_set_image` or
-`ui_md_image_failed` with another's fails with `EINVAL`), and the answer shows
+one (the request carries the first one's `index`; `ui_view_set_image` or
+`ui_view_image_failed` with another's fails with `EINVAL`), and the answer shows
 in all of them with one card slot and one budget charge. The program answers, in the
-callback or later (after a download, say), with `ui_md_set_image` (an FVB file;
+callback or later (after a download, say), with `ui_view_set_image` (an FVB file;
 `img_convert` of [`<image.h>`](../image.md) makes one from a PNG, JPEG, GIF or
-BMP) or `ui_md_image_failed`. A picture no taller than a line of text sits in the
+BMP) or `ui_view_image_failed`. A picture no taller than a line of text sits in the
 text like a character, centered on its line, and wraps like a word (it stays
 with the letters touching it, and a link around it is clickable over its
 cells); a taller one takes lines of its own at the left of its block's text.
@@ -86,50 +86,50 @@ card's memory (`w * h / 2` bytes each); one past that, or one the card has no
 room for, stays `[alt]` and its answer fails with `ENOSPC` (logged on stderr).
 Images in table cells always show `[alt]` and are never asked for. The widget
 keeps a copy of each FVB, uploads it again when the card forgets its images
-(`UI_LOST`), and frees it, with its card slot, on `ui_md_set_text` and when the
+(`UI_LOST`), and frees it, with its card slot, on `ui_view_set_markdown` and when the
 widget is destroyed.
 
 ## Functions
 
 ```c fragment
-ui_widget *ui_md_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
-int ui_md_set_text(ui_widget *w, const char *md, size_t len);
-int ui_md_heading_count(ui_widget *w);
-int ui_md_heading(ui_widget *w, int i, int *level, const char **text, const char **anchor);
-int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor);
-int ui_md_scroll(ui_widget *w);
-int ui_md_set_scroll(ui_widget *w, int y);
-int ui_md_find(ui_widget *w, const char *what, unsigned flags);
-int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n);
-int ui_md_image_failed(ui_widget *w, int index);
-int ui_md_images_from_files(ui_widget *w, const char *base_dir);
+ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
+int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);
+int ui_view_heading_count(ui_widget *w);
+int ui_view_heading(ui_widget *w, int i, int *level, const char **text, const char **anchor);
+int ui_view_scroll_to_anchor(ui_widget *w, const char *anchor);
+int ui_view_scroll(ui_widget *w);
+int ui_view_set_scroll(ui_widget *w, int y);
+int ui_view_find(ui_widget *w, const char *what, unsigned flags);
+int ui_view_set_image(ui_widget *w, int index, const void *fvb, size_t n);
+int ui_view_image_failed(ui_widget *w, int index);
+int ui_view_images_from_files(ui_widget *w, const char *base_dir);
 
 typedef struct {
     int index;          // the request's id: echo it in the answer
     const char *src;    // as written ("pic.png", "gopher://...", "../img/a.gif")
     const char *alt;    // "" when none
     int max_w, max_h;   // the box it may take, in px
-} ui_md_image_req;      // UI_IMAGE's arg, valid during the callback only
+} ui_view_image_req;      // UI_IMAGE's arg, valid during the callback only
 ```
 
-- `ui_md_new` makes a view at `x`, `y` in `parent`, `w` x `h` pixels (0: a default
+- `ui_view_new` makes a view at `x`, `y` in `parent`, `w` x `h` pixels (0: a default
   size, 60 x 20 cells). `flags` must be 0 for now. `NULL` and `errno` on failure
   (logged).
-- `ui_md_set_text` copies `md` (`len` bytes; it need not end in NUL), parses and
+- `ui_view_set_markdown` copies `md` (`len` bytes; it need not end in NUL), parses and
   lays it out, and scrolls to the top. 0, or -1 with `errno` (`ENOMEM`); the
   old page stays when it fails.
-- `ui_md_heading_count` is the number of headings, the table of contents.
-- `ui_md_heading` gives heading `i` (0 to count - 1; else -1 with `EINVAL`): its
+- `ui_view_heading_count` is the number of headings, the table of contents.
+- `ui_view_heading` gives heading `i` (0 to count - 1; else -1 with `EINVAL`): its
   `level` (1 to 6), its plain `text` and its `anchor`, GitHub's slug
   (`hello-world`, and `intro-1` for a second "Intro"). Any out pointer may be
-  `NULL`. The strings stay valid until the next `ui_md_set_text` or until the
+  `NULL`. The strings stay valid until the next `ui_view_set_markdown` or until the
   widget is destroyed.
-- `ui_md_scroll_to_anchor` scrolls so the heading with that anchor is at the top
+- `ui_view_scroll_to_anchor` scrolls so the heading with that anchor is at the top
   (as far as the page allows). 0, or -1 with `ENOENT` when there is no such
   heading (nothing changes).
-- `ui_md_scroll` is the scroll position in pixels (0: the top);
-  `ui_md_set_scroll` sets it, clamped to the page.
-- `ui_md_find` looks for `what` in the text as shown (the same text Copy gives)
+- `ui_view_scroll` is the scroll position in pixels (0: the top);
+  `ui_view_set_scroll` sets it, clamped to the page.
+- `ui_view_find` looks for `what` in the text as shown (the same text Copy gives)
   and selects the match. It starts after the selection (before it with
   `UI_FIND_UP`), or, with no selection, at the first character on the view's top
   line (the last on its bottom line with `UI_FIND_UP`). `flags` are the Find
@@ -143,35 +143,35 @@ typedef struct {
   found, or no text yet: 0 and nothing changes. -1 with `EINVAL` for `what`
   `NULL` or empty, or unknown `flags`. The widget has no Find UI: pass the
   `ui_find_req` of `ui_find_dialog` straight through.
-- `ui_md_set_image` answers the `UI_IMAGE` with this `index`, during the callback
+- `ui_view_set_image` answers the `UI_IMAGE` with this `index`, during the callback
   or later: `fvb` is an FVB file of `n` bytes ([formats](../formats.md)), copied.
   0, or -1 with `errno`: `EINVAL` (not an index of this page, not an FVB file,
   or an index already answered), `ENOSPC` (over the view's 192 KB, or the card
   has no room: the image stays `[alt]` for good), `ENOMEM`. An answer for an
-  earlier page (`ui_md_set_text` was called since the request) is ignored and
+  earlier page (`ui_view_set_markdown` was called since the request) is ignored and
   gives 0: indexes are opaque and never repeat across pages, so just echo them.
-- `ui_md_image_failed` says there is no picture for `index`: `[alt]` stays. 0
+- `ui_view_image_failed` says there is no picture for `index`: `[alt]` stays. 0
   (also for an earlier page's index), or -1 with `EINVAL` (not this page's, or
   already answered).
-- `ui_md_images_from_files(w, base_dir)` answers every `UI_IMAGE` from files, for
+- `ui_view_images_from_files(w, base_dir)` answers every `UI_IMAGE` from files, for
   programs whose images are files (mdview, Help): `src` is relative to `base_dir`
   (an absolute `src` as is; one with a scheme, `http://...`, fails), the file is
   read whole (at most 4 MB) and converted with `img_convert` (Floyd-Steinberg, the
   view's background color, fitted to the request's box). A file that can't be
   read or converted fails the image, with one line on stderr naming file and
   reason. `base_dir` is copied; call it again when the page's folder changes,
-  before `ui_md_set_text` (the requests go out during it). `NULL` turns it off.
-  It takes the widget's `UI_IMAGE` and `UI_DESTROYED` callbacks. Add `ACE_UI_MD`
+  before `ui_view_set_markdown` (the requests go out during it). `NULL` turns it off.
+  It takes the widget's `UI_IMAGE` and `UI_DESTROYED` callbacks. Add `ACE_UI_VIEW`
   as usual: it now carries the image decoders (about 40 KB of code more; `imgsmoke`, which is little else, is 41 KB).
 
 ```c
 ui_find_req req = { .flags = UI_FIND_WRAP };
 if (ui_find_dialog_run(win, false, &req, NULL, NULL) == UI_ID_OK)
-    if (ui_md_find(view, req.what, req.flags) == 0)
+    if (ui_view_find(view, req.what, req.flags) == 0)
         ui_message_box_run(win, "Find", "Not found.", UI_MB_OK);
 ```
 
-Every function takes a widget made by `ui_md_new`; any other widget gives -1
+Every function takes a widget made by `ui_view_new`; any other widget gives -1
 with `EINVAL`. When the widget is resized or its font changes, the page is laid
 out again and the block that was at the top stays there.
 
@@ -180,7 +180,7 @@ out again and the block that was at the top stays there.
 | Event | When (`arg`) |
 |---|---|
 | `UI_LINK` | a link was followed (`const char *`, the target as written) |
-| `UI_IMAGE` | an image is wanted (`const ui_md_image_req *`): answer with `ui_md_set_image` or `ui_md_image_failed` |
+| `UI_IMAGE` | an image is wanted (`const ui_view_image_req *`): answer with `ui_view_set_image` or `ui_view_image_failed` |
 
 ## Example
 
@@ -188,7 +188,7 @@ out again and the block that was at the top stays there.
 #include <stdio.h>
 #include <string.h>
 #include <ui.h>
-#include <ui_md.h>
+#include <ui_view.h>
 
 static void on_link(ui_widget *w, int event, void *arg, void *user)
 {
@@ -196,7 +196,7 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     (void)user;
     const char *target = arg;
     if (target[0] == '#')
-        ui_md_scroll_to_anchor(w, target + 1);
+        ui_view_scroll_to_anchor(w, target + 1);
     else
         printf("link: %s\n", target);
 }
@@ -208,10 +208,10 @@ int main(void)
     if (ui_init() < 0)
         return 1;
     ui_window *win = ui_window_new("Markdown", 300, 200, 0);
-    ui_widget *md = ui_md_new(win, 10, 10, 280, 180, 0);
+    ui_widget *md = ui_view_new(win, 10, 10, 280, 180, 0);
     if (win == NULL || md == NULL)
         return 1;
-    ui_md_set_text(md, page, sizeof page - 1);
+    ui_view_set_markdown(md, page, sizeof page - 1);
     ui_on(md, UI_LINK, on_link, NULL);
     int r = ui_run();
     ui_exit();
@@ -225,19 +225,19 @@ answers later, with the same `index`):
 ```c fragment
 static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
-    const ui_md_image_req *r = arg;
+    const ui_view_image_req *r = arg;
     void *data, *fvb;
     size_t n, fvb_n;
     if (read_file(r->src, &data, &n) < 0) {        // the program's own helper
-        ui_md_image_failed(w, r->index);
+        ui_view_image_failed(w, r->index);
         return;
     }
     if (img_convert(data, n, r->max_w, r->max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS,
                     &fvb, &fvb_n, NULL, NULL) == 0) {
-        ui_md_set_image(w, r->index, fvb, fvb_n);
+        ui_view_set_image(w, r->index, fvb, fvb_n);
         free(fvb);
     } else {
-        ui_md_image_failed(w, r->index);
+        ui_view_image_failed(w, r->index);
     }
     free(data);
 }

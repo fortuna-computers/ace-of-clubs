@@ -1,6 +1,6 @@
 // Host tests for the Gopher-to-Markdown converter (programs/wm/gopherwin/gopher_md.c,
 // task 17.1b). The output goes through the Markdown view's own model
-// (sdk/ui/md/md_doc.c), so the checks are about what the view would show.
+// (sdk/ui/view/view_markdown.c), so the checks are about what the view would show.
 // Run with `make test` in kernel/.
 #include <assert.h>
 #include <errno.h>
@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "gopher_md.h"
-#include "md_internal.h"
+#include "view_internal.h"
 
 static int failures;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
@@ -24,22 +24,22 @@ static gopher_page_t *menu(const char *raw)
 }
 
 // The model of a converted menu; the Markdown is kept in *md for messages.
-static void model(const gopher_page_t *p, ui_md_doc *d, char **md, int text)
+static void model(const gopher_page_t *p, ui_view_model *d, char **md, int text)
 {
     size_t n;
     *md = text ? gmd_text(p, &n) : gmd_menu(p, &n);
     assert(*md != NULL && strlen(*md) == n);
-    assert(ui__md_parse(d, *md, n) == 0);
+    assert(ui__view_parse_markdown(d, *md, n) == 0);
 }
 
 // All the text of a paragraph's runs, a hard break as "\n".
-static void plain(const ui_md_doc *d, char *out, size_t size)
+static void plain(const ui_view_model *d, char *out, size_t size)
 {
     size_t n = 0;
     out[0] = '\0';
     for (int i = 0; i < d->nruns; i++) {
-        const ui_md_run *r = &d->runs[i];
-        if ((r->style & UI_MD_BREAK) && n + 1 < size)
+        const ui_view_run *r = &d->runs[i];
+        if ((r->style & UI_VIEW_BREAK) && n + 1 < size)
             out[n++] = '\n';
         for (uint32_t k = 0; k < r->len && n + 1 < size; k++)
             out[n++] = d->text[r->off + k];
@@ -47,11 +47,11 @@ static void plain(const ui_md_doc *d, char *out, size_t size)
     out[n] = '\0';
 }
 
-static int links_in_runs(const ui_md_doc *d)
+static int links_in_runs(const ui_view_model *d)
 {
     int seen = 0;
     for (int i = 0; i < d->nruns; i++)
-        if ((d->runs[i].style & UI_MD_LINK) && (i == 0 || d->runs[i - 1].link != d->runs[i].link))
+        if ((d->runs[i].style & UI_VIEW_LINK) && (i == 0 || d->runs[i - 1].link != d->runs[i].link))
             seen++;
     return seen;
 }
@@ -71,10 +71,10 @@ static void test_menu_links(void)
     int selectable = 0;
     for (int i = 0; i < p->n; i++)
         selectable += gopher_selectable(p, i);
-    ui_md_doc d;
+    ui_view_model d;
     char *md;
     model(p, &d, &md, 0);
-    CHECK(d.nblocks == 1 && d.blocks[0].kind == UI_MD_PARA);
+    CHECK(d.nblocks == 1 && d.blocks[0].kind == UI_VIEW_PARA);
     CHECK(d.nlinks == selectable && selectable == 6);
     CHECK(links_in_runs(&d) == selectable);
     int li = 0;
@@ -105,7 +105,7 @@ static void test_menu_links(void)
     CHECK(strstr(md, "![DIR](icon:dir) [Docs]") != NULL);
     CHECK(strstr(md, "![\\?](icon:search) [Search]") != NULL);
     CHECK(strstr(text, "Welcome") != NULL);
-    ui__md_free(&d);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
 }
@@ -123,7 +123,7 @@ static void test_icon_types(void)
         char raw[64];
         snprintf(raw, sizeof raw, "%cItem\t/x\th.org\t70\r\n", want[k].type);
         gopher_page_t *p = menu(raw);
-        ui_md_doc d;
+        ui_view_model d;
         char *md;
         model(p, &d, &md, 0);
         CHECK(d.nimgs == 1);
@@ -136,24 +136,24 @@ static void test_icon_types(void)
         }
         if (want[k].type == '3')
             CHECK(d.nlinks == 0);   // an error line is plain text after its icon
-        ui__md_free(&d);
+        ui__view_free(&d);
         free(md);
         gopher_page_free(p);
     }
     // A control byte as the type gives alt "?".
     gopher_page_t *p = menu("\x01Item\t/x\th.org\t70\r\n");
-    ui_md_doc d;
+    ui_view_model d;
     char *md;
     model(p, &d, &md, 0);
     CHECK(d.nimgs == 1 && strcmp(d.imgs[0].src, "icon:unknown") == 0 && strcmp(d.imgs[0].alt, "?") == 0);
-    ui__md_free(&d);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
     // Server text that looks like an icon stays text.
     p = menu("iSee ![x](icon:dir) here\t\t\t0\r\n");
     model(p, &d, &md, 0);
     CHECK(d.nimgs == 0);
-    ui__md_free(&d);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
 }
@@ -161,7 +161,7 @@ static void test_icon_types(void)
 static void test_info_lines(void)
 {
     gopher_page_t *p = menu("i  /\\_/\\  hi   there\t\t\t0\r\ni\t\t\t0\r\niplain text\t\t\t0\r\n");
-    ui_md_doc d;
+    ui_view_model d;
     char *md;
     model(p, &d, &md, 0);
     CHECK(d.nblocks == 1);
@@ -173,9 +173,9 @@ static void test_info_lines(void)
                        "\n" NBSP NBSP NBSP "plain text") == 0);
     int breaks = 0;
     for (int i = 0; i < d.nruns; i++)
-        breaks += (d.runs[i].style & UI_MD_BREAK) != 0;
+        breaks += (d.runs[i].style & UI_VIEW_BREAK) != 0;
     CHECK(breaks == 2);                          // three lines, even with an empty one
-    ui__md_free(&d);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
 }
@@ -193,16 +193,16 @@ static void test_markup_is_text(void)
         // An info line after another one: also checks "---" and "===" (setext).
         snprintf(raw, sizeof raw, "ifirst\t\t\t0\r\ni%s\t\t\t0\r\n", specials[k]);
         gopher_page_t *p = menu(raw);
-        ui_md_doc d;
+        ui_view_model d;
         char *md;
         model(p, &d, &md, 0);
-        if (d.nblocks != 1 || d.blocks[0].kind != UI_MD_PARA || d.blocks[0].list || d.blocks[0].quote
+        if (d.nblocks != 1 || d.blocks[0].kind != UI_VIEW_PARA || d.blocks[0].list || d.blocks[0].quote
             || d.nlinks != 0) {
             fprintf(stderr, "markup leaked for \"%s\":\n%s\n", specials[k], md);
             failures++;
         }
         for (int i = 0; i < d.nruns; i++)
-            CHECK(d.runs[i].style == 0 || d.runs[i].style == UI_MD_BREAK);
+            CHECK(d.runs[i].style == 0 || d.runs[i].style == UI_VIEW_BREAK);
         char text[512], want[512];
         plain(&d, text, sizeof text);
         // The expected text: three NBSP, then the original with its space runs as NBSP
@@ -222,7 +222,7 @@ static void test_markup_is_text(void)
             fprintf(stderr, "text differs for \"%s\":\n got  %s\n want %s\n", specials[k], text, want);
             failures++;
         }
-        ui__md_free(&d);
+        ui__view_free(&d);
         free(md);
         gopher_page_free(p);
     }
@@ -231,7 +231,7 @@ static void test_markup_is_text(void)
 static void test_selector_round_trip(void)
 {
     gopher_page_t *p = menu("0A file\t/a b<c>(d)e\th.org\t7070\r\n");
-    ui_md_doc d;
+    ui_view_model d;
     char *md;
     model(p, &d, &md, 0);
     CHECK(d.nlinks == 1);
@@ -239,7 +239,7 @@ static void test_selector_round_trip(void)
     const char *err;
     CHECK(gopher_url_parse(d.links[0], &u, &err) == 0);
     CHECK(strcmp(u.selector, "/a b<c>(d)e") == 0 && u.port == 7070 && strcmp(u.host, "h.org") == 0);
-    ui__md_free(&d);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
 }
@@ -247,7 +247,7 @@ static void test_selector_round_trip(void)
 static void test_unlinked_lines(void)
 {
     gopher_page_t *p = menu("3Not found\t\terror.host\t1\r\n2Phone book\t\th\t105\r\nZStrange\t\th\t70\r\n");
-    ui_md_doc d;
+    ui_view_model d;
     char *md;
     model(p, &d, &md, 0);
     // gopher_selectable decides: the error line has no link; CSO and the unknown
@@ -258,7 +258,7 @@ static void test_unlinked_lines(void)
     CHECK(strstr(text, "Not found") != NULL);
     CHECK(strstr(text, "Phone book") != NULL);
     CHECK(strstr(text, "Strange") != NULL);
-    ui__md_free(&d);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
 }
@@ -268,15 +268,15 @@ static void test_text_page(void)
     const char *raw = "plain\r\n  indented ``` fence\r\n````\r\nend\r\n.\r\n";
     gopher_page_t *p = gopher_page_parse(GOPHER_PARSE_TEXT, raw, strlen(raw), 0);
     assert(p != NULL);
-    ui_md_doc d;
+    ui_view_model d;
     char *md;
     model(p, &d, &md, 1);
-    CHECK(d.nblocks == 1 && d.blocks[0].kind == UI_MD_CODEBLOCK);
+    CHECK(d.nblocks == 1 && d.blocks[0].kind == UI_VIEW_CODEBLOCK);
     char text[256];
     plain(&d, text, sizeof text);
     CHECK(strcmp(text, "plain\n  indented ``` fence\n````\nend") == 0);
     CHECK(strncmp(md, "`````\n", 6) == 0);    // longest run is 4: fence of 5
-    ui__md_free(&d);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
 
@@ -305,19 +305,19 @@ static void test_notes(void)
     p = gopher_page_parse(GOPHER_PARSE_TEXT, "abc\r\n", 5, 1);
     md = gmd_text(p, &n);
     CHECK(strstr(md, "```\n\n*(cut at 1 MB)*\n") != NULL);
-    ui_md_doc d;
-    assert(ui__md_parse(&d, md, n) == 0);
-    CHECK(d.nblocks == 2 && d.blocks[1].kind == UI_MD_PARA);
-    ui__md_free(&d);
+    ui_view_model d;
+    assert(ui__view_parse_markdown(&d, md, n) == 0);
+    CHECK(d.nblocks == 2 && d.blocks[1].kind == UI_VIEW_PARA);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
 
     const char *raw = "iHi\t\t\t0\r\n";
     p = gopher_page_parse(GOPHER_PARSE_MENU, raw, strlen(raw), 1);
     md = gmd_menu(p, &n);
-    assert(ui__md_parse(&d, md, n) == 0);
+    assert(ui__view_parse_markdown(&d, md, n) == 0);
     CHECK(d.nblocks == 2);
-    ui__md_free(&d);
+    ui__view_free(&d);
     free(md);
     gopher_page_free(p);
 }
@@ -349,9 +349,9 @@ static void test_image_page(void)
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         size_t n;
         char *md = gmd_image(names[i], "gopher://h:70/I/a%20b.png", &n);
-        ui_md_doc d;
+        ui_view_model d;
         CHECK(md != NULL && strlen(md) == n);
-        CHECK(ui__md_parse(&d, md, n) == 0);
+        CHECK(ui__view_parse_markdown(&d, md, n) == 0);
         CHECK(d.nimgs == 1);
         if (d.nimgs == 1) {
             CHECK(strcmp(d.imgs[0].src, "gopher://h:70/I/a%20b.png") == 0);

@@ -345,8 +345,8 @@ test_gopher_lib_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/gopher
 TESTS += test_gopher_md
 test_gopher_md_SRC   = ../programs/wm/gopherwin/test/test_gopher_md.c ../programs/wm/gopherwin/gopher_md.c \
                        ../programs/wm/gopherwin/gopher_icons.c ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \
-                       ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
-test_gopher_md_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/gopherwin -I ../sdk/gopher -I ../sdk/ui/md -I ../sdk/md4c
+                       ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_gopher_md_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/gopherwin -I ../sdk/gopher -I ../sdk/ui/view -I ../sdk/md4c
 
 TESTS += test_gopher_icons
 test_gopher_icons_SRC   = ../programs/wm/gopherwin/test/test_gopher_icons.c ../programs/wm/gopherwin/gopher_icons.c
@@ -743,32 +743,32 @@ test_ui_term_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -I ../sdk/ui -I ../sdk/ui/term
 test_ui_term_LIBS    = $(UI_LIBS) $(B)/libvterm.a
 test_ui_term_LDFLAGS = $(UI_LDFLAGS)
 
-# The markdown tests run under UBSan, so test_ui_md compiles its own widget
+# The markdown tests run under UBSan, so test_ui_view compiles its own widget
 # objects with it instead of linking libui.a.
-TESTS += test_ui_md
-test_ui_md_SRC     = ../sdk/ui/test/test_ui_md.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
-                     $(wildcard ../sdk/ui/md/*.c) ../sdk/md4c/md4c.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c \
+TESTS += test_ui_view
+test_ui_view_SRC     = ../sdk/ui/test/test_ui_view.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
+                     $(wildcard ../sdk/ui/view/*.c) ../sdk/md4c/md4c.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c \
                      ../sdk/image/image.c ../sdk/image/image_scale.c ../sdk/image/image_quant.c ../sdk/image/image_fvb.c ../sdk/image/image_jpeg.c ../sdk/image/image_png.c ../sdk/jpegdec/jpegdec.c ../sdk/spng/spng_ace.c ../sdk/stb/stb_image.c ../kernel/lib/path.c
-test_ui_md_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui -I ../sdk/ui/md $(UI_INC) -I ../sdk/md4c \
+test_ui_view_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui -I ../sdk/ui/view $(UI_INC) -I ../sdk/md4c \
                      -I ../sdk/image -I ../sdk/stb -I ../sdk/jpegdec -I ../sdk/spng -I ../sdk/zlib/include -idirafter ../sdk/include -Dace_path_resolve=path_resolve -I ../kernel -DFIX_DIR=\"../programs/tests\"
-test_ui_md_LDFLAGS = -fsanitize=undefined $(UI_LDFLAGS)
-test_ui_md_LIBS    = $(B)/libz.a
-test_ui_md_LDLIBS  = -lm
+test_ui_view_LDFLAGS = -fsanitize=undefined $(UI_LDFLAGS)
+test_ui_view_LIBS    = $(B)/libz.a
+test_ui_view_LDLIBS  = -lm
 
-TESTS += test_ui_md_doc
-test_ui_md_doc_SRC     = ../sdk/ui/test/test_ui_md_doc.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
-test_ui_md_doc_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
-test_ui_md_doc_LDFLAGS = -fsanitize=undefined
+TESTS += test_ui_view_doc
+test_ui_view_doc_SRC     = ../sdk/ui/test/test_ui_view_doc.c ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_ui_view_doc_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/view -I ../sdk/md4c
+test_ui_view_doc_LDFLAGS = -fsanitize=undefined
 
-TESTS += test_ui_md_layout
-test_ui_md_layout_SRC     = ../sdk/ui/test/test_ui_md_layout.c ../sdk/ui/md/md_layout.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
-test_ui_md_layout_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
-test_ui_md_layout_LDFLAGS = -fsanitize=undefined
+TESTS += test_ui_view_layout
+test_ui_view_layout_SRC     = ../sdk/ui/test/test_ui_view_layout.c ../sdk/ui/view/view_layout.c ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_ui_view_layout_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/view -I ../sdk/md4c
+test_ui_view_layout_LDFLAGS = -fsanitize=undefined
 
-TESTS += test_ui_md_select
-test_ui_md_select_SRC     = ../sdk/ui/test/test_ui_md_select.c ../sdk/ui/md/md_select.c ../sdk/ui/md/md_layout.c ../sdk/ui/md/md_doc.c ../sdk/md4c/md4c.c
-test_ui_md_select_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/md -I ../sdk/md4c
-test_ui_md_select_LDFLAGS = -fsanitize=undefined
+TESTS += test_ui_view_select
+test_ui_view_select_SRC     = ../sdk/ui/test/test_ui_view_select.c ../sdk/ui/view/view_select.c ../sdk/ui/view/view_layout.c ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_ui_view_select_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/view -I ../sdk/md4c
+test_ui_view_select_LDFLAGS = -fsanitize=undefined
 
 # --- Checks that are not a compiled test ------------------------------------
 

@@ -55,7 +55,7 @@
 #include <strings.h>
 #include <ui.h>
 #include <ui_code.h>
-#include <ui_md.h>
+#include <ui_view.h>
 #include <wm_client.h>
 
 #define HID_SPACE 0x2C
@@ -1057,7 +1057,7 @@ static void md_link(ui_widget *md, int event, void *arg, void *user)
     (void)event;
     const char *target = arg;
     if (target[0] == '#')
-        ui_md_scroll_to_anchor(md, target + 1);
+        ui_view_scroll_to_anchor(md, target + 1);
     else
         ui_widget_set_text(user, target);
 }
@@ -1080,10 +1080,10 @@ static void markdown_window(void)
     if (win == NULL)
         return;
     ui_widget *label = ui_label_new(win, 10, 304, 400, 0, "(external links show here)");
-    ui_widget *md = ui_md_new(win, 10, 10, 400, 288, 0);
+    ui_widget *md = ui_view_new(win, 10, 10, 400, 288, 0);
     if (md == NULL || label == NULL)
         return;
-    ui_md_set_text(md, md_sample, sizeof md_sample - 1);
+    ui_view_set_markdown(md, md_sample, sizeof md_sample - 1);
     ui_on(md, UI_LINK, md_link, label);
     md_view = md;
     md_label = label;

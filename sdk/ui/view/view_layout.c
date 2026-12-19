@@ -1,8 +1,8 @@
-// The Markdown view's layout: a document (md_doc.c) and a width turned into
-// positioned text fragments, decorations and link boxes (md_internal.h).
+// The Markdown view's layout: a document (view_markdown.c) and a width turned into
+// positioned text fragments, decorations and link boxes (view_internal.h).
 // Pure: no drawing. The font is a monospace grid: every code point is one
 // cell of cw x ch, whatever its style.
-#include "md_internal.h"
+#include "view_internal.h"
 #include "../ui_utf8.h"
 
 #include <errno.h>
@@ -17,13 +17,13 @@
 #define RULE_SPACE 2
 #define LIST_INDENT_CELLS 2 // per list depth, before the marker column
 #define QUOTE_BAR 3         // a quote's bar width; the text starts one cell after it
-#define CODE_PAD UI_MD_CODE_PAD   // inside a code block's box
+#define CODE_PAD UI_VIEW_CODE_PAD   // inside a code block's box
 #define CELL_PADX 4         // inside a table cell
 #define CELL_PADY 2
 #define GRID 1              // table grid lines
 #define MIN_COL_CELLS 4     // a shrunk table column keeps at least this
 #define TAB_CELLS 4         // tab stops in code blocks
-#define MAX_DEPTH 255       // quote and list depths are capped here by md_doc.c
+#define MAX_DEPTH 255       // quote and list depths are capped here by view_markdown.c
 
 // The text of a paragraph, heading or table cell as pieces (runs plus the
 // generated brackets around alt text, and pictures) and then as one entry per
@@ -35,9 +35,9 @@ enum { C_CHAR, C_SPACE, C_BRK, C_PIC, C_IPIC, C_IPAD };
 typedef struct { uint32_t off; int piece; uint8_t nb, kind; } cell;
 
 typedef struct {
-    ui_md_layout *l;
-    const ui_md_doc *d;
-    const ui_md_isize *isz;             // picture sizes per doc image, or NULL
+    ui_view_layout *l;
+    const ui_view_model *d;
+    const ui_view_isize *isz;             // picture sizes per doc image, or NULL
     int cw, ch;
     bool (*has_glyph)(uint32_t, void *);
     void *ctx;
@@ -60,7 +60,7 @@ static int grow(void **p, int *cap, int need, size_t esz)
     if (need <= *cap) return 0;
     int n = *cap ? *cap : 16;
     while (n < need) n *= 2;
-    void *np = ui__md_realloc(*p, (size_t)n * esz);
+    void *np = ui__view_realloc(*p, (size_t)n * esz);
     if (!np) return ENOMEM;
     *p = np;
     *cap = n;
@@ -69,12 +69,12 @@ static int grow(void **p, int *cap, int need, size_t esz)
 
 static int gen_add(st *s, const char *t, uint32_t *off)
 {
-    ui_md_layout *l = s->l;
+    ui_view_layout *l = s->l;
     size_t n = strlen(t);
     if (l->gen_len + n + 1 > l->gen_cap) {
         size_t cap = l->gen_cap ? l->gen_cap : 64;
         while (cap < l->gen_len + n + 1) cap *= 2;
-        char *np = ui__md_realloc(l->gen, cap);
+        char *np = ui__view_realloc(l->gen, cap);
         if (!np) return ENOMEM;
         l->gen = np;
         l->gen_cap = cap;
@@ -85,7 +85,7 @@ static int gen_add(st *s, const char *t, uint32_t *off)
     return 0;
 }
 
-static const char *frag_text(const st *s, const ui_md_frag *f)
+static const char *frag_text(const st *s, const ui_view_frag *f)
 {
     return (f->gen ? s->l->gen : s->d->text) + f->off;
 }
@@ -96,10 +96,10 @@ static int add_deco(st *s, int kind, int x, int y, int w, int h)
 {
     if (x >= s->clipx || w <= 0 || h <= 0) return 0;
     if (x + w > s->clipx) w = s->clipx - x;
-    ui_md_layout *l = s->l;
+    ui_view_layout *l = s->l;
     int e = grow((void **)&l->decos, &s->decos_cap, l->ndecos + 1, sizeof *l->decos);
     if (e) return e;
-    l->decos[l->ndecos++] = (ui_md_deco){ (uint8_t)kind, x, y, w, h };
+    l->decos[l->ndecos++] = (ui_view_deco){ (uint8_t)kind, x, y, w, h };
     return 0;
 }
 
@@ -108,10 +108,10 @@ static int add_deco(st *s, int kind, int x, int y, int w, int h)
 static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style, int link,
                     int x, int y, int ncells)
 {
-    ui_md_layout *l = s->l;
-    style &= ~(unsigned)UI_MD_BREAK;
+    ui_view_layout *l = s->l;
+    style &= ~(unsigned)UI_VIEW_BREAK;
     if (s->merge >= 0) {
-        ui_md_frag *f = &l->frags[s->merge];
+        ui_view_frag *f = &l->frags[s->merge];
         if (f->y == y && f->gen == gen && f->style == style && f->link == link
             && s->merge_x == x && f->off + f->len == off) {
             f->len += len;
@@ -121,7 +121,7 @@ static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style,
     }
     int e = grow((void **)&l->frags, &s->frags_cap, l->nfrags + 1, sizeof *l->frags);
     if (e) return e;
-    l->frags[l->nfrags] = (ui_md_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, -1 };
+    l->frags[l->nfrags] = (ui_view_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, -1 };
     s->merge = l->nfrags++;
     s->merge_x = x + ncells * s->cw;
     return 0;
@@ -129,14 +129,14 @@ static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style,
 
 static int add_hit(st *s, int x, int y, int w, int h, int link)
 {
-    ui_md_layout *l = s->l;
+    ui_view_layout *l = s->l;
     if (l->nhits > 0) {
-        ui_md_hit *p = &l->hits[l->nhits - 1];
+        ui_view_hit *p = &l->hits[l->nhits - 1];
         if (p->link == link && p->y == y && p->h == h && p->x + p->w == x) { p->w += w; return 0; }
     }
     int e = grow((void **)&l->hits, &s->hits_cap, l->nhits + 1, sizeof *l->hits);
     if (e) return e;
-    l->hits[l->nhits++] = (ui_md_hit){ x, y, w, h, link };
+    l->hits[l->nhits++] = (ui_view_hit){ x, y, w, h, link };
     return 0;
 }
 
@@ -168,7 +168,7 @@ static bool has_pic(const st *s, int k)
 // become one picture piece each; the others show "[alt]" ("[]" with no alt).
 static int build_text(st *s, int blk, int first, int count, unsigned extra)
 {
-    const ui_md_doc *d = s->d;
+    const ui_view_model *d = s->d;
     int e;
     const uint32_t open = 0, close = 1;     // "[]" is the start of the gen buffer
     s->npc = s->ncl = 0;
@@ -177,13 +177,13 @@ static int build_text(st *s, int blk, int first, int count, unsigned extra)
     int img = -1, img_lo = -1, img_hi = -1; // the image whose alt runs [img_lo, img_hi) are being added
     for (int i = first;; i++) {
         for (; blk >= 0 && k < d->nimgs && d->imgs[k].block == blk && d->imgs[k].run_first == (uint32_t)i; k++) {
-            const ui_md_img *g = &d->imgs[k];
+            const ui_view_img *g = &d->imgs[k];
             if (has_pic(s, k)) {
-                bool brk = g->run_count > 0 && (d->runs[i].style & UI_MD_BREAK);
+                bool brk = g->run_count > 0 && (d->runs[i].style & UI_VIEW_BREAK);
                 if ((e = add_piece(s, (piece){ 0, 0, 0, false, brk, true, (int16_t)g->link, k }))) return e;
                 i += (int)g->run_count;
             } else if (g->run_count == 0) {
-                if ((e = add_piece(s, (piece){ open, 2, (uint8_t)(UI_MD_ALT | UI_MD_DIM | extra), true, false,
+                if ((e = add_piece(s, (piece){ open, 2, (uint8_t)(UI_VIEW_ALT | UI_VIEW_DIM | extra), true, false,
                                                false, (int16_t)g->link, k }))) return e;
             } else {
                 img = k; img_lo = i; img_hi = i + (int)g->run_count;
@@ -191,18 +191,18 @@ static int build_text(st *s, int blk, int first, int count, unsigned extra)
         }
         if (i >= first + count) break;
         if (i >= img_hi) img = -1;
-        const ui_md_run *r = &d->runs[i];
+        const ui_view_run *r = &d->runs[i];
         unsigned st_ = r->style | extra;
-        bool brk = r->style & UI_MD_BREAK;
-        if (r->style & UI_MD_ALT) {
-            st_ |= UI_MD_DIM;
-            if (i == first || !(d->runs[i - 1].style & UI_MD_ALT) || i == img_lo) {
+        bool brk = r->style & UI_VIEW_BREAK;
+        if (r->style & UI_VIEW_ALT) {
+            st_ |= UI_VIEW_DIM;
+            if (i == first || !(d->runs[i - 1].style & UI_VIEW_ALT) || i == img_lo) {
                 if ((e = add_piece(s, (piece){ open, 1, (uint8_t)st_, true, brk, false, r->link, img }))) return e;
                 brk = false;
             }
         }
         if ((e = add_piece(s, (piece){ r->off, r->len, (uint8_t)st_, false, brk, false, r->link, img }))) return e;
-        if ((r->style & UI_MD_ALT) && (i == first + count - 1 || !(d->runs[i + 1].style & UI_MD_ALT)
+        if ((r->style & UI_VIEW_ALT) && (i == first + count - 1 || !(d->runs[i + 1].style & UI_VIEW_ALT)
                                        || i + 1 == img_hi))
             if ((e = add_piece(s, (piece){ close, 1, (uint8_t)st_, true, false, false, r->link, img }))) return e;
     }
@@ -210,7 +210,7 @@ static int build_text(st *s, int blk, int first, int count, unsigned extra)
         const piece *pp = &s->pc[p];
         const char *t = (pp->gen ? s->l->gen : d->text) + pp->off;
         if (pp->pic) {
-            const ui_md_isize *z = &s->isz[pp->img];
+            const ui_view_isize *z = &s->isz[pp->img];
             if (z->h > s->ch) {                 // taller than a line: a box of its own
                 if ((e = add_cell(s, (cell){ 0, p, 0, C_PIC }))) return e;
                 continue;
@@ -246,10 +246,10 @@ static int natural_cells(const st *s)
 // link's hit box is added by finish_line, which also moves it for the alignment.
 static int add_ipic(st *s, const piece *p, int x, int y)
 {
-    ui_md_layout *l = s->l;
+    ui_view_layout *l = s->l;
     int w = s->isz[p->img].w, h = s->isz[p->img].h, e;
     if ((e = grow((void **)&l->pics, &s->pics_cap, l->npics + 1, sizeof *l->pics))) return e;
-    l->pics[l->npics++] = (ui_md_pic){ x, y + (s->ch - h) / 2, w, h, p->img };
+    l->pics[l->npics++] = (ui_view_pic){ x, y + (s->ch - h) / 2, w, h, p->img };
     l->img_y[p->img] = y;
     s->merge = -1;
     return 0;
@@ -277,13 +277,13 @@ static int place(st *s, int from, int n, int x, int y)
 // the alignment, cuts it at clipx, adds inline-code backgrounds and link hits.
 static int finish_line(st *s, int f0, int p0, int left, int right, int cells, int align, bool code_bg)
 {
-    ui_md_layout *l = s->l;
+    ui_view_layout *l = s->l;
     int cw = s->cw, e;
     int room = right - left - cells * cw;
     int dx = room <= 0 ? 0 : align == 1 ? room / 2 : align == 2 ? room : 0;
     for (int k = p0; k < l->npics; k++) l->pics[k].x += dx;
     for (int k = f0; k < l->nfrags; k++) {
-        ui_md_frag *f = &l->frags[k];
+        ui_view_frag *f = &l->frags[k];
         f->x += dx;
         if (f->x >= s->clipx) { l->nfrags = k; break; }
         int n = (int)ui__utf8_count_n(frag_text(s, f), f->len);
@@ -302,15 +302,15 @@ static int finish_line(st *s, int f0, int p0, int left, int right, int cells, in
     for (int k = f0; k <= l->nfrags; k++) {
         int fx = k < l->nfrags ? l->frags[k].x : INT_MAX;
         for (; pk < l->npics && l->pics[pk].x < fx; pk++) {
-            const ui_md_pic *pp = &l->pics[pk];
+            const ui_view_pic *pp = &l->pics[pk];
             int link = s->d->imgs[pp->img].link;
             if (link >= 0 && (e = add_hit(s, pp->x, l->img_y[pp->img], (pp->w + cw - 1) / cw * cw, s->ch, link)))
                 return e;
         }
         if (k == l->nfrags) break;
-        ui_md_frag f = l->frags[k];
+        ui_view_frag f = l->frags[k];
         int w = (int)ui__utf8_count_n(frag_text(s, &f), f.len) * cw;
-        if (code_bg && (f.style & UI_MD_CODE) && (e = add_deco(s, UI_MD_D_BOX, f.x - 1, f.y, w + 2, s->ch))) return e;
+        if (code_bg && (f.style & UI_VIEW_CODE) && (e = add_deco(s, UI_VIEW_D_BOX, f.x - 1, f.y, w + 2, s->ch))) return e;
         if (f.link >= 0 && (e = add_hit(s, f.x, f.y, w, s->ch, f.link))) return e;
     }
     s->merge = -1;
@@ -319,10 +319,10 @@ static int finish_line(st *s, int f0, int p0, int left, int right, int cells, in
 
 static int add_pic(st *s, const piece *p, int x, int y)
 {
-    ui_md_layout *l = s->l;
+    ui_view_layout *l = s->l;
     int w = s->isz[p->img].w, h = s->isz[p->img].h, e;
     if ((e = grow((void **)&l->pics, &s->pics_cap, l->npics + 1, sizeof *l->pics))) return e;
-    l->pics[l->npics++] = (ui_md_pic){ x, y, w, h, p->img };
+    l->pics[l->npics++] = (ui_view_pic){ x, y, w, h, p->img };
     l->img_y[p->img] = y;
     s->merge = -1;
     return p->link >= 0 ? add_hit(s, x, y, w, h, p->link) : 0;
@@ -333,7 +333,7 @@ static int add_pic(st *s, const piece *p, int x, int y)
 static bool in_word(const st *s, int i)
 {
     const cell *c = &s->cl[i];
-    return c->kind == C_CHAR || c->kind == C_IPIC || c->kind == C_IPAD || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_MD_CODE));
+    return c->kind == C_CHAR || c->kind == C_IPIC || c->kind == C_IPAD || (c->kind == C_SPACE && (s->pc[c->piece].style & UI_VIEW_CODE));
 }
 
 // Lays out s->cl between left and right from y: wraps at spaces (dropped at a
@@ -402,18 +402,18 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
 
 // ---- blocks ----
 
-// Code never wraps. A block wider than its text area gets a ui_md_wide and a
+// Code never wraps. A block wider than its text area gets a ui_view_wide and a
 // bar strip under the box; the widget scrolls it (16.49).
-static int code_block(st *s, const ui_md_block *b, int left, int right, int top, int *bottom)
+static int code_block(st *s, const ui_view_block *b, int left, int right, int top, int *bottom)
 {
-    const ui_md_doc *d = s->d;
-    ui_md_layout *l = s->l;
+    const ui_view_model *d = s->d;
+    ui_view_layout *l = s->l;
     int cw = s->cw, e;
     int x0 = left + CODE_PAD, y = top + CODE_PAD, col = 0, lines = 1, maxcol = 0;
     int first = l->nfrags;
     s->merge = -1;
     for (int r = b->first; r < b->first + b->count; r++) {
-        const ui_md_run *run = &d->runs[r];
+        const ui_view_run *run = &d->runs[r];
         const char *t = d->text + run->off;
         for (uint32_t i = 0; i < run->len;) {
             if (t[i] == '\n') { y += s->ch; lines++; col = 0; i++; continue; }
@@ -424,7 +424,7 @@ static int code_block(st *s, const ui_md_block *b, int left, int right, int top,
                 continue;
             }
             int n = (int)ui__utf8_step(t + i, run->len - i);
-            if ((e = add_frag(s, false, run->off + i, (uint32_t)n, run->style | UI_MD_CODE, -1, x0 + col * cw, y, 1)))
+            if ((e = add_frag(s, false, run->off + i, (uint32_t)n, run->style | UI_VIEW_CODE, -1, x0 + col * cw, y, 1)))
                 return e;
             col++;
             if (col > maxcol) maxcol = col;
@@ -437,13 +437,13 @@ static int code_block(st *s, const ui_md_block *b, int left, int right, int top,
     if (maxcol * cw > tw) {
         if ((e = grow((void **)&l->wides, &s->wides_cap, l->nwides + 1, sizeof *l->wides))) return e;
         int wi = l->nwides++;
-        l->wides[wi] = (ui_md_wide){ (int)(b - d->blocks), x0, top + CODE_PAD, tw, lines * s->ch, maxcol * cw,
+        l->wides[wi] = (ui_view_wide){ (int)(b - d->blocks), x0, top + CODE_PAD, tw, lines * s->ch, maxcol * cw,
                                      top + CODE_PAD + lines * s->ch + CODE_PAD };
         for (int k = first; k < l->nfrags; k++) l->frags[k].wide = (int16_t)wi;
-        hbar = UI_MD_HBAR_H;
+        hbar = UI_VIEW_HBAR_H;
     }
     *bottom = top + lines * s->ch + 2 * CODE_PAD + hbar;
-    return add_deco(s, UI_MD_D_BOX, left, top, right - left, *bottom - top);
+    return add_deco(s, UI_VIEW_D_BOX, left, top, right - left, *bottom - top);
 }
 
 // Column widths in cells: natural when they fit; else shrunk in proportion,
@@ -477,12 +477,12 @@ static void table_widths(const int *nat, int *w, int *fixed, int cols, int room)
     }
 }
 
-static int table(st *s, const ui_md_table *t, int left, int right, int top, int *bottom)
+static int table(st *s, const ui_view_table *t, int left, int right, int top, int *bottom)
 {
     int cw = s->cw, cols = t->cols, rows = t->rows, e = 0;
     *bottom = top;
     if (cols <= 0 || rows <= 0) return 0;
-    int *nat = ui__md_realloc(NULL, 3 * (size_t)cols * sizeof(int));
+    int *nat = ui__view_realloc(NULL, 3 * (size_t)cols * sizeof(int));
     if (!nat) return ENOMEM;
     int *w = nat + cols, *fixed = w + cols;
     for (int c = 0; c < cols; c++) nat[c] = 1;
@@ -502,23 +502,23 @@ static int table(st *s, const ui_md_table *t, int left, int right, int top, int 
     s->clipx = right;
     int y = top;
     for (int r = 0; r < rows && !e; r++) {
-        if ((e = add_deco(s, UI_MD_D_GRID, left, y, total_w, GRID))) break;
+        if ((e = add_deco(s, UI_VIEW_D_GRID, left, y, total_w, GRID))) break;
         int row_bottom = y + GRID + s->ch + 2 * CELL_PADY;
         int x = left + GRID;
         for (int c = 0; c < cols && !e; c++) {
             int k = r * cols + c, end;
             int cx = x + CELL_PADX;
-            if ((e = build_text(s, -1, t->cell_first[k], t->cell_count[k], r == 0 ? UI_MD_BOLD : 0))) break;
+            if ((e = build_text(s, -1, t->cell_first[k], t->cell_count[k], r == 0 ? UI_VIEW_BOLD : 0))) break;
             if ((e = flow(s, cx, cx + w[c] * cw, y + GRID + CELL_PADY, t->align[c], true, &end))) break;
             if (end + CELL_PADY > row_bottom) row_bottom = end + CELL_PADY;
             x += w[c] * cw + 2 * CELL_PADX + GRID;
         }
         y = row_bottom;
     }
-    if (!e) e = add_deco(s, UI_MD_D_GRID, left, y, total_w, GRID);
+    if (!e) e = add_deco(s, UI_VIEW_D_GRID, left, y, total_w, GRID);
     y += GRID;
     for (int c = 0, x = left; c <= cols && !e; c++) {
-        e = add_deco(s, UI_MD_D_GRID, x, top, GRID, y - top);
+        e = add_deco(s, UI_VIEW_D_GRID, x, top, GRID, y - top);
         if (c < cols) x += GRID + w[c] * cw + 2 * CELL_PADX;
     }
     s->clipx = INT_MAX;
@@ -528,19 +528,19 @@ static int table(st *s, const ui_md_table *t, int left, int right, int top, int 
 }
 
 // The list marker of block b at its first line, ending at text x left.
-static int marker(st *s, const ui_md_block *b, int x, int y, int maxdigits)
+static int marker(st *s, const ui_view_block *b, int x, int y, int maxdigits)
 {
     int e;
     uint32_t off;
     char buf[24];
     s->merge = -1;
-    if (b->marker == UI_MD_TASK || b->marker == UI_MD_TASK_DONE) {
+    if (b->marker == UI_VIEW_TASK || b->marker == UI_VIEW_TASK_DONE) {
         int sz = (s->cw < s->ch ? s->cw : s->ch) - 1;
         if (sz < 1) sz = 1;
-        return add_deco(s, b->marker == UI_MD_TASK ? UI_MD_D_CHECK : UI_MD_D_CHECKED,
+        return add_deco(s, b->marker == UI_VIEW_TASK ? UI_VIEW_D_CHECK : UI_VIEW_D_CHECKED,
                         x, y + (s->ch - sz) / 2, sz, sz);
     }
-    if (b->marker == UI_MD_NUMBER) {
+    if (b->marker == UI_VIEW_NUMBER) {
         int n = snprintf(buf, sizeof buf, "%d.", b->number);
         x += (maxdigits + 1 - n) * s->cw;
     } else {
@@ -557,13 +557,13 @@ static int marker(st *s, const ui_md_block *b, int x, int y, int maxdigits)
 }
 
 // The widest number of the ordered list that block i starts (depth L).
-static int list_digits(const ui_md_doc *d, int i, int L)
+static int list_digits(const ui_view_model *d, int i, int L)
 {
     int best = 1;
     for (int j = i; j < d->nblocks && d->blocks[j].list >= L; j++) {
-        const ui_md_block *b = &d->blocks[j];
+        const ui_view_block *b = &d->blocks[j];
         if (b->list != L || !b->marker) continue;
-        if (b->marker != UI_MD_NUMBER) break;
+        if (b->marker != UI_VIEW_NUMBER) break;
         char buf[24];
         int n = snprintf(buf, sizeof buf, "%d", b->number);
         if (n > best) best = n;
@@ -577,20 +577,20 @@ static int close_bars(st *s, int depth)
     for (; s->nbars > depth; s->nbars--) {
         int k = s->nbars;
         int x = PAD + (k - 1) * (QUOTE_BAR + s->cw);
-        if ((e = add_deco(s, UI_MD_D_BAR, x, s->bar_top[k], QUOTE_BAR, s->bar_bottom[k] - s->bar_top[k]))) return e;
+        if ((e = add_deco(s, UI_VIEW_D_BAR, x, s->bar_top[k], QUOTE_BAR, s->bar_bottom[k] - s->bar_top[k]))) return e;
     }
     return 0;
 }
 
 static int block(st *s, int i, int *y)
 {
-    const ui_md_doc *d = s->d;
-    const ui_md_block *b = &d->blocks[i];
-    ui_md_layout *l = s->l;
+    const ui_view_model *d = s->d;
+    const ui_view_block *b = &d->blocks[i];
+    ui_view_layout *l = s->l;
     int cw = s->cw, ch = s->ch, e;
     if (i > 0) {
         bool tight = b->tight && b->list > 0 && d->blocks[i - 1].list > 0;
-        *y += b->kind == UI_MD_HEADING && b->level == 1 ? ch : tight ? 0 : ch / 2;
+        *y += b->kind == UI_VIEW_HEADING && b->level == 1 ? ch : tight ? 0 : ch / 2;
     }
     int top = *y, bottom = top;
     l->block_y[i] = top;
@@ -602,8 +602,8 @@ static int block(st *s, int i, int *y)
     int L = b->list, digits = 1, mcol = 0;
     for (int k = L + 1; k <= MAX_DEPTH; k++) s->lastmark[k] = 0;
     if (L > 0 && b->marker) {
-        if (b->marker == UI_MD_NUMBER) {
-            if (s->lastmark[L] != UI_MD_NUMBER) s->digits[L] = list_digits(d, i, L);
+        if (b->marker == UI_VIEW_NUMBER) {
+            if (s->lastmark[L] != UI_VIEW_NUMBER) s->digits[L] = list_digits(d, i, L);
             digits = s->digits[L];
             mcol = (digits + 2) * cw;
         } else {
@@ -621,29 +621,29 @@ static int block(st *s, int i, int *y)
 
     int first_y = top;
     switch (b->kind) {
-    case UI_MD_PARA:
-    case UI_MD_HEADING: {
+    case UI_VIEW_PARA:
+    case UI_VIEW_HEADING: {
         unsigned extra = 0;
-        if (b->kind == UI_MD_HEADING) extra = UI_MD_BOLD | (b->level >= 4 ? UI_MD_DIM : 0);
+        if (b->kind == UI_VIEW_HEADING) extra = UI_VIEW_BOLD | (b->level >= 4 ? UI_VIEW_DIM : 0);
         if ((e = build_text(s, i, b->first, b->count, extra))) return e;
         if ((e = flow(s, left, right, top, 0, true, &bottom))) return e;
-        if (b->kind == UI_MD_HEADING && b->level <= 2) {
+        if (b->kind == UI_VIEW_HEADING && b->level <= 2) {
             int h = b->level == 1 ? H1_RULE : 1;
             bottom += RULE_SPACE;
-            if ((e = add_deco(s, UI_MD_D_RULE, left, bottom, right - left, h))) return e;
+            if ((e = add_deco(s, UI_VIEW_D_RULE, left, bottom, right - left, h))) return e;
             bottom += h;
         }
         break;
     }
-    case UI_MD_CODEBLOCK:
+    case UI_VIEW_CODEBLOCK:
         first_y = top + CODE_PAD;
         if ((e = code_block(s, b, left, right, top, &bottom))) return e;
         break;
-    case UI_MD_RULE:
-        if ((e = add_deco(s, UI_MD_D_RULE, left, top + ch / 2, right - left, 1))) return e;
+    case UI_VIEW_RULE:
+        if ((e = add_deco(s, UI_VIEW_D_RULE, left, top + ch / 2, right - left, 1))) return e;
         bottom = top + ch;
         break;
-    case UI_MD_TABLE:
+    case UI_VIEW_TABLE:
         first_y = top + GRID + CELL_PADY;
         if (b->table >= 0 && (e = table(s, &d->tables[b->table], left, right, top, &bottom))) return e;
         break;
@@ -660,7 +660,7 @@ static int block(st *s, int i, int *y)
 
 // ---- public ----
 
-void ui__md_layout_free(ui_md_layout *l)
+void ui__view_layout_free(ui_view_layout *l)
 {
     free(l->frags);
     free(l->decos);
@@ -676,12 +676,12 @@ void ui__md_layout_free(ui_md_layout *l)
 
 static int frag_cmp(const void *a, const void *b)
 {
-    const ui_md_frag *p = a, *q = b;
+    const ui_view_frag *p = a, *q = b;
     if (p->y != q->y) return p->y < q->y ? -1 : 1;
     return (p->x > q->x) - (p->x < q->x);
 }
 
-int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, const ui_md_isize *isz, int width,
+int ui__view_layout(ui_view_layout *l, const ui_view_model *d, const ui_view_isize *isz, int width,
                   int cw, int ch, bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx)
 {
     memset(l, 0, sizeof *l);
@@ -689,7 +689,7 @@ int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, const ui_md_isize *isz, i
     l->width = width;
     l->cw = cw;
     l->ch = ch;
-    st *s = ui__md_realloc(NULL, sizeof *s);
+    st *s = ui__view_realloc(NULL, sizeof *s);
     if (!s) return ENOMEM;
     memset(s, 0, sizeof *s);            // big (per-depth arrays): no compound literal on the stack
     s->l = l; s->d = d; s->isz = isz; s->cw = cw; s->ch = ch;
@@ -697,9 +697,9 @@ int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, const ui_md_isize *isz, i
     s->clipx = INT_MAX; s->merge = -1;
     uint32_t brackets;
     int e = gen_add(s, "[]", &brackets);
-    l->block_y = ui__md_realloc(NULL, ((size_t)d->nblocks + 1) * sizeof(int));
-    l->heading_y = ui__md_realloc(NULL, ((size_t)d->nheadings + 1) * sizeof(int));
-    l->img_y = ui__md_realloc(NULL, ((size_t)d->nimgs + 1) * sizeof(int));
+    l->block_y = ui__view_realloc(NULL, ((size_t)d->nblocks + 1) * sizeof(int));
+    l->heading_y = ui__view_realloc(NULL, ((size_t)d->nheadings + 1) * sizeof(int));
+    l->img_y = ui__view_realloc(NULL, ((size_t)d->nimgs + 1) * sizeof(int));
     if (!e && (!l->block_y || !l->heading_y || !l->img_y)) e = ENOMEM;
     for (int k = 0; !e && k < d->nimgs; k++) l->img_y[k] = -1;
     int y = PAD;
@@ -709,7 +709,7 @@ int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, const ui_md_isize *isz, i
     free(s->cl);
     free(s);
     if (e) {
-        ui__md_layout_free(l);
+        ui__view_layout_free(l);
         return e;
     }
     for (int h = 0; h < d->nheadings; h++) l->heading_y[h] = l->block_y[d->headings[h].block];
@@ -722,7 +722,7 @@ int ui__md_layout(ui_md_layout *l, const ui_md_doc *d, const ui_md_isize *isz, i
     return 0;
 }
 
-int ui__md_first_frag_at(const ui_md_layout *l, int y)
+int ui__view_first_frag_at(const ui_view_layout *l, int y)
 {
     int lo = 0, hi = l->nfrags;
     while (lo < hi) {
@@ -733,25 +733,25 @@ int ui__md_first_frag_at(const ui_md_layout *l, int y)
     return lo;
 }
 
-int ui__md_y_of(const ui_md_layout *l, uint32_t off)
+int ui__view_y_of(const ui_view_layout *l, uint32_t off)
 {
-    int i = ui__md_frag_of(l, off);
+    int i = ui__view_frag_of(l, off);
     return i < 0 ? -1 : l->frags[i].y;
 }
 
-int ui__md_frag_of(const ui_md_layout *l, uint32_t off)
+int ui__view_frag_of(const ui_view_layout *l, uint32_t off)
 {
     for (int i = 0; i < l->nfrags; i++) {
-        const ui_md_frag *f = &l->frags[i];
+        const ui_view_frag *f = &l->frags[i];
         if (!f->gen && f->off <= off && off < f->off + f->len) return i;
     }
     return -1;
 }
 
-int ui__md_hit_at(const ui_md_layout *l, int x, int y)
+int ui__view_hit_at(const ui_view_layout *l, int x, int y)
 {
     for (int i = 0; i < l->nhits; i++) {
-        const ui_md_hit *h = &l->hits[i];
+        const ui_view_hit *h = &l->hits[i];
         if (x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h) return h->link;
     }
     return -1;

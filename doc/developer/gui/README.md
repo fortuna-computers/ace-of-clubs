@@ -8,5 +8,5 @@ Writing programs with windows.
 - [Widgets](widgets.md): the widgets at a glance
 - [Widget reference](ui-widgets.md): every widget's functions
 - [ui_term.h](ui-term.md): the terminal widget
-- [ui_md.h](ui-md.md): the Markdown view
+- [ui_view.h](ui-view.md): the Markdown view
 - [ui_code.h](ui-code.md): the code editor

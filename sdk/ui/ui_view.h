@@ -3,7 +3,7 @@
 // tables, links, bold, italic, strikethrough, images; raw HTML as text). For
 // the viewer and the Help app.
 //
-// Compiled apart from the ui_*.c files (ACE_UI_MD in the SDK's recipes:
+// Compiled apart from the ui_*.c files (ACE_UI_VIEW in the SDK's recipes:
 // these sources, md4c and the widget library), so programs without a
 // Markdown view don't carry md4c.
 //
@@ -24,19 +24,19 @@
 // -1 and errno EFBIG over 64 KB, nothing copied) and UI_EDIT_SELECT_ALL, and
 // gives 0 for Cut and Paste. The copy is the text as shown, not the Markdown:
 // a blank line between blocks, tabs between table cells, list markers kept.
-// ui_md_set_text clears the selection.
+// ui_view_set_markdown clears the selection.
 //
 // The widget does no navigation: every link is sent, "#anchor" ones too. The
-// program decides (ui_md_scroll_to_anchor, open a file, nothing) and keeps
-// any Back history, with ui_md_scroll and ui_md_set_scroll.
+// program decides (ui_view_scroll_to_anchor, open a file, nothing) and keeps
+// any Back history, with ui_view_scroll and ui_view_set_scroll.
 //
 // Images (17.6c): the widget does no I/O for them either. An image shows as
 // "[alt]" (dim; "[]" with no alt) until the program gives its picture. When
 // an image first comes within one view height of the visible part, the
 // widget sends UI_IMAGE once (per image and page); the program answers, in
-// the callback or later (after a fetch), with ui_md_set_image (an FVB file,
+// the callback or later (after a fetch), with ui_view_set_image (an FVB file,
 // e.g. from <image.h>'s img_convert with the request's max_w x max_h) or
-// ui_md_image_failed. Images with the same src on a page are asked once (the
+// ui_view_image_failed. Images with the same src on a page are asked once (the
 // first one's index; answering another's is EINVAL) and share one card slot and
 // one budget charge. A picture no taller than a line of text sits in the text,
 // like a character (it wraps like a word); a taller one is a box of its own
@@ -46,7 +46,7 @@
 // that, or when the card has no room, the image stays "[alt]". Images in
 // table cells always show "[alt]" and are never asked for. The widget keeps
 // a copy of each FVB and uploads it again when the card forgets its images
-// (UI_LOST); ui_md_set_text and the widget's destruction free them.
+// (UI_LOST); ui_view_set_markdown and the widget's destruction free them.
 #pragma once
 
 #include "ui.h"
@@ -55,26 +55,26 @@
 // NULL and errno on failure (logged). The font is the widget's
 // (ui_widget_set_font, built-in fonts only); bold and italic are drawn by
 // overstriking and slanting it.
-ui_widget *ui_md_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
+ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
 
 // Copies md (len bytes, need not end in NUL), parses and lays it out, and
 // scrolls to the top. 0, or -1 and errno (ENOMEM; the old page stays).
-int ui_md_set_text(ui_widget *w, const char *md, size_t len);
+int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);
 
 // The table of contents: the headings in document order. i from 0 to
-// ui_md_heading_count - 1 (else -1, EINVAL). level is 1-6, anchor is GitHub's
+// ui_view_heading_count - 1 (else -1, EINVAL). level is 1-6, anchor is GitHub's
 // slug ("hello-world", "intro-1"). Any out pointer may be NULL. The strings
-// stay valid until the next ui_md_set_text or the widget's destruction.
-int ui_md_heading_count(ui_widget *w);
-int ui_md_heading(ui_widget *w, int i, int *level, const char **text, const char **anchor);
+// stay valid until the next ui_view_set_markdown or the widget's destruction.
+int ui_view_heading_count(ui_widget *w);
+int ui_view_heading(ui_widget *w, int i, int *level, const char **text, const char **anchor);
 
 // Scroll so the heading with this anchor is at the top (or as far as the page
 // allows). 0, or -1 and ENOENT (nothing changes).
-int ui_md_scroll_to_anchor(ui_widget *w, const char *anchor);
+int ui_view_scroll_to_anchor(ui_widget *w, const char *anchor);
 
 // The scroll position in pixels (0: the top); set clamps it to the page.
-int ui_md_scroll(ui_widget *w);
-int ui_md_set_scroll(ui_widget *w, int y);
+int ui_view_scroll(ui_widget *w);
+int ui_view_set_scroll(ui_widget *w, int y);
 
 // UI_IMAGE's argument, valid during the callback only.
 typedef struct {
@@ -82,18 +82,18 @@ typedef struct {
     const char *src;    // as written ("pic.png", "gopher://...", "../img/a.gif")
     const char *alt;    // "" when none
     int max_w, max_h;   // the box it may take, in px: the view's text width, 480
-} ui_md_image_req;
+} ui_view_image_req;
 
 // The answer to a UI_IMAGE, during the callback or later. fvb: an FVB file
 // (n bytes, copied). 0, or -1 and errno: EINVAL (bad index, not an FVB,
 // index already answered), ENOSPC (over the view's budget, or the card has
 // no room: the image stays "[alt]"). Ignored (0) when the page changed
-// since the request: index answers are per ui_md_set_text.
-int ui_md_set_image(ui_widget *w, int index, const void *fvb, size_t n);
+// since the request: index answers are per ui_view_set_markdown.
+int ui_view_set_image(ui_widget *w, int index, const void *fvb, size_t n);
 
 // No image for index: "[alt]" stays. 0 (also for a page changed since), or
 // -1 and EINVAL (bad index, already answered).
-int ui_md_image_failed(ui_widget *w, int index);
+int ui_view_image_failed(ui_widget *w, int index);
 
 // Answer every UI_IMAGE of w from files: src relative to base_dir (an
 // absolute src as is; a src with a scheme, "x://...", fails), read whole
@@ -103,8 +103,8 @@ int ui_md_image_failed(ui_widget *w, int index);
 // the file and the reason). base_dir is copied; call again when the page's
 // folder changes. NULL turns it off. 0, or -1 and errno. It uses w's UI_IMAGE
 // and UI_DESTROYED callbacks (a program using this sets no UI_IMAGE of its
-// own). The program adds ACE_UI_MD (it carries the image decoders).
-int ui_md_images_from_files(ui_widget *w, const char *base_dir);
+// own). The program adds ACE_UI_VIEW (it carries the image decoders).
+int ui_view_images_from_files(ui_widget *w, const char *base_dir);
 
 // Look for what in the text as shown (the same text Copy gives), starting
 // after the selection (before it with UI_FIND_UP), or at the top of the view
@@ -112,4 +112,4 @@ int ui_md_images_from_files(ui_widget *w, const char *base_dir);
 // UI_FIND_WRAP. Found: the match is selected and scrolled into view, 1.
 // Not found: 0, nothing changes. -1 and errno (EINVAL: what empty or NULL,
 // or other flags).
-int ui_md_find(ui_widget *w, const char *what, unsigned flags);
+int ui_view_find(ui_widget *w, const char *what, unsigned flags);

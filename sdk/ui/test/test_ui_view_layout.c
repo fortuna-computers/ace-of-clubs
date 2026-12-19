@@ -1,6 +1,6 @@
-// Host tests for the Markdown view's layout (sdk/ui/md/md_layout.c, task
+// Host tests for the Markdown view's layout (sdk/ui/view/view_layout.c, task
 // 9.2.18b). Run with `make test` in kernel/. Documents are built from Markdown
-// with ui__md_parse; the cell is 7x14 and the page padding 4 unless said.
+// with ui__view_parse_markdown; the cell is 7x14 and the page padding 4 unless said.
 //
 // frags() renders the fragments as "y x "text" flags" joined by "; ", flags
 // being b i c s a d (bold, italic, code, strike, alt, dim), L<n> for a link
@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "md_internal.h"
+#include "view_internal.h"
 #include "../ui_utf8.h"
 
 #define CW 7
@@ -24,17 +24,17 @@ static int failures;
 
 static bool fancy_font(uint32_t cp, void *ctx) { (void)cp; (void)ctx; return true; }
 
-static ui_md_doc doc;
-static ui_md_layout lay;
+static ui_view_model doc;
+static ui_view_layout lay;
 
-static const ui_md_isize *pic_sizes;    // for lay_out; NULL: no pictures
+static const ui_view_isize *pic_sizes;    // for lay_out; NULL: no pictures
 
 static void lay_out(const char *src, int width, bool fancy)
 {
-    ui__md_layout_free(&lay);
-    ui__md_free(&doc);
-    assert(ui__md_parse(&doc, src, strlen(src)) == 0);
-    assert(ui__md_layout(&lay, &doc, pic_sizes, width, CW, CH, fancy ? fancy_font : NULL, NULL) == 0);
+    ui__view_layout_free(&lay);
+    ui__view_free(&doc);
+    assert(ui__view_parse_markdown(&doc, src, strlen(src)) == 0);
+    assert(ui__view_layout(&lay, &doc, pic_sizes, width, CW, CH, fancy ? fancy_font : NULL, NULL) == 0);
     for (int k = 1; k < lay.nfrags; k++)      // y order, then x
         assert(lay.frags[k - 1].y < lay.frags[k].y
                || (lay.frags[k - 1].y == lay.frags[k].y && lay.frags[k - 1].x < lay.frags[k].x));
@@ -45,16 +45,16 @@ static const char *frags(void)
     static char out[8192];
     out[0] = 0;
     for (int i = 0; i < lay.nfrags; i++) {
-        const ui_md_frag *f = &lay.frags[i];
+        const ui_view_frag *f = &lay.frags[i];
         const char *t = (f->gen ? lay.gen : doc.text) + f->off;
         char fl[32] = "";
-        if (f->style & UI_MD_BOLD) strcat(fl, "b");
-        if (f->style & UI_MD_ITALIC) strcat(fl, "i");
-        if (f->style & UI_MD_CODE) strcat(fl, "c");
-        if (f->style & UI_MD_STRIKE) strcat(fl, "s");
-        if (f->style & UI_MD_ALT) strcat(fl, "a");
-        if (f->style & UI_MD_DIM) strcat(fl, "d");
-        assert(!(f->style & UI_MD_BREAK));
+        if (f->style & UI_VIEW_BOLD) strcat(fl, "b");
+        if (f->style & UI_VIEW_ITALIC) strcat(fl, "i");
+        if (f->style & UI_VIEW_CODE) strcat(fl, "c");
+        if (f->style & UI_VIEW_STRIKE) strcat(fl, "s");
+        if (f->style & UI_VIEW_ALT) strcat(fl, "a");
+        if (f->style & UI_VIEW_DIM) strcat(fl, "d");
+        assert(!(f->style & UI_VIEW_BREAK));
         if (f->link >= 0) sprintf(fl + strlen(fl), "L%d", f->link);
         if (f->gen) strcat(fl, "g");
         sprintf(out + strlen(out), "%s%d %d \"%.*s\"%s%s", i ? "; " : "", f->y, f->x, (int)f->len, t,
@@ -80,7 +80,7 @@ static int count_decos(int kind)
     return n;
 }
 
-static const ui_md_deco *deco(int kind, int nth)
+static const ui_view_deco *deco(int kind, int nth)
 {
     for (int i = 0; i < lay.ndecos; i++)
         if (lay.decos[i].kind == kind && nth-- == 0) return &lay.decos[i];
@@ -105,7 +105,7 @@ static void test_paragraphs(void)
     expect("one\n\ntwo", 200, "4 4 \"one\"; 25 4 \"two\"");   // gap ch/2
 }
 
-static void expect_pics(const char *src, const ui_md_isize *isz, const char *want)
+static void expect_pics(const char *src, const ui_view_isize *isz, const char *want)
 {
     pic_sizes = isz;
     expect(src, 200, want);
@@ -115,7 +115,7 @@ static void expect_pics(const char *src, const ui_md_isize *isz, const char *wan
 // 17.1h1: a picture no taller than a line sits in the text like a character.
 static void test_inline_pictures(void)
 {
-    const ui_md_isize ic[] = { { 12, 12 } }, eq[] = { { 14, 14 } }, tall[] = { { 14, 15 } };
+    const ui_view_isize ic[] = { { 12, 12 } }, eq[] = { { 14, 14 } }, tall[] = { { 14, 15 } };
     // Between two words: on the line, 2 cells wide, centered; the text moves over.
     expect_pics("a ![p](x) b", ic, "4 4 \"a \"; 4 32 \" b\"");
     CHECK(lay.npics == 1 && lay.pics[0].x == 4 + 2 * CW && lay.pics[0].y == 4 + 1 && lay.pics[0].w == 12);
@@ -137,7 +137,7 @@ static void test_inline_pictures(void)
 
 static void test_inline_wrap(void)
 {
-    const ui_md_isize ic[] = { { 12, 12 } };
+    const ui_view_isize ic[] = { { 12, 12 } };
     pic_sizes = ic;
     // Width 60: the text area is 52 px, 7 cells.
     expect("abcd ![p](x)z", 60, "4 4 \"abcd\"; 18 18 \"z\"");
@@ -146,7 +146,7 @@ static void test_inline_wrap(void)
     CHECK(lay.npics == 1 && lay.pics[0].y == 19 && lay.pics[0].x == 4);
     pic_sizes = NULL;
     // Wider than the line, not taller than ch: alone on its line, whole.
-    const ui_md_isize wide[] = { { 100, 10 } };
+    const ui_view_isize wide[] = { { 100, 10 } };
     pic_sizes = wide;
     expect("ab ![p](x) cd", 60, "4 4 \"ab\"; 32 4 \"cd\"");
     CHECK(lay.npics == 1 && lay.pics[0].w == 100 && lay.pics[0].y == 4 + 14 + 2 && lay.img_y[0] == 18);
@@ -155,7 +155,7 @@ static void test_inline_wrap(void)
 
 static void test_pictures(void)
 {
-    const ui_md_isize one[] = { { 20, 30 } }, none[] = { { 0, 0 } };
+    const ui_view_isize one[] = { { 20, 30 } }, none[] = { { 0, 0 } };
     // A picture is lines of its own: the text breaks before and after it.
     expect_pics("a ![p](x) b", one, "4 4 \"a\"; 48 4 \"b\"");
     CHECK(lay.npics == 1 && lay.pics[0].x == 4 && lay.pics[0].y == 18 && lay.pics[0].w == 20
@@ -174,16 +174,16 @@ static void test_pictures(void)
     expect("![a](x)![b](y)", 200,
            "4 4 \"[\" adg; 4 11 \"a\" ad; 4 18 \"]\" adg; 4 25 \"[\" adg; 4 32 \"b\" ad; 4 39 \"]\" adg");
     // The first set, the second not.
-    const ui_md_isize two[] = { { 10, 20 }, { 0, 0 } };
+    const ui_view_isize two[] = { { 10, 20 }, { 0, 0 } };
     expect_pics("![a](x)![b](y)", two, "24 4 \"[\" adg; 24 11 \"b\" ad; 24 18 \"]\" adg");
     CHECK(lay.img_y[0] == 4 && lay.img_y[1] == 24);
     // A linked picture is a link box; Tab order is document order.
     expect_pics("[t](v) [![p](x)](u)", one, "4 4 \"t\" L0");
     CHECK(lay.nhits == 2 && lay.hits[1].link == 1 && lay.hits[1].x == 4 && lay.hits[1].y == 18
           && lay.hits[1].w == 20 && lay.hits[1].h == 30);
-    CHECK(ui__md_hit_at(&lay, 10, 40) == 1 && ui__md_hit_at(&lay, 30, 40) == -1);
+    CHECK(ui__view_hit_at(&lay, 10, 40) == 1 && ui__view_hit_at(&lay, 30, 40) == -1);
     // Wider than the text: kept whole (the widget clips it).
-    const ui_md_isize wide[] = { { 500, 20 } };
+    const ui_view_isize wide[] = { { 500, 20 } };
     expect_pics("![p](x)", wide, "");
     CHECK(lay.npics == 1 && lay.pics[0].w == 500);
     // In a list item: at the item's text left.
@@ -195,8 +195,8 @@ static void test_headings(void)
 {
     expect("# A\n## B\n### C\n#### D", 200,
            "4 4 \"A\" b; 29 4 \"B\" b; 53 4 \"C\" b; 74 4 \"D\" bd");
-    CHECK(count_decos(UI_MD_D_RULE) == 2);
-    const ui_md_deco *r1 = deco(UI_MD_D_RULE, 0), *r2 = deco(UI_MD_D_RULE, 1);
+    CHECK(count_decos(UI_VIEW_D_RULE) == 2);
+    const ui_view_deco *r1 = deco(UI_VIEW_D_RULE, 0), *r2 = deco(UI_VIEW_D_RULE, 1);
     CHECK(r1->y == 4 + 14 + 2 && r1->h == 2 && r1->x == 4 && r1->w == 192);
     CHECK(r2->y == 29 + 14 + 2 && r2->h == 1);
     // H1 after text gets ch above, not ch/2.
@@ -216,19 +216,19 @@ static void test_code(void)
     strcat(src, "\n```");
     lay_out(src, 300, false);
     CHECK(lay.nfrags == 1 && lay.frags[0].len == 100);
-    CHECK(lay.frags[0].x == 8 && lay.frags[0].y == 8 && (lay.frags[0].style & UI_MD_CODE));
+    CHECK(lay.frags[0].x == 8 && lay.frags[0].y == 8 && (lay.frags[0].style & UI_VIEW_CODE));
     CHECK(lay.nwides == 1 && lay.frags[0].wide == 0);
-    const ui_md_wide *wd = &lay.wides[0];
+    const ui_view_wide *wd = &lay.wides[0];
     CHECK(wd->block == 0 && wd->x == 8 && wd->y == 8 && wd->w == 284 && wd->h == CH);
     CHECK(wd->content_w == 100 * CW && wd->bar_y == 8 + CH + 4);
-    const ui_md_deco *box = deco(UI_MD_D_BOX, 0);
-    CHECK(count_decos(UI_MD_D_BOX) == 1 && box->x == 4 && box->y == 4 && box->w == 292
-          && box->h == CH + 8 + UI_MD_HBAR_H);
-    CHECK(lay.height == 4 + CH + 8 + UI_MD_HBAR_H + 4);
+    const ui_view_deco *box = deco(UI_VIEW_D_BOX, 0);
+    CHECK(count_decos(UI_VIEW_D_BOX) == 1 && box->x == 4 && box->y == 4 && box->w == 292
+          && box->h == CH + 8 + UI_VIEW_HBAR_H);
+    CHECK(lay.height == 4 + CH + 8 + UI_VIEW_HBAR_H + 4);
     // A line that fits (even exactly): no bar, as before.
     lay_out("```\nabc\n```", 300, false);
     CHECK(lay.nwides == 0 && lay.frags[0].wide == -1);
-    box = deco(UI_MD_D_BOX, 0);
+    box = deco(UI_VIEW_D_BOX, 0);
     CHECK(box->h == CH + 8 && lay.height == 4 + CH + 8 + 4);
     memset(src, 0, sizeof src);
     strcpy(src, "```\n");
@@ -266,13 +266,13 @@ static void test_code(void)
     int nw = 0, nn = 0;
     for (int i = 0; i < lay.nfrags; i++) { if (lay.frags[i].wide >= 0) nw++; else nn++; }
     CHECK(nw == 2 && nn == 3);
-    CHECK(ui__md_frag_of(&lay, 0) == 0 && ui__md_frag_of(&lay, 1000000) == -1);
+    CHECK(ui__view_frag_of(&lay, 0) == 0 && ui__view_frag_of(&lay, 1000000) == -1);
     // A tab at column 1 skips to column 4 (3 spaces); an empty line takes a line.
     expect("```\na\tb\n\nc\n```", 300, "8 8 \"a\" c; 8 36 \"b\" c; 36 8 \"c\" c");
     // Inline code: a background 1 px wider each side.
     expect("a `bc` d", 200, "4 4 \"a \"; 4 18 \"bc\" c; 4 32 \" d\"");
-    box = deco(UI_MD_D_BOX, 0);
-    CHECK(count_decos(UI_MD_D_BOX) == 1 && box->x == 17 && box->w == 16 && box->y == 4 && box->h == 14);    // A span with spaces stays on one line (16.40): it moves whole to the next.
+    box = deco(UI_VIEW_D_BOX, 0);
+    CHECK(count_decos(UI_VIEW_D_BOX) == 1 && box->x == 17 && box->w == 16 && box->y == 4 && box->h == 14);    // A span with spaces stays on one line (16.40): it moves whole to the next.
     expect("aaaaaa `bb cc`", 78, "4 4 \"aaaaaa\"; 18 4 \"bb cc\" c");
     // ... unless it is wider than the line: then it breaks like a long word.
     expect("`aa bb cc dd`", 78, "4 4 \"aa bb cc d\" c; 18 4 \"d\" c");
@@ -294,8 +294,8 @@ static void test_lists(void)
     expect("1. a\n\n   more", 300, "4 18 \"1.\" g; 4 39 \"a\"; 25 39 \"more\"");
     // Task items: drawn boxes in the marker column.
     expect("- [ ] a\n- [x] b", 300, "4 32 \"a\"; 18 32 \"b\"");
-    CHECK(count_decos(UI_MD_D_CHECK) == 1 && count_decos(UI_MD_D_CHECKED) == 1);
-    const ui_md_deco *c = deco(UI_MD_D_CHECKED, 0);
+    CHECK(count_decos(UI_VIEW_D_CHECK) == 1 && count_decos(UI_VIEW_D_CHECKED) == 1);
+    const ui_view_deco *c = deco(UI_VIEW_D_CHECKED, 0);
     CHECK(c->x == 18 && c->y == 18 + 4 && c->w == 6 && c->h == 6);
     // A list after a paragraph has the block gap.
     expect("p\n\n- a", 300, "4 4 \"p\"; 25 18 \"*\" g; 25 32 \"a\"");
@@ -304,14 +304,14 @@ static void test_lists(void)
 static void test_quotes(void)
 {
     expect("> a\n>\n> b", 200, "4 14 \"a\"; 25 14 \"b\"");
-    CHECK(count_decos(UI_MD_D_BAR) == 1);
-    const ui_md_deco *bar = deco(UI_MD_D_BAR, 0);
+    CHECK(count_decos(UI_VIEW_D_BAR) == 1);
+    const ui_view_deco *bar = deco(UI_VIEW_D_BAR, 0);
     CHECK(bar->x == 4 && bar->w == 3 && bar->y == 4 && bar->h == 25 + 14 - 4);
     expect("> > n", 200, "4 24 \"n\"");
-    CHECK(count_decos(UI_MD_D_BAR) == 2);
-    CHECK(deco(UI_MD_D_BAR, 0)->x == 14 && deco(UI_MD_D_BAR, 1)->x == 4);
+    CHECK(count_decos(UI_VIEW_D_BAR) == 2);
+    CHECK(deco(UI_VIEW_D_BAR, 0)->x == 14 && deco(UI_VIEW_D_BAR, 1)->x == 4);
     expect("> a\n\nb", 200, "4 14 \"a\"; 25 4 \"b\"");
-    CHECK(count_decos(UI_MD_D_BAR) == 1 && deco(UI_MD_D_BAR, 0)->h == 14);
+    CHECK(count_decos(UI_VIEW_D_BAR) == 1 && deco(UI_VIEW_D_BAR, 0)->h == 14);
 }
 
 static void test_tables(void)
@@ -320,8 +320,8 @@ static void test_tables(void)
     // column 1: 9+21+4+1+4 = 39. Rows: y 4+1+2 = 7, then 7+14+2+1+2 = 26.
     lay_out("| a | bb |\n|---|---:|\n| xxx | c |", 400, false);
     CHECK(strcmp(frags(), "7 9 \"a\" b; 7 39 \"bb\" b; 26 9 \"xxx\"; 26 46 \"c\"") == 0);
-    CHECK(count_decos(UI_MD_D_GRID) == 3 + 3);
-    const ui_md_deco *g = deco(UI_MD_D_GRID, 0);
+    CHECK(count_decos(UI_VIEW_D_GRID) == 3 + 3);
+    const ui_view_deco *g = deco(UI_VIEW_D_GRID, 0);
     CHECK(g->x == 4 && g->y == 4 && g->w == 1 + (21 + 8 + 1) + (14 + 8 + 1) && g->h == 1);
     CHECK(lay.height == 4 + 1 + 18 + 1 + 18 + 1 + 4);
 
@@ -335,7 +335,7 @@ static void test_tables(void)
     CHECK(strcmp(frags(), "7 9 \"aaaaaaaaaa\" b; 7 88 \"bbbbb\" b; 21 9 \"aaaaaaaaaa\" b; 21 88 \"bbbbb\" b; "
                           "40 9 \"x\"; 40 88 \"y\"") == 0);
     // Wrapped cells grow their row: header 2 lines.
-    CHECK(deco(UI_MD_D_GRID, 1)->y == 4 + 1 + 28 + 4);
+    CHECK(deco(UI_VIEW_D_GRID, 1)->y == 4 + 1 + 28 + 4);
 
     // Below the minimum (4 cells a column): laid out at the minimum and cut.
     lay_out("| aaaaaaaa | bbbbbbbb | cccccccc |\n|-|-|-|\n| x | y | z |", 80, false);
@@ -344,7 +344,7 @@ static void test_tables(void)
         CHECK(lay.frags[i].x + n * CW <= 80 - PAD);
     }
     for (int i = 0; i < lay.ndecos; i++) CHECK(lay.decos[i].x + lay.decos[i].w <= 80 - PAD);
-    CHECK(count_decos(UI_MD_D_GRID) < 3 + 4);
+    CHECK(count_decos(UI_VIEW_D_GRID) < 3 + 4);
     CHECK(strstr(frags(), "\"aaaa\" b") != NULL);
 }
 
@@ -353,17 +353,17 @@ static void test_hits(void)
     lay_out("see [the link](u) now", 300, false);
     CHECK(lay.nhits == 1);
     CHECK(lay.hits[0].x == 4 + 4 * CW && lay.hits[0].y == 4 && lay.hits[0].w == 8 * CW && lay.hits[0].h == CH);
-    CHECK(ui__md_hit_at(&lay, 4 + 4 * CW, 4) == 0);                 // left edge
-    CHECK(ui__md_hit_at(&lay, 4 + 12 * CW - 1, 17) == 0);           // inside, bottom-right
-    CHECK(ui__md_hit_at(&lay, 4 + 12 * CW, 4) == -1);               // right edge is out
-    CHECK(ui__md_hit_at(&lay, 4 + 4 * CW - 1, 4) == -1);
+    CHECK(ui__view_hit_at(&lay, 4 + 4 * CW, 4) == 0);                 // left edge
+    CHECK(ui__view_hit_at(&lay, 4 + 12 * CW - 1, 17) == 0);           // inside, bottom-right
+    CHECK(ui__view_hit_at(&lay, 4 + 12 * CW, 4) == -1);               // right edge is out
+    CHECK(ui__view_hit_at(&lay, 4 + 4 * CW - 1, 4) == -1);
     // Wrapped over two lines ("xxxxxx aa" / "bb cc"): two hits with the same
     // link; `code` inside is part of it.
     lay_out("xxxxxx [aa `bb` cc](u)", 78, false);
     CHECK(lay.nhits == 2 && lay.hits[0].link == 0 && lay.hits[1].link == 0);
     CHECK(lay.hits[0].y == 4 && lay.hits[0].x == 4 + 7 * CW && lay.hits[0].w == 2 * CW);
     CHECK(lay.hits[1].y == 18 && lay.hits[1].x == 4 && lay.hits[1].w == 5 * CW);
-    CHECK(ui__md_hit_at(&lay, 50, 30) == -1);                       // past the second piece
+    CHECK(ui__view_hit_at(&lay, 50, 30) == -1);                       // past the second piece
     // Document order.
     lay_out("[a](1)\n\n| [b](2) |\n|-|\n| x |\n\n[c](3)", 300, false);
     CHECK(lay.nhits == 3 && lay.hits[0].link == 0 && lay.hits[1].link == 1 && lay.hits[2].link == 2);
@@ -373,12 +373,12 @@ static void test_hits(void)
 static void test_first_frag(void)
 {
     lay_out("a\n\nb\n\nc", 200, false);        // lines at 4, 25, 46
-    CHECK(ui__md_first_frag_at(&lay, 0) == 0);
-    CHECK(ui__md_first_frag_at(&lay, 17) == 0);
-    CHECK(ui__md_first_frag_at(&lay, 18) == 1);
-    CHECK(ui__md_first_frag_at(&lay, 30) == 1);
-    CHECK(ui__md_first_frag_at(&lay, 59) == 2);
-    CHECK(ui__md_first_frag_at(&lay, 60) == 3);
+    CHECK(ui__view_first_frag_at(&lay, 0) == 0);
+    CHECK(ui__view_first_frag_at(&lay, 17) == 0);
+    CHECK(ui__view_first_frag_at(&lay, 18) == 1);
+    CHECK(ui__view_first_frag_at(&lay, 30) == 1);
+    CHECK(ui__view_first_frag_at(&lay, 59) == 2);
+    CHECK(ui__view_first_frag_at(&lay, 60) == 3);
 }
 
 static void test_edges(void)
@@ -388,13 +388,13 @@ static void test_edges(void)
     CHECK(lay.nfrags == 5 && lay.frags[4].y == 4 + 4 * CH);
     lay_out("- > ```\n  > abc\n  > ```\n\n| a | b |\n|-|-|\n| c | d |", 3, true);
     CHECK(lay.height > 0);
-    ui_md_layout l;
-    CHECK(ui__md_layout(&l, &doc, NULL, 0, CW, CH, NULL, NULL) == EINVAL);
-    CHECK(ui__md_layout(&l, &doc, NULL, 100, 0, CH, NULL, NULL) == EINVAL);
+    ui_view_layout l;
+    CHECK(ui__view_layout(&l, &doc, NULL, 0, CW, CH, NULL, NULL) == EINVAL);
+    CHECK(ui__view_layout(&l, &doc, NULL, 100, 0, CH, NULL, NULL) == EINVAL);
     lay_out("", 200, false);
     CHECK(lay.height == 2 * PAD && lay.nfrags == 0 && lay.ndecos == 0);
     expect("---", 200, "");
-    CHECK(count_decos(UI_MD_D_RULE) == 1 && deco(UI_MD_D_RULE, 0)->y == 4 + 7 && lay.height == 4 + 14 + 4);
+    CHECK(count_decos(UI_VIEW_D_RULE) == 1 && deco(UI_VIEW_D_RULE, 0)->y == 4 + 7 && lay.height == 4 + 14 + 4);
     // Deep nesting stays inside the width.
     static char src[16384] = "";
     for (int i = 0; i < 100; i++) {
@@ -419,22 +419,22 @@ static void *counting_realloc(void *p, size_t n)
 static void test_enomem(void)
 {
     const char *src = "# H\n\n- a [l](u) `c`\n  - b\n\n> q\n\n```\nx\n```\n\n| a | b |\n|-|-|\n| ![i](p) | d |\n";
-    ui_md_doc d;
-    assert(ui__md_parse(&d, src, strlen(src)) == 0);
-    ui__md_realloc = counting_realloc;
+    ui_view_model d;
+    assert(ui__view_parse_markdown(&d, src, strlen(src)) == 0);
+    ui__view_realloc = counting_realloc;
     int ok_at = -1;
     for (int n = 0; n < 1000 && ok_at < 0; n++) {
-        ui_md_layout l;
+        ui_view_layout l;
         fail_after = n;
-        int e = ui__md_layout(&l, &d, NULL, 300, CW, CH, NULL, NULL);
+        int e = ui__view_layout(&l, &d, NULL, 300, CW, CH, NULL, NULL);
         if (e == 0) ok_at = n;
         else CHECK(e == ENOMEM && l.frags == NULL && l.nfrags == 0 && l.gen == NULL);
-        ui__md_layout_free(&l);
+        ui__view_layout_free(&l);
     }
     fail_after = -1;
-    ui__md_realloc = realloc;
+    ui__view_realloc = realloc;
     CHECK(ok_at > 5);
-    ui__md_free(&d);
+    ui__view_free(&d);
 }
 
 static void test_utf8_n(void)
@@ -465,13 +465,13 @@ int main(void)
     test_first_frag();
     test_edges();
     test_enomem();
-    ui__md_layout_free(&lay);
-    ui__md_layout_free(&lay);
-    ui__md_free(&doc);
+    ui__view_layout_free(&lay);
+    ui__view_layout_free(&lay);
+    ui__view_free(&doc);
     if (failures) {
-        fprintf(stderr, "test_ui_md_layout: %d failure(s)\n", failures);
+        fprintf(stderr, "test_ui_view_layout: %d failure(s)\n", failures);
         return 1;
     }
-    printf("test_ui_md_layout: ok\n");
+    printf("test_ui_view_layout: ok\n");
     return 0;
 }

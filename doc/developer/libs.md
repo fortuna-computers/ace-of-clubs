@@ -38,7 +38,7 @@ A SAX-style Markdown parser (CommonMark, with tables, task lists and
 strikethrough): `md_parse(text, size, &parser, userdata)` calls your callbacks
 for each block, span and piece of text. It allocates a small work area per call
 with the program's `malloc`. To show a Markdown document in a window, use the
-widget [ui_md.h](gui/ui-md.md) instead.
+widget [ui_view.h](gui/ui-view.md) instead.
 
 ## Regular expressions
 

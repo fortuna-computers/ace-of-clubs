@@ -1,0 +1,64 @@
+# E-mail (task 17.4)
+
+A GUI e-mail client `mail` (`programs/wm/mail/`, `/sys/wm/mail`, Start menu `[Internet]` "Mail") on
+the SDK mail library `sdk/mail/` (MIME, IMAP, SMTP, the message composer). The library is brought back
+from 8.18 (removed in 48b938a; read the old files with `git show 48b938a^:<path>`); the program
+is written fresh. Behavior: `doc/developer/mail.md` (the library), `doc/user/apps/gui/mail.md` (the
+program). Plans: `mail-lib.md` (17.4a-b), `mail-app.md` (17.4c1-c3), `mail-compose.md` (17.4c4-c5).
+
+## Code map
+(17.4a creates it: the library files; each later task adds its own.)
+
+## Decisions
+
+- **2026-12-18, E-mail (17.4).** (Andre, planning interview.) The old client was removed with nothing
+  wrong in it (DECISIONS "Web browser and e-mail client removed"); Andre wants more control over its
+  options and features.
+  - **The library comes back as it was** (`git show 48b938a^:sdk/mail/...`, API and host tests
+    unchanged; its as-built rules are in `git show 48b938a^:.claude/modules/apps/mail.md`, "8.18a-g
+    as built"), plus `imap_append` for drafts. `b64` moves to `sdk/util/` again (as 8.18a did).
+    Why: it was host-tested and worked; only the app is redone.
+  - **Still valid from 8.18:** Gmail first (`imap.gmail.com:993`, `smtp.gmail.com:465`), App Password
+    login (no OAuth2), IMAP4rev1 subset and no IDLE, one account, a header cache on /sd
+    (`/sd/var/mail/<user>/<folder>.idx`, 500 per folder, format `MAILIDX1`), bodies fetched on demand
+    (BODYSTRUCTURE, then only the parts needed; 1 MB per part), attachments up to 6 MB, one IMAP
+    connection kept open on a network thread that talks to the UI through a pipe.
+  - **The app's own Options dialog** (Mail > Options..., opened on the first run with Gmail
+    pre-filled), not a Settings app page: the signature and a Test connection button belong next to
+    the app, and Settings' pages are system-wide. Keys `[mail]`: `imap`, `smtp` (`host:port`), `user`,
+    `name`, `check` (minutes, 0 = off, default 5), `page` (messages per load, default 50), `html`
+    (prefer HTML, default yes), `remote_images` (default no), `mark_read` (on open, default yes),
+    `sent_copy` (APPEND to Sent after sending, default no: Gmail keeps its own), `confirm_delete`
+    (default yes). Password in `$HOME/.mail-password` (one line), signature in
+    `$HOME/.mail-signature` (any lines): never in `system.conf`, which `config` lists.
+  - **Reading:** HTML parts through `ui_view_set_html` (17.3) when `html` is yes and the message has
+    one, else text/plain escaped as Markdown. `cid:` images are answered from the message's own parts
+    (`UI_IMAGE` -> fetch part -> `img_convert` -> `ui_view_set_image`). Remote `http(s)` images load
+    only with `remote_images` or after the user clicks the message's "Load images" bar (privacy:
+    tracking pixels).
+  - **Actions:** mark read on open (option), Mark unread, Flag, Delete (to Trash; confirm option),
+    **Archive**, **Move to...** (a dialog with the folder tree; drag onto a folder is later).
+    Archive = move to the LIST `\Archive` folder, else `\All` (Gmail's `[Gmail]/All Mail`: leaving
+    INBOX is Gmail's archive), else a folder named `Archive`; none: the command is disabled and the
+    status line says why.
+  - **Compose:** a second, non-modal window of the same process (reading goes on), one at a time.
+    Plain-text UTF-8 only. Reply and Reply all put the cursor above the quote, the signature
+    (after a `-- ` line) between the text and the quote; Forward quotes inline and keeps the
+    original's attachments.
+  - **Drafts on the server:** APPEND to the `\Drafts` folder with `\Draft` (so a phone sees them),
+    on Save draft (Ctrl+S) or the save prompt when the window closes with changes; no autosave.
+    Saving again appends the new copy, then deletes the old one. Opening a message in Drafts opens
+    it in Compose; sending deletes the draft.
+  - **Charsets:** `sdk/mail` keeps its own decoder (text/plain and headers); `ui_view_set_html` takes
+    the part's charset itself. Why not share 17.3c's: `html_tok` is private to `sdk/ui`, and the
+    mail library must not depend on the widget library.
+  - **Tests:** host tests with fake IMAP/SMTP servers (as 8.18); the board test opens the window and
+    the dialogs only; real Gmail is a check by hand.
+  - **Not in 17.4:** a CLI, several accounts, OAuth2, IDLE, search, an address book, HTML compose,
+    drag to a folder.
+
+## Open
+- Provisional picks (to move to OPEN_QUESTIONS when the tree is free of the running development):
+  the 8.18 sizes (500 headers, 1 MB per part, 6 MB attachments) are unmeasured guesses; the `mail`
+  stack (32 KB, as 8.18) is unmeasured; draft replacement without UIDPLUS finds the old copy by
+  `UID SEARCH HEADER Message-ID`.

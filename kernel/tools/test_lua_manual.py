@@ -154,8 +154,8 @@ def test_duplicate_headings():
     check(slugs == ["same", "same-1", "same-2"], slugs)
 
 
-def test_slug_rule_of_ui_md():
-    # md_doc.c make_anchor(): lowercase ASCII, digits, - and _, spaces to -,
+def test_slug_rule_of_ui_view():
+    # view_markdown.c make_anchor(): lowercase ASCII, digits, - and _, spaces to -,
     # non-ASCII kept, the rest dropped.
     cases = {
         "6.5 \u2013 String Manipulation": "65-\u2013-string-manipulation",

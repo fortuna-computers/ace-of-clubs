@@ -18,7 +18,7 @@
 
 #include "mdview_link.h"
 #include "ui.h"
-#include "ui_md.h"
+#include "ui_view.h"
 #include <file_util.h>
 #include <path_util.h>
 
@@ -117,7 +117,7 @@ static void images_dir(const char *page)
         slash[1] = '\0';
     else
         *slash = '\0';
-    if (ui_md_images_from_files(app.md, dir) < 0)
+    if (ui_view_images_from_files(app.md, dir) < 0)
         fprintf(stderr, "mdview: images: %s\n", strerror(errno));
 }
 
@@ -140,7 +140,7 @@ static bool load(const char *arg)
     // The images are asked for during set_text, so the folder comes first.
     images_dir(path);
     errno = 0;
-    int r = ui_md_set_text(app.md, text, len);
+    int r = ui_view_set_markdown(app.md, text, len);
     int e = errno != 0 ? errno : ENOMEM;     // its only documented error
     free(text);
     if (r < 0) {
@@ -169,11 +169,11 @@ static int open_dialog(void)
 
 static void reload(void)
 {
-    int y = ui_md_scroll(app.md);
+    int y = ui_view_scroll(app.md);
     char path[PATH_MAX];
     snprintf(path, sizeof path, "%s", app.path);
     if (path[0] != '\0' && load(path))
-        ui_md_set_scroll(app.md, y);
+        ui_view_set_scroll(app.md, y);
 }
 
 // ---- Links ----------------------------------------------------------------------------------------
@@ -183,7 +183,7 @@ static void follow(const char *target)
     size_t n = 0;
     switch (ml_classify(target, &n)) {
     case ML_ANCHOR:
-        ui_md_scroll_to_anchor(app.md, target + 1);   // ENOENT: nothing to do
+        ui_view_scroll_to_anchor(app.md, target + 1);   // ENOENT: nothing to do
         return;
     case ML_MD: {
         char rel[PATH_MAX], dir[PATH_MAX], path[ACE_PATH_SIZE];
@@ -270,7 +270,7 @@ int main(int argc, char **argv)
         return 1;
     }
     app.win = ui_window_new("Viewer", WIN_W, WIN_H, UI_RESIZABLE);
-    app.md = app.win != NULL ? ui_md_new(app.win, 0, 0, WIN_W, WIN_H, 0) : NULL;
+    app.md = app.win != NULL ? ui_view_new(app.win, 0, 0, WIN_W, WIN_H, 0) : NULL;
     if (app.md == NULL) {
         fprintf(stderr, "mdview: can't make the window: %s\n", strerror(errno));
         ui_exit();

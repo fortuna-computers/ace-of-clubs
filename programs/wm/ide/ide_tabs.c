@@ -11,7 +11,7 @@
 #include <ace/config.h>
 
 #include "ide.h"
-#include "ui_md.h"
+#include "ui_view.h"
 #include "ide_util.h"
 #include <path_util.h>
 
@@ -213,7 +213,7 @@ static void on_md(ui_widget *w, int event, void *arg, void *user)
     ide_file *f = user;
     const char *target = arg;
     if (target[0] == '#') {
-        ui_md_scroll_to_anchor(w, target + 1);
+        ui_view_scroll_to_anchor(w, target + 1);
         return;
     }
     char p[IDE_PATH_MAX];
@@ -253,8 +253,8 @@ static ui_widget *make_page(ide_file *f, const char *text, const char *raw, size
         ui_on(page, UI_CODE_REPLACE, on_editor, f);
         break;
     case IDE_VIEW_MD:
-        page = ui_md_new(parent, 0, lay.strip_h, lay.w, lay.h, 0);
-        if (page != NULL && ui_md_set_text(page, text, strlen(text)) != 0)
+        page = ui_view_new(parent, 0, lay.strip_h, lay.w, lay.h, 0);
+        if (page != NULL && ui_view_set_markdown(page, text, strlen(text)) != 0)
             goto fail;
         ui_on(page, UI_LINK, on_md, f);
         break;
@@ -535,7 +535,7 @@ static int reload(ide_file *f)
             return -1;
         }
         if (f->view == IDE_VIEW_MD) {
-            r = ui_md_set_text(f->page, text, strlen(text));
+            r = ui_view_set_markdown(f->page, text, strlen(text));
         } else {
             ui_code_pos p = { 0, 0 };
             ui_code_cursor(f->page, &p);

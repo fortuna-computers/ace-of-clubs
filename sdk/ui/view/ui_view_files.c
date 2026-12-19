@@ -1,7 +1,7 @@
-// ui_md_images_from_files (17.6d): answers a Markdown view's UI_IMAGE requests
+// ui_view_images_from_files (17.6d): answers a Markdown view's UI_IMAGE requests
 // from files. Kept apart from the widget so the widget does no I/O (and so only
-// programs that call it pull in <image.h>'s decoders, through ACE_UI_MD).
-#include "ui_md.h"
+// programs that call it pull in <image.h>'s decoders, through ACE_UI_VIEW).
+#include "ui_view.h"
 
 #include <ace/path.h>
 #include <errno.h>
@@ -71,7 +71,7 @@ static void *read_file(const char *path, size_t *n)
     return buf;
 }
 
-static int convert(files_state *st, const ui_md_image_req *r, void **fvb, size_t *n)
+static int convert(files_state *st, const ui_view_image_req *r, void **fvb, size_t *n)
 {
     char path[PATH_MAX];
     if (has_scheme(r->src)) {
@@ -97,16 +97,16 @@ static int convert(files_state *st, const ui_md_image_req *r, void **fvb, size_t
 static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
-    const ui_md_image_req *r = arg;
+    const ui_view_image_req *r = arg;
     void *fvb;
     size_t n;
     if (convert(user, r, &fvb, &n) < 0) {
-        fprintf(stderr, "ui_md: image %s: %s\n", r->src, strerror(errno));
-        ui_md_image_failed(w, r->index);
+        fprintf(stderr, "ui_view: image %s: %s\n", r->src, strerror(errno));
+        ui_view_image_failed(w, r->index);
         return;
     }
-    if (ui_md_set_image(w, r->index, fvb, n) < 0)
-        fprintf(stderr, "ui_md: image %s: %s\n", r->src, strerror(errno));
+    if (ui_view_set_image(w, r->index, fvb, n) < 0)
+        fprintf(stderr, "ui_view: image %s: %s\n", r->src, strerror(errno));
     free(fvb);
 }
 
@@ -129,7 +129,7 @@ static files_state *find_state(ui_widget *w)
     return NULL;
 }
 
-int ui_md_images_from_files(ui_widget *w, const char *base_dir)
+int ui_view_images_from_files(ui_widget *w, const char *base_dir)
 {
     if (w == NULL) {
         errno = EINVAL;

@@ -269,7 +269,7 @@ static void lost(void)
         if (r->dying)
             continue;
         ui__popup_dismiss(r);
-        ui__visit(r, send_lost, NULL);   // widgets that upload their own images (ui_md)
+        ui__visit(r, send_lost, NULL);   // widgets that upload their own images (ui_view)
         ui_emit(r, UI_LOST, NULL);
         ui__invalidate_all(r);
     }

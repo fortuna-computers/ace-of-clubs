@@ -24,7 +24,7 @@
 #include <time.h>
 #include <ui.h>
 #include <ui_code.h>
-#include <ui_md.h>
+#include <ui_view.h>
 #include <unistd.h>
 #include <wm_client.h>
 
@@ -926,7 +926,7 @@ static void test_md(void)
 {
     ui_window *win = ui_window_new("uitest markdown", 300, 200, 0);
     CHECK(win != NULL);
-    ui_widget *md = ui_md_new(win, 10, 10, 280, 180, 0);
+    ui_widget *md = ui_view_new(win, 10, 10, 280, 180, 0);
     CHECK(md != NULL);
     if (!md)
         return;
@@ -936,15 +936,15 @@ static void test_md(void)
         "| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\n"
         "## Filler\n\n1\n\n2\n\n3\n\n4\n\n5\n\n6\n\n7\n\n8\n\n9\n\n10\n\n"
         "# The end\n\nlast line\n";
-    CHECK(ui_md_set_text(md, page, sizeof page - 1) == 0);
-    CHECK(ui_md_heading_count(md) == 3);
+    CHECK(ui_view_set_markdown(md, page, sizeof page - 1) == 0);
+    CHECK(ui_view_heading_count(md) == 3);
     const char *anchor = NULL;
-    CHECK(ui_md_heading(md, 2, NULL, NULL, &anchor) == 0 && anchor && strcmp(anchor, "the-end") == 0);
-    CHECK(ui_md_scroll(md) == 0);
-    CHECK(ui_md_scroll_to_anchor(md, "the-end") == 0 && ui_md_scroll(md) > 0);
-    CHECK(ui_md_scroll_to_anchor(md, "nothing") == -1 && errno == ENOENT);
-    CHECK(ui_md_set_scroll(md, 100000) == 0 && ui_md_scroll(md) > 0);
-    CHECK(ui_md_set_scroll(md, 0) == 0 && ui_md_scroll(md) == 0);
+    CHECK(ui_view_heading(md, 2, NULL, NULL, &anchor) == 0 && anchor && strcmp(anchor, "the-end") == 0);
+    CHECK(ui_view_scroll(md) == 0);
+    CHECK(ui_view_scroll_to_anchor(md, "the-end") == 0 && ui_view_scroll(md) > 0);
+    CHECK(ui_view_scroll_to_anchor(md, "nothing") == -1 && errno == ENOENT);
+    CHECK(ui_view_set_scroll(md, 100000) == 0 && ui_view_scroll(md) > 0);
+    CHECK(ui_view_set_scroll(md, 0) == 0 && ui_view_scroll(md) == 0);
     // Select all and copy: the plain text as shown (9.2.18d).
     CHECK(ui_widget_edit(md, UI_EDIT_SELECT_ALL) == 1 && ui_widget_edit(md, UI_EDIT_COPY) == 1);
     char *copied = ui_clip_text();

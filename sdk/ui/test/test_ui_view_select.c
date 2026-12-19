@@ -1,6 +1,6 @@
-// Host tests for the Markdown view's selection model (sdk/ui/md/md_select.c,
+// Host tests for the Markdown view's selection model (sdk/ui/view/view_select.c,
 // task 9.2.18d1). Run with `make test` in kernel/. The cell is 7x14, the page
-// padding 4 (see test_ui_md_layout.c). at("text") is the offset of the first
+// padding 4 (see test_ui_view_layout.c). at("text") is the offset of the first
 // occurrence of text in the document's decoded text.
 #include <assert.h>
 #include <errno.h>
@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "md_internal.h"
+#include "view_internal.h"
 
 #define CW 7
 #define CH 14
@@ -18,15 +18,15 @@ static int failures;
 
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
 
-static ui_md_doc doc;
-static ui_md_layout lay;
+static ui_view_model doc;
+static ui_view_layout lay;
 
 static void load(const char *src, int width)
 {
-    ui__md_layout_free(&lay);
-    ui__md_free(&doc);
-    assert(ui__md_parse(&doc, src, strlen(src)) == 0);
-    assert(ui__md_layout(&lay, &doc, NULL, width, CW, CH, NULL, NULL) == 0);
+    ui__view_layout_free(&lay);
+    ui__view_free(&doc);
+    assert(ui__view_parse_markdown(&doc, src, strlen(src)) == 0);
+    assert(ui__view_layout(&lay, &doc, NULL, width, CW, CH, NULL, NULL) == 0);
 }
 
 static uint32_t at(const char *needle)
@@ -39,7 +39,7 @@ static uint32_t at(const char *needle)
 static char *sel(uint32_t a, uint32_t b)
 {
     size_t len;
-    char *s = ui__md_sel_text(&doc, a, b, &len);
+    char *s = ui__view_sel_text(&doc, a, b, &len);
     assert(s && len == strlen(s));
     return s;
 }
@@ -66,10 +66,10 @@ static void expect_all(const char *src, const char *want)
     free(s);
 }
 
-static const ui_md_frag *frag_with(const char *text)
+static const ui_view_frag *frag_with(const char *text)
 {
     for (int i = 0; i < lay.nfrags; i++) {
-        const ui_md_frag *f = &lay.frags[i];
+        const ui_view_frag *f = &lay.frags[i];
         const char *t = (f->gen ? lay.gen : doc.text) + f->off;
         if ((int)f->len == (int)strlen(text) && strncmp(t, text, f->len) == 0) return f;
     }
@@ -78,14 +78,14 @@ static const ui_md_frag *frag_with(const char *text)
 
 static int frag_index(const char *text)
 {
-    const ui_md_frag *f = frag_with(text);
+    const ui_view_frag *f = frag_with(text);
     return f ? (int)(f - lay.frags) : -1;
 }
 
 static void word(uint32_t pos, const char *want)
 {
     uint32_t a, b;
-    ui__md_word_at(&doc, pos, &a, &b);
+    ui__view_word_at(&doc, pos, &a, &b);
     char got[64];
     snprintf(got, sizeof got, "%.*s", (int)(b - a), doc.text + a);
     if (strcmp(got, want) != 0) {
@@ -97,51 +97,51 @@ static void word(uint32_t pos, const char *want)
 static void test_pos_at(void)
 {
     load("hello world\n\nsecond", 300);
-    const ui_md_frag *f = &lay.frags[0];   // "hello world" at (4, 4)
+    const ui_view_frag *f = &lay.frags[0];   // "hello world" at (4, 4)
     uint32_t base = f->off;
-    CHECK(ui__md_pos_at(&lay, &doc, PAD + 1, PAD + 2) == base);             // left half of 'h'
-    CHECK(ui__md_pos_at(&lay, &doc, PAD + 5, PAD + 2) == base + 1);         // right half of 'h'
-    CHECK(ui__md_pos_at(&lay, &doc, PAD + 3 * CW + 2, PAD + 2) == base + 3);
-    CHECK(ui__md_pos_at(&lay, &doc, -10, PAD + 2) == base);                 // left of the line
-    CHECK(ui__md_pos_at(&lay, &doc, 290, PAD + 2) == base + 11);            // right of it
-    CHECK(ui__md_pos_at(&lay, &doc, 50, -5) == 0);                          // above the page
-    CHECK(ui__md_pos_at(&lay, &doc, 50, 5000) == doc.text_len);             // below
+    CHECK(ui__view_pos_at(&lay, &doc, PAD + 1, PAD + 2) == base);             // left half of 'h'
+    CHECK(ui__view_pos_at(&lay, &doc, PAD + 5, PAD + 2) == base + 1);         // right half of 'h'
+    CHECK(ui__view_pos_at(&lay, &doc, PAD + 3 * CW + 2, PAD + 2) == base + 3);
+    CHECK(ui__view_pos_at(&lay, &doc, -10, PAD + 2) == base);                 // left of the line
+    CHECK(ui__view_pos_at(&lay, &doc, 290, PAD + 2) == base + 11);            // right of it
+    CHECK(ui__view_pos_at(&lay, &doc, 50, -5) == 0);                          // above the page
+    CHECK(ui__view_pos_at(&lay, &doc, 50, 5000) == doc.text_len);             // below
     // The gap between the paragraphs: the next line's start.
-    CHECK(ui__md_pos_at(&lay, &doc, 50, PAD + CH + 3) == at("second"));
+    CHECK(ui__view_pos_at(&lay, &doc, 50, PAD + CH + 3) == at("second"));
 
     // A wrapped paragraph: the second line gives offsets after the first's.
     load("aaa bbb ccc", PAD * 2 + 6 * CW);
     CHECK(lay.nfrags == 3);
-    CHECK(ui__md_pos_at(&lay, &doc, PAD + 1, lay.frags[1].y + 1) == at("bbb"));
-    CHECK(ui__md_pos_at(&lay, &doc, PAD + 1, lay.frags[2].y + 1) == at("ccc"));
+    CHECK(ui__view_pos_at(&lay, &doc, PAD + 1, lay.frags[1].y + 1) == at("bbb"));
+    CHECK(ui__view_pos_at(&lay, &doc, PAD + 1, lay.frags[2].y + 1) == at("ccc"));
 
     // UTF-8: always on a boundary.
     load("é•é x", 300);
     for (int x = 0; x < 60; x++) {
-        uint32_t p = ui__md_pos_at(&lay, &doc, x, PAD + 1);
+        uint32_t p = ui__view_pos_at(&lay, &doc, x, PAD + 1);
         CHECK(p == 0 || p == 2 || p == 5 || p == 7 || p == 8 || p == 9);
     }
 
     // A bullet gives the item's first text offset.
     load("- one\n- two", 300);
     CHECK(frag_with("•") == NULL);          // no fancy font here: "*"
-    const ui_md_frag *b = frag_with("*");
+    const ui_view_frag *b = frag_with("*");
     assert(b);
-    CHECK(ui__md_pos_at(&lay, &doc, b->x + 1, b->y + 1) == at("one"));
-    CHECK(ui__md_pos_at(&lay, &doc, 1, b->y + 1) == at("one"));
+    CHECK(ui__view_pos_at(&lay, &doc, b->x + 1, b->y + 1) == at("one"));
+    CHECK(ui__view_pos_at(&lay, &doc, 1, b->y + 1) == at("one"));
 
     // A 2-column table: column 2 gives an offset in cell 2's text.
     load("| h1 | h2 |\n|---|---|\n| a | bcd |", 300);
-    const ui_md_frag *c = frag_with("bcd");
+    const ui_view_frag *c = frag_with("bcd");
     assert(c);
-    uint32_t p = ui__md_pos_at(&lay, &doc, c->x + CW + 1, c->y + 1);
+    uint32_t p = ui__view_pos_at(&lay, &doc, c->x + CW + 1, c->y + 1);
     CHECK(p == at("bcd") + 1);
-    const ui_md_frag *a_ = frag_with("a");
-    p = ui__md_pos_at(&lay, &doc, a_->x + 1, a_->y + 1);
+    const ui_view_frag *a_ = frag_with("a");
+    p = ui__view_pos_at(&lay, &doc, a_->x + 1, a_->y + 1);
     CHECK(p == a_->off);
     // Between the cells: the nearer edge.
     int gap_x = a_->x + CW;                 // just past the 'a' cell's text
-    p = ui__md_pos_at(&lay, &doc, gap_x + 2, a_->y + 1);
+    p = ui__view_pos_at(&lay, &doc, gap_x + 2, a_->y + 1);
     CHECK(p == a_->off + 1);
 }
 
@@ -161,9 +161,9 @@ static void test_word_at(void)
     word((uint32_t)doc.text_len, "é1");
     // "end" and "Next" abut: the end of "end" is the start of "Next".
     uint32_t a, b;
-    ui__md_word_at(&doc, at("end") + 3, &a, &b);
+    ui__view_word_at(&doc, at("end") + 3, &a, &b);
     CHECK(b - a == 4);                      // the code point at pos wins: "Next"
-    ui__md_word_at(&doc, at("end") + 2, &a, &b);
+    ui__view_word_at(&doc, at("end") + 2, &a, &b);
     CHECK(a == at("end") && b == at("end") + 3);   // never merges
 }
 
@@ -176,27 +176,27 @@ static void test_frag_sel(void)
     int ie = frag_index(" end");
     assert(ip >= 0 && ib >= 0 && ie >= 0);
     // Inside one fragment.
-    CHECK(ui__md_frag_sel(&lay, ip, 1, 3, &f, &t) && f == 1 && t == 3);
+    CHECK(ui__view_frag_sel(&lay, ip, 1, 3, &f, &t) && f == 1 && t == 3);
     // Crossing plain/bold: two fragments partly selected.
     uint32_t a = at("bold") - 2, b = at("bold") + 2;
-    CHECK(ui__md_frag_sel(&lay, ip, a, b, &f, &t) && f == 4 && t == 6);
-    CHECK(ui__md_frag_sel(&lay, ib, a, b, &f, &t) && f == 0 && t == 2);
-    CHECK(!ui__md_frag_sel(&lay, ie, a, b, &f, &t));
+    CHECK(ui__view_frag_sel(&lay, ip, a, b, &f, &t) && f == 4 && t == 6);
+    CHECK(ui__view_frag_sel(&lay, ib, a, b, &f, &t) && f == 0 && t == 2);
+    CHECK(!ui__view_frag_sel(&lay, ie, a, b, &f, &t));
 
     // A link wrapped over two lines, selected through the wrap.
     load("see [one two three](u) now", PAD * 2 + 9 * CW);
     uint32_t la = at("one"), lb = at("three") + 5;
     int hit = 0;
     for (int i = 0; i < lay.nfrags; i++)
-        if (lay.frags[i].link >= 0 && ui__md_frag_sel(&lay, i, la, lb, &f, &t)) hit++;
+        if (lay.frags[i].link >= 0 && ui__view_frag_sel(&lay, i, la, lb, &f, &t)) hit++;
     CHECK(hit >= 2);
 
     // A bullet is selected only when its item's first character is.
     load("- one\n- two", 300);
     int ib0 = frag_index("*");
     assert(ib0 >= 0);
-    CHECK(ui__md_frag_sel(&lay, ib0, at("one"), at("one") + 1, &f, &t) && f == 0 && t == 1);
-    CHECK(!ui__md_frag_sel(&lay, ib0, at("one") + 1, at("one") + 2, &f, &t));
+    CHECK(ui__view_frag_sel(&lay, ib0, at("one"), at("one") + 1, &f, &t) && f == 0 && t == 1);
+    CHECK(!ui__view_frag_sel(&lay, ib0, at("one") + 1, at("one") + 2, &f, &t));
 
     // The alt text's "]" with its last character.
     load("![alt](i.png)", 300);
@@ -204,8 +204,8 @@ static void test_frag_sel(void)
     for (int i = 0; i < lay.nfrags; i++)
         if (lay.frags[i].gen && lay.frags[i].off == 1) close = i;
     assert(close >= 0);
-    CHECK(ui__md_frag_sel(&lay, close, 0, 3, &f, &t));
-    CHECK(!ui__md_frag_sel(&lay, close, 0, 2, &f, &t));
+    CHECK(ui__view_frag_sel(&lay, close, 0, 3, &f, &t));
+    CHECK(!ui__view_frag_sel(&lay, close, 0, 2, &f, &t));
 }
 
 static void *no_memory(void *p, size_t n) { (void)p; (void)n; return NULL; }
@@ -232,7 +232,7 @@ static void test_sel_text(void)
     CHECK(strcmp(s, "") == 0);
     free(s);
     size_t len = 99;
-    s = ui__md_sel_text(&doc, 3, 3, &len);
+    s = ui__view_sel_text(&doc, 3, 3, &len);
     CHECK(s && len == 0);
     free(s);
 
@@ -243,11 +243,11 @@ static void test_sel_text(void)
 
     // A failing allocation.
     load("hello", 300);
-    void *(*saved)(void *, size_t) = ui__md_realloc;
-    ui__md_realloc = no_memory;
+    void *(*saved)(void *, size_t) = ui__view_realloc;
+    ui__view_realloc = no_memory;
     errno = 0;
-    CHECK(ui__md_sel_text(&doc, 0, (uint32_t)doc.text_len, NULL) == NULL && errno == ENOMEM);
-    ui__md_realloc = saved;
+    CHECK(ui__view_sel_text(&doc, 0, (uint32_t)doc.text_len, NULL) == NULL && errno == ENOMEM);
+    ui__view_realloc = saved;
 }
 
 
@@ -258,7 +258,7 @@ static const char *found(uint32_t from, const char *what, unsigned flags, uint32
 {
     static char buf[128];
     uint32_t s, e;
-    if (!ui__md_find(&doc, from, what, flags, &s, &e)) return NULL;
+    if (!ui__view_find(&doc, from, what, flags, &s, &e)) return NULL;
     memcpy(buf, doc.text + s, e - s);
     buf[e - s] = 0;
     if (s_out) *s_out = s;
@@ -293,16 +293,16 @@ static void test_find(void)
     expect_find("[alt](x)", "[", 0, false);
     // Case.
     expect_find("Hello", "hello", 0, true);
-    expect_find("Hello", "hello", UI_MD_FIND_CASE, false);
-    expect_find("Hello", "Hello", UI_MD_FIND_CASE, true);
+    expect_find("Hello", "hello", UI_VIEW_FIND_CASE, false);
+    expect_find("Hello", "Hello", UI_VIEW_FIND_CASE, true);
     expect_find("\xc3\x89t\xc3\xa9", "\xc3\xa9t\xc3\xa9", 0, false);
     // Word.
     expect_find("concatenate", "cat", 0, true);
-    expect_find("concatenate", "cat", UI_MD_FIND_WORD, false);
-    expect_find("a cat here", "cat", UI_MD_FIND_WORD, true);
-    expect_find("cat", "cat", UI_MD_FIND_WORD, true);
-    expect_find("the cat\n\ncat sat", "sat", UI_MD_FIND_WORD, true);
-    expect_find("cat_x", "cat", UI_MD_FIND_WORD, false);
+    expect_find("concatenate", "cat", UI_VIEW_FIND_WORD, false);
+    expect_find("a cat here", "cat", UI_VIEW_FIND_WORD, true);
+    expect_find("cat", "cat", UI_VIEW_FIND_WORD, true);
+    expect_find("the cat\n\ncat sat", "sat", UI_VIEW_FIND_WORD, true);
+    expect_find("cat_x", "cat", UI_VIEW_FIND_WORD, false);
 
     // Direction and wrap: three matches.
     load("ab one\n\nab two\n\nab three", 300);
@@ -311,15 +311,15 @@ static void test_find(void)
     CHECK(found(a1 + 2, "ab", 0, &s) && s == a2);
     CHECK(found(a2 + 2, "ab", 0, &s) && s == a3);
     CHECK(!found(a3 + 2, "ab", 0, &s));
-    CHECK(found(a3 + 2, "ab", UI_MD_FIND_WRAP, &s) && s == a1);
-    CHECK(found(a3, "ab", UI_MD_FIND_UP, &s) && s == a2);
-    CHECK(found(a2, "ab", UI_MD_FIND_UP, &s) && s == a1);
-    CHECK(!found(a1, "ab", UI_MD_FIND_UP, &s));
-    CHECK(found(a1, "ab", UI_MD_FIND_UP | UI_MD_FIND_WRAP, &s) && s == a3);
+    CHECK(found(a3 + 2, "ab", UI_VIEW_FIND_WRAP, &s) && s == a1);
+    CHECK(found(a3, "ab", UI_VIEW_FIND_UP, &s) && s == a2);
+    CHECK(found(a2, "ab", UI_VIEW_FIND_UP, &s) && s == a1);
+    CHECK(!found(a1, "ab", UI_VIEW_FIND_UP, &s));
+    CHECK(found(a1, "ab", UI_VIEW_FIND_UP | UI_VIEW_FIND_WRAP, &s) && s == a3);
     // A single match with wrap finds itself.
     load("only one", 300);
-    CHECK(found(at("only") + 8, "one", UI_MD_FIND_WRAP, &s) && s == at("one"));
-    CHECK(found(at("one"), "one", UI_MD_FIND_UP | UI_MD_FIND_WRAP, &s) && s == at("one"));
+    CHECK(found(at("only") + 8, "one", UI_VIEW_FIND_WRAP, &s) && s == at("one"));
+    CHECK(found(at("one"), "one", UI_VIEW_FIND_UP | UI_VIEW_FIND_WRAP, &s) && s == at("one"));
 }
 
 int main(void)
@@ -329,12 +329,12 @@ int main(void)
     test_word_at();
     test_frag_sel();
     test_sel_text();
-    ui__md_layout_free(&lay);
-    ui__md_free(&doc);
+    ui__view_layout_free(&lay);
+    ui__view_free(&doc);
     if (failures) {
-        fprintf(stderr, "test_ui_md_select: %d failure(s)\n", failures);
+        fprintf(stderr, "test_ui_view_select: %d failure(s)\n", failures);
         return 1;
     }
-    printf("test_ui_md_select: ok\n");
+    printf("test_ui_view_select: ok\n");
     return 0;
 }

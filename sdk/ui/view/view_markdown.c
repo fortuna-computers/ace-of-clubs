@@ -1,6 +1,6 @@
 // The Markdown view's document model: md4c's SAX callbacks turned into a flat
-// list of blocks holding styled runs (md_internal.h). Pure: no drawing.
-#include "md_internal.h"
+// list of blocks holding styled runs (view_internal.h). Pure: no drawing.
+#include "view_internal.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -9,7 +9,7 @@
 
 #include "md4c.h"
 
-void *(*ui__md_realloc)(void *p, size_t n) = realloc;
+void *(*ui__view_realloc)(void *p, size_t n) = realloc;
 
 #define MAX_LISTS 32   // nesting whose per-list state is kept; deeper lists share the last
 #define FFFD "\xEF\xBF\xBD"
@@ -19,7 +19,7 @@ typedef struct { bool tight, ordered; int next; } list_state;
 static char *attr_text(const MD_ATTRIBUTE *a);
 
 typedef struct {
-    ui_md_doc *d;
+    ui_view_model *d;
     int err;                    // 0, or the errno that stops the parse
     int cnt[6];                 // open spans per style bit (index = bit position)
     int link;                   // current link target index, or -1
@@ -41,21 +41,21 @@ static int grow(void **p, int *cap, int need, size_t esz)
     if (need <= *cap) return 0;
     int n = *cap ? *cap : 16;
     while (n < need) n *= 2;
-    void *np = ui__md_realloc(*p, (size_t)n * esz);
+    void *np = ui__view_realloc(*p, (size_t)n * esz);
     if (!np) return ENOMEM;
     *p = np;
     *cap = n;
     return 0;
 }
 
-static int text_reserve(ui_md_doc *d, size_t extra)
+static int text_reserve(ui_view_model *d, size_t extra)
 {
     size_t need = d->text_len + extra + 1;
     if (need > UINT32_MAX) return ENOMEM;
     if (need <= d->text_cap) return 0;
     size_t n = d->text_cap ? d->text_cap : 256;
     while (n < need) n *= 2;
-    char *np = ui__md_realloc(d->text, n);
+    char *np = ui__view_realloc(d->text, n);
     if (!np) return ENOMEM;
     d->text = np;
     d->text_cap = n;
@@ -121,23 +121,23 @@ static unsigned cur_style(const ctx_t *c)
     unsigned st = 0;
     for (int b = 0; b < 6; b++)
         if (c->cnt[b] > 0) st |= 1u << b;
-    if (c->link >= 0) st |= UI_MD_LINK;
+    if (c->link >= 0) st |= UI_VIEW_LINK;
     return st;
 }
 
 static int add_run(ctx_t *c, const char *s, size_t n, unsigned style)
 {
-    ui_md_doc *d = c->d;
+    ui_view_model *d = c->d;
     if (n == 0 && !c->pend_break) return 0;
-    if (c->pend_break) style |= UI_MD_BREAK;
-    int link = (style & UI_MD_LINK) ? c->link : -1;
+    if (c->pend_break) style |= UI_VIEW_BREAK;
+    int link = (style & UI_VIEW_LINK) ? c->link : -1;
     int e = text_reserve(d, n);
     if (e) return e;
-    bool merge = c->can_merge && !(style & UI_MD_BREAK) && d->nruns > 0
+    bool merge = c->can_merge && !(style & UI_VIEW_BREAK) && d->nruns > 0
               && d->runs[d->nruns - 1].style == style && d->runs[d->nruns - 1].link == link;
     if (!merge) {
         if ((e = grow((void **)&d->runs, &d->runs_cap, d->nruns + 1, sizeof *d->runs))) return e;
-        d->runs[d->nruns++] = (ui_md_run){ (uint32_t)d->text_len, 0, (uint8_t)style, (int16_t)link };
+        d->runs[d->nruns++] = (ui_view_run){ (uint32_t)d->text_len, 0, (uint8_t)style, (int16_t)link };
     }
     memcpy(d->text + d->text_len, s, n);
     d->text_len += n;
@@ -154,14 +154,14 @@ static void close_implicit(ctx_t *c);
 
 static int begin_block(ctx_t *c, int kind, int level)
 {
-    ui_md_doc *d = c->d;
+    ui_view_model *d = c->d;
     // A tight list item's text block ends where the item's next block starts
     // (a code block, heading, rule or table), or its runs would be lost.
     close_implicit(c);
     int e = grow((void **)&d->blocks, &d->blocks_cap, d->nblocks + 1, sizeof *d->blocks);
     if (e) return e;
-    ui_md_block *b = &d->blocks[d->nblocks];
-    *b = (ui_md_block){ .kind = (uint8_t)kind, .level = (uint8_t)level,
+    ui_view_block *b = &d->blocks[d->nblocks];
+    *b = (ui_view_block){ .kind = (uint8_t)kind, .level = (uint8_t)level,
         .quote = (uint8_t)(c->quote > 255 ? 255 : c->quote),
         .list = (uint8_t)(c->list > 255 ? 255 : c->list),
         .marker = c->pend_marker, .number = c->pend_number,
@@ -179,8 +179,8 @@ static int begin_block(ctx_t *c, int kind, int level)
 static void end_block(ctx_t *c)
 {
     if (c->cur >= 0) {
-        ui_md_block *b = &c->d->blocks[c->cur];
-        if (b->kind != UI_MD_TABLE) b->count = c->d->nruns - b->first;
+        ui_view_block *b = &c->d->blocks[c->cur];
+        if (b->kind != UI_VIEW_TABLE) b->count = c->d->nruns - b->first;
     }
     c->cur = -1;
     c->implicit = false;
@@ -196,7 +196,7 @@ static void close_implicit(ctx_t *c)
 static int flush_marker(ctx_t *c)
 {
     if (!c->pend_marker) return 0;
-    int e = begin_block(c, UI_MD_PARA, 0);
+    int e = begin_block(c, UI_VIEW_PARA, 0);
     if (e) return e;
     end_block(c);
     return 0;
@@ -204,10 +204,10 @@ static int flush_marker(ctx_t *c)
 
 // GitHub's slug: lowercase ASCII letters, digits, '-', '_' and every non-ASCII
 // byte stay; a space becomes '-'; the rest goes. Then a repeated slug gets -1, -2...
-static char *make_anchor(const ui_md_doc *d, const char *text)
+static char *make_anchor(const ui_view_model *d, const char *text)
 {
     size_t n = strlen(text);
-    char *base = ui__md_realloc(NULL, n + 16);
+    char *base = ui__view_realloc(NULL, n + 16);
     if (!base) return NULL;
     size_t k = 0;
     for (const unsigned char *p = (const unsigned char *)text; *p; p++) {
@@ -229,11 +229,11 @@ static char *make_anchor(const ui_md_doc *d, const char *text)
 
 static int add_heading(ctx_t *c)
 {
-    ui_md_doc *d = c->d;
-    ui_md_block *b = &d->blocks[c->cur];
+    ui_view_model *d = c->d;
+    ui_view_block *b = &d->blocks[c->cur];
     size_t n = 0;
     for (int i = b->first; i < d->nruns; i++) n += d->runs[i].len;
-    char *text = ui__md_realloc(NULL, n + 1);
+    char *text = ui__view_realloc(NULL, n + 1);
     if (!text) return ENOMEM;
     size_t k = 0;
     for (int i = b->first; i < d->nruns; i++) {
@@ -244,7 +244,7 @@ static int add_heading(ctx_t *c)
     char *anchor = make_anchor(d, text);
     int e = anchor ? grow((void **)&d->headings, &d->headings_cap, d->nheadings + 1, sizeof *d->headings) : ENOMEM;
     if (e) { free(text); free(anchor); return e; }
-    d->headings[d->nheadings++] = (ui_md_head){ c->cur, b->level, text, anchor };
+    d->headings[d->nheadings++] = (ui_view_head){ c->cur, b->level, text, anchor };
     return 0;
 }
 
@@ -252,18 +252,18 @@ static int add_heading(ctx_t *c)
 
 static int table_begin(ctx_t *c, const MD_BLOCK_TABLE_DETAIL *t)
 {
-    ui_md_doc *d = c->d;
-    int e = begin_block(c, UI_MD_TABLE, 0);
+    ui_view_model *d = c->d;
+    int e = begin_block(c, UI_VIEW_TABLE, 0);
     if (e) return e;
     if ((e = grow((void **)&d->tables, &d->tables_cap, d->ntables + 1, sizeof *d->tables))) return e;
     int rows = (int)(t->head_row_count + t->body_row_count), cols = (int)t->col_count;
     size_t cells = (size_t)rows * (size_t)cols;
-    ui_md_table *tb = &d->tables[d->ntables];
-    *tb = (ui_md_table){ .rows = rows, .cols = cols };
-    tb->align = ui__md_realloc(NULL, (size_t)cols + 1);
-    tb->cell_first = ui__md_realloc(NULL, (cells + 1) * sizeof(int));
-    tb->cell_count = ui__md_realloc(NULL, (cells + 1) * sizeof(int));
-    d->ntables++;                       // counted now so ui__md_free releases it
+    ui_view_table *tb = &d->tables[d->ntables];
+    *tb = (ui_view_table){ .rows = rows, .cols = cols };
+    tb->align = ui__view_realloc(NULL, (size_t)cols + 1);
+    tb->cell_first = ui__view_realloc(NULL, (cells + 1) * sizeof(int));
+    tb->cell_count = ui__view_realloc(NULL, (cells + 1) * sizeof(int));
+    d->ntables++;                       // counted now so ui__view_free releases it
     if (!tb->align || !tb->cell_first || !tb->cell_count) return ENOMEM;
     memset(tb->align, 0, (size_t)cols + 1);
     memset(tb->cell_first, 0, (cells + 1) * sizeof(int));
@@ -279,7 +279,7 @@ static int table_begin(ctx_t *c, const MD_BLOCK_TABLE_DETAIL *t)
 
 static void cell_begin(ctx_t *c, const MD_BLOCK_TD_DETAIL *t)
 {
-    ui_md_table *tb = &c->d->tables[c->tbl];
+    ui_view_table *tb = &c->d->tables[c->tbl];
     c->can_merge = false;
     c->pend_break = false;
     if (c->row < 0 || c->row >= tb->rows || c->col >= tb->cols) { c->cell = -2; c->col++; return; }
@@ -292,7 +292,7 @@ static void cell_begin(ctx_t *c, const MD_BLOCK_TD_DETAIL *t)
 static void cell_end(ctx_t *c)
 {
     if (c->cell >= 0) {
-        ui_md_table *tb = &c->d->tables[c->tbl];
+        ui_view_table *tb = &c->d->tables[c->tbl];
         tb->cell_count[c->cell] = c->d->nruns - tb->cell_first[c->cell];
     }
     c->cell = -1;
@@ -302,7 +302,7 @@ static void cell_end(ctx_t *c)
 static int ensure_block(ctx_t *c)
 {
     if (c->cur >= 0) return 0;
-    int e = begin_block(c, UI_MD_PARA, 0);
+    int e = begin_block(c, UI_VIEW_PARA, 0);
     if (!e) c->implicit = true;
     return e;
 }
@@ -311,13 +311,13 @@ static int ensure_block(ctx_t *c)
 
 static int img_begin(ctx_t *c, const MD_SPAN_IMG_DETAIL *det)
 {
-    ui_md_doc *d = c->d;
+    ui_view_model *d = c->d;
     int e = ensure_block(c);
     if (e) return e;
     char *src = attr_text(&det->src);
     e = src ? grow((void **)&d->imgs, &d->imgs_cap, d->nimgs + 1, sizeof *d->imgs) : ENOMEM;
     if (e) { free(src); return e; }
-    d->imgs[d->nimgs] = (ui_md_img){ c->cur, (uint32_t)d->nruns, 0, c->link, src, NULL };
+    d->imgs[d->nimgs] = (ui_view_img){ c->cur, (uint32_t)d->nruns, 0, c->link, src, NULL };
     c->img = d->nimgs++;
     c->can_merge = false;               // the alt's runs are the image's alone
     return 0;
@@ -325,14 +325,14 @@ static int img_begin(ctx_t *c, const MD_SPAN_IMG_DETAIL *det)
 
 static int img_end(ctx_t *c)
 {
-    ui_md_doc *d = c->d;
-    ui_md_img *g = &d->imgs[c->img];
+    ui_view_model *d = c->d;
+    ui_view_img *g = &d->imgs[c->img];
     c->img = -1;
     c->can_merge = false;
     g->run_count = (uint32_t)d->nruns - g->run_first;
     size_t n = 0;
     for (uint32_t i = g->run_first; i < g->run_first + g->run_count; i++) n += d->runs[i].len;
-    g->alt = ui__md_realloc(NULL, n + 1);
+    g->alt = ui__view_realloc(NULL, n + 1);
     if (!g->alt) return ENOMEM;
     size_t k = 0;
     for (uint32_t i = g->run_first; i < g->run_first + g->run_count; i++) {
@@ -375,27 +375,27 @@ static int enter_block(MD_BLOCKTYPE type, void *detail, void *ud)
         if ((e = flush_marker(c))) break;
         close_implicit(c);
         list_state *ls = &c->lists[(c->list > MAX_LISTS ? MAX_LISTS : c->list) - 1];
-        c->pend_marker = li->is_task ? (li->task_mark == ' ' ? UI_MD_TASK : UI_MD_TASK_DONE)
-                       : ls->ordered ? UI_MD_NUMBER : UI_MD_BULLET;
+        c->pend_marker = li->is_task ? (li->task_mark == ' ' ? UI_VIEW_TASK : UI_VIEW_TASK_DONE)
+                       : ls->ordered ? UI_VIEW_NUMBER : UI_VIEW_BULLET;
         c->pend_number = ls->ordered ? ls->next : 0;
         if (ls->ordered) ls->next++;
         break;
     }
     case MD_BLOCK_HR:
-        if ((e = begin_block(c, UI_MD_RULE, 0))) break;
+        if ((e = begin_block(c, UI_VIEW_RULE, 0))) break;
         end_block(c);
         break;
     case MD_BLOCK_H: {
         unsigned lv = ((const MD_BLOCK_H_DETAIL *)detail)->level;
-        e = begin_block(c, UI_MD_HEADING, (int)(lv < 1 ? 1 : lv > 6 ? 6 : lv));
+        e = begin_block(c, UI_VIEW_HEADING, (int)(lv < 1 ? 1 : lv > 6 ? 6 : lv));
         break;
     }
     case MD_BLOCK_CODE:
-        e = begin_block(c, UI_MD_CODEBLOCK, 0);
+        e = begin_block(c, UI_VIEW_CODEBLOCK, 0);
         break;
     case MD_BLOCK_HTML:
     case MD_BLOCK_P:
-        e = begin_block(c, UI_MD_PARA, 0);
+        e = begin_block(c, UI_VIEW_PARA, 0);
         break;
     case MD_BLOCK_TABLE:
         e = table_begin(c, detail);
@@ -439,10 +439,10 @@ static int leave_block(MD_BLOCKTYPE type, void *detail, void *ud)
         end_block(c);
         break;
     case MD_BLOCK_CODE: {
-        ui_md_doc *d = c->d;
+        ui_view_model *d = c->d;
         // md4c ends every line with "\n"; the last one is not a line break.
         if (d->nruns > c->d->blocks[c->cur].first && d->text_len > 0 && d->text[d->text_len - 1] == '\n') {
-            ui_md_run *r = &d->runs[d->nruns - 1];
+            ui_view_run *r = &d->runs[d->nruns - 1];
             d->text[--d->text_len] = 0;
             if (--r->len == 0) d->nruns--;
         }
@@ -471,7 +471,7 @@ static int leave_block(MD_BLOCKTYPE type, void *detail, void *ud)
 // The attribute's text with its entities decoded, malloc'd (NULL: no memory).
 static char *attr_text(const MD_ATTRIBUTE *a)
 {
-    char *s = ui__md_realloc(NULL, (size_t)a->size + 1);
+    char *s = ui__view_realloc(NULL, (size_t)a->size + 1);
     if (!s) return NULL;
     size_t k = 0;
     for (int i = 0; a->substr_offsets[i] < a->size; i++) {
@@ -500,7 +500,7 @@ static int span_bit(MD_SPANTYPE t)
 static int enter_span(MD_SPANTYPE type, void *detail, void *ud)
 {
     ctx_t *c = ud;
-    ui_md_doc *d = c->d;
+    ui_view_model *d = c->d;
     if (c->err) return -1;
     if (type == MD_SPAN_A) {
         char *href = attr_text(&((const MD_SPAN_A_DETAIL *)detail)->href);
@@ -562,7 +562,7 @@ static int text_cb(MD_TEXTTYPE type, const MD_CHAR *s, MD_SIZE n, void *ud)
         break;
     }
     case MD_TEXT_CODE:
-        e = add_run(c, s, n, st | UI_MD_CODE);
+        e = add_run(c, s, n, st | UI_VIEW_CODE);
         break;
     default:                                    // NORMAL, HTML
         e = add_run(c, s, n, st);
@@ -574,7 +574,7 @@ static int text_cb(MD_TEXTTYPE type, const MD_CHAR *s, MD_SIZE n, void *ud)
 
 // ---- public ----
 
-void ui__md_free(ui_md_doc *d)
+void ui__view_free(ui_view_model *d)
 {
     free(d->text);
     free(d->runs);
@@ -600,7 +600,7 @@ void ui__md_free(ui_md_doc *d)
     memset(d, 0, sizeof *d);
 }
 
-int ui__md_parse(ui_md_doc *d, const char *src, size_t len)
+int ui__view_parse_markdown(ui_view_model *d, const char *src, size_t len)
 {
     memset(d, 0, sizeof *d);
     if (len > UINT32_MAX / 2) return EINVAL;
@@ -614,7 +614,7 @@ int ui__md_parse(ui_md_doc *d, const char *src, size_t len)
     int rc = md_parse(src, (MD_SIZE)len, &p, &c);
     if (c.err || rc) {
         int e = c.err ? c.err : EINVAL;
-        ui__md_free(d);
+        ui__view_free(d);
         return e;
     }
     return 0;

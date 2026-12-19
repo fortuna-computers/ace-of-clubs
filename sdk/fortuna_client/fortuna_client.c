@@ -268,6 +268,43 @@ int fc_rect(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t width, uint
     return put_bytes(buf, max, cmd, sizeof cmd);
 }
 
+int fc_dotted_line(uint8_t *buf, size_t max, int16_t x0, int16_t y0, int16_t x1, int16_t y1,
+                   uint8_t color)
+{
+    uint8_t cmd[10] = { 0x2F };
+    uint8_t *p = put_i16(&cmd[1], x0);
+    p = put_i16(p, y0);
+    p = put_i16(p, x1);
+    p = put_i16(p, y1);
+    *p = color;
+    return put_bytes(buf, max, cmd, sizeof cmd);
+}
+
+int fc_dotted_rect(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t width,
+                   uint16_t height, uint8_t color)
+{
+    uint8_t cmd[10] = { 0x30 };
+    uint8_t *p = put_i16(&cmd[1], x);
+    p = put_i16(p, y);
+    p = put_u16(p, width);
+    p = put_u16(p, height);
+    *p = color;
+    return put_bytes(buf, max, cmd, sizeof cmd);
+}
+
+int fc_bevel_rect(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t width,
+                  uint16_t height, uint8_t top_left, uint8_t bottom_right)
+{
+    uint8_t cmd[11] = { 0x31 };
+    uint8_t *p = put_i16(&cmd[1], x);
+    p = put_i16(p, y);
+    p = put_u16(p, width);
+    p = put_u16(p, height);
+    *p++ = top_left;
+    *p = bottom_right;
+    return put_bytes(buf, max, cmd, sizeof cmd);
+}
+
 int fc_swap(uint8_t *buf, size_t max)
 {
     return put_bytes(buf, max, (const uint8_t[]){ 0x2C }, 1);

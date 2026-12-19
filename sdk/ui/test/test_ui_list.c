@@ -397,7 +397,7 @@ static void test_empty(void)
     fake_clear();
     ui_widget_invalidate(l);
     assert(ui_dispatch() == 0);
-    assert(fake_count("pixels") >= 1);
+    assert(fake_count("dotbox") >= 1);
     ui_exit();
 }
 

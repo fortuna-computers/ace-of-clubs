@@ -369,19 +369,19 @@ static void test_button_look(void)
     fake_clear();
     assert(ui_dispatch() == 0);
     // Raised: light (5) top and left, dark (0) bottom and right; text centered.
-    assert(fake_count("line 10,10 73,10 c5") == 1 && fake_count("line 10,31 73,31 c0") == 1);
+    assert(fake_count("bevel 10,10 64x22 c5 c0") == 1);
     assert(fake_count("text 35,14 f0 c0 bg- \"OK\"") == 1);
-    assert(fake_count("pixels") == 1);   // the focus rectangle: on c only
+    assert(fake_count("dotbox") == 1);   // the focus rectangle: on c only
 
     // Pressed: sunken, text moved 1,1.
     fake_clear();
     fake_press(1, UI_BUTTON_LEFT, 20, 20, true);
     assert(ui_dispatch() == 0);
-    assert(fake_count("line 10,10 73,10 c0") == 1 && fake_count("line 10,31 73,31 c5") == 1);
+    assert(fake_count("bevel 10,10 64x22 c0 c5") == 1);
     assert(fake_count("text 36,15 f0 c0 bg- \"OK\"") == 1);
     fake_clear();
     fake_press(1, UI_BUTTON_LEFT, 20, 20, false);
-    assert(ui_dispatch() == 0 && fake_count("line 10,10 73,10 c5") == 1);
+    assert(ui_dispatch() == 0 && fake_count("bevel 10,10 64x22 c5 c0") == 1);
 
     // Disabled: TEXT_DISABLED, and no pressed look.
     assert(ui_widget_enable(b, false) == 0);
@@ -407,8 +407,8 @@ static void test_button_default_outline(void)
     assert(ui_dispatch() == 0);
     // An EDGE outline (c0) around b, the bevel one pixel in; c has none.
     assert(fake_count("rect 10,10 64x22 c0") == 1);
-    assert(fake_count("line 11,11 72,11 c5") == 1);
-    assert(fake_count("line 100,10 ") >= 1);   // c's bevel starts at its edge
+    assert(fake_count("bevel 11,11 62x20 c5 c0") == 1);
+    assert(fake_count("bevel 100,10 ") >= 1);   // c's bevel starts at its edge
     (void)c;
     finish();
 }
@@ -437,10 +437,10 @@ static void test_button_mouse(void)
     press(20, 20, true);
     fake_move(1, 150, 80, 1);
     fake_clear();
-    assert(ui_dispatch() == 0 && fake_count("line 10,10 73,10 c5") == 1);   // raised again
+    assert(ui_dispatch() == 0 && fake_count("bevel 10,10 64x22 c5 c0") == 1);   // raised again
     fake_move(1, 30, 20, 1);
     fake_clear();
-    assert(ui_dispatch() == 0 && fake_count("line 10,10 73,10 c0") == 1);   // sunken
+    assert(ui_dispatch() == 0 && fake_count("bevel 10,10 64x22 c0 c5") == 1);   // sunken
     press(30, 20, false);
     assert(clicked == 2);
 
@@ -488,7 +488,7 @@ static void test_button_keys(void)
     clicked = 0;
     fake_clear();
     key(HID_SPACE, true);
-    assert(clicked == 0 && fake_count("line 200,10 263,10 c0") == 1);   // pressed look
+    assert(clicked == 0 && fake_count("bevel 200,10 64x22 c0 c5") == 1);   // pressed look
     key(HID_SPACE, false);
     assert(clicked == 1 && last_clicked == other);
 
@@ -637,7 +637,7 @@ static void test_check(void)
     fake_clear();
     with_keyboard();
     assert(!ui_check_get(c) && fake_count("line 13,17 ") == 0);   // no mark
-    assert(fake_count("line 10,12 22,12 c0") == 1);                // sunken: dark on top
+    assert(fake_count("bevel 10,12 13x13 c0 c5") == 1);                // sunken: dark on top
     assert(fake_count("text 28,12 f0 c0 bg- \"Hi\"") == 1);
 
     // A click toggles once; the mark appears.

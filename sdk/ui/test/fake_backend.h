@@ -9,7 +9,7 @@
 // "menu item 1 f0x2 \"Cut\"" (each item of a menu popup: id, flags, label),
 // "batch 1" (then its commands:
 // "clip 10,10 40x20", "rect 0,0 40x20 c15 fill", "line 0,0 39,0 c5", "circle 5,5 r3 c2 fill",
-// "text 4,4 f0 c0 bg- \"3\"", "image 1,2 s7", "pixels 12 c0", or "op 0xNN").
+// "text 4,4 f0 c0 bg- \"3\"", "image 1,2 s7", "dotbox 1,2 3x4 c0", or "op 0xNN").
 #pragma once
 
 #include "ui_backend.h"

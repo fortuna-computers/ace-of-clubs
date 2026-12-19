@@ -573,7 +573,8 @@ int ui_font_height(ui_widget *w);
 Coordinates are the widget's; colors are palette indices 0 to 15. `ui_draw_text`
 draws one line of UTF-8 in the widget's font (`bg` of -1 is transparent).
 `ui_draw_clip` narrows drawing to a rectangle until the next call or the end of
-the paint. `ui_draw_image` draws a card image slot you allocated and uploaded
+the paint. `ui_draw_bevel` and `ui_draw_focus` are one card command each (protocol 8), however
+big the rectangle (sides up to 65535 pixels, else `EINVAL`). `ui_draw_image` draws a card image slot you allocated and uploaded
 (`wm_image_alloc`, `wm_upload`).
 
 ## Drag and drop

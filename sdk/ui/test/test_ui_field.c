@@ -289,7 +289,7 @@ static void test_fit_and_paint(void)
     assert(ui_dispatch() == 0);
     // Sunken bevel, FIELD (15) inside, text in FIELD_TEXT (0) at 3 px padding.
     assert(fake_count("rect 10,10 146x20 c15 fill") == 1);
-    assert(fake_count("line 10,10 155,10 c0") == 1);   // the dark top edge
+    assert(fake_count("bevel 10,10 146x20 c0 c5") == 1);   // the dark top edge
     assert(fake_count("text 13,13 f0 c0 bg- \"abc\"") == 1);
     assert(fake_count("line 34,13 34,26 c0") == 1);    // the cursor after 3 cells
     // Disabled: FACE, TEXT_DISABLED, no cursor.

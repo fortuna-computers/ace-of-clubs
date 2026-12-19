@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FC_PROTOCOL_VERSION 7
+#define FC_PROTOCOL_VERSION 8
 #define FC_EVENT_MAX_SIZE 243   // a screenshot chunk: 3 + FC_SCREENSHOT_CHUNK_MAX
 #define FC_SCREENSHOT_CHUNK_MAX 240
 
@@ -97,7 +97,7 @@ enum {
     FC_FONT_TINY5 = 4,     // 6x9
 };
 
-// Drawing (0x20-0x27). Coordinates are signed 16-bit: the card clips
+// Drawing (0x20-0x27, 0x2F-0x31). Coordinates are signed 16-bit: the card clips
 // anything off-screen. Colors are palette indices (low 4 bits used today).
 
 typedef struct {
@@ -130,6 +130,22 @@ int fc_circle(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t radius,
 // (x, y) is the top-left corner; width or height 0 draws nothing.
 int fc_rect(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t width, uint16_t height,
             uint8_t color, bool filled);
+
+// Dotted line (0x2F), horizontal or vertical: the pixels whose varying
+// coordinate is even (in the target's coordinates), so neighbouring lines
+// line up. The card ignores a slanted line (logged). 10 bytes.
+int fc_dotted_line(uint8_t *buf, size_t max, int16_t x0, int16_t y0, int16_t x1, int16_t y1,
+                   uint8_t color);
+// Dotted rectangle outline (0x30), a focus ring: top and bottom rows at x,
+// x + 2, ...; left and right columns at y + 2, y + 4, ... between them.
+// 10 bytes.
+int fc_dotted_rect(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t width,
+                   uint16_t height, uint8_t color);
+// Bevel rectangle (0x31): top row and left column in top_left, bottom row and
+// right column in bottom_right (the top-right and bottom-left corners too).
+// 11 bytes.
+int fc_bevel_rect(uint8_t *buf, size_t max, int16_t x, int16_t y, uint16_t width,
+                  uint16_t height, uint8_t top_left, uint8_t bottom_right);
 
 // Image (0x29): draws the whole image of a slot with its top-left corner at
 // (x, y), skipping its transparent color. An empty slot draws nothing.

@@ -253,7 +253,7 @@ static void test_image(void)
     fake_clear();
     assert(ui_image_set(im, 8, 10, 10) == 0 && ui_image_set_frame(im, true) == 0);
     flush();
-    assert(fake_count("line ") == 4 && fake_count("clip 12,22 46x36") == 1);
+    assert(fake_count("bevel ") == 1 && fake_count("line ") == 0 && fake_count("clip 12,22 46x36") == 1);
     assert(fake_count("image 30,35 s8") == 1);
     fake_clear();
     assert(ui_image_set_frame(im, false) == 0);
@@ -263,7 +263,7 @@ static void test_image(void)
     fake_clear();
     assert(ui_image_set(im, -1, 0, 0) == 0 && ui_image_set_frame(im, true) == 0);
     flush();
-    assert(fake_count("image ") == 0 && fake_count("line ") == 4);
+    assert(fake_count("image ") == 0 && fake_count("bevel ") == 1);
     // Bad arguments and the wrong widget.
     quiet(true);
     errno = 0;

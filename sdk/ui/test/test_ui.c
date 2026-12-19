@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "fake_backend.h"
+#include "../ui_internal.h"
 #include "ui.h"
 
 #define HID_TAB 0x2B
@@ -368,12 +369,39 @@ static void test_draw_helpers(void)
     assert(fake_count("line 20,30 29,30 c3") == 1);
     assert(fake_count("text 21,32 f0 c0 bg- \"hi\"") == 1);
     assert(fake_count("text 21,32 f0 c1 bg15 \"x\"") == 1);
-    // Bevel: light (5) top and left, dark (0) bottom and right.
-    assert(fake_count("line 20,30 29,30 c5") == 1 && fake_count("line 20,30 20,34 c5") == 1);
-    assert(fake_count("line 20,34 29,34 c0") == 1 && fake_count("line 29,30 29,34 c0") == 1);
-    assert(fake_count("pixels 12 c0") == 1);   // 5 + 5 on the long sides, 1 + 1 on the short
+    // Bevel: one command, light (5) top and left, dark (0) bottom and right; the
+    // focus ring another. No point lists, no extra lines.
+    assert(fake_count("bevel 20,30 10x5 c5 c0") == 1);
+    assert(fake_count("dotbox 20,30 10x5 c0") == 1);
+    assert(fake_count("pixels") == 0 && fake_count("line ") == 1);
     assert(fake_count("image 22,32 s7") == 1);
     assert(fake_count("op ") == 0);
+    finish();
+}
+
+static int sunken_proc(ui_widget *w, int msg, void *arg)
+{
+    if (msg != UI_MSG_PAINT)
+        return ui_default_proc(w, msg, arg);
+    ui_draw_bevel(w, 0, 0, 10, 5, true);
+    ui_draw_bevel(w, 0, 0, 0, 5, false);       // nothing
+    err_capture();
+    assert(ui_draw_bevel(w, 0, 0, 70000, 5, false) == -1 && errno == EINVAL);
+    assert(ui_draw_focus(w, 0, 0, 10, 70000) == -1 && errno == EINVAL);
+    assert(ui__draw_dots(w, 0, 0, 5, 5, 0) == -1 && errno == EINVAL);   // slanted
+    err_release();
+    return 1;
+}
+
+static void test_draw_helpers_edges(void)
+{
+    start();
+    ui_window *win = ui_window_new("H", 100, 100, 0);
+    ui_widget_new(win, sunken_proc, 20, 30, 10, 5, 0);
+    fake_clear();
+    assert(ui_dispatch() == 0);
+    assert(fake_count("bevel 20,30 10x5 c0 c5") == 1 && fake_count("bevel") == 1);
+    assert(fake_count("dotbox") == 0 && fake_count("dotline") == 0);
     finish();
 }
 
@@ -887,6 +915,7 @@ int main(void)
     test_callbacks();
     test_paint();
     test_draw_helpers();
+    test_draw_helpers_edges();
     test_mouse();
     test_wheel_and_focus_click();
     test_keyboard();

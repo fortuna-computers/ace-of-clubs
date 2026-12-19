@@ -505,6 +505,8 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- **Card drawing commands (16.5b)**: the host tests check the bytes; by hand, `uidemo` windows: a focused button, a tree view with dotted lines, sunken fields and the list header bevels look as before (`kernel/tools/screenshot.py` before/after if convenient); the tree's dots may shift by one pixel when its origin is odd.
+
 - **sh long lines (16.53)**: host `test_edit` checks the editor against a fake 10-column screen; on the real terminal, in the `term` window and over the UART, type a line over two rows, run it, press Up, then Left all the way to the prompt, Home/End, insert in the middle, Backspace across a row boundary; recall a long line after a short one and the reverse (no leftover rows); Tab's list on a long line; Ctrl-L.
 
 - **Wide code blocks (16.49)**: host `test_ui_md` and `test_ui_md_layout` check layout, offsets, clamping, pointer mapping and Find; by hand, in `mdview` and in Help, open a page with a fenced line wider than the window: the block does not wrap, an 8 px bar shows under it, drag its thumb, click the track and Shift+wheel over the block (8 cells at a time); resize the window and check the offset is clamped; Find on a match inside the hidden part scrolls it into view.

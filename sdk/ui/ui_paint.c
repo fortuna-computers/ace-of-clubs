@@ -398,13 +398,16 @@ int ui_draw_bevel(ui_widget *w, int x, int y, int width, int height, bool sunken
         return -1;
     if (width <= 0 || height <= 0)
         return 0;
+    if (width > 65535 || height > 65535)
+        return ui__fail("ui_draw_bevel", EINVAL, "rectangle %dx%d too big", width, height);
     int light = ui_color(UI_COLOR_BEVEL_LIGHT), dark = ui_color(UI_COLOR_BEVEL_DARK);
     int tl = sunken ? dark : light, br = sunken ? light : dark;
-    int x2 = x + width - 1, y2 = y + height - 1;
-    if (ui_draw_line(w, x, y, x2, y, tl) < 0 || ui_draw_line(w, x, y, x, y2, tl) < 0
-        || ui_draw_line(w, x, y2, x2, y2, br) < 0 || ui_draw_line(w, x2, y, x2, y2, br) < 0)
-        return -1;
-    return 0;
+    if (!reserve(11))
+        return out_of_memory("ui_draw_bevel");
+    return added(fc_bevel_rect(batch.b + batch.n, batch.cap - batch.n, px(x), py(y),
+                               (uint16_t)width, (uint16_t)height, (uint8_t)tl, (uint8_t)br)) < 0
+               ? out_of_memory("ui_draw_bevel")
+               : 0;
 }
 
 int ui_draw_focus(ui_widget *w, int x, int y, int width, int height)
@@ -413,36 +416,20 @@ int ui_draw_focus(ui_widget *w, int x, int y, int width, int height)
         return -1;
     if (width <= 0 || height <= 0)
         return 0;
-    // Every other pixel around the rectangle.
-    size_t max = (size_t)width + (size_t)height + 4;
-    if (max > 16000)
+    if (width > 65535 || height > 65535)
         return ui__fail("ui_draw_focus", EINVAL, "rectangle %dx%d too big", width, height);
-    FcPoint *pts = malloc(max * sizeof *pts);
-    if (pts == NULL)
+    if (!reserve(10))
         return out_of_memory("ui_draw_focus");
-    size_t n = 0;
-    int x2 = x + width - 1, y2 = y + height - 1;
-    for (int i = x; i <= x2; i += 2) {
-        pts[n++] = (FcPoint){ px(i), py(y) };
-        if (y2 != y)
-            pts[n++] = (FcPoint){ px(i), py(y2) };
-    }
-    for (int j = y + 2; j < y2; j += 2) {
-        pts[n++] = (FcPoint){ px(x), py(j) };
-        if (x2 != x)
-            pts[n++] = (FcPoint){ px(x2), py(j) };
-    }
-    int r = -1;
-    if (reserve(4 + 4 * n))
-        r = added(fc_pixels(batch.b + batch.n, batch.cap - batch.n, pts, (uint16_t)n,
-                            (uint8_t)ui_color(UI_COLOR_FOCUS)));
-    free(pts);
-    return r < 0 ? out_of_memory("ui_draw_focus") : 0;
+    return added(fc_dotted_rect(batch.b + batch.n, batch.cap - batch.n, px(x), py(y),
+                                (uint16_t)width, (uint16_t)height,
+                                (uint8_t)ui_color(UI_COLOR_FOCUS))) < 0
+               ? out_of_memory("ui_draw_focus")
+               : 0;
 }
 
-// A dotted horizontal or vertical line (one pixel in two, on even widget
-// coordinates, so neighbouring lines and rows line up). Private: the tree
-// view's connecting lines.
+// A dotted horizontal or vertical line (one pixel in two). The card puts the
+// dots on even window coordinates, so neighbouring lines and rows line up.
+// Private: the tree view's connecting lines.
 int ui__draw_dots(ui_widget *w, int x1, int y1, int x2, int y2, int color)
 {
     if (!drawing(w, "ui__draw_dots"))
@@ -452,31 +439,12 @@ int ui__draw_dots(ui_widget *w, int x1, int y1, int x2, int y2, int color)
                         x1, y1, x2, y2);
     if (!color_ok(color, "ui__draw_dots"))
         return -1;
-    bool horiz = y1 == y2;
-    int a = horiz ? x1 : y1, b = horiz ? x2 : y2;
-    if (a > b) {
-        int t = a;
-        a = b;
-        b = t;
-    }
-    a += a & 1;   // the first even coordinate
-    if (a > b)
-        return 0;
-    size_t n = (size_t)(b - a) / 2 + 1;
-    if (n > 8000)
-        return ui__fail("ui__draw_dots", EINVAL, "line of %d pixels too long", b - a + 1);
-    FcPoint *pts = malloc(n * sizeof *pts);
-    if (pts == NULL)
+    if (!reserve(10))
         return out_of_memory("ui__draw_dots");
-    size_t i = 0;
-    for (int c = a; c <= b; c += 2)
-        pts[i++] = horiz ? (FcPoint){ px(c), py(y1) } : (FcPoint){ px(x1), py(c) };
-    int r = -1;
-    if (reserve(4 + 4 * n))
-        r = added(fc_pixels(batch.b + batch.n, batch.cap - batch.n, pts, (uint16_t)n,
-                            (uint8_t)color));
-    free(pts);
-    return r < 0 ? out_of_memory("ui__draw_dots") : 0;
+    return added(fc_dotted_line(batch.b + batch.n, batch.cap - batch.n, px(x1), py(y1), px(x2),
+                                py(y2), (uint8_t)color)) < 0
+               ? out_of_memory("ui__draw_dots")
+               : 0;
 }
 
 int ui_draw_image(ui_widget *w, int x, int y, int slot)

@@ -338,6 +338,19 @@ int uib_draw(int win, const uint8_t *b, size_t n)
             logf_("pixels %d c%u", u16(c + 1), c[3]);
             at += 4 + 4 * (size_t)u16(c + 1);
             break;
+        case 0x2F:
+            logf_("dotline %d,%d %d,%d c%u", i16(c + 1), i16(c + 3), i16(c + 5), i16(c + 7), c[9]);
+            at += 10;
+            break;
+        case 0x30:
+            logf_("dotbox %d,%d %dx%d c%u", i16(c + 1), i16(c + 3), u16(c + 5), u16(c + 7), c[9]);
+            at += 10;
+            break;
+        case 0x31:
+            logf_("bevel %d,%d %dx%d c%u c%u", i16(c + 1), i16(c + 3), u16(c + 5), u16(c + 7),
+                  c[9], c[10]);
+            at += 11;
+            break;
         default:
             logf_("op 0x%02X", c[0]);
             return 0;

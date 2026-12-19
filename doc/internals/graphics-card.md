@@ -79,8 +79,8 @@ Exactly one owner at a time, by mode:
 
 ## Protocol 7: the setup menu and event 12
 
-The card speaks protocol 7 (`FC_PROTOCOL_VERSION`, the vendored client in
-`sdk/fortuna_client/`). Ctrl+F12 opens the card's own setup menu in graphics and
+The setup menu came with protocol 7 (the vendored client in
+`sdk/fortuna_client/`, `FC_PROTOCOL_VERSION`, is now 8). Ctrl+F12 opens the card's own setup menu in graphics and
 GUI modes (monitor aspect 4:3 or 16:9, keyboard layout); the keys never reach the
 computer while it is open. When it closes with a different aspect the card sends
 event 12, "aspect ratio changed" (`FC_EV_ASPECT_CHANGED`: the new aspect), after
@@ -89,6 +89,17 @@ gone. The window manager logs it (`the monitor is now 16:9: asking the card`) an
 asks for the card's info; if the resolution is no longer 640x480 it redraws
 everything. For now the desktop stays 640x480 (tasks 16.46b-c will follow the
 aspect). The events and commands are in the card's `protocol.md`.
+
+## Protocol 8: dotted and bevel commands
+
+The card speaks protocol 8 and `sdk/ui` needs it: `ui_draw_focus` sends one dotted
+rectangle (0x30, 10 bytes), `ui_draw_bevel` one bevel rectangle (0x31, 11 bytes) and the
+tree view's connecting lines one dotted line (0x2F, 10 bytes each), where they used point
+lists (4 bytes per dot) and four lines. A focus ring of a 200x20 button goes from about
+880 bytes to 10, a bevel from 40 to 11. There is no fallback: a card on protocol 7 goes
+out of step on these commands. The card puts the dots of a dotted line on even coordinates
+of the window, so a tree whose origin is odd shifts its dots by one pixel (they still line
+up with each other). The commands are in the card's `protocol.md`.
 
 The module that carries the bytes between programs and the driver is
 [kernel-gfx](modules/kernel-gfx.md).

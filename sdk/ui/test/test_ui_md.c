@@ -359,10 +359,10 @@ static void test_keyboard_links(void)
     key(HID_ENTER, 0);                       // no focused link: not handled
     assert(links == 0);
     repaint(m);
-    assert(fake_count("pixels") == 0);       // no focus box yet
+    assert(fake_count("dotbox") == 0);       // no focus box yet
     key(HID_TAB, 0);
     repaint(m);
-    assert(fake_count("pixels") == 1);       // the focus box: dotted pixels
+    assert(fake_count("dotbox") == 1);       // the focus box: dotted pixels
     key(HID_ENTER, 0);
     assert(links == 1 && strcmp(last_link, "#x") == 0);
     key(HID_TAB, 0);
@@ -401,7 +401,7 @@ static void test_wrapped_link_focus_boxes(void)
     key(HID_TAB, 0);
     repaint(m);
     assert(fake_count("line ") >= 2);     // an underline per piece
-    assert(fake_count("pixels") >= 2);    // and a focus box
+    assert(fake_count("dotbox") >= 2);    // and a focus box
     key(HID_ENTER, 0);
     assert(links == 1 && strcmp(last_link, "#w") == 0);
     ui_exit();

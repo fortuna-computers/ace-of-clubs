@@ -525,20 +525,30 @@ static void test_disabled(void)
 }
 
 
-// The dot counts of the "pixels" commands of one paint, joined by ","; the
-// last one (the focus rectangle) is left out.
+// The dot counts of the "dotline" commands of one paint, joined by ",": the
+// card puts a dot on every even coordinate between the endpoints (window
+// coordinates).
 static void dots_are(const char *want)
 {
     char got[256] = "";
     const char *p = fake_log();
-    while ((p = strstr(p, "\npixels ")) != NULL) {
-        p += 8;
-        const char *next = strstr(p, "\npixels ");
-        if (next == NULL)
-            break;   // the last: the focus rectangle
-        if (got[0] != '\0')
-            strcat(got, ",");
-        strncat(got, p, strcspn(p, " "));
+    while ((p = strstr(p, "\ndotline ")) != NULL) {
+        int x1, y1, x2, y2;
+        p += 9;
+        if (sscanf(p, "%d,%d %d,%d", &x1, &y1, &x2, &y2) != 4)
+            break;
+        int a = x1 == x2 ? y1 : x1, b = x1 == x2 ? y2 : x2;
+        if (a > b) {
+            int t = a;
+            a = b;
+            b = t;
+        }
+        int n = 0;
+        for (int c = a; c <= b; c++)
+            n += (c & 1) == 0;
+        char num[16];
+        snprintf(num, sizeof num, "%s%d", got[0] != '\0' ? "," : "", n);
+        strcat(got, num);
     }
     if (strcmp(got, want) != 0)
         fprintf(stderr, "dots: got \"%s\", want \"%s\"\n", got, want);

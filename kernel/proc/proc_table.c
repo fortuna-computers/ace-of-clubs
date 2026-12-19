@@ -198,3 +198,17 @@ size_t proc_table_list(const proc_table_t *t, proc_info_t *out, size_t max)
         memcpy(out, all, count * sizeof all[0]);
     return count;
 }
+
+void proc_table_mem_programs(const proc_table_t *t, size_t out[MEM_KINDS])
+{
+    for (int k = 0; k < MEM_KINDS; k++)
+        out[k] = 0;
+    for (size_t i = 0; i < PROC_MAX; i++) {
+        const proc_rec_t *rec = &t->recs[i];
+        if (!rec->used)
+            continue;
+        for (int k = 0; k < MEM_KINDS; k++)
+            out[k] += mem_list_bytes(&rec->mem, (mem_kind_t)k);
+        out[MEM_PSRAM] += rec->image_size;
+    }
+}

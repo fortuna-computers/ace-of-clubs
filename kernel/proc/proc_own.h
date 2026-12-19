@@ -31,6 +31,11 @@ void proc_unlock(void);
 // held.
 bool proc_group_exists_locked(int pgid);
 
+// proc.c, for ace_mem_parts: what all processes hold of each kind of RAM
+// (proc_table_mem_programs) and their threads' stacks, by where each stack
+// went. Takes the lock.
+void proc_mem_totals(size_t programs[MEM_KINDS], size_t stacks[MEM_KINDS]);
+
 // proc.c, called before every terminal and pipe read and write
 // (file_set_wait_check).
 // It ends the calling process if proc_kill() asked it to stop, and returns

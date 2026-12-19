@@ -29,10 +29,16 @@ typedef struct mem_block mem_block_t;
 typedef struct { size_t total, free, largest, min_free; } mem_heap_info_t;
 void mem_heap_info(mem_kind_t kind, mem_heap_info_t *out);
 
+// The free bytes of kind's heap, split by walking its blocks: *small gets
+// the free blocks under small_below bytes (too small for most requests: the
+// heap's fragmentation), *big the rest. Locks the heap while it walks.
+void mem_heap_free_split(mem_kind_t kind, size_t small_below, size_t *small, size_t *big);
+
 // One owner's blocks. Zero it (or use MEM_LIST_INIT) before first use.
 typedef struct {
     mem_block_t *head;
     size_t used[MEM_KINDS];   // bytes the owner asked for, per kind
+    size_t blocks[MEM_KINDS]; // live blocks, per kind
 } mem_list_t;
 
 #define MEM_LIST_INIT { 0 }
@@ -53,6 +59,10 @@ int mem_release(mem_list_t *list, void *ptr);
 
 // Whether ptr is a live block of list.
 bool mem_owns(const mem_list_t *list, const void *ptr);
+
+// The heap bytes list's blocks of kind take: what the owner asked for plus
+// each block's header.
+size_t mem_list_bytes(const mem_list_t *list, mem_kind_t kind);
 
 // Free every block of list. Returns how many there were.
 size_t mem_free_all(mem_list_t *list);

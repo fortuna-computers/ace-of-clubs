@@ -244,6 +244,7 @@ ace_kshell         kshell_enter
 # <ace/proc.h>, <ace/tty.h>
 ace_proc_list         proc_ace_proc_list
 ace_mem_info          proc_ace_mem_info
+ace_mem_parts         proc_ace_mem_parts
 ace_tty_is_shown      proc_ace_tty_is_shown
 # <ace/sys.h>
 ace_cpu_times         proc_ace_cpu_times

@@ -4,10 +4,31 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "mem_raw.h"
 #include "proc_env.h"
 #include "proc_table.h"
+
+// mem.c's raw allocator: plain malloc.
+void *mem_raw_alloc(mem_kind_t kind, size_t size)
+{
+    (void)kind;
+    return malloc(size);
+}
+
+void mem_raw_free(void *ptr)
+{
+    free(ptr);
+}
+
+bool mem_raw_in_heap(const void *ptr, size_t size)
+{
+    (void)ptr;
+    (void)size;
+    return true;
+}
 
 static proc_table_t t;
 
@@ -192,6 +213,32 @@ static void test_list_shows_memory_use(void)
     assert(rows[1].mem_psram == 0 && rows[1].mem_fast == 0);
 }
 
+// Programs' memory for ace_mem_parts: blocks with headers, images in PSRAM,
+// zombies included.
+static void test_mem_programs(void)
+{
+    proc_table_init(&t);
+    proc_rec_t *a = add("a", 0);
+    proc_rec_t *b = add("b", 0);
+    void *a1 = mem_alloc(&a->mem, MEM_PSRAM, 100);
+    void *a2 = mem_alloc(&a->mem, MEM_FAST, 40);
+    void *b1 = mem_alloc(&b->mem, MEM_PSRAM, 1000);
+    assert(a1 != NULL && a2 != NULL && b1 != NULL);
+    a->image_size = 5000;
+    size_t want_psram = mem_list_bytes(&a->mem, MEM_PSRAM) + mem_list_bytes(&b->mem, MEM_PSRAM) + 5000;
+    assert(want_psram > 6100);   // headers count
+    size_t got[MEM_KINDS];
+    proc_table_mem_programs(&t, got);
+    assert(got[MEM_PSRAM] == want_psram);
+    assert(got[MEM_FAST] == mem_list_bytes(&a->mem, MEM_FAST) && got[MEM_FAST] > 40);
+
+    mem_free_all(&a->mem);
+    mem_free_all(&b->mem);
+    proc_table_mem_programs(&t, got);
+    assert(got[MEM_PSRAM] == 5000 && got[MEM_FAST] == 0);
+    a->image_size = 0;
+}
+
 static int images_freed;
 
 static void count_free(void *image)
@@ -333,6 +380,7 @@ int main(void)
     test_list_counts_threads_and_end_clears_them();
     test_list_is_sorted_by_pid();
     test_list_shows_memory_use();
+    test_mem_programs();
     test_image_is_freed_with_the_slot();
     printf("proc_table: all tests passed\n");
     return 0;

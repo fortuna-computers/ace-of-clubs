@@ -19,6 +19,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`fs_partitions`](#fs_partitions)
 - [`fs_mount_root`](#fs_mount_root)
 - [`fs_mount_rom`](#fs_mount_rom)
+- [`fs_rom_image_size`](#fs_rom_image_size)
 - [`fs_mount_sd`](#fs_mount_sd)
 - [`fs_sd_mounted`](#fs_sd_mounted)
 - [`fs_sd_open_files`](#fs_sd_open_files)
@@ -27,6 +28,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`fs_mounts`](#fs_mounts)
 - [`fs_ram_create`](#fs_ram_create)
 - [`fs_ram_delete`](#fs_ram_delete)
+- [`fs_ram_size`](#fs_ram_size)
 - [`fs_file_mode`](#fs_file_mode)
 - [`fs_chmod`](#fs_chmod)
 
@@ -113,6 +115,19 @@ esp_err_t fs_mount_rom(void);
 
 Mount the ROM disk at /sys. Done once at boot; it stays mounted.
 ESP_ERR_INVALID_STATE: already mounted.
+
+## fs_rom_image_size
+
+### Synopsis
+
+```c fragment
+size_t fs_rom_image_size(void);
+```
+
+### Description
+
+The length of the ROM disk's image in its flash partition (header, table
+and compressed files); 0 when /sys is not mounted.
 
 ## fs_mount_sd
 
@@ -235,6 +250,18 @@ esp_err_t fs_ram_delete(bool force);
 Unmount /tmp and free its memory. With files open it does nothing and
 returns ESP_ERR_INVALID_STATE, unless force: then it closes them first (see
 fs_unmount_sd). No RAM drive: ESP_OK.
+
+## fs_ram_size
+
+### Synopsis
+
+```c fragment
+size_t fs_ram_size(void);
+```
+
+### Description
+
+The bytes of PSRAM the RAM drive holds; 0 with no RAM drive.
 
 ## fs_file_mode
 

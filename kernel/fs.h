@@ -62,6 +62,10 @@ esp_err_t fs_mount_rom(void);
 // kernel has API 1: run make flash"); "" if it did not.
 const char *fs_rom_error(void);
 
+// The length of the ROM disk's image in its flash partition (header, table
+// and compressed files); 0 when /sys is not mounted.
+size_t fs_rom_image_size(void);
+
 // Start the card, read its partition table and mount every FAT partition.
 // ESP_ERR_NOT_FOUND: no card in the slot. ESP_ERR_INVALID_STATE: already
 // mounted. ESP_ERR_NOT_SUPPORTED: the card has no FAT partition. Partitions
@@ -104,6 +108,9 @@ size_t fs_mounts(fs_mount_t *out, size_t max);
 #define FS_RAM_MAX   (4 * 1024 * 1024)
 #define FS_RAM_ALIGN 4096
 esp_err_t fs_ram_create(uint32_t bytes);
+
+// The bytes of PSRAM the RAM drive holds; 0 with no RAM drive.
+size_t fs_ram_size(void);
 
 // Unmount /tmp and free its memory. With files open it does nothing and
 // returns ESP_ERR_INVALID_STATE, unless force: then it closes them first (see

@@ -179,6 +179,11 @@ esp_err_t fs_ram_delete(bool force)
     return ESP_OK;
 }
 
+size_t fs_ram_size(void)
+{
+    return ram.used ? (size_t)ram.sectors * SECTOR : 0;
+}
+
 bool fs_ram_info(fs_mount_t *out)
 {
     if (!ram.used)

@@ -26,6 +26,12 @@ $ lua -e 'local t = {} for i = 1, 50000 do t[i] = tostring(i) end print(#t, coll
 50000	true
 $ lua -e 'local ace = require("ace") local m = ace.mem_info() print(m.psram.total > m.psram.free, m.internal.largest <= m.internal.free)'
 true	true
+$ lua -e 'local a=require("ace") for _,m in ipairs{"sram","psram","flash"} do local p=a.mem_parts(m) io.write(#p," ",p[1].name," ",p[6].name," ",p[6].kind,";") end print()'
+6 System Free free;6 Programs Free free;6 Boot ROM disk room free;
+$ lua -e 'local a=require("ace") local function P() return a.mem_parts("psram")[1].bytes end local x=P() local s=("x"):rep(1<<20) local y=P() s=nil collectgarbage() print(y-x>=1<<20, P()<y)'
+true	true
+$ lua -e 'local ok, err = pcall(require("ace").mem_parts, "disk") print(ok, err:match("invalid option") ~= nil)'
+false	true
 $ lua -e 'local ace = require("ace") local c = ace.cpu_times() print(#c.busy, #c.total, c.busy[1] <= c.total[1], c.busy[2] <= c.total[2])'
 2	2	true	true
 $ lua -e 'local t = require("ace").temperature() print(math.type(t), t > 10 and t < 90)'

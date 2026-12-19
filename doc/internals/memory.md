@@ -29,6 +29,17 @@ block gets a 24-byte header and is linked into its process's list, so:
 - `free` of a pointer the process does not own ends it (exit 134);
 - `ps` shows each process's PSRAM and fast bytes; programs read the heaps themselves with [`ace_mem_info`](../developer/ace/ace-mem.md).
 
+[`ace_mem_parts`](../developer/ace/ace-mem.md#ace_mem_parts) splits each memory by
+use. Programs is the sum of every process's block list (bytes plus headers) and,
+in PSRAM, its loaded code; Stacks the stacks of program threads, by where each went;
+RAM drive the `/tmp` block. Fragmentation and Free come from walking the heap
+(`heap_caps_walk`, with the heap locked: well under 1 ms) and splitting its free
+blocks at 4 KB. What is left of the used heap is Kernel, and in SRAM the 512 KB
+outside the heap is System. The flash parts come from the partition table and the
+two images' lengths (the app's from its segment headers, `/sys`'s from its header),
+read once in a kernel task: mapping flash stops the cache, which a program thread
+with its stack in PSRAM may not do.
+
 `ace_malloc_fast` allocates in internal RAM, and refuses an allocation that would
 leave less than 64 KB free there, so a program cannot starve the kernel or new task
 stacks. Its blocks are released with plain `free`.

@@ -20,7 +20,9 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`mem_realloc`](#mem_realloc)
 - [`mem_release`](#mem_release)
 - [`mem_owns`](#mem_owns)
+- [`mem_list_bytes`](#mem_list_bytes)
 - [`mem_free_all`](#mem_free_all)
+- [`mem_heap_free_split`](#mem_heap_free_split)
 
 ## Types and constants
 
@@ -46,6 +48,7 @@ One owner's blocks. Zero it (or use MEM_LIST_INIT) before first use.
 typedef struct {
     mem_block_t *head;
     size_t used[MEM_KINDS];   // bytes the owner asked for, per kind
+    size_t blocks[MEM_KINDS]; // live blocks, per kind
 } mem_list_t;
 ```
 
@@ -106,6 +109,19 @@ bool mem_owns(const mem_list_t *list, const void *ptr);
 
 Whether ptr is a live block of list.
 
+## mem_list_bytes
+
+### Synopsis
+
+```c fragment
+size_t mem_list_bytes(const mem_list_t *list, mem_kind_t kind);
+```
+
+### Description
+
+The heap bytes list's blocks of kind take: what the owner asked for plus
+each block's header.
+
 ## mem_free_all
 
 ### Synopsis
@@ -117,3 +133,17 @@ size_t mem_free_all(mem_list_t *list);
 ### Description
 
 Free every block of list. Returns how many there were.
+
+## mem_heap_free_split
+
+### Synopsis
+
+```c fragment
+void mem_heap_free_split(mem_kind_t kind, size_t small_below, size_t *small, size_t *big);
+```
+
+### Description
+
+The free bytes of kind's heap, split by walking its blocks: *small gets
+the free blocks under small_below bytes (too small for most requests: the
+heap's fragmentation), *big the rest. Locks the heap while it walks.

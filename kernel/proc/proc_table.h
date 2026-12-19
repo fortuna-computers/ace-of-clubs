@@ -107,3 +107,8 @@ void proc_table_free(proc_rec_t *rec);
 // Copy up to max rows into out, sorted by pid, with each one's memory use
 // (mem and image_size). Returns how many.
 size_t proc_table_list(const proc_table_t *t, proc_info_t *out, size_t max);
+
+// What every process in the table holds of each kind of RAM: its malloc
+// blocks with their headers, plus its image and modules for MEM_PSRAM.
+// Ended processes not yet reaped count: their image is still loaded.
+void proc_table_mem_programs(const proc_table_t *t, size_t out[MEM_KINDS]);

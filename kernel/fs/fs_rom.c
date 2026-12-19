@@ -387,6 +387,11 @@ const char *fs_rom_error(void)
     return error;
 }
 
+size_t fs_rom_image_size(void)
+{
+    return mounted ? header.image_size : 0;
+}
+
 esp_err_t fs_mount_rom(void)
 {
     if (mounted)

@@ -25,6 +25,7 @@
 #   hal, soc, log                  kshell memory inspection, logging
 #   esp_app_format, spi_flash,
 #   heap                           kshell boot banner: version, flash and RAM sizes
+#   bootloader_support             ace_mem_parts: the app image's header format
 #   espressif__elf_loader          loader: programs from /sys (managed component,
 #                                  main/idf_component.yml)
 idf_component_register(SRC_DIRS "."
@@ -60,6 +61,7 @@ idf_component_register(SRC_DIRS "."
                                      esp_wifi esp_netif lwip esp_event
                                      nvs_flash hal soc log
                                      esp_app_format spi_flash heap mbedtls
+                                     bootloader_support
                                      espressif__elf_loader)
 
 # ROM disk (/sys) with its programs, and the loader's symbol table.

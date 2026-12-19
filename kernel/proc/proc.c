@@ -837,6 +837,24 @@ void proc_end_all(int except, int exit_code)
         stop_all(pids, count);   // asked together, so they stop together
 }
 
+void proc_mem_totals(size_t programs[MEM_KINDS], size_t stacks[MEM_KINDS])
+{
+    for (int k = 0; k < MEM_KINDS; k++)
+        stacks[k] = 0;
+    take();
+    proc_table_mem_programs(&table, programs);
+    for (size_t i = 0; i < PROC_MAX; i++) {
+        if (!table.recs[i].used)
+            continue;
+        for (size_t k = 0; k < PROC_THREADS_MAX; k++) {
+            const thread_t *th = os[i].threads[k];
+            if (th != NULL && th->task != NULL)   // its stack is allocated
+                stacks[th->stack_size <= STACK_INTERNAL_MAX ? MEM_FAST : MEM_PSRAM] += th->stack_size;
+        }
+    }
+    give();
+}
+
 size_t proc_list(proc_info_t *out, size_t max)
 {
     take();

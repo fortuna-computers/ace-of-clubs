@@ -203,7 +203,7 @@ static void test_utf8_path(void)
 
     char out[ACE_PATH_SIZE];
     CHECK(ace_path_resolve("/sd/a", "../b/./c/", out, sizeof out) && strcmp(out, "/sd/b/c") == 0);
-    CHECK(ace_path_resolve("/sd", "/sys//tests", out, sizeof out) && strcmp(out, "/sd/tests") == 0);
+    CHECK(ace_path_resolve("/sd", "/sys//tests", out, sizeof out) && strcmp(out, "/sys/tests") == 0);
     CHECK(!ace_path_resolve("/", "abcdef", out, 4));
 }
 
@@ -276,10 +276,94 @@ static void test_mem(void)
     check_moves("psram", malloc, 256 * 1024, true);
 }
 
+static size_t part_bytes(const ace_mem_part_t *p, int n, const char *name)
+{
+    for (int i = 0; i < n; i++)
+        if (strcmp(p[i].name, name) == 0)
+            return p[i].bytes;
+    printf("acetest: no part %s\n", name);
+    CHECK(false);
+    return 0;
+}
+
+static size_t parts_free(int memory)
+{
+    ace_mem_part_t p[ACE_MEM_PARTS_MAX];
+    int n = ace_mem_parts(memory, p, ACE_MEM_PARTS_MAX);
+    CHECK(n == 6);
+    return part_bytes(p, n, "Fragmentation") + part_bytes(p, n, "Free");
+}
+
+static size_t near(size_t a, size_t b)
+{
+    return a > b ? a - b : b - a;
+}
+
+static void test_mem_parts(void)
+{
+    static const char *const names[3][6] = {
+        { "System", "Kernel", "Programs", "Stacks", "Fragmentation", "Free" },
+        { "Programs", "Stacks", "RAM drive", "Kernel", "Fragmentation", "Free" },
+        { "Boot", "Settings", "Firmware", "Firmware room", "ROM disk", "ROM disk room" },
+    };
+    ace_mem_part_t p[ACE_MEM_PARTS_MAX];
+    for (int m = ACE_MEM_SRAM; m <= ACE_MEM_FLASH; m++) {
+        CHECK(ace_mem_parts(m, p, ACE_MEM_PARTS_MAX) == 6);
+        for (int i = 0; i < 6; i++)
+            CHECK(strcmp(p[i].name, names[m][i]) == 0);
+    }
+    errno = 0;
+    CHECK(ace_mem_parts(99, p, ACE_MEM_PARTS_MAX) == -1 && errno == EINVAL);
+    errno = 0;
+    CHECK(ace_mem_parts(ACE_MEM_SRAM, NULL, 6) == -1 && errno == EFAULT);
+    CHECK(ace_mem_parts(ACE_MEM_SRAM, NULL, 0) == 0);
+    CHECK(ace_mem_parts(ACE_MEM_PSRAM, p, 2) == 2 && strcmp(p[1].name, "Stacks") == 0);
+
+    // Fragmentation + Free is the heap's free memory (taken a moment apart).
+    ace_mem_info_t info;
+    CHECK(ace_mem_info(&info) == 0);
+    CHECK(near(parts_free(ACE_MEM_SRAM), info.internal.free) < 64 * 1024);
+    CHECK(ace_mem_info(&info) == 0);
+    CHECK(near(parts_free(ACE_MEM_PSRAM), info.psram.free) < 64 * 1024);
+
+    // A 1 MB malloc shows in PSRAM's Programs, and leaves it when freed.
+    int n = ace_mem_parts(ACE_MEM_PSRAM, p, ACE_MEM_PARTS_MAX);
+    size_t before = part_bytes(p, n, "Programs");
+    char *volatile big = malloc(1024 * 1024);   // volatile: the compiler may not drop it
+    if (big == NULL) {
+        printf("acetest: 1 MB malloc refused, skipping the Programs check\n");
+    } else {
+        n = ace_mem_parts(ACE_MEM_PSRAM, p, ACE_MEM_PARTS_MAX);
+        CHECK(part_bytes(p, n, "Programs") >= before + 1024 * 1024);
+        free(big);
+        n = ace_mem_parts(ACE_MEM_PSRAM, p, ACE_MEM_PARTS_MAX);
+        CHECK(near(part_bytes(p, n, "Programs"), before) < 64 * 1024);   // others run meanwhile
+    }
+
+    // The RAM drive part is /tmp's size.
+    ace_mount_t mounts[8];
+    int count = ace_fs_mounts(mounts, 8);
+    size_t tmp = 0;
+    for (int i = 0; i < count; i++)
+        if (strcmp(mounts[i].path, "/tmp") == 0)
+            tmp = (size_t)mounts[i].size;
+    n = ace_mem_parts(ACE_MEM_PSRAM, p, ACE_MEM_PARTS_MAX);
+    CHECK(part_bytes(p, n, "RAM drive") == tmp);
+
+    n = ace_mem_parts(ACE_MEM_FLASH, p, ACE_MEM_PARTS_MAX);
+    size_t total = 0;
+    for (int i = 0; i < n; i++)
+        total += p[i].bytes;
+    CHECK(total == 16 * 1024 * 1024);
+    CHECK(part_bytes(p, n, "Firmware") > 0 && part_bytes(p, n, "ROM disk") > 0);
+    CHECK(p[3].kind == ACE_MEM_FREE && p[5].kind == ACE_MEM_FREE && p[2].kind == ACE_MEM_USED);
+}
+
 int main(int argc, char **argv)
 {
     test_kill();
     test_mem();
+    test_mem_parts();
     test_sys();
     test_tty();
     test_entropy();

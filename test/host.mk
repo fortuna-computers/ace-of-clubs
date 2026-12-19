@@ -203,8 +203,12 @@ test_clock_SRC   = clock/test/test_clock.c clock/clock_parse.c
 test_clock_FLAGS = -I . -I clock
 
 TESTS += test_proc_table
-test_proc_table_SRC   = proc/test/test_proc_table.c proc/proc_table.c proc/proc_env.c
-test_proc_table_FLAGS = -I . -I proc
+test_proc_table_SRC   = proc/test/test_proc_table.c proc/proc_table.c proc/proc_env.c mem/mem.c
+test_proc_table_FLAGS = -I . -I proc -I mem
+
+TESTS += test_proc_memparts
+test_proc_memparts_SRC   = proc/test/test_proc_memparts.c proc/proc_memparts.c
+test_proc_memparts_FLAGS = -I . -I proc -I ../sdk/include
 
 TESTS += test_proc_fd
 test_proc_fd_SRC   = proc/test/test_proc_fd.c proc/proc_fd.c

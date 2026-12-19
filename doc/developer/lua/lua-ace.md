@@ -26,6 +26,9 @@ prototype and its Lua prototype.
 
 - `ace.cpu_times()`, `ace.temperature()`: CPU busy and total time per core (µs), and the chip temperature (°C). See [`ace_cpu_times`](../ace/ace-sys.md#ace_cpu_times).
 - `ace.mem_info()`: the heaps (`internal`, `psram`; `total`, `free`, `largest`, `min_free`). See [`ace_mem_info`](../ace/ace-mem.md).
+- `ace.mem_parts(memory)`: one memory (`"sram"`, `"psram"`, `"flash"`) split into
+  parts, an array of `{name=, bytes=, kind=}` with kind `"used"`, `"fragmented"` or
+  `"free"`. See [`ace_mem_parts`](../ace/ace-mem.md#ace_mem_parts).
 - `ace.ps()`: the processes. See [`ace_proc_list`](../ace/ace-proc.md#ace_proc_list).
 - `ace.kshell()`: enter kshell. See [`ace_kshell`](../ace/ace.md#ace_kshell).
 - `ace.reboot()`, `ace.halt()`: the clean shutdown; they return only on an

@@ -41,6 +41,7 @@ static void list_add(mem_list_t *list, mem_block_t *b)
         list->head->prev = b;
     list->head = b;
     list->used[b->kind] += b->size;
+    list->blocks[b->kind]++;
 }
 
 static void list_remove(mem_list_t *list, mem_block_t *b)
@@ -52,6 +53,7 @@ static void list_remove(mem_list_t *list, mem_block_t *b)
     if (b->next != NULL)
         b->next->prev = b->prev;
     list->used[b->kind] -= b->size;
+    list->blocks[b->kind]--;
 }
 
 static void release(mem_block_t *b)
@@ -112,6 +114,13 @@ int mem_release(mem_list_t *list, void *ptr)
     list_remove(list, b);
     release(b);
     return 0;
+}
+
+size_t mem_list_bytes(const mem_list_t *list, mem_kind_t kind)
+{
+    if ((unsigned)kind >= MEM_KINDS)
+        return 0;
+    return list->used[kind] + list->blocks[kind] * sizeof(mem_block_t);
 }
 
 size_t mem_free_all(mem_list_t *list)

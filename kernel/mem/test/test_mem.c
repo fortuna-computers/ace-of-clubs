@@ -173,6 +173,37 @@ static void test_realloc_edge_cases(void)
     mem_free_all(&other);
 }
 
+// Block counts and mem_list_bytes follow every way a block comes and goes.
+static void test_block_counts(void)
+{
+    reset();
+    mem_list_t l = MEM_LIST_INIT;
+    void *a = mem_alloc(&l, MEM_PSRAM, 100);
+    void *b = mem_alloc(&l, MEM_PSRAM, 20);
+    void *c = mem_alloc(&l, MEM_FAST, 30);
+    assert(l.blocks[MEM_PSRAM] == 2 && l.blocks[MEM_FAST] == 1);
+    size_t header = mem_list_bytes(&l, MEM_FAST) - 30;
+    assert(header > 0 && header % 8 == 0);
+    assert(mem_list_bytes(&l, MEM_PSRAM) == 120 + 2 * header);
+
+    a = mem_realloc(&l, a, 50);   // one block replaces another
+    assert(a != NULL && l.blocks[MEM_PSRAM] == 2);
+    assert(mem_list_bytes(&l, MEM_PSRAM) == 70 + 2 * header);
+
+    fail_next = 1;
+    assert(mem_alloc(&l, MEM_FAST, 8) == NULL);   // a failed one is not counted
+    assert(l.blocks[MEM_FAST] == 1);
+
+    assert(mem_release(&l, b) == 0);
+    assert(l.blocks[MEM_PSRAM] == 1 && l.blocks[MEM_FAST] == 1);
+    assert(mem_list_bytes(&l, MEM_KINDS) == 0);
+
+    assert(mem_free_all(&l) == 2);
+    assert(l.blocks[MEM_PSRAM] == 0 && l.blocks[MEM_FAST] == 0);
+    assert(mem_list_bytes(&l, MEM_PSRAM) == 0 && mem_list_bytes(&l, MEM_FAST) == 0);
+    (void)c;
+}
+
 int main(void)
 {
     test_alloc_counts_bytes_per_kind();
@@ -183,6 +214,7 @@ int main(void)
     test_free_rejects_foreign_pointers();
     test_realloc_keeps_kind_and_contents();
     test_realloc_edge_cases();
+    test_block_counts();
     printf("test_mem: all tests passed\n");
     return 0;
 }

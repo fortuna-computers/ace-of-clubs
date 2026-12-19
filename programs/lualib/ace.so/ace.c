@@ -112,6 +112,30 @@ static int l_mem_info(lua_State *L)
     return 1;
 }
 
+// mem_parts("sram"|"psram"|"flash"): an array of { name, bytes, kind =
+// "used"|"fragmented"|"free" }, in the kernel's pile order.
+static int l_mem_parts(lua_State *L)
+{
+    static const char *const memories[] = { "sram", "psram", "flash", NULL };
+    static const int ids[] = { ACE_MEM_SRAM, ACE_MEM_PSRAM, ACE_MEM_FLASH };
+    static const char *const kinds[] = { "used", "fragmented", "free" };
+    int memory = ids[luaL_checkoption(L, 1, NULL, memories)];
+    ace_mem_part_t parts[ACE_MEM_PARTS_MAX];
+    int n = ace_mem_parts(memory, parts, ACE_MEM_PARTS_MAX);
+    if (n == -1)
+        return fail(L, "mem_parts");
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; i++) {
+        bool known = parts[i].kind >= 0 && parts[i].kind < 3;
+        lua_createtable(L, 0, 3);
+        set_str(L, "name", parts[i].name);
+        set_int(L, "bytes", (lua_Integer)parts[i].bytes);
+        set_str(L, "kind", known ? kinds[parts[i].kind] : "unknown");
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
 // cpu_times(): { busy = {c0, c1}, total = {c0, c1} } in microseconds since
 // boot. temperature(): degrees Celsius (41.5).
 static int l_cpu_times(lua_State *L)
@@ -640,6 +664,7 @@ int luaopen_ace(lua_State *L)
     static const luaL_Reg functions[] = {
         { "ps", l_ps },
         { "mem_info", l_mem_info },
+        { "mem_parts", l_mem_parts },
         { "cpu_times", l_cpu_times },
         { "temperature", l_temperature },
         { "kshell", l_kshell },

@@ -19,7 +19,7 @@ path (`-I sdk/util`) is already in the SDK's flags.
 | `<b64.h>` | `ACE_UTIL_B64` | base64 encode and decode |
 | `<fmt_util.h>` | `ACE_UTIL_FMT` | text for a file's size and date |
 | `<open_util.h>` | `ACE_UTIL_OPEN` | which program opens a file, and start it |
-| `<bookmarks.h>` | `ACE_UTIL_BM` | a list of bookmarks (URL and title) and its file |
+| `<bookmarks.h>` | `ACE_UTIL_BM` | a list of bookmarks (URL, title, description) and its file |
 
 ## `<net_util.h>`
 
@@ -137,8 +137,10 @@ int bm_move(bm_list *l, int i, int delta);
 int bm_delete(bm_list *l, int i);
 ```
 
-The bookmarks of a program such as `ftpwin`: an ordered list of URL and title pairs, kept in
-a text file with one bookmark per line, `URL`, a tab, the title. The list does not check
+The bookmarks of a program such as `ftpwin`: an ordered list of URL, title and description,
+kept in a text file with one bookmark per line: `URL`, a tab, the title and, when there is
+one, a tab and the description (`BM_DESC_MAX`, 160 bytes). A file without descriptions is
+written back byte for byte. The list does not check
 URLs (it does not know the scheme); the program reports a bad one when it opens it. The
 dialog that edits the list is `ui_bookmarks_run` ([ui.md](gui/ui.md), `ACE_UI_BM`).
 
@@ -157,6 +159,16 @@ the good lines.
 - `bm_load` reads the file; a missing file is an empty list (0). A file over 64 KB is `EFBIG`
   and leaves the list empty. `bm_save` writes `PATH.tmp` and renames it over `PATH`, so a
   failure (a missing folder: `ENOENT`, a full card) leaves the old file in place.
+- `bm_load_or_default(l, home_path, rom_path, &from_rom)` loads `home_path` like `bm_load`;
+  when that file does not exist it loads `rom_path` (a default list shipped in ROM) instead,
+  and `*from_rom` (may be `NULL`) says which. A missing `rom_path` too is an empty list and 0.
+  Nothing is written: the program's next `bm_save` goes to `home_path`, so the user's file
+  from then on holds the defaults plus any change. A `home_path` that exists but fails to
+  load returns -1 with no fallback.
+- `bm_desc` returns the description (`""` when there is none; `NULL` and `EINVAL` out of
+  range); `bm_set_desc(l, i, desc)` sets it, with the same cleaning as a title (tab or
+  newline becomes a space, cut at `BM_DESC_MAX` at a UTF-8 boundary); `""` clears it.
+  `bm_add` makes a bookmark without a description; moving or deleting carries it along.
 - `bm_count`, `bm_url` and `bm_title` read the list; `bm_title` is `""` for an empty title (the
   program shows the URL instead). `bm_url` and `bm_title` return `NULL` and `EINVAL` out of
   range.

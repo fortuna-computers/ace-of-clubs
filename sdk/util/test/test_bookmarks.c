@@ -190,6 +190,82 @@ static void test_display(void)
     CHECK(z[0] == 'x' && z[1] == 'y');
 }
 
+static void write_file(const char *path, const char *text)
+{
+    FILE *f = fopen(path, "w");
+    CHECK(f != NULL);
+    fputs(text, f);
+    fclose(f);
+}
+
+static void test_desc(void)
+{
+    // A third field is the description; a tab inside it becomes a space.
+    bm_list *l = parsed("a://x\tAlpha\tFirst one\na://y\tBeta\na://z\tGamma\tp\tq\n");
+    CHECK(bm_count(l) == 3);
+    CHECK(strcmp(bm_title(l, 0), "Alpha") == 0 && strcmp(bm_desc(l, 0), "First one") == 0);
+    CHECK(strcmp(bm_title(l, 1), "Beta") == 0 && strcmp(bm_desc(l, 1), "") == 0);
+    CHECK(strcmp(bm_desc(l, 2), "p q") == 0);
+    CHECK(bm_desc(l, 3) == NULL && errno == EINVAL);
+    CHECK(bm_desc(l, -1) == NULL && errno == EINVAL);
+
+    // Written back with \tdesc only when set; a list without any is byte for byte as before.
+    CHECK(format_is(l, "a://x\tAlpha\tFirst one\na://y\tBeta\na://z\tGamma\tp q\n"));
+    bm_list *m = parsed("a://x\tA\na://y\t\n");
+    CHECK(format_is(m, "a://x\tA\na://y\t\n"));
+    bm_add(m, "a://n", "New");
+    CHECK(strcmp(bm_desc(m, 2), "") == 0);
+
+    // bm_set_desc cleans, cuts on a UTF-8 boundary, clears, and checks the index.
+    CHECK(bm_set_desc(m, 0, "a\tb\nc") == 0 && strcmp(bm_desc(m, 0), "a b c") == 0);
+    char big[300];
+    memset(big, 'x', sizeof big);
+    big[sizeof big - 1] = '\0';
+    CHECK(bm_set_desc(m, 1, big) == 0 && strlen(bm_desc(m, 1)) == BM_DESC_MAX);
+    memset(big, 'x', sizeof big);
+    big[BM_DESC_MAX - 1] = (char)0xC3, big[BM_DESC_MAX] = (char)0xA9, big[BM_DESC_MAX + 1] = '\0';
+    CHECK(bm_set_desc(m, 1, big) == 0 && strlen(bm_desc(m, 1)) == BM_DESC_MAX - 1);
+    CHECK(bm_set_desc(m, 0, "") == 0 && strcmp(bm_desc(m, 0), "") == 0);
+    CHECK(bm_set_desc(m, 5, "x") == -1 && errno == EINVAL);
+
+    // Move and delete carry the description with the row.
+    bm_set_desc(m, 0, "zero");
+    bm_set_desc(m, 1, "one");
+    CHECK(bm_move(m, 0, 1) == 0);
+    CHECK(strcmp(bm_desc(m, 0), "one") == 0 && strcmp(bm_desc(m, 1), "zero") == 0);
+    CHECK(bm_delete(m, 0) == 0 && strcmp(bm_desc(m, 0), "zero") == 0);
+    bm_free(l), bm_free(m);
+}
+
+static void test_load_or_default(void)
+{
+    write_file(P("rom"), "r://1\tRom One\tfrom rom\nr://2\tRom Two\n");
+    write_file(P("home"), "h://1\tHome\n");
+    write_file(P("homeempty"), "");
+    bm_list *l = bm_new();
+    bool rom = true;
+
+    CHECK(bm_load_or_default(l, P("home"), P("rom"), &rom) == 0 && !rom);
+    CHECK(bm_count(l) == 1 && strcmp(bm_url(l, 0), "h://1") == 0);
+    CHECK(bm_load_or_default(l, P("homeempty"), P("rom"), &rom) == 0 && !rom && bm_count(l) == 0);
+
+    CHECK(bm_load_or_default(l, P("nohome"), P("rom"), &rom) == 0 && rom);
+    CHECK(bm_count(l) == 2 && strcmp(bm_desc(l, 0), "from rom") == 0);
+    CHECK(access(P("nohome"), F_OK) != 0);   // loading writes nothing
+    CHECK(bm_save(l, P("nohome")) == 0);
+    bm_list *m = bm_new();
+    CHECK(bm_load(m, P("nohome")) == 0 && bm_count(m) == 2 && strcmp(bm_desc(m, 0), "from rom") == 0);
+
+    rom = true;
+    CHECK(bm_load_or_default(l, P("nohome2"), P("norom"), &rom) == 0 && !rom && bm_count(l) == 0);
+    CHECK(bm_load_or_default(l, P("nohome2"), P("rom"), NULL) == 0 && bm_count(l) == 2);
+
+    // A home file that exists but cannot be read wins: no fallback (a directory fails to read).
+    CHECK(mkdir(P("homedir"), 0700) == 0);
+    CHECK(bm_load_or_default(l, P("homedir"), P("rom"), &rom) == -1 && !rom);
+    bm_free(l), bm_free(m);
+}
+
 int main(void)
 {
     snprintf(root, sizeof root, "/tmp/test_bookmarks_XXXXXX");
@@ -201,6 +277,8 @@ int main(void)
     test_add();
     test_edit();
     test_file();
+    test_desc();
+    test_load_or_default();
     test_display();
     char cmd[200];
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);

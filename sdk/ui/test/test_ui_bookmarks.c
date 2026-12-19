@@ -15,13 +15,16 @@
 static char root[64];
 
 // The dialog's children, in creation order.
-enum { LIST, OPEN, RENAME, UP, DOWN, DELETE, CLOSE };
+enum { LIST, OPEN, EDIT, UP, DOWN, DELETE, CLOSE, URL_LABEL, DESC_LABEL };
+// The Edit Bookmark dialog's description field (child 5; the name field is the tag's).
+enum { EDIT_DESC = 5 };
 
 // B n: press button n of the top dialog; K hid: a key in it; M id: end the top dialog (a box)
-// with id; I text: type text into the top input box and end it with OK; D n / E n: button n
+// with id; N text: type text into the Edit dialog's description field; T n text: label n of the
+// top dialog must read text; I text: type text into the top input box and end it with OK; D n / E n: button n
 // must be disabled / enabled.
 typedef struct { char kind; int n; const char *text; } step;
-static step script[10];
+static step script[14];
 static int nscript, nrun;
 
 static ui_window *top_dialog(void)
@@ -72,6 +75,19 @@ static void run_step(int id, void *user)
         ui_widget_set_text(ui__box_tag_field(box), s.text);
         assert(ui_dialog_end(box, UI_ID_OK) == 0);
         break;
+    case 'N':
+        ui_widget_set_text(child(box, EDIT_DESC), s.text);
+        break;
+    case 'T':
+        assert(strcmp(ui_widget_text(child(box, s.n)), s.text) == 0);
+        break;
+    case 'L': {   // label n: exactly two lines, the last ending in "..."
+        const char *t = ui_widget_text(child(box, s.n));
+        const char *nl = strchr(t, '\n');
+        assert(nl != NULL && strchr(nl + 1, '\n') == NULL);
+        assert(strlen(t) > 3 && strcmp(t + strlen(t) - 3, "...") == 0);
+        break;
+    }
     case 'D':
         assert(!ui_widget_enabled(child(box, s.n)));
         break;
@@ -110,6 +126,7 @@ static bm_list *fresh(void)
     bm_list *l = bm_new();
     assert(bm_add(l, "ftp://a/", "Alpha") == 0 && bm_add(l, "ftp://b/", "Beta") == 0 &&
            bm_add(l, "ftp://c/", "") == 0);
+    assert(bm_set_desc(l, 0, "The first one") == 0);
     assert(bm_save(l, path) == 0);
     return l;
 }
@@ -117,7 +134,9 @@ static bm_list *fresh(void)
 static void test_pick(void)
 {
     bm_list *l = fresh();
-    SCRIPT({ 'D', UP }, { 'E', DOWN }, { 'K', KEY_DOWN }, { 'E', UP }, { 'B', OPEN });
+    SCRIPT({ 'T', URL_LABEL, "ftp://a/" }, { 'T', DESC_LABEL, "The first one" }, { 'D', UP },
+           { 'E', DOWN }, { 'K', KEY_DOWN }, { 'T', URL_LABEL, "ftp://b/" },
+           { 'T', DESC_LABEL, "" }, { 'E', UP }, { 'B', OPEN });
     assert(ui_bookmarks_run(owner, NULL, l, path) == 1);
     assert(nrun == nscript);
 
@@ -130,10 +149,24 @@ static void test_pick(void)
     bm_free(l);
 
     bm_list *empty = bm_new();   // no rows: Open, Rename, Delete are dim
-    SCRIPT({ 'D', OPEN }, { 'D', RENAME }, { 'D', DELETE }, { 'D', UP }, { 'D', DOWN }, { 'B', CLOSE });
+    SCRIPT({ 'T', URL_LABEL, "" }, { 'T', DESC_LABEL, "" }, { 'D', OPEN }, { 'D', EDIT }, { 'D', DELETE }, { 'D', UP }, { 'D', DOWN }, { 'B', CLOSE });
     assert(ui_bookmarks_run(owner, NULL, empty, path) == -1);
     bm_free(empty);
     fake_clear();
+}
+
+static void test_long_description(void)
+{
+    bm_list *l = bm_new();
+    char d[BM_DESC_MAX + 1];
+    for (int i = 0; i < BM_DESC_MAX; i++)
+        d[i] = (i % 8 == 7) ? ' ' : 'a' + i % 8;
+    d[BM_DESC_MAX] = '\0';
+    assert(bm_add(l, "ftp://a/", "Alpha") == 0 && bm_set_desc(l, 0, d) == 0);
+    SCRIPT({ 'L', DESC_LABEL }, { 'B', CLOSE });
+    assert(ui_bookmarks_run(owner, NULL, l, path) == -1);
+    assert(nrun == nscript);
+    bm_free(l);
 }
 
 static void test_delete(void)
@@ -146,19 +179,19 @@ static void test_delete(void)
     SCRIPT({ 'K', KEY_DOWN }, { 'B', DELETE }, { 'M', UI_ID_YES }, { 'B', CLOSE });
     assert(ui_bookmarks_run(owner, NULL, l, path) == -1);
     assert(nrun == nscript && bm_count(l) == 2);
-    assert(strcmp(slurp(path), "ftp://a/\tAlpha\nftp://c/\t\n") == 0);
+    assert(strcmp(slurp(path), "ftp://a/\tAlpha\tThe first one\nftp://c/\t\n") == 0);
     bm_free(l);
 }
 
 static void test_rename_move(void)
 {
     bm_list *l = fresh();
-    SCRIPT({ 'B', RENAME }, { 'I', 0, "Home" }, { 'B', DOWN }, { 'E', UP }, { 'E', DOWN }, { 'B', DOWN }, { 'E', UP }, { 'D', DOWN }, { 'B', CLOSE });
+    SCRIPT({ 'B', EDIT }, { 'N', 0, "New desc" }, { 'I', 0, "Home" }, { 'B', DOWN }, { 'E', UP }, { 'E', DOWN }, { 'B', DOWN }, { 'E', UP }, { 'D', DOWN }, { 'B', CLOSE });
     // Row 0 renamed, then moved down twice: it stays selected, so Move Down goes dim at the end.
     assert(ui_bookmarks_run(owner, NULL, l, path) == -1);
-    assert(strcmp(slurp(path), "ftp://b/\tBeta\nftp://c/\t\nftp://a/\tHome\n") == 0);
+    assert(strcmp(slurp(path), "ftp://b/\tBeta\nftp://c/\t\nftp://a/\tHome\tNew desc\n") == 0);
 
-    SCRIPT({ 'B', RENAME }, { 'M', UI_ID_CANCEL }, { 'B', CLOSE });   // cancel changes nothing
+    SCRIPT({ 'B', EDIT }, { 'M', UI_ID_CANCEL }, { 'B', CLOSE });   // cancel changes nothing
     assert(ui_bookmarks_run(owner, NULL, l, path) == -1);
     assert(strcmp(bm_title(l, 0), "Beta") == 0);
     bm_free(l);
@@ -173,7 +206,7 @@ static void test_save_error(void)
     assert(ui_bookmarks_run(owner, NULL, l, bad) == -1);
     assert(nrun == nscript);
     assert(strcmp(bm_url(l, 0), "ftp://b/") == 0);   // the change stays in memory
-    assert(strcmp(slurp(path), "ftp://a/\tAlpha\nftp://b/\tBeta\nftp://c/\t\n") == 0);
+    assert(strcmp(slurp(path), "ftp://a/\tAlpha\tThe first one\nftp://b/\tBeta\nftp://c/\t\n") == 0);
     bm_free(l);
 }
 
@@ -187,6 +220,7 @@ int main(void)
     owner = ui_window_new("Test", 300, 200, 0);
     assert(owner != NULL && ui_dispatch() == 0);
     test_pick();
+    test_long_description();
     test_delete();
     test_rename_move();
     test_save_error();

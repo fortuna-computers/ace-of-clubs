@@ -331,9 +331,12 @@ compiled apart from the other widgets: build with `$(ACE_UI_BM)` (make) or `${AC
 link it. `title` is the window's title (`NULL`: "Organize Bookmarks").
 
 The dialog shows the bookmarks' titles in a list (the URL for a bookmark with an empty
-title) and the buttons Open, Rename..., Move Up, Move Down, Delete and Close. The buttons
-are dim without a selection, Move Up on the first row and Move Down on the last. Rename
-asks for the new title in an input box (80 bytes at most); Delete asks `Delete "TITLE"?`.
+title) and the buttons Open, Edit..., Move Up, Move Down, Delete and Close. Under the list
+two lines show the selected row's URL (without its password, cut with `...`) and its
+description (wrapped to two lines, cut with `...`); they are empty without a selection. The
+buttons are dim without a selection, Move Up on the first row and Move Down on the last.
+Edit... opens the Edit Bookmark box: the URL, a Name field (80 bytes at most) and a
+Description field (160 bytes); OK saves both. Delete asks `Delete "TITLE"?`.
 After a move the moved row stays selected.
 
 The dialog changes `list` in place and saves it to `path` after each change. If a save

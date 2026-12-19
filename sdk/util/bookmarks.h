@@ -1,6 +1,6 @@
 // bookmarks: a list of URL + title pairs and its file (17.2e1), shared by the programs that
 // have a Bookmarks menu (ftpwin, gopherwin). The file is text, one bookmark per line:
-// URL, a tab, the title. The list does not check URLs (it doesn't know the scheme).
+// URL, a tab, the title, and optionally a tab and a description. The list does not check URLs (it doesn't know the scheme).
 #ifndef BOOKMARKS_H
 #define BOOKMARKS_H
 
@@ -9,6 +9,7 @@
 
 #define BM_MAX       100   // bookmarks in a list
 #define BM_TITLE_MAX 80    // bytes of a title, cut at a UTF-8 boundary
+#define BM_DESC_MAX  160   // bytes of a description, cut at a UTF-8 boundary
 
 typedef struct bm_list bm_list;   // opaque
 
@@ -30,11 +31,19 @@ char *bm_format(const bm_list *l, size_t *len);
 // bm_save writes PATH.tmp and renames it over PATH, so a failure leaves the old file.
 int bm_load(bm_list *l, const char *path);
 int bm_save(const bm_list *l, const char *path);
+// Loads home_path like bm_load. When home_path does not exist, loads rom_path instead
+// (*from_rom, may be NULL, says which); a missing rom_path too is an empty list and 0. Nothing
+// is written: the caller's next bm_save goes to home_path. A home file that exists but fails to
+// load returns -1 as bm_load does, with no fallback.
+int bm_load_or_default(bm_list *l, const char *home_path, const char *rom_path, bool *from_rom);
 
 // Indexes count only the good lines.
 int bm_count(const bm_list *l);
 const char *bm_url(const bm_list *l, int i);     // NULL and EINVAL out of range
 const char *bm_title(const bm_list *l, int i);   // "" when the title is empty
+const char *bm_desc(const bm_list *l, int i);    // "" when there is none; NULL and EINVAL out of range
+// Tabs and newlines become spaces, then it is cut at BM_DESC_MAX. "" clears it.
+int bm_set_desc(bm_list *l, int i, const char *desc);
 
 // url with the password of its user info left out ("s://u:p@h/x" -> "s://u@h/x"), for showing
 // a bookmark on screen. Scheme-neutral: the authority is what follows "://" up to the next

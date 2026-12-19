@@ -25,6 +25,7 @@ static char *dup_n(const char *s, size_t n)
 typedef struct {
     char *url;
     char *title;
+    char *desc;    // "" when none (good lines only)
     char *raw;
 } entry;
 
@@ -38,6 +39,7 @@ static void entry_clear(entry *x)
 {
     free(x->url);
     free(x->title);
+    free(x->desc);
     free(x->raw);
     memset(x, 0, sizeof *x);
 }
@@ -84,12 +86,12 @@ static entry *slot_new(bm_list *l)
     return x;
 }
 
-// The title for storage: tabs and newlines as spaces, cut at BM_TITLE_MAX on a boundary.
-// len is the text's length. Returns malloc'd text, NULL and ENOMEM.
-static char *clean_title(const char *t, size_t len)
+// Text for storage (a title or a description): tabs and newlines as spaces, cut at max bytes
+// on a boundary. len is the text's length. Returns malloc'd text, NULL and ENOMEM.
+static char *clean_text(const char *t, size_t len, size_t max)
 {
-    if (len > BM_TITLE_MAX) {
-        len = BM_TITLE_MAX;
+    if (len > max) {
+        len = max;
         while (len > 0 && ((unsigned char)t[len] & 0xC0) == 0x80)
             len--;   // t[len] is a continuation byte: back up to the sequence's start
     }
@@ -102,6 +104,11 @@ static char *clean_title(const char *t, size_t len)
         s[i] = (t[i] == '\t' || t[i] == '\n' || t[i] == '\r') ? ' ' : t[i];
     s[len] = '\0';
     return s;
+}
+
+static char *clean_title(const char *t, size_t len)
+{
+    return clean_text(t, len, BM_TITLE_MAX);
 }
 
 static bool url_ok(const char *url)
@@ -122,8 +129,12 @@ static int add_line(bm_list *l, const char *line, size_t len)
         return -1;
     if (tab != NULL && tab > line && l->good < BM_MAX) {
         x->url = dup_n(line, (size_t)(tab - line));
-        x->title = clean_title(tab + 1, len - (size_t)(tab + 1 - line));
-        if (x->url == NULL || x->title == NULL) {
+        const char *t = tab + 1, *end = line + len;
+        const char *tab2 = memchr(t, '\t', (size_t)(end - t));
+        x->title = clean_title(t, (size_t)((tab2 != NULL ? tab2 : end) - t));
+        x->desc = tab2 != NULL ? clean_text(tab2 + 1, (size_t)(end - tab2 - 1), BM_DESC_MAX)
+                               : calloc(1, 1);
+        if (x->url == NULL || x->title == NULL || x->desc == NULL) {
             entry_clear(x);
             l->n--;
             errno = ENOMEM;
@@ -168,7 +179,8 @@ char *bm_format(const bm_list *l, size_t *len)
     size_t total = 1;
     for (int i = 0; i < l->n; i++) {
         const entry *x = &l->e[i];
-        total += x->url != NULL ? strlen(x->url) + strlen(x->title) + 2 : strlen(x->raw) + 1;
+        total += x->url != NULL ? strlen(x->url) + strlen(x->title) + strlen(x->desc) + 3
+                                : strlen(x->raw) + 1;
     }
     char *out = malloc(total);
     if (out == NULL) {
@@ -178,7 +190,9 @@ char *bm_format(const bm_list *l, size_t *len)
     char *p = out;
     for (int i = 0; i < l->n; i++) {
         const entry *x = &l->e[i];
-        if (x->url != NULL)
+        if (x->url != NULL && x->desc[0] != '\0')
+            p += sprintf(p, "%s\t%s\t%s\n", x->url, x->title, x->desc);
+        else if (x->url != NULL)
             p += sprintf(p, "%s\t%s\n", x->url, x->title);
         else
             p += sprintf(p, "%s\n", x->raw);
@@ -189,13 +203,19 @@ char *bm_format(const bm_list *l, size_t *len)
     return out;
 }
 
-int bm_load(bm_list *l, const char *path)
+// bm_load's work; *missing (may be NULL) says the file does not exist.
+static int load(bm_list *l, const char *path, bool *missing)
 {
     clear(l);
+    if (missing != NULL)
+        *missing = false;
     FILE *f = fopen(path, "r");
     if (f == NULL) {
-        if (errno == ENOENT)
+        if (errno == ENOENT) {
+            if (missing != NULL)
+                *missing = true;
             return 0;
+        }
         return -1;
     }
     char *buf = malloc(FILE_MAX + 1);
@@ -221,6 +241,25 @@ int bm_load(bm_list *l, const char *path)
     err = errno;
     free(buf);
     errno = err;
+    return rc;
+}
+
+int bm_load(bm_list *l, const char *path)
+{
+    return load(l, path, NULL);
+}
+
+int bm_load_or_default(bm_list *l, const char *home_path, const char *rom_path, bool *from_rom)
+{
+    bool missing = false;
+    if (from_rom != NULL)
+        *from_rom = false;
+    int rc = load(l, home_path, &missing);
+    if (!missing)
+        return rc;
+    rc = load(l, rom_path, &missing);
+    if (rc == 0 && !missing && from_rom != NULL)
+        *from_rom = true;
     return rc;
 }
 
@@ -300,15 +339,18 @@ int bm_add(bm_list *l, const char *url, const char *title)
     }
     char *t = clean_title(title != NULL ? title : "", title != NULL ? strlen(title) : 0);
     char *u = strdup(url);
-    entry *x = (t != NULL && u != NULL) ? slot_new(l) : NULL;
+    char *d = calloc(1, 1);
+    entry *x = (t != NULL && u != NULL && d != NULL) ? slot_new(l) : NULL;
     if (x == NULL) {
         free(t);
         free(u);
+        free(d);
         errno = ENOMEM;
         return -1;
     }
     x->url = u;
     x->title = t;
+    x->desc = d;
     l->good++;
     return 0;
 }
@@ -326,6 +368,25 @@ int bm_rename(bm_list *l, int i, const char *title)
     return 0;
 }
 
+const char *bm_desc(const bm_list *l, int i)
+{
+    int s = slot_of(l, i);
+    return s < 0 ? NULL : l->e[s].desc;
+}
+
+int bm_set_desc(bm_list *l, int i, const char *desc)
+{
+    int s = slot_of(l, i);
+    if (s < 0)
+        return -1;
+    char *d = clean_text(desc != NULL ? desc : "", desc != NULL ? strlen(desc) : 0, BM_DESC_MAX);
+    if (d == NULL)
+        return -1;
+    free(l->e[s].desc);
+    l->e[s].desc = d;
+    return 0;
+}
+
 int bm_move(bm_list *l, int i, int delta)
 {
     if (delta != -1 && delta != 1) {
@@ -339,11 +400,13 @@ int bm_move(bm_list *l, int i, int delta)
         return 0;
     int b = slot_of(l, i + delta);
     entry *x = &l->e[a], *y = &l->e[b];
-    char *u = x->url, *t = x->title;   // swap the contents; raw lines stay where they are
+    entry tmp = { x->url, x->title, x->desc, NULL };   // swap the contents; raw lines stay put
     x->url = y->url;
     x->title = y->title;
-    y->url = u;
-    y->title = t;
+    x->desc = y->desc;
+    y->url = tmp.url;
+    y->title = tmp.title;
+    y->desc = tmp.desc;
     return 0;
 }
 

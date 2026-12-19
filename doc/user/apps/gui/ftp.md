@@ -31,8 +31,9 @@ The **Bookmarks** menu saves a server and folder and connects to it again in one
   bookmark to forget its password. A bookmark whose password stopped working fails with the
   login error: delete it and add it again. Bookmarks saved before this have no password and
   still ask. On screen (menu, Organize, prompts) the password is never shown.
-- **Organize Bookmarks...** renames, reorders and deletes them, and **Open** connects to the
-  selected one.
+- **Organize Bookmarks...** edits (name and description), reorders and deletes them, and
+  **Open** connects to the selected one. The dialog shows the selected bookmark's URL (without
+  the password) and description under the list.
 - Below a separator the menu lists the first 30 bookmarks by name (the URL without `ftp://` when
   a name is empty; a long name is cut with `...`); with more, a last item **More...** opens
   Organize. At most 100 bookmarks fit; adding one more says `100 bookmarks: delete some first`.
@@ -43,7 +44,7 @@ The **Bookmarks** menu saves a server and folder and connects to it again in one
   shows `Bad bookmark: URL`.
 
 They live in `$HOME/.ftp-bookmarks` (`/sd/home/.ftp-bookmarks`), a text file, one line per
-bookmark: the URL, a tab, the name. Without a usable `$HOME` the bookmark items are dim and
+bookmark: the URL, a tab, the name and, optionally, another tab and a description. Without a usable `$HOME` the bookmark items are dim and
 `ftpwin` logs `ftpwin: no HOME: bookmarks off`.
 
 ## The Connect dialog

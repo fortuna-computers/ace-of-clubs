@@ -81,6 +81,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.16b `news` window: sections, headlines, search, article, API key setting and dialog, Start menu. | plan: news | M |  |
 | &nbsp;&nbsp;&nbsp;17.16c `news`: images, Guardian links open in place. | plan: news | S |  |
 | 17.17 Weather program `weather` (GUI, `[Internet]`): current conditions and a few days' forecast through Open-Meteo (`api.open-meteo.com`, JSON, no key); the place by name through Open-Meteo's geocoding API, kept in a config setting. Needs cJSON (17.15a) and `http_fetch` (17.15b), as 17.16. Andre, 2026-12-19. |  |  |  |
+| 14.12 SSH server. (was 8.7; moved from Far future) |  |  |  |
 
 # Far future
 
@@ -96,7 +97,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | 14.9 Shared libraries for programs. |  |  |  |
 | 14.10 Possible: Espressif QEMU to run the firmware without the board. (was 1.5) |  |  |  |
 | 14.11 Small binutils: `readelf`, `nm`, `size`, `strings`. (was 3.5) |  |  |  |
-| 14.12 SSH server. (was 8.7) |  |  |  |
 | 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |  |
 | 14.14 `traceroute`, on raw sockets. (was 8.16) |  |  |  |
 | 14.15 Syscall tracer `strace prog`: print each syscall a program makes, with its arguments and result. |  |  |  |

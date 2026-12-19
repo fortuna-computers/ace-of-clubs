@@ -1,9 +1,10 @@
 # ui_view.h
 
-The Markdown view: a read-only, scrollable page made from Markdown text (the
+The document view: a read-only, scrollable page made from Markdown text (the
 GitHub dialect: headings, lists, task lists, quotes, code blocks, tables, links,
-bold, italic and strikethrough) with images, which the program supplies (see
-Images below); raw HTML shows as plain text. The viewer and the Help app use it.
+bold, italic and strikethrough) or from an HTML page (see HTML below), with images,
+which the program supplies (see Images below); raw HTML in Markdown shows as plain
+text. The viewer and the Help app use it.
 
 It is compiled apart from the other widgets: build with `$(ACE_UI_VIEW)` (make) or
 `${ACE_UI_VIEW}` (CMake), which bring md4c (the parser, unchanged) and the widget
@@ -89,11 +90,45 @@ keeps a copy of each FVB, uploads it again when the card forgets its images
 (`UI_LOST`), and frees it, with its card slot, on `ui_view_set_markdown` and when the
 widget is destroyed.
 
+## HTML
+
+`ui_view_set_html` puts an HTML page in the same model and layout as Markdown, so
+selection, Find, copy, links and images work the same. There is no CSS and no
+script. The parser is forgiving: a missing end tag is closed where the next
+element needs it, an end tag with no open element is ignored, and the end of the
+page closes everything.
+
+- **Text**: whitespace collapses (except in `<pre>`); entities are decoded; `<br>`
+  breaks the line. Charsets: UTF-8, US-ASCII, ISO-8859-1 and windows-1252.
+- **Elements shown**: `p div section article header footer nav aside main figure
+  figcaption address fieldset details summary center body html head menu dir
+  legend noscript form`, `h1`-`h6` (bold, with the Markdown sizes), `ul ol li` (the
+  `start` attribute of `ol`), `dl dt dd` (`dt` is bold, `dd` one list level in with
+  no marker), `blockquote`, `pre` (a code block), `hr`, `a`, `b strong`, `i em cite
+  var u`, `code tt kbd samp`, `s del strike`, `img`, `table`.
+- **Links**: `a href`; its target is sent as `UI_LINK` as written. `iframe`, `embed`
+  and `object` become a `[frame]` link to `src` (`data` for `object`).
+- **Images**: `img` is asked for like a Markdown image (`src` as written, `alt` as
+  text); with no `alt` the file name stands in, and a 0 or 1 pixel image or a `data:`
+  URI leaves just the alt text. Images in table cells show `[alt]` only.
+- **Anchors**: every element's `id` and every `<a name>` is an anchor for
+  `ui_view_scroll_to_anchor`.
+- **Alignment**: `align=` on `p div h1`-`h6`, `style="text-align:..."` and
+  `<center>` align the blocks inside (left, center or right).
+- **Dropped**: an element with `hidden` or `style="display:none"` (spaces and case
+  ignored) and everything inside it, `<template>`, `<script>`, `<style>` and
+  comments. `<noscript>` content shows.
+- **Tables**: a grid with `colspan` (`rowspan` counts as 1); the first row is a
+  header (bold) when all its cells are `<th>`.
+
 ## Functions
 
 ```c fragment
 ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
 int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);
+int ui_view_set_html(ui_widget *w, const char *html, size_t len, const char *charset);
+const char *ui_view_title(ui_widget *w);
+bool ui_view_charset_known(ui_widget *w);
 int ui_view_heading_count(ui_widget *w);
 int ui_view_heading(ui_widget *w, int i, int *level, const char **text, const char **anchor);
 int ui_view_scroll_to_anchor(ui_widget *w, const char *anchor);
@@ -118,15 +153,24 @@ typedef struct {
 - `ui_view_set_markdown` copies `md` (`len` bytes; it need not end in NUL), parses and
   lays it out, and scrolls to the top. 0, or -1 with `errno` (`ENOMEM`); the
   old page stays when it fails.
+- `ui_view_set_html` does the same for an HTML page (see HTML below). `charset` is
+  `"utf-8"`, `"us-ascii"`, `"iso-8859-1"` or `"windows-1252"` (any case); `NULL`
+  reads a `<meta>` charset in the first 1024 bytes, else UTF-8; a name it cannot
+  decode reads as UTF-8. 0, or -1 with `errno` (`EINVAL`, `ENOMEM`); the old page
+  stays when it fails.
+- `ui_view_title` is the page's `<title>` with its whitespace collapsed; `""`
+  without one and for Markdown. Valid until the next page. `ui_view_charset_known`
+  is false when the last HTML page named a charset that could not be decoded.
 - `ui_view_heading_count` is the number of headings, the table of contents.
 - `ui_view_heading` gives heading `i` (0 to count - 1; else -1 with `EINVAL`): its
   `level` (1 to 6), its plain `text` and its `anchor`, GitHub's slug
-  (`hello-world`, and `intro-1` for a second "Intro"). Any out pointer may be
+  (`hello-world`, and `intro-1` for a second "Intro"; in HTML the heading's `id`, or `""` without one). Any out pointer may be
   `NULL`. The strings stay valid until the next `ui_view_set_markdown` or until the
   widget is destroyed.
-- `ui_view_scroll_to_anchor` scrolls so the heading with that anchor is at the top
-  (as far as the page allows). 0, or -1 with `ENOENT` when there is no such
-  heading (nothing changes).
+- `ui_view_scroll_to_anchor` scrolls so the line of that anchor is at the top (as
+  far as the page allows): a Markdown heading's slug, or in HTML any element's `id`
+  or an `<a name>`; the first one with that name wins. 0, or -1 with `ENOENT` when
+  there is no such anchor (nothing changes).
 - `ui_view_scroll` is the scroll position in pixels (0: the top);
   `ui_view_set_scroll` sets it, clamped to the page.
 - `ui_view_find` looks for `what` in the text as shown (the same text Copy gives)

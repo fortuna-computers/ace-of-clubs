@@ -6,7 +6,7 @@
 
 typedef enum {
     ML_ANCHOR,   // "#section": a heading of this page
-    ML_MD,       // a relative path to a ".md" file, maybe with "#section"
+    ML_MD,       // a relative path to a ".md", ".html" or ".htm" file, maybe with "#section"
     ML_OTHER,    // a URL ("https:", "mailto:"...), another file type, an empty link
 } ml_kind;
 

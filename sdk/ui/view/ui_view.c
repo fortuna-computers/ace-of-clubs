@@ -48,6 +48,7 @@ struct md {
     int press_link;           // the link the left button went down on; -1: none
     int font;                 // the font the layout was made for
     ui_widget *bar;
+    bool charset_known;       // the last HTML page's charset could be decoded
     uint32_t anchor, end;     // the selection [min, max) in document offsets; equal: none
     bool dragging;
     bool by_word;             // the drag extends by whole words
@@ -1200,17 +1201,10 @@ static md *md_of(ui_widget *w, const char *fn)
     return ui_widget_data(w);
 }
 
-int ui_view_set_markdown(ui_widget *w, const char *text, size_t len)
+// Shows the parsed document d (taken over; freed on an error) in w.
+static int install(ui_widget *w, md *m, ui_view_model d, const char *who)
 {
-    md *m = md_of(w, "ui_view_set_markdown");
-    if (m == NULL)
-        return -1;
-    if (text == NULL && len > 0)
-        return ui__fail("ui_view_set_markdown", EINVAL, "no text (NULL)");
-    ui_view_model d;
-    int err = ui__view_parse_markdown(&d, text != NULL ? text : "", len);
-    if (err != 0)
-        return ui__fail("ui_view_set_markdown", err, "parsing the text: %s", strerror(err));
+    int err;
     ui_view_layout l = { 0 };
     bool bar;
     err = lay_out(w, &d, NULL, &l, &bar);
@@ -1227,7 +1221,7 @@ int ui_view_set_markdown(ui_widget *w, const char *text, size_t len)
         free(lead);
         ui__view_layout_free(&l);
         ui__view_free(&d);
-        return ui__fail("ui_view_set_markdown", err, "laying the text out: %s", strerror(err));
+        return ui__fail(who, err, "laying the text out: %s", strerror(err));
     }
     for (int i = 0; i < d.nimgs; i++) {      // one ask per distinct src
         lead[i] = i;
@@ -1260,6 +1254,51 @@ int ui_view_set_markdown(ui_widget *w, const char *text, size_t len)
     ui_widget_invalidate(w);
     request_images(w, m);
     return 0;
+}
+
+int ui_view_set_markdown(ui_widget *w, const char *text, size_t len)
+{
+    md *m = md_of(w, "ui_view_set_markdown");
+    if (m == NULL)
+        return -1;
+    if (text == NULL && len > 0)
+        return ui__fail("ui_view_set_markdown", EINVAL, "no text (NULL)");
+    ui_view_model d;
+    int err = ui__view_parse_markdown(&d, text != NULL ? text : "", len);
+    if (err != 0)
+        return ui__fail("ui_view_set_markdown", err, "parsing the text: %s", strerror(err));
+    m->charset_known = true;
+    return install(w, m, d, "ui_view_set_markdown");
+}
+
+int ui_view_set_html(ui_widget *w, const char *html, size_t len, const char *charset)
+{
+    md *m = md_of(w, "ui_view_set_html");
+    if (m == NULL)
+        return -1;
+    if (html == NULL && len > 0)
+        return ui__fail("ui_view_set_html", EINVAL, "no text (NULL)");
+    ui_view_model d;
+    bool known = true;
+    int err = ui__view_parse_html(&d, html != NULL ? html : "", len, charset, &known);
+    if (err != 0)
+        return ui__fail("ui_view_set_html", err, "parsing the page: %s", strerror(err));
+    m->charset_known = known;
+    return install(w, m, d, "ui_view_set_html");
+}
+
+const char *ui_view_title(ui_widget *w)
+{
+    md *m = md_of(w, "ui_view_title");
+    if (m == NULL)
+        return NULL;
+    return m->doc.title != NULL ? m->doc.title : "";
+}
+
+bool ui_view_charset_known(ui_widget *w)
+{
+    md *m = md_of(w, "ui_view_charset_known");
+    return m != NULL && m->charset_known;
 }
 
 int ui_view_heading_count(ui_widget *w)

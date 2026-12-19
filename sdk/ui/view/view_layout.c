@@ -642,7 +642,9 @@ static int block(st *s, int i, int *y)
     int L = b->list, digits = 1, mcol = 0;
     for (int k = L + 1; k <= MAX_DEPTH; k++) s->lastmark[k] = 0;
     if (L > 0 && b->marker) {
-        if (b->marker == UI_VIEW_NUMBER) {
+        if (b->marker == UI_VIEW_INDENT) {
+            mcol = 0;
+        } else if (b->marker == UI_VIEW_NUMBER) {
             if (s->lastmark[L] != UI_VIEW_NUMBER) s->digits[L] = list_digits(d, i, L);
             digits = s->digits[L];
             mcol = (digits + 2) * cw;
@@ -688,7 +690,7 @@ static int block(st *s, int i, int *y)
         if (b->table >= 0 && (e = table(s, &d->tables[b->table], left, right, top, &bottom))) return e;
         break;
     }
-    if (L > 0 && b->marker) {
+    if (L > 0 && b->marker && b->marker != UI_VIEW_INDENT) {
         int mx = left - mcol;
         if (mx < qleft) mx = qleft;
         if ((e = marker(s, b, mx, first_y, digits))) return e;

@@ -1090,6 +1090,37 @@ static void markdown_window(void)
     ui_on(win, UI_RESIZED, md_resized, NULL);
 }
 
+// 17.3d1: the same view showing a short HTML page (links go to the label, "#" ones scroll).
+static const char html_sample[] =
+    "<html><head><title>HTML page</title></head><body>"
+    "<h1 id=top>An HTML page</h1>"
+    "<p>Text with <b>bold</b>, <i>italic</i>, <code>code</code> and a <a href=\"#end\">link to the end</a>. "
+    "An <a href=\"https://example.com/\">external link</a> shows in the label.</p>"
+    "<p align=center>A centered paragraph.</p><p align=right>A right-aligned one.</p>"
+    "<ul><li>one<li>two<ul><li>nested</ul></ul>"
+    "<dl><dt>Term<dd>its definition</dl>"
+    "<pre>int x = 1;\nint y = 2;</pre>"
+    "<table><tr><th>Name<th>Qty<tr><td>apple<td>3<tr><td>fig<td>12</table>"
+    "<p hidden>this must not show</p><hr>"
+    "<h2 id=end>The end</h2><p><a href=\"#top\">Back to the top</a></p></body></html>";
+
+static void html_window(void)
+{
+    ui_window *win = ui_window_new("HTML", 420, 330, UI_RESIZABLE);
+    if (win == NULL)
+        return;
+    ui_widget *label = ui_label_new(win, 10, 304, 400, 0, "(external links show here)");
+    ui_widget *v = ui_view_new(win, 10, 10, 400, 288, 0);
+    if (v == NULL || label == NULL)
+        return;
+    ui_view_set_html(v, html_sample, sizeof html_sample - 1, NULL);
+    ui_window_set_title(win, ui_view_title(v));
+    ui_on(v, UI_LINK, md_link, label);
+    md_view = v;
+    md_label = label;
+    ui_on(win, UI_RESIZED, md_resized, NULL);
+}
+
 // 9.2.19a2: the code editor on a few hundred lines of Lua. The label under it
 // shows the cursor and "modified"; Ctrl+F asks for a word and finds it (F3
 // and Shift+F3 find it again).
@@ -1457,6 +1488,7 @@ static const struct {
     {"dialogs", dialogs_window},
     {"tree", tree_window},
     {"markdown", markdown_window},
+    {"html", html_window},
     {"hex", hex_window},
     {"code", code_window},
     {"split", split_window},

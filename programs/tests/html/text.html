@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head><title>Text</title><style>p { color: red }</style></head>
+<body>
+<h1>Text</h1>
+<p>A paragraph with <b>bold</b>, <strong>strong</strong>, <i>italic</i>, <em>emphasis</em>,
+<u>underline</u>, <s>strike</s>, <del>deleted</del> and <code>code</code>. The line breaks
+in the source do not
+matter,   and neither do   spaces.</p>
+<p>A line<br>broken<br>twice.</p>
+
+<h2>Lists</h2>
+<ul>
+<li>one
+  <ul>
+  <li>two
+    <ul><li>three</li></ul>
+  </li>
+  </ul>
+</li>
+<li>back to one</li>
+</ul>
+<ol start="3"><li>third</li><li>fourth</li></ol>
+
+<h2>A definition list</h2>
+<dl>
+<dt>Ace of Clubs</dt><dd>a homebrew computer</dd>
+<dt>Pico 2</dt><dd>the graphics card</dd>
+</dl>
+
+<h2>Preformatted text, quote, rule</h2>
+<pre>
+int main(void)
+{
+    return 0;
+}
+</pre>
+<blockquote>A quote, <a href="index.html">with a link</a>.
+<blockquote>A quote inside it.</blockquote></blockquote>
+<hr>
+
+<h2>Alignment</h2>
+<p>Left, the default.</p>
+<p align="center">Centered by align=center.</p>
+<p style="text-align: right">Right-aligned by style.</p>
+<center>Centered by the center element.</center>
+<div align="right">Right in a div, <b>with</b> markup.</div>
+<p>Left again.</p>
+
+<h2>Entities</h2>
+<p>caf&eacute; &mdash; &#8364;5 &amp; &lt;tag&gt; &copy; &#x41;&#66;C &hellip;</p>
+
+<h2>Hidden things</h2>
+<p>Before.</p>
+<p style="display:none">This paragraph must not show.</p>
+<p hidden>Neither must this one.</p>
+<script>document.write("This script must not show");</script>
+<noscript><p>Shown: noscript content.</p></noscript>
+<p>After.</p>
+<iframe src="index.html"></iframe>
+</body>
+</html>

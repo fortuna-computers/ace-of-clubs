@@ -1,0 +1,1068 @@
+// HTML into the document view's model (17.3d, from 14.3e's html_doc.c): the tokens of
+// html_tok.c become the same blocks, runs, links and images view_markdown.c builds from
+// md4c. Pure: no drawing. The page is forgiving: a stack of the open elements gives
+// the implied closes (a new <li> closes the open one, </ul> closes its items,
+// an end tag with no open match is ignored) and the end of input closes all.
+//
+// Whitespace collapses outside <pre>. A block is opened by its first visible
+// text, so empty containers leave nothing. Inside a table cell no blocks are
+// made (the cell holds runs): block elements there only break the line.
+// No CSS: only `display:none` and `text-align` in a style attribute, and `hidden`.
+#include "view_internal.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#include "html_tok.h"
+
+#define MAX_LISTS 32    // as view_markdown.c: deeper lists share the last state
+#define MAX_STACK 256   // open elements kept; deeper ones are not tracked
+#define ALT_MAX 200
+
+enum {
+    T_NONE, T_BLOCK, T_P, T_UL, T_OL, T_LI, T_DL, T_DT, T_DD, T_BQ, T_TABLE, T_TR, T_TD,
+    T_PRE, T_H, T_A, T_INL, T_BR, T_HR, T_IMG, T_FRAME, T_TITLE, T_CAPTION,
+};
+
+// Style bits are the bit positions of view_markdown.c's counters (UI_VIEW_BOLD..STRIKE).
+static const struct { const char *name; uint8_t tag, arg; } tags[] = {
+    {"p", T_P, 0}, {"ul", T_UL, 0}, {"ol", T_OL, 0}, {"li", T_LI, 0}, {"dl", T_DL, 0},
+    {"dt", T_DT, 0}, {"dd", T_DD, 0}, {"blockquote", T_BQ, 0}, {"table", T_TABLE, 0},
+    {"tr", T_TR, 0}, {"td", T_TD, 0}, {"th", T_TD, 1}, {"pre", T_PRE, 0},
+    {"h1", T_H, 1}, {"h2", T_H, 2}, {"h3", T_H, 3}, {"h4", T_H, 4}, {"h5", T_H, 5}, {"h6", T_H, 6},
+    {"a", T_A, 0}, {"br", T_BR, 0}, {"hr", T_HR, 0}, {"img", T_IMG, 0},
+    {"iframe", T_FRAME, 0}, {"embed", T_FRAME, 1}, {"object", T_FRAME, 2},
+    {"title", T_TITLE, 0},
+    {"b", T_INL, 0}, {"strong", T_INL, 0}, {"i", T_INL, 1}, {"em", T_INL, 1}, {"cite", T_INL, 1},
+    {"var", T_INL, 1}, {"code", T_INL, 2}, {"tt", T_INL, 2}, {"kbd", T_INL, 2}, {"samp", T_INL, 2},
+    {"s", T_INL, 3}, {"del", T_INL, 3}, {"strike", T_INL, 3}, {"u", T_INL, 1},
+    {"div", T_BLOCK, 0}, {"section", T_BLOCK, 0}, {"article", T_BLOCK, 0}, {"header", T_BLOCK, 0},
+    {"footer", T_BLOCK, 0}, {"nav", T_BLOCK, 0}, {"aside", T_BLOCK, 0}, {"main", T_BLOCK, 0},
+    {"figure", T_BLOCK, 0}, {"figcaption", T_BLOCK, 0}, {"address", T_BLOCK, 0},
+    {"fieldset", T_BLOCK, 0}, {"center", T_BLOCK, 1}, {"details", T_BLOCK, 0},
+    {"summary", T_BLOCK, 0}, {"body", T_BLOCK, 0}, {"html", T_BLOCK, 0},
+    {"head", T_BLOCK, 0}, {"menu", T_BLOCK, 0}, {"dir", T_BLOCK, 0}, {"legend", T_BLOCK, 0},
+    {"noscript", T_BLOCK, 0}, {"form", T_BLOCK, 0},
+    {"caption", T_CAPTION, 0},
+};
+
+// Elements with no content: a `hidden` one is just ignored.
+static const char *const void_names[] = { "br", "hr", "img", "input", "meta", "link", "area", "base",
+                                          "col", "embed", "param", "source", "track", "wbr" };
+// Elements whose end tag may be missing: a new one of the same name ends a hidden one.
+static const char *const optional_end[] = { "p", "li", "dt", "dd", "tr", "td", "th", "option" };
+
+// Stack entry. arg: T_H the level; T_INL the style bit; T_TD 1 for <th>. skip: the
+// element made no structure (see start()). prev_align: the alignment before it.
+typedef struct { uint8_t tag, arg; bool skip; uint8_t prev_align; } el;
+
+typedef struct { int row, col, span, first, count; uint8_t align; bool th; } cell_t;
+
+// A growing string (the title).
+typedef struct { char *p; size_t len, cap; } sbuf;
+
+typedef struct { bool tight, ordered; int next; } list_state;
+
+typedef struct {
+    ui_view_model *d;
+    int err;
+    el stack[MAX_STACK]; int depth;
+    int cnt[6];                 // open spans per style bit
+    int link;                   // current link index, or -1
+    int quote, list;
+    list_state lists[MAX_LISTS];
+    uint8_t pend_marker; int pend_number;
+    int cur;                    // the open block, or -1
+    bool pend_break, can_merge, last_space;
+    bool explicit_p;            // the next paragraph came from <p> (not tight in a list)
+    bool pre, pre_first;
+    bool in_title, title_done;
+    sbuf title;
+    uint8_t align;              // the current text alignment (0 left, 1 center, 2 right)
+    char *head_id;              // the open heading's id attribute, or NULL
+    char hide_name[32]; int hide_nest;   // inside a hidden element: its name, open same-name count
+    char **pend; int npend, pend_cap;    // anchors waiting for the next text
+    // tables: tdepth counts open <table>s; only the outermost builds a table
+    int tdepth, row, col, cell;     // cell: index in cells of the open one, or -1
+    bool in_row;
+    cell_t *cells; int ncells, cells_cap;
+    int tblock;                 // the table's block
+} ctx_t;
+
+// ---- anchors ----
+
+static int pend_anchor(ctx_t *c, const char *name)
+{
+    if (!name || !*name) return 0;
+    int e = ui__view_grow((void **)&c->pend, &c->pend_cap, c->npend + 1, sizeof *c->pend);
+    if (e) return e;
+    size_t n = strlen(name);
+    char *copy = ui__view_realloc(NULL, n + 1);
+    if (!copy) return ENOMEM;
+    memcpy(copy, name, n + 1);
+    c->pend[c->npend++] = copy;
+    return 0;
+}
+
+// The waiting anchors point at the text about to be added (block blk, offset off).
+static int flush_anchors(ctx_t *c, int blk, uint32_t off)
+{
+    int e = 0;
+    for (int i = 0; i < c->npend; i++) {
+        if (!e) e = ui__view_add_anchor(c->d, c->pend[i], blk, off);
+        free(c->pend[i]);
+    }
+    c->npend = 0;
+    return e;
+}
+
+// ---- runs and blocks ----
+
+static unsigned cur_style(const ctx_t *c)
+{
+    unsigned st = 0;
+    for (int b = 0; b < 6; b++)
+        if (c->cnt[b] > 0) st |= 1u << b;
+    if (c->link >= 0) st |= UI_VIEW_LINK;
+    return st;
+}
+
+static int add_run(ctx_t *c, const char *s, size_t n, unsigned style)
+{
+    ui_view_model *d = c->d;
+    if (n == 0) return 0;
+    if (c->pend_break) style |= UI_VIEW_BREAK;
+    int link = (style & UI_VIEW_LINK) ? c->link : -1;
+    int e = ui__view_text_reserve(d, n);
+    if (e) return e;
+    if (c->npend && (e = flush_anchors(c, c->cur >= 0 ? c->cur : d->nblocks - 1, (uint32_t)d->text_len))) return e;
+    bool merge = c->can_merge && !(style & UI_VIEW_BREAK) && d->nruns > 0
+              && d->runs[d->nruns - 1].style == style && d->runs[d->nruns - 1].link == link;
+    if (!merge) {
+        if ((e = ui__view_grow((void **)&d->runs, &d->runs_cap, d->nruns + 1, sizeof *d->runs))) return e;
+        d->runs[d->nruns++] = (ui_view_run){ (uint32_t)d->text_len, 0, (uint8_t)style, (int16_t)link };
+    }
+    memcpy(d->text + d->text_len, s, n);
+    d->text_len += n;
+    d->text[d->text_len] = 0;
+    d->runs[d->nruns - 1].len += (uint32_t)n;
+    c->pend_break = false;
+    c->can_merge = true;
+    return 0;
+}
+
+// Takes one trailing space off the last run if it belongs to [first, nruns).
+static void trim_space(ctx_t *c, int first)
+{
+    ui_view_model *d = c->d;
+    if (c->pre || d->nruns <= first || d->text_len == 0 || d->text[d->text_len - 1] != ' ') return;
+    ui_view_run *r = &d->runs[d->nruns - 1];
+    if (r->off + r->len != d->text_len) return;
+    d->text[--d->text_len] = 0;
+    if (--r->len == 0) d->nruns--;
+}
+
+static void end_block(ctx_t *c)
+{
+    if (c->cur >= 0) {
+        ui_view_block *b = &c->d->blocks[c->cur];
+        if (b->kind == UI_VIEW_PARA || b->kind == UI_VIEW_HEADING) trim_space(c, b->first);
+        if (b->kind != UI_VIEW_TABLE) b->count = c->d->nruns - b->first;
+    }
+    c->cur = -1;
+    c->pend_break = false;
+    c->can_merge = false;
+    c->last_space = true;
+}
+
+static int begin_block(ctx_t *c, int kind, int level)
+{
+    ui_view_model *d = c->d;
+    end_block(c);
+    int e = ui__view_grow((void **)&d->blocks, &d->blocks_cap, d->nblocks + 1, sizeof *d->blocks);
+    if (e) return e;
+    ui_view_block *b = &d->blocks[d->nblocks];
+    *b = (ui_view_block){ .kind = (uint8_t)kind, .level = (uint8_t)level,
+        .quote = (uint8_t)(c->quote > 255 ? 255 : c->quote),
+        .list = (uint8_t)(c->list > 255 ? 255 : c->list),
+        .marker = c->pend_marker, .number = c->pend_number,
+        .first = d->nruns, .table = -1,
+        .align = kind == UI_VIEW_PARA || kind == UI_VIEW_HEADING ? c->align : 0 };
+    if (c->list > 0)
+        b->tight = !c->explicit_p &&
+                   c->lists[(c->list > MAX_LISTS ? MAX_LISTS : c->list) - 1].tight;
+    c->explicit_p = false;
+    c->pend_marker = 0;
+    c->cur = d->nblocks++;
+    return 0;
+}
+
+// A list item that ended without a block of its own still shows its marker.
+static int flush_marker(ctx_t *c)
+{
+    if (!c->pend_marker) return 0;
+    int e = begin_block(c, UI_VIEW_PARA, 0);
+    if (e) return e;
+    end_block(c);
+    return 0;
+}
+
+static bool in_cell(const ctx_t *c) { return c->cell >= 0; }
+
+// A block is open that holds what comes next and must not be broken by a new
+// one: a code block, a heading, or a table outside its cells.
+static bool blocked(const ctx_t *c)
+{
+    if (in_cell(c) || c->cur < 0) return false;
+    int k = c->d->blocks[c->cur].kind;
+    return k == UI_VIEW_CODEBLOCK || k == UI_VIEW_HEADING || k == UI_VIEW_TABLE;
+}
+
+static bool has_runs(const ctx_t *c)
+{
+    if (in_cell(c)) return c->d->nruns > c->cells[c->cell].first;
+    return c->cur >= 0 && c->d->nruns > c->d->blocks[c->cur].first;
+}
+
+// A block element starts or ends: close the paragraph, or in a cell break the line.
+static void block_break(ctx_t *c)
+{
+    if (blocked(c)) return;
+    if (in_cell(c)) {
+        if (has_runs(c)) c->pend_break = true;
+        c->last_space = true;
+    } else {
+        end_block(c);
+    }
+}
+
+// Makes sure text has a place: the open block, a cell, or a new paragraph.
+// False: the text has none (inside a table, outside its cells) and is dropped.
+static bool place_for_text(ctx_t *c, int *e)
+{
+    *e = 0;
+    if (in_cell(c)) return true;
+    if (c->cur >= 0) return c->d->blocks[c->cur].kind != UI_VIEW_TABLE;
+    *e = begin_block(c, UI_VIEW_PARA, 0);
+    return *e == 0;
+}
+
+// ---- text ----
+
+static bool is_ws(unsigned char ch) { return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f'; }
+
+// Adds page text: collapses whitespace (not in <pre>), turns a no-break space
+// into a plain one, drops control characters.
+static int add_text(ctx_t *c, const char *s, size_t n)
+{
+    char buf[256];
+    size_t k = 0;
+    int e = 0;
+    for (size_t i = 0; i < n && !e; i++) {
+        unsigned char ch = (unsigned char)s[i];
+        if (ch == 0xC2 && i + 1 < n && (unsigned char)s[i + 1] == 0xA0) { ch = ' '; i++; }
+        if (c->pre) {
+            if (ch == '\r') continue;
+            if (ch == '\n' && c->pre_first) { c->pre_first = false; continue; }
+            if (ch < 0x20 && ch != '\n' && ch != '\t') continue;
+        } else if (is_ws(ch)) {
+            if (c->last_space) continue;
+            ch = ' ';
+        } else if (ch < 0x20 || ch == 0x7F) {
+            continue;
+        }
+        if (k == 0) {                   // the first byte kept: there must be a place for it
+            if (!place_for_text(c, &e)) {
+                if (e) return e;
+                return 0;               // the rest has no place either
+            }
+        }
+        c->pre_first = false;
+        buf[k++] = (char)ch;
+        c->last_space = ch == ' ' && !c->pre;
+        if (k == sizeof buf) {
+            e = add_run(c, buf, k, c->pre ? (cur_style(c) & ~(unsigned)UI_VIEW_LINK) | UI_VIEW_CODE : cur_style(c));
+            k = 0;
+        }
+    }
+    if (!e && k) e = add_run(c, buf, k, c->pre ? (cur_style(c) & ~(unsigned)UI_VIEW_LINK) | UI_VIEW_CODE : cur_style(c));
+    return e;
+}
+
+static int sb_put(sbuf *b, char ch)
+{
+    if (b->len + 2 > b->cap) {
+        size_t nc = b->cap ? b->cap * 2 : 64;
+        char *np = ui__view_realloc(b->p, nc);
+        if (!np) return ENOMEM;
+        b->p = np;
+        b->cap = nc;
+    }
+    b->p[b->len++] = ch;
+    b->p[b->len] = 0;
+    return 0;
+}
+
+// Adds s[0..n) with whitespace collapsed and no leading space.
+static int sb_collapse(sbuf *b, const char *s, size_t n)
+{
+    int e = 0;
+    for (size_t i = 0; i < n && !e; i++) {
+        unsigned char ch = (unsigned char)s[i];
+        if (is_ws(ch)) {
+            if (b->len == 0 || b->p[b->len - 1] == ' ') continue;
+            ch = ' ';
+        } else if (ch < 0x20 || ch == 0x7F) {
+            continue;
+        }
+        e = sb_put(b, (char)ch);
+    }
+    return e;
+}
+
+static void sb_trim(sbuf *b)
+{
+    while (b->len > 0 && b->p[b->len - 1] == ' ') b->p[--b->len] = 0;
+}
+
+// ---- attributes, links and images ----
+
+static const char *attr(const ui__html_token *t, const char *name)
+{
+    for (int i = 0; i < t->nattrs; i++)
+        if (strcmp(t->attrs[i].name, name) == 0) return t->attrs[i].value ? t->attrs[i].value : "";
+    return NULL;
+}
+
+static char lower(char ch) { return ch >= 'A' && ch <= 'Z' ? (char)(ch + 32) : ch; }
+
+// Does the style attribute (spaces and case ignored) contain want ("display:none")?
+// With val set: the text after want up to ';' (e.g. want "text-align:" gives "center").
+static bool style_has(const char *style, const char *want, char *val, size_t cap)
+{
+    char buf[256];
+    size_t k = 0;
+    for (const char *p = style; *p && k + 1 < sizeof buf; p++)
+        if (!is_ws((unsigned char)*p)) buf[k++] = lower(*p);
+    buf[k] = 0;
+    const char *at = strstr(buf, want);
+    if (!at) return false;
+    if (val) {
+        at += strlen(want);
+        size_t n = 0;
+        while (at[n] && at[n] != ';' && n + 1 < cap) { val[n] = at[n]; n++; }
+        val[n] = 0;
+    }
+    return true;
+}
+
+static bool is_hidden(const ui__html_token *t)
+{
+    if (attr(t, "hidden")) return true;
+    const char *st = attr(t, "style");
+    return st && style_has(st, "display:none", NULL, 0);
+}
+
+// The alignment the element asks for: 0 none, else 1 + (0 left, 1 center, 2 right).
+static int align_attr(const ui__html_token *t)
+{
+    char v[16] = "";
+    const char *a = attr(t, "align");
+    const char *st = attr(t, "style");
+    if (st && style_has(st, "text-align:", v, sizeof v)) a = v;
+    if (!a) return 0;
+    if (strcasecmp(a, "center") == 0 || strcasecmp(a, "middle") == 0) return 2;
+    if (strcasecmp(a, "right") == 0) return 3;
+    if (strcasecmp(a, "left") == 0) return 1;
+    return 0;
+}
+
+// A new link target (copied, whitespace trimmed); its index, or -1 with c->err.
+static int new_link(ctx_t *c, const char *href)
+{
+    ui_view_model *d = c->d;
+    while (is_ws((unsigned char)*href)) href++;
+    size_t n = strlen(href);
+    while (n > 0 && is_ws((unsigned char)href[n - 1])) n--;
+    if (d->nlinks > INT16_MAX - 1) return -1;       // no more links: the text stays plain
+    int e = ui__view_grow((void **)&d->links, &d->links_cap, d->nlinks + 1, sizeof *d->links);
+    char *copy = e ? NULL : ui__view_realloc(NULL, n + 1);
+    if (e || !copy) { c->err = ENOMEM; return -1; }
+    memcpy(copy, href, n);
+    copy[n] = 0;
+    d->links[d->nlinks] = copy;
+    return d->nlinks++;
+}
+
+// Whitespace-collapsed copy of s into out (cap bytes with the NUL); the length.
+static size_t collapse(char *out, size_t cap, const char *s)
+{
+    size_t k = 0;
+    bool sp = true;
+    for (const unsigned char *p = (const unsigned char *)s; *p && k + 4 < cap; p++) {
+        if (is_ws(*p)) { if (!sp) { out[k++] = ' '; sp = true; } continue; }
+        if (*p < 0x20 || *p == 0x7F) continue;
+        out[k++] = (char)*p;
+        sp = false;
+    }
+    while (k > 0 && out[k - 1] == ' ') k--;
+    while (k > 0 && ((unsigned char)out[k - 1] & 0xC0) == 0x80 && k >= cap - 8) k--;   // cut sequence
+    out[k] = 0;
+    return k;
+}
+
+// Adds a run of its own (a frame's mark) as a link to target (NULL: none; inside
+// an <a> the <a>'s link is kept).
+static int add_piece(ctx_t *c, const char *text, size_t n, unsigned extra, const char *target)
+{
+    int e;
+    if (!place_for_text(c, &e)) return e;
+    int saved = c->link;
+    if (target && c->link < 0) {
+        c->link = new_link(c, target);
+        if (c->err) return c->err;
+    }
+    c->can_merge = false;
+    e = add_run(c, text, n, cur_style(c) | extra);
+    c->can_merge = false;
+    c->link = saved;
+    c->last_space = false;
+    return e;
+}
+
+static char *dup_str(const char *s)
+{
+    size_t n = strlen(s);
+    char *p = ui__view_realloc(NULL, n + 1);
+    if (p) memcpy(p, s, n + 1);
+    return p;
+}
+
+// An image: its alt text is a run of its own (UI_VIEW_ALT); outside table cells it is
+// also listed in doc.imgs, so the program can answer with a picture (src as written).
+static int do_img(ctx_t *c, const ui__html_token *t)
+{
+    const char *src = attr(t, "src"), *alt = attr(t, "alt");
+    char text[ALT_MAX + 8];
+    size_t n = alt ? collapse(text, sizeof text, alt) : 0;
+    if (n == 0) {
+        const char *w = attr(t, "width"), *h = attr(t, "height");
+        if ((w && (strcmp(w, "0") == 0 || strcmp(w, "1") == 0)) ||
+            (h && (strcmp(h, "0") == 0 || strcmp(h, "1") == 0)))
+            return 0;                                   // a tracking pixel
+        if (!src || !*src) return 0;
+        const char *name = src, *end = src + strlen(src);
+        for (const char *p = src; p < end; p++) {
+            if (*p == '?' || *p == '#') { end = p; break; }
+        }
+        for (const char *p = src; p < end; p++)
+            if (*p == '/') name = p + 1;
+        char tmp[ALT_MAX + 8];
+        size_t m = (size_t)(end - name) < sizeof tmp - 1 ? (size_t)(end - name) : sizeof tmp - 1;
+        memcpy(tmp, name, m);
+        tmp[m] = 0;
+        n = strncmp(src, "data:", 5) == 0 ? 0 : collapse(text, sizeof text, tmp);
+        if (n == 0) { memcpy(text, "image", 5); n = 5; }
+    }
+    int e;
+    if (!place_for_text(c, &e)) return e;
+    ui_view_model *d = c->d;
+    bool listed = !in_cell(c) && src && *src && strncmp(src, "data:", 5) != 0;
+    int k = d->nimgs;
+    if (listed) {
+        if ((e = ui__view_grow((void **)&d->imgs, &d->imgs_cap, d->nimgs + 1, sizeof *d->imgs))) return e;
+        char *s = dup_str(src), *a = dup_str(text);
+        d->imgs[k] = (ui_view_img){ c->cur, (uint32_t)d->nruns, 1, c->link, s, a };
+        d->nimgs++;                                     // counted now so ui__view_free releases it
+        if (!s || !a) return ENOMEM;
+    }
+    c->can_merge = false;
+    e = add_run(c, text, n, cur_style(c) | UI_VIEW_ALT);
+    c->can_merge = false;
+    c->last_space = false;
+    return e;
+}
+
+// ---- headings ----
+
+// The heading's entry for the outline; its anchor is its id ("" without one).
+static int add_heading(ctx_t *c, const char *id)
+{
+    ui_view_model *d = c->d;
+    ui_view_block *b = &d->blocks[c->cur];
+    size_t n = 0;
+    for (int i = b->first; i < d->nruns; i++) n += d->runs[i].len;
+    char *text = ui__view_realloc(NULL, n + 1);
+    if (!text) return ENOMEM;
+    size_t k = 0;
+    for (int i = b->first; i < d->nruns; i++) {
+        memcpy(text + k, d->text + d->runs[i].off, d->runs[i].len);
+        k += d->runs[i].len;
+    }
+    text[k] = 0;
+    char *anchor = dup_str(id ? id : "");
+    int e = anchor ? ui__view_grow((void **)&d->headings, &d->headings_cap, d->nheadings + 1, sizeof *d->headings) : ENOMEM;
+    if (e) { free(text); free(anchor); return e; }
+    d->headings[d->nheadings++] = (ui_view_head){ c->cur, b->level, text, anchor };
+    return 0;
+}
+
+// ---- tables ----
+
+static int cell_begin(ctx_t *c, const ui__html_token *t, bool th)
+{
+    int e = ui__view_grow((void **)&c->cells, &c->cells_cap, c->ncells + 1, sizeof *c->cells);
+    if (e) return e;
+    if (!c->in_row) { c->row++; c->col = 0; c->in_row = true; }
+    int a = align_attr(t);
+    const char *cs = attr(t, "colspan");
+    int span = cs ? atoi(cs) : 1;
+    if (span < 1) span = 1;
+    if (span > 255) span = 255;
+    c->cells[c->ncells] = (cell_t){ c->row, c->col, span, c->d->nruns, 0, a ? (uint8_t)(a - 1) : 0, th };
+    c->col += span;
+    c->cell = c->ncells++;
+    c->can_merge = false;
+    c->pend_break = false;
+    c->last_space = true;
+    return 0;
+}
+
+static void cell_end(ctx_t *c)
+{
+    if (c->cell < 0) return;
+    cell_t *ce = &c->cells[c->cell];
+    trim_space(c, ce->first);
+    ce->count = c->d->nruns - ce->first;
+    c->cell = -1;
+    c->pend_break = false;
+    c->can_merge = false;
+}
+
+static int table_end(ctx_t *c)
+{
+    ui_view_model *d = c->d;
+    int rows = c->ncells ? c->row + 1 : 0, cols = 0;
+    for (int i = 0; i < c->ncells; i++)
+        if (c->cells[i].col + c->cells[i].span > cols) cols = c->cells[i].col + c->cells[i].span;
+    c->cur = -1;
+    if (rows == 0) { d->nblocks--; return 0; }      // no cells: no table
+    int e = ui__view_grow((void **)&d->tables, &d->tables_cap, d->ntables + 1, sizeof *d->tables);
+    if (e) return e;
+    size_t ncell = (size_t)rows * (size_t)cols;
+    ui_view_table *tb = &d->tables[d->ntables];
+    *tb = (ui_view_table){ .rows = rows, .cols = cols };
+    tb->align = ui__view_realloc(NULL, (size_t)cols + 1);
+    tb->span = ui__view_realloc(NULL, ncell + 1);
+    tb->cell_first = ui__view_realloc(NULL, (ncell + 1) * sizeof(int));
+    tb->cell_count = ui__view_realloc(NULL, (ncell + 1) * sizeof(int));
+    d->ntables++;                                   // counted now so ui__view_free releases it
+    if (!tb->align || !tb->span || !tb->cell_first || !tb->cell_count) return ENOMEM;
+    memset(tb->align, 0, (size_t)cols + 1);
+    memset(tb->span, 1, ncell + 1);
+    memset(tb->cell_first, 0, (ncell + 1) * sizeof(int));
+    memset(tb->cell_count, 0, (ncell + 1) * sizeof(int));
+    bool head = true, any0 = false;
+    for (int i = 0; i < c->ncells; i++) {
+        const cell_t *ce = &c->cells[i];
+        size_t k = (size_t)ce->row * (size_t)cols + (size_t)ce->col;
+        tb->cell_first[k] = ce->first;
+        tb->cell_count[k] = ce->count;
+        int span = ce->col + ce->span > cols ? cols - ce->col : ce->span;
+        tb->span[k] = (uint8_t)span;
+        for (int s = 1; s < span; s++) tb->span[k + (size_t)s] = 0;
+        if (ce->row == 0) { tb->align[ce->col] = ce->align; any0 = true; if (!ce->th) head = false; }
+    }
+    tb->head = head && any0;
+    d->blocks[c->tblock].table = d->ntables - 1;
+    return 0;
+}
+
+// ---- the element stack ----
+
+static int rank(uint8_t tag)
+{
+    switch (tag) {
+    case T_LI: case T_DT: case T_DD: case T_TD: return 1;
+    case T_UL: case T_OL: case T_DL: case T_TR: return 2;
+    case T_TABLE: case T_BQ: return 3;
+    default: return 0;
+    }
+}
+
+// Elements that close each other: both table cells, all headings, all styles
+// of one bit.
+static int key(uint8_t tag, uint8_t arg)
+{
+    return tag == T_INL ? 100 + arg : tag;
+}
+
+static void pop_entry(ctx_t *c)
+{
+    el e = c->stack[--c->depth];
+    ui_view_model *d = c->d;
+    if (c->err) return;
+    c->align = e.prev_align;
+    switch (e.tag) {
+    case T_BLOCK: case T_P: case T_CAPTION:
+        block_break(c);
+        break;
+    case T_UL: case T_OL:
+        end_block(c);
+        c->list--;
+        break;
+    case T_LI:
+        if (!e.skip) { end_block(c); c->err = flush_marker(c); }
+        else block_break(c);
+        break;
+    case T_DT:
+        c->cnt[0]--;
+        block_break(c);
+        break;
+    case T_DD:
+        if (c->pend_marker == UI_VIEW_INDENT) c->pend_marker = 0;
+        c->list--;
+        block_break(c);
+        break;
+    case T_BQ:
+        block_break(c);
+        c->quote--;
+        break;
+    case T_H:
+        if (e.skip) break;
+        if (in_cell(c)) { c->cnt[0]--; block_break(c); break; }
+        if (c->cur >= 0 && d->blocks[c->cur].kind == UI_VIEW_HEADING) {
+            if (d->nruns == d->blocks[c->cur].first) {      // empty heading: none
+                d->nblocks--;
+                c->cur = -1;
+            } else {
+                trim_space(c, d->blocks[c->cur].first);
+                c->err = add_heading(c, c->head_id);
+                end_block(c);
+            }
+        }
+        break;
+    case T_PRE:
+        if (e.skip) break;
+        if (e.arg) { c->cnt[2]--; block_break(c); break; }  // inside a cell
+        c->pre = false;
+        if (c->cur >= 0 && d->blocks[c->cur].kind == UI_VIEW_CODEBLOCK) {
+            if (d->nruns > d->blocks[c->cur].first && d->text_len > 0 && d->text[d->text_len - 1] == '\n') {
+                ui_view_run *r = &d->runs[d->nruns - 1];
+                d->text[--d->text_len] = 0;
+                if (--r->len == 0) d->nruns--;
+            }
+            if (d->nruns == d->blocks[c->cur].first) { d->nblocks--; c->cur = -1; }
+            else end_block(c);
+        }
+        break;
+    case T_A:
+        if (!e.skip) { c->link = -1; c->can_merge = false; }
+        break;
+    case T_INL:
+        c->cnt[e.arg]--;
+        break;
+    case T_TD:
+        if (!e.skip) cell_end(c);
+        else block_break(c);
+        break;
+    case T_TR:
+        if (!e.skip) { cell_end(c); c->in_row = false; }
+        else block_break(c);
+        break;
+    case T_TABLE:
+        c->tdepth--;
+        if (!e.skip) {
+            cell_end(c);
+            c->in_row = false;
+            c->err = table_end(c);
+            c->ncells = 0;
+            c->row = -1;
+            c->col = 0;
+            c->last_space = true;
+        } else {
+            block_break(c);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+// An end tag (or an implied one): closes the nearest open element of the
+// same kind it may reach; nothing happens if there is none.
+static void end_tag(ctx_t *c, uint8_t tag, uint8_t arg)
+{
+    int r = rank(tag), k = key(tag, arg);
+    int i = c->depth - 1;
+    for (; i >= 0; i--) {
+        if (key(c->stack[i].tag, c->stack[i].arg) == k) break;
+        if (rank(c->stack[i].tag) > r) return;
+    }
+    if (i < 0) return;
+    while (c->depth > i && !c->err) pop_entry(c);
+}
+
+static void push(ctx_t *c, uint8_t tag, uint8_t arg, bool skip)
+{
+    if (c->depth >= MAX_STACK) return;      // too deep: its end tag will match nothing
+    c->stack[c->depth++] = (el){ tag, arg, skip, c->align };
+}
+
+// ---- tags ----
+
+static void start_list(ctx_t *c, const ui__html_token *t, bool ordered)
+{
+    block_break(c);
+    if (!in_cell(c)) c->err = flush_marker(c);
+    list_state ls = { .tight = true, .ordered = ordered, .next = 1 };
+    const char *st = attr(t, "start");
+    if (ordered && st) ls.next = atoi(st);
+    c->lists[c->list < MAX_LISTS ? c->list : MAX_LISTS - 1] = ls;
+    c->list++;
+    push(c, ordered ? T_OL : T_UL, 0, false);
+}
+
+static void start_item(ctx_t *c)
+{
+    end_tag(c, T_LI, 0);
+    block_break(c);
+    if (c->list == 0) { push(c, T_LI, 0, true); return; }
+    list_state *ls = &c->lists[(c->list > MAX_LISTS ? MAX_LISTS : c->list) - 1];
+    if (in_cell(c)) {
+        char mark[24] = "\xE2\x80\xA2 ";
+        if (ls->ordered) snprintf(mark, sizeof mark, "%d. ", ls->next);
+        if (ls->ordered) ls->next++;
+        push(c, T_LI, 0, true);
+        c->err = add_text(c, mark, strlen(mark));
+        c->last_space = true;
+        return;
+    }
+    c->pend_marker = ls->ordered ? UI_VIEW_NUMBER : UI_VIEW_BULLET;
+    c->pend_number = ls->ordered ? ls->next : 0;
+    if (ls->ordered) ls->next++;
+    push(c, T_LI, 0, false);
+}
+
+static void lookup(const char *nm, uint8_t *tag, uint8_t *arg)
+{
+    *tag = T_NONE; *arg = 0;
+    for (size_t i = 0; i < sizeof tags / sizeof tags[0]; i++)
+        if (strcmp(tags[i].name, nm) == 0) { *tag = tags[i].tag; *arg = tags[i].arg; break; }
+}
+
+// Block elements end an open <p> (its end tag is optional).
+static void close_p(ctx_t *c) { end_tag(c, T_P, 0); }
+
+static void start(ctx_t *c, const ui__html_token *t)
+{
+    uint8_t tag, arg;
+    lookup(t->name, &tag, &arg);
+    ui_view_model *d = c->d;
+    int al = align_attr(t);
+    if ((c->err = pend_anchor(c, attr(t, "id")))) return;
+    switch (tag) {
+    case T_BLOCK:
+        close_p(c);
+        block_break(c);
+        push(c, T_BLOCK, 0, false);
+        if (arg == 1) c->align = 1;     // <center>
+        else if (al) c->align = (uint8_t)(al - 1);
+        break;
+    case T_P:
+        end_tag(c, T_P, 0);
+        block_break(c);
+        c->explicit_p = true;
+        push(c, T_P, 0, false);
+        if (al) c->align = (uint8_t)(al - 1);
+        break;
+    case T_CAPTION:
+        block_break(c);
+        push(c, T_CAPTION, 0, false);
+        break;
+    case T_TITLE:
+        if (!c->title_done) c->in_title = true;
+        break;
+    case T_BR:
+        if (c->pre) { c->err = add_text(c, "\n", 1); break; }
+        if (has_runs(c)) c->pend_break = true;
+        c->last_space = true;
+        break;
+    case T_HR:
+        close_p(c);
+        block_break(c);
+        if (blocked(c) || in_cell(c)) break;
+        if (!(c->err = begin_block(c, UI_VIEW_RULE, 0))) end_block(c);
+        break;
+    case T_IMG:
+        c->err = do_img(c, t);
+        break;
+    case T_FRAME: {
+        const char *src = attr(t, arg == 2 ? "data" : "src");
+        if (src && *src) c->err = add_piece(c, "[frame]", 7, 0, src);
+        break;
+    }
+    case T_UL: case T_OL:
+        close_p(c);
+        start_list(c, t, tag == T_OL);
+        break;
+    case T_LI:
+        start_item(c);
+        break;
+    case T_DL:
+        close_p(c);
+        block_break(c);
+        push(c, T_DL, 0, false);
+        break;
+    case T_DT:
+    case T_DD:
+        end_tag(c, T_DT, 0);
+        end_tag(c, T_DD, 0);
+        block_break(c);
+        if (tag == T_DT) {
+            c->cnt[0]++;
+        } else {
+            c->lists[c->list < MAX_LISTS ? c->list : MAX_LISTS - 1] = (list_state){ .tight = true };
+            c->list++;
+            if (!in_cell(c)) c->pend_marker = UI_VIEW_INDENT;
+        }
+        push(c, tag, 0, false);
+        break;
+    case T_BQ:
+        close_p(c);
+        block_break(c);
+        c->quote++;
+        push(c, T_BQ, 0, false);
+        break;
+    case T_H: {
+        end_tag(c, T_H, 0);
+        close_p(c);
+        if (in_cell(c)) { block_break(c); c->cnt[0]++; push(c, T_H, arg, false); break; }
+        if (blocked(c)) { push(c, T_H, arg, true); break; }
+        block_break(c);
+        push(c, T_H, arg, false);               // before the alignment, so it is restored
+        if (al) c->align = (uint8_t)(al - 1);
+        if ((c->err = begin_block(c, UI_VIEW_HEADING, arg))) break;
+        free(c->head_id);
+        c->head_id = NULL;
+        const char *id = attr(t, "id");
+        if (id && *id && !(c->head_id = dup_str(id))) c->err = ENOMEM;
+        break;
+    }
+    case T_PRE:
+        close_p(c);
+        if (in_cell(c)) { block_break(c); c->cnt[2]++; push(c, T_PRE, 1, false); break; }
+        if (blocked(c)) { push(c, T_PRE, 0, true); break; }
+        block_break(c);
+        if ((c->err = begin_block(c, UI_VIEW_CODEBLOCK, 0))) break;
+        c->pre = c->pre_first = true;
+        push(c, T_PRE, 0, false);
+        break;
+    case T_A: {
+        end_tag(c, T_A, 0);
+        if ((c->err = pend_anchor(c, attr(t, "name")))) break;
+        const char *href = attr(t, "href");
+        if (!href || c->pre) { push(c, T_A, 0, true); break; }
+        int l = new_link(c, href);
+        if (c->err) break;
+        if (l >= 0) { c->link = l; c->can_merge = false; }
+        push(c, T_A, 0, l < 0);
+        break;
+    }
+    case T_INL:
+        c->cnt[arg]++;
+        push(c, T_INL, arg, false);
+        break;
+    case T_TABLE: {
+        close_p(c);
+        bool real = c->tdepth == 0;
+        c->tdepth++;
+        if (real && (in_cell(c) || blocked(c))) real = false;
+        if (!real) { block_break(c); push(c, T_TABLE, 0, true); break; }
+        block_break(c);
+        if ((c->err = begin_block(c, UI_VIEW_TABLE, 0))) break;
+        c->tblock = d->nblocks - 1;
+        c->row = -1;
+        c->col = 0;
+        c->ncells = 0;
+        c->in_row = false;
+        push(c, T_TABLE, 0, false);
+        break;
+    }
+    case T_TR:
+        end_tag(c, T_TD, 0);
+        end_tag(c, T_TR, 0);
+        if (c->tdepth != 1 || in_cell(c)) { block_break(c); push(c, T_TR, 0, true); break; }
+        c->in_row = true;
+        c->row++;
+        c->col = 0;
+        push(c, T_TR, 0, false);
+        break;
+    case T_TD:
+        end_tag(c, T_TD, 0);
+        if (c->tdepth != 1 || in_cell(c)) { block_break(c); push(c, T_TD, arg, true); break; }
+        if ((c->err = cell_begin(c, t, arg == 1))) break;
+        push(c, T_TD, arg, false);
+        break;
+    default:
+        break;                              // unknown: its text shows, the tag is ignored
+    }
+}
+
+static void end(ctx_t *c, const ui__html_token *t)
+{
+    uint8_t tag, arg;
+    lookup(t->name, &tag, &arg);
+    switch (tag) {
+    case T_DL:
+        end_tag(c, T_DL, 0);
+        break;
+    case T_TITLE:
+        c->in_title = false;
+        if (c->title.len) c->title_done = true;
+        break;
+    case T_BLOCK: case T_P: case T_CAPTION:
+    case T_UL: case T_OL: case T_LI: case T_DT: case T_DD: case T_BQ: case T_TABLE:
+    case T_TR: case T_TD: case T_PRE: case T_H: case T_A: case T_INL:
+        end_tag(c, tag, arg);
+        break;
+    default:
+        break;
+    }
+}
+
+// Hidden elements (display:none, hidden, <template>): their subtree is dropped. Returns
+// true when the token was consumed.
+static bool hidden_token(ctx_t *c, const ui__html_token *t)
+{
+    if (c->hide_nest > 0) {
+        if (t->kind == UI__HTML_TEXT) return true;
+        bool same = strcmp(t->name, c->hide_name) == 0;
+        if (t->kind == UI__HTML_START && same && !t->self_closing) {
+            for (size_t i = 0; i < sizeof optional_end / sizeof *optional_end; i++)
+                if (strcmp(t->name, optional_end[i]) == 0) { c->hide_nest = 0; return false; }
+            c->hide_nest++;
+        } else if (t->kind == UI__HTML_END && same) {
+            c->hide_nest--;
+        }
+        return true;
+    }
+    if (t->kind != UI__HTML_START) return false;
+    bool hide = strcmp(t->name, "template") == 0 || is_hidden(t);
+    if (!hide) return false;
+    for (size_t i = 0; i < sizeof void_names / sizeof *void_names; i++)
+        if (strcmp(t->name, void_names[i]) == 0) return true;
+    if (t->self_closing || strlen(t->name) >= sizeof c->hide_name) return true;
+    strcpy(c->hide_name, t->name);
+    c->hide_nest = 1;
+    return true;
+}
+
+static int on_token(void *ctx, const ui__html_token *t)
+{
+    ctx_t *c = ctx;
+    if (c->err) return c->err;
+    if (hidden_token(c, t)) return 0;
+    switch (t->kind) {
+    case UI__HTML_START: start(c, t); break;
+    case UI__HTML_END: end(c, t); break;
+    default:
+        if (c->in_title) { if (!c->title_done) c->err = sb_collapse(&c->title, t->text, t->len); }
+        else c->err = add_text(c, t->text, t->len);
+        break;
+    }
+    return c->err;
+}
+
+// ---- charset ----
+
+static bool ci_prefix(const char *s, const char *end, const char *lit)
+{
+    size_t n = strlen(lit);
+    if ((size_t)(end - s) < n) return false;
+    for (size_t i = 0; i < n; i++)
+        if (lower(s[i]) != lit[i]) return false;
+    return true;
+}
+
+// The charset named by a <meta> in the first 1024 bytes, copied to out.
+static bool sniff_charset(const char *html, size_t len, char *out, size_t cap)
+{
+    const char *end = html + (len < 1024 ? len : 1024);
+    for (const char *p = html; p < end; p++) {
+        if (*p != '<' || !ci_prefix(p + 1, end, "meta")) continue;
+        const char *q = p + 5, *close = q;
+        while (close < end && *close != '>') close++;
+        for (; q < close; q++) {
+            if (!ci_prefix(q, close, "charset")) continue;
+            q += 7;
+            while (q < close && is_ws((unsigned char)*q)) q++;
+            if (q >= close || *q != '=') continue;
+            q++;
+            while (q < close && (is_ws((unsigned char)*q) || *q == '"' || *q == '\'')) q++;
+            size_t k = 0;
+            while (q < close && k + 1 < cap && (*q == '-' || *q == '_' || *q == '.' || *q == ':' ||
+                   (*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z')))
+                out[k++] = *q++;
+            out[k] = 0;
+            if (k) return true;
+        }
+    }
+    return false;
+}
+
+// ---- public ----
+
+int ui__view_parse_html(ui_view_model *d, const char *html, size_t len, const char *charset, bool *known)
+{
+    memset(d, 0, sizeof *d);
+    if (len > UINT32_MAX / 2 || (html == NULL && len > 0)) return EINVAL;
+    if (html == NULL) html = "";
+    char name[32];
+    if (charset == NULL && sniff_charset(html, len, name, sizeof name)) charset = name;
+    int cs = UI__HTML_UTF8;
+    bool kn = true;
+    if (charset != NULL) {
+        cs = ui__html_charset_by_name(charset);
+        if (cs < 0) { cs = UI__HTML_UTF8; kn = false; }
+    }
+    if (known) *known = kn;
+
+    ctx_t *c = ui__view_realloc(NULL, sizeof *c);
+    if (!c) return ENOMEM;
+    memset(c, 0, sizeof *c);
+    c->d = d;
+    c->link = -1;
+    c->cur = -1;
+    c->cell = -1;
+    c->row = -1;
+    c->last_space = true;
+    ui__html_tok tok;
+    ui__html_tok_init(&tok, cs, on_token, c);
+    int rc = ui__html_tok_feed(&tok, html, len);
+    if (rc == 0) rc = ui__html_tok_end(&tok);
+    ui__html_tok_free(&tok);
+    if (!c->err && rc == 0) {
+        while (c->depth > 0 && !c->err) pop_entry(c);
+        if (!c->err) end_block(c);
+        // Anchors with no text after them point at the end of the last block.
+        if (!c->err && c->npend && d->nblocks > 0) c->err = flush_anchors(c, d->nblocks - 1, (uint32_t)d->text_len);
+    }
+    int e = c->err ? c->err : rc != 0 ? ENOMEM : 0;
+    if (!e && c->title.len) {
+        sb_trim(&c->title);
+        d->title = c->title.p;              // owned by d now
+        c->title.p = NULL;
+    }
+    for (int i = 0; i < c->npend; i++) free(c->pend[i]);
+    free(c->pend);
+    free(c->title.p);
+    free(c->head_id);
+    free(c->cells);
+    free(c);
+    if (e) ui__view_free(d);
+    return e;
+}

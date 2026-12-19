@@ -2,6 +2,7 @@
 // Each file in sdk/ui/view/ has one job:
 // - view_markdown.c: the document model: md4c's callbacks turned into blocks, styled
 //   text runs, link targets and headings with their anchors (pure, no drawing).
+// - view_html.c: the same model built from HTML (17.3d), through html_tok.
 // - view_layout.c: the layout: a document and a width turned into positioned
 //   text fragments, decorations and link boxes (pure, no drawing).
 // - html_tok.{c,h}: the HTML tokenizer (17.3c), streaming, private to view_html.c.
@@ -27,7 +28,8 @@ enum {
 typedef struct { uint32_t off, len; uint8_t style; int16_t link; } ui_view_run;
 
 enum { UI_VIEW_PARA, UI_VIEW_HEADING, UI_VIEW_CODEBLOCK, UI_VIEW_RULE, UI_VIEW_TABLE };
-enum { UI_VIEW_BULLET = 1, UI_VIEW_NUMBER, UI_VIEW_TASK, UI_VIEW_TASK_DONE };
+// UI_VIEW_INDENT (HTML's <dd>): the first block of a list level with no marker drawn.
+enum { UI_VIEW_BULLET = 1, UI_VIEW_NUMBER, UI_VIEW_TASK, UI_VIEW_TASK_DONE, UI_VIEW_INDENT };
 
 typedef struct {
     uint8_t kind;
@@ -79,12 +81,23 @@ typedef struct {
     ui_view_head *headings;    int nheadings, headings_cap;
     ui_view_anchor *anchors;   int nanchors, anchors_cap;
     ui_view_img *imgs;         int nimgs, imgs_cap;     // in document order
+    char *title;               // HTML's <title> (owned), or NULL
 } ui_view_model;
 
 // Parses src[0..len) (GitHub dialect, raw HTML shown as text) into d, which
 // is overwritten. Returns 0, ENOMEM (and d is empty) or EINVAL (the same).
 // A code block is one run with its lines joined by '\n' (no trailing one).
 int ui__view_parse_markdown(ui_view_model *d, const char *src, size_t len);
+
+// Parses an HTML page (17.3d, view_html.c) into d, which is overwritten. charset: see
+// ui_view_set_html (NULL: sniff a <meta>). *known (may be NULL) is false when the
+// charset could not be decoded (read as UTF-8). 0, ENOMEM or EINVAL (d is empty).
+int ui__view_parse_html(ui_view_model *d, const char *html, size_t len, const char *charset, bool *known);
+
+// Shared by the two parsers (view_markdown.c): grow an array to hold need entries of esz
+// bytes (cap is in entries); make room for extra more bytes of text. 0 or ENOMEM.
+int ui__view_grow(void **p, int *cap, int need, size_t esz);
+int ui__view_text_reserve(ui_view_model *d, size_t extra);
 
 // Adds an anchor (a copy of name) at the end of the list. 0 or ENOMEM.
 int ui__view_add_anchor(ui_view_model *d, const char *name, int block, uint32_t off);

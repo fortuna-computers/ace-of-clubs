@@ -61,6 +61,24 @@ ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned f
 // scrolls to the top. 0, or -1 and errno (ENOMEM; the old page stays).
 int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);
 
+// Shows an HTML page (17.3): the same view, selection, find, copy, links and images
+// as Markdown. html is len bytes, need not end in NUL. charset: "utf-8", "us-ascii",
+// "iso-8859-1" or "windows-1252" (any case); NULL: a <meta> charset in the first
+// 1024 bytes, else UTF-8; one that cannot be decoded reads as UTF-8
+// (ui_view_charset_known says so). Headings, lists, definition lists, quotes, <pre>,
+// links, images (UI_IMAGE as for Markdown, src as written), alignment (align=,
+// <center>, text-align), tables (as grids or as plain blocks), anchors (any id,
+// <a name>); `display:none`, `hidden`, <template>, <script> and <style> are dropped,
+// <iframe>/<embed>/<object> become a "[frame]" link. 0, or -1 and errno (EINVAL,
+// ENOMEM; the old page stays). Clears the selection.
+int ui_view_set_html(ui_widget *w, const char *html, size_t len, const char *charset);
+
+// The page's <title> ("" without one, and for Markdown); valid until the next page is set.
+const char *ui_view_title(ui_widget *w);
+
+// False when the last HTML page named a charset that could not be decoded.
+bool ui_view_charset_known(ui_widget *w);
+
 // The table of contents: the headings in document order. i from 0 to
 // ui_view_heading_count - 1 (else -1, EINVAL). level is 1-6, anchor is GitHub's
 // slug ("hello-world", "intro-1"). Any out pointer may be NULL. The strings

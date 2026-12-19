@@ -62,6 +62,9 @@ static int text_reserve(ui_view_model *d, size_t extra)
     return 0;
 }
 
+int ui__view_grow(void **p, int *cap, int need, size_t esz) { return grow(p, cap, need, esz); }
+int ui__view_text_reserve(ui_view_model *d, size_t extra) { return text_reserve(d, extra); }
+
 // ---- entities ----
 
 static int utf8_put(char *out, unsigned cp)
@@ -614,6 +617,7 @@ void ui__view_free(ui_view_model *d)
         free(d->imgs[i].alt);
     }
     free(d->imgs);
+    free(d->title);
     memset(d, 0, sizeof *d);
 }
 

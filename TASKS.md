@@ -51,7 +51,7 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.3a Rename the Markdown view `ui_md` -> `ui_view` (no behavior change). | ✅ done (plan deleted) | S |  |
 | &nbsp;&nbsp;&nbsp;17.3b Model and layout: block alignment, anchors anywhere, table colspan and header flag. | ✅ done | M |  |
 | &nbsp;&nbsp;&nbsp;17.3c HTML tokenizer (revived from 14.3d). | ✅ done | S |  |
-| &nbsp;&nbsp;&nbsp;17.3d1 HTML into the model, `ui_view_set_html`, mdview opens `.html`, sample pages with images. | plan: html-model | M |  |
+| &nbsp;&nbsp;&nbsp;17.3d1 HTML into the model, `ui_view_set_html`, mdview opens `.html`, sample pages with images. | ✅ done | M |  |
 | &nbsp;&nbsp;&nbsp;17.3d2 HTML tables: grid or linearize; 1 MB parse time measured. | plan: html-model | M |  |
 | &nbsp;&nbsp;&nbsp;17.3e Form fields in the model and layout. | plan: html-forms | M |  |
 | &nbsp;&nbsp;&nbsp;17.3f Form controls in the widget, `UI_FORM`. | plan: html-forms | M |  |

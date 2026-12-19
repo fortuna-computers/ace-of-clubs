@@ -19,6 +19,9 @@ int main(void)
     CHECK(ml_classify("notes.md", &n) == ML_MD && n == 8);
     CHECK(ml_classify("../x/Notes.MD#sec", &n) == ML_MD && n == 13);
     CHECK(ml_classify("a.md#b.png", &n) == ML_MD && n == 4);
+    CHECK(ml_classify("pages/Index.HTML#top", &n) == ML_MD && n == 16);
+    CHECK(ml_classify("a.htm", &n) == ML_MD && n == 5);
+    CHECK(ml_classify("dir/.html", NULL) == ML_OTHER);
     CHECK(ml_classify("a.png#x.md", NULL) == ML_OTHER);
     CHECK(ml_classify("dir/.md", NULL) == ML_OTHER);   // no name
     CHECK(ml_classify("md", NULL) == ML_OTHER);

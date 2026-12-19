@@ -34,6 +34,19 @@ $ grep -c 'pic\|img.png' mdview.err
 $ grep -c 'nope.png' mdview.err
 1
 
+# --- an HTML page (17.3d1): the window carries the page's <title>; its pictures are found
+$ lua -e 'P=require("posix") e=P.open("mdview2.err","w") w=P.spawn({"/sys/wm/mdview", "/sys/tests/html/images.html"}, {stderr=e}) P.sleep(10) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "Images - Viewer"
+...
+$ wm list
+~ client \d+ \(this wm list\): 0 windows.*
+$ grep -c 'img.png\|img.gif\|img.jpg\|img.bmp\|wide.png' mdview2.err
+0
+? 1
+$ grep -c 'nothing.png' mdview2.err
+1
+
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
 true

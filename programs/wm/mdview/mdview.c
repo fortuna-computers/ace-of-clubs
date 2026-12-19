@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -140,7 +141,10 @@ static bool load(const char *arg)
     // The images are asked for during set_text, so the folder comes first.
     images_dir(path);
     errno = 0;
-    int r = ui_view_set_markdown(app.md, text, len);
+    size_t plen = strlen(path);
+    bool html = (plen > 5 && strcasecmp(path + plen - 5, ".html") == 0)
+             || (plen > 4 && strcasecmp(path + plen - 4, ".htm") == 0);
+    int r = html ? ui_view_set_html(app.md, text, len, NULL) : ui_view_set_markdown(app.md, text, len);
     int e = errno != 0 ? errno : ENOMEM;     // its only documented error
     free(text);
     if (r < 0) {
@@ -150,7 +154,8 @@ static bool load(const char *arg)
     }
     snprintf(app.path, sizeof app.path, "%s", path);
     char title[PATH_MAX + 16];
-    snprintf(title, sizeof title, "%s - Viewer", path_base(path));
+    const char *page = html ? ui_view_title(app.md) : "";
+    snprintf(title, sizeof title, "%s - Viewer", page[0] != '\0' ? page : path_base(path));
     ui_window_set_title(app.win, title);
     send_menu();
     return true;
@@ -161,7 +166,7 @@ static int open_dialog(void)
 {
     char path[ACE_PATH_SIZE];
     snprintf(path, sizeof path, "%s", app.path);
-    int r = ui_file_dialog_run(app.win, UI_FILE_OPEN, "Open", "Markdown|*.md|All files|*", path, sizeof path);
+    int r = ui_file_dialog_run(app.win, UI_FILE_OPEN, "Open", "Markdown and HTML|*.md;*.html;*.htm|All files|*", path, sizeof path);
     if (r != UI_ID_OK)
         return 0;
     return load(path) ? 1 : -1;

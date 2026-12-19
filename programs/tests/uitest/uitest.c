@@ -922,6 +922,34 @@ static void test_tabs(void)
 
 // The Markdown view (task 9.2.18c): text, table of contents, scrolling and
 // every style drawn against the real WM and card, nothing refused.
+// 17.3d1: an HTML page in the view: title, anchors (any id), hidden, alignment.
+static void test_html(void)
+{
+    ui_window *win = ui_window_new("uitest html", 300, 200, 0);
+    CHECK(win != NULL);
+    ui_widget *v = ui_view_new(win, 10, 10, 280, 180, 0);
+    CHECK(v != NULL);
+    if (!v)
+        return;
+    static const char page[] =
+        "<title> A  page </title><h1>Top</h1><p align=center>centered</p><p hidden>no</p>"
+        "<p>1</p><p>2</p><p>3</p><p>4</p><p>5</p><p>6</p><p>7</p><p>8</p><p>9</p><p>10</p>"
+        "<p>11</p><p>12</p><p>13</p><p>14</p><p>15</p><p id=low>the end</p>";
+    CHECK(ui_view_set_html(v, page, sizeof page - 1, NULL) == 0);
+    CHECK(strcmp(ui_view_title(v), "A page") == 0 && ui_view_charset_known(v));
+    CHECK(ui_view_scroll(v) == 0);
+    CHECK(ui_view_scroll_to_anchor(v, "low") == 0 && ui_view_scroll(v) > 0);
+    CHECK(ui_view_scroll_to_anchor(v, "nothing") == -1 && errno == ENOENT);
+    CHECK(ui_widget_edit(v, UI_EDIT_SELECT_ALL) == 1 && ui_widget_edit(v, UI_EDIT_COPY) == 1);
+    char *copied = ui_clip_text();
+    CHECK(copied != NULL && strstr(copied, "centered") != NULL && strstr(copied, "no\n") == NULL);
+    free(copied);
+    CHECK(ui_view_set_html(v, NULL, 1, NULL) == -1 && errno == EINVAL);
+    CHECK(ui_view_set_html(v, "x", 1, "koi8-r") == 0 && !ui_view_charset_known(v));
+    CHECK(strcmp(ui_view_title(v), "") == 0);
+    CHECK(ui_widget_destroy(win) == 0);
+}
+
 static void test_md(void)
 {
     ui_window *win = ui_window_new("uitest markdown", 300, 200, 0);
@@ -1345,6 +1373,7 @@ int main(int argc, char **argv)
     test_tabs();
     test_split();
     test_md();
+    test_html();
     test_popup_menu();
     test_theme();
     test_dialogs();

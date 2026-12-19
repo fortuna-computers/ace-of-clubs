@@ -1,7 +1,10 @@
 # Markdown viewer
 
-Shows one Markdown file in a window. It reads the file and never changes it.
-The file manager opens `.md` files in it; you can also start it by hand.
+Shows one Markdown or HTML file in a window. It reads the file and never changes it.
+The file manager opens `.md` files in it; a file ending in `.html` or `.htm` is shown as an
+HTML page (see [HTML](../../../developer/gui/ui-view.md#html); no CSS, no script, no forms yet)
+and its `<title>` is the window's title; a link to another `.md`, `.html` or `.htm` file opens
+it in a new window; you can also start it by hand.
 
 ## Usage
 
@@ -36,7 +39,7 @@ cells always show `[alt]`.
 
 | Item | Key | What it does |
 |---|---|---|
-| File > Open... | Ctrl+O | Pick another file (filter `Markdown`, or all files); the dialog starts at the current file. |
+| File > Open... | Ctrl+O | Pick another file (filter `Markdown and HTML`, or all files); the dialog starts at the current file. |
 | File > Open in Editor | Ctrl+E | Starts the editor (`/sys/wm/notepad`) on the file and goes on; the viewer doesn't wait. Greyed for a file under `/sys` (read-only). |
 | File > Reload | F5 | Reads the file again and keeps the scroll position. Use it after saving in the editor. |
 | File > Close | Ctrl+W | Closes the window. |

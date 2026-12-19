@@ -74,6 +74,8 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.5f `web`: default bookmarks (ROM file `/sys/etc/web/bookmarks`), simple-HTML sites, incl. one Brazilian and one Linux news site; needs 17.5e2. | plan: web-bookmarks | S |  |
 | 17.14 RSS program: read feeds (RSS and Atom) and list their items. Andre, 2026-12-18: a GUI program in `[Internet]`, and possibly a client library in `sdk/` (the library interface is Andre's call). |  |  |  |
 | 17.15 Wikipedia program `wiki` (GUI, `[Internet]`): articles through the MediaWiki API instead of the web page (smaller, faster): search with suggestions (`opensearch`), the article as simple HTML in `ui_view`, a table of contents pane from its headings, English/Portuguese and the same article in the other language, images at the view's width (thumbnail URLs), random article, Back/Forward. Andre, 2026-12-19. Needs 17.5 (pool, gzip, images); sharing `web`'s job code (through `sdk/`) or copying it is for its plan. |  |  |  |
+| 17.16 Guardian news program `news` (GUI, `[Internet]`): headlines by section and search through the Guardian Open Platform API (`content.guardianapis.com`, JSON), the article body as simple HTML in `ui_view`. Needs a free API key (a config setting; where it comes from is for its plan) and a JSON parser in `sdk/` (new dependency, Andre's call: jsmn or cJSON). Andre, 2026-12-19. |  |  |  |
+| 17.17 Weather program `weather` (GUI, `[Internet]`): current conditions and a few days' forecast through Open-Meteo (`api.open-meteo.com`, JSON, no key); the place by name through Open-Meteo's geocoding API, kept in a config setting. Needs the same JSON parser as 17.16. Andre, 2026-12-19. |  |  |  |
 
 # Far future
 

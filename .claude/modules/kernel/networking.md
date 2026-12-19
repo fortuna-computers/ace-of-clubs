@@ -75,7 +75,7 @@ User page: `doc/user/apps/shell/ssh.md`. Decisions: the "SSH client (8.12) plann
 - `programs/sh/ssh/wire.c/.h`: SSH data types over caller buffers (writer and reader with an error flag), mpint from big-endian bytes, name-lists.
 - `programs/sh/ssh/cipher.c/.h`: `chacha20-poly1305@openssh.com` (length, open, seal).
 - `programs/sh/ssh/kex.c/.h`: curve25519-sha256 math (key pair from `getentropy`, shared secret, exchange hash, key derivation) and the ssh-ed25519 host-key signature check.
-- `programs/sh/ssh/b64.c/.h`: base64 and `SHA256:` fingerprints.
+- `programs/sh/ssh/fingerprint.c/.h`: `SHA256:` host-key fingerprints (base64 is `sdk/util/b64.[ch]`, `ACE_UTIL_B64`).
 - `programs/sh/ssh/ssh_proto.c/.h`: the I/O-free SSH-2 client engine (8.12b): public calls, events, version exchange, packet layer, the one key exchange (strict KEX); `ssh_int.h` is what it shares with `ssh_conn.c` (state, message numbers, packet and event helpers).
 - `programs/sh/ssh/ssh_conn.c`: login (none to learn the methods, then password or keyboard-interactive, 3 tries) and the session channel (pty-req, shell/exec, data and windows, exit status, close).
 - `programs/sh/ssh/known_hosts.c/.h`: known_hosts lines (OpenSSH format): `kh_host_name`, `kh_check`, `kh_line`. Pure; the program does the file I/O.

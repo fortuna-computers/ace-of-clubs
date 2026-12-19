@@ -764,6 +764,18 @@ static void parse_status_text(const char *p, const char *end, imap_resp_t *o)
                 if (n <= 0xffffffffu) {
                     o->code_num = (uint32_t)n;
                     o->has_code_num = true;
+                    // A second number, as in [APPENDUID validity uid].
+                    while (d < close && *d == ' ')
+                        d++;
+                    if (d < close && isdigit((unsigned char)*d)) {
+                        uint64_t n2 = 0;
+                        while (d < close && isdigit((unsigned char)*d) && n2 <= 0xffffffffu)
+                            n2 = n2 * 10 + (uint64_t)(*d++ - '0');
+                        if (n2 <= 0xffffffffu) {
+                            o->code_num2 = (uint32_t)n2;
+                            o->has_code_num2 = true;
+                        }
+                    }
                 }
             }
             p = close + 1;

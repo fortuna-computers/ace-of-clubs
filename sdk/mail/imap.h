@@ -69,6 +69,14 @@ int imap_move(imap_t *m, const char *uid_set, const char *raw_folder);
 // (EXPUNGE without UIDPLUS, which also removes other messages already marked \Deleted).
 int imap_delete(imap_t *m, const char *uid_set);
 
+// APPEND msg[0..len) to a folder (raw name) with flags ("\\Draft \\Seen", or ""
+// for none). *uid gets the new message's UID when the server answers with
+// APPENDUID (UIDPLUS), else 0; uid may be NULL. Sent as a synchronizing
+// literal: the command, then the bytes after the server's "+". Errors as the
+// other calls (NO: ENOENT; a folder name or flags that cannot be quoted: EINVAL).
+int imap_append(imap_t *m, const char *raw_folder, const char *flags,
+                const char *msg, size_t len, uint32_t *uid);
+
 int imap_noop(imap_t *m);
 
 // The server's capability atoms (space separated), as of the last CAPABILITY.

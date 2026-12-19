@@ -7,7 +7,13 @@ is written fresh. Behavior: `doc/developer/mail.md` (the library), `doc/user/app
 program). Plans: `mail-lib.md` (17.4a-b), `mail-app.md` (17.4c1-c3), `mail-compose.md` (17.4c4-c5).
 
 ## Code map
-(17.4a creates it: the library files; each later task adds its own.)
+- `sdk/mail/mime.[ch]`: MIME headers, bodies, charsets, parts (pure).
+- `sdk/mail/imap_parse.[ch]`: IMAP response parser (pure); `imap_resp_t` keeps a status code's two numbers (`code_num`, `code_num2`: `[APPENDUID validity uid]`).
+- `sdk/mail/mail_conn.[ch]`: TCP/TLS/STARTTLS connection with timeout and cancel fd, line and literal reads.
+- `sdk/mail/imap.[ch]`: the IMAP client (`imap_open` ... `imap_append`, `imap_noop`).
+- `sdk/mail/test/test_mime.c`, `test_imap_parse.c`, `test_imap.c` (fake server thread; `sdk/http/test/include` for the TLS stub): host tests (`test/host.mk`).
+- `ACE_MAIL` in `sdk/ace.mk` and `sdk/ace-program.cmake` (mime.c, imap_parse.c, mail_conn.c, imap.c, `ACE_UTIL_B64`, `ACE_UTIL_NET`); 17.4b adds smtp.c and compose.c. No program uses it yet.
+- `sdk/util/b64.[ch]`, `ACE_UTIL_B64`: base64, shared with ssh (`programs/sh/ssh/fingerprint.[ch]` holds the fingerprint).
 
 ## Decisions
 
@@ -57,9 +63,3 @@ program). Plans: `mail-lib.md` (17.4a-b), `mail-app.md` (17.4c1-c3), `mail-compo
     the dialogs only; real Gmail is a check by hand.
   - **Not in 17.4:** a CLI, several accounts, OAuth2, IDLE, search, an address book, HTML compose,
     drag to a folder.
-
-## Open
-- Provisional picks (to move to OPEN_QUESTIONS when the tree is free of the running development):
-  the 8.18 sizes (500 headers, 1 MB per part, 6 MB attachments) are unmeasured guesses; the `mail`
-  stack (32 KB, as 8.18) is unmeasured; draft replacement without UIDPLUS finds the old copy by
-  `UID SEARCH HEADER Message-ID`.

@@ -128,6 +128,25 @@ static void test_list(void)
     CHECK(r.folder.attrs == (IMAP_L_ALL | IMAP_L_HASNOCHILDREN) && strcmp(r.folder.name, "[Gmail]/All Mail") == 0);
     imap_resp_free(&r);
 
+    // Gmail's special-use folders (RFC 6154 attributes): Drafts, Sent, Trash, All, Archive.
+    CHECK(parse("* LIST (\\HasNoChildren \\Drafts) \"/\" \"[Gmail]/Drafts\"\r\n", &r) == 0);
+    CHECK(r.folder.attrs == (IMAP_L_HASNOCHILDREN | IMAP_L_DRAFTS) && strcmp(r.folder.name, "[Gmail]/Drafts") == 0);
+    imap_resp_free(&r);
+    CHECK(parse("* LIST (\\HasNoChildren \\Sent) \"/\" \"[Gmail]/Sent Mail\"\r\n", &r) == 0);
+    CHECK((r.folder.attrs & IMAP_L_SENT) != 0);
+    imap_resp_free(&r);
+    CHECK(parse("* LIST (\\HasNoChildren \\Archive) \"/\" \"Archive\"\r\n", &r) == 0);
+    CHECK((r.folder.attrs & IMAP_L_ARCHIVE) != 0);
+    imap_resp_free(&r);
+
+    // The response code of a tagged OK: APPENDUID keeps both numbers.
+    CHECK(parse("A5 OK [APPENDUID 38505 3955] APPEND completed\r\n", &r) == 0 && r.kind == IMAP_TAGGED);
+    CHECK(strcmp(r.code, "APPENDUID") == 0 && r.has_code_num && r.code_num == 38505
+          && r.has_code_num2 && r.code_num2 == 3955 && strcmp(r.text, "APPEND completed") == 0);
+    imap_resp_free(&r);
+    CHECK(parse("A6 OK [UIDNEXT 12] ok\r\n", &r) == 0 && r.has_code_num && !r.has_code_num2);
+    imap_resp_free(&r);
+
     CHECK(parse("* LIST () NIL Inbox\r\n", &r) == 0 && r.folder.delim == 0 && strcmp(r.folder.name, "Inbox") == 0);
     imap_resp_free(&r);
 

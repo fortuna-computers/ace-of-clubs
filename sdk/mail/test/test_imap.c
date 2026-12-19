@@ -6,6 +6,7 @@
 #include <ace/tls.h>
 #include <errno.h>
 #include <pthread.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,6 +34,8 @@ static int failed, passed;
 enum { M_NORMAL, M_NO_STARTTLS, M_NO_MOVE, M_BAD_LOGIN, M_STALL, M_PREAUTH_BYE };
 static int lis, port, mode;
 static char seen[8192];     // every command line the client sent, for the checks
+static char lit[4096];      // the bytes of the last APPEND literal
+static size_t lit_n;
 
 static void out(int s, const char *t) { send(s, t, strlen(t), MSG_NOSIGNAL); }
 
@@ -144,6 +147,38 @@ static void *server(void *arg)
                    || strncmp(cmd, "UID COPY", 8) == 0 || strncmp(cmd, "UID EXPUNGE", 11) == 0) {
             out(s, "* 3 EXPUNGE\r\n");
             reply(s, tag, "OK done");
+        } else if (strncmp(cmd, "APPEND ", 7) == 0) {
+            // The folder name picks the behavior: "Refuse" (NO before "+"), "Drop" (the connection
+            // dies mid-literal), "NoAfter" (NO after the bytes), "NoUidplus" (OK without APPENDUID).
+            size_t n = 0;
+            const char *br = strrchr(cmd, '{');
+            if (br != NULL)
+                n = (size_t)strtoul(br + 1, NULL, 10);
+            if (strstr(cmd, "Refuse") != NULL) {
+                reply(s, tag, "NO [TRYCREATE] no such folder");
+                continue;
+            }
+            out(s, "+ Ready for literal data\r\n");
+            lit_n = 0;
+            bool dropped = false;
+            while (lit_n < n && lit_n < sizeof lit) {
+                ssize_t got = recv(s, lit + lit_n, n - lit_n < sizeof lit - lit_n ? n - lit_n : sizeof lit - lit_n, 0);
+                if (got <= 0) { dropped = true; break; }
+                lit_n += (size_t)got;
+                if (strstr(cmd, "Drop") != NULL && lit_n >= 10) { dropped = true; break; }
+            }
+            if (dropped) {
+                close(s);
+                return NULL;
+            }
+            char tail[8];
+            getline_s(s, tail, sizeof tail);       // the CRLF that ends the command
+            if (strstr(cmd, "NoAfter") != NULL)
+                reply(s, tag, "NO [OVERQUOTA] mailbox full");
+            else if (strstr(cmd, "NoUidplus") != NULL)
+                reply(s, tag, "OK APPEND completed");
+            else
+                reply(s, tag, "OK [APPENDUID 777 1044] APPEND completed");
         } else if (strcmp(cmd, "NOOP") == 0) {
             if (mode == M_STALL) {
                 sleep(3);       // no answer: the client times out or is cancelled
@@ -283,6 +318,53 @@ static void test_session(void)
     pthread_join(t, NULL);
 }
 
+static void test_append(void)
+{
+    pthread_t t = start(M_NORMAL);
+    mail_server_t s = srv();
+    imap_t *m = imap_open(&s, NULL, 0);
+    CHECK(m != NULL);
+    if (m == NULL) {
+        pthread_join(t, NULL);
+        return;
+    }
+    static const char msg[] = "Subject: hi\r\n\r\nbody\r\n";
+    uint32_t uid = 99;
+    // UIDPLUS: the new UID comes back
+    CHECK(imap_append(m, "Drafts", "\\Draft \\Seen", msg, sizeof msg - 1, &uid) == 0 && uid == 1044);
+    CHECK(strstr(seen, "APPEND \"Drafts\" (\\Draft \\Seen) {") != NULL);
+    CHECK(lit_n == sizeof msg - 1 && memcmp(lit, msg, lit_n) == 0);
+    // no flags, a NULL uid
+    CHECK(imap_append(m, "Drafts", "", msg, sizeof msg - 1, NULL) == 0);
+    CHECK(strstr(seen, "APPEND \"Drafts\" () {") != NULL);
+    // no APPENDUID in the answer: uid 0
+    uid = 99;
+    CHECK(imap_append(m, "NoUidplus", "", msg, sizeof msg - 1, &uid) == 0 && uid == 0);
+    // a quote in the folder name is escaped; a control character is refused
+    CHECK(imap_append(m, "a\"b NoUidplus", "", msg, sizeof msg - 1, &uid) == 0);
+    CHECK(strstr(seen, "APPEND \"a\\\"b NoUidplus\"") != NULL);
+    seen[0] = '\0';
+    CHECK(imap_append(m, "bad\nname", "", msg, sizeof msg - 1, &uid) == -1 && errno == EINVAL);
+    CHECK(imap_append(m, "Drafts", "\\Draft)", msg, sizeof msg - 1, &uid) == -1 && errno == EINVAL);
+    CHECK(seen[0] == '\0');                                  // nothing was sent
+    // the server refuses before "+": ENOENT, no bytes sent, the connection stays usable
+    lit_n = 0;
+    CHECK(imap_append(m, "Refuse", "", msg, sizeof msg - 1, &uid) == -1 && errno == ENOENT);
+    CHECK(strstr(imap_error(m), "no such folder") != NULL && lit_n == 0);
+    CHECK(imap_noop(m) == 0);
+    // NO after the bytes: ENOENT, still in step
+    CHECK(imap_append(m, "NoAfter", "", msg, sizeof msg - 1, &uid) == -1 && errno == ENOENT);
+    CHECK(strstr(imap_error(m), "mailbox full") != NULL);
+    CHECK(imap_noop(m) == 0);
+    // the connection drops mid-literal: EIO, then every call fails with EIO
+    char big[64];
+    memset(big, 'x', sizeof big);
+    CHECK(imap_append(m, "Drop", "", big, sizeof big, &uid) == -1 && errno == EIO);
+    CHECK(imap_noop(m) == -1 && errno == EIO);
+    imap_close(m);
+    pthread_join(t, NULL);
+}
+
 static void test_open_failures(void)
 {
     char err[200] = "";
@@ -408,6 +490,7 @@ int main(void)
     net_set_blocking(lis, true);
 
     test_session();
+    test_append();
     test_open_failures();
     test_move_fallback();
     test_connection_lost();

@@ -51,7 +51,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
                -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm" -I "${ACE_SDK}/service"
-               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util" -I "${ACE_SDK}/http" -I "${ACE_SDK}/ftp" -I "${ACE_SDK}/gopher" -I "${ACE_SDK}/stb" -I "${ACE_SDK}/jpegdec" -I "${ACE_SDK}/spng" -I "${ACE_SDK}/image"
+               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util" -I "${ACE_SDK}/http" -I "${ACE_SDK}/mail" -I "${ACE_SDK}/ftp" -I "${ACE_SDK}/gopher" -I "${ACE_SDK}/stb" -I "${ACE_SDK}/jpegdec" -I "${ACE_SDK}/spng" -I "${ACE_SDK}/image"
                -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1)   # what zlib's ./configure would set (<zconf.h>)
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
 # fc_parser_feed()): a program that draws adds it to its SOURCES;
@@ -99,6 +99,8 @@ set(ACE_LIBGIT2_CFLAGS -D_GNU_SOURCE -include "${ace_git}/ace/compat.h" -Wno-inc
                        -I "${ace_git}/deps/llhttp" -I "${ace_git}/deps/pcre2" -I "${ace_git}/deps/xdiff")
 # The network helpers (<net_util.h>, 16.26a): connect with timeout, listen, accept.
 set(ACE_UTIL_NET "${ACE_SDK}/util/net_util.c")
+# Base64 (<b64.h>, 8.18a): ssh and the mail library.
+set(ACE_UTIL_B64 "${ACE_SDK}/util/b64.c")
 # The HTTP library (<url.h>, <http.h>): URLs and the HTTP/1.1 request builder and
 # response parser, the blocking client (<http_client.h>) and the network helpers it uses.
 # The Gopher library (gopher_url.h, gopher_menu.h, gopher_hist.h, gopher_net.h): URLs,
@@ -109,6 +111,8 @@ set(ACE_HTTP "${ACE_SDK}/http/url.c" "${ACE_SDK}/http/http.c" "${ACE_SDK}/http/h
 # parsers and the network helpers it uses.
 file(GLOB ACE_FTP "${ACE_SDK}/ftp/ftp*.c")
 list(APPEND ACE_FTP ${ACE_UTIL_NET})
+# The mail library (<mime.h>, <imap_parse.h>, <imap.h>, 17.4a; 17.4b adds <smtp.h>, <compose.h>).
+set(ACE_MAIL "${ACE_SDK}/mail/mime.c" "${ACE_SDK}/mail/imap_parse.c" "${ACE_SDK}/mail/mail_conn.c" "${ACE_SDK}/mail/imap.c" ${ACE_UTIL_B64} ${ACE_UTIL_NET})
 # <path_util.h> and <file_util.h> (16.26b).
 set(ACE_UTIL_PATH "${ACE_SDK}/util/path_util.c")
 set(ACE_UTIL_FILE "${ACE_SDK}/util/file_util.c")

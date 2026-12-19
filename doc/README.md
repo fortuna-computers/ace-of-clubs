@@ -39,6 +39,7 @@ page:
   - [Other libraries (libvterm, md4c, regex, Monocypher)](developer/libs.md)
   - [Util library (network helpers)](developer/util.md)
   - [HTTP library (URLs, HTTP/1.1)](developer/http.md)
+  - [Mail library (MIME, IMAP)](developer/mail.md)
   - [FTP library (sessions, listings)](developer/ftp.md)
   - [Gopher library (URLs, menus, fetch)](developer/gopher.md)
   - [File formats (palette, FVB, FVF)](developer/formats.md)

@@ -118,6 +118,8 @@ typedef struct {
     char code[24];              // the `[CODE]` of a status response, upper case ("" if none)
     uint32_t code_num;          // its number (UIDVALIDITY, UIDNEXT, UNSEEN...) if has_code_num
     bool has_code_num;
+    uint32_t code_num2;         // a second number after the first ([APPENDUID validity uid]) if has_code_num2
+    bool has_code_num2;
     char text[256];             // human readable text of a status response or continuation
     imap_data_t data;
     uint32_t num;               // EXISTS/RECENT/EXPUNGE count or number

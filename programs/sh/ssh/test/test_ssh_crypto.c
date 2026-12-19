@@ -55,6 +55,7 @@
 #include <string.h>
 
 #include "b64.h"
+#include "fingerprint.h"
 #include "cipher.h"
 #include "kex.h"
 #include "monocypher-ed25519.h"

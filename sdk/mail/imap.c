@@ -85,17 +85,15 @@ static int send_all(imap_t *m, const char *data, size_t n, const char *what)
     return 0;
 }
 
-// Sends `tag cmd CRLF` and handles the answers until the tagged one. 0 for OK;
-// -1 for NO (EACCES for LOGIN, else ENOENT), BAD (EPROTO), BYE and I/O errors.
-static int run(imap_t *m, const char *what, const char *cmd, untagged_fn fn, void *user)
+// Sends `tag cmd CRLF`; the tag goes to tag (16 bytes). 0, or -1 with errno set.
+static int send_cmd(imap_t *m, const char *what, const char *cmd, char tag[16])
 {
     if (m->broken) {
         set_err(m, "%s: the connection is lost; reconnect", what);
         errno = EIO;
         return -1;
     }
-    char tag[16];
-    snprintf(tag, sizeof tag, "A%u", ++m->tag);
+    snprintf(tag, 16, "A%u", ++m->tag);
     size_t cl = strlen(cmd);
     char *line = malloc(strlen(tag) + cl + 4);
     if (line == NULL) {
@@ -106,45 +104,75 @@ static int run(imap_t *m, const char *what, const char *cmd, untagged_fn fn, voi
     int n = sprintf(line, "%s %s\r\n", tag, cmd);
     int rc = send_all(m, line, (size_t)n, what);
     free(line);
-    if (rc != 0)
-        return -1;
+    return rc;
+}
 
+// The result of a command's tagged response: 0 for OK; -1 for NO (EACCES for
+// LOGIN, else ENOENT) and BAD (EPROTO). Does not free r.
+static int tagged_result(imap_t *m, const char *what, const imap_resp_t *r)
+{
+    if (r->status == IMAP_OK)
+        return 0;
+    bool no = r->status == IMAP_NO;
+    set_err(m, "%s: %s %s", what, no ? "NO" : "BAD", r->text);
+    if (no && strcmp(what, "LOGIN") == 0) {
+        set_err(m, "LOGIN refused: %s (check the user name and the App Password)", r->text);
+        errno = EACCES;
+    } else {
+        errno = no ? ENOENT : EPROTO;
+    }
+    return -1;
+}
+
+// Reads one response into b and parses it. 0, or -1 with errno set (the
+// connection is broken then); b is freed on failure.
+static int next_response(imap_t *m, const char *what, mbuf_t *b, imap_resp_t *r)
+{
+    if (read_response(m, b, what) != 0) {
+        mbuf_free(b);
+        return -1;
+    }
+    char why[80] = "";
+    if (imap_parse(b->p, b->len, r, why, sizeof why) != 0) {
+        mbuf_free(b);
+        return parse_fail(m, what, why);
+    }
+    return 0;
+}
+
+// An untagged BYE: the server is closing.
+static int bye_fail(imap_t *m, const char *what, const imap_resp_t *r)
+{
+    set_err(m, "%s: the server closed the connection: %s", what, r->text);
+    m->broken = true;
+    errno = EIO;
+    return -1;
+}
+
+// Handles the answers until the tagged one for tag. 0 for OK; -1 as tagged_result,
+// BYE (EIO) and I/O errors. If final is not NULL, an OK's response goes there
+// (the caller frees it with imap_resp_free).
+static int finish(imap_t *m, const char *what, const char *tag, untagged_fn fn, void *user, imap_resp_t *final)
+{
     mbuf_t b = { 0 };
     for (;;) {
-        if (read_response(m, &b, what) != 0) {
-            mbuf_free(&b);
-            return -1;
-        }
         imap_resp_t r;
-        char why[80] = "";
-        if (imap_parse(b.p, b.len, &r, why, sizeof why) != 0) {
-            mbuf_free(&b);
-            return parse_fail(m, what, why);
-        }
+        if (next_response(m, what, &b, &r) != 0)
+            return -1;
         if (r.kind == IMAP_TAGGED && strcmp(r.tag, tag) == 0) {
-            int res = 0;
-            if (r.status != IMAP_OK) {
-                bool no = r.status == IMAP_NO;
-                set_err(m, "%s: %s %s", what, no ? "NO" : "BAD", r.text);
-                if (no && strcmp(what, "LOGIN") == 0) {
-                    set_err(m, "LOGIN refused: %s (check the user name and the App Password)", r.text);
-                    errno = EACCES;
-                } else {
-                    errno = no ? ENOENT : EPROTO;
-                }
-                res = -1;
-            }
-            imap_resp_free(&r);
+            int res = tagged_result(m, what, &r);
+            if (res == 0 && final != NULL)
+                *final = r;
+            else
+                imap_resp_free(&r);
             mbuf_free(&b);
             return res;
         }
         if (r.kind == IMAP_UNTAGGED) {
             if (r.status == IMAP_BYE) {
-                set_err(m, "%s: the server closed the connection: %s", what, r.text);
-                m->broken = true;
+                bye_fail(m, what, &r);
                 imap_resp_free(&r);
                 mbuf_free(&b);
-                errno = EIO;
                 return -1;
             }
             if (fn != NULL)
@@ -152,6 +180,16 @@ static int run(imap_t *m, const char *what, const char *cmd, untagged_fn fn, voi
         }
         imap_resp_free(&r);
     }
+}
+
+// Sends `tag cmd CRLF` and handles the answers until the tagged one. 0 for OK;
+// -1 for NO (EACCES for LOGIN, else ENOENT), BAD (EPROTO), BYE and I/O errors.
+static int run(imap_t *m, const char *what, const char *cmd, untagged_fn fn, void *user)
+{
+    char tag[16];
+    if (send_cmd(m, what, cmd, tag) != 0)
+        return -1;
+    return finish(m, what, tag, fn, user, NULL);
 }
 
 // An IMAP string argument: quoted. Anything that needs a literal is refused.
@@ -676,6 +714,73 @@ int imap_delete(imap_t *m, const char *uid_set)
         return run(m, "EXPUNGE", cmd, NULL, NULL);
     }
     return run(m, "EXPUNGE", "EXPUNGE", NULL, NULL);
+}
+
+// ---- APPEND ----
+
+int imap_append(imap_t *m, const char *raw_folder, const char *flags,
+                const char *msg, size_t len, uint32_t *uid)
+{
+    if (uid != NULL)
+        *uid = 0;
+    char q[300], cmd[400];
+    if (quote_arg(m, "APPEND", raw_folder, q, sizeof q) != 0)
+        return -1;
+    for (const char *p = flags; *p != '\0'; p++)
+        if ((unsigned char)*p < 0x20 || *p == '(' || *p == ')' || *p == '"') {
+            set_err(m, "APPEND: bad character in the flags");
+            errno = EINVAL;
+            return -1;
+        }
+    int n = snprintf(cmd, sizeof cmd, "APPEND %s (%s) {%zu}", q, flags, len);
+    if (n < 0 || (size_t)n >= sizeof cmd) {
+        set_err(m, "APPEND: the arguments are too long");
+        errno = EINVAL;
+        return -1;
+    }
+    char tag[16];
+    if (send_cmd(m, "APPEND", cmd, tag) != 0)
+        return -1;
+
+    // Wait for the "+": a NO or BAD here means the server refused the literal,
+    // and no bytes are sent.
+    mbuf_t b = { 0 };
+    for (;;) {
+        imap_resp_t r;
+        if (next_response(m, "APPEND", &b, &r) != 0)
+            return -1;
+        int res = 1;    // 1: keep reading
+        if (r.kind == IMAP_CONTINUE) {
+            res = 0;
+        } else if (r.kind == IMAP_TAGGED && strcmp(r.tag, tag) == 0) {
+            res = tagged_result(m, "APPEND", &r);
+            if (res == 0) {     // OK before any "+": not what a literal gets
+                m->broken = true;
+                set_err(m, "APPEND: the server answered OK without asking for the message");
+                errno = EPROTO;
+                res = -1;
+            }
+        } else if (r.kind == IMAP_UNTAGGED && r.status == IMAP_BYE) {
+            res = bye_fail(m, "APPEND", &r);
+        }
+        imap_resp_free(&r);
+        mbuf_free(&b);
+        if (res <= 0) {
+            if (res < 0)
+                return -1;
+            break;
+        }
+    }
+
+    if (send_all(m, msg, len, "APPEND") != 0 || send_all(m, "\r\n", 2, "APPEND") != 0)
+        return -1;
+    imap_resp_t fin;
+    if (finish(m, "APPEND", tag, NULL, NULL, &fin) != 0)
+        return -1;
+    if (uid != NULL && strcmp(fin.code, "APPENDUID") == 0 && fin.has_code_num2)
+        *uid = fin.code_num2;
+    imap_resp_free(&fin);
+    return 0;
 }
 
 int imap_noop(imap_t *m)

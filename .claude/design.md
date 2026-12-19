@@ -63,6 +63,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [RSS reader](modules/apps/rss.md) | `sdk/rss/` (RSS, Atom, OPML on the vendored yxml) and the GUI reader rss (17.14). |
 | [Guardian news](modules/apps/news.md) | `programs/wm/news/`: Guardian headlines and articles through its JSON API (17.16). |
 | [Wikipedia](modules/apps/wiki.md) | `programs/wm/wiki/` on the MediaWiki API, the vendored JSON parser `sdk/cjson/` and the shared fetcher `sdk/http/http_fetch` (17.15). |
+| [Weather](modules/apps/weather.md) | `programs/wm/weather/`: Open-Meteo forecast for a list of places, with a chart and icons (17.17). |
 | [Web browser](modules/apps/web.md) | `programs/wm/web/`: the web browser `web` on `ui_view`'s HTML and `sdk/http` (17.5). |
 | [FTP](modules/apps/ftp.md) | `sdk/ftp/` (the FTP client library), the programs `ftp` and `ftpwin`. |
 | [Gopher](modules/apps/gopher.md) | `sdk/gopher/` (URLs, menus, history, fetch), shared by the terminal `gopher` and the GUI browser `gopherwin` (17.1). |

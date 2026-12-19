@@ -1,5 +1,7 @@
 # Plan: UI art sheet (9.15a-d)
 
+**Needs 17.17e** (the weather icons, drawn in code, go into the sheet as the `weather` group).
+
 ## Goal
 Every built-in image of the system lives in one PNG that Andre redraws in a
 paint program; `make art` turns it into C files that the programs embed.
@@ -16,7 +18,7 @@ beyond it:
   `sdk/ace.pal`, 16 = (255, 0, 255) pink, 17 = (0, 255, 0) green, 18-255 black.
   The sheet PNG's own palette is the same.
 - **Index:** `art/ui/sheet.txt`, one line per image, `#` comments:
-  `name group x y w h`. `group` is one of `ui`, `wm`, `gopher`, `player` and
+  `name group x y w h`. `group` is one of `ui`, `wm`, `gopher`, `player`, `weather` and
   picks the output file. Names are C identifiers, unique.
 - **Tool:** `kernel/tools/art.py` (Python 3 + Pillow, `python3 -I`):
   - `art.py import SHEET INDEX` writes the generated files below.
@@ -29,7 +31,7 @@ beyond it:
   art/ui/sheet.png: do not edit.` first line):
   `sdk/ui/ui_art_data.{c,h}`, `programs/wm/wm/wm_art_data.{c,h}`,
   `programs/wm/gopherwin/gopher_art_data.{c,h}`,
-  `programs/wm/player/player_art_data.{c,h}`. Each `.h` declares one
+  `programs/wm/player/player_art_data.{c,h}`, `programs/wm/weather/weather_art_data.{c,h}`. Each `.h` declares one
   `extern const art_image ART_<NAME>;` per image of its group. Check that each
   program's folder is globbed by `rom.cmake` (and `sdk/ui/ui_*.c` by
   `ACE_UI`, `ace-program.cmake:68`, and `UI_HOST_SRC`, `test/host.mk:71`);
@@ -82,6 +84,7 @@ beyond it:
 | ui | `info`, `warning`, `error`, `question` 32x32 | drawn in `ui_msgbox.c:104` |
 | ui | `check_mark`, `radio_dot` | drawn in `ui_check.c`, `ui_radio.c` |
 | player | each transport button and state icon | drawn in `player.c:458-560` |
+| weather | every icon (each kind, 16 and 32 px, night variants) and the big digits | drawn in `programs/wm/weather/weather_icons.c` (17.17e) |
 
 Layout of the first sheet: groups in the order above, images left to right in
 rows 256 px wide, 2 px transparent gutter, each group starting a new row.
@@ -117,7 +120,7 @@ rows 256 px wide, 2 px transparent gutter, each group starting a new row.
 1. `wm_barparts.c` draws the bar icons with `art_runs` (Clubs and About through
    `art_fvb`); delete `about_card.h` and its `art/` README line about it.
 2. `wm_box_glyph` draws the box images; `wm_theme_bar_h` as in Decisions.
-3. `gopher_icons.c` keeps its API, built from `ART_*`; `player.c`'s icons too.
+3. `gopher_icons.c` keeps its API, built from `ART_*`; `player.c`'s icons and `weather_icons.c` (keeping `wx_icon`/`wx_digit`) too.
 4. Add the generated files to the Code maps (`gui.md` and the programs'
    module files).
 
@@ -127,7 +130,7 @@ him); `make test`, board screenshots, commit.
 
 ## Tests
 - `test_art.py` (synthetic small sheets in a temp folder):
-  import of a good sheet writes the four groups' files and is byte-identical on
+  import of a good sheet writes the five groups' files and is byte-identical on
   a second run; the committed sheet regenerates the committed files (no diff);
   index 18+ rejected naming image and pixel; an RGB (non-indexed) PNG rejected;
   a rectangle outside the sheet, two overlapping rectangles, a duplicate or

@@ -19,7 +19,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 9.15 Andre redraws the UI: every built-in image in one PNG sheet, imported at build time (DECISIONS "UI art sheet (9.15)"). Plan: ui-art. 9.15a sheet and `art.py`; 9.15b `sdk/util/art` and the widgets; 9.15c WM, gopherwin, player; 9.15d import Andre's sheet (waits for him). | ✅ | a: M, b: M, c: M, d: S | a-c Sonnet, d Haiku |
+| 9.15 Andre redraws the UI: every built-in image in one PNG sheet, imported at build time (DECISIONS "UI art sheet (9.15)"). Plan: ui-art. 9.15a sheet and `art.py`; 9.15b `sdk/util/art` and the widgets; 9.15c WM, gopherwin, player; 9.15d import Andre's sheet (waits for him). Needs 17.17e (its weather icons join the sheet). | ✅ | a: M, b: M, c: M, d: S | a-c Sonnet, d Haiku |
 | 9.28 Settings: a Memory page with four stacked bars as the card's RAM map (SRAM, PSRAM by use, PSRAM by process, Flash; fragmentation shown), on a new `ace_mem_parts` (DECISIONS "Memory page and ace_mem_parts (9.28)"). 9.28a the call, plan: mem-parts; 9.28b the page, plan: settings-memory (needs 9.28a). | ✅ | a: M, b: M | a: Opus, b: Sonnet |
 
 ### 12. Project webpage
@@ -80,7 +80,12 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.16a `news_api` (URLs, JSON to structs) and `news_job` (worker), host tests; needs 17.15's cJSON subtask. | plan: news | M |  |
 | &nbsp;&nbsp;&nbsp;17.16b `news` window: sections, headlines, search, article, API key setting and dialog, Start menu. | plan: news | M |  |
 | &nbsp;&nbsp;&nbsp;17.16c `news`: images, Guardian links open in place. | plan: news | S |  |
-| 17.17 Weather program `weather` (GUI, `[Internet]`): current conditions and a few days' forecast through Open-Meteo (`api.open-meteo.com`, JSON, no key); the place by name through Open-Meteo's geocoding API, kept in a config setting. Needs cJSON (17.15a) and `http_fetch` (17.15b), as 17.16. Andre, 2026-12-19. |  |  |  |
+| 17.17 Weather program `weather` (GUI, `[Internet]`) on Open-Meteo (forecast and geocoding, JSON via cJSON, no key): places list with a home, feels-like first, 48-hour chart, 7-day list, icons; decisions in modules/apps/weather.md "Weather program (17.17)". Needs 17.15a-b. | ✅ | a: M, b: M, c: M, d: M, e: M |  |
+| &nbsp;&nbsp;&nbsp;17.17a `weather_api` (URLs, JSON to structs, WMO table) and `weather_places` (`~/.weather-places`), host tests; needs 17.15a-b. | plan: weather | M |  |
+| &nbsp;&nbsp;&nbsp;17.17b `weather` window: place drop-down, now band (text), 7-day list, refresh, `weather.units`, Start menu. | plan: weather | M |  |
+| &nbsp;&nbsp;&nbsp;17.17c `weather`: settings window (places by geocoding, home, units). | plan: weather | M |  |
+| &nbsp;&nbsp;&nbsp;17.17d `weather`: 48-hour chart (feels-like, rain/snow, wind). | plan: weather | M |  |
+| &nbsp;&nbsp;&nbsp;17.17e `weather`: placeholder icons and big digits drawn in code (9.15 moves them into the sheet). | plan: weather | M |  |
 | 14.12 SSH server. (was 8.7; moved from Far future) |  |  |  |
 
 # Far future

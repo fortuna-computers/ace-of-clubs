@@ -20,6 +20,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 9.15 Andre redraws the UI: every built-in image in one PNG sheet, imported at build time (DECISIONS "UI art sheet (9.15)"). Plan: ui-art. 9.15a sheet and `art.py`; 9.15b `sdk/util/art` and the widgets; 9.15c WM, gopherwin, player; 9.15d import Andre's sheet (waits for him). Needs 17.17e (its weather icons join the sheet). | ✅ | a: M, b: M, c: M, d: S | a-c Sonnet, d Haiku |
+| 9.29 Starfield screen saver. |  |  |  |
 | 9.28 Settings: a Memory page with four stacked bars as the card's RAM map (SRAM, PSRAM by use, PSRAM by process, Flash; fragmentation shown), on a new `ace_mem_parts` (DECISIONS "Memory page and ace_mem_parts (9.28)"). 9.28a the call, plan: mem-parts; 9.28b the page, plan: settings-memory (needs 9.28a). | ✅ | a: M, b: M | a: Opus, b: Sonnet |
 
 ### 12. Project webpage
@@ -157,6 +158,12 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | 14.23 Headphone-detect switch. (was 11.7) |  |  |  |
 | 14.29 Bluetooth mouse and keyboard: pair and use them with the Ace (the card's window manager gets their input). |  |  |  |
 | 14.30 A chess game. |  |  |  |
+| 14.31 Turtle graphics. |  |  |  |
+| 14.32 Font editor. |  |  |  |
+| 14.33 Sampler / drum machine. |  |  |  |
+| 14.34 Memory map viewer + interrupt / scheduler visualizer. |  |  |  |
+| 14.35 MQTT dashboard. |  |  |  |
+| 14.36 Personal wiki. |  |  |  |
 
 # Part 2: Done
 

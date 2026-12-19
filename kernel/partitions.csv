@@ -1,8 +1,9 @@
-# Ace of Clubs flash layout (16 MB). The firmware gets 4 MB; /sys (the ROM
+# Ace of Clubs flash layout (16 MB). The firmware gets 3 MB (it was 4 MB
+# until 2026-12-19, when /sys filled its partition); /sys (the ROM
 # disk, rom.bin from main/rom.cmake) has its own partition, so a program-only
 # change rewrites only that. nvs and phy_init are ESP-IDF's defaults.
 # Name,   Type, SubType, Offset,   Size
 nvs,      data, nvs,     0x9000,   0x6000
 phy_init, data, phy,     0xF000,   0x1000
-factory,  app,  factory, 0x10000,  0x400000
-rom,      data, 0x40,    0x410000, 0xBF0000
+factory,  app,  factory, 0x10000,  0x300000
+rom,      data, 0x40,    0x310000, 0xCF0000

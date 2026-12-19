@@ -27,8 +27,11 @@ bool marks_load(void)
         fprintf(stderr, "ftpwin: no HOME: bookmarks off\n");
         return false;
     }
-    if (bm_load(m.list, m.path) != 0)
+    bool from_rom = false;
+    if (bm_load_or_default(m.list, m.path, "/sys/etc/ftp/bookmarks", &from_rom) != 0)
         fprintf(stderr, "ftpwin: %s: %s\n", m.path, strerror(errno));
+    else if (from_rom)
+        fprintf(stderr, "ftpwin: bookmarks: defaults from /sys/etc/ftp/bookmarks\n");
     m.usable = true;
     return true;
 }

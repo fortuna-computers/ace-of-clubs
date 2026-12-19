@@ -81,6 +81,24 @@ ftp://127.0.0.1:5402/sub/	good
 no tab here
 http://bad	bad
 
+# --- default bookmarks (17.18c): the ROM file is well formed; with an empty HOME the window loads it,
+# logs that, and writes nothing
+$ echo 'n=0 for l in io.lines("/sys/etc/ftp/bookmarks") do' > n.lua
+$ echo 'if l:match("^ftp://[^\t]+\t[^\t]+\t[^\t]+$") then n=n+1 end end print(n)' >> n.lua
+$ lua n.lua
+11
+$ wc -l < /sys/etc/ftp/bookmarks
+11
+$ mkdir -p emptyhome
+$ HOME=$PWD/emptyhome
+$ echo 'P=require"posix" w=P.spawn({"/sys/wm/ftpwin"},{stderr=P.open("d.log","w")}) P.sleep(3) P.kill(w,15) pcall(P.wait,w) P.sleep(1)' > d.lua
+$ lua d.lua
+$ grep -c 'bookmarks: defaults from /sys/etc/ftp/bookmarks' d.log
+1
+$ ls -a emptyhome | grep -c ftp-bookmarks
+0
+? 1
+
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
 true

@@ -47,6 +47,15 @@ They live in `$HOME/.ftp-bookmarks` (`/sd/home/.ftp-bookmarks`), a text file, on
 bookmark: the URL, a tab, the name and, optionally, another tab and a description. Without a usable `$HOME` the bookmark items are dim and
 `ftpwin` logs `ftpwin: no HOME: bookmarks off`.
 
+The first time (no `$HOME/.ftp-bookmarks` yet) the list is the eleven defaults from
+`/sys/etc/ftp/bookmarks`, in the ROM: MOD music (Modland, NVG), the demoscene, Sinclair and
+Commodore archives, text files, books by author, Project Gutenberg, Usenet FAQs, the RFCs and a
+small test server (Rebex, whose demo password is in its URL), each with a description. `ftpwin`
+logs `ftpwin: bookmarks: defaults from /sys/etc/ftp/bookmarks`. Loading writes nothing: the first
+change (add, edit, delete, move) saves the whole list to `$HOME`, so a default you delete stays
+deleted. To get the defaults back, delete `$HOME/.ftp-bookmarks`. Some folders are huge (Modland's
+`Protracker/` has about 7,400 folders): the listing may take a while.
+
 ## The Connect dialog
 
 Host, Port (21), User and Password. An empty user logs in as `anonymous`. The host, port

@@ -260,3 +260,7 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## Link clock (16.5a)
 - **Card `rx_overruns` not read** during the sweep; prompt A (card DMA receive) would likely raise the usable clock. Provisional: stay at 1200 kHz (`kernel/gfx/gfx_clock.c`).
+
+## Web browser (17.5)
+- Load stages (connect, TLS, first byte) come from `http_req.on_trace`'s `* ` notes, so lookup and connect are one number. Provisional; if it proves fragile, an `on_stage` callback in `http_req` is an interface change for Andre. Where: plan `web-browser` 17.5c1, `programs/wm/web/web_load.c`.
+- Image requests share the cookie jar (under a mutex). Provisional (some sites need cookies for images; trackers aside). Where: plan `web-browser` 17.5c2/d.

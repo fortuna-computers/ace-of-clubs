@@ -1,0 +1,45 @@
+# Web browser `web` (task 17.5)
+
+A GUI web browser in the Start menu's `[Internet]` group: pages through the document view's HTML
+(`ui_view_set_html`, 17.3), forms through `UI_FORM`, images, cookies, bookmarks, and Back/Forward
+from memory. It replaces 14.3's `web` (removed in 48b938a). Network side: `sdk/http/`
+(`modules/apps/http.md`). Behavior goes in `doc/user/apps/gui/web.md` (written by 17.5c1).
+Plans: `web-http.md` (17.5a-b), `web-browser.md` (17.5c1-e2).
+
+## Code map
+
+(Written by 17.5c1 and extended by each later 17.5 subtask.)
+
+## Decisions
+
+- **2026-12-19, Web browser (17.5).** (Andre, planning interview.)
+  - **14.3's design stands** (`git show 48b938a^:.claude/modules/apps/web.md`, "Web browser
+    (14.3)", 14.3h, 14.3i, 14.3j): rendering on the Ace, no proxy; requests on a thread; the
+    address bar takes a URL or words (`[web] search`, DuckDuckGo html); GET and urlencoded POST;
+    downloads as a second request through the Save dialog; cookies in Netscape format in
+    `/sd/etc/web/cookies.txt`; reader view (Ctrl+R, `[web] reader`); 4 MB per page (after
+    inflating), 10 redirects, User-Agent `Mozilla/5.0 (compatible; AceWeb/1.0)`. Its code comes
+    back: `web_util` and its host test as they were, `web_load` reworked into a job on
+    gopherwin's pattern (`gopher_job`: thread, message pipe to the UI, cancel pipe).
+  - **Why it is redone: loading felt very slow.** The network does ~200 KB/s over HTTPS (16.56),
+    so the time went elsewhere too: a new connection and TLS handshake per request, no
+    compression, nothing shown until everything arrived. Andre chose to plan the fixes now rather
+    than measure first: keep-alive and gzip in `sdk/http` (http.md "Keep-alive, gzip and cookies
+    (17.5)"), text first then images, progress per stage on the status line, and a timing line
+    per page on stderr (DNS, connect, TLS, first byte, download, inflate, parse+layout, images)
+    to find what stays slow.
+  - **Instant Back/Forward** (Andre added it to v1): the last 10 pages' HTML (inflated) stay in
+    memory, 1 MB in all; Back sets it again and restores the scroll, without the network. A page
+    from a POST is kept too, so Back never posts again. Evicted pages are fetched again (with GET
+    after a POST, as 14.3i). Converted images are cached by URL (512 KB), so Back shows them too.
+  - **Images:** fetched after the text is shown, in page order, 2 at a time on the keep-alive
+    pool; at most 40 per page and 1 MB per file; the formats of `<image.h>`, else `[alt]`.
+    View > Load Images and `[web] images` (default yes).
+  - **v1 also has** bookmarks (`$HOME/.web-bookmarks`, shared list and Organize dialog, Ctrl+B),
+    Find (Ctrl+F, `ui_view_find`), View Source (the page's HTML in `notepad`, through a temp file),
+    and Gopher both ways: `gopher://` links open `gopherwin URL`; gopherwin's `h` items open
+    `web URL` (until now they were copied to the clipboard).
+  - **Later, own tasks:** tabs, history kept across sessions, a cookie manager.
+  - **Name** `web` (`programs/wm/web/`, `/sys/wm/web`), Start menu `[Internet]` > Web.
+
+## Open questions

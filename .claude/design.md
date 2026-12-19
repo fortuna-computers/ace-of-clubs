@@ -59,6 +59,7 @@ Source layout: the kernel (an ESP-IDF project) is in `kernel/`, the programs bui
 | [SDK util library](modules/apps/util.md) | `sdk/util/`: helpers shared by programs (`<net_util.h>`; more in 16.26b), compiled into each program that uses them. |
 | [Gopher](modules/apps/gopher.md) | `sdk/gopher/` (URLs, menus, history, fetch) and the GUI browser gopherwin. |
 | [SDK HTTP library](modules/apps/http.md) | `sdk/http/`: URLs and HTTP/1.1 (request builder, response parser), and a blocking client, the base of `fetch`. |
+| [Web browser](modules/apps/web.md) | `programs/wm/web/`: the web browser `web` on `ui_view`'s HTML and `sdk/http` (17.5). |
 | [FTP](modules/apps/ftp.md) | `sdk/ftp/` (the FTP client library), the programs `ftp` and `ftpwin`. |
 | [Gopher](modules/apps/gopher.md) | `sdk/gopher/` (URLs, menus, history, fetch), shared by the terminal `gopher` and the GUI browser `gopherwin` (17.1). |
 | [Images](modules/apps/image.md) | `sdk/stb/` (`stb_image`) and `sdk/image/`: image files to 16-color FVB for the card (17.6). |

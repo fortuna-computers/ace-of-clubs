@@ -34,6 +34,7 @@ page:
   - [Troubleshooting](user/troubleshooting.md)
 - [Developer documentation](developer/README.md)
   - [Getting started with the SDK](developer/getting-started-sdk.md)
+  - [Shared libraries](developer/shared-libraries.md)
   - [zlib](developer/zlib.md)
   - [libgit2](developer/libgit2.md)
   - [Other libraries (libvterm, md4c, regex, Monocypher)](developer/libs.md)

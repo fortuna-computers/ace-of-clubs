@@ -20,6 +20,17 @@
 # prerequisites (see README.md, "Graphics"); a GUI program, a client of the
 # window manager, adds $(ACE_WM_CLIENT) instead (README.md, "GUI programs").
 #
+#   ACE_USES         the SDK's shared libraries the program uses, by short
+#                    name (ui, not libui.so.1): built on demand into
+#                    $(ACE_BUILD)/ace-sdk/lib/ and linked with the ones they
+#                    need; the board loads /sys/lib's copies at spawn
+#
+# A shared library of your own: $(ACE_LINK_LIBRARY) in a rule whose target is
+# the versioned file (build/libhello.so.1; the soname is its file name). A
+# program (or another library) that uses it lists the file among its
+# prerequisites. Libraries share functions only: a program that uses a
+# library's variable fails the build.
+#
 # A Lua C module the same way, with $(ACE_LINK_LUA_MODULE); the rule's target
 # names the file (build/hello.so). Lua's headers (sdk/lua/) are on the include
 # path, only luaopen_* is exported, and Lua's C API is allowed besides the
@@ -151,6 +162,28 @@ ACE_DEPS    = $(ACE_LIBGCC) $(ACE_SDK)/rodata_align.c $(ACE_SDK)/symbols.txt $(w
               $(wildcard $(ACE_SDK)/libgit2/ace/*.h $(ACE_SDK)/libgit2/include/*.h $(ACE_SDK)/libgit2/include/git2/*.h) \
               $(wildcard $(ACE_SDK)/lua/*.h) $(ACE_SDK)/lua/lua-module.map
 
+# The SDK's shared libraries (16.58; ace-program.cmake's ACE_SDK_LIBRARIES,
+# the same entries): for each name, ACE_LIB_<name>_VERSION, _SOURCES and
+# _NEEDS. 16.58c and 16.58d add them.
+ACE_SDK_LIBRARIES :=
+
+ace_lib_file = $(ACE_BUILD)/ace-sdk/lib/lib$(1).so.$(ACE_LIB_$(1)_VERSION)
+# The names and every library they need, each once, breadth-first.
+ace_lib_closure = $(if $(1),$(call ace_lib_closure_step,$(1),))
+ace_lib_closure_step = $(if $(1),$(call ace_lib_closure_step,$(wordlist 2,$(words $(1)),$(1)) $(if $(filter $(firstword $(1)),$(2)),,$(ACE_LIB_$(firstword $(1))_NEEDS)),$(2) $(if $(filter $(firstword $(1)),$(2)),,$(firstword $(1)))),$(strip $(2)))
+ace_uses_files = $(foreach lib,$(call ace_lib_closure,$(ACE_USES)),$(call ace_lib_file,$(lib)))
+# Shared libraries among a rule's prerequisites (yours), linked after the
+# sources, as CMake's LIBS.
+ace_so = $(filter %.so $(foreach n,1 2 3 4 5 6 7 8 9,%.so.$(n)),$(1))
+ace_link_inputs = $(filter-out $(ACE_DEPS) $(call ace_so,$^),$^) $(ACE_SDK)/rodata_align.c \
+    $(ace_uses_files) $(call ace_so,$^) $(LDLIBS) $(ACE_LIBGCC)
+ace_check = cmake -D NM=$(ace_cross_prefix)nm -D ELF=$@.tmp -D NAME=$(@F) \
+    -D "LIBRARIES=$(subst $(space),;,$(strip $(ace_uses_files) $(call ace_so,$^ $(LDLIBS))))"
+ace_empty :=
+space := $(ace_empty) $(ace_empty)
+# Builds the SDK libraries the program uses (and the ones they need) first.
+ace_build_uses = $(if $(ACE_USES),$(MAKE) --no-print-directory -f $(ACE_SDK)/ace.mk ACE_BUILD=$(ACE_BUILD) ACE_CC=$(ACE_CC) $(ace_uses_files))
+
 ace_stack_flags = $(if $(ACE_STACK_SIZE),-Wl$(,)-z$(,)stack-size=$(ACE_STACK_SIZE) -Wl$(,)-z$(,)noexecstack)
 , := ,
 
@@ -161,22 +194,43 @@ ace_strip_flags := --strip-unneeded -R .xt.prop -R .xt.lit
 
 define ACE_LINK
 @mkdir -p $(@D)
+$(ace_build_uses)
 $(ACE_CC) $(ACE_CFLAGS) $(CFLAGS) $(ACE_LDFLAGS) -e main $(ace_stack_flags) $(LDFLAGS) \
-    -o $@.debug $(filter-out $(ACE_DEPS),$^) $(ACE_SDK)/rodata_align.c $(LDLIBS) $(ACE_LIBGCC)
+    -o $@.debug $(ace_link_inputs)
 $(ace_cross_prefix)strip $(ace_strip_flags) -o $@.tmp $@.debug
-cmake -D NM=$(ace_cross_prefix)nm -D ELF=$@.tmp -D NAME=$(@F) -P $(ACE_SDK)/check_program.cmake
+$(ace_check) -P $(ACE_SDK)/check_program.cmake
 mv $@.tmp $@
 endef
 
 define ACE_LINK_LUA_MODULE
 @mkdir -p $(@D)
+$(ace_build_uses)
 $(ACE_CC) $(ACE_CFLAGS) -I $(ACE_SDK)/lua $(CFLAGS) $(ACE_LDFLAGS) \
     -Wl,--version-script=$(ACE_SDK)/lua/lua-module.map $(LDFLAGS) \
-    -o $@.debug $(filter-out $(ACE_DEPS),$^) $(ACE_SDK)/rodata_align.c $(LDLIBS) $(ACE_LIBGCC)
+    -o $@.debug $(ace_link_inputs)
 $(ace_cross_prefix)strip $(ace_strip_flags) -o $@.tmp $@.debug
-cmake -D NM=$(ace_cross_prefix)nm -D ELF=$@.tmp -D NAME=$(@F) -D LUA_MODULE=ON -P $(ACE_SDK)/check_program.cmake
+$(ace_check) -D LUA_MODULE=ON -P $(ACE_SDK)/check_program.cmake
 mv $@.tmp $@
 endef
+
+define ACE_LINK_LIBRARY
+@mkdir -p $(@D)
+$(ace_build_uses)
+$(ACE_CC) $(ACE_CFLAGS) $(CFLAGS) $(ACE_LDFLAGS) -Wl,--exclude-libs,ALL -Wl,-soname,$(@F) $(LDFLAGS) \
+    -o $@.debug $(ace_link_inputs)
+$(ace_cross_prefix)strip $(ace_strip_flags) -o $@.tmp $@.debug
+$(ace_check) -P $(ACE_SDK)/check_program.cmake
+mv $@.tmp $@
+endef
+
+# One rule per SDK library, for ace_build_uses (and a program's ACE_USES).
+define ace_sdk_library_rule
+$(call ace_lib_file,$(1)): ACE_USES = $(ACE_LIB_$(1)_NEEDS)
+$(call ace_lib_file,$(1)): CFLAGS = -w
+$(call ace_lib_file,$(1)): $(ACE_LIB_$(1)_SOURCES) $(ACE_DEPS)
+	$$(ACE_LINK_LIBRARY)
+endef
+$(foreach lib,$(ACE_SDK_LIBRARIES),$(eval $(call ace_sdk_library_rule,$(lib))))
 
 $(ACE_LIBGCC):
 	@mkdir -p $(@D)

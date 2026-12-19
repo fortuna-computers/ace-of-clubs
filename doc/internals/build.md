@@ -63,18 +63,23 @@ changed:
   `programs/teal-port/tl_snapshot.lua`, run with the PC's Lua 5.5 (`lua` and `luac`
   from the same places); without one there is no such file (with a CMake warning), and
   `tl` checks the standard library itself in every run;
-- per-program stack sizes and compiler flags are set in the same file.
+- per-program stack sizes and compiler flags are set in the same file, and the shared
+  libraries a program uses (`program_uses_<name>`, short names as `USES`);
+- shared libraries are built by `ace_library` (`rom_library` in `rom.cmake`) into
+  `/sys/lib/lib<name>.so.<n>` ([shared libraries](../developer/shared-libraries.md));
 
 Programs are compiled with the SDK's own recipe and the same cross-compiler, with
 the standard C headers and the SDK's, and nothing from ESP-IDF. The SDK's check
-fails the build when a program uses a symbol that `sdk/symbols.txt` does not list.
+fails the build when a program uses a symbol that `sdk/symbols.txt` does not list
+and no library it links defines as a function, or a variable of a library.
 
 ## The SDK
 
 `sdk/` holds what is needed to build a program outside the tree: `ace.mk` (make)
 and `ace-program.cmake` (CMake) are the same recipe and must change together;
-`make test` builds `sdk/example` with each and fails if the two programs differ
-byte for byte. See [Getting started with the SDK](../developer/getting-started-sdk.md).
+`make test` builds `sdk/example` (a program, a Lua module, a shared library and a
+program that uses it) with each and fails if the two differ byte for byte; it also
+checks that a program using a library's variable is refused (`test/sdk-libvar/`). See [Getting started with the SDK](../developer/getting-started-sdk.md).
 
 ## Tests
 

@@ -170,8 +170,14 @@ test-sdk:
 	cmake --build $(SDK_TEST)/cmake >/dev/null && \
 	cmp $(SDK_TEST)/make/hello $(SDK_TEST)/cmake/hello && \
 	cmp $(SDK_TEST)/make/hellomod.so $(SDK_TEST)/cmake/hellomod.so && \
+	cmp $(SDK_TEST)/make/libhello.so.1 $(SDK_TEST)/cmake/libhello.so.1 && \
+	cmp $(SDK_TEST)/make/hellouse $(SDK_TEST)/cmake/hellouse && \
+	if $(MAKE) -s -C ../test/sdk-libvar ACE_BUILD=$(SDK_TEST)/libvar $(SDK_TEST)/libvar/usevar >$(SDK_TEST)/libvar.log 2>&1; then \
+	    echo "test-sdk: a program using a library's variable was built"; exit 1; fi && \
+	grep -q "uses libvar_counter, a variable of libvar.so.1" $(SDK_TEST)/libvar.log || \
+	    { cat $(SDK_TEST)/libvar.log; exit 1; } && \
 	for h in lua.h luaconf.h lauxlib.h lualib.h; do cmp ../programs/sh/lua/$$h ../sdk/lua/$$h || exit 1; done && \
-	echo "test-sdk: sdk/example built with make and with CMake: identical; Lua headers match"
+	echo "test-sdk: sdk/example built with make and with CMake: identical; Lua headers match; library variables refused"
 
 # Compilation database for clangd. The firmware's entries come from the one
 # ESP-IDF's CMake writes on every build (Bear would need a full rebuild to see

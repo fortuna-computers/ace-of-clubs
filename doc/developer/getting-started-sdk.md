@@ -55,7 +55,8 @@ build/hello: hello.c $(ACE_DEPS)
 ```
 
 `make` gives `build/hello`. Per program, as target-specific variables:
-`ACE_STACK_SIZE` (bytes), `CFLAGS`, `LDFLAGS` and `LDLIBS`. `ACE_BUILD` (default
+`ACE_STACK_SIZE` (bytes), `CFLAGS`, `LDFLAGS`, `LDLIBS` and `ACE_USES` (the
+[shared libraries](shared-libraries.md) it uses). `ACE_BUILD` (default
 `build`) holds the SDK's copy of libgcc.
 
 ### Building with CMake
@@ -69,7 +70,8 @@ ace_program(hello SOURCES hello.c)
 
 `cmake -B build && cmake --build build` gives `build/hello` (target
 `ace_hello`). Options: `STACK_SIZE`, `CFLAGS`, `LDFLAGS`, `LIBS`, `DEPENDS`,
-`OUTPUT_DIR` and `NO_TARGET`; the top of `ace-program.cmake` explains each.
+`USES` ([shared libraries](shared-libraries.md)), `OUTPUT_DIR` and `NO_TARGET`;
+the top of `ace-program.cmake` explains each.
 
 Both recipes give the same file, byte for byte.
 

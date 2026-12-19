@@ -198,7 +198,7 @@ function(rom_program name out_var)
     ace_program(${base} NO_TARGET OUTPUT_DIR "${program_dir}" SOURCES ${sources} ${program_sources_${base}}
                 STACK_SIZE ${program_stack_size_${base}}
                 CFLAGS ${program_cflags} ${program_cflags_${base}}
-                LDFLAGS ${program_ldflags_${base}} LIBS ${program_libs_${base}}
+                LDFLAGS ${program_ldflags_${base}} USES ${program_uses_${base}}
                 DEPENDS ${headers} ${program_sdk_headers} ${program_depends_${base}}
                         "${ACE_SDK}/fortuna_client/fortuna_client.h"
                         "${ACE_SDK}/wm/wm_proto.h" "${ACE_SDK}/wm/wm_client.h"
@@ -280,31 +280,36 @@ endfunction()
 # etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
 # tests/catch, gamequit, gameerr: Lua game folders (not programs) for the runner;
 # catchtl, gamequittl, gameerrtl: the same in Teal (5.4j).
-# Shared libraries (16.58): /sys/lib/<name>, each built by ace_library; a
-# program that uses one names the file in program_libs_<program>.
+# Shared libraries (16.58): /sys/lib/lib<name>.so.<n>, each built by
+# ace_library; a program that uses one names it in program_uses_<program>
+# (short names, as USES), the SDK's own ones once 16.58c/d list them.
 set(lib_dir "${program_dir}/lib")
-set(rom_libs "")   # the libraries that go into /sys/lib
-function(rom_library name folder)
-    cmake_parse_arguments(PARSE_ARGV 2 arg "NOT_IN_ROM" "" "LIBS")
+set(rom_libs "")   # the files that go into /sys/lib
+function(rom_library name version folder)
+    cmake_parse_arguments(PARSE_ARGV 3 arg "NOT_IN_ROM" "" "NEEDS")
     file(GLOB sources CONFIGURE_DEPENDS "${rom_dir}/${folder}/*.c")
-    ace_library(${name} NO_TARGET OUTPUT_DIR "${lib_dir}" SOURCES ${sources}
-                CFLAGS ${program_cflags} LIBS ${arg_LIBS})
+    ace_library(${name} VERSION ${version} NO_TARGET OUTPUT_DIR "${lib_dir}" SOURCES ${sources}
+                CFLAGS ${program_cflags} NEEDS ${arg_NEEDS})
     if(NOT arg_NOT_IN_ROM)
-        set(rom_libs ${rom_libs} ${name} PARENT_SCOPE)
+        set(rom_libs ${rom_libs} lib${name}.so.${version} PARENT_SCOPE)
     endif()
 endfunction()
 # The loader's tests (16.58a, dltest): a library, one that needs it, one left
-# out of the ROM, and modules needing each.
-rom_library(libdltest.so.1 tests/libdltest)
-rom_library(libdltest2.so.1 tests/libdltest2 LIBS "${lib_dir}/libdltest.so.1")
-rom_library(libdlmissing.so.1 tests/libdlmissing NOT_IN_ROM)
-ace_library(dlmod.so NO_TARGET OUTPUT_DIR "${program_dir}/tests" SOURCES "${rom_dir}/tests/dlmod/dlmod.c"
-            CFLAGS ${program_cflags} LIBS "${lib_dir}/libdltest.so.1")
-ace_library(dlmodmissing.so NO_TARGET OUTPUT_DIR "${program_dir}/tests"
-            SOURCES "${rom_dir}/tests/dlmodmissing/dlmodmissing.c"
-            CFLAGS ${program_cflags} LIBS "${lib_dir}/libdlmissing.so.1")
-set(program_libs_dltest "${lib_dir}/libdltest.so.1" "${lib_dir}/libdltest2.so.1")
-set(program_libs_dlmissing "${lib_dir}/libdlmissing.so.1")
+# out of the ROM, and modules needing each (plain shared objects: ace_link).
+rom_library(dltest 1 tests/libdltest)
+rom_library(dltest2 1 tests/libdltest2 NEEDS dltest)
+rom_library(dlmissing 1 tests/libdlmissing NOT_IN_ROM)
+foreach(module IN ITEMS dlmod:dltest dlmodmissing:dlmissing)
+    string(REPLACE ":" ";" module "${module}")
+    list(GET module 0 module_name)
+    list(GET module 1 module_needs)
+    ace_library_files(module_libs ${module_needs})
+    ace_link(${module_name}.so "${program_dir}/tests/${module_name}.so" "${ACE_LDFLAGS}" OFF NO_TARGET
+             OUTPUT_DIR "${program_dir}/tests" SOURCES "${rom_dir}/tests/${module_name}/${module_name}.c"
+             CFLAGS ${program_cflags} LIBS ${module_libs})
+endforeach()
+set(program_uses_dltest dltest dltest2)
+set(program_uses_dlmissing dlmissing)
 
 set(rom_subdirs sh wm games tests tests/html tests/catch tests/gamequit tests/gameerr tests/catchtl tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and

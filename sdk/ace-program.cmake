@@ -18,6 +18,11 @@
 # make, as CMake's generator, can't have a target named like a file). Copy the file to the
 # SD card and run it by path.
 #
+# Both also take [USES <library>...]: the shared libraries the program uses,
+# by short name (ui, not libui.so.1; see ace_library below). Each is linked as
+# a shared library, with the ones it needs: the program names them in its
+# DT_NEEDED entries and the board's loader loads /sys/lib's copies at spawn.
+#
 # ace_lua_module(<name> SOURCES <file>... [the same options but STACK_SIZE])
 # builds the Lua C module <OUTPUT_DIR>/<name>.so (target ace_<name>.so):
 # Lua's headers (sdk/lua/) on the include path, only luaopen_* exported. Its
@@ -186,7 +191,7 @@ add_custom_command(OUTPUT "${ACE_LIBGCC}"
 # only then give the file its name.
 function(ace_link name out ldflags lua_module)
     cmake_parse_arguments(PARSE_ARGV 4 arg "NO_TARGET" "OUTPUT_DIR"
-                          "SOURCES;CFLAGS;LDFLAGS;LIBS;DEPENDS")
+                          "SOURCES;CFLAGS;LDFLAGS;LIBS;DEPENDS;TARGETS")
     set(shared_libs ${arg_LIBS})
     list(FILTER shared_libs INCLUDE REGEX "\\.so(\\.[0-9]+)?$")
     add_custom_command(OUTPUT "${out}"
@@ -207,14 +212,19 @@ function(ace_link name out ldflags lua_module)
         VERBATIM)
     if(NOT arg_NO_TARGET)
         add_custom_target(ace_${name} ALL DEPENDS "${out}")
+        # The libraries' own targets build them, once: a file built by a
+        # custom command in two targets may be built twice at once.
+        if(arg_TARGETS)
+            add_dependencies(ace_${name} ${arg_TARGETS})
+        endif()
     endif()
 endfunction()
 
 # Check ace_program's and ace_lua_module's arguments; the SOURCES made
 # absolute and OUTPUT_DIR defaulted, in the caller's arg_ variables.
 macro(ace_parse_args function name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "NO_TARGET" "STACK_SIZE;OUTPUT_DIR"
-                          "SOURCES;CFLAGS;LDFLAGS;LIBS;DEPENDS")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "NO_TARGET" "STACK_SIZE;OUTPUT_DIR;VERSION"
+                          "SOURCES;CFLAGS;LDFLAGS;LIBS;DEPENDS;USES;NEEDS")
     if(arg_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "${function}(${name}): unknown arguments ${arg_UNPARSED_ARGUMENTS}")
     endif()
@@ -225,6 +235,14 @@ macro(ace_parse_args function name)
         set(arg_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}")
     endif()
     list(TRANSFORM arg_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/" REGEX "^[^/]")
+    if(arg_VERSION AND NOT "${function}" STREQUAL "ace_library")
+        message(FATAL_ERROR "${function}(${name}): VERSION is for ace_library")
+    endif()
+    if(arg_NEEDS AND NOT "${function}" STREQUAL "ace_library")
+        message(FATAL_ERROR "${function}(${name}): NEEDS is for ace_library (programs have USES)")
+    endif()
+    ace_library_files(arg_uses_files ${arg_USES} ${arg_NEEDS})
+    ace_library_targets(arg_uses_targets ${arg_USES} ${arg_NEEDS})
     set(arg_no_target "")
     if(arg_NO_TARGET)
         set(arg_no_target NO_TARGET)
@@ -242,7 +260,8 @@ function(ace_program name)
     endif()
     ace_link(${name} "${arg_OUTPUT_DIR}/${name}" "${ldflags}" OFF ${arg_no_target}
              OUTPUT_DIR "${arg_OUTPUT_DIR}" SOURCES ${arg_SOURCES} CFLAGS ${arg_CFLAGS}
-             LDFLAGS ${arg_LDFLAGS} LIBS ${arg_LIBS} DEPENDS ${arg_DEPENDS})
+             LDFLAGS ${arg_LDFLAGS} LIBS ${arg_uses_files} ${arg_LIBS} DEPENDS ${arg_DEPENDS}
+             TARGETS ${arg_uses_targets})
 endfunction()
 
 function(ace_lua_module name)
@@ -254,24 +273,110 @@ function(ace_lua_module name)
     set(ldflags ${ACE_LDFLAGS} -Wl,--version-script=${ACE_SDK}/lua/lua-module.map)
     ace_link(${name}.so "${arg_OUTPUT_DIR}/${name}.so" "${ldflags}" ON ${arg_no_target}
              OUTPUT_DIR "${arg_OUTPUT_DIR}" SOURCES ${arg_SOURCES}
-             CFLAGS -I "${ACE_SDK}/lua" ${arg_CFLAGS} LDFLAGS ${arg_LDFLAGS} LIBS ${arg_LIBS}
-             DEPENDS ${arg_DEPENDS} ${lua_headers} "${ACE_SDK}/lua/lua-module.map")
+             CFLAGS -I "${ACE_SDK}/lua" ${arg_CFLAGS} LDFLAGS ${arg_LDFLAGS} LIBS ${arg_uses_files} ${arg_LIBS}
+             TARGETS ${arg_uses_targets} DEPENDS ${arg_DEPENDS} ${lua_headers} "${ACE_SDK}/lua/lua-module.map")
 endfunction()
 
-# ace_library(<name> SOURCES <file>... [the same options but STACK_SIZE])
-# builds the shared library <OUTPUT_DIR>/<name> (name with its version, e.g.
-# libdltest.so.1; target ace_<name>): every global function is exported, its
-# copy of libgcc is not. A program or another library that uses it lists the
-# file in its LIBS: GNU ld then writes a DT_NEEDED entry with <name>, and the
-# loader loads /sys/lib/<name> into the process at spawn
-# (.claude/modules/kernel/loader.md "Shared libraries (16.58)").
+# The SDK's shared libraries (16.58; .claude/modules/kernel/loader.md "Shared
+# libraries (16.58)"): one entry per library, "<name> <version> <sources
+# variable> [<needed library>...]". USES <name> builds the library from these
+# sources into the build directory (ace-sdk/lib/) the first time a program
+# asks for it; the firmware builds the same ones into /sys/lib. 16.58c and
+# 16.58d add the entries.
+set(ACE_SDK_LIBRARIES "")
+
+# ace_library(<name> VERSION <n> SOURCES <file>... [NEEDS <library>...]
+#             [CFLAGS, LDFLAGS, LIBS, DEPENDS, OUTPUT_DIR, NO_TARGET as for ace_program])
+# builds the shared library <OUTPUT_DIR>/lib<name>.so.<n> (its soname the
+# same; target ace_lib<name>): every global function is exported, its copy
+# of libgcc is not. NEEDS names the libraries it uses, as a program's USES.
+# Bump <n> when a function's arguments or a public struct change: a program
+# built against the old one then fails to start ("not found") instead of
+# crashing. Libraries share functions only: a program that uses a library's
+# variable fails the build.
 function(ace_library name)
     ace_parse_args(ace_library ${name})
     if(arg_STACK_SIZE)
         message(FATAL_ERROR "ace_library(${name}): a library runs on its program's stack (no STACK_SIZE)")
     endif()
-    set(ldflags ${ACE_LDFLAGS} -Wl,--exclude-libs,ALL -Wl,-soname,${name})
-    ace_link(${name} "${arg_OUTPUT_DIR}/${name}" "${ldflags}" OFF ${arg_no_target}
+    if(NOT arg_VERSION MATCHES "^[0-9]+$")
+        message(FATAL_ERROR "ace_library(${name}): VERSION <n> (a whole number) is required")
+    endif()
+    set(file "lib${name}.so.${arg_VERSION}")
+    set(ldflags ${ACE_LDFLAGS} -Wl,--exclude-libs,ALL -Wl,-soname,${file})
+    ace_link(${file} "${arg_OUTPUT_DIR}/${file}" "${ldflags}" OFF NO_TARGET
              OUTPUT_DIR "${arg_OUTPUT_DIR}" SOURCES ${arg_SOURCES} CFLAGS ${arg_CFLAGS}
-             LDFLAGS ${arg_LDFLAGS} LIBS ${arg_LIBS} DEPENDS ${arg_DEPENDS})
+             LDFLAGS ${arg_LDFLAGS} LIBS ${arg_uses_files} ${arg_LIBS} DEPENDS ${arg_DEPENDS})
+    if(NOT arg_NO_TARGET)
+        add_custom_target(ace_lib${name} ALL DEPENDS "${arg_OUTPUT_DIR}/${file}")
+        if(arg_uses_targets)
+            add_dependencies(ace_lib${name} ${arg_uses_targets})
+        endif()
+        set_property(GLOBAL PROPERTY ACE_LIB_TARGET_${name} ace_lib${name})
+    endif()
+    set_property(GLOBAL PROPERTY ACE_LIB_FILE_${name} "${arg_OUTPUT_DIR}/${file}")
+    set_property(GLOBAL PROPERTY ACE_LIB_NEEDS_${name} "${arg_NEEDS}")
+endfunction()
+
+# The files of the named libraries and of every library they need, each
+# once, breadth-first, into out_var. A name not built yet by ace_library is
+# looked up in ACE_SDK_LIBRARIES and built into ace-sdk/lib/.
+function(ace_library_files out_var)
+    set(queue ${ARGN})
+    set(seen "")
+    set(files "")
+    while(queue)
+        list(POP_FRONT queue name)
+        if(name IN_LIST seen)
+            continue()
+        endif()
+        list(APPEND seen ${name})
+        get_property(file GLOBAL PROPERTY ACE_LIB_FILE_${name})
+        if(NOT file)
+            set(entry "")
+            foreach(candidate IN LISTS ACE_SDK_LIBRARIES)
+                separate_arguments(fields UNIX_COMMAND "${candidate}")
+                list(GET fields 0 candidate_name)
+                if(candidate_name STREQUAL name)
+                    set(entry ${fields})
+                endif()
+            endforeach()
+            if(NOT entry)
+                message(FATAL_ERROR "USES ${name}: no such library (ace_library or the SDK's ACE_SDK_LIBRARIES)")
+            endif()
+            list(GET entry 1 version)
+            list(GET entry 2 sources_var)
+            list(SUBLIST entry 3 -1 needs)
+            ace_library(${name} VERSION ${version} OUTPUT_DIR "${CMAKE_BINARY_DIR}/ace-sdk/lib"
+                        SOURCES ${${sources_var}} CFLAGS -w NEEDS ${needs})
+            get_property(file GLOBAL PROPERTY ACE_LIB_FILE_${name})
+        endif()
+        list(APPEND files "${file}")
+        get_property(needs GLOBAL PROPERTY ACE_LIB_NEEDS_${name})
+        list(APPEND queue ${needs})
+    endwhile()
+    set(${out_var} ${files} PARENT_SCOPE)
+endfunction()
+
+# The targets that build the named libraries and the ones they need (none
+# for a library built with NO_TARGET, as the firmware's are), into out_var.
+# Call after ace_library_files, which makes them.
+function(ace_library_targets out_var)
+    set(queue ${ARGN})
+    set(seen "")
+    set(targets "")
+    while(queue)
+        list(POP_FRONT queue name)
+        if(name IN_LIST seen)
+            continue()
+        endif()
+        list(APPEND seen ${name})
+        get_property(target GLOBAL PROPERTY ACE_LIB_TARGET_${name})
+        if(target)
+            list(APPEND targets ${target})
+        endif()
+        get_property(needs GLOBAL PROPERTY ACE_LIB_NEEDS_${name})
+        list(APPEND queue ${needs})
+    endwhile()
+    set(${out_var} ${targets} PARENT_SCOPE)
 endfunction()

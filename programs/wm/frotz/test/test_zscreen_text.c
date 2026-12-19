@@ -302,6 +302,76 @@ static void test_grid(void)
     zg_free(NULL);
 }
 
+static void test_selection(void)
+{
+    zt *t = zt_new(10, 100);
+    zt_print(t, "alpha beta gamma\nsecond", 23, PLAIN);   // "alpha beta" / "gamma" / "second"
+    zt_pos a, b, w0, w1;
+    CHECK(zt_hit(t, 0, 0, &a) && a.para == 0 && a.off == 0);
+    CHECK(zt_hit(t, 0, 4, &b) && b.off == 4);
+    CHECK(zt_hit(t, 0, 99, &b) && b.off == 10);          // past the end: the line's end
+    CHECK(zt_hit(t, 1, 2, &b) && b.para == 0 && b.off == 13);   // wrapped line starts at 11
+    CHECK(zt_hit(t, 2, 3, &b) && b.para == 1 && b.off == 3);
+    CHECK(!zt_hit(t, 3, 0, &b) && !zt_hit(t, -1, 0, &b));
+    // Word: double click on "beta" and on a space.
+    zt_hit(t, 0, 7, &a);
+    zt_word(t, a, &w0, &w1);
+    CHECK(w0.off == 6 && w1.off == 10);
+    zt_hit(t, 0, 5, &a);
+    zt_word(t, a, &w0, &w1);
+    CHECK(w0.off == 5 && w1.off == 6);
+    // Range across a wrap and a paragraph.
+    zt_hit(t, 0, 6, &a);
+    zt_hit(t, 2, 3, &b);
+    zt_sel_set(t, b, a);                                  // either order
+    CHECK(zt_sel_active(t));
+    char *s = zt_sel_text(t);
+    CHECK(s && strcmp(s, "beta gamma\nsec") == 0);
+    free(s);
+    int c0, c1;
+    CHECK(zt_sel_cols(t, 0, &c0, &c1) && c0 == 6 && c1 == 10);
+    CHECK(zt_sel_cols(t, 1, &c0, &c1) && c0 == 0 && c1 == 5);
+    CHECK(zt_sel_cols(t, 2, &c0, &c1) && c0 == 0 && c1 == 3);
+    // The selection stays on its words through a rewrap.
+    zt_set_cols(t, 5);
+    s = zt_sel_text(t);
+    CHECK(s && strcmp(s, "beta gamma\nsec") == 0);
+    free(s);
+    CHECK(zt_sel_cols(t, 1, &c0, &c1) && c0 == 0 && c1 == 4);   // "beta" is line 1 now
+    zt_set_cols(t, 10);
+    // An empty range clears; so does text appended to the open paragraph it reaches.
+    zt_sel_set(t, a, a);
+    CHECK(!zt_sel_active(t) && zt_sel_text(t) == NULL);
+    zt_sel_set(t, a, b);
+    zt_print(t, "!", 1, PLAIN);
+    CHECK(!zt_sel_active(t));
+    // A selection that ends in a closed paragraph survives new text.
+    zt_print(t, "\nthird", 6, PLAIN);
+    zt_hit(t, 0, 0, &a);
+    zt_hit(t, 0, 5, &b);
+    zt_sel_set(t, a, b);
+    zt_print(t, " more", 5, PLAIN);
+    s = zt_sel_text(t);
+    CHECK(s && strcmp(s, "alpha") == 0);
+    free(s);
+    // The typed line is not selectable.
+    zt_set_tail(t, "look", 4, PLAIN);
+    zt_hit(t, zt_lines(t) - 1, 99, &b);
+    CHECK(b.off == 10);                                   // "third more" ends where the tail starts
+    zt_free(t);
+
+    // Dropped with its paragraph by the cap.
+    t = zt_new(10, 3);
+    zt_print(t, "one\ntwo\nthree\n", 14, PLAIN);
+    zt_hit(t, zt_lines(t) - 3, 0, &a);
+    zt_hit(t, zt_lines(t) - 3, 3, &b);
+    zt_sel_set(t, a, b);
+    CHECK(zt_sel_active(t));
+    zt_print(t, "four\nfive\n", 10, PLAIN);
+    CHECK(!zt_sel_active(t));
+    zt_free(t);
+}
+
 int main(void)
 {
     test_wrap();
@@ -314,6 +384,7 @@ int main(void)
     test_tail();
     test_edges();
     test_grid();
+    test_selection();
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

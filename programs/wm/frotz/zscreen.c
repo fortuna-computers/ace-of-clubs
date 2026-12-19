@@ -20,6 +20,8 @@ typedef struct {
     int w, h;               // the widget's size in pixels
     zs_key_cb key_cb;
     void *key_user;
+    bool drag;              // the left button is down and selecting
+    zt_pos anchor;          // where the drag began
 } zs_data;
 
 #define WHEEL_LINES 3
@@ -113,6 +115,7 @@ typedef struct {
     const zs_data *d;
     ui_paint clip;          // the rectangle being painted
     int base_bg;            // what ZS_DEFAULT's background means here
+    int force_fg;           // >= 0: draw every run in this color on base_bg (the selection)
 } paint;
 
 static int palette(int c, int dflt)
@@ -131,7 +134,10 @@ static void draw_run(const paint *p, int x, int y, const char *s, int nchars, zs
     ui_widget *z = p->z;
     int fg = palette(pen.fg, ui_color(UI_COLOR_FIELD_TEXT));
     int bg = palette(pen.bg, p->base_bg);
-    if (pen.style & ZS_REVERSE) {
+    if (p->force_fg >= 0) {
+        fg = p->force_fg;
+        bg = p->base_bg;
+    } else if (pen.style & ZS_REVERSE) {
         int t = fg;
         fg = bg;
         bg = t;
@@ -189,6 +195,20 @@ static void paint_lower_line(const paint *p, int line, int y, zt_span **spans, i
         int chars = printable(buf, (*spans)[i].text, (*spans)[i].len);
         draw_run(p, (*spans)[i].col * d->cw, y, buf, chars, (*spans)[i].pen);
     }
+    // The selected columns again, in the theme's selection colors, clipped to them.
+    int c0, c1;
+    if (!zt_sel_cols(d->t, line, &c0, &c1))
+        return;
+    paint sel = *p;
+    sel.base_bg = ui_color(UI_COLOR_HIGHLIGHT);
+    sel.force_fg = ui_color(UI_COLOR_HIGHLIGHT_TEXT);
+    clip_to(p, c0 * d->cw, y, (c1 - c0) * d->cw, d->ch);
+    ui_draw_rect(p->z, c0 * d->cw, y, (c1 - c0) * d->cw, d->ch, sel.base_bg, true);
+    for (int i = 0; i < n; i++) {
+        int chars = printable(buf, (*spans)[i].text, (*spans)[i].len);
+        draw_run(&sel, (*spans)[i].col * d->cw, y, buf, chars, (*spans)[i].pen);
+    }
+    clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
 }
 
 static void paint_upper_row(const paint *p, int row, int y)
@@ -228,7 +248,7 @@ static void paint_all(ui_widget *z, zs_data *d, const ui_paint *r)
 {
     int field = ui_color(UI_COLOR_FIELD);
     int lower_bg = palette(d->lower_pen.bg, field);
-    paint p = { z, d, *r, lower_bg };
+    paint p = { z, d, *r, lower_bg, -1 };
     int urows = upper_rows(d), ubottom = urows * d->ch;
 
     // Backgrounds: the lower window's, then the upper window's rows over it.
@@ -281,6 +301,92 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     invalidate_lower(z, d);
 }
 
+// ---- Selection --------------------------------------------------------------------------------
+
+// The text position under a pointer in the lower window; false over the upper window. Below
+// the last line it is the end of the text, above the first the start.
+static bool pos_at(const zs_data *d, int x, int y, zt_pos *out)
+{
+    int row = y < 0 ? -1 : y / d->ch;
+    if (row < upper_rows(d) && y >= 0)
+        return false;
+    int line = d->top + row - upper_rows(d);
+    int col = x < 0 ? 0 : x / d->cw;
+    if (line < 0)
+        line = 0, col = 0;
+    if (line >= zt_lines(d->t))
+        line = zt_lines(d->t) - 1, col = d->cols;
+    return zt_hit(d->t, line, col, out) != 0;
+}
+
+// Puts the selected text on the clipboard (copy on select, as `term` does).
+int zs_copy(ui_widget *z)
+{
+    zs_data *d = data(z);
+    if (d == NULL)
+        return 0;
+    char *s = zt_sel_text(d->t);
+    if (s == NULL)
+        return 0;
+    int ok = ui_clip_set_text(s, strlen(s)) == 0;
+    free(s);
+    return ok;
+}
+
+static void mouse_down(ui_widget *z, zs_data *d, const ui_mouse *m)
+{
+    ui_widget_focus(z);
+    if (m->button != UI_BUTTON_LEFT)
+        return;
+    bool had = zt_sel_active(d->t);
+    zt_pos p;
+    if (!pos_at(d, m->x, m->y, &p)) {
+        zt_sel_clear(d->t);
+        if (had)
+            invalidate_lower(z, d);
+        return;
+    }
+    if (m->double_click) {
+        zt_pos lo, hi;
+        zt_word(d->t, p, &lo, &hi);
+        zt_sel_set(d->t, lo, hi);
+        d->anchor = lo;
+        zs_copy(z);
+    } else {
+        zt_sel_clear(d->t);
+        d->anchor = p;
+    }
+    d->drag = true;
+    if (had || zt_sel_active(d->t))
+        invalidate_lower(z, d);
+}
+
+static void mouse_move(ui_widget *z, zs_data *d, const ui_mouse *m)
+{
+    if (!d->drag || !(m->buttons & (1u << UI_BUTTON_LEFT)))
+        return;
+    // Dragging past the top or bottom scrolls a line at a time.
+    int ytop = upper_rows(d) * d->ch;
+    if (m->y < ytop)
+        scroll_to(z, d, d->top - 1);
+    else if (m->y >= d->h)
+        scroll_to(z, d, d->top + 1);
+    zt_pos p;
+    if (!pos_at(d, m->x, m->y < ytop ? ytop : m->y, &p))
+        return;
+    zt_sel_set(d->t, d->anchor, p);
+    invalidate_lower(z, d);
+}
+
+static void mouse_up(ui_widget *z, zs_data *d)
+{
+    if (!d->drag)
+        return;
+    d->drag = false;
+    if (zt_sel_active(d->t))
+        zs_copy(z);
+}
+
 static int key_down(ui_widget *z, zs_data *d, const ui_key *k)
 {
     if (k->mods & (UI_MOD_CTRL | UI_MOD_ALT | UI_MOD_SUPER))
@@ -321,7 +427,13 @@ static int zs_proc(ui_widget *z, int msg, void *arg)
         scroll_to(z, d, d->top - ((ui_mouse *)arg)->wheel * WHEEL_LINES);
         return 1;
     case UI_MSG_MOUSE_DOWN:
-        ui_widget_focus(z);
+        mouse_down(z, d, arg);
+        return 1;
+    case UI_MSG_MOUSE_MOVE:
+        mouse_move(z, d, arg);
+        return 1;
+    case UI_MSG_MOUSE_UP:
+        mouse_up(z, d);
         return 1;
     case UI_MSG_RESIZE: {
         const ui_size *s = arg;

@@ -54,6 +54,18 @@ A story that asks for a single key (a menu, "press any key") gets the next key y
 including the arrows and F1-F12. A story with a timed input (a clock that ticks while you
 think) works: the command you are typing stays where it is while the story prints.
 
+## Selecting, copying and pasting
+
+Drag with the mouse over the story's text to select it; double-click selects a word. The
+selection is copied to the clipboard when you let go (Edit > Copy, Ctrl+C, copies it again).
+It follows its words when the window is resized or the font changes, and goes away when you
+click elsewhere, when new text is printed into the line it ends in, or when the story's
+history drops its text. The status bar and the line you are typing cannot be selected.
+
+Edit > Paste (Ctrl+V) types the clipboard's first line into the command line, while the story
+is waiting for a command; control characters and characters the story cannot read are left
+out.
+
 When the story ends the window stays open with its last text until you close it.
 
 The window can be resized and its font changed (View > Font...): the text rewraps and the
@@ -65,6 +77,7 @@ keep it at the top, over the first rows.
 | Menu | Items |
 |---|---|
 | File | Open Story... (a file dialog; starts another `frotz` window), Restart, Save..., Restore..., Quit |
+| Edit | Copy, Paste |
 | View | Font... |
 
 Restart, Save... and Restore... type the story's own command (`restart`, `save`, `restore`)

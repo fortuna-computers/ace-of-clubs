@@ -16,10 +16,10 @@
 
 #define WIN_W 640
 #define WIN_H 400
-#define KEYQ 64
+#define KEYQ 300             // a pasted line (255 characters) fits
 #define STORY_FILTER "Z-code stories|*.z1;*.z2;*.z3;*.z4;*.z5;*.z7;*.z8;*.zblorb;*.zblb|All files|*"
 
-enum { M_OPEN = 1, M_RESTART, M_SAVE, M_RESTORE, M_QUIT, M_FONT };
+enum { M_OPEN = 1, M_RESTART, M_SAVE, M_RESTORE, M_QUIT, M_FONT, M_COPY, M_PASTE };
 
 extern char **environ;
 
@@ -107,6 +107,28 @@ static void type_command(const char *cmd)
     push_key(ZM_RETURN);
 }
 
+// The clipboard's first line into the input line, while one is being read. Control characters
+// are dropped, and so is what the Z-machine cannot type (zm_key's range).
+static void paste(void)
+{
+    if (!z.line_pending) {
+        ace_beep();
+        return;
+    }
+    char *s = ui_clip_text();
+    if (s == NULL)
+        return;
+    size_t n = strcspn(s, "\r\n");
+    for (size_t i = 0; i < n;) {
+        int len;
+        uint32_t ch = zt_utf8_decode(s + i, n - i, &len);
+        i += (size_t)len;
+        if (ch >= 32 && ch != 127 && !(ch >= 0x80 && ch < 0xA0) && ch <= 0xFFFF)
+            push_key((int)ch);
+    }
+    free(s);
+}
+
 static void send_menu(void)
 {
     static const wm_menu_item items[] = {
@@ -118,6 +140,9 @@ static void send_menu(void)
         { 1, 0, M_RESTORE, 0, 0, "Restore..." },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
         { 1, 0, M_QUIT, 0, 0, "Quit" },
+        { 0, 0, 0, 0, 0, "Edit" },
+        { 1, 0, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
+        { 1, 0, M_PASTE, WM_MOD_CTRL, 'v', "Paste" },
         { 0, 0, 0, 0, 0, "View" },
         { 1, 0, M_FONT, 0, 0, "Font..." },
     };
@@ -163,6 +188,11 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_SAVE: type_command("save"); break;
     case M_RESTORE: type_command("restore"); break;
     case M_QUIT: ask_quit(); break;
+    case M_COPY:
+        if (!zs_copy(z.screen))
+            ace_beep();
+        break;
+    case M_PASTE: paste(); break;
     case M_FONT: {
         int f = z.font;
         if (ui_font_dialog_run(z.win, NULL, &f) == UI_ID_OK && f != z.font) {

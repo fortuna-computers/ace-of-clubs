@@ -30,6 +30,8 @@ struct zt {
     int tail_caret;
     zs_pen tail_pen;
     size_t tail_off;        // where the tail starts in the last paragraph; valid when tail_len > 0
+    int sel;                // a selection exists: sa..sb, in order
+    zt_pos sa, sb;
 };
 
 uint32_t zt_utf8_decode(const char *s, size_t n, int *len)
@@ -283,12 +285,22 @@ static void enforce_cap(zt *t)
         t->np--;
         if (t->mark_para > 0)
             t->mark_para--;
+        if (t->sel && --t->sa.para < 0)
+            t->sel = 0;
+        if (t->sel)
+            t->sb.para--;
     }
     if (t->np == 1 && t->total > t->cap) {
         para *p = &t->p[0];
         int k = t->total - t->cap;
         size_t cut = p->brk[2 * k];
         para_cut_front(p, cut);
+        if (t->sel && t->sa.off < cut)
+            t->sel = 0;
+        else if (t->sel) {
+            t->sa.off -= cut;
+            t->sb.off -= cut;
+        }
         t->tail_off = t->tail_off > cut ? t->tail_off - cut : 0;
         t->dropped += k;
         rewrap(t, p);
@@ -310,6 +322,8 @@ void zt_set_cols(zt *t, int cols)
 void zt_print(zt *t, const char *s, size_t n, zs_pen pen)
 {
     drop_tail(t);
+    if (t->sel && n > 0 && t->sb.para == t->np - 1)
+        t->sel = 0;             // the open paragraph changes under the selection
     const char *e = s + n;
     while (s < e) {
         const char *nl = memchr(s, '\n', (size_t)(e - s));
@@ -499,4 +513,141 @@ void zg_clear(zg *g, zs_pen pen)
 {
     for (int i = 0; i < g->rows * g->cols; i++)
         g->c[i] = (zg_cell){ ' ', pen };
+}
+
+// ---- Selection ----------------------------------------------------------------------------
+
+// The end of the selectable text of paragraph i: the tail is not part of it.
+static size_t sel_limit(const zt *t, int i)
+{
+    const para *p = &t->p[i];
+    return i == t->np - 1 && t->tail_len > 0 ? t->tail_off : p->len;
+}
+
+static int pos_cmp(zt_pos a, zt_pos b)
+{
+    if (a.para != b.para)
+        return a.para < b.para ? -1 : 1;
+    return a.off < b.off ? -1 : a.off > b.off;
+}
+
+// Wrapped line `line` as a paragraph and the line's index inside it.
+static int locate(const zt *t, int line, int *li)
+{
+    int base = 0, i = 0;
+    while (i < t->np && base + t->p[i].nlines <= line)
+        base += t->p[i++].nlines;
+    *li = line - base;
+    return i;
+}
+
+int zt_hit(const zt *t, int line, int col, zt_pos *out)
+{
+    if (line < 0 || line >= t->total)
+        return 0;
+    int li;
+    int i = locate(t, line, &li);
+    const para *p = &t->p[i];
+    size_t pos = p->brk[2 * li], end = p->brk[2 * li + 1];
+    for (int c = 0; c < col && pos < end; c++)
+        pos += (size_t)char_len(p->text + pos, p->len - pos);
+    size_t lim = sel_limit(t, i);
+    *out = (zt_pos){ i, pos > lim ? lim : pos };
+    return 1;
+}
+
+static int word_char(const para *p, size_t off)
+{
+    unsigned char c = (unsigned char)p->text[off];
+    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' ||
+           c >= 0x80;
+}
+
+void zt_word(const zt *t, zt_pos pos, zt_pos *lo, zt_pos *hi)
+{
+    const para *p = &t->p[pos.para];
+    size_t lim = sel_limit(t, pos.para), a = pos.off, b = pos.off;
+    if (a < lim && word_char(p, a)) {
+        while (b < lim && word_char(p, b))
+            b++;
+        while (a > 0 && word_char(p, a - 1))
+            a--;
+    } else if (a < lim) {
+        b = a + (size_t)char_len(p->text + a, p->len - a);
+    }
+    *lo = (zt_pos){ pos.para, a };
+    *hi = (zt_pos){ pos.para, b };
+}
+
+void zt_sel_set(zt *t, zt_pos a, zt_pos b)
+{
+    int c = pos_cmp(a, b);
+    if (c == 0 || a.para < 0 || b.para < 0 || a.para >= t->np || b.para >= t->np) {
+        t->sel = 0;
+        return;
+    }
+    t->sel = 1;
+    t->sa = c < 0 ? a : b;
+    t->sb = c < 0 ? b : a;
+}
+
+void zt_sel_clear(zt *t)
+{
+    t->sel = 0;
+}
+
+int zt_sel_active(const zt *t)
+{
+    return t->sel;
+}
+
+int zt_sel_cols(const zt *t, int line, int *c0, int *c1)
+{
+    if (!t->sel || line < 0 || line >= t->total)
+        return 0;
+    int li;
+    int i = locate(t, line, &li);
+    if (i < t->sa.para || i > t->sb.para)
+        return 0;
+    const para *p = &t->p[i];
+    size_t s = p->brk[2 * li], e = p->brk[2 * li + 1], lim = sel_limit(t, i);
+    if (e > lim)
+        e = lim > s ? lim : s;
+    size_t lo = i == t->sa.para ? t->sa.off : 0, hi = i == t->sb.para ? t->sb.off : e;
+    if (lo < s)
+        lo = s;
+    if (hi > e)
+        hi = e;
+    if (lo >= hi)
+        return 0;
+    *c0 = chars_between(p, s, lo);
+    *c1 = chars_between(p, s, hi);
+    return 1;
+}
+
+char *zt_sel_text(const zt *t)
+{
+    if (!t->sel)
+        return NULL;
+    size_t cap = 1;
+    for (int i = t->sa.para; i <= t->sb.para; i++)
+        cap += t->p[i].len + 1;
+    char *out = malloc(cap);
+    if (out == NULL)
+        oom();
+    size_t n = 0;
+    for (int i = t->sa.para; i <= t->sb.para; i++) {
+        size_t lim = sel_limit(t, i);
+        size_t lo = i == t->sa.para ? t->sa.off : 0, hi = i == t->sb.para ? t->sb.off : lim;
+        if (hi > lim)
+            hi = lim;
+        if (lo < hi) {
+            memcpy(out + n, t->p[i].text + lo, hi - lo);
+            n += hi - lo;
+        }
+        if (i < t->sb.para)
+            out[n++] = '\n';
+    }
+    out[n] = '\0';
+    return out;
 }

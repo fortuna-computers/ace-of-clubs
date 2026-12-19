@@ -62,6 +62,32 @@ typedef struct {
 // The pointers hold until the next change.
 int zt_line(const zt *t, int line, zt_span *out, int max);
 
+// ---- Selection (14.28f) -------------------------------------------------------------
+// A selection is two positions in the paragraphs' text, so it stays on its words when the
+// width changes. The typed line (the tail) cannot be selected. The selection goes away when
+// its paragraphs are dropped from the history, and when new text is appended to the open
+// paragraph it reaches.
+
+typedef struct {
+    int para;               // paragraph index
+    size_t off;             // byte offset in its text
+} zt_pos;
+
+// The position under column col (0-based, clamped to the line's end) of wrapped line `line`;
+// false when there is no such line.
+int zt_hit(const zt *t, int line, int col, zt_pos *out);
+// The word at p (letters, digits, '_' and UTF-8), or the one character when p is not on a word.
+void zt_word(const zt *t, zt_pos p, zt_pos *lo, zt_pos *hi);
+// Selects from a to b (either order); an empty range clears.
+void zt_sel_set(zt *t, zt_pos a, zt_pos b);
+void zt_sel_clear(zt *t);
+int zt_sel_active(const zt *t);
+// The selected columns [*c0, *c1) of wrapped line `line`; false when none are.
+int zt_sel_cols(const zt *t, int line, int *c0, int *c1);
+// The selected text, malloc'd and NUL-ended (paragraphs joined by '\n'); NULL when nothing is
+// selected.
+char *zt_sel_text(const zt *t);
+
 // ---- The upper window's grid -----------------------------------------------------
 
 typedef struct {

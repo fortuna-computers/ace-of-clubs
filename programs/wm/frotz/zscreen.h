@@ -46,4 +46,9 @@ void zs_lower_clear(ui_widget *z, zs_pen pen);
 void zs_set_input(ui_widget *z, const char *utf8, int caret);
 void zs_to_bottom(ui_widget *z);
 
+// Selection (14.28f): drag in the lower window, double-click a word. The selected text goes to
+// the window manager's clipboard when the mouse is released. This copies it again (Edit > Copy);
+// nonzero when there was a selection and it was copied. The upper window is not selectable.
+int zs_copy(ui_widget *z);
+
 #endif

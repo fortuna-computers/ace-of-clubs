@@ -19,8 +19,8 @@ local https = require "ssl.https"
 - `ssl.newcontext(params)` and `ssl.wrap(sock, params)`: a context, and a
   connection from a connected TCP object.
 - The connection's `sni(name)`, `dohandshake()`, `send`, `receive`,
-  `settimeout`, `close`, `getfd`, `dirty` and `getstats`; `info()` (the cipher
-  is the kernel's name for it), `getpeercertificate()` (subject, issuer and
+  `settimeout`, `close`, `getfd`, `dirty` and `getstats`; `info()` (`protocol`, `cipher`, the kernel's name for it, and `fingerprint`, the
+  SHA-256 of the peer certificate as 64 lowercase hex digits), `getpeercertificate()` (subject, issuer and
   `notafter()`, in the form `"Mon DD HH:MM:SS YYYY GMT"`) and
   `getpeerverification()`.
 - `ssl.https`: `request` and `tcp`, so `socket.http` over `https://` works.

@@ -64,13 +64,17 @@ static int core_info(lua_State *L)
         lua_pushstring(L, errno_text(errno));
         return 2;
     }
-    lua_createtable(L, 0, 6);
+    lua_createtable(L, 0, 7);
     lua_pushstring(L, in.version); lua_setfield(L, -2, "protocol");
     lua_pushstring(L, in.cipher); lua_setfield(L, -2, "cipher");
     lua_pushstring(L, in.subject); lua_setfield(L, -2, "subject");
     lua_pushstring(L, in.issuer); lua_setfield(L, -2, "issuer");
     lua_pushinteger(L, (lua_Integer)in.not_after); lua_setfield(L, -2, "notafter");
     lua_pushboolean(L, in.verified); lua_setfield(L, -2, "verified");
+    char hex[65];
+    for (int i = 0; i < 32; i++)
+        snprintf(hex + 2 * i, 3, "%02x", in.fingerprint[i]);
+    lua_pushstring(L, hex); lua_setfield(L, -2, "fingerprint");
     return 1;
 }
 

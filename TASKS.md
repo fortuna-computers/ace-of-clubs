@@ -85,7 +85,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.17d `weather`: 48-hour chart (feels-like, rain/snow, wind). | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17e `weather`: placeholder icons and big digits drawn in code (9.15 moves them into the sheet). | plan: weather | M |  |
 | 17.19 Gemini browser `gemini` (GUI, `[Internet]`) on `sdk/gemini`, TOFU certificates, ten default bookmarks from ROM; decisions in modules/apps/gemini.md "Gemini browser (17.19)". | ✅ | a: S, b: M, c1: M, c2: M, d: S |  |
-| &nbsp;&nbsp;&nbsp;17.19a Kernel: SHA-256 certificate fingerprint in `ace_tls_info` (and Lua `ssl.info`). | plan: gemini-base | S |  |
 | &nbsp;&nbsp;&nbsp;17.19b `sdk/gemini`: URLs, header, gemtext, known hosts, fetch; `/sys/tests/gemfetch`, `test_gemini.py`; needs 17.19a. | plan: gemini-base | M |  |
 | &nbsp;&nbsp;&nbsp;17.19c1 `gemini` window: pages, navigation, status codes, Start menu; needs 17.19b. | plan: gemini-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.19c2 `gemini`: changed-certificate dialog, Page Info, Find, Save, images. | plan: gemini-app | M |  |

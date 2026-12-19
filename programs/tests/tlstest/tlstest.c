@@ -323,6 +323,10 @@ static int get(int argc, char **argv)
         printf("%s, %s\nsubject: %s\nissuer: %s\nexpires: %04d-%02d-%02d\n%s\n",
                info.version, info.cipher, info.subject, info.issuer, tm.tm_year + 1900,
                tm.tm_mon + 1, tm.tm_mday, info.verified ? "verified" : "not verified");
+        printf("fingerprint: ");
+        for (int i = 0; i < 32; i++)
+            printf("%02x", info.fingerprint[i]);
+        printf("\n");
     }
     char req[300];
     snprintf(req, sizeof req, "GET / HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n", host);

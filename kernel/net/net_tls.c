@@ -19,6 +19,7 @@
 #include "mbedtls/net_sockets.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
+#include "psa/crypto.h"
 #include "net.h"
 #include "net_tls_err.h"
 
@@ -341,6 +342,16 @@ void net_tls_info(net_tls_t *t, net_tls_info_t *info)
         const mbedtls_x509_time *to = &peer->valid_to;
         info->not_after = days_from_civil(to->year, to->mon, to->day) * 86400
                           + to->hour * 3600 + to->min * 60 + to->sec;
+        size_t n = 0;
+        psa_status_t st = psa_hash_compute(PSA_ALG_SHA_256, peer->raw.p, peer->raw.len,
+                                           info->fingerprint, sizeof info->fingerprint, &n);
+        if (st == PSA_ERROR_BAD_STATE && psa_crypto_init() == PSA_SUCCESS)
+            st = psa_hash_compute(PSA_ALG_SHA_256, peer->raw.p, peer->raw.len,
+                                  info->fingerprint, sizeof info->fingerprint, &n);
+        if (st != PSA_SUCCESS || n != sizeof info->fingerprint) {
+            memset(info->fingerprint, 0, sizeof info->fingerprint);
+            ESP_LOGW(TAG, "certificate fingerprint failed (%d)", (int)st);
+        }
     }
     info->verified = t->verify;
     xSemaphoreGive(t->lock);

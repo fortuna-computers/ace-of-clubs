@@ -109,7 +109,7 @@ function Conn:info(field)
   if not self.done then return nil end
   local i = core.info(self.sock:getfd())
   if not i then return nil end
-  local t = { protocol = i.protocol, cipher = i.cipher }
+  local t = { protocol = i.protocol, cipher = i.cipher, fingerprint = i.fingerprint }
   if field then return t[field] end
   return t
 end

@@ -58,6 +58,7 @@ typedef struct {
     char issuer[128];       // and issuer DN
     int64_t not_after;      // its expiry, as time_t (UTC)
     bool verified;          // false with ACE_TLS_NO_VERIFY
+    uint8_t fingerprint[32]; // SHA-256 of the peer certificate (DER); all zero without one
 } ace_tls_info_t;
 
 // The session's details, for -v style output. EBADF; EINVAL: info NULL,

@@ -218,6 +218,19 @@ def test_verbose(b):
     assert status == 0 and "* Certificate not verified (-k)" in out, out
 
 
+def want_fingerprint(cert_name):
+    out = subprocess.run(["openssl", "x509", "-in", state[cert_name][0], "-noout",
+                          "-fingerprint", "-sha256"], check=True, capture_output=True, text=True).stdout
+    return out.split("=", 1)[1].strip().replace(":", "").lower()
+
+
+def test_fingerprint(b):
+    st = setup(b)
+    port = serve_tls(st["good"])
+    out, status = b.run(f"/sd/tests/tlstest get {st['pi']} {port} -k", timeout=60)
+    assert f"fingerprint: {want_fingerprint('good')}" in out, out
+
+
 def test_big_body(b):
     out, status = fetch(b, "-s -o big --cacert ca.pem", body=BIG)
     assert status == 0, out
@@ -286,3 +299,8 @@ def test_lua_info(b):
     # verify = none: the session is not verified
     out, status = luasec(b, "info")
     assert status == 0 and "verified\tfalse" in out, out
+
+
+def test_lua_fingerprint(b):
+    out, status = luasec(b, "info")
+    assert status == 0 and f"fingerprint\t{want_fingerprint('good')}" in out, out

@@ -18,7 +18,8 @@
 _Static_assert(sizeof ((ace_tls_info_t *)0)->version == sizeof ((net_tls_info_t *)0)->version
                && sizeof ((ace_tls_info_t *)0)->cipher == sizeof ((net_tls_info_t *)0)->cipher
                && sizeof ((ace_tls_info_t *)0)->subject == sizeof ((net_tls_info_t *)0)->subject
-               && sizeof ((ace_tls_info_t *)0)->issuer == sizeof ((net_tls_info_t *)0)->issuer,
+               && sizeof ((ace_tls_info_t *)0)->issuer == sizeof ((net_tls_info_t *)0)->issuer
+               && sizeof ((ace_tls_info_t *)0)->fingerprint == sizeof ((net_tls_info_t *)0)->fingerprint,
                "ace/tls.h info");
 
 #define CA_FILE_MAX (512 * 1024)   // the whole Mozilla bundle in PEM is ~220 KB
@@ -136,5 +137,6 @@ int proc_ace_tls_info(int fd, ace_tls_info_t *info)
     memcpy(info->issuer, in.issuer, sizeof info->issuer);
     info->not_after = in.not_after;
     info->verified = in.verified;
+    memcpy(info->fingerprint, in.fingerprint, sizeof info->fingerprint);
     return 0;
 }

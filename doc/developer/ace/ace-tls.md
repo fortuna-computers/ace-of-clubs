@@ -57,6 +57,7 @@ typedef struct {
     char issuer[128];
     int64_t not_after;  // its expiry, as time_t (UTC)
     bool verified;      // false with ACE_TLS_NO_VERIFY
+    uint8_t fingerprint[32]; // SHA-256 of the peer certificate
 } ace_tls_info_t;
 
 int ace_tls_info(int fd, ace_tls_info_t *info);
@@ -64,7 +65,11 @@ int ace_tls_info(int fd, ace_tls_info_t *info);
 
 ### Description
 
-The session's details, for `-v` style output.
+The session's details, for `-v` style output. `fingerprint` is the SHA-256 of
+the certificate's DER bytes, as `openssl x509 -noout -fingerprint -sha256`
+prints it (without the colons), for pinning self-signed servers; all zero when
+the peer sent no certificate. A program built against the older, smaller struct
+must be rebuilt.
 
 ### Return value
 

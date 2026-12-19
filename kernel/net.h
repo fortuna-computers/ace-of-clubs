@@ -228,6 +228,7 @@ typedef struct net_tls_info {
     char issuer[128];
     int64_t not_after;      // its expiry (UTC seconds); 0 if none
     bool verified;
+    uint8_t fingerprint[32]; // SHA-256 of the peer certificate's DER; zero if none
 } net_tls_info_t;
 
 // A new client session on lwIP socket s (connected TCP), ready for

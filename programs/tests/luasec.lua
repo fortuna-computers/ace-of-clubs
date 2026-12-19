@@ -49,6 +49,7 @@ elseif arg[1] == "info" then
   for _, e in ipairs(cert:issuer()) do print("issuer", e.name, e.value) end
   print("notafter", cert:notafter())
   print("verified", tostring((c:getpeerverification())))
+  print("fingerprint", i.fingerprint)
   c:send("GET / HTTP/1.0\r\nHost: " .. arg[2] .. "\r\n\r\n")
   print((c:receive("*l")))
   c:close()

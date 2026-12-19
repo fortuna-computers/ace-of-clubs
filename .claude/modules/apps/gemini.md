@@ -4,7 +4,16 @@ The Gemini library `sdk/gemini/` and the GUI browser `gemini` (`programs/wm/gemi
 
 ## Code map
 
-(Written by 17.19b and extended by each 17.19 subtask.)
+(Extended by each 17.19 subtask.)
+
+- `sdk/gemini/` (recipe `ACE_GEMINI`; page `doc/developer/gemini.md`), 17.19b:
+  - `gemini_url.[ch]`: parse, format, RFC 3986 resolve, scheme, query encode.
+  - `gemini_resp.[ch]`: header parse, status text, MIME and charset of the meta.
+  - `gemini_text.[ch]`: the gemtext line classifier (`gemini_text_next`).
+  - `gemini_known.[ch]`: the TOFU store (load, save, check, set).
+  - `gemini_net.[ch]`: `gemini_fetch` (connect, TLS without verify, trust callback, header, body into a sink) and `gemini_mem_sink`.
+  - `test/test_gemini_lib.c`: host test of all but the fetch (`make test`, `test_gemini_lib`).
+- `programs/tests/gemfetch/gemfetch.c`: `/sd/tests/gemfetch [-k FILE] URL`; board tests `test/board/gemini.t` (no network) and `test_gemini.py` (a Python TLS server on the Pi).
 
 ## Decisions
 

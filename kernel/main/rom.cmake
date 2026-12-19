@@ -33,6 +33,8 @@ set(program_stack_size_vi 32768)
 set(program_stack_size_fetch 16384)   # URL buffers, the resolver, printf and getaddrinfo overflow 8 KB
 set(program_stack_size_ftpwin 32768)  # provisional (17.2c1): measure, see ftp.md
 set(program_stack_size_ftp 16384)     # library buffers, the resolver, printf and a listing line (peak: see ftp.md)
+set(program_stack_size_gemfetch 16384) # TLS handshake on the caller's stack, as tlstest
+set(program_sources_gemfetch ${ACE_GEMINI})
 set(program_stack_size_tlstest 16384) # a TLS handshake runs on the caller's stack
 set(program_stack_size_play 32768)   # minimp3 decoder scratch (11.11c)
 set(program_stack_size_player 32768) # the decode runs in a ui_watch_fd callback on the main thread

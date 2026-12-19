@@ -43,6 +43,7 @@ page:
   - [Mail library (MIME, IMAP)](developer/mail.md)
   - [FTP library (sessions, listings)](developer/ftp.md)
   - [Gopher library (URLs, menus, fetch)](developer/gopher.md)
+  - [Gemini library (URLs, gemtext, known hosts, fetch)](developer/gemini.md)
   - [File formats (palette, FVB, FVF)](developer/formats.md)
   - [WAV reader](developer/wav.md)
   - [MP3 reader](developer/mp3.md)

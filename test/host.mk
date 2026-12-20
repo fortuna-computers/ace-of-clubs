@@ -445,6 +445,11 @@ test_news_job_SRC   = ../programs/wm/news/test/test_news_job.c ../programs/wm/ne
 test_news_job_LIBS  = $(B)/libz.a
 test_news_job_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/wm/news -I ../sdk/zlib/include -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread
 
+TESTS += test_news_page
+test_news_page_SRC   = ../programs/wm/news/test/test_news_page.c ../programs/wm/news/news_page.c ../sdk/ui/view/view_html.c ../sdk/ui/view/html_tok.c \
+                       ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_news_page_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/news -I ../sdk/ui/view -I ../sdk/md4c
+
 TESTS += test_wiki_api
 test_wiki_api_SRC   = ../programs/wm/wiki/test/test_wiki_api.c ../programs/wm/wiki/wiki_api.c ../sdk/cjson/cJSON.c
 test_wiki_api_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki -I ../sdk/cjson

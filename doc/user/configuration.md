@@ -56,6 +56,7 @@ Settings are read when the program that uses them needs them; some, such as
 | `ssh.user` | not set | the user name `ssh` logs in as when the command line gives none ([ssh](apps/shell/ssh.md)) |
 | `gopher.home` | `gopher://gopher.floodgap.com/` | the page `gopher` opens with no URL |
 | `weather.units` | `metric` | `weather`'s units: `metric` (°C, km/h, mm) or `imperial` (°F, mph, inch) |
+| `news.api_key` | `test` | the Guardian API key for `news` (the shared `test` key may be refused: get a free one, [News](apps/gui/news.md)) |
 | `wm.*` | see below | the window manager's theme |
 | `ui.*` | see below | colors of widgets in GUI programs |
 | `term.*` | see below | the `term` program: `font`, `fg`, `bg`, `scrollback` |

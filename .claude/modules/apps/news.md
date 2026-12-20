@@ -13,7 +13,11 @@ Platform API (`content.guardianapis.com`, JSON through cJSON). Behavior:
   `news_parse_article`), `news_id_from_url`.
 - `programs/wm/news/news_job.[ch]` (17.16a): one request on a worker thread (`http_run`), messages
   through a pipe, cancel pipe, a 1 MB cap; the HTTP status passes through (4xx too).
-- `programs/wm/news/test/`: `test_news_api.c` with `fixtures/` (hand-written from the API's
+- `programs/wm/news/news_page.[ch]` (17.16b): pure. `news_page_html`: an article as HTML for `ui_view`.
+- `programs/wm/news/news.c` (17.16b): the window (search box, sections, headlines, `ui_view`), one
+  request at a time through `news_job`, the 20-article cache, the key message box, links to
+  `/sys/wm/web`. Build: `rom.cmake` (`program_sources_news`, stack 32 KB, peak not measured).
+- `programs/wm/news/test/`: `test_news_page.c` (host), `test_news_api.c` with `fixtures/` (hand-written from the API's
   documented shape: the `test` key answered 401 on 2026-12-19, so no real answer could be fetched;
   compare with a real one once a key exists), `test_news_job.c` (loopback server).
 

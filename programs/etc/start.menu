@@ -30,6 +30,7 @@ Wikipedia = /sys/wm/wiki
 Web = /sys/wm/web
 RSS Reader = /sys/wm/rss
 Weather = /sys/wm/weather
+News = /sys/wm/news
 
 [Programming]
 Terminal = /sys/wm/term

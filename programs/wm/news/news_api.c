@@ -144,6 +144,18 @@ static char *str_of(const cJSON *obj, const char *name)
     return strdup(cJSON_IsString(v) && v->valuestring != NULL ? v->valuestring : "");
 }
 
+// Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's days_from_civil).
+// There is no timegm in the ABI.
+static long long days_from_civil(long y, unsigned m, unsigned d)
+{
+    y -= m <= 2;
+    long era = (y >= 0 ? y : y - 399) / 400;
+    unsigned yoe = (unsigned)(y - era * 400);
+    unsigned doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+    unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return (long long)era * 146097 + (long long)doe - 719468;
+}
+
 // RFC 3339 "2026-12-19T10:00:00Z" (a fraction and a numeric offset are accepted) to time_t; 0 if not.
 static time_t parse_date(const char *s)
 {
@@ -170,10 +182,8 @@ static time_t parse_date(const char *s)
     } else if (*p != 'Z' && *p != '\0') {
         return 0;
     }
-    struct tm tm = { .tm_year = y - 1900, .tm_mon = mo - 1, .tm_mday = d, .tm_hour = h,
-                     .tm_min = mi, .tm_sec = sec };
-    time_t t = timegm(&tm);
-    return t == (time_t)-1 ? 0 : t - off;
+    time_t t = (time_t)(days_from_civil(y, (unsigned)mo, (unsigned)d) * 86400LL + h * 3600 + mi * 60 + sec);
+    return t - off;
 }
 
 static time_t date_of(const cJSON *obj, const char *name)
@@ -341,5 +351,10 @@ char *news_id_from_url(const char *url)
         n--;
     if (n == 0)
         return NULL;
-    return strndup(path, n);
+    char *id = malloc(n + 1);   // no strndup in the ABI
+    if (id == NULL)
+        return NULL;
+    memcpy(id, path, n);
+    id[n] = '\0';
+    return id;
 }

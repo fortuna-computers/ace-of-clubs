@@ -40,7 +40,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.8e Last fallback, only if 16.8d and 16.8b leave garbling: the runner's sh channel on the native USB port (fix the debug USB's lost bytes, keep the UART terminal tests on the UART). Not planned. |  |  |  |
 | 16.64 Settings Memory page (9.28b): when the page refreshes by itself, it overwrites the bar labels (Andre, 2026-12-19). Decisions: settings.md "Stacked bar erases its text (16.64)". | plan: settings-memory-labels | S |  |
 | 16.65 Faster, more precise board tests: reset only when dirty, cut card cascades, measure, wait for conditions instead of fixed sleeps (DECISIONS "Faster board tests (16.65)"). Split below. | ✅ | a: S, b: S, c: S, d: M, e1: M, e2: M, e3: M, e4: M | — |
-| &nbsp;&nbsp;&nbsp;16.65a Runner: per-file time, boots, slowest files, timeout vs mismatch. Do first (baseline). | plan: board-runner | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.65b Runner: health check and reset when dirty, `% reboot`, `--reset-each`. | plan: board-runner | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.65c Runner: cascade cut when the card is lost. | plan: board-runner | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.65d `bt.lua` wait helper; `wm.t` and `notepad.t` converted. | plan: board-waits | M | Sonnet |

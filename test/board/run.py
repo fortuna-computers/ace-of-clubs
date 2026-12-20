@@ -65,6 +65,10 @@ class Skip(Exception):
     pass
 
 
+class Timeout(TestFailure):
+    """A wait that ran out (reported as a [timeout] failure)."""
+
+
 class BoardCrash(Exception):
     pass
 
@@ -186,6 +190,8 @@ class Board:
         self.gpu_clock = None     # --gpu-clock KHZ
         self.crashed = False      # set when a test saw a reboot: the next file resets
         self.warnings = []        # odd things seen outside the tests, for the summary
+        self.boots = 0            # resets done (the first boot is not counted)
+        self.boot_seconds = 0.0   # time from the RTS pulse to the synced prompt
         self.retyped = 0          # lines typed again after a garbled echo
 
     # --- low level --------------------------------------------------------
@@ -224,7 +230,7 @@ class Board:
             self.check_alive(start)
             if time.monotonic() > end:
                 tail = clean(text[-300:])
-                raise TestFailure(f"timeout ({timeout} s) waiting for {pattern!r}; last output:\n{tail}")
+                raise Timeout(f"timeout ({timeout} s) waiting for {pattern!r}; last output:\n{tail}")
             time.sleep(0.02)
 
     def check_alive(self, start=None):
@@ -259,13 +265,18 @@ class Board:
         """Reset the chip with the CH340's RTS line (EN) and wait for sh's prompt."""
         self.uart.mark("reset")
         self.debug.mark("reset")
+        t0 = time.monotonic()
         before = self.uart.size()
         self.uart.ser.rts = True
         time.sleep(0.1)
         self.uart.ser.rts = False
-        self.after_boot(before, sync)
-        if sync:
-            self.apply_gpu_clock()
+        try:
+            self.after_boot(before, sync)
+            if sync:
+                self.apply_gpu_clock()
+        finally:
+            self.boots += 1
+            self.boot_seconds += time.monotonic() - t0
 
     def apply_gpu_clock(self):
         """--gpu-clock: set the card link's SPI clock through kshell after a boot (test
@@ -593,6 +604,8 @@ class Results:
         self.verbose = verbose
         self.passed = self.failed = self.skipped = 0
         self.failures = []
+        self.kinds = {"timeout": 0, "mismatch": 0, "crash": 0}
+        self.file_times = []   # (seconds, file name)
 
     def ok(self, name):
         self.passed += 1
@@ -602,7 +615,9 @@ class Results:
     def fail(self, name, why):
         self.failed += 1
         self.failures.append(name)
-        print(f"  FAIL  {name}\n  {why}")
+        kind = "timeout" if isinstance(why, Timeout) else "crash" if isinstance(why, BoardCrash) else "mismatch"
+        self.kinds[kind] += 1
+        print(f"  FAIL  {name} [{kind}]\n  {why}")
 
     def skip(self, name, why):
         self.skipped += 1
@@ -618,9 +633,19 @@ def requirements_unmet(board, directives, args):
 
 
 def run_file(board, path, args, results):
+    """Run one file; print its name first (a hang shows where), then its time."""
     name = os.path.basename(path)
-    print(f"{name}")
+    print(f"{name}", flush=True)
     started = time.monotonic()
+    try:
+        run_file_body(board, path, name, args, results)
+    finally:
+        seconds = time.monotonic() - started
+        results.file_times.append((seconds, name))
+        print(f"  ({seconds:.0f} s)")
+
+
+def run_file_body(board, path, name, args, results):
     try:
         if not args.no_reset or board.crashed:
             board.crashed = False
@@ -662,8 +687,6 @@ def run_file(board, path, args, results):
                 results.skip(rest, "not run: the board doesn't recover")
             board.crashed = True
             return
-    if args.verbose:
-        print(f"  ({time.monotonic() - started:.0f} s)")
 
 
 def recover(board):
@@ -782,6 +805,11 @@ def run_battery(board, args, files):
         board.warnings.append(f"{board.retyped} typed lines came back garbled and were typed again")
     for w in board.warnings:
         print(f"warning: {w}")
+    print(f"boots: {board.boots}, {board.boot_seconds:.0f} s booting")
+    slow = sorted(results.file_times, reverse=True)[:5]
+    print("slowest: " + ", ".join(f"{n} {t:.0f} s" for t, n in slow))
+    if results.failed:
+        print("failures: " + ", ".join(f"{c} {k}" for k, c in results.kinds.items() if c))
     card = f"graphics card: {'yes, ' + 'x'.join(map(str, board.winsize)) if board.card else 'no'}"
     print(f"\n{results.passed} passed, {results.failed} failed, {results.skipped} skipped"
           f" in {time.monotonic() - started:.0f} s ({card}; logs in {os.path.relpath(OUT)})")

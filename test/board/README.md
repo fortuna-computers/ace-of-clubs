@@ -4,7 +4,7 @@ A test battery that runs on the PC and drives the board through its real
 terminal: `sh` on UART0, through the DevKit's CH340 "UART" port. It checks
 what has been built so far end to end: sh, the sbase tools, the file
 systems, the kernel test programs (unpacked to `/sd/tests`, see below), Lua, vi, kshell and the
-terminal itself. It takes about 3 minutes; run it after kernel or userland
+terminal itself. It takes tens of minutes (the summary shows where the time goes); run it after kernel or userland
 changes, not on every build.
 
     cd kernel; make board-test                # everything
@@ -61,9 +61,14 @@ Or call the runner directly (from the repo root):
 
 Reading the result:
 - Each file name is printed, then one line per failure, with what was expected
-  and what came back (`-v` also prints `ok` lines).
+  and what came back (`-v` also prints `ok` lines), then the file's time,
+  `  (34 s)`. A failure is tagged `[timeout]` (a wait ran out), `[mismatch]`
+  (the output differed) or `[crash]` (the board rebooted).
 - If the board crashed, the failure shows the panic lines from the debug log,
   and the runner resets the board and goes on.
+- Before the last line: `boots: N, S s booting` (resets done and the time they
+  took), `slowest:` (the five slowest files) and, if anything failed,
+  `failures: 12 timeout, 3 mismatch, 1 crash`.
 - The last line is the summary: passed, failed, skipped, seconds, and whether
   the graphics card answered. Exit status: 0 if nothing failed.
 - `warning:` lines report odd things seen outside the tests (e.g. a boot that

@@ -950,7 +950,7 @@ test_art_FLAGS = -std=c2x -I ../sdk/util
 
 TESTS += test_open_util
 test_open_util_SRC   = ../sdk/util/test/test_open_util.c ../sdk/util/open_util.c
-test_open_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util
+test_open_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util -I ../sdk/ui
 
 TESTS += test_bookmarks
 test_bookmarks_SRC   = ../sdk/util/test/test_bookmarks.c ../sdk/util/bookmarks.c

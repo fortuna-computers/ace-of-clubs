@@ -292,6 +292,11 @@ icons in code and uploads them to card image slots the library owns:
 `ui_fileicons_upload()` (call it first, and again on `UI_LOST`; 0, or -1 and `errno`), then
 `ui_fileicon_drive()`, `_folder()`, `_file()`, `_exec()`, `_home()` and `_ram()` give the
 slots to pass to `ui_list_set_icon` or `ui_tree_set_icon` (-1 until the upload worked).
+Files by type: `ui_fileicon_type(kind)` gives the slot of one of `UI_FILE_TEXT`, `_BINARY`,
+`_IMAGE`, `_DOCUMENT`, `_AUDIO`, `_STORY`, `_ROM` or `_PROGRAM` (-1 for a bad kind), and
+`ui_file_kind_of(name, exec)` picks the kind from the name with `open_with()` (so the
+program must link `ACE_UTIL_OPEN`; an unknown name is `UI_FILE_TEXT`, an executable
+`UI_FILE_PROGRAM`). The pictures are placeholders.
 
 **Columns.** With `ui_list_set_columns` the list shows a header row (raised,
 one row high) above the rows: it stays while the rows scroll, is not clickable

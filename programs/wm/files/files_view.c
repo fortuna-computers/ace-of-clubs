@@ -331,7 +331,7 @@ static void add_row(fview *v, int i)
     }
     if (row >= 0)
         ui_list_set_icon(v->list, row, e->is_dir ? ui_fileicon_folder()
-                                       : e->is_exec ? ui_fileicon_exec() : ui_fileicon_file());
+                                       : ui_fileicon_type(ui_file_kind_of(e->name, e->is_exec)));
 }
 
 int fv_show(fview *v, const char *path)

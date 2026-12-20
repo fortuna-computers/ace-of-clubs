@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include "open_util.h"
+#include "ui_fileicons.h"
 
 static int failed, passed;
 #define CHECK(c) do { if (c) passed++; else { failed++; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
@@ -33,6 +34,13 @@ static void test_open(void)
     CHECK(open_with("a.mp3", bin, 4, false, false) == OPEN_PLAYER && open_with("B.MP3", txt, 5, false, false) == OPEN_PLAYER);
     CHECK(open_with("song.mod", bin, 4, false, false) == OPEN_PLAYER && open_with("S.MOD", txt, 5, false, false) == OPEN_PLAYER);
     CHECK(open_with("song.xm", bin, 4, false, false) == OPEN_PLAYER && open_with("S.XM", txt, 5, false, false) == OPEN_PLAYER);
+    CHECK(ui_file_kind_of("a.mp3", false) == UI_FILE_AUDIO && ui_file_kind_of("A.WAV", false) == UI_FILE_AUDIO);
+    CHECK(ui_file_kind_of("s.xm", false) == UI_FILE_AUDIO && ui_file_kind_of("s.mod", false) == UI_FILE_AUDIO);
+    CHECK(ui_file_kind_of("a.txt", false) == UI_FILE_TEXT && ui_file_kind_of("noext", false) == UI_FILE_TEXT);
+    CHECK(ui_file_kind_of("a.PNG", false) == UI_FILE_IMAGE && ui_file_kind_of("a.fvb.gz", false) == UI_FILE_IMAGE);
+    CHECK(ui_file_kind_of("a.md", false) == UI_FILE_DOCUMENT && ui_file_kind_of("a.z5", false) == UI_FILE_STORY);
+    CHECK(ui_file_kind_of("a.ch8", false) == UI_FILE_ROM && ui_file_kind_of("x", true) == UI_FILE_PROGRAM);
+    CHECK(ui_file_kind_of("a.png", true) == UI_FILE_PROGRAM);   // an execute bit wins over the name
     CHECK(!strcmp(open_prog(OPEN_PLAYER), "/sys/wm/player"));
     CHECK(open_with("zork1.z3", bin, 4, false, false) == OPEN_FROTZ && open_with("a.Z5", bin, 4, false, false) == OPEN_FROTZ);
     CHECK(open_with("a.z8", txt, 5, false, false) == OPEN_FROTZ && open_with("A.ZBLORB", bin, 4, false, false) == OPEN_FROTZ);

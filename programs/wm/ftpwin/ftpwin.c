@@ -154,7 +154,8 @@ static void fill(int side)
         fp_row_text(e, text, sizeof text);
         int row = ui_list_add(l, text, i);
         if (row >= 0)
-            ui_list_set_icon(l, row, fp_is_folder(e) ? ui_fileicon_folder() : ui_fileicon_file());
+            ui_list_set_icon(l, row, fp_is_folder(e) ? ui_fileicon_folder()
+                                       : ui_fileicon_type(ui_file_kind_of(e->name, false)));
     }
     set_label(side);
 }

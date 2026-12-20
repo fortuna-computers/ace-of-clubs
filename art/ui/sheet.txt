@@ -37,6 +37,13 @@ file ui 36 121 16 16
 exec ui 54 121 16 16
 home ui 72 121 16 16
 ram ui 90 121 16 16
+file_text ui 108 155 16 16
+file_binary ui 126 155 16 16
+file_image ui 144 155 16 16
+file_document ui 162 155 16 16
+file_audio ui 180 155 16 16
+file_story ui 198 155 16 16
+file_rom ui 216 155 16 16
 info ui 108 121 32 32
 warning ui 142 121 32 32
 error ui 176 121 32 32

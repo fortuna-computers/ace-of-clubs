@@ -16,8 +16,10 @@ does not exist is an error (exit 1); more than one argument is a usage error
 
 On the left a tree of folders, a `home` root first (your `$HOME`, shown only when it is a folder), then one root per volume (`sys`, `sd`, and `tmp` when there is a RAM drive). A folder under `$HOME` is always selected in the `home` branch, though `sd > home` shows it too; a folder opens
 with its `[+]` box and is read only then. On the right the contents of the
-selected folder, in three columns: **Name** (with an icon: a folder, a program
-with the execute bit, or any other file), **Size** and **Modified** (date and
+selected folder, in three columns: **Name** (with an icon: a folder, or a file
+whose picture says what opens it: a program (execute bit), text, binary, image, document
+(`.md`), audio (`.wav .mp3 .mod .xm`), Z-code story or CHIP-8 ROM; the pictures are
+placeholders), **Size** and **Modified** (date and
 time; a folder has no size, a file in `/sys` no date). Folders come first, then
 files, each group in alphabetical order without regard to case. Files starting
 with a dot are shown. The title is the folder's path. The bar at the bottom says how many items

@@ -661,6 +661,8 @@ void ui__art_reset(void);
 // Loaded font files (ui_font.c): upload again after UI_MSG_LOST; free at ui_shutdown.
 void ui__font_lost(void);
 void ui__font_reset(void);
+// ui_texttheme.c: tests point the text theme folders (built-in, yours) at scratch ones; NULL: the real ones.
+void ui__theme_set_dirs(const char *sys, const char *sd);
 int ui__draw_art(ui_widget *w, int x, int y, const art_image *img, int ink);
 
 // ---- ui_msgbox.c / ui_inputbox.c (task 9.2.12b) ----

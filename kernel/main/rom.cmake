@@ -381,7 +381,7 @@ endfunction()
 # sh: the text programs (programs/sh/<prog>/, plus the sbase tools); wm: the
 # programs that open a window. Both are on the PATH (DECISIONS "ROM disk layout (1.7)").
 # lualib: built-in Lua modules (Lua's package.path and cpath, rom/lua/lua_ace.h).
-# etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes.
+# etc: the built-in settings (kernel/config.h); etc/themes: the Settings app's themes; etc/textthemes: the text themes (ui_theme.h).
 # demos/catch; tests/gamequit, gameerr: Lua game folders (not programs) for the runner;
 # catchtl, gamequittl, gameerrtl: the same in Teal (5.4j).
 # Shared libraries (16.58): /sys/lib/lib<name>.so.<n>, each built by
@@ -427,7 +427,7 @@ endforeach()
 set(program_uses_dltest dltest dltest2)
 set(program_uses_dlmissing dlmissing)
 
-set(rom_subdirs sh wm games chip8 chip8/tests zcode scrsavers demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib fonts etc etc/themes etc/httpd etc/gopher etc/ftp etc/gemini etc/web etc/rss)
+set(rom_subdirs sh wm games chip8 chip8/tests zcode scrsavers demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib fonts etc etc/themes etc/textthemes etc/httpd etc/gopher etc/ftp etc/gemini etc/web etc/rss)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)

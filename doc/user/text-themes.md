@@ -1,0 +1,52 @@
+# Text themes
+
+A text theme sets how a program's text looks: colors, font, margin and spacing. Each program
+that shows text keeps its own pick, so Notepad can be sepia while the terminal is green. (The
+Appearance page of [Settings](apps/gui/settings.md) is a different thing: it styles windows,
+menus and buttons.)
+
+Four themes are built in: `light` (black on white), `dark` (white on black), `sepia` (dark red
+on yellow) and `green` (green on black).
+
+## Your own theme
+
+A theme is a text file `/sd/etc/textthemes/NAME.conf`. The name has 1-31 characters of lowercase
+letters, digits, `_` and `-`. A file named like a built-in theme replaces it; delete the file to
+get the built-in one back. A key left out takes the value of `light`.
+
+```ini
+[text]
+bg = 0
+fg = 6
+link = 7
+heading = 6
+code_bg = 1
+dim = 2
+sel_bg = 6
+sel_fg = 0
+bold = none
+italic = none
+font = 0
+margin = 4
+spacing = 0
+```
+
+| Key | Value |
+|---|---|
+| `bg`, `fg` | background and text color |
+| `link`, `heading` | color of links and of headings |
+| `code_bg`, `dim` | background of code, and the color of dim text |
+| `sel_bg`, `sel_fg` | selection background and text |
+| `bold`, `italic` | a color drawn instead of the style, or `none` for real bold or italic |
+| `font` | a font name: `0`-`4` (built in) or the path of an `.fvf` file, such as `/sys/fonts/terminus-10x20.fvf` |
+| `margin` | 0-32 pixels around the text |
+| `spacing` | 0-8 pixels added between lines |
+
+Colors are the 16 palette indices (0 black, 15 white; [the palette](../developer/formats.md#the-palette)).
+A line the system cannot read is skipped, with a message on the debug console.
+
+## Choosing a theme
+
+The setting `<program>.text_theme` names the theme of a program (for example
+`mdview.text_theme = dark`; see [Configuration](configuration.md)). The programs do not read it
+yet: they start using themes one by one, each with a View > Theme... dialog.

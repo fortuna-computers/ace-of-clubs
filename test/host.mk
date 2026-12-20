@@ -68,10 +68,11 @@ endef
 # --- Shared libraries -------------------------------------------------------
 
 # The widget library's sources for the ui host tests (sdk/ui/test/).
-UI_HOST_SRC = $(filter-out %/ui_backend_wm.c %/ui_fileicons.c,$(wildcard ../sdk/ui/ui_*.c)) ../sdk/util/art.c
-UI_INC      = -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client -I ../sdk/util
+# ui_texttheme.c needs ace_config_*: only libui.a has it (archive members are pulled on demand), not the tests that link the sources.
+UI_HOST_SRC = $(filter-out %/ui_backend_wm.c %/ui_fileicons.c %/ui_texttheme.c,$(wildcard ../sdk/ui/ui_*.c)) ../sdk/util/art.c
+UI_INC      = -idirafter ../sdk/include -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client -I ../sdk/util
 
-libui_SRC   = $(UI_HOST_SRC) ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
+libui_SRC   = $(UI_HOST_SRC) ../sdk/ui/ui_texttheme.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
 libui_FLAGS = -std=c2x -D_DEFAULT_SOURCE $(UI_INC)
 # fake_backend.c defines __wrap_poll: linked as an object, never from the archive
 # (an archive member is only pulled for a symbol already undefined).
@@ -873,7 +874,7 @@ test_code_vi_FLAGS = $(CODE_FLAGS)
 UI_TESTS = test_ui test_ui_widgets test_ui_field test_ui_scroll test_ui_list test_ui_dropdown test_ui_context \
            test_ui_group test_ui_rows test_ui_area test_ui_hex test_ui_dialog test_ui_msgbox test_ui_fontdlg \
            test_ui_filedlg test_ui_color test_ui_clip test_ui_tree_store test_ui_tree test_ui_drag test_ui_tabs \
-           test_ui_split test_ui_undo test_ui_finddlg test_ui_slider test_ui_doc test_ui_font
+           test_ui_split test_ui_undo test_ui_finddlg test_ui_slider test_ui_doc test_ui_font test_ui_theme
 TESTS += $(UI_TESTS)
 TESTS += test_term_settings_ui
 test_term_settings_ui_SRC     = ../programs/wm/term/test/test_term_settings_ui.c ../programs/wm/term/term_settings_ui.c ../programs/wm/term/term_settings.c

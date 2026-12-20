@@ -56,7 +56,52 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 18.1 Calculator. |  |  | — |
+| 18.1 Calculator | | | — |
+| &nbsp;&nbsp;&nbsp;18.1.1 Programmer mode: the buttons do not reach the bottom of the window, leaving empty space; make each button taller to fill it. | | | |
+| 18.2 File manager | | | — |
+| &nbsp;&nbsp;&nbsp;18.2.1 Icons per file type, one color each, classified by the program that opens the file (mp3 and wav share one icon), so they differ from folders. Placeholders to be replaced later. | | | |
+| &nbsp;&nbsp;&nbsp;18.2.2 The Modified column does not show all characters. | | | |
+| &nbsp;&nbsp;&nbsp;18.2.3 Clicking a column header reorders the list (for example by Name or Size). | | | |
+| 18.3 Start menu | | | — |
+| &nbsp;&nbsp;&nbsp;18.3.1 About Ace of Clubs: remove the reference to the Card art; add the OS version. | | | |
+| 18.4 Music player | | | — |
+| &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily. Evaluate whether they can be improved or whether XM support should be removed. | | | |
+| 18.5 Window manager (WM) | | | — |
+| &nbsp;&nbsp;&nbsp;18.5.1 A second click on a window's close button forces the program to close at once. | | | |
+| &nbsp;&nbsp;&nbsp;18.5.2 A generic font chooser like the Open file dialog; programs that change the font use it. Open: extend the font dialog (9.2.20) or replace it. | | | |
+| &nbsp;&nbsp;&nbsp;18.5.3 A program can die but keep running after its window is hidden; it can then only be killed from Settings > Processes. | | | |
+| 18.6 Shell | | | — |
+| &nbsp;&nbsp;&nbsp;18.6.1 Commands `ps` and `kill`. | | | |
+| 18.7 Text themes (all programs with a UI view) | | | — |
+| &nbsp;&nbsp;&nbsp;18.7.1 A Settings page in every program with a UI view, and in text programs where it makes sense (terminal, CP/M emulator, Frotz): colors, formatting and font of the view. Predefined themes (black on white, white on black, sepia, ...); the user creates and saves themes, which are available in all programs; the selected theme is stored per program. Needs a PLAN session first (shared theme store). | | | |
+| 18.8 CP/M emulator | | | — |
+| &nbsp;&nbsp;&nbsp;18.8.1 Understand how drives are managed in the emulator, and possibly reorganize them. | | | |
+| &nbsp;&nbsp;&nbsp;18.8.2 Replace some of the pre-installed CP/M software. | | | |
+| &nbsp;&nbsp;&nbsp;18.8.3 Backspace does not work correctly in MBASIC; other keys may also be affected. | | | |
+| 18.9 Frotz | | | — |
+| &nbsp;&nbsp;&nbsp;18.9.1 No cursor is shown. | | | |
+| &nbsp;&nbsp;&nbsp;18.9.2 Typing in Frotz and selecting text cause flickering. | | | |
+| 18.10 CHIP-8 emulator | | | — |
+| &nbsp;&nbsp;&nbsp;18.10.1 The keys are not clear; add a help screen that lists them. | | | |
+| &nbsp;&nbsp;&nbsp;18.10.2 The display flickers a lot; make it more stable (some flicker is part of CHIP-8's design). | | | |
+| &nbsp;&nbsp;&nbsp;18.10.3 While a game is open, the games menu behind it keeps flickering. | | | |
+| 18.11 Wikipedia | | | — |
+| &nbsp;&nbsp;&nbsp;18.11.1 Opening a single article hangs the application for a while, then closes it. | | | |
+| 18.12 Web browser | | | — |
+| &nbsp;&nbsp;&nbsp;18.12.1 en.m.wikipedia pages show no images. | | | |
+| 18.13 RSS reader | | | — |
+| &nbsp;&nbsp;&nbsp;18.13.1 A "Today" feed at the top, listing the articles from all subscribed feeds published today. | | | |
+| &nbsp;&nbsp;&nbsp;18.13.2 The Date column hides the time. | | | |
+| 18.14 Weather | | | — |
+| &nbsp;&nbsp;&nbsp;18.14.1 Adding a place hangs the application. | | | |
+| 18.15 News | | | — |
+| &nbsp;&nbsp;&nbsp;18.15.1 After adding the key, the app shows "Can't start the request: Success". | | | |
+| 18.16 Mail | | | — |
+| &nbsp;&nbsp;&nbsp;18.16.1 The name and address shown are defaults instead of the user's own (personal details). | | | |
+| &nbsp;&nbsp;&nbsp;18.16.2 "Test connection" fails although the app can connect. | | | |
+| &nbsp;&nbsp;&nbsp;18.16.3 While an e-mail is loading, the body shows "Loading...". | | | |
+| &nbsp;&nbsp;&nbsp;18.16.4 New message has no fields for To, CC or Subject. | | | |
+| &nbsp;&nbsp;&nbsp;18.16.5 The app sometimes hangs completely, then closes. | | | |
 
 
 # Far future

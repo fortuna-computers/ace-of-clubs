@@ -31,6 +31,7 @@ Web = /sys/wm/web
 RSS Reader = /sys/wm/rss
 Weather = /sys/wm/weather
 News = /sys/wm/news
+Mail = /sys/wm/mail
 
 [Programming]
 Terminal = /sys/wm/term

@@ -14,8 +14,9 @@ program). Plans: `mail-lib.md` (17.4a-b), `mail-app.md` (17.4c1-c3), `mail-compo
 - `sdk/mail/smtp.[ch]`: the SMTP client (`smtp_send`, one message per connection).
 - `sdk/mail/compose.[ch]`: the message builder (`compose_build`: files and in-memory `parts`, `draft`, given `message_id`), address lists, reply and forward text.
 - `sdk/mail/test/test_mime.c`, `test_imap_parse.c`, `test_imap.c`, `test_smtp.c`, `test_compose.c` (fake server thread; `sdk/http/test/include` for the TLS stub): host tests (`test/host.mk`).
-- `ACE_MAIL` in `sdk/ace.mk` and `sdk/ace-program.cmake` (mime.c, imap_parse.c, mail_conn.c, imap.c, smtp.c, compose.c, `ACE_UTIL_B64`, `ACE_UTIL_NET`). No program uses it yet.
+- `ACE_MAIL` in `sdk/ace.mk` and `sdk/ace-program.cmake` (mime.c, imap_parse.c, mail_conn.c, imap.c, smtp.c, compose.c, `ACE_UTIL_B64`, `ACE_UTIL_NET`). `mail` uses it.
 - `sdk/util/b64.[ch]`, `ACE_UTIL_B64`: base64, shared with ssh (`programs/sh/ssh/fingerprint.[ch]` holds the fingerprint).
+- `programs/wm/mail/` (17.4c1): `mail.c` (window, menus, folder tree, list, status line, timer), `mail_conf.[ch]` (the `[mail]` keys, password and signature files), `mail_net.[ch]` (the IMAP thread: job and result queues, pipe), `mail_options.[ch]` (the Options dialog), `mail_folders.[ch]` (folder order and roles), `mail_date.[ch]`, `cache.[ch]` (header cache); host tests `test/test_cache.c`, `test_mail_conf.c`, `test_mail_util.c`; board test `test/board/mail.t`.
 
 ## Decisions
 

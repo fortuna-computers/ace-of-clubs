@@ -48,6 +48,7 @@ set(program_stack_size_web 32768)       # as 14.3h: the TLS handshake and the la
 set(program_stack_size_weather 32768)   # TLS runs on the fetcher's thread; the JSON parse and the list run on the main one (17.17b): measure the peak
 set(program_stack_size_news 32768)      # TLS runs on the job thread; the JSON parse, the page and the list run on the main one (17.16b): measure the peak
 set(program_stack_size_rss 32768)       # the layout and the HTML view of an item run on the main thread (17.14b): measure the peak
+set(program_stack_size_mail 32768)  # the Options dialog and a UI callback per result, IMAP lines on the thread (17.4c1): measure
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
 set(program_uses_imgsmoke image)
@@ -185,6 +186,8 @@ set(program_uses_news uiview z image)
 set(program_sources_rss ${ACE_UI_BM_ONLY} ${ACE_HTTP_ONLY} ${ACE_RSS} ${ACE_UTIL_FILE})
 list(REMOVE_DUPLICATES program_sources_rss)
 set(program_uses_rss uiview z)
+set(program_sources_mail ${ACE_UI_VIEW} ${ACE_MAIL})
+list(REMOVE_DUPLICATES program_sources_mail)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.
 set(program_sources_ide ${ACE_UTIL_PATH})

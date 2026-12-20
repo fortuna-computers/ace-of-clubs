@@ -516,6 +516,18 @@ test_compose_SRC   = ../sdk/mail/test/test_compose.c ../sdk/mail/compose.c ../sd
                      ../sdk/util/b64.c ../sdk/util/net_util.c
 test_compose_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include
 
+TESTS += test_cache
+test_cache_SRC   = ../programs/wm/mail/test/test_cache.c ../programs/wm/mail/cache.c
+test_cache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail
+
+TESTS += test_mail_conf
+test_mail_conf_SRC   = ../programs/wm/mail/test/test_mail_conf.c ../programs/wm/mail/mail_conf.c
+test_mail_conf_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/include
+
+TESTS += test_mail_util
+test_mail_util_SRC   = ../programs/wm/mail/test/test_mail_util.c ../programs/wm/mail/mail_folders.c ../programs/wm/mail/mail_date.c
+test_mail_util_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/mail
+
 TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
 test_http_FLAGS = -I ../sdk/http

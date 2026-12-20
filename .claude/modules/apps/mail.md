@@ -68,3 +68,4 @@ program). Plans: `mail-lib.md` (17.4a-b), `mail-app.md` (17.4c1-c3), `mail-compo
     the dialogs only; real Gmail is a check by hand.
   - **Not in 17.4:** a CLI, several accounts, OAuth2, IDLE, search, an address book, HTML compose,
     drag to a folder.
+- **2026-12-20, Test connection drops the main connection (18.16.2).** (Andre.) Options > Test connection closes the app's IMAP connection before logging in with the dialog's fields, and the next job reconnects. Why: the test failed while the app itself connected; the only difference is that the test opened a second connection beside the main one, which costs a second TLS session (8 in the system then), fds, and memory. Not reproduced; testing on the main connection when the fields are unchanged was the other option, turned down as more code for the same effect.

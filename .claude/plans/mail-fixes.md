@@ -31,15 +31,25 @@ Options dialog; `config` shows where a setting comes from).
 
 ## 18.16.2 "Test connection" fails although the app can connect
 
-1. Reproduce with the real account: the dialog's result text, plus stderr (`mail 2>/sd/mail.log`).
-2. Candidates: the network thread busy with the folder check started at open (`net_submit`
-   refuses: the message says so, see which text shows); `options_test_done` never called
-   because the dialog runs its own loop and the result is read only by the main window's
-   handler (`mail.c:708` area); the test job using fields read before the password field is
-   filled (`read_fields`); a TLS/IMAP difference in the `NJ_TEST` path vs the normal login
-   (`mail_net.c`).
-3. Fix by cause. Test: board `mail.t` has the Options dialog cases (`mail.t:20-59`): add one
-   against the test server if `mail.t` uses one (check), else a hand check.
+Decision: modules/apps/mail.md "Test connection drops the main connection (18.16.2)". Not
+reproduced (the queue run of 2026-12-20 had no account; `.claude/QUEUE_REPORT.md` "18.16.2").
+By reading: `do_test` (`mail_net.c:659`) opens a second IMAP+TLS connection while the main
+one (`g.imap`) stays open; every other path is the same as `connect_ok` (`:62`).
+
+1. `do_test`: call `drop_connection()` (`mail_net.c:54`) first, then test as today. The next
+   job's `connect_ok` reconnects with the saved account (not the dialog's unsaved fields),
+   and `select_ok` re-selects the folder (`g.selected` is cleared). Comment why: one
+   connection per process at a time; the test briefly takes the app's place.
+2. If `options_test_done`'s "Failed: ..." text could be empty or vague (`r->msg` from
+   `imap_open`'s `why`), make sure it names the step that failed (connect, TLS, login), and
+   write the same line to stderr (`mail: test: ...`), so a hand repro with `2>/sd/mail.log`
+   says why.
+3. Doc: `doc/user/apps/gui/mail.md`'s Options section: Test connection logs the app out
+   of the server for a moment; it reconnects on the next action.
+4. Tests: no server in `mail.t` (it runs without an account, `mail.t:2`), and `mail_net.c`
+   needs the network, so no new automated test; run `mail.t` (must still pass). COVERAGE
+   hand check: with a working account, open Options > Test connection -> "Connected"; then
+   pick another folder and a message: the app reconnects and loads them.
 
 ## 18.16.4 New message shows no To, Cc or Subject fields
 

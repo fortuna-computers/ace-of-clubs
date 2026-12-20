@@ -484,6 +484,7 @@ What the shell (3) needs from the kernel.
 - [x] 14.28f Selection, copy and paste in the Frotz window: model in `zscreen_text` (`zt_hit`, `zt_word`, `zt_sel_*`, host-tested), mouse and highlight in `zscreen.c` (`zs_copy`), Edit menu (Copy Ctrl+C, Paste Ctrl+V) in `zui.c`; done 2026-12-19.
 - [x] 18.9.1 Frotz shows a cursor: the model keeps a `reading` flag (`zt_set_tail` "" = empty line, NULL = none), so the empty prompt has a caret (it was the missing case); `zscreen` draws a blinking 2 px underline (500 ms) while focused, `os_read_key` with `cursor` shows it too; done 2026-12-20.
 - [x] 18.9.2 Frotz stops flickering: `zt_line_sig` (model) hashes what a lower row shows (spans, selection, caret); `zscreen` `refresh_rows` repaints only the rows whose hash changed, a whole repaint only when the view moves or the layout changes; done 2026-12-20.
+- [x] 18.10.1 CHIP-8 key help: F1 pauses and draws the pad with the PC key of each cell (`ch8k_help_row` in `chip8_keys.c`, from the key table) and the program's keys; any key closes it and resumes; the status line shows `F1 keys`; done 2026-12-20.
 
 ### 18. Later bugs
 

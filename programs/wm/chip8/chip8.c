@@ -18,6 +18,7 @@
 #include "chip8_pick.h"
 #include "chip8_screen.h"
 
+#define KEY_F1 GAME_KEY_F1
 #define KEY_F5 (GAME_KEY_F1 + 4)
 #define KEY_F6 (GAME_KEY_F1 + 5)
 #define KEY_F7 (GAME_KEY_F1 + 6)
@@ -37,6 +38,9 @@ typedef struct {
     unsigned quirks;
     uint16_t keys;
     bool paused;
+    bool help;                       // the key help is showing (F1); the game is paused under it
+    bool help_drawn;                 // the help is on the screen (it is drawn once)
+    bool was_paused;                 // paused before the help opened
     bool picking;                    // the list is showing
     bool from_list;                  // the running game came from the list: Esc goes back
     int sfx;                         // the buzzer's handle, -1 when silent
@@ -201,7 +205,7 @@ static double buzzer_hz(void)
 
 static void sound(void)
 {
-    bool on = a.core.st > 0 && !a.picking && !a.paused && !a.core.halted;
+    bool on = a.core.st > 0 && !a.picking && !a.paused && !a.help && !a.core.halted;
     if (!on) {
         if (a.sfx >= 0) {
             game_sfx_stop(a.sfx);
@@ -223,11 +227,31 @@ static void sound(void)
 static void update(void *user)
 {
     (void)user;
-    if (!a.picking && !a.paused && !a.core.halted) {
+    if (!a.picking && !a.paused && !a.help && !a.core.halted) {
         ch8_set_keys(&a.core, a.keys);
         ch8_frame(&a.core, a.ipf);
     }
     sound();
+}
+
+// The key help over the game area: the pad with the PC key of each cell, then the program's keys.
+static void help_draw(void)
+{
+    static const char *const lines[] = {
+        "F5  reset            F6/F7  speed -/+",
+        "F8  pause            Esc    back / quit",
+        "Ctrl+Enter  full screen",
+    };
+    game_rect(0, 0, GAME_W, STATUS_Y, 0, true);
+    game_text(2, 8, 4, 15, 0, "CHIP-8 keys (pad=PC key)");
+    char row[48];
+    for (int r = 0; r < 4; r++) {
+        ch8k_help_row(r, row, sizeof row);
+        game_text(2, 36 + r * 16, 4, 10, 0, row);
+    }
+    for (int k = 0; k < 3; k++)
+        game_text(2, 112 + k * 14, 4, 15, 0, lines[k]);
+    game_text(2, 168, 4, 8, 0, "Any key closes this help");
 }
 
 static void draw(void *user)
@@ -235,6 +259,12 @@ static void draw(void *user)
     (void)user;
     if (a.picking) {
         pick_draw();
+        return;
+    }
+    if (a.help) {
+        if (!a.help_drawn)
+            help_draw();
+        a.help_drawn = true;
         return;
     }
     ch8s_layout l = ch8s_layout_for(a.mode);
@@ -255,6 +285,7 @@ static void draw(void *user)
                  a.paused ? "  PAUSED" : a.core.halted ? "  END" : "");
     game_rect(0, STATUS_Y, GAME_W, 12, 0, true);
     game_text(2, STATUS_Y, 4, 15, 0, line);
+    game_text(GAME_W - 56, STATUS_Y, 4, 10, 0, "F1 keys");
 }
 
 static void set_ipf(int ipf)
@@ -287,6 +318,7 @@ static void event(const game_event *ev, void *user)
         break;
     case GAME_EV_EXPOSE:
         ch8s_forget(&a.shown);
+        a.help_drawn = false;
         pick_expose();
         break;
     case GAME_EV_KEY_UP: {
@@ -300,8 +332,21 @@ static void event(const game_event *ev, void *user)
             list_key(ev->key);
             break;
         }
+        if (a.help) {                              // any key closes the help and resumes
+            a.help = false;
+            a.paused = a.was_paused;
+            a.keys = 0;
+            ch8s_forget(&a.shown);                 // the game area is drawn again in full
+            break;
+        }
         int k = ch8k_pad(ev->key);
-        if (k >= 0) {
+        if (ev->key == KEY_F1) {
+            a.was_paused = a.paused;
+            a.paused = true;
+            a.help = true;
+            a.help_drawn = false;
+            a.keys = 0;
+        } else if (k >= 0) {
             a.keys |= (uint16_t)(1u << k);
         } else if (ev->key == GAME_KEY_ESCAPE) {
             if (a.from_list) {

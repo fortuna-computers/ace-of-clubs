@@ -6,4 +6,8 @@
 #include <stdint.h>
 
 int ch8k_pad(uint8_t hid);   // the pad key 0-15 for a USB HID code, or -1
+char ch8k_pc_char(int pad);  // the PC key (upper case letter or digit) that is pad key 0-15, '?' if out of range
+// Row 0-3 of the help grid, "1:1  2:2  3:3  C:4" style: the pad key, a colon, the PC key, for the
+// four pad keys of that row. Returns the length written (0 when row is out of range).
+int ch8k_help_row(int row, char *out, int size);
 #endif

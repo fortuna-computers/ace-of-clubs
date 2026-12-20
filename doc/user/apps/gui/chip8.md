@@ -46,6 +46,7 @@ The CHIP-8 keypad is the keys' positions on the left of the keyboard:
 
 | Key | Does |
 |---|---|
+| F1 | Show the keys: the pad with the PC key of each cell, and this table; any key closes it and the game goes on |
 | F5 | Reset: load the ROM again with the same options |
 | F6, F7 | Halve, double the instructions per frame |
 | F8 | Pause or resume (timers and sound stop too) |
@@ -53,7 +54,7 @@ The CHIP-8 keypad is the keys' positions on the left of the keyboard:
 | Esc | Back to the list when the game came from it, else quit |
 
 The line at the bottom shows the ROM, the mode, the instructions per frame and
-`PAUSED`.
+`PAUSED`, and `F1 keys` at its right end.
 
 ## The list
 

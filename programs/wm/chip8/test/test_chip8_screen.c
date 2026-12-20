@@ -99,6 +99,23 @@ static void test_keys(void)
     assert(ch8k_pad(0x14) == 4 && ch8k_pad(0x15) == 0xD);   // Q -> 4, R -> D
     assert(ch8k_pad(0x1B) == 0 && ch8k_pad(0x19) == 0xF);   // X -> 0, V -> F
     assert(ch8k_pad(0x28) == -1);
+    for (int k = 0; k < 16; k++)                         // the label is the key ch8k_pad maps back
+        assert(ch8k_pad((uint8_t)(ch8k_pc_char(k) >= '1' && ch8k_pc_char(k) <= '9' ?
+                                  0x1E + ch8k_pc_char(k) - '1' : 0x04 + ch8k_pc_char(k) - 'A')) == k);
+    assert(ch8k_pc_char(16) == '?');
+}
+
+static void test_help_rows(void)
+{
+    char r[64];
+    assert(ch8k_help_row(0, r, sizeof r) > 0 && strcmp(r, "1=1   2=2   3=3   C=4") == 0);
+    ch8k_help_row(1, r, sizeof r);
+    assert(strcmp(r, "4=Q   5=W   6=E   D=R") == 0);
+    ch8k_help_row(2, r, sizeof r);
+    assert(strcmp(r, "7=A   8=S   9=D   E=F") == 0);
+    ch8k_help_row(3, r, sizeof r);
+    assert(strcmp(r, "A=Z   0=X   B=C   F=V") == 0);
+    assert(ch8k_help_row(4, r, sizeof r) == 0 && r[0] == '\0');
 }
 
 int main(void)
@@ -107,6 +124,7 @@ int main(void)
     test_diff();
     test_chip8_sampling();
     test_keys();
+    test_help_rows();
     printf("test_chip8_screen: ok\n");
     return 0;
 }

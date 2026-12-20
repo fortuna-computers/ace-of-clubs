@@ -211,7 +211,7 @@ static void save_cache(void)
         fprintf(stderr, "mail: can't save %s: %s\n", app.cache_file, strerror(errno));
 }
 
-static void submit(const net_job_t *j, const char *status);
+static bool submit(const net_job_t *j, const char *status);
 
 // ---- The reading pane ----------------------------------------------------------------------
 
@@ -260,19 +260,23 @@ static void show_message(uint32_t uid)
     net_job_t j = { .kind = NJ_BODY, .uid = uid, .prefer_html = app.conf.html,
                     .mark_seen = app.conf.mark_read && !(m->flags & IMAP_F_SEEN) };
     snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
-    submit(&j, "Reading the message...");
+    // The pane says so until show_body or message_failed replaces it; a refused job leaves it blank.
+    if (submit(&j, "Reading the message..."))
+        view_text("*Loading...*");
 }
 
 // ---- Jobs ----------------------------------------------------------------------------------
 
-static void submit(const net_job_t *j, const char *status)
+// False when the network thread is busy (the job was not queued).
+static bool submit(const net_job_t *j, const char *status)
 {
     if (net_submit(j) < 0) {
         say("Busy: try again in a moment.");
-        return;
+        return false;
     }
     app.busy++;
     say(status);
+    return true;
 }
 
 static void sync_folder(void)

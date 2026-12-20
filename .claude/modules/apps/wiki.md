@@ -13,6 +13,7 @@ as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSO
 (Written by 17.15a and extended by each 17.15 subtask.)
 
 - `sdk/cjson/cJSON.[ch]`, `LICENSE`, `README.ace`: cJSON 1.7.19, unchanged (17.15a). Recipe `ACE_CJSON`; header `<cJSON.h>` on the SDK's include path. A 1 MB string value parses with a peak of ~1.0 MB of `malloc` (the string is decoded straight into one block), so a 1 MB article is in memory twice (raw and parsed).
+- `sdk/http/http_fetch.[ch]` (17.15b): `http_fetcher`: a `req` per URL (own cancel pipe, one thread), queue/running lists on the UI thread, a mutex-guarded done list and one byte per finished request on the message pipe; `http_fetch_next` joins the thread and starts the next. `clear` marks running requests `dropped` (freed when they finish) and frees finished ones at once; a stray byte finds no result and is skipped. Host test `sdk/http/test/test_http_fetch.c`.
 - `sdk/cjson/test/test_cjson.c`: host test `test_cjson` (tree walk, escapes and surrogates, malformed input, no-NUL buffer, 1 MB string with the peak count).
 
 ## Decisions

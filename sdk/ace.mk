@@ -118,7 +118,7 @@ ACE_GEMINI := $(ACE_SDK)/gemini/gemini_url.c $(ACE_SDK)/gemini/gemini_resp.c $(A
 # cJSON (<cJSON.h>, 17.15a): JSON parser and printer, vendored unchanged (doc/developer/json.md).
 ACE_CJSON := $(ACE_SDK)/cjson/cJSON.c
 # ACE_HTTP_ONLY leaves zlib out, for a program that uses z (16.58d).
-ACE_HTTP_ONLY := $(ACE_SDK)/http/url.c $(ACE_SDK)/http/http.c $(ACE_SDK)/http/http_client.c $(ACE_SDK)/http/http_pool.c $(ACE_SDK)/http/http_cookie.c $(ACE_UTIL_NET)
+ACE_HTTP_ONLY := $(ACE_SDK)/http/url.c $(ACE_SDK)/http/http.c $(ACE_SDK)/http/http_client.c $(ACE_SDK)/http/http_pool.c $(ACE_SDK)/http/http_cookie.c $(ACE_SDK)/http/http_fetch.c $(ACE_UTIL_NET)
 ACE_HTTP := $(ACE_HTTP_ONLY) $(ACE_ZLIB)
 # The FTP library (<ftp.h>, <ftp_url.h>, <ftp_reply.h>, <ftp_list.h>, 17.2a): the session, the
 # parsers and the network helpers it uses.

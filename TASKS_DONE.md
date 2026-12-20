@@ -420,6 +420,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.19c2 `gemini`: changed-certificate dialog (Yes keeps the new fingerprint and fetches once more), Page > Page Info (`gemini_info`, kept per history entry), Find, Save Page As, `image/*` pages and the Save dialog for other types; host test `test_gemini_info`; done 2026-12-19.
 - [x] 17.19d `gemini`: Bookmarks menu (`gemini_marks`, `$HOME/.gemini-bookmarks`), ten ROM defaults in `/sys/etc/gemini/bookmarks`, default name from the first heading (`gmd_title`), `gemini://` links and addresses open the window from `gopherwin`; done 2026-12-19.
 - [x] 17.15a cJSON 1.7.19 vendored unchanged in `sdk/cjson/` (recipe `ACE_CJSON`, header on the SDK path), host test `test_cjson`, page `doc/developer/json.md`; done 2026-12-19.
+- [x] 17.15b `sdk/http/http_fetch`: parallel GETs into memory on threads (queue, results through a pipe, `max_bytes` cut, `clear`), host test `test_http_fetch`, `<http_fetch.h>` in `doc/developer/http.md`; done 2026-12-19.
 - [x] 17.19 Gemini browser `gemini` (GUI, `[Internet]`) on `sdk/gemini`, TOFU certificates, ten default bookmarks from ROM; done 2026-12-19.
 
 ### 18. Emulators

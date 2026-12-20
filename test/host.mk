@@ -454,6 +454,12 @@ TESTS += test_http_cookie
 test_http_cookie_SRC   = ../sdk/http/test/test_http_cookie.c ../sdk/http/http_cookie.c ../sdk/http/url.c
 test_http_cookie_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/http
 
+TESTS += test_http_fetch
+test_http_fetch_SRC   = ../sdk/http/test/test_http_fetch.c ../sdk/http/http_fetch.c ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_pool.c ../sdk/http/http_cookie.c \
+                        ../sdk/http/url.c ../sdk/util/net_util.c
+test_http_fetch_LIBS  = $(B)/libz.a
+test_http_fetch_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../sdk/zlib/include -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread
+
 TESTS += test_http_client
 test_http_client_SRC   = ../sdk/http/test/test_http_client.c ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_pool.c ../sdk/http/http_cookie.c \
                          ../sdk/http/url.c ../sdk/util/net_util.c

@@ -9,7 +9,7 @@ program, not the kernel's ABI, no stability promise beyond the SDK's).
 ## Using it
 
 Add `ACE_HTTP` to the program's sources: `SOURCES ${ACE_HTTP}` in CMake, `$(ACE_HTTP)` as
-a prerequisite in make, as for [WAV](wav.md). It holds `url.c`, `http.c`, `http_client.c`, `http_pool.c`, `http_cookie.c`, zlib (for `gzip`) and the
+a prerequisite in make, as for [WAV](wav.md). It holds `url.c`, `http.c`, `http_client.c`, `http_pool.c`, `http_cookie.c`, `http_fetch.c`, zlib (for `gzip`) and the
 [network helpers](util.md) the client needs to connect. The header path (`-I sdk/http`)
 is already in the SDK's flags.
 
@@ -184,6 +184,50 @@ int        http_pool_idle(http_pool *p);                // idle connections now
   (`on_trace` shows "retrying"). Other methods fail with the `send`/`recv` error: a POST is
   never sent twice.
 - `on_trace` notes: `* reusing connection to HOST`, `* connection kept`.
+
+## `<http_fetch.h>`
+
+Parallel GETs into memory on worker threads, for a GUI program that wants several small
+documents (a JSON answer, then images) and a Stop button. Each request is `http_run` with GET,
+up to 5 redirects, `gzip`, the fetcher's pool and `User-Agent`, and no cookie jar. The fetcher
+belongs to one thread (the UI thread); only its workers run elsewhere.
+
+```c
+http_fetcher *http_fetcher_new(http_pool *pool, int parallel, size_t max_bytes,
+                               const char *user_agent, int *msg_fd);
+int  http_fetch_add(http_fetcher *f, const char *url, int tag);
+int  http_fetch_next(http_fetcher *f, http_fetch_result *r);
+void http_fetch_clear(http_fetcher *f);
+void http_fetcher_free(http_fetcher *f);
+```
+
+```c
+typedef struct {
+    int tag;         // as given to http_fetch_add
+    int status;      // the final HTTP status; 0 when the request failed
+    char *body;      // malloc'd, NUL-terminated (not counted in len); you free it; NULL if empty
+    size_t len;
+    int truncated;   // the body was cut at max_bytes
+    char err[96];    // "" on success, else the client's message ("HOST: reason")
+} http_fetch_result;
+```
+
+- `http_fetcher_new`: `parallel` (1 to 4) requests run at once, the rest wait in a FIFO queue;
+  `max_bytes` caps each body after inflating (a longer body is cut: `truncated` is 1 and the
+  request still counts as done); `user_agent` is copied (NULL sends none); `pool` may be NULL.
+  `*msg_fd` is a pipe's read end, already non-blocking: watch it for `POLLIN`
+  (`ui_watch_fd`). Failure: NULL with `errno` (`EINVAL` for `parallel` outside 1-4 or
+  `max_bytes` 0).
+- `http_fetch_add` copies `url` and starts a thread (32 KB stack) when fewer than `parallel`
+  run. `-1` with `EINVAL` or `ENOMEM`.
+- `http_fetch_next`: when `msg_fd` is readable, call it until it returns 0. Each call that
+  returns 1 hands over one finished request and starts the next waiting one. Any HTTP status
+  is a result (a 404 has `status` 404 and `err` empty); a failure (lookup, connect, TLS,
+  reset) has `status` 0, no body and `err` naming the host.
+- `http_fetch_clear` drops the queue and cancels the running requests: no result comes for any
+  of them, including those finished and not yet taken. The fetcher is reusable at once.
+- `http_fetcher_free` clears, joins every thread, closes the pipe and frees. A host lookup
+  cannot be cancelled, so it can wait for one.
 
 ## `<http_cookie.h>`
 

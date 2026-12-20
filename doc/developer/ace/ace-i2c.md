@@ -2,7 +2,7 @@
 
 The I2C bus (SDA on GPIO 8, SCL on GPIO 9), shared by every program and the kernel. Each call is **one whole transaction**: no other program's (or the kernel's) can come between its bytes, so a register write followed by a read is safe as one `ace_i2c_transfer`. The bus is machine-wide: nothing stops two programs from driving the same device.
 
-The kernel's own device, the DS1307 clock at address 0x68, is refused (`EACCES`): set the time with `clock_settime` instead. See also the [`i2c`](../../user/apps/shell/i2c.md) command. Every call returns -1 and sets `errno` on failure. In Lua, a failure gives `nil, message, errno`, as `io.open` does. The window version is [I2C Bus](../gui/i2cgui.md).
+The kernel's own device, the DS1307 clock at address 0x68, is refused (`EACCES`): set the time with `clock_settime` instead. See also the [`i2c`](../../user/apps/shell/i2c.md) command. Every call returns -1 and sets `errno` on failure. In Lua, a failure gives `nil, message, errno`, as `io.open` does. The window version is [I2C Bus](../../user/apps/gui/i2cgui.md).
 
 Limits: addresses `ACE_I2C_ADDR_MIN` (0x08) to `ACE_I2C_ADDR_MAX` (0x77); clock `ACE_I2C_SPEED_MIN` (10 kHz) to `ACE_I2C_SPEED_MAX` (400 kHz); `ACE_I2C_LEN_MAX` (1024) bytes each way.
 

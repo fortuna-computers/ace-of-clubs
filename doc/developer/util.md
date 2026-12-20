@@ -227,5 +227,5 @@ void   art_runs(const art_image *img, uint8_t ink,
   row by row, ink replaced by `ink`; transparent pixels are skipped. It draws small glyphs
   whose color changes with the state, with one line each.
 
-The widgets of [`<ui.h>`](ui.md) use these themselves; a program needs `<art.h>` only for
+The widgets of [`<ui.h>`](gui/ui.md) use these themselves; a program needs `<art.h>` only for
 images it adds to the sheet.

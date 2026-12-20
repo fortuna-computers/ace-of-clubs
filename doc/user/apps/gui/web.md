@@ -159,5 +159,5 @@ In the `[web]` section of the configuration (`config set web.home https://exampl
 | `images` | `yes` | `no` loads no pictures (the same as View > Load Images off). |
 | `search` | `https://html.duckduckgo.com/html/?q=%s` | Where words typed in the address field go: `%s` is replaced by the words, with spaces as `+` and other characters as `%XX`. Without `%s` the words are added at the end. |
 
-The page is drawn by the [Markdown view](../../../developer/gui/ui-md.md), which lists the HTML
+The page is drawn by the [Markdown view](../../../developer/gui/ui-view.md), which lists the HTML
 elements it understands.

@@ -14,6 +14,7 @@ Ace of Clubs' own text programs, run from the shell.
 - [ping](ping.md)
 - [nc](nc.md)
 - [dfrotz](dfrotz.md)
+- [cpm](cpm.md): CP/M 2.2 emulator
 - [telnet](telnet.md)
 - [telnetd](telnetd.md)
 - [sshd](sshd.md): the SSH server

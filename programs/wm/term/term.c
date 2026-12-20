@@ -5,7 +5,7 @@
 //
 //   term [-g ROWSxCOLS] [command [args...]]
 //
-// Settings, in the [term] section of system.conf: font (built-in 0-4), fg and
+// Settings, in the [term] section of system.conf: font (built-in 0-4 or the path of an .fvf file), fg and
 // bg (card colors 0-15), cursor_color (0-15), cursor_shape (block, underline,
 // bar), cursor_blink (yes, no), scrollback (lines kept, 0-100000), inset_h
 // (empty chars at the left, 0-20), inset_v (empty lines above and
@@ -35,6 +35,7 @@
 #include "term_settings.h"
 #include "wm_client.h"
 #include "term_settings_ui.h"
+#include "ui_font.h"
 #include "ui_term.h"
 
 extern char **environ;
@@ -49,9 +50,17 @@ extern char **environ;
 
 enum { MENU_NEW = 1, MENU_CLOSE, MENU_COPY, MENU_PASTE, MENU_SELECT_ALL, MENU_CLEAR_SCROLLBACK, MENU_SETTINGS };
 
-// The built-in fonts' cell sizes (ui_paint.c's table: only fonts 0-4 exist), to
-// size the window before the widget exists.
-static const int font_cell[5][2] = { { 7, 14 }, { 8, 15 }, { 8, 16 }, { 8, 16 }, { 6, 9 } };
+// The slot and cell size of cfg's font, to size the window before the widget exists. A font
+// that does not load shows as font 0 (ui_font_load logs why).
+static int font_slot(const ts_config *cfg, int *cell_w, int *cell_h)
+{
+    int slot = ui_font_load(cfg->font);
+    if (slot < 0 || ui_font_cell(slot, cell_w, cell_h) != 0) {
+        slot = 0;
+        ui_font_cell(0, cell_w, cell_h);
+    }
+    return slot;
+}
 
 static struct {
     ui_window *win;
@@ -100,6 +109,20 @@ static int config_int(const char *key, int dflt, int max)
         return dflt;
     }
     return (int)v;
+}
+
+// [term] font: "0".."4" or the absolute path of an .fvf file (ui_font.h); else "0", with a warning.
+static void config_font(char *out, size_t size)
+{
+    char buf[ACE_CONFIG_VALUE_MAX + 1];
+    snprintf(out, size, "0");
+    if (ace_config_get("term", "font", "", buf, sizeof buf) != 0 || buf[0] == '\0')
+        return;
+    bool builtin = buf[0] >= '0' && buf[0] <= '4' && buf[1] == '\0';
+    if ((builtin || buf[0] == '/') && strlen(buf) < size)
+        memcpy(out, buf, strlen(buf) + 1);   // (not snprintf: the buffers differ in size)
+    else
+        fprintf(stderr, "term: [term] font = %s: want 0..4 or a font file path, using 0\n", buf);
 }
 
 // A word from a fixed list: its index, or dflt (with a warning) when it is something else.
@@ -260,8 +283,10 @@ static void on_title(ui_widget *w, int event, void *arg, void *user)
 // The inset's empty space, in pixels.
 static void inset_px(const ts_config *cfg, int *x, int *y)
 {
-    *x = cfg->inset_h * font_cell[cfg->font][0];
-    *y = cfg->inset_v * font_cell[cfg->font][1];
+    int cw, ch;
+    font_slot(cfg, &cw, &ch);
+    *x = cfg->inset_h * cw;
+    *y = cfg->inset_v * ch;
 }
 
 // The terminal fills the window: it draws the inset itself, so its scroll bar
@@ -326,12 +351,13 @@ static bool is_maximized(void)
 // keeps its size and shows other rows x cols.
 static void apply_settings(const ts_config *cfg)
 {
-    bool size_changed = cfg->font != app.cfg.font || cfg->inset_h != app.cfg.inset_h
+    bool size_changed = strcmp(cfg->font, app.cfg.font) != 0 || cfg->inset_h != app.cfg.inset_h
                         || cfg->inset_v != app.cfg.inset_v;
     int rows, cols;
     ui_term_size(app.term, &rows, &cols);
     app.cfg = *cfg;
-    ui_widget_set_font(app.term, cfg->font);
+    int cw, ch;
+    ui_widget_set_font(app.term, font_slot(cfg, &cw, &ch));
     ui_term_set_colors(app.term, cfg->fg, cfg->bg);
     ui_term_set_cursor(app.term, cfg->cursor_color, cfg->cursor_shape, cfg->cursor_blink);
     ui_term_set_scrollback(app.term, cfg->scrollback);
@@ -352,12 +378,12 @@ static void save_settings(const ts_config *cfg)
 {
     char num[9][12];
     const struct { const char *key; const char *value; } keys[] = {
-        { "font", NULL }, { "fg", NULL }, { "bg", NULL }, { "cursor_color", NULL },
+        { "font", cfg->font }, { "fg", NULL }, { "bg", NULL }, { "cursor_color", NULL },
         { "cursor_shape", ts_shape_names[cfg->cursor_shape] },
         { "cursor_blink", ts_yesno_names[cfg->cursor_blink ? 0 : 1] }, { "scrollback", NULL },
         { "inset_h", NULL }, { "inset_v", NULL },
     };
-    const int ints[] = { cfg->font, cfg->fg, cfg->bg, cfg->cursor_color, 0, 0, cfg->scrollback,
+    const int ints[] = { 0, cfg->fg, cfg->bg, cfg->cursor_color, 0, 0, cfg->scrollback,
                          cfg->inset_h, cfg->inset_v };
     char err[160] = "";
     int failed = 0;
@@ -438,7 +464,6 @@ int main(int argc, char **argv)
         path = cmd[0];   // no search: the command is a path
     }
     app.cfg = (ts_config){
-        .font = config_int("font", 0, 4),
         .fg = config_int("fg", 15, 15),
         .bg = config_int("bg", 0, 15),
         .cursor_color = config_int("cursor_color", 6, 15),
@@ -448,7 +473,7 @@ int main(int argc, char **argv)
         .inset_h = config_int("inset_h", 0, TS_INSET_MAX),
         .inset_v = config_int("inset_v", 0, TS_INSET_MAX),
     };
-    int font = app.cfg.font;
+    config_font(app.cfg.font, sizeof app.cfg.font);
 
     if (ui_init() != 0) {
         fprintf(stderr, "term: can't reach the window manager: %s\n", strerror(errno));
@@ -456,8 +481,10 @@ int main(int argc, char **argv)
     }
     int ix, iy;
     inset_px(&app.cfg, &ix, &iy);
-    app.win = ui_window_new("Terminal", cols * font_cell[font][0] + UI_SCROLL_SIZE + 2 * ix,
-                            rows * font_cell[font][1] + 2 * iy, UI_RESIZABLE);
+    int cw, ch;
+    int font = font_slot(&app.cfg, &cw, &ch);
+    app.win = ui_window_new("Terminal", cols * cw + UI_SCROLL_SIZE + 2 * ix,
+                            rows * ch + 2 * iy, UI_RESIZABLE);
     app.term = app.win != NULL ? ui_term_new(app.win, 0, 0, rows, cols) : NULL;
     if (app.term == NULL) {
         fprintf(stderr, "term: can't make the window: %s\n", strerror(errno));

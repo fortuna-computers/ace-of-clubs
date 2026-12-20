@@ -11,6 +11,7 @@
 #include <ace/config.h>
 
 #include "ide.h"
+#include "ui_font.h"
 #include "ui_view.h"
 #include "ide_util.h"
 #include <path_util.h>
@@ -105,7 +106,8 @@ static void style_editor(ui_widget *page, bool all)
     const ide_conf *c = &app.conf;
     unsigned opts = (c->line_numbers ? 0 : UI_CODE_NO_LINE_NUMBERS) | (c->auto_indent ? 0 : UI_CODE_NO_AUTO_INDENT)
                   | (c->brackets ? 0 : UI_CODE_NO_BRACKETS) | (c->folding ? 0 : UI_CODE_NO_FOLDING);
-    if (ui_widget_set_font(page, c->font) != 0 || ui_code_set_tabs(page, c->tab_width, c->tab_spaces) != 0
+    int slot = ui_font_load(c->font);   // a font that does not load shows as font 0 (logged)
+    if (ui_widget_set_font(page, slot >= 0 ? slot : 0) != 0 || ui_code_set_tabs(page, c->tab_width, c->tab_spaces) != 0
         || ui_code_set_options(page, opts) != 0 || ui_code_set_vi(page, c->vi) != 0)
         fprintf(stderr, "ide: can't set the editor's settings: %s\n", strerror(errno));
     for (int i = 0; i < IDE_CONF_CLASSES; i++)

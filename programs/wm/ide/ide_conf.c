@@ -24,6 +24,7 @@ int ide_conf_default_color(int cls)
 void ide_conf_defaults(ide_conf *c)
 {
     memset(c, 0, sizeof *c);
+    snprintf(c->font, sizeof c->font, "0");
     c->tab_width = 4;
     c->tab_spaces = c->auto_indent = c->line_numbers = c->brackets = c->folding = true;
     for (int i = 0; i < IDE_CONF_CLASSES; i++)
@@ -81,7 +82,13 @@ void ide_conf_load(ide_conf *c, const ide_recent_ops *ops)
 {
     ide_conf_defaults(c);
     char v[IDE_PATH_MAX], key[32];
-    get_int(ops, "font", &c->font, 0, 4);
+    if (find(ops, "font", v, sizeof v)) {
+        // "0".."4", or an absolute path (the file is checked when it loads)
+        if ((v[0] >= '0' && v[0] <= '4' && v[1] == '\0') || (v[0] == '/' && v[1] != '\0'))
+            snprintf(c->font, sizeof c->font, "%s", v);
+        else
+            bad("font", v, "0 to 4 or the path of a font file");
+    }
     get_int(ops, "tab_width", &c->tab_width, 1, 16);
     get_bool(ops, "tab_spaces", &c->tab_spaces);
     get_bool(ops, "vi", &c->vi);
@@ -159,7 +166,8 @@ int ide_conf_save(const ide_conf *n, const ide_conf *o, const ide_recent_ops *op
 {
     const char *dummy;
     saver s = { ops, failed != NULL ? failed : &dummy, 0 };
-    put_int(&s, "font", n->font, o->font);
+    if (strcmp(n->font, o->font) != 0)
+        put(&s, "font", n->font);
     put_int(&s, "tab_width", n->tab_width, o->tab_width);
     put_bool(&s, "tab_spaces", n->tab_spaces, o->tab_spaces);
     put_bool(&s, "vi", n->vi, o->vi);

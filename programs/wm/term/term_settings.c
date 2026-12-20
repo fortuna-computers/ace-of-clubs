@@ -10,7 +10,6 @@ const ts_scheme ts_schemes[TS_SCHEMES] = {
     { "Amber", 12, 0, 14 },
 };
 
-const char *const ts_font_names[5] = { "Fortuna 7x14", "Toshiba 8x15", "VGA 8x16", "IBM 8x16", "Tiny5 6x9" };
 const char *const ts_shape_names[] = { "block", "underline", "bar", NULL };
 const char *const ts_yesno_names[] = { "yes", "no", NULL };
 

@@ -12,6 +12,7 @@
 
 #include "ui.h"
 #include "ui_doc.h"
+#include "ui_font.h"
 #include "np_file.h"
 #include "np_text.h"
 
@@ -38,7 +39,7 @@ static struct {
     ui_doc doc;                // path, modified flag and title
     bool crlf;
     bool wrap, show_status;
-    int font;
+    char font[UI_FONT_NAME_MAX];   // "0".."4" or an .fvf path (ui_font.h)
     ui_find_req last;          // the last find request, for F3
     bool have_last;
     unsigned menu_state;
@@ -406,14 +407,36 @@ static void cmd_time_date(void)
     }
 }
 
+// The widget shows app.font; one that does not load shows as font 0 (ui_font_load logs why).
+static void use_font(void)
+{
+    int slot = ui_font_load(app.font);
+    ui_widget_set_font(app.area, slot >= 0 ? slot : 0);
+}
+
 static void cmd_font(void)
 {
-    int f = app.font;
-    if (ui_font_dialog_run(app.win, NULL, &f) != UI_ID_OK || f == app.font)
+    char f[UI_FONT_NAME_MAX];
+    snprintf(f, sizeof f, "%s", app.font);
+    if (ui_font_dialog_run(app.win, NULL, f, sizeof f) != UI_ID_OK || strcmp(f, app.font) == 0)
         return;
-    app.font = f;
-    ui_widget_set_font(app.area, f);
-    remember_int("font", f);
+    snprintf(app.font, sizeof app.font, "%s", f);
+    use_font();
+    remember("font", f);
+}
+
+// [notepad] font: "0".."4" or the absolute path of an .fvf file; else "0", with a warning.
+static void config_font(char *out, size_t size)
+{
+    char buf[ACE_CONFIG_VALUE_MAX + 1];
+    snprintf(out, size, "0");
+    if (ace_config_get("notepad", "font", "", buf, sizeof buf) != 0 || buf[0] == '\0')
+        return;
+    bool builtin = buf[0] >= '0' && buf[0] <= '4' && buf[1] == '\0';
+    if ((builtin || buf[0] == '/') && strlen(buf) < size)
+        memcpy(out, buf, strlen(buf) + 1);   // (not snprintf: the buffers differ in size)
+    else
+        fprintf(stderr, "notepad: [notepad] font = %s: want 0..4 or a font file path, using 0\n", buf);
 }
 
 // [notepad] key as an integer in 0..max; dflt when missing or bad.
@@ -518,8 +541,8 @@ int main(int argc, char **argv)
     }
     app.wrap = config_int("wrap", 1, 1) != 0;
     app.show_status = config_int("statusbar", 1, 1) != 0;
-    app.font = config_int("font", 0, 4);
-    ui_widget_set_font(app.area, app.font);
+    config_font(app.font, sizeof app.font);
+    use_font();
     ui_area_set_wrap(app.area, app.wrap);
     ui_area_set_max_length(app.area, NP_MAX);
     ui_on(app.area, UI_CHANGED, on_area, NULL);

@@ -36,7 +36,7 @@ or inset keeps the rows and columns by resizing the window, unless it is maximiz
 nothing. If the SD card is not in, the window still uses the new settings and a message
 says they could not be saved.
 
-Settings are in the `[term]` section: `font` (0-4), `fg` and `bg` (colors 0-15),
+Settings are in the `[term]` section: `font` (0-4 or the path of an `.fvf` font file), `fg` and `bg` (colors 0-15),
 `scrollback` (lines kept, up to 100000), `cursor_color` (0-15, default 6),
 `cursor_shape` (`block`, `underline` or `bar`), `cursor_blink` (`yes` or `no`),
 `inset_h` and `inset_v` (0-20, default 0: characters at the left, lines at the top and

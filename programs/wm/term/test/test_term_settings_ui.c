@@ -68,7 +68,7 @@ static int result = -1;
 static void run_in_callback(int id, void *user)
 {
     (void)id;
-    ts_config cfg = { .fg = 15, .bg = 0, .cursor_color = 6, .scrollback = 1000 };
+    ts_config cfg = { .font = "0", .fg = 15, .bg = 0, .cursor_color = 6, .scrollback = 1000 };
     result = term_settings_run(user, &cfg);
 }
 

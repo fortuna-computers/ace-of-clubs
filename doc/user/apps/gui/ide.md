@@ -240,7 +240,7 @@ no SD card the write fails and nothing changes). **Cancel** drops everything.
 
 | Page | Setting | Key (default) |
 |---|---|---|
-| Editor | Font (Change...: the font dialog) | `font` (0, built-in fonts 0-4) |
+| Editor | Font (Change...: the font dialog) | `font` (0; a built-in font 0-4 or the path of an `.fvf` file) |
 | | Tab width | `tab_width` (4, 1-16) |
 | | Insert spaces for Tab | `tab_spaces` (yes) |
 | | Vi mode (the status bar shows the mode) | `vi` (no) |

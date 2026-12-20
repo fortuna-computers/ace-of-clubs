@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "ui.h"
+#include "ui_font.h"
 #include "zmap.h"
 #include "zpick.h"
 #include "zscreen.h"
@@ -26,7 +27,8 @@ extern char **environ;
 static struct {
     ui_window *win;
     ui_widget *screen;
-    int font;
+    int font;                   // the slot of font_name (ui_font_load)
+    char font_name[UI_FONT_NAME_MAX];   // "0".."4" or an .fvf path: what [frotz] font holds
     int keys[KEYQ], nkeys;
     int line_pending, ended;
     ui_widget *pick_list;       // the story list while the picker runs (NULL otherwise)
@@ -36,26 +38,31 @@ static struct {
 
 // ---- Config --------------------------------------------------------------------------------------
 
-static int config_font(void)
+// [frotz] font: "0".."4" or the absolute path of an .fvf file (ui_font.h); else "0", with a warning.
+static void config_font(char *out, size_t size)
 {
     char buf[ACE_CONFIG_VALUE_MAX + 1];
-    char *end;
+    snprintf(out, size, "0");
     if (ace_config_get("frotz", "font", "", buf, sizeof buf) != 0 || buf[0] == '\0')
-        return 0;
-    long v = strtol(buf, &end, 10);
-    if (*end != '\0' || v < 0 || v > 4) {
-        fprintf(stderr, "frotz: [frotz] font = %s: want 0..4, using 0\n", buf);
-        return 0;
-    }
-    return (int)v;
+        return;
+    bool builtin = buf[0] >= '0' && buf[0] <= '4' && buf[1] == '\0';
+    if ((builtin || buf[0] == '/') && strlen(buf) < size)
+        memcpy(out, buf, strlen(buf) + 1);   // (not snprintf: the buffers differ in size)
+    else
+        fprintf(stderr, "frotz: [frotz] font = %s: want 0..4 or a font file path, using 0\n", buf);
 }
 
-static void remember_font(int f)
+static void remember_font(const char *name)
 {
-    char v[8];
-    snprintf(v, sizeof v, "%d", f);
-    if (ace_config_set("frotz", "font", v) != 0)
+    if (ace_config_set("frotz", "font", name) != 0)
         fprintf(stderr, "frotz: can't save [frotz] font: %s\n", strerror(errno));
+}
+
+// The slot for a font name; 0 when it does not load (ui_font_load logs why).
+static int font_slot(const char *name)
+{
+    int slot = ui_font_load(name);
+    return slot >= 0 ? slot : 0;
 }
 
 // ---- Keys and menus --------------------------------------------------------------------------------
@@ -194,10 +201,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         break;
     case M_PASTE: paste(); break;
     case M_FONT: {
-        int f = z.font;
-        if (ui_font_dialog_run(z.win, NULL, &f) == UI_ID_OK && f != z.font) {
-            z.font = f;
-            zs_set_font(z.screen, f);
+        char f[UI_FONT_NAME_MAX];
+        snprintf(f, sizeof f, "%s", z.font_name);
+        if (ui_font_dialog_run(z.win, NULL, f, sizeof f) == UI_ID_OK && strcmp(f, z.font_name) != 0) {
+            snprintf(z.font_name, sizeof z.font_name, "%s", f);
+            z.font = font_slot(f);
+            zs_set_font(z.screen, z.font);
             remember_font(f);
         }
         break;
@@ -240,7 +249,8 @@ int zui_open(const char *title)
         fprintf(stderr, "frotz: can't reach the window manager: %s\n", strerror(errno));
         return -1;
     }
-    z.font = config_font();
+    config_font(z.font_name, sizeof z.font_name);
+    z.font = font_slot(z.font_name);
     z.win = ui_window_new(title, WIN_W, WIN_H, UI_RESIZABLE);
     z.screen = z.win ? zs_new(z.win, 0, 0, WIN_W, WIN_H, z.font) : NULL;
     if (z.screen == NULL) {

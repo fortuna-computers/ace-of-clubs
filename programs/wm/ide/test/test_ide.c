@@ -90,7 +90,7 @@ static void test_conf(void)
 {
     ide_conf d, c;
     ide_conf_defaults(&d);
-    CHECK(d.font == 0 && d.tab_width == 4 && d.tab_spaces && !d.vi && d.auto_indent);
+    CHECK(strcmp(d.font, "0") == 0 && d.tab_width == 4 && d.tab_spaces && !d.vi && d.auto_indent);
     CHECK(d.line_numbers && d.brackets && d.folding && !d.tree_right && d.toolbar && d.statusbar);
     CHECK(d.output_height == 120 && d.save_before_run && d.clear_output && !d.reopen);
     CHECK(d.md_open == IDE_MD_ASK && d.color[1] == -1);
@@ -115,7 +115,7 @@ static void test_conf(void)
     c2_set("color_string", "16", &g); c2_set("tree_side", "up", &g); c2_set("md_open", "no", &g);
     c2_set("output_height", "5", &g); c2_set("tab_spaces", "no", &g);
     ide_conf_load(&c, &gops);
-    CHECK(c.tab_width == 4 && c.font == 0 && !c.vi && c.color[3] == -1 && !c.tree_right);
+    CHECK(c.tab_width == 4 && strcmp(c.font, "0") == 0 && !c.vi && c.color[3] == -1 && !c.tree_right);
     CHECK(c.md_open == IDE_MD_ASK && c.output_height == 120 && !c.tab_spaces);
 
     // save: only what changed; a color back to the default is unset
@@ -142,7 +142,7 @@ static void test_conf(void)
     ide_recent_ops fops = { c2_get, c2_fail, &s };
     const char *failed = NULL;
     ide_conf z = d;
-    z.vi = true; z.font = 2;
+    z.vi = true; strcpy(z.font, "2");
     CHECK(ide_conf_save(&z, &d, &fops, &failed) == -1 && failed != NULL && !strcmp(failed, "vi"));
     CHECK(ide_conf_default_color(1) == 3 && ide_conf_default_color(99) == 0);
 }

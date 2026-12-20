@@ -1026,22 +1026,25 @@ const char *ui_input_box_text(ui_window *box);
 int ui_input_box_run(ui_window *owner, const char *title, const char *prompt,
                      const char *initial, unsigned flags, char *buf, size_t size);
 
-// ---- Font dialog (task 9.2.20) ---------------------------------------------
-// A font dialog (a dialog) over owner (NULL: centered on the screen): a list
-// of the built-in fonts, a preview of sample text in the selected font, OK
-// (default) and Cancel. initial (0-4) is selected first; title NULL: "Font".
-// Enter or a double-click on a row: OK; Esc and the close box: Cancel.
-// cb (may be NULL) is the UI_DIALOG_DONE callback. NULL and errno on failure
-// (EINVAL: initial out of range).
-ui_window *ui_font_dialog(ui_window *owner, const char *title, int initial,
+// ---- Font dialog (tasks 9.2.20, 18.5.2c) ----------------------------------
+// A font dialog (a dialog) over owner (NULL: centered on the screen) working on font
+// names (ui_font.h: "0".."4" or the path of an .fvf file): a list of ui_font_list's fonts
+// shown by ui_font_display_name, a preview of sample text in the selected one (loaded
+// with ui_font_load), Browse... (the Open file dialog filtered to *.fvf; the file joins the
+// list and is selected), OK (default) and Cancel. initial is selected first; a name not
+// in the folders is added as the first row. title NULL: "Font". Enter or a double-click
+// on a row: OK; Esc and the close box: Cancel. cb (may be NULL) is the UI_DIALOG_DONE
+// callback. NULL and errno on failure (EINVAL: initial NULL or neither 0-4 nor an
+// absolute path).
+ui_window *ui_font_dialog(ui_window *owner, const char *title, const char *initial,
                           ui_cb cb, void *user);
-// The selected font (0-4), valid until its UI_DIALOG_DONE callback returns;
-// -1 and EINVAL for anything but a live font dialog.
-int ui_font_dialog_font(ui_window *dlg);
-// Blocking (ui_dialog_run): *font is the initial pick; with UI_ID_OK the pick
-// is written into it, untouched otherwise. The result, or -1 and errno
-// (EINVAL: font NULL or *font out of range).
-int ui_font_dialog_run(ui_window *owner, const char *title, int *font);
+// The selected font name, valid until its UI_DIALOG_DONE callback returns; NULL and
+// EINVAL for anything but a live font dialog.
+const char *ui_font_dialog_font(ui_window *dlg);
+// Blocking (ui_dialog_run): font is the initial pick; with UI_ID_OK the pick is written
+// into it (size bytes), untouched otherwise. The result, or -1 and errno (EINVAL: font NULL,
+// not NUL-ended in size, or a bad name; ENAMETOOLONG: the pick does not fit).
+int ui_font_dialog_run(ui_window *owner, const char *title, char *font, size_t size);
 
 // ---- Find dialog (task 9.4d2) ----------------------------------------------
 #define UI_FIND_CASE 0x01   // match case (else ASCII letters fold)

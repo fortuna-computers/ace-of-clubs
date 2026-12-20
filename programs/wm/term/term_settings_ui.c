@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ui_font.h"
+
 
 static struct {
     ui_window *dlg;
@@ -65,16 +67,25 @@ static void on_color(ui_widget *w, int event, void *arg, void *user)
     show_scheme();
 }
 
+// The font label shows the font's short name.
+static void show_font(void)
+{
+    char text[TS_FONT_MAX + 16];
+    ui_font_display_name(d.cfg.font, text, sizeof text);
+    ui_widget_set_text(d.font_name, text);
+}
+
 static void on_font(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w;
     (void)event;
     (void)arg;
     (void)user;
-    int font = d.cfg.font;
-    if (ui_font_dialog_run(d.dlg, "Terminal Font", &font) == UI_ID_OK) {
-        d.cfg.font = font;
-        ui_widget_set_text(d.font_name, ts_font_names[font]);
+    char font[TS_FONT_MAX];
+    snprintf(font, sizeof font, "%s", d.cfg.font);
+    if (ui_font_dialog_run(d.dlg, "Terminal Font", font, sizeof font) == UI_ID_OK) {
+        snprintf(d.cfg.font, sizeof d.cfg.font, "%s", font);
+        show_font();
     }
 }
 
@@ -135,7 +146,9 @@ static bool build(void)
     ui_label_new(d.dlg, 10, 14, 96, 16, "Scheme:");
     d.scheme = ui_dropdown_new(d.dlg, 112, 10, 200, 0);
     ui_label_new(d.dlg, 10, 46, 96, 16, "Font:");
-    d.font_name = ui_label_new(d.dlg, 112, 46, 130, 16, ts_font_names[d.cfg.font]);
+    d.font_name = ui_label_new(d.dlg, 112, 46, 130, 16, "");
+    if (d.font_name != NULL)
+        show_font();
     ui_widget *change = ui_button_new(d.dlg, 250, 42, 96, 24, "Change...");
     for (int i = 0; i < 3; i++) {
         int y = 78 + 32 * i;

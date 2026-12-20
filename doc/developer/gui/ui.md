@@ -195,24 +195,31 @@ into `buf` on `UI_ID_OK` (the field's limit is `size - 1` bytes).
 ### Font dialog
 
 ```c fragment
-ui_window *ui_font_dialog(ui_window *owner, const char *title, int initial,
+ui_window *ui_font_dialog(ui_window *owner, const char *title, const char *initial,
                           ui_cb cb, void *user);
-int ui_font_dialog_font(ui_window *dlg);
-int ui_font_dialog_run(ui_window *owner, const char *title, int *font);
+const char *ui_font_dialog_font(ui_window *dlg);
+int ui_font_dialog_run(ui_window *owner, const char *title, char *font, size_t size);
 ```
 
-A **font dialog** lists the card's built-in fonts (0-4: Fortuna 7x14, Toshiba
-8x15, VGA 8x16, IBM 8x16, Tiny5 6x9), with a preview of two lines of sample
-text in the selected one, and OK (the default) and Cancel. `initial` (0-4) is
-selected first; `title` `NULL` is "Font". Enter or a double-click on a row is
-OK; Esc and the close box are Cancel. `ui_font_dialog` returns the dialog and
-calls `cb` (the `UI_DIALOG_DONE` callback, may be `NULL`) when it ends; inside
-`cb`, `ui_font_dialog_font` gives the pick (0-4). It returns -1 and `EINVAL`
-for anything that is not a live font dialog, and `ui_font_dialog` fails with
-`EINVAL` when `initial` is out of range. `ui_font_dialog_run` blocks: `*font`
-is the initial pick, written with the new one on `UI_ID_OK` and left alone
-otherwise; it returns the result, or -1 and `EINVAL` for a `NULL` `font` or
-one out of range.
+A **font dialog** works on font *names* ([ui_font.h](ui-font.md): `"0"` to `"4"` for
+the built-in fonts, or the absolute path of an `.fvf` file). It lists the fonts of
+`ui_font_list` (the built-in ones, then `/sys/fonts` and `/sd/fonts`) by their short
+names ("Fortuna 7x14", "Terminus 10x20"), with a preview of three lines of sample text
+in the selected one (loaded with `ui_font_load`; a file that does not load previews in
+font 0), **Browse...**, OK (the default) and Cancel. Browse... opens the Open file
+dialog filtered to `*.fvf`: the file picked joins the list and is selected. `initial` is
+selected first; a name that is not in the folders (a file somewhere else) is added as
+the first row. `title` `NULL` is "Font". Enter or a double-click on a row is OK; Esc and
+the close box are Cancel. `ui_font_dialog` returns the dialog and calls `cb` (the
+`UI_DIALOG_DONE` callback, may be `NULL`) when it ends; inside `cb`, `ui_font_dialog_font`
+gives the pick, valid until `cb` returns. It returns `NULL` and `EINVAL` for anything that is
+not a live font dialog, and `ui_font_dialog` fails with `EINVAL` when `initial` is `NULL` or
+neither `"0"`-`"4"` nor an absolute path. `ui_font_dialog_run` blocks: `font` (a buffer of
+`size` bytes) is the initial pick, written with the new name on `UI_ID_OK` and left alone
+otherwise; it returns the result, or -1 and `EINVAL` for a `NULL` or not NUL-ended `font`
+or a bad name, `ENAMETOOLONG` when the pick does not fit. The names it stores are what the
+programs keep in their configuration; turn one into a slot for `ui_widget_set_font` with
+`ui_font_load`.
 
 ### Find and Replace dialog
 

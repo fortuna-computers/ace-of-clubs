@@ -37,7 +37,7 @@ changes (undoing back to the saved text does not clear it).
   Replace searches down only.
 - **Go To** (Ctrl+G) asks for a line number. It is greyed while Word Wrap is on.
 - **Time/Date** (F5) inserts `HH:MM YYYY-MM-DD` (local time) over the selection.
-- **Font** picks one of the built-in fonts (0-4) for the text.
+- **Font** picks the font of the text: a built-in font, a font of `/sys/fonts` or `/sd/fonts`, or any `.fvf` file with Browse....
 
 Whole words are runs of ASCII letters, digits, `_` and any non-ASCII
 character. Without Match case, only ASCII letters fold.

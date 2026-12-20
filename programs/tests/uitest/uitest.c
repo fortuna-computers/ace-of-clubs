@@ -1247,12 +1247,12 @@ static void end_with_ok(int id, void *user)
 }
 
 static char box_text[64];
-static int box_font = -1;
+static char box_font[128];
 
 static void keep_font(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event, (void)arg, (void)user;
-    box_font = ui_font_dialog_font(w);   // readable inside the callback
+    snprintf(box_font, sizeof box_font, "%s", ui_font_dialog_font(w));   // readable inside the callback
 }
 
 static void end_with_cancel(int id, void *user)
@@ -1301,7 +1301,7 @@ static void test_boxes(void)
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
 
     // The font dialog: modal, owned, focused and centered like the message box.
-    ui_window *fd = ui_font_dialog(owner, "uitest font", 2, keep_font, NULL);
+    ui_window *fd = ui_font_dialog(owner, "uitest font", "2", keep_font, NULL);
     CHECK(fd != NULL);
     pump(300);
     CHECK(wm_sync() == 0 && list());
@@ -1311,11 +1311,11 @@ static void test_boxes(void)
     if (o != NULL && w != NULL) {
         CHECK(w->modal && w->owner_window == o->id && w->focused);
         CHECK(w->r.w <= 640 && w->r.h <= 200);
-        // The dialog is 546 px wide: clamped to the screen rather than centered when the owner is off-center.
+        // The dialog is wide: clamped to the screen rather than centered when the owner is off-center.
         CHECK(w->r.x >= 0 && w->r.y >= 0 && w->r.x + w->r.w <= 640 && w->r.y + w->r.h <= 480);
     }
     ui_timer(100, false, end_with_ok, fd);
-    CHECK(ui_dialog_run(fd) == UI_ID_OK && box_font == 2);
+    CHECK(ui_dialog_run(fd) == UI_ID_OK && strcmp(box_font, "2") == 0);
     pump(100);
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
 

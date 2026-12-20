@@ -8,11 +8,11 @@
 #include <sys/stat.h>
 
 #include "ide.h"
+#include "ui_font.h"
 
 enum { P_EDITOR, P_COLORS, P_LAYOUT, P_RUN, P_FILES, P_COUNT };
 
 static const char *const page_name[P_COUNT] = { "Editor", "Colors", "Layout", "Run", "Files" };
-static const char *const font_name[5] = { "Fortuna 7x14", "Toshiba 8x15", "VGA 8x16", "IBM 8x16", "Tiny5 6x9" };
 static const char *const class_label[IDE_CONF_CLASSES] = {
     "Normal text", "Keywords", "Built-in names", "Strings", "Numbers", "Comments", "Operators",
     "Headings", "Emphasis", "Code spans", "Links", "Types",
@@ -30,8 +30,16 @@ static struct {
     ui_widget *tree[2], *toolbar, *statusbar, *out_height;
     ui_widget *save, *clear, *lua;
     ui_widget *md[3], *reopen;
-    int font;
+    char font[IDE_PATH_MAX];   // the font name being edited
 } d;
+
+// The font label shows the font's short name.
+static void show_font(void)
+{
+    char text[IDE_PATH_MAX + 16];
+    ui_font_display_name(d.font, text, sizeof text);
+    ui_widget_set_text(d.font_name, text);
+}
 
 static void select_page(int p)
 {
@@ -46,8 +54,8 @@ static void load_page(int p, const ide_conf *c)
     switch (p) {
     case P_EDITOR: {
         const bool on[6] = { c->tab_spaces, c->vi, c->auto_indent, c->line_numbers, c->brackets, c->folding };
-        d.font = c->font;
-        ui_widget_set_text(d.font_name, font_name[c->font]);
+        snprintf(d.font, sizeof d.font, "%s", c->font);
+        show_font();
         snprintf(t, sizeof t, "%d", c->tab_width);
         ui_widget_set_text(d.tab_width, t);
         for (int i = 0; i < 6; i++)
@@ -103,7 +111,7 @@ static bool read_all(ide_conf *c)
     if (!read_int(d.tab_width, "Tab width", 1, 16, &c->tab_width)
         || !read_int(d.out_height, "Output height", 48, 1024, &c->output_height))
         return false;
-    c->font = d.font;
+    snprintf(c->font, sizeof c->font, "%s", d.font);
     bool *flag[6] = { &c->tab_spaces, &c->vi, &c->auto_indent, &c->line_numbers, &c->brackets, &c->folding };
     for (int i = 0; i < 6; i++)
         *flag[i] = ui_check_get(d.chk[i]);
@@ -170,10 +178,11 @@ static void on_tab(ui_widget *w, int event, void *arg, void *user)
 static void on_font(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)event; (void)arg; (void)user;
-    int f = d.font;
-    if (ui_font_dialog_run(d.dlg, "Editor Font", &f) == UI_ID_OK) {
-        d.font = f;
-        ui_widget_set_text(d.font_name, font_name[f]);
+    char f[IDE_PATH_MAX];
+    snprintf(f, sizeof f, "%s", d.font);
+    if (ui_font_dialog_run(d.dlg, "Editor Font", f, sizeof f) == UI_ID_OK) {
+        snprintf(d.font, sizeof d.font, "%s", f);
+        show_font();
     }
 }
 

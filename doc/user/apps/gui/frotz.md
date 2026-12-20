@@ -101,5 +101,5 @@ and it says so. The story's own `script` command writes a transcript the same wa
 
 ## Settings
 
-`frotz.font` in the [configuration](../../configuration.md): the font number 0-4, saved when
+`frotz.font` in the [configuration](../../configuration.md): the font: a number 0-4 or the path of an `.fvf` font file, saved when
 changed from View > Font....

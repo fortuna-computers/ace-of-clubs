@@ -54,6 +54,7 @@
 #include <string.h>
 #include <strings.h>
 #include <ui.h>
+#include <ui_font.h>
 #include <ui_code.h>
 #include <ui_view.h>
 #include <wm_client.h>
@@ -794,17 +795,19 @@ static void open_input(ui_widget *w, int event, void *arg, void *user)
     ui_widget_set_text(dialog_label, text);
 }
 
-static int sample_font;
+static char sample_font[128] = "0";
 
 static void open_font(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event, (void)arg;
-    int font = sample_font;
-    int r = ui_font_dialog_run(ui_widget_window(w), "Font", &font);
+    char font[sizeof sample_font];
+    snprintf(font, sizeof font, "%s", sample_font);
+    int r = ui_font_dialog_run(ui_widget_window(w), "Font", font, sizeof font);
     if (r == UI_ID_OK)
-        sample_font = font;
+        snprintf(sample_font, sizeof sample_font, "%s", font);
     ui_widget *label = user;
-    ui_widget_set_font(label, sample_font);
+    int slot = ui_font_load(sample_font);
+    ui_widget_set_font(label, slot >= 0 ? slot : 0);
     ui_widget_set_text(label, r == UI_ID_OK ? "Font: OK, this is the sample" : "Font: not changed");
 }
 

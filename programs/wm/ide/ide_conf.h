@@ -15,7 +15,7 @@ typedef enum { IDE_MD_ASK, IDE_MD_EDITOR, IDE_MD_VIEWER } ide_md_open;
 
 typedef struct {
     // Editor
-    int font;                       // built-in font 0-4
+    char font[IDE_PATH_MAX];        // a font name (ui_font.h): "0".."4" or the path of an .fvf file
     int tab_width;                  // 1-16
     bool tab_spaces, vi, auto_indent, line_numbers, brackets, folding;
     // Colors: palette 0-15 per syntax class, -1 = the editor's default

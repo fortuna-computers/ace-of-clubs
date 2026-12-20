@@ -23,8 +23,9 @@ list on the right with the reading pane under it, and a status line. The
 list has the columns mark (`*` unread, `!` flagged), From, Subject and
 Date. When the server has more, the last row is "Load older messages".
 
-Menus: **Mail** (Refresh, F5; Options...; Quit), **Message** (Load older
-messages, Save attachment, Stop saving) and **View** (Prefer HTML).
+Menus: **Mail** (Refresh, F5; Options...; Quit), **Message** (Mark unread,
+Flag, Archive, Move to..., Delete, Load older messages, Save attachment, Stop
+saving) and **View** (Prefer HTML).
 The open folder is synced every `check` minutes (0 turns it off).
 
 ## Reading
@@ -50,6 +51,23 @@ saved, decoded, with the progress in the status line; Message > Stop saving
 cancels it and removes the half-written file. Up to 16 attachments are
 listed. Other links in a message are not opened: the status line shows
 where they point.
+
+## Actions
+
+They work on the selected message and show at once in the list; the server
+is told in the background.
+
+| Command | Key | What it does |
+|---|---|---|
+| Mark unread / Mark read | Ctrl+U | Toggles `\Seen` (the `*` mark). |
+| Flag / Remove flag | Ctrl+L | Toggles `\Flagged` (the `!` mark). |
+| Archive | A | Moves the message to the archive folder: the server's Archive folder, else its "All Mail" (Gmail: this is how a message leaves the INBOX), else a folder called `Archive`. With none, the item says "no archive folder" and is dimmed; it is dimmed too in the archive folder itself. |
+| Move to... | Ctrl+M | Opens the folder tree; pick a folder and OK. Folders the server cannot open are shown dimmed and can't be chosen, nor can the open folder. |
+| Delete | Del | Moves the message to the Trash (the server's Trash folder, `[Gmail]/Trash`, `Trash` or `INBOX.Trash`) after asking, unless Confirm Delete is off. In the Trash itself, or when the server has no Trash, it removes the message for good and always asks. |
+
+After a move, archive or delete the next message in the list is shown. If
+the server refuses, the status line says so and the list goes back to the
+server's state (the folder is loaded again).
 
 ## First run: Options
 

@@ -150,3 +150,31 @@ int folders_tree(const imap_folder_t *f, size_t n, fnode_t **out, size_t *nout)
     *out = o;
     return 0;
 }
+
+static const struct {
+    unsigned attrs[2];          // tried in this order (0: none)
+    const char *names[4];
+} roles[] = {
+    [FR_TRASH] = { { IMAP_L_TRASH, 0 }, { "[Gmail]/Trash", "Trash", "INBOX.Trash", NULL } },
+    [FR_ARCHIVE] = { { IMAP_L_ARCHIVE, IMAP_L_ALL }, { "Archive", NULL } },
+    [FR_DRAFTS] = { { IMAP_L_DRAFTS, 0 }, { "Drafts", "INBOX.Drafts", NULL } },
+    [FR_SENT] = { { IMAP_L_SENT, 0 }, { "Sent", "INBOX.Sent", NULL } },
+};
+
+int folders_find_role(const imap_folder_t *f, size_t n, folder_role_t role)
+{
+    if ((unsigned)role >= sizeof roles / sizeof roles[0])
+        return -1;
+    for (int a = 0; a < 2; a++) {
+        if (roles[role].attrs[a] == 0)
+            continue;
+        for (size_t i = 0; i < n; i++)
+            if ((f[i].attrs & roles[role].attrs[a]) && !(f[i].attrs & IMAP_L_NOSELECT))
+                return (int)i;
+    }
+    for (int k = 0; roles[role].names[k] != NULL; k++)
+        for (size_t i = 0; i < n; i++)
+            if (!(f[i].attrs & IMAP_L_NOSELECT) && strcasecmp(f[i].name, roles[role].names[k]) == 0)
+                return (int)i;
+    return -1;
+}

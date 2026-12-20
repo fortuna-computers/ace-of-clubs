@@ -1,6 +1,6 @@
 // mail: the e-mail client (tasks 17.4c1-c2): window, Options dialog, folders, message list,
 // reading (HTML or text, pictures of the message and from the web, attachments).
-// Actions and composing come in 17.4c3-c5.
+// Actions (flags, archive, move, delete: 17.4c3); composing comes in 17.4c4-c5.
 //
 //   mail
 //
@@ -24,6 +24,7 @@
 #include "image.h"
 #include "mail_conf.h"
 #include "mail_folders.h"
+#include "mail_move.h"
 #include "mail_net.h"
 #include "mail_options.h"
 #include "ui.h"
@@ -34,6 +35,7 @@
 #define TREE_W 150
 #define LIST_H 150
 #define HID_F5 0x3E
+#define HID_DELETE 0x4C
 #define CACHE_ROOT "/sd/var/mail"
 #define MAX_DEPTH 16
 
@@ -41,7 +43,7 @@
 #define SAVE_TICK_MS 500
 #define IMG_PENDING_MAX 24
 
-enum { M_REFRESH = 1, M_OPTIONS, M_QUIT, M_MORE, M_HTML, M_STOP, M_SAVE0 = 100 };
+enum { M_REFRESH = 1, M_OPTIONS, M_QUIT, M_MORE, M_HTML, M_STOP, M_UNREAD, M_FLAG, M_ARCHIVE, M_MOVE, M_DELETE, M_SAVE0 = 100 };
 
 static struct {
     ui_window *win;
@@ -87,10 +89,19 @@ static bool have_account(void)
 
 // ---- Menus ---------------------------------------------------------------------------------
 
+static uint32_t selected_uid(void);
+static const cache_msg_t *cached(uint32_t uid);
+
+// The folder Archive moves to, -1: the server has none.
+static int archive_folder(void)
+{
+    return folders_find_role(app.folders, app.nfolders, FR_ARCHIVE);
+}
+
 static void send_menu(void)
 {
     static char labels[BODY_ATT_MAX][64];
-    wm_menu_item items[16 + BODY_ATT_MAX] = {
+    wm_menu_item items[24 + BODY_ATT_MAX] = {
         { 0, 0, 0, 0, 0, "Mail" },
         { 1, 0, M_REFRESH, 0, WM_KEY_HID(HID_F5), "Refresh" },
         { 1, 0, M_OPTIONS, 0, 0, "Options..." },
@@ -101,6 +112,20 @@ static void send_menu(void)
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
     };
     size_t n = 8;
+    uint32_t sel = app.cur >= 0 ? selected_uid() : 0;
+    const cache_msg_t *m = sel != 0 ? cached(sel) : NULL;
+    int off = m == NULL ? WM_MENU_DISABLED : 0;
+    int arch = archive_folder();
+    bool can_archive = m != NULL && arch >= 0 && arch != app.cur;
+    items[n++] = (wm_menu_item){ 1, off, M_UNREAD, WM_MOD_CTRL, 'u',
+                                 m != NULL && !(m->flags & IMAP_F_SEEN) ? "Mark read" : "Mark unread" };
+    items[n++] = (wm_menu_item){ 1, off, M_FLAG, WM_MOD_CTRL, 'l',
+                                 m != NULL && (m->flags & IMAP_F_FLAGGED) ? "Remove flag" : "Flag" };
+    items[n++] = (wm_menu_item){ 1, can_archive ? 0 : WM_MENU_DISABLED, M_ARCHIVE, 0, 'a',
+                                 arch < 0 && app.nfolders > 0 ? "Archive (no archive folder)" : "Archive" };
+    items[n++] = (wm_menu_item){ 1, off, M_MOVE, WM_MOD_CTRL, 'm', "Move to..." };
+    items[n++] = (wm_menu_item){ 1, off, M_DELETE, 0, WM_KEY_HID(HID_DELETE), "Delete" };
+    items[n++] = (wm_menu_item){ 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL };
     if (app.natts == 0)
         items[n++] = (wm_menu_item){ 1, WM_MENU_DISABLED, M_SAVE0, 0, 0, "Save attachment..." };
     for (size_t i = 0; i < app.natts; i++) {
@@ -553,6 +578,38 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     }
 }
 
+// An action's answer. Success needs nothing (the list changed when it was asked for). A
+// failure says so and brings the server's state back: a sync restores flags and drops what the
+// server no longer has; a message removed here but still there is fetched again by
+// starting the folder's cache over.
+static void action_done(const net_result_t *r, bool current)
+{
+    if (r->err == 0)
+        return;
+    char text[340];
+    snprintf(text, sizeof text, "%s (the list will show the server's state again)", r->msg);
+    if (r->err == EACCES)
+        error_status(r);
+    else
+        say(text);
+    if (r->kind == NJ_FLAGS) {
+        if (current)
+            sync_folder();
+        return;
+    }
+    if (current) {
+        cache_reset(&app.cache, app.cache.uidvalidity);
+        save_cache();
+        fill_list();
+        sync_folder();
+        say(text);
+    } else {
+        char path[320];
+        if (cache_path(path, sizeof path, CACHE_ROOT, app.conf.user, r->folder) == 0)
+            remove(path);
+    }
+}
+
 static void on_result(int fd, short revents, void *user)
 {
     (void)fd; (void)revents; (void)user;
@@ -624,11 +681,141 @@ static void on_result(int fd, short revents, void *user)
         case NJ_SAVE:
             save_done(r);
             break;
+        case NJ_FLAGS:
+        case NJ_MOVE:
+        case NJ_DELETE:
+            action_done(r, current);
+            break;
         case NJ_TEST:
             break;
         }
         net_result_free(r);
     }
+}
+
+// ---- Actions on the selected message (17.4c3) -----------------------------------------------
+
+static void action_job(net_kind_t kind, uint32_t uid, const char *status)
+{
+    net_job_t j = { .kind = kind, .uid = uid };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    submit(&j, status);
+}
+
+// Adds or removes one flag, at once in the list and the cache, then on the server.
+static void set_flag(uint32_t uid, uint32_t bit, const char *name, bool add, const char *status)
+{
+    const cache_msg_t *m = cached(uid);
+    if (m == NULL)
+        return;
+    cache_set_flags(&app.cache, uid, add ? m->flags | bit : m->flags & ~bit);
+    save_cache();
+    refill_keep_selection();
+    net_job_t j = { .kind = NJ_FLAGS, .uid = uid, .add = add };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    snprintf(j.flags, sizeof j.flags, "%s", name);
+    submit(&j, status);
+}
+
+// The message is gone from the folder: drop it from the list and the cache and show the one
+// that takes its place (the next row, else the last).
+static void remove_and_advance(uint32_t uid)
+{
+    int row = row_of(uid);
+    cache_remove(&app.cache, uid);
+    save_cache();
+    clear_message();
+    fill_list();
+    int last = ui_list_count(app.list) - 1;
+    if (last >= 0 && (uint32_t)ui_list_data(app.list, last) == 0)
+        last--;                     // not the "Load older messages" row
+    if (row > last)
+        row = last;
+    if (row >= 0) {
+        ui_list_select(app.list, row, true);
+        uint32_t next = selected_uid();
+        if (next != 0 && next != app.shown)
+            show_message(next);
+    }
+    send_menu();
+}
+
+static void do_unread(void)
+{
+    uint32_t uid = selected_uid();
+    const cache_msg_t *m = uid != 0 ? cached(uid) : NULL;
+    if (m == NULL || app.cur < 0)
+        return;
+    bool seen = m->flags & IMAP_F_SEEN;
+    set_flag(uid, IMAP_F_SEEN, "\\Seen", !seen, seen ? "Marked unread." : "Marked read.");
+}
+
+static void do_flag(void)
+{
+    uint32_t uid = selected_uid();
+    const cache_msg_t *m = uid != 0 ? cached(uid) : NULL;
+    if (m == NULL || app.cur < 0)
+        return;
+    bool on = m->flags & IMAP_F_FLAGGED;
+    set_flag(uid, IMAP_F_FLAGGED, "\\Flagged", !on, on ? "Flag removed." : "Flagged.");
+}
+
+static void move_to(uint32_t uid, int dest)
+{
+    net_job_t j = { .kind = NJ_MOVE, .uid = uid };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    snprintf(j.dest, sizeof j.dest, "%s", app.folders[dest].raw);
+    char t[320];
+    snprintf(t, sizeof t, "Moving to %.200s...", app.folders[dest].name);
+    remove_and_advance(uid);
+    submit(&j, t);
+}
+
+static void do_archive(void)
+{
+    uint32_t uid = selected_uid();
+    int arch = archive_folder();
+    if (uid == 0 || app.cur < 0)
+        return;
+    if (arch < 0) {
+        say("No archive folder on this server.");
+        return;
+    }
+    if (arch != app.cur)
+        move_to(uid, arch);
+}
+
+static void do_move(void)
+{
+    uint32_t uid = selected_uid();
+    if (uid == 0 || app.cur < 0)
+        return;
+    int dest = move_pick(app.win, app.folders, app.nfolders, app.cur);
+    if (dest >= 0 && dest != app.cur)
+        move_to(uid, dest);
+}
+
+// Delete goes to the Trash; in the Trash itself, or with no Trash on the server, it removes
+// the message for good and always asks.
+static void do_delete(void)
+{
+    uint32_t uid = selected_uid();
+    if (uid == 0 || app.cur < 0)
+        return;
+    int trash = folders_find_role(app.folders, app.nfolders, FR_TRASH);
+    bool for_good = trash < 0 || trash == app.cur;
+    if (for_good || app.conf.confirm_delete) {
+        const char *q = for_good ? "Delete this message for good? It can't be brought back."
+                                 : "Move this message to the Trash?";
+        if (ui_message_box_run(app.win, "Delete", q, UI_MB_YES_NO | UI_MB_QUESTION) != UI_ID_YES)
+            return;
+    }
+    if (!for_good) {
+        move_to(uid, trash);
+        return;
+    }
+    remove_and_advance(uid);
+    action_job(NJ_DELETE, uid, "Deleting...");
 }
 
 // ---- Session and events --------------------------------------------------------------------
@@ -725,6 +912,11 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_STOP:
         net_stop_job();
         break;
+    case M_UNREAD: do_unread(); break;
+    case M_FLAG: do_flag(); break;
+    case M_ARCHIVE: do_archive(); break;
+    case M_MOVE: do_move(); break;
+    case M_DELETE: do_delete(); break;
     case M_HTML:
         app.conf.html = !app.conf.html;
         ace_config_set("mail", "html", app.conf.html ? "yes" : "no");
@@ -759,6 +951,7 @@ static void on_list(ui_widget *w, int event, void *arg, void *user)
     } else if (uid != app.shown) {
         show_message(uid);
     }
+    send_menu();
 }
 
 // ---- Layout --------------------------------------------------------------------------------

@@ -468,6 +468,28 @@ static void do_save(const net_job_t *j, net_result_t *r)
     atomic_store(&g.progress, 0);
 }
 
+// FLAGS, MOVE and DELETE act on one message of the job's folder. The UI has already changed
+// its list; a failure is said in the status line and the next SYNC restores the server's state.
+static void do_action(const net_job_t *j, net_result_t *r)
+{
+    if (!select_ok(j->folder, r))
+        return;
+    char set[16];
+    snprintf(set, sizeof set, "%u", (unsigned)j->uid);
+    errno = 0;
+    int rc;
+    const char *what;
+    switch (j->kind) {
+    case NJ_FLAGS: rc = imap_store_flags(g.imap, set, j->flags, j->add); what = "can't change the flags"; break;
+    case NJ_MOVE: rc = imap_move(g.imap, set, j->dest); what = "can't move the message"; break;
+    default: rc = imap_delete(g.imap, set); what = "can't delete the message"; break;
+    }
+    if (rc < 0) {
+        fail(r, what, g.imap);
+        after_fail(r);
+    }
+}
+
 // Tries the job's own account on a connection of its own: log in, log out.
 static void do_test(const net_job_t *j, net_result_t *r)
 {
@@ -504,6 +526,9 @@ static void run_job(const net_job_t *j, net_result_t *r)
     case NJ_BODY: do_body(j, r); break;
     case NJ_PART: do_part(j, r); break;
     case NJ_SAVE: do_save(j, r); break;
+    case NJ_FLAGS:
+    case NJ_MOVE:
+    case NJ_DELETE: do_action(j, r); break;
     case NJ_TEST: break;
     }
 }

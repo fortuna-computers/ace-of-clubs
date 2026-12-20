@@ -19,4 +19,13 @@ typedef struct {
 // gets a row for it (folder -1). *out is allocated (free()). 0, or -1 with errno (ENOMEM).
 int folders_tree(const imap_folder_t *f, size_t n, fnode_t **out, size_t *nout);
 
+// The special folders the actions use.
+typedef enum { FR_TRASH, FR_ARCHIVE, FR_DRAFTS, FR_SENT } folder_role_t;
+
+// The index in f of the folder that plays the role, or -1. First the server's LIST attribute
+// (Archive: \Archive, else \All), then the usual names: Trash "[Gmail]/Trash", "Trash",
+// "INBOX.Trash"; Archive "Archive"; Drafts "Drafts", "INBOX.Drafts"; Sent "Sent", "INBOX.Sent"
+// (case-blind, on the decoded name). A \Noselect folder never plays a role.
+int folders_find_role(const imap_folder_t *f, size_t n, folder_role_t role);
+
 #endif

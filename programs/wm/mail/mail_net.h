@@ -20,6 +20,9 @@ typedef enum {
     NJ_BODY,        // the structure, the header and the raw text part of one message (17.4c2)
     NJ_PART,        // one part, raw (an image of the message)
     NJ_SAVE,        // one attachment, decoded, into a file
+    NJ_FLAGS,       // add or remove flags of one message (17.4c3)
+    NJ_MOVE,        // move one message to another folder
+    NJ_DELETE,      // remove one message for good (EXPUNGE)
 } net_kind_t;
 
 typedef struct {
@@ -37,6 +40,9 @@ typedef struct {
     char section[24];       // PART, SAVE: the part, its transfer encoding; SAVE: the file
     char encoding[24];
     char path[256];
+    char flags[32];         // FLAGS: "\\Seen", "\\Flagged" (what to add or remove)
+    bool add;               // FLAGS: add them (else remove)
+    char dest[256];         // MOVE: the raw name of the folder it goes to
     char host[128];         // TEST: the account to try (not the one of net_set_account)
     int port;
     char user[128];

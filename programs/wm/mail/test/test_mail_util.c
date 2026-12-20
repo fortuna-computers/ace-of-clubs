@@ -109,12 +109,53 @@ static void test_date(void)
     CHECK(mail_parse_internaldate("01-Foo-2026 00:00:00 +0000") == 0);
 }
 
+static void test_roles(void)
+{
+    imap_folder_t v[12];
+    size_t n = 0;
+    // Gmail: special-use attributes.
+    add(v, &n, "INBOX", '/', 0);
+    add(v, &n, "[Gmail]", '/', IMAP_L_NOSELECT);
+    add(v, &n, "[Gmail]/All Mail", '/', IMAP_L_ALL);
+    add(v, &n, "[Gmail]/Trash", '/', IMAP_L_TRASH);
+    add(v, &n, "[Gmail]/Drafts", '/', IMAP_L_DRAFTS);
+    add(v, &n, "[Gmail]/Sent Mail", '/', IMAP_L_SENT);
+    CHECK(folders_find_role(v, n, FR_TRASH) == 3);
+    CHECK(folders_find_role(v, n, FR_ARCHIVE) == 2);
+    CHECK(folders_find_role(v, n, FR_DRAFTS) == 4);
+    CHECK(folders_find_role(v, n, FR_SENT) == 5);
+    // \Archive wins over \All.
+    add(v, &n, "Old", '/', IMAP_L_ARCHIVE);
+    CHECK(folders_find_role(v, n, FR_ARCHIVE) == 6);
+
+    // Dovecot-like names, no attributes.
+    n = 0;
+    add(v, &n, "INBOX", '.', 0);
+    add(v, &n, "INBOX.Sent", '.', 0);
+    add(v, &n, "INBOX.trash", '.', 0);
+    add(v, &n, "INBOX.Drafts", '.', 0);
+    CHECK(folders_find_role(v, n, FR_TRASH) == 2);
+    CHECK(folders_find_role(v, n, FR_DRAFTS) == 3);
+    CHECK(folders_find_role(v, n, FR_SENT) == 1);
+    CHECK(folders_find_role(v, n, FR_ARCHIVE) == -1);
+
+    // Nothing special; a \Noselect "Trash" is no trash.
+    n = 0;
+    add(v, &n, "INBOX", '/', 0);
+    add(v, &n, "Trash", '/', IMAP_L_NOSELECT);
+    add(v, &n, "Stuff", '/', 0);
+    CHECK(folders_find_role(v, n, FR_TRASH) == -1);
+    CHECK(folders_find_role(v, 0, FR_SENT) == -1);
+    CHECK(folders_find_role(v, n, (folder_role_t)9) == -1);
+}
+
 int main(void)
 {
     test_gmail();
     test_dovecot();
     test_flat_and_empty();
     test_date();
+    test_roles();
     printf("%d passed, %d failed\n", passed, failed);
     return failed != 0;
 }

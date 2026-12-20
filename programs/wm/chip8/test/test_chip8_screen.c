@@ -27,6 +27,26 @@ static int diff(const ch8s_layout *l)
     return ch8s_diff(&st, &screen[0][0], CH8_W, l, colors, collect, NULL);
 }
 
+static void test_persist(void)
+{
+    static uint8_t cur[CH8_H][CH8_W], out[CH8_H][CH8_W];
+    ch8s_forget(&st);
+    memset(cur, 0, sizeof cur);
+    cur[2][3] = 1;
+    ch8s_persist(&st, &out[0][0], &cur[0][0], sizeof cur);
+    assert(out[2][3] == 1);
+    cur[2][3] = 0;                              // turned off: still shown for one frame
+    cur[2][4] = 2;
+    ch8s_persist(&st, &out[0][0], &cur[0][0], sizeof cur);
+    assert(out[2][3] == 1 && out[2][4] == 2);
+    ch8s_persist(&st, &out[0][0], &cur[0][0], sizeof cur);
+    assert(out[2][3] == 0 && out[2][4] == 2);   // gone on the next one
+    cur[2][4] = 0;
+    ch8s_forget(&st);                           // a reset forgets the old frame
+    ch8s_persist(&st, &out[0][0], &cur[0][0], sizeof cur);
+    assert(out[2][4] == 0);
+}
+
 static void test_layouts(void)
 {
     ch8s_layout a = ch8s_layout_for(CH8_CHIP8), b = ch8s_layout_for(CH8_XOCHIP);
@@ -121,6 +141,7 @@ static void test_help_rows(void)
 int main(void)
 {
     test_layouts();
+    test_persist();
     test_diff();
     test_chip8_sampling();
     test_keys();

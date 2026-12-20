@@ -56,6 +56,10 @@ The CHIP-8 keypad is the keys' positions on the left of the keyboard:
 The line at the bottom shows the ROM, the mode, the instructions per frame and
 `PAUSED`, and `F1 keys` at its right end.
 
+CHIP-8 draws sprites by XOR, so a moving sprite is erased and drawn again and blinks on a real
+machine. The window shows a pixel lit if it is lit now or was lit in the previous frame, so a
+pixel that goes off stays visible for one more frame (1/60 s) and the picture is steadier.
+
 ## The list
 
 Up and Down (Page Up, Page Down) move, Enter plays the ROM in the same window, Esc in a

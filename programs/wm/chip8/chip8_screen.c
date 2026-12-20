@@ -16,6 +16,17 @@ void ch8s_forget(ch8s_state *s)
 {
     memset(s->last, 0xFF, sizeof s->last);
     memset(s->prev, 0xFF, sizeof s->prev);
+    memset(s->before, 0, sizeof s->before);
+}
+
+void ch8s_persist(ch8s_state *s, uint8_t *out, const uint8_t *cur, size_t n)
+{
+    if (n > sizeof s->before)
+        n = sizeof s->before;
+    for (size_t i = 0; i < n; i++) {
+        out[i] = cur[i] | s->before[i];
+        s->before[i] = cur[i];
+    }
 }
 
 int ch8s_diff(ch8s_state *s, const uint8_t *cur, int pitch, const ch8s_layout *l,

@@ -268,10 +268,13 @@ static void draw(void *user)
         return;
     }
     ch8s_layout l = ch8s_layout_for(a.mode);
-    if (a.shown.last[0] == 0xFF && a.shown.prev[0] == 0xFF)
-        game_clear(0);                              // the border, once per full redraw
+    if (a.shown.prev[0] == 0xFF)
+        game_clear(0);                              // the border, in both buffers (18.10.3: the second
+                                                    // still held the ROM list and flashed it)
     a.frame_rects = 0;
-    ch8s_diff(&a.shown, &a.core.screen[0][0], CH8_W, &l, colors, rect_cb, NULL);
+    static uint8_t lit[CH8_H][CH8_W];               // this frame or the one before (18.10.2)
+    ch8s_persist(&a.shown, &lit[0][0], &a.core.screen[0][0], sizeof lit);
+    ch8s_diff(&a.shown, &lit[0][0], CH8_W, &l, colors, rect_cb, NULL);
     a.frames++;
     if ((unsigned)a.frame_rects > a.max_rects)
         a.max_rects = (unsigned)a.frame_rects;

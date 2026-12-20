@@ -3,6 +3,7 @@
 #ifndef CHIP8_SCREEN_H
 #define CHIP8_SCREEN_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct {
@@ -19,9 +20,15 @@ ch8s_layout ch8s_layout_for(int mode);
 // hold either the last frame or the one before (the library does not say which).
 typedef struct {
     uint8_t last[64 * 128], prev[64 * 128];   // a color per shown pixel; 0xFF unknown
+    uint8_t before[64 * 128];                 // the core's screen of the previous frame (persistence)
 } ch8s_state;
 
 void ch8s_forget(ch8s_state *s);              // the next diff draws everything (start, EXPOSE, reset)
+
+// Persistence (18.10.2): CHIP-8 draws by XOR, so a moving sprite is erased and redrawn and blinks.
+// Writes to `out` (n bytes) the plane-wise OR of `cur` and the previous frame's screen, then
+// remembers `cur`: a pixel turned off stays lit for one more frame. Feed `out` to ch8s_diff.
+void ch8s_persist(ch8s_state *s, uint8_t *out, const uint8_t *cur, size_t n);
 
 typedef void (*ch8s_rect_fn)(int x, int y, int w, int h, uint8_t color, void *user);
 

@@ -40,8 +40,8 @@ Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9
 - **2026-12-20, File types and sorting (18.2).** (Andre, planning interview.) List icons per file type,
   classified by the program that opens the file: the kinds follow `open_with`'s openers (text, binary,
   image, document, audio, Z-code story, CHIP-8 ROM, program, window program); `.mp3 .mod .xm` join
-  `.wav` under the player so audio shares one icon. Placeholders: the file icon recolored per kind (one
-  color each), to be replaced by real art later. The list classifies by name and the exec bit only (no
+  `.wav` under the player so audio shares one icon. Placeholders: one picture per kind in the file icon's
+  colors (Andre: same colors, different images), drawn in the UI art sheet, to be redrawn later. The list classifies by name and the exec bit only (no
   512-byte read per file: an SD listing would slow down); a window program shows as a program. Column
   sort: the header click is an event, the program sorts (DECISIONS "Sortable list headers (18.2.3)" in
   `ui.md`); folders always first, default Name ascending, a second click on the same column reverses,

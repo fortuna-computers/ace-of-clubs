@@ -37,11 +37,14 @@ Steps:
                   UI_FILE_STORY, UI_FILE_ROM, UI_FILE_PROGRAM, UI_FILE_KINDS } ui_file_kind;
    int ui_fileicon_type(ui_file_kind kind);   // the slot; -1 until uploaded or for a bad kind
    ```
-   The placeholders: `ART_FILE` with its body pixels (the light fill color) replaced by one
-   color per kind (text white as today, binary gray, image green, document cyan, audio
-   magenta, story yellow, ROM red, program the exec icon itself). Built at upload time in
-   `ui_fileicons_upload` (copy the pixels, recolor, upload): no new art. Keep
-   `ui_fileicon_file` and `ui_fileicon_exec` (other callers).
+   The icons (Andre: all in the same colors as today's file icon, a different picture each):
+   the page outline of `ART_FILE` with a small glyph inside: text (lines), binary (`01`),
+   image (a mountain and sun), document (a heading bar and lines), audio (a note), story (an
+   open book), ROM (a chip), program (`ART_EXEC` itself). Draw them as 16x16 images in
+   `art/ui/sheet.png` with entries in `art/ui/sheet.txt`, by a short Pillow script (Pillow is
+   already what `kernel/tools/art.py` needs), then regenerate `sdk/ui/ui_art_data.[ch]` with
+   `art.py import` (see `doc/developer/formats.md` "UI art sheet"). Placeholders: Andre may
+   redraw them. Keep `ui_fileicon_file` and `ui_fileicon_exec` (other callers).
 3. Files: a small pure function `fv_kind(const char *name, bool is_exec)`
    in `files_view.c` (or a new `files_kind.c` if it grows): `open_with(name, NULL, 0, is_exec,
    false)` mapped to a kind (TERM and SELF: PROGRAM; NOTEPAD: TEXT; HEXEDIT: BINARY; ...).

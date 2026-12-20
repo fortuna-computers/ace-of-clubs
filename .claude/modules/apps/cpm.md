@@ -58,8 +58,8 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   saves; any other `/sd/cpm/F` to `/sd/cpm/P` folder that exists is a writable drive too (Andre: "add
   drives from the SD card"). An old `/sd/cpm/B` is renamed to `E` on first run when `E` is missing,
   with a message. Nothing on today's A: is removed; added: Ladder, Catchum, Sargon Chess, VDE (or
-  ZDE), NSWEEP, F83 Forth and ZCPR3; the source and license of each is shown to Andre before it is
-  committed. ZCPR3 is a RunCPM build option (`CCP_ZCPR3`, `runcpm/globals.h:57`) replacing the internal
+  ZDE), NSWEEP, F83 Forth and ZCPR3, regardless of license (Andre: abandonware); sources in the
+  plan. ZCPR3 is a RunCPM build option (`CCP_ZCPR3`, `runcpm/globals.h:57`) replacing the internal
   CCP: it gets a smoke step and is dropped (and reported) if it does not run.
 
 ## Open

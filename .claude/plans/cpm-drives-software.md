@@ -1,4 +1,4 @@
-# Plan: CP/M drives by kind, new software, Backspace (18.8.1, 18.8.2a, 18.8.2b, 18.8.3)
+# Plan: CP/M drives by kind, new software, ZCPR3, Backspace (18.8.1, 18.8.2a, 18.8.2b, 18.8.3)
 
 Four tasks, each its own commit. Delete this file with the last.
 
@@ -52,28 +52,42 @@ Decision: `modules/apps/cpm.md` "Drives by kind and new software (18.8)".
 6. Docs: `doc/user/apps/shell/cpm.md` (Drives table, Programs by drive, the rename),
    `modules/apps/cpm.md` Code map.
 
-## 18.8.2a Sources and licenses of the new software (stop and report)
+## 18.8.2a Add the new software
 
-1. For Ladder, Catchum, Sargon Chess, VDE (and ZDE), NSWEEP, F83 Forth and ZCPR3: find a
-   download (period archives such as the Walnut Creek CP/M CD mirrors, the authors' pages),
-   the exact file names and sizes, and what each says about redistribution.
-2. ZCPR3 smoke: RunCPM builds with `-DCCP_ZCPR3` instead of `CCP_INTERNAL`
-   (`runcpm/globals.h:51-57,91`) and loads the CCP binary from A:. Build a test `cpm` that
-   way (not committed), check it boots and runs a program from each drive. It replaces the
-   internal CCP for everyone, and the search-path patch of 18.8.1 is for the internal one.
-3. **Stop**: write the table (title, file, source URL, license or status, size, works y/n)
-   in the commit message of a doc-only commit or in the conversation, and ask Andre which to
-   add and whether to switch to ZCPR3. Nothing is committed to `disk/` yet.
+Andre (2026-12-20): add them regardless of license (abandonware). Sources found in planning
+(check each still downloads; `.lbr`/`.ark` archives need unpacking on the PC: `lbrate` or a
+short Python script, no new tool in the build):
 
-## 18.8.2b Add the approved software
+| Title | Where | Notes |
+|---|---|---|
+| Ladder (Yahoo Software 1982) | `ladder13.lbr`, classiccmp.org Walnut Creek mirror `cpmarchives/cpm/Software/WalnutCD/lambda/soundpot/f/ladder13.lbr` (linked from github.com/mecparts/Ladder's README); VT100 Turbo Pascal rewrite with a compiled `LADDER.COM`: git.imzadi.de/acn/vt100-games (`LadderTP`) | Prefer the VT100 build: the original needs a terminal install (its config program) |
+| Catchum (Yahoo Software 1982) | git.imzadi.de/acn/vt100-games (`CatChum`, `CATCHUM.DAT` already set for VT100) | Same Kaypro disk as Ladder |
+| Sargon Chess | github.com/z80playground/sargon-cpm (CP/M build for VT100); Udo Munk's z80pack chess disk image (`SARGON.COM`, `SARGON2.COM`) | Take the z80playground build |
+| VDE 2.66 (Eric Meyer) / ZDE | `vde266.lbr`, Walnut Creek CP/M CD (`lambda/soundpot/p/`), mirrored on discmaster.textfiles.com; the manual says free for all to use | Install for VT100 with its own installer (`VINST`) on the PC under RunCPM, keep the configured `.COM`; ZDE (Carson Wilson's successor) only if VDE fails |
+| NSWEEP 2.07 | `nswp207.lbr` / `nswp207.arc`: oak.oakland.edu CP/M mirror, mirrors.nic.funet.fi/pub/cpm, Walnut Creek CD (`NSWP207.COM`, `NSWEEP.DOC`) | |
+| F83 Forth (Laxen & Perry, public domain) | `f83v210.lbr`, Walnut Creek CD `beehive/cpmforth/`; `f83v2-80.ark` mirrored at github.com/pvmm/msx-forth83 (README has its MD5) | Needs its `.BLK` source/screens files too |
+| ZCPR3 | not a program: RunCPM's own CCP binaries `CCP-ZCP3.60K` (the RunCPM repository's `CCP/` folder; name from `runcpm/globals.h:92`) | See 18.8.2b |
 
-1. Files into the drives of 18.8.1 (games D:, VDE/ZDE C:, F83 B:, NSWEEP A:). Configure
-   what needs it for a VT100 terminal (Ladder's and VDE's terminal install; keep the
-   configured binaries).
-2. ZCPR3 if approved: per 18.8.2a's findings (it may be its own task if it is big).
+Steps:
+1. Download, unpack, and place: games (Ladder, Catchum, Sargon) on D:, VDE on C:, F83 on B:,
+   NSWEEP on A:. Configure for the VT100 terminal where needed; keep only the files that run
+   (and their docs if small).
+2. Credits and sources in `programs/sh/cpm/disk/SOURCES.md` (not packed: check the rom
+   glob only takes `disk/<X>/`).
 3. Board test: each new program starts (`test_cpm.py`, one line each: run it, see its title
    text, leave).
 4. Docs: `doc/user/apps/shell/cpm.md` program table with the new rows and their credits.
+
+## 18.8.2b ZCPR3 (smoke, then stop and report)
+
+1. Build a test `cpm` with `-DCCP_ZCPR3` instead of `-DCCP_INTERNAL` (`rom.cmake:60`) and put
+   `CCP-ZCP3.60K` (the TPA size RunCPM uses: check `TPASIZE`) on A:. Not committed yet.
+2. Check: it boots, runs a program from each drive (ZCPR3 has its own command search path:
+   set it to A:-D: instead of the 18.8.1 patch, which only serves the internal CCP), `EXIT`
+   and Ctrl-] still leave, SUBMIT works.
+3. **Stop** and report to Andre: works or not, what is lost or gained against the internal
+   CCP. He decides whether `cpm` switches to ZCPR3 (then a follow-up commit does it, with the
+   docs) or keeps the internal one.
 
 ## 18.8.3 Backspace in MBASIC (and other programs)
 

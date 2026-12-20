@@ -37,11 +37,11 @@ Steps:
 ## 18.5.3 A program keeps running after its window is gone
 
 Report (Andre): a program "can die but keep running after its window is hidden"; it can then
-only be killed from Settings > Processes. Cause unknown.
+only be killed from Settings > Processes. Andre (2026-12-20): it was a network app that froze,
+then its window vanished: the hung-client path below is the expected cause.
 
 Steps:
-1. Reproduce: ask Andre which program it was (or try the likely ones: the network apps that
-   hang, 18.11.1, 18.14.1, 18.16.5, whose windows vanish). Watch `ps` (18.6.1, or kshell `ps`)
+1. Reproduce with a network app that freezes (18.11.1 wiki, 18.14.1 weather, 18.16.5 mail). Watch `ps` (18.6.1, or kshell `ps`)
    and the WM log when the window goes.
 2. Candidates to check, with the code to read:
    - The WM disconnects a client it judges hung (`WM_HUNG_MS 2000`, `wm.h:38-39`;
@@ -50,9 +50,9 @@ Steps:
    - The program's UI thread died (a crash in a thread other than main?) while main waits.
    - The window was destroyed by the program, which then blocks on exit (a thread join on a
      stuck network job).
-3. Fix by cause. If it is the hung-client path: the WM, after disconnecting a hung client,
+3. Fix (agreed with Andre for the hung-client path): the WM, after disconnecting a hung client,
    sends it SIGTERM, and SIGKILL 2 s later if it is still there (log both). Ask Andre before
-   choosing this if the cause is different.
+   changing course if the cause turns out to be different.
 4. Test: a `wmtest` mode that stops reading its queue; after the WM drops it, the process
    ends within 3 s (board test in `wm.t`).
 5. Docs: `doc/internals/wm-protocol.md` "Rules to keep in mind" (a hung client is now ended),

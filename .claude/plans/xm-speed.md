@@ -23,8 +23,8 @@ keep XM if a typical 8-channel XM loads in under 2 s and plays with no missed au
 
 ## Steps
 
-1. **Measure** (extend `xmsmoke`): with one real 8-channel XM file on the SD card
-   (Andre supplies it; the test fixtures are too small to tell) print: open time split into
+1. **Measure** (extend `xmsmoke`): with Andre's file `/sd/home/sounds/devil_of_the_desert.xm` (the one that loads
+   slowly and stutters; the test fixtures are too small to tell) print: open time split into
    prescan, load, length scan; then the average and worst µs per `BLOCK` over 30 s of
    generation, against the block's real-time budget (256 / 44100 s = 5.8 ms). Run it, and
    record the numbers in the commit message.

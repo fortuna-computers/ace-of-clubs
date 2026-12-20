@@ -30,9 +30,10 @@ Decision: `modules/apps/ui.md` "Font files (18.5.2)". 18.7 (text themes) builds 
 
 ## 18.5.2a Smoke test: upload a font and draw with it (stop and report)
 
-1. Fonts to ship: three free bitmap fonts in sizes the card does not have, e.g. Terminus
-   6x12 and 10x20 (OFL) and Spleen 5x8 or 12x24 (BSD-2). Check each license allows
-   redistribution; keep the license text next to the files. Convert each once on the PC with
+1. Fonts to ship (Andre: sizes between tiny5 6x9 and fortuna 7x14 are what he needs most):
+   X11 misc-fixed 6x10 (public domain) and Terminus 6x12 (OFL), plus Terminus 10x20 (OFL)
+   for a large size. If one of them has no clean source, take another 6x10-6x13 font
+   (misc-fixed 6x13, Spleen 6x12). Keep the license text next to the files. Convert each once on the PC with
    the card project's `fvf-convert` (build it there; this repo gets no new tool), and check in
    the `.fvf` files and the license under `programs/fonts/` (packed as `/sys/fonts/` by the
    plain-file rule of `kernel/main/rom.cmake:3`; check that a subfolder of plain files is not

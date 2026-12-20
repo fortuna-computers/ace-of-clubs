@@ -41,10 +41,10 @@ Decision: `modules/apps/chip8.md` "Key help and flicker (18.10)".
 
 ## 18.10.3 The game list keeps flickering behind a game
 
-Report (Andre): while a game is open, "the games menu behind it keeps flickering". Not
-understood yet: the list and the game share one window here.
-1. Reproduce and ask Andre which window flickers (the Start menu's Games, a launcher, or the
-   CHIP-8 list itself) if it isn't obvious on screen.
+Report (Andre): while a game is open, "the games menu behind it keeps flickering"; Andre
+(2026-12-20): it is the CHIP-8 ROM list, showing through or flashing over the running game
+(the list and the game share one window).
+1. Reproduce: open a ROM from the list and watch for the list's rows during play.
 2. Likely causes to check: `draw` reaching `pick_draw` while a game runs (an `a.picking`
    path, `chip8.c:236-237,299-310`), `pick_expose` called on every frame, or another program
    repainting under a double-buffered window.

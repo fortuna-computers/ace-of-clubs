@@ -126,6 +126,7 @@ Code map:
 - `sdk/zlib/` (upstream, unchanged; `README.ace`), `sdk/zlib/test/test_zlib.c` (host test, `make test`)
 - `programs/sh/gzip/gzip.c` (both tools), `programs/sh/gunzip/gunzip.c` (the wrapper)
 - `programs/tests/hello.txt.gz` (made by GNU gzip), `test/board/gzip.t`
+- `programs/sh/ps/` (`ps.c`, `ps_format.c` + host test `test/test_ps.c`), `kill` from `programs/sbase/kill.c`; board checks at the end of `test/board/sbase.t`
 
 ## Decisions
 

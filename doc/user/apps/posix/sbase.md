@@ -23,6 +23,7 @@ or directory`).
 | `find` | find files | `-exec` starts programs without `fork` |
 | `grep` | search for patterns (extended regular expressions with `-E`) | |
 | `head`, `tail` | the first or last lines; `tail -f` follows a file | |
+| `kill` | send a signal (default TERM) to processes; `kill -l` lists the names | see [kill](../shell/kill.md) |
 | `ls` | list a directory; `-l`, `-R` and so on | colors directories (blue), links (cyan) and executable files (green), none of them bold, when writing to a terminal and `NO_COLOR` is not set; no `.` or `..` entries; owners shown as numbers |
 | `mkdir`, `rmdir` | make and remove directories | |
 | `mv` | move or rename | on one volume; across volumes it copies and removes |
@@ -45,8 +46,8 @@ or directory`).
 | `which` | where a command is | |
 | `xargs` | build command lines from input | with no command it fails (it looks for `/bin/echo`); batches at 16 KB |
 
-There is no `chown`, `ln`, `ps` or `kill` among them (the file system
-has no owners or links). For the process list, use [kshell](../../kshell.md)'s `ps`.
+There is no `chown` or `ln` among them (the file system has no owners or
+links). `ps`, the process list, is not an sbase tool: see [ps](../shell/ps.md).
 
 Regular expressions in `grep` and `sed` are musl's. The `-r` tree walks
 (`rm`, `du`) use one open file per directory level, and a process has 16: see

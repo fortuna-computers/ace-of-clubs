@@ -246,6 +246,10 @@ TESTS += test_ping
 test_ping_SRC   = ../programs/sh/ping/test/test_ping.c ../programs/sh/ping/ping_icmp.c
 test_ping_FLAGS = -I ../programs/sh/ping
 
+TESTS += test_ps
+test_ps_SRC   = ../programs/sh/ps/test/test_ps.c ../programs/sh/ps/ps_format.c
+test_ps_FLAGS = -I ../programs/sh/ps -I ../sdk/include
+
 TESTS += test_web
 test_web_SRC   = ../programs/wm/web/test/test_web.c ../programs/wm/web/web_util.c ../sdk/http/url.c
 test_web_FLAGS = -I ../programs/wm/web -I ../sdk/http

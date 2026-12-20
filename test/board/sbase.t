@@ -286,3 +286,27 @@ $ du -k fruit
 ~ \d+\s+fruit
 
 # --- tail -f stops with Ctrl-C (sent by the timeout): see test_terminal.py
+
+# --- ps and kill (18.6.1)
+$ ps | head -n 1
+  PID  PPID STATE     THR     MEM NAME
+$ ps | grep -c ' ps$'
+1
+$ ps -x; echo $?
+usage: ps
+1
+$ sleep 30 & echo started
+~ \[\d+\]
+started
+$ ps | grep -c ' sleep$'
+1
+$ ps | grep ' sleep$' | cut -c1-5 | xargs kill; sleep 1; ps | grep ' run .* sleep$' | wc -l
+~ \s*0
+$ kill -l | grep -c -x -e TERM -e KILL
+2
+$ kill 9999; echo $?
+kill: kill 9999: No such process
+1
+$ kill -s BOGUS 1; echo $?
+~ .*bad signal name
+1

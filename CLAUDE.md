@@ -8,13 +8,13 @@ A homebrew computer, the first of a series named after playing cards (Ace of Clu
 
 Project-specific notes on the agreement:
 - Claude's documents live in `.claude/`; `TASKS.md` (the roadmap, shared with Andre) is at the repo root; `doc/` is the human documentation.
-- Plans and tasks: when a plan is finished for a task in `TASKS.md`, annotate that task with the name of the plan file (`.claude/plans/<topic>.md`). A DEVELOP session deletes the plan file when the task is developed (git history keeps it) and moves the task's row to `TASKS_DONE.md` in the same commit.
+- Plans and tasks: when a plan is finished for a task in `TASKS.md`, annotate that task with the name of the plan file (`.claude/plans/<topic>.md`). A DEVELOP session deletes the plan file when the task is developed (git history keeps it) and moves the task's row to `.claude/TASKS_DONE.md` in the same commit.
 - Branching: commit and push straight to `master` for now. We'll move to branch/PR per feature later.
 - Sessions follow the tracks; start one with `/planning`, `/dev`, `/test` or `/doc` (each skill holds its track's rules).
 
 ## Documentation map
 
-- `TASKS.md` (repo root): the roadmap. Part 1 holds the open tasks, one table per numbered section (Task, Planned, Effort); `TASKS_DONE.md` the done tasks, by section. Read the current milestone's section when picking work. Never renumber tasks.
+- `TASKS.md` (repo root): the roadmap. Part 1 holds the open tasks, one table per numbered section (Task, Planned, Effort); `.claude/TASKS_DONE.md` the done tasks, by section. Read the current milestone's section when picking work. Never renumber tasks.
 - `.claude/STATUS.md`: what's done and what's next. Read it at session start.
 - `.claude/TASK_NOTES.md`: the long original texts of shortened TASKS.md rows, by task number. Grep it; don't read it whole.
 - Decisions: settled ones, each an entry (what and why) with a bold title. A module's decisions are in the `## Decisions` section of its module file; cross-cutting ones (workflow, repository, build, hardware-wide) in `.claude/DECISIONS.md`; superseded ones in `.claude/DECISIONS_ARCHIVE.md` (not read). A reference like DECISIONS "Settings app (9.4f)" names an entry by title: grep `.claude/` for it. Check before reopening a topic.

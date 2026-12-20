@@ -1,7 +1,7 @@
 # Status
 
 Short on purpose: it is read at the start of every session. Finished roadmap
-sections are in `TASKS_DONE.md`; the details of each piece of work are in
+sections are in `.claude/TASKS_DONE.md`; the details of each piece of work are in
 its commit message and its module file (`.claude/modules/`). The old `doc/` files (FEATURES, wm, kernel-api, ...) were deleted for 12.2; read them with `git show 3ff2db9:doc/<file>`. Add only what the next
 session needs.
 
@@ -37,7 +37,7 @@ session needs.
 ## Next
 - Shared libraries (16.58a-d, done 2026-12-19): `DT_NEEDED` in the loader (one copy per process), `ace_library`/`USES`/`ACE_USES` in the SDK (`doc/developer/shared-libraries.md`), and `/sys/lib` with libwm, libui, libz, libimage, libuiview, libuicode, libuiterm; `rom.bin` 12.47 -> 7.62 MB (~7 MB free of the 14.6 MB partition). Left: 16.58e (libaudio, libgame). Decisions in `modules/kernel/loader.md`; open: libraries on the SD card (OPEN_QUESTIONS "Shared libraries (16.58)"). The full battery has not run since 16.58c/d: run `/test` (board checks so far passed except the known ftpwin.t:70, game.t:14, gamelua.t:9). Hand checks: COVERAGE (`ps` and backtraces with libraries, PSRAM with five windows).
 - E-mail (17.4a/b done 2026-12-19): `sdk/mail/` (MIME, IMAP, SMTP, composer) restored; the `mail` window (17.4c1-c5) was skipped by the queue because the ROM image did not fit, which 16.58 has since fixed; the web browser 17.5c1-f was skipped for the same reason (`.claude/QUEUE_REPORT.md`).
-- 16.5a (link clock, `gpu.clock_khz`) done: only 1.2 MHz is clean. 16.56 (slow downloads) closed 2026-12-18 without a fix: CLI and `ftpwin` run at 130-450 KB/s, the 33 KB/s was not reproduced; reopen if it returns (`TASKS_DONE.md`). 16.5b (card protocol 8 drawing commands in `sdk/ui`) and 16.57 (host tests under a memory and time cap) done.
+- 16.5a (link clock, `gpu.clock_khz`) done: only 1.2 MHz is clean. 16.56 (slow downloads) closed 2026-12-18 without a fix: CLI and `ftpwin` run at 130-450 KB/s, the 33 KB/s was not reproduced; reopen if it returns (`.claude/TASKS_DONE.md`). 16.5b (card protocol 8 drawing commands in `sdk/ui`) and 16.57 (host tests under a memory and time cap) done.
 - Unattended queue (`.claude/UNATTENDED_QUEUE.md`): items come from `.claude/NEXT.txt` (editable while it runs, notes after a task number, missing dependencies added at start). First real run done (see above): an item that writes no report entry is taken as ended 10 minutes after its last turn, which cut the final full battery short (it needs ~25 min).
 - Third round (2026-12-18, queue then Andre): 16.48 (hexedit opens a full row wide), 16.51 (the clock holds UTC, zone from `clock.utc_offset` as TZ; `modules/kernel/clock.md`), 17.1h1/h2 (`ui_md` inline pictures, gopherwin type icons), 16.50b-d (scaled decode: `img_decode_fit` with JPEGDEC and libspng, imgview on it; `modules/apps/image.md`), 16.52 in part (`memwatch` logger and the ENOMEM spawn log; left: `soak.py`, steps 2-4, the sh message, plan `ram-hunt`). The board runner works again (16.54, 16.55); the full battery has not been rerun since: run `/test`. Hand checks added to COVERAGE: hexedit width, a pre-16.51 chip's clock, inline pictures, gopher icons, Image Viewer on `photo.jpg`/`photop.jpg`.
 - Settings app: 9.4f and 9.4g (Processes page, `ace_mem_info`) done (`modules/apps/settings.md`). Its look on screen is unchecked (COVERAGE "Checks by hand").

@@ -187,6 +187,8 @@ class Board:
         self.uart = Port(uart_pattern, os.path.join(out_dir, "uart.log"), quiet_lines=True)
         self.boot_at = 0          # UART buffer offset of the last boot
         self.card = None          # graphics card answered (window size known)
+        self.card_lost = None     # name of the file after which the card stopped answering
+        self.file_needs_card = False  # the file being run has `% needs card`
         self.winsize = None
         self.gpu_clock = None     # --gpu-clock KHZ
         self.crashed = False      # set when a test saw a reboot: the next file resets
@@ -504,11 +506,18 @@ class Board:
         if status != 0 or out[-1:] != [WORKDIR]:
             raise TestFailure(f"can't make {WORKDIR} (is the SD card in?): {out}")
         if self.card is None:
-            out, _ = self.run("/sd/tests/winsize")
-            m = re.match(r"(\d+) rows, (\d+) columns", out[0] if out else "")
-            self.winsize = (int(m.group(1)), int(m.group(2))) if m else None
-            # Without a card nobody answers the boot's size request: 24x80 stays.
-            self.card = self.winsize is not None and self.winsize != (24, 80)
+            self.card = self.card_alive()
+
+    def card_alive(self):
+        """True if the graphics card answered the boot's size request (winsize
+        shows a size other than 24x80, which stays when nobody answers)."""
+        out, _ = self.run("/sd/tests/winsize")
+        m = re.match(r"(\d+) rows, (\d+) columns", out[0] if out else "")
+        winsize = (int(m.group(1)), int(m.group(2))) if m else None
+        alive = winsize is not None and winsize != (24, 80)
+        if alive:
+            self.winsize = winsize
+        return alive
 
     def close(self):
         self.uart.closing = self.debug.closing = True
@@ -662,6 +671,8 @@ def requirements_unmet(board, directives, args):
     if "destructive" in directives and not args.destructive:
         return "destructive (run with --destructive)"
     if "needs card" in directives and not board.card:
+        if board.card_lost:
+            return f"card lost after {board.card_lost}"
         return "needs the graphics card (none answered)"
     return None
 
@@ -674,6 +685,8 @@ def run_file(board, path, args, results):
     failed_before = results.failed
     try:
         ran = run_file_body(board, path, name, args, results)
+        if ran and board.file_needs_card and results.failed > failed_before:
+            check_card(board, name)
         if ran and not board.dirty:
             if results.failed > failed_before:
                 board.dirty = f"{name} had failures"
@@ -689,6 +702,25 @@ def run_file(board, path, args, results):
         print(f"  ({seconds:.0f} s)")
 
 
+def check_card(board, name):
+    """After a card file failed: if the card no longer answers, reset once and
+    ask again; still silent, drop the card files from the run (16.65c)."""
+    try:
+        if board.card_alive():
+            return
+        board.crashed = False
+        board.reset()
+        if board.card_alive():
+            board.dirty = None
+            return
+    except (TestFailure, BoardCrash) as e:
+        board.warnings.append(f"{name}: card check failed: {e}")
+    board.card_lost = name
+    board.card = False
+    board.dirty = "card lost"
+    print(f"  graphics card lost after {name}: the other card files are skipped")
+
+
 def run_file_body(board, path, name, args, results):
     if path.endswith(".t"):
         directives, cases = parse_transcript(path)
@@ -699,6 +731,7 @@ def run_file_body(board, path, name, args, results):
         found = [(n, f) for n, f in vars(module).items() if n.startswith("test_") and callable(f)]
         found.sort(key=lambda t: t[1].__code__.co_firstlineno)
         tests = [(f"{name}: {n}", f) for n, f in found]
+    board.file_needs_card = "needs card" in directives
     try:
         # Reset when the board is not known to be clean (16.65b); never with
         # --no-reset (a crash still resets), never right after a boot.
@@ -857,7 +890,8 @@ def run_battery(board, args, files):
     print("slowest: " + ", ".join(f"{n} {t:.0f} s" for t, n in slow))
     if results.failed:
         print("failures: " + ", ".join(f"{c} {k}" for k, c in results.kinds.items() if c))
-    card = f"graphics card: {'yes, ' + 'x'.join(map(str, board.winsize)) if board.card else 'no'}"
+    card = (f"graphics card: lost after {board.card_lost}" if board.card_lost else
+            f"graphics card: {'yes, ' + 'x'.join(map(str, board.winsize)) if board.card else 'no'}")
     print(f"\n{results.passed} passed, {results.failed} failed, {results.skipped} skipped"
           f" in {time.monotonic() - started:.0f} s ({card}; logs in {os.path.relpath(OUT)})")
     return 1 if results.failed else 0

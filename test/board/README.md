@@ -71,7 +71,10 @@ Reading the result:
   took), `slowest:` (the five slowest files) and, if anything failed,
   `failures: 12 timeout, 3 mismatch, 1 crash`.
 - The last line is the summary: passed, failed, skipped, seconds, and whether
-  the graphics card answered. Exit status: 0 if nothing failed.
+  the graphics card answered (`graphics card: lost after ftpwin.t`: a card file
+  failed and the card no longer answered, even after a reset; the files that
+  need the card after it are skipped, one `skip` line each). Exit status: 0 if
+  nothing failed (the failures before the loss count).
 - `warning:` lines report odd things seen outside the tests (e.g. a boot that
   asked for the date).
 - The raw traffic of both ports is in `test/board/out/uart.log` and

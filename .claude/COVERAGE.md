@@ -513,6 +513,7 @@ On purpose, or not possible from the UART:
 
 ## Checks by hand
 
+- Board runner, lost card (16.65c): unplug the card's power during `run.py wm notepad calc`; the report shows one failing file, then `card lost after X.t` skips and `graphics card: lost after X.t`.
 - CP/M (14.26c): the Start menu entry `Emulators` > `CP/M` opens `cpm` in a terminal window; play Zork a bit; edit a file in WordStar and save it on B:; compile a program in Turbo Pascal; start `cpm` with no SD card (drive B: unavailable). `test_cpm.py` covers the prompt, `DIR` of the ROM drive, Zork's start and quit, MBASIC saving to B:, the R/O error on A:.
 
 - **Settings Memory page (9.28b)**: `settings.t` only starts and ends the app (it cannot select a page). By hand: the four bars fit without clipping (legend rows against the font), the colors read apart, the dotted Fragmentation next to black Free reads well (Andre picks another color if not), the bars move when a big program starts (`imgview` on a large photo), fragmentation shows after opening and closing a few windows.

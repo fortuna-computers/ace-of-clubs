@@ -52,6 +52,15 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   MBASIC statement made `FOR` loops twice as slow (30000 iterations: 6.6 s, now 3 s, about a 4 MHz Z80).
   Read-only A: is a bitmask in our layer (`cpm_ro_drives`), not `roVector`: BDOS 13 clears
   `roVector`, and upstream tests the current drive, so `SAVE "B:X"` from A: would give R/O.
+- **2026-12-20, Drives by kind and new software (18.8).** (Andre, planning interview.) Supersedes the
+  "Two drives" bullet above. ROM, read-only: A: CP/M tools (and EXIT), B: languages, C: applications,
+  D: games. SD, writable: E: (`/sd/cpm/E`, created on first run) is the start drive and the place for
+  saves; any other `/sd/cpm/F` to `/sd/cpm/P` folder that exists is a writable drive too (Andre: "add
+  drives from the SD card"). An old `/sd/cpm/B` is renamed to `E` on first run when `E` is missing,
+  with a message. Nothing on today's A: is removed; added: Ladder, Catchum, Sargon Chess, VDE (or
+  ZDE), NSWEEP, F83 Forth and ZCPR3; the source and license of each is shown to Andre before it is
+  committed. ZCPR3 is a RunCPM build option (`CCP_ZCPR3`, `runcpm/globals.h:57`) replacing the internal
+  CCP: it gets a smoke step and is dropped (and reported) if it does not run.
 
 ## Open
 

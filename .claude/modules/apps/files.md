@@ -37,6 +37,15 @@ Filled by 9.9b, 9.9c and 9.9d (file -> one-line purpose). The library parts (9.9
   - Why: Andre's picks; Explorer is the theme; the pure core (9.9b) keeps the file logic testable on the host.
 - **2026-12-15, List icons and columns (16.38).** (Andre.) Replaces "no icons, no columns" above. Icons have color 0 transparent (the FVB header's transparent byte was 255, so the background drew black; fixes the tree's drive and folder too). Three row icons, 16x16 drawn in code: folder (the tree's), executable (a small window with a title bar; the execute bit, 16.7) and other file (a page with a folded corner). Columns Name (fill, left), Size (70 px, right), Modified (110 px, `YYYY-MM-DD HH:MM` local time). Size `512 B`, `1.2 KB`, `3.4 MB`; empty for folders. Date empty when `st_mtime` is 0 (ROM). Folder names lose the trailing `/` (the icon says it); folders stay first. Library side: ui.md "List icons and columns (16.38)".
 - **2026-12-17, Window programs open without a terminal (9.22).** (Andre.) Opening an executable runs it directly, not in `term`, when it is a window program: an ELF with a `.ace.gui` section (put there by the macro `WM_GUI_PROGRAM()` from `wm_client.h`, used by `sdk/ui` and `sdk/game`, so their programs get it for free, and by hand in raw-client programs), a `#!` script whose interpreter is such an ELF (one level), or a script with a line `-- ace: gui` / `# ace: gui` in its first 512 bytes. The mark is not in `wm_client.c` itself because text tools (`screenshot`, `wm`) link it too. Anything else, or anything unreadable, still goes to `term`. Why: works for programs anywhere (`/sd`, SDK builds), with no list of folders to keep up; a comment line costs scripts nothing.
+- **2026-12-20, File types and sorting (18.2).** (Andre, planning interview.) List icons per file type,
+  classified by the program that opens the file: the kinds follow `open_with`'s openers (text, binary,
+  image, document, audio, Z-code story, CHIP-8 ROM, program, window program); `.mp3 .mod .xm` join
+  `.wav` under the player so audio shares one icon. Placeholders: the file icon recolored per kind (one
+  color each), to be replaced by real art later. The list classifies by name and the exec bit only (no
+  512-byte read per file: an SD listing would slow down); a window program shows as a program. Column
+  sort: the header click is an event, the program sorts (DECISIONS "Sortable list headers (18.2.3)" in
+  `ui.md`); folders always first, default Name ascending, a second click on the same column reverses,
+  the choice is not saved. ftpwin takes the type icons too.
 
 ## Open questions
 

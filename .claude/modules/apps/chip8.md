@@ -65,6 +65,10 @@ Created by 14.27b; 14.27c and d add their files. ROMs: `programs/chip8/` (14.27a
     core ([chip8-core.md](../../plans/chip8-core.md)), c the front end
     ([chip8-front.md](../../plans/chip8-front.md)), d picker and integration
     ([chip8-picker.md](../../plans/chip8-picker.md)).
+- **2026-12-20, Key help and flicker (18.10).** (Andre, planning interview.) F1 pauses the game and
+  shows an overlay with the CHIP-8 keypad drawn over the PC keys. Flicker: the window is
+  double-buffered and drawn once per 60 Hz frame; CHIP-8's own sprite flicker (erase and redraw) is
+  softened by showing a pixel lit in this frame or the one before.
 
 ## Open
 

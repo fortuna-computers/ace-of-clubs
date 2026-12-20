@@ -171,6 +171,35 @@ Short notes from the 9.2.x commit messages first, then the full entries moved fr
 - **2026-12-17, Bookmarks list and Organize dialog (17.2e).** (Andre.) Bookmarks are shared SDK pieces, not per-program copies: `ftpwin` (17.2e2) and `gopherwin` (17.1f) have the same feature. A pure list `sdk/util/bookmarks.[ch]` (recipe `ACE_UTIL_BM`): a text file of `URL<TAB>title` lines, written whole through `PATH.tmp` and a rename; lines that don't parse are kept and written back unseen; the list does not check URLs (it doesn't know the scheme: the program reports a bad one when it is opened); 100 bookmarks, titles cut at 80 bytes on a UTF-8 boundary, tabs and newlines in titles become spaces. A modal Organize dialog `ui_bookmarks_run` (Open, Rename..., Move Up, Move Down, Delete, Close; each change saved at once), source in `sdk/ui/bm/` with recipe `ACE_UI_BM` like `ACE_UI_VIEW`, so programs without bookmarks don't link it. Each program keeps its own menu, Add and file name. Plan `bookmarks-lib.md` (17.2e1).
 - **2026-12-19, Bookmark descriptions and ROM defaults (17.18).** (Andre.) A bookmark gets an optional description, a third field in the file (`URL<TAB>title<TAB>description`, written only when not empty, so old files stay as they are; an older build reads the description as part of the title). Why: a default list of unfamiliar servers needs a line saying what each one holds. Menus show only a 40-byte label and have no tooltips, so the description is shown in the Organize dialog (under the list, with the URL, for the selected row), and Rename... becomes Edit... (title and description); default titles also explain themselves ("Modland: tracker music"). Rejected: titles only (no room in 40 bytes for both what and where). ROM defaults: one SDK function `bm_load_or_default` loads `$HOME`'s file, or the program's ROM list (`/sys/etc/<program>/bookmarks`) when that file does not exist; the first change saves to `$HOME`, so deleted defaults stay deleted. Used by `gopherwin` (17.18b), `ftpwin` (17.18c) and `web` (17.5f), not copied into each (rejected: per-program code; the marks modules are already copies of each other). Default lists: sites tested from the PC on 2026-12-19 that work and hold what the Ace can use (text, MOD music, pictures, retro archives); no OS mirrors or Windows/Linux software. Plan `default-bookmarks.md`.
 - **2026-12-18, Card drawing commands in sdk/ui (16.5b).** (Andre.) `ui_draw_focus`, `ui_draw_bevel` and the tree's `ui__draw_dots` send card protocol 8's dotted rectangle (0x30), bevel rectangle (0x31) and dotted line (0x2F) instead of point lists and four lines; the API is unchanged. Card protocol 8 is required, no fallback: programs cannot see the card's version (only the WM and kernel read the info answer), and a check would need a WM protocol change for one card that is flashed with the firmware anyway (as 16.46 required card 7). The kernel's boot log warns on a mismatch. Dots now fall on even window coordinates (the card's rule), not widget ones. Plan `card-dots.md`.
+- **2026-12-20, Sortable list headers (18.2.3).** (Andre, planning interview.) A click on a column
+  header sends `UI_LIST_HEADER` (arg: the column index as `intptr_t`) and does nothing else; the
+  program sorts its own rows and calls `ui_list_set_sort(w, col, descending)` to show the arrow
+  (`col` -1: none). Why: only the program knows how to compare (sizes as numbers, folders first);
+  a widget-side sort would need compare hooks. Other lists opt in by handling the event.
+- **2026-12-20, Font files (18.5.2).** (Andre, planning interview.) Fonts are named by a string: `"0"`
+  to `"4"` for the card's built-in fonts (so old numeric settings keep working) or the path of an FVF
+  file; `/sys/fonts` (shipped) and `/sd/fonts` (yours) are the folders the dialog lists. The library
+  uploads a file font on first use into one of the process's card font slots (8-15, `wm_font_alloc`),
+  keeps it for the process's life, reads its cell size from the FVF header, and uploads it again on
+  `UI_LOST`. Widgets keep an int slot (`ui_widget_set_font` accepts 8-15 once loaded). The font
+  dialog works on names, lists built-ins and files ("Terminus 8x16"), previews, and has Browse... (the
+  Open dialog, `.fvf`). The WM's own `wm.font` stays built-in. Three free fonts (OFL/BSD/MIT) are
+  converted once on the PC with the card project's `fvf-convert` and checked in as `.fvf` (no new
+  build tool). Why: a generic chooser like the file dialog; file fonts are the card's existing feature.
+- **2026-12-20, Text themes (18.7.1).** (Andre, planning interview.) A text theme styles the content
+  view of one program; it is separate from the Appearance themes (DECISIONS "Settings app (9.4f)"),
+  which style the system. Store: `NAME.conf` in `/sys/etc/textthemes` (built in: light, dark, sepia,
+  green) and `/sd/etc/textthemes` (yours; a file named like a built-in one replaces it), section
+  `[text]`. Keys: `bg fg link heading code_bg dim sel_bg sel_fg` (0-15), `bold` and `italic` (a color
+  0-15 drawn instead of the style, or `none`: the real style; Andre asked for "bold as color"),
+  `font` (a font name, "Font files (18.5.2)"), `margin` (0-32 px) and `spacing` (extra px between
+  lines, 0-8). Each program stores its pick as `<prog>.text_theme`; term keys it by the program it
+  runs (`term /sys/sh/cpm` uses `cpm.text_theme`). Defaults: dark for term, frotz and cpm, light for
+  the rest. One shared dialog, View > Theme... in each program: theme list, live preview, Edit
+  (colors, font through the font dialog, margin, spacing), Save as..., Delete (your own only).
+  Programs: notepad, mdview, Help, web, gopherwin, gemini, wiki, rss, news, mail, term, frotz; not the
+  IDE (own syntax colors), hexedit, chip8. The old keys `term.fg/bg/font`, `notepad.font`,
+  `frotz.font` go away without migration. Why: themes shared by every program, one place to make them.
 
 ## Open questions
 

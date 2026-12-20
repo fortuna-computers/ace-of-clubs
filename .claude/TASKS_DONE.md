@@ -482,3 +482,7 @@ What the shell (3) needs from the kernel.
 - [x] 14.28d OS layer: `frotz STORY` plays in the window (`programs/wm/frotz/`: `zui.c` the window, menus and dialogs, `zos_screen.c`/`zos_input.c`/`zos_misc.c` Frotz's `os_*`, `zmap.c` host-tested keys, colors, input line with history and save paths); the core's `main` is renamed and two weak hooks in `common/screen.c` (`ace_soft_wrap`, `ace_split_window`) let the widget rewrap the text and size the upper window; `doc/user/apps/gui/frotz.md`; done 2026-12-19.
 - [x] 14.28e `frotz` with no story (or `frotz DIR`) shows a list of the stories (`zui_pick_list`, titles from the folder's `zcode.txt` parsed by `zcode_index.c`, read by `zpick.c`; host test `test_zcode_index`); `programs/zcode/zcode.txt`; Start menu `[Emulators]` Frotz; Files opens `.z1`-`.z8`, `.zblorb`, `.zlb` in frotz (`OPEN_FROTZ` in `open_util`); docs `frotz.md`, `files.md`, `util.md`; done 2026-12-19.
 - [x] 14.28f Selection, copy and paste in the Frotz window: model in `zscreen_text` (`zt_hit`, `zt_word`, `zt_sel_*`, host-tested), mouse and highlight in `zscreen.c` (`zs_copy`), Edit menu (Copy Ctrl+C, Paste Ctrl+V) in `zui.c`; done 2026-12-19.
+
+### 18. Later bugs
+
+- [x] 18.16.1 Mail showed Andre's name and address: not a bug (closed 2026-12-20). The firmware holds no personal data; the values are `mail.name` and `mail.user` in `/sd/etc/system.conf`, saved by the Options dialog (`config` shows where each setting comes from).

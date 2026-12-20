@@ -97,6 +97,11 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
   - A **Screen saver** page in Settings, after Appearance: a saver drop-down, a minutes drop-down and a Preview button. There is no Start menu entry.
   - Why: idle policy belongs in the WM, a new saver needs only a dropped file, and the drawing reuses the game library's full screen. Why the name: Andre's pick (`scrsavers`, not `savers`).
   - Plan `.claude/plans/screensaver.md`.
+- **2026-12-20, Force close on a second click (18.5.1).** (Andre, planning interview.) A second click
+  on a window's close box (or the bar's close button) kills the owner's process (SIGKILL) when it
+  comes at least 1 s after the first close request on that window and the program opened no new
+  window since. Why: a hung program can be closed at once, but a "Save changes?" dialog or a double
+  click never kills one. Logged as `force close: <name> (pid N)`.
 
 ## Open questions
 

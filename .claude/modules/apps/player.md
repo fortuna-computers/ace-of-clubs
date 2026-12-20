@@ -132,6 +132,11 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
   First subtask is a build-and-speed smoke that stops on failure. Why: the
   smallest change; MOD stays on its proven replayer. The rest a defaults
   sheet Andre accepted. Plan `plans/xm.md`.
+- **2026-12-20, XM speed (18.4.1).** (Andre, planning interview.) Measure first (load time, ms per
+  mixed block), then cheap fixes: single-precision math (the S3's FPU has no double), interpolation
+  and ramping off, the length from a lazy or coarser scan, 22050 Hz if still short. XM stays if a
+  typical 8-channel file loads in under 2 s and plays with no missed audio block; otherwise a
+  follow-up task removes XM (MOD stays on micromod).
 
 ## Open
 

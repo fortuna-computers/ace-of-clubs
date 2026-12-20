@@ -57,3 +57,7 @@ reader `rss` (`programs/wm/rss/`). Behavior: `doc/developer/rss.md` (the library
     binding.
 
 - 17.14d: Feeds > Import OPML... / Export OPML... in `rss.c` (`import_opml`, `export_opml`; `in_marks` because `app.feeds` is only rebuilt by `reload_feeds` after the import loop); `program_sources_rss` adds `ACE_UTIL_FILE` for `file_read_all`.
+- **2026-12-20, Today feed and dates (18.13).** (Andre, planning interview.) A "Today" entry at the top
+  of the feed list shows the loaded articles of every feed dated today in local time
+  (`clock.utc_offset`), newest first; Refresh on it refreshes every feed. Date column: `14:05` for
+  today, `Dec 19 14:05` otherwise, wide enough for it.

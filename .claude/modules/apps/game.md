@@ -67,6 +67,11 @@ All in `sdk/game/` (9.17a):
   - **Lua (g1/g2):** the frame is not cleared before `draw` (a difference from LÖVE); quitting in `update` skips that pass's draw; images carry the run's generation, so handles of an earlier run error "the image was released"; `game.window.setFullscreen` outside a run returns nil, "no game is running". The runner is in `programs/wm` (`/sys/wm/game`), `arg[0]` is the folder/script name (so the title is not "lua") and extra arguments are an error.
   - **Sound (h1/h2):** time is `gb_now_us`; a held sfx ignores `hz_end`; `game_sfx_set` ends the slide; `errno` is saved across the log and unlock (the board's libc clobbered it). MML: ticks of 1/1024 whole note, a note sounds 7/8 of its length; a tie joins equal pitches only; letters are case-insensitive except `E`; `t` only before the first note of voice 1; a tune with no notes is EINVAL; note frequencies are integer Hz (c4 = 262), clamped at 20 Hz; a level change affects later notes only; a note with no free channel is skipped (logged once). New source files need a CMake reconfigure (touch `kernel/main/CMakeLists.txt`).
 - **2026-12-19, Starfield stutter (16.63).** The saver stutters from Settings' Preview. Measure first (`starbench`, plan `starfield-speed.md`), then fix by a rule the numbers pick: lost "frame shown" events on the shared GPIO 44 (shorter give-up until 16.8b), the link (2 frames in flight full screen, then pixel merging), or a steady rate below 60 (the saver at 30 fps). Andre left the approach to Claude ("test and figure it out"); so no change to `game.h`: same-color `game_pixel` runs merge into one 0x22 inside the library, which also speeds up Lua games and other programs without changing their code.
+- **2026-12-20, Pointer hidden by default in full screen (18.17.1).** (Andre.) Full screen starts with
+  the mouse pointer hidden; `game_pointer(true)` (Lua `game.pointer(true)`) shows it. A window is
+  unchanged (the pointer shows; `game_pointer` still does nothing there): hiding it over one window
+  would need a new WM request, and Andre chose to keep the change to full screen.
+
 
 ## Open
 

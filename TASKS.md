@@ -57,51 +57,52 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 18.1 Calculator | | | — |
-| &nbsp;&nbsp;&nbsp;18.1.1 Programmer mode: the buttons do not reach the bottom of the window, leaving empty space; make each button taller to fill it. | | | |
+| &nbsp;&nbsp;&nbsp;18.1.1 Programmer mode: the buttons do not reach the bottom of the window, leaving empty space; make each button taller to fill it. | plan: calc-buttons | S | |
 | 18.2 File manager | | | — |
-| &nbsp;&nbsp;&nbsp;18.2.1 Icons per file type, one color each, classified by the program that opens the file (mp3 and wav share one icon), so they differ from folders. Placeholders to be replaced later. | | | |
-| &nbsp;&nbsp;&nbsp;18.2.2 The Modified column does not show all characters. | | | |
-| &nbsp;&nbsp;&nbsp;18.2.3 Clicking a column header reorders the list (for example by Name or Size). | | | |
+| &nbsp;&nbsp;&nbsp;18.2.1 Icons per file type, one color each, classified by the program that opens the file (mp3 and wav share one icon), so they differ from folders. Placeholders to be replaced later. | plan: files-types-sort | S | |
+| &nbsp;&nbsp;&nbsp;18.2.2 The Modified column does not show all characters. | plan: files-types-sort | S | |
+| &nbsp;&nbsp;&nbsp;18.2.3 Clicking a column header reorders the list (for example by Name or Size): a 18.2.3a `ui_list` header click event and sort arrow (sdk/ui), b Files sorts. | plan: files-types-sort | S+S | |
 | 18.3 Start menu | | | — |
-| &nbsp;&nbsp;&nbsp;18.3.1 About Ace of Clubs: remove the reference to the Card art; add the OS version. | | | |
+| &nbsp;&nbsp;&nbsp;18.3.1 About Ace of Clubs: remove the reference to the Card art; add the OS version: 18.3.1a `uname()` in the ABI and sbase `uname`, b the About box. | plan: uname | S+S | |
 | 18.4 Music player | | | — |
-| &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily. Evaluate whether they can be improved or whether XM support should be removed. | | | |
+| &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily: measure, cheap fixes, keep or (follow-up task) remove XM. Needs an 8-channel XM file from Andre. | plan: xm-speed | M | |
 | 18.5 Window manager (WM) | | | — |
-| &nbsp;&nbsp;&nbsp;18.5.1 A second click on a window's close button forces the program to close at once. | | | |
-| &nbsp;&nbsp;&nbsp;18.5.2 A generic font chooser like the Open file dialog; programs that change the font use it. Extends the font dialog (9.2.20). | | | |
-| &nbsp;&nbsp;&nbsp;18.5.3 A program can die but keep running after its window is hidden; it can then only be killed from Settings > Processes. | | | |
+| &nbsp;&nbsp;&nbsp;18.5.1 A second click on a window's close button forces the program to close at once. | plan: wm-close | S | |
+| &nbsp;&nbsp;&nbsp;18.5.2 A generic font chooser like the Open file dialog, with font files: 18.5.2a smoke test (upload FVF fonts, draw; stop and report), b font names in `sdk/ui` (`ui_font.h`), c the name-based font dialog and its callers. Extends the font dialog (9.2.20). | plan: font-files | S+M+M | |
+| &nbsp;&nbsp;&nbsp;18.5.3 A program can die but keep running after its window is hidden; it can then only be killed from Settings > Processes. | plan: wm-close | M | |
 | 18.6 Shell | | | — |
-| &nbsp;&nbsp;&nbsp;18.6.1 Commands `ps` and `kill`. | | | |
+| &nbsp;&nbsp;&nbsp;18.6.1 Commands `ps` and `kill`. | plan: ps-kill | S | |
 | 18.7 Text themes (all programs with a UI view) | | | — |
-| &nbsp;&nbsp;&nbsp;18.7.1 A Settings page in every program with a UI view, and in text programs where it makes sense (terminal, CP/M emulator, Frotz): colors, formatting and font of the view. Predefined themes (black on white, white on black, sepia, ...); the user creates and saves themes, which are available in all programs; the selected theme is stored per program. Needs a PLAN session first (shared theme store). | | | |
+| &nbsp;&nbsp;&nbsp;18.7.1 Text themes: a Theme dialog in every program with a text view (and term, CP/M, Frotz): colors, bold/italic as color, font, margin, spacing; shared theme store. 18.7.1a store (`ui_theme.h`), b widget setters, c shared dialog, d view programs, e term and frotz. Needs 18.5.2b/c. | plan: text-themes | M+M+M+M+M | |
 | 18.8 CP/M emulator | | | — |
-| &nbsp;&nbsp;&nbsp;18.8.1 Understand how drives are managed in the emulator, and possibly reorganize them. | | | |
-| &nbsp;&nbsp;&nbsp;18.8.2 Replace some of the pre-installed CP/M software. | | | |
-| &nbsp;&nbsp;&nbsp;18.8.3 Backspace does not work correctly in MBASIC; other keys may also be affected. | | | |
+| &nbsp;&nbsp;&nbsp;18.8.1 Drives by kind (A:-D: ROM, E:-P: SD card) with command and overlay search. | plan: cpm-drives-software | M | |
+| &nbsp;&nbsp;&nbsp;18.8.2 Add Ladder, Catchum, Sargon Chess, VDE/ZDE, NSWEEP, F83 Forth, ZCPR3: 18.8.2a sources, licenses and ZCPR3 smoke (stop and report), b add the approved ones. | plan: cpm-drives-software | S+S | |
+| &nbsp;&nbsp;&nbsp;18.8.3 Backspace does not work correctly in MBASIC; other keys may also be affected. | plan: cpm-drives-software | S | |
 | 18.9 Frotz | | | — |
-| &nbsp;&nbsp;&nbsp;18.9.1 No cursor is shown. | | | |
-| &nbsp;&nbsp;&nbsp;18.9.2 Typing in Frotz and selecting text cause flickering. | | | |
+| &nbsp;&nbsp;&nbsp;18.9.1 No cursor is shown. | plan: frotz-cursor-flicker | S | |
+| &nbsp;&nbsp;&nbsp;18.9.2 Typing in Frotz and selecting text cause flickering. | plan: frotz-cursor-flicker | M | |
 | 18.10 CHIP-8 emulator | | | — |
-| &nbsp;&nbsp;&nbsp;18.10.1 The keys are not clear; add a help screen that lists them. | | | |
-| &nbsp;&nbsp;&nbsp;18.10.2 The display flickers a lot; make it more stable (some flicker is part of CHIP-8's design). | | | |
-| &nbsp;&nbsp;&nbsp;18.10.3 While a game is open, the games menu behind it keeps flickering. | | | |
+| &nbsp;&nbsp;&nbsp;18.10.1 The keys are not clear; add a help screen that lists them. | plan: chip8-help-flicker | S | |
+| &nbsp;&nbsp;&nbsp;18.10.2 The display flickers a lot; make it more stable (some flicker is part of CHIP-8's design). | plan: chip8-help-flicker | S | |
+| &nbsp;&nbsp;&nbsp;18.10.3 While a game is open, the games menu behind it keeps flickering. | plan: chip8-help-flicker | S | |
 | 18.11 Wikipedia | | | — |
-| &nbsp;&nbsp;&nbsp;18.11.1 Opening a single article hangs the application for a while, then closes it. | | | |
+| &nbsp;&nbsp;&nbsp;18.11.1 Opening a single article hangs the application for a while, then closes it. | plan: net-app-bugs | M | |
 | 18.12 Web browser | | | — |
-| &nbsp;&nbsp;&nbsp;18.12.1 en.m.wikipedia pages show no images. | | | |
+| &nbsp;&nbsp;&nbsp;18.12.1 en.m.wikipedia pages show no images. | plan: net-app-bugs | S | |
 | 18.13 RSS reader | | | — |
-| &nbsp;&nbsp;&nbsp;18.13.1 A "Today" feed at the top, listing the articles from all subscribed feeds published today. | | | |
-| &nbsp;&nbsp;&nbsp;18.13.2 The Date column hides the time. | | | |
+| &nbsp;&nbsp;&nbsp;18.13.1 A "Today" feed at the top, listing the articles from all subscribed feeds published today. | plan: rss-today | M | |
+| &nbsp;&nbsp;&nbsp;18.13.2 The Date column hides the time. | plan: rss-today | S | |
 | 18.14 Weather | | | — |
-| &nbsp;&nbsp;&nbsp;18.14.1 Adding a place hangs the application. | | | |
+| &nbsp;&nbsp;&nbsp;18.14.1 Adding a place hangs the application. | plan: net-app-bugs | M | |
 | 18.15 News | | | — |
-| &nbsp;&nbsp;&nbsp;18.15.1 After adding the key, the app shows "Can't start the request: Success". | | | |
+| &nbsp;&nbsp;&nbsp;18.15.1 After adding the key, the app shows "Can't start the request: Success". | plan: net-app-bugs | S | |
 | 18.16 Mail | | | — |
-| &nbsp;&nbsp;&nbsp;18.16.1 The name and address shown are defaults instead of the user's own (personal details). | | | |
-| &nbsp;&nbsp;&nbsp;18.16.2 "Test connection" fails although the app can connect. | | | |
-| &nbsp;&nbsp;&nbsp;18.16.3 While an e-mail is loading, the body shows "Loading...". | | | |
-| &nbsp;&nbsp;&nbsp;18.16.4 New message has no fields for To, CC or Subject. | | | |
-| &nbsp;&nbsp;&nbsp;18.16.5 The app sometimes hangs completely, then closes. | | | |
+| &nbsp;&nbsp;&nbsp;18.16.2 "Test connection" fails although the app can connect. | plan: mail-fixes | S | |
+| &nbsp;&nbsp;&nbsp;18.16.3 While an e-mail is loading, the body shows "Loading...". | plan: mail-fixes | S | |
+| &nbsp;&nbsp;&nbsp;18.16.4 New message has no fields for To, CC or Subject. | plan: mail-fixes | S | |
+| &nbsp;&nbsp;&nbsp;18.16.5 The app sometimes hangs completely, then closes. | plan: mail-fixes | M | |
+| 18.17 Game library | | | — |
+| &nbsp;&nbsp;&nbsp;18.17.1 Hide the mouse pointer by default in full screen; shown only when the game asks (`game_pointer(true)`). Windows unchanged. | plan: game-pointer | S | |
 
 
 # Far future

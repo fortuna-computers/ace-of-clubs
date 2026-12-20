@@ -374,6 +374,35 @@ static void test_selection(void)
     zt_free(t);
 }
 
+// The signatures decide which rows repaint (18.9.2): one key changes one row.
+static void test_sig(void)
+{
+    zt *t = zt_new(10, 100);
+    put(t, "one\ntwo\n> ");
+    zt_set_tail(t, "ab", 2, PLAIN);
+    int n = zt_lines(t);
+    uint32_t before[8];
+    for (int i = 0; i < n; i++)
+        before[i] = zt_line_sig(t, i);
+    zt_set_tail(t, "abc", 3, PLAIN);                // a key: only the input line differs
+    int changed = 0;
+    for (int i = 0; i < n; i++)
+        changed += before[i] != zt_line_sig(t, i);
+    CHECK(zt_lines(t) == n && changed == 1 && before[n - 1] != zt_line_sig(t, n - 1));
+    uint32_t at3 = zt_line_sig(t, n - 1);
+    zt_set_tail(t, "abc", 1, PLAIN);                // the caret moves: the same row differs
+    CHECK(zt_line_sig(t, n - 1) != at3 && zt_line_sig(t, 0) == before[0]);
+    zt_pos a, b;                                    // selecting "two": that row, no other
+    CHECK(zt_hit(t, 1, 0, &a) && zt_hit(t, 1, 3, &b));
+    uint32_t l0 = zt_line_sig(t, 0), l1 = zt_line_sig(t, 1);
+    zt_sel_set(t, a, b);
+    CHECK(zt_line_sig(t, 0) == l0 && zt_line_sig(t, 1) != l1);
+    zt_sel_clear(t);
+    CHECK(zt_line_sig(t, 1) == l1);
+    CHECK(zt_line_sig(t, 99) == zt_line_sig(t, 98));   // missing lines look empty
+    zt_free(t);
+}
+
 int main(void)
 {
     test_wrap();
@@ -387,6 +416,7 @@ int main(void)
     test_edges();
     test_grid();
     test_selection();
+    test_sig();
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

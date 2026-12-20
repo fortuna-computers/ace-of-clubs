@@ -435,6 +435,42 @@ int zt_line(const zt *t, int line, zt_span *out, int max)
     return count;
 }
 
+// A hash of what line `line` shows: its spans, its selected columns and the caret when it is
+// on this line. The widget compares it before and after a change to repaint only the rows
+// that differ (18.9.2). A line that does not exist hashes like an empty one.
+uint32_t zt_line_sig(const zt *t, int line)
+{
+    uint32_t h = 2166136261u;
+#define MIX(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
+    int n = zt_line(t, line, NULL, 0);
+    zt_span *sp = n > 0 ? malloc((size_t)n * sizeof *sp) : NULL;
+    if (sp != NULL) {
+        n = zt_line(t, line, sp, n);
+        for (int i = 0; i < n; i++) {
+            MIX(sp[i].col);
+            MIX(sp[i].pen.style);
+            MIX(sp[i].pen.fg);
+            MIX(sp[i].pen.bg);
+            MIX(sp[i].len);
+            for (size_t k = 0; k < sp[i].len; k++)
+                MIX((unsigned char)sp[i].text[k]);
+        }
+        free(sp);
+    }
+    int c0, c1, cl, cc;
+    if (zt_sel_cols(t, line, &c0, &c1)) {
+        MIX(0x5E1);
+        MIX(c0);
+        MIX(c1);
+    }
+    if (zt_caret(t, &cl, &cc) && cl == line) {
+        MIX(0xCA7);
+        MIX(cc);
+    }
+#undef MIX
+    return h;
+}
+
 // ---- The grid ---------------------------------------------------------------------------
 
 struct zg {

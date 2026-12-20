@@ -24,6 +24,9 @@ typedef struct {
     zt_pos anchor;          // where the drag began
     bool caret_on;          // the caret is in its visible half
     int caret_timer;        // the blink timer's id; 0: none
+    uint32_t *sig;          // zt_line_sig of each lower row as last asked to paint (18.9.2)
+    int sig_rows;           // its length; 0: none, the next refresh repaints everything
+    int sig_top, sig_upper; // the layout those hashes belong to
 } zs_data;
 
 #define WHEEL_LINES 3
@@ -67,6 +70,38 @@ static void invalidate_lower(ui_widget *z, const zs_data *d)
     ui_widget_invalidate_rect(z, 0, y, d->w, d->h - y);
 }
 
+// Repaints the lower window's rows that show something different from the last time, so a
+// typed key repaints one row, not the whole story (app windows are single-buffered: a full
+// repaint flickers). A moved view, a new row count or a moved upper window repaints it all.
+static void refresh_rows(ui_widget *z, zs_data *d)
+{
+    int lrows = lower_rows(d), urows = upper_rows(d);
+    bool same = d->sig != NULL && d->sig_rows == lrows && d->sig_top == d->top && d->sig_upper == urows;
+    if (!same) {
+        uint32_t *n = realloc(d->sig, (size_t)(lrows > 0 ? lrows : 1) * sizeof *n);
+        if (n == NULL) {
+            d->sig_rows = 0;                // d->sig is still valid memory; just forget it
+            invalidate_lower(z, d);
+            return;
+        }
+        d->sig = n;
+        for (int i = 0; i < lrows; i++)
+            d->sig[i] = zt_line_sig(d->t, d->top + i);
+        d->sig_rows = lrows;
+        d->sig_top = d->top;
+        d->sig_upper = urows;
+        invalidate_lower(z, d);
+        return;
+    }
+    for (int i = 0; i < lrows; i++) {
+        uint32_t h = zt_line_sig(d->t, d->top + i);
+        if (h == d->sig[i])
+            continue;
+        d->sig[i] = h;
+        ui_widget_invalidate_rect(z, 0, (urows + i) * d->ch, d->w, d->ch);
+    }
+}
+
 // Keeps top valid, follows the bottom when asked, and tells the scrollbar.
 static void sync(ui_widget *z, zs_data *d)
 {
@@ -79,7 +114,7 @@ static void sync(ui_widget *z, zs_data *d)
     int lrows = lower_rows(d);
     ui_scroll_set(d->bar, 0, m + lrows, lrows > 0 ? lrows : 1, d->top);
     ui_widget_show(d->bar, lrows > 0);
-    invalidate_lower(z, d);
+    refresh_rows(z, d);
 }
 
 static void place_bar(ui_widget *z, zs_data *d)
@@ -337,7 +372,7 @@ static void scroll_to(ui_widget *z, zs_data *d, int top)
     d->top = top;
     d->follow = top >= m;
     ui_scroll_set_value(d->bar, top);
-    invalidate_lower(z, d);
+    refresh_rows(z, d);
 }
 
 static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
@@ -349,7 +384,7 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
     int top = ui_scroll_value(bar), m = max_top(d);
     d->top = top > m ? m : top;
     d->follow = d->top >= m;
-    invalidate_lower(z, d);
+    refresh_rows(z, d);
 }
 
 // ---- Selection --------------------------------------------------------------------------------
@@ -394,7 +429,7 @@ static void mouse_down(ui_widget *z, zs_data *d, const ui_mouse *m)
     if (!pos_at(d, m->x, m->y, &p)) {
         zt_sel_clear(d->t);
         if (had)
-            invalidate_lower(z, d);
+            refresh_rows(z, d);
         return;
     }
     if (m->double_click) {
@@ -409,7 +444,7 @@ static void mouse_down(ui_widget *z, zs_data *d, const ui_mouse *m)
     }
     d->drag = true;
     if (had || zt_sel_active(d->t))
-        invalidate_lower(z, d);
+        refresh_rows(z, d);
 }
 
 static void mouse_move(ui_widget *z, zs_data *d, const ui_mouse *m)
@@ -426,7 +461,7 @@ static void mouse_move(ui_widget *z, zs_data *d, const ui_mouse *m)
     if (!pos_at(d, m->x, m->y < ytop ? ytop : m->y, &p))
         return;
     zt_sel_set(d->t, d->anchor, p);
-    invalidate_lower(z, d);
+    refresh_rows(z, d);
 }
 
 static void mouse_up(ui_widget *z, zs_data *d)
@@ -503,6 +538,7 @@ static int zs_proc(ui_widget *z, int msg, void *arg)
     case UI_MSG_DESTROY:
         if (d->caret_timer != 0)
             ui_timer_cancel(d->caret_timer);
+        free(d->sig);
         zt_free(d->t);
         zg_free(d->g);
         return 1;

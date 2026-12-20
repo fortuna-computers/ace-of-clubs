@@ -62,6 +62,11 @@ typedef struct {
 // The pointers hold until the next change.
 int zt_line(const zt *t, int line, zt_span *out, int max);
 
+// A hash of what wrapped line `line` shows (spans, pens, selected columns, the caret if it is
+// there): equal lines before and after a change need no repaint. Hash collisions are possible
+// but rare, and cost one stale row until it next changes.
+uint32_t zt_line_sig(const zt *t, int line);
+
 // ---- Selection (14.28f) -------------------------------------------------------------
 // A selection is two positions in the paragraphs' text, so it stays on its words when the
 // width changes. The typed line (the tail) cannot be selected. The selection goes away when

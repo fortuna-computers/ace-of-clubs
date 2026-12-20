@@ -69,8 +69,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.8.1 Drives by kind (A:-D: ROM, E:-P: SD card) with command and overlay search. | plan: cpm-drives-software | M | |
 | &nbsp;&nbsp;&nbsp;18.8.2 Add Ladder, Catchum, Sargon Chess, VDE/ZDE, NSWEEP, F83 Forth, ZCPR3: 18.8.2a add the programs (sources in the plan), b ZCPR3 smoke (stop and report). | plan: cpm-drives-software | S+S | |
 | &nbsp;&nbsp;&nbsp;18.8.3 Backspace does not work correctly in MBASIC; other keys may also be affected. | plan: cpm-drives-software | S | |
-| 18.9 Frotz | | | — |
-| &nbsp;&nbsp;&nbsp;18.9.2 Typing in Frotz and selecting text cause flickering. | plan: frotz-cursor-flicker | M | |
 | 18.10 CHIP-8 emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.10.1 The keys are not clear; add a help screen that lists them. | plan: chip8-help-flicker | S | |
 | &nbsp;&nbsp;&nbsp;18.10.2 The display flickers a lot; make it more stable (some flicker is part of CHIP-8's design). | plan: chip8-help-flicker | S | |

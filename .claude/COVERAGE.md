@@ -487,6 +487,8 @@ Runs with Wi-Fi off (settings file restored at once, so only until the next boot
 - `mv` of a directory to `/sd2`: only if `/sd2/BOARD-TEST-SCRATCH` exists
   (a file you create to mark a spare partition).
 
+- The runner itself reports what a file leaves behind (processes, internal RAM, settings) and resets before the next file (16.65b).
+
 ## Not covered
 
 On purpose, or not possible from the UART:

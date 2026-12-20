@@ -45,6 +45,7 @@ END_TYPED, END_SEEN = 'echo _BT""E_$?', "_BTE_"
 # sh's line editor holds up to 510 bytes (SH_LINE_MAX 512, less '\n' and '\0');
 # a longer line is cut with a bell, so its echo can't be checked.
 SH_EDIT_MAX = 510
+RAM_DROP = 16 * 1024   # internal free RAM lost by a file before it counts as dirty (16.65b)
 TYPE_TRIES = 5      # a typed line whose echo comes back wrong is typed again
 CHUNK_GAP = 0.008   # seconds of idle line after each 32-byte chunk (see Board.send)
 
@@ -193,6 +194,9 @@ class Board:
         self.boots = 0            # resets done (the first boot is not counted)
         self.boot_seconds = 0.0   # time from the RTS pulse to the synced prompt
         self.retyped = 0          # lines typed again after a garbled echo
+        self.baseline = None      # health() right after the last boot
+        self.fresh = False        # booted and nothing has run since
+        self.dirty = None         # why the next file starts with a reset (None: clean)
 
     # --- low level --------------------------------------------------------
 
@@ -274,9 +278,39 @@ class Board:
             self.after_boot(before, sync)
             if sync:
                 self.apply_gpu_clock()
+                self.baseline = self.health()
+                self.fresh = True
         finally:
             self.boots += 1
             self.boot_seconds += time.monotonic() - t0
+
+    def health(self):
+        """(internal free bytes, process count, `config` text) as sh sees them now."""
+        out, _ = self.run("memwatch")
+        m = re.search(r"internal free=(\d+) .*procs=(\d+)", out[-1] if out else "")
+        if not m:
+            raise TestFailure(f"memwatch printed an unexpected line: {out!r}")
+        config, _ = self.run("config")
+        return int(m.group(1)), int(m.group(2)), config
+
+    def check_health(self, name):
+        """Compare health() with the boot's baseline; return why the board is dirty
+        (also printed as a warning), or None."""
+        free, procs, config = self.health()
+        base_free, base_procs, base_config = self.baseline
+        why = None
+        if procs > base_procs:
+            ps, _ = self.run("ps")
+            left = [l for l in ps[1:] if not re.search(r"\b(init|sh|ps)\s*$", l)]
+            why = f"{name} left processes: " + "; ".join(l.strip() for l in left)
+        elif base_free - free > RAM_DROP:
+            why = f"{name}: internal RAM free dropped {(base_free - free) // 1024} KB"
+        elif config != base_config:
+            diff = [l for l in config if l not in base_config] or ["(a line is gone)"]
+            why = f"{name} changed settings: " + "; ".join(diff)
+        if why:
+            self.warnings.append(why)
+        return why
 
     def apply_gpu_clock(self):
         """--gpu-clock: set the card link's SPI clock through kshell after a boot (test
@@ -637,8 +671,18 @@ def run_file(board, path, args, results):
     name = os.path.basename(path)
     print(f"{name}", flush=True)
     started = time.monotonic()
+    failed_before = results.failed
     try:
-        run_file_body(board, path, name, args, results)
+        ran = run_file_body(board, path, name, args, results)
+        if ran and not board.dirty:
+            if results.failed > failed_before:
+                board.dirty = f"{name} had failures"
+            elif not board.crashed:
+                try:
+                    board.dirty = board.check_health(name)
+                except (TestFailure, BoardCrash) as e:
+                    board.warnings.append(f"{name}: health check failed: {e}")
+                    board.dirty = "health check failed"
     finally:
         seconds = time.monotonic() - started
         results.file_times.append((seconds, name))
@@ -646,15 +690,6 @@ def run_file(board, path, args, results):
 
 
 def run_file_body(board, path, name, args, results):
-    try:
-        if not args.no_reset or board.crashed:
-            board.crashed = False
-            board.reset()
-        board.setup()
-    except (TestFailure, BoardCrash) as e:
-        results.fail(f"{name}: setup", e)
-        return
-
     if path.endswith(".t"):
         directives, cases = parse_transcript(path)
         tests = [(case.name, lambda b, case=case: run_case(b, case)) for case in cases]
@@ -664,10 +699,25 @@ def run_file_body(board, path, name, args, results):
         found = [(n, f) for n, f in vars(module).items() if n.startswith("test_") and callable(f)]
         found.sort(key=lambda t: t[1].__code__.co_firstlineno)
         tests = [(f"{name}: {n}", f) for n, f in found]
+    try:
+        # Reset when the board is not known to be clean (16.65b); never with
+        # --no-reset (a crash still resets), never right after a boot.
+        wanted = board.crashed or (not args.no_reset and not board.fresh and (
+            board.dirty or args.reset_each or "reboot" in directives))
+        if wanted:
+            board.crashed = False
+            board.reset()
+        board.dirty = None
+        board.setup()
+    except (TestFailure, BoardCrash) as e:
+        results.fail(f"{name}: setup", e)
+        board.dirty = "setup failed"
+        return False
+    board.fresh = False
     why = requirements_unmet(board, directives, args)
     if why:
         results.skip(name, why)
-        return
+        return False
     for i, (test_name, func) in enumerate(tests):
         try:
             board.check_alive()
@@ -686,7 +736,8 @@ def run_file_body(board, path, name, args, results):
             for rest, _ in tests[i + 1:]:
                 results.skip(rest, "not run: the board doesn't recover")
             board.crashed = True
-            return
+            return True
+    return True
 
 
 def recover(board):
@@ -735,6 +786,7 @@ def main():
     parser.add_argument("--test-mode-off", action="store_true")
     parser.add_argument("--gpu-clock", type=int)
     parser.add_argument("--no-reset", action="store_true")
+    parser.add_argument("--reset-each", action="store_true")
     parser.add_argument("--uart", default="/dev/serial/by-id/usb-1a86_*")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
@@ -791,15 +843,10 @@ def run_battery(board, args, files):
 
     results = Results(args.verbose)
     started = time.monotonic()
-    first = True
+    board.baseline = board.health()
+    board.fresh = True
     for path in files:
-        if first:
-            args_no_reset, args.no_reset = args.no_reset, True   # it just booted
-            run_file(board, path, args, results)
-            args.no_reset = args_no_reset
-            first = False
-        else:
-            run_file(board, path, args, results)
+        run_file(board, path, args, results)
 
     if board.retyped:
         board.warnings.append(f"{board.retyped} typed lines came back garbled and were typed again")

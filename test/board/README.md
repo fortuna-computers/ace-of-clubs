@@ -56,7 +56,8 @@ Or call the runner directly (from the repo root):
 
     test/board/run.py                    # same as make board-test
     test/board/run.py fs programs        # some files
-    test/board/run.py --no-reset sbase   # no reset between files (faster)
+    test/board/run.py --no-reset sbase   # never reset between files (after a crash it still does)
+    test/board/run.py --reset-each fs    # reset before every file (the old behavior)
     test/board/run.py --cmd 'ls /sd'     # reset, run one sh command, print it and its status
 
 Reading the result:
@@ -98,8 +99,15 @@ logs (`/sd/var/log/bt-*`, removed after), `pixed.t`'s `/sd/px.fvb`.
   Between files the runner pulses the CH340's RTS (EN) with DTR off (GPIO0
   high: a normal boot) and checks the ROM's `boot:` line. The debug USB port
   is only read, never written, so a panic's backtrace ends up in the report.
-- **Each file starts from a fresh boot.** After a crash the runner resets and
-  goes on with the next test in the same directory.
+- **A file starts from a clean board, not always a fresh boot (16.65b).** Right
+  after each boot the runner records a baseline (`memwatch`: internal free RAM and
+  process count; `config`: the settings). After each file it compares: more
+  processes, internal RAM down by more than 16 KB, or other settings make the file
+  *dirty*, with a `warning:` line saying what was left behind. The runner resets
+  before the next file when the previous one was dirty, had a failure or crashed,
+  when the file has `% reboot`, or with `--reset-each`. Otherwise it goes on from
+  the same boot. After a crash it resets and goes on with the next test in the
+  same directory.
 - **Commands.** Each `$` line is typed as
   `echo _BT""S_; COMMAND; echo _BT""E_$?`. The output is what lies between the
   two markers (the quotes keep the echoed line from matching), with escape
@@ -127,6 +135,7 @@ logs (`/sd/var/log/bt-*`, removed after), `pixed.t`'s `/sd/px.fvb`.
 % timeout 30          seconds per command from here on (default 10)
 % needs card          the whole file needs the graphics card
 % destructive         the whole file runs only with --destructive
+% reboot              reset the board before this file, even when it is clean
 
 $ echo hello | tr a-z A-Z
 HELLO

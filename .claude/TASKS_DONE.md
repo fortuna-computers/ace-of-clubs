@@ -388,6 +388,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.61 Compressed documents on the ROM disk: the driver inflates files the build marks on `open`, image format 2; `rom.bin` 7.64 -> 6.91 MB; done 2026-12-19.
 - [x] 16.63 Starfield stutter: `starbench` and `GAME_STATS` (a); program sleeps never busy-wait, starfield at 60 fps (b); done 2026-12-19. `scrsaver.t` passes with it; two failed runs in between were the UART garbling (16.8).
 - [x] 16.65a Board runner measures: `Timeout` failures, `[timeout|mismatch|crash]` tag, per-file time, boots and boot time, five slowest files, failure kinds (`test/board/run.py`, README); done 2026-12-20.
+- [x] 16.65b Board runner resets only when dirty: baseline from `memwatch` and `config` after each boot, leaks reported as warnings, reset after a failed or dirty file, `% reboot` (boot.t, config.t), `--reset-each` (`test/board/run.py`, README, COVERAGE); done 2026-12-20.
 
 ### 17. Internet
 

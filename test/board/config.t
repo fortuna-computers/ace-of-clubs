@@ -2,6 +2,8 @@
 # ace.config_*. Tests use the [bt] section only. Runs in test mode (settings in RAM, the card's /sd/etc/system.conf neither read
 # nor written), so editing the file by hand is not tried here (COVERAGE).
 
+# Needs the settings of a fresh boot.
+% reboot
 # --- test mode: the settings the runner starts with, whatever the card holds
 $ config get init.session
 sh

@@ -1,4 +1,6 @@
 # Boot state: init started sh with its environment; mounts; the ROM disk.
+# Checks the state of a fresh boot.
+% reboot
 
 $ echo hello
 hello

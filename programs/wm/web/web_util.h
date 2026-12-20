@@ -10,6 +10,7 @@
 
 typedef struct {
     char *url;                  // malloc'd
+    int id;                     // unique in this history (never reused), for web_pages
     int scroll;                 // pixels, as ui_view_scroll
 } web_hist_entry;
 
@@ -17,6 +18,7 @@ typedef struct {
     web_hist_entry e[WEB_HIST_MAX];
     int n;                      // entries
     int cur;                    // the shown one; -1 when empty
+    int next_id;                // the id of the next entry
 } web_hist;
 
 void web_hist_init(web_hist *h);
@@ -26,6 +28,8 @@ void web_hist_free(web_hist *h);
 int web_hist_visit(web_hist *h, const char *url);
 // Remember the current page's scroll position (no entry: nothing).
 void web_hist_set_scroll(web_hist *h, int y);
+// The ids of the entries held, oldest first (room for WEB_HIST_MAX); returns how many.
+int web_hist_ids(const web_hist *h, int *ids);
 const web_hist_entry *web_hist_current(const web_hist *h);
 bool web_hist_can_back(const web_hist *h);
 bool web_hist_can_forward(const web_hist *h);

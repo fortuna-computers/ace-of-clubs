@@ -53,7 +53,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c4 Compose window: send, reply, reply all, forward, signature. | plan: mail-compose | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
 | 17.5 Web browser `web` (the old one was removed in 48b938a); faster loads, instant Back (DECISIONS: web.md "Web browser (17.5)", http.md "Keep-alive, gzip and cookies (17.5)"); needs 17.3f. | ✅ | a: M, b: M, c1: M, c2: M, d: M, e1: M, e2: M, f: S |  |
-| &nbsp;&nbsp;&nbsp;17.5e1 `web`: instant Back/Forward (page cache), reader view. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e2 `web`: bookmarks, Find, View Source, Gopher links both ways. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5f `web`: default bookmarks (ROM file `/sys/etc/web/bookmarks`), simple-HTML sites, incl. one Brazilian and one Linux news site; needs 17.5e2, 17.18a. | plan: web-bookmarks | S |  |
 | 17.14 RSS reader `rss` (GUI, `[Internet]`) on a feed library `sdk/rss` (yxml); decisions in modules/apps/rss.md "RSS reader (17.14)". | ✅ | a: M, b: M, c: S, d: S, e: M |  |

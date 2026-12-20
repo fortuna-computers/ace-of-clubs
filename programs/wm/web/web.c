@@ -28,6 +28,7 @@
 #include "web_cache.h"
 #include "web_img.h"
 #include "web_load.h"
+#include "web_pages.h"
 #include "web_util.h"
 
 #define WIN_W 480
@@ -58,6 +59,7 @@ static struct {
     bool reading;                   // the job in flight fetches the reader view of `url`
     bool reader_on;                 // the box shows the reader view of `url`
     web_cache *cache;               // converted pictures, by URL (17.5d)
+    web_pages *pages;               // the pages of the history, for Back and Forward (17.5e1)
     web_img *img;                   // the page's pictures: queue and jobs
     bool images;                    // View > Load Images
     http_pool *pool;                // kept-alive connections, shared by the jobs (17.5a)
@@ -204,6 +206,8 @@ static void shown(const char *url, bool ok_status, int status)
     if (app.push) {
         if (web_hist_visit(&app.hist, url) < 0)
             say("Not kept in the history: %s%s", strerror(errno), "");
+        int ids[WEB_HIST_MAX];
+        web_pages_retain(app.pages, ids, web_hist_ids(&app.hist, ids));    // a dropped entry's page goes
     }
     place();
     set_title(ui_view_title(app.md));
@@ -241,6 +245,47 @@ static void report(const web_result *res)
             kb(res->body_len), app.layout_ms);
 }
 
+// Lays out a page body by its type (the pictures of the old page stop first). false: web can't
+// show the type (a notice stands in), so there is nothing to keep for Back.
+static bool show_body(const char *url, const char *type, const char *charset, const char *body, size_t len)
+{
+    const char *cs = charset[0] != '\0' ? charset : NULL;
+    web_img_page(app.img, url, app.images);
+    switch (web_kind_of(type, body, len)) {
+    case WEB_HTML:
+        show_html(body, len, cs);
+        return true;
+    case WEB_TEXT: {
+        char *html = web_plain_html(body, len);
+        if (html != NULL) {
+            show_html(html, strlen(html), cs);
+            free(html);
+        }
+        return true;
+    }
+    case WEB_MARKDOWN:
+        if (ui_view_set_markdown(app.md, body, len) < 0)
+            say("Can't show the page: %s%s", strerror(errno), "");
+        return true;
+    default: {
+        char line[160];
+        snprintf(line, sizeof line, "web can't show %s.", type);
+        show_notice("Can't show this", line);
+        return false;
+    }
+    }
+}
+
+// Puts the page just shown in the page cache under its history entry (a reload replaces it).
+static void keep_page(const char *url, const char *type, const char *charset, const char *body, size_t len)
+{
+    const web_hist_entry *e = web_hist_current(&app.hist);
+    if (e == NULL || strcmp(e->url, url) != 0)      // the history refused the entry: not ours
+        return;
+    if (web_pages_put(app.pages, e->id, url, type, charset, body, len) < 0 && errno != EFBIG)
+        fprintf(stderr, "web: page not kept: %s\n", strerror(errno));
+}
+
 static void show_result(web_result *res)
 {
     if (res->err != 0) {
@@ -252,30 +297,10 @@ static void show_result(web_result *res)
     char type[64], charset[32];
     web_content_type(res->content_type, type, sizeof type, charset, sizeof charset);
     const char *body = res->body != NULL ? res->body : "";
-    web_img_page(app.img, res->url, app.images);
-    switch (web_kind_of(type, body, res->body_len)) {
-    case WEB_HTML:
-        show_html(body, res->body_len, charset[0] != '\0' ? charset : NULL);
-        break;
-    case WEB_TEXT: {
-        char *html = web_plain_html(body, res->body_len);
-        if (html != NULL) {
-            show_html(html, strlen(html), charset[0] != '\0' ? charset : NULL);
-            free(html);
-        }
-        break;
-    }
-    case WEB_MARKDOWN:
-        if (ui_view_set_markdown(app.md, body, res->body_len) < 0)
-            say("Can't show the page: %s%s", strerror(errno), "");
-        break;
-    default: {
-        char line[160];
-        snprintf(line, sizeof line, "web can't show %s.", type);
-        show_notice("Can't show this", line);
-    }
-    }
+    bool shown_ok = show_body(res->url, type, charset, body, res->body_len);
     shown(res->url, true, res->status);
+    if (shown_ok && res->status < 400)
+        keep_page(res->url, type, charset, body, res->body_len);
     report(res);
     web_img_settled(app.img);       // after report: its status line is the pictures'
 }
@@ -539,9 +564,29 @@ static void go_typed(const char *text)
     ui_widget_focus(app.md);
 }
 
+// Shows the history entry e from the page cache, at its saved scroll. false: it is not there.
+static bool show_from_memory(const web_hist_entry *e)
+{
+    const web_page *pg = web_pages_get(app.pages, e->id);
+    if (pg == NULL)
+        return false;
+    stop_job();
+    app.reader_on = false;
+    app.push = false;
+    app.scroll = e->scroll;
+    app.anchor[0] = '\0';
+    snprintf(app.loading, sizeof app.loading, "%s", pg->url);
+    show_body(pg->url, pg->type, pg->charset, pg->body, pg->len);
+    shown(pg->url, false, 0);
+    say("From memory%s%s", "", "");
+    fprintf(stderr, "web: memory %s\n", pg->url);
+    web_img_settled(app.img);       // after the status: the pictures' line comes later
+    return true;
+}
+
 static void go_entry(const web_hist_entry *e)
 {
-    if (e != NULL)
+    if (e != NULL && !show_from_memory(e))
         navigate(e->url, false, e->scroll, "");
 }
 
@@ -677,8 +722,15 @@ static void toggle_images(void)
 {
     app.images = !app.images;
     send_menu();
-    if (app.images && app.url[0] != '\0' && app.job == NULL)
+    if (app.images && app.url[0] != '\0' && app.job == NULL) {
+        const web_hist_entry *e = web_hist_current(&app.hist);
+        if (e != NULL) {
+            web_hist_set_scroll(&app.hist, ui_view_scroll(app.md));
+            if (!app.reader_on && show_from_memory(e))
+                return;
+        }
         do_reload();
+    }
 }
 
 static void on_addr(ui_widget *w, int event, void *arg, void *user)
@@ -793,7 +845,8 @@ int main(int argc, char **argv)
                  && strcasecmp(flag, "false") != 0;
     app.pool = http_pool_new(2, 30);               // NULL: connections are not kept, still works
     app.cache = web_cache_new(512 * 1024);
-    app.img = app.cache != NULL ? web_img_new(app.md, app.pool, app.cache, img_status) : NULL;
+    app.pages = web_pages_new(1024 * 1024);
+    app.img = app.cache != NULL && app.pages != NULL ? web_img_new(app.md, app.pool, app.cache, img_status) : NULL;
     if (app.img == NULL) {
         fprintf(stderr, "web: can't make the picture queue: %s\n", strerror(errno));
         ui_exit();
@@ -823,6 +876,7 @@ int main(int argc, char **argv)
     http_jar_free(app.jar);
     web_img_free(app.img);
     web_cache_free(app.cache);
+    web_pages_free(app.pages);
     http_pool_free(app.pool);
     free(app.req_body);
     web_hist_free(&app.hist);

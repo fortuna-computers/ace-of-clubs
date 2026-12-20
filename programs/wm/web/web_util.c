@@ -16,6 +16,7 @@ void web_hist_init(web_hist *h)
 {
     memset(h, 0, sizeof *h);
     h->cur = -1;
+    h->next_id = 1;
 }
 
 void web_hist_free(web_hist *h)
@@ -42,6 +43,7 @@ int web_hist_visit(web_hist *h, const char *url)
     }
     h->e[h->n].url = copy;
     h->e[h->n].scroll = 0;
+    h->e[h->n].id = h->next_id++;
     h->cur = h->n++;
     return 0;
 }
@@ -50,6 +52,13 @@ void web_hist_set_scroll(web_hist *h, int y)
 {
     if (h->cur >= 0)
         h->e[h->cur].scroll = y;
+}
+
+int web_hist_ids(const web_hist *h, int *ids)
+{
+    for (int i = 0; i < h->n; i++)
+        ids[i] = h->e[i].id;
+    return h->n;
 }
 
 const web_hist_entry *web_hist_current(const web_hist *h)

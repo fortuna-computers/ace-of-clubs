@@ -37,7 +37,11 @@ note saying so.
 
 Click a link or Tab to it and press Enter. Links with `#name` scroll to that heading on the same
 page. A `gemini://` link or address opens the Gemini window. Links to other schemes (`mailto:`, `ftp:`) say so in the status line and do nothing. Back and
-Forward keep the last 50 pages and the scroll position of each.
+Forward keep the last 50 pages and the scroll position of each. The last ten pages (1 MB in
+all, a bigger page is not kept) are also kept in memory: Back and Forward show them at once, at
+their scroll position, with `From memory` in the status line and no network use; the pictures
+come from the picture cache. An older page, or one that was too big, is loaded again. Reload
+always loads from the network and replaces the kept page. Reader views are not kept.
 
 ## Timing
 
@@ -67,8 +71,8 @@ loads the page again.
 Fields in a page work as they look: type in them, tick boxes, pick from lists. Enter in a text
 field or a click on a submit button sends the form: a GET form puts the fields in the address
 (replacing any query it had), a POST form sends them in the request body. The answer is a normal
-page, with its own history entry. Back and Reload of a page that was the answer to a POST load it
-again with GET, so nothing is sent twice. Forms that upload files (multipart) send nothing.
+page, with its own history entry. Back and Forward show a POST answer from memory while it is
+kept; once it is not, and on Reload, the page is loaded again with GET, so nothing is sent twice. Forms that upload files (multipart) send nothing.
 
 ## Cookies
 

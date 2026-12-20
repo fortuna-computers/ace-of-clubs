@@ -1,0 +1,12 @@
+// rss_page: the HTML the reader shows for one feed item (17.14b). Pure: no UI, no I/O.
+#pragma once
+#include <stddef.h>
+
+#include "rss.h"
+
+// The page of item i of d, for ui_view_set_html: the title (a link to the item's link when it
+// has one), a line with the date (local time "%Y-%m-%d %H:%M", the raw text when the feed's
+// date was not understood) and the author, a rule, the item's HTML, and a note when the item
+// was cut. Text is escaped. malloc'd (*len its length, may be NULL); NULL with ENOMEM, or
+// EINVAL for a bad i.
+char *rss_page_html(const rss_doc *d, int i, size_t *len);

@@ -45,6 +45,7 @@ set(program_stack_size_gemini 32768)  # as gopherwin (17.19c1): measure
 set(program_stack_size_wiki 32768)  # as gopherwin (17.15c): measure
 set(program_stack_size_gopherwin 32768)  # 4 KB URL buffers in a few frames, the Markdown layout (17.1d): measure
 set(program_stack_size_web 32768)       # as 14.3h: the TLS handshake and the layout run on the main thread (the job thread has its own); measure
+set(program_stack_size_rss 32768)       # the layout and the HTML view of an item run on the main thread (17.14b): measure the peak
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
 set(program_uses_imgsmoke image)
@@ -173,6 +174,9 @@ set(program_uses_wiki uiview z)
 set(program_sources_web ${ACE_UI_BM_ONLY} ${ACE_HTTP_ONLY})
 list(REMOVE_DUPLICATES program_sources_web)
 set(program_uses_web uiview z image)
+set(program_sources_rss ${ACE_UI_BM_ONLY} ${ACE_HTTP_ONLY} ${ACE_RSS})
+list(REMOVE_DUPLICATES program_sources_rss)
+set(program_uses_rss uiview z)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.
 set(program_sources_ide ${ACE_UTIL_PATH})

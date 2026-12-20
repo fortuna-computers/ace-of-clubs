@@ -372,6 +372,17 @@ test_rss_SRC   = ../sdk/rss/test/test_rss.c ../sdk/rss/rss.c ../sdk/rss/rss_date
 test_rss_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/rss -I ../sdk/yxml
 test_rss_ARGS  = ../sdk/rss/test/feeds
 
+TESTS += test_rss_page
+test_rss_page_SRC     = ../programs/wm/rss/test/test_rss_page.c ../programs/wm/rss/rss_page.c ../sdk/ui/view/view_html.c ../sdk/ui/view/html_tok.c \
+                        ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_rss_page_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/rss -I ../sdk/rss -I ../sdk/ui/view -I ../sdk/md4c
+
+TESTS += test_rss_job
+test_rss_job_SRC   = ../programs/wm/rss/test/test_rss_job.c ../programs/wm/rss/rss_job.c ../sdk/rss/rss.c ../sdk/rss/rss_date.c ../sdk/rss/yxml_ace.c \
+                     ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_pool.c ../sdk/http/http_cookie.c ../sdk/http/url.c ../sdk/util/net_util.c
+test_rss_job_LIBS  = $(B)/libz.a
+test_rss_job_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/wm/rss -I ../sdk/rss -I ../sdk/yxml -I ../sdk/zlib/include -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread
+
 TESTS += test_gemini_lib
 test_gemini_lib_SRC   = ../sdk/gemini/test/test_gemini_lib.c ../sdk/gemini/gemini_url.c ../sdk/gemini/gemini_resp.c \
                         ../sdk/gemini/gemini_text.c ../sdk/gemini/gemini_known.c

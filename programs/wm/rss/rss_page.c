@@ -1,0 +1,103 @@
+// rss_page.c: see rss_page.h.
+#include "rss_page.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+typedef struct {
+    char *p;
+    size_t len, cap;
+    bool oom;
+} sb;
+
+static void put(sb *b, const char *s, size_t n)
+{
+    if (b->oom)
+        return;
+    if (b->len + n + 1 > b->cap) {
+        size_t cap = b->cap ? b->cap : 1024;
+        while (cap < b->len + n + 1)
+            cap *= 2;
+        char *q = realloc(b->p, cap);
+        if (q == NULL) {
+            b->oom = true;
+            return;
+        }
+        b->p = q;
+        b->cap = cap;
+    }
+    memcpy(b->p + b->len, s, n);
+    b->len += n;
+    b->p[b->len] = '\0';
+}
+
+static void puts_(sb *b, const char *s)
+{
+    put(b, s, strlen(s));
+}
+
+// Text and attribute values: the four characters HTML cares about.
+static void put_escaped(sb *b, const char *s)
+{
+    for (; *s != '\0'; s++) {
+        switch (*s) {
+        case '<': puts_(b, "&lt;"); break;
+        case '>': puts_(b, "&gt;"); break;
+        case '&': puts_(b, "&amp;"); break;
+        case '"': puts_(b, "&quot;"); break;
+        default: put(b, s, 1); break;
+        }
+    }
+}
+
+char *rss_page_html(const rss_doc *d, int i, size_t *len)
+{
+    if (d == NULL || i < 0 || i >= d->nitems) {
+        errno = EINVAL;
+        return NULL;
+    }
+    const rss_item *it = &d->items[i];
+    sb b = { 0 };
+    puts_(&b, "<h1>");
+    if (it->link[0] != '\0') {
+        puts_(&b, "<a href=\"");
+        put_escaped(&b, it->link);
+        puts_(&b, "\">");
+    }
+    put_escaped(&b, it->title[0] != '\0' ? it->title : "(no title)");
+    if (it->link[0] != '\0')
+        puts_(&b, "</a>");
+    puts_(&b, "</h1>");
+
+    char when[32] = "";
+    if (it->date != 0) {
+        struct tm tm;
+        if (localtime_r(&it->date, &tm) != NULL)
+            strftime(when, sizeof when, "%Y-%m-%d %H:%M", &tm);
+    } else {
+        snprintf(when, sizeof when, "%.31s", it->date_raw);
+    }
+    if (when[0] != '\0' || it->author[0] != '\0') {
+        puts_(&b, "<p><i>");
+        put_escaped(&b, when);
+        if (when[0] != '\0' && it->author[0] != '\0')
+            puts_(&b, " - ");
+        put_escaped(&b, it->author);
+        puts_(&b, "</i></p>");
+    }
+    puts_(&b, "<hr>");
+    puts_(&b, it->html);
+    if (it->truncated)
+        puts_(&b, "<p><i>(cut: the item was longer than 64 KB)</i></p>");
+    if (b.oom) {
+        free(b.p);
+        errno = ENOMEM;
+        return NULL;
+    }
+    if (len != NULL)
+        *len = b.len;
+    return b.p;
+}

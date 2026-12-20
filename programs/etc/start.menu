@@ -28,6 +28,7 @@ Gopher = /sys/wm/gopherwin
 Gemini = /sys/wm/gemini
 Wikipedia = /sys/wm/wiki
 Web = /sys/wm/web
+RSS Reader = /sys/wm/rss
 
 [Programming]
 Terminal = /sys/wm/term

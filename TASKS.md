@@ -53,7 +53,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c4 Compose window: send, reply, reply all, forward, signature. | plan: mail-compose | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
 | 17.14 RSS reader `rss` (GUI, `[Internet]`) on a feed library `sdk/rss` (yxml); decisions in modules/apps/rss.md "RSS reader (17.14)". | ✅ | a: M, b: M, c: S, d: S, e: M |  |
-| &nbsp;&nbsp;&nbsp;17.14b `rss`: window, feed list, worker, items, view; needs 17.14a. | plan: rss-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.14c `rss`: read state, default feeds, Refresh All, unread counts. | plan: rss-app | S |  |
 | &nbsp;&nbsp;&nbsp;17.14d OPML import and export (`sdk/rss` and `rss`). | plan: rss-more | S |  |
 | &nbsp;&nbsp;&nbsp;17.14e `rss`: inline images (own fetch queue, cache). | plan: rss-more | M |  |

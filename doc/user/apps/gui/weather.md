@@ -1,9 +1,9 @@
 # Weather
 
 The weather for a list of places in a window: the current conditions with the feels-like
-temperature first, and a 7-day list. The data comes from [Open-Meteo](https://open-meteo.com)
+temperature first, a 48-hour chart and a 7-day list. The data comes from [Open-Meteo](https://open-meteo.com)
 (free for non-commercial use, no key). The Start menu has it under Internet > Weather. The
-48-hour chart and the icons are not there yet.
+icons are not there yet.
 
 ## Usage
 
@@ -24,7 +24,7 @@ it prints `weather: can't reach the window manager: ...` and exits 1.
 |  Humidity 60% · Wind 15 km/h NE, gusts 30 · 1015 hPa |
 |  Sunrise 07:42 · Sunset 17:18                   |
 |  Local time 14:05 (UTC-03:00)                   |
-|  (room for the 48-hour chart)                   |
+|  [ 48-hour chart: feels-like, rain, wind ]      |
 | Day     Weather        Min  Max  Rain  Rain % Wind |
 | Today   Partly cloudy  17°  25°  1.5   40%   22 km/h |
 +-------------------------------------------------+
@@ -39,6 +39,16 @@ it prints `weather: can't reach the window manager: ...` and exits 1.
   then the air temperature and the sky, humidity, wind (speed, compass point, gusts) and
   pressure, the sunrise and sunset of today, and the local time **at the place** (the API's
   UTC offset), not the board's.
+- **48-hour chart:** three bands over one time axis, starting at the current hour at the
+  left ("now"). The top band is the feels-like line (red) with its lowest and highest values
+  labelled; the scale is rounded out to 5 degrees and a faint line marks 0 when the range
+  crosses it. The middle band has the rain per hour as blue bars (snow stacked on top in white)
+  and the chance of rain as a lighter blue line over 0-100%; its scale is at least 5 mm (0.2 in)
+  and its top value is written at the right. The bottom band is the wind speed (solid green) and
+  the gusts (dotted), from 0 to at least 30 km/h (20 mph), with the strongest gust labelled.
+  The axis shows the **place's** local hour every 6 hours and a solid line at each local
+  midnight with the weekday. A missing value leaves a gap in the line. The chart hides when
+  the window is too short, so the list keeps its room.
 - **7-day list:** day ("Today", "Tue 22"), sky, the lowest and highest feels-like, rain (and
   snow, `+2.0 cm`) of the day, the chance of rain and the highest wind.
 - **Status line:** `Updated 14:05 · 1 KB, 0.6 s` (the board's local time), `Fetching NAME...`,

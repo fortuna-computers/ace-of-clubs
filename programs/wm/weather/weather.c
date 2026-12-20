@@ -1,5 +1,5 @@
-// weather: forecasts from Open-Meteo for a list of places (task 17.17b). The now band, a
-// 7-day list and a status line; the chart (17.17d) and the settings window (17.17c) come later.
+// weather: forecasts from Open-Meteo for a list of places (task 17.17b). The now band, the
+// 48-hour chart (17.17d), a 7-day list and a status line; places are edited in weather_settings.
 // Fetching goes through one http_fetcher watched with ui_watch_fd; the newest request wins.
 //
 //   weather
@@ -21,6 +21,7 @@
 #include "http_fetch.h"
 #include "ui.h"
 #include "weather_api.h"
+#include "weather_chart.h"
 #include "weather_fmt.h"
 #include "weather_places.h"
 #include "weather_settings.h"
@@ -35,7 +36,7 @@
 #define WIN_W 640
 #define WIN_H 460
 #define TB_H 32
-#define CHART_H 140                     // room kept for the 48-hour chart (17.17d)
+#define CHART_H 150                     // the 48-hour chart; hidden when the window is too short for it
 #define HID_F5 0x3E
 
 enum { M_REFRESH = 1, M_SETTINGS, M_QUIT, M_HELP };
@@ -155,6 +156,7 @@ static void clear_view(const char *message)
     for (int i = 1; i < 4; i++)
         ui_widget_set_text(app.line[i], "");
     ui_list_clear(app.list);
+    wx_chart_set(app.chart, NULL, 0, 0, WX_METRIC);
 }
 
 static void show_forecast(const cache_t *c)
@@ -193,6 +195,7 @@ static void show_forecast(const cache_t *c)
     snprintf(text, sizeof text, "Local time %s (%s)", a, b);
     ui_widget_set_text(app.line[3], text);
 
+    wx_chart_set(app.chart, f->hours, f->n_hours, f->utc_offset, u);
     ui_list_clear(app.list);
     for (int i = 0; i < f->n_days; i++) {
         const wx_day *day = &f->days[i];
@@ -502,7 +505,7 @@ static bool build(void)
     app.big = ui_label_new(app.root, 0, 0, 1, 0, "");
     for (int i = 0; i < 4; i++)
         app.line[i] = ui_label_new(app.root, 0, 0, 1, 0, "");
-    app.chart = ui_label_new(app.root, 0, 0, 1, 1, "48-hour chart: coming");     // 17.17d
+    app.chart = wx_chart_new(app.root, 0, 0, 1, 1);
     app.list = ui_list_new(app.root, 0, 0, w, 100, 0);
     app.status = ui_label_new(app.root, 0, 0, 1, 1, "");
     bool ok = app.dd && app.refresh && app.big && app.chart && app.list && app.status;

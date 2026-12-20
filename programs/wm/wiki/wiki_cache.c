@@ -67,3 +67,11 @@ wiki_cached *wiki_cache_put(wiki_cache *c, const char *lang, const char *title, 
     e->len = len;
     return e;
 }
+
+bool wiki_cache_shrink(wiki_cache *c)
+{
+    if (c->n < 2)
+        return false;
+    drop(c, 0);
+    return true;
+}

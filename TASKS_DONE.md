@@ -425,6 +425,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.15d `wiki`: `wiki_clean` (drops edit links, references, navboxes, maintenance boxes, source-list sections; math alt; `https:` URLs), results page on a missing title (`wiki_read_search`), Random, English/Portuguese switch through langlinks (toolbar button, View menu), Wiki > Options (`wiki_options`), article cache of 5 / 1 MB (`wiki_cache`); host tests `test_wiki_clean`, `test_wiki_cache`, more in `test_wiki_api`; `doc/user/apps/gui/wiki.md`; done 2026-12-19.
 - [x] 17.19 Gemini browser `gemini` (GUI, `[Internet]`) on `sdk/gemini`, TOFU certificates, ten default bookmarks from ROM; done 2026-12-19.
 - [x] 17.15g1 `UI_LINK` carries a `ui_view_link` (`target`, `mods`, `button`) in `sdk/ui` (`ui_view.c`: middle button follows a link too, Enter with Shift/Ctrl follows); callers (gemini, gopherwin, help, mdview, wiki, ide, uidemo) updated; host test `test_link_modifiers`; `doc/developer/gui/ui-view.md`; done 2026-12-19.
+- [x] 17.15g2 `wiki` tabs: `wiki_tabs.[ch]` (cap 8, per-tab language/history/load state), tab strip hidden with one tab, Ctrl+T/W/Tab, Ctrl+click and middle click open a link in a background tab, Open Selection in New Tab, tab fetch tags, cache shrink on ENOMEM; host tests `test_wiki_tabs`, `test_wiki_cache`; `doc/user/apps/gui/wiki.md`; done 2026-12-19.
 
 ### 18. Emulators
 

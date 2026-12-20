@@ -2,6 +2,7 @@
 // opening a title seen lately show at once. The newest entry always stays; older ones go when
 // there are more than WIKI_CACHE_ENTRIES or they hold more than WIKI_CACHE_BYTES. Pure.
 #pragma once
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "wiki_api.h"
@@ -31,3 +32,6 @@ wiki_cached *wiki_cache_get(wiki_cache *c, const char *lang, const char *title);
 // the same key is replaced. Returns the new entry (valid until the next put), NULL on failure.
 wiki_cached *wiki_cache_put(wiki_cache *c, const char *lang, const char *title, const char *display,
                             const char *other, char *html, size_t len);
+// Free the oldest entry to make room (a view that ran out of memory); the newest one stays.
+// True when one was freed.
+bool wiki_cache_shrink(wiki_cache *c);

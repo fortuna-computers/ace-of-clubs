@@ -390,6 +390,10 @@ TESTS += test_wiki_hist
 test_wiki_hist_SRC   = ../programs/wm/wiki/test/test_wiki_hist.c ../programs/wm/wiki/wiki_hist.c
 test_wiki_hist_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki
 
+TESTS += test_wiki_tabs
+test_wiki_tabs_SRC   = ../programs/wm/wiki/test/test_wiki_tabs.c ../programs/wm/wiki/wiki_tabs.c ../programs/wm/wiki/wiki_hist.c
+test_wiki_tabs_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki
+
 TESTS += test_gopher_md
 test_gopher_md_SRC   = ../programs/wm/gopherwin/test/test_gopher_md.c ../programs/wm/gopherwin/gopher_md.c \
                        ../programs/wm/gopherwin/gopher_icons.c ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \

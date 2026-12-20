@@ -47,6 +47,17 @@ config set wiki lang pt
 - **Back and Forward**: the buttons, Alt+Left / Alt+Right, Backspace (outside the search box). An
   article comes back where you left it. A new article after Back drops the forward part.
 - **Esc** while an article loads stops it.
+- **Tabs** (up to 8): each has its own language, history and scroll. Ctrl+T (Article > New Tab)
+  opens an empty tab and puts the cursor in the search box; Ctrl+W (Close Tab) closes the
+  shown one, and closing the last tab closes the window; Ctrl+Tab and Ctrl+Shift+Tab (Next
+  Tab, Previous Tab) walk them, wrapping around. A strip with the article titles shows when
+  there are two tabs or more (an x on a tab, or a middle click, closes it). Ctrl+click or a
+  middle click on an article link opens it in a new tab next to the shown one, and it loads
+  in the background without switching; Article > Open Selection in New Tab does the same for
+  the selected suggestion or contents entry. A new tab starts in the language chosen last.
+  A ninth tab is refused ("At most 8 tabs"). The article cache is shared: a tab whose article
+  was dropped from it (to make room) loads it again when you switch to it, showing
+  "Loading...", and comes back at the same scroll.
 - **Article menu**: Back, Forward, Find (Ctrl+F, F3 for the next), Copy Link (the page's address
   on wikipedia.org), Open in Web Browser, Quit. Edit has Copy and Select All.
 - **Random** (the toolbar button, Article > Random, Ctrl+R): opens a random article.

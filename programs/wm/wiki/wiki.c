@@ -31,6 +31,7 @@
 #include "wiki_clean.h"
 #include "wiki_hist.h"
 #include "wiki_options.h"
+#include "wiki_tabs.h"
 
 #define WEB_PROG "/sys/wm/web"
 #define WIN_W 640
@@ -40,6 +41,7 @@
 #define SUGGEST_MS 300
 #define SUGGEST_MIN 2          // characters before suggestions are asked for
 #define FETCH_MAX (4 << 20)    // an answer is cut at 4 MB
+#define TAB_LABEL_CHARS 22     // a tab's text is cut to this many characters
 
 #define HID_BACKSPACE 0x2A
 #define HID_ESC 0x29
@@ -47,38 +49,32 @@
 #define HID_LEFT 0x50
 #define HID_RIGHT 0x4F
 #define HID_F3 0x3C
+#define HID_TAB 0x2B
 
-enum { TAG_ARTICLE = 1, TAG_SUGGEST = 2, TAG_SEARCH = 3, TAG_RANDOM = 4 };   // the low 4 bits of a request's tag; the rest is a sequence
+// A request's tag: kind (4 bits), the tab's id (8 bits; 0 for suggestions, which belong to the
+// window) and a sequence (19 bits) that changes with each ask, so an old answer is told apart.
+enum { TAG_ARTICLE = 1, TAG_SUGGEST = 2, TAG_SEARCH = 3, TAG_RANDOM = 4 };
+#define SEQ_MASK 0x7FFFFu
+#define MAKE_TAG(kind, id, seq) ((int)((kind) | ((unsigned)(id) << 4) | (((seq) & SEQ_MASK) << 12)))
 
 enum {
     M_BACK = 1, M_FORWARD, M_FIND, M_FINDNEXT, M_COPYLINK, M_WEB, M_QUIT, M_COPY, M_SELALL, M_CONTENTS,
-    M_RANDOM, M_LANG_EN, M_LANG_PT, M_OPTIONS
+    M_RANDOM, M_LANG_EN, M_LANG_PT, M_OPTIONS, M_NEWTAB, M_CLOSETAB, M_NEXTTAB, M_PREVTAB, M_SELTAB
 };
-
-// How an article that arrives joins the history.
-typedef enum { NAV_NEW, NAV_BACK, NAV_FORWARD } nav_t;
 
 // What the left list shows.
 typedef enum { LIST_CONTENTS, LIST_SUGGEST } list_mode;
 
 extern char **environ;
 
-// What the tab's view shows.
-typedef enum { K_NONE, K_ARTICLE, K_SEARCH } page_kind;
-
-typedef struct {
-    char lang[WIKI_LANG_MAX];
-    wiki_hist hist;
-    page_kind kind;
-    char title[WIKI_TITLE_MAX];   // the page shown ("" before the first)
-    char other[WIKI_TITLE_MAX];   // the article's title in the other language, "" when none
-} wiki_tab;
-
 static struct {
     ui_window *win;
-    ui_widget *root, *b_back, *b_fwd, *b_random, *b_lang, *search, *split, *list, *view, *status;
+    ui_widget *root, *tabbar, *b_back, *b_fwd, *b_random, *b_lang, *search, *split, *list, *view, *status;
     int status_h;
-    wiki_tab tab;
+    int win_w, win_h;     // the window's size at the last layout (0 before the first)
+    wiki_tabs tabs;
+    wiki_tab *tab;        // the shown tab
+    char last_lang[WIKI_LANG_MAX];   // the language chosen last: new tabs start in it
     wiki_cache cache;     // cleaned HTML of the last articles (owns it)
     wiki_options opts;
     list_mode mode;
@@ -87,17 +83,6 @@ static struct {
     http_pool *pool;
     http_fetcher *fetch;
     int msg_fd;
-    // The article being fetched, if loading.
-    bool loading;
-    unsigned article_seq;
-    wiki_entry want;
-    nav_t nav;
-    long long t_start;            // ms, when the article was asked for
-    struct {                      // the last article's timing line
-        long long fetch, json, clean;
-        size_t raw, cleaned;
-        bool cached;
-    } tm;
     // Suggestions.
     unsigned suggest_seq;
     int suggest_timer;
@@ -173,18 +158,25 @@ static int utf8_chars(const char *s)
 // switch only changes the language of the next search.
 static bool can_switch_language(void)
 {
-    return app.tab.kind != K_ARTICLE || app.tab.other[0] != '\0';
+    return app.tab->kind != K_ARTICLE || app.tab->other[0] != '\0';
 }
 
 static void send_menu(void)
 {
-    unsigned back = wiki_hist_peek(&app.tab.hist, -1) != NULL ? 0 : WM_MENU_DISABLED;
-    unsigned fwd = wiki_hist_peek(&app.tab.hist, 1) != NULL ? 0 : WM_MENU_DISABLED;
-    unsigned art = app.tab.kind == K_ARTICLE ? 0 : WM_MENU_DISABLED;
-    bool en = strcmp(app.tab.lang, "en") == 0;
+    unsigned back = wiki_hist_peek(&app.tab->hist, -1) != NULL ? 0 : WM_MENU_DISABLED;
+    unsigned fwd = wiki_hist_peek(&app.tab->hist, 1) != NULL ? 0 : WM_MENU_DISABLED;
+    unsigned art = app.tab->kind == K_ARTICLE ? 0 : WM_MENU_DISABLED;
+    unsigned many = app.tabs.n > 1 ? 0 : WM_MENU_DISABLED;
+    bool en = strcmp(app.tab->lang, "en") == 0;
     bool can_switch = can_switch_language();
     const wm_menu_item items[] = {
         { 0, 0, 0, 0, 0, "Article" },
+        { 1, 0, M_NEWTAB, WM_MOD_CTRL, 't', "New Tab" },
+        { 1, 0, M_CLOSETAB, WM_MOD_CTRL, 'w', "Close Tab" },
+        { 1, many, M_NEXTTAB, WM_MOD_CTRL, WM_KEY_HID(HID_TAB), "Next Tab" },
+        { 1, many, M_PREVTAB, WM_MOD_CTRL | WM_MOD_SHIFT, WM_KEY_HID(HID_TAB), "Previous Tab" },
+        { 1, 0, M_SELTAB, 0, 0, "Open Selection in New Tab" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, back, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
         { 1, fwd, M_FORWARD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
         { 1, 0, M_RANDOM, WM_MOD_CTRL, 'r', "Random" },
@@ -211,9 +203,9 @@ static void send_menu(void)
 
 static void update_ui(void)
 {
-    ui_widget_enable(app.b_back, wiki_hist_peek(&app.tab.hist, -1) != NULL);
-    ui_widget_enable(app.b_fwd, wiki_hist_peek(&app.tab.hist, 1) != NULL);
-    ui_widget_set_text(app.b_lang, strcmp(app.tab.lang, "pt") == 0 ? "Portuguese" : "English");
+    ui_widget_enable(app.b_back, wiki_hist_peek(&app.tab->hist, -1) != NULL);
+    ui_widget_enable(app.b_fwd, wiki_hist_peek(&app.tab->hist, 1) != NULL);
+    ui_widget_set_text(app.b_lang, strcmp(app.tab->lang, "pt") == 0 ? "Portuguese" : "English");
     ui_widget_enable(app.b_lang, can_switch_language());
     send_menu();
 }
@@ -221,8 +213,8 @@ static void update_ui(void)
 static void set_title(void)
 {
     char title[WIKI_TITLE_MAX + 16];
-    snprintf(title, sizeof title, "Wikipedia - %s", app.tab.title);
-    ui_window_set_title(app.win, app.tab.title[0] != '\0' ? title : "Wikipedia");
+    snprintf(title, sizeof title, "Wikipedia - %s", app.tab->title);
+    ui_window_set_title(app.win, app.tab->title[0] != '\0' ? title : "Wikipedia");
 }
 
 // ---- The left list: contents or suggestions -----------------------------------------------------
@@ -252,14 +244,96 @@ static void fill_suggestions(char **titles, int n)
         ui_list_add(app.list, titles[i], i);
 }
 
+// ---- Tabs ---------------------------------------------------------------------------------------
+
+static void layout(int w, int h);
+
+static const char HINT[] = "Type in the search box above to find an article, or choose Article > Random.\n";
+static const char LOADING[] = "Loading...\n";
+
+// The tab strip's text: the page's title cut to fit, "New tab" while there is none.
+static void tab_label(const wiki_tab *t, char *out, size_t size)
+{
+    const char *s = t->title[0] != '\0' ? t->title : "New tab";
+    size_t i = 0;
+    int chars = 0;
+    while (s[i] != '\0' && i + 4 < size) {
+        if (((unsigned char)s[i] & 0xC0) != 0x80 && chars++ == TAB_LABEL_CHARS)
+            break;
+        i++;
+    }
+    bool cut = s[i] != '\0';
+    snprintf(out, size, "%.*s%s", (int)i, s, cut ? "..." : "");
+}
+
+static void sync_tab_label(const wiki_tab *t)
+{
+    int i = wiki_tabs_index(&app.tabs, t);
+    char label[WIKI_TITLE_MAX];
+    tab_label(t, label, sizeof label);
+    if (i >= 0)
+        ui_tabs_set_text(app.tabbar, i, label);
+}
+
+// The strip shows with two tabs or more; the panes below give it its height.
+static void show_strip(void)
+{
+    bool on = app.tabs.n > 1;
+    if (ui_widget_show(app.tabbar, on) != 0 || app.win_w == 0)
+        return;
+    layout(app.win_w, app.win_h);
+}
+
+// A new empty tab at index in language lang, with its place in the strip.
+static wiki_tab *add_tab(int index, const char *lang)
+{
+    wiki_tab *t = wiki_tabs_add(&app.tabs, index, lang);
+    if (t == NULL)
+        return NULL;
+    index = wiki_tabs_index(&app.tabs, t);
+    if (ui_tabs_insert(app.tabbar, index, "New tab", t->id) < 0) {
+        wiki_tabs_close(&app.tabs, index);
+        return NULL;
+    }
+    ui_tabs_set_closable(app.tabbar, index, true);
+    show_strip();
+    return t;
+}
+
 // ---- Articles -----------------------------------------------------------------------------------
 
-static void stop_loading(void)
+// Only the shown tab talks on the status line.
+static void tstatus(const wiki_tab *t, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static void tstatus(const wiki_tab *t, const char *fmt, ...)
 {
-    if (!app.loading)
+    if (t != app.tab)
         return;
-    http_fetch_clear(app.fetch);   // no result comes for anything it held
-    app.loading = false;
+    char text[WIKI_TITLE_MAX + 96];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    ui_widget_set_text(app.status, text);
+}
+
+static bool others_loading(const wiki_tab *t)
+{
+    for (int i = 0; i < app.tabs.n; i++)
+        if (app.tabs.t[i] != t && app.tabs.t[i]->loading)
+            return true;
+    return false;
+}
+
+// Forget t's load. Its answer is dropped by its sequence; when no other tab waits, the
+// fetcher's queue is cleared too (nothing is downloaded for nobody).
+static void stop_loading(wiki_tab *t)
+{
+    if (!t->loading)
+        return;
+    t->loading = false;
+    t->seq++;
+    if (!others_loading(t))
+        http_fetch_clear(app.fetch);
 }
 
 static const char *other_lang(const char *lang)
@@ -267,121 +341,180 @@ static const char *other_lang(const char *lang)
     return strcmp(lang, "en") == 0 ? "pt" : "en";
 }
 
-// Show a page (an article's cleaned HTML, or a results page) and join the history the way
-// app.nav says. title is what the history keeps (the redirect's target for an article).
-static void show_page(const char *title, bool search, const char *display, const char *other, const char *html,
-                      size_t len)
+// Set the view's page. When it runs out of memory the cache gives back its oldest articles
+// (a hidden tab whose article is gone fetches it again when shown) and it tries again.
+static int set_html(const char *html, size_t len)
 {
+    for (;;) {
+        if (ui_view_set_html(app.view, html, len, "UTF-8") >= 0)
+            return 0;
+        if (errno != ENOMEM || !wiki_cache_shrink(&app.cache))
+            return -1;
+    }
+}
+
+static void view_message(const char *md)
+{
+    ui_view_set_markdown(app.view, md, strlen(md));
+    fill_contents();
+}
+
+// A page arrived for t (an article's cleaned HTML, or a results page): it joins t's history the
+// way t->nav says, and when t is the shown tab the view shows it. title is what the history
+// keeps (the redirect's target for an article).
+static void show_page(wiki_tab *t, const char *title, bool search, const char *display, const char *other,
+                      const char *html, size_t len)
+{
+    bool shown = t == app.tab;
     long long t0 = now_ms();
-    int old_scroll = ui_view_scroll(app.view);   // where the page being left stays
-    if (ui_view_set_html(app.view, html, len, "UTF-8") < 0) {
-        status("Can't show %s: %s", title, strerror(errno));
-        return;
+    int old_scroll = 0;
+    if (shown) {
+        old_scroll = ui_view_scroll(app.view);   // where the page being left stays
+        if (set_html(html, len) < 0) {
+            status("Can't show %s: %s", title, strerror(errno));
+            return;
+        }
     }
     long long layout_ms = now_ms() - t0;
-    wiki_hist *h = &app.tab.hist;
+    wiki_hist *h = &t->hist;
     wiki_entry *old = wiki_hist_cur(h);
-    if (old != NULL)
+    if (old != NULL && shown && t->nav != NAV_SHOW)
         old->scroll = old_scroll;
-    switch (app.nav) {
-    case NAV_NEW: wiki_hist_push(h, app.want.lang, title, app.want.anchor); break;
+    switch (t->nav) {
+    case NAV_NEW: wiki_hist_push(h, t->want.lang, title, t->want.anchor); break;
     case NAV_BACK: wiki_hist_go(h, -1); break;
     case NAV_FORWARD: wiki_hist_go(h, 1); break;
+    case NAV_SHOW: break;
     }
     wiki_entry *cur = wiki_hist_cur(h);
     snprintf(cur->title, sizeof cur->title, "%s", title);
     cur->search = search;
-    if (cur->anchor[0] != '\0') {
-        if (ui_view_scroll_to_anchor(app.view, cur->anchor) != 0)
-            status("No section \"%s\" in %s", cur->anchor, title);
-    } else {
-        ui_view_set_scroll(app.view, cur->scroll);
+    snprintf(t->lang, sizeof t->lang, "%s", cur->lang);
+    snprintf(t->other, sizeof t->other, "%s", other);
+    snprintf(t->title, sizeof t->title, "%s", display);
+    t->kind = search ? K_SEARCH : K_ARTICLE;
+    sync_tab_label(t);
+    if (shown) {
+        // An anchor wins when the page is new; coming back, where it was left does.
+        if (cur->anchor[0] != '\0' && (t->nav == NAV_NEW || cur->scroll == 0)) {
+            if (ui_view_scroll_to_anchor(app.view, cur->anchor) != 0)
+                status("No section \"%s\" in %s", cur->anchor, title);
+        } else {
+            ui_view_set_scroll(app.view, cur->scroll);
+        }
+        fill_contents();
+        set_title();
+        update_ui();
+        status("%s", t->title);
     }
-    snprintf(app.tab.lang, sizeof app.tab.lang, "%s", cur->lang);
-    snprintf(app.tab.other, sizeof app.tab.other, "%s", other);
-    snprintf(app.tab.title, sizeof app.tab.title, "%s", display);
-    app.tab.kind = search ? K_SEARCH : K_ARTICLE;
-    fill_contents();
-    set_title();
-    update_ui();
-    status("%s", app.tab.title);
     if (!search) {
-        if (app.tm.cached)
+        if (t->tm.cached)
             fprintf(stderr, "wiki: %s cached (%zu KB) layout %lld ms\n", title, len / 1024, layout_ms);
         else
             fprintf(stderr, "wiki: %s fetch %lld ms (%zu KB) json %lld ms clean %lld ms (%zu KB -> %zu KB) layout %lld ms\n",
-                    title, app.tm.fetch, app.tm.raw / 1024, app.tm.json, app.tm.clean, app.tm.raw / 1024,
-                    app.tm.cleaned / 1024, layout_ms);
+                    title, t->tm.fetch, t->tm.raw / 1024, t->tm.json, t->tm.clean, t->tm.raw / 1024,
+                    t->tm.cleaned / 1024, layout_ms);
     }
 }
 
-// Ask for the page in entry (its scroll and anchor are where to put it when it arrives): from
-// the cache when it is there, else from the API.
-static void load(const wiki_entry *want, nav_t nav)
+// Ask for the page in entry (its scroll and anchor are where to put it when it arrives) for
+// tab t: from the cache when it is there, else from the API.
+static void load(wiki_tab *t, const wiki_entry *want, wiki_nav nav)
 {
     char url[WIKI_URL_MAX];
     int rc = want->search ? wiki_url_search(url, sizeof url, want->lang, want->title)
                           : wiki_url_parse(url, sizeof url, want->lang, want->title);
     if (rc != 0) {
-        status("Can't open \"%s\": the title is too long", want->title);
+        tstatus(t, "Can't open \"%s\": the title is too long", want->title);
         return;
     }
-    http_fetch_clear(app.fetch);   // stale answers never land (suggestions are dropped too)
-    app.suggest_seq++;
-    app.loading = false;
-    app.want = *want;
-    app.nav = nav;
-    app.article_seq++;
+    if (!others_loading(t))
+        http_fetch_clear(app.fetch);   // stale answers never land
+    app.suggest_seq++;                 // suggestions are dropped too
+    t->loading = false;
+    t->want = *want;
+    t->nav = nav;
+    t->seq++;
     if (!want->search) {
         wiki_cached *c = wiki_cache_get(&app.cache, want->lang, want->title);
         if (c != NULL) {
-            app.tm.cached = true;
-            show_page(c->title, false, c->display, c->other, c->html, c->len);
+            t->tm.cached = true;
+            show_page(t, c->title, false, c->display, c->other, c->html, c->len);
             return;
         }
     }
-    if (http_fetch_add(app.fetch, url, (want->search ? TAG_SEARCH : TAG_ARTICLE) | (int)(app.article_seq << 4)) != 0) {
-        status("Can't start the fetch: %s", strerror(errno));
+    int tag = MAKE_TAG(want->search ? TAG_SEARCH : TAG_ARTICLE, t->id, t->seq);
+    int err = http_fetch_add(app.fetch, url, tag);
+    if (err != 0 && errno == ENOMEM && wiki_cache_shrink(&app.cache))
+        err = http_fetch_add(app.fetch, url, tag);
+    if (err != 0) {
+        tstatus(t, "Can't start the fetch: %s", strerror(errno));
         return;
     }
-    app.loading = true;
-    app.t_start = now_ms();
-    status("%s %s...", want->search ? "Searching for" : "Loading", want->title);
+    t->loading = true;
+    t->t_start = now_ms();
+    if (t == app.tab && nav == NAV_SHOW)
+        view_message(LOADING);   // the tab was freed: its page comes again
+    tstatus(t, "%s %s...", want->search ? "Searching for" : "Loading", want->title);
+}
+
+static void open_in(wiki_tab *t, const char *title, const char *anchor)
+{
+    wiki_entry e;
+    memset(&e, 0, sizeof e);
+    snprintf(e.lang, sizeof e.lang, "%s", t->lang);
+    snprintf(e.title, sizeof e.title, "%s", title);
+    snprintf(e.anchor, sizeof e.anchor, "%s", anchor != NULL ? anchor : "");
+    load(t, &e, NAV_NEW);
 }
 
 static void open_title(const char *title, const char *anchor)
 {
-    wiki_entry e;
-    memset(&e, 0, sizeof e);
-    snprintf(e.lang, sizeof e.lang, "%s", app.tab.lang);
-    snprintf(e.title, sizeof e.title, "%s", title);
-    snprintf(e.anchor, sizeof e.anchor, "%s", anchor != NULL ? anchor : "");
-    load(&e, NAV_NEW);
+    open_in(app.tab, title, anchor);
+}
+
+// Open an article in a new tab behind the shown one (it loads in the background).
+static void open_in_new_tab(const char *title, const char *anchor)
+{
+    wiki_tab *t = add_tab(app.tabs.cur + 1, app.tab->lang);
+    if (t == NULL) {
+        if (errno == ENOSPC)
+            status("At most %d tabs: close one first", WIKI_TABS_MAX);
+        else
+            status("Can't open a tab: %s", strerror(errno));
+        return;
+    }
+    snprintf(t->title, sizeof t->title, "%s", title);   // the strip shows it while it loads
+    sync_tab_label(t);
+    open_in(t, title, anchor);
+    status("Opening %s in a new tab", title);
 }
 
 static void go(int delta)
 {
-    wiki_entry *e = wiki_hist_peek(&app.tab.hist, delta);
+    wiki_entry *e = wiki_hist_peek(&app.tab->hist, delta);
     if (e == NULL)
         return;
     wiki_entry want = *e;
-    load(&want, delta < 0 ? NAV_BACK : NAV_FORWARD);
+    load(app.tab, &want, delta < 0 ? NAV_BACK : NAV_FORWARD);
 }
 
 static void random_article(void)
 {
+    wiki_tab *t = app.tab;
     char url[WIKI_URL_MAX];
-    if (wiki_url_random(url, sizeof url, app.tab.lang) != 0)
+    if (wiki_url_random(url, sizeof url, t->lang) != 0)
         return;
-    http_fetch_clear(app.fetch);
+    if (!others_loading(t))
+        http_fetch_clear(app.fetch);
     app.suggest_seq++;
-    app.article_seq++;
-    if (http_fetch_add(app.fetch, url, TAG_RANDOM | (int)(app.article_seq << 4)) != 0) {
-        app.loading = false;
+    t->seq++;
+    if (http_fetch_add(app.fetch, url, MAKE_TAG(TAG_RANDOM, t->id, t->seq)) != 0) {
+        t->loading = false;
         status("Can't start the fetch: %s", strerror(errno));
         return;
     }
-    app.loading = true;
+    t->loading = true;
     status("Choosing an article...");
 }
 
@@ -389,118 +522,200 @@ static void random_article(void)
 // results page) only the language of the next search changes.
 static void set_language(const char *lang)
 {
-    if (strcmp(lang, app.tab.lang) == 0)
+    if (strcmp(lang, app.tab->lang) == 0)
         return;
-    if (app.tab.kind == K_ARTICLE) {
-        if (app.tab.other[0] == '\0') {
+    snprintf(app.last_lang, sizeof app.last_lang, "%s", lang);
+    if (app.tab->kind == K_ARTICLE) {
+        if (app.tab->other[0] == '\0') {
             status("This article has no %s version", strcmp(lang, "pt") == 0 ? "Portuguese" : "English");
             return;
         }
         wiki_entry e;
         memset(&e, 0, sizeof e);
         snprintf(e.lang, sizeof e.lang, "%s", lang);
-        snprintf(e.title, sizeof e.title, "%s", app.tab.other);
-        load(&e, NAV_NEW);
+        snprintf(e.title, sizeof e.title, "%s", app.tab->other);
+        load(app.tab, &e, NAV_NEW);
         return;
     }
-    snprintf(app.tab.lang, sizeof app.tab.lang, "%s", lang);
+    snprintf(app.tab->lang, sizeof app.tab->lang, "%s", lang);
     update_ui();
     status("Searches are now in %s", strcmp(lang, "pt") == 0 ? "Portuguese" : "English");
 }
 
+// ---- Switching and closing tabs -----------------------------------------------------------------
+
+// The view and the panes show the shown tab (just switched to): its page from the cache, from
+// the network when the cache let it go, or the hint for an empty tab.
+static void show_tab(void)
+{
+    wiki_tab *t = app.tab;
+    wiki_entry *e = wiki_hist_cur(&t->hist);
+    if (t->loading) {
+        view_message(LOADING);
+        status("Loading %s...", t->want.title);
+    } else if (e == NULL) {
+        view_message(HINT);
+        status("%s", t->title);
+    } else {
+        wiki_entry want = *e;
+        load(t, &want, NAV_SHOW);
+        if (!t->loading)
+            status("%s", t->title);
+    }
+    set_title();
+    update_ui();
+}
+
+static void switch_to(int index)
+{
+    if (index < 0 || index >= app.tabs.n || index == app.tabs.cur)
+        return;
+    wiki_entry *e = wiki_hist_cur(&app.tab->hist);
+    if (e != NULL && app.tab->kind != K_NONE)
+        e->scroll = ui_view_scroll(app.view);
+    if (app.suggest_timer >= 0) {
+        ui_timer_cancel(app.suggest_timer);
+        app.suggest_timer = -1;
+    }
+    app.suggest_seq++;
+    wiki_tabs_select(&app.tabs, index);
+    app.tab = wiki_tabs_shown(&app.tabs);
+    ui_tabs_select(app.tabbar, index);
+    show_tab();
+}
+
+static void close_tab(int index)
+{
+    if (index < 0 || index >= app.tabs.n)
+        return;
+    if (app.tabs.n == 1) {
+        ui_quit();   // the last tab closes the window
+        return;
+    }
+    bool was_shown = index == app.tabs.cur;
+    if (was_shown)
+        app.suggest_seq++;
+    int now = wiki_tabs_close(&app.tabs, index);
+    ui_tabs_remove(app.tabbar, index);
+    ui_tabs_select(app.tabbar, now);
+    app.tab = wiki_tabs_shown(&app.tabs);
+    if (was_shown)
+        show_tab();
+    else
+        update_ui();
+    show_strip();
+    if (!others_loading(NULL))
+        http_fetch_clear(app.fetch);   // nothing is downloaded for a closed tab
+}
+
+static void new_tab(void)
+{
+    wiki_tab *t = add_tab(app.tabs.cur + 1, app.last_lang);
+    if (t == NULL) {
+        if (errno == ENOSPC)
+            status("At most %d tabs: close one first", WIKI_TABS_MAX);
+        else
+            status("Can't open a tab: %s", strerror(errno));
+        return;
+    }
+    switch_to(wiki_tabs_index(&app.tabs, t));
+    ui_widget_set_text(app.search, "");
+    ui_widget_focus(app.search);
+}
+
 // ---- Fetch results ------------------------------------------------------------------------------
 
-static bool fetch_failed(const http_fetch_result *r, const char *what)
+static bool fetch_failed(wiki_tab *t, const http_fetch_result *r, const char *what)
 {
     if (r->status == 0) {
-        status("Can't load %s: %s", what, r->err);
+        tstatus(t, "Can't load %s: %s", what, r->err);
         return true;
     }
     if (r->status != 200) {
-        status("Can't load %s: HTTP %d", what, r->status);
+        tstatus(t, "Can't load %s: HTTP %d", what, r->status);
         return true;
     }
     return false;
 }
 
-static void got_article(http_fetch_result *r)
+static void got_article(wiki_tab *t, http_fetch_result *r)
 {
-    app.loading = false;
-    app.tm.cached = false;
-    app.tm.fetch = now_ms() - app.t_start;
-    if (fetch_failed(r, app.want.title))
+    t->loading = false;
+    t->tm.cached = false;
+    t->tm.fetch = now_ms() - t->t_start;
+    if (fetch_failed(t, r, t->want.title))
         return;
     long long t0 = now_ms();
     wiki_article art;
     char err[WIKI_ERR_MAX];
     int rc = wiki_read_parse(r->body != NULL ? r->body : "", r->len, &art, err, sizeof err);
     if (rc == -2 && strcmp(err, "missingtitle") == 0) {
-        wiki_entry e = app.want;   // no such article: the results page for the same text
+        wiki_entry e = t->want;   // no such article: the results page for the same text
         e.search = true;
         e.anchor[0] = '\0';
-        load(&e, app.nav);
+        load(t, &e, t->nav);
         return;
     }
     if (rc != 0) {
-        status("Can't read %s: %s", app.want.title, err);
+        tstatus(t, "Can't read %s: %s", t->want.title, err);
         return;
     }
-    app.tm.json = now_ms() - t0;
+    t->tm.json = now_ms() - t0;
     t0 = now_ms();
     size_t clen = 0;
-    char *clean = wiki_clean(art.html, art.html_len, app.want.lang, &clen);
+    char *clean = wiki_clean(art.html, art.html_len, t->want.lang, &clen);
     if (clean == NULL) {   // out of memory: the raw HTML is better than nothing
         clean = art.html;
         clen = art.html_len;
         art.html = NULL;
     }
-    app.tm.clean = now_ms() - t0;
-    app.tm.raw = art.html_len;
-    app.tm.cleaned = clen;
-    const wiki_langlink *ol = wiki_article_lang(&art, other_lang(app.want.lang));
-    wiki_cached *c = wiki_cache_put(&app.cache, app.want.lang, art.title, art.display[0] != '\0' ? art.display : art.title,
+    t->tm.clean = now_ms() - t0;
+    t->tm.raw = art.html_len;
+    t->tm.cleaned = clen;
+    const wiki_langlink *ol = wiki_article_lang(&art, other_lang(t->want.lang));
+    wiki_cached *c = wiki_cache_put(&app.cache, t->want.lang, art.title, art.display[0] != '\0' ? art.display : art.title,
                                     ol != NULL ? ol->title : "", clean, clen);
     if (c == NULL)
-        status("Can't keep %s: out of memory", art.title);
+        tstatus(t, "Can't keep %s: out of memory", art.title);
     else
-        show_page(c->title, false, c->display, c->other, c->html, c->len);
+        show_page(t, c->title, false, c->display, c->other, c->html, c->len);
     wiki_article_free(&art);
 }
 
-static void got_search(http_fetch_result *r)
+static void got_search(wiki_tab *t, http_fetch_result *r)
 {
-    app.loading = false;
-    if (fetch_failed(r, app.want.title))
+    t->loading = false;
+    if (fetch_failed(t, r, t->want.title))
         return;
     char err[WIKI_ERR_MAX], *html;
     size_t len;
     int hits;
-    if (wiki_read_search(r->body != NULL ? r->body : "", r->len, app.want.title, &html, &len, &hits, err,
+    if (wiki_read_search(r->body != NULL ? r->body : "", r->len, t->want.title, &html, &len, &hits, err,
                          sizeof err) != 0) {
-        status("Can't search for %s: %s", app.want.title, err);
+        tstatus(t, "Can't search for %s: %s", t->want.title, err);
         return;
     }
     char display[WIKI_TITLE_MAX + 16];
-    snprintf(display, sizeof display, "Search: %s", app.want.title);
-    show_page(app.want.title, true, display, "", html, len);
+    snprintf(display, sizeof display, "Search: %s", t->want.title);
+    show_page(t, t->want.title, true, display, "", html, len);
     free(html);
     if (hits == 0)
-        status("No results for %s", app.want.title);
+        tstatus(t, "No results for %s", t->want.title);
     else
-        status("%d result%s for %s", hits, hits == 1 ? "" : "s", app.want.title);
+        tstatus(t, "%d result%s for %s", hits, hits == 1 ? "" : "s", t->want.title);
 }
 
-static void got_random(http_fetch_result *r)
+static void got_random(wiki_tab *t, http_fetch_result *r)
 {
-    app.loading = false;
-    if (fetch_failed(r, "a random article"))
+    t->loading = false;
+    if (fetch_failed(t, r, "a random article"))
         return;
     char title[WIKI_TITLE_MAX], err[WIKI_ERR_MAX];
     if (wiki_read_random(r->body != NULL ? r->body : "", r->len, title, sizeof title, err, sizeof err) != 0) {
-        status("Can't choose an article: %s", err);
+        tstatus(t, "Can't choose an article: %s", err);
         return;
     }
-    open_title(title, NULL);
+    open_in(t, title, NULL);
 }
 
 static void got_suggest(http_fetch_result *r)
@@ -524,16 +739,21 @@ static void on_fetch(int fd, short revents, void *user)
     (void)user;
     http_fetch_result r;
     while (http_fetch_next(app.fetch, &r)) {
-        unsigned seq = (unsigned)r.tag >> 4;
-        bool current = seq == app.article_seq && app.loading;
-        if ((r.tag & 15) == TAG_ARTICLE && current)
-            got_article(&r);
-        else if ((r.tag & 15) == TAG_SEARCH && current)
-            got_search(&r);
-        else if ((r.tag & 15) == TAG_RANDOM && current)
-            got_random(&r);
-        else if ((r.tag & 15) == TAG_SUGGEST && seq == app.suggest_seq)
-            got_suggest(&r);
+        unsigned kind = (unsigned)r.tag & 15, id = ((unsigned)r.tag >> 4) & 255, seq = (unsigned)r.tag >> 12;
+        if (kind == TAG_SUGGEST) {
+            if (seq == (app.suggest_seq & SEQ_MASK))
+                got_suggest(&r);
+        } else {
+            wiki_tab *t = wiki_tabs_find(&app.tabs, (int)id);   // NULL: the tab was closed
+            if (t != NULL && t->loading && seq == (t->seq & SEQ_MASK)) {
+                if (kind == TAG_ARTICLE)
+                    got_article(t, &r);
+                else if (kind == TAG_SEARCH)
+                    got_search(t, &r);
+                else if (kind == TAG_RANDOM)
+                    got_random(t, &r);
+            }
+        }
         free(r.body);
     }
 }
@@ -552,10 +772,10 @@ static void suggest_fire(int id, void *user)
         return;
     }
     char url[WIKI_URL_MAX];
-    if (wiki_url_suggest(url, sizeof url, app.tab.lang, text) != 0)
+    if (wiki_url_suggest(url, sizeof url, app.tab->lang, text) != 0)
         return;
     app.suggest_seq++;
-    http_fetch_add(app.fetch, url, TAG_SUGGEST | (int)(app.suggest_seq << 4));
+    http_fetch_add(app.fetch, url, MAKE_TAG(TAG_SUGGEST, 0, app.suggest_seq));
 }
 
 static void on_search_changed(ui_widget *w, int event, void *arg, void *user)
@@ -620,7 +840,9 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     (void)w;
     (void)event;
     (void)user;
-    const char *href = ((const ui_view_link *)arg)->target;
+    const ui_view_link *link = arg;
+    const char *href = link->target;
+    bool new_tab = (link->mods & UI_MOD_CTRL) != 0 || link->button == UI_BUTTON_MIDDLE;
     char title[WIKI_TITLE_MAX], anchor[WIKI_TITLE_MAX];
     switch (wiki_classify_link(href, title, sizeof title, anchor, sizeof anchor)) {
     case WIKI_LINK_ANCHOR:
@@ -628,7 +850,10 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
             status("No section \"%s\"", anchor);
         break;
     case WIKI_LINK_ARTICLE:
-        open_title(title, anchor);
+        if (new_tab)
+            open_in_new_tab(title, anchor);
+        else
+            open_title(title, anchor);
         break;
     case WIKI_LINK_SKIP:
         status("Not followed: %s", href);
@@ -638,7 +863,7 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
         if (href[0] == '/' && href[1] == '/')
             snprintf(url, sizeof url, "https:%s", href);
         else if (href[0] == '/')
-            snprintf(url, sizeof url, "https://%s.wikipedia.org%s", app.tab.lang, href);
+            snprintf(url, sizeof url, "https://%s.wikipedia.org%s", app.tab->lang, href);
         else
             snprintf(url, sizeof url, "%s", href);
         open_in_browser(url);
@@ -679,8 +904,8 @@ static void open_find(void)
 
 static bool page_url(char *url, size_t size)
 {
-    return app.tab.title[0] != '\0' && wiki_hist_cur(&app.tab.hist) != NULL
-           && wiki_url_page(url, size, app.tab.lang, wiki_hist_cur(&app.tab.hist)->title) == 0;
+    return app.tab->title[0] != '\0' && wiki_hist_cur(&app.tab->hist) != NULL
+           && wiki_url_page(url, size, app.tab->lang, wiki_hist_cur(&app.tab->hist)->title) == 0;
 }
 
 static void show_contents_pane(bool on)
@@ -688,6 +913,27 @@ static void show_contents_pane(bool on)
     app.show_list = on;
     ui_split_show(app.split, 0, on);
     send_menu();
+}
+
+// The list's selected row in a new tab: a suggestion opens its article, a contents entry the
+// same article at that section.
+static void open_selection_in_new_tab(void)
+{
+    int row = ui_list_selected(app.list);
+    if (row < 0) {
+        status("Select a suggestion or a contents entry first");
+        return;
+    }
+    if (app.mode == LIST_SUGGEST) {
+        open_in_new_tab(ui_list_text(app.list, row), NULL);
+        return;
+    }
+    const char *anchor;
+    wiki_entry *e = wiki_hist_cur(&app.tab->hist);
+    if (e != NULL && !e->search && ui_view_heading(app.view, (int)ui_list_data(app.list, row), NULL, NULL, &anchor) == 0)
+        open_in_new_tab(e->title, anchor);
+    else
+        status("Nothing to open from this list");
 }
 
 static void on_menu(ui_widget *w, int event, void *arg, void *user)
@@ -723,6 +969,11 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         break;
     case M_CONTENTS: show_contents_pane(!app.show_list); break;
     case M_RANDOM: random_article(); break;
+    case M_NEWTAB: new_tab(); break;
+    case M_CLOSETAB: close_tab(app.tabs.cur); break;
+    case M_NEXTTAB: switch_to(wiki_tabs_step(&app.tabs, 1)); break;
+    case M_PREVTAB: switch_to(wiki_tabs_step(&app.tabs, -1)); break;
+    case M_SELTAB: open_selection_in_new_tab(); break;
     case M_LANG_EN: set_language("en"); break;
     case M_LANG_PT: set_language("pt"); break;
     case M_OPTIONS:
@@ -740,9 +991,19 @@ static void on_button(ui_widget *w, int event, void *arg, void *user)
     if (w == app.b_random)
         random_article();
     else if (w == app.b_lang)
-        set_language(other_lang(app.tab.lang));
+        set_language(other_lang(app.tab->lang));
     else
         go(w == app.b_back ? -1 : 1);
+}
+
+static void on_tabs(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)user;
+    if (event == UI_TAB_CLOSE)
+        close_tab(*(int *)arg);
+    else
+        switch_to(ui_tabs_selected(app.tabbar));
 }
 
 // ---- Keys and layout ----------------------------------------------------------------------------
@@ -759,12 +1020,12 @@ static int root_proc(ui_widget *w, int msg, void *arg)
             return 1;
         }
         if (k->hid == HID_ESC && k->mods == 0) {
-            if (app.loading) {
-                stop_loading();
+            if (app.tab->loading) {
+                stop_loading(app.tab);
                 status("Stopped");
             } else if (app.mode == LIST_SUGGEST) {
                 fill_contents();
-                status("%s", app.tab.title);
+                status("%s", app.tab->title);
                 ui_widget_focus(app.view);
             }
             return 1;
@@ -799,6 +1060,8 @@ static void on_split(ui_widget *w, int event, void *arg, void *user)
 
 static void layout(int w, int h)
 {
+    app.win_w = w;
+    app.win_h = h;
     ui_widget_move(app.root, 0, 0, w, h);
     ui_widget_move(app.b_back, 4, 3, 56, 24);
     ui_widget_move(app.b_fwd, 64, 3, 72, 24);
@@ -807,8 +1070,10 @@ static void layout(int w, int h)
     right -= 64;
     ui_widget_move(app.b_random, right, 3, 60, 24);
     ui_widget_move(app.search, 140, 4, right - 144 > 40 ? right - 144 : 40, 22);
-    int sh = h - TB_H - app.status_h;
-    ui_widget_move(app.split, 0, TB_H, w, sh > 40 ? sh : 40);   // UI_SPLIT_LAYOUT follows
+    int strip = app.tabs.n > 1 ? ui_tabs_height(0) : 0;
+    ui_widget_move(app.tabbar, 0, TB_H, w, strip > 0 ? strip : 1);
+    int sh = h - TB_H - strip - app.status_h;
+    ui_widget_move(app.split, 0, TB_H + strip, w, sh > 40 ? sh : 40);   // UI_SPLIT_LAYOUT follows
     ui_widget_move(app.status, 4, h - app.status_h + 2, w > 12 ? w - 8 : 4, app.status_h - 3);
 }
 
@@ -844,9 +1109,10 @@ static bool build(void)
     app.b_random = ui_button_new(app.root, 0, 0, 1, 1, "Random");
     app.b_lang = ui_button_new(app.root, 0, 0, 1, 1, "English");
     app.search = ui_field_new(app.root, 0, 0, 1, 0);
+    app.tabbar = ui_tabs_new(app.root, 0, TB_H, w);
     app.split = ui_split_new(app.root, 0, TB_H, w, 100, UI_SPLIT_LEFT_RIGHT);
     app.status = ui_label_new(app.root, 0, 0, 1, 1, "");
-    if (app.b_back == NULL || app.b_fwd == NULL || app.b_random == NULL || app.b_lang == NULL || app.search == NULL || app.split == NULL || app.status == NULL)
+    if (app.b_back == NULL || app.b_fwd == NULL || app.b_random == NULL || app.b_lang == NULL || app.search == NULL || app.tabbar == NULL || app.split == NULL || app.status == NULL)
         return false;
     app.list = ui_list_new(ui_split_pane(app.split, 0), 0, 0, LIST_W, 100, 0);
     app.view = ui_view_new(ui_split_pane(app.split, 1), 0, 0, 100, 100, 0);
@@ -865,16 +1131,17 @@ static bool build(void)
     ui_on(app.list, UI_CHANGED, on_list_changed, NULL);
     ui_on(app.list, UI_ACTIVATE, on_list_activate, NULL);
     ui_on(app.view, UI_LINK, on_link, NULL);
+    ui_on(app.tabbar, UI_CHANGED, on_tabs, NULL);
+    ui_on(app.tabbar, UI_TAB_CLOSE, on_tabs, NULL);
     ui_on(app.split, UI_SPLIT_LAYOUT, on_split, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     ui_timer(1000, true, reap, NULL);
+    ui_widget_show(app.tabbar, false);
     layout(w, h);
     layout_panes();
     return true;
 }
-
-static const char HINT[] = "Type in the search box above to find an article, or choose Article > Random.\n";
 
 int main(int argc, char **argv)
 {
@@ -888,9 +1155,9 @@ int main(int argc, char **argv)
     }
     app.suggest_timer = -1;
     wiki_options_load(&app.opts);
-    snprintf(app.tab.lang, sizeof app.tab.lang, "%s", app.opts.lang);
+    snprintf(app.last_lang, sizeof app.last_lang, "%s", app.opts.lang);
+    wiki_tabs_init(&app.tabs);
     wiki_cache_init(&app.cache);
-    wiki_hist_init(&app.tab.hist);
     app.pool = http_pool_new(4, 60);
     app.fetch = http_fetcher_new(app.pool, 2, FETCH_MAX, WIKI_USER_AGENT, &app.msg_fd);
     if (app.fetch == NULL) {
@@ -900,6 +1167,12 @@ int main(int argc, char **argv)
     }
     if (!build()) {
         fprintf(stderr, "wiki: can't make the window: %s\n", strerror(errno));
+        ui_exit();
+        return 1;
+    }
+    app.tab = add_tab(0, app.last_lang);
+    if (app.tab == NULL) {
+        fprintf(stderr, "wiki: can't make a tab: %s\n", strerror(errno));
         ui_exit();
         return 1;
     }
@@ -919,6 +1192,7 @@ int main(int argc, char **argv)
     http_fetcher_free(app.fetch);
     http_pool_free(app.pool);
     wiki_cache_free(&app.cache);
+    wiki_tabs_free(&app.tabs);
     ui_exit();
     return 0;
 }

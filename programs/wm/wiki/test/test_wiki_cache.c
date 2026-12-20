@@ -49,8 +49,14 @@ int main(void)
     wiki_cache_put(&c, "en", "I", "I", "", blob(WIKI_CACHE_BYTES + 5), WIKI_CACHE_BYTES + 5);
     CHECK(c.n == 1 && wiki_cache_get(&c, "en", "I") != NULL);
     CHECK(wiki_cache_put(&c, "en", "J", "J", "", NULL, 0) == NULL);
+    // Shrinking frees the oldest and always leaves the newest.
+    wiki_cache_put(&c, "en", "K", "K", "", blob(5), 5);   // drops the huge I
+    wiki_cache_put(&c, "en", "L", "L", "", blob(5), 5);
+    wiki_cache_get(&c, "en", "K");
+    CHECK(c.n == 2 && wiki_cache_shrink(&c) && c.n == 1 && wiki_cache_get(&c, "en", "K") != NULL);
+    CHECK(!wiki_cache_shrink(&c) && c.n == 1);
     wiki_cache_free(&c);
-    CHECK(c.n == 0);
+    CHECK(c.n == 0 && !wiki_cache_shrink(&c));
     if (fails == 0)
         printf("test_wiki_cache: ok\n");
     return fails != 0;

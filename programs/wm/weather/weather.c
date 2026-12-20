@@ -23,6 +23,7 @@
 #include "weather_api.h"
 #include "weather_fmt.h"
 #include "weather_places.h"
+#include "weather_settings.h"
 
 #define HELP_PROG "/sys/wm/help"
 #define HELP_PAGE "user/apps/gui/weather.md"
@@ -57,6 +58,8 @@ static struct {
     wx_places places;
     char *places_path;          // NULL: no $HOME
     int cur;                    // the shown place, -1: none
+    wx_place shown;             // a copy of it, to find it again when the list changes
+    bool shown_valid;
     cache_t cache[WX_PLACES_MAX];
     http_fetcher *fetch;
     int msg_fd;
@@ -262,6 +265,9 @@ static void start_fetch(int place)
 static void select_place(int place)
 {
     app.cur = place;
+    app.shown_valid = place >= 0;
+    if (place >= 0)
+        app.shown = app.places.v[place];
     show_current();
     if (place < 0)
         return;
@@ -333,6 +339,39 @@ static void on_fetch(int fd, short revents, void *user)
     }
 }
 
+// ---- Called by the settings window ----------------------------------------------------------------
+
+static void send_menu(void);
+static void select_place(int place);
+
+// The places list changed: rebuild the drop-down; the shown place stays when it is still listed,
+// else home is shown.
+void weather_places_changed(void)
+{
+    int found = -1;
+    for (int i = 0; app.shown_valid && i < app.places.n; i++)
+        if (fabs(app.shown.lat - app.places.v[i].lat) < 0.0001 && fabs(app.shown.lon - app.places.v[i].lon) < 0.0001)
+            found = i;
+    if (found >= 0)
+        app.cur = found;                // the same place, maybe at another index: nothing to fetch
+    else
+        select_place(app.places.n > 0 ? 0 : -1);
+    fill_dropdown();
+    send_menu();
+}
+
+// weather.units changed: the cached numbers are in the old units.
+void weather_units_changed(void)
+{
+    for (int i = 0; i < WX_PLACES_MAX; i++)
+        if (app.cache[i].used) {
+            wx_forecast_free(&app.cache[i].f);
+            app.cache[i].used = false;
+        }
+    if (app.cur >= 0)
+        start_fetch(app.cur);
+}
+
 static void on_timer(int id, void *user)
 {
     (void)id;
@@ -362,7 +401,7 @@ static void send_menu(void)
     const wm_menu_item items[] = {
         { 0, 0, 0, 0, 0, "Weather" },
         { 1, have, M_REFRESH, 0, WM_KEY_HID(HID_F5), "Refresh" },
-        { 1, WM_MENU_DISABLED, M_SETTINGS, 0, 0, "Settings..." },    // 17.17c
+        { 1, 0, M_SETTINGS, 0, 0, "Settings..." },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_QUIT, WM_MOD_CTRL, 'q', "Quit" },
         { 0, 0, 0, 0, 0, "Help" },
@@ -378,6 +417,7 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     (void)user;
     switch (*(int *)arg) {
     case M_REFRESH: start_fetch(app.cur); break;
+    case M_SETTINGS: wx_settings_open(&app.places, app.places_path, app.places.n == 0); break;
     case M_QUIT: ui_quit(); break;
     case M_HELP: {
         int err = spawn_help();
@@ -526,7 +566,10 @@ int main(int argc, char **argv)
         select_place(0);
     if (app.places_path == NULL)
         status("No HOME: places cannot be saved");
+    else if (app.places.n == 0)
+        wx_settings_open(&app.places, app.places_path, true);
     ui_run();
+    wx_settings_close();
     http_fetcher_free(app.fetch);
     for (int i = 0; i < WX_PLACES_MAX; i++)
         if (app.cache[i].used)

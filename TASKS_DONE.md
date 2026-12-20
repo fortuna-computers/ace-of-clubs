@@ -442,6 +442,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.15f `wiki` section by section (`[wiki] load = sections`): `wiki_sections.[ch]` (outline, parts, page with "Load section" placeholders, `#wiki-load-N` links), `wiki_api` outline/section URLs and `wiki_read_outline`, `wiki_cache` entries that own their parts, contents from the outline, parts loaded by click, link, or scrolling (250 ms check); host tests `test_wiki_sections`, `test_wiki_api`, `test_wiki_cache`; `doc/user/apps/gui/wiki.md`; done 2026-12-19.
 - [x] 17.17a `programs/wm/weather/`: `weather_api` (Open-Meteo URLs, forecast and geocoding readers on cJSON, WMO table, compass, `wx_local`) and `weather_places` (`~/.weather-places`), host tests `test_weather_api`, `test_weather_places` with real-answer fixtures; done 2026-12-19.
 - [x] 17.17b `programs/wm/weather/weather.c` and `weather_fmt`: the Weather window (place drop-down, now band, 7-day list, status, F5, 30-minute refresh, `weather.units`), Start menu entry, `doc/user/apps/gui/weather.md`, host test `test_weather_fmt`, board test `weather.t`; done 2026-12-19.
+- [x] 17.17c `programs/wm/weather/weather_settings.[ch]`: the settings window (places list with Remove and Set as home, geocoding search on its own fetcher, units radios, saved at each change; opens by itself with no places), `weather_places_changed`/`weather_units_changed` in `weather.c`, board test in `weather.t`; done 2026-12-19.
 
 ### 18. Emulators
 

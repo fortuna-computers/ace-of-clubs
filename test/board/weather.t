@@ -2,7 +2,7 @@
 # on loopback as the Open-Meteo server (no Wi-Fi needed): usage (exit 2), no WM (exit 1), the
 # first place of $HOME/.weather-places forecast when the window opens (the request as received,
 # the log line, the window's title); a refused port leaves the window up with an error line;
-# the default of `weather.units`. The look, switching places, the 7-day list and a real forecast
+# the default of `weather.units`; with no places the settings window opens by itself (17.17c). The look, switching places, the 7-day list and a real forecast
 # are by hand (COVERAGE "Weather").
 % needs card
 % timeout 90
@@ -56,3 +56,14 @@ $ cat wx2.err
 # --- reading did not change the places file
 $ cat /sd/tmp/wt/.weather-places
 Sao Paulo	-23.5475	-46.6361	America/Sao_Paulo
+
+# --- 17.17c: no places file: Settings opens by itself, and nothing is requested (no log line)
+# until a search (port 5304 has no server: a request would log a failure)
+$ rm /sd/tmp/wt/.weather-places
+$ WEATHER_GEO_URL=http://127.0.0.1:5304
+$ lua -e 'P=require("posix") e=P.open("wx3.err","w") w=P.spawn({"/sys/wm/weather"}, {stderr=e}) P.sleep(4) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "Weather settings"
+...
+$ cat wx3.err
+$ ls /sd/tmp/wt

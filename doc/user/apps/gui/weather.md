@@ -3,7 +3,7 @@
 The weather for a list of places in a window: the current conditions with the feels-like
 temperature first, and a 7-day list. The data comes from [Open-Meteo](https://open-meteo.com)
 (free for non-commercial use, no key). The Start menu has it under Internet > Weather. The
-48-hour chart, the settings window and the icons are not there yet.
+48-hour chart and the icons are not there yet.
 
 ## Usage
 
@@ -50,7 +50,7 @@ it prints `weather: can't reach the window manager: ...` and exits 1.
 | Item | Key | Does |
 |---|---|---|
 | Weather > Refresh | F5 | fetches the shown place now (the Refresh button does the same) |
-| Weather > Settings... | | not built yet (disabled) |
+| Weather > Settings... | | opens the settings window (below) |
 | Weather > Quit | Ctrl+Q | closes the window |
 | Help > Weather Help | | this page |
 
@@ -65,8 +65,24 @@ name<TAB>latitude<TAB>longitude<TAB>timezone
 Latitude and longitude are in degrees with 4 decimals. A bad line (wrong number of fields, a
 value out of range, an empty name) is skipped with a message on stderr; the file keeps at most 20
 places. With no places the window says `No places yet: Weather > Settings...`; with no `HOME`
-it says `No HOME: places cannot be saved`. Until the settings window exists, write the file by
-hand.
+it says `No HOME: places cannot be saved`. The settings window edits the file.
+
+## Settings
+
+Weather > Settings... opens a window (one at a time) with three parts. With no saved places it
+opens by itself, with the cursor in the search box.
+
+- **Places:** the saved places, home first. **Remove** takes the selected one out (removing the
+  home makes the next place home); **Set as home** moves it to the top. Each change is written
+  to `~/.weather-places` at once, and the main window's drop-down follows (it keeps the shown
+  place when it is still listed, else shows home). If the file can't be written the message
+  says `Could not save ...` and the change stays in memory.
+- **Add a place:** type a name and press Enter (or Search): up to 10 matches from Open-Meteo's
+  geocoding (`Name, region, country`) are listed. **Add** (or a double-click) adds the selected
+  one. The line under it says `Searching...`, `No place called X`, `Already in the list` or
+  `20 places at most`, or the error.
+- **Units:** Metric or Imperial, written to `weather.units`; the forecast is fetched again in
+  the new units.
 
 ## Units
 
@@ -79,6 +95,7 @@ config set weather.units imperial
 
 ## Test knobs
 
-`WEATHER_API_URL` replaces `https://api.open-meteo.com` (the board test points it at `nc -l`).
+`WEATHER_API_URL` replaces `https://api.open-meteo.com` and `WEATHER_GEO_URL` replaces
+`https://geocoding-api.open-meteo.com` (the board test points them at `nc -l`).
 Each fetch writes `weather: GET /v1/forecast: 200, 9834 bytes, 612 ms` on stderr, and a failure
-`weather: /v1/forecast: REASON`.
+`weather: /v1/forecast: REASON`; a search logs `weather: GET /v1/search: ...` the same way.

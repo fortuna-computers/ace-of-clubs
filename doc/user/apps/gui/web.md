@@ -1,0 +1,114 @@
+# Web browser
+
+Shows web pages in a window: HTML (headings, paragraphs, lists, tables, links, form fields),
+plain text and Markdown, over `http` and `https`. There is no JavaScript and no CSS, and
+images show as their alt text, so pages that need them look bare. Forms are sent, cookies are
+kept, files are downloaded and words in the address field search the web. A reader view shows
+a page as plain text, without its layout. Start it from the Start menu (**Accessories**, **Web**).
+
+## Usage
+
+```
+web [URL]
+```
+
+`URL` is `http://` or `https://`; one with no scheme gets `https://` (`web example.org`). With no
+URL the window opens on the home page (setting `[web] home`, default `about:blank`, an empty page
+with the cursor in the address field). More than one argument prints a usage line and exits 2; an
+address that can't be used (another scheme, such as `ftp://`) prints `web: can't open ...` and
+exits 2. Without the window manager running it prints `web: can't reach the window manager: ...`
+and exits 1.
+
+## The window
+
+A toolbar with **<** (Back), **>** (Forward), **Reload** (which becomes **Stop** while a page is
+loading), **Home** and the address field; the page; a status line. The window's title is the
+page's `<title>` followed by ` - Web`, or the address when it has none.
+
+Type an address and press Enter to load it. Text with a space in it, or with no dot (and that is
+not `host:port`), is not an address: it is searched for with the page in the `search` setting.
+`example.org` and `localhost:8080` get `https://` added. The field shows the final address after redirects.
+While a page loads the window stays alive: you can scroll the old page, type, or press Stop. The
+status line shows what the load waits for (`Connecting to HOST...`, `TLS handshake...`, `Waiting for HOST...`, `Loading 120 KB (95 KB/s)`), then `Done: 120 KB in 1.8 s`, or `HTTP 404` for an error status
+(the server's error page is shown), or what failed (the address can't be found, the connection was
+refused, the certificate was bad, and so on; the page area then shows the same). A page over 4 MB
+is cancelled with "page too large". A type that web can't show (an image, an archive) gives a
+note saying so.
+
+Click a link or Tab to it and press Enter. Links with `#name` scroll to that heading on the same
+page. A `gemini://` link or address opens the Gemini window. Links to other schemes (`mailto:`, `ftp:`) say so in the status line and do nothing. Back and
+Forward keep the last 50 pages and the scroll position of each.
+
+## Timing
+
+For each page the window writes one line to its stderr (the log): `web: timing URL connect=Nms
+tls=Nms first=Nms body=Nms (W KB wire, B KB) layout=Nms`. The wire size is what came over the
+network (smaller than the page when the server sent it gzipped); layout is the time the document
+view took to lay the page out.
+
+## Forms
+
+Fields in a page work as they look: type in them, tick boxes, pick from lists. Enter in a text
+field or a click on a submit button sends the form: a GET form puts the fields in the address
+(replacing any query it had), a POST form sends them in the request body. The answer is a normal
+page, with its own history entry. Back and Reload of a page that was the answer to a POST load it
+again with GET, so nothing is sent twice. Forms that upload files (multipart) send nothing.
+
+## Cookies
+
+The browser keeps the cookies sites set, and sends them back, for the session. Those with an
+expiry are saved in `/sd/etc/web/cookies.txt` (Netscape/curl format) after each page and when the
+window closes, and read again at the next start. Cookies with no expiry end with the window. With
+no SD card nothing is saved.
+
+## Downloads
+
+When a page's type is not HTML, plain text or Markdown (a zip, an image, a PDF) and the status is
+not an error, a Save As dialog asks for the file, starting in `/sd` with the name from the address.
+The file is then fetched again (so a form's POST is sent again) and written as it arrives, with no
+size limit. The status line shows `Downloading ADDRESS... N KB` and then `Saved N KB to PATH`. The
+page you were on stays. Stop (or loading another page) cancels the download and removes the partial
+file. Cancel in the dialog downloads nothing.
+
+## Reader view
+
+Some pages are too heavy for the Ace: tables of layout, menus, advertisements. The **Reader**
+button (or Page > Reader View, Ctrl+R) asks a reader service for the page as Markdown, and shows
+that instead. The status line says `Reader view (r.jina.ai)`, the button reads **Original** and
+the address field keeps the page's own address. Press it again to load the original page. Links
+in the reader view are resolved against the original page; following one leaves the reader view,
+and so does Back, Forward and Home. Reload keeps it.
+
+The service is a third party: it sees the address of the page, and the page is fetched by it, not
+by the Ace (so pages that need your login or cookies are not read, and no cookies are sent). When
+the service refuses (a rate limit, a blocked site), its own answer is shown. The reader view of
+`about:blank` or of a page that is not `http`/`https` says `No page to read`.
+
+## Menus and keys
+
+| Item | Key | What it does |
+|---|---|---|
+| Page > Open Location... | Ctrl+L | Puts the cursor in the address field, with the address selected. |
+| Page > Reload | F5 | Loads the page again and keeps the scroll position (not a history entry). |
+| Page > Stop | Esc | Cancels the load in progress. |
+| Page > Reader View | Ctrl+R | Switches the page to its reader view and back (see below). |
+| Page > Quit | Ctrl+Q | Closes the window. |
+| Go > Back | Alt+Left | The previous page. |
+| Go > Forward | Alt+Right | The next page. |
+| Go > Home | Alt+Home | The home page. |
+| Edit > Copy | Ctrl+C | Copies the selected text. |
+| Edit > Select All | Ctrl+A | Selects the whole page. |
+
+## Settings
+
+In the `[web]` section of the configuration (`config set web.home https://example.org`, see
+[configuration](../../configuration.md)):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `home` | `about:blank` | The page opened with no argument and by the Home button. |
+| `reader` | `https://r.jina.ai/` | The reader service: the page's address is added at the end of this text, and the answer is read as Markdown. |
+| `search` | `https://html.duckduckgo.com/html/?q=%s` | Where words typed in the address field go: `%s` is replaced by the words, with spaces as `+` and other characters as `%XX`. Without `%s` the words are added at the end. |
+
+The page is drawn by the [Markdown view](../../../developer/gui/ui-md.md), which lists the HTML
+elements it understands.

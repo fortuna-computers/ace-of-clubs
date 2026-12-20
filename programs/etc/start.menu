@@ -27,6 +27,7 @@ FTP = /sys/wm/ftpwin
 Gopher = /sys/wm/gopherwin
 Gemini = /sys/wm/gemini
 Wikipedia = /sys/wm/wiki
+Web = /sys/wm/web
 
 [Programming]
 Terminal = /sys/wm/term

@@ -8,7 +8,11 @@ Plans: `web-browser.md` (17.5c1-e2).
 
 ## Code map
 
-(Written by 17.5c1 and extended by each later 17.5 subtask.)
+(Written by 17.5c1 and extended by each later 17.5 subtask.) All in `programs/wm/web/`:
+- `web.c`: the window, toolbar, menus, history, status line with progress (250 ms timer), the `web: timing` line, `gemini://` links and addresses spawn `/sys/wm/gemini`.
+- `web_load.[ch]`: the request job on its own thread (pool, gzip, stages and byte count read by the UI, timings).
+- `web_util.[ch]`: pure helpers (addresses, `web_resolve`, history, forms); host test `test/test_web.c`.
+- Built with `uiview` and `z` shared libraries plus `ACE_HTTP_ONLY` (`kernel/main/rom.cmake`); stack 32 KB (not yet measured).
 
 ## Decisions
 

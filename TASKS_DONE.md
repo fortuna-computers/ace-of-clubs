@@ -411,6 +411,7 @@ What the shell (3) needs from the kernel.
   - [x] 17.3f Form controls in the widget: `view_form.{c,h}`, `UI_FORM` with a `ui_view_submit` (GET/POST urlencoded); hand checks in COVERAGE "HTML forms (17.3f)".
 - [x] 17.5a `sdk/http` keep-alive pool: `http_pool` (`http_pool.[ch]`, `http_req.pool`, one retry of a GET on a stale pooled connection; `doc/developer/http.md`; done 2026-12-19; plan `web-http` deleted with 17.5b).
 - [x] 17.5b `sdk/http` gzip and the cookie jar: `http_req.gzip` (inflates gzip/deflate bodies with zlib, `r->inflated`, EPROTO on bad data) and `http_req.jar` (`http_cookie.[ch]` restored from `48b938a^`); `doc/developer/http.md`; done 2026-12-19.
+- [x] 17.5c1 `web` window (`programs/wm/web/`: `web.c`, `web_load`, `web_util`; toolbar, history, status-line progress, `web: timing` line, gemini:// opens `gemini`; `doc/user/apps/gui/web.md`, `test/board/web.t`, `test_web`); done 2026-12-19.
 - [x] 17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. Done 2026-12-19.
 - [x] 17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. Done 2026-12-19.
 - [x] 17.18 Bookmark descriptions and default Gopher/FTP bookmarks from ROM: a `sdk/util/bookmarks` description field and `bm_load_or_default`, Organize's Edit...; b `gopherwin` 12 defaults; c `ftpwin` 11 defaults; done 2026-12-19.

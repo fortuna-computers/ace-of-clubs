@@ -57,7 +57,6 @@ Each emulator goes in the Start menu's `[Emulators]` submenu (gui.md, "Start men
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 14.27 CHIP-8 emulator `chip8` (CHIP-8, SUPER-CHIP, XO-CHIP), on the game library, written by us; 10 games + the test suite in `/sys/chip8`. Decisions: chip8.md "CHIP-8 emulator (14.27)". Split below. | ✅ | a: S, b: M, c: M, d: S |  |
-| &nbsp;&nbsp;&nbsp;14.27c Front end on the game library: screen diff as rectangles, keypad, buzzer, options, `-t`, `chip8.t`, `doc/user/apps/gui/chip8.md`. After 14.27b. | plan: chip8-front | M |  |
 | &nbsp;&nbsp;&nbsp;14.27d Picker, folder index `chip8.txt`, Start menu `[Emulators]`, Files opens `.ch8 .sc8 .xo8`. After 14.27c. | plan: chip8-picker | S |  |
 
 

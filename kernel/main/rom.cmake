@@ -245,6 +245,8 @@ set(program_sources_solitaire ${GAMES_COMMON})
 set(program_uses_solitaire game)
 set(program_depends_solitaire ${games_common_headers})
 set(program_uses_starfield game)
+# chip8 (14.27c): the core, screen diff and keys are in programs/wm/chip8/; pow() from libm.
+set(program_uses_chip8 game)
 set(program_uses_gamedemo game)
 set(program_uses_gametest game)
 # starbench (16.63a) draws the starfield's sky: the saver's model file, not a copy.

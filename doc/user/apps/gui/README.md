@@ -28,6 +28,7 @@ Programs that open windows on the graphics card's screen.
 - [Weather](weather.md): the forecast of a list of places from Open-Meteo: now, 7 days
 - [News](news.md): the Guardian's headlines by section or search, and the articles
 - [Frotz](frotz.md): play text adventures (Z-code stories)
+- [CHIP-8](chip8.md): run CHIP-8, SUPER-CHIP and XO-CHIP programs
 - [Help](help.md): browse this documentation
 - [screenshot](screenshot.md): a picture of the screen
 - [Screen savers](screensaver.md): the `starfield` saver and how to write one

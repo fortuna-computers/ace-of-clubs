@@ -377,6 +377,10 @@ test_rss_page_SRC     = ../programs/wm/rss/test/test_rss_page.c ../programs/wm/r
                         ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
 test_rss_page_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/rss -I ../sdk/rss -I ../sdk/ui/view -I ../sdk/md4c
 
+TESTS += test_rss_read
+test_rss_read_SRC   = ../programs/wm/rss/test/test_rss_read.c ../programs/wm/rss/rss_read.c
+test_rss_read_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/rss
+
 TESTS += test_rss_job
 test_rss_job_SRC   = ../programs/wm/rss/test/test_rss_job.c ../programs/wm/rss/rss_job.c ../sdk/rss/rss.c ../sdk/rss/rss_date.c ../sdk/rss/yxml_ace.c \
                      ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_pool.c ../sdk/http/http_cookie.c ../sdk/http/url.c ../sdk/util/net_util.c

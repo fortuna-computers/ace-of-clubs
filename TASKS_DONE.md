@@ -420,6 +420,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.5d `web` images: `web_img` (queue of 40, two jobs on the pool, `img_convert`, `web: images` line), `web_cache` (512 KB LRU), View > Load Images, `[web] images`; board check on a keep-alive loopback server (`programs/tests/webserv.lua`); done 2026-12-19.
 - [x] 17.14a `sdk/rss/` feed library (RSS 0.9x/2.0, RDF, Atom; recipe `ACE_RSS`) on vendored yxml (`sdk/yxml/`, `yxml_ace.c`); `doc/developer/rss.md`, host test `test_rss`; done 2026-12-19.
 - [x] 17.14b `rss` window (`programs/wm/rss/`): feed list from `$HOME/.rss-feeds`, worker thread fetch (`rss_job`), items list, item in `ui_view` (`rss_page`), Add/Organize Feeds, Open in Browser, Copy Link; `doc/user/apps/gui/rss.md`, host tests `test_rss_page`/`test_rss_job`, board test `rss.t`; done 2026-12-19.
+- [x] 17.14c `rss` read state (`rss_read.[ch]`, `$HOME/.rss-read`, hashes, 500 a feed), unread dots and counts, Mark Unread/All Read, default feeds `programs/etc/rss/feeds` (LWN, Hacker News, BBC; G1 dropped: 397 KB) copied to `$HOME/.rss-feeds`, Refresh All (Shift+F5); host test `test_rss_read`, board test `rss.t`; done 2026-12-19.
 - [x] 17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. Done 2026-12-19.
 - [x] 17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. Done 2026-12-19.
 - [x] 17.18 Bookmark descriptions and default Gopher/FTP bookmarks from ROM: a `sdk/util/bookmarks` description field and `bm_load_or_default`, Organize's Edit...; b `gopherwin` 12 defaults; c `ftpwin` 11 defaults; done 2026-12-19.

@@ -31,10 +31,12 @@ prints `rss: can't reach the window manager: ...` and exits 1.
 +---------------------------------------------------------+
 ```
 
-- **Feeds** (left): the feed list. The first feed is selected when the window opens. Selecting a
-  feed that is not loaded fetches it; a loaded feed shows its items at once.
-- **Items** (top right): the Date (local time, or the feed's own text when it could not be
-  understood) and the Title, in the feed's order. Selecting an item shows it below. Enter or a
+- **Feeds** (left): the feed list; a feed with unread items shows their number, `LWN.net (5)`.
+  The first feed is selected when the window opens. Selecting a feed that is not loaded fetches
+  it; a loaded feed shows its items at once.
+- **Items** (top right): a red dot marks an unread item; then the Date (local time, or the feed's own text when it could not be
+  understood) and the Title, in the feed's order. Selecting an item shows it below and marks it
+  read. Enter or a
   double click opens the item's link in the [web browser](web.md).
 - **Item** (bottom right): the title (a link to the item's page), the date and author, then the
   item's text as HTML: paragraphs, lists, links, tables. Pictures are not loaded yet and show
@@ -52,10 +54,13 @@ prints `rss: can't reach the window manager: ...` and exits 1.
 | Feeds | Add Feed... | | asks for an address, fetches it and adds the feed to the list when it is a feed |
 | Feeds | Organize Feeds... | | rename, move and delete feeds (the same dialog as the bookmarks of other windows) |
 | Feeds | Refresh | F5 | fetches the selected feed again; the old items stay until the new ones arrive |
+| Feeds | Refresh All | Shift+F5 | fetches every feed in list order, one at a time (the status line says `Refreshing 2/4: NAME...`); a feed that fails keeps its old items and shows its error when selected |
 | Feeds | Stop | Esc | stops the fetch |
 | Feeds | Quit | Ctrl+Q | |
 | Item | Open in Browser | Enter | opens the item's link with `/sys/wm/web` |
 | Item | Copy Link | | puts the item's link on the clipboard |
+| Item | Mark Unread | | marks the selected item unread |
+| Item | Mark All Read | | marks every item of the selected feed read |
 | Help | RSS Help | | this page |
 
 A relative link inside an item is resolved against the item's own link. Only `http://` and
@@ -64,11 +69,17 @@ A relative link inside an item is resolved against the item's own link. Only `ht
 ## Files
 
 `$HOME/.rss-feeds` holds the feed list, in the bookmarks format: one feed per line, its address,
-a tab and its name. A missing file is an empty list; Add Feed creates it. Without `HOME` the
-window has no list (the status line says so) and Add Feed and Organize Feeds are off.
+a tab and its name. A missing file is created as a copy of the default feeds in
+`/sys/etc/rss/feeds` (LWN.net, Hacker News, BBC News); edit the list with Add Feed and Organize
+Feeds. Without `HOME` the window has no list (the status line says so) and Add Feed and
+Organize Feeds are off.
 
-Loaded feeds stay in memory while the window is open; nothing else is saved, and there is no
-offline reading.
+`$HOME/.rss-read` remembers which items were read: one line for each, two 64-bit hashes in hex
+(of the feed's address and of the item's id: its guid, else its link, else its title), at most
+500 for a feed, the oldest dropped first. An item with none of those is always unread. The file
+is written when the selected feed changes, after Refresh All and when the window closes.
+
+Loaded feeds stay in memory while the window is open; there is no offline reading.
 
 ## Errors
 
@@ -79,5 +90,4 @@ again. The same line goes to the log as `rss: ADDRESS: REASON`; a good fetch log
 
 ## Not yet
 
-Read and unread marks, default feeds, Refresh All, OPML import and export, and pictures in the
-items are planned. The library behind the window is described in [Feed library](../../../developer/rss.md).
+OPML import and export, and pictures in the items are planned. The library behind the window is described in [Feed library](../../../developer/rss.md).

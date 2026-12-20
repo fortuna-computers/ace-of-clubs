@@ -22,6 +22,7 @@
 #include "rss.h"
 #include "rss_job.h"
 #include "rss_page.h"
+#include "rss_read.h"
 #include "ui.h"
 #include "ui_bookmarks.h"
 #include "ui_view.h"
@@ -31,6 +32,9 @@
 #define HELP_PAGE "user/apps/gui/rss.md"
 #define WEB_PROG "/sys/wm/web"
 #define FEEDS_FILE ".rss-feeds"
+#define READ_FILE ".rss-read"
+#define DEFAULT_FEEDS "/sys/etc/rss/feeds"
+#define DOT 8   // the unread dot is DOT x DOT pixels
 #define WIN_W 700
 #define WIN_H 440
 #define FEEDS_W 150
@@ -40,9 +44,10 @@
 
 #define HID_ESC 0x29
 #define HID_F5 0x3E
+#define MAX_ROW 200
 
 enum {
-    M_ADD = 1, M_ORGANIZE, M_REFRESH, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_HELP
+    M_ADD = 1, M_ORGANIZE, M_REFRESH, M_REFRESH_ALL, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_UNREAD, M_ALLREAD, M_HELP
 };
 
 // What the program keeps per feed, in the order of the list.
@@ -60,6 +65,10 @@ static struct {
     int status_h;
     bm_list *marks;
     char path[PATH_MAX];
+    char read_path[PATH_MAX];
+    rss_read *read;         // which items were read
+    int dot_unread, dot_read;   // the card slots of the two icons of the items list
+    int all;                // Refresh All: the feed being fetched, -1: no run
     bool usable;            // $HOME is set: the list can be read and saved
     feed_t feeds[BM_MAX];
     int nfeeds;
@@ -134,24 +143,83 @@ static void send_menu(void)
     unsigned feed = app.sel >= 0 ? 0 : WM_MENU_DISABLED;
     unsigned add = app.usable ? 0 : WM_MENU_DISABLED;
     unsigned stop = app.job != NULL ? 0 : WM_MENU_DISABLED;
+    unsigned all = app.nfeeds > 0 ? 0 : WM_MENU_DISABLED;
     int it = item_selected();
     unsigned item = it >= 0 && app.feeds[app.sel].doc->items[it].link[0] != '\0' ? 0 : WM_MENU_DISABLED;
+    unsigned mark = it >= 0 ? 0 : WM_MENU_DISABLED;
+    unsigned markall = app.sel >= 0 && app.feeds[app.sel].doc != NULL ? 0 : WM_MENU_DISABLED;
     const wm_menu_item items[] = {
         { 0, 0, 0, 0, 0, "Feeds" },
         { 1, add, M_ADD, 0, 0, "Add Feed..." },
         { 1, add, M_ORGANIZE, 0, 0, "Organize Feeds..." },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, feed, M_REFRESH, 0, WM_KEY_HID(HID_F5), "Refresh" },
+        { 1, all, M_REFRESH_ALL, WM_MOD_SHIFT, WM_KEY_HID(HID_F5), "Refresh All" },
         { 1, stop, M_STOP, 0, WM_KEY_HID(HID_ESC), "Stop" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_QUIT, WM_MOD_CTRL, 'q', "Quit" },
         { 0, 0, 0, 0, 0, "Item" },
         { 1, item, M_OPEN, 0, 0, "Open in Browser" },
         { 1, item, M_COPYLINK, 0, 0, "Copy Link" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+        { 1, mark, M_UNREAD, 0, 0, "Mark Unread" },
+        { 1, markall, M_ALLREAD, 0, 0, "Mark All Read" },
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, M_HELP, 0, 0, "RSS Help" },
     };
     ui_window_set_menu(app.win, items, sizeof items / sizeof items[0]);
+}
+
+// ---- Read state ---------------------------------------------------------------------------------
+
+static bool item_read(int feed, int k)
+{
+    return rss_read_is(app.read, app.feeds[feed].url, app.feeds[feed].doc->items[k].key);
+}
+
+static int unread_count(int feed)
+{
+    const rss_doc *d = app.feeds[feed].doc;
+    int n = 0;
+    for (int k = 0; d != NULL && k < d->nitems; k++)
+        if (!item_read(feed, k))
+            n++;
+    return n;
+}
+
+// The text of feed i in the feeds list: "Title (5)" with 5 items unread.
+static void feed_row(int i, char *out, size_t size)
+{
+    int n = unread_count(i);
+    if (n > 0)
+        snprintf(out, size, "%s (%d)", feed_name(i), n);
+    else
+        snprintf(out, size, "%s", feed_name(i));
+}
+
+static void update_feed_row(int i)
+{
+    char text[MAX_ROW + 16];
+    feed_row(i, text, sizeof text);
+    ui_list_set_text(app.feedlist, i, text);
+}
+
+static void save_read(void)
+{
+    if (app.usable && rss_read_dirty(app.read) && rss_read_save(app.read, app.read_path) != 0)
+        fprintf(stderr, "rss: %s: %s\n", app.read_path, strerror(errno));
+}
+
+// Mark item k of feed i read or unread, in the memory and on screen (the feed is the selected one).
+static void mark_item(int i, int k, bool read)
+{
+    if (rss_read_set(app.read, app.feeds[i].url, app.feeds[i].doc->items[k].key, read) != 0) {
+        status("Can't remember the item: %s", strerror(errno));
+        return;
+    }
+    if (i == app.sel)
+        ui_list_set_icon(app.itemlist, k, item_read(i, k) ? app.dot_read : app.dot_unread);
+    update_feed_row(i);
 }
 
 // ---- Items and the item page --------------------------------------------------------------------
@@ -200,6 +268,7 @@ static void show_items(int i)
         snprintf(row, sizeof row, "%s\t%s", date, d->items[k].title);
         if (ui_list_add(app.itemlist, row, k) < 0)
             break;
+        ui_list_set_icon(app.itemlist, k, item_read(i, k) ? app.dot_read : app.dot_unread);
     }
 }
 
@@ -225,6 +294,18 @@ static void show_feed_status(int i)
 
 static void on_msg(int fd, short revents, void *user);
 
+// The status line while a fetch runs; kb < 0: no byte count yet.
+static void fetching_status(long kb)
+{
+    char more[32] = "";
+    if (kb >= 0)
+        snprintf(more, sizeof more, " %ld KB", kb);
+    if (app.all >= 0)
+        status("Refreshing %d/%d: %s...%s", app.all + 1, app.nfeeds, app.job_title, more);
+    else
+        status("Fetching %s...%s", app.job_title, more);
+}
+
 // Wait for the job's last message and finish it.
 static rj_kind end_job(rss_doc **doc, char *err, size_t err_size, rj_kind last)
 {
@@ -245,6 +326,7 @@ static void drop_job(void)
 {
     if (app.job == NULL)
         return;
+    app.all = -1;   // a run of Refresh All ends with the fetch
     rss_job_cancel(app.job);
     end_job(NULL, NULL, 0, RJ_PROGRESS);
 }
@@ -264,7 +346,7 @@ static void start_job(const char *url, const char *title, bool adding)
     app.adding = adding;
     clock_gettime(CLOCK_MONOTONIC, &app.job_start);
     app.watch_id = ui_watch_fd(app.msg_fd, POLLIN, on_msg, NULL);
-    status("Fetching %s...", title);
+    fetching_status(-1);
     send_menu();
 }
 
@@ -317,8 +399,11 @@ static void reload_feeds(void)
     for (int k = 0; k < nold; k++)
         free_feed(&old[k]);
     ui_list_clear(app.feedlist);
-    for (int i = 0; i < app.nfeeds; i++)
-        ui_list_add(app.feedlist, feed_name(i), i);
+    for (int i = 0; i < app.nfeeds; i++) {
+        char text[MAX_ROW + 16];
+        feed_row(i, text, sizeof text);
+        ui_list_add(app.feedlist, text, i);
+    }
     app.sel = want[0] != '\0' ? find_feed(want) : -1;
     if (app.sel >= 0)
         ui_list_select(app.feedlist, app.sel, true);
@@ -331,6 +416,7 @@ static void reload_feeds(void)
 // The feed i became the selected one: its items, or a fetch.
 static void select_feed(int i)
 {
+    save_read();   // the feed changes: not on every click, the SD card is slow
     app.sel = i;
     if (i < 0) {
         ui_list_clear(app.itemlist);
@@ -356,6 +442,23 @@ static void refresh(void)
         start_job(app.feeds[app.sel].url, feed_name(app.sel), false);
 }
 
+// Refresh All: fetch feed `from` and then, as each ends, the next ones. A feed that can't start
+// is skipped; the run ends after the last.
+static void refresh_all_from(int from)
+{
+    for (int i = from; i < app.nfeeds; i++) {
+        start_job(app.feeds[i].url, feed_name(i), false);
+        if (app.job != NULL) {
+            app.all = i;   // start_job ended any run: this is the new position
+            fetching_status(-1);
+            return;
+        }
+    }
+    app.all = -1;
+    save_read();
+    status("Refreshed %d feed%s", app.nfeeds, app.nfeeds == 1 ? "" : "s");
+}
+
 // A fetch for Add Feed worked: put the feed in the list and file.
 static void add_done(rss_doc *doc)
 {
@@ -375,6 +478,7 @@ static void add_done(rss_doc *doc)
     }
     app.feeds[i].doc = doc;
     app.feeds[i].err[0] = '\0';
+    update_feed_row(i);
     ui_list_select(app.feedlist, i, true);
     select_feed(i);
 }
@@ -388,7 +492,7 @@ static void on_msg(int fd, short revents, void *user)
     if (read(app.msg_fd, &m, sizeof m) != (ssize_t)sizeof m)
         m.kind = RJ_FAILED;
     if (m.kind == RJ_PROGRESS) {
-        status("Fetching %s... %zu KB", app.job_title, m.total / 1024);
+        fetching_status((long)(m.total / 1024));
         return;
     }
     char url[URL_MAX], title[BM_TITLE_MAX + 1], err[256] = "";
@@ -412,6 +516,7 @@ static void on_msg(int fd, short revents, void *user)
             rss_free(app.feeds[i].doc);
             app.feeds[i].doc = doc;
             app.feeds[i].err[0] = '\0';
+            update_feed_row(i);
             if (i == app.sel) {
                 show_items(i);
                 char text[URL_MAX + 128];
@@ -423,6 +528,8 @@ static void on_msg(int fd, short revents, void *user)
             }
         }
     } else if (kind == RJ_CANCELLED) {
+        app.all = -1;
+        save_read();
         status("Stopped");
     } else {
         fprintf(stderr, "rss: %s: %s\n", url, err);
@@ -437,6 +544,8 @@ static void on_msg(int fd, short revents, void *user)
         }
         status("%s: %.160s", title, err);
     }
+    if (app.all >= 0)
+        refresh_all_from(app.all + 1);
     send_menu();
 }
 
@@ -563,8 +672,10 @@ static void on_items(ui_widget *w, int event, void *arg, void *user)
     (void)arg;
     (void)user;
     int it = item_selected();
-    if (it >= 0)
+    if (it >= 0) {
         show_page(it);
+        mark_item(app.sel, it, true);
+    }
     send_menu();
 }
 
@@ -586,6 +697,18 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_ADD: add_feed(); break;
     case M_ORGANIZE: organize(); break;
     case M_REFRESH: refresh(); break;
+    case M_REFRESH_ALL: refresh_all_from(0); break;
+    case M_UNREAD: {
+        int it = item_selected();
+        if (it >= 0)
+            mark_item(app.sel, it, false);
+        break;
+    }
+    case M_ALLREAD:
+        if (app.sel >= 0 && app.feeds[app.sel].doc != NULL)
+            for (int k = 0; k < app.feeds[app.sel].doc->nitems; k++)
+                mark_item(app.sel, k, true);
+        break;
     case M_STOP:
         if (app.job != NULL)
             rss_job_cancel(app.job);   // RJ_CANCELLED follows
@@ -602,6 +725,42 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     }
     default: break;
     }
+}
+
+// ---- Icons --------------------------------------------------------------------------------------
+
+// The two icons of the items list as FVB images (4 bits a pixel, color 0 transparent): a dot
+// for an unread item, and nothing for a read one, so the Date column lines up.
+static int upload_dot(int *slot, bool dot)
+{
+    unsigned char img[9 + DOT / 2 * DOT] = { 'F', 'B', 1, DOT, 0, DOT, 0, 0, 0 };
+    if (dot) {
+        static const char *art[DOT] = { "..bbbb..", ".bbbbbb.", "bbbbbbbb", "bbbbbbbb",
+                                        "bbbbbbbb", "bbbbbbbb", ".bbbbbb.", "..bbbb.." };
+        for (int y = 0; y < DOT; y++)
+            for (int x = 0; x < DOT; x++)
+                if (art[y][x] == 'b')
+                    img[9 + y * (DOT / 2) + x / 2] |= (unsigned char)(x % 2 == 0 ? 8 << 4 : 8);   // palette 8: red
+    }
+    if (*slot < 0)
+        *slot = wm_image_alloc();
+    return *slot < 0 ? -1 : wm_upload(*slot, img, sizeof img);
+}
+
+static void upload_icons(void)
+{
+    if (upload_dot(&app.dot_unread, true) < 0 || upload_dot(&app.dot_read, false) < 0)
+        fprintf(stderr, "rss: icons: %s\n", strerror(errno));
+}
+
+// The WM lost the card's images (kshell): upload them again.
+static void on_lost(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)arg;
+    (void)user;
+    upload_icons();
 }
 
 // ---- Layout -------------------------------------------------------------------------------------
@@ -683,6 +842,12 @@ static bool build(void)
         return false;
     const ui_list_column cols[] = { { "Date", DATE_W, UI_ALIGN_LEFT }, { "Title", 0, UI_ALIGN_LEFT } };
     ui_list_set_columns(app.itemlist, cols, 2);
+    app.dot_unread = app.dot_read = -1;
+    upload_icons();
+    if (app.dot_unread >= 0 && app.dot_read >= 0)
+        ui_list_set_icon_size(app.itemlist, DOT, DOT);
+    else
+        app.dot_unread = app.dot_read = -1;   // no icons: the rows show no dot
     ui_split_set_min(app.hsplit, 60, 160);
     ui_split_set_size(app.hsplit, FEEDS_W);
     ui_split_set_min(app.vsplit, 48, 60);
@@ -697,6 +862,7 @@ static bool build(void)
     ui_on(app.vsplit, UI_SPLIT_LAYOUT, on_split, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
+    ui_on(app.win, UI_LOST, on_lost, NULL);
     ui_timer(1000, true, reap, NULL);
     layout(w, h);
     return true;
@@ -712,9 +878,16 @@ static void load_feeds(void)
         fprintf(stderr, "rss: no HOME: no feed list\n");
         return;
     }
-    if (bm_load(app.marks, app.path) != 0)
+    // A missing list starts as a copy of the ROM's default feeds.
+    bool from_rom = false;
+    if (bm_load_or_default(app.marks, app.path, DEFAULT_FEEDS, &from_rom) != 0)
+        fprintf(stderr, "rss: %s: %s\n", app.path, strerror(errno));
+    else if (from_rom && bm_save(app.marks, app.path) != 0)
         fprintf(stderr, "rss: %s: %s\n", app.path, strerror(errno));
     app.usable = true;
+    if (snprintf(app.read_path, sizeof app.read_path, "%s/" READ_FILE, home) < (int)sizeof app.read_path
+        && rss_read_load(app.read, app.read_path) != 0)
+        fprintf(stderr, "rss: %s: %s\n", app.read_path, strerror(errno));
 }
 
 int main(int argc, char **argv)
@@ -730,6 +903,13 @@ int main(int argc, char **argv)
     }
     app.watch_id = -1;
     app.sel = -1;
+    app.all = -1;
+    app.read = rss_read_new();
+    if (app.read == NULL) {
+        fprintf(stderr, "rss: %s\n", strerror(errno));
+        ui_exit();
+        return 1;
+    }
     load_feeds();
     if (!build()) {
         fprintf(stderr, "rss: can't make the window: %s\n", strerror(errno));
@@ -747,9 +927,11 @@ int main(int argc, char **argv)
     }
     ui_run();
     drop_job();
+    save_read();
     for (int i = 0; i < app.nfeeds; i++)
         free_feed(&app.feeds[i]);
     bm_free(app.marks);
+    rss_read_free(app.read);
     ui_exit();
     return 0;
 }

@@ -2,7 +2,7 @@
 
 An e-mail client in a window, over IMAP (reading) and SMTP (sending). The
 Start menu has it under Internet > Mail. This page covers the window, the
-Options dialog and the folder and message lists; reading, actions and
+Options dialog, the folder and message lists and reading; actions and
 writing messages come in later versions.
 
 ## Usage
@@ -23,8 +23,33 @@ list on the right with the reading pane under it, and a status line. The
 list has the columns mark (`*` unread, `!` flagged), From, Subject and
 Date. When the server has more, the last row is "Load older messages".
 
-Menus: **Mail** (Refresh, F5; Options...; Quit) and **View** (Prefer HTML).
+Menus: **Mail** (Refresh, F5; Options...; Quit), **Message** (Load older
+messages, Save attachment, Stop saving) and **View** (Prefer HTML).
 The open folder is synced every `check` minutes (0 turns it off).
+
+## Reading
+
+Selecting a message shows it in the reading pane under a block with its
+From, To, Cc, Date and Subject. The HTML part is shown when Prefer HTML is on
+and the message has one; otherwise the plain text part (and the HTML one if
+that is all there is). A message that has no text part says so. Text longer
+than 256 KB is cut with a note. With Mark read on open the message becomes
+read on the server and in the list.
+
+**Pictures.** A picture inside the message (`cid:` in the HTML) is read from
+the message's own parts. A picture on the web is *not* loaded unless Load
+remote images is on: the block then has a line "Remote images are not
+loaded. Load images"; click the link to load them for this message (web
+pictures can tell the sender that you read it). A picture over 1 MB, or one
+that cannot be decoded, stays as its alternative text.
+
+**Attachments.** Every part that is not the text shown (files, pictures, anything
+with a name) is listed in the block as "Attachments: name (size), ...". Click
+a name, or use Message > Save *name*..., pick a file in the dialog and it is
+saved, decoded, with the progress in the status line; Message > Stop saving
+cancels it and removes the half-written file. Up to 16 attachments are
+listed. Other links in a message are not opened: the status line shows
+where they point.
 
 ## First run: Options
 

@@ -2,16 +2,20 @@
 #include "mail_net.h"
 
 #include <errno.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <threads.h>
 #include <unistd.h>
 
+#include "body.h"
 #include "imap.h"
 #include "mail_date.h"
 
-#define QUEUE_MAX 8
+#define QUEUE_MAX 24       // a message with many pictures asks for each
+#define HEADER_MAX (64u * 1024)
+#define PART_MAX (1024u * 1024)
 #define TIMEOUT_MS 30000
 
 static struct {
@@ -23,11 +27,14 @@ static struct {
     int cancel[2];                      // readable: abort what waits
     net_job_t jobs[QUEUE_MAX];
     size_t njobs;
-    net_result_t *results[QUEUE_MAX * 2];
+    net_result_t *results[QUEUE_MAX * 2 + 4];
     size_t nresults;
     char host[128], user[128], pass[128];
     int port;
     bool account_changed;
+    atomic_uint gen;
+    atomic_size_t progress;
+    atomic_bool stop_job;
     // owned by the thread
     imap_t *imap;
     char selected[256];
@@ -273,6 +280,194 @@ static void do_more(const net_job_t *j, net_result_t *r)
     r->nuids = 0;
 }
 
+typedef struct {
+    char *p;
+    size_t len, cap;
+} sink_t;
+
+static int sink_write(void *user, const char *buf, size_t n)
+{
+    sink_t *s = user;
+    if (s->len + n + 1 > s->cap) {
+        size_t cap = s->cap != 0 ? s->cap : 4096;
+        while (s->len + n + 1 > cap)
+            cap *= 2;
+        char *q = realloc(s->p, cap);
+        if (q == NULL)
+            return 1;
+        s->p = q;
+        s->cap = cap;
+    }
+    memcpy(s->p + s->len, buf, n);
+    s->len += n;
+    s->p[s->len] = '\0';
+    return 0;
+}
+
+// Reads the structure, the header block and the text part to show (HTML if asked and there is
+// one, else plain, else HTML). The text stays as sent: the UI thread decodes it.
+static void do_body(const net_job_t *j, net_result_t *r)
+{
+    if (!select_ok(j->folder, r))
+        return;
+    errno = 0;
+    if (imap_fetch_structure(g.imap, j->uid, &r->root) < 0) {
+        fail(r, "can't read the message", g.imap);
+        after_fail(r);
+        return;
+    }
+    const mime_part_t *plain, *html;
+    body_pick(r->root, &plain, &html);
+    r->shown = j->prefer_html && html != NULL ? html : plain != NULL ? plain : html;
+    sink_t hdr = { 0 }, part = { 0 };
+    errno = 0;
+    if (imap_fetch_part(g.imap, j->uid, "HEADER", HEADER_MAX, sink_write, &hdr) < 0) {
+        fail(r, "can't read the message header", g.imap);
+        after_fail(r);
+        goto bad;
+    }
+    if (r->shown != NULL) {
+        errno = 0;
+        if (imap_fetch_part(g.imap, j->uid, r->shown->section, PART_MAX, sink_write, &part) < 0) {
+            fail(r, "can't read the message", g.imap);
+            after_fail(r);
+            goto bad;
+        }
+    }
+    if (j->mark_seen) {
+        char set[16];
+        snprintf(set, sizeof set, "%u", (unsigned)j->uid);
+        errno = 0;
+        if (imap_store_flags(g.imap, set, "\\Seen", true) == 0)
+            r->seen_set = true;
+        else
+            fprintf(stderr, "mail: can't mark the message read: %s\n", imap_error(g.imap));
+    }
+    r->hdr = hdr.p;
+    r->hdr_len = hdr.len;
+    r->raw = part.p;
+    r->raw_len = part.len;
+    return;
+bad:
+    free(hdr.p);
+    free(part.p);
+    imap_part_free(r->root);
+    r->root = NULL;
+    r->shown = NULL;
+}
+
+static void do_part(const net_job_t *j, net_result_t *r)
+{
+    if (j->gen != atomic_load(&g.gen)) {
+        r->err = ECANCELED;
+        snprintf(r->msg, sizeof r->msg, "another message is open");
+        return;
+    }
+    if (!select_ok(j->folder, r))
+        return;
+    sink_t part = { 0 };
+    errno = 0;
+    int rc = imap_fetch_part(g.imap, j->uid, j->section, PART_MAX, sink_write, &part);
+    if (rc < 0) {
+        fail(r, "can't read the picture", g.imap);
+        after_fail(r);
+        free(part.p);
+        return;
+    }
+    if (rc > 0) {       // cut at the limit: an incomplete picture is no picture
+        r->err = EFBIG;
+        snprintf(r->msg, sizeof r->msg, "picture over 1 MB");
+        free(part.p);
+        return;
+    }
+    // The transfer encoding is undone here, off the UI thread; the image library does the rest.
+    mime_part_t enc = { 0 };
+    snprintf(enc.encoding, sizeof enc.encoding, "%s", j->encoding);
+    size_t n = 0;
+    uint8_t *bin = body_transfer_decode(&enc, part.p != NULL ? part.p : "", part.len, &n);
+    free(part.p);
+    if (bin == NULL) {
+        r->err = errno != 0 ? errno : EIO;
+        snprintf(r->msg, sizeof r->msg, "can't decode the picture: %s", strerror(r->err));
+        return;
+    }
+    r->raw = (char *)bin;
+    r->raw_len = n;
+}
+
+typedef struct {
+    FILE *f;
+    body_stream_t dec;
+    uint8_t *buf;
+    size_t cap, written;
+    int werr;           // errno of a failed write or decode
+} save_t;
+
+static int save_write(void *user, const char *data, size_t n)
+{
+    save_t *s = user;
+    if (atomic_load(&g.stop_job))
+        return 1;
+    if (n + 4 > s->cap) {
+        uint8_t *b = realloc(s->buf, n + 4);
+        if (b == NULL) {
+            s->werr = ENOMEM;
+            return 1;
+        }
+        s->buf = b;
+        s->cap = n + 4;
+    }
+    long k = body_stream_feed(&s->dec, data, n, s->buf);
+    if (k < 0) {
+        s->werr = errno;
+        return 1;
+    }
+    if (k > 0 && fwrite(s->buf, 1, (size_t)k, s->f) != (size_t)k) {
+        s->werr = errno != 0 ? errno : EIO;
+        return 1;
+    }
+    s->written += (size_t)k;
+    atomic_store(&g.progress, s->written);
+    return 0;
+}
+
+static void do_save(const net_job_t *j, net_result_t *r)
+{
+    atomic_store(&g.stop_job, false);
+    if (!select_ok(j->folder, r))
+        return;
+    save_t s = { 0 };
+    s.f = fopen(j->path, "wb");
+    if (s.f == NULL) {
+        r->err = errno != 0 ? errno : EIO;
+        snprintf(r->msg, sizeof r->msg, "can't write %.120s: %s", j->path, strerror(r->err));
+        return;
+    }
+    body_stream_init(&s.dec, j->encoding);
+    atomic_store(&g.progress, 0);
+    errno = 0;
+    int rc = imap_fetch_part(g.imap, j->uid, j->section, 0x7fffffff, save_write, &s);
+    bool close_bad = fclose(s.f) != 0;
+    if (rc < 0 || s.werr != 0 || close_bad) {
+        if (s.werr != 0) {
+            r->err = s.werr;
+            snprintf(r->msg, sizeof r->msg, "can't save %.120s: %s", j->path, strerror(s.werr));
+            drop_connection();      // the part was left half read
+        } else if (close_bad && rc >= 0) {
+            r->err = errno != 0 ? errno : EIO;
+            snprintf(r->msg, sizeof r->msg, "can't write %.120s: %s", j->path, strerror(r->err));
+        } else {
+            fail(r, atomic_load(&g.stop_job) ? "stopped" : "can't read the attachment", g.imap);
+            after_fail(r);
+        }
+        remove(j->path);
+    } else {
+        r->saved = s.written;
+    }
+    free(s.buf);
+    atomic_store(&g.progress, 0);
+}
+
 // Tries the job's own account on a connection of its own: log in, log out.
 static void do_test(const net_job_t *j, net_result_t *r)
 {
@@ -293,6 +488,9 @@ static void run_job(const net_job_t *j, net_result_t *r)
 {
     r->kind = j->kind;
     snprintf(r->folder, sizeof r->folder, "%s", j->folder);
+    r->uid = j->uid;
+    r->tag = j->tag;
+    r->gen = j->gen;
     if (j->kind == NJ_TEST) {
         do_test(j, r);
         return;
@@ -303,6 +501,9 @@ static void run_job(const net_job_t *j, net_result_t *r)
     case NJ_FOLDERS: do_folders(r); break;
     case NJ_SYNC: do_sync(j, r); break;
     case NJ_MORE: do_more(j, r); break;
+    case NJ_BODY: do_body(j, r); break;
+    case NJ_PART: do_part(j, r); break;
+    case NJ_SAVE: do_save(j, r); break;
     case NJ_TEST: break;
     }
 }
@@ -422,7 +623,25 @@ void net_result_free(net_result_t *r)
     free(r->msgs);
     free(r->flags);
     free(r->uids);
+    imap_part_free(r->root);
+    free(r->hdr);
+    free(r->raw);
     free(r);
+}
+
+void net_set_generation(unsigned gen)
+{
+    atomic_store(&g.gen, gen);
+}
+
+size_t net_progress(void)
+{
+    return atomic_load(&g.progress);
+}
+
+void net_stop_job(void)
+{
+    atomic_store(&g.stop_job, true);
 }
 
 void net_stop(void)

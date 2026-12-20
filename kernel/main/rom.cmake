@@ -186,7 +186,8 @@ set(program_uses_news uiview z image)
 set(program_sources_rss ${ACE_UI_BM_ONLY} ${ACE_HTTP_ONLY} ${ACE_RSS} ${ACE_UTIL_FILE})
 list(REMOVE_DUPLICATES program_sources_rss)
 set(program_uses_rss uiview z)
-set(program_sources_mail ${ACE_UI_VIEW} ${ACE_MAIL})
+set(program_sources_mail ${ACE_HTTP_ONLY} ${ACE_MAIL})
+set(program_uses_mail uiview z image)
 list(REMOVE_DUPLICATES program_sources_mail)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.

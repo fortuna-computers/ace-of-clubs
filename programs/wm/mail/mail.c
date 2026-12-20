@@ -1,5 +1,6 @@
-// mail: the e-mail client (task 17.4c1): window, Options dialog, folders, message list.
-// Reading, actions and composing come in 17.4c2-c5.
+// mail: the e-mail client (tasks 17.4c1-c2): window, Options dialog, folders, message list,
+// reading (HTML or text, pictures of the message and from the web, attachments).
+// Actions and composing come in 17.4c3-c5.
 //
 //   mail
 //
@@ -17,7 +18,10 @@
 #include <unistd.h>
 #include <wm_client.h>
 
+#include "body.h"
 #include "cache.h"
+#include "http_fetch.h"
+#include "image.h"
 #include "mail_conf.h"
 #include "mail_folders.h"
 #include "mail_net.h"
@@ -33,7 +37,11 @@
 #define CACHE_ROOT "/sd/var/mail"
 #define MAX_DEPTH 16
 
-enum { M_REFRESH = 1, M_OPTIONS, M_QUIT, M_MORE, M_HTML };
+#define FETCH_MAX (1024 * 1024)       // bytes of one picture from the web
+#define SAVE_TICK_MS 500
+#define IMG_PENDING_MAX 24
+
+enum { M_REFRESH = 1, M_OPTIONS, M_QUIT, M_MORE, M_HTML, M_STOP, M_SAVE0 = 100 };
 
 static struct {
     ui_window *win;
@@ -47,6 +55,17 @@ static struct {
     cache_t cache;
     char cache_file[320];
     uint32_t shown;                 // UID of the message in the reading pane (0: none)
+    unsigned gen;                   // counts the messages shown: late answers for another one are dropped
+    mime_part_t *root;              // its structure (for the pictures that name a part by cid:)
+    body_att_t atts[BODY_ATT_MAX];  // its attachments
+    size_t natts;
+    bool allow_remote;              // pictures from the web are loaded for this message
+    int img_w, img_h;               // the box the view asked pictures for
+    http_fetcher *fetch;            // pictures from the web, created at the first one
+    int fetch_fd, fetch_watch;
+    bool saving;                    // a SAVE job is out
+    char save_name[260];
+    int save_timer;
     int busy;                       // jobs submitted and not yet answered
     int timer;                      // the periodic check, 0: none
     bool more_left;                 // older messages may exist (until a MORE says no)
@@ -70,7 +89,8 @@ static bool have_account(void)
 
 static void send_menu(void)
 {
-    const wm_menu_item items[] = {
+    static char labels[BODY_ATT_MAX][64];
+    wm_menu_item items[16 + BODY_ATT_MAX] = {
         { 0, 0, 0, 0, 0, "Mail" },
         { 1, 0, M_REFRESH, 0, WM_KEY_HID(HID_F5), "Refresh" },
         { 1, 0, M_OPTIONS, 0, 0, "Options..." },
@@ -78,10 +98,19 @@ static void send_menu(void)
         { 1, 0, M_QUIT, WM_MOD_CTRL, 'q', "Quit" },
         { 0, 0, 0, 0, 0, "Message" },
         { 1, app.more_left && app.cache.n > 0 ? 0 : WM_MENU_DISABLED, M_MORE, 0, 0, "Load older messages" },
-        { 0, 0, 0, 0, 0, "View" },
-        { 1, app.conf.html ? WM_MENU_CHECKED : 0, M_HTML, 0, 0, "Prefer HTML" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
     };
-    ui_window_set_menu(app.win, items, sizeof items / sizeof items[0]);
+    size_t n = 8;
+    if (app.natts == 0)
+        items[n++] = (wm_menu_item){ 1, WM_MENU_DISABLED, M_SAVE0, 0, 0, "Save attachment..." };
+    for (size_t i = 0; i < app.natts; i++) {
+        snprintf(labels[i], sizeof labels[i], "Save %.40s...", app.atts[i].name);
+        items[n++] = (wm_menu_item){ 1, app.saving ? WM_MENU_DISABLED : 0, (int)(M_SAVE0 + i), 0, 0, labels[i] };
+    }
+    items[n++] = (wm_menu_item){ 1, app.saving ? 0 : WM_MENU_DISABLED, M_STOP, 0, 0, "Stop saving" };
+    items[n++] = (wm_menu_item){ 0, 0, 0, 0, 0, "View" };
+    items[n++] = (wm_menu_item){ 1, app.conf.html ? WM_MENU_CHECKED : 0, M_HTML, 0, 0, "Prefer HTML" };
+    ui_window_set_menu(app.win, items, n);
 }
 
 // ---- The message list ----------------------------------------------------------------------
@@ -137,33 +166,52 @@ static void save_cache(void)
         fprintf(stderr, "mail: can't save %s: %s\n", app.cache_file, strerror(errno));
 }
 
-// The reading pane shows the header summary of the message: its text comes in 17.4c2.
-static void show_summary(uint32_t uid)
+static void submit(const net_job_t *j, const char *status);
+
+// ---- The reading pane ----------------------------------------------------------------------
+
+static void view_text(const char *md)
 {
-    const cache_msg_t *m = NULL;
+    ui_view_set_markdown(app.view, md, strlen(md));
+}
+
+// Empties the pane and forgets the open message; answers still on their way for it are dropped.
+static void clear_message(void)
+{
+    app.shown = 0;
+    app.gen++;
+    net_set_generation(app.gen);
+    if (app.fetch != NULL)
+        http_fetch_clear(app.fetch);
+    imap_part_free(app.root);
+    app.root = NULL;
+    app.natts = 0;
+    app.allow_remote = false;
+    view_text("");
+    send_menu();
+}
+
+static const cache_msg_t *cached(uint32_t uid)
+{
     for (size_t i = 0; i < app.cache.n; i++)
         if (app.cache.msg[i].uid == uid)
-            m = &app.cache.msg[i];
-    if (m == NULL) {
-        ui_view_set_markdown(app.view, "", 0);
+            return &app.cache.msg[i];
+    return NULL;
+}
+
+// Asks for the message uid; the pane shows it when the BODY job answers.
+static void show_message(uint32_t uid)
+{
+    const cache_msg_t *m = cached(uid);
+    clear_message();
+    if (m == NULL || app.cur < 0)
         return;
-    }
-    // Backslash-escape what Markdown would take for markup.
-    char subject[CACHE_SUBJECT_MAX * 2], from[CACHE_FROM_MAX * 2], md[1024];
-    const char *src[2] = { m->subject, m->from };
-    char *dst[2] = { subject, from };
-    for (int k = 0; k < 2; k++) {
-        size_t o = 0;
-        for (const char *p = src[k]; *p != '\0' && o + 2 < (k == 0 ? sizeof subject : sizeof from); p++) {
-            if (strchr("\\`*_{}[]<>()#+-.!|~", *p) != NULL)
-                dst[k][o++] = '\\';
-            dst[k][o++] = *p;
-        }
-        dst[k][o] = '\0';
-    }
-    int n = snprintf(md, sizeof md, "## %s\n\nFrom: %s\n\n*The message text is shown here once reading is added.*\n",
-                     subject, from);
-    ui_view_set_markdown(app.view, md, (size_t)n);
+    app.shown = uid;
+    app.allow_remote = app.conf.remote_images;
+    net_job_t j = { .kind = NJ_BODY, .uid = uid, .prefer_html = app.conf.html,
+                    .mark_seen = app.conf.mark_read && !(m->flags & IMAP_F_SEEN) };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    submit(&j, "Reading the message...");
 }
 
 // ---- Jobs ----------------------------------------------------------------------------------
@@ -209,7 +257,6 @@ static void open_folder(int idx)
     if (idx < 0 || (size_t)idx >= app.nfolders || (app.folders[idx].attrs & IMAP_L_NOSELECT))
         return;
     app.cur = idx;
-    app.shown = 0;
     cache_free(&app.cache);
     if (cache_path(app.cache_file, sizeof app.cache_file, CACHE_ROOT, app.conf.user, app.folders[idx].raw) == 0)
         cache_load(app.cache_file, &app.cache);
@@ -217,8 +264,7 @@ static void open_folder(int idx)
         app.cache_file[0] = '\0';
     app.more_left = app.cache.n > 0 && app.cache.msg[0].uid > 1;
     fill_list();
-    show_summary(0);
-    send_menu();
+    clear_message();
     sync_folder();
 }
 
@@ -288,6 +334,225 @@ static void apply_sync(const net_result_t *r)
     refill_keep_selection();
 }
 
+// ---- Reading: the message, its pictures and attachments -------------------------------------
+
+static void message_failed(const net_result_t *r)
+{
+    view_text("");
+    error_status(r);
+}
+
+// The BODY job answered: show the message. The text part comes as sent; an HTML part goes to
+// the view with only its transfer encoding undone (the view reads the charset), behind a
+// header block that is pure ASCII so that the page's charset does not matter.
+static void show_body(net_result_t *r)
+{
+    if (r->err != 0) {
+        message_failed(r);
+        return;
+    }
+    imap_part_free(app.root);
+    app.root = r->root;         // r->shown points into it
+    r->root = NULL;
+    app.natts = body_attachments(app.root, r->shown, app.atts, BODY_ATT_MAX);
+    const char *hdr = r->hdr != NULL ? r->hdr : "";
+    const char *raw = r->raw != NULL ? r->raw : "";
+    bool html = r->shown != NULL && strcmp(r->shown->subtype, "html") == 0;
+    int rc = -1;
+    if (html) {
+        size_t n = 0;
+        uint8_t *bin = body_transfer_decode(r->shown, raw, r->raw_len, &n);
+        if (bin != NULL) {
+            bool bar = !app.allow_remote && body_has_remote_images((const char *)bin, n);
+            char *head = body_html_head(hdr, r->hdr_len, app.atts, app.natts, bar);
+            size_t hl = head != NULL ? strlen(head) : 0;
+            char *page = head != NULL ? malloc(hl + n + 1) : NULL;
+            if (page != NULL) {
+                memcpy(page, head, hl);
+                memcpy(page + hl, bin, n);
+                const char *cs = r->shown->charset[0] != '\0' ? r->shown->charset : NULL;
+                rc = ui_view_set_html(app.view, page, hl + n, cs);
+                free(page);
+            }
+            free(head);
+            free(bin);
+        }
+    } else {
+        char *text = r->shown != NULL ? body_decode(r->shown, raw, r->raw_len) : strdup("(This message has no text to show.)");
+        char *md = text != NULL ? body_render(hdr, r->hdr_len, app.atts, app.natts, text) : NULL;
+        if (md != NULL)
+            rc = ui_view_set_markdown(app.view, md, strlen(md));
+        free(md);
+        free(text);
+    }
+    if (rc < 0) {
+        char t[120];
+        snprintf(t, sizeof t, "Can't show the message: %s", strerror(errno));
+        view_text("");
+        say(t);
+    } else {
+        say("");
+    }
+    if (r->seen_set) {
+        const cache_msg_t *m = cached(r->uid);
+        if (m != NULL) {
+            cache_set_flags(&app.cache, r->uid, m->flags | IMAP_F_SEEN);
+            save_cache();
+            refill_keep_selection();
+        }
+    }
+    send_menu();
+}
+
+// A picture of the message (job or web): convert it to fit the box the view gave and hand it over.
+static void give_image(int index, const void *data, size_t n)
+{
+    void *fvb = NULL;
+    size_t fvb_n = 0;
+    if (img_convert(data, n, app.img_w, app.img_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS, &fvb, &fvb_n, NULL,
+                    NULL) < 0) {
+        fprintf(stderr, "mail: image %d: can't decode it: %s\n", index, strerror(errno));
+        ui_view_image_failed(app.view, index);
+        return;
+    }
+    if (ui_view_set_image(app.view, index, fvb, fvb_n) < 0) {
+        fprintf(stderr, "mail: image %d: can't show it: %s\n", index, strerror(errno));
+        ui_view_image_failed(app.view, index);
+    }
+    free(fvb);
+}
+
+static void show_part(const net_result_t *r)
+{
+    if (r->gen != app.gen)
+        return;
+    if (r->err != 0) {
+        fprintf(stderr, "mail: image %d: %s\n", r->tag, r->msg);
+        ui_view_image_failed(app.view, r->tag);
+        return;
+    }
+    give_image(r->tag, r->raw, r->raw_len);
+}
+
+static void on_fetch(int fd, short revents, void *user)
+{
+    (void)fd; (void)revents; (void)user;
+    http_fetch_result r;
+    while (app.fetch != NULL && http_fetch_next(app.fetch, &r) == 1) {
+        if (r.status == 200 && r.body != NULL && !r.truncated) {
+            give_image(r.tag, r.body, r.len);
+        } else {
+            fprintf(stderr, "mail: image %d: %s\n", r.tag, r.err[0] != '\0' ? r.err : r.truncated ? "over 1 MB" : "HTTP error");
+            ui_view_image_failed(app.view, r.tag);
+        }
+        free(r.body);
+    }
+}
+
+// The view wants a picture: "cid:" from the message's own parts, "http(s):" from the web only
+// when allowed (the "Load images" link, or the remote_images option).
+static void on_image(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    const ui_view_image_req *q = arg;
+    app.img_w = q->max_w;
+    app.img_h = q->max_h;
+    if (strncasecmp(q->src, "cid:", 4) == 0) {
+        const mime_part_t *p = body_find_cid(app.root, q->src);
+        net_job_t j = { .kind = NJ_PART, .uid = app.shown, .tag = q->index, .gen = app.gen };
+        if (p != NULL && app.cur >= 0) {
+            snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+            snprintf(j.section, sizeof j.section, "%s", p->section);
+            snprintf(j.encoding, sizeof j.encoding, "%s", p->encoding);
+            if (net_submit(&j) == 0) {
+                app.busy++;
+                return;
+            }
+        }
+        fprintf(stderr, "mail: image %s: %s\n", q->src, p == NULL ? "no such part" : "queue full");
+    } else if ((strncasecmp(q->src, "http://", 7) == 0 || strncasecmp(q->src, "https://", 8) == 0) && app.allow_remote) {
+        if (app.fetch == NULL) {
+            app.fetch = http_fetcher_new(NULL, 2, FETCH_MAX, "Ace of Clubs mail", &app.fetch_fd);
+            if (app.fetch != NULL)
+                app.fetch_watch = ui_watch_fd(app.fetch_fd, POLLIN, on_fetch, NULL);
+        }
+        if (app.fetch != NULL && http_fetch_add(app.fetch, q->src, q->index) == 0)
+            return;
+        fprintf(stderr, "mail: image %s: can't fetch it: %s\n", q->src, strerror(errno));
+    }
+    ui_view_image_failed(app.view, q->index);
+}
+
+// ---- Saving an attachment ------------------------------------------------------------------
+
+static void save_tick(int id, void *user)
+{
+    (void)id; (void)user;
+    char t[320];
+    snprintf(t, sizeof t, "Saving %s: %zu KB (Message > Stop saving)", app.save_name, net_progress() / 1024);
+    ui_widget_set_text(app.status, t);
+}
+
+static void save_attachment(size_t i)
+{
+    if (i >= app.natts || app.saving || app.shown == 0 || app.cur < 0)
+        return;
+    const body_att_t *a = &app.atts[i];
+    char path[256];
+    size_t o = 0;
+    for (const char *p = a->name; *p != '\0' && o + 1 < sizeof path; p++)
+        path[o++] = *p == '/' ? '_' : *p;
+    path[o] = '\0';
+    if (ui_file_dialog_run(app.win, UI_FILE_SAVE, "Save attachment", NULL, path, sizeof path) != UI_ID_OK)
+        return;
+    net_job_t j = { .kind = NJ_SAVE, .uid = app.shown };
+    snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+    snprintf(j.section, sizeof j.section, "%s", a->section);
+    snprintf(j.encoding, sizeof j.encoding, "%s", a->encoding);
+    snprintf(j.path, sizeof j.path, "%s", path);
+    snprintf(app.save_name, sizeof app.save_name, "%s", a->name);
+    char t[320];
+    snprintf(t, sizeof t, "Saving %s...", a->name);
+    submit(&j, t);
+    app.saving = true;
+    app.save_timer = ui_timer(SAVE_TICK_MS, true, save_tick, NULL);
+    send_menu();
+}
+
+static void save_done(const net_result_t *r)
+{
+    app.saving = false;
+    if (app.save_timer != 0) {
+        ui_timer_cancel(app.save_timer);
+        app.save_timer = 0;
+    }
+    if (r->err != 0) {
+        error_status(r);
+    } else {
+        char t[320];
+        snprintf(t, sizeof t, "Saved %s (%zu KB).", app.save_name, (r->saved + 1023) / 1024);
+        say(t);
+    }
+    send_menu();
+}
+
+static void on_link(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    const char *t = ((const ui_view_link *)arg)->target;
+    if (strcmp(t, "mail:images") == 0) {
+        uint32_t uid = app.shown;
+        show_message(uid);
+        app.allow_remote = true;
+    } else if (strncmp(t, "mail:save:", 10) == 0) {
+        save_attachment((size_t)atoi(t + 10));
+    } else {
+        char s[320];
+        snprintf(s, sizeof s, "Link: %.280s", t);
+        say(s);
+    }
+}
+
 static void on_result(int fd, short revents, void *user)
 {
     (void)fd; (void)revents; (void)user;
@@ -349,6 +614,16 @@ static void on_result(int fd, short revents, void *user)
             refill_keep_selection();
             say(r->nmsgs == 0 ? "No older messages." : "");
             break;
+        case NJ_BODY:
+            if (current && r->uid == app.shown)
+                show_body(r);
+            break;
+        case NJ_PART:
+            show_part(r);
+            break;
+        case NJ_SAVE:
+            save_done(r);
+            break;
         case NJ_TEST:
             break;
         }
@@ -393,12 +668,11 @@ static void forget_account(void)
 {
     ui_tree_remove_children(app.tree, NULL);
     ui_list_clear(app.list);
-    show_summary(0);
+    clear_message();
     free(app.folders);
     app.folders = NULL;
     app.nfolders = 0;
     app.cur = -1;
-    app.shown = 0;
     cache_free(&app.cache);
     app.cache_file[0] = '\0';
     app.more_left = false;
@@ -448,12 +722,18 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_REFRESH: do_refresh(); break;
     case M_OPTIONS: do_options(false); break;
     case M_MORE: do_more(); break;
+    case M_STOP:
+        net_stop_job();
+        break;
     case M_HTML:
         app.conf.html = !app.conf.html;
         ace_config_set("mail", "html", app.conf.html ? "yes" : "no");
         send_menu();
         break;
     case M_QUIT: ui_quit(); break;
+    default:
+        if (*(int *)arg >= M_SAVE0)
+            save_attachment((size_t)(*(int *)arg - M_SAVE0));
     }
 }
 
@@ -477,8 +757,7 @@ static void on_list(ui_widget *w, int event, void *arg, void *user)
         ui_list_select_none(app.list);
         do_more();
     } else if (uid != app.shown) {
-        app.shown = uid;
-        show_summary(uid);
+        show_message(uid);
     }
 }
 
@@ -564,6 +843,8 @@ static bool build(void)
     ui_on(app.tree, UI_CHANGED, on_tree, NULL);
     ui_on(app.list, UI_CHANGED, on_list, NULL);
     ui_on(app.list, UI_ACTIVATE, on_list, NULL);
+    ui_on(app.view, UI_IMAGE, on_image, NULL);
+    ui_on(app.view, UI_LINK, on_link, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     layout(w, h);
@@ -606,6 +887,9 @@ int main(void)
     ui_widget_focus(app.list);
     ui_run();
     net_stop();
+    if (app.fetch != NULL)
+        http_fetcher_free(app.fetch);
+    imap_part_free(app.root);
     cache_free(&app.cache);
     free(app.folders);
     memset(app.pass, 0, sizeof app.pass);

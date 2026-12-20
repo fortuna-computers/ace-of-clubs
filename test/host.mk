@@ -520,6 +520,10 @@ TESTS += test_cache
 test_cache_SRC   = ../programs/wm/mail/test/test_cache.c ../programs/wm/mail/cache.c
 test_cache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail
 
+TESTS += test_body
+test_body_SRC   = ../programs/wm/mail/test/test_body.c ../programs/wm/mail/body.c ../sdk/mail/mime.c ../sdk/util/b64.c
+test_body_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/mail -I ../sdk/util
+
 TESTS += test_mail_conf
 test_mail_conf_SRC   = ../programs/wm/mail/test/test_mail_conf.c ../programs/wm/mail/mail_conf.c
 test_mail_conf_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/include

@@ -17,6 +17,9 @@ typedef enum {
     NJ_SYNC,        // SELECT, new headers, flags of the cached window, the folder's current UIDs
     NJ_MORE,        // headers of the (up to) page messages below low_uid
     NJ_TEST,        // open an IMAP session with the job's own account, log in, log out
+    NJ_BODY,        // the structure, the header and the raw text part of one message (17.4c2)
+    NJ_PART,        // one part, raw (an image of the message)
+    NJ_SAVE,        // one attachment, decoded, into a file
 } net_kind_t;
 
 typedef struct {
@@ -26,6 +29,14 @@ typedef struct {
     uint32_t top_uid;       // SYNC: highest and lowest cached UID (0: none)
     uint32_t low_uid;       // SYNC, MORE
     unsigned first_n;       // SYNC, MORE: how many messages to list at most
+    uint32_t uid;           // BODY, PART, SAVE
+    bool prefer_html;       // BODY: show the HTML part when there is one
+    bool mark_seen;         // BODY: add \Seen after the fetch
+    int tag;                // PART: the view's image index, echoed in the result
+    unsigned gen;           // PART: net_set_generation's value when asked; an older one is not run
+    char section[24];       // PART, SAVE: the part, its transfer encoding; SAVE: the file
+    char encoding[24];
+    char path[256];
     char host[128];         // TEST: the account to try (not the one of net_set_account)
     int port;
     char user[128];
@@ -48,6 +59,17 @@ typedef struct {
     uint32_t *uids;         // SYNC: the UIDs the server has from low_uid up (or the newest first_n)
     size_t nuids;
     bool exhausted;         // MORE: nothing older is left
+    uint32_t uid;           // BODY, PART, SAVE: the job's
+    int tag;                // PART: the job's
+    unsigned gen;           // PART: the job's
+    mime_part_t *root;      // BODY: the message's structure (shown points into it)
+    const mime_part_t *shown;   // BODY: the part in raw; NULL: the message has no text part
+    char *hdr;              // BODY: the header block, raw (hdr_len bytes)
+    size_t hdr_len;
+    char *raw;              // BODY: the shown part as sent; PART: the part, transfer encoding undone (raw_len bytes, then a NUL)
+    size_t raw_len;
+    bool seen_set;          // BODY: \Seen was added on the server
+    size_t saved;           // SAVE: bytes written
 } net_result_t;
 
 // Starts the thread. Returns the descriptor that becomes readable when a result is waiting,
@@ -64,6 +86,15 @@ int net_submit(const net_job_t *j);
 // Next finished job (its doorbell byte is read), or NULL.
 net_result_t *net_take(void);
 void net_result_free(net_result_t *r);
+
+// Part jobs asked for an older generation are answered ECANCELED without being run (the
+// reader moved to another message). Callable from the UI thread any time.
+void net_set_generation(unsigned gen);
+
+// Bytes written so far by the SAVE job that runs (0 when none), and a request to stop it: the
+// job fails with ECANCELED and removes its file. Callable from the UI thread any time.
+size_t net_progress(void);
+void net_stop_job(void);
 
 // Cancels what runs, joins the thread, frees everything.
 void net_stop(void);

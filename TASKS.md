@@ -68,12 +68,15 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2 Add Ladder, Catchum, Sargon Chess, VDE/ZDE, NSWEEP, F83 Forth, ZCPR3: 18.8.2a add the programs (sources in the plan), b ZCPR3 smoke (stop and report). | plan: cpm-drives-software | S+S | |
 | 18.11 Wikipedia | | | — |
-| &nbsp;&nbsp;&nbsp;18.11.1 Opening a single article hangs the application for a while, then closes it. | plan: net-app-bugs | M | |
+| &nbsp;&nbsp;&nbsp;18.11.1 Opening a single article hangs the application for a while, then closes it. Check by hand after 18.16.5c. | plan: net-app-bugs | M | |
 | 18.14 Weather | | | — |
 | &nbsp;&nbsp;&nbsp;18.14.1 Adding a place hangs the application. | plan: net-app-bugs | M | |
 | 18.16 Mail | | | — |
 | &nbsp;&nbsp;&nbsp;18.16.2 "Test connection" fails although the app can connect. | plan: mail-fixes | S | |
-| &nbsp;&nbsp;&nbsp;18.16.5 The app sometimes hangs completely, then closes. | plan: mail-fixes | M | |
+| &nbsp;&nbsp;&nbsp;18.16.5 The app sometimes hangs completely, then closes. Split: 5a, 5b, 5c. | plan: view-worker | — | |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;18.16.5a `ui_view_load_html`/`_markdown` on a worker thread (sdk/ui). | plan: view-worker | M | |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;18.16.5b The view's relayouts on the worker (sdk/ui). Needs 18.16.5a. | plan: view-worker | M | |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;18.16.5c mail, wiki and web use `ui_view_load_html`. Needs 18.16.5a. | plan: view-worker | S | |
 
 
 # Far future

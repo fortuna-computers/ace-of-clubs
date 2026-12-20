@@ -40,6 +40,8 @@ Steps:
 
 ## 18.11.1 Wikipedia: opening an article hangs, then the app closes
 
+First: 18.16.5c moves wiki's page layout to a worker thread (`.claude/plans/view-worker.md`); check by hand after it. If it still hangs, the steps below apply (json parse and clean stay on the main thread).
+
 Facts: `programs/wm/wiki/`; fetches through `http_fetch_*` (`wiki.c:528-773`), cleanup in
 `wiki_clean.c`, sections in `wiki_sections.c`; stack 32 KB "measure" (`rom.cmake:45`).
 "Hangs then closes" matches the WM disconnecting a hung client (`WM_HUNG_MS 2000`,

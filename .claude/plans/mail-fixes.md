@@ -63,13 +63,4 @@ one (`g.imap`) stays open; every other path is the same as `connect_ok` (`:62`).
 
 ## 18.16.5 The app sometimes hangs completely, then closes
 
-1. Reproduce: leave it open with periodic checks (`mail.check`), open many messages, big
-   HTML ones, attachments. Log with timestamps (stderr to a file), watch `ps` for memory.
-2. "Hangs then closes" matches the WM dropping a hung client (`WM_HUNG_MS 2000`,
-   `programs/wm/wm/wm.h:38-39`): find what blocks the main thread for seconds (an HTML layout
-   of a big message, a synchronous call, a lock shared with the network thread) or a crash
-   (stack: check `program_stack_size_mail` in `kernel/main/rom.cmake`).
-3. Fix by cause; if the WM's handling of hung clients is part of it, see 18.5.3 (do not fix it
-   twice).
-4. Test: a host or board test for the cause found; hand check (COVERAGE): an hour open with
-   checks every 5 minutes.
+Moved to `.claude/plans/view-worker.md` (18.16.5a-c): pages laid out on a worker thread.

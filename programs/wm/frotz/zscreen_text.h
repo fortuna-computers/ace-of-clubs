@@ -37,7 +37,7 @@ void zt_print(zt *t, const char *utf8, size_t n, zs_pen pen);
 // Everything before stays as history.
 void zt_clear(zt *t);
 // The line being typed, drawn after the last text but not part of it: replaces the
-// previous tail. NULL or "" removes it. caret is a byte offset into text.
+// previous tail. NULL removes it and the caret; "" is an empty line being read (caret, no text). caret is a byte offset into text.
 void zt_set_tail(zt *t, const char *utf8, int caret, zs_pen pen);
 
 // Wrapped lines in all, counting the open (last) one even when empty.
@@ -46,7 +46,7 @@ int zt_lines(const zt *t);
 int zt_mark(const zt *t);
 // Lines dropped from the front by the cap since the last call (the view subtracts them).
 int zt_take_dropped(zt *t);
-// Where the tail's caret is, as a wrapped line and a column; false when there is no tail.
+// Where the tail's caret is, as a wrapped line and a column; false when no line is being read (zt_set_tail with NULL or never called).
 int zt_caret(const zt *t, int *line, int *col);
 
 // One piece of a line in one pen: text is not NUL-ended.

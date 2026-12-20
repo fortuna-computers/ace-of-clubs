@@ -42,7 +42,9 @@ void zs_lower_print(ui_widget *z, const char *utf8, size_t len, zs_pen pen);
 // The pen's background fills the lower window.
 void zs_lower_clear(ui_widget *z, zs_pen pen);
 // The line being typed, shown after the last text, with a caret at byte offset `caret`.
-// NULL or "" removes it. A non-empty line brings the view to the bottom.
+// "" is an empty line being read: no text, only the caret. NULL removes the line and the caret.
+// The caret is an underline that blinks while the widget has the focus. A non-empty line brings
+// the view to the bottom.
 void zs_set_input(ui_widget *z, const char *utf8, int caret);
 void zs_to_bottom(ui_widget *z);
 

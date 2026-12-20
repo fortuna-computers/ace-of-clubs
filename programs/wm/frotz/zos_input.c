@@ -134,17 +134,16 @@ zchar os_read_line(int max, zchar *buf, int timeout, int width, int continued)
 
 zchar os_read_key(int timeout, int cursor)
 {
-    (void)cursor;
     zos_flush();
     zos_commit_input();
-    zui_input(NULL, 0);
+    zui_input(cursor ? "" : NULL, 0);     // the caret at the end of the text when asked for
     long deadline = timeout > 0 ? now_ms() + (long)timeout * 100 : 0;
     for (;;) {
         int k = next_key(deadline);
-        if (k == 0)
-            return ZC_TIME_OUT;
-        if (k < 0x1000)
-            return (zchar)k;
+        if (k == 0 || k < 0x1000) {
+            zui_input(NULL, 0);             // no longer reading: the caret goes
+            return k == 0 ? ZC_TIME_OUT : (zchar)k;
+        }
     }
 }
 

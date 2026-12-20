@@ -22,9 +22,13 @@ typedef struct {
     void *key_user;
     bool drag;              // the left button is down and selecting
     zt_pos anchor;          // where the drag began
+    bool caret_on;          // the caret is in its visible half
+    int caret_timer;        // the blink timer's id; 0: none
 } zs_data;
 
 #define WHEEL_LINES 3
+#define BLINK_MS 500        // the same period as the text field's caret
+#define CARET_H 2           // the caret is an underline this high
 
 static zs_data *data(ui_widget *z)
 {
@@ -234,14 +238,61 @@ static void paint_upper_row(const paint *p, int row, int y)
     }
 }
 
-static void paint_caret(const paint *p)
+// The caret's cell in widget coordinates; false when no line is being read or it is out of view.
+static bool caret_cell(const zs_data *d, int *x, int *y)
 {
-    const zs_data *d = p->d;
     int line, col;
-    if (!zt_caret(d->t, &line, &col) || line < d->top || line >= d->top + lower_rows(d))
+    if (d->t == NULL || !zt_caret(d->t, &line, &col) || line < d->top || line >= d->top + lower_rows(d))
+        return false;
+    *x = col * d->cw;
+    *y = (upper_rows(d) + line - d->top) * d->ch;
+    return true;
+}
+
+static void paint_caret(ui_widget *z, const zs_data *d)
+{
+    int x, y;
+    if (!d->caret_on || !ui_widget_has_focus(z) || !caret_cell(d, &x, &y))
         return;
-    int x = col * d->cw, y = (upper_rows(d) + line - d->top) * d->ch;
-    ui_draw_line(p->z, x, y, x, y + d->ch - 1, ui_color(UI_COLOR_FIELD_TEXT));
+    ui_draw_rect(z, x, y + d->ch - CARET_H, d->cw, CARET_H, ui_color(UI_COLOR_FIELD_TEXT), true);
+}
+
+// Repaints just the caret's cell (a blink, or focus changing).
+static void invalidate_caret(ui_widget *z, const zs_data *d)
+{
+    int x, y;
+    if (caret_cell(d, &x, &y))
+        ui_widget_invalidate_rect(z, x, y, d->cw, d->ch);
+}
+
+static void blink_tick(int id, void *user)
+{
+    (void)id;
+    ui_widget *z = user;
+    zs_data *d = ui_widget_data(z);
+    d->caret_on = !d->caret_on;
+    invalidate_caret(z, d);
+}
+
+// Starts the blink while a line is being read and the window has the focus, stops it
+// otherwise; restart shows the caret and begins a new period (it moved or a key was typed).
+static void caret_sync(ui_widget *z, zs_data *d, bool restart)
+{
+    int line, col;
+    bool want = d->t != NULL && ui_widget_has_focus(z) && zt_caret(d->t, &line, &col);   // t: NULL while zs_new builds
+    if (!want || restart) {
+        if (d->caret_timer != 0)
+            ui_timer_cancel(d->caret_timer);
+        d->caret_timer = 0;
+    }
+    if (!want)
+        return;
+    if (restart || d->caret_timer == 0)
+        d->caret_on = true;
+    if (d->caret_timer == 0) {
+        int id = ui_timer(BLINK_MS, true, blink_tick, z);
+        d->caret_timer = id > 0 ? id : 0;
+    }
 }
 
 static void paint_all(ui_widget *z, zs_data *d, const ui_paint *r)
@@ -266,7 +317,7 @@ static void paint_all(ui_widget *z, zs_data *d, const ui_paint *r)
         paint_lower_line(&p, d->top + i, y, &spans, &cap);
     }
     free(spans);
-    paint_caret(&p);
+    paint_caret(z, d);
 
     p.base_bg = field;
     for (int row = 0; row < urows && row < zg_rows(d->g); row++) {
@@ -446,8 +497,12 @@ static int zs_proc(ui_widget *z, int msg, void *arg)
         return 1;
     case UI_MSG_FOCUS_IN:
     case UI_MSG_FOCUS_OUT:
+        caret_sync(z, d, true);
+        invalidate_caret(z, d);
         return 1;
     case UI_MSG_DESTROY:
+        if (d->caret_timer != 0)
+            ui_timer_cancel(d->caret_timer);
         zt_free(d->t);
         zg_free(d->g);
         return 1;
@@ -568,6 +623,7 @@ void zs_set_input(ui_widget *z, const char *utf8, int caret)
     if (utf8 != NULL && utf8[0] != '\0')
         d->follow = true;
     sync(z, d);
+    caret_sync(z, d, true);
 }
 
 void zs_to_bottom(ui_widget *z)

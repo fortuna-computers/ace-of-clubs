@@ -247,7 +247,9 @@ static void test_tail(void)
     CHECK(zt_caret(t, &l, &c) && l == 0 && c == 6);
     zt_set_tail(t, "look at the door", 16, PLAIN);
     CHECK(zt_caret(t, &l, &c) && l == 1 && c == 8);
-    zt_set_tail(t, "", 0, PLAIN);              // removed
+    zt_set_tail(t, "", 0, PLAIN);              // an empty line: no text, but the caret is at the end
+    CHECK(!strcmp(all(t), "> ") && zt_caret(t, &l, &c) && l == 0 && c == 2);
+    zt_set_tail(t, NULL, 0, PLAIN);            // not reading
     CHECK(!strcmp(all(t), "> ") && !zt_caret(t, &l, &c));
     zt_set_tail(t, "go", 2, PLAIN);
     put(t, "\n");                            // text printed ends the old line; the tail follows the new end

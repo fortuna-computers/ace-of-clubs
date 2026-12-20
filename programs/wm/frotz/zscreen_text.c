@@ -29,6 +29,7 @@ struct zt {
     size_t tail_len;
     int tail_caret;
     zs_pen tail_pen;
+    int reading;            // a line is being read (the tail may be empty): the caret shows
     size_t tail_off;        // where the tail starts in the last paragraph; valid when tail_len > 0
     int sel;                // a selection exists: sa..sb, in order
     zt_pos sa, sb;
@@ -355,6 +356,7 @@ void zt_clear(zt *t)
 void zt_set_tail(zt *t, const char *s, int caret, zs_pen pen)
 {
     drop_tail(t);
+    t->reading = s != NULL;
     size_t n = s ? strlen(s) : 0;
     t->tail = grow(t->tail, n + 1);
     if (n)
@@ -398,10 +400,10 @@ static int chars_between(const para *p, size_t from, size_t to)
 
 int zt_caret(const zt *t, int *line, int *col)
 {
-    if (t->tail_len == 0)
+    if (!t->reading)
         return 0;
     const para *p = &t->p[t->np - 1];
-    size_t off = t->tail_off + (size_t)t->tail_caret;
+    size_t off = t->tail_len > 0 ? t->tail_off + (size_t)t->tail_caret : p->len;
     int li = 0;
     while (li + 1 < p->nlines && off > p->brk[2 * li + 1])
         li++;

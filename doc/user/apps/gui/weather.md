@@ -3,7 +3,7 @@
 The weather for a list of places in a window: the current conditions with the feels-like
 temperature first, a 48-hour chart and a 7-day list. The data comes from [Open-Meteo](https://open-meteo.com)
 (free for non-commercial use, no key). The Start menu has it under Internet > Weather. The
-icons are not there yet.
+icons and the big digits are drawn by the program itself (placeholders until the UI art sheet, task 9.15).
 
 ## Usage
 
@@ -35,7 +35,8 @@ it prints `weather: can't reach the window manager: ...` and exits 1.
 - **Place drop-down:** the places in the order of the places file; the first is the home, shown
   as `Name (home)`. The program opens on home. Picking a place shows what it has from the last
   10 minutes, else fetches it (the old numbers stay on screen meanwhile).
-- **Now band:** the feels-like temperature (what the day feels like, the number to dress for),
+- **Now band:** an icon of the sky (a moon at night for clear and partly cloudy) and the
+  feels-like temperature in big digits (what the day feels like, the number to dress for),
   then the air temperature and the sky, humidity, wind (speed, compass point, gusts) and
   pressure, the sunrise and sunset of today, and the local time **at the place** (the API's
   UTC offset), not the board's.
@@ -47,9 +48,9 @@ it prints `weather: can't reach the window manager: ...` and exits 1.
   and its top value is written at the right. The bottom band is the wind speed (solid green) and
   the gusts (dotted), from 0 to at least 30 km/h (20 mph), with the strongest gust labelled.
   The axis shows the **place's** local hour every 6 hours and a solid line at each local
-  midnight with the weekday. A missing value leaves a gap in the line. The chart hides when
+  midnight with the weekday. A small sky icon sits above each 6-hour mark. A missing value leaves a gap in the line. The chart hides when
   the window is too short, so the list keeps its room.
-- **7-day list:** day ("Today", "Tue 22"), sky, the lowest and highest feels-like, rain (and
+- **7-day list:** day ("Today", "Tue 22") with the sky icon, sky, the lowest and highest feels-like, rain (and
   snow, `+2.0 cm`) of the day, the chance of rain and the highest wind.
 - **Status line:** `Updated 14:05 · 1 KB, 0.6 s` (the board's local time), `Fetching NAME...`,
   or the error. After an error the last numbers stay and the line ends with `(stale)`.

@@ -444,6 +444,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.17b `programs/wm/weather/weather.c` and `weather_fmt`: the Weather window (place drop-down, now band, 7-day list, status, F5, 30-minute refresh, `weather.units`), Start menu entry, `doc/user/apps/gui/weather.md`, host test `test_weather_fmt`, board test `weather.t`; done 2026-12-19.
 - [x] 17.17c `programs/wm/weather/weather_settings.[ch]`: the settings window (places list with Remove and Set as home, geocoding search on its own fetcher, units radios, saved at each change; opens by itself with no places), `weather_places_changed`/`weather_units_changed` in `weather.c`, board test in `weather.t`; done 2026-12-19.
 - [x] 17.17d `programs/wm/weather/weather_chart.[ch]` and `weather_chart_geom.[ch]`: the 48-hour chart (feels-like line, rain and snow bars with probability line, wind and gusts, 6-hour axis with local midnights and weekdays), host test `test_weather_chart_geom`; done 2026-12-19.
+- [x] 17.17e `programs/wm/weather/weather_icons_art.[ch]` (pure: ten icon kinds at 16 and 32 px with moon variants for clear and partly cloudy, seven-segment digits 16x24, FVB with at most 14 colors) and `weather_icons.[ch]` (slots and upload, again on `UI_LOST`); the now band shows the 32 px icon and the feels-like in big digits, the 7-day list rows the 16 px icon, the chart a 16 px icon over each 6-hour tick; host test `test_weather_icons`; done 2026-12-19.
 
 ### 18. Emulators
 

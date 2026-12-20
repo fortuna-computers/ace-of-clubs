@@ -425,6 +425,11 @@ test_weather_fmt_SRC   = ../programs/wm/weather/test/test_weather_fmt.c ../progr
 test_weather_fmt_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather -I ../sdk/cjson
 test_weather_fmt_LDLIBS = -lm
 
+TESTS += test_weather_icons
+test_weather_icons_SRC   = ../programs/wm/weather/test/test_weather_icons.c ../programs/wm/weather/weather_icons_art.c
+test_weather_icons_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather
+test_weather_icons_LDLIBS = -lm
+
 TESTS += test_weather_chart_geom
 test_weather_chart_geom_SRC   = ../programs/wm/weather/test/test_weather_chart_geom.c ../programs/wm/weather/weather_chart_geom.c
 test_weather_chart_geom_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather

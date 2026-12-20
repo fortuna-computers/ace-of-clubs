@@ -23,6 +23,7 @@
 #include "weather_api.h"
 #include "weather_chart.h"
 #include "weather_fmt.h"
+#include "weather_icons.h"
 #include "weather_places.h"
 #include "weather_settings.h"
 
@@ -36,8 +37,12 @@
 #define WIN_W 640
 #define WIN_H 460
 #define TB_H 32
-#define CHART_H 150                     // the 48-hour chart; hidden when the window is too short for it
+#define CHART_H 168                     // the 48-hour chart; hidden when the window is too short for it
 #define HID_F5 0x3E
+#define DIGITS 6                        // the most characters of the big feels-like number ("-12°")
+#define DIGIT_W 16
+#define DIGIT_H 24
+#define ICON_BIG 32
 
 enum { M_REFRESH = 1, M_SETTINGS, M_QUIT, M_HELP };
 
@@ -54,7 +59,7 @@ extern char **environ;
 
 static struct {
     ui_window *win;
-    ui_widget *root, *dd, *refresh, *big, *line[4], *chart, *list, *status;
+    ui_widget *root, *dd, *refresh, *big, *icon, *dig[DIGITS], *line[4], *chart, *list, *status;
     int status_h;
     wx_places places;
     char *places_path;          // NULL: no $HOME
@@ -149,9 +154,35 @@ static cache_t *cache_slot(const wx_place *pl)
 
 // ---- The window's contents ----------------------------------------------------------------------
 
+// The feels-like text ("21°", "-3°", "–") as big digit images; other characters are skipped, the
+// en dash of a missing value shows as '-'.
+static void show_big(const char *s)
+{
+    int n = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p != '\0' && n < DIGITS; p++) {
+        int c = *p;
+        if (c == 0xC2 && p[1] == 0xB0) {
+            c = 0xB0;
+            p++;
+        } else if (c == 0xE2 && p[1] != '\0' && p[2] != '\0') {
+            c = '-';
+            p += 2;
+        }
+        int slot = wx_digit(c);
+        if (slot < 0)
+            continue;
+        ui_image_set(app.dig[n], slot, DIGIT_W, DIGIT_H);
+        ui_widget_show(app.dig[n++], true);
+    }
+    for (; n < DIGITS; n++)
+        ui_widget_show(app.dig[n], false);
+}
+
 static void clear_view(const char *message)
 {
     ui_widget_set_text(app.big, "");
+    show_big("");
+    ui_image_set(app.icon, -1, ICON_BIG, ICON_BIG);
     ui_widget_set_text(app.line[0], message);
     for (int i = 1; i < 4; i++)
         ui_widget_set_text(app.line[i], "");
@@ -166,8 +197,9 @@ static void show_forecast(const cache_t *c)
     wx_units u = c->units;
     char a[48], b[48], d[48], text[192];
     wx_fmt_temp(a, sizeof a, n->feels);
-    snprintf(text, sizeof text, "Feels like %s", a);
-    ui_widget_set_text(app.big, text);
+    ui_widget_set_text(app.big, "Feels like");
+    show_big(a);
+    ui_image_set(app.icon, wx_icon(wx_code_kind(n->code), n->day, ICON_BIG), ICON_BIG, ICON_BIG);
 
     wx_fmt_temp(a, sizeof a, n->air);
     snprintf(text, sizeof text, "Air %s \xc2\xb7 %s", a, wx_code_text(n->code));
@@ -208,6 +240,7 @@ static void show_forecast(const cache_t *c)
         wx_fmt_speed(wind, sizeof wind, day->wind_max, u);
         snprintf(text, sizeof text, "%s\t%s\t%s\t%s\t%s\t%s\t%s", dn, wx_code_text(day->code), mn, mx, rain, prob, wind);
         ui_list_add(app.list, text, i);
+        ui_list_set_icon(app.list, i, wx_icon(wx_code_kind(day->code), true, 16));
     }
 }
 
@@ -460,8 +493,13 @@ static void layout(int w, int h)
     ui_widget_move(app.dd, 4, 4, right - 12 > 80 ? right - 12 : 80, 24);
     int y = TB_H + 4;
     int bh = ui_font_height(app.big) + 2;
-    ui_widget_move(app.big, 8, y, w - 16, bh);
-    y += bh;
+    int band = bh + DIGIT_H;                    // the caption over the digits, the icon at their left
+    ui_widget_move(app.icon, 8, y + (band - ICON_BIG) / 2, ICON_BIG, ICON_BIG);
+    int dx = 8 + ICON_BIG + 8;
+    ui_widget_move(app.big, dx, y, w - dx - 8, bh);
+    for (int i = 0; i < DIGITS; i++)
+        ui_widget_move(app.dig[i], dx + i * DIGIT_W, y + bh, DIGIT_W, DIGIT_H);
+    y += band + 2;
     int lh = ui_font_height(app.line[0]) + 3;
     for (int i = 0; i < 4; i++, y += lh)
         ui_widget_move(app.line[i], 8, y, w - 16, lh);
@@ -473,6 +511,16 @@ static void layout(int w, int h)
     int lh2 = h - y - app.status_h;
     ui_widget_move(app.list, 0, y, w, lh2 > 40 ? lh2 : 40);
     ui_widget_move(app.status, 4, h - app.status_h + 2, w > 12 ? w - 8 : 4, app.status_h - 3);
+}
+
+// The card lost its images (kshell): upload ours again.
+static void on_lost(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)arg;
+    (void)user;
+    wx_icons_upload();
 }
 
 static void on_resized(ui_widget *w, int event, void *arg, void *user)
@@ -503,17 +551,22 @@ static bool build(void)
     app.dd = ui_dropdown_new(app.root, 4, 4, 200, 24);
     app.refresh = ui_button_new(app.root, 0, 0, 1, 1, "Refresh");
     app.big = ui_label_new(app.root, 0, 0, 1, 0, "");
+    app.icon = ui_image_new(app.root, 0, 0, ICON_BIG, ICON_BIG, -1, ICON_BIG, ICON_BIG);
+    for (int i = 0; i < DIGITS; i++)
+        app.dig[i] = ui_image_new(app.root, 0, 0, DIGIT_W, DIGIT_H, -1, DIGIT_W, DIGIT_H);
     for (int i = 0; i < 4; i++)
         app.line[i] = ui_label_new(app.root, 0, 0, 1, 0, "");
     app.chart = wx_chart_new(app.root, 0, 0, 1, 1);
     app.list = ui_list_new(app.root, 0, 0, w, 100, 0);
     app.status = ui_label_new(app.root, 0, 0, 1, 1, "");
-    bool ok = app.dd && app.refresh && app.big && app.chart && app.list && app.status;
+    bool ok = app.dd && app.refresh && app.big && app.icon && app.chart && app.list && app.status;
     for (int i = 0; i < 4; i++)
-        ok = ok && app.line[i] != NULL;
+        ok = ok && app.line[i] != NULL && app.dig[i] != NULL;
     if (!ok)
         return false;
-    ui_widget_set_font(app.big, 2);
+    if (wx_icons_upload() != 0)
+        fprintf(stderr, "weather: no icons: %s\n", strerror(errno));
+    ui_list_set_icon_size(app.list, 16, 16);
     static const ui_list_column cols[] = {
         { "Day", 80, UI_ALIGN_LEFT }, { "Weather", 0, UI_ALIGN_LEFT }, { "Min", 52, UI_ALIGN_RIGHT },
         { "Max", 52, UI_ALIGN_RIGHT }, { "Rain", 110, UI_ALIGN_RIGHT }, { "Rain %", 60, UI_ALIGN_RIGHT },
@@ -525,6 +578,7 @@ static bool build(void)
     ui_on(app.refresh, UI_CLICKED, on_button, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
+    ui_on(app.win, UI_LOST, on_lost, NULL);
     ui_timer(1000, true, reap, NULL);
     ui_timer(TIMER_MS, true, on_timer, NULL);
     layout(w, h);

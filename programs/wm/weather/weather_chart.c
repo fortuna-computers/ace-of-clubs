@@ -7,6 +7,7 @@
 
 #include "weather_chart_geom.h"
 #include "weather_fmt.h"
+#include "weather_icons.h"
 
 // Palette indices (the card's 16 colors, doc/developer/formats.md).
 #define C_FEELS 8       // red
@@ -114,15 +115,17 @@ static void paint(ui_widget *w, const chart *c)
     int fh = ui_font_height(w);
     int x0 = 6, x1 = width - 7;
     int axis_h = fh + 3;                                 // hour labels at the bottom
-    int avail = height - 4 - axis_h;
+    int icon_h = height >= 150 && wx_icon(WX_CLEAR, true, 16) >= 0 ? 17 : 0;   // the icon row above the bands
+    int avail = height - 4 - axis_h - icon_h;
     int gap = 3;
     int h_feels = (avail - 2 * gap) / 2;
     int h_rain = (avail - 2 * gap) / 4;
     int h_wind = avail - 2 * gap - h_feels - h_rain;
-    int f_t = 2 + fh + 1, f_b = 2 + h_feels - fh - 1;    // room for the labels inside the band
-    int r_t = 2 + h_feels + gap, r_b = r_t + h_rain - 1;
+    int top = 2 + icon_h;
+    int f_t = top + fh + 1, f_b = top + h_feels - fh - 1;    // room for the labels inside the band
+    int r_t = top + h_feels + gap, r_b = r_t + h_rain - 1;
     int w_t = r_b + 1 + gap + fh + 1, w_b = w_t + h_wind - fh - 2;
-    int plot_top = 2, plot_bottom = w_b + 1;
+    int plot_top = top, plot_bottom = w_b + 1;
     if (f_b <= f_t || r_b <= r_t || w_b <= w_t)
         return;                                          // too small to draw
 
@@ -140,6 +143,11 @@ static void paint(ui_widget *w, const chart *c)
         snprintf(s, sizeof s, "%02d", marks[k].hour);
         int tw = ui_text_width(w, s);
         ui_draw_text(w, x - tw / 2 < x0 ? x0 : x - tw / 2, height - axis_h + 1, s, ui_color(UI_COLOR_TEXT), -1);
+        int slot = icon_h > 0 ? wx_icon(wx_code_kind(c->h[marks[k].i].code), c->h[marks[k].i].day, 16) : -1;
+        if (slot >= 0) {
+            int ix = x - 8 < 0 ? 0 : x + 8 > width ? width - 16 : x - 8;
+            ui_draw_image(w, ix, 2, slot);
+        }
         if (marks[k].midnight) {
             struct tm tm;
             wx_local(c->h[marks[k].i].t, c->utc_offset, &tm);

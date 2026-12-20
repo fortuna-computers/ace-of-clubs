@@ -58,8 +58,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.16a `news_api` (URLs, JSON to structs) and `news_job` (worker), host tests; needs 17.15's cJSON subtask. | plan: news | M |  |
 | &nbsp;&nbsp;&nbsp;17.16b `news` window: sections, headlines, search, article, API key setting and dialog, Start menu. | plan: news | M |  |
 | &nbsp;&nbsp;&nbsp;17.16c `news`: images, Guardian links open in place. | plan: news | S |  |
-| 17.17 Weather program `weather` (GUI, `[Internet]`) on Open-Meteo (forecast and geocoding, JSON via cJSON, no key): places list with a home, feels-like first, 48-hour chart, 7-day list, icons; decisions in modules/apps/weather.md "Weather program (17.17)". Needs 17.15a-b. | ✅ | a: M, b: M, c: M, d: M, e: M |  |
-| &nbsp;&nbsp;&nbsp;17.17e `weather`: placeholder icons and big digits drawn in code (9.15 moves them into the sheet). | plan: weather | M |  |
 | 17.20 News agent for newsgroups (NNTP, Usenet): a program that reads articles from a news server, in the `[Internet]` menu (Andre, 2026-12-19). |  |  |  |
 | 14.12 SSH server `sshd` (was 8.7): our own on the client's code (shared `programs/lib/ssh/`), Ed25519 key and password login, shell/exec, SFTP for `scp`/`sftp`; decisions in modules/kernel/networking.md "SSH server (14.12) planned". | ✅ | a: S, b1: M, b2: M, c: M, d: M, e: S |  |
 | &nbsp;&nbsp;&nbsp;14.12a Shared SSH library `programs/lib/ssh/` (crypto, wire, packet layer out of `ssh_proto.c`); `ssh` unchanged. | plan: sshd-engine | S |  |

@@ -316,6 +316,8 @@ static void entered(ui_widget *w, int event, void *arg, void *user)
 // List boxes: a single one of 30 rows (Enter or a double-click prints the
 // row), a multiple one (Ctrl and Shift click, Shift+arrows, Ctrl+Space) and a
 // disabled one.
+static void sort_window(void);
+
 static void list_window(void)
 {
     ui_window *win = ui_window_new("Lists", 400, 150, 0);
@@ -340,6 +342,51 @@ static void list_window(void)
     ui_on(single, UI_CHANGED, picked, "single");
     ui_on(single, UI_ACTIVATE, entered, "single");
     ui_on(multi, UI_CHANGED, picked, "multi");
+    sort_window();
+}
+
+// A list whose header sorts it: a click on a column orders the rows by it (the same column
+// again reverses), the program does the sorting and shows the arrow with ui_list_set_sort.
+static struct { const char *name; int size; } sort_rows[] = {
+    { "pear", 30 }, { "apple", 4000 }, { "fig", 120 }, { "Banana", 75 }, { "cherry", 9 },
+};
+static int sort_col = -1;
+static bool sort_desc;
+
+static int sort_cmp(const void *pa, const void *pb)
+{
+    const typeof(sort_rows[0]) *a = pa, *b = pb;
+    int c = sort_col == 1 ? (a->size > b->size) - (a->size < b->size) : strcasecmp(a->name, b->name);
+    return sort_desc ? -c : c;
+}
+
+static void sort_header(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    int col = (int)(intptr_t)arg;
+    sort_desc = col == sort_col ? !sort_desc : false;
+    sort_col = col;
+    qsort(sort_rows, sizeof sort_rows / sizeof sort_rows[0], sizeof sort_rows[0], sort_cmp);
+    ui_list_clear(w);
+    char text[48];
+    for (size_t i = 0; i < sizeof sort_rows / sizeof sort_rows[0]; i++) {
+        snprintf(text, sizeof text, "%s\t%d", sort_rows[i].name, sort_rows[i].size);
+        ui_list_add(w, text, (int)i);
+    }
+    ui_list_set_sort(w, col, sort_desc);
+}
+
+static void sort_window(void)
+{
+    ui_window *win = ui_window_new("Sortable list", 260, 150, 0);
+    if (win == NULL)
+        return;
+    ui_widget *l = ui_list_new(win, 10, 10, 240, 130, 0);
+    ui_list_column cols[] = { { "Name", 0, UI_ALIGN_LEFT }, { "Size", 80, UI_ALIGN_RIGHT } };
+    ui_list_set_columns(l, cols, 2);
+    ui_on(l, UI_LIST_HEADER, sort_header, NULL);
+    sort_header(l, UI_LIST_HEADER, (void *)(intptr_t)0, NULL);
 }
 
 static void color_picked(ui_widget *w, int event, void *arg, void *user)

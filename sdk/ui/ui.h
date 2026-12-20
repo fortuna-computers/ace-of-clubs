@@ -251,6 +251,7 @@ enum {
     UI_CODE_CTRL_CLICK,  // code editor: Ctrl+click (arg: const ui_code_pos *, the clicked position)
     UI_TERM_CLICK,    // terminal: Ctrl+click (arg: const ui_term_click *, the clicked row's text)
     UI_FORM,          // document view (ui_view.h): an HTML form was submitted (arg: const ui_view_submit *)
+    UI_LIST_HEADER,   // list with columns: a header cell was clicked (arg: the column index, (void *)(intptr_t)); see ui_list_set_sort
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);
@@ -723,7 +724,7 @@ int ui_list_row_at(ui_widget *w, int x, int y);
 // uploads the slots, as for ui_draw_image). The icon is drawn before the text, vertically
 // centered; rows grow to the icon's height when taller than the font. The icon stays with
 // its row through insert and remove. Columns: with at least one the list shows a header row
-// (fixed above the scrolling rows, not clickable) and each row's text is split on '\t' into
+// (fixed above the scrolling rows; a click on a cell sends UI_LIST_HEADER) and each row's text is split on '\t' into
 // the columns' cells (missing cells empty, extra ignored, long ones cut). width is in pixels,
 // 0: takes what the fixed columns leave (at most one); align is UI_ALIGN_*. n = 0 removes the
 // columns. The titles are copied. Each call returns 0, or -1 with errno EINVAL (not a list
@@ -737,6 +738,11 @@ typedef struct {
 int ui_list_set_icon_size(ui_widget *w, int icon_w, int icon_h);
 int ui_list_set_icon(ui_widget *w, int index, int slot);
 int ui_list_set_columns(ui_widget *w, const ui_list_column *cols, int n);
+// Show column col's sort arrow (pointing down when descending, up when ascending); col -1
+// shows none. The list never sorts: the program handles UI_LIST_HEADER, orders its rows and
+// calls this. 0, or -1 with errno EINVAL (not a list with columns, col out of range). Columns
+// set again drop an arrow past the new count.
+int ui_list_set_sort(ui_widget *w, int col, bool descending);
 // Outline a row as the drop target (a 1 px rectangle in the selection color,
 // apart from the selection); -1 clears it. EINVAL for a row out of range or a
 // widget that isn't a list box. Cleared by ui_list_clear and when the row is removed.

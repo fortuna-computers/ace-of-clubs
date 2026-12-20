@@ -30,6 +30,9 @@ typedef struct {
     ui_widget *bar;
     int icon_w, icon_h;   // one size for every row's icon; 0: no icons
     int ncols;            // 0: no columns, no header
+    int hdown, hover;     // the header cell pressed (-1: none) and the one under the mouse
+    int sort_col;         // the column showing the sort arrow, -1: none
+    bool sort_desc;
     struct { char *title; int width; int align; } col[UI_LIST_MAX_COLUMNS];
 } list;
 
@@ -266,6 +269,34 @@ static void draw_cell(ui_widget *w, const char *s, size_t len, int x, int y, int
     free(c);
 }
 
+#define ARROW_W 7
+#define ARROW_H 4
+
+// A small triangle in the header cell at x: pointing up when ascending, down when descending.
+static void draw_arrow(ui_widget *w, int x, int y, bool desc, int color)
+{
+    for (int k = 0; k < ARROW_H; k++) {
+        int in = desc ? k : ARROW_H - 1 - k;
+        ui_draw_line(w, x + in, y + k, x + ARROW_W - 1 - in, y + k, color);
+    }
+}
+
+// The header cell under x (widget coordinates), -1 outside the columns.
+static int head_col_at(ui_widget *w, const list *l, int x)
+{
+    int cx[UI_LIST_MAX_COLUMNS], cw[UI_LIST_MAX_COLUMNS];
+    col_layout(w, l, cx, cw);
+    for (int i = 0; i < l->ncols; i++)
+        if (x >= BORDER + cx[i] && x < BORDER + cx[i] + cw[i])
+            return i;
+    return -1;
+}
+
+static void inv_header(ui_widget *w)
+{
+    ui_widget_invalidate_rect(w, BORDER, BORDER, w->w - 2 * BORDER, head_h(w));
+}
+
 static void paint_header(ui_widget *w, const list *l, bool en)
 {
     int x[UI_LIST_MAX_COLUMNS], cw[UI_LIST_MAX_COLUMNS], hh = head_h(w);
@@ -273,9 +304,20 @@ static void paint_header(ui_widget *w, const list *l, bool en)
     col_layout(w, l, x, cw);
     int fg = ui_color(en ? UI_COLOR_TEXT : UI_COLOR_TEXT_DISABLED), ty = BORDER + (hh - ui_font_height(w)) / 2;
     for (int i = 0; i < l->ncols; i++) {
-        ui_draw_bevel(w, BORDER + x[i], BORDER, cw[i], hh, false);
-        draw_cell(w, l->col[i].title, strlen(l->col[i].title), BORDER + x[i] + PAD, ty,
-                  cw[i] - 2 * PAD, l->col[i].align, fg);
+        bool down = en && l->hdown == i && l->hover == i;
+        int tx = BORDER + x[i] + PAD + down, room = cw[i] - 2 * PAD;
+        ui_draw_bevel(w, BORDER + x[i], BORDER, cw[i], hh, down);
+        if (i == l->sort_col && room > ARROW_W + PAD) {
+            int ay = BORDER + (hh - ARROW_H) / 2 + down;
+            room -= ARROW_W + PAD;
+            if (l->col[i].align == UI_ALIGN_RIGHT) {   // the arrow goes left, the text keeps the right
+                draw_arrow(w, tx, ay, l->sort_desc, fg);
+                tx += ARROW_W + PAD;
+            } else {
+                draw_arrow(w, tx + room + PAD, ay, l->sort_desc, fg);
+            }
+        }
+        draw_cell(w, l->col[i].title, strlen(l->col[i].title), tx, ty + down, room, l->col[i].align, fg);
     }
 }
 
@@ -426,6 +468,11 @@ static int mouse_down(ui_widget *w, list *l, const ui_mouse *m)
         return right_down(w, l, m);
     if (m->button != UI_BUTTON_LEFT)
         return 0;
+    if (l->ncols > 0 && m->y >= BORDER && m->y < BORDER + head_h(w)) {
+        l->hdown = l->hover = head_col_at(w, l, m->x);
+        inv_header(w);
+        return 1;
+    }
     int r = row_at(w, l, m->y);
     if (r < 0 || m->x >= text_w(w, l) + BORDER)
         return 1;
@@ -451,6 +498,14 @@ static int mouse_down(ui_widget *w, list *l, const ui_mouse *m)
 
 static int mouse_move(ui_widget *w, list *l, const ui_mouse *m)
 {
+    if (l->hdown >= 0) {
+        int over = m->y >= BORDER && m->y < BORDER + head_h(w) ? head_col_at(w, l, m->x) : -1;
+        if (over != l->hover) {
+            l->hover = over;
+            inv_header(w);
+        }
+        return 1;
+    }
     if (!l->captured || l->it->n == 0)
         return 1;
     int vis = visible_rows(w), r;
@@ -562,6 +617,16 @@ static int list_proc(ui_widget *w, int msg, void *arg)
             return mouse_move(w, l, arg);
         if (((ui_mouse *)arg)->button != UI_BUTTON_LEFT)
             return 0;
+        if (l->hdown >= 0) {   // a header click: the program sorts
+            const ui_mouse *m = arg;
+            int over = m->y >= BORDER && m->y < BORDER + head_h(w) ? head_col_at(w, l, m->x) : -1;
+            int col = over == l->hdown ? over : -1;
+            l->hdown = l->hover = -1;
+            inv_header(w);
+            if (col >= 0)
+                ui_emit(w, UI_LIST_HEADER, (void *)(intptr_t)col);
+            return 1;
+        }
         l->captured = false;
         if (l->pending >= 0) {   // released without a drag: the click
             int r = l->pending;
@@ -590,7 +655,7 @@ static int list_proc(ui_widget *w, int msg, void *arg)
         return ui_default_proc(w, msg, arg);
     case UI_MSG_ENABLE:
         if (!*(bool *)arg)
-            l->captured = false, l->pending = -1;
+            l->captured = false, l->pending = -1, l->hdown = l->hover = -1;
         return 1;
     case UI_MSG_DESTROY:
         ui__items_clear(&l->own);
@@ -612,6 +677,7 @@ static ui_widget *list_create(ui_widget *parent, int x, int y, int w, int h, uns
     list *l = ui_widget_data(n);
     l->flags = flags;
     l->cur = l->anchor = l->pending = l->drop = -1;
+    l->hdown = l->hover = l->sort_col = -1;
     if (shared != NULL) {
         l->it = shared;
         l->popup = true;
@@ -771,6 +837,7 @@ int ui_list_clear(ui_widget *w)
         return 0;
     }
     l->cur = l->anchor = l->pending = l->drop = -1;
+    l->hdown = l->hover = l->sort_col = -1;
     l->top = 0;
     layout(w, l);
     inv_text(w, l);
@@ -1001,10 +1068,26 @@ int ui_list_set_columns(ui_widget *w, const ui_list_column *cols, int n)
     for (int i = 0; i < l->ncols; i++)
         free(l->col[i].title);
     l->ncols = n;
+    l->hdown = l->hover = -1;
+    if (l->sort_col >= n)
+        l->sort_col = -1;
     for (int i = 0; i < n; i++)
         l->col[i].title = titles[i], l->col[i].width = cols[i].width, l->col[i].align = cols[i].align;
     ui__refit(w);
     layout(w, l);
     ui_widget_invalidate(w);
+    return 0;
+}
+
+int ui_list_set_sort(ui_widget *w, int col, bool descending)
+{
+    list *l = list_of(w, "ui_list_set_sort");
+    if (l == NULL)
+        return -1;
+    if (l->ncols == 0 || col < -1 || col >= l->ncols)
+        return ui__fail("ui_list_set_sort", EINVAL, "column %d of %d", col, l->ncols);
+    l->sort_col = col;
+    l->sort_desc = descending;
+    inv_header(w);
     return 0;
 }

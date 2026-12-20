@@ -493,6 +493,7 @@ pair. `ui_emit` is for widget procs: it calls the program's callback, if any.
 | `UI_FIND` | find dialog | a button asked for a search (`ui_find_req *`) |
 | `UI_CLICKED` | button | pressed and released over it |
 | `UI_CHANGED` | widgets | state or contents changed **by the user** |
+| `UI_LIST_HEADER` | list with columns | a header cell was clicked (`(void *)(intptr_t)` column index); the program sorts and calls `ui_list_set_sort` |
 | `UI_ACTIVATE` | field, area, list, tree | Enter (Ctrl+Enter in an area); a double-click on a list or tree row |
 | `UI_EXPAND` | tree | a node with no children yet is opening: add them now (`ui_tree_node *`) |
 | `UI_COLLAPSE` | tree | the user closed a node; its children may be removed (`ui_tree_node *`) |

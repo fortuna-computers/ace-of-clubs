@@ -246,6 +246,7 @@ typedef struct { const char *title; int width; int align; } ui_list_column;
 int ui_list_set_icon_size(ui_widget *w, int icon_w, int icon_h);   // both 0 (none) or both 1-64
 int ui_list_set_icon(ui_widget *w, int index, int slot);           // -1: none, else 0-1023
 int ui_list_set_columns(ui_widget *w, const ui_list_column *cols, int n);   // n = 0: none
+int ui_list_set_sort(ui_widget *w, int col, bool descending);   // the header's arrow; col -1: none
 ```
 
 A list of one-line rows, each with its UTF-8 text (copied) and an `intptr_t`
@@ -299,15 +300,26 @@ program must link `ACE_UTIL_OPEN`; an unknown name is `UI_FILE_TEXT`, an executa
 `UI_FILE_PROGRAM`). The pictures are placeholders.
 
 **Columns.** With `ui_list_set_columns` the list shows a header row (raised,
-one row high) above the rows: it stays while the rows scroll, is not clickable
-(`ui_list_row_at` gives -1 on it, a click selects nothing) and the scroll bar
-starts below it. A row's text is split on `\t` into the columns' cells: a
+one row high) above the rows: it stays while the rows scroll, the scroll bar
+starts below it, and a click on a cell selects nothing (`ui_list_row_at` gives -1
+on it) but sends `UI_LIST_HEADER` (see **Sorting** below). A row's text is split on `\t` into the columns' cells: a
 missing cell is empty, an extra one is ignored, one that doesn't fit is cut.
 `width` is in pixels; a column with width 0 takes what the others leave (at
 most one such column); `align` is `UI_ALIGN_LEFT`, `UI_ALIGN_CENTER` or
 `UI_ALIGN_RIGHT` (a cut cell is drawn from the left). The icon goes in the
 first column. The titles are copied; `n` = 0 removes the columns. `ui_list_text`
 returns the whole text with its tabs. A height of 0 fits 8 rows plus the header.
+
+**Sorting.** The list never sorts itself: only the program knows how to compare
+(sizes as numbers, folders first). A press and release on the same header cell
+(the cell shows pressed in between) sends `UI_LIST_HEADER`, with the column
+index as `(void *)(intptr_t)col`. The program orders its rows, refills the
+list and calls `ui_list_set_sort(w, col, descending)`, which draws a small arrow
+in that column's header (down when descending, up when ascending; at the right
+of the cell, at the left for a right-aligned column); `col` -1 shows none.
+It returns 0, or -1 with `EINVAL` for a list without columns or a column out of
+range. Setting the columns again removes an arrow whose column is gone. The
+`uidemo` window "Sortable list" is an example.
 
 Each of the three calls returns 0, or -1 with `EINVAL` for a widget that isn't
 a list box (a drop-down included) or a value out of range (a size of 0x5 or

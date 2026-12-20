@@ -75,7 +75,7 @@ static void test_items(void)
 
 // ---- The widget -------------------------------------------------------------------
 
-static int changes, activates, clicks;
+static int changes, activates, clicks, headers, header_col = -1;
 
 static void on_event(ui_widget *w, int event, void *arg, void *user)
 {
@@ -88,6 +88,8 @@ static void on_event(ui_widget *w, int event, void *arg, void *user)
         activates++;
     else if (event == UI_CLICKED)
         clicks++;
+    else if (event == UI_LIST_HEADER)
+        headers++, header_col = (int)(intptr_t)arg;
 }
 
 static void quiet(bool on)
@@ -132,6 +134,14 @@ static void click_at(ui_widget *l, int y)
     fake_press(1, UI_BUTTON_LEFT, LIST_X, y, true);
     assert(ui_dispatch() == 0);
     fake_press(1, UI_BUTTON_LEFT, LIST_X, y, false);
+    assert(ui_dispatch() == 0);
+}
+
+static void click_at_x(int x, int y)
+{
+    fake_press(1, UI_BUTTON_LEFT, x, y, true);
+    assert(ui_dispatch() == 0);
+    fake_press(1, UI_BUTTON_LEFT, x, y, false);
     assert(ui_dispatch() == 0);
 }
 
@@ -651,12 +661,45 @@ static void test_columns(void)
     int n = changes;
     click_at(l, 20);
     assert(changes == n && ui_list_selected(l) == -1);
+    // A click on a header cell sends its index; rows do not; a press moved off the cell cancels.
+    assert(ui_on(l, UI_LIST_HEADER, on_event, NULL) == 0);
+    headers = 0;
+    click_at_x(30, 20);
+    assert(headers == 1 && header_col == 0);
+    click_at_x(120, 20);
+    assert(headers == 2 && header_col == 1);
+    click_at_x(250, 20);
+    assert(headers == 3 && header_col == 2);
+    click_at_x(30, 40);
+    assert(headers == 3);
+    fake_press(1, UI_BUTTON_LEFT, 30, 20, true);
+    assert(ui_dispatch() == 0);
+    fake_press(1, UI_BUTTON_LEFT, 120, 20, false);
+    assert(ui_dispatch() == 0);
+    assert(headers == 3);
+    // The sort arrow: none at first, three lines for a four-line triangle.
+    repaint_all(l);
+    int lines = fake_count("line");
+    assert(ui_list_set_sort(l, 1, true) == 0);
+    repaint_all(l);
+    assert(fake_count("line") == lines + 4);
+    assert(ui_list_set_sort(l, -1, false) == 0);
+    repaint_all(l);
+    assert(fake_count("line") == lines);
+    quiet(true);
+    assert(ui_list_set_sort(l, 3, false) == -1 && errno == EINVAL);
+    assert(ui_list_set_sort(l, -2, false) == -1 && errno == EINVAL);
+    quiet(false);
     // The scroll bar starts below the header.
     int bx, by, bw, bh;
     ui_widget_rect(l->first, &bx, &by, &bw, &bh);
     assert(by == 2 + 16 && bh == 4 + 16 * 5 - 4 - 16);
     // No columns: the header goes and the rows are back at the top.
+    quiet(true);
+    assert(ui_list_set_sort(l, 0, false) == 0);
     assert(ui_list_set_columns(l, NULL, 0) == 0);
+    assert(ui_list_set_sort(l, 0, false) == -1 && errno == EINVAL);   // no columns
+    quiet(false);
     assert(ui_list_row_at(l, 40, 14) == 1);   // 6 rows, 5 visible: the top was clamped to 1
     repaint_all(l);
     assert(fake_count("\"Name\"") == 0);

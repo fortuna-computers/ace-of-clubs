@@ -218,6 +218,17 @@ static void test_image(void)
     }
 }
 
+static void test_title(void)
+{
+    char t[64];
+    const char *a = "intro\n\n```\n# not\n```\n\n## A \\* star\n\n# Later\n";
+    CHECK(gmd_title(a, strlen(a), t, sizeof t) && strcmp(t, "A * star") == 0);
+    const char *b = "no heading\n\n####### x\n";
+    CHECK(!gmd_title(b, strlen(b), t, sizeof t) && t[0] == '\0');
+    const char *c = "# Long heading here\n";
+    CHECK(gmd_title(c, strlen(c), t, 5) && strcmp(t, "Long") == 0);
+}
+
 int main(void)
 {
     const char *why;
@@ -230,6 +241,7 @@ int main(void)
     test_empty();
     test_plain_and_error();
     test_image();
+    test_title();
     if (failures)
         fprintf(stderr, "%d failures\n", failures);
     else

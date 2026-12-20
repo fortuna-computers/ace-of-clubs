@@ -19,6 +19,8 @@ Docs (DEVELOP): new `doc/user/apps/gui/web.md` (from 14.3's, updated) and its li
 
 ## 17.5c1 Window, loading, progress, timing. Effort M.
 
+0. (Asked by 17.19d) A `gemini://` link or address spawns `/sys/wm/gemini URL`, as `gopherwin` does.
+
 1. Restore `programs/wm/web/web_util.[ch]` and `test/test_web.c` (+ its `test/host.mk` entry)
    unchanged, except `ui_md` names in comments. Restore `web_load.[ch]` and change it:
    - `http_req` gets the pool (`http_pool_new(2, 30)`, owned by the window, freed at quit),

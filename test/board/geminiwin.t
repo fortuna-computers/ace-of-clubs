@@ -36,15 +36,25 @@ $ lua -e 'P=require("posix") e=P.open("gm.err","w") w=P.spawn({"/sys/wm/gemini",
 ...
 ~ window \d+: client \d+, .* "Gemini"
 ...
-$ cat gm.err
+$ grep -v "bookmarks: defaults" gm.err
 ~ gemini: gemini://127\.0\.0\.1:5999/x: 127\.0\.0\.1: .*
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- a host name with no scheme is a Gemini address
 $ lua -e 'P=require("posix") e=P.open("gm2.err","w") w=P.spawn({"/sys/wm/gemini", "127.0.0.1:5999"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
-$ cat gm2.err
+$ grep -v "bookmarks: defaults" gm2.err
 ~ gemini: gemini://127\.0\.0\.1:5999/: 127\.0\.0\.1: .*
+
+# --- the ten default bookmarks come from the ROM and nothing is written
+$ lua -e 'n=0 for l in io.lines("/sys/etc/gemini/bookmarks") do if l:match("^gemini://[^\t]+\t[^\t]+\t[^\t]+$") then n=n+1 end end print(n)'
+10
+$ wc -l < /sys/etc/gemini/bookmarks
+10
+$ grep -c 'bookmarks: defaults from /sys/etc/gemini/bookmarks' gm.err
+1
+$ ls -a /sd/tmp/gw | grep gemini-bookmarks; echo $?
+1
 
 # --- without HOME the window starts and says so
 $ HOME=

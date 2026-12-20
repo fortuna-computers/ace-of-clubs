@@ -128,12 +128,32 @@ on the status line; Stop cancels it and removes the file. A redirect is followed
 | Go > Home | Alt+Home | Opens the home page. |
 | Go > Reload | Ctrl+R | Fetches the page again, keeping the scroll position. |
 | Go > Stop | Esc | Stops the page loading; the old page stays. |
+| Bookmarks > Add Bookmark | Ctrl+D | Saves the page's URL under a name you edit in a box (greyed on the empty start page). The name starts as the page's first heading, else the URL without `gemini://`. |
+| Bookmarks > Organize Bookmarks... | | Opens the list to edit, reorder or delete bookmarks, or open one. |
+| Bookmarks > (a name) | | Opens that bookmark. The menu lists the first 30; "More..." opens Organize. |
 | Page > Page Info... | Ctrl+I | Certificate and fetch details (see Certificates). |
 | Help > Gemini Help | | Starts `/sys/wm/help` on this page. |
 
 Backspace on the page also goes Back. The history keeps 50 pages each way (the oldest pages
 lose their text first when they add up to over 2 MB, and are fetched again). Up, Down, PgUp,
 PgDn, Space, Home and End scroll; so do the mouse wheel and the scrollbar.
+
+## Bookmarks
+
+They live in `$HOME/.gemini-bookmarks` (`/sd/home/.gemini-bookmarks`), a text file, one line per
+bookmark. Without a usable `$HOME` the bookmark items are dim and `gemini` logs
+`gemini: no HOME: bookmarks off`.
+
+The first time (no `$HOME/.gemini-bookmarks` yet) the list is the ten defaults from
+`/sys/etc/gemini/bookmarks`, in the ROM: the protocol's home, the Kennedy search engine, CAPCOM,
+Station, the Geminispace BBS, Midnight Pub, Gemipedia, NewsWaffle, Cosmic Voyage and Ploum's
+gemlog, each with a description. `gemini` logs `gemini: bookmarks: defaults from
+/sys/etc/gemini/bookmarks`. Loading writes nothing: the first Add, delete or edit in Organize
+saves the whole list to `$HOME`, and from then on the defaults are not read again, so a default
+you deleted stays deleted. To get the defaults back, delete `$HOME/.gemini-bookmarks`.
+
+A link to a Gemini page in the [Gopher window](gopher.md) (an `h` item, or an address typed in its
+field) opens in this window.
 
 ## Limits
 

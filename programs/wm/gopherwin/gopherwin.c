@@ -31,6 +31,7 @@
 
 #define HELP_PROG "/sys/wm/help"
 #define TERM_PROG "/sys/wm/term"
+#define GEMINI_PROG "/sys/wm/gemini"
 #define HELP_PAGE "user/apps/gui/gopher.md"
 #define HOME_DEFAULT "gopher://gopher.floodgap.com/"
 #define WIN_W 640
@@ -637,7 +638,20 @@ static void save_page(void)
     }
 }
 
-// An `h` item: the web address goes to the clipboard (there is no browser yet).
+// A gemini:// address opens in the Gemini window (17.19d). false: url is not one.
+static bool open_gemini(const char *url)
+{
+    if (strncasecmp(url, "gemini://", 9) != 0)
+        return false;
+    char *argv[] = { GEMINI_PROG, (char *)url, NULL };
+    int err = spawn(argv);
+    if (err != 0)
+        status("Can't start %s: %s", argv[0], strerror(err));
+    return true;
+}
+
+// An `h` item: a gemini:// address opens in the Gemini window, a web address goes to the
+// clipboard (there is no browser yet).
 static void copy_web_link(const gopher_url_t *u)
 {
     char url[GOPHER_URL_MAX];
@@ -645,6 +659,8 @@ static void copy_web_link(const gopher_url_t *u)
         snprintf(url, sizeof url, "%s", u->selector + 4);
     else
         gopher_url_format(u, url, sizeof url);
+    if (open_gemini(url))
+        return;
     if (ui_clip_set_text(url, strlen(url)) < 0)
         status("Can't copy %s: %s", url, strerror(errno));
     else
@@ -927,6 +943,10 @@ static void on_address(ui_widget *w, int event, void *arg, void *user)
     const char *text = ui_widget_text(app.addr);
     gopher_url_t u;
     const char *why;
+    if (open_gemini(text)) {
+        ui_widget_focus(app.md);
+        return;
+    }
     if (gopher_url_parse(text, &u, &why) != 0) {
         status("Can't open %s: %s", text, why);
         return;

@@ -82,9 +82,11 @@ What happens depends on the item type:
 | Search (`7`) | A box asks for the search terms (its prompt is the item's text); OK opens the answer, a menu, as a page. A search URL that already has terms (from the address field, or Back) opens without asking. |
 | Pictures (types `g`, `I`, `p`) | Open in the window as a page of their own, like a menu: Back returns. PNG, JPEG, GIF and BMP are shown in the card's 16 colors, dithered, fitted to the width of the view when opened (Reload fits it again after a resize). Limits: 1 MB file; 50 megapixels for JPEG and PNG, 1 megapixel for GIF and BMP (a JPEG or PNG is decoded straight to about the size shown); over 1 MB the status says `Image over 1 MB: use Save Page As`, and a file this viewer cannot read says `Can't show NAME: REASON`. To keep the file, use File > Save Page As. |
 | Files (binary, sound) | The Save dialog asks where, starting in the folder of the last save and with the file's name. The file comes in the background (`Saving NAME... N KB`, then `Saved NAME (N KB)`); the page stays as it was. Stop cancels and removes the partial file. |
-| Web link (`h`) | The web address (`URL:` selectors) is copied to the clipboard; the status says `Web link copied: URL`. |
+| Web link (`h`) | A `gemini://` address (`URL:gemini://...`) opens in the [Gemini window](gemini.md). Any other web address (`URL:` selectors) is copied to the clipboard; the status says `Web link copied: URL`. |
 | Telnet (`8`, `T`) | A box asks `Telnet to HOST:PORT?` (with `(login: NAME)` when the item names one). Yes opens a [Terminal](term.md) running `telnet HOST PORT`. |
 | Anything else (CSO, unknown types) | The status line says `Can't open [TYPE] items`. |
+
+Typing a `gemini://` address in the address field opens the Gemini window too.
 
 Only one fetch runs at a time: opening a page, or another download, while a
 download is going stops the download and removes its file.

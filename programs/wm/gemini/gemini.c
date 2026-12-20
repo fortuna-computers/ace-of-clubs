@@ -21,6 +21,7 @@
 #include "gemini_info.h"
 #include "gemini_job.h"
 #include "gemini_known.h"
+#include "gemini_marks.h"
 #include "gemini_md.h"
 #include "gemini_resp.h"
 #include "gemini_text.h"
@@ -51,6 +52,8 @@ enum {
     M_OPEN = 1, M_QUIT, M_COPY, M_SELALL, M_COPYURL,
     M_BACK, M_FORWARD, M_HOME, M_RELOAD, M_STOP, M_HELP,
     M_SAVEAS, M_FIND, M_FINDNEXT, M_INFO,
+    M_BM_ADD, M_BM_ORG, M_BM_MORE,
+    M_BM_FIRST = 100   // M_BM_FIRST + i: the i-th bookmark in the menu
 };
 
 // How a page that arrives joins the history.
@@ -198,12 +201,30 @@ static void send_menu(void)
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_RELOAD, WM_MOD_CTRL, 'r', "Reload" },
         { 1, stop, M_STOP, 0, WM_KEY_HID(HID_ESC), "Stop" },
+    };
+    const wm_menu_item bm_fixed[] = {
+        { 0, 0, 0, 0, 0, "Bookmarks" },
+        { 1, marks_usable() && app.has_cur ? 0 : WM_MENU_DISABLED, M_BM_ADD, WM_MOD_CTRL, 'd', "Add Bookmark" },
+        { 1, marks_usable() ? 0 : WM_MENU_DISABLED, M_BM_ORG, 0, 0, "Organize Bookmarks..." },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+    };
+    const wm_menu_item tail[] = {
         { 0, 0, 0, 0, 0, "Page" },
         { 1, page, M_INFO, WM_MOD_CTRL, 'i', "Page Info..." },
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, M_HELP, 0, 0, "Gemini Help" },
     };
-    ui_window_set_menu(app.win, items, sizeof items / sizeof items[0]);
+    enum { NF = sizeof items / sizeof items[0], NB = sizeof bm_fixed / sizeof bm_fixed[0],
+           NT = sizeof tail / sizeof tail[0] };
+    wm_menu_item all[NF + NB + MARKS_MENU_MAX + 1 + NT];
+    int n = NF;
+    memcpy(all, items, sizeof items);
+    memcpy(all + n, bm_fixed, sizeof bm_fixed);
+    n += NB;
+    n += marks_menu_items(all + n, M_BM_FIRST, M_BM_MORE);
+    memcpy(all + n, tail, sizeof tail);
+    n += NT;
+    ui_window_set_menu(app.win, all, n);
 }
 
 static void update_ui(void)
@@ -875,6 +896,36 @@ static void go_home(void)
     open_url(url);
 }
 
+// ---- Bookmarks ----------------------------------------------------------------------------------
+
+// A bookmark picked in the menu or in Organize.
+static void open_bookmark(int i)
+{
+    const char *url = marks_url(i);
+    if (url != NULL)
+        follow(url);
+}
+
+static void add_bookmark(void)
+{
+    if (!app.has_cur || !marks_usable())
+        return;
+    char heading[BM_TITLE_MAX + 1] = "", initial[BM_TITLE_MAX + 1];
+    if (app.cur_md != NULL)
+        gmd_title(app.cur_md, app.cur_md_len, heading, sizeof heading);
+    marks_default_title(app.cur, heading, initial, sizeof initial);
+    marks_add(app.win, app.cur, initial);
+    send_menu();
+}
+
+static void organize_bookmarks(void)
+{
+    int pick = marks_organize(app.win);
+    send_menu();
+    if (pick >= 0)
+        open_bookmark(pick);
+}
+
 static void copy_page_url(void)
 {
     if (app.has_cur)
@@ -1073,7 +1124,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
             gemini_job_cancel(app.job);   // GJ_CANCELLED follows
         break;
     case M_HELP: start_help(); break;
-    default: break;
+    case M_BM_ADD: add_bookmark(); break;
+    case M_BM_ORG: case M_BM_MORE: organize_bookmarks(); break;
+    default:
+        if (*(int *)arg >= M_BM_FIRST)
+            open_bookmark(*(int *)arg - M_BM_FIRST);
+        break;
     }
 }
 
@@ -1212,6 +1268,7 @@ int main(int argc, char **argv)
     }
     app.watch_id = -1;
     load_known();
+    marks_load();
     gemini_hist_init(&app.back, GEMINI_HIST_MEM);
     gemini_hist_init(&app.fwd, GEMINI_HIST_MEM);
     if (!build()) {

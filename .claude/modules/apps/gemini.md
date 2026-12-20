@@ -18,6 +18,7 @@ The Gemini library `sdk/gemini/` and the GUI browser `gemini` (`programs/wm/gemi
   - `gemini_info.[ch]`: `gemini_pageinfo_t` and the Page Info text, pure (`test_gemini_info`).
   - `gemini_job.[ch]`: one fetch on a 16 KB thread (memory and file modes), a private copy of the known-hosts list, `GJ_UNTRUSTED` for a changed certificate.
   - `gemini_md.[ch]`: gemtext to Markdown (`gmd_page`, `gmd_plain`, `gmd_error`, `gmd_notice`, `gmd_image`), pure.
+  - `gemini_marks.[ch]` (17.19d): the Bookmarks menu over `sdk/util/bookmarks` (`$HOME/.gemini-bookmarks`, ROM defaults `programs/etc/gemini/bookmarks` through `bm_load_or_default`); `gmd_title` in `gemini_md.c` gives the default name (the first heading).
   - `gemini_hist.[ch]`: Back/Forward stacks (50 entries, 2 MB of Markdown each; each entry keeps its `gemini_pageinfo_t`), pure.
   - `test/test_gemini_md.c`, `test/test_gemini_hist.c`, `test/test_gemini_info.c` (host); board `test/board/geminiwin.t`.
 - `programs/tests/gemfetch/gemfetch.c`: `/sd/tests/gemfetch [-k FILE] URL`; board tests `test/board/gemini.t` (no network) and `test_gemini.py` (a Python TLS server on the Pi).

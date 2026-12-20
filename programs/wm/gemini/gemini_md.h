@@ -1,5 +1,6 @@
 // gemini: Gemini pages as Markdown for the Markdown view (sdk/ui/ui_view.h). Pure.
 #pragma once
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "gemini_url.h"
@@ -22,3 +23,7 @@ char *gmd_notice(const char *title, const char *text, const char *url, size_t *m
 // A page of one picture (an image/* answer): `![NAME](<URL>)`; the view asks for the picture
 // by its URL (UI_IMAGE) and the program answers from the bytes it holds.
 char *gmd_image(const char *name, const char *url, size_t *md_len);
+
+// The text of the first heading (`#` to `###`, outside a code block) of Markdown made by gmd_page,
+// its backslash escapes undone, in out (cut to size, at a byte). false (out empty) without one.
+bool gmd_title(const char *md, size_t md_len, char *out, size_t size);

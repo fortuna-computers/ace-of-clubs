@@ -346,3 +346,40 @@ char *gmd_image(const char *name, const char *url, size_t *md_len)
     out_str(&o, ")\n");
     return out_finish(&o, md_len);
 }
+
+bool gmd_title(const char *md, size_t md_len, char *out, size_t size)
+{
+    bool fenced = false;
+    size_t i = 0;
+    out[0] = '\0';
+    while (i < md_len) {
+        const char *line = md + i;
+        size_t n = 0;
+        while (i + n < md_len && line[n] != '\n')
+            n++;
+        i += n + 1;
+        if (n >= 3 && strncmp(line, "```", 3) == 0) {   // a pre block's lines are not headings
+            fenced = !fenced;
+            continue;
+        }
+        if (fenced || n < 3 || line[0] != '#')
+            continue;
+        size_t h = 0;
+        while (h < n && line[h] == '#')
+            h++;
+        if (h > 3 || h >= n || line[h] != ' ')
+            continue;
+        size_t k = 0;
+        for (size_t j = h + 1; j < n && k + 1 < size; j++) {
+            if (line[j] == '\\' && j + 1 < n)   // put_text's escapes
+                j++;
+            out[k++] = line[j];
+        }
+        while (k > 0 && out[k - 1] == ' ')
+            k--;
+        out[k] = '\0';
+        if (k > 0)
+            return true;
+    }
+    return false;
+}

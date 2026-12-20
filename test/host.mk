@@ -420,6 +420,11 @@ test_weather_places_SRC   = ../programs/wm/weather/test/test_weather_places.c ..
 test_weather_places_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather
 test_weather_places_LDLIBS = -lm
 
+TESTS += test_weather_fmt
+test_weather_fmt_SRC   = ../programs/wm/weather/test/test_weather_fmt.c ../programs/wm/weather/weather_fmt.c ../programs/wm/weather/weather_api.c ../sdk/cjson/cJSON.c
+test_weather_fmt_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather -I ../sdk/cjson
+test_weather_fmt_LDLIBS = -lm
+
 TESTS += test_wiki_api
 test_wiki_api_SRC   = ../programs/wm/wiki/test/test_wiki_api.c ../programs/wm/wiki/wiki_api.c ../sdk/cjson/cJSON.c
 test_wiki_api_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki -I ../sdk/cjson

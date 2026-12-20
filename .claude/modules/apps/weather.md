@@ -10,6 +10,7 @@ Plan: `weather.md` (17.17a-e).
 (Written by 17.17a and extended by each 17.17 subtask.)
 
 - `programs/wm/weather/weather_api.[ch]` (17.17a): pure; URL builders (`wx_url_forecast`, `wx_url_geocode`), `wx_parse_forecast` (now, 48 hours, 7 days; null is NaN; rain = rain + showers), `wx_parse_geocode`, the WMO table (`wx_code_kind`/`wx_code_text`), `wx_compass`, `wx_local`. `weather_places.[ch]`: the `~/.weather-places` list (load drops bad lines on stderr, save through `.tmp`, add/remove/set_home). Host tests and real-answer fixtures in `programs/wm/weather/test/` (`fixtures/`).
+- `weather.c` (17.17b): the window (place drop-down, now band as labels, `ui_list` 7-day list, status), one `http_fetcher` watched by `ui_watch_fd` (latest request wins; per-place cache by lat/lon, 10 min fresh, 30 min timer), menu, logs on stderr. `weather_fmt.[ch]`: pure text formatters (host test `test_weather_fmt`). Board test `test/board/weather.t`. Built with `ui z` libraries and `ACE_HTTP_ONLY ACE_CJSON`; stack 32 KB, main-thread peak not measured yet.
 
 ## Decisions
 

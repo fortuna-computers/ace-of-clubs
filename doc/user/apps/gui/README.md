@@ -24,6 +24,7 @@ Programs that open windows on the graphics card's screen.
 - [Wikipedia window](wiki.md): read Wikipedia articles
 - [Web browser](web.md): HTML pages over http and https, with progress and timing
 - [RSS Reader](rss.md): news feeds (RSS, RDF, Atom): feeds, items and the item text in one window
+- [Weather](weather.md): the forecast of a list of places from Open-Meteo: now, 7 days
 - [Frotz](frotz.md): play text adventures (Z-code stories)
 - [Help](help.md): browse this documentation
 - [screenshot](screenshot.md): a picture of the screen

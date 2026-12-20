@@ -29,6 +29,7 @@ Gemini = /sys/wm/gemini
 Wikipedia = /sys/wm/wiki
 Web = /sys/wm/web
 RSS Reader = /sys/wm/rss
+Weather = /sys/wm/weather
 
 [Programming]
 Terminal = /sys/wm/term

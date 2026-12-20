@@ -59,7 +59,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.16b `news` window: sections, headlines, search, article, API key setting and dialog, Start menu. | plan: news | M |  |
 | &nbsp;&nbsp;&nbsp;17.16c `news`: images, Guardian links open in place. | plan: news | S |  |
 | 17.17 Weather program `weather` (GUI, `[Internet]`) on Open-Meteo (forecast and geocoding, JSON via cJSON, no key): places list with a home, feels-like first, 48-hour chart, 7-day list, icons; decisions in modules/apps/weather.md "Weather program (17.17)". Needs 17.15a-b. | ✅ | a: M, b: M, c: M, d: M, e: M |  |
-| &nbsp;&nbsp;&nbsp;17.17b `weather` window: place drop-down, now band (text), 7-day list, refresh, `weather.units`, Start menu. | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17c `weather`: settings window (places by geocoding, home, units). | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17d `weather`: 48-hour chart (feels-like, rain/snow, wind). | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17e `weather`: placeholder icons and big digits drawn in code (9.15 moves them into the sheet). | plan: weather | M |  |

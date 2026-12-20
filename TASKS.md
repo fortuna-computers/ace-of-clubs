@@ -52,7 +52,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c3 Actions: read/unread, flag, delete, archive, move to a folder. | plan: mail-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c4 Compose window: send, reply, reply all, forward, signature. | plan: mail-compose | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
-| 17.5 Web browser `web` (the old one was removed in 48b938a); faster loads, instant Back (DECISIONS: web.md "Web browser (17.5)", http.md "Keep-alive, gzip and cookies (17.5)"); needs 17.3f. | ✅ | a: M, b: M, c1: M, c2: M, d: M, e1: M, e2: M, f: S |  |
 | 17.14 RSS reader `rss` (GUI, `[Internet]`) on a feed library `sdk/rss` (yxml); decisions in modules/apps/rss.md "RSS reader (17.14)". | ✅ | a: M, b: M, c: S, d: S, e: M |  |
 | &nbsp;&nbsp;&nbsp;17.14a `sdk/rss` on vendored yxml: RSS, RDF, Atom; host tests. | plan: rss-lib | M |  |
 | &nbsp;&nbsp;&nbsp;17.14b `rss`: window, feed list, worker, items, view; needs 17.14a. | plan: rss-app | M |  |

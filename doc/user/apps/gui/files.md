@@ -21,7 +21,10 @@ whose picture says what opens it: a program (execute bit), text, binary, image, 
 (`.md`), audio (`.wav .mp3 .mod .xm`), Z-code story or CHIP-8 ROM; the pictures are
 placeholders), **Size** and **Modified** (date and
 time; a folder has no size, a file in `/sys` no date). Folders come first, then
-files, each group in alphabetical order without regard to case. Files starting
+files, each group in alphabetical order without regard to case. Click a column header
+to sort by it (an arrow shows the column and direction); click it again to reverse.
+Folders always stay first, and files with no date go last. The order is not saved:
+a new window starts sorted by name. Files starting
 with a dot are shown. The title is the folder's path. The bar at the bottom says how many items
 the folder holds, how many are selected, or the name and size of the one file
 selected (B, KB or MB).

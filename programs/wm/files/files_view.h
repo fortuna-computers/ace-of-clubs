@@ -11,21 +11,17 @@
 #include <time.h>
 
 #include "files_path.h"
+#include "files_sort.h"
 #include "ui.h"
 
-typedef struct {
-    char *name;
-    bool is_dir;
-    bool is_exec;    // a file with the owner's execute bit
-    off_t size;      // files only
-    time_t mtime;    // 0: unknown (a ROM file)
-} fv_entry;
 
 typedef struct {
     ui_widget *tree, *list;
     char cwd[FP_PATH_MAX];    // the folder the list shows
     fv_entry *e;              // its entries; a list row's data is the index
     int n;
+    int sort_col;             // FS_*: the column the list is sorted by
+    bool sort_desc;
     ui_tree_node *home;       // the "home" root (NULL when $HOME is not a folder)
     char home_path[FP_PATH_MAX];
 } fview;
@@ -45,10 +41,13 @@ int fv_node_path(fview *v, ui_tree_node *n, char *out, size_t size);
 // The node of a folder, opening its ancestors on the way; NULL for "/", a
 // path that isn't in the tree, or a failed expansion.
 ui_tree_node *fv_find_node(fview *v, const char *path);
-// Make path the current folder and fill the list (folders first, then files,
-// case-insensitive). The rows selected stay selected when path is the folder
+// Make path the current folder and fill the list (folders first, then files, in the
+// order v->sort_col and v->sort_desc give). The rows selected stay selected when path is the folder
 // already shown. -1 and errno (the old view stays) if path can't be read.
 int fv_show(fview *v, const char *path);
+// Sort the list by column col (FS_*) and refill it without reading the folder again;
+// the rows selected stay selected.
+void fv_sort(fview *v, int col, bool desc);
 // Read the subfolders of path again under its tree node (its children
 // collapse). Nothing happens when path has no node.
 void fv_refresh_tree(fview *v, const char *path);

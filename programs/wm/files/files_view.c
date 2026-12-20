@@ -22,15 +22,6 @@ static void free_entries(fv_entry *e, int n)
     free(e);
 }
 
-static int compare(const void *a, const void *b)
-{
-    const fv_entry *x = a, *y = b;
-    if (x->is_dir != y->is_dir)
-        return x->is_dir ? -1 : 1;
-    int c = strcasecmp(x->name, y->name);
-    return c != 0 ? c : strcmp(x->name, y->name);
-}
-
 // Fill is_dir, and for the list (full) is_exec, size and mtime too, from d_type and stat.
 static void entry_fill(const char *dir, const struct dirent *de, bool full, fv_entry *e)
 {
@@ -50,7 +41,7 @@ static void entry_fill(const char *dir, const struct dirent *de, bool full, fv_e
 }
 
 // The entries of dir, sorted. -1 and errno on failure (nothing is kept).
-static int scan(const char *dir, bool dirs_only, fv_entry **out, int *n_out)
+static int scan(const char *dir, bool dirs_only, int col, bool desc, fv_entry **out, int *n_out)
 {
     DIR *d = opendir(dir);
     if (d == NULL)
@@ -89,7 +80,7 @@ static int scan(const char *dir, bool dirs_only, fv_entry **out, int *n_out)
         errno = err;
         return -1;
     }
-    qsort(e, (size_t)n, sizeof *e, compare);
+    fs_sort(e, n, col, desc);
     *out = e;
     *n_out = n;
     return 0;
@@ -117,7 +108,7 @@ int fv_roots(fview *v)
 {
     fv_entry *e;
     int n;
-    if (scan("/", false, &e, &n) < 0)
+    if (scan("/", false, FS_NAME, false, &e, &n) < 0)
         return -1;
     // "home" stands for $HOME; it is recognized by its pointer, never by its text.
     const char *home = getenv("HOME");
@@ -140,7 +131,7 @@ int fv_refresh_roots(fview *v)
 {
     fv_entry *e;
     int n;
-    if (scan("/", false, &e, &n) < 0)
+    if (scan("/", false, FS_NAME, false, &e, &n) < 0)
         return -1;
     int top = ui_tree_child_count(v->tree, NULL);
     const char **cur = malloc((size_t)(n + 1) * sizeof *cur);
@@ -191,7 +182,7 @@ int fv_fill_node(fview *v, ui_tree_node *node)
     char path[FP_PATH_MAX];
     fv_entry *e;
     int n;
-    if (fv_node_path(v, node, path, sizeof path) < 0 || scan(path, true, &e, &n) < 0)
+    if (fv_node_path(v, node, path, sizeof path) < 0 || scan(path, true, FS_NAME, false, &e, &n) < 0)
         return 0;
     int added = 0;
     for (int i = 0; i < n; i++)
@@ -334,40 +325,62 @@ static void add_row(fview *v, int i)
                                        : ui_fileicon_type(ui_file_kind_of(e->name, e->is_exec)));
 }
 
-int fv_show(fview *v, const char *path)
+// The names of the selected rows (nkeep of them, malloc'd; NULL on ENOMEM or none).
+static char **selected_names(fview *v, int *nkeep)
 {
-    fv_entry *e;
-    int n;
-    if (scan(path, false, &e, &n) < 0)
-        return -1;
-    bool same = strcmp(path, v->cwd) == 0;
-    char **keep = NULL;
-    int nkeep = 0;
-    if (same) {
-        int rows = ui_list_count(v->list);
-        keep = calloc((size_t)rows + 1, sizeof *keep);
-        for (int i = 0; keep != NULL && i < rows; i++)
-            if (ui_list_is_selected(v->list, i)) {
-                int idx = (int)ui_list_data(v->list, i);
-                if (idx >= 0 && idx < v->n && (keep[nkeep] = strdup(v->e[idx].name)) != NULL)
-                    nkeep++;
-            }
-    }
+    int rows = ui_list_count(v->list);
+    char **keep = calloc((size_t)rows + 1, sizeof *keep);
+    *nkeep = 0;
+    for (int i = 0; keep != NULL && i < rows; i++)
+        if (ui_list_is_selected(v->list, i)) {
+            int idx = (int)ui_list_data(v->list, i);
+            if (idx >= 0 && idx < v->n && (keep[*nkeep] = strdup(v->e[idx].name)) != NULL)
+                (*nkeep)++;
+        }
+    return keep;
+}
+
+// Rows from v->e, then the names in keep selected again (and freed).
+static void fill_rows(fview *v, char **keep, int nkeep)
+{
     ui_list_clear(v->list);
-    free_entries(v->e, v->n);
-    v->e = e;
-    v->n = n;
-    snprintf(v->cwd, sizeof v->cwd, "%s", path);
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < v->n; i++)
         add_row(v, i);
     for (int k = 0; k < nkeep; k++) {
-        for (int i = 0; i < n; i++)
-            if (strcmp(e[i].name, keep[k]) == 0)
+        for (int i = 0; i < v->n; i++)
+            if (strcmp(v->e[i].name, keep[k]) == 0)
                 ui_list_select(v->list, i, true);   // row i is entry i
         free(keep[k]);
     }
     free(keep);
+}
+
+int fv_show(fview *v, const char *path)
+{
+    fv_entry *e;
+    int n;
+    if (scan(path, false, v->sort_col, v->sort_desc, &e, &n) < 0)
+        return -1;
+    char **keep = NULL;
+    int nkeep = 0;
+    if (strcmp(path, v->cwd) == 0)
+        keep = selected_names(v, &nkeep);
+    free_entries(v->e, v->n);
+    v->e = e;
+    v->n = n;
+    snprintf(v->cwd, sizeof v->cwd, "%s", path);
+    fill_rows(v, keep, nkeep);
     return 0;
+}
+
+void fv_sort(fview *v, int col, bool desc)
+{
+    int nkeep;
+    char **keep = selected_names(v, &nkeep);
+    v->sort_col = col;
+    v->sort_desc = desc;
+    fs_sort(v->e, v->n, col, desc);
+    fill_rows(v, keep, nkeep);
 }
 
 int fv_row_path(fview *v, int row, char *out, size_t size, bool *is_dir)

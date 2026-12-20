@@ -12,6 +12,7 @@
 #include "fmt_util.h"
 #include "files_ops.h"
 #include "files_path.h"
+#include "files_sort.h"
 
 static int failed, passed;
 #define CHECK(c) do { if (c) passed++; else { failed++; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
@@ -465,6 +466,44 @@ static void test_fmt(void)
     CHECK(b[0] == '\0');
 }
 
+// Names of e in order, joined with spaces.
+static void order(fv_entry *e, int n, char *out)
+{
+    out[0] = '\0';
+    for (int i = 0; i < n; i++) {
+        strcat(out, i ? " " : "");
+        strcat(out, e[i].name);
+    }
+}
+
+static void test_sort(void)
+{
+    // Folders: Zd, ad. Files: b (size 5, mtime 30), A (5, 20), c (9, 0), d (1, 10).
+    fv_entry e[] = {
+        { "c", false, false, 9, 0 },  { "Zd", true, false, 0, 0 }, { "b", false, false, 5, 30 },
+        { "d", false, false, 1, 10 }, { "ad", true, false, 0, 0 }, { "A", false, false, 5, 20 },
+    };
+    char o[64];
+    fs_sort(e, 6, FS_NAME, false);
+    order(e, 6, o);
+    CHECK(strcmp(o, "ad Zd A b c d") == 0);
+    fs_sort(e, 6, FS_NAME, true);
+    order(e, 6, o);
+    CHECK(strcmp(o, "Zd ad d c b A") == 0);
+    fs_sort(e, 6, FS_SIZE, false);
+    order(e, 6, o);
+    CHECK(strcmp(o, "ad Zd d A b c") == 0);
+    fs_sort(e, 6, FS_SIZE, true);
+    order(e, 6, o);
+    CHECK(strcmp(o, "ad Zd c A b d") == 0);
+    fs_sort(e, 6, FS_MODIFIED, false);
+    order(e, 6, o);
+    CHECK(strcmp(o, "ad Zd d A b c") == 0);
+    fs_sort(e, 6, FS_MODIFIED, true);
+    order(e, 6, o);
+    CHECK(strcmp(o, "ad Zd b A d c") == 0);
+}
+
 static void test_roots_diff(void)
 {
     const char *old[] = { "sd", "sys" }, *cur[] = { "sd", "sys", "tmp" }, *cur2[] = { "sys" };
@@ -485,6 +524,7 @@ int main(void)
     test_clip();
     test_path();
     test_roots_diff();
+    test_sort();
     test_copy_name();
     test_new_args();
     test_copy();

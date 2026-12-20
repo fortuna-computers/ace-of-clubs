@@ -58,7 +58,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 |---|:-:|---|---|
 | 18.1 Calculator | | | — |
 | 18.2 File manager | | | — |
-| &nbsp;&nbsp;&nbsp;18.2.3 Clicking a column header reorders the list (for example by Name or Size): b Files sorts (a, the `ui_list` header click event and sort arrow, is done). | plan: files-types-sort | S+S | |
 | 18.3 Start menu | | | — |
 | &nbsp;&nbsp;&nbsp;18.3.1 About Ace of Clubs: remove the reference to the Card art; add the OS version: 18.3.1a `uname()` in the ABI and sbase `uname`, b the About box. | plan: uname | S+S | |
 | 18.4 Music player | | | — |

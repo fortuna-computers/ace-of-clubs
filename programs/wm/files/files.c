@@ -647,6 +647,19 @@ static void on_list_changed(ui_widget *w, int event, void *arg, void *user)
     update_ui();
 }
 
+// A header click sorts by that column; the same column again reverses it. Not saved.
+static void on_header(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    int col = (int)(intptr_t)arg;
+    bool desc = col == app.v.sort_col && !app.v.sort_desc;
+    fv_sort(&app.v, col, desc);
+    ui_list_set_sort(app.v.list, col, desc);
+    update_ui();
+}
+
 static void on_activate(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
@@ -722,11 +735,13 @@ static bool build(void)
     ui_list_column cols[] = { { "Name", 0, UI_ALIGN_LEFT }, { "Size", size_w, UI_ALIGN_RIGHT },
                               { "Modified", date_w, UI_ALIGN_LEFT } };
     ui_list_set_columns(app.v.list, cols, 3);
+    ui_list_set_sort(app.v.list, FS_NAME, false);
     ui_on(app.v.tree, UI_EXPAND, on_expand, NULL);
     ui_on(app.v.tree, UI_CHANGED, on_tree_changed, NULL);
     ui_on(app.v.tree, UI_CONTEXT, on_context, NULL);
     ui_on(app.v.tree, UI_MENU, on_menu, NULL);
     ui_on(app.v.list, UI_CHANGED, on_list_changed, NULL);
+    ui_on(app.v.list, UI_LIST_HEADER, on_header, NULL);
     ui_on(app.v.list, UI_ACTIVATE, on_activate, NULL);
     ui_on(app.v.list, UI_CONTEXT, on_context, NULL);
     ui_on(app.v.list, UI_DRAG_BEGIN, on_drag_begin, NULL);

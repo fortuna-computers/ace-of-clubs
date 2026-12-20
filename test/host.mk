@@ -277,7 +277,7 @@ test_help_tree_DEPS  = $(shell find ../doc -name '*.md')
 
 TESTS += test_files
 test_files_SRC   = ../programs/wm/files/test/test_files.c ../programs/wm/files/files_path.c \
-                   ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c ../sdk/util/fmt_util.c \
+                   ../programs/wm/files/files_ops.c ../programs/wm/files/files_clip.c ../programs/wm/files/files_sort.c ../sdk/util/fmt_util.c \
                    ../sdk/util/path_util.c
 test_files_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/files -I ../sdk/util
 

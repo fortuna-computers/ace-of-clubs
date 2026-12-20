@@ -5,9 +5,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <wm_client.h>
 
 #include "compose.h"
+#include "mail_draft.h"
 #include "ui.h"
 
 #define WIN_W 580
@@ -32,12 +34,12 @@ static struct {
     compose_hooks_t hooks;
     mail_conf_t conf;
     char pass[MAIL_PASS_MAX];
-    char sent_folder[256];
-    bool have_sent;
+    char sent_folder[256], drafts_folder[256];
+    bool have_sent, have_drafts;
     unsigned serial;            // counts the windows opened: late answers for another are dropped
 
     ui_window *win;
-    ui_widget *from, *to, *cc, *subject, *atts_list, *attach, *remove, *body, *status, *send, *close;
+    ui_widget *from, *to, *cc, *subject, *atts_list, *attach, *remove, *body, *status, *send, *save, *close;
     compose_start_t start;      // strings owned by `strs`
     char *strs;
     char *init_to, *init_cc, *init_subject, *init_body;     // what the window started with
@@ -48,6 +50,11 @@ static struct {
     char pend_name[ATT_MAX][128], pend_type[ATT_MAX][64];
     bool pend_open[ATT_MAX];
     bool sending;
+    bool saving;                // a NJ_DRAFT job is out
+    bool close_after_save, quit_after_save;
+    uint32_t draft_uid;         // the copy of this message on the server (0: none, or unknown)
+    char draft_id[320];         // its Message-ID ("": no draft saved yet)
+    unsigned draft_count;       // makes the ids of two drafts differ
     char sent_text[160];
     char answer_folder[256];
     uint32_t answer_uid;
@@ -70,8 +77,10 @@ void compose_init(const compose_hooks_t *hooks)
     c.hooks = *hooks;
 }
 
-void compose_set_account(const mail_conf_t *conf, const char *pass, const char *sent_folder)
+void compose_set_account(const mail_conf_t *conf, const char *pass, const char *sent_folder, const char *drafts_folder)
 {
+    c.have_drafts = drafts_folder != NULL;
+    snprintf(c.drafts_folder, sizeof c.drafts_folder, "%s", drafts_folder != NULL ? drafts_folder : "");
     c.conf = *conf;
     snprintf(c.pass, sizeof c.pass, "%s", pass);
     c.have_sent = sent_folder != NULL;
@@ -110,7 +119,8 @@ static void free_texts(void)
 static void forget_window(void)
 {
     c.win = NULL;
-    c.sending = false;
+    c.sending = c.saving = false;
+    c.close_after_save = c.quit_after_save = false;
     c.pending = 0;
     memset(c.pend_open, 0, sizeof c.pend_open);
     free_atts();
@@ -144,6 +154,7 @@ static void refresh_list(void)
 static void lock_controls(bool busy)
 {
     ui_widget_enable(c.send, !busy);
+    ui_widget_enable(c.save, !busy && c.have_drafts);
     ui_widget_enable(c.attach, !busy);
     ui_widget_enable(c.remove, !busy);
 }
@@ -159,7 +170,7 @@ static const char *base_name(const char *path)
 static void on_attach(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)event; (void)arg; (void)user;
-    if (c.sending)
+    if (c.sending || c.saving)
         return;
     if (c.natts + (size_t)c.pending >= ATT_MAX) {
         set_status("Too many attachments.");
@@ -182,7 +193,7 @@ static void on_remove(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)event; (void)arg; (void)user;
     int sel = ui_list_selected(c.atts_list);
-    if (c.sending || sel < 0 || (size_t)sel >= c.natts)
+    if (c.sending || c.saving || sel < 0 || (size_t)sel >= c.natts)
         return;
     free(c.atts[sel].data);
     memmove(&c.atts[sel], &c.atts[sel + 1], (c.natts - (size_t)sel - 1) * sizeof c.atts[0]);
@@ -255,7 +266,7 @@ static char *put(char **p, const char *s)
     return at;
 }
 
-static net_send_t *make_send(const char *to, const char *cc, const char *subject, const char *body)
+static net_send_t *make_send(const char *to, const char *cc, const char *subject, const char *body, bool draft)
 {
     net_send_t *s = calloc(1, sizeof *s);
     if (s == NULL)
@@ -263,7 +274,7 @@ static net_send_t *make_send(const char *to, const char *cc, const char *subject
     const char *irt = c.start.in_reply_to != NULL ? c.start.in_reply_to : "";
     const char *refs = c.start.references != NULL ? c.start.references : "";
     size_t total = strlen(to) + strlen(cc) + strlen(subject) + strlen(body) + strlen(irt) + strlen(refs)
-                   + strlen(c.conf.name) + strlen(c.conf.user) + 8;
+                   + strlen(c.conf.name) + strlen(c.conf.user) + strlen(c.draft_id) + 9;
     size_t nfiles = 0, nparts = 0;
     for (size_t i = 0; i < c.natts; i++) {
         if (c.atts[i].path[0] != '\0') {
@@ -289,6 +300,10 @@ static net_send_t *make_send(const char *to, const char *cc, const char *subject
     s->c.body = put(&p, body);
     s->c.in_reply_to = irt[0] != '\0' ? put(&p, irt) : NULL;
     s->c.references = refs[0] != '\0' ? put(&p, refs) : NULL;
+    if (draft) {
+        s->c.draft = true;
+        s->c.message_id = put(&p, c.draft_id);
+    }
     size_t f = 0, m = 0;
     for (size_t i = 0; i < c.natts; i++) {
         if (c.atts[i].path[0] != '\0') {
@@ -330,7 +345,7 @@ static bool check_field(const char *field, const char *text, int *n, compose_add
 
 static void do_send(void)
 {
-    if (c.sending)
+    if (c.sending || c.saving)
         return;
     if (c.pending > 0) {
         set_status("Still fetching the original's attachments: wait a moment.");
@@ -351,7 +366,7 @@ static void do_send(void)
         ui_widget_focus(c.to);
         return;
     }
-    net_send_t *s = make_send(to, cc, ui_widget_text(c.subject), ui_widget_text(c.body));
+    net_send_t *s = make_send(to, cc, ui_widget_text(c.subject), ui_widget_text(c.body), false);
     if (s == NULL) {
         set_status("Out of memory.");
         return;
@@ -367,6 +382,11 @@ static void do_send(void)
     snprintf(j.folder, sizeof j.folder, "%s", c.answer_folder);
     if (c.conf.sent_copy && c.have_sent)
         snprintf(j.dest, sizeof j.dest, "%s", c.sent_folder);
+    if (c.have_drafts && (c.draft_uid != 0 || c.draft_id[0] != '\0')) {
+        snprintf(j.draft_folder, sizeof j.draft_folder, "%s", c.drafts_folder);
+        j.draft_uid = c.draft_uid;
+        snprintf(j.draft_id, sizeof j.draft_id, "%s", c.draft_id);
+    }
     int rc = net_submit(&j);
     memset(j.pass, 0, sizeof j.pass);
     if (rc < 0) {
@@ -407,18 +427,129 @@ void compose_send_done(const net_result_t *r)
     say_main(t);
 }
 
+static void close_window(void);
+
+static char *dup_or_empty(const char *s)
+{
+    return strdup(s != NULL ? s : "");
+}
+
+// ---- Drafts --------------------------------------------------------------------------------
+
+// Remembers what the window holds as the saved state: "changed" compares with it.
+static void mark_saved(void)
+{
+    free_texts();
+    c.init_to = dup_or_empty(ui_widget_text(c.to));
+    c.init_cc = dup_or_empty(ui_widget_text(c.cc));
+    c.init_subject = dup_or_empty(ui_widget_text(c.subject));
+    c.init_body = dup_or_empty(ui_widget_text(c.body));
+    c.atts_changed = false;
+}
+
+// Starts the save. false: it did not start (the status says why).
+static bool start_save(void)
+{
+    if (c.sending || c.saving)
+        return false;
+    if (!c.have_drafts) {
+        set_status("The server has no Drafts folder: nothing to save to.");
+        return false;
+    }
+    if (c.pending > 0) {
+        set_status("Still fetching the attachments: wait a moment.");
+        return false;
+    }
+    if (c.conf.user[0] == '\0' || c.pass[0] == '\0') {
+        set_status("No account: close this and use Mail > Options... in the main window.");
+        return false;
+    }
+    int n;
+    compose_addr_t first;
+    bool have = false;
+    if (!check_field("To", ui_widget_text(c.to), &n, &first, &have) || !check_field("Cc", ui_widget_text(c.cc), &n, &first, &have))
+        return false;
+    if (c.draft_id[0] == '\0')
+        draft_new_id(++c.draft_count, (long)time(NULL), c.draft_id, sizeof c.draft_id);
+    net_send_t *s = make_send(ui_widget_text(c.to), ui_widget_text(c.cc), ui_widget_text(c.subject), ui_widget_text(c.body), true);
+    if (s == NULL) {
+        set_status("Out of memory.");
+        return false;
+    }
+    net_job_t j = { .kind = NJ_DRAFT, .send = s, .uid = c.draft_uid };
+    snprintf(j.dest, sizeof j.dest, "%s", c.drafts_folder);
+    if (net_submit(&j) < 0) {
+        net_send_free(s);
+        set_status("The network thread is busy: try again in a moment.");
+        return false;
+    }
+    if (c.hooks.job_submitted != NULL)
+        c.hooks.job_submitted();
+    c.saving = true;
+    lock_controls(true);
+    set_status("Saving the draft...");
+    return true;
+}
+
+void compose_draft_done(const net_result_t *r)
+{
+    if (c.win == NULL || !c.saving)
+        return;
+    c.saving = false;
+    lock_controls(false);
+    c.close_after_save = c.close_after_save && r->err == 0;
+    if (r->err != 0) {
+        char t[400];
+        c.quit_after_save = false;
+        snprintf(t, sizeof t, "Draft not saved: %.300s", r->msg);
+        set_status(t);
+        ui_message_box_run(c.win, "Save draft", t, UI_MB_OK | UI_MB_ERROR);
+        return;
+    }
+    c.draft_uid = r->uid;           // 0 when the server did not say: the next save searches
+    mark_saved();
+    char t[300];
+    snprintf(t, sizeof t, "Draft saved.%s%.200s", r->msg[0] != '\0' ? " " : "", r->msg);
+    if (c.close_after_save) {
+        bool quit = c.quit_after_save;
+        close_window();
+        say_main(t);
+        if (quit && c.hooks.quit != NULL)
+            c.hooks.quit();
+        return;
+    }
+    set_status(t);
+}
+
+static void on_save(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    start_save();
+}
+
 // ---- Closing -------------------------------------------------------------------------------
 
-// Asks when there are changes. true: close.
-static bool ok_to_discard(void)
+// Asks when there are changes. true: close now. false: stay; with "Save" the save is started and
+// the window closes when it is done (and the app quits too when `quitting`).
+static bool ok_to_discard(bool quitting)
 {
-    if (c.sending) {
-        set_status("The message is being sent: wait for the answer.");
+    if (c.sending || c.saving) {
+        set_status(c.sending ? "The message is being sent: wait for the answer." : "The draft is being saved: wait for the answer.");
         return false;
     }
     if (!changed())
         return true;
-    return ui_message_box_run(c.win, "Compose", "Discard this message?", UI_MB_YES_NO | UI_MB_QUESTION) == UI_ID_YES;
+    if (!c.have_drafts)
+        return ui_message_box_run(c.win, "Compose", "Discard this message?", UI_MB_YES_NO | UI_MB_QUESTION) == UI_ID_YES;
+    int a = ui_message_box_run(c.win, "Compose", "Save this message as a draft?  (Yes: save, No: discard)",
+                               UI_MB_YES_NO_CANCEL | UI_MB_QUESTION);
+    if (a == UI_ID_NO)
+        return true;
+    if (a == UI_ID_YES && start_save()) {
+        c.close_after_save = true;
+        c.quit_after_save = quitting;
+    }
+    return false;
 }
 
 static void close_window(void)
@@ -431,7 +562,7 @@ static void close_window(void)
 static void on_close(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)event; (void)arg; (void)user;
-    if (ok_to_discard())
+    if (ok_to_discard(false))
         close_window();
 }
 
@@ -439,7 +570,7 @@ bool compose_confirm_quit(void)
 {
     if (c.win == NULL)
         return true;
-    if (!ok_to_discard())
+    if (!ok_to_discard(true))
         return false;
     close_window();
     return true;
@@ -455,6 +586,31 @@ static void on_activate(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w; (void)event; (void)arg; (void)user;
     do_send();
+}
+
+// The window's menu: Ctrl+S saves the draft.
+enum { M_SEND = 1, M_SAVE, M_CLOSE };
+
+static void on_menu(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    switch (*(int *)arg) {
+    case M_SEND: do_send(); break;
+    case M_SAVE: start_save(); break;
+    case M_CLOSE: on_close(NULL, 0, NULL, NULL); break;
+    }
+}
+
+static void set_menu(void)
+{
+    const wm_menu_item items[] = {
+        { 0, 0, 0, 0, 0, "Message" },
+        { 1, 0, M_SEND, 0, 0, "Send" },
+        { 1, c.have_drafts ? 0 : WM_MENU_DISABLED, M_SAVE, WM_MOD_CTRL, 's', "Save draft" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+        { 1, 0, M_CLOSE, 0, 0, "Close" },
+    };
+    ui_window_set_menu(c.win, items, sizeof items / sizeof items[0]);
 }
 
 // ---- Layout and creation -------------------------------------------------------------------
@@ -473,7 +629,8 @@ static void layout(int w, int h)
     int by = ay + LIST_H + 6;
     int bh = h - by - 36;
     ui_widget_move(c.body, 8, by, w - 16, bh > 40 ? bh : 40);
-    ui_widget_move(c.status, 8, h - 28, w - 2 * BTN_W - 32 > 20 ? w - 2 * BTN_W - 32 : 20, 18);
+    ui_widget_move(c.status, 8, h - 28, w - 3 * BTN_W - 40 > 20 ? w - 3 * BTN_W - 40 : 20, 18);
+    ui_widget_move(c.save, w - 3 * BTN_W - 24, h - 32, BTN_W, 26);
     ui_widget_move(c.send, w - 2 * BTN_W - 16, h - 32, BTN_W, 26);
     ui_widget_move(c.close, w - BTN_W - 8, h - 32, BTN_W, 26);
 }
@@ -488,11 +645,6 @@ static void on_resized(ui_widget *w, int event, void *arg, void *user)
 static ui_widget *label(int y, const char *text)
 {
     return ui_label_new(c.win, 8, y + 4, LBL_W - 8, 16, text);
-}
-
-static char *dup_or_empty(const char *s)
-{
-    return strdup(s != NULL ? s : "");
 }
 
 static bool fail_open(void)
@@ -542,10 +694,11 @@ bool compose_open(const compose_start_t *s)
     c.remove = ui_button_new(c.win, w - BTN_W - 8, 6 + 4 * ROW + 30, BTN_W, 24, "Remove");
     c.body = ui_area_new(c.win, 8, 150, w - 16, 150, 0);
     c.status = ui_label_new(c.win, 8, h - 28, w - 200, 18, "");
+    c.save = ui_button_new(c.win, w - 3 * BTN_W - 24, h - 32, BTN_W, 26, "Save draft");
     c.send = ui_button_new(c.win, w - 2 * BTN_W - 16, h - 32, BTN_W, 26, "Send");
     c.close = ui_button_new(c.win, w - BTN_W - 8, h - 32, BTN_W, 26, "Close");
     if (c.from == NULL || c.to == NULL || c.cc == NULL || c.subject == NULL || c.atts_list == NULL || c.attach == NULL
-        || c.remove == NULL || c.body == NULL || c.status == NULL || c.send == NULL || c.close == NULL) {
+        || c.remove == NULL || c.body == NULL || c.status == NULL || c.send == NULL || c.save == NULL || c.close == NULL) {
         return fail_open();
     }
     ui_field_set_max_length(c.to, 2047);
@@ -579,17 +732,26 @@ bool compose_open(const compose_start_t *s)
     c.natts = 0;
     c.atts_changed = false;
     c.pending = 0;
-    c.sending = false;
+    c.sending = c.saving = false;
+    c.close_after_save = c.quit_after_save = false;
+    c.draft_uid = s->draft_uid;
+    snprintf(c.draft_id, sizeof c.draft_id, "%s", s->draft_id != NULL ? s->draft_id : "");
     c.serial++;
     layout(w, h);
     ui_on(c.win, UI_CLOSE, on_close, NULL);
     ui_on(c.win, UI_RESIZED, on_resized, NULL);
     ui_on(c.send, UI_CLICKED, on_send, NULL);
+    ui_on(c.save, UI_CLICKED, on_save, NULL);
+    ui_on(c.win, UI_MENU, on_menu, NULL);
     ui_on(c.close, UI_CLICKED, on_close, NULL);
     ui_on(c.attach, UI_CLICKED, on_attach, NULL);
     ui_on(c.remove, UI_CLICKED, on_remove, NULL);
     ui_on(c.body, UI_ACTIVATE, on_activate, NULL);
     ui_window_set_default(c.win, c.send);
+    set_menu();
+    ui_widget_enable(c.save, c.have_drafts);
+    if (!c.have_drafts)
+        set_status("The server has no Drafts folder: Save draft is off.");
     ui_widget_focus(c.to != NULL && (s->to == NULL || s->to[0] == '\0') ? c.to : c.body);
     return true;
 }

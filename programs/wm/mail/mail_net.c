@@ -1,5 +1,6 @@
 // mail_net: see mail_net.h.
 #include "mail_net.h"
+#include "mail_draft.h"
 
 #include <errno.h>
 #include <stdatomic.h>
@@ -504,6 +505,87 @@ void net_send_free(net_send_t *s)
     free(s);
 }
 
+// Deletes the older copy of a draft from `folder` (see draft_stale). `note` gets a sentence when
+// that fails: the message itself is safe, only a stale copy stays.
+// `all`: no new copy exists (the message was sent): every copy goes, `prev` or by Message-ID.
+static void drop_old_draft(const char *folder, uint32_t prev, uint32_t newuid, const char *id, bool all, char *note, size_t nn)
+{
+    uint32_t *found = NULL;
+    size_t nfound = 0;
+    net_result_t aux = { 0 };
+    bool search = all ? prev == 0 : draft_needs_search(newuid);
+    if ((search && (id == NULL || id[0] == '\0')) || (!search && !all && prev == 0))
+        return;
+    if (!select_ok(folder, &aux)) {
+        snprintf(note, nn, "The older draft was not removed: %.120s", aux.msg);
+        return;
+    }
+    if (search) {
+        char crit[400];
+        snprintf(crit, sizeof crit, "HEADER Message-ID %s", id);
+        errno = 0;
+        if (imap_search_uids(g.imap, crit, &found, &nfound) < 0) {
+            snprintf(note, nn, "The older draft was not removed: %.120s", imap_error(g.imap));
+            aux.err = errno != 0 ? errno : EIO;
+            after_fail(&aux);
+            return;
+        }
+    }
+    uint32_t stale[16];
+    size_t ns = 0;
+    if (all && prev != 0) {
+        stale[ns++] = prev;
+    } else if (all) {
+        for (; ns < nfound && ns < 16; ns++)
+            stale[ns] = found[ns];
+    } else {
+        ns = draft_stale(prev, newuid, found, nfound, stale, 16);
+    }
+    free(found);
+    for (size_t i = 0; i < ns; i++) {
+        char set[16];
+        snprintf(set, sizeof set, "%u", (unsigned)stale[i]);
+        errno = 0;
+        if (imap_delete(g.imap, set) < 0) {
+            snprintf(note, nn, "The older draft was not removed: %.120s", imap_error(g.imap));
+            aux.err = errno != 0 ? errno : EIO;
+            after_fail(&aux);
+            return;
+        }
+    }
+}
+
+// Builds the draft and files it in the Drafts folder (\Draft \Seen); an older copy goes away.
+static void do_draft(const net_job_t *j, net_result_t *r)
+{
+    mbuf_t msg = { 0 };
+    char why[240] = "";
+    errno = 0;
+    if (j->send == NULL || j->dest[0] == '\0' || compose_build(&j->send->c, &msg, why, sizeof why) < 0) {
+        r->err = errno != 0 ? errno : EINVAL;
+        snprintf(r->msg, sizeof r->msg, "%s", why[0] != '\0' ? why : "no draft to save");
+        mbuf_free(&msg);
+        return;
+    }
+    if (!connect_ok(r)) {
+        mbuf_free(&msg);
+        return;
+    }
+    uint32_t newuid = 0;
+    errno = 0;
+    if (imap_append(g.imap, j->dest, "\\Draft \\Seen", msg.p, msg.len, &newuid) < 0) {
+        fail(r, "can't save the draft", g.imap);
+        after_fail(r);
+        mbuf_free(&msg);
+        return;
+    }
+    mbuf_free(&msg);
+    r->uid = newuid;
+    char note[200] = "";
+    drop_old_draft(j->dest, j->uid, newuid, j->send->c.message_id, false, note, sizeof note);
+    snprintf(r->msg, sizeof r->msg, "%s", note);
+}
+
 // Builds the message, sends it by SMTP (a connection of its own), then, over the IMAP
 // connection, files a copy in Sent and marks the original answered. Only building and the SMTP
 // step fail the job: a failed follow-up leaves err 0 and says so in msg.
@@ -542,9 +624,10 @@ static void do_send(const net_job_t *j, net_result_t *r)
     }
     char note[200] = "";
     net_result_t aux = { 0 };
-    if ((j->dest[0] != '\0' || j->uid != 0) && !connect_ok(&aux)) {
+    bool follow = j->dest[0] != '\0' || j->uid != 0 || j->draft_folder[0] != '\0';
+    if (follow && !connect_ok(&aux)) {
         snprintf(note, sizeof note, "Sent, but the IMAP server is not reachable (%.120s).", aux.msg);
-    } else if (j->dest[0] != '\0' || j->uid != 0) {
+    } else if (follow) {
         if (j->dest[0] != '\0') {
             errno = 0;
             if (imap_append(g.imap, j->dest, "\\Seen", msg.p, msg.len, NULL) < 0) {
@@ -560,6 +643,13 @@ static void do_send(const net_job_t *j, net_result_t *r)
                 snprintf(note, sizeof note, "Sent, but the original could not be marked answered: %.120s",
                          imap_error(g.imap));
         }
+    }
+    if (j->draft_folder[0] != '\0' && g.imap != NULL) {
+        // the draft of this message is done with: its UID, or (UID 0) every copy by Message-ID
+        char dnote[200] = "";
+        drop_old_draft(j->draft_folder, j->draft_uid, 0, j->draft_id, true, dnote, sizeof dnote);
+        if (note[0] == '\0' && dnote[0] != '\0')
+            snprintf(note, sizeof note, "Sent. %.150s", dnote);
     }
     mbuf_free(&msg);
     snprintf(r->msg, sizeof r->msg, "%s", note);
@@ -596,6 +686,10 @@ static void run_job(const net_job_t *j, net_result_t *r)
         do_send(j, r);
         return;
     }
+    if (j->kind == NJ_DRAFT) {
+        do_draft(j, r);
+        return;
+    }
     if (!connect_ok(r))
         return;
     switch (j->kind) {
@@ -610,7 +704,8 @@ static void run_job(const net_job_t *j, net_result_t *r)
     case NJ_MOVE:
     case NJ_DELETE: do_action(j, r); break;
     case NJ_TEST:
-    case NJ_SEND: break;
+    case NJ_SEND:
+    case NJ_DRAFT: break;
     }
 }
 

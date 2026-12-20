@@ -29,6 +29,7 @@
 #include "mail_net.h"
 #include "mail_options.h"
 #include "mail_reply.h"
+#include "mail_draft.h"
 #include "ui.h"
 #include "ui_view.h"
 
@@ -103,6 +104,12 @@ static const cache_msg_t *cached(uint32_t uid);
 static int archive_folder(void)
 {
     return folders_find_role(app.folders, app.nfolders, FR_ARCHIVE);
+}
+
+// The Drafts folder's index, -1: the server has none.
+static int drafts_folder(void)
+{
+    return folders_find_role(app.folders, app.nfolders, FR_DRAFTS);
 }
 
 static void send_menu(void)
@@ -712,6 +719,11 @@ static void on_result(int fd, short revents, void *user)
         case NJ_SEND:
             compose_send_done(r);
             break;
+        case NJ_DRAFT:
+            compose_draft_done(r);
+            if (r->err == 0 && app.cur >= 0 && app.cur == drafts_folder())
+                sync_folder();      // the Drafts list shows the copy just saved
+            break;
         case NJ_FLAGS:
         case NJ_MOVE:
         case NJ_DELETE:
@@ -873,7 +885,9 @@ static bool open_compose(const compose_start_t *s)
         return false;
     }
     int sent = folders_find_role(app.folders, app.nfolders, FR_SENT);
-    compose_set_account(&app.conf, app.pass, sent >= 0 ? app.folders[sent].raw : NULL);
+    int drafts = drafts_folder();
+    compose_set_account(&app.conf, app.pass, sent >= 0 ? app.folders[sent].raw : NULL,
+                        drafts >= 0 ? app.folders[drafts].raw : NULL);
     return compose_open(s);
 }
 
@@ -951,6 +965,25 @@ static void do_reply(bool all)
     free(body);
 }
 
+// The attachments of the message shown go to the Compose window that just opened (forward, draft).
+static void fetch_attachments(void)
+{
+    for (size_t i = 0; i < app.natts; i++) {
+        int tag = compose_expect_attachment(app.atts[i].name, app.atts[i].type);
+        if (tag < 0)
+            break;
+        net_job_t j = { .kind = NJ_ATTACH, .uid = app.shown, .tag = tag, .gen = compose_serial() };
+        snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+        snprintf(j.section, sizeof j.section, "%s", app.atts[i].section);
+        snprintf(j.encoding, sizeof j.encoding, "%s", app.atts[i].encoding);
+        if (net_submit(&j) < 0) {
+            say("Busy: some attachments were not fetched.");
+            break;
+        }
+        app.busy++;
+    }
+}
+
 // A forward carries the text and, fetched in the background, the original's attachments.
 static void do_forward(void)
 {
@@ -971,20 +1004,23 @@ static void do_forward(void)
     free(body);
     if (!open)
         return;
-    for (size_t i = 0; i < app.natts; i++) {
-        int tag = compose_expect_attachment(app.atts[i].name, app.atts[i].type);
-        if (tag < 0)
-            break;
-        net_job_t j = { .kind = NJ_ATTACH, .uid = app.shown, .tag = tag, .gen = compose_serial() };
-        snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
-        snprintf(j.section, sizeof j.section, "%s", app.atts[i].section);
-        snprintf(j.encoding, sizeof j.encoding, "%s", app.atts[i].encoding);
-        if (net_submit(&j) < 0) {
-            say("Busy: some attachments were not fetched.");
-            break;
-        }
-        app.busy++;
+    fetch_attachments();
+}
+
+// Enter on a message of the Drafts folder: it opens in Compose, with its attachments.
+static void open_draft(uint32_t uid)
+{
+    if (app.hdr == NULL || app.shown != uid) {
+        say("The draft is still loading: press Enter again in a moment.");
+        return;
     }
+    draft_fields_t d;
+    draft_read(app.hdr, app.hdr_len, &d);
+    compose_start_t s = { .to = d.to, .cc = d.cc, .subject = d.subject, .body = app.text,
+                          .in_reply_to = d.in_reply_to, .references = d.references,
+                          .draft_uid = uid, .draft_id = d.message_id };
+    if (open_compose(&s))
+        fetch_attachments();
 }
 
 // Quit, or the main window's close box: a message being written is asked about first.
@@ -1126,7 +1162,7 @@ static void on_tree(ui_widget *w, int event, void *arg, void *user)
 
 static void on_list(ui_widget *w, int event, void *arg, void *user)
 {
-    (void)w; (void)event; (void)arg; (void)user;
+    (void)w; (void)arg; (void)user;
     int sel = ui_list_selected(app.list);
     if (sel < 0)
         return;
@@ -1136,6 +1172,8 @@ static void on_list(ui_widget *w, int event, void *arg, void *user)
         do_more();
     } else if (uid != app.shown) {
         show_message(uid);
+    } else if (event == UI_ACTIVATE && app.cur >= 0 && app.cur == drafts_folder()) {
+        open_draft(uid);
     }
     send_menu();
 }
@@ -1251,7 +1289,7 @@ int main(void)
         return 1;
     }
     ui_watch_fd(fd, POLLIN, on_result, NULL);
-    compose_init(&(compose_hooks_t){ .say = say, .job_submitted = job_submitted });
+    compose_init(&(compose_hooks_t){ .say = say, .job_submitted = job_submitted, .quit = ui_quit });
     mail_conf_load(&app.conf);
     if (mail_password_load(app.pass, sizeof app.pass) < 0)
         fprintf(stderr, "mail: can't read the password file: %s\n", strerror(errno));

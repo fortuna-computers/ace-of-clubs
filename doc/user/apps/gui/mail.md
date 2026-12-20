@@ -3,7 +3,7 @@
 An e-mail client in a window, over IMAP (reading) and SMTP (sending). The
 Start menu has it under Internet > Mail. This page covers the window, the
 Options dialog, the folder and message lists, reading, the actions and
-writing messages (drafts on the server come in a later version).
+writing messages and drafts kept on the server.
 
 ## Usage
 
@@ -106,8 +106,19 @@ at most 6 MB.
 - **Save a copy in Sent** (Options) files the sent message in the Sent folder after
   the SMTP server took it; Gmail keeps its own copy, so it is off by default. If the
   copy or `\Answered` fails, the message was sent anyway and the status line says so.
-- **Closing** with changes (any field, the text or the attachments) asks "Discard this
-  message?". Quitting the program asks the same.
+- **Drafts.** **Save draft** (the button, or Message > Save draft, Ctrl+S) files the
+  message in the server's Drafts folder with the `\Draft` flag, To and Cc may be empty
+  (they must still be valid addresses). Saving again replaces the earlier copy: the
+  window deletes it, by its UID or, when the server does not report UIDs, by the
+  draft's Message-ID. A server with no Drafts folder leaves the button dimmed. Select
+  a message in the Drafts folder and press Enter (or double-click) to open it in
+  Compose, with its attachments fetched as for a forward; sending it deletes the draft.
+  Only the plain text of a draft comes back (a draft written in another program as HTML
+  shows without tags); a reply's `\Answered` flag is not set when its draft is sent.
+- **Closing** with changes (any field, the text or the attachments) asks "Save this
+  message as a draft?" when the server has a Drafts folder: Yes saves it and closes when
+  the server has it, No discards, Cancel stays. Without a Drafts folder the question is
+  "Discard this message?". Quitting the program asks the same.
 
 ## First run: Options
 

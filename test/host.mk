@@ -537,6 +537,10 @@ test_mail_reply_SRC   = ../programs/wm/mail/test/test_mail_reply.c ../programs/w
                         ../sdk/mail/mail_conn.c ../sdk/mail/mime.c ../sdk/util/b64.c ../sdk/util/net_util.c
 test_mail_reply_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include
 
+TESTS += test_mail_draft
+test_mail_draft_SRC   = ../programs/wm/mail/test/test_mail_draft.c ../programs/wm/mail/mail_draft.c ../sdk/mail/mime.c ../sdk/util/b64.c
+test_mail_draft_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/mail -I ../sdk/util
+
 TESTS += test_http
 test_http_SRC   = ../sdk/http/test/test_http.c ../sdk/http/http.c ../sdk/http/url.c
 test_http_FLAGS = -I ../sdk/http

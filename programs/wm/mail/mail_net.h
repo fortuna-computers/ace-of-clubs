@@ -25,6 +25,7 @@ typedef enum {
     NJ_MOVE,        // move one message to another folder
     NJ_DELETE,      // remove one message for good (EXPUNGE)
     NJ_SEND,        // SMTP the built message, then the copy in Sent and \Answered (17.4c4)
+    NJ_DRAFT,       // APPEND the built draft to the Drafts folder, then delete the older copy (17.4c5)
     NJ_ATTACH,      // one part of a message in memory, decoded (a forward's attachment); like PART, any generation
 } net_kind_t;
 
@@ -60,7 +61,12 @@ typedef struct {
     int port;
     char user[128];
     char pass[128];
-    struct net_send *send;  // SEND: what to build and send. The queue owns it from net_submit (net_send_free)
+    char draft_folder[256]; // SEND: the Drafts folder holding this message's draft ("": none) ...
+    uint32_t draft_uid;     // ... its UID (0: unknown) ...
+    char draft_id[320];     // ... and its Message-ID (searched for when the UID is unknown)
+    struct net_send *send;  // SEND, DRAFT: what to build and send. The queue owns it from net_submit (net_send_free)
+    // DRAFT: send (built with draft = true and its message_id), dest (the Drafts folder), uid (the UID of the copy saved
+    // before, 0: none). Its result's uid is the new copy's UID (0: the server did not say).
     // SEND also uses host, port, user, pass (the SMTP account; user is the envelope sender), folder and
     // uid (the message answered, uid 0: none; it gets \\Answered) and dest (the Sent folder for a copy, "": none).
 } net_job_t;

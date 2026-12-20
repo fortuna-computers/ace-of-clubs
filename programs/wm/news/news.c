@@ -346,10 +346,11 @@ static void start_job(char *url, job_kind kind, bool append, const char *label)
     }
     log_path(url, app.path, sizeof app.path);
     app.job = news_job_start(url, &app.msg_fd);
+    int err = errno;   // free and fprintf may change it
     free(url);
     if (app.job == NULL) {
-        fprintf(stderr, "news: %s: %s\n", app.path, strerror(errno));
-        status("Can't start the request: %s", strerror(errno));
+        fprintf(stderr, "news: %s: %s\n", app.path, strerror(err));
+        status("Can't start the request: %s", strerror(err));
         send_menu();
         return;
     }

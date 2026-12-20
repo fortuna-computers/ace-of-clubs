@@ -82,8 +82,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.12.1 en.m.wikipedia pages show no images. | plan: net-app-bugs | S | |
 | 18.14 Weather | | | — |
 | &nbsp;&nbsp;&nbsp;18.14.1 Adding a place hangs the application. | plan: net-app-bugs | M | |
-| 18.15 News | | | — |
-| &nbsp;&nbsp;&nbsp;18.15.1 After adding the key, the app shows "Can't start the request: Success". | plan: net-app-bugs | S | |
 | 18.16 Mail | | | — |
 | &nbsp;&nbsp;&nbsp;18.16.2 "Test connection" fails although the app can connect. | plan: mail-fixes | S | |
 | &nbsp;&nbsp;&nbsp;18.16.3 While an e-mail is loading, the body shows "Loading...". | plan: mail-fixes | S | |

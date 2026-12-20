@@ -108,8 +108,10 @@ static void close_pipes(news_job *j)
 news_job *news_job_start(const char *url, int *msg_fd)
 {
     news_job *j = calloc(1, sizeof *j);
-    if (j == NULL)
+    if (j == NULL) {
+        errno = ENOMEM;   // the allocator may leave errno alone
         return NULL;
+    }
     j->url = strdup(url);
     j->msg_pipe[0] = j->msg_pipe[1] = j->cancel_pipe[0] = j->cancel_pipe[1] = -1;
     int e;

@@ -31,7 +31,7 @@
 #define STD_CW 38
 #define STD_CH 24
 #define PROG_CW 36
-#define PROG_CH 26
+#define PROG_ROWS 6
 #define MAX_BUTTONS 40
 #define BASE_LINES 5          // HEX, DEC, OCT and BIN on two lines
 #define GROUPS_H (88 + 54 + 88 + 2 * GAP)   // Width, Sign and Base groups and the gaps
@@ -226,15 +226,19 @@ static void on_click(ui_widget *w, int event, void *arg, void *user)
     press((int)(intptr_t)user);
 }
 
+// Rows share grid_h evenly (the remainder spreads over the rows), so a grid can end exactly
+// where its neighbour does.
 static void add_buttons(ui_widget *parent, const button_def *defs, int n, int x0, int y0,
-                        int cw, int ch)
+                        int cw, int nrows, int grid_h)
 {
     for (int i = 0; i < n && app.nbuttons < MAX_BUTTONS; i++) {
         const button_def *d = &defs[i];
         int x = x0 + d->col * (cw + GAP);
-        int y = y0 + d->row * (ch + GAP);
+        int top = y0 + d->row * (grid_h + GAP) / nrows;
+        int bottom = y0 + (d->row + d->rows) * (grid_h + GAP) / nrows - GAP;
+        int y = top;
         int w = d->cols * cw + (d->cols - 1) * GAP;
-        int h = d->rows * ch + (d->rows - 1) * GAP;
+        int h = bottom - top;
         ui_widget *b = ui_button_new(parent, x, y, w, h, d->label);
         if (b == NULL)
             continue;
@@ -300,12 +304,12 @@ static void build_standard(ui_widget *root)
     app.display = ui_widget_new(root, display_proc, MARGIN, MARGIN, width, 28, 0);
     if (app.display != NULL)
         ui_widget_set_font(app.display, 2);
-    add_buttons(root, STD_BUTTONS, sizeof STD_BUTTONS / sizeof STD_BUTTONS[0], MARGIN, 44, cw, ch);
+    add_buttons(root, STD_BUTTONS, sizeof STD_BUTTONS / sizeof STD_BUTTONS[0], MARGIN, 44, cw, 6, 6 * ch + 5 * GAP);
 }
 
 static void build_programmer(ui_widget *root)
 {
-    const int cw = PROG_CW, ch = PROG_CH, left = MARGIN + 92 + MARGIN;
+    const int cw = PROG_CW, left = MARGIN + 92 + MARGIN;
     int width = left - MARGIN + 6 * cw + 5 * GAP;
     app.expr = ui_label_new(root, MARGIN, 4, width, 11, "");
     if (app.expr != NULL) {
@@ -318,7 +322,7 @@ static void build_programmer(ui_widget *root)
     for (int i = 0; i < BASE_LINES; i++)
         app.bases[i] = ui_label_new(root, MARGIN, 48 + i * 14, width, 14, "");
     add_radio_groups(root, MARGIN, 124);
-    add_buttons(root, PROG_BUTTONS, sizeof PROG_BUTTONS / sizeof PROG_BUTTONS[0], left, 124, cw, ch);
+    add_buttons(root, PROG_BUTTONS, sizeof PROG_BUTTONS / sizeof PROG_BUTTONS[0], left, 124, cw, PROG_ROWS, GROUPS_H);
 }
 
 // ---- Windows ----------------------------------------------------------------------

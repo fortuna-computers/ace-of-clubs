@@ -57,7 +57,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 18.1 Calculator | | | — |
-| &nbsp;&nbsp;&nbsp;18.1.1 Programmer mode: the buttons do not reach the bottom of the window, leaving empty space; make each button taller to fill it. | plan: calc-buttons | S | |
 | 18.2 File manager | | | — |
 | &nbsp;&nbsp;&nbsp;18.2.1 Icons per file type, one color each, classified by the program that opens the file (mp3 and wav share one icon), so they differ from folders. Placeholders to be replaced later. | plan: files-types-sort | S | |
 | &nbsp;&nbsp;&nbsp;18.2.2 The Modified column does not show all characters. | plan: files-types-sort | S | |

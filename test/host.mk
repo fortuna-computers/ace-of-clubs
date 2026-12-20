@@ -435,6 +435,16 @@ test_weather_chart_geom_SRC   = ../programs/wm/weather/test/test_weather_chart_g
 test_weather_chart_geom_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather
 test_weather_chart_geom_LDLIBS = -lm
 
+TESTS += test_news_api
+test_news_api_SRC   = ../programs/wm/news/test/test_news_api.c ../programs/wm/news/news_api.c ../sdk/cjson/cJSON.c
+test_news_api_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/news -I ../sdk/cjson
+
+TESTS += test_news_job
+test_news_job_SRC   = ../programs/wm/news/test/test_news_job.c ../programs/wm/news/news_job.c \
+                      ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_pool.c ../sdk/http/http_cookie.c ../sdk/http/url.c ../sdk/util/net_util.c
+test_news_job_LIBS  = $(B)/libz.a
+test_news_job_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/wm/news -I ../sdk/zlib/include -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread
+
 TESTS += test_wiki_api
 test_wiki_api_SRC   = ../programs/wm/wiki/test/test_wiki_api.c ../programs/wm/wiki/wiki_api.c ../sdk/cjson/cJSON.c
 test_wiki_api_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki -I ../sdk/cjson

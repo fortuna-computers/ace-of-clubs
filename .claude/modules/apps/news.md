@@ -8,6 +8,15 @@ Platform API (`content.guardianapis.com`, JSON through cJSON). Behavior:
 
 (Written by 17.16a and extended by each 17.16 subtask.)
 
+- `programs/wm/news/news_api.[ch]` (17.16a): pure. The sections table, URL builders
+  (`news_url_list`, `news_url_article`), JSON readers on cJSON (`news_parse_list`,
+  `news_parse_article`), `news_id_from_url`.
+- `programs/wm/news/news_job.[ch]` (17.16a): one request on a worker thread (`http_run`), messages
+  through a pipe, cancel pipe, a 1 MB cap; the HTTP status passes through (4xx too).
+- `programs/wm/news/test/`: `test_news_api.c` with `fixtures/` (hand-written from the API's
+  documented shape: the `test` key answered 401 on 2026-12-19, so no real answer could be fetched;
+  compare with a real one once a key exists), `test_news_job.c` (loopback server).
+
 ## Decisions
 
 - **2026-12-19, Guardian news (17.16).** Andre's choices:

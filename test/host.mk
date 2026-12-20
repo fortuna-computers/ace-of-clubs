@@ -319,6 +319,15 @@ test_ssh_proto_SRC   = ../programs/sh/ssh/test/test_ssh_proto.c ../programs/sh/s
 test_ssh_proto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/ssh -I ../programs/lib/ssh -I ../sdk/util -I ../sdk/monocypher
 test_ssh_proto_LIBS  = $(B)/libmonocypher.a
 
+TESTS += test_sshd_proto
+test_sshd_proto_SRC   = ../programs/lib/ssh/test/test_sshd_proto.c ../programs/lib/ssh/sshd_proto.c \
+                        ../programs/lib/ssh/hostkey_file.c ../programs/sh/ssh/ssh_proto.c ../programs/sh/ssh/ssh_conn.c \
+                        ../programs/lib/ssh/sha256.c ../programs/lib/ssh/wire.c ../programs/lib/ssh/cipher.c \
+                        ../programs/lib/ssh/kex.c ../programs/lib/ssh/ssh_packet.c ../sdk/util/b64.c \
+                        ../programs/lib/ssh/fingerprint.c
+test_sshd_proto_FLAGS = -D_DEFAULT_SOURCE -I ../programs/lib/ssh -I ../programs/sh/ssh -I ../sdk/util -I ../sdk/monocypher
+test_sshd_proto_LIBS  = $(B)/libmonocypher.a
+
 TESTS += test_ssh_args
 test_ssh_args_SRC   = ../programs/sh/ssh/test/test_ssh_args.c ../programs/sh/ssh/ssh_args.c ../programs/sh/ssh/ssh_escape.c
 test_ssh_args_FLAGS = -I ../programs/sh/ssh

@@ -113,3 +113,23 @@ int hostkey_verify(kex_bytes_t k_s, kex_bytes_t sig_blob, const uint8_t h[SHA256
         return -1;
     return crypto_ed25519_check(sig, pub, h, SHA256_LEN) == 0 ? 0 : -1;
 }
+
+int hostkey_blob(const uint8_t pk[32], uint8_t *blob, size_t cap)
+{
+    wire_writer_t w;
+    wire_writer_init(&w, blob, cap);
+    put_cstring(&w, "ssh-ed25519");
+    put_string(&w, pk, 32);
+    return w.error ? -1 : (int)w.len;
+}
+
+int hostkey_sign(const uint8_t sk[64], const uint8_t h[SHA256_LEN], uint8_t *blob, size_t cap)
+{
+    uint8_t sig[64];
+    crypto_ed25519_sign(sig, sk, h, SHA256_LEN);
+    wire_writer_t w;
+    wire_writer_init(&w, blob, cap);
+    put_cstring(&w, "ssh-ed25519");
+    put_string(&w, sig, sizeof sig);
+    return w.error ? -1 : (int)w.len;
+}

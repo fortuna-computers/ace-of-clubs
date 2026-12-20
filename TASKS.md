@@ -50,7 +50,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.15e `wiki`: images. | plan: wiki-more | M |  |
 | 17.20 News agent for newsgroups (NNTP, Usenet): a program that reads articles from a news server, in the `[Internet]` menu (Andre, 2026-12-19). |  |  |  |
 | 14.12 SSH server `sshd` (was 8.7): our own on the client's code (shared `programs/lib/ssh/`), Ed25519 key and password login, shell/exec, SFTP for `scp`/`sftp`; decisions in modules/kernel/networking.md "SSH server (14.12) planned". | ✅ | a: S, b1: M, b2: M, c: M, d: M, e: S |  |
-| &nbsp;&nbsp;&nbsp;14.12b1 Server engine: transport, server-side key exchange, host-key signing, OpenSSH key file format; host tests against the client engine. | plan: sshd-engine | M |  |
 | &nbsp;&nbsp;&nbsp;14.12b2 Server engine: publickey and password login, session channel (pty, shell, exec, subsystem, exit status). | plan: sshd-engine | M |  |
 | &nbsp;&nbsp;&nbsp;14.12c `sshd` program: poll loop, pty and pipe sessions, host key and `authorized_keys`, service entry, board tests from the Pi; `doc/user/apps/shell/sshd.md`. | plan: sshd | M |  |
 | &nbsp;&nbsp;&nbsp;14.12d SFTP v3 engine, host-tested. | plan: sftp | M |  |

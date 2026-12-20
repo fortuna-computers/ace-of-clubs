@@ -88,6 +88,15 @@ User page: `doc/user/apps/shell/ssh.md`. Decisions: the "SSH client (8.12) plann
 - `programs/sh/ssh/ssh.c` (8.12c): the program: connect, host-key question and known_hosts file I/O, prompts (own raw-mode reader), poll loop, exit status. Stack 16 KB in `rom.cmake` (peak not measured); Monocypher built with `-w` there.
 - Tests: `test_ssh_args.c` (host), `test/board/ssh.t` (loopback errors), `test/board/test_ssh.py` (a private non-root sshd on the Pi, port 2222, over Wi-Fi: every login fails by design; covers kex, host keys, prompts, Ctrl-C, changed key, no common algorithm, no terminal).
 
+## SSH server (14.12, in progress)
+
+Engine only so far (14.12b1, 2026-12-20); the program is 14.12c. Decisions: "SSH server (14.12) planned" below.
+
+**Code map**
+- `programs/lib/ssh/sshd_proto.c/.h`: the I/O-free SSH-2 server engine's transport (version exchange, KEXINIT choice, ECDH reply signed by the host key, NEWKEYS, `ssh-userauth` service); public calls and events mirror the client's (`sshd_new`, `sshd_feed`, `sshd_output`, `sshd_next_event`...). `sshd_int.h` holds its state and message numbers. Login and the channel come in 14.12b2.
+- `programs/lib/ssh/hostkey_file.c/.h`: OpenSSH's unencrypted Ed25519 private key file and the `ssh-ed25519 AAAA...` public line (`hk_format_private`, `hk_parse_private`, `hk_format_public`); pure. `kex.c` got `hostkey_blob` and `hostkey_sign`.
+- `programs/lib/ssh/test/test_sshd_proto.c`: host test: the client engine against the server (chunks of 1, 7, 4096), a hand-built peer for the refusals, and the key file (fixtures made by `ssh-keygen`).
+
 ## Decisions
 
 Moved from DECISIONS.md (2026-12-13); new entries for this module go here.

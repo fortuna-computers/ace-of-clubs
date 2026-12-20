@@ -6,6 +6,7 @@
 // empty stdin (a pipe whose write end is closed at once), the WM's stderr
 // as its stdout and stderr, and a process group of its own (Ctrl-C at the
 // terminal isn't for it). The WM ends the ones still running when it quits.
+#include <sys/utsname.h>
 #include "wm.h"
 #include "wm_saver.h"
 #include "wm_art_data.h"
@@ -234,9 +235,17 @@ static int upload_about_card(void)
 
 static void about(void)
 {
-    static const char *const lines[] = { "Ace of Clubs", "by Andre Wagner",
-                                         "https://github.com/fortuna-computers/ace-of-clubs",
-                                         "Card art: David Bellot (LGPL)" };
+    // The version line comes from uname(): release and "<git hash> <build date>".
+    static char version[sizeof(struct utsname) + 16];
+    struct utsname u;
+    if (uname(&u) == 0) {
+        snprintf(version, sizeof version, "Version %s (%s)", u.release, u.version);
+    } else {
+        wm_log("About: uname: %s", strerror(errno));
+        snprintf(version, sizeof version, "Version unknown");
+    }
+    const char *lines[] = { "Ace of Clubs", version, "by Andre Wagner",
+                            "https://github.com/fortuna-computers/ace-of-clubs" };
     dialog_open("About Ace of Clubs", lines, 4, NULL, NULL, NULL, ABOUT_W, ABOUT_H, upload_about_card());
 }
 

@@ -73,6 +73,17 @@ def test_mbasic_and_drive_b(b):
 
 
 @guarded
+def test_backspace_erases_in_mbasic(b):
+    start = start_cpm(b)
+    cpm(b, "MBASIC\r", r"Ok", start, timeout=30)
+    b.send("PRINT 1X")
+    b.send("\x7f")                      # what term's Backspace sends
+    cpm(b, "2\r", r"\b12\b", start)   # PRINT 1X would end in a Syntax error
+    cpm(b, "SYSTEM\r", r"A0>", start)
+    leave(b, start)
+
+
+@guarded
 def test_drive_a_is_read_only(b):
     start = start_cpm(b)
     cpm(b, "MBASIC\r", r"Ok", start, timeout=30)

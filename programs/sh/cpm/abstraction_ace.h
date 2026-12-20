@@ -603,6 +603,12 @@ static void _leave_now(void) {
     exit(0);
 }
 
+/* The terminal sends DEL (0x7F) for Backspace. CP/M's console erases on screen only for ^H
+   (0x08); programs such as MBASIC treat 0x7F as "rubout" and echo the deleted character. */
+static int _key(int c) {
+    return c == 0x7F ? 0x08 : c;
+}
+
 static int _kbhit(void) {
     struct pollfd pfds[1];
 
@@ -621,7 +627,7 @@ static int _kbhit(void) {
     pfds[0].events = POLLIN;
     if (poll(pfds, 1, 0) != 1 || !(pfds[0].revents & POLLIN))
         return 0;
-    _pending = getchar();
+    _pending = _key(getchar());
     if (_pending == EOF || _pending == KEY_LEAVE)
         _leave_now();
     return 1;
@@ -632,7 +638,7 @@ static uint8 _getch(void) {
     _pending = -1;
     if (c < 0) {
         fflush(stdout);
-        c = getchar();
+        c = _key(getchar());
     }
     if (c == EOF || c == KEY_LEAVE) /* EOF: the terminal went away */
         _leave_now();

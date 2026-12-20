@@ -61,6 +61,12 @@ Type `EXIT` at the prompt (RunCPM's `EXIT.COM` on A:) to return to the shell. Ct
 leaves at once, whatever CP/M is doing. Ctrl-C is CP/M's (it breaks a BASIC program or
 restarts the command processor), so it does not stop `cpm`.
 
+### Backspace
+
+Backspace sends DEL (0x7F) from the terminal; `cpm` hands it to CP/M as ^H (0x08), the
+code CP/M programs (MBASIC, the command processor, `ED`, WordStar) erase with. Without
+that, MBASIC echoed the deleted character instead of erasing it.
+
 ### Speed
 
 The emulator runs a 30000-iteration `FOR` loop in MBASIC in about 3 seconds, about as

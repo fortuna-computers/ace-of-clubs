@@ -116,6 +116,9 @@ def check_c(code, build, n):
     elif re.search(r'#\s*include\s*[<"]ftp\.h[>"]', code):
         libs = "$(ACE_FTP)"
         extra = ""
+    elif re.search(r'#\s*include\s*[<"]rss\.h[>"]', code):
+        libs = "$(ACE_RSS)"
+        extra = ""
     elif re.search(r'#\s*include\s*[<"]service\.h[>"]', code):
         libs = "$(ACE_SERVICE)"
         extra = ""

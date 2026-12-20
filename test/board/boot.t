@@ -41,7 +41,7 @@ $ ls /sys/demos/uidemo /sys/demos/catch/main.lua
 /sys/demos/uidemo
 
 $ ls /sys | grep -c .
-15
+16
 
 $ ls /sys | grep -x -e README -e demos -e doc -e etc -e games -e init -e lualib -e sh -e tests -e tests.tgz -e wm | grep -c .
 11
@@ -72,7 +72,7 @@ $ head -1 /sys/doc/README.md
 $ ls /sys/doc/user/apps/gui | head -3
 README.md
 calc.md
-files.md
+chip8.md
 
 # the documentation's pictures are in the ROM too (17.6d)
 $ ls /sys/doc/developer/gui/img/ui-areas.png

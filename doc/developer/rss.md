@@ -147,4 +147,14 @@ int print_titles(FILE *f)
     rss_free(d);
     return 0;
 }
+
+int main(int argc, char **argv)
+{
+    FILE *f = argc > 1 ? fopen(argv[1], "r") : stdin;
+    if (!f) {
+        perror(argv[1]);
+        return 1;
+    }
+    return print_titles(f) == 0 ? 0 : 1;
+}
 ```

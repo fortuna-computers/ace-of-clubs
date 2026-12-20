@@ -20,6 +20,7 @@ source load-esp32.sh     # in kernel/
 | `make size` | memory usage |
 | `make test` | host unit tests that changed, and the SDK checks |
 | `make test-all` | every host unit test, whether or not it changed |
+| `make art` | the UI art sheet into C files ([File formats](../developer/formats.md#ui-art-sheet)); needs Pillow |
 | `make examples-test` | the inline examples of `doc/` |
 | `make board-test` | the board test battery over the UART |
 | `make board-test-off` | turn test mode off and reboot (for a board a killed run left in it) |

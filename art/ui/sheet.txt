@@ -1,0 +1,94 @@
+# The UI art sheet's index (task 9.15): name group x y w h. See doc/developer/formats.md.
+# A rectangle is the image's pixels; whatever lies outside every rectangle is ignored.
+
+# wm
+ace wm 0 0 12 14
+wins wm 14 0 11 9
+fan wm 27 0 13 9
+speaker wm 42 0 13 9
+wave1 wm 57 0 13 9
+wave2 wm 72 0 13 9
+wave3 wm 87 0 13 9
+muted wm 102 0 13 9
+headphones wm 117 0 13 9
+about_card wm 132 0 72 105
+close_box wm 206 0 10 10
+minimize_box wm 218 0 10 10
+maximize_box wm 230 0 10 10
+restore_box wm 242 0 10 10
+
+# gopher
+gopher_dir gopher 0 107 12 12
+gopher_txt gopher 14 107 12 12
+gopher_search gopher 28 107 12 12
+gopher_www gopher 42 107 12 12
+gopher_err gopher 56 107 12 12
+gopher_bin gopher 70 107 12 12
+gopher_img gopher 84 107 12 12
+gopher_snd gopher 98 107 12 12
+gopher_tel gopher 112 107 12 12
+gopher_cso gopher 126 107 12 12
+gopher_unknown gopher 140 107 12 12
+
+# ui
+drive ui 0 121 16 16
+folder ui 18 121 16 16
+file ui 36 121 16 16
+exec ui 54 121 16 16
+home ui 72 121 16 16
+ram ui 90 121 16 16
+info ui 108 121 32 32
+warning ui 142 121 32 32
+error ui 176 121 32 32
+question ui 210 121 32 32
+check_mark ui 244 121 7 7
+radio_dot ui 0 155 5 5
+
+# player
+pl_prev player 0 162 11 10
+pl_next player 13 162 11 10
+pl_play player 26 162 11 10
+pl_pause player 39 162 11 10
+pl_stop player 52 162 11 10
+pl_eject player 65 162 11 10
+pl_state_play player 78 162 7 7
+pl_state_pause player 87 162 7 7
+pl_state_stop player 96 162 7 7
+
+# weather
+wx_clear_16 weather 0 174 16 16
+wx_clear_16_night weather 18 174 16 16
+wx_clear_32 weather 36 174 32 32
+wx_clear_32_night weather 70 174 32 32
+wx_partly_16 weather 104 174 16 16
+wx_partly_16_night weather 122 174 16 16
+wx_partly_32 weather 140 174 32 32
+wx_partly_32_night weather 174 174 32 32
+wx_cloudy_16 weather 208 174 16 16
+wx_cloudy_32 weather 0 208 32 32
+wx_fog_16 weather 34 208 16 16
+wx_fog_32 weather 52 208 32 32
+wx_drizzle_16 weather 86 208 16 16
+wx_drizzle_32 weather 104 208 32 32
+wx_rain_16 weather 138 208 16 16
+wx_rain_32 weather 156 208 32 32
+wx_freezing_16 weather 190 208 16 16
+wx_freezing_32 weather 208 208 32 32
+wx_snow_16 weather 0 242 16 16
+wx_snow_32 weather 18 242 32 32
+wx_showers_16 weather 52 242 16 16
+wx_showers_32 weather 70 242 32 32
+wx_storm_16 weather 104 242 16 16
+wx_storm_32 weather 122 242 32 32
+wx_digit_0 weather 156 242 16 24
+wx_digit_1 weather 174 242 16 24
+wx_digit_2 weather 192 242 16 24
+wx_digit_3 weather 210 242 16 24
+wx_digit_4 weather 228 242 16 24
+wx_digit_5 weather 0 276 16 24
+wx_digit_6 weather 18 276 16 24
+wx_digit_7 weather 36 276 16 24
+wx_digit_8 weather 54 276 16 24
+wx_digit_9 weather 72 276 16 24
+wx_digit_minus weather 90 276 16 24
+wx_digit_degree weather 108 276 16 24

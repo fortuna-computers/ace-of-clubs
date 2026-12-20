@@ -59,6 +59,9 @@ Other parts of screenshots (12.3b): the program `programs/sh/screenshot/screensh
 `sdk/ui/` (the widget library, whose Code map is in [ui.md](ui.md)):
 - `ui_context.c`: the library side of popup menus: `ui_popup_menu` sends `MENU_POPUP`, `MENU_POPUP_DONE` comes back as `UI_MENU` / `UI_MENU_CLOSED`; context-menu bubbling (`UI_MSG_CONTEXT`).
 
+UI art sheet (9.15; decisions in DECISIONS "UI art sheet (9.15)", plan `ui-art`):
+- `art/ui/sheet.png`, `sheet.txt` (index), `sheet.pal`, `guide.png`: every built-in image in one indexed PNG; `kernel/tools/art.py` (`make art`, tests in `test_art.py`) makes `sdk/ui/ui_art_data.*`, `programs/wm/{wm,gopherwin,player,weather}/*_art_data.*` (generated, committed; nothing uses them until 9.15b/c). `sdk/util/art.h`: the `art_image` type (9.15b adds `art.c`).
+
 ## Decisions
 
 Moved from DECISIONS.md (2026-12-13); new entries for this module go here.

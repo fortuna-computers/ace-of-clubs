@@ -92,7 +92,7 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: idf-env all check flash serial run monitor menuconfig size test test-all teal-check test-sdk examples-test board-test board-test-off bear netlist reset erase clean distclean
+.PHONY: idf-env art all check flash serial run monitor menuconfig size test test-all teal-check test-sdk examples-test board-test board-test-off bear netlist reset erase clean distclean
 
 idf-env:
 	@command -v idf.py > /dev/null || { \
@@ -151,6 +151,12 @@ SDK_TEST = $(abspath $(HOST_BUILD))/sdk
 # Board tests (test/board/README.md): drives sh over UART0 from this machine.
 board-test:
 	python3 ../test/board/run.py --uart '$(UART_PORT)' $(BOARD_TEST_ARGS)
+
+# The UI art sheet (art/ui/sheet.png) into the C files the programs embed, and its guide
+# picture. Needs Pillow; nothing else does (the C files are committed).
+art:
+	python3 -I tools/art.py import ../art/ui/sheet.png ../art/ui/sheet.txt
+	python3 -I tools/art.py guide ../art/ui/sheet.png ../art/ui/sheet.txt ../art/ui/guide.png
 
 # Turn test mode off and reboot, for a board a killed or failed board run left in it.
 board-test-off:

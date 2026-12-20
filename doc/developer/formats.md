@@ -76,6 +76,40 @@ range. The sheet is (characters per row x width) pixels wide and (rows x
 height) tall; one bit per pixel, 1 is ink, the leftmost pixel in bit 7, and each
 pixel row starts on a new byte.
 
+## UI art sheet
+
+Every built-in image of the system (the menu bar's icons, the About card, the title-bar boxes,
+the file and message-box icons, the check mark and radio dot, the Gopher, player and weather
+icons) is drawn in one picture, `art/ui/sheet.png`, so the look can be redrawn in a paint
+program. `make art` (in `kernel/`; needs Python 3 with Pillow, which nothing else needs) turns it
+into C files that are committed next to their users: `sdk/ui/ui_art_data.c`,
+`programs/wm/wm/wm_art_data.c`, `programs/wm/gopherwin/gopher_art_data.c`,
+`programs/wm/player/player_art_data.c` and `programs/wm/weather/weather_art_data.c` (each with a
+`.h`). Ordinary builds never read the sheet.
+
+The sheet is an 8-bit indexed PNG, 256 pixels wide, with the palette `art/ui/sheet.pal`
+(JASC-PAL, like [`sdk/ace.pal`](#the-palette)). A pixel inside an image is:
+
+| Index | Meaning |
+|---|---|
+| 0-15 | the card's color of that index |
+| 16 | transparent (pink in the sheet) |
+| 17 | ink: drawn in the color the program passes (the theme's, for a glyph that follows the theme) |
+
+Any other index inside an image is an error. An image that has transparent pixels may use at
+most 14 different colors from 0-15 if it also has ink, 15 if not. Pixels outside every image
+(the gutters) are ignored.
+
+`art/ui/sheet.txt` says where each image is: one line `name group x y w h` (`#` starts a
+comment). `group` is `ui`, `wm`, `gopher`, `player` or `weather` and picks the output file; a
+name is a C identifier, unique (the C object is `ART_` and the name in capitals). The images'
+sizes are fixed by the code that draws them: to change one, change the code too.
+
+`make art` also writes `art/ui/guide.png`: the sheet at 4x with each image outlined and named,
+to find your way. To redraw: edit `sheet.png` keeping the palette (indexed color, 256 entries),
+run `make art`; an error names the image and the pixel (`art: close_box (3,7): index 23 is not
+0-17`) and nothing is written.
+
 ## Games and projects
 
 - A **game** is a Lua script, or a folder with a `main.lua` (and its images and

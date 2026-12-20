@@ -69,7 +69,7 @@ endef
 
 # The widget library's sources for the ui host tests (sdk/ui/test/).
 UI_HOST_SRC = $(filter-out %/ui_backend_wm.c %/ui_fileicons.c,$(wildcard ../sdk/ui/ui_*.c))
-UI_INC      = -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client
+UI_INC      = -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client -I ../sdk/util
 
 libui_SRC   = $(UI_HOST_SRC) ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
 libui_FLAGS = -std=c2x -D_DEFAULT_SOURCE $(UI_INC)
@@ -960,7 +960,7 @@ test_ui_view_select_LDFLAGS = -fsanitize=undefined
 
 # --- Checks that are not a compiled test ------------------------------------
 
-CHECKS = mkrom screenshot luamanual vtdump examples-selftest sdk
+CHECKS = mkrom screenshot art luamanual vtdump examples-selftest sdk
 
 # mkrom.py refuses a duplicate name, a missing source and an image over --max-size.
 $(B)/mkrom.ok: tools/mkrom.py tools/test_mkrom.py fs/test/rom_fixture/manifest.txt $(wildcard fs/test/rom_fixture/*)
@@ -984,6 +984,11 @@ $(B)/mkrom.ok: tools/mkrom.py tools/test_mkrom.py fs/test/rom_fixture/manifest.t
 $(B)/screenshot.ok: tools/test_screenshot.py tools/screenshot.py
 	@if python3 -B tools/test_screenshot.py > $(B)/screenshot.log 2>&1; then echo "PASS screenshot"; touch $@; \
 	else echo "FAIL screenshot"; cat $(B)/screenshot.log; rm -f $@; exit 1; fi
+
+# art.py: the UI art sheet's importer (and the committed sheet against the committed C files).
+$(B)/art.ok: tools/test_art.py tools/art.py ../art/ui/sheet.png ../art/ui/sheet.txt $(wildcard ../sdk/ui/*_art_data.[ch] ../programs/wm/*/*_art_data.[ch])
+	@if python3 -B tools/test_art.py > $(B)/art.log 2>&1; then echo "PASS art"; touch $@; \
+	else echo "FAIL art"; cat $(B)/art.log; rm -f $@; exit 1; fi
 
 # lua-manual.py: conversion rules, and the committed pages' links and slugs.
 $(B)/luamanual.ok: tools/test_lua_manual.py tools/lua-manual.py $(wildcard ../doc/developer/lua/manual/*.md)

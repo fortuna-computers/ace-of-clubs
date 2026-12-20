@@ -50,3 +50,14 @@ A line the system cannot read is skipped, with a message on the debug console.
 The setting `<program>.text_theme` names the theme of a program (for example
 `mdview.text_theme = dark`; see [Configuration](configuration.md)). The programs do not read it
 yet: they start using themes one by one, each with a View > Theme... dialog.
+
+## The Theme dialog
+
+View > Theme... lists the themes (the built-in ones are marked) with a preview of the one you
+select. OK keeps it for that program; Cancel changes nothing.
+
+- **Edit...** changes the selected theme: a drop-down for each color, the font, the margin
+  and the spacing, with the preview following. **Save** replaces your theme; **Save as...**
+  asks for a name (a built-in theme is never changed: save it under a new name).
+- **Save as...** copies the selected theme under a new name.
+- **Delete** removes one of your themes (a built-in theme it replaced comes back).

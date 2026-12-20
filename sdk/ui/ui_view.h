@@ -169,3 +169,13 @@ int ui_view_images_from_files(ui_widget *w, const char *base_dir);
 // Not found: 0, nothing changes. -1 and errno (EINVAL: what empty or NULL,
 // or other flags).
 int ui_view_find(ui_widget *w, const char *what, unsigned flags);
+
+// ---- Text theme dialog (task 18.7.1c; needs libuiview, its preview is a ui_view) ----
+// The View > Theme... dialog of a program with a text view (ui_theme.h): the list of themes
+// (built-in ones marked), a live preview of the selected one, Edit... (colors, font, margin,
+// spacing, saved under a name), Save as... (a copy under a new name), Delete (your own themes
+// only), OK and Cancel. Blocking (ui_dialog_run). The selected theme starts as the program's
+// (ui_theme_for(prog, dflt)). With UI_ID_OK the pick is stored as <prog>.text_theme
+// (ui_theme_set_for) and copied into *out (may be NULL); *out is untouched otherwise. The
+// result, or -1 and errno (EINVAL: bad prog or dflt; ENOMEM).
+int ui_theme_dialog_run(ui_window *owner, const char *prog, const char *dflt, ui_text_theme *out);

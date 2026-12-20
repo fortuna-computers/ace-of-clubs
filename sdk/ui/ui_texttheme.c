@@ -269,6 +269,11 @@ static int slurp(const char *path, char *text)
     return 0;
 }
 
+bool ui_theme_is_yours(const char *name)
+{
+    return ui_theme_name_ok(name) && exists(sd_dir, name);
+}
+
 int ui_theme_load(const char *name, ui_text_theme *t)
 {
     if (t == NULL || !ui_theme_name_ok(name))

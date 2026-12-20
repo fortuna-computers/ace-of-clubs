@@ -1008,13 +1008,21 @@ test_ui_term_LDFLAGS = $(UI_LDFLAGS)
 # objects with it instead of linking libui.a.
 TESTS += test_ui_view
 test_ui_view_SRC     = ../sdk/ui/test/test_ui_view.c ../sdk/ui/test/fake_backend.c $(UI_HOST_SRC) \
-                     $(wildcard ../sdk/ui/view/*.c) ../sdk/md4c/md4c.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c \
+                     $(filter-out %/view_themedlg.c %/view_themeedit.c,$(wildcard ../sdk/ui/view/*.c)) ../sdk/md4c/md4c.c ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c \
                      ../sdk/image/image.c ../sdk/image/image_scale.c ../sdk/image/image_quant.c ../sdk/image/image_fvb.c ../sdk/image/image_jpeg.c ../sdk/image/image_png.c ../sdk/jpegdec/jpegdec.c ../sdk/spng/spng_ace.c ../sdk/stb/stb_image.c ../kernel/lib/path.c
 test_ui_view_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui -I ../sdk/ui/view $(UI_INC) -I ../sdk/md4c \
                      -I ../sdk/image -I ../sdk/stb -I ../sdk/jpegdec -I ../sdk/spng -I ../sdk/zlib/include -idirafter ../sdk/include -Dace_path_resolve=path_resolve -I ../kernel -DFIX_DIR=\"../programs/tests\"
 test_ui_view_LDFLAGS = -fsanitize=undefined $(UI_LDFLAGS)
 test_ui_view_LIBS    = $(B)/libz.a
 test_ui_view_LDLIBS  = -lm
+
+# The text theme dialog sits in the view library: same sources as test_ui_view.
+TESTS += test_ui_themedlg
+test_ui_themedlg_SRC     = ../sdk/ui/test/test_ui_themedlg.c $(filter-out ../sdk/ui/test/test_ui_view.c,$(test_ui_view_SRC)) ../sdk/ui/view/view_themedlg.c ../sdk/ui/view/view_themeedit.c ../sdk/ui/ui_texttheme.c
+test_ui_themedlg_FLAGS   = $(test_ui_view_FLAGS)
+test_ui_themedlg_LDFLAGS = $(test_ui_view_LDFLAGS)
+test_ui_themedlg_LIBS    = $(test_ui_view_LIBS)
+test_ui_themedlg_LDLIBS  = $(test_ui_view_LDLIBS)
 
 TESTS += test_ui_view_doc
 test_ui_view_doc_SRC     = ../sdk/ui/test/test_ui_view_doc.c ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c

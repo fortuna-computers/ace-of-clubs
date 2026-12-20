@@ -40,6 +40,10 @@ int ui_theme_list(char (*names)[UI_THEME_NAME_MAX], int max);
 // True when a built-in theme has that name (yours may have the same name and shadow it).
 bool ui_theme_is_builtin(const char *name);
 
+// True when you have a theme file of that name (/sd), whether or not a built-in one has the
+// same name: the themes ui_theme_delete can delete.
+bool ui_theme_is_yours(const char *name);
+
 // Loads a theme: /sd first, then /sys. 0, or -1 and ENOENT (neither file), EINVAL (bad name).
 int ui_theme_load(const char *name, ui_text_theme *t);
 

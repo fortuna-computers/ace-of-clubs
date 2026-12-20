@@ -1268,6 +1268,20 @@ static void keep_text(ui_widget *w, int event, void *arg, void *user)
     snprintf(box_text, sizeof box_text, "%s", t != NULL ? t : "");
 }
 
+static bool theme_dialog_ok;
+
+// Looks at the theme dialog while it is open, then destroys its owner.
+static void probe_theme_dialog(int id, void *user)
+{
+    (void)id;
+    if (wm_sync() == 0 && list()) {
+        wm_window_info *o = window_titled("uitest owner"), *w = window_titled("Theme");
+        theme_dialog_ok = o != NULL && w != NULL && w->modal && w->owner_window == o->id && w->focused &&
+                          w->r.x >= 0 && w->r.y >= 0 && w->r.x + w->r.w <= 640 && w->r.y + w->r.h <= 480;
+    }
+    ui_widget_destroy(user);
+}
+
 // The boxes' size is in a sane range and they are centered over their
 // owner; the blocking run returns what ends the box. (The _run forms hide
 // the box, so the timers here end boxes made by the async forms, which the
@@ -1318,6 +1332,16 @@ static void test_boxes(void)
     CHECK(ui_dialog_run(fd) == UI_ID_OK && strcmp(box_font, "2") == 0);
     pump(100);
     CHECK(wm_sync() == 0 && list() && windows_of(getpid()) == 1);
+
+    // The text theme dialog (18.7.1c): shown modal, owned, focused and on the screen; it ends
+    // with ECANCELED when its owner goes (nothing is stored: only OK writes the setting).
+    ui_timer(500, false, probe_theme_dialog, owner);
+    errno = 0;
+    CHECK(ui_theme_dialog_run(owner, "uitest", "light", NULL) == -1 && errno == ECANCELED);
+    CHECK(theme_dialog_ok);
+    owner = ui_window_new("uitest owner", 300, 200, 0);
+    CHECK(owner != NULL);
+    pump(200);
 
     // The file dialog (9.2.21), on the volumes' listing: modal, owned, focused, on the screen.
     ui_window *fl = ui_file_dialog(owner, UI_FILE_OPEN, "uitest file", "/", "All|*", NULL, NULL);

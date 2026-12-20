@@ -43,6 +43,8 @@ void kex_derive(const uint8_t k[KEX_KEY_LEN], const uint8_t h[SHA256_LEN],
 // 0 when sig_blob is a valid ssh-ed25519 signature of h by the key in k_s;
 // -1 when not, or either blob is malformed.
 int hostkey_verify(kex_bytes_t k_s, kex_bytes_t sig_blob, const uint8_t h[SHA256_LEN]);
+// The same over any data (the server checks a login signature with it, task 14.12b2).
+int hostkey_verify_data(kex_bytes_t k_s, kex_bytes_t sig_blob, const uint8_t *data, size_t n);
 
 // The server side (task 14.12b1). hostkey_blob writes K_S, the public key as
 // string "ssh-ed25519" + string pk[32], into blob (cap bytes); hostkey_sign

@@ -93,7 +93,8 @@ User page: `doc/user/apps/shell/ssh.md`. Decisions: the "SSH client (8.12) plann
 Engine only so far (14.12b1, 2026-12-20); the program is 14.12c. Decisions: "SSH server (14.12) planned" below.
 
 **Code map**
-- `programs/lib/ssh/sshd_proto.c/.h`: the I/O-free SSH-2 server engine's transport (version exchange, KEXINIT choice, ECDH reply signed by the host key, NEWKEYS, `ssh-userauth` service); public calls and events mirror the client's (`sshd_new`, `sshd_feed`, `sshd_output`, `sshd_next_event`...). `sshd_int.h` holds its state and message numbers. Login and the channel come in 14.12b2.
+- `programs/lib/ssh/sshd_proto.c/.h`: the I/O-free SSH-2 server engine's transport (version exchange, KEXINIT choice, ECDH reply signed by the host key, NEWKEYS, `ssh-userauth` service); public calls and events mirror the client's (`sshd_new`, `sshd_feed`, `sshd_output`, `sshd_next_event`...). `sshd_int.h` holds its state and message numbers.
+- `programs/lib/ssh/sshd_conn.c`: the server engine's login (`password`, `publickey` with the signature checked here, the program answers with `sshd_auth_reply`) and its one session channel (pty, shell, exec, subsystem answered with `sshd_request_reply`, data with flow control, `sshd_send`, `sshd_exit_status`, `sshd_close_channel`). Input is held (`s->hold`) while the program owes an answer. `kex.c` got `hostkey_verify_data`.
 - `programs/lib/ssh/hostkey_file.c/.h`: OpenSSH's unencrypted Ed25519 private key file and the `ssh-ed25519 AAAA...` public line (`hk_format_private`, `hk_parse_private`, `hk_format_public`); pure. `kex.c` got `hostkey_blob` and `hostkey_sign`.
 - `programs/lib/ssh/test/test_sshd_proto.c`: host test: the client engine against the server (chunks of 1, 7, 4096), a hand-built peer for the refusals, and the key file (fixtures made by `ssh-keygen`).
 

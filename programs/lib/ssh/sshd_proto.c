@@ -19,12 +19,14 @@ static const char comp_algs[] = "none";
 struct sd_ev {
     sd_ev_t *next;
     sshd_event_t ev;
-    char text[];
+    size_t used, cap;
+    bool secret;
+    char buf[];
 };
 
 // ---- failure, events ----
 
-static void sanitize(char *out, size_t cap, const uint8_t *p, size_t n)
+void sd_sanitize(char *out, size_t cap, const uint8_t *p, size_t n)
 {
     size_t i;
     for (i = 0; i < n && i + 1 < cap; i++) {
@@ -58,25 +60,80 @@ int sshd_fail(sshd_t *s, uint32_t code, const char *fmt, ...)
     return -1;
 }
 
-static int queue_closed(sshd_t *s, const uint8_t *text, size_t n)
+sd_ev_t *sd_ev_new(sshd_t *s, sshd_event_type_t type, size_t cap)
 {
-    sd_ev_t *it = calloc(1, sizeof *it + n + 1);
-    if (!it)
-        return sshd_fail(s, DISC_BY_APPLICATION, "out of memory");
-    sanitize(it->text, n + 1, text, n);
-    it->ev.type = SSHD_EV_CLOSED;
-    it->ev.text = it->text;
+    sd_ev_t *it = calloc(1, sizeof *it + cap);
+    if (!it) {
+        sshd_fail(s, DISC_BY_APPLICATION, "out of memory");
+        return NULL;
+    }
+    it->cap = cap;
+    it->ev.type = type;
     if (s->ev_tail)
         s->ev_tail->next = it;
     else
         s->ev_head = it;
     s->ev_tail = it;
+    return it;
+}
+
+sshd_event_t *sd_ev_of(sd_ev_t *it)
+{
+    return &it->ev;
+}
+
+void sd_ev_secret(sd_ev_t *it)
+{
+    it->secret = true;
+}
+
+static void *ev_room(sd_ev_t *it, size_t n)
+{
+    if (it->used + n > it->cap)
+        return NULL;   // the caller sized the event wrong
+    void *p = it->buf + it->used;
+    it->used += n;
+    return p;
+}
+
+const char *sd_ev_text(sd_ev_t *it, const uint8_t *p, size_t n)
+{
+    char *out = ev_room(it, n + 1);
+    if (!out)
+        return "";
+    sd_sanitize(out, n + 1, p, n);
+    return out;
+}
+
+const uint8_t *sd_ev_bytes(sd_ev_t *it, const uint8_t *p, size_t n)
+{
+    uint8_t *out = ev_room(it, n + 1);
+    if (!out)
+        return (const uint8_t *)"";
+    memcpy(out, p, n);
+    out[n] = 0;
+    return out;
+}
+
+static void ev_free(sd_ev_t *it)
+{
+    if (it && it->secret)
+        crypto_wipe(it->buf, it->cap);
+    free(it);
+}
+
+static int queue_closed(sshd_t *s, const uint8_t *text, size_t n)
+{
+    sd_ev_t *it = sd_ev_new(s, SSHD_EV_CLOSED, n + 1);
+    if (!it)
+        return -1;
+    it->ev.text = sd_ev_text(it, text, n);
     return 0;
 }
 
 bool sshd_next_event(sshd_t *s, sshd_event_t *ev)
 {
-    free(s->ev_given);
+    ev_free(s->ev_given);
     s->ev_given = s->ev_head;
     if (!s->ev_given)
         return false;
@@ -147,7 +204,7 @@ static int choose(sshd_t *s, wire_reader_t *r, const char *ours, const char *wha
     char chosen[64];
     if (!namelist_first_common((const char *)list, n, ours, strlen(ours), chosen, sizeof chosen)) {
         char offer[160];
-        sanitize(offer, sizeof offer, list, n);
+        sd_sanitize(offer, sizeof offer, list, n);
         return sshd_fail(s, DISC_KEY_EXCHANGE_FAILED, "no common %s: client offers %s", what, offer);
     }
     // RFC 4253 7: the guess is right when the client's first name is the one we'd pick.
@@ -289,7 +346,7 @@ static int got_service_request(sshd_t *s, wire_reader_t *r)
         return sshd_fail(s, DISC_PROTOCOL_ERROR, "bad SERVICE_REQUEST from client");
     if (s->st != SD_SERVICE || n != 12 || memcmp(name, "ssh-userauth", 12) != 0) {
         char what[64];
-        sanitize(what, sizeof what, name, n);
+        sd_sanitize(what, sizeof what, name, n);
         return sshd_fail(s, DISC_SERVICE_NOT_AVAILABLE, "service not available: %s", what);
     }
     wire_writer_t w = sd_pay_begin(s, MSG_SERVICE_ACCEPT);
@@ -329,15 +386,19 @@ static int dispatch(sshd_t *s, const uint8_t *pay, size_t n, uint32_t seq)
         return sshd_fail(s, DISC_KEY_EXCHANGE_FAILED, "client asked to rekey: not supported");
     if (msg == MSG_SERVICE_REQUEST)
         return got_service_request(s, &r);
-    wire_writer_t w = sd_pay_begin(s, MSG_UNIMPLEMENTED);   // login arrives in 14.12b2
+    if (s->st == SD_AUTH || s->st == SD_CONNECTED) {
+        int rc = sd_conn_packet(s, msg, &r);
+        if (rc <= 0)
+            return rc;
+    }
+    wire_writer_t w = sd_pay_begin(s, MSG_UNIMPLEMENTED);
     put_u32(&w, seq);
     return sd_pay_send(s, &w);
 }
 
-// Handles what the packet layer holds, until it runs out or the connection ends.
-static int process(sshd_t *s)
+int sd_process(sshd_t *s)
 {
-    while (s->st != SD_CLOSED && s->st != SD_DEAD) {
+    while (s->st != SD_CLOSED && s->st != SD_DEAD && !s->hold) {
         if (s->st == SD_VERSION) {
             int rc = pkt_version(&s->pkt, false);
             if (rc < 0)
@@ -406,10 +467,10 @@ void sshd_free(sshd_t *s)
     free(s->i_s);
     while (s->ev_head) {
         sd_ev_t *next = s->ev_head->next;
-        free(s->ev_head);
+        ev_free(s->ev_head);
         s->ev_head = next;
     }
-    free(s->ev_given);
+    ev_free(s->ev_given);
     free(s);
 }
 
@@ -421,7 +482,7 @@ int sshd_feed(sshd_t *s, const uint8_t *p, size_t n)
         return 0;
     if (pkt_feed(&s->pkt, p, n) != 0)
         return sshd_fail(s, DISC_BY_APPLICATION, "%s", s->pkt.error);
-    return process(s);
+    return sd_process(s);
 }
 
 size_t sshd_output(sshd_t *s, const uint8_t **p)

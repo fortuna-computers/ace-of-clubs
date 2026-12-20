@@ -105,13 +105,18 @@ static const uint8_t *ed25519_part(kex_bytes_t blob, size_t n)
     return part;
 }
 
-int hostkey_verify(kex_bytes_t k_s, kex_bytes_t sig_blob, const uint8_t h[SHA256_LEN])
+int hostkey_verify_data(kex_bytes_t k_s, kex_bytes_t sig_blob, const uint8_t *data, size_t n)
 {
     const uint8_t *pub = ed25519_part(k_s, 32);
     const uint8_t *sig = ed25519_part(sig_blob, 64);
     if (pub == NULL || sig == NULL)
         return -1;
-    return crypto_ed25519_check(sig, pub, h, SHA256_LEN) == 0 ? 0 : -1;
+    return crypto_ed25519_check(sig, pub, data, n) == 0 ? 0 : -1;
+}
+
+int hostkey_verify(kex_bytes_t k_s, kex_bytes_t sig_blob, const uint8_t h[SHA256_LEN])
+{
+    return hostkey_verify_data(k_s, sig_blob, h, SHA256_LEN);
 }
 
 int hostkey_blob(const uint8_t pk[32], uint8_t *blob, size_t cap)

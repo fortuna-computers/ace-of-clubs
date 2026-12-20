@@ -302,6 +302,7 @@ What the shell (3) needs from the kernel.
 - [x] 14.25b File Manager: `tmp` root with a RAM-chip icon, F5 rereads the drives (`fv_refresh_roots`, `fp_roots_diff`) (done 2026-12-17).
 - [x] 14.12a Shared SSH library `programs/lib/ssh/` (wire, cipher, kex, sha256, fingerprint, and the new packet layer `ssh_packet.[ch]` taken out of `ssh_proto.c`), built into `ssh` through `ACE_SSH_LIB` in `rom.cmake`; the client is unchanged (ssh.t and test_ssh.py pass); done 2026-12-20.
 - [x] 14.12b1 SSH server engine, transport: `programs/lib/ssh/sshd_proto.[ch]` (version, KEXINIT, curve25519 key exchange signed by the host key, strict KEX, `ssh-userauth` service), `hostkey_file.[ch]` (OpenSSH Ed25519 key file and public line), `hostkey_blob`/`hostkey_sign` in `kex.c`; `test_sshd_proto` runs the client engine against it; done 2026-12-20.
+- [x] 14.12b2 SSH server engine, login and session: `programs/lib/ssh/sshd_conn.c` (password and ed25519 publickey login with signature check, one session channel: pty, shell, exec, subsystem, data with flow control, window change, exit status), events and calls in `sshd_proto.h`, `hostkey_verify_data` in `kex.c`; host-tested against the client engine and hand-built packets; done 2026-12-20.
 
 ### 16. Bugs and improvements
 

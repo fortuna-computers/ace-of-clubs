@@ -1,5 +1,5 @@
 // Pseudo-terminals for programs (BSD's openpty): a program becomes a
-// terminal for others, as the GUI terminal does for sh. See doc/FEATURES.md.
+// terminal for others, as the GUI terminal does for sh.
 //
 // The master fd is the terminal's end: reading it gives what the programs
 // on the slave printed ('\n' arrives as "\r\n"), writing it is typing. The

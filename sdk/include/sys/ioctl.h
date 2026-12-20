@@ -1,7 +1,6 @@
 // ioctl for programs (the toolchain has no <sys/ioctl.h>): TIOCGWINSZ and
 // TIOCSWINSZ, the terminal's size (Linux's numbers), and on sockets FIONBIO
-// and FIONREAD (lwIP's numbers). Any other request fails with ENOTTY. See
-// doc/FEATURES.md.
+// and FIONREAD (lwIP's numbers). Any other request fails with ENOTTY.
 #pragma once
 
 struct winsize {

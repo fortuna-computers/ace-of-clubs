@@ -59,7 +59,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.1 Calculator | | | — |
 | 18.2 File manager | | | — |
 | &nbsp;&nbsp;&nbsp;18.2.1 Icons per file type, one color each, classified by the program that opens the file (mp3 and wav share one icon), so they differ from folders. Placeholders to be replaced later. | plan: files-types-sort | S | |
-| &nbsp;&nbsp;&nbsp;18.2.2 The Modified column does not show all characters. | plan: files-types-sort | S | |
 | &nbsp;&nbsp;&nbsp;18.2.3 Clicking a column header reorders the list (for example by Name or Size): a 18.2.3a `ui_list` header click event and sort arrow (sdk/ui), b Files sorts. | plan: files-types-sort | S+S | |
 | 18.3 Start menu | | | — |
 | &nbsp;&nbsp;&nbsp;18.3.1 About Ace of Clubs: remove the reference to the Card art; add the OS version: 18.3.1a `uname()` in the ABI and sbase `uname`, b the About box. | plan: uname | S+S | |

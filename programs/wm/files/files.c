@@ -698,6 +698,8 @@ static void on_lost(ui_widget *w, int event, void *arg, void *user)
 
 // ---- Start ----------------------------------------------------------------------------------------------------
 
+#define COL_PAD 2 // ui_list pads each cell by this much (ui_list.c PAD)
+
 static bool build(void)
 {
     ui_fileicons_upload();
@@ -714,8 +716,11 @@ static bool build(void)
         return false;
     ui_tree_set_icon_size(app.v.tree, 16, 16);
     ui_list_set_icon_size(app.v.list, 16, 16);
-    ui_list_column cols[] = { { "Name", 0, UI_ALIGN_LEFT }, { "Size", 70, UI_ALIGN_RIGHT },
-                              { "Modified", 110, UI_ALIGN_LEFT } };
+    // Widths follow the font: the widest text plus the padding on both sides of a cell.
+    int size_w = ui_text_width(app.v.list, "1023.9 KB") + 2 * COL_PAD;
+    int date_w = ui_text_width(app.v.list, "0000-00-00 00:00") + 2 * COL_PAD;
+    ui_list_column cols[] = { { "Name", 0, UI_ALIGN_LEFT }, { "Size", size_w, UI_ALIGN_RIGHT },
+                              { "Modified", date_w, UI_ALIGN_LEFT } };
     ui_list_set_columns(app.v.list, cols, 3);
     ui_on(app.v.tree, UI_EXPAND, on_expand, NULL);
     ui_on(app.v.tree, UI_CHANGED, on_tree_changed, NULL);

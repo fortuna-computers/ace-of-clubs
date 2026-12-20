@@ -488,3 +488,4 @@ What the shell (3) needs from the kernel.
 - [x] 18.1.1 Calculator Programmer mode: the key grid fills the height of the Base group (`add_buttons` in `programs/wm/calc/calc.c` splits the grid height over the rows); done 2026-12-20.
 - [x] 18.16.1 Mail showed Andre's name and address: not a bug (closed 2026-12-20). The firmware holds no personal data; the values are `mail.name` and `mail.user` in `/sd/etc/system.conf`, saved by the Options dialog (`config` shows where each setting comes from).
 - [x] 18.6.1 Commands `ps` (new, `programs/sh/ps/`, columns PID PPID STATE THR MEM NAME over `ace_proc_list`; host test `test_ps`) and `kill` (sbase's, added to `sbase_tools`); board checks in `sbase.t`; pages `ps.md`, `kill.md`; done 2026-12-20.
+- [x] 18.2.2 Files: the Size and Modified column widths come from the font (`ui_text_width` of the widest text plus the cell padding) in `programs/wm/files/files.c`, so the whole date shows in any font; done 2026-12-20.

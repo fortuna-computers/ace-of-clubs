@@ -51,7 +51,7 @@ static void test_urls(void)
 
     u = news_url_article(NULL, "k1", "world/2026/dec/19/x y");
     CHECK(u != NULL && strcmp(u, "https://content.guardianapis.com/world/2026/dec/19/x%20y?api-key=k1"
-                                 "&format=json&show-fields=headline,standfirst,byline,body") == 0);
+                                 "&format=json&show-fields=headline,standfirst,byline,main,body") == 0);
     free(u);
     CHECK(news_url_article(NULL, "k", "") == NULL);
 }
@@ -123,6 +123,7 @@ static void test_article(void)
     CHECK(strcmp(a.byline, "Ana Silva and Tom Reed") == 0);
     CHECK(strstr(a.body, "<a href=\"https://www.theguardian.com/world/2026/dec/18/other\">link</a>") != NULL);
     CHECK(strstr(a.body, "<p>Second paragraph.</p>") != NULL);
+    CHECK(strstr(a.main, "<img src=\"https://media.guim.co.uk/x/500.jpg\"") != NULL);
     CHECK(a.date == 1797674400);
     news_article_free(&a);
     CHECK(a.body == NULL);
@@ -132,7 +133,7 @@ static void test_article(void)
     j = fixture("article_bare.json", &len);
     CHECK(news_parse_article(j, len, &a, err, sizeof err) == 0);
     CHECK(strcmp(a.headline, "Only a title") == 0);
-    CHECK(a.standfirst[0] == '\0' && a.byline[0] == '\0' && a.body[0] == '\0');
+    CHECK(a.standfirst[0] == '\0' && a.byline[0] == '\0' && a.main[0] == '\0' && a.body[0] == '\0');
     CHECK(a.date == 1767323045);   // 2026-01-02T03:04:05Z
     news_article_free(&a);
     free(j);

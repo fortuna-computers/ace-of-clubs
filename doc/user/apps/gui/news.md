@@ -49,7 +49,11 @@ only puts a message on the status line.
   back to the selected section.
 - **Article:** selecting a headline shows its headline, standfirst, byline and date, the text and a
   link to theguardian.com. The last 20 articles stay in memory, so going back to one is instant.
-  Links open in the Web browser when `/sys/wm/web` is installed. Pictures are not shown yet.
+  The article's main picture comes before the text. Pictures are fetched one at a time after the
+  article (at most 40 an article, 1 MB a file; a 512 KB cache keeps the converted ones) and shown
+  at the window's width; one that can't be fetched or read stays as a placeholder (the reason is
+  in the log, `news: image URL: reason`). A link to another Guardian article opens in the window
+  itself; other links open in the Web browser when `/sys/wm/web` is installed.
 - **Status line:** `Loading World... 12 KB` while a request runs, then `30 headlines, 12 KB, 0.9 s`
   or the error.
 
@@ -75,5 +79,4 @@ with `nc -l`). The program logs one line per request on stderr, without the key:
 
 ## What it doesn't do
 
-Pictures in articles, Guardian links opened in the window itself, back and forward, an edition
-setting, and sections beyond the table above.
+Back and forward, an edition setting, a switch to turn pictures off, and sections beyond the table above.

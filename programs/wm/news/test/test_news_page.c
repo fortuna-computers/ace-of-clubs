@@ -73,6 +73,13 @@ int main(void)
     CHECK(strstr(h, "<i>") == NULL);
     free(h);
 
+    // The main picture goes between the rule and the body.
+    a.main = "<figure><img src=\"http://x/a.jpg\"></figure>";
+    h = news_page_html(&a, &n);
+    CHECK(strstr(h, "<hr><figure><img src=\"http://x/a.jpg\"></figure><p>Body</p>") != NULL);
+    through_view(h, n);
+    free(h);
+
     errno = 0;
     CHECK(news_page_html(NULL, NULL) == NULL && errno == EINVAL);
 

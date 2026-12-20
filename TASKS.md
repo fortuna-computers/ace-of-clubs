@@ -54,8 +54,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
 | 17.15 Wikipedia program `wiki` (GUI, `[Internet]`) on the MediaWiki API (JSON via cJSON), with a shared fetcher `sdk/http/http_fetch`; decisions in modules/apps/wiki.md "Wikipedia program (17.15)". | ✅ | a: S, b: M, c: M, d: M, e: M, f: M, g1: S, g2: M |  |
 | &nbsp;&nbsp;&nbsp;17.15e `wiki`: images. | plan: wiki-more | M |  |
-| 17.16 Guardian news program `news` (GUI, `[Internet]`) on the Guardian Open Platform API (JSON via cJSON); decisions in modules/apps/news.md "Guardian news (17.16)". Needs 17.15's cJSON subtask. | ✅ | a: M, b: M, c: S |  |
-| &nbsp;&nbsp;&nbsp;17.16c `news`: images, Guardian links open in place. | plan: news | S |  |
 | 17.20 News agent for newsgroups (NNTP, Usenet): a program that reads articles from a news server, in the `[Internet]` menu (Andre, 2026-12-19). |  |  |  |
 | 14.12 SSH server `sshd` (was 8.7): our own on the client's code (shared `programs/lib/ssh/`), Ed25519 key and password login, shell/exec, SFTP for `scp`/`sftp`; decisions in modules/kernel/networking.md "SSH server (14.12) planned". | ✅ | a: S, b1: M, b2: M, c: M, d: M, e: S |  |
 | &nbsp;&nbsp;&nbsp;14.12a Shared SSH library `programs/lib/ssh/` (crypto, wire, packet layer out of `ssh_proto.c`); `ssh` unchanged. | plan: sshd-engine | S |  |

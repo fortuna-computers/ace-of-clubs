@@ -21,7 +21,7 @@ char *news_url_article(const char *base, const char *key, const char *id);
 typedef struct { char *id, *title, *url, *trail; time_t date; } news_head;
 typedef struct { news_head *v; int n, page, pages; } news_list;
 typedef struct {
-    char *id, *url, *headline, *standfirst, *byline, *body;
+    char *id, *url, *headline, *standfirst, *byline, *main, *body;   // main: the picture (HTML)
     time_t date;
 } news_article;
 

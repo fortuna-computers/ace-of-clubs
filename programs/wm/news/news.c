@@ -20,9 +20,11 @@
 #include <unistd.h>
 #include <wm_client.h>
 
+#include "image.h"
 #include "news_api.h"
 #include "news_job.h"
 #include "news_page.h"
+#include "rss_images.h"
 #include "ui.h"
 #include "ui_view.h"
 #include "url.h"
@@ -41,6 +43,7 @@
 #define QUERY_MAX 256
 #define URL_MAX 1024
 #define CACHE_N 20
+#define IMAGE_MAX NEWS_MAX_ANSWER   // a picture file: the same cap as an answer
 #define MORE_ROW (-1)   // the data of the "More..." row
 
 #define HID_ESC 0x29
@@ -63,6 +66,11 @@ static struct {
     news_article cache[CACHE_N];   // the last articles, oldest replaced first
     int cache_next;
     char art_url[URL_MAX];         // the page's own URL: the base of its relative links
+    // The pictures of the article on screen (17.16c): the queue and cache are rss_images', the
+    // fetch one more news_job, one at a time, after the request that is not a picture.
+    rss_images *imgs;
+    news_job *ijob;
+    int imsg_fd, iwatch_id;
     // The request running, if any.
     news_job *job;
     int msg_fd, watch_id;
@@ -226,6 +234,8 @@ static const news_article *cache_put(news_article *a)
     return slot;
 }
 
+static void images_drop(void);
+static void images_pump(void);
 static void show_article(const news_article *a)
 {
     size_t n = 0;
@@ -234,6 +244,7 @@ static void show_article(const news_article *a)
         status("Can't show the article: %s", strerror(errno));
         return;
     }
+    images_drop();   // the old page's pictures
     snprintf(app.art_url, sizeof app.art_url, "%s", a->url);
     if (ui_view_set_html(app.view, html, n, "UTF-8") < 0)
         status("Can't show the article: %s", strerror(errno));
@@ -368,9 +379,17 @@ static void request_list(int page, bool append)
     start_job(url, JK_LIST, append, label);
 }
 
-static void request_article(const news_head *h)
+// The article id: from the cache, or fetched; label is what the status line calls it.
+static void open_article(const char *id, const char *label)
 {
-    start_job(news_url_article(app.base, app.key, h->id), JK_ARTICLE, false, h->title);
+    const news_article *a = cache_find(id);
+    if (a != NULL) {
+        drop_job();
+        show_article(a);
+        status("%s", label);
+        return;
+    }
+    start_job(news_url_article(app.base, app.key, id), JK_ARTICLE, false, label);
 }
 
 // The answer to the request, its HTTP status and body (NUL-ended).
@@ -444,23 +463,152 @@ static void on_msg(int fd, short revents, void *user)
     }
     free(body);
     send_menu();
+    images_pump();   // the pictures wait for the request that was running
+}
+
+// ---- Pictures -----------------------------------------------------------------------------------
+
+static void on_imsg(int fd, short revents, void *user);
+
+static void images_status(void)
+{
+    int done, total;
+    if (rss_images_progress(app.imgs, &done, &total))
+        status("Images %d/%d", done, total);
+}
+
+// Wait for the picture job's last message and finish it (the arguments as news_job_finish).
+static nj_kind end_ijob(char **body, size_t *len, int *st, char *err, size_t err_size, nj_kind last)
+{
+    nj_msg m = { last, 0 };
+    while (m.kind == NJ_PROGRESS)
+        if (read(app.imsg_fd, &m, sizeof m) != (ssize_t)sizeof m)
+            m.kind = NJ_FAILED;
+    ui_unwatch_fd(app.iwatch_id);
+    news_job_finish(app.ijob, body, len, st, err, err_size);
+    app.ijob = NULL;
+    app.iwatch_id = -1;
+    return m.kind;
+}
+
+// Forget the page's pictures: stop the fetch in flight and empty the queue.
+static void images_drop(void)
+{
+    if (app.ijob != NULL) {
+        news_job_cancel(app.ijob);
+        end_ijob(NULL, NULL, NULL, NULL, 0, NJ_PROGRESS);
+    }
+    rss_images_reset(app.imgs);
+}
+
+// Start the next queued picture, unless a job runs. A picture that can't even start fails here.
+static void images_pump(void)
+{
+    ri_req r;
+    while (app.ijob == NULL && app.job == NULL && rss_images_next(app.imgs, &r)) {
+        app.ijob = news_job_start(r.url, &app.imsg_fd);
+        if (app.ijob != NULL) {
+            app.iwatch_id = ui_watch_fd(app.imsg_fd, POLLIN, on_imsg, NULL);
+            images_status();
+            return;
+        }
+        fprintf(stderr, "news: image %s: %s\n", r.url, strerror(errno));
+        ui_view_image_failed(app.view, r.index);
+        rss_images_done(app.imgs, NULL, 0);
+    }
+}
+
+// A picture's job ended: convert it for the view (here, on the UI thread), then the next one.
+static void on_imsg(int fd, short revents, void *user)
+{
+    (void)fd;
+    (void)revents;
+    (void)user;
+    nj_msg m;
+    if (read(app.imsg_fd, &m, sizeof m) != (ssize_t)sizeof m)
+        m.kind = NJ_FAILED;
+    if (m.kind == NJ_PROGRESS)
+        return;
+    const ri_req *r = rss_images_running(app.imgs);
+    int index = r != NULL ? r->index : -1, max_w = r != NULL ? r->max_w : 0, max_h = r != NULL ? r->max_h : 0;
+    char url[URL_MAX] = "";
+    if (r != NULL)
+        snprintf(url, sizeof url, "%s", r->url);
+    char *data = NULL, err[256] = "";
+    size_t len = 0;
+    int st = 0;
+    nj_kind kind = end_ijob(&data, &len, &st, err, sizeof err, m.kind);
+    void *fvb = NULL;
+    size_t fvb_n = 0;
+    if (kind != NJ_DONE || data == NULL) {
+        if (err[0] == '\0')
+            snprintf(err, sizeof err, "failed");
+    } else if (st != 200) {
+        snprintf(err, sizeof err, "HTTP %d", st);
+    } else if (img_convert(data, len, max_w, max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS, &fvb, &fvb_n, NULL,
+                           NULL) < 0) {
+        snprintf(err, sizeof err, "can't decode it: %s", strerror(errno));
+    }
+    free(data);
+    if (fvb != NULL && ui_view_set_image(app.view, index, fvb, fvb_n) < 0) {
+        snprintf(err, sizeof err, "can't show it: %s", strerror(errno));
+        free(fvb);
+        fvb = NULL;
+    }
+    if (fvb == NULL) {
+        fprintf(stderr, "news: image %s: %s\n", url, err);
+        ui_view_image_failed(app.view, index);
+    } else {
+        fprintf(stderr, "news: image %s: %d, %zu bytes\n", url, st, len);
+    }
+    rss_images_done(app.imgs, fvb, fvb_n);
+    free(fvb);
+    images_status();
+    images_pump();
+}
+
+// The view wants a picture of the article: from the cache, or queued for the picture job.
+static void on_image(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    const ui_view_image_req *r = arg;
+    const void *fvb = NULL;
+    size_t n = 0;
+    const char *why = "";
+    ri_result res = rss_images_request(app.imgs, r->index, app.art_url, r->src, r->max_w, r->max_h, &fvb, &n, &why);
+    if (res == RI_QUEUED) {
+        images_pump();
+        return;
+    }
+    if (res == RI_HIT && ui_view_set_image(w, r->index, fvb, n) == 0)
+        return;
+    if (res == RI_FAIL)
+        fprintf(stderr, "news: image %s: %s\n", r->src, why);
+    ui_view_image_failed(w, r->index);
 }
 
 // ---- Links --------------------------------------------------------------------------------------
+
+// target as an absolute URL in abs: itself when it is one, else resolved against base_text.
+static bool resolve_link(const char *target, const char *base_text, char *abs, size_t size)
+{
+    if (strncmp(target, "http://", 7) == 0 || strncmp(target, "https://", 8) == 0) {
+        snprintf(abs, size, "%s", target);
+        return true;
+    }
+    url_t base, out;
+    return target[0] != '#' && base_text != NULL && base_text[0] != '\0' && url_parse(base_text, &base) == URL_OK
+           && url_resolve(&base, target, &out) == 0 && url_format(&out, abs, size) == 0;
+}
 
 // Open target (an absolute http(s) URL, or relative to base_text) in the browser.
 static void open_link(const char *target, const char *base_text)
 {
     char abs[URL_MAX];
-    if (strncmp(target, "http://", 7) == 0 || strncmp(target, "https://", 8) == 0) {
-        snprintf(abs, sizeof abs, "%s", target);
-    } else {
-        url_t base, out;
-        if (target[0] == '#' || base_text == NULL || base_text[0] == '\0' || url_parse(base_text, &base) != URL_OK
-            || url_resolve(&base, target, &out) != 0 || url_format(&out, abs, sizeof abs) != 0) {
-            status("Can't open %s", target);
-            return;
-        }
+    if (!resolve_link(target, base_text, abs, sizeof abs)) {
+        status("Can't open %s", target);
+        return;
     }
     if (access(WEB_PROG, X_OK) != 0) {
         status("No web browser installed (%s)", WEB_PROG);
@@ -488,7 +636,19 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     (void)w;
     (void)event;
     (void)user;
-    open_link(((const ui_view_link *)arg)->target, app.art_url);
+    const char *target = ((const ui_view_link *)arg)->target;
+    // A link to another Guardian article opens here, not in the browser (17.16c).
+    char abs[URL_MAX];
+    if (resolve_link(target, app.art_url, abs, sizeof abs)) {
+        char *id = news_id_from_url(abs);
+        if (id != NULL) {
+            open_article(id, id);
+            free(id);
+            send_menu();
+            return;
+        }
+    }
+    open_link(target, app.art_url);
 }
 
 static void select_section(int i)
@@ -523,14 +683,7 @@ static void on_heads(ui_widget *w, int event, void *arg, void *user)
     }
     int k = head_selected();
     if (k >= 0) {
-        const news_article *a = cache_find(app.heads.v[k].id);
-        if (a != NULL) {
-            drop_job();
-            show_article(a);
-            status("%s", app.heads.v[k].title);
-        } else {
-            request_article(&app.heads.v[k]);
-        }
+        open_article(app.heads.v[k].id, app.heads.v[k].title);
     }
     send_menu();
 }
@@ -700,6 +853,7 @@ static bool build(void)
     ui_on(app.search, UI_ACTIVATE, on_search, NULL);
     ui_on(app.go, UI_CLICKED, on_search, NULL);
     ui_on(app.view, UI_LINK, on_link, NULL);
+    ui_on(app.view, UI_IMAGE, on_image, NULL);
     ui_on(app.hsplit, UI_SPLIT_LAYOUT, on_split, NULL);
     ui_on(app.vsplit, UI_SPLIT_LAYOUT, on_split, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
@@ -734,6 +888,13 @@ int main(int argc, char **argv)
         return 1;
     }
     app.watch_id = -1;
+    app.iwatch_id = -1;
+    app.imgs = rss_images_new();
+    if (app.imgs == NULL) {
+        fprintf(stderr, "news: %s\n", strerror(errno));
+        ui_exit();
+        return 1;
+    }
     const char *base = getenv("NEWS_API_URL");
     app.base = base != NULL && base[0] != '\0' ? base : NULL;
     load_key();
@@ -747,6 +908,8 @@ int main(int argc, char **argv)
     ui_timer(300, false, first_request, NULL);
     ui_run();
     drop_job();
+    images_drop();
+    rss_images_free(app.imgs);
     news_list_free(&app.heads);
     for (int i = 0; i < CACHE_N; i++)
         news_article_free(&app.cache[i]);

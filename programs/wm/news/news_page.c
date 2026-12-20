@@ -80,6 +80,8 @@ char *news_page_html(const news_article *a, size_t *len)
         puts_(&b, "</i></p>");
     }
     puts_(&b, "<hr>");
+    if (a->main != NULL)
+        puts_(&b, a->main);   // the main picture comes before the text
     puts_(&b, a->body);
     if (a->url[0] != '\0') {
         puts_(&b, "<hr><p><a href=\"");

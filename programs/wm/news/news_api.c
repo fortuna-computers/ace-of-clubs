@@ -125,7 +125,7 @@ char *news_url_article(const char *base, const char *key, const char *id)
     sb_encoded(&b, id, 1);
     sb_str(&b, "?api-key=");
     sb_encoded(&b, key, 0);
-    sb_str(&b, "&format=json&show-fields=headline,standfirst,byline,body");
+    sb_str(&b, "&format=json&show-fields=headline,standfirst,byline,main,body");
     return sb_done(&b);
 }
 
@@ -283,6 +283,7 @@ void news_article_free(news_article *a)
     free(a->headline);
     free(a->standfirst);
     free(a->byline);
+    free(a->main);
     free(a->body);
     memset(a, 0, sizeof *a);
 }
@@ -306,6 +307,7 @@ int news_parse_article(const char *json, size_t len, news_article *out, char *er
     out->headline = str_of(f, "headline");
     out->standfirst = str_of(f, "standfirst");
     out->byline = str_of(f, "byline");
+    out->main = str_of(f, "main");
     out->body = str_of(f, "body");
     out->date = date_of(c, "webPublicationDate");
     // The headline falls back to the plain title.
@@ -315,7 +317,7 @@ int news_parse_article(const char *json, size_t len, news_article *out, char *er
     }
     cJSON_Delete(root);
     if (out->id == NULL || out->url == NULL || out->headline == NULL || out->standfirst == NULL
-        || out->byline == NULL || out->body == NULL) {
+        || out->byline == NULL || out->main == NULL || out->body == NULL) {
         news_article_free(out);
         set_err(err, err_size, "out of memory");
         return -1;

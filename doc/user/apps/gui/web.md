@@ -36,7 +36,7 @@ is cancelled with "page too large". A type that web can't show (an image, an arc
 note saying so.
 
 Click a link or Tab to it and press Enter. Links with `#name` scroll to that heading on the same
-page. A `gemini://` link or address opens the Gemini window. Links to other schemes (`mailto:`, `ftp:`) say so in the status line and do nothing. Back and
+page. A `gemini://` link or address opens the Gemini window, and a `gopher://` one the [Gopher window](gopher.md). Links to other schemes (`mailto:`, `ftp:`) say so in the status line and do nothing. Back and
 Forward keep the last 50 pages and the scroll position of each. The last ten pages (1 MB in
 all, a bigger page is not kept) are also kept in memory: Back and Forward show them at once, at
 their scroll position, with `From memory` in the status line and no network use; the pictures
@@ -90,6 +90,26 @@ size limit. The status line shows `Downloading ADDRESS... N KB` and then `Saved 
 page you were on stays. Stop (or loading another page) cancels the download and removes the partial
 file. Cancel in the dialog downloads nothing.
 
+## Bookmarks
+
+The **Bookmarks** menu lists the saved pages (the first 30; **More...** opens the full list).
+**Add Bookmark** (Ctrl+B) asks for a name, starting with the page's title, and saves the page's
+address. **Organize Bookmarks...** opens the list to rename, move, delete or open entries. They
+live in `~/.web-bookmarks` (the file is created by the first change; until then the list comes
+from `/sys/etc/web/bookmarks` if the system has one). At most 100. A bookmark to a `gopher://` or
+`gemini://` address opens the matching window.
+
+## Find
+
+**Edit > Find...** (Ctrl+F) searches the page's text; **Find Next** (F3) goes on. The status line
+says `Not found: TEXT` when there is no match.
+
+## View Source
+
+**File > View Source** writes the page as it came (after gzip, before layout) to
+`/tmp/web-source-N.html` and opens it in [Notepad](notepad.md). The file is removed when the
+Web window closes.
+
 ## Reader view
 
 Some pages are too heavy for the Ace: tables of layout, menus, advertisements. The **Reader**
@@ -113,12 +133,16 @@ the service refuses (a rate limit, a blocked site), its own answer is shown. The
 | Page > Stop | Esc | Cancels the load in progress. |
 | View > Load Images | | Shows or hides the pictures of pages (see Pictures). |
 | Page > Reader View | Ctrl+R | Switches the page to its reader view and back (see below). |
+| File > View Source | | Opens the page's HTML in Notepad. |
 | Page > Quit | Ctrl+Q | Closes the window. |
 | Go > Back | Alt+Left | The previous page. |
 | Go > Forward | Alt+Right | The next page. |
 | Go > Home | Alt+Home | The home page. |
 | Edit > Copy | Ctrl+C | Copies the selected text. |
 | Edit > Select All | Ctrl+A | Selects the whole page. |
+| Edit > Find... / Find Next | Ctrl+F / F3 | Searches the page. |
+| Bookmarks > Add Bookmark | Ctrl+B | Saves the page's address. |
+| Bookmarks > Organize Bookmarks... | | Edits the list. |
 
 ## Settings
 

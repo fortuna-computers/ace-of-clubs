@@ -28,6 +28,7 @@
 #include "web_cache.h"
 #include "web_img.h"
 #include "web_load.h"
+#include "web_marks.h"
 #include "web_pages.h"
 #include "web_util.h"
 
@@ -36,6 +37,7 @@
 #define TB_H 28
 #define ST_H 16
 #define HID_F5 0x3E
+#define HID_F3 0x3C
 #define HID_ESC 0x29
 #define HID_HOME 0x4A
 #define HID_RIGHT 0x4F
@@ -46,7 +48,9 @@
 #define SEARCH_DEFAULT "https://html.duckduckgo.com/html/?q=%s"
 #define READER_DEFAULT "https://r.jina.ai/"
 
-enum { M_LOC = 1, M_RELOAD, M_STOP, M_READER, M_QUIT, M_BACK, M_FWD, M_HOME, M_COPY, M_SELALL, M_IMAGES };
+enum { M_LOC = 1, M_RELOAD, M_STOP, M_READER, M_QUIT, M_BACK, M_FWD, M_HOME, M_COPY, M_SELALL, M_IMAGES,
+       M_SOURCE, M_FIND, M_FINDNEXT, M_BM_ADD, M_BM_ORG, M_BM_MORE,
+       M_BM_FIRST = 100 };   // M_BM_FIRST + i: the i-th bookmark in the menu
 
 static struct {
     ui_window *win;
@@ -76,6 +80,11 @@ static struct {
     bool push;                      // the finished load is a new history entry
     int scroll;                     // where to put the page when it shows
     char anchor[128];               // or the heading to scroll to ("" none)
+    char *src;                      // the body of a page the page cache did not keep (View Source)
+    size_t src_len;
+    char src_path[48];              // the View Source file, "" until one is written
+    ui_find_req find;               // the last Find, for F3
+    bool has_find;
 } app;
 
 static long long now_ms(void)
@@ -111,6 +120,7 @@ static void send_menu(void)
         { 0, 0, 0, 0, 0, "File" },
         { 1, 0, M_LOC, WM_MOD_CTRL, 'l', "Open Address..." },
         { 1, 0, M_READER, WM_MOD_CTRL, 'r', "Reader View" },
+        { 1, app.url[0] != '\0' ? 0 : WM_MENU_DISABLED, M_SOURCE, 0, 0, "View Source" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_QUIT, WM_MOD_CTRL, 'q', "Quit" },
         { 0, 0, 0, 0, 0, "View" },
@@ -125,8 +135,25 @@ static void send_menu(void)
         { 0, 0, 0, 0, 0, "Edit" },
         { 1, 0, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
         { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+        { 1, 0, M_FIND, WM_MOD_CTRL, 'f', "Find..." },
+        { 1, 0, M_FINDNEXT, 0, WM_KEY_HID(HID_F3), "Find Next" },
     };
-    ui_window_set_menu(app.win, items, sizeof items / sizeof items[0]);
+    const wm_menu_item marks[] = {
+        { 0, 0, 0, 0, 0, "Bookmarks" },
+        { 1, marks_usable() && app.url[0] != '\0' ? 0 : WM_MENU_DISABLED, M_BM_ADD, WM_MOD_CTRL, 'b',
+          "Add Bookmark" },
+        { 1, marks_usable() ? 0 : WM_MENU_DISABLED, M_BM_ORG, 0, 0, "Organize Bookmarks..." },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+    };
+    enum { NF = sizeof items / sizeof items[0], NM = sizeof marks / sizeof marks[0] };
+    wm_menu_item all[NF + NM + MARKS_MENU_MAX + 1];
+    int n = NF;
+    memcpy(all, items, sizeof items);
+    memcpy(all + n, marks, sizeof marks);
+    n += NM;
+    n += marks_menu_items(all + n, M_BM_FIRST, M_BM_MORE);
+    ui_window_set_menu(app.win, all, n);
 }
 
 static void sync_ui(void)
@@ -286,6 +313,22 @@ static void keep_page(const char *url, const char *type, const char *charset, co
         fprintf(stderr, "web: page not kept: %s\n", strerror(errno));
 }
 
+// View Source reads the page cache; a page it did not keep (an error, over 1 MB) is copied here.
+static void keep_source(const char *url, const char *body, size_t len)
+{
+    free(app.src);
+    app.src = NULL;
+    app.src_len = 0;
+    const web_hist_entry *e = web_hist_current(&app.hist);
+    if (e != NULL && strcmp(e->url, url) == 0 && web_pages_get(app.pages, e->id) != NULL)
+        return;
+    app.src = malloc(len + 1);
+    if (app.src == NULL)
+        return;
+    memcpy(app.src, body, len);
+    app.src_len = len;
+}
+
 static void show_result(web_result *res)
 {
     if (res->err != 0) {
@@ -301,6 +344,7 @@ static void show_result(web_result *res)
     shown(res->url, true, res->status);
     if (shown_ok && res->status < 400)
         keep_page(res->url, type, charset, body, res->body_len);
+    keep_source(res->url, body, res->body_len);
     report(res);
     web_img_settled(app.img);       // after report: its status line is the pictures'
 }
@@ -530,21 +574,32 @@ static void remember_scroll(void)
     web_hist_set_scroll(&app.hist, ui_view_scroll(app.md));
 }
 
-// A gemini:// address opens in the Gemini window, as gopherwin does (17.19d). false: url is not one.
-static bool open_gemini(const char *url)
+// Starts argv[0] in a process group of its own. 0, or the error.
+static int spawn(char *const argv[])
 {
-    while (isspace((unsigned char)*url))
-        url++;
-    if (strncasecmp(url, "gemini://", 9) != 0)
-        return false;
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
     posix_spawnattr_setflags(&at, POSIX_SPAWN_SETPGROUP);
     posix_spawnattr_setpgroup(&at, 0);
-    char *argv[] = { "/sys/wm/gemini", (char *)url, NULL };
     pid_t pid;
     int err = posix_spawn(&pid, argv[0], NULL, &at, argv, environ);
     posix_spawnattr_destroy(&at);
+    return err;
+}
+
+// A gemini:// address opens in the Gemini window (17.19d), a gopher:// one in the Gopher window
+// (17.5e2), as gopherwin does the other way. false: url is neither.
+static bool open_other(const char *url)
+{
+    while (isspace((unsigned char)*url))
+        url++;
+    const char *prog = strncasecmp(url, "gemini://", 9) == 0   ? "/sys/wm/gemini"
+                       : strncasecmp(url, "gopher://", 9) == 0 ? "/sys/wm/gopherwin"
+                                                               : NULL;
+    if (prog == NULL)
+        return false;
+    char *argv[] = { (char *)prog, (char *)url, NULL };
+    int err = spawn(argv);
     if (err != 0)
         say("Can't start %s: %s", argv[0], strerror(err));
     return true;
@@ -552,7 +607,7 @@ static bool open_gemini(const char *url)
 
 static void go_typed(const char *text)
 {
-    if (open_gemini(text))
+    if (open_other(text))
         return;
     char url[WEB_URL_MAX];
     if (web_input(text, app.search, url, sizeof url) < 0) {
@@ -647,6 +702,95 @@ static void do_reload(void)
         navigate(app.url, false, ui_view_scroll(app.md), "");
 }
 
+// ---- View Source, Find, Bookmarks -------------------------------------------------------------
+
+// Writes the current page's body to a file in /tmp and opens it in Notepad.
+static void view_source(void)
+{
+    const web_hist_entry *e = web_hist_current(&app.hist);
+    const web_page *pg = e != NULL ? web_pages_get(app.pages, e->id) : NULL;
+    const char *body = pg != NULL ? pg->body : app.src;
+    size_t len = pg != NULL ? pg->len : app.src_len;
+    if (body == NULL) {
+        say("No source to show%s%s", "", "");
+        return;
+    }
+    snprintf(app.src_path, sizeof app.src_path, "/tmp/web-source-%d.html", (int)getpid());
+    FILE *f = fopen(app.src_path, "wb");
+    bool ok = f != NULL && (len == 0 || fwrite(body, 1, len, f) == len);
+    if (f != NULL && fclose(f) != 0)
+        ok = false;
+    if (!ok) {
+        say("Can't write the source: %s%s", strerror(errno), "");
+        return;
+    }
+    char *argv[] = { "/sys/wm/notepad", app.src_path, NULL };
+    int err = spawn(argv);
+    if (err != 0)
+        say("Can't start %s: %s", argv[0], strerror(err));
+}
+
+static void find_run(const ui_find_req *r)
+{
+    if (ui_view_find(app.md, r->what, r->flags) != 1)
+        say("Not found: %s%s", r->what, "");
+}
+
+static void on_find(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)user;
+    if (event != UI_FIND)   // UI_DIALOG_DONE comes here too, with the result as its arg
+        return;
+    app.find = *(const ui_find_req *)arg;
+    app.has_find = true;
+    find_run(&app.find);
+}
+
+static void open_find(void)
+{
+    ui_find_req req;
+    if (app.has_find)
+        req = app.find;
+    else
+        memset(&req, 0, sizeof req);
+    req.action = UI_FIND_NEXT;
+    ui_find_dialog_run(app.win, false, &req, on_find, NULL);
+}
+
+static void find_again(void)
+{
+    if (app.has_find)
+        find_run(&app.find);
+    else
+        open_find();
+}
+
+static void open_bookmark(int i)
+{
+    const char *url = marks_url(i);
+    if (url != NULL)
+        go_typed(url);
+}
+
+static void add_bookmark(void)
+{
+    if (app.url[0] == '\0' || !marks_usable())
+        return;
+    char initial[BM_TITLE_MAX + 1];
+    marks_default_title(app.url, ui_view_title(app.md), initial, sizeof initial);
+    marks_add(app.win, app.url, initial);
+    send_menu();
+}
+
+static void organize_bookmarks(void)
+{
+    int pick = marks_organize(app.win);
+    send_menu();
+    if (pick >= 0)
+        open_bookmark(pick);
+}
+
 static void do_stop(void)
 {
     if (app.job == NULL)
@@ -672,7 +816,7 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     (void)event;
     (void)user;
     const char *target = ((const ui_view_link *)arg)->target;
-    if (open_gemini(target))
+    if (open_other(target))
         return;
     if (target[0] == '#') {
         ui_view_scroll_to_anchor(app.md, target + 1);     // ENOENT: nothing to do
@@ -778,6 +922,14 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_COPY: ui_widget_edit(app.md, UI_EDIT_COPY); break;
     case M_SELALL: ui_widget_edit(app.md, UI_EDIT_SELECT_ALL); break;
     case M_IMAGES: toggle_images(); break;
+    case M_SOURCE: view_source(); break;
+    case M_FIND: open_find(); break;
+    case M_FINDNEXT: find_again(); break;
+    case M_BM_ADD: add_bookmark(); break;
+    case M_BM_ORG: case M_BM_MORE: organize_bookmarks(); break;
+    default:
+        if (*(int *)arg >= M_BM_FIRST)
+            open_bookmark(*(int *)arg - M_BM_FIRST);
     }
 }
 
@@ -814,6 +966,7 @@ int main(int argc, char **argv)
         return 1;
     }
     web_hist_init(&app.hist);
+    marks_load();
     app.win = ui_window_new("Web", WIN_W, WIN_H, UI_RESIZABLE);
     if (app.win != NULL) {
         app.back = tool("<");
@@ -879,6 +1032,9 @@ int main(int argc, char **argv)
     web_pages_free(app.pages);
     http_pool_free(app.pool);
     free(app.req_body);
+    free(app.src);
+    if (app.src_path[0] != '\0')
+        unlink(app.src_path);
     web_hist_free(&app.hist);
     ui_exit();
     return 0;

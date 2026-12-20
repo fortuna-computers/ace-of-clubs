@@ -32,6 +32,7 @@
 #define HELP_PROG "/sys/wm/help"
 #define TERM_PROG "/sys/wm/term"
 #define GEMINI_PROG "/sys/wm/gemini"
+#define WEB_PROG "/sys/wm/web"
 #define HELP_PAGE "user/apps/gui/gopher.md"
 #define HOME_DEFAULT "gopher://gopher.floodgap.com/"
 #define WIN_W 640
@@ -650,9 +651,9 @@ static bool open_gemini(const char *url)
     return true;
 }
 
-// An `h` item: a gemini:// address opens in the Gemini window, a web address goes to the
-// clipboard (there is no browser yet).
-static void copy_web_link(const gopher_url_t *u)
+// An `h` item: a gemini:// address opens in the Gemini window, a web address in the browser
+// (17.5e2).
+static void open_web_link(const gopher_url_t *u)
 {
     char url[GOPHER_URL_MAX];
     if (strncmp(u->selector, "URL:", 4) == 0)
@@ -661,10 +662,10 @@ static void copy_web_link(const gopher_url_t *u)
         gopher_url_format(u, url, sizeof url);
     if (open_gemini(url))
         return;
-    if (ui_clip_set_text(url, strlen(url)) < 0)
-        status("Can't copy %s: %s", url, strerror(errno));
-    else
-        status("Web link copied: %s", url);
+    char *argv[] = { WEB_PROG, url, NULL };
+    int err = spawn(argv);
+    if (err != 0)
+        status("Can't start %s: %s", argv[0], strerror(err));
 }
 
 static void telnet_item(const gopher_url_t *u)
@@ -705,7 +706,7 @@ static void open_url(const gopher_url_t *given)
         save_item(&u);
         return;
     case GOPHER_ACT_WWW:
-        copy_web_link(&u);
+        open_web_link(&u);
         return;
     case GOPHER_ACT_TELNET:
         telnet_item(&u);

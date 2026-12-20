@@ -416,6 +416,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.18 Bookmark descriptions and default Gopher/FTP bookmarks from ROM: a `sdk/util/bookmarks` description field and `bm_load_or_default`, Organize's Edit...; b `gopherwin` 12 defaults; c `ftpwin` 11 defaults; done 2026-12-19.
 - [x] 17.19a `ace_tls_info_t.fingerprint` (SHA-256 of the peer certificate via `psa_hash_compute` in `net_tls.c`), `tlstest get` and Lua `ssl` `info().fingerprint`; done 2026-12-19.
 - [x] 17.19b `sdk/gemini/` (`gemini_url`, `gemini_resp`, `gemini_text`, `gemini_known`, `gemini_net`; recipe `ACE_GEMINI`), `/sd/tests/gemfetch`, host test `test_gemini_lib`, `gemini.t`, `test_gemini.py`, `doc/developer/gemini.md`; done 2026-12-19.
+- [x] 17.19c1 `gemini` window (`programs/wm/gemini/`: `gemini`, `gemini_job`, `gemini_md`, `gemini_hist`), Start menu entry, host tests `test_gemini_md`/`test_gemini_hist`, board `geminiwin.t`, `doc/user/apps/gui/gemini.md`; done 2026-12-19.
 
 ### 18. Emulators
 

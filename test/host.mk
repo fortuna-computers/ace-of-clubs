@@ -356,6 +356,16 @@ test_gemini_lib_SRC   = ../sdk/gemini/test/test_gemini_lib.c ../sdk/gemini/gemin
                         ../sdk/gemini/gemini_text.c ../sdk/gemini/gemini_known.c
 test_gemini_lib_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/gemini
 
+TESTS += test_gemini_md
+test_gemini_md_SRC   = ../programs/wm/gemini/test/test_gemini_md.c ../programs/wm/gemini/gemini_md.c \
+                       ../sdk/gemini/gemini_url.c ../sdk/gemini/gemini_resp.c ../sdk/gemini/gemini_text.c \
+                       ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_gemini_md_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/gemini -I ../sdk/gemini -I ../sdk/ui/view -I ../sdk/md4c
+
+TESTS += test_gemini_hist
+test_gemini_hist_SRC   = ../programs/wm/gemini/test/test_gemini_hist.c ../programs/wm/gemini/gemini_hist.c
+test_gemini_hist_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/gemini
+
 TESTS += test_gopher_md
 test_gopher_md_SRC   = ../programs/wm/gopherwin/test/test_gopher_md.c ../programs/wm/gopherwin/gopher_md.c \
                        ../programs/wm/gopherwin/gopher_icons.c ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \

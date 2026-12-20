@@ -20,6 +20,7 @@ Programs that open windows on the graphics card's screen.
 - [Markdown viewer](mdview.md): read a `.md` file
 - [FTP window](ftp.md): copy files to and from an FTP server
 - [Gopher window](gopher.md): browse Gopher menus and text pages
+- [Gemini window](gemini.md): browse Gemini capsules
 - [Frotz](frotz.md): play text adventures (Z-code stories)
 - [Help](help.md): browse this documentation
 - [screenshot](screenshot.md): a picture of the screen

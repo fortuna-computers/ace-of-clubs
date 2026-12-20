@@ -25,6 +25,7 @@ Music Player = /sys/wm/player
 [Internet]
 FTP = /sys/wm/ftpwin
 Gopher = /sys/wm/gopherwin
+Gemini = /sys/wm/gemini
 
 [Programming]
 Terminal = /sys/wm/term

@@ -25,6 +25,8 @@
 
 #include "ui.h"
 #include "ui_view.h"
+#include "web_cache.h"
+#include "web_img.h"
 #include "web_load.h"
 #include "web_util.h"
 
@@ -43,7 +45,7 @@
 #define SEARCH_DEFAULT "https://html.duckduckgo.com/html/?q=%s"
 #define READER_DEFAULT "https://r.jina.ai/"
 
-enum { M_LOC = 1, M_RELOAD, M_STOP, M_READER, M_QUIT, M_BACK, M_FWD, M_HOME, M_COPY, M_SELALL };
+enum { M_LOC = 1, M_RELOAD, M_STOP, M_READER, M_QUIT, M_BACK, M_FWD, M_HOME, M_COPY, M_SELALL, M_IMAGES };
 
 static struct {
     ui_window *win;
@@ -55,6 +57,9 @@ static struct {
     char reader[WEB_URL_MAX];       // [web] reader: the prefix of the reader view service
     bool reading;                   // the job in flight fetches the reader view of `url`
     bool reader_on;                 // the box shows the reader view of `url`
+    web_cache *cache;               // converted pictures, by URL (17.5d)
+    web_img *img;                   // the page's pictures: queue and jobs
+    bool images;                    // View > Load Images
     http_pool *pool;                // kept-alive connections, shared by the jobs (17.5a)
     long long started;              // when the job in flight started (ms)
     int layout_ms;                  // how long the last ui_view_set_html took
@@ -109,6 +114,8 @@ static void send_menu(void)
         { 0, 0, 0, 0, 0, "View" },
         { 1, 0, M_RELOAD, 0, WM_KEY_HID(HID_F5), "Reload" },
         { 1, stop, M_STOP, 0, WM_KEY_HID(HID_ESC), "Stop" },
+        { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
+        { 1, app.images ? WM_MENU_CHECKED : 0, M_IMAGES, 0, 0, "Load Images" },
         { 0, 0, 0, 0, 0, "Go" },
         { 1, back, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
         { 1, fwd, M_FWD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
@@ -245,6 +252,7 @@ static void show_result(web_result *res)
     char type[64], charset[32];
     web_content_type(res->content_type, type, sizeof type, charset, sizeof charset);
     const char *body = res->body != NULL ? res->body : "";
+    web_img_page(app.img, res->url, app.images);
     switch (web_kind_of(type, body, res->body_len)) {
     case WEB_HTML:
         show_html(body, res->body_len, charset[0] != '\0' ? charset : NULL);
@@ -269,12 +277,14 @@ static void show_result(web_result *res)
     }
     shown(res->url, true, res->status);
     report(res);
+    web_img_settled(app.img);       // after report: its status line is the pictures'
 }
 
 // ---- Loading ----------------------------------------------------------------------------------
 
 static void stop_job(void)
 {
+    web_img_page(app.img, app.url, app.images);     // the pictures of the old page go with it
     if (app.job == NULL)
         return;
     ui_unwatch_fd(app.watch_id);
@@ -348,6 +358,7 @@ static void show_reader(const web_result *res)
         sync_ui();
         return;
     }
+    web_img_page(app.img, app.url, app.images);
     if (ui_view_set_markdown(app.md, res->body != NULL ? res->body : "", res->body_len) < 0) {
         say("Can't show the page: %s%s", strerror(errno), "");
         sync_ui();
@@ -648,12 +659,26 @@ static void on_form(ui_widget *w, int event, void *arg, void *user)
     navigate_req(fr.url, fr.post ? (fr.body != NULL ? fr.body : "") : NULL, fr.body_len, true, 0, "");
 }
 
-// Images come with 17.5d: until then the view shows each one's alt text.
 static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
+    (void)w;
     (void)event;
     (void)user;
-    ui_view_image_failed(w, ((const ui_view_image_req *)arg)->index);
+    web_img_request(app.img, arg);
+}
+
+static void img_status(const char *text)
+{
+    ui_widget_set_text(app.status, text);
+}
+
+// View > Load Images. Turning it on shows the pictures of the page again by loading it again.
+static void toggle_images(void)
+{
+    app.images = !app.images;
+    send_menu();
+    if (app.images && app.url[0] != '\0' && app.job == NULL)
+        do_reload();
 }
 
 static void on_addr(ui_widget *w, int event, void *arg, void *user)
@@ -700,6 +725,7 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_HOME: do_home(); break;
     case M_COPY: ui_widget_edit(app.md, UI_EDIT_COPY); break;
     case M_SELALL: ui_widget_edit(app.md, UI_EDIT_SELECT_ALL); break;
+    case M_IMAGES: toggle_images(); break;
     }
 }
 
@@ -761,7 +787,18 @@ int main(int argc, char **argv)
 
     ace_config_get("web", "reader", READER_DEFAULT, app.reader, sizeof app.reader);
     ace_config_get("web", "search", SEARCH_DEFAULT, app.search, sizeof app.search);
+    char flag[8];
+    ace_config_get("web", "images", "yes", flag, sizeof flag);
+    app.images = strcasecmp(flag, "no") != 0 && strcasecmp(flag, "off") != 0 && strcmp(flag, "0") != 0
+                 && strcasecmp(flag, "false") != 0;
     app.pool = http_pool_new(2, 30);               // NULL: connections are not kept, still works
+    app.cache = web_cache_new(512 * 1024);
+    app.img = app.cache != NULL ? web_img_new(app.md, app.pool, app.cache, img_status) : NULL;
+    if (app.img == NULL) {
+        fprintf(stderr, "web: can't make the picture queue: %s\n", strerror(errno));
+        ui_exit();
+        return 1;
+    }
     app.jar = http_jar_new();
     if (app.jar != NULL)
         http_jar_load(app.jar, COOKIE_FILE);          // missing file: an empty jar
@@ -784,6 +821,8 @@ int main(int argc, char **argv)
     stop_job();
     save_cookies();
     http_jar_free(app.jar);
+    web_img_free(app.img);
+    web_cache_free(app.cache);
     http_pool_free(app.pool);
     free(app.req_body);
     web_hist_free(&app.hist);

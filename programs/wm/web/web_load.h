@@ -38,6 +38,8 @@ typedef struct {
     size_t body_len;
     http_pool *pool;            // NULL: a connection per request; else kept-alive connections (owned by the caller, outlives the job)
     http_jar *jar;              // NULL: no cookies. Only the job's thread touches it while it runs
+    size_t max_body;            // 0: WEB_BODY_MAX. A bigger body (after inflating) fails the job (EFBIG)
+    bool any_type;              // load whatever the type is (pictures): no stop at result.download
     const char *save_path;      // NULL: load to memory, and stop at a type web can't show
                                 // (result.download). Else the body is written to this file, with
                                 // no size cap; a stop or a failure removes it

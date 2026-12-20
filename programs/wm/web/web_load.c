@@ -32,6 +32,8 @@ struct web_job {
     http_pool *pool;
     const http_resp_t *resp;    // the response in flight (valid until http_run returns)
     long long t_start, t_conn, t_tls, t_first, t_end;   // CLOCK_MONOTONIC ms; 0: not reached
+    size_t max_body;
+    bool any_type;
     int too_big;
     web_result res;
     size_t cap;
@@ -90,7 +92,7 @@ static int on_headers(void *user, const http_resp_t *r, const char *final_url, b
     j->res.inflated = r->inflated;
     j->res.status = r->status;
     snprintf(j->res.url, sizeof j->res.url, "%s", final_url);
-    if (j->save_fd < 0 && r->status < 400) {     // an error page is shown, whatever its type
+    if (j->save_fd < 0 && r->status < 400 && !j->any_type) {     // an error page is shown, whatever its type
         char type[64], cs[8];
         web_content_type(j->res.content_type, type, sizeof type, cs, sizeof cs);
         if (web_kind_of(type, "", 0) == WEB_OTHER) {
@@ -120,7 +122,7 @@ static int on_body(void *user, const char *buf, size_t n)
         }
         return 0;
     }
-    if (j->res.body_len + n > WEB_BODY_MAX) {
+    if (j->res.body_len + n > j->max_body) {
         j->too_big = 1;
         return -1;
     }
@@ -159,7 +161,7 @@ static int run(void *arg)
         j->res.err = errno != 0 ? errno : EIO;
         if (j->too_big) {
             j->res.err = EFBIG;
-            snprintf(j->res.msg, sizeof j->res.msg, "page too large (over %u MB)", WEB_BODY_MAX >> 20);
+            snprintf(j->res.msg, sizeof j->res.msg, "page too large (over %u MB)", (unsigned)(j->max_body >> 20));
         } else if (why[0] != '\0') {
             snprintf(j->res.msg, sizeof j->res.msg, "%s", why);
         } else {
@@ -212,6 +214,8 @@ web_job *web_job_start(const web_req *rq)
     j->save_fd = -1;
     j->jar = rq->jar;
     j->pool = rq->pool;
+    j->max_body = rq->max_body != 0 ? rq->max_body : WEB_BODY_MAX;
+    j->any_type = rq->any_type;
     j->https = strncasecmp(rq->url, "https:", 6) == 0;
     snprintf(j->url, sizeof j->url, "%s", rq->url);
     snprintf(j->res.url, sizeof j->res.url, "%s", rq->url);

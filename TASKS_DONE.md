@@ -413,6 +413,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.5b `sdk/http` gzip and the cookie jar: `http_req.gzip` (inflates gzip/deflate bodies with zlib, `r->inflated`, EPROTO on bad data) and `http_req.jar` (`http_cookie.[ch]` restored from `48b938a^`); `doc/developer/http.md`; done 2026-12-19.
 - [x] 17.5c1 `web` window (`programs/wm/web/`: `web.c`, `web_load`, `web_util`; toolbar, history, status-line progress, `web: timing` line, gemini:// opens `gemini`; `doc/user/apps/gui/web.md`, `test/board/web.t`, `test_web`); done 2026-12-19.
 - [x] 17.5c2 `web` forms (`UI_FORM` -> GET/POST), cookie jar in `/sd/etc/web/cookies.txt` and downloads (restored with 14.3's code in 17.5c1; this task added the cookie check to `test/board/web.t`); done 2026-12-19.
+- [x] 17.5d `web` images: `web_img` (queue of 40, two jobs on the pool, `img_convert`, `web: images` line), `web_cache` (512 KB LRU), View > Load Images, `[web] images`; board check on a keep-alive loopback server (`programs/tests/webserv.lua`); done 2026-12-19.
 - [x] 17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. Done 2026-12-19.
 - [x] 17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. Done 2026-12-19.
 - [x] 17.18 Bookmark descriptions and default Gopher/FTP bookmarks from ROM: a `sdk/util/bookmarks` description field and `bm_load_or_default`, Organize's Edit...; b `gopherwin` 12 defaults; c `ftpwin` 11 defaults; done 2026-12-19.

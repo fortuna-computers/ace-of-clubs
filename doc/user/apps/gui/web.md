@@ -1,8 +1,8 @@
 # Web browser
 
 Shows web pages in a window: HTML (headings, paragraphs, lists, tables, links, form fields),
-plain text and Markdown, over `http` and `https`. There is no JavaScript and no CSS, and
-images show as their alt text, so pages that need them look bare. Forms are sent, cookies are
+plain text and Markdown, over `http` and `https`. There is no JavaScript and no CSS. Pictures
+(GIF, JPEG, PNG, BMP) are fetched after the text is shown; one that can't be loaded stays as its alt text. Forms are sent, cookies are
 kept, files are downloaded and words in the address field search the web. A reader view shows
 a page as plain text, without its layout. Start it from the Start menu (**Accessories**, **Web**).
 
@@ -45,6 +45,22 @@ For each page the window writes one line to its stderr (the log): `web: timing U
 tls=Nms first=Nms body=Nms (W KB wire, B KB) layout=Nms`. The wire size is what came over the
 network (smaller than the page when the server sent it gzipped); layout is the time the document
 view took to lay the page out.
+
+## Pictures
+
+The text comes first. Once the page is laid out, its pictures are fetched in page order, two at
+a time, each shrunk to fit the window and dithered for the card's 256 colors. The status line
+shows `Images 3/12` while they load, then `Images: 12 shown` (or `Images: 10 of 12 shown`). At
+most 40 pictures per page and 1 MB per file are loaded; the rest, a file the viewer can't read
+and a `data:` address stay as the alt text. Pictures are fetched without cookies.
+
+Converted pictures are kept in memory (512 KB, the least recently used goes first), so loading
+a page again does not fetch them again. Going to another page, Stop and Reload cancel the
+pictures still loading. The log gets a second line per page: `web: images URL N ok, N failed, N
+cached in Nms`.
+
+**View > Load Images** turns pictures off (every one stays its alt text) or on; turning it on
+loads the page again.
 
 ## Forms
 
@@ -91,6 +107,7 @@ the service refuses (a rate limit, a blocked site), its own answer is shown. The
 | Page > Open Location... | Ctrl+L | Puts the cursor in the address field, with the address selected. |
 | Page > Reload | F5 | Loads the page again and keeps the scroll position (not a history entry). |
 | Page > Stop | Esc | Cancels the load in progress. |
+| View > Load Images | | Shows or hides the pictures of pages (see Pictures). |
 | Page > Reader View | Ctrl+R | Switches the page to its reader view and back (see below). |
 | Page > Quit | Ctrl+Q | Closes the window. |
 | Go > Back | Alt+Left | The previous page. |
@@ -108,6 +125,7 @@ In the `[web]` section of the configuration (`config set web.home https://exampl
 |---|---|---|
 | `home` | `about:blank` | The page opened with no argument and by the Home button. |
 | `reader` | `https://r.jina.ai/` | The reader service: the page's address is added at the end of this text, and the answer is read as Markdown. |
+| `images` | `yes` | `no` loads no pictures (the same as View > Load Images off). |
 | `search` | `https://html.duckduckgo.com/html/?q=%s` | Where words typed in the address field go: `%s` is replaced by the words, with spaces as `+` and other characters as `%XX`. Without `%s` the words are added at the end. |
 
 The page is drawn by the [Markdown view](../../../developer/gui/ui-md.md), which lists the HTML

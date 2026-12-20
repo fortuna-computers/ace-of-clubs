@@ -1,4 +1,4 @@
-# Web browser (tasks 14.3h, 17.5c1, 17.5c2): `web` against the real window manager and card: usage and a bad
+# Web browser (tasks 14.3h, 17.5c1, 17.5c2, 17.5d): `web` against the real window manager and card: usage and a bad
 # address (exit 2), no WM (exit 1), then a page served on loopback by a one-shot Lua server:
 # the server sees the request, the window's title is the page's <title>, it goes away with the
 # program, nothing on its stderr, nothing refused by the WM. Links, Back/Forward, the history,
@@ -47,6 +47,18 @@ $ wm list
 $ grep -c 'acetest.*yes' /sd/etc/web/cookies.txt
 1
 $ rm -f /sd/etc/web/cookies.txt
+
+# 17.5d: a page with one picture; the server answers both requests on ONE connection (keep-alive
+# works end to end), and the picture is shown: the second timing line says "1 ok"
+$ lua -e 'P=require("posix") f=P.open("srv2.log","w") P.spawn({"/sys/sh/lua","/sd/tests/webserv.lua","8098","/sd/tests/img.gif"},{stdout=f}) P.sleep(1)'
+$ lua -e 'P=require("posix") f=P.open("web3.log","w") w=P.spawn({"/sys/wm/web","http://127.0.0.1:8098/pics.html"},{stderr=f}) P.sleep(8) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ cat srv2.log
+GET /pics.html HTTP/1.1
+GET /p.gif HTTP/1.1
+$ grep -c '^web: images http://127.0.0.1:8098/pics.html 1 ok, 0 failed, 0 cached in [0-9]*ms$' web3.log
+1
+$ grep -v '^web: ' web3.log | wc -l
+~ \s*0
 
 # --- no address: a blank page, the window titled Web
 $ lua -e 'P=require("posix") f=P.open("web2.log","w") w=P.spawn({"/sys/wm/web"},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'

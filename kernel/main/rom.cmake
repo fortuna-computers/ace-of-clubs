@@ -171,7 +171,7 @@ list(REMOVE_DUPLICATES program_sources_gemini)
 set(program_sources_wiki ${ACE_HTTP_ONLY} ${ACE_CJSON})
 set(program_uses_wiki uiview z)
 set(program_sources_web ${ACE_HTTP_ONLY})
-set(program_uses_web uiview z)
+set(program_uses_web uiview z image)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.
 set(program_sources_ide ${ACE_UTIL_PATH})

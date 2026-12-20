@@ -11,8 +11,9 @@ Plans: `web-browser.md` (17.5c1-e2).
 (Written by 17.5c1 and extended by each later 17.5 subtask.) All in `programs/wm/web/`:
 - `web.c`: the window, toolbar, menus, history, status line with progress (250 ms timer), the `web: timing` line, `gemini://` links and addresses spawn `/sys/wm/gemini`.
 - `web_load.[ch]`: the request job on its own thread (pool, gzip, stages and byte count read by the UI, timings).
+- `web_img.[ch]` (17.5d): the page's pictures: UI_IMAGE requests, a queue of at most 40, two jobs at a time (no cookie jar: it is not thread-safe), `img_convert` on the UI thread, the `web: images` line. `web_cache.[ch]`: the converted pictures by URL and box, LRU by bytes (512 KB, 64 entries); host test `test/test_web_cache.c`. Board fixture server: `programs/tests/webserv.lua`.
 - `web_util.[ch]`: pure helpers (addresses, `web_resolve`, history, forms); host test `test/test_web.c`.
-- Built with `uiview` and `z` shared libraries plus `ACE_HTTP_ONLY` (`kernel/main/rom.cmake`); stack 32 KB (not yet measured).
+- Built with `uiview` and `z` shared libraries plus `ACE_HTTP_ONLY` and the `image` library (`kernel/main/rom.cmake`); stack 32 KB (not yet measured).
 
 ## Decisions
 

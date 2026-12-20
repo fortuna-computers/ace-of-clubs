@@ -250,6 +250,10 @@ TESTS += test_web
 test_web_SRC   = ../programs/wm/web/test/test_web.c ../programs/wm/web/web_util.c ../sdk/http/url.c
 test_web_FLAGS = -I ../programs/wm/web -I ../sdk/http
 
+TESTS += test_web_cache
+test_web_cache_SRC   = ../programs/wm/web/test/test_web_cache.c ../programs/wm/web/web_cache.c
+test_web_cache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/web
+
 TESTS += test_mdview
 test_mdview_SRC   = ../programs/wm/mdview/test/test_mdview.c ../programs/wm/mdview/mdview_link.c
 test_mdview_FLAGS = -I ../programs/wm/mdview

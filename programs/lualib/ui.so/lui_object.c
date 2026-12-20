@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "lui.h"
+#include "ui_font.h"
 
 static const char widgets_key;   // registry: lightuserdata(ui_widget *) -> userdata
 
@@ -634,18 +635,34 @@ static void set_focused(lua_State *L, lui_obj *o, int v)
         lui_fail(L, "focused");
 }
 
+// The font property: a number (0-4, a built-in font) or the path of an .fvf file (ui_font.h).
 static int get_font(lua_State *L, lui_obj *o)
 {
     (void)o;
-    lua_pushinteger(L, lui_shadow_int(L, "font", 0));
+    lui_shadow_get(L, "font");
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        lua_pushinteger(L, 0);
+    }
     return 1;
 }
 
 static void set_font(lua_State *L, lui_obj *o, int v)
 {
+    if (lua_type(L, v) == LUA_TSTRING) {
+        const char *name = lua_tostring(L, v);
+        int slot = ui_font_load(name);
+        if (slot < 0)
+            luaL_error(L, "ui: font: %s: %s", name, strerror(errno));
+        if (ui_widget_set_font(o->w, slot) < 0)
+            luaL_error(L, "ui: font: %s: %s", name, strerror(errno));
+        lua_pushvalue(L, v);
+        lui_shadow_set(L, "font");
+        return;
+    }
     lua_Integer f = lui_arg_int(L, v, "font");
     if (f < 0 || f > 4 || ui_widget_set_font(o->w, (int)f) < 0)
-        luaL_error(L, "ui: font: %d is not a font (0-4)", (int)f);
+        luaL_error(L, "ui: font: %d is not a font (0-4, or the path of an .fvf file)", (int)f);
     lui_shadow_set_int(L, "font", f);
 }
 

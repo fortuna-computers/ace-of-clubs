@@ -45,5 +45,8 @@ void *uib_clip_get(uint8_t *type, size_t *n);
 int uib_image_alloc(void);
 int uib_image_free(int slot);
 int uib_upload(int slot, const void *file, size_t n);
+// Card font slots (18.5.2b, FVF uploads), as wm_font_alloc and wm_font_free (upload with uib_upload).
+int uib_font_alloc(void);
+int uib_font_free(int slot);
 // A monotonic clock, in ms (timers).
 long uib_now_ms(void);

@@ -101,7 +101,7 @@ end)
 ## Properties and methods of every widget
 
 Properties: `x`, `y`, `w`, `h`, `text`, `enabled`, `visible` (reads give the
-effective value), `focused` (writing `true` focuses), `font` (0-4), `tab_index`,
+effective value), `focused` (writing `true` focuses), `font` (0-4, or the path of an `.fvf` font file), `tab_index`,
 `focusable`, `data` (any Lua value), and read-only `parent`, `window`, `kind`,
 `alive`.
 

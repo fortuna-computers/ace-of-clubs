@@ -23,6 +23,7 @@ static size_t clip_len;
 static uint8_t clip_type;
 static int clip_err;
 static int next_slot;
+static int next_font = 8, font_err;   // card font slots 8-15
 static int image_err, upload_err;   // the next uib_image_alloc / uib_upload fails with it
 
 static void logf_(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -51,6 +52,8 @@ void fake_reset(void)
     fake_clip_put(0, "");
     clip_err = 0;
     next_slot = 0;
+    next_font = 8;
+    font_err = 0;
     image_err = upload_err = 0;
     const uint8_t dflt[WM_COLOR_COUNT] = { 15, 0, 5, 0, 5, 0, 15, 0, 3, 15, 0 };
     fake_set_theme(dflt, WM_COLOR_COUNT);
@@ -454,6 +457,32 @@ int uib_image_alloc(void)
 int uib_image_free(int slot)
 {
     logf_("image free %d", slot);
+    return 0;
+}
+
+void fake_font_fail(int err)
+{
+    font_err = err;
+}
+
+int uib_font_alloc(void)
+{
+    if (font_err != 0) {
+        errno = font_err;
+        font_err = 0;
+        return -1;
+    }
+    if (next_font > 15) {
+        errno = ENOSPC;
+        return -1;
+    }
+    logf_("font alloc %d", next_font);
+    return next_font++;
+}
+
+int uib_font_free(int slot)
+{
+    logf_("font free %d", slot);
     return 0;
 }
 

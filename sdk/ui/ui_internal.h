@@ -647,7 +647,7 @@ bool ui__tree_contains(const ui_tree_node *a, const ui_tree_node *n);   // n is 
 #define UI_CURSOR_BLINK_MS 500
 
 // ---- ui_paint.c, for ui_msgbox.c ----
-// Built-in font slot's cell size (0-4); false for another slot.
+// Cell size of a built-in (0-4) or loaded (ui_font.c) font slot; false for another slot.
 bool ui__font_cell(int slot, int *cell_w, int *cell_h);
 // A polygon (at most 256 points) filled or as a closed outline; PAINT only.
 // pts: n x, y pairs, in widget coordinates.
@@ -658,6 +658,9 @@ int ui__draw_polygon(ui_widget *w, const int (*pts)[2], int n, int color, bool f
 int ui__art_slot(const art_image *img, int ink);
 void ui__art_lost(void);
 void ui__art_reset(void);
+// Loaded font files (ui_font.c): upload again after UI_MSG_LOST; free at ui_shutdown.
+void ui__font_lost(void);
+void ui__font_reset(void);
 int ui__draw_art(ui_widget *w, int x, int y, const art_image *img, int ink);
 
 // ---- ui_msgbox.c / ui_inputbox.c (task 9.2.12b) ----

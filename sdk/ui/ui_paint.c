@@ -458,18 +458,6 @@ int ui_draw_image(ui_widget *w, int x, int y, int slot)
     return added(fc_image(batch.b + batch.n, batch.cap - batch.n, px(x), py(y), (uint16_t)slot));
 }
 
-// The built-in fonts' cells (as the card's: 7x14, 8x15, 8x16, 8x16, 6x9).
-static const uint8_t cells[5][2] = { { 7, 14 }, { 8, 15 }, { 8, 16 }, { 8, 16 }, { 6, 9 } };
-
-bool ui__font_cell(int slot, int *cell_w, int *cell_h)
-{
-    if (slot < 0 || slot > 4)
-        return false;
-    *cell_w = cells[slot][0];
-    *cell_h = cells[slot][1];
-    return true;
-}
-
 int ui_text_width(ui_widget *w, const char *utf8)
 {
     if (!ui__valid(w, "ui_text_width"))
@@ -479,10 +467,18 @@ int ui_text_width(ui_widget *w, const char *utf8)
     int chars = 0;
     for (const char *p = utf8; *p != '\0'; p++)
         chars += ((unsigned char)*p & 0xC0) != 0x80;
-    return chars * cells[w->font][0];
+    int cw, ch;
+    if (!ui__font_cell(w->font, &cw, &ch))
+        return ui__fail("ui_text_width", EINVAL, "font slot %d is not loaded", w->font);
+    return chars * cw;
 }
 
 int ui_font_height(ui_widget *w)
 {
-    return ui__valid(w, "ui_font_height") ? cells[w->font][1] : -1;
+    int cw, ch;
+    if (!ui__valid(w, "ui_font_height"))
+        return -1;
+    if (!ui__font_cell(w->font, &cw, &ch))
+        return ui__fail("ui_font_height", EINVAL, "font slot %d is not loaded", w->font);
+    return ch;
 }

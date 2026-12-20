@@ -41,6 +41,16 @@ btn:focus()
 assert(win.focused_widget == btn)
 btn.font = 2
 assert(btn.font == 2)
+-- A font file: a name is the path of an FVF file (ui_font.h).
+local fvf = os.tmpname()
+local f = assert(io.open(fvf, 'wb'))
+f:write('FF\1\0\6\10\16\0\0\0\0\0\0')
+f:close()
+btn.font = fvf
+assert(btn.font == fvf)
+btn.font = 0
+assert(btn.font == 0)
+os.remove(fvf)
 btn.tab_index = 3
 assert(btn.tab_index == 3)
 btn.data = {answer = 42}
@@ -139,7 +149,8 @@ raises("no property 'colour' in button", function() btn.colour = 1 end)
 raises("no property 'colour' in button", function() win:button{colour = 1} end)
 raises('read-only', function() btn.kind = 'x' end)
 raises('read-only', function() win:button{kind = 'x'} end)
-raises('integer expected', function() btn.font = 'big' end)
+raises('font: big', function() btn.font = 'big' end)
+raises('font: 5 is not a font', function() btn.font = 5 end)
 raises('boolean expected', function() btn.enabled = 1 end)
 raises('string expected', function() btn.text = 12 end)
 raises('a handler is a function or nil', function() btn.onclick = 5 end)

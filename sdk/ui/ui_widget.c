@@ -464,9 +464,10 @@ int ui_widget_set_font(ui_widget *w, int slot)
 {
     if (!ui__alive(w, "ui_widget_set_font"))
         return -1;
-    if (slot < 0 || slot > 4)
-        return ui__fail("ui_widget_set_font", EINVAL, "font %d: only the built-in fonts 0-4",
-                        slot);
+    int cw, ch;
+    if (!ui__font_cell(slot, &cw, &ch))
+        return ui__fail("ui_widget_set_font", EINVAL,
+                        "font %d: neither a built-in font (0-4) nor loaded with ui_font_load", slot);
     // A transparent widget's old text sits on the parent's paint: repaint
     // behind it before (the old size) and after (a refit may move its edges).
     ui__invalidate_behind(w);

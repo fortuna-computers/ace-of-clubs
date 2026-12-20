@@ -105,6 +105,16 @@ int uib_image_free(int slot)
     return wm_image_free(slot);
 }
 
+int uib_font_alloc(void)
+{
+    return wm_font_alloc();
+}
+
+int uib_font_free(int slot)
+{
+    return wm_font_free(slot);
+}
+
 int uib_upload(int slot, const void *file, size_t n)
 {
     return wm_upload(slot, file, n);

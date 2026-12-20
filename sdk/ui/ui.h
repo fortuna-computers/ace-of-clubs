@@ -187,7 +187,8 @@ int ui_widget_set_tab_index(ui_widget *w, int n);
 int ui_widget_focus(ui_widget *w);
 // Focused in its window, and the window has the keyboard.
 bool ui_widget_has_focus(ui_widget *w);
-// A built-in font, 0-4 (default 0: 7x14). Auto-sized widgets refit.
+// A built-in font, 0-4 (default 0: 7x14), or a slot from ui_font_load (ui_font.h). Auto-sized
+// widgets refit.
 int ui_widget_set_font(ui_widget *w, int slot);
 // The widget's text (caption or contents; every widget can hold one),
 // UTF-8, copied. Sends UI_MSG_SET_TEXT; auto-sized dimensions are

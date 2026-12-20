@@ -33,6 +33,8 @@ void fake_clip_fail(int err);
 // (slot, the FVB's size, bytes). The next alloc or upload fails with err.
 void fake_image_fail(int err);
 void fake_upload_fail(int err);
+// Card font slots (uib_font_*): 8-15, logged "font alloc 8", "font free 8"; the next alloc fails with err.
+void fake_font_fail(int err);
 
 // Card events for window win (client part).
 void fake_press(int win, int button, int x, int y, bool pressed);

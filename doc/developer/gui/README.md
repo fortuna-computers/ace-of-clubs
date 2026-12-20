@@ -7,6 +7,7 @@ Writing programs with windows.
 - [ui.h](ui.md): the widget library: the loop, windows, dialogs, callbacks, custom widgets
 - [Widgets](widgets.md): the widgets at a glance
 - [Widget reference](ui-widgets.md): every widget's functions
+- [ui_font.h](ui-font.md): font files and font names
 - [ui_term.h](ui-term.md): the terminal widget
 - [ui_view.h](ui-view.md): the Markdown view
 - [ui_code.h](ui-code.md): the code editor

@@ -453,7 +453,8 @@ void *ui_widget_user(ui_widget *w);
 - **Focus and Tab.** A widget with `UI_FOCUSABLE` takes the keyboard focus (Tab or
   a click). The Tab order is creation order unless `ui_widget_set_tab_index`
   says otherwise (lower first).
-- `ui_widget_set_font` selects a built-in font, 0 to 4 (default 0, 7x14).
+- `ui_widget_set_font` selects a built-in font, 0 to 4 (default 0, 7x14), or the slot of a font
+  file that `ui_font_load` gave ([ui_font.h](ui-font.md)); any other slot fails with `EINVAL`.
 - `ui_widget_set_text` sets the widget's text (a caption or the contents), UTF-8,
   copied; it recomputes auto-sized dimensions and never calls the program's
   callbacks. Setting a label's text to the text it already has does nothing (no repaint). `ui_widget_text` is never `NULL` and is valid until the text changes.

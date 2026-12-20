@@ -105,7 +105,7 @@ local record ui
       enabled: boolean
       visible: boolean
       focused: boolean -- writing true focuses
-      font: integer -- 0-4
+      font: integer | string -- 0-4, or the path of an .fvf file
       tab_index: integer
       focusable: boolean
       data: any -- any Lua value of yours
@@ -270,7 +270,7 @@ local record ui
       text: string
       enabled: boolean
       visible: boolean
-      font: integer
+      font: integer | string
       tab_index: integer
       focusable: boolean
       data: any -- any Lua value of yours

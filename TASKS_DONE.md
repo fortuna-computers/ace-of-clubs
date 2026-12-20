@@ -422,6 +422,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.15a cJSON 1.7.19 vendored unchanged in `sdk/cjson/` (recipe `ACE_CJSON`, header on the SDK path), host test `test_cjson`, page `doc/developer/json.md`; done 2026-12-19.
 - [x] 17.15b `sdk/http/http_fetch`: parallel GETs into memory on threads (queue, results through a pipe, `max_bytes` cut, `clear`), host test `test_http_fetch`, `<http_fetch.h>` in `doc/developer/http.md`; done 2026-12-19.
 - [x] 17.15c `wiki` (`programs/wm/wiki/`): window with search suggestions, article in `ui_view`, contents list, links (`wiki_classify_link`), Back/Forward (`wiki_hist`), `wiki_api` readers on cJSON, one `wiki_tab`; host tests, `test/board/wiki.t`, `doc/user/apps/gui/wiki.md`; done 2026-12-19.
+- [x] 17.15d `wiki`: `wiki_clean` (drops edit links, references, navboxes, maintenance boxes, source-list sections; math alt; `https:` URLs), results page on a missing title (`wiki_read_search`), Random, English/Portuguese switch through langlinks (toolbar button, View menu), Wiki > Options (`wiki_options`), article cache of 5 / 1 MB (`wiki_cache`); host tests `test_wiki_clean`, `test_wiki_cache`, more in `test_wiki_api`; `doc/user/apps/gui/wiki.md`; done 2026-12-19.
 - [x] 17.19 Gemini browser `gemini` (GUI, `[Internet]`) on `sdk/gemini`, TOFU certificates, ten default bookmarks from ROM; done 2026-12-19.
 
 ### 18. Emulators

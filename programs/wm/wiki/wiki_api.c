@@ -75,6 +75,19 @@ int wiki_url_suggest(char *out, size_t size, const char *lang, const char *text)
     return build(out, size, lang, "action=opensearch&search=", text, "&limit=10&namespace=0");
 }
 
+int wiki_url_search(char *out, size_t size, const char *lang, const char *text)
+{
+    return build(out, size, lang, "action=query&list=search&srlimit=20&srprop=snippet&srsearch=", text, "");
+}
+
+int wiki_url_random(char *out, size_t size, const char *lang)
+{
+    if (!lang_ok(lang))
+        return -1;
+    int n = snprintf(out, size, API_BASE "action=query&list=random&rnnamespace=0&rnlimit=1", lang);
+    return n < 0 || (size_t)n >= size ? -1 : 0;
+}
+
 int wiki_url_page(char *out, size_t size, const char *lang, const char *title)
 {
     if (!lang_ok(lang) || title == NULL || title[0] == '\0')
@@ -287,6 +300,118 @@ int wiki_read_suggest(const char *json, size_t len, char ***out, int *n, char *e
     cJSON_Delete(root);
     *out = v;
     *n = k;
+    return 0;
+}
+
+// ---- Search and random ---------------------------------------------------------------------------
+
+// Append s to the HTML text in b (*n of *cap used), escaping < > & ". false: out of memory.
+static bool html_put(char **b, size_t *n, size_t *cap, const char *s, bool escape)
+{
+    for (; *s != '\0'; s++) {
+        const char *rep = NULL;
+        if (escape) {
+            switch (*s) {
+            case '<': rep = "&lt;"; break;
+            case '>': rep = "&gt;"; break;
+            case '&': rep = "&amp;"; break;
+            case '"': rep = "&quot;"; break;
+            }
+        }
+        size_t l = rep != NULL ? strlen(rep) : 1;
+        if (*n + l + 1 > *cap) {
+            char *q = realloc(*b, *cap * 2);
+            if (q == NULL)
+                return false;
+            *b = q;
+            *cap *= 2;
+        }
+        memcpy(*b + *n, rep != NULL ? rep : s, l);
+        *n += l;
+    }
+    (*b)[*n] = '\0';
+    return true;
+}
+
+int wiki_read_search(const char *json, size_t len, const char *query, char **html, size_t *html_len,
+                     int *hits, char *err, size_t err_size)
+{
+    *html = NULL;
+    *html_len = 0;
+    *hits = 0;
+    cJSON *root = cJSON_ParseWithLengthOpts(json, len, NULL, 0);
+    if (root == NULL) {
+        set_err(err, err_size, "%s", "the answer is not JSON");
+        return -1;
+    }
+    const cJSON *e = cJSON_GetObjectItemCaseSensitive(root, "error");
+    if (e != NULL) {
+        const char *code = str_of(e, "code");
+        set_err(err, err_size, "%s", code != NULL ? code : "unknown error");
+        cJSON_Delete(root);
+        return -1;
+    }
+    const cJSON *list = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "query"), "search");
+    if (!cJSON_IsArray(list)) {
+        set_err(err, err_size, "the answer has no %s", "query.search");
+        cJSON_Delete(root);
+        return -1;
+    }
+    size_t cap = 4096, n = 0;
+    char *b = malloc(cap);
+    bool ok = b != NULL;
+    if (ok) {
+        b[0] = '\0';
+        ok = html_put(&b, &n, &cap, "<h1>Search: ", false) && html_put(&b, &n, &cap, query, true)
+             && html_put(&b, &n, &cap, "</h1>", false);
+    }
+    int count = 0;
+    const cJSON *it;
+    cJSON_ArrayForEach(it, list) {
+        const char *title = str_of(it, "title"), *snippet = str_of(it, "snippet");
+        char path[WIKI_TITLE_MAX * 3 + 1];
+        size_t pos = 0;
+        if (!ok)
+            break;
+        if (title == NULL || !put_encoded(path, sizeof path, &pos, title))
+            continue;
+        ok = html_put(&b, &n, &cap, "<p><a href=\"/wiki/", false) && html_put(&b, &n, &cap, path, false)
+             && html_put(&b, &n, &cap, "\">", false) && html_put(&b, &n, &cap, title, true)
+             && html_put(&b, &n, &cap, "</a><br>", false)
+             && html_put(&b, &n, &cap, snippet != NULL ? snippet : "", false)
+             && html_put(&b, &n, &cap, "</p>", false);
+        count++;
+    }
+    if (ok && count == 0)
+        ok = html_put(&b, &n, &cap, "<p>No results.</p>", false);
+    cJSON_Delete(root);
+    if (!ok) {
+        free(b);
+        set_err(err, err_size, "%s", "out of memory");
+        return -1;
+    }
+    *html = b;
+    *html_len = n;
+    *hits = count;
+    return 0;
+}
+
+int wiki_read_random(const char *json, size_t len, char *title, size_t title_size, char *err, size_t err_size)
+{
+    cJSON *root = cJSON_ParseWithLengthOpts(json, len, NULL, 0);
+    if (root == NULL) {
+        set_err(err, err_size, "%s", "the answer is not JSON");
+        return -1;
+    }
+    const cJSON *list = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "query"), "random");
+    const char *t = cJSON_IsArray(list) ? str_of(cJSON_GetArrayItem(list, 0), "title") : NULL;
+    if (t == NULL || strlen(t) >= title_size) {
+        set_err(err, err_size, "the answer has no %s", "query.random[0].title");
+        cJSON_Delete(root);
+        return -1;
+    }
+    snprintf(title, title_size, "%s", t);
+    cJSON_Delete(root);
     return 0;
 }
 

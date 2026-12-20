@@ -378,6 +378,14 @@ TESTS += test_wiki_api
 test_wiki_api_SRC   = ../programs/wm/wiki/test/test_wiki_api.c ../programs/wm/wiki/wiki_api.c ../sdk/cjson/cJSON.c
 test_wiki_api_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki -I ../sdk/cjson
 
+TESTS += test_wiki_clean
+test_wiki_clean_SRC   = ../programs/wm/wiki/test/test_wiki_clean.c ../programs/wm/wiki/wiki_clean.c
+test_wiki_clean_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki
+
+TESTS += test_wiki_cache
+test_wiki_cache_SRC   = ../programs/wm/wiki/test/test_wiki_cache.c ../programs/wm/wiki/wiki_cache.c
+test_wiki_cache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki
+
 TESTS += test_wiki_hist
 test_wiki_hist_SRC   = ../programs/wm/wiki/test/test_wiki_hist.c ../programs/wm/wiki/wiki_hist.c
 test_wiki_hist_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki

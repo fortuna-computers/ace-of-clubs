@@ -1,0 +1,57 @@
+// Host test of wiki_cache.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "wiki_cache.h"
+
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
+
+static char *blob(size_t n)
+{
+    char *p = malloc(n + 1);
+    memset(p, 'x', n);
+    p[n] = '\0';
+    return p;
+}
+
+int main(void)
+{
+    wiki_cache c;
+    wiki_cache_init(&c);
+    CHECK(wiki_cache_get(&c, "en", "A") == NULL);
+    wiki_cached *e = wiki_cache_put(&c, "en", "A", "A!", "Á", blob(10), 10);
+    CHECK(e != NULL && strcmp(e->display, "A!") == 0 && strcmp(e->other, "Á") == 0 && e->len == 10);
+    CHECK(wiki_cache_get(&c, "en", "A") != NULL);
+    CHECK(wiki_cache_get(&c, "pt", "A") == NULL);          // the language is part of the key
+
+    // Five fit; the sixth drops the oldest; a get makes an entry newest.
+    for (const char *t = "BCDE"; *t; t++) {
+        char k[2] = { *t, 0 };
+        wiki_cache_put(&c, "en", k, k, "", blob(10), 10);
+    }
+    CHECK(c.n == 5);
+    CHECK(wiki_cache_get(&c, "en", "A") != NULL);          // A is newest now
+    wiki_cache_put(&c, "en", "F", "F", "", blob(10), 10);
+    CHECK(c.n == 5);
+    CHECK(wiki_cache_get(&c, "en", "B") == NULL);          // B was the oldest
+    CHECK(wiki_cache_get(&c, "en", "A") != NULL);
+
+    // The same key is replaced, not doubled.
+    wiki_cache_put(&c, "en", "A", "A2", "", blob(5), 5);
+    CHECK(c.n == 5 && strcmp(wiki_cache_get(&c, "en", "A")->display, "A2") == 0);
+
+    // The byte cap drops older entries, but the newest stays even when it alone is over.
+    wiki_cache_put(&c, "en", "G", "G", "", blob(600000), 600000);
+    wiki_cache_put(&c, "en", "H", "H", "", blob(600000), 600000);
+    CHECK(c.n == 1 && wiki_cache_get(&c, "en", "H") != NULL);
+    wiki_cache_put(&c, "en", "I", "I", "", blob(WIKI_CACHE_BYTES + 5), WIKI_CACHE_BYTES + 5);
+    CHECK(c.n == 1 && wiki_cache_get(&c, "en", "I") != NULL);
+    CHECK(wiki_cache_put(&c, "en", "J", "J", "", NULL, 0) == NULL);
+    wiki_cache_free(&c);
+    CHECK(c.n == 0);
+    if (fails == 0)
+        printf("test_wiki_cache: ok\n");
+    return fails != 0;
+}

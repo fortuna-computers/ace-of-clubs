@@ -11,6 +11,7 @@ typedef struct {
     char title[WIKI_TITLE_MAX];
     char anchor[WIKI_TITLE_MAX];   // scrolled to after layout when set
     int scroll;                    // where the article was left (pixels)
+    bool search;                   // a results page: title is the query, not an article
 } wiki_entry;
 
 typedef struct {

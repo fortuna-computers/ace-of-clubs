@@ -11,7 +11,8 @@ wiki [TITLE]
 ```
 
 Opens the article TITLE (words after `wiki` are joined with spaces; redirects are followed), or
-starts empty with a hint. The language is the setting `wiki.lang`, `en` (default) or `pt`.
+starts empty with a hint. The language at start is the setting `wiki.lang`, `en` (default) or `pt`
+(Wiki > Options sets it).
 An option starting with `-` prints `usage: wiki [TITLE]` and exits 2; without the window manager
 running it prints `wiki: can't reach the window manager: ...` and exits 1.
 
@@ -23,7 +24,7 @@ config set wiki lang pt
 
 ```
 +------------------------------------------------------------+
-| [Back] [Forward] [Search...                              ] |
+| [Back] [Forward] [Search...             ] [Random] [English] |
 |------------------------------------------------------------|
 | Contents         | Mars bar                                |
 |  History         | The Mars bar is a chocolate-covered...  |
@@ -48,12 +49,26 @@ config set wiki lang pt
 - **Esc** while an article loads stops it.
 - **Article menu**: Back, Forward, Find (Ctrl+F, F3 for the next), Copy Link (the page's address
   on wikipedia.org), Open in Web Browser, Quit. Edit has Copy and Select All.
+- **Random** (the toolbar button, Article > Random, Ctrl+R): opens a random article.
+- **Results page**: Enter on text that is not an article's title shows a search of the whole
+  wiki: a link and a snippet for each of up to 20 hits ("No results" when empty). It joins
+  the history like an article.
+- **Language**: View > English / Portuguese, or the toolbar button (it shows the current
+  language and switches to the other), opens the same article in the other language through its
+  language link, as a new history entry. It is greyed out when the article has no such version;
+  with no article open (or a results page) it only changes the language of the next search.
+- **Wiki > Options**: the language at start, and the load mode and pictures (both shown greyed
+  out: they come later). Saved in `[wiki]` as `lang`, `load` and `images`.
 - **Status line**: what is loading, "No article named TITLE" when there is none, or an error.
 
-Pictures show as their alternative text. The whole article is shown as the API gives it
-(references, navigation boxes and all), so a long one such as "Brazil" takes several seconds to
-fetch and lay out: a line on stderr, `wiki: TITLE fetch N ms (K KB) json N ms layout N ms`, times
-it.
+Pictures show as their alternative text. The article is cleaned before it is shown: edit links,
+reference marks and lists, navigation boxes, maintenance boxes and the sections that only list
+sources (References, Notes, External links, Further reading, Bibliography, Sources, Citations;
+in Portuguese Referências, Notas, Ligações externas, Bibliografia, Leitura adicional, Fontes)
+are dropped, and a formula shows as its source text. The last five articles (1 MB in all) are
+kept, so Back, Forward and opening a title seen lately are instant. A line on stderr times a
+load: `wiki: TITLE fetch N ms (K KB) json N ms clean N ms (K KB -> K KB) layout N ms`, or
+`wiki: TITLE cached (K KB) layout N ms`.
 
 The request names the program in its `User-Agent` (`AceWiki/1.0`), as Wikimedia asks of API
 clients.

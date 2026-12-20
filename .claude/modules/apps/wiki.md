@@ -5,8 +5,7 @@ as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSO
 (`sdk/cjson/`, shared later by `news` 17.16 and `weather` 17.17) and the fetcher
 `sdk/http/http_fetch.[ch]` (GETs into memory on threads, results through a pipe). Behavior:
 `doc/user/apps/gui/wiki.md` (the program), `doc/developer/http.md` (`<http_fetch.h>`),
-`doc/developer/json.md` (cJSON as the SDK ships it). Plans: `wiki-base.md` (17.15a-b),
-`wiki-app.md` (17.15c-d), `wiki-more.md` (17.15e-g).
+`doc/developer/json.md` (cJSON as the SDK ships it). Plans: `wiki-more.md` (17.15e-g).
 
 ## Code map
 
@@ -17,6 +16,7 @@ as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSO
 - `sdk/cjson/test/test_cjson.c`: host test `test_cjson` (tree walk, escapes and surrogates, malformed input, no-NUL buffer, 1 MB string with the peak count).
 
 - `programs/wm/wiki/wiki.c` (17.15c): the window: toolbar, `ui_split` (contents/suggestions `ui_list` | `ui_view`), one `wiki_tab` (language, history, article HTML), the `http_fetcher` (parallel 2: tags `TAG_ARTICLE`/`TAG_SUGGEST` with a sequence in the upper bits, stale answers dropped), `show_article` (timing line on stderr), `on_link` (via `wiki_classify_link`). `wiki_api.[ch]`: URL builders, `wiki_read_parse`/`wiki_read_suggest` (cJSON), `wiki_classify_link`; `wiki_hist.[ch]`: history with a cursor. Host tests `programs/wm/wiki/test/` (`test_wiki_api`, `test_wiki_hist`, fixtures in `data/` from the real API); board `test/board/wiki.t`.
+- `programs/wm/wiki/wiki_clean.[ch]` (17.15d): tag scanner that drops whole elements by tag/class and the source-list sections (en/pt names), keeps the alt of math images, makes `//` URLs https; keeps what it cannot match. `wiki_cache.[ch]`: last 5 articles / 1 MB by (lang, title), newest always kept, owns the cleaned HTML (the tab no longer holds it). `wiki_options.[ch]`: Wiki > Options on `[wiki]` (lang, load, images). `wiki_api` gained `wiki_url_search/random`, `wiki_read_search` (builds the results page HTML), `wiki_read_random`. In `wiki.c`: `show_page` (articles and results pages; `wiki_entry.search` marks a results page in the history), `load` (cache first), `set_language`, tags `TAG_SEARCH`/`TAG_RANDOM`.
 
 ## Decisions
 

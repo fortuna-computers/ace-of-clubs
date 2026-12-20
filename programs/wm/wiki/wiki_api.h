@@ -18,6 +18,9 @@
 // become `_` first, as the site does; every other byte outside A-Za-z0-9-_.~ is %XX.
 int wiki_url_parse(char *out, size_t size, const char *lang, const char *title);
 int wiki_url_suggest(char *out, size_t size, const char *lang, const char *text);
+// Full-text search (20 hits with snippets) and one random article of the main namespace.
+int wiki_url_search(char *out, size_t size, const char *lang, const char *text);
+int wiki_url_random(char *out, size_t size, const char *lang);
 // The page of an article on the site itself ("https://en.wikipedia.org/wiki/T"), for Copy Link
 // and the web browser.
 int wiki_url_page(char *out, size_t size, const char *lang, const char *title);
@@ -49,6 +52,15 @@ const wiki_langlink *wiki_article_lang(const wiki_article *a, const char *lang);
 // free with wiki_free_strings). 0, or -1 with err.
 int wiki_read_suggest(const char *json, size_t len, char ***out, int *n, char *err, size_t err_size);
 void wiki_free_strings(char **v, int n);
+
+// Read a list=search answer into a small HTML page for the document view: a heading
+// "Search: QUERY", then one link (/wiki/TITLE) and snippet per hit, or "No results." *html is
+// malloc'd (NUL-terminated, *html_len bytes); *hits counts the results. 0, or -1 with err.
+int wiki_read_search(const char *json, size_t len, const char *query, char **html, size_t *html_len,
+                     int *hits, char *err, size_t err_size);
+
+// Read a list=random answer: the title (title_size bytes). 0, or -1 with err.
+int wiki_read_random(const char *json, size_t len, char *title, size_t title_size, char *err, size_t err_size);
 
 // ---- Links --------------------------------------------------------------------------------------
 

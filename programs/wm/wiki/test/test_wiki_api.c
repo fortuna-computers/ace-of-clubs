@@ -138,8 +138,56 @@ static void test_links(void)
     CHECK(classify("mailto:a@b.c", t, a) == WIKI_LINK_EXTERNAL);
 }
 
+static void test_search_random(void)
+{
+    char u[WIKI_URL_MAX], err[WIKI_ERR_MAX];
+    CHECK(wiki_url_search(u, sizeof u, "pt", "S\xc3\xa3o Paulo") == 0);
+    CHECK(strstr(u, "pt.wikipedia.org") != NULL);
+    CHECK(strstr(u, "list=search&srlimit=20&srprop=snippet&srsearch=S%C3%A3o_Paulo") != NULL);
+    CHECK(wiki_url_search(u, sizeof u, "en", "") == -1);
+    CHECK(wiki_url_random(u, sizeof u, "en") == 0);
+    CHECK(strstr(u, "list=random&rnnamespace=0&rnlimit=1") != NULL);
+    CHECK(wiki_url_random(u, 30, "en") == -1);
+    CHECK(wiki_url_random(u, sizeof u, "") == -1);
+
+    const char *hits = "{\"query\":{\"search\":[{\"ns\":0,\"title\":\"Mars (planet)\","
+                       "\"snippet\":\"the <span class=\\\"searchmatch\\\">red</span> &amp; dusty\"},"
+                       "{\"title\":\"R&D <x>\",\"snippet\":\"s\"}]}}";
+    char *html;
+    size_t hl;
+    int n;
+    CHECK(wiki_read_search(hits, strlen(hits), "a<b", &html, &hl, &n, err, sizeof err) == 0);
+    CHECK(n == 2 && hl == strlen(html));
+    CHECK(strstr(html, "<h1>Search: a&lt;b</h1>") == html);
+    CHECK(strstr(html, "<a href=\"/wiki/Mars_%28planet%29\">Mars (planet)</a><br>the <span class=\"searchmatch\">red</span> &amp; dusty</p>") != NULL);
+    CHECK(strstr(html, ">R&amp;D &lt;x&gt;</a>") != NULL);
+    free(html);
+
+    const char *none = "{\"query\":{\"search\":[]}}";
+    CHECK(wiki_read_search(none, strlen(none), "zzz", &html, &hl, &n, err, sizeof err) == 0);
+    CHECK(n == 0 && strstr(html, "No results.") != NULL);
+    free(html);
+    const char *bad = "{\"query\":{}}";
+    CHECK(wiki_read_search(bad, strlen(bad), "x", &html, &hl, &n, err, sizeof err) == -1 && html == NULL);
+    CHECK(strstr(err, "query.search") != NULL);
+    CHECK(wiki_read_search("{", 1, "x", &html, &hl, &n, err, sizeof err) == -1);
+    const char *apierr = "{\"error\":{\"code\":\"badquery\"}}";
+    CHECK(wiki_read_search(apierr, strlen(apierr), "x", &html, &hl, &n, err, sizeof err) == -1);
+    CHECK(strcmp(err, "badquery") == 0);
+
+    char t[64];
+    const char *rnd = "{\"query\":{\"random\":[{\"id\":1,\"ns\":0,\"title\":\"Mars bar\"}]}}";
+    CHECK(wiki_read_random(rnd, strlen(rnd), t, sizeof t, err, sizeof err) == 0 && strcmp(t, "Mars bar") == 0);
+    CHECK(wiki_read_random(rnd, strlen(rnd), t, 4, err, sizeof err) == -1);
+    const char *rnone = "{\"query\":{\"random\":[]}}";
+    CHECK(wiki_read_random(rnone, strlen(rnone), t, sizeof t, err, sizeof err) == -1);
+    CHECK(strstr(err, "query.random") != NULL);
+    CHECK(wiki_read_random("[", 1, t, sizeof t, err, sizeof err) == -1);
+}
+
 int main(void)
 {
+    test_search_random();
     test_urls();
     test_parse();
     test_suggest();

@@ -1,7 +1,7 @@
 # Plan: `wiki` images, section mode and tabs (17.15e, 17.15f, 17.15g1, 17.15g2)
 
 Decisions: modules/apps/wiki.md "Wikipedia program (17.15)"; this plan adds only what the
-code needs. Each subtask needs 17.15d. Read `plans/wiki-app.md`'s file list first (or, once
+code needs. Each subtask needs 17.15d. Read the file list in `modules/apps/wiki.md` first (or, once
 it is developed, the Code map in `modules/apps/wiki.md`).
 
 ## 17.15e Images. Effort M.

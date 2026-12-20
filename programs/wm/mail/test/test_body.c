@@ -56,6 +56,15 @@ int main(void)
     CHECK(t != NULL && strcmp(t, "ab\xc3\xa9") == 0);
     free(t);
 
+    // body_text: HTML comes as plain text, plain text as body_decode gives it
+    mime_part_t html = leaf("text", "html", "7bit", "utf-8", "");
+    t = body_text(&html, "<p>Hi <b>there</b></p><script>x()</script>", 41);
+    CHECK(t != NULL && strstr(t, "Hi there") != NULL && strchr(t, '<') == NULL && strstr(t, "x()") == NULL);
+    free(t);
+    t = body_text(&qp, "caf=E9", 6);
+    CHECK(t != NULL && strcmp(t, "caf\xc3\xa9") == 0);
+    free(t);
+
     // body_render: header block, escaping, line breaks
     const char *hdr = "From: =?UTF-8?Q?Jos=C3=A9?= <j@x.org>\r\nSubject: Re: [a] 1.\r\nDate: Mon, 1 Jan 2024 10:00:00 +0000\r\n\r\n";
     t = body_render(hdr, strlen(hdr), NULL, 0, "    * hello_world\nsecond\n\nnew para\n");

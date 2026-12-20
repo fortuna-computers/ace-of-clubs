@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "cache.h"
+#include "compose.h"
 #include "imap_parse.h"
 
 typedef enum {
@@ -23,7 +24,19 @@ typedef enum {
     NJ_FLAGS,       // add or remove flags of one message (17.4c3)
     NJ_MOVE,        // move one message to another folder
     NJ_DELETE,      // remove one message for good (EXPUNGE)
+    NJ_SEND,        // SMTP the built message, then the copy in Sent and \Answered (17.4c4)
+    NJ_ATTACH,      // one part of a message in memory, decoded (a forward's attachment); like PART, any generation
 } net_kind_t;
+
+// A message to build and send. The strings are in one block; the memory parts' data belongs to the
+// Compose window, which keeps it (and cannot close) until the answer comes.
+typedef struct net_send {
+    compose_t c;
+    char *strs;
+    const char **paths;
+    compose_part_t *parts;
+} net_send_t;
+void net_send_free(net_send_t *s);
 
 typedef struct {
     net_kind_t kind;
@@ -47,6 +60,9 @@ typedef struct {
     int port;
     char user[128];
     char pass[128];
+    struct net_send *send;  // SEND: what to build and send. The queue owns it from net_submit (net_send_free)
+    // SEND also uses host, port, user, pass (the SMTP account; user is the envelope sender), folder and
+    // uid (the message answered, uid 0: none; it gets \\Answered) and dest (the Sent folder for a copy, "": none).
 } net_job_t;
 
 typedef struct {
@@ -76,6 +92,8 @@ typedef struct {
     size_t raw_len;
     bool seen_set;          // BODY: \Seen was added on the server
     size_t saved;           // SAVE: bytes written
+    // SEND: err 0 and a sentence in msg when the message went but a follow-up (the copy in Sent,
+    // \Answered) failed; ATTACH uses uid, tag, raw and raw_len like PART.
 } net_result_t;
 
 // Starts the thread. Returns the descriptor that becomes readable when a result is waiting,
@@ -86,7 +104,7 @@ int net_start(void);
 // A change closes the open connection. Copies its arguments.
 void net_set_account(const char *host, int port, const char *user, const char *pass);
 
-// Queues a job: 0, or -1 with errno (EBUSY: the queue is full).
+// Queues a job: 0, or -1 with errno (EBUSY: the queue is full; a SEND's `send` is not taken then).
 int net_submit(const net_job_t *j);
 
 // Next finished job (its doorbell byte is read), or NULL.

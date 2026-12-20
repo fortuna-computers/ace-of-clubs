@@ -11,6 +11,7 @@
 
 #include "body.h"
 #include "imap.h"
+#include "smtp.h"
 #include "mail_date.h"
 
 #define QUEUE_MAX 24       // a message with many pictures asks for each
@@ -358,7 +359,8 @@ bad:
 
 static void do_part(const net_job_t *j, net_result_t *r)
 {
-    if (j->gen != atomic_load(&g.gen)) {
+    const char *what = j->kind == NJ_ATTACH ? "attachment" : "picture";
+    if (j->kind == NJ_PART && j->gen != atomic_load(&g.gen)) {
         r->err = ECANCELED;
         snprintf(r->msg, sizeof r->msg, "another message is open");
         return;
@@ -369,14 +371,16 @@ static void do_part(const net_job_t *j, net_result_t *r)
     errno = 0;
     int rc = imap_fetch_part(g.imap, j->uid, j->section, PART_MAX, sink_write, &part);
     if (rc < 0) {
-        fail(r, "can't read the picture", g.imap);
+        char t[40];
+        snprintf(t, sizeof t, "can't read the %s", what);
+        fail(r, t, g.imap);
         after_fail(r);
         free(part.p);
         return;
     }
     if (rc > 0) {       // cut at the limit: an incomplete picture is no picture
         r->err = EFBIG;
-        snprintf(r->msg, sizeof r->msg, "picture over 1 MB");
+        snprintf(r->msg, sizeof r->msg, "%s over 1 MB", what);
         free(part.p);
         return;
     }
@@ -388,7 +392,7 @@ static void do_part(const net_job_t *j, net_result_t *r)
     free(part.p);
     if (bin == NULL) {
         r->err = errno != 0 ? errno : EIO;
-        snprintf(r->msg, sizeof r->msg, "can't decode the picture: %s", strerror(r->err));
+        snprintf(r->msg, sizeof r->msg, "can't decode the %s: %s", what, strerror(r->err));
         return;
     }
     r->raw = (char *)bin;
@@ -490,6 +494,77 @@ static void do_action(const net_job_t *j, net_result_t *r)
     }
 }
 
+void net_send_free(net_send_t *s)
+{
+    if (s == NULL)
+        return;
+    free(s->strs);
+    free((void *)s->paths);
+    free(s->parts);
+    free(s);
+}
+
+// Builds the message, sends it by SMTP (a connection of its own), then, over the IMAP
+// connection, files a copy in Sent and marks the original answered. Only building and the SMTP
+// step fail the job: a failed follow-up leaves err 0 and says so in msg.
+static void do_send(const net_job_t *j, net_result_t *r)
+{
+    mbuf_t msg = { 0 };
+    char why[240] = "";
+    errno = 0;
+    if (j->send == NULL || compose_build(&j->send->c, &msg, why, sizeof why) < 0) {
+        r->err = errno != 0 ? errno : EINVAL;
+        snprintf(r->msg, sizeof r->msg, "%s", why[0] != '\0' ? why : "nothing to send");
+        mbuf_free(&msg);
+        return;
+    }
+    compose_addr_t addr[64];
+    const char *rcpt[64];
+    int nto = compose_parse_addrs(j->send->c.to, addr, 32);
+    int ncc = nto >= 0 ? compose_parse_addrs(j->send->c.cc, addr + nto, 32) : -1;
+    if (nto < 0 || ncc < 0 || nto + ncc == 0) {
+        r->err = EINVAL;
+        snprintf(r->msg, sizeof r->msg, "bad or missing recipient");
+        mbuf_free(&msg);
+        return;
+    }
+    for (int i = 0; i < nto + ncc; i++)
+        rcpt[i] = addr[i].addr;
+    mail_server_t s = { .host = j->host, .port = j->port, .user = j->user, .pass = j->pass,
+                        .timeout_ms = TIMEOUT_MS, .cancel_fd = g.cancel[0] };
+    errno = 0;
+    int rc = smtp_send(&s, j->user, rcpt, (size_t)(nto + ncc), msg.p, msg.len, why, sizeof why);
+    if (rc < 0) {
+        r->err = errno != 0 ? errno : EIO;
+        snprintf(r->msg, sizeof r->msg, "%s", why[0] != '\0' ? why : strerror(r->err));
+        mbuf_free(&msg);
+        return;
+    }
+    char note[200] = "";
+    net_result_t aux = { 0 };
+    if ((j->dest[0] != '\0' || j->uid != 0) && !connect_ok(&aux)) {
+        snprintf(note, sizeof note, "Sent, but the IMAP server is not reachable (%.120s).", aux.msg);
+    } else if (j->dest[0] != '\0' || j->uid != 0) {
+        if (j->dest[0] != '\0') {
+            errno = 0;
+            if (imap_append(g.imap, j->dest, "\\Seen", msg.p, msg.len, NULL) < 0) {
+                snprintf(note, sizeof note, "Sent, but the copy in Sent failed: %.120s", imap_error(g.imap));
+                aux.err = errno != 0 ? errno : EIO;
+                after_fail(&aux);
+            }
+        }
+        if (j->uid != 0 && j->folder[0] != '\0' && g.imap != NULL && select_ok(j->folder, &aux)) {
+            char set[16];
+            snprintf(set, sizeof set, "%u", (unsigned)j->uid);
+            if (imap_store_flags(g.imap, set, "\\Answered", true) < 0 && note[0] == '\0')
+                snprintf(note, sizeof note, "Sent, but the original could not be marked answered: %.120s",
+                         imap_error(g.imap));
+        }
+    }
+    mbuf_free(&msg);
+    snprintf(r->msg, sizeof r->msg, "%s", note);
+}
+
 // Tries the job's own account on a connection of its own: log in, log out.
 static void do_test(const net_job_t *j, net_result_t *r)
 {
@@ -517,6 +592,10 @@ static void run_job(const net_job_t *j, net_result_t *r)
         do_test(j, r);
         return;
     }
+    if (j->kind == NJ_SEND) {
+        do_send(j, r);
+        return;
+    }
     if (!connect_ok(r))
         return;
     switch (j->kind) {
@@ -524,12 +603,14 @@ static void run_job(const net_job_t *j, net_result_t *r)
     case NJ_SYNC: do_sync(j, r); break;
     case NJ_MORE: do_more(j, r); break;
     case NJ_BODY: do_body(j, r); break;
-    case NJ_PART: do_part(j, r); break;
+    case NJ_PART:
+    case NJ_ATTACH: do_part(j, r); break;
     case NJ_SAVE: do_save(j, r); break;
     case NJ_FLAGS:
     case NJ_MOVE:
     case NJ_DELETE: do_action(j, r); break;
-    case NJ_TEST: break;
+    case NJ_TEST:
+    case NJ_SEND: break;
     }
 }
 
@@ -550,10 +631,13 @@ static int worker(void *arg)
         mtx_unlock(&g.lock);
 
         net_result_t *r = calloc(1, sizeof *r);
-        if (r == NULL)
+        if (r == NULL) {
+            net_send_free(job.send);
             continue;
+        }
         run_job(&job, r);
         memset(job.pass, 0, sizeof job.pass);
+        net_send_free(job.send);
         mtx_lock(&g.lock);
         if (g.nresults < sizeof g.results / sizeof g.results[0]) {
             g.results[g.nresults++] = r;
@@ -683,6 +767,9 @@ void net_stop(void)
     thrd_join(g.thread, NULL);
     for (size_t i = 0; i < g.nresults; i++)
         net_result_free(g.results[i]);
+    for (size_t i = 0; i < g.njobs; i++) {
+        net_send_free(g.jobs[i].send);
+    }
     close(g.done[0]);
     close(g.done[1]);
     close(g.cancel[0]);

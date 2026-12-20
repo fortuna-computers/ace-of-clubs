@@ -2,8 +2,8 @@
 
 An e-mail client in a window, over IMAP (reading) and SMTP (sending). The
 Start menu has it under Internet > Mail. This page covers the window, the
-Options dialog, the folder and message lists and reading; actions and
-writing messages come in later versions.
+Options dialog, the folder and message lists, reading, the actions and
+writing messages (drafts on the server come in a later version).
 
 ## Usage
 
@@ -23,9 +23,9 @@ list on the right with the reading pane under it, and a status line. The
 list has the columns mark (`*` unread, `!` flagged), From, Subject and
 Date. When the server has more, the last row is "Load older messages".
 
-Menus: **Mail** (Refresh, F5; Options...; Quit), **Message** (Mark unread,
-Flag, Archive, Move to..., Delete, Load older messages, Save attachment, Stop
-saving) and **View** (Prefer HTML).
+Menus: **Mail** (Refresh, F5; Options...; Quit), **Message** (New message,
+Reply, Reply all, Forward, Mark unread, Flag, Archive, Move to..., Delete, Load
+older messages, Save attachment, Stop saving) and **View** (Prefer HTML).
 The open folder is synced every `check` minutes (0 turns it off).
 
 ## Reading
@@ -68,6 +68,46 @@ is told in the background.
 After a move, archive or delete the next message in the list is shown. If
 the server refuses, the status line says so and the list goes back to the
 server's state (the folder is loaded again).
+
+## Writing messages
+
+**New message** (Ctrl+N), **Reply** (Ctrl+R), **Reply all** (Ctrl+Shift+R) and
+**Forward** (Ctrl+Shift+F, the last three on the selected message once it is
+shown) open the Compose window: a second window of the program, so the main
+window goes on working. One message at a time: asking for another while one is
+open puts the keyboard in the open one and says so on the status line.
+
+The window has From (your name and address from the Options, read only), To, Cc,
+Subject, a list of attachments (**Attach...** opens the file dialog, **Remove**
+drops the selected one) and the text, plain UTF-8. **Send** (or Enter in a field,
+or Ctrl+Enter in the text) checks the addresses first: a bad one is named on the
+status line and nothing is sent. Addresses are separated by commas or semicolons
+and may be `Name <a@b.org>` or `"Doe, John" <a@b.org>`; at most 32 in To and 32
+in Cc. While the message goes ("Sending...") the buttons are dimmed and the
+window can't be closed. On success the window closes and the main status line
+says "Sent to a@b.org (+2)"; on failure the server's answer is shown (a 535 means
+the App Password is wrong) and the message stays as it was. Attachments add up to
+at most 6 MB.
+
+- **Signature.** The text of the signature (Options) goes after a `-- ` line at the
+  end of a new message, and between your text and the quote in a reply or forward.
+- **Reply** writes to the Reply-To address, else the sender. **Reply all** adds the
+  original To and Cc, without your own address (any letter case) and without
+  repeats. The subject gets `Re: ` unless it has one. The reply carries
+  `In-Reply-To` and `References`, so the mail programs of the others keep the thread;
+  the text starts with an empty line (the cursor is there), then the signature,
+  then `On <date>, <sender> wrote:` and the original text with `> ` in front of each
+  line (HTML messages: the text without tags; very long ones are cut at 48 KB). After
+  it is sent the original gets the `\Answered` flag.
+- **Forward** has `Fwd: ` in the subject, an empty To and the original text under a
+  "Forwarded message" block with its From, Date, Subject and To. Its attachments are
+  fetched in the background (one at most 1 MB) and appear in the list; they can be
+  removed like the files you attach. **Send** waits until they are all in.
+- **Save a copy in Sent** (Options) files the sent message in the Sent folder after
+  the SMTP server took it; Gmail keeps its own copy, so it is off by default. If the
+  copy or `\Answered` fails, the message was sent anyway and the status line says so.
+- **Closing** with changes (any field, the text or the attachments) asks "Discard this
+  message?". Quitting the program asks the same.
 
 ## First run: Options
 

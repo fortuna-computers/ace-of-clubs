@@ -22,6 +22,10 @@ void body_pick(const mime_part_t *root, const mime_part_t **plain, const mime_pa
 // malloc'd, NUL-terminated; NULL with errno ENOMEM or EILSEQ (a broken base64 body).
 char *body_decode(const mime_part_t *p, const char *raw, size_t len);
 
+// Like body_decode, and an HTML part comes as plain text (tags dropped, `mime_strip_html`): the
+// text a reply quotes. malloc'd; NULL with errno as body_decode.
+char *body_text(const mime_part_t *p, const char *raw, size_t len);
+
 // The part's bytes with the transfer encoding undone and nothing else (the charset is left
 // to the HTML view, an image is decoded by the image library). malloc'd with a NUL after
 // the *n bytes; NULL with errno ENOMEM or EILSEQ.

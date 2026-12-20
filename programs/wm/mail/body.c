@@ -86,6 +86,23 @@ char *body_decode(const mime_part_t *p, const char *raw, size_t len)
     return text;
 }
 
+char *body_text(const mime_part_t *p, const char *raw, size_t len)
+{
+    char *text = body_decode(p, raw, len);
+    if (text == NULL || strcmp(p->subtype, "html") != 0)
+        return text;
+    size_t n = strlen(text);
+    char *plain = malloc(n + 1);
+    if (plain == NULL) {
+        free(text);
+        errno = ENOMEM;
+        return NULL;
+    }
+    mime_strip_html(text, n, plain, n + 1);
+    free(text);
+    return plain;
+}
+
 // The parts that are not the text shown: files, images, anything with a name.
 size_t body_attachments(const mime_part_t *x, const mime_part_t *shown, body_att_t *out, size_t max)
 {

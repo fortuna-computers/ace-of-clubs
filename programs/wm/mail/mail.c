@@ -1,6 +1,6 @@
 // mail: the e-mail client (tasks 17.4c1-c2): window, Options dialog, folders, message list,
 // reading (HTML or text, pictures of the message and from the web, attachments).
-// Actions (flags, archive, move, delete: 17.4c3); composing comes in 17.4c4-c5.
+// Actions (flags, archive, move, delete: 17.4c3); composing: 17.4c4 (mail_compose.c, mail_reply.c).
 //
 //   mail
 //
@@ -22,11 +22,13 @@
 #include "cache.h"
 #include "http_fetch.h"
 #include "image.h"
+#include "mail_compose.h"
 #include "mail_conf.h"
 #include "mail_folders.h"
 #include "mail_move.h"
 #include "mail_net.h"
 #include "mail_options.h"
+#include "mail_reply.h"
 #include "ui.h"
 #include "ui_view.h"
 
@@ -43,7 +45,9 @@
 #define SAVE_TICK_MS 500
 #define IMG_PENDING_MAX 24
 
-enum { M_REFRESH = 1, M_OPTIONS, M_QUIT, M_MORE, M_HTML, M_STOP, M_UNREAD, M_FLAG, M_ARCHIVE, M_MOVE, M_DELETE, M_SAVE0 = 100 };
+enum { M_REFRESH = 1, M_OPTIONS, M_QUIT, M_MORE, M_HTML, M_STOP, M_UNREAD, M_FLAG, M_ARCHIVE, M_MOVE, M_DELETE, M_NEW, M_REPLY, M_REPLY_ALL, M_FORWARD, M_SAVE0 = 100 };
+
+#define QUOTE_MAX (48 * 1024)         // bytes of the original that a reply or forward carries
 
 static struct {
     ui_window *win;
@@ -59,6 +63,9 @@ static struct {
     uint32_t shown;                 // UID of the message in the reading pane (0: none)
     unsigned gen;                   // counts the messages shown: late answers for another one are dropped
     mime_part_t *root;              // its structure (for the pictures that name a part by cid:)
+    char *hdr;                      // its header block, raw (for Reply and Forward)
+    size_t hdr_len;
+    char *text;                     // its text as UTF-8 (HTML: tags dropped), NULL: none
     body_att_t atts[BODY_ATT_MAX];  // its attachments
     size_t natts;
     bool allow_remote;              // pictures from the web are loaded for this message
@@ -101,22 +108,28 @@ static int archive_folder(void)
 static void send_menu(void)
 {
     static char labels[BODY_ATT_MAX][64];
-    wm_menu_item items[24 + BODY_ATT_MAX] = {
+    wm_menu_item items[32 + BODY_ATT_MAX] = {
         { 0, 0, 0, 0, 0, "Mail" },
         { 1, 0, M_REFRESH, 0, WM_KEY_HID(HID_F5), "Refresh" },
         { 1, 0, M_OPTIONS, 0, 0, "Options..." },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_QUIT, WM_MOD_CTRL, 'q', "Quit" },
         { 0, 0, 0, 0, 0, "Message" },
+        { 1, 0, M_NEW, WM_MOD_CTRL, 'n', "New message" },
         { 1, app.more_left && app.cache.n > 0 ? 0 : WM_MENU_DISABLED, M_MORE, 0, 0, "Load older messages" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
     };
-    size_t n = 8;
+    size_t n = 9;
     uint32_t sel = app.cur >= 0 ? selected_uid() : 0;
     const cache_msg_t *m = sel != 0 ? cached(sel) : NULL;
     int off = m == NULL ? WM_MENU_DISABLED : 0;
     int arch = archive_folder();
     bool can_archive = m != NULL && arch >= 0 && arch != app.cur;
+    int rdy = m != NULL && app.hdr != NULL && app.shown == sel ? 0 : WM_MENU_DISABLED;
+    items[n++] = (wm_menu_item){ 1, rdy, M_REPLY, WM_MOD_CTRL, 'r', "Reply" };
+    items[n++] = (wm_menu_item){ 1, rdy, M_REPLY_ALL, WM_MOD_CTRL | WM_MOD_SHIFT, 'R', "Reply all" };
+    items[n++] = (wm_menu_item){ 1, rdy, M_FORWARD, WM_MOD_CTRL | WM_MOD_SHIFT, 'F', "Forward" };
+    items[n++] = (wm_menu_item){ 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL };
     items[n++] = (wm_menu_item){ 1, off, M_UNREAD, WM_MOD_CTRL, 'u',
                                  m != NULL && !(m->flags & IMAP_F_SEEN) ? "Mark read" : "Mark unread" };
     items[n++] = (wm_menu_item){ 1, off, M_FLAG, WM_MOD_CTRL, 'l',
@@ -210,6 +223,10 @@ static void clear_message(void)
         http_fetch_clear(app.fetch);
     imap_part_free(app.root);
     app.root = NULL;
+    free(app.hdr);
+    free(app.text);
+    app.hdr = app.text = NULL;
+    app.hdr_len = 0;
     app.natts = 0;
     app.allow_remote = false;
     view_text("");
@@ -382,6 +399,15 @@ static void show_body(net_result_t *r)
     app.natts = body_attachments(app.root, r->shown, app.atts, BODY_ATT_MAX);
     const char *hdr = r->hdr != NULL ? r->hdr : "";
     const char *raw = r->raw != NULL ? r->raw : "";
+    free(app.hdr);
+    free(app.text);
+    app.hdr = malloc(r->hdr_len + 1);
+    if (app.hdr != NULL) {
+        memcpy(app.hdr, hdr, r->hdr_len);
+        app.hdr[r->hdr_len] = '\0';
+        app.hdr_len = r->hdr_len;
+    }
+    app.text = r->shown != NULL ? body_text(r->shown, raw, r->raw_len) : NULL;
     bool html = r->shown != NULL && strcmp(r->shown->subtype, "html") == 0;
     int rc = -1;
     if (html) {
@@ -403,12 +429,11 @@ static void show_body(net_result_t *r)
             free(bin);
         }
     } else {
-        char *text = r->shown != NULL ? body_decode(r->shown, raw, r->raw_len) : strdup("(This message has no text to show.)");
+        const char *text = r->shown == NULL ? "(This message has no text to show.)" : app.text;
         char *md = text != NULL ? body_render(hdr, r->hdr_len, app.atts, app.natts, text) : NULL;
         if (md != NULL)
             rc = ui_view_set_markdown(app.view, md, strlen(md));
         free(md);
-        free(text);
     }
     if (rc < 0) {
         char t[120];
@@ -681,6 +706,12 @@ static void on_result(int fd, short revents, void *user)
         case NJ_SAVE:
             save_done(r);
             break;
+        case NJ_ATTACH:
+            compose_attachment_done(r);
+            break;
+        case NJ_SEND:
+            compose_send_done(r);
+            break;
         case NJ_FLAGS:
         case NJ_MOVE:
         case NJ_DELETE:
@@ -818,6 +849,157 @@ static void do_delete(void)
     action_job(NJ_DELETE, uid, "Deleting...");
 }
 
+// ---- Composing (17.4c4) --------------------------------------------------------------------
+
+static void job_submitted(void)
+{
+    app.busy++;
+}
+
+// The signature, "" when there is none.
+static void load_signature(char *sig, size_t n)
+{
+    if (mail_signature_load(sig, n) < 0) {
+        fprintf(stderr, "mail: can't read the signature: %s\n", strerror(errno));
+        sig[0] = '\0';
+    }
+}
+
+// The Compose window needs the settings and the Sent folder as they are now.
+static bool open_compose(const compose_start_t *s)
+{
+    if (!have_account()) {
+        say("No account: Mail > Options...");
+        return false;
+    }
+    int sent = folders_find_role(app.folders, app.nfolders, FR_SENT);
+    compose_set_account(&app.conf, app.pass, sent >= 0 ? app.folders[sent].raw : NULL);
+    return compose_open(s);
+}
+
+static void do_new(void)
+{
+    char sig[MAIL_SIG_MAX];
+    load_signature(sig, sizeof sig);
+    char *body = reply_new_text(sig);
+    compose_start_t s = { .body = body };
+    open_compose(&s);
+    free(body);
+}
+
+// The original's text for a quote: cut at a line end when it is long.
+static char *quotable(void)
+{
+    const char *t = app.text != NULL ? app.text : "";
+    size_t n = strlen(t);
+    if (n <= QUOTE_MAX)
+        return strdup(t);
+    size_t cut = QUOTE_MAX;
+    while (cut > 0 && t[cut - 1] != '\n')
+        cut--;
+    if (cut == 0)
+        cut = QUOTE_MAX;
+    while (cut > 0 && ((unsigned char)t[cut] & 0xC0) == 0x80)   // not inside a UTF-8 character
+        cut--;
+    char *q = malloc(cut + 24);
+    if (q != NULL) {
+        memcpy(q, t, cut);
+        strcpy(q + cut, "\n[... cut ...]\n");
+    }
+    return q;
+}
+
+static bool message_ready(void)
+{
+    uint32_t uid = selected_uid();
+    if (uid == 0 || app.cur < 0) {
+        say("Select a message first.");
+        return false;
+    }
+    if (app.hdr == NULL || app.shown != uid) {
+        say("The message is still loading: try again in a moment.");
+        return false;
+    }
+    return true;
+}
+
+static void do_reply(bool all)
+{
+    if (!message_ready())
+        return;
+    reply_t r;
+    char why[200];
+    if (reply_make(app.hdr, app.hdr_len, app.conf.user, all, &r, why, sizeof why) < 0) {
+        char t[260];
+        snprintf(t, sizeof t, "Can't reply: %s.", why);
+        say(t);
+        return;
+    }
+    char sig[MAIL_SIG_MAX];
+    load_signature(sig, sizeof sig);
+    char *q = quotable();
+    char *body = q != NULL ? reply_quote_text(sig, &r, q) : NULL;
+    free(q);
+    if (body == NULL) {
+        say("Out of memory.");
+        return;
+    }
+    compose_start_t s = { .to = r.to, .cc = r.cc, .subject = r.subject, .body = body,
+                          .in_reply_to = r.in_reply_to, .references = r.references,
+                          .answer_folder = app.folders[app.cur].raw, .answer_uid = app.shown };
+    open_compose(&s);
+    free(body);
+}
+
+// A forward carries the text and, fetched in the background, the original's attachments.
+static void do_forward(void)
+{
+    if (!message_ready())
+        return;
+    char sig[MAIL_SIG_MAX], subject[320];
+    load_signature(sig, sizeof sig);
+    reply_subject(app.hdr, app.hdr_len, true, subject, sizeof subject);
+    char *q = quotable();
+    char *body = q != NULL ? reply_forward_text(sig, app.hdr, app.hdr_len, q) : NULL;
+    free(q);
+    if (body == NULL) {
+        say("Out of memory.");
+        return;
+    }
+    compose_start_t s = { .subject = subject, .body = body };
+    bool open = open_compose(&s);
+    free(body);
+    if (!open)
+        return;
+    for (size_t i = 0; i < app.natts; i++) {
+        int tag = compose_expect_attachment(app.atts[i].name, app.atts[i].type);
+        if (tag < 0)
+            break;
+        net_job_t j = { .kind = NJ_ATTACH, .uid = app.shown, .tag = tag, .gen = compose_serial() };
+        snprintf(j.folder, sizeof j.folder, "%s", app.folders[app.cur].raw);
+        snprintf(j.section, sizeof j.section, "%s", app.atts[i].section);
+        snprintf(j.encoding, sizeof j.encoding, "%s", app.atts[i].encoding);
+        if (net_submit(&j) < 0) {
+            say("Busy: some attachments were not fetched.");
+            break;
+        }
+        app.busy++;
+    }
+}
+
+// Quit, or the main window's close box: a message being written is asked about first.
+static void do_quit(void)
+{
+    if (compose_confirm_quit())
+        ui_quit();
+}
+
+static void on_close(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)arg; (void)user;
+    do_quit();
+}
+
 // ---- Session and events --------------------------------------------------------------------
 
 static void start_session(void)
@@ -909,6 +1091,10 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_REFRESH: do_refresh(); break;
     case M_OPTIONS: do_options(false); break;
     case M_MORE: do_more(); break;
+    case M_NEW: do_new(); break;
+    case M_REPLY: do_reply(false); break;
+    case M_REPLY_ALL: do_reply(true); break;
+    case M_FORWARD: do_forward(); break;
     case M_STOP:
         net_stop_job();
         break;
@@ -922,7 +1108,7 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         ace_config_set("mail", "html", app.conf.html ? "yes" : "no");
         send_menu();
         break;
-    case M_QUIT: ui_quit(); break;
+    case M_QUIT: do_quit(); break;
     default:
         if (*(int *)arg >= M_SAVE0)
             save_attachment((size_t)(*(int *)arg - M_SAVE0));
@@ -1039,6 +1225,7 @@ static bool build(void)
     ui_on(app.view, UI_IMAGE, on_image, NULL);
     ui_on(app.view, UI_LINK, on_link, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
+    ui_on(app.win, UI_CLOSE, on_close, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     layout(w, h);
     layout_panes();
@@ -1064,6 +1251,7 @@ int main(void)
         return 1;
     }
     ui_watch_fd(fd, POLLIN, on_result, NULL);
+    compose_init(&(compose_hooks_t){ .say = say, .job_submitted = job_submitted });
     mail_conf_load(&app.conf);
     if (mail_password_load(app.pass, sizeof app.pass) < 0)
         fprintf(stderr, "mail: can't read the password file: %s\n", strerror(errno));
@@ -1080,9 +1268,12 @@ int main(void)
     ui_widget_focus(app.list);
     ui_run();
     net_stop();
+    compose_free();
     if (app.fetch != NULL)
         http_fetcher_free(app.fetch);
     imap_part_free(app.root);
+    free(app.hdr);
+    free(app.text);
     cache_free(&app.cache);
     free(app.folders);
     memset(app.pass, 0, sizeof app.pass);

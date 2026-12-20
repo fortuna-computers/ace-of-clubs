@@ -48,7 +48,7 @@ set(program_stack_size_web 32768)       # as 14.3h: the TLS handshake and the la
 set(program_stack_size_weather 32768)   # TLS runs on the fetcher's thread; the JSON parse and the list run on the main one (17.17b): measure the peak
 set(program_stack_size_news 32768)      # TLS runs on the job thread; the JSON parse, the page and the list run on the main one (17.16b): measure the peak
 set(program_stack_size_rss 32768)       # the layout and the HTML view of an item run on the main thread (17.14b): measure the peak
-set(program_stack_size_mail 32768)  # the Options dialog and a UI callback per result, IMAP lines on the thread (17.4c1): measure
+set(program_stack_size_mail 40960)  # the Options dialog, a UI callback per result, IMAP lines on the thread (17.4c1), a reply's texts (17.4c4): measure
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
 set(program_uses_imgsmoke image)

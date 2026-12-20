@@ -105,3 +105,12 @@ wm_rect wm_center_over(wm_rect over, int w, int h, wm_rect work);
 // then that one's, and so on; id itself when it owns none. Stops after
 // WM_MRU_MAX steps (a cycle can't happen, but a bug must not hang the WM).
 uint16_t wm_modal_top(uint16_t id, uint16_t (*dialog_of)(void *ctx, uint16_t id), void *ctx);
+
+// ---- Force close (task 18.5.1) ---------------------------------------------
+
+// Whether a close request now, on a window already asked to close at `asked`
+// (ms; 0: never), kills its program: the first request is at least
+// WM_FORCE_CLOSE_MS old and the program opened no window since (a "Save
+// changes?" dialog is an answer, not a hang).
+#define WM_FORCE_CLOSE_MS 1000
+bool win_force_close(uint32_t now, uint32_t asked, uint32_t last_window);

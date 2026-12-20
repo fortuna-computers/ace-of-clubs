@@ -34,6 +34,7 @@
 #include "wm_desks.h"
 
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -687,6 +688,7 @@ int win_create(client_t *owner, const wm_msg *m)
                   .desk = dlg_owner != NULL ? dlg_owner->desk : desk_cur,
                   .pending = -1, .background = m->create.background, .stamp = ++stamps };
     strcpy(w->title, m->create.title);
+    owner->last_window_ms = (uint32_t)wm_now_ms();
     // Until the card says where (FC_EV_CONFIGURED), the geometry is unknown: w 0.
     if (!place && r.w != 0) {
         w->outer = even_x(w, (wm_rect){ left, top, (uint16_t)ow, (uint16_t)oh });
@@ -879,13 +881,23 @@ void win_resize_requested(uint16_t id, wm_rect outer)
 }
 
 // The close box, or the bar's close button: the program is asked to close
-// the window; a blocked window activates its dialog instead.
+// the window; a blocked window activates its dialog instead. A second
+// request a second later, with nothing opened since, kills the program (18.5.1).
 void win_close_asked(win_t *w)
 {
     if (win_blocked(w)) {   // ignored: its dialog asks first
         win_activate(w);
         return;
     }
+    uint32_t now = (uint32_t)wm_now_ms();
+    if (win_force_close(now, w->close_asked_ms, w->owner->last_window_ms)) {
+        wm_log("force close: %s (pid %d)", w->title, w->owner->pid);
+        w->close_asked_ms = 0;
+        kill(w->owner->pid, SIGKILL);   // the disconnect path removes its windows
+        return;
+    }
+    if (w->close_asked_ms == 0 || now - w->close_asked_ms >= WM_FORCE_CLOSE_MS)
+        w->close_asked_ms = now != 0 ? now : 1;
     wm_msg m = { .type = WM_CLOSE_REQUESTED, .id = w->id };
     cli_send(w->owner, &m);
 }

@@ -495,4 +495,5 @@ What the shell (3) needs from the kernel.
 - [x] 18.2.2 Files: the Size and Modified column widths come from the font (`ui_text_width` of the widest text plus the cell padding) in `programs/wm/files/files.c`, so the whole date shows in any font; done 2026-12-20.
 - [x] 18.2.1 Files and ftpwin: icons per file type (text, binary, image, document, audio, story, ROM, program; placeholders in `art/ui/sheet.png`), `ui_fileicon_type` and `ui_file_kind_of` (by `open_with`) in `sdk/ui/ui_fileicons.[ch]`; done 2026-12-20.
 - [x] 18.17.1 Full screen hides the mouse pointer by default (`pointer_hidden` starts true in `sdk/game/game_backend_card.c`; `game_close` restores the default); `game_pointer(true)` shows it, Solitaire asks; `doc/game/` updated; done 2026-12-20.
+- [x] 18.5.1 A second click on a window's close box (or the bar's close button) at least 1 s after the first, with no new window opened since, kills the program (`win_force_close` in `wm_states.c`, host-tested; `win_close_asked` in `wm_windows.c`); `wm.md` updated; the battery cannot click the frame, so hand check only; done 2026-12-20.
 

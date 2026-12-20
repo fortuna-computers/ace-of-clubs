@@ -168,3 +168,8 @@ uint16_t wm_modal_top(uint16_t id, uint16_t (*dialog_of)(void *ctx, uint16_t id)
     }
     return id;
 }
+
+bool win_force_close(uint32_t now, uint32_t asked, uint32_t last_window)
+{
+    return asked != 0 && now - asked >= WM_FORCE_CLOSE_MS && last_window < asked;
+}

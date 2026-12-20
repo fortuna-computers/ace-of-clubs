@@ -201,8 +201,18 @@ static void test_title(void)
     assert(!wm_on_title(200, 180, 5, 1, 16, 3, 1));
 }
 
+static void test_force_close(void)
+{
+    assert(!win_force_close(5000, 0, 0));          // never asked
+    assert(!win_force_close(5999, 5000, 100));     // too soon
+    assert(win_force_close(6000, 5000, 100));      // 1000 ms
+    assert(!win_force_close(6500, 5000, 5400));    // a window opened since
+    assert(win_force_close(9000, 5000, 4999));
+}
+
 int main(void)
 {
+    test_force_close();
     test_title();
     test_mru();
     test_switcher();

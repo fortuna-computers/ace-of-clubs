@@ -78,6 +78,7 @@ typedef struct {
     int8_t pending;              // a WINDOW_STATE that waits for the card's placement; -1: none
     bool told_focus;             // its program was last told it has the focus
     uint8_t background;
+    uint32_t close_asked_ms;     // when its program was asked to close; 0: not asked (task 18.5.1)
     uint32_t stamp;              // raise order (stacking after kshell)
     char title[WM_TITLE_MAX + 1];
     wm_menu *menu;               // MENU_SET's menus; NULL: none
@@ -103,6 +104,7 @@ struct client {
         uint16_t req;
     } clip_out;
     uint32_t dropped;
+    uint32_t last_window_ms;     // when it last created a window (task 18.5.1)
     uint32_t serial;             // tells a reused table entry apart
     // Set when a send finds it gone or hung: nothing more goes to it, and
     // clis_service disconnects it (the senders' callers keep its windows).

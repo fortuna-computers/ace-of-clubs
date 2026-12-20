@@ -62,7 +62,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.4 Music player | | | — |
 | &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily: measure, cheap fixes, keep or (follow-up task) remove XM. Needs an 8-channel XM file from Andre. | plan: xm-speed | M | |
 | 18.5 Window manager (WM) | | | — |
-| &nbsp;&nbsp;&nbsp;18.5.1 A second click on a window's close button forces the program to close at once. | plan: wm-close | S | |
 | &nbsp;&nbsp;&nbsp;18.5.2 A generic font chooser like the Open file dialog, with font files: 18.5.2a smoke test (upload FVF fonts, draw; stop and report), b font names in `sdk/ui` (`ui_font.h`), c the name-based font dialog and its callers. Extends the font dialog (9.2.20). | plan: font-files | S+M+M | |
 | &nbsp;&nbsp;&nbsp;18.5.3 A program can die but keep running after its window is hidden; it can then only be killed from Settings > Processes. | plan: wm-close | M | |
 | 18.7 Text themes (all programs with a UI view) | | | — |

@@ -47,7 +47,10 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   **Restart...** and **Turn off...**. (`kshell` is not in it: run it from a shell.)
 - **Windows** have a frame with a title bar and three boxes: minimize,
   maximize and close. Drag the title bar to move a window, and the edges and
-  corners to resize it. A click focuses and raises a window; keys go to the
+  corners to resize it. The close box asks the program to close the window;
+  if the program does not answer, click it again a second later and the window
+  manager ends the program (not when the program opened a dialog meanwhile,
+  such as "Save changes?"). A click focuses and raises a window; keys go to the
   focused window. A maximized window has no frame: it fills the screen below
   the bar, and while it has the focus the bar's right side, right of the
   clock, shows its three buttons (minimize, restore, close).

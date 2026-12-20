@@ -68,7 +68,7 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily. Evaluate whether they can be improved or whether XM support should be removed. | | | |
 | 18.5 Window manager (WM) | | | — |
 | &nbsp;&nbsp;&nbsp;18.5.1 A second click on a window's close button forces the program to close at once. | | | |
-| &nbsp;&nbsp;&nbsp;18.5.2 A generic font chooser like the Open file dialog; programs that change the font use it. Open: extend the font dialog (9.2.20) or replace it. | | | |
+| &nbsp;&nbsp;&nbsp;18.5.2 A generic font chooser like the Open file dialog; programs that change the font use it. Extends the font dialog (9.2.20). | | | |
 | &nbsp;&nbsp;&nbsp;18.5.3 A program can die but keep running after its window is hidden; it can then only be killed from Settings > Processes. | | | |
 | 18.6 Shell | | | — |
 | &nbsp;&nbsp;&nbsp;18.6.1 Commands `ps` and `kill`. | | | |

@@ -264,8 +264,11 @@ static void test_size(void)
     ui_window *f = mbox(win, "Hello world, enough text to pass buttons",
                         UI_MB_OK | UI_MB_INFO);
     assert(d->h > ah && f->w == e->w + 32 + 12 && f->h >= e->h);
-    for (unsigned ic = UI_MB_INFO; ic <= UI_MB_QUESTION; ic += 0x10)
+    for (unsigned ic = UI_MB_INFO; ic <= UI_MB_QUESTION; ic += 0x10) {
+        fake_clear();
         assert(mbox(win, "x", ic) != NULL);
+        assert(fake_count("image 18,12 s") == 1);   // its art image
+    }
     // A smaller screen narrows the limit.
     fake_set_screen(320, 240);
     ui_window *g = mbox(win, big, UI_MB_OK);

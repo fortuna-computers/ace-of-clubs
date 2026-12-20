@@ -265,6 +265,7 @@ static void send_lost(ui_widget *w, void *ctx)
 
 static void lost(void)
 {
+    ui__art_lost();
     for (ui_widget *r = ui_g.windows; r != NULL; r = r->win->next) {
         if (r->dying)
             continue;

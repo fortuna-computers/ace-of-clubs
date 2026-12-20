@@ -20,6 +20,7 @@ path (`-I sdk/util`) is already in the SDK's flags.
 | `<fmt_util.h>` | `ACE_UTIL_FMT` | text for a file's size and date |
 | `<open_util.h>` | `ACE_UTIL_OPEN` | which program opens a file, and start it |
 | `<bookmarks.h>` | `ACE_UTIL_BM` | a list of bookmarks (URL, title, description) and its file |
+| `<art.h>` | `ACE_UTIL_ART` | the images of the [UI art sheet](formats.md#ui-art-sheet) as FVB files and runs of pixels |
 
 ## `<net_util.h>`
 
@@ -200,3 +201,31 @@ long   b64_decode(const char *s, size_t n, uint8_t *out, size_t cap);
 - `b64_decode` decodes the `n` characters of `s`. Padding is optional. Any character
   outside the alphabet (white space too), a bad length or an `out` that is too small makes
   it return -1; otherwise it returns the number of bytes decoded.
+
+## `<art.h>`
+
+The built-in images (file icons, message-box icons, check mark...) come from the
+[UI art sheet](formats.md#ui-art-sheet) as constants of this type:
+
+```c
+#define ART_TRANSPARENT 16
+#define ART_INK 17
+typedef struct { uint8_t w, h; const uint8_t *px; } art_image;   // w*h bytes, 0-17
+int    art_fvb(const art_image *img, uint8_t ink, uint8_t *buf, size_t size);
+size_t art_fvb_size(const art_image *img);
+void   art_runs(const art_image *img, uint8_t ink,
+                void (*run)(void *ctx, int x, int y, int len, uint8_t color), void *ctx);
+```
+
+- `art_fvb` writes an [FVB](formats.md#fvb-images) (format 0) of `img` into `buf`, ink
+  pixels in color `ink` (0-15). The transparent color is the lowest of 0-15 the picture
+  does not use (255, none, when no pixel is transparent). It returns the byte count
+  (`art_fvb_size`), or -1 with `errno`: `ENOSPC` (`buf` too small), `EINVAL` (`ink` above 15,
+  or all 16 colors used next to transparent pixels; the sheet's importer rules that out).
+  Upload the result with `wm_upload` into a slot from `wm_image_alloc`.
+- `art_runs` calls `run(ctx, x, y, len, color)` for each horizontal run of one drawn color,
+  row by row, ink replaced by `ink`; transparent pixels are skipped. It draws small glyphs
+  whose color changes with the state, with one line each.
+
+The widgets of [`<ui.h>`](ui.md) use these themselves; a program needs `<art.h>` only for
+images it adds to the sheet.

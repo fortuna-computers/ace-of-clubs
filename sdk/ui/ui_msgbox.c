@@ -3,6 +3,7 @@
 // A box is a plain dialog (ui_dialog_new) filled with a label, buttons and
 // an icon widget; every button's click ends it with that button's result.
 #include "ui_internal.h"
+#include "ui_art_data.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -105,32 +106,11 @@ static int icon_proc(ui_widget *w, int msg, void *arg)
 {
     if (msg != UI_MSG_PAINT)
         return ui_default_proc(w, msg, arg);
-    switch (*(int *)ui_widget_data(w)) {
-    case UI_MB_INFO:
-        ui_draw_circle(w, 16, 16, 15, C_BLUE, true);
-        ui_draw_rect(w, 14, 7, 4, 4, C_WHITE, true);
-        ui_draw_rect(w, 14, 13, 4, 12, C_WHITE, true);
-        break;
-    case UI_MB_QUESTION:
-        ui_draw_circle(w, 16, 16, 15, C_BLUE, true);
-        ui_draw_text(w, 12, 8, "?", C_WHITE, -1);
-        break;
-    case UI_MB_WARNING: {
-        static const int tri[3][2] = { { 16, 1 }, { 31, 30 }, { 1, 30 } };
-        ui__draw_polygon(w, tri, 3, C_YELLOW, true);
-        ui__draw_polygon(w, tri, 3, C_BLACK, false);
-        ui_draw_rect(w, 14, 11, 4, 11, C_BLACK, true);
-        ui_draw_rect(w, 14, 24, 4, 3, C_BLACK, true);
-        break;
-    }
-    case UI_MB_ERROR:
-        ui_draw_circle(w, 16, 16, 15, C_RED, true);
-        for (int d = -1; d <= 1; d++) {   // two thick diagonals
-            ui_draw_line(w, 9 + d, 9, 23 + d, 23, C_WHITE);
-            ui_draw_line(w, 23 + d, 9, 9 + d, 23, C_WHITE);
-        }
-        break;
-    }
+    static const art_image *const icons[] = {
+        [UI_MB_INFO] = &ART_INFO, [UI_MB_WARNING] = &ART_WARNING,
+        [UI_MB_ERROR] = &ART_ERROR, [UI_MB_QUESTION] = &ART_QUESTION,
+    };
+    ui__draw_art(w, 0, 0, icons[*(int *)ui_widget_data(w)], 0);
     return 1;
 }
 

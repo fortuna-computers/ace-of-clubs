@@ -1,6 +1,7 @@
 // Check box (task 9.2.4): two states, toggled by the user with the mouse or
 // Space (UI_CHANGED); ui_check_set is silent.
 #include "ui_internal.h"
+#include "ui_art_data.h"
 
 #include <errno.h>
 
@@ -12,11 +13,7 @@ static void box(ui_widget *w, int y, int inner, int mark, bool on)
     ui_draw_bevel(w, 0, y, 13, 13, true);
     if (!on)
         return;
-    // The tick: a short stroke down, a long one up, 3 pixels thick.
-    for (int dy = 0; dy < 3; dy++) {
-        ui_draw_line(w, 3, y + 5 + dy, 5, y + 7 + dy, mark);
-        ui_draw_line(w, 5, y + 7 + dy, 9, y + 3 + dy, mark);
-    }
+    ui__draw_art(w, 3, y + 3, &ART_CHECK_MARK, mark);
 }
 
 static void activate(ui_widget *w)

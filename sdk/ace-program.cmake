@@ -71,7 +71,10 @@ set(ACE_SERVICE "${ACE_SDK}/service/service_client.c" "${ACE_SDK}/service/servic
 # The widget library (<ui.h>: ui_init(), ui_window_new(), ui_run()...), for
 # GUI programs with widgets; it includes the WM's client library.
 # ACE_UI_ONLY is the widgets without the WM's client (libui.so.1's sources).
+# ACE_UTIL_ART turns the art sheet's images into FVBs and runs (<art.h>, 9.15b).
+set(ACE_UTIL_ART "${ACE_SDK}/util/art.c")
 file(GLOB ACE_UI_ONLY "${ACE_SDK}/ui/ui_*.c")
+list(APPEND ACE_UI_ONLY ${ACE_UTIL_ART})
 set(ACE_UI ${ACE_UI_ONLY} ${ACE_WM_CLIENT})
 # The game library (<game.h>: game_open(), game_run(), game_rect()...; task
 # 9.17), for games; it includes the WM's client library.

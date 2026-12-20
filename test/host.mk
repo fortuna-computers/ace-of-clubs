@@ -68,7 +68,7 @@ endef
 # --- Shared libraries -------------------------------------------------------
 
 # The widget library's sources for the ui host tests (sdk/ui/test/).
-UI_HOST_SRC = $(filter-out %/ui_backend_wm.c %/ui_fileicons.c,$(wildcard ../sdk/ui/ui_*.c))
+UI_HOST_SRC = $(filter-out %/ui_backend_wm.c %/ui_fileicons.c,$(wildcard ../sdk/ui/ui_*.c)) ../sdk/util/art.c
 UI_INC      = -I ../sdk/ui -I ../sdk/ui/test -I ../sdk/wm -I ../sdk/fortuna_client -I ../sdk/util
 
 libui_SRC   = $(UI_HOST_SRC) ../sdk/wm/wm_proto.c ../sdk/fortuna_client/fortuna_client.c
@@ -865,6 +865,10 @@ test_net_util_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/util
 TESTS += test_path_util
 test_path_util_SRC   = ../sdk/util/test/test_path_util.c ../sdk/util/path_util.c
 test_path_util_FLAGS = -I ../sdk/util
+
+TESTS += test_art
+test_art_SRC   = ../sdk/util/test/test_art.c ../sdk/util/art.c
+test_art_FLAGS = -std=c2x -I ../sdk/util
 
 TESTS += test_open_util
 test_open_util_SRC   = ../sdk/util/test/test_open_util.c ../sdk/util/open_util.c

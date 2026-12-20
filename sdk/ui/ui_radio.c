@@ -2,6 +2,7 @@
 // selected at most, one Tab stop, arrows move the selection. UI_CHANGED
 // fires on the radio the user selected; ui_radio_set is silent.
 #include "ui_internal.h"
+#include "ui_art_data.h"
 #include "ui_hid.h"
 
 #include <errno.h>
@@ -38,7 +39,7 @@ static void box(ui_widget *w, int y, int inner, int mark, bool selected)
     ui_draw_circle(w, 6, y + 6, 6, inner, true);
     ui_draw_circle(w, 6, y + 6, 6, ui_color(UI_COLOR_EDGE), false);
     if (selected)
-        ui_draw_circle(w, 6, y + 6, 2, mark, true);
+        ui__draw_art(w, 4, y + 4, &ART_RADIO_DOT, mark);
 }
 
 static void activate(ui_widget *w)

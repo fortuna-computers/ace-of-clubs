@@ -657,7 +657,14 @@ static void test_check(void)
     ui_check_set(c, true);
     fake_clear();
     assert(ui_dispatch() == 0);
-    assert(fake_count("line 13,17 15,19 c0") == 1 && fake_count("line 15,19 19,15 c0") == 1);
+    assert(fake_count("image 13,15 s") == 1);   // the check mark
+    assert(fake_count("upload ") == 0);         // its slot was uploaded by an earlier paint
+    // The card forgot its images: the next paint uploads the mark again.
+    fake_clear();
+    fake_wm(WM_EV_LOST, 0);
+    assert(ui_dispatch() == 0 && fake_count("upload ") == 1 && fake_count("image 13,15 s") == 1);
+    fake_clear();
+    assert(ui_dispatch() == 0);
     // ui_check_set is silent.
     assert(changes == 2 && ui_check_set(c, false) == 0 && ui_check_set(c, false) == 0);
     assert(changes == 2 && !ui_check_get(c));
@@ -683,7 +690,8 @@ static void test_check(void)
     fake_clear();
     assert(ui_widget_enable(c, false) == 0);
     assert(ui_dispatch() == 0);
-    assert(fake_count("line 13,17 15,19 c5") == 1 && fake_count("text 28,12 f0 c5 bg- \"Hi\"") == 1);
+    assert(fake_count("image 13,15 s") == 1 && fake_count("upload ") == 1);   // the mark in c5: a new image
+    assert(fake_count("text 28,12 f0 c5 bg- \"Hi\"") == 1);
     press(30, 20, true);
     press(30, 20, false);
     assert(changes == 3 && ui_check_get(c) && !ui_widget_has_focus(c));   // the focus moved on
@@ -763,7 +771,7 @@ static void test_radio(void)
     // Look: the dot only on the selected one (circle r2).
     fake_clear();
     assert(ui_dispatch() == 0);
-    assert(fake_count("r2 c0 fill") == 1);   // c repainted with its dot; a and the others none
+    assert(fake_count("image ") == 1);   // c repainted with its dot; a and the others none
     // No radios under a window or a radio-less parent: NULL, errno 0.
     ui_widget *plain = ui_widget_new(win, ui_default_proc, 0, 120, 50, 20, 0);
     errno = 99;

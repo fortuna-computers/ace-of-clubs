@@ -39,6 +39,7 @@
 
 #include "ui.h"
 #include "ui_backend.h"
+#include "art.h"
 
 #define UI_MAGIC 0x55495747u   // "UIWG": a live widget
 
@@ -651,6 +652,13 @@ bool ui__font_cell(int slot, int *cell_w, int *cell_h);
 // A polygon (at most 256 points) filled or as a closed outline; PAINT only.
 // pts: n x, y pairs, in widget coordinates.
 int ui__draw_polygon(ui_widget *w, const int (*pts)[2], int n, int color, bool fill);
+
+// Art sheet images (ui_art.c; <art.h>): the card slot of img with its ink pixels in color ink
+// (uploaded on first use, again after UI_MSG_LOST), -1 and errno on failure; and ui_draw_image of it.
+int ui__art_slot(const art_image *img, int ink);
+void ui__art_lost(void);
+void ui__art_reset(void);
+int ui__draw_art(ui_widget *w, int x, int y, const art_image *img, int ink);
 
 // ---- ui_msgbox.c / ui_inputbox.c (task 9.2.12b) ----
 // text wrapped to at most max_px (font cell cw x ch): the malloc'd copy, its

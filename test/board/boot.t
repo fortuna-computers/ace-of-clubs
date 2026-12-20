@@ -41,7 +41,7 @@ $ ls /sys/demos/uidemo /sys/demos/catch/main.lua
 /sys/demos/uidemo
 
 $ ls /sys | grep -c .
-16
+17
 
 $ ls /sys | grep -x -e README -e demos -e doc -e etc -e games -e init -e lualib -e sh -e tests -e tests.tgz -e wm | grep -c .
 11

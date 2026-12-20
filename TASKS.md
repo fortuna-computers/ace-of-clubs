@@ -62,7 +62,7 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.4 Music player | | | — |
 | &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily: measure, cheap fixes, keep or (follow-up task) remove XM. Needs an 8-channel XM file from Andre. | plan: xm-speed | M | |
 | 18.5 Window manager (WM) | | | — |
-| &nbsp;&nbsp;&nbsp;18.5.2 A generic font chooser like the Open file dialog, with font files: 18.5.2a smoke test (upload FVF fonts, draw; stop and report), b font names in `sdk/ui` (`ui_font.h`), c the name-based font dialog and its callers. Extends the font dialog (9.2.20). | plan: font-files | S+M+M | |
+| &nbsp;&nbsp;&nbsp;18.5.2 A generic font chooser like the Open file dialog, with font files: 18.5.2a smoke test done (fonts in `/sys/fonts`, `fontsmoke`; waits for Andre's OK before b), b font names in `sdk/ui` (`ui_font.h`), c the name-based font dialog and its callers. Extends the font dialog (9.2.20). | plan: font-files | S+M+M | |
 | 18.7 Text themes (all programs with a UI view) | | | — |
 | &nbsp;&nbsp;&nbsp;18.7.1 Text themes: a Theme dialog in every program with a text view (and term, CP/M, Frotz): colors, bold/italic as color, font, margin, spacing; shared theme store. 18.7.1a store (`ui_theme.h`), b widget setters, c shared dialog, d view programs, e term and frotz. Needs 18.5.2b/c. | plan: text-themes | M+M+M+M+M | |
 | 18.8 CP/M emulator | | | — |

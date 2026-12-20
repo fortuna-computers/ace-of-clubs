@@ -124,6 +124,8 @@ set(program_sources_wmtest)
 set(program_uses_wmtest wm)
 set(program_sources_wmdemo)
 set(program_uses_wmdemo wm)
+set(program_sources_fontsmoke)
+set(program_uses_fontsmoke wm)
 set(program_sources_screenshot)
 set(program_uses_screenshot wm)
 # init answers the service manager's requests: its wire format is the client library's.
@@ -425,7 +427,7 @@ endforeach()
 set(program_uses_dltest dltest dltest2)
 set(program_uses_dlmissing dlmissing)
 
-set(rom_subdirs sh wm games chip8 chip8/tests zcode scrsavers demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib etc etc/themes etc/httpd etc/gopher etc/ftp etc/gemini etc/web etc/rss)
+set(rom_subdirs sh wm games chip8 chip8/tests zcode scrsavers demos demos/html demos/catch demos/catchtl tests tests/gamequit tests/gameerr tests/gamequittl tests/gameerrtl lualib fonts etc etc/themes etc/httpd etc/gopher etc/ftp etc/gemini etc/web etc/rss)
 # Folders of programs/ that are not on the disk themselves: sbase's sources and
 # its port, built by the sbase rules above, and LuaSocket's and LuaSec's subset, by the rules below.
 set(rom_skip tests/libdltest tests/libdltest2 tests/libdlmissing tests/dlmod tests/dlmodmissing sbase sbase-port luasocket luasocket-port luassl teal teal-port lualib-decl lib games/common)   # lib: sources shared by programs (8.6b1)

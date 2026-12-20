@@ -76,6 +76,10 @@ range. The sheet is (characters per row x width) pixels wide and (rows x
 height) tall; one bit per pixel, 1 is ink, the leftmost pixel in bit 7, and each
 pixel row starts on a new byte.
 
+The system ships three FVF fonts in `/sys/fonts` (`fixed-6x10`, `terminus-6x12`, `terminus-10x20`, with
+Terminus's license; how they were made: `programs/fonts/README`). `fontsmoke` (in `/sd/tests` after a
+board run) uploads font files to slots and draws a line of text in each.
+
 ## UI art sheet
 
 Every built-in image of the system (the menu bar's icons, the About card, the title-bar boxes,

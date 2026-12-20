@@ -27,7 +27,7 @@ PSRAM like any other. `/sys/doc` holds the user documentation: every `doc/**/*.m
 page at the same relative path (and its `.png` pictures), so Help and the pages' links work
 offline. `/sys/demos` holds the samples the documentation sends you to (`uidemo`, `catch`,
 `html/`, `tone.wav`). The other folders: `/sys/sh` and `/sys/wm` (the programs), `/sys/games`
-(the games), `/sys/chip8` (CHIP-8 programs, with `tests/`), `/sys/zcode` (Z-machine
+(the games), `/sys/chip8` (CHIP-8 programs, with `tests/`), `/sys/fonts` (FVF font files and their licenses), `/sys/zcode` (Z-machine
 stories), `/sys/cpm` (CP/M's drives A: to D:), `/sys/scrsavers` (screen savers), `/sys/lib` (the
 shared libraries), `/sys/lualib` (Lua modules) and `/sys/etc` (default configuration:
 themes, bookmarks, the Start menu).

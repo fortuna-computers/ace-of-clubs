@@ -6,7 +6,11 @@ Behavior: `doc/user/apps/gui/chip8.md` (written by 14.27c, finished by 14.27d).
 
 ## Code map
 
-Created by 14.27b; 14.27a, c and d add their files.
+Created by 14.27b; 14.27c and d add their files. ROMs: `programs/chip8/` (14.27a, `SOURCES.md`).
+
+- `programs/wm/chip8/chip8_cpu.h/.c`: the core, pure C (`ch8` state, `ch8_init/load/set_keys/step/frame`, quirk bits). The screen is always stored 128x64 with lores drawn as 2x2 blocks.
+- `programs/wm/chip8/chip8.c`: stub `main` until 14.27c.
+- `programs/wm/chip8/test/test_chip8.c`: host test (`test_chip8` in `test/host.mk`); `test/snap/<rom>-<mode>.txt` are the test-suite screens (a missing one is written and the run fails: check it by eye).
 
 ## Decisions
 

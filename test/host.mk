@@ -756,6 +756,12 @@ TESTS += test_snake
 test_snake_SRC   = ../programs/games/snake/test/test_snake.c ../programs/games/snake/snake_rules.c
 test_snake_FLAGS = -std=c2x
 
+TESTS += test_chip8
+test_chip8_SRC   = ../programs/wm/chip8/test/test_chip8.c ../programs/wm/chip8/chip8_cpu.c
+test_chip8_FLAGS = -std=c2x -I ../programs/wm/chip8
+test_chip8_ARGS  = ../programs/chip8 ../programs/wm/chip8/test/snap
+test_chip8_DEPS  = $(wildcard ../programs/chip8/tests/*.ch8 ../programs/wm/chip8/test/snap/*.txt)
+
 TESTS += test_starfield
 test_starfield_SRC   = ../programs/scrsavers/starfield/test/test_starfield.c ../programs/scrsavers/starfield/starfield_sky.c
 test_starfield_FLAGS = -std=c2x

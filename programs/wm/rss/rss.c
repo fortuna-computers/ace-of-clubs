@@ -49,6 +49,7 @@
 #define HID_ESC 0x29
 #define HID_F5 0x3E
 #define MAX_ROW 200
+#define MAX_TODAY 500   // articles in the Today list
 
 enum {
     M_ADD = 1, M_ORGANIZE, M_IMPORT, M_EXPORT, M_REFRESH, M_REFRESH_ALL, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_IMAGES, M_UNREAD, M_ALLREAD, M_HELP
@@ -73,6 +74,11 @@ static struct {
     rss_read *read;         // which items were read
     int dot_unread, dot_read;   // the card slots of the two icons of the items list
     int all;                // Refresh All: the feed being fetched, -1: no run
+    bool only_missing;      // the run loads the feeds not loaded yet (opening Today), not all
+    bool today;             // the Today row is selected (then sel is -1)
+    rss_today_ref tlist[MAX_TODAY];   // the rows of the items list while Today is shown
+    int ntoday;
+    bool rebuilding;        // show_today is filling the items list
     bool usable;            // $HOME is set: the list can be read and saved
     feed_t feeds[BM_MAX];
     int nfeeds;
@@ -143,21 +149,56 @@ static const char *feed_name(int i)
 
 // ---- Menus --------------------------------------------------------------------------------------
 
-static int item_selected(void)
+// The row of the feeds list that is selected: 0 is Today, feed i is row i + 1; -1: none.
+static int feed_row_index(void)
 {
-    return app.sel >= 0 && app.feeds[app.sel].doc != NULL ? ui_list_selected(app.itemlist) : -1;
+    return app.today ? 0 : app.sel >= 0 ? app.sel + 1 : -1;
+}
+
+// The item selected in the items list: its feed and index in it. False when none is.
+static bool cur_item(int *feed, int *k)
+{
+    int row = ui_list_selected(app.itemlist);
+    if (row < 0)
+        return false;
+    if (app.today) {
+        if (row >= app.ntoday)
+            return false;
+        *feed = app.tlist[row].feed;
+        *k = app.tlist[row].item;
+        return true;
+    }
+    if (app.sel < 0 || app.feeds[app.sel].doc == NULL)
+        return false;
+    *feed = app.sel;
+    *k = row;
+    return true;
+}
+
+// The row of the items list showing item k of feed i, -1: it is not listed.
+static int item_row(int i, int k)
+{
+    if (app.today) {
+        for (int r = 0; r < app.ntoday; r++)
+            if (app.tlist[r].feed == i && app.tlist[r].item == k)
+                return r;
+        return -1;
+    }
+    return i == app.sel ? k : -1;
 }
 
 static void send_menu(void)
 {
-    unsigned feed = app.sel >= 0 ? 0 : WM_MENU_DISABLED;
+    unsigned feed = app.sel >= 0 || app.today ? 0 : WM_MENU_DISABLED;
     unsigned add = app.usable ? 0 : WM_MENU_DISABLED;
     unsigned stop = app.job != NULL ? 0 : WM_MENU_DISABLED;
     unsigned all = app.nfeeds > 0 ? 0 : WM_MENU_DISABLED;
-    int it = item_selected();
-    unsigned item = it >= 0 && app.feeds[app.sel].doc->items[it].link[0] != '\0' ? 0 : WM_MENU_DISABLED;
-    unsigned mark = it >= 0 ? 0 : WM_MENU_DISABLED;
-    unsigned markall = app.sel >= 0 && app.feeds[app.sel].doc != NULL ? 0 : WM_MENU_DISABLED;
+    int cf, ck;
+    bool it = cur_item(&cf, &ck);
+    unsigned item = it && app.feeds[cf].doc->items[ck].link[0] != '\0' ? 0 : WM_MENU_DISABLED;
+    unsigned mark = it ? 0 : WM_MENU_DISABLED;
+    unsigned markall = (app.sel >= 0 && app.feeds[app.sel].doc != NULL) || (app.today && app.ntoday > 0)
+                           ? 0 : WM_MENU_DISABLED;
     const wm_menu_item items[] = {
         { 0, 0, 0, 0, 0, "Feeds" },
         { 1, add, M_ADD, 0, 0, "Add Feed..." },
@@ -214,7 +255,7 @@ static void update_feed_row(int i)
 {
     char text[MAX_ROW + 16];
     feed_row(i, text, sizeof text);
-    ui_list_set_text(app.feedlist, i, text);
+    ui_list_set_text(app.feedlist, i + 1, text);   // row 0 is Today
 }
 
 static void save_read(void)
@@ -223,15 +264,16 @@ static void save_read(void)
         fprintf(stderr, "rss: %s: %s\n", app.read_path, strerror(errno));
 }
 
-// Mark item k of feed i read or unread, in the memory and on screen (the feed is the selected one).
+// Mark item k of feed i read or unread, in the memory and on screen.
 static void mark_item(int i, int k, bool read)
 {
     if (rss_read_set(app.read, app.feeds[i].url, app.feeds[i].doc->items[k].key, read) != 0) {
         status("Can't remember the item: %s", strerror(errno));
         return;
     }
-    if (i == app.sel)
-        ui_list_set_icon(app.itemlist, k, item_read(i, k) ? app.dot_read : app.dot_unread);
+    int row = item_row(i, k);
+    if (row >= 0)
+        ui_list_set_icon(app.itemlist, row, item_read(i, k) ? app.dot_read : app.dot_unread);
     update_feed_row(i);
 }
 
@@ -245,9 +287,9 @@ static void clear_view(void)
     ui_view_set_html(app.view, "", 0, "UTF-8");
 }
 
-static void show_page(int item)
+static void show_page(int feed, int item)
 {
-    const rss_doc *d = app.feeds[app.sel].doc;
+    const rss_doc *d = app.feeds[feed].doc;
     size_t n = 0;
     images_drop();   // the old page's pictures
     char *html = rss_page_html(d, item, &n);
@@ -275,6 +317,41 @@ static void show_items(int i)
             break;
         ui_list_set_icon(app.itemlist, k, item_read(i, k) ? app.dot_read : app.dot_unread);
     }
+}
+
+// Fill the items list with today's articles of the loaded feeds. A selected article that is still
+// there stays selected, with its page; otherwise the page is cleared.
+static void show_today(void)
+{
+    const rss_doc *docs[BM_MAX];
+    for (int i = 0; i < app.nfeeds; i++)
+        docs[i] = app.feeds[i].doc;
+    int pf = -1, pk = -1;
+    cur_item(&pf, &pk);
+    const time_t now = time(NULL);
+    app.ntoday = rss_today_items(docs, app.nfeeds, now, app.tlist, MAX_TODAY);
+    app.rebuilding = true;   // the reselect below must not show the page again
+    ui_list_clear(app.itemlist);
+    int keep = -1;
+    for (int r = 0; r < app.ntoday; r++) {
+        int f = app.tlist[r].feed, k = app.tlist[r].item;
+        const rss_item *it = &app.feeds[f].doc->items[k];
+        char row[BM_TITLE_MAX + RSS_MAX_FIELD + 80], date[32];
+        rss_date_text(it->date, it->date_raw, now, date, sizeof date);
+        snprintf(row, sizeof row, "%s\t%s: %s", date, feed_name(f), it->title);
+        if (ui_list_add(app.itemlist, row, r) < 0) {
+            app.ntoday = r;
+            break;
+        }
+        ui_list_set_icon(app.itemlist, r, item_read(f, k) ? app.dot_read : app.dot_unread);
+        if (f == pf && k == pk)
+            keep = r;
+    }
+    if (keep >= 0)
+        ui_list_select(app.itemlist, keep, true);
+    else if (pf >= 0)
+        clear_view();
+    app.rebuilding = false;
 }
 
 static void show_feed_status(int i)
@@ -305,7 +382,9 @@ static void fetching_status(long kb)
     char more[32] = "";
     if (kb >= 0)
         snprintf(more, sizeof more, " %ld KB", kb);
-    if (app.all >= 0)
+    if (app.all >= 0 && app.only_missing)
+        status("Loading feeds %d/%d: %s...%s", app.all + 1, app.nfeeds, app.job_title, more);
+    else if (app.all >= 0)
         status("Refreshing %d/%d: %s...%s", app.all + 1, app.nfeeds, app.job_title, more);
     else
         status("Fetching %s...%s", app.job_title, more);
@@ -506,15 +585,19 @@ static void reload_feeds(void)
     for (int k = 0; k < nold; k++)
         free_feed(&old[k]);
     ui_list_clear(app.feedlist);
+    ui_list_add(app.feedlist, "Today", -1);   // row 0: not a feed, not in the file
     for (int i = 0; i < app.nfeeds; i++) {
         char text[MAX_ROW + 16];
         feed_row(i, text, sizeof text);
         ui_list_add(app.feedlist, text, i);
     }
     app.sel = want[0] != '\0' ? find_feed(want) : -1;
-    if (app.sel >= 0)
-        ui_list_select(app.feedlist, app.sel, true);
-    else {
+    if (app.today) {   // the feeds' numbers changed: list the articles again
+        ui_list_select(app.feedlist, 0, true);
+        show_today();
+    } else if (app.sel >= 0) {
+        ui_list_select(app.feedlist, app.sel + 1, true);
+    } else {
         ui_list_clear(app.itemlist);
         clear_view();
     }
@@ -524,7 +607,11 @@ static void reload_feeds(void)
 static void select_feed(int i)
 {
     save_read();   // the feed changes: not on every click, the SD card is slow
+    if (app.all >= 0 && app.only_missing)
+        drop_job();   // the load for Today ends when the selection leaves it
     app.sel = i;
+    app.today = false;
+    app.ntoday = 0;
     if (i < 0) {
         ui_list_clear(app.itemlist);
         clear_view();
@@ -543,27 +630,53 @@ static void select_feed(int i)
 }
 
 // F5: fetch the selected feed again; its old items stay until the new ones arrive.
+static void refresh_all_from(int from, bool only_missing);
+
 static void refresh(void)
 {
-    if (app.sel >= 0)
+    if (app.today)
+        refresh_all_from(0, false);
+    else if (app.sel >= 0)
         start_job(app.feeds[app.sel].url, feed_name(app.sel), false);
 }
 
 // Refresh All: fetch feed `from` and then, as each ends, the next ones. A feed that can't start
-// is skipped; the run ends after the last.
-static void refresh_all_from(int from)
+// is skipped; the run ends after the last. only_missing: only the feeds not loaded yet (what
+// opening Today does).
+static void refresh_all_from(int from, bool only_missing)
 {
     for (int i = from; i < app.nfeeds; i++) {
+        if (only_missing && app.feeds[i].doc != NULL)
+            continue;
         start_job(app.feeds[i].url, feed_name(i), false);
         if (app.job != NULL) {
             app.all = i;   // start_job ended any run: this is the new position
+            app.only_missing = only_missing;
             fetching_status(-1);
             return;
         }
     }
     app.all = -1;
     save_read();
-    status("Refreshed %d feed%s", app.nfeeds, app.nfeeds == 1 ? "" : "s");
+    if (app.today)
+        status("Today: %d article%s", app.ntoday, app.ntoday == 1 ? "" : "s");
+    else
+        status("Refreshed %d feed%s", app.nfeeds, app.nfeeds == 1 ? "" : "s");
+}
+
+// The Today row became the selected one: today's articles of the loaded feeds, and a load of
+// the feeds that are not loaded yet.
+static void select_today(void)
+{
+    save_read();
+    app.sel = -1;
+    app.today = true;
+    app.ntoday = 0;
+    ui_list_clear(app.itemlist);
+    clear_view();
+    show_today();
+    refresh_all_from(0, true);   // ends at once, with the count in the status line, when all are loaded
+    send_menu();
 }
 
 // A fetch for Add Feed worked: put the feed in the list and file.
@@ -586,7 +699,7 @@ static void add_done(rss_doc *doc)
     app.feeds[i].doc = doc;
     app.feeds[i].err[0] = '\0';
     update_feed_row(i);
-    ui_list_select(app.feedlist, i, true);
+    ui_list_select(app.feedlist, i + 1, true);
     select_feed(i);
 }
 
@@ -625,7 +738,9 @@ static void on_msg(int fd, short revents, void *user)
             app.feeds[i].doc = doc;
             app.feeds[i].err[0] = '\0';
             update_feed_row(i);
-            if (i == app.sel) {
+            if (app.today) {
+                show_today();   // the new articles join the list
+            } else if (i == app.sel) {
                 show_items(i);
                 char text[URL_MAX + 128];
                 snprintf(text, sizeof text, "%d item%s, %zu KB, %.1f s", doc->nitems, doc->nitems == 1 ? "" : "s",
@@ -653,7 +768,7 @@ static void on_msg(int fd, short revents, void *user)
         status("%s: %.160s", title, err);
     }
     if (app.all >= 0)
-        refresh_all_from(app.all + 1);
+        refresh_all_from(app.all + 1, app.only_missing);
     images_pump();
     send_menu();
 }
@@ -679,7 +794,7 @@ static void add_feed(void)
     }
     int i = find_feed(s);
     if (i >= 0) {
-        ui_list_select(app.feedlist, i, true);
+        ui_list_select(app.feedlist, i + 1, true);
         select_feed(i);
         return;
     }
@@ -692,9 +807,9 @@ static void organize(void)
     int pick = ui_bookmarks_run(app.win, "Organize Feeds", app.marks, app.path);
     reload_feeds();
     if (pick >= 0 && pick < app.nfeeds) {
-        ui_list_select(app.feedlist, pick, true);
+        ui_list_select(app.feedlist, pick + 1, true);
         select_feed(pick);
-    } else {
+    } else if (!app.today) {
         select_feed(app.sel);
     }
 }
@@ -835,8 +950,8 @@ static void open_link(const char *target, const char *base_text)
 
 static const char *item_link(void)
 {
-    int it = item_selected();
-    return it >= 0 ? app.feeds[app.sel].doc->items[it].link : NULL;
+    int f, k;
+    return cur_item(&f, &k) ? app.feeds[f].doc->items[k].link : NULL;
 }
 
 static void open_item(void)
@@ -892,9 +1007,13 @@ static void on_feeds(ui_widget *w, int event, void *arg, void *user)
     (void)event;
     (void)arg;
     (void)user;
-    int i = ui_list_selected(app.feedlist);
-    if (i != app.sel)
-        select_feed(i);
+    int row = ui_list_selected(app.feedlist);
+    if (row == feed_row_index())
+        return;
+    if (row == 0)
+        select_today();
+    else
+        select_feed(row - 1);
 }
 
 static void on_items(ui_widget *w, int event, void *arg, void *user)
@@ -903,10 +1022,12 @@ static void on_items(ui_widget *w, int event, void *arg, void *user)
     (void)event;
     (void)arg;
     (void)user;
-    int it = item_selected();
-    if (it >= 0) {
-        show_page(it);
-        mark_item(app.sel, it, true);
+    if (app.rebuilding)
+        return;
+    int f, k;
+    if (cur_item(&f, &k)) {
+        show_page(f, k);
+        mark_item(f, k, true);
     }
     send_menu();
 }
@@ -931,15 +1052,18 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_IMPORT: import_opml(); break;
     case M_EXPORT: export_opml(); break;
     case M_REFRESH: refresh(); break;
-    case M_REFRESH_ALL: refresh_all_from(0); break;
+    case M_REFRESH_ALL: refresh_all_from(0, false); break;
     case M_UNREAD: {
-        int it = item_selected();
-        if (it >= 0)
-            mark_item(app.sel, it, false);
+        int f, k;
+        if (cur_item(&f, &k))
+            mark_item(f, k, false);
         break;
     }
     case M_ALLREAD:
-        if (app.sel >= 0 && app.feeds[app.sel].doc != NULL)
+        if (app.today)
+            for (int r = 0; r < app.ntoday; r++)
+                mark_item(app.tlist[r].feed, app.tlist[r].item, true);
+        else if (app.sel >= 0 && app.feeds[app.sel].doc != NULL)
             for (int k = 0; k < app.feeds[app.sel].doc->nitems; k++)
                 mark_item(app.sel, k, true);
         break;
@@ -953,9 +1077,9 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_IMAGES: {
         app.load_images = !app.load_images;
         send_menu();
-        int it = item_selected();
-        if (it >= 0)
-            show_page(it);   // the page asks for its pictures again
+        int f, k;
+        if (cur_item(&f, &k))
+            show_page(f, k);   // the page asks for its pictures again
         break;
     }
     case M_HELP: {
@@ -1165,7 +1289,7 @@ int main(int argc, char **argv)
     send_menu();
     ui_widget_focus(app.feedlist);
     if (app.nfeeds > 0) {
-        ui_list_select(app.feedlist, 0, true);
+        ui_list_select(app.feedlist, 1, true);   // row 0 is Today
         select_feed(0);
     } else {
         status(app.usable ? "No feeds: Feeds > Add Feed..." : "No HOME: the feed list is off");

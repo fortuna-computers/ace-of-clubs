@@ -31,7 +31,7 @@ prints `rss: can't reach the window manager: ...` and exits 1.
 +---------------------------------------------------------+
 ```
 
-- **Feeds** (left): the feed list; a feed with unread items shows their number, `LWN.net (5)`.
+- **Feeds** (left): the first row, **Today**, lists the articles of all your feeds dated today (local time), newest first, each title prefixed with its feed's name (`LWN.net: A kernel release`). Selecting it loads the feeds that are not loaded yet, one at a time (`Loading feeds 3/8: NAME...`), and the list grows as each arrives; Refresh (F5) on it fetches every feed again. Today is not in the feed file and cannot be renamed, moved or deleted; reading, Mark Unread and Mark All Read work on its articles as in a feed. Below it, the feed list; a feed with unread items shows their number, `LWN.net (5)`.
   The first feed is selected when the window opens. Selecting a feed that is not loaded fetches
   it; a loaded feed shows its items at once.
 - **Items** (top right): a red dot marks an unread item; then the Date (local time: the hour for today, month, day and hour for
@@ -55,7 +55,7 @@ prints `rss: can't reach the window manager: ...` and exits 1.
 | Feeds | Organize Feeds... | | rename, move and delete feeds (the same dialog as the bookmarks of other windows) |
 | Feeds | Import OPML... | | reads an OPML file (the feed list other readers export; `*.opml`, `*.xml`, up to 1 MB) and adds every feed that is not in the list yet; it says how many it added and how many were already there. Folders in the file are flattened |
 | Feeds | Export OPML... | | writes the whole list as an OPML 2.0 file (default name `feeds.opml`, title "Ace of Clubs feeds") |
-| Feeds | Refresh | F5 | fetches the selected feed again; the old items stay until the new ones arrive |
+| Feeds | Refresh | F5 | fetches the selected feed again (with Today selected: every feed); the old items stay until the new ones arrive |
 | Feeds | Refresh All | Shift+F5 | fetches every feed in list order, one at a time (the status line says `Refreshing 2/4: NAME...`); a feed that fails keeps its old items and shows its error when selected |
 | Feeds | Stop | Esc | stops the fetch |
 | Feeds | Quit | Ctrl+Q | |

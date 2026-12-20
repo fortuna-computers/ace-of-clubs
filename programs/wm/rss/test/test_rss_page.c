@@ -127,6 +127,27 @@ int main(void)
     rss_date_text(0, "Sat, 20 Dec", now, out, sizeof out);              // not understood: the raw text
     CHECK(strcmp(out, "Sat, 20 Dec") == 0);
 
+    // The Today feed (18.13.1), same zone and clock: 2025-12-20 15:00 local.
+    {
+        rss_item a[3] = { item(), item(), item() }, b[3] = { item(), item(), item() };
+        a[0].date = now - 3600;          // today
+        a[1].date = now - 86400;         // yesterday
+        a[2].date = 0;                   // no date
+        b[0].date = now - 100;           // today, newer than a[0]
+        b[1].date = 1766178000 + 60;     // 00:01 local today
+        b[2].date = 1766178000 - 60;     // 23:59 local yesterday
+        rss_doc da = { .nitems = 3, .items = a }, db = { .nitems = 3, .items = b };
+        const rss_doc *docs[3] = { &da, NULL, &db };
+        rss_today_ref r[8];
+        CHECK(rss_today_items(docs, 3, now, r, 8) == 3);
+        CHECK(r[0].feed == 2 && r[0].item == 0);
+        CHECK(r[1].feed == 0 && r[1].item == 0);
+        CHECK(r[2].feed == 2 && r[2].item == 1);
+        CHECK(rss_today_items(docs, 3, now, r, 2) == 2);   // cut at max
+        CHECK(rss_today_items(docs, 3, now + 86400, r, 8) == 0);
+        CHECK(rss_today_items(docs, 0, now, r, 8) == 0);
+    }
+
     if (failures == 0)
         printf("test_rss_page: ok\n");
     return failures != 0;

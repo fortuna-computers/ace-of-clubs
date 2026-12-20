@@ -80,8 +80,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.11.1 Opening a single article hangs the application for a while, then closes it. | plan: net-app-bugs | M | |
 | 18.12 Web browser | | | — |
 | &nbsp;&nbsp;&nbsp;18.12.1 en.m.wikipedia pages show no images. | plan: net-app-bugs | S | |
-| 18.13 RSS reader | | | — |
-| &nbsp;&nbsp;&nbsp;18.13.1 A "Today" feed at the top, listing the articles from all subscribed feeds published today. | plan: rss-today | M | |
 | 18.14 Weather | | | — |
 | &nbsp;&nbsp;&nbsp;18.14.1 Adding a place hangs the application. | plan: net-app-bugs | M | |
 | 18.15 News | | | — |

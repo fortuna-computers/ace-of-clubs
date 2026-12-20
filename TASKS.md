@@ -82,7 +82,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.14.1 Adding a place hangs the application. | plan: net-app-bugs | M | |
 | 18.16 Mail | | | — |
 | &nbsp;&nbsp;&nbsp;18.16.2 "Test connection" fails although the app can connect. | plan: mail-fixes | S | |
-| &nbsp;&nbsp;&nbsp;18.16.4 New message has no fields for To, CC or Subject. | plan: mail-fixes | S | |
 | &nbsp;&nbsp;&nbsp;18.16.5 The app sometimes hangs completely, then closes. | plan: mail-fixes | M | |
 
 

@@ -487,6 +487,7 @@ What the shell (3) needs from the kernel.
 
 - [x] 18.1.1 Calculator Programmer mode: the key grid fills the height of the Base group (`add_buttons` in `programs/wm/calc/calc.c` splits the grid height over the rows); done 2026-12-20.
 - [x] 18.16.3 The mail reading pane shows *Loading...* while a message loads (`show_message` in `programs/wm/mail/mail.c`; only when the job was queued); done 2026-12-20.
+- [x] 18.16.4 New message showed no To, Cc or Subject fields: `layout()` in `programs/wm/mail/mail_compose.c` moved them with height 0 (a move makes the size explicit); they now get `FIELD_H`; done 2026-12-20.
 - [x] 18.16.1 Mail showed Andre's name and address: not a bug (closed 2026-12-20). The firmware holds no personal data; the values are `mail.name` and `mail.user` in `/sd/etc/system.conf`, saved by the Options dialog (`config` shows where each setting comes from).
 - [x] 18.3.1a `uname()` in the ABI (`proc_uname` in `kernel/proc/proc_netdb.c`, `sdk/include/sys/utsname.h`; git hash from `main/build_time.cmake` into `kshell_git_hash`) and sbase `uname` in `sbase_tools`; docs `doc/developer/posix/utsname.md`; done 2026-12-20.
 - [x] 18.3.1b About Ace of Clubs shows `Version <release> (<hash> <date>)` from `uname()` (`about()` in `programs/wm/wm/wm_start.c`) and no longer credits the card art in the text (the picture stays); `wm.md` updated; done 2026-12-20. (18.3.1 done.)

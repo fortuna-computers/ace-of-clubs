@@ -16,6 +16,7 @@
 #define WIN_H 420
 #define LBL_W 64
 #define ROW 26
+#define FIELD_H 22  // a one-line field: 16 px of text + 6 (ui_widget_move makes a height 0 explicit)
 #define BTN_W 84
 #define ATT_MAX 16
 #define LIST_H 54
@@ -619,9 +620,9 @@ static void layout(int w, int h)
 {
     int fw = w - LBL_W - 8;
     ui_widget_move(c.from, LBL_W, 8, fw, 18);
-    ui_widget_move(c.to, LBL_W, 6 + ROW, fw, 0);
-    ui_widget_move(c.cc, LBL_W, 6 + 2 * ROW, fw, 0);
-    ui_widget_move(c.subject, LBL_W, 6 + 3 * ROW, fw, 0);
+    ui_widget_move(c.to, LBL_W, 6 + ROW, fw, FIELD_H);
+    ui_widget_move(c.cc, LBL_W, 6 + 2 * ROW, fw, FIELD_H);
+    ui_widget_move(c.subject, LBL_W, 6 + 3 * ROW, fw, FIELD_H);
     int ay = 6 + 4 * ROW + 2;
     ui_widget_move(c.atts_list, LBL_W, ay, fw - BTN_W - 6, LIST_H);
     ui_widget_move(c.attach, w - BTN_W - 8, ay, BTN_W, 24);
@@ -683,11 +684,11 @@ bool compose_open(const compose_start_t *s)
     label(4, "From:");
     c.from = ui_label_new(c.win, LBL_W, 8, w - LBL_W - 8, 18, from);
     label(6 + ROW, "To:");
-    c.to = ui_field_new(c.win, LBL_W, 6 + ROW, w - LBL_W - 8, 0);
+    c.to = ui_field_new(c.win, LBL_W, 6 + ROW, w - LBL_W - 8, FIELD_H);
     label(6 + 2 * ROW, "Cc:");
-    c.cc = ui_field_new(c.win, LBL_W, 6 + 2 * ROW, w - LBL_W - 8, 0);
+    c.cc = ui_field_new(c.win, LBL_W, 6 + 2 * ROW, w - LBL_W - 8, FIELD_H);
     label(6 + 3 * ROW, "Subject:");
-    c.subject = ui_field_new(c.win, LBL_W, 6 + 3 * ROW, w - LBL_W - 8, 0);
+    c.subject = ui_field_new(c.win, LBL_W, 6 + 3 * ROW, w - LBL_W - 8, FIELD_H);
     label(6 + 4 * ROW + 2, "Attach:");
     c.atts_list = ui_list_new(c.win, LBL_W, 6 + 4 * ROW + 2, w - LBL_W - BTN_W - 14, LIST_H, 0);
     c.attach = ui_button_new(c.win, w - BTN_W - 8, 6 + 4 * ROW + 2, BTN_W, 24, "Attach...");

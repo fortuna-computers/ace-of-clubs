@@ -95,8 +95,11 @@ file. Cancel in the dialog downloads nothing.
 The **Bookmarks** menu lists the saved pages (the first 30; **More...** opens the full list).
 **Add Bookmark** (Ctrl+B) asks for a name, starting with the page's title, and saves the page's
 address. **Organize Bookmarks...** opens the list to rename, move, delete or open entries. They
-live in `~/.web-bookmarks` (the file is created by the first change; until then the list comes
-from `/sys/etc/web/bookmarks` if the system has one). At most 100. A bookmark to a `gopher://` or
+live in `~/.web-bookmarks`. Until the first change creates that file, the list is the system's
+defaults from `/sys/etc/web/bookmarks`: 13 sites that are plain HTML and load fast (DuckDuckGo,
+Wiby, 68k.news, Agência Brasil in Portuguese, CNN Lite, Legible News, LWN.net, Hacker News,
+Lobsters, Wikipedia, Project Gutenberg, textfiles.com and the first website). Deleting a default
+is kept: the first change saves the whole list to your file. At most 100. A bookmark to a `gopher://` or
 `gemini://` address opens the matching window.
 
 ## Find

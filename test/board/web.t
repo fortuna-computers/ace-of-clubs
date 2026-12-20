@@ -39,7 +39,7 @@ $ grep -ci '^Accept-Encoding: .*gzip' srv.log
 1
 $ grep -c '^web: timing http://127.0.0.1:8099/page.html connect=[0-9]*ms tls=[0-9]*ms first=[0-9]*ms body=[0-9]*ms (.* KB wire, .* KB) layout=[0-9]*ms$' web.log
 1
-$ grep -v "^web: timing" web.log | wc -l
+$ grep -v "^web: timing\|^web: bookmarks: defaults" web.log | wc -l
 ~ \s*0
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
@@ -65,8 +65,14 @@ $ lua -e 'P=require("posix") f=P.open("web2.log","w") w=P.spawn({"/sys/wm/web"},
 ...
 ~ window \d+: client \d+, .* "Blank page - Web"
 ...
-$ wc -c < web2.log
+$ grep -vc "^web: bookmarks: defaults" web2.log; true
 ~ \s*0
+
+# --- default bookmarks (17.5f): the ROM file is well formed (URL, title and description)
+$ lua -e 'n=0 for l in io.lines("/sys/etc/web/bookmarks") do if l:match("^https?://[^\t]+\t[^\t]+\t[^\t]+$") then n=n+1 end end print(n)'
+13
+$ wc -l < /sys/etc/web/bookmarks
+13
 
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'

@@ -42,6 +42,7 @@ set(program_stack_size_mdview 32768)  # the image decode runs in a UI_IMAGE call
 set(program_stack_size_help 32768)    # as mdview
 set(program_stack_size_imgview 32768) # the decode runs on the main thread (9.26): measure the peak
 set(program_stack_size_gemini 32768)  # as gopherwin (17.19c1): measure
+set(program_stack_size_wiki 32768)  # as gopherwin (17.15c): measure
 set(program_stack_size_gopherwin 32768)  # 4 KB URL buffers in a few frames, the Markdown layout (17.1d): measure
 set(program_stack_size_mp3smoke 32768) # minimp3 smoke test (11.11a): decoder scratch on the stack
 set(program_stack_size_imgsmoke 16384) # stb_image smoke test (17.6a); to start: measure the peak
@@ -166,6 +167,8 @@ list(REMOVE_DUPLICATES program_sources_gopherwin)
 set(program_sources_gemini ${ACE_UI_BM_ONLY} ${ACE_GEMINI})
 set(program_uses_gemini uiview)
 list(REMOVE_DUPLICATES program_sources_gemini)
+set(program_sources_wiki ${ACE_HTTP_ONLY} ${ACE_CJSON})
+set(program_uses_wiki uiview z)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the
 # second copy), and the terminal widget for the output pane.
 set(program_sources_ide ${ACE_UTIL_PATH})

@@ -16,6 +16,8 @@ as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSO
 - `sdk/http/http_fetch.[ch]` (17.15b): `http_fetcher`: a `req` per URL (own cancel pipe, one thread), queue/running lists on the UI thread, a mutex-guarded done list and one byte per finished request on the message pipe; `http_fetch_next` joins the thread and starts the next. `clear` marks running requests `dropped` (freed when they finish) and frees finished ones at once; a stray byte finds no result and is skipped. Host test `sdk/http/test/test_http_fetch.c`.
 - `sdk/cjson/test/test_cjson.c`: host test `test_cjson` (tree walk, escapes and surrogates, malformed input, no-NUL buffer, 1 MB string with the peak count).
 
+- `programs/wm/wiki/wiki.c` (17.15c): the window: toolbar, `ui_split` (contents/suggestions `ui_list` | `ui_view`), one `wiki_tab` (language, history, article HTML), the `http_fetcher` (parallel 2: tags `TAG_ARTICLE`/`TAG_SUGGEST` with a sequence in the upper bits, stale answers dropped), `show_article` (timing line on stderr), `on_link` (via `wiki_classify_link`). `wiki_api.[ch]`: URL builders, `wiki_read_parse`/`wiki_read_suggest` (cJSON), `wiki_classify_link`; `wiki_hist.[ch]`: history with a cursor. Host tests `programs/wm/wiki/test/` (`test_wiki_api`, `test_wiki_hist`, fixtures in `data/` from the real API); board `test/board/wiki.t`.
+
 ## Decisions
 
 - **2026-12-19, Wikipedia program (17.15).** Andre's choices in the planning interview:

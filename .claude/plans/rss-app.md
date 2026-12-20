@@ -129,3 +129,5 @@ WM's test path allows it, as `gopherwin.t` does; else make it a hand check).
 
 - Concurrent fetching (two feeds at once) and gzip would speed Refresh All; both wait for
   17.5a-b's pool and gzip.
+
+Note (17.15g1): `UI_LINK`'s argument is a `const ui_view_link *` (`->target` is the string, plus `mods` and `button`), not a `const char *`.

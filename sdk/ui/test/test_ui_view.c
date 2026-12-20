@@ -49,6 +49,8 @@ static void quiet(bool on)
 
 static int links;
 static char last_link[128];
+static unsigned last_mods;
+static int last_button = -1;
 
 static void on_link(ui_widget *w, int event, void *arg, void *user)
 {
@@ -56,7 +58,10 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     (void)user;
     assert(event == UI_LINK);
     links++;
-    snprintf(last_link, sizeof last_link, "%s", (const char *)arg);
+    const ui_view_link *l = arg;
+    snprintf(last_link, sizeof last_link, "%s", l->target);
+    last_mods = l->mods;
+    last_button = l->button;
 }
 
 static void key(int hid, unsigned mods)
@@ -347,6 +352,38 @@ static void test_mouse_links(void)
     ui_view_set_scroll(m, 10000);
     click(8, 86);
     assert(links == 3 && strcmp(last_link, "#far") == 0);
+    ui_exit();
+}
+
+// 17.15g1: the link's modifiers and button.
+static void test_link_modifiers(void)
+{
+    ui_window *win;
+    ui_widget *m = setup(&win, 200, 100);
+    set(m, "[a](#x) b\n\n[c](http://c)\n");
+    click(8, 10);
+    assert(links == 1 && last_mods == 0 && last_button == UI_BUTTON_LEFT);
+    fake_press_mods(1, UI_BUTTON_LEFT, 8, 10, true, UI_MOD_CTRL);
+    assert(ui_dispatch() == 0);
+    fake_press_mods(1, UI_BUTTON_LEFT, 8, 10, false, UI_MOD_CTRL);
+    assert(ui_dispatch() == 0);
+    assert(links == 2 && last_mods == UI_MOD_CTRL && last_button == UI_BUTTON_LEFT);
+    fake_press(1, UI_BUTTON_MIDDLE, 8, 32, true);
+    assert(ui_dispatch() == 0);
+    assert(links == 2);                     // follows on release
+    fake_press(1, UI_BUTTON_MIDDLE, 8, 32, false);
+    assert(ui_dispatch() == 0);
+    assert(links == 3 && strcmp(last_link, "http://c") == 0 && last_button == UI_BUTTON_MIDDLE);
+    fake_press(1, UI_BUTTON_MIDDLE, 8, 32, true);   // press on a link, release off it
+    assert(ui_dispatch() == 0);
+    fake_press(1, UI_BUTTON_MIDDLE, 100, 80, false);
+    assert(ui_dispatch() == 0);
+    assert(links == 3);
+    key(HID_TAB, 0);
+    key(HID_ENTER, 0);
+    assert(links == 4 && last_mods == 0 && last_button == 0);
+    key(HID_ENTER, UI_MOD_CTRL);
+    assert(links == 5 && last_mods == UI_MOD_CTRL && last_button == 0);
     ui_exit();
 }
 
@@ -1501,6 +1538,7 @@ int main(void)
     test_scroll();
     test_anchor();
     test_mouse_links();
+    test_link_modifiers();
     test_keyboard_links();
     test_wrapped_link_focus_boxes();
     test_resize();

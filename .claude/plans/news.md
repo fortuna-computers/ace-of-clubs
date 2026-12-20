@@ -162,3 +162,5 @@ in place.
 
 - Gzip (`Accept-Encoding`) once 17.5b is in `sdk/http`: Guardian answers shrink about 4x.
 - An edition setting (`news.edition`) for Latest: not planned (Andre, 2026-12-19).
+
+Note (17.15g1): `UI_LINK`'s argument is a `const ui_view_link *` (`->target` is the string, plus `mods` and `button`), not a `const char *`.

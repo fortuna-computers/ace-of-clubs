@@ -11,8 +11,8 @@
 // Home/End the ends. The mouse wheel and the scrollbar (shown only when the
 // page is taller than the view) scroll too. Tab moves a focus box to the next
 // link, Shift+Tab to the previous; past the last (or before the first) the
-// focus leaves the widget. A click on a link, or Enter on the focused link,
-// sends UI_LINK.
+// focus leaves the widget. A click (left or middle button) on a link, or Enter on the
+// focused link, sends UI_LINK (a ui_view_link).
 //
 // Selection: dragging with the mouse selects text across styles, wrapped lines,
 // blocks and table cells (a press on a link that moves 4 px or more selects
@@ -58,6 +58,15 @@
 #pragma once
 
 #include "ui.h"
+
+// The arg of UI_LINK: the link followed. target is as written in the document, mods the UI_MOD_*
+// held at the click (at the release) or at the Enter, button the mouse button of the click
+// (UI_BUTTON_LEFT or UI_BUTTON_MIDDLE; UI_BUTTON_LEFT, 0, for Enter). Valid during the callback only.
+typedef struct {
+    const char *target;
+    unsigned mods;
+    int button;
+} ui_view_link;
 
 // The arg of UI_FORM: what a submitted form sends. action is the form's action as
 // written ("" when it has none: the page's own URL, which the program knows), method

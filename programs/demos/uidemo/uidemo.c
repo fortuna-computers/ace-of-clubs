@@ -1055,7 +1055,7 @@ static const char md_sample[] =
 static void md_link(ui_widget *md, int event, void *arg, void *user)
 {
     (void)event;
-    const char *target = arg;
+    const char *target = ((const ui_view_link *)arg)->target;
     if (target[0] == '#')
         ui_view_scroll_to_anchor(md, target + 1);
     else

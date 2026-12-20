@@ -60,8 +60,11 @@ image text as `[alt]`. The selection survives scrolling, resizing and a font
 change; `ui_view_set_markdown` clears it.
 
 **Links.** The widget does no navigation. A click on a link (press and release on
-the same link) or Enter on the focused one sends `UI_LINK`, with the target as
-written in the text. `#anchor` links are sent too: the program decides whether to
+the same link; the left or the middle button) or Enter on the focused one sends
+`UI_LINK` with a `ui_view_link`: `target` as written in the text, `mods` (`UI_MOD_*`
+held at the release or at the Enter; Enter also follows with Shift or Ctrl held) and
+`button` (`UI_BUTTON_LEFT` or `UI_BUTTON_MIDDLE`; left for Enter). It is valid during the
+callback only. A middle press selects nothing. `#anchor` links are sent too: the program decides whether to
 jump in the page (`ui_view_scroll_to_anchor`), open a file or do nothing, and keeps
 any Back history with `ui_view_scroll` and `ui_view_set_scroll`.
 
@@ -108,7 +111,7 @@ page closes everything.
   `start` attribute of `ol`), `dl dt dd` (`dt` is bold, `dd` one list level in with
   no marker), `blockquote`, `pre` (a code block), `hr`, `a`, `b strong`, `i em cite
   var u`, `code tt kbd samp`, `s del strike`, `img`, `table`.
-- **Links**: `a href`; its target is sent as `UI_LINK` as written. `iframe`, `embed`
+- **Links**: `a href`; its target is sent as `UI_LINK` as written (`ui_view_link.target`). `iframe`, `embed`
   and `object` become a `[frame]` link to `src` (`data` for `object`).
 - **Images**: `img` is asked for like a Markdown image (`src` as written, `alt` as
   text); with no `alt` the file name stands in, and a 0 or 1 pixel image or a `data:`
@@ -154,6 +157,12 @@ typedef struct {
     const char *alt;    // "" when none
     int max_w, max_h;   // the box it may take, in px
 } ui_view_image_req;      // UI_IMAGE's arg, valid during the callback only
+
+typedef struct {
+    const char *target;   // as written in the document
+    unsigned mods;        // UI_MOD_* held at the click or the Enter
+    int button;           // UI_BUTTON_LEFT or UI_BUTTON_MIDDLE (left for Enter)
+} ui_view_link;           // UI_LINK's arg, valid during the callback only
 ```
 
 - `ui_view_new` makes a view at `x`, `y` in `parent`, `w` x `h` pixels (0: a default
@@ -271,7 +280,7 @@ out again and the block that was at the top stays there.
 
 | Event | When (`arg`) |
 |---|---|
-| `UI_LINK` | a link was followed (`const char *`, the target as written) |
+| `UI_LINK` | a link was followed (`const ui_view_link *`: `target` as written, `mods`, `button`; valid during the callback) |
 | `UI_IMAGE` | an image is wanted (`const ui_view_image_req *`): answer with `ui_view_set_image` or `ui_view_image_failed` |
 | `UI_FORM` | an HTML form was submitted (`const ui_view_submit *`, valid during the callback): the program sends it |
 
@@ -287,7 +296,7 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
     (void)user;
-    const char *target = arg;
+    const char *target = ((const ui_view_link *)arg)->target;
     if (target[0] == '#')
         ui_view_scroll_to_anchor(w, target + 1);
     else

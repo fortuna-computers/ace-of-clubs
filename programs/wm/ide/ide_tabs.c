@@ -211,7 +211,7 @@ static void on_md(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
     ide_file *f = user;
-    const char *target = arg;
+    const char *target = ((const ui_view_link *)arg)->target;
     if (target[0] == '#') {
         ui_view_scroll_to_anchor(w, target + 1);
         return;

@@ -925,10 +925,11 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     (void)w;
     (void)event;
     (void)user;
+    const char *target = ((const ui_view_link *)arg)->target;
     gopher_url_t u;
     const char *why;
-    if (gopher_url_parse(arg, &u, &why) != 0) {
-        status("Can't open %s: %s", (const char *)arg, why);
+    if (gopher_url_parse(target, &u, &why) != 0) {
+        status("Can't open %s: %s", target, why);
         return;
     }
     open_url(&u);

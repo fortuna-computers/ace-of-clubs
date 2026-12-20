@@ -144,3 +144,5 @@ Tests: board `gopherwin.t` still green (its `h` item check, if any, now expects 
 - Stages come from `on_trace`'s `* ` notes, so lookup and connect are one number. If that text
   proves fragile, an `on_stage` callback in `http_req` is an interface change (ask Andre).
 - `<base href>` is ignored (links resolve against the page URL), as 14.3.
+
+Note (17.15g1): `UI_LINK`'s argument is a `const ui_view_link *` (`->target` is the string, plus `mods` and `button`), not a `const char *`.

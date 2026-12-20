@@ -230,7 +230,7 @@ enum {
     UI_TERM_RESIZED,  // terminal: rows or columns changed (read ui_term_size; arg NULL)
     UI_TERM_TITLE,    // terminal: the program set a title (arg: const char *, UTF-8)
     UI_TERM_BELL,     // terminal: BEL (arg NULL)
-    UI_LINK,          // Markdown view (ui_view.h): a link was followed (arg: const char *, the target as written)
+    UI_LINK,          // Markdown view (ui_view.h): a link was followed (arg: const ui_view_link *: target as written, mods, button)
     UI_IMAGE,         // Markdown view: an image is wanted (arg: const ui_view_image_req *)
     UI_EXPAND,        // tree: a node with no children is opening: add them now (arg: ui_tree_node *)
     UI_COLLAPSE,      // tree: the user closed a node; its children may be removed (arg: ui_tree_node *)

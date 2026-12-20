@@ -47,7 +47,8 @@ struct md {
     bool bar_shown;
     int scroll;               // px
     int focus_link;           // doc link index with the focus box; -1: none
-    int press_link;           // the link the left button went down on; -1: none
+    int press_link;           // the link a button went down on; -1: none
+    int press_button;         // that button (UI_BUTTON_LEFT or UI_BUTTON_MIDDLE)
     int font;                 // the font the layout was made for
     ui_widget *bar;
     bool charset_known;       // the last HTML page's charset could be decoded
@@ -539,10 +540,12 @@ static void paint(ui_widget *w, md *m, const ui_paint *pr)
 
 // ---- Links and keys ------------------------------------------------------------------
 
-static void emit_link(ui_widget *w, md *m, int link)
+static void emit_link(ui_widget *w, md *m, int link, unsigned mods, int button)
 {
-    if (link >= 0 && link < m->doc.nlinks)
-        ui_emit(w, UI_LINK, m->doc.links[link]);
+    if (link < 0 || link >= m->doc.nlinks)
+        return;
+    ui_view_link l = { m->doc.links[link], mods, button };
+    ui_emit(w, UI_LINK, &l);
 }
 
 // Scroll just enough to show the box [y, y + h) of the page.
@@ -645,14 +648,15 @@ static bool key_down(ui_widget *w, md *m, const ui_key *k)
         return step_tab(w, m, (k->mods & UI_MOD_SHIFT) ? -1 : 1);
     if (!ui_widget_has_focus(w))      // a key a field passed on: only Tab is ours
         return false;
-    if (k->mods != 0)
+    if (k->mods != 0 && !((k->hid == HID_ENTER || k->hid == HID_KP_ENTER)
+                          && !(k->mods & ~(unsigned)(UI_MOD_SHIFT | UI_MOD_CTRL))))
         return false;
     switch (k->hid) {
     case HID_ENTER:
     case HID_KP_ENTER:
         if (m->focus_link < 0)
             return false;
-        emit_link(w, m, m->focus_link);
+        emit_link(w, m, m->focus_link, k->mods, UI_BUTTON_LEFT);
         return true;
     case HID_UP:
         set_scroll(w, m, m->scroll - line);
@@ -895,8 +899,13 @@ static void hbar_drag(ui_widget *w, md *m, const ui_mouse *mouse)
 static void mouse_down(ui_widget *w, md *m, const ui_mouse *mouse)
 {
     m->press_link = -1;
+    m->press_button = mouse->button;
     if (!m->has_text)
         return;
+    if (mouse->button == UI_BUTTON_MIDDLE) {    // follows a link, selects nothing
+        m->press_link = link_at(w, m, mouse);
+        return;
+    }
     if (hbar_down(w, m, mouse))
         return;
     uint32_t pos = pos_of(w, m, mouse->x, mouse->y, false);
@@ -1164,7 +1173,7 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         return 1;
     case UI_MSG_MOUSE_DOWN: {
         const ui_mouse *mouse = arg;
-        if (mouse->button != UI_BUTTON_LEFT)
+        if (mouse->button != UI_BUTTON_LEFT && mouse->button != UI_BUTTON_MIDDLE)
             return 0;
         mouse_down(w, m, mouse);
         return 1;
@@ -1174,8 +1183,10 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         return 1;
     case UI_MSG_MOUSE_UP: {
         const ui_mouse *mouse = arg;
-        if (mouse->button != UI_BUTTON_LEFT)
+        if (mouse->button != UI_BUTTON_LEFT && mouse->button != UI_BUTTON_MIDDLE)
             return 0;
+        if (mouse->button != m->press_button)
+            return 1;
         int link = mouse->inside ? link_at(w, m, mouse) : -1;
         int pressed = m->press_link;
         m->press_link = -1;
@@ -1183,7 +1194,7 @@ static int md_proc(ui_widget *w, int msg, void *arg)
         m->hdrag = -1;
         autoscroll_stop(m);
         if (pressed >= 0 && link == pressed)
-            emit_link(w, m, link);
+            emit_link(w, m, link, mouse->mods, mouse->button);
         return 1;
     }
     case UI_MSG_WHEEL: {

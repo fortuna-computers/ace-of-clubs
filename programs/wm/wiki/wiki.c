@@ -620,7 +620,7 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     (void)w;
     (void)event;
     (void)user;
-    const char *href = arg;
+    const char *href = ((const ui_view_link *)arg)->target;
     char title[WIKI_TITLE_MAX], anchor[WIKI_TITLE_MAX];
     switch (wiki_classify_link(href, title, sizeof title, anchor, sizeof anchor)) {
     case WIKI_LINK_ANCHOR:

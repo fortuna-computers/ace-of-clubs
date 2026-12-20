@@ -68,7 +68,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | 17.15 Wikipedia program `wiki` (GUI, `[Internet]`) on the MediaWiki API (JSON via cJSON), with a shared fetcher `sdk/http/http_fetch`; decisions in modules/apps/wiki.md "Wikipedia program (17.15)". | ✅ | a: S, b: M, c: M, d: M, e: M, f: M, g1: S, g2: M |  |
 | &nbsp;&nbsp;&nbsp;17.15e `wiki`: images. | plan: wiki-more | M |  |
 | &nbsp;&nbsp;&nbsp;17.15f `wiki`: section-by-section mode. | plan: wiki-more | M |  |
-| &nbsp;&nbsp;&nbsp;17.15g1 `sdk/ui`: `UI_LINK` carries modifiers and button (`ui_view_link`); callers updated. | plan: wiki-more | S |  |
 | &nbsp;&nbsp;&nbsp;17.15g2 `wiki`: tabs; needs 17.15d, 17.15g1. | plan: wiki-more | M |  |
 | 17.16 Guardian news program `news` (GUI, `[Internet]`) on the Guardian Open Platform API (JSON via cJSON); decisions in modules/apps/news.md "Guardian news (17.16)". Needs 17.15's cJSON subtask. | ✅ | a: M, b: M, c: S |  |
 | &nbsp;&nbsp;&nbsp;17.16a `news_api` (URLs, JSON to structs) and `news_job` (worker), host tests; needs 17.15's cJSON subtask. | plan: news | M |  |

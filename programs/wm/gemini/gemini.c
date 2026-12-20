@@ -1073,7 +1073,7 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     (void)w;
     (void)event;
     (void)user;
-    follow(arg);
+    follow(((const ui_view_link *)arg)->target);
 }
 
 static void on_address(ui_widget *w, int event, void *arg, void *user)

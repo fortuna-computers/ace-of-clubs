@@ -14,11 +14,12 @@ The Gemini library `sdk/gemini/` and the GUI browser `gemini` (`programs/wm/gemi
   - `gemini_net.[ch]`: `gemini_fetch` (connect, TLS without verify, trust callback, header, body into a sink) and `gemini_mem_sink`.
   - `test/test_gemini_lib.c`: host test of all but the fetch (`make test`, `test_gemini_lib`).
 - `programs/wm/gemini/` (`/sys/wm/gemini`; page `doc/user/apps/gui/gemini.md`), 17.19c1:
-  - `gemini.c`: `main`, window, toolbar, menus, `fetch`/`on_msg` (statuses 1x/2x/3x/4x-6x), `show`/`commit`, links (`follow`), known-hosts load and `remember`.
+  - `gemini.c`: `main`, window, toolbar, menus, `fetch`/`on_msg` (statuses 1x/2x/3x/4x-6x), `show`/`commit` (a `gpage_t` carries Markdown, raw body and info), links (`follow`), known-hosts load, `remember`/`store_cert`, 17.19c2: `answer_changed` (the certificate dialog), `page_info`, Save (`save_page`, `offer_save`, `start_save`/`finish_save`), image pages (`show_image`, `on_image`), Find.
+  - `gemini_info.[ch]`: `gemini_pageinfo_t` and the Page Info text, pure (`test_gemini_info`).
   - `gemini_job.[ch]`: one fetch on a 16 KB thread (memory and file modes), a private copy of the known-hosts list, `GJ_UNTRUSTED` for a changed certificate.
-  - `gemini_md.[ch]`: gemtext to Markdown (`gmd_page`, `gmd_plain`, `gmd_error`, `gmd_notice`), pure.
-  - `gemini_hist.[ch]`: Back/Forward stacks (50 entries, 2 MB of Markdown each), pure.
-  - `test/test_gemini_md.c`, `test/test_gemini_hist.c` (host); board `test/board/geminiwin.t`.
+  - `gemini_md.[ch]`: gemtext to Markdown (`gmd_page`, `gmd_plain`, `gmd_error`, `gmd_notice`, `gmd_image`), pure.
+  - `gemini_hist.[ch]`: Back/Forward stacks (50 entries, 2 MB of Markdown each; each entry keeps its `gemini_pageinfo_t`), pure.
+  - `test/test_gemini_md.c`, `test/test_gemini_hist.c`, `test/test_gemini_info.c` (host); board `test/board/geminiwin.t`.
 - `programs/tests/gemfetch/gemfetch.c`: `/sd/tests/gemfetch [-k FILE] URL`; board tests `test/board/gemini.t` (no network) and `test_gemini.py` (a Python TLS server on the Pi).
 
 ## Decisions

@@ -69,7 +69,7 @@ What the server answers decides what the window does:
 |---|---|
 | 10 | A box asks for the text the server wants (its prompt is the server's message); OK fetches the same URL with the answer as its query. Cancel leaves the page as it was. |
 | 11 | The same, with the text hidden (a password). |
-| 20 | `text/gemini` and other `text/*` are shown. Any other type says `Not yet: TYPE` (saving and pictures come later). |
+| 20 | `text/gemini` and other `text/*` are shown. `image/*` is shown in place, as a picture (see below). Any other type opens the Save dialog, with the last part of the address as the name. |
 | 30, 31 | Followed, up to 5 times in a row, to `gemini://` addresses only; the history holds the final address. Another scheme, or more than 5, gives a page that says so. |
 | 40-59 | A page with the code and its meaning, the server's message and the URL. It is in the history like any page; Reload asks again. |
 | 60-69 | The same, saying that client certificates are not supported. |
@@ -85,23 +85,50 @@ it reaches a server it stores the certificate's SHA-256 fingerprint in `~/.gemin
 (one line per `host:port`), and later visits must show the same certificate. A certificate
 that replaces one that had expired is taken, with a line on stderr
 (`gemini: HOST:PORT: certificate replaced an expired one`). A **different** certificate is
-refused: the page says `Certificate changed` and nothing is fetched (a dialog to accept it
-comes in a later version). Without `$HOME` the store is not saved: the window says so on stderr.
+refused, and a box asks: "The certificate of HOST:PORT changed. The old one expires DATE.
+Trust the new one?" **Yes** stores the new fingerprint and fetches the page again (once).
+**No** (the default) shows a page that says `Certificate changed`; Reload asks again. Saving a
+file never asks: it says the certificate changed, and you open the page to decide.
+Without `$HOME` the store is not saved: the window says so on stderr.
+
+**Page > Page Info...** (Ctrl+I) shows what the window knows of the page's fetch: the URL, the
+status and meta line, the TLS version and cipher, the certificate's subject, its SHA-256
+fingerprint (groups of four hex digits) and the trust state: `first seen (saved now)`, `known`,
+`changed, accepted`, `replaced an expired one`, or `changed, not trusted (page not loaded)`.
+A page that comes back from the history shows the values of its own fetch.
+
+## Pictures and saving
+
+An `image/*` answer opens as a page of one picture, scaled to fit the window (GIF, JPEG, PNG
+and the other formats [Image Viewer](imgview.md) reads); the status line gives the size before
+and after. Over 1 MB there is no picture (`Image over 1 MB: use Save Page As`).
+
+**File > Save Page As...** (Ctrl+S) opens the Save dialog, starting in the folder of the last
+save, with the last part of the address as the name (`.gmi` or `.txt` is added to a text page
+without a dot in its name). The file gets the bytes as they came. A page shown again from
+the history (or one cut at 1 MB) is fetched again into the file, with `Saving NAME... N KB`
+on the status line; Stop cancels it and removes the file. A redirect is followed as for a page.
+
+**Edit > Find...** (Ctrl+F) and **Find Next** (F3) search the page text.
 
 ## Menus and keys
 
 | Item | Key | What it does |
 |---|---|---|
 | File > Open Location... | Ctrl+L | Puts the cursor in the address field, its text selected. |
+| File > Save Page As... | Ctrl+S | Saves the page (see above). |
 | File > Quit | Ctrl+Q | Closes the window. |
 | Edit > Copy | Ctrl+C | Copies the selected text (of the page, or of the address field). |
 | Edit > Select All | Ctrl+A | Selects the whole page (or the address). |
 | Edit > Copy Page URL | | Copies the page's URL to the clipboard. |
+| Edit > Find... | Ctrl+F | Searches the page. |
+| Edit > Find Next | F3 | Searches again. |
 | Go > Back | Alt+Left | The page before; it comes back where you had scrolled. |
 | Go > Forward | Alt+Right | The page you went Back from. |
 | Go > Home | Alt+Home | Opens the home page. |
 | Go > Reload | Ctrl+R | Fetches the page again, keeping the scroll position. |
 | Go > Stop | Esc | Stops the page loading; the old page stays. |
+| Page > Page Info... | Ctrl+I | Certificate and fetch details (see Certificates). |
 | Help > Gemini Help | | Starts `/sys/wm/help` on this page. |
 
 Backspace on the page also goes Back. The history keeps 50 pages each way (the oldest pages
@@ -111,5 +138,5 @@ PgDn, Space, Home and End scroll; so do the mouse wheel and the scrollbar.
 ## Limits
 
 - No client certificates (status 6x), no IPv6 addresses, no `userinfo` in URLs.
-- Pictures, saving files, Find and Page Info are not in this version.
+- Pictures show one per page (an `image/*` answer); a gemtext link to a picture opens it as a page.
 - Emoji draw as the font's missing glyph.

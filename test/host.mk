@@ -366,6 +366,10 @@ TESTS += test_gemini_hist
 test_gemini_hist_SRC   = ../programs/wm/gemini/test/test_gemini_hist.c ../programs/wm/gemini/gemini_hist.c
 test_gemini_hist_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/gemini
 
+TESTS += test_gemini_info
+test_gemini_info_SRC   = ../programs/wm/gemini/test/test_gemini_info.c ../programs/wm/gemini/gemini_info.c
+test_gemini_info_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/gemini
+
 TESTS += test_gopher_md
 test_gopher_md_SRC   = ../programs/wm/gopherwin/test/test_gopher_md.c ../programs/wm/gopherwin/gopher_md.c \
                        ../programs/wm/gopherwin/gopher_icons.c ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \

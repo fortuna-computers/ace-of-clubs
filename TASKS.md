@@ -85,7 +85,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.17d `weather`: 48-hour chart (feels-like, rain/snow, wind). | plan: weather | M |  |
 | &nbsp;&nbsp;&nbsp;17.17e `weather`: placeholder icons and big digits drawn in code (9.15 moves them into the sheet). | plan: weather | M |  |
 | 17.19 Gemini browser `gemini` (GUI, `[Internet]`) on `sdk/gemini`, TOFU certificates, ten default bookmarks from ROM; decisions in modules/apps/gemini.md "Gemini browser (17.19)". | ✅ | a: S, b: M, c1: M, c2: M, d: S |  |
-| &nbsp;&nbsp;&nbsp;17.19c2 `gemini`: changed-certificate dialog, Page Info, Find, Save, images. | plan: gemini-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.19d `gemini`: bookmarks, 10 ROM defaults, `gemini://` links from gopherwin and web; needs 17.18a. | plan: gemini-app | S |  |
 | 14.12 SSH server `sshd` (was 8.7): our own on the client's code (shared `programs/lib/ssh/`), Ed25519 key and password login, shell/exec, SFTP for `scp`/`sftp`; decisions in modules/kernel/networking.md "SSH server (14.12) planned". | ✅ | a: S, b1: M, b2: M, c: M, d: M, e: S |  |
 | &nbsp;&nbsp;&nbsp;14.12a Shared SSH library `programs/lib/ssh/` (crypto, wire, packet layer out of `ssh_proto.c`); `ssh` unchanged. | plan: sshd-engine | S |  |

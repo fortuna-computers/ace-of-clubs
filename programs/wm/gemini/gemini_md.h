@@ -18,3 +18,7 @@ char *gmd_error(int status, const char *meta, const char *url, size_t *md_len);
 
 // A page of our own: a heading, a paragraph and the URL.
 char *gmd_notice(const char *title, const char *text, const char *url, size_t *md_len);
+
+// A page of one picture (an image/* answer): `![NAME](<URL>)`; the view asks for the picture
+// by its URL (UI_IMAGE) and the program answers from the bytes it holds.
+char *gmd_image(const char *name, const char *url, size_t *md_len);

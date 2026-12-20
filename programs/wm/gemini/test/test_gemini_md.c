@@ -199,6 +199,25 @@ static void test_plain_and_error(void)
     free(md);
 }
 
+static void test_image(void)
+{
+    static const char *names[] = { "xkcd.png", "a_b*c[1].jpg", "two  spaces.gif" };
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        size_t n;
+        char *md = gmd_image(names[i], "gemini://gemi.dev/x kcd/a b.png", &n);
+        ui_view_model d;
+        CHECK(md != NULL && strlen(md) == n);
+        CHECK(ui__view_parse_markdown(&d, md, n) == 0);
+        CHECK(d.nimgs == 1);
+        if (d.nimgs == 1) {
+            CHECK(strcmp(d.imgs[0].src, "gemini://gemi.dev/x%20kcd/a%20b.png") == 0);
+            CHECK(d.imgs[0].alt != NULL && strlen(d.imgs[0].alt) >= strlen(names[i]));
+        }
+        ui__view_free(&d);
+        free(md);
+    }
+}
+
 int main(void)
 {
     const char *why;
@@ -210,6 +229,7 @@ int main(void)
     test_latin1_and_blank();
     test_empty();
     test_plain_and_error();
+    test_image();
     if (failures)
         fprintf(stderr, "%d failures\n", failures);
     else

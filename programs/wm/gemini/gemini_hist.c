@@ -20,7 +20,8 @@ static size_t held(const gemini_hist_t *h)
     return total;
 }
 
-void gemini_hist_push(gemini_hist_t *h, const char *url, int scroll, char *md, size_t md_len)
+void gemini_hist_push(gemini_hist_t *h, const char *url, int scroll, char *md, size_t md_len,
+                      const gemini_pageinfo_t *info)
 {
     if (h->n == GEMINI_HIST_MAX) {
         free(h->e[0].md);
@@ -32,6 +33,10 @@ void gemini_hist_push(gemini_hist_t *h, const char *url, int scroll, char *md, s
     e->scroll = scroll;
     e->md = md;
     e->md_len = md_len;
+    if (info != NULL)
+        e->info = *info;
+    else
+        memset(&e->info, 0, sizeof e->info);
     size_t total = held(h);
     for (int i = 0; i < h->n && total > h->cap; i++) {
         if (h->e[i].md != NULL) {

@@ -335,3 +335,14 @@ char *gmd_error(int status, const char *meta, const char *url, size_t *md_len)
     out_put(&o, "\n", 1);
     return out_finish(&o, md_len);
 }
+
+char *gmd_image(const char *name, const char *url, size_t *md_len)
+{
+    out_t o = { 0 };
+    out_str(&o, "![");
+    put_text(&o, name, strlen(name), 1);
+    out_str(&o, "](");
+    put_dest(&o, url, strlen(url));
+    out_str(&o, ")\n");
+    return out_finish(&o, md_len);
+}

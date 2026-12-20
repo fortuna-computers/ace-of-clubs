@@ -498,3 +498,4 @@ What the shell (3) needs from the kernel.
 - [x] 18.5.1 A second click on a window's close box (or the bar's close button) at least 1 s after the first, with no new window opened since, kills the program (`win_force_close` in `wm_states.c`, host-tested; `win_close_asked` in `wm_windows.c`); `wm.md` updated; the battery cannot click the frame, so hand check only; done 2026-12-20.
 - [x] 18.5.3 A client the WM drops as hung is now ended: SIGTERM at once, SIGKILL 2 s later if still there (`drop`/`end_hung` in `wm_clients.c`); `wmtest hang` checks the exit code 143; `wm-protocol.md` updated; done 2026-12-20.
 
+- [x] 18.13.2 The RSS Date column shows the time: `rss_date_text` in `programs/wm/rss/rss_page.c` (hour today, `Dec 19 14:05` this year, full date older), column width from `ui_text_width`; host test in `test_rss_page`; done 2026-12-20.

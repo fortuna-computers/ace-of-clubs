@@ -116,3 +116,19 @@ char *rss_page_html(const rss_doc *d, int i, size_t *len)
         *len = b.len;
     return b.p;
 }
+
+void rss_date_text(time_t date, const char *raw, time_t now, char *out, size_t size)
+{
+    out[0] = '\0';
+    if (date == 0) {
+        snprintf(out, size, "%.30s", raw);
+        return;
+    }
+    struct tm tm, cur;
+    if (localtime_r(&date, &tm) == NULL || localtime_r(&now, &cur) == NULL)
+        return;
+    const char *fmt = "%Y-%m-%d %H:%M";
+    if (tm.tm_year == cur.tm_year)
+        fmt = tm.tm_yday == cur.tm_yday ? "%H:%M" : "%b %d %H:%M";
+    strftime(out, size, fmt, &tm);
+}

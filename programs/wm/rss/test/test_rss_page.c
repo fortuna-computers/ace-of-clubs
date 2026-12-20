@@ -104,6 +104,29 @@ int main(void)
     CHECK(rss_page_html(&d, 1, NULL) == NULL && errno == EINVAL);
     CHECK(rss_page_html(&d, -1, NULL) == NULL && errno == EINVAL);
 
+    // The Date column (18.13.2), in a zone 3 h ahead of UTC (POSIX "UTC-3").
+    setenv("TZ", "XXX-3", 1);
+    tzset();
+    char out[32];
+    const time_t now = 1766232000;   // 2025-12-20 12:00 UTC = 15:00 local
+    rss_date_text(now - 3600, "", now, out, sizeof out);
+    CHECK(strcmp(out, "14:00") == 0);
+    rss_date_text(now - 86400, "", now, out, sizeof out);               // yesterday
+    CHECK(strcmp(out, "Dec 19 15:00") == 0);
+    rss_date_text(now - 365 * 86400, "", now, out, sizeof out);         // a year ago
+    CHECK(strcmp(out, "2024-12-20 15:00") == 0);
+    rss_date_text(1766188800 + 1, "", 1766188800 + 3600, out, sizeof out);   // 2025-12-20 00:00:01 UTC
+    CHECK(strcmp(out, "03:00") == 0);
+    // Midnight local: 21:00 UTC the day before is already the new day here.
+    rss_date_text(1766264400 - 1, "", 1766264400 - 30, out, sizeof out);     // 20 Dec 23:59:59 local, now 23:59:30
+    CHECK(strcmp(out, "23:59") == 0);
+    rss_date_text(1766264400 - 1, "", 1766264400 + 60, out, sizeof out);     // a minute later: yesterday
+    CHECK(strcmp(out, "Dec 20 23:59") == 0);
+    rss_date_text(1766264400 + 1, "", 1766264400 + 60, out, sizeof out);     // 21 Dec 00:00:01 local
+    CHECK(strcmp(out, "00:00") == 0);
+    rss_date_text(0, "Sat, 20 Dec", now, out, sizeof out);              // not understood: the raw text
+    CHECK(strcmp(out, "Sat, 20 Dec") == 0);
+
     if (failures == 0)
         printf("test_rss_page: ok\n");
     return failures != 0;

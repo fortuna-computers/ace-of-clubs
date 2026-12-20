@@ -43,7 +43,7 @@
 #define WIN_H 440
 #define FEEDS_W 150
 #define ITEMS_H 130
-#define DATE_W 124
+#define DATE_GAP 20   // the dot icon's gap and the cell padding, around the widest date text
 #define URL_MAX 1024
 
 #define HID_ESC 0x29
@@ -260,28 +260,16 @@ static void show_page(int item)
     free(html);
 }
 
-// The date column: local time, or the feed's own text when it was not understood.
-static void date_text(const rss_item *it, char *out, size_t size)
-{
-    out[0] = '\0';
-    if (it->date != 0) {
-        struct tm tm;
-        if (localtime_r(&it->date, &tm) != NULL)
-            strftime(out, size, "%Y-%m-%d %H:%M", &tm);
-    } else {
-        snprintf(out, size, "%.30s", it->date_raw);
-    }
-}
-
 // Fill the items list with the loaded feed i and clear the page.
 static void show_items(int i)
 {
     const rss_doc *d = app.feeds[i].doc;
     ui_list_clear(app.itemlist);
     clear_view();
+    const time_t now = time(NULL);
     for (int k = 0; k < d->nitems; k++) {
         char row[RSS_MAX_FIELD + 64], date[32];
-        date_text(&d->items[k], date, sizeof date);
+        rss_date_text(d->items[k].date, d->items[k].date_raw, now, date, sizeof date);
         snprintf(row, sizeof row, "%s\t%s", date, d->items[k].title);
         if (ui_list_add(app.itemlist, row, k) < 0)
             break;
@@ -1094,7 +1082,7 @@ static bool build(void)
     app.view = ui_view_new(ui_split_pane(app.vsplit, 1), 0, 0, 100, 100, 0);
     if (app.itemlist == NULL || app.view == NULL)
         return false;
-    const ui_list_column cols[] = { { "Date", DATE_W, UI_ALIGN_LEFT }, { "Title", 0, UI_ALIGN_LEFT } };
+    const ui_list_column cols[] = { { "Date", ui_text_width(app.itemlist, "0000-00-00 00:00") + DOT + DATE_GAP, UI_ALIGN_LEFT }, { "Title", 0, UI_ALIGN_LEFT } };
     ui_list_set_columns(app.itemlist, cols, 2);
     app.dot_unread = app.dot_read = -1;
     upload_icons();

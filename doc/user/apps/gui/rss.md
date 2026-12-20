@@ -34,7 +34,8 @@ prints `rss: can't reach the window manager: ...` and exits 1.
 - **Feeds** (left): the feed list; a feed with unread items shows their number, `LWN.net (5)`.
   The first feed is selected when the window opens. Selecting a feed that is not loaded fetches
   it; a loaded feed shows its items at once.
-- **Items** (top right): a red dot marks an unread item; then the Date (local time, or the feed's own text when it could not be
+- **Items** (top right): a red dot marks an unread item; then the Date (local time: the hour for today, month, day and hour for
+  this year, the full date for older items; the feed's own text when it could not be
   understood) and the Title, in the feed's order. Selecting an item shows it below and marks it
   read. Enter or a
   double click opens the item's link in the [web browser](web.md).

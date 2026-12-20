@@ -16,18 +16,21 @@
 #include <string.h>
 #include <time.h>
 
+#include "wm_art.h"
+#include "wm_art_data.h"
 #include "wm_volume.h"
 
+// The bar icons' sizes are fixed by the art sheet's index (art/ui/sheet.txt).
 #define ICON_W 12
 #define ICON_H 14
 #define FAN_W 13
 #define FAN_H 9
 #define WINS_W 11
 #define WINS_H 9
-#define PAD 6                          // around the right titles' icon and text
-#define WIFI_POLL_MS 2000              // provisional
 #define VOL_W 13
 #define VOL_H 9
+#define PAD 6                          // around the right titles' icon and text
+#define WIFI_POLL_MS 2000              // provisional
 #define VOL_POLL_MS 2000              // provisional
 #define RED 8                          // the line across the Wi-Fi icon when not connected
 
@@ -40,37 +43,6 @@ static int wins_shown;                 // the window count the bar's Windows ico
 static int vol_icon = -1;              // what the bar icon shows (vol_icon_of)
 static char clock_format[64] = WM_CLOCK_FORMAT;
 static char clock_now[48];             // the bar's clock text
-
-// The Ace of Clubs card: '#' black, '-' white, '.' transparent.
-static const char *const ace_icon[ICON_H] = {
-    ".##########.",
-    "#----------#",
-    "#----##----#",
-    "#---####---#",
-    "#---####---#",
-    "#-##-##-##-#",
-    "#-########-#",
-    "#-########-#",
-    "#-##-##-##-#",
-    "#----##----#",
-    "#---####---#",
-    "#----------#",
-    "#----------#",
-    ".##########.",
-};
-
-// The Wi-Fi fan, drawn in the bar's text color.
-static const char *const fan[FAN_H] = {
-    "...#######...",
-    ".##.......##.",
-    "#...#####...#",
-    "..##.....##..",
-    ".#...###...#.",
-    "...##...##...",
-    ".....###.....",
-    ".............",
-    "......#......",
-};
 
 wm_menu *parts_menu_of(const wm_menu_item *items, int n, const char *what)
 {
@@ -94,19 +66,6 @@ static wm_menu *info_menu(const char *title, const char *const lines[], int n)
         items[1 + i] = (wm_menu_item){ .depth = 1, .flags = WM_MENU_DISABLED, .label = lines[i] };
     return parts_menu_of(items, 1 + (n < WM_WIFI_LINES ? n : WM_WIFI_LINES), title);
 }
-
-// The Windows icon: two stacked windows, drawn in the bar's text color.
-static const char *const wins_icon[WINS_H] = {
-    "..#########",
-    "..#########",
-    "..#.......#",
-    "#########.#",
-    "#########.#",
-    "#.......#.#",
-    "#.......###",
-    "#.......#..",
-    "#########..",
-};
 
 // ---- The window list ----------------------------------------------------------
 
@@ -231,28 +190,6 @@ static wm_menu *wifi_menu(void)
 
 // ---- Volume ----------------------------------------------------------------
 
-// The speaker silhouette, its waves (one bitmap each) and the headphones.
-static const char *const spk_icon[VOL_H] = {
-    "....#........", "...##........", "#####........", "#####........", "#####........",
-    "#####........", "#####........", "...##........", "....#........",
-};
-static const char *const wave_icon[3][VOL_H] = {
-    { ".............", ".............", ".............", ".......#.....", "........#....",
-      ".......#.....", ".............", ".............", "............." },
-    { ".............", ".............", ".........#...", "..........#..", "..........#..",
-      "..........#..", ".........#...", ".............", "............." },
-    { ".............", "...........#.", "............#", "............#", "............#",
-      "............#", "............#", "...........#.", "............." },
-};
-static const char *const cross_icon[VOL_H] = {
-    ".............", ".............", "........#...#", ".........#.#.", "..........#..",
-    ".........#.#.", "........#...#", ".............", ".............",
-};
-static const char *const head_icon[VOL_H] = {
-    "...#######...", "..#.......#..", ".#.........#.", ".#.........#.", "###.......###",
-    "###.......###", "###.......###", "###.......###", ".............",
-};
-
 enum { ICON_WAVES0, ICON_WAVES1, ICON_WAVES2, ICON_WAVES3, ICON_MUTED, ICON_HEAD };
 
 // What the bar's volume icon shows for the audio state now.
@@ -299,24 +236,16 @@ static void upload_icon(void)
         wm_log("no image slot for the Start menu's card");
         return;
     }
-    static const uint8_t header[9] = { 'F', 'B', 1, ICON_W, 0, ICON_H, 0, 1, 0 };   // 1: transparent
-    uint8_t file[sizeof header + ICON_W * ICON_H / 2];
-    memcpy(file, header, sizeof header);
-    uint8_t *p = file + sizeof header;
-    for (int y = 0; y < ICON_H; y++) {
-        for (int x = 0; x < ICON_W; x += 2) {
-            uint8_t px[2];
-            for (int k = 0; k < 2; k++) {
-                char ch = ace_icon[y][x + k];
-                px[k] = ch == '#' ? 0 : ch == '-' ? 15 : 1;
-            }
-            *p++ = (uint8_t)(px[0] << 4 | px[1]);
-        }
+    uint8_t file[9 + (ICON_W + 1) / 2 * ICON_H];   // the sheet's `ace`: only black, white, transparent
+    int len = art_fvb(&ART_ACE, 0, file, sizeof file);
+    if (len < 0) {
+        wm_log("the Start menu's card: %s", strerror(errno));
+        return;
     }
     uint8_t cmd[16 + sizeof file];
     int k = fc_delete_image(cmd, sizeof cmd, (uint16_t)icon_slot);
     k += fc_upload_image(cmd + k, sizeof cmd - (size_t)k, (uint16_t)icon_slot, file,
-                         (uint32_t)sizeof file);
+                         (uint32_t)len);
     wm_card_write(cmd, (size_t)k);
 }
 
@@ -417,27 +346,27 @@ void parts_draw_desks(wm_cmd *c, int x, int h, const wm_bar_colors *bc)
     }
 }
 
-// A bitmap ('#': a pixel), row by row in runs of pixels.
-static void draw_bitmap(wm_cmd *c, const char *const rows[], int w, int h, int x0, int y0,
-                        uint8_t color)
+// An art image (<art.h>) drawn as runs of pixels at (x0, y0), its ink in color.
+typedef struct { wm_cmd *c; int x0, y0; } art_at;
+
+static void art_run(void *ctx, int x, int y, int len, uint8_t color)
 {
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            if (rows[y][x] != '#')
-                continue;
-            int end = x;
-            while (end + 1 < w && rows[y][end + 1] == '#')
-                end++;
-            WM_CMD(*c, fc_line, (int16_t)(x0 + x), (int16_t)(y0 + y), (int16_t)(x0 + end),
-                   (int16_t)(y0 + y), color);
-            x = end;
-        }
-    }
+    const art_at *at = ctx;
+    if (sizeof at->c->b - at->c->n < 32)   // an image has dozens of runs: write what is there, in order
+        wm_cmd_flush(at->c);
+    WM_CMD(*at->c, fc_line, (int16_t)(at->x0 + x), (int16_t)(at->y0 + y),
+           (int16_t)(at->x0 + x + len - 1), (int16_t)(at->y0 + y), color);
+}
+
+void wm_art_draw(wm_cmd *c, const art_image *img, int x0, int y0, uint8_t color)
+{
+    art_at at = { c, x0, y0 };
+    art_runs(img, color, art_run, &at);
 }
 
 static void draw_fan(wm_cmd *c, int x0, int y0, uint8_t color)
 {
-    draw_bitmap(c, fan, FAN_W, FAN_H, x0, y0, color);
+    wm_art_draw(c, &ART_FAN, x0, y0, color);
     if (wifi.state != ACE_WIFI_CONNECTED)
         WM_CMD(*c, fc_line, (int16_t)x0, (int16_t)(y0 + FAN_H - 1), (int16_t)(x0 + FAN_W - 1),
                (int16_t)y0, RED);
@@ -446,16 +375,18 @@ static void draw_fan(wm_cmd *c, int x0, int y0, uint8_t color)
 static void draw_volume(wm_cmd *c, int x0, int y0, uint8_t color)
 {
     if (vol_icon == ICON_HEAD) {
-        draw_bitmap(c, head_icon, VOL_W, VOL_H, x0, y0, color);
+        wm_art_draw(c, &ART_HEADPHONES, x0, y0, color);
         return;
     }
-    draw_bitmap(c, spk_icon, VOL_W, VOL_H, x0, y0, color);
     if (vol_icon == ICON_MUTED) {
-        draw_bitmap(c, cross_icon, VOL_W, VOL_H, x0, y0, RED);
+        wm_art_draw(c, &ART_SPEAKER, x0, y0, color);
+        wm_art_draw(c, &ART_MUTED, x0, y0, color);   // its own red: no ink
         return;
     }
+    static const art_image *const waves[3] = { &ART_WAVE1, &ART_WAVE2, &ART_WAVE3 };
+    wm_art_draw(c, &ART_SPEAKER, x0, y0, color);
     for (int k = 0; k < vol_icon - ICON_WAVES0; k++)
-        draw_bitmap(c, wave_icon[k], VOL_W, VOL_H, x0, y0, color);
+        wm_art_draw(c, waves[k], x0, y0, color);
 }
 
 void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open, const wm_bar_colors *bc)
@@ -471,7 +402,7 @@ void parts_draw_title(wm_cmd *c, int part, int x, int w, int h, bool open, const
                    (uint16_t)icon_slot);
         break;
     case PART_WINDOWS:
-        draw_bitmap(c, wins_icon, WINS_W, WINS_H, x + PAD, (h - WINS_H) / 2, color);
+        wm_art_draw(c, &ART_WINS, x + PAD, (h - WINS_H) / 2, color);
         wins_shown = window_count();
         if (wins_shown > 0) {
             char n[4];

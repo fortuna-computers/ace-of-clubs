@@ -426,8 +426,8 @@ test_weather_fmt_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather -I ../sdk/c
 test_weather_fmt_LDLIBS = -lm
 
 TESTS += test_weather_icons
-test_weather_icons_SRC   = ../programs/wm/weather/test/test_weather_icons.c ../programs/wm/weather/weather_icons_art.c
-test_weather_icons_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather
+test_weather_icons_SRC   = ../programs/wm/weather/test/test_weather_icons.c ../programs/wm/weather/weather_art_data.c ../sdk/util/art.c
+test_weather_icons_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather -I ../sdk/util
 test_weather_icons_LDLIBS = -lm
 
 TESTS += test_weather_chart_geom
@@ -461,13 +461,14 @@ test_wiki_tabs_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki
 
 TESTS += test_gopher_md
 test_gopher_md_SRC   = ../programs/wm/gopherwin/test/test_gopher_md.c ../programs/wm/gopherwin/gopher_md.c \
-                       ../programs/wm/gopherwin/gopher_icons.c ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \
+                       ../programs/wm/gopherwin/gopher_icons.c ../programs/wm/gopherwin/gopher_art_data.c ../sdk/util/art.c ../sdk/gopher/gopher_url.c ../sdk/gopher/gopher_menu.c \
                        ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
-test_gopher_md_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/gopherwin -I ../sdk/gopher -I ../sdk/ui/view -I ../sdk/md4c
+test_gopher_md_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/gopherwin -I ../sdk/util -I ../sdk/gopher -I ../sdk/ui/view -I ../sdk/md4c
 
 TESTS += test_gopher_icons
-test_gopher_icons_SRC   = ../programs/wm/gopherwin/test/test_gopher_icons.c ../programs/wm/gopherwin/gopher_icons.c
-test_gopher_icons_FLAGS = -I ../programs/wm/gopherwin
+test_gopher_icons_SRC   = ../programs/wm/gopherwin/test/test_gopher_icons.c ../programs/wm/gopherwin/gopher_icons.c \
+                          ../programs/wm/gopherwin/gopher_art_data.c ../sdk/util/art.c
+test_gopher_icons_FLAGS = -I ../programs/wm/gopherwin -I ../sdk/util
 
 TESTS += test_gopher_job
 test_gopher_job_SRC   = ../programs/wm/gopherwin/test/test_gopher_job.c ../programs/wm/gopherwin/gopher_job.c \
@@ -623,12 +624,13 @@ test_wm_pubip_FLAGS = -std=c2x -I ../programs/wm/wm
 
 TESTS += test_wm_menu
 test_wm_menu_SRC   = ../programs/wm/wm/test/test_wm_menu.c ../programs/wm/wm/wm_menu.c ../programs/wm/wm/wm_desks.c \
-                     ../programs/wm/wm/wm_theme.c ../sdk/wm/wm_proto.c
-test_wm_menu_FLAGS = -std=c2x $(WM_INC)
+                     ../programs/wm/wm/wm_theme.c ../programs/wm/wm/wm_art_data.c ../sdk/wm/wm_proto.c
+test_wm_menu_FLAGS = -std=c2x $(WM_INC) -I ../sdk/util
 
 TESTS += test_wm_dialog
-test_wm_dialog_SRC   = ../programs/wm/wm/test/test_wm_dialog.c ../programs/wm/wm/wm_dialog_size.c
-test_wm_dialog_FLAGS = -std=c2x -I ../programs/wm/wm
+test_wm_dialog_SRC   = ../programs/wm/wm/test/test_wm_dialog.c ../programs/wm/wm/wm_dialog_size.c \
+                       ../programs/wm/wm/wm_art_data.c ../sdk/util/art.c
+test_wm_dialog_FLAGS = -std=c2x -I ../programs/wm/wm -I ../sdk/util
 
 TESTS += test_wm_start
 test_wm_start_SRC   = ../programs/wm/wm/test/test_wm_start.c ../programs/wm/wm/wm_startmenu.c ../programs/wm/wm/wm_status.c \

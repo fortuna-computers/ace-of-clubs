@@ -218,6 +218,7 @@ What the shell (3) needs from the kernel.
 - 9.15 UI art sheet (open parts in Part 1).
   - [x] 9.15a The sheet and the tool: `art/ui/sheet.png` (82 images seeded from today's art, one-off script), `sheet.txt`, `sheet.pal`, `guide.png`; `kernel/tools/art.py` (`make art`), `test_art.py`; generated `*_art_data.{c,h}` in `sdk/ui`, `programs/wm/{wm,gopherwin,player,weather}`; `sdk/util/art.h`; `doc/developer/formats.md` "UI art sheet"; done 2026-12-19.
   - [x] 9.15b `sdk/util/art.{c,h}` (`art_fvb`, `art_runs`, host test), `ui_art.c` (slot per image and ink, re-upload after `UI_LOST`); `ui_fileicons`, message box, check mark and radio dot draw from the sheet (drawing code deleted); `ACE_UTIL_ART` in `ace-program.cmake`/`ace.mk`, `doc/developer/util.md`; done 2026-12-19.
+  - [x] 9.15c The WM bar icons, title boxes (`wm_box_glyph`, `wm_theme_bar_h` keeps room for them), Start card and About card (`wm_art.h` `wm_art_draw`), gopher icons, player icons and weather icons/digits draw from the sheet (old char art, `about_card.h` and `weather_icons_art` deleted); `art.c` linked into the WM; done 2026-12-19.
 - 9.17 Game library (open parts in Part 1).
   - [x] 9.17a Windowed core: `sdk/game/`, `gamedemo`, `gametest` (5cbd515).
   - [x] 9.17b Tutorial `doc/game/tutorial.md` (developed 2026-12-13).

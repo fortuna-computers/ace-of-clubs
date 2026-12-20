@@ -1,71 +1,50 @@
-// Host tests for the weather icons and digits (weather_icons_art.c, 17.17e).
+// Host tests for the weather images of the art sheet (weather_art_data.c, 9.15c): sizes, something
+// drawn, and an FVB that art_fvb can make of each (the 14/15-color rule of the importer).
 #include <stdio.h>
 #include <string.h>
 
-#include "weather_icons_art.h"
+#include "weather_art_data.h"
 
 static int failures;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
 
-// Checks the header, the length and that at most 15 colors besides 0 are used (14 + transparent);
-// returns the number of opaque pixels.
-static int check_image(const uint8_t *f, int len, int w, int h)
+static int opaque(const art_image *a)
 {
-    int stride = (w + 1) / 2;
-    CHECK(len == 9 + stride * h);
-    CHECK(f[0] == 'F' && f[1] == 'B' && f[2] == 1);
-    CHECK(f[3] == w && f[4] == 0 && f[5] == h && f[6] == 0);
-    CHECK(f[7] == 0 && f[8] == 0);
-    int seen[16] = { 0 }, opaque = 0, colors = 0;
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            uint8_t b = f[9 + y * stride + x / 2];
-            int v = x % 2 == 0 ? b >> 4 : b & 15;
-            seen[v] = 1;
-            opaque += v != 0;
-        }
-    for (int v = 1; v < 16; v++)
-        colors += seen[v];
-    CHECK(colors <= 14);
-    return opaque;
+    int n = 0;
+    for (int i = 0; i < a->w * a->h; i++)
+        n += a->px[i] != ART_TRANSPARENT;
+    return n;
 }
+
+static void check(const art_image *a, int w, int h, const char *name)
+{
+    uint8_t fvb[9 + 16 * 32];
+    if (a->w != w || a->h != h || opaque(a) <= w) {
+        fprintf(stderr, "%s: wrong size or empty\n", name);
+        failures++;
+    }
+    if (art_fvb(a, 0, fvb, sizeof fvb) != (int)art_fvb_size(a)) {
+        fprintf(stderr, "%s: art_fvb failed\n", name);
+        failures++;
+    }
+}
+
+#define KIND(n) check(&ART_WX_##n##_16, 16, 16, #n "_16"); check(&ART_WX_##n##_32, 32, 32, #n "_32")
 
 int main(void)
 {
-    uint8_t img[WX_ART_MAX];
-    for (int k = 0; k < WX_KIND_COUNT; k++)
-        for (int size = 16; size <= 32; size *= 2)
-            for (int day = 0; day < 2; day++) {
-                int len = wx_art_icon((wx_kind)k, day, size, img, sizeof img);
-                CHECK(len > 0);
-                if (len > 0)
-                    CHECK(check_image(img, len, size, size) > size);     // something is drawn
-            }
-    // Night differs from day only for the kinds that have a night picture.
-    uint8_t a[WX_ART_MAX], b[WX_ART_MAX];
-    for (int k = 0; k < WX_KIND_COUNT; k++) {
-        wx_art_icon((wx_kind)k, true, 32, a, sizeof a);
-        wx_art_icon((wx_kind)k, false, 32, b, sizeof b);
-        CHECK((memcmp(a, b, 9 + 16 * 32) != 0) == wx_art_has_night((wx_kind)k));
-    }
-    CHECK(wx_art_has_night(WX_CLEAR) && wx_art_has_night(WX_PARTLY) && !wx_art_has_night(WX_RAIN));
-    // Bad arguments.
-    CHECK(wx_art_icon(WX_KIND_COUNT, true, 16, img, sizeof img) == -1);
-    CHECK(wx_art_icon(WX_RAIN, true, 24, img, sizeof img) == -1);
-    CHECK(wx_art_icon(WX_RAIN, true, 32, img, 100) == -1);
-    // Digits.
-    const int chars[] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-', 0xB0 };
-    int ink[12];
-    for (int i = 0; i < 12; i++) {
-        int len = wx_art_digit(chars[i], img, sizeof img);
-        CHECK(len > 0);
-        ink[i] = len > 0 ? check_image(img, len, WX_DIGIT_W, WX_DIGIT_H) : 0;
-        CHECK(ink[i] > 0);
-    }
-    CHECK(ink[8] > ink[1]);            // 8 has every segment, 1 has two
-    CHECK(wx_art_digit('x', img, sizeof img) == -1);
-    CHECK(wx_art_digit(' ', img, sizeof img) == -1);
-    CHECK(wx_art_digit('5', img, 10) == -1);
+    KIND(CLEAR); KIND(PARTLY); KIND(CLOUDY); KIND(FOG); KIND(DRIZZLE); KIND(RAIN);
+    KIND(FREEZING); KIND(SNOW); KIND(SHOWERS); KIND(STORM);
+    check(&ART_WX_CLEAR_16_NIGHT, 16, 16, "clear_16_night");
+    check(&ART_WX_CLEAR_32_NIGHT, 32, 32, "clear_32_night");
+    check(&ART_WX_PARTLY_16_NIGHT, 16, 16, "partly_16_night");
+    check(&ART_WX_PARTLY_32_NIGHT, 32, 32, "partly_32_night");
+    const art_image *digits[] = { &ART_WX_DIGIT_0, &ART_WX_DIGIT_1, &ART_WX_DIGIT_2, &ART_WX_DIGIT_3,
+        &ART_WX_DIGIT_4, &ART_WX_DIGIT_5, &ART_WX_DIGIT_6, &ART_WX_DIGIT_7, &ART_WX_DIGIT_8,
+        &ART_WX_DIGIT_9, &ART_WX_DIGIT_MINUS, &ART_WX_DIGIT_DEGREE };
+    for (int i = 0; i < 12; i++)
+        check(digits[i], 16, 24, "digit");
+    CHECK(opaque(&ART_WX_DIGIT_8) > opaque(&ART_WX_DIGIT_1));   // 8 has every segment
     if (failures)
         fprintf(stderr, "%d failures\n", failures);
     else

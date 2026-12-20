@@ -1,6 +1,7 @@
 // The theme's keys, defaults and checks (wm_theme.h).
 #include "wm_theme.h"
 
+#include "wm_art_data.h"
 #include "wm_proto.h"
 
 #include <stdio.h>
@@ -179,7 +180,9 @@ int wm_font_h(uint8_t font)
 
 int wm_theme_bar_h(const wm_theme *t)
 {
-    return wm_font_h(t->font) + 4;
+    int h = wm_font_h(t->font) + 4;
+    int box = ART_CLOSE_BOX.h + 8;   // the title boxes (art sheet) keep 4 px around them
+    return h > box ? h : box;
 }
 
 int wm_theme_row_h(const wm_theme *t)

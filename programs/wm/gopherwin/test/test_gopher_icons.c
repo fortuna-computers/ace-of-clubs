@@ -23,7 +23,7 @@ int main(void)
         CHECK(n == 81);
         CHECK(f[0] == 'F' && f[1] == 'B' && f[2] == 1);
         CHECK(f[3] == 12 && f[4] == 0 && f[5] == 12 && f[6] == 0);
-        CHECK(f[7] == 5 && f[8] == 0);   // transparent index, uncompressed
+        CHECK((f[7] < 16 || f[7] == 255) && f[8] == 0);   // a free index (255: no transparent pixel), uncompressed
     }
     CHECK(strcmp(gicon_name('Z'), "unknown") == 0);
     CHECK(strcmp(gicon_name('1'), "dir") == 0);

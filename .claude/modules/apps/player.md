@@ -24,7 +24,7 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
 
 - `programs/sh/play/`: `play.c` (the program), `play_core.[ch]` (time and info text, seek, key parser), `test/test_play.c` (host), `make_tone_wav.py` (made `programs/tests/tone.wav`) (11.10b); board test `test/board/audio.t`.
 
-- `programs/wm/player/`: `player.c` (the window: one custom widget, playback, keys), `player_core.[ch]` (7-segment bits, title scroll, folder playlist, seek arithmetic; `pl_playlist` also returns the count, with the index through a pointer), `test/test_player.c` (host) (11.10c1). It links `programs/sh/play/play_core.c` for `play_seek_target` (`program_sources_player` in `kernel/main/rom.cmake`). Start menu entry in `programs/etc/start.menu`; Files opens `.wav` (`FO_PLAYER`).
+- `programs/wm/player/`: `player.c` (the window: one custom widget, playback, keys), `player_core.[ch]` (7-segment bits, title scroll, folder playlist, seek arithmetic; `pl_playlist` also returns the count, with the index through a pointer), `test/test_player.c` (host) (11.10c1). 9.15c: the button and state icons are the art sheet's `pl_*` images (`player_art_data.[ch]`, generated), drawn as runs by `draw_art`. It links `programs/sh/play/play_core.c` for `play_seek_target` (`program_sources_player` in `kernel/main/rom.cmake`). Start menu entry in `programs/etc/start.menu`; Files opens `.wav` (`FO_PLAYER`).
 
 - `programs/wm/player/player_fft.[ch]` (Q15 radix-2 FFT, Hann window, 16 log-spaced bands to levels 0..6), `test/test_player_fft.c` (host) (11.10c2). `player.c` keeps a mono ring of the fed frames and a 66 ms `spec_timer` that runs only while there is something to move.
 

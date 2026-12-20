@@ -22,6 +22,7 @@
 
 #include "play_core.h"
 #include "player_core.h"
+#include "player_art_data.h"
 #include "player_fft.h"
 #include "ui.h"
 #include "audiofile.h"
@@ -455,19 +456,26 @@ static void draw_time(ui_widget *w)
     draw_digit(w, 94, TIME_Y, '0' + (char)(sec % 10));
 }
 
+// An art image with its top left at (x, y), drawn as runs of one color (the images use the
+// player's own palette indices, no ink: art/ui/sheet.png, group player).
+typedef struct { ui_widget *w; int x, y; } art_at;
+
+static void art_run(void *ctx, int rx, int ry, int len, uint8_t color)
+{
+    const art_at *at = ctx;
+    ui_draw_line(at->w, at->x + rx, at->y + ry, at->x + rx + len - 1, at->y + ry, color);
+}
+
+static void draw_art(ui_widget *w, const art_image *img, int x, int y)
+{
+    art_at at = { w, x, y };
+    art_runs(img, 0, art_run, &at);
+}
+
 static void draw_state_icon(ui_widget *w)
 {
-    int x = 8, y = 8;
-    ui_draw_rect(w, x, y, 7, 7, C_BLACK, true);
-    if (app.state == ST_PLAYING) {
-        for (int i = 0; i < 7; i++)
-            ui_draw_line(w, x, y + i, x + (i <= 3 ? i : 6 - i), y + i, C_BRIGHT);
-    } else if (app.state == ST_PAUSED) {
-        ui_draw_rect(w, x, y, 2, 7, C_BRIGHT, true);
-        ui_draw_rect(w, x + 5, y, 2, 7, C_BRIGHT, true);
-    } else {
-        ui_draw_rect(w, x, y, 7, 7, C_BRIGHT, true);
-    }
+    draw_art(w, app.state == ST_PLAYING ? &ART_PL_STATE_PLAY
+                : app.state == ST_PAUSED ? &ART_PL_STATE_PAUSE : &ART_PL_STATE_STOP, 8, 8);
 }
 
 static void draw_text_area(ui_widget *w)
@@ -524,51 +532,12 @@ static void draw_seek(ui_widget *w)
     app.shown_thumb = x;
 }
 
-static int iabs(int v) { return v < 0 ? -v : v; }
-
-// A bar and a triangle for prev/next (dir -1 / +1), a triangle for play.
-static void draw_skip(ui_widget *w, int cx, int cy, int dir)
-{
-    for (int i = -4; i <= 4; i++) {
-        int len = 5 - iabs(i);
-        if (dir > 0)
-            ui_draw_line(w, cx - 4, cy + i, cx - 4 + len - 1, cy + i, C_BRIGHT);
-        else
-            ui_draw_line(w, cx + 3 - len + 1, cy + i, cx + 3, cy + i, C_BRIGHT);
-    }
-    ui_draw_rect(w, dir > 0 ? cx + 3 : cx - 4, cy - 4, 2, 9, C_BRIGHT, true);
-}
-
+// The button's icon (11x10), centered on (cx, cy) as the drawn ones were.
 static void draw_icon(ui_widget *w, int kind, int cx, int cy)
 {
-    switch (kind) {
-    case BTN_PREV:
-        draw_skip(w, cx, cy, -1);
-        break;
-    case BTN_NEXT:
-        draw_skip(w, cx, cy, 1);
-        break;
-    case BTN_PLAY:
-        for (int i = -4; i <= 4; i++) {
-            int len = 8 - 2 * iabs(i);
-            ui_draw_line(w, cx - 3, cy + i, cx - 3 + (len > 0 ? len : 1) - 1, cy + i, C_BRIGHT);
-        }
-        break;
-    case BTN_PAUSE:
-        ui_draw_rect(w, cx - 4, cy - 4, 3, 9, C_BRIGHT, true);
-        ui_draw_rect(w, cx + 2, cy - 4, 3, 9, C_BRIGHT, true);
-        break;
-    case BTN_STOP:
-        ui_draw_rect(w, cx - 4, cy - 4, 9, 9, C_BRIGHT, true);
-        break;
-    case BTN_EJECT:
-        // A folder (the button opens a file): its tab, then the body with a
-        // dark line where the lid opens.
-        ui_draw_rect(w, cx - 5, cy - 4, 5, 2, C_BRIGHT, true);
-        ui_draw_rect(w, cx - 5, cy - 2, 11, 8, C_BRIGHT, true);
-        ui_draw_line(w, cx - 4, cy, cx + 4, cy, C_DIM);
-        break;
-    }
+    static const art_image *const icons[BTN_N] = { &ART_PL_PREV, &ART_PL_PLAY, &ART_PL_PAUSE,
+                                                   &ART_PL_STOP, &ART_PL_NEXT, &ART_PL_EJECT };
+    draw_art(w, icons[kind], cx - 5, cy - 4);
 }
 
 static void draw_buttons(ui_widget *w)

@@ -8,7 +8,11 @@
 // terminal isn't for it). The WM ends the ones still running when it quits.
 #include "wm.h"
 #include "wm_saver.h"
-#include "art/about_card.h"
+#include "wm_art_data.h"
+#include "art.h"
+
+#define ABOUT_W 72   // the art sheet's about_card (fixed by art/ui/sheet.txt)
+#define ABOUT_H 105
 
 #include <ace.h>
 #include <ace/proc.h>
@@ -204,22 +208,26 @@ int start_screensaver(const char *name)
 
 // ---- The fixed items -------------------------------------------------------------
 
-// The card's picture is uploaded on every open: kshell or a full-screen game
-// may have emptied the card's memory, and recover() doesn't know this slot.
-// The FVB header has the size (little-endian, bytes 3-6).
+// The card's picture (the art sheet's about_card) is uploaded on every open: kshell or a
+// full-screen game may have emptied the card's memory, and recover() doesn't know this slot.
 static int upload_about_card(void)
 {
     static int slot = -1;
+    static uint8_t fvb[9 + (ABOUT_W + 1) / 2 * ABOUT_H];
     if (slot < 0)
         slot = wm_slot_alloc(&wm_images, WM_SELF);
     if (slot < 0) {
         wm_log("no image slot for the About card");
         return -1;
     }
-    uint8_t cmd[16 + sizeof about_card_fvb];
+    int len = art_fvb(&ART_ABOUT_CARD, 0, fvb, sizeof fvb);
+    if (len < 0) {
+        wm_log("the About card: %s", strerror(errno));
+        return -1;
+    }
+    uint8_t cmd[16 + sizeof fvb];
     int k = fc_delete_image(cmd, sizeof cmd, (uint16_t)slot);
-    k += fc_upload_image(cmd + k, sizeof cmd - (size_t)k, (uint16_t)slot, about_card_fvb,
-                         (uint32_t)about_card_fvb_len);
+    k += fc_upload_image(cmd + k, sizeof cmd - (size_t)k, (uint16_t)slot, fvb, (uint32_t)len);
     wm_card_write(cmd, (size_t)k);
     return slot;
 }
@@ -229,9 +237,7 @@ static void about(void)
     static const char *const lines[] = { "Ace of Clubs", "by Andre Wagner",
                                          "https://github.com/fortuna-computers/ace-of-clubs",
                                          "Card art: David Bellot (LGPL)" };
-    uint16_t w = (uint16_t)(about_card_fvb[3] | about_card_fvb[4] << 8);
-    uint16_t h = (uint16_t)(about_card_fvb[5] | about_card_fvb[6] << 8);
-    dialog_open("About Ace of Clubs", lines, 4, NULL, NULL, NULL, w, h, upload_about_card());
+    dialog_open("About Ace of Clubs", lines, 4, NULL, NULL, NULL, ABOUT_W, ABOUT_H, upload_about_card());
 }
 
 static void quit_now(void)

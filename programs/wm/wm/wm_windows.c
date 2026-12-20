@@ -28,6 +28,8 @@
 // minimized, restored or destroyed. Owned dialogs stay out of the MRU
 // order (so out of Alt+Tab), which lists their root window instead.
 #include "wm.h"
+#include "wm_art.h"
+#include "wm_art_data.h"
 #include "wm_aspect.h"
 #include "wm_desks.h"
 
@@ -316,37 +318,16 @@ static void send_geometry(win_t *w)
     cli_send(w->owner, &m);
 }
 
-// A box's glyph in a k x k outline at (x0, y0), in color (shared by the
-// frame's boxes and the bar's buttons over a maximized window).
+// A box's image (the art sheet's close_box ...: outline included) centred in the k x k spot
+// at (x0, y0), its ink in color (shared by the frame's boxes and the bar's buttons over a
+// maximized window).
 void wm_box_glyph(wm_cmd *c, int glyph, int x0, int y0, int k, uint8_t color)
 {
-    int x1 = x0 + k - 1, y1 = y0 + k - 1;
-    WM_CMD(*c, fc_rect, (int16_t)x0, (int16_t)y0, (uint16_t)k, (uint16_t)k, color, false);
-    switch (glyph) {
-    case WM_GLYPH_CLOSE:   // a cross
-        WM_CMD(*c, fc_line, (int16_t)(x0 + 2), (int16_t)(y0 + 2), (int16_t)(x1 - 2),
-               (int16_t)(y1 - 2), color);
-        WM_CMD(*c, fc_line, (int16_t)(x1 - 2), (int16_t)(y0 + 2), (int16_t)(x0 + 2),
-               (int16_t)(y1 - 2), color);
-        break;
-    case WM_GLYPH_MINIMIZE:   // a line at the bottom
-        WM_CMD(*c, fc_rect, (int16_t)(x0 + 2), (int16_t)(y1 - 3), (uint16_t)(k - 4), 2, color, true);
-        break;
-    case WM_GLYPH_RESTORE: {   // two small windows
-        int h = k / 2;
-        WM_CMD(*c, fc_rect, (int16_t)(x0 + 4), (int16_t)(y0 + 2), (uint16_t)(h), (uint16_t)(h),
-               color, false);
-        WM_CMD(*c, fc_rect, (int16_t)(x0 + 2), (int16_t)(y0 + 4), (uint16_t)(h), (uint16_t)(h),
-               color, true);
-        break;
-    }
-    case WM_GLYPH_MAXIMIZE:   // a window with a thick top
-        WM_CMD(*c, fc_rect, (int16_t)(x0 + 2), (int16_t)(y0 + 2), (uint16_t)(k - 4),
-               (uint16_t)(k - 4), color, false);
-        WM_CMD(*c, fc_line, (int16_t)(x0 + 2), (int16_t)(y0 + 3), (int16_t)(x1 - 2),
-               (int16_t)(y0 + 3), color);
-        break;
-    }
+    const art_image *img = glyph == WM_GLYPH_CLOSE ? &ART_CLOSE_BOX
+                         : glyph == WM_GLYPH_MINIMIZE ? &ART_MINIMIZE_BOX
+                         : glyph == WM_GLYPH_RESTORE ? &ART_RESTORE_BOX
+                         : &ART_MAXIMIZE_BOX;
+    wm_art_draw(c, img, x0 + (k - img->w) / 2, y0 + (k - img->h) / 2, color);
 }
 
 // Box i of the title bar (0: the rightmost) at x, its glyph in color.

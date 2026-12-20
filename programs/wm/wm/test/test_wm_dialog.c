@@ -1,6 +1,6 @@
 // wm_dialog_size.c's rules and the embedded About card (task 9.19).
 #include "wm_dialog_size.h"
-#include "art/about_card.h"
+#include "wm_art_data.h"
 
 #include <stdio.h>
 
@@ -70,16 +70,12 @@ static void test_about_width(void)
 
 static void test_card(void)
 {
-    CHECK(about_card_fvb[0] == 'F' && about_card_fvb[1] == 'B' && about_card_fvb[2] == 1);
-    int w = about_card_fvb[3] | about_card_fvb[4] << 8;
-    int h = about_card_fvb[5] | about_card_fvb[6] << 8;
-    CHECK(w == 72 && h == 105);
-    CHECK(about_card_fvb[7] == 1);                    // transparent color set
-    CHECK(about_card_fvb[8] == 0 || about_card_fvb[8] == 1);   // raw or RLE
-    if (about_card_fvb[8] == 0)
-        CHECK(about_card_fvb_len == 9u + (unsigned)((w + 1) / 2 * h));
-    else
-        CHECK(about_card_fvb_len > 9 && about_card_fvb_len < 9u + (unsigned)((w + 1) / 2 * h));
+    // The About card of the art sheet: fixed size, has transparent corners, and becomes an FVB.
+    CHECK(ART_ABOUT_CARD.w == 72 && ART_ABOUT_CARD.h == 105);
+    CHECK(ART_ABOUT_CARD.px[0] == ART_TRANSPARENT);
+    uint8_t fvb[9 + 36 * 105];
+    CHECK(art_fvb(&ART_ABOUT_CARD, 0, fvb, sizeof fvb) == (int)sizeof fvb);
+    CHECK(fvb[0] == 'F' && fvb[1] == 'B' && fvb[2] == 1 && fvb[3] == 72 && fvb[5] == 105);
 }
 
 int main(void)

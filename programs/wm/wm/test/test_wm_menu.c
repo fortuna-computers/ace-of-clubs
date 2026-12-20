@@ -67,6 +67,9 @@ static void test_theme_values(void)
     assert(t.bevel == WM_THEME_NONE && t.shadow == WM_THEME_NONE);
     assert(t.title == 10 && t.title_text == 11 && t.title_focused == 12 && t.title_focused_text == 13);
     assert(wm_theme_bar_h(&t) == 20 && wm_theme_shadow_w(&t) == 0);
+    // A font shorter than the title boxes (art sheet, 10 px + 4 px around): the bar grows to fit them.
+    t.font = 4;
+    assert(wm_theme_bar_h(&t) == 18 && wm_font_h(4) + 4 < 18);
 
     pair pattern_none[] = { { "wm.desktop_pattern", "none" }, { "wm.bevel", "7" }, { NULL, NULL } };
     assert(wm_theme_load(table_get, pattern_none, &t, errors, sizeof errors) == 0);

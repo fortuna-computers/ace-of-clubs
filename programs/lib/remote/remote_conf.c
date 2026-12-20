@@ -7,7 +7,7 @@
 
 #include <ace/config.h>
 
-int remote_conf_load(const char *prog, int default_port, remote_conf_t *c)
+static int load(const char *prog, int default_port, remote_conf_t *c, int need_password)
 {
     char buf[32];
     memset(c, 0, sizeof *c);
@@ -18,7 +18,7 @@ int remote_conf_load(const char *prog, int default_port, remote_conf_t *c)
             fprintf(stderr, "%s: remote.password: %s\n", prog, strerror(errno));
         return -1;
     }
-    if (c->password[0] == '\0') {
+    if (need_password && c->password[0] == '\0') {
         fprintf(stderr, "%s: no password set (config set remote.password ...)\n", prog);
         return -1;
     }
@@ -38,4 +38,14 @@ int remote_conf_load(const char *prog, int default_port, remote_conf_t *c)
         }
     }
     return 0;
+}
+
+int remote_conf_load(const char *prog, int default_port, remote_conf_t *c)
+{
+    return load(prog, default_port, c, 1);
+}
+
+int remote_conf_load_opt(const char *prog, int default_port, remote_conf_t *c)
+{
+    return load(prog, default_port, c, 0);
 }

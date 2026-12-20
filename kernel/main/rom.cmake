@@ -101,6 +101,14 @@ set(program_cflags_telnetd -I "${REMOTE_LIB}")
 set(program_sources_telnetd "${REMOTE_LIB}/remote.c" "${REMOTE_LIB}/remote_conf.c" ${ACE_UTIL_NET})
 set(program_cflags_httpd -I "${REMOTE_LIB}")
 set(program_sources_httpd "${REMOTE_LIB}/remote.c" "${REMOTE_LIB}/remote_conf.c" ${ACE_UTIL_NET})
+# sshd (14.12c): the server engine of the shared SSH library, Monocypher, the remote lib.
+set(program_cflags_sshd -w -I "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher" -I "${SSH_LIB}" -I "${REMOTE_LIB}"
+                        -I "${CMAKE_CURRENT_LIST_DIR}/../../sdk/util")
+set(program_sources_sshd "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher.c"
+                         "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher-ed25519.c" ${ACE_SSH_LIB}
+                         ${SSH_LIB}/sshd_proto.c ${SSH_LIB}/sshd_conn.c ${SSH_LIB}/hostkey_file.c
+                         "${REMOTE_LIB}/remote.c" "${REMOTE_LIB}/remote_conf.c" ${ACE_UTIL_NET} ${ACE_UTIL_B64})
+set(program_stack_size_sshd 16384)   # peak 6.9 KB (a shell, an exec and 100 KB through cat); the 16 KB leaves room
 set(program_sources_gopher ${ACE_GOPHER})
 set(program_sources_telnet ${ACE_UTIL_NET})
 set(program_sources_nc ${ACE_UTIL_NET})

@@ -27,6 +27,8 @@ answer, `xterm-16color`) and its window size, and follows resizes. Ctrl-C, Backs
 line kill sent by the client as Telnet commands work too. Each shell starts in
 `$HOME` (or `/`).
 
+For an encrypted login use [sshd](sshd.md) instead.
+
 **Telnet is clear text**, so the password and everything typed cross the network
 unprotected. For that reason only addresses on the local network are accepted
 by default (see `allow`). Don't expose the board to the Internet.

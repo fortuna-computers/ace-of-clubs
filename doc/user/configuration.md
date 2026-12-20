@@ -42,10 +42,11 @@ Settings are read when the program that uses them needs them; some, such as
 | `init.session` | `wm` | what `init` starts: `wm` (window manager and shell) or `sh` (shell only) |
 | `fs.tmp_size` | `1M` | the size of the RAM drive `/tmp` that `init` creates at boot: 64K to 4M (`K` and `M` suffixes); empty or `0`: no drive ([ramdisk](apps/shell/ramdisk.md); Settings, [RAM drive page](apps/gui/settings.md#ram-drive)) |
 | `init.services` | empty | the services `init` starts at boot, separated by spaces ([init](apps/shell/init.md#services)) |
-| `services.NAME` | `telnetd`, `httpd` | a service: the command `init` runs for `NAME`, at most 8 ([init](apps/shell/init.md#services)) |
-| `remote.password` | not set | the password of the remote-access servers (`telnetd`, `httpd`); 1 to 64 bytes, required by them |
+| `services.NAME` | `telnetd`, `httpd`, `sshd` | a service: the command `init` runs for `NAME`, at most 8 ([init](apps/shell/init.md#services)) |
+| `remote.password` | not set | the password of the remote-access servers (`telnetd`, `httpd`, `sshd`); 1 to 64 bytes, required by `telnetd` and `httpd` (`sshd` also takes keys: it needs a password or an `authorized_keys` file) |
 | `remote.allow` | `lan` | who may connect to them: `lan` (127/8, 10/8, 172.16/12, 192.168/16, 169.254/16) or `any` |
 | `httpd.port` | `80` | the port of the file server ([httpd](apps/shell/httpd.md)) |
+| `sshd.port` | `22` | the port of the SSH server ([sshd](apps/shell/sshd.md)) |
 | `gpu.clock_khz` | not set | the SPI clock of the graphics card link in kHz (100 to 80000); not set: the clock the card advertises. Too high a clock garbles the screen: remove the setting to go back |
 | `wifi.enabled` | `yes` | `no` keeps the radio off across boots |
 | `wifi.hostname` | `ace-of-clubs` | the name given to the router (DHCP) |

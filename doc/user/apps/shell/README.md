@@ -16,6 +16,7 @@ Ace of Clubs' own text programs, run from the shell.
 - [dfrotz](dfrotz.md)
 - [telnet](telnet.md)
 - [telnetd](telnetd.md)
+- [sshd](sshd.md): the SSH server
 - [httpd](httpd.md): the file server
 - [ssh](ssh.md)
 - [git](git.md)

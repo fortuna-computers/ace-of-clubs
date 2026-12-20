@@ -337,6 +337,10 @@ TESTS += test_remote
 test_remote_SRC   = ../programs/lib/remote/test/test_remote.c ../programs/lib/remote/remote.c
 test_remote_FLAGS = -I ../programs/lib/remote
 
+TESTS += test_sshd_keys
+test_sshd_keys_SRC   = ../programs/sh/sshd/test/test_sshd_keys.c ../programs/sh/sshd/sshd_keys.c ../sdk/util/b64.c
+test_sshd_keys_FLAGS = -I ../programs/sh/sshd -I ../sdk/util
+
 TESTS += test_telnetd_auth
 test_telnetd_auth_SRC   = ../programs/sh/telnetd/test/test_telnetd_auth.c ../programs/sh/telnetd/telnetd_auth.c \
                           ../programs/lib/remote/remote.c

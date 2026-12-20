@@ -25,3 +25,6 @@ typedef struct {
 // Reads remote.password, remote.allow and PROG.port (default_port if unset). On a bad or
 // missing setting prints the error on stderr, prefixed "PROG: ", and returns -1.
 int remote_conf_load(const char *prog, int default_port, remote_conf_t *c);
+// The same, except that an unset remote.password is no error: c->password stays empty (sshd
+// takes key logins without one). Task 14.12c.
+int remote_conf_load_opt(const char *prog, int default_port, remote_conf_t *c);

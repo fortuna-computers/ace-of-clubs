@@ -303,6 +303,7 @@ What the shell (3) needs from the kernel.
 - [x] 14.12a Shared SSH library `programs/lib/ssh/` (wire, cipher, kex, sha256, fingerprint, and the new packet layer `ssh_packet.[ch]` taken out of `ssh_proto.c`), built into `ssh` through `ACE_SSH_LIB` in `rom.cmake`; the client is unchanged (ssh.t and test_ssh.py pass); done 2026-12-20.
 - [x] 14.12b1 SSH server engine, transport: `programs/lib/ssh/sshd_proto.[ch]` (version, KEXINIT, curve25519 key exchange signed by the host key, strict KEX, `ssh-userauth` service), `hostkey_file.[ch]` (OpenSSH Ed25519 key file and public line), `hostkey_blob`/`hostkey_sign` in `kex.c`; `test_sshd_proto` runs the client engine against it; done 2026-12-20.
 - [x] 14.12b2 SSH server engine, login and session: `programs/lib/ssh/sshd_conn.c` (password and ed25519 publickey login with signature check, one session channel: pty, shell, exec, subsystem, data with flow control, window change, exit status), events and calls in `sshd_proto.h`, `hostkey_verify_data` in `kex.c`; host-tested against the client engine and hand-built packets; done 2026-12-20.
+- [x] 14.12c `sshd` program `programs/sh/sshd/` (`sshd [-p PORT]`: poll loop, shell and exec on a pty or on pipes, Ed25519 `authorized_keys` and `remote.password` login, host key made on first start, `[services]` entry, `remote_conf_load_opt`); `sshd_keys.c` host-tested, `sshd.t` and `test_sshd.py` (the Pi's OpenSSH against the board); `doc/user/apps/shell/sshd.md`; done 2026-12-20.
 
 ### 16. Bugs and improvements
 

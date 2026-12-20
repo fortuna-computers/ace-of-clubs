@@ -486,6 +486,7 @@ What the shell (3) needs from the kernel.
 - [x] 18.9.2 Frotz stops flickering: `zt_line_sig` (model) hashes what a lower row shows (spans, selection, caret); `zscreen` `refresh_rows` repaints only the rows whose hash changed, a whole repaint only when the view moves or the layout changes; done 2026-12-20.
 - [x] 18.10.1 CHIP-8 key help: F1 pauses and draws the pad with the PC key of each cell (`ch8k_help_row` in `chip8_keys.c`, from the key table) and the program's keys; any key closes it and resumes; the status line shows `F1 keys`; done 2026-12-20.
 - [x] 18.10.2 CHIP-8 display steadier: the window was already double-buffered; `ch8s_persist` (`chip8_screen.c`) shows a pixel lit now or in the previous frame (one frame of persistence), host-tested; the border is cleared in both buffers (first two frames), which also removes the ROM list flashing behind a game (18.10.3, still open for Andre's hand check); done 2026-12-20.
+- [x] 18.10.3 CHIP-8: the ROM list no longer flashes behind a game: the game area and the help are drawn into both buffers of the double-buffered window (`clear_todo`/`help_todo` in `chip8.c`; 18.10.2 cleared only one); done 2026-12-20.
 
 ### 18. Later bugs
 

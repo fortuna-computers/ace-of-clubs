@@ -39,7 +39,8 @@ typedef struct {
     uint16_t keys;
     bool paused;
     bool help;                       // the key help is showing (F1); the game is paused under it
-    bool help_drawn;                 // the help is on the screen (it is drawn once)
+    int help_todo;                   // frames the help is still to be drawn (one per buffer, 18.10.3)
+    int clear_todo;                  // frames the game area is still to be cleared first (one per buffer)
     bool was_paused;                 // paused before the help opened
     bool picking;                    // the list is showing
     bool from_list;                  // the running game came from the list: Esc goes back
@@ -140,13 +141,20 @@ static bool index_line(const char *path, ci_entry *out)
     return e != NULL;
 }
 
+// The game area is drawn again in full, into both buffers of the double-buffered window.
+static void redraw_all(void)
+{
+    ch8s_forget(&a.shown);
+    a.clear_todo = 2;
+}
+
 static void reset_core(uint32_t seed)
 {
     ch8_init(&a.core, a.mode, a.quirks, seed);
     ch8_load(&a.core, a.rom, a.rom_len);       // the size was checked in main
     a.core.pitch = 64;                         // XO-CHIP's default: 4000 Hz
     a.keys = 0;
-    ch8s_forget(&a.shown);
+    redraw_all();
 }
 
 // ---- headless: -t ----
@@ -262,15 +270,17 @@ static void draw(void *user)
         return;
     }
     if (a.help) {
-        if (!a.help_drawn)
+        if (a.help_todo > 0) {
             help_draw();
-        a.help_drawn = true;
+            a.help_todo--;
+        }
         return;
     }
     ch8s_layout l = ch8s_layout_for(a.mode);
-    if (a.shown.prev[0] == 0xFF)
-        game_clear(0);                              // the border, in both buffers (18.10.3: the second
-                                                    // still held the ROM list and flashed it)
+    if (a.clear_todo > 0) {                         // the border, in both buffers (18.10.3: the other
+        game_clear(0);                              // one still held the ROM list and flashed it)
+        a.clear_todo--;
+    }
     a.frame_rects = 0;
     static uint8_t lit[CH8_H][CH8_W];               // this frame or the one before (18.10.2)
     ch8s_persist(&a.shown, &lit[0][0], &a.core.screen[0][0], sizeof lit);
@@ -320,8 +330,8 @@ static void event(const game_event *ev, void *user)
         game_quit();
         break;
     case GAME_EV_EXPOSE:
-        ch8s_forget(&a.shown);
-        a.help_drawn = false;
+        redraw_all();
+        a.help_todo = 2;
         pick_expose();
         break;
     case GAME_EV_KEY_UP: {
@@ -339,7 +349,7 @@ static void event(const game_event *ev, void *user)
             a.help = false;
             a.paused = a.was_paused;
             a.keys = 0;
-            ch8s_forget(&a.shown);                 // the game area is drawn again in full
+            redraw_all();
             break;
         }
         int k = ch8k_pad(ev->key);
@@ -347,7 +357,7 @@ static void event(const game_event *ev, void *user)
             a.was_paused = a.paused;
             a.paused = true;
             a.help = true;
-            a.help_drawn = false;
+            a.help_todo = 2;
             a.keys = 0;
         } else if (k >= 0) {
             a.keys |= (uint16_t)(1u << k);

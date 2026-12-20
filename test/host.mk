@@ -410,6 +410,16 @@ TESTS += test_gemini_info
 test_gemini_info_SRC   = ../programs/wm/gemini/test/test_gemini_info.c ../programs/wm/gemini/gemini_info.c
 test_gemini_info_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/gemini
 
+TESTS += test_weather_api
+test_weather_api_SRC   = ../programs/wm/weather/test/test_weather_api.c ../programs/wm/weather/weather_api.c ../sdk/cjson/cJSON.c
+test_weather_api_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather -I ../sdk/cjson
+test_weather_api_LDLIBS = -lm
+
+TESTS += test_weather_places
+test_weather_places_SRC   = ../programs/wm/weather/test/test_weather_places.c ../programs/wm/weather/weather_places.c
+test_weather_places_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/weather
+test_weather_places_LDLIBS = -lm
+
 TESTS += test_wiki_api
 test_wiki_api_SRC   = ../programs/wm/wiki/test/test_wiki_api.c ../programs/wm/wiki/wiki_api.c ../sdk/cjson/cJSON.c
 test_wiki_api_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki -I ../sdk/cjson

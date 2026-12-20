@@ -9,6 +9,8 @@ Plan: `weather.md` (17.17a-e).
 
 (Written by 17.17a and extended by each 17.17 subtask.)
 
+- `programs/wm/weather/weather_api.[ch]` (17.17a): pure; URL builders (`wx_url_forecast`, `wx_url_geocode`), `wx_parse_forecast` (now, 48 hours, 7 days; null is NaN; rain = rain + showers), `wx_parse_geocode`, the WMO table (`wx_code_kind`/`wx_code_text`), `wx_compass`, `wx_local`. `weather_places.[ch]`: the `~/.weather-places` list (load drops bad lines on stderr, save through `.tmp`, add/remove/set_home). Host tests and real-answer fixtures in `programs/wm/weather/test/` (`fixtures/`).
+
 ## Decisions
 
 - **2026-12-19, Weather program (17.17).** Andre's choices:

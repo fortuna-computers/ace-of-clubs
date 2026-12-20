@@ -12,8 +12,10 @@ images in table cells (infoboxes) are never asked for and show `[alt]`, and a vi
 most 192 KB of card memory for pictures. So the program only answers requests.
 
 **Resume from the stash.** A 2026-12-20 queue run built steps 1-5 (see `.claude/QUEUE_REPORT.md`
-"17.15e") and stashed them as `queue: 17.15e skipped` (the newest one of that name; an older
-stash has the same name, so check `git stash show` lists `wiki_imgcache.c`). On the board every picture failed
+"17.15e") and stashed them as `queue: 17.15e skipped` (two stashes have that name: take the one
+from 2026-12-20 10:32, `git log -g --format='%gd %cd %gs' refs/stash`; the 2026-12-19 one is an
+older attempt and can be dropped. Its new files are stashed as untracked: list them with
+`git stash show --include-untracked`). On the board every picture failed
 with EMFILE: wiki holds about 15-16 fds when the first picture is asked for. So do step 0
 first, in the kernel, then `git stash apply` the work and check it on the board.
 

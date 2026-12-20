@@ -9,6 +9,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -343,17 +344,67 @@ static bool clip_first(client_t *c, const wm_msg *m)
     return true;
 }
 
+// ---- Ending a hung client (task 18.5.3) -----------------------------------
+// A client dropped as hung loses its windows but would keep running, and then
+// only Settings > Processes could end it. It gets SIGTERM, and SIGKILL if it
+// is still there WM_KILL_MS later (kill(pid, 0) finds it gone).
+
+#define WM_KILL_MS 2000
+#define WM_KILLS_MAX 8
+static struct { pid_t pid; long at; } kills[WM_KILLS_MAX];
+
+static void end_hung(pid_t pid)
+{
+    if (pid <= 1)
+        return;
+    wm_log("client %d: SIGTERM (hung)", pid);
+    kill(pid, SIGTERM);
+    for (int i = 0; i < WM_KILLS_MAX; i++) {
+        if (kills[i].pid == 0) {
+            kills[i].pid = pid;
+            kills[i].at = wm_now_ms() + WM_KILL_MS;
+            return;
+        }
+    }
+    wm_log("client %d: too many kills pending, SIGKILL now", pid);
+    kill(pid, SIGKILL);
+}
+
+static void kills_service(long now)
+{
+    for (int i = 0; i < WM_KILLS_MAX; i++) {
+        if (kills[i].pid == 0 || now < kills[i].at)
+            continue;
+        if (kill(kills[i].pid, 0) == 0) {
+            wm_log("client %d: still there, SIGKILL", kills[i].pid);
+            kill(kills[i].pid, SIGKILL);
+        }
+        kills[i].pid = 0;
+    }
+}
+
 // ---- Service ------------------------------------------------------------
+
+// Disconnect c; a hung one is also ended.
+static void drop(client_t *c, const char *why)
+{
+    pid_t pid = c->pid;
+    bool hung = strncmp(why, "hung", 4) == 0;
+    cli_disconnect(c, why);
+    if (hung)
+        end_hung(pid);
+}
 
 void clis_service(void)
 {
     long now = wm_now_ms();
+    kills_service(now);
     for (int i = 0; i < WM_CLIENTS_MAX; i++) {
         client_t *c = &wm_clients[i];
         if (!c->used)
             continue;
         if (c->doomed != NULL) {
-            cli_disconnect(c, c->doomed);
+            drop(c, c->doomed);
             continue;
         }
         while (c->bl_count > 0) {
@@ -365,13 +416,13 @@ void clis_service(void)
         }
         bool clip_flowing = clip_pump(c);
         if (c->doomed != NULL) {
-            cli_disconnect(c, c->doomed);
+            drop(c, c->doomed);
             continue;
         }
         if (c->bl_count == 0 && clip_flowing)
             c->full_since = 0;
         if (c->full_since != 0 && now - c->full_since > WM_HUNG_MS) {
-            cli_disconnect(c, "hung (its queue stayed full for 2 s)");
+            drop(c, "hung (its queue stayed full for 2 s)");
             continue;
         }
         if (c->motion.held && c->bl_count == 0 && in_fill(c) < WM_MERGE_AT)
@@ -384,6 +435,14 @@ int clis_timeout(void)
 {
     long now = wm_now_ms();
     int t = -1;
+    for (int i = 0; i < WM_KILLS_MAX; i++) {
+        if (kills[i].pid != 0) {
+            long l = kills[i].at - now;
+            int left = l > 0 ? (int)l : 0;
+            if (t < 0 || left < t)
+                t = left;
+        }
+    }
     for (int i = 0; i < WM_CLIENTS_MAX; i++) {
         client_t *c = &wm_clients[i];
         if (!c->used)

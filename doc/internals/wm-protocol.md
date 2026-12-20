@@ -125,7 +125,8 @@ roles are only ever added at the end.
 - **One connection per process.** The queue names hold the pid.
 - **The `.in` queue is small.** The WM keeps a short backlog for a client whose
   queue is full; a client that still has not read when that is full too is
-  disconnected as hung. `wm_fd` is the descriptor to `poll`.
+  disconnected as hung (its windows go) and the process is ended: SIGTERM at
+  once, SIGKILL 2 s later if it is still there. `wm_fd` is the descriptor to `poll`.
 - **Drawing is the card's own protocol**, not the WM's: the WM clips it to the
   window, offsets it, and forwards it. See [Graphics card](graphics-card.md) and
   [fortuna_client.h](../developer/ace/ace-gpu.md).

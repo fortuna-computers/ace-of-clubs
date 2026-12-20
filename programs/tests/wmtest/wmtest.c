@@ -6,8 +6,8 @@
 // wmtest child: draws 200 batches into its own window, then syncs.
 // wmtest hold FONTS: 2 windows, an image slot and FONTS font slots; waits.
 // wmtest half: a raw client that sends the first message of a batch, exits.
-// wmtest hang: a raw client that sends 100 SYNCs and never reads; exits 0
-//   if the WM drops it (POLLHUP) within 5 s.
+// wmtest hang: a raw client that sends 100 SYNCs and never reads; the WM ends it
+//   (SIGTERM) after it drops it as hung.
 // wmtest wait: waits for events; exits 0 when the WM goes (ECONNRESET).
 // wmtest old: a raw client of protocol version 1; exits 0 if the WM answers
 //   with its own version (the library then fails with EPROTO).
@@ -319,14 +319,9 @@ static int child_hang(void)
         if (raw_send(&r, &m) < 0)
             return 2;
     }
-    long start = now_ms();
-    while (now_ms() - start < 6000) {
-        struct pollfd p = { .fd = r.in, .events = 0 };
-        if (poll(&p, 1, 100) == 1 && (p.revents & POLLHUP)) {
-            return now_ms() - start <= 5000 ? 0 : 3;
-        }
-    }
-    return 4;
+    // Never reads and never exits: the WM must end it (SIGTERM, task 18.5.3).
+    sleep(10);
+    return 3;
 }
 
 // ---- Library children ---------------------------------------------------
@@ -1076,10 +1071,14 @@ static void test_hang(void)
 {
     long start = now_ms();
     int pid = spawn_self("hang", NULL);
-    CHECK(pid > 0 && wait_code(pid) == 0);
-    CHECK(now_ms() - start < 8000);
+    int status = 0;
+    CHECK(pid > 0 && waitpid(pid, &status, 0) == pid);
+    CHECK(WEXITSTATUS(status) == 128 + SIGTERM);   // kill ends with 128 + signal
+    CHECK(now_ms() - start < 6000);
     char line[48];
     snprintf(line, sizeof line, "client %d gone: hung", pid);
+    CHECK(file_has(LOG, line));
+    snprintf(line, sizeof line, "client %d: SIGTERM", pid);
     CHECK(file_has(LOG, line));
 }
 

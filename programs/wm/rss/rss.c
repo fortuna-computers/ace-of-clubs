@@ -52,7 +52,7 @@
 #define MAX_TODAY 500   // articles in the Today list
 
 enum {
-    M_ADD = 1, M_ORGANIZE, M_IMPORT, M_EXPORT, M_REFRESH, M_REFRESH_ALL, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_IMAGES, M_UNREAD, M_ALLREAD, M_HELP
+    M_ADD = 1, M_ORGANIZE, M_IMPORT, M_EXPORT, M_REFRESH, M_REFRESH_ALL, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_IMAGES, M_UNREAD, M_ALLREAD, M_HELP, M_THEME
 };
 
 // What the program keeps per feed, in the order of the list.
@@ -218,6 +218,8 @@ static void send_menu(void)
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, mark, M_UNREAD, 0, 0, "Mark Unread" },
         { 1, markall, M_ALLREAD, 0, 0, "Mark All Read" },
+        { 0, 0, 0, 0, 0, "View" },
+        { 1, 0, M_THEME, 0, 0, "Theme..." },
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, M_HELP, 0, 0, "RSS Help" },
     };
@@ -1074,6 +1076,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_QUIT: ui_quit(); break;
     case M_OPEN: open_item(); break;
     case M_COPYLINK: copy_link(); break;
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(app.win, "rss", "light", &t) == UI_ID_OK)
+            ui_view_set_theme(app.view, &t);
+        break;
+    }
     case M_IMAGES: {
         app.load_images = !app.load_images;
         send_menu();
@@ -1206,6 +1214,9 @@ static bool build(void)
     app.view = ui_view_new(ui_split_pane(app.vsplit, 1), 0, 0, 100, 100, 0);
     if (app.itemlist == NULL || app.view == NULL)
         return false;
+    ui_text_theme theme;
+    ui_theme_for("rss", "light", &theme);
+    ui_view_set_theme(app.view, &theme);
     const ui_list_column cols[] = { { "Date", ui_text_width(app.itemlist, "0000-00-00 00:00") + DOT + DATE_GAP, UI_ALIGN_LEFT }, { "Title", 0, UI_ALIGN_LEFT } };
     ui_list_set_columns(app.itemlist, cols, 2);
     app.dot_unread = app.dot_read = -1;

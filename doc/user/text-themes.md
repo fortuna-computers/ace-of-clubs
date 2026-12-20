@@ -48,8 +48,10 @@ A line the system cannot read is skipped, with a message on the debug console.
 ## Choosing a theme
 
 The setting `<program>.text_theme` names the theme of a program (for example
-`mdview.text_theme = dark`; see [Configuration](configuration.md)). The programs do not read it
-yet: they start using themes one by one, each with a View > Theme... dialog.
+`mdview.text_theme = dark`; see [Configuration](configuration.md)). Each program has a
+View > Theme... item that sets it. Programs with a text theme: Notepad, the Markdown viewer
+(`mdview`), Help, Web, Gopher, Gemini, Wikipedia, RSS, News and Mail. Each starts with `light`
+until you choose another. (The terminal, Frotz and CP/M follow in a later change.)
 
 ## The Theme dialog
 

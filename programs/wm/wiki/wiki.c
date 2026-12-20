@@ -61,7 +61,7 @@ enum { TAG_ARTICLE = 1, TAG_SUGGEST = 2, TAG_SEARCH = 3, TAG_RANDOM = 4, TAG_OUT
 
 enum {
     M_BACK = 1, M_FORWARD, M_FIND, M_FINDNEXT, M_COPYLINK, M_WEB, M_QUIT, M_COPY, M_SELALL, M_CONTENTS,
-    M_RANDOM, M_LANG_EN, M_LANG_PT, M_OPTIONS, M_NEWTAB, M_CLOSETAB, M_NEXTTAB, M_PREVTAB, M_SELTAB
+    M_RANDOM, M_LANG_EN, M_LANG_PT, M_OPTIONS, M_NEWTAB, M_CLOSETAB, M_NEXTTAB, M_PREVTAB, M_SELTAB, M_THEME
 };
 
 // What the left list shows.
@@ -196,6 +196,7 @@ static void send_menu(void)
         { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
         { 0, 0, 0, 0, 0, "View" },
         { 1, app.show_list ? WM_MENU_CHECKED : 0, M_CONTENTS, 0, 0, "Contents Pane" },
+        { 1, 0, M_THEME, 0, 0, "Theme..." },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, (en ? WM_MENU_CHECKED : 0) | (can_switch ? 0 : (en ? 0 : WM_MENU_DISABLED)), M_LANG_EN, 0, 0, "English" },
         { 1, (en ? 0 : WM_MENU_CHECKED) | (can_switch ? 0 : (en ? WM_MENU_DISABLED : 0)), M_LANG_PT, 0, 0, "Portuguese" },
@@ -1302,6 +1303,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_SELTAB: open_selection_in_new_tab(); break;
     case M_LANG_EN: set_language("en"); break;
     case M_LANG_PT: set_language("pt"); break;
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(app.win, "wiki", "light", &t) == UI_ID_OK)
+            ui_view_set_theme(app.view, &t);
+        break;
+    }
     case M_OPTIONS:
         if (wiki_options_dialog(app.win, &app.opts))
             status("Options saved (the language applies at the next start)");
@@ -1453,6 +1460,9 @@ static bool build(void)
     app.view = ui_view_new(ui_split_pane(app.split, 1), 0, 0, 100, 100, 0);
     if (app.list == NULL || app.view == NULL)
         return false;
+    ui_text_theme theme;
+    ui_theme_for("wiki", "light", &theme);
+    ui_view_set_theme(app.view, &theme);
     ui_split_set_min(app.split, 80, 120);
     ui_split_set_size(app.split, LIST_W);
     app.show_list = true;

@@ -123,6 +123,7 @@ on the status line; Stop cancels it and removes the file. A redirect is followed
 | Edit > Copy Page URL | | Copies the page's URL to the clipboard. |
 | Edit > Find... | Ctrl+F | Searches the page. |
 | Edit > Find Next | F3 | Searches again. |
+| View > Theme... | | Colors, font, margin and spacing of the page ([text themes](../../text-themes.md)). |
 | Go > Back | Alt+Left | The page before; it comes back where you had scrolled. |
 | Go > Forward | Alt+Right | The page you went Back from. |
 | Go > Home | Alt+Home | Opens the home page. |

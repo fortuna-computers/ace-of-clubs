@@ -46,7 +46,7 @@
 #define SAVE_TICK_MS 500
 #define IMG_PENDING_MAX 24
 
-enum { M_REFRESH = 1, M_OPTIONS, M_QUIT, M_MORE, M_HTML, M_STOP, M_UNREAD, M_FLAG, M_ARCHIVE, M_MOVE, M_DELETE, M_NEW, M_REPLY, M_REPLY_ALL, M_FORWARD, M_SAVE0 = 100 };
+enum { M_REFRESH = 1, M_OPTIONS, M_QUIT, M_MORE, M_HTML, M_STOP, M_UNREAD, M_FLAG, M_ARCHIVE, M_MOVE, M_DELETE, M_NEW, M_REPLY, M_REPLY_ALL, M_FORWARD, M_THEME, M_SAVE0 = 100 };
 
 #define QUOTE_MAX (48 * 1024)         // bytes of the original that a reply or forward carries
 
@@ -155,6 +155,7 @@ static void send_menu(void)
     items[n++] = (wm_menu_item){ 1, app.saving ? 0 : WM_MENU_DISABLED, M_STOP, 0, 0, "Stop saving" };
     items[n++] = (wm_menu_item){ 0, 0, 0, 0, 0, "View" };
     items[n++] = (wm_menu_item){ 1, app.conf.html ? WM_MENU_CHECKED : 0, M_HTML, 0, 0, "Prefer HTML" };
+    items[n++] = (wm_menu_item){ 1, 0, M_THEME, 0, 0, "Theme..." };
     ui_window_set_menu(app.win, items, n);
 }
 
@@ -1143,6 +1144,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_ARCHIVE: do_archive(); break;
     case M_MOVE: do_move(); break;
     case M_DELETE: do_delete(); break;
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(app.win, "mail", "light", &t) == UI_ID_OK)
+            ui_view_set_theme(app.view, &t);
+        break;
+    }
     case M_HTML:
         app.conf.html = !app.conf.html;
         ace_config_set("mail", "html", app.conf.html ? "yes" : "no");
@@ -1248,6 +1255,9 @@ static bool build(void)
     app.view = ui_view_new(ui_split_pane(app.rsplit, 1), 0, 0, 100, 100, 0);
     if (app.list == NULL || app.view == NULL)
         return false;
+    ui_text_theme theme;
+    ui_theme_for("mail", "light", &theme);
+    ui_view_set_theme(app.view, &theme);
     const ui_list_column cols[] = {
         { "", 24, UI_ALIGN_LEFT }, { "From", 130, UI_ALIGN_LEFT },
         { "Subject", 0, UI_ALIGN_LEFT }, { "Date", 112, UI_ALIGN_LEFT },

@@ -12,7 +12,7 @@
 
 #include "ui.h"
 #include "ui_doc.h"
-#include "ui_font.h"
+#include "ui_view.h"
 #include "np_file.h"
 #include "np_text.h"
 
@@ -27,7 +27,7 @@ enum {
     M_NEW = 1, M_OPEN, M_SAVE, M_SAVE_AS, M_EXIT,
     M_UNDO, M_REDO, M_CUT, M_COPY, M_PASTE, M_DELETE,
     M_FIND, M_FIND_NEXT, M_FIND_PREV, M_REPLACE, M_GOTO, M_SELECT_ALL, M_TIMEDATE,
-    M_WRAP, M_FONT, M_STATUS, M_ABOUT,
+    M_WRAP, M_THEME, M_STATUS, M_ABOUT,
 };
 
 // What the menu was last sent for: bits.
@@ -39,7 +39,6 @@ static struct {
     ui_doc doc;                // path, modified flag and title
     bool crlf;
     bool wrap, show_status;
-    char font[UI_FONT_NAME_MAX];   // "0".."4" or an .fvf path (ui_font.h)
     ui_find_req last;          // the last find request, for F3
     bool have_last;
     unsigned menu_state;
@@ -113,8 +112,8 @@ static void update_menu(bool force)
     ITEM(1, 0, M_TIMEDATE, 0, WM_KEY_HID(0x3E), "Time/Date");
     ITEM(0, 0, 0, 0, 0, "Format");
     ITEM(1, st & MS_WRAP ? WM_MENU_CHECKED : 0, M_WRAP, 0, 0, "Word Wrap");
-    ITEM(1, 0, M_FONT, 0, 0, "Font...");
     ITEM(0, 0, 0, 0, 0, "View");
+    ITEM(1, 0, M_THEME, 0, 0, "Theme...");
     ITEM(1, st & MS_STATUS ? WM_MENU_CHECKED : 0, M_STATUS, 0, 0, "Status Bar");
     ITEM(0, 0, 0, 0, 0, "Help");
     ITEM(1, 0, M_ABOUT, 0, 0, "About");
@@ -407,36 +406,11 @@ static void cmd_time_date(void)
     }
 }
 
-// The widget shows app.font; one that does not load shows as font 0 (ui_font_load logs why).
-static void use_font(void)
+static void cmd_theme(void)
 {
-    int slot = ui_font_load(app.font);
-    ui_widget_set_font(app.area, slot >= 0 ? slot : 0);
-}
-
-static void cmd_font(void)
-{
-    char f[UI_FONT_NAME_MAX];
-    snprintf(f, sizeof f, "%s", app.font);
-    if (ui_font_dialog_run(app.win, NULL, f, sizeof f) != UI_ID_OK || strcmp(f, app.font) == 0)
-        return;
-    snprintf(app.font, sizeof app.font, "%s", f);
-    use_font();
-    remember("font", f);
-}
-
-// [notepad] font: "0".."4" or the absolute path of an .fvf file; else "0", with a warning.
-static void config_font(char *out, size_t size)
-{
-    char buf[ACE_CONFIG_VALUE_MAX + 1];
-    snprintf(out, size, "0");
-    if (ace_config_get("notepad", "font", "", buf, sizeof buf) != 0 || buf[0] == '\0')
-        return;
-    bool builtin = buf[0] >= '0' && buf[0] <= '4' && buf[1] == '\0';
-    if ((builtin || buf[0] == '/') && strlen(buf) < size)
-        memcpy(out, buf, strlen(buf) + 1);   // (not snprintf: the buffers differ in size)
-    else
-        fprintf(stderr, "notepad: [notepad] font = %s: want 0..4 or a font file path, using 0\n", buf);
+    ui_text_theme t;
+    if (ui_theme_dialog_run(app.win, "notepad", "light", &t) == UI_ID_OK)
+        ui_area_set_theme(app.area, &t);
 }
 
 // [notepad] key as an integer in 0..max; dflt when missing or bad.
@@ -490,7 +464,7 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_FIND_PREV: cmd_find_again(true); break;
     case M_GOTO: cmd_goto(); break;
     case M_TIMEDATE: cmd_time_date(); break;
-    case M_FONT: cmd_font(); break;
+    case M_THEME: cmd_theme(); break;
     case M_ABOUT: say("Notepad\nAce of Clubs", UI_MB_INFO); break;
     default: break;
     }
@@ -541,8 +515,9 @@ int main(int argc, char **argv)
     }
     app.wrap = config_int("wrap", 1, 1) != 0;
     app.show_status = config_int("statusbar", 1, 1) != 0;
-    config_font(app.font, sizeof app.font);
-    use_font();
+    ui_text_theme theme;
+    ui_theme_for("notepad", "light", &theme);
+    ui_area_set_theme(app.area, &theme);
     ui_area_set_wrap(app.area, app.wrap);
     ui_area_set_max_length(app.area, NP_MAX);
     ui_on(app.area, UI_CHANGED, on_area, NULL);

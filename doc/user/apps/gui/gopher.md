@@ -103,6 +103,7 @@ download is going stops the download and removes its file.
 | Edit > Copy Page URL | | Copies the page's `gopher://` URL to the clipboard. |
 | Edit > Find... | Ctrl+F | Searches the page text: Match case, Whole word, Up or Down, Wrap around. The match is selected and scrolled into view; a miss says `Not found: TEXT` on the status line. |
 | Edit > Find Next | F3 | Repeats the last Find (opens the dialog when there was none). |
+| View > Theme... | | Colors, font, margin and spacing of the page ([text themes](../../text-themes.md)). |
 | Go > Back | Alt+Left | The page before; it comes back where you had scrolled. |
 | Go > Forward | Alt+Right | The page you went Back from. |
 | Go > Home | Alt+Home | Opens the home page. |

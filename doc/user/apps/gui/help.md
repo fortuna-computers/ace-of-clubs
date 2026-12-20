@@ -50,6 +50,7 @@ window's width); a picture that can't be shown leaves its `[alt]` text.
 | Edit > Copy | Ctrl+C | Copies the selected text of the page. |
 | Edit > Select All | Ctrl+A | Selects the whole page. |
 | View > Show Tree | Ctrl+B | Shows or hides the tree (checked while shown). Hidden, the page takes the whole window. |
+| View > Theme... | | Colors, font, margin and spacing of the page ([text themes](../../text-themes.md)). |
 | Go > Back | Alt+Left | The previous page, at its scroll position. Greyed when there is none. |
 | Go > Forward | Alt+Right | Undoes a Back. Greyed when there is none. |
 | Go > Contents | Alt+Home | Shows Contents. |

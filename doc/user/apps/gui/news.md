@@ -67,6 +67,7 @@ only puts a message on the status line.
 | News | Quit | Ctrl+Q |
 | Article | Open in Browser | Enter on a headline |
 | Article | Copy Link | |
+| View | Theme... | |
 | Help | News Help | |
 
 One request runs at a time; a new one stops the running one.

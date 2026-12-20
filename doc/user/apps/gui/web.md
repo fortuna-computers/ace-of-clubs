@@ -141,6 +141,7 @@ the service refuses (a rate limit, a blocked site), its own answer is shown. The
 | Page > Reader View | Ctrl+R | Switches the page to its reader view and back (see below). |
 | File > View Source | | Opens the page's HTML in Notepad. |
 | Page > Quit | Ctrl+Q | Closes the window. |
+| View > Theme... | | Colors, font, margin and spacing of the page ([text themes](../../text-themes.md)). |
 | Go > Back | Alt+Left | The previous page. |
 | Go > Forward | Alt+Right | The next page. |
 | Go > Home | Alt+Home | The home page. |

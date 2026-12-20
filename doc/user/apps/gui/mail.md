@@ -26,7 +26,7 @@ While a message is loading, the reading pane shows *Loading...*.
 
 Menus: **Mail** (Refresh, F5; Options...; Quit), **Message** (New message,
 Reply, Reply all, Forward, Mark unread, Flag, Archive, Move to..., Delete, Load
-older messages, Save attachment, Stop saving) and **View** (Prefer HTML).
+older messages, Save attachment, Stop saving) and **View** (Prefer HTML, Theme...).
 The open folder is synced every `check` minutes (0 turns it off).
 
 ## Reading

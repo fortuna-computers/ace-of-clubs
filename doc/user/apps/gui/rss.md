@@ -64,6 +64,7 @@ prints `rss: can't reach the window manager: ...` and exits 1.
 | Item | Load Images | | checked by default: pictures load into the item; unchecked, they show their alternative text. Kept for the session only |
 | Item | Mark Unread | | marks the selected item unread |
 | Item | Mark All Read | | marks every item of the selected feed read |
+| View | Theme... | | colors, font, margin and spacing of the item ([text themes](../../text-themes.md)) |
 | Help | RSS Help | | this page |
 
 A relative link inside an item is resolved against the item's own link. Only `http://` and

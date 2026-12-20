@@ -19,8 +19,8 @@ changes (undoing back to the saved text does not clear it).
 |---|---|
 | File | New (Ctrl+N), Open (Ctrl+O), Save (Ctrl+S), Save As (Ctrl+Shift+S), Exit |
 | Edit | Undo (Ctrl+Z), Redo (Ctrl+Y), Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete, Find (Ctrl+F), Find Next (F3), Find Previous (Shift+F3), Replace (Ctrl+H), Go To (Ctrl+G), Select All (Ctrl+A), Time/Date (F5) |
-| Format | Word Wrap, Font |
-| View | Status Bar |
+| Format | Word Wrap |
+| View | Theme, Status Bar |
 | Help | About |
 
 ### Find, replace, go to
@@ -37,13 +37,13 @@ changes (undoing back to the saved text does not clear it).
   Replace searches down only.
 - **Go To** (Ctrl+G) asks for a line number. It is greyed while Word Wrap is on.
 - **Time/Date** (F5) inserts `HH:MM YYYY-MM-DD` (local time) over the selection.
-- **Font** picks the font of the text: a built-in font, a font of `/sys/fonts` or `/sd/fonts`, or any `.fvf` file with Browse....
+- **Theme** (View menu) picks the colors, font, margin and line spacing of the text: see [text themes](../../text-themes.md). The font is part of the theme.
 
 Whole words are runs of ASCII letters, digits, `_` and any non-ASCII
 character. Without Match case, only ASCII letters fold.
 
-Word Wrap, Status Bar and the font are saved in `system.conf`'s `[notepad]`
-section (`wrap`, `statusbar`, `font`; see
+Word Wrap and Status Bar are saved in `system.conf`'s `[notepad]`
+section (`wrap`, `statusbar`; see
 [configuration](../../configuration.md)) and used at the next start.
 
 New, Open, Exit and the close box ask "Save changes to name?" when there are

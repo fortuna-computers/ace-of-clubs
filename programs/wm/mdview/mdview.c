@@ -31,7 +31,7 @@
 #define WIN_H 320
 #define HID_F5 0x3E
 
-enum { M_OPEN = 1, M_EDIT, M_RELOAD, M_CLOSE, M_COPY, M_SELALL, M_HELP };
+enum { M_OPEN = 1, M_EDIT, M_RELOAD, M_CLOSE, M_COPY, M_SELALL, M_HELP, M_THEME };
 
 extern char **environ;
 
@@ -69,6 +69,8 @@ static void send_menu(void)
         { 0, 0, 0, 0, 0, "Edit" },
         { 1, 0, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
         { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
+        { 0, 0, 0, 0, 0, "View" },
+        { 1, 0, M_THEME, 0, 0, "Theme..." },
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, M_HELP, 0, 0, "About the viewer" },
     };
@@ -249,6 +251,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_SELALL:
         ui_widget_edit(app.md, UI_EDIT_SELECT_ALL);
         break;
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(app.win, "mdview", "light", &t) == UI_ID_OK)
+            ui_view_set_theme(app.md, &t);
+        break;
+    }
     case M_HELP: {
         char *argv[] = { MDV_HELP, MDV_HELP_PAGE, NULL };
         start_or_say(argv);
@@ -308,6 +316,9 @@ int main(int argc, char **argv)
         ui_exit();
         return 1;
     }
+    ui_text_theme theme;
+    ui_theme_for("mdview", "light", &theme);
+    ui_view_set_theme(app.md, &theme);
     app.status = ui_label_new(app.win, 4, WIN_H, WIN_W - 8, 0, "form");
     if (app.status != NULL) {
         int x, y, w, h;

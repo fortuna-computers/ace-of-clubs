@@ -52,7 +52,7 @@ enum {
     M_OPEN = 1, M_QUIT, M_COPY, M_SELALL, M_COPYURL,
     M_BACK, M_FORWARD, M_HOME, M_RELOAD, M_STOP, M_HELP,
     M_SAVEAS, M_FIND, M_FINDNEXT, M_INFO,
-    M_BM_ADD, M_BM_ORG, M_BM_MORE,
+    M_BM_ADD, M_BM_ORG, M_BM_MORE, M_THEME,
     M_BM_FIRST = 100   // M_BM_FIRST + i: the i-th bookmark in the menu
 };
 
@@ -194,6 +194,8 @@ static void send_menu(void)
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, 0, M_FIND, WM_MOD_CTRL, 'f', "Find..." },
         { 1, 0, M_FINDNEXT, 0, WM_KEY_HID(HID_F3), "Find Next" },
+        { 0, 0, 0, 0, 0, "View" },
+        { 1, 0, M_THEME, 0, 0, "Theme..." },
         { 0, 0, 0, 0, 0, "Go" },
         { 1, back, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
         { 1, fwd, M_FORWARD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
@@ -1108,6 +1110,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     switch (*(int *)arg) {
     case M_OPEN: focus_address(); break;
     case M_QUIT: ui_quit(); break;
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(app.win, "gemini", "light", &t) == UI_ID_OK)
+            ui_view_set_theme(app.md, &t);
+        break;
+    }
     case M_COPY: edit(UI_EDIT_COPY); break;
     case M_SELALL: edit(UI_EDIT_SELECT_ALL); break;
     case M_COPYURL: copy_page_url(); break;
@@ -1218,6 +1226,9 @@ static bool build(void)
         || app.md == NULL || app.status == NULL)
         return false;
     ui_field_set_max_length(app.addr, GEMINI_URL_MAX - 1);
+    ui_text_theme theme;
+    ui_theme_for("gemini", "light", &theme);
+    ui_view_set_theme(app.md, &theme);
     app.status_h = ui_font_height(app.win) + 6;
     ui_on(app.b_back, UI_CLICKED, on_button, NULL);
     ui_on(app.b_fwd, UI_CLICKED, on_button, NULL);

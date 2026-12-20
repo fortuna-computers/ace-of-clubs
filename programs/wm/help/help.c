@@ -29,7 +29,7 @@
 #define HID_RIGHT 0x4F
 #define HID_HOME 0x4A
 
-enum { M_BACK = 1, M_FORWARD, M_CONTENTS, M_CLOSE, M_COPY, M_SELALL, M_TREE };
+enum { M_BACK = 1, M_FORWARD, M_CONTENTS, M_CLOSE, M_COPY, M_SELALL, M_TREE, M_THEME };
 
 typedef struct {
     char page[ACE_PATH_SIZE];   // relative to HELP_ROOT, no #anchor
@@ -102,6 +102,7 @@ static void send_menu(void)
         { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
         { 0, 0, 0, 0, 0, "View" },
         { 1, app.tree_shown ? WM_MENU_CHECKED : 0, M_TREE, WM_MOD_CTRL, 'b', "Show Tree" },
+        { 1, 0, M_THEME, 0, 0, "Theme..." },
         { 0, 0, 0, 0, 0, "Go" },
         { 1, app.nback > 0 ? 0 : WM_MENU_DISABLED, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
         { 1, app.nfwd > 0 ? 0 : WM_MENU_DISABLED, M_FORWARD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
@@ -316,6 +317,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         layout(app.win_w, app.win_h);
         send_menu();
         break;
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(app.win, "help", "light", &t) == UI_ID_OK)
+            ui_view_set_theme(app.md, &t);
+        break;
+    }
     case M_CLOSE:
         ui_quit();
         break;
@@ -356,6 +363,10 @@ int main(int argc, char **argv)
         ui_exit();
         return 1;
     }
+
+    ui_text_theme theme;
+    ui_theme_for("help", "light", &theme);
+    ui_view_set_theme(app.md, &theme);
 
     size_t len = 0;
     char *readme = file_read_all(HELP_ROOT "/" HELP_INDEX, 0, &len);

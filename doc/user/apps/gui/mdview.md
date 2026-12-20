@@ -53,6 +53,7 @@ cells always show `[alt]`.
 | File > Close | Ctrl+W | Closes the window. |
 | Edit > Copy | Ctrl+C | Copies the selected text (plain text, as shown). |
 | Edit > Select All | Ctrl+A | Selects the whole page. |
+| View > Theme... | | Colors, font, margin and spacing of the page ([text themes](../../text-themes.md)). |
 | Help > About the viewer | | Starts `/sys/wm/help` on this page. |
 
 Select text by dragging with the mouse (double click selects a word, Shift+click

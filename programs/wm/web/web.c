@@ -49,7 +49,7 @@
 #define READER_DEFAULT "https://r.jina.ai/"
 
 enum { M_LOC = 1, M_RELOAD, M_STOP, M_READER, M_QUIT, M_BACK, M_FWD, M_HOME, M_COPY, M_SELALL, M_IMAGES,
-       M_SOURCE, M_FIND, M_FINDNEXT, M_BM_ADD, M_BM_ORG, M_BM_MORE,
+       M_SOURCE, M_FIND, M_FINDNEXT, M_BM_ADD, M_BM_ORG, M_BM_MORE, M_THEME,
        M_BM_FIRST = 100 };   // M_BM_FIRST + i: the i-th bookmark in the menu
 
 static struct {
@@ -128,6 +128,7 @@ static void send_menu(void)
         { 1, stop, M_STOP, 0, WM_KEY_HID(HID_ESC), "Stop" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, app.images ? WM_MENU_CHECKED : 0, M_IMAGES, 0, 0, "Load Images" },
+        { 1, 0, M_THEME, 0, 0, "Theme..." },
         { 0, 0, 0, 0, 0, "Go" },
         { 1, back, M_BACK, WM_MOD_ALT, WM_KEY_HID(HID_LEFT), "Back" },
         { 1, fwd, M_FWD, WM_MOD_ALT, WM_KEY_HID(HID_RIGHT), "Forward" },
@@ -922,6 +923,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_COPY: ui_widget_edit(app.md, UI_EDIT_COPY); break;
     case M_SELALL: ui_widget_edit(app.md, UI_EDIT_SELECT_ALL); break;
     case M_IMAGES: toggle_images(); break;
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(app.win, "web", "light", &t) == UI_ID_OK)
+            ui_view_set_theme(app.md, &t);
+        break;
+    }
     case M_SOURCE: view_source(); break;
     case M_FIND: open_find(); break;
     case M_FINDNEXT: find_again(); break;
@@ -984,6 +991,9 @@ int main(int argc, char **argv)
         ui_exit();
         return 1;
     }
+    ui_text_theme theme;
+    ui_theme_for("web", "light", &theme);
+    ui_view_set_theme(app.md, &theme);
     ace_config_get("web", "home", BLANK, app.home_url, sizeof app.home_url);
     char home[WEB_URL_MAX];
     snprintf(home, sizeof home, "%s", app.home_url);

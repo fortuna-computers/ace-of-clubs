@@ -39,7 +39,7 @@ config set wiki lang pt
   Enter in the box opens what you typed as a title (the first letter may be lower case). Esc
   closes the suggestions and brings the contents back.
 - **Contents** (left): the article's headings, indented by level; a click scrolls to one.
-  View > Contents Pane hides it; the bar between the panes moves.
+  View > Contents Pane hides it; View > Theme... sets the colors, font, margin and spacing of the article ([text themes](../../text-themes.md)); the bar between the panes moves.
 - **Article** (right): links open another article in the same window; `#section` links scroll;
   red links and pages outside the articles (File:, Category:, Special:, ...) say "Not followed" on
   the status line; any other link opens in the web browser

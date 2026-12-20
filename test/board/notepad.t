@@ -62,5 +62,3 @@ $ config get notepad.wrap
 1
 $ config get notepad.statusbar
 1
-$ config get notepad.font
-0

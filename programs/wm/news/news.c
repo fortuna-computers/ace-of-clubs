@@ -49,7 +49,7 @@
 #define HID_ESC 0x29
 #define HID_F5 0x3E
 
-enum { M_REFRESH = 1, M_STOP, M_KEY, M_QUIT, M_OPEN, M_COPYLINK, M_HELP };
+enum { M_REFRESH = 1, M_STOP, M_KEY, M_QUIT, M_OPEN, M_COPYLINK, M_HELP, M_THEME };
 typedef enum { JK_LIST, JK_ARTICLE } job_kind;
 
 extern char **environ;
@@ -166,6 +166,8 @@ static void send_menu(void)
         { 0, 0, 0, 0, 0, "Article" },
         { 1, art, M_OPEN, 0, 0, "Open in Browser" },
         { 1, art, M_COPYLINK, 0, 0, "Copy Link" },
+        { 0, 0, 0, 0, 0, "View" },
+        { 1, 0, M_THEME, 0, 0, "Theme..." },
         { 0, 0, 0, 0, 0, "Help" },
         { 1, 0, M_HELP, 0, 0, "News Help" },
     };
@@ -747,6 +749,12 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
             ui_clip_set_text(link, strlen(link));
         break;
     }
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(app.win, "news", "light", &t) == UI_ID_OK)
+            ui_view_set_theme(app.view, &t);
+        break;
+    }
     case M_HELP: {
         char *argv[] = { HELP_PROG, HELP_PAGE, NULL };
         int err = spawn(argv);
@@ -839,6 +847,9 @@ static bool build(void)
     app.view = ui_view_new(ui_split_pane(app.vsplit, 1), 0, 0, 100, 100, 0);
     if (app.headlist == NULL || app.view == NULL)
         return false;
+    ui_text_theme theme;
+    ui_theme_for("news", "light", &theme);
+    ui_view_set_theme(app.view, &theme);
     const ui_list_column cols[] = { { "Time", TIME_W, UI_ALIGN_LEFT }, { "Headline", 0, UI_ALIGN_LEFT } };
     ui_list_set_columns(app.headlist, cols, 2);
     for (int i = 0; i < news_section_count; i++)

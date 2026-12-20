@@ -58,6 +58,17 @@ $ grep -c . mdview3.err
 0
 ? 1
 
+# --- a text theme (18.7.1d): `mdview.text_theme dark` opens the same window with nothing on stderr
+$ config set mdview.text_theme dark
+$ lua -e 'P=require("posix") e=P.open("mdview4.err","w") w=P.spawn({"/sys/wm/mdview", "page.md"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "page.md - Viewer"
+...
+$ config unset mdview.text_theme
+$ grep -vc 'nope.png' mdview4.err
+0
+? 1
+
 # --- the WM refused nothing
 $ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
 true

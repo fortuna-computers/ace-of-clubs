@@ -11,11 +11,6 @@
 #include "monocypher.h"
 #include "ssh_int.h"
 
-#define PACKET_MAX     35000   // largest packet_length we accept (RFC 4253 6.1)
-#define VERSION_LINE   255     // longest line before the version, CR LF included
-#define VERSION_JUNK   32      // most lines before it
-#define BLOCK          8
-
 static const char kex_algs[] =
     "curve25519-sha256,curve25519-sha256@libssh.org,kex-strict-c-v00@openssh.com";
 static const char hostkey_algs[] = "ssh-ed25519";
@@ -33,21 +28,6 @@ struct ev_item {
 
 // ---- buffers, failure ----
 
-static int grow(uint8_t **buf, size_t *cap, size_t need)
-{
-    if (need <= *cap)
-        return 0;
-    size_t n = *cap ? *cap : 1024;
-    while (n < need)
-        n *= 2;
-    uint8_t *p = realloc(*buf, n);
-    if (!p)
-        return -1;
-    *buf = p;
-    *cap = n;
-    return 0;
-}
-
 int ssh_fail(ssh_t *s, uint32_t code, const char *fmt, ...)
 {
     if (s->st == ST_DEAD)
@@ -56,7 +36,7 @@ int ssh_fail(ssh_t *s, uint32_t code, const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(s->error, sizeof s->error, fmt, ap);
     va_end(ap);
-    bool tell = s->enc_out && s->st != ST_CLOSED;
+    bool tell = s->pkt.enc_out && s->st != ST_CLOSED;
     s->st = ST_DEAD;   // first, so a failure while telling does not recurse
     if (tell)
         send_disconnect(s, code, s->error);
@@ -132,29 +112,8 @@ bool ssh_next_event(ssh_t *s, ssh_event_t *ev)
 
 static int send_packet(ssh_t *s, const uint8_t *pay, size_t n)
 {
-    // Padding: at least 4 bytes, the packet a multiple of the block; the
-    // length field counts with a plain packet, not with chacha20-poly1305.
-    size_t base = (s->enc_out ? 1 : 5) + n;
-    size_t pad = BLOCK - base % BLOCK;
-    if (pad < 4)
-        pad += BLOCK;
-    size_t len = 1 + n + pad;
-    size_t total = 4 + len + (s->enc_out ? CIPHER_TAG_LEN : 0);
-    if (grow(&s->out, &s->out_cap, s->out_len + total) != 0)
-        return ssh_fail(s, DISC_BY_APPLICATION, "out of memory");
-    uint8_t *b = s->out + s->out_len;
-    b[0] = (uint8_t)(len >> 24);
-    b[1] = (uint8_t)(len >> 16);
-    b[2] = (uint8_t)(len >> 8);
-    b[3] = (uint8_t)len;
-    b[4] = (uint8_t)pad;
-    memcpy(b + 5, pay, n);
-    if (getentropy(b + 5 + n, pad) != 0)
-        return ssh_fail(s, DISC_BY_APPLICATION, "getentropy failed");
-    if (s->enc_out)
-        cipher_seal(&s->c_out, s->seq_out, b, len, b + 4 + len);
-    s->out_len += total;
-    s->seq_out++;
+    if (pkt_send(&s->pkt, pay, n) != 0)
+        return ssh_fail(s, DISC_BY_APPLICATION, "%s", s->pkt.error);
     return 0;
 }
 
@@ -246,8 +205,8 @@ static int got_kexinit(ssh_t *s, const uint8_t *pay, size_t n, wire_reader_t *r)
     if (r->error)
         return ssh_fail(s, DISC_PROTOCOL_ERROR, "bad KEXINIT from server");
     // Strict KEX (CVE-2023-48795): KEXINIT must have been its first packet.
-    s->strict = namelist_has((const char *)kex, kex_n, "kex-strict-s-v00@openssh.com");
-    if (s->strict && s->early_packet)
+    s->pkt.strict = namelist_has((const char *)kex, kex_n, "kex-strict-s-v00@openssh.com");
+    if (s->pkt.strict && s->early_packet)
         return ssh_fail(s, DISC_PROTOCOL_ERROR, "strict key exchange: KEXINIT was not the server's first packet");
     s->i_s = malloc(n);
     if (!s->i_s)
@@ -274,19 +233,19 @@ static int got_ecdh_reply(ssh_t *s, wire_reader_t *r)
         return ssh_fail(s, DISC_KEY_EXCHANGE_FAILED, "bad key exchange value from server");
     crypto_wipe(s->priv, sizeof s->priv);
     kex_hash((kex_bytes_t){(const uint8_t *)SSH_VERSION, strlen(SSH_VERSION)},
-             (kex_bytes_t){(const uint8_t *)s->v_s, strlen(s->v_s)}, (kex_bytes_t){s->i_c, s->i_c_len},
+             (kex_bytes_t){(const uint8_t *)s->pkt.version, strlen(s->pkt.version)}, (kex_bytes_t){s->i_c, s->i_c_len},
              (kex_bytes_t){s->i_s, s->i_s_len}, (kex_bytes_t){k_s, k_s_n}, s->q_c, q_s, k, h);
     if (hostkey_verify((kex_bytes_t){k_s, k_s_n}, (kex_bytes_t){sig, sig_n}, h) != 0) {
         crypto_wipe(k, sizeof k);
         return ssh_fail(s, DISC_KEY_EXCHANGE_FAILED, "host key signature is wrong");
     }
     memcpy(s->session_id, h, SHA256_LEN);
-    uint8_t key[CIPHER_KEY_LEN];
-    kex_derive(k, h, s->session_id, 'C', key);
-    cipher_init(&s->next_out, key);
-    kex_derive(k, h, s->session_id, 'D', key);
-    cipher_init(&s->next_in, key);
-    crypto_wipe(key, sizeof key);
+    uint8_t key_out[CIPHER_KEY_LEN], key_in[CIPHER_KEY_LEN];
+    kex_derive(k, h, s->session_id, 'C', key_out);
+    kex_derive(k, h, s->session_id, 'D', key_in);
+    pkt_set_keys(&s->pkt, key_out, key_in);
+    crypto_wipe(key_out, sizeof key_out);
+    crypto_wipe(key_in, sizeof key_in);
     crypto_wipe(k, sizeof k);
 
     ev_item_t *it = ev_new(s, SSH_EV_HOSTKEY, k_s_n + sizeof hostkey_algs + FINGERPRINT_LEN);
@@ -305,11 +264,7 @@ static int got_ecdh_reply(ssh_t *s, wire_reader_t *r)
 
 static int got_newkeys(ssh_t *s)
 {
-    s->c_in = s->next_in;
-    cipher_wipe(&s->next_in);
-    s->enc_in = true;
-    if (s->strict)
-        s->seq_in = 0;
+    pkt_newkeys_in(&s->pkt);
     s->kex_done = true;
     free(s->i_c);
     free(s->i_s);
@@ -326,7 +281,7 @@ static int kex_packet(ssh_t *s, uint8_t msg, const uint8_t *pay, size_t n, wire_
         return got_ecdh_reply(s, r);
     if (msg == MSG_NEWKEYS && s->st == ST_NEWKEYS)
         return got_newkeys(s);
-    if (s->strict)
+    if (s->pkt.strict)
         return ssh_fail(s, DISC_PROTOCOL_ERROR, "strict key exchange: unexpected message %u", msg);
     if (!s->got_kexinit)
         s->early_packet = true;
@@ -376,75 +331,32 @@ static int dispatch(ssh_t *s, const uint8_t *pay, size_t n, uint32_t seq)
     return pay_send(s, &w);
 }
 
-static uint32_t be32(const uint8_t *b)
-{
-    return (uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3];
-}
-
-// One packet from s->in at *pos: 0 handled, 1 not all here yet, -1 failed.
-static int read_packet(ssh_t *s, size_t *pos)
-{
-    uint8_t *b = s->in + *pos;
-    size_t avail = s->in_len - *pos;
-    if (avail < 4)
-        return 1;
-    uint32_t len = s->enc_in ? cipher_len(&s->c_in, s->seq_in, b) : be32(b);
-    if (len < 5 || len > PACKET_MAX || (s->enc_in ? len : len + 4) % BLOCK != 0)
-        return ssh_fail(s, DISC_PROTOCOL_ERROR, "bad packet from server (length %u)", (unsigned)len);
-    size_t need = 4 + (size_t)len + (s->enc_in ? CIPHER_TAG_LEN : 0);
-    if (avail < need)
-        return 1;
-    if (s->enc_in && cipher_open(&s->c_in, s->seq_in, b, len, b + 4 + len) != 0)
-        return ssh_fail(s, DISC_PROTOCOL_ERROR, "bad packet from server (MAC)");
-    uint8_t pad = b[4];
-    if (pad < 4 || (size_t)pad + 2 > len)
-        return ssh_fail(s, DISC_PROTOCOL_ERROR, "bad packet from server (padding)");
-    *pos += need;
-    uint32_t seq = s->seq_in++;
-    return dispatch(s, b + 5, len - 1 - pad, seq);
-}
-
-// One line before or of the server's version: 0 read, 1 not all here, -1 failed.
-static int read_version(ssh_t *s, size_t *pos)
-{
-    const uint8_t *b = s->in + *pos;
-    size_t avail = s->in_len - *pos;
-    const uint8_t *nl = memchr(b, '\n', avail < VERSION_LINE ? avail : VERSION_LINE);
-    if (!nl)
-        return avail >= VERSION_LINE ? ssh_fail(s, 0, "not an SSH server (line too long)") : 1;
-    size_t n = (size_t)(nl - b);
-    *pos += n + 1;
-    if (n > 0 && b[n - 1] == '\r')
-        n--;
-    if (n >= 4 && memcmp(b, "SSH-", 4) == 0) {
-        if ((n >= 8 && memcmp(b, "SSH-2.0-", 8) == 0) || (n >= 9 && memcmp(b, "SSH-1.99-", 9) == 0)) {
-            if (memchr(b, '\0', n))
-                return ssh_fail(s, 0, "bad version line from server");
-            memcpy(s->v_s, b, n);   // n < VERSION_LINE <= sizeof v_s
-            s->v_s[n] = '\0';
-            s->st = ST_KEX;
-            return 0;
-        }
-        char v[64];
-        ssh_sanitize(v, sizeof v, b, n);
-        return ssh_fail(s, 0, "not an SSH-2 server: %s", v);
-    }
-    if (++s->junk_lines > VERSION_JUNK)
-        return ssh_fail(s, 0, "not an SSH server");
-    return 0;
-}
-
-// Handles what s->in holds, until it runs out, the engine waits for the
-// program (host key), or the connection ends.
+// Handles what the packet layer holds, until it runs out, the engine waits
+// for the program (host key), or the connection ends.
 static int process(ssh_t *s)
 {
-    size_t pos = 0;
-    int rc = 0;
-    while (rc == 0 && s->st != ST_HOSTKEY && s->st != ST_CLOSED && s->st != ST_DEAD)
-        rc = s->st == ST_VERSION ? read_version(s, &pos) : read_packet(s, &pos);
-    memmove(s->in, s->in + pos, s->in_len - pos);
-    s->in_len -= pos;
-    return rc < 0 || s->st == ST_DEAD ? -1 : 0;
+    while (s->st != ST_HOSTKEY && s->st != ST_CLOSED && s->st != ST_DEAD) {
+        if (s->st == ST_VERSION) {
+            int rc = pkt_version(&s->pkt, true);
+            if (rc < 0)
+                return ssh_fail(s, 0, "%s", s->pkt.error);
+            if (rc == 0)
+                return 0;
+            s->st = ST_KEX;
+            continue;
+        }
+        const uint8_t *pay;
+        size_t n;
+        uint32_t seq;
+        int rc = pkt_next(&s->pkt, &pay, &n, &seq);
+        if (rc < 0)
+            return ssh_fail(s, DISC_PROTOCOL_ERROR, "%s", s->pkt.error);
+        if (rc == 0)
+            return 0;
+        if (dispatch(s, pay, n, seq) < 0)
+            return -1;
+    }
+    return s->st == ST_DEAD ? -1 : 0;
 }
 
 // ---- the public calls ----
@@ -474,12 +386,20 @@ ssh_t *ssh_new(const ssh_opts_t *o)
     s->rows = o->rows;
     s->pay = malloc(PAY_MAX);
     static const char line[] = SSH_VERSION "\r\n";
-    if (!ok || !s->pay || grow(&s->out, &s->out_cap, sizeof line) != 0 || kex_keypair(s->priv, s->q_c) != 0) {
+    pkt_init(&s->pkt, "server");
+    if (!ok || !s->pay || kex_keypair(s->priv, s->q_c) != 0) {
         ssh_free(s);
         return NULL;
     }
-    memcpy(s->out, line, sizeof line - 1);
-    s->out_len = sizeof line - 1;
+    // The version line goes out before any packet: framed as bytes, not as a packet.
+    s->pkt.out = malloc(sizeof line);
+    if (!s->pkt.out) {
+        ssh_free(s);
+        return NULL;
+    }
+    memcpy(s->pkt.out, line, sizeof line - 1);
+    s->pkt.out_len = sizeof line - 1;
+    s->pkt.out_cap = sizeof line;
     if (send_kexinit(s) != 0) {
         ssh_free(s);
         return NULL;
@@ -492,15 +412,10 @@ void ssh_free(ssh_t *s)
     if (!s)
         return;
     crypto_wipe(s->priv, sizeof s->priv);
-    cipher_wipe(&s->c_in);
-    cipher_wipe(&s->c_out);
-    cipher_wipe(&s->next_in);
-    cipher_wipe(&s->next_out);
+    pkt_free(&s->pkt);
     if (s->pay)
         crypto_wipe(s->pay, PAY_MAX);
     free(s->pay);
-    free(s->in);
-    free(s->out);
     free(s->i_c);
     free(s->i_s);
     free(s->user);
@@ -522,25 +437,19 @@ int ssh_feed(ssh_t *s, const uint8_t *p, size_t n)
         return -1;
     if (s->st == ST_CLOSED)
         return 0;
-    if (grow(&s->in, &s->in_cap, s->in_len + n) != 0)
-        return ssh_fail(s, DISC_BY_APPLICATION, "out of memory");
-    memcpy(s->in + s->in_len, p, n);
-    s->in_len += n;
+    if (pkt_feed(&s->pkt, p, n) != 0)
+        return ssh_fail(s, DISC_BY_APPLICATION, "%s", s->pkt.error);
     return process(s);
 }
 
 size_t ssh_output(ssh_t *s, const uint8_t **p)
 {
-    *p = s->out;
-    return s->out_len;
+    return pkt_output(&s->pkt, p);
 }
 
 void ssh_output_done(ssh_t *s, size_t n)
 {
-    if (n > s->out_len)
-        n = s->out_len;
-    memmove(s->out, s->out + n, s->out_len - n);
-    s->out_len -= n;
+    pkt_output_done(&s->pkt, n);
 }
 
 const char *ssh_error(const ssh_t *s)
@@ -560,11 +469,7 @@ int ssh_hostkey_ok(ssh_t *s)
     wire_writer_t w = pay_begin(s, MSG_NEWKEYS);
     if (pay_send(s, &w) != 0)
         return -1;
-    s->c_out = s->next_out;
-    cipher_wipe(&s->next_out);
-    s->enc_out = true;
-    if (s->strict)
-        s->seq_out = 0;
+    pkt_newkeys_out(&s->pkt);
     s->st = ST_NEWKEYS;
     return process(s);   // what came in while the program decided
 }
@@ -573,7 +478,7 @@ void ssh_disconnect(ssh_t *s, const char *why)
 {
     if (ssh_done(s))
         return;
-    if (s->enc_out)
+    if (s->pkt.enc_out)
         send_disconnect(s, DISC_BY_APPLICATION, why);
     if (s->st != ST_DEAD)
         s->st = ST_CLOSED;

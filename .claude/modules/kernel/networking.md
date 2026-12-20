@@ -71,16 +71,17 @@ User page: `doc/user/apps/shell/ssh.md`. Decisions: the "SSH client (8.12) plann
 
 **Code map**
 - `sdk/monocypher/`: Monocypher 4.0.2, upstream unchanged (`README.ace`: version, URL, checksums). X25519, ChaCha20 (`crypto_chacha20_djb`), Poly1305, the SHA-512 Ed25519 (`monocypher-ed25519.c`). Built with `-w`.
-- `programs/sh/ssh/sha256.c/.h`: SHA-256, incremental and one-shot.
-- `programs/sh/ssh/wire.c/.h`: SSH data types over caller buffers (writer and reader with an error flag), mpint from big-endian bytes, name-lists.
-- `programs/sh/ssh/cipher.c/.h`: `chacha20-poly1305@openssh.com` (length, open, seal).
-- `programs/sh/ssh/kex.c/.h`: curve25519-sha256 math (key pair from `getentropy`, shared secret, exchange hash, key derivation) and the ssh-ed25519 host-key signature check.
-- `programs/sh/ssh/fingerprint.c/.h`: `SHA256:` host-key fingerprints (base64 is `sdk/util/b64.[ch]`, `ACE_UTIL_B64`).
-- `programs/sh/ssh/ssh_proto.c/.h`: the I/O-free SSH-2 client engine (8.12b): public calls, events, version exchange, packet layer, the one key exchange (strict KEX); `ssh_int.h` is what it shares with `ssh_conn.c` (state, message numbers, packet and event helpers).
+- `programs/lib/ssh/sha256.c/.h`: SHA-256, incremental and one-shot.
+- `programs/lib/ssh/wire.c/.h`: SSH data types over caller buffers (writer and reader with an error flag), mpint from big-endian bytes, name-lists.
+- `programs/lib/ssh/cipher.c/.h`: `chacha20-poly1305@openssh.com` (length, open, seal).
+- `programs/lib/ssh/kex.c/.h`: curve25519-sha256 math (key pair from `getentropy`, shared secret, exchange hash, key derivation) and the ssh-ed25519 host-key signature check.
+- `programs/lib/ssh/fingerprint.c/.h`: `SHA256:` host-key fingerprints (base64 is `sdk/util/b64.[ch]`, `ACE_UTIL_B64`).
+- `programs/lib/ssh/ssh_packet.c/.h` (14.12a): the packet layer both engines share: version line, framing, chacha20-poly1305 switch at NEWKEYS, sequence numbers, strict-KEX resets (`pkt_*`). The library is private, built into each program by `rom.cmake` (`ACE_SSH_LIB`).
+- `programs/sh/ssh/ssh_proto.c/.h`: the I/O-free SSH-2 client engine (8.12b): public calls, events, the one key exchange (strict KEX); `ssh_int.h` is what it shares with `ssh_conn.c` (state, message numbers, packet and event helpers).
 - `programs/sh/ssh/ssh_conn.c`: login (none to learn the methods, then password or keyboard-interactive, 3 tries) and the session channel (pty-req, shell/exec, data and windows, exit status, close).
 - `programs/sh/ssh/known_hosts.c/.h`: known_hosts lines (OpenSSH format): `kh_host_name`, `kh_check`, `kh_line`. Pure; the program does the file I/O.
 - `programs/sh/ssh/test/test_ssh_proto.c`: host test of the engine against a fake server (same crypto, fixed Ed25519 host key, chunked feeds) and of known_hosts.
-- `programs/sh/ssh/test/test_ssh_crypto.c`: host test (`make test`); its header comment holds the Python script that made the vectors.
+- `programs/lib/ssh/test/test_ssh_crypto.c`: host test (`make test`); its header comment holds the Python script that made the vectors.
 - `kernel/proc/proc_libc.c` `proc_getentropy`: `getentropy` for programs (`esp_fill_random`); checks in `acetest`.
 - `programs/sh/ssh/ssh_args.c/.h`: command line (`user@host`, `-p`, `-l`, joined command); pure.
 - `programs/sh/ssh/ssh_escape.c/.h`: the `~.`, `~?`, `~~` state machine; pure.

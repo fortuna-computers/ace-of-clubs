@@ -6,6 +6,7 @@
 
 #include "cipher.h"
 #include "kex.h"
+#include "ssh_packet.h"
 #include "ssh_proto.h"
 #include "wire.h"
 
@@ -82,20 +83,15 @@ struct ssh {
     bool pty;
     int cols, rows;
 
-    uint8_t *in, *out, *pay;   // received bytes, bytes to send, payload being built
-    size_t in_len, in_cap, out_len, out_cap;
+    ssh_packet_t pkt;                    // the packet layer (shared with the server engine)
+    uint8_t *pay;                        // payload being built
 
     // transport
-    int junk_lines;                      // lines before the server's version
-    char v_s[256];                       // its version line, without CR LF
     uint8_t *i_c, *i_s;                  // the two KEXINIT payloads (for H)
     size_t i_c_len, i_s_len;
     uint8_t priv[KEX_KEY_LEN], q_c[KEX_KEY_LEN];
     uint8_t session_id[SHA256_LEN];
-    bool got_kexinit, strict, early_packet, kex_done;
-    bool enc_in, enc_out;
-    cipher_t c_in, c_out, next_in, next_out;
-    uint32_t seq_in, seq_out;
+    bool got_kexinit, early_packet, kex_done;
 
     ev_item_t *ev_head, *ev_tail, *ev_given;
 

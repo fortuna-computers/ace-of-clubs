@@ -300,6 +300,7 @@ What the shell (3) needs from the kernel.
 - [x] 14.25c IDE: Play builds Teal on the RAM drive (`/tmp/ide<project>`) when there is one, else `.compiled/`; `tl_build.lua --out DIR` (done 2026-12-17).
 - [x] 14.25d WM monitor panel: no internal-RAM chart (text line only), a `Tmp used / size` line when the RAM drive exists (done 2026-12-17).
 - [x] 14.25b File Manager: `tmp` root with a RAM-chip icon, F5 rereads the drives (`fv_refresh_roots`, `fp_roots_diff`) (done 2026-12-17).
+- [x] 14.12a Shared SSH library `programs/lib/ssh/` (wire, cipher, kex, sha256, fingerprint, and the new packet layer `ssh_packet.[ch]` taken out of `ssh_proto.c`), built into `ssh` through `ACE_SSH_LIB` in `rom.cmake`; the client is unchanged (ssh.t and test_ssh.py pass); done 2026-12-20.
 
 ### 16. Bugs and improvements
 

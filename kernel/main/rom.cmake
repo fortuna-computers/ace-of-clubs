@@ -67,9 +67,14 @@ set(program_cflags_vtdump -w)
 set(program_cflags_term -w)
 # ssh links Monocypher (sdk/monocypher/, upstream unchanged; warnings off like zlib's).
 # Its own files are compiled with -Wall -Wextra -Werror by make test's host build.
-set(program_cflags_ssh -w -I "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher")
+# The code the client and the server share is the private library programs/lib/ssh/ (14.12a).
+set(SSH_LIB "${CMAKE_CURRENT_LIST_DIR}/../../programs/lib/ssh")
+set(ACE_SSH_LIB ${SSH_LIB}/wire.c ${SSH_LIB}/cipher.c ${SSH_LIB}/kex.c ${SSH_LIB}/sha256.c
+                ${SSH_LIB}/fingerprint.c ${SSH_LIB}/ssh_packet.c)
+set(program_cflags_ssh -w -I "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher" -I "${SSH_LIB}")
 set(program_sources_ssh "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher.c"
-                        "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher-ed25519.c" ${ACE_UTIL_NET} ${ACE_UTIL_B64})
+                        "${CMAKE_CURRENT_LIST_DIR}/../../sdk/monocypher/monocypher-ed25519.c" ${ACE_SSH_LIB}
+                        ${ACE_UTIL_NET} ${ACE_UTIL_B64})
 set(program_stack_size_ssh 16384)   # to start; measure the peak and record it here
 # git is libgit2's lg2 front-end (programs/sh/git/) over libgit2 (sdk/libgit2/,
 # upstream unchanged, with zlib), which warns under -Wall -Wextra (14.24b).

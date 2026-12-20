@@ -172,3 +172,5 @@ failed, 2 a usage error.
 export ACE_HOST=192.168.1.40
 kernel/tools/ace-upload.sh song.mp3 cover.png /sd/music/
 ```
+
+With [sshd](sshd.md#file-transfer) running, `scp` and `sftp` copy files to and from the board too.

@@ -19,7 +19,7 @@ start it by hand (`sshd &`), or as a service: it is defined as one (`services.ss
 Algorithms (the same as the [ssh](ssh.md) client's): key exchange curve25519-sha256, host key
 ssh-ed25519, cipher chacha20-poly1305@openssh.com. A client that offers none of them (an old
 RSA-only or AES-only one) cannot connect. No rekeying: a client that asks for it is disconnected.
-Port forwarding, agent and X11 forwarding, `env` and subsystems (so `sftp` and `scp` too, for now) are refused;
+Port forwarding, agent and X11 forwarding, `env` and subsystems other than `sftp` are refused;
 the shell still works when a client asks for them.
 
 The SD card is needed: the host key and the authorized keys are kept there. Without it `sshd` stops.
@@ -57,6 +57,30 @@ a program started by a session needs its own stack in the board's scarce interna
 two sessions with a running shell fit at a time, and a process has 16 descriptors: a session on pipes
 takes 4 of them (a pty session, 2), so with every session on pipes a fourth one at once cannot start its
 program (the client is told `can't start the session` and gets exit status 1).
+
+### File transfer
+
+The `sftp` subsystem (SFTP version 3, the one OpenSSH speaks) works, so `sftp` and `scp` (which
+uses SFTP in current OpenSSH) copy files to and from the board:
+
+```sh
+scp song.mp3 ace:/sd/music/
+scp -r photos ace:/sd/home/
+scp ace:/sd/home/notes.txt .
+sftp ace
+sftp> ls /sd
+sftp> put report.txt /sd/home/report.txt
+```
+
+- The client sees the same tree as [httpd](httpd.md): `/` lists `sd` and `sys`. Relative paths
+  start at the home folder (`$HOME`, default `/sd/home`).
+- `/sys` is read-only (`Permission denied`), and `/sd` and `/sys` can't be removed or renamed.
+- Files are written in place, with no temporary copy: a transfer cut halfway leaves a short file.
+- No symbolic links, and permissions and times are not kept: `chmod`, `scp -p` and `sftp`'s
+  `chmod`/`chown`/`touch` are accepted and ignored. Folders show as `drwxr-xr-x`, files as `-rw-r--r--`.
+- Up to 8 open files or folders per session. Each removal, rename, `mkdir` and `rmdir` is logged.
+- Speed is about 170 KB/s, like the other file servers; a big transfer stalls the other sessions
+  for the length of one 32 KB read or write.
 
 ### Host key
 

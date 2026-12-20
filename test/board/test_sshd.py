@@ -190,11 +190,97 @@ def test_forwarding_refused_shell_works(b):
     assert r.returncode == 255 and "forwarding failed" in r.stderr, (r.returncode, r.stdout, r.stderr)
 
 
-def test_sftp_is_refused(b):
+def test_other_subsystem_is_refused(b):
     setup(b)
-    r = ssh(["sftp"], extra=["-s"])
+    r = ssh(["nosuch"], extra=["-s"])
     assert r.returncode != 0 and r.stdout == "", (r.returncode, r.stdout, r.stderr)
-    assert "subsystem 'sftp' refused" in board_log(b)
+    assert "subsystem 'nosuch' refused" in board_log(b)
+
+
+def sftp_opts():
+    st = state
+    return ["-P", str(PORT), "-o", f"UserKnownHostsFile={st['tmp']}/known", "-o", "StrictHostKeyChecking=accept-new",
+            "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=20", "-o", "IdentitiesOnly=yes",
+            "-i", os.path.join(st["tmp"], "id"), "-o", "PasswordAuthentication=no",
+            "-o", "KbdInteractiveAuthentication=no"]
+
+
+def run_tool(cmd, timeout=120):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+
+
+def test_scp_round_trip_and_speed(b):
+    setup(b)
+    if shutil.which("scp") is None or shutil.which("sftp") is None:
+        raise Skip("no scp or sftp on this PC")
+    tmp = state["tmp"]
+    src = os.path.join(tmp, "random.bin")
+    back = os.path.join(tmp, "back.bin")
+    with open(src, "wb") as f:
+        f.write(os.urandom(300 * 1024))
+    b.run("rm -r /sd/tmp-sftp; mkdir /sd/tmp-sftp")
+    t0 = time.time()
+    r = run_tool(["scp", *sftp_opts(), src, f"u@{state['addr']}:/sd/tmp-sftp/random.bin"])
+    dt = time.time() - t0
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    print(f"scp 300 KB to the board: {300 / dt:.0f} KB/s")
+    r = run_tool(["scp", *sftp_opts(), f"u@{state['addr']}:/sd/tmp-sftp/random.bin", back])
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert subprocess.run(["cmp", src, back]).returncode == 0
+    out, _ = b.run("ls -l /sd/tmp-sftp/random.bin")
+    assert "307200" in "\n".join(out), out
+
+
+def test_sftp_batch(b):
+    setup(b)
+    if shutil.which("sftp") is None:
+        raise Skip("no sftp on this PC")
+    tmp = state["tmp"]
+    f1 = os.path.join(tmp, "one.txt")
+    with open(f1, "w") as f:
+        f.write("hello sftp\n")
+    batch = os.path.join(tmp, "batch")
+    with open(batch, "w") as f:
+        f.write(f"ls /\nmkdir /sd/tmp-sftp/d\nput {f1} /sd/tmp-sftp/d/one.txt\nrename /sd/tmp-sftp/d/one.txt /sd/tmp-sftp/d/two.txt\n"
+                "ls /sd/tmp-sftp/d\nrm /sd/tmp-sftp/d/two.txt\nrmdir /sd/tmp-sftp/d\nls /sd/tmp-sftp\n")
+    b.run("rm -r /sd/tmp-sftp; mkdir /sd/tmp-sftp")
+    r = run_tool(["sftp", *sftp_opts(), "-b", batch, f"u@{state['addr']}"])
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert "sd" in r.stdout and "sys" in r.stdout
+    assert "/sd/tmp-sftp/d/two.txt" in r.stdout or "two.txt" in r.stdout, r.stdout
+    log = board_log(b)
+    assert "rmdir" in log and "rename" in log, log
+
+
+def test_sftp_sys_is_read_only(b):
+    setup(b)
+    if shutil.which("sftp") is None:
+        raise Skip("no sftp on this PC")
+    f1 = os.path.join(state["tmp"], "one.txt")
+    with open(f1, "w") as f:
+        f.write("x\n")
+    batch = os.path.join(state["tmp"], "batch2")
+    with open(batch, "w") as f:
+        f.write(f"put {f1} /sys/x\n")
+    r = run_tool(["sftp", *sftp_opts(), "-b", batch, f"u@{state['addr']}"])
+    assert r.returncode != 0 and "ermission denied" in r.stderr + r.stdout, (r.returncode, r.stdout, r.stderr)
+
+
+def test_scp_recursive(b):
+    setup(b)
+    if shutil.which("scp") is None:
+        raise Skip("no scp on this PC")
+    d = os.path.join(state["tmp"], "tree")
+    os.makedirs(d, exist_ok=True)
+    for n in ("a", "b", "c"):
+        with open(os.path.join(d, n), "w") as f:
+            f.write(n * 1000)
+    b.run("rm -r /sd/tmp-sftp; mkdir /sd/tmp-sftp")
+    r = run_tool(["scp", "-r", *sftp_opts(), d, f"u@{state['addr']}:/sd/tmp-sftp/"])
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    out, _ = b.run("ls /sd/tmp-sftp/tree")
+    assert sorted(out) == ["a", "b", "c"], out
+    b.run("rm -r /sd/tmp-sftp")
 
 
 def test_five_connections(b):

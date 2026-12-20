@@ -305,6 +305,8 @@ What the shell (3) needs from the kernel.
 - [x] 14.12b2 SSH server engine, login and session: `programs/lib/ssh/sshd_conn.c` (password and ed25519 publickey login with signature check, one session channel: pty, shell, exec, subsystem, data with flow control, window change, exit status), events and calls in `sshd_proto.h`, `hostkey_verify_data` in `kex.c`; host-tested against the client engine and hand-built packets; done 2026-12-20.
 - [x] 14.12c `sshd` program `programs/sh/sshd/` (`sshd [-p PORT]`: poll loop, shell and exec on a pty or on pipes, Ed25519 `authorized_keys` and `remote.password` login, host key made on first start, `[services]` entry, `remote_conf_load_opt`); `sshd_keys.c` host-tested, `sshd.t` and `test_sshd.py` (the Pi's OpenSSH against the board); `doc/user/apps/shell/sshd.md`; done 2026-12-20.
 - [x] 14.12d SFTP v3 engine `programs/sh/sshd/sftp.[ch]` and path rules `sftp_path.[ch]` (I/O-free, file calls through a table, 8 handles, 64 KB output back-pressure, `/` and `/sys` read-only), host-tested by `test_sftp`; done 2026-12-20.
+- [x] 14.12e SFTP in `sshd` (`sshd.c`: the `sftp` subsystem feeds the engine, answers go out through `sshd_send`; EOF ends with exit status 0); board tests with the Pi's `scp` (300 KB round trip, 169 KB/s, `-r`) and `sftp -b` in `test_sshd.py`; `doc/user/apps/shell/sshd.md` File transfer; done 2026-12-20.
+- [x] 14.12 SSH server `sshd` (was 8.7): own engine on the shared `programs/lib/ssh/`, Ed25519 key and password login, shell/exec on a pty or pipes, SFTP for `scp`/`sftp` (a-e above); done 2026-12-20.
 
 ### 16. Bugs and improvements
 

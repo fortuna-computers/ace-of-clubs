@@ -11,6 +11,7 @@
 #include <arpa/inet.h>
 #include <ace/config.h>
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -35,6 +36,7 @@
 #include "hostkey_file.h"
 #include "kex.h"
 #include "remote.h"
+#include "sftp.h"
 #include "sshd_keys.h"
 #include "sshd_proto.h"
 
@@ -90,6 +92,9 @@ typedef struct {
     uint8_t ob[OUT_CHUNK];
     size_t ob_len;
     int ob_stream;
+    // an "sftp" subsystem replaces the child: the engine lives here
+    sftp_t *sftp;
+    int sftp_eof;           // the client has sent EOF
     int closing;            // only what is queued is sent, then the client hangs up (or CLOSE_GRACE_MS pass)
     uint32_t close_at;
 } session_t;
@@ -325,6 +330,31 @@ static int start_child(session_t *s, const char *cmd)
     return 0;
 }
 
+// ---- SFTP files ---------------------------------------------------------------------
+// The engine's file calls are the system's own (paths are canonical and absolute).
+
+static int fs_open(void *c, const char *p, int fl, int m) { (void)c; return open(p, fl, m); }
+static int fs_close(void *c, int fd) { (void)c; return close(fd); }
+static off_t fs_lseek(void *c, int fd, off_t o, int w) { (void)c; return lseek(fd, o, w); }
+static ssize_t fs_read(void *c, int fd, void *b, size_t n) { (void)c; return read(fd, b, n); }
+static ssize_t fs_write(void *c, int fd, const void *b, size_t n) { (void)c; return write(fd, b, n); }
+static int fs_stat(void *c, const char *p, struct stat *st) { (void)c; return stat(p, st); }
+static void *fs_opendir(void *c, const char *p) { (void)c; return opendir(p); }
+static const char *fs_readdir(void *c, void *d)
+{
+    struct dirent *e = readdir(d);
+    (void)c;
+    return e ? e->d_name : NULL;
+}
+static int fs_closedir(void *c, void *d) { (void)c; return closedir(d); }
+static int fs_unlink(void *c, const char *p) { (void)c; return unlink(p); }
+static int fs_mkdir(void *c, const char *p) { (void)c; return mkdir(p, 0755); }
+static int fs_rmdir(void *c, const char *p) { (void)c; return rmdir(p); }
+static int fs_rename(void *c, const char *a, const char *b) { (void)c; return rename(a, b); }
+
+static const sftp_fs_t sftp_fs = { NULL, fs_open, fs_close, fs_lseek, fs_read, fs_write, fs_stat, fs_opendir,
+                                   fs_readdir, fs_closedir, fs_unlink, fs_mkdir, fs_rmdir, fs_rename };
+
 // ---- Session ----------------------------------------------------------------------
 
 static void begin_closing(session_t *s, uint32_t now, const char *why)
@@ -358,6 +388,7 @@ static void session_close(session_t *s, const char *why)
                 slog(s->peer, "process %d is not reaped (table full)", (int)s->pid);
         }
     }
+    sftp_free(s->sftp);
     sshd_free(s->eng);
     memset(s, 0, sizeof *s);
 }
@@ -420,7 +451,18 @@ static void handle_event(session_t *s, const sshd_event_t *ev, uint32_t now)
         break;
     }
     case SSHD_EV_SUBSYSTEM:
-        slog(s->peer, "subsystem '%s' refused", ev->text);
+        if (strcmp(ev->text, "sftp") == 0 && !s->started && !s->sftp) {
+            const char *home = getenv("HOME");
+            s->sftp = sftp_new(&sftp_fs, home && home[0] == '/' ? home : DEFAULT_HOME);
+            if (s->sftp) {
+                slog(s->peer, "session: sftp");
+                sshd_request_reply(s->eng, true);
+                break;
+            }
+            slog(s->peer, "sftp: out of memory");
+        } else {
+            slog(s->peer, "subsystem '%s' refused", ev->text);
+        }
         sshd_request_reply(s->eng, false);
         break;
     case SSHD_EV_WINDOW:
@@ -435,12 +477,14 @@ static void handle_event(session_t *s, const sshd_event_t *ev, uint32_t now)
         }
         break;
     case SSHD_EV_DATA:
-        if (s->started && s->wr >= 0) {
+        if ((s->started && s->wr >= 0) || s->sftp) {
             s->pend = ev->data;
             s->pend_len = ev->len;
         }
         break;
     case SSHD_EV_EOF:
+        if (s->sftp)
+            s->sftp_eof = 1;
         if (!s->want_pty && s->wr >= 0) {   // with a pty the client's EOF is ignored, as OpenSSH does
             close(s->wr);
             s->wr = -1;
@@ -452,12 +496,59 @@ static void handle_event(session_t *s, const sshd_event_t *ev, uint32_t now)
     }
 }
 
+// Moves the client's bytes into the SFTP engine and its answers out to the client, as far
+// as both go; at the client's EOF, once all is out, ends the channel.
+static void sftp_pump(session_t *s, uint32_t now)
+{
+    int moved = 1;
+    while (moved && !s->finished && !s->closing) {
+        moved = 0;
+        const uint8_t *out;
+        size_t n = sftp_output(s->sftp, &out);
+        if (n > 0) {
+            size_t sent = sshd_send(s->eng, 0, out, n);
+            if (sent > 0) {
+                sftp_output_done(s->sftp, sent);
+                moved = 1;
+            }
+        }
+        if (s->pend_len > 0) {
+            ssize_t took = sftp_feed(s->sftp, s->pend, s->pend_len);
+            if (took < 0) {
+                slog(s->peer, "sftp: broken request stream");
+                sshd_disconnect(s->eng, "sftp protocol error");
+                begin_closing(s, now, "closing");
+                return;
+            }
+            if (took > 0) {
+                s->pend += took;
+                s->pend_len -= (size_t)took;
+                moved = 1;
+            }
+        }
+    }
+    const uint8_t *none;
+    if (s->sftp_eof && s->pend_len == 0 && sftp_output(s->sftp, &none) == 0 && !s->finished && !s->closing) {
+        s->finished = 1;
+        slog(s->peer, "sftp: done");
+        sshd_exit_status(s->eng, 0);
+        sshd_send_eof(s->eng);
+        sshd_close_channel(s->eng);
+        s->close_at = now + CLOSE_GRACE_MS;
+    }
+}
+
 // Handles the engine's events, one DATA at a time (the next waits until it is written).
 static void pump(session_t *s, uint32_t now)
 {
     sshd_event_t ev;
-    while (s->pend_len == 0 && !s->closing && sshd_next_event(s->eng, &ev))
+    for (;;) {
+        if (s->sftp)
+            sftp_pump(s, now);
+        if (!(s->pend_len == 0 && !s->closing && sshd_next_event(s->eng, &ev)))
+            break;
         handle_event(s, &ev, now);
+    }
     if (s->pend_len == 0)
         s->unconsumed = 0;
 }

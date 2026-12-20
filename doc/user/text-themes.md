@@ -50,8 +50,12 @@ A line the system cannot read is skipped, with a message on the debug console.
 The setting `<program>.text_theme` names the theme of a program (for example
 `mdview.text_theme = dark`; see [Configuration](configuration.md)). Each program has a
 View > Theme... item that sets it. Programs with a text theme: Notepad, the Markdown viewer
-(`mdview`), Help, Web, Gopher, Gemini, Wikipedia, RSS, News and Mail. Each starts with `light`
-until you choose another. (The terminal, Frotz and CP/M follow in a later change.)
+(`mdview`), Help, Web, Gopher, Gemini, Wikipedia, RSS, News and Mail start with `light` until
+you choose another. The terminal, Frotz and CP/M start with `dark`. The terminal keeps its theme
+under the name of the command it runs: a plain Terminal is `term`, and the CP/M window (`term
+/sys/sh/cpm`) is `cpm`, so CP/M can be green while the shell is dark. In Frotz, a color the story
+asks for stays; the theme gives the default colors, the font, the margin, the spacing and the
+colors of bold and italic.
 
 ## The Theme dialog
 

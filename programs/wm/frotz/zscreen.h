@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include "ui.h"
+#include "ui_theme.h"
 #include "zscreen_text.h"
 
 // A screen at x, y of parent, w x h pixels, in a built-in font 0-4. The widget takes the
@@ -25,6 +26,12 @@ void zs_on_key(ui_widget *z, zs_key_cb cb, void *user);
 void zs_size(ui_widget *z, int *rows, int *cols);
 // 0, or -1 and errno (EINVAL: not a font 0-4). Rewraps.
 int zs_set_font(ui_widget *z, int font);
+
+// Draws with a text theme (ui_theme.h): the default text and background colors, the selection
+// colors, the font, the margin around the text, spacing under every row, and the colors for the
+// bold and italic styles (when the theme has them; a color the story set stays). Rewraps; emits
+// UI_CHANGED when the rows or columns change. 0, or -1 with EINVAL.
+int zs_set_theme(ui_widget *z, const ui_text_theme *t);
 
 // The upper window: its height in rows (0: none), drawn over the top of the screen; the lower
 // window is the rows below it. The grid keeps what overlaps when the height changes. Asking for

@@ -1,5 +1,5 @@
 // Host test of the Terminal Settings dialog (16.30): picking from its
-// drop-downs must leave the dialog alive, so Cancel still ends it.
+// color drop-down twice must leave the dialog alive, so Cancel still ends it.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -25,10 +25,10 @@ static int last_popup(void)
     return id;
 }
 
-static void open_scheme(int id, void *user)
+static void open_color_first(int id, void *user)
 {
     (void)id, (void)user;
-    click(DLG, 112 + 10, 10 + 8);   // the Scheme drop-down's box
+    click(DLG, 112 + 10, 10 + 8);   // the cursor color drop-down's box
 }
 
 static void pick_row(int id, void *user)
@@ -36,7 +36,7 @@ static void pick_row(int id, void *user)
     (void)id, (void)user;
     int p = last_popup();
     assert(p > DLG);
-    click(p, 20, 2 + 16 * 1 + 3);   // the second row ("Black on white")
+    click(p, 20, 20);
 }
 
 static void open_color(int id, void *user)
@@ -46,7 +46,7 @@ static void open_color(int id, void *user)
     // inside a callback (the real program: a menu pick), where dead windows
     // are not freed until the callback returns.
     assert(fake_count("destroy 3") == 1);
-    click(DLG, 112 + 10, 78 + 8);   // the Foreground color drop-down
+    click(DLG, 112 + 10, 10 + 8);   // the cursor color drop-down again
 }
 
 static void pick_color(int id, void *user)
@@ -60,7 +60,7 @@ static void pick_color(int id, void *user)
 static void press_cancel(int id, void *user)
 {
     (void)id, (void)user;
-    click(DLG, 280 + 10, 338 + 10);
+    click(DLG, 280 + 10, 142 + 10);
 }
 
 static int result = -1;
@@ -68,7 +68,7 @@ static int result = -1;
 static void run_in_callback(int id, void *user)
 {
     (void)id;
-    ts_config cfg = { .font = "0", .fg = 15, .bg = 0, .cursor_color = 6, .scrollback = 1000 };
+    ts_config cfg = { .cursor_color = 6, .scrollback = 1000 };
     result = term_settings_run(user, &cfg);
 }
 
@@ -88,8 +88,8 @@ int main(void)
     ui_window *owner = ui_window_new("Terminal", 300, 200, 0);
     fake_geometry(1, 50, 40, 300, 200);
     assert(owner != NULL && ui_dispatch() == 0);
-    fake_geometry(DLG, 60, 30, 370, 376);
-    ui_timer(10, false, open_scheme, NULL);
+    fake_geometry(DLG, 60, 30, 370, 180);
+    ui_timer(10, false, open_color_first, NULL);
     ui_timer(60, false, pick_row, NULL);
     ui_timer(110, false, open_color, NULL);
     ui_timer(160, false, pick_color, NULL);

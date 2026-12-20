@@ -68,7 +68,7 @@ out.
 
 When the story ends the window stays open with its last text until you close it.
 
-The window can be resized and its font changed (View > Font...): the text rewraps and the
+The window can be resized and its theme changed (View > Theme...: colors, font, margin, spacing): the text rewraps and the
 story is told the new size. Games that draw a status bar or a title box in the upper window
 keep it at the top, over the first rows.
 
@@ -101,5 +101,7 @@ and it says so. The story's own `script` command writes a transcript the same wa
 
 ## Settings
 
-`frotz.font` in the [configuration](../../configuration.md): the font: a number 0-4 or the path of an `.fvf` font file, saved when
-changed from View > Font....
+`frotz.text_theme` in the [configuration](../../configuration.md) names the [text
+theme](../../text-themes.md) (default `dark`); View > Theme... sets it. A color the story asks
+for stays; the theme gives the default colors, the font, the margin, the spacing and the colors
+of bold and italic text.

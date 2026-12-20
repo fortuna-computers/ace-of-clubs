@@ -5,12 +5,11 @@
 //
 //   term [-g ROWSxCOLS] [command [args...]]
 //
-// Settings, in the [term] section of system.conf: font (built-in 0-4 or the path of an .fvf file), fg and
-// bg (card colors 0-15), cursor_color (0-15), cursor_shape (block, underline,
-// bar), cursor_blink (yes, no), scrollback (lines kept, 0-100000), inset_h
-// (empty chars at the left, 0-20), inset_v (empty lines above and
-// below, 0-20). Edit >
-// Settings... edits them for the window and saves them.
+// Settings, in the [term] section of system.conf: cursor_color (0-15), cursor_shape (block,
+// underline, bar), cursor_blink (yes, no) and scrollback (lines kept, 0-100000). Edit >
+// Settings... edits them for the window and saves them. The look of the text (colors, font,
+// margin, spacing) is a text theme (ui_theme.h), picked with View > Theme... and stored as
+// <program>.text_theme, where program is the command the terminal runs ("term" for the shell).
 //
 // The window closing hangs the pty up (the command gets SIGHUP, sh end of
 // file); the command ending closes the window. term exits with the command's
@@ -37,6 +36,8 @@
 #include "term_settings_ui.h"
 #include "ui_font.h"
 #include "ui_term.h"
+#include "ui_theme.h"
+#include "ui_view.h"
 
 extern char **environ;
 
@@ -48,18 +49,19 @@ extern char **environ;
 #define SELF "/sys/wm/term"
 #define MAX_SIBLINGS 16
 
-enum { MENU_NEW = 1, MENU_CLOSE, MENU_COPY, MENU_PASTE, MENU_SELECT_ALL, MENU_CLEAR_SCROLLBACK, MENU_SETTINGS };
+enum { MENU_NEW = 1, MENU_CLOSE, MENU_COPY, MENU_PASTE, MENU_SELECT_ALL, MENU_CLEAR_SCROLLBACK, MENU_SETTINGS, MENU_THEME };
 
-// The slot and cell size of cfg's font, to size the window before the widget exists. A font
-// that does not load shows as font 0 (ui_font_load logs why).
-static int font_slot(const ts_config *cfg, int *cell_w, int *cell_h)
+// The pixel size of a rows x cols terminal drawn with theme t, to size the window before the
+// widget exists (the same sum as ui_term_pixels). A font that does not load counts as font 0
+// (ui_font_load logs why).
+static void theme_pixels(const ui_text_theme *t, int rows, int cols, int *w, int *h)
 {
-    int slot = ui_font_load(cfg->font);
-    if (slot < 0 || ui_font_cell(slot, cell_w, cell_h) != 0) {
-        slot = 0;
-        ui_font_cell(0, cell_w, cell_h);
-    }
-    return slot;
+    int cw, ch;
+    int slot = ui_font_load(t->font);
+    if (slot < 0 || ui_font_cell(slot, &cw, &ch) != 0)
+        ui_font_cell(0, &cw, &ch);
+    *w = cols * cw + 2 * t->margin + UI_SCROLL_SIZE;
+    *h = rows * (ch + t->spacing) + 2 * t->margin;
 }
 
 static struct {
@@ -69,6 +71,8 @@ static struct {
     int master;
     pid_t child;
     ts_config cfg;        // what the window shows now (the dialog edits a copy)
+    ui_text_theme theme;  // the text look
+    char theme_key[UI_THEME_NAME_MAX];   // <key>.text_theme names the theme
     bool reaped;          // the child was waited for
     int status;           // its wait status
     pid_t siblings[MAX_SIBLINGS];   // terminals started by File > New Terminal
@@ -109,20 +113,6 @@ static int config_int(const char *key, int dflt, int max)
         return dflt;
     }
     return (int)v;
-}
-
-// [term] font: "0".."4" or the absolute path of an .fvf file (ui_font.h); else "0", with a warning.
-static void config_font(char *out, size_t size)
-{
-    char buf[ACE_CONFIG_VALUE_MAX + 1];
-    snprintf(out, size, "0");
-    if (ace_config_get("term", "font", "", buf, sizeof buf) != 0 || buf[0] == '\0')
-        return;
-    bool builtin = buf[0] >= '0' && buf[0] <= '4' && buf[1] == '\0';
-    if ((builtin || buf[0] == '/') && strlen(buf) < size)
-        memcpy(out, buf, strlen(buf) + 1);   // (not snprintf: the buffers differ in size)
-    else
-        fprintf(stderr, "term: [term] font = %s: want 0..4 or a font file path, using 0\n", buf);
 }
 
 // A word from a fixed list: its index, or dflt (with a warning) when it is something else.
@@ -280,15 +270,6 @@ static void on_title(ui_widget *w, int event, void *arg, void *user)
     ui_window_set_title(app.win, arg);
 }
 
-// The inset's empty space, in pixels.
-static void inset_px(const ts_config *cfg, int *x, int *y)
-{
-    int cw, ch;
-    font_slot(cfg, &cw, &ch);
-    *x = cfg->inset_h * cw;
-    *y = cfg->inset_v * ch;
-}
-
 // The terminal fills the window: it draws the inset itself, so its scroll bar
 // stays on the window's right edge.
 static void layout(int w, int h)
@@ -346,48 +327,53 @@ static bool is_maximized(void)
     return false;
 }
 
-// Show cfg in this window. A new font or inset keeps rows x cols by asking for a new
-// window size (the widget follows in on_window_resized); a maximized window
-// keeps its size and shows other rows x cols.
+// Show cfg in this window (the cursor and the scrollback; the look is the theme's).
 static void apply_settings(const ts_config *cfg)
 {
-    bool size_changed = strcmp(cfg->font, app.cfg.font) != 0 || cfg->inset_h != app.cfg.inset_h
-                        || cfg->inset_v != app.cfg.inset_v;
-    int rows, cols;
-    ui_term_size(app.term, &rows, &cols);
     app.cfg = *cfg;
-    int cw, ch;
-    ui_widget_set_font(app.term, font_slot(cfg, &cw, &ch));
-    ui_term_set_colors(app.term, cfg->fg, cfg->bg);
     ui_term_set_cursor(app.term, cfg->cursor_color, cfg->cursor_shape, cfg->cursor_blink);
     ui_term_set_scrollback(app.term, cfg->scrollback);
-    int ix, iy;
-    inset_px(cfg, &ix, &iy);
-    ui_term_set_inset(app.term, ix, iy);
-    if (size_changed && !is_maximized()) {
+}
+
+// Show theme t in this window. A new font, margin or spacing keeps rows x cols by asking for
+// a new window size (the widget follows in on_window_resized); a maximized window keeps its
+// size and shows other rows x cols.
+static void apply_theme(const ui_text_theme *t)
+{
+    int rows, cols;
+    ui_term_size(app.term, &rows, &cols);
+    app.theme = *t;
+    ui_term_set_theme(app.term, t);
+    if (!is_maximized()) {
         ui_size px = ui_term_pixels(app.term, rows, cols);
-        ui_window_resize(app.win, px.w, px.h);   // the widgets follow in on_window_resized
+        if (px.w != app.win_w || px.h != app.win_h)
+            ui_window_resize(app.win, px.w, px.h);   // the widgets follow in on_window_resized
     } else {
-        layout(app.win_w, app.win_h);   // a maximized window keeps its size: rows x cols change
+        layout(app.win_w, app.win_h);
     }
+}
+
+static void edit_theme(void)
+{
+    ui_text_theme t;
+    if (ui_theme_dialog_run(app.win, app.theme_key, "dark", &t) == UI_ID_OK)
+        apply_theme(&t);
 }
 
 // Write each key to [term] (new terminals read them). One message for all
 // the failures: the window keeps the new settings.
 static void save_settings(const ts_config *cfg)
 {
-    char num[9][12];
+    char num[4][12];
     const struct { const char *key; const char *value; } keys[] = {
-        { "font", cfg->font }, { "fg", NULL }, { "bg", NULL }, { "cursor_color", NULL },
+        { "cursor_color", NULL },
         { "cursor_shape", ts_shape_names[cfg->cursor_shape] },
         { "cursor_blink", ts_yesno_names[cfg->cursor_blink ? 0 : 1] }, { "scrollback", NULL },
-        { "inset_h", NULL }, { "inset_v", NULL },
     };
-    const int ints[] = { 0, cfg->fg, cfg->bg, cfg->cursor_color, 0, 0, cfg->scrollback,
-                         cfg->inset_h, cfg->inset_v };
+    const int ints[] = { cfg->cursor_color, 0, 0, cfg->scrollback };
     char err[160] = "";
     int failed = 0;
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < 4; i++) {
         const char *value = keys[i].value;
         if (value == NULL) {
             ts_format_int(ints[i], num[i], sizeof num[i]);
@@ -440,6 +426,9 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case MENU_SETTINGS:
         edit_settings();
         break;
+    case MENU_THEME:
+        edit_theme();
+        break;
     }
 }
 
@@ -464,38 +453,30 @@ int main(int argc, char **argv)
         path = cmd[0];   // no search: the command is a path
     }
     app.cfg = (ts_config){
-        .fg = config_int("fg", 15, 15),
-        .bg = config_int("bg", 0, 15),
         .cursor_color = config_int("cursor_color", 6, 15),
         .cursor_shape = config_word("cursor_shape", ts_shape_names, 0),
         .cursor_blink = config_word("cursor_blink", ts_yesno_names, 0) == 0,
         .scrollback = config_int("scrollback", 1000, TS_SCROLLBACK_MAX),
-        .inset_h = config_int("inset_h", 0, TS_INSET_MAX),
-        .inset_v = config_int("inset_v", 0, TS_INSET_MAX),
     };
-    config_font(app.cfg.font, sizeof app.cfg.font);
+    ts_theme_key(first < argc ? cmd[0] : NULL, app.theme_key, sizeof app.theme_key);
+    ui_theme_for(app.theme_key, "dark", &app.theme);
 
     if (ui_init() != 0) {
         fprintf(stderr, "term: can't reach the window manager: %s\n", strerror(errno));
         return 1;
     }
-    int ix, iy;
-    inset_px(&app.cfg, &ix, &iy);
-    int cw, ch;
-    int font = font_slot(&app.cfg, &cw, &ch);
-    app.win = ui_window_new("Terminal", cols * cw + UI_SCROLL_SIZE + 2 * ix,
-                            rows * ch + 2 * iy, UI_RESIZABLE);
+    int win_w, win_h;
+    theme_pixels(&app.theme, rows, cols, &win_w, &win_h);
+    app.win = ui_window_new("Terminal", win_w, win_h, UI_RESIZABLE);
     app.term = app.win != NULL ? ui_term_new(app.win, 0, 0, rows, cols) : NULL;
     if (app.term == NULL) {
         fprintf(stderr, "term: can't make the window: %s\n", strerror(errno));
         ui_exit();
         return 1;
     }
-    ui_widget_set_font(app.term, font);
-    ui_term_set_colors(app.term, app.cfg.fg, app.cfg.bg);
+    ui_term_set_theme(app.term, &app.theme);
     ui_term_set_cursor(app.term, app.cfg.cursor_color, app.cfg.cursor_shape, app.cfg.cursor_blink);
     ui_term_set_scrollback(app.term, app.cfg.scrollback);
-    ui_term_set_inset(app.term, ix, iy);
     ui_size px = ui_term_pixels(app.term, rows, cols);
     layout(px.w, px.h);
 
@@ -511,6 +492,8 @@ int main(int argc, char **argv)
         { 1, 0, MENU_CLEAR_SCROLLBACK, 0, 0, "Clear Scrollback" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, "" },
         { 1, 0, MENU_SETTINGS, 0, 0, "Settings..." },
+        { 0, 0, 0, 0, 0, "View" },
+        { 1, 0, MENU_THEME, 0, 0, "Theme..." },
     };
     ui_window_set_menu(app.win, menu, sizeof menu / sizeof menu[0]);
     ui_on(app.win, UI_MENU, on_menu, NULL);

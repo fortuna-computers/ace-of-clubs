@@ -60,10 +60,9 @@ Settings are read when the program that uses them needs them; some, such as
 | `news.api_key` | `test` | the Guardian API key for `news` (the shared `test` key may be refused: get a free one, [News](apps/gui/news.md)) |
 | `wm.*` | see below | the window manager's theme |
 | `ui.*` | see below | colors of widgets in GUI programs |
-| `term.*` | see below | the `term` program: `font`, `fg`, `bg`, `scrollback` |
+| `term.*` | see below | the `term` program: `cursor_color`, `cursor_shape`, `cursor_blink`, `scrollback` |
 | `<program>.text_theme` | `light` or `dark` | the [text theme](text-themes.md) of a program with a text view (`notepad`, `mdview`, `help`, `web`, `gopherwin`, `gemini`, `wiki`, `rss`, `news`, `mail`); View > Theme... sets it |
 | `ide.*` | see the IDE page | the IDE's settings, written by its Edit > Settings ([IDE](apps/gui/ide.md)) |
-| `frotz.*` | `font` | the `frotz` program: `font` (0-4, or the path of an `.fvf` font file; saved from View > Font...) |
 | `notepad.*` | `wrap`, `statusbar` | the `notepad` program: `wrap`, `statusbar` (it saves them when changed from its menus; the font is in the text theme) |
 
 The built-in file `/sys/etc/system.conf` lists every key, with a comment each.

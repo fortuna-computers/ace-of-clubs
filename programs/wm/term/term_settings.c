@@ -1,25 +1,10 @@
 #include "term_settings.h"
 
 #include <stdio.h>
-
-// Andre's table (DECISIONS "Terminal settings (9.3c)").
-const ts_scheme ts_schemes[TS_SCHEMES] = {
-    { "White on black", 15, 0, 6 },
-    { "Black on white", 0, 15, 3 },
-    { "Green phosphor", 6, 0, 6 },
-    { "Amber", 12, 0, 14 },
-};
+#include <string.h>
 
 const char *const ts_shape_names[] = { "block", "underline", "bar", NULL };
 const char *const ts_yesno_names[] = { "yes", "no", NULL };
-
-int ts_scheme_find(int fg, int bg, int cursor)
-{
-    for (int i = 0; i < TS_SCHEMES; i++)
-        if (ts_schemes[i].fg == fg && ts_schemes[i].bg == bg && ts_schemes[i].cursor == cursor)
-            return i;
-    return TS_CUSTOM;
-}
 
 // Only digits, at most max; 0 and *out set, or -1 (*out untouched).
 static int parse_number(const char *text, long max, int *out)
@@ -43,12 +28,23 @@ int ts_parse_scrollback(const char *text, int *lines)
     return parse_number(text, TS_SCROLLBACK_MAX, lines);
 }
 
-int ts_parse_inset(const char *text, int *cells)
-{
-    return parse_number(text, TS_INSET_MAX, cells);
-}
-
 void ts_format_int(int v, char *buf, size_t size)
 {
     snprintf(buf, size, "%d", v);
+}
+
+void ts_theme_key(const char *cmd, char *out, size_t size)
+{
+    const char *base = cmd;
+    if (cmd != NULL && strrchr(cmd, '/') != NULL)
+        base = strrchr(cmd, '/') + 1;
+    size_t n = 0;
+    for (; base != NULL && base[n] != '\0' && n < 31 && n + 1 < size; n++) {
+        char ch = base[n];
+        bool ok = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-';
+        out[n] = ok ? ch : (ch >= 'A' && ch <= 'Z') ? (char)(ch + 32) : '_';
+    }
+    out[n] = '\0';
+    if (n == 0)
+        snprintf(out, size, "term");
 }

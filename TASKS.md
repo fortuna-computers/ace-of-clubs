@@ -62,8 +62,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.4 Music player | | | — |
 | &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily: measure, cheap fixes, keep or (follow-up task) remove XM. Needs an 8-channel XM file from Andre. | plan: xm-speed | M | |
 | 18.5 Window manager (WM) | | | — |
-| 18.7 Text themes (all programs with a UI view) | | | — |
-| &nbsp;&nbsp;&nbsp;18.7.1 Text themes: a Theme dialog in every program with a text view (and term, CP/M, Frotz): colors, bold/italic as color, font, margin, spacing; shared theme store (`ui_theme.h`) and widget setters (`ui_*_set_theme`), built; 18.7.1c (shared dialog) and 18.7.1d (view programs) built. 18.7.1e term and frotz. Needs 18.5.2b/c. | plan: text-themes | M+M+M | |
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2 Add Ladder, Catchum, Sargon Chess, VDE/ZDE, NSWEEP, F83 Forth, ZCPR3: 18.8.2a add the programs (sources in the plan), b ZCPR3 smoke (stop and report). | plan: cpm-drives-software | S+S | |
 | 18.11 Wikipedia | | | — |

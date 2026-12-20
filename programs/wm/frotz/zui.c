@@ -10,7 +10,8 @@
 #include <string.h>
 
 #include "ui.h"
-#include "ui_font.h"
+#include "ui_theme.h"
+#include "ui_view.h"
 #include "zmap.h"
 #include "zpick.h"
 #include "zscreen.h"
@@ -20,50 +21,19 @@
 #define KEYQ 300             // a pasted line (255 characters) fits
 #define STORY_FILTER "Z-code stories|*.z1;*.z2;*.z3;*.z4;*.z5;*.z7;*.z8;*.zblorb;*.zblb|All files|*"
 
-enum { M_OPEN = 1, M_RESTART, M_SAVE, M_RESTORE, M_QUIT, M_FONT, M_COPY, M_PASTE };
+enum { M_OPEN = 1, M_RESTART, M_SAVE, M_RESTORE, M_QUIT, M_THEME, M_COPY, M_PASTE };
 
 extern char **environ;
 
 static struct {
     ui_window *win;
     ui_widget *screen;
-    int font;                   // the slot of font_name (ui_font_load)
-    char font_name[UI_FONT_NAME_MAX];   // "0".."4" or an .fvf path: what [frotz] font holds
     int keys[KEYQ], nkeys;
     int line_pending, ended;
     ui_widget *pick_list;       // the story list while the picker runs (NULL otherwise)
     int picking, pick_row;      // pick_row: the chosen row, -1 while none, -2 for Esc
     void (*resize_cb)(void);
 } z;
-
-// ---- Config --------------------------------------------------------------------------------------
-
-// [frotz] font: "0".."4" or the absolute path of an .fvf file (ui_font.h); else "0", with a warning.
-static void config_font(char *out, size_t size)
-{
-    char buf[ACE_CONFIG_VALUE_MAX + 1];
-    snprintf(out, size, "0");
-    if (ace_config_get("frotz", "font", "", buf, sizeof buf) != 0 || buf[0] == '\0')
-        return;
-    bool builtin = buf[0] >= '0' && buf[0] <= '4' && buf[1] == '\0';
-    if ((builtin || buf[0] == '/') && strlen(buf) < size)
-        memcpy(out, buf, strlen(buf) + 1);   // (not snprintf: the buffers differ in size)
-    else
-        fprintf(stderr, "frotz: [frotz] font = %s: want 0..4 or a font file path, using 0\n", buf);
-}
-
-static void remember_font(const char *name)
-{
-    if (ace_config_set("frotz", "font", name) != 0)
-        fprintf(stderr, "frotz: can't save [frotz] font: %s\n", strerror(errno));
-}
-
-// The slot for a font name; 0 when it does not load (ui_font_load logs why).
-static int font_slot(const char *name)
-{
-    int slot = ui_font_load(name);
-    return slot >= 0 ? slot : 0;
-}
 
 // ---- Keys and menus --------------------------------------------------------------------------------
 
@@ -151,7 +121,7 @@ static void send_menu(void)
         { 1, 0, M_COPY, WM_MOD_CTRL, 'c', "Copy" },
         { 1, 0, M_PASTE, WM_MOD_CTRL, 'v', "Paste" },
         { 0, 0, 0, 0, 0, "View" },
-        { 1, 0, M_FONT, 0, 0, "Font..." },
+        { 1, 0, M_THEME, 0, 0, "Theme..." },
     };
     ui_window_set_menu(z.win, items, sizeof items / sizeof items[0]);
 }
@@ -200,15 +170,10 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
             ace_beep();
         break;
     case M_PASTE: paste(); break;
-    case M_FONT: {
-        char f[UI_FONT_NAME_MAX];
-        snprintf(f, sizeof f, "%s", z.font_name);
-        if (ui_font_dialog_run(z.win, NULL, f, sizeof f) == UI_ID_OK && strcmp(f, z.font_name) != 0) {
-            snprintf(z.font_name, sizeof z.font_name, "%s", f);
-            z.font = font_slot(f);
-            zs_set_font(z.screen, z.font);
-            remember_font(f);
-        }
+    case M_THEME: {
+        ui_text_theme t;
+        if (ui_theme_dialog_run(z.win, "frotz", "dark", &t) == UI_ID_OK)
+            zs_set_theme(z.screen, &t);
         break;
     }
     }
@@ -249,15 +214,16 @@ int zui_open(const char *title)
         fprintf(stderr, "frotz: can't reach the window manager: %s\n", strerror(errno));
         return -1;
     }
-    config_font(z.font_name, sizeof z.font_name);
-    z.font = font_slot(z.font_name);
     z.win = ui_window_new(title, WIN_W, WIN_H, UI_RESIZABLE);
-    z.screen = z.win ? zs_new(z.win, 0, 0, WIN_W, WIN_H, z.font) : NULL;
+    z.screen = z.win ? zs_new(z.win, 0, 0, WIN_W, WIN_H, 0) : NULL;
     if (z.screen == NULL) {
         fprintf(stderr, "frotz: can't build the window: %s\n", strerror(errno));
         ui_exit();
         return -1;
     }
+    ui_text_theme theme;
+    ui_theme_for("frotz", "dark", &theme);
+    zs_set_theme(z.screen, &theme);   // before the story reads the screen size
     ui_on(z.win, UI_RESIZED, on_resized, NULL);
     ui_on(z.win, UI_MENU, on_menu, NULL);
     ui_on(z.win, UI_CLOSE, on_close, NULL);

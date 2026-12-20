@@ -166,7 +166,7 @@ set(program_cflags_dfrotz -I "${FROTZ_DIR}/blorb" -I "${FROTZ_DIR}/common" -w -s
 set(program_sources_frotz ${FROTZ_CORE} "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/dfrotz/dblorb.c")
 set(program_depends_frotz ${FROTZ_HEADERS})
 set(program_cflags_frotz -I "${FROTZ_DIR}/blorb" -I "${FROTZ_DIR}/common" -w -std=gnu11 -include string.h -include stdlib.h -Dmain=frotz_core_main)
-set(program_uses_frotz ui)
+set(program_uses_frotz uiview)
 set(program_sources_synth)
 set(program_uses_synth ui)
 set(program_sources_notepad)
@@ -266,7 +266,7 @@ set(program_uses_gunzip z)
 set(program_depends_gunzip "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/gzip/gzip.c")
 # The terminal links the terminal widget (libvterm, and the widget library).
 set(program_sources_term)
-set(program_uses_term uiterm)
+set(program_uses_term uiterm uiview)
 # Extra linker flags per program. Lua exports its C API for C modules.
 set(program_ldflags_lua -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/lua/lua_exports.map)
 set(program_depends_lua "${CMAKE_CURRENT_LIST_DIR}/../../programs/sh/lua/lua_exports.map")

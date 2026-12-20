@@ -14,7 +14,7 @@ cpm
 starts the emulator in the current terminal and shows CP/M's command prompt, `E0>`
 (drive E:, user 0). The terminal is in raw mode while it runs: every key, Ctrl-C and
 Ctrl-S included, goes to CP/M, and VT100/ANSI sequences pass through to the
-[terminal window](../gui/term.md) or the UART. CP/M programs written for a VT100 or
+[terminal window](../gui/term.md) or the UART. In a terminal window its look is the `cpm` [text theme](../../text-themes.md) (View > Theme... in that window; starts as `dark`). CP/M programs written for a VT100 or
 ANSI terminal work as they are.
 
 ### Drives

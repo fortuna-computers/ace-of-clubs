@@ -6,11 +6,6 @@
 
 int main(void)
 {
-    for (int i = 0; i < TS_SCHEMES; i++)
-        assert(ts_scheme_find(ts_schemes[i].fg, ts_schemes[i].bg, ts_schemes[i].cursor) == i);
-    assert(ts_scheme_find(15, 0, 7) == TS_CUSTOM);   // the cursor counts
-    assert(ts_scheme_find(1, 2, 3) == TS_CUSTOM);
-
     int n = -5;
     assert(ts_parse_scrollback("0", &n) == 0 && n == 0);
     assert(ts_parse_scrollback("1000", &n) == 0 && n == 1000);
@@ -24,17 +19,23 @@ int main(void)
     assert(ts_parse_scrollback("99999999999999999999", &n) == -1);
     assert(ts_parse_scrollback(NULL, &n) == -1);
 
-    assert(ts_parse_inset("0", &n) == 0 && n == 0);
-    assert(ts_parse_inset("20", &n) == 0 && n == 20);
-    n = 7;
-    assert(ts_parse_inset("21", &n) == -1 && n == 7);
-    assert(ts_parse_inset("", &n) == -1 && ts_parse_inset("-1", &n) == -1);
-    assert(ts_parse_inset("2x", &n) == -1 && ts_parse_inset(NULL, &n) == -1);
-
     char buf[12];
     ts_format_int(100000, buf, sizeof buf);
     assert(strcmp(buf, "100000") == 0);
     assert(strcmp(ts_shape_names[2], "bar") == 0 && ts_shape_names[3] == NULL);
+    char key[32];
+    ts_theme_key(NULL, key, sizeof key);
+    assert(strcmp(key, "term") == 0);
+    ts_theme_key("/sys/sh/cpm", key, sizeof key);
+    assert(strcmp(key, "cpm") == 0);
+    ts_theme_key("cpm", key, sizeof key);
+    assert(strcmp(key, "cpm") == 0);
+    ts_theme_key("/sd/My Game.COM", key, sizeof key);
+    assert(strcmp(key, "my_game_com") == 0);
+    ts_theme_key("/sys/", key, sizeof key);
+    assert(strcmp(key, "term") == 0);
+    ts_theme_key("/a/0123456789012345678901234567890123456789", key, sizeof key);
+    assert(strlen(key) == 31);
     puts("test_term_settings: ok");
     return 0;
 }

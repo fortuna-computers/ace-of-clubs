@@ -31,6 +31,14 @@ $ term /sys/nosuch; echo $?
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
+# --- a text theme (18.7.1e): the key is the command's name; a themed window runs its command
+$ config set hello.text_theme green
+$ term -g 10x40 /sd/tests/hello; echo $?
+0
+$ config unset hello.text_theme
+$ wm list
+~ client \d+ \(this wm list\): 0 windows.*
+
 # --- the window stays while the command runs; term going away hangs the pty up
 $ lua -e 'P = require("posix") A = require("ace") t = P.spawn({"/sys/wm/term", "-g", "5x20", "/sd/tests/count", "60"}) P.sleep(3) function counting() n = 0 for _, p in ipairs(A.ps()) do if p.name == "count" and p.state == "running" then n = n + 1 end end return n end print("before", counting()) P.kill(t, 15) P.wait(t) P.sleep(1) print("after", counting())'
 before	1

@@ -4,13 +4,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui_font.h"
 #include "ui_hid.h"
 
 typedef struct {
     zt *t;
     zg *g;
     ui_widget *bar;
-    int cw, ch;             // the font's cell
+    int cw, ch;             // the font's cell; ch is a row's pitch: the font's height plus spacing
+    int margin;             // px around the text (the theme's)
+    int fg, bg, sel_fg, sel_bg;   // the default text, background and selection colors
+    int bold_color, italic_color; // -1: the real style (overstrike, slant)
     int rows, cols;         // the whole screen, and the lower window's width in cells
     int upper;              // rows asked for the upper window
     int top;                // the first wrapped line shown in the lower window
@@ -18,6 +22,7 @@ typedef struct {
     zs_pen last_pen;        // the pen of the last text: the input line's
     zs_pen lower_pen;       // from the last clear: its background fills the lower window
     int w, h;               // the widget's size in pixels
+    int spacing;            // extra px under every row (the theme's)
     zs_key_cb key_cb;
     void *key_user;
     bool drag;              // the left button is down and selecting
@@ -66,7 +71,7 @@ static int max_top(const zs_data *d)
 
 static void invalidate_lower(ui_widget *z, const zs_data *d)
 {
-    int y = upper_rows(d) * d->ch;
+    int y = d->margin + upper_rows(d) * d->ch;
     ui_widget_invalidate_rect(z, 0, y, d->w, d->h - y);
 }
 
@@ -98,7 +103,7 @@ static void refresh_rows(ui_widget *z, zs_data *d)
         if (h == d->sig[i])
             continue;
         d->sig[i] = h;
-        ui_widget_invalidate_rect(z, 0, (urows + i) * d->ch, d->w, d->ch);
+        ui_widget_invalidate_rect(z, 0, d->margin + (urows + i) * d->ch, d->w, d->ch);
     }
 }
 
@@ -120,7 +125,7 @@ static void sync(ui_widget *z, zs_data *d)
 static void place_bar(ui_widget *z, zs_data *d)
 {
     (void)z;
-    int y = upper_rows(d) * d->ch;
+    int y = d->margin + upper_rows(d) * d->ch;
     int h = d->h - y;
     ui_widget_move(d->bar, d->w - UI_SCROLL_SIZE, y, UI_SCROLL_SIZE, h > 0 ? h : 1);
 }
@@ -132,9 +137,9 @@ static bool geometry(ui_widget *z, zs_data *d, int w, int h)
     d->w = w;
     d->h = h;
     d->cw = ui_text_width(z, "M");
-    d->ch = ui_font_height(z);
-    d->rows = d->ch > 0 ? h / d->ch : 1;
-    d->cols = d->cw > 0 ? (w - UI_SCROLL_SIZE) / d->cw : 1;
+    d->ch = ui_font_height(z) + d->spacing;
+    d->rows = d->ch > 0 ? (h - 2 * d->margin) / d->ch : 1;
+    d->cols = d->cw > 0 ? (w - UI_SCROLL_SIZE - 2 * d->margin) / d->cw : 1;
     if (d->rows < 1)
         d->rows = 1;
     if (d->cols < 1)
@@ -171,7 +176,7 @@ static void clip_to(const paint *p, int x, int y, int w, int h)
 static void draw_run(const paint *p, int x, int y, const char *s, int nchars, zs_pen pen)
 {
     ui_widget *z = p->z;
-    int fg = palette(pen.fg, ui_color(UI_COLOR_FIELD_TEXT));
+    int fg = palette(pen.fg, p->d->fg);
     int bg = palette(pen.bg, p->base_bg);
     if (p->force_fg >= 0) {
         fg = p->force_fg;
@@ -185,6 +190,17 @@ static void draw_run(const paint *p, int x, int y, const char *s, int nchars, zs
     if (bg != p->base_bg)
         ui_draw_rect(z, x, y, tw, ch, bg, true);
     bool bold = pen.style & ZS_BOLD, italic = pen.style & ZS_ITALIC;
+    // The theme's colors for bold and italic stand in for the style, on default-colored text
+    // (a color the story asked for stays).
+    if (pen.fg == ZS_DEFAULT && p->force_fg < 0 && !(pen.style & ZS_REVERSE)) {
+        if (bold && p->d->bold_color >= 0) {
+            fg = p->d->bold_color;
+            bold = italic = false;
+        } else if (italic && p->d->italic_color >= 0) {
+            fg = p->d->italic_color;
+            bold = italic = false;
+        }
+    }
     if (italic) {
         // Slanted: the top half a pixel to the right, as ui_view does.
         for (int b = 0; b <= bold; b++) {
@@ -232,20 +248,20 @@ static void paint_lower_line(const paint *p, int line, int y, zt_span **spans, i
     char buf[RUN_MAX + 1];
     for (int i = 0; i < n; i++) {
         int chars = printable(buf, (*spans)[i].text, (*spans)[i].len);
-        draw_run(p, (*spans)[i].col * d->cw, y, buf, chars, (*spans)[i].pen);
+        draw_run(p, d->margin + (*spans)[i].col * d->cw, y, buf, chars, (*spans)[i].pen);
     }
     // The selected columns again, in the theme's selection colors, clipped to them.
     int c0, c1;
     if (!zt_sel_cols(d->t, line, &c0, &c1))
         return;
     paint sel = *p;
-    sel.base_bg = ui_color(UI_COLOR_HIGHLIGHT);
-    sel.force_fg = ui_color(UI_COLOR_HIGHLIGHT_TEXT);
-    clip_to(p, c0 * d->cw, y, (c1 - c0) * d->cw, d->ch);
-    ui_draw_rect(p->z, c0 * d->cw, y, (c1 - c0) * d->cw, d->ch, sel.base_bg, true);
+    sel.base_bg = d->sel_bg;
+    sel.force_fg = d->sel_fg;
+    clip_to(p, d->margin + c0 * d->cw, y, (c1 - c0) * d->cw, d->ch);
+    ui_draw_rect(p->z, d->margin + c0 * d->cw, y, (c1 - c0) * d->cw, d->ch, sel.base_bg, true);
     for (int i = 0; i < n; i++) {
         int chars = printable(buf, (*spans)[i].text, (*spans)[i].len);
-        draw_run(&sel, (*spans)[i].col * d->cw, y, buf, chars, (*spans)[i].pen);
+        draw_run(&sel, d->margin + (*spans)[i].col * d->cw, y, buf, chars, (*spans)[i].pen);
     }
     clip_to(p, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
 }
@@ -268,7 +284,7 @@ static void paint_upper_row(const paint *p, int row, int y)
             len += (size_t)zt_utf8_encode(ch, buf + len);
             e++;
         }
-        draw_run(p, c * d->cw, y, buf, e - c, first->pen);
+        draw_run(p, d->margin + c * d->cw, y, buf, e - c, first->pen);
         c = e;
     }
 }
@@ -279,8 +295,8 @@ static bool caret_cell(const zs_data *d, int *x, int *y)
     int line, col;
     if (d->t == NULL || !zt_caret(d->t, &line, &col) || line < d->top || line >= d->top + lower_rows(d))
         return false;
-    *x = col * d->cw;
-    *y = (upper_rows(d) + line - d->top) * d->ch;
+    *x = d->margin + col * d->cw;
+    *y = d->margin + (upper_rows(d) + line - d->top) * d->ch;
     return true;
 }
 
@@ -289,7 +305,7 @@ static void paint_caret(ui_widget *z, const zs_data *d)
     int x, y;
     if (!d->caret_on || !ui_widget_has_focus(z) || !caret_cell(d, &x, &y))
         return;
-    ui_draw_rect(z, x, y + d->ch - CARET_H, d->cw, CARET_H, ui_color(UI_COLOR_FIELD_TEXT), true);
+    ui_draw_rect(z, x, y + d->ch - CARET_H, d->cw, CARET_H, d->fg, true);
 }
 
 // Repaints just the caret's cell (a blink, or focus changing).
@@ -332,10 +348,10 @@ static void caret_sync(ui_widget *z, zs_data *d, bool restart)
 
 static void paint_all(ui_widget *z, zs_data *d, const ui_paint *r)
 {
-    int field = ui_color(UI_COLOR_FIELD);
+    int field = d->bg;
     int lower_bg = palette(d->lower_pen.bg, field);
     paint p = { z, d, *r, lower_bg, -1 };
-    int urows = upper_rows(d), ubottom = urows * d->ch;
+    int urows = upper_rows(d), ubottom = urows > 0 ? d->margin + urows * d->ch : 0;
 
     // Backgrounds: the lower window's, then the upper window's rows over it.
     ui_draw_rect(z, r->x, r->y, r->w, r->h, lower_bg, true);
@@ -346,7 +362,7 @@ static void paint_all(ui_widget *z, zs_data *d, const ui_paint *r)
     int cap = 0;
     int lrows = lower_rows(d);
     for (int i = 0; i < lrows; i++) {
-        int y = (urows + i) * d->ch;
+        int y = d->margin + (urows + i) * d->ch;
         if (y + d->ch <= r->y || y >= r->y + r->h)
             continue;
         paint_lower_line(&p, d->top + i, y, &spans, &cap);
@@ -356,7 +372,7 @@ static void paint_all(ui_widget *z, zs_data *d, const ui_paint *r)
 
     p.base_bg = field;
     for (int row = 0; row < urows && row < zg_rows(d->g); row++) {
-        int y = row * d->ch;
+        int y = d->margin + row * d->ch;
         if (y + d->ch <= r->y || y >= r->y + r->h)
             continue;
         paint_upper_row(&p, row, y);
@@ -393,6 +409,8 @@ static void bar_changed(ui_widget *bar, int event, void *arg, void *user)
 // the last line it is the end of the text, above the first the start.
 static bool pos_at(const zs_data *d, int x, int y, zt_pos *out)
 {
+    y -= d->margin;
+    x -= d->margin;
     int row = y < 0 ? -1 : y / d->ch;
     if (row < upper_rows(d) && y >= 0)
         return false;
@@ -452,7 +470,7 @@ static void mouse_move(ui_widget *z, zs_data *d, const ui_mouse *m)
     if (!d->drag || !(m->buttons & (1u << UI_BUTTON_LEFT)))
         return;
     // Dragging past the top or bottom scrolls a line at a time.
-    int ytop = upper_rows(d) * d->ch;
+    int ytop = d->margin + upper_rows(d) * d->ch;
     if (m->y < ytop)
         scroll_to(z, d, d->top - 1);
     else if (m->y >= d->h)
@@ -561,6 +579,11 @@ ui_widget *zs_new(ui_widget *parent, int x, int y, int w, int h, int font)
     ui_widget_set_flags(z, UI_FOCUSABLE);
     d->last_pen = d->lower_pen = (zs_pen){ 0, ZS_DEFAULT, ZS_DEFAULT };
     d->follow = true;
+    d->fg = ui_color(UI_COLOR_FIELD_TEXT);
+    d->bg = ui_color(UI_COLOR_FIELD);
+    d->sel_fg = ui_color(UI_COLOR_HIGHLIGHT_TEXT);
+    d->sel_bg = ui_color(UI_COLOR_HIGHLIGHT);
+    d->bold_color = d->italic_color = -1;
     d->cw = ui_text_width(z, "M");
     d->ch = ui_font_height(z);
     d->cols = d->cw > 0 ? (w - UI_SCROLL_SIZE) / d->cw : 1;
@@ -595,6 +618,28 @@ int zs_set_font(ui_widget *z, int font)
         return -1;
     if (ui_widget_set_font(z, font) < 0)
         return -1;
+    if (geometry(z, d, d->w, d->h))
+        ui_emit(z, UI_CHANGED, NULL);
+    return 0;
+}
+
+int zs_set_theme(ui_widget *z, const ui_text_theme *t)
+{
+    zs_data *d = data(z);
+    if (d == NULL || t == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    d->fg = t->fg;
+    d->bg = t->bg;
+    d->sel_fg = t->sel_fg;
+    d->sel_bg = t->sel_bg;
+    d->bold_color = t->bold;
+    d->italic_color = t->italic;
+    d->margin = t->margin < 0 ? 0 : t->margin;
+    d->spacing = t->spacing < 0 ? 0 : t->spacing;
+    int slot = ui_font_load(t->font);   // a font that fails to load (logged) shows as font 0
+    ui_widget_set_font(z, slot >= 0 ? slot : 0);
     if (geometry(z, d, d->w, d->h))
         ui_emit(z, UI_CHANGED, NULL);
     return 0;

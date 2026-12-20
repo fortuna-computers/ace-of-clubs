@@ -38,6 +38,7 @@ page:
   - [zlib](developer/zlib.md)
   - [libgit2](developer/libgit2.md)
   - [Other libraries (libvterm, md4c, regex, Monocypher)](developer/libs.md)
+  - [JSON (cJSON)](developer/json.md)
   - [Util library (network helpers)](developer/util.md)
   - [HTTP library (URLs, HTTP/1.1)](developer/http.md)
   - [Mail library (MIME, IMAP)](developer/mail.md)

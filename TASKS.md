@@ -66,7 +66,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.14d OPML import and export (`sdk/rss` and `rss`). | plan: rss-more | S |  |
 | &nbsp;&nbsp;&nbsp;17.14e `rss`: inline images (own fetch queue, cache). | plan: rss-more | M |  |
 | 17.15 Wikipedia program `wiki` (GUI, `[Internet]`) on the MediaWiki API (JSON via cJSON), with a shared fetcher `sdk/http/http_fetch`; decisions in modules/apps/wiki.md "Wikipedia program (17.15)". | ✅ | a: S, b: M, c: M, d: M, e: M, f: M, g1: S, g2: M |  |
-| &nbsp;&nbsp;&nbsp;17.15a Vendor cJSON in `sdk/cjson/` (recipe `ACE_CJSON`); host test. | plan: wiki-base | S |  |
 | &nbsp;&nbsp;&nbsp;17.15b `sdk/http/http_fetch`: GETs into memory on threads, results through a pipe; needs 17.5a-b. | plan: wiki-base | M |  |
 | &nbsp;&nbsp;&nbsp;17.15c `wiki`: window, search with suggestions, article, contents, links, Back/Forward; needs 17.15a-b. | plan: wiki-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.15d `wiki`: cleanup, other language, Random, results page, Options, article cache. | plan: wiki-app | M |  |

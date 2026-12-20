@@ -1,0 +1,12 @@
+cJSON 1.7.19 (Dave Gamble, MIT license; see LICENSE)
+https://github.com/DaveGamble/cJSON, tag v1.7.19 (released 2025-09-09)
+https://github.com/DaveGamble/cJSON/archive/refs/tags/v1.7.19.tar.gz
+sha256 7fa616e3046edfa7a28a32d5f9eacfd23f92900fe1f8ccd988c1662f30454562
+Vendored 2026-12-19 (task 17.15a); 1.7.19 was the newest release then.
+
+Copied unchanged: cJSON.c, cJSON.h and LICENSE. Left out: cJSON_Utils (JSON
+Pointer and Patch, not needed), tests, fuzzing, the build files and the docs.
+To update, re-copy the same three files from a new release and rerun
+test/test_cjson.c (the only file here that is ours).
+It builds without warnings under the SDK's -Wall -Wextra.
+Use and memory: doc/developer/json.md.

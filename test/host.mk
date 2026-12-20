@@ -346,6 +346,10 @@ TESTS += test_gopher
 test_gopher_SRC   = ../programs/sh/gopher/test/test_gopher.c ../programs/sh/gopher/gopher_text.c
 test_gopher_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/gopher
 
+TESTS += test_cjson
+test_cjson_SRC   = ../sdk/cjson/test/test_cjson.c ../sdk/cjson/cJSON.c
+test_cjson_FLAGS = -I ../sdk/cjson
+
 TESTS += test_gopher_lib
 test_gopher_lib_SRC   = ../sdk/gopher/test/test_gopher_lib.c ../sdk/gopher/gopher_url.c \
                         ../sdk/gopher/gopher_menu.c ../sdk/gopher/gopher_hist.c

@@ -17,6 +17,7 @@ the table says so, a `-I` for its header. Their sources warn under `-Wall
 | stb_image 2.34 | PNG, JPEG, GIF and BMP decoder (from memory; no stdio, no thread-local error text) | `ACE_STB` (`sdk/stb/stb_image.c`; `ACE_IMAGE` adds [`<image.h>`](image.md)) | already in the SDK's flags |
 | JPEGDEC (ff585f2) | JPEG decoder with scaled output (1/2, 1/4, 1/8); progressive files only as a DC-only 1/8 picture. Upstream's C API, `JPEG_openRAM`, `JPEG_decode` | `ACE_JPEGDEC` (`sdk/jpegdec/jpegdec.c`) | already in the SDK's flags; include `<jpegdec.h>` |
 | libspng 0.7.4 | PNG decoder that reads row by row (`spng_decode_row`) | `ACE_SPNG` (`sdk/spng/spng_ace.c` and zlib) | already in the SDK's flags |
+| cJSON 1.7.19 | JSON parser and printer: [`<cJSON.h>`](json.md) | `ACE_CJSON` (`sdk/cjson/cJSON.c`) | already in the SDK's flags |
 | neatvi's regex | regular expressions | `sdk/regex/ace_regex.c` | `-I sdk/regex` |
 | Monocypher 4.0.2 | cryptography | `sdk/monocypher/monocypher.c` (and `monocypher-ed25519.c`) | `-I sdk/monocypher` |
 

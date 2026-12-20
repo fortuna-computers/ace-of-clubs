@@ -12,6 +12,9 @@ as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSO
 
 (Written by 17.15a and extended by each 17.15 subtask.)
 
+- `sdk/cjson/cJSON.[ch]`, `LICENSE`, `README.ace`: cJSON 1.7.19, unchanged (17.15a). Recipe `ACE_CJSON`; header `<cJSON.h>` on the SDK's include path. A 1 MB string value parses with a peak of ~1.0 MB of `malloc` (the string is decoded straight into one block), so a 1 MB article is in memory twice (raw and parsed).
+- `sdk/cjson/test/test_cjson.c`: host test `test_cjson` (tree walk, escapes and surrogates, malformed input, no-NUL buffer, 1 MB string with the peak count).
+
 ## Decisions
 
 - **2026-12-19, Wikipedia program (17.15).** Andre's choices in the planning interview:

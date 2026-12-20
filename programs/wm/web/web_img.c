@@ -135,6 +135,19 @@ static void answer_failed(web_img *m, int index)
     m->done++;
 }
 
+static void on_job(int fd, short revents, void *user);
+static void start_more(web_img *m);
+
+// A request after the layout (the view asks for a picture only when it comes near the screen, so
+// scrolling makes them): nobody else would start it, as web_img_settled has already run. The
+// summary line is written again when this batch is done.
+static void late_request(web_img *m)
+{
+    m->reported = false;
+    start_more(m);
+    progress(m);
+}
+
 void web_img_request(web_img *m, const ui_view_image_req *r)
 {
     if (!m->enabled) {
@@ -170,9 +183,9 @@ void web_img_request(web_img *m, const ui_view_image_req *r)
         return;
     }
     m->queue[m->tail++] = (item){ .index = r->index, .max_w = r->max_w, .max_h = r->max_h, .url = copy };
+    if (m->settled)
+        late_request(m);
 }
-
-static void on_job(int fd, short revents, void *user);
 
 static void start_more(web_img *m)
 {

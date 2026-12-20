@@ -56,7 +56,10 @@ The text comes first. Once the page is laid out, its pictures are fetched in pag
 a time, each shrunk to fit the window and dithered for the card's 256 colors. The status line
 shows `Images 3/12` while they load, then `Images: 12 shown` (or `Images: 10 of 12 shown`). At
 most 40 pictures per page and 1 MB per file are loaded; the rest, a file the viewer can't read
-and a `data:` address stay as the alt text. Pictures are fetched without cookies.
+and a `data:` address stay as the alt text. Pictures are asked for only when they come within
+two screens of the visible part, so scrolling down starts the fetching of the ones that come
+near. SVG pictures (such as Wikipedia's header logos) are not supported and show their alt text.
+Pictures are fetched without cookies.
 
 Converted pictures are kept in memory (512 KB, the least recently used goes first), so loading
 a page again does not fetch them again. Going to another page, Stop and Reload cancel the

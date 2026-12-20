@@ -78,8 +78,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.10.3 While a game is open, the games menu behind it keeps flickering. | plan: chip8-help-flicker | S | |
 | 18.11 Wikipedia | | | — |
 | &nbsp;&nbsp;&nbsp;18.11.1 Opening a single article hangs the application for a while, then closes it. | plan: net-app-bugs | M | |
-| 18.12 Web browser | | | — |
-| &nbsp;&nbsp;&nbsp;18.12.1 en.m.wikipedia pages show no images. | plan: net-app-bugs | S | |
 | 18.14 Weather | | | — |
 | &nbsp;&nbsp;&nbsp;18.14.1 Adding a place hangs the application. | plan: net-app-bugs | M | |
 | 18.16 Mail | | | — |

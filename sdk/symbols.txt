@@ -464,6 +464,7 @@ getaddrinfo        proc_getaddrinfo
 freeaddrinfo       proc_freeaddrinfo
 gai_strerror       proc_gai_strerror
 gethostname        proc_gethostname  # the wifi.hostname setting, or the default (task 8.13)
+uname              proc_uname        # "Ace of Clubs", wifi.hostname, PROJECT_VER, git hash + build date (task 18.3.1)
 getnameinfo        proc_getnameinfo  # numeric only
 gethostbyname      proc_gethostbyname
 inet_pton          proc_inet_pton

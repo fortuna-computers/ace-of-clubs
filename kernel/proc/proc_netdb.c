@@ -9,8 +9,11 @@
 #include <stdio.h>
 
 #include <string.h>
+#include <sys/utsname.h>
 
 #include "config.h"
+#include "esp_app_desc.h"
+#include "kshell/kshell_build.h"
 #include "net.h"
 #include "proc_own.h"
 
@@ -131,6 +134,24 @@ int proc_gethostname(char *name, size_t len)
         return -1;
     }
     strcpy(name, host);
+    return 0;
+}
+
+// uname(): the OS name and firmware version (task 18.3.1). The version field is
+// "<git hash> <build date>"; both come from the stamp file main/build_time.cmake
+// writes, which is refreshed when a kernel source changes.
+int proc_uname(struct utsname *name)
+{
+    if (name == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
+    memset(name, 0, sizeof *name);
+    strcpy(name->sysname, "Ace of Clubs");
+    net_hostname(name->nodename, sizeof name->nodename);
+    snprintf(name->release, sizeof name->release, "%s", esp_app_get_description()->version);
+    snprintf(name->version, sizeof name->version, "%s %.10s", kshell_git_hash, kshell_build_time);
+    strcpy(name->machine, "esp32s3");
     return 0;
 }
 

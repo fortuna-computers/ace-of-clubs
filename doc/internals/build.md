@@ -32,6 +32,11 @@ every module folder. The module interfaces are headers directly in `kernel/` and
 `kernel/drivers/` (included as `"fs.h"` and `"drivers/tty.h"`), and each module's
 sources and private headers live in `kernel/<module>/` or `kernel/drivers/<driver>/`.
 
+**The version.** `uname()` ([sys/utsname.h](../developer/posix/utsname.md)) reports the release
+from `PROJECT_VER` in `kernel/CMakeLists.txt`: bump it there by hand. Its `version` field, the
+git short hash and the build date, comes from `kernel/main/build_time.cmake`, which rewrites
+the stamp file whenever a kernel source changes (`-dirty` marks a tree with uncommitted changes).
+
 Settings are in `kernel/sdkconfig.defaults` (octal PSRAM, 240 MHz, the custom
 partition table, FatFs with UTF-8 names and file locks, the elf_loader choices,
 FreeRTOS run-time statistics, lwIP and mbedTLS), and the flash layout in

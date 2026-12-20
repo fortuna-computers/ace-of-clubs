@@ -310,3 +310,13 @@ kill: kill 9999: No such process
 $ kill -s BOGUS 1; echo $?
 ~ .*bad signal name
 1
+$ uname -s; uname -m
+Ace of Clubs
+esp32s3
+$ uname -r | grep -c -E '^[0-9]'
+1
+$ uname -a | grep -c -E '^Ace of Clubs .* esp32s3$'
+1
+$ uname -x; echo $?
+usage: uname [-amnrsv]
+1

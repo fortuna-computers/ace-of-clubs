@@ -487,6 +487,7 @@ What the shell (3) needs from the kernel.
 
 - [x] 18.1.1 Calculator Programmer mode: the key grid fills the height of the Base group (`add_buttons` in `programs/wm/calc/calc.c` splits the grid height over the rows); done 2026-12-20.
 - [x] 18.16.1 Mail showed Andre's name and address: not a bug (closed 2026-12-20). The firmware holds no personal data; the values are `mail.name` and `mail.user` in `/sd/etc/system.conf`, saved by the Options dialog (`config` shows where each setting comes from).
+- [x] 18.3.1a `uname()` in the ABI (`proc_uname` in `kernel/proc/proc_netdb.c`, `sdk/include/sys/utsname.h`; git hash from `main/build_time.cmake` into `kshell_git_hash`) and sbase `uname` in `sbase_tools`; docs `doc/developer/posix/utsname.md`; done 2026-12-20.
 - [x] 18.6.1 Commands `ps` (new, `programs/sh/ps/`, columns PID PPID STATE THR MEM NAME over `ace_proc_list`; host test `test_ps`) and `kill` (sbase's, added to `sbase_tools`); board checks in `sbase.t`; pages `ps.md`, `kill.md`; done 2026-12-20.
 - [x] 18.2.3 Files sorts by column on a header click (the arrow shows column and direction; folders stay first): `fs_sort` in `programs/wm/files/files_sort.[ch]`, `fv_sort`, header handler in `files.c`; done 2026-12-20.
 - [x] 18.2.3a `ui_list` header clicks: event `UI_LIST_HEADER` (column index), pressed header cell, `ui_list_set_sort` and the sort arrow in `sdk/ui/ui_list.c`; `uidemo`'s "Sortable list" window; done 2026-12-20.

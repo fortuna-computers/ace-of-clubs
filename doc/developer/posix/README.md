@@ -32,3 +32,4 @@ makes the build fail, naming the symbol. The full list is `sdk/symbols.txt`.
 - [dlfcn.h](dlfcn.md)
 - [sys/socket.h](socket.md)
 - [netdb.h and arpa/inet.h](netdb.md)
+- [sys/utsname.h](utsname.md)

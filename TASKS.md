@@ -59,7 +59,7 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.1 Calculator | | | — |
 | 18.2 File manager | | | — |
 | 18.3 Start menu | | | — |
-| &nbsp;&nbsp;&nbsp;18.3.1 About Ace of Clubs: remove the reference to the Card art; add the OS version: 18.3.1a `uname()` in the ABI and sbase `uname`, b the About box. | plan: uname | S+S | |
+| &nbsp;&nbsp;&nbsp;18.3.1 About Ace of Clubs: remove the reference to the Card art; add the OS version: 18.3.1a (done) `uname()` in the ABI and sbase `uname`, b the About box. | plan: uname | S+S | |
 | 18.4 Music player | | | — |
 | &nbsp;&nbsp;&nbsp;18.4.1 XM files take a long time to load and play choppily: measure, cheap fixes, keep or (follow-up task) remove XM. Needs an 8-channel XM file from Andre. | plan: xm-speed | M | |
 | 18.5 Window manager (WM) | | | — |

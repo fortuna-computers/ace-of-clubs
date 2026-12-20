@@ -23,6 +23,7 @@ or directory`).
 | `find` | find files | `-exec` starts programs without `fork` |
 | `grep` | search for patterns (extended regular expressions with `-E`) | |
 | `head`, `tail` | the first or last lines; `tail -f` follows a file | |
+| `uname` | print the system name, host name, version and machine | `-a` all, `-s -n -r -v -m`; see [sys/utsname.h](../../../developer/posix/utsname.md) |
 | `kill` | send a signal (default TERM) to processes; `kill -l` lists the names | see [kill](../shell/kill.md) |
 | `ls` | list a directory; `-l`, `-R` and so on | colors directories (blue), links (cyan) and executable files (green), none of them bold, when writing to a terminal and `NO_COLOR` is not set; no `.` or `..` entries; owners shown as numbers |
 | `mkdir`, `rmdir` | make and remove directories | |

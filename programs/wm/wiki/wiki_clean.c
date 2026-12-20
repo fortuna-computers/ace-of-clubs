@@ -279,6 +279,11 @@ static bool section_dropped(const char *text, const char *lang)
     return false;
 }
 
+bool wiki_clean_drops_section(const char *heading, const char *lang)
+{
+    return section_dropped(heading, lang);
+}
+
 // Where the level-2 section whose heading ends at s stops: the next level-2 heading, the close
 // of an enclosing element, or end.
 static const char *section_end(const char *s, const char *end)

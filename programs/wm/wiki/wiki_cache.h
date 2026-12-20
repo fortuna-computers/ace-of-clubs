@@ -6,6 +6,7 @@
 #include <stddef.h>
 
 #include "wiki_api.h"
+#include "wiki_sections.h"
 
 #define WIKI_CACHE_ENTRIES 5
 #define WIKI_CACHE_BYTES (1 << 20)
@@ -15,8 +16,9 @@ typedef struct {
     char title[WIKI_TITLE_MAX];
     char display[WIKI_TITLE_MAX];   // the title as shown (displaytitle as plain text)
     char other[WIKI_TITLE_MAX];     // the title in the other language, "" when there is none
-    char *html;                     // owned
-    size_t len;
+    char *html;                     // owned; NULL for an article loaded section by section
+    size_t len;                     // bytes held (html, or the loaded parts)
+    wiki_sections *secs;            // owned; NULL for a whole article
 } wiki_cached;
 
 typedef struct {
@@ -35,3 +37,14 @@ wiki_cached *wiki_cache_put(wiki_cache *c, const char *lang, const char *title, 
 // Free the oldest entry to make room (a view that ran out of memory); the newest one stays.
 // True when one was freed.
 bool wiki_cache_shrink(wiki_cache *c);
+
+// A section-by-section article (17.15f): the cache takes ws (also freed on failure) and holds the
+// parts loaded so far; as they arrive, call wiki_cache_grown. Same replacing and eviction as put.
+wiki_cached *wiki_cache_put_sections(wiki_cache *c, const char *lang, const char *title, const char *display,
+                                     const char *other, wiki_sections *ws);
+// Update e's byte count after its parts changed.
+void wiki_cache_grown(wiki_cached *e);
+// The entry for (lang, title) without making it newest; NULL when absent.
+wiki_cached *wiki_cache_peek(wiki_cache *c, const char *lang, const char *title);
+// Forget the entry for (lang, title), if there is one.
+void wiki_cache_remove(wiki_cache *c, const char *lang, const char *title);

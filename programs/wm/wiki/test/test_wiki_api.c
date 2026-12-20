@@ -185,8 +185,39 @@ static void test_search_random(void)
     CHECK(wiki_read_random("[", 1, t, sizeof t, err, sizeof err) == -1);
 }
 
+static void test_outline(void)
+{
+    char url[WIKI_URL_MAX];
+    CHECK(wiki_url_outline(url, sizeof url, "en", "Mars bar") == 0);
+    CHECK(strstr(url, "action=parse&page=Mars_bar") != NULL && strstr(url, "prop=sections%7Clanglinks%7Cdisplaytitle") != NULL);
+    CHECK(strstr(url, "prop=text") == NULL && strstr(url, "redirects=1") != NULL);
+    CHECK(wiki_url_section(url, sizeof url, "pt", "Mars bar", 12) == 0);
+    CHECK(strstr(url, "pt.wikipedia.org") != NULL && strstr(url, "&section=12&prop=text") != NULL);
+    CHECK(strstr(url, "disableeditsection=1") != NULL);
+    CHECK(wiki_url_section(url, sizeof url, "en", "Mars bar", -1) == -1);
+
+    size_t len;
+    char *j = fixture("outline.json", &len);
+    wiki_article a;
+    char err[WIKI_ERR_MAX];
+    CHECK(j != NULL && wiki_read_outline(j, len, &a, err, sizeof err) == 0);
+    CHECK(strcmp(a.title, "Mars bar") == 0 && a.html_len == 0 && a.html[0] == '\0');
+    CHECK(a.nsections == 15 && a.sections[0].index == 1 && a.sections[6].level == 3);
+    CHECK(wiki_article_lang(&a, "de") != NULL);
+    wiki_article_free(&a);
+    CHECK(wiki_read_parse(j, len, &a, err, sizeof err) == -1);   // a whole-article answer needs the text
+    free(j);
+
+    j = fixture("section.json", &len);
+    CHECK(j != NULL && wiki_read_parse(j, len, &a, err, sizeof err) == 0);
+    CHECK(strstr(a.html, "<h2 id=\"Sizes\">") != NULL && a.nsections == 0);
+    wiki_article_free(&a);
+    free(j);
+}
+
 int main(void)
 {
+    test_outline();
     test_search_random();
     test_urls();
     test_parse();

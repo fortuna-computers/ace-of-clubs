@@ -27,6 +27,13 @@ typedef struct {
     wiki_entry want;
     wiki_nav nav;
     long long t_start;            // ms, when it was asked for
+    // Section-by-section loading (17.15f): the article in the cache (language, title) whose parts
+    // this tab loads; the part being fetched and the part asked for next (both part + 1, 0: none);
+    // the heading to scroll to when that part arrives.
+    char sec_lang[WIKI_LANG_MAX];
+    char sec_title[WIKI_TITLE_MAX];
+    int sec_busy, sec_want;
+    char sec_anchor[WIKI_TITLE_MAX];
     struct {                      // the last article's timing line
         long long fetch, json, clean;
         size_t raw, cleaned;

@@ -57,6 +57,21 @@ int main(void)
     CHECK(!wiki_cache_shrink(&c) && c.n == 1);
     wiki_cache_free(&c);
     CHECK(c.n == 0 && !wiki_cache_shrink(&c));
+    // Section-by-section entries own their parts; their size follows what is loaded.
+    wiki_section api[] = { { 2, (char *)"One", (char *)"One", 1 } };
+    wiki_sections *ws = wiki_sections_new(api, 1, "en");
+    wiki_cached *s = wiki_cache_put_sections(&c, "en", "S", "S", "", ws);
+    CHECK(s != NULL && s->html == NULL && s->secs == ws && s->len == 0);
+    wiki_sections_set(ws, 0, blob(100), 100);
+    wiki_cache_grown(s);
+    CHECK(wiki_cache_peek(&c, "en", "S")->len == 100);
+    wiki_cache_put(&c, "en", "T", "T", "", blob(5), 5);
+    CHECK(wiki_cache_peek(&c, "en", "S") == s && wiki_cache_peek(&c, "en", "Z") == NULL);   // peek does not reorder
+    CHECK(wiki_cache_put_sections(&c, "en", "U", "U", "", NULL) == NULL);
+    wiki_cache_remove(&c, "en", "S");
+    CHECK(wiki_cache_peek(&c, "en", "S") == NULL && wiki_cache_peek(&c, "en", "T") != NULL);
+    wiki_cache_remove(&c, "en", "nothing");
+    wiki_cache_free(&c);
     if (fails == 0)
         printf("test_wiki_cache: ok\n");
     return fails != 0;

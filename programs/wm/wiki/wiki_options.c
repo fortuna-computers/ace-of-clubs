@@ -62,7 +62,7 @@ bool wiki_options_dialog(ui_window *owner, wiki_options *o)
     d.lang[0] = ui_radio_new(g1, 12, 8, 0, 20, "English");
     d.lang[1] = ui_radio_new(g1, 130, 8, 0, 20, "Portuguese");
     d.load[0] = ui_radio_new(g2, 12, 8, 0, 20, "Whole article");
-    d.load[1] = ui_radio_new(g2, 12, 32, 0, 20, "Section by section (not yet)");
+    d.load[1] = ui_radio_new(g2, 12, 32, 0, 20, "Section by section");
     d.images = ui_check_new(d.dlg, 16, 152, 0, 20, "Show pictures (not yet)");
     ui_widget *ok = ui_button_new(d.dlg, 124, 184, 80, 26, "OK");
     ui_widget *cancel = ui_button_new(d.dlg, 212, 184, 80, 26, "Cancel");
@@ -71,7 +71,6 @@ bool wiki_options_dialog(ui_window *owner, wiki_options *o)
     ui_radio_set(d.lang[strcmp(o->lang, "pt") == 0 ? 1 : 0]);
     ui_radio_set(d.load[o->sections ? 1 : 0]);
     ui_check_set(d.images, o->images);
-    ui_widget_enable(d.load[1], false);   // 17.15f
     ui_widget_enable(d.images, false);    // 17.15e
     ui_on(ok, UI_CLICKED, on_ok, NULL);
     ui_on(cancel, UI_CLICKED, on_cancel, NULL);

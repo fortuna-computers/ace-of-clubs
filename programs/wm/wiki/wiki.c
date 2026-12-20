@@ -31,6 +31,7 @@
 #include "wiki_clean.h"
 #include "wiki_hist.h"
 #include "wiki_options.h"
+#include "wiki_sections.h"
 #include "wiki_tabs.h"
 
 #define WEB_PROG "/sys/wm/web"
@@ -41,6 +42,7 @@
 #define SUGGEST_MS 300
 #define SUGGEST_MIN 2          // characters before suggestions are asked for
 #define FETCH_MAX (4 << 20)    // an answer is cut at 4 MB
+#define SECTION_MS 250         // how often the shown article is checked for sections to load
 #define TAB_LABEL_CHARS 22     // a tab's text is cut to this many characters
 
 #define HID_BACKSPACE 0x2A
@@ -53,7 +55,7 @@
 
 // A request's tag: kind (4 bits), the tab's id (8 bits; 0 for suggestions, which belong to the
 // window) and a sequence (19 bits) that changes with each ask, so an old answer is told apart.
-enum { TAG_ARTICLE = 1, TAG_SUGGEST = 2, TAG_SEARCH = 3, TAG_RANDOM = 4 };
+enum { TAG_ARTICLE = 1, TAG_SUGGEST = 2, TAG_SEARCH = 3, TAG_RANDOM = 4, TAG_OUTLINE = 5, TAG_SECTION = 6 };
 #define SEQ_MASK 0x7FFFFu
 #define MAKE_TAG(kind, id, seq) ((int)((kind) | ((unsigned)(id) << 4) | (((seq) & SEQ_MASK) << 12)))
 
@@ -78,6 +80,7 @@ static struct {
     wiki_cache cache;     // cleaned HTML of the last articles (owns it)
     wiki_options opts;
     list_mode mode;
+    bool outline_rows;    // the contents rows come from the sections outline (data = its index)
     bool show_list;
     // The fetches.
     http_pool *pool;
@@ -86,6 +89,7 @@ static struct {
     // Suggestions.
     unsigned suggest_seq;
     int suggest_timer;
+    int last_scroll;      // the scroll the sections check last saw (-1: look again)
     ui_find_req find;
     bool has_find;
 } app;
@@ -219,10 +223,23 @@ static void set_title(void)
 
 // ---- The left list: contents or suggestions -----------------------------------------------------
 
+static wiki_sections *tab_secs(wiki_tab *t);
+
 static void fill_contents(void)
 {
     app.mode = LIST_CONTENTS;
     ui_list_clear(app.list);
+    wiki_sections *ws = tab_secs(app.tab);
+    app.outline_rows = ws != NULL;
+    if (ws != NULL) {   // the outline, not the headings the view has laid out so far
+        for (int i = 0; i < ws->noutline; i++) {
+            char row[WIKI_TITLE_MAX];
+            int indent = ws->outline[i].level > 2 ? (ws->outline[i].level - 2) * 2 : 0;
+            snprintf(row, sizeof row, "%*s%s", indent, "", ws->outline[i].text);
+            ui_list_add(app.list, row, i);
+        }
+        return;
+    }
     int n = ui_view_heading_count(app.view);
     for (int i = 0; i < n; i++) {
         int level;
@@ -319,7 +336,7 @@ static void tstatus(const wiki_tab *t, const char *fmt, ...)
 static bool others_loading(const wiki_tab *t)
 {
     for (int i = 0; i < app.tabs.n; i++)
-        if (app.tabs.t[i] != t && app.tabs.t[i]->loading)
+        if (app.tabs.t[i] != t && (app.tabs.t[i]->loading || app.tabs.t[i]->sec_busy))
             return true;
     return false;
 }
@@ -357,6 +374,37 @@ static void view_message(const char *md)
 {
     ui_view_set_markdown(app.view, md, strlen(md));
     fill_contents();
+}
+
+static void sec_request(wiki_tab *t, int part);
+static void sec_pump(wiki_tab *t);
+
+// The parts of the article t shows, when it was loaded section by section and the cache still has
+// it (NULL: a whole article, a results page, or one the cache let go).
+static wiki_sections *tab_secs(wiki_tab *t)
+{
+    wiki_entry *e = wiki_hist_cur(&t->hist);
+    if (e == NULL || e->search)
+        return NULL;
+    wiki_cached *c = wiki_cache_peek(&app.cache, e->lang, e->title);
+    return c != NULL ? c->secs : NULL;
+}
+
+// Scroll the view to the heading anchor in t's page. 0: done. 1: its section is not loaded yet:
+// the view went to its placeholder, and the scroll is finished when the part arrives. -1: no such
+// heading.
+static int go_anchor(wiki_tab *t, const char *anchor)
+{
+    wiki_sections *ws = tab_secs(t);
+    int part = ws != NULL ? wiki_sections_part_of(ws, anchor) : -1;
+    if (part >= 0 && !wiki_sections_loaded(ws, part)) {
+        ui_view_scroll_to_anchor(app.view, anchor);   // the placeholder's heading, when it is a level-2 one
+        snprintf(t->sec_anchor, sizeof t->sec_anchor, "%s", anchor);
+        ws->part[part].failed = false;
+        sec_request(t, part);
+        return 1;
+    }
+    return ui_view_scroll_to_anchor(app.view, anchor) == 0 ? 0 : -1;
 }
 
 // A page arrived for t (an article's cleaned HTML, or a results page): it joins t's history the
@@ -397,7 +445,7 @@ static void show_page(wiki_tab *t, const char *title, bool search, const char *d
     if (shown) {
         // An anchor wins when the page is new; coming back, where it was left does.
         if (cur->anchor[0] != '\0' && (t->nav == NAV_NEW || cur->scroll == 0)) {
-            if (ui_view_scroll_to_anchor(app.view, cur->anchor) != 0)
+            if (go_anchor(t, cur->anchor) < 0)
                 status("No section \"%s\" in %s", cur->anchor, title);
         } else {
             ui_view_set_scroll(app.view, cur->scroll);
@@ -417,6 +465,31 @@ static void show_page(wiki_tab *t, const char *title, bool search, const char *d
     }
 }
 
+// Show the cached article c in t: its HTML, or for a sectioned one the page built from the parts
+// loaded so far. c is not used after the call (the cache may give back entries to make room).
+static void show_cached(wiki_tab *t, wiki_cached *c)
+{
+    if (c->secs == NULL) {
+        show_page(t, c->title, false, c->display, c->other, c->html, c->len);
+        return;
+    }
+    snprintf(t->sec_lang, sizeof t->sec_lang, "%s", c->lang);
+    snprintf(t->sec_title, sizeof t->sec_title, "%s", c->title);
+    char title[WIKI_TITLE_MAX], display[WIKI_TITLE_MAX], other[WIKI_TITLE_MAX];
+    snprintf(title, sizeof title, "%s", c->title);
+    snprintf(display, sizeof display, "%s", c->display);
+    snprintf(other, sizeof other, "%s", c->other);
+    size_t len;
+    char *page = wiki_sections_html(c->secs, &len);
+    if (page == NULL) {
+        tstatus(t, "Can't show %s: out of memory", title);
+        return;
+    }
+    show_page(t, title, false, display, other, page, len);
+    free(page);
+    app.last_scroll = -1;
+}
+
 // Ask for the page in entry (its scroll and anchor are where to put it when it arrives) for
 // tab t: from the cache when it is there, else from the API.
 static void load(wiki_tab *t, const wiki_entry *want, wiki_nav nav)
@@ -432,6 +505,8 @@ static void load(wiki_tab *t, const wiki_entry *want, wiki_nav nav)
         http_fetch_clear(app.fetch);   // stale answers never land
     app.suggest_seq++;                 // suggestions are dropped too
     t->loading = false;
+    t->sec_busy = t->sec_want = 0;
+    t->sec_anchor[0] = '\0';
     t->want = *want;
     t->nav = nav;
     t->seq++;
@@ -439,11 +514,17 @@ static void load(wiki_tab *t, const wiki_entry *want, wiki_nav nav)
         wiki_cached *c = wiki_cache_get(&app.cache, want->lang, want->title);
         if (c != NULL) {
             t->tm.cached = true;
-            show_page(t, c->title, false, c->display, c->other, c->html, c->len);
+            show_cached(t, c);
+            sec_pump(t);
             return;
         }
     }
-    int tag = MAKE_TAG(want->search ? TAG_SEARCH : TAG_ARTICLE, t->id, t->seq);
+    bool by_sections = app.opts.sections && !want->search;
+    if (by_sections && wiki_url_outline(url, sizeof url, want->lang, want->title) != 0) {
+        tstatus(t, "Can't open \"%s\": the title is too long", want->title);
+        return;
+    }
+    int tag = MAKE_TAG(want->search ? TAG_SEARCH : by_sections ? TAG_OUTLINE : TAG_ARTICLE, t->id, t->seq);
     int err = http_fetch_add(app.fetch, url, tag);
     if (err != 0 && errno == ENOMEM && wiki_cache_shrink(&app.cache))
         err = http_fetch_add(app.fetch, url, tag);
@@ -682,6 +763,214 @@ static void got_article(wiki_tab *t, http_fetch_result *r)
     wiki_article_free(&art);
 }
 
+// ---- Section by section (17.15f) ----------------------------------------------------------------
+
+// Fetch part i of the article t is bound to (sec_lang, sec_title). False when it cannot start.
+static bool sec_fetch(wiki_tab *t, const wiki_sections *ws, int i)
+{
+    char url[WIKI_URL_MAX];
+    if (wiki_url_section(url, sizeof url, t->sec_lang, t->sec_title, ws->part[i].index) != 0
+        || http_fetch_add(app.fetch, url, MAKE_TAG(TAG_SECTION, t->id, t->seq)) != 0) {
+        tstatus(t, "Can't start the fetch: %s", strerror(errno));
+        return false;
+    }
+    t->sec_busy = i + 1;
+    t->t_start = now_ms();
+    if (i > 0)
+        tstatus(t, "Loading section %s...", ws->part[i].heading);
+    return true;
+}
+
+// The first part that is not loaded and whose heading is at or below the top of the view and
+// within one view height under its bottom: -1 when none. A part above the reader's position is
+// left alone (it would push the page down); it has its link. The place of a heading is found by
+// scrolling to it and back: the view has no call for it, and nothing is painted in between.
+static int sec_near(wiki_tab *t, const wiki_sections *ws)
+{
+    int saved = ui_view_scroll(app.view), vh;
+    ui_widget_rect(app.view, NULL, NULL, NULL, &vh);
+    int found = -1;
+    for (int i = 1; i < ws->nparts && found < 0; i++) {
+        if (ws->part[i].html != NULL || ws->part[i].failed)
+            continue;
+        ui_view_scroll_to_anchor(app.view, ws->part[i].anchor);
+        int y = ui_view_scroll(app.view);
+        if (y >= saved && y < saved + 2 * vh)
+            found = i;
+    }
+    ui_view_set_scroll(app.view, saved);
+    (void)t;
+    return found;
+}
+
+// Start the next part to load for t, one at a time: the one asked for, else (for the shown tab)
+// one near the reader.
+static void sec_pump(wiki_tab *t)
+{
+    if (t->sec_busy || t->loading)
+        return;
+    wiki_sections *ws = tab_secs(t);
+    if (ws == NULL)
+        return;
+    int part = -1;
+    if (t->sec_want > 0) {
+        part = t->sec_want - 1;
+        t->sec_want = 0;
+        if (part >= ws->nparts || wiki_sections_loaded(ws, part))
+            part = -1;
+    }
+    if (part < 0 && t == app.tab)
+        part = sec_near(t, ws);
+    if (part >= 0)
+        sec_fetch(t, ws, part);
+}
+
+static void sec_request(wiki_tab *t, int part)
+{
+    t->sec_want = part + 1;
+    sec_pump(t);
+}
+
+// Every SECTION_MS: the shown article may need a part the reader is coming to.
+static void sec_tick(int id, void *user)
+{
+    (void)id;
+    (void)user;
+    wiki_tab *t = app.tab;
+    if (t == NULL || t->sec_busy || t->loading)
+        return;
+    int y = ui_view_scroll(app.view);
+    if (y == app.last_scroll)
+        return;   // nothing moved since the last look
+    app.last_scroll = y;
+    sec_pump(t);
+}
+
+static void got_outline(wiki_tab *t, http_fetch_result *r)
+{
+    t->tm.cached = false;
+    if (fetch_failed(t, r, t->want.title)) {
+        t->loading = false;
+        return;
+    }
+    long long t0 = now_ms();
+    wiki_article art;
+    char err[WIKI_ERR_MAX];
+    int rc = wiki_read_outline(r->body != NULL ? r->body : "", r->len, &art, err, sizeof err);
+    if (rc == -2 && strcmp(err, "missingtitle") == 0) {
+        wiki_entry e = t->want;   // no such article: the results page for the same text
+        e.search = true;
+        e.anchor[0] = '\0';
+        load(t, &e, t->nav);
+        return;
+    }
+    if (rc != 0) {
+        t->loading = false;
+        tstatus(t, "Can't read %s: %s", t->want.title, err);
+        return;
+    }
+    t->tm.json = now_ms() - t0;
+    t->tm.clean = 0;
+    wiki_sections *ws = wiki_sections_new(art.sections, art.nsections, t->want.lang);
+    const wiki_langlink *ol = wiki_article_lang(&art, other_lang(t->want.lang));
+    wiki_cached *c = wiki_cache_put_sections(&app.cache, t->want.lang, art.title,
+                                             art.display[0] != '\0' ? art.display : art.title,
+                                             ol != NULL ? ol->title : "", ws);
+    if (c == NULL) {
+        t->loading = false;
+        tstatus(t, "Can't keep %s: out of memory", art.title);
+        wiki_article_free(&art);
+        return;
+    }
+    snprintf(t->sec_lang, sizeof t->sec_lang, "%s", t->want.lang);
+    snprintf(t->sec_title, sizeof t->sec_title, "%s", art.title);
+    wiki_article_free(&art);
+    if (!sec_fetch(t, ws, 0)) {   // the lead
+        t->loading = false;
+        wiki_cache_remove(&app.cache, t->sec_lang, t->sec_title);
+    }
+}
+
+// A part arrived. The first one (t is still loading) is the lead: the article opens with it.
+// Later ones grow the page in place: the view's scroll stays where it was.
+static void got_section(wiki_tab *t, http_fetch_result *r)
+{
+    int part = t->sec_busy - 1;
+    bool lead = t->loading;
+    t->sec_busy = 0;
+    wiki_cached *c = wiki_cache_get(&app.cache, t->sec_lang, t->sec_title);
+    wiki_sections *ws = c != NULL ? c->secs : NULL;
+    if (ws == NULL || part < 0 || part >= ws->nparts) {   // the cache gave the article back
+        t->loading = false;
+        tstatus(t, "Can't keep %s: out of memory", t->sec_title);
+        return;
+    }
+    char what[WIKI_TITLE_MAX];
+    snprintf(what, sizeof what, "%s", part > 0 ? ws->part[part].heading : t->sec_title);
+    wiki_article art;
+    char err[WIKI_ERR_MAX];
+    long long t0 = now_ms();
+    bool ok = !fetch_failed(t, r, what);   // says why on the status line
+    if (ok && wiki_read_parse(r->body != NULL ? r->body : "", r->len, &art, err, sizeof err) != 0) {
+        tstatus(t, "Can't read %s: %s", what, err);
+        ok = false;
+    }
+    if (!ok) {
+        if (lead) {   // an article with no lead is no article
+            t->loading = false;
+            wiki_cache_remove(&app.cache, t->sec_lang, t->sec_title);
+        } else {
+            ws->part[part].failed = true;   // scrolling does not retry; its link does
+        }
+        return;
+    }
+    t->tm.json += now_ms() - t0;
+    t0 = now_ms();
+    size_t clen = 0;
+    char *clean = wiki_clean(art.html, art.html_len, t->sec_lang, &clen);
+    if (clean == NULL) {   // out of memory: the raw HTML is better than nothing
+        clean = art.html;
+        clen = art.html_len;
+        art.html = NULL;
+    }
+    t->tm.clean += now_ms() - t0;
+    t->tm.raw = art.html_len;
+    t->tm.cleaned = clen;
+    size_t raw = art.html_len;
+    wiki_article_free(&art);
+    if (part > 0)
+        fprintf(stderr, "wiki: %s section %d \"%s\" fetch %lld ms (%zu KB -> %zu KB)\n", t->sec_title, part, what,
+                now_ms() - t->t_start, raw / 1024, clen / 1024);
+    wiki_sections_set(ws, part, clean, clen);
+    wiki_cache_grown(c);
+    app.last_scroll = -1;
+    if (lead) {
+        t->loading = false;
+        t->tm.fetch = now_ms() - t->t_start;
+        show_cached(t, c);
+    } else if (t == app.tab) {
+        size_t len;
+        char *page = wiki_sections_html(ws, &len);
+        if (page != NULL) {
+            int old = ui_view_scroll(app.view);
+            if (set_html(page, len) == 0) {
+                ui_view_set_scroll(app.view, old);
+                if (t->sec_anchor[0] != '\0' && wiki_sections_part_of(ws, t->sec_anchor) == part) {
+                    ui_view_scroll_to_anchor(app.view, t->sec_anchor);
+                    t->sec_anchor[0] = '\0';
+                }
+            } else {
+                tstatus(t, "Can't show %s: %s", what, strerror(errno));
+            }
+            free(page);
+        }
+        int first;
+        int missing = wiki_sections_missing(ws, &first);
+        tstatus(t, "%s: %s loaded%s", t->title, what, missing > 0 ? "" : " (all sections)");
+    }
+    sec_pump(t);
+}
+
 static void got_search(wiki_tab *t, http_fetch_result *r)
 {
     t->loading = false;
@@ -745,13 +1034,18 @@ static void on_fetch(int fd, short revents, void *user)
                 got_suggest(&r);
         } else {
             wiki_tab *t = wiki_tabs_find(&app.tabs, (int)id);   // NULL: the tab was closed
-            if (t != NULL && t->loading && seq == (t->seq & SEQ_MASK)) {
+            if (t != NULL && kind == TAG_SECTION) {   // the lead comes while the tab is still loading
+                if (t->sec_busy && seq == (t->seq & SEQ_MASK))
+                    got_section(t, &r);
+            } else if (t != NULL && t->loading && seq == (t->seq & SEQ_MASK)) {
                 if (kind == TAG_ARTICLE)
                     got_article(t, &r);
                 else if (kind == TAG_SEARCH)
                     got_search(t, &r);
                 else if (kind == TAG_RANDOM)
                     got_random(t, &r);
+                else if (kind == TAG_OUTLINE)
+                    got_outline(t, &r);
             }
         }
         free(r.body);
@@ -812,8 +1106,16 @@ static void on_list_changed(ui_widget *w, int event, void *arg, void *user)
         return;   // a suggestion opens on Enter or a double click, not on every arrow key
     int row = ui_list_selected(app.list);
     const char *anchor;
-    if (row >= 0 && ui_view_heading(app.view, (int)ui_list_data(app.list, row), NULL, NULL, &anchor) == 0)
+    if (row < 0)
+        return;
+    if (app.outline_rows) {
+        wiki_sections *ws = tab_secs(app.tab);
+        int i = (int)ui_list_data(app.list, row);
+        if (ws != NULL && i < ws->noutline)
+            go_anchor(app.tab, ws->outline[i].anchor);
+    } else if (ui_view_heading(app.view, (int)ui_list_data(app.list, row), NULL, NULL, &anchor) == 0) {
         ui_view_scroll_to_anchor(app.view, anchor);
+    }
 }
 
 static void on_list_activate(ui_widget *w, int event, void *arg, void *user)
@@ -844,9 +1146,22 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     const char *href = link->target;
     bool new_tab = (link->mods & UI_MOD_CTRL) != 0 || link->button == UI_BUTTON_MIDDLE;
     char title[WIKI_TITLE_MAX], anchor[WIKI_TITLE_MAX];
+    int part = wiki_sections_link(href);
+    if (part >= 0) {   // a "Load section" placeholder
+        wiki_sections *ws = tab_secs(app.tab);
+        if (ws == NULL || part >= ws->nparts) {
+            status("This article's sections are gone from memory: open it again");
+            return;
+        }
+        ws->part[part].failed = false;
+        sec_request(app.tab, part);
+        if (app.tab->sec_busy == part + 1 && part > 0)
+            status("Loading section %s...", ws->part[part].heading);
+        return;
+    }
     switch (wiki_classify_link(href, title, sizeof title, anchor, sizeof anchor)) {
     case WIKI_LINK_ANCHOR:
-        if (ui_view_scroll_to_anchor(app.view, anchor) != 0)
+        if (go_anchor(app.tab, anchor) < 0)
             status("No section \"%s\"", anchor);
         break;
     case WIKI_LINK_ARTICLE:
@@ -876,7 +1191,13 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
 
 static void find_run(const ui_find_req *r)
 {
-    if (ui_view_find(app.view, r->what, r->flags) != 1)
+    if (ui_view_find(app.view, r->what, r->flags) == 1)
+        return;
+    wiki_sections *ws = tab_secs(app.tab);
+    int missing = ws != NULL ? wiki_sections_missing(ws, NULL) : 0;
+    if (missing > 0)
+        status("Not found: %s (find: %d section%s not loaded)", r->what, missing, missing == 1 ? "" : "s");
+    else
         status("Not found: %s", r->what);
 }
 
@@ -930,7 +1251,12 @@ static void open_selection_in_new_tab(void)
     }
     const char *anchor;
     wiki_entry *e = wiki_hist_cur(&app.tab->hist);
-    if (e != NULL && !e->search && ui_view_heading(app.view, (int)ui_list_data(app.list, row), NULL, NULL, &anchor) == 0)
+    wiki_sections *ws = app.outline_rows ? tab_secs(app.tab) : NULL;
+    int i = (int)ui_list_data(app.list, row);
+    if (e != NULL && !e->search && ws != NULL && i < ws->noutline)
+        open_in_new_tab(e->title, ws->outline[i].anchor);
+    else if (e != NULL && !e->search && !app.outline_rows
+             && ui_view_heading(app.view, i, NULL, NULL, &anchor) == 0)
         open_in_new_tab(e->title, anchor);
     else
         status("Nothing to open from this list");
@@ -1022,6 +1348,15 @@ static int root_proc(ui_widget *w, int msg, void *arg)
         if (k->hid == HID_ESC && k->mods == 0) {
             if (app.tab->loading) {
                 stop_loading(app.tab);
+                status("Stopped");
+            } else if (app.tab->sec_busy) {   // a part on its way: not asked for again by scrolling
+                wiki_sections *ws = tab_secs(app.tab);
+                if (ws != NULL && app.tab->sec_busy <= ws->nparts)
+                    ws->part[app.tab->sec_busy - 1].failed = true;
+                app.tab->sec_busy = app.tab->sec_want = 0;
+                app.tab->seq++;
+                if (!others_loading(app.tab))
+                    http_fetch_clear(app.fetch);
                 status("Stopped");
             } else if (app.mode == LIST_SUGGEST) {
                 fill_contents();
@@ -1137,6 +1472,7 @@ static bool build(void)
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     ui_timer(1000, true, reap, NULL);
+    ui_timer(SECTION_MS, true, sec_tick, NULL);
     ui_widget_show(app.tabbar, false);
     layout(w, h);
     layout_panes();
@@ -1154,6 +1490,7 @@ int main(int argc, char **argv)
         return 1;
     }
     app.suggest_timer = -1;
+    app.last_scroll = -1;
     wiki_options_load(&app.opts);
     snprintf(app.last_lang, sizeof app.last_lang, "%s", app.opts.lang);
     wiki_tabs_init(&app.tabs);

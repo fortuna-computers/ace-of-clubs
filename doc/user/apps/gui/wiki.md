@@ -68,8 +68,19 @@ config set wiki lang pt
   language and switches to the other), opens the same article in the other language through its
   language link, as a new history entry. It is greyed out when the article has no such version;
   with no article open (or a results page) it only changes the language of the next search.
-- **Wiki > Options**: the language at start, and the load mode and pictures (both shown greyed
-  out: they come later). Saved in `[wiki]` as `lang`, `load` and `images`.
+- **Wiki > Options**: the language at start, how articles load (whole, or section by section) and
+  pictures (shown greyed out: they come later). Saved in `[wiki]` as `lang`, `load` and `images`;
+  the load mode applies to the next article opened.
+- **Section by section** (`load = sections`): a long article opens with only its lead. The
+  contents list shows every section from the start; each level-2 section is a heading with a
+  "Load section" link until it is loaded. A section loads when you click its entry in the contents,
+  follow its link (or a `#section` link into it), or scroll to within one window height of its
+  heading (the check runs four times a second and only looks at sections below the top of the
+  window, so the page never moves under you). One section loads at a time, with its subsections;
+  Esc stops it, and a section that failed or was stopped loads only from its link. Find searches
+  what is loaded: when it finds nothing and sections are missing, the status line says how many.
+  The loaded parts stay in the article cache with the rest of the article. References, External
+  links and the other source-list sections are left out, as in the whole mode.
 - **Status line**: what is loading, "No article named TITLE" when there is none, or an error.
 
 Pictures show as their alternative text. The article is cleaned before it is shown: edit links,
@@ -79,7 +90,8 @@ in Portuguese Referências, Notas, Ligações externas, Bibliografia, Leitura ad
 are dropped, and a formula shows as its source text. The last five articles (1 MB in all) are
 kept, so Back, Forward and opening a title seen lately are instant. A line on stderr times a
 load: `wiki: TITLE fetch N ms (K KB) json N ms clean N ms (K KB -> K KB) layout N ms`, or
-`wiki: TITLE cached (K KB) layout N ms`.
+`wiki: TITLE cached (K KB) layout N ms`. In section mode the first line covers the outline and the
+lead, and each section adds `wiki: TITLE section N "HEADING" fetch N ms (K KB -> K KB)`.
 
 The request names the program in its `User-Agent` (`AceWiki/1.0`), as Wikimedia asks of API
 clients.

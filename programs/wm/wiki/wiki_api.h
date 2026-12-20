@@ -17,6 +17,10 @@
 // Each writes into out; 0, or -1 when it does not fit or lang/text is empty. Spaces in a title
 // become `_` first, as the site does; every other byte outside A-Za-z0-9-_.~ is %XX.
 int wiki_url_parse(char *out, size_t size, const char *lang, const char *title);
+// The article's outline without its text (sections, langlinks, displaytitle), and one section's
+// text by its API index (section=N includes its subsections) for section-by-section loading.
+int wiki_url_outline(char *out, size_t size, const char *lang, const char *title);
+int wiki_url_section(char *out, size_t size, const char *lang, const char *title, int index);
 int wiki_url_suggest(char *out, size_t size, const char *lang, const char *text);
 // Full-text search (20 hits with snippets) and one random article of the main namespace.
 int wiki_url_search(char *out, size_t size, const char *lang, const char *text);
@@ -43,6 +47,8 @@ typedef struct {
 // (err says what: bad JSON, or the member that is missing). -2: the API answered with an
 // error; err holds its code ("missingtitle"). *out is zeroed on failure.
 int wiki_read_parse(const char *json, size_t len, wiki_article *out, char *err, size_t err_size);
+// As wiki_read_parse for an answer without parse.text (wiki_url_outline's): html is "".
+int wiki_read_outline(const char *json, size_t len, wiki_article *out, char *err, size_t err_size);
 void wiki_article_free(wiki_article *a);
 
 // The title in the other language: a pointer into a's langlinks, NULL when there is none.

@@ -70,6 +70,21 @@ int wiki_url_parse(char *out, size_t size, const char *lang, const char *title)
                  "&disableeditsection=1&disabletoc=1&disablelimitreport=1");
 }
 
+int wiki_url_outline(char *out, size_t size, const char *lang, const char *title)
+{
+    return build(out, size, lang, "action=parse&page=", title,
+                 "&prop=sections%7Clanglinks%7Cdisplaytitle&redirects=1");
+}
+
+int wiki_url_section(char *out, size_t size, const char *lang, const char *title, int index)
+{
+    char suffix[128];
+    if (index < 0)
+        return -1;
+    snprintf(suffix, sizeof suffix, "&section=%d&prop=text&disableeditsection=1&disablelimitreport=1", index);
+    return build(out, size, lang, "action=parse&page=", title, suffix);
+}
+
 int wiki_url_suggest(char *out, size_t size, const char *lang, const char *text)
 {
     return build(out, size, lang, "action=opensearch&search=", text, "&limit=10&namespace=0");
@@ -182,7 +197,7 @@ void wiki_article_free(wiki_article *a)
     memset(a, 0, sizeof *a);
 }
 
-int wiki_read_parse(const char *json, size_t len, wiki_article *out, char *err, size_t err_size)
+static int read_parse(const char *json, size_t len, bool need_text, wiki_article *out, char *err, size_t err_size)
 {
     memset(out, 0, sizeof *out);
     cJSON *root = cJSON_ParseWithLengthOpts(json, len, NULL, 0);
@@ -200,6 +215,8 @@ int wiki_read_parse(const char *json, size_t len, wiki_article *out, char *err, 
     const cJSON *p = cJSON_GetObjectItemCaseSensitive(root, "parse");
     const char *title = str_of(p, "title");
     const char *html = str_of(p, "text");
+    if (!need_text && html == NULL)
+        html = "";
     if (!cJSON_IsObject(p) || title == NULL || html == NULL) {
         set_err(err, err_size, "the answer has no %s",
                 !cJSON_IsObject(p) ? "parse" : title == NULL ? "parse.title" : "parse.text");
@@ -252,6 +269,16 @@ int wiki_read_parse(const char *json, size_t len, wiki_article *out, char *err, 
     }
     cJSON_Delete(root);
     return 0;
+}
+
+int wiki_read_parse(const char *json, size_t len, wiki_article *out, char *err, size_t err_size)
+{
+    return read_parse(json, len, true, out, err, err_size);
+}
+
+int wiki_read_outline(const char *json, size_t len, wiki_article *out, char *err, size_t err_size)
+{
+    return read_parse(json, len, false, out, err, err_size);
 }
 
 const wiki_langlink *wiki_article_lang(const wiki_article *a, const char *lang)

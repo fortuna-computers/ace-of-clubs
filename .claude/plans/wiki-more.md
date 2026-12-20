@@ -11,6 +11,34 @@ visible part, with `src` as written and a box `max_w x max_h` (`sdk/ui/ui_view.h
 images in table cells (infoboxes) are never asked for and show `[alt]`, and a view has at
 most 192 KB of card memory for pictures. So the program only answers requests.
 
+**Resume from the stash.** A 2026-12-20 queue run built steps 1-5 (see `.claude/QUEUE_REPORT.md`
+"17.15e") and stashed them as `queue: 17.15e skipped` (the newest one of that name; an older
+stash has the same name, so check `git stash show` lists `wiki_imgcache.c`). On the board every picture failed
+with EMFILE: wiki holds about 15-16 fds when the first picture is asked for. So do step 0
+first, in the kernel, then `git stash apply` the work and check it on the board.
+
+0. Raise the limits: processes.md "fds per process: 32 (17.15e)" and networking.md "Socket
+   and TLS limits (17.15e)". Its own commit, before the wiki work.
+   - `kernel/proc.h:48` `PROC_FILES_MAX` 32; `kernel/net.h:212` `NET_TLS_MAX` 12;
+     `kernel/sdkconfig.defaults`: `CONFIG_LWIP_MAX_SOCKETS=24`, add
+     `CONFIG_LWIP_MAX_ACTIVE_TCP=24`, and fix their comment (it says 16 and 16). The build's
+     sdkconfig is `build/sdkconfig` and is not regenerated from the defaults: run
+     `make` after `rm build/sdkconfig` (or `make fullclean`) and check the three values
+     in `build/config/sdkconfig.h`.
+   - Visibility: kshell's (or `ps`'s, whichever is less code) output gains a line with
+     how many of ESP-IDF's 64 descriptors are in use (files / sockets), so the split can be
+     sized from a measurement later. Check first whether ESP-IDF exposes it
+     (`esp_vfs_dump_fds` exists in `components/vfs`); don't reach into its private table.
+   - Tests: `test/board/test_tls.py:250` holds 4 + 4 then expects ENFILE: make it 6 + 6.
+     A board check that a process can open 29 files (fds 3..31) and the 30th gives EMFILE
+     (find the existing EMFILE test first: `grep -rn EMFILE test/board`). Run the battery
+     files that use poll, dup2, sockets and TLS (`grep -l` them), plus `boot`.
+   - Docs (all say 16 fds, 16 sockets or 8 sessions): `doc/internals/networking.md:35,45`,
+     `doc/developer/posix/socket.md:16`, `doc/user/oddities.md:31`,
+     `doc/user/troubleshooting.md:46` (the tree walk depth), `doc/user/files.md:56`,
+     `doc/user/apps/shell/sshd.md:57`, `doc/internals/modules/kernel-proc.md`; also
+     `grep -rn "8 sessions\|16 open\|16 descriptors\|16 sockets" doc`.
+
 1. In `wiki_clean` (pure, host-tested): for each `img`, pick the source: parse `srcset`
    (`URL 1.5x, URL 2x`), and with the `width` attribute as the 1x width, take the widest
    candidate whose width is at most `WIKI_IMG_MAX_W` (the view's text width at the widest

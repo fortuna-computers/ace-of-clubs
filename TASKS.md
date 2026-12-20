@@ -53,7 +53,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c4 Compose window: send, reply, reply all, forward, signature. | plan: mail-compose | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
 | 17.5 Web browser `web` (the old one was removed in 48b938a); faster loads, instant Back (DECISIONS: web.md "Web browser (17.5)", http.md "Keep-alive, gzip and cookies (17.5)"); needs 17.3f. | ✅ | a: M, b: M, c1: M, c2: M, d: M, e1: M, e2: M, f: S |  |
-| &nbsp;&nbsp;&nbsp;17.5c2 `web`: forms, cookies, downloads; needs 17.3f. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5d `web`: images and the image cache. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e1 `web`: instant Back/Forward (page cache), reader view. | plan: web-browser | M |  |
 | &nbsp;&nbsp;&nbsp;17.5e2 `web`: bookmarks, Find, View Source, Gopher links both ways. | plan: web-browser | M |  |

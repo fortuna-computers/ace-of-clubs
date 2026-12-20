@@ -473,9 +473,10 @@ static void test_card_open(void)
     CHECK(game_is_fullscreen());
     CHECK(fake_opens() == 1 && fake_lent());            // the window is the way back; the card is lent
     card_drain();
-    CHECK(wire_n == 1 + mode_n + on_n + 1);             // info, mode switch, frame events, info
+    CHECK(wire_n == 1 + mode_n + on_n + 1 + 2);         // info, mode switch, frame events, info, hide pointer
     CHECK(wire[0] == 0x00 && memcmp(wire + 1, mode, mode_n) == 0
-          && memcmp(wire + 1 + mode_n, on, on_n) == 0 && wire[wire_n - 1] == 0x00);
+          && memcmp(wire + 1 + mode_n, on, on_n) == 0 && wire[wire_n - 3] == 0x00
+          && wire[wire_n - 2] == 0xF2 && wire[wire_n - 1] == 0);
     errno = 0;
     CHECK(game_open("again", GAME_FULLSCREEN) == -1 && errno == EISCONN);
     game_close();
@@ -528,12 +529,12 @@ static void test_card_open(void)
     CHECK(game_open("t", 2) == -1 && errno == EINVAL);  // unknown flag
 }
 
-// game_pointer (16.63): hidden at open, sent while open, shown at close.
+// game_pointer (16.63, 18.17.1): hidden by default, shown on request, sent while
+// open, shown again at close; game_close restores the default.
 static void test_card_pointer(void)
 {
     const uint8_t hide[] = { 0xF2, 0 }, show[] = { 0xF2, 1 };
-    game_pointer(false);                                // before the open: remembered
-    CHECK(open_ready() == 0);
+    CHECK(open_ready() == 0);                           // default: hidden at open
     card_drain();
     CHECK(wire_has(hide, 2) && !wire_has(show, 2));
     wire_n = 0;
@@ -550,12 +551,20 @@ static void test_card_pointer(void)
     CHECK(wire_has(show, 2));                           // shown again before the card goes back
     close_peer();
 
-    CHECK(open_ready() == 0);                           // game_close forgot it
+    game_pointer(true);                                 // before the open: remembered
+    CHECK(open_ready() == 0);
     card_drain();
-    CHECK(!wire_has(hide, 2) && !wire_has(show, 2));
+    CHECK(!wire_has(hide, 2));
+    wire_n = 0;
     game_close();
     card_drain();
-    CHECK(!wire_has(show, 2));                          // nothing to undo
+    CHECK(!wire_has(show, 2));                          // it was never hidden
+    close_peer();
+
+    CHECK(open_ready() == 0);                           // game_close restored the default
+    card_drain();
+    CHECK(wire_has(hide, 2));
+    game_close();
     close_peer();
 }
 

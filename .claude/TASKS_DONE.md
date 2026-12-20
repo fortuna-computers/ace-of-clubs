@@ -494,3 +494,5 @@ What the shell (3) needs from the kernel.
 - [x] 18.2.3a `ui_list` header clicks: event `UI_LIST_HEADER` (column index), pressed header cell, `ui_list_set_sort` and the sort arrow in `sdk/ui/ui_list.c`; `uidemo`'s "Sortable list" window; done 2026-12-20.
 - [x] 18.2.2 Files: the Size and Modified column widths come from the font (`ui_text_width` of the widest text plus the cell padding) in `programs/wm/files/files.c`, so the whole date shows in any font; done 2026-12-20.
 - [x] 18.2.1 Files and ftpwin: icons per file type (text, binary, image, document, audio, story, ROM, program; placeholders in `art/ui/sheet.png`), `ui_fileicon_type` and `ui_file_kind_of` (by `open_with`) in `sdk/ui/ui_fileicons.[ch]`; done 2026-12-20.
+- [x] 18.17.1 Full screen hides the mouse pointer by default (`pointer_hidden` starts true in `sdk/game/game_backend_card.c`; `game_close` restores the default); `game_pointer(true)` shows it, Solitaire asks; `doc/game/` updated; done 2026-12-20.
+

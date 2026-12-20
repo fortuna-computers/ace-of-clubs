@@ -22,7 +22,7 @@ static FcParser parser;
 static uint8_t slot_used[SLOTS / 8];
 static uint8_t rbuf[256];       // bytes read, not parsed yet
 static size_t rpos, rlen;
-static bool pointer_hidden;     // game_pointer(false): hidden while the card is ours
+static bool pointer_hidden = true;  // hidden while the card is ours unless game_pointer(true)
 
 // Frame statistics for GAME_STATS (16.63): printed at close, to tell lost
 // "frame shown" events (the card or the link) from late ones (the pacing).

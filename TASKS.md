@@ -94,8 +94,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.16.3 While an e-mail is loading, the body shows "Loading...". | plan: mail-fixes | S | |
 | &nbsp;&nbsp;&nbsp;18.16.4 New message has no fields for To, CC or Subject. | plan: mail-fixes | S | |
 | &nbsp;&nbsp;&nbsp;18.16.5 The app sometimes hangs completely, then closes. | plan: mail-fixes | M | |
-| 18.17 Game library | | | — |
-| &nbsp;&nbsp;&nbsp;18.17.1 Hide the mouse pointer by default in full screen; shown only when the game asks (`game_pointer(true)`). Windows unchanged. | plan: game-pointer | S | |
 
 
 # Far future

@@ -32,7 +32,7 @@ extern const gbackend gb_window;
 extern const gbackend gb_card;
 
 // The card's mouse pointer while the card backend has the card (game_pointer):
-// remembered, applied at every open, shown again at close. 0, or -1/errno.
+// remembered (hidden by default), applied at every open, shown again at close. 0, or -1/errno.
 int gb_card_pointer(bool show);
 
 // The WM lends the card for full screen (task 9.17d), for the window backend:

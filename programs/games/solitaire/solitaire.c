@@ -507,6 +507,7 @@ int main(int argc, char **argv)
             return usage();
         }
     }
+    game_pointer(true);                 // drags cards: show the pointer in full screen too
     if (game_open("Solitaire", 0) < 0) {
         fprintf(stderr, "solitaire: can't reach the window manager: %s\n", strerror(errno));
         return 1;

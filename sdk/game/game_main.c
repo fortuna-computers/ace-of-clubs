@@ -128,7 +128,7 @@ void game_close(void)
     have_wm = false;
     fullscreen = false;
     opened = false;
-    gb_card_pointer(true);         // the card is closed: this only forgets a hidden pointer
+    gb_card_pointer(false);        // the card is closed: this only restores the default (hidden)
 }
 
 void game_pointer(bool show)

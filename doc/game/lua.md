@@ -146,7 +146,8 @@ punctuation keys by their character (`"-"`, `"="`, `"["`, `"]"`, `"\\"`,
 `game.mouse.getPosition()` returns x and y in game coordinates (the last known
 place); `game.mouse.isDown(button)` takes 1, 2 or 3.
 `game.mouse.setVisible(show)` hides (`false`) or shows (`true`) the pointer
-while the game is full screen ([game_pointer](game-h.md#input)).
+while the game is full screen ([game_pointer](game-h.md#input)). It is hidden
+by default: a game played with the mouse calls `game.mouse.setVisible(true)`.
 
 ## game.timer, game.window, game.event
 

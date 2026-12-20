@@ -367,6 +367,11 @@ test_gopher_lib_SRC   = ../sdk/gopher/test/test_gopher_lib.c ../sdk/gopher/gophe
                         ../sdk/gopher/gopher_menu.c ../sdk/gopher/gopher_hist.c
 test_gopher_lib_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/gopher
 
+TESTS += test_rss
+test_rss_SRC   = ../sdk/rss/test/test_rss.c ../sdk/rss/rss.c ../sdk/rss/rss_date.c ../sdk/rss/yxml_ace.c
+test_rss_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/rss -I ../sdk/yxml
+test_rss_ARGS  = ../sdk/rss/test/feeds
+
 TESTS += test_gemini_lib
 test_gemini_lib_SRC   = ../sdk/gemini/test/test_gemini_lib.c ../sdk/gemini/gemini_url.c ../sdk/gemini/gemini_resp.c \
                         ../sdk/gemini/gemini_text.c ../sdk/gemini/gemini_known.c

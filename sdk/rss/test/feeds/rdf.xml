@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel rdf:about="http://r.org/">
+    <title>RDF Feed</title>
+    <link>http://r.org/</link>
+    <description>rdf desc</description>
+    <items><rdf:Seq><rdf:li rdf:resource="http://r.org/a"/></rdf:Seq></items>
+  </channel>
+  <image rdf:about="http://r.org/logo.png"><title>Logo</title></image>
+  <item rdf:about="http://r.org/a">
+    <title>A</title>
+    <link>http://r.org/a</link>
+    <description>da</description>
+    <dc:date>2026-12-18T10:00:00+02:00</dc:date>
+    <dc:creator>Bob</dc:creator>
+  </item>
+</rdf:RDF>

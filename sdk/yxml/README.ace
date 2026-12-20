@@ -1,0 +1,8 @@
+yxml (Yoran Heling, MIT, see COPYING)
+https://dev.yorhel.nl/yxml  (git: https://code.blicky.net/yorhel/yxml)
+Vendored 2026-12-19 (task 17.14a) from master, commit 6650790 (2020-11-08), the
+generated yxml.c (not yxml.c.in), unchanged.
+
+Used by sdk/rss/ (recipe ACE_RSS). To update, re-copy yxml.c, yxml.h and COPYING
+and rerun the host test test_rss. yxml allocates nothing and does not resolve
+namespaces or custom entities; the library matches the conventional prefixes.

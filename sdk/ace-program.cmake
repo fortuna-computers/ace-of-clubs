@@ -56,7 +56,7 @@ string(REGEX REPLACE "gcc$" "" ace_cross_prefix "${ACE_CC}")   # .../xtensa-esp3
 # call's reach. -fPIC: it runs wherever the loader puts it.
 set(ACE_CFLAGS -std=gnu23 -Os -Wall -Wextra -mlongcalls -fPIC -ffunction-sections -fdata-sections
                -I "${ACE_SDK}/include" -I "${ACE_SDK}/fortuna_client" -I "${ACE_SDK}/wm" -I "${ACE_SDK}/service"
-               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util" -I "${ACE_SDK}/http" -I "${ACE_SDK}/mail" -I "${ACE_SDK}/ftp" -I "${ACE_SDK}/gopher" -I "${ACE_SDK}/gemini" -I "${ACE_SDK}/cjson" -I "${ACE_SDK}/stb" -I "${ACE_SDK}/jpegdec" -I "${ACE_SDK}/spng" -I "${ACE_SDK}/image"
+               -I "${ACE_SDK}/ui" -I "${ACE_SDK}/game" -I "${ACE_SDK}/vterm/include" -I "${ACE_SDK}/zlib/include" -I "${ACE_SDK}/md4c" -I "${ACE_SDK}/wav" -I "${ACE_SDK}/mp3" -I "${ACE_SDK}/mod" -I "${ACE_SDK}/xm" -I "${ACE_SDK}/xm/compat" -I "${ACE_SDK}/audiofile" -I "${ACE_SDK}/util" -I "${ACE_SDK}/http" -I "${ACE_SDK}/mail" -I "${ACE_SDK}/ftp" -I "${ACE_SDK}/gopher" -I "${ACE_SDK}/rss" -I "${ACE_SDK}/yxml" -I "${ACE_SDK}/gemini" -I "${ACE_SDK}/cjson" -I "${ACE_SDK}/stb" -I "${ACE_SDK}/jpegdec" -I "${ACE_SDK}/spng" -I "${ACE_SDK}/image"
                -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1)   # what zlib's ./configure would set (<zconf.h>)
 # The graphics card's client library (<fortuna_client.h>: fc_line()...,
 # fc_parser_feed()): a program that draws adds it to its SOURCES;
@@ -117,6 +117,8 @@ set(ACE_UTIL_B64 "${ACE_SDK}/util/b64.c")
 # The Gopher library (gopher_url.h, gopher_menu.h, gopher_hist.h, gopher_net.h): URLs,
 # menu and text parsing, history and the blocking fetch, and the network helpers it uses.
 set(ACE_GOPHER "${ACE_SDK}/gopher/gopher_url.c" "${ACE_SDK}/gopher/gopher_menu.c" "${ACE_SDK}/gopher/gopher_hist.c" "${ACE_SDK}/gopher/gopher_net.c" ${ACE_UTIL_NET})
+# The feed library (<rss.h>, 17.14a): RSS, RDF and Atom on the vendored XML parser yxml.
+set(ACE_RSS "${ACE_SDK}/rss/rss.c" "${ACE_SDK}/rss/rss_date.c" "${ACE_SDK}/rss/yxml_ace.c")
 # The Gemini library (gemini_url.h, gemini_resp.h, gemini_text.h, gemini_known.h, gemini_net.h, 17.19b):
 # URLs, header, gemtext, trust-on-first-use store and the TLS fetch, and the network helpers it uses.
 set(ACE_GEMINI "${ACE_SDK}/gemini/gemini_url.c" "${ACE_SDK}/gemini/gemini_resp.c" "${ACE_SDK}/gemini/gemini_text.c" "${ACE_SDK}/gemini/gemini_known.c" "${ACE_SDK}/gemini/gemini_net.c" ${ACE_UTIL_NET})

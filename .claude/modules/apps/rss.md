@@ -9,6 +9,8 @@ reader `rss` (`programs/wm/rss/`). Behavior: `doc/developer/rss.md` (the library
 
 (Written by 17.14a and extended by each 17.14 subtask.)
 
+- `sdk/yxml/` (yxml 6650790, unchanged; `README.ace`) and `sdk/rss/` (the library, recipe `ACE_RSS` in `sdk/ace.mk` and `sdk/ace-program.cmake`; API in `doc/developer/rss.md`): `rss.h` (public), `rss.c` (the parser: a stack of levels says what each open element means, text goes into string builders, an item's builders are copied into one arena when it closes; charset sniff of the prolog and Latin-1/CP1252 conversion before yxml; Atom `type` and writing markup back; `rss_end` turns arena offsets into pointers), `rss_date.c` + `rss_internal.h` (RFC 822 / 3339 to UTC, days-from-civil), `yxml_ace.c` (includes `yxml.c` with unused-parameter warnings off). Host test `sdk/rss/test/test_rss.c` (325 checks; each document whole, in 1-byte and 7-byte chunks) with fixtures in `sdk/rss/test/feeds/`.
+
 ## Decisions
 
 - **2026-12-19, RSS reader (17.14).** Andre's choices:

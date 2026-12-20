@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Example Feed</title>
+  <link>http://example.org/</link>
+  <atom:link href="http://example.org/feed.xml" rel="self" type="application/rss+xml"/>
+  <description>About the example</description>
+  <image>
+    <title>Logo title</title>
+    <url>http://example.org/logo.png</url>
+    <link>http://example.org/img</link>
+  </image>
+  <item>
+    <title>First
+      post</title>
+    <link>http://example.org/1</link>
+    <guid isPermaLink="false">guid-1</guid>
+    <dc:creator>Ann</dc:creator>
+    <pubDate>Sat, 19 Dec 2026 14:05:00 +0000</pubDate>
+    <description>short &lt;b&gt;desc&lt;/b&gt;</description>
+    <content:encoded><![CDATA[<p>Full &amp; body</p>]]></content:encoded>
+    <media:thumbnail url="http://example.org/t1.jpg" width="100"/>
+  </item>
+  <item>
+    <title>Second</title>
+    <link>http://example.org/2</link>
+    <description><![CDATA[<p>two</p>]]></description>
+    <author>bob@example.org (Bob)</author>
+    <pubDate>Someday</pubDate>
+    <enclosure url="http://example.org/a.mp3" type="audio/mpeg" length="1"/>
+    <enclosure url="http://example.org/p.jpg" type="image/jpeg" length="1"/>
+  </item>
+  <item>
+    <title>Third, only a title</title>
+    <description>x</description>
+    <enclosure url="http://example.org/b.mp3" type="audio/mpeg" length="1"/>
+    <media:content url="http://example.org/m.jpg" medium="image"/>
+  </item>
+  <item>
+    <description>no key at all</description>
+    <enclosure url="http://example.org/c.mp3" type="audio/mpeg" length="1"/>
+  </item>
+</channel>
+</rss>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom Feed</title>
+  <subtitle>Sub</subtitle>
+  <link rel="self" href="http://a.org/feed.atom"/>
+  <link href="http://a.org/"/>
+  <updated>2026-12-19T00:00:00Z</updated>
+  <author><name>Feed Author</name></author>
+  <entry>
+    <title type="html">Hello &lt;i&gt;there&lt;/i&gt; &amp;amp; you</title>
+    <link rel="self" href="http://a.org/e1.atom"/>
+    <link rel="alternate" href="http://a.org/e1"/>
+    <id>tag:a.org,2026:1</id>
+    <published>2026-12-18T08:00:00Z</published>
+    <updated>2026-12-19T09:00:00Z</updated>
+    <author><name>Carol</name><email>c@a.org</email></author>
+    <content type="text">line one &amp; &lt;two&gt;
+line two</content>
+  </entry>
+  <entry>
+    <title>Entry two</title>
+    <link href="http://a.org/e2"/>
+    <id>tag:a.org,2026:2</id>
+    <updated>2026-12-19T09:00:00.123+05:30</updated>
+    <summary>A summary</summary>
+    <content type="html">&lt;p&gt;Hi &amp;amp; bye&lt;/p&gt;</content>
+    <link rel="enclosure" type="image/png" href="http://a.org/e2.png"/>
+  </entry>
+  <entry>
+    <title>Entry three</title>
+    <id>tag:a.org,2026:3</id>
+    <updated>2026-12-19T09:00:00Z</updated>
+    <summary>Only summary &amp; more</summary>
+  </entry>
+  <entry>
+    <title>Four</title>
+    <id>tag:a.org,2026:4</id>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p class="a&quot;b">x &amp; y<br/>z</p></div></content>
+  </entry>
+</feed>

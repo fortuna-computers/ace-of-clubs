@@ -11,18 +11,21 @@ system are in `/sys/chip8/`, the test suite for emulators in `/sys/chip8/tests/`
 ## How to use it
 
 ```
-chip8 [-m chip8|schip|xochip] [-s IPF] [-q QUIRKS] [-t FRAMES] [-v] ROM
+chip8 [-m chip8|schip|xochip] [-s IPF] [-q QUIRKS] [-t FRAMES] [-v] [ROM|DIR]
 ```
+
+Without a ROM, `chip8` shows the list of the ROMs in `/sys/chip8/` (see "The list"); with a
+folder, it lists that folder (for example `chip8 /sd/chip8`).
 
 | Option | Does |
 |---|---|
-| `-m MODE` | The variant. Without it the extension decides: `.sc8` is SUPER-CHIP, `.xo8` XO-CHIP, anything else CHIP-8. |
-| `-s IPF` | Instructions per frame (60 frames a second), 1 to 50000. Default: 15 in CHIP-8, 30 in SUPER-CHIP, 1000 in XO-CHIP. |
+| `-m MODE` | The variant. Without it the folder's index line (below) or the extension decides: `.sc8` is SUPER-CHIP, `.xo8` XO-CHIP, anything else CHIP-8. |
+| `-s IPF` | Instructions per frame (60 frames a second), 1 to 50000. Default: the index line's, else 15 in CHIP-8, 30 in SUPER-CHIP, 1000 in XO-CHIP. |
 | `-q QUIRKS` | A comma list of `+name` or `-name` changing the mode's quirks (below). |
 | `-t FRAMES` | No window: run that many frames with no keys, print the screen as text, exit. |
 | `-v` | At exit, print to the error output the frames drawn and the largest frame's rectangles. |
 
-Run it from a shell, or start `/sys/wm/chip8 ROM` from the Start menu's command
+Run it from a shell, from the Start menu's Emulators submenu, or by opening a `.ch8`, `.sc8` or `.xo8` file in [Files](files.md); or start `/sys/wm/chip8 ROM` from the Start menu's command
 box. It needs the window manager (except with `-t`); without it, it prints
 `chip8: can't reach the window manager: <reason>` and exits with status 1.
 
@@ -47,10 +50,34 @@ The CHIP-8 keypad is the keys' positions on the left of the keyboard:
 | F6, F7 | Halve, double the instructions per frame |
 | F8 | Pause or resume (timers and sound stop too) |
 | Ctrl+Enter | Window or full screen |
-| Esc | Quit |
+| Esc | Back to the list when the game came from it, else quit |
 
 The line at the bottom shows the ROM, the mode, the instructions per frame and
 `PAUSED`.
+
+## The list
+
+Up and Down (Page Up, Page Down) move, Enter plays the ROM in the same window, Esc in a
+game goes back to the list and Esc in the list quits. The last line, **Tests...**, lists
+the test suite in `/sys/chip8/tests/`; Esc there goes back. Titles come from the folder's
+index, else they are the file names; the list is sorted by title and shows `.ch8`, `.sc8`
+and `.xo8` files only.
+
+## The folder index `chip8.txt`
+
+A file `chip8.txt` in a ROM's folder gives each ROM its title and settings, whether it is
+started from the list, from Files or as `chip8 FOLDER/ROM`. One line per ROM:
+
+```
+FILE MODE IPF QUIRKS TITLE...
+```
+
+`MODE` is `chip8`, `schip` or `xochip`; `IPF` a number (1 to 50000); `QUIRKS` a `-q` list
+such as `+vblank,-clip`; each can be `-` for the default (mode by extension, the mode's
+speed and quirks). The title is the rest of the line. Blank lines and lines starting with
+`#` are skipped. A bad line is reported on the error output (`chip8: chip8.txt:LINE: why`)
+and skipped. `-m`, `-s` and `-q` on the command line win over the index; `-q` is applied on
+top of the index's quirks.
 
 ## Modes and quirks
 

@@ -766,6 +766,10 @@ TESTS += test_chip8_screen
 test_chip8_screen_SRC   = ../programs/wm/chip8/test/test_chip8_screen.c ../programs/wm/chip8/chip8_screen.c ../programs/wm/chip8/chip8_keys.c
 test_chip8_screen_FLAGS = -std=c2x -I ../programs/wm/chip8
 
+TESTS += test_chip8_index
+test_chip8_index_SRC   = ../programs/wm/chip8/test/test_chip8_index.c ../programs/wm/chip8/chip8_index.c
+test_chip8_index_FLAGS = -std=c2x -D_DEFAULT_SOURCE -I ../programs/wm/chip8
+
 TESTS += test_starfield
 test_starfield_SRC   = ../programs/scrsavers/starfield/test/test_starfield.c ../programs/scrsavers/starfield/starfield_sky.c
 test_starfield_FLAGS = -std=c2x

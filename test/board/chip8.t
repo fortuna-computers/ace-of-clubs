@@ -1,10 +1,10 @@
-# chip8 (task 14.27c): options, errors, the headless -t mode against the host test's
+# chip8 (tasks 14.27c, 14.27d): options, errors, the headless -t mode against the host test's
 # snapshots (a count of lit pixels; the board has no md5sum), and the window against the real window manager.
 # Playing (keys, buzzer, speed, full screen) is by hand.
 % needs card
 % timeout 90
 
-$ chip8; echo $?
+$ chip8 a b; echo $?
 ~ usage: chip8 .*
 ...
 2
@@ -46,6 +46,25 @@ $ chip8 -t 3 bad.ch8 > bad.out; echo $?
 ~ chip8: bad.ch8: bad opcode.*
 1
 
+# --- the folder index chip8.txt (14.27d): settings by file name, a bad line logged and skipped
+$ mkdir fx; cp /sys/chip8/tests/2-ibm-logo.ch8 fx/a.ch8; chip8 -t 5 -s 500 fx/a.ch8 | wc -l
+32
+$ printf 'a.ch8 schip 500 - Alpha\n' > fx/chip8.txt; chip8 -t 5 fx/a.ch8 | wc -l
+64
+$ chip8 -t 5 -m chip8 fx/a.ch8 | wc -l
+32
+$ printf 'b.ch8 bogus 15 - B\na.ch8 schip 500 - Alpha\n' > fx/chip8.txt; chip8 -t 5 fx/a.ch8 | wc -l
+chip8: chip8.txt:1: bad mode (chip8, schip, xochip or -)
+64
+$ chip8 -t 1 fx; echo $?
+~ usage: chip8 .*
+...
+2
+$ chip8 -t 1; echo $?
+~ usage: chip8 .*
+...
+2
+
 # --- the window manager, its log in a file
 $ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
 true
@@ -62,6 +81,14 @@ $ wm list
 $ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/chip8","/sys/chip8/civiliz8n.xo8"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
 ...
 ~ window \d+: client \d+, .* "CHIP-8: civiliz8n.xo8.*"
+...
+$ wm list
+~ client \d+ \(this wm list\): 0 windows.*
+
+# --- without a ROM the list opens, in a window titled CHIP-8
+$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/chip8"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+...
+~ window \d+: client \d+, .* "CHIP-8( .*)?".*
 ...
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*

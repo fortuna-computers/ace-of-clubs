@@ -1,0 +1,11 @@
+# CHIP-8 ROMs in /sys/chip8: FILE MODE IPF QUIRKS TITLE (`-` is the default). See programs/chip8/SOURCES.md.
+pong.ch8         chip8  -    -               Pong
+space-invaders.ch8 chip8 -   -               Space Invaders
+tetris.ch8       chip8  -    -               Tetris
+brix.ch8         chip8  -    -               Brix
+blinky.ch8       chip8  -    -               Blinky
+br8kout.ch8      chip8  7    -               Br8kout
+sweetcopter.sc8  schip  100  -               Sw8 Copter
+chipcross.sc8    schip  20   -               Chipcross
+civiliz8n.xo8    xochip 100  -               Civiliz8n
+skyward.xo8      xochip 1000 -memory         Skyward

@@ -1,17 +1,21 @@
 // chip8: a CHIP-8, SUPER-CHIP and XO-CHIP emulator in a game window (task 14.27c).
 // The core is chip8_cpu.c (pure); chip8_screen.c turns its screen into rectangles;
 // chip8_keys.c maps the keyboard to the keypad. This file: options, ROM loading and
-// the game loop. Usage: chip8 [-m chip8|schip|xochip] [-s IPF] [-q QUIRKS] [-t FRAMES] [-v] ROM
+// the game loop. Usage: chip8 [-m chip8|schip|xochip] [-s IPF] [-q QUIRKS] [-t FRAMES] [-v] [ROM|DIR]
+// Without a ROM (or with a folder) the list in chip8_pick.c comes first.
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include <game.h>
 
 #include "chip8_cpu.h"
+#include "chip8_index.h"
 #include "chip8_keys.h"
+#include "chip8_pick.h"
 #include "chip8_screen.h"
 
 #define KEY_F5 (GAME_KEY_F1 + 4)
@@ -21,8 +25,7 @@
 #define IPF_MAX 50000
 #define STATUS_Y 228
 #define RECT_BYTES 11               // what one rectangle costs on the link
-
-static const char *const quirk_names[] = { "vfreset", "memory", "vblank", "clip", "shift", "jump" };
+#define ROM_DIR "/sys/chip8"
 
 typedef struct {
     ch8 core;
@@ -34,6 +37,8 @@ typedef struct {
     unsigned quirks;
     uint16_t keys;
     bool paused;
+    bool picking;                    // the list is showing
+    bool from_list;                  // the running game came from the list: Esc goes back
     int sfx;                         // the buzzer's handle, -1 when silent
     double sfx_hz;
     // -v figures
@@ -43,60 +48,20 @@ typedef struct {
 
 static app a;
 
+// What the command line asked for: it wins over the index and the extension.
+static struct { int mode, ipf; const char *quirks; } cli = { -1, 0, NULL };
+
 // ---- options ----
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: chip8 [-m chip8|schip|xochip] [-s IPF] [-q +name,-name,...] [-t FRAMES] [-v] ROM\n"
+    fprintf(stderr, "usage: chip8 [-m chip8|schip|xochip] [-s IPF] [-q +name,-name,...] [-t FRAMES] [-v] [ROM|DIR]\n"
                     "quirks: vfreset memory vblank clip shift jump\n");
-}
-
-static int mode_named(const char *s)
-{
-    if (strcmp(s, "chip8") == 0) return CH8_CHIP8;
-    if (strcmp(s, "schip") == 0) return CH8_SCHIP;
-    if (strcmp(s, "xochip") == 0) return CH8_XOCHIP;
-    return -1;
-}
-
-static int mode_of_path(const char *path)
-{
-    const char *dot = strrchr(path, '.');
-    if (dot != NULL && strcmp(dot, ".sc8") == 0) return CH8_SCHIP;
-    if (dot != NULL && strcmp(dot, ".xo8") == 0) return CH8_XOCHIP;
-    return CH8_CHIP8;
 }
 
 static int default_ipf(int mode)
 {
     return mode == CH8_CHIP8 ? 15 : mode == CH8_SCHIP ? 30 : 1000;
-}
-
-// Applies a comma list of +name / -name to *q; false (and a message) on a bad item.
-static bool apply_quirks(const char *list, unsigned *q)
-{
-    // No strtok in the ABI: walk the list by hand.
-    for (const char *p = list; *p != '\0';) {
-        size_t len = strcspn(p, ",");
-        char item[16];
-        if (len >= sizeof item || len < 2 || (p[0] != '+' && p[0] != '-')) {
-            fprintf(stderr, "chip8: -q: '%.*s' is not +name or -name\n", (int)len, p);
-            return false;
-        }
-        memcpy(item, p, len);
-        item[len] = '\0';
-        unsigned bit = 0;
-        for (unsigned k = 0; k < sizeof quirk_names / sizeof *quirk_names; k++)
-            if (strcmp(item + 1, quirk_names[k]) == 0)
-                bit = 1u << k;
-        if (bit == 0) {
-            fprintf(stderr, "chip8: -q: unknown quirk '%s'\n", item + 1);
-            return false;
-        }
-        if (item[0] == '+') *q |= bit; else *q &= ~bit;
-        p += len + (p[len] == ',');
-    }
-    return true;
 }
 
 // ---- ROM ----
@@ -119,6 +84,56 @@ static int load_rom(void)
         return -1;
     }
     return 0;
+}
+
+// Sets the machine up for the ROM at path with its index line (NULL: none): the command line
+// wins, then the index, then the extension and the mode's defaults. False (and a message)
+// when it can't run.
+static bool configure(const char *path, const ci_entry *idx)
+{
+    a.path = path;
+    const char *slash = strrchr(path, '/');
+    a.name = slash != NULL ? slash + 1 : path;
+    a.mode = cli.mode >= 0 ? cli.mode : idx != NULL && idx->mode >= 0 ? idx->mode : ci_mode_of_path(path);
+    a.ipf = cli.ipf > 0 ? cli.ipf : idx != NULL && idx->ipf > 0 ? idx->ipf : default_ipf(a.mode);
+    a.quirks = ch8_quirks_for(a.mode);
+    char msg[64];
+    if (idx != NULL && idx->quirks[0] != '\0')
+        ci_apply_quirks(idx->quirks, &a.quirks, msg, sizeof msg);      // checked when it was parsed
+    if (cli.quirks != NULL && ci_apply_quirks(cli.quirks, &a.quirks, msg, sizeof msg) != NULL) {
+        fprintf(stderr, "chip8: -q: %s\n", msg);
+        return false;
+    }
+    if (load_rom() < 0) {
+        fprintf(stderr, "chip8: %s: %s\n", path, strerror(errno));
+        return false;
+    }
+    ch8_init(&a.core, a.mode, a.quirks, 1);
+    if (ch8_load(&a.core, a.rom, a.rom_len) < 0) {
+        fprintf(stderr, "chip8: %s: %s\n", path, strerror(EFBIG));
+        return false;
+    }
+    return true;
+}
+
+// The index line of a ROM in its own folder, copied to *out; false when there is none.
+static bool index_line(const char *path, ci_entry *out)
+{
+    const char *slash = strrchr(path, '/');
+    char dir[200];
+    if (slash == NULL)
+        snprintf(dir, sizeof dir, ".");
+    else
+        snprintf(dir, sizeof dir, "%.*s", slash == path ? 1 : (int)(slash - path), path);
+    ci_entry *all = malloc(128 * sizeof *all);
+    if (all == NULL)
+        return false;
+    int n = ci_read_index(dir, all, 128);
+    const ci_entry *e = ci_find(all, n, slash != NULL ? slash + 1 : path);
+    if (e != NULL)
+        *out = *e;
+    free(all);
+    return e != NULL;
 }
 
 static void reset_core(uint32_t seed)
@@ -186,7 +201,7 @@ static double buzzer_hz(void)
 
 static void sound(void)
 {
-    bool on = a.core.st > 0 && !a.paused && !a.core.halted;
+    bool on = a.core.st > 0 && !a.picking && !a.paused && !a.core.halted;
     if (!on) {
         if (a.sfx >= 0) {
             game_sfx_stop(a.sfx);
@@ -208,7 +223,7 @@ static void sound(void)
 static void update(void *user)
 {
     (void)user;
-    if (!a.paused && !a.core.halted) {
+    if (!a.picking && !a.paused && !a.core.halted) {
         ch8_set_keys(&a.core, a.keys);
         ch8_frame(&a.core, a.ipf);
     }
@@ -218,6 +233,10 @@ static void update(void *user)
 static void draw(void *user)
 {
     (void)user;
+    if (a.picking) {
+        pick_draw();
+        return;
+    }
     ch8s_layout l = ch8s_layout_for(a.mode);
     if (a.shown.last[0] == 0xFF && a.shown.prev[0] == 0xFF)
         game_clear(0);                              // the border, once per full redraw
@@ -243,6 +262,22 @@ static void set_ipf(int ipf)
     a.ipf = ipf < 1 ? 1 : ipf > IPF_MAX ? IPF_MAX : ipf;
 }
 
+// A key in the list: Enter on a ROM starts it in this window.
+static void list_key(int key)
+{
+    static char path[240];
+    const ci_entry *idx = NULL;
+    pick_result r = pick_key(key, path, sizeof path, &idx);
+    if (r == PICK_QUIT) {
+        game_quit();
+    } else if (r == PICK_RUN && configure(path, idx)) {
+        a.picking = false;
+        a.from_list = true;
+        a.paused = false;
+        reset_core((uint32_t)game_ticks() | 1);
+    }
+}
+
 static void event(const game_event *ev, void *user)
 {
     (void)user;
@@ -252,6 +287,7 @@ static void event(const game_event *ev, void *user)
         break;
     case GAME_EV_EXPOSE:
         ch8s_forget(&a.shown);
+        pick_expose();
         break;
     case GAME_EV_KEY_UP: {
         int k = ch8k_pad(ev->key);
@@ -260,11 +296,21 @@ static void event(const game_event *ev, void *user)
         break;
     }
     case GAME_EV_KEY_DOWN: {
+        if (a.picking) {
+            list_key(ev->key);
+            break;
+        }
         int k = ch8k_pad(ev->key);
         if (k >= 0) {
             a.keys |= (uint16_t)(1u << k);
         } else if (ev->key == GAME_KEY_ESCAPE) {
-            game_quit();
+            if (a.from_list) {
+                a.picking = true;
+                a.keys = 0;
+                pick_expose();
+            } else {
+                game_quit();
+            }
         } else if (ev->key == KEY_F5) {
             reset_core((uint32_t)game_ticks() | 1);
         } else if (ev->key == KEY_F6) {
@@ -284,13 +330,17 @@ static void event(const game_event *ev, void *user)
 static int run_window(bool verbose)
 {
     char title[64];
-    snprintf(title, sizeof title, "CHIP-8: %.40s", a.name);
+    if (a.picking)
+        snprintf(title, sizeof title, "CHIP-8");
+    else
+        snprintf(title, sizeof title, "CHIP-8: %.40s", a.name);
     if (game_open(title, 0) < 0) {
         fprintf(stderr, "chip8: can't reach the window manager: %s\n", strerror(errno));
         return 1;
     }
     a.sfx = -1;
-    reset_core((uint32_t)game_ticks() | 1);
+    if (!a.picking)
+        reset_core((uint32_t)game_ticks() | 1);
     game_callbacks cb = { update, draw, event };
     int r = game_run(&cb, NULL);
     if (r < 0)
@@ -306,8 +356,7 @@ static int run_window(bool verbose)
 
 int main(int argc, char **argv)
 {
-    int mode = -1, ipf = 0, frames = -1;
-    const char *quirks = NULL;
+    int frames = -1;
     bool verbose = false;
     int i = 1;
     for (; i < argc && argv[i][0] == '-' && argv[i][1] != '\0'; i++) {
@@ -319,43 +368,49 @@ int main(int argc, char **argv)
             const char *v = argv[++i];
             char *end;
             if (o[1] == 'm') {
-                mode = mode_named(v);
-                if (mode < 0) { usage(); return 2; }
+                cli.mode = ci_mode_named(v);
+                if (cli.mode < 0) { usage(); return 2; }
             } else if (o[1] == 'q') {
-                quirks = v;
+                cli.quirks = v;
             } else {
                 long n = strtol(v, &end, 10);
-                if (*v == '\0' || *end != '\0' || n < (o[1] == 's' ? 1 : 0) || n > (o[1] == 's' ? IPF_MAX : 1000000)) {
+                if (*v == '\0' || *end != '\0' || n < (o[1] == 's' ? 1 : 0) || n > (o[1] == 's' ? CI_IPF_MAX : 1000000)) {
                     usage();
                     return 2;
                 }
-                if (o[1] == 's') ipf = (int)n; else frames = (int)n;
+                if (o[1] == 's') cli.ipf = (int)n; else frames = (int)n;
             }
         } else {
             usage();
             return 2;
         }
     }
-    if (i != argc - 1) {
+    if (i < argc - 1 || (i == argc && frames >= 0)) {
         usage();
         return 2;
     }
-    a.path = argv[i];
-    const char *slash = strrchr(a.path, '/');
-    a.name = slash != NULL ? slash + 1 : a.path;
-    a.mode = mode >= 0 ? mode : mode_of_path(a.path);
-    a.ipf = ipf > 0 ? ipf : default_ipf(a.mode);
-    a.quirks = ch8_quirks_for(a.mode);
-    if (quirks != NULL && !apply_quirks(quirks, &a.quirks))
-        return 2;
-    if (load_rom() < 0) {
-        fprintf(stderr, "chip8: %s: %s\n", a.path, strerror(errno));
-        return 1;
+    if (cli.quirks != NULL) {                           // fail now, not at the first game
+        unsigned q = 0;
+        char msg[64];
+        if (ci_apply_quirks(cli.quirks, &q, msg, sizeof msg) != NULL) {
+            fprintf(stderr, "chip8: -q: %s\n", msg);
+            return 2;
+        }
     }
-    ch8_init(&a.core, a.mode, a.quirks, 1);
-    if (ch8_load(&a.core, a.rom, a.rom_len) < 0) {
-        fprintf(stderr, "chip8: %s: %s\n", a.path, strerror(EFBIG));
-        return 1;
+    const char *target = i < argc ? argv[i] : ROM_DIR;
+    struct stat st;
+    if (i == argc || (stat(target, &st) == 0 && S_ISDIR(st.st_mode))) {
+        if (frames >= 0) {
+            usage();
+            return 2;
+        }
+        if (!pick_open(target))
+            return 1;
+        a.picking = true;
+        return run_window(verbose);
     }
+    ci_entry idx;
+    if (!configure(target, index_line(target, &idx) ? &idx : NULL))
+        return 1;
     return frames >= 0 ? run_headless(frames) : run_window(verbose);
 }

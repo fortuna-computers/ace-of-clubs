@@ -52,6 +52,7 @@ Solitaire = /sys/games/solitaire
 [Emulators]
 CP/M = /sys/wm/term /sys/sh/cpm
 Frotz = /sys/wm/frotz
+CHIP-8 = /sys/wm/chip8
 
 []
 Settings = /sys/wm/settings

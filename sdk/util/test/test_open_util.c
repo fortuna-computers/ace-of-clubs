@@ -39,6 +39,9 @@ static void test_open(void)
     CHECK(open_with("a.zlb", bin, 4, false, false) == OPEN_FROTZ && open_with("a.z9", txt, 5, false, false) == OPEN_NOTEPAD);
     CHECK(open_with("z5", bin, 4, false, false) == OPEN_HEXEDIT && open_with(".z5", txt, 5, false, false) == OPEN_NOTEPAD);
     CHECK(!strcmp(open_prog(OPEN_FROTZ), "/sys/wm/frotz"));
+    CHECK(open_with("pong.ch8", bin, 4, false, false) == OPEN_CHIP8 && open_with("A.SC8", bin, 4, false, false) == OPEN_CHIP8);
+    CHECK(open_with("g.xo8", txt, 5, false, false) == OPEN_CHIP8 && open_with("g.Ch8", bin, 4, false, false) == OPEN_CHIP8);
+    CHECK(!strcmp(open_prog(OPEN_CHIP8), "/sys/wm/chip8"));
     CHECK(open_with("x.lua", bin, 4, false, false) == OPEN_NOTEPAD);   // extension beats content
     CHECK(open_with("main.c", txt, 5, false, false) == OPEN_NOTEPAD && open_with("a.h", txt, 5, false, false) == OPEN_NOTEPAD);
     CHECK(open_with("a.conf", txt, 5, false, false) == OPEN_NOTEPAD && open_with("a.ini", txt, 5, false, false) == OPEN_NOTEPAD);

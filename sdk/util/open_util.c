@@ -65,6 +65,8 @@ open_opener open_with(const char *name, const unsigned char *head, size_t n, boo
         return OPEN_PLAYER;
     if (has_story_ext(name))
         return OPEN_FROTZ;
+    if (has_ext(name, "ch8") || has_ext(name, "sc8") || has_ext(name, "xo8"))
+        return OPEN_CHIP8;
     if (has_text_ext(name))
         return OPEN_NOTEPAD;
     if (n > 0 && memchr(head, '\0', n))
@@ -89,6 +91,8 @@ const char *open_prog(open_opener o)
         return "/sys/wm/player";
     case OPEN_FROTZ:
         return "/sys/wm/frotz";
+    case OPEN_CHIP8:
+        return "/sys/wm/chip8";
     default:
         return "/sys/wm/notepad";
     }

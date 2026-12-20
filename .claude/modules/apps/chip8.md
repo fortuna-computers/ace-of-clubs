@@ -11,6 +11,7 @@ Created by 14.27b; 14.27c and d add their files. ROMs: `programs/chip8/` (14.27a
 - `programs/wm/chip8/chip8_cpu.h/.c`: the core, pure C (`ch8` state, `ch8_init/load/set_keys/step/frame`, quirk bits). The screen is always stored 128x64 with lores drawn as 2x2 blocks.
 - `programs/wm/chip8/chip8.c` (14.27c): options, ROM loading, `-t` headless mode, the `game_run` callbacks (keys, buzzer, status line). Built with `program_uses_chip8 game` in `kernel/main/rom.cmake`.
 - `programs/wm/chip8/chip8_screen.h/.c`: pure screen diff (`ch8s_layout_for`, `ch8s_diff` over the last two frames, rectangles by callback). `chip8_keys.h/.c`: HID code to keypad key.
+- `programs/wm/chip8/chip8_index.h/.c` (14.27d): the folder index `chip8.txt` parser, quirk-list parser, folder scan (pure, `test_chip8_index`). `chip8_pick.h/.c`: the ROM list (state, drawing with `game_text`, keys); `chip8.c` `configure()` merges command line, index line and extension.
 - `programs/wm/chip8/test/test_chip8_screen.c`: host test of both (`test_chip8_screen`); board test `test/board/chip8.t`.
 - `programs/wm/chip8/test/test_chip8.c`: host test (`test_chip8` in `test/host.mk`); `test/snap/<rom>-<mode>.txt` are the test-suite screens (a missing one is written and the run fails: check it by eye).
 

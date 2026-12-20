@@ -341,6 +341,10 @@ TESTS += test_sshd_keys
 test_sshd_keys_SRC   = ../programs/sh/sshd/test/test_sshd_keys.c ../programs/sh/sshd/sshd_keys.c ../sdk/util/b64.c
 test_sshd_keys_FLAGS = -I ../programs/sh/sshd -I ../sdk/util
 
+TESTS += test_sftp
+test_sftp_SRC   = ../programs/sh/sshd/test/test_sftp.c ../programs/sh/sshd/sftp.c ../programs/sh/sshd/sftp_path.c
+test_sftp_FLAGS = -D_DEFAULT_SOURCE -I ../programs/sh/sshd
+
 TESTS += test_telnetd_auth
 test_telnetd_auth_SRC   = ../programs/sh/telnetd/test/test_telnetd_auth.c ../programs/sh/telnetd/telnetd_auth.c \
                           ../programs/lib/remote/remote.c

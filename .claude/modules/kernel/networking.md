@@ -98,6 +98,9 @@ The engine (14.12a-b2) and the program `sshd` (14.12c, 2026-12-20) are built; SF
 - `programs/lib/ssh/hostkey_file.c/.h`: OpenSSH's unencrypted Ed25519 private key file and the `ssh-ed25519 AAAA...` public line (`hk_format_private`, `hk_parse_private`, `hk_format_public`); pure. `kex.c` got `hostkey_blob` and `hostkey_sign`.
 - `programs/lib/ssh/test/test_sshd_proto.c`: host test: the client engine against the server (chunks of 1, 7, 4096), a hand-built peer for the refusals, and the key file (fixtures made by `ssh-keygen`).
 - `programs/sh/sshd/sshd.c`: the program: one `poll` loop over the listener and up to 4 sessions (plus connections being turned away), each a socket, an engine and a shell or command on a pty or on pipes; login policy (2 s pause after a wrong password, 60 s login timeout), the host key load-or-create, the log. `sshd_keys.c/.h`: `ak_find`, the pure `authorized_keys` lookup. `programs/lib/remote/remote_conf.c` got `remote_conf_load_opt` (password optional).
+- `programs/sh/sshd/sftp.c/.h` (14.12d): the I/O-free SFTP v3 engine (`sftp_new`, `sftp_feed` with 64 KB output back-pressure, `sftp_output`, `sftp_output_done`); file calls through the `sftp_fs_t` table, 8 handles, `posix-rename@openssh.com`. Logs remove, rmdir, mkdir and rename on stderr. Not yet used by `sshd.c` (14.12e).
+- `programs/sh/sshd/sftp_path.c/.h`: canonical paths from `home`, the `/` and `/sys` read-only rule, mount points.
+- `programs/sh/sshd/test/test_sftp.c`: host test of both, on a temp folder with real POSIX calls.
 - Board tests: `test/board/sshd.t` (usage and refusals to start), `test/board/test_sshd.py` (the Pi's OpenSSH against the board over Wi-Fi). Host test: `programs/sh/sshd/test/test_sshd_keys.c`.
 
 ## Decisions

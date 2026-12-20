@@ -50,6 +50,14 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.15e `wiki`: images. | plan: wiki-more | M |  |
 | 17.20 News agent for newsgroups (NNTP, Usenet): a program that reads articles from a news server, in the `[Internet]` menu (Andre, 2026-12-19). |  |  |  |
 
+### 18. Later bugs
+
+Bugs Andre reports one by one, grouped by application: an application is a row `18.N Name`, and each bug under it is `18.N.M description` (for example 18.1.1 under 18.1 Calculator). Model `—` for groups.
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 18.1 Calculator. |  |  | — |
+
 
 # Far future
 

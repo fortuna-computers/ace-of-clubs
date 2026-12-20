@@ -12,7 +12,7 @@
 #include <string.h>
 
 // Metrics, in pixels unless they say cells.
-#define PAD 4               // around the page
+#define PAD 4               // around the page (the default pad)
 #define H1_RULE 2           // H1's rule height (H2: 1), with RULE_SPACE above it
 #define RULE_SPACE 2
 #define LIST_INDENT_CELLS 2 // per list depth, before the marker column
@@ -46,6 +46,7 @@ typedef struct {
     const ui_view_model *d;
     const ui_view_isize *isz;             // picture sizes per doc image, or NULL
     int cw, ch;
+    int pad, spacing;                   // around the page; extra px under every line
     bool (*has_glyph)(uint32_t, void *);
     void *ctx;
     piece *pc; int npc, pc_cap;
@@ -129,7 +130,7 @@ static int add_frag(st *s, bool gen, uint32_t off, uint32_t len, unsigned style,
     }
     int e = grow((void **)&l->frags, &s->frags_cap, l->nfrags + 1, sizeof *l->frags);
     if (e) return e;
-    l->frags[l->nfrags] = (ui_view_frag){ x, y, off, len, (uint8_t)style, gen, (int16_t)link, -1 };
+    l->frags[l->nfrags] = (ui_view_frag){ x, y, off, len, (uint16_t)style, gen, (int16_t)link, -1 };
     s->merge = l->nfrags++;
     s->merge_x = x + ncells * s->cw;
     return 0;
@@ -451,7 +452,7 @@ static int flow(st *s, int left, int right, int y, int align, bool code_bg, int 
     s->fb0 = s->l->nfboxes;
 #define END_LINE() do { \
         if ((e = finish_line(s, f0, p0, left, right, col, align, code_bg))) return e; \
-        y += s->lh > s->ch ? s->lh : s->ch; lines++; col = 0; f0 = s->l->nfrags; p0 = s->l->npics; sp0 = -1; nsp = 0; \
+        y += (s->lh > s->ch ? s->lh : s->ch) + s->spacing; lines++; col = 0; f0 = s->l->nfrags; p0 = s->l->npics; sp0 = -1; nsp = 0; \
         s->lh = 0; s->fb0 = s->l->nfboxes; \
     } while (0)
     while (i < n) {
@@ -511,7 +512,7 @@ static int code_block(st *s, const ui_view_block *b, int left, int right, int to
 {
     const ui_view_model *d = s->d;
     ui_view_layout *l = s->l;
-    int cw = s->cw, e;
+    int cw = s->cw, e, step = s->ch + s->spacing;
     int x0 = left + CODE_PAD, y = top + CODE_PAD, col = 0, lines = 1, maxcol = 0;
     int first = l->nfrags;
     s->merge = -1;
@@ -519,7 +520,7 @@ static int code_block(st *s, const ui_view_block *b, int left, int right, int to
         const ui_view_run *run = &d->runs[r];
         const char *t = d->text + run->off;
         for (uint32_t i = 0; i < run->len;) {
-            if (t[i] == '\n') { y += s->ch; lines++; col = 0; i++; continue; }
+            if (t[i] == '\n') { y += s->ch + s->spacing; lines++; col = 0; i++; continue; }
             if (t[i] == '\t') {
                 col = (col / TAB_CELLS + 1) * TAB_CELLS;
                 if (col > maxcol) maxcol = col;
@@ -540,12 +541,12 @@ static int code_block(st *s, const ui_view_block *b, int left, int right, int to
     if (maxcol * cw > tw) {
         if ((e = grow((void **)&l->wides, &s->wides_cap, l->nwides + 1, sizeof *l->wides))) return e;
         int wi = l->nwides++;
-        l->wides[wi] = (ui_view_wide){ (int)(b - d->blocks), x0, top + CODE_PAD, tw, lines * s->ch, maxcol * cw,
-                                     top + CODE_PAD + lines * s->ch + CODE_PAD };
+        l->wides[wi] = (ui_view_wide){ (int)(b - d->blocks), x0, top + CODE_PAD, tw, lines * step, maxcol * cw,
+                                     top + CODE_PAD + lines * step + CODE_PAD };
         for (int k = first; k < l->nfrags; k++) l->frags[k].wide = (int16_t)wi;
         hbar = UI_VIEW_HBAR_H;
     }
-    *bottom = top + lines * s->ch + 2 * CODE_PAD + hbar;
+    *bottom = top + lines * step + 2 * CODE_PAD + hbar;
     return add_deco(s, UI_VIEW_D_BOX, left, top, right - left, *bottom - top);
 }
 
@@ -719,7 +720,7 @@ static int close_bars(st *s, int depth)
     int e;
     for (; s->nbars > depth; s->nbars--) {
         int k = s->nbars;
-        int x = PAD + (k - 1) * (QUOTE_BAR + s->cw);
+        int x = s->pad + (k - 1) * (QUOTE_BAR + s->cw);
         if ((e = add_deco(s, UI_VIEW_D_BAR, x, s->bar_top[k], QUOTE_BAR, s->bar_bottom[k] - s->bar_top[k]))) return e;
     }
     return 0;
@@ -757,11 +758,11 @@ static int block(st *s, int i, int *y)
         s->rel[L] = s->rel[L - 1] + LIST_INDENT_CELLS * cw + mcol;
         s->lastmark[L] = b->marker;
     }
-    int qleft = PAD + b->quote * (QUOTE_BAR + cw);
-    int left = qleft + (L > 0 ? s->rel[L] : 0), right = l->width - PAD;
+    int qleft = s->pad + b->quote * (QUOTE_BAR + cw);
+    int left = qleft + (L > 0 ? s->rel[L] : 0), right = l->width - s->pad;
     if (right - left < cw) {
         left = right - cw;
-        if (left < PAD) { left = PAD; right = PAD + cw; }
+        if (left < s->pad) { left = s->pad; right = s->pad + cw; }
     }
 
     int first_y = top;
@@ -771,7 +772,10 @@ static int block(st *s, int i, int *y)
         unsigned extra = 0;
         if (b->kind == UI_VIEW_HEADING) extra = UI_VIEW_BOLD | (b->level >= 4 ? UI_VIEW_DIM : 0);
         if ((e = build_text(s, i, b->first, b->count, extra))) return e;
+        int nf0 = l->nfrags;
         if ((e = flow(s, left, right, top, b->align, true, &bottom))) return e;
+        if (b->kind == UI_VIEW_HEADING)
+            for (int k = nf0; k < l->nfrags; k++) l->frags[k].style |= UI_VIEW_HEAD;
         if (b->kind == UI_VIEW_HEADING && b->level <= 2) {
             int h = b->level == 1 ? H1_RULE : 1;
             bottom += RULE_SPACE;
@@ -866,15 +870,22 @@ static int frag_cmp(const void *a, const void *b)
 int ui__view_layout(ui_view_layout *l, const ui_view_model *d, const ui_view_isize *isz, int width,
                   int cw, int ch, bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx)
 {
+    return ui__view_layout_ex(l, d, isz, width, cw, ch, PAD, 0, has_glyph, ctx);
+}
+
+int ui__view_layout_ex(ui_view_layout *l, const ui_view_model *d, const ui_view_isize *isz, int width,
+                       int cw, int ch, int pad, int spacing,
+                       bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx)
+{
     memset(l, 0, sizeof *l);
-    if (width <= 0 || cw <= 0 || ch <= 0) return EINVAL;
+    if (width <= 0 || cw <= 0 || ch <= 0 || pad < 0 || spacing < 0) return EINVAL;
     l->width = width;
     l->cw = cw;
     l->ch = ch;
     st *s = ui__view_realloc(NULL, sizeof *s);
     if (!s) return ENOMEM;
     memset(s, 0, sizeof *s);            // big (per-depth arrays): no compound literal on the stack
-    s->l = l; s->d = d; s->isz = isz; s->cw = cw; s->ch = ch;
+    s->l = l; s->d = d; s->isz = isz; s->cw = cw; s->ch = ch; s->pad = pad; s->spacing = spacing;
     s->has_glyph = has_glyph; s->ctx = ctx;
     s->clipx = INT_MAX; s->merge = -1;
     uint32_t brackets;
@@ -884,19 +895,20 @@ int ui__view_layout(ui_view_layout *l, const ui_view_model *d, const ui_view_isi
     l->img_y = ui__view_realloc(NULL, ((size_t)d->nimgs + 1) * sizeof(int));
     if (!e && (!l->block_y || !l->heading_y || !l->img_y)) e = ENOMEM;
     for (int k = 0; !e && k < d->nimgs; k++) l->img_y[k] = -1;
-    int y = PAD;
+    int y = s->pad;
     for (int i = 0; i < d->nblocks && !e; i++) e = block(s, i, &y);
     if (!e) e = close_bars(s, 0);
     if (!e) e = make_tabs(l);
     free(s->pc);
     free(s->cl);
+    int end_pad = s->pad;
     free(s);
     if (e) {
         ui__view_layout_free(l);
         return e;
     }
     for (int h = 0; h < d->nheadings; h++) l->heading_y[h] = l->block_y[d->headings[h].block];
-    l->height = y + PAD;
+    l->height = y + end_pad;
     for (int k = 1; k < l->nfrags; k++)
         if (frag_cmp(&l->frags[k - 1], &l->frags[k]) > 0) {
             qsort(l->frags, (size_t)l->nfrags, sizeof *l->frags, frag_cmp);

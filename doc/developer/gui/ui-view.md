@@ -137,6 +137,7 @@ page closes everything.
 
 ```c fragment
 ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
+int ui_view_set_theme(ui_widget *w, const ui_text_theme *t);
 int ui_view_set_markdown(ui_widget *w, const char *md, size_t len);
 int ui_view_set_html(ui_widget *w, const char *html, size_t len, const char *charset);
 const char *ui_view_title(ui_widget *w);
@@ -168,6 +169,17 @@ typedef struct {
 - `ui_view_new` makes a view at `x`, `y` in `parent`, `w` x `h` pixels (0: a default
   size, 60 x 20 cells). `flags` must be 0 for now. `NULL` and `errno` on failure
   (logged).
+- `ui_view_set_theme` draws the view with a [text theme](ui-theme.md): `bg` behind the text, `fg`
+  for plain text and code, `link` for links, `heading` for headings (H1 to H6), `dim` for alt
+  text, `code_bg` behind code spans and blocks, `sel_bg` and `sel_fg` for the selection, and
+  `dim` for rules, quote bars, table grids and task boxes. When `bold` (or `italic`) is a
+  color, bold (italic) text is drawn plain in it instead of overstriking (slanting); headings
+  and links keep their own colors. `font` is loaded with `ui_font_load` (a failure logs and
+  uses font 0); `margin` is the space around the page, in pixels (the default look is 4);
+  `spacing` adds that many pixels under every line of text. The widget copies the theme, lays
+  the page out again and keeps the view at the same place. `NULL` goes back to the system
+  colors and the default margin (the font stays). 0, or -1 with `EINVAL` (not a view). Form
+  fields keep the system colors.
 - `ui_view_set_markdown` copies `md` (`len` bytes; it need not end in NUL), parses and
   lays it out, and scrolls to the top. 0, or -1 with `errno` (`ENOMEM`); the
   old page stays when it fails.

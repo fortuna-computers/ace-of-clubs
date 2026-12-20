@@ -621,8 +621,34 @@ static void test_resize_and_misuse(void)
     ui_exit();
 }
 
+// A text theme (18.7.1b): its colors, margin and spacing; NULL goes back.
+static void test_theme(void)
+{
+    start();
+    ui_window *win = ui_window_new("A", 400, 200, 0);
+    ui_widget *a = ui_area_new(win, 10, 10, 0, 0, 0);
+    ui_widget_set_text(a, "abc\nxyz");
+    ui_text_theme t = { .bg = 0, .fg = 6, .link = 1, .heading = 1, .code_bg = 0, .dim = 8, .sel_bg = 4,
+                        .sel_fg = 15, .bold = -1, .italic = -1, .margin = 6, .spacing = 2 };
+    strcpy(t.font, "0");
+    assert(ui_area_set_theme(a, &t) == 0);
+    repaint(a);
+    // Text at margin 6 + the bevel 2 from the widget's edge (10), rows 14 + 2 apart.
+    assert(fake_count("text 18,18 f0 c6 bg0 \"abc\"") == 1);
+    assert(fake_count("text 18,34 f0 c6 bg0 \"xyz\"") == 1);
+    int w, h;
+    ui_widget_rect(a, NULL, NULL, &w, &h);
+    assert(ui_area_set_theme(NULL, &t) == -1);
+    assert(ui_area_set_theme(a, NULL) == 0);
+    repaint(a);
+    assert(fake_count("text 13,13 f0 c0 bg15 \"abc\"") == 1);
+    assert(fake_count("text 13,27 f0 c0 bg15 \"xyz\"") == 1);
+    ui_exit();
+}
+
 int main(void)
 {
+    test_theme();
     test_fit_and_paint();
     test_less_repaint();
     test_scroll_by_pixels();

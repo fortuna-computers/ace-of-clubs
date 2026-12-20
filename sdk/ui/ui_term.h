@@ -73,6 +73,15 @@ void ui_term_clear_scrollback(ui_widget *t);
 // black until set).
 int ui_term_set_colors(ui_widget *t, int fg, int bg);
 
+// Draws with a text theme (ui_theme.h): default text and background colors (set_colors), the
+// selection colors, the font, the margin as the inset (px, all four sides), spacing as extra
+// pixels under every row (the grid follows, as after a resize), and bold text on the default
+// foreground in the theme's bold color when it has one (else the usual bright variant). The ANSI
+// colors, the cursor and italic stay as they are. The widget copies what it needs. NULL: the
+// selection inverts again and rows have no spacing (colors, font and inset stay as set). 0, or
+// -1 with EINVAL.
+int ui_term_set_theme(ui_widget *t, const ui_text_theme *th);
+
 enum { UI_TERM_CURSOR_BLOCK, UI_TERM_CURSOR_UNDERLINE, UI_TERM_CURSOR_BAR };
 // The default cursor: color 0-15 (lime, 6, until set), shape UI_TERM_CURSOR_*
 // and blink (block, blinking). A program can still change the shape and blink

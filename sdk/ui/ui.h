@@ -53,6 +53,7 @@
 #include <stdint.h>
 
 #include "wm_proto.h"
+#include "ui_theme.h"
 
 typedef struct ui_widget ui_widget;   // opaque; a window is a ui_widget too
 typedef ui_widget ui_window;
@@ -541,6 +542,12 @@ ui_widget *ui_area_new(ui_widget *parent, int x, int y, int w, int h, unsigned f
 // Read-only: no typing; Tab moves the focus and Enter acts as Ctrl+Enter.
 // The program can still set and append.
 int ui_area_set_readonly(ui_widget *w, bool on);
+// Draws the area with a text theme (ui_theme.h): background, text and selection colors, font,
+// margin (the space between the edge and the text) and spacing (extra px under every row).
+// Bold and italic do not apply (plain text). A disabled area keeps its disabled colors. The
+// area copies the theme; a font that fails to load falls back to font 0 (logged). NULL: the
+// ui_color roles again. 0, or -1 and errno EINVAL (not a text area).
+int ui_area_set_theme(ui_widget *w, const ui_text_theme *t);
 // The limit in bytes of UTF-8 (default 16384; 0: none). Lowering it cuts
 // the end at a whole code point; ui_widget_set_text beyond it: EINVAL;
 // typing beyond it is refused (nothing changes, no UI_CHANGED).

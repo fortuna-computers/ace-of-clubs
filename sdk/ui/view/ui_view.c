@@ -9,13 +9,14 @@
 
 #include "view_form.h"
 #include "view_internal.h"
+#include "view_theme.h"
 #include "ui_internal.h"
 #include "ui_utf8.h"
 #include "ui_hid.h"
 
 
 #define BORDER 2              // the sunken bevel
-#define MARGIN 4              // the layout's own margin around the page (view_layout.c)
+#define MARGIN 4              // the layout's default margin around the page (view_layout.c)
 #define WHEEL_LINES 3
 #define HWHEEL_CELLS 8        // cells per Shift+wheel notch over a wide code block (16.49)
 #define THUMB_MIN (2 * UI_VIEW_HBAR_H)
@@ -71,6 +72,10 @@ struct md {
     int nhx;
     int hdrag;                // the block whose bar thumb is dragged; -1: none
     int hgrab;                // px from the thumb's left edge to the pointer
+    bool themed;              // th is in force (ui_view_set_theme); else the global ui_color roles
+    ui_text_theme th;
+    int pad_extra;            // the theme's margin minus MARGIN (0 by default: zero-initialized)
+    int spacing;              // extra px under every line (the theme's spacing)
 };
 
 
@@ -97,6 +102,31 @@ static int max_scroll(ui_widget *w, const md *m)
 {
     int n = m->lay.height - view_h(w);
     return n > 0 ? n : 0;
+}
+
+// ---- The theme's colors (18.7.1b) ----
+
+// The layout's margin around the page, px (the theme's margin, else MARGIN).
+static int padv(const md *m)
+{
+    return MARGIN + m->pad_extra;
+}
+
+
+static int bg_color(const md *m)
+{
+    return m->themed ? m->th.bg : ui_color(UI_COLOR_FIELD);
+}
+
+static int code_bg_color(const md *m)
+{
+    return m->themed ? m->th.code_bg : ui_color(UI_COLOR_FACE);
+}
+
+// Rules, quote bars, table grids and task boxes.
+static int edge_color(const md *m)
+{
+    return m->themed ? m->th.dim : ui_color(UI_COLOR_EDGE);
 }
 
 // ---- Wide code blocks (16.49) ----------------------------------------------------------
@@ -159,7 +189,7 @@ static void set_hx(ui_widget *w, md *m, int wi, int x)
     m->hx[wd->block] = x;
     int vx = BORDER, vy = BORDER, vw = view_w(w, m->bar_shown), vh = view_h(w);
     ui_rect text = { BORDER + wd->x, BORDER - m->scroll + wd->y, wd->w, wd->h };
-    ui__scroll_area(w, text, x - old, 0, ui_color(UI_COLOR_FACE));
+    ui__scroll_area(w, text, x - old, 0, code_bg_color(m));
     // The strip (a thumb moved): only what is in the view.
     int bx = BORDER + wd->x, by = BORDER - m->scroll + wd->bar_y;
     int x1 = bx > vx ? bx : vx, y1 = by > vy ? by : vy;
@@ -181,8 +211,8 @@ static bool has_glyph(uint32_t cp, void *ctx)
     return (cp == 0x25E6 || cp == 0x25AA) && (slot == 0 || slot == 4);
 }
 
-static int lay_out(ui_widget *w, const ui_view_model *d, const ui_view_isize *isz, ui_view_layout *l,
-                   bool *bar)
+static int lay_out(ui_widget *w, const md *m, const ui_view_model *d, const ui_view_isize *isz,
+                   ui_view_layout *l, bool *bar)
 {
     int cw, ch;
     if (!ui__font_cell(w->font, &cw, &ch))
@@ -191,7 +221,8 @@ static int lay_out(ui_widget *w, const ui_view_model *d, const ui_view_isize *is
     // Without the bar first; if the page is taller than the view, again with it
     // (narrower text is never shorter, so the bar stays).
     for (int pass = 0; pass < 2; pass++) {
-        int err = ui__view_layout(l, d, isz, view_w(w, pass == 1), cw, ch, has_glyph, ctx);
+        int err = ui__view_layout_ex(l, d, isz, view_w(w, pass == 1), cw, ch, padv(m), m->spacing,
+                                     has_glyph, ctx);
         if (err != 0)
             return err;
         *bar = pass == 1;
@@ -219,7 +250,7 @@ static void place_bar(ui_widget *w, md *m)
 static void scrolled(ui_widget *w, md *m, int old)
 {
     ui__scroll_area(w, (ui_rect){ BORDER, BORDER, view_w(w, m->bar_shown), view_h(w) }, 0,
-                    m->scroll - old, ui_color(UI_COLOR_FIELD));
+                    m->scroll - old, bg_color(m));
     // After the card's scroll is queued: the moves repaint the fields' old and new places.
     ui__forms_place(&m->forms);
 }
@@ -261,7 +292,7 @@ static void relayout_at(ui_widget *w, md *m, bool keep_offset)
     int offset = block >= 0 && keep_offset ? m->scroll - m->lay.block_y[block] : 0;
     ui_view_layout l = { 0 };
     bool bar;
-    int err = lay_out(w, &m->doc, m->isz, &l, &bar);
+    int err = lay_out(w, m, &m->doc, m->isz, &l, &bar);
     if (err != 0) {
         ui__fail("ui_view", err, "laying the page out: %s", strerror(err));
         return;
@@ -336,7 +367,7 @@ static void paint_decos(pen *p)
 {
     const ui_view_layout *l = &p->m->lay;
     ui_widget *w = p->w;
-    int edge = ui_color(UI_COLOR_EDGE);
+    int edge = edge_color(p->m);
     for (int i = 0; i < l->ndecos; i++) {
         const ui_view_deco *d = &l->decos[i];
         int x = p->ox + d->x, y = p->oy + d->y;
@@ -344,7 +375,7 @@ static void paint_decos(pen *p)
             continue;
         switch (d->kind) {
         case UI_VIEW_D_BOX:
-            ui_draw_rect(w, x, y, d->w, d->h, ui_color(UI_COLOR_FACE), true);
+            ui_draw_rect(w, x, y, d->w, d->h, code_bg_color(p->m), true);
             break;
         case UI_VIEW_D_CHECK:
         case UI_VIEW_D_CHECKED:
@@ -364,7 +395,7 @@ static void paint_decos(pen *p)
 static void paint_pics(pen *p)
 {
     const ui_view_layout *l = &p->m->lay;
-    int right = p->ox + l->width - MARGIN;
+    int right = p->ox + l->width - padv(p->m);
     for (int i = 0; i < l->npics; i++) {
         const ui_view_pic *pc = &l->pics[i];
         int x = p->ox + pc->x, y = p->oy + pc->y;
@@ -398,6 +429,10 @@ static void draw_glyphs(pen *p, const ui_view_frag *f, const char *s, int x, int
     ui_widget *w = p->w;
     int ch = p->m->lay.ch;
     bool bold = f->style & UI_VIEW_BOLD, italic = f->style & UI_VIEW_ITALIC;
+    if (p->m->themed) {   // a theme may draw bold and italic as colors, plain
+        bold = ui__view_style_real_bold(&p->m->th, f->style);
+        italic = ui__view_style_real_italic(&p->m->th, f->style);
+    }
     if (italic) {
         // Slanted: the top half one pixel to the right.
         for (int b = 0; b <= bold; b++) {
@@ -437,10 +472,15 @@ static void paint_frag_at(pen *p, int idx)
         return;
     int ch = p->m->lay.ch, cw = p->m->lay.cw;
     int x = p->ox + p->dx + f->x, y = p->oy + f->y, tw = ui_text_width(w, s);
-    int fg = ui_color(f->style & UI_VIEW_LINK ? UI_COLOR_HIGHLIGHT
+    int fg;
+    if (p->m->themed) {
+        fg = ui__view_style_color(&p->m->th, f->style);
+    } else {
+        fg = ui_color(f->style & UI_VIEW_LINK ? UI_COLOR_HIGHLIGHT
                       : f->style & UI_VIEW_DIM ? UI_COLOR_TEXT_DISABLED : UI_COLOR_FIELD_TEXT);
-    if (!(f->style & (UI_VIEW_LINK | UI_VIEW_DIM)) && (f->style & UI_VIEW_CODE))
-        fg = CODE_COLOR;
+        if (!(f->style & (UI_VIEW_LINK | UI_VIEW_DIM)) && (f->style & UI_VIEW_CODE))
+            fg = CODE_COLOR;
+    }
     if (p->boxed && (x + tw <= p->box.x || x >= p->box.x + p->box.w))
         return;
     p->limited = false;
@@ -458,7 +498,8 @@ static void paint_frag_at(pen *p, int idx)
     const char *t = f->gen ? p->m->lay.gen : p->m->doc.text;
     int c0 = (int)ui__utf8_count_n(t + f->off, from), c1 = c0 + (int)ui__utf8_count_n(t + f->off + from, to - from);
     int sx = x + c0 * cw, sw = (c1 - c0) * cw;
-    int hl = ui_color(UI_COLOR_HIGHLIGHT), ht = ui_color(UI_COLOR_HIGHLIGHT_TEXT);
+    int hl = p->m->themed ? p->m->th.sel_bg : ui_color(UI_COLOR_HIGHLIGHT);
+    int ht = p->m->themed ? p->m->th.sel_fg : ui_color(UI_COLOR_HIGHLIGHT_TEXT);
     p->limited = true;
     p->lim = (ui_paint){ sx, y, sw, ch };
     clip_to(p, sx, y, sw, ch);
@@ -511,7 +552,7 @@ static void paint(ui_widget *w, md *m, const ui_paint *pr)
 {
     if (m->font != w->font)
         relayout(w, m);
-    ui_draw_rect(w, 0, 0, w->w, w->h, ui_color(UI_COLOR_FIELD), true);
+    ui_draw_rect(w, 0, 0, w->w, w->h, bg_color(m), true);
     ui_draw_bevel(w, 0, 0, w->w, w->h, true);
     pen p = { .w = w, .m = m, .ox = BORDER, .oy = BORDER - m->scroll };
     // The paint rectangle inside the bevel and left of the bar.
@@ -993,7 +1034,7 @@ static void request_images(ui_widget *w, md *m)
             m->pics[L].state = PIC_ASKED;
             const ui_view_img *g = &m->doc.imgs[L];
             ui_view_image_req r = { base + L, g->src, g->alt != NULL ? g->alt : "",
-                                  m->lay.width - 2 * MARGIN, IMG_MAX_H };
+                                  m->lay.width - 2 * padv(m), IMG_MAX_H };
             ui_emit(w, UI_IMAGE, &r);
         }
         again = m->base != base;      // a new page set in the callback: ask for its images
@@ -1139,8 +1180,8 @@ static int md_proc(ui_widget *w, int msg, void *arg)
             cw = 7;
             ch = 14;
         }
-        s->w = FIT_CELLS * cw + 2 * (BORDER + MARGIN) + UI_SCROLL_SIZE;
-        s->h = FIT_ROWS * ch + 2 * (BORDER + MARGIN);
+        s->w = FIT_CELLS * cw + 2 * (BORDER + padv(m)) + UI_SCROLL_SIZE;
+        s->h = FIT_ROWS * ch + 2 * (BORDER + padv(m));
         if (m->font != w->font && m->bar != NULL)
             relayout(w, m);
         return 1;
@@ -1278,7 +1319,7 @@ static int install(ui_widget *w, md *m, ui_view_model d, const char *who)
     int err;
     ui_view_layout l = { 0 };
     bool bar;
-    err = lay_out(w, &d, NULL, &l, &bar);
+    err = lay_out(w, m, &d, NULL, &l, &bar);
     md_pic *pics = calloc((size_t)d.nimgs + 1, sizeof *pics);
     ui_view_isize *isz = calloc((size_t)d.nimgs + 1, sizeof *isz);
     int *hx = calloc(2 * ((size_t)d.nblocks + 1), sizeof *hx);
@@ -1486,5 +1527,27 @@ int ui_view_set_scroll(ui_widget *w, int y)
     if (m == NULL)
         return -1;
     set_scroll(w, m, y);
+    return 0;
+}
+
+int ui_view_set_theme(ui_widget *w, const ui_text_theme *t)
+{
+    md *m = md_of(w, "ui_view_set_theme");
+    if (m == NULL)
+        return -1;
+    if (t == NULL) {
+        m->themed = false;
+            m->spacing = 0;
+    } else {
+        m->themed = true;
+        m->th = *t;
+        m->pad_extra = (t->margin < 0 ? 0 : t->margin) - MARGIN;
+        m->spacing = t->spacing < 0 ? 0 : t->spacing;
+        ui__theme_font(w, t->font);
+    }
+    // A new font shows as m->font != w->font in paint; a new margin or spacing needs the layout.
+    m->font = -1;
+    relayout_at(w, m, true);
+    ui_widget_invalidate(w);
     return 0;
 }

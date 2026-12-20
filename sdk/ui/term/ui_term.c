@@ -66,6 +66,10 @@ typedef struct {
     size_t collect_len, collect_cap;
     bool collecting;
     int inset_h, inset_v;        // empty pixels left and right, above and below the cells
+    bool themed;                 // a text theme is on (ui_term_set_theme)
+    int sel_fg, sel_bg;          // the theme's selection colors
+    int bold_color;              // the theme's color for bold text on the default foreground; -1: none
+    int spacing;                 // extra px under every row (the theme's)
 } term;
 
 static int term_proc(ui_widget *w, int msg, void *arg);
@@ -74,6 +78,9 @@ static void cell_size(ui_widget *w, int *cw, int *ch)
 {
     if (!ui__font_cell(w->font, cw, ch))
         *cw = *ch = 1;   // unreachable: set_font accepts only the built-in fonts
+    const term *t = ui_widget_data(w);
+    if (t != NULL)
+        *ch += t->spacing;   // a row is the font's cell plus the theme's spacing
 }
 
 // The text's width: what the scrollbar leaves.
@@ -463,7 +470,7 @@ static bool same_pen(const pen *a, const pen *b)
 static int card_color(const term *t, VTermColor c, bool bright)
 {
     if (VTERM_COLOR_IS_DEFAULT_FG(&c))
-        return t->fg;
+        return bright && t->bold_color >= 0 ? t->bold_color : t->fg;
     if (VTERM_COLOR_IS_DEFAULT_BG(&c))
         return t->bg;
     if (VTERM_COLOR_IS_INDEXED(&c) && c.indexed.idx < 16)
@@ -487,7 +494,10 @@ static pen pen_of(term *t, const VTermScreenCell *c, bool block, bool selected)
         p.fg = p.bg;
         p.bg = swap;
     }
-    if (selected) {
+    if (selected && t->themed) {
+        p.fg = t->sel_fg;
+        p.bg = t->sel_bg;
+    } else if (selected) {
         int swap = p.fg;
         p.fg = p.bg;
         p.bg = swap;
@@ -1031,7 +1041,7 @@ static int set_rows_cols(ui_widget *w, term *t, int rows, int cols)
 
 static int create(ui_widget *w, term *t)
 {
-    *t = (term){ .rows = 25, .cols = 80, .fg = TERM_WHITE, .bg = TERM_BLACK, .gray = TERM_SKY_BLUE,
+    *t = (term){ .rows = 25, .cols = 80, .bold_color = -1, .fg = TERM_WHITE, .bg = TERM_BLACK, .gray = TERM_SKY_BLUE,
                  .cursor_visible = true, .cursor_blink = true,
                  .cursor_shape = VTERM_PROP_CURSORSHAPE_BLOCK, .cursor_color = TERM_LIME,
                  .blink_on = true,
@@ -1264,6 +1274,31 @@ int ui_term_set_inset(ui_widget *w, int h, int v)
     t->inset_h = h;
     t->inset_v = v;
     fit_cells(w, t, w->w, w->h);
+    return 0;
+}
+
+int ui_term_set_theme(ui_widget *w, const ui_text_theme *th)
+{
+    term *t = get(w, "ui_term_set_theme");
+    if (t == NULL)
+        return -1;
+    t->themed = th != NULL;
+    t->bold_color = -1;
+    if (th == NULL) {
+        t->spacing = 0;
+        ui_widget_invalidate(w);
+        return 0;
+    }
+    t->fg = th->fg;
+    t->bg = th->bg;
+    t->sel_fg = th->sel_fg;
+    t->sel_bg = th->sel_bg;
+    t->bold_color = th->bold;
+    t->spacing = th->spacing < 0 ? 0 : th->spacing;
+    t->inset_h = t->inset_v = th->margin < 0 ? 0 : th->margin;
+    ui__theme_font(w, th->font);
+    fit_cells(w, t, w->w, w->h);
+    ui_widget_invalidate(w);
     return 0;
 }
 

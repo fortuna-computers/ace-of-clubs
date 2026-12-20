@@ -58,6 +58,7 @@
 #pragma once
 
 #include "ui.h"
+#include "ui_theme.h"
 
 // The arg of UI_LINK: the link followed. target is as written in the document, mods the UI_MOD_*
 // held at the click (at the release) or at the Enter, button the mouse button of the click
@@ -85,6 +86,14 @@ typedef struct {
 // (ui_widget_set_font, built-in fonts only); bold and italic are drawn by
 // overstriking and slanting it.
 ui_widget *ui_view_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
+
+// Draws the view with a text theme (ui_theme.h): its background, text, link, heading, dim, code
+// background and selection colors, its font, the margin around the page and the extra spacing
+// between lines. Bold and italic text is drawn plain in the theme's bold/italic color when it
+// has one. The widget copies the theme; a font that fails to load falls back to font 0 (logged).
+// NULL: back to the ui_color roles and the default margin. The page is laid out again. 0, or -1
+// and errno EINVAL (not a ui_view).
+int ui_view_set_theme(ui_widget *w, const ui_text_theme *t);
 
 // Copies md (len bytes, need not end in NUL), parses and lays it out, and
 // scrolls to the top. 0, or -1 and errno (ENOMEM; the old page stays).

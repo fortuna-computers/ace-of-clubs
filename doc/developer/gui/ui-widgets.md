@@ -84,6 +84,7 @@ and redo (see [Undo](ui.md#undo)).
 #define UI_AREA_NOWRAP 0x01
 ui_widget *ui_area_new(ui_widget *parent, int x, int y, int w, int h, unsigned flags);
 int ui_area_set_readonly(ui_widget *w, bool on);
+int ui_area_set_theme(ui_widget *w, const ui_text_theme *t);
 int ui_area_set_max_length(ui_widget *w, size_t bytes);
 int ui_area_append(ui_widget *w, const char *utf8);
 int ui_area_select(ui_widget *w, size_t start, size_t end);
@@ -103,6 +104,13 @@ Ctrl+Enter emits `UI_ACTIVATE`. `UI_CHANGED` after each edit by the user.
 `ui_area_append` adds text at the end (past the limit, whole lines go from the
 start), and scrolls to the end if the last row was visible; handy as a log.
 `ui_area_set_readonly` stops typing.
+
+`ui_area_set_theme` draws the area with a [text theme](ui-theme.md): `bg` behind the text, `fg`
+for the text and the caret, `sel_bg` and `sel_fg` for the selection, `font` (loaded with
+`ui_font_load`; a failure logs and uses font 0), `margin` as the space between the edge and the
+text (plus the 2 px bevel) and `spacing` as extra pixels under every row. The other keys (links,
+headings, bold, italic) do not apply to plain text. A disabled area keeps its disabled colors.
+`NULL` goes back to the system colors. 0, or -1 with `EINVAL` (not a text area).
 
 `ui_area_replace` replaces bytes `start` to `end` with `utf8` (both clamped to
 the text and moved back to a code point start; `start > end` is `EINVAL`) as one

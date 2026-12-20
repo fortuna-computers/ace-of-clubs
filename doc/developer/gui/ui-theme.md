@@ -61,3 +61,9 @@ one replaces it). Colors are [palette](../formats.md#the-palette) indices.
 ui_text_theme t;
 ui_theme_for("mdview", "light", &t);   // nothing to check: it falls back by itself
 ```
+
+## Who uses a theme
+
+The widgets take a theme with `ui_view_set_theme` ([ui-view.md](ui-view.md)),
+`ui_area_set_theme` ([ui-widgets.md](ui-widgets.md)) and `ui_term_set_theme`
+([ui-term.md](ui-term.md)); each copies it, so the `ui_text_theme` can live on the stack.

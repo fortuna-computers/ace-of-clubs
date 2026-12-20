@@ -267,3 +267,11 @@ int ui_font_list(char (*names)[UI_FONT_NAME_MAX], int max)
     add_dir("/sd/fonts", names, &count, max);
     return count;
 }
+
+// The widget's font from a theme's font name; a font that fails to load (already logged by
+// ui_font_load) leaves the widget on the built-in font 0.
+void ui__theme_font(ui_widget *w, const char *name)
+{
+    int slot = ui_font_load(name);
+    ui_widget_set_font(w, slot >= 0 ? slot : 0);
+}

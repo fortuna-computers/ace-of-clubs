@@ -42,6 +42,7 @@ int ui_term_set_inset(ui_widget *t, int h, int v);
 int ui_term_set_scrollback(ui_widget *t, int lines);
 void ui_term_clear_scrollback(ui_widget *t);
 int ui_term_set_colors(ui_widget *t, int fg, int bg);
+int ui_term_set_theme(ui_widget *t, const ui_text_theme *th);
 int ui_term_set_cursor(ui_widget *t, int color, int shape, bool blink);
 ```
 
@@ -65,6 +66,14 @@ int ui_term_set_cursor(ui_widget *t, int color, int shape, bool blink);
 - `ui_term_clear_scrollback` throws it away.
 - `ui_term_set_colors` sets the default foreground and background (palette
   numbers 0 to 15; white on black until set).
+- `ui_term_set_theme` draws with a [text theme](ui-theme.md): `fg` and `bg` as
+  `ui_term_set_colors`, `sel_fg` and `sel_bg` for the selection (instead of inverting), `font`,
+  `margin` as the inset on all four sides, `spacing` as extra pixels under every row (the grid
+  of rows and columns follows, as after a resize), and, when `bold` is a color, bold text on
+  the default foreground in that color (not the bright variant; an ANSI color the program
+  chose stays as it is). The ANSI colors, the cursor and italic are not themed. `NULL` turns
+  the selection and spacing back to the defaults; colors, font and inset stay as they were.
+  0, or -1 with `EINVAL`.
 - `ui_term_set_cursor(t, color, shape, blink)` sets the default cursor: color 0 to 15
   (lime, 6, until set), shape `UI_TERM_CURSOR_BLOCK`, `_UNDERLINE` or `_BAR`, and
   blink. A program can still change the shape and blink (DECSCUSR). Returns 0, or -1

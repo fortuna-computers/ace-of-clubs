@@ -1042,8 +1042,31 @@ static void test_errors(void)
     teardown();
 }
 
+// ---- Text theme (18.7.1b) ----
+
+static void test_theme(void)
+{
+    setup();   // 7x14 font
+    ui_text_theme t = { .bg = 1, .fg = 14, .link = 1, .heading = 1, .code_bg = 0, .dim = 8, .sel_bg = 4,
+                        .sel_fg = 15, .bold = -1, .italic = -1, .margin = 5, .spacing = 2 };
+    strcpy(t.font, "0");
+    assert(ui_term_set_theme(term, &t) == 0);
+    // Margin is the inset on all sides, spacing is added to the row.
+    ui_size px = ui_term_pixels(term, 25, 80);
+    assert(px.w == 80 * 7 + 10 + UI_SCROLL_SIZE && px.h == 25 * 16 + 10);
+    put("hi");
+    repaint();
+    log_has("text 5,5 f0 c14 bg1 \"hi\"");
+    assert(ui_term_set_theme(NULL, &t) == -1);
+    assert(ui_term_set_theme(term, NULL) == 0);
+    px = ui_term_pixels(term, 25, 80);
+    assert(px.h == 25 * 14 + 10);   // spacing off; the margin stays as an inset
+    teardown();
+}
+
 int main(void)
 {
+    test_theme();
     test_size();
     test_paint();
     test_bright();

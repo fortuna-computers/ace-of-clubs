@@ -649,6 +649,8 @@ bool ui__tree_contains(const ui_tree_node *a, const ui_tree_node *n);   // n is 
 // ---- ui_paint.c, for ui_msgbox.c ----
 // Cell size of a built-in (0-4) or loaded (ui_font.c) font slot; false for another slot.
 bool ui__font_cell(int slot, int *cell_w, int *cell_h);
+// Sets w's font to the slot of font name (ui_font.h), or 0 when it cannot be loaded (task 18.7.1b).
+void ui__theme_font(ui_widget *w, const char *name);
 // A polygon (at most 256 points) filled or as a closed outline; PAINT only.
 // pts: n x, y pairs, in widget coordinates.
 int ui__draw_polygon(ui_widget *w, const int (*pts)[2], int n, int color, bool fill);

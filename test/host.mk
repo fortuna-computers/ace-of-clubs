@@ -1036,6 +1036,11 @@ test_ui_view_layout_SRC     = ../sdk/ui/test/test_ui_view_layout.c ../sdk/ui/vie
 test_ui_view_layout_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/view -I ../sdk/md4c
 test_ui_view_layout_LDFLAGS = -fsanitize=undefined
 
+TESTS += test_ui_view_theme
+test_ui_view_theme_SRC     = ../sdk/ui/test/test_ui_view_theme.c ../sdk/ui/view/view_theme.c ../sdk/ui/view/view_layout.c ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
+test_ui_view_theme_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/view -I ../sdk/md4c
+test_ui_view_theme_LDFLAGS = -fsanitize=undefined
+
 TESTS += test_ui_view_select
 test_ui_view_select_SRC     = ../sdk/ui/test/test_ui_view_select.c ../sdk/ui/view/view_select.c ../sdk/ui/view/view_layout.c ../sdk/ui/view/view_markdown.c ../sdk/md4c/md4c.c
 test_ui_view_select_FLAGS   = -std=c2x -D_DEFAULT_SOURCE -fsanitize=undefined -I ../sdk/ui/view -I ../sdk/md4c

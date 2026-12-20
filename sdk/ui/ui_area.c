@@ -17,7 +17,7 @@
 
 
 #define BORDER 2              // the sunken bevel
-#define PAD 3                 // between the widget's edge and the text
+#define PAD 3                 // between the widget's edge and the text (the default)
 #define DEFAULT_MAX 16384
 #define FIT_CELLS 40
 #define FIT_ROWS 6
@@ -44,9 +44,34 @@ typedef struct {
     uint32_t *sig;
     int sig_n, sig_top, sig_left, sig_w, sig_h, sig_cells;
     bool sig_shown;           // sig is valid
+    bool themed;              // th is in force (ui_area_set_theme)
+    ui_text_theme th;
+    int pad_extra;            // the theme's margin: added to PAD (0 by default; zero-initialized)
+    int spacing;              // extra px under every row
 } area;
 
 static int area_proc(ui_widget *w, int msg, void *arg);
+
+// The background: the theme's while it is on and the widget is enabled; else the field's or,
+// for a read-only or disabled area, the face's.
+static int bg_color(ui_widget *w, const area *a)
+{
+    if (a->themed && ui_widget_enabled(w))
+        return a->th.bg;
+    return ui_color(ui_widget_enabled(w) && !a->readonly ? UI_COLOR_FIELD : UI_COLOR_FACE);
+}
+
+// The space between the widget's edge and the text.
+static int padv(const area *a)
+{
+    return PAD + a->pad_extra;
+}
+
+// The height of a row: the font's cell plus the theme's spacing (18.7.1b).
+static int rowh(ui_widget *w, const area *a)
+{
+    return ui_font_height(w) + a->spacing;
+}
 
 static area *sync_in(ui_widget *w)
 {
@@ -66,23 +91,23 @@ static void sync_out(ui_widget *w, area *a)
 
 static int text_right(ui_widget *w, const area *a)
 {
-    return w->w - (a->vshown ? BORDER + UI_SCROLL_SIZE : PAD);
+    return w->w - (a->vshown ? BORDER + UI_SCROLL_SIZE : padv(a));
 }
 
 static int text_bottom(ui_widget *w, const area *a)
 {
-    return w->h - (a->hshown ? BORDER + UI_SCROLL_SIZE : PAD);
+    return w->h - (a->hshown ? BORDER + UI_SCROLL_SIZE : padv(a));
 }
 
 static int vis_cells(ui_widget *w, const area *a)
 {
-    int n = (text_right(w, a) - PAD) / ui__cell_w(w);
+    int n = (text_right(w, a) - padv(a)) / ui__cell_w(w);
     return n < 1 ? 1 : n;
 }
 
 static int vis_rows(ui_widget *w, const area *a)
 {
-    int n = (text_bottom(w, a) - PAD) / ui_font_height(w);
+    int n = (text_bottom(w, a) - padv(a)) / rowh(w, a);
     return n < 1 ? 1 : n;
 }
 
@@ -218,16 +243,15 @@ static void invalidate_changes(ui_widget *w, area *a)
         ui_widget_invalidate(w);
         return;
     }
-    int fh = ui_font_height(w), cw = ui__cell_w(w), right = text_right(w, a);
+    int fh = rowh(w, a), cw = ui__cell_w(w), right = text_right(w, a);
     ui_rect old = a->caret.r;
     if (!ui__empty(old))
         ui_widget_invalidate_rect(w, old.x, old.y, old.w, old.h);   // moves with the contents
     int dtop = a->top - a->sig_top, dleft = a->left - a->sig_left;
     if (dtop != 0 || dleft != 0) {
         // The card moves the pixels; only the strip scrolled in is painted (16.28d).
-        ui__scroll_area(w, (ui_rect){ PAD, PAD, vis_cells(w, a) * cw, vr * fh }, dleft * cw,
-                        dtop * fh, ui_color(ui_widget_enabled(w) && !a->readonly
-                                                ? UI_COLOR_FIELD : UI_COLOR_FACE));
+        ui__scroll_area(w, (ui_rect){ padv(a), padv(a), vis_cells(w, a) * cw, vr * fh }, dleft * cw,
+                        dtop * fh, bg_color(w, a));
         if (dtop > 0 && dtop < vr)
             memmove(a->sig, a->sig + dtop, (size_t)(vr - dtop) * sizeof *a->sig);
         if (dtop < 0 && -dtop < vr)
@@ -242,7 +266,7 @@ static void invalidate_changes(ui_widget *w, area *a)
     for (int i = 0; i < vr; i++) {
         int k = a->top + i;
         if (row_sig(w, a, k, focused) != a->sig[i])
-            ui_widget_invalidate_rect(w, BORDER, PAD + i * fh, right - BORDER, fh);
+            ui_widget_invalidate_rect(w, BORDER, padv(a) + i * fh, right - BORDER, fh);
     }
     ui_rect now = caret_rect(w, a);
     if (!ui__empty(now))
@@ -308,7 +332,7 @@ static void draw_run(ui_widget *w, const area *a, const char *s, size_t from, si
     }
     buf[n] = '\0';
     if (n > 0)
-        ui_draw_text(w, PAD + (first - left) * cw, y, buf, fg, bg);
+        ui_draw_text(w, padv(a) + (first - left) * cw, y, buf, fg, bg);
     free(buf);
 }
 
@@ -366,16 +390,17 @@ static void paint_row(ui_widget *w, const area *a, int k, int y, bool focused, i
     row_parts(a, k, focused, &rs, &re, &sa, &sb);
     int cw = ui__cell_w(w), left = a->left, vis = vis_cells(w, a);
     int ca = ui__rows_col(&a->rows, s, k, sa), cb = ui__rows_col(&a->rows, s, k, sb);
-    int hl = ui_color(UI_COLOR_HIGHLIGHT);
+    int hl = a->themed ? a->th.sel_bg : ui_color(UI_COLOR_HIGHLIGHT);
+    int ht = a->themed ? a->th.sel_fg : ui_color(UI_COLOR_HIGHLIGHT_TEXT);
     draw_run(w, a, s, rs, sa, 0, y, fg, bg);
-    draw_run(w, a, s, sa, sb, ca, y, ui_color(UI_COLOR_HIGHLIGHT_TEXT), hl);
+    draw_run(w, a, s, sa, sb, ca, y, ht, hl);
     draw_run(w, a, s, sb, re, cb, y, fg, bg);
     // The rest of the row, past its text.
     int end = ui__rows_col(&a->rows, s, k, re);
     end = end < left ? left : end > left + vis ? left + vis : end;
-    int x = PAD + (end - left) * cw, right = text_right(w, a);
+    int x = padv(a) + (end - left) * cw, right = text_right(w, a);
     if (right > x)
-        ui_draw_rect(w, x, y, right - x, ui_font_height(w), bg, true);
+        ui_draw_rect(w, x, y, right - x, rowh(w, a), bg, true);
 }
 
 // The caret's cell in widget coordinates (w 0: it is not in view).
@@ -384,33 +409,33 @@ static ui_rect caret_rect(ui_widget *w, const area *a)
     ui_rect none = { 0, 0, 0, 0 };
     if (!ui_widget_enabled(w) || !ui_widget_has_focus(w) || a->vbar == NULL)
         return none;
-    int cw = ui__cell_w(w), fh = ui_font_height(w), vr = vis_rows(w, a);
+    int cw = ui__cell_w(w), fh = rowh(w, a), vr = vis_rows(w, a);
     int row = cursor_row(a);
     int col = ui__rows_col(&a->rows, ui__edit_str(&a->ed), row, a->ed.cur) - a->left;
     if (row < a->top || row >= a->top + vr || col < 0 || col > vis_cells(w, a))
         return none;
-    return (ui_rect){ PAD + col * cw, PAD + (row - a->top) * fh, 1, fh };
+    return (ui_rect){ padv(a) + col * cw, padv(a) + (row - a->top) * fh, 1, ui_font_height(w) };
 }
 
 static void paint(ui_widget *w, area *a)
 {
     bool enabled = ui_widget_enabled(w);
     ui__caret_sync(w, &a->caret, false);
-    int fh = ui_font_height(w);
-    int bg = ui_color(enabled && !a->readonly ? UI_COLOR_FIELD : UI_COLOR_FACE);
+    int fh = rowh(w, a);
+    int bg = bg_color(w, a);
     bool focused = enabled && ui_widget_has_focus(w);
-    int fg = ui_color(enabled ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
+    int fg = enabled && a->themed ? a->th.fg : ui_color(enabled ? UI_COLOR_FIELD_TEXT : UI_COLOR_TEXT_DISABLED);
     int vr = vis_rows(w, a), shown = 0;
     // Rows first, each with its own background; then only what no row covers
     // (the padding, the space below the last row), so a repainted row is
     // never blank in between.
     for (int i = 0; i < vr && a->top + i < a->rows.n; i++, shown++)
-        paint_row(w, a, a->top + i, PAD + i * fh, focused, fg, bg);
-    int inner_w = w->w - 2 * BORDER, rows_end = PAD + shown * fh;
-    ui_draw_rect(w, BORDER, BORDER, inner_w, PAD - BORDER, bg, true);
-    ui_draw_rect(w, BORDER, PAD, PAD - BORDER, rows_end - PAD, bg, true);
+        paint_row(w, a, a->top + i, padv(a) + i * fh, focused, fg, bg);
+    int inner_w = w->w - 2 * BORDER, rows_end = padv(a) + shown * fh;
+    ui_draw_rect(w, BORDER, BORDER, inner_w, padv(a) - BORDER, bg, true);
+    ui_draw_rect(w, BORDER, padv(a), padv(a) - BORDER, rows_end - padv(a), bg, true);
     if (!a->vshown)
-        ui_draw_rect(w, w->w - PAD, PAD, PAD - BORDER, rows_end - PAD, bg, true);
+        ui_draw_rect(w, w->w - padv(a), padv(a), padv(a) - BORDER, rows_end - padv(a), bg, true);
     ui_draw_rect(w, BORDER, rows_end, inner_w, w->h - BORDER - rows_end, bg, true);
     ui_draw_bevel(w, 0, 0, w->w, w->h, true);
     if (a->vshown && a->hshown)
@@ -419,7 +444,8 @@ static void paint(ui_widget *w, area *a)
     ui_rect cr = caret_rect(w, a);
     a->caret.r = cr;
     if (!ui__empty(cr) && a->caret.on)
-        ui_draw_line(w, cr.x, cr.y, cr.x, cr.y + cr.h - 1, ui_color(UI_COLOR_FIELD_TEXT));
+        ui_draw_line(w, cr.x, cr.y, cr.x, cr.y + cr.h - 1,
+                     a->themed ? a->th.fg : ui_color(UI_COLOR_FIELD_TEXT));
     // Remember what is shown, for invalidate_changes.
     uint32_t *sig = realloc(a->sig, (size_t)vr * sizeof *sig);
     if (sig != NULL) {
@@ -723,26 +749,26 @@ static bool key_down(ui_widget *w, area *a, const ui_key *k)
 static size_t hit(ui_widget *w, area *a, const ui_mouse *m, bool round, bool *at_end)
 {
     const char *s = ui__edit_str(&a->ed);
-    int fh = ui_font_height(w), cw = ui__cell_w(w), vc = vis_cells(w, a), vr = vis_rows(w, a);
+    int fh = rowh(w, a), cw = ui__cell_w(w), vc = vis_cells(w, a), vr = vis_rows(w, a);
     int row;
-    if (m->y < PAD)
+    if (m->y < padv(a))
         row = a->top - 1;
     else if (m->y >= text_bottom(w, a))
         row = a->top + vr;
     else
-        row = a->top + (m->y - PAD) / fh;
+        row = a->top + (m->y - padv(a)) / fh;
     *at_end = false;
     if (row < 0)
         return 0;
     if (row >= a->rows.n)
         return ui__edit_len(&a->ed);
     int col;
-    if (m->x < PAD)
+    if (m->x < padv(a))
         col = a->left > 0 ? a->left - 1 : 0;
     else if (m->x >= text_right(w, a))
         col = a->left + vc + (round ? 1 : 0);
     else
-        col = a->left + (m->x - PAD + (round ? cw / 2 : 0)) / cw;
+        col = a->left + (m->x - padv(a) + (round ? cw / 2 : 0)) / cw;
     size_t byte = ui__rows_byte(&a->rows, s, row, col);
     size_t first = a->rows.start[row];
     if (round) {
@@ -818,8 +844,8 @@ static int area_proc(ui_widget *w, int msg, void *arg)
         return 1;
     case UI_MSG_FIT: {
         ui_size *s = arg;
-        s->w = FIT_CELLS * ui__cell_w(w) + PAD + BORDER + UI_SCROLL_SIZE;
-        s->h = FIT_ROWS * ui_font_height(w) + 2 * PAD;
+        s->w = FIT_CELLS * ui__cell_w(w) + padv(a) + BORDER + UI_SCROLL_SIZE;
+        s->h = FIT_ROWS * rowh(w, a) + 2 * padv(a);
         return 1;
     }
     case UI_MSG_PAINT:
@@ -1070,5 +1096,25 @@ int ui_area_set_wrap(ui_widget *w, bool on)
     a->at_row_end = false;
     a->goal = -1;
     relayout_and_show(w, a);
+    return 0;
+}
+
+int ui_area_set_theme(ui_widget *w, const ui_text_theme *t)
+{
+    area *a = area_of(w, "ui_area_set_theme");
+    if (a == NULL)
+        return -1;
+    a->themed = t != NULL;
+    if (t != NULL) {
+        a->th = *t;
+        a->pad_extra = BORDER + (t->margin < 0 ? 0 : t->margin) - PAD;
+        a->spacing = t->spacing < 0 ? 0 : t->spacing;
+        ui__theme_font(w, t->font);
+    } else {
+        a->pad_extra = 0;
+        a->spacing = 0;
+    }
+    relayout(w, a);
+    ui_widget_invalidate(w);
     return 0;
 }

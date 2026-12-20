@@ -22,6 +22,7 @@ enum {
     UI_VIEW_ALT = 32,     // image alt text (drawn "[alt]", dim)
     UI_VIEW_BREAK = 64,   // a hard line break before this run's text
     UI_VIEW_DIM = 128,    // layout only (fragments): drawn dim (H4-H6, alt text)
+    UI_VIEW_HEAD = 512,   // layout only (fragments): a heading's text (drawn in the theme's heading color)
     UI_VIEW_FIELD = 256,  // HTML form field (len 0): run.link is its index in doc.fields (17.3e)
 };
 
@@ -146,7 +147,7 @@ extern void *(*ui__view_realloc)(void *p, size_t n);
 // style: the run's bits (never UI_VIEW_BREAK) plus UI_VIEW_BOLD for headings and
 // table headers, UI_VIEW_DIM for H4-H6 and alt text.
 // wide: the index into layout.wides of the scrolling code block the fragment is in, or -1.
-typedef struct { int x, y; uint32_t off, len; uint8_t style; bool gen; int16_t link; int16_t wide; } ui_view_frag;
+typedef struct { int x, y; uint32_t off, len; uint16_t style; bool gen; int16_t link; int16_t wide; } ui_view_frag;
 
 // Decorations, drawn before the fragments. BOX: a code block's or inline
 // code's background; CHECK/CHECKED: a task item's box (drawn, not a glyph).
@@ -205,6 +206,12 @@ typedef struct {
 // not positive) or ENOMEM; on an error l is empty.
 int ui__view_layout(ui_view_layout *l, const ui_view_model *d, const ui_view_isize *isz, int width,
                   int cw, int ch, bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx);
+
+// The same with the page's padding (the margin around the text, 4 above) and the extra px
+// added under every line (theme margin and spacing, 18.7.1b); both >= 0, else EINVAL.
+int ui__view_layout_ex(ui_view_layout *l, const ui_view_model *d, const ui_view_isize *isz, int width,
+                       int cw, int ch, int pad, int spacing,
+                       bool (*has_glyph)(uint32_t cp, void *ctx), void *ctx);
 
 // Frees everything and zeroes l; safe to call twice.
 void ui__view_layout_free(ui_view_layout *l);

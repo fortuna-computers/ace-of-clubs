@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -21,6 +22,8 @@
 #include "bookmarks.h"
 #include "file_util.h"
 #include "rss.h"
+#include "image.h"
+#include "rss_images.h"
 #include "rss_job.h"
 #include "rss_page.h"
 #include "rss_read.h"
@@ -48,7 +51,7 @@
 #define MAX_ROW 200
 
 enum {
-    M_ADD = 1, M_ORGANIZE, M_IMPORT, M_EXPORT, M_REFRESH, M_REFRESH_ALL, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_UNREAD, M_ALLREAD, M_HELP
+    M_ADD = 1, M_ORGANIZE, M_IMPORT, M_EXPORT, M_REFRESH, M_REFRESH_ALL, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_IMAGES, M_UNREAD, M_ALLREAD, M_HELP
 };
 
 // What the program keeps per feed, in the order of the list.
@@ -79,6 +82,12 @@ static struct {
     int msg_fd, watch_id;
     char job_url[URL_MAX];
     char job_title[BM_TITLE_MAX + 1];
+    // The pictures of the item page (17.14e): one raw fetch at a time, never while a feed loads.
+    rss_images *imgs;
+    rss_job *ijob;
+    int imsg_fd;
+    int iwatch_id;
+    bool load_images;       // Item > Load Images; for the session only
     bool adding;            // the fetch is for Add Feed: the feed joins the list when it works
     struct timespec job_start;
 } app;
@@ -164,6 +173,7 @@ static void send_menu(void)
         { 0, 0, 0, 0, 0, "Item" },
         { 1, item, M_OPEN, 0, 0, "Open in Browser" },
         { 1, item, M_COPYLINK, 0, 0, "Copy Link" },
+        { 1, app.load_images ? WM_MENU_CHECKED : 0, M_IMAGES, 0, 0, "Load Images" },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, mark, M_UNREAD, 0, 0, "Mark Unread" },
         { 1, markall, M_ALLREAD, 0, 0, "Mark All Read" },
@@ -227,8 +237,11 @@ static void mark_item(int i, int k, bool read)
 
 // ---- Items and the item page --------------------------------------------------------------------
 
+static void images_drop(void);
+
 static void clear_view(void)
 {
+    images_drop();
     ui_view_set_html(app.view, "", 0, "UTF-8");
 }
 
@@ -236,6 +249,7 @@ static void show_page(int item)
 {
     const rss_doc *d = app.feeds[app.sel].doc;
     size_t n = 0;
+    images_drop();   // the old page's pictures
     char *html = rss_page_html(d, item, &n);
     if (html == NULL) {
         status("Can't show the item: %s", strerror(errno));
@@ -337,6 +351,7 @@ static void drop_job(void)
 static void start_job(const char *url, const char *title, bool adding)
 {
     drop_job();
+    images_drop();   // feeds first
     snprintf(app.job_url, sizeof app.job_url, "%s", url);
     snprintf(app.job_title, sizeof app.job_title, "%s", title);
     app.job = rss_job_start(url, &app.msg_fd);
@@ -351,6 +366,107 @@ static void start_job(const char *url, const char *title, bool adding)
     app.watch_id = ui_watch_fd(app.msg_fd, POLLIN, on_msg, NULL);
     fetching_status(-1);
     send_menu();
+}
+
+// ---- Pictures -----------------------------------------------------------------------------------
+
+#define IMAGE_MAX (1024 * 1024)
+
+static void on_imsg(int fd, short revents, void *user);
+
+static void images_status(void)
+{
+    int done, total;
+    if (rss_images_progress(app.imgs, &done, &total))
+        status("Images %d/%d", done, total);
+}
+
+// Wait for the picture job's last message and finish it (the arguments as rss_job_finish_raw).
+static rj_kind end_ijob(char **data, size_t *len, char *ctype, size_t ctype_size, char *err, size_t err_size,
+                        rj_kind last)
+{
+    rj_msg m = { last, 0 };
+    while (m.kind == RJ_PROGRESS)
+        if (read(app.imsg_fd, &m, sizeof m) != (ssize_t)sizeof m)
+            m.kind = RJ_FAILED;
+    ui_unwatch_fd(app.iwatch_id);
+    rss_job_finish_raw(app.ijob, data, len, ctype, ctype_size, err, err_size);
+    app.ijob = NULL;
+    app.iwatch_id = -1;
+    return m.kind;
+}
+
+// Forget the page's pictures: stop the fetch in flight and empty the queue.
+static void images_drop(void)
+{
+    if (app.ijob != NULL) {
+        rss_job_cancel(app.ijob);
+        end_ijob(NULL, NULL, NULL, 0, NULL, 0, RJ_PROGRESS);
+    }
+    rss_images_reset(app.imgs);
+}
+
+// Start the next queued picture, unless a job runs. A picture that can't even start fails here.
+static void images_pump(void)
+{
+    ri_req r;
+    while (app.ijob == NULL && app.job == NULL && rss_images_next(app.imgs, &r)) {
+        app.ijob = rss_job_start_raw(r.url, IMAGE_MAX, &app.imsg_fd);
+        if (app.ijob != NULL) {
+            app.iwatch_id = ui_watch_fd(app.imsg_fd, POLLIN, on_imsg, NULL);
+            images_status();
+            return;
+        }
+        fprintf(stderr, "rss: image %s: %s\n", r.url, strerror(errno));
+        ui_view_image_failed(app.view, r.index);
+        rss_images_done(app.imgs, NULL, 0);
+    }
+}
+
+// A picture's job ended: convert it for the view (here, on the UI thread), then the next one.
+static void on_imsg(int fd, short revents, void *user)
+{
+    (void)fd;
+    (void)revents;
+    (void)user;
+    rj_msg m;
+    if (read(app.imsg_fd, &m, sizeof m) != (ssize_t)sizeof m)
+        m.kind = RJ_FAILED;
+    if (m.kind == RJ_PROGRESS)
+        return;
+    const ri_req *r = rss_images_running(app.imgs);
+    int index = r != NULL ? r->index : -1, max_w = r != NULL ? r->max_w : 0, max_h = r != NULL ? r->max_h : 0;
+    char url[URL_MAX] = "";
+    if (r != NULL)
+        snprintf(url, sizeof url, "%s", r->url);
+    char *data = NULL, ctype[96], err[256] = "";
+    size_t len = 0;
+    rj_kind kind = end_ijob(&data, &len, ctype, sizeof ctype, err, sizeof err, m.kind);
+    void *fvb = NULL;
+    size_t fvb_n = 0;
+    if (kind != RJ_DONE || data == NULL) {
+        if (err[0] == '\0')
+            snprintf(err, sizeof err, "failed");
+    } else if (strncasecmp(ctype, "text/", 5) == 0) {
+        snprintf(err, sizeof err, "not an image (%.60s)", ctype);
+    } else if (img_convert(data, len, max_w, max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS, &fvb, &fvb_n, NULL,
+                           NULL) < 0) {
+        snprintf(err, sizeof err, "can't decode it: %s", strerror(errno));
+    }
+    free(data);
+    if (fvb != NULL && ui_view_set_image(app.view, index, fvb, fvb_n) < 0) {
+        snprintf(err, sizeof err, "can't show it: %s", strerror(errno));
+        free(fvb);
+        fvb = NULL;
+    }
+    if (fvb == NULL) {
+        fprintf(stderr, "rss: image %s: %s\n", url, err);
+        ui_view_image_failed(app.view, index);
+    }
+    rss_images_done(app.imgs, fvb, fvb_n);
+    free(fvb);
+    images_status();
+    images_pump();
 }
 
 static int find_feed(const char *url)
@@ -509,6 +625,7 @@ static void on_msg(int fd, short revents, void *user)
         fprintf(stderr, "rss: GET %s: %d items, %zu bytes, %ld ms\n", url, doc->nitems, m.total, ms);
         if (adding) {
             add_done(doc);
+            images_pump();
             send_menu();
             return;
         }
@@ -549,6 +666,7 @@ static void on_msg(int fd, short revents, void *user)
     }
     if (app.all >= 0)
         refresh_all_from(app.all + 1);
+    images_pump();
     send_menu();
 }
 
@@ -757,12 +875,27 @@ static void on_link(ui_widget *w, int event, void *arg, void *user)
     open_link(((const ui_view_link *)arg)->target, item_link());
 }
 
-// Pictures arrive with 17.14e: until then the view shows the alternative text.
+// The view wants a picture of the item page: from the cache, or queued for the picture job.
 static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
     (void)user;
-    ui_view_image_failed(w, ((const ui_view_image_req *)arg)->index);
+    const ui_view_image_req *r = arg;
+    const void *fvb = NULL;
+    size_t n = 0;
+    const char *why = "Load Images is off";
+    ri_result res = app.load_images
+        ? rss_images_request(app.imgs, r->index, item_link(), r->src, r->max_w, r->max_h, &fvb, &n, &why)
+        : RI_FAIL;
+    if (res == RI_QUEUED) {
+        images_pump();
+        return;
+    }
+    if (res == RI_HIT && ui_view_set_image(w, r->index, fvb, n) == 0)
+        return;
+    if (app.load_images && res == RI_FAIL)
+        fprintf(stderr, "rss: image %s: %s\n", r->src, why);
+    ui_view_image_failed(w, r->index);
 }
 
 static void on_feeds(ui_widget *w, int event, void *arg, void *user)
@@ -829,6 +962,14 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     case M_QUIT: ui_quit(); break;
     case M_OPEN: open_item(); break;
     case M_COPYLINK: copy_link(); break;
+    case M_IMAGES: {
+        app.load_images = !app.load_images;
+        send_menu();
+        int it = item_selected();
+        if (it >= 0)
+            show_page(it);   // the page asks for its pictures again
+        break;
+    }
     case M_HELP: {
         char *argv[] = { HELP_PROG, HELP_PAGE, NULL };
         int err = spawn(argv);
@@ -1017,8 +1158,11 @@ int main(int argc, char **argv)
     app.watch_id = -1;
     app.sel = -1;
     app.all = -1;
+    app.iwatch_id = -1;
+    app.load_images = true;
+    app.imgs = rss_images_new();
     app.read = rss_read_new();
-    if (app.read == NULL) {
+    if (app.read == NULL || app.imgs == NULL) {
         fprintf(stderr, "rss: %s\n", strerror(errno));
         ui_exit();
         return 1;
@@ -1040,6 +1184,8 @@ int main(int argc, char **argv)
     }
     ui_run();
     drop_job();
+    images_drop();
+    rss_images_free(app.imgs);
     save_read();
     for (int i = 0; i < app.nfeeds; i++)
         free_feed(&app.feeds[i]);

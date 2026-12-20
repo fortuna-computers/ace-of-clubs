@@ -82,6 +82,23 @@ int main(void)
     through_view(h, n);
     free(h);
 
+    // The lead image: only when the body has no <img (any case).
+    it = item();
+    it.image = "http://x.org/p.jpg?a=1&b=2";
+    h = page(&it, &n);
+    CHECK(strcmp(h, "<h1>Title</h1><hr><p><img src=\"http://x.org/p.jpg?a=1&amp;b=2\" alt=\"\"></p><p>Body</p>") == 0);
+    through_view(h, n);
+    free(h);
+    it.html = "<p>x <IMG SRC=\"a.png\"></p>";
+    h = page(&it, &n);
+    CHECK(strstr(h, "p.jpg") == NULL);
+    free(h);
+    it.html = "<p>an <image> word, <b>bold</b></p>";   // "<im" prefixes that are not <img
+    it.html = "<p>a <i>x</i> <b>y</b></p>";
+    h = page(&it, &n);
+    CHECK(strstr(h, "p.jpg") != NULL);
+    free(h);
+
     rss_doc d = { .nitems = 1, .items = &it };
     errno = 0;
     CHECK(rss_page_html(&d, 1, NULL) == NULL && errno == EINVAL);

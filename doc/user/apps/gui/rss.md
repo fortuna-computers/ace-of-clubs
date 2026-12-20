@@ -39,8 +39,7 @@ prints `rss: can't reach the window manager: ...` and exits 1.
   read. Enter or a
   double click opens the item's link in the [web browser](web.md).
 - **Item** (bottom right): the title (a link to the item's page), the date and author, then the
-  item's text as HTML: paragraphs, lists, links, tables. Pictures are not loaded yet and show
-  their alternative text. Clicking a link opens it in the web browser.
+  item's text as HTML: paragraphs, lists, links, tables. Pictures load into the page where they are (see [Pictures](#pictures)). Clicking a link opens it in the web browser.
 - The two bars between the panes can be dragged.
 - The status line shows `Fetching NAME... 34 KB` while a feed loads, then the number of
   items, the size and the time. It also says when the feed stopped parsing early
@@ -61,6 +60,7 @@ prints `rss: can't reach the window manager: ...` and exits 1.
 | Feeds | Quit | Ctrl+Q | |
 | Item | Open in Browser | Enter | opens the item's link with `/sys/wm/web` |
 | Item | Copy Link | | puts the item's link on the clipboard |
+| Item | Load Images | | checked by default: pictures load into the item; unchecked, they show their alternative text. Kept for the session only |
 | Item | Mark Unread | | marks the selected item unread |
 | Item | Mark All Read | | marks every item of the selected feed read |
 | Help | RSS Help | | this page |
@@ -97,6 +97,14 @@ A feed that cannot be fetched keeps its row; selecting it shows the reason in th
 again. The same line goes to the log as `rss: ADDRESS: REASON`; a good fetch logs
 `rss: GET ADDRESS: N items, N bytes, N ms`.
 
-## Not yet
+## Pictures
 
-Pictures in the items are planned. The library behind the window is described in [Feed library](../../../developer/rss.md).
+The pictures of the item shown load one at a time on a thread of their own, after any feed fetch (starting a feed fetch drops the pictures still waiting), and the status line says `Images 3/12`. When the item's text has no picture and the feed gives one for it (an enclosure or `media:` thumbnail), that picture is put at the top.
+
+- Only `http://` and `https://` pictures load; a relative address is resolved against the item's link. Others, and any picture that fails, keep their alternative text; the reason goes to the log as `rss: image ADDRESS: REASON`.
+- A picture is scaled to fit the page's width and at most 480 pixels high, converted to the card's palette in the window (a large JPEG or PNG takes a moment). A file over 1 MB fails (`over 1 MB`).
+- At most 40 pictures load for one item; the rest keep their alternative text.
+- Converted pictures are kept in memory (512 KB in all, the least recently used dropped first), so going back to an item shows them at once.
+- Selecting another item drops the pictures still waiting.
+
+The library behind the window is described in [Feed library](../../../developer/rss.md).

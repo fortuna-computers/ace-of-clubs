@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <strings.h>
 #include <string.h>
 #include <time.h>
 
@@ -53,6 +54,15 @@ static void put_escaped(sb *b, const char *s)
     }
 }
 
+// Does the item's HTML hold an <img tag (any case)?
+static bool has_img(const char *html)
+{
+    for (const char *p = html; (p = strchr(p, '<')) != NULL; p++)
+        if (strncasecmp(p, "<img", 4) == 0)
+            return true;
+    return false;
+}
+
 char *rss_page_html(const rss_doc *d, int i, size_t *len)
 {
     if (d == NULL || i < 0 || i >= d->nitems) {
@@ -89,6 +99,11 @@ char *rss_page_html(const rss_doc *d, int i, size_t *len)
         puts_(&b, "</i></p>");
     }
     puts_(&b, "<hr>");
+    if (it->image[0] != '\0' && !has_img(it->html)) {   // the feed's picture, when the body has none
+        puts_(&b, "<p><img src=\"");
+        put_escaped(&b, it->image);
+        puts_(&b, "\" alt=\"\"></p>");
+    }
     puts_(&b, it->html);
     if (it->truncated)
         puts_(&b, "<p><i>(cut: the item was longer than 64 KB)</i></p>");

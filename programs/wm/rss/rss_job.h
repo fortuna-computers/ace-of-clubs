@@ -28,3 +28,15 @@ void rss_job_cancel(rss_job *j);
 // reason ("HTTP 404", "not a feed (root <html>)", http_run's message, "cancelled"). Any out
 // pointer may be NULL.
 void rss_job_finish(rss_job *j, rss_doc **doc, char *err, size_t err_size);
+
+// Raw mode (17.14e, for the pictures of an item): the body into memory instead of the feed
+// parser. As rss_job_start, with max_bytes as the cap (past it the job fails with "over 1 MB",
+// the text made from max_bytes). The messages are the same; RJ_DONE means the body is complete.
+rss_job *rss_job_start_raw(const char *url, size_t max_bytes, int *msg_fd);
+
+// After the last message of a raw job: join, close, free j. On RJ_DONE *data is the body
+// (malloc'd, NUL-terminated, *len bytes; the caller frees it), else NULL. ctype gets the
+// response's Content-Type value ("" when none). err as in rss_job_finish. Any out pointer
+// may be NULL.
+void rss_job_finish_raw(rss_job *j, char **data, size_t *len, char *ctype, size_t ctype_size,
+                        char *err, size_t err_size);

@@ -52,8 +52,6 @@ Every GUI program here goes in the Start menu's `[Internet]` submenu (gui.md, "S
 | &nbsp;&nbsp;&nbsp;17.4c3 Actions: read/unread, flag, delete, archive, move to a folder. | plan: mail-app | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c4 Compose window: send, reply, reply all, forward, signature. | plan: mail-compose | M |  |
 | &nbsp;&nbsp;&nbsp;17.4c5 Drafts on the server. | plan: mail-compose | S |  |
-| 17.14 RSS reader `rss` (GUI, `[Internet]`) on a feed library `sdk/rss` (yxml); decisions in modules/apps/rss.md "RSS reader (17.14)". | ✅ | a: M, b: M, c: S, d: S, e: M |  |
-| &nbsp;&nbsp;&nbsp;17.14e `rss`: inline images (own fetch queue, cache). | plan: rss-more | M |  |
 | 17.15 Wikipedia program `wiki` (GUI, `[Internet]`) on the MediaWiki API (JSON via cJSON), with a shared fetcher `sdk/http/http_fetch`; decisions in modules/apps/wiki.md "Wikipedia program (17.15)". | ✅ | a: S, b: M, c: M, d: M, e: M, f: M, g1: S, g2: M |  |
 | &nbsp;&nbsp;&nbsp;17.15e `wiki`: images. | plan: wiki-more | M |  |
 | 17.16 Guardian news program `news` (GUI, `[Internet]`) on the Guardian Open Platform API (JSON via cJSON); decisions in modules/apps/news.md "Guardian news (17.16)". Needs 17.15's cJSON subtask. | ✅ | a: M, b: M, c: S |  |

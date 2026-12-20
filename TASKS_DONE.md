@@ -422,6 +422,8 @@ What the shell (3) needs from the kernel.
 - [x] 17.14b `rss` window (`programs/wm/rss/`): feed list from `$HOME/.rss-feeds`, worker thread fetch (`rss_job`), items list, item in `ui_view` (`rss_page`), Add/Organize Feeds, Open in Browser, Copy Link; `doc/user/apps/gui/rss.md`, host tests `test_rss_page`/`test_rss_job`, board test `rss.t`; done 2026-12-19.
 - [x] 17.14c `rss` read state (`rss_read.[ch]`, `$HOME/.rss-read`, hashes, 500 a feed), unread dots and counts, Mark Unread/All Read, default feeds `programs/etc/rss/feeds` (LWN, Hacker News, BBC; G1 dropped: 397 KB) copied to `$HOME/.rss-feeds`, Refresh All (Shift+F5); host test `test_rss_read`, board test `rss.t`; done 2026-12-19.
 - [x] 17.14d OPML in `rss`: `sdk/rss/rss_opml.c` (`rss_opml_parse`, `rss_opml_write`), Feeds > Import OPML.../Export OPML... in the window; host tests in `test_rss`; `doc/developer/rss.md`, `doc/user/apps/gui/rss.md`; done 2026-12-19.
+- [x] 17.14e `rss` pictures in the item page: `rss_images.[ch]` (queue of 40, cache 512 KB LRU), `rss_job` raw mode (`rss_job_start_raw`), lead image in `rss_page`, Item > Load Images; host tests `test_rss_images`/`test_rss_job`/`test_rss_page`; done 2026-12-19.
+- [x] 17.14 RSS reader `rss` on the feed library `sdk/rss` (a-e above); done 2026-12-19.
 - [x] 17.4a MIME and IMAP library restored, `b64` to `sdk/util/`, `imap_append`. Done 2026-12-19.
 - [x] 17.4b SMTP and composer restored; memory parts, drafts, given Message-ID. Done 2026-12-19.
 - [x] 17.18 Bookmark descriptions and default Gopher/FTP bookmarks from ROM: a `sdk/util/bookmarks` description field and `bm_load_or_default`, Organize's Edit...; b `gopherwin` 12 defaults; c `ftpwin` 11 defaults; done 2026-12-19.

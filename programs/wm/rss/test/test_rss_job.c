@@ -39,7 +39,7 @@ static int lis, port;
 static char request[512];
 
 // What the server does with the connection it accepts.
-typedef enum { S_PLAIN, S_CHUNKED, S_404, S_REDIRECT, S_HTML, S_STALL, S_BIG } mode_t_;
+typedef enum { S_PLAIN, S_CHUNKED, S_404, S_REDIRECT, S_HTML, S_STALL, S_BIG, S_PNG } mode_t_;
 static volatile mode_t_ mode;
 
 static void send_all(int s, const char *p, size_t n)
@@ -117,6 +117,15 @@ static void *serve(void *arg)
         case S_STALL: {
             struct pollfd p = { .fd = s, .events = POLLIN };
             poll(&p, 1, 3000);   // until the client closes, at most 3 s
+            break;
+        }
+        case S_PNG: {   // 3000 bytes of "picture", with a type
+            char body[3000];
+            memset(body, 'p', sizeof body);
+            char head[160];
+            snprintf(head, sizeof head, "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n", sizeof body);
+            send_all(s, head, strlen(head));
+            send_all(s, body, sizeof body);
             break;
         }
         case S_BIG: {
@@ -299,6 +308,51 @@ static void test_cancel(void)
     close(lis);
 }
 
+// Raw mode: one fetch against the server in mode m with the cap max.
+static rj_kind run_raw(mode_t_ m, size_t max, char **data, size_t *len, char *ctype, char *err, size_t es)
+{
+    lis = listen_any();
+    mode = m;
+    pthread_t t;
+    pthread_create(&t, NULL, serve, (void *)1L);
+    char url[64];
+    snprintf(url, sizeof url, "http://127.0.0.1:%d/p.png", port);
+    int fd = -1;
+    rss_job *j = rss_job_start_raw(url, max, &fd);
+    CHECK(j != NULL && fd >= 0);
+    rj_msg msg;
+    while ((msg = next(fd, 3000)).kind == RJ_PROGRESS)
+        ;
+    rss_job_finish_raw(j, data, len, ctype, 96, err, es);
+    close(lis);
+    pthread_cancel(t);
+    pthread_join(t, NULL);
+    return msg.kind;
+}
+
+static void test_raw(void)
+{
+    char *data = NULL, ctype[96] = "x", err[64] = "x";
+    size_t len = 0;
+    CHECK(run_raw(S_PNG, 1024 * 1024, &data, &len, ctype, err, sizeof err) == RJ_DONE);
+    CHECK(data != NULL && len == 3000 && data[0] == 'p' && data[3000] == '\0');
+    CHECK(strcmp(ctype, "image/png") == 0);
+    CHECK(err[0] == '\0');
+    free(data);
+
+    data = (char *)1;
+    CHECK(run_raw(S_PNG, 2048, &data, &len, ctype, err, sizeof err) == RJ_FAILED);
+    CHECK(data == NULL && len == 0);
+    CHECK(strcmp(err, "over 2 KB") == 0);
+
+    CHECK(run_raw(S_404, 1024 * 1024, &data, &len, ctype, err, sizeof err) == RJ_FAILED);
+    CHECK(data == NULL && strcmp(err, "HTTP 404") == 0);
+
+    // A body under the cap (the message for whole megabytes reads "over 1 MB").
+    CHECK(run_raw(S_BIG, 1024 * 1024, &data, &len, ctype, err, sizeof err) == RJ_DONE);   // 40 KB: fits
+    free(data);
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -309,6 +363,7 @@ int main(void)
     test_refused();
     test_progress();
     test_cancel();
+    test_raw();
     if (failed == 0)
         printf("test_rss_job: ok\n");
     return failed != 0;

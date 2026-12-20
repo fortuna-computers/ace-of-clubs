@@ -6,7 +6,7 @@
 
 // The page of item i of d, for ui_view_set_html: the title (a link to the item's link when it
 // has one), a line with the date (local time "%Y-%m-%d %H:%M", the raw text when the feed's
-// date was not understood) and the author, a rule, the item's HTML, and a note when the item
+// date was not understood) and the author, a rule, the feed's picture (`<img>` of the item's `image`, only when the item's HTML has no `<img`), the item's HTML, and a note when the item
 // was cut. Text is escaped. malloc'd (*len its length, may be NULL); NULL with ENOMEM, or
 // EINVAL for a bad i.
 char *rss_page_html(const rss_doc *d, int i, size_t *len);

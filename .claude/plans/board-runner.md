@@ -11,6 +11,13 @@ out a timeout. Three subtasks, each one commit:
 - **b** reset before a file only when the board is dirty (or asked);
 - **c** when the card is lost, say so once and skip the card files.
 
+## Needs
+
+- The board on the bench with the graphics card answering (16.65c runs `wm`,
+  `notepad`, `calc`). Confirmed when a `/test` run's summary says `graphics
+  card: yes` after FAILURE.md 2026-12-20 (which saw the card stop answering).
+  16.65a and 16.65b do not need the card.
+
 ## Decisions
 
 DECISIONS "Faster board tests (16.65)" holds the what and why. What the code
@@ -57,8 +64,8 @@ needs beyond it:
    "tens of minutes; the summary shows where the time goes"), describe the new
    summary lines and the `[kind]` tag. COVERAGE.md: nothing (no check changes).
 7. Run `make board-test BOARD_TEST_ARGS="boot sh fs"` and paste the summary in the
-   commit message. Then, if the board is free, one full run: its summary is the
-   baseline for b-c and 16.65d-e (commit message).
+   commit message. No full battery (the TEST track's job, `/dev` skill): the next
+   `/test` run's summary is the baseline for b-c and 16.65d-e.
 
 ### 16.65b Reset when dirty (S)
 
@@ -77,12 +84,12 @@ needs beyond it:
    or the previous file was dirty; or the file has `% reboot`; or `--reset-each`.
    Never with `--no-reset` (unless crashed). A health check that itself fails
    (TestFailure) counts as dirty.
-5. Add `% reboot` to `boot.t` and `config.t`. Then run the full battery with
-   `--no-reset` once (in this mode nothing resets): every file that fails only
-   then, and passes alone (`run.py NAME`), gets `% reboot` with a comment saying
-   what it needs fresh. List them in the commit message.
-6. Full battery (default mode): no new failures against 16.65a's baseline; the
-   commit message gives the boots count and run time before and after.
+5. Add `% reboot` to `boot.t` and `config.t`.
+6. Run `make board-test BOARD_TEST_ARGS="boot config sh fs programs crash"` (a
+   crash, a clean file and the reboot files in one run): fewer boots than files,
+   no new failures. No full battery here: a file that fails only after another
+   one shows in the next `/test` run, and gets `% reboot` (with a comment saying
+   what it needs fresh) through the "fix the failing tests" item.
 7. Docs: README "How it works" (the reset policy replaces "Each file starts from a
    fresh boot"), the `%` directives list (`% reboot`), the flags (`--reset-each`);
    `.claude/COVERAGE.md` gets one line: the runner reports leaks and leftovers
@@ -109,7 +116,7 @@ needs beyond it:
 ## Tests
 
 - a: the summary lines appear and add up (sum of file times ~ total; boots = 1 + resets).
-- b: default run has fewer boots than files and no new failures; `--reset-each`
+- b: the step-6 run has fewer boots than files and no new failures; `--reset-each`
   boots once per file; a file left dirty on purpose (by hand: `sleep 100 &` as a
   temporary test line, not committed) gives the warning and a reset before the next.
 - c: by hand, as in step 5.

@@ -7,6 +7,14 @@ The `.t` files hold 367 lines with fixed sleeps (`sleep 1`, `P.sleep(3)`), about
 failing when it is slower. Replace them with waits on the actual condition
 through one test-only helper, `bt.lua`, then convert the files in batches.
 
+## Needs
+
+- 16.65d, e1, e2: the graphics card answering (the files are `% needs card`; with
+  no card they skip, which proves nothing). Confirmed when a `/test` run's
+  summary says `graphics card: yes` after FAILURE.md 2026-12-20 (which saw the
+  card stop answering). e3 and e4 do not need the card.
+- 16.65a done (its per-file times are how each step shows what it saved).
+
 ## Decisions
 
 DECISIONS "Faster board tests (16.65)" holds the what and why. What the code
@@ -115,15 +123,16 @@ sleeps are the thing under test (`sbase.t`'s `sleep`, `poll.t`): keep them with
 the comment. The `test_*.py` files are out of scope (their `time.sleep` calls
 are on the PC side).
 
-Each e-step: convert, `make`, `make flash`, run the converted files, then one
-full battery at the end of e4; commit messages give the time saved per file.
+Each e-step: convert, `make`, `make flash`, run the converted files (one
+`board-test` with all of them); commit messages give the time saved per file.
+No full battery (the TEST track's job): the `/test` run after e4 shows the total.
 
 ## Tests
 
 - `bt.t` (step d2) for the helper.
 - Each converted file must pass as before; a timeout must name what it waited for.
-- After e4: a full run's time against 16.65a's baseline (expected: several
-  minutes less), `grep -c sleep test/board/*.t` with every kept sleep commented.
+- After e4: `grep -n sleep test/board/*.t`, every kept sleep commented. The next
+  `/test` run's time against 16.65a's baseline (expected: several minutes less).
 
 ## Open
 

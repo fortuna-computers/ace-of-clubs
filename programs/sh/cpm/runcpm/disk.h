@@ -448,6 +448,29 @@ static uint16 _OpenFile(uint16 fcbaddr) {
     return (((uint16)hwerr << 8) | result);
 }
 
+#ifdef ACE_OS
+// ace: BDOS open. A file not found on the default drive is looked for on the drive the
+// running program was loaded from (overlays, message and data files of the programs on
+// the ROM drives A: to D: while the default drive is E:). The FCB's drive is set to it,
+// so reads and the close go to the same file. Provisional: OPEN_QUESTIONS "CP/M: files
+// found on the program's drive".
+static uint16 _ace_open(uint16 fcbaddr) {
+    CPM_FCB *F = (CPM_FCB *)_RamSysAddr(fcbaddr);
+    uint16 r = _OpenFile(fcbaddr);
+    uint8 dr = F->dr;
+    // the default drive, named or not (WordStar and SuperCalc name it in their FCBs)
+    if ((r & 0xFF) == 0xFF && (dr == 0 || dr - 1 == cDrive) && ace_prog_drive != cDrive
+        && ace_prog_drive < 4) {
+        F->dr = ace_prog_drive + 1;
+        uint16 r2 = _OpenFile(fcbaddr);
+        if ((r2 & 0xFF) != 0xFF)
+            return r2;
+        F->dr = dr;
+    }
+    return r;
+}
+#endif
+
 // Closes a file
 // Returns a 16-bit packed value: (hardware_error<<8) | result
 // result (A) = 0-3 for success or 0xFF for error (CP/M3 semantics)

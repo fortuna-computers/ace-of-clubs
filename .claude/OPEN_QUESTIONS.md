@@ -306,3 +306,6 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## Later bugs (section 18, planned 2026-12-20)
 - Provisional picks in the plans, to confirm on screen: the text themes' starting colors (plan `text-themes`, 18.7.1a); CP/M programs on B:-D: find their overlays through a "retry on the program's own drive" open (plan `cpm-drives-software`, 18.8.1), which DEVELOP records here with its place in the code.
+
+## CP/M: files found on the program's drive (18.8.1)
+- Provisional. `_ace_open` (`programs/sh/cpm/runcpm/disk.h`, called from `cpm.h` F_OPEN): an open that fails on the default drive (FCB drive 0 or the default drive named: WordStar and SuperCalc name it) is retried on the drive the program was loaded from (`ace_prog_drive`, set in `_ccp_search`), and the FCB's drive is left set to it. Needed because the start drive is E: and the programs' overlays and data are on A:-D:. Risks: a program that probes for a file on E: to decide whether to create it may find the same name on the ROM drive. Hi-Tech C is the exception that is not covered: its driver and `$EXEC` name `A:` themselves, so its files are all on A:. Confirm by using the programs.

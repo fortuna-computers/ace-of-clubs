@@ -7,12 +7,15 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
 ## Code map
 
 - `programs/sh/cpm/cpm.c`: the program. Includes `runcpm/main.c` with `main` renamed
-  `runcpm_main`, fills the drive table (`cpm_drive_root`, `cpm_ro_drives`), creates B:, runs.
+  `runcpm_main`, fills the drive table (`cpm_drive_root`, `cpm_ro_drives`): A:-D: from `/sys/cpm`,
+  E: created on the SD card (the old B: renamed to it), F:-P: where the folder exists; sets the
+  start drive (`currentDrive`); runs.
 - `programs/sh/cpm/abstraction_ace.h`: RunCPM's host layer, from `abstraction_posix.h`:
   `_hostpath` (drive letter -> folder), files, directory search (`_findlist`: opendir, sorted),
   raw console, Ctrl-] to leave, `_kbhit` rate limit (10 ms), `RW` for the FCB's drive.
-- `programs/sh/cpm/runcpm/`: vendored RunCPM 6.9 (see its `README.ace`: two one-line hooks).
-- `programs/sh/cpm/disk/`: drive A:'s files (14.26a). `test/board/test_cpm.py`; its drive A: is
+- `programs/sh/cpm/runcpm/`: vendored RunCPM 6.9 (see its `README.ace`: the hooks, among them the
+  A:-D: command search in `ccp.h` and `_ace_open` in `disk.h`).
+- `programs/sh/cpm/disk/<A-D>/0/`: the ROM drives' files (14.26a, 18.8.1), packed by `rom.cmake`. `test/board/test_cpm.py`; its drive A: is
   `/sd/tests/cpmA` (`CPM_A`, rom.cmake adds MBASIC.COM and EXIT.COM to `tests.tgz`).
 - Build: `program_cflags_cpm` (`-w -O2 -DCCP_INTERNAL`) and `program_stack_size_cpm` in `kernel/main/rom.cmake`.
 

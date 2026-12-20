@@ -36,6 +36,10 @@ extern uint16 cpm_ro_drives;
    from A>). Every use of RW in disk.h has the FCB in F. */
 #define RW (((roVector) | cpm_ro_drives) & (1 << (F->dr ? F->dr - 1 : cDrive)))
 
+/* Drive the running program was loaded from (set by _ccp_search): _ace_open in disk.h
+   looks there for files missing on the default drive. */
+uint8 ace_prog_drive = 0;
+
 /* Externals for abstracted functions need to go here */
 static FILE *_sys_fopen_r(uint8 *fname);
 int _sys_fseek(FILE *file, long delta, int origin);

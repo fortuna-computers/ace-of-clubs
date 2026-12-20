@@ -1,5 +1,6 @@
-"""cpm (14.26b): RunCPM in the terminal: CCP prompt, DIR, MBASIC, drive B: on the SD,
-the read-only drive A: (the ROM disk's /sys/cpm/A), EXIT and the terminal afterwards."""
+"""cpm (14.26b, 18.8.1): RunCPM in the terminal: CCP prompt, DIR, MBASIC, the drives (A:-D: the
+read-only ROM disk's /sys/cpm/A-D, E: and F: on the SD card), the command search over A:-D:,
+programs finding their files on their own drive, EXIT and the terminal afterwards."""
 
 import re
 import time
@@ -24,12 +25,15 @@ def guarded(test):
     return run
 
 
-def start_cpm(b):
-    """Run cpm at sh's prompt; return the UART offset where it began."""
-    b.run("rm -rf /sd/cpm/B")
+def start_cpm(b, prepare=()):
+    """Run cpm at sh's prompt, on a clean SD card (then the shell commands in `prepare`);
+    return the UART offset where it began."""
+    b.run("rm -rf /sd/cpm/B /sd/cpm/E /sd/cpm/F")
+    for command in prepare:
+        b.run(command)
     start = b.uart.size()
     b.send("cpm\r")
-    b.wait_for(r"A0>", 20, start=start)
+    b.wait_for(r"E0>", 20, start=start)
     return start
 
 
@@ -50,25 +54,26 @@ def leave(b, start):
 @guarded
 def test_prompt_dir_and_exit(b):
     start = start_cpm(b)
-    shown = cpm(b, "DIR\r", r"MBASIC\s+COM", start)
+    cpm(b, "A:\r", r"A0>", start)
+    shown = cpm(b, "DIR\r", r"PIP\s+COM", start)
     assert "EXIT" in shown, shown
+    cpm(b, "E:\r", r"E0>", start)
     leave(b, start)
     out, status = b.run("echo ok")
     assert out == ["ok"] and status == 0, (out, status)
 
 
 @guarded
-def test_mbasic_and_drive_b(b):
+def test_mbasic_is_found_on_b_and_saves_to_e(b):
     start = start_cpm(b)
-    cpm(b, "MBASIC\r", r"Ok", start, timeout=30)
+    cpm(b, "MBASIC\r", r"Ok", start, timeout=30)   # on B:, found by the command search
     cpm(b, "PRINT 2+3\r", r"\b5\b", start)
     cpm(b, '10 PRINT "HI"\r', r'PRINT "HI"\s*\n', start)   # a program line gets no Ok
-    cpm(b, 'SAVE "B:T.BAS",A\r', r"Ok", start)
-    cpm(b, "SYSTEM\r", r"A0>", start)
-    cpm(b, "B:\r", r"B0>", start)
+    cpm(b, 'SAVE "T.BAS",A\r', r"Ok", start)
+    cpm(b, "SYSTEM\r", r"E0>", start)
     cpm(b, "DIR\r", r"T\s+BAS", start)
     leave(b, start)
-    out, status = b.run("ls /sd/cpm/B/0")
+    out, status = b.run("ls /sd/cpm/E/0")
     assert out == ["T.BAS"] and status == 0, (out, status)
 
 
@@ -79,53 +84,125 @@ def test_backspace_erases_in_mbasic(b):
     b.send("PRINT 1X")
     b.send("\x7f")                      # what term's Backspace sends
     cpm(b, "2\r", r"\b12\b", start)   # PRINT 1X would end in a Syntax error
-    cpm(b, "SYSTEM\r", r"A0>", start)
+    cpm(b, "SYSTEM\r", r"E0>", start)
     leave(b, start)
 
 
 @guarded
-def test_drive_a_is_read_only(b):
+def test_rom_drives_are_read_only(b):
     start = start_cpm(b)
     cpm(b, "MBASIC\r", r"Ok", start, timeout=30)
     cpm(b, '10 PRINT "X"\r', r'PRINT "X"\s*\n', start)
-    cpm(b, 'SAVE "A:W.BAS",A\r', r"R/O", start)
-    b.send("x")                      # the BDOS error waits for a key, then restarts CP/M
-    b.wait_for(r"A0>", 10, start=start + 20)
-    out = cpm(b, "DIR\r", r"MBASIC\s+COM", start)
-    assert "W" not in re.findall(r"\bW\s+BAS", out), out
+    for drive in "ABCD":
+        cpm(b, f'SAVE "{drive}:W.BAS",A\r', r"R/O", start)
+        b.send("x")                  # the BDOS error waits for a key, then restarts CP/M
+        b.wait_for(r"E0>", 10, start=start + 20)
+        cpm(b, "MBASIC\r", r"Ok", start, timeout=30)
+        cpm(b, '10 PRINT "X"\r', r'PRINT "X"\s*\n', start)
+    cpm(b, "SYSTEM\r", r"E0>", start)
     leave(b, start)
-    out, status = b.run("ls /sys/cpm/A/0")
-    assert "W.BAS" not in out, out
+    for drive in "ABCD":
+        out, status = b.run(f"ls /sys/cpm/{drive}/0")
+        assert "W.BAS" not in out, (drive, out)
 
 
 @guarded
-def test_rom_drive_is_the_same_files(b):
+def test_rom_drives_are_the_same_files(b):
     start = start_cpm(b)
-    cpm(b, "DIR\r", r"ZORK1\s+COM", start)
+    cpm(b, "DIR B:\r", r"MBASIC\s+COM", start)
+    cpm(b, "DIR D:\r", r"ZORK1\s+COM", start)
     leave(b, start)
     out, status = b.run("ls /sys/cpm/A/0")
-    assert "ZORK1.COM" in out and "WS.COM" in out, out
-    out, status = b.run("wc -c < /sys/cpm/A/0/MBASIC.COM")
+    assert "EXIT.COM" in out and "PIP.COM" in out and "C.COM" in out, out
+    out, status = b.run("ls /sys/cpm/B/0")
+    assert "MBASIC.COM" in out and "TURBO.COM" in out, out
+    out, status = b.run("ls /sys/cpm/C/0")
+    assert "WS.COM" in out and "SC2.COM" in out, out
+    out, status = b.run("ls /sys/cpm/D/0")
+    assert "ZORK1.COM" in out and "ZORK1.DAT" in out, out
+    out, status = b.run("wc -c < /sys/cpm/B/0/MBASIC.COM")
     assert out == [str(MBASIC_SIZE)], out
+
+
+@guarded
+def test_sd_folder_f_is_a_drive_and_old_b_moves_to_e(b):
+    b.run("rm -rf /sd/cpm/B /sd/cpm/E /sd/cpm/F")
+    b.run("mkdir -p /sd/cpm/B/0 /sd/cpm/F")
+    b.run("echo old > /sd/cpm/B/0/OLD.TXT")
+    start = b.uart.size()
+    b.send("cpm\r")
+    b.wait_for(r"E0>", 20, start=start)
+    assert "moved /sd/cpm/B to /sd/cpm/E" in b.uart.text(start), b.uart.text(start)
+    cpm(b, "DIR\r", r"OLD\s+TXT", start)
+    cpm(b, "F:\r", r"F0>", start)     # F: exists: its folder is on the SD card
+    cpm(b, "PIP F:NEW.TXT=E:OLD.TXT\r", r"F0>", start)
+    leave(b, start)
+    out, status = b.run("ls /sd/cpm/F/0")
+    assert out == ["NEW.TXT"], out
+    out, status = b.run("ls /sd/cpm")
+    assert "B" not in out and "E" in out, out
+
+
+@guarded
+def test_ws_finds_its_overlays_on_c(b):
+    start = start_cpm(b)
+    cpm(b, "WS\r", r"WordStar", start, timeout=30)
+    b.send("\x1d")
+    b.wait_for(PROMPT, 10, start=start + 20)
+    b.quiet(0.3)
+
+
+@guarded
+def test_sc2_and_dbase_start_from_c(b):
+    start = start_cpm(b)
+    cpm(b, "SC2\r", r"SuperCalc2", start, timeout=30)
+    b.send("\x1d")
+    b.wait_for(PROMPT, 10, start=start + 20)
+    b.quiet(0.3)
+    start = start_cpm(b)
+    cpm(b, "DBASE\r", r"MM/DD/YY", start, timeout=30)
+    b.send("\x1d")
+    b.wait_for(PROMPT, 10, start=start + 20)
+    b.quiet(0.3)
+
+
+@guarded
+def test_turbo_starts_from_b(b):
+    start = start_cpm(b)
+    cpm(b, "TURBO\r", r"TURBO Pascal system", start, timeout=30)
+    b.send("\x1d")
+    b.wait_for(PROMPT, 10, start=start + 20)
+    b.quiet(0.3)
+
+
+@guarded
+def test_hitech_c_compiles_on_e(b):
+    start = start_cpm(b, [
+        "mkdir -p /sd/cpm/E/0",
+        "echo '#include <stdio.h>' > /sd/cpm/E/0/HELLO.C",
+        "echo 'main() { puts(\"hello c\"); }' >> /sd/cpm/E/0/HELLO.C",
+    ])
+    cpm(b, "C HELLO.C\r", r"E0>", start, timeout=150)
+    cpm(b, "HELLO\r", r"hello c", start, timeout=20)
+    leave(b, start)
 
 
 @guarded
 def test_zork_starts_and_quits(b):
     start = start_cpm(b)
-    cpm(b, "ZORK1\r", r"West of House", start, timeout=40)
+    cpm(b, "ZORK1\r", r"West of House", start, timeout=40)   # on D:, its .DAT too
     cpm(b, "QUIT\r", r"affirmative", start)
-    cpm(b, "Y\r", r"A0>", start, timeout=20)
+    cpm(b, "Y\r", r"E0>", start, timeout=20)
     leave(b, start)
 
 
 @guarded
 def test_ctrl_c_is_cpms_and_ctrl_close_bracket_leaves(b):
     start = start_cpm(b)
-    cpm(b, "\x03", r"A0>", start)       # ^C at the prompt is a warm boot, not a kill
-    cpm(b, "DIR\r", r"MBASIC\s+COM", start)
+    cpm(b, "\x03", r"E0>", start)       # ^C at the prompt is a warm boot, not a kill
+    cpm(b, "DIR B:\r", r"MBASIC\s+COM", start)
     b.send("\x1d")                      # Ctrl-]: out at once
     b.wait_for(PROMPT, 10, start=start + 20)
     b.quiet(0.3)
     out, status = b.run("echo ok")
     assert out == ["ok"] and status == 0, (out, status)
-

@@ -1262,12 +1262,20 @@ static bool _ccp_search(uint8 *user) {
         found = !_ccp_bdos(F_OPEN, CmdFCB); // Look for the program on the FCB drive
     if (!found) {                    // If not found
         if (!drive) {                // and the search was on the default drive
-            _RamWrite(CmdFCB, 0x01); // Then look on drive A: user 0
             if (currentUser) {
                 *user = currentUser;          // Save the current user
                 _ccp_bdos(F_USERNUM, 0x0000); // then set it to 0
             }
+#ifdef ACE_OS
+            // ace: look on the ROM drives A: to D: user 0, in that order (upstream: A: only)
+            for (uint8 d = 1; d <= 4 && !found; ++d) {
+                _RamWrite(CmdFCB, d);
+                found = !_ccp_bdos(F_OPEN, CmdFCB);
+            }
+#else
+            _RamWrite(CmdFCB, 0x01); // Then look on drive A: user 0
             found = !_ccp_bdos(F_OPEN, CmdFCB);
+#endif
             if (!found) {                               // If still not found then
                 if (currentUser) {                      // If current user not = 0
                     _RamWrite(CmdFCB, 0x00);            // look on current drive user 0
@@ -1280,6 +1288,10 @@ static bool _ccp_search(uint8 *user) {
         _RamWrite(CmdFCB, drive);          // restore previous drive
         _ccp_bdos(F_USERNUM, currentUser); // restore to previous user
     }
+#ifdef ACE_OS
+    if (found) // ace: remember where the program came from (see _ace_open in disk.h)
+        ace_prog_drive = _RamRead(CmdFCB) ? _RamRead(CmdFCB) - 1 : currentDrive;
+#endif
     return found;
 }
 

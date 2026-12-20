@@ -1835,7 +1835,11 @@ void _Bdos(void) {
        last-record byte count (LRBC).
      */
     case F_OPEN: {
+#ifdef ACE_OS
+        HL = _ace_open(DE);
+#else
         HL = _OpenFile(DE);
+#endif
         break;
     }
 

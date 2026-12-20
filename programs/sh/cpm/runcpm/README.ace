@@ -6,7 +6,7 @@ includes (globals.h, ram.h, console.h, cpu1.h, cpu_mhz.h, debug.h, disk.h, host.
 cpm.h, ccp.h). The CPU is cpu1.h (Z80, default), the CCP is the internal one
 (-DCCP_INTERNAL), CP/M 2.2 (no CPM3).
 
-Changes to upstream files (four, each one hook):
+Changes to upstream files (marked `ace:`; the drive-table ones are 18.8.1):
 - main.c: an `#elif defined(ACE_OS)` branch includes ../abstraction_ace.h, our host layer
   (modeled on abstraction_posix.h), instead of abstraction_posix.h.
 - main.c: `Z80estimateClock()` is not called under ACE_OS: it runs a 290-million T-state
@@ -17,6 +17,13 @@ Changes to upstream files (four, each one hook):
 - disk.h: `_CheckSUB` looks for exactly `$$$.SUB`, not `$???????.???`: upstream's pattern finds
   HI-TECH C's `$EXEC.COM` on A:, so the CCP believed a SUBMIT was running (prompt `$`) and
   read garbage.
+
+- ccp.h `_ccp_search`: the fallback after the default drive tries A:, B:, C:, D: (user 0)
+  where upstream tries A: only, and records the drive the program came from
+  (`ace_prog_drive`).
+- cpm.h (F_OPEN) and disk.h: `_ace_open` wraps `_OpenFile`: a file not found on the default
+  drive is retried on the drive the program was loaded from (overlays, messages and data
+  of programs that live on a ROM drive while the default drive is E:).
 
 Our files: ../abstraction_ace.h (drive table, files, directory search with opendir,
 raw console, Ctrl-] to leave) and ../cpm.c (the program: includes main.c with

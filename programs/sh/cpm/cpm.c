@@ -12,26 +12,60 @@
 #include "runcpm/main.c"
 #undef main
 
-// Drive A: is the ROM disk, read-only; B: is on the SD card.
-#define ROM_DRIVE_A "/sys/cpm/A"
-#define SD_DRIVE_B "/sd/cpm/B"
+// Drives A: to D: are the ROM disk (read-only): A: CP/M's tools, B: languages, C: applications,
+// D: games. E: to P: are folders on the SD card: E: (/sd/cpm/E) is created on the first run and is
+// the start drive; F: to P: exist when their folder /sd/cpm/<X> does.
+#define ROM_DRIVES 4
+#define SD_ROOT "/sd/cpm"
+#define SD_FIRST ROM_DRIVES       // E:
+#define SD_USER_DRIVES_FIRST 5    // F:
 
 const char *cpm_drive_root[CPM_DRIVES];
 uint16 cpm_ro_drives;
+
+static char rom_root[ROM_DRIVES][12];      // "/sys/cpm/A"
+static char sd_root[CPM_DRIVES][16];       // "/sd/cpm/E"
 
 static int is_dir(const char *path) {
     struct stat st;
     return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-// mkdir -p for "/sd/cpm/B/0": B: is created on first run.
-static int make_drive_b(void) {
-    static const char *const steps[] = {"/sd/cpm", SD_DRIVE_B, SD_DRIVE_B "/0"};
-    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
-        if (!is_dir(steps[i]) && mkdir(steps[i], 0777) != 0) {
-            fprintf(stderr, "cpm: cannot create %s\n", steps[i]);
-            return -1;
-        }
+static int make_dir(const char *path) {
+    if (!is_dir(path) && mkdir(path, 0777) != 0) {
+        fprintf(stderr, "cpm: cannot create %s\n", path);
+        return -1;
+    }
+    return 0;
+}
+
+// Drive `d`'s folder on the SD card with its user 0 folder, created when missing.
+static int make_sd_drive(int d) {
+    char user0[24];
+    snprintf(user0, sizeof user0, "%s/0", sd_root[d]);
+    return make_dir(sd_root[d]) == 0 && make_dir(user0) == 0 ? 0 : -1;
+}
+
+// The SD card's drives: E: always (created), and F: to P: where their folder exists.
+// Returns 0 when E: is usable.
+static int setup_sd_drives(void) {
+    for (int d = SD_FIRST; d < CPM_DRIVES; d++)
+        snprintf(sd_root[d], sizeof sd_root[d], SD_ROOT "/%c", 'A' + d);
+    if (make_dir(SD_ROOT) != 0)
+        return -1;
+    // Before 18.8 B: was the SD drive: carry its files over to E: once.
+    if (is_dir(SD_ROOT "/B") && !is_dir(sd_root[SD_FIRST])) {
+        if (rename(SD_ROOT "/B", sd_root[SD_FIRST]) == 0)
+            printf("cpm: moved " SD_ROOT "/B to %s (drive E:)\n", sd_root[SD_FIRST]);
+        else
+            fprintf(stderr, "cpm: cannot move " SD_ROOT "/B to %s\n", sd_root[SD_FIRST]);
+    }
+    if (make_sd_drive(SD_FIRST) != 0)
+        return -1;
+    cpm_drive_root[SD_FIRST] = sd_root[SD_FIRST];
+    for (int d = SD_USER_DRIVES_FIRST; d < CPM_DRIVES; d++) {
+        if (is_dir(sd_root[d]) && make_sd_drive(d) == 0)
+            cpm_drive_root[d] = sd_root[d];
     }
     return 0;
 }
@@ -42,15 +76,20 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: cpm\n");
         return 2;
     }
-    cpm_drive_root[0] = ROM_DRIVE_A;
-    cpm_ro_drives = 1 << 0;   // A: is read-only: a write gives CP/M's "Bdos Err on A: R/O"
-    if (!is_dir(cpm_drive_root[0])) {
-        fprintf(stderr, "cpm: drive A: %s not found\n", cpm_drive_root[0]);
-        return 1;
+    for (int d = 0; d < ROM_DRIVES; d++) {
+        snprintf(rom_root[d], sizeof rom_root[d], "/sys/cpm/%c", 'A' + d);
+        if (is_dir(rom_root[d])) {
+            cpm_drive_root[d] = rom_root[d];
+            cpm_ro_drives |= 1 << d;   // a write gives CP/M's "Bdos Err on A: R/O"
+        } else if (d == 0) {
+            fprintf(stderr, "cpm: drive A: %s not found\n", rom_root[d]);
+            return 1;
+        }
     }
-    if (is_dir("/sd") && make_drive_b() == 0)
-        cpm_drive_root[1] = SD_DRIVE_B;
+    currentDrive = 0;                  // the start drive: A: unless the SD card brings E:
+    if (is_dir("/sd") && setup_sd_drives() == 0)
+        currentDrive = SD_FIRST;
     else
-        fprintf(stderr, "cpm: no SD card, drive B: unavailable\n");
+        fprintf(stderr, "cpm: no SD card, drive E: unavailable\n");
     return runcpm_main(argc, argv);
 }

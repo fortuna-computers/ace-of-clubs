@@ -66,7 +66,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.7 Text themes (all programs with a UI view) | | | — |
 | &nbsp;&nbsp;&nbsp;18.7.1 Text themes: a Theme dialog in every program with a text view (and term, CP/M, Frotz): colors, bold/italic as color, font, margin, spacing; shared theme store. 18.7.1a store (`ui_theme.h`), b widget setters, c shared dialog, d view programs, e term and frotz. Needs 18.5.2b/c. | plan: text-themes | M+M+M+M+M | |
 | 18.8 CP/M emulator | | | — |
-| &nbsp;&nbsp;&nbsp;18.8.1 Drives by kind (A:-D: ROM, E:-P: SD card) with command and overlay search. | plan: cpm-drives-software | M | |
 | &nbsp;&nbsp;&nbsp;18.8.2 Add Ladder, Catchum, Sargon Chess, VDE/ZDE, NSWEEP, F83 Forth, ZCPR3: 18.8.2a add the programs (sources in the plan), b ZCPR3 smoke (stop and report). | plan: cpm-drives-software | S+S | |
 | 18.11 Wikipedia | | | — |
 | &nbsp;&nbsp;&nbsp;18.11.1 Opening a single article hangs the application for a while, then closes it. | plan: net-app-bugs | M | |

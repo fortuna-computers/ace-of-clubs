@@ -7,7 +7,7 @@ virtual: it only lists the volumes mounted below it.
 
 | Mount point | What it is |
 |---|---|
-| `/sys` | the **ROM disk**: the programs and files built into the firmware, including the documentation in `/sys/doc` and CP/M's drive A: in `/sys/cpm`. Read-only: the only way to change it is to rebuild and flash the firmware |
+| `/sys` | the **ROM disk**: the programs and files built into the firmware, including the documentation in `/sys/doc` and CP/M's drives A: to D: in `/sys/cpm`. Read-only: the only way to change it is to rebuild and flash the firmware |
 | `/sd` | the first FAT partition of the SD card |
 | `/sd2`, `/sd3`... | further FAT partitions of the same card |
 | `/tmp` | the **RAM drive**: a FAT disk in memory, 1 MB by default. Fast, and empty after every reset |

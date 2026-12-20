@@ -11,53 +11,68 @@ cpm
 ## Description
 
 `cpm` takes no arguments (anything else prints `usage: cpm` and exits with 2). It
-starts the emulator in the current terminal and shows CP/M's command prompt, `A0>`
-(drive A:, user 0). The terminal is in raw mode while it runs: every key, Ctrl-C and
+starts the emulator in the current terminal and shows CP/M's command prompt, `E0>`
+(drive E:, user 0). The terminal is in raw mode while it runs: every key, Ctrl-C and
 Ctrl-S included, goes to CP/M, and VT100/ANSI sequences pass through to the
 [terminal window](../gui/term.md) or the UART. CP/M programs written for a VT100 or
 ANSI terminal work as they are.
 
 ### Drives
 
-| Drive | Where it is | Writable |
+| Drive | Where it is | Writable | What is on it |
+|---|---|---|---|
+| A: | `/sys/cpm/A` (the ROM disk) | no | CP/M's own tools, `EXIT`, Hi-Tech C |
+| B: | `/sys/cpm/B` (the ROM disk) | no | languages: MBASIC, Turbo Pascal, `M80`, `L80` |
+| C: | `/sys/cpm/C` (the ROM disk) | no | applications: WordStar, dBase II, SuperCalc 2 |
+| D: | `/sys/cpm/D` (the ROM disk) | no | games |
+| E: | `/sd/cpm/E` on the SD card, created on the first run | yes | your files; the start drive |
+| F: to P: | `/sd/cpm/F` to `/sd/cpm/P` on the SD card, each one only if its folder exists | yes | yours |
+
+`cpm` starts on E: (prompt `E0>`; A: when there is no SD card). CP/M's drive E: and
+user 0 are the folder `E/0/` of the host folder, so E:'s files are
+`/sd/cpm/E/0/NAME.EXT` (names in capitals). Use `B:` at the prompt to change drive, or
+a prefix, as in `SAVE "A:T.BAS"`. To add a drive, create its folder
+(`mkdir /sd/cpm/F`; `cpm` adds `F/0` itself). A drive with no folder does not exist;
+selecting it prints CP/M's `Bdos Err on G: Select`.
+
+Older versions kept the SD card's drive as B:. The first run finds `/sd/cpm/B` and no
+`/sd/cpm/E`, renames it to `E` and prints `cpm: moved /sd/cpm/B to /sd/cpm/E (drive E:)`;
+nothing is lost.
+
+Writing to A: to D: (saving, creating, deleting, renaming) gives CP/M's own error,
+`Bdos Err on A: R/O`; press a key and CP/M restarts at the prompt. Nothing is lost. Without
+an SD card `cpm` starts on A: and says `cpm: no SD card, drive E: unavailable`.
+
+The ROM drives are read-only, so save your work to E: (`SAVE "T.BAS"`, or
+`PIP E:=B:NAME.EXT` to copy a file there).
+
+**Finding programs.** Typing a program's name looks for it on the current drive, then on
+A:, B:, C: and D: (user 0), in that order, so `WS` works from E:. A program that opens its
+own files (WordStar's overlays, Turbo Pascal's messages, Zork's data file) and does not find them
+on the current drive gets them from the drive it was loaded from.
+
+### Programs
+
+| Start with | Drive | What it is |
 |---|---|---|
-| A: | `/sys/cpm/A` (the ROM disk) | no |
-| B: | `/sd/cpm/B` on the SD card, created on the first run | yes |
+| `PIP`, `STAT`, `ED`, `ASM`, `LOAD`, `DDT`, `DUMP`, `SUBMIT`, `XSUB` | A: | CP/M 2.2's own tools |
+| `C` | A: | Hi-Tech C 3.09 (compiler; `CPP`, `P1`, `ZAS`, `LINQ` are its stages, which it looks for on A:, with its headers and libraries) |
+| `MBASIC` | B: | Microsoft BASIC-80 5.21 (`SYSTEM` leaves it) |
+| `TURBO` | B: | Turbo Pascal 3.01A |
+| `M80`, `L80` | B: | Microsoft macro assembler and linker |
+| `WS` | C: | WordStar 4 (word processor) |
+| `DBASE` | C: | dBase II 2.41 |
+| `SC2` | C: | SuperCalc 2 (spreadsheet) |
+| `ZORK1`, `ZORK2`, `ZORK3`, `HITCH` | D: | Infocom's Zork I-III and The Hitchhiker's Guide to the Galaxy |
+| `ADVENTUR` | D: | Colossal Cave Adventure |
 
-CP/M's drive A: and user 0 are the folder `A/0/` of the host folder, so B:'s files are
-`/sd/cpm/B/0/NAME.EXT` (names in capitals). Use `B:` at the prompt to change drive, or
-a prefix, as in `SAVE "B:T.BAS"`. The other drives (C: to P:) do not exist; selecting
-one prints CP/M's `Bdos Err on C: Select`.
-
-Writing to A: (saving, creating, deleting, renaming) gives CP/M's own error,
-`Bdos Err on A: R/O`; press a key and CP/M restarts at `A0>`. Nothing is lost. Without an
-SD card `cpm` starts with A: only and says `cpm: no SD card, drive B: unavailable`.
-
-Drive A: is read-only, so save your work to B: (`SAVE "B:T.BAS"`, `B:` then the
-program's own save command, or `PIP B:=A:NAME.EXT`).
-
-### Programs on A:
-
-| Start with | What it is |
-|---|---|
-| `ZORK1`, `ZORK2`, `ZORK3`, `HITCH` | Infocom's Zork I-III and The Hitchhiker's Guide to the Galaxy |
-| `ADVENTUR` | Colossal Cave Adventure |
-| `WS` | WordStar 4 (word processor) |
-| `MBASIC` | Microsoft BASIC-80 5.21 (`SYSTEM` leaves it) |
-| `TURBO` | Turbo Pascal 3.01A |
-| `C` | Hi-Tech C 3.09 (compiler; `CPP`, `P1`, `ZAS`, `LINQ` are its stages) |
-| `M80`, `L80` | Microsoft macro assembler and linker |
-| `DBASE` | dBase II 2.41 |
-| `SC2` | SuperCalc 2 (spreadsheet) |
-| `PIP`, `STAT`, `ED`, `ASM`, `LOAD`, `DDT`, `DUMP`, `SUBMIT`, `XSUB` | CP/M 2.2's own tools |
-
-`DIR` shows the rest. From the shell, `ls /sys/cpm/A/0` lists the same files. The
-terminal window is the best place to run it: `Start` > `Emulators` > `CP/M` opens
-`cpm` in one.
+`DIR A:` to `DIR D:` show the rest. From the shell, `ls /sys/cpm/B/0` lists the same
+files. The terminal window is the best place to run it: `Start` > `Emulators` > `CP/M`
+opens `cpm` in one.
 
 ### Leaving
 
-Type `EXIT` at the prompt (RunCPM's `EXIT.COM` on A:) to return to the shell. Ctrl-]
+Type `EXIT` at the prompt (RunCPM's `EXIT.COM`, on A:) to return to the shell. Ctrl-]
 leaves at once, whatever CP/M is doing. Ctrl-C is CP/M's (it breaks a BASIC program or
 restarts the command processor), so it does not stop `cpm`.
 
@@ -75,7 +90,8 @@ fast as a 4 MHz Z80.
 ### Internal command processor
 
 The command processor is RunCPM's internal CCP: `DIR`, `ERA`, `REN`, `TYPE`, `SAVE`,
-`USER` and the other built-in commands work as in CP/M 2.2; `A:` to `P:` change the drive.
+`USER` and the other built-in commands work as in CP/M 2.2; `A:` to `P:` change the drive. Looking for a program on A: to D: is
+added to it (see Drives).
 
 ## License
 

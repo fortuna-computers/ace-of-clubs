@@ -1,6 +1,9 @@
-# Drive A: sources
+# CP/M drives A: to D: sources
 
-The files of CP/M drive A: (`A/0/`, drive A: user 0), collected for 14.26a. Each
+The files of the CP/M ROM drives (`A/0/` to `D/0/`, user 0), collected for 14.26a and
+split by kind in 18.8.1: A: CP/M's tools and Hi-Tech C (its driver looks for its stages
+on A:), B: MBASIC, Turbo Pascal, M80, L80, C: WordStar, dBase II, SuperCalc 2, D: the games.
+The sections below are by program. Each
 app was checked to reach its first screen (and the tools and compilers to build
 and run a small program) under upstream RunCPM 6.9 (commit 3c11bdb, `make posix
 build`) on Linux, in an 80x24 xterm-like terminal. Apps that need a terminal

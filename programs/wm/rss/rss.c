@@ -19,6 +19,7 @@
 #include <wm_client.h>
 
 #include "bookmarks.h"
+#include "file_util.h"
 #include "rss.h"
 #include "rss_job.h"
 #include "rss_page.h"
@@ -47,7 +48,7 @@
 #define MAX_ROW 200
 
 enum {
-    M_ADD = 1, M_ORGANIZE, M_REFRESH, M_REFRESH_ALL, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_UNREAD, M_ALLREAD, M_HELP
+    M_ADD = 1, M_ORGANIZE, M_IMPORT, M_EXPORT, M_REFRESH, M_REFRESH_ALL, M_STOP, M_QUIT, M_OPEN, M_COPYLINK, M_UNREAD, M_ALLREAD, M_HELP
 };
 
 // What the program keeps per feed, in the order of the list.
@@ -152,6 +153,8 @@ static void send_menu(void)
         { 0, 0, 0, 0, 0, "Feeds" },
         { 1, add, M_ADD, 0, 0, "Add Feed..." },
         { 1, add, M_ORGANIZE, 0, 0, "Organize Feeds..." },
+        { 1, add, M_IMPORT, 0, 0, "Import OPML..." },
+        { 1, all, M_EXPORT, 0, 0, "Export OPML..." },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, feed, M_REFRESH, 0, WM_KEY_HID(HID_F5), "Refresh" },
         { 1, all, M_REFRESH_ALL, WM_MOD_SHIFT, WM_KEY_HID(HID_F5), "Refresh All" },
@@ -590,6 +593,114 @@ static void organize(void)
     }
 }
 
+// ---- OPML ---------------------------------------------------------------------------------------
+
+#define OPML_FILTER "OPML|*.opml;*.xml|All files|*"
+#define OPML_MAX (1024 * 1024)
+
+// The list may have grown during this import, before reload_feeds: ask the bookmarks.
+static bool in_marks(const char *url)
+{
+    for (int i = 0; i < bm_count(app.marks); i++)
+        if (strcmp(bm_url(app.marks, i), url) == 0)
+            return true;
+    return false;
+}
+
+static void import_opml(void)
+{
+    char path[256] = "";
+    if (ui_file_dialog_run(app.win, UI_FILE_OPEN, "Import OPML", OPML_FILTER, path, sizeof path) != UI_ID_OK)
+        return;
+    size_t len;
+    char *text = file_read_all(path, OPML_MAX, &len);
+    if (text == NULL) {
+        char msg[300];
+        snprintf(msg, sizeof msg, "Can't read %s: %s", path, strerror(errno));
+        ui_message_box_run(app.win, "Import OPML", msg, UI_MB_OK | UI_MB_ERROR);
+        return;
+    }
+    rss_outline *o;
+    int n;
+    char err[128];
+    int rc = rss_opml_parse(text, len, &o, &n, err, sizeof err);
+    int saved_errno = errno;
+    free(text);
+    if (rc != 0) {
+        char msg[300];
+        snprintf(msg, sizeof msg, "%.100s: %.127s", path, saved_errno == EBADMSG ? err : strerror(saved_errno));
+        ui_message_box_run(app.win, "Import OPML", msg, UI_MB_OK | UI_MB_ERROR);
+        return;
+    }
+    int added = 0, known = 0, full = 0;
+    for (int i = 0; i < n; i++) {
+        if (strncmp(o[i].url, "http://", 7) != 0 && strncmp(o[i].url, "https://", 8) != 0)
+            continue;   // not something this reader can fetch
+        if (in_marks(o[i].url)) {
+            known++;
+        } else if (bm_add(app.marks, o[i].url, o[i].title[0] ? o[i].title : o[i].url) == 0) {
+            added++;
+        } else {
+            full++;
+        }
+    }
+    rss_opml_free(o, n);
+    if (added > 0 && bm_save(app.marks, app.path) != 0) {
+        char msg[300];
+        snprintf(msg, sizeof msg, "Can't save the feed list: %s", strerror(errno));
+        ui_message_box_run(app.win, "Import OPML", msg, UI_MB_OK | UI_MB_ERROR);
+    }
+    if (added > 0)
+        reload_feeds();
+    char msg[200];
+    int k = snprintf(msg, sizeof msg, "Imported %d feed%s (%d already in the list)", added, added == 1 ? "" : "s", known);
+    if (full > 0)
+        snprintf(msg + k, sizeof msg - (size_t)k, ".\nThe list is full (%d feeds): %d not imported", BM_MAX, full);
+    ui_message_box_run(app.win, "Import OPML", msg, UI_MB_OK | (full > 0 ? UI_MB_WARNING : UI_MB_INFO));
+}
+
+static void export_opml(void)
+{
+    int n = bm_count(app.marks);
+    rss_outline *o = calloc((size_t)n + 1, sizeof *o);
+    char path[256] = "feeds.opml";
+    if (o == NULL) {
+        status("Out of memory");
+        return;
+    }
+    if (ui_file_dialog_run(app.win, UI_FILE_SAVE, "Export OPML", OPML_FILTER, path, sizeof path) != UI_ID_OK) {
+        free(o);
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        o[i].url = (char *)bm_url(app.marks, i);
+        o[i].title = (char *)bm_title(app.marks, i);
+    }
+    size_t len;
+    char *text = rss_opml_write(o, n, "Ace of Clubs feeds", &len);
+    free(o);
+    char tmp[300];
+    FILE *f = NULL;
+    bool ok = false;
+    if (text != NULL && snprintf(tmp, sizeof tmp, "%s.tmp", path) < (int)sizeof tmp && (f = fopen(tmp, "w")) != NULL) {
+        ok = fwrite(text, 1, len, f) == len;
+        ok = fclose(f) == 0 && ok;
+        ok = ok && rename(tmp, path) == 0;
+        if (!ok)
+            remove(tmp);
+    }
+    int saved_errno = errno;
+    free(text);
+    char msg[300];
+    if (ok) {
+        snprintf(msg, sizeof msg, "Exported %d feed%s to %s", n, n == 1 ? "" : "s", path);
+        ui_message_box_run(app.win, "Export OPML", msg, UI_MB_OK | UI_MB_INFO);
+    } else {
+        snprintf(msg, sizeof msg, "Can't write %s: %s", path, strerror(saved_errno));
+        ui_message_box_run(app.win, "Export OPML", msg, UI_MB_OK | UI_MB_ERROR);
+    }
+}
+
 // ---- Links --------------------------------------------------------------------------------------
 
 // Open target (an absolute http(s) URL, or relative to the selected item's link) in the browser.
@@ -696,6 +807,8 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
     switch (*(int *)arg) {
     case M_ADD: add_feed(); break;
     case M_ORGANIZE: organize(); break;
+    case M_IMPORT: import_opml(); break;
+    case M_EXPORT: export_opml(); break;
     case M_REFRESH: refresh(); break;
     case M_REFRESH_ALL: refresh_all_from(0); break;
     case M_UNREAD: {

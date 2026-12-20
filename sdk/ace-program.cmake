@@ -118,7 +118,7 @@ set(ACE_UTIL_B64 "${ACE_SDK}/util/b64.c")
 # menu and text parsing, history and the blocking fetch, and the network helpers it uses.
 set(ACE_GOPHER "${ACE_SDK}/gopher/gopher_url.c" "${ACE_SDK}/gopher/gopher_menu.c" "${ACE_SDK}/gopher/gopher_hist.c" "${ACE_SDK}/gopher/gopher_net.c" ${ACE_UTIL_NET})
 # The feed library (<rss.h>, 17.14a): RSS, RDF and Atom on the vendored XML parser yxml.
-set(ACE_RSS "${ACE_SDK}/rss/rss.c" "${ACE_SDK}/rss/rss_date.c" "${ACE_SDK}/rss/yxml_ace.c")
+set(ACE_RSS "${ACE_SDK}/rss/rss.c" "${ACE_SDK}/rss/rss_date.c" "${ACE_SDK}/rss/rss_opml.c" "${ACE_SDK}/rss/yxml_ace.c")
 # The Gemini library (gemini_url.h, gemini_resp.h, gemini_text.h, gemini_known.h, gemini_net.h, 17.19b):
 # URLs, header, gemtext, trust-on-first-use store and the TLS fetch, and the network helpers it uses.
 set(ACE_GEMINI "${ACE_SDK}/gemini/gemini_url.c" "${ACE_SDK}/gemini/gemini_resp.c" "${ACE_SDK}/gemini/gemini_text.c" "${ACE_SDK}/gemini/gemini_known.c" "${ACE_SDK}/gemini/gemini_net.c" ${ACE_UTIL_NET})

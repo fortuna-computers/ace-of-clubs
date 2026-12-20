@@ -53,6 +53,8 @@ prints `rss: can't reach the window manager: ...` and exits 1.
 |---|---|---|---|
 | Feeds | Add Feed... | | asks for an address, fetches it and adds the feed to the list when it is a feed |
 | Feeds | Organize Feeds... | | rename, move and delete feeds (the same dialog as the bookmarks of other windows) |
+| Feeds | Import OPML... | | reads an OPML file (the feed list other readers export; `*.opml`, `*.xml`, up to 1 MB) and adds every feed that is not in the list yet; it says how many it added and how many were already there. Folders in the file are flattened |
+| Feeds | Export OPML... | | writes the whole list as an OPML 2.0 file (default name `feeds.opml`, title "Ace of Clubs feeds") |
 | Feeds | Refresh | F5 | fetches the selected feed again; the old items stay until the new ones arrive |
 | Feeds | Refresh All | Shift+F5 | fetches every feed in list order, one at a time (the status line says `Refreshing 2/4: NAME...`); a feed that fails keeps its old items and shows its error when selected |
 | Feeds | Stop | Esc | stops the fetch |
@@ -81,6 +83,13 @@ is written when the selected feed changes, after Refresh All and when the window
 
 Loaded feeds stay in memory while the window is open; there is no offline reading.
 
+## OPML
+
+Import adds only `http://` and `https://` feeds, with the title the file gives (or the address
+when it has none). The list holds at most 100 feeds: the rest of a longer file is not imported,
+and the message says how many. A file that is not OPML (the root is not `<opml>`) or is broken
+XML is refused with the reason and the line. Exporting then importing the same file adds nothing.
+
 ## Errors
 
 A feed that cannot be fetched keeps its row; selecting it shows the reason in the status line
@@ -90,4 +99,4 @@ again. The same line goes to the log as `rss: ADDRESS: REASON`; a good fetch log
 
 ## Not yet
 
-OPML import and export, and pictures in the items are planned. The library behind the window is described in [Feed library](../../../developer/rss.md).
+Pictures in the items are planned. The library behind the window is described in [Feed library](../../../developer/rss.md).

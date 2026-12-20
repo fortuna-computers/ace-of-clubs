@@ -368,7 +368,7 @@ test_gopher_lib_SRC   = ../sdk/gopher/test/test_gopher_lib.c ../sdk/gopher/gophe
 test_gopher_lib_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/gopher
 
 TESTS += test_rss
-test_rss_SRC   = ../sdk/rss/test/test_rss.c ../sdk/rss/rss.c ../sdk/rss/rss_date.c ../sdk/rss/yxml_ace.c
+test_rss_SRC   = ../sdk/rss/test/test_rss.c ../sdk/rss/rss.c ../sdk/rss/rss_date.c ../sdk/rss/rss_opml.c ../sdk/rss/yxml_ace.c
 test_rss_FLAGS = -D_DEFAULT_SOURCE -I ../sdk/rss -I ../sdk/yxml
 test_rss_ARGS  = ../sdk/rss/test/feeds
 
@@ -382,7 +382,7 @@ test_rss_read_SRC   = ../programs/wm/rss/test/test_rss_read.c ../programs/wm/rss
 test_rss_read_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/rss
 
 TESTS += test_rss_job
-test_rss_job_SRC   = ../programs/wm/rss/test/test_rss_job.c ../programs/wm/rss/rss_job.c ../sdk/rss/rss.c ../sdk/rss/rss_date.c ../sdk/rss/yxml_ace.c \
+test_rss_job_SRC   = ../programs/wm/rss/test/test_rss_job.c ../programs/wm/rss/rss_job.c ../sdk/rss/rss.c ../sdk/rss/rss_date.c ../sdk/rss/rss_opml.c ../sdk/rss/yxml_ace.c \
                      ../sdk/http/http_client.c ../sdk/http/http.c ../sdk/http/http_pool.c ../sdk/http/http_cookie.c ../sdk/http/url.c ../sdk/util/net_util.c
 test_rss_job_LIBS  = $(B)/libz.a
 test_rss_job_FLAGS = -D_DEFAULT_SOURCE -DHAVE_UNISTD_H=1 -DHAVE_STDARG_H=1 -I ../programs/wm/rss -I ../sdk/rss -I ../sdk/yxml -I ../sdk/zlib/include -I ../sdk/http -I ../sdk/util -I ../sdk/http/test/include -pthread

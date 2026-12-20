@@ -48,3 +48,18 @@ int rss_feed(rss_parser *p, const void *buf, size_t n);
 // the message on failure, "" on success.
 rss_doc *rss_end(rss_parser *p, char *err, size_t err_size);
 void rss_free(rss_doc *d);                               // NULL is fine
+
+// ---- OPML (feed lists) ----
+
+typedef struct { char *url; char *title; } rss_outline;
+// Every <outline> with an xmlUrl, at any depth (folders flattened), in document order;
+// title = the title attribute, else text, else "". *out is malloc'd (free it with
+// rss_opml_free; NULL when *n is 0). 0, or -1 and errno: EBADMSG (not OPML: the root is not
+// <opml>, or an XML error; err says which, with the line), ENOMEM. Duplicate URLs are kept.
+int rss_opml_parse(const char *text, size_t len, rss_outline **out, int *n,
+                   char *err, size_t err_size);
+void rss_opml_free(rss_outline *o, int n);
+// OPML 2.0 text: <head><title>title</title></head> and one <outline type="rss" text= title=
+// xmlUrl=> per entry (an empty title is written as the URL), values escaped. malloc'd,
+// *len set; NULL and ENOMEM.
+char *rss_opml_write(const rss_outline *o, int n, const char *title, size_t *len);

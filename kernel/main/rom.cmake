@@ -174,7 +174,7 @@ set(program_uses_wiki uiview z)
 set(program_sources_web ${ACE_UI_BM_ONLY} ${ACE_HTTP_ONLY})
 list(REMOVE_DUPLICATES program_sources_web)
 set(program_uses_web uiview z image)
-set(program_sources_rss ${ACE_UI_BM_ONLY} ${ACE_HTTP_ONLY} ${ACE_RSS})
+set(program_sources_rss ${ACE_UI_BM_ONLY} ${ACE_HTTP_ONLY} ${ACE_RSS} ${ACE_UTIL_FILE})
 list(REMOVE_DUPLICATES program_sources_rss)
 set(program_uses_rss uiview z)
 # The IDE: the code editor and the Markdown view (both bring the widget library, so drop the

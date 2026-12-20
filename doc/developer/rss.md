@@ -91,6 +91,32 @@ A UTF-8 byte order mark is skipped. The `encoding` of the XML declaration is rea
 
 XML knows `&amp; &lt; &gt; &quot; &apos;` and numeric references. An HTML entity name written in raw XML (`&nbsp;`) is an XML error: the parse stops there, and the items before it are kept (with `error` naming the line).
 
+## OPML
+
+Feed lists, in `<rss.h>` and the same recipe `ACE_RSS` (`rss_opml.c`).
+
+```c
+typedef struct { char *url; char *title; } rss_outline;
+
+int rss_opml_parse(const char *text, size_t len, rss_outline **out, int *n,
+                   char *err, size_t err_size);
+void rss_opml_free(rss_outline *o, int n);
+char *rss_opml_write(const rss_outline *o, int n, const char *title, size_t *len);
+```
+
+`rss_opml_parse` returns every `<outline>` that has an `xmlUrl`, at any depth (folders are
+flattened), in document order. `title` is the `title` attribute, else `text`, else `""`;
+values are cut at 4095 bytes. Duplicate URLs are kept: the caller merges. `*out` is malloc'd
+(free it with `rss_opml_free`) and NULL when `*n` is 0. It returns 0, or -1 with `errno`
+`EBADMSG` (the root is not `<opml>`, or an XML error: `err` says `not OPML (root <rss>)` or
+`line N: ...`) or `ENOMEM`. A UTF-8 byte order mark is skipped; the text is taken as UTF-8.
+It stops at 5000 outlines.
+
+`rss_opml_write` returns an OPML 2.0 document: `<head><title>title</title></head>` and one
+`<outline type="rss" text= title= xmlUrl=>` per entry (an empty title is written as the URL).
+`& < > "` and tab, newline and carriage return are escaped. malloc'd, `*len` set; NULL and
+`ENOMEM` on failure.
+
 ## Example
 
 ```c

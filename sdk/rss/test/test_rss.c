@@ -357,6 +357,66 @@ static void test_dates(void)
     d_bad("2026-12-19T14");
 }
 
+static void test_opml(void)
+{
+    char err[256];
+    rss_outline *o = NULL;
+    int n = -1;
+    static const char nested[] =
+        "<?xml version=\"1.0\"?><opml version=\"2.0\"><head><title>x</title></head><body>"
+        "<outline text=\"News\"><outline text=\"A text\" title=\"A title\" type=\"rss\" xmlUrl=\"http://a/feed\"/>"
+        "<outline text=\"Sub\"><outline text=\"Only text\" xmlUrl=\"http://b/feed?x=1&amp;y=2\"></outline></outline></outline>"
+        "<outline xmlUrl=\"http://c/feed\"/><outline text=\"Q &quot;q&quot; &lt;&gt;\" xmlUrl=\"http://d\"/>"
+        "<outline text=\"dup\" xmlUrl=\"http://a/feed\"/></body></opml>";
+    CHECK(rss_opml_parse(nested, sizeof nested - 1, &o, &n, err, sizeof err) == 0);
+    CHECK(n == 5);
+    if (n == 5) {
+        STREQ(o[0].url, "http://a/feed"); STREQ(o[0].title, "A title");
+        STREQ(o[1].url, "http://b/feed?x=1&y=2"); STREQ(o[1].title, "Only text");
+        STREQ(o[2].url, "http://c/feed"); STREQ(o[2].title, "");
+        STREQ(o[3].title, "Q \"q\" <>");
+        STREQ(o[4].url, "http://a/feed");
+    }
+    rss_opml_free(o, n);
+
+    static const char rssfile[] = "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel/></rss>";
+    errno = 0;
+    CHECK(rss_opml_parse(rssfile, sizeof rssfile - 1, &o, &n, err, sizeof err) == -1 && errno == EBADMSG);
+    STREQ(err, "not OPML (root <rss>)");
+
+    static const char broken[] = "<opml>\n<body>\n<outline xmlUrl=\"u\"></body></opml>";
+    errno = 0;
+    CHECK(rss_opml_parse(broken, sizeof broken - 1, &o, &n, err, sizeof err) == -1 && errno == EBADMSG);
+    CHECK(strncmp(err, "line 3:", 7) == 0);
+
+    static const char cut[] = "<opml><body><outline xmlUrl=\"u\"/>";
+    errno = 0;
+    CHECK(rss_opml_parse(cut, sizeof cut - 1, &o, &n, err, sizeof err) == -1 && errno == EBADMSG);
+
+    static const char empty[] = "<opml><body/></opml>";
+    CHECK(rss_opml_parse(empty, sizeof empty - 1, &o, &n, err, sizeof err) == 0 && n == 0 && o == NULL);
+
+    // Round trip: markup characters, a newline and UTF-8 in titles.
+    rss_outline in[3] = {
+        {"http://x/a?b=1&c=2", "Tom & \"Jerry\" <3"},
+        {"http://x/b", "Caf\xc3\xa9 \xe6\x97\xa5\xe6\x9c\xac\nline2"},
+        {"http://x/c", ""},
+    };
+    size_t len = 0;
+    char *text = rss_opml_write(in, 3, "Ace & <Clubs>", &len);
+    CHECK(text != NULL && len == strlen(text));
+    CHECK(rss_opml_parse(text, len, &o, &n, err, sizeof err) == 0 && n == 3);
+    if (n == 3) {
+        for (int i = 0; i < 3; i++)
+            STREQ(o[i].url, in[i].url);
+        STREQ(o[0].title, in[0].title);
+        STREQ(o[1].title, in[1].title);
+        STREQ(o[2].title, "http://x/c");     // an empty title is written as the URL
+    }
+    rss_opml_free(o, n);
+    free(text);
+}
+
 int main(int argc, char **argv)
 {
     dir = argc > 1 ? argv[1] : ".";
@@ -373,6 +433,7 @@ int main(int argc, char **argv)
     }
     chunk = 0;
     test_dates();
+    test_opml();
     printf("%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;
 }

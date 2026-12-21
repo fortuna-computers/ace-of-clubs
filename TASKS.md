@@ -80,7 +80,7 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.9.3 Frotz: after a game opens, clicking Theme... reboots the computer (Andre, 2026-12-21). | | | |
 | 18.11 Wikipedia | | | — |
 | &nbsp;&nbsp;&nbsp;18.11.2 Loading "United States" in `wiki` shows "response is not JSON" (Andre, 2026-12-21). | | | |
-| &nbsp;&nbsp;&nbsp;18.11.3 After using some programs, every article `wiki` opens shows "Out of memory" (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.11.3 After using some programs, every article `wiki` opens shows "Out of memory" (Andre, 2026-12-21). Also seen system-wide: `cpm` fails with "Not enough space" (ENOMEM) while only init, sh and wm run, so likely a kernel/wm leak or fragmentation. Notes: TASK_NOTES 18.11.3. | | | |
 | 18.12 Web browser | | | — |
 | &nbsp;&nbsp;&nbsp;18.12.2 HTML entities are not decoded: `&nbsp` shows as written in pages such as http://textfiles.com (Andre, 2026-12-21). | | | |
 | 18.13 RSS reader | | | — |

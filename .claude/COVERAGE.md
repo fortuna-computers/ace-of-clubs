@@ -91,7 +91,7 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 
 ### `programs.t`: kernel test programs and processes (~25)
 - `reboot -h` and `halt -h` print their usage (exit 2); the real runs are in `test_destructive.py`.
-- `/sd/tests/fdtest`, `pipetest`, `acetest`, `dltest` (also run from
+- `/sd/tests/fdtest`, `pipetest` (66 checks, with `O_NONBLOCK` on each pipe end: `EAGAIN` empty and full, partial write, flags per end, shared by `dup`; 18.14.1), `acetest`, `dltest` (also run from
   their own directory) end with "0 failed". Between them they check fds,
   streams, the fd limit, cwd, pipes, `kill()`, `ace_*` calls and `dlopen`.
   `dltest` also checks shared libraries (16.58a): calls into `libdltest.so.1`, its
@@ -358,6 +358,10 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 ### `gopherwin.t`: Gopher window (task 17.1d; skipped without the card)
 - `gopherwin`: usage (two arguments, exit 2), a bad URL (exit 2 with the reason), no WM (exit 1); with the WM and `nc -l` on loopback: the window titled `127.0.0.1:5300/1/dir - Gopher`, the request `/dir\r\n` as received, the log line `gopherwin: URL: N bytes`; a refused port: the window stays titled `Gopher` and the log has the error line; the WM refused nothing. Host: `test_gopher_job` (worker against a loopback server thread: PROGRESS then DONE with the bytes, cancel of a stalled fetch in under 1 s, refused port names the host; file mode (17.1e): binary bytes with `\0` and `.\r\n` lines arrive whole, cancel and failure remove the file, an uncreatable path fails at start), `test_gopher_md`.
 - Left out (by hand, Checks by hand "Gopher window"): links, Back/Forward, Stop, the toolbar and the look. The battery cannot click or press keys in a window.
+
+### `weather.t`: Weather window (tasks 17.17b-c, 18.14.1; skipped without the card)
+- Usage, no WM, the first place's forecast fetched at start from `nc -l` (request, log line, title), a refused port (error line, window stays), `weather.units` default, Settings opening by itself with no places file. 18.14.1: after the answer `wm reload` must leave the window's `.in` queue empty (the window still reads events; it hung on a blocking read of the fetcher's pipe). The file restores `HOME` at its end (later files in the session read it).
+- Left out (by hand): the look, switching places, the 7-day list, a real forecast, and a real place search and Add (no server for geocoding in the test).
 
 ### `images.t`: image library (task 17.6b; no card needed)
 - `imgsmoke -c W H`: usage (exit 2); the five 64x48 fixtures convert to 32x24; a picture that fits stays 64x48; `big.jpg` (800x600) keeps 4:3 at 320x240 and 100x75; a text file gives `error: ...`, exit 1. Host: `sdk/image/test/test_image.c` (decode, EFBIG/EINVAL, alpha, palette, dithering, fit, FVB). The look of the dithering is not checked.

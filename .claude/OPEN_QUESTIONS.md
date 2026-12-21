@@ -186,7 +186,7 @@ Provisional choices made in code or tests, waiting for a decision.
 - **FatFs mtimes have 2 s resolution:** a pull changing a file within 2 s of its save with the same size would not reload in the IDE (`programs/wm/ide/ide_tabs.c`).
 
 ## Lua posix (5.2b)
-- **Pipes ignore `O_NONBLOCK`** in the kernel (`posix.nonblock` works on message queues). Could be honored (kernel change, not planned).
+- Pipes honor `O_NONBLOCK` since 18.14.1. Still unchecked: the IDE (`programs/wm/ide/ide_def.c:416`) sets the flag on its output pipe and now really gets it; `mail_net.c` and `ftp_job.c` keep their poll-first workarounds, now redundant.
 
 ## Game audio (9.17h)
 - **Decoded samples are 2 bytes/sample in PSRAM:** a long MOD or MP3 loaded as a sound can hit ENOMEM (documented in `doc/game/audio.md`).

@@ -136,7 +136,9 @@ Fields: IMAP server and SMTP server (`host` or `host:port`; default ports
 load (10-200), the check boxes Prefer HTML, Load remote images, Mark read on
 open, Save a copy in Sent, Confirm Delete, and the signature. **Test
 connection** opens the IMAP server, logs in and out and shows the result in
-the dialog (SMTP is only tried when you send). OK checks the values, names
+the dialog (SMTP is only tried when you send). The test logs the app out of
+the server for a moment; it reconnects on the next action. A failure is also
+written to stderr (`mail: test: ...`). OK checks the values, names
 what is wrong, and saves.
 
 ## Where things are kept

@@ -661,11 +661,16 @@ static void do_test(const net_job_t *j, net_result_t *r)
     mail_server_t s = { .host = j->host, .port = j->port, .user = j->user, .pass = j->pass,
                         .timeout_ms = TIMEOUT_MS, .cancel_fd = g.cancel[0] };
     char why[200] = "";
+    // One connection per process at a time (a second TLS session costs memory and fds, and the
+    // test failed while the app itself connected): the test briefly takes the app's place. The
+    // next job's connect_ok reconnects with the saved account and select_ok re-selects.
+    drop_connection();
     errno = 0;
     imap_t *m = imap_open(&s, why, sizeof why);
     if (m == NULL) {
         r->err = errno != 0 ? errno : EIO;
         snprintf(r->msg, sizeof r->msg, "%s", why[0] != '\0' ? why : strerror(r->err));
+        fprintf(stderr, "mail: test: %s: %s\n", j->host, r->msg);
         return;
     }
     imap_close(m);

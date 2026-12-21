@@ -31,7 +31,7 @@ int  ui_theme_set_for(const char *prog, const char *name);
 ```
 
 A theme is the file `NAME.conf` with a `[text]` section, in `/sys/etc/textthemes` (built in:
-`light`, `dark`, `sepia`, `green`) or `/sd/etc/textthemes` (yours; a file named like a built-in
+`light`, `dark`, `green`) or `/sd/etc/textthemes` (yours; a file named like a built-in
 one replaces it). Colors are [palette](../formats.md#the-palette) indices.
 
 - `ui_theme_name_ok`: a name is 1-31 characters of `a-z 0-9 _ -` (it is a file name). The

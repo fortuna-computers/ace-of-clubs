@@ -43,7 +43,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.67d `doc/developer/gui`, `ace`, `posix` (~5,000 lines). Plan: doc-sweep. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.67e `doc/developer/examples`, `doc/developer/README.md`, `doc/README.md`, `doc/credits.md` (~1,450 lines), and the cross-folder moves a-d listed; last. Plan: doc-sweep. | ✅ | S | Sonnet |
 | 16.68 Fix the letter "Z" in the graphics card (Andre's own task, by hand, graphics-card repo). | | | |
-| 16.70 Remove theme "Sepia" from the default themes (Andre, 2026-12-21). Plan: remove-sepia-theme. | ✅ | S | |
 
 
 

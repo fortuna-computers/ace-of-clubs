@@ -190,7 +190,7 @@ Short notes from the 9.2.x commit messages first, then the full entries moved fr
   build tool). Why: a generic chooser like the file dialog; file fonts are the card's existing feature.
 - **2026-12-20, Text themes (18.7.1).** (Andre, planning interview.) A text theme styles the content
   view of one program; it is separate from the Appearance themes (DECISIONS "Settings app (9.4f)"),
-  which style the system. Store: `NAME.conf` in `/sys/etc/textthemes` (built in: light, dark, sepia,
+  which style the system. Store: `NAME.conf` in `/sys/etc/textthemes` (built in: light, dark,
   green) and `/sd/etc/textthemes` (yours; a file named like a built-in one replaces it), section
   `[text]`. Keys: `bg fg link heading code_bg dim sel_bg sel_fg` (0-15), `bold` and `italic` (a color
   0-15 drawn instead of the style, or `none`: the real style; Andre asked for "bold as color"),

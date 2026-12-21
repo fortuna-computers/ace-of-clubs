@@ -1,12 +1,12 @@
 # Text themes
 
 A text theme sets how a program's text looks: colors, font, margin and spacing. Each program
-that shows text keeps its own pick, so Notepad can be sepia while the terminal is green. (The
+that shows text keeps its own pick, so Notepad can be light while the terminal is green. (The
 Appearance page of [Settings](apps/gui/settings.md) is a different thing: it styles windows,
 menus and buttons.)
 
-Four themes are built in: `light` (black on white), `dark` (white on black), `sepia` (dark red
-on yellow) and `green` (green on black).
+Three themes are built in: `light` (black on white), `dark` (white on black) and `green`
+(green on black).
 
 ## Your own theme
 

@@ -47,7 +47,7 @@ file_t *file_open_tty(tty_t *tty);
 // A new pseudo-terminal (drivers/pty.h) of rows x cols: *master is its
 // master side (reads give what the slave side printed, writes type; not a
 // terminal: file_is_tty is false; reads and writes wait in 100 ms steps
-// that ask the wait check; O_NONBLOCK is ignored, as on a pipe), *slave a
+// that ask the wait check; O_NONBLOCK is ignored), *slave a
 // terminal file on its TTY. Each has one holder. Returns 0, -EINVAL (size
 // outside 1..TTY_SIZE_MAX), -ENOSPC (PTY_MAX ptys open) or -ENOMEM.
 int file_open_pty(unsigned rows, unsigned cols, file_t **master, file_t **slave);
@@ -59,7 +59,9 @@ struct pty *file_pty(const file_t *f);
 // *read_end. Each end has one holder. A read waits for data and returns 0
 // (end of file) once the pipe is empty and the write end closed; a write
 // waits for room and returns -EPIPE once the read end is closed. Writes of
-// up to 512 bytes go in whole. Returns 0, or -ENOMEM.
+// up to 512 bytes go in whole. An end with O_NONBLOCK (its own:
+// file_set_nonblock) never waits: -EAGAIN instead, or a longer write's
+// bytes that fitted. Returns 0, or -ENOMEM.
 int file_open_pipe(file_t **read_end, file_t **write_end);
 
 // A directory, opened only to name paths relative to it (openat() and the
@@ -183,8 +185,9 @@ int file_sock_tls_info(file_t *f, struct net_tls_info *info);
 int file_open_gfx(bool events, file_t **out);
 
 // f's flags as fcntl(F_GETFL) gives them: the access mode and O_NONBLOCK.
-// Queues and sockets keep O_NONBLOCK (file_set_nonblock; every fd sharing
-// the file sees it, as on Unix); other kinds say O_RDWR and ignore it.
+// Queues, sockets, pipe ends, PCM streams and the graphics card keep
+// O_NONBLOCK (file_set_nonblock; every fd sharing the file sees it, as on
+// Unix); other kinds say O_RDWR and ignore it.
 int file_flags(const file_t *f);
 void file_set_nonblock(file_t *f, bool on);
 

@@ -2,9 +2,11 @@
 // lock is held only to touch the buffer, never while waiting, so a process
 // stopped by force is unlikely to leave it taken. Waits are 100 ms steps
 // that ask the wait check (file_set_wait_check), like a terminal read.
+// An end with O_NONBLOCK never waits: -EAGAIN instead (task 18.14.1).
 #include "file_own.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdlib.h>
 
 #include "esp_heap_caps.h"
@@ -38,9 +40,14 @@ static void pipe_free(struct pipe *p)
     free(p);
 }
 
+static bool nonblocking(const file_t *f)
+{
+    return (__atomic_load_n(&f->u.pipe.flags, __ATOMIC_RELAXED) & O_NONBLOCK) != 0;
+}
+
 static ssize_t pipe_read(file_t *f, void *buf, size_t len)
 {
-    struct pipe *p = f->u.pipe;
+    struct pipe *p = f->u.pipe.p;
     for (;;) {
         if (!file_wait_go_on())
             return 0;
@@ -54,13 +61,15 @@ static ssize_t pipe_read(file_t *f, void *buf, size_t len)
             }
             return n;
         }
+        if (nonblocking(f))
+            return -EAGAIN;
         xSemaphoreTake(p->readable, WAIT_STEP);
     }
 }
 
 static ssize_t pipe_write(file_t *f, const void *buf, size_t len)
 {
-    struct pipe *p = f->u.pipe;
+    struct pipe *p = f->u.pipe.p;
     size_t done = 0;
     while (done < len) {
         if (!file_wait_go_on())
@@ -74,6 +83,8 @@ static ssize_t pipe_write(file_t *f, const void *buf, size_t len)
             done += (size_t)n;
             xSemaphoreGive(p->readable);
             file_poll_wake();
+        } else if (nonblocking(f)) {
+            return done > 0 ? (ssize_t)done : -EAGAIN;   // what fitted, as on Linux
         } else {
             xSemaphoreTake(p->writable, WAIT_STEP);
         }
@@ -110,7 +121,7 @@ static off_t pipe_lseek(file_t *f, off_t offset, int whence)
 // since a waiter holds its end open.
 static int pipe_close_end(file_t *f, bool reader)
 {
-    struct pipe *p = f->u.pipe;
+    struct pipe *p = f->u.pipe.p;
     xSemaphoreTake(p->lock, portMAX_DELAY);
     if (reader)
         p->buf.reader_open = false;
@@ -151,7 +162,7 @@ static int pipe_stat(file_t *f, struct stat *st)
 
 static short pipe_poll_end(file_t *f, bool reader)
 {
-    struct pipe *p = f->u.pipe;
+    struct pipe *p = f->u.pipe.p;
     xSemaphoreTake(p->lock, portMAX_DELAY);
     short ready = pipe_buf_poll(&p->buf, reader);
     xSemaphoreGive(p->lock);
@@ -168,16 +179,34 @@ static short pipe_poll_write(file_t *f)
     return pipe_poll_end(f, false);
 }
 
+static int pipe_flags_read(const file_t *f)
+{
+    return O_RDONLY | __atomic_load_n(&f->u.pipe.flags, __ATOMIC_RELAXED);
+}
+
+static int pipe_flags_write(const file_t *f)
+{
+    return O_WRONLY | __atomic_load_n(&f->u.pipe.flags, __ATOMIC_RELAXED);
+}
+
+static void pipe_set_nonblock(file_t *f, bool on)
+{
+    if (on)
+        __atomic_or_fetch(&f->u.pipe.flags, O_NONBLOCK, __ATOMIC_RELAXED);
+    else
+        __atomic_and_fetch(&f->u.pipe.flags, ~O_NONBLOCK, __ATOMIC_RELAXED);
+}
+
 static const file_ops_t read_end_ops = {
     .read = pipe_read, .write = pipe_wrong_way_write, .lseek = pipe_lseek,
     .close = pipe_close_read, .stat = pipe_stat, .poll = pipe_poll_read,
-    .tty = false,
+    .flags = pipe_flags_read, .set_nonblock = pipe_set_nonblock, .tty = false,
 };
 
 static const file_ops_t write_end_ops = {
     .read = pipe_wrong_way, .write = pipe_write, .lseek = pipe_lseek,
     .close = pipe_close_write, .stat = pipe_stat, .poll = pipe_poll_write,
-    .tty = false,
+    .flags = pipe_flags_write, .set_nonblock = pipe_set_nonblock, .tty = false,
 };
 
 int file_open_pipe(file_t **read_end, file_t **write_end)
@@ -201,8 +230,8 @@ int file_open_pipe(file_t **read_end, file_t **write_end)
         pipe_free(p);
         return -ENOMEM;
     }
-    r->u.pipe = p;
-    w->u.pipe = p;
+    r->u.pipe.p = p;
+    w->u.pipe.p = p;
     *read_end = r;
     *write_end = w;
     return 0;

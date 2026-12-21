@@ -2,7 +2,7 @@
 # on loopback as the Open-Meteo server (no Wi-Fi needed): usage (exit 2), no WM (exit 1), the
 # first place of $HOME/.weather-places forecast when the window opens (the request as received,
 # the log line, the window's title); a refused port leaves the window up with an error line;
-# the default of `weather.units`; with no places the settings window opens by itself (17.17c). The look, switching places, the 7-day list and a real forecast
+# the window still reads events after its answer (18.14.1); the default of `weather.units`; with no places the settings window opens by itself (17.17c). The look, switching places, the 7-day list and a real forecast
 # are by hand (COVERAGE "Weather").
 % needs card
 % timeout 90
@@ -24,6 +24,8 @@ $ printf '%s' '"hourly":{"time":[1797739200],"apparent_temperature":[21.0],"prec
 $ printf '%s' '"daily":{"time":[1797735600],"weather_code":[2],"apparent_temperature_max":[25.0],"apparent_temperature_min":[17.0],"temperature_2m_max":[27.0],"temperature_2m_min":[18.0],"precipitation_sum":[1.5],"snowfall_sum":[0.0],"precipitation_probability_max":[40],"wind_speed_10m_max":[22.0],"sunrise":[1797757320],"sunset":[1797805080]}}' >> RESP
 $ mkdir -p /sd/tmp/wt
 $ printf 'Sao Paulo\t-23.5475\t-46.6361\tAmerica/Sao_Paulo\n' > /sd/tmp/wt/.weather-places
+# HOME is put back at the end: later files in the same shell read it
+$ WT_HOME=$HOME
 $ HOME=/sd/tmp/wt
 $ WEATHER_API_URL=http://127.0.0.1:5303
 
@@ -39,6 +41,13 @@ $ lua /sd/tests/bt.lua wait-window Weather
 ~ window \d+: client \d+, .* "Weather"
 ...
 $ lua /sd/tests/bt.lua wait-file wx.err '200,'
+# --- still reading events after its answer (18.14.1: it hung in a read of the fetcher's empty
+# pipe): `wm reload` sends every client an event; the window's queue must be empty again
+$ wm reload
+# nothing says the event was taken: a short sleep
+$ sleep 1
+$ wm list | grep ' 1 windows' | grep -c '\.in 0,'
+1
 $ lua /sd/tests/bt.lua stop wx
 $ lua /sd/tests/bt.lua wait-no-window Weather
 $ head -1 REQ | cut -c1-33
@@ -84,3 +93,4 @@ $ ls /sd/tmp/wt
 
 # --- the WM goes away (it was left running before)
 $ lua /sd/tests/bt.lua wm-stop
+$ HOME=$WT_HOME

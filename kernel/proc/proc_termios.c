@@ -80,8 +80,8 @@ int proc_tcsetattr(int fd, int action, const struct termios *t)
     return err != 0 ? (errno = -err, -1) : 0;
 }
 
-// FIONBIO: O_NONBLOCK on or off, like fcntl's F_SETFL (any kind; only
-// queues and sockets keep it). FIONREAD: bytes waiting on a socket.
+// FIONBIO: O_NONBLOCK on or off, like fcntl's F_SETFL (any kind; the
+// kinds with set_nonblock keep it, file_flags). FIONREAD: bytes waiting on a socket.
 static int file_ioctl(int fd, unsigned long request, int *arg)
 {
     int err;

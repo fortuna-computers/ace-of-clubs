@@ -35,7 +35,10 @@ struct file {
         struct vfs_file *vfs;   // VFS file (file_vfs.c)
         tty_t *tty;      // terminal
         struct pty *pty;     // a pty's master side (file_pty.c)
-        struct pipe *pipe;   // either end of a pipe (file_pipe.c)
+        struct {
+            struct pipe *p;     // the pipe both ends share
+            int flags;          // O_NONBLOCK, this end's own (file_pipe.c)
+        } pipe;             // either end of a pipe
         char *dir_path;      // directory: its absolute path (file_dir.c)
         struct mem_file *mem;   // memory file (file_mem.c)
         struct {

@@ -394,7 +394,8 @@ int proc_dup2(int fd, int fd2)
 
 // F_DUPFD, F_GETFD/F_SETFD (FD_CLOEXEC accepted, not kept: there is no
 // exec, and spawn passes only three fds), F_GETFL/F_SETFL (O_NONBLOCK, on
-// queues and sockets; file_set_nonblock). Others: EINVAL.
+// queues, sockets, pipes and the other kinds with set_nonblock;
+// file_set_nonblock). Others: EINVAL.
 int proc_fcntl(int fd, int cmd, ...)
 {
     va_list args;

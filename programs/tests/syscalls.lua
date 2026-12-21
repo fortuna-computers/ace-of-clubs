@@ -175,7 +175,7 @@ end
 -- posix gaps (5.2b): nonblock, dup, openpty, getentropy, fsync
 do
   local EAGAIN, EBADF = 11, 9
-  -- pipes ignore O_NONBLOCK in the kernel (queues and sockets keep it): use a queue
+  -- on a queue (pipes: pipetest checks O_NONBLOCK on each end)
   local q = posix.mq_open("/nbtest", "rwc")
   check(posix.nonblock(q) == false, "nonblock reports false")
   check(posix.nonblock(q, true) == true and posix.nonblock(q) == true, "nonblock on")

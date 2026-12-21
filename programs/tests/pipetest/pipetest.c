@@ -1,11 +1,13 @@
 // pipetest: checks pipes (task 2.4) within one process: pipe(), reads and
-// writes, end of file, wrong-way use, stdio on a pipe, running out of fds.
+// writes, end of file, wrong-way use, stdio on a pipe, O_NONBLOCK on each
+// end (18.14.1), running out of fds.
 // Prints one line per failed check and a summary.
 // pipetest broken: writes to a pipe whose read end is closed; the kernel
 // ends it with exit code 141 (SIGPIPE on Unix).
 // pipetest block: fills its own pipe and writes more, so it waits forever;
 // Ctrl-C must stop it (exit 130).
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -91,6 +93,49 @@ static void test_stdio(void)
     CHECK(fclose(r) == 0);
 }
 
+// O_NONBLOCK is each end's own: an empty read end and a full write end
+// answer EAGAIN instead of waiting; a write that partly fits returns what fit.
+static void test_nonblock(void)
+{
+    int p[2];
+    CHECK(pipe(p) == 0);
+    CHECK((fcntl(p[0], F_GETFL) & O_ACCMODE) == O_RDONLY);
+    CHECK((fcntl(p[1], F_GETFL) & O_ACCMODE) == O_WRONLY);
+    CHECK((fcntl(p[0], F_GETFL) & O_NONBLOCK) == 0);
+    CHECK(fcntl(p[0], F_SETFL, fcntl(p[0], F_GETFL) | O_NONBLOCK) == 0);
+    CHECK((fcntl(p[0], F_GETFL) & O_NONBLOCK) != 0);
+    CHECK((fcntl(p[1], F_GETFL) & O_NONBLOCK) == 0);   // the other end keeps its own
+    char buf[16];
+    errno = 0;
+    CHECK(read(p[0], buf, sizeof buf) == -1 && errno == EAGAIN);
+    CHECK(write(p[1], "ab", 2) == 2);
+    CHECK(read(p[0], buf, sizeof buf) == 2 && memcmp(buf, "ab", 2) == 0);
+    errno = 0;
+    CHECK(read(p[0], buf, sizeof buf) == -1 && errno == EAGAIN);
+    int d = dup(p[0]);   // a dup shares the flag, as on Unix
+    CHECK(d >= 0 && (fcntl(d, F_GETFL) & O_NONBLOCK) != 0);
+    close(d);
+
+    static char fill[4096 + 100];
+    CHECK(fcntl(p[1], F_SETFL, O_NONBLOCK) == 0);
+    CHECK(write(p[1], fill, 4000) == 4000);
+    CHECK(write(p[1], fill, 1000) == 96);              // more than 512: what fits
+    errno = 0;
+    CHECK(write(p[1], fill, 1) == -1 && errno == EAGAIN);
+    CHECK(read(p[0], fill, 100) == 100);
+    errno = 0;
+    CHECK(write(p[1], fill, 200) == -1 && errno == EAGAIN);   // up to 512: whole or nothing
+    CHECK(write(p[1], fill, 100) == 100);
+
+    // Cleared again: back to waiting (only checked where it can't wait).
+    CHECK(fcntl(p[0], F_SETFL, 0) == 0);
+    CHECK((fcntl(p[0], F_GETFL) & O_NONBLOCK) == 0);
+    CHECK(read(p[0], fill, sizeof fill) == 4096);
+    CHECK(close(p[1]) == 0);
+    CHECK(read(p[0], buf, sizeof buf) == 0);           // end of file, not EAGAIN
+    CHECK(close(p[0]) == 0);
+}
+
 static void test_out_of_fds(void)
 {
     // fds 3..15 are free: 6 pipes take 12, the 7th has one fd left.
@@ -136,6 +181,7 @@ int main(int argc, char **argv)
     test_read_write();
     test_full_buffer();
     test_stdio();
+    test_nonblock();
     test_out_of_fds();
     printf("pipetest: %d passed, %d failed\n", passed, failed);
     return failed > 0;

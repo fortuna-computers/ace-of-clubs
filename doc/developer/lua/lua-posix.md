@@ -89,8 +89,8 @@ closed, so after handing it to a child, close your own copy.
 ### `posix.nonblock(fd [, on])` → boolean — also `fd:nonblock([on])`
 Reports whether the fd is nonblocking (`O_NONBLOCK`). With `on` (a boolean) it
 sets or clears the mode first, keeping the other flags. On a nonblocking fd,
-`read` with nothing waiting gives `nil, message, EAGAIN` (11). Only message queues and sockets keep the mode:
-on pipes, files and terminals it is ignored (reads still block). See
+`read` with nothing waiting gives `nil, message, EAGAIN` (11). Pipes, message queues and sockets keep the
+mode (each end of a pipe its own); on files and terminals it is ignored (reads still block). See
 [`fcntl.md`](../posix/fcntl.md).
 
 ### `posix.dup(fd)` → fd — also `fd:dup()`

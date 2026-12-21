@@ -45,7 +45,8 @@ typedef struct {
 
 // Read an action=parse answer. 0: *out filled (free it with wiki_article_free). -1: not usable
 // (err says what: bad JSON, or the member that is missing). -2: the API answered with an
-// error; err holds its code ("missingtitle"). *out is zeroed on failure.
+// error; err holds its code ("missingtitle"). -3: out of memory while parsing (a very big
+// answer). *out is zeroed on failure.
 int wiki_read_parse(const char *json, size_t len, wiki_article *out, char *err, size_t err_size);
 // As wiki_read_parse for an answer without parse.text (wiki_url_outline's): html is "".
 int wiki_read_outline(const char *json, size_t len, wiki_article *out, char *err, size_t err_size);

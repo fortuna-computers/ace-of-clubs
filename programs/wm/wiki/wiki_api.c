@@ -2,6 +2,7 @@
 #include "wiki_api.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -197,14 +198,33 @@ void wiki_article_free(wiki_article *a)
     memset(a, 0, sizeof *a);
 }
 
+// Parse a JSON answer. NULL with err set: -1 (bad JSON, with the byte it stopped at) or -3
+// (out of memory: a big answer needs as much again for its parsed copy) in *rc.
+static cJSON *parse_json(const char *json, size_t len, int *rc, char *err, size_t err_size)
+{
+    errno = 0;
+    cJSON *root = cJSON_ParseWithLengthOpts(json, len, NULL, 0);
+    if (root != NULL)
+        return root;
+    if (errno == ENOMEM) {
+        snprintf(err, err_size, "out of memory (answer of %zu bytes)", len);
+        *rc = -3;
+    } else {
+        const char *at = cJSON_GetErrorPtr();
+        size_t n = at != NULL && at >= json && at <= json + len ? (size_t)(at - json) : len;
+        snprintf(err, err_size, "the answer is not JSON (byte %zu of %zu)", n, len);
+        *rc = -1;
+    }
+    return NULL;
+}
+
 static int read_parse(const char *json, size_t len, bool need_text, wiki_article *out, char *err, size_t err_size)
 {
     memset(out, 0, sizeof *out);
-    cJSON *root = cJSON_ParseWithLengthOpts(json, len, NULL, 0);
-    if (root == NULL) {
-        set_err(err, err_size, "%s", "the answer is not JSON");
-        return -1;
-    }
+    int prc;
+    cJSON *root = parse_json(json, len, &prc, err, err_size);
+    if (root == NULL)
+        return prc;
     const cJSON *e = cJSON_GetObjectItemCaseSensitive(root, "error");
     if (e != NULL) {
         const char *code = str_of(e, "code");
@@ -300,11 +320,10 @@ int wiki_read_suggest(const char *json, size_t len, char ***out, int *n, char *e
 {
     *out = NULL;
     *n = 0;
-    cJSON *root = cJSON_ParseWithLengthOpts(json, len, NULL, 0);
-    if (root == NULL) {
-        set_err(err, err_size, "%s", "the answer is not JSON");
-        return -1;
-    }
+    int prc;
+    cJSON *root = parse_json(json, len, &prc, err, err_size);
+    if (root == NULL)
+        return prc;
     const cJSON *titles = cJSON_IsArray(root) ? cJSON_GetArrayItem(root, 1) : NULL;
     if (!cJSON_IsArray(titles)) {
         set_err(err, err_size, "%s", "the answer is not [text, [titles], ...]");
@@ -366,11 +385,10 @@ int wiki_read_search(const char *json, size_t len, const char *query, char **htm
     *html = NULL;
     *html_len = 0;
     *hits = 0;
-    cJSON *root = cJSON_ParseWithLengthOpts(json, len, NULL, 0);
-    if (root == NULL) {
-        set_err(err, err_size, "%s", "the answer is not JSON");
-        return -1;
-    }
+    int prc;
+    cJSON *root = parse_json(json, len, &prc, err, err_size);
+    if (root == NULL)
+        return prc;
     const cJSON *e = cJSON_GetObjectItemCaseSensitive(root, "error");
     if (e != NULL) {
         const char *code = str_of(e, "code");
@@ -425,11 +443,10 @@ int wiki_read_search(const char *json, size_t len, const char *query, char **htm
 
 int wiki_read_random(const char *json, size_t len, char *title, size_t title_size, char *err, size_t err_size)
 {
-    cJSON *root = cJSON_ParseWithLengthOpts(json, len, NULL, 0);
-    if (root == NULL) {
-        set_err(err, err_size, "%s", "the answer is not JSON");
-        return -1;
-    }
+    int prc;
+    cJSON *root = parse_json(json, len, &prc, err, err_size);
+    if (root == NULL)
+        return prc;
     const cJSON *list = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "query"), "random");
     const char *t = cJSON_IsArray(list) ? str_of(cJSON_GetArrayItem(list, 0), "title") : NULL;
     if (t == NULL || strlen(t) >= title_size) {

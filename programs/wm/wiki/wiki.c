@@ -124,6 +124,7 @@ static struct {
     int img_nwait, img_job;
     int img_queued, img_done;   // this article: downloads started, finished
     long long img_t0;
+    bool sections_once;   // the next load() goes by sections whatever the option says (18.11.2)
 } app;
 
 // ---- Helpers ------------------------------------------------------------------------------------
@@ -690,7 +691,8 @@ static void load(wiki_tab *t, const wiki_entry *want, wiki_nav nav)
             return;
         }
     }
-    bool by_sections = app.opts.sections && !want->search;
+    bool by_sections = (app.opts.sections || app.sections_once) && !want->search;
+    app.sections_once = false;   // forced for this one load only
     if (by_sections && wiki_url_outline(url, sizeof url, want->lang, want->title) != 0) {
         tstatus(t, "Can't open \"%s\": the title is too long", want->title);
         return;
@@ -890,6 +892,21 @@ static bool fetch_failed(wiki_tab *t, const http_fetch_result *r, const char *wh
     return false;
 }
 
+// A whole article that is too big (cut at FETCH_MAX) or that did not fit in memory is loaded
+// again by sections, once. The failed body is freed first so the retry has its memory.
+static void retry_by_sections(wiki_tab *t, http_fetch_result *r, const char *why)
+{
+    fprintf(stderr, "wiki: \"%s\" (%zu bytes): %s; loading by sections\n", t->want.title, r->len, why);
+    free(r->body);
+    r->body = NULL;
+    wiki_entry e = t->want;
+    app.sections_once = true;
+    load(t, &e, t->nav);
+    app.sections_once = false;
+    if (t->loading)
+        tstatus(t, "\"%s\" is too big to open whole: loading it section by section", e.title);
+}
+
 static void got_article(wiki_tab *t, http_fetch_result *r)
 {
     t->loading = false;
@@ -897,10 +914,18 @@ static void got_article(wiki_tab *t, http_fetch_result *r)
     t->tm.fetch = now_ms() - t->t_start;
     if (fetch_failed(t, r, t->want.title))
         return;
+    if (r->truncated) {
+        retry_by_sections(t, r, "over 4 MB");
+        return;
+    }
     long long t0 = now_ms();
     wiki_article art;
     char err[WIKI_ERR_MAX];
     int rc = wiki_read_parse(r->body != NULL ? r->body : "", r->len, &art, err, sizeof err);
+    if (rc == -3) {
+        retry_by_sections(t, r, err);
+        return;
+    }
     if (rc == -2 && strcmp(err, "missingtitle") == 0) {
         wiki_entry e = t->want;   // no such article: the results page for the same text
         e.search = true;

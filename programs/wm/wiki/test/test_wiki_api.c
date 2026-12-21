@@ -1,9 +1,11 @@
 // Host test of wiki_api: URL builders, answer readers (fixtures in data/, real API answers
 // trimmed), and the link classifier.
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "cJSON.h"
 #include "wiki_api.h"
 
 static int fails;
@@ -86,6 +88,33 @@ static void test_parse(void)
     CHECK(strstr(err, "parse") != NULL);
     CHECK(wiki_read_parse("{\"parse\":", 9, &a, err, sizeof err) == -1);
     CHECK(strstr(err, "not JSON") != NULL);
+    CHECK(strstr(err, "byte ") != NULL && strstr(err, " of 9)") != NULL);   // a body cut short says where it stopped
+}
+
+// cJSON's allocator, failing after `allowed` allocations (errno as malloc sets it).
+static int allowed;
+static void *flaky_malloc(size_t n)
+{
+    if (allowed-- <= 0) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    return malloc(n);
+}
+
+static void test_parse_no_memory(void)
+{
+    cJSON_Hooks h = { flaky_malloc, free };
+    cJSON_InitHooks(&h);
+    const char *j = "{\"parse\":{\"title\":\"X\",\"text\":\"<p>x</p>\"}}";
+    wiki_article a;
+    char err[WIKI_ERR_MAX];
+    allowed = 2;
+    CHECK(wiki_read_parse(j, strlen(j), &a, err, sizeof err) == -3);
+    CHECK(strstr(err, "out of memory") != NULL);
+    cJSON_InitHooks(NULL);
+    CHECK(wiki_read_parse(j, strlen(j), &a, err, sizeof err) == 0);
+    wiki_article_free(&a);
 }
 
 static void test_suggest(void)
@@ -221,6 +250,7 @@ int main(void)
     test_search_random();
     test_urls();
     test_parse();
+    test_parse_no_memory();
     test_suggest();
     test_links();
     if (fails == 0)

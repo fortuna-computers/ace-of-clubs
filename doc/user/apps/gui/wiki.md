@@ -92,6 +92,10 @@ config set wiki lang pt
   picture that fails (an HTTP error, over 1 MB, a format the image library does not read) shows
   its alternative text and writes `wiki: image URL: REASON` on stderr; when the last picture of a
   page is in, stderr gets `wiki: images N in N ms`.
+- **Articles too big to open whole**: when a whole article is over 4 MB, or does not fit in memory
+  to be read, `wiki` loads it again section by section, once, and says so on the status line
+  (`"TITLE" is too big to open whole: loading it section by section`). The option stays as it
+  was. An answer that is not JSON shows "the answer is not JSON (byte N of M)".
 - **Status line**: what is loading, "No article named TITLE" when there is none, or an error.
 
 The article is cleaned before it is shown: edit links,

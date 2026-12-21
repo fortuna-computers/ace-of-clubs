@@ -72,6 +72,8 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.5 Window manager (WM) | | | — |
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2a Add Ladder, Catchum, Sargon Chess, VDE, NSWEEP, F83 Forth to the ROM drives (unpack crunched archives; VDE set up on the board). | plan: cpm-drives-software | M | |
+| 18.12 Web browser | | | — |
+| &nbsp;&nbsp;&nbsp;18.12.2 HTML entities are not decoded: `&nbsp` shows as written in pages such as http://textfiles.com (Andre, 2026-12-21). | | | |
 | 18.16 Mail | | | — |
 | &nbsp;&nbsp;&nbsp;18.16.6 Mail feels unresponsive while it loads the images (Andre, 2026-12-21). | | | |
 

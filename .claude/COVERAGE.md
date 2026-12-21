@@ -519,7 +519,7 @@ On purpose, or not possible from the UART:
   and a resize while editing.
 
 ## Checks by hand
-
+- Terminal window (18.7.2): type and erase with Backspace in the terminal; the line must not flicker (the battery cannot see the screen).
 - Board runner, lost card (16.65c): unplug the card's power during `run.py wm notepad calc`; the report shows one failing file, then `card lost after X.t` skips and `graphics card: lost after X.t`.
 - CP/M (14.26c): the Start menu entry `Emulators` > `CP/M` opens `cpm` in a terminal window; play Zork a bit; edit a file in WordStar and save it on B:; compile a program in Turbo Pascal; start `cpm` with no SD card (drive B: unavailable). `test_cpm.py` covers the prompt, `DIR` of the ROM drive, Zork's start and quit, MBASIC saving to B:, the R/O error on A:.
 

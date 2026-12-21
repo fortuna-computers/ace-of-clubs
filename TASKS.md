@@ -60,8 +60,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 18.7 Terminal | | | — |
-| &nbsp;&nbsp;&nbsp;18.7.2 In the terminal, the whole line flickers when Backspace is pressed (Andre, 2026-12-21). Plan: sh-redraw-one-write. | ✅ | S | Sonnet |
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2a Add Ladder, Catchum, Sargon Chess, VDE, NSWEEP, F83 Forth to the ROM drives (unpack crunched archives; VDE set up on the board). | plan: cpm-drives-software | M | |
 | &nbsp;&nbsp;&nbsp;18.8.4 Add a README to the CP/M emulator (Andre, 2026-12-21). Plan: cpm-readme. | ✅ | S | Haiku |

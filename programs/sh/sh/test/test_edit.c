@@ -659,6 +659,59 @@ static void test_wrap_utf8(void)
     check_at(0, 9);
 }
 
+// 18.7.2: each key's output reaches the terminal in one out() call.
+static int out_calls;
+static char last_call[8192];
+
+static void counting_out(void *ctx, const char *text, size_t len)
+{
+    (void)ctx;
+    out_calls++;
+    memcpy(last_call, text, len);
+    last_call[len] = '\0';
+}
+
+static void test_one_write_per_key(void)
+{
+    sh_edit_init(&ed, counting_out, NULL);
+    sh_edit_begin(&ed, "$ ");
+    type("abc");
+    out_calls = 0;
+    sh_edit_key(&ed, 0x7f);   // Backspace
+    assert(out_calls == 1);
+    assert(strstr(last_call, "\033[J") != NULL && strstr(last_call, "$ ab") != NULL);
+    out_calls = 0;
+    sh_edit_key(&ed, 0x15);   // Ctrl-U
+    assert(out_calls == 1);
+    out_calls = 0;
+    sh_edit_key(&ed, 0x0c);   // Ctrl-L
+    assert(out_calls == 1);
+    type("xy");
+    out_calls = 0;
+    sh_edit_key(&ed, 0x1b);
+    sh_edit_key(&ed, '[');
+    assert(out_calls == 0);   // nothing to show for the start of a sequence
+    sh_edit_key(&ed, 'D');    // Left
+    assert(out_calls == 1);
+    out_calls = 0;
+    sh_edit_key(&ed, 0x0d);   // Enter
+    assert(out_calls == 1);
+}
+
+static void test_long_line_comes_out_whole(void)
+{
+    sh_edit_init(&ed, out, NULL);
+    clear_screen_log();
+    sh_edit_begin(&ed, "$ ");
+    for (int i = 0; i < 300; i++)
+        sh_edit_key(&ed, (unsigned char)('a' + i % 26));
+    clear_screen_log();
+    sh_edit_key(&ed, 0x01);   // Ctrl-A: cursor home
+    sh_edit_key(&ed, 'Z');    // insert at the start: full redraw
+    assert(strstr(screen, "Zabcdefghijklmnopqrstuvwxyzabcdefgh") != NULL);
+    assert(strlen(screen) > 300);
+}
+
 int main(void)
 {
     test_typing_and_enter();
@@ -686,6 +739,8 @@ int main(void)
     test_wrap_enter_from_pending();
     test_wrap_default_width();
     test_wrap_utf8();
+    test_one_write_per_key();
+    test_long_line_comes_out_whole();
     printf("sh editor: all tests passed\n");
     return 0;
 }

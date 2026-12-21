@@ -36,6 +36,8 @@ typedef struct {
     size_t cursor_row;                 // the terminal cursor's row, from the prompt's first row
     size_t cursor_col;                 // and its column
     bool pending;                      // the cursor sits at a row's last column with the wrap deferred
+    char obuf[SH_LINE_MAX * 2 + 256];  // output of the current key, sent in one call (18.7.2)
+    size_t olen;
     sh_edit_escape_t escape;
     char csi[8];                       // the CSI parameters read so far
     size_t csi_len;

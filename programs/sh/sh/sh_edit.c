@@ -22,9 +22,34 @@
 
 #define DEFAULT_COLUMNS 80   // when sh cannot read the terminal's width
 
+// Output is collected in ed->obuf and sent by flush() at the end of each key, so a
+// redraw reaches the terminal as one write: the terminal widget can paint between
+// two writes, which showed the cleared line (flicker on Backspace, 18.7.2).
+static void flush(sh_edit_t *ed)
+{
+    if (ed->olen > 0)
+        ed->out(ed->ctx, ed->obuf, ed->olen);
+    ed->olen = 0;
+}
+
+static void emit(sh_edit_t *ed, const char *text, size_t len)
+{
+    while (len > 0) {
+        if (ed->olen == sizeof ed->obuf)
+            flush(ed);   // full: send it, never drop output
+        size_t n = sizeof ed->obuf - ed->olen;
+        if (n > len)
+            n = len;
+        memcpy(ed->obuf + ed->olen, text, n);
+        ed->olen += n;
+        text += n;
+        len -= n;
+    }
+}
+
 static void put(sh_edit_t *ed, const char *text)
 {
-    ed->out(ed->ctx, text, strlen(text));
+    emit(ed, text, strlen(text));
 }
 
 static bool is_continuation(char c)
@@ -124,7 +149,7 @@ static void move_to(sh_edit_t *ed, size_t col)
             return;
         move_to(ed, col - 1);
         size_t start = prev_char(ed, ed->len);
-        ed->out(ed->ctx, ed->line + start, ed->len - start);
+        emit(ed, ed->line + start, ed->len - start);
         ed->pending = true;
         ed->cursor_col = ed->columns - 1;
         return;
@@ -148,7 +173,7 @@ static void redraw(sh_edit_t *ed)
     move_vertical(ed, ed->cursor_row, 0);
     put(ed, "\r\033[J");   // clear from the first row down: the old line may be longer
     put(ed, ed->prompt);
-    ed->out(ed->ctx, ed->line, ed->len);
+    emit(ed, ed->line, ed->len);
     set_state_end(ed);
     move_to(ed, column_of(ed, ed->cursor));
 }
@@ -247,7 +272,7 @@ static void list_matches(sh_edit_t *ed, const sh_matches_t *m)
     put(ed, "\n");
     for (int i = 0; i < m->count; i++) {
         const char *name = shown_name(m->item[i]);
-        ed->out(ed->ctx, name, strlen(name));
+        put(ed, name);
         bool row_end = (size_t)(i + 1) % per_row == 0 || i + 1 == m->count;
         if (row_end) {
             put(ed, "\n");
@@ -374,9 +399,10 @@ void sh_edit_begin(sh_edit_t *ed, const char *prompt)
     ed->cursor_row = ed->cursor_col = 0;
     ed->pending = false;
     redraw(ed);
+    flush(ed);   // also sends what a Ctrl-C put before calling this
 }
 
-sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c)
+static sh_edit_result_t key(sh_edit_t *ed, unsigned char c)
 {
     bool was_tab = c == KEY_TAB;
     if (!was_tab && ed->escape == ESC_NONE)
@@ -470,9 +496,16 @@ sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c)
         return EDIT_MORE;
     }
     if (ed->cursor == ed->len) {
-        ed->out(ed->ctx, &ch, 1);   // typing at the end: echo only the byte (UTF-8 bytes as they come)
+        emit(ed, &ch, 1);   // typing at the end: echo only the byte (UTF-8 bytes as they come)
         set_state_end(ed);
     } else
         redraw(ed);
     return EDIT_MORE;
+}
+
+sh_edit_result_t sh_edit_key(sh_edit_t *ed, unsigned char c)
+{
+    sh_edit_result_t r = key(ed, c);
+    flush(ed);   // every return path of key() ends here
+    return r;
 }

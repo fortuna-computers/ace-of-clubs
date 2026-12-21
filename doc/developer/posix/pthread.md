@@ -11,7 +11,7 @@ POSIX threads, in the calling process. Threads share the process's memory and de
 ## Different from POSIX
 
 - Calls return an errno value, as POSIX says.
-- Cancellation (`pthread_cancel`, `pthread_setcancelstate`, ...), `pthread_kill`, `pthread_sigmask`, scheduling attributes and caller-provided stacks are present but fail with `ENOTSUP`.
+- Present but failing with `ENOTSUP`: cancellation (`pthread_cancel`, `pthread_setcancelstate`, `pthread_setcanceltype`, `pthread_testcancel`), `pthread_kill`, `pthread_sigmask`, scheduling attributes (`pthread_attr_setschedparam`, `pthread_attr_setschedpolicy`, `pthread_attr_setinheritsched`, `pthread_attr_setscope`) and caller-provided stacks (`pthread_attr_setstack`).
 - When a process ends (by `exit`, a fault or a kill) its other threads are stopped. `exit` waits up to 2 seconds for threads that do not reach a check, so a thread that only computes costs the full 2 seconds.
 - `thread_local` variables are not supported: the loader refuses such a program.
 - `dlerror()` and the fault record are per process, not per thread.

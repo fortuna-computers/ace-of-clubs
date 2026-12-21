@@ -42,7 +42,7 @@ config set gemini home gemini://example.org/
 - **Address**: the URL of the page. Type another and press Enter to open it. A `gopher://`
   address opens [Gopher](gopherwin.md); an `http://` or `https://` one opens the web browser when
   there is one, else it is copied to the clipboard.
-- **Page**: gemtext turned into the look of the Markdown view. Headings (`#`, `##`, `###`),
+- **Page**: gemtext turned into the look of the document view. Headings (`#`, `##`, `###`),
   list items, quotes, preformatted blocks (a fixed-width font, spaces kept; the alt text is not
   shown), and one line of text per paragraph. A blank line is a blank paragraph. Each link
   line is a link, shown with its text (the address when it has none). A link to another

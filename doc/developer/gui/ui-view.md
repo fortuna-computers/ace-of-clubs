@@ -10,7 +10,7 @@ It is apart from the other widgets: use the [shared library](../shared-libraries
 `uiview` (`/sys/lib/libuiview.so.1`, with md4c; it needs `ui` and `image`;
 `USES uiview`), or build it in with `$(ACE_UI_VIEW)` (make) or `${ACE_UI_VIEW}`
 (CMake), which bring md4c (the parser, unchanged), the image library and the
-widget library, so programs without a Markdown view do not carry md4c.
+widget library, so programs without a document view do not carry md4c.
 
 The look comes from the theme: the page is on the `FIELD` color with a sunken
 bevel, links are `HIGHLIGHT` and underlined, code has a `FACE` background, H4 to

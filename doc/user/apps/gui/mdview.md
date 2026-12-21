@@ -23,7 +23,7 @@ follows its size. Up, Down, PgUp, PgDn, Space, Home and End scroll; so do the
 mouse wheel and the scrollbar. A code block wider than the window has its own
 bar: drag it, click it, or hold Shift and turn the wheel over the block. Tab moves the focus from link to link and Enter
 follows the focused link. The page is drawn as described in
-[the Markdown view](../../../developer/gui/ui-view.md) (headings, lists, task lists,
+[the document view](../../../developer/gui/ui-view.md) (headings, lists, task lists,
 quotes, code, tables, links, bold, italic, strikethrough, images).
 
 ## How to use it

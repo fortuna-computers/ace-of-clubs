@@ -562,9 +562,9 @@ default font); a width of 0 means the parent's width.
 
 The terminal widget is described in [ui_term.h](ui-term.md).
 
-## Markdown view
+## Document view
 
-The Markdown view is described in [ui_view.h](ui-view.md).
+The document view (Markdown and HTML) is described in [ui_view.h](ui-view.md).
 
 ## Code editor
 

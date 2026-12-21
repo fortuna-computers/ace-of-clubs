@@ -10,5 +10,5 @@ Writing programs with windows.
 - [ui_font.h](ui-font.md): font files and font names
 - [ui_theme.h](ui-theme.md): text themes (colors, font, margin, spacing)
 - [ui_term.h](ui-term.md): the terminal widget
-- [ui_view.h](ui-view.md): the Markdown view
+- [ui_view.h](ui-view.md): the document view (Markdown and HTML)
 - [ui_code.h](ui-code.md): the code editor

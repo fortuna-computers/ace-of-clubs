@@ -6,7 +6,7 @@ File status, directories and the calls that change them. The file systems are FA
 
 **Supported:** `stat`, `lstat`, `fstat`, `fstatat`, `mkdir`, `rmdir`, `unlink`, `creat`, `utimensat`, `readlink`, `umask`, `chmod`, `fchmodat`, `chown`, `lchown`, `symlink`, `mknod`
 
-**Not supported:** `mkfifo`, `link`, `fchmod`, `futimens`, `utime`, `fsync`
+**Not supported:** `mkfifo`, `link`, `fchmod`, `futimens`, `utime` (`fsync` is in [unistd.h](unistd.md))
 
 ## Different from POSIX
 

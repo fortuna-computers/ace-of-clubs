@@ -66,7 +66,8 @@ on the current drive gets them from the drive it was loaded from.
 | `ZORK1`, `ZORK2`, `ZORK3`, `HITCH` | D: | Infocom's Zork I-III and The Hitchhiker's Guide to the Galaxy |
 | `ADVENTUR` | D: | Colossal Cave Adventure |
 
-`DIR A:` to `DIR D:` show the rest. From the shell, `ls /sys/cpm/B/0` lists the same
+`DIR A:` to `DIR D:` show the rest. `TYPE A:README.TXT` shows a short guide to the
+drives and leaving. From the shell, `ls /sys/cpm/B/0` lists the same
 files. The terminal window is the best place to run it: `Start` > `Emulators` > `CP/M`
 opens `cpm` in one.
 

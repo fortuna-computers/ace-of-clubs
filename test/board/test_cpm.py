@@ -1,6 +1,6 @@
 """cpm (14.26b, 18.8.1): RunCPM in the terminal: CCP prompt, DIR, MBASIC, the drives (A:-D: the
 read-only ROM disk's /sys/cpm/A-D, E: and F: on the SD card), the command search over A:-D:,
-programs finding their files on their own drive, EXIT and the terminal afterwards."""
+programs finding their files on their own drive, A:README.TXT, EXIT and the terminal afterwards."""
 
 import re
 import time
@@ -193,6 +193,15 @@ def test_zork_starts_and_quits(b):
     cpm(b, "ZORK1\r", r"West of House", start, timeout=40)   # on D:, its .DAT too
     cpm(b, "QUIT\r", r"affirmative", start)
     cpm(b, "Y\r", r"E0>", start, timeout=20)
+    leave(b, start)
+
+
+@guarded
+def test_readme_on_a_is_the_guide(b):
+    start = start_cpm(b)
+    shown = cpm(b, "TYPE A:README.TXT\r", r"MORE: Help", start)
+    assert "CP/M 2.2 on the Ace of Clubs" in shown, shown
+    assert "E:  yours, writable" in shown, shown
     leave(b, start)
 
 

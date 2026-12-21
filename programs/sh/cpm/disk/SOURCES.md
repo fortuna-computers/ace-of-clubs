@@ -117,3 +117,11 @@ in this one folder makes removing an app easy.
 - License: none known; its doc says it "was received without any conditions
   regarding distribution and no copyright notice".
 - Setup: none. It starts with "Type 3 digits, please." (the random seed).
+
+## A:README.TXT
+
+- Files: `README.TXT`, written for the Ace of Clubs (CRLF, Ctrl-Z end, 64 columns):
+  what each drive holds, where your files go and how to leave.
+- Source: none; it is the Ace's own text, from `doc/user/apps/shell/cpm.md`.
+- License: the same as the repository.
+- Setup: none.

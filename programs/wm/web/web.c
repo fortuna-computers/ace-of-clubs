@@ -68,7 +68,13 @@ static struct {
     bool images;                    // View > Load Images
     http_pool *pool;                // kept-alive connections, shared by the jobs (17.5a)
     long long started;              // when the job in flight started (ms)
-    int layout_ms;                  // how long the last ui_view_set_html took
+    int layout_ms;                  // how long the last page took from ui_view_load_html to UI_LOADED
+    // A page ui_view_load_html is laying out (18.16.5c): until UI_LOADED the view still holds the
+    // old one, so the place, the title, the timing line and the pictures' start wait for it.
+    bool view_loading;
+    long long load_t0;
+    char timing[WEB_URL_MAX + 160]; // the timing line without its layout figure ("": none waits)
+    bool settle;                    // web_img_settled waits for UI_LOADED
     http_jar *jar;                  // the session's cookies, NULL when it couldn't be made
     char *req_body;                 // the request in flight (a copy), kept to repeat it for a download
     size_t req_len;
@@ -187,16 +193,28 @@ static void set_title(const char *page_title)
 
 // ---- Showing a page ---------------------------------------------------------------------------
 
-// Shows body as HTML (NULL charset: sniff). false: the box said nothing, the status did.
+// Forgets a page being laid out: the view is about to get another one by ui_view_set_*, which
+// drops it.
+static void drop_load(void)
+{
+    app.view_loading = false;
+    app.timing[0] = '\0';
+    app.settle = false;
+}
+
+// Shows body as HTML (NULL charset: sniff), laid out on the view's worker: a big page takes
+// seconds and the window keeps answering; on_loaded finishes it. false: the box said nothing,
+// the status did.
 static bool show_html(const char *html, size_t len, const char *charset)
 {
-    long long t0 = now_ms();
-    int rc = ui_view_set_html(app.md, html, len, charset);
-    app.layout_ms = (int)(now_ms() - t0);
-    if (rc < 0) {
+    drop_load();
+    app.layout_ms = 0;
+    if (ui_view_load_html(app.md, html, len, charset) < 0) {
         say("Can't show the page: %s%s", strerror(errno), "");
         return false;
     }
+    app.view_loading = true;
+    app.load_t0 = now_ms();
     return true;
 }
 
@@ -237,8 +255,10 @@ static void shown(const char *url, bool ok_status, int status)
         int ids[WEB_HIST_MAX];
         web_pages_retain(app.pages, ids, web_hist_ids(&app.hist, ids));    // a dropped entry's page goes
     }
-    place();
-    set_title(ui_view_title(app.md));
+    if (!app.view_loading) {   // else on_loaded does it, when the page is in the view
+        place();
+        set_title(ui_view_title(app.md));
+    }
     if (ok_status && status >= 400) {
         char text[32];
         snprintf(text, sizeof text, "HTTP %d", status);
@@ -268,9 +288,13 @@ static void report(const web_result *res)
                      total % 1000 / 100);
         ui_widget_set_text(app.status, text);
     }
-    fprintf(stderr, "web: timing %s connect=%dms tls=%dms first=%dms body=%dms (%u KB wire, %u KB) layout=%dms\n",
-            res->url, res->ms_connect, res->ms_tls, res->ms_first, res->ms_body, kb(res->wire_bytes),
-            kb(res->body_len), app.layout_ms);
+    snprintf(app.timing, sizeof app.timing, "web: timing %s connect=%dms tls=%dms first=%dms body=%dms (%u KB wire, %u KB)",
+             res->url, res->ms_connect, res->ms_tls, res->ms_first, res->ms_body, kb(res->wire_bytes),
+             kb(res->body_len));
+    if (!app.view_loading) {
+        fprintf(stderr, "%s layout=%dms\n", app.timing, app.layout_ms);
+        app.timing[0] = '\0';
+    }
 }
 
 // Lays out a page body by its type (the pictures of the old page stop first). false: web can't
@@ -279,6 +303,8 @@ static bool show_body(const char *url, const char *type, const char *charset, co
 {
     const char *cs = charset[0] != '\0' ? charset : NULL;
     web_img_page(app.img, url, app.images);
+    drop_load();
+    app.layout_ms = 0;
     switch (web_kind_of(type, body, len)) {
     case WEB_HTML:
         show_html(body, len, cs);
@@ -347,7 +373,37 @@ static void show_result(web_result *res)
         keep_page(res->url, type, charset, body, res->body_len);
     keep_source(res->url, body, res->body_len);
     report(res);
-    web_img_settled(app.img);       // after report: its status line is the pictures'
+    if (app.view_loading)
+        app.settle = true;          // the view asks for pictures once the page is laid out
+    else
+        web_img_settled(app.img);   // after report: its status line is the pictures'
+}
+
+// The page show_html asked for is in the view, or could not be laid out (the old one stays).
+static void on_loaded(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    int err = *(int *)arg;
+    if (!app.view_loading)
+        return;
+    app.view_loading = false;
+    app.layout_ms = (int)(now_ms() - app.load_t0);
+    if (err != 0) {
+        say("Can't show the page: %s%s", strerror(err), "");
+    } else {
+        place();
+        set_title(ui_view_title(app.md));
+    }
+    if (app.timing[0] != '\0') {
+        fprintf(stderr, "%s layout=%dms\n", app.timing, app.layout_ms);
+        app.timing[0] = '\0';
+    }
+    if (app.settle) {
+        app.settle = false;
+        web_img_settled(app.img);
+    }
 }
 
 // ---- Loading ----------------------------------------------------------------------------------
@@ -429,6 +485,7 @@ static void show_reader(const web_result *res)
         return;
     }
     web_img_page(app.img, app.url, app.images);
+    drop_load();
     if (ui_view_set_markdown(app.md, res->body != NULL ? res->body : "", res->body_len) < 0) {
         say("Can't show the page: %s%s", strerror(errno), "");
         sync_ui();
@@ -1022,6 +1079,7 @@ int main(int argc, char **argv)
     ui_on(app.md, UI_LINK, on_link, NULL);
     ui_on(app.md, UI_FORM, on_form, NULL);
     ui_on(app.md, UI_IMAGE, on_image, NULL);
+    ui_on(app.md, UI_LOADED, on_loaded, NULL);
     ui_on(app.addr, UI_ACTIVATE, on_addr, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);

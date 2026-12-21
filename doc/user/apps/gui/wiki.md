@@ -90,7 +90,9 @@ in Portuguese Referências, Notas, Ligações externas, Bibliografia, Leitura ad
 are dropped, and a formula shows as its source text. The last five articles (1 MB in all) are
 kept, so Back, Forward and opening a title seen lately are instant. A line on stderr times a
 load: `wiki: TITLE fetch N ms (K KB) json N ms clean N ms (K KB -> K KB) layout N ms`, or
-`wiki: TITLE cached (K KB) layout N ms`. In section mode the first line covers the outline and the
+`wiki: TITLE cached (K KB) layout N ms`, written when the page appears (layout, the time the
+view took to parse and lay the page out, runs away from the window's thread: the window keeps
+answering meanwhile; the JSON parse and the clean-up do not). In section mode the first line covers the outline and the
 lead, and each section adds `wiki: TITLE section N "HEADING" fetch N ms (K KB -> K KB)`.
 
 The request names the program in its `User-Agent` (`AceWiki/1.0`), as Wikimedia asks of API

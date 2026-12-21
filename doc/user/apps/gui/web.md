@@ -48,7 +48,8 @@ always loads from the network and replaces the kept page. Reader views are not k
 For each page the window writes one line to its stderr (the log): `web: timing URL connect=Nms
 tls=Nms first=Nms body=Nms (W KB wire, B KB) layout=Nms`. The wire size is what came over the
 network (smaller than the page when the server sent it gzipped); layout is the time the document
-view took to lay the page out.
+view took to parse and lay the page out. It does that away from the window's own thread, so the
+window keeps answering meanwhile; the line is written when the page appears.
 
 ## Pictures
 

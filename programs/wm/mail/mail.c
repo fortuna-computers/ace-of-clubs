@@ -71,6 +71,8 @@ static struct {
     size_t natts;
     bool allow_remote;              // pictures from the web are loaded for this message
     int img_w, img_h;               // the box the view asked pictures for
+    long long load_t0;              // when the HTML page went to ui_view_load_html (for the log)
+    size_t load_len;                // and its size
     http_fetcher *fetch;            // pictures from the web, created at the first one
     int fetch_fd, fetch_watch;
     bool saving;                    // a SAVE job is out
@@ -80,6 +82,13 @@ static struct {
     int timer;                      // the periodic check, 0: none
     bool more_left;                 // older messages may exist (until a MORE says no)
 } app;
+
+static long long now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
 
 // The status line; every line is also logged on stderr, where a test or a user without the
 // screen can read it.
@@ -434,7 +443,10 @@ static void show_body(net_result_t *r)
                 memcpy(page, head, hl);
                 memcpy(page + hl, bin, n);
                 const char *cs = r->shown->charset[0] != '\0' ? r->shown->charset : NULL;
-                rc = ui_view_set_html(app.view, page, hl + n, cs);
+                // Laid out on the view's worker: a big newsletter takes seconds (UI_LOADED ends it).
+                app.load_t0 = now_ms();
+                app.load_len = hl + n;
+                rc = ui_view_load_html(app.view, page, hl + n, cs);
                 free(page);
             }
             free(head);
@@ -464,6 +476,21 @@ static void show_body(net_result_t *r)
         }
     }
     send_menu();
+}
+
+// The HTML page asked in show_body is shown, or could not be.
+static void on_loaded(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    int err = *(int *)arg;
+    if (err != 0) {
+        char t[120];
+        snprintf(t, sizeof t, "Can't show the message: %s", strerror(err));
+        view_text("");
+        say(t);
+        return;
+    }
+    fprintf(stderr, "mail: view %zu KB html in %lld ms\n", app.load_len / 1024, now_ms() - app.load_t0);
 }
 
 // A picture of the message (job or web): convert it to fit the box the view gave and hand it over.
@@ -1276,6 +1303,7 @@ static bool build(void)
     ui_on(app.list, UI_ACTIVATE, on_list, NULL);
     ui_on(app.view, UI_IMAGE, on_image, NULL);
     ui_on(app.view, UI_LINK, on_link, NULL);
+    ui_on(app.view, UI_LOADED, on_loaded, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_CLOSE, on_close, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);

@@ -13,7 +13,9 @@ mail
 
 Without the window manager running it prints
 `mail: can't reach the window manager: ...` and exits 1. Every line of the
-status bar is also written to stderr.
+status bar is also written to stderr, and so is the time an HTML message took to
+appear: `mail: view K KB html in N ms` (it is laid out away from the window's
+thread, so the window keeps answering meanwhile).
 
 ## The window
 

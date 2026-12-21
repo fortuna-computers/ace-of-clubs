@@ -90,6 +90,18 @@ static struct {
     unsigned suggest_seq;
     int suggest_timer;
     int last_scroll;      // the scroll the sections check last saw (-1: look again)
+    // The page ui_view_load_html is laying out (18.16.5c): until UI_LOADED the view still holds
+    // the old one, so the scroll, the anchor and the contents wait for it.
+    struct {
+        bool on;
+        int tab_id;
+        int part;             // -1: a page (article or results); else the section that grew it
+        int scroll;           // where to put the view, unless anchor is set
+        char anchor[WIKI_TITLE_MAX];
+        char what[WIKI_TITLE_MAX];   // for the error line
+        char log[WIKI_TITLE_MAX + 160];   // the timing line, without its layout figure ("": none)
+        long long t0;
+    } load;
     ui_find_req find;
     bool has_find;
 } app;
@@ -359,13 +371,22 @@ static const char *other_lang(const char *lang)
     return strcmp(lang, "en") == 0 ? "pt" : "en";
 }
 
-// Set the view's page. When it runs out of memory the cache gives back its oldest articles
-// (a hidden tab whose article is gone fetches it again when shown) and it tries again.
-static int set_html(const char *html, size_t len)
+// Ask the view for t's page, laid out on its worker (a big article takes seconds: the window
+// keeps answering); on_loaded finishes what app.load says. When the copy runs out of memory
+// the cache gives back its oldest articles (a hidden tab whose article is gone fetches it again
+// when shown) and it tries again.
+static int set_html(const wiki_tab *t, const char *html, size_t len)
 {
     for (;;) {
-        if (ui_view_set_html(app.view, html, len, "UTF-8") >= 0)
+        if (ui_view_load_html(app.view, html, len, "UTF-8") >= 0) {
+            app.load.on = true;
+            app.load.tab_id = t->id;
+            app.load.part = -1;
+            app.load.anchor[0] = '\0';
+            app.load.log[0] = '\0';
+            app.load.t0 = now_ms();
             return 0;
+        }
         if (errno != ENOMEM || !wiki_cache_shrink(&app.cache))
             return -1;
     }
@@ -373,7 +394,8 @@ static int set_html(const char *html, size_t len)
 
 static void view_message(const char *md)
 {
-    ui_view_set_markdown(app.view, md, strlen(md));
+    ui_view_set_markdown(app.view, md, strlen(md));   // drops a page being laid out
+    app.load.on = false;
     fill_contents();
 }
 
@@ -415,16 +437,14 @@ static void show_page(wiki_tab *t, const char *title, bool search, const char *d
                       const char *html, size_t len)
 {
     bool shown = t == app.tab;
-    long long t0 = now_ms();
     int old_scroll = 0;
     if (shown) {
         old_scroll = ui_view_scroll(app.view);   // where the page being left stays
-        if (set_html(html, len) < 0) {
+        if (set_html(t, html, len) < 0) {
             status("Can't show %s: %s", title, strerror(errno));
             return;
         }
     }
-    long long layout_ms = now_ms() - t0;
     wiki_hist *h = &t->hist;
     wiki_entry *old = wiki_hist_cur(h);
     if (old != NULL && shown && t->nav != NAV_SHOW)
@@ -443,27 +463,25 @@ static void show_page(wiki_tab *t, const char *title, bool search, const char *d
     snprintf(t->title, sizeof t->title, "%s", display);
     t->kind = search ? K_SEARCH : K_ARTICLE;
     sync_tab_label(t);
-    if (shown) {
-        // An anchor wins when the page is new; coming back, where it was left does.
-        if (cur->anchor[0] != '\0' && (t->nav == NAV_NEW || cur->scroll == 0)) {
-            if (go_anchor(t, cur->anchor) < 0)
-                status("No section \"%s\" in %s", cur->anchor, title);
-        } else {
-            ui_view_set_scroll(app.view, cur->scroll);
-        }
-        fill_contents();
-        set_title();
-        update_ui();
-        status("%s", t->title);
-    }
+    if (!shown)
+        return;
+    // An anchor wins when the page is new; coming back, where it was left does (on_loaded).
+    if (cur->anchor[0] != '\0' && (t->nav == NAV_NEW || cur->scroll == 0))
+        snprintf(app.load.anchor, sizeof app.load.anchor, "%s", cur->anchor);
+    app.load.scroll = cur->scroll;
+    snprintf(app.load.what, sizeof app.load.what, "%s", title);
     if (!search) {
         if (t->tm.cached)
-            fprintf(stderr, "wiki: %s cached (%zu KB) layout %lld ms\n", title, len / 1024, layout_ms);
+            snprintf(app.load.log, sizeof app.load.log, "wiki: %s cached (%zu KB)", title, len / 1024);
         else
-            fprintf(stderr, "wiki: %s fetch %lld ms (%zu KB) json %lld ms clean %lld ms (%zu KB -> %zu KB) layout %lld ms\n",
-                    title, t->tm.fetch, t->tm.raw / 1024, t->tm.json, t->tm.clean, t->tm.raw / 1024,
-                    t->tm.cleaned / 1024, layout_ms);
+            snprintf(app.load.log, sizeof app.load.log,
+                     "wiki: %s fetch %lld ms (%zu KB) json %lld ms clean %lld ms (%zu KB -> %zu KB)",
+                     title, t->tm.fetch, t->tm.raw / 1024, t->tm.json, t->tm.clean, t->tm.raw / 1024,
+                     t->tm.cleaned / 1024);
     }
+    set_title();
+    update_ui();
+    status("%s", t->title);
 }
 
 // Show the cached article c in t: its HTML, or for a sectioned one the page built from the parts
@@ -820,7 +838,7 @@ static void sec_pump(wiki_tab *t)
         if (part >= ws->nparts || wiki_sections_loaded(ws, part))
             part = -1;
     }
-    if (part < 0 && t == app.tab)
+    if (part < 0 && t == app.tab && !app.load.on)   // the view holds the old page until UI_LOADED
         part = sec_near(t, ws);
     if (part >= 0)
         sec_fetch(t, ws, part);
@@ -838,7 +856,7 @@ static void sec_tick(int id, void *user)
     (void)id;
     (void)user;
     wiki_tab *t = app.tab;
-    if (t == NULL || t->sec_busy || t->loading)
+    if (t == NULL || t->sec_busy || t->loading || app.load.on)
         return;
     int y = ui_view_scroll(app.view);
     if (y == app.last_scroll)
@@ -954,12 +972,10 @@ static void got_section(wiki_tab *t, http_fetch_result *r)
         char *page = wiki_sections_html(ws, &len);
         if (page != NULL) {
             int old = ui_view_scroll(app.view);
-            if (set_html(page, len) == 0) {
-                ui_view_set_scroll(app.view, old);
-                if (t->sec_anchor[0] != '\0' && wiki_sections_part_of(ws, t->sec_anchor) == part) {
-                    ui_view_scroll_to_anchor(app.view, t->sec_anchor);
-                    t->sec_anchor[0] = '\0';
-                }
+            if (set_html(t, page, len) == 0) {   // on_loaded keeps the scroll, or goes to sec_anchor
+                app.load.part = part;
+                app.load.scroll = old;
+                snprintf(app.load.what, sizeof app.load.what, "%s", what);
             } else {
                 tstatus(t, "Can't show %s: %s", what, strerror(errno));
             }
@@ -1134,6 +1150,51 @@ static void on_list_activate(ui_widget *w, int event, void *arg, void *user)
     } else {
         on_list_changed(NULL, 0, NULL, NULL);
     }
+}
+
+// The page set_html asked for is in the view (or could not be laid out): finish what show_page
+// or a section's arrival left in app.load.
+static void on_loaded(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w; (void)event; (void)user;
+    int err = *(int *)arg;
+    if (!app.load.on)
+        return;
+    app.load.on = false;
+    wiki_tab *t = wiki_tabs_find(&app.tabs, app.load.tab_id);
+    if (t == NULL || t != app.tab)
+        return;   // not expected: showing another tab asks the view for another page
+    if (err != 0) {
+        // Out of memory while laying out: the cache gives back its oldest articles and the tab
+        // is shown again (from what is left of the cache, or the network).
+        if (err == ENOMEM && wiki_cache_shrink(&app.cache)) {
+            show_tab();
+            return;
+        }
+        status("Can't show %s: %s", app.load.what, strerror(err));
+        return;
+    }
+    long long layout_ms = now_ms() - app.load.t0;
+    if (app.load.part < 0) {
+        if (app.load.anchor[0] != '\0') {
+            if (go_anchor(t, app.load.anchor) < 0)
+                status("No section \"%s\" in %s", app.load.anchor, app.load.what);
+        } else {
+            ui_view_set_scroll(app.view, app.load.scroll);
+        }
+        fill_contents();
+    } else {
+        ui_view_set_scroll(app.view, app.load.scroll);
+        wiki_sections *ws = tab_secs(t);
+        if (ws != NULL && t->sec_anchor[0] != '\0' && wiki_sections_part_of(ws, t->sec_anchor) == app.load.part) {
+            ui_view_scroll_to_anchor(app.view, t->sec_anchor);
+            t->sec_anchor[0] = '\0';
+        }
+    }
+    if (app.load.log[0] != '\0')
+        fprintf(stderr, "%s layout %lld ms\n", app.load.log, layout_ms);
+    app.last_scroll = -1;
+    sec_pump(t);   // a part near the reader can be chosen now that the page is laid out
 }
 
 // ---- Links --------------------------------------------------------------------------------------
@@ -1476,6 +1537,7 @@ static bool build(void)
     ui_on(app.list, UI_CHANGED, on_list_changed, NULL);
     ui_on(app.list, UI_ACTIVATE, on_list_activate, NULL);
     ui_on(app.view, UI_LINK, on_link, NULL);
+    ui_on(app.view, UI_LOADED, on_loaded, NULL);
     ui_on(app.tabbar, UI_CHANGED, on_tabs, NULL);
     ui_on(app.tabbar, UI_TAB_CLOSE, on_tabs, NULL);
     ui_on(app.split, UI_SPLIT_LAYOUT, on_split, NULL);

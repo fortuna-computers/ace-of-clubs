@@ -27,7 +27,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"): it retries only unanswered queries; retry garbled or implausible answers too, and check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. |  |  |  |
+| 16.4 WM quits on a garbled startup info answer early after boot ("event stream out of step", then "the graphics card has no GUI mode"). The retry of garbled or implausible answers is done (1461cb15); left: `settings.t` and `wificonf.t` still flake on it ~1 in 3; check whether 12.3b's `gfx.c` reader change (24b4dc8) makes the glitch likelier. Needs investigation. | |  |  |
 | 16.52 Internal RAM runs out after about 30 minutes of use (Andre, 2026-12-18): the system monitor showed RAM 92% used, 21 KB free, with PSRAM 38% used (4.9 MB free); then every program failed to start (`sh: fetch: Not enough space`, even `fetch` alone) until a reboot. Find what eats internal RAM (a leak per window or program start, the WM, lwIP/TLS buffers, task stacks of `STACK_INTERNAL_MAX` and below), and make a failed start say which memory ran out. Needs a measurement session: free internal heap after boot, after N window opens and closes, after N fetches. Plan `.claude/plans/ram-hunt.md` (a `memwatch` logger to run in daily use, and a `soak` script that loops scenarios on the bench; design points approved 2026-12-18). | plan: ram-hunt (steps 1 and 5's kernel log done: `memwatch`; left: `soak.py`, steps 2-4, the shell message) | M |  |
 | 16.8 UART input garbling (Andre, hardware): typed bytes arrive with flipped bits, worse with Wi-Fi on; likely two transmitters on GPIO44 (CH343 bridge and the graphics card's TX). Test: unplug the card's TX from GPIO44, rerun the battery. Deferred 2026-12-15; the runner works around it (OPEN_QUESTIONS "UART garbling and the shared GPIO44"). Fix decided 2026-12-18: card TX to GPIO 1 (UART1 RX) (DECISIONS "Graphics card serial on its own pin (16.8)"). Split below. |  |  |  |
 | &nbsp;&nbsp;&nbsp;16.8d The card releases its TX pin when idle (graphics-card repo, no hardware; DECISIONS "Card releases its TX when idle (16.8d)"). Andre runs the prompt there; here only the acceptance: a full battery with Wi-Fi on, no "typed lines came back garbled" warning. Do first. |  | S |  |
@@ -44,7 +44,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.67d `doc/developer/gui`, `ace`, `posix` (~5,000 lines), same rules as 16.67, facts checked against the code. |  | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.67e `doc/developer/examples`, the top-level pages of `doc/developer` and `doc/` (README landing page, ~4,600 lines), same rules as 16.67, facts checked against the code; last, so the landing page lists what a-d left. |  | M | Sonnet |
 | 16.68 Fix the letter "Z" in the graphics card (Andre's own task, by hand, graphics-card repo). | | | |
-| 16.69 Attach to the running board from the PC without resetting it (Andre, 2026-12-21): a small script (from `test/board/run.py`'s serial code) that opens the UART leaving DTR/RTS as the OS sets them (deasserting them one at a time trips the DevKit's auto-reset: EN low resets, GPIO0 low enters kshell), runs sh or kshell commands (`ps`, `heap`, `tasks`) and prints their output; so a session can inspect a live fault such as 16.52 without losing it. Check first that open and close both leave the board running. A new tool: Andre approved the task, the design is for PLAN. |  | S |  |
+| 16.69 Attach to the running board from the PC without resetting it (Andre, 2026-12-21), to inspect a live fault such as 16.52: `attach.sh` over the debug USB port, after a smoke test shows the port does not reset the board (DECISIONS "Attach over the debug USB port (16.69)"). Plan: board-attach. | ✅ | S | Sonnet |
 
 
 
@@ -61,23 +61,24 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 18.3 Start menu | | | — |
-| &nbsp;&nbsp;&nbsp;18.3.2 Move Terminal out of the Programming section into its own section on the Start menu (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.3.2 Move Terminal out of the Programming section into its own section on the Start menu (Andre, 2026-12-21). Plan: start-menu-terminal. | ✅ | S | Haiku |
 | 18.7 Terminal | | | — |
-| &nbsp;&nbsp;&nbsp;18.7.2 In the terminal, the whole line flickers when Backspace is pressed (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.7.2 In the terminal, the whole line flickers when Backspace is pressed (Andre, 2026-12-21). Plan: sh-redraw-one-write. | ✅ | S | Sonnet |
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2a Add Ladder, Catchum, Sargon Chess, VDE, NSWEEP, F83 Forth to the ROM drives (unpack crunched archives; VDE set up on the board). | plan: cpm-drives-software | M | |
-| &nbsp;&nbsp;&nbsp;18.8.4 Add a README to the CP/M emulator (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.8.4 Add a README to the CP/M emulator (Andre, 2026-12-21). Plan: cpm-readme. | ✅ | S | Haiku |
 | 18.9 Frotz | | | — |
-| &nbsp;&nbsp;&nbsp;18.9.3 Frotz: after a game opens, clicking Theme... reboots the computer (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.9.3 Frotz: after a game opens, clicking Theme... reboots the computer (Andre, 2026-12-21). Plan: frotz-theme-reboot. | ✅ | S | Sonnet |
 | 18.11 Wikipedia | | | — |
-| &nbsp;&nbsp;&nbsp;18.11.2 Loading "United States" in `wiki` shows "response is not JSON" (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.11.2 Loading "United States" in `wiki` shows "response is not JSON" (Andre, 2026-12-21). Plan: wiki-big-article. | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;18.11.3 After using some programs, every article `wiki` opens shows "Out of memory" (Andre, 2026-12-21). Also seen system-wide: `cpm` fails with "Not enough space" (ENOMEM) while only init, sh and wm run, so likely a kernel/wm leak or fragmentation. Probably the same bug as 16.52. Notes: TASK_NOTES 18.11.3. | | | |
 | 18.12 Web browser | | | — |
-| &nbsp;&nbsp;&nbsp;18.12.2 HTML entities are not decoded: `&nbsp` shows as written in pages such as http://textfiles.com (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.12.2 HTML entities are not decoded: `&nbsp` shows as written in pages such as http://textfiles.com (Andre, 2026-12-21). Plan: html-legacy-entities. | ✅ | S | Sonnet |
 | 18.13 RSS reader | | | — |
-| &nbsp;&nbsp;&nbsp;18.13.3 Remove the "Today" button from the RSS reader (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.13.3 Remove the "Today" button from the RSS reader (Andre, 2026-12-21). Plan: rss-no-today. | ✅ | S | Haiku |
 | 18.16 Mail | | | — |
-| &nbsp;&nbsp;&nbsp;18.16.6 Mail feels unresponsive while it loads the images (Andre, 2026-12-21). | | | |
+| &nbsp;&nbsp;&nbsp;18.16.6 Mail feels unresponsive while it loads the images (Andre, 2026-12-21). Plan: view-image-worker. | ✅ | M | Opus |
+| &nbsp;&nbsp;&nbsp;18.16.7 Convert pictures off the UI thread in wiki, web, rss, news, gopherwin and gemini with `ui_view_set_image_data` (after 18.16.6; document.md "Pictures converted on the view's worker (18.16.6)"). | | | |
 
 
 # Far future

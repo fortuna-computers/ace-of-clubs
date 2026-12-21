@@ -56,7 +56,8 @@ Fallback only if an archive will not unpack: the older plain copies (NSWEEP 1983
    screen text, leave (its quit key, or Ctrl-C/Ctrl-] if it has none: check which leaves
    cleanly). F83: start, `2 3 + .` prints 5, `BYE`. NSWEEP: starts and lists E:, quits.
 6. **Docs**: `doc/user/apps/shell/cpm.md` "Programs": the new rows (drive, what it is,
-   how to leave), credits pointing to `SOURCES.md`.
+   how to leave), credits pointing to `SOURCES.md`. If 18.8.4 is done (`disk/A/0/README.TXT`
+   exists), add the new programs to its drive lines too.
 7. Build, flash, run the `cpm` board tests (`run.py` with `test_cpm.py`), and check the ROM
    image still fits (the build fails if not: report the size).
 

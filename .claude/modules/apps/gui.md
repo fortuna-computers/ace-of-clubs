@@ -102,6 +102,7 @@ Moved from DECISIONS.md (2026-12-13); new entries for this module go here.
   comes at least 1 s after the first close request on that window and the program opened no new
   window since. Why: a hung program can be closed at once, but a "Save changes?" dialog or a double
   click never kills one. Logged as `force close: <name> (pid N)`.
+- **2026-12-21, Terminal at the top of the Start menu (18.3.2).** (Andre.) Terminal leaves `[Programming]` and becomes the first top-level entry of `programs/etc/start.menu`, with a separator under it (a one-entry `[Terminal]` submenu would cost a click for nothing). Plan: `start-menu-terminal.md`.
 
 ## Open questions
 

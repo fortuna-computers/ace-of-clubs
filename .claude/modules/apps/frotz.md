@@ -70,6 +70,7 @@ Created by 14.28b; c-f add their files.
     library if its share is over ~80 KB, else a copy in each program. Missing libc pieces
     (sscanf, strtok, atof, getopt) may be added to the SDK (`sdk/symbols.txt`), listed in
     the report.
+- **2026-12-21, Theme dialog reboot (18.9.3).** (Andre.) Reproduce on the board and read the panic before fixing. Lead: frotz runs on the default 8 KB stack and opens the theme dialog (a `ui_view` preview) from deep inside the Z-machine's input wait; a stack overflow halts the chip (`doc/internals/memory.md`). Fix by the measured peak (`program_stack_size_frotz`), and check notepad and term the same way. A kernel side that lets a program reboot the computer (beyond the documented overflow halt) is fixed here if small, else becomes a task. Plan: `frotz-theme-reboot.md`.
 
 ## Open
 

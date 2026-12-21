@@ -61,3 +61,4 @@ reader `rss` (`programs/wm/rss/`). Behavior: `doc/developer/rss.md` (the library
   of the feed list shows the loaded articles of every feed dated today in local time
   (`clock.utc_offset`), newest first; Refresh on it refreshes every feed. Date column: `14:05` for
   today, `Dec 19 14:05` otherwise, wide enough for it.
+- **2026-12-21, Today row removed (18.13.3).** (Andre.) The Today row of the feed list (entry "Today feed and dates (18.13)") goes, with `rss_today_items` and its state; feed i is row i again. The date column format of that entry stays. Plan: `rss-no-today.md`.

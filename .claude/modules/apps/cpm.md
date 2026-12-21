@@ -72,6 +72,7 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   short Python script DEVELOP writes in its scratchpad and does not commit (a one-time job: the
   unpacked `.COM` files are what is committed); `.arc`/`.ark` by `nomarch` (Debian package, installed
   by Andre). VDE is set up for VT100 with its own `VINST` under our `cpm` on the board.
+- **2026-12-21, README on drive A: (18.8.4).** (Andre.) `A:README.TXT` (CRLF, Ctrl-Z, at most 64 columns, about one screen): what is on each drive, E: as your writable drive, how to change drive and leave, and a pointer to Help's `cpm` page, which stays the reference. No start banner change. 18.8.2a adds its programs to it. Plan: `cpm-readme.md`.
 
 ## Open
 

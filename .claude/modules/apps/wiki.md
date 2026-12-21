@@ -74,5 +74,6 @@ as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSO
     no `ui_view_image_failed` follows it (it was logged "already answered"). `images N in N ms`
     is its own stderr line, written when the last picture is in, because pictures arrive after
     the page's timing line. A cached picture is the conversion for the first box it was asked for.
+- **2026-12-21, Articles too big to open whole (18.11.2).** (Andre.) Errors say what failed: a body cut at 4 MB is "over 4 MB", a cJSON allocation failure is "out of memory", only real bad JSON is "not JSON" (with the byte offset). An article that is too big or out of memory in whole mode reloads once by sections (as `load = sections`, for that load only; the option is unchanged) with a status line saying so. Why: section mode already fetches a page in small parts; the user gets the article instead of an error. Plan: `wiki-big-article.md`.
 
 ## Open questions

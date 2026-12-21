@@ -43,11 +43,12 @@ fix the ping timeout in nc
 Then:
 
 ```
-tmux new -s queue .claude/skills/dev/queue.sh
+tmux new -s queue "$(git rev-parse --show-toplevel)/.claude/skills/dev/queue.sh"
 ```
 
-Already inside tmux (`tmux new` refuses to nest), open it as a window instead:
-`tmux new-window -n queue -c ~/prj/ace-of-clubs .claude/skills/dev/queue.sh`.
+Works from any folder of the repo (a relative `.claude/...` path from `kernel/` opens a window that
+exits at once with `[exited]`). Already inside tmux (`tmux new` refuses to nest), use
+`tmux new-window -n queue "$(git rev-parse --show-toplevel)/.claude/skills/dev/queue.sh"`.
 
 - **Dependency check**: before starting, a short read-only Claude call (Sonnet) reads `TASKS.md` and the
   plans, inserts each listed task's missing (not yet done) dependencies right before the first item that

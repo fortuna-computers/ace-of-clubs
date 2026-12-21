@@ -1,11 +1,11 @@
 # Mail
 
+## What it does
+
 An e-mail client in a window, over IMAP (reading) and SMTP (sending). The
 Start menu has it under Internet > Mail. This page covers the window, the
 Options dialog, the folder and message lists, reading, the actions and
 writing messages and drafts kept on the server.
-
-## Usage
 
 ```
 mail
@@ -17,7 +17,9 @@ status bar is also written to stderr, and so is the time an HTML message took to
 appear: `mail: view K KB html in N ms` (it is laid out away from the window's
 thread, so the window keeps answering meanwhile).
 
-## The window
+## How to use it
+
+### The window
 
 A folder tree on the left (INBOX, Drafts, Sent, Archive, Trash and Junk
 first, then the others A-Z, nested by the server's separator), the message
@@ -31,7 +33,7 @@ Reply, Reply all, Forward, Mark unread, Flag, Archive, Move to..., Delete, Load
 older messages, Save attachment, Stop saving) and **View** (Prefer HTML, Theme...).
 The open folder is synced every `check` minutes (0 turns it off).
 
-## Reading
+### Reading
 
 Selecting a message shows it in the reading pane under a block with its
 From, To, Cc, Date and Subject. The HTML part is shown when Prefer HTML is on
@@ -55,7 +57,7 @@ cancels it and removes the half-written file. Up to 16 attachments are
 listed. Other links in a message are not opened: the status line shows
 where they point.
 
-## Actions
+### Actions
 
 They work on the selected message and show at once in the list; the server
 is told in the background.
@@ -72,7 +74,7 @@ After a move, archive or delete the next message in the list is shown. If
 the server refuses, the status line says so and the list goes back to the
 server's state (the folder is loaded again).
 
-## Writing messages
+### Writing messages
 
 **New message** (Ctrl+N), **Reply** (Ctrl+R), **Reply all** (Ctrl+Shift+R) and
 **Forward** (Ctrl+Shift+F, the last three on the selected message once it is
@@ -123,7 +125,7 @@ at most 6 MB.
   the server has it, No discards, Cancel stays. Without a Drafts folder the question is
   "Discard this message?". Quitting the program asks the same.
 
-## First run: Options
+### First run: Options
 
 With no account (`mail.user` empty) the Options dialog opens and the status
 line says "No account: Mail > Options...". The server fields start with
@@ -143,7 +145,7 @@ the server for a moment; it reconnects on the next action. A failure is also
 written to stderr (`mail: test: ...`). OK checks the values, names
 what is wrong, and saves.
 
-## Where things are kept
+### Where things are kept
 
 - Settings: section `mail` of the [config](../shell/config.md) store: `imap`,
   `smtp`, `user`, `name`, `check`, `page`, `html`, `remote_images`,

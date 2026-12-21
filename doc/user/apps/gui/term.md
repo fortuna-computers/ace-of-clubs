@@ -2,10 +2,10 @@
 
 ![screenshot: a terminal window showing the date and two `ls -l` listings](img/term.png)
 
+## What it does
+
 A terminal in a window: it runs `sh` (or another command) and shows what it
 prints. Open it from the Start menu.
-
-## What it does
 
 `term` is an xterm-like terminal emulator (VT220 and xterm escape sequences,
 colors, scrollback, mouse reports). The program inside runs on a pseudo-terminal,
@@ -41,6 +41,11 @@ Settings are in the `[term]` section: `scrollback` (lines kept, up to 100000), `
 the cursor's shape and blink with escape sequences. The old keys `font`, `fg`, `bg`, `inset_h`
 and `inset_v` are gone: the theme holds the font and colors, and its margin replaces the insets.
 
+### Bell
+
+A BEL character (`printf '\a'`) flashes the terminal's colors for a moment and
+plays the system [beep](../shell/beep.md).
+
 ## Keys
 
 | Key | Action |
@@ -48,8 +53,3 @@ and `inset_v` are gone: the theme holds the font and colors, and its margin repl
 | Ctrl+Shift+C | copy the selection |
 | Ctrl+Shift+V | paste |
 | everything else | goes to the program in the terminal |
-
-## Bell
-
-A BEL character (`printf '\a'`) flashes the terminal's colors for a moment and
-plays the system [beep](../shell/beep.md).

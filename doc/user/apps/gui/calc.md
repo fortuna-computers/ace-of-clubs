@@ -1,10 +1,16 @@
 # Calculator
 
+## What it does
+
 A pocket calculator and a programmer's calculator in one window. Open it from
 the Start menu: **Accessories**, **Calculator**. The **View** menu switches
 between the two.
 
-## Standard
+`calc [-p]` starts the calculator; with `-p` in Programmer mode.
+
+## How to use it
+
+### Standard
 
 Works like a pocket calculator: each operator is carried out as soon as the
 next one is pressed, from left to right, with no precedence. `2 + 3 * 4 =` is
@@ -21,7 +27,7 @@ next one is pressed, from left to right, with no precedence. `2 + 3 * 4 =` is
 - A division by zero, `1/x` of 0 or the square root of a negative number shows
   `Error`; press `C` or `CE` to go on.
 
-## Programmer
+### Programmer
 
 Whole numbers of 8, 16, 32 or 64 bits, signed or unsigned. It takes complete
 expressions with the precedence of C and parentheses (up to 16 deep, 64
@@ -54,7 +60,7 @@ lowest    OR
 - `NOT` on a number inverts its bits; before a number or a parenthesis it
   applies to what follows.
 
-## Keyboard
+## Keys
 
 | Key | Does |
 |---|---|
@@ -65,7 +71,3 @@ lowest    OR
 | Delete | `CE` |
 | Esc | `C` |
 | `A`-`F`, `( )`, `&`, `\|`, `^`, `~`, `<`, `>` | Programmer only |
-
-## From the shell
-
-`calc [-p]` starts the calculator; with `-p` in Programmer mode.

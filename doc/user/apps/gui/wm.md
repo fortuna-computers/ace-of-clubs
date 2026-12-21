@@ -2,11 +2,11 @@
 
 ![screenshot: the desktop: the menu bar with the focused program's File and Edit menus, the Windows and Wi-Fi icons and the clock, a demo window and a terminal over it](img/wm.png)
 
+## What it does
+
 The window manager (`wm`) draws the desktop on the monitor: the menu bar, the
 Start menu, and the windows of GUI programs. `init` starts it at boot
 (`init.session = wm`); from the shell, `wm &` starts it by hand.
-
-## What it does
 
 - **The menu bar** at the top. At the left, the Ace of Clubs card opens the
   **Start menu**, then the menus of the focused program. At the right: the
@@ -101,25 +101,13 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
 - **Clipboard**: text widgets support copy, cut and paste; the clipboard is
   shared by all programs.
 
-## Idle and the screen saver
+### Idle and the screen saver
 
 After `wm.screensaver_minutes` of no key or mouse input the window manager runs
 the program named by `wm.screensaver` (see [Screen savers](screensaver.md)); the
 first input ends it and brings the desktop back.
 
-## Keys
-
-| Key | Action |
-|---|---|
-| Alt+Tab, Alt+Shift+Tab | the window switcher |
-| Alt+1..4 | switch to desktop 1-4 |
-| Alt+Shift+1..4 | move the focused window to desktop 1-4 |
-| F10 | open the menus |
-| Ctrl+Alt+W | disconnect the program that owns the focused window |
-| Ctrl+Alt+Backspace | quit the window manager |
-| Ctrl+F12 | the graphics card's own setup menu (monitor aspect, keyboard layout); the desktop follows the aspect: 848x480 on a 16:9 monitor, 640x480 on a 4:3 one; windows past the new right edge are moved in, maximized ones refit |
-
-## The `wm` command
+### The `wm` command
 
 ```
 wm [-v] [-s]      run the window manager (-v logs every message)
@@ -134,7 +122,7 @@ wm clip clear     empty it
 running. The look comes from the `wm.*` settings: see
 [Configuration](../../configuration.md).
 
-## Oddities
+### Oddities
 
 - When you leave [kshell](../../kshell.md), the windows are redrawn by their programs.
 - A full-screen game has the whole screen and the keyboard: the window
@@ -143,3 +131,15 @@ running. The look comes from the `wm.*` settings: see
   the desktop comes back.
 - Occasionally the card stops sending window events after a window is moved to
   exactly the right edge of the screen (a known problem on the card's side).
+
+## Keys
+
+| Key | Action |
+|---|---|
+| Alt+Tab, Alt+Shift+Tab | the window switcher |
+| Alt+1..4 | switch to desktop 1-4 |
+| Alt+Shift+1..4 | move the focused window to desktop 1-4 |
+| F10 | open the menus |
+| Ctrl+Alt+W | disconnect the program that owns the focused window |
+| Ctrl+Alt+Backspace | quit the window manager |
+| Ctrl+F12 | the graphics card's own setup menu (monitor aspect, keyboard layout); the desktop follows the aspect: 848x480 on a 16:9 monitor, 640x480 on a 4:3 one; windows past the new right edge are moved in, maximized ones refit |

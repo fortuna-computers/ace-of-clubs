@@ -24,7 +24,7 @@ A bad argument prints `usage: solitaire [-3] [-s seed]` and exits with status 2.
 The top line shows the time, the moves made and the fastest win (kept in
 `$HOME/.scores`, see [Games](README.md)).
 
-## Mouse
+### Mouse
 
 - **Drag** a face-up card to move it, with the cards on top of it when they
   form a run (alternating colors, descending). Drop it near the pile you want:
@@ -37,6 +37,18 @@ The top line shows the time, the moves made and the fastest win (kept in
 When the stock and waste are empty and every card is face up, the game
 finishes itself: one card goes to a foundation every tenth of a second.
 
+### The clock and the best time
+
+The clock starts with your first move and stops while the window does not have
+the focus and when the game is won. A win is recorded when it is your fastest
+("New best!"). Undo and redeals count as moves.
+
+### Sound
+
+A click when a card is placed, flipped or drawn, a softer one when a move is
+refused or undone, a quiet rising blip for each card that reaches a foundation,
+and a short tune when you win. There is no background tune.
+
 ## Keys
 
 | Key | Does |
@@ -45,15 +57,3 @@ finishes itself: one card goes to a foundation every tenth of a second.
 | F2 | New game |
 | M | Mute or unmute |
 | Esc | Quit |
-
-## The clock and the best time
-
-The clock starts with your first move and stops while the window does not have
-the focus and when the game is won. A win is recorded when it is your fastest
-("New best!"). Undo and redeals count as moves.
-
-## Sound
-
-A click when a card is placed, flipped or drawn, a softer one when a move is
-refused or undone, a quiet rising blip for each card that reaches a foundation,
-and a short tune when you win. There is no background tune.

@@ -1,5 +1,7 @@
 # IDE
 
+## What it does
+
 A programming environment for Lua and [Teal](../../../developer/lua/teal.md): a project folder's files in a tree on the
 left, the open files in tabs of a code editor on the right. From a terminal:
 
@@ -10,7 +12,7 @@ ide [folder]
 A project is a folder. With a folder, the IDE opens it and the title is
 "name - IDE"; without one it opens the project named by `[ide] reopen = 1`
 (the newest recent one, if it still exists) or shows the start pane. It is
-also in the Start menu ("IDE"). Edit > Settings changes how it looks and behaves (see Settings below).
+also in the Start menu (**Programming**, **IDE**). Edit > Settings changes how it looks and behaves (see Settings below).
 
 ```
 ide /sd/games/snake
@@ -19,7 +21,9 @@ ide /sd/games/snake
 More than one argument prints the usage and exits with status 2; a folder
 that doesn't exist, or a file, is an error (status 1).
 
-## Projects
+## How to use it
+
+### Projects
 
 With no project open the window shows the **start pane**: the recent
 projects (Enter or a double-click opens one) and the buttons **New
@@ -45,7 +49,7 @@ remembered; a project reopens with an empty tab strip. The one thing a
 project must have is a `main.lua` or a `main.tl` in its folder: **Run** runs
 it (see Running).
 
-## The tree
+### The tree
 
 The project folder is the top node, open. Folders come first, then files,
 each sorted by name; names starting with `.` are hidden. A folder's contents
@@ -62,7 +66,7 @@ Right-click a node for:
 
 The divider between the tree and the tabs can be dragged.
 
-## Tabs and the editor
+### Tabs and the editor
 
 Each open file has a tab; opening it again switches to its tab. Two open
 files with the same name show "name - folder/". `.lua` files are highlighted
@@ -89,7 +93,7 @@ Cancel stops the close.
 
 The status bar shows `Ln 12, Col 5 | Lua | Modified` (a Markdown viewer: `Markdown (viewer)`).
 
-## Go to Definition
+### Go to Definition
 
 **Ctrl+click** on a name in a Lua or Teal file, or **F12** (Edit > Go to Definition) with the
 cursor on it, opens the file where it is defined, at that line and column. Other file kinds do
@@ -111,7 +115,7 @@ finds `local function f`, `function f`, `function M.f` / `M:f`, `local f` (also 
 changes always uses the scan (the checker reads the file from disk). Nothing found: the status bar
 says "No definition found for f".
 
-## Running
+### Running
 
 **Run** (F5, or the toolbar button) runs the project in the project folder, with
 no arguments. A folder with a `main.tl` is a Teal project: Run first builds the `.tl`
@@ -163,7 +167,7 @@ to its left on that line (a line may hold two). It works on any line of the outp
 also after the status bar's error is gone, and clicking text with no location does
 nothing.
 
-### Teal: Check and Build to Lua
+#### Teal: Check and Build to Lua
 
 **Check** (Ctrl+F7) runs `tl check` on every `.tl` file of the project, `.d.tl`
 included (all folders, except the ones whose name starts with `.`), sorted by
@@ -178,7 +182,7 @@ both are greyed while a program runs. Check on a project with no `.tl` file gets
 Teal files in this project."; one `tl check` takes at most 38 files, so a bigger
 project gets "Too many .tl files (N, at most 38)." and nothing runs.
 
-## Git
+### Git
 
 When the project folder holds a `.git` folder (a repository made with `git
 init` or `git clone`, see [git](../shell/git.md)), the **Git** menu works and
@@ -207,28 +211,7 @@ A Git item while a program runs asks "Stop the program?"; Yes stops it and
 the Git item goes on once it has ended. Git items are not settings: the
 path of `git` is fixed.
 
-## Menus and keys
-
-| Menu | Items |
-|---|---|
-| File | New File (Ctrl+N), Save (Ctrl+S), Save All (Ctrl+Shift+S), Close Tab (Ctrl+W), Exit |
-| Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Go to Definition (F12), Toggle Comment (Ctrl+/), Settings |
-| View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
-| Project | New Project, Open Project, Recent, Close Project |
-| Run | Run (F5), Stop (Shift+F5), Go to Error (F4), Check (Ctrl+F7), Build to Lua |
-| Git | Commit + Push (Ctrl+Shift+K), Pull (Ctrl+Shift+L), Status |
-| Help | About |
-
-- **Alt+,** and **Alt+.** go to the previous and next tab, wrapping around.
-- **Find** and **Replace** use the system's find dialog; a short selection
-  fills "Find what". The search wraps around the file. Find Next repeats the
-  last search, also in another tab.
-- **Toggle Comment** adds or removes the language's line comment (`--` for
-  Lua, `//` for C) on the selected lines.
-- The toolbar has **New File** and **Save**, with a project open **Run** and **Stop**, and in a Git
-  project **⇡ Commit+Push** and **⇣ Pull** (see Git above).
-
-## Settings
+### Settings
 
 Edit > Settings... opens a dialog with five pages. **OK** checks the values,
 writes the ones that changed to the `[ide]` section of `system.conf` and applies
@@ -265,3 +248,24 @@ and the tabs), `width` and `height` (the window's size, saved on exit) and
 is not a setting.
 
 The window's size is kept in `[ide] width` and `height` of `system.conf`.
+
+## Keys
+
+| Menu | Items |
+|---|---|
+| File | New File (Ctrl+N), Save (Ctrl+S), Save All (Ctrl+Shift+S), Close Tab (Ctrl+W), Exit |
+| Edit | Open in Editor (a Markdown viewer tab), Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find (Ctrl+F), Find Next (F3), Replace (Ctrl+H), Go to Line (Ctrl+G), Go to Definition (F12), Toggle Comment (Ctrl+/), Settings |
+| View | Refresh Tree, Previous Tab (Alt+,), Next Tab (Alt+.), Output (Ctrl+J) |
+| Project | New Project, Open Project, Recent, Close Project |
+| Run | Run (F5), Stop (Shift+F5), Go to Error (F4), Check (Ctrl+F7), Build to Lua |
+| Git | Commit + Push (Ctrl+Shift+K), Pull (Ctrl+Shift+L), Status |
+| Help | About |
+
+- **Alt+,** and **Alt+.** go to the previous and next tab, wrapping around.
+- **Find** and **Replace** use the system's find dialog; a short selection
+  fills "Find what". The search wraps around the file. Find Next repeats the
+  last search, also in another tab.
+- **Toggle Comment** adds or removes the language's line comment (`--` for
+  Lua, `//` for C) on the selected lines.
+- The toolbar has **New File** and **Save**, with a project open **Run** and **Stop**, and in a Git
+  project **⇡ Commit+Push** and **⇣ Pull** (see Git above).

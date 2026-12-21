@@ -1,11 +1,11 @@
 # Gemini window
 
+## What it does
+
 A browser for [Gemini](https://geminiprotocol.net/), the small text protocol: pages in
 `text/gemini` ("gemtext"), links you click or reach with Tab, Back and Forward. The Start menu
 has it under Internet > Gemini. The library behind it is described in
 [Gemini library](../../../developer/gemini.md).
-
-## Usage
 
 ```
 gemini [URL]
@@ -20,7 +20,9 @@ prints `gemini: can't reach the window manager: ...` and exits 1.
 config set gemini home gemini://example.org/
 ```
 
-## The window
+## How to use it
+
+### The window
 
 ```
 +------------------------------------------------------------+
@@ -52,7 +54,7 @@ config set gemini home gemini://example.org/
 The title is `Gemini - ` and the URL of the page; before the first page it is `Gemini`.
 The window stays responsive while a page loads: you can scroll, go Back or press Stop.
 
-## Links and status codes
+### Links and status codes
 
 Click a link, or move to it with Tab (Shift+Tab goes back) and press Enter.
 
@@ -77,7 +79,7 @@ What the server answers decides what the window does:
 A page that is over 1 MB is cut there (`cut at 1 MB` on the status line). Only one fetch runs
 at a time.
 
-## Certificates
+### Certificates
 
 Gemini servers mostly use certificates they signed themselves, so nothing can be checked
 against a list of authorities. The window uses trust on first use, as `ssh` does: the first time
@@ -97,7 +99,7 @@ fingerprint (groups of four hex digits) and the trust state: `first seen (saved 
 `changed, accepted`, `replaced an expired one`, or `changed, not trusted (page not loaded)`.
 A page that comes back from the history shows the values of its own fetch.
 
-## Pictures and saving
+### Pictures and saving
 
 An `image/*` answer opens as a page of one picture, scaled to fit the window (GIF, JPEG, PNG
 and the other formats [Image Viewer](imgview.md) reads); the status line gives the size before
@@ -111,7 +113,30 @@ on the status line; Stop cancels it and removes the file. A redirect is followed
 
 **Edit > Find...** (Ctrl+F) and **Find Next** (F3) search the page text.
 
-## Menus and keys
+### Bookmarks
+
+They live in `$HOME/.gemini-bookmarks` (`/sd/home/.gemini-bookmarks`), a text file, one line per
+bookmark. Without a usable `$HOME` the bookmark items are dim and `gemini` logs
+`gemini: no HOME: bookmarks off`.
+
+The first time (no `$HOME/.gemini-bookmarks` yet) the list is the ten defaults from
+`/sys/etc/gemini/bookmarks`, in the ROM: the protocol's home, the Kennedy search engine, CAPCOM,
+Station, the Geminispace BBS, Midnight Pub, Gemipedia, NewsWaffle, Cosmic Voyage and Ploum's
+gemlog, each with a description. `gemini` logs `gemini: bookmarks: defaults from
+/sys/etc/gemini/bookmarks`. Loading writes nothing: the first Add, delete or edit in Organize
+saves the whole list to `$HOME`, and from then on the defaults are not read again, so a default
+you deleted stays deleted. To get the defaults back, delete `$HOME/.gemini-bookmarks`.
+
+A link to a Gemini page in the [Gopher window](gopherwin.md) (an `h` item, or an address typed in its
+field) opens in this window.
+
+### Limits
+
+- No client certificates (status 6x), no IPv6 addresses, no `userinfo` in URLs.
+- Pictures show one per page (an `image/*` answer); a gemtext link to a picture opens it as a page.
+- Emoji draw as the font's missing glyph.
+
+## Keys
 
 | Item | Key | What it does |
 |---|---|---|
@@ -138,26 +163,3 @@ on the status line; Stop cancels it and removes the file. A redirect is followed
 Backspace on the page also goes Back. The history keeps 50 pages each way (the oldest pages
 lose their text first when they add up to over 2 MB, and are fetched again). Up, Down, PgUp,
 PgDn, Space, Home and End scroll; so do the mouse wheel and the scrollbar.
-
-## Bookmarks
-
-They live in `$HOME/.gemini-bookmarks` (`/sd/home/.gemini-bookmarks`), a text file, one line per
-bookmark. Without a usable `$HOME` the bookmark items are dim and `gemini` logs
-`gemini: no HOME: bookmarks off`.
-
-The first time (no `$HOME/.gemini-bookmarks` yet) the list is the ten defaults from
-`/sys/etc/gemini/bookmarks`, in the ROM: the protocol's home, the Kennedy search engine, CAPCOM,
-Station, the Geminispace BBS, Midnight Pub, Gemipedia, NewsWaffle, Cosmic Voyage and Ploum's
-gemlog, each with a description. `gemini` logs `gemini: bookmarks: defaults from
-/sys/etc/gemini/bookmarks`. Loading writes nothing: the first Add, delete or edit in Organize
-saves the whole list to `$HOME`, and from then on the defaults are not read again, so a default
-you deleted stays deleted. To get the defaults back, delete `$HOME/.gemini-bookmarks`.
-
-A link to a Gemini page in the [Gopher window](gopherwin.md) (an `h` item, or an address typed in its
-field) opens in this window.
-
-## Limits
-
-- No client certificates (status 6x), no IPv6 addresses, no `userinfo` in URLs.
-- Pictures show one per page (an `image/*` answer); a gemtext link to a picture opens it as a page.
-- Emoji draw as the font's missing glyph.

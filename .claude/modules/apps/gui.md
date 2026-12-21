@@ -54,6 +54,8 @@ Built-in application. See [design.md](../../design.md) for the overview.
 - `wm_proto.c`, `wm_proto.h`: message packing and unpacking, shared with the WM.
 - `test/test_wm_proto.c`: host test of the protocol.
 
+The doc link checker (16.67a): `kernel/tools/doc-links.py` (`make doc-check`; its `--self-test` runs in `make test` as `doclinks`).
+
 Other parts of screenshots (12.3b): the program `programs/sh/screenshot/screenshot.c` (`screenshot [-w] [-d SECONDS] [-o FILE]`) and the PC script `kernel/tools/screenshot.py` (over the debug USB port; host test `test_screenshot.py`).
 
 `sdk/ui/` (the widget library, whose Code map is in [ui.md](ui.md)):

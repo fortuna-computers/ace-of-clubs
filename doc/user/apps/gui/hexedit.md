@@ -1,5 +1,7 @@
 # Hex Editor
 
+## What it does
+
 Shows and edits the bytes of a file: a hex view with the offset on the left and
 the ASCII text on the right. Open it from the Start menu (**Programming**, **Hex Editor**); the File Manager opens binary files in it. From a
 terminal:
@@ -15,7 +17,9 @@ refused (a box says so and an empty window opens).
 The title is "name - Hex Editor", with a `*` in front while there are unsaved
 changes.
 
-## The view
+## How to use it
+
+### The view
 
 The window opens wide enough to show a full row (offset, 16 bytes, ASCII
 column) and the scrollbar.
@@ -27,7 +31,7 @@ digits per byte; the ASCII pane writes the character typed. Arrows, PgUp/PgDn,
 Home/End (row) and Ctrl+Home/End (data) move; Shift extends the selection; the
 mouse clicks, drags and scrolls.
 
-## Overwrite and insert
+### Overwrite and insert
 
 The editor starts in **overwrite** mode: typing replaces bytes, Backspace moves
 left, and Cut and Delete are greyed. **Insert** mode (the Ins key, or Edit >
@@ -35,7 +39,7 @@ Insert Mode) makes typing insert, and Backspace, Delete, Cut and Delete remove
 bytes. Typing past the last byte appends in both modes. The status bar shows
 OVR or INS.
 
-## Menus and keys
+## Keys
 
 | Menu | Items |
 |---|---|

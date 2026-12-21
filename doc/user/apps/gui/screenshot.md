@@ -1,8 +1,8 @@
 # screenshot
 
-Takes a picture of the screen, as the graphics card sees it.
-
 ## What it does
+
+Takes a picture of the screen, as the graphics card sees it.
 
 `screenshot` asks the window manager for the picture and writes it in the
 card's own image format (FVB). It needs the window manager.

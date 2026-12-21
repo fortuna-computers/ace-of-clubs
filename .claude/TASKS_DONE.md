@@ -316,6 +316,7 @@ What the shell (3) needs from the kernel.
 ### 16. Bugs and improvements
 - [x] 16.64 Settings Memory page: `stackbar` (`programs/wm/settings/settings_widgets.c`) erases its title line and all six legend cells with the face color before drawing, and `sw_stackbar_set` does nothing when the content is unchanged; done 2026-12-21.
 - [x] 16.69 `kernel/tools/attach.sh [-k] [-l LOG] [COMMAND[@SECONDS]...]`: runs sh (or, with `-k`, kshell, left again with `exit`) commands on a live board over the debug USB port, through `kshell-drive.sh`, without resetting it (smoke test: three runs, no boot banner, uptime and pids kept growing); docs in `test/board/README.md` "Looking at a live board"; done 2026-12-21.
+- [x] 16.67a Doc sweep of `doc/user`: link checker `kernel/tools/doc-links.py` (`make doc-check`, self-test in `make test`); pages renamed to unique names (`volumes.md`, `ftpwin.md`, `gopherwin.md`); GUI and game pages brought to the template; facts checked against the code; done 2026-12-21.
 
 - [x] 16.1 Faster development tasks: `boot.t` stops listing `/sys/tests`, a code map for the WM.
 - [x] 16.2 Bug: a label does not erase its old text when the text changes.

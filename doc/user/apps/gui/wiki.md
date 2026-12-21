@@ -1,10 +1,10 @@
 # Wikipedia window
 
+## What it does
+
 Reads Wikipedia: search with suggestions as you type, the article in the document view, its
 contents beside it, links, Back and Forward. The Start menu has it under Internet > Wikipedia.
 It needs the network (Wi-Fi); the answers come from the MediaWiki API, as JSON.
-
-## Usage
 
 ```
 wiki [TITLE]
@@ -20,7 +20,9 @@ running it prints `wiki: can't reach the window manager: ...` and exits 1.
 config set wiki lang pt
 ```
 
-## The window
+## How to use it
+
+### The window
 
 ```
 +------------------------------------------------------------+

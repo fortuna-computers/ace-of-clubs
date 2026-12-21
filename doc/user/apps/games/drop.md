@@ -20,7 +20,7 @@ The right side shows the next piece, the score, the lines cleared, the level
 and the best score (kept in `$HOME/.scores`, see [Games](README.md)); `Paused`
 or `Muted` appears under them. The keys are listed at the left.
 
-## Scoring
+### Scoring
 
 - Soft drop: 1 point per row. Hard drop: 2 points per row.
 - Rows cleared at once, times the level: 1 row 100, 2 rows 300, 3 rows 500, 4 rows 800.
@@ -29,6 +29,14 @@ or `Muted` appears under them. The keys are listed at the left.
 
 A rotation that would overlap a wall or a block is moved one cell left, then one
 right; if neither fits, it does nothing.
+
+### Sound
+
+Short ticks for moving and rotating, a thud when a piece lands, a rising
+arpeggio for 1 to 3 rows, a chord for 4, a jingle at each new level and a
+falling slide at the end. During the game, the Russian folk song
+"Korobeiniki" (1861) loops in a simple three-voice arrangement, and gets faster
+with the level (140 beats per minute at level 1, 10 more per level, up to 220).
 
 ## Keys
 
@@ -44,11 +52,3 @@ right; if neither fits, it does nothing.
 | Esc | Quit |
 
 Losing the focus pauses the game.
-
-## Sound
-
-Short ticks for moving and rotating, a thud when a piece lands, a rising
-arpeggio for 1 to 3 rows, a chord for 4, a jingle at each new level and a
-falling slide at the end. During the game, the Russian folk song
-"Korobeiniki" (1861) loops in a simple three-voice arrangement, and gets faster
-with the level (140 beats per minute at level 1, 10 more per level, up to 220).

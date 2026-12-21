@@ -65,8 +65,7 @@ with `date` or from the network (`ntp sync`); see [Wi-Fi and network](network.md
 (see [fetch](apps/shell/fetch.md)).
 
 **The time is right but in the wrong zone.** The clock holds UTC; set
-`clock.utc_offset` (`config set clock.utc_offset -03:00`). After the 16.51
-change, a chip set before it reads as UTC: run `ntp sync` or `date` once.
+`clock.utc_offset` (`config set clock.utc_offset -03:00`).
 
 **`telnetd` or `httpd` refuse every connection.** They need `remote.password`
 (`config set remote.password SECRET`) and only accept the local network unless

@@ -1,5 +1,7 @@
 # I2C Bus
 
+## What it does
+
 Scans the I2C bus and reads and writes device registers: the window version of
 the [`i2c`](../shell/i2c.md) command. Start menu > Programming > I2C Bus, or
 from a terminal:
@@ -8,7 +10,9 @@ from a terminal:
 i2cgui
 ```
 
-## The window
+## How to use it
+
+### The window
 
 On the left, the list of devices found and the **Scan** button. The bus is
 scanned once when the window opens. The kernel's clock (0x68) is listed as
@@ -33,7 +37,7 @@ Numbers are C style: `0x50` is hex, `80` decimal. Bytes are separated by
 spaces and/or commas (`0x10 0xff`, `16,255`); an empty item between commas is
 skipped.
 
-## Editing registers
+### Editing registers
 
 After a Read **with a Register**, the hex view is editable (overwrite only:
 Ins stays off, and a changed length is refused). The offset column then shows
@@ -49,13 +53,13 @@ Only 8-bit registers are supported: changes at register 0x100 or above are
 refused. Read and Scan ask `Discard N unwritten changes?` first. Closing the
 window does not ask. A Read without a Register stays read-only.
 
-## Errors
+### Errors
 
 They only appear in the status line: `0x50: No such device or address` (nothing
 answers), a timeout, or `0x68: Permission denied` (the kernel owns the clock;
 set the time with Settings or `clock_settime`).
 
-## Oddities
+### Oddities
 
 Phantom devices at 0x32 and 0x34 sometimes appear in a scan, from electrical
 noise on the shared lines; Scan again.

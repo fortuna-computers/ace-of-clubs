@@ -2,10 +2,10 @@
 
 ![screenshot: the Settings window on the Background page](img/settings.png)
 
+## What it does
+
 The place to change how the computer looks and behaves. Open it from the Start
 menu.
-
-## What it does
 
 One window with a list of pages on the left and the selected page on the
 right. Under the page are three buttons: **Apply**, **Revert** and **Restore

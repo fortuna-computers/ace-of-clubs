@@ -1,12 +1,16 @@
 # Player
 
+![The Player window](img/player.png)
+
+## What it does
+
 A small music player for WAV, MP3, XM and MOD files. Open it from the Start menu:
 **Accessories**, **Music Player**, or run `player [file]`. The File Manager
 opens a `.wav`, `.mp3`, `.xm` or `.mod` file in it too. Its window is dark whatever the theme.
 
-![The Player window](img/player.png)
+## How to use it
 
-## What it shows
+### What it shows
 
 - The **state** (play, pause or stop icon) and the **time** in 7-segment
   digits: the time played. A click on the digits switches to the time left
@@ -24,7 +28,16 @@ opens a `.wav`, `.mp3`, `.xm` or `.mod` file in it too. Its window is dark whate
   in steps of 5. It is the same volume as the one in the Settings app and the
   `volume` command; the Player reads it again when the window gets the focus.
 
-## Buttons and keys
+### Limits
+
+- Pause, stop and seek act at once on what the player sends, but the sound
+  already queued in the computer (about 0.2 s) still plays.
+- Only two sounds can play at once (all programs): when both are taken the
+  message is `AUDIO BUSY`.
+- Files: see [play](../shell/play.md) (WAV with 8, 16, 24 or 32-bit
+  integer or float samples, or MP3, one or two channels, 8000 to 48000 Hz).
+
+## Keys
 
 The buttons are, left to right: previous, play, pause, stop, next and open.
 
@@ -42,12 +55,3 @@ goes to the previous file. When a song ends the next file of the same folder
 plays (the folder's `.wav`, `.mp3`, `.xm` and `.mod` files in alphabetical order, ignoring case); after
 the last one the player stops. A file that cannot be played is skipped when
 the player moves on by itself, but not when you ask for it, so you can see why.
-
-## Limits
-
-- Pause, stop and seek act at once on what the player sends, but the sound
-  already queued in the computer (about 0.2 s) still plays.
-- Only two sounds can play at once (all programs): when both are taken the
-  message is `AUDIO BUSY`.
-- Files: see [play](../shell/play.md) (WAV with 8, 16, 24 or 32-bit
-  integer or float samples, or MP3, one or two channels, 8000 to 48000 Hz).

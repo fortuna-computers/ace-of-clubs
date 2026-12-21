@@ -20,7 +20,7 @@ The top line shows the score, the fuel left, the ships left and the best score
 sideways speed (`vx`), the vertical speed (`vy`) and the angle. Each one is
 green when it is inside the landing limit and red when it is not.
 
-## Landing
+### Landing
 
 A landing needs both feet on the same pad, the ship upright or one step
 from it (angle -15, 0 or 15), `|vy|` under 1.0 and `|vx|` under 0.5 (pixels
@@ -33,6 +33,12 @@ pad, or half on one.
 
 The ship thrusts 0.05 pixels/step² while Up is held, against gravity of 0.015,
 and turns in steps of 15°, up to 90° either way. With no fuel there is no thrust.
+
+### Sound
+
+A rough rumble while the engine runs, rising with the throttle; a jingle on a
+landing, longer on the ×5 pad; a falling noise on a crash; one beep when the
+fuel falls under 20 %. There is no background tune.
 
 ## Keys
 
@@ -47,9 +53,3 @@ and turns in steps of 15°, up to 90° either way. With no fuel there is no thru
 | Esc | Quit |
 
 Losing the focus pauses the game.
-
-## Sound
-
-A rough rumble while the engine runs, rising with the throttle; a jingle on a
-landing, longer on the ×5 pad; a falling noise on a crash; one beep when the
-fuel falls under 20 %. There is no background tune.

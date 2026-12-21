@@ -1,9 +1,9 @@
 # News
 
+## What it does
+
 The Guardian's headlines and articles in a window, through the [Guardian Open Platform](https://open-platform.theguardian.com/)
 API. The Start menu has it under Internet > News. The text is English only.
-
-## Usage
 
 ```
 news
@@ -12,7 +12,9 @@ news
 It takes no arguments: a bad one prints `usage: news` and exits 2. Without the window manager it
 prints `news: can't reach the window manager: ...` and exits 1.
 
-## The API key
+## How to use it
+
+### The API key
 
 The Guardian wants a key with every request. The program reads it from the setting
 `news.api_key` ([configuration](../../configuration.md)). The built-in value is `test`, the
@@ -24,7 +26,7 @@ has a low rate limit. Get your own free developer key at
 An empty key, or an answer of 401 or 403, opens a message box that says this. A 429 (rate limit)
 only puts a message on the status line.
 
-## The window
+### The window
 
 ```
 +-----------------------------------------------------+
@@ -57,7 +59,17 @@ only puts a message on the status line.
 - **Status line:** `Loading World... 12 KB` while a request runs, then `30 headlines, 12 KB, 0.9 s`
   or the error.
 
-## Menus and keys
+### For tests
+
+`NEWS_API_URL` replaces `https://content.guardianapis.com` (for example `http://127.0.0.1:5302`
+with `nc -l`). The program logs one line per request on stderr, without the key:
+`news: GET /search?...: 200, 12345 bytes, 900 ms`, or `news: /search?...: <error>`.
+
+### What it doesn't do
+
+Back and forward, an edition setting, a switch to turn pictures off, and sections beyond the table above.
+
+## Keys
 
 | Menu | Item | Key |
 |---|---|---|
@@ -71,13 +83,3 @@ only puts a message on the status line.
 | Help | News Help | |
 
 One request runs at a time; a new one stops the running one.
-
-## For tests
-
-`NEWS_API_URL` replaces `https://content.guardianapis.com` (for example `http://127.0.0.1:5302`
-with `nc -l`). The program logs one line per request on stderr, without the key:
-`news: GET /search?...: 200, 12345 bytes, 900 ms`, or `news: /search?...: <error>`.
-
-## What it doesn't do
-
-Back and forward, an edition setting, a switch to turn pictures off, and sections beyond the table above.

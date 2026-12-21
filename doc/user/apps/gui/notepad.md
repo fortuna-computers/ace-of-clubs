@@ -1,7 +1,9 @@
 # Notepad
 
+## What it does
+
 A plain-text editor, after Windows' Notepad. Open it from the Start menu
-(**Notepad**) or from a terminal:
+(**Accessories**, **Notepad**) or from a terminal:
 
 ```
 notepad [file]
@@ -13,7 +15,21 @@ save. With no argument the window is titled "Untitled".
 The title is "name - Notepad", with a `*` in front while there are unsaved
 changes (undoing back to the saved text does not clear it).
 
-## Menus and keys
+## How to use it
+
+### Limits
+
+- Files up to 64 KB. A bigger one is refused with a message and an empty
+  window opens (use `vi` for those).
+- UTF-8 only. A file with invalid UTF-8 or a NUL byte is refused ("not a text
+  file (byte N)"); nothing is converted.
+- Line endings follow the first line of the file: a file with CRLF is shown
+  without the `\r`s and saved back with CRLF (every line, even one that had a
+  lone LF). New files use LF.
+- A file is saved in place (truncated and rewritten); an error shows a box
+  naming the file.
+
+## Keys
 
 | Menu | Items |
 |---|---|
@@ -53,15 +69,3 @@ use the file dialog, which lists `*.txt` files or all files.
 Word Wrap and Status Bar are checked items (both on by default). The status bar reads
 `Ln 12, Col 5 | LF | UTF-8`: the line and column of the cursor (the column
 counts characters, not bytes), and the file's line endings.
-
-## Limits
-
-- Files up to 64 KB. A bigger one is refused with a message and an empty
-  window opens (use `vi` for those).
-- UTF-8 only. A file with invalid UTF-8 or a NUL byte is refused ("not a text
-  file (byte N)"); nothing is converted.
-- Line endings follow the first line of the file: a file with CRLF is shown
-  without the `\r`s and saved back with CRLF (every line, even one that had a
-  lone LF). New files use LF.
-- A file is saved in place (truncated and rewritten); an error shows a box
-  naming the file.

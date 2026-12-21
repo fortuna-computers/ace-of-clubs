@@ -28,11 +28,18 @@ argument prints `usage: swarm` and exits with status 2.
 The top line shows the score, the best score (kept in `$HOME/.scores`, see
 [Games](README.md)), the lives and the wave.
 
-## Scoring
+### Scoring
 
 - Top row alien 30, middle rows 20, bottom row 10.
 - A diving alien is worth double.
 - One extra life at 5000 points. You start with 3 lives.
+
+### Sound
+
+A fast downward chirp for your shot, a noise burst for a hit alien, a rising
+whine while an alien dives, a long crash when you are hit and a short jingle for
+an extra life or a new wave. The formation beats with four low notes, one per
+few steps, and the beat speeds up as aliens die. There is no tune.
 
 ## Keys
 
@@ -46,10 +53,3 @@ The top line shows the score, the best score (kept in `$HOME/.scores`, see
 | Esc | Quit |
 
 Losing the focus pauses the game.
-
-## Sound
-
-A fast downward chirp for your shot, a noise burst for a hit alien, a rising
-whine while an alien dives, a long crash when you are hit and a short jingle for
-an extra life or a new wave. The formation beats with four low notes, one per
-few steps, and the beat speeds up as aliens die. There is no tune.

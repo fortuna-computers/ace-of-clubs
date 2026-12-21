@@ -1,10 +1,10 @@
 # Gopher window
 
+## What it does
+
 A Gopher browser in a window: menus and text pages, links you click or reach
 with Tab, Back and Forward. The Start menu has it under Internet > Gopher.
 For the terminal version, see [gopher](../shell/gopher.md).
-
-## Usage
 
 ```
 gopherwin [URL]
@@ -22,7 +22,9 @@ Set another home page with [config](../shell/config.md):
 config set gopher home gopher://sdf.org/
 ```
 
-## The window
+## How to use it
+
+### The window
 
 ```
 +------------------------------------------------------------+
@@ -71,7 +73,7 @@ The title is the URL without `gopher://`, then ` - Gopher`
 The window stays responsive while a page loads: you can scroll, go Back or
 press Stop.
 
-## Links
+### Links
 
 Click a link, or move to it with Tab (Shift+Tab goes back) and press Enter.
 What happens depends on the item type:
@@ -91,7 +93,39 @@ Typing a `gemini://` address in the address field opens the Gemini window too.
 Only one fetch runs at a time: opening a page, or another download, while a
 download is going stops the download and removes its file.
 
-## Menus and keys
+### Bookmarks
+
+Below a separator the Bookmarks menu lists the first 30 bookmarks by name (the URL when a name
+is empty; a long name is cut with `...`); with more, a last item **More...** opens Organize. At
+most 100 bookmarks fit; adding one more says `100 bookmarks: delete some first`. A bookmark
+whose URL does not parse shows `Bad bookmark: URL`. The menu is rebuilt after every change.
+
+They live in `$HOME/.gopher-bookmarks` (`/sd/home/.gopher-bookmarks`), a text file, one line per
+bookmark: the URL, a tab, the name and, optionally, another tab and a description. Lines that do not parse are kept in the file but never
+shown. Without a usable `$HOME` the bookmark items are dim and `gopherwin` logs
+`gopherwin: no HOME: bookmarks off`.
+
+The first time (no `$HOME/.gopher-bookmarks` yet) the list is the twelve defaults from
+`/sys/etc/gopher/bookmarks`, in the ROM: Floodgap, Veronica-2 search, news, weather, Hacker News,
+phlogs, SDF and more, each with a description. `gopherwin` logs
+`gopherwin: bookmarks: defaults from /sys/etc/gopher/bookmarks`. Loading writes nothing: the first
+change (add, edit, delete, move) saves the whole list to `$HOME`, so a default you delete stays
+deleted. To get the defaults back, delete `$HOME/.gopher-bookmarks`.
+
+### Limits
+
+- A page holds at most 1 MB; a longer one is cut there (the status line and
+  the end of the page say `cut at 1 MB`).
+- Back keeps up to 32 pages. Old pages are kept in memory up to 2 MB; past
+  that the oldest are dropped and fetched again when you go Back to them.
+- A server that sends nothing for 30 seconds, or doesn't connect within 10,
+  gives `HOST: timed out`.
+
+Each page also writes one line to the error output (the window manager's
+log when started from the Start menu): `gopherwin: URL: N bytes`,
+`gopherwin: URL: HOST: reason` or `gopherwin: URL: stopped`.
+
+## Keys
 
 | Item | Key | What it does |
 |---|---|---|
@@ -117,35 +151,3 @@ download is going stops the download and removes its file.
 Backspace on the page also goes Back. Up, Down, PgUp, PgDn, Space, Home and
 End scroll; so do the mouse wheel and the scrollbar. Select text by dragging
 with the mouse; right click offers Copy and Select All.
-
-## Bookmarks
-
-Below a separator the Bookmarks menu lists the first 30 bookmarks by name (the URL when a name
-is empty; a long name is cut with `...`); with more, a last item **More...** opens Organize. At
-most 100 bookmarks fit; adding one more says `100 bookmarks: delete some first`. A bookmark
-whose URL does not parse shows `Bad bookmark: URL`. The menu is rebuilt after every change.
-
-They live in `$HOME/.gopher-bookmarks` (`/sd/home/.gopher-bookmarks`), a text file, one line per
-bookmark: the URL, a tab, the name and, optionally, another tab and a description. Lines that do not parse are kept in the file but never
-shown. Without a usable `$HOME` the bookmark items are dim and `gopherwin` logs
-`gopherwin: no HOME: bookmarks off`.
-
-The first time (no `$HOME/.gopher-bookmarks` yet) the list is the twelve defaults from
-`/sys/etc/gopher/bookmarks`, in the ROM: Floodgap, Veronica-2 search, news, weather, Hacker News,
-phlogs, SDF and more, each with a description. `gopherwin` logs
-`gopherwin: bookmarks: defaults from /sys/etc/gopher/bookmarks`. Loading writes nothing: the first
-change (add, edit, delete, move) saves the whole list to `$HOME`, so a default you delete stays
-deleted. To get the defaults back, delete `$HOME/.gopher-bookmarks`.
-
-## Limits
-
-- A page holds at most 1 MB; a longer one is cut there (the status line and
-  the end of the page say `cut at 1 MB`).
-- Back keeps up to 32 pages. Old pages are kept in memory up to 2 MB; past
-  that the oldest are dropped and fetched again when you go Back to them.
-- A server that sends nothing for 30 seconds, or doesn't connect within 10,
-  gives `HOST: timed out`.
-
-Each page also writes one line to the error output (the window manager's
-log when started from the Start menu): `gopherwin: URL: N bytes`,
-`gopherwin: URL: HOST: reason` or `gopherwin: URL: stopped`.

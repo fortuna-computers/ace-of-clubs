@@ -1,11 +1,11 @@
 # FTP window
 
+## What it does
+
 A two-pane FTP client: your files on the left, the server's on the right. The command-line
 twin is [`ftp`](../shell/ftp.md). It speaks plain FTP (passive mode, binary): nothing is
 encrypted, so the password and the files cross the network in the clear. Don't use it over
-networks you don't trust.
-
-## Usage
+networks you don't trust. The Start menu has it under Internet > FTP.
 
 ```
 ftpwin [ftp://[user[:password]@]host[:port][/path]]
@@ -19,7 +19,9 @@ window manager it prints `ftpwin: can't reach the window manager: ...` and exits
 
 The window's title is `host - FTP` when connected and `FTP` otherwise.
 
-## Bookmarks
+## How to use it
+
+### Bookmarks
 
 The **Bookmarks** menu saves a server and folder and connects to it again in one pick.
 
@@ -56,14 +58,14 @@ change (add, edit, delete, move) saves the whole list to `$HOME`, so a default y
 deleted. To get the defaults back, delete `$HOME/.ftp-bookmarks`. Some folders are huge (Modland's
 `Protracker/` has about 7,400 folders): the listing may take a while.
 
-## The Connect dialog
+### The Connect dialog
 
 Host, Port (21), User and Password. An empty user logs in as `anonymous`. The host, port
 and user of the last successful login are remembered in the settings `ftp.host`, `ftp.port`
 and `ftp.user` and filled in next time; **the password is never kept**.
 A login that fails shows the server's message in a box, and the window stays not connected.
 
-## Opening files
+### Opening files
 
 A double click or Enter on a file opens it in the program the [Files](files.md) app would
 pick (its "Opening" list). A local file opens at once. A remote file is first downloaded to
@@ -81,7 +83,7 @@ replaces an older one without asking.
   still have a copy open.
 - Edits to the copy are not uploaded: save it somewhere and upload it with **>**.
 
-## The panes
+### The panes
 
 Both panes list folders first, then files, by name without regard to case, with the Name
 and Size columns. The label above each pane shows its folder (`Local: /sd/home`,
@@ -101,7 +103,7 @@ the next request logs in again if the cancel cost the connection.
 | Refresh / Stop | F5 / Esc | Read both folders again; while a request runs, cancel it. |
 | > Upload, < Download | Ctrl+U, Ctrl+D | Copy the selected files across (see below). |
 
-## Copying files
+### Copying files
 
 Select files in one pane and press the button between the panes that points the way:
 **>** uploads the selected local files to the folder shown on the right, **<** downloads the
@@ -134,7 +136,7 @@ The window uses one connection for everything, so while a transfer runs the righ
 cannot be browsed (`busy: transfer running`); the left one can. Closing the window during a
 transfer asks `A transfer is running. Stop it and quit?`.
 
-## New Folder, Rename, Delete (the server's side)
+### New Folder, Rename, Delete (the server's side)
 
 File > New Folder (Ctrl+Shift+N), Rename (F2) and Delete (Del), also in the right-click menu
 of the right pane, act on the server. They are dim when not connected, while something runs,

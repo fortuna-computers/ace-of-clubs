@@ -1,11 +1,11 @@
 # Weather
 
+## What it does
+
 The weather for a list of places in a window: the current conditions with the feels-like
 temperature first, a 48-hour chart and a 7-day list. The data comes from [Open-Meteo](https://open-meteo.com)
 (free for non-commercial use, no key). The Start menu has it under Internet > Weather. The
 icons and the big digits come from the UI art sheet.
-
-## Usage
 
 ```
 weather
@@ -14,7 +14,9 @@ weather
 It takes no arguments: a bad one prints `usage: weather` and exits 2. Without the window manager
 it prints `weather: can't reach the window manager: ...` and exits 1.
 
-## The window
+## How to use it
+
+### The window
 
 ```
 +-------------------------------------------------+
@@ -56,16 +58,7 @@ it prints `weather: can't reach the window manager: ...` and exits 1.
   or the error. After an error the last numbers stay and the line ends with `(stale)`.
 - A fetch is repeated every 30 minutes for the shown place.
 
-## Menus and keys
-
-| Item | Key | Does |
-|---|---|---|
-| Weather > Refresh | F5 | fetches the shown place now (the Refresh button does the same) |
-| Weather > Settings... | | opens the settings window (below) |
-| Weather > Quit | Ctrl+Q | closes the window |
-| Help > Weather Help | | this page |
-
-## Places
+### Places
 
 `~/.weather-places` (in `$HOME`) holds one place per line, the first being home:
 
@@ -78,7 +71,7 @@ value out of range, an empty name) is skipped with a message on stderr; the file
 places. With no places the window says `No places yet: Weather > Settings...`; with no `HOME`
 it says `No HOME: places cannot be saved`. The settings window edits the file.
 
-## Settings
+### Settings
 
 Weather > Settings... opens a window (one at a time) with three parts. With no saved places it
 opens by itself, with the cursor in the search box.
@@ -95,7 +88,7 @@ opens by itself, with the cursor in the search box.
 - **Units:** Metric or Imperial, written to `weather.units`; the forecast is fetched again in
   the new units.
 
-## Units
+### Units
 
 `weather.units` in [system.conf](../../configuration.md): `metric` (°C, km/h, mm, cm of snow)
 or `imperial` (°F, mph, inch). It is read at each fetch.
@@ -104,9 +97,18 @@ or `imperial` (°F, mph, inch). It is read at each fetch.
 config set weather.units imperial
 ```
 
-## Test knobs
+### Test knobs
 
 `WEATHER_API_URL` replaces `https://api.open-meteo.com` and `WEATHER_GEO_URL` replaces
 `https://geocoding-api.open-meteo.com` (the board test points them at `nc -l`).
 Each fetch writes `weather: GET /v1/forecast: 200, 9834 bytes, 612 ms` on stderr, and a failure
 `weather: /v1/forecast: REASON`; a search logs `weather: GET /v1/search: ...` the same way.
+
+## Keys
+
+| Item | Key | Does |
+|---|---|---|
+| Weather > Refresh | F5 | fetches the shown place now (the Refresh button does the same) |
+| Weather > Settings... | | opens the settings window (below) |
+| Weather > Quit | Ctrl+Q | closes the window |
+| Help > Weather Help | | this page |

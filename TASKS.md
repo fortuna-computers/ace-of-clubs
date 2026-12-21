@@ -36,7 +36,6 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.8e Last fallback, only if 16.8d and 16.8b leave garbling: the runner's sh channel on the native USB port (fix the debug USB's lost bytes, keep the UART terminal tests on the UART). Not planned. |  |  |  |
 | 16.66 Full board battery in 10 minutes (DECISIONS "Battery in 10 minutes (16.66)"). Measure first; the rest is planned from the numbers. |  |  |  |
 | 16.67 `doc/` consistency sweep (Andre, 2026-12-21): bring every page up to date with the latest development, remove repeated and contradicting text, replace indirect statements with direct ones, simplify; follows `.claude/DOCUMENTATION.md`. A DEVELOP task (only DEVELOP writes `doc/`). DECISIONS "Doc consistency sweep (16.67)". Plan: doc-sweep (shared; a first, e last). | ✅ | a-d: M, e: S | — |
-| &nbsp;&nbsp;&nbsp;16.67a `doc/user` (~6,000 lines) and the link checker `make doc-check`. Plan: doc-sweep. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.67b `doc/internals` and `doc/game` (~6,800 lines). Plan: doc-sweep. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.67c `doc/developer/lua` (not the generated `manual/`) and the top-level `doc/developer/*.md` pages (~4,400 lines). Plan: doc-sweep. | ✅ | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.67d `doc/developer/gui`, `ace`, `posix` (~5,000 lines). Plan: doc-sweep. | ✅ | M | Sonnet |

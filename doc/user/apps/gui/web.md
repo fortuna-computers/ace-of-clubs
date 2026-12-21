@@ -1,12 +1,12 @@
 # Web browser
 
+## What it does
+
 Shows web pages in a window: HTML (headings, paragraphs, lists, tables, links, form fields),
 plain text and Markdown, over `http` and `https`. There is no JavaScript and no CSS. Pictures
 (GIF, JPEG, PNG, BMP) are fetched after the text is shown; one that can't be loaded stays as its alt text. Forms are sent, cookies are
 kept, files are downloaded and words in the address field search the web. A reader view shows
-a page as plain text, without its layout. Start it from the Start menu (**Accessories**, **Web**).
-
-## Usage
+a page as plain text, without its layout. Start it from the Start menu (**Internet**, **Web**).
 
 ```
 web [URL]
@@ -19,7 +19,9 @@ address that can't be used (another scheme, such as `ftp://`) prints `web: can't
 exits 2. Without the window manager running it prints `web: can't reach the window manager: ...`
 and exits 1.
 
-## The window
+## How to use it
+
+### The window
 
 A toolbar with **<** (Back), **>** (Forward), **Reload** (which becomes **Stop** while a page is
 loading), **Home** and the address field; the page; a status line. The window's title is the
@@ -43,7 +45,7 @@ their scroll position, with `From memory` in the status line and no network use;
 come from the picture cache. An older page, or one that was too big, is loaded again. Reload
 always loads from the network and replaces the kept page. Reader views are not kept.
 
-## Timing
+### Timing
 
 For each page the window writes one line to its stderr (the log): `web: timing URL connect=Nms
 tls=Nms first=Nms body=Nms (W KB wire, B KB) layout=Nms`. The wire size is what came over the
@@ -51,7 +53,7 @@ network (smaller than the page when the server sent it gzipped); layout is the t
 view took to parse and lay the page out. It does that away from the window's own thread, so the
 window keeps answering meanwhile; the line is written when the page appears.
 
-## Pictures
+### Pictures
 
 The text comes first. Once the page is laid out, its pictures are fetched in page order, two at
 a time, each shrunk to fit the window and dithered for the card's 256 colors. The status line
@@ -70,7 +72,7 @@ cached in Nms`.
 **View > Load Images** turns pictures off (every one stays its alt text) or on; turning it on
 loads the page again.
 
-## Forms
+### Forms
 
 Fields in a page work as they look: type in them, tick boxes, pick from lists. Enter in a text
 field or a click on a submit button sends the form: a GET form puts the fields in the address
@@ -78,14 +80,14 @@ field or a click on a submit button sends the form: a GET form puts the fields i
 page, with its own history entry. Back and Forward show a POST answer from memory while it is
 kept; once it is not, and on Reload, the page is loaded again with GET, so nothing is sent twice. Forms that upload files (multipart) send nothing.
 
-## Cookies
+### Cookies
 
 The browser keeps the cookies sites set, and sends them back, for the session. Those with an
 expiry are saved in `/sd/etc/web/cookies.txt` (Netscape/curl format) after each page and when the
 window closes, and read again at the next start. Cookies with no expiry end with the window. With
 no SD card nothing is saved.
 
-## Downloads
+### Downloads
 
 When a page's type is not HTML, plain text or Markdown (a zip, an image, a PDF) and the status is
 not an error, a Save As dialog asks for the file, starting in `/sd` with the name from the address.
@@ -94,7 +96,7 @@ size limit. The status line shows `Downloading ADDRESS... N KB` and then `Saved 
 page you were on stays. Stop (or loading another page) cancels the download and removes the partial
 file. Cancel in the dialog downloads nothing.
 
-## Bookmarks
+### Bookmarks
 
 The **Bookmarks** menu lists the saved pages (the first 30; **More...** opens the full list).
 **Add Bookmark** (Ctrl+B) asks for a name, starting with the page's title, and saves the page's
@@ -106,18 +108,18 @@ Lobsters, Wikipedia, Project Gutenberg, textfiles.com and the first website). De
 is kept: the first change saves the whole list to your file. At most 100. A bookmark to a `gopher://` or
 `gemini://` address opens the matching window.
 
-## Find
+### Find
 
 **Edit > Find...** (Ctrl+F) searches the page's text; **Find Next** (F3) goes on. The status line
 says `Not found: TEXT` when there is no match.
 
-## View Source
+### View Source
 
 **File > View Source** writes the page as it came (after gzip, before layout) to
 `/tmp/web-source-N.html` and opens it in [Notepad](notepad.md). The file is removed when the
 Web window closes.
 
-## Reader view
+### Reader view
 
 Some pages are too heavy for the Ace: tables of layout, menus, advertisements. The **Reader**
 button (or Page > Reader View, Ctrl+R) asks a reader service for the page as Markdown, and shows
@@ -131,7 +133,22 @@ by the Ace (so pages that need your login or cookies are not read, and no cookie
 the service refuses (a rate limit, a blocked site), its own answer is shown. The reader view of
 `about:blank` or of a page that is not `http`/`https` says `No page to read`.
 
-## Menus and keys
+### Settings
+
+In the `[web]` section of the configuration (`config set web.home https://example.org`, see
+[configuration](../../configuration.md)):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `home` | `about:blank` | The page opened with no argument and by the Home button. |
+| `reader` | `https://r.jina.ai/` | The reader service: the page's address is added at the end of this text, and the answer is read as Markdown. |
+| `images` | `yes` | `no` loads no pictures (the same as View > Load Images off). |
+| `search` | `https://html.duckduckgo.com/html/?q=%s` | Where words typed in the address field go: `%s` is replaced by the words, with spaces as `+` and other characters as `%XX`. Without `%s` the words are added at the end. |
+
+The page is drawn by the [Markdown view](../../../developer/gui/ui-view.md), which lists the HTML
+elements it understands.
+
+## Keys
 
 | Item | Key | What it does |
 |---|---|---|
@@ -151,18 +168,3 @@ the service refuses (a rate limit, a blocked site), its own answer is shown. The
 | Edit > Find... / Find Next | Ctrl+F / F3 | Searches the page. |
 | Bookmarks > Add Bookmark | Ctrl+B | Saves the page's address. |
 | Bookmarks > Organize Bookmarks... | | Edits the list. |
-
-## Settings
-
-In the `[web]` section of the configuration (`config set web.home https://example.org`, see
-[configuration](../../configuration.md)):
-
-| Key | Default | Meaning |
-|---|---|---|
-| `home` | `about:blank` | The page opened with no argument and by the Home button. |
-| `reader` | `https://r.jina.ai/` | The reader service: the page's address is added at the end of this text, and the answer is read as Markdown. |
-| `images` | `yes` | `no` loads no pictures (the same as View > Load Images off). |
-| `search` | `https://html.duckduckgo.com/html/?q=%s` | Where words typed in the address field go: `%s` is replaced by the words, with spaces as `+` and other characters as `%XX`. Without `%s` the words are added at the end. |
-
-The page is drawn by the [Markdown view](../../../developer/gui/ui-view.md), which lists the HTML
-elements it understands.

@@ -1,10 +1,10 @@
 # Help
 
+## What it does
+
 Shows this documentation in a window: a tree of pages on the left, the page on
 the right. It reads `/sys/doc` (a copy of the `doc/` folder in the firmware)
 and never changes anything. It is in the Start menu as **Help**.
-
-## Usage
 
 ```
 help [page]
@@ -20,7 +20,9 @@ can't be read, an error box names the reason and the program exits 1.
 
 The window's title is `Help - <page name>`.
 
-## The tree and the page
+## How to use it
+
+### The tree and the page
 
 The tree is the list in the documentation's `README.md`: **Contents** first,
 then one node per link, the top level opened. Click a node, or move to it with
@@ -33,7 +35,7 @@ link and Enter follows it.
 The pages show their pictures (the documentation's `.png` files, shrunk to the
 window's width); a picture that can't be shown leaves its `[alt]` text.
 
-## Links
+### Links
 
 - `#anchor` scrolls the page to that heading.
 - A link to another `.md` page of the documentation shows it and selects its
@@ -42,7 +44,7 @@ window's width); a picture that can't be shown leaves its `[alt]` text.
 - Any other link (`https://...`, a file that isn't a `.md`, a page outside
   `/sys/doc`) gives a box `External link: <target>`; Help doesn't follow it.
 
-## Menus and keys
+## Keys
 
 | Item | Key | What it does |
 |---|---|---|

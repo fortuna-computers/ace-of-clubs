@@ -19,6 +19,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 ## Functions
 
 - [`file_open_path`](#file_open_path)
+- [`file_vfs_detach`](#file_vfs_detach)
 - [`file_open_tty`](#file_open_tty)
 - [`file_open_pty`](#file_open_pty)
 - [`file_open_pipe`](#file_open_pipe)
@@ -43,6 +44,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`file_lseek`](#file_lseek)
 - [`file_stat`](#file_stat)
 - [`file_truncate`](#file_truncate)
+- [`file_sync`](#file_sync)
 - [`file_is_tty`](#file_is_tty)
 - [`file_tty`](#file_tty)
 - [`file_ref`](#file_ref)
@@ -110,6 +112,22 @@ int file_open_path(const char *path, int flags, mode_t mode, file_t **out);
 Open the file at path (absolute) on the VFS. flags and mode are open()'s
 (O_RDONLY, O_CREAT...). Returns 0 and the file (one holder) in *out, or
 the VFS's error: -ENOENT, -EACCES, -ENFILE...; -ENOMEM.
+
+## file_vfs_detach
+
+### Synopsis
+
+```c fragment
+int file_vfs_detach(const char *prefix);
+```
+
+### Description
+
+For a forced unmount: detach every open VFS file whose path is prefix or
+under it. Each one's VFS fd is closed (so its number can be reused) and
+the file is forgotten by later opens; the holders keep their file_t, and
+reads, writes, stat and sync on it give -EIO until they close it.
+Returns how many files were detached.
 
 ## file_open_tty
 
@@ -479,6 +497,21 @@ int file_truncate(file_t *f, off_t length);
 Cut or extend (with zeros) a file to length bytes, like ftruncate(); the
 position stays. Only VFS files and temporary files (file_open_tmp) can:
 others give -EINVAL, as does a negative length. Returns 0 or -errno.
+
+## file_sync
+
+### Synopsis
+
+```c fragment
+int file_sync(file_t *f);
+```
+
+### Description
+
+Write what is buffered for f to the card, like fsync(). VFS files flush
+FatFs's cache; temporary files and directories have nothing to flush (0).
+Others (terminals, pipes, sockets...) give -EINVAL, as POSIX says.
+Returns 0 or -errno.
 
 ## file_is_tty
 

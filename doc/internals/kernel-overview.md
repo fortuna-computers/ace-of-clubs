@@ -14,7 +14,8 @@ loader for programs compiled to ELF files.
      proc   loader   mem   file   fs   ipc   tty/terminal
      net    clock    config  gfx   kshell   lib   audio
   -----------------------------------------------------------------
-  drivers   tty (UART0)  sd  gpu (SPI2)  ds1307  i2c
+  drivers   tty (UART0)  pty  sd (SPI3)  gpu (SPI2)  ds1307  i2c
+            temp  i2s_out
   -----------------------------------------------------------------
   ESP-IDF (FreeRTOS, lwIP, mbedTLS, FatFs, VFS)      the chip
 ```
@@ -40,6 +41,8 @@ only that process.
 | `gfx` | the graphics card's byte stream for programs | [kernel-gfx](modules/kernel-gfx.md) |
 | `kshell` | the stop-the-world monitor | [kshell](../user/kshell.md), [kernel-kshell](modules/kernel-kshell.md) |
 | `lib` | UTF-8 and path helpers | [kernel-lib](modules/kernel-lib.md) |
+
+The drivers have a page each: [Kernel drivers](drivers/README.md).
 
 The source layout is in [Build system](build.md): public module interfaces are
 headers in `kernel/` and `kernel/drivers/`; each module's sources are in

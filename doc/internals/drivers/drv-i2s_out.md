@@ -27,6 +27,9 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`i2s_out_speaker`](#i2s_out_speaker)
 - [`i2s_out_speaker_on`](#i2s_out_speaker_on)
 - [`i2s_out_stats`](#i2s_out_stats)
+- [`i2s_out_set_format`](#i2s_out_set_format)
+- [`i2s_out_restore_format`](#i2s_out_restore_format)
+- [`i2s_out_write_raw`](#i2s_out_write_raw)
 
 ## Types and constants
 
@@ -44,7 +47,15 @@ typedef struct {
     uint32_t timeouts;   // writes that gave up after 1 s
     uint32_t slot_bits;  // the I2S slot width on the wire
     uint32_t rate;       // frames a second
+    uint32_t data_bits;  // the sample width the driver sends (16 by default)
+    uint32_t fmt;        // an i2s_out_fmt_t (Philips by default)
 } i2s_out_stats_t;
+```
+
+Frame formats for the diagnostic calls (i2s_out_set_format()).
+
+```c fragment
+typedef enum { I2S_OUT_PHILIPS, I2S_OUT_MSB, I2S_OUT_PCM } i2s_out_fmt_t;
 ```
 
 ## i2s_out_init
@@ -117,3 +128,48 @@ void i2s_out_stats(i2s_out_stats_t *out);
 ### Description
 
 Copy the counters out. All zero before i2s_out_init(). out NULL does nothing.
+
+## i2s_out_set_format
+
+### Synopsis
+
+```c fragment
+esp_err_t i2s_out_set_format(int slot_bits, int data_bits, i2s_out_fmt_t fmt);
+```
+
+### Description
+
+Diagnostic, kshell only (`audio sweep`): change the frame format.
+slot_bits 16, 24 or 32 (the BCK width of one channel), data_bits 16, 24 or
+32 with data_bits <= slot_bits, else ESP_ERR_INVALID_ARG. The channel is
+stopped and restarted. While the data is not 16-bit Philips, i2s_out_write()
+refuses with ESP_ERR_INVALID_STATE, so the mixer never sends 16-bit frames
+into another format. ESP_ERR_INVALID_STATE before i2s_out_init().
+
+## i2s_out_restore_format
+
+### Synopsis
+
+```c fragment
+esp_err_t i2s_out_restore_format(void);
+```
+
+### Description
+
+Diagnostic, kshell only: put back the format of the current speaker setting
+(16-bit data in 16-bit slots with the speaker on, 32-bit slots off).
+
+## i2s_out_write_raw
+
+### Synopsis
+
+```c fragment
+esp_err_t i2s_out_write_raw(const void *buf, size_t nframes);
+```
+
+### Description
+
+Diagnostic, kshell only: queue nframes of interleaved stereo frames exactly
+as they are, in the current data width (int16 for 16 bits, 3 packed bytes for 24,
+int32 for 32), with no mixdown. Same blocking, lock and errors as
+i2s_out_write().

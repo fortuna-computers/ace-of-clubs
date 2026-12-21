@@ -23,6 +23,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`mem_list_bytes`](#mem_list_bytes)
 - [`mem_free_all`](#mem_free_all)
 - [`mem_heap_free_split`](#mem_heap_free_split)
+- [`mem_heap_info`](#mem_heap_info)
 
 ## Types and constants
 
@@ -147,3 +148,17 @@ void mem_heap_free_split(mem_kind_t kind, size_t small_below, size_t *small, siz
 The free bytes of kind's heap, split by walking its blocks: *small gets
 the free blocks under small_below bytes (too small for most requests: the
 heap's fragmentation), *big the rest. Locks the heap while it walks.
+
+## mem_heap_info
+
+### Synopsis
+
+```c fragment
+typedef struct { size_t total, free, largest, min_free; } mem_heap_info_t;
+void mem_heap_info(mem_kind_t kind, mem_heap_info_t *out);
+```
+
+### Description
+
+ESP-IDF's heap for one kind, as it is now (the numbers can be stale by
+the time the caller reads them). MEM_FAST_RESERVE is not subtracted.

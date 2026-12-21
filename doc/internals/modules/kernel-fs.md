@@ -19,6 +19,7 @@ Kernel-internal interface (not available to programs; programs use the calls in 
 - [`fs_partitions`](#fs_partitions)
 - [`fs_mount_root`](#fs_mount_root)
 - [`fs_mount_rom`](#fs_mount_rom)
+- [`fs_rom_error`](#fs_rom_error)
 - [`fs_rom_image_size`](#fs_rom_image_size)
 - [`fs_mount_sd`](#fs_mount_sd)
 - [`fs_sd_mounted`](#fs_sd_mounted)
@@ -115,6 +116,19 @@ esp_err_t fs_mount_rom(void);
 
 Mount the ROM disk at /sys. Done once at boot; it stays mounted.
 ESP_ERR_INVALID_STATE: already mounted.
+
+## fs_rom_error
+
+### Synopsis
+
+```c fragment
+const char *fs_rom_error(void);
+```
+
+### Description
+
+Why fs_mount_rom() refused ("ROM image refused: image built for API 2,
+kernel has API 1: run make flash"); "" if it did not.
 
 ## fs_rom_image_size
 

@@ -18,7 +18,6 @@ computer talks to it over **SPI**, and it has three kinds of use:
   images, fonts, windows) and receives **events** (keyboard, mouse, Expose, window
   changes). This is the mode the window manager uses. A single-buffer or
   double-buffer framebuffer is available, and screenshots can be read back.
-- **Games mode** (planned).
 
 Commands are a byte for the opcode and its own parameters; multi-byte values are
 little endian. Most commands have no reply; the card only sends info answers,
@@ -44,8 +43,7 @@ chunks, with `BUSY` for flow control and `IRQ` to wait for events, and can
 resynchronize the card. The effective speed is about 150 KB/s, which is what limits
 drawing.
 
-The clock starts at the one the card advertises in its info answer (1200 kHz
-today). The setting `gpu.clock_khz` ([configuration](../user/configuration.md))
+The clock starts at the one the card advertises in its info answer. The setting `gpu.clock_khz` ([configuration](../user/configuration.md))
 overrides it at boot, after the SD card is mounted; kshell's `gpu clock KHZ`
 changes it for the current boot. `BUSY` guards the card's command queue, not its
 SPI receive FIFO: a clock the card's receiver cannot keep up with loses bytes and
@@ -79,8 +77,8 @@ Exactly one owner at a time, by mode:
 
 ## Protocol 7: the setup menu and event 12
 
-The setup menu came with protocol 7 (the vendored client in
-`sdk/fortuna_client/`, `FC_PROTOCOL_VERSION`, is now 8). Ctrl+F12 opens the card's own setup menu in graphics and
+Ctrl+F12 (protocol 7 and later; the vendored client in `sdk/fortuna_client/` speaks
+protocol 8, `FC_PROTOCOL_VERSION`) opens the card's own setup menu in graphics and
 GUI modes (monitor aspect 4:3 or 16:9, keyboard layout); the keys never reach the
 computer while it is open. When it closes with a different aspect the card sends
 event 12, "aspect ratio changed" (`FC_EV_ASPECT_CHANGED`: the new aspect), after

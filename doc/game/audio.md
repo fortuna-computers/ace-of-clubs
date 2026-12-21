@@ -3,7 +3,7 @@
 The game library plays sound through the system's synthesizer: a beep and
 synthesized effects (sfx) and music written in MML, declared in
 [game.h](game-h.md). Samples (WAV, MP3, XM, MOD files) are played through the kernel's PCM
-stream, and music can be a file streamed from disk. Lua comes in a later release of the library. Compile with the game
+stream, and music can be a file streamed from disk. In Lua the same calls are `game.audio` ([Games in Lua](game-lua.md#gameaudio)). Compile with the game
 library as usual; nothing else is needed.
 
 ## Functions

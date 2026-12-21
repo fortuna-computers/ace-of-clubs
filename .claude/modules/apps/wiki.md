@@ -69,5 +69,10 @@ as cleaned HTML in `ui_view`. Also two SDK pieces it brings in: the vendored JSO
     cleaned HTML kept in memory (1 MB in all) for an instant Back.
   - **Links:** article links open in `wiki`; red links and `File:` links are not followed
     (status line); other links go to `/sys/wm/web URL` when installed (the RSS rule).
+  - **Pictures as built (17.15e, 2026-12-21):** the picture fetcher is parallel 2 (as planned).
+    A failed `ui_view_set_image` (ENOSPC, over the view's 192 KB) already answers the request, so
+    no `ui_view_image_failed` follows it (it was logged "already answered"). `images N in N ms`
+    is its own stderr line, written when the last picture is in, because pictures arrive after
+    the page's timing line. A cached picture is the conversion for the first box it was asked for.
 
 ## Open questions

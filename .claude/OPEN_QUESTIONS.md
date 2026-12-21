@@ -309,3 +309,9 @@ Provisional choices made in code or tests, waiting for a decision.
 
 ## CP/M: files found on the program's drive (18.8.1)
 - Provisional. `_ace_open` (`programs/sh/cpm/runcpm/disk.h`, called from `cpm.h` F_OPEN): an open that fails on the default drive (FCB drive 0 or the default drive named: WordStar and SuperCalc name it) is retried on the drive the program was loaded from (`ace_prog_drive`, set in `_ccp_search`), and the FCB's drive is left set to it. Needed because the start drive is E: and the programs' overlays and data are on A:-D:. Risks: a program that probes for a file on E: to decide whether to create it may find the same name on the ROM drive. Hi-Tech C is the exception that is not covered: its driver and `$EXEC` name `A:` themselves, so its files are all on A:. Confirm by using the programs.
+
+## Wiki pictures and view loading (17.15e, 18.16.5)
+- **The view's 192 KB picture budget.** `wiki Cat` asks for 7 pictures and 2 stay `[alt]` (ENOSPC). Provisional: leave it; smaller boxes or a bigger budget is a `ui_view` decision (`sdk/ui/view/`).
+- **Open sockets are not counted.** The 24 sockets / 40 files split cannot be sized from a measurement until `net_sock_open`/`net_sock_close` count them (`kernel/net.h`).
+- **`ui_view_load_html` memory (18.16.5a).** The load copies the text, so old page + copy + new page are in memory at once (a 1 MB page failed with ENOMEM once in `uitest`); `ui_exit` with a job pending leaves the pending count stale (`sdk/ui/view/view_worker.c`; no program does that). Install and destroy block for up to one relayout (18.16.5b).
+- **wiki's JSON parse and clean stay on the main thread** (0.8 s on Brazil): the next suspect if the 18.11.1 hang returns.

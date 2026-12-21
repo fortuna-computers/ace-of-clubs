@@ -94,7 +94,20 @@ int main(void)
 
     // Protocol-relative URLs.
     EQ("<img src=\"//upload.wikimedia.org/a.png\" srcset=\"//u/a.png 1.5x, //u/b.png 2x\" alt=\"//x\">",
-       "<img src=\"https://upload.wikimedia.org/a.png\" srcset=\"https://u/a.png 1.5x, https://u/b.png 2x\" alt=\"//x\">");
+       "<img src=\"https://upload.wikimedia.org/a.png\" alt=\"//x\">");
+    // srcset: the widest candidate that fits WIKI_IMG_MAX_W, from the 1x width; srcset is dropped.
+    EQ("<img src=\"//u/a.png\">", "<img src=\"https://u/a.png\">");                       // 1x only
+    EQ("<img src=\"//u/a.png\" width=\"220\" srcset=\"//u/b.png 1.5x, //u/c.png 2x\" alt=\"a b\">",
+       "<img src=\"https://u/c.png\" width=\"220\" alt=\"a b\">");                          // 2x = 440 fits
+    EQ("<img src=\"/a.png\" width=\"300\" srcset=\"/b.png 1.5x, /c.png 2x\">",
+       "<img src=\"/c.png\" width=\"300\">");                                              // 2x = 600 fits
+    EQ("<img src=\"/a.png\" width=\"400\" srcset=\"/b.png 1.5x, /c.png 2x\">",
+       "<img src=\"/b.png\" width=\"400\">");                                              // 1.5x = 600 fits
+    EQ("<img src=\"/a.png\" width=\"500\" srcset=\"/b.png 1.5x, /c.png 2x\">",
+       "<img src=\"/a.png\" width=\"500\">");                                              // none fits: src
+    EQ("<img src=\"/a.png\" srcset=\"/b.png 1.5x\">", "<img src=\"/a.png\">");           // no width: src
+    EQ("<img src=\"/a.png\" width=\"100\" srcset=\"/b,1.png 2x\">", "<img src=\"/b,1.png\" width=\"100\">");
+    EQ("<img src=\"/a.png\" width=\"100\" srcset=\"/b.png 300w, /c.png 700w\"/>", "<img src=\"/b.png\" width=\"100\"/>");
     EQ("<a href='//en.wikipedia.org/x'>l</a><a href=\"/wiki/A\">m</a><a href=\"https://x/\">n</a>",
        "<a href='https://en.wikipedia.org/x'>l</a><a href=\"/wiki/A\">m</a><a href=\"https://x/\">n</a>");
 

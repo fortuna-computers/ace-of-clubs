@@ -338,6 +338,89 @@ static void put_tag(buf *b, const tag *t)
     put(b, done, (size_t)(t->end - done));
 }
 
+// The picture source for an img whose 1x width is w (px): the widest srcset candidate whose width
+// (w * its "Nx", or its "Nw") is at most WIKI_IMG_MAX_W, with its length in *len; NULL when none
+// fits or the srcset has no usable candidate (the caller keeps src).
+static const char *pick_srcset(const char *set, size_t slen, int w, size_t *len)
+{
+    const char *best = NULL;
+    double best_w = 0;
+    const char *p = set, *end = set + slen;
+    while (p < end) {
+        while (p < end && (is_ws(*p) || *p == ','))
+            p++;
+        const char *url = p;
+        while (p < end && !is_ws(*p))
+            p++;
+        size_t ul = (size_t)(p - url);
+        while (ul > 0 && url[ul - 1] == ',')   // "url," with no descriptor
+            ul--;
+        while (p < end && is_ws(*p))
+            p++;
+        const char *d = p;
+        while (p < end && *p != ',')
+            p++;
+        size_t dl = (size_t)(p - d);
+        while (dl > 0 && is_ws(d[dl - 1]))
+            dl--;
+        if (ul == 0 || dl == 0 || dl >= 16)
+            continue;
+        char num[16];
+        memcpy(num, d, dl);
+        num[dl - 1] = '\0';   // the unit's letter
+        double v = atof(num);
+        double cw = d[dl - 1] == 'x' ? v * w : d[dl - 1] == 'w' ? v : 0;
+        if (cw > 0 && cw <= WIKI_IMG_MAX_W && cw > best_w) {
+            best = url;
+            best_w = cw;
+            *len = ul;
+        }
+    }
+    return best;
+}
+
+// An img with a srcset: the same tag with src set to the picture to fetch and no srcset.
+static void put_img(buf *b, const tag *t)
+{
+    size_t sl = 0, wl = 0, pl = 0;
+    const char *set = attr_of(t, "srcset", &sl);
+    const char *wv = attr_of(t, "width", &wl);
+    int w = 0;
+    if (wv != NULL && wl < 12) {
+        char num[12];
+        memcpy(num, wv, wl);
+        num[wl] = '\0';
+        w = atoi(num);
+    }
+    const char *pick = w > 0 ? pick_srcset(set, sl, w, &pl) : NULL;
+    const char *cur = first_attr(t);
+    put(b, t->start, (size_t)(cur - t->start));
+    attr a;
+    while (next_attr(t, &cur, &a)) {
+        if (a.nlen == 6 && strncasecmp(a.name, "srcset", 6) == 0)
+            continue;
+        put(b, " ", 1);
+        if (a.nlen == 3 && strncasecmp(a.name, "src", 3) == 0 && pick != NULL) {
+            put(b, "src=\"", 5);
+            if (pick[0] == '/' && pl > 1 && pick[1] == '/')
+                put(b, "https:", 6);
+            put(b, pick, pl);
+            put(b, "\"", 1);
+            continue;
+        }
+        const char *aend = cur;   // after the closing quote
+        // Protocol-relative src: https.
+        if (a.nlen == 3 && strncasecmp(a.name, "src", 3) == 0 && a.vlen > 1 && a.val[0] == '/' && a.val[1] == '/') {
+            put(b, a.name, (size_t)(a.val - a.name));
+            put(b, "https:", 6);
+            put(b, a.val, (size_t)(aend - a.val));
+        } else {
+            put(b, a.name, (size_t)(aend - a.name));
+        }
+    }
+    put(b, cur, (size_t)(t->end - cur));
+}
+
 // A math element: its fallback image's alt text stands for it. false: no image to take it from.
 static bool put_math(buf *b, const tag *t, const char *end, const char **after)
 {
@@ -436,7 +519,11 @@ char *wiki_clean(const char *html, size_t len, const char *lang, size_t *out_len
             }
             // The end was not found: keep the element.
         }
-        put_tag(&b, &t);
+        size_t sl;
+        if (strcmp(t.name, "img") == 0 && attr_of(&t, "srcset", &sl) != NULL)
+            put_img(&b, &t);
+        else
+            put_tag(&b, &t);
     }
     if (b.bad) {
         free(b.p);

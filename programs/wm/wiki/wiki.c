@@ -24,12 +24,14 @@
 
 #include "http_fetch.h"
 #include "http_pool.h"
+#include "image.h"
 #include "ui.h"
 #include "ui_view.h"
 #include "wiki_api.h"
 #include "wiki_cache.h"
 #include "wiki_clean.h"
 #include "wiki_hist.h"
+#include "wiki_imgcache.h"
 #include "wiki_options.h"
 #include "wiki_sections.h"
 #include "wiki_tabs.h"
@@ -43,6 +45,9 @@
 #define SUGGEST_MIN 2          // characters before suggestions are asked for
 #define FETCH_MAX (4 << 20)    // an answer is cut at 4 MB
 #define SECTION_MS 250         // how often the shown article is checked for sections to load
+#define IMG_FETCH_MAX (1 << 20)   // a picture is cut at 1 MB
+#define IMG_PER_PAGE 40        // pictures asked for in one article; the rest stay [alt]
+#define IMG_URL_MAX 512
 #define TAB_LABEL_CHARS 22     // a tab's text is cut to this many characters
 
 #define HID_BACKSPACE 0x2A
@@ -61,7 +66,8 @@ enum { TAG_ARTICLE = 1, TAG_SUGGEST = 2, TAG_SEARCH = 3, TAG_RANDOM = 4, TAG_OUT
 
 enum {
     M_BACK = 1, M_FORWARD, M_FIND, M_FINDNEXT, M_COPYLINK, M_WEB, M_QUIT, M_COPY, M_SELALL, M_CONTENTS,
-    M_RANDOM, M_LANG_EN, M_LANG_PT, M_OPTIONS, M_NEWTAB, M_CLOSETAB, M_NEXTTAB, M_PREVTAB, M_SELTAB, M_THEME
+    M_RANDOM, M_LANG_EN, M_LANG_PT, M_OPTIONS, M_NEWTAB, M_CLOSETAB, M_NEXTTAB, M_PREVTAB, M_SELTAB, M_THEME,
+    M_IMAGES
 };
 
 // What the left list shows.
@@ -104,6 +110,20 @@ static struct {
     } load;
     ui_find_req find;
     bool has_find;
+    // Pictures (17.15e): a second fetcher, the pictures asked for and not yet answered, and the
+    // converted ones kept by URL.
+    http_fetcher *imgs;
+    int img_fd;
+    wiki_imgcache *img_cache;
+    struct img_wait {
+        int index;            // the view's request id
+        int job;              // the fetch (one per URL; its tag)
+        int max_w, max_h;
+        char url[IMG_URL_MAX];
+    } img_wait[IMG_PER_PAGE];
+    int img_nwait, img_job;
+    int img_queued, img_done;   // this article: downloads started, finished
+    long long img_t0;
 } app;
 
 // ---- Helpers ------------------------------------------------------------------------------------
@@ -208,6 +228,7 @@ static void send_menu(void)
         { 1, 0, M_SELALL, WM_MOD_CTRL, 'a', "Select All" },
         { 0, 0, 0, 0, 0, "View" },
         { 1, app.show_list ? WM_MENU_CHECKED : 0, M_CONTENTS, 0, 0, "Contents Pane" },
+        { 1, app.opts.images ? WM_MENU_CHECKED : 0, M_IMAGES, 0, 0, "Images" },
         { 1, 0, M_THEME, 0, 0, "Theme..." },
         { 1, WM_MENU_SEPARATOR, 0, 0, 0, NULL },
         { 1, (en ? WM_MENU_CHECKED : 0) | (can_switch ? 0 : (en ? 0 : WM_MENU_DISABLED)), M_LANG_EN, 0, 0, "English" },
@@ -392,8 +413,138 @@ static int set_html(const wiki_tab *t, const char *html, size_t len)
     }
 }
 
+// ---- Pictures -----------------------------------------------------------------------------------
+
+// A new page replaces the old one: its pictures are no longer wanted (the downloads stop; the
+// cache keeps what arrived). Not for a page rebuilt with more sections, whose requests come again.
+static void images_new_page(void)
+{
+    http_fetch_clear(app.imgs);
+    app.img_nwait = 0;
+    app.img_queued = app.img_done = 0;
+    app.img_t0 = 0;
+}
+
+// The absolute URL of a picture src (https: was made explicit by wiki_clean). false: not one we fetch.
+static bool image_url(const char *src, char *url, size_t size)
+{
+    int n;
+    if (strncmp(src, "https://", 8) == 0 || strncmp(src, "http://", 7) == 0)
+        n = snprintf(url, size, "%s", src);
+    else if (strncmp(src, "//", 2) == 0)
+        n = snprintf(url, size, "https:%s", src);
+    else if (src[0] == '/')
+        n = snprintf(url, size, "https://%s.wikipedia.org%s", app.tab->lang, src);
+    else
+        return false;
+    return n > 0 && (size_t)n < size;
+}
+
+static void on_image(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)event;
+    (void)user;
+    const ui_view_image_req *r = arg;
+    char url[IMG_URL_MAX];
+    if (!app.opts.images || !image_url(r->src, url, sizeof url)) {
+        ui_view_image_failed(w, r->index);
+        return;
+    }
+    size_t n;
+    const void *fvb = wiki_imgcache_get(app.img_cache, url, &n);
+    if (fvb != NULL) {
+        ui_view_set_image(w, r->index, fvb, n);   // a failure (ENOSPC: over the view's budget) answers too: [alt]
+        return;
+    }
+    int job = -1;   // the same URL already on its way: share its download
+    for (int i = 0; i < app.img_nwait; i++)
+        if (strcmp(app.img_wait[i].url, url) == 0)
+            job = app.img_wait[i].job;
+    if (app.img_nwait >= IMG_PER_PAGE || (job < 0 && app.img_queued >= IMG_PER_PAGE)) {
+        ui_view_image_failed(w, r->index);
+        return;
+    }
+    if (job < 0) {
+        job = ++app.img_job;
+        if (http_fetch_add(app.imgs, url, job) != 0) {
+            fprintf(stderr, "wiki: image %s: %s\n", url, strerror(errno));
+            ui_view_image_failed(w, r->index);
+            return;
+        }
+        if (app.img_queued++ == 0)
+            app.img_t0 = now_ms();
+    }
+    struct img_wait *q = &app.img_wait[app.img_nwait++];
+    q->index = r->index;
+    q->job = job;
+    q->max_w = r->max_w;
+    q->max_h = r->max_h;
+    snprintf(q->url, sizeof q->url, "%s", url);
+}
+
+// A picture arrived: convert it once per box asked for, show it, keep the first conversion.
+static void got_image(const http_fetch_result *r)
+{
+    const char *url = NULL;
+    for (int i = 0; i < app.img_nwait && url == NULL; i++)
+        if (app.img_wait[i].job == r->tag)
+            url = app.img_wait[i].url;
+    if (url == NULL)
+        return;
+    const char *why = r->status != 200 ? (r->status == 0 ? r->err : "HTTP error") : r->truncated ? "over 1 MB" : "";
+    int iw = 0, ih = 0;
+    bool cached = false;
+    for (int i = 0; i < app.img_nwait; i++) {
+        struct img_wait *q = &app.img_wait[i];
+        if (q->job != r->tag)
+            continue;
+        void *fvb = NULL;
+        size_t fn = 0;
+        int pw = 0, ph = 0;
+        if (why[0] == '\0' && img_info(r->body, r->len, &iw, &ih) == 0
+            && img_convert(r->body, r->len, q->max_w < iw ? q->max_w : iw, q->max_h < ih ? q->max_h : ih,
+                           ui_color(UI_COLOR_FIELD), IMG_DITHER_FS, &fvb, &fn, &pw, &ph) == 0) {
+            ui_view_set_image(app.view, q->index, fvb, fn);   // a failure answers too: [alt]
+            if (!cached) {
+                cached = true;
+                wiki_imgcache_put(app.img_cache, url, fvb, fn);   // takes fvb
+            } else {
+                free(fvb);
+            }
+        } else {
+            if (why[0] == '\0')
+                why = strerror(errno);
+            ui_view_image_failed(app.view, q->index);
+        }
+        q->job = 0;   // answered
+    }
+    if (why[0] != '\0')
+        fprintf(stderr, "wiki: image %s: %s\n", url, why);
+    int keep = 0;   // drop the answered entries
+    for (int i = 0; i < app.img_nwait; i++)
+        if (app.img_wait[i].job != 0)
+            app.img_wait[keep++] = app.img_wait[i];
+    app.img_nwait = keep;
+    app.img_done++;
+    if (app.img_nwait == 0 && app.img_done > 0)
+        fprintf(stderr, "wiki: images %d in %lld ms\n", app.img_done, now_ms() - app.img_t0);
+}
+
+static void on_images(int fd, short revents, void *user)
+{
+    (void)fd;
+    (void)revents;
+    (void)user;
+    http_fetch_result r;
+    while (http_fetch_next(app.imgs, &r)) {
+        got_image(&r);
+        free(r.body);
+    }
+}
+
 static void view_message(const char *md)
 {
+    images_new_page();
     ui_view_set_markdown(app.view, md, strlen(md));   // drops a page being laid out
     app.load.on = false;
     fill_contents();
@@ -440,6 +591,7 @@ static void show_page(wiki_tab *t, const char *title, bool search, const char *d
     int old_scroll = 0;
     if (shown) {
         old_scroll = ui_view_scroll(app.view);   // where the page being left stays
+        images_new_page();
         if (set_html(t, html, len) < 0) {
             status("Can't show %s: %s", title, strerror(errno));
             return;
@@ -1324,6 +1476,20 @@ static void open_selection_in_new_tab(void)
         status("Nothing to open from this list");
 }
 
+// View > Images: for this session (Options saves it). Turning it on shows the page again so its
+// pictures are asked for.
+static void toggle_images(void)
+{
+    app.opts.images = !app.opts.images;
+    send_menu();
+    if (!app.opts.images || app.tab->kind == K_NONE || app.tab->loading)
+        return;
+    wiki_entry *e = wiki_hist_cur(&app.tab->hist);
+    if (e != NULL)
+        e->scroll = ui_view_scroll(app.view);
+    show_tab();
+}
+
 static void on_menu(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w;
@@ -1356,6 +1522,7 @@ static void on_menu(ui_widget *w, int event, void *arg, void *user)
         ui_widget_edit(ui_window_focused(app.win) == app.search ? app.search : app.view, UI_EDIT_SELECT_ALL);
         break;
     case M_CONTENTS: show_contents_pane(!app.show_list); break;
+    case M_IMAGES: toggle_images(); break;
     case M_RANDOM: random_article(); break;
     case M_NEWTAB: new_tab(); break;
     case M_CLOSETAB: close_tab(app.tabs.cur); break;
@@ -1538,6 +1705,7 @@ static bool build(void)
     ui_on(app.list, UI_ACTIVATE, on_list_activate, NULL);
     ui_on(app.view, UI_LINK, on_link, NULL);
     ui_on(app.view, UI_LOADED, on_loaded, NULL);
+    ui_on(app.view, UI_IMAGE, on_image, NULL);
     ui_on(app.tabbar, UI_CHANGED, on_tabs, NULL);
     ui_on(app.tabbar, UI_TAB_CLOSE, on_tabs, NULL);
     ui_on(app.split, UI_SPLIT_LAYOUT, on_split, NULL);
@@ -1567,9 +1735,11 @@ int main(int argc, char **argv)
     snprintf(app.last_lang, sizeof app.last_lang, "%s", app.opts.lang);
     wiki_tabs_init(&app.tabs);
     wiki_cache_init(&app.cache);
+    app.img_cache = wiki_imgcache_new(WIKI_IMGCACHE_BYTES);
     app.pool = http_pool_new(4, 60);
     app.fetch = http_fetcher_new(app.pool, 2, FETCH_MAX, WIKI_USER_AGENT, &app.msg_fd);
-    if (app.fetch == NULL) {
+    app.imgs = app.pool != NULL ? http_fetcher_new(app.pool, 2, IMG_FETCH_MAX, WIKI_USER_AGENT, &app.img_fd) : NULL;
+    if (app.fetch == NULL || app.imgs == NULL || app.img_cache == NULL) {
         fprintf(stderr, "wiki: can't start the fetcher: %s\n", strerror(errno));
         ui_exit();
         return 1;
@@ -1586,6 +1756,7 @@ int main(int argc, char **argv)
         return 1;
     }
     ui_watch_fd(app.msg_fd, POLLIN, on_fetch, NULL);
+    ui_watch_fd(app.img_fd, POLLIN, on_images, NULL);
     ui_view_set_markdown(app.view, HINT, sizeof HINT - 1);
     update_ui();
     ui_widget_focus(app.search);
@@ -1599,6 +1770,8 @@ int main(int argc, char **argv)
     }
     ui_run();
     http_fetcher_free(app.fetch);
+    http_fetcher_free(app.imgs);
+    wiki_imgcache_free(app.img_cache);
     http_pool_free(app.pool);
     wiki_cache_free(&app.cache);
     wiki_tabs_free(&app.tabs);

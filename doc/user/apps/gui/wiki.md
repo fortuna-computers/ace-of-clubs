@@ -39,7 +39,7 @@ config set wiki lang pt
   Enter in the box opens what you typed as a title (the first letter may be lower case). Esc
   closes the suggestions and brings the contents back.
 - **Contents** (left): the article's headings, indented by level; a click scrolls to one.
-  View > Contents Pane hides it; View > Theme... sets the colors, font, margin and spacing of the article ([text themes](../../text-themes.md)); the bar between the panes moves.
+  View > Contents Pane hides it; View > Images turns pictures off or on; View > Theme... sets the colors, font, margin and spacing of the article ([text themes](../../text-themes.md)); the bar between the panes moves.
 - **Article** (right): links open another article in the same window; `#section` links scroll;
   red links and pages outside the articles (File:, Category:, Special:, ...) say "Not followed" on
   the status line; any other link opens in the web browser
@@ -69,7 +69,7 @@ config set wiki lang pt
   language link, as a new history entry. It is greyed out when the article has no such version;
   with no article open (or a results page) it only changes the language of the next search.
 - **Wiki > Options**: the language at start, how articles load (whole, or section by section) and
-  pictures (shown greyed out: they come later). Saved in `[wiki]` as `lang`, `load` and `images`;
+  whether pictures are shown. Saved in `[wiki]` as `lang`, `load` and `images`;
   the load mode applies to the next article opened.
 - **Section by section** (`load = sections`): a long article opens with only its lead. The
   contents list shows every section from the start; each level-2 section is a heading with a
@@ -81,9 +81,20 @@ config set wiki lang pt
   what is loaded: when it finds nothing and sections are missing, the status line says how many.
   The loaded parts stay in the article cache with the rest of the article. References, External
   links and the other source-list sections are left out, as in the whole mode.
+- **Pictures** (`images = 1`, the default; View > Images turns them off or on for the session,
+  Options saves it): a picture downloads when it comes within a window height of the visible part,
+  two at a time, at most 40 per article (the rest stay as their alternative text). Of the sizes
+  Wikipedia offers for a picture (its `srcset`), the widest that is at most 600 pixels wide is
+  taken; a picture is never enlarged, and it is dithered to the card's 16 colors. The window has
+  192 KB of the card's memory for pictures: once it is full, the later ones show as their
+  alternative text. Pictures in tables (the infobox) are never fetched. The last 512 KB of
+  converted pictures are kept, so Back, Forward and other tabs show them without a download. A
+  picture that fails (an HTTP error, over 1 MB, a format the image library does not read) shows
+  its alternative text and writes `wiki: image URL: REASON` on stderr; when the last picture of a
+  page is in, stderr gets `wiki: images N in N ms`.
 - **Status line**: what is loading, "No article named TITLE" when there is none, or an error.
 
-Pictures show as their alternative text. The article is cleaned before it is shown: edit links,
+The article is cleaned before it is shown: edit links,
 reference marks and lists, navigation boxes, maintenance boxes and the sections that only list
 sources (References, Notes, External links, Further reading, Bibliography, Sources, Citations;
 in Portuguese Referências, Notas, Ligações externas, Bibliografia, Leitura adicional, Fontes)

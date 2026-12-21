@@ -489,6 +489,10 @@ TESTS += test_wiki_cache
 test_wiki_cache_SRC   = ../programs/wm/wiki/test/test_wiki_cache.c ../programs/wm/wiki/wiki_cache.c ../programs/wm/wiki/wiki_sections.c ../programs/wm/wiki/wiki_clean.c
 test_wiki_cache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki
 
+TESTS += test_wiki_imgcache
+test_wiki_imgcache_SRC   = ../programs/wm/wiki/test/test_wiki_imgcache.c ../programs/wm/wiki/wiki_imgcache.c
+test_wiki_imgcache_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki
+
 TESTS += test_wiki_hist
 test_wiki_hist_SRC   = ../programs/wm/wiki/test/test_wiki_hist.c ../programs/wm/wiki/wiki_hist.c
 test_wiki_hist_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/wiki

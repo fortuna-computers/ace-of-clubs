@@ -5,6 +5,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+// The widest picture, in px, that wiki_clean picks from an img's srcset: the view's text width at
+// the widest window. An img keeps only the one source it picks (src; its srcset is dropped).
+#define WIKI_IMG_MAX_W 600
+
 // html[len] must be NUL. A new NUL-terminated buffer with the cleaned copy of html (len bytes) for an article in lang
 // ("en" or "pt": the language of the section names to drop), its length in *out_len (may be
 // NULL). NULL on out of memory. Anything it cannot match with certainty (an element whose end

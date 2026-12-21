@@ -64,6 +64,14 @@ Behavior: `doc/user/apps/shell/cpm.md` (written by 14.26b).
   ZDE), NSWEEP, F83 Forth and ZCPR3, regardless of license (Andre: abandonware); sources in the
   plan. ZCPR3 is a RunCPM build option (`CCP_ZCPR3`, `runcpm/globals.h:57`) replacing the internal
   CCP: it gets a smoke step and is dropped (and reported) if it does not run.
+- **2026-12-20, Keep the internal CCP (18.8.2b).** (Andre, after the smoke run, `.claude/queue-logs/32.stop`.)
+  ZCPR3 (`CCP_ZCPR3`, RunCPM's bare `CCP-ZCP3.60K`) boots and runs `dir`, MBASIC and `exit`, but finds
+  commands only on the current drive, has no `PATH` (RunCPM ships no Z3 environment or tools) and
+  loses the 18.8.1 command search (A:-D:) and the E: start. Its only gain is the `A0>` prompt.
+- **2026-12-20, CP/M software unpacking (18.8.2a).** (Andre.) Crunched `.lbr` members are decoded by a
+  short Python script DEVELOP writes in its scratchpad and does not commit (a one-time job: the
+  unpacked `.COM` files are what is committed); `.arc`/`.ark` by `nomarch` (Debian package, installed
+  by Andre). VDE is set up for VT100 with its own `VINST` under our `cpm` on the board.
 
 ## Open
 

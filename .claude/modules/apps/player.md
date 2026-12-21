@@ -137,9 +137,17 @@ music player `player`. Behavior: `doc/developer/wav.md` (11.10a),
   and ramping off, the length from a lazy or coarser scan, 22050 Hz if still short. XM stays if a
   typical 8-channel file loads in under 2 s and plays with no missed audio block; otherwise a
   follow-up task removes XM (MOD stays on micromod).
+  **Updated 2026-12-20** (Andre, after the measurements in `.claude/queue-logs/33.stop`): only the
+  cheap fixes (length scan without mixing, single-precision `exp2f`/`sqrtf`, `-O2`; interpolation
+  and ramping stay on). XM stays even though a 32-channel file misses the targets (opens in ~6 s,
+  worst block 7.6 ms against 5.8 ms); no removal task. Lazy length, 22 kHz mixing and a deeper
+  output buffer were not taken.
 
 ## Open
 
+- Heavy (32-channel) XM files still stutter now and then: the worst mixed block (7.6 ms) is over
+  the 5.8 ms budget while the average (4 ms) is under; a deeper output buffer would absorb it
+  (DECISIONS "XM speed (18.4.1)").
 - A Lua binding for `<wav.h>` (and the PCM fd), if a Lua game needs sound.
 - IMA ADPCM decoding (~80 lines) if old game or voice files turn up.
 - MP3 ID3 titles (`TIT2`/`TPE1`) in the player's title, instead of the file name.

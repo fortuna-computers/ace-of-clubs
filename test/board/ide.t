@@ -26,54 +26,67 @@ $ ide idetest
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- the window opens on the folder, and goes with the program
-$ lua -e 'P=require("posix") f=P.open("ide.log","w") w=P.spawn({"/sys/wm/ide","idetest/"},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn ide /sys/wm/ide idetest/
+$ lua /sd/tests/bt.lua wait-window 'idetest - IDE'
 ...
 ~ window \d+: client \d+, .* "idetest - IDE"
 ...
-$ wc -c < ide.log
+$ lua /sd/tests/bt.lua stop ide
+$ lua /sd/tests/bt.lua wait-no-window 'idetest - IDE'
+$ wc -c < ide.err
 ~ \s*0
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- a folder given with ".." is folded: same project title (16.26b)
-$ lua -e 'P=require("posix") f=P.open("ide1b.log","w") w=P.spawn({"/sys/wm/ide","idetest/sub/.."},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn ide1b /sys/wm/ide idetest/sub/..
+$ lua /sd/tests/bt.lua wait-window 'idetest - IDE'
 ...
 ~ window \d+: client \d+, .* "idetest - IDE"
 ...
+$ lua /sd/tests/bt.lua stop ide1b
+$ lua /sd/tests/bt.lua wait-no-window 'idetest - IDE'
 
 # --- no argument: the start pane (title IDE); a folder opened, the recent list
-$ lua -e 'P=require("posix") f=P.open("ide2.log","w") w=P.spawn({"/sys/wm/ide"},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn ide2 /sys/wm/ide
+$ lua /sd/tests/bt.lua wait-window IDE
 ...
 ~ window \d+: client \d+, .* "IDE"
 ...
-$ lua -e 'P=require("posix") f=P.open("ide3.log","w") w=P.spawn({"/sys/wm/ide","idetest"},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua stop ide2
+$ lua /sd/tests/bt.lua wait-no-window IDE
+$ lua /sd/tests/bt.lua spawn ide3 /sys/wm/ide idetest
+$ lua /sd/tests/bt.lua wait-window 'idetest - IDE'
 ...
 ~ window \d+: client \d+, .* "idetest - IDE"
 ...
-$ wc -c < ide2.log
+$ lua /sd/tests/bt.lua stop ide3
+$ lua /sd/tests/bt.lua wait-no-window 'idetest - IDE'
+$ wc -c < ide2.err
 ~ \s*0
-$ wc -c < ide3.log
+$ wc -c < ide3.err
 ~ \s*0
 $ config | grep recent1
 ~ .*recent1.*idetest
 
 # --- a bad [ide] value: the IDE still starts, and the warning on stderr names the key
 $ config set ide.tab_width 99
-$ lua -e 'P=require("posix") f=P.open("ide4.log","w") w=P.spawn({"/sys/wm/ide","idetest"},{stderr=f}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn ide4 /sys/wm/ide idetest
+$ lua /sd/tests/bt.lua wait-window 'idetest - IDE'
 ...
 ~ window \d+: client \d+, .* "idetest - IDE"
 ...
-$ cat ide4.log
+$ lua /sd/tests/bt.lua stop ide4
+$ lua /sd/tests/bt.lua wait-no-window 'idetest - IDE'
+$ cat ide4.err
 ~ ide: \[ide\] tab_width = 99: .*
 $ config unset ide.tab_width
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

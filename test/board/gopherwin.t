@@ -22,24 +22,31 @@ $ gopherwin gopher://127.0.0.1:5300/1/dir
 $ printf 'iWelcome\t\terror.host\t1\r\n1Dir\t/d\t127.0.0.1\t5300\r\n0About\t/a.txt\t127.0.0.1\t5300\r\n.\r\n' > MENU
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- a menu: the title names its URL, the server got the selector
-$ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/1/dir"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+# nc -l has no ready signal
+$ nc -l 5300 < MENU > REQ & sleep 1; lua /sd/tests/bt.lua spawn gw /sys/wm/gopherwin gopher://127.0.0.1:5300/1/dir
+...
+$ lua /sd/tests/bt.lua wait-window '127.0.0.1:5300/1/dir - Gopher'
 ...
 ~ window \d+: client \d+, .* "127\.0\.0\.1:5300/1/dir - Gopher"
 ...
+$ lua /sd/tests/bt.lua stop gw
+$ lua /sd/tests/bt.lua wait-no-window '127.0.0.1:5300/1/dir - Gopher'
 $ od -An -tx1 REQ | tr -d '\n' | tr -s ' '
 ~ \s*2f 64 69 72 0*d 0*a\s*
 $ grep -v "bookmarks: defaults" gw.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/1/dir: \d+ bytes
 
 # --- a refused port: an error line, the window stays
-$ lua -e 'P=require("posix") e=P.open("gw2.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5399/1/x"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn gw2 /sys/wm/gopherwin gopher://127.0.0.1:5399/1/x
+$ lua /sd/tests/bt.lua wait-window Gopher
 ...
 ~ window \d+: client \d+, .* "Gopher"
 ...
+$ lua /sd/tests/bt.lua stop gw2
+$ lua /sd/tests/bt.lua wait-no-window Gopher
 $ grep -v "bookmarks: defaults" gw2.err
 ~ gopherwin: gopher://127\.0\.0\.1:5399/1/x: 127\.0\.0\.1: .*
 $ wm list
@@ -49,10 +56,15 @@ $ wm list
 # starts, shows its page and leaves the file as it was (the menu and its picks are by hand)
 $ printf 'gopher://127.0.0.1:5300/1/dir\tgood\nno tab here\nhttp://bad\tbad\n' > .gopher-bookmarks
 $ HOME=/sd/tmp/bt
-$ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw3.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/1/dir"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+# nc -l has no ready signal
+$ nc -l 5300 < MENU > REQ & sleep 1; lua /sd/tests/bt.lua spawn gw3 /sys/wm/gopherwin gopher://127.0.0.1:5300/1/dir
+...
+$ lua /sd/tests/bt.lua wait-window '127.0.0.1:5300/1/dir - Gopher'
 ...
 ~ window \d+: client \d+, .* "127\.0\.0\.1:5300/1/dir - Gopher"
 ...
+$ lua /sd/tests/bt.lua stop gw3
+$ lua /sd/tests/bt.lua wait-no-window '127.0.0.1:5300/1/dir - Gopher'
 $ grep -v "bookmarks: defaults" gw3.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/1/dir: \d+ bytes
 $ cat .gopher-bookmarks
@@ -69,8 +81,12 @@ $ wc -l < /sys/etc/gopher/bookmarks
 12
 $ mkdir -p /sd/tmp/bt2
 $ HOME=/sd/tmp/bt2
-$ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw6.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/1/dir"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
+# nc -l has no ready signal
+$ nc -l 5300 < MENU > REQ & sleep 1; lua /sd/tests/bt.lua spawn gw6 /sys/wm/gopherwin gopher://127.0.0.1:5300/1/dir
 ...
+$ lua /sd/tests/bt.lua wait-file gw6.err 'bookmarks: defaults from'
+...
+$ lua /sd/tests/bt.lua stop gw6
 $ grep -c 'bookmarks: defaults from /sys/etc/gopher/bookmarks' gw6.err
 1
 $ ls -a /sd/tmp/bt2 | grep gopher-bookmarks; echo $?
@@ -78,25 +94,33 @@ $ ls -a /sd/tmp/bt2 | grep gopher-bookmarks; echo $?
 $ HOME=/sd/home
 
 # --- an image item (17.1g): shown in the window, converted from the bytes fetched
-$ nc -l 5300 < /sd/tests/img.png > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw4.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/I/img.png"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
+# nc -l has no ready signal
+$ nc -l 5300 < /sd/tests/img.png > REQ & sleep 1; lua /sd/tests/bt.lua spawn gw4 /sys/wm/gopherwin gopher://127.0.0.1:5300/I/img.png
 ...
+$ lua /sd/tests/bt.lua wait-file gw4.err 'image 64x48'
+...
+$ lua /sd/tests/bt.lua stop gw4
 $ grep -v "bookmarks: defaults" gw4.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/I/img\.png: \d+ bytes
 gopherwin: image 64x48 -> 64x48
 $ od -An -tx1 REQ | tr -d '\n' | tr -s ' '
 ~ \s*2f 69 6d 67 2e 70 6e 67 0*d 0*a\s*
 # --- a text file served as an image: a message, the window stays
-$ nc -l 5300 < MENU > REQ & sleep 1; lua -e 'P=require("posix") e=P.open("gw5.err","w") w=P.spawn({"/sys/wm/gopherwin", "gopher://127.0.0.1:5300/I/not.png"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+# nc -l has no ready signal
+$ nc -l 5300 < MENU > REQ & sleep 1; lua /sd/tests/bt.lua spawn gw5 /sys/wm/gopherwin gopher://127.0.0.1:5300/I/not.png
+...
+$ lua /sd/tests/bt.lua wait-window '127.0.0.1:5300/I/not.png - Gopher'
 ...
 ~ window \d+: client \d+, .* "127\.0\.0\.1:5300/I/not\.png - Gopher"
 ...
+$ lua /sd/tests/bt.lua stop gw5
+$ lua /sd/tests/bt.lua wait-no-window '127.0.0.1:5300/I/not.png - Gopher'
 $ grep -v "bookmarks: defaults" gw5.err
 ~ gopherwin: gopher://127\.0\.0\.1:5300/I/not\.png: \d+ bytes
 gopherwin: image: not an image this viewer reads
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

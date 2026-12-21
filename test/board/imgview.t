@@ -14,39 +14,52 @@ $ imgview /sd/tests/img.png
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- each format opens: the title names the file, nothing on stderr
-$ lua -e 'P=require("posix") e=P.open("iv.err","w") w=P.spawn({"/sys/wm/imgview", "/sd/tests/img.png"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn imgview0 /sys/wm/imgview /sd/tests/img.png
+$ lua /sd/tests/bt.lua wait-window 'img.png - Image Viewer'
 ...
 ~ window \d+: client \d+, .* "img.png - Image Viewer"
 ...
-$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sd/tests/img.jpg"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua stop imgview0
+$ lua /sd/tests/bt.lua wait-no-window 'img.png - Image Viewer'
+$ lua /sd/tests/bt.lua spawn imgview1 /sys/wm/imgview /sd/tests/img.jpg
+$ lua /sd/tests/bt.lua wait-window 'img.jpg - Image Viewer'
 ...
 ~ window \d+: client \d+, .* "img.jpg - Image Viewer"
 ...
-$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sd/tests/img.gif"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua stop imgview1
+$ lua /sd/tests/bt.lua wait-no-window 'img.jpg - Image Viewer'
+$ lua /sd/tests/bt.lua spawn imgview2 /sys/wm/imgview /sd/tests/img.gif
+$ lua /sd/tests/bt.lua wait-window 'img.gif - Image Viewer'
 ...
 ~ window \d+: client \d+, .* "img.gif - Image Viewer"
 ...
-$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sd/tests/img.bmp"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua stop imgview2
+$ lua /sd/tests/bt.lua wait-no-window 'img.gif - Image Viewer'
+$ lua /sd/tests/bt.lua spawn imgview3 /sys/wm/imgview /sd/tests/img.bmp
+$ lua /sd/tests/bt.lua wait-window 'img.bmp - Image Viewer'
 ...
 ~ window \d+: client \d+, .* "img.bmp - Image Viewer"
 ...
-$ lua -e 'P=require("posix") e=P.open("iv.err","a") w=P.spawn({"/sys/wm/imgview", "/sd/tests/big.jpg"}, {stderr=e}) P.sleep(5) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua stop imgview3
+$ lua /sd/tests/bt.lua wait-no-window 'img.bmp - Image Viewer'
+$ lua /sd/tests/bt.lua spawn imgview4 /sys/wm/imgview /sd/tests/big.jpg
+$ lua /sd/tests/bt.lua wait-window 'big.jpg - Image Viewer'
 ...
 ~ window \d+: client \d+, .* "big.jpg - Image Viewer"
 ...
-$ grep -c 'imgview' iv.err
+$ lua /sd/tests/bt.lua stop imgview4
+$ lua /sd/tests/bt.lua wait-no-window 'big.jpg - Image Viewer'
+$ cat imgview0.err imgview1.err imgview2.err imgview3.err imgview4.err | grep -c 'imgview'
 0
 ? 1
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

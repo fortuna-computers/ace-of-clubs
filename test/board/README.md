@@ -175,6 +175,7 @@ usage error. State files (`NAME.pid`, `.out`, `.err`) go in the current folder.
 | `wm-start`, `wm-stop` | start `/sys/wm/wm` (log in `wm.log`) and wait for `/mq/wm`; kill it and wait for `/mq/wm` to go |
 | `spawn NAME PROG [ARGS...]` | start PROG in the background (stdout `NAME.out`, stderr `NAME.err`) |
 | `wait-window TITLE`, `wait-no-window TITLE` | until `wm list` has (has not) a window with that title; the first prints the listing |
+| `wait-window-prefix TEXT`, `wait-no-window-prefix TEXT` | the same for a title that starts with TEXT and goes on |
 | `wait-file PATH [TEXT]` | until the file exists (and holds TEXT) |
 | `wait-exit NAME`, `stop NAME` | until the process ended; kill it first |
 | `wait-port PORT` | until a TCP connect to 127.0.0.1:PORT works (never for a one-shot `nc -l`) |

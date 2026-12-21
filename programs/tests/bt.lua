@@ -5,7 +5,8 @@
 --   wm-stop                   kill the pid in wm.pid; wait until /mq/wm is gone
 --   spawn NAME PROG [ARGS...] start PROG: stdout to NAME.out, stderr to NAME.err, pid to NAME.pid
 --   wait-window TITLE         until `wm list` has a line ending with "TITLE"; prints that listing
---   wait-no-window TITLE      until it has none
+--   wait-window-prefix TEXT   like wait-window, for a title that starts with TEXT and goes on
+--   wait-no-window TITLE      until it has none (wait-no-window-prefix TEXT: likewise by prefix)
 --   wait-file PATH [TEXT]     until PATH exists (and contains TEXT)
 --   wait-exit NAME            until the pid in NAME.pid is no longer a process
 --   stop NAME                 kill the pid in NAME.pid, then wait-exit
@@ -20,7 +21,7 @@ local USAGE = [[
 usage: lua bt.lua [-t SECONDS] COMMAND ARGS...
   wm-start | wm-stop
   spawn NAME PROG [ARGS...] | stop NAME | wait-exit NAME
-  wait-window TITLE | wait-no-window TITLE
+  wait-window TITLE | wait-window-prefix TEXT | wait-no-window TITLE
   wait-file PATH [TEXT] | wait-port PORT]]
 
 local timeout = 10
@@ -118,6 +119,17 @@ local function has_window(list, title)
   return false
 end
 
+-- A line whose quoted title starts with `prefix` (the title's tail is not known to the test).
+local function has_window_prefix(list, prefix)
+  local needle = '"' .. prefix
+  for line in list:gmatch("[^\n]+") do
+    local text = line:gsub("%s+$", "")
+    local at = text:find(needle, 1, true)
+    if at and text:sub(-1) == '"' and at < #text then return true end
+  end
+  return false
+end
+
 local commands = {}
 
 function commands.wm_start(a)
@@ -147,9 +159,23 @@ function commands.wait_window(a)
   io.write(list)
 end
 
+function commands.wait_window_prefix(a)
+  if #a ~= 1 then usage() end
+  local list = wait_for('window "' .. a[1] .. '..."', function()
+    local l = wm_list()
+    return has_window_prefix(l, a[1]) and l
+  end)
+  io.write(list)
+end
+
 function commands.wait_no_window(a)
   if #a ~= 1 then usage() end
   wait_for('window "' .. a[1] .. '" to close', function() return not has_window(wm_list(), a[1]) end)
+end
+
+function commands.wait_no_window_prefix(a)
+  if #a ~= 1 then usage() end
+  wait_for('window "' .. a[1] .. '..." to close', function() return not has_window_prefix(wm_list(), a[1]) end)
 end
 
 function commands.wait_file(a)

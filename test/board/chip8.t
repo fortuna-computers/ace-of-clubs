@@ -66,36 +66,43 @@ $ chip8 -t 1; echo $?
 2
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- the window opens with its title and goes away with the program
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/chip8","/sys/chip8/brix.ch8"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn chip80 /sys/wm/chip8 /sys/chip8/brix.ch8
+$ lua /sd/tests/bt.lua wait-window-prefix 'CHIP-8: brix.ch8'
 ...
 ~ window \d+: client \d+, .* "CHIP-8: brix.ch8.*"
 ...
+$ lua /sd/tests/bt.lua stop chip80
+$ lua /sd/tests/bt.lua wait-no-window-prefix 'CHIP-8: brix.ch8'
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- an XO-CHIP game too (a 64 KB core is on the program's side, not the WM's)
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/chip8","/sys/chip8/civiliz8n.xo8"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn chip81 /sys/wm/chip8 /sys/chip8/civiliz8n.xo8
+$ lua /sd/tests/bt.lua wait-window-prefix 'CHIP-8: civiliz8n.xo8'
 ...
 ~ window \d+: client \d+, .* "CHIP-8: civiliz8n.xo8.*"
 ...
+$ lua /sd/tests/bt.lua stop chip81
+$ lua /sd/tests/bt.lua wait-no-window-prefix 'CHIP-8: civiliz8n.xo8'
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- without a ROM the list opens, in a window titled CHIP-8
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/chip8"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn chip82 /sys/wm/chip8
+$ lua /sd/tests/bt.lua wait-window-prefix CHIP-8
 ...
 ~ window \d+: client \d+, .* "CHIP-8( .*)?".*
 ...
+$ lua /sd/tests/bt.lua stop chip82
+$ lua /sd/tests/bt.lua wait-no-window-prefix CHIP-8
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

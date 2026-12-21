@@ -20,33 +20,40 @@ $ ls -l big.bin | grep -c 1100000
 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- Untitled
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/hexedit"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn hexedit0 /sys/wm/hexedit
+$ lua /sd/tests/bt.lua wait-window 'Untitled - Hex Editor'
 ...
 ~ window \d+: client \d+, \d+,\d+ 574x360.* "Untitled - Hex Editor"
 ...
+$ lua /sd/tests/bt.lua stop hexedit0
+$ lua /sd/tests/bt.lua wait-no-window 'Untitled - Hex Editor'
 
 # --- a file that doesn't exist yet
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/hexedit","hx.bin"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn hexedit1 /sys/wm/hexedit hx.bin
+$ lua /sd/tests/bt.lua wait-window 'hx.bin - Hex Editor'
 ...
 ~ window \d+: client \d+, .* "hx.bin - Hex Editor"
 ...
+$ lua /sd/tests/bt.lua stop hexedit1
+$ lua /sd/tests/bt.lua wait-no-window 'hx.bin - Hex Editor'
 
 # --- 1.1 MB: a box says so (checked by hand), then an Untitled window
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/hexedit","big.bin"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn hexedit2 /sys/wm/hexedit big.bin
+$ lua /sd/tests/bt.lua wait-window 'Untitled - Hex Editor'
 ...
 ~ window \d+: client \d+, .* "Untitled - Hex Editor"
 ...
+$ lua /sd/tests/bt.lua stop hexedit2
+$ lua /sd/tests/bt.lua wait-no-window 'Untitled - Hex Editor'
 
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

@@ -18,28 +18,32 @@ $ ls /sys/wm/calc
 /sys/wm/calc
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- Standard: the window opens, and goes with the program
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/calc"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn calc0 /sys/wm/calc
+$ lua /sd/tests/bt.lua wait-window Calculator
 ...
 ~ window \d+: client \d+, .* "Calculator"
 ...
+$ lua /sd/tests/bt.lua stop calc0
+$ lua /sd/tests/bt.lua wait-no-window Calculator
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- Programmer
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/calc","-p"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn calc1 /sys/wm/calc -p
+$ lua /sd/tests/bt.lua wait-window Calculator
 ...
 ~ window \d+: client \d+, .* "Calculator"
 ...
+$ lua /sd/tests/bt.lua stop calc1
+$ lua /sd/tests/bt.lua wait-no-window Calculator
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

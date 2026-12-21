@@ -26,23 +26,27 @@ $ gemini gemini://127.0.0.1:5999/
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- a refused port: an error line, the window stays
 $ mkdir -p /sd/tmp/gw
 $ HOME=/sd/tmp/gw
-$ lua -e 'P=require("posix") e=P.open("gm.err","w") w=P.spawn({"/sys/wm/gemini", "gemini://127.0.0.1:5999/x"}, {stderr=e}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn gm /sys/wm/gemini gemini://127.0.0.1:5999/x
+$ lua /sd/tests/bt.lua wait-window Gemini
 ...
 ~ window \d+: client \d+, .* "Gemini"
 ...
+$ lua /sd/tests/bt.lua stop gm
+$ lua /sd/tests/bt.lua wait-no-window Gemini
 $ grep -v "bookmarks: defaults" gm.err
 ~ gemini: gemini://127\.0\.0\.1:5999/x: 127\.0\.0\.1: .*
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- a host name with no scheme is a Gemini address
-$ lua -e 'P=require("posix") e=P.open("gm2.err","w") w=P.spawn({"/sys/wm/gemini", "127.0.0.1:5999"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn gm2 /sys/wm/gemini 127.0.0.1:5999
+$ lua /sd/tests/bt.lua wait-file gm2.err 'gemini: gemini://127.0.0.1:5999/'
+$ lua /sd/tests/bt.lua stop gm2
 $ grep -v "bookmarks: defaults" gm2.err
 ~ gemini: gemini://127\.0\.0\.1:5999/: 127\.0\.0\.1: .*
 
@@ -58,14 +62,15 @@ $ ls -a /sd/tmp/gw | grep gemini-bookmarks; echo $?
 
 # --- without HOME the window starts and says so
 $ HOME=
-$ lua -e 'P=require("posix") e=P.open("gm3.err","w") w=P.spawn({"/sys/wm/gemini", "gemini://127.0.0.1:5999/"}, {stderr=e}) P.sleep(3) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn gm3 /sys/wm/gemini gemini://127.0.0.1:5999/
+$ lua /sd/tests/bt.lua wait-file gm3.err 'HOME is not set'
+$ lua /sd/tests/bt.lua stop gm3
 $ grep -c 'HOME is not set' gm3.err
 1
 $ HOME=/sd/home
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

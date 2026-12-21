@@ -28,52 +28,65 @@ $ /sys/games/snake
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- Snake opens its window, and the window goes with the program
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/games/snake"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn games0 /sys/games/snake
+$ lua /sd/tests/bt.lua wait-window-prefix Snake
 ...
 ~ window \d+: client \d+, .* "Snake.*"
 ...
+$ lua /sd/tests/bt.lua stop games0
+$ lua /sd/tests/bt.lua wait-no-window-prefix Snake
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- Drop the same
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/games/drop"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn games1 /sys/games/drop
+$ lua /sd/tests/bt.lua wait-window-prefix Drop
 ...
 ~ window \d+: client \d+, .* "Drop.*"
 ...
+$ lua /sd/tests/bt.lua stop games1
+$ lua /sd/tests/bt.lua wait-no-window-prefix Drop
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- Lander the same
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/games/lander"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn games2 /sys/games/lander
+$ lua /sd/tests/bt.lua wait-window-prefix Lander
 ...
 ~ window \d+: client \d+, .* "Lander.*"
 ...
+$ lua /sd/tests/bt.lua stop games2
+$ lua /sd/tests/bt.lua wait-no-window-prefix Lander
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- Swarm the same
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/games/swarm"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn games3 /sys/games/swarm
+$ lua /sd/tests/bt.lua wait-window-prefix Swarm
 ...
 ~ window \d+: client \d+, .* "Swarm.*"
 ...
+$ lua /sd/tests/bt.lua stop games3
+$ lua /sd/tests/bt.lua wait-no-window-prefix Swarm
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- Solitaire the same, with a fixed deal
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/games/solitaire","-3","-s","1"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn games4 /sys/games/solitaire -3 -s 1
+$ lua /sd/tests/bt.lua wait-window-prefix Solitaire
 ...
 ~ window \d+: client \d+, .* "Solitaire.*"
 ...
+$ lua /sd/tests/bt.lua stop games4
+$ lua /sd/tests/bt.lua wait-no-window-prefix Solitaire
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

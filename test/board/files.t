@@ -15,8 +15,7 @@ $ files
 ? 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- a folder that doesn't exist
 $ files /nonexistent; echo $?
@@ -24,22 +23,27 @@ files: /nonexistent: not a folder you can open
 1
 
 # --- no argument: the window starts in $HOME
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/files"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn files0 /sys/wm/files
+$ lua /sd/tests/bt.lua wait-window '/sd/home - File Manager'
 ...
 ~ window \d+: client \d+, .* "/sd/home - File Manager"
 ...
+$ lua /sd/tests/bt.lua stop files0
+$ lua /sd/tests/bt.lua wait-no-window '/sd/home - File Manager'
 
 # --- the window opens, titled by its folder, and goes with the program
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/files", "/sys"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn files1 /sys/wm/files /sys
+$ lua /sd/tests/bt.lua wait-window '/sys - File Manager'
 ...
 ~ window \d+: client \d+, .* "/sys - File Manager"
 ...
+$ lua /sd/tests/bt.lua stop files1
+$ lua /sd/tests/bt.lua wait-no-window '/sys - File Manager'
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

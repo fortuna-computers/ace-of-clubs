@@ -73,5 +73,7 @@ void ui__html_tok_free(ui__html_tok *t);
 
 // Decodes the character references in s[0..len) in place (the result is never
 // longer); returns the new length, does not NUL-terminate. Unknown names and a
-// `&` that starts no reference stay as written.
-size_t ui__html_decode_entities(char *s, size_t len);
+// `&` that starts no reference stay as written. The legacy names (Latin-1, amp lt gt
+// quot, AMP LT GT QUOT COPY REG) also decode without ';'; with in_attr (an attribute
+// value) not when a letter, digit or '=' follows, so "?a=1&copy=2" survives.
+size_t ui__html_decode_entities(char *s, size_t len, bool in_attr);

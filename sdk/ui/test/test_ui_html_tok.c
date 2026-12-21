@@ -159,10 +159,24 @@ static void test_entities(void)
     expect("&#65;&#x41;&#X42;&#8364;&#x1F600;", "[AAB\xE2\x82\xAC\xF0\x9F\x98\x80]");
     expect("&#0;&#xD800;&#x110000;&#99999999999;", "[\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD]");
     expect("&#150;&#65", "[\xE2\x80\x93" "A]");
-    expect("a & b &amp c &foo; &#; &#x; AT&T &", "[a & b &amp c &foo; &#; &#x; AT&T &]");
-    expect("&AMP;&Amp;", "[&AMP;&Amp;]");
-    expect("<a title=\"&lt;&#65;&copy\" href=x&amp;y>", "<a title=<A&copy href=x&y>");
+    expect("a & b &amp c &foo; &#; &#x; AT&T &", "[a & b & c &foo; &#; &#x; AT&T &]");
+    expect("&AMP;&Amp;", "[&&Amp;]");
+    expect("<a title=\"&lt;&#65;&copy\" href=x&amp;y>", "<a title=<A\xC2\xA9 href=x&y>");
     expect("&amp;amp;", "[&amp;]");
+    // Legacy names without ';' (18.12.2).
+    expect("a&nbspb", "[a\xC2\xA0" "b]");
+    expect("x &amp", "[x &]");
+    expect("&copy2026", "[\xC2\xA9" "2026]");
+    expect("&notit;", "[\xC2\xAC" "it;]");
+    expect("&nbspx", "[\xC2\xA0x]");
+    expect("&hellip &hellip", "[&hellip &hellip]");
+    expect("& &; &", "[& &; &]");
+    expect("&COPY &REG;&Copy", "[\xC2\xA9 \xC2\xAE&Copy]");
+    // In an attribute value a legacy name followed by a letter, digit or '=' stays.
+    expect("<a href=\"?a=1&copy=2\">", "<a href=?a=1&copy=2>");
+    expect("<a href=\"?a=1&copy;=2\">", "<a href=?a=1\xC2\xA9=2>");
+    expect("<a href=\"x&amp y\">", "<a href=x& y>");
+    expect("<a href=\"&ampx\">", "<a href=&ampx>");
 }
 
 static void test_charsets(void)

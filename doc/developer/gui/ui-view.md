@@ -103,7 +103,9 @@ script. The parser is forgiving: a missing end tag is closed where the next
 element needs it, an end tag with no open element is ignored, and the end of the
 page closes everything.
 
-- **Text**: whitespace collapses (except in `<pre>`); entities are decoded; `<br>`
+- **Text**: whitespace collapses (except in `<pre>`); entities are decoded (the legacy names
+  `&nbsp`, `&copy`, `&amp`... also without the `;`, as in browsers; in an attribute value not
+  before a letter, digit or `=`, so `?a=1&copy=2` stays); `<br>`
   breaks the line. Charsets: UTF-8, US-ASCII, ISO-8859-1 and windows-1252.
 - **Elements shown**: `p div section article header footer nav aside main figure
   figcaption address fieldset details summary center body html head menu dir

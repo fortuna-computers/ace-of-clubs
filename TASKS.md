@@ -68,7 +68,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | &nbsp;&nbsp;&nbsp;18.11.2 Loading "United States" in `wiki` shows "response is not JSON" (Andre, 2026-12-21). Plan: wiki-big-article. | ✅ | S | Sonnet |
 | &nbsp;&nbsp;&nbsp;18.11.3 After using some programs, every article `wiki` opens shows "Out of memory" (Andre, 2026-12-21). Also seen system-wide: `cpm` fails with "Not enough space" (ENOMEM) while only init, sh and wm run, so likely a kernel/wm leak or fragmentation. Probably the same bug as 16.52. Notes: TASK_NOTES 18.11.3. | | | |
 | 18.12 Web browser | | | — |
-| &nbsp;&nbsp;&nbsp;18.12.2 HTML entities are not decoded: `&nbsp` shows as written in pages such as http://textfiles.com (Andre, 2026-12-21). Plan: html-legacy-entities. | ✅ | S | Sonnet |
 | 18.13 RSS reader | | | — |
 | &nbsp;&nbsp;&nbsp;18.13.3 Remove the "Today" button from the RSS reader (Andre, 2026-12-21). Plan: rss-no-today. | ✅ | S | Haiku |
 | 18.16 Mail | | | — |

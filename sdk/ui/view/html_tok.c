@@ -44,8 +44,15 @@ static const char *const latin1_names[96] = {
     "oslash", "ugrave", "uacute", "ucirc", "uuml", "yacute", "thorn", "yuml",
 };
 
+// Names decoded also without the closing ';' (HTML5's legacy references; the Latin-1 names
+// above are legacy too). Only these are tried for a reference with no ';'.
+static const struct { const char *name; uint16_t cp; } legacy_named[] = {
+    {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'},
+    {"AMP", '&'}, {"LT", '<'}, {"GT", '>'}, {"QUOT", '"'}, {"COPY", 0xA9}, {"REG", 0xAE},
+};
+
 static const struct { const char *name; uint16_t cp; } named[] = {
-    {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'}, {"apos", '\''},
+    {"apos", '\''},
     {"hellip", 0x2026}, {"mdash", 0x2014}, {"ndash", 0x2013},
     {"lsquo", 0x2018}, {"rsquo", 0x2019}, {"sbquo", 0x201A},
     {"ldquo", 0x201C}, {"rdquo", 0x201D}, {"bdquo", 0x201E},
@@ -96,8 +103,21 @@ static int utf8_put(char *out, uint32_t cp)
     return 4;
 }
 
+// The code point of the name s[0..nl): any name, or only the legacy ones.
+static bool lookup(const char *s, size_t nl, bool legacy_only, uint32_t *cp)
+{
+    for (size_t k = 0; k < 96; k++)
+        if (strlen(latin1_names[k]) == nl && memcmp(latin1_names[k], s, nl) == 0) { *cp = 160 + (uint32_t)k; return true; }
+    for (size_t k = 0; k < sizeof legacy_named / sizeof legacy_named[0]; k++)
+        if (strlen(legacy_named[k].name) == nl && memcmp(legacy_named[k].name, s, nl) == 0) { *cp = legacy_named[k].cp; return true; }
+    if (legacy_only) return false;
+    for (size_t k = 0; k < sizeof named / sizeof named[0]; k++)
+        if (strlen(named[k].name) == nl && memcmp(named[k].name, s, nl) == 0) { *cp = named[k].cp; return true; }
+    return false;
+}
+
 // The reference at s[0] == '&': its code point and length, or 0 if it is none.
-static size_t parse_ref(const char *s, size_t len, uint32_t *cp)
+static size_t parse_ref(const char *s, size_t len, bool in_attr, uint32_t *cp)
 {
     if (len < 3) return 0;
     if (s[1] == '#') {
@@ -122,22 +142,25 @@ static size_t parse_ref(const char *s, size_t len, uint32_t *cp)
     }
     size_t n = 1;
     while (n < len && n < 10 && is_alnum(s[n])) n++;
-    if (n == 1 || n >= len || s[n] != ';') return 0;
-    size_t nl = n - 1;
-    for (size_t k = 0; k < 96; k++)
-        if (strlen(latin1_names[k]) == nl && memcmp(latin1_names[k], s + 1, nl) == 0) { *cp = 160 + (uint32_t)k; return n + 1; }
-    for (size_t k = 0; k < sizeof named / sizeof named[0]; k++)
-        if (strlen(named[k].name) == nl && memcmp(named[k].name, s + 1, nl) == 0) { *cp = named[k].cp; return n + 1; }
+    if (n == 1) return 0;
+    if (n < len && s[n] == ';' && lookup(s + 1, n - 1, false, cp)) return n + 1;
+    // No ';' (or an unknown name): the longest legacy name that starts the letters.
+    for (size_t l = n - 1; l >= 2; l--) {
+        if (!lookup(s + 1, l, true, cp)) continue;
+        // In an attribute value "&copy=2" and "&copyx" are text (HTML5), so URLs survive.
+        if (in_attr && l + 1 < len && (is_alnum(s[l + 1]) || s[l + 1] == '=')) return 0;
+        return l + 1;
+    }
     return 0;
 }
 
-size_t ui__html_decode_entities(char *s, size_t len)
+size_t ui__html_decode_entities(char *s, size_t len, bool in_attr)
 {
     size_t r = 0, w = 0;
     while (r < len) {
         uint32_t cp;
         size_t used;
-        if (s[r] == '&' && (used = parse_ref(s + r, len - r, &cp)) != 0) {
+        if (s[r] == '&' && (used = parse_ref(s + r, len - r, in_attr, &cp)) != 0) {
             w += (size_t)utf8_put(s + w, cp);   // never longer than the reference
             r += used;
         } else {
@@ -181,7 +204,7 @@ static int flush_text(ui__html_tok *t)
 {
     if (t->text_len == 0) return 0;
     t->text[t->text_len] = 0;
-    size_t n = ui__html_decode_entities(t->text, t->text_len);
+    size_t n = ui__html_decode_entities(t->text, t->text_len, false);
     t->text_len = 0;
     if (n == 0) return 0;
     t->text[n] = 0;
@@ -245,7 +268,7 @@ static int finish_tag(ui__html_tok *t)
                         ve = p;
                         if (p < e) p++;
                     }
-                    size_t vn = ui__html_decode_entities(vs, (size_t)(ve - vs));
+                    size_t vn = ui__html_decode_entities(vs, (size_t)(ve - vs), true);
                     vs[vn] = 0;         // vs+vn <= ve <= e: the byte is ours
                     val = vs;
                 }

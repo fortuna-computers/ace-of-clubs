@@ -11,6 +11,7 @@ Options:
     --destructive   also run files marked `% destructive` (format, eject, clock, ...)
     --cmd COMMAND   reset, run one sh command, print its output and status, exit
     --gpu-clock KHZ set the graphics card link's SPI clock after every boot (kshell `gpu clock`)
+    --probe         measure the cost of starting programs (README "Timing"), then exit
     --no-reset      don't reset before each file (faster when iterating on tests)
     --uart PORT     UART port (default: the CH340, /dev/serial/by-id/usb-1a86_*)
     -v              print every test, not only failures
@@ -31,6 +32,8 @@ import threading
 import time
 
 import serial
+
+import timing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
@@ -196,6 +199,13 @@ class Board:
         self.boots = 0            # resets done (the first boot is not counted)
         self.boot_seconds = 0.0   # time from the RTS pulse to the synced prompt
         self.retyped = 0          # lines typed again after a garbled echo
+        self.records = []         # one per command run (timing.py), for out/timing.tsv
+        self.cur_file = "(runner)"  # file whose tests are running, for the records
+        self.cur_line = None      # .t line of the case being run
+        self.phase = "setup"      # "test", "health" or "setup": what the next records are
+        self.py_outside = 0.0     # seconds in test_*.py tests outside run()
+        self.type_seconds = 0.0   # enter()'s last result: typing time and retypes
+        self.type_retypes = 0
         self.baseline = None      # health() right after the last boot
         self.fresh = False        # booted and nothing has run since
         self.dirty = None         # why the next file starts with a reset (None: clean)
@@ -276,18 +286,28 @@ class Board:
         self.uart.ser.rts = True
         time.sleep(0.1)
         self.uart.ser.rts = False
+        booted = None
         try:
             self.after_boot(before, sync)
+            booted = time.monotonic()
             if sync:
                 self.apply_gpu_clock()
                 self.baseline = self.health()
                 self.fresh = True
         finally:
             self.boots += 1
-            self.boot_seconds += time.monotonic() - t0
+            # The baseline health check is timed on its own (phase "health").
+            self.boot_seconds += (booted or time.monotonic()) - t0
 
     def health(self):
         """(internal free bytes, process count, `config` text) as sh sees them now."""
+        saved, self.phase = self.phase, "health"
+        try:
+            return self._health()
+        finally:
+            self.phase = saved
+
+    def _health(self):
         out, _ = self.run("memwatch")
         m = re.search(r"internal free=(\d+) .*procs=(\d+)", out[-1] if out else "")
         if not m:
@@ -389,6 +409,14 @@ class Board:
         if "\n" in line or "\r" in line:
             raise ValueError("one line per command")
         checked = len(line.encode()) <= SH_EDIT_MAX
+        t0, retyped0 = time.monotonic(), self.retyped
+        try:
+            return self._type_line(line, checked)
+        finally:
+            self.type_seconds = time.monotonic() - t0
+            self.type_retypes = self.retyped - retyped0
+
+    def _type_line(self, line, checked):
         for attempt in range(TYPE_TRIES):
             if attempt:
                 self.retyped += 1
@@ -446,29 +474,56 @@ class Board:
         """Type `command` at sh's prompt; return (output lines, exit status)."""
         # A line ending in `&` already ends its pipeline; `; ` after it is a syntax error.
         sep = " " if command.rstrip().endswith("&") else "; "
-        start = self.enter(f"{START_TYPED}; {command}{sep}{END_TYPED}")
+        t = {}
         try:
-            begin = self.wait_for(START_SEEN + r"\r?\n", 5, start=start)
-            end = self.wait_for(END_SEEN + r"(\d+)\r?\n", timeout, start=start + begin.end())
-        except TestFailure:
-            self.interrupt()
-            raise
-        text = self.uart.text(start)
-        body = text[begin.end():begin.end() + end.start()]
-        status = int(end.group(1))
-        self.wait_for(r"\$ (\x1b\[K)?$", 5, start=start + begin.end() + end.end())
+            start = self.enter(f"{START_TYPED}; {command}{sep}{END_TYPED}")
+            t["entered"] = time.monotonic()
+            try:
+                begin = self.wait_for(START_SEEN + r"\r?\n", 5, start=start)
+                end = self.wait_for(END_SEEN + r"(\d+)\r?\n", timeout, start=start + begin.end())
+            except TestFailure:
+                self.interrupt()
+                raise
+            t["ended"] = time.monotonic()
+            text = self.uart.text(start)
+            body = text[begin.end():begin.end() + end.start()]
+            status = int(end.group(1))
+            self.wait_for(r"\$ (\x1b\[K)?$", 5, start=start + begin.end() + end.end())
+        finally:
+            self.record(command, t)
         lines = clean(body).split("\n")
         if lines and lines[-1] == "":
             lines.pop()
         return lines, status
 
+    def record(self, command, t):
+        """Append the timing record of the command just run: `t` holds the monotonic
+        times reached ("entered", "ended"); a missing one means the command failed
+        before it, and the phase is cut at now."""
+        now = time.monotonic()
+        entered = t.get("entered")
+        typing = self.type_seconds
+        if entered is None:
+            entered = now
+        ended = t.get("ended", now)
+        self.records.append({
+            "file": self.cur_file, "line": self.cur_line, "phase": self.phase,
+            "type": typing, "run": ended - entered, "prompt": now - ended,
+            "retypes": self.type_retypes, "command": command})
+
     def run_raw(self, line, timeout=10):
         """Type `line` as it is (no markers), for lines sh refuses to parse;
         return (output lines up to the next prompt, sh's $? afterwards)."""
-        start = self.enter(line)
-        echo = self.wait_for(r"\r\n", 5, start=start)
-        after = start + echo.end()
-        prompt = self.wait_for(r"\r[^\r\n]*\$ (\x1b\[K)?$", timeout, start=after)
+        t = {}
+        try:
+            start = self.enter(line)
+            t["entered"] = time.monotonic()
+            echo = self.wait_for(r"\r\n", 5, start=start)
+            after = start + echo.end()
+            prompt = self.wait_for(r"\r[^\r\n]*\$ (\x1b\[K)?$", timeout, start=after)
+            t["ended"] = time.monotonic()
+        finally:
+            self.record(line, t)
         body = self.uart.text(after)[:prompt.start()]
         lines = clean(body).split("\n")
         if lines and lines[-1] == "":
@@ -628,7 +683,11 @@ def match_lines(expect, got):
 
 def run_case(board, case):
     run = board.run_raw if case.raw else board.run
-    got, status = run(case.command, timeout=case.timeout)
+    board.cur_line = case.line
+    try:
+        got, status = run(case.command, timeout=case.timeout)
+    finally:
+        board.cur_line = None
     problems = []
     if not match_lines(case.expect, got):
         problems.append("expected:\n" + "\n".join("    " + l for l in case.expect)
@@ -751,6 +810,18 @@ def run_file_body(board, path, name, args, results):
     if why:
         results.skip(name, why)
         return False
+    board.cur_file, board.phase = name, "test"
+    mark, loop_start = len(board.records), time.monotonic()
+    try:
+        return run_tests(board, name, tests, results)
+    finally:
+        board.cur_file, board.phase = "(runner)", "setup"
+        if path.endswith(".py"):
+            inside = sum(r["type"] + r["run"] + r["prompt"] for r in board.records[mark:])
+            board.py_outside += max(0.0, time.monotonic() - loop_start - inside)
+
+
+def run_tests(board, name, tests, results):
     for i, (test_name, func) in enumerate(tests):
         try:
             board.check_alive()
@@ -816,6 +887,7 @@ def main():
     parser.add_argument("files", nargs="*")
     parser.add_argument("--destructive", action="store_true")
     parser.add_argument("--cmd")
+    parser.add_argument("--probe", action="store_true")
     parser.add_argument("--test-mode-off", action="store_true")
     parser.add_argument("--gpu-clock", type=int)
     parser.add_argument("--no-reset", action="store_true")
@@ -835,7 +907,7 @@ def main():
             board.close()
         return 0
 
-    files = [] if args.cmd else find_files(args.files)
+    files = [] if args.cmd or args.probe else find_files(args.files)
     # A SIGTERM (a timeout, Ctrl-C of make, a closed terminal) must run the
     # `finally` below, or the board stays in test mode (it is kept in NVS).
     def interrupt(signum, frame):
@@ -859,7 +931,47 @@ def main():
         board.close()
 
 
+PROBES = [   # (label, command, raw): what to time with --probe
+    ("pwd (raw, no markers)", "pwd", True),
+    ("pwd (builtin)", "pwd", False),
+    ("true (smallest ELF)", "true", False),
+    ("echo x", "echo x", False),
+    ("lua -e ''", "lua -e ''", False),
+    ("bt.lua wait-file", "lua /sd/tests/bt.lua wait-file /sd/tests/bt.lua", False),
+    ("git (usage text)", "git", False),
+    ("cat small file", "cat /sd/tests/bt.lua > /dev/null", False),
+]
+PROBE_RUNS = 20
+
+
+def probe(board):
+    """--probe: time how long common commands take; print the run phase's median
+    and max, then the estimated cost of the markers and of starting an ELF."""
+    import statistics
+    med = {}
+    print(f"{'command':<26} {'n':>3} {'median':>8} {'max':>8}  (run phase, ms)")
+    board.cur_file, board.phase = "(probe)", "test"
+    for label, command, raw in PROBES:
+        runs, statuses = [], []
+        for _ in range(PROBE_RUNS):
+            _, status = (board.run_raw if raw else board.run)(command)
+            statuses.append(status)
+            r = board.records[-1]
+            runs.append((r["run"] + (0 if raw else r["prompt"])) * 1000)
+        med[label] = statistics.median(runs)
+        bad = sorted(set(statuses) - {0})
+        note = f"  (exit {bad} in {sum(1 for x in statuses if x)} runs)" if bad else ""
+        print(f"{label:<26} {len(runs):>3} {med[label]:>8.0f} {max(runs):>8.0f}{note}")
+    markers = med["pwd (builtin)"] - med["pwd (raw, no markers)"]
+    start = med["true (smallest ELF)"] - med["pwd (builtin)"]
+    print(f"two marker echos per command: ~{markers:.0f} ms (pwd with markers - pwd raw)")
+    print(f"starting one small ELF:       ~{start:.0f} ms (true - pwd, both with markers)")
+    board.cur_file, board.phase = "(runner)", "setup"
+    return 0
+
+
 def run_battery(board, args, files):
+    wall_start = time.monotonic()   # for the time: block; includes the sync below
     board.sync()
     board.gpu_clock = args.gpu_clock
     board.apply_gpu_clock()
@@ -874,12 +986,19 @@ def run_battery(board, args, files):
         print(f"[exit {status}]")
         return 0
 
+    if args.probe:
+        return probe(board)
+
     results = Results(args.verbose)
     started = time.monotonic()
     board.baseline = board.health()
     board.fresh = True
-    for path in files:
-        run_file(board, path, args, results)
+    try:
+        for path in files:
+            run_file(board, path, args, results)
+    finally:
+        # Also on Ctrl-C or a crash: the records so far are what one wants then.
+        timing.write_tsv(os.path.join(OUT, "timing.tsv"), board.records)
 
     if board.retyped:
         board.warnings.append(f"{board.retyped} typed lines came back garbled and were typed again")
@@ -888,6 +1007,8 @@ def run_battery(board, args, files):
     print(f"boots: {board.boots}, {board.boot_seconds:.0f} s booting")
     slow = sorted(results.file_times, reverse=True)[:5]
     print("slowest: " + ", ".join(f"{n} {t:.0f} s" for t, n in slow))
+    print("\n".join(timing.summary(board.records, time.monotonic() - wall_start,
+                                 board.boot_seconds, board.py_outside)))
     if results.failed:
         print("failures: " + ", ".join(f"{c} {k}" for k, c in results.kinds.items() if c))
     card = (f"graphics card: lost after {board.card_lost}" if board.card_lost else

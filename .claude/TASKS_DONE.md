@@ -399,6 +399,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.65e3 Sleeps to waits in `ftp.t` and `telnetd.t` (`test/board/`): `ftpserv.lua` got `-ready` (prints `# listening`), each case spawns it with `bt.lua spawn`, waits for that line and for the server to end; telnetd is started, waited for and stopped with `bt.lua`; `fetch.t` and `telnet.t` keep their `nc -l` sleeps, now commented (no ready signal; `nc -w` timeouts); done 2026-12-20.
 - [x] 16.65e4 Sleeps to waits in the remaining files (`test/board/`): `ipc.t`, `poll.t`, `httpd.t`, `programs.t`, `sh.t`, `audio.t`, `net.t`, `gopher.t` wait with `bt.lua wait-file` (queues, log lines, output files); every other kept sleep (`nc -l` listeners, timers, backoffs, timeouts under test) has a comment saying why; done 2026-12-20.
 - [x] 16.65 Faster, more precise board tests (a-e4 above; DECISIONS "Faster board tests (16.65)"); done 2026-12-20.
+- [x] 16.66a Battery timing (`test/board/run.py`, `timing.py`): every command typed is timed (type, run, prompt) into `out/timing.tsv`; the summary prints a `time:` block (totals, 10 slowest, by program, fixed sleeps); `--probe` measures program start costs; README "Timing"; done 2026-12-21.
 - [x] 16.70 Theme "sepia" removed from the built-in text themes: `programs/etc/textthemes/sepia.conf` no longer ships; `doc/user/text-themes.md` and `doc/developer/gui/ui-theme.md` list light, dark, green; done 2026-12-21.
 
 ### 17. Internet

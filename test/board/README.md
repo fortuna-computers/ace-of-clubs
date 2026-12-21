@@ -59,6 +59,7 @@ Or call the runner directly (from the repo root):
     test/board/run.py --no-reset sbase   # never reset between files (after a crash it still does)
     test/board/run.py --reset-each fs    # reset before every file (the old behavior)
     test/board/run.py --cmd 'ls /sd'     # reset, run one sh command, print it and its status
+    test/board/run.py --probe            # time program starts (see "Timing"), then exit
 
 Reading the result:
 - Each file name is printed, then one line per failure, with what was expected
@@ -75,6 +76,7 @@ Reading the result:
   failed and the card no longer answered, even after a reset; the files that
   need the card after it are skipped, one `skip` line each). Exit status: 0 if
   nothing failed (the failures before the loss count).
+- After `slowest:` comes the `time:` block (see "Timing").
 - `warning:` lines report odd things seen outside the tests (e.g. a boot that
   asked for the date).
 - The raw traffic of both ports is in `test/board/out/uart.log` and
@@ -141,7 +143,22 @@ for this (pyserial's open resets the board through the DevKit's auto-reset circu
   the lines typed again. Lines longer than sh's 510 bytes aren't checked.
   Keys sent with `b.send()` (vi, the Lua REPL) are not checked.
   `test_terminal.py`'s `test_long_burst_input` still sends one gap-free burst.
-- **Logs.** Both ports, raw, in `test/board/out/` (`uart.log`, `debug.log`).
+- **Logs.** Both ports, raw, in `test/board/out/` (`uart.log`, `debug.log`, `timing.tsv`).
+- **Timing (16.66a).** Every command typed through `b.run` or `b.run_raw` is timed in
+  three phases: *type* (typing the line, retypes included, up to Enter's echo), *run*
+  (Enter's echo to the end marker; for a raw line, to the prompt) and *prompt* (end
+  marker to the prompt). `out/timing.tsv` has one line per command (times in ms): file,
+  `.t` line (`-` in `test_*.py`), phase (`test`; `health` after a file or a boot;
+  `setup` for sync and file setup), type, run, prompt, retypes, command. It is written
+  also when the run stops on Ctrl-C or a crash. The `time:` block of the summary
+  gives: the totals (typing, running, prompt, time inside `test_*.py` outside `b.run`,
+  boots, health checks, setup, and the rest of the wall time), the 10 slowest commands,
+  the run time by program (first word; `bt.lua X`, `lua -e` and `lua` told apart; top
+  15 by total) and the fixed `sleep N` in the commands typed.
+- **`--probe`.** After the sync, times 20 runs each of `pwd` (raw and with markers),
+  `true`, `echo x`, `lua -e ''`, `bt.lua wait-file`, `git` (its usage text) and a small
+  `cat`, prints the median and maximum of the run phase, then estimates the cost of the
+  two marker `echo`s per command and of starting one small ELF. No files run.
 
 ## Transcript files (`*.t`)
 

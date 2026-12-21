@@ -44,7 +44,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | &nbsp;&nbsp;&nbsp;16.67d `doc/developer/gui`, `ace`, `posix` (~5,000 lines), same rules as 16.67, facts checked against the code. |  | M | Sonnet |
 | &nbsp;&nbsp;&nbsp;16.67e `doc/developer/examples`, the top-level pages of `doc/developer` and `doc/` (README landing page, ~4,600 lines), same rules as 16.67, facts checked against the code; last, so the landing page lists what a-d left. |  | M | Sonnet |
 | 16.68 Fix the letter "Z" in the graphics card (Andre's own task, by hand, graphics-card repo). | | | |
-| 16.70 Remove theme "Sepia" from the default themes (Andre, 2026-12-21). | | | |
+| 16.70 Remove theme "Sepia" from the default themes (Andre, 2026-12-21). Plan: remove-sepia-theme. | | S | |
 
 
 

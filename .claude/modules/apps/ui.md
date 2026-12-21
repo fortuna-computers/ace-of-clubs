@@ -202,6 +202,10 @@ Short notes from the 9.2.x commit messages first, then the full entries moved fr
   Programs: notepad, mdview, Help, web, gopherwin, gemini, wiki, rss, news, mail, term, frotz; not the
   IDE (own syntax colors), hexedit, chip8. The old keys `term.fg/bg/font`, `notepad.font`,
   `frotz.font` go away without migration. Why: themes shared by every program, one place to make them.
+- **2026-12-21, Sepia removed from the built-in themes (16.70).** (Andre, planning interview.) The
+  built-in text themes are light, dark and green; `sepia.conf` is no longer shipped. Why: nobody
+  uses it; a user who wants it writes `/sd/etc/textthemes/sepia.conf`. A saved choice of a missing
+  theme keeps the existing fallback, with no notice.
 
 ## Open questions
 

@@ -1400,6 +1400,16 @@ static void on_loaded(ui_widget *w, int event, void *arg, void *user)
 
 // ---- Links --------------------------------------------------------------------------------------
 
+// The view's link check (18.11.3b): the links on_link says "Not followed" for are inactive.
+static bool link_active(const char *target, void *user)
+{
+    (void)user;
+    if (wiki_sections_link(target) >= 0)   // a "Load section" placeholder
+        return true;
+    char title[WIKI_TITLE_MAX], anchor[WIKI_TITLE_MAX];
+    return wiki_classify_link(target, title, sizeof title, anchor, sizeof anchor) != WIKI_LINK_SKIP;
+}
+
 static void on_link(ui_widget *w, int event, void *arg, void *user)
 {
     (void)w;
@@ -1742,6 +1752,7 @@ static bool build(void)
     ui_text_theme theme;
     ui_theme_for("wiki", "light", &theme);
     ui_view_set_theme(app.view, &theme);
+    ui_view_set_link_check(app.view, link_active, NULL);
     ui_split_set_min(app.split, 80, 120);
     ui_split_set_size(app.split, LIST_W);
     app.show_list = true;

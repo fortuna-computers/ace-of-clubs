@@ -521,6 +521,8 @@ What the shell (3) needs from the kernel.
 ### 18. Later bugs
 
 - [x] 18.11.3a `ui_view_set_link_check` (`sdk/ui/view/ui_view.c`: links the program won't follow drawn in the text theme's new `link_off` color, `UI_COLOR_TEXT_DISABLED` without a theme), key `link_off` in `ui_texttheme.c` and the built-in themes, "Inactive link" row and preview sample in View > Theme...; host tests in `test_ui_view.c`, `test_ui_theme.c`; done 2026-12-21.
+- [x] 18.11.3b `wiki` marks the links it won't follow (`WIKI_LINK_SKIP`: red links, non-file namespaces) inactive with `ui_view_set_link_check` (`link_active` in `programs/wm/wiki/wiki.c`); done 2026-12-21.
+- [x] 18.11.3 Links the Wikipedia app won't follow are drawn in another color (a, b above); done 2026-12-21.
 - [x] 18.16.5a `ui_view_load_html`/`ui_view_load_markdown` and the event `UI_LOADED`: the page is parsed and laid out on a worker thread (`sdk/ui/view/view_worker.[ch]`, `ui__view_lay_out`); host tests in `test_ui_view.c`, `uitest loadbench` (500 KB: 2.4 s with `set_html`; with the worker the main loop stalls at most 80 ms); `ui-view.md`; done 2026-12-20.
 - [x] 18.16.5b The view's relayouts (picture arrived, resize, font, theme) on the worker thread for pages of 32 KB text or more (`view_worker.[ch]`, `relayout_async` in `ui_view.c`); host tests in `test_ui_view.c`; `ui-view.md`; done 2026-12-20.
 - [x] 18.16.5c mail, wiki and web show HTML pages with `ui_view_load_html`; scroll, anchor, title, contents pane and the timing lines wait for `UI_LOADED` (`on_loaded` in `programs/wm/{mail,wiki,web}/*.c`); new stderr line `mail: view K KB html in N ms`; board mail.t, wiki.t, web.t pass; done 2026-12-21.

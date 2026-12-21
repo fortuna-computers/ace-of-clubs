@@ -45,7 +45,8 @@ config set wiki lang pt
 - **Article** (right): links open another article in the same window; `#section` links scroll;
   a picture's link (its File: page, with the picture at full size, author and license) opens in
   the web browser; red links and the other pages outside the articles (Category:, Special:, ...)
-  say "Not followed" on the status line; any other link opens in the web browser
+  say "Not followed" on the status line and are drawn in the theme's inactive link color
+  (`link_off`, [text themes](../../text-themes.md)); any other link opens in the web browser
   when `/sys/wm/web` exists, else the status line says no browser is installed.
 - **Back and Forward**: the buttons, Alt+Left / Alt+Right, Backspace (outside the search box). An
   article comes back where you left it. A new article after Back drops the forward part.

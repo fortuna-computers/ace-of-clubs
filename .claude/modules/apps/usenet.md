@@ -8,7 +8,13 @@ text articles of Usenet newsgroups over NNTP (RFC 3977), on the NNTP client `sdk
 
 ## Code map
 
-(Written by 17.20b and extended by each later 17.20 subtask.)
+(Extended by each 17.20 subtask.)
+
+- `programs/wm/usenet/newsrc.[ch]` (17.20b): `$HOME/.newsrc` load/save (kept lines in place, `.tmp` + rename), ranges of read articles per group, subscribe, mark, unread count.
+- `programs/wm/usenet/threads.[ch]` (17.20b): `threads_build` (parents from `References`, cycles broken, display order) and `threads_parse_date` (RFC 5322).
+- `programs/wm/usenet/article.[ch]` (17.20b): `article_split`, `article_text` (first text/plain part, QP/base64, charset, yEnc/uuencode hidden), `article_render` (Markdown for `ui_view`; its own escape, blockquotes by depth).
+- `programs/wm/usenet/post.[ch]` (17.20b): follow-up groups, subject (via `reply_subject` of `programs/wm/mail/mail_reply.c`, which the build of 17.20c must add) and References, quote and new-post texts.
+- `programs/wm/usenet/test/test_newsrc.c`, `test_threads.c`, `test_article.c`, `test_post.c`: host tests (`test/host.mk`).
 
 ## Decisions
 

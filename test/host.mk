@@ -555,6 +555,23 @@ TESTS += test_body
 test_body_SRC   = ../programs/wm/mail/test/test_body.c ../programs/wm/mail/body.c ../sdk/mail/mime.c ../sdk/util/b64.c
 test_body_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/mail -I ../sdk/util
 
+TESTS += test_newsrc
+test_newsrc_SRC   = ../programs/wm/usenet/test/test_newsrc.c ../programs/wm/usenet/newsrc.c
+test_newsrc_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/usenet
+
+TESTS += test_threads
+test_threads_SRC   = ../programs/wm/usenet/test/test_threads.c ../programs/wm/usenet/threads.c
+test_threads_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/usenet
+
+TESTS += test_article
+test_article_SRC   = ../programs/wm/usenet/test/test_article.c ../programs/wm/usenet/article.c ../sdk/mail/mime.c ../sdk/util/b64.c
+test_article_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/usenet -I ../sdk/mail -I ../sdk/util
+
+TESTS += test_post
+test_post_SRC   = ../programs/wm/usenet/test/test_post.c ../programs/wm/usenet/post.c ../programs/wm/mail/mail_reply.c \
+                  ../sdk/mail/compose.c ../sdk/mail/mail_conn.c ../sdk/mail/mime.c ../sdk/util/b64.c ../sdk/util/net_util.c
+test_post_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/usenet -I ../programs/wm/mail -I ../sdk/mail -I ../sdk/util -I ../sdk/http/test/include
+
 TESTS += test_mail_conf
 test_mail_conf_SRC   = ../programs/wm/mail/test/test_mail_conf.c ../programs/wm/mail/mail_conf.c
 test_mail_conf_FLAGS = -D_DEFAULT_SOURCE -I ../programs/wm/mail -I ../sdk/include

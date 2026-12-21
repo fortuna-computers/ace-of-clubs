@@ -492,6 +492,7 @@ What the shell (3) needs from the kernel.
 - [x] 17.16b `programs/wm/news/`: `news_page` (article to HTML, host test) and the `news` window (`news.c`: search box, sections, headlines with More..., article in `ui_view`, API Key... box and key message, Stop/Refresh, links to `/sys/wm/web`, article cache of 20), `[news]` in `system.conf`, Start menu entry, `doc/user/apps/gui/news.md`, board test `news.t`; also fixed 17.16a's `timegm`/`strndup` (not in the ABI); done 2026-12-19.
 - [x] 17.16c `news`: the article's `main` picture (`show-fields=...,main`, before the body in `news_page`), pictures fetched one at a time after the article with the RSS reader's `rss_images` queue/cache (shared file, not copied) and `img_convert`, links to Guardian articles open in place; host tests, doc page; done 2026-12-19.
 - [x] 17.20a NNTP client `sdk/mail/nntp.[ch]` (open with MODE READER and AUTHINFO, GROUP, OVER/XOVER, LIST ACTIVE, ARTICLE, POST) in `ACE_MAIL`, port 563 implicit TLS in `mconn_implicit_tls`, host test `test_nntp.c` with a fake server, `doc/developer/lib-mail.md` section; done 2026-12-21.
+- [x] 17.20b The usenet program's pure parts in `programs/wm/usenet/` (`newsrc`, `threads` with the RFC 5322 date parser, `article`, `post`), host tests `test_newsrc`, `test_threads`, `test_article`, `test_post`; done 2026-12-21.
 
 ### 18. Emulators
 

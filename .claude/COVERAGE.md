@@ -106,6 +106,9 @@ Reads a file made by GNU gzip; round trips (`gzip f`/`gunzip f.gz`, `-k`, `-c`, 
 - A 7-command pipeline, two background jobs at once, `sh` nested three deep,
   `jobs` listing a running job.
 
+### `bt.t`: the wait helper (16.65d, ~26)
+- `bt.lua` usage errors (exit 2), timeouts naming what they waited for, `wait-file` with and without text, `spawn`/`wait-exit`/`stop`, `wait-port` against `ftpserv.lua`. Window commands are covered by `wm.t` and `notepad.t`.
+
 ### `crash.t`: crash isolation (~15)
 - `/sd/tests/crash MODE` for each fault: NULL load and store, call to NULL,
   jump into data, illegal instruction, divide by zero, a byte load from ROM

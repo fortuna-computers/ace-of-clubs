@@ -20,33 +20,40 @@ $ ls -l big.txt | grep -c 70000
 1
 
 # --- the window manager, its log in a file
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 
 # --- Untitled
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/notepad"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn np /sys/wm/notepad
+$ lua /sd/tests/bt.lua wait-window 'Untitled - Notepad'
 ...
 ~ window \d+: client \d+, .* "Untitled - Notepad"
 ...
+$ lua /sd/tests/bt.lua stop np
+$ lua /sd/tests/bt.lua wait-no-window 'Untitled - Notepad'
 
 # --- a file that doesn't exist yet
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/notepad","np.txt"}) P.sleep(2) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn np /sys/wm/notepad np.txt
+$ lua /sd/tests/bt.lua wait-window 'np.txt - Notepad'
 ...
 ~ window \d+: client \d+, .* "np.txt - Notepad"
 ...
+$ lua /sd/tests/bt.lua stop np
+$ lua /sd/tests/bt.lua wait-no-window 'np.txt - Notepad'
 
 # --- 70 KB: a box says so (checked by hand), then an Untitled window
-$ lua -e 'P=require("posix") w=P.spawn({"/sys/wm/notepad","big.txt"}) P.sleep(3) P.wait(P.spawn({"/sys/wm/wm","list"})) P.kill(w,15) P.wait(w) P.sleep(1)'
+$ lua /sd/tests/bt.lua spawn np /sys/wm/notepad big.txt
+$ lua /sd/tests/bt.lua wait-window 'Notepad'
 ...
 ~ window \d+: client \d+, .* "(Notepad|Untitled - Notepad)"
 ...
+$ lua /sd/tests/bt.lua stop np
+$ lua /sd/tests/bt.lua wait-no-window 'Notepad'
 
 $ wm list
 ~ client \d+ \(this wm list\): 0 windows.*
 
 # --- the WM refused nothing
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -ci 'refused\|error' wm.log
 0
 ? 1

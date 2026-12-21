@@ -390,6 +390,7 @@ What the shell (3) needs from the kernel.
 - [x] 16.65a Board runner measures: `Timeout` failures, `[timeout|mismatch|crash]` tag, per-file time, boots and boot time, five slowest files, failure kinds (`test/board/run.py`, README); done 2026-12-20.
 - [x] 16.65b Board runner resets only when dirty: baseline from `memwatch` and `config` after each boot, leaks reported as warnings, reset after a failed or dirty file, `% reboot` (boot.t, config.t), `--reset-each` (`test/board/run.py`, README, COVERAGE); done 2026-12-20.
 - [x] 16.65c Board runner cuts the cascade when the graphics card is lost: `card_alive()`, reset and recheck after a failed card file, `card lost after X.t` skips and summary line (`test/board/run.py`, README, COVERAGE hand check); done 2026-12-20.
+- [x] 16.65d `bt.lua` wait helper (`programs/tests/bt.lua`, packed in tests.tgz; commands wm-start/stop, spawn, stop, wait-window, wait-no-window, wait-file, wait-exit, wait-port), `bt.t`, `wm.t` and `notepad.t` converted (wm.t ~46 -> 40 s, notepad.t ~20 -> 13 s); README "Waiting", COVERAGE; done 2026-12-20.
 
 ### 17. Internet
 

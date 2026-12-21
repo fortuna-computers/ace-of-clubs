@@ -161,6 +161,28 @@ end are ignored. A lone `\` stands for an empty output line, and a leading
 `\` makes the rest of the line literal. Each line is one sh line (at most 8
 pipelines; sh has no `&&`, `||`, `if`, `for`, `2>` or globbing yet).
 
+## Waiting (`bt.lua`)
+
+A test does not sleep a fixed time for a window, a server or a file: it waits for
+it with `lua /sd/tests/bt.lua [-t SECONDS] COMMAND ARGS...` (source
+`programs/tests/bt.lua`, packed into `tests.tgz`). It polls every 100 ms
+(default timeout 10 s). Exit 0 on success, 1 on a timeout (the line says what
+it waited for: `bt: timed out after 10 s waiting for window "Notepad"`), 2 on a
+usage error. State files (`NAME.pid`, `.out`, `.err`) go in the current folder.
+
+| Command | Does |
+|---|---|
+| `wm-start`, `wm-stop` | start `/sys/wm/wm` (log in `wm.log`) and wait for `/mq/wm`; kill it and wait for `/mq/wm` to go |
+| `spawn NAME PROG [ARGS...]` | start PROG in the background (stdout `NAME.out`, stderr `NAME.err`) |
+| `wait-window TITLE`, `wait-no-window TITLE` | until `wm list` has (has not) a window with that title; the first prints the listing |
+| `wait-file PATH [TEXT]` | until the file exists (and holds TEXT) |
+| `wait-exit NAME`, `stop NAME` | until the process ended; kill it first |
+| `wait-port PORT` | until a TCP connect to 127.0.0.1:PORT works (never for a one-shot `nc -l`) |
+
+A fixed `sleep` stays only where time is under test (a timer, a timeout, a
+rate) or nothing says "ready" (`nc -l`); it gets a `#` comment saying why.
+`bt.t` tests the helper.
+
 ## Interactive tests (`test_*.py`)
 
 Each `test_*` function gets the `Board` (see `run.py`) and runs in file

@@ -43,8 +43,7 @@ init
 # --- the clipboard (task 9.2.13): `wm clip` against a WM whose log goes to a
 # file; set from words and stdin, clear, a 64 KB round trip, 64 KB + 1 and
 # invalid UTF-8 refused (the clipboard kept), `uitest clip` (ui_clip_*)
-$ lua -e 'P = require("posix") f = P.open("wm.log", "w") w = P.spawn({"/sys/wm/wm"}, {stderr = f}) io.open("wm.pid", "w"):write(w) for i = 1, 50 do if P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") ~= nil)'
-true
+$ lua /sd/tests/bt.lua wm-start
 $ wm clip | wc -c
 ~ \s*0
 $ wm clip set hello world
@@ -74,8 +73,7 @@ $ wm clip | wc -c
 $ wm clip paste
 usage: wm clip [set [WORDS...] | clear]
 ? 2
-$ lua -e 'P = require("posix") P.kill(tonumber(io.open("wm.pid"):read("a")), 15) for i = 1, 50 do if not P.stat("/mq/wm") then break end P.sleep(0.1) end print(P.stat("/mq/wm") == nil)'
-true
+$ lua /sd/tests/bt.lua wm-stop
 $ grep -c 'CLIP_SET of 1 bytes refused: Illegal byte sequence' wm.log
 1
 $ ls /mq

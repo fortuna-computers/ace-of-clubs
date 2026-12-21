@@ -62,8 +62,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 |---|:-:|---|---|
 | 18.8 CP/M emulator | | | — |
 | &nbsp;&nbsp;&nbsp;18.8.2a Add Ladder, Catchum, Sargon Chess, VDE, NSWEEP, F83 Forth to the ROM drives (unpack crunched archives; VDE set up on the board). | plan: cpm-drives-software | M | |
-| 18.11 Wikipedia | | | — |
-| &nbsp;&nbsp;&nbsp;18.11.3 After using some programs, every article `wiki` opens shows "Out of memory" (Andre, 2026-12-21). Also seen system-wide: `cpm` fails with "Not enough space" (ENOMEM) while only init, sh and wm run, so likely a kernel/wm leak or fragmentation. Probably the same bug as 16.52. Notes: TASK_NOTES 18.11.3. | | | |
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
 | 18.16 Mail | | | — |

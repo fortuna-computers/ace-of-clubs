@@ -42,6 +42,11 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.66 Full board battery in 10 minutes (DECISIONS "Battery in 10 minutes (16.66)"). Measure first; the rest is planned from the numbers. |  |  |  |
 | &nbsp;&nbsp;&nbsp;16.66a The runner times every command (typing, running, prompt), writes `out/timing.tsv`, prints a `time:` summary, and `--probe` measures program start costs. Test-side only. | plan: battery-timing | S | Sonnet |
 | 16.67 `doc/` consistency sweep (Andre, 2026-12-21): bring every page up to date with the latest development, remove repeated and contradicting text, replace indirect statements with direct ones, simplify; follows `.claude/DOCUMENTATION.md`. A DEVELOP task (only DEVELOP writes `doc/`). |  |  |  |
+| &nbsp;&nbsp;&nbsp;16.67a `doc/user` (~6,000 lines), same rules as 16.67, facts checked against the code. |  | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;16.67b `doc/internals` and `doc/game` (~6,800 lines), same rules as 16.67, facts checked against the code. |  | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;16.67c `doc/developer/lua` (~6,800 lines), same rules as 16.67, facts checked against the code. |  | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;16.67d `doc/developer/gui`, `ace`, `posix` (~5,000 lines), same rules as 16.67, facts checked against the code. |  | M | Sonnet |
+| &nbsp;&nbsp;&nbsp;16.67e `doc/developer/examples`, the top-level pages of `doc/developer` and `doc/` (README landing page, ~4,600 lines), same rules as 16.67, facts checked against the code; last, so the landing page lists what a-d left. |  | M | Sonnet |
 
 
 

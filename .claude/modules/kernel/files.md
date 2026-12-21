@@ -58,7 +58,7 @@ Code: `kernel/file/file_sock.c`; the sockets are lwIP's, through `net.h` ([netwo
 - `open()`/`openat()` give one for a directory opened read-only (with or without `O_DIRECTORY`; `O_DIRECTORY` with write access is `EISDIR`). `O_CLOEXEC` is dropped: no `exec`, and spawn passes only three fds.
 - The `*at` calls (`proc_paths.c`) join the name to the fd's path (`AT_FDCWD`: the current directory; absolute names ignore the fd) and do what the path call does. `fdopendir(fd)` lists that path; the `DIR` takes the fd over and `closedir` closes it.
 - Why (DECISIONS 2026-12-05): sbase's tree walk (`libutil/recurse.c`, `rm.c`) uses them, and so will `du`, `find`, `which`, `test`, unchanged.
-- Limit: a walk holds one fd per level, so 13 levels with 16 fds (OPEN_QUESTIONS). Hits `rm -r`, `du`, `mv` across volumes; `find` walks with `opendir` snapshots and keeps no fds.
+- Limit: a walk holds one fd per level, so about 29 levels with 32 fds (processes.md "fds per process: 32 (17.15e)"). Hits `rm -r`, `du`, `mv` across volumes; `find` walks with `opendir` snapshots and keeps no fds.
 
 ## Memory files and fstat (tasks 3.3.16, 3.3.14)
 

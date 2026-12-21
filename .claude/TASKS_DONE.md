@@ -294,6 +294,7 @@ What the shell (3) needs from the kernel.
 
 ### 14. Far future
 
+- [x] 14.9 Shared libraries for programs: done as 16.58a-e (`DT_NEEDED` in the loader, `/sys/lib`); closed 2026-12-21.
 - [x] 14.24 Git client: libgit2 + its `lg2` front-end as `git` (`modules/apps/git.md`): a ABI additions (`fsync`, `realpath`, `qsort_r`), b vendor libgit2 and offline `git`, c network (TLS stream, credentials, clone/fetch/push), d `pull`, the other commands, `git.t`, docs (`doc/user/apps/shell/git.md`), e IDE Git menu and buttons (Commit + Push, Pull, Status; `doc/user/apps/gui/ide.md` "Git") (done 2026-12-15).
 
 - [x] 14.25a RAM drive `/tmp`: kernel (`fs_ram.c`), `ace_fs_ram_create/delete`, `ramdisk` program, `size_parse` (`sdk/util/size_util.c`), 1 MB created by `init` from `fs.tmp_size`; 14.21 merged into 14.25 (done 2026-12-17).

@@ -41,6 +41,7 @@ Tasks not yet implemented. Planned: ✅ when a plan file exists. When a task is 
 | 16.64 Settings Memory page (9.28b): when the page refreshes by itself, it overwrites the bar labels (Andre, 2026-12-19). Decisions: settings.md "Stacked bar erases its text (16.64)". | plan: settings-memory-labels | S |  |
 | 16.66 Full board battery in 10 minutes (DECISIONS "Battery in 10 minutes (16.66)"). Measure first; the rest is planned from the numbers. |  |  |  |
 | &nbsp;&nbsp;&nbsp;16.66a The runner times every command (typing, running, prompt), writes `out/timing.tsv`, prints a `time:` summary, and `--probe` measures program start costs. Test-side only. | plan: battery-timing | S | Sonnet |
+| 16.67 `doc/` consistency sweep (Andre, 2026-12-21): bring every page up to date with the latest development, remove repeated and contradicting text, replace indirect statements with direct ones, simplify; follows `.claude/DOCUMENTATION.md`. A DEVELOP task (only DEVELOP writes `doc/`). |  |  |  |
 
 
 
@@ -79,7 +80,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 14.6 Port DOOM. |  |  |  |
 | 14.7 Firmware update from SD or network. |  |  |  |
 | 14.8 Games and demos showing graphics + audio. |  |  |  |
-| 14.9 Shared libraries for programs. |  |  |  |
 | 14.10 Possible: Espressif QEMU to run the firmware without the board. (was 1.5) |  |  |  |
 | 14.11 Small binutils: `readelf`, `nm`, `size`, `strings`. (was 3.5) |  |  |  |
 | 14.13 Resolver config file (DNS servers, static hosts). (was 8.15) |  |  |  |

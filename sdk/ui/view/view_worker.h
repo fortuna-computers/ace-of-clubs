@@ -36,6 +36,7 @@ typedef struct ui_view_job {
     int index, max_w, max_h, bg;
     void *fvb;                  // the answer: the FVB file (fvb_n bytes), or NULL with err
     size_t fvb_n;
+    int w, h;                   // 18.16.7a: the converted picture's size in px
     // The answer (filled by the worker).
     int err;                    // 0 or an errno
     bool known;                 // HTML: the charset could be decoded

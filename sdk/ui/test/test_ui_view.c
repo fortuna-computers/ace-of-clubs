@@ -1321,6 +1321,28 @@ static uint8_t *read_fix(const char *name, size_t *n)
     return b;
 }
 
+// UI_IMAGE_DONE events seen (18.16.7a); fvb is checked in the callback (valid there only).
+static struct { int index, w, h, err; bool has_fvb; } done[16];
+static int ndone;
+static ui_widget *done_reload;      // set: the callback loads another page (must not crash)
+
+static void on_image_done(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)user;
+    assert(event == UI_IMAGE_DONE);
+    const ui_view_image_done *d = arg;
+    assert(ndone < 16);
+    done[ndone].index = d->index;
+    done[ndone].w = d->w;
+    done[ndone].h = d->h;
+    done[ndone].err = d->err;
+    done[ndone].has_fvb = d->fvb != NULL && d->n > 7 && ((const uint8_t *)d->fvb)[0] == 'F';
+    assert((d->err == 0) == (d->fvb != NULL));
+    ndone++;
+    if (done_reload != NULL)
+        ui_view_set_markdown(w, "reloaded\n", 9);
+}
+
 static void test_image_data(void)
 {
     ui_window *win;
@@ -1330,6 +1352,8 @@ static void test_image_data(void)
     set(m, "![a](a.png)\n\n![b](b.png)\n\n![c](c.png)\n");
     assert(nreq == 3);
     fake_clear();
+    ndone = 0;
+    assert(ui_on(m, UI_IMAGE_DONE, on_image_done, NULL) == 0);
     // Several in a row all arrive; nothing is shown until the loop takes them.
     assert(ui_view_set_image_data(m, reqs[0].index, png, n) == 0);
     assert(ui_view_set_image_data(m, reqs[1].index, png, n) == 0);
@@ -1354,6 +1378,19 @@ static void test_image_data(void)
     }
     quiet(false);
     assert(fake_count("image alloc") == 2);
+    // Three answers, three events: two good (size inside the box), one failed.
+    assert(ndone == 3);
+    for (int k = 0, good = 0, bad = 0; k < 3; k++) {
+        if (done[k].err == 0) {
+            good++;
+            assert(done[k].has_fvb && done[k].w > 0 && done[k].h > 0 && done[k].w <= 300 && done[k].h <= 200);
+            assert(done[k].index == reqs[0].index || done[k].index == reqs[1].index);
+        } else {
+            bad++;
+            assert(!done[k].has_fvb && done[k].w == 0 && done[k].index == reqs[2].index);
+        }
+        assert(k < 2 || (good == 2 && bad == 1));
+    }
     quiet(true);
     assert(ui_view_set_image_data(m, reqs[2].index, png, n) == -1 && errno == EINVAL);
     quiet(false);
@@ -1368,6 +1405,21 @@ static void test_image_data(void)
         usleep(1000);
     }
     assert(fake_count("image alloc") == 0);
+    assert(ndone == 3);                 // a dropped answer sends no event
+    // Plain ui_view_set_image_failed answers send none either.
+    assert(ui_view_image_failed(m, reqs[nreq - 1].index) == 0);
+    assert(ndone == 3);
+    // A callback that loads another page from inside the event does not crash.
+    set(m, "![f](f.png)\n");
+    done_reload = m;
+    assert(ui_view_set_image_data(m, reqs[nreq - 1].index, png, n) == 0);
+    for (int i = 0; i < 2000 && ndone < 4; i++) {
+        assert(ui_dispatch() == 0);
+        usleep(1000);
+    }
+    assert(ndone == 4 && done[3].err == 0);
+    done_reload = NULL;
+    set(m, "![g](g.png)\n");
     // Destroyed with a job queued: nothing leaks or crashes.
     assert(ui_view_set_image_data(m, reqs[nreq - 1].index, png, n) == 0);
     ui_widget_destroy(m);

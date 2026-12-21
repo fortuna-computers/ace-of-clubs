@@ -255,6 +255,7 @@ enum {
     UI_FORM,          // document view (ui_view.h): an HTML form was submitted (arg: const ui_view_submit *)
     UI_LIST_HEADER,   // list with columns: a header cell was clicked (arg: the column index, (void *)(intptr_t)); see ui_list_set_sort
     UI_LOADED,        // document view (ui_view.h): a page asked with ui_view_load_* is shown, or failed (arg: int *, 0 or an errno; the old page stays on an error)
+    UI_IMAGE_DONE,    // document view (ui_view.h): a picture given with ui_view_set_image_data is shown or failed (arg: const ui_view_image_done *)
 };
 
 typedef void (*ui_cb)(ui_widget *w, int event, void *arg, void *user);

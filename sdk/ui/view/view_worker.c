@@ -50,7 +50,7 @@ static void run(ui_view_job *j)
     if (j->image) {
         errno = 0;
         if (img_convert(j->text, j->len, j->max_w, j->max_h, j->bg, IMG_DITHER_FS, &j->fvb, &j->fvb_n,
-                        NULL, NULL) < 0)
+                        &j->w, &j->h) < 0)
             j->err = errno != 0 ? errno : EINVAL;
         free(j->text);
         j->text = NULL;

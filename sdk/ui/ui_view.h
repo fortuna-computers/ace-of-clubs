@@ -165,8 +165,18 @@ int ui_view_set_image(ui_widget *w, int index, const void *fvb, size_t n);
 // color as background and Floyd-Steinberg, then shows it or, if it cannot be decoded, logs one
 // line to stderr and leaves "[alt]". 0, or -1 and errno: EINVAL (bad index, no data, index
 // already answered or being converted), ENOMEM, EAGAIN (no worker). Ignored (0) when the page
-// changed since the request. Link <image.h>'s library through the view (ACE_UI_VIEW).
+// changed since the request. After a 0 return the view sends UI_IMAGE_DONE (ui_view_image_done)
+// when the picture is shown or failed, but not when the page changed in between. Link <image.h>'s library through the view (ACE_UI_VIEW).
 int ui_view_set_image_data(ui_widget *w, int index, const void *data, size_t n);
+
+// UI_IMAGE_DONE's argument, valid during the callback only.
+typedef struct {
+    int index;          // the UI_IMAGE request answered with ui_view_set_image_data
+    const void *fvb;    // the converted picture (n bytes) when shown (err 0); NULL otherwise
+    size_t n;
+    int w, h;           // its size in px (0 when not shown)
+    int err;            // 0: shown; else why not (the img_convert errno, ENOSPC, ...)
+} ui_view_image_done;
 
 // No image for index: "[alt]" stays. 0 (also for a page changed since), or
 // -1 and EINVAL (bad index, already answered).

@@ -257,6 +257,21 @@ typedef struct {
   decoded logs one line to stderr and leaves `[alt]`; the picture shows when the worker
   is done (the call itself returns at once). Ignored (0) when the page changed since the
   request. `ui_view_images_from_files` uses it.
+  When the picture is shown or has failed, the view sends `UI_IMAGE_DONE` (not when the
+  page changed in between). Its argument, valid during the callback only:
+
+  ```c
+  typedef struct {
+      int index;          // the UI_IMAGE request answered with ui_view_set_image_data
+      const void *fvb;    // the converted picture (n bytes) when shown (err 0); NULL otherwise
+      size_t n;
+      int w, h;           // its size in px (0 when not shown)
+      int err;            // 0: shown; else why not (the img_convert errno, ENOSPC, ...)
+  } ui_view_image_done;
+  ```
+
+  Use it to cache the converted `fvb` (copy it) or to count shown and failed pictures. A
+  program that does not set the handler still gets `[alt]` and the view's stderr line.
 - `ui_view_image_failed` says there is no picture for `index`: `[alt]` stays. 0
   (also for an earlier page's index), or -1 with `EINVAL` (not this page's, or
   already answered).
@@ -327,6 +342,7 @@ out again and the block that was at the top stays there.
 |---|---|
 | `UI_LINK` | a link was followed (`const ui_view_link *`: `target` as written, `mods`, `button`; valid during the callback) |
 | `UI_IMAGE` | an image is wanted (`const ui_view_image_req *`): answer with `ui_view_set_image` or `ui_view_image_failed` |
+| `UI_IMAGE_DONE` | a picture given with `ui_view_set_image_data` is shown or failed (`const ui_view_image_done *`: `index`, `fvb`/`n`/`w`/`h` when shown, `err`); not sent for `ui_view_set_image` or `ui_view_image_failed` |
 | `UI_LOADED` | a page asked with `ui_view_load_*` is shown, or failed (`int *`: 0 or the `errno`, such as `ENOMEM`; the old page stays on an error) |
 | `UI_FORM` | an HTML form was submitted (`const ui_view_submit *`, valid during the callback): the program sends it |
 

@@ -1512,14 +1512,29 @@ static void image_loaded(ui_view_job *j)
     }
     ui_widget *w = widget_of_md(m);
     const char *src = m->doc.imgs[i].src;
+    ui_view_image_done d = { .index = j->index, .err = j->err };
     if (j->err != 0) {
         ui__fail("ui_view_set_image_data", j->err, "image %s: can't decode it: %s", src, strerror(j->err));
         ui_view_image_failed(w, j->index);
     } else {
-        ui_view_set_image(w, j->index, j->fvb, j->fvb_n);     // logs its own failures
-        if (m->pics[i].state == PIC_CONVERTING)
+        errno = 0;
+        if (ui_view_set_image(w, j->index, j->fvb, j->fvb_n) < 0)     // logs its own failures
+            d.err = errno != 0 ? errno : EINVAL;
+        if (m->pics[i].state == PIC_CONVERTING) {
             ui_view_image_failed(w, j->index);
+            if (d.err == 0)
+                d.err = EINVAL;
+        }
+        if (d.err == 0) {
+            d.fvb = j->fvb;
+            d.n = j->fvb_n;
+            d.w = j->w;
+            d.h = j->h;
+        }
     }
+    // The callback may destroy the view or load another page: the job is freed after it and
+    // nothing of the view is used once it has run.
+    ui_emit(w, UI_IMAGE_DONE, &d);
     ui__view_job_free(j);
 }
 

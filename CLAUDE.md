@@ -10,7 +10,7 @@ Project-specific notes on the agreement:
 - Claude's documents live in `.claude/`; `TASKS.md` (the roadmap, shared with Andre) is at the repo root; `doc/` is the human documentation.
 - Plans and tasks: when a plan is finished for a task in `TASKS.md`, annotate that task with the name of the plan file (`.claude/plans/<topic>.md`). A DEVELOP session deletes the plan file when the task is developed (git history keeps it) and moves the task's row to `.claude/TASKS_DONE.md` in the same commit.
 - Branching: commit and push straight to `master` for now. We'll move to branch/PR per feature later.
-- Sessions follow the tracks; start one with `/planning`, `/dev`, `/test` or `/doc` (each skill holds its track's rules).
+- Sessions follow the tracks; start one with `/planning`, `/dev`, `/devplan`, `/test` or `/doc` (each skill holds its track's rules).
 
 ## Documentation map
 

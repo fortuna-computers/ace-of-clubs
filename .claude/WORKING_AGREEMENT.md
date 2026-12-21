@@ -16,6 +16,7 @@ Follow the skill and never act outside the track.
 |---|---|---|---|---|
 | PLAN | `/planning` | design, tasks, plan files | Opus | any number |
 | DEVELOP | `/dev` | code, in the session itself (`/dev <items>`) | the session's | one (dev lock) |
+| DEVPLAN | `/devplan` | plan one small task, then develop it, no plan file | Opus | one (dev lock, in its develop phase) |
 | TEST | `/test` | full test battery, `FAILURE.md` | Haiku | one (test lock) |
 | DOCUMENTATION | `/doc` | move and add snippets in docs | Sonnet | any number |
 

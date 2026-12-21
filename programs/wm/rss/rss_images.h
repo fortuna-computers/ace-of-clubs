@@ -35,9 +35,15 @@ ri_result rss_images_request(rss_images *ri, int index, const char *base, const 
 // already in flight. *out stays valid until rss_images_done.
 bool rss_images_next(rss_images *ri, ri_req *out);
 
-// The request in flight ended. When fvb is not NULL the picture goes to the cache (copied;
-// pictures over the cache size are not kept); least recently used ones are dropped to fit.
-void rss_images_done(rss_images *ri, const void *fvb, size_t n);
+// The download in flight ended (the queue may move on). converting: the bytes went to
+// ui_view_set_image_data, so the request waits in a "converting" list for rss_images_converted;
+// false when the picture failed before that (no event will come).
+void rss_images_done(rss_images *ri, bool converting);
+
+// The view's UI_IMAGE_DONE for a converting request. When fvb is not NULL the picture goes to the
+// cache (copied; pictures over the cache size are not kept); least recently used ones are dropped
+// to fit. An index not converting (dropped by a page change) is ignored.
+void rss_images_converted(rss_images *ri, int index, const void *fvb, size_t n);
 
 // The request in flight, or NULL.
 const ri_req *rss_images_running(const rss_images *ri);

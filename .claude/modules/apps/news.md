@@ -15,7 +15,7 @@ Platform API (`content.guardianapis.com`, JSON through cJSON). Behavior:
   through a pipe, cancel pipe, a 1 MB cap; the HTTP status passes through (4xx too).
 - `programs/wm/news/news_page.[ch]` (17.16b): pure. `news_page_html`: an article as HTML for `ui_view`
   (17.16c: the `main` picture HTML before the body).
-- Pictures (17.16c): `news.c` uses the RSS reader's `programs/wm/rss/rss_images.[ch]` (queue, 40 a
+- Pictures (17.16c): `news.c` uses the RSS reader's `programs/wm/rss/rss_images.[ch]` (18.16.7c: pictures convert on the view's worker, `on_image_done` stores via `rss_images_converted`; queue, 40 a
   page, 512 KB cache; `rom.cmake` adds the file and `-I`, no copy) with one more `news_job` for the
   fetch and `img_convert` on the UI thread. Not board-tested (the battery cannot select a headline).
 - `programs/wm/news/news.c` (17.16b): the window (search box, sections, headlines, `ui_view`), one

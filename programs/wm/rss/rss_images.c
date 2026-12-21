@@ -20,6 +20,8 @@ typedef struct {
 struct rss_images {
     ri_req q[RI_MAX_REQUESTS];   // queued, in order; q[0..nq)
     int nq;
+    ri_req conv[RI_MAX_REQUESTS];   // downloaded, converting on the view's worker; conv[0..nconv)
+    int nconv;
     ri_req run;                  // in flight when has_run
     bool has_run;
     int requests;                // of this page, hits included
@@ -46,6 +48,9 @@ void rss_images_reset(rss_images *ri)
     for (int i = 0; i < ri->nq; i++)
         free_req(&ri->q[i]);
     ri->nq = 0;
+    for (int i = 0; i < ri->nconv; i++)
+        free_req(&ri->conv[i]);
+    ri->nconv = 0;
     if (ri->has_run)
         free_req(&ri->run);
     ri->has_run = false;
@@ -171,15 +176,29 @@ static void store(rss_images *ri, const ri_req *r, const void *fvb, size_t n)
     ri->bytes += n;
 }
 
-void rss_images_done(rss_images *ri, const void *fvb, size_t n)
+void rss_images_done(rss_images *ri, bool converting)
 {
     if (!ri->has_run)
         return;
-    if (fvb != NULL)
-        store(ri, &ri->run, fvb, n);
-    free_req(&ri->run);
+    if (converting && ri->nconv < RI_MAX_REQUESTS)
+        ri->conv[ri->nconv++] = ri->run;   // keeps the url
+    else
+        free_req(&ri->run);
     ri->has_run = false;
     ri->done++;
+}
+
+void rss_images_converted(rss_images *ri, int index, const void *fvb, size_t n)
+{
+    for (int i = 0; i < ri->nconv; i++) {
+        if (ri->conv[i].index != index)
+            continue;
+        if (fvb != NULL)
+            store(ri, &ri->conv[i], fvb, n);
+        free_req(&ri->conv[i]);
+        ri->conv[i] = ri->conv[--ri->nconv];
+        return;
+    }
 }
 
 bool rss_images_progress(const rss_images *ri, int *done, int *total)

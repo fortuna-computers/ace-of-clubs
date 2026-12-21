@@ -116,6 +116,7 @@ static struct {
     // the picture (UI_IMAGE). img_cut: the answer was cut at 1 MB, there is no picture.
     bool img_page, img_cut;
     char img_name[64];
+    int img_sw, img_sh;   // the picture's size in the file, for the status line when it is shown
     ui_find_req find;            // the last Find, for F3
     bool has_find;
 } app;
@@ -995,7 +996,24 @@ static void image_failed(ui_widget *w, int index, int e)
     ui_view_image_failed(w, index);
 }
 
-// The view asks for the picture of an image page: convert the raw answer to fit the box.
+// The view finished the picture it was given (on its worker): say how it went. The view wrote
+// the stderr line of a failure.
+static void on_image_done(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    const ui_view_image_done *d = arg;
+    if (d->err != 0) {
+        status("Can't show %s: %s", app.img_name, image_reason(d->err));
+        return;
+    }
+    fprintf(stderr, "gemini: image %dx%d -> %dx%d\n", app.img_sw, app.img_sh, d->w, d->h);
+    status("%s  %dx%d -> %dx%d, %zu KB", app.img_name, app.img_sw, app.img_sh, d->w, d->h,
+           (app.raw_len + 1023) / 1024);
+}
+
+// The view asks for the picture of an image page: hand the raw answer to the view to convert on its worker.
 static void on_image(ui_widget *w, int event, void *arg, void *user)
 {
     (void)event;
@@ -1012,24 +1030,13 @@ static void on_image(ui_widget *w, int event, void *arg, void *user)
         return;
     }
     const char *data = app.raw != NULL ? app.raw : "";
-    int sw = 0, sh = 0, pw = 0, ph = 0;
-    void *fvb = NULL;
-    size_t fvb_n = 0;
-    if (img_info(data, app.raw_len, &sw, &sh) < 0
-        || img_convert(data, app.raw_len, r->max_w, r->max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS,
-                       &fvb, &fvb_n, &pw, &ph) < 0) {
+    int sw = 0, sh = 0;
+    if (img_info(data, app.raw_len, &sw, &sh) < 0 || ui_view_set_image_data(w, r->index, data, app.raw_len) < 0) {
         image_failed(w, r->index, errno);
         return;
     }
-    if (ui_view_set_image(w, r->index, fvb, fvb_n) < 0) {
-        int e = errno;
-        free(fvb);
-        image_failed(w, r->index, e);
-        return;
-    }
-    free(fvb);
-    fprintf(stderr, "gemini: image %dx%d -> %dx%d\n", sw, sh, pw, ph);
-    status("%s  %dx%d -> %dx%d, %zu KB", app.img_name, sw, sh, pw, ph, (app.raw_len + 1023) / 1024);
+    app.img_sw = sw;
+    app.img_sh = sh;
 }
 
 static void find_run(const ui_find_req *r)
@@ -1237,6 +1244,7 @@ static bool build(void)
     ui_on(app.addr, UI_ACTIVATE, on_address, NULL);
     ui_on(app.md, UI_LINK, on_link, NULL);
     ui_on(app.md, UI_IMAGE, on_image, NULL);
+    ui_on(app.md, UI_IMAGE_DONE, on_image_done, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);
     ui_on(app.win, UI_RESIZED, on_resized, NULL);
     ui_timer(1000, true, reap, NULL);

@@ -62,8 +62,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 | 18.12 Web browser | | | — |
 | 18.13 RSS reader | | | — |
 | 18.16 Mail | | | — |
-| &nbsp;&nbsp;&nbsp;18.16.7 Convert pictures off the UI thread in wiki, web, rss, news, gopherwin and gemini with `ui_view_set_image_data`. Plan: view-image-done. | ✅ | a: S, b: M, c: S | — |
-| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;18.16.7c rss, news, gopherwin and gemini convert on the worker (`rss_images` split). | ✅ | S | Sonnet |
 
 
 # Far future

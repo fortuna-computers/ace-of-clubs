@@ -517,11 +517,22 @@ static void images_pump(void)
         }
         fprintf(stderr, "news: image %s: %s\n", r.url, strerror(errno));
         ui_view_image_failed(app.view, r.index);
-        rss_images_done(app.imgs, NULL, 0);
+        rss_images_done(app.imgs, false);
     }
 }
 
-// A picture's job ended: convert it for the view (here, on the UI thread), then the next one.
+// A picture's job ended: hand it to the view to convert on its worker, then start the next download.
+// The view finished a picture given to ui_view_set_image_data: cache it when it was shown.
+static void on_image_done(ui_widget *w, int event, void *arg, void *user)
+{
+    (void)w;
+    (void)event;
+    (void)user;
+    const ui_view_image_done *d = arg;
+    rss_images_converted(app.imgs, d->index, d->fvb, d->n);
+    images_status();
+}
+
 static void on_imsg(int fd, short revents, void *user)
 {
     (void)fd;
@@ -533,7 +544,7 @@ static void on_imsg(int fd, short revents, void *user)
     if (m.kind == NJ_PROGRESS)
         return;
     const ri_req *r = rss_images_running(app.imgs);
-    int index = r != NULL ? r->index : -1, max_w = r != NULL ? r->max_w : 0, max_h = r != NULL ? r->max_h : 0;
+    int index = r != NULL ? r->index : -1;
     char url[URL_MAX] = "";
     if (r != NULL)
         snprintf(url, sizeof url, "%s", r->url);
@@ -541,31 +552,24 @@ static void on_imsg(int fd, short revents, void *user)
     size_t len = 0;
     int st = 0;
     nj_kind kind = end_ijob(&data, &len, &st, err, sizeof err, m.kind);
-    void *fvb = NULL;
-    size_t fvb_n = 0;
+    bool converting = false;
     if (kind != NJ_DONE || data == NULL) {
         if (err[0] == '\0')
             snprintf(err, sizeof err, "failed");
     } else if (st != 200) {
         snprintf(err, sizeof err, "HTTP %d", st);
-    } else if (img_convert(data, len, max_w, max_h, ui_color(UI_COLOR_FIELD), IMG_DITHER_FS, &fvb, &fvb_n, NULL,
-                           NULL) < 0) {
-        snprintf(err, sizeof err, "can't decode it: %s", strerror(errno));
-    }
-    free(data);
-    if (fvb != NULL && ui_view_set_image(app.view, index, fvb, fvb_n) < 0) {
+    } else if (ui_view_set_image_data(app.view, index, data, len) < 0) {
         snprintf(err, sizeof err, "can't show it: %s", strerror(errno));
-        free(fvb);
-        fvb = NULL;
-    }
-    if (fvb == NULL) {
-        fprintf(stderr, "news: image %s: %s\n", url, err);
-        ui_view_image_failed(app.view, index);
     } else {
+        converting = true;   // UI_IMAGE_DONE says how it went
         fprintf(stderr, "news: image %s: %d, %zu bytes\n", url, st, len);
     }
-    rss_images_done(app.imgs, fvb, fvb_n);
-    free(fvb);
+    free(data);
+    if (!converting) {
+        fprintf(stderr, "news: image %s: %s\n", url, err);
+        ui_view_image_failed(app.view, index);
+    }
+    rss_images_done(app.imgs, converting);
     images_status();
     images_pump();
 }
@@ -866,6 +870,7 @@ static bool build(void)
     ui_on(app.go, UI_CLICKED, on_search, NULL);
     ui_on(app.view, UI_LINK, on_link, NULL);
     ui_on(app.view, UI_IMAGE, on_image, NULL);
+    ui_on(app.view, UI_IMAGE_DONE, on_image_done, NULL);
     ui_on(app.hsplit, UI_SPLIT_LAYOUT, on_split, NULL);
     ui_on(app.vsplit, UI_SPLIT_LAYOUT, on_split, NULL);
     ui_on(app.win, UI_MENU, on_menu, NULL);

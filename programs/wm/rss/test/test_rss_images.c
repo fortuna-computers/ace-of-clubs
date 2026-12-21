@@ -24,7 +24,9 @@ static void finish(rss_images *ri, size_t n)
 {
     char *p = malloc(n);
     memset(p, 'x', n);
-    rss_images_done(ri, p, n);
+    int index = rss_images_running(ri)->index;
+    rss_images_done(ri, true);
+    rss_images_converted(ri, index, p, n);
     free(p);
 }
 
@@ -44,7 +46,7 @@ static void test_queue(void)
     finish(ri, 100);
     CHECK(rss_images_running(ri) == NULL);
     CHECK(rss_images_next(ri, &r) && r.index == 2 && strcmp(r.url, "http://h.org/q.png") == 0);
-    rss_images_done(ri, NULL, 0);   // failed: not cached
+    rss_images_done(ri, false);   // failed: not cached
     CHECK(rss_images_next(ri, &r) && r.index == 3 && strcmp(r.url, "https://c.org/r.jpg") == 0);
     finish(ri, 100);
     CHECK(!rss_images_next(ri, &r));
@@ -70,6 +72,32 @@ static void test_hit_and_reset(void)
     int done, total;
     CHECK(!rss_images_progress(ri, &done, &total));
     CHECK(req(ri, 4, "", "http://h.org/a.png") == RI_HIT);
+    rss_images_free(ri);
+}
+
+static void test_converting(void)
+{
+    rss_images *ri = rss_images_new();
+    ri_req r;
+    char px[10] = "0123456789";
+    CHECK(req(ri, 1, "", "http://h.org/a.png") == RI_QUEUED && rss_images_next(ri, &r));
+    rss_images_done(ri, true);
+    CHECK(rss_images_running(ri) == NULL);   // the next download may start
+    CHECK(rss_images_cache_bytes(ri) == 0);
+    rss_images_converted(ri, 1, px, sizeof px);
+    CHECK(req(ri, 2, "", "http://h.org/a.png") == RI_HIT && fn == sizeof px);
+    // A failed conversion stores nothing.
+    CHECK(req(ri, 3, "", "http://h.org/b.png") == RI_QUEUED && rss_images_next(ri, &r));
+    rss_images_done(ri, true);
+    rss_images_converted(ri, 3, NULL, 0);
+    CHECK(req(ri, 4, "", "http://h.org/b.png") == RI_QUEUED);
+    // An unknown index is ignored; a reset forgets conversions in flight.
+    rss_images_converted(ri, 77, px, sizeof px);
+    CHECK(rss_images_next(ri, &r) && r.index == 4);
+    rss_images_done(ri, true);
+    rss_images_reset(ri);
+    rss_images_converted(ri, 4, px, sizeof px);
+    CHECK(req(ri, 5, "", "http://h.org/b.png") == RI_QUEUED);
     rss_images_free(ri);
 }
 
@@ -126,6 +154,7 @@ int main(void)
 {
     test_queue();
     test_hit_and_reset();
+    test_converting();
     test_fail();
     test_cap();
     test_lru();

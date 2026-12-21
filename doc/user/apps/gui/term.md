@@ -20,7 +20,7 @@ program ends, the window closes.
 term [-g ROWSxCOLS] [command [args...]]
 ```
 
-From the Start menu, choose **Terminal**. **File > New Terminal** opens another
+From the Start menu, choose **Terminal** (the first entry, above the submenus). **File > New Terminal** opens another
 one. Select text with the mouse; **Edit > Copy** and **Paste** use the
 clipboard. **Edit > Clear Scrollback** forgets what scrolled off.
 

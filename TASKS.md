@@ -60,8 +60,6 @@ Bugs Andre reports one by one, grouped by application: an application is a row `
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 18.3 Start menu | | | — |
-| &nbsp;&nbsp;&nbsp;18.3.2 Move Terminal out of the Programming section into its own section on the Start menu (Andre, 2026-12-21). Plan: start-menu-terminal. | ✅ | S | Haiku |
 | 18.7 Terminal | | | — |
 | &nbsp;&nbsp;&nbsp;18.7.2 In the terminal, the whole line flickers when Backspace is pressed (Andre, 2026-12-21). Plan: sh-redraw-one-write. | ✅ | S | Sonnet |
 | 18.8 CP/M emulator | | | — |

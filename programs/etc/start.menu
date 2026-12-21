@@ -16,6 +16,9 @@
 # Entries before any [...] come first in the Start menu. A label is up
 # to 40 bytes. Programs started here write to the window manager's log.
 
+Terminal = /sys/wm/term
+-
+
 [Accessories]
 Calculator = /sys/wm/calc
 Notepad = /sys/wm/notepad
@@ -34,7 +37,6 @@ News = /sys/wm/news
 Mail = /sys/wm/mail
 
 [Programming]
-Terminal = /sys/wm/term
 IDE = /sys/wm/ide
 Synthesizer = /sys/wm/synth
 Image Viewer = /sys/wm/imgview

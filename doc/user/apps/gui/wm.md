@@ -42,8 +42,8 @@ Start menu, and the windows of GUI programs. `init` starts it at boot
   of the Ace of Clubs card; the card art is "01 of clubs A" by David Bellot, LGPL 2.1 or later,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:01_of_clubs_A.svg)),
   the programs of
-  `start.menu` ([Configuration](../../configuration.md): Accessories, Programming,
-  Games, Settings, Help), **Quit GUI** (when `wm` was not started by `init`),
+  `start.menu` ([Configuration](../../configuration.md): Terminal at the top, then
+  Accessories, Internet, Programming, Games, Emulators, Settings, Help), **Quit GUI** (when `wm` was not started by `init`),
   **Restart...** and **Turn off...**. (`kshell` is not in it: run it from a shell.)
 - **Windows** have a frame with a title bar and three boxes: minimize,
   maximize and close. Drag the title bar to move a window, and the edges and

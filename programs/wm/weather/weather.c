@@ -20,6 +20,7 @@
 
 #include "http_fetch.h"
 #include "ui.h"
+#include "ui_font.h"
 #include "weather_api.h"
 #include "weather_chart.h"
 #include "weather_fmt.h"
@@ -39,9 +40,7 @@
 #define TB_H 32
 #define CHART_H 168                     // the 48-hour chart; hidden when the window is too short for it
 #define HID_F5 0x3E
-#define DIGITS 6                        // the most characters of the big feels-like number ("-12°")
-#define DIGIT_W 16
-#define DIGIT_H 24
+#define BIG_FONT "/sys/fonts/terminus-10x20.fvf"  // the feels-like number: the largest font, bold
 #define ICON_BIG 32
 
 enum { M_REFRESH = 1, M_SETTINGS, M_QUIT, M_HELP };
@@ -59,7 +58,7 @@ extern char **environ;
 
 static struct {
     ui_window *win;
-    ui_widget *root, *dd, *refresh, *big, *icon, *dig[DIGITS], *line[4], *chart, *list, *status;
+    ui_widget *root, *dd, *refresh, *big, *icon, *feels, *line[4], *chart, *list, *status;
     int status_h;
     wx_places places;
     char *places_path;          // NULL: no $HOME
@@ -154,28 +153,23 @@ static cache_t *cache_slot(const wx_place *pl)
 
 // ---- The window's contents ----------------------------------------------------------------------
 
-// The feels-like text ("21°", "-3°", "–") as big digit images; other characters are skipped, the
-// en dash of a missing value shows as '-'.
+// The feels-like number, bold: its text drawn twice, one pixel apart (as ui_code draws bold).
+static int feels_proc(ui_widget *w, int msg, void *arg)
+{
+    if (msg == UI_MSG_PAINT) {
+        const char *s = ui_widget_text(w);
+        int fg = ui_color(UI_COLOR_TEXT);
+        ui_draw_text(w, 0, 0, s, fg, -1);
+        ui_draw_text(w, 1, 0, s, fg, -1);
+        return 1;
+    }
+    return ui_default_proc(w, msg, arg);
+}
+
+// The feels-like text ("21°", "-3°", "–"); the font has no en dash, so a missing value shows '-'.
 static void show_big(const char *s)
 {
-    int n = 0;
-    for (const unsigned char *p = (const unsigned char *)s; *p != '\0' && n < DIGITS; p++) {
-        int c = *p;
-        if (c == 0xC2 && p[1] == 0xB0) {
-            c = 0xB0;
-            p++;
-        } else if (c == 0xE2 && p[1] != '\0' && p[2] != '\0') {
-            c = '-';
-            p += 2;
-        }
-        int slot = wx_digit(c);
-        if (slot < 0)
-            continue;
-        ui_image_set(app.dig[n], slot, DIGIT_W, DIGIT_H);
-        ui_widget_show(app.dig[n++], true);
-    }
-    for (; n < DIGITS; n++)
-        ui_widget_show(app.dig[n], false);
+    ui_widget_set_text(app.feels, strcmp(s, "\xe2\x80\x93") == 0 ? "-" : s);
 }
 
 static void clear_view(const char *message)
@@ -493,12 +487,12 @@ static void layout(int w, int h)
     ui_widget_move(app.dd, 4, 4, right - 12 > 80 ? right - 12 : 80, 24);
     int y = TB_H + 4;
     int bh = ui_font_height(app.big) + 2;
-    int band = bh + DIGIT_H;                    // the caption over the digits, the icon at their left
+    int fh = ui_font_height(app.feels);
+    int band = bh + fh;                         // the caption over the number, the icon at their left
     ui_widget_move(app.icon, 8, y + (band - ICON_BIG) / 2, ICON_BIG, ICON_BIG);
     int dx = 8 + ICON_BIG + 8;
     ui_widget_move(app.big, dx, y, w - dx - 8, bh);
-    for (int i = 0; i < DIGITS; i++)
-        ui_widget_move(app.dig[i], dx + i * DIGIT_W, y + bh, DIGIT_W, DIGIT_H);
+    ui_widget_move(app.feels, dx, y + bh, w - dx - 8, fh);
     y += band + 2;
     int lh = ui_font_height(app.line[0]) + 3;
     for (int i = 0; i < 4; i++, y += lh)
@@ -552,18 +546,21 @@ static bool build(void)
     app.refresh = ui_button_new(app.root, 0, 0, 1, 1, "Refresh");
     app.big = ui_label_new(app.root, 0, 0, 1, 0, "");
     app.icon = ui_image_new(app.root, 0, 0, ICON_BIG, ICON_BIG, -1, ICON_BIG, ICON_BIG);
-    for (int i = 0; i < DIGITS; i++)
-        app.dig[i] = ui_image_new(app.root, 0, 0, DIGIT_W, DIGIT_H, -1, DIGIT_W, DIGIT_H);
+    app.feels = ui_widget_new(app.root, feels_proc, 0, 0, 1, 1, 0);
     for (int i = 0; i < 4; i++)
         app.line[i] = ui_label_new(app.root, 0, 0, 1, 0, "");
     app.chart = wx_chart_new(app.root, 0, 0, 1, 1);
     app.list = ui_list_new(app.root, 0, 0, w, 100, 0);
     app.status = ui_label_new(app.root, 0, 0, 1, 1, "");
-    bool ok = app.dd && app.refresh && app.big && app.icon && app.chart && app.list && app.status;
+    bool ok = app.dd && app.refresh && app.big && app.icon && app.feels && app.chart && app.list && app.status;
     for (int i = 0; i < 4; i++)
-        ok = ok && app.line[i] != NULL && app.dig[i] != NULL;
+        ok = ok && app.line[i] != NULL;
     if (!ok)
         return false;
+    int font = ui_font_load(BIG_FONT);   // keeps the slot and uploads it again on UI_LOST
+    if (font < 0)
+        font = 0;                        // ui_font_load logged why
+    ui_widget_set_font(app.feels, font);
     if (wx_icons_upload() != 0)
         fprintf(stderr, "weather: no icons: %s\n", strerror(errno));
     ui_list_set_icon_size(app.list, 16, 16);

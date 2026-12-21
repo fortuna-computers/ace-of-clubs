@@ -39,12 +39,6 @@ int main(void)
     check(&ART_WX_CLEAR_32_NIGHT, 32, 32, "clear_32_night");
     check(&ART_WX_PARTLY_16_NIGHT, 16, 16, "partly_16_night");
     check(&ART_WX_PARTLY_32_NIGHT, 32, 32, "partly_32_night");
-    const art_image *digits[] = { &ART_WX_DIGIT_0, &ART_WX_DIGIT_1, &ART_WX_DIGIT_2, &ART_WX_DIGIT_3,
-        &ART_WX_DIGIT_4, &ART_WX_DIGIT_5, &ART_WX_DIGIT_6, &ART_WX_DIGIT_7, &ART_WX_DIGIT_8,
-        &ART_WX_DIGIT_9, &ART_WX_DIGIT_MINUS, &ART_WX_DIGIT_DEGREE };
-    for (int i = 0; i < 12; i++)
-        check(digits[i], 16, 24, "digit");
-    CHECK(opaque(&ART_WX_DIGIT_8) > opaque(&ART_WX_DIGIT_1));   // 8 has every segment
     if (failures)
         fprintf(stderr, "%d failures\n", failures);
     else

@@ -28,26 +28,9 @@ static const art_image *const ICONS[2][WX_KIND_COUNT][2] = {
       [WX_SHOWERS] = { &ART_WX_SHOWERS_32 }, [WX_STORM] = { &ART_WX_STORM_32 } },
 };
 
-// Digit images by glyph (0-9, '-', degree).
-static const art_image *const DIGITS[12] = {
-    &ART_WX_DIGIT_0, &ART_WX_DIGIT_1, &ART_WX_DIGIT_2, &ART_WX_DIGIT_3, &ART_WX_DIGIT_4,
-    &ART_WX_DIGIT_5, &ART_WX_DIGIT_6, &ART_WX_DIGIT_7, &ART_WX_DIGIT_8, &ART_WX_DIGIT_9,
-    &ART_WX_DIGIT_MINUS, &ART_WX_DIGIT_DEGREE,
-};
-static const int DIGIT_CHARS[12] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-', 0xB0 };
-
 // Image slots, in the same shape.
 static int icon_slot[2][WX_KIND_COUNT][2];
-static int digit_slot[12];
 static bool allocated;
-
-static int digit_index(int c)
-{
-    for (int i = 0; i < 12; i++)
-        if (DIGIT_CHARS[i] == c)
-            return i;
-    return -1;
-}
 
 static int upload(int *slot, const art_image *art)
 {
@@ -66,8 +49,6 @@ int wx_icons_upload(void)
         for (int s = 0; s < 2; s++)
             for (int k = 0; k < WX_KIND_COUNT; k++)
                 icon_slot[s][k][0] = icon_slot[s][k][1] = -1;
-        for (int i = 0; i < 12; i++)
-            digit_slot[i] = -1;
         allocated = true;
     }
     for (int s = 0; s < 2; s++)
@@ -80,11 +61,6 @@ int wx_icons_upload(void)
                     return -1;
                 }
             }
-    for (int i = 0; i < 12; i++)
-        if (upload(&digit_slot[i], DIGITS[i]) < 0) {
-            perror("weather: digits upload");
-            return -1;
-        }
     return 0;
 }
 
@@ -95,10 +71,4 @@ int wx_icon(wx_kind k, bool day, int size)
     int s = size == 16 ? 0 : 1;
     int night = !day && ICONS[s][k][1] != NIGHT_NONE;
     return icon_slot[s][k][night];
-}
-
-int wx_digit(int c)
-{
-    int i = digit_index(c);
-    return allocated && i >= 0 ? digit_slot[i] : -1;
 }

@@ -87,15 +87,3 @@ wx_showers_16 weather 52 242 16 16
 wx_showers_32 weather 70 242 32 32
 wx_storm_16 weather 104 242 16 16
 wx_storm_32 weather 122 242 32 32
-wx_digit_0 weather 156 242 16 24
-wx_digit_1 weather 174 242 16 24
-wx_digit_2 weather 192 242 16 24
-wx_digit_3 weather 210 242 16 24
-wx_digit_4 weather 228 242 16 24
-wx_digit_5 weather 0 276 16 24
-wx_digit_6 weather 18 276 16 24
-wx_digit_7 weather 36 276 16 24
-wx_digit_8 weather 54 276 16 24
-wx_digit_9 weather 72 276 16 24
-wx_digit_minus weather 90 276 16 24
-wx_digit_degree weather 108 276 16 24

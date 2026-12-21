@@ -5,7 +5,7 @@
 The weather for a list of places in a window: the current conditions with the feels-like
 temperature first, a 48-hour chart and a 7-day list. The data comes from [Open-Meteo](https://open-meteo.com)
 (free for non-commercial use, no key). The Start menu has it under Internet > Weather. The
-icons and the big digits come from the UI art sheet.
+icons come from the UI art sheet.
 
 ```
 weather
@@ -38,7 +38,7 @@ it prints `weather: can't reach the window manager: ...` and exits 1.
   as `Name (home)`. The program opens on home. Picking a place shows what it has from the last
   10 minutes, else fetches it (the old numbers stay on screen meanwhile).
 - **Now band:** an icon of the sky (a moon at night for clear and partly cloudy) and the
-  feels-like temperature in big digits (what the day feels like, the number to dress for),
+  feels-like temperature in big bold type (Terminus 10x20, the largest font; what the day feels like, the number to dress for),
   then the air temperature and the sky, humidity, wind (speed, compass point, gusts) and
   pressure, the sunrise and sunset of today, and the local time **at the place** (the API's
   UTC offset), not the board's.
